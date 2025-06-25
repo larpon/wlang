@@ -39,8 +39,8 @@ pub fn make(kind Kind, lexeme string, literal Literal, pos Pos) Token {
 pub enum Kind {
 	unknown
 	eof
-  whitespace // ' '
-  str // '"hello world"'
+	whitespace // ' '
+	str        // '"hello world"'
 	name       // user
 	number     // 123
 	string     // 'foo'

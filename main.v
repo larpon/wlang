@@ -32,6 +32,6 @@ fn run(source string) ! {
 	mut s := scanner.make(source)
 	tokens := s.scan()!
 	for token in tokens {
-  	println(token)
+		println(token)
 	}
 }
