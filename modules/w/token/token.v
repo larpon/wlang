@@ -41,7 +41,7 @@ pub enum Kind {
 	eof
 	whitespace // ' '
 	str        // '"hello world"'
-	name       // user
+	ident      // var_1
 	number     // 123
 	string     // 'foo'
 	str_inter  // 'name=$user.name'
