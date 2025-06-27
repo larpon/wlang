@@ -1,6 +1,5 @@
 module main
 
-import readline
 import os
 
 struct Pos {
@@ -31,11 +30,12 @@ fn run_file(path string) ! {
 }
 
 fn run_repl() ! {
-	mut rl := readline.Readline{}
-	for {
-		line := rl.read_line('>>> ') or { break }
-		run(line)!
-	}
+	println('>>> TODO')
+	// mut rl := readline.Readline{}
+	// for {
+	// 	line := rl.read_line('>>> ') or { break }
+	// 	run(line)!
+	// }
 }
 
 fn run(source string) ! {
