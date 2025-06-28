@@ -1,5 +1,6 @@
 module scanner
 
+import w
 import w.token
 
 pub struct Scanner {
@@ -19,8 +20,8 @@ pub fn make(source string) Scanner {
 	}
 }
 
-pub fn (s &Scanner) pos() token.Pos {
-	return token.Pos{
+pub fn (s &Scanner) pos() w.Pos {
+	return w.Pos{
 		index: s.index
 		col:   s.col
 		line:  s.line
@@ -31,13 +32,14 @@ pub fn (s &Scanner) done() bool {
 	return s.index >= s.buffer.len
 }
 
-pub fn (mut s Scanner) scan() ![]token.Token {
+pub fn (mut s Scanner) scan_all() ![]token.Token {
 	for !s.done() {
-		s.tokens << s.next_token()!
+		s.tokens << s.scan()!
 	}
 	return s.tokens
 }
 
+// next forwards the scanner by 1 character and returns current character.
 pub fn (mut s Scanner) next() ?u8 {
 	s.index++
 	s.col++
@@ -49,6 +51,16 @@ pub fn (mut s Scanner) next() ?u8 {
 	// return next_ch
 }
 
+// match returns `true` if `ch_in` matches `ch_expect`, `false` otherwise.
+pub fn (mut s Scanner) match(ch ?u8, ch_expect u8) bool {
+	if is_char(ch, ch_expect) {
+		s.next()
+		return true
+	}
+	return false
+}
+
+// cur returns the character currently scanned.
 pub fn (mut s Scanner) cur() ?u8 {
 	return s.buffer[s.index] or { none }
 }
@@ -57,18 +69,18 @@ pub fn (mut s Scanner) peek(n u8) ?u8 {
 	return s.buffer[s.index + n] or { none }
 }
 
-pub fn (mut s Scanner) next_token() !token.Token {
+pub fn (mut s Scanner) scan() !token.Token {
 	s.lexeme = ''
 	for {
 		if ch := s.next() {
-			ch_ascii := ch.ascii_str()
 			pos := s.pos()
+			ch_ascii := ch.ascii_str()
 
 			// Single char tokens
 			match ch {
 				`\n` {
-          s.col = 0
-          s.line++
+					s.col = 0
+					s.line++
 					return token.make(.nl, '\n', token.empty, pos)
 				}
 				` `, `\t`, `\r` {
@@ -105,17 +117,27 @@ pub fn (mut s Scanner) next_token() !token.Token {
 			ch_peek_1 := s.peek(1)
 
 			match ch {
+				`+` {
+					if s.match(ch_peek_1, `+`) {
+						return token.make(.plusplus, ch_ascii, token.empty, pos)
+					} else if s.match(ch_peek_1, `=`) {
+						return token.make(.plus_assign, ch_ascii, token.empty, pos)
+					}
+					return token.make(.plus, ch_ascii, token.empty, pos)
+				}
 				`-` {
-					if s.match(ch_peek_1, `=`) {
+					if s.match(ch_peek_1, `-`) {
+						return token.make(.minusminus, ch_ascii, token.empty, pos)
+					} else if s.match(ch_peek_1, `=`) {
 						return token.make(.minus_assign, ch_ascii, token.empty, pos)
 					}
 					return token.make(.minus, ch_ascii, token.empty, pos)
 				}
-				`+` {
+				`*` {
 					if s.match(ch_peek_1, `=`) {
-						return token.make(.plus_assign, ch_ascii, token.empty, pos)
+						return token.make(.mul_assign, ch_ascii, token.empty, pos)
 					}
-					return token.make(.plus, ch_ascii, token.empty, pos)
+					return token.make(.mul, ch_ascii, token.empty, pos)
 				}
 				`.` {
 					if s.match(ch_peek_1, `.`) {
@@ -225,9 +247,13 @@ pub fn (mut s Scanner) scan_string() !token.Token {
 		quote_start := ch_cur
 		for !s.done() {
 			if ch := s.next() {
+				s.track_newline(ch)
 				ch_ascii = ch.ascii_str()
 				s.lexeme += ch_ascii
 				if ch == quote_start {
+					if ch == `\`` {
+						return token.make(.rune, s.lexeme, token.empty, pos)
+					}
 					return token.make(.str, s.lexeme, token.empty, pos)
 				}
 			}
@@ -277,7 +303,8 @@ pub fn (mut s Scanner) scan_identifier() !token.Token {
 						continue
 					}
 				}
-				return token.make(.ident, s.lexeme, token.empty, pos)
+				return token.make(token.Kind.to_keyword(s.lexeme) or { token.Kind.ident },
+					s.lexeme, token.empty, pos)
 			}
 		}
 		return error('${@FILE_LINE} unknown identifier "${s.lexeme}"')
@@ -315,34 +342,59 @@ pub fn (mut s Scanner) scan_inline_comment() !token.Token {
 }
 
 pub fn (mut s Scanner) scan_block_comment() !token.Token {
-	// TODO:finish this
-	// pos := s.pos()
-	//  mut balance := 0
-	// if ch_cur := s.cur() {
-	// 	mut ch_ascii := ch_cur.ascii_str()
-	// 	if !is_char(ch_cur, `/`) {
-	// 		return error('${@FILE_LINE} unexpected start of block comment "${ch_ascii}"')
-	// 	} else if ch_next := s.peek(1) {
-	// 		if !is_char(ch_next, `*`) {
-	// 			return error('${@FILE_LINE} unexpected 2nd start of block comment "${ch_next.ascii_str()}"')
-	// 		}
-	// 	}
-	// 	s.lexeme += ch_ascii
-	// 	for !s.done() {
-	// 		if ch := s.next() {
-	// 			ch_ascii = ch.ascii_str()
-	// 			s.lexeme += ch_ascii
-	// 			if ch_peek_1 := s.peek(1) {
-	// 				if !is_char(ch_peek_1, `\n`) {
-	// 					continue
-	// 				}
-	// 			}
-	// 			return token.make(.comment, s.lexeme, token.empty, pos)
-	// 		}
-	// 	}
-	// 	return error('${@FILE_LINE} unknown block comment "${s.lexeme}"')
-	// }
+	pos := s.pos()
+	mut balance := 0
+	if ch_cur := s.cur() {
+		mut ch_ascii := ch_cur.ascii_str()
+		if !is_char(ch_cur, `/`) {
+			return error('${@FILE_LINE} unexpected 1st char of start block comment "${ch_ascii}"')
+		}
+		s.lexeme += ch_ascii
+		if !s.match(s.peek(1), `*`) {
+			if ch_next := s.peek(1) {
+				return error('${@FILE_LINE} unexpected 2nd char of start block comment "${ch_next.ascii_str()}"')
+			} else {
+				return error('${@FILE_LINE} missing 2nd char of start block comment')
+			}
+		}
+		s.lexeme += '*'
+		balance++
+		for !s.done() {
+			if ch := s.next() {
+				s.track_newline(ch)
+				ch_ascii = ch.ascii_str()
+				s.lexeme += ch_ascii
+
+				if ch == `/` && s.match(s.peek(1), `*`) {
+					if ch_ := s.cur() {
+						s.lexeme += ch_.ascii_str()
+					}
+					balance++
+				}
+
+				if ch == `*` && s.match(s.peek(1), `/`) {
+					if ch_ := s.cur() {
+						s.lexeme += ch_.ascii_str()
+					}
+					balance--
+					if balance == 0 {
+						return token.make(.comment, s.lexeme, token.empty, pos)
+					}
+				}
+			}
+		}
+		return error('${@FILE_LINE} unbalanced block comment "${s.lexeme}"')
+	}
 	return error('error parsing block comment token (no char)')
+}
+
+pub fn (mut s Scanner) track_newline(ch ?u8) {
+	if ch_unwrap := ch {
+		if ch_unwrap == `\n` {
+			s.col = 0
+			s.line++
+		}
+	}
 }
 
 pub fn (mut s Scanner) error(msg string, start_index int) !token.Token {
@@ -350,14 +402,6 @@ pub fn (mut s Scanner) error(msg string, start_index int) !token.Token {
 	// excerpt := s.buffer[start_index..cur_pos.index].clone().bytestr()
 	surround := s.buffer#[start_index - 10..cur_pos.index + 10].clone().bytestr()
 	return error(msg + ' "${surround}"')
-}
-
-pub fn (mut s Scanner) match(ch_opt ?u8, ch u8) bool {
-	if is_char(ch_opt, ch) {
-		s.next()
-		return true
-	}
-	return false
 }
 
 pub fn is_alpha(ch_opt ?u8) bool {

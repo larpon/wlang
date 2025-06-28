@@ -7,7 +7,7 @@ import w.scanner
 fn main() {
 	args := os.args[1..]
 	if args.len > 1 {
-		println('Usage: w [script]')
+		println('Usage: w [source.v]')
 		exit(64)
 	} else if args.len == 1 {
 		run_file(args[0])!
@@ -30,8 +30,8 @@ fn run_repl() ! {
 
 fn run(source string) ! {
 	mut s := scanner.make(source)
-	tokens := s.scan()!
+	tokens := s.scan_all()!
 	for token in tokens {
-		println(token)
+		println(token.flat())
 	}
 }

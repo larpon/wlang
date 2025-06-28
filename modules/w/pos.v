@@ -1,4 +1,4 @@
-module token
+module w
 
 pub struct Pos {
 pub:
