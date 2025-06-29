@@ -3,21 +3,21 @@ module scanner
 import w
 import w.token
 
+pub fn make(source string) Scanner {
+	return Scanner{
+		buffer: source.bytes()
+	}
+}
+
 pub struct Scanner {
 mut:
 	index  int = -1
 	col    int = -1
 	line   int = 1
 	lexeme string
-	tokens []token.Token
+	errors []w.Error
 pub:
 	buffer []u8
-}
-
-pub fn make(source string) Scanner {
-	return Scanner{
-		buffer: source.bytes()
-	}
 }
 
 pub fn (s &Scanner) pos() w.Pos {
@@ -33,10 +33,11 @@ pub fn (s &Scanner) done() bool {
 }
 
 pub fn (mut s Scanner) scan_all() ![]token.Token {
+	mut tokens := []token.Token{}
 	for !s.done() {
-		s.tokens << s.scan()!
+		tokens << s.scan()!
 	}
-	return s.tokens
+	return tokens
 }
 
 // next forwards the scanner by 1 character and returns current character.
@@ -52,6 +53,7 @@ pub fn (mut s Scanner) next() ?u8 {
 }
 
 // match returns `true` if `ch_in` matches `ch_expect`, `false` otherwise.
+// if `true` is returned the scanner also forwards to the next character.
 pub fn (mut s Scanner) match(ch ?u8, ch_expect u8) bool {
 	if is_char(ch, ch_expect) {
 		s.next()
@@ -61,7 +63,7 @@ pub fn (mut s Scanner) match(ch ?u8, ch_expect u8) bool {
 }
 
 // cur returns the character currently scanned.
-pub fn (mut s Scanner) cur() ?u8 {
+pub fn (s &Scanner) cur() ?u8 {
 	return s.buffer[s.index] or { none }
 }
 
@@ -105,7 +107,7 @@ pub fn (mut s Scanner) scan() !token.Token {
 					return token.make(.rsbr, ch_ascii, token.empty, pos)
 				}
 				`;` {
-					return token.make(.semicolon, ch_ascii, token.empty, pos)
+					return token.make(.semi_colon, ch_ascii, token.empty, pos)
 				}
 				`,` {
 					return token.make(.comma, ch_ascii, token.empty, pos)
@@ -119,7 +121,7 @@ pub fn (mut s Scanner) scan() !token.Token {
 			match ch {
 				`+` {
 					if s.match(ch_peek_1, `+`) {
-						return token.make(.plusplus, ch_ascii, token.empty, pos)
+						return token.make(.plus_plus, ch_ascii, token.empty, pos)
 					} else if s.match(ch_peek_1, `=`) {
 						return token.make(.plus_assign, ch_ascii, token.empty, pos)
 					}
@@ -127,24 +129,24 @@ pub fn (mut s Scanner) scan() !token.Token {
 				}
 				`-` {
 					if s.match(ch_peek_1, `-`) {
-						return token.make(.minusminus, ch_ascii, token.empty, pos)
+						return token.make(.dash_dash, ch_ascii, token.empty, pos)
 					} else if s.match(ch_peek_1, `=`) {
-						return token.make(.minus_assign, ch_ascii, token.empty, pos)
+						return token.make(.dash_assign, ch_ascii, token.empty, pos)
 					}
-					return token.make(.minus, ch_ascii, token.empty, pos)
+					return token.make(.dash, ch_ascii, token.empty, pos)
 				}
 				`*` {
 					if s.match(ch_peek_1, `=`) {
-						return token.make(.mul_assign, ch_ascii, token.empty, pos)
+						return token.make(.star_assign, ch_ascii, token.empty, pos)
 					}
-					return token.make(.mul, ch_ascii, token.empty, pos)
+					return token.make(.star, ch_ascii, token.empty, pos)
 				}
 				`.` {
 					if s.match(ch_peek_1, `.`) {
 						if s.match(s.peek(1), `.`) {
 							return token.make(.ellipsis, '...', token.empty, pos)
 						}
-						return token.make(.dotdot, '..', token.empty, pos)
+						return token.make(.dot_dot, '..', token.empty, pos)
 					}
 					return token.make(.dot, ch_ascii, token.empty, pos)
 				}
@@ -203,7 +205,7 @@ pub fn (mut s Scanner) scan() !token.Token {
 							return token.make(.boolean_or_assign, '||=', token.empty,
 								pos)
 						}
-						return token.make(.logical_or, '||', token.empty, pos)
+						return token.make(.or, '||', token.empty, pos)
 					} else if s.match(ch_peek_1, `=`) { // |=
 						return token.make(.or_assign, '&=', token.empty, pos)
 					}
@@ -215,7 +217,7 @@ pub fn (mut s Scanner) scan() !token.Token {
 					} else if is_char(ch_peek_1, `*`) {
 						return s.scan_block_comment()!
 					}
-					return token.make(.div, ch_ascii, token.empty, pos)
+					return token.make(.slash, ch_ascii, token.empty, pos)
 				}
 				else {}
 			}
@@ -254,7 +256,7 @@ pub fn (mut s Scanner) scan_string() !token.Token {
 					if ch == `\`` {
 						return token.make(.rune, s.lexeme, token.empty, pos)
 					}
-					return token.make(.str, s.lexeme, token.empty, pos)
+					return token.make(.string, s.lexeme, token.empty, pos)
 				}
 			}
 		}
@@ -271,10 +273,14 @@ pub fn (mut s Scanner) scan_number() !token.Token {
 			return error('${@FILE_LINE} unexpected start of number "${ch_ascii}"')
 		}
 		s.lexeme += ch_ascii
+		mut ch_peek_1 := s.peek(1)
+		if !is_number(ch_peek_1) {
+			return token.make(.number, s.lexeme, token.empty, pos)
+		}
 		for !s.done() {
 			if ch := s.next() {
 				ch_ascii = ch.ascii_str()
-				ch_peek_1 := s.peek(1)
+				ch_peek_1 = s.peek(1)
 				s.lexeme += ch_ascii
 				if !is_number(ch_peek_1) {
 					return token.make(.number, s.lexeme, token.empty, pos)

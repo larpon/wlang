@@ -3,6 +3,7 @@ module main
 import readline
 import os
 import w.scanner
+import w.parser
 
 fn main() {
 	args := os.args[1..]
@@ -34,4 +35,10 @@ fn run(source string) ! {
 	for token in tokens {
 		println(token.flat())
 	}
+
+	mut p := parser.make(parser.Config{ tokens: tokens })
+	p.init()
+	stmt := p.parse_all()!
+
+	dump(stmt)
 }
