@@ -83,34 +83,34 @@ pub fn (mut s Scanner) scan() !token.Token {
 			`\n` {
 				s.col = 0
 				s.line++
-				return token.make(.nl, '\n', token.empty, pos)
+				return token.make(.nl, '\n', pos)
 			}
 			` `, `\t`, `\r` {
-				return token.make(.whitespace, ch_ascii, token.empty, pos)
+				return token.make(.whitespace, ch_ascii, pos)
 			}
 			`(` {
-				return token.make(.lpar, ch_ascii, token.empty, pos)
+				return token.make(.lpar, ch_ascii, pos)
 			}
 			`)` {
-				return token.make(.rpar, ch_ascii, token.empty, pos)
+				return token.make(.rpar, ch_ascii, pos)
 			}
 			`{` {
-				return token.make(.lcbr, ch_ascii, token.empty, pos)
+				return token.make(.lcbr, ch_ascii, pos)
 			}
 			`}` {
-				return token.make(.rcbr, ch_ascii, token.empty, pos)
+				return token.make(.rcbr, ch_ascii, pos)
 			}
 			`]` {
-				return token.make(.lsbr, ch_ascii, token.empty, pos)
+				return token.make(.lsbr, ch_ascii, pos)
 			}
 			`[` {
-				return token.make(.rsbr, ch_ascii, token.empty, pos)
+				return token.make(.rsbr, ch_ascii, pos)
 			}
 			`;` {
-				return token.make(.semi_colon, ch_ascii, token.empty, pos)
+				return token.make(.semi_colon, ch_ascii, pos)
 			}
 			`,` {
-				return token.make(.comma, ch_ascii, token.empty, pos)
+				return token.make(.comma, ch_ascii, pos)
 			}
 			else {}
 		}
@@ -121,91 +121,90 @@ pub fn (mut s Scanner) scan() !token.Token {
 		match ch {
 			`+` {
 				if s.match(ch_peek_1, `+`) {
-					return token.make(.plus_plus, ch_ascii, token.empty, pos)
+					return token.make(.plus_plus, ch_ascii, pos)
 				} else if s.match(ch_peek_1, `=`) {
-					return token.make(.plus_assign, ch_ascii, token.empty, pos)
+					return token.make(.plus_assign, ch_ascii, pos)
 				}
-				return token.make(.plus, ch_ascii, token.empty, pos)
+				return token.make(.plus, ch_ascii, pos)
 			}
 			`-` {
 				if s.match(ch_peek_1, `-`) {
-					return token.make(.dash_dash, ch_ascii, token.empty, pos)
+					return token.make(.dash_dash, ch_ascii, pos)
 				} else if s.match(ch_peek_1, `=`) {
-					return token.make(.dash_assign, ch_ascii, token.empty, pos)
+					return token.make(.dash_assign, ch_ascii, pos)
 				}
-				return token.make(.dash, ch_ascii, token.empty, pos)
+				return token.make(.dash, ch_ascii, pos)
 			}
 			`*` {
 				if s.match(ch_peek_1, `=`) {
-					return token.make(.star_assign, ch_ascii, token.empty, pos)
+					return token.make(.star_assign, ch_ascii, pos)
 				}
-				return token.make(.star, ch_ascii, token.empty, pos)
+				return token.make(.star, ch_ascii, pos)
 			}
 			`.` {
 				if s.match(ch_peek_1, `.`) {
 					if s.match(s.peek(1), `.`) {
-						return token.make(.ellipsis, '...', token.empty, pos)
+						return token.make(.ellipsis, '...', pos)
 					}
-					return token.make(.dot_dot, '..', token.empty, pos)
+					return token.make(.dot_dot, '..', pos)
 				}
-				return token.make(.dot, ch_ascii, token.empty, pos)
+				return token.make(.dot, ch_ascii, pos)
 			}
 			`=` {
 				if s.match(ch_peek_1, `=`) {
-					return token.make(.eq, '==', token.empty, pos)
+					return token.make(.eq, '==', pos)
 				}
-				return token.make(.assign, ch_ascii, token.empty, pos)
+				return token.make(.assign, ch_ascii, pos)
 			}
 			`!` {
 				if s.match(ch_peek_1, `=`) {
-					return token.make(.ne, '!=', token.empty, pos)
+					return token.make(.ne, '!=', pos)
 				}
-				return token.make(.not, ch_ascii, token.empty, pos)
+				return token.make(.not, ch_ascii, pos)
 			}
 			`:` {
 				if s.match(ch_peek_1, `=`) {
-					return token.make(.decl_assign, ':=', token.empty, pos)
+					return token.make(.decl_assign, ':=', pos)
 				}
-				return token.make(.colon, ch_ascii, token.empty, pos)
+				return token.make(.colon, ch_ascii, pos)
 			}
 			`>` {
 				if s.match(ch_peek_1, `>`) {
 					if s.match(s.peek(1), `>`) {
 						if s.match(s.peek(1), `=`) {
-							return token.make(.unsigned_right_shift_assign, '>>>=', token.empty,
-								pos)
+							return token.make(.unsigned_right_shift_assign, '>>>=', pos)
 						}
-						return token.make(.unsigned_right_shift, '>>>', token.empty, pos)
+						return token.make(.unsigned_right_shift, '>>>', pos)
 					} else if s.match(s.peek(1), `=`) { // >>=
-						return token.make(.right_shift_assign, '>>=', token.empty, pos)
+						return token.make(.right_shift_assign, '>>=', pos)
 					}
-					return token.make(.right_shift, '>>', token.empty, pos)
+					return token.make(.right_shift, '>>', pos)
 				} else if s.match(ch_peek_1, `=`) {
-					return token.make(.ge, '>=', token.empty, pos)
+					return token.make(.ge, '>=', pos)
 				}
-				return token.make(.gt, ch_ascii, token.empty, pos)
+				return token.make(.gt, ch_ascii, pos)
 			}
 			`&` {
 				if s.match(ch_peek_1, `&`) {
 					if s.match(s.peek(1), `=`) { // &&=
-						return token.make(.boolean_and_assign, '&&=', token.empty, pos)
+						return token.make(.boolean_and_assign, '&&=', pos)
 					}
-					return token.make(.and, '&&', token.empty, pos)
+					return token.make(.and, '&&', pos)
 				} else if s.match(ch_peek_1, `=`) { // &=
-					return token.make(.and_assign, '&=', token.empty, pos)
+					return token.make(.and_assign, '&=', pos)
 				}
-				return token.make(.amp, ch_ascii, token.empty, pos)
+				return token.make(.amp, ch_ascii, pos)
 			}
 			`|` {
 				if s.match(ch_peek_1, `|`) {
 					if s.match(s.peek(1), `=`) { // ||=
-						return token.make(.boolean_or_assign, '||=', token.empty, pos)
+						return token.make(.boolean_or_assign, '||=', pos)
 					}
-					return token.make(.or, '||', token.empty, pos)
+					return token.make(.or, '||', pos)
 				} else if s.match(ch_peek_1, `=`) { // |=
-					return token.make(.or_assign, '&=', token.empty, pos)
+					return token.make(.or_assign, '&=', pos)
 				}
-				return token.make(.pipe, ch_ascii, token.empty, pos)
+				return token.make(.pipe, ch_ascii, pos)
 			}
 			`/` {
 				if ch_peek_1 == `/` {
@@ -213,7 +212,7 @@ pub fn (mut s Scanner) scan() !token.Token {
 				} else if ch_peek_1 == `*` {
 					return s.scan_block_comment()!
 				}
-				return token.make(.slash, ch_ascii, token.empty, pos)
+				return token.make(.slash, ch_ascii, pos)
 			}
 			else {}
 		}
@@ -228,10 +227,10 @@ pub fn (mut s Scanner) scan() !token.Token {
 
 		if !s.done() {
 			return s.error('unexpected char "${ch_ascii}"', pos.index - 1)
-			// return token.make(.unknown, ch_ascii, token.empty, s.pos())
+			// return token.make(.unknown, ch_ascii, s.pos())
 		}
 	}
-	return token.make(.eof, '', token.empty, s.pos())
+	return token.make(.eof, '', s.pos())
 }
 
 pub fn (mut s Scanner) scan_string() !token.Token {
@@ -250,9 +249,9 @@ pub fn (mut s Scanner) scan_string() !token.Token {
 		s.lexeme += ch_ascii
 		if ch == quote_start {
 			if ch == `\`` {
-				return token.make(.rune, s.lexeme, token.empty, pos)
+				return token.make(.rune, s.lexeme, pos)
 			}
-			return token.make(.string, s.lexeme, token.empty, pos)
+			return token.make(.string, s.lexeme, pos)
 		}
 	}
 	return error('${@FILE_LINE} unterminated string "${s.lexeme}"')
@@ -268,7 +267,7 @@ pub fn (mut s Scanner) scan_number() !token.Token {
 	s.lexeme += ch_ascii
 	mut ch_peek_1 := s.peek(1)
 	if !is_number(ch_peek_1) {
-		return token.make(.number, s.lexeme, token.empty, pos)
+		return token.make(.number, s.lexeme, pos)
 	}
 	for !s.done() {
 		ch := s.next()
@@ -276,7 +275,7 @@ pub fn (mut s Scanner) scan_number() !token.Token {
 		ch_peek_1 = s.peek(1)
 		s.lexeme += ch_ascii
 		if !is_number(ch_peek_1) {
-			return token.make(.number, s.lexeme, token.empty, pos)
+			return token.make(.number, s.lexeme, pos)
 		}
 	}
 	return error('${@FILE_LINE} unknown number "${s.lexeme}"')
@@ -300,7 +299,7 @@ pub fn (mut s Scanner) scan_identifier() !token.Token {
 		}
 
 		return token.make(token.Kind.to_keyword(s.lexeme) or { token.Kind.ident }, s.lexeme,
-			token.empty, pos)
+			pos)
 	}
 	return error('${@FILE_LINE} unknown identifier "${s.lexeme}"')
 }
@@ -322,7 +321,7 @@ pub fn (mut s Scanner) scan_inline_comment() !token.Token {
 		if s.peek(1) != `\n` {
 			continue
 		}
-		return token.make(.comment, s.lexeme, token.empty, pos)
+		return token.make(.comment, s.lexeme, pos)
 	}
 	return error('${@FILE_LINE} unknown inline comment "${s.lexeme}"')
 }
@@ -356,7 +355,7 @@ pub fn (mut s Scanner) scan_block_comment() !token.Token {
 			s.lexeme += s.cur().ascii_str()
 			balance--
 			if balance == 0 {
-				return token.make(.comment, s.lexeme, token.empty, pos)
+				return token.make(.comment, s.lexeme, pos)
 			}
 		}
 	}

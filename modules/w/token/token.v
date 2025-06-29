@@ -2,31 +2,29 @@ module token
 
 import w
 
-pub const empty = Literal{}
-
-pub struct Literal {
-}
-
 pub struct Token {
 pub:
-	kind    Kind // the token number/enum; for quick comparisons
-	lexeme  string
-	literal Literal // literal representation of the token // TODO: is this necessary??? Probably not.
-	pos     w.Pos
+	kind   Kind // the token number/enum; for quick comparisons
+	lexeme string
+	pos    w.Pos
 }
 
 pub fn (t Token) flat() string {
 	return '${t.kind} "${t.lexeme}" line: ${t.pos.line}'
 }
 
-pub fn make(kind Kind, lexeme string, literal Literal, pos w.Pos) Token {
+pub fn make(kind Kind, lexeme string, pos w.Pos) Token {
 	return Token{
-		kind:    kind
-		lexeme:  lexeme
-		literal: literal
-		pos:     pos
+		kind:   kind
+		lexeme: lexeme
+		pos:    pos
 	}
-	// return Token.make(kind,lexeme,literal,pos)
+}
+
+pub fn eof() Token {
+	return Token{
+		kind: .eof
+	}
 }
 
 pub enum Kind {
