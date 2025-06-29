@@ -85,7 +85,7 @@ fn (mut p Parser) create_token_lookups() {
 	// led(token.OPEN_PAREN, call, parse_call_expr)
 	//
 	// // Grouping Expr
-	// nud(token.OPEN_PAREN, defalt_bp, parse_grouping_expr)
+	p.register_nud(.lpar, .default, grouping_expr)
 	// nud(token.FN, defalt_bp, parse_fn_expr)
 	// nud(token.NEW, defalt_bp, fn(p *parser) ast.Expr {
 	// 	p.advance()

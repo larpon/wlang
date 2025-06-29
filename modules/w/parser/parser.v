@@ -62,16 +62,21 @@ pub fn (p &Parser) cur() ?token.Token {
 	return p.tokens[p.index] or { none }
 }
 
-// // match returns `true` if `ch_in` matches `ch_expect`, `false` otherwise.
-// // if `true` is returned the scanner also forwards to the next character.
-// pub fn (mut p Parser) match(ch ?u8, ch_expect u8) bool {
-// 	if is_char(ch, ch_expect) {
-// 		s.next()
-// 		return true
-// 	}
-// 	return false
-// }
-//
+// expect advance to the next token if the current token matches `expect`
+// the next token is returned.
+pub fn (mut p Parser) expect(expect token.Kind) token.Token {
+	if cur := p.cur() {
+		if expect == cur.kind {
+			if n := p.next() {
+				return n
+			}
+			panic('${@FILE_LINE}: no more tokens')
+		}
+		panic('${@FILE_LINE}: expected .${expect} got .${cur.kind}')
+	}
+	panic('${@FILE_LINE}: expected failed at ${p.cur()}')
+}
+
 pub fn (p &Parser) peek(n u8) ?token.Token {
 	return p.tokens[p.index + n] or { none }
 }
@@ -92,7 +97,7 @@ pub fn (mut p Parser) parse_all() !ast.Stmt {
 pub fn (mut p Parser) stmt() ast.Stmt {
 	if tok := p.cur() {
 		stmt_fn := p.stmt_lu[tok.kind] or {
-			expr := parse_expr(mut p, .default)
+			expr := any_expr(mut p, .default)
 			return ast.ExprStmt{
 				expr: expr
 			}

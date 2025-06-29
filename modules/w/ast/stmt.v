@@ -1,6 +1,6 @@
 module ast
 
-import token
+// import token
 
 pub type Stmt = BlockStmt | ExprStmt
 
