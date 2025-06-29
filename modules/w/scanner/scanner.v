@@ -3,10 +3,15 @@ module scanner
 import w
 import w.token
 
-pub fn make(source string) Scanner {
+pub fn make(config Config) Scanner {
 	return Scanner{
-		buffer: source.bytes()
+		buffer: config.source.bytes()
 	}
+}
+
+pub struct Config {
+pub:
+	source string
 }
 
 pub struct Scanner {
@@ -15,9 +20,20 @@ mut:
 	col    int = -1
 	line   int = 1
 	lexeme string
-	errors []w.Error
 pub:
 	buffer []u8
+pub mut:
+	errors []w.WError
+}
+
+pub fn (mut s Scanner) error(msg string, start w.Pos, end w.Pos) {
+	s.errors << w.WError{
+		text:     msg
+		location: w.Location{
+			start: start
+			end:   end
+		}
+	}
 }
 
 pub fn (s &Scanner) pos() w.Pos {
@@ -32,10 +48,10 @@ pub fn (s &Scanner) done() bool {
 	return s.index >= s.buffer.len
 }
 
-pub fn (mut s Scanner) scan_all() ![]token.Token {
+pub fn (mut s Scanner) scan_all() []token.Token {
 	mut tokens := []token.Token{}
 	for !s.done() {
-		tokens << s.scan()!
+		tokens << s.scan()
 	}
 	return tokens
 }
@@ -45,11 +61,6 @@ pub fn (mut s Scanner) next() u8 {
 	s.index++
 	s.col++
 	return s.cur()
-	//  next_ch := s.cur()
-	//  if next_ch != none {
-	//    print('${next_ch.ascii_str()}')
-	//  }
-	// return next_ch
 }
 
 // match returns `true` if `ch_in` matches `ch_expect`, `false` otherwise.
@@ -71,7 +82,7 @@ pub fn (mut s Scanner) peek(n u8) u8 {
 	return s.buffer[s.index + n] or { `\0` }
 }
 
-pub fn (mut s Scanner) scan() !token.Token {
+pub fn (mut s Scanner) scan() token.Token {
 	s.lexeme = ''
 	for !s.done() {
 		ch := s.next()
@@ -208,9 +219,9 @@ pub fn (mut s Scanner) scan() !token.Token {
 			}
 			`/` {
 				if ch_peek_1 == `/` {
-					return s.scan_inline_comment()!
+					return s.scan_inline_comment()
 				} else if ch_peek_1 == `*` {
-					return s.scan_block_comment()!
+					return s.scan_block_comment()
 				}
 				return token.make(.slash, ch_ascii, pos)
 			}
@@ -218,27 +229,27 @@ pub fn (mut s Scanner) scan() !token.Token {
 		}
 
 		if ch.is_digit() {
-			return s.scan_number()!
+			return s.scan_number()
 		} else if is_alpha(ch) {
-			return s.scan_identifier()!
+			return s.scan_identifier()
 		} else if is_quote(ch) {
-			return s.scan_string()!
+			return s.scan_string()
 		}
 
 		if !s.done() {
-			return s.error('unexpected char "${ch_ascii}"', pos.index - 1)
+			s.error('unexpected char "${ch_ascii}"', pos, s.pos())
 			// return token.make(.unknown, ch_ascii, s.pos())
 		}
 	}
 	return token.make(.eof, '', s.pos())
 }
 
-pub fn (mut s Scanner) scan_string() !token.Token {
+pub fn (mut s Scanner) scan_string() token.Token {
 	pos := s.pos()
 	ch_cur := s.cur()
 	mut ch_ascii := ch_cur.ascii_str()
 	if !is_quote(ch_cur) {
-		return error('${@FILE_LINE} unexpected start of string "${ch_ascii}"')
+		s.error('${@FILE_LINE} unexpected start of string "${ch_ascii}"', pos, pos)
 	}
 	s.lexeme += ch_ascii
 	quote_start := ch_cur
@@ -254,15 +265,16 @@ pub fn (mut s Scanner) scan_string() !token.Token {
 			return token.make(.string, s.lexeme, pos)
 		}
 	}
-	return error('${@FILE_LINE} unterminated string "${s.lexeme}"')
+	s.error('${@FILE_LINE} unterminated string "${s.lexeme}"', pos, pos)
+	return token.make(.error, '', s.pos())
 }
 
-pub fn (mut s Scanner) scan_number() !token.Token {
+pub fn (mut s Scanner) scan_number() token.Token {
 	pos := s.pos()
 	ch_cur := s.cur()
 	mut ch_ascii := ch_cur.ascii_str()
 	if !ch_cur.is_digit() {
-		return error('${@FILE_LINE} unexpected start of number "${ch_ascii}"')
+		s.error('${@FILE_LINE} unexpected start of number "${ch_ascii}"', pos, pos)
 	}
 	s.lexeme += ch_ascii
 	mut ch_peek_1 := s.peek(1)
@@ -278,15 +290,16 @@ pub fn (mut s Scanner) scan_number() !token.Token {
 			return token.make(.number, s.lexeme, pos)
 		}
 	}
-	return error('${@FILE_LINE} unknown number "${s.lexeme}"')
+	s.error('${@FILE_LINE} unknown number "${s.lexeme}"', pos, pos)
+	return token.make(.error, '', s.pos())
 }
 
-pub fn (mut s Scanner) scan_identifier() !token.Token {
+pub fn (mut s Scanner) scan_identifier() token.Token {
 	pos := s.pos()
 	ch_cur := s.cur()
 	mut ch_ascii := ch_cur.ascii_str()
 	if !is_alpha(ch_cur) {
-		return error('${@FILE_LINE} unexpected start of identifier "${ch_ascii}"')
+		s.error('${@FILE_LINE} unexpected start of identifier "${ch_ascii}"', pos, pos)
 	}
 	s.lexeme += ch_ascii
 	for !s.done() {
@@ -301,17 +314,20 @@ pub fn (mut s Scanner) scan_identifier() !token.Token {
 		return token.make(token.Kind.to_keyword(s.lexeme) or { token.Kind.ident }, s.lexeme,
 			pos)
 	}
-	return error('${@FILE_LINE} unknown identifier "${s.lexeme}"')
+	s.error('${@FILE_LINE} unknown identifier "${s.lexeme}"', pos, pos)
+	return token.make(.error, '', s.pos())
 }
 
-pub fn (mut s Scanner) scan_inline_comment() !token.Token {
+pub fn (mut s Scanner) scan_inline_comment() token.Token {
 	pos := s.pos()
 	ch_cur := s.cur()
 	mut ch_ascii := ch_cur.ascii_str()
 	if ch_cur != `/` {
-		return error('${@FILE_LINE} unexpected start of inline comment "${ch_ascii}"')
+		s.error('${@FILE_LINE} unexpected start of inline comment "${ch_ascii}"', pos,
+			pos)
 	} else if s.peek(1) != `/` {
-		return error('${@FILE_LINE} unexpected 2nd start of inline comment "${s.peek(1).ascii_str()}"')
+		s.error('${@FILE_LINE} unexpected 2nd start of inline comment "${s.peek(1).ascii_str()}"',
+			pos, pos)
 	}
 	s.lexeme += ch_ascii
 	for !s.done() {
@@ -323,20 +339,23 @@ pub fn (mut s Scanner) scan_inline_comment() !token.Token {
 		}
 		return token.make(.comment, s.lexeme, pos)
 	}
-	return error('${@FILE_LINE} unknown inline comment "${s.lexeme}"')
+	s.error('${@FILE_LINE} unknown inline comment "${s.lexeme}"', pos, pos)
+	return token.make(.error, '', s.pos())
 }
 
-pub fn (mut s Scanner) scan_block_comment() !token.Token {
+pub fn (mut s Scanner) scan_block_comment() token.Token {
 	pos := s.pos()
 	mut balance := 0
 	ch_cur := s.cur()
 	mut ch_ascii := ch_cur.ascii_str()
 	if ch_cur != `/` {
-		return error('${@FILE_LINE} unexpected 1st char of start block comment "${ch_ascii}"')
+		s.error('${@FILE_LINE} unexpected 1st char of start block comment "${ch_ascii}"',
+			pos, pos)
 	}
 	s.lexeme += ch_ascii
 	if !s.match(s.peek(1), `*`) {
-		return error('${@FILE_LINE} unexpected 2nd char of start block comment "${s.peek(1).ascii_str()}"')
+		s.error('${@FILE_LINE} unexpected 2nd char of start block comment "${s.peek(1).ascii_str()}"',
+			pos, pos)
 	}
 	s.lexeme += '*'
 	balance++
@@ -359,7 +378,8 @@ pub fn (mut s Scanner) scan_block_comment() !token.Token {
 			}
 		}
 	}
-	return error('${@FILE_LINE} unbalanced block comment "${s.lexeme}"')
+	s.error('${@FILE_LINE} unbalanced block comment "${s.lexeme}"', pos, pos)
+	return token.make(.error, '', s.pos())
 }
 
 pub fn (mut s Scanner) track_newline(ch u8) {
@@ -367,13 +387,6 @@ pub fn (mut s Scanner) track_newline(ch u8) {
 		s.col = 0
 		s.line++
 	}
-}
-
-pub fn (mut s Scanner) error(msg string, start_index int) !token.Token {
-	cur_pos := s.pos()
-	// excerpt := s.buffer[start_index..cur_pos.index].clone().bytestr()
-	surround := s.buffer#[start_index - 10..cur_pos.index + 10].clone().bytestr()
-	return error(msg + ' "${surround}"')
 }
 
 pub fn is_alpha(ch u8) bool {

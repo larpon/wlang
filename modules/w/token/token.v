@@ -29,6 +29,7 @@ pub fn eof() Token {
 
 pub enum Kind {
 	unknown
+	error
 	eof
 	whitespace // ' '
 	// str        // '"hello world"'

@@ -20,7 +20,7 @@ pub struct Parser {
 mut:
 	index  int = -1
 	tokens []token.Token
-	errors []w.Error
+	errors []w.WError
 	// Lookups
 	bp_lu   map[token.Kind]BindingPower
 	nud_lu  map[token.Kind]NudFunc

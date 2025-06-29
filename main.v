@@ -30,8 +30,15 @@ fn run_repl() ! {
 }
 
 fn run(source string) ! {
-	mut s := scanner.make(source)
-	tokens := s.scan_all()!
+	mut s := scanner.make(scanner.Config{ source: source })
+	tokens := s.scan_all()
+	if s.errors.len > 0 {
+		mut last := s.errors.pop()
+		for e in s.errors {
+			eprintln(e.msg())
+		}
+		return last.error()
+	}
 	for token in tokens {
 		println(token.flat())
 	}
