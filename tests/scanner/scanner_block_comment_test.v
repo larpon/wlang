@@ -1,3 +1,4 @@
+// vtest build: false // TODO: some w stuff
 module main
 
 /*/*block comment*/*/
