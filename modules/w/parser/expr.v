@@ -48,7 +48,7 @@ pub fn (mut p Parser) expr(bp BindingPower) ast.Expr {
 	return any_expr(mut p, bp)
 }
 
-fn any_expr(mut p Parser, bp BindingPower) ast.Expr {
+pub fn any_expr(mut p Parser, bp BindingPower) ast.Expr {
 	if tok := p.cur() {
 		nud_fn := p.nud_lu[tok.kind] or {
 			panic('${@FILE_LINE}: no (NUD) lookup for Kind.${tok.kind}')
@@ -59,9 +59,6 @@ fn any_expr(mut p Parser, bp BindingPower) ast.Expr {
 		mut t := tok
 		for int(p.bp_lu[t.kind]) > int(bp) {
 			if tun := p.cur() {
-				// if tun.kind == .eof {
-				// 	return left
-				// }
 				t = tun
 				led_fn := p.led_lu[t.kind] or {
 					eprintln('${@FILE_LINE}: no (LED) lookup for Kind.${t.kind}')
@@ -79,7 +76,7 @@ fn any_expr(mut p Parser, bp BindingPower) ast.Expr {
 	return ast.Expr{}
 }
 
-fn grouping_expr(mut p Parser) ast.Expr {
+pub fn grouping_expr(mut p Parser) ast.Expr {
 	p.expect(.lpar)
 	expr := p.expr(.default)
 	p.expect(.rpar)
