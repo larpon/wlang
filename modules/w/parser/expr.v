@@ -50,7 +50,6 @@ pub fn any_expr(mut p Parser, bp BindingPower) ast.Expr {
 	nud_fn := p.nud_lu[tok.kind] or {
 		p.error('${@FILE_LINE}: no (NUD) lookup for Kind.${tok.kind} (${tok.lexeme})',
 			tok.pos)
-		p.next() // continue after error
 		return ast.ErrorExpr{
 			value: p.last_error()
 		}

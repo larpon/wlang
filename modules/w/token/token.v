@@ -27,6 +27,13 @@ pub fn eof() Token {
 	}
 }
 
+pub fn error(msg string) Token {
+	return Token{
+		kind:   .error
+		lexeme: msg
+	}
+}
+
 pub enum Kind {
 	unknown
 	error

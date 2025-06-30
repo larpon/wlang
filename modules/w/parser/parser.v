@@ -46,6 +46,10 @@ pub fn (mut p Parser) error(msg string, pos w.Pos) {
 			// end:   token.
 		}
 	}
+
+	// TODO: make logic for syncronization of parser state somehow:
+	// https://craftinginterpreters.com/parsing-expressions.html#synchronizing-a-recursive-descent-parser
+	p.next() // advance just one token after error for now...
 }
 
 pub fn (p &Parser) last_error() w.WError {
@@ -84,11 +88,12 @@ pub fn (mut p Parser) expect(expect token.Kind) token.Token {
 	if expect == cur.kind {
 		return p.next()
 	}
-	panic('${@FILE_LINE}: expected .${expect} got .${cur.kind}')
+	p.error('${@FILE_LINE}: expected .${expect} got .${cur.kind}', cur.pos)
+	return token.error('${@FILE_LINE}: expected .${expect} got .${cur.kind}')
 }
 
-pub fn (p &Parser) peek(n u8) ?token.Token {
-	return p.tokens[p.index + n] or { none }
+pub fn (p &Parser) peek(n u8) token.Token {
+	return p.tokens[p.index + n]
 }
 
 pub fn (mut p Parser) parse_all() !ast.Stmt {
