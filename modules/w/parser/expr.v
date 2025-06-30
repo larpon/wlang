@@ -47,7 +47,14 @@ pub fn (mut p Parser) expr(bp BindingPower) ast.Expr {
 
 pub fn any_expr(mut p Parser, bp BindingPower) ast.Expr {
 	mut tok := p.cur()
-	nud_fn := p.nud_lu[tok.kind] or { panic('${@FILE_LINE}: no (NUD) lookup for Kind.${tok.kind}') }
+	nud_fn := p.nud_lu[tok.kind] or {
+		p.error('${@FILE_LINE}: no (NUD) lookup for Kind.${tok.kind} (${tok.lexeme})',
+			tok.pos)
+		p.next() // continue after error
+		return ast.ErrorExpr{
+			value: p.last_error()
+		}
+	}
 
 	mut left := nud_fn(mut p)
 	tok = p.cur()
@@ -56,7 +63,6 @@ pub fn any_expr(mut p Parser, bp BindingPower) ast.Expr {
 		led_fn := p.led_lu[tok.kind] or {
 			eprintln('${@FILE_LINE}: no (LED) lookup for Kind.${tok.kind}')
 			return left
-			// panic('${@FILE_LINE}: no (LED) lookup for Kind.${tok.kind}')
 		}
 
 		left = led_fn(mut p, left, bp)

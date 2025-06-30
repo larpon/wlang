@@ -6,6 +6,7 @@ import w.token
 
 pub fn make(config Config) Parser {
 	p := Parser{
+		config: config
 		tokens: config.tokens
 	}
 	return p
@@ -13,23 +14,42 @@ pub fn make(config Config) Parser {
 
 pub struct Config {
 pub:
+	file   string
 	tokens []token.Token
 }
 
 pub struct Parser {
+pub:
+	config Config
 mut:
 	index  int = -1
 	tokens []token.Token
-	errors []w.WError
 	// Lookups
 	bp_lu   map[token.Kind]BindingPower
 	nud_lu  map[token.Kind]NudFunc
 	led_lu  map[token.Kind]LedFunc
 	stmt_lu map[token.Kind]StmtFunc
+pub mut:
+	errors []w.WError
 }
 
 pub fn (mut p Parser) init() {
 	p.create_token_lookups()
+}
+
+pub fn (mut p Parser) error(msg string, pos w.Pos) {
+	p.errors << w.WError{
+		text:     msg
+		location: w.Location{
+			path:  if p.config.file != '' { p.config.file } else { 'memory.w' }
+			start: pos
+			// end:   token.
+		}
+	}
+}
+
+pub fn (p &Parser) last_error() w.WError {
+	return p.errors[p.errors.len - 1]
 }
 
 pub fn (p &Parser) done() bool {

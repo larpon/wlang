@@ -1,12 +1,20 @@
 module ast
 
+import w
 import token
 
 //
 // Literal expressions
 //
 
-pub type Expr = NumberExpr | StringExpr | IdentExpr | BinaryExpr
+pub type Expr = ErrorExpr | NumberExpr | StringExpr | IdentExpr | BinaryExpr
+
+pub struct ErrorExpr {
+pub mut:
+	value w.WError
+}
+
+pub fn (e ErrorExpr) expr() {}
 
 pub struct NumberExpr {
 pub mut:

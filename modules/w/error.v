@@ -24,7 +24,8 @@ pub:
 
 // msg implements the `IError.msg()` method.
 pub fn (e WError) msg() string {
-	mut output := '${e.location.path}: error: ${e.text}'
+	location := '${e.location.path}:${e.location.start.line}:${e.location.start.col}'
+	mut output := '${location}: error: ${e.text}'
 	if e.details.text != '' {
 		output += '\ndetails:\n${e.details.text}'
 	}

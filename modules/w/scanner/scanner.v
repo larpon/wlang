@@ -5,6 +5,7 @@ import w.token
 
 pub fn make(config Config) Scanner {
 	return Scanner{
+		config: config
 		buffer: config.source.bytes()
 	}
 }
@@ -12,15 +13,17 @@ pub fn make(config Config) Scanner {
 pub struct Config {
 pub:
 	source string
+	file   string
 }
 
 pub struct Scanner {
 mut:
 	index  int = -1
-	col    int = -1
+	col    int
 	line   int = 1
 	lexeme string
 pub:
+	config Config
 	buffer []u8
 pub mut:
 	errors []w.WError
@@ -30,6 +33,7 @@ pub fn (mut s Scanner) error(msg string, start w.Pos, end w.Pos) {
 	s.errors << w.WError{
 		text:     msg
 		location: w.Location{
+			path:  if s.config.file != '' { s.config.file } else { 'memory.w' }
 			start: start
 			end:   end
 		}
