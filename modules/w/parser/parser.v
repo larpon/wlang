@@ -93,7 +93,7 @@ pub fn (mut p Parser) expect(expect token.Kind) token.Token {
 }
 
 pub fn (p &Parser) peek(n u8) token.Token {
-	return p.tokens[p.index + n]
+	return p.tokens[p.index + n] or { token.eof() }
 }
 
 pub fn (mut p Parser) parse_all() !ast.Stmt {
