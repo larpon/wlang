@@ -122,7 +122,7 @@ pub fn assignment_expr(mut p Parser, left ast.Expr, bp BindingPower) ast.Expr {
 	p.next()
 	right := any_expr(mut p, bp)
 	return ast.AssignExpr{
-		assignee: left
+		left:     left
 		operator: tok_operator
 		right:    right
 	}
