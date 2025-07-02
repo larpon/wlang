@@ -169,7 +169,6 @@ pub fn (mut p Parser) parse_all() !ast.Stmt {
 pub fn (mut p Parser) stmt() ast.Stmt {
 	tok := p.cur()
 
-	eprintln('looking at ' + tok.kind.str())
 	match tok.kind {
 		.key_const {
 			return p.decl_stmt()

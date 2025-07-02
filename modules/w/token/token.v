@@ -10,7 +10,7 @@ pub:
 }
 
 pub fn (t Token) flat() string {
-	return '${t.kind} "${t.lexeme}" line: ${t.pos.line}'
+	return 'line: ${t.pos.line} ${t.kind} "${t.lexeme.trim_space()}"'
 }
 
 pub fn (t Token) pos() w.Pos {
@@ -34,7 +34,10 @@ pub fn make(kind Kind, lexeme string, pos w.Pos) Token {
 	return Token{
 		kind:   kind
 		lexeme: lexeme
-		pos:    pos
+		pos:    w.Pos{
+			...pos
+			len: lexeme.len
+		}
 	}
 }
 
