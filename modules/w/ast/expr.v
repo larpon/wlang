@@ -7,35 +7,47 @@ import token
 // Literal expressions
 //
 
-pub type Expr = ErrorExpr | NumberExpr | StringExpr | IdentExpr | BinaryExpr
+pub type Expr = ErrorExpr
+	| FloatLiteral
+	| IntegerLiteral
+	| StringExpr
+	| IdentExpr
+	| BinaryExpr
+	| PrefixExpr
+	| AssignExpr
 
 pub struct ErrorExpr {
 pub mut:
 	value w.WError
 }
 
-pub fn (e ErrorExpr) expr() {}
+// pub fn (e ErrorExpr) expr() {}
 
-pub struct NumberExpr {
+pub struct FloatLiteral {
 pub mut:
-	value f64
+	value string
 }
 
-pub fn (e NumberExpr) expr() {}
+pub struct IntegerLiteral {
+pub mut:
+	value string
+}
+
+// pub fn (e FloatExpr) expr() {}
 
 pub struct StringExpr {
 pub mut:
 	value string
 }
 
-pub fn (e StringExpr) expr() {}
+// pub fn (e StringExpr) expr() {}
 
 pub struct IdentExpr {
 pub mut:
 	value string
 }
 
-pub fn (e IdentExpr) expr() {}
+// pub fn (e IdentExpr) expr() {}
 
 //
 // Complex expressions
@@ -49,4 +61,23 @@ pub mut:
 	right    Expr
 }
 
-pub fn (e BinaryExpr) expr() {}
+// pub fn (e BinaryExpr) expr() {}
+
+// -/+<expr>
+pub struct PrefixExpr {
+pub mut:
+	operator token.Token
+	right    Expr
+}
+
+// pub fn (e PrefixExpr) expr() {}
+
+// `a = b + 5`, `a += c + 2` etc.
+pub struct AssignExpr {
+pub mut:
+	assignee Expr
+	operator token.Token
+	right    Expr
+}
+
+// pub fn (e AssignExpr) expr() {}

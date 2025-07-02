@@ -10,6 +10,7 @@ pub fn make(config Config) Scanner {
 	}
 }
 
+@[params]
 pub struct Config {
 pub:
 	source string
@@ -158,9 +159,9 @@ pub fn (mut s Scanner) scan() token.Token {
 			}
 			`.` {
 				if s.match(ch_peek_1, `.`) {
-					if s.match(s.peek(1), `.`) {
-						return token.make(.ellipsis, '...', pos)
-					}
+					// if s.match(s.peek(1), `.`) {
+					// 	return token.make(.ellipsis, '...', pos)
+					// }
 					return token.make(.dot_dot, '..', pos)
 				}
 				return token.make(.dot, ch_ascii, pos)
@@ -314,9 +315,8 @@ pub fn (mut s Scanner) scan_identifier() token.Token {
 		if is_alpha(ch_peek_1) || ch_peek_1.is_digit() {
 			continue
 		}
-
-		return token.make(token.Kind.to_keyword(s.lexeme) or { token.Kind.ident }, s.lexeme,
-			pos)
+		keyword_or_ident := token.Kind.from('key_' + s.lexeme) or { token.Kind.ident }
+		return token.make(keyword_or_ident, s.lexeme, pos)
 	}
 	s.error('${@FILE_LINE} unknown identifier "${s.lexeme}"', pos, pos)
 	return token.make(.error, '', s.pos())
@@ -402,7 +402,7 @@ pub fn is_end_of_name_sequence(ch u8) bool {
 }
 
 pub fn is_number(ch u8) bool {
-	return ch.is_digit() || ch in [`-`, `+`, `e`, `x`, `b`, `o`, `_`, `.`]
+	return ch.is_digit() || ch in [`e`, `x`, `b`, `o`, `_`, `.`] // TODO: support `-`, `+` for scientific e notation later
 }
 
 pub fn is_quote(ch u8) bool {

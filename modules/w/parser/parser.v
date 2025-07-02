@@ -12,9 +12,11 @@ pub fn make(config Config) Parser {
 	return p
 }
 
+@[params]
 pub struct Config {
 pub:
 	file   string
+	source []u8
 	tokens []token.Token
 }
 
@@ -37,14 +39,40 @@ pub fn (mut p Parser) init() {
 	p.create_token_lookups()
 }
 
-pub fn (mut p Parser) error(msg string, pos w.Pos) {
+@[params]
+pub struct ErrorConfig {
+	pos     w.Pos
+	details w.Details
+}
+
+pub fn (mut p Parser) error(msg string, error_config ErrorConfig) {
+	details := error_config.details
+	mut text := msg
+	if p.config.source.len > 0 {
+		// TODO: yuk-sauce but good enough for now
+		pos := error_config.pos
+		excerpt_before := p.config.source#[pos.index - 10..pos.index].clone()
+		excerpt_mid := p.config.source#[pos.index..pos.index + pos.len].clone()
+		excerpt_after := p.config.source#[pos.index + pos.len..pos.index + pos.len + 10].clone()
+		mut excerpt := ''
+		if excerpt_before.len > 0 && excerpt_before.len > 0 && excerpt_mid.len > 0 {
+			excerpt = unsafe {
+				tos_clone(excerpt_before.data) + tos_clone(excerpt_mid.data) +
+					tos_clone(excerpt_after.data).all_before('\n')
+			}
+		}
+		excerpt_underline := ' '.repeat(excerpt_before.len - 1) + '~'.repeat(pos.len)
+		text += '\n' + excerpt + '\n' + excerpt_underline
+	}
+
 	p.errors << w.WError{
-		text:     msg
+		text:     text
 		location: w.Location{
 			path:  if p.config.file != '' { p.config.file } else { 'memory.w' }
-			start: pos
+			start: error_config.pos
 			// end:   token.
 		}
+		details:  details
 	}
 
 	// TODO: make logic for syncronization of parser state somehow:
@@ -78,22 +106,52 @@ pub fn (mut p Parser) next() token.Token {
 
 // cur returns the token currently parsed.
 pub fn (p &Parser) cur() token.Token {
-	return p.tokens[p.index]
+	return p.tokens[p.index] or { token.eof() }
 }
 
-// expect advance to the next token if the current token matches `expect`
+pub fn (p &Parser) peek(n u8) token.Token {
+	mut i := p.index + n
+	for {
+		peek_ := p.tokens[i] or { token.eof() }
+		// dump(cur)
+		if peek_.kind in [.whitespace, .nl] {
+			i++
+			continue
+		}
+		return peek_
+	}
+	return token.eof()
+}
+
+// expect advances to the next token if the current token matches `expect`
 // the next token is returned.
-pub fn (mut p Parser) expect(expect token.Kind) token.Token {
+pub fn (mut p Parser) expect(expect token.Kind) !token.Token {
 	cur := p.cur()
 	if expect == cur.kind {
 		return p.next()
 	}
-	p.error('${@FILE_LINE}: expected .${expect} got .${cur.kind}', cur.pos)
-	return token.error('${@FILE_LINE}: expected .${expect} got .${cur.kind}')
+	return error('(${@FILE_LINE}) expected .${expect} got .${cur.kind}')
 }
 
-pub fn (p &Parser) peek(n u8) token.Token {
-	return p.tokens[p.index + n] or { token.eof() }
+pub fn (mut p Parser) expect_any(expects ...token.Kind) !token.Token {
+	cur := p.cur()
+	for expect in expects {
+		if expect == cur.kind {
+			return p.next()
+		}
+	}
+	return error('(${@FILE_LINE}) expected any of ${expects} got .${cur.kind}')
+}
+
+// match advances to the next token if the current token matches `expect`
+// the next token is returned.
+pub fn (mut p Parser) match(kind token.Kind) bool {
+	cur := p.cur()
+	if kind == cur.kind {
+		p.next()
+		return true
+	}
+	return false
 }
 
 pub fn (mut p Parser) parse_all() !ast.Stmt {
@@ -110,6 +168,28 @@ pub fn (mut p Parser) parse_all() !ast.Stmt {
 
 pub fn (mut p Parser) stmt() ast.Stmt {
 	tok := p.cur()
+
+	eprintln('looking at ' + tok.kind.str())
+	match tok.kind {
+		.key_const {
+			return p.decl_stmt()
+		}
+		.ident {
+			if p.peek(1).kind == .decl_assign {
+				return p.decl_stmt()
+			}
+		}
+		// p.block_stmt(token.OPEN_CURLY)
+		// p.decl_stmt(token.LET)
+		// p.decl_stmt(token.CONST)
+		// p.fn_decl_stmt(token.FN)
+		// p.if_stmt(token.IF)
+		// p.import_stmt(token.IMPORT)
+		// p.for_stmt(token.FOREACH)
+		// p.struct_stmt(token.CLASS)
+		else {}
+	}
+	// If nothing found above it must be an expression statement
 	stmt_fn := p.stmt_lu[tok.kind] or {
 		expr := any_expr(mut p, .default)
 		return ast.ExprStmt{
@@ -119,11 +199,38 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 	return stmt_fn(mut p)
 }
 
-// pub fn (mut p Parser) expression_stmt() ast.ExprStmt{
-// 	expression := parse_expr(p, .default)
-// 	p.expect(.semi_colon)
-//
-// 	return ast.ExpressionStmt{
-// 		Expression: expression,
-// 	}
-// }
+// decl_stmt parses `const = `
+pub fn (mut p Parser) decl_stmt() ast.Stmt {
+	// tok := p.cur()
+
+	is_const := p.match(.key_const)
+	ident := p.cur()
+	p.expect(.ident) or {
+		p.error('could not parse declaration statement ${err.msg()}', pos: ident.pos())
+		return ast.ErrorStmt{
+			value: p.last_error()
+		}
+	}
+	tok_assign := p.cur()
+	p.expect_any(.assign, .decl_assign) or {
+		p.error('could not parse declaration statement ${err.msg()}',
+			pos: tok_assign.pos()
+		)
+		return ast.ErrorStmt{
+			value: p.last_error()
+		}
+	}
+
+	return ast.DeclStmt{
+		ident: ident.lexeme
+		value: p.expr(.default)
+		// type  :   w.Type
+		is_const: is_const
+	}
+	//
+	// p.error('${@FILE_LINE}: could not parse declaration statement for Kind.${tok.kind} (${tok.lexeme})',
+	// 	tok.pos)
+	// return ast.ErrorStmt{
+	// 	value: p.last_error()
+	// }
+}

@@ -18,9 +18,6 @@ pub enum BindingPower {
 	primary
 }
 
-// Null Denotation (nud)
-// Left Denotation (led)
-
 type StmtFunc = fn (mut Parser) ast.Stmt
 
 type NudFunc = fn (mut Parser) ast.Expr
@@ -32,8 +29,7 @@ fn (mut p Parser) register_led(kind token.Kind, bp BindingPower, led_fn LedFunc)
 	p.led_lu[kind] = led_fn
 }
 
-fn (mut p Parser) register_nud(kind token.Kind, bp BindingPower, nud_fn NudFunc) {
-	p.bp_lu[kind] = bp
+fn (mut p Parser) register_nud(kind token.Kind, nud_fn NudFunc) {
 	p.nud_lu[kind] = nud_fn
 }
 
@@ -43,10 +39,13 @@ fn (mut p Parser) register_stmt(kind token.Kind, stmt_fn StmtFunc) {
 }
 
 fn (mut p Parser) create_token_lookups() {
+	// Null Denotation (NUD/nud) - "noting on the left side"
+	// Left Denotation (LED/led) - "something on the left side"
+
 	// Assignment
-	// led(token.ASSIGNMENT, assignment, parse_assignment_expr)
-	// led(token.PLUS_EQUALS, assignment, parse_assignment_expr)
-	// led(token.dash_EQUALS, assignment, parse_assignment_expr)
+	p.register_led(.assign, .assignment, assignment_expr)
+	p.register_led(.plus_assign, .assignment, assignment_expr)
+	p.register_led(.dash_assign, .assignment, assignment_expr)
 	//
 	// Logical
 	p.register_led(.and, .logical, binary_expr)
@@ -54,13 +53,13 @@ fn (mut p Parser) create_token_lookups() {
 	// p.register_led(.dot_dot, .logical, range_expr)
 	//
 	// // Relational
-	// led(token.LESS, relational, parse_binary_expr)
-	// led(token.LESS_EQUALS, relational, parse_binary_expr)
-	// led(token.GREATER, relational, parse_binary_expr)
-	// led(token.GREATER_EQUALS, relational, parse_binary_expr)
-	// led(token.EQUALS, relational, parse_binary_expr)
-	// led(token.NOT_EQUALS, relational, parse_binary_expr)
-	//
+	p.register_led(.lt, .relational, binary_expr)
+	p.register_led(.le, .relational, binary_expr)
+	p.register_led(.gt, .relational, binary_expr)
+	p.register_led(.ge, .relational, binary_expr)
+	p.register_led(.eq, .relational, binary_expr)
+	p.register_led(.ne, .relational, binary_expr)
+
 	// Additive & Multiplicitave
 	p.register_led(.plus, .additive, binary_expr)
 	p.register_led(.dash, .additive, binary_expr)
@@ -69,15 +68,15 @@ fn (mut p Parser) create_token_lookups() {
 	// led(token.PERCENT, multiplicative, parse_binary_expr)
 	//
 	// Literals & Symbols
-	p.register_nud(.number, .primary, primary_expr)
-	p.register_nud(.string, .primary, primary_expr)
-	p.register_nud(.ident, .primary, primary_expr)
+	p.register_nud(.number, primary_expr)
+	p.register_nud(.string, primary_expr)
+	p.register_nud(.ident, primary_expr)
 	//
 	// // Unary/Prefix
-	// nud(token.TYPEOF, unary, parse_prefix_expr)
-	// nud(token.DASH, unary, parse_prefix_expr)
-	// nud(token.NOT, unary, parse_prefix_expr)
-	// nud(token.OPEN_BRACKET, primary, parse_array_literal_expr)
+	// nud(token.TYPEOF, parse_prefix_expr)
+	p.register_nud(.dash, prefix_expr)
+	// nud(token.NOT, parse_prefix_expr)
+	// nud(token.OPEN_BRACKET, parse_array_literal_expr)
 	//
 	// // Member / Computed // Call
 	// led(token.DOT, member, parse_member_expr)
@@ -85,7 +84,7 @@ fn (mut p Parser) create_token_lookups() {
 	// led(token.OPEN_PAREN, call, parse_call_expr)
 	//
 	// // Grouping Expr
-	p.register_nud(.lpar, .default, grouping_expr)
+	p.register_nud(.lpar, grouping_expr)
 	// nud(token.FN, defalt_bp, parse_fn_expr)
 	// nud(token.NEW, defalt_bp, fn(p *parser) ast.Expr {
 	// 	p.advance()
@@ -96,12 +95,4 @@ fn (mut p Parser) create_token_lookups() {
 	// 	}
 	// })
 	//
-	// stmt(token.OPEN_CURLY, parse_block_stmt)
-	// stmt(token.LET, parse_var_decl_stmt)
-	// stmt(token.CONST, parse_var_decl_stmt)
-	// stmt(token.FN, parse_fn_declaration)
-	// stmt(token.IF, parse_if_stmt)
-	// stmt(token.IMPORT, parse_import_stmt)
-	// stmt(token.FOREACH, parse_foreach_stmt)
-	// stmt(token.CLASS, parse_class_declaration_stmt)
 }

@@ -3,16 +3,25 @@ module parser
 // import w
 import w.ast
 // import w.token
-import strconv
 
 pub fn primary_expr(mut p Parser) ast.Expr {
 	defer { p.next() }
 	tok := p.cur()
 	match tok.kind {
 		.number {
-			return ast.NumberExpr{
-				value: strconv.atof64(tok.lexeme) or { panic(err) }
+			lit := tok.lexeme
+			// dump(lit)
+			mut node := ast.Expr{}
+			node = if lit.index_any('.eE') >= 0 && lit[..2] !in ['0x', '0X', '0o', '0O', '0b', '0B'] {
+				ast.FloatLiteral{
+					value: lit
+				}
+			} else {
+				ast.IntegerLiteral{
+					value: lit
+				}
 			}
+			return node
 		}
 		.string {
 			return ast.StringExpr{
@@ -20,15 +29,22 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 			}
 		}
 		.ident {
-			return ast.StringExpr{
-				value: tok.lexeme.trim('\'"`')
+			return ast.IdentExpr{
+				value: tok.lexeme
 			}
 		}
-		else {}
+		else {
+			p.error('no match for primary expression for Kind.${tok.kind} (${tok.lexeme})',
+				pos: tok.pos()
+			)
+			return ast.ErrorExpr{
+				value: p.last_error()
+			}
+		}
 	}
-	return ast.Expr{}
 }
 
+// binary_expr (LED) parses code like `left + <expr>` where `+` is the operator.
 pub fn binary_expr(mut p Parser, left ast.Expr, bp BindingPower) ast.Expr {
 	tok_operator := p.cur()
 	// dump(operator_token)
@@ -48,8 +64,7 @@ pub fn (mut p Parser) expr(bp BindingPower) ast.Expr {
 pub fn any_expr(mut p Parser, bp BindingPower) ast.Expr {
 	mut tok := p.cur()
 	nud_fn := p.nud_lu[tok.kind] or {
-		p.error('${@FILE_LINE}: no (NUD) lookup for Kind.${tok.kind} (${tok.lexeme})',
-			tok.pos)
+		p.error('no (NUD) lookup for Kind.${tok.kind} (${tok.lexeme})', pos: tok.pos())
 		return ast.ErrorExpr{
 			value: p.last_error()
 		}
@@ -60,19 +75,55 @@ pub fn any_expr(mut p Parser, bp BindingPower) ast.Expr {
 	for int(p.bp_lu[tok.kind]) > int(bp) {
 		tok = p.cur()
 		led_fn := p.led_lu[tok.kind] or {
-			eprintln('${@FILE_LINE}: no (LED) lookup for Kind.${tok.kind}')
+			eprintln('${@FILE_LINE}: warning: no (LED) lookup for Kind.${tok.kind}')
 			return left
 		}
 
-		left = led_fn(mut p, left, bp)
+		left = led_fn(mut p, left, p.bp_lu[tok.kind])
 	}
 
 	return left
 }
 
+// grouping_expr (NUD) parses code like `(<expr>)`.
 pub fn grouping_expr(mut p Parser) ast.Expr {
-	p.expect(.lpar)
+	p.expect(.lpar) or {
+		p.error('could not parse group expression ${err.msg()}', pos: p.cur().pos())
+		return ast.ErrorExpr{
+			value: p.last_error()
+		}
+	}
 	expr := p.expr(.default)
-	p.expect(.rpar)
+	p.expect(.rpar) or {
+		p.error('could not parse group expression ${err.msg()}', pos: p.cur().pos())
+		return ast.ErrorExpr{
+			value: p.last_error()
+		}
+	}
 	return expr
+}
+
+// prefix_expr (NUD) parses code like `+<expr>` where `+` is the prefix.
+pub fn prefix_expr(mut p Parser) ast.Expr {
+	tok_operator := p.cur()
+	// dump(tok_operator)
+	p.next()
+	right := any_expr(mut p, .default)
+	return ast.PrefixExpr{
+		operator: tok_operator
+		right:    right
+	}
+}
+
+// assignment_expr (LED)
+pub fn assignment_expr(mut p Parser, left ast.Expr, bp BindingPower) ast.Expr {
+	tok_operator := p.cur()
+	// dump(tok_operator)
+	p.next()
+	right := any_expr(mut p, bp)
+	return ast.AssignExpr{
+		assignee: left
+		operator: tok_operator
+		right:    right
+	}
 }

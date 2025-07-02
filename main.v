@@ -4,6 +4,7 @@ import readline
 import os
 import w.scanner
 import w.parser
+import w.interpreter
 
 fn main() {
 	args := os.args[1..]
@@ -13,9 +14,9 @@ fn main() {
 	} else if args.len == 1 {
 		file_path_or_code := args[0]
 		if os.is_file(file_path_or_code) {
-			run_file(file_path_or_code)!
+			run_file(file_path_or_code) or { eprintln('run_file failed:\n${err.msg()}') }
 		} else {
-			run_code(file_path_or_code)!
+			run_code(file_path_or_code) or { eprintln('run_code failed:\n${err.msg()}') }
 		}
 	} else {
 		run_repl()!
@@ -48,28 +49,33 @@ fn run(source string, is_file bool) ! {
 		source_code = source
 		file_path = 'memory.w'
 	}
-	mut s := scanner.make(scanner.Config{ source: source_code, file: file_path })
+	mut s := scanner.make(source: source_code, file: file_path)
 	tokens := s.scan_all()
 	if s.errors.len > 0 {
-		mut last := s.errors.pop()
+		mut errors := ''
 		for e in s.errors {
-			eprintln(e.msg())
+			errors += e.msg() + '\n'
 		}
-		return last.error()
+		return error(errors.trim('\n'))
 	}
 	for token in tokens {
 		println(token.flat())
 	}
 
-	mut p := parser.make(parser.Config{ tokens: tokens, file: file_path })
+	mut p := parser.make(
+		tokens: tokens
+		source: s.buffer
+		file:   file_path
+	)
 	p.init()
 	stmt := p.parse_all()!
-	dump(stmt)
 	if p.errors.len > 0 {
-		mut last := p.errors.pop()
+		mut errors := ''
 		for e in p.errors {
-			eprintln(e.msg())
+			errors += e.msg() + '\n'
 		}
-		return last.error()
+		return error(errors.trim('\n'))
 	}
+	dump(stmt)
+	mut itpt := interpreter.make(stmt: stmt, file: file_path)
 }
