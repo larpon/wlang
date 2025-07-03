@@ -2,26 +2,30 @@ module parser
 
 // import w
 import w.ast
-// import w.token
+import w.token
+
+pub fn number_expr(prefix string, tok token.Token) ast.Expr {
+	lit := tok.lexeme
+	// dump(lit)
+	mut node := ast.Expr{}
+	node = if lit.index_any('.eE') >= 0 && lit[..2] !in ['0x', '0X', '0o', '0O', '0b', '0B'] {
+		ast.FloatLiteral{
+			value: prefix + lit
+		}
+	} else {
+		ast.IntegerLiteral{
+			value: prefix + lit
+		}
+	}
+	return node
+}
 
 pub fn primary_expr(mut p Parser) ast.Expr {
 	defer { p.next() }
 	tok := p.cur()
 	match tok.kind {
 		.number {
-			lit := tok.lexeme
-			// dump(lit)
-			mut node := ast.Expr{}
-			node = if lit.index_any('.eE') >= 0 && lit[..2] !in ['0x', '0X', '0o', '0O', '0b', '0B'] {
-				ast.FloatLiteral{
-					value: lit
-				}
-			} else {
-				ast.IntegerLiteral{
-					value: lit
-				}
-			}
-			return node
+			return number_expr('', tok)
 		}
 		.string {
 			return ast.StringExpr{
@@ -103,11 +107,17 @@ pub fn grouping_expr(mut p Parser) ast.Expr {
 	return expr
 }
 
-// prefix_expr (NUD) parses code like `+<expr>` where `+` is the prefix.
+// prefix_expr (NUD) parses code like `-<expr>` where `-` is the prefix.
 pub fn prefix_expr(mut p Parser) ast.Expr {
 	tok_operator := p.cur()
 	// dump(tok_operator)
 	p.next()
+	tok := p.cur()
+	if tok.kind == .number {
+		node := number_expr(tok_operator.lexeme, tok)
+		p.next()
+		return node
+	}
 	right := any_expr(mut p, .default)
 	return ast.PrefixExpr{
 		operator: tok_operator
