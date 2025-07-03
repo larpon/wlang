@@ -20,7 +20,7 @@ pub enum Type {
 	char
 	rune
 	bool
-	none
+	// none
 	string
 	// array_dynamic
 	array_fixed

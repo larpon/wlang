@@ -77,5 +77,5 @@ fn run(source string, is_file bool) ! {
 		return error(errors.trim('\n'))
 	}
 	dump(stmt)
-	mut itpt := interpreter.make(stmt: stmt, file: file_path)
+	// mut itpt := interpreter.make(stmt: stmt, file: file_path)
 }

@@ -2,7 +2,7 @@ module interpreter
 
 import w
 import w.ast
-import w.token
+// import w.token
 
 pub fn make(config Config) Interpreter {
 	p := Interpreter{

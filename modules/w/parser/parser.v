@@ -31,12 +31,17 @@ mut:
 	nud_lu  map[token.Kind]NudFunc
 	led_lu  map[token.Kind]LedFunc
 	stmt_lu map[token.Kind]StmtFunc
+	//
+	type_bp_lu  map[token.Kind]BindingPower
+	type_nud_lu map[token.Kind]TypeNudFunc
+	type_led_lu map[token.Kind]TypeLedFunc
 pub mut:
 	errors []w.WError
 }
 
 pub fn (mut p Parser) init() {
-	p.create_token_lookups()
+	p.register_token_lookups()
+	p.register_type_lookups()
 }
 
 @[params]
@@ -89,13 +94,18 @@ pub fn (p &Parser) done() bool {
 	return p.cur().kind == .eof
 }
 
+// cur returns the token currently parsed.
+pub fn (p &Parser) cur() token.Token {
+	return p.tokens[p.index] or { token.eof() }
+}
+
 // next forwards the parser by 1 token and returns current token.
 pub fn (mut p Parser) next() token.Token {
 	p.index++
 	for {
 		cur := p.cur()
 		// dump(cur)
-		if cur.kind in [.whitespace, .nl] {
+		if cur.kind in [.whitespace, .nl, .comment] {
 			p.index++
 			continue
 		}
@@ -104,17 +114,12 @@ pub fn (mut p Parser) next() token.Token {
 	return token.eof()
 }
 
-// cur returns the token currently parsed.
-pub fn (p &Parser) cur() token.Token {
-	return p.tokens[p.index] or { token.eof() }
-}
-
 pub fn (p &Parser) peek(n u8) token.Token {
 	mut i := p.index + n
 	for {
 		peek_ := p.tokens[i] or { token.eof() }
 		// dump(cur)
-		if peek_.kind in [.whitespace, .nl] {
+		if peek_.kind in [.whitespace, .nl, .comment] {
 			i++
 			continue
 		}
@@ -146,8 +151,7 @@ pub fn (mut p Parser) expect_any(expects ...token.Kind) !token.Token {
 // match advances to the next token if the current token matches `expect`
 // the next token is returned.
 pub fn (mut p Parser) match(kind token.Kind) bool {
-	cur := p.cur()
-	if kind == cur.kind {
+	if kind == p.cur().kind {
 		p.next()
 		return true
 	}
@@ -178,10 +182,10 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 				return p.decl_stmt()
 			}
 		}
+		// .key_fn {
+		// // p.fn_decl_stmt(token.FN)
+		// }
 		// p.block_stmt(token.OPEN_CURLY)
-		// p.decl_stmt(token.LET)
-		// p.decl_stmt(token.CONST)
-		// p.fn_decl_stmt(token.FN)
 		// p.if_stmt(token.IF)
 		// p.import_stmt(token.IMPORT)
 		// p.for_stmt(token.FOREACH)
@@ -198,7 +202,7 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 	return stmt_fn(mut p)
 }
 
-// decl_stmt parses `const = `
+// decl_stmt parses `const x = ` or `x := `
 pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	// tok := p.cur()
 
@@ -220,10 +224,14 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 		}
 	}
 
+	value := p.expr(.default)
+
+	typ := p.type_from_expr(value)
+
 	return ast.DeclStmt{
-		ident: ident.lexeme
-		value: p.expr(.default)
-		// type  :   w.Type
+		ident:    ident.lexeme
+		value:    value
+		type:     typ
 		is_const: is_const
 	}
 	//
@@ -232,4 +240,66 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	// return ast.ErrorStmt{
 	// 	value: p.last_error()
 	// }
+}
+
+pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
+	return match expr {
+		ast.ErrorExpr {
+			ast.IdentType{
+				type: .unknown
+			}
+		}
+		ast.FloatLiteral {
+			ast.IdentType{
+				type: .f64
+			}
+		}
+		ast.IntegerLiteral {
+			ast.IdentType{
+				type: .int
+			}
+		}
+		ast.StringExpr {
+			ast.IdentType{
+				type: .string
+			}
+		}
+		ast.IdentExpr {
+			ast.IdentType{
+				type: .unknown
+			}
+		}
+		ast.BinaryExpr {
+			// <left> +/-/>/< <right>
+			mut typ := w.Type.i8
+			if expr.operator.kind in [.and, .or, .not, .boolean_or_assign, .boolean_and_assign,
+				.eq, .ne, .gt, .lt, .ge, .le] {
+				typ = .bool
+			} else {
+				typ = p.type_from_expr(expr.right).type
+			}
+			ast.IdentType{
+				type: typ
+			}
+		}
+		ast.PrefixExpr {
+			// !/+/-<right>
+			mut typ := w.Type.i8
+			if expr.operator.kind == .not {
+				typ = .bool
+			} else {
+				typ = p.type_from_expr(expr.right).type
+			}
+			ast.IdentType{
+				type: typ
+			}
+		}
+		ast.AssignExpr {
+			// <left> = <right>
+			typ := p.type_from_expr(expr.right).type
+			ast.IdentType{
+				type: typ
+			}
+		}
+	}
 }

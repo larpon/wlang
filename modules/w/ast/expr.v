@@ -75,7 +75,7 @@ pub mut:
 // `a = b + 5`, `a += c + 2` etc.
 pub struct AssignExpr {
 pub mut:
-	left     Expr
+	left     Expr // assigned
 	operator token.Token
 	right    Expr
 }

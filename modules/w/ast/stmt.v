@@ -28,6 +28,6 @@ pub struct DeclStmt {
 pub mut:
 	ident    string
 	value    Expr
-	type     w.Type
+	type     Type
 	is_const bool
 }

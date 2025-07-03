@@ -64,21 +64,21 @@ pub enum Kind {
 	number // 123
 	string // 'foo'
 	// str_inter  // 'name=$user.name'
-	rune       // `A` - rune
-	plus       // +
-	dash       // -
-	star       // *
-	slash      // /
-	mod        // %
-	xor        // ^
-	pipe       // |
-	plus_plus  // ++
-	dash_dash  // --
-	and        // &&
-	or         // ||
-	not        // !
-	bit_not    // ~
-	question   // ?
+	rune      // `A` - rune
+	plus      // +
+	dash      // -
+	star      // *
+	slash     // /
+	mod       // %
+	xor       // ^
+	pipe      // |
+	plus_plus // ++
+	dash_dash // --
+	and       // &&
+	or        // ||
+	not       // !
+	bit_not   // ~
+	// question   // ?
 	comma      // ,
 	semi_colon // ;
 	colon      // :
