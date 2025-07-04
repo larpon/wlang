@@ -2,7 +2,7 @@ module ast
 
 import w
 
-pub type Stmt = ErrorStmt | BlockStmt | ExprStmt | DeclStmt
+pub type Stmt = ErrorStmt | PrintStmt | BlockStmt | ExprStmt | DeclStmt
 
 pub struct ErrorStmt {
 pub mut:
@@ -30,4 +30,9 @@ pub mut:
 	value    Expr
 	type     Type
 	is_const bool
+}
+
+pub struct PrintStmt {
+pub mut:
+	expr Expr
 }

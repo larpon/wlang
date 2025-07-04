@@ -89,6 +89,10 @@ pub fn any_expr(mut p Parser, bp BindingPower) ast.Expr {
 	return left
 }
 
+pub fn (mut p Parser) grouping() ast.Expr {
+	return grouping_expr(mut p)
+}
+
 // grouping_expr (NUD) parses code like `(<expr>)`.
 pub fn grouping_expr(mut p Parser) ast.Expr {
 	start_pos := p.cur().pos()

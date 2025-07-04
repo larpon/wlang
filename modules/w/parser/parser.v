@@ -180,6 +180,8 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 		.ident {
 			if p.peek(1).kind == .decl_assign {
 				return p.decl_stmt()
+			} else if tok.lexeme == 'println' {
+				return p.print_stmt()
 			}
 		}
 		// .key_fn {
@@ -240,6 +242,21 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	// return ast.ErrorStmt{
 	// 	value: p.last_error()
 	// }
+}
+
+// print_stmt parses `println(<expr>)`
+pub fn (mut p Parser) print_stmt() ast.Stmt {
+	start_pos := p.cur().pos()
+	p.expect(.ident) or {
+		p.error('could not parse print statement ${err.msg()}', pos: start_pos)
+		return ast.ErrorStmt{
+			value: p.last_error()
+		}
+	}
+	expr := p.grouping()
+	return ast.PrintStmt{
+		expr: expr
+	}
 }
 
 pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {

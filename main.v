@@ -78,6 +78,6 @@ fn run(source string, is_file bool) ! {
 	}
 	dump(stmt)
 	mut ip := interpreter.make(file: file_path)
-	value := ip.evaluate_stmt(stmt)
-	dump(value)
+	ip.execute(stmt)
+	// dump(value)
 }

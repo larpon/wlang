@@ -6,9 +6,20 @@ import w.token
 
 pub type Value = ErrorValue | IntegerValue | FloatValue | StringValue
 
+pub fn (v Value) string() string {
+	return match v {
+		ErrorValue { v.value.msg() }
+		IntegerValue { v.value.str() }
+		FloatValue { v.value.str() }
+		StringValue { v.value }
+	}
+}
+
 pub fn (vl Value) operator(kind token.Kind, vr Value) Value {
 	mut result_value := Value(ErrorValue{
-		value: 'could not do (${vl} ${kind} ${vr})'
+		value: w.WError{
+			text: 'could not do (${vl} ${kind} ${vr})'
+		}
 	})
 	if kind == .plus {
 		if vl is IntegerValue {
@@ -16,7 +27,7 @@ pub fn (vl Value) operator(kind token.Kind, vr Value) Value {
 				value: vl.value + vr.int()
 			}
 		} else if vl is FloatValue {
-			FloatValue{
+			return FloatValue{
 				value: vl.value + vr.f64()
 			}
 		}
@@ -26,7 +37,7 @@ pub fn (vl Value) operator(kind token.Kind, vr Value) Value {
 				value: vl.value - vr.int()
 			}
 		} else if vl is FloatValue {
-			FloatValue{
+			return FloatValue{
 				value: vl.value - vr.f64()
 			}
 		}
@@ -36,7 +47,7 @@ pub fn (vl Value) operator(kind token.Kind, vr Value) Value {
 				value: vl.value * vr.int()
 			}
 		} else if vl is FloatValue {
-			FloatValue{
+			return FloatValue{
 				value: vl.value * vr.f64()
 			}
 		}
@@ -47,7 +58,9 @@ pub fn (vl Value) operator(kind token.Kind, vr Value) Value {
 
 pub fn (v Value) prefix(kind token.Kind) Value {
 	mut result_value := Value(ErrorValue{
-		value: 'could not prefix (${kind} ${v})'
+		value: w.WError{
+			text: 'could not prefix (${kind} ${v})'
+		}
 	})
 	if kind == .plus {
 		if v is IntegerValue {
@@ -86,7 +99,7 @@ pub fn (v Value) f64() f64 {
 }
 
 pub struct ErrorValue {
-	value string
+	value w.WError
 }
 
 pub fn (v ErrorValue) int() int {

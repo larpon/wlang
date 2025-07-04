@@ -27,11 +27,11 @@ pub mut:
 	errors []w.WError
 }
 
-pub fn (mut ip Interpreter) evaluate_expr(expr ast.Expr) Value {
+pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Value {
 	match expr {
 		ast.ErrorExpr {
 			return ErrorValue{
-				value: expr.value.msg()
+				value: expr.value
 			}
 		}
 		ast.IntegerLiteral {
@@ -51,38 +51,45 @@ pub fn (mut ip Interpreter) evaluate_expr(expr ast.Expr) Value {
 		}
 		ast.IdentExpr {}
 		ast.BinaryExpr {
-			left_value := ip.evaluate_expr(expr.left)
-			return left_value.operator(expr.operator.kind, ip.evaluate_expr(expr.right))
+			left_value := ip.evaluate(expr.left)
+			return left_value.operator(expr.operator.kind, ip.evaluate(expr.right))
 		}
 		ast.PrefixExpr {
-			return ip.evaluate_expr(expr.right).prefix(expr.operator.kind)
+			return ip.evaluate(expr.right).prefix(expr.operator.kind)
 		}
 		ast.AssignExpr {}
 	}
 	return Value(ErrorValue{
-		value: 'reached end for ${expr}'
+		value: w.WError{
+			text: 'reached end for ${expr}'
+		}
 	})
 }
 
-pub fn (mut ip Interpreter) evaluate_stmt(stmt ast.Stmt) Value {
-	return match stmt {
+pub fn (mut ip Interpreter) execute(stmt ast.Stmt) {
+	match stmt {
 		ast.ErrorStmt {
 			ErrorValue{
-				value: stmt.value.msg()
+				value: stmt.value
 			}
 		}
 		ast.DeclStmt {
-			ip.evaluate_expr(stmt.value)
+			ip.evaluate(stmt.value)
 			// ident    string
 			// value    Expr
 			// type     Type
 			// is_const bool
 		}
 		ast.BlockStmt {
-			ip.evaluate_stmt(stmt.body[0]) // TODO: ouch
+			for stm in stmt.body {
+				ip.execute(stm)
+			}
+		}
+		ast.PrintStmt {
+			println(ip.evaluate(stmt.expr).string())
 		}
 		ast.ExprStmt {
-			ip.evaluate_expr(stmt.expr)
+			ip.evaluate(stmt.expr)
 		}
 	}
 }
