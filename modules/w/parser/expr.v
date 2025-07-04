@@ -91,15 +91,16 @@ pub fn any_expr(mut p Parser, bp BindingPower) ast.Expr {
 
 // grouping_expr (NUD) parses code like `(<expr>)`.
 pub fn grouping_expr(mut p Parser) ast.Expr {
+	start_pos := p.cur().pos()
 	p.expect(.lpar) or {
-		p.error('could not parse group expression ${err.msg()}', pos: p.cur().pos())
+		p.error('could not parse group expression ${err.msg()}', pos: start_pos)
 		return ast.ErrorExpr{
 			value: p.last_error()
 		}
 	}
 	expr := p.expr(.default)
 	p.expect(.rpar) or {
-		p.error('could not parse group expression ${err.msg()}', pos: p.cur().pos())
+		p.error('could not parse group expression ${err.msg()}', pos: start_pos)
 		return ast.ErrorExpr{
 			value: p.last_error()
 		}
