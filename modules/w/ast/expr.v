@@ -8,8 +8,8 @@ import token
 //
 
 pub type Expr = ErrorExpr
-	| FloatLiteral
-	| IntegerLiteral
+	| FloatLitExpr
+	| IntegerLitExpr
 	| StringExpr
 	| IdentExpr
 	| BinaryExpr
@@ -18,36 +18,33 @@ pub type Expr = ErrorExpr
 
 pub struct ErrorExpr {
 pub mut:
+	pos   w.Pos
 	value w.WError
 }
 
-// pub fn (e ErrorExpr) expr() {}
-
-pub struct FloatLiteral {
+pub struct FloatLitExpr {
 pub mut:
+	pos   w.Pos
 	value string
 }
 
-pub struct IntegerLiteral {
+pub struct IntegerLitExpr {
 pub mut:
+	pos   w.Pos
 	value string
 }
-
-// pub fn (e FloatExpr) expr() {}
 
 pub struct StringExpr {
 pub mut:
+	pos   w.Pos
 	value string
 }
-
-// pub fn (e StringExpr) expr() {}
 
 pub struct IdentExpr {
 pub mut:
+	pos   w.Pos
 	value string
 }
-
-// pub fn (e IdentExpr) expr() {}
 
 //
 // Complex expressions
@@ -56,28 +53,25 @@ pub mut:
 // 10 + 5 * 2
 pub struct BinaryExpr {
 pub mut:
+	pos      w.Pos
 	left     Expr
 	operator token.Token
 	right    Expr
 }
 
-// pub fn (e BinaryExpr) expr() {}
-
 // -/+<expr>
 pub struct PrefixExpr {
 pub mut:
+	pos      w.Pos
 	operator token.Token
 	right    Expr
 }
-
-// pub fn (e PrefixExpr) expr() {}
 
 // `a = b + 5`, `a += c + 2` etc.
 pub struct AssignExpr {
 pub mut:
+	pos      w.Pos
 	left     Expr // assigned
 	operator token.Token
 	right    Expr
 }
-
-// pub fn (e AssignExpr) expr() {}

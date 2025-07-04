@@ -10,10 +10,12 @@ pub fn number_expr(prefix string, tok token.Token) ast.Expr {
 	mut node := ast.Expr{}
 	node = if lit.index_any('.eE') >= 0 && lit[..2] !in ['0x', '0X', '0o', '0O', '0b', '0B'] {
 		ast.FloatLiteral{
+			pos:   tok.pos()
 			value: prefix + lit
 		}
 	} else {
 		ast.IntegerLiteral{
+			pos:   tok.pos()
 			value: prefix + lit
 		}
 	}
@@ -29,11 +31,13 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 		}
 		.string {
 			return ast.StringExpr{
+				pos:   tok.pos()
 				value: tok.lexeme.trim('\'"`')
 			}
 		}
 		.ident {
 			return ast.IdentExpr{
+				pos:   tok.pos()
 				value: tok.lexeme
 			}
 		}
@@ -42,6 +46,7 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 				pos: tok.pos()
 			)
 			return ast.ErrorExpr{
+				pos:   tok.pos()
 				value: p.last_error()
 			}
 		}
@@ -55,6 +60,7 @@ pub fn binary_expr(mut p Parser, left ast.Expr, bp BindingPower) ast.Expr {
 	p.next()
 	right := any_expr(mut p, bp)
 	return ast.BinaryExpr{
+		pos:      tok_operator.pos()
 		left:     left
 		operator: tok_operator
 		right:    right
@@ -70,6 +76,7 @@ pub fn any_expr(mut p Parser, bp BindingPower) ast.Expr {
 	nud_fn := p.nud_lu[tok.kind] or {
 		p.error('no (NUD) lookup for Kind.${tok.kind} (${tok.lexeme})', pos: tok.pos())
 		return ast.ErrorExpr{
+			pos:   tok.pos()
 			value: p.last_error()
 		}
 	}
@@ -99,6 +106,7 @@ pub fn grouping_expr(mut p Parser) ast.Expr {
 	p.expect(.lpar) or {
 		p.error('could not parse group expression ${err.msg()}', pos: start_pos)
 		return ast.ErrorExpr{
+			pos:   start_pos
 			value: p.last_error()
 		}
 	}
@@ -106,6 +114,7 @@ pub fn grouping_expr(mut p Parser) ast.Expr {
 	p.expect(.rpar) or {
 		p.error('could not parse group expression ${err.msg()}', pos: start_pos)
 		return ast.ErrorExpr{
+			pos:   start_pos
 			value: p.last_error()
 		}
 	}
@@ -125,6 +134,7 @@ pub fn prefix_expr(mut p Parser) ast.Expr {
 	}
 	right := any_expr(mut p, .default)
 	return ast.PrefixExpr{
+		pos:      tok_operator.pos()
 		operator: tok_operator
 		right:    right
 	}
@@ -137,6 +147,7 @@ pub fn assignment_expr(mut p Parser, left ast.Expr, bp BindingPower) ast.Expr {
 	p.next()
 	right := any_expr(mut p, bp)
 	return ast.AssignExpr{
+		pos:      tok_operator.pos()
 		left:     left
 		operator: tok_operator
 		right:    right

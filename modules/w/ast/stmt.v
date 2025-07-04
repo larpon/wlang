@@ -6,12 +6,14 @@ pub type Stmt = ErrorStmt | PrintStmt | BlockStmt | ExprStmt | DeclStmt
 
 pub struct ErrorStmt {
 pub mut:
+	pos   w.Pos
 	value w.WError
 }
 
 // { ... []Stmt }
 pub struct BlockStmt {
 pub mut:
+	pos  w.Pos
 	body []Stmt
 }
 
@@ -19,6 +21,7 @@ pub mut:
 
 pub struct ExprStmt {
 pub mut:
+	pos  w.Pos
 	expr Expr
 }
 
@@ -26,6 +29,7 @@ pub mut:
 
 pub struct DeclStmt {
 pub mut:
+	pos      w.Pos
 	ident    string
 	value    Expr
 	type     Type
@@ -34,5 +38,6 @@ pub mut:
 
 pub struct PrintStmt {
 pub mut:
+	pos  w.Pos
 	expr Expr
 }

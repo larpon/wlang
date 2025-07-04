@@ -198,6 +198,7 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 	stmt_fn := p.stmt_lu[tok.kind] or {
 		expr := any_expr(mut p, .default)
 		return ast.ExprStmt{
+			pos:  tok.pos()
 			expr: expr
 		}
 	}
@@ -213,6 +214,7 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	p.expect(.ident) or {
 		p.error('could not parse declaration statement ${err.msg()}', pos: ident.pos())
 		return ast.ErrorStmt{
+			pos:   ident.pos()
 			value: p.last_error()
 		}
 	}
@@ -222,6 +224,7 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 			pos: tok_assign.pos()
 		)
 		return ast.ErrorStmt{
+			pos:   ident.pos()
 			value: p.last_error()
 		}
 	}
@@ -231,6 +234,7 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	typ := p.type_from_expr(value)
 
 	return ast.DeclStmt{
+		pos:      ident.pos()
 		ident:    ident.lexeme
 		value:    value
 		type:     typ
@@ -250,11 +254,13 @@ pub fn (mut p Parser) print_stmt() ast.Stmt {
 	p.expect(.ident) or {
 		p.error('could not parse print statement ${err.msg()}', pos: start_pos)
 		return ast.ErrorStmt{
+			pos:   start_pos
 			value: p.last_error()
 		}
 	}
 	expr := p.grouping()
 	return ast.PrintStmt{
+		pos:  start_pos
 		expr: expr
 	}
 }
