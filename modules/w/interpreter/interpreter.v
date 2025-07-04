@@ -34,12 +34,12 @@ pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Value {
 				value: expr.value
 			}
 		}
-		ast.IntegerLiteral {
+		ast.IntegerLitExpr {
 			return IntegerValue{
 				value: expr.value.int()
 			}
 		}
-		ast.FloatLiteral {
+		ast.FloatLitExpr {
 			return FloatValue{
 				value: expr.value.f64()
 			}

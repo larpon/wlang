@@ -9,12 +9,12 @@ pub fn number_expr(prefix string, tok token.Token) ast.Expr {
 	// dump(lit)
 	mut node := ast.Expr{}
 	node = if lit.index_any('.eE') >= 0 && lit[..2] !in ['0x', '0X', '0o', '0O', '0b', '0B'] {
-		ast.FloatLiteral{
+		ast.FloatLitExpr{
 			pos:   tok.pos()
 			value: prefix + lit
 		}
 	} else {
-		ast.IntegerLiteral{
+		ast.IntegerLitExpr{
 			pos:   tok.pos()
 			value: prefix + lit
 		}

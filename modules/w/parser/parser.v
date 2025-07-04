@@ -272,12 +272,12 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 				type: .unknown
 			}
 		}
-		ast.FloatLiteral {
+		ast.FloatLitExpr {
 			ast.IdentType{
 				type: .f64
 			}
 		}
-		ast.IntegerLiteral {
+		ast.IntegerLitExpr {
 			ast.IdentType{
 				type: .int
 			}
