@@ -73,9 +73,8 @@ pub fn (mut p Parser) error(msg string, error_config ErrorConfig) {
 	p.errors << w.WError{
 		text:     text
 		location: w.Location{
-			path:  if p.config.file != '' { p.config.file } else { 'memory.w' }
-			start: error_config.pos
-			// end:   token.
+			path: if p.config.file != '' { p.config.file } else { 'memory.w' }
+			pos:  error_config.pos
 		}
 		details:  details
 	}
@@ -231,7 +230,7 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 
 	value := p.expr(.default)
 
-	typ := p.type_from_expr(value)
+	typ := p.infer_type_from_expr(value)
 
 	return ast.DeclStmt{
 		pos:      ident.pos()
@@ -265,7 +264,7 @@ pub fn (mut p Parser) print_stmt() ast.Stmt {
 	}
 }
 
-pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
+pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) ast.Type {
 	return match expr {
 		ast.ErrorExpr {
 			ast.IdentType{
@@ -279,7 +278,7 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 		}
 		ast.IntegerLitExpr {
 			ast.IdentType{
-				type: .int
+				type: .i64
 			}
 		}
 		ast.StringExpr {
@@ -299,7 +298,7 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 				.eq, .ne, .gt, .lt, .ge, .le] {
 				typ = .bool
 			} else {
-				typ = p.type_from_expr(expr.right).type
+				typ = p.infer_type_from_expr(expr.left).type
 			}
 			ast.IdentType{
 				type: typ
@@ -311,7 +310,7 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 			if expr.operator.kind == .not {
 				typ = .bool
 			} else {
-				typ = p.type_from_expr(expr.right).type
+				typ = p.infer_type_from_expr(expr.right).type
 			}
 			ast.IdentType{
 				type: typ
@@ -319,7 +318,7 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 		}
 		ast.AssignExpr {
 			// <left> = <right>
-			typ := p.type_from_expr(expr.right).type
+			typ := p.infer_type_from_expr(expr.right).type
 			ast.IdentType{
 				type: typ
 			}

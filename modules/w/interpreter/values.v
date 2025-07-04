@@ -18,7 +18,7 @@ pub fn (v Value) string() string {
 pub fn (vl Value) operator(kind token.Kind, vr Value) Value {
 	mut result_value := Value(ErrorValue{
 		value: w.WError{
-			text: 'could not do (${vl} ${kind} ${vr})'
+			text: '(${@FILE_LINE}) could not do (${vl} ${kind} ${vr})'
 		}
 	})
 	if kind == .plus {
@@ -59,7 +59,7 @@ pub fn (vl Value) operator(kind token.Kind, vr Value) Value {
 pub fn (v Value) prefix(kind token.Kind) Value {
 	mut result_value := Value(ErrorValue{
 		value: w.WError{
-			text: 'could not prefix (${kind} ${v})'
+			text: '(${@FILE_LINE}) could not prefix (${kind} ${v})'
 		}
 	})
 	if kind == .plus {
@@ -68,7 +68,7 @@ pub fn (v Value) prefix(kind token.Kind) Value {
 				value: 0 + v.int()
 			}
 		} else if v is FloatValue {
-			FloatValue{
+			return FloatValue{
 				value: 0 + v.f64()
 			}
 		}
@@ -78,7 +78,7 @@ pub fn (v Value) prefix(kind token.Kind) Value {
 				value: -v.int()
 			}
 		} else if v is FloatValue {
-			FloatValue{
+			return FloatValue{
 				value: -v.f64()
 			}
 		}

@@ -17,14 +17,13 @@ pub:
 @[params]
 pub struct Location {
 pub:
-	path  string
-	start Pos
-	end   Pos
+	path string
+	pos  Pos
 }
 
 // msg implements the `IError.msg()` method.
 pub fn (e WError) msg() string {
-	location := '${e.location.path}:${e.location.start.line}:${e.location.start.col}'
+	location := '${e.location.path}:${e.location.pos.line}:${e.location.pos.col}'
 	mut output := '${location}: error: ${e.text}'
 	if e.details.text != '' {
 		output += '\ndetails:\n${e.details.text}'

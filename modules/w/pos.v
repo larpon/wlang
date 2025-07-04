@@ -7,3 +7,18 @@ pub:
 	col   int // column in the source code
 	line  int // line number in the source code
 }
+
+pub fn (p Pos) str() string {
+	return p.flat()
+}
+
+pub fn (p Pos) length(len int) Pos {
+	return Pos{
+		...p
+		len: len
+	}
+}
+
+pub fn (p Pos) flat() string {
+	return '${@MOD}.Pos{ index: ${p.index}, len: ${p.len}, col: ${p.col}, line: ${p.line} }'
+}
