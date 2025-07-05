@@ -4,81 +4,91 @@ import w
 // import w.ast
 import w.token
 
-pub type Value = ErrorValue | IntegerValue | FloatValue | StringValue
+pub type Var = ErrorVar | IntegerVar | FloatVar | StringVar | IdentVar | VoidVar
 
-pub fn (v Value) string() string {
+pub fn (v Var) string() string {
 	return match v {
-		ErrorValue { v.value.msg() }
-		IntegerValue { v.value.str() }
-		FloatValue { v.value.str() }
-		StringValue { v.value }
+		ErrorVar { v.value.msg() }
+		IntegerVar { v.value.str() }
+		FloatVar { v.value.str() }
+		StringVar { v.value }
+		IdentVar { v.value.string() }
+		VoidVar { '<void>' }
 	}
 }
 
-pub fn (vl Value) operator(kind token.Kind, vr Value) Value {
-	mut result_value := Value(ErrorValue{
+pub fn (vl Var) operator(kind token.Kind, vr Var) Var {
+	mut result_value := Var(ErrorVar{
 		value: w.WError{
 			text: '(${@FILE_LINE}) could not do (${vl} ${kind} ${vr})'
 		}
 	})
+
+	mut vr_unwrap := vr
+	if mut vr_unwrap is IdentVar {
+		vr_unwrap = vr_unwrap.value
+	}
+	if vl is IdentVar {
+		return vl.value.operator(kind, vr_unwrap)
+	}
+
 	if kind == .plus {
-		if vl is IntegerValue {
-			return IntegerValue{
-				value: vl.value + vr.int()
+		if vl is IntegerVar {
+			return IntegerVar{
+				value: vl.value + vr_unwrap.int()
 			}
-		} else if vl is FloatValue {
-			return FloatValue{
-				value: vl.value + vr.f64()
+		} else if vl is FloatVar {
+			return FloatVar{
+				value: vl.value + vr_unwrap.f64()
 			}
 		}
 	} else if kind == .dash {
-		if vl is IntegerValue {
-			return IntegerValue{
-				value: vl.value - vr.int()
+		if vl is IntegerVar {
+			return IntegerVar{
+				value: vl.value - vr_unwrap.int()
 			}
-		} else if vl is FloatValue {
-			return FloatValue{
-				value: vl.value - vr.f64()
+		} else if vl is FloatVar {
+			return FloatVar{
+				value: vl.value - vr_unwrap.f64()
 			}
 		}
 	} else if kind == .star {
-		if vl is IntegerValue {
-			return IntegerValue{
-				value: vl.value * vr.int()
+		if vl is IntegerVar {
+			return IntegerVar{
+				value: vl.value * vr_unwrap.int()
 			}
-		} else if vl is FloatValue {
-			return FloatValue{
-				value: vl.value * vr.f64()
+		} else if vl is FloatVar {
+			return FloatVar{
+				value: vl.value * vr_unwrap.f64()
 			}
 		}
 	}
-
 	return result_value
 }
 
-pub fn (v Value) prefix(kind token.Kind) Value {
-	mut result_value := Value(ErrorValue{
+pub fn (v Var) prefix(kind token.Kind) Var {
+	mut result_value := Var(ErrorVar{
 		value: w.WError{
 			text: '(${@FILE_LINE}) could not prefix (${kind} ${v})'
 		}
 	})
 	if kind == .plus {
-		if v is IntegerValue {
-			return IntegerValue{
+		if v is IntegerVar {
+			return IntegerVar{
 				value: 0 + v.int()
 			}
-		} else if v is FloatValue {
-			return FloatValue{
+		} else if v is FloatVar {
+			return FloatVar{
 				value: 0 + v.f64()
 			}
 		}
 	} else if kind == .dash {
-		if v is IntegerValue {
-			return IntegerValue{
+		if v is IntegerVar {
+			return IntegerVar{
 				value: -v.int()
 			}
-		} else if v is FloatValue {
-			return FloatValue{
+		} else if v is FloatVar {
+			return FloatVar{
 				value: -v.f64()
 			}
 		}
@@ -86,62 +96,55 @@ pub fn (v Value) prefix(kind token.Kind) Value {
 	return result_value
 }
 
-pub fn (v Value) int() int {
+pub fn (v Var) int() int {
 	return match v {
-		ErrorValue, IntegerValue, FloatValue, StringValue { v.int() }
+		IntegerVar, FloatVar { v.int() }
+		ErrorVar, StringVar, IdentVar, VoidVar { 0 }
 	}
 }
 
-pub fn (v Value) f64() f64 {
+pub fn (v Var) f64() f64 {
 	return match v {
-		ErrorValue, IntegerValue, FloatValue, StringValue { v.f64() }
+		IntegerVar, FloatVar { v.f64() }
+		ErrorVar, StringVar, IdentVar, VoidVar { 0 }
 	}
 }
 
-pub struct ErrorValue {
+pub struct ErrorVar {
 	value w.WError
 }
 
-pub fn (v ErrorValue) int() int {
-	return 0
-}
-
-pub fn (v ErrorValue) f64() f64 {
-	return 0
-}
-
-pub struct IntegerValue {
+pub struct IntegerVar {
 	value int
 }
 
-pub fn (v IntegerValue) int() int {
+pub fn (v IntegerVar) int() int {
 	return v.value
 }
 
-pub fn (v IntegerValue) f64() f64 {
+pub fn (v IntegerVar) f64() f64 {
 	return f64(v.value)
 }
 
-pub struct FloatValue {
+pub struct FloatVar {
 	value f64
 }
 
-pub fn (v FloatValue) int() int {
+pub fn (v FloatVar) int() int {
 	return int(v.value)
 }
 
-pub fn (v FloatValue) f64() f64 {
+pub fn (v FloatVar) f64() f64 {
 	return v.value
 }
 
-pub struct StringValue {
+pub struct StringVar {
 	value string
 }
 
-pub fn (v StringValue) int() int {
-	return 0
+pub struct IdentVar {
+	name  string
+	value Var
 }
 
-pub fn (v StringValue) f64() f64 {
-	return 0
-}
+pub struct VoidVar {}

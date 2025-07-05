@@ -42,7 +42,7 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 			}
 		}
 		else {
-			p.error('no match for primary expression for Kind.${tok.kind} (${tok.lexeme})',
+			p.error('(${@FILE_LINE}) no match for primary expression for Kind.${tok.kind} (${tok.lexeme})',
 				pos: tok.pos()
 			)
 			return ast.ErrorExpr{
@@ -74,7 +74,9 @@ pub fn (mut p Parser) expr(bp BindingPower) ast.Expr {
 pub fn any_expr(mut p Parser, bp BindingPower) ast.Expr {
 	mut tok := p.cur()
 	nud_fn := p.nud_lu[tok.kind] or {
-		p.error('no (NUD) lookup for Kind.${tok.kind} (${tok.lexeme})', pos: tok.pos())
+		p.error('(${@FILE_LINE}) no (NUD) lookup for Kind.${tok.kind} (${tok.lexeme})',
+			pos: tok.pos()
+		)
 		return ast.ErrorExpr{
 			pos:   tok.pos()
 			value: p.last_error()
@@ -104,7 +106,7 @@ pub fn (mut p Parser) grouping() ast.Expr {
 pub fn grouping_expr(mut p Parser) ast.Expr {
 	start_pos := p.cur().pos()
 	p.expect(.lpar) or {
-		p.error('could not parse group expression ${err.msg()}', pos: start_pos)
+		p.error('(${@FILE_LINE}) could not parse group expression ${err.msg()}', pos: start_pos)
 		return ast.ErrorExpr{
 			pos:   start_pos
 			value: p.last_error()
@@ -112,7 +114,7 @@ pub fn grouping_expr(mut p Parser) ast.Expr {
 	}
 	expr := p.expr(.default)
 	p.expect(.rpar) or {
-		p.error('could not parse group expression ${err.msg()}', pos: start_pos)
+		p.error('(${@FILE_LINE}) could not parse group expression ${err.msg()}', pos: start_pos)
 		return ast.ErrorExpr{
 			pos:   start_pos
 			value: p.last_error()
@@ -120,6 +122,7 @@ pub fn grouping_expr(mut p Parser) ast.Expr {
 	}
 	return expr
 }
+
 
 // prefix_expr (NUD) parses code like `-<expr>` where `-` is the prefix.
 pub fn prefix_expr(mut p Parser) ast.Expr {

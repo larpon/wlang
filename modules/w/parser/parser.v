@@ -134,7 +134,7 @@ pub fn (mut p Parser) expect(expect token.Kind) !token.Token {
 	if expect == cur.kind {
 		return p.next()
 	}
-	return error('(${@FILE_LINE}) expected .${expect} got .${cur.kind}')
+	return error('(${@FILE_LINE}) expected ".${expect}" got ".${cur.kind}"')
 }
 
 pub fn (mut p Parser) expect_any(expects ...token.Kind) !token.Token {
@@ -144,7 +144,7 @@ pub fn (mut p Parser) expect_any(expects ...token.Kind) !token.Token {
 			return p.next()
 		}
 	}
-	return error('(${@FILE_LINE}) expected any of ${expects} got .${cur.kind}')
+	return error('(${@FILE_LINE}) expected any of ${expects} got ".${cur.kind}"')
 }
 
 // match advances to the next token if the current token matches `expect`
@@ -160,12 +160,9 @@ pub fn (mut p Parser) match(kind token.Kind) bool {
 pub fn (mut p Parser) parse_all() !ast.Stmt {
 	mut root := ast.BlockStmt{}
 	p.next() // first forward
-	// dump(p.done())
-	// dump(p.cur())
 	for !p.done() {
 		root.body << p.stmt()
 	}
-
 	return root
 }
 
@@ -183,10 +180,12 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 				return p.print_stmt()
 			}
 		}
+		.lcbr {
+			return p.block_stmt()
+		}
 		// .key_fn {
 		// // p.fn_decl_stmt(token.FN)
 		// }
-		// p.block_stmt(token.OPEN_CURLY)
 		// p.if_stmt(token.IF)
 		// p.import_stmt(token.IMPORT)
 		// p.for_stmt(token.FOREACH)
@@ -204,6 +203,35 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 	return stmt_fn(mut p)
 }
 
+// block_stmt parses code like `{ ... }`.
+pub fn (mut p Parser) block_stmt() ast.Stmt {
+	start_pos := p.cur().pos()
+	p.expect(.lcbr) or {
+		p.error('(${@FILE_LINE}) error parsing start of block statement ${err.msg()}',
+			pos: start_pos
+		)
+		return ast.ErrorStmt{
+			pos:   start_pos
+			value: p.last_error()
+		}
+	}
+	mut body := []ast.Stmt{}
+	for !p.done() {
+		body << p.stmt()
+		if p.match(.rcbr) {
+			return ast.BlockStmt{
+				body: body
+			}
+		}
+	}
+
+	p.error('(${@FILE_LINE}) could not find end of block statement', pos: start_pos)
+	return ast.ErrorStmt{
+		pos:   start_pos
+		value: p.last_error()
+	}
+}
+
 // decl_stmt parses `const x = ` or `x := `
 pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	// tok := p.cur()
@@ -211,7 +239,9 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	is_const := p.match(.key_const)
 	ident := p.cur()
 	p.expect(.ident) or {
-		p.error('could not parse declaration statement ${err.msg()}', pos: ident.pos())
+		p.error('(${@FILE_LINE}) could not parse declaration statement ${err.msg()}',
+			pos: ident.pos()
+		)
 		return ast.ErrorStmt{
 			pos:   ident.pos()
 			value: p.last_error()
@@ -219,7 +249,7 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	}
 	tok_assign := p.cur()
 	p.expect_any(.assign, .decl_assign) or {
-		p.error('could not parse declaration statement ${err.msg()}',
+		p.error('(${@FILE_LINE}) could not parse declaration statement ${err.msg()}',
 			pos: tok_assign.pos()
 		)
 		return ast.ErrorStmt{
@@ -240,7 +270,7 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 		is_const: is_const
 	}
 	//
-	// p.error('${@FILE_LINE}: could not parse declaration statement for Kind.${tok.kind} (${tok.lexeme})',
+	// p.error('(${@FILE_LINE}) could not parse declaration statement for Kind.${tok.kind} (${tok.lexeme})',
 	// 	tok.pos)
 	// return ast.ErrorStmt{
 	// 	value: p.last_error()
@@ -251,7 +281,7 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 pub fn (mut p Parser) print_stmt() ast.Stmt {
 	start_pos := p.cur().pos()
 	p.expect(.ident) or {
-		p.error('could not parse print statement ${err.msg()}', pos: start_pos)
+		p.error('(${@FILE_LINE}) could not parse print statement ${err.msg()}', pos: start_pos)
 		return ast.ErrorStmt{
 			pos:   start_pos
 			value: p.last_error()

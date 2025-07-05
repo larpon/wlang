@@ -250,6 +250,7 @@ pub fn (mut s Scanner) scan() token.Token {
 }
 
 pub fn (mut s Scanner) scan_string() token.Token {
+	// s.lexeme = ''
 	pos := s.pos()
 	ch_cur := s.cur()
 	mut ch_ascii := ch_cur.ascii_str()
@@ -275,6 +276,7 @@ pub fn (mut s Scanner) scan_string() token.Token {
 }
 
 pub fn (mut s Scanner) scan_number() token.Token {
+	// s.lexeme = ''
 	pos := s.pos()
 	ch_cur := s.cur()
 	mut ch_ascii := ch_cur.ascii_str()
@@ -300,6 +302,7 @@ pub fn (mut s Scanner) scan_number() token.Token {
 }
 
 pub fn (mut s Scanner) scan_identifier() token.Token {
+	// s.lexeme = ''
 	pos := s.pos()
 	ch_cur := s.cur()
 	mut ch_ascii := ch_cur.ascii_str()
@@ -307,11 +310,17 @@ pub fn (mut s Scanner) scan_identifier() token.Token {
 		s.error('${@FILE_LINE} unexpected start of identifier "${ch_ascii}"', pos)
 	}
 	s.lexeme += ch_ascii
+	mut ch_peek_1 := s.peek(1)
+	if !(is_alpha(ch_peek_1) || ch_peek_1.is_digit()) {
+		keyword_or_ident := token.Kind.from('key_' + s.lexeme) or { token.Kind.ident }
+		return token.make(keyword_or_ident, s.lexeme, pos)
+		// return token.make(token.Kind.from('key_' + s.lexeme) or { token.Kind.ident }, s.lexeme, pos)
+	}
 	for !s.done() {
 		ch := s.next()
 		ch_ascii = ch.ascii_str()
 		s.lexeme += ch_ascii
-		ch_peek_1 := s.peek(1)
+		ch_peek_1 = s.peek(1)
 		if is_alpha(ch_peek_1) || ch_peek_1.is_digit() {
 			continue
 		}
@@ -323,6 +332,7 @@ pub fn (mut s Scanner) scan_identifier() token.Token {
 }
 
 pub fn (mut s Scanner) scan_inline_comment() token.Token {
+	// s.lexeme = ''
 	pos := s.pos()
 	ch_cur := s.cur()
 	mut ch_ascii := ch_cur.ascii_str()
@@ -347,6 +357,7 @@ pub fn (mut s Scanner) scan_inline_comment() token.Token {
 }
 
 pub fn (mut s Scanner) scan_block_comment() token.Token {
+	// s.lexeme = ''
 	pos := s.pos()
 	mut balance := 0
 	ch_cur := s.cur()
