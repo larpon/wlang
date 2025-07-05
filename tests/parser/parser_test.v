@@ -21,7 +21,7 @@ fn run(file string) ! {
 	)
 	p.init()
 	eprintln('parsing "${file}"...')
-	stmt := p.parse_all()!
+	stmt := p.parse()!
 	if p.errors.len > 0 {
 		mut errors := ''
 		for e in p.errors {

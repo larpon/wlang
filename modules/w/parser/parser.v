@@ -157,7 +157,7 @@ pub fn (mut p Parser) match(kind token.Kind) bool {
 	return false
 }
 
-pub fn (mut p Parser) parse_all() !ast.Stmt {
+pub fn (mut p Parser) parse() !ast.Stmt {
 	mut root := ast.BlockStmt{}
 	p.next() // first forward
 	for !p.done() {
