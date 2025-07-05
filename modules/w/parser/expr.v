@@ -123,7 +123,6 @@ pub fn grouping_expr(mut p Parser) ast.Expr {
 	return expr
 }
 
-
 // prefix_expr (NUD) parses code like `-<expr>` where `-` is the prefix.
 pub fn prefix_expr(mut p Parser) ast.Expr {
 	tok_operator := p.cur()
