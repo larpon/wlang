@@ -54,3 +54,19 @@ fn test_interpreter() {
 	}
 	assert true
 }
+
+fn test_interpreter_errors() {
+	tests_root_path := os.join_path(os.real_path(@VMODROOT), 'tests', 'interpreter')
+	files := os.walk_ext(tests_root_path, '.w')
+	for file in files {
+		if !os.file_name(file).starts_with('error_') {
+			eprintln('Skipping "${file}"...')
+			continue
+		}
+		run(file) or {
+			eprintln('Correctly errored "${err.msg()}"')
+			continue
+		}
+		assert false
+	}
+}

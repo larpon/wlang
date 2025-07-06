@@ -31,7 +31,7 @@ fn run(file string) ! {
 	}
 }
 
-fn test_interpreter() {
+fn test_parser() {
 	tests_root_path := os.join_path(os.real_path(@VMODROOT), 'tests', 'parser')
 	files := os.walk_ext(tests_root_path, '.w')
 	for file in files {
