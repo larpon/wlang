@@ -106,7 +106,7 @@ pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Var {
 			return ip.evaluate(expr.right).prefix(expr.operator.kind)
 		}
 		ast.AssignExpr {
-			ip.assign_var(expr)
+			ip.assign_expr(expr)
 			return VoidVar{}
 		}
 	}
@@ -117,24 +117,18 @@ pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Var {
 	})
 }
 
-pub fn (mut ip Interpreter) declare_var(stmt ast.DeclStmt) {
+pub fn (mut ip Interpreter) decl_stmt(stmt ast.DeclStmt) {
 	ident := stmt.ident
 	value := ip.evaluate(stmt.value)
-	// ident    string
-	// value    Expr
-	// type     Type
-	// is_const bool
 	if _ := ip.scope.get_scope(ident) {
 		ip.error('(${@FILE_LINE}) can not redeclare variable "${ident}"', pos: stmt.pos)
-		// return Var(ErrorVar{
-		// 	value: ip.last_error()
-		// })
+		return
 	}
-	// eprintln('declaring ${ident} = ${value}')
 	ip.scope.set(ident, value)
+	// TODO: transfer const info along here so scope.set can use it later
 }
 
-pub fn (mut ip Interpreter) assign_var(stmt ast.AssignExpr) {
+pub fn (mut ip Interpreter) assign_expr(stmt ast.AssignExpr) {
 	ident_var := ip.evaluate(stmt.left)
 	// dump(stmt.left)
 	// dump(ident_var)
@@ -168,7 +162,7 @@ pub fn (mut ip Interpreter) execute(stmt ast.Stmt) {
 			}
 		}
 		ast.DeclStmt {
-			ip.declare_var(stmt)
+			ip.decl_stmt(stmt)
 		}
 		ast.BlockStmt {
 			ip.push_scope()

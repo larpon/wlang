@@ -80,4 +80,11 @@ fn run(source string, is_file bool) ! {
 	mut ip := interpreter.make(file: file_path)
 	ip.execute(stmt)
 	// dump(value)
+	if ip.errors.len > 0 {
+		mut errors := ''
+		for e in ip.errors {
+			errors += e.msg() + '\n'
+		}
+		return error(errors.trim('\n'))
+	}
 }
