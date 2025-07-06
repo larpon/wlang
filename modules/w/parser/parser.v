@@ -103,7 +103,6 @@ pub fn (mut p Parser) next() token.Token {
 	p.index++
 	for {
 		cur := p.cur()
-		// dump(cur)
 		if cur.kind in [.whitespace, .nl, .comment] {
 			p.index++
 			continue
@@ -113,16 +112,19 @@ pub fn (mut p Parser) next() token.Token {
 	return token.eof()
 }
 
-pub fn (p &Parser) peek(n u8) token.Token {
+pub fn (p &Parser) peek(n i8) token.Token {
 	mut i := p.index + n
 	for {
-		peek_ := p.tokens[i] or { token.eof() }
-		// dump(cur)
-		if peek_.kind in [.whitespace, .nl, .comment] {
-			i++
+		peek := p.tokens[i] or { token.eof() }
+		if peek.kind in [.whitespace, .nl, .comment] {
+			if n > 0 {
+				i++
+			} else {
+				i--
+			}
 			continue
 		}
-		return peek_
+		return peek
 	}
 	return token.eof()
 }
