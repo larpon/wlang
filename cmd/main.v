@@ -6,6 +6,12 @@ import w.scanner
 import w.parser
 import w.interpreter
 
+@[params]
+struct RunConfig {
+	is_file bool
+	verbose bool
+}
+
 fn main() {
 	args := os.args[1..]
 	if args.len > 1 {
@@ -14,35 +20,39 @@ fn main() {
 	} else if args.len == 1 {
 		file_path_or_code := args[0]
 		if os.is_file(file_path_or_code) {
-			run_file(file_path_or_code) or { eprintln('run_file failed:\n${err.msg()}') }
+			run(file_path_or_code, is_file: true, verbose: true) or {
+				eprintln('run_file failed:\n${err.msg()}')
+				exit(1)
+			}
 		} else {
-			run_code(file_path_or_code) or { eprintln('run_code failed:\n${err.msg()}') }
+			run(file_path_or_code, verbose: true) or {
+				eprintln('run_code failed:\n${err.msg()}')
+				exit(1)
+			}
 		}
 	} else {
 		run_repl()!
 	}
 }
 
-fn run_file(path string) ! {
-	run(path, true)!
-}
-
-fn run_code(code string) ! {
-	run(code, false)!
-}
-
 fn run_repl() ! {
 	mut rl := readline.Readline{}
+	mut source := []string{}
 	for {
 		line := rl.read_line('>>> ') or { break }
-		run(line, false)!
+		lines := source.join('\n') + line
+		run(lines) or {
+			eprintln('run failed:\n${err.msg()}')
+			continue
+		}
+		source << line.trim_space()
 	}
 }
 
-fn run(source string, is_file bool) ! {
+fn run(source string, config RunConfig) ! {
 	mut source_code := ''
 	mut file_path := ''
-	if is_file {
+	if config.is_file {
 		source_code = os.read_file(source)!
 		file_path = source
 	} else {
@@ -58,8 +68,11 @@ fn run(source string, is_file bool) ! {
 		}
 		return error(errors.trim('\n'))
 	}
-	for token in tokens {
-		println(token.flat())
+
+	if config.verbose {
+		for token in tokens {
+			println(token.flat())
+		}
 	}
 
 	mut p := parser.make(
@@ -76,7 +89,9 @@ fn run(source string, is_file bool) ! {
 		}
 		return error(errors.trim('\n'))
 	}
-	dump(stmt)
+	if config.verbose {
+		dump(stmt)
+	}
 	mut ip := interpreter.make(file: file_path)
 	ip.execute(stmt)
 	// dump(value)

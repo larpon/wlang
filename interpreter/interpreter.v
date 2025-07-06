@@ -130,8 +130,6 @@ pub fn (mut ip Interpreter) decl_stmt(stmt ast.DeclStmt) {
 
 pub fn (mut ip Interpreter) assign_expr(stmt ast.AssignExpr) {
 	ident_var := ip.evaluate(stmt.left)
-	// dump(stmt.left)
-	// dump(ident_var)
 	if ident_var is IdentVar {
 		mut scope := ip.scope.get_scope(ident_var.name) or {
 			ip.error('(${@FILE_LINE}) can not assign to undeclared variable "${ident_var.name}"',
@@ -140,18 +138,13 @@ pub fn (mut ip Interpreter) assign_expr(stmt ast.AssignExpr) {
 			return
 		}
 		value := ip.evaluate(stmt.right)
-
-		// eprintln('assigning ${ident_var.name} = ${value}')
 		scope.set(ident_var.name, value)
 	} else {
-		ip.error('(${@FILE_LINE}) can not assign to variable at stmt.left "${stmt.left}"',
+		ip.error('(${@FILE_LINE}) can not assign to variable',
 			pos: stmt.pos
 		)
+		return
 	}
-	// pos:      tok_operator.pos()
-	// left:     left
-	// operator: tok_operator
-	// right:    right
 }
 
 pub fn (mut ip Interpreter) execute(stmt ast.Stmt) {
