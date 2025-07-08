@@ -128,20 +128,39 @@ pub fn (mut ip Interpreter) decl_stmt(stmt ast.DeclStmt) {
 	// TODO: transfer const info along here so scope.set can use it later
 }
 
-pub fn (mut ip Interpreter) assign_expr(stmt ast.AssignExpr) {
-	ident_var := ip.evaluate(stmt.left)
+pub fn (mut ip Interpreter) assign_expr(expr ast.AssignExpr) {
+	ident_var := ip.evaluate(expr.left)
 	if ident_var is IdentVar {
 		mut scope := ip.scope.get_scope(ident_var.name) or {
 			ip.error('(${@FILE_LINE}) can not assign to undeclared variable "${ident_var.name}"',
-				pos: stmt.pos
+				pos: expr.pos
 			)
 			return
 		}
-		value := ip.evaluate(stmt.right)
+
+		mut value := Var{}
+		match expr.operator.kind {
+			.plus_assign { // +=
+				value = ident_var.value.operator(.plus, ip.evaluate(expr.right))
+			}
+			.dash_assign { // -=
+				value = ident_var.value.operator(.dash, ip.evaluate(expr.right))
+			}
+			.star_assign { // *=
+				value = ident_var.value.operator(.star, ip.evaluate(expr.right))
+			}
+			.slash_assign { // /=
+				value = ident_var.value.operator(.slash, ip.evaluate(expr.right))
+			}
+			else {
+				value = ip.evaluate(expr.right)
+			}
+		}
+
 		scope.set(ident_var.name, value)
 	} else {
 		ip.error('(${@FILE_LINE}) can not assign to variable',
-			pos: stmt.pos
+			pos: expr.pos
 		)
 		return
 	}

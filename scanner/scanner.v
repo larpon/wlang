@@ -227,7 +227,7 @@ pub fn (mut s Scanner) scan() token.Token {
 					return s.scan_inline_comment()
 				} else if ch_peek_1 == `*` {
 					return s.scan_block_comment()
-				} else if ch_peek_1 == `=` {
+				} else if s.match(ch_peek_1, `=`) {
 					return token.make(.slash_assign, '/=', pos)
 				}
 				return token.make(.slash, ch_ascii, pos)

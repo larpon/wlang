@@ -62,6 +62,16 @@ pub fn (vl Var) operator(kind token.Kind, vr Var) Var {
 				value: vl.value * vr_unwrap.f64()
 			}
 		}
+	} else if kind == .slash {
+		if vl is IntegerVar {
+			return IntegerVar{
+				value: vl.value / vr_unwrap.int()
+			}
+		} else if vl is FloatVar {
+			return FloatVar{
+				value: vl.value / vr_unwrap.f64()
+			}
+		}
 	}
 	return result_value
 }
