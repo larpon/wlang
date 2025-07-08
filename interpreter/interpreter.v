@@ -152,8 +152,14 @@ pub fn (mut ip Interpreter) assign_expr(expr ast.AssignExpr) {
 			.slash_assign { // /=
 				value = ident_var.value.operator(.slash, ip.evaluate(expr.right))
 			}
-			else {
+			.assign {
 				value = ip.evaluate(expr.right)
+			}
+			else {
+				ip.error('(${@FILE_LINE}) unsupported operator "${expr.operator.kind}" for assign expr',
+					pos: expr.pos
+				)
+				return
 			}
 		}
 
