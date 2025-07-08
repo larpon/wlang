@@ -139,7 +139,7 @@ pub fn (mut s Scanner) scan() token.Token {
 				if s.match(ch_peek_1, `+`) {
 					return token.make(.plus_plus, ch_ascii, pos)
 				} else if s.match(ch_peek_1, `=`) {
-					return token.make(.plus_assign, ch_ascii, pos)
+					return token.make(.plus_assign, '+=', pos)
 				}
 				return token.make(.plus, ch_ascii, pos)
 			}
@@ -147,13 +147,13 @@ pub fn (mut s Scanner) scan() token.Token {
 				if s.match(ch_peek_1, `-`) {
 					return token.make(.dash_dash, ch_ascii, pos)
 				} else if s.match(ch_peek_1, `=`) {
-					return token.make(.dash_assign, ch_ascii, pos)
+					return token.make(.dash_assign, '-=', pos)
 				}
 				return token.make(.dash, ch_ascii, pos)
 			}
 			`*` {
 				if s.match(ch_peek_1, `=`) {
-					return token.make(.star_assign, ch_ascii, pos)
+					return token.make(.star_assign, '*=', pos)
 				}
 				return token.make(.star, ch_ascii, pos)
 			}
@@ -227,6 +227,8 @@ pub fn (mut s Scanner) scan() token.Token {
 					return s.scan_inline_comment()
 				} else if ch_peek_1 == `*` {
 					return s.scan_block_comment()
+				} else if ch_peek_1 == `=` {
+					return token.make(.slash_assign, '/=', pos)
 				}
 				return token.make(.slash, ch_ascii, pos)
 			}
