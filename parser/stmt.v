@@ -171,12 +171,12 @@ pub fn (mut p Parser) if_stmt() ast.Stmt {
 
 	body_stmt := p.block_stmt()
 
+	// TODO: if else ??
+
 	mut else_stmt := ?ast.Stmt(none)
 	if p.match(.key_else) {
 		else_stmt = p.block_stmt()
 	}
-
-	// TODO: if else + else
 
 	return ast.IfStmt{
 		pos:  start_pos

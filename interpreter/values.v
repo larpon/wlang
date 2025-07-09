@@ -6,6 +6,8 @@ import w.token
 
 pub type Var = ErrorVar | BoolVar | IntegerVar | FloatVar | StringVar | IdentVar | VoidVar
 
+pub type VType = int | f64 | bool | string
+
 pub fn (v Var) string() string {
 	return match v {
 		ErrorVar { v.value.msg() }
@@ -19,6 +21,20 @@ pub fn (v Var) string() string {
 }
 
 pub fn (vl Var) operator(kind token.Kind, vr Var) Var {
+	// Stop logical evaluation chain early
+	// See: https://craftinginterpreters.com/control-flow.html#logical-operators
+	if kind in [.and, .or] {
+		if kind == .or {
+			if vl.eq_v(true) {
+				return vl
+			}
+		} else {
+			if vl.eq_v(false) {
+				return vl
+			}
+		}
+	}
+
 	mut result_value := ErrorVar{
 		value: w.WError{
 			text: '(${@FILE_LINE}) could not do (${vl} ${kind} ${vr})'
@@ -232,3 +248,120 @@ pub struct IdentVar {
 }
 
 pub struct VoidVar {}
+
+pub fn (v Var) eq_v(vt VType) bool {
+	match v {
+		ErrorVar, IdentVar, VoidVar {
+			return false
+		}
+		BoolVar {
+			if vt is bool {
+				return v.value == vt
+			}
+			return false
+		}
+		IntegerVar {
+			if vt is int {
+				return v.value == vt
+			}
+			return false
+		}
+		FloatVar {
+			if vt is f64 {
+				return v.value == vt
+			}
+			return false
+		}
+		StringVar {
+			if vt is string {
+				return v.value == vt
+			}
+			return false
+		}
+	}
+	return false
+}
+
+pub fn (v Var) gt_v(vt VType) bool {
+	match v {
+		ErrorVar, BoolVar, StringVar, IdentVar, VoidVar {
+			return false
+		}
+		IntegerVar {
+			if vt is int {
+				return v.value > vt
+			}
+			return false
+		}
+		FloatVar {
+			if vt is f64 {
+				return v.value > vt
+			}
+			return false
+		}
+	}
+	return false
+}
+
+pub fn (v Var) lt_v(vt VType) bool {
+	match v {
+		ErrorVar, BoolVar, StringVar, IdentVar, VoidVar {
+			return false
+		}
+		IntegerVar {
+			if vt is int {
+				return v.value < vt
+			}
+			return false
+		}
+		FloatVar {
+			if vt is f64 {
+				return v.value < vt
+			}
+			return false
+		}
+	}
+	return false
+}
+
+pub fn (v Var) ge_v(vt VType) bool {
+	match v {
+		ErrorVar, BoolVar, StringVar, IdentVar, VoidVar {
+			return false
+		}
+		IntegerVar {
+			if vt is int {
+				return v.value >= vt
+			}
+			return false
+		}
+		FloatVar {
+			if vt is f64 {
+				return v.value >= vt
+			}
+			return false
+		}
+	}
+	return false
+}
+
+pub fn (v Var) le_v(vt VType) bool {
+	match v {
+		ErrorVar, BoolVar, StringVar, IdentVar, VoidVar {
+			return false
+		}
+		IntegerVar {
+			if vt is int {
+				return v.value <= vt
+			}
+			return false
+		}
+		FloatVar {
+			if vt is f64 {
+				return v.value <= vt
+			}
+			return false
+		}
+	}
+	return false
+}

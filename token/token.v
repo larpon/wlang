@@ -93,14 +93,14 @@ pub enum Kind {
 	unsigned_right_shift // >>>
 	// not_in                      // !in
 	// not_is                      // !is
-	assign                      // =
-	decl_assign                 // :=
-	plus_assign                 // +=
-	dash_assign                 // -=
-	slash_assign                // /=
-	star_assign                 // *=
-	xor_assign                  // ^=
-	mod_assign                  // %=
+	assign       // =
+	decl_assign  // :=
+	plus_assign  // +=
+	dash_assign  // -=
+	slash_assign // /=
+	star_assign  // *=
+	// xor_assign                  // ^=
+	// mod_assign                  // %=
 	or_assign                   // |=
 	and_assign                  // &=
 	right_shift_assign          // >>=
