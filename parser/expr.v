@@ -88,7 +88,7 @@ pub fn any_expr(mut p Parser, bp BindingPower) ast.Expr {
 	for int(p.bp_lu[tok.kind]) > int(bp) {
 		tok = p.cur()
 		led_fn := p.led_lu[tok.kind] or {
-			eprintln('${@FILE_LINE}: warning: no (LED) lookup for Kind.${tok.kind}')
+			eprintln('${@FILE_LINE}: TODO: warning: no (LED) lookup for Kind.${tok.kind}')
 			return left
 		}
 

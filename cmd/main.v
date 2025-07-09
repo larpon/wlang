@@ -9,7 +9,7 @@ import w.interpreter
 @[params]
 struct RunConfig {
 	is_file bool
-	verbose bool
+	verbose bool = true
 }
 
 fn main() {
@@ -20,12 +20,12 @@ fn main() {
 	} else if args.len == 1 {
 		file_path_or_code := args[0]
 		if os.is_file(file_path_or_code) {
-			run(file_path_or_code, is_file: true, verbose: true) or {
+			run(file_path_or_code, is_file: true) or {
 				eprintln('run_file failed:\n${err.msg()}')
 				exit(1)
 			}
 		} else {
-			run(file_path_or_code, verbose: true) or {
+			run(file_path_or_code) or {
 				eprintln('run_code failed:\n${err.msg()}')
 				exit(1)
 			}
