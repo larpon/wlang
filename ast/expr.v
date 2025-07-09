@@ -26,7 +26,9 @@ pub type Expr = ErrorExpr
 pub struct ErrorExpr {
 pub:
 	pos   w.Pos
-	value w.WError
+	value w.WError = w.WError{
+		text: 'undefined expression'
+	}
 }
 
 pub struct BoolLitExpr {

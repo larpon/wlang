@@ -215,6 +215,15 @@ pub fn (mut ip Interpreter) execute(stmt ast.Stmt) {
 		ast.ErrorStmt {
 			ip.error('(${@FILE_LINE}) an error occurred "${stmt.value}"', pos: stmt.pos)
 		}
+		ast.AssertStmt {
+			ip.assert_stmt(stmt)
+		}
+		ast.PrintStmt {
+			println(ip.evaluate(stmt.expr).string())
+		}
+		ast.ExprStmt {
+			ip.evaluate(stmt.expr)
+		}
 		ast.DeclStmt {
 			ip.decl_stmt(stmt)
 		}
@@ -225,14 +234,8 @@ pub fn (mut ip Interpreter) execute(stmt ast.Stmt) {
 			}
 			ip.pop_scope()
 		}
-		ast.PrintStmt {
-			println(ip.evaluate(stmt.expr).string())
-		}
-		ast.AssertStmt {
-			ip.assert_stmt(stmt)
-		}
-		ast.ExprStmt {
-			ip.evaluate(stmt.expr)
+		ast.IfStmt {
+			ip.if_stmt(stmt)
 		}
 	}
 }
@@ -244,6 +247,26 @@ pub fn (mut ip Interpreter) assert_stmt(stmt ast.AssertStmt) {
 			ip.error('(${@FILE_LINE}) assert failed', pos: stmt.pos)
 			return
 		}
+	} else {
+		if var is ErrorVar {
+			ip.error('(${@FILE_LINE}) ${var.value.text}') // TODO: find out if this produces double output??
+			return
+		}
+		eprintln('(${@FILE_LINE}) TODO this should not happen...')
+	}
+}
+
+pub fn (mut ip Interpreter) if_stmt(stmt ast.IfStmt) {
+	var := ip.evaluate(stmt.expr)
+	if var is BoolVar {
+		if var.value {
+			ip.execute(stmt.stmt)
+		} else {
+			if else_stmt := stmt.else {
+				ip.execute(else_stmt)
+			}
+		}
+		return
 	} else {
 		if var is ErrorVar {
 			ip.error('(${@FILE_LINE}) ${var.value.text}') // TODO: find out if this produces double output??

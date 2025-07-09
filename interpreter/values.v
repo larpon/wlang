@@ -83,6 +83,46 @@ pub fn (vl Var) operator(kind token.Kind, vr Var) Var {
 				value: vl.value == vr_unwrap.f64()
 			}
 		}
+	} else if kind == .lt { // <
+		if vl is IntegerVar {
+			return BoolVar{
+				value: vl.value < vr_unwrap.int()
+			}
+		} else if vl is FloatVar {
+			return BoolVar{
+				value: vl.value < vr_unwrap.f64()
+			}
+		}
+	} else if kind == .gt { // >
+		if vl is IntegerVar {
+			return BoolVar{
+				value: vl.value > vr_unwrap.int()
+			}
+		} else if vl is FloatVar {
+			return BoolVar{
+				value: vl.value > vr_unwrap.f64()
+			}
+		}
+	} else if kind == .le { // <=
+		if vl is IntegerVar {
+			return BoolVar{
+				value: vl.value <= vr_unwrap.int()
+			}
+		} else if vl is FloatVar {
+			return BoolVar{
+				value: vl.value <= vr_unwrap.f64()
+			}
+		}
+	} else if kind == .ge { // >=
+		if vl is IntegerVar {
+			return BoolVar{
+				value: vl.value >= vr_unwrap.int()
+			}
+		} else if vl is FloatVar {
+			return BoolVar{
+				value: vl.value >= vr_unwrap.f64()
+			}
+		}
 	}
 	return result_value
 }

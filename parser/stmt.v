@@ -1,0 +1,178 @@
+module parser
+
+import w.ast
+
+pub fn (mut p Parser) stmt() ast.Stmt {
+	tok := p.cur()
+
+	match tok.kind {
+		.key_const {
+			return p.decl_stmt()
+		}
+		.key_assert {
+			return p.assert_stmt()
+		}
+		.ident {
+			peek_kind := p.peek(1).kind
+			// dump(peek_kind)
+			if peek_kind == .decl_assign {
+				return p.decl_stmt()
+			} else if tok.lexeme == 'println' {
+				return p.print_stmt()
+			}
+		}
+		.lcbr {
+			return p.block_stmt()
+		}
+		// .key_fn {
+		// // p.fn_decl_stmt(token.FN)
+		// }
+		.key_if {
+			return p.if_stmt()
+		}
+		// p.import_stmt(token.IMPORT)
+		// p.for_stmt(token.FOREACH)
+		// p.struct_stmt(token.CLASS)
+		else {}
+	}
+	// If nothing found above it must be an expression statement
+	stmt_fn := p.stmt_lu[tok.kind] or {
+		expr := any_expr(mut p, .default)
+		return ast.ExprStmt{
+			pos:  tok.pos()
+			expr: expr
+		}
+	}
+	return stmt_fn(mut p)
+}
+
+// block_stmt parses code like `{ ... }`.
+pub fn (mut p Parser) block_stmt() ast.Stmt {
+	start_pos := p.cur().pos()
+	p.expect(.lcbr) or {
+		p.error('(${@FILE_LINE}) error parsing start of block statement ${err.msg()}',
+			pos: start_pos
+		)
+		return ast.ErrorStmt{
+			pos:   start_pos
+			value: p.last_error()
+		}
+	}
+	mut body := []ast.Stmt{}
+	for !p.done() {
+		body << p.stmt()
+		if p.match(.rcbr) {
+			return ast.BlockStmt{
+				body: body
+			}
+		}
+	}
+
+	p.error('(${@FILE_LINE}) could not find end of block statement', pos: start_pos)
+	return ast.ErrorStmt{
+		pos:   start_pos
+		value: p.last_error()
+	}
+}
+
+// decl_stmt parses `const x = ` or `x := `
+pub fn (mut p Parser) decl_stmt() ast.Stmt {
+	// tok := p.cur()
+
+	is_const := p.match(.key_const)
+	ident := p.cur()
+	p.expect(.ident) or {
+		p.error('(${@FILE_LINE}) could not parse declaration statement ${err.msg()}',
+			pos: ident.pos()
+		)
+		return ast.ErrorStmt{
+			pos:   ident.pos()
+			value: p.last_error()
+		}
+	}
+	tok_assign := p.cur()
+	p.expect_any(.assign, .decl_assign) or {
+		p.error('(${@FILE_LINE}) could not parse declaration statement ${err.msg()}',
+			pos: tok_assign.pos()
+		)
+		return ast.ErrorStmt{
+			pos:   ident.pos()
+			value: p.last_error()
+		}
+	}
+
+	value := p.expr(.default)
+
+	typ := p.infer_type_from_expr(value)
+
+	return ast.DeclStmt{
+		pos:      ident.pos()
+		ident:    ident.lexeme
+		value:    value
+		type:     typ
+		is_const: is_const
+	}
+}
+
+// assert_stmt parses `assert <expr>, <expr>`
+pub fn (mut p Parser) assert_stmt() ast.Stmt {
+	start_pos := p.cur().pos()
+	p.expect(.key_assert) or {
+		p.error('(${@FILE_LINE}) could not parse assert statement ${err.msg()}', pos: start_pos)
+		return ast.ErrorStmt{
+			pos:   start_pos
+			value: p.last_error()
+		}
+	}
+	expr := p.expr(.default)
+	return ast.AssertStmt{
+		pos:  start_pos
+		expr: expr
+	}
+}
+
+// print_stmt parses `println(<expr>)`
+pub fn (mut p Parser) print_stmt() ast.Stmt {
+	start_pos := p.cur().pos()
+	p.expect(.ident) or {
+		p.error('(${@FILE_LINE}) could not parse print statement ${err.msg()}', pos: start_pos)
+		return ast.ErrorStmt{
+			pos:   start_pos
+			value: p.last_error()
+		}
+	}
+	expr := p.grouping()
+	return ast.PrintStmt{
+		pos:  start_pos
+		expr: expr
+	}
+}
+
+// if_stmt parses `if <expr> <{block stmt}>`
+pub fn (mut p Parser) if_stmt() ast.Stmt {
+	start_pos := p.cur().pos()
+	p.expect(.key_if) or {
+		p.error('(${@FILE_LINE}) could not parse if statement ${err.msg()}', pos: start_pos)
+		return ast.ErrorStmt{
+			pos:   start_pos
+			value: p.last_error()
+		}
+	}
+	expr := p.expr(.default)
+
+	body_stmt := p.block_stmt()
+
+	mut else_stmt := ?ast.Stmt(none)
+	if p.match(.key_else) {
+		else_stmt = p.block_stmt()
+	}
+
+	// TODO: if else + else
+
+	return ast.IfStmt{
+		pos:  start_pos
+		expr: expr
+		stmt: body_stmt
+		else: else_stmt
+	}
+}

@@ -235,6 +235,17 @@ pub fn (mut s Scanner) scan() token.Token {
 				}
 				return token.make(.gt, ch_ascii, pos)
 			}
+			`<` {
+				if s.match(ch_peek_1, `<`) {
+					if s.match(s.peek(1), `=`) {
+						return token.make(.left_shift_assign, '<<=', pos)
+					}
+					return token.make(.left_shift, '<<', pos)
+				} else if s.match(ch_peek_1, `=`) {
+					return token.make(.le, '<=', pos)
+				}
+				return token.make(.lt, ch_ascii, pos)
+			}
 			`&` {
 				if s.match(ch_peek_1, `&`) {
 					if s.match(s.peek(1), `=`) { // &&=

@@ -2,12 +2,30 @@ module ast
 
 import w
 
-pub type Stmt = ErrorStmt | AssertStmt | PrintStmt | BlockStmt | ExprStmt | DeclStmt
+pub type Stmt = ErrorStmt | AssertStmt | PrintStmt | BlockStmt | ExprStmt | DeclStmt | IfStmt
 
 pub struct ErrorStmt {
 pub mut:
 	pos   w.Pos
-	value w.WError
+	value w.WError = w.WError{
+		text: 'undefined statement'
+	}
+}
+
+// `assert a == 0, 'a is zero'`
+pub struct AssertStmt {
+pub:
+	pos w.Pos
+pub mut:
+	expr Expr // `a == 0`
+	// extra Expr // `'a is zero'`
+}
+
+// `println(<expr>)`
+pub struct PrintStmt {
+pub mut:
+	pos  w.Pos
+	expr Expr
 }
 
 // { ... []Stmt }
@@ -17,15 +35,11 @@ pub mut:
 	body []Stmt
 }
 
-// pub fn (s BlockStmt) stmt() {}
-
 pub struct ExprStmt {
 pub mut:
 	pos  w.Pos
 	expr Expr
 }
-
-// pub fn (s ExprStmt) stmt() {}
 
 // `x := 1`
 pub struct DeclStmt {
@@ -37,18 +51,11 @@ pub mut:
 	is_const bool
 }
 
-// `println(<expr>)`
-pub struct PrintStmt {
+// `if <expr> { <stmt> }`
+pub struct IfStmt {
 pub mut:
 	pos  w.Pos
 	expr Expr
-}
-
-// `assert a == 0, 'a is zero'`
-pub struct AssertStmt {
-pub:
-	pos w.Pos
-pub mut:
-	expr  Expr // `a == 0`
-	extra Expr // `'a is zero'`
+	stmt Stmt
+	else ?Stmt
 }
