@@ -2,7 +2,7 @@ module ast
 
 import w
 
-pub type Stmt = ErrorStmt | PrintStmt | BlockStmt | ExprStmt | DeclStmt
+pub type Stmt = ErrorStmt | AssertStmt | PrintStmt | BlockStmt | ExprStmt | DeclStmt
 
 pub struct ErrorStmt {
 pub mut:
@@ -27,6 +27,7 @@ pub mut:
 
 // pub fn (s ExprStmt) stmt() {}
 
+// `x := 1`
 pub struct DeclStmt {
 pub mut:
 	pos      w.Pos
@@ -36,8 +37,18 @@ pub mut:
 	is_const bool
 }
 
+// `println(<expr>)`
 pub struct PrintStmt {
 pub mut:
 	pos  w.Pos
 	expr Expr
+}
+
+// `assert a == 0, 'a is zero'`
+pub struct AssertStmt {
+pub:
+	pos w.Pos
+pub mut:
+	expr  Expr // `a == 0`
+	extra Expr // `'a is zero'`
 }

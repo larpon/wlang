@@ -32,11 +32,11 @@ fn (mut p Parser) register_nud(kind token.Kind, nud_fn NudFunc) {
 	p.nud_lu[kind] = nud_fn
 }
 
-fn (mut p Parser) register_stmt(kind token.Kind, stmt_fn StmtFunc) {
-	p.bp_lu[kind] = .default
-	p.stmt_lu[kind] = stmt_fn
-}
-
+// fn (mut p Parser) register_stmt(kind token.Kind, stmt_fn StmtFunc) {
+// 	p.bp_lu[kind] = .default
+// 	p.stmt_lu[kind] = stmt_fn
+// }
+//
 fn (mut p Parser) register_token_lookups() {
 	// Null Denotation (NUD/nud) - "nothing on the left side"
 	// Left Denotation (LED/led) - "something on the left side"

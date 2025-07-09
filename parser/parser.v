@@ -2,6 +2,7 @@ module parser
 
 import w
 import w.ast
+import w.util
 import w.token
 
 pub fn make(config Config) Parser {
@@ -55,19 +56,35 @@ pub fn (mut p Parser) error(msg string, error_config ErrorConfig) {
 	mut text := msg
 	if p.config.source.len > 0 {
 		// TODO: yuk-sauce but good enough for now
+		source := p.config.source
 		pos := error_config.pos
-		excerpt_before := p.config.source#[pos.index - 10..pos.index].clone()
-		excerpt_mid := p.config.source#[pos.index..pos.index + pos.len].clone()
-		excerpt_after := p.config.source#[pos.index + pos.len..pos.index + pos.len + 10].clone()
-		mut excerpt := ''
-		if excerpt_before.len > 0 && excerpt_before.len > 0 && excerpt_mid.len > 0 {
-			excerpt = unsafe {
-				tos_clone(excerpt_before.data) + tos_clone(excerpt_mid.data) +
-					tos_clone(excerpt_after.data).all_before('\n')
-			}
+		// NOTE: pos.index == start of token
+		mut index_of_eol_above := util.index(source, `\n`, pos.index, -1)
+		if index_of_eol_above < 0 {
+			index_of_eol_above = 0
 		}
-		excerpt_underline := ' '.repeat(excerpt_before.len - 1) + '~'.repeat(pos.len)
-		text += '\n' + excerpt + '\n' + excerpt_underline
+		mut index_of_start_above := util.index(source, `\n`, index_of_eol_above, -1) - 1
+		excerpt_before := source#[index_of_start_above..index_of_eol_above].clone()
+
+		mut index_of_eol := util.index(source, `\n`, pos.index, 1)
+		excerpt_mid := source#[index_of_eol_above..index_of_eol].clone()
+
+		mut index_of_eol_below := util.index(source, `\n`, index_of_eol, 1)
+		excerpt_after := source#[index_of_eol..index_of_eol_below].clone()
+		mut excerpt := ''
+		if excerpt_before.len > 0 {
+			excerpt += unsafe { tos_clone(excerpt_before.data) }
+		}
+		if excerpt_mid.len > 0 {
+			excerpt += unsafe { tos_clone(excerpt_mid.data) }
+			excerpt_underline := ' '.repeat(pos.index - 1 - index_of_eol_above) +
+				'~'.repeat(pos.len)
+			excerpt += '\n' + excerpt_underline
+		}
+		if excerpt_after.len > 0 {
+			excerpt += unsafe { tos_clone(excerpt_after.data) }
+		}
+		text += '\n' + excerpt
 	}
 
 	p.errors << w.WError{
@@ -175,8 +192,13 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 		.key_const {
 			return p.decl_stmt()
 		}
+		.key_assert {
+			return p.assert_stmt()
+		}
 		.ident {
-			if p.peek(1).kind == .decl_assign {
+			peek_kind := p.peek(1).kind
+			// dump(peek_kind)
+			if peek_kind == .decl_assign {
 				return p.decl_stmt()
 			} else if tok.lexeme == 'println' {
 				return p.print_stmt()
@@ -279,6 +301,23 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	// }
 }
 
+// assert_stmt parses `assert <expr>, <expr>`
+pub fn (mut p Parser) assert_stmt() ast.Stmt {
+	start_pos := p.cur().pos()
+	p.expect(.key_assert) or {
+		p.error('(${@FILE_LINE}) could not parse assert statement ${err.msg()}', pos: start_pos)
+		return ast.ErrorStmt{
+			pos:   start_pos
+			value: p.last_error()
+		}
+	}
+	expr := p.expr(.default)
+	return ast.AssertStmt{
+		pos:  start_pos
+		expr: expr
+	}
+}
+
 // print_stmt parses `println(<expr>)`
 pub fn (mut p Parser) print_stmt() ast.Stmt {
 	start_pos := p.cur().pos()
@@ -303,14 +342,19 @@ pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) ast.Type {
 				type: .unknown
 			}
 		}
-		ast.FloatLitExpr {
+		ast.BoolLitExpr {
 			ast.IdentType{
-				type: .f64
+				type: .bool
 			}
 		}
 		ast.IntegerLitExpr {
 			ast.IdentType{
 				type: .i64
+			}
+		}
+		ast.FloatLitExpr {
+			ast.IdentType{
+				type: .f64
 			}
 		}
 		ast.StringExpr {

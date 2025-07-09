@@ -4,11 +4,12 @@ import w
 // import w.ast
 import w.token
 
-pub type Var = ErrorVar | IntegerVar | FloatVar | StringVar | IdentVar | VoidVar
+pub type Var = ErrorVar | BoolVar | IntegerVar | FloatVar | StringVar | IdentVar | VoidVar
 
 pub fn (v Var) string() string {
 	return match v {
 		ErrorVar { v.value.msg() }
+		BoolVar { v.value.str() }
 		IntegerVar { v.value.str() }
 		FloatVar { v.value.str() }
 		StringVar { v.value }
@@ -18,11 +19,11 @@ pub fn (v Var) string() string {
 }
 
 pub fn (vl Var) operator(kind token.Kind, vr Var) Var {
-	mut result_value := Var(ErrorVar{
+	mut result_value := ErrorVar{
 		value: w.WError{
 			text: '(${@FILE_LINE}) could not do (${vl} ${kind} ${vr})'
 		}
-	})
+	}
 
 	mut vr_unwrap := vr
 	if mut vr_unwrap is IdentVar {
@@ -72,16 +73,26 @@ pub fn (vl Var) operator(kind token.Kind, vr Var) Var {
 				value: vl.value / vr_unwrap.f64()
 			}
 		}
+	} else if kind == .eq { // ==
+		if vl is IntegerVar {
+			return BoolVar{
+				value: vl.value == vr_unwrap.int()
+			}
+		} else if vl is FloatVar {
+			return BoolVar{
+				value: vl.value == vr_unwrap.f64()
+			}
+		}
 	}
 	return result_value
 }
 
 pub fn (v Var) prefix(kind token.Kind) Var {
-	mut result_value := Var(ErrorVar{
+	mut result_value := ErrorVar{
 		value: w.WError{
 			text: '(${@FILE_LINE}) could not prefix (${kind} ${v})'
 		}
-	})
+	}
 	if kind == .plus {
 		if v is IntegerVar {
 			return IntegerVar{
@@ -109,19 +120,23 @@ pub fn (v Var) prefix(kind token.Kind) Var {
 pub fn (v Var) int() int {
 	return match v {
 		IntegerVar, FloatVar { v.int() }
-		ErrorVar, StringVar, IdentVar, VoidVar { 0 }
+		ErrorVar, BoolVar, StringVar, IdentVar, VoidVar { 0 }
 	}
 }
 
 pub fn (v Var) f64() f64 {
 	return match v {
 		IntegerVar, FloatVar { v.f64() }
-		ErrorVar, StringVar, IdentVar, VoidVar { 0 }
+		ErrorVar, BoolVar, StringVar, IdentVar, VoidVar { 0 }
 	}
 }
 
 pub struct ErrorVar {
 	value w.WError
+}
+
+pub struct BoolVar {
+	value bool
 }
 
 pub struct IntegerVar {

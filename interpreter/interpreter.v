@@ -2,6 +2,7 @@ module interpreter
 
 import w
 import w.ast
+import w.util
 // import w.token
 
 pub fn make(config Config) Interpreter {
@@ -14,8 +15,8 @@ pub fn make(config Config) Interpreter {
 @[params]
 pub struct Config {
 pub:
-	file string
-	// stmt ast.Stmt
+	file   string
+	source []u8
 }
 
 pub struct Interpreter {
@@ -50,6 +51,38 @@ pub fn (mut ip Interpreter) pop_scope() {
 pub fn (mut ip Interpreter) error(msg string, error_config ErrorConfig) {
 	details := error_config.details
 	mut text := msg
+	if ip.config.source.len > 0 {
+		// TODO: yuk-sauce but good enough for now
+		source := ip.config.source
+		pos := error_config.pos
+		// NOTE: pos.index == start of token
+		mut index_of_eol_above := util.index(source, `\n`, pos.index, -1)
+		if index_of_eol_above < 0 {
+			index_of_eol_above = 0
+		}
+		mut index_of_start_above := util.index(source, `\n`, index_of_eol_above, -1) - 1
+		excerpt_before := source#[index_of_start_above..index_of_eol_above].clone()
+
+		mut index_of_eol := util.index(source, `\n`, pos.index, 1)
+		excerpt_mid := source#[index_of_eol_above..index_of_eol].clone()
+
+		mut index_of_eol_below := util.index(source, `\n`, index_of_eol, 1)
+		excerpt_after := source#[index_of_eol..index_of_eol_below].clone()
+		mut excerpt := ''
+		if excerpt_before.len > 0 {
+			excerpt += unsafe { tos_clone(excerpt_before.data) }
+		}
+		if excerpt_mid.len > 0 {
+			excerpt += unsafe { tos_clone(excerpt_mid.data) }
+			excerpt_underline := ' '.repeat(pos.index - 1 - index_of_eol_above) +
+				'~'.repeat(pos.len)
+			excerpt += '\n' + excerpt_underline
+		}
+		if excerpt_after.len > 0 {
+			excerpt += unsafe { tos_clone(excerpt_after.data) }
+		}
+		text += '\n' + excerpt
+	}
 	ip.errors << w.WError{
 		text:     text
 		location: w.Location{
@@ -71,6 +104,11 @@ pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Var {
 				value: expr.value
 			}
 		}
+		ast.BoolLitExpr {
+			return BoolVar{
+				value: expr.value
+			}
+		}
 		ast.IntegerLitExpr {
 			return IntegerVar{
 				value: expr.value.int()
@@ -89,9 +127,9 @@ pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Var {
 		ast.IdentExpr {
 			var := ip.scope.get(expr.value) or {
 				ip.error('(${@FILE_LINE}) undeclared variable "${expr.value}"', pos: expr.pos)
-				return Var(ErrorVar{
+				return ErrorVar{
 					value: ip.last_error()
-				})
+				}
 			}
 			return IdentVar{
 				name:  expr.value
@@ -112,9 +150,9 @@ pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Var {
 	}
 
 	ip.error('(${@FILE_LINE}) reached end for ${expr}', pos: expr.pos)
-	return Var(ErrorVar{
+	return ErrorVar{
 		value: ip.last_error()
-	})
+	}
 }
 
 pub fn (mut ip Interpreter) decl_stmt(stmt ast.DeclStmt) {
@@ -175,9 +213,7 @@ pub fn (mut ip Interpreter) assign_expr(expr ast.AssignExpr) {
 pub fn (mut ip Interpreter) execute(stmt ast.Stmt) {
 	match stmt {
 		ast.ErrorStmt {
-			ErrorVar{
-				value: stmt.value
-			}
+			ip.error('(${@FILE_LINE}) an error occurred "${stmt.value}"', pos: stmt.pos)
 		}
 		ast.DeclStmt {
 			ip.decl_stmt(stmt)
@@ -192,8 +228,27 @@ pub fn (mut ip Interpreter) execute(stmt ast.Stmt) {
 		ast.PrintStmt {
 			println(ip.evaluate(stmt.expr).string())
 		}
+		ast.AssertStmt {
+			ip.assert_stmt(stmt)
+		}
 		ast.ExprStmt {
 			ip.evaluate(stmt.expr)
 		}
 	}
+}
+
+pub fn (mut ip Interpreter) assert_stmt(stmt ast.AssertStmt) {
+	var := ip.evaluate(stmt.expr)
+	if var is BoolVar {
+		if !var.value {
+			ip.error('(${@FILE_LINE}) assert failed', pos: stmt.pos)
+			return
+		}
+	} else {
+		if var is ErrorVar {
+			ip.error('(${@FILE_LINE}) ${var.value.text}')
+			return
+		}
+	}
+	eprintln('(${@FILE_LINE}) TODO this should not happen...')
 }

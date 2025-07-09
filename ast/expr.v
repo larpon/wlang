@@ -3,11 +3,18 @@ module ast
 import w
 import token
 
+// pub const empty_expr = Expr(EmptyExpr(0))
+// pub const empty_stmt = Stmt(EmptyStmt(0))
+//
+// type EmptyExpr = u8
+// type EmptyStmt = u8
+
 //
 // Literal expressions
 //
 
 pub type Expr = ErrorExpr
+	| BoolLitExpr
 	| FloatLitExpr
 	| IntegerLitExpr
 	| StringExpr
@@ -17,31 +24,37 @@ pub type Expr = ErrorExpr
 	| AssignExpr
 
 pub struct ErrorExpr {
-pub mut:
+pub:
 	pos   w.Pos
 	value w.WError
 }
 
+pub struct BoolLitExpr {
+pub:
+	pos   w.Pos
+	value bool
+}
+
 pub struct FloatLitExpr {
-pub mut:
+pub:
 	pos   w.Pos
 	value string
 }
 
 pub struct IntegerLitExpr {
-pub mut:
+pub:
 	pos   w.Pos
 	value string
 }
 
 pub struct StringExpr {
-pub mut:
+pub:
 	pos   w.Pos
 	value string
 }
 
 pub struct IdentExpr {
-pub mut:
+pub:
 	pos   w.Pos
 	value string
 }
@@ -52,7 +65,7 @@ pub mut:
 
 // 10 + 5 * 2
 pub struct BinaryExpr {
-pub mut:
+pub:
 	pos      w.Pos
 	left     Expr
 	operator token.Token
@@ -61,7 +74,7 @@ pub mut:
 
 // -/+<expr>
 pub struct PrefixExpr {
-pub mut:
+pub:
 	pos      w.Pos
 	operator token.Token
 	right    Expr
@@ -69,7 +82,7 @@ pub mut:
 
 // `a = b + 5`, `a += c + 2` etc.
 pub struct AssignExpr {
-pub mut:
+pub:
 	pos      w.Pos
 	left     Expr // assigned
 	operator token.Token

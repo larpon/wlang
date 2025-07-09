@@ -92,7 +92,10 @@ fn run(source string, config RunConfig) ! {
 	if config.verbose {
 		dump(stmt)
 	}
-	mut ip := interpreter.make(file: file_path)
+	mut ip := interpreter.make(
+		source: s.buffer
+		file:   file_path
+	)
 	ip.execute(stmt)
 	// dump(value)
 	if ip.errors.len > 0 {
