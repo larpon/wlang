@@ -41,6 +41,18 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 				value: tok.lexeme
 			}
 		}
+		.key_true {
+			return ast.BoolLitExpr{
+				pos:   tok.pos()
+				value: true
+			}
+		}
+		.key_false {
+			return ast.BoolLitExpr{
+				pos:   tok.pos()
+				value: false
+			}
+		}
 		else {
 			p.error('(${@FILE_LINE}) no match for primary expression for Kind.${tok.kind} (${tok.lexeme})',
 				pos: tok.pos()

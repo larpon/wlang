@@ -33,94 +33,113 @@ pub fn (vl Var) operator(kind token.Kind, vr Var) Var {
 		return vl.value.operator(kind, vr_unwrap)
 	}
 
-	if kind == .plus {
-		if vl is IntegerVar {
-			return IntegerVar{
-				value: vl.value + vr_unwrap.int()
+	if vr_unwrap is IntegerVar || vr_unwrap is FloatVar {
+		if kind == .plus {
+			if vl is IntegerVar {
+				return IntegerVar{
+					value: vl.value + vr_unwrap.int()
+				}
+			} else if vl is FloatVar {
+				return FloatVar{
+					value: vl.value + vr_unwrap.f64()
+				}
 			}
-		} else if vl is FloatVar {
-			return FloatVar{
-				value: vl.value + vr_unwrap.f64()
+		} else if kind == .dash {
+			if vl is IntegerVar {
+				return IntegerVar{
+					value: vl.value - vr_unwrap.int()
+				}
+			} else if vl is FloatVar {
+				return FloatVar{
+					value: vl.value - vr_unwrap.f64()
+				}
+			}
+		} else if kind == .star {
+			if vl is IntegerVar {
+				return IntegerVar{
+					value: vl.value * vr_unwrap.int()
+				}
+			} else if vl is FloatVar {
+				return FloatVar{
+					value: vl.value * vr_unwrap.f64()
+				}
+			}
+		} else if kind == .slash {
+			if vl is IntegerVar {
+				return IntegerVar{
+					value: vl.value / vr_unwrap.int()
+				}
+			} else if vl is FloatVar {
+				return FloatVar{
+					value: vl.value / vr_unwrap.f64()
+				}
+			}
+		} else if kind == .eq { // ==
+			if vl is IntegerVar {
+				return BoolVar{
+					value: vl.value == vr_unwrap.int()
+				}
+			} else if vl is FloatVar {
+				return BoolVar{
+					value: vl.value == vr_unwrap.f64()
+				}
+			}
+		} else if kind == .lt { // <
+			if vl is IntegerVar {
+				return BoolVar{
+					value: vl.value < vr_unwrap.int()
+				}
+			} else if vl is FloatVar {
+				return BoolVar{
+					value: vl.value < vr_unwrap.f64()
+				}
+			}
+		} else if kind == .gt { // >
+			if vl is IntegerVar {
+				return BoolVar{
+					value: vl.value > vr_unwrap.int()
+				}
+			} else if vl is FloatVar {
+				return BoolVar{
+					value: vl.value > vr_unwrap.f64()
+				}
+			}
+		} else if kind == .le { // <=
+			if vl is IntegerVar {
+				return BoolVar{
+					value: vl.value <= vr_unwrap.int()
+				}
+			} else if vl is FloatVar {
+				return BoolVar{
+					value: vl.value <= vr_unwrap.f64()
+				}
+			}
+		} else if kind == .ge { // >=
+			if vl is IntegerVar {
+				return BoolVar{
+					value: vl.value >= vr_unwrap.int()
+				}
+			} else if vl is FloatVar {
+				return BoolVar{
+					value: vl.value >= vr_unwrap.f64()
+				}
 			}
 		}
-	} else if kind == .dash {
-		if vl is IntegerVar {
-			return IntegerVar{
-				value: vl.value - vr_unwrap.int()
+	}
+
+	if mut vr_unwrap is BoolVar {
+		vr_unwrap_value := vr_unwrap.value
+		if kind == .and { // &&
+			if vl is BoolVar {
+				return BoolVar{
+					value: vl.value && vr_unwrap_value
+				}
 			}
-		} else if vl is FloatVar {
-			return FloatVar{
-				value: vl.value - vr_unwrap.f64()
-			}
-		}
-	} else if kind == .star {
-		if vl is IntegerVar {
-			return IntegerVar{
-				value: vl.value * vr_unwrap.int()
-			}
-		} else if vl is FloatVar {
-			return FloatVar{
-				value: vl.value * vr_unwrap.f64()
-			}
-		}
-	} else if kind == .slash {
-		if vl is IntegerVar {
-			return IntegerVar{
-				value: vl.value / vr_unwrap.int()
-			}
-		} else if vl is FloatVar {
-			return FloatVar{
-				value: vl.value / vr_unwrap.f64()
-			}
-		}
-	} else if kind == .eq { // ==
-		if vl is IntegerVar {
-			return BoolVar{
-				value: vl.value == vr_unwrap.int()
-			}
-		} else if vl is FloatVar {
-			return BoolVar{
-				value: vl.value == vr_unwrap.f64()
-			}
-		}
-	} else if kind == .lt { // <
-		if vl is IntegerVar {
-			return BoolVar{
-				value: vl.value < vr_unwrap.int()
-			}
-		} else if vl is FloatVar {
-			return BoolVar{
-				value: vl.value < vr_unwrap.f64()
-			}
-		}
-	} else if kind == .gt { // >
-		if vl is IntegerVar {
-			return BoolVar{
-				value: vl.value > vr_unwrap.int()
-			}
-		} else if vl is FloatVar {
-			return BoolVar{
-				value: vl.value > vr_unwrap.f64()
-			}
-		}
-	} else if kind == .le { // <=
-		if vl is IntegerVar {
-			return BoolVar{
-				value: vl.value <= vr_unwrap.int()
-			}
-		} else if vl is FloatVar {
-			return BoolVar{
-				value: vl.value <= vr_unwrap.f64()
-			}
-		}
-	} else if kind == .ge { // >=
-		if vl is IntegerVar {
-			return BoolVar{
-				value: vl.value >= vr_unwrap.int()
-			}
-		} else if vl is FloatVar {
-			return BoolVar{
-				value: vl.value >= vr_unwrap.f64()
+		} else if kind == .or { // ||
+			if vl is BoolVar {
+				return BoolVar{
+					value: vl.value || vr_unwrap_value
+				}
 			}
 		}
 	}

@@ -72,6 +72,8 @@ fn (mut p Parser) register_token_lookups() {
 	p.register_nud(.number, primary_expr)
 	p.register_nud(.string, primary_expr)
 	p.register_nud(.ident, primary_expr)
+	p.register_nud(.key_true, primary_expr)
+	p.register_nud(.key_false, primary_expr)
 	//
 	// // Unary/Prefix
 	// nud(token.TYPEOF, parse_prefix_expr)
