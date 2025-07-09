@@ -17,7 +17,7 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 			// dump(peek_kind)
 			if peek_kind == .decl_assign {
 				return p.decl_stmt()
-			} else if tok.lexeme == 'println' {
+			} else if tok.lexeme in ['println', 'eprintln', 'print', 'eprint'] {
 				return p.print_stmt()
 			}
 		}
@@ -136,6 +136,13 @@ pub fn (mut p Parser) print_stmt() ast.Stmt {
 	start_pos := p.cur().pos()
 	p.expect(.ident) or {
 		p.error('(${@FILE_LINE}) could not parse print statement ${err.msg()}', pos: start_pos)
+		return ast.ErrorStmt{
+			pos:   start_pos
+			value: p.last_error()
+		}
+	}
+	if p.cur().lexeme !in ['println', 'eprintln', 'print', 'eprint'] {
+		p.error('(${@FILE_LINE}) encountered unsupported print statement', pos: p.cur().pos())
 		return ast.ErrorStmt{
 			pos:   start_pos
 			value: p.last_error()
