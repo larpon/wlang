@@ -95,6 +95,13 @@ pub const keywords = [
 	'spawn',
 ]!
 
+pub const print_identifiers = [
+	'println',
+	'eprintln',
+	'print',
+	'eprint',
+]!
+
 pub enum Language {
 	w
 	c
