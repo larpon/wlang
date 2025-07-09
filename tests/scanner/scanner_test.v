@@ -40,6 +40,6 @@ fn test_scanner_error() {
 			eprintln('Correctly errored "${err.msg()}"')
 			continue
 		}
-		assert false
+		assert false, '"${file}" did not fail'
 	}
 }

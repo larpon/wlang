@@ -67,6 +67,6 @@ fn test_interpreter_errors() {
 			eprintln('Correctly errored "${err.msg()}"')
 			continue
 		}
-		assert false
+		assert false, '"${file}" did not fail'
 	}
 }
