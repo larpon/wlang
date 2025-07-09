@@ -21,7 +21,7 @@ pub fn (v Var) string() string {
 }
 
 pub fn (vl Var) operator(kind token.Kind, vr Var) Var {
-	// Stop logical evaluation chain early
+	// Stop / short-circuit logical evaluation chain early if possible
 	// See: https://craftinginterpreters.com/control-flow.html#logical-operators
 	if kind in [.and, .or] {
 		if kind == .or {
@@ -42,6 +42,7 @@ pub fn (vl Var) operator(kind token.Kind, vr Var) Var {
 	}
 
 	mut vr_unwrap := vr
+	// If the var is an identifier, get it's value (also a var)
 	if mut vr_unwrap is IdentVar {
 		vr_unwrap = vr_unwrap.value
 	}
