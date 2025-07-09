@@ -246,9 +246,9 @@ pub fn (mut ip Interpreter) assert_stmt(stmt ast.AssertStmt) {
 		}
 	} else {
 		if var is ErrorVar {
-			ip.error('(${@FILE_LINE}) ${var.value.text}')
+			ip.error('(${@FILE_LINE}) ${var.value.text}') // TODO: find out if this produces double output??
 			return
 		}
+		eprintln('(${@FILE_LINE}) TODO this should not happen...')
 	}
-	eprintln('(${@FILE_LINE}) TODO this should not happen...')
 }
