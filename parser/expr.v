@@ -67,7 +67,7 @@ pub fn binary_expr(mut p Parser, left ast.Expr, bp BindingPower) ast.Expr {
 	}
 }
 
-pub fn (mut p Parser) expr(bp BindingPower) ast.Expr {
+pub fn (mut p Parser) any_expr(bp BindingPower) ast.Expr {
 	return any_expr(mut p, bp)
 }
 
@@ -112,7 +112,7 @@ pub fn grouping_expr(mut p Parser) ast.Expr {
 			value: p.last_error()
 		}
 	}
-	expr := p.expr(.default)
+	expr := p.any_expr(.default)
 	p.expect(.rpar) or {
 		p.error('(${@FILE_LINE}) could not parse group expression ${err.msg()}', pos: start_pos)
 		return ast.ErrorExpr{

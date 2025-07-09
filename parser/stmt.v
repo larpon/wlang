@@ -101,7 +101,7 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 		}
 	}
 
-	value := p.expr(.default)
+	value := p.any_expr(.default)
 
 	typ := p.infer_type_from_expr(value)
 
@@ -124,7 +124,7 @@ pub fn (mut p Parser) assert_stmt() ast.Stmt {
 			value: p.last_error()
 		}
 	}
-	expr := p.expr(.default)
+	expr := p.any_expr(.default)
 	return ast.AssertStmt{
 		pos:  start_pos
 		expr: expr
@@ -158,7 +158,7 @@ pub fn (mut p Parser) if_stmt() ast.Stmt {
 			value: p.last_error()
 		}
 	}
-	expr := p.expr(.default)
+	expr := p.any_expr(.default)
 
 	body_stmt := p.block_stmt()
 
