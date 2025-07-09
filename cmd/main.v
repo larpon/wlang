@@ -40,7 +40,7 @@ fn run_repl() ! {
 	mut source := []string{}
 	for {
 		line := rl.read_line('>>> ') or { break }
-		lines := source.join('\n') + line
+		lines := source.join('\n') + '\n' + line
 		run(lines) or {
 			eprintln('run failed:\n${err.msg()}')
 			continue
