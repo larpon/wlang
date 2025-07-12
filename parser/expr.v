@@ -157,6 +157,35 @@ pub fn prefix_expr(mut p Parser) ast.Expr {
 // assignment_expr (LED)
 pub fn assignment_expr(mut p Parser, left ast.Expr, bp BindingPower) ast.Expr {
 	tok_operator := p.cur()
+
+  // De-sugar `i++` to `i = i + 1`
+	if tok_operator.kind == .plus_plus {
+		p.next()
+		return ast.AssignExpr{
+			pos:      tok_operator.pos()
+			left:     left
+			operator: token.make(.assign, '=', tok_operator.pos())
+			right:    ast.BinaryExpr{
+				pos:      tok_operator.pos()
+				left:     left
+				operator: token.make(.plus, '+', tok_operator.pos())
+				right:    number_expr('', token.make(.number, '1', tok_operator.pos()))
+			}
+		}
+	} else if tok_operator.kind == .dash_dash {
+		p.next()
+		return ast.AssignExpr{
+			pos:      tok_operator.pos()
+			left:     left
+			operator: token.make(.assign, '=', tok_operator.pos())
+			right:    ast.BinaryExpr{
+				pos:      tok_operator.pos()
+				left:     left
+				operator: token.make(.plus, '-', tok_operator.pos())
+				right:    number_expr('', token.make(.number, '1', tok_operator.pos()))
+			}
+		}
+	}
 	// dump(tok_operator)
 	p.next()
 	right := any_expr(mut p, bp)

@@ -172,7 +172,7 @@ pub fn (mut s Scanner) scan() token.Token {
 		match ch {
 			`+` {
 				if s.match(ch_peek_1, `+`) {
-					return token.make(.plus_plus, ch_ascii, pos)
+					return token.make(.plus_plus, '++', pos)
 				} else if s.match(ch_peek_1, `=`) {
 					return token.make(.plus_assign, '+=', pos)
 				}
@@ -180,7 +180,7 @@ pub fn (mut s Scanner) scan() token.Token {
 			}
 			`-` {
 				if s.match(ch_peek_1, `-`) {
-					return token.make(.dash_dash, ch_ascii, pos)
+					return token.make(.dash_dash, '--', pos)
 				} else if s.match(ch_peek_1, `=`) {
 					return token.make(.dash_assign, '-=', pos)
 				}

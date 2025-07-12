@@ -43,6 +43,7 @@ fn (mut p Parser) register_token_lookups() {
 
 	// Assignment
 	p.register_led(.assign, .assignment, assignment_expr)
+	p.register_led(.plus_plus, .assignment, assignment_expr)
 	p.register_led(.plus_assign, .assignment, assignment_expr)
 	p.register_led(.dash_assign, .assignment, assignment_expr)
 	p.register_led(.star_assign, .assignment, assignment_expr)
