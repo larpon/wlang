@@ -237,6 +237,9 @@ pub fn (mut ip Interpreter) execute(stmt ast.Stmt) {
 		ast.IfStmt {
 			ip.if_stmt(stmt)
 		}
+		ast.ForStmt {
+			ip.for_stmt(stmt)
+		}
 	}
 }
 
@@ -273,5 +276,25 @@ pub fn (mut ip Interpreter) if_stmt(stmt ast.IfStmt) {
 			return
 		}
 		eprintln('(${@FILE_LINE}) TODO this should not happen...')
+	}
+}
+
+pub fn (mut ip Interpreter) for_stmt(stmt ast.ForStmt) {
+	if stmt_initializer := stmt.stmt_initializer {
+		ip.execute(stmt_initializer)
+	}
+	for {
+		if expr_condition := stmt.expr_condition {
+			var := ip.evaluate(expr_condition)
+			if var.eq_v(false) {
+				break
+			}
+		}
+
+		ip.execute(stmt.stmt)
+
+		if expr_increment := stmt.expr_increment {
+			ip.evaluate(expr_increment)
+		}
 	}
 }

@@ -31,8 +31,10 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 		.key_if {
 			return p.if_stmt()
 		}
+		.key_for {
+			return p.for_stmt()
+		}
 		// p.import_stmt(token.IMPORT)
-		// p.for_stmt(token.FOREACH)
 		// p.struct_stmt(token.CLASS)
 		else {}
 	}
@@ -183,5 +185,56 @@ pub fn (mut p Parser) if_stmt() ast.Stmt {
 		expr: expr
 		stmt: body_stmt
 		else: else_stmt
+	}
+}
+
+// for_stmt parses `for (<expr>); (<expr>); (<expr>) <{block stmt}>`
+pub fn (mut p Parser) for_stmt() ast.Stmt {
+	mut pos := p.cur().pos()
+	start_pos := pos
+	p.expect(.key_for) or {
+		p.error('(${@FILE_LINE}) could not parse for statement ${err.msg()}', pos: pos)
+		return ast.ErrorStmt{
+			pos:   pos
+			value: p.last_error()
+		}
+	}
+	if p.peek(1).kind == .lcbr {
+		p.error('(${@FILE_LINE}) TODO: infinite for loops not implemented yet', pos: pos)
+	}
+
+	stmt_initializer := p.stmt()
+	pos = p.cur().pos()
+	p.expect(.semi_colon) or {
+		p.error('(${@FILE_LINE}) could not parse for statement *initializer* expression ${err.msg()}',
+			pos: pos
+		)
+		return ast.ErrorStmt{
+			pos:   pos
+			value: p.last_error()
+		}
+	}
+	expr_condition := p.any_expr(.default)
+	pos = p.cur().pos()
+	p.expect(.semi_colon) or {
+		p.error('(${@FILE_LINE}) could not parse for statement *condition* expression ${err.msg()}',
+			pos: pos
+		)
+		return ast.ErrorStmt{
+			pos:   pos
+			value: p.last_error()
+		}
+	}
+	expr_increment := p.any_expr(.default)
+	// pos = p.cur().pos()
+
+	body_stmt := p.block_stmt()
+
+	return ast.ForStmt{
+		pos:              start_pos
+		stmt_initializer: stmt_initializer
+		expr_condition:   expr_condition
+		expr_increment:   expr_increment
+		stmt:             body_stmt
 	}
 }

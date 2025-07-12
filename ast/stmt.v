@@ -2,7 +2,14 @@ module ast
 
 import w
 
-pub type Stmt = ErrorStmt | AssertStmt | PrintStmt | BlockStmt | ExprStmt | DeclStmt | IfStmt
+pub type Stmt = ErrorStmt
+	| AssertStmt
+	| PrintStmt
+	| BlockStmt
+	| ExprStmt
+	| DeclStmt
+	| IfStmt
+	| ForStmt
 
 pub struct ErrorStmt {
 pub mut:
@@ -58,4 +65,14 @@ pub mut:
 	expr Expr
 	stmt Stmt
 	else ?Stmt
+}
+
+// `for (<expr>); (<expr>); (<expr>) <{block stmt}>`
+pub struct ForStmt {
+pub mut:
+	pos              w.Pos
+	stmt_initializer ?Stmt
+	expr_condition   ?Expr
+	expr_increment   ?Expr
+	stmt             Stmt
 }
