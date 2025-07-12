@@ -259,25 +259,21 @@ pub fn (v Var) eq_v(vt VType) bool {
 			if vt is bool {
 				return v.value == vt
 			}
-			return false
 		}
 		IntVar {
 			if vt is int {
 				return v.value == vt
 			}
-			return false
 		}
 		Float64Var {
 			if vt is f64 {
 				return v.value == vt
 			}
-			return false
 		}
 		StringVar {
 			if vt is string {
 				return v.value == vt
 			}
-			return false
 		}
 	}
 	return false
@@ -292,13 +288,11 @@ pub fn (v Var) gt_v(vt VType) bool {
 			if vt is int {
 				return v.value > vt
 			}
-			return false
 		}
 		Float64Var {
 			if vt is f64 {
 				return v.value > vt
 			}
-			return false
 		}
 	}
 	return false
@@ -313,13 +307,11 @@ pub fn (v Var) lt_v(vt VType) bool {
 			if vt is int {
 				return v.value < vt
 			}
-			return false
 		}
 		Float64Var {
 			if vt is f64 {
 				return v.value < vt
 			}
-			return false
 		}
 	}
 	return false
@@ -334,13 +326,11 @@ pub fn (v Var) ge_v(vt VType) bool {
 			if vt is int {
 				return v.value >= vt
 			}
-			return false
 		}
 		Float64Var {
 			if vt is f64 {
 				return v.value >= vt
 			}
-			return false
 		}
 	}
 	return false
@@ -355,13 +345,11 @@ pub fn (v Var) le_v(vt VType) bool {
 			if vt is int {
 				return v.value <= vt
 			}
-			return false
 		}
 		Float64Var {
 			if vt is f64 {
 				return v.value <= vt
 			}
-			return false
 		}
 	}
 	return false
