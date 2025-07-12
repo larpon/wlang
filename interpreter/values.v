@@ -101,6 +101,16 @@ pub fn (vl Var) operator(kind token.Kind, vr Var) Var {
 					value: vl.value == vr_unwrap.f64()
 				}
 			}
+		} else if kind == .ne { // !=
+			if vl is IntVar {
+				return BoolVar{
+					value: vl.value != vr_unwrap.int()
+				}
+			} else if vl is Float64Var {
+				return BoolVar{
+					value: vl.value != vr_unwrap.f64()
+				}
+			}
 		} else if kind == .lt { // <
 			if vl is IntVar {
 				return BoolVar{
