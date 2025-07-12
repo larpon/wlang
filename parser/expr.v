@@ -158,7 +158,7 @@ pub fn prefix_expr(mut p Parser) ast.Expr {
 pub fn assignment_expr(mut p Parser, left ast.Expr, bp BindingPower) ast.Expr {
 	tok_operator := p.cur()
 
-  // De-sugar `i++` to `i = i + 1`
+	// De-sugar `i++` to `i = i + 1`
 	if tok_operator.kind == .plus_plus {
 		p.next()
 		return ast.AssignExpr{

@@ -10,6 +10,7 @@ pub type Stmt = ErrorStmt
 	| DeclStmt
 	| IfStmt
 	| ForStmt
+	| BreakStmt
 
 pub struct ErrorStmt {
 pub mut:
@@ -75,4 +76,10 @@ pub mut:
 	expr_condition   ?Expr
 	expr_increment   ?Expr
 	stmt             Stmt
+}
+
+// `break`
+pub struct BreakStmt {
+pub mut:
+	pos w.Pos
 }

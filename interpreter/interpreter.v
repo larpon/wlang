@@ -240,6 +240,9 @@ pub fn (mut ip Interpreter) execute(stmt ast.Stmt) {
 		ast.ForStmt {
 			ip.for_stmt(stmt)
 		}
+		ast.BreakStmt {
+			ip.break_stmt(stmt)
+		}
 	}
 }
 
@@ -283,6 +286,7 @@ pub fn (mut ip Interpreter) for_stmt(stmt ast.ForStmt) {
 	if stmt_initializer := stmt.stmt_initializer {
 		ip.execute(stmt_initializer)
 	}
+	ip.scope.loop = true
 	for {
 		if expr_condition := stmt.expr_condition {
 			var := ip.evaluate(expr_condition)
@@ -293,8 +297,19 @@ pub fn (mut ip Interpreter) for_stmt(stmt ast.ForStmt) {
 
 		ip.execute(stmt.stmt)
 
+		if !ip.scope.loop {
+			break
+		}
+
 		if expr_increment := stmt.expr_increment {
 			ip.evaluate(expr_increment)
 		}
+	}
+}
+
+pub fn (mut ip Interpreter) break_stmt(stmt ast.BreakStmt) {
+	ip.scope.break(1) or {
+		ip.error('(${@FILE_LINE}) ${err}')
+		return
 	}
 }

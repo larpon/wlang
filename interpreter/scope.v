@@ -5,6 +5,8 @@ pub struct Scope {
 	parent &Scope = unsafe { nil }
 mut:
 	vars map[string]Var
+	loop bool
+	// labels []string
 }
 
 pub fn new_scope(parent &Scope) &Scope {
@@ -17,6 +19,26 @@ pub fn new_scope(parent &Scope) &Scope {
 
 pub fn (mut s Scope) set(ident string, var Var) {
 	s.vars[ident] = var
+}
+
+pub fn (mut s Scope) break(level int) ! {
+	mut lvl := level
+	if lvl == 0 {
+		return
+	}
+	if s.loop == true {
+		s.loop = false
+		lvl--
+		if lvl == 0 {
+			return
+		}
+	}
+	mut scope := s.parent
+	for scope != unsafe { nil } {
+		scope = scope.parent
+		return scope.break(lvl)
+	}
+	return error('break reached root scope without breaking any loops (${lvl} left)')
 }
 
 pub fn (mut s Scope) get(ident string) !Var {
