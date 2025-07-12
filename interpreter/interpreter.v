@@ -110,12 +110,12 @@ pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Var {
 			}
 		}
 		ast.IntegerLitExpr {
-			return IntegerVar{
+			return IntVar{
 				value: expr.value.int()
 			}
 		}
 		ast.FloatLitExpr {
-			return FloatVar{
+			return Float64Var{
 				value: expr.value.f64()
 			}
 		}

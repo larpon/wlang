@@ -4,7 +4,7 @@ import w
 // import w.ast
 import w.token
 
-pub type Var = ErrorVar | BoolVar | IntegerVar | FloatVar | StringVar | IdentVar | VoidVar
+pub type Var = ErrorVar | BoolVar | IntVar | Float64Var | StringVar | IdentVar | VoidVar
 
 pub type VType = int | f64 | bool | string
 
@@ -12,8 +12,8 @@ pub fn (v Var) string() string {
 	return match v {
 		ErrorVar { v.value.msg() }
 		BoolVar { v.value.str() }
-		IntegerVar { v.value.str() }
-		FloatVar { v.value.str() }
+		IntVar { v.value.str() }
+		Float64Var { v.value.str() }
 		StringVar { v.value }
 		IdentVar { v.value.string() }
 		VoidVar { '<void>' }
@@ -50,93 +50,93 @@ pub fn (vl Var) operator(kind token.Kind, vr Var) Var {
 		return vl.value.operator(kind, vr_unwrap)
 	}
 
-	if vr_unwrap is IntegerVar || vr_unwrap is FloatVar {
+	if vr_unwrap is IntVar || vr_unwrap is Float64Var {
 		if kind == .plus {
-			if vl is IntegerVar {
-				return IntegerVar{
+			if vl is IntVar {
+				return IntVar{
 					value: vl.value + vr_unwrap.int()
 				}
-			} else if vl is FloatVar {
-				return FloatVar{
+			} else if vl is Float64Var {
+				return Float64Var{
 					value: vl.value + vr_unwrap.f64()
 				}
 			}
 		} else if kind == .dash {
-			if vl is IntegerVar {
-				return IntegerVar{
+			if vl is IntVar {
+				return IntVar{
 					value: vl.value - vr_unwrap.int()
 				}
-			} else if vl is FloatVar {
-				return FloatVar{
+			} else if vl is Float64Var {
+				return Float64Var{
 					value: vl.value - vr_unwrap.f64()
 				}
 			}
 		} else if kind == .star {
-			if vl is IntegerVar {
-				return IntegerVar{
+			if vl is IntVar {
+				return IntVar{
 					value: vl.value * vr_unwrap.int()
 				}
-			} else if vl is FloatVar {
-				return FloatVar{
+			} else if vl is Float64Var {
+				return Float64Var{
 					value: vl.value * vr_unwrap.f64()
 				}
 			}
 		} else if kind == .slash {
-			if vl is IntegerVar {
-				return IntegerVar{
+			if vl is IntVar {
+				return IntVar{
 					value: vl.value / vr_unwrap.int()
 				}
-			} else if vl is FloatVar {
-				return FloatVar{
+			} else if vl is Float64Var {
+				return Float64Var{
 					value: vl.value / vr_unwrap.f64()
 				}
 			}
 		} else if kind == .eq { // ==
-			if vl is IntegerVar {
+			if vl is IntVar {
 				return BoolVar{
 					value: vl.value == vr_unwrap.int()
 				}
-			} else if vl is FloatVar {
+			} else if vl is Float64Var {
 				return BoolVar{
 					value: vl.value == vr_unwrap.f64()
 				}
 			}
 		} else if kind == .lt { // <
-			if vl is IntegerVar {
+			if vl is IntVar {
 				return BoolVar{
 					value: vl.value < vr_unwrap.int()
 				}
-			} else if vl is FloatVar {
+			} else if vl is Float64Var {
 				return BoolVar{
 					value: vl.value < vr_unwrap.f64()
 				}
 			}
 		} else if kind == .gt { // >
-			if vl is IntegerVar {
+			if vl is IntVar {
 				return BoolVar{
 					value: vl.value > vr_unwrap.int()
 				}
-			} else if vl is FloatVar {
+			} else if vl is Float64Var {
 				return BoolVar{
 					value: vl.value > vr_unwrap.f64()
 				}
 			}
 		} else if kind == .le { // <=
-			if vl is IntegerVar {
+			if vl is IntVar {
 				return BoolVar{
 					value: vl.value <= vr_unwrap.int()
 				}
-			} else if vl is FloatVar {
+			} else if vl is Float64Var {
 				return BoolVar{
 					value: vl.value <= vr_unwrap.f64()
 				}
 			}
 		} else if kind == .ge { // >=
-			if vl is IntegerVar {
+			if vl is IntVar {
 				return BoolVar{
 					value: vl.value >= vr_unwrap.int()
 				}
-			} else if vl is FloatVar {
+			} else if vl is Float64Var {
 				return BoolVar{
 					value: vl.value >= vr_unwrap.f64()
 				}
@@ -170,22 +170,22 @@ pub fn (v Var) prefix(kind token.Kind) Var {
 		}
 	}
 	if kind == .plus {
-		if v is IntegerVar {
-			return IntegerVar{
+		if v is IntVar {
+			return IntVar{
 				value: 0 + v.int()
 			}
-		} else if v is FloatVar {
-			return FloatVar{
+		} else if v is Float64Var {
+			return Float64Var{
 				value: 0 + v.f64()
 			}
 		}
 	} else if kind == .dash {
-		if v is IntegerVar {
-			return IntegerVar{
+		if v is IntVar {
+			return IntVar{
 				value: -v.int()
 			}
-		} else if v is FloatVar {
-			return FloatVar{
+		} else if v is Float64Var {
+			return Float64Var{
 				value: -v.f64()
 			}
 		}
@@ -195,14 +195,14 @@ pub fn (v Var) prefix(kind token.Kind) Var {
 
 pub fn (v Var) int() int {
 	return match v {
-		IntegerVar, FloatVar { v.int() }
+		IntVar, Float64Var { v.int() }
 		ErrorVar, BoolVar, StringVar, IdentVar, VoidVar { 0 }
 	}
 }
 
 pub fn (v Var) f64() f64 {
 	return match v {
-		IntegerVar, FloatVar { v.f64() }
+		IntVar, Float64Var { v.f64() }
 		ErrorVar, BoolVar, StringVar, IdentVar, VoidVar { 0 }
 	}
 }
@@ -215,27 +215,27 @@ pub struct BoolVar {
 	value bool
 }
 
-pub struct IntegerVar {
+pub struct IntVar {
 	value int
 }
 
-pub fn (v IntegerVar) int() int {
+pub fn (v IntVar) int() int {
 	return v.value
 }
 
-pub fn (v IntegerVar) f64() f64 {
+pub fn (v IntVar) f64() f64 {
 	return f64(v.value)
 }
 
-pub struct FloatVar {
+pub struct Float64Var {
 	value f64
 }
 
-pub fn (v FloatVar) int() int {
+pub fn (v Float64Var) int() int {
 	return int(v.value)
 }
 
-pub fn (v FloatVar) f64() f64 {
+pub fn (v Float64Var) f64() f64 {
 	return v.value
 }
 
@@ -261,13 +261,13 @@ pub fn (v Var) eq_v(vt VType) bool {
 			}
 			return false
 		}
-		IntegerVar {
+		IntVar {
 			if vt is int {
 				return v.value == vt
 			}
 			return false
 		}
-		FloatVar {
+		Float64Var {
 			if vt is f64 {
 				return v.value == vt
 			}
@@ -288,13 +288,13 @@ pub fn (v Var) gt_v(vt VType) bool {
 		ErrorVar, BoolVar, StringVar, IdentVar, VoidVar {
 			return false
 		}
-		IntegerVar {
+		IntVar {
 			if vt is int {
 				return v.value > vt
 			}
 			return false
 		}
-		FloatVar {
+		Float64Var {
 			if vt is f64 {
 				return v.value > vt
 			}
@@ -309,13 +309,13 @@ pub fn (v Var) lt_v(vt VType) bool {
 		ErrorVar, BoolVar, StringVar, IdentVar, VoidVar {
 			return false
 		}
-		IntegerVar {
+		IntVar {
 			if vt is int {
 				return v.value < vt
 			}
 			return false
 		}
-		FloatVar {
+		Float64Var {
 			if vt is f64 {
 				return v.value < vt
 			}
@@ -330,13 +330,13 @@ pub fn (v Var) ge_v(vt VType) bool {
 		ErrorVar, BoolVar, StringVar, IdentVar, VoidVar {
 			return false
 		}
-		IntegerVar {
+		IntVar {
 			if vt is int {
 				return v.value >= vt
 			}
 			return false
 		}
-		FloatVar {
+		Float64Var {
 			if vt is f64 {
 				return v.value >= vt
 			}
@@ -351,13 +351,13 @@ pub fn (v Var) le_v(vt VType) bool {
 		ErrorVar, BoolVar, StringVar, IdentVar, VoidVar {
 			return false
 		}
-		IntegerVar {
+		IntVar {
 			if vt is int {
 				return v.value <= vt
 			}
 			return false
 		}
-		FloatVar {
+		Float64Var {
 			if vt is f64 {
 				return v.value <= vt
 			}
