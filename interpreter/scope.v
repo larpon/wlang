@@ -6,6 +6,7 @@ pub struct Scope {
 mut:
 	vars map[string]Var
 	loop bool
+	skip bool
 	// labels []string
 }
 
@@ -34,11 +35,37 @@ pub fn (mut s Scope) break(level int) ! {
 		}
 	}
 	mut scope := s.parent
-	for scope != unsafe { nil } {
-		scope = scope.parent
+	if scope != unsafe { nil } {
 		return scope.break(lvl)
 	}
 	return error('break reached root scope without breaking any loops (${lvl} left)')
+}
+
+pub fn (mut s Scope) continue() bool {
+	return s.skip
+}
+
+pub fn (mut s Scope) set_continue() ! {
+	if s.loop {
+		s.skip = true
+		return
+	}
+	mut scope := s.parent
+	if scope != unsafe { nil } {
+		return scope.set_continue()
+	}
+	return error('continue reached root scope without continuing any loops')
+}
+
+pub fn (mut s Scope) has_continue() bool {
+	if s.loop {
+		return s.skip
+	}
+	mut scope := s.parent
+	if scope != unsafe { nil } {
+		return scope.has_continue()
+	}
+	return false
 }
 
 pub fn (mut s Scope) get(ident string) !Var {

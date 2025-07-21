@@ -24,7 +24,7 @@ pub:
 	config Config
 mut:
 	// 	stmt ast.Stmt
-	scope &Scope = unsafe { nil }
+	scope &Scope = new_scope(unsafe { nil }) // NOTE: these scopes are probably leaking...
 pub mut:
 	errors []w.WError
 }
@@ -231,6 +231,9 @@ pub fn (mut ip Interpreter) execute(stmt ast.Stmt) {
 			ip.push_scope()
 			for stm in stmt.body {
 				ip.execute(stm)
+				if ip.scope.has_continue() {
+					return
+				}
 			}
 			ip.pop_scope()
 		}
@@ -242,6 +245,9 @@ pub fn (mut ip Interpreter) execute(stmt ast.Stmt) {
 		}
 		ast.BreakStmt {
 			ip.break_stmt(stmt)
+		}
+		ast.ContinueStmt {
+			ip.continue_stmt(stmt)
 		}
 	}
 }
@@ -286,7 +292,9 @@ pub fn (mut ip Interpreter) for_stmt(stmt ast.ForStmt) {
 	if stmt_initializer := stmt.stmt_initializer {
 		ip.execute(stmt_initializer)
 	}
-	ip.scope.loop = true
+	ip.push_scope()
+	mut scope := ip.scope
+	scope.loop = true
 	for {
 		if expr_condition := stmt.expr_condition {
 			var := ip.evaluate(expr_condition)
@@ -297,18 +305,31 @@ pub fn (mut ip Interpreter) for_stmt(stmt ast.ForStmt) {
 
 		ip.execute(stmt.stmt)
 
-		if !ip.scope.loop {
+		if !scope.loop {
 			break
 		}
 
 		if expr_increment := stmt.expr_increment {
 			ip.evaluate(expr_increment)
 		}
+
+		if scope.continue() {
+			scope.skip = false
+			continue
+		}
 	}
+	ip.pop_scope()
 }
 
 pub fn (mut ip Interpreter) break_stmt(stmt ast.BreakStmt) {
 	ip.scope.break(1) or {
+		ip.error('(${@FILE_LINE}) ${err}')
+		return
+	}
+}
+
+pub fn (mut ip Interpreter) continue_stmt(stmt ast.ContinueStmt) {
+	ip.scope.set_continue() or {
 		ip.error('(${@FILE_LINE}) ${err}')
 		return
 	}

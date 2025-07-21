@@ -11,6 +11,7 @@ pub type Stmt = ErrorStmt
 	| IfStmt
 	| ForStmt
 	| BreakStmt
+	| ContinueStmt
 
 pub struct ErrorStmt {
 pub mut:
@@ -68,7 +69,7 @@ pub mut:
 	else ?Stmt
 }
 
-// `for (<expr>); (<expr>); (<expr>) <{block stmt}>`
+// `for (<stmt>); (<expr>); (<expr>) <{block stmt}>`
 pub struct ForStmt {
 pub mut:
 	pos              w.Pos
@@ -80,6 +81,12 @@ pub mut:
 
 // `break`
 pub struct BreakStmt {
+pub mut:
+	pos w.Pos
+}
+
+// `continue`
+pub struct ContinueStmt {
 pub mut:
 	pos w.Pos
 }

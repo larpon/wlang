@@ -37,6 +37,9 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 		.key_break {
 			return p.break_stmt()
 		}
+		.key_continue {
+			return p.continue_stmt()
+		}
 		// p.import_stmt(token.IMPORT)
 		// p.struct_stmt(token.CLASS)
 		else {}
@@ -252,6 +255,20 @@ pub fn (mut p Parser) break_stmt() ast.Stmt {
 		}
 	}
 	return ast.BreakStmt{
+		pos: pos
+	}
+}
+
+pub fn (mut p Parser) continue_stmt() ast.Stmt {
+	mut pos := p.cur().pos()
+	p.expect(.key_continue) or {
+		p.error('(${@FILE_LINE}) could not parse continue statement ${err.msg()}', pos: pos)
+		return ast.ErrorStmt{
+			pos:   pos
+			value: p.last_error()
+		}
+	}
+	return ast.ContinueStmt{
 		pos: pos
 	}
 }
