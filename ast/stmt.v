@@ -12,6 +12,7 @@ pub type Stmt = ErrorStmt
 	| ForStmt
 	| BreakStmt
 	| ContinueStmt
+	| ReturnStmt
 
 pub struct ErrorStmt {
 pub mut:
@@ -89,4 +90,11 @@ pub mut:
 pub struct ContinueStmt {
 pub mut:
 	pos w.Pos
+}
+
+// `return`
+pub struct ReturnStmt {
+pub mut:
+	pos  w.Pos
+	expr ?Expr
 }

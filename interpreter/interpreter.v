@@ -252,6 +252,9 @@ pub fn (mut ip Interpreter) execute(stmt ast.Stmt) {
 		ast.ContinueStmt {
 			ip.continue_stmt(stmt)
 		}
+		ast.ReturnStmt {
+			dump('TODO ReturnStmt not implemented')
+		}
 	}
 }
 
