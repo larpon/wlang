@@ -236,25 +236,25 @@ pub fn (mut ip Interpreter) assign_expr(expr ast.AssignExpr) {
 		mut value := Var{}
 		match expr.operator.kind {
 			.plus_assign { // +=
-				value = ident_var.value.operator(.plus, ip.evaluate(expr.right)) or {
+				value = ip.operator(ident_var.value, .plus, ip.evaluate(expr.right)) or {
 					ip.error('(${@FILE_LINE}) ${err.msg()}')
 					return
 				}
 			}
 			.dash_assign { // -=
-				value = ident_var.value.operator(.dash, ip.evaluate(expr.right)) or {
+				value = ip.operator(ident_var.value, .dash, ip.evaluate(expr.right)) or {
 					ip.error('(${@FILE_LINE}) ${err.msg()}')
 					return
 				}
 			}
 			.star_assign { // *=
-				value = ident_var.value.operator(.star, ip.evaluate(expr.right)) or {
+				value = ip.operator(ident_var.value, .star, ip.evaluate(expr.right)) or {
 					ip.error('(${@FILE_LINE}) ${err.msg()}')
 					return
 				}
 			}
 			.slash_assign { // /=
-				value = ident_var.value.operator(.slash, ip.evaluate(expr.right)) or {
+				value = ip.operator(ident_var.value, .slash, ip.evaluate(expr.right)) or {
 					ip.error('(${@FILE_LINE}) ${err.msg()}')
 					return
 				}
