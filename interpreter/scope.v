@@ -18,7 +18,7 @@ pub fn new_scope(parent &Scope) &Scope {
 	}
 }
 
-pub fn (mut s Scope) set(ident string, var Var) {
+pub fn (mut s Scope) set_var(ident string, var Var) {
 	s.vars[ident] = var
 }
 

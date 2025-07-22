@@ -165,7 +165,7 @@ pub fn (mut ip Interpreter) decl_stmt(stmt ast.DeclStmt) {
 		ip.error('(${@FILE_LINE}) can not redeclare variable "${ident}"', pos: stmt.pos)
 		return
 	}
-	ip.scope.set(ident, value)
+	ip.scope.set_var(ident, value)
 	// TODO: transfer const info along here so scope.set can use it later
 }
 
@@ -204,7 +204,7 @@ pub fn (mut ip Interpreter) assign_expr(expr ast.AssignExpr) {
 			}
 		}
 
-		scope.set(ident_var.name, value)
+		scope.set_var(ident_var.name, value)
 	} else {
 		ip.error('(${@FILE_LINE}) can not assign to variable',
 			pos: expr.pos
