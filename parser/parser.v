@@ -70,7 +70,7 @@ pub fn (mut p Parser) error_expr(msg string, error_config ErrorConfig) ast.Error
 pub fn (mut p Parser) error_type(msg string, error_config ErrorConfig) ast.ErrorType {
 	p.error(msg, error_config)
 	return ast.ErrorType{
-		pos:   error_config.pos
+		// pos:   error_config.pos
 		value: p.last_error()
 	}
 }
