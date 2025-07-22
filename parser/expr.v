@@ -1,6 +1,6 @@
 module parser
 
-// import w
+import w
 import w.ast
 import w.token
 
@@ -182,5 +182,52 @@ pub fn assignment_expr(mut p Parser, left ast.Expr, bp BindingPower) ast.Expr {
 		left:     left
 		operator: tok_operator
 		right:    right
+	}
+}
+
+pub fn call_expr(mut p Parser, left ast.Expr, bp BindingPower) ast.Expr {
+	// defer { p.next() }
+	tok := p.cur()
+	start_pos := tok.pos()
+
+	if tok.kind != .lpar {
+		return p.error_expr('(${@FILE_LINE}) could not parse call expression', pos: start_pos)
+	}
+
+	mut expr := left
+	for {
+		if p.match(.lpar) {
+			expr = finish_call(mut p, start_pos, expr)
+		} else {
+			break
+		}
+	}
+	return expr
+}
+
+pub fn finish_call(mut p Parser, start_pos w.Pos, caller ast.Expr) ast.Expr {
+	tok := p.cur()
+	mut arguments := []ast.Expr{}
+	if tok.kind != .rpar {
+		for {
+			arguments << p.any_expr(.default)
+			// TODO: limit amount of arguments!?
+			if p.match(.comma) {
+				continue
+			}
+			break
+		}
+	}
+
+	paren := p.expect(.rpar) or {
+		return p.error_expr('(${@FILE_LINE}) could not parse end of call expression ${err.msg()}',
+			pos: p.cur().pos()
+		)
+	}
+	return ast.CallExpr{
+		pos:    start_pos
+		caller: caller
+		end:    paren.pos()
+		args:   arguments
 	}
 }

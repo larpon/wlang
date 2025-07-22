@@ -147,6 +147,9 @@ pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Var {
 			ip.assign_expr(expr)
 			return VoidVar{}
 		}
+		ast.CallExpr {
+			return ip.call_expr(expr)
+		}
 	}
 
 	ip.error('(${@FILE_LINE}) reached end for ${expr}', pos: expr.pos)
@@ -333,4 +336,11 @@ pub fn (mut ip Interpreter) continue_stmt(stmt ast.ContinueStmt) {
 		ip.error('(${@FILE_LINE}) ${err}')
 		return
 	}
+}
+
+pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Var {
+	ident_var := ip.evaluate(expr.caller)
+	dump(ident_var)
+
+	return VoidVar{}
 }

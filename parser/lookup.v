@@ -85,7 +85,7 @@ fn (mut p Parser) register_token_lookups() {
 	// // Member / Computed // Call
 	// led(token.DOT, member, parse_member_expr)
 	// led(token.OPEN_BRACKET, member, parse_member_expr)
-	// led(token.OPEN_PAREN, call, parse_call_expr)
+	p.register_led(.lpar, .call, call_expr)
 	//
 	// // Grouping Expr
 	p.register_nud(.lpar, grouping_expr)

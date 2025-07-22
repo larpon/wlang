@@ -75,9 +75,6 @@ pub fn (mut p Parser) block_stmt() ast.Stmt {
 	return p.error_stmt('(${@FILE_LINE}) could not find end of block statement', pos: start_pos)
 }
 
-	}
-}
-
 // decl_stmt parses `const x = ` or `x := `
 pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	// tok := p.cur()

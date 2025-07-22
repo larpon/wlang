@@ -22,6 +22,7 @@ pub type Expr = ErrorExpr
 	| BinaryExpr
 	| PrefixExpr
 	| AssignExpr
+	| CallExpr
 
 pub struct ErrorExpr {
 pub:
@@ -89,4 +90,12 @@ pub:
 	left     Expr // assigned
 	operator token.Token
 	right    Expr
+}
+
+pub struct CallExpr {
+pub:
+	pos    w.Pos
+	caller Expr
+	end    w.Pos
+	args   []Expr
 }
