@@ -9,12 +9,9 @@ pub fn (mut p Parser) type(bp BindingPower) ast.Type {
 pub fn any_type(mut p Parser, bp BindingPower) ast.Type {
 	mut tok := p.cur()
 	nud_fn := p.type_nud_lu[tok.kind] or {
-		p.error('(${@FILE_LINE}) no (NUD) Type lookup for Kind.${tok.kind} (${tok.lexeme})',
+		return p.error_type('(${@FILE_LINE}) no (NUD) Type lookup for Kind.${tok.kind} (${tok.lexeme})',
 			pos: tok.pos()
 		)
-		return ast.ErrorType{
-			value: p.last_error()
-		}
 	}
 
 	mut left := nud_fn(mut p)

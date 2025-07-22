@@ -59,13 +59,9 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 pub fn (mut p Parser) block_stmt() ast.Stmt {
 	start_pos := p.cur().pos()
 	p.expect(.lcbr) or {
-		p.error('(${@FILE_LINE}) error parsing start of block statement ${err.msg()}',
+		return p.error_stmt('(${@FILE_LINE}) error parsing start of block statement ${err.msg()}',
 			pos: start_pos
 		)
-		return ast.ErrorStmt{
-			pos:   start_pos
-			value: p.last_error()
-		}
 	}
 	mut body := []ast.Stmt{}
 	for !p.done() {
@@ -76,11 +72,9 @@ pub fn (mut p Parser) block_stmt() ast.Stmt {
 			}
 		}
 	}
+	return p.error_stmt('(${@FILE_LINE}) could not find end of block statement', pos: start_pos)
+}
 
-	p.error('(${@FILE_LINE}) could not find end of block statement', pos: start_pos)
-	return ast.ErrorStmt{
-		pos:   start_pos
-		value: p.last_error()
 	}
 }
 
@@ -91,23 +85,15 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	is_const := p.match(.key_const)
 	ident := p.cur()
 	p.expect(.ident) or {
-		p.error('(${@FILE_LINE}) could not parse declaration statement ${err.msg()}',
+		return p.error_stmt('(${@FILE_LINE}) could not parse declaration statement ${err.msg()}',
 			pos: ident.pos()
 		)
-		return ast.ErrorStmt{
-			pos:   ident.pos()
-			value: p.last_error()
-		}
 	}
 	tok_assign := p.cur()
 	p.expect_any(.assign, .decl_assign) or {
-		p.error('(${@FILE_LINE}) could not parse declaration statement ${err.msg()}',
+		return p.error_stmt('(${@FILE_LINE}) could not parse declaration statement ${err.msg()}',
 			pos: tok_assign.pos()
 		)
-		return ast.ErrorStmt{
-			pos:   ident.pos()
-			value: p.last_error()
-		}
 	}
 
 	value := p.any_expr(.default)
@@ -127,11 +113,9 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 pub fn (mut p Parser) assert_stmt() ast.Stmt {
 	start_pos := p.cur().pos()
 	p.expect(.key_assert) or {
-		p.error('(${@FILE_LINE}) could not parse assert statement ${err.msg()}', pos: start_pos)
-		return ast.ErrorStmt{
-			pos:   start_pos
-			value: p.last_error()
-		}
+		return p.error_stmt('(${@FILE_LINE}) could not parse assert statement ${err.msg()}',
+			pos: start_pos
+		)
 	}
 	expr := p.any_expr(.default)
 	return ast.AssertStmt{
@@ -145,18 +129,14 @@ pub fn (mut p Parser) print_stmt() ast.Stmt {
 	tok := p.cur()
 	start_pos := tok.pos()
 	if tok.lexeme !in w.print_identifiers {
-		p.error('(${@FILE_LINE}) encountered unsupported print statement', pos: start_pos)
-		return ast.ErrorStmt{
-			pos:   start_pos
-			value: p.last_error()
-		}
+		return p.error_stmt('(${@FILE_LINE}) encountered unsupported print statement',
+			pos: start_pos
+		)
 	}
 	p.expect(.ident) or {
-		p.error('(${@FILE_LINE}) could not parse print statement ${err.msg()}', pos: start_pos)
-		return ast.ErrorStmt{
-			pos:   start_pos
-			value: p.last_error()
-		}
+		return p.error_stmt('(${@FILE_LINE}) could not parse print statement ${err.msg()}',
+			pos: start_pos
+		)
 	}
 	expr := p.grouping()
 	return ast.PrintStmt{
@@ -169,11 +149,9 @@ pub fn (mut p Parser) print_stmt() ast.Stmt {
 pub fn (mut p Parser) if_stmt() ast.Stmt {
 	start_pos := p.cur().pos()
 	p.expect(.key_if) or {
-		p.error('(${@FILE_LINE}) could not parse if statement ${err.msg()}', pos: start_pos)
-		return ast.ErrorStmt{
-			pos:   start_pos
-			value: p.last_error()
-		}
+		return p.error_stmt('(${@FILE_LINE}) could not parse if statement ${err.msg()}',
+			pos: start_pos
+		)
 	}
 	expr := p.any_expr(.default)
 
@@ -199,11 +177,7 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 	mut pos := p.cur().pos()
 	start_pos := pos
 	p.expect(.key_for) or {
-		p.error('(${@FILE_LINE}) could not parse for statement ${err.msg()}', pos: pos)
-		return ast.ErrorStmt{
-			pos:   pos
-			value: p.last_error()
-		}
+		return p.error_stmt('(${@FILE_LINE}) could not parse for statement ${err.msg()}', pos: pos)
 	}
 	if p.peek(1).kind == .lcbr {
 		p.error('(${@FILE_LINE}) TODO: infinite for loops not implemented yet', pos: pos)
@@ -212,24 +186,16 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 	stmt_initializer := p.stmt()
 	pos = p.cur().pos()
 	p.expect(.semi_colon) or {
-		p.error('(${@FILE_LINE}) could not parse for statement *initializer* expression ${err.msg()}',
+		return p.error_stmt('(${@FILE_LINE}) could not parse for statement *initializer* expression ${err.msg()}',
 			pos: pos
 		)
-		return ast.ErrorStmt{
-			pos:   pos
-			value: p.last_error()
-		}
 	}
 	expr_condition := p.any_expr(.default)
 	pos = p.cur().pos()
 	p.expect(.semi_colon) or {
-		p.error('(${@FILE_LINE}) could not parse for statement *condition* expression ${err.msg()}',
+		return p.error_stmt('(${@FILE_LINE}) could not parse for statement *condition* expression ${err.msg()}',
 			pos: pos
 		)
-		return ast.ErrorStmt{
-			pos:   pos
-			value: p.last_error()
-		}
 	}
 	expr_increment := p.any_expr(.default)
 	// pos = p.cur().pos()
@@ -248,11 +214,7 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 pub fn (mut p Parser) break_stmt() ast.Stmt {
 	mut pos := p.cur().pos()
 	p.expect(.key_break) or {
-		p.error('(${@FILE_LINE}) could not parse break statement ${err.msg()}', pos: pos)
-		return ast.ErrorStmt{
-			pos:   pos
-			value: p.last_error()
-		}
+		return p.error_stmt('(${@FILE_LINE}) could not parse break statement ${err.msg()}', pos: pos)
 	}
 	return ast.BreakStmt{
 		pos: pos
@@ -262,11 +224,9 @@ pub fn (mut p Parser) break_stmt() ast.Stmt {
 pub fn (mut p Parser) continue_stmt() ast.Stmt {
 	mut pos := p.cur().pos()
 	p.expect(.key_continue) or {
-		p.error('(${@FILE_LINE}) could not parse continue statement ${err.msg()}', pos: pos)
-		return ast.ErrorStmt{
-			pos:   pos
-			value: p.last_error()
-		}
+		return p.error_stmt('(${@FILE_LINE}) could not parse continue statement ${err.msg()}',
+			pos: pos
+		)
 	}
 	return ast.ContinueStmt{
 		pos: pos

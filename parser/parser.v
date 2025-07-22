@@ -51,6 +51,30 @@ pub struct ErrorConfig {
 	details w.Details
 }
 
+pub fn (mut p Parser) error_stmt(msg string, error_config ErrorConfig) ast.ErrorStmt {
+	p.error(msg, error_config)
+	return ast.ErrorStmt{
+		pos:   error_config.pos
+		value: p.last_error()
+	}
+}
+
+pub fn (mut p Parser) error_expr(msg string, error_config ErrorConfig) ast.ErrorExpr {
+	p.error(msg, error_config)
+	return ast.ErrorExpr{
+		pos:   error_config.pos
+		value: p.last_error()
+	}
+}
+
+pub fn (mut p Parser) error_type(msg string, error_config ErrorConfig) ast.ErrorType {
+	p.error(msg, error_config)
+	return ast.ErrorType{
+		pos:   error_config.pos
+		value: p.last_error()
+	}
+}
+
 pub fn (mut p Parser) error(msg string, error_config ErrorConfig) {
 	details := error_config.details
 	mut text := msg
