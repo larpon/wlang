@@ -1,5 +1,7 @@
 module interpreter
 
+// import w.ast
+
 @[noinit]
 pub struct Scope {
 	parent &Scope = unsafe { nil }
@@ -68,7 +70,7 @@ pub fn (mut s Scope) has_continue() bool {
 	return false
 }
 
-pub fn (mut s Scope) get(ident string) !Var {
+pub fn (mut s Scope) get_var(ident string) !Var {
 	if var := s.vars[ident] {
 		return var
 	}

@@ -1,10 +1,10 @@
 module interpreter
 
 import w
-// import w.ast
+import w.ast
 import w.token
 
-pub type Var = ErrorVar | BoolVar | IntVar | Float64Var | StringVar | IdentVar | VoidVar
+pub type Var = ErrorVar | BoolVar | IntVar | Float64Var | StringVar | IdentVar | FnVar | VoidVar
 
 pub type VType = int | f64 | bool | string
 
@@ -16,6 +16,7 @@ pub fn (v Var) string() string {
 		Float64Var { v.value.str() }
 		StringVar { v.value }
 		IdentVar { v.value.string() }
+		FnVar { '<fn ${v.name}>' }
 		VoidVar { '<void>' }
 	}
 }
@@ -206,14 +207,14 @@ pub fn (v Var) prefix(kind token.Kind) Var {
 pub fn (v Var) int() int {
 	return match v {
 		IntVar, Float64Var { v.int() }
-		ErrorVar, BoolVar, StringVar, IdentVar, VoidVar { 0 }
+		ErrorVar, BoolVar, StringVar, IdentVar, FnVar, VoidVar { 0 }
 	}
 }
 
 pub fn (v Var) f64() f64 {
 	return match v {
 		IntVar, Float64Var { v.f64() }
-		ErrorVar, BoolVar, StringVar, IdentVar, VoidVar { 0 }
+		ErrorVar, BoolVar, StringVar, IdentVar, FnVar, VoidVar { 0 }
 	}
 }
 
@@ -258,11 +259,16 @@ pub struct IdentVar {
 	value Var
 }
 
+pub struct FnVar {
+	name  string
+	value ast.FnDeclStmt
+}
+
 pub struct VoidVar {}
 
 pub fn (v Var) eq_v(vt VType) bool {
 	match v {
-		ErrorVar, IdentVar, VoidVar {
+		ErrorVar, IdentVar, FnVar, VoidVar {
 			return false
 		}
 		BoolVar {
@@ -291,7 +297,7 @@ pub fn (v Var) eq_v(vt VType) bool {
 
 pub fn (v Var) gt_v(vt VType) bool {
 	match v {
-		ErrorVar, BoolVar, StringVar, IdentVar, VoidVar {
+		ErrorVar, BoolVar, StringVar, IdentVar, FnVar, VoidVar {
 			return false
 		}
 		IntVar {
@@ -310,7 +316,7 @@ pub fn (v Var) gt_v(vt VType) bool {
 
 pub fn (v Var) lt_v(vt VType) bool {
 	match v {
-		ErrorVar, BoolVar, StringVar, IdentVar, VoidVar {
+		ErrorVar, BoolVar, StringVar, IdentVar, FnVar, VoidVar {
 			return false
 		}
 		IntVar {
@@ -329,7 +335,7 @@ pub fn (v Var) lt_v(vt VType) bool {
 
 pub fn (v Var) ge_v(vt VType) bool {
 	match v {
-		ErrorVar, BoolVar, StringVar, IdentVar, VoidVar {
+		ErrorVar, BoolVar, StringVar, IdentVar, FnVar, VoidVar {
 			return false
 		}
 		IntVar {
@@ -348,7 +354,7 @@ pub fn (v Var) ge_v(vt VType) bool {
 
 pub fn (v Var) le_v(vt VType) bool {
 	match v {
-		ErrorVar, BoolVar, StringVar, IdentVar, VoidVar {
+		ErrorVar, BoolVar, StringVar, IdentVar, FnVar, VoidVar {
 			return false
 		}
 		IntVar {

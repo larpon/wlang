@@ -132,8 +132,8 @@ pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Var {
 			}
 		}
 		ast.IdentExpr {
-			var := ip.scope.get(expr.value) or {
-				ip.error('(${@FILE_LINE}) undeclared variable "${expr.value}"', pos: expr.pos)
+			var := ip.scope.get_var(expr.value) or {
+				ip.error('(${@FILE_LINE}) undeclared identifier "${expr.value}"', pos: expr.pos)
 				return ErrorVar{
 					value: ip.last_error()
 				}
@@ -162,6 +162,54 @@ pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Var {
 	ip.error('(${@FILE_LINE}) reached end for ${expr}', pos: expr.pos)
 	return ErrorVar{
 		value: ip.last_error()
+	}
+}
+
+pub fn (mut ip Interpreter) execute(stmt ast.Stmt) {
+	match stmt {
+		ast.ErrorStmt {
+			ip.error('(${@FILE_LINE}) an error occurred "${stmt.value}"', pos: stmt.pos)
+		}
+		ast.AssertStmt {
+			ip.assert_stmt(stmt)
+		}
+		ast.PrintStmt {
+			println(ip.evaluate(stmt.expr).string())
+		}
+		ast.ExprStmt {
+			ip.evaluate(stmt.expr)
+		}
+		ast.DeclStmt {
+			ip.decl_stmt(stmt)
+		}
+		ast.BlockStmt {
+			ip.push_scope()
+			for stm in stmt.body {
+				ip.execute(stm)
+				if ip.scope.has_continue() {
+					return
+				}
+			}
+			ip.pop_scope()
+		}
+		ast.IfStmt {
+			ip.if_stmt(stmt)
+		}
+		ast.ForStmt {
+			ip.for_stmt(stmt)
+		}
+		ast.BreakStmt {
+			ip.break_stmt(stmt)
+		}
+		ast.ContinueStmt {
+			ip.continue_stmt(stmt)
+		}
+		ast.ReturnStmt {
+			dump('TODO ReturnStmt not implemented')
+		}
+		ast.FnDeclStmt {
+			ip.fn_decl_stmt(stmt)
+		}
 	}
 }
 
@@ -217,54 +265,6 @@ pub fn (mut ip Interpreter) assign_expr(expr ast.AssignExpr) {
 			pos: expr.pos
 		)
 		return
-	}
-}
-
-pub fn (mut ip Interpreter) execute(stmt ast.Stmt) {
-	match stmt {
-		ast.ErrorStmt {
-			ip.error('(${@FILE_LINE}) an error occurred "${stmt.value}"', pos: stmt.pos)
-		}
-		ast.AssertStmt {
-			ip.assert_stmt(stmt)
-		}
-		ast.PrintStmt {
-			println(ip.evaluate(stmt.expr).string())
-		}
-		ast.ExprStmt {
-			ip.evaluate(stmt.expr)
-		}
-		ast.DeclStmt {
-			ip.decl_stmt(stmt)
-		}
-		ast.BlockStmt {
-			ip.push_scope()
-			for stm in stmt.body {
-				ip.execute(stm)
-				if ip.scope.has_continue() {
-					return
-				}
-			}
-			ip.pop_scope()
-		}
-		ast.IfStmt {
-			ip.if_stmt(stmt)
-		}
-		ast.ForStmt {
-			ip.for_stmt(stmt)
-		}
-		ast.BreakStmt {
-			ip.break_stmt(stmt)
-		}
-		ast.ContinueStmt {
-			ip.continue_stmt(stmt)
-		}
-		ast.FnDeclStmt {
-			dump('TODO FnDeclStmt not implemented')
-		}
-		ast.ReturnStmt {
-			dump('TODO ReturnStmt not implemented')
-		}
 	}
 }
 
@@ -351,9 +351,31 @@ pub fn (mut ip Interpreter) continue_stmt(stmt ast.ContinueStmt) {
 	}
 }
 
+pub fn (mut ip Interpreter) fn_decl_stmt(stmt ast.FnDeclStmt) {
+	ip.scope.set_var(stmt.ident, FnVar{
+		name:  stmt.ident
+		value: stmt
+	})
+}
+
 pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Var {
 	ident_var := ip.evaluate(expr.caller)
-	dump(ident_var)
+	if ident_var is IdentVar {
+		fn_var := ident_var.value
+		if fn_var is FnVar {
+			fn_decl_stmt := fn_var.value
+			if expr.args.len != fn_decl_stmt.params.len {
+				return ip.error_var('(${@FILE_LINE}) expected ${expr.args.len} args but there was passed ${fn_decl_stmt.params.len} instead')
+			}
+			if body := fn_decl_stmt.body {
+				ip.execute(body)
+			}
+		} else {
+			return ip.error_var('(${@FILE_LINE}) expected type FnVar as value of ident.value, found "${typeof(fn_var).name}" instead')
+		}
+	} else {
+		return ip.error_var('(${@FILE_LINE}) expected type IdentVar of caller found "${typeof(ident_var).name}" instead')
+	}
 
 	return VoidVar{}
 }
