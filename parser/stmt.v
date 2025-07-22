@@ -25,11 +25,11 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 		.lcbr {
 			return p.block_stmt()
 		}
-		// .key_fn {
-		// // p.fn_decl_stmt(token.FN)
-		// }
 		.key_if {
 			return p.if_stmt()
+		}
+		.key_fn {
+			return p.fn_decl_stmt()
 		}
 		.key_for {
 			return p.for_stmt()
@@ -248,5 +248,86 @@ pub fn (mut p Parser) return_stmt() ast.Stmt {
 	return ast.ReturnStmt{
 		pos:  pos
 		expr: expr
+	}
+}
+
+// fn_decl_stmt parses code like `fn <ident>(<parameter,>?) <{block stmt}>`
+pub fn (mut p Parser) fn_decl_stmt() ast.Stmt {
+	start_pos := p.cur().pos()
+	p.expect(.key_fn) or {
+		return p.error_stmt('(${@FILE_LINE}) error parsing start of function declaration statement ${err.msg()}',
+			pos: start_pos
+		)
+	}
+
+	ident := p.cur()
+	p.expect(.ident) or {
+		return p.error_stmt('(${@FILE_LINE}) no identifier found in function declaration statement ${err.msg()}',
+			pos: p.cur().pos()
+		)
+	}
+
+	p.expect(.lpar) or {
+		return p.error_stmt('(${@FILE_LINE}) no "(" found in function declaration statement ${err.msg()}',
+			pos: p.cur().pos()
+		)
+	}
+
+	mut parameters := []ast.Parameter{}
+	if p.cur().kind != .rpar {
+		for {
+			param_ident := p.cur()
+			p.expect(.ident) or {
+				return p.error_stmt('(${@FILE_LINE}) no identifier found in function parameters declaration statement ${err.msg()}',
+					pos: p.cur().pos()
+				)
+			}
+
+			param_type := p.cur()
+			p.expect(.ident) or {
+				return p.error_stmt('(${@FILE_LINE}) no identifier found in function parameters declaration statement ${err.msg()}',
+					pos: p.cur().pos()
+				)
+			}
+
+			parameters << ast.Parameter{
+				pos:   param_ident.pos()
+				ident: param_ident.lexeme
+				type:  w.Type.from(param_type.lexeme) or { w.Type.unknown } // TODO: erhm?
+			}
+			// TODO: limit amount of arguments!?
+			if p.match(.comma) {
+				continue
+			}
+			break
+		}
+	}
+
+	p.expect(.rpar) or {
+		return p.error_stmt('(${@FILE_LINE}) could not parse end of call expression ${err.msg()}',
+			pos: p.cur().pos()
+		)
+	}
+
+	mut return_type := w.Type.void
+	mut body := ?ast.Stmt(none)
+	if p.cur().kind != .lcbr {
+		tok_return := p.cur()
+		p.expect(.ident) or {
+			return p.error_stmt('(${@FILE_LINE}) could not parse end of call expression ${err.msg()}',
+				pos: p.cur().pos()
+			)
+		}
+		return_type = w.Type.from(tok_return.lexeme) or { w.Type.unknown } // TODO: erhm?
+	}
+	// NOTE: for now there's always a function body
+	body = p.block_stmt()
+
+	return ast.FnDeclStmt{
+		pos:    start_pos
+		ident:  ident.lexeme
+		params: parameters
+		body:   body
+		type:   return_type
 	}
 }

@@ -13,6 +13,7 @@ pub type Stmt = ErrorStmt
 	| BreakStmt
 	| ContinueStmt
 	| ReturnStmt
+	| FnDeclStmt
 
 pub struct ErrorStmt {
 pub mut:
@@ -97,4 +98,22 @@ pub struct ReturnStmt {
 pub mut:
 	pos  w.Pos
 	expr ?Expr
+}
+
+pub struct Parameter {
+pub mut:
+	ident string
+	type  w.Type
+	// is_mut bool
+	pos w.Pos
+}
+
+// fn <ident>(<Parameter>,?) <type> <block stmt>
+pub struct FnDeclStmt {
+pub mut:
+	pos    w.Pos
+	ident  string
+	params []Parameter
+	body   ?Stmt
+	type   w.Type
 }
