@@ -153,11 +153,17 @@ pub fn (mut p Parser) next() token.Token {
 	return token.eof()
 }
 
-pub fn (p &Parser) peek(n i8) token.Token {
+@[params]
+pub struct PeekConfig {
+pub:
+	ignore []token.Kind = [.whitespace, .nl, .comment]
+}
+
+pub fn (p &Parser) peek(n i8, config PeekConfig) token.Token {
 	mut i := p.index + n
 	for {
 		peek := p.tokens[i] or { token.eof() }
-		if peek.kind in [.whitespace, .nl, .comment] {
+		if peek.kind in config.ignore {
 			if n > 0 {
 				i++
 			} else {
