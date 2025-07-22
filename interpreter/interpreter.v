@@ -48,6 +48,13 @@ pub fn (mut ip Interpreter) pop_scope() {
 	ip.scope = child
 }
 
+pub fn (mut ip Interpreter) error_var(msg string, error_config ErrorConfig) ErrorVar {
+	ip.error(msg, error_config)
+	return ErrorVar{
+		value: ip.last_error()
+	}
+}
+
 pub fn (mut ip Interpreter) error(msg string, error_config ErrorConfig) {
 	details := error_config.details
 	mut text := msg
