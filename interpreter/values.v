@@ -14,14 +14,18 @@ pub fn (v Var) string() string {
 		BoolVar { v.value.str() }
 		IntVar { v.value.str() }
 		Float64Var { v.value.str() }
-		StringVar { v.value }
+		StringVar { "'${v.value}'" }
 		IdentVar { v.value.string() }
 		FnVar { '<fn ${v.name}>' }
 		VoidVar { '<void>' }
 	}
 }
 
-pub fn (vl Var) operator(kind token.Kind, vr Var) Var {
+pub fn (mut ip Interpreter) operator(vl Var, kind token.Kind, vr Var) !Var {
+	return vl.operator(kind, vr)
+}
+
+fn (vl Var) operator(kind token.Kind, vr Var) !Var {
 	// Stop / short-circuit logical evaluation chain early if possible
 	// See: https://craftinginterpreters.com/control-flow.html#logical-operators
 	if kind in [.and, .or] {
@@ -36,12 +40,6 @@ pub fn (vl Var) operator(kind token.Kind, vr Var) Var {
 		}
 	}
 
-	mut result_value := ErrorVar{
-		value: w.WError{
-			text: '(${@FILE_LINE}) could not do (${vl} ${kind} ${vr})'
-		}
-	}
-
 	mut vr_unwrap := vr
 	// If the var is an identifier, get it's value (also a var)
 	if mut vr_unwrap is IdentVar {
@@ -49,6 +47,22 @@ pub fn (vl Var) operator(kind token.Kind, vr Var) Var {
 	}
 	if vl is IdentVar {
 		return vl.value.operator(kind, vr_unwrap)
+	}
+
+	if vl is StringVar {
+		if vr_unwrap is IntVar || vr_unwrap is Float64Var {
+			if kind == .plus {
+				if vr_unwrap is IntVar {
+					return StringVar{
+						value: vl.value + vr_unwrap.string()
+					}
+				} else if vr_unwrap is Float64Var {
+					return StringVar{
+						value: vl.value + vr_unwrap.string()
+					}
+				}
+			}
+		}
 	}
 
 	if vr_unwrap is IntVar || vr_unwrap is Float64Var {
@@ -171,15 +185,16 @@ pub fn (vl Var) operator(kind token.Kind, vr Var) Var {
 			}
 		}
 	}
-	return result_value
+
+	mut vr_str := '${vr_unwrap}'
+	if vr is ErrorVar {
+		vr_str = 'ERROR: ${vr.value.text}'
+	}
+
+	return error('(${@FILE_LINE}) operator "${kind}" could not do "${vl.string()} ${kind.str()} ${vr_str}"')
 }
 
-pub fn (v Var) prefix(kind token.Kind) Var {
-	mut result_value := ErrorVar{
-		value: w.WError{
-			text: '(${@FILE_LINE}) could not prefix (${kind} ${v})'
-		}
-	}
+pub fn (v Var) prefix(kind token.Kind) !Var {
 	if kind == .plus {
 		if v is IntVar {
 			return IntVar{
@@ -201,13 +216,20 @@ pub fn (v Var) prefix(kind token.Kind) Var {
 			}
 		}
 	}
-	return result_value
+	// mut result_value := ErrorVar{
+	// 	value: w.WError{
+	// 		text: '(${@FILE_LINE}) could not prefix (${kind} ${v})'
+	// 	}
+	// }
+	// return result_value
+	return error('(${@FILE_LINE}) could not prefix (${kind.str()} ${v.string()})')
 }
 
 pub fn (v Var) int() int {
 	return match v {
 		IntVar, Float64Var { v.int() }
 		ErrorVar, BoolVar, StringVar, IdentVar, FnVar, VoidVar { 0 }
+		// dump(expr)
 	}
 }
 
