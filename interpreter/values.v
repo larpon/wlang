@@ -41,7 +41,7 @@ fn (vl Var) operator(kind token.Kind, vr Var) !Var {
 	}
 
 	mut vr_unwrap := vr
-	// If the var is an identifier, get it's value (also a var)
+	// If the var itself is an identifier, get it's value (also a var)
 	if mut vr_unwrap is IdentVar {
 		vr_unwrap = vr_unwrap.value
 	}
@@ -50,17 +50,21 @@ fn (vl Var) operator(kind token.Kind, vr Var) !Var {
 	}
 
 	if vl is StringVar {
-		if vr_unwrap is IntVar || vr_unwrap is Float64Var {
-			if kind == .plus {
-				if vr_unwrap is IntVar {
-					return StringVar{
-						value: vl.value + vr_unwrap.string()
-					}
-				} else if vr_unwrap is Float64Var {
-					return StringVar{
-						value: vl.value + vr_unwrap.string()
-					}
-				}
+		vr_string := match vr_unwrap {
+			IntVar, Float64Var, StringVar {
+				vr_unwrap.string()
+			}
+			else {
+				''
+			}
+		}
+		if kind == .plus {
+			return StringVar{
+				value: vl.value + vr_string
+			}
+		} else if kind == .eq {
+			return BoolVar{
+				value: vl.value == vr_string
 			}
 		}
 	}

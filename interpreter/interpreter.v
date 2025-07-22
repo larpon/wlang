@@ -381,14 +381,21 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Var {
 					pos: pos
 				)
 			}
-			dump(expr.args)
+			ip.push_scope()
 
+			for i, arg in expr.args {
+				param := fn_decl_stmt.params[i]
+				ip.scope.set_var(param.ident, ip.evaluate(arg))
+			}
+			// dump(expr.args)
+			//    dump(fn_decl_stmt.params)
 			// TODO: transfer args to params via scope??
 			// dump(fn_decl_stmt)
 			if body := fn_decl_stmt.body {
 				dump(body)
 				ip.execute(body)
 			}
+			ip.pop_scope()
 		} else {
 			return ip.error_var('(${@FILE_LINE}) expected type FnVar as value of ident.value, found "${typeof(fn_var).name}" instead',
 				pos: pos
