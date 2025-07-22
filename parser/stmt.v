@@ -101,7 +101,7 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 		pos:      ident.pos()
 		ident:    ident.lexeme
 		value:    value
-		type:     typ
+		type:     typ.type
 		is_const: is_const
 	}
 }

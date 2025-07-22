@@ -56,7 +56,7 @@ pub mut:
 	pos      w.Pos
 	ident    string
 	value    Expr
-	type     Type
+	type     w.Type
 	is_const bool
 }
 
