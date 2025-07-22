@@ -14,7 +14,7 @@ pub fn (v Var) string() string {
 		BoolVar { v.value.str() }
 		IntVar { v.value.str() }
 		Float64Var { v.value.str() }
-		StringVar { "'${v.value}'" }
+		StringVar { v.value }
 		IdentVar { v.value.string() }
 		FnVar { '<fn ${v.name}>' }
 		VoidVar { '<void>' }
