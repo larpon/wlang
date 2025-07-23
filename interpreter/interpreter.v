@@ -48,9 +48,9 @@ pub fn (mut ip Interpreter) pop_scope() {
 	ip.scope = child
 }
 
-pub fn (mut ip Interpreter) error_var(msg string, error_config ErrorConfig) ErrorVar {
+pub fn (mut ip Interpreter) error_val(msg string, error_config ErrorConfig) ErrorVal {
 	ip.error(msg, error_config)
-	return ErrorVar{
+	return ErrorVal{
 		value: ip.last_error()
 	}
 }
@@ -104,67 +104,67 @@ pub fn (ip &Interpreter) last_error() w.WError {
 	return ip.errors[ip.errors.len - 1]
 }
 
-pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Var {
+pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Val {
 	match expr {
 		ast.ErrorExpr {
-			return ErrorVar{
+			return ErrorVal{
 				value: expr.value
 			}
 		}
 		ast.BoolLitExpr {
-			return BoolVar{
+			return BoolVal{
 				value: expr.value
 			}
 		}
 		ast.IntegerLitExpr {
-			return IntVar{
+			return IntVal{
 				value: expr.value.int()
 			}
 		}
 		ast.FloatLitExpr {
-			return Float64Var{
+			return Float64Val{
 				value: expr.value.f64()
 			}
 		}
 		ast.StringExpr {
-			return StringVar{
+			return StringVal{
 				value: expr.value
 			}
 		}
 		ast.IdentExpr {
-			var := ip.scope.get_var(expr.value) or {
-				return ip.error_var('(${@FILE_LINE}) undeclared identifier "${expr.value}"',
+			var := ip.scope.get_val(expr.value) or {
+				return ip.error_val('(${@FILE_LINE}) undeclared identifier "${expr.value}"',
 					pos: expr.pos
 				)
 			}
-			return IdentVar{
+			return IdentVal{
 				name:  expr.value
 				value: var
 			}
 		}
 		ast.BinaryExpr {
 			return ip.operator(ip.evaluate(expr.left), expr.operator.kind, ip.evaluate(expr.right)) or {
-				return ip.error_var('${err.msg()}', pos: expr.pos)
+				return ip.error_val('${err.msg()}', pos: expr.pos)
 			}
 		}
 		ast.PrefixExpr {
 			return ip.evaluate(expr.right).prefix(expr.operator.kind) or {
-				return ip.error_var('${err.msg()}', pos: expr.pos)
+				return ip.error_val('${err.msg()}', pos: expr.pos)
 			}
 		}
 		ast.AssignExpr {
 			ip.assign_expr(expr)
-			return VoidVar{}
+			return VoidVal{}
 		}
 		ast.CallExpr {
 			return ip.call_expr(expr)
 		}
 	}
 
-	return ip.error_var('(${@FILE_LINE}) reached end for ${expr}', pos: expr.pos)
+	return ip.error_val('(${@FILE_LINE}) reached end for ${expr}', pos: expr.pos)
 }
 
-pub fn (mut ip Interpreter) execute(stmt ast.Stmt) Var {
+pub fn (mut ip Interpreter) execute(stmt ast.Stmt) Val {
 	match stmt {
 		ast.ErrorStmt {
 			ip.error('(${@FILE_LINE}) an error occurred "${stmt.value}"', pos: stmt.pos)
@@ -186,7 +186,7 @@ pub fn (mut ip Interpreter) execute(stmt ast.Stmt) Var {
 			for stm in stmt.body {
 				var := ip.execute(stm)
 				match var {
-					ContinueVar, ReturnVar, BreakVar {
+					ContinueVal, ReturnVal, BreakVal {
 						ip.pop_scope()
 						return var
 					}
@@ -214,7 +214,7 @@ pub fn (mut ip Interpreter) execute(stmt ast.Stmt) Var {
 			ip.fn_decl_stmt(stmt)
 		}
 	}
-	return VoidVar{}
+	return VoidVal{}
 }
 
 pub fn (mut ip Interpreter) decl_stmt(stmt ast.DeclStmt) {
@@ -224,42 +224,42 @@ pub fn (mut ip Interpreter) decl_stmt(stmt ast.DeclStmt) {
 		ip.error('(${@FILE_LINE}) can not redeclare variable "${ident}"', pos: stmt.pos)
 		return
 	}
-	ip.scope.set_var(ident, value)
+	ip.scope.set_val(ident, value)
 	// TODO: transfer const info along here so scope.set can use it later
 }
 
 pub fn (mut ip Interpreter) assign_expr(expr ast.AssignExpr) {
-	ident_var := ip.evaluate(expr.left)
-	if ident_var is IdentVar {
-		mut scope := ip.scope.get_scope(ident_var.name) or {
-			ip.error('(${@FILE_LINE}) can not assign to undeclared variable "${ident_var.name}"',
+	ident_val := ip.evaluate(expr.left)
+	if ident_val is IdentVal {
+		mut scope := ip.scope.get_scope(ident_val.name) or {
+			ip.error('(${@FILE_LINE}) can not assign to undeclared variable "${ident_val.name}"',
 				pos: expr.pos
 			)
 			return
 		}
 
-		mut value := Var{}
+		mut value := Val{}
 		match expr.operator.kind {
 			.plus_assign { // +=
-				value = ip.operator(ident_var.value, .plus, ip.evaluate(expr.right)) or {
+				value = ip.operator(ident_val.value, .plus, ip.evaluate(expr.right)) or {
 					ip.error('(${@FILE_LINE}) ${err.msg()}')
 					return
 				}
 			}
 			.dash_assign { // -=
-				value = ip.operator(ident_var.value, .dash, ip.evaluate(expr.right)) or {
+				value = ip.operator(ident_val.value, .dash, ip.evaluate(expr.right)) or {
 					ip.error('(${@FILE_LINE}) ${err.msg()}')
 					return
 				}
 			}
 			.star_assign { // *=
-				value = ip.operator(ident_var.value, .star, ip.evaluate(expr.right)) or {
+				value = ip.operator(ident_val.value, .star, ip.evaluate(expr.right)) or {
 					ip.error('(${@FILE_LINE}) ${err.msg()}')
 					return
 				}
 			}
 			.slash_assign { // /=
-				value = ip.operator(ident_var.value, .slash, ip.evaluate(expr.right)) or {
+				value = ip.operator(ident_val.value, .slash, ip.evaluate(expr.right)) or {
 					ip.error('(${@FILE_LINE}) ${err.msg()}')
 					return
 				}
@@ -275,7 +275,7 @@ pub fn (mut ip Interpreter) assign_expr(expr ast.AssignExpr) {
 			}
 		}
 
-		scope.set_var(ident_var.name, value)
+		scope.set_val(ident_val.name, value)
 	} else {
 		ip.error('(${@FILE_LINE}) can not assign to variable',
 			pos: expr.pos
@@ -286,13 +286,13 @@ pub fn (mut ip Interpreter) assign_expr(expr ast.AssignExpr) {
 
 pub fn (mut ip Interpreter) assert_stmt(stmt ast.AssertStmt) {
 	var := ip.evaluate(stmt.expr)
-	if var is BoolVar {
+	if var is BoolVal {
 		if !var.value {
 			ip.error('(${@FILE_LINE}) assert failed', pos: stmt.pos)
 			return
 		}
 	} else {
-		if var is ErrorVar {
+		if var is ErrorVal {
 			ip.error('(${@FILE_LINE}) ${var.value.text}') // TODO: find out if this produces double output??
 			return
 		}
@@ -300,9 +300,9 @@ pub fn (mut ip Interpreter) assert_stmt(stmt ast.AssertStmt) {
 	}
 }
 
-pub fn (mut ip Interpreter) if_stmt(stmt ast.IfStmt) Var {
+pub fn (mut ip Interpreter) if_stmt(stmt ast.IfStmt) Val {
 	var := ip.evaluate(stmt.expr)
-	if var is BoolVar {
+	if var is BoolVal {
 		if var.value {
 			return ip.execute(stmt.stmt)
 		} else {
@@ -314,7 +314,7 @@ pub fn (mut ip Interpreter) if_stmt(stmt ast.IfStmt) Var {
 	return var
 }
 
-pub fn (mut ip Interpreter) for_stmt(stmt ast.ForStmt) Var {
+pub fn (mut ip Interpreter) for_stmt(stmt ast.ForStmt) Val {
 	if stmt_initializer := stmt.stmt_initializer {
 		ip.execute(stmt_initializer)
 	}
@@ -329,7 +329,7 @@ pub fn (mut ip Interpreter) for_stmt(stmt ast.ForStmt) Var {
 		}
 
 		var := ip.execute(stmt.stmt)
-		if var is BreakVar {
+		if var is BreakVal {
 			break
 		}
 
@@ -337,56 +337,56 @@ pub fn (mut ip Interpreter) for_stmt(stmt ast.ForStmt) Var {
 			ip.evaluate(expr_increment)
 		}
 
-		if var is ContinueVar {
+		if var is ContinueVal {
 			continue
 		}
-		if var is ReturnVar {
+		if var is ReturnVal {
 			ip.pop_scope()
 			return var
 		}
 	}
 	ip.pop_scope()
-	return VoidVar{}
+	return VoidVal{}
 }
 
-pub fn (mut ip Interpreter) break_stmt(stmt ast.BreakStmt) Var {
-	return BreakVar{}
+pub fn (mut ip Interpreter) break_stmt(stmt ast.BreakStmt) Val {
+	return BreakVal{}
 }
 
-pub fn (mut ip Interpreter) continue_stmt(stmt ast.ContinueStmt) Var {
-	return ContinueVar{}
+pub fn (mut ip Interpreter) continue_stmt(stmt ast.ContinueStmt) Val {
+	return ContinueVal{}
 }
 
-pub fn (mut ip Interpreter) return_stmt(stmt ast.ReturnStmt) Var {
+pub fn (mut ip Interpreter) return_stmt(stmt ast.ReturnStmt) Val {
 	if expr := stmt.expr {
 		val := ip.evaluate(expr)
 		// dump(val)
-		return ReturnVar{
+		return ReturnVal{
 			value: val
 		}
 	}
-	return ReturnVar{
-		value: VoidVar{}
+	return ReturnVal{
+		value: VoidVal{}
 	}
 }
 
 pub fn (mut ip Interpreter) fn_decl_stmt(stmt ast.FnDeclStmt) {
-	ip.scope.set_var(stmt.ident, FnVar{
+	ip.scope.set_val(stmt.ident, FnVal{
 		name:  stmt.ident
 		value: stmt
 	})
 }
 
-pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Var {
+pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 	pos := expr.pos
-	ident_var := ip.evaluate(expr.caller)
-	mut return_var := Var(VoidVar{})
-	if ident_var is IdentVar {
-		fn_var := ident_var.value
-		if fn_var is FnVar {
-			fn_decl_stmt := fn_var.value
+	ident_val := ip.evaluate(expr.caller)
+	mut return_val := Val(VoidVal{})
+	if ident_val is IdentVal {
+		fn_val := ident_val.value
+		if fn_val is FnVal {
+			fn_decl_stmt := fn_val.value
 			if expr.args.len != fn_decl_stmt.params.len {
-				return ip.error_var('(${@FILE_LINE}) expected ${expr.args.len} args but there was passed ${fn_decl_stmt.params.len} instead',
+				return ip.error_val('(${@FILE_LINE}) expected ${expr.args.len} args but there was passed ${fn_decl_stmt.params.len} instead',
 					pos: pos
 				)
 			}
@@ -394,22 +394,22 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Var {
 
 			for i, arg in expr.args {
 				param := fn_decl_stmt.params[i]
-				ip.scope.set_var(param.ident, ip.evaluate(arg))
+				ip.scope.set_val(param.ident, ip.evaluate(arg))
 			}
 			if body := fn_decl_stmt.body {
-				return_var = ip.execute(body)
+				return_val = ip.execute(body)
 			}
 			ip.pop_scope()
 		} else {
-			return ip.error_var('(${@FILE_LINE}) expected type FnVar as value of ident.value, found "${typeof(fn_var).name}" instead',
+			return ip.error_val('(${@FILE_LINE}) expected type FnVal as value of ident.value, found "${typeof(fn_val).name}" instead',
 				pos: pos
 			)
 		}
 	} else {
-		return ip.error_var('(${@FILE_LINE}) expected type IdentVar of caller found "${typeof(ident_var).name}" instead',
+		return ip.error_val('(${@FILE_LINE}) expected type IdentVal of caller found "${typeof(ident_val).name}" instead',
 			pos: pos
 		)
 	}
 
-	return return_var
+	return return_val
 }
