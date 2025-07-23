@@ -41,7 +41,7 @@ fn run_repl() ! {
 	for {
 		line := rl.read_line('>>> ') or { break }
 		lines := source.join('\n') + '\n' + line
-		run(lines) or {
+		run(lines, verbose: false) or {
 			eprintln('run failed:\n${err.msg()}')
 			continue
 		}
@@ -96,8 +96,10 @@ fn run(source string, config RunConfig) ! {
 		source: s.buffer
 		file:   file_path
 	)
-	ip.execute(stmt)
-	// dump(value)
+	val := ip.execute(stmt)
+	if config.verbose {
+		dump(val)
+	}
 	if ip.errors.len > 0 {
 		mut errors := ''
 		for e in ip.errors {

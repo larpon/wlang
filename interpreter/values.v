@@ -4,7 +4,17 @@ import w
 import w.ast
 import w.token
 
-pub type Var = ErrorVar | BoolVar | IntVar | Float64Var | StringVar | IdentVar | FnVar | VoidVar
+pub type Var = ErrorVar
+	| BoolVar
+	| IntVar
+	| Float64Var
+	| StringVar
+	| IdentVar
+	| FnVar
+	| BreakVar
+	| ContinueVar
+	| ReturnVar
+	| VoidVar
 
 pub type VType = int | f64 | bool | string
 
@@ -17,6 +27,9 @@ pub fn (v Var) string() string {
 		StringVar { v.value }
 		IdentVar { v.value.string() }
 		FnVar { '<fn ${v.name}>' }
+		BreakVar { '<break>' }
+		ContinueVar { '<continue>' }
+		ReturnVar { v.value.string() }
 		VoidVar { '<void>' }
 	}
 }
@@ -42,11 +55,17 @@ fn (vl Var) operator(kind token.Kind, vr Var) !Var {
 
 	mut vr_unwrap := vr
 	// If the var itself is an identifier, get it's value (also a var)
-	if mut vr_unwrap is IdentVar {
-		vr_unwrap = vr_unwrap.value
+	match mut vr_unwrap {
+		IdentVar, ReturnVar {
+			vr_unwrap = vr_unwrap.value
+		}
+		else {}
 	}
-	if vl is IdentVar {
-		return vl.value.operator(kind, vr_unwrap)
+	match vl {
+		IdentVar, ReturnVar {
+			return vl.value.operator(kind, vr_unwrap)
+		}
+		else {}
 	}
 
 	if vl is StringVar {
@@ -194,7 +213,6 @@ fn (vl Var) operator(kind token.Kind, vr Var) !Var {
 	if vr is ErrorVar {
 		vr_str = 'ERROR: ${vr.value.text}'
 	}
-
 	return error('(${@FILE_LINE}) operator "${kind}" could not do "${vl.string()} ${kind.str()} ${vr_str}"')
 }
 
@@ -232,7 +250,7 @@ pub fn (v Var) prefix(kind token.Kind) !Var {
 pub fn (v Var) int() int {
 	return match v {
 		IntVar, Float64Var { v.int() }
-		ErrorVar, BoolVar, StringVar, IdentVar, FnVar, VoidVar { 0 }
+		else { 0 }
 		// dump(expr)
 	}
 }
@@ -240,7 +258,7 @@ pub fn (v Var) int() int {
 pub fn (v Var) f64() f64 {
 	return match v {
 		IntVar, Float64Var { v.f64() }
-		ErrorVar, BoolVar, StringVar, IdentVar, FnVar, VoidVar { 0 }
+		else { 0 }
 	}
 }
 
@@ -290,11 +308,20 @@ pub struct FnVar {
 	value ast.FnDeclStmt
 }
 
+pub struct BreakVar {}
+
+pub struct ContinueVar {}
+
+pub struct ReturnVar {
+	value Var
+}
+
 pub struct VoidVar {}
 
 pub fn (v Var) eq_v(vt VType) bool {
 	match v {
-		ErrorVar, IdentVar, FnVar, VoidVar {
+		ErrorVar, IdentVar, FnVar, BreakVar, ContinueVar, ReturnVar, VoidVar {
+			// Kept like this instead of `else` to ensure programmer atleast give all these matches a look
 			return false
 		}
 		BoolVar {
@@ -323,9 +350,6 @@ pub fn (v Var) eq_v(vt VType) bool {
 
 pub fn (v Var) gt_v(vt VType) bool {
 	match v {
-		ErrorVar, BoolVar, StringVar, IdentVar, FnVar, VoidVar {
-			return false
-		}
 		IntVar {
 			if vt is int {
 				return v.value > vt
@@ -336,15 +360,13 @@ pub fn (v Var) gt_v(vt VType) bool {
 				return v.value > vt
 			}
 		}
+		else {}
 	}
 	return false
 }
 
 pub fn (v Var) lt_v(vt VType) bool {
 	match v {
-		ErrorVar, BoolVar, StringVar, IdentVar, FnVar, VoidVar {
-			return false
-		}
 		IntVar {
 			if vt is int {
 				return v.value < vt
@@ -355,15 +377,13 @@ pub fn (v Var) lt_v(vt VType) bool {
 				return v.value < vt
 			}
 		}
+		else {}
 	}
 	return false
 }
 
 pub fn (v Var) ge_v(vt VType) bool {
 	match v {
-		ErrorVar, BoolVar, StringVar, IdentVar, FnVar, VoidVar {
-			return false
-		}
 		IntVar {
 			if vt is int {
 				return v.value >= vt
@@ -374,15 +394,13 @@ pub fn (v Var) ge_v(vt VType) bool {
 				return v.value >= vt
 			}
 		}
+		else {}
 	}
 	return false
 }
 
 pub fn (v Var) le_v(vt VType) bool {
 	match v {
-		ErrorVar, BoolVar, StringVar, IdentVar, FnVar, VoidVar {
-			return false
-		}
 		IntVar {
 			if vt is int {
 				return v.value <= vt
@@ -393,6 +411,7 @@ pub fn (v Var) le_v(vt VType) bool {
 				return v.value <= vt
 			}
 		}
+		else {}
 	}
 	return false
 }
