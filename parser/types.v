@@ -19,7 +19,9 @@ pub fn any_type(mut p Parser, bp BindingPower) ast.Type {
 	for int(p.type_bp_lu[tok.kind]) > int(bp) {
 		tok = p.cur()
 		led_fn := p.type_led_lu[tok.kind] or {
-			eprintln('${@FILE_LINE}: TODO: warning: no (LED) Type lookup for Kind.${tok.kind}')
+			$if debug {
+				eprintln('${@FILE_LINE}: TODO: warning: no (LED) Type lookup for Kind.${tok.kind}')
+			}
 			return left
 		}
 
