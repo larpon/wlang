@@ -319,7 +319,6 @@ pub fn (mut ip Interpreter) for_stmt(stmt ast.ForStmt) Val {
 		ip.execute(stmt_initializer)
 	}
 	ip.push_scope()
-	mut scope := ip.scope
 	for {
 		if expr_condition := stmt.expr_condition {
 			var := ip.evaluate(expr_condition)
