@@ -318,7 +318,6 @@ pub fn (mut ip Interpreter) for_stmt(stmt ast.ForStmt) Val {
 	if stmt_initializer := stmt.stmt_initializer {
 		ip.execute(stmt_initializer)
 	}
-	ip.push_scope()
 	for {
 		if expr_condition := stmt.expr_condition {
 			var := ip.evaluate(expr_condition)
@@ -344,7 +343,6 @@ pub fn (mut ip Interpreter) for_stmt(stmt ast.ForStmt) Val {
 			return var
 		}
 	}
-	ip.pop_scope()
 	return VoidVal{}
 }
 
@@ -381,8 +379,18 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 	ident_val := ip.evaluate(expr.caller)
 	mut return_val := Val(VoidVal{})
 	if ident_val is IdentVal {
-		fn_val := ident_val.value
-		if fn_val is FnVal {
+		mut fn_val := ident_val.value
+		if mut fn_val is ReturnVal {
+			x_ident_val := fn_val.value
+			if x_ident_val is IdentVal {
+				fn_val = x_ident_val.value
+			} else {
+				return ip.error_val('(${@FILE_LINE}) expected type FnVal as value of x_ident.value, found "${typeof(x_ident_val).name}" instead',
+					pos: pos
+				)
+			}
+		}
+		if mut fn_val is FnVal {
 			fn_decl_stmt := fn_val.value
 			if expr.args.len != fn_decl_stmt.params.len {
 				return ip.error_val('(${@FILE_LINE}) expected ${expr.args.len} args but there was passed ${fn_decl_stmt.params.len} instead',
