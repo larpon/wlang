@@ -2,6 +2,7 @@ module main
 
 import readline
 import os
+import flag
 import w.scanner
 import w.parser
 import w.interpreter
@@ -9,39 +10,46 @@ import w.interpreter
 @[params]
 struct RunConfig {
 	is_file bool
-	verbose bool = true
+	dump    bool
+}
+
+@[params]
+struct Options {
+	dump  bool
+	paths []string @[tail]
 }
 
 fn main() {
-	args := os.args[1..]
-	if args.len > 1 {
+	opt, _ := flag.to_struct[Options](arguments(), skip: 1)!
+	paths := opt.paths
+	if paths.len > 1 {
 		println('Usage: w [source_code_or_file.w]')
 		exit(64)
-	} else if args.len == 1 {
-		file_path_or_code := args[0]
+	} else if paths.len == 1 {
+		file_path_or_code := paths[0]
 		if os.is_file(file_path_or_code) {
-			run(file_path_or_code, is_file: true) or {
+			run(file_path_or_code, is_file: true, @dump: opt.dump) or {
 				eprintln('run_file failed:\n${err.msg()}')
 				exit(1)
 			}
 		} else {
-			run(file_path_or_code) or {
+			run(file_path_or_code, @dump: opt.dump) or {
 				eprintln('run_code failed:\n${err.msg()}')
 				exit(1)
 			}
 		}
 	} else {
-		run_repl()!
+		run_repl(opt)!
 	}
 }
 
-fn run_repl() ! {
+fn run_repl(opt Options) ! {
 	mut rl := readline.Readline{}
 	mut source := []string{}
 	for {
 		line := rl.read_line('>>> ') or { break }
 		lines := source.join('\n') + '\n' + line
-		run(lines, verbose: false) or {
+		run(lines, @dump: opt.dump) or {
 			eprintln('run failed:\n${err.msg()}')
 			continue
 		}
@@ -69,7 +77,7 @@ fn run(source string, config RunConfig) ! {
 		return error(errors.trim('\n'))
 	}
 
-	if config.verbose {
+	if config.dump {
 		for token in tokens {
 			println(token.flat())
 		}
@@ -89,7 +97,7 @@ fn run(source string, config RunConfig) ! {
 		}
 		return error(errors.trim('\n'))
 	}
-	if config.verbose {
+	if config.dump {
 		dump(stmt)
 	}
 	mut ip := interpreter.make(
@@ -97,7 +105,7 @@ fn run(source string, config RunConfig) ! {
 		file:   file_path
 	)
 	val := ip.execute(stmt)
-	if config.verbose {
+	if config.dump {
 		dump(val)
 	}
 	if ip.errors.len > 0 {
