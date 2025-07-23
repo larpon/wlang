@@ -3,6 +3,6 @@ fn fib(n int) int {
   return fib(n - 2) + fib(n - 1)
 }
 
-for i := 0; i < 20; i = i + 1 {
+for i := 0; i < 20; i++ {
   println(fib(i))
 }
