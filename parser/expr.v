@@ -30,9 +30,13 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 			return number_expr('', tok)
 		}
 		.string {
+			mut trim := ''
+			if delim := tok.lexeme[0] {
+				trim = delim.ascii_str()
+			}
 			return ast.StringExpr{
 				pos:   tok.pos()
-				value: tok.lexeme.trim('\'"`')
+				value: tok.lexeme.trim(trim)
 			}
 		}
 		.ident {
