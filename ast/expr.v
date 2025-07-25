@@ -95,20 +95,22 @@ pub:
 
 pub struct FnExpr {
 pub:
-	pos    w.Pos
-	ident  string
-	params []Parameter
-	body   ?Stmt
-	type   w.Type
+	pos      w.Pos
+	ident    string
+	captures []string
+	params   []Parameter
+	body     ?Stmt
+	type     w.Type
 }
 
 pub fn (e FnExpr) to_stmt() Stmt {
 	return FnDeclStmt{
-		pos:    e.pos
-		ident:  e.ident
-		params: e.params
-		body:   e.body
-		type:   e.type
+		pos:      e.pos
+		ident:    e.ident
+		captures: e.captures
+		params:   e.params
+		body:     e.body
+		type:     e.type
 	}
 }
 

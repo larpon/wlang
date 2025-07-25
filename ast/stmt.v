@@ -111,19 +111,21 @@ pub mut:
 // fn <ident>(<Parameter>,?) <type> <block stmt>
 pub struct FnDeclStmt {
 pub mut:
-	pos    w.Pos
-	ident  string
-	params []Parameter
-	body   ?Stmt
-	type   w.Type
+	pos      w.Pos
+	ident    string
+	captures []string
+	params   []Parameter
+	body     ?Stmt
+	type     w.Type
 }
 
 pub fn (s FnDeclStmt) to_expr() Expr {
 	return FnExpr{
-		pos:    s.pos
-		ident:  s.ident
-		params: s.params
-		body:   s.body
-		type:   s.type
+		pos:      s.pos
+		ident:    s.ident
+		captures: s.captures
+		params:   s.params
+		body:     s.body
+		type:     s.type
 	}
 }

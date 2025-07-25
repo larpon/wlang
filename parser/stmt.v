@@ -265,15 +265,34 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 		)
 	}
 
+	// Captured variables
+	mut captures := []string{}
+	if p.match(.lsbr) {
+		for {
+			capture_ident := p.cur()
+			p.expect(.ident) or {
+				return p.error_stmt('(${@FILE_LINE}) no identifier found in capture list for function declaration statement ${err.msg()}',
+					pos: p.cur().pos()
+				)
+			}
+			captures << capture_ident.lexeme
+			// TODO: limit amount of arguments!?
+			if p.match(.comma) {
+				continue
+			}
+			break
+		}
+		p.expect(.rsbr) or {
+			return p.error_stmt('(${@FILE_LINE}) no "]" found at end of capture list for function declaration statement ${err.msg()}',
+				pos: p.cur().pos()
+			)
+		}
+	}
+
 	mut ident := '<anon fn>'
 	if p.match(.ident) {
 		ident = p.peek(-1).lexeme
 	}
-	// p.expect(.ident) or {
-	// 	return p.error_stmt('(${@FILE_LINE}) no identifier found in function declaration statement ${err.msg()}',
-	// 		pos: p.cur().pos()
-	// 	)
-	// }
 
 	p.expect(.lpar) or {
 		return p.error_stmt('(${@FILE_LINE}) no "(" found in function declaration statement ${err.msg()}',
@@ -332,10 +351,11 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 	body = p.block_stmt()
 
 	return ast.FnDeclStmt{
-		pos:    start_pos
-		ident:  ident
-		params: parameters
-		body:   body
-		type:   return_type
+		pos:      start_pos
+		ident:    ident
+		captures: captures
+		params:   parameters
+		body:     body
+		type:     return_type
 	}
 }
