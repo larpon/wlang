@@ -151,10 +151,10 @@ pub fn (mut s Scanner) scan() token.Token {
 			`}` {
 				return token.make(.rcbr, ch_ascii, pos)
 			}
-			`]` {
+			`[` {
 				return token.make(.lsbr, ch_ascii, pos)
 			}
-			`[` {
+			`]` {
 				return token.make(.rsbr, ch_ascii, pos)
 			}
 			`;` {
