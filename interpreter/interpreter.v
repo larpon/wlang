@@ -159,6 +159,11 @@ pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Val {
 		ast.CallExpr {
 			return ip.call_expr(expr)
 		}
+		ast.FnExpr {
+			return ip.error_val('(${@FILE_LINE}) can not evaluate a function expression',
+				pos: expr.pos
+			)
+		}
 	}
 
 	return ip.error_val('(${@FILE_LINE}) reached end for ${expr}', pos: expr.pos)
@@ -219,11 +224,18 @@ pub fn (mut ip Interpreter) execute(stmt ast.Stmt) Val {
 
 pub fn (mut ip Interpreter) decl_stmt(stmt ast.DeclStmt) {
 	ident := stmt.ident
-	value := ip.evaluate(stmt.value)
 	if _ := ip.scope.get_scope(ident) {
 		ip.error('(${@FILE_LINE}) can not redeclare variable "${ident}"', pos: stmt.pos)
 		return
 	}
+	if stmt.value is ast.FnExpr {
+		ip.scope.set_val(ident, FnVal{
+			name:  ident
+			value: stmt.value.to_stmt() as ast.FnDeclStmt
+		})
+		return
+	}
+	value := ip.evaluate(stmt.value)
 	ip.scope.set_val(ident, value)
 	// TODO: transfer const info along here so scope.set can use it later
 }

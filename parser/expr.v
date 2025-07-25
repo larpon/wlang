@@ -237,3 +237,9 @@ pub fn finish_call(mut p Parser, start_pos w.Pos, caller ast.Expr) ast.Expr {
 		args:   arguments
 	}
 }
+
+// fn_expr parses code like `fn <ident>(<parameter,>?) <{block stmt}>`
+pub fn fn_expr(mut p Parser) ast.Expr {
+	fn_stmt := p.fn_decl_stmt() as ast.FnDeclStmt
+	return fn_stmt.to_expr()
+}

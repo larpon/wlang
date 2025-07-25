@@ -253,6 +253,11 @@ pub fn (mut p Parser) return_stmt() ast.Stmt {
 
 // fn_decl_stmt parses code like `fn <ident>(<parameter,>?) <{block stmt}>`
 pub fn (mut p Parser) fn_decl_stmt() ast.Stmt {
+	return fn_decl_stmt(mut p)
+}
+
+// fn_decl_stmt parses code like `fn <ident>(<parameter,>?) <{block stmt}>`
+pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 	start_pos := p.cur().pos()
 	p.expect(.key_fn) or {
 		return p.error_stmt('(${@FILE_LINE}) error parsing start of function declaration statement ${err.msg()}',
@@ -260,12 +265,15 @@ pub fn (mut p Parser) fn_decl_stmt() ast.Stmt {
 		)
 	}
 
-	ident := p.cur()
-	p.expect(.ident) or {
-		return p.error_stmt('(${@FILE_LINE}) no identifier found in function declaration statement ${err.msg()}',
-			pos: p.cur().pos()
-		)
+	mut ident := '<anon fn>'
+	if p.match(.ident) {
+		ident = p.peek(-1).lexeme
 	}
+	// p.expect(.ident) or {
+	// 	return p.error_stmt('(${@FILE_LINE}) no identifier found in function declaration statement ${err.msg()}',
+	// 		pos: p.cur().pos()
+	// 	)
+	// }
 
 	p.expect(.lpar) or {
 		return p.error_stmt('(${@FILE_LINE}) no "(" found in function declaration statement ${err.msg()}',
@@ -325,7 +333,7 @@ pub fn (mut p Parser) fn_decl_stmt() ast.Stmt {
 
 	return ast.FnDeclStmt{
 		pos:    start_pos
-		ident:  ident.lexeme
+		ident:  ident
 		params: parameters
 		body:   body
 		type:   return_type

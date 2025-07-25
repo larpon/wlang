@@ -117,3 +117,13 @@ pub mut:
 	body   ?Stmt
 	type   w.Type
 }
+
+pub fn (s FnDeclStmt) to_expr() Expr {
+	return FnExpr{
+		pos:    s.pos
+		ident:  s.ident
+		params: s.params
+		body:   s.body
+		type:   s.type
+	}
+}

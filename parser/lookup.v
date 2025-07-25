@@ -89,7 +89,8 @@ fn (mut p Parser) register_token_lookups() {
 	//
 	// // Grouping Expr
 	p.register_nud(.lpar, grouping_expr)
-	// nud(token.FN, defalt_bp, parse_fn_expr)
+	p.register_nud(.key_fn, fn_expr)
+
 	// nud(token.NEW, defalt_bp, fn(p *parser) ast.Expr {
 	// 	p.advance()
 	// 	classInstantiation := parse_expr(p, defalt_bp)

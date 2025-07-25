@@ -284,5 +284,10 @@ pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) ast.Type {
 				type: .unknown // TODO: figure this out
 			}
 		}
+		ast.FnExpr {
+			ast.IdentType{
+				type: expr.type
+			}
+		}
 	}
 }
