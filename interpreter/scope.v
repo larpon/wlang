@@ -16,20 +16,19 @@ pub fn new_scope(parent &Scope) &Scope {
 	}
 }
 
-pub fn (mut s Scope) set_val(ident string, var Val) {
-	s.vals[ident] = var
+pub fn (mut s Scope) set_val(ident string, val Val) {
+	// eprintln('${ptr_str(s)} setting "${ident}" = ${typeof(val).name}')
+	s.vals[ident] = val
 }
 
-pub fn (mut s Scope) get_val(ident string) !Val {
-	if var := s.vals[ident] {
-		return var
+pub fn (s &Scope) get_val(ident string) !Val {
+	// eprintln('${ptr_str(s)} looking for "${ident}"...')
+	if val := s.vals[ident] {
+		return val
 	}
 	mut scope := s.parent
-	for scope != unsafe { nil } {
-		if scope_val := scope.vals[ident] {
-			return scope_val
-		}
-		scope = scope.parent
+	if scope != unsafe { nil } {
+		return scope.get_val(ident)
 	}
 	return error('"${ident}" not found')
 }

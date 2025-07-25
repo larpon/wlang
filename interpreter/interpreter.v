@@ -37,6 +37,7 @@ pub struct ErrorConfig {
 
 pub fn (mut ip Interpreter) push_scope() {
 	ip.scope = new_scope(ip.scope)
+	// eprintln('pushing ${ptr_str(ip.scope)}')
 }
 
 pub fn (mut ip Interpreter) pop_scope() {
@@ -44,6 +45,7 @@ pub fn (mut ip Interpreter) pop_scope() {
 		return
 	}
 	mut child := ip.scope.parent
+	// eprintln('popping ${ptr_str(ip.scope)}')
 	unsafe { free(ip.scope) }
 	ip.scope = child
 }
@@ -380,6 +382,20 @@ pub fn (mut ip Interpreter) return_stmt(stmt ast.ReturnStmt) Val {
 }
 
 pub fn (mut ip Interpreter) fn_decl_stmt(stmt ast.FnDeclStmt) {
+	// TODO: is this correct?? maybe they should be in some more controlled/global scope??
+	// Transfer captures to parent scope
+	for ident in stmt.captures {
+		val := ip.scope.get_val(ident) or {
+			ip.error_val('(${@FILE_LINE}) could not find captured variable: ${err.msg()}',
+				pos: stmt.pos
+			)
+		}
+		// dump(val)
+		mut p := ip.scope.parent
+		if p != unsafe { nil } {
+			p.set_val(ident, val)
+		}
+	}
 	ip.scope.set_val(stmt.ident, FnVal{
 		name:  stmt.ident
 		value: stmt
@@ -409,7 +425,6 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 					pos: pos
 				)
 			}
-			ip.push_scope()
 
 			for i, arg in expr.args {
 				param := fn_decl_stmt.params[i]
@@ -418,7 +433,7 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 			if body := fn_decl_stmt.body {
 				return_val = ip.execute(body)
 			}
-			ip.pop_scope()
+			// ip.pop_scope()
 		} else {
 			return ip.error_val('(${@FILE_LINE}) expected type FnVal as value of ident.value, found "${typeof(fn_val).name}" instead',
 				pos: pos
