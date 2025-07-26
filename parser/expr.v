@@ -211,7 +211,7 @@ pub fn call_expr(mut p Parser, left ast.Expr, bp BindingPower) ast.Expr {
 	return expr
 }
 
-pub fn finish_call(mut p Parser, start_pos w.Pos, caller ast.Expr) ast.Expr {
+pub fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 	tok := p.cur()
 	mut arguments := []ast.Expr{}
 	if tok.kind != .rpar {
@@ -232,7 +232,7 @@ pub fn finish_call(mut p Parser, start_pos w.Pos, caller ast.Expr) ast.Expr {
 	}
 	return ast.CallExpr{
 		pos:    start_pos
-		caller: caller
+		callee: callee
 		end:    paren.pos()
 		args:   arguments
 	}

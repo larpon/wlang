@@ -417,7 +417,7 @@ pub fn (mut ip Interpreter) fn_decl_stmt(stmt ast.FnDeclStmt) {
 
 pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 	pos := expr.pos
-	ident_val := ip.evaluate(expr.caller)
+	ident_val := ip.evaluate(expr.callee)
 	mut return_val := Val(VoidVal{})
 	if ident_val is IdentVal {
 		mut fn_val := ident_val.value
@@ -453,7 +453,7 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 			)
 		}
 	} else {
-		return ip.error_val('(${@FILE_LINE}) expected type IdentVal of caller found "${typeof(ident_val).name}" instead',
+		return ip.error_val('(${@FILE_LINE}) expected type IdentVal of callee found "${typeof(ident_val).name}" instead',
 			pos: pos
 		)
 	}

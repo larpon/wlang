@@ -117,7 +117,7 @@ pub fn (e FnExpr) to_stmt() Stmt {
 pub struct CallExpr {
 pub:
 	pos    w.Pos
-	caller Expr
+	callee Expr
 	end    w.Pos
 	args   []Expr
 }
