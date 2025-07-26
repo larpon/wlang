@@ -334,9 +334,7 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 		)
 	}
 
-	mut return_type := ast.Type(ast.PrimitiveType{
-		type: .void
-	}) // TODO: make const shortcuts or functions for generating these simple types
+	mut return_type := ast.Type(ast.Type.primitive(.void))
 	mut body := ?ast.Stmt(none)
 	if p.cur().kind != .lcbr {
 		return_type = p.any_type(.default)

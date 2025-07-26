@@ -2,12 +2,16 @@ module ast
 
 import w
 
-pub type Type = ErrorType | PrimitiveType
+pub type Type = ErrorType | PrimitiveType | FnType
 
 pub fn Type.primitive(w_type w.Type) PrimitiveType {
 	return PrimitiveType{
 		type: w_type
 	}
+}
+
+pub fn (t Type) w() w.Type {
+	return t.type
 }
 
 pub struct ErrorType {
@@ -16,11 +20,15 @@ pub mut:
 	value w.WError
 }
 
-// pub fn (t ErrorType) typ() {}
-
 pub struct PrimitiveType {
 pub mut:
 	type w.Type
 }
 
-// pub fn (t PrimitiveType) typ() {}
+pub struct FnType {
+pub:
+	type w.Type = .function
+pub mut:
+	params []Type
+	ret    Type
+}

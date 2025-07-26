@@ -165,6 +165,7 @@ pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Val {
 			return ip.error_val('(${@FILE_LINE}) can not evaluate a function expression',
 				pos: expr.pos
 			)
+			// return ip.call_anon_fn_expr(expr)
 		}
 	}
 
@@ -235,7 +236,7 @@ pub fn (mut ip Interpreter) fn_expr_transfer_captures(fn_expr ast.FnExpr) ! {
 		// dump(val)
 		mut p := ip.scope.parent
 		if p != unsafe { nil } {
-			eprintln('transferring "${captured_ident}" to ${ptr_str(p)}')
+			// eprintln('transferring "${captured_ident}" to ${ptr_str(p)}')
 			p.set_val(captured_ident, val)
 		} else {
 			return error('(${@FILE_LINE}) could not transfer captured variable "${captured_ident}"')
@@ -377,7 +378,6 @@ pub fn (mut ip Interpreter) for_stmt(stmt ast.ForStmt) Val {
 			continue
 		}
 		if var is ReturnVal {
-			ip.pop_scope()
 			return var
 		}
 	}
@@ -439,8 +439,25 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 				)
 			}
 
+			// dump(fn_val)
 			for i, arg in expr.args {
 				param := fn_decl_stmt.params[i]
+
+				// Handle anon function
+				if arg is ast.FnExpr {
+					fn_expr := arg
+					ip.fn_expr_transfer_captures(fn_expr) or {
+						ip.error_val('(${@FILE_LINE}) ${err.msg()}', pos: fn_expr.pos)
+					}
+					ip.scope.set_val(param.ident, FnVal{
+						name:  param.ident
+						value: fn_expr.to_stmt() as ast.FnDeclStmt
+					})
+					continue
+					// return
+				}
+
+				// dump(param)
 				ip.scope.set_val(param.ident, ip.evaluate(arg))
 			}
 			if body := fn_decl_stmt.body {

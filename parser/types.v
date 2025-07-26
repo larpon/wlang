@@ -10,10 +10,44 @@ pub fn (mut p Parser) any_type(bp BindingPower) ast.Type {
 	// If the type is a function
 	if p.match(.key_fn) {
 		// NUD
-		// TODO: implement this
-		return p.error_type('(${@FILE_LINE}) TODO: parsing of function type not implemented yet',
-			pos: pos
-		)
+		p.expect(.lpar) or {
+			return p.error_type('(${@FILE_LINE}) failed parsing function type: ${err.msg()}',
+				pos: pos
+			)
+		}
+		mut parameters := []ast.Type{}
+		for p.cur().kind != .rpar {
+			if p.peek(1).kind == .ident {
+				p.match(.ident) // Ignore identifiers
+			}
+
+			type := p.any_type(.default)
+			parameters << type
+			// TODO: limit amount of arguments!?
+			if p.match(.comma) {
+				continue
+			}
+			break
+		}
+
+		p.expect(.rpar) or {
+			return p.error_type('(${@FILE_LINE}) could not parse end of function type expression ${err.msg()}',
+				pos: p.cur().pos()
+			)
+		}
+
+		mut return_type := ast.Type(ast.Type.primitive(.void)) // TODO: parse recusively again...
+		// if p.cur().kind != .lcbr {
+		// 	return_type = p.any_type(.default)
+		// }
+
+		// return p.error_type('(${@FILE_LINE}) TODO: parsing of function type not implemented yet',
+		// 	pos: pos
+		// )
+		return ast.FnType{
+			params: parameters
+			ret:    return_type
+		}
 	}
 	// NUD
 	primitive_type := p.cur()
@@ -75,7 +109,7 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 			ast.Type.primitive(.bool)
 		}
 		ast.IntegerLitExpr {
-			ast.Type.primitive(.i64)
+			ast.Type.primitive(.int)
 		}
 		ast.FloatLitExpr {
 			ast.Type.primitive(.f64)

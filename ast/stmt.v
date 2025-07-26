@@ -102,10 +102,10 @@ pub mut:
 
 pub struct Parameter {
 pub mut:
+	pos   w.Pos
 	ident string
 	type  Type
 	// is_mut bool
-	pos w.Pos
 }
 
 // fn <ident>(<Parameter>,?) <type> <block stmt>
