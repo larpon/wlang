@@ -5,9 +5,9 @@ import w
 pub type Type = ErrorType | PrimitiveType
 
 pub fn Type.primitive(w_type w.Type) PrimitiveType {
-  return PrimitiveType {
-    type: w_type
-  }
+	return PrimitiveType{
+		type: w_type
+	}
 }
 
 pub struct ErrorType {
