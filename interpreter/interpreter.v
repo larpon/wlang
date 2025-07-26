@@ -224,16 +224,40 @@ pub fn (mut ip Interpreter) execute(stmt ast.Stmt) Val {
 	return VoidVal{}
 }
 
+// fn_expr_transfer_captures transfer any variable captures to the parent scope.
+pub fn (mut ip Interpreter) fn_expr_transfer_captures(fn_expr ast.FnExpr) ! {
+	// TODO: is this correct?? maybe they should be in some more controlled/dedicated capture map/scope??
+	// Transfer captures to parent scope
+	for captured_ident in fn_expr.captures {
+		val := ip.scope.get_val(captured_ident) or {
+			return error('(${@FILE_LINE}) could not find captured variable: ${err.msg()}')
+		}
+		// dump(val)
+		mut p := ip.scope.parent
+		if p != unsafe { nil } {
+			eprintln('transferring "${captured_ident}" to ${ptr_str(p)}')
+			p.set_val(captured_ident, val)
+		} else {
+			return error('(${@FILE_LINE}) could not transfer captured variable "${captured_ident}"')
+		}
+	}
+}
+
 pub fn (mut ip Interpreter) decl_stmt(stmt ast.DeclStmt) {
 	ident := stmt.ident
 	if _ := ip.scope.get_scope(ident) {
 		ip.error('(${@FILE_LINE}) can not redeclare variable "${ident}"', pos: stmt.pos)
 		return
 	}
+
 	if stmt.value is ast.FnExpr {
+		fn_expr := stmt.value
+		ip.fn_expr_transfer_captures(fn_expr) or {
+			ip.error_val('(${@FILE_LINE}) ${err.msg()}', pos: fn_expr.pos)
+		}
 		ip.scope.set_val(ident, FnVal{
 			name:  ident
-			value: stmt.value.to_stmt() as ast.FnDeclStmt
+			value: fn_expr.to_stmt() as ast.FnDeclStmt
 		})
 		return
 	}
@@ -382,19 +406,8 @@ pub fn (mut ip Interpreter) return_stmt(stmt ast.ReturnStmt) Val {
 }
 
 pub fn (mut ip Interpreter) fn_decl_stmt(stmt ast.FnDeclStmt) {
-	// TODO: is this correct?? maybe they should be in some more controlled/global scope??
-	// Transfer captures to parent scope
-	for ident in stmt.captures {
-		val := ip.scope.get_val(ident) or {
-			ip.error_val('(${@FILE_LINE}) could not find captured variable: ${err.msg()}',
-				pos: stmt.pos
-			)
-		}
-		// dump(val)
-		mut p := ip.scope.parent
-		if p != unsafe { nil } {
-			p.set_val(ident, val)
-		}
+	ip.fn_expr_transfer_captures(stmt.to_expr() as ast.FnExpr) or {
+		ip.error_val('(${@FILE_LINE}) ${err.msg()}', pos: stmt.pos)
 	}
 	ip.scope.set_val(stmt.ident, FnVal{
 		name:  stmt.ident

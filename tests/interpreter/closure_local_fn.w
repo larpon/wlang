@@ -1,13 +1,13 @@
 fn make_counter() {
   i := 0
-  fn [i] count() {
+  fn [i] count() int {
     i = i + 1
     println(i)
+    return i
   }
   return count
 }
 
 counter := make_counter()
-counter() // "1".
-counter() // "2".
-
+assert counter() == 1 // "1".
+assert counter() == 2 // "2".
