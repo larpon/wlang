@@ -4,7 +4,17 @@ fn fib(n int) int {
 }
 
 for i := 0; i < 20; i++ {
-  println(fib(i))
+  n := fib(i)
+  if i == 0 {
+    assert n == 0
+  }
+  if i == 9 {
+    assert n == 34
+  }
+  if i == 19 {
+    assert n == 4181
+  }
+  println(n)
 }
 // 0
 // 1
@@ -26,4 +36,3 @@ for i := 0; i < 20; i++ {
 // 1597
 // 2584
 // 4181
-// 6765

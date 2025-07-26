@@ -439,6 +439,7 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 				)
 			}
 
+			ip.push_scope()
 			// dump(fn_val)
 			for i, arg in expr.args {
 				param := fn_decl_stmt.params[i]
@@ -463,7 +464,7 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 			if body := fn_decl_stmt.body {
 				return_val = ip.execute(body)
 			}
-			// ip.pop_scope()
+			ip.pop_scope()
 		} else {
 			return ip.error_val('(${@FILE_LINE}) expected type FnVal as value of ident.value, found "${typeof(fn_val).name}" instead',
 				pos: pos
