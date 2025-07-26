@@ -67,7 +67,7 @@ pub struct IfStmt {
 pub mut:
 	pos  w.Pos
 	expr Expr
-	stmt Stmt
+	body Stmt
 	else ?Stmt
 }
 
@@ -78,7 +78,7 @@ pub mut:
 	stmt_initializer ?Stmt
 	expr_condition   ?Expr
 	expr_increment   ?Expr
-	stmt             Stmt
+	body             Stmt
 }
 
 // `break`

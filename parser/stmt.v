@@ -171,7 +171,7 @@ pub fn (mut p Parser) if_stmt() ast.Stmt {
 	return ast.IfStmt{
 		pos:  start_pos
 		expr: expr
-		stmt: body_stmt
+		body: body_stmt
 		else: else_stmt
 	}
 }
@@ -211,7 +211,7 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 		stmt_initializer: stmt_initializer
 		expr_condition:   expr_condition
 		expr_increment:   expr_increment
-		stmt:             body_stmt
+		body:             body_stmt
 	}
 }
 

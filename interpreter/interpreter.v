@@ -342,7 +342,7 @@ pub fn (mut ip Interpreter) if_stmt(stmt ast.IfStmt) Val {
 	var := ip.evaluate(stmt.expr)
 	if var is BoolVal {
 		if var.value {
-			return ip.execute(stmt.stmt)
+			return ip.execute(stmt.body)
 		} else {
 			if else_stmt := stmt.else {
 				return ip.execute(else_stmt)
@@ -364,7 +364,7 @@ pub fn (mut ip Interpreter) for_stmt(stmt ast.ForStmt) Val {
 			}
 		}
 
-		var := ip.execute(stmt.stmt)
+		var := ip.execute(stmt.body)
 		if var is BreakVal {
 			break
 		}
