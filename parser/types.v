@@ -63,7 +63,7 @@ pub fn symbol_type(mut p Parser) ast.Type {
 	return ast.PrimitiveType{}
 }
 
-pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) ast.Type {
+pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 	return match expr {
 		ast.ErrorExpr {
 			ast.ErrorType{
@@ -93,7 +93,7 @@ pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) ast.Type {
 				.eq, .ne, .gt, .lt, .ge, .le] {
 				typ = .bool
 			} else {
-				typ = p.infer_type_from_expr(expr.left).type
+				typ = p.type_from_expr(expr.left).type
 			}
 			ast.Type.primitive(typ)
 		}
@@ -103,13 +103,13 @@ pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) ast.Type {
 			if expr.operator.kind == .not {
 				typ = .bool
 			} else {
-				typ = p.infer_type_from_expr(expr.right).type
+				typ = p.type_from_expr(expr.right).type
 			}
 			ast.Type.primitive(typ)
 		}
 		ast.AssignExpr {
 			// <left> = <right>
-			typ := p.infer_type_from_expr(expr.right).type
+			typ := p.type_from_expr(expr.right).type
 			ast.Type.primitive(typ)
 		}
 		ast.CallExpr {

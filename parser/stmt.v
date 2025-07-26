@@ -99,7 +99,7 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	value := p.any_expr(.default)
 
 	// type := p.any_type(.default)
-	type := p.infer_type_from_expr(value)
+	type := p.type_from_expr(value)
 	// type:= ast.PrimitiveType{
 	//   type: typ
 	// }
