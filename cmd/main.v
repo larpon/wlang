@@ -28,12 +28,12 @@ fn main() {
 	} else if paths.len == 1 {
 		file_path_or_code := paths[0]
 		if os.is_file(file_path_or_code) {
-			run(file_path_or_code, is_file: true, @dump: opt.dump) or {
+			run(file_path_or_code, is_file: true, dump: opt.dump) or {
 				eprintln('run_file failed:\n${err.msg()}')
 				exit(1)
 			}
 		} else {
-			run(file_path_or_code, @dump: opt.dump) or {
+			run(file_path_or_code, dump: opt.dump) or {
 				eprintln('run_code failed:\n${err.msg()}')
 				exit(1)
 			}
@@ -49,7 +49,7 @@ fn run_repl(opt Options) ! {
 	for {
 		line := rl.read_line('>>> ') or { break }
 		lines := source.join('\n') + '\n' + line
-		run(lines, @dump: opt.dump) or {
+		run(lines, dump: opt.dump) or {
 			eprintln('run failed:\n${err.msg()}')
 			continue
 		}
