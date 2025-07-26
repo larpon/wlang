@@ -84,7 +84,7 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 			ast.Type.primitive(.string)
 		}
 		ast.IdentExpr {
-			ast.Type.primitive(.unknown)
+			ast.Type.primitive(.unknown) // TODO: lookup table?
 		}
 		ast.BinaryExpr {
 			// <left> +/-/>/< <right>
@@ -113,7 +113,7 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 			ast.Type.primitive(typ)
 		}
 		ast.CallExpr {
-			ast.Type.primitive(.unknown) // TODO: figure this out
+			p.type_from_expr(expr.callee) // TODO: figure out/check if this is correct
 		}
 		ast.FnExpr {
 			expr.type // return type
