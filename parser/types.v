@@ -1,15 +1,43 @@
 module parser
 
+import w
 import ast
 
-pub fn (mut p Parser) type(bp BindingPower) ast.Type {
-	return any_type(mut p, bp)
+pub fn (mut p Parser) any_type(bp BindingPower) ast.Type {
+	// return any_type(mut p, bp)
+
+	pos := p.cur().pos()
+	// If the type is a function
+	if p.match(.key_fn) {
+		// NUD
+		// TODO: implement this
+		return p.error_type('(${@FILE_LINE}) TODO: parsing of function type not implemented yet',
+			pos: pos
+		)
+	}
+	// NUD
+	primitive_type := p.cur()
+	p.expect(.ident) or {
+		return p.error_type('(${@FILE_LINE}) could not parse primitive type: ${err.msg()}',
+			pos: pos
+		)
+	}
+	type := w.Type.from(primitive_type.lexeme) or {
+		return p.error_type('(${@FILE_LINE}) primitive type conversion failed: ${err.msg()}',
+			pos: pos
+		)
+	}
+
+	return ast.PrimitiveType{
+		type: type
+	}
 }
 
 pub fn any_type(mut p Parser, bp BindingPower) ast.Type {
 	mut tok := p.cur()
+
 	nud_fn := p.type_nud_lu[tok.kind] or {
-		return p.error_type('(${@FILE_LINE}) no (NUD) Type lookup for Kind.${tok.kind} (${tok.lexeme})',
+		return p.error_type('(${@FILE_LINE}) no (NUD) type lookup for Kind.${tok.kind} (${tok.lexeme})',
 			pos: tok.pos()
 		)
 	}
@@ -20,7 +48,7 @@ pub fn any_type(mut p Parser, bp BindingPower) ast.Type {
 		tok = p.cur()
 		led_fn := p.type_led_lu[tok.kind] or {
 			$if debug {
-				eprintln('${@FILE_LINE}: TODO: warning: no (LED) Type lookup for Kind.${tok.kind}')
+				eprintln('${@FILE_LINE}: TODO: warning: no (LED) type lookup for Kind.${tok.kind}')
 			}
 			return left
 		}
@@ -32,5 +60,63 @@ pub fn any_type(mut p Parser, bp BindingPower) ast.Type {
 }
 
 pub fn symbol_type(mut p Parser) ast.Type {
-	return ast.IdentType{}
+	return ast.PrimitiveType{}
+}
+
+pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) ast.Type {
+	return match expr {
+		ast.ErrorExpr {
+			ast.ErrorType{
+				type:  .unknown
+				value: expr.value
+			}
+		}
+		ast.BoolLitExpr {
+			ast.Type.primitive(.bool)
+		}
+		ast.IntegerLitExpr {
+			ast.Type.primitive(.i64)
+		}
+		ast.FloatLitExpr {
+			ast.Type.primitive(.f64)
+		}
+		ast.StringExpr {
+			ast.Type.primitive(.string)
+		}
+		ast.IdentExpr {
+			ast.Type.primitive(.unknown)
+		}
+		ast.BinaryExpr {
+			// <left> +/-/>/< <right>
+			mut typ := w.Type.i8
+			if expr.operator.kind in [.and, .or, .not, .boolean_or_assign, .boolean_and_assign,
+				.eq, .ne, .gt, .lt, .ge, .le] {
+				typ = .bool
+			} else {
+				typ = p.infer_type_from_expr(expr.left).type
+			}
+			ast.Type.primitive(typ)
+		}
+		ast.PrefixExpr {
+			// !/+/-<right>
+			mut typ := w.Type.i8
+			if expr.operator.kind == .not {
+				typ = .bool
+			} else {
+				typ = p.infer_type_from_expr(expr.right).type
+			}
+			ast.Type.primitive(typ)
+		}
+		ast.AssignExpr {
+			// <left> = <right>
+			typ := p.infer_type_from_expr(expr.right).type
+			ast.Type.primitive(typ)
+		}
+		ast.CallExpr {
+			ast.Type.primitive(.unknown) // TODO: figure this out
+		}
+		ast.FnExpr {
+			expr.type // return type
+		}
+	}
 }

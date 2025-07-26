@@ -100,7 +100,7 @@ pub:
 	captures []string
 	params   []Parameter
 	body     ?Stmt
-	type     w.Type
+	type     Type
 }
 
 pub fn (e FnExpr) to_stmt() Stmt {

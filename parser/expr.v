@@ -240,6 +240,14 @@ pub fn finish_call(mut p Parser, start_pos w.Pos, caller ast.Expr) ast.Expr {
 
 // fn_expr parses code like `fn <ident>(<parameter,>?) <{block stmt}>`
 pub fn fn_expr(mut p Parser) ast.Expr {
-	fn_stmt := p.fn_decl_stmt() as ast.FnDeclStmt
-	return fn_stmt.to_expr()
+	stmt := p.fn_decl_stmt()
+	if stmt is ast.FnDeclStmt {
+		return stmt.to_expr()
+	}
+	if stmt is ast.ErrorStmt {
+		return p.error_expr('(${@FILE_LINE}) expected FnDeclStmt got an error: ${stmt.value.text}',
+			pos: stmt.value.location.pos
+		)
+	}
+	return p.error_expr('(${@FILE_LINE}) could not parse fn FnDeclStmt ${stmt}', pos: stmt.pos)
 }

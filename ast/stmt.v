@@ -58,7 +58,7 @@ pub mut:
 	pos      w.Pos
 	ident    string
 	value    Expr
-	type     w.Type
+	type     Type
 	is_const bool
 }
 
@@ -103,7 +103,7 @@ pub mut:
 pub struct Parameter {
 pub mut:
 	ident string
-	type  w.Type
+	type  Type
 	// is_mut bool
 	pos w.Pos
 }
@@ -116,7 +116,7 @@ pub mut:
 	captures []string
 	params   []Parameter
 	body     ?Stmt
-	type     w.Type
+	type     Type
 }
 
 pub fn (s FnDeclStmt) to_expr() Expr {

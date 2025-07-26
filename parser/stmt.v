@@ -98,13 +98,17 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 
 	value := p.any_expr(.default)
 
-	typ := p.infer_type_from_expr(value)
+	// type := p.any_type(.default)
+	type := p.infer_type_from_expr(value)
+	// type:= ast.PrimitiveType{
+	//   type: typ
+	// }
 
 	return ast.DeclStmt{
 		pos:      ident.pos()
 		ident:    ident.lexeme
 		value:    value
-		type:     typ.type
+		type:     type
 		is_const: is_const
 	}
 }
@@ -310,18 +314,14 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 				)
 			}
 
-			param_type := p.cur()
-			p.expect(.ident) or {
-				return p.error_stmt('(${@FILE_LINE}) no identifier found in function parameters declaration statement ${err.msg()}',
-					pos: p.cur().pos()
-				)
-			}
-
-			parameters << ast.Parameter{
+			type := p.any_type(.default)
+			parameter := ast.Parameter{
 				pos:   param_ident.pos()
 				ident: param_ident.lexeme
-				type:  w.Type.from(param_type.lexeme) or { w.Type.unknown } // TODO: erhm?
+				type:  type
 			}
+			// dump(parameter)
+			parameters << parameter
 			// TODO: limit amount of arguments!?
 			if p.match(.comma) {
 				continue
@@ -336,16 +336,20 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 		)
 	}
 
-	mut return_type := w.Type.void
+	mut return_type := ast.Type(ast.PrimitiveType{
+		type: .void
+	}) // TODO: make const shortcuts or functions for generating these simple types
 	mut body := ?ast.Stmt(none)
 	if p.cur().kind != .lcbr {
-		tok_return := p.cur()
-		p.expect(.ident) or {
-			return p.error_stmt('(${@FILE_LINE}) could not parse end of call expression ${err.msg()}',
-				pos: p.cur().pos()
-			)
-		}
-		return_type = w.Type.from(tok_return.lexeme) or { w.Type.unknown } // TODO: erhm?
+		return_type = p.any_type(.default)
+
+		// tok_return := p.cur()
+		// p.expect(.ident) or {
+		// 	return p.error_stmt('(${@FILE_LINE}) could not parse end of call expression ${err.msg()}',
+		// 		pos: p.cur().pos()
+		// 	)
+		// }
+		// return_type = w.Type.from(tok_return.lexeme) or { w.Type.unknown } // TODO: erhm?
 	}
 	// NOTE: for now there's always a function body
 	body = p.block_stmt()
