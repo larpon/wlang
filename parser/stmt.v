@@ -305,29 +305,27 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 	}
 
 	mut parameters := []ast.Parameter{}
-	if p.cur().kind != .rpar {
-		for {
-			param_ident := p.cur()
-			p.expect(.ident) or {
-				return p.error_stmt('(${@FILE_LINE}) no identifier found in function parameters declaration statement ${err.msg()}',
-					pos: p.cur().pos()
-				)
-			}
-
-			type := p.any_type(.default)
-			parameter := ast.Parameter{
-				pos:   param_ident.pos()
-				ident: param_ident.lexeme
-				type:  type
-			}
-			// dump(parameter)
-			parameters << parameter
-			// TODO: limit amount of arguments!?
-			if p.match(.comma) {
-				continue
-			}
-			break
+	for p.cur().kind != .rpar {
+		param_ident := p.cur()
+		p.expect(.ident) or {
+			return p.error_stmt('(${@FILE_LINE}) no identifier found in function parameters declaration statement ${err.msg()}',
+				pos: p.cur().pos()
+			)
 		}
+
+		type := p.any_type(.default)
+		parameter := ast.Parameter{
+			pos:   param_ident.pos()
+			ident: param_ident.lexeme
+			type:  type
+		}
+		// dump(parameter)
+		parameters << parameter
+		// TODO: limit amount of arguments!?
+		if p.match(.comma) {
+			continue
+		}
+		break
 	}
 
 	p.expect(.rpar) or {
