@@ -43,7 +43,7 @@ pub fn (s &Env) lookup_val(ident string) !Val {
 	}
 }
 
-pub fn (mut s Env) get_env(ident string) !&Env {
+pub fn (mut s Env) find_env_from_ident(ident string) !&Env {
 	if _ := s.vals[ident] {
 		return s
 	}

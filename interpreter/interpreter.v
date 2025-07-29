@@ -300,7 +300,7 @@ pub fn (mut ip Interpreter) block_stmt(stmt ast.BlockStmt, env &Env) ?Val {
 pub fn (mut ip Interpreter) assign_expr(expr ast.AssignExpr) {
 	ident_val := ip.evaluate(expr.left)
 	if ident_val is IdentVal {
-		mut env := ip.env.get_env(ident_val.name) or {
+		mut env := ip.env.find_env_from_ident(ident_val.name) or {
 			ip.error('(${@FILE_LINE}) can not assign to undeclared variable "${ident_val.name}"',
 				pos: expr.pos
 			)
