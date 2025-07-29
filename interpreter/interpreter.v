@@ -37,7 +37,9 @@ pub struct ErrorConfig {
 
 pub fn (mut ip Interpreter) push_scope() {
 	ip.scope = new_scope(ip.scope)
-	// eprintln('pushing ${ptr_str(ip.scope)}')
+	$if debug_scope ? {
+		eprintln('> scope ${ptr_str(ip.scope)} pushed')
+	}
 }
 
 pub fn (mut ip Interpreter) pop_scope() {
@@ -45,9 +47,16 @@ pub fn (mut ip Interpreter) pop_scope() {
 		return
 	}
 	mut child := ip.scope.parent
-	// eprintln('popping ${ptr_str(ip.scope)}')
+	$if debug_scope ? {
+		eprintln('> scope ${ptr_str(ip.scope)} popped')
+	}
 	unsafe { free(ip.scope) }
-	ip.scope = child
+	if child != unsafe { nil } {
+		$if debug_scope ? {
+			eprintln('> scope replaced with "${ptr_str(child)}"')
+		}
+		ip.scope = child
+	}
 }
 
 pub fn (mut ip Interpreter) error_val(msg string, error_config ErrorConfig) ErrorVal {
@@ -134,8 +143,8 @@ pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Val {
 			}
 		}
 		ast.IdentExpr {
-			var := ip.scope.get_val(expr.value) or {
-				return ip.error_val('(${@FILE_LINE}) undeclared identifier "${expr.value}"',
+			var := ip.scope.lookup_val(expr.value) or {
+				return ip.error_val('(${@FILE_LINE}) undeclared identifier ${err.msg()}',
 					pos: expr.pos
 				)
 			}
@@ -191,15 +200,8 @@ pub fn (mut ip Interpreter) execute(stmt ast.Stmt) Val {
 		}
 		ast.BlockStmt {
 			ip.push_scope()
-			for stm in stmt.body {
-				var := ip.execute(stm)
-				match var {
-					ContinueVal, ReturnVal, BreakVal {
-						ip.pop_scope()
-						return var
-					}
-					else {}
-				}
+			if r := ip.block_stmt(stmt, ip.scope) {
+				return r
 			}
 			ip.pop_scope()
 		}
@@ -236,7 +238,9 @@ pub fn (mut ip Interpreter) fn_expr_transfer_captures(fn_expr ast.FnExpr) ! {
 		// dump(val)
 		mut p := ip.scope.parent
 		if p != unsafe { nil } {
-			// eprintln('transferring "${captured_ident}" to ${ptr_str(p)}')
+			$if debug_scope ? {
+				eprintln('> scope ${ptr_str(p)} transferring "${captured_ident}"...')
+			}
 			p.set_val(captured_ident, val)
 		} else {
 			return error('(${@FILE_LINE}) could not transfer captured variable "${captured_ident}"')
@@ -246,7 +250,7 @@ pub fn (mut ip Interpreter) fn_expr_transfer_captures(fn_expr ast.FnExpr) ! {
 
 pub fn (mut ip Interpreter) decl_stmt(stmt ast.DeclStmt) {
 	ident := stmt.ident
-	if _ := ip.scope.get_scope(ident) {
+	if _ := ip.scope.get_val(ident) {
 		ip.error('(${@FILE_LINE}) can not redeclare variable "${ident}"', pos: stmt.pos)
 		return
 	}
@@ -265,6 +269,32 @@ pub fn (mut ip Interpreter) decl_stmt(stmt ast.DeclStmt) {
 	value := ip.evaluate(stmt.value)
 	ip.scope.set_val(ident, value)
 	// TODO: transfer const info along here so scope.set can use it later
+}
+
+pub fn (mut ip Interpreter) block_stmt(stmt ast.BlockStmt, scope &Scope) ?Val {
+	previous_scope := ip.scope
+	defer {
+		ip.scope = previous_scope
+		$if debug_scope ? {
+			eprintln('> scope ${ptr_str(ip.scope)} restored')
+		}
+	}
+	unsafe {
+		ip.scope = scope
+		$if debug_scope ? {
+			eprintln('> scope ${ptr_str(ip.scope)} current')
+		}
+	}
+	for stm in stmt.body {
+		var := ip.execute(stm)
+		match var {
+			ContinueVal, BreakVal, ReturnVal {
+				return var
+			}
+			else {}
+		}
+	}
+	return none
 }
 
 pub fn (mut ip Interpreter) assign_expr(expr ast.AssignExpr) {
@@ -343,10 +373,10 @@ pub fn (mut ip Interpreter) if_stmt(stmt ast.IfStmt) Val {
 	var := ip.evaluate(stmt.expr)
 	if var is BoolVal {
 		if var.value {
-			return ip.execute(stmt.body)
+			return ip.block_stmt(stmt.body as ast.BlockStmt, ip.scope) or { return VoidVal{} }
 		} else {
 			if else_stmt := stmt.else {
-				return ip.execute(else_stmt)
+				return ip.block_stmt(else_stmt as ast.BlockStmt, ip.scope) or { return VoidVal{} }
 			}
 		}
 	}
@@ -365,6 +395,7 @@ pub fn (mut ip Interpreter) for_stmt(stmt ast.ForStmt) Val {
 			}
 		}
 
+		// var := ip.block_stmt(stmt.body as ast.BlockStmt,ip.scope) or { VoidVal{} }
 		var := ip.execute(stmt.body)
 		if var is BreakVal {
 			break
@@ -418,6 +449,7 @@ pub fn (mut ip Interpreter) fn_decl_stmt(stmt ast.FnDeclStmt) {
 pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 	pos := expr.pos
 	ident_val := ip.evaluate(expr.callee)
+	// dump(expr)
 	mut return_val := Val(VoidVal{})
 	if ident_val is IdentVal {
 		mut fn_val := ident_val.value
@@ -439,8 +471,9 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 				)
 			}
 
+			// Open a new environment, bring in argmuents and execute the function body
 			ip.push_scope()
-			// dump(fn_val)
+
 			for i, arg in expr.args {
 				param := fn_decl_stmt.params[i]
 
@@ -455,22 +488,29 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 						value: fn_expr.to_stmt() as ast.FnDeclStmt
 					})
 					continue
-					// return
 				}
 
-				// dump(param)
-				ip.scope.set_val(param.ident, ip.evaluate(arg))
+				val := ip.evaluate(arg) // TODO: UHM?? This evaluates to 0 in iteration i = 2 ...
+				arg_val := val.unwrap()
+
+				ip.scope.set_val(param.ident, arg_val)
 			}
 			if body := fn_decl_stmt.body {
-				return_val = ip.execute(body)
+				return_val = ip.block_stmt(body as ast.BlockStmt, ip.scope) or { VoidVal{} }
 			}
 			ip.pop_scope()
 		} else {
+			if fn_val is ErrorVal {
+				return fn_val
+			}
 			return ip.error_val('(${@FILE_LINE}) expected type FnVal as value of ident.value, found "${typeof(fn_val).name}" instead',
 				pos: pos
 			)
 		}
 	} else {
+		if ident_val is ErrorVal {
+			return ident_val
+		}
 		return ip.error_val('(${@FILE_LINE}) expected type IdentVal of callee found "${typeof(ident_val).name}" instead',
 			pos: pos
 		)

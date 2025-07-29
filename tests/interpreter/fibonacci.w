@@ -8,6 +8,9 @@ for i := 0; i < 20; i++ {
   if i == 0 {
     assert n == 0
   }
+  if i == 1 || i == 2 {
+    assert n == 1
+  }
   if i == 9 {
     assert n == 34
   }

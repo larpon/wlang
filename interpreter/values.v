@@ -53,22 +53,10 @@ fn (vl Val) operator(kind token.Kind, vr Val) !Val {
 		}
 	}
 
-	mut vr_unwrap := vr
-	// If the var itself is an identifier, get it's value (also a var)
-	match mut vr_unwrap {
-		IdentVal, ReturnVal {
-			vr_unwrap = vr_unwrap.value
-		}
-		else {}
-	}
-	match vl {
-		IdentVal, ReturnVal {
-			return vl.value.operator(kind, vr_unwrap)
-		}
-		else {}
-	}
+	vl_unwrap := vl.unwrap()
+	mut vr_unwrap := vr.unwrap()
 
-	if vl is StringVal {
+	if vl_unwrap is StringVal {
 		vr_string := match vr_unwrap {
 			IntVal, Float64Val, StringVal {
 				vr_unwrap.string()
@@ -79,114 +67,114 @@ fn (vl Val) operator(kind token.Kind, vr Val) !Val {
 		}
 		if kind == .plus {
 			return StringVal{
-				value: vl.value + vr_string
+				value: vl_unwrap.value + vr_string
 			}
 		} else if kind == .eq {
 			return BoolVal{
-				value: vl.value == vr_string
+				value: vl_unwrap.value == vr_string
 			}
 		}
 	}
 
 	if vr_unwrap is IntVal || vr_unwrap is Float64Val {
 		if kind == .plus {
-			if vl is IntVal {
+			if vl_unwrap is IntVal {
 				return IntVal{
-					value: vl.value + vr_unwrap.int()
+					value: vl_unwrap.value + vr_unwrap.int()
 				}
-			} else if vl is Float64Val {
+			} else if vl_unwrap is Float64Val {
 				return Float64Val{
-					value: vl.value + vr_unwrap.f64()
+					value: vl_unwrap.value + vr_unwrap.f64()
 				}
 			}
 		} else if kind == .dash {
-			if vl is IntVal {
+			if vl_unwrap is IntVal {
 				return IntVal{
-					value: vl.value - vr_unwrap.int()
+					value: vl_unwrap.value - vr_unwrap.int()
 				}
-			} else if vl is Float64Val {
+			} else if vl_unwrap is Float64Val {
 				return Float64Val{
-					value: vl.value - vr_unwrap.f64()
+					value: vl_unwrap.value - vr_unwrap.f64()
 				}
 			}
 		} else if kind == .star {
-			if vl is IntVal {
+			if vl_unwrap is IntVal {
 				return IntVal{
-					value: vl.value * vr_unwrap.int()
+					value: vl_unwrap.value * vr_unwrap.int()
 				}
-			} else if vl is Float64Val {
+			} else if vl_unwrap is Float64Val {
 				return Float64Val{
-					value: vl.value * vr_unwrap.f64()
+					value: vl_unwrap.value * vr_unwrap.f64()
 				}
 			}
 		} else if kind == .slash {
-			if vl is IntVal {
+			if vl_unwrap is IntVal {
 				return IntVal{
-					value: vl.value / vr_unwrap.int()
+					value: vl_unwrap.value / vr_unwrap.int()
 				}
-			} else if vl is Float64Val {
+			} else if vl_unwrap is Float64Val {
 				return Float64Val{
-					value: vl.value / vr_unwrap.f64()
+					value: vl_unwrap.value / vr_unwrap.f64()
 				}
 			}
 		} else if kind == .eq { // ==
-			if vl is IntVal {
+			if vl_unwrap is IntVal {
 				return BoolVal{
-					value: vl.value == vr_unwrap.int()
+					value: vl_unwrap.value == vr_unwrap.int()
 				}
-			} else if vl is Float64Val {
+			} else if vl_unwrap is Float64Val {
 				return BoolVal{
-					value: vl.value == vr_unwrap.f64()
+					value: vl_unwrap.value == vr_unwrap.f64()
 				}
 			}
 		} else if kind == .ne { // !=
-			if vl is IntVal {
+			if vl_unwrap is IntVal {
 				return BoolVal{
-					value: vl.value != vr_unwrap.int()
+					value: vl_unwrap.value != vr_unwrap.int()
 				}
-			} else if vl is Float64Val {
+			} else if vl_unwrap is Float64Val {
 				return BoolVal{
-					value: vl.value != vr_unwrap.f64()
+					value: vl_unwrap.value != vr_unwrap.f64()
 				}
 			}
 		} else if kind == .lt { // <
-			if vl is IntVal {
+			if vl_unwrap is IntVal {
 				return BoolVal{
-					value: vl.value < vr_unwrap.int()
+					value: vl_unwrap.value < vr_unwrap.int()
 				}
-			} else if vl is Float64Val {
+			} else if vl_unwrap is Float64Val {
 				return BoolVal{
-					value: vl.value < vr_unwrap.f64()
+					value: vl_unwrap.value < vr_unwrap.f64()
 				}
 			}
 		} else if kind == .gt { // >
-			if vl is IntVal {
+			if vl_unwrap is IntVal {
 				return BoolVal{
-					value: vl.value > vr_unwrap.int()
+					value: vl_unwrap.value > vr_unwrap.int()
 				}
-			} else if vl is Float64Val {
+			} else if vl_unwrap is Float64Val {
 				return BoolVal{
-					value: vl.value > vr_unwrap.f64()
+					value: vl_unwrap.value > vr_unwrap.f64()
 				}
 			}
 		} else if kind == .le { // <=
-			if vl is IntVal {
+			if vl_unwrap is IntVal {
 				return BoolVal{
-					value: vl.value <= vr_unwrap.int()
+					value: vl_unwrap.value <= vr_unwrap.int()
 				}
-			} else if vl is Float64Val {
+			} else if vl_unwrap is Float64Val {
 				return BoolVal{
-					value: vl.value <= vr_unwrap.f64()
+					value: vl_unwrap.value <= vr_unwrap.f64()
 				}
 			}
 		} else if kind == .ge { // >=
-			if vl is IntVal {
+			if vl_unwrap is IntVal {
 				return BoolVal{
-					value: vl.value >= vr_unwrap.int()
+					value: vl_unwrap.value >= vr_unwrap.int()
 				}
-			} else if vl is Float64Val {
+			} else if vl_unwrap is Float64Val {
 				return BoolVal{
-					value: vl.value >= vr_unwrap.f64()
+					value: vl_unwrap.value >= vr_unwrap.f64()
 				}
 			}
 		}
@@ -195,15 +183,15 @@ fn (vl Val) operator(kind token.Kind, vr Val) !Val {
 	if mut vr_unwrap is BoolVal {
 		vr_unwrap_value := vr_unwrap.value
 		if kind == .and { // &&
-			if vl is BoolVal {
+			if vl_unwrap is BoolVal {
 				return BoolVal{
-					value: vl.value && vr_unwrap_value
+					value: vl_unwrap.value && vr_unwrap_value
 				}
 			}
 		} else if kind == .or { // ||
-			if vl is BoolVal {
+			if vl_unwrap is BoolVal {
 				return BoolVal{
-					value: vl.value || vr_unwrap_value
+					value: vl_unwrap.value || vr_unwrap_value
 				}
 			}
 		}
@@ -213,7 +201,7 @@ fn (vl Val) operator(kind token.Kind, vr Val) !Val {
 	if vr is ErrorVal {
 		vr_str = 'ERROR: ${vr.value.text}'
 	}
-	return error('(${@FILE_LINE}) operator "${kind}" could not do "${vl.string()} ${kind.str()} ${vr_str}"')
+	return error('(${@FILE_LINE}) operator "${kind}" could not do "${vl_unwrap.string()} ${kind.str()} ${vr_str}"')
 }
 
 pub fn (v Val) prefix(kind token.Kind) !Val {
@@ -414,4 +402,17 @@ pub fn (v Val) le_v(vt VType) bool {
 		else {}
 	}
 	return false
+}
+
+pub fn (v Val) unwrap() Val {
+	mut v_unwrap := v
+	// If the var itself is an identifier, get it's value (also a var)
+	return match mut v_unwrap {
+		IdentVal, ReturnVal {
+			v_unwrap.value.unwrap()
+		}
+		else {
+			v_unwrap
+		}
+	}
 }
