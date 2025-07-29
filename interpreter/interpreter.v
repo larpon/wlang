@@ -24,7 +24,7 @@ pub:
 	config Config
 mut:
 	// 	stmt ast.Stmt
-	scope &Scope = new_scope(unsafe { nil }) // NOTE: these scopes are probably leaking...
+	env &Env = new_env(unsafe { nil }) // NOTE: these envs are probably leaking...
 pub mut:
 	errors []w.WError
 }
@@ -35,27 +35,27 @@ pub struct ErrorConfig {
 	details w.Details
 }
 
-pub fn (mut ip Interpreter) push_scope() {
-	ip.scope = new_scope(ip.scope)
-	$if debug_scope ? {
-		eprintln('> scope ${ptr_str(ip.scope)} pushed')
+pub fn (mut ip Interpreter) push_env() {
+	ip.env = new_env(ip.env)
+	$if debug_env ? {
+		eprintln('> env ${ptr_str(ip.env)} pushed')
 	}
 }
 
-pub fn (mut ip Interpreter) pop_scope() {
-	if ip.scope == unsafe { nil } {
+pub fn (mut ip Interpreter) pop_env() {
+	if ip.env == unsafe { nil } {
 		return
 	}
-	mut child := ip.scope.parent
-	$if debug_scope ? {
-		eprintln('> scope ${ptr_str(ip.scope)} popped')
+	mut child := ip.env.parent
+	$if debug_env ? {
+		eprintln('> env ${ptr_str(ip.env)} popped')
 	}
-	unsafe { free(ip.scope) }
+	unsafe { free(ip.env) }
 	if child != unsafe { nil } {
-		$if debug_scope ? {
-			eprintln('> scope replaced with "${ptr_str(child)}"')
+		$if debug_env ? {
+			eprintln('> env replaced with "${ptr_str(child)}"')
 		}
-		ip.scope = child
+		ip.env = child
 	}
 }
 
@@ -143,7 +143,7 @@ pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Val {
 			}
 		}
 		ast.IdentExpr {
-			var := ip.scope.lookup_val(expr.value) or {
+			var := ip.env.lookup_val(expr.value) or {
 				return ip.error_val('(${@FILE_LINE}) undeclared identifier ${err.msg()}',
 					pos: expr.pos
 				)
@@ -199,11 +199,11 @@ pub fn (mut ip Interpreter) execute(stmt ast.Stmt) Val {
 			ip.decl_stmt(stmt)
 		}
 		ast.BlockStmt {
-			ip.push_scope()
-			if r := ip.block_stmt(stmt, ip.scope) {
+			ip.push_env()
+			if r := ip.block_stmt(stmt, ip.env) {
 				return r
 			}
-			ip.pop_scope()
+			ip.pop_env()
 		}
 		ast.IfStmt {
 			return ip.if_stmt(stmt)
@@ -227,19 +227,19 @@ pub fn (mut ip Interpreter) execute(stmt ast.Stmt) Val {
 	return VoidVal{}
 }
 
-// fn_expr_transfer_captures transfer any variable captures to the parent scope.
+// fn_expr_transfer_captures transfer any variable captures to the parent env.
 pub fn (mut ip Interpreter) fn_expr_transfer_captures(fn_expr ast.FnExpr) ! {
-	// TODO: is this correct?? maybe they should be in some more controlled/dedicated capture map/scope??
-	// Transfer captures to parent scope
+	// TODO: is this correct?? maybe they should be in some more controlled/dedicated capture map/env??
+	// Transfer captures to parent env
 	for captured_ident in fn_expr.captures {
-		val := ip.scope.get_val(captured_ident) or {
+		val := ip.env.get_val(captured_ident) or {
 			return error('(${@FILE_LINE}) could not find captured variable: ${err.msg()}')
 		}
 		// dump(val)
-		mut p := ip.scope.parent
+		mut p := ip.env.parent
 		if p != unsafe { nil } {
-			$if debug_scope ? {
-				eprintln('> scope ${ptr_str(p)} transferring "${captured_ident}"...')
+			$if debug_env ? {
+				eprintln('> env ${ptr_str(p)} transferring "${captured_ident}"...')
 			}
 			p.set_val(captured_ident, val)
 		} else {
@@ -250,7 +250,7 @@ pub fn (mut ip Interpreter) fn_expr_transfer_captures(fn_expr ast.FnExpr) ! {
 
 pub fn (mut ip Interpreter) decl_stmt(stmt ast.DeclStmt) {
 	ident := stmt.ident
-	if _ := ip.scope.get_val(ident) {
+	if _ := ip.env.get_val(ident) {
 		ip.error('(${@FILE_LINE}) can not redeclare variable "${ident}"', pos: stmt.pos)
 		return
 	}
@@ -260,29 +260,29 @@ pub fn (mut ip Interpreter) decl_stmt(stmt ast.DeclStmt) {
 		ip.fn_expr_transfer_captures(fn_expr) or {
 			ip.error_val('(${@FILE_LINE}) ${err.msg()}', pos: fn_expr.pos)
 		}
-		ip.scope.set_val(ident, FnVal{
+		ip.env.set_val(ident, FnVal{
 			name:  ident
 			value: fn_expr.to_stmt() as ast.FnDeclStmt
 		})
 		return
 	}
 	value := ip.evaluate(stmt.value)
-	ip.scope.set_val(ident, value)
-	// TODO: transfer const info along here so scope.set can use it later
+	ip.env.set_val(ident, value)
+	// TODO: transfer const info along here so env.set can use it later
 }
 
-pub fn (mut ip Interpreter) block_stmt(stmt ast.BlockStmt, scope &Scope) ?Val {
-	previous_scope := ip.scope
+pub fn (mut ip Interpreter) block_stmt(stmt ast.BlockStmt, env &Env) ?Val {
+	previous_env := ip.env
 	defer {
-		ip.scope = previous_scope
-		$if debug_scope ? {
-			eprintln('> scope ${ptr_str(ip.scope)} restored')
+		ip.env = previous_env
+		$if debug_env ? {
+			eprintln('> env ${ptr_str(ip.env)} restored')
 		}
 	}
 	unsafe {
-		ip.scope = scope
-		$if debug_scope ? {
-			eprintln('> scope ${ptr_str(ip.scope)} current')
+		ip.env = env
+		$if debug_env ? {
+			eprintln('> env ${ptr_str(ip.env)} current')
 		}
 	}
 	for stm in stmt.body {
@@ -300,7 +300,7 @@ pub fn (mut ip Interpreter) block_stmt(stmt ast.BlockStmt, scope &Scope) ?Val {
 pub fn (mut ip Interpreter) assign_expr(expr ast.AssignExpr) {
 	ident_val := ip.evaluate(expr.left)
 	if ident_val is IdentVal {
-		mut scope := ip.scope.get_scope(ident_val.name) or {
+		mut env := ip.env.get_env(ident_val.name) or {
 			ip.error('(${@FILE_LINE}) can not assign to undeclared variable "${ident_val.name}"',
 				pos: expr.pos
 			)
@@ -344,7 +344,7 @@ pub fn (mut ip Interpreter) assign_expr(expr ast.AssignExpr) {
 			}
 		}
 
-		scope.set_val(ident_val.name, value)
+		env.set_val(ident_val.name, value)
 	} else {
 		ip.error('(${@FILE_LINE}) can not assign to variable',
 			pos: expr.pos
@@ -373,10 +373,10 @@ pub fn (mut ip Interpreter) if_stmt(stmt ast.IfStmt) Val {
 	var := ip.evaluate(stmt.expr)
 	if var is BoolVal {
 		if var.value {
-			return ip.block_stmt(stmt.body as ast.BlockStmt, ip.scope) or { return VoidVal{} }
+			return ip.block_stmt(stmt.body as ast.BlockStmt, ip.env) or { return VoidVal{} }
 		} else {
 			if else_stmt := stmt.else {
-				return ip.block_stmt(else_stmt as ast.BlockStmt, ip.scope) or { return VoidVal{} }
+				return ip.block_stmt(else_stmt as ast.BlockStmt, ip.env) or { return VoidVal{} }
 			}
 		}
 	}
@@ -395,7 +395,7 @@ pub fn (mut ip Interpreter) for_stmt(stmt ast.ForStmt) Val {
 			}
 		}
 
-		// var := ip.block_stmt(stmt.body as ast.BlockStmt,ip.scope) or { VoidVal{} }
+		// var := ip.block_stmt(stmt.body as ast.BlockStmt,ip.env) or { VoidVal{} }
 		var := ip.execute(stmt.body)
 		if var is BreakVal {
 			break
@@ -440,7 +440,7 @@ pub fn (mut ip Interpreter) fn_decl_stmt(stmt ast.FnDeclStmt) {
 	ip.fn_expr_transfer_captures(stmt.to_expr() as ast.FnExpr) or {
 		ip.error_val('(${@FILE_LINE}) ${err.msg()}', pos: stmt.pos)
 	}
-	ip.scope.set_val(stmt.ident, FnVal{
+	ip.env.set_val(stmt.ident, FnVal{
 		name:  stmt.ident
 		value: stmt
 	})
@@ -472,7 +472,7 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 			}
 
 			// Open a new environment, bring in argmuents and execute the function body
-			ip.push_scope()
+			ip.push_env()
 
 			for i, arg in expr.args {
 				param := fn_decl_stmt.params[i]
@@ -483,7 +483,7 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 					ip.fn_expr_transfer_captures(fn_expr) or {
 						ip.error_val('(${@FILE_LINE}) ${err.msg()}', pos: fn_expr.pos)
 					}
-					ip.scope.set_val(param.ident, FnVal{
+					ip.env.set_val(param.ident, FnVal{
 						name:  param.ident
 						value: fn_expr.to_stmt() as ast.FnDeclStmt
 					})
@@ -493,12 +493,12 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 				val := ip.evaluate(arg) // TODO: UHM?? This evaluates to 0 in iteration i = 2 ...
 				arg_val := val.unwrap()
 
-				ip.scope.set_val(param.ident, arg_val)
+				ip.env.set_val(param.ident, arg_val)
 			}
 			if body := fn_decl_stmt.body {
-				return_val = ip.block_stmt(body as ast.BlockStmt, ip.scope) or { VoidVal{} }
+				return_val = ip.block_stmt(body as ast.BlockStmt, ip.env) or { VoidVal{} }
 			}
-			ip.pop_scope()
+			ip.pop_env()
 		} else {
 			if fn_val is ErrorVal {
 				return fn_val
