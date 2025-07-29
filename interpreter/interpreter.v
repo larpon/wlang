@@ -250,7 +250,7 @@ pub fn (mut ip Interpreter) fn_expr_transfer_captures(fn_expr ast.FnExpr) ! {
 
 pub fn (mut ip Interpreter) decl_stmt(stmt ast.DeclStmt) {
 	ident := stmt.ident
-	if _ := ip.env.get_val(ident) {
+	if _ := ip.env.lookup_val(ident) {
 		ip.error('(${@FILE_LINE}) can not redeclare variable "${ident}"', pos: stmt.pos)
 		return
 	}
@@ -333,7 +333,7 @@ pub fn (mut ip Interpreter) assign_expr(expr ast.AssignExpr) {
 					return
 				}
 			}
-			.assign {
+			.assign { // =
 				value = ip.evaluate(expr.right)
 			}
 			else {
