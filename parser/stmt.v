@@ -335,19 +335,11 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 	}
 
 	mut return_type := ast.Type(ast.Type.primitive(.void))
-	mut body := ?ast.Stmt(none)
-	if p.cur().kind != .lcbr {
+	if p.cur().kind == .ident {
 		return_type = p.any_type(.default)
-
-		// tok_return := p.cur()
-		// p.expect(.ident) or {
-		// 	return p.error_stmt('(${@FILE_LINE}) could not parse end of call expression ${err.msg()}',
-		// 		pos: p.cur().pos()
-		// 	)
-		// }
-		// return_type = w.Type.from(tok_return.lexeme) or { w.Type.unknown } // TODO: erhm?
 	}
 	// NOTE: for now there's always a function body
+	mut body := ?ast.Stmt(none)
 	body = p.block_stmt()
 
 	return ast.FnDeclStmt{
