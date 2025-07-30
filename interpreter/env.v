@@ -42,7 +42,7 @@ pub fn (mut s Env) set_val(ident string, val Val, meta ?ValMeta) {
 		eprintln('> env ${ptr_str(s)} setting "${ident}" = ${typeof(val).name}')
 	}
 	if !is_valid_env_value(val) {
-		panic('"${ident}" is not a valid value to store: ${val}')
+		panic('the value of "${ident}" is not valid to store in the env: ${val}\nCalling code should have handled the value type before it ended up here...')
 	}
 	s.vals[ident] = ValWrap{
 		val:  val
