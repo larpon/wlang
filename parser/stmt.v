@@ -80,8 +80,6 @@ pub fn (mut p Parser) block_stmt() ast.Stmt {
 
 // decl_stmt parses `const x = ` or `x := `
 pub fn (mut p Parser) decl_stmt() ast.Stmt {
-	// tok := p.cur()
-
 	is_const := p.match(.key_const)
 	ident := p.cur()
 	p.expect(.ident) or {
@@ -98,11 +96,16 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 
 	value := p.any_expr(.default)
 
-	// type := p.any_type(.default)
+	if value is ast.IdentExpr {
+		// a := a
+		if value.value == ident.lexeme {
+			return p.error_stmt('(${@FILE_LINE}) can not declare "${ident.lexeme}" as a value of itself',
+				pos: ident.pos().extend(value.pos)
+			)
+		}
+	}
+
 	type := p.type_from_expr(value)
-	// type:= ast.PrimitiveType{
-	//   type: typ
-	// }
 
 	return ast.DeclStmt{
 		pos:      ident.pos()
