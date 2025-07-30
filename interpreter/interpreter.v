@@ -392,11 +392,16 @@ pub fn (mut ip Interpreter) if_stmt(stmt ast.IfStmt) Val {
 						}
 					}
 				} else {
-					if elseif_var is ErrorVal {
-						return elseif_var
+					match elseif_var {
+						ErrorVal, ContinueVal, ReturnVal, BreakVal {
+							return elseif_var
+						}
+						else {
+							eprintln('(${@FILE_LINE}) TODO this should not happen...')
+							dump(elseif_var)
+							return elseif_var
+						}
 					}
-					eprintln('(${@FILE_LINE}) TODO this should not happen...')
-					return elseif_var
 				}
 			}
 			// else ... { ... }
@@ -404,12 +409,18 @@ pub fn (mut ip Interpreter) if_stmt(stmt ast.IfStmt) Val {
 				return ip.block_stmt(else_stmt as ast.BlockStmt, ip.env) or { return VoidVal{} }
 			}
 		}
-	}
-	if var is ErrorVal {
 		return var
 	}
-	eprintln('(${@FILE_LINE}) TODO this should not happen...')
-	return var
+	return match var {
+		ErrorVal, ContinueVal, ReturnVal, BreakVal {
+			var
+		}
+		else {
+			eprintln('(${@FILE_LINE}) TODO this should not happen...')
+			dump(var)
+			var
+		}
+	}
 }
 
 pub fn (mut ip Interpreter) for_stmt(stmt ast.ForStmt) Val {
