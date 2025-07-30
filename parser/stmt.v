@@ -214,6 +214,11 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 		p.error('(${@FILE_LINE}) TODO: infinite for loops not implemented yet', pos: pos)
 	}
 
+	ignored_semi := p.ignore.contains(.semi_colon)
+	if ignored_semi {
+		p.ignore.delete(p.ignore.index(.semi_colon))
+	}
+
 	init := p.stmt()
 	pos = p.cur().pos()
 	p.expect(.semi_colon) or {
@@ -228,6 +233,10 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 			pos: pos
 		)
 	}
+	if ignored_semi {
+		p.ignore << .semi_colon
+	}
+
 	incr := p.any_expr(.default)
 	// pos = p.cur().pos()
 

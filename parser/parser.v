@@ -27,6 +27,7 @@ pub:
 mut:
 	index  int = -1
 	tokens []token.Token
+	ignore []token.Kind = [.whitespace, .nl, .comment, .semi_colon]
 	// Lookups
 	bp_lu   map[token.Kind]BindingPower
 	nud_lu  map[token.Kind]NudFunc
@@ -144,7 +145,7 @@ pub fn (mut p Parser) next() token.Token {
 	p.index++
 	for {
 		cur := p.cur()
-		if cur.kind in [.whitespace, .nl, .comment] {
+		if cur.kind in p.ignore {
 			p.index++
 			continue
 		}
@@ -153,17 +154,11 @@ pub fn (mut p Parser) next() token.Token {
 	return token.eof()
 }
 
-@[params]
-pub struct PeekConfig {
-pub:
-	ignore []token.Kind = [.whitespace, .nl, .comment]
-}
-
-pub fn (p &Parser) peek(n i8, config PeekConfig) token.Token {
+pub fn (p &Parser) peek(n i8) token.Token {
 	mut i := p.index + n
 	for {
 		peek := p.tokens[i] or { token.eof() }
-		if peek.kind in config.ignore {
+		if peek.kind in p.ignore {
 			if n > 0 {
 				i++
 			} else {
