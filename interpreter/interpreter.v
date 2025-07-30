@@ -377,16 +377,38 @@ pub fn (mut ip Interpreter) assert_stmt(stmt ast.AssertStmt) {
 }
 
 pub fn (mut ip Interpreter) if_stmt(stmt ast.IfStmt) Val {
-	var := ip.evaluate(stmt.expr)
+	var := ip.evaluate(stmt.cond)
 	if var is BoolVal {
-		if var.value {
+		if var.value == true {
 			return ip.block_stmt(stmt.body as ast.BlockStmt, ip.env) or { return VoidVal{} }
 		} else {
+			// else if ... { ... }
+			for elseif in stmt.elseif {
+				elseif_var := ip.evaluate(elseif.cond)
+				if elseif_var is BoolVal {
+					if elseif_var.value {
+						return ip.block_stmt(elseif.body as ast.BlockStmt, ip.env) or {
+							return VoidVal{}
+						}
+					}
+				} else {
+					if elseif_var is ErrorVal {
+						return elseif_var
+					}
+					eprintln('(${@FILE_LINE}) TODO this should not happen...')
+					return elseif_var
+				}
+			}
+			// else ... { ... }
 			if else_stmt := stmt.else {
 				return ip.block_stmt(else_stmt as ast.BlockStmt, ip.env) or { return VoidVal{} }
 			}
 		}
 	}
+	if var is ErrorVal {
+		return var
+	}
+	eprintln('(${@FILE_LINE}) TODO this should not happen...')
 	return var
 }
 
