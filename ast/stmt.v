@@ -74,11 +74,11 @@ pub mut:
 // `for (<stmt>); (<expr>); (<expr>) <{block stmt}>`
 pub struct ForStmt {
 pub mut:
-	pos              w.Pos
-	stmt_initializer ?Stmt
-	expr_condition   ?Expr
-	expr_increment   ?Expr
-	body             Stmt
+	pos  w.Pos
+	init ?Stmt
+	cond ?Expr
+	incr ?Expr
+	body Stmt
 }
 
 // `break`

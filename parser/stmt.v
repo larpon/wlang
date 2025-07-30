@@ -187,31 +187,31 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 		p.error('(${@FILE_LINE}) TODO: infinite for loops not implemented yet', pos: pos)
 	}
 
-	stmt_initializer := p.stmt()
+	init := p.stmt()
 	pos = p.cur().pos()
 	p.expect(.semi_colon) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse for statement *initializer* expression ${err.msg()}',
 			pos: pos
 		)
 	}
-	expr_condition := p.any_expr(.default)
+	cond := p.any_expr(.default)
 	pos = p.cur().pos()
 	p.expect(.semi_colon) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse for statement *condition* expression ${err.msg()}',
 			pos: pos
 		)
 	}
-	expr_increment := p.any_expr(.default)
+	incr := p.any_expr(.default)
 	// pos = p.cur().pos()
 
 	body_stmt := p.block_stmt()
 
 	return ast.ForStmt{
-		pos:              start_pos
-		stmt_initializer: stmt_initializer
-		expr_condition:   expr_condition
-		expr_increment:   expr_increment
-		body:             body_stmt
+		pos:  start_pos
+		init: init
+		cond: cond
+		incr: incr
+		body: body_stmt
 	}
 }
 

@@ -391,12 +391,12 @@ pub fn (mut ip Interpreter) if_stmt(stmt ast.IfStmt) Val {
 }
 
 pub fn (mut ip Interpreter) for_stmt(stmt ast.ForStmt) Val {
-	if stmt_initializer := stmt.stmt_initializer {
-		ip.execute(stmt_initializer)
+	if init := stmt.init {
+		ip.execute(init)
 	}
 	for {
-		if expr_condition := stmt.expr_condition {
-			var := ip.evaluate(expr_condition)
+		if cond := stmt.cond {
+			var := ip.evaluate(cond)
 			if var.eq_v(false) {
 				break
 			}
@@ -408,8 +408,8 @@ pub fn (mut ip Interpreter) for_stmt(stmt ast.ForStmt) Val {
 			break
 		}
 
-		if expr_increment := stmt.expr_increment {
-			ip.evaluate(expr_increment)
+		if incr := stmt.incr {
+			ip.evaluate(incr)
 		}
 
 		if var is ContinueVal {
