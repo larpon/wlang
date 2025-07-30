@@ -1,10 +1,20 @@
 module interpreter
 
+struct ValWrap {
+	val  Val
+	meta ?ValMeta
+}
+
+@[params]
+pub struct ValMeta {
+	is_const bool
+}
+
 @[noinit]
 pub struct Env {
 	parent &Env = unsafe { nil }
 mut:
-	vals map[string]Val
+	vals map[string]ValWrap
 	// labels []string
 }
 
@@ -16,11 +26,24 @@ pub fn new_env(parent &Env) &Env {
 	}
 }
 
-pub fn (mut s Env) set_val(ident string, val Val) {
+pub fn (mut s Env) set_val(ident string, val Val, meta ?ValMeta) {
 	$if debug_env ? {
 		eprintln('> env ${ptr_str(s)} setting "${ident}" = ${typeof(val).name}')
 	}
-	s.vals[ident] = val
+	s.vals[ident] = ValWrap{
+		val:  val
+		meta: meta
+	}
+}
+
+pub fn (s &Env) get_val_meta(ident string) ?ValMeta {
+	if val := s.vals[ident] {
+		$if debug_env ? {
+			eprintln('> env(meta) ${ptr_str(s)} found "${ident}" in env ${ptr_str(s)}...')
+		}
+		return val.meta
+	}
+	return none
 }
 
 pub fn (s &Env) get_val(ident string) !Val {
@@ -28,7 +51,7 @@ pub fn (s &Env) get_val(ident string) !Val {
 		$if debug_env ? {
 			eprintln('> env ${ptr_str(s)} found "${ident}" in env ${ptr_str(s)}...')
 		}
-		return val
+		return val.val
 	}
 	return error('"${ident}" not found')
 }

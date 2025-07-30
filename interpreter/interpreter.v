@@ -267,8 +267,7 @@ pub fn (mut ip Interpreter) decl_stmt(stmt ast.DeclStmt) {
 		return
 	}
 	value := ip.evaluate(stmt.value)
-	ip.env.set_val(ident, value)
-	// TODO: transfer const info along here so env.set can use it later
+	ip.env.set_val(ident, value, is_const: stmt.is_const)
 }
 
 pub fn (mut ip Interpreter) block_stmt(stmt ast.BlockStmt, env &Env) ?Val {
@@ -305,6 +304,14 @@ pub fn (mut ip Interpreter) assign_expr(expr ast.AssignExpr) {
 				pos: expr.pos
 			)
 			return
+		}
+		if meta := env.get_val_meta(ident_val.name) {
+			if meta.is_const {
+				ip.error('(${@FILE_LINE}) can not assign to const variable "${ident_val.name}"',
+					pos: expr.pos
+				)
+				return
+			}
 		}
 
 		mut value := Val{}
