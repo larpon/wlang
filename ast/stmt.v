@@ -65,10 +65,19 @@ pub mut:
 // `if <expr> { <stmt> }`
 pub struct IfStmt {
 pub mut:
-	pos  w.Pos
-	expr Expr
+	pos    w.Pos
+	cond   Expr
+	body   Stmt
+	elseif []ElseIf
+	else   ?Stmt
+}
+
+pub struct ElseIf {
+pub:
+	pos w.Pos
+pub mut:
+	cond Expr
 	body Stmt
-	else ?Stmt
 }
 
 // `for (<stmt>); (<expr>); (<expr>) <{block stmt}>`

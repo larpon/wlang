@@ -128,7 +128,7 @@ pub fn (mut p Parser) assert_stmt() ast.Stmt {
 	}
 }
 
-// print_stmt parses `println(<expr>)`
+// print_stmt parses `(e)print(ln)(<expr>)`
 pub fn (mut p Parser) print_stmt() ast.Stmt {
 	tok := p.cur()
 	start_pos := tok.pos()
@@ -157,11 +157,33 @@ pub fn (mut p Parser) if_stmt() ast.Stmt {
 			pos: start_pos
 		)
 	}
-	expr := p.any_expr(.default)
+	condition := p.any_expr(.default)
 
 	body_stmt := p.block_stmt()
 
-	// TODO: if else ??
+	mut elseif := []ast.ElseIf{}
+	for p.cur().kind == .key_else && p.peek(1).kind == .key_if {
+		elseif_pos := p.cur().pos()
+		p.expect(.key_else) or {
+			return p.error_stmt('(${@FILE_LINE}) could not parse else in else if statement ${err.msg()}',
+				pos: elseif_pos
+			)
+		}
+		p.expect(.key_if) or {
+			return p.error_stmt('(${@FILE_LINE}) could not parse if in else if statement ${err.msg()}',
+				pos: p.cur().pos()
+			)
+		}
+
+		elseif_condition := p.any_expr(.default)
+		elseif_body := p.block_stmt()
+
+		elseif << ast.ElseIf{
+			pos:  elseif_pos
+			cond: elseif_condition
+			body: elseif_body
+		}
+	}
 
 	mut else_stmt := ?ast.Stmt(none)
 	if p.match(.key_else) {
@@ -169,10 +191,11 @@ pub fn (mut p Parser) if_stmt() ast.Stmt {
 	}
 
 	return ast.IfStmt{
-		pos:  start_pos
-		expr: expr
-		body: body_stmt
-		else: else_stmt
+		pos:    start_pos
+		cond:   condition
+		body:   body_stmt
+		elseif: elseif
+		else:   else_stmt
 	}
 }
 
