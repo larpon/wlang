@@ -1,5 +1,16 @@
 module interpreter
 
+pub fn is_valid_env_value(val Val) bool {
+	return match val {
+		BoolVal, IntVal, Float64Val, StringVal, FnVal {
+			true
+		}
+		else {
+			false
+		}
+	}
+}
+
 struct ValWrap {
 	val  Val
 	meta ?ValMeta
@@ -29,6 +40,9 @@ pub fn new_env(parent &Env) &Env {
 pub fn (mut s Env) set_val(ident string, val Val, meta ?ValMeta) {
 	$if debug_env ? {
 		eprintln('> env ${ptr_str(s)} setting "${ident}" = ${typeof(val).name}')
+	}
+	if !is_valid_env_value(val) {
+		panic('"${ident}" is not a valid value to store: ${val}')
 	}
 	s.vals[ident] = ValWrap{
 		val:  val

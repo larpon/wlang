@@ -267,7 +267,7 @@ pub fn (mut ip Interpreter) decl_stmt(stmt ast.DeclStmt) {
 		return
 	}
 	value := ip.evaluate(stmt.value)
-	ip.env.set_val(ident, value, is_const: stmt.is_const)
+	ip.env.set_val(ident, value.unwrap(), is_const: stmt.is_const)
 }
 
 pub fn (mut ip Interpreter) block_stmt(stmt ast.BlockStmt, env &Env) ?Val {
@@ -351,7 +351,7 @@ pub fn (mut ip Interpreter) assign_expr(expr ast.AssignExpr) {
 			}
 		}
 
-		env.set_val(ident_val.name, value)
+		env.set_val(ident_val.name, value.unwrap())
 	} else {
 		ip.error('(${@FILE_LINE}) can not assign to variable',
 			pos: expr.pos
