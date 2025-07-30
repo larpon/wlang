@@ -419,6 +419,9 @@ pub fn (mut ip Interpreter) for_stmt(stmt ast.ForStmt) Val {
 	for {
 		if cond := stmt.cond {
 			var := ip.evaluate(cond)
+			if var is ErrorVal {
+				return var
+			}
 			if var.eq_v(false) {
 				break
 			}
@@ -426,6 +429,9 @@ pub fn (mut ip Interpreter) for_stmt(stmt ast.ForStmt) Val {
 
 		// var := ip.block_stmt(stmt.body as ast.BlockStmt,ip.env) or { VoidVal{} }
 		var := ip.execute(stmt.body)
+		if var is ErrorVal {
+			return var
+		}
 		if var is BreakVal {
 			break
 		}
