@@ -1,1 +1,1 @@
-a := a // can not declare "a" as a value of itself
+a := a // can not declare "a" since it contains itself as a value

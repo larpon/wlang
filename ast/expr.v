@@ -25,6 +25,71 @@ pub type Expr = ErrorExpr
 	| CallExpr
 	| FnExpr
 
+// TODO: move to a checker step...
+pub fn (e Expr) contains_ident(ident string) bool {
+	return match e {
+		IdentExpr {
+			e.value == ident
+		}
+		ErrorExpr, BoolLitExpr, FloatLitExpr, IntegerLitExpr, StringExpr {
+			false
+		}
+		BinaryExpr {
+			e.left.contains_ident(ident) || e.right.contains_ident(ident)
+		}
+		PrefixExpr {
+			e.right.contains_ident(ident)
+		}
+		AssignExpr {
+			e.left.contains_ident(ident) || e.right.contains_ident(ident)
+		}
+		CallExpr {
+			e.callee.contains_ident(ident)
+		}
+		FnExpr {
+			false
+		}
+	}
+}
+
+// TODO: move to a checker step...
+pub fn (e Expr) lookup_ident(ident string) ?Expr {
+	match e {
+		IdentExpr {
+			if Expr(e).contains_ident(ident) {
+				return e
+			}
+		}
+		ErrorExpr, BoolLitExpr, FloatLitExpr, IntegerLitExpr, StringExpr {}
+		BinaryExpr {
+			if e.left.contains_ident(ident) {
+				return e.left.lookup_ident(ident)
+			}
+			if e.right.contains_ident(ident) {
+				return e.right.lookup_ident(ident)
+			}
+		}
+		PrefixExpr {
+			return e.right.lookup_ident(ident)
+		}
+		AssignExpr {
+			if e.left.contains_ident(ident) {
+				return e.left.lookup_ident(ident)
+			}
+			if e.right.contains_ident(ident) {
+				return e.right.lookup_ident(ident)
+			}
+		}
+		CallExpr {
+			return e.callee.lookup_ident(ident)
+		}
+		FnExpr {
+			// false
+		}
+	}
+	return none
+}
+
 pub struct ErrorExpr {
 pub:
 	pos   w.Pos

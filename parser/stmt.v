@@ -96,11 +96,12 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 
 	value := p.any_expr(.default)
 
-	if value is ast.IdentExpr {
+	// TODO: move to a checker step...
+	if e := value.lookup_ident(ident.lexeme) {
 		// a := a
-		if value.value == ident.lexeme {
-			return p.error_stmt('(${@FILE_LINE}) can not declare "${ident.lexeme}" as a value of itself',
-				pos: ident.pos().extend(value.pos)
+		if e is ast.IdentExpr {
+			return p.error_stmt('(${@FILE_LINE}) can not declare "${ident.lexeme}" since it contains itself as a value',
+				pos: ident.pos().extend(e.pos)
 			)
 		}
 	}
