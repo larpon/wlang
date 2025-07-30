@@ -104,15 +104,15 @@ fn run(source string, config RunConfig) ! {
 		source: s.buffer
 		file:   file_path
 	)
-	val := ip.execute(stmt)
-	if config.dump {
-		dump(val)
-	}
+	val := ip.execute(stmt).unwrap()
 	if ip.errors.len > 0 {
 		mut errors := ''
 		for e in ip.errors {
 			errors += e.msg() + '\n'
 		}
 		return error(errors.trim('\n'))
+	}
+	if config.dump {
+		dump(val)
 	}
 }

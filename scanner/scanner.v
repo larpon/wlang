@@ -46,6 +46,9 @@ pub fn (mut s Scanner) error(msg string, pos w.Pos) {
 		excerpt_before := source#[index_of_start_above..index_of_eol_above].clone()
 
 		mut index_of_eol := util.index(source, `\n`, pos.index, 1)
+		if index_of_eol < 0 {
+			index_of_eol = source.len
+		}
 		excerpt_mid := source#[index_of_eol_above..index_of_eol].clone()
 
 		mut index_of_eol_below := util.index(source, `\n`, index_of_eol, 1)
@@ -56,8 +59,7 @@ pub fn (mut s Scanner) error(msg string, pos w.Pos) {
 		}
 		if excerpt_mid.len > 0 {
 			excerpt += unsafe { tos_clone(excerpt_mid.data) }
-			excerpt_underline := ' '.repeat(pos.index - 1 - index_of_eol_above) +
-				'~'.repeat(pos.len)
+			excerpt_underline := ' '.repeat(pos.index - index_of_eol_above) + '~'.repeat(pos.len)
 			excerpt += '\n' + excerpt_underline
 		}
 		if excerpt_after.len > 0 {
