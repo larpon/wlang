@@ -66,11 +66,18 @@ pub fn (mut p Parser) block_stmt() ast.Stmt {
 			pos: start_pos
 		)
 	}
+	// Empty body
+	if p.match(.rcbr) {
+		return ast.BlockStmt{
+			pos: start_pos
+		}
+	}
 	mut body := []ast.Stmt{}
 	for !p.done() {
 		body << p.stmt()
 		if p.match(.rcbr) {
 			return ast.BlockStmt{
+				pos:  start_pos
 				body: body
 			}
 		}
@@ -210,8 +217,23 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 	p.expect(.key_for) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse for statement ${err.msg()}', pos: pos)
 	}
-	if p.peek(1).kind == .lcbr {
-		p.error('(${@FILE_LINE}) TODO: infinite for loops not implemented yet', pos: pos)
+
+	// infinite loop
+	if p.cur().kind == .lcbr {
+		body_stmt := p.block_stmt()
+		return ast.ForStmt{
+			pos:  start_pos
+			init: ast.ExprStmt{
+				pos:  start_pos
+				expr: ast.BoolLitExpr{
+					pos:   start_pos
+					value: true
+				}
+			}
+			cond: none
+			incr: none
+			body: body_stmt
+		}
 	}
 
 	ignored_semi := p.ignore.contains(.semi_colon)
