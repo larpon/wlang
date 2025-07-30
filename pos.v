@@ -19,6 +19,14 @@ pub fn (p Pos) length(len int) Pos {
 	}
 }
 
+pub fn (p Pos) extend(to Pos) Pos {
+	len := to.index - p.index + 1
+	return Pos{
+		...p
+		len: len
+	}
+}
+
 pub fn (p Pos) flat() string {
 	return '${@MOD}.Pos{ index: ${p.index}, len: ${p.len}, col: ${p.col}, line: ${p.line} }'
 }
