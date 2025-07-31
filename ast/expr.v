@@ -163,7 +163,7 @@ pub:
 	pos      w.Pos
 	ident    string
 	captures []string
-	params   []Parameter
+	params   []FnParameter
 	body     ?Stmt
 	type     Type
 }

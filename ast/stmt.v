@@ -109,7 +109,7 @@ pub mut:
 	expr ?Expr
 }
 
-pub struct Parameter {
+pub struct FnParameter {
 pub mut:
 	pos   w.Pos
 	ident string
@@ -117,13 +117,13 @@ pub mut:
 	// is_mut bool
 }
 
-// fn <ident>(<Parameter>,?) <type> <block stmt>
+// fn <ident>(<FnParameter>,?) <type> <block stmt>
 pub struct FnDeclStmt {
 pub mut:
 	pos      w.Pos
 	ident    string
 	captures []string
-	params   []Parameter
+	params   []FnParameter
 	body     ?Stmt
 	type     Type
 }

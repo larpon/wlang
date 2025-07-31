@@ -362,7 +362,7 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 		)
 	}
 
-	mut parameters := []ast.Parameter{}
+	mut parameters := []ast.FnParameter{}
 	for p.cur().kind != .rpar {
 		param_ident := p.cur()
 		p.expect(.ident) or {
@@ -372,7 +372,7 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 		}
 
 		type := p.any_type(.default)
-		parameter := ast.Parameter{
+		parameter := ast.FnParameter{
 			pos:   param_ident.pos()
 			ident: param_ident.lexeme
 			type:  type
