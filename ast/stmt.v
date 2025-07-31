@@ -14,6 +14,7 @@ pub type Stmt = ErrorStmt
 	| ContinueStmt
 	| ReturnStmt
 	| FnDeclStmt
+	| StructDeclStmt
 
 pub struct ErrorStmt {
 pub mut:
@@ -137,4 +138,20 @@ pub fn (s FnDeclStmt) to_expr() Expr {
 		body:     s.body
 		type:     s.type
 	}
+}
+
+// `struct St { f1 int ... }`
+pub struct StructDeclStmt {
+pub mut:
+	pos    w.Pos
+	name   string
+	fields []StructField
+}
+
+// `field <type>`
+pub struct StructField {
+pub mut:
+	pos   w.Pos
+	ident string
+	type  Type
 }

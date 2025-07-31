@@ -31,6 +31,9 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 		.key_fn {
 			return p.fn_decl_stmt()
 		}
+		.key_struct {
+			return p.struct_decl_stmt()
+		}
 		.key_for {
 			return p.for_stmt()
 		}
@@ -44,7 +47,6 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 			return p.return_stmt()
 		}
 		// p.import_stmt(token.IMPORT)
-		// p.struct_stmt(token.CLASS)
 		else {}
 	}
 	// If nothing found above it must be an expression statement
@@ -351,9 +353,10 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 		}
 	}
 
-	mut ident := '<anon fn>'
-	if p.match(.ident) {
-		ident = p.peek(-1).lexeme
+	ident := if p.match(.ident) {
+		p.peek(-1).lexeme
+	} else {
+		'<anon fn>'
 	}
 
 	p.expect(.lpar) or {
@@ -407,5 +410,63 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 		params:   parameters
 		body:     body
 		type:     return_type
+	}
+}
+
+// struct_decl_stmt parses `struct Name <{fields}>`
+pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
+	start_pos := p.cur().pos()
+	p.expect(.key_struct) or {
+		return p.error_stmt('(${@FILE_LINE}) could not parse struct declaration statement ${err.msg()}',
+			pos: start_pos
+		)
+	}
+
+	name := if p.match(.ident) {
+		p.peek(-1).lexeme
+	} else {
+		'<anon struct>'
+	}
+
+	p.expect(.lcbr) or {
+		return p.error_stmt('(${@FILE_LINE}) error parsing start of struct declaration statement body ${err.msg()}',
+			pos: p.cur().pos()
+		)
+	}
+	// Empty body
+	if p.match(.rcbr) {
+		return ast.StructDeclStmt{
+			pos: start_pos
+		}
+	}
+	mut fields := []ast.StructField{}
+	for !p.done() {
+		fields << p.struct_decl_field() or {
+			return p.error_stmt('(${@FILE_LINE}) could not parse struct field declaration ${err.msg()}',
+				pos: p.cur().pos()
+			)
+		}
+		if p.match(.rcbr) {
+			return ast.StructDeclStmt{
+				pos:    start_pos
+				name:   name
+				fields: fields
+			}
+		}
+	}
+	return p.error_stmt('(${@FILE_LINE}) could not find end of struct declaration statement body',
+		pos: start_pos
+	)
+}
+
+pub fn (mut p Parser) struct_decl_field() !ast.StructField {
+	start_pos := p.cur().pos()
+	ident := p.cur()
+	p.expect(.ident) or { return error('(${@FILE_LINE}) ${err.msg()}') }
+	type := p.any_type(.default)
+	return ast.StructField{
+		pos:   start_pos
+		ident: ident.lexeme
+		type:  type
 	}
 }

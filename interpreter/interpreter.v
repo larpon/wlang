@@ -229,6 +229,9 @@ pub fn (mut ip Interpreter) execute(stmt ast.Stmt) Val {
 		ast.FnDeclStmt {
 			ip.fn_decl_stmt(stmt)
 		}
+		ast.StructDeclStmt {
+			return ip.error_val('TODO struct declaration not implemented')
+		}
 	}
 	return VoidVal{}
 }
