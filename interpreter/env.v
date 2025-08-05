@@ -2,7 +2,7 @@ module interpreter
 
 pub fn is_valid_env_value(val Val) bool {
 	return match val {
-		BoolVal, IntVal, Float64Val, StringVal, FnVal, StructVal {
+		BoolVal, IntVal, Float64Val, StringVal, FnVal, StructDeclVal, StructVal {
 			true
 		}
 		else {

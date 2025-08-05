@@ -276,6 +276,34 @@ pub fn (mut ip Interpreter) decl_stmt(stmt ast.DeclStmt) {
 		})
 		return
 	}
+	if stmt.type is ast.PrimitiveType {
+		if stmt.type.type == .struct {
+			ident_expr := stmt.value as ast.IdentExpr
+			struct_decl_val := ip.env.lookup_val(ident_expr.value) or {
+				ip.error_val('(${@FILE_LINE}) undeclared identifier ${err.msg()}',
+					pos: stmt.pos
+				)
+			}
+			if struct_decl_val is StructDeclVal {
+				struct_decl_stmt := struct_decl_val.value
+
+				dump(struct_decl_stmt)
+				mut struct_field_values := map[string]Val{}
+				for field in struct_decl_stmt.fields {
+					struct_field_values[field.ident] = ip.ast_type_struct_init_value(field.type)
+				}
+				ip.env.set_val(ident, StructVal{
+					name:   ident
+					ident:  struct_decl_stmt.ident
+					values: struct_field_values
+				})
+				return
+			}
+			ip.error_val('(${@FILE_LINE}) expected StructDeclVal at this point',
+				pos: stmt.pos
+			)
+		}
+	}
 	value := ip.evaluate(stmt.value)
 	ip.env.set_val(ident, value.unwrap(), is_const: stmt.is_const)
 }
@@ -504,13 +532,10 @@ pub fn (mut ip Interpreter) fn_decl_stmt(stmt ast.FnDeclStmt) {
 
 pub fn (mut ip Interpreter) struct_decl_stmt(stmt ast.StructDeclStmt) {
 	// dump(stmt)
-	ip.env.set_val(stmt.ident, StructVal{
+	ip.env.set_val(stmt.ident, StructDeclVal{
 		name:  stmt.ident
 		value: stmt
 	})
-	// for field in stmt.fields {
-	// 	ip.env.set_val(stmt.name + '.' + field.ident, ip.ast_type_struct_init_value(field.type))
-	// }
 }
 
 pub fn (mut ip Interpreter) ast_type_struct_init_value(type ast.Type) Val {

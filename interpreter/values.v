@@ -11,6 +11,7 @@ pub type Val = ErrorVal
 	| StringVal
 	| IdentVal
 	| FnVal
+	| StructDeclVal
 	| StructVal
 	| BreakVal
 	| ContinueVal
@@ -28,7 +29,8 @@ pub fn (v Val) string() string {
 		StringVal { v.value }
 		IdentVal { v.value.string() }
 		FnVal { '<fn ${v.name}>' }
-		StructVal { '<struct ${v.name}>' }
+		StructDeclVal { '<struct ${v.name}>' }
+		StructVal { v.str() }
 		BreakVal { '<break>' }
 		ContinueVal { '<continue>' }
 		ReturnVal { v.value.string() }
@@ -298,9 +300,29 @@ pub struct FnVal {
 	value ast.FnDeclStmt
 }
 
-pub struct StructVal {
+pub struct StructDeclVal {
 	name  string
 	value ast.StructDeclStmt
+}
+
+pub struct StructVal {
+	name   string
+	ident  string
+	values map[string]Val
+}
+
+pub fn (sv &StructVal) field(name string) !Val {
+	return sv.values[name] or {
+		return error('(${@FILE_LINE}) no field "${name}" found on struct "${sv.name}"')
+	}
+}
+
+pub fn (sv StructVal) str() string {
+	mut str := '${sv.ident}{\n'
+	for field, value in sv.values {
+		str += '\t${field}: ' + value.string() + '\n'
+	}
+	return str + '}'
 }
 
 pub struct BreakVal {}
@@ -315,7 +337,8 @@ pub struct VoidVal {}
 
 pub fn (v Val) eq_v(vt VType) bool {
 	match v {
-		ErrorVal, IdentVal, FnVal, StructVal, BreakVal, ContinueVal, ReturnVal, VoidVal {
+		ErrorVal, IdentVal, FnVal, StructDeclVal, StructVal, BreakVal, ContinueVal, ReturnVal,
+		VoidVal {
 			// Kept like this instead of `else` to ensure programmer atleast give all these matches a look
 			return false
 		}
