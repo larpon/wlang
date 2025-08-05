@@ -11,6 +11,7 @@ pub type Val = ErrorVal
 	| StringVal
 	| IdentVal
 	| FnVal
+	| StructVal
 	| BreakVal
 	| ContinueVal
 	| ReturnVal
@@ -23,10 +24,11 @@ pub fn (v Val) string() string {
 		ErrorVal { v.value.msg() }
 		BoolVal { v.value.str() }
 		IntVal { v.value.str() }
-		Float64Val { v.value.str() }
+		Float64Val { '${v.value:0.6f}' }
 		StringVal { v.value }
 		IdentVal { v.value.string() }
 		FnVal { '<fn ${v.name}>' }
+		StructVal { '<struct ${v.name}>' }
 		BreakVal { '<break>' }
 		ContinueVal { '<continue>' }
 		ReturnVal { v.value.string() }
@@ -296,6 +298,11 @@ pub struct FnVal {
 	value ast.FnDeclStmt
 }
 
+pub struct StructVal {
+	name  string
+	value ast.StructDeclStmt
+}
+
 pub struct BreakVal {}
 
 pub struct ContinueVal {}
@@ -308,7 +315,7 @@ pub struct VoidVal {}
 
 pub fn (v Val) eq_v(vt VType) bool {
 	match v {
-		ErrorVal, IdentVal, FnVal, BreakVal, ContinueVal, ReturnVal, VoidVal {
+		ErrorVal, IdentVal, FnVal, StructVal, BreakVal, ContinueVal, ReturnVal, VoidVal {
 			// Kept like this instead of `else` to ensure programmer atleast give all these matches a look
 			return false
 		}

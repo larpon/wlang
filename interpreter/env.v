@@ -2,7 +2,7 @@ module interpreter
 
 pub fn is_valid_env_value(val Val) bool {
 	return match val {
-		BoolVal, IntVal, Float64Val, StringVal, FnVal {
+		BoolVal, IntVal, Float64Val, StringVal, FnVal, StructVal {
 			true
 		}
 		else {
@@ -39,7 +39,7 @@ pub fn new_env(parent &Env) &Env {
 
 pub fn (mut e Env) set_val(ident string, val Val, meta ?ValMeta) {
 	$if debug_env ? {
-		eprintln('> env ${ptr_str(e)} setting "${ident}" = ${typeof(val).name}')
+		eprintln('> env ${ptr_str(e)} setting "${ident}" = ${typeof(val).name}(${val.string()})')
 	}
 	if !is_valid_env_value(val) {
 		panic('the value of "${ident}" is not valid to store in the env: ${val}\nCalling code should have handled the value type before it ended up here...')

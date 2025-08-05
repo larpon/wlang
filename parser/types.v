@@ -115,7 +115,11 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 			ast.Type.primitive(.string)
 		}
 		ast.IdentExpr {
-			ast.Type.primitive(.unknown) // TODO: lookup table?
+			if expr.value.starts_with_capital() {
+				ast.Type.primitive(.struct)
+			} else {
+				ast.Type.primitive(.unknown) // TODO: lookup table?
+			}
 		}
 		ast.BinaryExpr {
 			// <left> +/-/>/< <right>

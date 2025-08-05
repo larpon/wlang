@@ -144,7 +144,7 @@ pub fn (s FnDeclStmt) to_expr() Expr {
 pub struct StructDeclStmt {
 pub mut:
 	pos    w.Pos
-	name   string
+	ident  string
 	fields []StructField
 }
 

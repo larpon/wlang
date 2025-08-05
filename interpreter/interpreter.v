@@ -230,8 +230,9 @@ pub fn (mut ip Interpreter) execute(stmt ast.Stmt) Val {
 			ip.fn_decl_stmt(stmt)
 		}
 		ast.StructDeclStmt {
-			return ip.error_val('TODO struct declaration not implemented')
+			ip.struct_decl_stmt(stmt)
 		}
+		// ip.error_val('TODO XYZ not implemented', pos: stmt.pos)
 	}
 	return VoidVal{}
 }
@@ -499,6 +500,65 @@ pub fn (mut ip Interpreter) fn_decl_stmt(stmt ast.FnDeclStmt) {
 		name:  stmt.ident
 		value: stmt
 	})
+}
+
+pub fn (mut ip Interpreter) struct_decl_stmt(stmt ast.StructDeclStmt) {
+	// dump(stmt)
+	ip.env.set_val(stmt.ident, StructVal{
+		name:  stmt.ident
+		value: stmt
+	})
+	// for field in stmt.fields {
+	// 	ip.env.set_val(stmt.name + '.' + field.ident, ip.ast_type_struct_init_value(field.type))
+	// }
+}
+
+pub fn (mut ip Interpreter) ast_type_struct_init_value(type ast.Type) Val {
+	if type is ast.PrimitiveType {
+		return match type.type {
+			.int {
+				IntVal{
+					value: 0
+				}
+			}
+			.f64 {
+				Float64Val{
+					value: 0.0
+				}
+			}
+			.bool {
+				BoolVal{
+					value: false
+				}
+			}
+			.string {
+				StringVal{
+					value: ''
+				}
+			}
+			.void {
+				VoidVal{}
+			}
+			.unknown, .voidptr, .i8, .i16, .i32, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .f32,
+			.char, .rune, .array_fixed, .struct, .sum_type, .alias, .enum, .function {
+				ip.error_val('(${@FILE_LINE}) could not construct init value of: ${type.type}')
+			}
+			// none
+			// array_dynamic
+			// map
+			// chan
+			// any
+			// generic_inst
+			// multi_return
+			// interface
+			// float_literal
+			// int_literal
+			// aggregate
+			// thread
+		}
+	}
+
+	return ip.error_val('(${@FILE_LINE}) could not construct init value of: ${type}')
 }
 
 pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {

@@ -422,7 +422,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 		)
 	}
 
-	name := if p.match(.ident) {
+	ident := if p.match(.ident) {
 		p.peek(-1).lexeme
 	} else {
 		'<anon struct>'
@@ -449,7 +449,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 		if p.match(.rcbr) {
 			return ast.StructDeclStmt{
 				pos:    start_pos
-				name:   name
+				ident:  ident
 				fields: fields
 			}
 		}
