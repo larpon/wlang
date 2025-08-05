@@ -175,7 +175,7 @@ pub fn (mut p Parser) if_stmt() ast.Stmt {
 	body_stmt := p.block_stmt()
 
 	mut elseif := []ast.ElseIf{}
-	for p.cur().kind == .key_else && p.peek(1).kind == .key_if {
+	for !p.done() && p.cur().kind == .key_else && p.peek(1).kind == .key_if {
 		elseif_pos := p.cur().pos()
 		p.expect(.key_else) or {
 			return p.error_stmt('(${@FILE_LINE}) could not parse else in else if statement ${err.msg()}',
@@ -332,7 +332,7 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 	// Captured variables
 	mut captures := []string{}
 	if p.match(.lsbr) {
-		for {
+		for !p.done() {
 			capture_ident := p.cur()
 			p.expect(.ident) or {
 				return p.error_stmt('(${@FILE_LINE}) no identifier found in capture list for function declaration statement ${err.msg()}',
@@ -366,7 +366,7 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 	}
 
 	mut parameters := []ast.FnParameter{}
-	for p.cur().kind != .rpar {
+	for !p.done() && p.cur().kind != .rpar {
 		param_ident := p.cur()
 		p.expect(.ident) or {
 			return p.error_stmt('(${@FILE_LINE}) no identifier found in function parameters declaration statement ${err.msg()}',
