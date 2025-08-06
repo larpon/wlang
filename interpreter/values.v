@@ -57,10 +57,12 @@ fn (vl Val) operator(kind token.Kind, vr Val) !Val {
 		}
 	}
 
-	vl_unwrap := vl.unwrap()
+	mut vl_unwrap := vl.unwrap()
 	mut vr_unwrap := vr.unwrap()
 
-	if vl_unwrap is StringVal {
+	// dump(vl_unwrap)
+	// dump(vr_unwrap)
+	if mut vl_unwrap is StringVal {
 		vr_string := match vr_unwrap {
 			IntVal, Float64Val, StringVal {
 				vr_unwrap.string()
@@ -82,101 +84,101 @@ fn (vl Val) operator(kind token.Kind, vr Val) !Val {
 
 	if vr_unwrap is IntVal || vr_unwrap is Float64Val {
 		if kind == .plus {
-			if vl_unwrap is IntVal {
+			if mut vl_unwrap is IntVal {
 				return IntVal{
 					value: vl_unwrap.value + vr_unwrap.int()
 				}
-			} else if vl_unwrap is Float64Val {
+			} else if mut vl_unwrap is Float64Val {
 				return Float64Val{
 					value: vl_unwrap.value + vr_unwrap.f64()
 				}
 			}
 		} else if kind == .dash {
-			if vl_unwrap is IntVal {
+			if mut vl_unwrap is IntVal {
 				return IntVal{
 					value: vl_unwrap.value - vr_unwrap.int()
 				}
-			} else if vl_unwrap is Float64Val {
+			} else if mut vl_unwrap is Float64Val {
 				return Float64Val{
 					value: vl_unwrap.value - vr_unwrap.f64()
 				}
 			}
 		} else if kind == .star {
-			if vl_unwrap is IntVal {
+			if mut vl_unwrap is IntVal {
 				return IntVal{
 					value: vl_unwrap.value * vr_unwrap.int()
 				}
-			} else if vl_unwrap is Float64Val {
+			} else if mut vl_unwrap is Float64Val {
 				return Float64Val{
 					value: vl_unwrap.value * vr_unwrap.f64()
 				}
 			}
 		} else if kind == .slash {
-			if vl_unwrap is IntVal {
+			if mut vl_unwrap is IntVal {
 				return IntVal{
 					value: vl_unwrap.value / vr_unwrap.int()
 				}
-			} else if vl_unwrap is Float64Val {
+			} else if mut vl_unwrap is Float64Val {
 				return Float64Val{
 					value: vl_unwrap.value / vr_unwrap.f64()
 				}
 			}
 		} else if kind == .eq { // ==
-			if vl_unwrap is IntVal {
+			if mut vl_unwrap is IntVal {
 				return BoolVal{
 					value: vl_unwrap.value == vr_unwrap.int()
 				}
-			} else if vl_unwrap is Float64Val {
+			} else if mut vl_unwrap is Float64Val {
 				return BoolVal{
 					value: vl_unwrap.value == vr_unwrap.f64()
 				}
 			}
 		} else if kind == .ne { // !=
-			if vl_unwrap is IntVal {
+			if mut vl_unwrap is IntVal {
 				return BoolVal{
 					value: vl_unwrap.value != vr_unwrap.int()
 				}
-			} else if vl_unwrap is Float64Val {
+			} else if mut vl_unwrap is Float64Val {
 				return BoolVal{
 					value: vl_unwrap.value != vr_unwrap.f64()
 				}
 			}
 		} else if kind == .lt { // <
-			if vl_unwrap is IntVal {
+			if mut vl_unwrap is IntVal {
 				return BoolVal{
 					value: vl_unwrap.value < vr_unwrap.int()
 				}
-			} else if vl_unwrap is Float64Val {
+			} else if mut vl_unwrap is Float64Val {
 				return BoolVal{
 					value: vl_unwrap.value < vr_unwrap.f64()
 				}
 			}
 		} else if kind == .gt { // >
-			if vl_unwrap is IntVal {
+			if mut vl_unwrap is IntVal {
 				return BoolVal{
 					value: vl_unwrap.value > vr_unwrap.int()
 				}
-			} else if vl_unwrap is Float64Val {
+			} else if mut vl_unwrap is Float64Val {
 				return BoolVal{
 					value: vl_unwrap.value > vr_unwrap.f64()
 				}
 			}
 		} else if kind == .le { // <=
-			if vl_unwrap is IntVal {
+			if mut vl_unwrap is IntVal {
 				return BoolVal{
 					value: vl_unwrap.value <= vr_unwrap.int()
 				}
-			} else if vl_unwrap is Float64Val {
+			} else if mut vl_unwrap is Float64Val {
 				return BoolVal{
 					value: vl_unwrap.value <= vr_unwrap.f64()
 				}
 			}
 		} else if kind == .ge { // >=
-			if vl_unwrap is IntVal {
+			if mut vl_unwrap is IntVal {
 				return BoolVal{
 					value: vl_unwrap.value >= vr_unwrap.int()
 				}
-			} else if vl_unwrap is Float64Val {
+			} else if mut vl_unwrap is Float64Val {
 				return BoolVal{
 					value: vl_unwrap.value >= vr_unwrap.f64()
 				}
@@ -187,13 +189,13 @@ fn (vl Val) operator(kind token.Kind, vr Val) !Val {
 	if mut vr_unwrap is BoolVal {
 		vr_unwrap_value := vr_unwrap.value
 		if kind == .and { // &&
-			if vl_unwrap is BoolVal {
+			if mut vl_unwrap is BoolVal {
 				return BoolVal{
 					value: vl_unwrap.value && vr_unwrap_value
 				}
 			}
 		} else if kind == .or { // ||
-			if vl_unwrap is BoolVal {
+			if mut vl_unwrap is BoolVal {
 				return BoolVal{
 					value: vl_unwrap.value || vr_unwrap_value
 				}
@@ -287,29 +289,41 @@ pub fn (v Float64Val) f64() f64 {
 }
 
 pub struct StringVal {
+pub:
 	value string
 }
 
 pub struct IdentVal {
+pub:
 	name  string
 	value Val
 }
 
 pub struct FnVal {
+pub:
 	name  string
 	value ast.FnDeclStmt
 }
 
 pub struct StructDeclVal {
+pub:
 	name  string
 	value ast.StructDeclStmt
 }
 
 pub struct StructVal {
+pub:
 	name   string
-	ident  string
+	ident  string // Struct name
 	values map[string]Val
 }
+
+// pub fn (mut sv StructVal) set_field(name string, val Val) {
+// 	$if debug_env ? {
+// 		eprintln('> env setting field "${sv.ident}.${name}" = ${typeof(val).name}(${val.string()})')
+// 	}
+// 	sv.values[name] = val
+// }
 
 pub fn (sv &StructVal) field(name string) !Val {
 	return sv.values[name] or {
@@ -330,6 +344,7 @@ pub struct BreakVal {}
 pub struct ContinueVal {}
 
 pub struct ReturnVal {
+pub:
 	value Val
 }
 

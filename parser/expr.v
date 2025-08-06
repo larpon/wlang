@@ -201,7 +201,7 @@ pub fn call_expr(mut p Parser, left ast.Expr, bp BindingPower) ast.Expr {
 	}
 
 	mut expr := left
-	for {
+	for !p.done() {
 		if p.match(.lpar) {
 			expr = finish_call(mut p, start_pos, expr)
 		} else {
@@ -215,7 +215,7 @@ pub fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 	tok := p.cur()
 	mut arguments := []ast.Expr{}
 	if tok.kind != .rpar {
-		for {
+		for !p.done() {
 			arguments << p.any_expr(.default)
 			// TODO: limit amount of arguments!?
 			if p.match(.comma) {
@@ -238,7 +238,7 @@ pub fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 	}
 }
 
-// fn_expr parses code like `fn <ident>(<parameter,>?) <{block stmt}>`
+// fn_expr parses code like `fn <ident>(<parameter,>?) <{block stmt}>`.
 pub fn fn_expr(mut p Parser) ast.Expr {
 	stmt := p.fn_decl_stmt()
 	if stmt is ast.FnDeclStmt {
@@ -250,4 +250,30 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		)
 	}
 	return p.error_expr('(${@FILE_LINE}) could not parse fn FnDeclStmt ${stmt}', pos: stmt.pos)
+}
+
+// member_expr parses code like `<left>.<ident>`.
+pub fn member_expr(mut p Parser, left ast.Expr, bp BindingPower) ast.Expr {
+	// defer { p.next() }
+	tok := p.cur()
+	start_pos := tok.pos()
+
+	// dump(left)
+	// dump(tok)
+	p.expect(.dot) or {
+		return p.error_expr('(${@FILE_LINE}) could not parse member access expression ${err.msg()}',
+			pos: start_pos
+		)
+	}
+	ident := p.cur()
+	p.expect(.ident) or {
+		return p.error_expr('(${@FILE_LINE}) could not parse identifier of member access expression ${err.msg()}',
+			pos: ident.pos()
+		)
+	}
+
+	return ast.MemberExpr{
+		ident: ident.lexeme
+		left:  left
+	}
 }

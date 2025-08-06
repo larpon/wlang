@@ -13,7 +13,7 @@ pub enum BindingPower {
 	multiplicative
 	unary
 	call
-	// member // TODO: copy-pasta
+	member // fields / methods
 	primary
 }
 
@@ -76,19 +76,20 @@ fn (mut p Parser) register_token_lookups() {
 	p.register_nud(.key_true, primary_expr)
 	p.register_nud(.key_false, primary_expr)
 	//
-	// // Unary/Prefix
+	// Unary/Prefix
 	// nud(token.TYPEOF, parse_prefix_expr)
 	p.register_nud(.dash, prefix_expr)
 	// nud(token.NOT, parse_prefix_expr)
 	// nud(token.OPEN_BRACKET, parse_array_literal_expr)
 	//
-	// // Member / Computed // Call
-	// led(token.DOT, member, parse_member_expr)
+	// Field access / Computed // Call
+	p.register_led(.dot, .member, member_expr)
 	// led(token.OPEN_BRACKET, member, parse_member_expr)
 	p.register_led(.lpar, .call, call_expr)
 	//
-	// // Grouping Expr
+	// Grouping Expr
 	p.register_nud(.lpar, grouping_expr)
+
 	p.register_nud(.key_fn, fn_expr)
 
 	// nud(token.NEW, defalt_bp, fn(p *parser) ast.Expr {

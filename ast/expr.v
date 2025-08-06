@@ -23,6 +23,7 @@ pub type Expr = ErrorExpr
 	| PrefixExpr
 	| AssignExpr
 	| CallExpr
+	| MemberExpr
 	| FnExpr
 
 // TODO: move to a checker step...
@@ -46,8 +47,11 @@ pub fn (e Expr) contains_ident(ident string) bool {
 		CallExpr {
 			e.callee.contains_ident(ident)
 		}
+		MemberExpr {
+			e.left.contains_ident(ident)
+		}
 		FnExpr {
-			false
+			false // TODO: ??
 		}
 	}
 }
@@ -82,6 +86,9 @@ pub fn (e Expr) lookup_ident(ident string) ?Expr {
 		}
 		CallExpr {
 			return e.callee.lookup_ident(ident)
+		}
+		MemberExpr {
+			return e.left.lookup_ident(ident)
 		}
 		FnExpr {
 			// false
@@ -185,4 +192,12 @@ pub:
 	callee Expr
 	end    w.Pos
 	args   []Expr
+}
+
+// <left>.<ident>
+pub struct MemberExpr {
+pub:
+	pos   w.Pos
+	ident string
+	left  Expr
 }

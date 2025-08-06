@@ -156,6 +156,32 @@ pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Val {
 			}
 		}
 		ast.BinaryExpr {
+			// TODO: clean up these places where code is reusable and just copy-pasta
+			if expr.left is ast.MemberExpr {
+				ident_val := ip.evaluate(expr.left)
+				if ident_val is StructVal {
+					mut env := ip.env.find_env_from_ident(ident_val.name) or {
+						return ip.error_val('(${@FILE_LINE}) can not assign to undeclared struct variable "${ident_val.name}"',
+							pos: expr.pos
+						)
+					}
+					// dump(expr)
+					// dump(ident_val.name)
+					// dump(ident_val.ident)
+					// dump(values)
+					member_expr := expr.left as ast.MemberExpr
+					field := member_expr.ident
+					mut values := unsafe { ident_val.values }
+					mut value := values[field] or {
+						ip.error_val('(${@FILE_LINE}) "${field}" not a member of ${ident_val.ident}',
+							pos: member_expr.pos
+						)
+					}
+					return ip.operator(value, expr.operator.kind, ip.evaluate(expr.right)) or {
+						return ip.error_val('${err.msg()}', pos: expr.pos)
+					}
+				}
+			}
 			return ip.operator(ip.evaluate(expr.left), expr.operator.kind, ip.evaluate(expr.right)) or {
 				return ip.error_val('${err.msg()}', pos: expr.pos)
 			}
@@ -172,12 +198,16 @@ pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Val {
 		ast.CallExpr {
 			return ip.call_expr(expr)
 		}
+		ast.MemberExpr {
+			return ip.member_expr(expr)
+		}
 		ast.FnExpr {
 			return ip.error_val('(${@FILE_LINE}) can not evaluate a function expression',
 				pos: expr.pos
 			)
 			// return ip.call_anon_fn_expr(expr)
 		}
+		// ip.error_val('TODO XYZ not implemented', pos: stmt.pos)
 	}
 
 	return ip.error_val('(${@FILE_LINE}) reached end for ${expr}', pos: expr.pos)
@@ -287,7 +317,7 @@ pub fn (mut ip Interpreter) decl_stmt(stmt ast.DeclStmt) {
 			if struct_decl_val is StructDeclVal {
 				struct_decl_stmt := struct_decl_val.value
 
-				dump(struct_decl_stmt)
+				// dump(struct_decl_stmt)
 				mut struct_field_values := map[string]Val{}
 				for field in struct_decl_stmt.fields {
 					struct_field_values[field.ident] = ip.ast_type_struct_init_value(field.type)
@@ -336,6 +366,71 @@ pub fn (mut ip Interpreter) block_stmt(stmt ast.BlockStmt, env &Env) ?Val {
 
 pub fn (mut ip Interpreter) assign_expr(expr ast.AssignExpr) {
 	ident_val := ip.evaluate(expr.left)
+	// dump(expr)
+	if ident_val is StructVal {
+		mut env := ip.env.find_env_from_ident(ident_val.name) or {
+			ip.error('(${@FILE_LINE}) can not assign to undeclared struct variable "${ident_val.name}"',
+				pos: expr.pos
+			)
+			return
+		}
+		// dump(expr)
+		// dump(ident_val.name)
+		// dump(ident_val.ident)
+		// dump(values)
+		// TODO: clean up these places where code is reusable and just copy-pasta
+		member_expr := expr.left as ast.MemberExpr
+		field := member_expr.ident
+		mut values := unsafe { ident_val.values }
+		mut value := values[field] or {
+			ip.error_val('(${@FILE_LINE}) "${field}" not a member of ${ident_val.ident}',
+				pos: member_expr.pos
+			)
+		}
+		match expr.operator.kind {
+			.plus_assign { // +=
+				value = ip.operator(value, .plus, ip.evaluate(expr.right)) or {
+					ip.error('(${@FILE_LINE}) ${err.msg()}')
+					return
+				}
+			}
+			.dash_assign { // -=
+				value = ip.operator(value, .dash, ip.evaluate(expr.right)) or {
+					ip.error('(${@FILE_LINE}) ${err.msg()}')
+					return
+				}
+			}
+			.star_assign { // *=
+				value = ip.operator(value, .star, ip.evaluate(expr.right)) or {
+					ip.error('(${@FILE_LINE}) ${err.msg()}')
+					return
+				}
+			}
+			.slash_assign { // /=
+				value = ip.operator(value, .slash, ip.evaluate(expr.right)) or {
+					ip.error('(${@FILE_LINE}) ${err.msg()}')
+					return
+				}
+			}
+			.assign { // =
+				value = ip.evaluate(expr.right)
+			}
+			else {
+				ip.error('(${@FILE_LINE}) unsupported operator "${expr.operator.kind}" for struct field assign expr',
+					pos: expr.pos
+				)
+				return
+			}
+		}
+
+		values[field] = value
+		env.set_val(ident_val.name, StructVal{
+			name:   ident_val.name
+			ident:  ident_val.ident
+			values: values
+		})
+		return
+	}
 	if ident_val is IdentVal {
 		mut env := ip.env.find_env_from_ident(ident_val.name) or {
 			ip.error('(${@FILE_LINE}) can not assign to undeclared variable "${ident_val.name}"',
@@ -657,4 +752,23 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 	}
 
 	return return_val
+}
+
+pub fn (mut ip Interpreter) member_expr(expr ast.MemberExpr) Val {
+	ident_val := ip.evaluate(expr.left)
+	return ident_val.unwrap()
+	// TODO: ??? is this correct?
+	// if ident_val is IdentVal {
+	// 	val := ident_val.value
+	// 	return val
+	// 	// if val is StructVal {
+	// 	// 	return val.field(expr.ident) or {
+	// 	// 		return ip.error_val('(${@FILE_LINE}) ${err.msg()}', pos: expr.pos)
+	// 	// 	}
+	// 	// }
+	// }
+
+	// return ip.error_val('(${@FILE_LINE}) only struct instances have member fields or methods',
+	// 	pos: expr.pos
+	// )
 }
