@@ -22,19 +22,49 @@ pub type VType = int | f64 | bool | string
 
 pub fn (v Val) string() string {
 	return match v {
-		ErrorVal { v.value.msg() }
-		BoolVal { v.value.str() }
-		IntVal { v.value.str() }
-		Float64Val { '${v.value:0.6f}' }
-		StringVal { v.value }
-		IdentVal { v.value.string() }
-		FnVal { '<fn ${v.name}>' }
-		StructDeclVal { '<struct ${v.name}>' }
-		StructVal { v.str() }
-		BreakVal { '<break>' }
-		ContinueVal { '<continue>' }
-		ReturnVal { v.value.string() }
-		VoidVal { '<void>' }
+		ErrorVal {
+			v.value.msg()
+		}
+		BoolVal {
+			v.value.str()
+		}
+		IntVal {
+			v.value.str()
+		}
+		Float64Val {
+			'${v.value:0.6f}'
+		}
+		StringVal {
+			v.value
+		}
+		IdentVal {
+			v.value.string()
+		}
+		FnVal {
+			if receiver := v.value.receiver {
+				'<fn (${receiver.ident}) ${v.name}>'
+			} else {
+				'<fn ${v.name}>'
+			}
+		}
+		StructDeclVal {
+			'<struct ${v.name}>'
+		}
+		StructVal {
+			v.str()
+		}
+		BreakVal {
+			'<break>'
+		}
+		ContinueVal {
+			'<continue>'
+		}
+		ReturnVal {
+			v.value.string()
+		}
+		VoidVal {
+			'<void>'
+		}
 	}
 }
 

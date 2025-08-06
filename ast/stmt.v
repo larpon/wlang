@@ -123,6 +123,7 @@ pub struct FnDeclStmt {
 pub mut:
 	pos      w.Pos
 	ident    string
+	receiver ?Receiver
 	captures []string
 	params   []FnParameter
 	body     ?Stmt
@@ -131,8 +132,9 @@ pub mut:
 
 pub fn (s FnDeclStmt) to_expr() Expr {
 	return FnExpr{
-		pos:      s.pos
-		ident:    s.ident
+		pos:   s.pos
+		ident: s.ident
+		// receiver: s.receiver // NOTE: function expressions can not be struct (receiver) methods
 		captures: s.captures
 		params:   s.params
 		body:     s.body
@@ -154,4 +156,11 @@ pub mut:
 	pos   w.Pos
 	ident string
 	type  Type
+}
+
+pub struct Receiver {
+pub mut:
+	pos   w.Pos
+	name  string
+	ident string
 }

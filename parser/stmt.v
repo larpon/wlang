@@ -2,6 +2,7 @@ module parser
 
 import w
 import w.ast
+import w.token
 
 pub fn (mut p Parser) stmt() ast.Stmt {
 	tok := p.cur()
@@ -320,7 +321,7 @@ pub fn (mut p Parser) fn_decl_stmt() ast.Stmt {
 	return fn_decl_stmt(mut p)
 }
 
-// fn_decl_stmt parses code like `fn <ident>(<parameter,>?) <{block stmt}>`
+// fn_decl_stmt parses code like `fn <(s Type)> <ident>(<parameter,>?) <{block stmt}>`
 pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 	start_pos := p.cur().pos()
 	p.expect(.key_fn) or {
@@ -329,27 +330,61 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 		)
 	}
 
-	// Captured variables
 	mut captures := []string{}
-	if p.match(.lsbr) {
-		for !p.done() {
-			capture_ident := p.cur()
-			p.expect(.ident) or {
-				return p.error_stmt('(${@FILE_LINE}) no identifier found in capture list for function declaration statement ${err.msg()}',
+	mut is_method := false
+	mut receiver_name := token.make(.error, '', start_pos)
+	mut receiver_type := token.make(.error, '', start_pos)
+	// NOTE: done like this to solve parsing anon functions looking like this: `fn (a type) <type> {}`
+	if p.cur().kind == .lpar && p.peek(1).kind == .ident && p.peek(2).kind == .ident
+		&& p.peek(2).lexeme.starts_with_capital() {
+		p.expect(.lpar) or {
+			return p.error_stmt('(${@FILE_LINE}) error parsing receiver name of method declaration statement ${err.msg()}',
+				pos: p.cur().pos()
+			)
+		}
+
+		// receiver for method
+		receiver_name = p.cur()
+		p.expect(.ident) or {
+			return p.error_stmt('(${@FILE_LINE}) error parsing receiver name of method declaration statement ${err.msg()}',
+				pos: p.cur().pos()
+			)
+		}
+		receiver_type = p.cur()
+		p.expect(.ident) or {
+			return p.error_stmt('(${@FILE_LINE}) error parsing receiver type of method declaration statement ${err.msg()}',
+				pos: p.cur().pos()
+			)
+		}
+
+		p.expect(.rpar) or {
+			return p.error_stmt('(${@FILE_LINE}) no ")" found at end of method declaration statement ${err.msg()}',
+				pos: start_pos.extend(p.cur().pos())
+			)
+		}
+		is_method = true
+	} else {
+		// Captured variables
+		if p.match(.lsbr) {
+			for !p.done() {
+				capture_ident := p.cur()
+				p.expect(.ident) or {
+					return p.error_stmt('(${@FILE_LINE}) no identifier found in capture list for function declaration statement ${err.msg()}',
+						pos: p.cur().pos()
+					)
+				}
+				captures << capture_ident.lexeme
+				// TODO: limit amount of arguments!?
+				if p.match(.comma) {
+					continue
+				}
+				break
+			}
+			p.expect(.rsbr) or {
+				return p.error_stmt('(${@FILE_LINE}) no "]" found at end of capture list for function declaration statement ${err.msg()}',
 					pos: p.cur().pos()
 				)
 			}
-			captures << capture_ident.lexeme
-			// TODO: limit amount of arguments!?
-			if p.match(.comma) {
-				continue
-			}
-			break
-		}
-		p.expect(.rsbr) or {
-			return p.error_stmt('(${@FILE_LINE}) no "]" found at end of capture list for function declaration statement ${err.msg()}',
-				pos: p.cur().pos()
-			)
 		}
 	}
 
@@ -364,8 +399,8 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 			pos: p.cur().pos()
 		)
 	}
-
 	mut parameters := []ast.FnParameter{}
+
 	for !p.done() && p.cur().kind != .rpar {
 		param_ident := p.cur()
 		p.expect(.ident) or {
@@ -403,9 +438,17 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 	mut body := ?ast.Stmt(none)
 	body = p.block_stmt()
 
+	mut receiver := ?ast.Receiver(none)
+	if is_method {
+		receiver = ast.Receiver{
+			name:  receiver_name.lexeme
+			ident: receiver_type.lexeme
+		}
+	}
 	return ast.FnDeclStmt{
 		pos:      start_pos
 		ident:    ident
+		receiver: receiver
 		captures: captures
 		params:   parameters
 		body:     body
@@ -436,7 +479,8 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 	// Empty body
 	if p.match(.rcbr) {
 		return ast.StructDeclStmt{
-			pos: start_pos
+			pos:   start_pos
+			ident: ident
 		}
 	}
 	mut fields := []ast.StructField{}

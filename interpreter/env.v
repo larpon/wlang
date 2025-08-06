@@ -38,6 +38,7 @@ pub fn new_env(parent &Env) &Env {
 }
 
 pub fn (mut e Env) set_val(ident string, val Val, meta ?ValMeta) {
+	assert ident != ''
 	$if debug_env ? {
 		eprintln('> env ${ptr_str(e)} setting "${ident}" = ${typeof(val).name}(${val.string()})')
 	}

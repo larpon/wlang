@@ -160,7 +160,7 @@ pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Val {
 			if expr.left is ast.MemberExpr {
 				ident_val := ip.evaluate(expr.left)
 				if ident_val is StructVal {
-					mut env := ip.env.find_env_from_ident(ident_val.name) or {
+					ip.env.find_env_from_ident(ident_val.name) or {
 						return ip.error_val('(${@FILE_LINE}) can not assign to undeclared struct variable "${ident_val.name}"',
 							pos: expr.pos
 						)
@@ -705,6 +705,8 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 					pos: pos
 				)
 			}
+
+			// dump(fn_decl_stmt)
 
 			// Open a new environment, bring in argmuents and execute the function body
 			ip.push_env()

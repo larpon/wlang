@@ -179,6 +179,7 @@ pub fn (e FnExpr) to_stmt() Stmt {
 	return FnDeclStmt{
 		pos:      e.pos
 		ident:    e.ident
+		receiver: none // NOTE: function expressions can not be struct (receiver) methods
 		captures: e.captures
 		params:   e.params
 		body:     e.body
