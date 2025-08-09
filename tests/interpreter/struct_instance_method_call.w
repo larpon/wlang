@@ -9,6 +9,7 @@ fn (s Struct) add_to_f1(i int) {
 }
 
 ins := Struct{}
+assert ins.f1 == 0
 ins.add_to_f1(1)
 assert ins.f1 == 1
 ins.add_to_f1(41)
