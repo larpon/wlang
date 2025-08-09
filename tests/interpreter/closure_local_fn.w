@@ -1,4 +1,4 @@
-fn make_counter() { // TODO: fn() int {
+fn make_counter() fn() int {
   i := 0
   fn [i] count() int {
     i = i + 1

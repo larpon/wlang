@@ -28,7 +28,7 @@ pub fn (mut p Parser) fn_type(bp BindingPower) !ast.FnType {
 	}
 
 	mut return_type := ast.Type(ast.Type.primitive(.void))
-	if p.cur().kind == .ident {
+	if p.cur().kind in [.ident, .key_fn] {
 		return_type = p.any_type(.default)
 	}
 

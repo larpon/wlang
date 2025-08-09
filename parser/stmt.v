@@ -431,7 +431,7 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 	}
 
 	mut return_type := ast.Type(ast.Type.primitive(.void))
-	if p.cur().kind == .ident {
+	if p.cur().kind in [.ident, .key_fn] {
 		return_type = p.any_type(.default)
 	}
 	// NOTE: for now there's always a function body
