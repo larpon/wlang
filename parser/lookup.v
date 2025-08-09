@@ -121,5 +121,5 @@ fn (mut p Parser) register_type_lookups() {
 	// Null Denotation (NUD/nud) - "nothing on the left side"
 	// Left Denotation (LED/led) - "something on the left side"
 
-	p.register_type_nud(.ident, symbol_type)
+	// p.register_type_nud(.ident, symbol_type)
 }

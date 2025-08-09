@@ -513,10 +513,10 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 		)
 	}
 
-	ident := if p.match(.ident) {
-		p.peek(-1).lexeme
-	} else {
-		'<anon struct>'
+	mut ident := '<anon struct>'
+	if p.match(.ident) {
+		ident = p.peek(-1).lexeme
+		p.register_user_type(ident, .struct)
 	}
 
 	p.expect(.lcbr) or {

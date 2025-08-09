@@ -54,9 +54,12 @@ pub fn (mut p Parser) any_type(bp BindingPower) ast.Type {
 		)
 	}
 	type := w.Type.from(primitive_type.lexeme) or {
-		return p.error_type('(${@FILE_LINE}) primitive type conversion failed: ${err.msg()}',
-			pos: pos
-		)
+		// NOTE: user types
+		return p.user_types[primitive_type.lexeme] or {
+			return p.error_type('(${@FILE_LINE}) primitive type conversion failed: ${err.msg()}',
+				pos: pos
+			)
+		}
 	}
 
 	return ast.PrimitiveType{
@@ -90,8 +93,12 @@ pub fn any_type(mut p Parser, bp BindingPower) ast.Type {
 	return left
 }
 
-pub fn symbol_type(mut p Parser) ast.Type {
-	return ast.PrimitiveType{}
+// pub fn symbol_type(mut p Parser) ast.Type {
+// 	return ast.PrimitiveType{}
+// }
+
+pub fn (mut p Parser) register_user_type(ident string, w_type w.Type) {
+	p.user_types[ident] = ast.Type.primitive(w_type)
 }
 
 pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
@@ -119,7 +126,7 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 			if expr.value.starts_with_capital() {
 				ast.Type.primitive(.struct)
 			} else {
-				ast.Type.primitive(.unknown) // TODO: lookup table?
+				p.user_types[expr.value] or { return ast.Type.primitive(.unknown) } // TODO: faster and better solution!?
 			}
 		}
 		ast.BinaryExpr {

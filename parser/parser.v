@@ -25,9 +25,10 @@ pub struct Parser {
 pub:
 	config Config
 mut:
-	index  int = -1
-	tokens []token.Token
-	ignore []token.Kind = [.whitespace, .nl, .comment, .semi_colon]
+	index      int = -1
+	tokens     []token.Token
+	user_types map[string]ast.Type
+	ignore     []token.Kind = [.whitespace, .nl, .comment, .semi_colon]
 	// Lookups
 	bp_lu   map[token.Kind]BindingPower
 	nud_lu  map[token.Kind]NudFunc
