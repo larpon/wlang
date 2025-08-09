@@ -335,6 +335,9 @@ pub fn (mut ip Interpreter) decl_stmt(stmt ast.DeclStmt) {
 		}
 	}
 	value := ip.evaluate(stmt.value)
+	if value is ErrorVal {
+		return
+	}
 	ip.env.set_val(ident, value.unwrap(), is_const: stmt.is_const)
 }
 
@@ -733,11 +736,11 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 		if body := fn_decl_stmt.body {
 			return_val = ip.block_stmt(body as ast.BlockStmt, ip.env) or { VoidVal{} }
 			// TODO: should be a checker error, also does not work - fix parsing of function declarations with "fn() int" as return type...
-			// if fn_decl_stmt.type.w() != return_val.unwrap().w() {
-			// 	return ip.error_val('(${@FILE_LINE}) unexpected return type "${return_val.unwrap().w()}" expected "${fn_decl_stmt.type.w()}"',
-			// 		pos: pos
-			// 	)
-			// }
+			if fn_decl_stmt.type.w() != return_val.unwrap().w() {
+				return ip.error_val('(${@FILE_LINE}) unexpected return type "${return_val.unwrap().w()}" expected "${fn_decl_stmt.type.w()}"',
+					pos: pos
+				)
+			}
 		}
 		ip.pop_env()
 	} else if mut mut_val is StructVal {
@@ -783,11 +786,11 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 			return_val = ip.block_stmt(body as ast.BlockStmt, ip.env) or { VoidVal{} }
 			// dump(fn_val)
 			// TODO: should be a checker error, also does not work - fix parsing of function declarations with "fn() int" as return type...
-			// if fn_decl_stmt.type.w() != return_val.unwrap().w() {
-			// 	return ip.error_val('(${@FILE_LINE}) unexpected return "${return_val.unwrap().w()}" expected "${fn_decl_stmt.type.w()}"',
-			// 		pos: fn_decl_stmt.pos // TODO: add method on FnDeclStmt to extend to some anchor point?: .extend(fn_decl_stmt.body.pos)
-			// 	)
-			// }
+			if fn_decl_stmt.type.w() != return_val.unwrap().w() {
+				return ip.error_val('(${@FILE_LINE}) unexpected return "${return_val.unwrap().w()}" expected "${fn_decl_stmt.type.w()}"',
+					pos: fn_decl_stmt.pos // TODO: add method on FnDeclStmt to extend to some anchor point?: .extend(fn_decl_stmt.body.pos)
+				)
+			}
 		}
 
 		ip.pop_env()

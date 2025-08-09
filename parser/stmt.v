@@ -430,6 +430,7 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 		)
 	}
 
+	return_pos := p.cur().pos()
 	mut return_type := ast.Type(ast.Type.primitive(.void))
 	if p.cur().kind in [.ident, .key_fn] {
 		return_type = p.any_type(.default)
@@ -443,6 +444,50 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 		receiver = ast.Receiver{
 			name:  receiver_name.lexeme
 			ident: receiver_type.lexeme
+		}
+	}
+
+	// TODO: should be checker errors
+	w_return_type := return_type.w()
+	if unwrapped_body := body {
+		body_block := unwrapped_body as ast.BlockStmt
+		if body_block.body.len > 0 {
+			last_stmt := body_block.body.last()
+			if last_stmt is ast.ReturnStmt {
+				// dump(last_stmt)
+				if last_stmt_expr := last_stmt.expr {
+					// TODO: missing functionality for looking up the type of identifiers...
+					// dump(p.type_from_expr(last_stmt_expr))
+					// w_return_expr_type := p.type_from_expr(last_stmt_expr).w()
+					// if w_return_type != w_return_expr_type {
+					// 	return p.error_stmt('(${@FILE_LINE}) function "${ident}" should return "${w_return_type}", not "${w_return_expr_type}"',
+					// 		pos:     last_stmt.pos
+					// 		details: w.Details{
+					// 			text: 'Function "${ident}" has a return type of ${w_return_type}'
+					// 		}
+					// 	)
+					// }
+				} else {
+					if w_return_type != .void {
+						return p.error_stmt('(${@FILE_LINE}) function "${ident}" should not return anything',
+							pos: last_stmt.pos
+						)
+					}
+				}
+			} else {
+				if w_return_type != .void {
+					return p.error_stmt('(${@FILE_LINE}) function "${ident}" should return "${w_return_type}"',
+						pos: last_stmt.pos
+					)
+				}
+			}
+		} else {
+			// No return statement but return type
+			if w_return_type != .void {
+				return p.error_stmt('(${@FILE_LINE}) function "${ident}" does not have a body so it can not return "${w_return_type}"',
+					pos: return_pos
+				)
+			}
 		}
 	}
 	return ast.FnDeclStmt{

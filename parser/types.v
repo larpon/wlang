@@ -95,6 +95,7 @@ pub fn symbol_type(mut p Parser) ast.Type {
 }
 
 pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
+	// dump(expr)
 	return match expr {
 		ast.ErrorExpr {
 			ast.ErrorType{

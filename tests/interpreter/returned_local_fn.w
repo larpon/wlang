@@ -1,4 +1,4 @@
-fn l() {
+fn l() fn() string {
   fn local() string {
     return 'local'
   }
