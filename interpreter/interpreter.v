@@ -619,6 +619,13 @@ pub fn (mut ip Interpreter) fn_decl_stmt(stmt ast.FnDeclStmt) {
 	ip.fn_expr_transfer_captures(stmt.to_expr() as ast.FnExpr) or {
 		ip.error_val('(${@FILE_LINE}) ${err.msg()}', pos: stmt.pos)
 	}
+	if receiver := stmt.receiver {
+		ip.env.set_val(receiver.ident + '.' + stmt.ident, FnVal{
+			name:  stmt.ident
+			value: stmt
+		})
+		return
+	}
 	ip.env.set_val(stmt.ident, FnVal{
 		name:  stmt.ident
 		value: stmt
@@ -683,12 +690,12 @@ pub fn (mut ip Interpreter) ast_type_struct_init_value(type ast.Type) Val {
 
 pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 	pos := expr.pos
-	val := ip.evaluate(expr.callee).unwrap()
 	// dump(expr)
+	val := ip.evaluate(expr.callee).unwrap()
 	mut return_val := Val(VoidVal{})
-	mut fn_val := val // .value
-	if mut fn_val is FnVal {
-		fn_decl_stmt := fn_val.value
+	mut mut_val := val // .value
+	if mut mut_val is FnVal {
+		fn_decl_stmt := mut_val.value
 		if expr.args.len != fn_decl_stmt.params.len {
 			return ip.error_val('(${@FILE_LINE}) expected ${expr.args.len} args but there was passed ${fn_decl_stmt.params.len} instead',
 				pos: pos
@@ -725,11 +732,67 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 			return_val = ip.block_stmt(body as ast.BlockStmt, ip.env) or { VoidVal{} }
 		}
 		ip.pop_env()
-	} else {
-		if fn_val is ErrorVal {
-			return fn_val
+	} else if mut mut_val is StructVal {
+		// Open a new environment, bring in the struct receiver name and execute the function body
+		ip.push_env()
+		member_expr := expr.callee as ast.MemberExpr
+		method_name := member_expr.ident
+		struct_method_name := mut_val.ident + '.' + method_name
+
+		lookup_val := ip.env.lookup_val(struct_method_name) or {
+			return ip.error_val('(${@FILE_LINE}) could not look up method "${struct_method_name}": ${err.msg()}',
+				pos: pos
+			)
 		}
-		return ip.error_val('(${@FILE_LINE}) expected type FnVal as value of ident.value, found "${typeof(fn_val).name}" (${fn_val.string()}) instead',
+		fn_val := lookup_val as FnVal
+
+		struct_instance := ip.env.lookup_val(mut_val.name) or {
+			return ip.error_val('(${@FILE_LINE}) could not look up struct instance "${mut_val.name}": ${err.msg()}',
+				pos: pos
+			)
+		}
+		fn_decl_stmt := fn_val.value
+		if expr.args.len != fn_decl_stmt.params.len {
+			return ip.error_val('(${@FILE_LINE}) expected ${expr.args.len} args but there was passed ${fn_decl_stmt.params.len} instead',
+				pos: pos
+			)
+		}
+		if receiver := fn_decl_stmt.receiver {
+			ip.env.set_val(receiver.name, struct_instance)
+		}
+		// dump(fn_val)
+		// dump(struct_instance)
+
+		for i, arg in expr.args {
+			param := fn_decl_stmt.params[i]
+
+			// Handle anon function
+			// if arg is ast.FnExpr {
+			// 	fn_expr := arg
+			// 	ip.fn_expr_transfer_captures(fn_expr) or {
+			// 		ip.error_val('(${@FILE_LINE}) ${err.msg()}', pos: fn_expr.pos)
+			// 	}
+			// 	ip.env.set_val(param.ident, FnVal{
+			// 		name:  param.ident
+			// 		value: fn_expr.to_stmt() as ast.FnDeclStmt
+			// 	})
+			// 	continue
+			// }
+
+			arg_val := ip.evaluate(arg).unwrap()
+
+			ip.env.set_val(param.ident, arg_val)
+		}
+		if body := fn_decl_stmt.body {
+			return_val = ip.block_stmt(body as ast.BlockStmt, ip.env) or { VoidVal{} }
+		}
+
+		ip.pop_env()
+	} else {
+		if mut_val is ErrorVal {
+			return mut_val
+		}
+		return ip.error_val('(${@FILE_LINE}) expected type FnVal as value of ident.value, found "${typeof(mut_val).name}" (${mut_val.string()}) instead',
 			pos: pos
 		)
 	}
