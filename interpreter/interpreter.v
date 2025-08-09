@@ -694,6 +694,8 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 	val := ip.evaluate(expr.callee).unwrap()
 	mut return_val := Val(VoidVal{})
 	mut mut_val := val // .value
+
+	// TODO: extract out to own function that supports methods also?
 	if mut mut_val is FnVal {
 		fn_decl_stmt := mut_val.value
 		if expr.args.len != fn_decl_stmt.params.len {
@@ -730,6 +732,12 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 		}
 		if body := fn_decl_stmt.body {
 			return_val = ip.block_stmt(body as ast.BlockStmt, ip.env) or { VoidVal{} }
+			// TODO: should be a checker error, also does not work - fix parsing of function declarations with "fn() int" as return type...
+			// if fn_decl_stmt.type.w() != return_val.unwrap().w() {
+			// 	return ip.error_val('(${@FILE_LINE}) unexpected return type "${return_val.unwrap().w()}" expected "${fn_decl_stmt.type.w()}"',
+			// 		pos: pos
+			// 	)
+			// }
 		}
 		ip.pop_env()
 	} else if mut mut_val is StructVal {
@@ -739,18 +747,18 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 		method_name := member_expr.ident
 		struct_method_name := mut_val.ident + '.' + method_name
 
+		struct_instance := ip.env.lookup_val(mut_val.name) or {
+			return ip.error_val('(${@FILE_LINE}) could not look up struct instance "${mut_val.name}": ${err.msg()}',
+				pos: pos
+			)
+		}
+
 		lookup_val := ip.env.lookup_val(struct_method_name) or {
 			return ip.error_val('(${@FILE_LINE}) could not look up method "${struct_method_name}": ${err.msg()}',
 				pos: pos
 			)
 		}
 		fn_val := lookup_val as FnVal
-
-		struct_instance := ip.env.lookup_val(mut_val.name) or {
-			return ip.error_val('(${@FILE_LINE}) could not look up struct instance "${mut_val.name}": ${err.msg()}',
-				pos: pos
-			)
-		}
 		fn_decl_stmt := fn_val.value
 		if expr.args.len != fn_decl_stmt.params.len {
 			return ip.error_val('(${@FILE_LINE}) expected ${expr.args.len} args but there was passed ${fn_decl_stmt.params.len} instead',
@@ -760,24 +768,12 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 		if receiver := fn_decl_stmt.receiver {
 			ip.env.set_val(receiver.name, struct_instance)
 		}
+
 		// dump(fn_val)
 		// dump(struct_instance)
 
 		for i, arg in expr.args {
 			param := fn_decl_stmt.params[i]
-
-			// Handle anon function
-			// if arg is ast.FnExpr {
-			// 	fn_expr := arg
-			// 	ip.fn_expr_transfer_captures(fn_expr) or {
-			// 		ip.error_val('(${@FILE_LINE}) ${err.msg()}', pos: fn_expr.pos)
-			// 	}
-			// 	ip.env.set_val(param.ident, FnVal{
-			// 		name:  param.ident
-			// 		value: fn_expr.to_stmt() as ast.FnDeclStmt
-			// 	})
-			// 	continue
-			// }
 
 			arg_val := ip.evaluate(arg).unwrap()
 
@@ -785,6 +781,13 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 		}
 		if body := fn_decl_stmt.body {
 			return_val = ip.block_stmt(body as ast.BlockStmt, ip.env) or { VoidVal{} }
+			// dump(fn_val)
+			// TODO: should be a checker error, also does not work - fix parsing of function declarations with "fn() int" as return type...
+			// if fn_decl_stmt.type.w() != return_val.unwrap().w() {
+			// 	return ip.error_val('(${@FILE_LINE}) unexpected return "${return_val.unwrap().w()}" expected "${fn_decl_stmt.type.w()}"',
+			// 		pos: fn_decl_stmt.pos // TODO: add method on FnDeclStmt to extend to some anchor point?: .extend(fn_decl_stmt.body.pos)
+			// 	)
+			// }
 		}
 
 		ip.pop_env()

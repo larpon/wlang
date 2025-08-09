@@ -68,6 +68,75 @@ pub fn (v Val) string() string {
 	}
 }
 
+pub fn (v Val) w() w.Type {
+	/*
+	unknown
+	void
+	voidptr
+	i8
+	i16
+	i32
+	int
+	i64
+	isize
+	u8
+	u16
+	u32
+	u64
+	usize
+	f32
+	f64
+	char
+	rune
+	bool
+	// none
+	string
+	// array_dynamic
+	array_fixed
+	// map
+	// chan
+	// any
+	struct
+	// generic_inst
+	// multi_return
+	sum_type
+	alias
+	enum
+	function
+	// interface
+	// float_literal
+	// int_literal
+	// aggregate
+	// thread
+	*/
+	return match v {
+		ErrorVal, IdentVal, StructDeclVal, BreakVal, ContinueVal, ReturnVal {
+			.unknown
+		}
+		BoolVal {
+			.bool
+		}
+		IntVal {
+			.int
+		}
+		Float64Val {
+			.f64
+		}
+		StringVal {
+			.string
+		}
+		FnVal {
+			.function
+		}
+		StructVal {
+			.struct
+		}
+		VoidVal {
+			.void
+		}
+	}
+}
+
 pub fn (mut ip Interpreter) operator(vl Val, kind token.Kind, vr Val) !Val {
 	return vl.operator(kind, vr)
 }
