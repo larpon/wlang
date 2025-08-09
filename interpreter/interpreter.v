@@ -683,72 +683,53 @@ pub fn (mut ip Interpreter) ast_type_struct_init_value(type ast.Type) Val {
 
 pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 	pos := expr.pos
-	ident_val := ip.evaluate(expr.callee)
+	val := ip.evaluate(expr.callee).unwrap()
 	// dump(expr)
 	mut return_val := Val(VoidVal{})
-	if ident_val is IdentVal {
-		mut fn_val := ident_val.value
-		if mut fn_val is ReturnVal {
-			x_ident_val := fn_val.value
-			if x_ident_val is IdentVal {
-				fn_val = x_ident_val.value
-			} else {
-				return ip.error_val('(${@FILE_LINE}) expected type FnVal as value of x_ident.value, found "${typeof(x_ident_val).name}" instead',
-					pos: pos
-				)
-			}
-		}
-		if mut fn_val is FnVal {
-			fn_decl_stmt := fn_val.value
-			if expr.args.len != fn_decl_stmt.params.len {
-				return ip.error_val('(${@FILE_LINE}) expected ${expr.args.len} args but there was passed ${fn_decl_stmt.params.len} instead',
-					pos: pos
-				)
-			}
-
-			// dump(fn_decl_stmt)
-
-			// Open a new environment, bring in argmuents and execute the function body
-			ip.push_env()
-
-			for i, arg in expr.args {
-				param := fn_decl_stmt.params[i]
-
-				// Handle anon function
-				if arg is ast.FnExpr {
-					fn_expr := arg
-					ip.fn_expr_transfer_captures(fn_expr) or {
-						ip.error_val('(${@FILE_LINE}) ${err.msg()}', pos: fn_expr.pos)
-					}
-					ip.env.set_val(param.ident, FnVal{
-						name:  param.ident
-						value: fn_expr.to_stmt() as ast.FnDeclStmt
-					})
-					continue
-				}
-
-				val := ip.evaluate(arg) // TODO: UHM?? This evaluates to 0 in iteration i = 2 ...
-				arg_val := val.unwrap()
-
-				ip.env.set_val(param.ident, arg_val)
-			}
-			if body := fn_decl_stmt.body {
-				return_val = ip.block_stmt(body as ast.BlockStmt, ip.env) or { VoidVal{} }
-			}
-			ip.pop_env()
-		} else {
-			if fn_val is ErrorVal {
-				return fn_val
-			}
-			return ip.error_val('(${@FILE_LINE}) expected type FnVal as value of ident.value, found "${typeof(fn_val).name}" instead',
+	mut fn_val := val // .value
+	if mut fn_val is FnVal {
+		fn_decl_stmt := fn_val.value
+		if expr.args.len != fn_decl_stmt.params.len {
+			return ip.error_val('(${@FILE_LINE}) expected ${expr.args.len} args but there was passed ${fn_decl_stmt.params.len} instead',
 				pos: pos
 			)
 		}
-	} else {
-		if ident_val is ErrorVal {
-			return ident_val
+
+		// dump(fn_decl_stmt)
+
+		// Open a new environment, bring in argmuents and execute the function body
+		ip.push_env()
+
+		for i, arg in expr.args {
+			param := fn_decl_stmt.params[i]
+
+			// Handle anon function
+			if arg is ast.FnExpr {
+				fn_expr := arg
+				ip.fn_expr_transfer_captures(fn_expr) or {
+					ip.error_val('(${@FILE_LINE}) ${err.msg()}', pos: fn_expr.pos)
+				}
+				ip.env.set_val(param.ident, FnVal{
+					name:  param.ident
+					value: fn_expr.to_stmt() as ast.FnDeclStmt
+				})
+				continue
+			}
+
+			arg_val := ip.evaluate(arg).unwrap() // TODO: UHM?? This evaluates to 0 in iteration i = 2 ...
+			// arg_val := val.unwrap()
+
+			ip.env.set_val(param.ident, arg_val)
 		}
-		return ip.error_val('(${@FILE_LINE}) expected type IdentVal of callee found "${typeof(ident_val).name}" instead',
+		if body := fn_decl_stmt.body {
+			return_val = ip.block_stmt(body as ast.BlockStmt, ip.env) or { VoidVal{} }
+		}
+		ip.pop_env()
+	} else {
+		if fn_val is ErrorVal {
+			return fn_val
+		}
+		return ip.error_val('(${@FILE_LINE}) expected type FnVal as value of ident.value, found "${typeof(fn_val).name}" (${fn_val.string()}) instead',
 			pos: pos
 		)
 	}
