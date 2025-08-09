@@ -808,18 +808,4 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 pub fn (mut ip Interpreter) member_expr(expr ast.MemberExpr) Val {
 	ident_val := ip.evaluate(expr.left)
 	return ident_val.unwrap()
-	// TODO: ??? is this correct?
-	// if ident_val is IdentVal {
-	// 	val := ident_val.value
-	// 	return val
-	// 	// if val is StructVal {
-	// 	// 	return val.field(expr.ident) or {
-	// 	// 		return ip.error_val('(${@FILE_LINE}) ${err.msg()}', pos: expr.pos)
-	// 	// 	}
-	// 	// }
-	// }
-
-	// return ip.error_val('(${@FILE_LINE}) only struct instances have member fields or methods',
-	// 	pos: expr.pos
-	// )
 }
