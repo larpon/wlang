@@ -9,5 +9,5 @@ fn (s Struct) add(i int) Struct {
   return s
 }
 
-ins := Struct{}.add(1).add(41) // error: 
+ins := Struct{}.add(1).add(41) // error: TODO: needs work for better error/handling message
 println(ins)
