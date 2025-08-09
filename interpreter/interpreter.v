@@ -298,12 +298,58 @@ pub fn (mut ip Interpreter) decl_stmt(stmt ast.DeclStmt) {
 	if stmt.value is ast.FnExpr {
 		fn_expr := stmt.value
 		ip.fn_expr_transfer_captures(fn_expr) or {
-			ip.error_val('(${@FILE_LINE}) ${err.msg()}', pos: fn_expr.pos)
+			ip.error('(${@FILE_LINE}) ${err.msg()}', pos: fn_expr.pos)
 		}
 		ip.env.set_val(ident, FnVal{
 			name:  ident
 			value: fn_expr.to_stmt() as ast.FnDeclStmt
-		})
+		},
+			is_const: stmt.is_const
+		)
+		return
+	}
+	if stmt.value is ast.MemberExpr {
+		member_expr := stmt.value
+		method_name := member_expr.ident
+
+		left_val := ip.evaluate(member_expr.left).unwrap()
+
+		if left_val is StructVal {
+			dump(member_expr)
+			dump(method_name)
+			dump(left_val)
+			dump(left_val.name)
+
+			struct_method_name := left_val.ident + '.' + method_name
+			pos := stmt.pos
+			lookup_val := ip.env.lookup_val(struct_method_name) or {
+				if field_val := left_val.values[method_name] {
+					ip.env.set_val(ident, field_val, is_const: stmt.is_const)
+					return
+				}
+				ip.error('(${@FILE_LINE}) could not look up method "${struct_method_name}": ${err.msg()}',
+					pos: pos
+				)
+				return
+			}
+			fn_val := lookup_val as FnVal
+			// dump(fn_val)
+
+			fn_decl_stmt := fn_val.value
+			// TODO: this is a not nice hack to get `f := s.method; f()` working...
+			// mut captures := []string{} // TODO: captures should hold values instead of above?? or be env pointers?
+			mut env := new_env(unsafe { nil })
+			if receiver := fn_decl_stmt.receiver {
+				env.set_val(receiver.name, left_val)
+			}
+			ip.env.set_val(ident, FnVal{
+				...fn_val
+				env: env
+			},
+				is_const: stmt.is_const
+			)
+			return
+		}
 		return
 	}
 	if stmt.type is ast.PrimitiveType {
@@ -326,7 +372,9 @@ pub fn (mut ip Interpreter) decl_stmt(stmt ast.DeclStmt) {
 					name:   ident
 					ident:  struct_decl_stmt.ident
 					values: struct_field_values
-				})
+				},
+					is_const: stmt.is_const
+				)
 				return
 			}
 			ip.error_val('(${@FILE_LINE}) expected StructDeclVal at this point',
@@ -711,6 +759,14 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 
 		// Open a new environment, bring in argmuents and execute the function body
 		ip.push_env()
+
+		// TODO: this is a not nice hack to get `f := s.method; f()` working...
+		if mut_val.env != unsafe { nil } {
+			for k, v in mut_val.env.vals {
+				ip.env.vals[k] = v
+			}
+			unsafe { free(mut_val.env) }
+		}
 
 		for i, arg in expr.args {
 			param := fn_decl_stmt.params[i]

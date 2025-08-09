@@ -401,6 +401,7 @@ pub:
 pub struct FnVal {
 pub:
 	name  string
+	env   &Env = unsafe { nil }
 	value ast.FnDeclStmt
 }
 
