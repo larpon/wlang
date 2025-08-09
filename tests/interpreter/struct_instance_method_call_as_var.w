@@ -9,20 +9,30 @@ fn (s Struct) add_to_f1(i int) {
 }
 
 ins := Struct{}
-f1_m := ins.add_to_f1
+add_to_f1_method := ins.add_to_f1
 assert ins.f1 == 0
-f1_m(1)
+add_to_f1_method(1)
 s := 5 // NOTE: tests that no redeclare is not happening with the `s` receiver in `add_to_f1` scope
 assert ins.f1 == 1
 f1 := ins.f1
-f1_m(41)
+add_to_f1_method(41)
 assert ins.f1 == 42
-f1_2_m := ins.add_to_f1
+add_to_f1_method_2 := ins.add_to_f1
 s = 6 // NOTE: tests that no redeclare is not happening with the `s` receiver in `add_to_f1` scope
-f1_2_m(-2)
+add_to_f1_method_2(-2)
 assert ins.f1 == 40
 assert f1 == 1
-f1_2_m(4)
+add_to_f1_method_2(4)
 assert ins.f1 == 44
+
 assert f1 == 1
+
+add_to_f1_method = add_to_f1_method_2
+add_to_f1_method(1)
+assert ins.f1 == 45
+
+ins.f1 = -40
+add_to_f1_method(82)
+assert ins.f1 == 42
+
 println(ins)
