@@ -728,8 +728,7 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 				continue
 			}
 
-			arg_val := ip.evaluate(arg).unwrap() // TODO: UHM?? This evaluates to 0 in iteration i = 2 ...
-			// arg_val := val.unwrap()
+			arg_val := ip.evaluate(arg).unwrap()
 
 			ip.env.set_val(param.ident, arg_val)
 		}
