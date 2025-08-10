@@ -315,10 +315,10 @@ pub fn (mut ip Interpreter) decl_stmt(stmt ast.DeclStmt) {
 		left_val := ip.evaluate(member_expr.left).unwrap()
 
 		if left_val is StructVal {
-			dump(member_expr)
-			dump(method_name)
-			dump(left_val)
-			dump(left_val.name)
+			// dump(member_expr)
+			// dump(method_name)
+			// dump(left_val)
+			// dump(left_val.name)
 
 			struct_method_name := left_val.ident + '.' + method_name
 			pos := stmt.pos
@@ -757,7 +757,7 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 
 		// dump(fn_decl_stmt)
 
-		// Open a new environment, bring in argmuents and execute the function body
+		// Open a new environment, bring in arguments to function's scope and execute the function body
 		ip.push_env()
 
 		// TODO: this is a not nice hack to get `f := s.method; f()` working...
