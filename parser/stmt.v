@@ -458,7 +458,8 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 		last_stmt := body_block.body.last()
 		if last_stmt is ast.ReturnStmt {
 			// dump(last_stmt)
-			if last_stmt_expr := last_stmt.expr {
+			if _ := last_stmt.expr {
+				// if last_stmt_expr := last_stmt.expr {
 				// TODO: missing functionality for looking up the type of identifiers...
 				// dump(p.type_from_expr(last_stmt_expr))
 				// w_return_expr_type := p.type_from_expr(last_stmt_expr).w()
