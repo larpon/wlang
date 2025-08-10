@@ -6,7 +6,7 @@ import os
 fn run(file string) ! {
 	source_code := os.read_file(file)!
 	mut s := scanner.make(source: source_code, file: file)
-	eprintln('scanning "${file}"...')
+	// eprintln('scanning "${file}"...')
 	tokens := s.scan_all()
 	if s.errors.len > 0 {
 		mut errors := ''
@@ -21,7 +21,7 @@ fn run(file string) ! {
 		file:   file
 	)
 	p.init()
-	eprintln('parsing "${file}"...')
+	// eprintln('parsing "${file}"...')
 	stmt := p.parse()!
 	if p.errors.len > 0 {
 		mut errors := ''
@@ -31,7 +31,7 @@ fn run(file string) ! {
 		return error(errors.trim('\n'))
 	}
 	mut ip := interpreter.make(file: file)
-	eprintln('interpreting "${file}"...')
+	// eprintln('interpreting "${file}"...')
 	ip.execute(stmt)
 	if ip.errors.len > 0 {
 		mut errors := ''
@@ -47,10 +47,14 @@ fn test_interpreter() {
 	files := os.walk_ext(tests_root_path, '.w')
 	for file in files {
 		if os.file_name(file).starts_with('error_') {
-			eprintln('Skipping "${file}"...')
+			// eprintln('[SKIP] "${file}"...')
 			continue
 		}
-		run(file)!
+		run(file) or {
+			eprintln('[ERROR] ${file}:\n${err.msg()}')
+			panic('[ERROR] The above test failed')
+		}
+		eprintln('[OK] ${file}')
 	}
 	assert true
 }
@@ -60,13 +64,14 @@ fn test_interpreter_errors() {
 	files := os.walk_ext(tests_root_path, '.w')
 	for file in files {
 		if !os.file_name(file).starts_with('error_') {
-			eprintln('Skipping "${file}"...')
+			// eprintln('[SKIP] "${file}"...')
 			continue
 		}
 		run(file) or {
-			eprintln('Correctly errored "${err.msg()}"')
+			eprintln('[OK] Correctly errored "${err.msg()}"')
 			continue
 		}
-		assert false, '"${file}" did not fail'
+		eprintln('[ERROR] ${file}')
+		panic('[ERROR] The above test failed')
 	}
 }
