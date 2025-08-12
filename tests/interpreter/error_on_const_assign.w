@@ -1,4 +1,4 @@
-const a := "global"
+a :: "global"
 {
   fn show_a() string {
     return a

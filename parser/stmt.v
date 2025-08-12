@@ -8,16 +8,13 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 	tok := p.cur()
 
 	match tok.kind {
-		.key_const {
-			return p.decl_stmt()
-		}
 		.key_assert {
 			return p.assert_stmt()
 		}
 		.ident {
 			peek_kind := p.peek(1).kind
 			// dump(peek_kind)
-			if peek_kind == .decl_assign {
+			if peek_kind in [.decl_assign, .colon_colon] {
 				return p.decl_stmt()
 			} else if tok.lexeme in w.print_identifiers {
 				return p.print_stmt()
@@ -88,9 +85,8 @@ pub fn (mut p Parser) block_stmt() ast.Stmt {
 	return p.error_stmt('(${@FILE_LINE}) could not find end of block statement', pos: start_pos)
 }
 
-// decl_stmt parses `const x = ` or `x := `
+// decl_stmt parses `x :: ` or `x := `
 pub fn (mut p Parser) decl_stmt() ast.Stmt {
-	is_const := p.match(.key_const)
 	ident := p.cur()
 	p.expect(.ident) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse declaration statement ${err.msg()}',
@@ -98,11 +94,12 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 		)
 	}
 	tok_assign := p.cur()
-	p.expect_any(.assign, .decl_assign) or {
+	p.expect_any(.assign, .decl_assign, .colon_colon) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse declaration statement ${err.msg()}',
 			pos: tok_assign.pos()
 		)
 	}
+	is_const := tok_assign.kind == .colon_colon
 
 	value := p.any_expr(.default)
 

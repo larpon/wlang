@@ -3,7 +3,7 @@ module main
 
 import os
 
-const multiline_string = '1
+multiline_string :: '1
 2
 3
 4'

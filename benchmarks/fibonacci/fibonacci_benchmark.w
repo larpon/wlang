@@ -1,4 +1,4 @@
-const iterations = 32
+iterations :: 32
 
 fn fib(n int) int {
   if n <= 1 { return n }

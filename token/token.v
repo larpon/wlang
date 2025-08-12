@@ -95,6 +95,7 @@ pub enum Kind {
 	// not_is                      // !is
 	assign       // =
 	decl_assign  // :=
+	colon_colon  // ::
 	plus_assign  // +=
 	dash_assign  // -=
 	slash_assign // /=
@@ -132,7 +133,6 @@ pub enum Kind {
 	key_assert
 	// key_atomic
 	key_break
-	key_const
 	key_continue
 	key_defer
 	key_else

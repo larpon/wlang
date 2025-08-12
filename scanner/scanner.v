@@ -216,6 +216,9 @@ pub fn (mut s Scanner) scan() token.Token {
 				return token.make(.not, ch_ascii, pos)
 			}
 			`:` {
+				if s.match(ch_peek_1, `:`) {
+					return token.make(.colon_colon, '::', pos)
+				}
 				if s.match(ch_peek_1, `=`) {
 					return token.make(.decl_assign, ':=', pos)
 				}
