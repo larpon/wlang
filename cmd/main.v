@@ -104,7 +104,8 @@ fn run(source string, config RunConfig) ! {
 		source: s.buffer
 		file:   file_path
 	)
-	val := ip.execute(stmt).unwrap()
+
+	val := ip.interpret(stmt)
 	if ip.errors.len > 0 {
 		mut errors := ''
 		for e in ip.errors {

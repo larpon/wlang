@@ -217,6 +217,44 @@ pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Val {
 //   return ip.execute(stmt).unwrap()
 // }
 
+pub fn (mut ip Interpreter) interpret(statement ast.Stmt) Val {
+	mut stmt := statement
+	if mut stmt is ast.BlockStmt {
+		// TODO: this is just a temporary hack to fire the main function
+		mut has_main_call := false
+		mut has_main_fn := false
+		for top_level_stmt in stmt.body {
+			if !has_main_fn {
+				if top_level_stmt is ast.FnDeclStmt {
+					has_main_fn = top_level_stmt.ident == 'main'
+				}
+			} else if top_level_stmt is ast.ExprStmt {
+				expr := top_level_stmt.expr
+				if expr is ast.CallExpr {
+					callee := expr.callee
+					if callee is ast.IdentExpr {
+						if callee.value == 'main' {
+							has_main_call = true
+						}
+					}
+				}
+			}
+		}
+		if has_main_fn && !has_main_call {
+			stmt.body << ast.Stmt(ast.ExprStmt{
+				expr: ast.Expr(ast.CallExpr{
+					callee: ast.Expr(ast.IdentExpr{
+						value: 'main'
+					})
+				})
+			})
+		}
+	}
+
+	val := ip.execute(stmt).unwrap()
+	return val
+}
+
 pub fn (mut ip Interpreter) execute(stmt ast.Stmt) Val {
 	match stmt {
 		ast.ErrorStmt {

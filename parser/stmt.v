@@ -14,6 +14,7 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 		.ident {
 			peek_kind := p.peek(1).kind
 			// dump(peek_kind)
+			// ident := / ::
 			if peek_kind in [.decl_assign, .colon_colon] {
 				return p.decl_stmt()
 			} else if tok.lexeme in w.print_identifiers {
