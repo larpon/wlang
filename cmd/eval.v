@@ -79,7 +79,7 @@ fn run(source string, config RunConfig) ! {
 
 	if config.dump {
 		for token in tokens {
-			println(token.flat())
+			dump(token.flat())
 		}
 	}
 

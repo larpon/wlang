@@ -1,10 +1,8 @@
 module main
 
-// import readline
+import readline
 import os
 import flag
-import w.scanner
-// import w.parser
 import w.vm
 
 @[params]
@@ -39,25 +37,23 @@ fn main() {
 			}
 		}
 	} else {
-		eprintln('REPL not implented for VM yet')
-		exit(1)
-		// run_repl(opt)!
+		run_repl(opt)!
 	}
 }
 
-// fn run_repl(opt Options) ! {
-// 	mut rl := readline.Readline{}
-// 	mut source := []string{}
-// 	for {
-// 		line := rl.read_line('>>> ') or { break }
-// 		lines := source.join('\n') + '\n' + line
-// 		run(lines, dump: opt.dump) or {
-// 			eprintln('run failed:\n${err.msg()}')
-// 			continue
-// 		}
-// 		source << line.trim_space()
-// 	}
-// }
+fn run_repl(opt Options) ! {
+	mut rl := readline.Readline{}
+	mut source := []string{}
+	for {
+		line := rl.read_line('>>> ') or { break }
+		lines := source.join('\n') + '\n' + line
+		run(lines, dump: opt.dump) or {
+			eprintln('run failed:\n${err.msg()}')
+			continue
+		}
+		source << line.trim_space()
+	}
+}
 
 fn run(source string, config RunConfig) ! {
 	mut source_code := ''
@@ -69,100 +65,9 @@ fn run(source string, config RunConfig) ! {
 		source_code = source
 		file_path = 'memory.w'
 	}
-	mut s := scanner.make(source: source_code, file: file_path)
-	tokens := s.scan_all()
-	if s.errors.len > 0 {
-		mut errors := ''
-		for e in s.errors {
-			errors += e.msg() + '\n'
-		}
-		return error(errors.trim('\n'))
-	}
+	mut v := vm.make()
+	r := v.interpret(source: source_code, file: file_path, dump: config.dump)!
 
-	if config.dump {
-		for token in tokens {
-			println(token.flat())
-		}
-	}
-
-	// mut p := parser.make(
-	// 	tokens: tokens
-	// 	source: s.buffer
-	// 	file:   file_path
-	// )
-	// p.init()
-	// stmt := p.parse()!
-	// if p.errors.len > 0 {
-	// 	mut errors := ''
-	// 	for e in p.errors {
-	// 		errors += e.msg() + '\n'
-	// 	}
-	// 	return error(errors.trim('\n'))
-	// }
-	// if config.dump {
-	// 	dump(stmt)
-	// }
-
-	mut chunk := vm.Chunk{}
-	// #1
-	// chunk.write_constant(1.2, 1)
-	// chunk.write_op(.negate, 1)
-	// chunk.write_op(.return, 1)
-
-	// #1.1
-	// chunk.write_constant(3, 1)
-	// chunk.write_constant(1, 1)
-	// chunk.write_op(.subtract, 1)
-	// chunk.write_op(.return, 1)
-
-	// #2
-	// chunk.write_constant(1.2, 1)
-	// chunk.write_constant(3.4, 1)
-	// chunk.write_op(.add, 1)
-	// chunk.write_constant(5.6, 1)
-	// chunk.write_op(.divide, 1)
-	// chunk.write_op(.negate, 1)
-	// chunk.write_op(.return, 1)
-
-	// Challenge #1 = 5
-	// chunk.write_constant(1, 1)
-	// chunk.write_constant(2, 1)
-	// chunk.write_op(.multiply, 1)
-	// chunk.write_constant(3, 1)
-	// chunk.write_op(.add, 1)
-	// chunk.write_op(.return, 1)
-
-	// Challenge #2 = 7
-	// chunk.write_constant(2, 1)
-	// chunk.write_constant(3, 1)
-	// chunk.write_op(.multiply, 1)
-	// chunk.write_constant(1, 1)
-	// chunk.write_op(.add, 1)
-	// chunk.write_op(.return, 1)
-
-	// Challenge #3 = 0
-	// chunk.write_constant(3, 1)
-	// chunk.write_constant(2, 1)
-	// chunk.write_op(.subtract, 1)
-	// chunk.write_constant(1, 1)
-	// chunk.write_op(.subtract, 1)
-	// chunk.write_op(.return, 1)
-
-	// Challenge #4 1 + 2 * 3 - 4 / -5 = ((1 + (2 * 3)) - (4 / -5) = 7,8
-	chunk.write_constant(2.0, 1)
-	chunk.write_constant(3.0, 1)
-	chunk.write_op(.multiply, 1)
-	chunk.write_constant(1.0, 1)
-	chunk.write_op(.add, 1)
-	chunk.write_constant(4.0, 1)
-	chunk.write_constant(5.0, 1)
-	chunk.write_op(.divide, 1)
-	chunk.write_op(.negate, 1)
-	chunk.write_op(.subtract, 1)
-	chunk.write_op(.return, 1)
-
-	mut v := vm.new()
-	r := v.interpret(chunk)
 	if config.dump {
 		dump(r)
 	}

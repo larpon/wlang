@@ -21,3 +21,69 @@ pub fn index(arr []u8, ch u8, offset int, direction i8) int {
 	}
 	return -1
 }
+
+pub const c_u8_size = sizeof(u8)
+pub const c_u16_size = sizeof(u16)
+
+union U16Bytes {
+	value u16
+	bytes [c_u16_size]u8
+}
+
+pub fn u16_to_fixed(v u16) [2]u8 {
+	u16b := U16Bytes{
+		value: v
+	}
+	return unsafe { u16b.bytes }
+}
+
+pub fn fixed_to_u16(b [2]u8) u16 {
+	u16b := U16Bytes{
+		bytes: b
+	}
+	return unsafe { u16b.value }
+}
+
+pub const c_u32_size = sizeof(u32)
+
+union U32Bytes {
+	value u32
+	bytes [c_u32_size]u8
+	// bytes [4]u8
+}
+
+pub fn u32_to_fixed(v u32) [4]u8 {
+	u32b := U32Bytes{
+		value: v
+	}
+	return unsafe { u32b.bytes }
+}
+
+pub fn fixed_to_u32(b [4]u8) u32 {
+	u32b := U32Bytes{
+		bytes: b
+	}
+	return unsafe { u32b.value }
+}
+
+pub const c_u64_size = sizeof(u64)
+
+union U64Bytes {
+	value u64
+	bytes [c_u64_size]u8
+	// bytes [8]u8
+}
+
+pub fn u64_to_fixed(v u64) [8]u8 {
+	u64b := U64Bytes{
+		value: v
+	}
+	return unsafe { u64b.bytes }
+}
+
+pub fn fixed_to_u64(b [8]u8) u64 {
+	u64b := U64Bytes{
+		bytes: b
+	}
+	return unsafe { u64b.value }
+}

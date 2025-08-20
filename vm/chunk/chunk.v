@@ -1,4 +1,7 @@
-module vm
+module chunk
+
+import w.vm.value { Value }
+import w.util
 
 pub enum OpCode as u8 {
 	return
@@ -43,7 +46,7 @@ pub fn (mut c Chunk) write_constant(v Value, line int) int {
 	index := c.add_constant(v)
 	if index > 255 {
 		eprintln('NOTE: Using .constant_u32 ...')
-		u32b := u32_to_fixed(u32(index))
+		u32b := util.u32_to_fixed(u32(index))
 		c.write_op(.constant_u32, line)
 		for b in u32b {
 			c.write(b, line)
@@ -88,12 +91,12 @@ pub fn (c &Chunk) disassemble_instruction(offset int) int {
 			return offset + 1 + 1
 		}
 		.constant_u32 {
-			mut b32 := [c_u32_size]u8{}
+			mut b32 := [util.c_u32_size]u8{}
 			b32[0] = c.code[offset + 1]
 			b32[1] = c.code[offset + 2]
 			b32[2] = c.code[offset + 3]
 			b32[3] = c.code[offset + 4]
-			constant_index := fixed_to_u32(b32)
+			constant_index := util.fixed_to_u32(b32)
 			constant_value := c.constants[constant_index]
 			constant := constant_value.print()
 			eprintln('${offset:04} ${line_info} .${instruction} ${constant_index} "${constant}"')

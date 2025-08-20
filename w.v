@@ -41,59 +41,60 @@ pub enum Type {
 	// thread
 }
 
-pub const keywords = [
-	// 'as',
-	// 'asm',
-	'assert',
-	// 'atomic',
-	'break',
-	'const',
-	'continue',
-	'defer',
-	'else',
-	'enum',
-	'true',
-	'false',
-	'fn',
-	'for',
-	// 'global',
-	'go',
-	'goto',
-	'if',
-	'import',
-	'in',
-	'interface',
-	'implements',
-	// 'is',
-	'match',
-	'module',
-	'mut',
-	'nil',
-	// 'shared',
-	// 'lock',
-	// 'rlock',
-	'none',
-	'return',
-	// 'select',
-	// 'like',
-	// 'ilike',
-	'sizeof',
-	// 'isreftype',
-	// 'likely',
-	// 'unlikely',
-	// 'offsetof',
-	'struct',
-	'type',
-	// 'typeof',
-	// 'dump',
-	'or',
-	'union',
-	// 'pub',
-	// 'static',
-	// 'volatile',
-	'unsafe',
-	'spawn',
-]!
+pub enum Keyword as u16 {
+	// as
+	// asm
+	assert
+	// atomic
+	break
+	const
+	continue
+	defer
+	else
+	enum
+	true
+	false
+	fn
+	for
+	// global
+	go
+	goto
+	if
+	import
+	in
+	interface
+	implements
+	// is
+	match
+	module
+	mut
+	nil
+	// shared
+	// lock
+	// rlock
+	none
+	return
+	// select
+	// like
+	// ilike
+	sizeof
+	// isreftype
+	// likely
+	// unlikely
+	// offsetof
+	struct
+	type
+	// typeof
+	// dump
+	or
+	union
+	// pub
+	// static
+	// volatile
+	unsafe
+	spawn
+	_end_ // NOTE: _end_ is a marker/count, not a keyword...
+}
 
 pub const print_identifiers = [
 	'println',

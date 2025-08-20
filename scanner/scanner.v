@@ -316,6 +316,9 @@ pub fn (mut s Scanner) scan_string() token.Token {
 		ch := s.next()
 		s.track_newline(ch)
 		ch_ascii = ch.ascii_str()
+		// TODO: add support for .string_interpolation token
+		// See: https://github.com/munificent/craftinginterpreters/blob/master/note/answers/chapter16_scanning.md#1
+		// (Mentions wren-lang)
 		s.lexeme += ch_ascii
 		if ch == quote_start {
 			if ch == `\`` {
@@ -365,6 +368,7 @@ pub fn (mut s Scanner) scan_identifier() token.Token {
 	s.lexeme += ch_ascii
 	mut ch_peek_1 := s.peek(1)
 	if !(is_alpha(ch_peek_1) || ch_peek_1.is_digit()) {
+		// TODO: Optimize looking up keywords instead of using "from"...
 		keyword_or_ident := token.Kind.from('key_' + s.lexeme) or { token.Kind.ident }
 		return token.make(keyword_or_ident, s.lexeme, pos)
 		// return token.make(token.Kind.from('key_' + s.lexeme) or { token.Kind.ident }, s.lexeme, pos)
@@ -377,6 +381,7 @@ pub fn (mut s Scanner) scan_identifier() token.Token {
 		if is_alpha(ch_peek_1) || ch_peek_1.is_digit() {
 			continue
 		}
+		// TODO: Optimize looking up keywords instead of using "from"...
 		keyword_or_ident := token.Kind.from('key_' + s.lexeme) or { token.Kind.ident }
 		return token.make(keyword_or_ident, s.lexeme, pos)
 	}

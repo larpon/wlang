@@ -1,8 +1,26 @@
 module vm
 
+import w
+import w.util
+import w.vm.chunk { Chunk, OpCode }
+import w.vm.value as _ { Value }
+import w.vm.parser
+
 const c_stack_max = $d('stack_max', 256)
 
+@[params]
+pub struct Config {
+pub:
+	file   string
+	source string
+	dump   bool
+	// tokens []token.Token
+}
+
+@[noinit]
 pub struct VM {
+pub mut:
+	errors []w.WError
 mut:
 	chunk     Chunk
 	ip        int // TODO: yes this is slower than the original pointer arithmetics...
@@ -17,20 +35,31 @@ pub enum Result {
 	unknown
 }
 
-pub fn new() VM {
+pub fn make() VM {
 	return VM{}
 }
 
-pub fn (mut v VM) init() {
+// pub fn new() &VM {
+// 	return &VM{}
+// }
+
+fn (mut v VM) init() {
+	v.errors.clear()
 	v.chunk.init()
 	v.ip = 0
 	v.stack_len = 0
 }
 
-pub fn (mut v VM) interpret(chunk Chunk) Result {
-	v.chunk = chunk
-	v.ip = 0
+pub fn (mut v VM) interpret(config Config) !Result {
+	v.init()
+	v.compile(config)!
+	// v.ip = 0
 	return v.run()
+}
+
+pub fn (mut v VM) compile(config Config) ! {
+	mut p := parser.make(source: config.source, file: config.file, dump: config.dump)
+	v.chunk = p.parse()!
 }
 
 fn (mut v VM) read_byte() u8 {
@@ -57,12 +86,12 @@ fn (mut v VM) read_constant() Value {
 }
 
 fn (mut v VM) read_constant_u32() Value {
-	mut b32 := [c_u32_size]u8{}
+	mut b32 := [util.c_u32_size]u8{}
 	b32[0] = v.read_byte()
 	b32[1] = v.read_byte()
 	b32[2] = v.read_byte()
 	b32[3] = v.read_byte()
-	constant_index := int(fixed_to_u32(b32))
+	constant_index := int(util.fixed_to_u32(b32))
 	constant_value := v.chunk.constants[constant_index]
 	return constant_value
 }
@@ -70,7 +99,7 @@ fn (mut v VM) read_constant_u32() Value {
 pub fn (mut v VM) run() Result {
 	for v.ip < v.chunk.code.len {
 		$if debug_execution ? {
-			print('          ')
+			print('        | ')
 			for i in 0 .. v.stack_len {
 				value := v.stack[i]
 				print('[ ')

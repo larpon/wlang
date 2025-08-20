@@ -54,30 +54,30 @@ pub fn error(msg string) Token {
 	}
 }
 
-pub enum Kind {
+pub enum Kind as u16 {
 	unknown
 	error
 	eof
 	whitespace // ' '
 	// str        // '"hello world"'
-	ident  // var_1
-	number // 123
-	string // 'foo'
-	// str_inter  // 'name=$user.name'
-	rune      // `A` - rune
-	plus      // +
-	dash      // -
-	star      // *
-	slash     // /
-	mod       // %
-	xor       // ^
-	pipe      // |
-	plus_plus // ++
-	dash_dash // --
-	and       // &&
-	or        // ||
-	not       // !
-	bit_not   // ~
+	ident                // var_1
+	number               // 123
+	string               // 'foo'
+	string_interpolation // 'name=${user.name}'
+	rune                 // `A` - rune
+	plus                 // +
+	dash                 // -
+	star                 // *
+	slash                // /
+	mod                  // %
+	xor                  // ^
+	pipe                 // |
+	plus_plus            // ++
+	dash_dash            // --
+	and                  // &&
+	or                   // ||
+	not                  // !
+	bit_not              // ~
 	// question   // ?
 	comma      // ,
 	semi_colon // ;
@@ -127,7 +127,7 @@ pub enum Kind {
 	dot     // .
 	dot_dot // ..
 	// ellipsis // ...
-	keyword_beg
+	keywords_begin
 	// key_as
 	// key_asm
 	key_assert
@@ -178,14 +178,31 @@ pub enum Kind {
 	// key_volatile
 	key_unsafe
 	key_spawn
-	keyword_end
+	keywords_end
 	_end_
 }
 
-pub fn (k Kind) is_keyword() bool {
-	return k.str().all_after('key_') in w.keywords
+// const c_kind_keyword_begin = u16(Kind.keywords_begin)
+// const c_kind_keyword_end = u16(Kind.keywords_end)
+
+// const _ = validate_keywords()
+
+fn init() {
+	eprintln('TODO: Validating keywords, this should all be done at compile time some day...')
+	for kind_u16 in u16(Kind.keywords_begin) + 1 .. u16(Kind.keywords_end) {
+		kind := Kind.from(kind_u16) or {
+			panic('entry at ${kind_u16} could not be converted via Kind.from. This is a V language bug')
+		}
+		_ := w.Keyword.from(kind.str().all_after('key_')) or {
+			panic('could not convert to w.Keyword from ${kind}')
+		}
+	}
 }
 
-pub fn Kind.is_keyword(potential_keyword string) bool {
-	return potential_keyword in w.keywords
-}
+// pub fn (k Kind) is_keyword() bool {
+// 	return k.str().all_after('key_') in w.keywords
+// }
+//
+// pub fn Kind.is_keyword(potential_keyword string) bool {
+// 	return potential_keyword in w.keywords
+// }
