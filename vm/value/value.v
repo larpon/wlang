@@ -1,9 +1,36 @@
 module value
 
-pub type Value = f64 | int
+import w.token
+
+pub type Value = f64 | int | bool
 
 pub fn (v Value) print() string {
 	return v.str().all_after('(').all_before(')')
+}
+
+pub fn (v Value) kind() token.Kind {
+	return match v {
+		f64, int {
+			token.Kind.number
+		}
+		bool {
+			if v == true {
+				token.Kind.key_true
+			}
+			token.Kind.key_false
+		}
+	}
+}
+
+pub fn (v Value) not() Value {
+	return match v {
+		bool {
+			!bool(v)
+		}
+		else {
+			panic('(${@FILE_LINE}) Value.not can not (! flip) non-bool "${v.print()}"')
+		}
+	}
 }
 
 pub fn (v Value) negate() Value {
@@ -14,10 +41,102 @@ pub fn (v Value) negate() Value {
 		f64 {
 			-f64(v)
 		}
+		else {
+			panic('(${@FILE_LINE}) Value.negate can not negate "${v.print()}"')
+		}
 	}
 }
 
+pub fn (v Value) eq(a Value) Value {
+	match v {
+		bool {
+			if a is bool {
+				return v == a
+			}
+		}
+		int {
+			if a is int {
+				return v == a
+			}
+		}
+		f64 {
+			if a is f64 {
+				return v == a
+			}
+		}
+	}
+	return false
+}
+
+pub fn (v Value) lt(a Value) Value {
+	match a {
+		f64, int {}
+		else {
+			panic('(${@FILE_LINE}) Value.lt(a) can not do "${v.print()}" < "${a.print()}"')
+		}
+	}
+	match v {
+		bool {
+			panic('(${@FILE_LINE}) Value.lt can not do "bool" < "${a.print()}"')
+		}
+		int {
+			if a is int {
+				return v < a
+			}
+			if a is f64 {
+				return v < a
+			}
+		}
+		f64 {
+			if a is f64 {
+				return v < a
+			}
+			if a is int {
+				return v < a
+			}
+		}
+	}
+	return false
+}
+
+pub fn (v Value) gt(a Value) Value {
+	match a {
+		f64, int {}
+		else {
+			panic('(${@FILE_LINE}) Value.lt(a) can not do "${v.print()}" > "${a.print()}"')
+		}
+	}
+	match v {
+		bool {
+			panic('(${@FILE_LINE}) Value.lt can not do "bool" > "${a.print()}"')
+		}
+		int {
+			if a is int {
+				return v > a
+			}
+			if a is f64 {
+				return v > a
+			}
+		}
+		f64 {
+			if a is f64 {
+				return v > a
+			}
+			if a is int {
+				return v > a
+			}
+		}
+	}
+	return false
+}
+
 pub fn (v Value) add(a Value) Value {
+	match a {
+		f64, int {}
+		else {
+			panic('(${@FILE_LINE}) Value.add(a) can not add "${a.print()}"')
+		}
+	}
 	return match v {
 		int {
 			int(v) + int(a as int)
@@ -25,10 +144,19 @@ pub fn (v Value) add(a Value) Value {
 		f64 {
 			f64(v) + f64(a as f64)
 		}
+		else {
+			panic('(${@FILE_LINE}) Value.add can not add "${v.print()}"')
+		}
 	}
 }
 
 pub fn (v Value) subtract(a Value) Value {
+	match a {
+		f64, int {}
+		else {
+			panic('(${@FILE_LINE}) Value.subtract(a) can not subtract "${a.print()}"')
+		}
+	}
 	return match v {
 		int {
 			int(v) - int(a as int)
@@ -36,10 +164,19 @@ pub fn (v Value) subtract(a Value) Value {
 		f64 {
 			f64(v) - f64(a as f64)
 		}
+		else {
+			panic('(${@FILE_LINE}) Value.subtract can not subtract "${v.print()}"')
+		}
 	}
 }
 
 pub fn (v Value) multiply(a Value) Value {
+	match a {
+		f64, int {}
+		else {
+			panic('(${@FILE_LINE}) Value.multiply(a) can not multiply "${a.print()}"')
+		}
+	}
 	return match v {
 		int {
 			int(v) * int(a as int)
@@ -47,16 +184,28 @@ pub fn (v Value) multiply(a Value) Value {
 		f64 {
 			f64(v) * f64(a as f64)
 		}
+		else {
+			panic('(${@FILE_LINE}) Value.multiply can not multiply "${v.print()}"')
+		}
 	}
 }
 
 pub fn (v Value) divide(a Value) Value {
+	match a {
+		f64, int {}
+		else {
+			panic('(${@FILE_LINE}) Value.divide(a) can not divide "${a.print()}"')
+		}
+	}
 	return match v {
 		int {
 			int(v) / int(a as int)
 		}
 		f64 {
 			f64(v) / f64(a as f64)
+		}
+		else {
+			panic('(${@FILE_LINE}) Value.divide can not divide "${v.print()}"')
 		}
 	}
 }

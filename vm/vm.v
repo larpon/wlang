@@ -74,9 +74,28 @@ fn (mut v VM) stack_push(value Value) {
 }
 
 fn (mut v VM) stack_pop() Value {
+	// index := util.clamp_int(int(v.stack_len - 1), 0, v.stack.len)
 	value := v.stack[v.stack_len - 1]
 	v.stack_len--
 	return value
+}
+
+fn (mut v VM) stack_peek(n u8) Value {
+	// index := util.clamp_int(int(v.stack_len - 1 - n), 0, v.stack.len)
+	// value := v.stack[index]
+	value := v.stack[v.stack_len - 1 - n] // or { Value(false) } // TODO: should be something else
+	return value
+}
+
+fn (mut v VM) error(msg string) {
+	v.errors << w.WError{
+		text: msg
+		// TODO: figure out how to get this info
+		// location: w.Location{
+		// 	path: if s.config.file != '' { s.config.file } else { 'memory.w' }
+		// 	pos:  pos
+		// }
+	}
 }
 
 fn (mut v VM) read_constant() Value {
@@ -131,25 +150,83 @@ pub fn (mut v VM) run() Result {
 			.add {
 				b := v.stack_pop()
 				a := v.stack_pop()
+				if a.kind() != .number || b.kind() != .number {
+					// TODO: fix this
+					v.error('(${@FILE_LINE}) operands must both be numbers')
+					return .runtime_error
+				}
 				v.stack_push(a.add(b))
 			}
 			.subtract {
 				b := v.stack_pop()
 				a := v.stack_pop()
+				if a.kind() != .number || b.kind() != .number {
+					// TODO: fix this
+					v.error('(${@FILE_LINE}) operands must both be numbers')
+					return .runtime_error
+				}
 				v.stack_push(a.subtract(b))
 			}
 			.multiply {
 				b := v.stack_pop()
 				a := v.stack_pop()
+				if a.kind() != .number || b.kind() != .number {
+					// TODO: fix this
+					v.error('(${@FILE_LINE}) operands must both be numbers')
+					return .runtime_error
+				}
 				v.stack_push(a.multiply(b))
 			}
 			.divide {
 				b := v.stack_pop()
 				a := v.stack_pop()
+				if a.kind() != .number || b.kind() != .number {
+					// TODO: fix this
+					v.error('(${@FILE_LINE}) operands must both be numbers')
+					return .runtime_error
+				}
 				v.stack_push(a.divide(b))
 			}
+			.not {
+				v.stack_push(v.stack_pop().not())
+			}
 			.negate {
+				if v.stack_peek(0).kind() != .number {
+					v.error('(${@FILE_LINE}) operand must be a number.') // location is really the instruction *before* this...
+					return .runtime_error
+				}
 				v.stack_push(v.stack_pop().negate())
+			}
+			.true {
+				v.stack_push(true)
+			}
+			.false {
+				v.stack_push(false)
+			}
+			.eq {
+				b := v.stack_pop()
+				a := v.stack_pop()
+				v.stack_push(a.eq(b))
+			}
+			.lt {
+				b := v.stack_pop()
+				a := v.stack_pop()
+				if a.kind() != .number || b.kind() != .number {
+					// TODO: fix this
+					v.error('(${@FILE_LINE}) operands must both be numbers')
+					return .runtime_error
+				}
+				v.stack_push(a.lt(b))
+			}
+			.gt {
+				b := v.stack_pop()
+				a := v.stack_pop()
+				if a.kind() != .number || b.kind() != .number {
+					// TODO: fix this
+					v.error('(${@FILE_LINE}) operands must both be numbers')
+					return .runtime_error
+				}
+				v.stack_push(a.gt(b))
 			}
 		}
 	}

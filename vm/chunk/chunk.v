@@ -7,11 +7,17 @@ pub enum OpCode as u8 {
 	return
 	constant
 	constant_u32
+	not
+	negate
+	true
+	false
+	eq
+	gt
+	lt
 	add
 	subtract
 	multiply
 	divide
-	negate
 }
 
 pub struct Chunk {
@@ -87,7 +93,7 @@ pub fn (c &Chunk) disassemble_instruction(offset int) int {
 			constant_index := c.code[offset + 1]
 			constant_value := c.constants[constant_index]
 			constant := constant_value.print()
-			eprintln('${offset:04} ${line_info} .${instruction} ${constant_index} "${constant}"')
+			eprintln('${offset:04} ${line_info} .${instruction}:${constant_index} -> "${constant}"')
 			return offset + 1 + 1
 		}
 		.constant_u32 {
@@ -99,14 +105,10 @@ pub fn (c &Chunk) disassemble_instruction(offset int) int {
 			constant_index := util.fixed_to_u32(b32)
 			constant_value := c.constants[constant_index]
 			constant := constant_value.print()
-			eprintln('${offset:04} ${line_info} .${instruction} ${constant_index} "${constant}"')
+			eprintln('${offset:04} ${line_info} .${instruction}:${constant_index} -> "${constant}"')
 			return offset + 1 + 4
 		}
-		.add, .subtract, .multiply, .divide {
-			eprintln('${offset:04} ${line_info} .${instruction}')
-			return offset + 1
-		}
-		.negate {
+		.eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate, .true, .false {
 			eprintln('${offset:04} ${line_info} .${instruction}')
 			return offset + 1
 		}

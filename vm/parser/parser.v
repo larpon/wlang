@@ -91,7 +91,7 @@ pub fn (mut p Parser) parse() !Chunk {
 			.eof {
 				break
 			}
-			.number, .dash, .not, .lpar, .plus, .star, .slash {
+			.number, .dash, .not, .lpar, .plus, .star, .slash, .key_true, .key_false {
 				p.expr()
 			}
 			else {
@@ -233,6 +233,29 @@ pub fn binary(mut p Parser) {
 		.slash {
 			p.emit_op(.divide)
 		}
+		.eq {
+			p.emit_op(.eq)
+		}
+		.ne {
+			p.emit_op(.eq)
+			p.emit_op(.not)
+		}
+		.lt {
+			p.emit_op(.lt)
+		}
+		.le {
+			// TODO: can be optimized by having only 1 op for this
+			p.emit_op(.gt)
+			p.emit_op(.not)
+		}
+		.gt {
+			p.emit_op(.gt)
+		}
+		.ge {
+			// TODO: can be optimized by having only 1 op for this
+			p.emit_op(.lt)
+			p.emit_op(.not)
+		}
 		else {
 			p.error('(${@FILE_LINE}) reached unexpected code path', pos: prev.pos())
 		}
@@ -251,11 +274,25 @@ pub fn unary(mut p Parser) {
 	p.precedence(.unary)
 	match prev.kind {
 		.not {
-			p.error('(${@FILE_LINE}) TODO', pos: prev.pos())
-			// p.emit_op(.not)
+			p.emit_op(.not)
 		}
 		.dash {
 			p.emit_op(.negate)
+		}
+		else {
+			p.error('(${@FILE_LINE}) reached unexpected code path', pos: prev.pos())
+		}
+	}
+}
+
+pub fn literal(mut p Parser) {
+	prev := p.prev
+	match prev.kind {
+		.key_true {
+			p.emit_op(.true)
+		}
+		.key_false {
+			p.emit_op(.false)
 		}
 		else {
 			p.error('(${@FILE_LINE}) reached unexpected code path', pos: prev.pos())
@@ -306,9 +343,31 @@ pub fn (mut p Parser) get_rule(kind token.Kind) Rule {
 				precedence: .factor
 			}
 		}
+		.not {
+			Rule{
+				prefix: unary
+			}
+		}
+		.ne, .eq {
+			Rule{
+				infix:      binary
+				precedence: .equality
+			}
+		}
+		.gt, .ge, .lt, .le {
+			Rule{
+				infix:      binary
+				precedence: .comparison
+			}
+		}
 		.number {
 			Rule{
 				prefix: number
+			}
+		}
+		.key_true, .key_false {
+			Rule{
+				prefix: literal
 			}
 		}
 		else {
@@ -319,6 +378,8 @@ pub fn (mut p Parser) get_rule(kind token.Kind) Rule {
 
 /*
 Rule rules[] = {
+  //  token                prefix    infix   precedence
+  // ---------------------------------------------------------
   [TOKEN_LEFT_PAREN]    = {grouping, NULL,   PREC_NONE},
   [TOKEN_RIGHT_PAREN]   = {NULL,     NULL,   PREC_NONE},
   [TOKEN_LEFT_BRACE]    = {NULL,     NULL,   PREC_NONE},
@@ -330,21 +391,21 @@ Rule rules[] = {
   [TOKEN_SEMICOLON]     = {NULL,     NULL,   PREC_NONE},
   [TOKEN_SLASH]         = {NULL,     binary, PREC_FACTOR},
   [TOKEN_STAR]          = {NULL,     binary, PREC_FACTOR},
-  [TOKEN_BANG]          = {NULL,     NULL,   PREC_NONE},
-  [TOKEN_BANG_EQUAL]    = {NULL,     NULL,   PREC_NONE},
+[TOKEN_BANG]          = {unary,    NULL,   PREC_NONE}, // ADDED
+[TOKEN_BANG_EQUAL]    = {NULL,     binary, PREC_EQUALITY}, // ADDED
   [TOKEN_EQUAL]         = {NULL,     NULL,   PREC_NONE},
-  [TOKEN_EQUAL_EQUAL]   = {NULL,     NULL,   PREC_NONE},
-  [TOKEN_GREATER]       = {NULL,     NULL,   PREC_NONE},
-  [TOKEN_GREATER_EQUAL] = {NULL,     NULL,   PREC_NONE},
-  [TOKEN_LESS]          = {NULL,     NULL,   PREC_NONE},
-  [TOKEN_LESS_EQUAL]    = {NULL,     NULL,   PREC_NONE},
+[TOKEN_EQUAL_EQUAL]   = {NULL,     binary, PREC_EQUALITY}, // ADDED
+[TOKEN_GREATER]       = {NULL,     binary, PREC_COMPARISON}, // ADDED
+[TOKEN_GREATER_EQUAL] = {NULL,     binary, PREC_COMPARISON}, // ADDED
+[TOKEN_LESS]          = {NULL,     binary, PREC_COMPARISON}, // ADDED
+[TOKEN_LESS_EQUAL]    = {NULL,     binary, PREC_COMPARISON}, // ADDED
   [TOKEN_IDENTIFIER]    = {NULL,     NULL,   PREC_NONE},
   [TOKEN_STRING]        = {NULL,     NULL,   PREC_NONE},
   [TOKEN_NUMBER]        = {number,   NULL,   PREC_NONE},
   [TOKEN_AND]           = {NULL,     NULL,   PREC_NONE},
   [TOKEN_CLASS]         = {NULL,     NULL,   PREC_NONE},
   [TOKEN_ELSE]          = {NULL,     NULL,   PREC_NONE},
-  [TOKEN_FALSE]         = {NULL,     NULL,   PREC_NONE},
+[TOKEN_FALSE]         = {literal,  NULL,   PREC_NONE}, // ADDED
   [TOKEN_FOR]           = {NULL,     NULL,   PREC_NONE},
   [TOKEN_FUN]           = {NULL,     NULL,   PREC_NONE},
   [TOKEN_IF]            = {NULL,     NULL,   PREC_NONE},
@@ -354,7 +415,7 @@ Rule rules[] = {
   [TOKEN_RETURN]        = {NULL,     NULL,   PREC_NONE},
   [TOKEN_SUPER]         = {NULL,     NULL,   PREC_NONE},
   [TOKEN_THIS]          = {NULL,     NULL,   PREC_NONE},
-  [TOKEN_TRUE]          = {NULL,     NULL,   PREC_NONE},
+[TOKEN_TRUE]          = {literal,  NULL,   PREC_NONE}, // ADDED
   [TOKEN_VAR]           = {NULL,     NULL,   PREC_NONE},
   [TOKEN_WHILE]         = {NULL,     NULL,   PREC_NONE},
   [TOKEN_ERROR]         = {NULL,     NULL,   PREC_NONE},

@@ -87,3 +87,25 @@ pub fn fixed_to_u64(b [8]u8) u64 {
 	}
 	return unsafe { u64b.value }
 }
+
+// @[inline]
+// pub fn clamp_int(x int, a int, b int) int {
+// 	if x < a {
+// 		return a
+// 	}
+// 	if x > b {
+// 		return b
+// 	}
+// 	return x
+// }
+//
+// @[inline]
+// pub fn clamp_f64(x f64, a f64, b f64) f64 {
+// 	if x < a {
+// 		return a
+// 	}
+// 	if x > b {
+// 		return b
+// 	}
+// 	return x
+// }
