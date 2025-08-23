@@ -1,23 +1,27 @@
 module value
 
-import w.token
-
 pub type Value = f64 | int | bool
 
-pub fn (v Value) print() string {
-	return v.str().all_after('(').all_before(')')
+pub enum Kind as u8 {
+	number
+	bool
 }
 
-pub fn (v Value) kind() token.Kind {
+pub fn (v Value) string() string {
+	return v.str()
+}
+
+pub fn (v Value) print() string {
+	return v.string().all_after('(').all_before(')')
+}
+
+pub fn (v Value) kind() Kind {
 	return match v {
 		f64, int {
-			token.Kind.number
+			Kind.number
 		}
 		bool {
-			if v == true {
-				token.Kind.key_true
-			}
-			token.Kind.key_false
+			Kind.bool
 		}
 	}
 }

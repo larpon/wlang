@@ -223,6 +223,7 @@ pub fn binary(mut p Parser) {
 	match operator_kind {
 		.plus {
 			p.emit_op(.add)
+			// TODO: some common operations like "+1" and "-1" could (should?) be optimized down to only 1 op...
 		}
 		.dash {
 			p.emit_op(.subtract)

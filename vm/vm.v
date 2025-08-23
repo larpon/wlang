@@ -188,7 +188,11 @@ pub fn (mut v VM) run() Result {
 				v.stack_push(a.divide(b))
 			}
 			.not {
-				v.stack_push(v.stack_pop().not())
+				a := v.stack_pop()
+				if a.kind() != .bool {
+					v.error('(${@FILE_LINE}) expected bool operand, got "${a.print()}"')
+				}
+				v.stack_push(a.not())
 			}
 			.negate {
 				if v.stack_peek(0).kind() != .number {
