@@ -120,7 +120,7 @@ pub fn (s &Scanner) cur() u8 {
 	return s.buffer[s.index] or { `\0` }
 }
 
-pub fn (mut s Scanner) peek(n u8) u8 {
+pub fn (s &Scanner) peek(n u8) u8 {
 	return s.buffer[s.index + n] or { `\0` }
 }
 
