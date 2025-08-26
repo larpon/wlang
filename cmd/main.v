@@ -66,8 +66,14 @@ fn run(source string, config RunConfig) ! {
 		file_path = 'memory.w'
 	}
 	mut v := vm.make()
-	r := v.interpret(source: source_code, file: file_path, dump: config.dump)!
-
+	r := v.interpret(source: source_code, file: file_path, dump: config.dump) or {
+		return error('VM interpreter failed: ${err.msg()}')
+	}
+	if v.errors.len > 0 {
+		for error in v.errors {
+			eprintln(error)
+		}
+	}
 	if config.dump {
 		dump(r)
 	}
