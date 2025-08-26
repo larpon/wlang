@@ -9,6 +9,7 @@ pub enum OpCode as u8 {
 	constant_u32
 	not
 	negate
+	println
 	true
 	false
 	eq
@@ -18,6 +19,10 @@ pub enum OpCode as u8 {
 	subtract
 	multiply
 	divide
+	pop
+	define_global
+	get_global
+	set_global
 }
 
 pub struct Chunk {
@@ -57,12 +62,12 @@ pub fn (mut c Chunk) write_constant(v Value, line int) int {
 		for b in u32b {
 			c.write(b, line)
 		}
-		return c.constants.len - 1
+		return index // c.constants.len - 1
 	}
 	c.write_op(.constant, line)
 	assert index >= 0 && index <= 255
 	c.write(u8(index), line)
-	return c.constants.len - 1
+	return index // c.constants.len - 1
 }
 
 pub fn (c &Chunk) disassemble(name string) {
@@ -89,7 +94,7 @@ pub fn (c &Chunk) disassemble_instruction(offset int) int {
 			eprintln('${offset:04} ${line_info} .${instruction}')
 			return offset + 1
 		}
-		.constant {
+		.constant, .define_global, .get_global, .set_global {
 			constant_index := c.code[offset + 1]
 			constant_value := c.constants[constant_index]
 			constant := constant_value.print()
@@ -108,7 +113,8 @@ pub fn (c &Chunk) disassemble_instruction(offset int) int {
 			eprintln('${offset:04} ${line_info} .${instruction}:${constant_index} -> "${constant}"')
 			return offset + 1 + 4
 		}
-		.eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate, .true, .false {
+		.eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate, .true, .false, .println,
+		.pop {
 			eprintln('${offset:04} ${line_info} .${instruction}')
 			return offset + 1
 		}

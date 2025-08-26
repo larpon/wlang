@@ -23,6 +23,7 @@ pub mut:
 	errors []w.WError
 mut:
 	chunk     Chunk
+	globals   map[string]Value
 	ip        int // TODO: yes this is slower than the original pointer arithmetics...
 	stack     [$d('stack_max', 256)]Value
 	stack_len int
@@ -60,6 +61,14 @@ pub fn (mut v VM) interpret(config Config) !Result {
 pub fn (mut v VM) compile(config Config) ! {
 	mut p := parser.make(source: config.source, file: config.file, dump: config.dump)
 	v.chunk = p.parse()!
+
+	if p.errors.len > 0 {
+		mut errors := ''
+		for e in p.errors {
+			errors += e.msg() + '\n'
+		}
+		return error(errors.trim('\n'))
+	}
 }
 
 fn (mut v VM) read_byte() u8 {
@@ -128,12 +137,15 @@ pub fn (mut v VM) run() Result {
 			println('')
 			v.chunk.disassemble_instruction(v.ip)
 		}
+
 		instruction := OpCode.from(v.read_byte()) or { panic(err) }
 		match instruction {
 			.return {
+				return .ok
+			}
+			.println {
 				value := v.stack_pop()
 				println(value.print())
-				return .ok
 			}
 			.constant {
 				value := v.read_constant()
@@ -150,9 +162,15 @@ pub fn (mut v VM) run() Result {
 			.add {
 				b := v.stack_pop()
 				a := v.stack_pop()
-				if a.kind() != .number || b.kind() != .number {
-					// TODO: fix this
-					v.error('(${@FILE_LINE}) operands must both be numbers')
+				if (a.kind() == .number || a.kind() == .string)
+					&& (b.kind() == .number || b.kind() == .string) {
+					if a.kind() != b.kind() {
+						// TODO: fix this
+						v.error('(${@FILE_LINE}) operands must both be of the same type got "${a.print()} + ${b.print()}"')
+						return .runtime_error
+					}
+				} else {
+					v.error('(${@FILE_LINE}) operands must be either number or strings got "${a.print()} + ${b.print()}"')
 					return .runtime_error
 				}
 				v.stack_push(a.add(b))
@@ -162,7 +180,7 @@ pub fn (mut v VM) run() Result {
 				a := v.stack_pop()
 				if a.kind() != .number || b.kind() != .number {
 					// TODO: fix this
-					v.error('(${@FILE_LINE}) operands must both be numbers')
+					v.error('(${@FILE_LINE}) operands must both be numbers got "${a.print()} + ${b.print()}"')
 					return .runtime_error
 				}
 				v.stack_push(a.subtract(b))
@@ -172,7 +190,7 @@ pub fn (mut v VM) run() Result {
 				a := v.stack_pop()
 				if a.kind() != .number || b.kind() != .number {
 					// TODO: fix this
-					v.error('(${@FILE_LINE}) operands must both be numbers')
+					v.error('(${@FILE_LINE}) operands must both be numbers got "${a.print()} + ${b.print()}"')
 					return .runtime_error
 				}
 				v.stack_push(a.multiply(b))
@@ -182,7 +200,7 @@ pub fn (mut v VM) run() Result {
 				a := v.stack_pop()
 				if a.kind() != .number || b.kind() != .number {
 					// TODO: fix this
-					v.error('(${@FILE_LINE}) operands must both be numbers')
+					v.error('(${@FILE_LINE}) operands must both be numbers got "${a.print()} + ${b.print()}"')
 					return .runtime_error
 				}
 				v.stack_push(a.divide(b))
@@ -196,7 +214,7 @@ pub fn (mut v VM) run() Result {
 			}
 			.negate {
 				if v.stack_peek(0).kind() != .number {
-					v.error('(${@FILE_LINE}) operand must be a number.') // location is really the instruction *before* this...
+					v.error('(${@FILE_LINE}) operand must be a number got "!${v.stack_peek(0).print()}"') // location is really the instruction *before* this...
 					return .runtime_error
 				}
 				v.stack_push(v.stack_pop().negate())
@@ -231,6 +249,30 @@ pub fn (mut v VM) run() Result {
 					return .runtime_error
 				}
 				v.stack_push(a.gt(b))
+			}
+			.pop {
+				v.stack_pop()
+			}
+			.define_global {
+				name := v.read_constant() as string
+				v.globals[name] = v.stack_peek(0)
+				v.stack_pop()
+			}
+			.get_global {
+				name := v.read_constant() as string
+				value := v.globals[name] or {
+					v.error('(${@FILE_LINE}) undefined variable "${name}"')
+					return .runtime_error
+				}
+				v.stack_push(value)
+			}
+			.set_global {
+				name := v.read_constant() as string
+				_ := v.globals[name] or {
+					v.error('(${@FILE_LINE}) undefined variable "${name}"')
+					return .runtime_error
+				}
+				v.globals[name] = v.stack_peek(0)
 			}
 		}
 	}

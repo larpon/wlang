@@ -1,10 +1,19 @@
 module value
 
-pub type Value = f64 | int | bool
+pub type Value = f64 | int | bool | string | Fn | Struct
+
+pub struct Fn {
+}
+
+pub struct Struct {
+}
 
 pub enum Kind as u8 {
 	number
 	bool
+	string
+	function
+	struct
 }
 
 pub fn (v Value) string() string {
@@ -12,7 +21,7 @@ pub fn (v Value) string() string {
 }
 
 pub fn (v Value) print() string {
-	return v.string().all_after('(').all_before(')')
+	return v.string().all_after('(').all_after("'").all_before("'").all_before(')')
 }
 
 pub fn (v Value) kind() Kind {
@@ -23,6 +32,15 @@ pub fn (v Value) kind() Kind {
 		bool {
 			Kind.bool
 		}
+		string {
+			Kind.string
+		}
+		Fn {
+			Kind.function
+		}
+		Struct {
+			Kind.struct
+		}
 	}
 }
 
@@ -32,7 +50,7 @@ pub fn (v Value) not() Value {
 			!bool(v)
 		}
 		else {
-			panic('(${@FILE_LINE}) Value.not can not (! flip) non-bool "${v.print()}"')
+			panic('(${@FILE_LINE}) Value.not can not (! flip) non-bool value "${v.print()}"')
 		}
 	}
 }
@@ -68,6 +86,17 @@ pub fn (v Value) eq(a Value) Value {
 				return v == a
 			}
 		}
+		string {
+			if a is string {
+				return v == a
+			}
+		}
+		Struct {
+			panic('Struct == Struct not implemented')
+		}
+		Fn {
+			panic('Fn == Fn not implemented')
+		}
 	}
 	return false
 }
@@ -98,6 +127,15 @@ pub fn (v Value) lt(a Value) Value {
 			if a is int {
 				return v < a
 			}
+		}
+		string {
+			panic('string < string not decided (str.len < str.len??)')
+		}
+		Struct {
+			panic('Struct < Struct not possible')
+		}
+		Fn {
+			panic('Fn < Fn not possible')
 		}
 	}
 	return false
@@ -130,13 +168,22 @@ pub fn (v Value) gt(a Value) Value {
 				return v > a
 			}
 		}
+		string {
+			panic('string > string not decided (str.len > str.len??)')
+		}
+		Struct {
+			panic('Struct > Struct not possible')
+		}
+		Fn {
+			panic('Fn > Fn not possible')
+		}
 	}
 	return false
 }
 
 pub fn (v Value) add(a Value) Value {
 	match a {
-		f64, int {}
+		f64, int, string {}
 		else {
 			panic('(${@FILE_LINE}) Value.add(a) can not add "${a.print()}"')
 		}
@@ -147,6 +194,13 @@ pub fn (v Value) add(a Value) Value {
 		}
 		f64 {
 			f64(v) + f64(a as f64)
+		}
+		string {
+			if a is string {
+				'${v}${a}'
+			} else {
+				panic('(${@FILE_LINE}) Value.add can not add "${v}" + ${a.print()}')
+			}
 		}
 		else {
 			panic('(${@FILE_LINE}) Value.add can not add "${v.print()}"')
