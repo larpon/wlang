@@ -1,4 +1,3 @@
-brunch := "quiche"
-println(brunch)
-brunch = "cake"
-println(brunch)
+beverage := 'cafe au lait'
+breakfast := 'beignets with ' + beverage
+println(breakfast)

@@ -5,6 +5,7 @@ import w.util
 
 pub enum OpCode as u8 {
 	return
+	assert
 	constant
 	constant_u32
 	not
@@ -97,7 +98,7 @@ pub fn (c &Chunk) disassemble_instruction(offset int) int {
 		.constant, .define_global, .get_global, .set_global {
 			constant_index := c.code[offset + 1]
 			constant_value := c.constants[constant_index]
-			constant := constant_value.print()
+			constant := constant_value.literal()
 			eprintln('${offset:04} ${line_info} .${instruction}:${constant_index} -> "${constant}"')
 			return offset + 1 + 1
 		}
@@ -109,12 +110,12 @@ pub fn (c &Chunk) disassemble_instruction(offset int) int {
 			b32[3] = c.code[offset + 4]
 			constant_index := util.fixed_to_u32(b32)
 			constant_value := c.constants[constant_index]
-			constant := constant_value.print()
+			constant := constant_value.literal()
 			eprintln('${offset:04} ${line_info} .${instruction}:${constant_index} -> "${constant}"')
 			return offset + 1 + 4
 		}
-		.eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate, .true, .false, .println,
-		.pop {
+		.assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate, .true, .false,
+		.println, .pop {
 			eprintln('${offset:04} ${line_info} .${instruction}')
 			return offset + 1
 		}

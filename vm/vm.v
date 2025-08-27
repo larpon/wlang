@@ -131,7 +131,7 @@ pub fn (mut v VM) run() Result {
 			for i in 0 .. v.stack_len {
 				value := v.stack[i]
 				print('[ ')
-				print(value.print())
+				print(value.literal())
 				print(' ]')
 			}
 			println('')
@@ -143,9 +143,21 @@ pub fn (mut v VM) run() Result {
 			.return {
 				return .ok
 			}
+			.assert {
+				value := v.stack_pop()
+				if value is bool {
+					if !value {
+						v.error('(${@FILE_LINE}) assert failed')
+						return .runtime_error
+					}
+				} else {
+					v.error('(${@FILE_LINE}) can not assert non-bool value "${value.literal()}"')
+					return .runtime_error
+				}
+			}
 			.println {
 				value := v.stack_pop()
-				println(value.print())
+				println(value.string())
 			}
 			.constant {
 				value := v.read_constant()
@@ -166,11 +178,11 @@ pub fn (mut v VM) run() Result {
 					&& (b.kind() == .number || b.kind() == .string) {
 					if a.kind() != b.kind() {
 						// TODO: fix this
-						v.error('(${@FILE_LINE}) operands must both be of the same type got "${a.print()} + ${b.print()}"')
+						v.error('(${@FILE_LINE}) operands must both be of the same type got "${a.literal()} + ${b.literal()}"')
 						return .runtime_error
 					}
 				} else {
-					v.error('(${@FILE_LINE}) operands must be either number or strings got "${a.print()} + ${b.print()}"')
+					v.error('(${@FILE_LINE}) operands must be either number or strings got "${a.literal()} + ${b.literal()}"')
 					return .runtime_error
 				}
 				v.stack_push(a.add(b))
@@ -180,7 +192,7 @@ pub fn (mut v VM) run() Result {
 				a := v.stack_pop()
 				if a.kind() != .number || b.kind() != .number {
 					// TODO: fix this
-					v.error('(${@FILE_LINE}) operands must both be numbers got "${a.print()} + ${b.print()}"')
+					v.error('(${@FILE_LINE}) operands must both be numbers got "${a.literal()} + ${b.literal()}"')
 					return .runtime_error
 				}
 				v.stack_push(a.subtract(b))
@@ -190,7 +202,7 @@ pub fn (mut v VM) run() Result {
 				a := v.stack_pop()
 				if a.kind() != .number || b.kind() != .number {
 					// TODO: fix this
-					v.error('(${@FILE_LINE}) operands must both be numbers got "${a.print()} + ${b.print()}"')
+					v.error('(${@FILE_LINE}) operands must both be numbers got "${a.literal()} + ${b.literal()}"')
 					return .runtime_error
 				}
 				v.stack_push(a.multiply(b))
@@ -200,7 +212,7 @@ pub fn (mut v VM) run() Result {
 				a := v.stack_pop()
 				if a.kind() != .number || b.kind() != .number {
 					// TODO: fix this
-					v.error('(${@FILE_LINE}) operands must both be numbers got "${a.print()} + ${b.print()}"')
+					v.error('(${@FILE_LINE}) operands must both be numbers got "${a.literal()} + ${b.literal()}"')
 					return .runtime_error
 				}
 				v.stack_push(a.divide(b))
@@ -208,13 +220,13 @@ pub fn (mut v VM) run() Result {
 			.not {
 				a := v.stack_pop()
 				if a.kind() != .bool {
-					v.error('(${@FILE_LINE}) expected bool operand, got "${a.print()}"')
+					v.error('(${@FILE_LINE}) expected bool operand, got "${a.literal()}"')
 				}
 				v.stack_push(a.not())
 			}
 			.negate {
 				if v.stack_peek(0).kind() != .number {
-					v.error('(${@FILE_LINE}) operand must be a number got "!${v.stack_peek(0).print()}"') // location is really the instruction *before* this...
+					v.error('(${@FILE_LINE}) operand must be a number got "!${v.stack_peek(0).literal()}"') // location is really the instruction *before* this...
 					return .runtime_error
 				}
 				v.stack_push(v.stack_pop().negate())
@@ -256,6 +268,7 @@ pub fn (mut v VM) run() Result {
 			.define_global {
 				name := v.read_constant() as string
 				v.globals[name] = v.stack_peek(0)
+				v.stack_pop() // TODO: Why ???
 				v.stack_pop()
 			}
 			.get_global {
@@ -264,6 +277,7 @@ pub fn (mut v VM) run() Result {
 					v.error('(${@FILE_LINE}) undefined variable "${name}"')
 					return .runtime_error
 				}
+				v.stack_pop() // TODO: WHY??
 				v.stack_push(value)
 			}
 			.set_global {
@@ -273,6 +287,7 @@ pub fn (mut v VM) run() Result {
 					return .runtime_error
 				}
 				v.globals[name] = v.stack_peek(0)
+				v.stack_pop() // TODO: Why??
 			}
 		}
 	}

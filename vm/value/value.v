@@ -17,11 +17,11 @@ pub enum Kind as u8 {
 }
 
 pub fn (v Value) string() string {
-	return v.str()
+	return v.literal().all_after("'").all_before("'")
 }
 
-pub fn (v Value) print() string {
-	return v.string().all_after('(').all_after("'").all_before("'").all_before(')')
+pub fn (v Value) literal() string {
+	return v.str().all_after('(').all_before(')')
 }
 
 pub fn (v Value) kind() Kind {
@@ -50,7 +50,7 @@ pub fn (v Value) not() Value {
 			!bool(v)
 		}
 		else {
-			panic('(${@FILE_LINE}) Value.not can not (! flip) non-bool value "${v.print()}"')
+			panic('(${@FILE_LINE}) Value.not can not (! flip) non-bool value "${v.literal()}"')
 		}
 	}
 }
@@ -64,7 +64,7 @@ pub fn (v Value) negate() Value {
 			-f64(v)
 		}
 		else {
-			panic('(${@FILE_LINE}) Value.negate can not negate "${v.print()}"')
+			panic('(${@FILE_LINE}) Value.negate can not negate "${v.literal()}"')
 		}
 	}
 }
@@ -105,12 +105,12 @@ pub fn (v Value) lt(a Value) Value {
 	match a {
 		f64, int {}
 		else {
-			panic('(${@FILE_LINE}) Value.lt(a) can not do "${v.print()}" < "${a.print()}"')
+			panic('(${@FILE_LINE}) Value.lt(a) can not do "${v.literal()}" < "${a.literal()}"')
 		}
 	}
 	match v {
 		bool {
-			panic('(${@FILE_LINE}) Value.lt can not do "bool" < "${a.print()}"')
+			panic('(${@FILE_LINE}) Value.lt can not do "bool" < "${a.literal()}"')
 		}
 		int {
 			if a is int {
@@ -145,12 +145,12 @@ pub fn (v Value) gt(a Value) Value {
 	match a {
 		f64, int {}
 		else {
-			panic('(${@FILE_LINE}) Value.lt(a) can not do "${v.print()}" > "${a.print()}"')
+			panic('(${@FILE_LINE}) Value.lt(a) can not do "${v.literal()}" > "${a.literal()}"')
 		}
 	}
 	match v {
 		bool {
-			panic('(${@FILE_LINE}) Value.lt can not do "bool" > "${a.print()}"')
+			panic('(${@FILE_LINE}) Value.lt can not do "bool" > "${a.literal()}"')
 		}
 		int {
 			if a is int {
@@ -185,7 +185,7 @@ pub fn (v Value) add(a Value) Value {
 	match a {
 		f64, int, string {}
 		else {
-			panic('(${@FILE_LINE}) Value.add(a) can not add "${a.print()}"')
+			panic('(${@FILE_LINE}) Value.add(a) can not add "${a.literal()}"')
 		}
 	}
 	return match v {
@@ -199,11 +199,11 @@ pub fn (v Value) add(a Value) Value {
 			if a is string {
 				'${v}${a}'
 			} else {
-				panic('(${@FILE_LINE}) Value.add can not add "${v}" + ${a.print()}')
+				panic('(${@FILE_LINE}) Value.add can not add "${v}" + ${a.literal()}')
 			}
 		}
 		else {
-			panic('(${@FILE_LINE}) Value.add can not add "${v.print()}"')
+			panic('(${@FILE_LINE}) Value.add can not add "${v.literal()}"')
 		}
 	}
 }
@@ -212,7 +212,7 @@ pub fn (v Value) subtract(a Value) Value {
 	match a {
 		f64, int {}
 		else {
-			panic('(${@FILE_LINE}) Value.subtract(a) can not subtract "${a.print()}"')
+			panic('(${@FILE_LINE}) Value.subtract(a) can not subtract "${a.literal()}"')
 		}
 	}
 	return match v {
@@ -223,7 +223,7 @@ pub fn (v Value) subtract(a Value) Value {
 			f64(v) - f64(a as f64)
 		}
 		else {
-			panic('(${@FILE_LINE}) Value.subtract can not subtract "${v.print()}"')
+			panic('(${@FILE_LINE}) Value.subtract can not subtract "${v.literal()}"')
 		}
 	}
 }
@@ -232,7 +232,7 @@ pub fn (v Value) multiply(a Value) Value {
 	match a {
 		f64, int {}
 		else {
-			panic('(${@FILE_LINE}) Value.multiply(a) can not multiply "${a.print()}"')
+			panic('(${@FILE_LINE}) Value.multiply(a) can not multiply "${a.literal()}"')
 		}
 	}
 	return match v {
@@ -243,7 +243,7 @@ pub fn (v Value) multiply(a Value) Value {
 			f64(v) * f64(a as f64)
 		}
 		else {
-			panic('(${@FILE_LINE}) Value.multiply can not multiply "${v.print()}"')
+			panic('(${@FILE_LINE}) Value.multiply can not multiply "${v.literal()}"')
 		}
 	}
 }
@@ -252,7 +252,7 @@ pub fn (v Value) divide(a Value) Value {
 	match a {
 		f64, int {}
 		else {
-			panic('(${@FILE_LINE}) Value.divide(a) can not divide "${a.print()}"')
+			panic('(${@FILE_LINE}) Value.divide(a) can not divide "${a.literal()}"')
 		}
 	}
 	return match v {
@@ -263,7 +263,7 @@ pub fn (v Value) divide(a Value) Value {
 			f64(v) / f64(a as f64)
 		}
 		else {
-			panic('(${@FILE_LINE}) Value.divide can not divide "${v.print()}"')
+			panic('(${@FILE_LINE}) Value.divide can not divide "${v.literal()}"')
 		}
 	}
 }

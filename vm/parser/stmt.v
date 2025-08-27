@@ -12,28 +12,36 @@ pub fn (mut p Parser) stmt() {
 	cur := p.cur
 	// kind := cur.kind
 
+	if cur.kind == .key_assert {
+		p.assert_stmt()
+		return
+	}
+
 	if p.check(.ident) {
 		if cur.lexeme in w.print_identifiers {
 			p.print_stmt()
 		} else {
 			p.decl_stmt()
 		}
+		return
 	} else if p.check(.eof) {
 		return
-	} else {
-		p.expr_stmt()
 	}
-	// match kind {
-	// 	.eof {
-	// 		break
-	// 	}
-	// 	.number, .dash, .not, .lpar, .plus, .star, .slash, .key_true, .key_false, .string {
-	// 		p.expr()
-	// 	}
-	// 	else {
-	// 		panic('TODO: token.Kind "${kind}" not implemented')
-	// 	}
-	// }
+
+	p.expr_stmt()
+}
+
+pub fn (mut p Parser) assert_stmt() {
+	tok := p.cur
+	start_pos := tok.pos()
+	if tok.kind != .key_assert {
+		p.error_stmt('(${@FILE_LINE}) expected "assert" got "${tok.lexeme}"',
+			pos: start_pos
+		)
+	}
+	p.next()
+	p.expr()
+	p.emit_op(.assert)
 }
 
 pub fn (mut p Parser) print_stmt() {
@@ -91,36 +99,30 @@ pub fn (mut p Parser) define_var(index int) {
 pub fn (mut p Parser) decl_stmt() {
 	tok := p.cur
 	global_index := p.var() // parseVariable
-
+	assert global_index >= 0 && global_index < 256, 'TODO index stuff ...'
 	if p.match(.decl_assign) {
+		// varDeclaration
 		p.expr()
-		// dump(p)
-		p.define_var(global_index)
-		// val_index := p.var()
-		// p.emit_op_byte(.set_global, u8(val_index))
-		// p.emit_constant(p.prev.lexeme)
-		return
-	}
-	if p.match(.assign) {
-		p.expr()
-		// dump(p)
-		p.emit_op_byte(.set_global, u8(global_index))
-		// p.define_var(global_index)
-		return
-	}
 
-	// if p.match(.colon_colon) {
-	// 	return
-	// } else if p.match(.decl_assign) {
-	// 	p.define_var(global_index)
-	// 	// p.expr()
-	// 	// p.emit_op_byte(.set_global, u8(global_index))
+		p.define_var(global_index)
+		// p.emit_op_byte(.get_global, u8(global_index))
+		// p.emit_op_byte(.set_global, u8(global_index))
+		// p.emit_op(.pop)
+		return
+	} else if p.match(.colon_colon) {
+		p.expr()
+		p.define_var(global_index) // TODO: define *const* / immutable var
+		return
+	}
+	//  else if p.match(.assign) {
+	// 	p.expr()
+	// 	p.emit_op_byte(.set_global, u8(global_index))
 	// 	return
 	// }
+
 	p.error_stmt('(${@FILE_LINE}) could not parse declaration statement',
 		pos: tok.pos()
 	)
-	// p.stmt()
 }
 
 pub fn (mut p Parser) expr_stmt() {
