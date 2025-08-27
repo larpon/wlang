@@ -7,14 +7,6 @@ import w.vm.value as _ { Value }
 import w.token
 import w.scanner
 
-@[params]
-pub struct Config {
-pub:
-	file   string
-	source string
-	dump   bool
-}
-
 @[noinit]
 pub struct Parser {
 pub:
@@ -30,6 +22,8 @@ mut:
 	ignore []token.Kind = [.whitespace, .nl, .comment, .semi_colon]
 pub mut:
 	errors []w.WError
+	// TODO: figure access pattern of this global
+	current &Compiler = unsafe { nil }
 }
 
 @[params]

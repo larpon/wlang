@@ -24,6 +24,8 @@ pub enum OpCode as u8 {
 	define_global
 	get_global
 	set_global
+	get_local
+	set_local
 }
 
 pub struct Chunk {
@@ -52,6 +54,15 @@ pub fn (mut c Chunk) write_op(op OpCode, line int) {
 pub fn (mut c Chunk) add_constant(v Value) int {
 	c.constants << v
 	return c.constants.len - 1
+}
+
+pub fn (mut c Chunk) has_constant(v Value) bool {
+	for constant in c.constants {
+		if constant == v {
+			return true
+		}
+	}
+	return false
 }
 
 pub fn (mut c Chunk) write_constant(v Value, line int) int {
@@ -92,10 +103,19 @@ pub fn (c &Chunk) disassemble_instruction(offset int) int {
 
 	match instruction {
 		.return {
+			// simpleInstruction
 			eprintln('${offset:04} ${line_info} .${instruction}')
 			return offset + 1
 		}
+		.get_local, .set_local {
+			// byteInstruction(const char* name, Chunk* chunk, int offset)
+			slot := c.code[offset + 1]
+			// printf("%-16s %4d\n", name, slot);
+			eprintln('${offset:04} ${line_info} .${instruction} -> ${slot}')
+			return offset + 2
+		}
 		.constant, .define_global, .get_global, .set_global {
+			// constantInstruction
 			constant_index := c.code[offset + 1]
 			constant_value := c.constants[constant_index]
 			constant := constant_value.literal()
@@ -103,6 +123,7 @@ pub fn (c &Chunk) disassemble_instruction(offset int) int {
 			return offset + 1 + 1
 		}
 		.constant_u32 {
+			// constantInstruction
 			mut b32 := [util.c_u32_size]u8{}
 			b32[0] = c.code[offset + 1]
 			b32[1] = c.code[offset + 2]
@@ -116,6 +137,7 @@ pub fn (c &Chunk) disassemble_instruction(offset int) int {
 		}
 		.assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate, .true, .false,
 		.println, .pop {
+			// simpleInstruction
 			eprintln('${offset:04} ${line_info} .${instruction}')
 			return offset + 1
 		}

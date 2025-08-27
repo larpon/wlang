@@ -27,7 +27,8 @@ mut:
 	ip        int // TODO: yes this is slower than the original pointer arithmetics...
 	stack     [$d('stack_max', 256)]Value
 	stack_len int
-	current   &compiler.Compiler = unsafe { nil }
+	// TODO: figure access pattern of this global
+	current &compiler.Compiler = unsafe { nil }
 }
 
 pub enum Result {
@@ -66,7 +67,9 @@ pub fn (mut v VM) interpret(config Config) !Result {
 
 pub fn (mut v VM) compile(config Config) ! {
 	v.current = compiler.new(source: config.source, file: config.file, dump: config.dump)
+	// TODO: figure access pattern of this global
 	mut c := v.current
+	c.current = v.current
 	v.chunk = c.parse()!
 
 	if c.errors.len > 0 {
@@ -294,6 +297,14 @@ pub fn (mut v VM) run() Result {
 					return .runtime_error
 				}
 				v.globals[name] = v.stack_peek(0)
+			}
+			.get_local {
+				slot := v.read_byte()
+				v.stack_push(v.stack[slot])
+			}
+			.set_local {
+				slot := v.read_byte()
+				v.stack[slot] = v.stack_peek(0)
 			}
 		}
 	}

@@ -24,7 +24,12 @@ pub fn (mut p Parser) stmt() {
 			p.decl_stmt()
 		}
 		return
-	} else if p.check(.eof) {
+	} else if p.match(.lcbr) {
+		p.current.begin_scope()
+		p.block_stmt()
+		p.current.end_scope()
+		return
+	} else if p.match(.eof) {
 		return
 	}
 
@@ -83,6 +88,11 @@ pub fn (mut p Parser) var() int {
 		return -1
 	}
 
+	p.declare_var()
+	if p.current.scope_depth > 0 {
+		return 0
+	}
+
 	// return identifierConstant(&parser.previous);
 	return p.ident_constant(p.prev)
 }
@@ -92,7 +102,42 @@ pub fn (mut p Parser) ident_constant(tok token.Token) int {
 	return p.chunk.write_constant(tok.lexeme, tok.pos().line)
 }
 
+pub fn (mut p Parser) declare_var() {
+	// declareVariable
+	if p.current.scope_depth == 0 {
+		return
+	}
+	tok := p.prev
+
+	// if p.chunk.has_constant(tok.lexeme) {
+	// 	p.error_stmt('(${@FILE_LINE}) could not declare variable "${tok.lexeme}" another (global) variable with this name exists. Shadowing is not allowed',
+	// 		pos: tok.pos()
+	// 	)
+	// }
+
+	for i := p.current.locals_len - 1; i >= 0; i-- {
+		local := p.current.locals[i]
+		if local.depth != -1 && local.depth < p.current.scope_depth {
+			break
+		}
+		// if (identifiersEqual(name, &local->name)) {
+		if tok.lexeme == local.tok.lexeme {
+			// TODO: for W there should be *no* shadowing allowed at all, also check global scope somehow??
+			p.error_stmt('(${@FILE_LINE}) could not declare variable "${tok.lexeme}" another variable with this name exists. Shadowing is not allowed',
+				pos: tok.pos()
+			)
+		}
+	}
+
+	p.current.add_local(tok)
+}
+
 pub fn (mut p Parser) define_var(index int) {
+	// defineVariable
+	if p.current.scope_depth > 0 {
+		p.current.mark_initialized()
+		return
+	}
 	p.emit_op_byte(.define_global, u8(index))
 }
 
@@ -124,4 +169,21 @@ pub fn (mut p Parser) decl_stmt() {
 pub fn (mut p Parser) expr_stmt() {
 	p.expr()
 	p.emit_op(.pop)
+}
+
+pub fn (mut p Parser) block_stmt() {
+	start_pos := p.prev.pos()
+	// block
+	for !p.check(.rcbr) && !p.check(.eof) {
+		p.decl()
+	}
+	//  if p.match(.eof) {
+	// 	return
+	// }
+	p.expect(.rcbr) or {
+		p.error_stmt('(${@FILE_LINE}) could not parse end of block statement ${err.msg()}',
+			pos: start_pos
+		)
+		return
+	}
 }

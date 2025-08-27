@@ -2,6 +2,7 @@ module compiler
 
 // import w
 import w.token
+import w.vm.chunk { OpCode }
 
 pub fn (mut p Parser) expr() {
 	p.precedence(.assignment)
@@ -113,20 +114,37 @@ pub fn variable(mut p Parser, can_assign bool) {
 	prev := p.prev
 	match prev.kind {
 		.ident {
-			// namedVariable
-			index := p.ident_constant(p.prev)
-			// TODO: ensure u8 -> int index is correct...
-
-			if can_assign && (p.match(.assign)) {
-				p.expr()
-				p.emit_op_byte(.set_global, u8(index))
-			} else {
-				p.emit_op_byte(.get_global, u8(index))
-			}
+			p.named_variable(can_assign)
 		}
 		else {
 			p.error('(${@FILE_LINE}) reached unexpected code path', pos: prev.pos())
 		}
+	}
+}
+
+pub fn (mut p Parser) named_variable(can_assign bool) {
+	// namedVariable
+	prev := p.prev
+
+	mut get_op := OpCode.get_global
+	mut set_op := OpCode.set_global
+
+	mut arg := p.current.resolve_local(prev)
+	if arg != -1 {
+		get_op = .get_local
+		set_op = .set_local
+	} else {
+		arg = p.ident_constant(p.prev)
+		get_op = .get_global
+		set_op = .set_global
+	}
+	// TODO: ensure u8 -> int index is correct...
+
+	if can_assign && (p.match(.assign)) {
+		p.expr()
+		p.emit_op_byte(set_op, u8(arg))
+	} else {
+		p.emit_op_byte(get_op, u8(arg))
 	}
 }
 
