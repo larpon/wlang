@@ -1,4 +1,4 @@
-module parser
+module compiler
 
 // import w
 import w.token

@@ -4,7 +4,7 @@ import w
 import w.util
 import w.vm.chunk { Chunk, OpCode }
 import w.vm.value as _ { Value }
-import w.vm.parser
+import w.vm.compiler
 
 const c_stack_max = $d('stack_max', 256)
 
@@ -27,6 +27,7 @@ mut:
 	ip        int // TODO: yes this is slower than the original pointer arithmetics...
 	stack     [$d('stack_max', 256)]Value
 	stack_len int
+	current   &compiler.Compiler = unsafe { nil }
 }
 
 pub enum Result {
@@ -44,11 +45,16 @@ pub fn make() VM {
 // 	return &VM{}
 // }
 
-fn (mut v VM) init() {
+pub fn (mut v VM) init() {
 	v.errors.clear()
 	v.chunk.init()
 	v.ip = 0
 	v.stack_len = 0
+}
+
+pub fn (mut v VM) shutdown() {
+	v.init()
+	unsafe { free(v.current) }
 }
 
 pub fn (mut v VM) interpret(config Config) !Result {
@@ -59,12 +65,13 @@ pub fn (mut v VM) interpret(config Config) !Result {
 }
 
 pub fn (mut v VM) compile(config Config) ! {
-	mut p := parser.make(source: config.source, file: config.file, dump: config.dump)
-	v.chunk = p.parse()!
+	v.current = compiler.new(source: config.source, file: config.file, dump: config.dump)
+	mut c := v.current
+	v.chunk = c.parse()!
 
-	if p.errors.len > 0 {
+	if c.errors.len > 0 {
 		mut errors := ''
-		for e in p.errors {
+		for e in c.errors {
 			errors += e.msg() + '\n'
 		}
 		return error(errors.trim('\n'))

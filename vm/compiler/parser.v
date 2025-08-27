@@ -1,4 +1,4 @@
-module parser
+module compiler
 
 import w
 import w.util
@@ -6,13 +6,6 @@ import w.vm.chunk { Chunk, OpCode }
 import w.vm.value as _ { Value }
 import w.token
 import w.scanner
-
-pub fn make(config Config) Parser {
-	p := Parser{
-		config: config
-	}
-	return p
-}
 
 @[params]
 pub struct Config {

@@ -77,4 +77,5 @@ fn run(source string, config RunConfig) ! {
 	if config.dump {
 		dump(r)
 	}
+	v.shutdown()
 }
