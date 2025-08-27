@@ -124,7 +124,6 @@ pub fn (mut p Parser) decl_stmt() {
 }
 
 pub fn (mut p Parser) expr_stmt() {
-	p.next()
 	p.expr()
 	p.emit_op(.pop)
 }
