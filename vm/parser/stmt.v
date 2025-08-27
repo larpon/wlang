@@ -103,22 +103,18 @@ pub fn (mut p Parser) decl_stmt() {
 	if p.match(.decl_assign) {
 		// varDeclaration
 		p.expr()
-
 		p.define_var(global_index)
-		// p.emit_op_byte(.get_global, u8(global_index))
-		// p.emit_op_byte(.set_global, u8(global_index))
-		// p.emit_op(.pop)
 		return
 	} else if p.match(.colon_colon) {
+		// varDeclaration
 		p.expr()
 		p.define_var(global_index) // TODO: define *const* / immutable var
 		return
+	} else if p.match(.assign) {
+		p.expr()
+		p.emit_op_byte(.set_global, u8(global_index))
+		return
 	}
-	//  else if p.match(.assign) {
-	// 	p.expr()
-	// 	p.emit_op_byte(.set_global, u8(global_index))
-	// 	return
-	// }
 
 	p.error_stmt('(${@FILE_LINE}) could not parse declaration statement',
 		pos: tok.pos()

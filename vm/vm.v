@@ -287,7 +287,6 @@ pub fn (mut v VM) run() Result {
 					return .runtime_error
 				}
 				v.globals[name] = v.stack_peek(0)
-				v.stack_pop() // TODO: Why??
 			}
 		}
 	}
