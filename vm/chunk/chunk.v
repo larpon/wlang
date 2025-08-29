@@ -1,5 +1,6 @@
 module chunk
 
+import w
 import w.vm.value { Value }
 import w.util
 
@@ -26,32 +27,41 @@ pub enum OpCode as u8 {
 	set_global
 	get_local
 	set_local
+	jump_if_false
+	jump
+}
+
+@[params]
+pub struct Meta {
+pub mut:
+	pos      w.Pos
+	is_const bool
 }
 
 pub struct Chunk {
 pub mut:
 	code      []u8
 	constants []Value
-	lines     []int
+	meta      []Meta
 }
 
 pub fn (mut c Chunk) init() {
 	c.code.clear()
 	c.constants.clear()
-	c.lines.clear()
+	c.meta.clear()
 }
 
-pub fn (mut c Chunk) write(code u8, line int) {
+pub fn (mut c Chunk) write(code u8, meta Meta) {
 	c.code << code
-	c.lines << line
+	c.meta << meta
 }
 
-pub fn (mut c Chunk) write_op(op OpCode, line int) {
+pub fn (mut c Chunk) write_op(op OpCode, meta Meta) {
 	c.code << u8(op)
-	c.lines << line
+	c.meta << meta
 }
 
-pub fn (mut c Chunk) add_constant(v Value) int {
+fn (mut c Chunk) add_constant(v Value) int {
 	c.constants << v
 	return c.constants.len - 1
 }
@@ -65,20 +75,29 @@ pub fn (mut c Chunk) has_constant(v Value) bool {
 	return false
 }
 
-pub fn (mut c Chunk) write_constant(v Value, line int) int {
+pub fn (mut c Chunk) get_constant_meta(v Value) Meta {
+	for i, constant in c.constants {
+		if constant == v {
+			return c.meta[i]
+		}
+	}
+	return Meta{}
+}
+
+pub fn (mut c Chunk) write_constant(v Value, meta Meta) int {
 	index := c.add_constant(v)
 	if index > 255 {
 		eprintln('NOTE: Using .constant_u32 ...')
 		u32b := util.u32_to_fixed(u32(index))
-		c.write_op(.constant_u32, line)
+		c.write_op(.constant_u32, meta)
 		for b in u32b {
-			c.write(b, line)
+			c.write(b, meta)
 		}
 		return index // c.constants.len - 1
 	}
-	c.write_op(.constant, line)
+	c.write_op(.constant, meta)
 	assert index >= 0 && index <= 255
-	c.write(u8(index), line)
+	c.write(u8(index), meta)
 	return index // c.constants.len - 1
 }
 
@@ -95,13 +114,21 @@ pub fn (c &Chunk) disassemble_instruction(offset int) int {
 	code := c.code[offset]
 	instruction := OpCode.from(code) or { panic('unknown OpCode ${code}: ${err}') }
 
-	line_info := if offset > 0 && c.lines[offset] == c.lines[offset - 1] {
+	line_info := if offset > 0 && c.meta[offset].pos.line == c.meta[offset - 1].pos.line {
 		'   | '
 	} else {
-		'${c.lines[offset]:4}'
+		'${c.meta[offset].pos.line:4}'
 	}
 
 	match instruction {
+		.jump, .jump_if_false {
+			sign := 1
+			mut jump := u16(u16(c.code[offset + 1]) << 8)
+			jump |= c.code[offset + 2]
+			eprintln('${offset:04} ${line_info} .${instruction} ${offset + 3 + sign * jump}')
+			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
+			return offset + 3
+		}
 		.return {
 			// simpleInstruction
 			eprintln('${offset:04} ${line_info} .${instruction}')

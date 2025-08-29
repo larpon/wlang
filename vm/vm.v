@@ -87,6 +87,17 @@ fn (mut v VM) read_byte() u8 {
 	return b
 }
 
+fn (mut v VM) read_short() u16 {
+	// dump(v.ip)
+	// dump(v.chunk.code.len)
+	v.ip += 2
+	m2 := v.chunk.code[v.ip - 2]
+	m1 := v.chunk.code[v.ip - 1]
+	b := u16((u16(m2) << 8) | m1)
+	// dump(b)
+	return b
+}
+
 fn (mut v VM) stack_push(value Value) {
 	v.stack[v.stack_len] = value
 	v.stack_len++
@@ -150,6 +161,21 @@ pub fn (mut v VM) run() Result {
 
 		instruction := OpCode.from(v.read_byte()) or { panic(err) }
 		match instruction {
+			.jump {
+				offset := v.read_short()
+				v.ip += offset
+			}
+			.jump_if_false {
+				offset := v.read_short()
+				a := v.stack_peek(0)
+				if a.kind() != .bool {
+					v.error('(${@FILE_LINE}) expected bool operand, got "${a.literal()}"')
+				}
+				b := a as bool
+				if !b {
+					v.ip += offset
+				}
+			}
 			.return {
 				return .ok
 			}

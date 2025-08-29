@@ -129,7 +129,8 @@ pub fn (mut p Parser) named_variable(can_assign bool) {
 	mut get_op := OpCode.get_global
 	mut set_op := OpCode.set_global
 
-	mut arg := p.current.resolve_local(prev)
+	is_global := p.chunk.has_constant(prev.lexeme)
+	mut arg := if !is_global { p.current.resolve_local(prev) } else { -1 }
 	if arg != -1 {
 		get_op = .get_local
 		set_op = .set_local

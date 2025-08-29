@@ -7,6 +7,36 @@ import w.vm.value as _ { Value }
 import w.token
 import w.scanner
 
+pub const min_i8 = i8(-128)
+pub const max_i8 = i8(127)
+
+pub const min_i16 = i16(-32768)
+pub const max_i16 = i16(32767)
+
+pub const min_i32 = i32(-2147483648)
+pub const max_i32 = i32(2147483647)
+
+pub const min_int = int(-2147483648)
+pub const max_int = int(2147483647)
+
+// -9223372036854775808 is wrong, because C compilers parse literal values
+// without sign first, and 9223372036854775808 overflows i64, hence the
+// consecutive subtraction by 1
+pub const min_i64 = i64(-9223372036854775807 - 1)
+pub const max_i64 = i64(9223372036854775807)
+
+pub const min_u8 = u8(0)
+pub const max_u8 = u8(255)
+
+pub const min_u16 = u16(0)
+pub const max_u16 = u16(65535)
+
+pub const min_u32 = u32(0)
+pub const max_u32 = u32(4294967295)
+
+pub const min_u64 = u64(0)
+pub const max_u64 = u64(18446744073709551615)
+
 @[noinit]
 pub struct Parser {
 pub:
@@ -110,18 +140,46 @@ pub fn (p &Parser) done() bool {
 	return p.cur.kind == .eof
 }
 
+pub fn (mut p Parser) emit_jump(op_code OpCode) int {
+	assert op_code == .jump || op_code == .jump_if_false
+	p.emit_op(op_code)
+	p.emit_byte(0xff) // 16bit bytes for jumping over 65535 bytes of code
+	p.emit_byte(0xff)
+	// currentChunk()->count - 2
+	return p.chunk.code.len - 2
+}
+
+pub fn (mut p Parser) patch_jump(offset int) {
+	// -2 to adjust for the bytecode for the jump offset itself.
+	// currentChunk()->count - offset - 2;
+	jump := p.chunk.code.len - offset - 2
+
+	if jump > max_u16 {
+		p.error('can not jump over ${jump} bytes of code. Max is ${max_u16}')
+	}
+
+	// currentChunk()->code[offset] = (jump >> 8) & 0xff;
+	// currentChunk()->code[offset + 1] = jump & 0xff;
+	p.chunk.code[offset] = u8((jump >> 8) & 0xff)
+	p.chunk.code[offset + 1] = u8(jump & 0xff)
+}
+
 pub fn (mut p Parser) emit_op(op_code OpCode) {
-	p.chunk.write_op(op_code, p.cur.pos().line)
+	p.chunk.write_op(op_code, pos: p.cur.pos())
+}
+
+pub fn (mut p Parser) emit_byte(b u8) {
+	p.chunk.write(b, pos: p.cur.pos())
 }
 
 pub fn (mut p Parser) emit_op_byte(op_code OpCode, b2 u8) {
 	// "emit_bytes"
-	p.chunk.write_op(op_code, p.cur.pos().line)
-	p.chunk.write(b2, p.cur.pos().line)
+	p.chunk.write_op(op_code, pos: p.cur.pos())
+	p.chunk.write(b2, pos: p.cur.pos())
 }
 
 pub fn (mut p Parser) emit_constant(value Value) int {
-	return p.chunk.write_constant(value, p.cur.pos().line)
+	return p.chunk.write_constant(value, pos: p.cur.pos())
 }
 
 // // cur returns the token currently parsed.

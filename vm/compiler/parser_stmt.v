@@ -24,6 +24,9 @@ pub fn (mut p Parser) stmt() {
 			p.decl_stmt()
 		}
 		return
+	} else if p.match(.key_if) {
+		p.if_stmt()
+		return
 	} else if p.match(.lcbr) {
 		p.current.begin_scope()
 		p.block_stmt()
@@ -79,6 +82,20 @@ pub fn (mut p Parser) print_stmt() {
 	p.emit_op(.println)
 }
 
+pub fn (mut p Parser) if_stmt() {
+	p.expr()
+	then_jump := p.emit_jump(.jump_if_false)
+	p.emit_op(.pop)
+	p.stmt()
+	else_jump := p.emit_jump(.jump)
+	p.patch_jump(then_jump)
+	p.emit_op(.pop)
+	if p.match(.key_else) {
+		p.stmt()
+	}
+	p.patch_jump(else_jump)
+}
+
 pub fn (mut p Parser) var() int {
 	// parseVariable
 	p.expect(.ident) or {
@@ -99,7 +116,7 @@ pub fn (mut p Parser) var() int {
 
 pub fn (mut p Parser) ident_constant(tok token.Token) int {
 	// return identifierConstant(&parser.previous);
-	return p.chunk.write_constant(tok.lexeme, tok.pos().line)
+	return p.chunk.write_constant(tok.lexeme, pos: tok.pos())
 }
 
 pub fn (mut p Parser) declare_var() {
@@ -117,28 +134,38 @@ pub fn (mut p Parser) declare_var() {
 
 	for i := p.current.locals_len - 1; i >= 0; i-- {
 		local := p.current.locals[i]
-		if local.depth != -1 && local.depth < p.current.scope_depth {
-			break
-		}
-		// if (identifiersEqual(name, &local->name)) {
+
+		// NOTE: Omitting this disables *local* variable shadowing:
+		// if local.depth != -1 && local.depth < p.current.scope_depth {
+		// 	break
+		// }
+
+		// if (identifiersEqual(name, &local->name)) ...
 		if tok.lexeme == local.tok.lexeme {
 			// TODO: for W there should be *no* shadowing allowed at all, also check global scope somehow??
 			p.error_stmt('(${@FILE_LINE}) could not declare variable "${tok.lexeme}" another variable with this name exists. Shadowing is not allowed',
 				pos: tok.pos()
 			)
+			return
 		}
 	}
 
-	p.current.add_local(tok)
+	p.current.add_local(tok, pos: tok.pos())
 }
 
-pub fn (mut p Parser) define_var(index int) {
+pub fn (mut p Parser) define_var(index int, is_const bool) {
 	// defineVariable
 	if p.current.scope_depth > 0 {
 		p.current.mark_initialized()
+		if is_const {
+			p.current.mark_const()
+		}
 		return
 	}
 	p.emit_op_byte(.define_global, u8(index))
+	if is_const {
+		p.chunk.meta[index].is_const = true
+	}
 }
 
 pub fn (mut p Parser) decl_stmt() {
@@ -148,14 +175,33 @@ pub fn (mut p Parser) decl_stmt() {
 	if p.match(.decl_assign) {
 		// varDeclaration
 		p.expr()
-		p.define_var(global_index)
+		p.define_var(global_index, false)
 		return
 	} else if p.match(.colon_colon) {
 		// varDeclaration
 		p.expr()
-		p.define_var(global_index) // TODO: define *const* / immutable var
+		p.define_var(global_index, true) // TODO: define *const* / immutable var
 		return
 	} else if p.match(.assign) {
+		if p.current.scope_depth > 0 {
+			local_index := p.current.get_local_index(tok)
+			if local_index >= 0 {
+				local := p.current.locals[local_index]
+				if local.meta.is_const {
+					p.error_stmt('(${@FILE_LINE}) can not assign to local constant "${tok.lexeme}"',
+						pos: p.prev.pos()
+					)
+				}
+			}
+		} else {
+			meta := p.chunk.get_constant_meta(tok.lexeme)
+			if meta.is_const {
+				p.error_stmt('(${@FILE_LINE}) can not assign to constant "${tok.lexeme}"',
+					pos: p.prev.pos()
+				)
+			}
+		}
+
 		p.expr()
 		p.emit_op_byte(.set_global, u8(global_index))
 		return

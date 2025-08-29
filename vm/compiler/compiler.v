@@ -3,7 +3,7 @@ module compiler
 import w
 import w.util
 import w.token
-import w.vm.chunk { Chunk }
+import w.vm.chunk { Chunk, Meta }
 import w.vm.value as _
 
 const c_local_stack_max = $d('local_stack', 256)
@@ -20,6 +20,7 @@ pub struct Local {
 pub mut:
 	tok   token.Token
 	depth int
+	meta  Meta
 }
 
 pub struct Compiler {
@@ -70,7 +71,10 @@ pub fn (mut c Compiler) resolve_local(tok token.Token) int {
 		local := c.locals[i]
 		if tok.lexeme == local.tok.lexeme {
 			if local.depth == -1 {
-				c.error('can not read local variable in its own initializer', pos: tok.pos())
+				c.error('can not read local variable "${tok.lexeme}" in its own initializer',
+					pos: tok.pos()
+				)
+				// return -1
 			}
 			return i
 		}
@@ -78,7 +82,17 @@ pub fn (mut c Compiler) resolve_local(tok token.Token) int {
 	return -1
 }
 
-pub fn (mut c Compiler) add_local(tok token.Token) {
+pub fn (c &Compiler) get_local_index(tok token.Token) int {
+	for i := c.locals_len - 1; i >= 0; i-- {
+		local := c.locals[i]
+		if tok.lexeme == local.tok.lexeme {
+			return i
+		}
+	}
+	return -1
+}
+
+pub fn (mut c Compiler) add_local(tok token.Token, meta Meta) {
 	if c.locals_len >= c_local_stack_max {
 		c.error('too many local variables in function', pos: tok.pos())
 		return
@@ -88,11 +102,16 @@ pub fn (mut c Compiler) add_local(tok token.Token) {
 	// local->depth = current->scopeDepth;
 	c.locals[c.locals_len].tok = tok
 	c.locals[c.locals_len].depth = -1 // c.scope_depth
+	c.locals[c.locals_len].meta = meta
 	c.locals_len++
 }
 
 pub fn (mut c Compiler) mark_initialized() {
 	c.locals[c.locals_len - 1].depth = c.scope_depth
+}
+
+pub fn (mut c Compiler) mark_const() {
+	c.locals[c.locals_len - 1].meta.is_const = true
 }
 
 pub fn new_parser(config Config) &Parser {
