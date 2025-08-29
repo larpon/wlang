@@ -110,6 +110,26 @@ pub fn literal(mut p Parser, can_assign bool) {
 	}
 }
 
+pub fn and_(mut p Parser, can_assign bool) {
+	end_jump := p.emit_jump(.jump_if_false)
+
+	p.emit_op(.pop)
+	p.precedence(.and)
+
+	p.patch_jump(end_jump)
+}
+
+pub fn or_(mut p Parser, can_assign bool) {
+	else_jump := p.emit_jump(.jump_if_false)
+	end_jump := p.emit_jump(.jump)
+
+	p.patch_jump(else_jump)
+	p.emit_op(.pop)
+
+	p.precedence(.or)
+	p.patch_jump(end_jump)
+}
+
 pub fn variable(mut p Parser, can_assign bool) {
 	prev := p.prev
 	match prev.kind {
@@ -240,6 +260,18 @@ pub fn (mut p Parser) get_rule(kind token.Kind) Rule {
 				prefix: literal
 			}
 		}
+		.and {
+			Rule{
+				infix:      and_
+				precedence: .and
+			}
+		}
+		.or {
+			Rule{
+				infix:      or_
+				precedence: .or
+			}
+		}
 		.ident {
 			Rule{
 				prefix: variable
@@ -277,7 +309,7 @@ Rule rules[] = {
 [TOKEN_IDENTIFIER]    = {variable, NULL,   PREC_NONE}, // ADDED
 [TOKEN_STRING]        = {string,   NULL,   PREC_NONE}, // ADDED
   [TOKEN_NUMBER]        = {number,   NULL,   PREC_NONE},
-  [TOKEN_AND]           = {NULL,     NULL,   PREC_NONE},
+[TOKEN_AND]           = {NULL,     and,   PREC_AND}, // ADDED
   [TOKEN_CLASS]         = {NULL,     NULL,   PREC_NONE},
   [TOKEN_ELSE]          = {NULL,     NULL,   PREC_NONE},
 [TOKEN_FALSE]         = {literal,  NULL,   PREC_NONE}, // ADDED
@@ -285,7 +317,7 @@ Rule rules[] = {
   [TOKEN_FUN]           = {NULL,     NULL,   PREC_NONE},
   [TOKEN_IF]            = {NULL,     NULL,   PREC_NONE},
   [TOKEN_NIL]           = {NULL,     NULL,   PREC_NONE},
-  [TOKEN_OR]            = {NULL,     NULL,   PREC_NONE},
+[TOKEN_OR]            = {NULL,     or,   PREC_OR}, // ADDED
   [TOKEN_PRINT]         = {NULL,     NULL,   PREC_NONE},
   [TOKEN_RETURN]        = {NULL,     NULL,   PREC_NONE},
   [TOKEN_SUPER]         = {NULL,     NULL,   PREC_NONE},
