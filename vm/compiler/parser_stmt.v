@@ -91,7 +91,11 @@ pub fn (mut p Parser) if_stmt() {
 	p.patch_jump(then_jump)
 	p.emit_op(.pop)
 	if p.match(.key_else) {
-		p.stmt()
+		if p.match(.key_if) {
+			p.if_stmt()
+		} else {
+			p.stmt()
+		}
 	}
 	p.patch_jump(else_jump)
 }
