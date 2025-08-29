@@ -161,6 +161,10 @@ pub fn (mut v VM) run() Result {
 
 		instruction := OpCode.from(v.read_byte()) or { panic(err) }
 		match instruction {
+			.loop {
+				offset := v.read_short()
+				v.ip -= offset
+			}
 			.jump {
 				offset := v.read_short()
 				v.ip += offset

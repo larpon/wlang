@@ -149,6 +149,18 @@ pub fn (mut p Parser) emit_jump(op_code OpCode) int {
 	return p.chunk.code.len - 2
 }
 
+pub fn (mut p Parser) emit_loop(loop_start int) {
+	p.emit_op(.loop)
+
+	offset := p.chunk.code.len - loop_start + 2
+	if offset > max_u16 {
+		p.error('loop body too large. Max is ${max_u16}')
+	}
+
+	p.emit_byte(u8((offset >> 8) & 0xff))
+	p.emit_byte(u8(offset & 0xff))
+}
+
 pub fn (mut p Parser) patch_jump(offset int) {
 	// -2 to adjust for the bytecode for the jump offset itself.
 	// currentChunk()->count - offset - 2;

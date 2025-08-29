@@ -12,6 +12,8 @@ pub fn (mut p Parser) stmt() {
 	cur := p.cur
 	// kind := cur.kind
 
+	// NOTE: remember to `return` before `expr_stmt`
+
 	if cur.kind == .key_assert {
 		p.assert_stmt()
 		return
@@ -27,6 +29,9 @@ pub fn (mut p Parser) stmt() {
 	} else if p.match(.key_if) {
 		p.if_stmt()
 		return
+	} else if p.match(.key_for) {
+		p.for_stmt()
+		return
 	} else if p.match(.lcbr) {
 		p.current.begin_scope()
 		p.block_stmt()
@@ -36,6 +41,7 @@ pub fn (mut p Parser) stmt() {
 		return
 	}
 
+	// NOTE: remember to `return` before `expr_stmt`
 	p.expr_stmt()
 }
 
@@ -98,6 +104,82 @@ pub fn (mut p Parser) if_stmt() {
 		}
 	}
 	p.patch_jump(else_jump)
+}
+
+pub fn (mut p Parser) for_stmt() {
+	// mut pos := p.cur().pos()
+	// start_pos := pos
+	// p.expect(.key_for) or {
+	// 	return p.error_stmt('(${@FILE_LINE}) could not parse for statement ${err.msg()}', pos: pos)
+	// }
+	//
+	// // infinite loop
+	// if p.cur().kind == .lcbr {
+	// 	body_stmt := p.block_stmt()
+	// 	return ast.ForStmt{
+	// 		pos:  start_pos
+	// 		init: ast.ExprStmt{
+	// 			pos:  start_pos
+	// 			expr: ast.BoolLitExpr{
+	// 				pos:   start_pos
+	// 				value: true
+	// 			}
+	// 		}
+	// 		cond: none
+	// 		incr: none
+	// 		body: body_stmt
+	// 	}
+	// }
+	//
+	// ignored_semi := p.ignore.contains(.semi_colon)
+	// if ignored_semi {
+	// 	p.ignore.delete(p.ignore.index(.semi_colon))
+	// }
+	//
+
+	loop_start := p.chunk.code.len
+
+	// "while"
+	p.expr()
+
+	exit_jump := p.emit_jump(.jump_if_false)
+	p.emit_op(.pop)
+	p.stmt()
+	p.emit_loop(loop_start)
+
+	p.patch_jump(exit_jump)
+	p.emit_op(.pop)
+	//
+	// init := p.stmt()
+	// pos = p.cur().pos()
+	// p.expect(.semi_colon) or {
+	// 	return p.error_stmt('(${@FILE_LINE}) could not parse for statement *initializer* expression ${err.msg()}',
+	// 		pos: pos
+	// 	)
+	// }
+	// cond := p.any_expr(.default)
+	// pos = p.cur().pos()
+	// p.expect(.semi_colon) or {
+	// 	return p.error_stmt('(${@FILE_LINE}) could not parse for statement *condition* expression ${err.msg()}',
+	// 		pos: pos
+	// 	)
+	// }
+	// if ignored_semi {
+	// 	p.ignore << .semi_colon
+	// }
+	//
+	// incr := p.any_expr(.default)
+	// // pos = p.cur().pos()
+	//
+	// body_stmt := p.block_stmt()
+	//
+	// return ast.ForStmt{
+	// 	pos:  start_pos
+	// 	init: init
+	// 	cond: cond
+	// 	incr: incr
+	// 	body: body_stmt
+	// }
 }
 
 pub fn (mut p Parser) var() int {

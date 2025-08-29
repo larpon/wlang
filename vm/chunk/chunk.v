@@ -29,6 +29,7 @@ pub enum OpCode as u8 {
 	set_local
 	jump_if_false
 	jump
+	loop
 }
 
 @[params]
@@ -121,6 +122,14 @@ pub fn (c &Chunk) disassemble_instruction(offset int) int {
 	}
 
 	match instruction {
+		.loop {
+			sign := -1
+			mut jump := u16(u16(c.code[offset + 1]) << 8)
+			jump |= c.code[offset + 2]
+			eprintln('${offset:04} ${line_info} .${instruction} ${offset + 3 + sign * jump}')
+			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
+			return offset + 3
+		}
 		.jump, .jump_if_false {
 			sign := 1
 			mut jump := u16(u16(c.code[offset + 1]) << 8)
