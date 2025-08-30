@@ -116,7 +116,7 @@ pub fn (mut p Parser) for_stmt() {
 	start_pos := p.prev.pos()
 	p.current.begin_scope()
 	defer {
-		// Find any break placeholder instructions (which will be CODE_END in the bytecode) and replace them with real jumps.
+		// Find any break placeholder instructions (which will be .code_end in the bytecode) and replace them with real jumps.
 		mut i := 0
 		for i < p.chunk.code.len {
 			if unsafe { OpCode(p.chunk.code[i]) } == .code_end {
