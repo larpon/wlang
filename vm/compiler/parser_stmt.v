@@ -32,6 +32,12 @@ pub fn (mut p Parser) stmt() {
 	} else if p.match(.key_for) {
 		p.for_stmt()
 		return
+	} else if p.match(.key_break) {
+		p.break_stmt()
+		return
+	} else if p.match(.key_continue) {
+		p.continue_stmt()
+		return
 	} else if p.match(.lcbr) {
 		p.current.begin_scope()
 		p.block_stmt()
@@ -111,12 +117,30 @@ pub fn (mut p Parser) for_stmt() {
 	p.current.begin_scope()
 	defer { p.current.end_scope() }
 
+	// +continue
+	mut surrounding_loop_start := 0
+	mut surrounding_loop_scope_depth := 0
+	// -continue
+
 	// infinite loop
 	if p.check(.lcbr) {
 		// "for { ... }"
-		loop_start := p.chunk.code.len
+		// loop_start := p.chunk.code.len
+
+		// +continue
+		surrounding_loop_start = p.innermost_loop_start
+		surrounding_loop_scope_depth = p.innermost_loop_scope_depth
+		p.innermost_loop_start = p.chunk.code.len
+		p.innermost_loop_scope_depth = p.current.scope_depth
+		// -continue
+
 		p.stmt()
-		p.emit_loop(loop_start)
+		// p.emit_loop(loop_start)
+		// +continue
+		p.emit_loop(p.innermost_loop_start)
+		p.innermost_loop_start = surrounding_loop_start
+		p.innermost_loop_scope_depth = surrounding_loop_scope_depth
+		// -continue
 		return
 	}
 
@@ -143,17 +167,33 @@ pub fn (mut p Parser) for_stmt() {
 	// dump(p.queue)
 	if is_while_style {
 		// eprintln('while-style for (${p.cur.kind})')
-		loop_start_while := p.chunk.code.len
+
+		// loop_start_while := p.chunk.code.len
+		// +continue
+		surrounding_loop_start = p.innermost_loop_start
+		surrounding_loop_scope_depth = p.innermost_loop_scope_depth
+		p.innermost_loop_start = p.chunk.code.len
+		p.innermost_loop_scope_depth = p.current.scope_depth
+		// -continue
+
 		// "while"-style loop START
 		p.expr() // initializer or while-condition
+
 		//  // "while"-style loop BODY
 		exit_jump := p.emit_jump(.jump_if_false)
 		p.emit_op(.pop)
 		p.stmt()
-		p.emit_loop(loop_start_while)
+		// p.emit_loop(loop_start_while)
+		p.emit_loop(p.innermost_loop_start)
 
 		p.patch_jump(exit_jump)
 		p.emit_op(.pop)
+
+		// +continue
+		p.innermost_loop_start = surrounding_loop_start
+		p.innermost_loop_scope_depth = surrounding_loop_scope_depth
+		// -continue
+
 		return
 	}
 
@@ -171,7 +211,6 @@ pub fn (mut p Parser) for_stmt() {
 		p.expr_stmt() // initializer (or while-condition??)
 	}
 
-	// TODO: while-condition ??
 	p.expect(.semi_colon) or {
 		p.error_stmt('(${@FILE_LINE}) could not parse for statement (initializer) ${err.msg()}',
 			pos: start_pos
@@ -179,7 +218,14 @@ pub fn (mut p Parser) for_stmt() {
 		return
 	}
 
-	mut loop_start := p.chunk.code.len
+	// +continue
+	surrounding_loop_start = p.innermost_loop_start
+	surrounding_loop_scope_depth = p.innermost_loop_scope_depth
+	p.innermost_loop_start = p.chunk.code.len
+	p.innermost_loop_scope_depth = p.current.scope_depth
+	// -continue
+
+	// mut loop_start := p.chunk.code.len
 
 	// eprintln('condition (for exit) (${p.cur.kind})')
 	// for exit / condition
@@ -216,24 +262,71 @@ pub fn (mut p Parser) for_stmt() {
 			return
 		}
 
-		p.emit_loop(loop_start)
-		loop_start = increment_start
+		// +continue
+		p.emit_loop(p.innermost_loop_start)
+		p.innermost_loop_start = increment_start
+		// -continue
+
+		// p.emit_loop(loop_start)
+		// loop_start = increment_start
+
 		p.patch_jump(body_jump)
 	}
 
 	// eprintln('body (${p.cur.kind})')
 	p.stmt()
-	p.emit_loop(loop_start)
+
+	// p.emit_loop(loop_start)
+	// +continue
+	p.emit_loop(p.innermost_loop_start)
+	// -continue
 
 	if exit_jump != -1 {
 		p.patch_jump(exit_jump)
 		p.emit_op(.pop) // Condition.
 	}
 
+	// +continue
+	p.innermost_loop_start = surrounding_loop_start
+	p.innermost_loop_scope_depth = surrounding_loop_scope_depth
+	// -continue
+
 	// NOTE: Restore ignoring of ";" if it was ignored before `for ;; {`
 	if ignored_semi {
 		p.ignore << .semi_colon
 	}
+}
+
+pub fn (mut p Parser) break_stmt() {
+	if p.innermost_loop_start == -1 {
+		p.error_stmt("can not use 'break' outside of a loop", pos: p.cur.pos())
+		return
+	}
+
+	// Discard any locals created inside the loop.
+	for i := p.current.locals_len - 1; i >= 0
+		&& p.current.locals[i].depth > p.innermost_loop_scope_depth; i-- {
+		p.emit_op(.pop)
+	}
+
+	// Jump to top of current innermost loop.
+	p.emit_loop(p.innermost_loop_start)
+}
+
+pub fn (mut p Parser) continue_stmt() {
+	if p.innermost_loop_start == -1 {
+		p.error_stmt("can not use 'continue' outside of a loop", pos: p.cur.pos())
+		return
+	}
+
+	// Discard any locals created inside the loop.
+	for i := p.current.locals_len - 1; i >= 0
+		&& p.current.locals[i].depth > p.innermost_loop_scope_depth; i-- {
+		p.emit_op(.pop)
+	}
+
+	// Jump to top of current innermost loop.
+	p.emit_loop(p.innermost_loop_start)
 }
 
 pub fn (mut p Parser) var() int {

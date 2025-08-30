@@ -24,6 +24,7 @@ pub mut:
 }
 
 pub struct Compiler {
+pub:
 	config Config
 mut:
 	locals      [$d('local_stack', 256)]Local
