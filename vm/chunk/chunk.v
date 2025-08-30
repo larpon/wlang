@@ -150,7 +150,7 @@ pub fn (c &Chunk) disassemble_instruction(offset int) int {
 			jump |= c.code[offset + 2]
 			eprintln('${offset:04} ${line_info} .${instruction} ${offset + 3 + sign * jump}')
 			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
-			return offset + 3
+			return offset + 1 + 2
 		}
 		.jump, .jump_if_false {
 			sign := 1
@@ -158,7 +158,7 @@ pub fn (c &Chunk) disassemble_instruction(offset int) int {
 			jump |= c.code[offset + 2]
 			eprintln('${offset:04} ${line_info} .${instruction} ${offset + 3 + sign * jump}')
 			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
-			return offset + 3
+			return offset + 1 + 2
 		}
 		.return, .code_end {
 			// simpleInstruction
@@ -170,7 +170,7 @@ pub fn (c &Chunk) disassemble_instruction(offset int) int {
 			slot := c.code[offset + 1]
 			// printf("%-16s %4d\n", name, slot);
 			eprintln('${offset:04} ${line_info} .${instruction} -> ${slot}')
-			return offset + 2
+			return offset + 1 + 1
 		}
 		.constant, .define_global, .get_global, .set_global {
 			// constantInstruction
