@@ -50,6 +50,8 @@ mut:
 	cur    token.Token
 	prev   token.Token
 	ignore []token.Kind = [.whitespace, .nl, .comment, .semi_colon]
+
+	queue []token.Token // TODO: should be optimized, only used for peeking
 pub mut:
 	errors []w.WError
 	// TODO: figure access pattern of this global
@@ -99,27 +101,7 @@ pub fn (mut p Parser) parse() !Chunk {
 	p.next()
 	for !p.scan.done() {
 		p.decl()
-
-		// // p.cur = p.scan.scan()
-		// kind := p.cur.kind
-		// if kind in p.ignore {
-		// 	continue
-		// }
-		// // p.tokens << tok
-		//
-		// match kind {
-		// 	.eof {
-		// 		break
-		// 	}
-		// 	.number, .dash, .not, .lpar, .plus, .star, .slash, .key_true, .key_false, .string {
-		// 		p.expr()
-		// 	}
-		// 	else {
-		// 		panic('TODO: token.Kind "${kind}" not implemented')
-		// 	}
-		// }
 	}
-	// if token.kind == .error {} ??? or:
 	if p.scan.errors.len > 0 {
 		for e in p.scan.errors {
 			p.errors << e
@@ -138,6 +120,95 @@ pub fn (p &Parser) done() bool {
 	// return p.index >= p.tokens.len
 	// return p.cur().kind == .eof
 	return p.cur.kind == .eof
+}
+
+// // cur returns the token currently parsed.
+// pub fn (p &Parser) cur() token.Token {
+// 	return p.tokens[p.index] or { token.eof() }
+// }
+
+// next forwards the parser by 1 token and returns current token.
+pub fn (mut p Parser) next() token.Token {
+	p.prev = p.cur
+	for {
+		if p.queue.len > 0 {
+			p.cur = p.queue.pop_left()
+		} else {
+			p.cur = p.scan.scan()
+		}
+		if p.config.dump {
+			dump(p.cur.flat())
+			// println(tok.flat())
+		}
+		if p.cur.kind in p.ignore {
+			continue
+		}
+		return p.cur
+	}
+	return token.eof()
+}
+
+pub fn (mut p Parser) peek() token.Token {
+	// if p.queue.len > n {
+	// 	for tok in p.queue.reverse() {
+	// 		peeked++
+	// 		if p.config.dump {
+	// 			dump(tok.flat())
+	// 			// println(tok.flat())
+	// 		}
+	// 		if tok.kind in p.ignore {
+	// 			continue
+	// 		}
+	// 		return tok
+	// 	}
+	// }
+	//
+	// assert p.queue.len == 0 // For now??!
+	for {
+		tok := p.scan.scan()
+		p.queue << tok
+		if p.config.dump {
+			dump(tok.flat())
+			// println(tok.flat())
+		}
+		if tok.kind in p.ignore {
+			continue
+		}
+		return tok
+	}
+	return token.eof()
+}
+
+// expect advances to the next token if the current token matches `expect`
+// the next token is returned.
+pub fn (mut p Parser) expect(expected token.Kind) !token.Token {
+	if expected == p.cur.kind {
+		return p.next()
+	}
+	return error('(${@FILE_LINE}) expected ".${expected}" got ".${p.cur.kind}"')
+}
+
+pub fn (mut p Parser) expect_any(expects ...token.Kind) !token.Token {
+	for expect in expects {
+		if expect == p.cur.kind {
+			return p.next()
+		}
+	}
+	return error('(${@FILE_LINE}) expected any of ${expects} got ".${p.cur.kind}"')
+}
+
+// match advances to the next token if the current token matches `expect`
+// the next token is returned.
+pub fn (mut p Parser) match(kind token.Kind) bool {
+	if p.check(kind) {
+		p.next()
+		return true
+	}
+	return false
+}
+
+pub fn (mut p Parser) check(kind token.Kind) bool {
+	return kind == p.cur.kind
 }
 
 pub fn (mut p Parser) emit_jump(op_code OpCode) int {
@@ -192,77 +263,6 @@ pub fn (mut p Parser) emit_op_byte(op_code OpCode, b2 u8) {
 
 pub fn (mut p Parser) emit_constant(value Value) int {
 	return p.chunk.write_constant(value, pos: p.cur.pos())
-}
-
-// // cur returns the token currently parsed.
-// pub fn (p &Parser) cur() token.Token {
-// 	return p.tokens[p.index] or { token.eof() }
-// }
-
-// next forwards the parser by 1 token and returns current token.
-pub fn (mut p Parser) next() token.Token {
-	p.prev = p.cur
-	for {
-		p.cur = p.scan.scan()
-		if p.config.dump {
-			dump(p.cur.flat())
-			// println(tok.flat())
-		}
-		if p.cur.kind in p.ignore {
-			continue
-		}
-		return p.cur
-	}
-	return token.eof()
-}
-
-// pub fn (p &Parser) peek(n i8) token.Token {
-//   mut i := p.scan.index() + n
-// 	for {
-// 		peek := p.scan.peek(n)
-// 		if peek.kind in p.ignore {
-// 			if n > 0 {
-// 				i++
-// 			} else {
-// 				i--
-// 			}
-// 			continue
-// 		}
-// 		return peek
-// 	}
-// 	return token.eof()
-// }
-
-// expect advances to the next token if the current token matches `expect`
-// the next token is returned.
-pub fn (mut p Parser) expect(expected token.Kind) !token.Token {
-	if expected == p.cur.kind {
-		return p.next()
-	}
-	return error('(${@FILE_LINE}) expected ".${expected}" got ".${p.cur.kind}"')
-}
-
-pub fn (mut p Parser) expect_any(expects ...token.Kind) !token.Token {
-	for expect in expects {
-		if expect == p.cur.kind {
-			return p.next()
-		}
-	}
-	return error('(${@FILE_LINE}) expected any of ${expects} got ".${p.cur.kind}"')
-}
-
-// match advances to the next token if the current token matches `expect`
-// the next token is returned.
-pub fn (mut p Parser) match(kind token.Kind) bool {
-	if p.check(kind) {
-		p.next()
-		return true
-	}
-	return false
-}
-
-pub fn (mut p Parser) check(kind token.Kind) bool {
-	return kind == p.cur.kind
 }
 
 pub fn (mut p Parser) error_stmt(msg string, error_config ErrorConfig) {

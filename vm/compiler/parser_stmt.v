@@ -107,79 +107,133 @@ pub fn (mut p Parser) if_stmt() {
 }
 
 pub fn (mut p Parser) for_stmt() {
-	// mut pos := p.cur().pos()
-	// start_pos := pos
-	// p.expect(.key_for) or {
-	// 	return p.error_stmt('(${@FILE_LINE}) could not parse for statement ${err.msg()}', pos: pos)
-	// }
-	//
-	// // infinite loop
-	// if p.cur().kind == .lcbr {
-	// 	body_stmt := p.block_stmt()
-	// 	return ast.ForStmt{
-	// 		pos:  start_pos
-	// 		init: ast.ExprStmt{
-	// 			pos:  start_pos
-	// 			expr: ast.BoolLitExpr{
-	// 				pos:   start_pos
-	// 				value: true
-	// 			}
-	// 		}
-	// 		cond: none
-	// 		incr: none
-	// 		body: body_stmt
-	// 	}
-	// }
-	//
-	// ignored_semi := p.ignore.contains(.semi_colon)
-	// if ignored_semi {
-	// 	p.ignore.delete(p.ignore.index(.semi_colon))
-	// }
-	//
+	start_pos := p.prev.pos()
+	p.current.begin_scope()
+	defer { p.current.end_scope() }
 
-	loop_start := p.chunk.code.len
+	// infinite loop
+	if p.check(.lcbr) {
+		// "for { ... }"
+		loop_start := p.chunk.code.len
+		p.stmt()
+		p.emit_loop(loop_start)
+		return
+	}
 
-	// "while"
-	p.expr()
+	// NOTE: Temporarily turn off ignoring of ";" since to detect `for ;; {`
+	ignored_semi := p.ignore.contains(.semi_colon)
+	if ignored_semi {
+		p.ignore.delete(p.ignore.index(.semi_colon))
+	}
 
-	exit_jump := p.emit_jump(.jump_if_false)
-	p.emit_op(.pop)
+	// Look-ahead and until "{" if semi_colon then go init,cond,incr else while??
+	mut is_while_style := true
+	mut peek := p.peek()
+	for peek.kind != .eof {
+		// dump(p.queue)
+		if peek.kind == .lcbr {
+			break
+		}
+		if peek.kind == .semi_colon {
+			is_while_style = false
+			break
+		}
+		peek = p.peek()
+	}
+	// dump(p.queue)
+	if is_while_style {
+		// eprintln('while-style for (${p.cur.kind})')
+		loop_start_while := p.chunk.code.len
+		// "while"-style loop START
+		p.expr() // initializer or while-condition
+		//  // "while"-style loop BODY
+		exit_jump := p.emit_jump(.jump_if_false)
+		p.emit_op(.pop)
+		p.stmt()
+		p.emit_loop(loop_start_while)
+
+		p.patch_jump(exit_jump)
+		p.emit_op(.pop)
+		return
+	}
+
+	// eprintln('initializer (${p.cur.kind})')
+	// initializer
+	if p.match(.semi_colon) {
+		// No initializer...
+		// eprintln('no initializer')
+	} else if p.check(.ident) {
+		// eprintln('var declaration initializer')
+		// i := x
+		p.decl_stmt()
+	} else {
+		// eprintln('expr_stmt initializer')
+		p.expr_stmt() // initializer (or while-condition??)
+	}
+
+	// TODO: while-condition ??
+	p.expect(.semi_colon) or {
+		p.error_stmt('(${@FILE_LINE}) could not parse for statement (initializer) ${err.msg()}',
+			pos: start_pos
+		)
+		return
+	}
+
+	mut loop_start := p.chunk.code.len
+
+	// eprintln('condition (for exit) (${p.cur.kind})')
+	// for exit / condition
+	mut exit_jump := -1
+	if !p.match(.semi_colon) {
+		// eprintln('> condition')
+		p.expr()
+		// consume(TOKEN_SEMICOLON, "Expect ';' after loop condition.");
+		p.expect(.semi_colon) or {
+			p.error_stmt('(${@FILE_LINE}) could not parse for statement (condition) ${err.msg()}',
+				pos: start_pos
+			)
+			return
+		}
+		// Jump out of the loop if the condition is false.
+		exit_jump = p.emit_jump(.jump_if_false)
+		p.emit_op(.pop) // Condition.
+	}
+
+	// increment
+	// eprintln('increment (${p.cur.kind})')
+	if !p.match(.lcbr) {
+		// eprintln('> increment')
+		body_jump := p.emit_jump(.jump)
+
+		increment_start := p.chunk.code.len
+		p.expr()
+		p.emit_op(.pop)
+		// consume(TOKEN_RIGHT_PAREN, "Expect ')' after for clauses.");
+		if !p.check(.lcbr) {
+			p.error_stmt('(${@FILE_LINE}) could not parse for statement (increment) expecting ".lcbr" got ".${p.cur.kind}"}',
+				pos: p.cur.pos()
+			)
+			return
+		}
+
+		p.emit_loop(loop_start)
+		loop_start = increment_start
+		p.patch_jump(body_jump)
+	}
+
+	// eprintln('body (${p.cur.kind})')
 	p.stmt()
 	p.emit_loop(loop_start)
 
-	p.patch_jump(exit_jump)
-	p.emit_op(.pop)
-	//
-	// init := p.stmt()
-	// pos = p.cur().pos()
-	// p.expect(.semi_colon) or {
-	// 	return p.error_stmt('(${@FILE_LINE}) could not parse for statement *initializer* expression ${err.msg()}',
-	// 		pos: pos
-	// 	)
-	// }
-	// cond := p.any_expr(.default)
-	// pos = p.cur().pos()
-	// p.expect(.semi_colon) or {
-	// 	return p.error_stmt('(${@FILE_LINE}) could not parse for statement *condition* expression ${err.msg()}',
-	// 		pos: pos
-	// 	)
-	// }
-	// if ignored_semi {
-	// 	p.ignore << .semi_colon
-	// }
-	//
-	// incr := p.any_expr(.default)
-	// // pos = p.cur().pos()
-	//
-	// body_stmt := p.block_stmt()
-	//
-	// return ast.ForStmt{
-	// 	pos:  start_pos
-	// 	init: init
-	// 	cond: cond
-	// 	incr: incr
-	// 	body: body_stmt
-	// }
+	if exit_jump != -1 {
+		p.patch_jump(exit_jump)
+		p.emit_op(.pop) // Condition.
+	}
+
+	// NOTE: Restore ignoring of ";" if it was ignored before `for ;; {`
+	if ignored_semi {
+		p.ignore << .semi_colon
+	}
 }
 
 pub fn (mut p Parser) var() int {
