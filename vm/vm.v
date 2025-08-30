@@ -120,11 +120,10 @@ fn (mut v VM) stack_peek(n u8) Value {
 fn (mut v VM) error(msg string, location w.Location) {
 	v.errors << w.WError{
 		text:     msg
-		location: location
-		//   w.Location{
-		// 	path: if s.config.file != '' { s.config.file } else { 'memory.w' }
-		// 	pos:  pos
-		// }
+		location: w.Location{
+			path: if v.current.config.file != '' { v.current.config.file } else { 'memory.w' }
+			// pos:  pos
+		}
 	}
 }
 
@@ -187,9 +186,7 @@ pub fn (mut v VM) run() Result {
 				value := v.stack_pop()
 				if value is bool {
 					if !value {
-						v.error('(${@FILE_LINE}) assert failed', w.Location{
-							path: v.current.config.file
-						})
+						v.error('(${@FILE_LINE}) assert failed')
 						return .runtime_error
 					}
 				} else {
