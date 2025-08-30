@@ -437,6 +437,7 @@ pub fn (mut p Parser) decl_stmt() {
 
 		p.expr()
 		p.emit_op_byte(.set_global, u8(global_index))
+		p.emit_op(.pop)
 		return
 	}
 
