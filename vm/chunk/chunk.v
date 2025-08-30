@@ -30,6 +30,7 @@ pub enum OpCode as u8 {
 	jump_if_false
 	jump
 	loop
+	code_end
 }
 
 @[params]
@@ -110,6 +111,27 @@ pub fn (c &Chunk) disassemble(name string) {
 	}
 }
 
+// Returns the number of bytes for the arguments to the instruction
+// at [ip] in [fn]'s bytecode.
+pub fn (c &Chunk) get_byte_count_for_arguments(ip int) int {
+	instruction := unsafe { OpCode(c.code[ip]) }
+	return match instruction {
+		.return, .code_end, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not,
+		.negate, .true, .false, .println, .pop {
+			0
+		}
+		.get_local, .set_local, .constant, .define_global, .get_global, .set_global {
+			1
+		}
+		.loop, .jump, .jump_if_false {
+			2
+		}
+		.constant_u32 {
+			4
+		}
+	}
+}
+
 pub fn (c &Chunk) disassemble_instruction(offset int) int {
 	// dump(c)
 	code := c.code[offset]
@@ -138,7 +160,7 @@ pub fn (c &Chunk) disassemble_instruction(offset int) int {
 			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
 			return offset + 3
 		}
-		.return {
+		.return, .code_end {
 			// simpleInstruction
 			eprintln('${offset:04} ${line_info} .${instruction}')
 			return offset + 1

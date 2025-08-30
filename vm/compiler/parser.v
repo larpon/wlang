@@ -216,7 +216,7 @@ pub fn (mut p Parser) check(kind token.Kind) bool {
 }
 
 pub fn (mut p Parser) emit_jump(op_code OpCode) int {
-	assert op_code == .jump || op_code == .jump_if_false
+	assert op_code in [OpCode.jump, .jump_if_false, .code_end]
 	p.emit_op(op_code)
 	p.emit_byte(0xff) // 16bit bytes for jumping over 65535 bytes of code
 	p.emit_byte(0xff)

@@ -2,7 +2,7 @@ module compiler
 
 import w
 import w.token
-// import w.vm.chunk { OpCode }
+import w.vm.chunk { OpCode }
 
 pub fn (mut p Parser) decl() {
 	p.stmt()
@@ -115,7 +115,22 @@ pub fn (mut p Parser) if_stmt() {
 pub fn (mut p Parser) for_stmt() {
 	start_pos := p.prev.pos()
 	p.current.begin_scope()
-	defer { p.current.end_scope() }
+	defer {
+		// Find any break placeholder instructions (which will be CODE_END in the bytecode) and replace them with real jumps.
+		mut i := 0
+		for i < p.chunk.code.len {
+			if unsafe { OpCode(p.chunk.code[i]) } == .code_end {
+				p.chunk.code[i] = u8(OpCode.jump)
+				p.patch_jump(i + 1)
+				i += 3
+			} else {
+				// Skip this instruction and its arguments.
+				i += 1 + p.chunk.get_byte_count_for_arguments(i)
+			}
+		}
+
+		p.current.end_scope()
+	}
 
 	// +continue
 	mut surrounding_loop_start := 0
@@ -310,7 +325,7 @@ pub fn (mut p Parser) break_stmt() {
 	}
 
 	// Jump to top of current innermost loop.
-	p.emit_loop(p.innermost_loop_start)
+	p.emit_jump(.code_end)
 }
 
 pub fn (mut p Parser) continue_stmt() {
@@ -409,11 +424,13 @@ pub fn (mut p Parser) decl_stmt() {
 		// varDeclaration
 		p.expr()
 		p.define_var(global_index, false)
+		// p.emit_op(.pop)
 		return
 	} else if p.match(.colon_colon) {
 		// varDeclaration
 		p.expr()
 		p.define_var(global_index, true) // TODO: define *const* / immutable var
+		// p.emit_op(.pop)
 		return
 	} else if p.match(.assign) {
 		if p.current.scope_depth > 0 {

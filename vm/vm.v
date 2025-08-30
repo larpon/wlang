@@ -179,6 +179,9 @@ pub fn (mut v VM) run() Result {
 					v.ip += offset
 				}
 			}
+			.code_end {
+				v.error('(${@FILE_LINE}) unexpected code_end instruction')
+			}
 			.return {
 				return .ok
 			}
