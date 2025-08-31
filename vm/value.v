@@ -1,8 +1,20 @@
-module value
+module vm
 
 pub type Value = f64 | int | bool | string | Fn | Struct
 
 pub struct Fn {
+	arity int // aka. "number of parameters the function expects"
+	chunk Chunk
+	name  string
+}
+
+pub enum FnType {
+	function
+	script
+}
+
+pub fn make_fn() Fn {
+	return Fn{}
 }
 
 pub struct Struct {
@@ -17,10 +29,16 @@ pub enum Kind as u8 {
 }
 
 pub fn (v Value) string() string {
+	if v is Fn {
+		return '<fn ${v.name}/${v.arity}>'
+	}
 	return v.literal().all_after("'").all_before("'")
 }
 
 pub fn (v Value) literal() string {
+	if v is Fn {
+		return '<fn ${v.name}/${v.arity}>'
+	}
 	return v.str().all_after('(').all_before(')')
 }
 

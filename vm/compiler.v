@@ -1,10 +1,8 @@
-module compiler
+module vm
 
 import w
 import w.util
 import w.token
-import w.vm.chunk { Chunk, Meta }
-import w.vm.value as _
 
 const c_local_stack_max = $d('local_stack', 256)
 
@@ -27,6 +25,9 @@ pub struct Compiler {
 pub:
 	config Config
 mut:
+	fun      Fn
+	fun_type FnType
+
 	locals      [$d('local_stack', 256)]Local
 	locals_len  int
 	scope_depth int
@@ -122,7 +123,7 @@ pub fn new_parser(config Config) &Parser {
 	return p
 }
 
-pub fn new(config Config) &Compiler {
+pub fn new_compiler(config Config) &Compiler {
 	c := &Compiler{
 		config: config
 	}

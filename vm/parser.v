@@ -1,9 +1,7 @@
-module compiler
+module vm
 
 import w
 import w.util
-import w.vm.chunk { Chunk, OpCode }
-import w.vm.value as _ { Value }
 import w.token
 import w.scanner
 

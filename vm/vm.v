@@ -2,20 +2,8 @@ module vm
 
 import w
 import w.util
-import w.vm.chunk { Chunk, OpCode }
-import w.vm.value as _ { Value }
-import w.vm.compiler
 
 const c_stack_max = $d('stack_max', 256)
-
-@[params]
-pub struct Config {
-pub:
-	file   string
-	source string
-	dump   bool
-	// tokens []token.Token
-}
 
 @[noinit]
 pub struct VM {
@@ -28,7 +16,7 @@ mut:
 	stack     [$d('stack_max', 256)]Value
 	stack_len int
 	// TODO: figure access pattern of this global
-	current &compiler.Compiler = unsafe { nil }
+	current &Compiler = unsafe { nil }
 }
 
 pub enum Result {
@@ -66,7 +54,7 @@ pub fn (mut v VM) interpret(config Config) !Result {
 }
 
 pub fn (mut v VM) compile(config Config) ! {
-	v.current = compiler.new(source: config.source, file: config.file, dump: config.dump)
+	v.current = new_compiler(config)
 	// TODO: figure access pattern of this global
 	mut c := v.current
 	c.current = v.current

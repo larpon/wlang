@@ -1,7 +1,6 @@
-module chunk
+module vm
 
 import w
-import w.vm.value { Value }
 import w.util
 
 pub enum OpCode as u8 {

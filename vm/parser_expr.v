@@ -1,8 +1,7 @@
-module compiler
+module vm
 
 // import w
 import w.token
-import w.vm.chunk { OpCode }
 
 pub fn (mut p Parser) expr() {
 	p.precedence(.assignment)
