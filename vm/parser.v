@@ -1,7 +1,7 @@
 module vm
 
 import w
-import w.util
+// import w.util
 import w.token
 import w.scanner
 
@@ -41,7 +41,7 @@ pub:
 	config Config
 mut:
 	scan   scanner.Scanner
-	chunk  Chunk
+	// chunk  Chunk
 	index  int = -1
 	source []u8
 	// tokens []token.Token
@@ -51,13 +51,10 @@ mut:
 
 	queue []token.Token // TODO: should be optimized, only used for peeking
 
-	innermost_loop_start       int = -1
-	innermost_loop_scope_depth int // = 0
-	innermost_loop_end         int = -1
 pub mut:
 	errors []w.WError
 	// TODO: figure access pattern of this global
-	current &Compiler = unsafe { nil }
+	// current &Compiler = unsafe { nil }
 }
 
 @[params]
@@ -78,40 +75,6 @@ pub enum Precedence as u8 {
 	unary      // ! -
 	call       // . ()
 	primary
-}
-
-pub type ParseFn = fn (mut Parser, bool)
-
-pub struct Rule {
-	prefix     ParseFn = dummy
-	infix      ParseFn = dummy
-	precedence Precedence
-}
-
-fn dummy(mut p Parser, can_assign bool) {}
-
-pub fn (mut p Parser) parse() !Chunk {
-	p.chunk.init()
-	p.scan = scanner.make(source: p.config.source, file: p.config.file)
-	p.source = p.scan.buffer
-
-	// mut prev_tok := token.make(.unknown, '', s.pos())
-	// mut tok := token.make(.unknown, '', s.pos())
-	p.cur = token.make(.unknown, '', p.scan.pos())
-	p.prev = token.make(.unknown, '', p.scan.pos())
-
-	p.next()
-	for !p.scan.done() {
-		p.decl()
-	}
-	if p.scan.errors.len > 0 {
-		for e in p.scan.errors {
-			p.errors << e
-		}
-	}
-	// END Parser
-	p.emit_op(.return)
-	return p.chunk
 }
 
 pub fn (p &Parser) last_error() w.WError {
@@ -213,133 +176,4 @@ pub fn (mut p Parser) check(kind token.Kind) bool {
 	return kind == p.cur.kind
 }
 
-pub fn (mut p Parser) emit_jump(op_code OpCode) int {
-	assert op_code in [OpCode.jump, .jump_if_false, .code_end]
-	p.emit_op(op_code)
-	p.emit_byte(0xff) // 16bit bytes for jumping over 65535 bytes of code
-	p.emit_byte(0xff)
-	// currentChunk()->count - 2
-	return p.chunk.code.len - 2
-}
 
-pub fn (mut p Parser) emit_loop(loop_start int) {
-	p.emit_op(.loop)
-
-	offset := p.chunk.code.len - loop_start + 2
-	if offset > max_u16 {
-		p.error('loop body too large. Max is ${max_u16}')
-	}
-
-	p.emit_byte(u8((offset >> 8) & 0xff))
-	p.emit_byte(u8(offset & 0xff))
-}
-
-pub fn (mut p Parser) patch_jump(offset int) {
-	// -2 to adjust for the bytecode for the jump offset itself.
-	// currentChunk()->count - offset - 2;
-	jump := p.chunk.code.len - offset - 2
-
-	if jump > max_u16 {
-		p.error('can not jump over ${jump} bytes of code. Max is ${max_u16}')
-	}
-
-	// currentChunk()->code[offset] = (jump >> 8) & 0xff;
-	// currentChunk()->code[offset + 1] = jump & 0xff;
-	p.chunk.code[offset] = u8((jump >> 8) & 0xff)
-	p.chunk.code[offset + 1] = u8(jump & 0xff)
-}
-
-pub fn (mut p Parser) emit_op(op_code OpCode) {
-	p.chunk.write_op(op_code, pos: p.cur.pos())
-}
-
-pub fn (mut p Parser) emit_byte(b u8) {
-	p.chunk.write(b, pos: p.cur.pos())
-}
-
-pub fn (mut p Parser) emit_op_byte(op_code OpCode, b2 u8) {
-	// "emit_bytes"
-	p.chunk.write_op(op_code, pos: p.cur.pos())
-	p.chunk.write(b2, pos: p.cur.pos())
-}
-
-pub fn (mut p Parser) emit_constant(value Value) int {
-	return p.chunk.write_constant(value, pos: p.cur.pos())
-}
-
-pub fn (mut p Parser) error_stmt(msg string, error_config ErrorConfig) {
-	p.error(msg, error_config)
-	// return ast.ErrorStmt{
-	// 	pos:   error_config.pos
-	// 	value: p.last_error()
-	// }
-}
-
-pub fn (mut p Parser) error_expr(msg string, error_config ErrorConfig) {
-	p.error(msg, error_config)
-	// return ast.ErrorExpr{
-	// 	pos:   error_config.pos
-	// 	value: p.last_error()
-	// }
-}
-
-// pub fn (mut p Parser) error_type(msg string, error_config ErrorConfig) ast.ErrorType {
-// 	p.error(msg, error_config)
-// 	return ast.ErrorType{
-// 		// pos:   error_config.pos
-// 		value: p.last_error()
-// 	}
-// }
-
-pub fn (mut p Parser) error(msg string, error_config ErrorConfig) {
-	details := error_config.details
-	mut text := msg
-	if p.source.len > 0 {
-		// TODO: yuk-sauce but good enough for now
-		source := p.source
-		pos := error_config.pos
-		// NOTE: pos.index == start of token
-		mut index_of_eol_above := util.index(source, `\n`, pos.index, -1) + 1
-		if index_of_eol_above < 0 {
-			index_of_eol_above = 0
-		}
-		mut index_of_start_above := util.index(source, `\n`, index_of_eol_above, -1) - 1
-		excerpt_before := source#[index_of_start_above..index_of_eol_above].clone()
-
-		mut index_of_eol := util.index(source, `\n`, pos.index, 1)
-		if index_of_eol < 0 {
-			index_of_eol = source.len
-		}
-		excerpt_mid := source#[index_of_eol_above..index_of_eol].clone()
-
-		mut index_of_eol_below := util.index(source, `\n`, index_of_eol, 1)
-		excerpt_after := source#[index_of_eol..index_of_eol_below].clone()
-		mut excerpt := ''
-
-		if excerpt_before.len > 0 {
-			excerpt += unsafe { tos_clone(excerpt_before.data) }
-		}
-		if excerpt_mid.len > 0 {
-			excerpt += unsafe { tos_clone(excerpt_mid.data) }
-			excerpt_underline := ' '.repeat(pos.index - index_of_eol_above) + '~'.repeat(pos.len)
-			excerpt += '\n' + excerpt_underline
-		}
-		if excerpt_after.len > 0 {
-			excerpt += unsafe { tos_clone(excerpt_after.data) }
-		}
-		text += '\n' + excerpt
-	}
-
-	p.errors << w.WError{
-		text:     text
-		location: w.Location{
-			path: if p.config.file != '' { p.config.file } else { 'memory.w' }
-			pos:  error_config.pos
-		}
-		details:  details
-	}
-
-	// TODO: make logic for syncronization of parser state somehow:
-	// https://craftinginterpreters.com/parsing-expressions.html#synchronizing-a-recursive-descent-parser
-	// p.next() // advance just one token after error for now...
-}

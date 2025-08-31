@@ -3,6 +3,7 @@ module vm
 import w
 import w.util
 import w.token
+import w.scanner
 
 const c_local_stack_max = $d('local_stack', 256)
 
@@ -33,19 +34,23 @@ mut:
 	scope_depth int
 	source      []u8
 	parser      &Parser = unsafe { nil }
+
+	innermost_loop_start       int = -1
+	innermost_loop_scope_depth int // = 0
+	innermost_loop_end         int = -1
 pub mut:
 	errors []w.WError
 	// TODO: figure access pattern of this global
 	current &Compiler = unsafe { nil }
 }
 
-pub fn (mut c Compiler) parse() !Chunk {
+pub fn (mut c Compiler) parse_chunk() !Chunk {
 	c.parser = new_parser(c.config)
 	// TODO: clean up this reference mess C is horrible in this regard...
 	mut p := c.parser
-	p.current = c.current
+	// c.parser.current = c.current
 	c.source = p.source
-	chnk := p.parse()!
+	chnk := c.parse()!
 
 	if p.errors.len > 0 {
 		c.errors << p.errors
@@ -62,7 +67,7 @@ pub fn (mut c Compiler) end_scope() {
 	c.scope_depth--
 
 	for c.locals_len > 0 && c.locals[c.locals_len - 1].depth > c.scope_depth {
-		c.parser.emit_op(.pop)
+		c.emit_op(.pop)
 		c.locals_len--
 	}
 }
@@ -116,6 +121,96 @@ pub fn (mut c Compiler) mark_const() {
 	c.locals[c.locals_len - 1].meta.is_const = true
 }
 
+  // TODO: clean up and move stuff to Parser.init ???
+pub fn (mut c Compiler) parse() !Chunk {
+  c.fun.chunk.init()
+  // TODO: move to Parser.init() ???
+  c.parser.scan = scanner.make(source: c.config.source, file: c.config.file)
+  c.parser.source = c.parser.scan.buffer
+
+  c.parser.cur = token.make(.unknown, '', c.parser.scan.pos())
+  c.parser.prev = token.make(.unknown, '', c.parser.scan.pos())
+
+  c.parser.next()
+  for !c.parser.scan.done() {
+    c.decl()
+  }
+
+  if c.parser.scan.errors.len > 0 {
+    for e in c.parser.scan.errors {
+      c.errors << e
+    }
+  }
+  // END Parser
+  c.emit_op(.return)
+  return c.fun.chunk
+}
+
+pub fn (mut c Compiler) emit_jump(op_code OpCode) int {
+	assert op_code in [OpCode.jump, .jump_if_false, .code_end]
+	c.emit_op(op_code)
+	c.emit_byte(0xff) // 16bit bytes for jumping over 65535 bytes of code
+	c.emit_byte(0xff)
+	// currentChunk()->count - 2
+	return c.fun.chunk.code.len - 2
+}
+
+pub fn (mut c Compiler) emit_loop(loop_start int) {
+	c.emit_op(.loop)
+
+	offset := c.fun.chunk.code.len - loop_start + 2
+	if offset > max_u16 {
+		c.error('loop body too large. Max is ${max_u16}')
+	}
+
+	c.emit_byte(u8((offset >> 8) & 0xff))
+	c.emit_byte(u8(offset & 0xff))
+}
+
+pub fn (mut c Compiler) patch_jump(offset int) {
+	// -2 to adjust for the bytecode for the jump offset itself.
+	// currentChunk()->count - offset - 2;
+	jump := c.fun.chunk.code.len - offset - 2
+
+	if jump > max_u16 {
+		c.error('can not jump over ${jump} bytes of code. Max is ${max_u16}')
+	}
+
+	// currentChunk()->code[offset] = (jump >> 8) & 0xff;
+	// currentChunk()->code[offset + 1] = jump & 0xff;
+	c.fun.chunk.code[offset] = u8((jump >> 8) & 0xff)
+	c.fun.chunk.code[offset + 1] = u8(jump & 0xff)
+}
+
+pub fn (mut c Compiler) emit_op(op_code OpCode) {
+	c.fun.chunk.write_op(op_code, pos: c.parser.cur.pos())
+}
+
+pub fn (mut c Compiler) emit_byte(b u8) {
+	c.fun.chunk.write(b, pos: c.parser.cur.pos())
+}
+
+pub fn (mut c Compiler) emit_op_byte(op_code OpCode, b2 u8) {
+	// "emit_bytes"
+	c.fun.chunk.write_op(op_code, pos: c.parser.cur.pos())
+	c.fun.chunk.write(b2, pos: c.parser.cur.pos())
+}
+
+pub fn (mut c Compiler) emit_constant(value Value) int {
+	return c.fun.chunk.write_constant(value, pos: c.parser.cur.pos())
+}
+
+pub type ParseFn = fn (mut Compiler, bool)
+
+pub struct Rule {
+	prefix     ParseFn = dummy
+	infix      ParseFn = dummy
+	precedence Precedence
+}
+
+fn dummy(mut c Compiler, can_assign bool) {}
+
+
 pub fn new_parser(config Config) &Parser {
 	p := &Parser{
 		config: config
@@ -128,6 +223,14 @@ pub fn new_compiler(config Config) &Compiler {
 		config: config
 	}
 	return c
+}
+
+pub fn (mut c Compiler) error_stmt(msg string, error_config ErrorConfig) {
+	c.error(msg, error_config)
+}
+
+pub fn (mut c Compiler) error_expr(msg string, error_config ErrorConfig) {
+	c.error(msg, error_config)
 }
 
 pub fn (mut c Compiler) error(msg string, error_config ErrorConfig) {

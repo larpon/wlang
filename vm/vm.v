@@ -58,7 +58,7 @@ pub fn (mut v VM) compile(config Config) ! {
 	// TODO: figure access pattern of this global
 	mut c := v.current
 	c.current = v.current
-	v.chunk = c.parse()!
+	v.chunk = c.parse_chunk()!
 
 	if c.errors.len > 0 {
 		mut errors := ''

@@ -3,205 +3,205 @@ module vm
 // import w
 import w.token
 
-pub fn (mut p Parser) expr() {
-	p.precedence(.assignment)
+pub fn (mut c Compiler) expr() {
+	c.precedence(.assignment)
 }
 
-pub fn number(mut p Parser, can_assign bool) {
-	// lit := p.cur.lexeme
-	lit := p.prev.lexeme
+pub fn number(mut c Compiler, can_assign bool) {
+	// lit := c.parser.cur.lexeme
+	lit := c.parser.prev.lexeme
 	// dump(lit)
 	if lit.index_any('.eE') >= 0 && lit[..2] !in ['0x', '0X', '0o', '0O', '0b', '0B'] {
 		// ast.FloatLitExpr
 		//	value: prefix + lit
-		p.emit_constant(lit.f64())
+		c.emit_constant(lit.f64())
 	} else {
 		// ast.IntegerLitExpr
 		//	value: prefix + lit
-		p.emit_constant(lit.int())
+		c.emit_constant(lit.int())
 	}
 }
 
-pub fn binary(mut p Parser, can_assign bool) {
-	prev := p.prev
+pub fn binary(mut c Compiler, can_assign bool) {
+	prev := c.parser.prev
 	operator_kind := prev.kind
-	rule := p.get_rule(operator_kind)
-	p.precedence(Precedence.from(u8(rule.precedence) + 1) or { Precedence.none })
+	rule := c.get_rule(operator_kind)
+	c.precedence(Precedence.from(u8(rule.precedence) + 1) or { Precedence.none })
 
 	match operator_kind {
 		.plus {
-			p.emit_op(.add)
+			c.emit_op(.add)
 			// TODO: some common operations like "+1" and "-1" could (should?) be optimized down to only 1 op...
 		}
 		.dash {
-			p.emit_op(.subtract)
+			c.emit_op(.subtract)
 		}
 		.star {
-			p.emit_op(.multiply)
+			c.emit_op(.multiply)
 		}
 		.slash {
-			p.emit_op(.divide)
+			c.emit_op(.divide)
 		}
 		.eq {
-			p.emit_op(.eq)
+			c.emit_op(.eq)
 		}
 		.ne {
-			p.emit_op(.eq)
-			p.emit_op(.not)
+			c.emit_op(.eq)
+			c.emit_op(.not)
 		}
 		.lt {
-			p.emit_op(.lt)
+			c.emit_op(.lt)
 		}
 		.le {
 			// TODO: can be optimized by having only 1 op for this
-			p.emit_op(.gt)
-			p.emit_op(.not)
+			c.emit_op(.gt)
+			c.emit_op(.not)
 		}
 		.gt {
-			p.emit_op(.gt)
+			c.emit_op(.gt)
 		}
 		.ge {
 			// TODO: can be optimized by having only 1 op for this
-			p.emit_op(.lt)
-			p.emit_op(.not)
+			c.emit_op(.lt)
+			c.emit_op(.not)
 		}
 		else {
-			p.error('(${@FILE_LINE}) reached unexpected code path', pos: prev.pos())
+			c.error('(${@FILE_LINE}) reached unexpected code path', pos: prev.pos())
 		}
 	}
 }
 
-pub fn grouping(mut p Parser, can_assign bool) {
-	// p.expect(.lpar) or { p.error(err.msg(), pos: p.cur.pos()) }
-	p.expr()
-	p.expect(.rpar) or { p.error(err.msg(), pos: p.cur.pos()) }
+pub fn grouping(mut c Compiler, can_assign bool) {
+	// c.parser.expect(.lpar) or { c.error(err.msg(), pos: c.parser.cur.pos()) }
+	c.expr()
+	c.parser.expect(.rpar) or { c.error(err.msg(), pos: c.parser.cur.pos()) }
 }
 
-pub fn unary(mut p Parser, can_assign bool) {
-	// p.expect_any(.dash, .not) or { p.error(err.msg(), pos: p.cur.pos()) }
-	prev := p.prev
-	p.precedence(.unary)
+pub fn unary(mut c Compiler, can_assign bool) {
+	// c.parser.expect_any(.dash, .not) or { c.error(err.msg(), pos: c.parser.cur.pos()) }
+	prev := c.parser.prev
+	c.precedence(.unary)
 	match prev.kind {
 		.not {
-			p.emit_op(.not)
+			c.emit_op(.not)
 		}
 		.dash {
-			p.emit_op(.negate)
+			c.emit_op(.negate)
 		}
 		else {
-			p.error('(${@FILE_LINE}) reached unexpected code path', pos: prev.pos())
+			c.error('(${@FILE_LINE}) reached unexpected code path', pos: prev.pos())
 		}
 	}
 }
 
-pub fn literal(mut p Parser, can_assign bool) {
-	prev := p.prev
+pub fn literal(mut c Compiler, can_assign bool) {
+	prev := c.parser.prev
 	match prev.kind {
 		.key_true {
-			p.emit_op(.true)
+			c.emit_op(.true)
 		}
 		.key_false {
-			p.emit_op(.false)
+			c.emit_op(.false)
 		}
 		else {
-			p.error('(${@FILE_LINE}) reached unexpected code path', pos: prev.pos())
+			c.error('(${@FILE_LINE}) reached unexpected code path', pos: prev.pos())
 		}
 	}
 }
 
-pub fn and_(mut p Parser, can_assign bool) {
-	end_jump := p.emit_jump(.jump_if_false)
+pub fn and_(mut c Compiler, can_assign bool) {
+	end_jump := c.emit_jump(.jump_if_false)
 
-	p.emit_op(.pop)
-	p.precedence(.and)
+	c.emit_op(.pop)
+	c.precedence(.and)
 
-	p.patch_jump(end_jump)
+	c.patch_jump(end_jump)
 }
 
-pub fn or_(mut p Parser, can_assign bool) {
-	else_jump := p.emit_jump(.jump_if_false)
-	end_jump := p.emit_jump(.jump)
+pub fn or_(mut c Compiler, can_assign bool) {
+	else_jump := c.emit_jump(.jump_if_false)
+	end_jump := c.emit_jump(.jump)
 
-	p.patch_jump(else_jump)
-	p.emit_op(.pop)
+	c.patch_jump(else_jump)
+	c.emit_op(.pop)
 
-	p.precedence(.or)
-	p.patch_jump(end_jump)
+	c.precedence(.or)
+	c.patch_jump(end_jump)
 }
 
-pub fn variable(mut p Parser, can_assign bool) {
-	prev := p.prev
+pub fn variable(mut c Compiler, can_assign bool) {
+	prev := c.parser.prev
 	match prev.kind {
 		.ident {
-			p.named_variable(can_assign)
+			c.named_variable(can_assign)
 		}
 		else {
-			p.error('(${@FILE_LINE}) reached unexpected code path', pos: prev.pos())
+			c.error('(${@FILE_LINE}) reached unexpected code path', pos: prev.pos())
 		}
 	}
 }
 
-pub fn (mut p Parser) named_variable(can_assign bool) {
+pub fn (mut c Compiler) named_variable(can_assign bool) {
 	// namedVariable
-	prev := p.prev
+	prev := c.parser.prev
 
 	mut get_op := OpCode.get_global
 	mut set_op := OpCode.set_global
 
-	is_global := p.chunk.has_constant(prev.lexeme)
-	mut arg := if !is_global { p.current.resolve_local(prev) } else { -1 }
+	is_global := c.fun.chunk.has_constant(prev.lexeme)
+	mut arg := if !is_global { c.resolve_local(prev) } else { -1 }
 	if arg != -1 {
 		get_op = .get_local
 		set_op = .set_local
 	} else {
-		arg = p.ident_constant(p.prev)
+		arg = c.ident_constant(c.parser.prev)
 		get_op = .get_global
 		set_op = .set_global
 	}
 	// TODO: ensure u8 -> int index is correct...
 
-	if can_assign && (p.match(.assign)) {
-		p.expr()
-		p.emit_op_byte(set_op, u8(arg))
+	if can_assign && (c.parser.match(.assign)) {
+		c.expr()
+		c.emit_op_byte(set_op, u8(arg))
 	} else {
-		p.emit_op_byte(get_op, u8(arg))
+		c.emit_op_byte(get_op, u8(arg))
 	}
 }
 
-pub fn strings(mut p Parser, can_assign bool) {
-	prev := p.prev
+pub fn strings(mut c Compiler, can_assign bool) {
+	prev := c.parser.prev
 	match prev.kind {
 		.string {
-			p.emit_constant(prev.lexeme.trim('\'"'))
+			c.emit_constant(prev.lexeme.trim('\'"'))
 		}
 		else {
-			p.error('(${@FILE_LINE}) reached unexpected code path', pos: prev.pos())
+			c.error('(${@FILE_LINE}) reached unexpected code path', pos: prev.pos())
 		}
 	}
 }
 
-pub fn (mut p Parser) precedence(precedence Precedence) {
-	p.next()
-	prefix_fn := p.get_rule(p.prev.kind).prefix
+pub fn (mut c Compiler) precedence(precedence Precedence) {
+	c.parser.next()
+	prefix_fn := c.get_rule(c.parser.prev.kind).prefix
 	if prefix_fn == dummy {
-		p.error('expected expression prefix fn from rule for "${p.prev.kind}"')
+		c.error('expected expression prefix fn from rule for "${c.parser.prev.kind}"')
 		return
 	}
 
 	can_assign := u8(precedence) <= u8(Precedence.assignment)
-	prefix_fn(mut p, can_assign)
+	prefix_fn(mut c, can_assign)
 
-	for u8(precedence) <= u8(p.get_rule(p.cur.kind).precedence) {
-		p.next()
-		infix_fn := p.get_rule(p.prev.kind).infix
-		infix_fn(mut p, can_assign)
+	for u8(precedence) <= u8(c.get_rule(c.parser.cur.kind).precedence) {
+		c.parser.next()
+		infix_fn := c.get_rule(c.parser.prev.kind).infix
+		infix_fn(mut c, can_assign)
 	}
-	if can_assign && p.match(.assign) {
-		p.error('invalid assignment target')
+	if can_assign && c.parser.match(.assign) {
+		c.error('invalid assignment target')
 	}
 }
 
-pub fn (mut p Parser) get_rule(kind token.Kind) Rule {
+pub fn (mut c Compiler) get_rule(kind token.Kind) Rule {
 	return match kind {
 		.lpar {
 			Rule{

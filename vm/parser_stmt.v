@@ -3,132 +3,132 @@ module vm
 import w
 import w.token
 
-pub fn (mut p Parser) decl() {
-	p.stmt()
+pub fn (mut c Compiler) decl() {
+	c.stmt()
 }
 
-pub fn (mut p Parser) stmt() {
-	cur := p.cur
+pub fn (mut c Compiler) stmt() {
+	cur := c.parser.cur
 	// kind := cur.kind
 
 	// NOTE: remember to `return` before `expr_stmt`
 
 	if cur.kind == .key_assert {
-		p.assert_stmt()
+		c.assert_stmt()
 		return
 	}
 
-	if p.check(.ident) {
+	if c.parser.check(.ident) {
 		if cur.lexeme in w.print_identifiers {
-			p.print_stmt()
+			c.print_stmt()
 		} else {
-			p.decl_stmt()
+			c.decl_stmt()
 		}
 		return
-	} else if p.match(.key_if) {
-		p.if_stmt()
+	} else if c.parser.match(.key_if) {
+		c.if_stmt()
 		return
-	} else if p.match(.key_for) {
-		p.for_stmt()
+	} else if c.parser.match(.key_for) {
+		c.for_stmt()
 		return
-	} else if p.match(.key_break) {
-		p.break_stmt()
+	} else if c.parser.match(.key_break) {
+		c.break_stmt()
 		return
-	} else if p.match(.key_continue) {
-		p.continue_stmt()
+	} else if c.parser.match(.key_continue) {
+		c.continue_stmt()
 		return
-	} else if p.match(.lcbr) {
-		p.current.begin_scope()
-		p.block_stmt()
-		p.current.end_scope()
+	} else if c.parser.match(.lcbr) {
+		c.begin_scope()
+		c.block_stmt()
+		c.end_scope()
 		return
-	} else if p.match(.eof) {
+	} else if c.parser.match(.eof) {
 		return
 	}
 
 	// NOTE: remember to `return` before `expr_stmt`
-	p.expr_stmt()
+	c.expr_stmt()
 }
 
-pub fn (mut p Parser) assert_stmt() {
-	tok := p.cur
+pub fn (mut c Compiler) assert_stmt() {
+	tok := c.parser.cur
 	start_pos := tok.pos()
 	if tok.kind != .key_assert {
-		p.error_stmt('(${@FILE_LINE}) expected "assert" got "${tok.lexeme}"',
+		c.error_stmt('(${@FILE_LINE}) expected "assert" got "${tok.lexeme}"',
 			pos: start_pos
 		)
 	}
-	p.next()
-	p.expr()
-	p.emit_op(.assert)
+	c.parser.next()
+	c.expr()
+	c.emit_op(.assert)
 }
 
-pub fn (mut p Parser) print_stmt() {
-	tok := p.cur
+pub fn (mut c Compiler) print_stmt() {
+	tok := c.parser.cur
 	start_pos := tok.pos()
 	if tok.lexeme !in w.print_identifiers {
-		p.error_stmt('(${@FILE_LINE}) encountered unsupported print statement',
+		c.error_stmt('(${@FILE_LINE}) encountered unsupported print statement',
 			pos: start_pos
 		)
 		return
 	}
-	p.next()
+	c.parser.next()
 
-	p.expect(.lpar) or {
-		p.error_stmt('(${@FILE_LINE}) could not parse print statement ${err.msg()}',
-			pos: start_pos
-		)
-		return
-	}
-
-	p.expr()
-
-	p.expect(.rpar) or {
-		p.error_stmt('(${@FILE_LINE}) could not parse print statement ${err.msg()}',
+	c.parser.expect(.lpar) or {
+		c.error_stmt('(${@FILE_LINE}) could not parse print statement ${err.msg()}',
 			pos: start_pos
 		)
 		return
 	}
 
-	p.emit_op(.println)
+	c.expr()
+
+	c.parser.expect(.rpar) or {
+		c.error_stmt('(${@FILE_LINE}) could not parse print statement ${err.msg()}',
+			pos: start_pos
+		)
+		return
+	}
+
+	c.emit_op(.println)
 }
 
-pub fn (mut p Parser) if_stmt() {
-	p.expr()
-	then_jump := p.emit_jump(.jump_if_false)
-	p.emit_op(.pop)
-	p.stmt()
-	else_jump := p.emit_jump(.jump)
-	p.patch_jump(then_jump)
-	p.emit_op(.pop)
-	if p.match(.key_else) {
-		if p.match(.key_if) {
-			p.if_stmt()
+pub fn (mut c Compiler) if_stmt() {
+	c.expr()
+	then_jump := c.emit_jump(.jump_if_false)
+	c.emit_op(.pop)
+	c.stmt()
+	else_jump := c.emit_jump(.jump)
+	c.patch_jump(then_jump)
+	c.emit_op(.pop)
+	if c.parser.match(.key_else) {
+		if c.parser.match(.key_if) {
+			c.if_stmt()
 		} else {
-			p.stmt()
+			c.stmt()
 		}
 	}
-	p.patch_jump(else_jump)
+	c.patch_jump(else_jump)
 }
 
-pub fn (mut p Parser) for_stmt() {
-	start_pos := p.prev.pos()
-	p.current.begin_scope()
+pub fn (mut c Compiler) for_stmt() {
+	start_pos := c.parser.prev.pos()
+	c.begin_scope()
 	defer {
 		// Find any break placeholder instructions (which will be .code_end in the bytecode) and replace them with real jumps.
 		mut i := 0
-		for i < p.chunk.code.len {
-			if unsafe { OpCode(p.chunk.code[i]) } == .code_end {
-				p.chunk.code[i] = u8(OpCode.jump)
-				p.patch_jump(i + 1)
+		for i < c.fun.chunk.code.len {
+			if unsafe { OpCode(c.fun.chunk.code[i]) } == .code_end {
+				c.fun.chunk.code[i] = u8(OpCode.jump)
+				c.patch_jump(i + 1)
 				i += 3
 			} else {
 				// Skip this instruction and its arguments.
-				i += 1 + p.chunk.get_byte_count_for_arguments(i)
+				i += 1 + c.fun.chunk.get_byte_count_for_arguments(i)
 			}
 		}
 
-		p.current.end_scope()
+		c.end_scope()
 	}
 
 	// +continue
@@ -137,36 +137,36 @@ pub fn (mut p Parser) for_stmt() {
 	// -continue
 
 	// infinite loop
-	if p.check(.lcbr) {
+	if c.parser.check(.lcbr) {
 		// "for { ... }"
-		// loop_start := p.chunk.code.len
+		// loop_start := c.fun.chunk.code.len
 
 		// +continue
-		surrounding_loop_start = p.innermost_loop_start
-		surrounding_loop_scope_depth = p.innermost_loop_scope_depth
-		p.innermost_loop_start = p.chunk.code.len
-		p.innermost_loop_scope_depth = p.current.scope_depth
+		surrounding_loop_start = c.innermost_loop_start
+		surrounding_loop_scope_depth = c.innermost_loop_scope_depth
+		c.innermost_loop_start = c.fun.chunk.code.len
+		c.innermost_loop_scope_depth = c.scope_depth
 		// -continue
 
-		p.stmt()
-		// p.emit_loop(loop_start)
+		c.stmt()
+		// c.emit_loop(loop_start)
 		// +continue
-		p.emit_loop(p.innermost_loop_start)
-		p.innermost_loop_start = surrounding_loop_start
-		p.innermost_loop_scope_depth = surrounding_loop_scope_depth
+		c.emit_loop(c.innermost_loop_start)
+		c.innermost_loop_start = surrounding_loop_start
+		c.innermost_loop_scope_depth = surrounding_loop_scope_depth
 		// -continue
 		return
 	}
 
 	// NOTE: Temporarily turn off ignoring of ";" since to detect `for ;; {`
-	ignored_semi := p.ignore.contains(.semi_colon)
+	ignored_semi := c.parser.ignore.contains(.semi_colon)
 	if ignored_semi {
-		p.ignore.delete(p.ignore.index(.semi_colon))
+		c.parser.ignore.delete(c.parser.ignore.index(.semi_colon))
 	}
 
 	// Look-ahead and until "{" if semi_colon then go init,cond,incr else while??
 	mut is_while_style := true
-	mut peek := p.peek()
+	mut peek := c.parser.peek()
 	for peek.kind != .eof {
 		// dump(p.queue)
 		if peek.kind == .lcbr {
@@ -176,308 +176,308 @@ pub fn (mut p Parser) for_stmt() {
 			is_while_style = false
 			break
 		}
-		peek = p.peek()
+		peek = c.parser.peek()
 	}
 	// dump(p.queue)
 	if is_while_style {
-		// eprintln('while-style for (${p.cur.kind})')
+		// eprintln('while-style for (${c.parser.cur.kind})')
 
-		// loop_start_while := p.chunk.code.len
+		// loop_start_while := c.fun.chunk.code.len
 		// +continue
-		surrounding_loop_start = p.innermost_loop_start
-		surrounding_loop_scope_depth = p.innermost_loop_scope_depth
-		p.innermost_loop_start = p.chunk.code.len
-		p.innermost_loop_scope_depth = p.current.scope_depth
+		surrounding_loop_start = c.innermost_loop_start
+		surrounding_loop_scope_depth = c.innermost_loop_scope_depth
+		c.innermost_loop_start = c.fun.chunk.code.len
+		c.innermost_loop_scope_depth = c.scope_depth
 		// -continue
 
 		// "while"-style loop START
-		p.expr() // initializer or while-condition
+		c.expr() // initializer or while-condition
 
 		//  // "while"-style loop BODY
-		exit_jump := p.emit_jump(.jump_if_false)
-		p.emit_op(.pop)
-		p.stmt()
-		// p.emit_loop(loop_start_while)
-		p.emit_loop(p.innermost_loop_start)
+		exit_jump := c.emit_jump(.jump_if_false)
+		c.emit_op(.pop)
+		c.stmt()
+		// c.emit_loop(loop_start_while)
+		c.emit_loop(c.innermost_loop_start)
 
-		p.patch_jump(exit_jump)
-		p.emit_op(.pop)
+		c.patch_jump(exit_jump)
+		c.emit_op(.pop)
 
 		// +continue
-		p.innermost_loop_start = surrounding_loop_start
-		p.innermost_loop_scope_depth = surrounding_loop_scope_depth
+		c.innermost_loop_start = surrounding_loop_start
+		c.innermost_loop_scope_depth = surrounding_loop_scope_depth
 		// -continue
 
 		return
 	}
 
-	// eprintln('initializer (${p.cur.kind})')
+	// eprintln('initializer (${c.parser.cur.kind})')
 	// initializer
-	if p.match(.semi_colon) {
+	if c.parser.match(.semi_colon) {
 		// No initializer...
 		// eprintln('no initializer')
-	} else if p.check(.ident) {
+	} else if c.parser.check(.ident) {
 		// eprintln('var declaration initializer')
 		// i := x
-		p.decl_stmt()
+		c.decl_stmt()
 	} else {
 		// eprintln('expr_stmt initializer')
-		p.expr_stmt() // initializer (or while-condition??)
+		c.expr_stmt() // initializer (or while-condition??)
 	}
 
-	p.expect(.semi_colon) or {
-		p.error_stmt('(${@FILE_LINE}) could not parse for statement (initializer) ${err.msg()}',
+	c.parser.expect(.semi_colon) or {
+		c.error_stmt('(${@FILE_LINE}) could not parse for statement (initializer) ${err.msg()}',
 			pos: start_pos
 		)
 		return
 	}
 
 	// +continue
-	surrounding_loop_start = p.innermost_loop_start
-	surrounding_loop_scope_depth = p.innermost_loop_scope_depth
-	p.innermost_loop_start = p.chunk.code.len
-	p.innermost_loop_scope_depth = p.current.scope_depth
+	surrounding_loop_start = c.innermost_loop_start
+	surrounding_loop_scope_depth = c.innermost_loop_scope_depth
+	c.innermost_loop_start = c.fun.chunk.code.len
+	c.innermost_loop_scope_depth = c.scope_depth
 	// -continue
 
-	// mut loop_start := p.chunk.code.len
+	// mut loop_start := c.fun.chunk.code.len
 
-	// eprintln('condition (for exit) (${p.cur.kind})')
+	// eprintln('condition (for exit) (${c.parser.cur.kind})')
 	// for exit / condition
 	mut exit_jump := -1
-	if !p.match(.semi_colon) {
+	if !c.parser.match(.semi_colon) {
 		// eprintln('> condition')
-		p.expr()
+		c.expr()
 		// consume(TOKEN_SEMICOLON, "Expect ';' after loop condition.");
-		p.expect(.semi_colon) or {
-			p.error_stmt('(${@FILE_LINE}) could not parse for statement (condition) ${err.msg()}',
+		c.parser.expect(.semi_colon) or {
+			c.error_stmt('(${@FILE_LINE}) could not parse for statement (condition) ${err.msg()}',
 				pos: start_pos
 			)
 			return
 		}
 		// Jump out of the loop if the condition is false.
-		exit_jump = p.emit_jump(.jump_if_false)
-		p.emit_op(.pop) // Condition.
+		exit_jump = c.emit_jump(.jump_if_false)
+		c.emit_op(.pop) // Condition.
 	}
 
 	// increment
-	// eprintln('increment (${p.cur.kind})')
-	if !p.match(.lcbr) {
+	// eprintln('increment (${c.parser.cur.kind})')
+	if !c.parser.match(.lcbr) {
 		// eprintln('> increment')
-		body_jump := p.emit_jump(.jump)
+		body_jump := c.emit_jump(.jump)
 
-		increment_start := p.chunk.code.len
-		p.expr()
-		p.emit_op(.pop)
+		increment_start := c.fun.chunk.code.len
+		c.expr()
+		c.emit_op(.pop)
 		// consume(TOKEN_RIGHT_PAREN, "Expect ')' after for clauses.");
-		if !p.check(.lcbr) {
-			p.error_stmt('(${@FILE_LINE}) could not parse for statement (increment) expecting ".lcbr" got ".${p.cur.kind}"}',
-				pos: p.cur.pos()
+		if !c.parser.check(.lcbr) {
+			c.error_stmt('(${@FILE_LINE}) could not parse for statement (increment) expecting ".lcbr" got ".${c.parser.cur.kind}"}',
+				pos: c.parser.cur.pos()
 			)
 			return
 		}
 
 		// +continue
-		p.emit_loop(p.innermost_loop_start)
-		p.innermost_loop_start = increment_start
+		c.emit_loop(c.innermost_loop_start)
+		c.innermost_loop_start = increment_start
 		// -continue
 
-		// p.emit_loop(loop_start)
+		// c.emit_loop(loop_start)
 		// loop_start = increment_start
 
-		p.patch_jump(body_jump)
+		c.patch_jump(body_jump)
 	}
 
-	// eprintln('body (${p.cur.kind})')
-	p.stmt()
+	// eprintln('body (${c.parser.cur.kind})')
+	c.stmt()
 
-	// p.emit_loop(loop_start)
+	// c.emit_loop(loop_start)
 	// +continue
-	p.emit_loop(p.innermost_loop_start)
+	c.emit_loop(c.innermost_loop_start)
 	// -continue
 
 	if exit_jump != -1 {
-		p.patch_jump(exit_jump)
-		p.emit_op(.pop) // Condition.
+		c.patch_jump(exit_jump)
+		c.emit_op(.pop) // Condition.
 	}
 
 	// +continue
-	p.innermost_loop_start = surrounding_loop_start
-	p.innermost_loop_scope_depth = surrounding_loop_scope_depth
+	c.innermost_loop_start = surrounding_loop_start
+	c.innermost_loop_scope_depth = surrounding_loop_scope_depth
 	// -continue
 
 	// NOTE: Restore ignoring of ";" if it was ignored before `for ;; {`
 	if ignored_semi {
-		p.ignore << .semi_colon
+		c.parser.ignore << .semi_colon
 	}
 }
 
-pub fn (mut p Parser) break_stmt() {
-	if p.innermost_loop_start == -1 {
-		p.error_stmt("can not use 'break' outside of a loop", pos: p.cur.pos())
+pub fn (mut c Compiler) break_stmt() {
+	if c.innermost_loop_start == -1 {
+		c.error_stmt("can not use 'break' outside of a loop", pos: c.parser.cur.pos())
 		return
 	}
 
 	// Discard any locals created inside the loop.
-	for i := p.current.locals_len - 1; i >= 0
-		&& p.current.locals[i].depth > p.innermost_loop_scope_depth; i-- {
-		p.emit_op(.pop)
+	for i := c.locals_len - 1; i >= 0
+		&& c.locals[i].depth > c.innermost_loop_scope_depth; i-- {
+		c.emit_op(.pop)
 	}
 
 	// Jump to top of current innermost loop.
-	p.emit_jump(.code_end)
+	c.emit_jump(.code_end)
 }
 
-pub fn (mut p Parser) continue_stmt() {
-	if p.innermost_loop_start == -1 {
-		p.error_stmt("can not use 'continue' outside of a loop", pos: p.cur.pos())
+pub fn (mut c Compiler) continue_stmt() {
+	if c.innermost_loop_start == -1 {
+		c.error_stmt("can not use 'continue' outside of a loop", pos: c.parser.cur.pos())
 		return
 	}
 
 	// Discard any locals created inside the loop.
-	for i := p.current.locals_len - 1; i >= 0
-		&& p.current.locals[i].depth > p.innermost_loop_scope_depth; i-- {
-		p.emit_op(.pop)
+	for i := c.locals_len - 1; i >= 0
+		&& c.locals[i].depth > c.innermost_loop_scope_depth; i-- {
+		c.emit_op(.pop)
 	}
 
 	// Jump to top of current innermost loop.
-	p.emit_loop(p.innermost_loop_start)
+	c.emit_loop(c.innermost_loop_start)
 }
 
-pub fn (mut p Parser) var() int {
+pub fn (mut c Compiler) var() int {
 	// parseVariable
-	p.expect(.ident) or {
-		p.error_stmt('(${@FILE_LINE}) could not parse variable identifier ${err.msg()}',
-			pos: p.cur.pos()
+	c.parser.expect(.ident) or {
+		c.error_stmt('(${@FILE_LINE}) could not parse variable identifier ${err.msg()}',
+			pos: c.parser.cur.pos()
 		)
 		return -1
 	}
 
-	p.declare_var()
-	if p.current.scope_depth > 0 {
+	c.declare_var()
+	if c.scope_depth > 0 {
 		return 0
 	}
 
 	// return identifierConstant(&parser.previous);
-	return p.ident_constant(p.prev)
+	return c.ident_constant(c.parser.prev)
 }
 
-pub fn (mut p Parser) ident_constant(tok token.Token) int {
+pub fn (mut c Compiler) ident_constant(tok token.Token) int {
 	// return identifierConstant(&parser.previous);
-	return p.chunk.write_constant(tok.lexeme, pos: tok.pos())
+	return c.fun.chunk.write_constant(tok.lexeme, pos: tok.pos())
 }
 
-pub fn (mut p Parser) declare_var() {
+pub fn (mut c Compiler) declare_var() {
 	// declareVariable
-	if p.current.scope_depth == 0 {
+	if c.scope_depth == 0 {
 		return
 	}
-	tok := p.prev
+	tok := c.parser.prev
 
-	// if p.chunk.has_constant(tok.lexeme) {
-	// 	p.error_stmt('(${@FILE_LINE}) could not declare variable "${tok.lexeme}" another (global) variable with this name exists. Shadowing is not allowed',
+	// if c.fun.chunk.has_constant(tok.lexeme) {
+	// 	c.error_stmt('(${@FILE_LINE}) could not declare variable "${tok.lexeme}" another (global) variable with this name exists. Shadowing is not allowed',
 	// 		pos: tok.pos()
 	// 	)
 	// }
 
-	for i := p.current.locals_len - 1; i >= 0; i-- {
-		local := p.current.locals[i]
+	for i := c.locals_len - 1; i >= 0; i-- {
+		local := c.locals[i]
 
 		// NOTE: Omitting this disables *local* variable shadowing:
-		// if local.depth != -1 && local.depth < p.current.scope_depth {
+		// if local.depth != -1 && local.depth < c.scope_depth {
 		// 	break
 		// }
 
 		// if (identifiersEqual(name, &local->name)) ...
 		if tok.lexeme == local.tok.lexeme {
 			// TODO: for W there should be *no* shadowing allowed at all, also check global scope somehow??
-			p.error_stmt('(${@FILE_LINE}) could not declare variable "${tok.lexeme}" another variable with this name exists. Shadowing is not allowed',
+			c.error_stmt('(${@FILE_LINE}) could not declare variable "${tok.lexeme}" another variable with this name exists. Shadowing is not allowed',
 				pos: tok.pos()
 			)
 			return
 		}
 	}
 
-	p.current.add_local(tok, pos: tok.pos())
+	c.add_local(tok, pos: tok.pos())
 }
 
-pub fn (mut p Parser) define_var(index int, is_const bool) {
+pub fn (mut c Compiler) define_var(index int, is_const bool) {
 	// defineVariable
-	if p.current.scope_depth > 0 {
-		p.current.mark_initialized()
+	if c.scope_depth > 0 {
+		c.mark_initialized()
 		if is_const {
-			p.current.mark_const()
+			c.mark_const()
 		}
 		return
 	}
-	p.emit_op_byte(.define_global, u8(index))
+	c.emit_op_byte(.define_global, u8(index))
 	if is_const {
-		p.chunk.meta[index].is_const = true
+		c.fun.chunk.meta[index].is_const = true
 	}
 }
 
-pub fn (mut p Parser) decl_stmt() {
-	tok := p.cur
-	global_index := p.var() // parseVariable
+pub fn (mut c Compiler) decl_stmt() {
+	tok := c.parser.cur
+	global_index := c.var() // parseVariable
 	assert global_index >= 0 && global_index < 256, 'TODO index stuff ...'
-	if p.match(.decl_assign) {
+	if c.parser.match(.decl_assign) {
 		// varDeclaration
-		p.expr()
-		p.define_var(global_index, false)
-		// p.emit_op(.pop)
+		c.expr()
+		c.define_var(global_index, false)
+		// c.emit_op(.pop)
 		return
-	} else if p.match(.colon_colon) {
+	} else if c.parser.match(.colon_colon) {
 		// varDeclaration
-		p.expr()
-		p.define_var(global_index, true) // TODO: define *const* / immutable var
-		// p.emit_op(.pop)
+		c.expr()
+		c.define_var(global_index, true) // TODO: define *const* / immutable var
+		// c.emit_op(.pop)
 		return
-	} else if p.match(.assign) {
-		if p.current.scope_depth > 0 {
-			local_index := p.current.get_local_index(tok)
+	} else if c.parser.match(.assign) {
+		if c.scope_depth > 0 {
+			local_index := c.get_local_index(tok)
 			if local_index >= 0 {
-				local := p.current.locals[local_index]
+				local := c.locals[local_index]
 				if local.meta.is_const {
-					p.error_stmt('(${@FILE_LINE}) can not assign to local constant "${tok.lexeme}"',
-						pos: p.prev.pos()
+					c.error_stmt('(${@FILE_LINE}) can not assign to local constant "${tok.lexeme}"',
+						pos: c.parser.prev.pos()
 					)
 				}
 			}
 		} else {
-			meta := p.chunk.get_constant_meta(tok.lexeme)
+			meta := c.fun.chunk.get_constant_meta(tok.lexeme)
 			if meta.is_const {
-				p.error_stmt('(${@FILE_LINE}) can not assign to constant "${tok.lexeme}"',
-					pos: p.prev.pos()
+				c.error_stmt('(${@FILE_LINE}) can not assign to constant "${tok.lexeme}"',
+					pos: c.parser.prev.pos()
 				)
 			}
 		}
 
-		p.expr()
-		p.emit_op_byte(.set_global, u8(global_index))
-		p.emit_op(.pop)
+		c.expr()
+		c.emit_op_byte(.set_global, u8(global_index))
+		c.emit_op(.pop)
 		return
 	}
 
-	p.error_stmt('(${@FILE_LINE}) could not parse declaration statement',
+	c.error_stmt('(${@FILE_LINE}) could not parse declaration statement',
 		pos: tok.pos()
 	)
 }
 
-pub fn (mut p Parser) expr_stmt() {
-	p.expr()
-	p.emit_op(.pop)
+pub fn (mut c Compiler) expr_stmt() {
+	c.expr()
+	c.emit_op(.pop)
 }
 
-pub fn (mut p Parser) block_stmt() {
-	start_pos := p.prev.pos()
+pub fn (mut c Compiler) block_stmt() {
+	start_pos := c.parser.prev.pos()
 	// block
-	for !p.check(.rcbr) && !p.check(.eof) {
-		p.decl()
+	for !c.parser.check(.rcbr) && !c.parser.check(.eof) {
+		c.decl()
 	}
-	//  if p.match(.eof) {
+	//  if c.parser.match(.eof) {
 	// 	return
 	// }
-	p.expect(.rcbr) or {
-		p.error_stmt('(${@FILE_LINE}) could not parse end of block statement ${err.msg()}',
+	c.parser.expect(.rcbr) or {
+		c.error_stmt('(${@FILE_LINE}) could not parse end of block statement ${err.msg()}',
 			pos: start_pos
 		)
 		return

@@ -3,6 +3,7 @@ module vm
 pub type Value = f64 | int | bool | string | Fn | Struct
 
 pub struct Fn {
+mut:
 	arity int // aka. "number of parameters the function expects"
 	chunk Chunk
 	name  string
