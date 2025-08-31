@@ -200,18 +200,18 @@ pub fn (v &VM) disassemble_instruction(c Chunk, offset int) int {
 
 pub fn (mut v VM) interpret(config Config) !Result {
 	v.init()
-	v.compile(config)!
+	func := v.compile(config)!
 
 	// v.ip = 0
-	return v.run(config)
+	return v.run(func, config)
 }
 
-pub fn (mut v VM) compile(config Config) ! {
+pub fn (mut v VM) compile(config Config) !Fn {
 	v.current = new_compiler(config)
 	v.current.init(.script)
 	// TODO: figure access pattern of this global
 	mut c := v.current
-	v.chunk = c.parse_chunk()!
+	chunk := c.parse_chunk()!
 
 	// c.emit_op(.return) / emitReturn here instead ???
 
@@ -223,9 +223,19 @@ pub fn (mut v VM) compile(config Config) ! {
 		}
 		return error(errors.trim('\n'))
 	}
+
+	return Fn{
+		arity: 0
+		chunk: chunk
+		name:  'main'
+	}
 }
 
-pub fn (mut v VM) run(config Config) Result {
+pub fn (mut v VM) run(func Fn, config Config) Result {
+	v.ip = 0
+	// TODO: incapsulate so `read_byte` etc. is Chunk methods??? instead of this shit
+	v.chunk = func.chunk
+
 	$if debug_execution ? {
 		name := if v.current.fun.name == '' {
 			'<script "${config.file}">'
