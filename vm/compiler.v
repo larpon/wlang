@@ -65,7 +65,9 @@ pub mut:
 
 pub fn (mut c Compiler) init(fn_type FnType) {
 	// c.enclosing = current; // TODO: just get from init fn arg??
-
+	// c.innermost_loop_start        = -1
+	// c.innermost_loop_scope_depth  = 0
+	// c.innermost_loop_end          = -1
 	// NOTE: already done via V's implicit zero fields
 	// c.fun = NULL;
 	c.fun_type = fn_type

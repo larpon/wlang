@@ -31,6 +31,9 @@ pub enum Kind as u8 {
 
 pub fn (v Value) string() string {
 	if v is Fn {
+		//   if v.name == '' {
+		// return '<script>'
+		//   }
 		return '<fn ${v.name}/${v.arity}>'
 	}
 	return v.literal().all_after("'").all_before("'")
