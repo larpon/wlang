@@ -1,19 +1,22 @@
 import w.vm
 import os
 
-const debug_dump = true
+const debug_dump = false // true
 
 fn run(file string) ! {
 	source_code := os.read_file(file)!
-	file_path := 'memory.w'
+	file_path := file //'memory.w'
 	mut v := vm.make()
 	r := v.interpret(source: source_code, file: file_path, dump: debug_dump) or {
 		return error('VM interpreter failed: ${err.msg()}')
 	}
 	if v.errors.len > 0 {
+		mut err_txt := ''
 		for error in v.errors {
-			eprintln(error)
+			err_txt += error.location.path + ': ' + error.text + '\n'
+			// eprintln(error)
 		}
+		return error(err_txt)
 	}
 	if debug_dump {
 		dump(r)
@@ -24,6 +27,7 @@ fn run(file string) ! {
 fn test_vm() {
 	tests_root_path := os.join_path(os.real_path(@VMODROOT), 'tests', 'vm')
 	files := os.walk_ext(tests_root_path, '.w')
+	mut errors := []string{}
 	for file in files {
 		if os.file_name(file).starts_with('error_') {
 			// eprintln('[SKIP] "${file}"...')
@@ -31,9 +35,16 @@ fn test_vm() {
 		}
 		run(file) or {
 			eprintln('[ERROR] ${file}:\n${err.msg()}')
-			panic('[ERROR] The above test failed')
+			errors << err.msg()
 		}
 		eprintln('[OK] ${file}')
+	}
+	if errors.len > 0 {
+		for e in errors {
+			eprintln('[ERROR] ${e}')
+		}
+		panic('[ERROR] The above tests failed')
+		// assert false
 	}
 	assert true
 }
