@@ -64,8 +64,8 @@ pub mut:
 
 pub fn (mut c Compiler) init(fn_type FnType) {
 	// c.enclosing = current; // TODO: just get from init fn arg??
-	c.innermost_loop_start        = -1
-	c.innermost_loop_scope_depth  = 0
+	c.innermost_loop_start = -1
+	c.innermost_loop_scope_depth = 0
 
 	// NOTE: already done via V's implicit zero fields
 	// c.fun = NULL;
@@ -144,17 +144,16 @@ pub fn (mut c Compiler) end_scope() {
 
 pub fn (mut c Compiler) resolve_local(tok token.Token) int {
 	// resolveLocal
-	for i := c.locals_len - 1; i >= 0; i-- {
-		local := c.locals[i]
-		if tok.lexeme == local.tok.lexeme {
-			if local.depth == -1 {
-				c.error('can not read local variable "${tok.lexeme}" in its own initializer',
-					pos: tok.pos()
-				)
-				// return -1
-			}
-			return i
+	i := c.get_local_index(tok)
+	local := c.locals[i]
+	if i >= 0 && tok.lexeme == local.tok.lexeme {
+		if local.depth == -1 {
+			c.error('can not read local variable "${tok.lexeme}" in its own initializer',
+				pos: tok.pos()
+			)
+			// return -1
 		}
+		return i
 	}
 	return -1
 }
