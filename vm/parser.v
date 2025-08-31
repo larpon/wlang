@@ -5,56 +5,30 @@ import w
 import w.token
 import w.scanner
 
-// pub const min_i8 = i8(-128)
-// pub const max_i8 = i8(127)
-//
-// pub const min_i16 = i16(-32768)
-// pub const max_i16 = i16(32767)
-//
-// pub const min_i32 = i32(-2147483648)
-// pub const max_i32 = i32(2147483647)
-//
-// pub const min_int = int(-2147483648)
-// pub const max_int = int(2147483647)
-
-// -9223372036854775808 is wrong, because C compilers parse literal values
-// without sign first, and 9223372036854775808 overflows i64, hence the
-// consecutive subtraction by 1
-// pub const min_i64 = i64(-9223372036854775807 - 1)
-// pub const max_i64 = i64(9223372036854775807)
-//
-// pub const min_u8 = u8(0)
-// pub const max_u8 = u8(255)
-//
-// pub const min_u16 = u16(0)
-pub const max_u16 = u16(65535)
-
-// pub const min_u32 = u32(0)
-// pub const max_u32 = u32(4294967295)
-//
-// pub const min_u64 = u64(0)
-// pub const max_u64 = u64(18446744073709551615)
-
 @[noinit]
 pub struct Parser {
 pub:
 	config Config
 mut:
-	scan   scanner.Scanner
-	// chunk  Chunk
-	index  int = -1
-	source []u8
-	// tokens []token.Token
+	scan  scanner.Scanner
+	index int = -1
+	// buffer []u8
 	cur    token.Token
 	prev   token.Token
 	ignore []token.Kind = [.whitespace, .nl, .comment, .semi_colon]
 
 	queue []token.Token // TODO: should be optimized, only used for peeking
-
 pub mut:
 	errors []w.WError
-	// TODO: figure access pattern of this global
-	// current &Compiler = unsafe { nil }
+}
+
+pub fn (mut p Parser) init() {
+	// TODO: move to Parser.init() ???
+	p.scan = scanner.make(source: p.config.source, file: p.config.file)
+	// p.buffer = p.scan.buffer
+
+	p.cur = token.make(.unknown, '', p.scan.pos())
+	p.prev = token.make(.unknown, '', p.scan.pos())
 }
 
 @[params]
@@ -175,5 +149,3 @@ pub fn (mut p Parser) match(kind token.Kind) bool {
 pub fn (mut p Parser) check(kind token.Kind) bool {
 	return kind == p.cur.kind
 }
-
-

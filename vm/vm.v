@@ -5,6 +5,14 @@ import w.util
 
 const c_stack_max = $d('stack_max', 256)
 
+@[params]
+pub struct Config {
+pub:
+	file   string
+	source string
+	dump   bool
+}
+
 @[noinit]
 pub struct VM {
 pub mut:

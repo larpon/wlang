@@ -318,8 +318,7 @@ pub fn (mut c Compiler) break_stmt() {
 	}
 
 	// Discard any locals created inside the loop.
-	for i := c.locals_len - 1; i >= 0
-		&& c.locals[i].depth > c.innermost_loop_scope_depth; i-- {
+	for i := c.locals_len - 1; i >= 0 && c.locals[i].depth > c.innermost_loop_scope_depth; i-- {
 		c.emit_op(.pop)
 	}
 
@@ -334,8 +333,7 @@ pub fn (mut c Compiler) continue_stmt() {
 	}
 
 	// Discard any locals created inside the loop.
-	for i := c.locals_len - 1; i >= 0
-		&& c.locals[i].depth > c.innermost_loop_scope_depth; i-- {
+	for i := c.locals_len - 1; i >= 0 && c.locals[i].depth > c.innermost_loop_scope_depth; i-- {
 		c.emit_op(.pop)
 	}
 

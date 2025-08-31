@@ -3,17 +3,38 @@ module vm
 import w
 import w.util
 import w.token
-import w.scanner
 
 const c_local_stack_max = $d('local_stack', 256)
 
-@[params]
-pub struct Config {
-pub:
-	file   string
-	source string
-	dump   bool
-}
+// pub const min_i8 = i8(-128)
+// pub const max_i8 = i8(127)
+//
+// pub const min_i16 = i16(-32768)
+// pub const max_i16 = i16(32767)
+//
+// pub const min_i32 = i32(-2147483648)
+// pub const max_i32 = i32(2147483647)
+//
+// pub const min_int = int(-2147483648)
+// pub const max_int = int(2147483647)
+
+// -9223372036854775808 is wrong, because C compilers parse literal values
+// without sign first, and 9223372036854775808 overflows i64, hence the
+// consecutive subtraction by 1
+// pub const min_i64 = i64(-9223372036854775807 - 1)
+// pub const max_i64 = i64(9223372036854775807)
+//
+// pub const min_u8 = u8(0)
+// pub const max_u8 = u8(255)
+//
+// pub const min_u16 = u16(0)
+pub const max_u16 = u16(65535)
+
+// pub const min_u32 = u32(0)
+// pub const max_u32 = u32(4294967295)
+//
+// pub const min_u64 = u64(0)
+// pub const max_u64 = u64(18446744073709551615)
 
 pub struct Local {
 pub mut:
@@ -32,7 +53,7 @@ mut:
 	locals      [$d('local_stack', 256)]Local
 	locals_len  int
 	scope_depth int
-	source      []u8
+	buffer      []u8
 	parser      &Parser = unsafe { nil }
 
 	innermost_loop_start       int = -1
@@ -45,15 +66,17 @@ pub mut:
 }
 
 pub fn (mut c Compiler) parse_chunk() !Chunk {
+	c.fun.chunk.init()
+
 	c.parser = new_parser(c.config)
-	// TODO: clean up this reference mess C is horrible in this regard...
-	mut p := c.parser
-	// c.parser.current = c.current
-	c.source = p.source
+	c.parser.init()
+	// Transfer raw code buffer from scanner to avoid copying
+	c.buffer = c.parser.scan.buffer
+
 	chnk := c.parse()!
 
-	if p.errors.len > 0 {
-		c.errors << p.errors
+	if c.parser.errors.len > 0 {
+		c.errors << c.parser.errors
 	}
 	unsafe { free(c.parser) }
 	return chnk
@@ -121,29 +144,21 @@ pub fn (mut c Compiler) mark_const() {
 	c.locals[c.locals_len - 1].meta.is_const = true
 }
 
-  // TODO: clean up and move stuff to Parser.init ???
+// TODO: clean up and move stuff to Parser.init ???
 pub fn (mut c Compiler) parse() !Chunk {
-  c.fun.chunk.init()
-  // TODO: move to Parser.init() ???
-  c.parser.scan = scanner.make(source: c.config.source, file: c.config.file)
-  c.parser.source = c.parser.scan.buffer
+	c.parser.next()
+	for !c.parser.scan.done() {
+		c.decl()
+	}
 
-  c.parser.cur = token.make(.unknown, '', c.parser.scan.pos())
-  c.parser.prev = token.make(.unknown, '', c.parser.scan.pos())
-
-  c.parser.next()
-  for !c.parser.scan.done() {
-    c.decl()
-  }
-
-  if c.parser.scan.errors.len > 0 {
-    for e in c.parser.scan.errors {
-      c.errors << e
-    }
-  }
-  // END Parser
-  c.emit_op(.return)
-  return c.fun.chunk
+	if c.parser.scan.errors.len > 0 {
+		for e in c.parser.scan.errors {
+			c.errors << e
+		}
+	}
+	// END Parser
+	c.emit_op(.return)
+	return c.fun.chunk
 }
 
 pub fn (mut c Compiler) emit_jump(op_code OpCode) int {
@@ -210,7 +225,6 @@ pub struct Rule {
 
 fn dummy(mut c Compiler, can_assign bool) {}
 
-
 pub fn new_parser(config Config) &Parser {
 	p := &Parser{
 		config: config
@@ -236,9 +250,9 @@ pub fn (mut c Compiler) error_expr(msg string, error_config ErrorConfig) {
 pub fn (mut c Compiler) error(msg string, error_config ErrorConfig) {
 	details := error_config.details
 	mut text := msg
-	if c.source.len > 0 {
+	if c.buffer.len > 0 {
 		// TODO: yuk-sauce but good enough for now
-		source := c.source
+		source := c.buffer
 		pos := error_config.pos
 		// NOTE: pos.index == start of token
 		mut index_of_eol_above := util.index(source, `\n`, pos.index, -1) + 1
