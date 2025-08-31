@@ -3,7 +3,9 @@ module vm
 import w
 import w.util
 
-const c_stack_max = $d('stack_max', 256)
+const c_frames_max = $d('frames_max', 64)
+const c_slots_max = $d('slots_max', 256) // "Per frame stack max"
+const c_stack_max = $d('stack_max', 16384) // c_frames_max * c_slot_stack_max
 
 @[params]
 pub struct Config {
@@ -11,6 +13,13 @@ pub:
 	file   string
 	source string
 	dump   bool
+}
+
+pub struct CallFrame {
+	fun       Fn
+	ip        int // (&)u8
+	slots     [$d('slots_max', 256)]Value // TODO: switch to &Value ???
+	slots_len int
 }
 
 @[noinit]
@@ -21,8 +30,10 @@ mut:
 	chunk     Chunk
 	globals   map[string]Value
 	ip        int // TODO: yes this is slower than the original pointer arithmetics...
-	stack     [$d('stack_max', 256)]Value
+	stack     [$d('stack_max', 16384)]Value
 	stack_len int
+	frames    [$d('frames_max', 64)]CallFrame
+	frame_len int
 	// TODO: figure access pattern of this global
 	current &Compiler = unsafe { nil }
 }
@@ -46,7 +57,13 @@ pub fn (mut v VM) init() {
 	v.errors.clear()
 	v.chunk.init()
 	v.ip = 0
+	v.stack_reset()
+}
+
+pub fn (mut v VM) stack_reset() {
 	v.stack_len = 0
+	v.frame_len = 0
+	// v.open_upvalues = NULL
 }
 
 pub fn (mut v VM) shutdown() {
