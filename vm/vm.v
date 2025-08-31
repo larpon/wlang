@@ -207,6 +207,7 @@ pub fn (mut v VM) interpret(config Config) !Result {
 }
 
 pub fn (mut v VM) compile(config Config) !Fn {
+	// initCompiler
 	v.current = new_compiler(config)
 	v.current.init(.script)
 	// TODO: figure access pattern of this global
