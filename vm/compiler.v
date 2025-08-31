@@ -61,8 +61,37 @@ mut:
 	innermost_loop_end         int = -1
 pub mut:
 	errors []w.WError
-	// TODO: figure access pattern of this global
-	current &Compiler = unsafe { nil }
+}
+
+pub fn (mut c Compiler) init(fn_type FnType) {
+	// c.enclosing = current; // TODO: just get from init fn arg??
+
+	// NOTE: already done via V's implicit zero fields
+	// c.fun = NULL;
+	c.fun_type = fn_type
+	//
+	// c.local_count = 0;
+	// c.scope_depth = 0;
+	//
+	// c.function = newFunction();
+
+	// if c.fun_type != .script {
+	//   c.fun.name = copyString(parser.previous.start, parser.previous.length)
+	// }
+
+	mut local := Local{
+		tok:   token.make(.unknown, '', w.Pos{})
+		depth: 0
+		// is_captured: false
+	}
+
+	//> Methods and Initializers slot-zero
+	if c.fun_type != .function {
+		local.tok = token.make(.unknown, 'this', w.Pos{})
+	}
+
+	c.locals[c.locals_len] = local
+	c.locals_len++
 }
 
 pub fn (mut c Compiler) parse_chunk() !Chunk {
@@ -80,6 +109,23 @@ pub fn (mut c Compiler) parse_chunk() !Chunk {
 	}
 	unsafe { free(c.parser) }
 	return chnk
+}
+
+pub fn (mut c Compiler) parse() !Chunk {
+	c.parser.next()
+	for !c.parser.scan.done() {
+		c.decl()
+	}
+
+	// Transfer scanner errors
+	if c.parser.scan.errors.len > 0 {
+		for e in c.parser.scan.errors {
+			c.errors << e
+		}
+	}
+	// END Parser
+	c.emit_op(.return)
+	return c.fun.chunk
 }
 
 pub fn (mut c Compiler) begin_scope() {
@@ -142,23 +188,6 @@ pub fn (mut c Compiler) mark_initialized() {
 
 pub fn (mut c Compiler) mark_const() {
 	c.locals[c.locals_len - 1].meta.is_const = true
-}
-
-// TODO: clean up and move stuff to Parser.init ???
-pub fn (mut c Compiler) parse() !Chunk {
-	c.parser.next()
-	for !c.parser.scan.done() {
-		c.decl()
-	}
-
-	if c.parser.scan.errors.len > 0 {
-		for e in c.parser.scan.errors {
-			c.errors << e
-		}
-	}
-	// END Parser
-	c.emit_op(.return)
-	return c.fun.chunk
 }
 
 pub fn (mut c Compiler) emit_jump(op_code OpCode) int {
@@ -238,6 +267,10 @@ pub fn new_compiler(config Config) &Compiler {
 	}
 	return c
 }
+
+// pub fn (c &Compiler) last_error() w.WError {
+// 	return c.errors[c.errors.len - 1]
+// }
 
 pub fn (mut c Compiler) error_stmt(msg string, error_config ErrorConfig) {
 	c.error(msg, error_config)

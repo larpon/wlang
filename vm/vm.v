@@ -54,29 +54,6 @@ pub fn (mut v VM) shutdown() {
 	unsafe { free(v.current) }
 }
 
-pub fn (mut v VM) interpret(config Config) !Result {
-	v.init()
-	v.compile(config)!
-	// v.ip = 0
-	return v.run()
-}
-
-pub fn (mut v VM) compile(config Config) ! {
-	v.current = new_compiler(config)
-	// TODO: figure access pattern of this global
-	mut c := v.current
-	c.current = v.current
-	v.chunk = c.parse_chunk()!
-
-	if c.errors.len > 0 {
-		mut errors := ''
-		for e in c.errors {
-			errors += e.msg() + '\n'
-		}
-		return error(errors.trim('\n'))
-	}
-}
-
 fn (mut v VM) read_byte() u8 {
 	b := v.chunk.code[v.ip]
 	v.ip++
@@ -140,7 +117,123 @@ fn (mut v VM) read_constant_u32() Value {
 	return constant_value
 }
 
-pub fn (mut v VM) run() Result {
+pub fn (v &VM) disassemble(name string) {
+	// disassembleChunk
+	eprintln('== ${name} ==')
+	mut offset := 0
+	for offset < v.chunk.code.len {
+		offset = v.disassemble_instruction(v.chunk, offset)
+	}
+}
+
+pub fn (v &VM) disassemble_instruction(c Chunk, offset int) int {
+	// dump(c)
+	code := c.code[offset]
+	instruction := OpCode.from(code) or { panic('unknown OpCode ${code}: ${err}') }
+
+	line_info := if offset > 0 && c.meta[offset].pos.line == c.meta[offset - 1].pos.line {
+		'   | '
+	} else {
+		'${c.meta[offset].pos.line:4}'
+	}
+
+	match instruction {
+		.loop {
+			sign := -1
+			mut jump := u16(u16(c.code[offset + 1]) << 8)
+			jump |= c.code[offset + 2]
+			eprintln('${offset:04} ${line_info} .${instruction} ${offset + 3 + sign * jump}')
+			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
+			return offset + 1 + 2
+		}
+		.jump, .jump_if_false {
+			sign := 1
+			mut jump := u16(u16(c.code[offset + 1]) << 8)
+			jump |= c.code[offset + 2]
+			eprintln('${offset:04} ${line_info} .${instruction} ${offset + 3 + sign * jump}')
+			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
+			return offset + 1 + 2
+		}
+		.return, .code_end {
+			// simpleInstruction
+			eprintln('${offset:04} ${line_info} .${instruction}')
+			return offset + 1
+		}
+		.get_local, .set_local {
+			// byteInstruction(const char* name, Chunk* chunk, int offset)
+			slot := c.code[offset + 1]
+			// printf("%-16s %4d\n", name, slot);
+			eprintln('${offset:04} ${line_info} .${instruction} -> ${slot}')
+			return offset + 1 + 1
+		}
+		.constant, .define_global, .get_global, .set_global {
+			// constantInstruction
+			constant_index := c.code[offset + 1]
+			constant_value := c.constants[constant_index]
+			constant := constant_value.literal()
+			eprintln('${offset:04} ${line_info} .${instruction}:${constant_index} -> "${constant}"')
+			return offset + 1 + 1
+		}
+		.constant_u32 {
+			// constantInstruction
+			mut b32 := [util.c_u32_size]u8{}
+			b32[0] = c.code[offset + 1]
+			b32[1] = c.code[offset + 2]
+			b32[2] = c.code[offset + 3]
+			b32[3] = c.code[offset + 4]
+			constant_index := util.fixed_to_u32(b32)
+			constant_value := c.constants[constant_index]
+			constant := constant_value.literal()
+			eprintln('${offset:04} ${line_info} .${instruction}:${constant_index} -> "${constant}"')
+			return offset + 1 + 4
+		}
+		.assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate, .true, .false,
+		.println, .pop {
+			// simpleInstruction
+			eprintln('${offset:04} ${line_info} .${instruction}')
+			return offset + 1
+		}
+	}
+	panic('ouch')
+	// return offset + 1
+}
+
+pub fn (mut v VM) interpret(config Config) !Result {
+	v.init()
+	v.compile(config)!
+
+	// v.ip = 0
+	return v.run(config)
+}
+
+pub fn (mut v VM) compile(config Config) ! {
+	v.current = new_compiler(config)
+	v.current.init(.script)
+	// TODO: figure access pattern of this global
+	mut c := v.current
+	v.chunk = c.parse_chunk()!
+
+	// c.emit_op(.return) / emitReturn here instead ???
+
+	// endCompiler:
+	if c.errors.len > 0 {
+		mut errors := ''
+		for e in c.errors {
+			errors += e.msg() + '\n'
+		}
+		return error(errors.trim('\n'))
+	}
+}
+
+pub fn (mut v VM) run(config Config) Result {
+	$if debug_execution ? {
+		name := if v.current.fun.name == '' {
+			'<script "${config.file}">'
+		} else {
+			v.current.fun.name
+		}
+		println('== ${name} ==')
+	}
 	for v.ip < v.chunk.code.len {
 		$if debug_execution ? {
 			print('        | ')
@@ -151,10 +244,13 @@ pub fn (mut v VM) run() Result {
 				print(' ]')
 			}
 			println('')
-			v.chunk.disassemble_instruction(v.ip)
+			v.disassemble_instruction(v.chunk, v.ip)
 		}
 
-		instruction := OpCode.from(v.read_byte()) or { panic(err) }
+		instruction := OpCode.from(v.read_byte()) or {
+			v.error('(${@FILE_LINE}) error converting OpCode from byte ${err.msg()}')
+			return .runtime_error
+		}
 		match instruction {
 			.loop {
 				offset := v.read_short()

@@ -51,10 +51,6 @@ pub enum Precedence as u8 {
 	primary
 }
 
-pub fn (p &Parser) last_error() w.WError {
-	return p.errors[p.errors.len - 1]
-}
-
 pub fn (p &Parser) done() bool {
 	// return p.index >= p.tokens.len
 	// return p.cur().kind == .eof
