@@ -4,6 +4,7 @@ import os
 const debug_dump = false // true
 
 fn run(file string) ! {
+	eprintln('[INFO] running ${file}')
 	source_code := os.read_file(file)!
 	file_path := file //'memory.w'
 	mut v := vm.make()

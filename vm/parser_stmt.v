@@ -349,7 +349,6 @@ pub fn (mut c Compiler) var() int {
 		)
 		return -1
 	}
-
 	c.declare_var()
 	if c.scope_depth > 0 {
 		return 0
@@ -370,7 +369,6 @@ pub fn (mut c Compiler) declare_var() {
 		return
 	}
 	tok := c.parser.prev
-
 	// if c.fun.chunk.has_constant(tok.lexeme) {
 	// 	c.error_stmt('(${@FILE_LINE}) could not declare variable "${tok.lexeme}" another (global) variable with this name exists. Shadowing is not allowed',
 	// 		pos: tok.pos()
@@ -396,6 +394,7 @@ pub fn (mut c Compiler) declare_var() {
 	}
 
 	c.add_local(tok, pos: tok.pos())
+	// c.mark_initialized()
 }
 
 pub fn (mut c Compiler) define_var(index int, is_const bool) {
@@ -416,18 +415,26 @@ pub fn (mut c Compiler) define_var(index int, is_const bool) {
 pub fn (mut c Compiler) decl_stmt() {
 	tok := c.parser.cur
 	global_index := c.var() // parseVariable
+
 	assert global_index >= 0 && global_index < 256, 'TODO index stuff ...'
 	if c.parser.match(.decl_assign) {
 		// varDeclaration
 		c.expr()
 		c.define_var(global_index, false)
-		// c.emit_op(.pop)
+
+		if c.scope_depth > 0 {
+			i := c.get_local_index(tok)
+			c.emit_op_byte(.set_local, u8(i))
+		}
 		return
 	} else if c.parser.match(.colon_colon) {
 		// varDeclaration
 		c.expr()
 		c.define_var(global_index, true) // TODO: define *const* / immutable var
-		// c.emit_op(.pop)
+		if c.scope_depth > 0 {
+			i := c.get_local_index(tok)
+			c.emit_op_byte(.set_local, u8(i))
+		}
 		return
 	} else if c.parser.match(.assign) {
 		if c.scope_depth > 0 {

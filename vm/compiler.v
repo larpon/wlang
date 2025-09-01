@@ -179,6 +179,7 @@ pub fn (mut c Compiler) add_local(tok token.Token, meta Meta) {
 	c.locals[c.locals_len].tok = tok
 	c.locals[c.locals_len].depth = -1 // c.scope_depth
 	c.locals[c.locals_len].meta = meta
+	// eprintln('Added "${tok.lexeme}" to locals at index ${c.locals_len}')
 	c.locals_len++
 }
 

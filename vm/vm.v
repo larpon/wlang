@@ -16,8 +16,9 @@ pub:
 }
 
 pub struct CallFrame {
+pub mut:
 	fun       Fn
-	ip        int // (&)u8
+	ip        int                         // (&)u8
 	slots     [$d('slots_max', 256)]Value // TODO: switch to &Value ???
 	slots_len int
 }
@@ -27,9 +28,9 @@ pub struct VM {
 pub mut:
 	errors []w.WError
 mut:
-	chunk     Chunk
-	globals   map[string]Value
-	ip        int // TODO: yes this is slower than the original pointer arithmetics...
+	// chunk     Chunk
+	globals map[string]Value
+	// ip        int // TODO: yes this is slower than the original pointer arithmetics...
 	stack     [$d('stack_max', 16384)]Value
 	stack_len int
 	frames    [$d('frames_max', 64)]CallFrame
@@ -55,8 +56,8 @@ pub fn make() VM {
 
 pub fn (mut v VM) init() {
 	v.errors.clear()
-	v.chunk.init()
-	v.ip = 0
+	// v.chunk.init()
+	// v.ip = 0
 	v.stack_reset()
 }
 
@@ -69,23 +70,6 @@ pub fn (mut v VM) stack_reset() {
 pub fn (mut v VM) shutdown() {
 	v.init()
 	unsafe { free(v.current) }
-}
-
-fn (mut v VM) read_byte() u8 {
-	b := v.chunk.code[v.ip]
-	v.ip++
-	return b
-}
-
-fn (mut v VM) read_short() u16 {
-	// dump(v.ip)
-	// dump(v.chunk.code.len)
-	v.ip += 2
-	m2 := v.chunk.code[v.ip - 2]
-	m1 := v.chunk.code[v.ip - 1]
-	b := u16((u16(m2) << 8) | m1)
-	// dump(b)
-	return b
 }
 
 fn (mut v VM) stack_push(value Value) {
@@ -117,30 +101,47 @@ fn (mut v VM) error(msg string, location w.Location) {
 	}
 }
 
-fn (mut v VM) read_constant() Value {
-	constant_index := int(v.read_byte())
-	constant_value := v.chunk.constants[constant_index]
+fn (mut v VM) read_byte(mut frame CallFrame) u8 {
+	b := frame.fun.chunk.code[frame.ip]
+	frame.ip++
+	return b
+}
+
+fn (mut v VM) read_short(mut frame CallFrame) u16 {
+	// dump(v.ip)
+	// dump(v.chunk.code.len)
+	frame.ip += 2
+	m2 := frame.fun.chunk.code[frame.ip - 2]
+	m1 := frame.fun.chunk.code[frame.ip - 1]
+	b := u16((u16(m2) << 8) | m1)
+	// dump(b)
+	return b
+}
+
+fn (mut v VM) read_constant(mut frame CallFrame) Value {
+	constant_index := int(v.read_byte(mut frame))
+	constant_value := frame.fun.chunk.constants[constant_index]
 	return constant_value
 }
 
-fn (mut v VM) read_constant_u32() Value {
+fn (mut v VM) read_constant_u32(mut frame CallFrame) Value {
 	mut b32 := [util.c_u32_size]u8{}
-	b32[0] = v.read_byte()
-	b32[1] = v.read_byte()
-	b32[2] = v.read_byte()
-	b32[3] = v.read_byte()
+	b32[0] = v.read_byte(mut frame)
+	b32[1] = v.read_byte(mut frame)
+	b32[2] = v.read_byte(mut frame)
+	b32[3] = v.read_byte(mut frame)
 	constant_index := int(util.fixed_to_u32(b32))
-	constant_value := v.chunk.constants[constant_index]
+	constant_value := frame.fun.chunk.constants[constant_index]
 	return constant_value
 }
 
 pub fn (v &VM) disassemble(name string) {
 	// disassembleChunk
 	eprintln('== ${name} ==')
-	mut offset := 0
-	for offset < v.chunk.code.len {
-		offset = v.disassemble_instruction(v.chunk, offset)
-	}
+	// mut offset := 0
+	// for offset < v.chunk.code.len {
+	// 	offset = v.disassemble_instruction(v.chunk, offset)
+	// }
 }
 
 pub fn (v &VM) disassemble_instruction(c Chunk, offset int) int {
@@ -219,6 +220,22 @@ pub fn (mut v VM) interpret(config Config) !Result {
 	v.init()
 	func := v.compile(config)!
 
+	v.stack_push(func)
+	mut frame := v.frames[v.frame_len]
+	frame.fun = func
+	// dump(v.stack_len)
+	frame.ip = 0 // func.chunk.code
+	mut si := v.stack_len - 1
+	for i in 0 .. 256 {
+		// eprintln('copy stack: ${i} -> ${si}')
+		// dump(v.stack[i])
+		frame.slots[i] = v.stack[si]
+		si++
+		frame.slots_len++
+	}
+	v.frames[v.frame_len] = frame
+	v.frame_len++
+
 	// v.ip = 0
 	return v.run(func, config)
 }
@@ -250,9 +267,9 @@ pub fn (mut v VM) compile(config Config) !Fn {
 }
 
 pub fn (mut v VM) run(func Fn, config Config) Result {
-	v.ip = 0
-	// TODO: incapsulate so `read_byte` etc. is Chunk methods??? instead of this shit
-	v.chunk = func.chunk
+	mut frame := v.frames[v.frame_len - 1]
+
+	// TODO: incapsulate so `read_byte` etc. is CallFrame methods??? instead of this shit
 
 	$if debug_execution ? {
 		name := if v.current.fun.name == '' {
@@ -262,7 +279,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 		}
 		println('== ${name} ==')
 	}
-	for v.ip < v.chunk.code.len {
+	for frame.ip < frame.fun.chunk.code.len {
 		$if debug_execution ? {
 			print('        | ')
 			for i in 0 .. v.stack_len {
@@ -272,31 +289,31 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				print(' ]')
 			}
 			println('')
-			v.disassemble_instruction(v.chunk, v.ip)
+			v.disassemble_instruction(frame.fun.chunk, frame.ip - 0)
 		}
 
-		instruction := OpCode.from(v.read_byte()) or {
+		instruction := OpCode.from(v.read_byte(mut frame)) or {
 			v.error('(${@FILE_LINE}) error converting OpCode from byte ${err.msg()}')
 			return .runtime_error
 		}
 		match instruction {
 			.loop {
-				offset := v.read_short()
-				v.ip -= offset
+				offset := v.read_short(mut frame)
+				frame.ip -= offset
 			}
 			.jump {
-				offset := v.read_short()
-				v.ip += offset
+				offset := v.read_short(mut frame)
+				frame.ip += offset
 			}
 			.jump_if_false {
-				offset := v.read_short()
+				offset := v.read_short(mut frame)
 				a := v.stack_peek(0)
 				if a.kind() != .bool {
 					v.error('(${@FILE_LINE}) expected bool operand, got "${a.literal()}"')
 				}
 				b := a as bool
 				if !b {
-					v.ip += offset
+					frame.ip += offset
 				}
 			}
 			.code_end {
@@ -322,13 +339,13 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				println(value.string())
 			}
 			.constant {
-				value := v.read_constant()
+				value := v.read_constant(mut frame)
 				v.stack_push(value)
 				// println(value)
 				// break
 			}
 			.constant_u32 {
-				value := v.read_constant_u32()
+				value := v.read_constant_u32(mut frame)
 				v.stack_push(value)
 				// println(value)
 				// break
@@ -428,13 +445,13 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				v.stack_pop()
 			}
 			.define_global {
-				name := v.read_constant() as string
+				name := v.read_constant(mut frame) as string
 				v.globals[name] = v.stack_peek(0)
 				v.stack_pop() // TODO: Why ???
 				v.stack_pop()
 			}
 			.get_global {
-				name := v.read_constant() as string
+				name := v.read_constant(mut frame) as string
 				value := v.globals[name] or {
 					v.error('(${@FILE_LINE}) undefined variable "${name}"')
 					return .runtime_error
@@ -443,7 +460,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				v.stack_push(value)
 			}
 			.set_global {
-				name := v.read_constant() as string
+				name := v.read_constant(mut frame) as string
 				_ := v.globals[name] or {
 					v.error('(${@FILE_LINE}) undefined variable "${name}"')
 					return .runtime_error
@@ -451,12 +468,14 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				v.globals[name] = v.stack_peek(0)
 			}
 			.get_local {
-				slot := v.read_byte()
-				v.stack_push(v.stack[slot])
+				slot := v.read_byte(mut frame)
+				// v.stack_push(v.stack[slot])
+				v.stack_push(frame.slots[slot])
 			}
 			.set_local {
-				slot := v.read_byte()
-				v.stack[slot] = v.stack_peek(0)
+				slot := v.read_byte(mut frame)
+				frame.slots[slot] = v.stack_peek(0)
+				// v.stack[slot] = v.stack_peek(0)
 			}
 		}
 	}
