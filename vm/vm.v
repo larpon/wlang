@@ -86,9 +86,14 @@ fn (mut v VM) stack_pop() Value {
 }
 
 fn (mut v VM) stack_peek(n u8) Value {
-	// index := util.clamp_int(int(v.stack_len - 1 - n), 0, v.stack.len)
-	// value := v.stack[index]
-	value := v.stack[v.stack_len - 1 - n] // or { Value(false) } // TODO: should be something else
+	value := v.stack[v.stack_len - 1 - n] or {
+		mut err_msg := 'VM failed peeking ${n}. Stack:\n'
+		for i in 0 .. v.stack_len {
+			err_msg += '${i}: ${v.stack[i]}\n'
+		}
+		v.error(err_msg.trim_space_right())
+		Value(false) // TODO: return error value??!
+	}
 	return value
 }
 
