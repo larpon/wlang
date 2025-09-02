@@ -180,6 +180,78 @@ pub fn strings(mut c Compiler, can_assign bool) {
 	}
 }
 
+pub fn (mut c Compiler) function(type FnType) {
+	mut nc := make_compiler(c.config)
+	nc.init(type)
+	nc.parser = c.parser
+
+	mut fn_name := '<anonymous>'
+	if type != .script {
+		fn_name = nc.parser.prev.lexeme
+	}
+
+	nc.begin_scope()
+
+	nc.parser.expect(.lpar) or {
+		c.error('(${@FILE_LINE}) failed parsing function "${fn_name}" arguments start: ${err.msg()}')
+		return
+	}
+	nc.parser.expect(.rpar) or {
+		c.error('(${@FILE_LINE}) failed parsing function "${fn_name}" arguments end: ${err.msg()}')
+		return
+	}
+
+	chunk := nc.parse_chunk() or {
+		c.error('(${@FILE_LINE}) failed parsing function "${fn_name}" body: ${err.msg()}')
+		return
+	}
+
+	// INLINE START
+	// nc.fun.chunk.init()
+	// assert nc.parser != unsafe { nil }
+	// // nc.buffer = nc.parser.scan.buffer
+	// // chnk := nc.parse()!
+	// // nc.parser.next()
+	// for !nc.parser.scan.done() {
+	// 	nc.decl()
+	// }
+	//
+	// // Transfer scanner errors
+	// if nc.parser.scan.errors.len > 0 {
+	// 	for e in nc.parser.scan.errors {
+	// 		nc.errors << e
+	// 	}
+	// }
+	//
+	// nc.emit_op(.return)
+	// chunk := nc.fun.chunk
+	// INLINE END
+
+	if nc.parser.errors.len > 0 {
+		nc.errors << nc.parser.errors
+	}
+
+	nc.end_scope()
+
+	// endCompiler:
+	if nc.errors.len > 0 {
+		for e in nc.errors {
+			c.errors << e
+		}
+	}
+
+	// NOTE: not on heap currently
+	// unsafe { free(nc) }
+
+	// ObjFunction* function = endCompiler();
+	fun := Fn{
+		arity: 0
+		chunk: chunk
+		name:  fn_name
+	}
+	c.emit_constant(fun)
+}
+
 pub fn (mut c Compiler) precedence(precedence Precedence) {
 	c.parser.next()
 	prefix_fn := c.get_rule(c.parser.prev.kind).prefix

@@ -25,6 +25,9 @@ pub fn (mut c Compiler) stmt() {
 			c.decl_stmt()
 		}
 		return
+	} else if c.parser.match(.key_fn) {
+		c.fn_decl()
+		return
 	} else if c.parser.match(.key_if) {
 		c.if_stmt()
 		return
@@ -214,7 +217,6 @@ pub fn (mut c Compiler) for_stmt() {
 	// eprintln('initializer (${c.parser.cur.kind})')
 	// initializer
 	if c.parser.match(.semi_colon) {
-		// No initializer...
 		// eprintln('no initializer')
 	} else if c.parser.check(.ident) {
 		// eprintln('var declaration initializer')
@@ -465,6 +467,15 @@ pub fn (mut c Compiler) decl_stmt() {
 	c.error_stmt('(${@FILE_LINE}) could not parse declaration statement',
 		pos: tok.pos()
 	)
+}
+
+pub fn (mut c Compiler) fn_decl() {
+	// tok := c.parser.cur
+	global_index := c.var() // parseVariable
+	// uint8_t global = parseVariable("Expect function name.");
+	c.mark_initialized()
+	c.function(.function)
+	c.define_var(global_index, true) // TODO: define *const* / immutable var
 }
 
 pub fn (mut c Compiler) expr_stmt() {

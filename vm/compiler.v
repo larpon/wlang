@@ -98,22 +98,28 @@ pub fn (mut c Compiler) init(fn_type FnType) {
 pub fn (mut c Compiler) parse_chunk() !Chunk {
 	c.fun.chunk.init()
 
-	c.parser = new_parser(c.config)
-	c.parser.init()
+	assert c.parser != unsafe { nil }, 'No parser sat'
+
 	// Transfer raw code buffer from scanner to avoid copying
+	// TODO: test if this works:
+	// if c.fun_type != .function {
 	c.buffer = c.parser.scan.buffer
+	// }
 
 	chnk := c.parse()!
 
 	if c.parser.errors.len > 0 {
 		c.errors << c.parser.errors
 	}
-	unsafe { free(c.parser) }
+	// unsafe { free(c.parser) }
 	return chnk
 }
 
 pub fn (mut c Compiler) parse() !Chunk {
-	c.parser.next()
+	if c.fun_type != .function {
+		// NOTE: silences "error: expected expression prefix fn from rule for "rcbr""
+		c.parser.next()
+	}
 	for !c.parser.scan.done() {
 		c.decl()
 	}
@@ -145,15 +151,17 @@ pub fn (mut c Compiler) end_scope() {
 pub fn (mut c Compiler) resolve_local(tok token.Token) int {
 	// resolveLocal
 	i := c.get_local_index(tok)
-	local := c.locals[i]
-	if i >= 0 && tok.lexeme == local.tok.lexeme {
-		if local.depth == -1 {
-			c.error('can not read local variable "${tok.lexeme}" in its own initializer',
-				pos: tok.pos()
-			)
-			// return -1
+	if i >= 0 {
+		local := c.locals[i]
+		if tok.lexeme == local.tok.lexeme {
+			if local.depth == -1 {
+				c.error('can not read local variable "${tok.lexeme}" in its own initializer',
+					pos: tok.pos()
+				)
+				// return -1
+			}
+			return i
 		}
-		return i
 	}
 	return -1
 }
@@ -184,6 +192,9 @@ pub fn (mut c Compiler) add_local(tok token.Token, meta Meta) {
 }
 
 pub fn (mut c Compiler) mark_initialized() {
+	if c.scope_depth == 0 {
+		return
+	}
 	c.locals[c.locals_len - 1].depth = c.scope_depth
 }
 
@@ -236,7 +247,7 @@ pub fn (mut c Compiler) emit_byte(b u8) {
 }
 
 pub fn (mut c Compiler) emit_op_byte(op_code OpCode, b2 u8) {
-	// "emit_bytes"
+	// "emit_bytes" / emitBytes
 	c.fun.chunk.write_op(op_code, pos: c.parser.cur.pos())
 	c.fun.chunk.write(b2, pos: c.parser.cur.pos())
 }
@@ -262,10 +273,19 @@ pub fn new_parser(config Config) &Parser {
 	return p
 }
 
-pub fn new_compiler(config Config) &Compiler {
-	c := &Compiler{
+// pub fn new_compiler(config Config) &Compiler {
+// 	c := &Compiler{
+// 		config: config
+// 	}
+// 	eprintln('New (heap) compiler ${ptr_str(c)}...')
+// 	return c
+// }
+
+pub fn make_compiler(config Config) Compiler {
+	c := Compiler{
 		config: config
 	}
+	eprintln('Made (stack) compiler ${ptr_str(c)}...')
 	return c
 }
 

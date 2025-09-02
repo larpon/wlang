@@ -36,7 +36,7 @@ mut:
 	frames    [$d('frames_max', 64)]CallFrame
 	frame_len int
 	// TODO: figure access pattern of this global
-	current &Compiler = unsafe { nil }
+	current Compiler //= unsafe { nil } // TODO: make_compiler vs. new_compiler
 }
 
 pub enum Result {
@@ -69,7 +69,8 @@ pub fn (mut v VM) stack_reset() {
 
 pub fn (mut v VM) shutdown() {
 	v.init()
-	unsafe { free(v.current) }
+	// NOTE: not on heap currently
+	// unsafe { free(v.current) }
 }
 
 fn (mut v VM) stack_push(value Value) {
@@ -219,7 +220,6 @@ pub fn (v &VM) disassemble_instruction(c Chunk, offset int) int {
 pub fn (mut v VM) interpret(config Config) !Result {
 	v.init()
 	func := v.compile(config)!
-
 	v.stack_push(func)
 	mut frame := v.frames[v.frame_len]
 	frame.fun = func
@@ -242,13 +242,13 @@ pub fn (mut v VM) interpret(config Config) !Result {
 
 pub fn (mut v VM) compile(config Config) !Fn {
 	// initCompiler
-	v.current = new_compiler(config)
-	v.current.init(.script)
-	// TODO: figure access pattern of this global
-	mut c := v.current
-	chunk := c.parse_chunk()!
+	mut c := make_compiler(config)
+	c.init(.script)
 
-	// c.emit_op(.return) / emitReturn here instead ???
+	c.parser = new_parser(config)
+	c.parser.init()
+
+	chunk := c.parse_chunk()!
 
 	// endCompiler:
 	if c.errors.len > 0 {
@@ -258,6 +258,8 @@ pub fn (mut v VM) compile(config Config) !Fn {
 		}
 		return error(errors.trim('\n'))
 	}
+
+	unsafe { free(c.parser) }
 
 	return Fn{
 		arity: 0
@@ -272,10 +274,10 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 	// TODO: incapsulate so `read_byte` etc. is CallFrame methods??? instead of this shit
 
 	$if debug_execution ? {
-		name := if v.current.fun.name == '' {
+		name := if frame.fun.name == '' {
 			'<script "${config.file}">'
 		} else {
-			v.current.fun.name
+			frame.fun.name
 		}
 		println('== ${name} ==')
 	}
