@@ -79,11 +79,12 @@ pub fn (mut c Compiler) assert_stmt() {
 }
 
 pub fn (mut c Compiler) print_stmt() {
-	tok := c.parser.cur
 	$if trace_compiler ? {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
 		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
 	}
+	tok := c.parser.cur
+	// tok := c.parser.prev
 	start_pos := tok.pos()
 	if tok.lexeme !in w.print_identifiers {
 		c.error_stmt('(${@FILE_LINE}) encountered unsupported print statement',
@@ -398,7 +399,7 @@ pub fn (mut c Compiler) var() int {
 
 pub fn (mut c Compiler) ident_constant(tok token.Token) int {
 	$if trace_compiler ? {
-		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		eprintln('> (${ptr_str(c)}) ${@FN} ident "${tok.lexeme}" "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
 		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
 	}
 	// return identifierConstant(&parser.previous);
@@ -469,11 +470,10 @@ pub fn (mut c Compiler) decl_stmt() {
 	}
 	tok := c.parser.cur
 	global_index := c.var() // parseVariable
-
-	assert global_index >= 0 && global_index < 256, 'TODO index stuff ...'
 	$if trace_compiler ? {
 		eprintln('> (${ptr_str(c)}) ${@FN} global index: ${global_index}')
 	}
+	assert global_index >= 0 && global_index < 256, 'TODO index stuff (${global_index}) ...'
 	if c.parser.match(.decl_assign) {
 		// varDeclaration
 		c.expr()
@@ -494,6 +494,7 @@ pub fn (mut c Compiler) decl_stmt() {
 		}
 		return
 	} else if c.parser.match(.assign) {
+		assert global_index >= 0 && global_index < 256, 'TODO index stuff (${global_index}) ...'
 		if c.scope_depth > 0 {
 			local_index := c.get_local_index(tok)
 			if local_index >= 0 {
