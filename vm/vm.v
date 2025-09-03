@@ -319,6 +319,9 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 			v.runtime_error('(${@FILE_LINE}) error converting OpCode from byte ${err.msg()}')
 			return .runtime_error
 		}
+		$if trace_compiler ? {
+			eprintln('> (${ptr_str(frame)}) ${@FN} ${instruction}')
+		}
 		match instruction {
 			.loop {
 				offset := v.read_short(mut frame)
