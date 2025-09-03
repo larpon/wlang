@@ -150,30 +150,30 @@ pub fn (v &VM) disassemble(name string) {
 	// }
 }
 
-pub fn (v &VM) disassemble_instruction(c Chunk, offset int) int {
+pub fn (v &VM) disassemble_instruction(chunk Chunk, offset int) int {
 	// dump(c)
-	code := c.code[offset]
+	code := chunk.code[offset]
 	instruction := OpCode.from(code) or { panic('unknown OpCode ${code}: ${err}') }
 
-	line_info := if offset > 0 && c.meta[offset].pos.line == c.meta[offset - 1].pos.line {
+	line_info := if offset > 0 && chunk.meta[offset].pos.line == chunk.meta[offset - 1].pos.line {
 		'   | '
 	} else {
-		'${c.meta[offset].pos.line:4}'
+		'${chunk.meta[offset].pos.line:4}'
 	}
 
 	match instruction {
 		.loop {
 			sign := -1
-			mut jump := u16(u16(c.code[offset + 1]) << 8)
-			jump |= c.code[offset + 2]
+			mut jump := u16(u16(chunk.code[offset + 1]) << 8)
+			jump |= chunk.code[offset + 2]
 			eprintln('${offset:04} ${line_info} .${instruction} ${offset + 3 + sign * jump}')
 			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
 			return offset + 1 + 2
 		}
 		.jump, .jump_if_false {
 			sign := 1
-			mut jump := u16(u16(c.code[offset + 1]) << 8)
-			jump |= c.code[offset + 2]
+			mut jump := u16(u16(chunk.code[offset + 1]) << 8)
+			jump |= chunk.code[offset + 2]
 			eprintln('${offset:04} ${line_info} .${instruction} ${offset + 3 + sign * jump}')
 			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
 			return offset + 1 + 2
@@ -185,15 +185,15 @@ pub fn (v &VM) disassemble_instruction(c Chunk, offset int) int {
 		}
 		.get_local, .set_local {
 			// byteInstruction(const char* name, Chunk* chunk, int offset)
-			slot := c.code[offset + 1]
+			slot := chunk.code[offset + 1]
 			// printf("%-16s %4d\n", name, slot);
 			eprintln('${offset:04} ${line_info} .${instruction} -> ${slot}')
 			return offset + 1 + 1
 		}
 		.constant, .define_global, .get_global, .set_global {
 			// constantInstruction
-			constant_index := c.code[offset + 1]
-			constant_value := c.constants[constant_index]
+			constant_index := chunk.code[offset + 1]
+			constant_value := chunk.constants[constant_index]
 			constant := constant_value.literal()
 			eprintln('${offset:04} ${line_info} .${instruction}:${constant_index} -> "${constant}"')
 			return offset + 1 + 1
@@ -201,12 +201,12 @@ pub fn (v &VM) disassemble_instruction(c Chunk, offset int) int {
 		.constant_u32 {
 			// constantInstruction
 			mut b32 := [util.c_u32_size]u8{}
-			b32[0] = c.code[offset + 1]
-			b32[1] = c.code[offset + 2]
-			b32[2] = c.code[offset + 3]
-			b32[3] = c.code[offset + 4]
+			b32[0] = chunk.code[offset + 1]
+			b32[1] = chunk.code[offset + 2]
+			b32[2] = chunk.code[offset + 3]
+			b32[3] = chunk.code[offset + 4]
 			constant_index := util.fixed_to_u32(b32)
-			constant_value := c.constants[constant_index]
+			constant_value := chunk.constants[constant_index]
 			constant := constant_value.literal()
 			eprintln('${offset:04} ${line_info} .${instruction}:${constant_index} -> "${constant}"')
 			return offset + 1 + 4
@@ -273,6 +273,22 @@ pub fn (mut v VM) compile(config Config) !Fn {
 	}
 }
 
+// TODO: fix this
+pub fn (mut v VM) runtime_error(msg string) {
+	v.error(msg)
+	for i := v.frame_len - 1; i >= 0; i-- {
+		frame := v.frames[i]
+		func := frame.fun
+		// instruction := frame->ip - function->chunk.code - 1;
+		// eprintln("[line %d] in ",             function->chunk.lines[instruction]);
+		// if (function->name == NULL) {
+		//   fprintf(stderr, "script\n");
+		// } else {
+		//   fprintf(stderr, "%s()\n", function->name->chars);
+		// }
+	}
+}
+
 pub fn (mut v VM) run(func Fn, config Config) Result {
 	mut frame := v.frames[v.frame_len - 1]
 
@@ -300,7 +316,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 		}
 
 		instruction := OpCode.from(v.read_byte(mut frame)) or {
-			v.error('(${@FILE_LINE}) error converting OpCode from byte ${err.msg()}')
+			v.runtime_error('(${@FILE_LINE}) error converting OpCode from byte ${err.msg()}')
 			return .runtime_error
 		}
 		match instruction {
@@ -316,7 +332,8 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				offset := v.read_short(mut frame)
 				a := v.stack_peek(0)
 				if a.kind() != .bool {
-					v.error('(${@FILE_LINE}) expected bool operand, got "${a.literal()}"')
+					v.runtime_error('(${@FILE_LINE}) expected bool operand, got "${a.literal()}"')
+					return .runtime_error
 				}
 				b := a as bool
 				if !b {
@@ -324,7 +341,8 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				}
 			}
 			.code_end {
-				v.error('(${@FILE_LINE}) unexpected code_end instruction')
+				v.runtime_error('(${@FILE_LINE}) unexpected code_end instruction')
+				return .runtime_error
 			}
 			.return {
 				return .ok
@@ -333,11 +351,11 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				value := v.stack_pop()
 				if value is bool {
 					if !value {
-						v.error('(${@FILE_LINE}) assert failed')
+						v.runtime_error('(${@FILE_LINE}) assert failed')
 						return .runtime_error
 					}
 				} else {
-					v.error('(${@FILE_LINE}) can not assert non-bool value "${value.literal()}"')
+					v.runtime_error('(${@FILE_LINE}) can not assert non-bool value "${value.literal()}"')
 					return .runtime_error
 				}
 			}
@@ -364,11 +382,11 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 					&& (b.kind() == .number || b.kind() == .string) {
 					if a.kind() != b.kind() {
 						// TODO: fix this
-						v.error('(${@FILE_LINE}) operands must both be of the same type got "${a.literal()} + ${b.literal()}"')
+						v.runtime_error('(${@FILE_LINE}) operands must both be of the same type got "${a.literal()} + ${b.literal()}"')
 						return .runtime_error
 					}
 				} else {
-					v.error('(${@FILE_LINE}) operands must be either number or strings got "${a.literal()} + ${b.literal()}"')
+					v.runtime_error('(${@FILE_LINE}) operands must be either number or strings got "${a.literal()} + ${b.literal()}"')
 					return .runtime_error
 				}
 				v.stack_push(a.add(b))
@@ -378,7 +396,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				a := v.stack_pop()
 				if a.kind() != .number || b.kind() != .number {
 					// TODO: fix this
-					v.error('(${@FILE_LINE}) operands must both be numbers got "${a.literal()} + ${b.literal()}"')
+					v.runtime_error('(${@FILE_LINE}) operands must both be numbers got "${a.literal()} + ${b.literal()}"')
 					return .runtime_error
 				}
 				v.stack_push(a.subtract(b))
@@ -388,7 +406,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				a := v.stack_pop()
 				if a.kind() != .number || b.kind() != .number {
 					// TODO: fix this
-					v.error('(${@FILE_LINE}) operands must both be numbers got "${a.literal()} + ${b.literal()}"')
+					v.runtime_error('(${@FILE_LINE}) operands must both be numbers got "${a.literal()} + ${b.literal()}"')
 					return .runtime_error
 				}
 				v.stack_push(a.multiply(b))
@@ -398,7 +416,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				a := v.stack_pop()
 				if a.kind() != .number || b.kind() != .number {
 					// TODO: fix this
-					v.error('(${@FILE_LINE}) operands must both be numbers got "${a.literal()} + ${b.literal()}"')
+					v.runtime_error('(${@FILE_LINE}) operands must both be numbers got "${a.literal()} + ${b.literal()}"')
 					return .runtime_error
 				}
 				v.stack_push(a.divide(b))
@@ -406,13 +424,14 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 			.not {
 				a := v.stack_pop()
 				if a.kind() != .bool {
-					v.error('(${@FILE_LINE}) expected bool operand, got "${a.literal()}"')
+					v.runtime_error('(${@FILE_LINE}) expected bool operand, got "${a.literal()}"')
+					return .runtime_error
 				}
 				v.stack_push(a.not())
 			}
 			.negate {
 				if v.stack_peek(0).kind() != .number {
-					v.error('(${@FILE_LINE}) operand must be a number got "!${v.stack_peek(0).literal()}"') // location is really the instruction *before* this...
+					v.runtime_error('(${@FILE_LINE}) operand must be a number got "!${v.stack_peek(0).literal()}"') // location is really the instruction *before* this...
 					return .runtime_error
 				}
 				v.stack_push(v.stack_pop().negate())
@@ -433,7 +452,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				a := v.stack_pop()
 				if a.kind() != .number || b.kind() != .number {
 					// TODO: fix this
-					v.error('(${@FILE_LINE}) operands must both be numbers')
+					v.runtime_error('(${@FILE_LINE}) operands must both be numbers')
 					return .runtime_error
 				}
 				v.stack_push(a.lt(b))
@@ -443,7 +462,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				a := v.stack_pop()
 				if a.kind() != .number || b.kind() != .number {
 					// TODO: fix this
-					v.error('(${@FILE_LINE}) operands must both be numbers')
+					v.runtime_error('(${@FILE_LINE}) operands must both be numbers')
 					return .runtime_error
 				}
 				v.stack_push(a.gt(b))
@@ -460,7 +479,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 			.get_global {
 				name := v.read_constant(mut frame) as string
 				value := v.globals[name] or {
-					v.error('(${@FILE_LINE}) undefined variable "${name}"')
+					v.runtime_error('(${@FILE_LINE}) undefined variable "${name}"')
 					return .runtime_error
 				}
 				v.stack_pop() // TODO: WHY??
@@ -469,7 +488,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 			.set_global {
 				name := v.read_constant(mut frame) as string
 				_ := v.globals[name] or {
-					v.error('(${@FILE_LINE}) undefined variable "${name}"')
+					v.runtime_error('(${@FILE_LINE}) undefined variable "${name}"')
 					return .runtime_error
 				}
 				v.globals[name] = v.stack_peek(0)

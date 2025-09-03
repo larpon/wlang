@@ -302,6 +302,10 @@ pub fn (mut c Compiler) error_expr(msg string, error_config ErrorConfig) {
 }
 
 pub fn (mut c Compiler) error(msg string, error_config ErrorConfig) {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${msg}" "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	}
 	details := error_config.details
 	mut text := msg
 	if c.buffer.len > 0 {

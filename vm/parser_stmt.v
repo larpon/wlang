@@ -57,7 +57,7 @@ pub fn (mut c Compiler) stmt() {
 		return
 	}
 
-	// NOTE: remember to `return` before `expr_stmt`
+	// NOTE: remember to `return` in all branches above before `expr_stmt`
 	c.expr_stmt()
 }
 
@@ -445,7 +445,7 @@ pub fn (mut c Compiler) declare_var() {
 
 pub fn (mut c Compiler) define_var(index int, is_const bool) {
 	$if trace_compiler ? {
-		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		eprintln('> (${ptr_str(c)}) ${@FN} index: ${index} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
 		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
 	}
 	// defineVariable
