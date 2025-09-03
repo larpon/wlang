@@ -4,10 +4,18 @@ module vm
 import w.token
 
 pub fn (mut c Compiler) expr() {
+  $if trace_compiler ? {
+  	eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+	  defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+  }
 	c.precedence(.assignment)
 }
 
 pub fn number(mut c Compiler, can_assign bool) {
+  $if trace_compiler ? {
+  	eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+	  defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+  }
 	// lit := c.parser.cur.lexeme
 	lit := c.parser.prev.lexeme
 	// dump(lit)
@@ -23,6 +31,10 @@ pub fn number(mut c Compiler, can_assign bool) {
 }
 
 pub fn binary(mut c Compiler, can_assign bool) {
+  $if trace_compiler ? {
+  	eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+	  defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+  }
 	prev := c.parser.prev
 	operator_kind := prev.kind
 	rule := c.get_rule(operator_kind)
@@ -72,12 +84,21 @@ pub fn binary(mut c Compiler, can_assign bool) {
 }
 
 pub fn grouping(mut c Compiler, can_assign bool) {
+  $if trace_compiler ? {
+  	eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+	  defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+  }
+	// eprintln('${@FN}')
 	// c.parser.expect(.lpar) or { c.error(err.msg(), pos: c.parser.cur.pos()) }
 	c.expr()
 	c.parser.expect(.rpar) or { c.error(err.msg(), pos: c.parser.cur.pos()) }
 }
 
 pub fn unary(mut c Compiler, can_assign bool) {
+  $if trace_compiler ? {
+  	eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+	  defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+  }
 	// c.parser.expect_any(.dash, .not) or { c.error(err.msg(), pos: c.parser.cur.pos()) }
 	prev := c.parser.prev
 	c.precedence(.unary)
@@ -95,6 +116,10 @@ pub fn unary(mut c Compiler, can_assign bool) {
 }
 
 pub fn literal(mut c Compiler, can_assign bool) {
+  $if trace_compiler ? {
+  	eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+	  defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+  }
 	prev := c.parser.prev
 	match prev.kind {
 		.key_true {
@@ -110,6 +135,10 @@ pub fn literal(mut c Compiler, can_assign bool) {
 }
 
 pub fn and_(mut c Compiler, can_assign bool) {
+  $if trace_compiler ? {
+  	eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+	  defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+  }
 	end_jump := c.emit_jump(.jump_if_false)
 
 	c.emit_op(.pop)
@@ -119,6 +148,10 @@ pub fn and_(mut c Compiler, can_assign bool) {
 }
 
 pub fn or_(mut c Compiler, can_assign bool) {
+  $if trace_compiler ? {
+  	eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+	  defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+  }
 	else_jump := c.emit_jump(.jump_if_false)
 	end_jump := c.emit_jump(.jump)
 
@@ -130,6 +163,10 @@ pub fn or_(mut c Compiler, can_assign bool) {
 }
 
 pub fn variable(mut c Compiler, can_assign bool) {
+  $if trace_compiler ? {
+  	eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+	  defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+  }
 	prev := c.parser.prev
 	match prev.kind {
 		.ident {
@@ -169,6 +206,10 @@ pub fn (mut c Compiler) named_variable(can_assign bool) {
 }
 
 pub fn strings(mut c Compiler, can_assign bool) {
+  $if trace_compiler ? {
+  	eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+	  defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+  }
 	prev := c.parser.prev
 	match prev.kind {
 		.string {
@@ -182,6 +223,10 @@ pub fn strings(mut c Compiler, can_assign bool) {
 
 pub fn (mut c Compiler) function(type FnType) {
 	mut nc := make_compiler(c.config)
+  $if trace_compiler ? {
+  	eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+	  defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+  }
 	nc.init(type)
 	nc.parser = c.parser
 
@@ -253,6 +298,10 @@ pub fn (mut c Compiler) function(type FnType) {
 }
 
 pub fn (mut c Compiler) precedence(precedence Precedence) {
+  $if trace_compiler ? {
+  	eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+	  defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+  }
 	c.parser.next()
 	prefix_fn := c.get_rule(c.parser.prev.kind).prefix
 	if prefix_fn == dummy {
@@ -274,6 +323,10 @@ pub fn (mut c Compiler) precedence(precedence Precedence) {
 }
 
 pub fn (mut c Compiler) get_rule(kind token.Kind) Rule {
+  $if trace_compiler ? {
+  	eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+	  defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+  }
 	return match kind {
 		.lpar {
 			Rule{

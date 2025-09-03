@@ -4,10 +4,18 @@ import w
 import w.token
 
 pub fn (mut c Compiler) decl() {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	}
 	c.stmt()
 }
 
 pub fn (mut c Compiler) stmt() {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	}
 	cur := c.parser.cur
 	// kind := cur.kind
 
@@ -54,6 +62,10 @@ pub fn (mut c Compiler) stmt() {
 }
 
 pub fn (mut c Compiler) assert_stmt() {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	}
 	tok := c.parser.cur
 	start_pos := tok.pos()
 	if tok.kind != .key_assert {
@@ -68,6 +80,10 @@ pub fn (mut c Compiler) assert_stmt() {
 
 pub fn (mut c Compiler) print_stmt() {
 	tok := c.parser.cur
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	}
 	start_pos := tok.pos()
 	if tok.lexeme !in w.print_identifiers {
 		c.error_stmt('(${@FILE_LINE}) encountered unsupported print statement',
@@ -97,6 +113,10 @@ pub fn (mut c Compiler) print_stmt() {
 }
 
 pub fn (mut c Compiler) if_stmt() {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	}
 	c.expr()
 	then_jump := c.emit_jump(.jump_if_false)
 	c.emit_op(.pop)
@@ -115,6 +135,10 @@ pub fn (mut c Compiler) if_stmt() {
 }
 
 pub fn (mut c Compiler) for_stmt() {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	}
 	start_pos := c.parser.prev.pos()
 	c.begin_scope()
 	defer {
@@ -314,6 +338,10 @@ pub fn (mut c Compiler) for_stmt() {
 }
 
 pub fn (mut c Compiler) break_stmt() {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	}
 	if c.innermost_loop_start == -1 {
 		c.error_stmt("can not use 'break' outside of a loop", pos: c.parser.cur.pos())
 		return
@@ -329,6 +357,10 @@ pub fn (mut c Compiler) break_stmt() {
 }
 
 pub fn (mut c Compiler) continue_stmt() {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	}
 	if c.innermost_loop_start == -1 {
 		c.error_stmt("can not use 'continue' outside of a loop", pos: c.parser.cur.pos())
 		return
@@ -344,6 +376,10 @@ pub fn (mut c Compiler) continue_stmt() {
 }
 
 pub fn (mut c Compiler) var() int {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	}
 	// parseVariable
 	c.parser.expect(.ident) or {
 		c.error_stmt('(${@FILE_LINE}) could not parse variable identifier ${err.msg()}',
@@ -361,11 +397,19 @@ pub fn (mut c Compiler) var() int {
 }
 
 pub fn (mut c Compiler) ident_constant(tok token.Token) int {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	}
 	// return identifierConstant(&parser.previous);
 	return c.fun.chunk.write_constant(tok.lexeme, pos: tok.pos())
 }
 
 pub fn (mut c Compiler) declare_var() {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	}
 	// declareVariable
 	if c.scope_depth == 0 {
 		return
@@ -400,6 +444,10 @@ pub fn (mut c Compiler) declare_var() {
 }
 
 pub fn (mut c Compiler) define_var(index int, is_const bool) {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	}
 	// defineVariable
 	if c.scope_depth > 0 {
 		c.mark_initialized()
@@ -415,6 +463,10 @@ pub fn (mut c Compiler) define_var(index int, is_const bool) {
 }
 
 pub fn (mut c Compiler) decl_stmt() {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	}
 	tok := c.parser.cur
 	global_index := c.var() // parseVariable
 
@@ -470,6 +522,10 @@ pub fn (mut c Compiler) decl_stmt() {
 }
 
 pub fn (mut c Compiler) fn_decl() {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	}
 	// tok := c.parser.cur
 	global_index := c.var() // parseVariable
 	// uint8_t global = parseVariable("Expect function name.");
@@ -479,11 +535,19 @@ pub fn (mut c Compiler) fn_decl() {
 }
 
 pub fn (mut c Compiler) expr_stmt() {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	}
 	c.expr()
 	c.emit_op(.pop)
 }
 
 pub fn (mut c Compiler) block_stmt() {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	}
 	start_pos := c.parser.prev.pos()
 	// block
 	for !c.parser.check(.rcbr) && !c.parser.check(.eof) {
