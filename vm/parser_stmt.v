@@ -471,6 +471,9 @@ pub fn (mut c Compiler) decl_stmt() {
 	global_index := c.var() // parseVariable
 
 	assert global_index >= 0 && global_index < 256, 'TODO index stuff ...'
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} global index: ${global_index}')
+	}
 	if c.parser.match(.decl_assign) {
 		// varDeclaration
 		c.expr()
