@@ -179,6 +179,10 @@ pub fn variable(mut c Compiler, can_assign bool) {
 }
 
 pub fn (mut c Compiler) named_variable(can_assign bool) {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	}
 	// namedVariable
 	prev := c.parser.prev
 
@@ -285,6 +289,7 @@ pub fn (mut c Compiler) function(type FnType) {
 		}
 	}
 
+	// NOTE: no need to restore "current": current = current->enclosing;
 	// NOTE: not on heap currently
 	// unsafe { free(nc) }
 
