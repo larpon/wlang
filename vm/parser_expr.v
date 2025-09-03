@@ -178,6 +178,45 @@ pub fn variable(mut c Compiler, can_assign bool) {
 	}
 }
 
+pub fn call(mut c Compiler, can_assign bool) {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	}
+	arg_count := c.fn_arguments()
+	eprintln('> (${ptr_str(c)}) function call with ${arg_count} arguments')
+	c.emit_op_byte(.call, arg_count)
+}
+
+pub fn (mut c Compiler) fn_arguments() u8 {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	}
+	// argumentList
+	mut arg_count := u8(0)
+	if !c.parser.check(.rpar) {
+		for {
+			c.expr()
+			if arg_count == 255 {
+				c.error('(${@FILE_LINE}) function "${c.fun.name}" argument list is >= 255 (too many)',
+					pos: c.parser.cur.pos()
+				)
+			}
+			arg_count++
+			if !c.parser.match(.comma) {
+				break
+			}
+		}
+	}
+	c.parser.expect(.rpar) or {
+		c.error('(${@FILE_LINE}) failed parsing function "${c.fun.name}" argument list end: ${err.msg()}',
+			pos: c.parser.cur.pos()
+		)
+	}
+	return arg_count
+}
+
 pub fn (mut c Compiler) named_variable(can_assign bool) {
 	$if trace_compiler ? {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
@@ -225,12 +264,46 @@ pub fn strings(mut c Compiler, can_assign bool) {
 	}
 }
 
-pub fn (mut c Compiler) function(type FnType) {
-	mut nc := make_compiler(c.config)
+pub fn (mut c Compiler) fn_params() {
 	$if trace_compiler ? {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
 		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
 	}
+	c.parser.expect(.lpar) or {
+		c.error('(${@FILE_LINE}) failed parsing function "${c.fun.name}" parameters start: ${err.msg()}')
+		return
+	}
+
+	if !c.parser.check(.rpar) {
+		for {
+			c.fun.arity++
+			if c.fun.arity > 255 {
+				c.error('(${@FILE_LINE}) "${c.fun.name}" can not have more than 255 function parameters')
+			}
+
+			global_index := c.var() // parseVariable
+			// c.mark_initialized()
+			c.define_var(global_index, true) // TODO: define *const* / immutable var
+			if !c.parser.match(.comma) {
+				break
+			}
+		}
+	}
+	c.parser.expect(.rpar) or {
+		c.error('(${@FILE_LINE}) failed parsing function "${c.fun.name}" parameters end: ${err.msg()}')
+		return
+	}
+}
+
+pub fn (mut c Compiler) function(type FnType) {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	}
+	// mut nc := make_compiler(c.config)
+	mut nc := new_compiler(c.config)
+	// initCompiler
+	nc.enclosing = c
 	nc.init(type)
 	nc.parser = c.parser
 
@@ -238,23 +311,23 @@ pub fn (mut c Compiler) function(type FnType) {
 	if type != .script {
 		fn_name = nc.parser.prev.lexeme
 	}
+	eprintln('Parsing function "${fn_name}"')
+	nc.fun.name = fn_name // TODO: is this ok to do??
 
 	nc.begin_scope()
 
-	nc.parser.expect(.lpar) or {
-		c.error('(${@FILE_LINE}) failed parsing function "${fn_name}" arguments start: ${err.msg()}')
-		return
-	}
-	nc.parser.expect(.rpar) or {
-		c.error('(${@FILE_LINE}) failed parsing function "${fn_name}" arguments end: ${err.msg()}')
-		return
-	}
+	nc.fn_params()
 
-	chunk := nc.parse_chunk() or {
-		c.error('(${@FILE_LINE}) failed parsing function "${fn_name}" body: ${err.msg()}')
-		return
-	}
+	// chunk := nc.parse_chunk() or {
+	// 	c.error('(${@FILE_LINE}) failed parsing function "${fn_name}" body: ${err.msg()}')
+	// 	return
+	// }
 
+	nc.parser.next()
+	nc.block_stmt()
+
+	nc.emit_op(.return)
+	chunk := nc.fun.chunk
 	// INLINE START
 	// nc.fun.chunk.init()
 	// assert nc.parser != unsafe { nil }
@@ -291,13 +364,13 @@ pub fn (mut c Compiler) function(type FnType) {
 
 	// NOTE: no need to restore "current": current = current->enclosing;
 	// NOTE: not on heap currently
-	// unsafe { free(nc) }
+	unsafe { free(nc) }
 
 	// ObjFunction* function = endCompiler();
 	fun := Fn{
-		arity: 0
+		arity: nc.fun.arity
 		chunk: chunk
-		name:  fn_name
+		name:  nc.fun.name
 	}
 	c.emit_constant(fun)
 }
@@ -335,7 +408,9 @@ pub fn (mut c Compiler) get_rule(kind token.Kind) Rule {
 	return match kind {
 		.lpar {
 			Rule{
-				prefix: grouping
+				prefix:     grouping
+				infix:      call
+				precedence: .call
 			}
 		}
 		.dash {
@@ -416,7 +491,7 @@ pub fn (mut c Compiler) get_rule(kind token.Kind) Rule {
 Rule rules[] = {
   //  token                prefix    infix   precedence
   // ---------------------------------------------------------
-  [TOKEN_LEFT_PAREN]    = {grouping, NULL,   PREC_NONE},
+[TOKEN_LEFT_PAREN]    = {grouping, call,   PREC_CALL}, // ADDED
   [TOKEN_RIGHT_PAREN]   = {NULL,     NULL,   PREC_NONE},
   [TOKEN_LEFT_BRACE]    = {NULL,     NULL,   PREC_NONE},
   [TOKEN_RIGHT_BRACE]   = {NULL,     NULL,   PREC_NONE},

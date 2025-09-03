@@ -141,13 +141,13 @@ fn (mut v VM) read_constant_u32(mut frame CallFrame) Value {
 	return constant_value
 }
 
-pub fn (v &VM) disassemble(name string) {
+pub fn (v &VM) disassemble(name string, chunk Chunk) {
 	// disassembleChunk
 	eprintln('== ${name} ==')
-	// mut offset := 0
-	// for offset < v.chunk.code.len {
-	// 	offset = v.disassemble_instruction(v.chunk, offset)
-	// }
+	mut offset := 0
+	for offset < chunk.code.len {
+		offset = v.disassemble_instruction(chunk, offset)
+	}
 }
 
 pub fn (v &VM) disassemble_instruction(chunk Chunk, offset int) int {
@@ -183,7 +183,7 @@ pub fn (v &VM) disassemble_instruction(chunk Chunk, offset int) int {
 			eprintln('${offset:04} ${line_info} .${instruction}')
 			return offset + 1
 		}
-		.get_local, .set_local {
+		.get_local, .set_local, .call {
 			// byteInstruction(const char* name, Chunk* chunk, int offset)
 			slot := chunk.code[offset + 1]
 			// printf("%-16s %4d\n", name, slot);
@@ -226,20 +226,23 @@ pub fn (mut v VM) interpret(config Config) !Result {
 	v.init()
 	func := v.compile(config)!
 	v.stack_push(func)
-	mut frame := v.frames[v.frame_len]
-	frame.fun = func
-	// dump(v.stack_len)
-	frame.ip = 0 // func.chunk.code
-	mut si := v.stack_len - 1
-	for i in 0 .. 256 {
-		// eprintln('copy stack: ${i} -> ${si}')
-		// dump(v.stack[i])
-		frame.slots[i] = v.stack[si]
-		si++
-		frame.slots_len++
-	}
-	v.frames[v.frame_len] = frame
-	v.frame_len++
+	v.call(func, 0)!
+	// TEST START
+	// mut frame := v.frames[v.frame_len]
+	// frame.fun = func
+	// // dump(v.stack_len)
+	// frame.ip = 0 // func.chunk.code
+	// mut si := v.stack_len - 1 // 1=function itself
+	// for i in 0 .. 256 {
+	// 	// eprintln('copy stack: ${i} -> ${si}')
+	// 	// dump(v.stack[i])
+	// 	frame.slots[i] = v.stack[si]
+	// 	si++
+	// 	frame.slots_len++
+	// }
+	// v.frames[v.frame_len] = frame
+	// v.frame_len++
+	// TEST END
 
 	// v.ip = 0
 	return v.run(func, config)
@@ -247,7 +250,8 @@ pub fn (mut v VM) interpret(config Config) !Result {
 
 pub fn (mut v VM) compile(config Config) !Fn {
 	// initCompiler
-	mut c := make_compiler(config)
+	// mut c := make_compiler(config)
+	mut c := new_compiler(config)
 	c.init(.script)
 
 	c.parser = new_parser(config)
@@ -289,6 +293,50 @@ pub fn (mut v VM) runtime_error(msg string) {
 	}
 }
 
+pub fn (mut v VM) call(callee Fn, arg_count int) ! {
+	// call
+	if arg_count != callee.arity {
+		return error('(${@FILE_LINE}) ${@FN} expected ${callee.arity} arguments but got ${arg_count}')
+	}
+
+	if v.frame_len == c_frames_max {
+		return error('(${@FILE_LINE}) ${@FN} stack overflow before "${callee.name}"')
+	}
+	mut frame := v.frames[v.frame_len]
+
+	eprintln('VM.call ${callee.name}')
+	frame.fun = callee
+	frame.ip = 0 // func.chunk.code
+	// frame->slots = vm.stackTop - arg_count - 1
+	mut si := v.stack_len - arg_count - 1 // TODO: 1="reserved_slots"
+	added := v.stack_len - si
+	dump(added)
+	// TODO: FIX this mess
+	for i in 0 .. 256 {
+		if i >= added {
+			break
+		}
+		eprintln('copy v.stack[${si}] -> ${i}') // ${v.stack[si]}')
+		// dump(v.stack[i])
+		frame.slots[i] = v.stack[si]
+		frame.slots_len = i + 1
+		si++
+	}
+	// dump(frame)
+	v.frames[v.frame_len] = frame
+	v.frame_len++
+}
+
+pub fn (mut v VM) call_value(callee Value, arg_count int) ! {
+	// callValue
+	if callee is Fn {
+		v.call(callee, arg_count)!
+		return
+	}
+	// Non-callable object type.
+	return error('(${@FILE_LINE}) ${@FN} can only call functions and struct methods')
+}
+
 pub fn (mut v VM) run(func Fn, config Config) Result {
 	mut frame := v.frames[v.frame_len - 1]
 
@@ -327,6 +375,24 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				offset := v.read_short(mut frame)
 				frame.ip -= offset
 			}
+			.call {
+				arg_count := v.read_byte(mut frame)
+				dump('CALL args ${arg_count}')
+				// dump(frame.slots)
+				dump(v.stack[1..5])
+				dump(v.stack_peek(arg_count))
+				v.call_value(v.stack_peek(arg_count), arg_count) or {
+					v.runtime_error('(${@FILE_LINE}) error calling function: ${err.msg()}')
+					return .runtime_error
+				}
+				// If call_value() is succeeds, there will be a new frame on the CallFrame stack for the called function.
+				// The run() function has it's own version of the current frame, so we need to update that.
+				// eprintln('----------------------------BEFORE-------------------------')
+				// dump(frame)
+				frame = v.frames[v.frame_len - 1]
+				// eprintln('----------------------------AFTER-------------------------')
+				// dump(frame)
+			}
 			.jump {
 				offset := v.read_short(mut frame)
 				frame.ip += offset
@@ -349,6 +415,30 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 			}
 			.return {
 				return .ok
+				// result := v.stack_pop()
+				// if result is Fn {
+				// 	// TODO: fix this...
+				// 	if result.name == 'main' {
+				// 		return .ok
+				// 	}
+				// }
+				// v.frame_len--
+				// if v.frame_len == 0 {
+				// 	v.stack_pop()
+				// 	return .ok
+				// }
+				//
+				// // TODO: copy frame.slots_len of values to v.stack somehow, adjust v.stack_len
+				// // vm.stackTop = frame->slots;
+				// old_stack := v.stack
+				// v.stack_reset()
+				// for i in 0 .. frame.slots_len {
+				// 	v.stack[i] = frame.slots[i]
+				// }
+				// v.stack_len = frame.slots_len
+				//
+				// v.stack_push(result)
+				// frame = v.frames[v.frame_len - 1]
 			}
 			.assert {
 				value := v.stack_pop()
@@ -498,6 +588,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 			}
 			.get_local {
 				slot := v.read_byte(mut frame)
+				// dump(frame.slots)
 				// v.stack_push(v.stack[slot])
 				v.stack_push(frame.slots[slot])
 			}

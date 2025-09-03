@@ -29,6 +29,7 @@ pub enum OpCode as u8 {
 	jump_if_false
 	jump
 	loop
+	call
 	code_end
 }
 
@@ -111,7 +112,7 @@ pub fn (c &Chunk) get_byte_count_for_arguments(ip int) int {
 		.negate, .true, .false, .println, .pop {
 			0
 		}
-		.get_local, .set_local, .constant, .define_global, .get_global, .set_global {
+		.call, .get_local, .set_local, .constant, .define_global, .get_global, .set_global {
 			1
 		}
 		.loop, .jump, .jump_if_false {

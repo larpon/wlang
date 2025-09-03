@@ -26,13 +26,23 @@ pub fn (mut c Compiler) stmt() {
 		return
 	}
 
+	// if cur.kind == .rcbr {
+	// 	c.parser.next()
+	// 	return
+	// }
+
 	if c.parser.check(.ident) {
+		peek := c.parser.peek()
+		// dump(peek.lexeme)
 		if cur.lexeme in w.print_identifiers {
+			// c.parser.next()
 			c.print_stmt()
-		} else {
+			return
+		} else if peek.kind != .lpar {
+			// c.parser.next()
 			c.decl_stmt()
+			return
 		}
-		return
 	} else if c.parser.match(.key_fn) {
 		c.fn_decl()
 		return
@@ -482,6 +492,9 @@ pub fn (mut c Compiler) decl_stmt() {
 		if c.scope_depth > 0 {
 			i := c.get_local_index(tok)
 			c.emit_op_byte(.set_local, u8(i))
+		} else {
+			// c.emit_op_byte(.set_global, u8(global_index))
+			// c.emit_op(.pop)
 		}
 		return
 	} else if c.parser.match(.colon_colon) {
@@ -491,7 +504,11 @@ pub fn (mut c Compiler) decl_stmt() {
 		if c.scope_depth > 0 {
 			i := c.get_local_index(tok)
 			c.emit_op_byte(.set_local, u8(i))
+		} else {
+			// c.emit_op_byte(.set_global, u8(global_index))
+			// c.emit_op(.pop)
 		}
+
 		return
 	} else if c.parser.match(.assign) {
 		assert global_index >= 0 && global_index < 256, 'TODO index stuff (${global_index}) ...'
@@ -530,6 +547,7 @@ pub fn (mut c Compiler) fn_decl() {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
 		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
 	}
+	// c.parser.next()
 	// tok := c.parser.cur
 	global_index := c.var() // parseVariable
 	// uint8_t global = parseVariable("Expect function name.");
@@ -552,6 +570,7 @@ pub fn (mut c Compiler) block_stmt() {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
 		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
 	}
+	// c.parser.next()
 	start_pos := c.parser.prev.pos()
 	// block
 	for !c.parser.check(.rcbr) && !c.parser.check(.eof) {

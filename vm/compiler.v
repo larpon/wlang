@@ -47,8 +47,9 @@ pub struct Compiler {
 pub:
 	config Config
 mut:
-	fun      Fn
-	fun_type FnType
+	enclosing &Compiler = unsafe { nil }
+	fun       Fn
+	fun_type  FnType
 
 	locals      [$d('local_stack', 256)]Local
 	locals_len  int
