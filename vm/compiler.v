@@ -63,7 +63,7 @@ pub mut:
 }
 
 pub fn (mut c Compiler) init(fn_type FnType) {
-	// c.enclosing = current; // TODO: just get from init fn arg??
+	// c.enclosing = // TODO: just get from init fn arg??
 	c.innermost_loop_start = -1
 	c.innermost_loop_scope_depth = 0
 
@@ -149,6 +149,10 @@ pub fn (mut c Compiler) end_scope() {
 }
 
 pub fn (mut c Compiler) resolve_local(tok token.Token) int {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${tok.lexeme}" "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	}
 	// resolveLocal
 	i := c.get_local_index(tok)
 	if i >= 0 {
@@ -177,6 +181,10 @@ pub fn (c &Compiler) get_local_index(tok token.Token) int {
 }
 
 pub fn (mut c Compiler) add_local(tok token.Token, meta Meta) {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} adding local "${tok.lexeme}" "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	}
 	if c.locals_len >= c_local_stack_max {
 		c.error('too many local variables in function', pos: tok.pos())
 		return
@@ -273,13 +281,13 @@ pub fn new_parser(config Config) &Parser {
 	return p
 }
 
-// pub fn new_compiler(config Config) &Compiler {
-// 	c := &Compiler{
-// 		config: config
-// 	}
-// 	eprintln('New (heap) compiler ${ptr_str(c)}...')
-// 	return c
-// }
+pub fn new_compiler(config Config) &Compiler {
+	c := &Compiler{
+		config: config
+	}
+	eprintln('New (heap) compiler ${ptr_str(c)}...')
+	return c
+}
 
 pub fn make_compiler(config Config) Compiler {
 	c := Compiler{
