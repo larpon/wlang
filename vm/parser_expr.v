@@ -164,7 +164,7 @@ pub fn or_(mut c Compiler, can_assign bool) {
 
 pub fn variable(mut c Compiler, can_assign bool) {
 	$if trace_compiler ? {
-		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		eprintln('> (${ptr_str(c)}) can assign = ${can_assign}, ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
 		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
 	}
 	prev := c.parser.prev
