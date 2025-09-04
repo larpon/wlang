@@ -304,19 +304,19 @@ pub fn (mut v VM) call(callee Fn, arg_count int) ! {
 	}
 	mut frame := v.frames[v.frame_len]
 
-	eprintln('VM.call ${callee.name}')
+	// eprintln('VM.call ${callee.name}')
 	frame.fun = callee
 	frame.ip = 0 // func.chunk.code
 	// frame->slots = vm.stackTop - arg_count - 1
 	mut si := v.stack_len - arg_count - 1 // TODO: 1="reserved_slots"
 	added := v.stack_len - si
-	dump(added)
+	// dump(added)
 	// TODO: FIX this mess
 	for i in 0 .. 256 {
 		if i >= added {
 			break
 		}
-		eprintln('copy v.stack[${si}] -> ${i}') // ${v.stack[si]}')
+		// eprintln('copy v.stack[${si}] -> ${i}') // ${v.stack[si]}')
 		// dump(v.stack[i])
 		frame.slots[i] = v.stack[si]
 		frame.slots_len = i + 1
@@ -368,7 +368,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 			return .runtime_error
 		}
 		$if trace_compiler ? {
-			eprintln('> (${ptr_str(frame)}) ${@FN} ${instruction}')
+			eprintln('> Frame(${ptr_str(frame)}) ${@FN} ${instruction}')
 		}
 		match instruction {
 			.loop {
@@ -377,10 +377,10 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 			}
 			.call {
 				arg_count := v.read_byte(mut frame)
-				dump('CALL args ${arg_count}')
+				// dump('CALL args ${arg_count}')
 				// dump(frame.slots)
-				dump(v.stack[1..5])
-				dump(v.stack_peek(arg_count))
+				// dump(v.stack[1..5])
+				// dump(v.stack_peek(arg_count))
 				v.call_value(v.stack_peek(arg_count), arg_count) or {
 					v.runtime_error('(${@FILE_LINE}) error calling function: ${err.msg()}')
 					return .runtime_error
