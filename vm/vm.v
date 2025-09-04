@@ -305,6 +305,8 @@ pub fn (mut v VM) call(callee Fn, arg_count int) ! {
 	mut frame := v.frames[v.frame_len]
 
 	// eprintln('VM.call ${callee.name}')
+
+	// Bind arguments to parameters
 	frame.fun = callee
 	frame.ip = 0 // func.chunk.code
 	// frame->slots = vm.stackTop - arg_count - 1
