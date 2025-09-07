@@ -232,8 +232,8 @@ pub fn (mut v VM) interpret(config Config) !Result {
 
 pub fn (mut v VM) compile(config Config) !Fn {
 	// initCompiler
-	// mut c := make_compiler(config)
-	mut c := new_compiler(config)
+	mut c := make_compiler(config)
+	// mut c := new_compiler(config)
 	c.init(.script)
 
 	c.parser = new_parser(config)

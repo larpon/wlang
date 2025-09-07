@@ -300,8 +300,8 @@ pub fn (mut c Compiler) function(type FnType) {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
 		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
 	}
-	// mut nc := make_compiler(c.config)
-	mut nc := new_compiler(c.config)
+	mut nc := make_compiler(c.config)
+	// mut nc := new_compiler(c.config)
 	// initCompiler
 	nc.enclosing = c
 	nc.init(type)
