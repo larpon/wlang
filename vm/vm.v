@@ -32,7 +32,7 @@ mut:
 	globals map[string]Value
 	// ip        int // TODO: yes this is slower than the original pointer arithmetics...
 	stack     [$d('stack_max', 16384)]Value
-	stack_len int
+	stack_top int
 	frames    [$d('frames_max', 64)]CallFrame
 	frame_len int
 	// TODO: figure access pattern of this global
@@ -62,7 +62,7 @@ pub fn (mut v VM) init() {
 }
 
 pub fn (mut v VM) stack_reset() {
-	v.stack_len = 0
+	v.stack_top = 0
 	v.frame_len = 0
 	// v.open_upvalues = NULL
 }
@@ -74,21 +74,21 @@ pub fn (mut v VM) shutdown() {
 }
 
 fn (mut v VM) stack_push(value Value) {
-	v.stack[v.stack_len] = value
-	v.stack_len++
+	v.stack[v.stack_top] = value
+	v.stack_top++
 }
 
 fn (mut v VM) stack_pop() Value {
-	// index := util.clamp_int(int(v.stack_len - 1), 0, v.stack.len)
-	value := v.stack[v.stack_len - 1]
-	v.stack_len--
+	// index := util.clamp_int(int(v.stack_top - 1), 0, v.stack.len)
+	value := v.stack[v.stack_top - 1]
+	v.stack_top--
 	return value
 }
 
 fn (mut v VM) stack_peek(n u8) Value {
-	value := v.stack[v.stack_len - 1 - n] or {
+	value := v.stack[v.stack_top - 1 - n] or {
 		mut err_msg := 'VM failed peeking ${n}. Stack:\n'
-		for i in 0 .. v.stack_len {
+		for i in 0 .. v.stack_top {
 			err_msg += '${i}: ${v.stack[i]}\n'
 		}
 		v.error(err_msg.trim_space_right())
@@ -230,9 +230,9 @@ pub fn (mut v VM) interpret(config Config) !Result {
 	// TEST START
 	// mut frame := v.frames[v.frame_len]
 	// frame.fun = func
-	// // dump(v.stack_len)
+	// // dump(v.stack_top)
 	// frame.ip = 0 // func.chunk.code
-	// mut si := v.stack_len - 1 // 1=function itself
+	// mut si := v.stack_top - 1 // 1=function itself
 	// for i in 0 .. 256 {
 	// 	// eprintln('copy stack: ${i} -> ${si}')
 	// 	// dump(v.stack[i])
@@ -277,20 +277,20 @@ pub fn (mut v VM) compile(config Config) !Fn {
 	}
 }
 
-// TODO: fix this
+// TODO: implement stack traces
 pub fn (mut v VM) runtime_error(msg string) {
 	v.error(msg)
-	for i := v.frame_len - 1; i >= 0; i-- {
-		frame := v.frames[i]
-		func := frame.fun
-		// instruction := frame->ip - function->chunk.code - 1;
-		// eprintln("[line %d] in ",             function->chunk.lines[instruction]);
-		// if (function->name == NULL) {
-		//   fprintf(stderr, "script\n");
-		// } else {
-		//   fprintf(stderr, "%s()\n", function->name->chars);
-		// }
-	}
+	// for i := v.frame_len - 1; i >= 0; i-- {
+	// frame := v.frames[i]
+	// func := frame.fun
+	// instruction := frame->ip - function->chunk.code - 1;
+	// eprintln("[line %d] in ",             function->chunk.lines[instruction]);
+	// if (function->name == NULL) {
+	//   fprintf(stderr, "script\n");
+	// } else {
+	//   fprintf(stderr, "%s()\n", function->name->chars);
+	// }
+	// }
 }
 
 pub fn (mut v VM) call(callee Fn, arg_count int) ! {
@@ -310,8 +310,8 @@ pub fn (mut v VM) call(callee Fn, arg_count int) ! {
 	frame.fun = callee
 	frame.ip = 0 // func.chunk.code
 	// frame->slots = vm.stackTop - arg_count - 1
-	mut si := v.stack_len - arg_count - 1 // TODO: 1="reserved_slots"
-	added := v.stack_len - si
+	mut si := v.stack_top - arg_count - 1 // TODO: 1="reserved_slots"
+	added := v.stack_top - si
 	// dump(added)
 	// TODO: FIX this mess
 	for i in 0 .. 256 {
@@ -355,7 +355,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 	for frame.ip < frame.fun.chunk.code.len {
 		$if debug_execution ? {
 			print('        | ')
-			for i in 0 .. v.stack_len {
+			for i in 0 .. v.stack_top {
 				value := v.stack[i]
 				print('[ ')
 				print(value.literal())
