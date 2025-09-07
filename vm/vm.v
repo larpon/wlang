@@ -211,8 +211,8 @@ pub fn (v &VM) disassemble_instruction(chunk Chunk, offset int) int {
 			eprintln('${offset:04} ${line_info} .${instruction}:${constant_index} -> "${constant}"')
 			return offset + 1 + 4
 		}
-		.assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate, .true, .false,
-		.println, .pop {
+		.nil, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate, .true,
+		.false, .println, .pop {
 			// simpleInstruction
 			eprintln('${offset:04} ${line_info} .${instruction}')
 			return offset + 1
@@ -414,6 +414,9 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 			.code_end {
 				v.runtime_error('(${@FILE_LINE}) unexpected code_end instruction')
 				return .runtime_error
+			}
+			.nil {
+				v.stack_push(c_nil)
 			}
 			.return {
 				return .ok

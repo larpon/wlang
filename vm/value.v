@@ -1,6 +1,10 @@
 module vm
 
-pub type Value = f64 | int | bool | string | Fn | Struct
+type Nil = u8
+
+const c_nil = Nil(`\0`)
+
+pub type Value = f64 | int | bool | string | Nil | Fn | Struct
 
 pub struct Fn {
 mut:
@@ -27,6 +31,7 @@ pub enum Kind as u8 {
 	string
 	function
 	struct
+	nil
 }
 
 pub fn (v Value) string() string {
@@ -35,6 +40,9 @@ pub fn (v Value) string() string {
 		// return '<script>'
 		//   }
 		return '<fn ${v.name}/${v.arity}>'
+	}
+	if v is Nil {
+		return '<NIL>'
 	}
 	return v.literal().all_after("'").all_before("'")
 }
@@ -62,6 +70,9 @@ pub fn (v Value) kind() Kind {
 		}
 		Struct {
 			Kind.struct
+		}
+		Nil {
+			Kind.nil
 		}
 	}
 }
@@ -119,6 +130,11 @@ pub fn (v Value) eq(a Value) Value {
 		Fn {
 			panic('Fn == Fn not implemented')
 		}
+		Nil {
+			if a is Nil {
+				return true
+			}
+		}
 	}
 	return false
 }
@@ -159,6 +175,9 @@ pub fn (v Value) lt(a Value) Value {
 		Fn {
 			panic('Fn < Fn not possible')
 		}
+		Nil {
+			panic('NIL < NIL not possible')
+		}
 	}
 	return false
 }
@@ -198,6 +217,9 @@ pub fn (v Value) gt(a Value) Value {
 		}
 		Fn {
 			panic('Fn > Fn not possible')
+		}
+		Nil {
+			panic('NIL > NIL not possible')
 		}
 	}
 	return false

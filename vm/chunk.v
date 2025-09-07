@@ -4,6 +4,7 @@ import w
 import w.util
 
 pub enum OpCode as u8 {
+	nil
 	return
 	assert
 	constant
@@ -108,8 +109,8 @@ pub fn (mut c Chunk) write_constant(v Value, meta Meta) int {
 pub fn (c &Chunk) get_byte_count_for_arguments(ip int) int {
 	instruction := unsafe { OpCode(c.code[ip]) }
 	return match instruction {
-		.return, .code_end, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not,
-		.negate, .true, .false, .println, .pop {
+		.nil, .return, .code_end, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide,
+		.not, .negate, .true, .false, .println, .pop {
 			0
 		}
 		.call, .get_local, .set_local, .constant, .define_global, .get_global, .set_global {
