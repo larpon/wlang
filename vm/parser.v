@@ -84,21 +84,6 @@ pub fn (mut p Parser) next() token.Token {
 }
 
 pub fn (mut p Parser) peek() token.Token {
-	// if p.queue.len > n {
-	// 	for tok in p.queue.reverse() {
-	// 		peeked++
-	// 		if p.config.dump {
-	// 			dump(tok.flat())
-	// 			// println(tok.flat())
-	// 		}
-	// 		if tok.kind in p.ignore {
-	// 			continue
-	// 		}
-	// 		return tok
-	// 	}
-	// }
-	//
-	// assert p.queue.len == 0 // For now??!
 	for {
 		tok := p.scan.scan()
 		p.queue << tok
