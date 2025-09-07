@@ -80,8 +80,8 @@ fn (mut v VM) stack_push(value Value) {
 
 fn (mut v VM) stack_pop() Value {
 	// index := util.clamp_int(int(v.stack_top - 1), 0, v.stack.len)
-	value := v.stack[v.stack_top - 1]
 	v.stack_top--
+	value := v.stack[v.stack_top]
 	return value
 }
 
@@ -227,24 +227,6 @@ pub fn (mut v VM) interpret(config Config) !Result {
 	func := v.compile(config)!
 	v.stack_push(func)
 	v.call(func, 0)!
-	// TEST START
-	// mut frame := v.frames[v.frame_len]
-	// frame.fun = func
-	// // dump(v.stack_top)
-	// frame.ip = 0 // func.chunk.code
-	// mut si := v.stack_top - 1 // 1=function itself
-	// for i in 0 .. 256 {
-	// 	// eprintln('copy stack: ${i} -> ${si}')
-	// 	// dump(v.stack[i])
-	// 	frame.slots[i] = v.stack[si]
-	// 	si++
-	// 	frame.slots_len++
-	// }
-	// v.frames[v.frame_len] = frame
-	// v.frame_len++
-	// TEST END
-
-	// v.ip = 0
 	return v.run(func, config)
 }
 
@@ -352,6 +334,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 		}
 		println('== ${name} ==')
 	}
+	mut prev_frame_ip := 0
 	for frame.ip < frame.fun.chunk.code.len {
 		$if debug_execution ? {
 			print('        | ')
@@ -378,6 +361,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				frame.ip -= offset
 			}
 			.call {
+				prev_frame_ip = frame.ip
 				arg_count := v.read_byte(mut frame)
 				// dump('CALL args ${arg_count}')
 				// dump(frame.slots)
@@ -419,31 +403,35 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				v.stack_push(c_nil)
 			}
 			.return {
-				return .ok
-				// result := v.stack_pop()
-				// if result is Fn {
-				// 	// TODO: fix this...
-				// 	if result.name == 'main' {
-				// 		return .ok
-				// 	}
-				// }
-				// v.frame_len--
-				// if v.frame_len == 0 {
-				// 	v.stack_pop()
-				// 	return .ok
+				// return .ok
+				result := v.stack_pop()
+				v.frame_len--
+				if v.frame_len == 0 {
+					if v.stack_top > 0 {
+						v.stack_pop()
+					}
+					return .ok
+				}
+				// vm.stackTop = frame->slots;
+				for i in 0 .. frame.slots_len {
+					v.stack_pop()
+				}
+				v.stack_push(result)
+				frame = v.frames[v.frame_len - 1]
+				frame.ip = prev_frame_ip + 1
+
+				// ```c
+				// Value result = pop();
+				// vm.frameCount--;
+				// if (vm.frameCount == 0) {
+				//   pop();
+				//   return INTERPRET_OK;
 				// }
 				//
-				// // TODO: copy frame.slots_len of values to v.stack somehow, adjust v.stack_len
-				// // vm.stackTop = frame->slots;
-				// old_stack := v.stack
-				// v.stack_reset()
-				// for i in 0 .. frame.slots_len {
-				// 	v.stack[i] = frame.slots[i]
-				// }
-				// v.stack_len = frame.slots_len
-				//
-				// v.stack_push(result)
-				// frame = v.frames[v.frame_len - 1]
+				// vm.stackTop = frame->slots;
+				// push(result);
+				// frame = &vm.frames[vm.frameCount - 1];
+				// ```
 			}
 			.assert {
 				value := v.stack_pop()

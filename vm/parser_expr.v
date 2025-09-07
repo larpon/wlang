@@ -326,7 +326,7 @@ pub fn (mut c Compiler) function(type FnType) {
 	nc.parser.next()
 	nc.block_stmt()
 
-	nc.emit_op(.return)
+	nc.emit_return() // op(.return)
 	chunk := nc.fun.chunk
 	// INLINE START
 	// nc.fun.chunk.init()

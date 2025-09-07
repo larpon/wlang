@@ -58,6 +58,9 @@ pub fn (mut c Compiler) stmt() {
 	} else if c.parser.match(.key_continue) {
 		c.continue_stmt()
 		return
+	} else if c.parser.match(.key_return) {
+		c.return_stmt()
+		return
 	} else if c.parser.match(.lcbr) {
 		c.begin_scope()
 		c.block_stmt()
@@ -342,6 +345,7 @@ pub fn (mut c Compiler) for_stmt() {
 	c.innermost_loop_scope_depth = surrounding_loop_scope_depth
 	// -continue
 
+	// TODO: move to defer...
 	// NOTE: Restore ignoring of ";" if it was ignored before `for ;; {`
 	if ignored_semi {
 		c.parser.ignore << .semi_colon
@@ -384,6 +388,41 @@ pub fn (mut c Compiler) continue_stmt() {
 
 	// Jump to top of current innermost loop.
 	c.emit_loop(c.innermost_loop_start)
+}
+
+pub fn (mut c Compiler) return_stmt() {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	}
+
+	if c.fun_type == .script {
+		c.error_stmt('can not return from top-level code')
+	}
+
+	// ignored_semi := c.parser.ignore.contains(.semi_colon)
+	// if ignored_semi {
+	// 	c.parser.ignore.delete(c.parser.ignore.index(.semi_colon))
+	// }
+	// peek := c.parser.peek()
+	// if ignored_semi {
+	// 	c.parser.ignore << .semi_colon
+	// }
+
+	// if (match(TOKEN_SEMICOLON)) {
+	if c.parser.cur.kind == .rcbr {
+		dump('-------------------------------------')
+		c.emit_return()
+	} else {
+		// Methods and Initializers return-from-init
+		// if (current->type == TYPE_INITIALIZER) {
+		//   error("Can't return a value from an initializer.");
+		// }
+
+		c.expr()
+		// consume(TOKEN_SEMICOLON, "Expect ';' after return value.");
+		c.emit_op(.return)
+	}
 }
 
 pub fn (mut c Compiler) var() int {

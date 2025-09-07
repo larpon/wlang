@@ -232,6 +232,21 @@ pub fn (mut c Compiler) emit_loop(loop_start int) {
 	c.emit_byte(u8(offset & 0xff))
 }
 
+pub fn (mut c Compiler) emit_return() {
+	// Calls and Functions return-nil < Methods and Initializers return-this
+	//   emitByte(OP_NIL);
+
+	c.emit_op(.nil)
+	// if (c.fun_type == TYPE_INITIALIZER) {
+	//   emitBytes(OP_GET_LOCAL, 0);
+	// } else {
+	//   emitByte(OP_NIL);
+	// }
+
+	//< Methods and Initializers return-this
+	c.emit_op(.return)
+}
+
 pub fn (mut c Compiler) patch_jump(offset int) {
 	// -2 to adjust for the bytecode for the jump offset itself.
 	// currentChunk()->count - offset - 2;
