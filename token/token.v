@@ -188,7 +188,7 @@ pub enum Kind as u16 {
 // const _ = validate_keywords()
 
 fn init() {
-	eprintln('TODO: Validating keywords, this should all be done at compile time some day...')
+	// TODO: Validating keywords, this should all be done at compile time some day...
 	for kind_u16 in u16(Kind.keywords_begin) + 1 .. u16(Kind.keywords_end) {
 		kind := Kind.from(kind_u16) or {
 			panic('entry at ${kind_u16} could not be converted via Kind.from. This is a V language bug')
