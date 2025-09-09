@@ -102,24 +102,3 @@ fn (mut p Parser) register_token_lookups() {
 	// })
 	//
 }
-
-type TypeNudFunc = fn (mut Parser) ast.Type
-
-type TypeLedFunc = fn (mut Parser, ast.Type, BindingPower) ast.Type
-
-fn (mut p Parser) register_type_led(kind token.Kind, bp BindingPower, led_fn TypeLedFunc) {
-	p.type_bp_lu[kind] = bp
-	p.type_led_lu[kind] = led_fn
-}
-
-fn (mut p Parser) register_type_nud(kind token.Kind, nud_fn TypeNudFunc) {
-	// p.type_bp_lu[kind] = .primary
-	p.type_nud_lu[kind] = nud_fn
-}
-
-fn (mut p Parser) register_type_lookups() {
-	// Null Denotation (NUD/nud) - "nothing on the left side"
-	// Left Denotation (LED/led) - "something on the left side"
-
-	// p.register_type_nud(.ident, symbol_type)
-}

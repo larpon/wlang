@@ -35,16 +35,13 @@ mut:
 	led_lu  map[token.Kind]LedFunc
 	stmt_lu map[token.Kind]StmtFunc
 	//
-	type_bp_lu  map[token.Kind]BindingPower
-	type_nud_lu map[token.Kind]TypeNudFunc
-	type_led_lu map[token.Kind]TypeLedFunc
+	type_bp_lu map[token.Kind]BindingPower
 pub mut:
 	errors []w.WError
 }
 
 pub fn (mut p Parser) init() {
 	p.register_token_lookups()
-	p.register_type_lookups()
 }
 
 @[params]
