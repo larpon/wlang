@@ -1,0 +1,231 @@
+module ast
+
+import w
+
+pub struct Fmt {
+mut:
+	indent     int    = -1
+	indent_str string = ' '.repeat(2)
+}
+
+pub fn (mut f Fmt) format(stmt Stmt) string {
+	return f.walk(stmt).trim_right('\n')
+}
+
+pub fn (mut f Fmt) indents() string {
+	return f.indent_str.repeat(f.indent)
+}
+
+pub fn (mut f Fmt) walk(stmt Stmt) string {
+	mut indents := f.indents()
+	mut s := ''
+	match stmt {
+		BlockStmt {
+			f.indent++
+			if f.indent > 0 {
+				s += '${indents}{\n'
+			}
+			for st in stmt.body {
+				s += f.walk(st)
+			}
+			if stmt.body.len == 0 {
+				s = s.trim_right('\n')
+			}
+			f.indent--
+			indents = f.indents()
+			if f.indent >= 0 {
+				s += '${indents}}\n'
+			}
+			if f.indent == 0 {
+				s += '\n'
+			}
+		}
+		DeclStmt {
+			assign := if stmt.is_const { '::' } else { ':=' }
+			expr := f.expr(stmt.value)
+			s += '${indents}${stmt.ident} ${assign} ${expr}\n'
+		}
+		AssertStmt {
+			expr := f.expr(stmt.expr)
+			s += '${indents}assert ${expr}\n'
+		}
+		PrintStmt {
+			expr := f.expr(stmt.expr)
+			s += '${indents}println(${expr})\n'
+		}
+		FnDeclStmt {
+			mut receiver := ''
+			if recv := stmt.receiver {
+				receiver = '(${recv.name} ${recv.ident}) '
+			}
+			mut body := ''
+			if b := stmt.body {
+				body = '${f.walk(b)}\n'
+			}
+			mut params := ''
+			for p in stmt.params {
+				params += '${p.ident} ${f.type(p.type)}, '
+			}
+			params = params.trim_right(' ,')
+			mut type := ''
+			type = '${f.type(stmt.type)}'
+
+			s += '${indents}fn ${receiver}${stmt.ident}(${params}) ${type}${body}'
+		}
+		ForStmt {
+			mut init := ''
+			if nit := stmt.init {
+				init = ' ${f.walk(nit).trim('\n ')};'
+			}
+			mut cond := ''
+			if cnd := stmt.cond {
+				cond = ' ${f.expr(cnd).trim('\n ')};'
+			}
+			mut incr := ''
+			if inc := stmt.incr {
+				incr = ' ${f.expr(inc).trim('\n ')}'
+			}
+			body := ' ${f.walk(stmt.body).trim(' ')}'
+			s += '${indents}for${init}${cond}${incr}${body}'
+		}
+		ExprStmt {
+			s += '${indents}${f.expr(stmt.expr)}\n'
+		}
+		ReturnStmt {
+			mut expr := ''
+			if e := stmt.expr {
+				expr = ' ' + f.expr(e)
+			}
+			s += '${indents}return${expr}\n'
+		}
+		IfStmt {
+			body := f.walk(stmt.body)
+			s += '${indents}if ${f.expr(stmt.cond)} ${body}'
+			for el in stmt.elseif {
+				el_body := f.walk(stmt.body)
+				s = s.trim_right('\n') + '${indents} else if ${f.expr(el.cond)} ${el_body}'
+			}
+			if els := stmt.else {
+				s = s.trim_right('\n') + '${indents} else ${f.walk(els)}'
+			}
+		}
+		BreakStmt {
+			s += '${indents}break\n'
+		}
+		ContinueStmt {
+			s += '${indents}continue\n'
+		}
+		StructDeclStmt {
+			mut fields := ''
+			f.indent++
+			indents = f.indents()
+			for field in stmt.fields {
+				fields += '${indents}${field.ident} ${f.type(field.type)}\n'
+			}
+			f.indent--
+			indents = f.indents()
+			s += '${indents}struct ${stmt.ident} {\n${fields}}\n'
+			if f.indent == 0 {
+				s += '\n'
+			}
+		}
+		ErrorStmt {
+			s += '${indents} // Error: ${stmt.value.text.replace('\n', ' ')}\n'
+		}
+	}
+	return s
+}
+
+pub fn (mut f Fmt) expr(expr Expr) string {
+	return match expr {
+		BoolLitExpr {
+			'${expr.value}'
+		}
+		IntegerLitExpr {
+			'${expr.value}'
+		}
+		FloatLitExpr {
+			'${expr.value}'
+		}
+		StringExpr {
+			'${expr.delim}${expr.value}${expr.delim}'
+		}
+		IdentExpr {
+			'${expr.value}'
+		}
+		BinaryExpr {
+			'${f.expr(expr.left)} ${expr.operator.lexeme} ${f.expr(expr.right)}'
+		}
+		PrefixExpr {
+			'${expr.operator.lexeme} ${f.expr(expr.right)}'
+		}
+		AssignExpr {
+			'${f.expr(expr.left)} ${expr.operator.lexeme} ${f.expr(expr.right)}'
+		}
+		CallExpr {
+			mut args := '('
+			for a in expr.args {
+				args += '${f.expr(a)}, '
+			}
+			args = args.trim_right(', ') + ')'
+			'${f.expr(expr.callee)}${args}'
+		}
+		FnExpr {
+			ident := if expr.ident != '<anon fn>' { ' ' + expr.ident } else { '' }
+			mut captures := if expr.captures.len > 0 { ' [' } else { '' }
+			for c in expr.captures {
+				captures += '${c}, '
+			}
+			captures = captures.trim_right(', ')
+			captures += if expr.captures.len > 0 { ']' } else { '' }
+			mut params := '('
+			for p in expr.params {
+				params += '${p.ident} ${f.type(p.type)}, '
+			}
+			params = params.trim_right(' ,') + ')'
+			mut body := ''
+			if b := expr.body {
+				body = '${f.walk(b).trim_right('\n')}'
+			}
+			'fn${captures}${ident}${params}${body}'
+		}
+		MemberExpr {
+			'${f.expr(expr.left)}.${expr.ident}'
+		}
+		ErrorExpr {
+			'/* Error: ${expr.value.text.replace('\n', ' ')} */'
+		}
+	}
+}
+
+pub fn (mut f Fmt) type(type Type) string {
+	return match type {
+		PrimitiveType {
+			f.w_type(type.type)
+		}
+		FnType {
+			mut params := ''
+			for p in type.params {
+				// ident / type
+				params += '${f.w_type(p.type)}, ' //.trim_left(' ')
+			}
+			params = params.trim_right(' ,')
+
+			'fn (${params}) ${f.type(type.ret)}'.trim_right(' ')
+		}
+		else {
+			'${type} not implemented'
+		}
+	}
+}
+
+pub fn (mut f Fmt) w_type(type w.Type) string {
+	return match type {
+		.void {
+			''
+		}
+		else {
+			'${type}'
+		}
+	}
+}
