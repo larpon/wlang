@@ -1,4 +1,4 @@
-module vm
+module vm_v1
 
 import w
 import w.token

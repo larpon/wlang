@@ -1,7 +1,9 @@
-import w.vm
+import w.archive.vm_v1 as vm
 import os
 
 const debug_dump = false // true
+
+const c_tests_root_path = os.join_path(os.real_path(@VMODROOT), 'tests', 'archive', 'vm_v1')
 
 fn run(file string) ! {
 	eprintln('[INFO] running ${file}')
@@ -26,7 +28,7 @@ fn run(file string) ! {
 }
 
 fn test_vm() {
-	tests_root_path := os.join_path(os.real_path(@VMODROOT), 'tests', 'vm')
+	tests_root_path := c_tests_root_path
 	files := os.walk_ext(tests_root_path, '.w')
 	mut errors := []string{}
 	for file in files {
@@ -51,7 +53,7 @@ fn test_vm() {
 }
 
 fn test_vm_errors() {
-	tests_root_path := os.join_path(os.real_path(@VMODROOT), 'tests', 'vm')
+	tests_root_path := c_tests_root_path
 	files := os.walk_ext(tests_root_path, '.w')
 	for file in files {
 		if !os.file_name(file).starts_with('error_') {

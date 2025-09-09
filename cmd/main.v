@@ -3,7 +3,7 @@ module main
 import readline
 import os
 import flag
-import w.vm
+import w.archive.vm_v1 as vm
 
 @[params]
 struct RunConfig {
