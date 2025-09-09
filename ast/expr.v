@@ -126,6 +126,7 @@ pub:
 pub struct StringExpr {
 pub:
 	pos   w.Pos
+	delim string
 	value string
 }
 
