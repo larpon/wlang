@@ -101,7 +101,7 @@ fn (mut v VM) error(msg string, location w.Location) {
 	v.errors << w.WError{
 		text:     msg
 		location: w.Location{
-			path: if v.current.config.file != '' { v.current.config.file } else { 'memory.w' }
+			path: if v.current.config.file != '' { v.current.config.file } else { '<memory>' }
 			// pos:  pos
 		}
 	}

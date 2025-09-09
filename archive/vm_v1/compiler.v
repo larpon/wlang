@@ -371,7 +371,7 @@ pub fn (mut c Compiler) error(msg string, error_config ErrorConfig) {
 	c.errors << w.WError{
 		text:     text
 		location: w.Location{
-			path: if c.config.file != '' { c.config.file } else { 'memory.w' }
+			path: if c.config.file != '' { c.config.file } else { '<memory>' }
 			pos:  error_config.pos
 		}
 		details:  details

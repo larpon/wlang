@@ -106,7 +106,7 @@ pub fn (mut ip Interpreter) error(msg string, error_config ErrorConfig) {
 	ip.errors << w.WError{
 		text:     text
 		location: w.Location{
-			path: if ip.config.file != '' { ip.config.file } else { 'memory.w' }
+			path: if ip.config.file != '' { ip.config.file } else { '<memory>' }
 			pos:  error_config.pos
 		}
 		details:  details

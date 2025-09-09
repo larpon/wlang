@@ -118,7 +118,7 @@ pub fn (mut p Parser) error(msg string, error_config ErrorConfig) {
 	p.errors << w.WError{
 		text:     text
 		location: w.Location{
-			path: if p.config.file != '' { p.config.file } else { 'memory.w' }
+			path: if p.config.file != '' { p.config.file } else { '<memory>' }
 			pos:  error_config.pos
 		}
 		details:  details

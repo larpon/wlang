@@ -63,7 +63,7 @@ fn run(source string, config RunConfig) ! {
 		file_path = source
 	} else {
 		source_code = source
-		file_path = 'memory.w'
+		file_path = '<memory>'
 	}
 	mut v := vm.make()
 	r := v.interpret(source: source_code, file: file_path, dump: config.dump) or {

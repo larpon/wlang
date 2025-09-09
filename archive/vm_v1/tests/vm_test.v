@@ -8,7 +8,7 @@ const c_tests_root_path = os.join_path(os.real_path(@DIR))
 fn run(file string) ! {
 	eprintln('[INFO] running ${file}')
 	source_code := os.read_file(file)!
-	file_path := file //'memory.w'
+	file_path := file //'<memory>'
 	mut v := vm.make()
 	r := v.interpret(source: source_code, file: file_path, dump: debug_dump) or {
 		return error('VM interpreter failed: ${err.msg()}')

@@ -71,7 +71,7 @@ pub fn (mut s Scanner) error(msg string, pos w.Pos) {
 	s.errors << w.WError{
 		text:     text
 		location: w.Location{
-			path: if s.config.file != '' { s.config.file } else { 'memory.w' }
+			path: if s.config.file != '' { s.config.file } else { '<memory>' }
 			pos:  pos
 		}
 	}
