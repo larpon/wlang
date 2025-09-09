@@ -1,4 +1,4 @@
-module interpreter
+module interpreter_v1
 
 import w
 import w.ast

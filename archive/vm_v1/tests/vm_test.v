@@ -3,7 +3,7 @@ import os
 
 const debug_dump = false // true
 
-const c_tests_root_path = os.join_path(os.real_path(@VMODROOT), 'tests', 'archive', 'vm_v1')
+const c_tests_root_path = os.join_path(os.real_path(@DIR))
 
 fn run(file string) ! {
 	eprintln('[INFO] running ${file}')
@@ -42,6 +42,7 @@ fn test_vm() {
 		}
 		eprintln('[OK] ${file}')
 	}
+	assert files.len > 0
 	if errors.len > 0 {
 		for e in errors {
 			eprintln('[ERROR] ${e}')
@@ -67,4 +68,5 @@ fn test_vm_errors() {
 		eprintln('[ERROR] ${file}')
 		panic('[ERROR] The above test failed')
 	}
+	assert files.len > 0
 }

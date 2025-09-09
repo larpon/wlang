@@ -5,7 +5,7 @@ import os
 import flag
 import w.scanner
 import w.parser
-import w.interpreter
+import w.archive.interpreter_v1 as interpreter
 
 @[params]
 struct RunConfig {

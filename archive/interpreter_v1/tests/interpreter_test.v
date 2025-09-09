@@ -1,7 +1,9 @@
 import w.scanner
 import w.parser
-import w.interpreter
+import w.archive.interpreter_v1 as interpreter
 import os
+
+const c_tests_root_path = os.join_path(os.real_path(@DIR))
 
 fn run(file string) ! {
 	source_code := os.read_file(file)!
@@ -43,7 +45,7 @@ fn run(file string) ! {
 }
 
 fn test_interpreter() {
-	tests_root_path := os.join_path(os.real_path(@VMODROOT), 'tests', 'interpreter')
+	tests_root_path := c_tests_root_path
 	files := os.walk_ext(tests_root_path, '.w')
 	for file in files {
 		if os.file_name(file).starts_with('error_') {
@@ -56,11 +58,12 @@ fn test_interpreter() {
 		}
 		eprintln('[OK] ${file}')
 	}
+	assert files.len > 0
 	assert true
 }
 
 fn test_interpreter_errors() {
-	tests_root_path := os.join_path(os.real_path(@VMODROOT), 'tests', 'interpreter')
+	tests_root_path := c_tests_root_path
 	files := os.walk_ext(tests_root_path, '.w')
 	for file in files {
 		if !os.file_name(file).starts_with('error_') {
@@ -74,4 +77,5 @@ fn test_interpreter_errors() {
 		eprintln('[ERROR] ${file}')
 		panic('[ERROR] The above test failed')
 	}
+	assert files.len > 0
 }

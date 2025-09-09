@@ -2,6 +2,8 @@ import w.scanner
 import w.parser
 import os
 
+const c_tests_root_path = os.join_path(os.real_path(@DIR))
+
 fn run(file string) ! {
 	source_code := os.read_file(file)!
 	mut s := scanner.make(source: source_code, file: file)
@@ -32,7 +34,7 @@ fn run(file string) ! {
 }
 
 fn test_parser() {
-	tests_root_path := os.join_path(os.real_path(@VMODROOT), 'tests', 'parser')
+	tests_root_path := c_tests_root_path
 	files := os.walk_ext(tests_root_path, '.w')
 	for file in files {
 		if os.file_name(file).starts_with('error_') {
@@ -45,11 +47,12 @@ fn test_parser() {
 		}
 		eprintln('[OK] ${file}')
 	}
+	assert files.len > 0
 	assert true
 }
 
 fn test_parser_errors() {
-	tests_root_path := os.join_path(os.real_path(@VMODROOT), 'tests', 'parser')
+	tests_root_path := c_tests_root_path
 	files := os.walk_ext(tests_root_path, '.w')
 	for file in files {
 		if !os.file_name(file).starts_with('error_') {
@@ -63,4 +66,5 @@ fn test_parser_errors() {
 		eprintln('[ERROR] ${file}')
 		panic('[ERROR] The above test failed')
 	}
+	assert files.len > 0
 }

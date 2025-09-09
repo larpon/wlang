@@ -1,4 +1,4 @@
-module interpreter
+module interpreter_v1
 
 pub fn is_valid_env_value(val Val) bool {
 	return match val {
