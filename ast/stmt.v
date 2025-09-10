@@ -16,6 +16,8 @@ pub type Stmt = ErrorStmt
 	| FnDeclStmt
 	| StructDeclStmt
 
+// | Comment
+
 pub struct ErrorStmt {
 pub mut:
 	pos   w.Pos

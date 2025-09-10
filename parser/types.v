@@ -56,7 +56,7 @@ pub fn (mut p Parser) any_type(bp BindingPower) ast.Type {
 	type := w.Type.from(primitive_type.lexeme) or {
 		// NOTE: user types
 		return p.user_types[primitive_type.lexeme] or {
-			return p.error_type('(${@FILE_LINE}) primitive type conversion failed: ${err.msg()}',
+			return p.error_type('(${@FILE_LINE}) primitive type conversion of "${primitive_type.lexeme}" failed: ${err.msg()}',
 				pos: pos
 			)
 		}
@@ -136,5 +136,8 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 		ast.FnExpr {
 			expr.type // return type
 		}
+		// ast.Comment {
+		// 	ast.Type.primitive(.comment)
+		// }
 	}
 }

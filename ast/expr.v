@@ -12,7 +12,6 @@ import token
 //
 // Literal expressions
 //
-
 pub type Expr = ErrorExpr
 	| BoolLitExpr
 	| FloatLitExpr
@@ -25,6 +24,8 @@ pub type Expr = ErrorExpr
 	| CallExpr
 	| MemberExpr
 	| FnExpr
+
+// | Comment
 
 // TODO: move to a checker step...
 pub fn (e Expr) contains_ident(ident string) bool {
@@ -53,6 +54,9 @@ pub fn (e Expr) contains_ident(ident string) bool {
 		FnExpr {
 			false // TODO: ??
 		}
+		// Comment {
+		// 	false
+		// }
 	}
 }
 
@@ -91,8 +95,11 @@ pub fn (e Expr) lookup_ident(ident string) ?Expr {
 			return e.left.lookup_ident(ident)
 		}
 		FnExpr {
-			// false
+			// none
 		}
+		// Comment {
+		// 	// none
+		// }
 	}
 	return none
 }

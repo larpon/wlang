@@ -67,6 +67,7 @@ fn run(source string, config RunConfig) ! {
 		tokens: tokens
 		source: s.buffer
 		file:   file_path
+		mode:   .fmt
 	)
 	p.init()
 	stmt := p.parse()!

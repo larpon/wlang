@@ -207,7 +207,9 @@ pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Val {
 			)
 			// return ip.call_anon_fn_expr(expr)
 		}
-		// ip.error_val('TODO XYZ not implemented', pos: stmt.pos)
+		else {
+			ip.error_val('TODO XYZ not implemented', pos: expr.pos)
+		}
 	}
 
 	return ip.error_val('(${@FILE_LINE}) reached end for ${expr}', pos: expr.pos)
@@ -300,7 +302,9 @@ pub fn (mut ip Interpreter) execute(stmt ast.Stmt) Val {
 		ast.StructDeclStmt {
 			ip.struct_decl_stmt(stmt)
 		}
-		// ip.error_val('TODO XYZ not implemented', pos: stmt.pos)
+		else {
+			ip.error_val('TODO XYZ not implemented', pos: stmt.pos)
+		}
 	}
 	return VoidVal{}
 }
@@ -755,8 +759,8 @@ pub fn (mut ip Interpreter) ast_type_struct_init_value(type ast.Type) Val {
 			.void {
 				VoidVal{}
 			}
-			.unknown, .voidptr, .i8, .i16, .i32, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .f32,
-			.char, .rune, .array_fixed, .struct, .sum_type, .alias, .enum, .function {
+			.comment, .unknown, .voidptr, .i8, .i16, .i32, .i64, .isize, .u8, .u16, .u32, .u64,
+			.usize, .f32, .char, .rune, .array_fixed, .struct, .sum_type, .alias, .enum, .function {
 				ip.error_val('(${@FILE_LINE}) could not construct init value of: ${type.type}')
 			}
 			// none

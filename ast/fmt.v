@@ -1,6 +1,13 @@
 module ast
 
 import w
+import token
+
+pub struct Comment {
+pub mut:
+	pos w.Pos
+	tok token.Token
+}
 
 pub struct Fmt {
 mut:
@@ -36,9 +43,9 @@ pub fn (mut f Fmt) walk(stmt Stmt) string {
 			if f.indent >= 0 {
 				s += '${indents}}\n'
 			}
-			if f.indent == 0 {
-				s += '\n'
-			}
+			// if f.indent == 0 {
+			// 	s += '\n'
+			// }
 		}
 		DeclStmt {
 			assign := if stmt.is_const { '::' } else { ':=' }
@@ -125,13 +132,16 @@ pub fn (mut f Fmt) walk(stmt Stmt) string {
 			f.indent--
 			indents = f.indents()
 			s += '${indents}struct ${stmt.ident} {\n${fields}}\n'
-			if f.indent == 0 {
-				s += '\n'
-			}
+			// if f.indent == 0 {
+			// 	s += '\n'
+			// }
 		}
 		ErrorStmt {
 			s += '${indents} // Error: ${stmt.value.text.replace('\n', ' ')}\n'
 		}
+		// Comment {
+		// 	s += '${stmt.tok.lexeme}\n'
+		// }
 	}
 	return s
 }
@@ -195,6 +205,9 @@ pub fn (mut f Fmt) expr(expr Expr) string {
 		ErrorExpr {
 			'/* Error: ${expr.value.text.replace('\n', ' ')} */'
 		}
+		// Comment {
+		// 	'${expr.tok.lexeme}'
+		// }
 	}
 }
 

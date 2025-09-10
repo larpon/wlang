@@ -47,6 +47,12 @@ pub fn eof() Token {
 	}
 }
 
+pub fn unknown() Token {
+	return Token{
+		kind: .unknown
+	}
+}
+
 pub fn error(msg string) Token {
 	return Token{
 		kind:   .error

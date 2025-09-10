@@ -48,6 +48,7 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 		// p.import_stmt(token.IMPORT)
 		else {}
 	}
+
 	// If nothing found above it must be an expression statement
 	stmt_fn := p.stmt_lu[tok.kind] or {
 		expr := any_expr(mut p, .default)
@@ -551,13 +552,13 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 }
 
 pub fn (mut p Parser) struct_decl_field() !ast.StructField {
-	start_pos := p.cur().pos()
-	ident := p.cur()
+	mut cur := p.cur()
+	start_pos := cur.pos()
 	p.expect(.ident) or { return error('(${@FILE_LINE}) ${err.msg()}') }
 	type := p.any_type(.default)
 	return ast.StructField{
 		pos:   start_pos
-		ident: ident.lexeme
+		ident: cur.lexeme
 		type:  type
 	}
 }
