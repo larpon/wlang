@@ -23,7 +23,7 @@ fn compile_code(code string) !(VM, Fn, Config) {
 	return v, f, c
 }
 
-fn test_vm_simple_arithmetic_expressions() {
+fn test_vm_state_arithmetic_expressions() {
 	vm_compile_t1()!
 	vm_compile_t1_neg()!
 	vm_compile_t2()!

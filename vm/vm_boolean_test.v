@@ -23,7 +23,7 @@ fn compile_code(code string) !(VM, Fn, Config) {
 	return v, f, c
 }
 
-fn test_vm_simple_bool_expressions() {
+fn test_vm_state_bool_expressions() {
 	vm_compile_t_bool_1()!
 	vm_compile_t_bool_2()!
 	vm_compile_t_bool_3()!
