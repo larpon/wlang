@@ -127,7 +127,10 @@ pub fn grouping_expr(mut p Parser) ast.Expr {
 			pos: start_pos
 		)
 	}
-	return expr
+	return ast.GroupExpr{
+		pos:  start_pos
+		expr: expr
+	}
 }
 
 // prefix_expr (NUD) parses code like `-<expr>` where `-` is the prefix.

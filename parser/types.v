@@ -133,6 +133,11 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 			typ := p.type_from_expr(expr.left).type // TODO: figure out/check if this is correct
 			ast.Type.primitive(typ)
 		}
+		ast.GroupExpr {
+			// (<expr>)
+			typ := p.type_from_expr(expr.expr).type // TODO: figure out/check if this is correct
+			ast.Type.primitive(typ)
+		}
 		ast.FnExpr {
 			expr.type // return type
 		}

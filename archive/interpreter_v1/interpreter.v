@@ -201,6 +201,9 @@ pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Val {
 		ast.MemberExpr {
 			return ip.member_expr(expr)
 		}
+		ast.GroupExpr {
+			return ip.group_expr(expr)
+		}
 		ast.FnExpr {
 			return ip.error_val('(${@FILE_LINE}) can not evaluate a function expression',
 				pos: expr.pos
@@ -905,5 +908,10 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 
 pub fn (mut ip Interpreter) member_expr(expr ast.MemberExpr) Val {
 	ident_val := ip.evaluate(expr.left)
+	return ident_val.unwrap()
+}
+
+pub fn (mut ip Interpreter) group_expr(expr ast.GroupExpr) Val {
+	ident_val := ip.evaluate(expr.expr)
 	return ident_val.unwrap()
 }

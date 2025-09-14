@@ -202,6 +202,9 @@ pub fn (mut f Fmt) expr(expr Expr) string {
 		MemberExpr {
 			'${f.expr(expr.left)}.${expr.ident}'
 		}
+		GroupExpr {
+			'(${f.expr(expr.expr)})'
+		}
 		ErrorExpr {
 			'/* Error: ${expr.value.text.replace('\n', ' ')} */'
 		}

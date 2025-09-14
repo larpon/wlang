@@ -79,7 +79,7 @@ fn (mut p Parser) register_token_lookups() {
 	// Unary/Prefix
 	// nud(token.TYPEOF, parse_prefix_expr)
 	p.register_nud(.dash, prefix_expr)
-	// nud(token.NOT, parse_prefix_expr)
+	p.register_nud(.not, prefix_expr)
 	// nud(token.OPEN_BRACKET, parse_array_literal_expr)
 	//
 	// Field access / Computed // Call

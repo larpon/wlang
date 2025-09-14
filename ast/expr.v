@@ -23,6 +23,7 @@ pub type Expr = ErrorExpr
 	| AssignExpr
 	| CallExpr
 	| MemberExpr
+	| GroupExpr
 	| FnExpr
 
 // | Comment
@@ -50,6 +51,9 @@ pub fn (e Expr) contains_ident(ident string) bool {
 		}
 		MemberExpr {
 			e.left.contains_ident(ident)
+		}
+		GroupExpr {
+			e.expr.contains_ident(ident)
 		}
 		FnExpr {
 			false // TODO: ??
@@ -93,6 +97,9 @@ pub fn (e Expr) lookup_ident(ident string) ?Expr {
 		}
 		MemberExpr {
 			return e.left.lookup_ident(ident)
+		}
+		GroupExpr {
+			e.expr.lookup_ident(ident)
 		}
 		FnExpr {
 			// none
@@ -209,4 +216,10 @@ pub:
 	pos   w.Pos
 	ident string
 	left  Expr
+}
+
+pub struct GroupExpr {
+pub:
+	pos  w.Pos
+	expr Expr
 }

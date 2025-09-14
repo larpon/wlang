@@ -1,0 +1,313 @@
+module vm
+
+type Nil = u8
+
+const c_nil = Nil(`\0`)
+
+pub type Value = f64 | int | bool | string | Nil | Fn | Struct
+
+pub struct Fn {
+mut:
+	arity int // aka. "number of parameters the function expects"
+	chunk Chunk
+	name  string
+}
+
+pub enum FnType {
+	function
+	script
+}
+
+pub fn make_fn() Fn {
+	return Fn{}
+}
+
+pub struct Struct {
+}
+
+pub enum Kind as u8 {
+	number
+	bool
+	string
+	function
+	struct
+	nil
+}
+
+pub fn (v Value) string() string {
+	if v is Fn {
+		//   if v.name == '' {
+		// return '<script>'
+		//   }
+		return '<fn ${v.name}/${v.arity}>'
+	}
+	if v is Nil {
+		return '<NIL>'
+	}
+	return v.literal().all_after("'").all_before("'")
+}
+
+pub fn (v Value) literal() string {
+	if v is Fn {
+		return '<fn ${v.name}/${v.arity}>'
+	}
+	return v.str().all_after('(').all_before(')')
+}
+
+pub fn (v Value) kind() Kind {
+	return match v {
+		f64, int {
+			Kind.number
+		}
+		bool {
+			Kind.bool
+		}
+		string {
+			Kind.string
+		}
+		Fn {
+			Kind.function
+		}
+		Struct {
+			Kind.struct
+		}
+		Nil {
+			Kind.nil
+		}
+	}
+}
+
+pub fn (v Value) not() Value {
+	return match v {
+		bool {
+			!bool(v)
+		}
+		else {
+			panic('(${@FILE_LINE}) Value.not can not (! flip) non-bool value "${v.literal()}"')
+		}
+	}
+}
+
+pub fn (v Value) negate() Value {
+	return match v {
+		int {
+			-int(v)
+		}
+		f64 {
+			-f64(v)
+		}
+		else {
+			panic('(${@FILE_LINE}) Value.negate can not negate "${v.literal()}"')
+		}
+	}
+}
+
+pub fn (v Value) eq(a Value) Value {
+	match v {
+		bool {
+			if a is bool {
+				return v == a
+			}
+		}
+		int {
+			if a is int {
+				return v == a
+			}
+		}
+		f64 {
+			if a is f64 {
+				return v == a
+			}
+		}
+		string {
+			if a is string {
+				return v == a
+			}
+		}
+		Struct {
+			panic('Struct == Struct not implemented')
+		}
+		Fn {
+			panic('Fn == Fn not implemented')
+		}
+		Nil {
+			if a is Nil {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+pub fn (v Value) lt(a Value) Value {
+	match a {
+		f64, int {}
+		else {
+			panic('(${@FILE_LINE}) Value.lt(a) can not do "${v.literal()}" < "${a.literal()}"')
+		}
+	}
+	match v {
+		bool {
+			panic('(${@FILE_LINE}) Value.lt can not do "bool" < "${a.literal()}"')
+		}
+		int {
+			if a is int {
+				return v < a
+			}
+			if a is f64 {
+				return v < a
+			}
+		}
+		f64 {
+			if a is f64 {
+				return v < a
+			}
+			if a is int {
+				return v < a
+			}
+		}
+		string {
+			panic('string < string not decided (str.len < str.len??)')
+		}
+		Struct {
+			panic('Struct < Struct not possible')
+		}
+		Fn {
+			panic('Fn < Fn not possible')
+		}
+		Nil {
+			panic('NIL < NIL not possible')
+		}
+	}
+	return false
+}
+
+pub fn (v Value) gt(a Value) Value {
+	match a {
+		f64, int {}
+		else {
+			panic('(${@FILE_LINE}) Value.lt(a) can not do "${v.literal()}" > "${a.literal()}"')
+		}
+	}
+	match v {
+		bool {
+			panic('(${@FILE_LINE}) Value.lt can not do "bool" > "${a.literal()}"')
+		}
+		int {
+			if a is int {
+				return v > a
+			}
+			if a is f64 {
+				return v > a
+			}
+		}
+		f64 {
+			if a is f64 {
+				return v > a
+			}
+			if a is int {
+				return v > a
+			}
+		}
+		string {
+			panic('string > string not decided (str.len > str.len??)')
+		}
+		Struct {
+			panic('Struct > Struct not possible')
+		}
+		Fn {
+			panic('Fn > Fn not possible')
+		}
+		Nil {
+			panic('NIL > NIL not possible')
+		}
+	}
+	return false
+}
+
+pub fn (v Value) add(a Value) Value {
+	match a {
+		f64, int, string {}
+		else {
+			panic('(${@FILE_LINE}) Value.add(a) can not add "${a.literal()}"')
+		}
+	}
+	return match v {
+		int {
+			int(v) + int(a as int)
+		}
+		f64 {
+			f64(v) + f64(a as f64)
+		}
+		string {
+			if a is string {
+				'${v}${a}'
+			} else {
+				panic('(${@FILE_LINE}) Value.add can not add "${v}" + ${a.literal()}')
+			}
+		}
+		else {
+			panic('(${@FILE_LINE}) Value.add can not add "${v.literal()}"')
+		}
+	}
+}
+
+pub fn (v Value) subtract(a Value) Value {
+	match a {
+		f64, int {}
+		else {
+			panic('(${@FILE_LINE}) Value.subtract(a) can not subtract "${a.literal()}"')
+		}
+	}
+	return match v {
+		int {
+			int(v) - int(a as int)
+		}
+		f64 {
+			f64(v) - f64(a as f64)
+		}
+		else {
+			panic('(${@FILE_LINE}) Value.subtract can not subtract "${v.literal()}"')
+		}
+	}
+}
+
+pub fn (v Value) multiply(a Value) Value {
+	match a {
+		f64, int {}
+		else {
+			panic('(${@FILE_LINE}) Value.multiply(a) can not multiply "${a.literal()}"')
+		}
+	}
+	return match v {
+		int {
+			int(v) * int(a as int)
+		}
+		f64 {
+			f64(v) * f64(a as f64)
+		}
+		else {
+			panic('(${@FILE_LINE}) Value.multiply can not multiply "${v.literal()}"')
+		}
+	}
+}
+
+pub fn (v Value) divide(a Value) Value {
+	match a {
+		f64, int {}
+		else {
+			panic('(${@FILE_LINE}) Value.divide(a) can not divide "${a.literal()}"')
+		}
+	}
+	return match v {
+		int {
+			int(v) / int(a as int)
+		}
+		f64 {
+			f64(v) / f64(a as f64)
+		}
+		else {
+			panic('(${@FILE_LINE}) Value.divide can not divide "${v.literal()}"')
+		}
+	}
+}
