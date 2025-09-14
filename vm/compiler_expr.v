@@ -10,9 +10,10 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			c.expr(expr.right)
 			if expr.operator.kind == .dash {
 				c.emit_op(.negate)
-				// dump(expr.operator)
+			} else if expr.operator.kind == .not {
+				c.emit_op(.not)
 			} else {
-				c.operator(expr.operator)
+				c.error('only "-" and "!" allowed in front of expressions', pos: expr.operator.pos())
 			}
 		}
 		ast.GroupExpr {
