@@ -26,11 +26,11 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 		}
 		ast.IntegerLitExpr {
 			value := expr.value.int()
-			c.fun.chunk.write_constant(value, pos: expr.pos)
+			c.emit_constant(value, pos: expr.pos)
 		}
 		ast.FloatLitExpr {
 			value := expr.value.f64()
-			c.fun.chunk.write_constant(value, pos: expr.pos)
+			c.emit_constant(value, pos: expr.pos)
 		}
 		ast.BoolLitExpr {
 			value := expr.value

@@ -23,6 +23,19 @@ fn compile_code(code string) !(VM, Fn, Config) {
 	return v, f, c
 }
 
+fn expect_last_pop_value(car map[string]Value) ! {
+	for k, v in car {
+		mut av, af, ac := compile_code(k)!
+		av.call_and_run(af, ac)!
+		// dump(av.stack_ip)
+		if av.stack[av.stack_ip] != v {
+			av.disassemble('${k}', af.chunk)
+			dump(af.chunk.code)
+		}
+		assert av.stack_last_popped() == v, ' for "${k}"'
+	}
+}
+
 fn test_vm_state_arithmetic_expressions() {
 	vm_compile_t1()!
 	vm_compile_t1_neg()!
@@ -58,14 +71,7 @@ fn test_arithmetic_results() {
 		'-50 + 100 + -50':                 Value(0)
 		'(5 + 10 * 2 + 15 / 3) * 2 + -10': Value(50)
 	}
-	f := fn (car map[string]Value) ! {
-		for k, v in car {
-			mut av, af, ac := compile_code(k)!
-			av.call_and_run(af, ac)!
-			assert av.stack_last_popped() == v
-		}
-	}
-	f(code_and_result)!
+	expect_last_pop_value(code_and_result)!
 }
 
 fn vm_compile_t1() ! {

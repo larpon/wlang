@@ -1,7 +1,7 @@
 module vm
 
 import w
-import w.util
+// import w.util
 
 pub enum OpCode as u8 {
 	nil
@@ -27,8 +27,10 @@ pub enum OpCode as u8 {
 	set_global
 	get_local
 	set_local
-	jump_if_false
-	jump
+	jump_direct_if_false
+	jump_relative_if_false
+	jump_direct
+	jump_relative
 	loop
 	call
 	code_end
@@ -63,14 +65,16 @@ pub fn (mut c Chunk) init() {
 	c.meta.clear()
 }
 
-pub fn (mut c Chunk) write(code u8, meta Meta) {
+pub fn (mut c Chunk) write(code u8, meta Meta) int {
 	c.code << code
 	c.meta << meta
+	return c.code.len - 1
 }
 
-pub fn (mut c Chunk) write_op(op OpCode, meta Meta) {
+pub fn (mut c Chunk) write_op(op OpCode, meta Meta) int {
 	c.code << u8(op)
 	c.meta << meta
+	return c.code.len - 1
 }
 
 fn (mut c Chunk) add_constant(v Value) int {
@@ -96,37 +100,38 @@ pub fn (mut c Chunk) has_constant(v Value) bool {
 // 	return Meta{}
 // }
 
-pub fn (mut c Chunk) write_constant(v Value, meta Meta) int {
-	index := c.add_constant(v)
-	if index > 255 {
-		eprintln('NOTE: Using .constant_u32 ...')
-		u32b := util.u32_to_fixed(u32(index))
-		c.write_op(.constant_u32, meta)
-		for b in u32b {
-			c.write(b, meta)
-		}
-		return index // c.constants.len - 1
-	}
-	c.write_op(.constant, meta)
-	assert index >= 0 && index <= 255
-	c.write(u8(index), meta)
-	return index // c.constants.len - 1
-}
+// MOVED TO COMPILER
+// pub fn (mut c Chunk) write_constant(v Value, meta Meta) int {
+// 	index := c.add_constant(v)
+// 	if index > 255 {
+// 		eprintln('NOTE: Using .constant_u32 ...')
+// 		u32b := util.u32_to_fixed(u32(index))
+// 		c.write_op(.constant_u32, meta)
+// 		for b in u32b {
+// 			c.write(b, meta)
+// 		}
+// 		return index // c.constants.len - 1
+// 	}
+// 	c.write_op(.constant, meta)
+// 	assert index >= 0 && index <= 255
+// 	c.write(u8(index), meta)
+// 	return index // c.constants.len - 1
+// }
 
-// Returns the number of bytes needed for the arguments to the instruction (the operants)
+// Returns the number of bytes needed for the arguments to the instruction (the operands)
 // at [ip] in [fn]'s bytecode.
-pub fn (c &Chunk) byte_operants(ip int) int {
+pub fn (c &Chunk) byte_operands(ip int) int {
 	instruction := OpCode.from(c.code[ip]) or {
-		panic('could not get amount of operants for byte at index ${ip}')
+		panic('could not get amount of operands for byte at index ${ip}')
 	}
-	return c.instruction_operants(instruction)
+	return Chunk.instruction_operands(instruction)
 }
 
-pub fn (c &Chunk) instruction_size(op_code OpCode) int {
-	return 1 + c.instruction_operants(op_code)
+pub fn Chunk.instruction_size(op_code OpCode) int {
+	return 1 + Chunk.instruction_operands(op_code)
 }
 
-pub fn (c &Chunk) instruction_operants(op_code OpCode) int {
+pub fn Chunk.instruction_operands(op_code OpCode) int {
 	return match op_code {
 		.nil, .return, .code_end, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide,
 		.not, .negate, .true, .false, .println, .pop {
@@ -135,7 +140,7 @@ pub fn (c &Chunk) instruction_operants(op_code OpCode) int {
 		.constant, .call, .get_local, .set_local, .define_global, .get_global, .set_global {
 			1
 		}
-		.loop, .jump, .jump_if_false {
+		.loop, .jump_direct, .jump_relative, .jump_relative_if_false, .jump_direct_if_false {
 			2
 		}
 		.constant_u32 {

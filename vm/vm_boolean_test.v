@@ -23,6 +23,19 @@ fn compile_code(code string) !(VM, Fn, Config) {
 	return v, f, c
 }
 
+fn expect_last_pop_value(car map[string]Value) ! {
+	for k, v in car {
+		mut av, af, ac := compile_code(k)!
+		av.call_and_run(af, ac)!
+		// dump(av.stack_ip)
+		if av.stack[av.stack_ip] != v {
+			av.disassemble('${k}', af.chunk)
+			dump(af.chunk.code)
+		}
+		assert av.stack_last_popped() == v, ' for "${k}"'
+	}
+}
+
 fn test_vm_state_bool_expressions() {
 	vm_compile_t_bool_1()!
 	vm_compile_t_bool_2()!
@@ -63,21 +76,15 @@ fn test_boolean_results() {
 		'(1 > 2) == true':                         Value(false)
 		'(1 > 2) == false':                        Value(true)
 		'!false':                                  Value(true)
-		// '-(1 > 2) == true':                         Value(false) // TODO: should error, currently Value = true
-		// '!5':               Value(false) //TODO:should be an error, currently Value = 0
+		// '-(1 > 2) == true':                         Value(false) //TODO:should be a type mismatch error, currently Value = 0
+		// '!5':               Value(false) //TODO:should be a type mismatch error, currently Value = 0
 		'!!true':                                  Value(true)
 		'!!false':                                 Value(false)
-		// '!!5':              Value(true)  //TODO:should be an error, currently Value = 0
+		// '!!5':              Value(true)  //TODO:should be a type mismatch error, currently Value = 0
 		'(10 + 50 + -5 - 5 * 2 / 2) < (100 - 35)': Value(true)
+		// '!(if false { 5 })':                       Value(true) // TODO: *sigh*
 	}
-	f := fn (car map[string]Value) ! {
-		for k, v in car {
-			mut av, af, ac := compile_code(k)!
-			av.call_and_run(af, ac)!
-			assert av.stack_last_popped() == v
-		}
-	}
-	f(code_and_result)!
+	expect_last_pop_value(code_and_result)!
 }
 
 fn vm_compile_t_bool_1() ! {

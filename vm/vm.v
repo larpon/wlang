@@ -106,6 +106,7 @@ fn (mut v VM) stack_pop() Value {
 
 fn (mut v VM) stack_top() Value {
 	if v.stack_ip <= 0 {
+		eprintln('stack is empty returning nil')
 		return c_nil
 	}
 	return v.stack[v.stack_ip - 1]
@@ -113,6 +114,7 @@ fn (mut v VM) stack_top() Value {
 
 fn (mut v VM) stack_last_popped() Value {
 	if v.stack_ip < 0 {
+		eprintln('stack is empty returning nil')
 		return c_nil
 	}
 	return v.stack[v.stack_ip]
@@ -250,8 +252,8 @@ pub fn (mut v VM) call(callee Fn, arg_count int) ! {
 	frame.fun = callee
 	frame.ip = 0 // func.chunk.code
 	// frame->slots = vm.stackTop - arg_count - 1
-	mut si := v.stack_ip - arg_count - 1 // TODO: 1="reserved_slots"
-	added := v.stack_ip - si
+	// mut si := v.stack_ip - arg_count - 1 // TODO: 1="reserved_slots"
+	// added := v.stack_ip - si
 	// dump(added)
 	// TODO: FIX this mess
 	// for i in 0 .. 256 {
@@ -335,29 +337,45 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 			// 	// eprintln('----------------------------AFTER-------------------------')
 			// 	// dump(frame)
 			// }
-			// .jump {
-			// 	offset := frame.read_short()
-			// 	frame.ip += offset
-			// }
-			// .jump_if_false {
-			// 	offset := frame.read_short()
-			// 	a := v.stack_peek(0)
-			// 	if a.kind() != .bool {
-			// 		v.runtime_error('(${@FILE_LINE}) expected bool operand, got "${a.literal()}"')
-			// 		return .runtime_error
-			// 	}
-			// 	b := a as bool
-			// 	if !b {
-			// 		frame.ip += offset
-			// 	}
-			// }
+			.jump_direct {
+				address := frame.read_short_direct()
+				frame.ip = address
+			}
+			.jump_relative {
+				offset := frame.read_short_relative()
+				frame.ip += offset
+			}
+			.jump_direct_if_false {
+				index := frame.read_short_direct()
+				a := v.stack_peek(0)
+				if a.kind() != .bool {
+					v.runtime_error('(${@FILE_LINE}) expected bool operand, got "${a.literal()}"')
+					return .runtime_error
+				}
+				b := a as bool
+				if !b {
+					frame.ip = index
+				}
+			}
+			.jump_relative_if_false {
+				offset := frame.read_short_relative()
+				a := v.stack_peek(0)
+				if a.kind() != .bool {
+					v.runtime_error('(${@FILE_LINE}) expected bool operand, got "${a.literal()}"')
+					return .runtime_error
+				}
+				b := a as bool
+				if !b {
+					frame.ip += offset
+				}
+			}
 			// .code_end {
 			// 	v.runtime_error('(${@FILE_LINE}) unexpected code_end instruction')
 			// 	return .runtime_error
 			// }
-			// .nil {
-			// 	v.stack_push(c_nil)
-			// }
+			.nil {
+				v.stack_push(c_nil)
+			}
 			.return {
 				return .ok
 				// result := v.stack_pop()
@@ -543,7 +561,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				print(value.literal())
 				print(' ]')
 			}
-			println('')
+			println('\n        |')
 		}
 	}
 	return .unknown
@@ -563,39 +581,52 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 	instruction := OpCode.from(code) or { panic('unknown OpCode ${code}: ${err}') }
 
 	line_info := if offset > 0 && chunk.meta[offset].pos.line == chunk.meta[offset - 1].pos.line {
-		'   | '
+		'   |'
 	} else {
 		'${chunk.meta[offset].pos.line:4}'
 	}
 
-	instruction_size := chunk.instruction_size(instruction)
+	instruction_size := Chunk.instruction_size(instruction)
 	match instruction {
 		.loop {
 			sign := -1
 			mut jump := u16(u16(chunk.code[offset + 1]) << 8)
 			jump |= chunk.code[offset + 2]
-			eprintln('${offset:04} ${line_info} .${instruction} ${offset + 3 + sign * jump}')
+			eprintln('${offset:04} ${line_info} ${instruction_size} .${instruction}:u8(${code}) ${offset} -> ${
+				offset + 3 + sign * jump}')
 			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
 			// return offset + 1 + 2
 		}
-		.jump, .jump_if_false {
+		.jump_relative, .jump_relative_if_false {
 			sign := 1
 			mut jump := u16(u16(chunk.code[offset + 1]) << 8)
 			jump |= chunk.code[offset + 2]
-			eprintln('${offset:04} ${line_info} .${instruction} ${offset + 3 + sign * jump}')
+			address := offset + 3 + sign * jump
+			eprintln('${offset:04} ${line_info} ${instruction_size} .${instruction}:u8(${code}) ${offset} -> ${address:04}')
+			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
+			// return offset + 1 + 2
+		}
+		.jump_direct, .jump_direct_if_false {
+			// sign := 1
+			mut b16 := [util.c_u16_size]u8{}
+			b16[0] = chunk.code[offset + 1]
+			b16[1] = chunk.code[offset + 2]
+
+			address := util.fixed_to_u16(b16)
+			eprintln('${offset:04} ${line_info} ${instruction_size} .${instruction}:u8(${code}) ${offset} -> ${address:04}')
 			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
 			// return offset + 1 + 2
 		}
 		.return, .code_end {
 			// simpleInstruction
-			eprintln('${offset:04} ${line_info} .${instruction}')
+			eprintln('${offset:04} ${line_info} ${instruction_size} .${instruction}:u8(${code})')
 			// return offset + 1
 		}
 		.get_local, .set_local, .call {
 			// byteInstruction(const char* name, Chunk* chunk, int offset)
 			slot := chunk.code[offset + 1]
 			// printf("%-16s %4d\n", name, slot);
-			eprintln('${offset:04} ${line_info} .${instruction} -> ${slot}')
+			eprintln('${offset:04} ${line_info} ${instruction_size} .${instruction}:u8(${code}) -> ${slot}')
 			// return offset + 1 + 1
 		}
 		.constant, .define_global, .get_global, .set_global {
@@ -603,7 +634,7 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			constant_index := chunk.code[offset + 1]
 			constant_value := chunk.constants[constant_index]
 			constant := constant_value.literal()
-			eprintln('${offset:04} ${line_info} .${instruction}:${constant_index} -> "${constant}"')
+			eprintln('${offset:04} ${line_info} ${instruction_size} .${instruction}:u8(${code}):${constant_index} -> "${constant}"')
 			// return offset + 1 + 1
 		}
 		.constant_u32 {
@@ -616,13 +647,13 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			constant_index := util.fixed_to_u32(b32)
 			constant_value := chunk.constants[constant_index]
 			constant := constant_value.literal()
-			eprintln('${offset:04} ${line_info} .${instruction}:${constant_index} -> "${constant}"')
+			eprintln('${offset:04} ${line_info} ${instruction_size} .${instruction}:u8(${code}):${constant_index} -> "${constant}"')
 			return offset + 1 + 4
 		}
 		.nil, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate, .true,
 		.false, .println, .pop {
 			// simpleInstruction
-			eprintln('${offset:04} ${line_info} .${instruction}')
+			eprintln('${offset:04} ${line_info} ${instruction_size} .${instruction}:u8(${code})')
 			// return offset + 1
 		}
 	}

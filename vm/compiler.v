@@ -2,7 +2,7 @@ module vm
 
 import w
 import w.ast
-// import w.util
+import w.util
 // import w.token
 
 const c_local_stack_max = $d('local_stack', 256)
@@ -44,6 +44,9 @@ mut:
 	enclosing &Compiler = unsafe { nil }
 	fun       Fn
 	fun_type  FnType
+	//
+	i_last_op int
+	i_prev_op int
 pub mut:
 	errors []w.WError
 }
@@ -76,14 +79,124 @@ pub fn (mut c Compiler) compile(node ast.Node) !Chunk {
 	return c.fun.chunk
 }
 
+//
+pub fn (mut c Compiler) emit_op(op_code OpCode) int {
+	// c.fun.chunk.write_op(op_code, pos: c.parser.cur.pos())
+	c.i_prev_op = c.i_last_op
+	c.i_last_op = c.fun.chunk.write_op(op_code)
+	return c.i_last_op
+}
+
+pub fn (mut c Compiler) emit_byte(b u8) int {
+	// c.fun.chunk.write(b, pos: c.parser.cur.pos())
+	return c.fun.chunk.write(b)
+}
+
+pub fn (mut c Compiler) emit_op_byte(op_code OpCode, b1 u8) int {
+	// // "emit_bytes" / emitBytes
+	// c.fun.chunk.write_op(op_code, pos: c.parser.cur.pos())
+	// c.fun.chunk.write(b2, pos: c.parser.cur.pos())
+	code_index := c.emit_op(op_code)
+	c.fun.chunk.write(b1)
+	return code_index
+}
+
+pub fn (mut c Compiler) emit_constant(value Value, meta Meta) {
+	// return c.fun.chunk.write_constant(value, pos: c.parser.cur.pos())
+	// return c.fun.chunk.write_constant(value) //, pos: c.parser.cur.pos())
+
+	index := c.fun.chunk.add_constant(value)
+	if index > 255 {
+		eprintln('NOTE: Using .constant_u32 ...')
+		panic('TODO: more testing of which values fits best instead of guessing...')
+		// u32b := util.u32_to_fixed(u32(index))
+		// c.write_op(.constant_u32, meta)
+		// for b in u32b {
+		// 	c.write(b, meta)
+		// }
+		// return index // c.constants.len - 1
+	}
+	// c.write_op(.constant, meta)
+	assert index >= 0 && index <= 255
+	c.emit_op_byte(.constant, u8(index))
+	// c.write(u8(index), meta)
+	// return index // c.constants.len - 1
+}
+
+pub fn (c &Compiler) is_last_op(op_code OpCode) bool {
+	return c.fun.chunk.code[c.i_last_op] == u8(op_code)
+}
+
+pub fn (mut c Compiler) remove_last_op() {
+	code_index := c.i_last_op
+	op_code := unsafe { OpCode(c.fun.chunk.code[code_index]) }
+	op_operands := Chunk.instruction_operands(op_code)
+	mut delete := 1 + op_operands
+	for i := code_index + op_operands; i < c.fun.chunk.code.len; i-- {
+		c.fun.chunk.code.delete(i)
+		delete--
+		if delete <= 0 {
+			break
+		}
+	}
+}
+
+//
+// CODE INDEX BASED JUMP (WORKING/NOT WELL TESTED)
+//
+
+pub fn (mut c Compiler) emit_jump(op_code OpCode) int {
+	assert op_code in [OpCode.jump_direct, .jump_relative, .jump_direct_if_false,
+		.jump_relative_if_false] // TODO: ??? , .code_end]
+	ci := c.emit_op(op_code)
+	c.emit_byte(0xff) // 16bit bytes for jumping over <= 65535 bytes of code
+	c.emit_byte(0xff)
+	if op_code in [.jump_relative, .jump_relative_if_false] {
+		return c.fun.chunk.code.len - 2 // code index where 1st byte after op_code was inserted
+	}
+	return ci // code index where op_code was inserted
+}
+
+pub fn (mut c Compiler) patch_direct_jump(jump_code_index int, jump_address int) {
+	if jump_address > max_u16 {
+		c.error('can not jump over ${jump_address} bytes of code. Max is ${max_u16}')
+	}
+	// dump(jump_address)
+	jump := u16(jump_address)
+	offset := jump_code_index + 1
+	bytes := util.u16_to_fixed(jump)
+	c.fun.chunk.code[offset] = bytes[0]
+	c.fun.chunk.code[offset + 1] = bytes[1]
+}
+
+//
+// OFFSET BASED JUMP (WORKING)
+//
+
 // pub fn (mut c Compiler) emit_jump(op_code OpCode) int {
-// 	assert op_code in [OpCode.jump, .jump_if_false, .code_end]
+// 	assert op_code in [OpCode.jump, .jump_if_false] // TODO: ??? , .code_end]
 // 	c.emit_op(op_code)
 // 	c.emit_byte(0xff) // 16bit bytes for jumping over <= 65535 bytes of code
 // 	c.emit_byte(0xff)
 // 	// currentChunk()->count - 2
-// 	return c.fun.chunk.code.len - 2
+// 	return c.fun.chunk.code.len - 2 // code index where 1st byte after op_code was inserted
 // }
+//
+pub fn (mut c Compiler) patch_relative_jump(offset int) {
+	// -2 to adjust for the bytecode for the jump offset itself.
+	// currentChunk()->count - offset - 2;
+	jump := c.fun.chunk.code.len - offset - 2
+	// dump(offset)
+	if jump > max_u16 {
+		c.error('can not jump over ${jump} bytes of code. Max is ${max_u16}')
+	}
+	// currentChunk()->code[offset] = (jump >> 8) & 0xff;
+	// currentChunk()->code[offset + 1] = jump & 0xff;
+	c.fun.chunk.code[offset] = u8((jump >> 8) & 0xff)
+	c.fun.chunk.code[offset + 1] = u8(jump & 0xff)
+}
+
+//
 //
 // pub fn (mut c Compiler) emit_loop(loop_start int) {
 // 	c.emit_op(.loop)
@@ -111,43 +224,6 @@ pub fn (mut c Compiler) compile(node ast.Node) !Chunk {
 // 	//< Methods and Initializers return-this
 // 	c.emit_op(.return)
 // }
-//
-// pub fn (mut c Compiler) patch_jump(offset int) {
-// 	// -2 to adjust for the bytecode for the jump offset itself.
-// 	// currentChunk()->count - offset - 2;
-// 	jump := c.fun.chunk.code.len - offset - 2
-//
-// 	if jump > max_u16 {
-// 		c.error('can not jump over ${jump} bytes of code. Max is ${max_u16}')
-// 	}
-//
-// 	// currentChunk()->code[offset] = (jump >> 8) & 0xff;
-// 	// currentChunk()->code[offset + 1] = jump & 0xff;
-// 	c.fun.chunk.code[offset] = u8((jump >> 8) & 0xff)
-// 	c.fun.chunk.code[offset + 1] = u8(jump & 0xff)
-// }
-//
-pub fn (mut c Compiler) emit_op(op_code OpCode) {
-	// c.fun.chunk.write_op(op_code, pos: c.parser.cur.pos())
-	c.fun.chunk.write_op(op_code)
-}
-
-pub fn (mut c Compiler) emit_byte(b u8) {
-	// c.fun.chunk.write(b, pos: c.parser.cur.pos())
-}
-
-pub fn (mut c Compiler) emit_op_byte(op_code OpCode, b2 u8) {
-	// // "emit_bytes" / emitBytes
-	// c.fun.chunk.write_op(op_code, pos: c.parser.cur.pos())
-	// c.fun.chunk.write(b2, pos: c.parser.cur.pos())
-	c.fun.chunk.write_op(op_code)
-	c.fun.chunk.write(b2)
-}
-
-pub fn (mut c Compiler) emit_constant(value Value) int {
-	// return c.fun.chunk.write_constant(value, pos: c.parser.cur.pos())
-	return 0
-}
 
 // pub fn new_compiler(config Config) &Compiler {
 // 	c := &Compiler{
