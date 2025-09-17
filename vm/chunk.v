@@ -133,14 +133,15 @@ pub fn Chunk.instruction_size(op_code OpCode) int {
 
 pub fn Chunk.instruction_operands(op_code OpCode) int {
 	return match op_code {
-		.nil, .return, .code_end, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide,
-		.not, .negate, .true, .false, .println, .pop {
+		.nil, .return, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate,
+		.true, .false, .println, .pop {
 			0
 		}
 		.constant, .call, .get_local, .set_local, .define_global, .get_global, .set_global {
 			1
 		}
-		.loop, .jump_direct, .jump_relative, .jump_relative_if_false, .jump_direct_if_false {
+		.loop, .code_end, .jump_direct, .jump_relative, .jump_relative_if_false,
+		.jump_direct_if_false {
 			2
 		}
 		.constant_u32 {

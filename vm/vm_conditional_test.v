@@ -43,18 +43,19 @@ fn test_vm_state_conditional_expressions() {
 
 fn test_conditional_results() {
 	code_and_result := {
-		'if true { 10 }':              Value(10)
-		'if true { 10 } else { 20 }':  Value(10)
-		'if false { 10 } else { 20 }': Value(20)
-		// 'if 1 { 10 }':                               Value(10)
-		'if 1 < 2 { 10 }':             Value(10)
-		'if 1 < 2 { 10 } else { 20 }': Value(10)
-		'if 1 > 2 { 10 } else { 20 }': Value(20)
-		// 'if 1 > 2 { 10 }':                           Value(c_nil)
-		// 'if false { 10 }':                           Value(c_nil)
-		'if 1 > 2 { 10 }':             Value(false)
-		'if false { 10 }':             Value(false)
-		// 'if ((if false { 10 })) { 10 } else { 20 }': Value(20)
+		'if true { 10 }':                Value(10)
+		'if true { 10 } else { 20 }':    Value(10)
+		'if false { 10 } else { 20 }':   Value(20)
+		// 'if 1 { 10 }':                               Value(10) // TODO: type mismatch error
+		'if 1 < 2 { 10 }':               Value(10)
+		'if 1 < 2 { 10 } else { 20 }':   Value(10)
+		'if 1 > 2 { 10 } else { 20 }':   Value(20)
+		'if (1 < 2) { 10 }':             Value(10)
+		'if (1 < 2) { 10 } else { 20 }': Value(10)
+		'if (1 > 2) { 10 } else { 20 }': Value(20)
+		'if 1 > 2 { 10 }':               Value(false)
+		'if false { 10 }':               Value(false)
+		// 'if ((if false { 10 })) { 10 } else { 20 }': Value(20) // TODO: odd case, should be checker error or evaluate to false?
 	}
 	expect_value(code_and_result)!
 }

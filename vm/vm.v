@@ -369,10 +369,10 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 					frame.ip += offset
 				}
 			}
-			// .code_end {
-			// 	v.runtime_error('(${@FILE_LINE}) unexpected code_end instruction')
-			// 	return .runtime_error
-			// }
+			.code_end {
+				v.runtime_error('(${@FILE_LINE}) unexpected code_end instruction')
+				return .runtime_error
+			}
 			.nil {
 				v.stack_push(c_nil)
 			}
@@ -592,7 +592,7 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			sign := -1
 			mut jump := u16(u16(chunk.code[offset + 1]) << 8)
 			jump |= chunk.code[offset + 2]
-			eprintln('${offset:04} ${line_info} ${instruction_size} .${instruction}:u8(${code}) ${offset} -> ${
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} ${offset} -> ${
 				offset + 3 + sign * jump}')
 			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
 			// return offset + 1 + 2
@@ -602,7 +602,7 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			mut jump := u16(u16(chunk.code[offset + 1]) << 8)
 			jump |= chunk.code[offset + 2]
 			address := offset + 3 + sign * jump
-			eprintln('${offset:04} ${line_info} ${instruction_size} .${instruction}:u8(${code}) ${offset} -> ${address:04}')
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} ${offset} -> ${address:04}')
 			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
 			// return offset + 1 + 2
 		}
@@ -613,20 +613,20 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			b16[1] = chunk.code[offset + 2]
 
 			address := util.fixed_to_u16(b16)
-			eprintln('${offset:04} ${line_info} ${instruction_size} .${instruction}:u8(${code}) ${offset} -> ${address:04}')
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} ${offset} -> ${address:04}')
 			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
 			// return offset + 1 + 2
 		}
 		.return, .code_end {
 			// simpleInstruction
-			eprintln('${offset:04} ${line_info} ${instruction_size} .${instruction}:u8(${code})')
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 			// return offset + 1
 		}
 		.get_local, .set_local, .call {
 			// byteInstruction(const char* name, Chunk* chunk, int offset)
 			slot := chunk.code[offset + 1]
 			// printf("%-16s %4d\n", name, slot);
-			eprintln('${offset:04} ${line_info} ${instruction_size} .${instruction}:u8(${code}) -> ${slot}')
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> ${slot}')
 			// return offset + 1 + 1
 		}
 		.constant, .define_global, .get_global, .set_global {
@@ -634,7 +634,7 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			constant_index := chunk.code[offset + 1]
 			constant_value := chunk.constants[constant_index]
 			constant := constant_value.literal()
-			eprintln('${offset:04} ${line_info} ${instruction_size} .${instruction}:u8(${code}):${constant_index} -> "${constant}"')
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}"')
 			// return offset + 1 + 1
 		}
 		.constant_u32 {
@@ -647,13 +647,13 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			constant_index := util.fixed_to_u32(b32)
 			constant_value := chunk.constants[constant_index]
 			constant := constant_value.literal()
-			eprintln('${offset:04} ${line_info} ${instruction_size} .${instruction}:u8(${code}):${constant_index} -> "${constant}"')
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}"')
 			return offset + 1 + 4
 		}
 		.nil, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate, .true,
 		.false, .println, .pop {
 			// simpleInstruction
-			eprintln('${offset:04} ${line_info} ${instruction_size} .${instruction}:u8(${code})')
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 			// return offset + 1
 		}
 	}

@@ -34,16 +34,41 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 
 	c.stmt(stmt.body) // "Consequence"
 
+	patch_from := c.i_last_op
 	if c.is_last_op(.pop) {
 		c.remove_last_op()
 	}
 
-	jump_pos := c.emit_jump(.jump_relative)
+	// mut jump_pos := int(max_u16)
+	has_else_if := stmt.elseif.len > 0
+	// if has_else_if {
+	c.emit_jump(.code_end)
+	// } else {
+	// jump_pos = c.emit_jump(.jump_relative)
+	// }
 	//  mut jump_to := c.i_last_op //+ Chunk.instruction_size(unsafe { OpCode(c.i_last_op) })
 	// jump_pos := c.emit_jump(.jump_direct)
 
 	c.patch_relative_jump(jump_if_false_pos)
 	// c.patch_direct_jump(jump_if_false_pos, jump_to)
+
+	if has_else_if {
+		for stmt_elif in stmt.elseif {
+			c.expr(stmt_elif.cond)
+
+			jump_if_false_pos = c.emit_jump(.jump_relative_if_false)
+			// mut jump_if_false_pos := c.emit_jump(.jump_direct_if_false)
+
+			c.stmt(stmt_elif.body) // "Consequence"
+
+			if c.is_last_op(.pop) {
+				c.remove_last_op()
+			}
+			c.emit_jump(.code_end)
+
+			c.patch_relative_jump(jump_if_false_pos)
+		}
+	}
 
 	if stmt_else := stmt.else {
 		c.stmt(stmt_else)
@@ -55,7 +80,11 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 		c.emit_op(.nil)
 		c.emit_op(.pop)
 	}
-	c.patch_relative_jump(jump_pos)
+	// if !has_else_if {
+	// c.patch_relative_jump(jump_pos)
+	// } else {
+	c.patch_code_ends(patch_from) // always only call as absolute last call...
+	// }
 	// jump_to = c.i_last_op + Chunk.instruction_size(unsafe { OpCode(c.i_last_op) })
 	// c.patch_direct_jump(jump_pos, jump_to)
 }
