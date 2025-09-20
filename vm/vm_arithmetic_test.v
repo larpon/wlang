@@ -1,12 +1,9 @@
 module vm
 
-const debug_dump = false // true
-
 fn compile_code(code string) !(VM, Fn, Config) {
 	mut v := make()
 	c := Config{
 		source: code
-		dump:   debug_dump
 	}
 	f := v.compile(c) or { return error('VM.compile failed: ${err.msg()}') }
 	if v.errors.len > 0 {
@@ -17,7 +14,7 @@ fn compile_code(code string) !(VM, Fn, Config) {
 		}
 		return error(err_txt)
 	}
-	if debug_dump {
+	$if debug_dump ? {
 		dump(f)
 	}
 	return v, f, c
@@ -76,9 +73,10 @@ fn test_arithmetic_results() {
 
 fn vm_compile_t1() ! {
 	mut av, af, ac := compile_code('1')!
-	assert af.chunk.code.len >= 3 // TODO: "return" operations undecided at this point
+	assert af.chunk.code.len == 4
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	assert af.chunk.code[2..3] == [u8(OpCode.pop)]
+	assert af.chunk.code[3..4] == [u8(OpCode.return)]
 	assert af.chunk.constants.len == 1
 	assert af.chunk.constants[0] == Value(1)
 
@@ -93,9 +91,10 @@ fn vm_compile_t1() ! {
 
 fn vm_compile_t1_neg() ! {
 	mut av, af, ac := compile_code('-1')!
-	assert af.chunk.code.len >= 3 // TODO: "return" operations undecided at this point
+	assert af.chunk.code.len == 4
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	assert af.chunk.code[2..3] == [u8(OpCode.pop)]
+	assert af.chunk.code[3..4] == [u8(OpCode.return)]
 	assert af.chunk.constants.len == 1
 	assert af.chunk.constants[0] == Value(-1)
 
@@ -110,9 +109,10 @@ fn vm_compile_t1_neg() ! {
 
 fn vm_compile_t2() ! {
 	mut av, af, ac := compile_code('2')!
-	assert af.chunk.code.len >= 3 // TODO: "return" operations undecided at this point
+	assert af.chunk.code.len == 4
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	assert af.chunk.code[2..3] == [u8(OpCode.pop)]
+	assert af.chunk.code[3..4] == [u8(OpCode.return)]
 	assert af.chunk.constants.len == 1
 	assert af.chunk.constants[0] == Value(2)
 
@@ -127,11 +127,12 @@ fn vm_compile_t2() ! {
 
 fn vm_compile_t3() ! {
 	mut av, af, ac := compile_code('1 + 2')!
-	assert af.chunk.code.len >= 6 // TODO: "return" operations undecided at this point
+	assert af.chunk.code.len == 7
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	assert af.chunk.code[2..4] == [u8(OpCode.constant), 1]
 	assert af.chunk.code[4..5] == [u8(OpCode.add)]
 	assert af.chunk.code[5..6] == [u8(OpCode.pop)]
+	assert af.chunk.code[6..7] == [u8(OpCode.return)]
 	assert af.chunk.constants.len == 2
 	assert af.chunk.constants[0] == Value(1)
 	assert af.chunk.constants[1] == Value(2)
@@ -146,11 +147,12 @@ fn vm_compile_t3() ! {
 
 fn vm_compile_t4() ! {
 	mut av, af, ac := compile_code('4 - 2')!
-	assert af.chunk.code.len >= 6 // TODO: "return" operations undecided at this point
+	assert af.chunk.code.len == 7
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	assert af.chunk.code[2..4] == [u8(OpCode.constant), 1]
 	assert af.chunk.code[4..5] == [u8(OpCode.subtract)]
 	assert af.chunk.code[5..6] == [u8(OpCode.pop)]
+	assert af.chunk.code[6..7] == [u8(OpCode.return)]
 	assert af.chunk.constants.len == 2
 	assert af.chunk.constants[0] == Value(4)
 	assert af.chunk.constants[1] == Value(2)
@@ -165,11 +167,12 @@ fn vm_compile_t4() ! {
 
 fn vm_compile_t5() ! {
 	mut av, af, ac := compile_code('2 * 3')!
-	assert af.chunk.code.len >= 6 // TODO: "return" operations undecided at this point
+	assert af.chunk.code.len == 7
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	assert af.chunk.code[2..4] == [u8(OpCode.constant), 1]
 	assert af.chunk.code[4..5] == [u8(OpCode.multiply)]
 	assert af.chunk.code[5..6] == [u8(OpCode.pop)]
+	assert af.chunk.code[6..7] == [u8(OpCode.return)]
 	assert af.chunk.constants.len == 2
 	assert af.chunk.constants[0] == Value(2)
 	assert af.chunk.constants[1] == Value(3)
@@ -184,11 +187,12 @@ fn vm_compile_t5() ! {
 
 fn vm_compile_t6() ! {
 	mut av, af, ac := compile_code('14 / 2')!
-	assert af.chunk.code.len >= 6 // TODO: "return" operations undecided at this point
+	assert af.chunk.code.len == 7
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	assert af.chunk.code[2..4] == [u8(OpCode.constant), 1]
 	assert af.chunk.code[4..5] == [u8(OpCode.divide)]
 	assert af.chunk.code[5..6] == [u8(OpCode.pop)]
+	assert af.chunk.code[6..7] == [u8(OpCode.return)]
 	assert af.chunk.constants.len == 2
 	assert af.chunk.constants[0] == Value(14)
 	assert af.chunk.constants[1] == Value(2)
@@ -204,12 +208,13 @@ fn vm_compile_t6() ! {
 fn vm_compile_t7() ! {
 	mut av, af, ac := compile_code('-(1 + 2)')!
 	av.disassemble('${@FN}', af.chunk)
-	assert af.chunk.code.len >= 7 // TODO: "return" operations undecided at this point
+	assert af.chunk.code.len == 8
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	assert af.chunk.code[2..4] == [u8(OpCode.constant), 1]
 	assert af.chunk.code[4..5] == [u8(OpCode.add)]
 	assert af.chunk.code[5..6] == [u8(OpCode.negate)]
 	assert af.chunk.code[6..7] == [u8(OpCode.pop)]
+	assert af.chunk.code[7..8] == [u8(OpCode.return)]
 	assert af.chunk.constants.len == 2
 	assert af.chunk.constants[0] == Value(1)
 	assert af.chunk.constants[1] == Value(2)
