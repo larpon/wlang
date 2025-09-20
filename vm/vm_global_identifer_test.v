@@ -65,14 +65,15 @@ fn test_results() {
 		'one := 1; two := 2; one + two':         Value(3)
 		'one := 1; two := one + one; one + two': Value(3)
 		'x :: 33; y :: 66; z := x + y; z':       Value(99)
-		// 'x := 5 * 5; if x > 10 { y := x * 2; y }': Value(50)
+		'x :: 3; y := 7; y = x; y':              Value(3)
+		// TODO: verify that a correct error is given:
+		// 'x :: 3; y :: 7; y = x; y': <error: can not assign to const value "y". Use `:=` to declare a variable mutable>
 	}
 	expect_last_pop_value(code_and_result_last_pop)!
 
 	code_and_result_pop := {
 		'x := 5 * 5; if x > 10 { y := x * 2; y }': Value(50)
 	}
-
 	expect_popped_value(code_and_result_pop)!
 }
 

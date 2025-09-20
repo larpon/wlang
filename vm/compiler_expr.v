@@ -49,6 +49,37 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			assert symbol.index >= 0 && symbol.index <= 255, 'invalid symbol.index'
 			c.emit_op_byte(.get_global, u8(symbol.index))
 		}
+		ast.AssignExpr {
+			if expr.operator.kind != .assign {
+				c.error('only "=" allowed in assignment expressions', pos: expr.operator.pos())
+				return
+			}
+			// dump()
+			// emit operations for the ident / accessor
+			c.expr(expr.left)
+
+			op_code := unsafe { OpCode(c.fun.chunk.code[c.i_last_op]) }
+			assert op_code == .get_global
+			assert Chunk.instruction_operands(op_code) == 1
+
+			// Retrieve the global index sat by the emitted `get_global` OpCode
+			global_index := c.fun.chunk.code[c.i_last_op + 1]
+
+			// TODO: this lookup for const check is very slow, it should be done in a checker step beforehand somehow
+			// or alternatively by using a ".get_global_const" (so we know it is a const) ??
+			for ident, sym in c.symbols {
+				if sym.index == global_index && sym.is_const == true {
+					c.error('can not assign to const value "${ident}". Use `:=` to declare a variable mutable',
+						pos: expr.operator.pos()
+					)
+					return
+				}
+			}
+			// emit operations for the value
+			c.expr(expr.right)
+			//
+			c.emit_op_byte(.set_global, global_index)
+		}
 		else {
 			panic('Unimplemented expr: ${expr}')
 		}

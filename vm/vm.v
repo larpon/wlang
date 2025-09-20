@@ -543,10 +543,10 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 			}
 			.set_global {
 				ident := frame.read_constant() as string
-				if already_defined := v.globals[ident] {
-					v.runtime_error('(${@FILE_LINE}) ${instruction} redefinition of variable "${ident}" = "${already_defined.literal()}"')
-					return .runtime_error
-				}
+				// if already_defined := v.globals[ident] {
+				// 	v.runtime_error('(${@FILE_LINE}) ${instruction} redefinition of variable "${ident}" = "${already_defined.literal()}"')
+				// 	return .runtime_error
+				// }
 				value := v.stack_pop()
 				v.globals[ident] = value
 			}
