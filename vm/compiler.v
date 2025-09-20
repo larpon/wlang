@@ -210,7 +210,7 @@ pub fn (mut c Compiler) patch_code_ends(from int) {
 			i += op_size
 		}
 	}
-	dump(c.fun.chunk.code)
+	// dump(c.fun.chunk.code)
 }
 
 //

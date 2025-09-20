@@ -67,7 +67,7 @@ fn vm_compile_t_cond_1() ! {
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
 	// dump(af.chunk.code)
 
-	assert af.chunk.code.len == 24
+	assert af.chunk.code.len == 23
 
 	// 0000
 	assert af.chunk.code[0..1] == [u8(OpCode.true)]
@@ -92,13 +92,11 @@ fn vm_compile_t_cond_1() ! {
 	// 0018
 	assert af.chunk.code[18..19] == [u8(OpCode.nil)]
 	// 0019
-	assert af.chunk.code[19..20] == [u8(OpCode.pop)]
-	// 0020
-	assert af.chunk.code[20..22] == [u8(OpCode.constant), 2]
+	assert af.chunk.code[19..21] == [u8(OpCode.constant), 2]
+	// 0021
+	assert af.chunk.code[21..22] == [u8(OpCode.pop)]
 	// 0022
-	assert af.chunk.code[22..23] == [u8(OpCode.pop)]
-	// 0023
-	assert af.chunk.code[23..24] == [u8(OpCode.return)]
+	assert af.chunk.code[22..23] == [u8(OpCode.return)]
 
 	assert af.chunk.constants.len == 3
 	assert af.chunk.constants[0] == Value(10)

@@ -40,19 +40,20 @@ fn test_vm_state_conditional_expressions() {
 
 fn test_conditional_results() {
 	code_and_result := {
-		'if true { 10 }':                Value(10)
-		'if true { 10 } else { 20 }':    Value(10)
-		'if false { 10 } else { 20 }':   Value(20)
+		'if true { 10 }':                       Value(10)
+		'if true { 10 } else { 20 }':           Value(10)
+		'if false { 10 } else { 20 }':          Value(20)
 		// 'if 1 { 10 }':                               Value(10) // TODO: type mismatch error
-		'if 1 < 2 { 10 }':               Value(10)
-		'if 1 < 2 { 10 } else { 20 }':   Value(10)
-		'if 1 > 2 { 10 } else { 20 }':   Value(20)
-		'if (1 < 2) { 10 }':             Value(10)
-		'if (1 < 2) { 10 } else { 20 }': Value(10)
-		'if (1 > 2) { 10 } else { 20 }': Value(20)
-		'if 1 > 2 { 10 }':               Value(false)
-		'if false { 10 }':               Value(false)
-		// 'if ((if false { 10 })) { 10 } else { 20 }': Value(20) // TODO: odd case, should be checker error or evaluate to false?
+		'if 1 < 2 { 10 }':                      Value(10)
+		'if 1 < 2 { 10 } else { 20 }':          Value(10)
+		'if 1 > 2 { 10 } else { 20 }':          Value(20)
+		'if (1 < 2) { 10 }':                    Value(10)
+		'if (1 < 2) { 10 } else { 20 }':        Value(10)
+		'if (1 > 2) { 10 } else { 20 }':        Value(20)
+		'if 1 > 2 { 10 }':                      c_nil
+		'if false { 10 }':                      c_nil
+		'if false { 10 } else if false { 20 }': c_nil
+		// 'if ((if false { 10 })) { 10 } else { 20 }': Value(20) // TODO: odd case, the inner if leaves a nil on the stack and would thus be a runtime error
 	}
 	expect_value(code_and_result)!
 }
@@ -63,7 +64,7 @@ fn vm_compile_t_cond_1() ! {
 	// av.disassemble('${@FN}', af.chunk)
 	// dump(af.chunk.code)
 
-	assert af.chunk.code.len == 15
+	assert af.chunk.code.len == 14
 	// 0000
 	assert af.chunk.code[0..1] == [u8(OpCode.true)]
 	// 0001
@@ -77,13 +78,11 @@ fn vm_compile_t_cond_1() ! {
 	// 0009
 	assert af.chunk.code[9..10] == [u8(OpCode.nil)]
 	// 0010
-	assert af.chunk.code[10..11] == [u8(OpCode.pop)]
-	// 0011
-	assert af.chunk.code[11..13] == [u8(OpCode.constant), 1]
+	assert af.chunk.code[10..12] == [u8(OpCode.constant), 1]
+	// 0012
+	assert af.chunk.code[12..13] == [u8(OpCode.pop)]
 	// 0013
-	assert af.chunk.code[13..14] == [u8(OpCode.pop)]
-	// 0014
-	assert af.chunk.code[14..15] == [u8(OpCode.return)]
+	assert af.chunk.code[13..14] == [u8(OpCode.return)]
 
 	assert af.chunk.constants.len == 2
 	assert af.chunk.constants[0] == Value(10)

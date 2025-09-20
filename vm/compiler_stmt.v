@@ -78,7 +78,7 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 		}
 	} else {
 		c.emit_op(.nil)
-		c.emit_op(.pop)
+		// c.emit_op(.pop)
 	}
 	// if !has_else_if {
 	// c.patch_relative_jump(jump_pos)
