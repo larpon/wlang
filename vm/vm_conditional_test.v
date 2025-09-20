@@ -67,13 +67,13 @@ fn vm_compile_t_cond_1() ! {
 	// 0000
 	assert af.chunk.code[0..1] == [u8(OpCode.true)]
 	// 0001
-	assert af.chunk.code[1..2] == [u8(OpCode.jump_relative_if_false)] //, 0, 5]
-	// assert af.chunk.code[1..2] == [u8(OpCode.jump_direct_if_false)] //, 0, 5]
+	assert af.chunk.code[1..2] == [u8(OpCode.jump_relative_if_false)] //, X, X]
+	// assert af.chunk.code[1..2] == [u8(OpCode.jump_direct_if_false)] //, X, X]
 	// 0004
-	assert af.chunk.code[4..6] == [u8(OpCode.constant), 0]
+	assert af.chunk.code[2 + 2..6] == [u8(OpCode.constant), 0]
 	// 0006
-	assert af.chunk.code[6..7] == [u8(OpCode.jump_relative)] //, 0, 2]
-	// assert af.chunk.code[6..7] == [u8(OpCode.jump_direct)] //, 0, 2]
+	assert af.chunk.code[6..7] == [u8(OpCode.jump_relative)] //, X, X]
+	// assert af.chunk.code[6..7] == [u8(OpCode.jump_direct)] //, X, X]
 	// 0009
 	assert af.chunk.code[9..10] == [u8(OpCode.nil)]
 	// 0010
@@ -109,13 +109,13 @@ fn vm_compile_t_cond_2() ! {
 	// 0000
 	assert af.chunk.code[0..1] == [u8(OpCode.true)]
 	// 0001
-	assert af.chunk.code[1..2] == [u8(OpCode.jump_relative_if_false)] //, 0, 5]
-	// assert af.chunk.code[1..2] == [u8(OpCode.jump_direct_if_false)] //, 0, 5]
+	assert af.chunk.code[1..2] == [u8(OpCode.jump_relative_if_false)] //, X, X]
+	// assert af.chunk.code[1..2] == [u8(OpCode.jump_direct_if_false)] //, X, X]
 	// 0004
-	assert af.chunk.code[4..6] == [u8(OpCode.constant), 0]
+	assert af.chunk.code[2 + 2..6] == [u8(OpCode.constant), 0]
 	// 0006
-	assert af.chunk.code[6..7] == [u8(OpCode.jump_relative)] //, 0, 2]
-	// assert af.chunk.code[6..7] == [u8(OpCode.jump_direct)] //, 0, 2]
+	assert af.chunk.code[6..7] == [u8(OpCode.jump_relative)] //, X, X]
+	// assert af.chunk.code[6..7] == [u8(OpCode.jump_direct)] //, X, X]
 	// 0009
 	assert af.chunk.code[9..11] == [u8(OpCode.constant), 1]
 	//  // 0011
