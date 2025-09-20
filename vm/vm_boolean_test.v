@@ -79,7 +79,7 @@ fn test_boolean_results() {
 		'!!false':                                 Value(false)
 		// '!!5':              Value(true)  //TODO:should be a type mismatch error, currently Value = 0
 		'(10 + 50 + -5 - 5 * 2 / 2) < (100 - 35)': Value(true)
-		// '!(if false { 5 })':                       Value(true) // TODO: *sigh*
+		// '!(if false { 5 })':                       Value(true) // TODO: *sigh*.. the inner if expr correctly leaves a Nil on the stack, force an `else` in such cases
 	}
 	expect_last_pop_value(code_and_result)!
 }

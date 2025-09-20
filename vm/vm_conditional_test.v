@@ -53,7 +53,7 @@ fn test_conditional_results() {
 		'if 1 > 2 { 10 }':                      c_nil
 		'if false { 10 }':                      c_nil
 		'if false { 10 } else if false { 20 }': c_nil
-		// 'if ((if false { 10 })) { 10 } else { 20 }': Value(20) // TODO: odd case, the inner if leaves a nil on the stack and would thus be a runtime error
+		// 'if ((if false { 10 })) { 10 } else { 20 }': Value(20) // TODO: odd case, the inner if leaves a nil on the stack and would thus be a runtime error, force an `else` in such cases
 	}
 	expect_value(code_and_result)!
 }
