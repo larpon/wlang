@@ -58,6 +58,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			// emit operations for the ident / accessor
 			c.expr(expr.left)
 
+			// TODO: check that c.i_last_op is a valid access also (for undefined variables)
 			op_code := unsafe { OpCode(c.fun.chunk.code[c.i_last_op]) }
 			assert op_code == .get_global
 			assert Chunk.instruction_operands(op_code) == 1

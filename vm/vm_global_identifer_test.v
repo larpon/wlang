@@ -68,6 +68,7 @@ fn test_results() {
 		'x :: 3; y := 7; y = x; y':              Value(3)
 		// TODO: verify that a correct error is given:
 		// 'x :: 3; y :: 7; y = x; y': <error: can not assign to const value "y". Use `:=` to declare a variable mutable>
+		// 'x = 33; y :: 66; z := x + y; z':??
 	}
 	expect_last_pop_value(code_and_result_last_pop)!
 
