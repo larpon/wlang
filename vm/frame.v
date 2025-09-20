@@ -46,13 +46,13 @@ fn (mut f Frame) read_constant() Value {
 	return constant_value
 }
 
-fn (mut f Frame) read_constant_u32() Value {
-	mut b32 := [util.c_u32_size]u8{}
-	b32[0] = f.read_byte()
-	b32[1] = f.read_byte()
-	b32[2] = f.read_byte()
-	b32[3] = f.read_byte()
-	constant_index := int(util.fixed_to_u32(b32))
-	constant_value := f.fun.chunk.constants[constant_index]
-	return constant_value
-}
+// fn (mut f Frame) read_constant_u32() Value {
+// 	mut b32 := [util.c_u32_size]u8{}
+// 	b32[0] = f.read_byte()
+// 	b32[1] = f.read_byte()
+// 	b32[2] = f.read_byte()
+// 	b32[3] = f.read_byte()
+// 	constant_index := int(util.fixed_to_u32(b32))
+// 	constant_value := f.fun.chunk.constants[constant_index]
+// 	return constant_value
+// }

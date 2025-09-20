@@ -22,7 +22,7 @@ pub enum OpCode as u8 {
 	multiply
 	divide
 	pop
-	define_global
+	// define_global
 	get_global
 	set_global
 	get_local
@@ -137,7 +137,7 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 		.true, .false, .println, .pop {
 			0
 		}
-		.constant, .call, .get_local, .set_local, .define_global, .get_global, .set_global {
+		.constant, .call, .get_local, .set_local, .get_global, .set_global {
 			1
 		}
 		.loop, .code_end, .jump_direct, .jump_relative, .jump_relative_if_false,

@@ -20,7 +20,7 @@ fn compile_code(code string) !(VM, Fn, Config) {
 	return v, f, c
 }
 
-fn expect_value(car map[string]Value) ! {
+fn expect_popped_value(car map[string]Value) ! {
 	for k, v in car {
 		mut av, af, ac := compile_code(k)!
 		av.call_and_run(af, ac)!
@@ -55,7 +55,7 @@ fn test_conditional_results() {
 		'if false { 10 } else if false { 20 }': c_nil
 		// 'if ((if false { 10 })) { 10 } else { 20 }': Value(20) // TODO: odd case, the inner if leaves a nil on the stack and would thus be a runtime error, force an `else` in such cases
 	}
-	expect_value(code_and_result)!
+	expect_popped_value(code_and_result)!
 }
 
 fn vm_compile_t_cond_1() ! {

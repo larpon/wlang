@@ -20,7 +20,7 @@ fn compile_code(code string) !(VM, Fn, Config) {
 	return v, f, c
 }
 
-fn expect_value(car map[string]Value) ! {
+fn expect_popped_value(car map[string]Value) ! {
 	for k, v in car {
 		mut av, af, ac := compile_code(k)!
 		// dump(k)
@@ -51,7 +51,7 @@ fn test_conditional_results() {
 		'if true { 10 } else if true { 20 } else if true { 30 } else if true { 40 } else { 50 }':    Value(10)
 		'if 1 > 2  { 10 } else if 2 > 1 { 20 } else { 30 }':                                         Value(20)
 	}
-	expect_value(code_and_result)!
+	expect_popped_value(code_and_result)!
 }
 
 fn vm_compile_t_cond_1() ! {

@@ -47,6 +47,8 @@ mut:
 	//
 	i_last_op int
 	i_prev_op int
+	//
+	symbols map[string]Symbol
 pub mut:
 	errors []w.WError
 }
@@ -77,6 +79,43 @@ pub fn (mut c Compiler) compile(node ast.Node) !Chunk {
 
 	c.emit_op(.return) // TODO: implict / explicit returns...
 	return c.fun.chunk
+}
+
+pub struct Symbol {
+	ident    string
+	scope    Scope
+	config   VarConfig
+	index    int
+	is_const bool
+}
+
+pub enum Scope as u8 {
+	global
+	local
+}
+
+@[params]
+pub struct VarConfig {
+	scope    Scope
+	is_const bool
+}
+
+pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) int {
+	// TODO: make a way more efficient symbol table
+	var_index := c.fun.chunk.add_constant(ident)
+	c.symbols[ident] = Symbol{
+		ident:    ident
+		scope:    var_config.scope
+		is_const: var_config.is_const
+		index:    var_index
+	}
+	return var_index
+}
+
+pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
+	return c.symbols[ident] or {
+		return error('${@FILE_LINE} ${@FN} failed to resolve identifier "${ident}"')
+	}
 }
 
 //

@@ -146,7 +146,17 @@ fn (mut v VM) error(msg string, location w.Location) {
 fn (mut v VM) call_and_run(f Fn, c Config) !Result {
 	v.stack_push(f)
 	v.call(f, f.arity)!
-	return v.run(f, c)
+	res := v.run(f, c)
+	if res != .ok {
+		if v.errors.len > 0 {
+			mut errors := ''
+			for e in v.errors {
+				errors += e.msg() + '\n'
+			}
+			return error(errors.trim('\n'))
+		}
+	}
+	return res
 }
 
 pub fn (mut v VM) interpret(config Config) !Result {
@@ -523,23 +533,23 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 			// 	// v.stack_pop() // TODO: Why ???
 			// 	v.stack_pop()
 			// }
-			// .get_global {
-			// 	name := frame.read_constant() as string
-			// 	value := v.globals[name] or {
-			// 		v.runtime_error('(${@FILE_LINE}) undefined variable "${name}"')
-			// 		return .runtime_error
-			// 	}
-			// 	v.stack_pop() // TODO: WHY??
-			// 	v.stack_push(value)
-			// }
-			// .set_global {
-			// 	name := frame.read_constant() as string
-			// 	_ := v.globals[name] or {
-			// 		v.runtime_error('(${@FILE_LINE}) undefined variable "${name}"')
-			// 		return .runtime_error
-			// 	}
-			// 	v.globals[name] = v.stack_peek(0)
-			// }
+			.get_global {
+				ident := frame.read_constant() as string
+				value := v.globals[ident] or {
+					v.runtime_error('(${@FILE_LINE}) ${instruction} undefined variable "${ident}"')
+					return .runtime_error
+				}
+				v.stack_push(value)
+			}
+			.set_global {
+				ident := frame.read_constant() as string
+				if already_defined := v.globals[ident] {
+					v.runtime_error('(${@FILE_LINE}) ${instruction} redefinition of variable "${ident}" = "${already_defined.literal()}"')
+					return .runtime_error
+				}
+				value := v.stack_pop()
+				v.globals[ident] = value
+			}
 			// .get_local {
 			// 	slot := frame.read_byte()
 			// 	// dump(frame.slots)
@@ -565,6 +575,17 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 		}
 	}
 	return .unknown
+}
+
+pub fn (v &VM) stack_dump() {
+	println('=== stack ===')
+	for i in 0 .. v.stack_ip {
+		value := v.stack[i]
+		print('[ ')
+		print(value.literal())
+		print(' ]')
+	}
+	println('===')
 }
 
 pub fn (v &VM) disassemble(name string, chunk Chunk) {
@@ -629,10 +650,12 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> ${slot}')
 			// return offset + 1 + 1
 		}
-		.constant, .define_global, .get_global, .set_global {
+		.constant, .get_global, .set_global {
 			// constantInstruction
 			constant_index := chunk.code[offset + 1]
-			constant_value := chunk.constants[constant_index]
+			constant_value := chunk.constants[constant_index] or {
+				panic('ERROR ${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} no constant at index ${constant_index}')
+			}
 			constant := constant_value.literal()
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}"')
 			// return offset + 1 + 1

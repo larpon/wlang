@@ -19,6 +19,9 @@ pub fn (mut c Compiler) stmt(stmt ast.Stmt) {
 		ast.IfStmt {
 			c.if_stmt(stmt)
 		}
+		ast.DeclStmt {
+			c.decl_stmt(stmt)
+		}
 		else {
 			panic('Unimplemented stmt: ${stmt}')
 		}
@@ -87,4 +90,18 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 	// }
 	// jump_to = c.i_last_op + Chunk.instruction_size(unsafe { OpCode(c.i_last_op) })
 	// c.patch_direct_jump(jump_pos, jump_to)
+}
+
+pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
+	c.expr(stmt.value)
+	// ::
+	if stmt.is_const {
+		global_index := c.define_var(stmt.ident, scope: .global, is_const: true)
+		c.emit_op_byte(.set_global, u8(global_index))
+		// c.emit_op(.pop)
+	} else {
+		// :=
+		global_index := c.define_var(stmt.ident, scope: .global)
+		c.emit_op_byte(.set_global, u8(global_index))
+	}
 }

@@ -40,6 +40,15 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 				c.emit_op(.false)
 			}
 		}
+		ast.IdentExpr {
+			var_ident := expr.value
+			symbol := c.resolve_var(var_ident) or {
+				c.error(err.msg(), pos: expr.pos)
+				return
+			}
+			assert symbol.index >= 0 && symbol.index <= 255, 'invalid symbol.index'
+			c.emit_op_byte(.get_global, u8(symbol.index))
+		}
 		else {
 			panic('Unimplemented expr: ${expr}')
 		}
