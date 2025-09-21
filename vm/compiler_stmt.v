@@ -22,6 +22,12 @@ pub fn (mut c Compiler) stmt(stmt ast.Stmt) {
 		ast.DeclStmt {
 			c.decl_stmt(stmt)
 		}
+		ast.AssertStmt {
+			c.assert_stmt(stmt)
+		}
+		ast.PrintStmt {
+			c.print_stmt(stmt)
+		}
 		else {
 			panic('Unimplemented stmt: ${stmt}')
 		}
@@ -104,4 +110,14 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 		global_index := c.define_var(stmt.ident, scope: .global)
 		c.emit_op_byte(.set_global, u8(global_index))
 	}
+}
+
+pub fn (mut c Compiler) assert_stmt(stmt ast.AssertStmt) {
+	c.expr(stmt.expr)
+	c.emit_op(.assert)
+}
+
+pub fn (mut c Compiler) print_stmt(stmt ast.PrintStmt) {
+	c.expr(stmt.expr)
+	c.emit_op(.print)
 }

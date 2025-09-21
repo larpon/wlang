@@ -11,7 +11,7 @@ pub enum OpCode as u8 {
 	constant_u32
 	not
 	negate
-	println
+	print
 	true
 	false
 	eq
@@ -134,7 +134,7 @@ pub fn Chunk.instruction_size(op_code OpCode) int {
 pub fn Chunk.instruction_operands(op_code OpCode) int {
 	return match op_code {
 		.nil, .return, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate,
-		.true, .false, .println, .pop {
+		.true, .false, .print, .pop {
 			0
 		}
 		.constant, .call, .get_local, .set_local, .get_global, .set_global {

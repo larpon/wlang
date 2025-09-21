@@ -417,22 +417,22 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				// frame = &vm.frames[vm.frameCount - 1];
 				// ```
 			}
-			// .assert {
-			// 	value := v.stack_pop()
-			// 	if value is bool {
-			// 		if !value {
-			// 			v.runtime_error('(${@FILE_LINE}) assert failed')
-			// 			return .runtime_error
-			// 		}
-			// 	} else {
-			// 		v.runtime_error('(${@FILE_LINE}) can not assert non-bool value "${value.literal()}"')
-			// 		return .runtime_error
-			// 	}
-			// }
-			// .println {
-			// 	value := v.stack_pop()
-			// 	println(value.string())
-			// }
+			.assert {
+				value := v.stack_pop()
+				if value is bool {
+					if !value {
+						v.runtime_error('(${@FILE_LINE}) assert failed')
+						return .runtime_error
+					}
+				} else {
+					v.runtime_error('(${@FILE_LINE}) can not assert non-bool value "${value.literal()}"')
+					return .runtime_error
+				}
+			}
+			.print {
+				value := v.stack_pop()
+				println(value.string())
+			}
 			.constant {
 				value := frame.read_constant()
 				v.stack_push(value)
@@ -508,21 +508,25 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				b := v.stack_pop()
 				a := v.stack_pop()
 				if a.kind() != .number || b.kind() != .number {
-					// TODO: fix this
+					// TODO: figure out if we should allow different types?
 					v.runtime_error('(${@FILE_LINE}) operands must both be numbers')
 					return .runtime_error
+					// v.stack_push(Value(false))
+				} else {
+					v.stack_push(a.lt(b))
 				}
-				v.stack_push(a.lt(b))
 			}
 			.gt {
 				b := v.stack_pop()
 				a := v.stack_pop()
 				if a.kind() != .number || b.kind() != .number {
-					// TODO: fix this
+					// TODO: figure out if we should allow different types?
 					v.runtime_error('(${@FILE_LINE}) operands must both be numbers')
 					return .runtime_error
+					// v.stack_push(Value(false))
+				} else {
+					v.stack_push(a.gt(b))
 				}
-				v.stack_push(a.gt(b))
 			}
 			.pop {
 				v.stack_pop()
@@ -674,7 +678,7 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			return offset + 1 + 4
 		}
 		.nil, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate, .true,
-		.false, .println, .pop {
+		.false, .print, .pop {
 			// simpleInstruction
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 			// return offset + 1
