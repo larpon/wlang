@@ -20,19 +20,37 @@ fn compile_code(code string) !(VM, Fn, Config) {
 	return v, f, c
 }
 
-fn expect_last_pop_value(car map[string]Value) ! {
-	for k, v in car {
-		mut av, af, ac := compile_code(k)!
+fn expect_failed_assert(car []string) ! {
+	for code in car {
+		mut av, af, ac := compile_code(code)!
 		// dump(k)
-		// av.disassemble('${k}', af.chunk)
+		// av.disassemble('${code}', af.chunk)
 		// dump(af.chunk.code)
-		av.call_and_run(af, ac)!
-		// dump(av.stack_ip)
-		if av.stack[av.stack_ip] != v {
-			av.disassemble('${k}', af.chunk)
-			dump(af.chunk.code)
+		av.call_and_run(af, ac) or {
+			assert err.msg().contains('assert failed')
+			assert av.stack_last_popped() == Value(false)
+			continue
 		}
-		assert av.stack_last_popped() == v, ' for "${k}"'
+		// dump(av.stack_ip)
+		av.disassemble('${code}', af.chunk)
+		dump(af.chunk.code)
+		assert false, 'unexpected pass of `${code}`'
+	}
+}
+
+fn expect_pass_assert(car []string) ! {
+	for code in car {
+		mut av, af, ac := compile_code(code)!
+		// dump(k)
+		// av.disassemble('${code}', af.chunk)
+		// dump(af.chunk.code)
+		av.call_and_run(af, ac) or {
+			// dump(av.stack_ip)
+			av.disassemble('${code}', af.chunk)
+			dump(af.chunk.code)
+			return err
+		}
+		assert av.stack_last_popped() == Value(true)
 	}
 }
 
@@ -42,10 +60,28 @@ fn test_vm_state_expressions() {
 }
 
 fn test_results() {
-	// code_and_result_last_pop := {
-	// 	'assert "monkey" == ""':                 Value(false)
-	// }
-	// expect_last_pop_value(code_and_result_last_pop)!
+	code_and_result_assert_fail := [
+		'assert 6 != 6',
+		'assert 4 > 5',
+		'assert false',
+		'assert 10 <= 9',
+		'assert 100 >= 999',
+		'assert "monkey" == ""',
+		'assert "" != ""',
+	]
+	expect_failed_assert(code_and_result_assert_fail)!
+
+	code_and_result_assert_pass := [
+		'assert true',
+		'assert 5 != 6',
+		'assert 5 == 5',
+		'assert 4 < 5',
+		'assert 10 > 5',
+		'assert 10 >= 9',
+		'assert 100 <= 999',
+		'assert "" == ""',
+	]
+	expect_pass_assert(code_and_result_assert_pass)!
 }
 
 fn vm_compile_t_1() ! {
