@@ -32,6 +32,10 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			value := expr.value.f64()
 			c.emit_constant(value, pos: expr.pos)
 		}
+		ast.StringExpr {
+			value := expr.value
+			c.emit_constant(value, pos: expr.pos)
+		}
 		ast.BoolLitExpr {
 			value := expr.value
 			if value == true {
@@ -58,7 +62,17 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			// emit operations for the ident / accessor
 			c.expr(expr.left)
 
-			// TODO: check that c.i_last_op is a valid access also (for undefined variables)
+			// TODO: these lookups and checks for const / declared is very slow, they should be done in a
+			// checker step beforehand somehow or alternatively by using a ".get_global_const" (so we know it is a const)
+			// - also track declarations?!
+
+			// Check that c.i_last_op is a valid access also (for undefined/first variables)
+			if c.i_last_op > c.fun.chunk.code.len - 1 {
+				c.error('can not assign to undeclared variable. Use `:=` (mutable) or `::` (const) to declare a variable',
+					pos: expr.operator.pos()
+				)
+				return
+			}
 			op_code := unsafe { OpCode(c.fun.chunk.code[c.i_last_op]) }
 			assert op_code == .get_global
 			assert Chunk.instruction_operands(op_code) == 1
@@ -66,8 +80,6 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			// Retrieve the global index sat by the emitted `get_global` OpCode
 			global_index := c.fun.chunk.code[c.i_last_op + 1]
 
-			// TODO: this lookup for const check is very slow, it should be done in a checker step beforehand somehow
-			// or alternatively by using a ".get_global_const" (so we know it is a const) ??
 			for ident, sym in c.symbols {
 				if sym.index == global_index && sym.is_const == true {
 					c.error('can not assign to const value "${ident}". Use `:=` to declare a variable mutable',
@@ -76,6 +88,8 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 					return
 				}
 			}
+			// TODO: END
+
 			// emit operations for the value
 			c.expr(expr.right)
 			//
