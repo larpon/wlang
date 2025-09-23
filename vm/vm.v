@@ -509,7 +509,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				a := v.stack_pop()
 				if a.kind() != .number || b.kind() != .number {
 					// TODO: figure out if we should allow different types?
-					v.runtime_error('(${@FILE_LINE}) operands must both be numbers')
+					v.runtime_error('(${@FILE_LINE}) operands must both be numbers, got "${a.kind()} > ${b.kind()}"')
 					return .runtime_error
 					// v.stack_push(Value(false))
 				} else {
@@ -521,7 +521,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				a := v.stack_pop()
 				if a.kind() != .number || b.kind() != .number {
 					// TODO: figure out if we should allow different types?
-					v.runtime_error('(${@FILE_LINE}) operands must both be numbers')
+					v.runtime_error('(${@FILE_LINE}) operands must both be numbers, got "${a.kind()} < ${b.kind()}"')
 					return .runtime_error
 					// v.stack_push(Value(false))
 				} else {
