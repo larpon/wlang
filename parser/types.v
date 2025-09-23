@@ -2,9 +2,10 @@ module parser
 
 import w
 import ast
+import token
 
-pub fn (mut p Parser) fn_type(bp BindingPower) !ast.FnType {
-	// NUD
+pub fn (mut p Parser) fn_type(bp token.Precedence) !ast.FnType {
+	// Prefix/NUD
 	p.expect(.lpar) or {
 		return error('(${@FILE_LINE}) failed parsing function type: ${err.msg()}')
 	}
@@ -14,7 +15,7 @@ pub fn (mut p Parser) fn_type(bp BindingPower) !ast.FnType {
 			p.match(.ident) // Ignore identifiers
 		}
 
-		type := p.any_type(.default)
+		type := p.any_type(.lowest)
 		parameters << type
 		// TODO: limit amount of arguments!?
 		if p.match(.comma) {
@@ -29,7 +30,7 @@ pub fn (mut p Parser) fn_type(bp BindingPower) !ast.FnType {
 
 	mut return_type := ast.Type(ast.Type.primitive(.void))
 	if p.cur().kind in [.ident, .key_fn] {
-		return_type = p.any_type(.default)
+		return_type = p.any_type(.lowest)
 	}
 
 	return ast.FnType{
@@ -38,7 +39,7 @@ pub fn (mut p Parser) fn_type(bp BindingPower) !ast.FnType {
 	}
 }
 
-pub fn (mut p Parser) any_type(bp BindingPower) ast.Type {
+pub fn (mut p Parser) any_type(bp token.Precedence) ast.Type {
 	// return any_type(mut p, bp)
 
 	pos := p.cur().pos()
@@ -46,7 +47,7 @@ pub fn (mut p Parser) any_type(bp BindingPower) ast.Type {
 	if p.match(.key_fn) {
 		return p.fn_type(bp) or { return p.error_type('(${@FILE_LINE}) ${err.msg()}', pos: pos) }
 	}
-	// NUD
+	// Prefix/NUD
 	primitive_type := p.cur()
 	p.expect(.ident) or {
 		return p.error_type('(${@FILE_LINE}) could not parse primitive type: ${err.msg()}',

@@ -50,14 +50,14 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 	}
 
 	// If nothing found above it must be an expression statement
-	stmt_fn := p.stmt_lu[tok.kind] or {
-		expr := any_expr(mut p, .default)
-		return ast.ExprStmt{
-			pos:  tok.pos()
-			expr: expr
-		}
+	// stmt_fn := p.stmt_lu[tok.kind] or {
+	expr := any_expr(mut p, .lowest)
+	return ast.ExprStmt{
+		pos:  tok.pos()
+		expr: expr
 	}
-	return stmt_fn(mut p)
+	// }
+	// return stmt_fn(mut p)
 }
 
 // block_stmt parses code like `{ ... }`.
@@ -103,7 +103,7 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	}
 	is_const := tok_assign.kind == .colon_colon
 
-	value := p.any_expr(.default)
+	value := p.expr(.lowest)
 
 	// TODO: move to a checker step...
 	if e := value.lookup_ident(ident.lexeme) {
@@ -134,7 +134,7 @@ pub fn (mut p Parser) assert_stmt() ast.Stmt {
 			pos: start_pos
 		)
 	}
-	expr := p.any_expr(.default)
+	expr := p.expr(.lowest)
 	return ast.AssertStmt{
 		pos:  start_pos
 		expr: expr
@@ -155,10 +155,10 @@ pub fn (mut p Parser) print_stmt() ast.Stmt {
 			pos: start_pos
 		)
 	}
-	expr := p.grouping()
+	expr := p.grouping() as ast.GroupExpr
 	return ast.PrintStmt{
 		pos:  start_pos
-		expr: expr
+		expr: expr.expr
 	}
 }
 
@@ -170,7 +170,7 @@ pub fn (mut p Parser) if_stmt() ast.Stmt {
 			pos: start_pos
 		)
 	}
-	condition := p.any_expr(.default)
+	condition := p.expr(.lowest)
 
 	body_stmt := p.block_stmt()
 
@@ -188,7 +188,7 @@ pub fn (mut p Parser) if_stmt() ast.Stmt {
 			)
 		}
 
-		elseif_condition := p.any_expr(.default)
+		elseif_condition := p.expr(.lowest)
 		elseif_body := p.block_stmt()
 
 		elseif << ast.ElseIf{
@@ -250,7 +250,7 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 			pos: pos
 		)
 	}
-	cond := p.any_expr(.default)
+	cond := p.expr(.lowest)
 	pos = p.cur().pos()
 	p.expect(.semi_colon) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse for statement *condition* expression ${err.msg()}',
@@ -261,7 +261,7 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 		p.ignore << .semi_colon
 	}
 
-	incr := p.any_expr(.default)
+	incr := p.expr(.lowest)
 	// pos = p.cur().pos()
 
 	body_stmt := p.block_stmt()
@@ -306,7 +306,7 @@ pub fn (mut p Parser) return_stmt() ast.Stmt {
 	}
 	mut expr := ?ast.Expr(none)
 	if p.cur().kind != .rcbr {
-		expr = p.any_expr(.default)
+		expr = p.expr(.lowest)
 	}
 
 	return ast.ReturnStmt{
@@ -408,7 +408,7 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 			)
 		}
 
-		type := p.any_type(.default)
+		type := p.any_type(.lowest)
 		parameter := ast.FnParameter{
 			pos:   param_ident.pos()
 			ident: param_ident.lexeme
@@ -432,7 +432,7 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 	return_pos := p.cur().pos()
 	mut return_type := ast.Type(ast.Type.primitive(.void))
 	if p.cur().kind in [.ident, .key_fn] {
-		return_type = p.any_type(.default)
+		return_type = p.any_type(.lowest)
 	}
 	// NOTE: for now there's always a function body
 	mut wrapped_body := ?ast.Stmt(none)
@@ -555,7 +555,7 @@ pub fn (mut p Parser) struct_decl_field() !ast.StructField {
 	mut cur := p.cur()
 	start_pos := cur.pos()
 	p.expect(.ident) or { return error('(${@FILE_LINE}) ${err.msg()}') }
-	type := p.any_type(.default)
+	type := p.any_type(.lowest)
 	return ast.StructField{
 		pos:   start_pos
 		ident: cur.lexeme

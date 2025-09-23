@@ -66,12 +66,15 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 	}
 }
 
-// binary_expr (LED) parses code like `left + <expr>` where `+` is the operator.
-pub fn binary_expr(mut p Parser, left ast.Expr, bp BindingPower) ast.Expr {
+// binary_expr (Infix/LED) parses code like `left + <expr>` where `+` is the operator.
+pub fn binary_expr(mut p Parser, left ast.Expr) ast.Expr {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
 	tok_operator := p.cur()
-	// dump(operator_token)
 	p.next()
-	right := any_expr(mut p, bp)
+	right := p.expr(tok_operator.precedence())
 	return ast.BinaryExpr{
 		pos:      tok_operator.pos()
 		left:     left
@@ -80,30 +83,25 @@ pub fn binary_expr(mut p Parser, left ast.Expr, bp BindingPower) ast.Expr {
 	}
 }
 
-pub fn (mut p Parser) any_expr(bp BindingPower) ast.Expr {
+pub fn (mut p Parser) expr(bp token.Precedence) ast.Expr {
 	return any_expr(mut p, bp)
 }
 
-pub fn any_expr(mut p Parser, bp BindingPower) ast.Expr {
+pub fn any_expr(mut p Parser, bp token.Precedence) ast.Expr {
 	mut tok := p.cur()
-	nud_fn := p.nud_lu[tok.kind] or {
-		return p.error_expr('(${@FILE_LINE}) no (NUD) lookup for Kind.${tok.kind} (${tok.lexeme})',
+
+	prefix_fn := p.prefix_lu[tok.kind] or {
+		return p.error_expr('(${@FILE_LINE}) no (Prefix/NUD) lookup for Kind.${tok.kind} (${tok.lexeme})',
 			pos: tok.pos()
 		)
 	}
 
-	mut left := nud_fn(mut p)
+	mut left := prefix_fn(mut p)
 	tok = p.cur()
-	for int(p.bp_lu[tok.kind]) > int(bp) {
+	for tok.kind != .eof && int(bp) < int(tok.precedence()) {
+		infix_fn := p.infix_lu[tok.kind] or { return left }
+		left = infix_fn(mut p, left)
 		tok = p.cur()
-		led_fn := p.led_lu[tok.kind] or {
-			$if debug {
-				eprintln('${@FILE_LINE}: TODO: warning: no (LED) lookup for Kind.${tok.kind}')
-			}
-			return left
-		}
-
-		left = led_fn(mut p, left, p.bp_lu[tok.kind])
 	}
 
 	return left
@@ -113,7 +111,7 @@ pub fn (mut p Parser) grouping() ast.Expr {
 	return grouping_expr(mut p)
 }
 
-// grouping_expr (NUD) parses code like `(<expr>)`.
+// grouping_expr (Prefix/NUD) parses code like `(<expr>)`.
 pub fn grouping_expr(mut p Parser) ast.Expr {
 	start_pos := p.cur().pos()
 	p.expect(.lpar) or {
@@ -121,7 +119,7 @@ pub fn grouping_expr(mut p Parser) ast.Expr {
 			pos: start_pos
 		)
 	}
-	expr := p.any_expr(.default)
+	expr := p.expr(.lowest)
 	p.expect(.rpar) or {
 		return p.error_expr('(${@FILE_LINE}) could not parse group expression ${err.msg()}',
 			pos: start_pos
@@ -133,7 +131,7 @@ pub fn grouping_expr(mut p Parser) ast.Expr {
 	}
 }
 
-// prefix_expr (NUD) parses code like `-<expr>` where `-` is the prefix.
+// prefix_expr (Prefix/NUD) parses code like `-<expr>` where `-` is the prefix.
 pub fn prefix_expr(mut p Parser) ast.Expr {
 	tok_operator := p.cur()
 	// dump(tok_operator)
@@ -144,7 +142,7 @@ pub fn prefix_expr(mut p Parser) ast.Expr {
 		p.next()
 		return node
 	}
-	right := any_expr(mut p, .default)
+	right := any_expr(mut p, tok_operator.precedence())
 	return ast.PrefixExpr{
 		pos:      tok_operator.pos()
 		operator: tok_operator
@@ -152,8 +150,12 @@ pub fn prefix_expr(mut p Parser) ast.Expr {
 	}
 }
 
-// assignment_expr (LED)
-pub fn assignment_expr(mut p Parser, left ast.Expr, bp BindingPower) ast.Expr {
+// assignment_expr (Infix/LED)
+pub fn assignment_expr(mut p Parser, left ast.Expr) ast.Expr {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
 	tok_operator := p.cur()
 
 	// De-sugar `i++` to `i = i + 1`
@@ -186,7 +188,7 @@ pub fn assignment_expr(mut p Parser, left ast.Expr, bp BindingPower) ast.Expr {
 	}
 	// dump(tok_operator)
 	p.next()
-	right := any_expr(mut p, bp)
+	right := p.expr(tok_operator.precedence())
 	return ast.AssignExpr{
 		pos:      tok_operator.pos()
 		left:     left
@@ -195,7 +197,11 @@ pub fn assignment_expr(mut p Parser, left ast.Expr, bp BindingPower) ast.Expr {
 	}
 }
 
-pub fn call_expr(mut p Parser, left ast.Expr, bp BindingPower) ast.Expr {
+pub fn call_expr(mut p Parser, left ast.Expr) ast.Expr {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
 	// defer { p.next() }
 	tok := p.cur()
 	start_pos := tok.pos()
@@ -220,7 +226,7 @@ pub fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 	mut arguments := []ast.Expr{}
 	if tok.kind != .rpar {
 		for !p.done() {
-			arguments << p.any_expr(.default)
+			arguments << p.expr(.lowest)
 			// TODO: limit amount of arguments!?
 			if p.match(.comma) {
 				continue
@@ -257,7 +263,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 }
 
 // member_expr parses code like `<left>.<ident>`.
-pub fn member_expr(mut p Parser, left ast.Expr, bp BindingPower) ast.Expr {
+pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
 	// defer { p.next() }
 	tok := p.cur()
 	start_pos := tok.pos()

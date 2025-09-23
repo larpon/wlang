@@ -36,18 +36,17 @@ pub struct Parser {
 pub:
 	config Config
 mut:
-	// prev       token.Token
 	index      int = -1
 	tokens     []token.Token
 	user_types map[string]ast.Type
 	ignore     []token.Kind = [.whitespace, .nl, .comment, .semi_colon]
 	// Lookups
-	bp_lu   map[token.Kind]BindingPower
-	nud_lu  map[token.Kind]NudFunc
-	led_lu  map[token.Kind]LedFunc
-	stmt_lu map[token.Kind]StmtFunc
+	// bp_lu   map[token.Kind]BindingPower
+	prefix_lu map[token.Kind]PrefixFn
+	infix_lu  map[token.Kind]InfixFn
+	// stmt_lu map[token.Kind]StmtFunc
 	//
-	type_bp_lu map[token.Kind]BindingPower
+	// type_bp_lu map[token.Kind]BindingPower
 pub mut:
 	errors []w.WError
 }
@@ -65,6 +64,23 @@ pub fn (mut p Parser) done() bool {
 pub fn (mut p Parser) cur() token.Token {
 	p.comment()
 	return p.tokens[p.index] or { token.eof() }
+}
+
+// prev returns the token previously parsed.
+pub fn (mut p Parser) prev() token.Token {
+	unknown := token.unknown()
+	mut i := p.index
+	i--
+	for {
+		p.comment()
+		cur := p.tokens[i] or { unknown }
+		if cur.kind in p.ignore {
+			i--
+			continue
+		}
+		return cur
+	}
+	return unknown
 }
 
 pub fn (mut p Parser) comment() {
