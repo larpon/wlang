@@ -40,6 +40,7 @@ fn test_vm_state_bool_expressions() {
 	vm_compile_t_bool_4()!
 	vm_compile_t_bool_5()!
 	vm_compile_t_bool_6()!
+	vm_compile_t_bool_7()!
 }
 
 fn test_boolean_results() {
@@ -79,7 +80,7 @@ fn test_boolean_results() {
 		'!!false':                                 Value(false)
 		// '!!5':              Value(true)  //TODO:should be a type mismatch error, currently Value = 0
 		'(10 + 50 + -5 - 5 * 2 / 2) < (100 - 35)': Value(true)
-		// '!(if false { 5 })':                       Value(true) // TODO: *sigh*.. the inner if expr correctly leaves a Nil on the stack, force an `else` in such cases
+		// '!(if false { 5 })':                       Value(true) // TODO: the inner if expr correctly leaves a Nil on the stack, force an `else` in such cases?
 	}
 	expect_last_pop_value(code_and_result)!
 }
@@ -197,6 +198,43 @@ fn vm_compile_t_bool_6() ! {
 	av.call_and_run(af, ac)!
 
 	assert av.stack_last_popped() == Value(false)
+	assert av.stack_ip == 1
+	assert av.stack_pop() == Value(af)
+	assert av.stack_ip == 0
+}
+
+fn vm_compile_t_bool_7() ! {
+	mut av, af, ac := compile_code('!(5 - 4 > 3 * 2 != !true)')! // true
+
+	av.disassemble('${@FN} ("${ac.source}")', af.chunk)
+	dump(af.chunk.code)
+
+	assert af.chunk.code.len == 18
+
+	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
+	assert af.chunk.code[2..4] == [u8(OpCode.constant), 1]
+	assert af.chunk.code[4..5] == [u8(OpCode.subtract)]
+	assert af.chunk.code[5..7] == [u8(OpCode.constant), 2]
+	assert af.chunk.code[7..9] == [u8(OpCode.constant), 3]
+	assert af.chunk.code[9..10] == [u8(OpCode.multiply)]
+	assert af.chunk.code[10..11] == [u8(OpCode.gt)]
+	assert af.chunk.code[11..12] == [u8(OpCode.true)]
+	assert af.chunk.code[12..13] == [u8(OpCode.not)]
+	assert af.chunk.code[13..14] == [u8(OpCode.eq)]
+	assert af.chunk.code[14..15] == [u8(OpCode.not)]
+	assert af.chunk.code[15..16] == [u8(OpCode.not)]
+	assert af.chunk.code[16..17] == [u8(OpCode.pop)]
+	assert af.chunk.code[17..18] == [u8(OpCode.return)]
+
+	assert af.chunk.constants.len == 4
+	assert af.chunk.constants[0] == Value(5)
+	assert af.chunk.constants[1] == Value(4)
+	assert af.chunk.constants[2] == Value(3)
+	assert af.chunk.constants[3] == Value(2)
+
+	av.call_and_run(af, ac)!
+
+	assert av.stack_last_popped() == Value(true)
 	assert av.stack_ip == 1
 	assert av.stack_pop() == Value(af)
 	assert av.stack_ip == 0
