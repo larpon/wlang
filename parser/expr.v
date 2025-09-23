@@ -5,6 +5,10 @@ import w.ast
 import w.token
 
 pub fn number_expr(prefix string, tok token.Token) ast.Expr {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prefix: "${prefix}"')
+		defer { eprintln('< ${@FN} prefix: "${prefix}"') }
+	}
 	lit := tok.lexeme
 	// dump(lit)
 	mut node := ast.Expr{}
@@ -23,6 +27,10 @@ pub fn number_expr(prefix string, tok token.Token) ast.Expr {
 }
 
 pub fn primary_expr(mut p Parser) ast.Expr {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
 	defer { p.next() }
 	tok := p.cur()
 	match tok.kind {
@@ -88,6 +96,10 @@ pub fn (mut p Parser) expr(bp token.Precedence) ast.Expr {
 }
 
 pub fn any_expr(mut p Parser, bp token.Precedence) ast.Expr {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
 	mut tok := p.cur()
 
 	prefix_fn := p.prefix_lu[tok.kind] or {
@@ -113,6 +125,10 @@ pub fn (mut p Parser) grouping() ast.Expr {
 
 // grouping_expr (Prefix/NUD) parses code like `(<expr>)`.
 pub fn grouping_expr(mut p Parser) ast.Expr {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
 	start_pos := p.cur().pos()
 	p.expect(.lpar) or {
 		return p.error_expr('(${@FILE_LINE}) could not parse group expression ${err.msg()}',
@@ -133,6 +149,10 @@ pub fn grouping_expr(mut p Parser) ast.Expr {
 
 // prefix_expr (Prefix/NUD) parses code like `-<expr>` where `-` is the prefix.
 pub fn prefix_expr(mut p Parser) ast.Expr {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
 	tok_operator := p.cur()
 	// dump(tok_operator)
 	p.next()
@@ -222,6 +242,10 @@ pub fn call_expr(mut p Parser, left ast.Expr) ast.Expr {
 }
 
 pub fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
 	tok := p.cur()
 	mut arguments := []ast.Expr{}
 	if tok.kind != .rpar {
@@ -250,6 +274,10 @@ pub fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 
 // fn_expr parses code like `fn <ident>(<parameter,>?) <{block stmt}>`.
 pub fn fn_expr(mut p Parser) ast.Expr {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
 	stmt := p.fn_decl_stmt()
 	if stmt is ast.FnDeclStmt {
 		return stmt.to_expr()
@@ -264,6 +292,10 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 
 // member_expr parses code like `<left>.<ident>`.
 pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
 	// defer { p.next() }
 	tok := p.cur()
 	start_pos := tok.pos()
