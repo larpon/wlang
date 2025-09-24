@@ -54,7 +54,7 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 
 	// If nothing found above it must be an expression statement
 	// stmt_fn := p.stmt_lu[tok.kind] or {
-	expr := any_expr(mut p, .lowest)
+	expr := p.expr(.lowest)
 	return ast.ExprStmt{
 		pos:  tok.pos()
 		expr: expr

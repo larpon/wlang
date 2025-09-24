@@ -75,10 +75,6 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 }
 
 pub fn (mut p Parser) expr(bp token.Precedence) ast.Expr {
-	return any_expr(mut p, bp)
-}
-
-pub fn any_expr(mut p Parser, bp token.Precedence) ast.Expr {
 	$if trace_parser ? {
 		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
 		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
