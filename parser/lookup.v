@@ -32,15 +32,7 @@ fn (mut p Parser) register_prefix(kind token.Kind, prefix_fn PrefixFn) {
 	p.prefix_lu[kind] = prefix_fn
 }
 
-// fn (mut p Parser) register_stmt(kind token.Kind, stmt_fn StmtFunc) {
-// 	p.bp_lu[kind] = .default
-// 	p.stmt_lu[kind] = stmt_fn
-// }
-//
 fn (mut p Parser) register_token_lookups() {
-	// Null Denotation (Prefix/NUD/nud) - "nothing on the left side"
-	// Left Denotation (Infix/LED/led) - "something on the left side"
-
 	// Assignment
 	p.register_infix(.assign, assignment_expr)
 	p.register_infix(.plus_plus, assignment_expr)
