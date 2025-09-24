@@ -9,9 +9,6 @@ import token
 // type EmptyExpr = u8
 // type EmptyStmt = u8
 
-//
-// Literal expressions
-//
 pub type Expr = ErrorExpr
 	| BoolLitExpr // true false
 	| FloatLitExpr // 1.1
@@ -178,7 +175,8 @@ pub fn (e Expr) scope_string() string {
 			'(${e.expr.scope_string()})'
 		}
 		FnExpr {
-			'TODO: ${e}'
+			// TODO: implement this
+			'TODO: scope_string for ${e}'
 		}
 	}
 }
