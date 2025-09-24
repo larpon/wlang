@@ -4,7 +4,7 @@ type Nil = u8
 
 const c_nil = Nil(`\0`)
 
-pub type Value = f64 | int | bool | string | Nil | Fn | Struct
+pub type Value = Nil | f64 | int | bool | string | Fn | Struct | []Value
 
 pub struct Fn {
 mut:
@@ -26,12 +26,13 @@ pub struct Struct {
 }
 
 pub enum Kind as u8 {
+	nil
 	number
 	bool
 	string
 	function
 	struct
-	nil
+	array
 }
 
 pub fn (v Value) string() string {
@@ -70,6 +71,9 @@ pub fn (v Value) kind() Kind {
 		}
 		Struct {
 			Kind.struct
+		}
+		[]Value {
+			Kind.array
 		}
 		Nil {
 			Kind.nil
@@ -127,6 +131,9 @@ pub fn (v Value) eq(a Value) Value {
 		Struct {
 			panic('Struct == Struct not implemented')
 		}
+		[]Value {
+			panic('[]Value == Array not implemented')
+		}
 		Fn {
 			panic('Fn == Fn not implemented')
 		}
@@ -172,6 +179,9 @@ pub fn (v Value) lt(a Value) Value {
 		Struct {
 			panic('Struct < Struct not possible')
 		}
+		[]Value {
+			panic('[]Value < Array not possible')
+		}
 		Fn {
 			panic('Fn < Fn not possible')
 		}
@@ -214,6 +224,9 @@ pub fn (v Value) gt(a Value) Value {
 		}
 		Struct {
 			panic('Struct > Struct not possible')
+		}
+		[]Value {
+			panic('[]Value > Array not possible')
 		}
 		Fn {
 			panic('Fn > Fn not possible')

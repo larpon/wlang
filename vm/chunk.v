@@ -32,6 +32,7 @@ pub enum OpCode as u8 {
 	jump_direct
 	jump_relative
 	loop
+	array
 	call
 	code_end
 }
@@ -137,7 +138,7 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 		.true, .false, .print, .pop {
 			0
 		}
-		.constant, .call, .get_local, .set_local, .get_global, .set_global {
+		.constant, .array, .call, .get_local, .set_local, .get_global, .set_global {
 			1
 		}
 		.loop, .code_end, .jump_direct, .jump_relative, .jump_relative_if_false,

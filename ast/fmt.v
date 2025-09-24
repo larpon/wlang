@@ -163,6 +163,18 @@ pub fn (mut f Fmt) expr(expr Expr) string {
 		StringExpr {
 			'${expr.delim}${expr.value}${expr.delim}'
 		}
+		ArrayInitExpr {
+			// TODO: type  Type
+			// init  Expr
+			// cap   Expr
+			// len   Expr
+			mut exprs := ''
+			for e in expr.exprs {
+				exprs += '${f.expr(e)}, '
+			}
+			exprs = exprs.trim_right(', ')
+			'[${exprs}]'
+		}
 		IdentExpr {
 			'${expr.value}'
 		}

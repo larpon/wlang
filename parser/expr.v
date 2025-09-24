@@ -66,6 +66,9 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 				value: false
 			}
 		}
+		.lsbr {
+			return p.array_init_expr()
+		}
 		else {
 			return p.error_expr('(${@FILE_LINE}) no match for primary expression for Kind.${tok.kind} (${tok.lexeme})',
 				pos: tok.pos()
@@ -308,5 +311,95 @@ pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
 	return ast.MemberExpr{
 		ident: ident.lexeme
 		left:  left
+	}
+}
+
+pub fn (mut p Parser) array_init_expr() ast.Expr {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
+
+	mut tok := p.cur()
+	start_pos := tok.pos()
+	p.expect(.lsbr) or {
+		return p.error_expr('(${@FILE_LINE}) could not parse array init expression ${err.msg()}',
+			pos: start_pos
+		)
+	}
+	mut type := ast.Type(ast.ErrorType{
+		value: w.WError{
+			location: w.Location{
+				pos: start_pos
+			}
+			text:     '(${@FILE_LINE}) could not resolve type for array'
+		}
+	})
+	if p.match(.rsbr) {
+		// []<type>{<init>}
+		type = p.any_type(.lowest)
+		if type.w() == .unknown {
+			return p.error_expr('(${@FILE_LINE}) expected a known type for array',
+				pos: p.cur().pos()
+			)
+		}
+		p.expect(.lcbr) or {
+			return p.error_expr('(${@FILE_LINE}) could not parse array initializer expression ${err.msg()}',
+				pos: start_pos.extend(p.cur().pos())
+			)
+		}
+		// TODO: rest
+		p.expect(.rcbr) or {
+			return p.error_expr('(${@FILE_LINE}) could not parse end of array initializer expression ${err.msg()}',
+				pos: start_pos.extend(p.cur().pos())
+			)
+		}
+		return ast.ArrayInitExpr{
+			pos:  start_pos
+			type: type
+			len:  ast.Expr(ast.IntegerLitExpr{
+				pos:   start_pos
+				value: '0'
+			})
+		}
+	}
+
+	tok = p.cur()
+	mut exprs := []ast.Expr{}
+	if tok.kind != .rsbr {
+		for !p.done() {
+			exprs << p.expr(.lowest)
+			// TODO: limit amount of entries!?
+			if p.match(.comma) {
+				continue
+			}
+			break
+		}
+	}
+	p.expect(.rsbr) or {
+		return p.error_expr('(${@FILE_LINE}) could not parse end of array init expression ${err.msg()}',
+			pos: start_pos.extend(p.cur().pos())
+		)
+	}
+
+	if exprs.len > 0 {
+		type = p.type_from_expr(exprs[0])
+	}
+	if type.w() == .unknown {
+		return p.error_expr('(${@FILE_LINE}) could not infer type for array',
+			pos: start_pos
+		)
+	}
+
+	return ast.ArrayInitExpr{
+		pos:   start_pos
+		type:  type
+		exprs: exprs
+		// init  Expr
+		// cap   Expr
+		len: ast.Expr(ast.IntegerLitExpr{
+			pos:   start_pos
+			value: '${exprs.len}'
+		})
 	}
 }

@@ -95,6 +95,13 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			//
 			c.emit_op_byte(.set_global, global_index)
 		}
+		ast.ArrayInitExpr {
+			for e in expr.exprs {
+				c.expr(e)
+			}
+			assert expr.exprs.len <= 255, 'TODO: array length'
+			c.emit_op_byte(.array, u8(expr.exprs.len))
+		}
 		else {
 			panic('Unimplemented expr: ${expr}')
 		}

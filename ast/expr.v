@@ -13,18 +13,19 @@ import token
 // Literal expressions
 //
 pub type Expr = ErrorExpr
-	| BoolLitExpr
-	| FloatLitExpr
-	| IntegerLitExpr
-	| StringExpr
-	| IdentExpr
-	| InfixExpr
-	| PrefixExpr
-	| AssignExpr
-	| CallExpr
-	| MemberExpr
-	| GroupExpr
-	| FnExpr
+	| BoolLitExpr // true false
+	| FloatLitExpr // 1.1
+	| IntegerLitExpr // 1
+	| StringExpr // "hello" 'world'
+	| ArrayInitExpr // [?<<expr>,>]?<type>?{}
+	| IdentExpr // my_var
+	| InfixExpr // <left><operator><right>
+	| PrefixExpr // <operator><right>
+	| AssignExpr // <left> = <right>
+	| CallExpr // <expr>()
+	| MemberExpr // <left>.<ident>
+	| GroupExpr // (<expr>)
+	| FnExpr // fn<?ident>(<args>) <type> ?<{body}>
 
 // | Comment
 
@@ -57,6 +58,18 @@ pub fn (e Expr) contains_ident(ident string) bool {
 		}
 		FnExpr {
 			false // TODO: ??
+		}
+		ArrayInitExpr {
+			mut exprs_has := false
+			for exprr in e.exprs {
+				if exprr.contains_ident(ident) {
+					exprs_has = true
+					break
+				}
+			}
+
+			exprs_has || e.init.contains_ident(ident) || e.cap.contains_ident(ident)
+				|| e.len.contains_ident(ident)
 		}
 		// Comment {
 		// 	false
@@ -102,7 +115,10 @@ pub fn (e Expr) lookup_ident(ident string) ?Expr {
 			e.expr.lookup_ident(ident)
 		}
 		FnExpr {
-			// none
+			// TODO: none
+		}
+		ArrayInitExpr {
+			// TODO: none
 		}
 		// Comment {
 		// 	// none
@@ -123,17 +139,21 @@ pub fn (e Expr) scope_string() string {
 			'${e.value}'
 		}
 		IntegerLitExpr {
-			if e.value.int() > 0 {
-				'${e.value}'
-			} else {
-				'(${e.value})'
-			}
-		}
-		IdentExpr {
 			'${e.value}'
 		}
 		StringExpr {
 			'${e.delim + e.value + e.delim}'
+		}
+		ArrayInitExpr {
+			mut exprs := ''
+			for expr in e.exprs {
+				exprs += '${expr.scope_string()}, '
+			}
+			exprs = exprs.trim_right(', ')
+			'[${exprs}]'
+		}
+		IdentExpr {
+			'${e.value}'
 		}
 		InfixExpr {
 			'(${e.left.scope_string()} ${e.operator.lexeme} ${e.right.scope_string()})'
@@ -158,7 +178,7 @@ pub fn (e Expr) scope_string() string {
 			'(${e.expr.scope_string()})'
 		}
 		FnExpr {
-			'(TODO FnExpr)'
+			'TODO: ${e}'
 		}
 	}
 }
@@ -196,6 +216,25 @@ pub:
 	value string
 }
 
+// [<stuff...>]
+pub struct ArrayInitExpr {
+pub:
+	pos   w.Pos
+	type  Type
+	exprs []Expr
+	init  Expr
+	cap   Expr
+	len   Expr
+}
+
+// pub struct MapInitExpr {
+// pub:
+// 	pos  w.Pos
+// 	type Type
+// 	keys []Expr
+// 	vals []Expr
+// }
+
 pub struct IdentExpr {
 pub:
 	pos   w.Pos
@@ -215,7 +254,7 @@ pub:
 	right    Expr
 }
 
-// -/+<expr>
+// <-/!><expr>
 pub struct PrefixExpr {
 pub:
 	pos      w.Pos
@@ -232,6 +271,7 @@ pub:
 	right    Expr
 }
 
+// fn<ident>?([<captures>])(<params>) ?<type> ?<{<body>}>
 pub struct FnExpr {
 pub:
 	pos      w.Pos
@@ -242,6 +282,7 @@ pub:
 	type     Type
 }
 
+// to_stmt returns the `FnExpr` as a `Stmt(FnDeclStmt)`
 pub fn (e FnExpr) to_stmt() Stmt {
 	return FnDeclStmt{
 		pos:      e.pos
@@ -254,6 +295,7 @@ pub fn (e FnExpr) to_stmt() Stmt {
 	}
 }
 
+// <callee>(<args>)
 pub struct CallExpr {
 pub:
 	pos    w.Pos
@@ -266,10 +308,11 @@ pub:
 pub struct MemberExpr {
 pub:
 	pos   w.Pos
-	ident string
 	left  Expr
+	ident string
 }
 
+// (<expr)
 pub struct GroupExpr {
 pub:
 	pos  w.Pos

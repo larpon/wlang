@@ -563,6 +563,12 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 			// 	slot := frame.read_byte()
 			// 	// frame.slots[slot] = v.stack_peek(0)
 			// }
+			.array {
+				len := int(frame.read_byte())
+				array := v.build_array(v.stack_ip - len, v.stack_ip)
+				v.stack_ip = v.stack_ip - len
+				v.stack_push(array)
+			}
 			else {
 				panic('Unimplemented instruction ${instruction}')
 			}
@@ -579,6 +585,14 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 		}
 	}
 	return .unknown
+}
+
+pub fn (v &VM) build_array(index_from int, index_to int) []Value {
+	mut elements := []Value{len: index_to - index_from}
+	for i := index_from; i < index_to; i++ {
+		elements[i - index_from] = v.stack[i]
+	}
+	return elements
 }
 
 pub fn (v &VM) stack_dump() {
@@ -653,6 +667,10 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			// printf("%-16s %4d\n", name, slot);
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> ${slot}')
 			// return offset + 1 + 1
+		}
+		.array {
+			array_len := chunk.code[offset + 1]
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> [${array_len}]')
 		}
 		.constant, .get_global, .set_global {
 			// constantInstruction
