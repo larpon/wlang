@@ -74,24 +74,6 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 	}
 }
 
-// infix_expr parses code like `<left expr> <operator> <right expr>`. For example: `a + b`.
-// An "infix expression" is also known as a "binary expression"
-pub fn infix_expr(mut p Parser, left ast.Expr) ast.Expr {
-	$if trace_parser ? {
-		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
-	}
-	tok_operator := p.cur()
-	p.next()
-	right := p.expr(tok_operator.precedence())
-	return ast.InfixExpr{
-		pos:      tok_operator.pos()
-		left:     left
-		operator: tok_operator
-		right:    right
-	}
-}
-
 pub fn (mut p Parser) expr(bp token.Precedence) ast.Expr {
 	return any_expr(mut p, bp)
 }
@@ -148,20 +130,33 @@ pub fn grouping_expr(mut p Parser) ast.Expr {
 	}
 }
 
-// prefix_expr (Prefix/NUD) parses code like `-<expr>` where `-` is the prefix.
+// infix_expr parses code like `<left expr> <operator> <right expr>`. For example: `a + b`.
+// An "infix expression" is also known as "binary expression" and LED/Left Denotation/led
+pub fn infix_expr(mut p Parser, left ast.Expr) ast.Expr {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
+	tok_operator := p.cur()
+	p.next()
+	right := p.expr(tok_operator.precedence())
+	return ast.InfixExpr{
+		pos:      tok_operator.pos()
+		left:     left
+		operator: tok_operator
+		right:    right
+	}
+}
+
+// prefix_expr parses code like `-<expr>` where `-` is the prefix.
+// An "prefix expression" is also known as NUD/Null Denotation/nud
 pub fn prefix_expr(mut p Parser) ast.Expr {
 	$if trace_parser ? {
 		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
 		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	tok_operator := p.cur()
-	// dump(tok_operator)
-	tok := p.next()
-	if tok.kind == .number {
-		node := number_expr(tok_operator.lexeme, tok)
-		p.next()
-		return node
-	}
+	p.next()
 	right := p.expr(.prefix)
 	return ast.PrefixExpr{
 		pos:      tok_operator.pos()

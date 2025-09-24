@@ -91,12 +91,15 @@ fn vm_compile_t1() ! {
 
 fn vm_compile_t1_neg() ! {
 	mut av, af, ac := compile_code('-1')!
-	assert af.chunk.code.len == 4
+	// av.disassemble('${@FN}', af.chunk)
+	// dump(af.chunk.code)
+	assert af.chunk.code.len == 5
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
-	assert af.chunk.code[2..3] == [u8(OpCode.pop)]
-	assert af.chunk.code[3..4] == [u8(OpCode.return)]
+	assert af.chunk.code[2..3] == [u8(OpCode.negate)]
+	assert af.chunk.code[3..4] == [u8(OpCode.pop)]
+	assert af.chunk.code[4..5] == [u8(OpCode.return)]
 	assert af.chunk.constants.len == 1
-	assert af.chunk.constants[0] == Value(-1)
+	assert af.chunk.constants[0] == Value(1)
 
 	av.call_and_run(af, ac)!
 
