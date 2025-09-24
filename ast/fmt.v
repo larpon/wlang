@@ -15,6 +15,11 @@ mut:
 	indent_str string = ' '.repeat(2)
 }
 
+pub fn Fmt.format(stmt Stmt) string {
+	mut f := Fmt{}
+	return f.walk(stmt).trim_right('\n')
+}
+
 pub fn (mut f Fmt) format(stmt Stmt) string {
 	return f.walk(stmt).trim_right('\n')
 }
@@ -161,7 +166,11 @@ pub fn (mut f Fmt) expr(expr Expr) string {
 			'${expr.value}'
 		}
 		StringExpr {
-			'${expr.delim}${expr.value}${expr.delim}'
+			mut delim := "'"
+			if expr.value.contains(delim) {
+				delim = '"'
+			}
+			'${delim}${expr.value}${delim}'
 		}
 		ArrayInitExpr {
 			// TODO: type  Type

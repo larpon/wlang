@@ -371,6 +371,10 @@ pub fn (mut p Parser) array_init_expr() ast.Expr {
 			exprs << p.expr(.lowest)
 			// TODO: limit amount of entries!?
 			if p.match(.comma) {
+				if p.check(.rsbr) {
+					// Allow trailing `,`. E.g.: [1 ,2, 3,]
+					break
+				}
 				continue
 			}
 			break

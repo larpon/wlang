@@ -125,6 +125,11 @@ pub fn (p &Parser) peek(n i8) token.Token {
 	return token.eof()
 }
 
+// check returns `true` if the current token matches `expect`, `false` otherwise.
+pub fn (mut p Parser) check(expected token.Kind) bool {
+	return p.cur().kind == expected
+}
+
 // expect advances to the next token if the current token matches `expect`
 // the next token is returned.
 pub fn (mut p Parser) expect(expect token.Kind) !token.Token {

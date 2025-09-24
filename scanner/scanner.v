@@ -305,20 +305,28 @@ pub fn (mut s Scanner) scan() token.Token {
 pub fn (mut s Scanner) scan_string() token.Token {
 	// s.lexeme = ''
 	pos := s.pos()
-	ch_cur := s.cur()
-	mut ch_ascii := ch_cur.ascii_str()
-	if !is_quote(ch_cur) {
+	mut ch := s.cur()
+	mut ch_prev := ch
+	mut ch_ascii := ch.ascii_str()
+	if !is_quote(ch) {
 		s.error('${@FILE_LINE} unexpected start of string "${ch_ascii}"', pos)
 	}
 	s.lexeme += ch_ascii
-	quote_start := ch_cur
+	quote_start := ch
 	for !s.done() {
-		ch := s.next()
+		ch_prev = ch
+		ch = s.next()
 		s.track_newline(ch)
 		ch_ascii = ch.ascii_str()
 		// TODO: add support for .string_interpolation token
 		// See: https://github.com/munificent/craftinginterpreters/blob/master/note/answers/chapter16_scanning.md#1
 		// (Mentions wren-lang)
+
+		// TODO: handle "\'" and '\"' ...
+		// if ch_prev == `\\` && is_quote(ch) {
+		//   ch_ascii = '\\' + ch_ascii
+		// }
+
 		s.lexeme += ch_ascii
 		if ch == quote_start {
 			if ch == `\`` {
