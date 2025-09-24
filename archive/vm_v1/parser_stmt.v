@@ -200,12 +200,12 @@ pub fn (mut c Compiler) for_stmt() {
 	}
 
 	// NOTE: Temporarily turn off ignoring of ";" since to detect `for ;; {`
-	ignored_semi := c.parser.ignore.contains(.semi_colon)
+	ignored_semi := c.parser.ignore.contains(.semicolon)
 	if ignored_semi {
-		c.parser.ignore.delete(c.parser.ignore.index(.semi_colon))
+		c.parser.ignore.delete(c.parser.ignore.index(.semicolon))
 	}
 
-	// Look-ahead and until "{" if semi_colon then go init,cond,incr else while??
+	// Look-ahead and until "{" if semicolon then go init,cond,incr else while??
 	mut is_while_style := true
 	mut peek := c.parser.peek()
 	for peek.kind != .eof {
@@ -213,7 +213,7 @@ pub fn (mut c Compiler) for_stmt() {
 		if peek.kind == .lcbr {
 			break
 		}
-		if peek.kind == .semi_colon {
+		if peek.kind == .semicolon {
 			is_while_style = false
 			break
 		}
@@ -254,7 +254,7 @@ pub fn (mut c Compiler) for_stmt() {
 
 	// eprintln('initializer (${c.parser.cur.kind})')
 	// initializer
-	if c.parser.match(.semi_colon) {
+	if c.parser.match(.semicolon) {
 		// eprintln('no initializer')
 	} else if c.parser.check(.ident) {
 		// eprintln('var declaration initializer')
@@ -265,7 +265,7 @@ pub fn (mut c Compiler) for_stmt() {
 		c.expr_stmt() // initializer (or while-condition??)
 	}
 
-	c.parser.expect(.semi_colon) or {
+	c.parser.expect(.semicolon) or {
 		c.error_stmt('(${@FILE_LINE}) could not parse for statement (initializer) ${err.msg()}',
 			pos: start_pos
 		)
@@ -284,11 +284,11 @@ pub fn (mut c Compiler) for_stmt() {
 	// eprintln('condition (for exit) (${c.parser.cur.kind})')
 	// for exit / condition
 	mut exit_jump := -1
-	if !c.parser.match(.semi_colon) {
+	if !c.parser.match(.semicolon) {
 		// eprintln('> condition')
 		c.expr()
 		// consume(TOKEN_SEMICOLON, "Expect ';' after loop condition.");
-		c.parser.expect(.semi_colon) or {
+		c.parser.expect(.semicolon) or {
 			c.error_stmt('(${@FILE_LINE}) could not parse for statement (condition) ${err.msg()}',
 				pos: start_pos
 			)
@@ -348,7 +348,7 @@ pub fn (mut c Compiler) for_stmt() {
 	// TODO: move to defer...
 	// NOTE: Restore ignoring of ";" if it was ignored before `for ;; {`
 	if ignored_semi {
-		c.parser.ignore << .semi_colon
+		c.parser.ignore << .semicolon
 	}
 }
 
@@ -400,13 +400,13 @@ pub fn (mut c Compiler) return_stmt() {
 		c.error_stmt('can not return from top-level code')
 	}
 
-	// ignored_semi := c.parser.ignore.contains(.semi_colon)
+	// ignored_semi := c.parser.ignore.contains(.semicolon)
 	// if ignored_semi {
-	// 	c.parser.ignore.delete(c.parser.ignore.index(.semi_colon))
+	// 	c.parser.ignore.delete(c.parser.ignore.index(.semicolon))
 	// }
 	// peek := c.parser.peek()
 	// if ignored_semi {
-	// 	c.parser.ignore << .semi_colon
+	// 	c.parser.ignore << .semicolon
 	// }
 
 	// if (match(TOKEN_SEMICOLON)) {

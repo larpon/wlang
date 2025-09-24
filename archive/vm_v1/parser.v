@@ -15,7 +15,7 @@ mut:
 	// buffer []u8
 	cur    token.Token
 	prev   token.Token
-	ignore []token.Kind = [.whitespace, .nl, .comment, .semi_colon]
+	ignore []token.Kind = [.whitespace, .nl, .comment, .semicolon]
 
 	queue []token.Token // TODO: should be optimized, only used for peeking
 pub mut:

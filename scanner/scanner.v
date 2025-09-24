@@ -160,7 +160,7 @@ pub fn (mut s Scanner) scan() token.Token {
 				return token.make(.rsbr, ch_ascii, pos)
 			}
 			`;` {
-				return token.make(.semi_colon, ch_ascii, pos)
+				return token.make(.semicolon, ch_ascii, pos)
 			}
 			`,` {
 				return token.make(.comma, ch_ascii, pos)

@@ -6,9 +6,9 @@ import w.util
 import w.token
 
 pub fn make(config Config) Parser {
-	mut ignore := [token.Kind.whitespace, .nl, .comment, .semi_colon]
+	mut ignore := [token.Kind.whitespace, .nl, .comment]
 	if config.mode == .fmt {
-		ignore = [.whitespace, .nl, .semi_colon]
+		ignore = [.whitespace, .nl]
 	}
 	p := Parser{
 		config: config
@@ -39,7 +39,7 @@ mut:
 	index      int = -1
 	tokens     []token.Token
 	user_types map[string]ast.Type
-	ignore     []token.Kind = [.whitespace, .nl, .comment, .semi_colon]
+	ignore     []token.Kind = [.whitespace, .nl, .comment]
 	// Lookups
 	// bp_lu   map[token.Kind]BindingPower
 	prefix_lu map[token.Kind]PrefixFn

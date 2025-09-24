@@ -24,6 +24,9 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 		.lcbr {
 			return p.block_stmt()
 		}
+		.semicolon {
+			return p.semicolon_stmt()
+		}
 		.key_if {
 			return p.if_stmt()
 		}
@@ -238,27 +241,27 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 		}
 	}
 
-	ignored_semi := p.ignore.contains(.semi_colon)
+	ignored_semi := p.ignore.contains(.semicolon)
 	if ignored_semi {
-		p.ignore.delete(p.ignore.index(.semi_colon))
+		p.ignore.delete(p.ignore.index(.semicolon))
 	}
 
 	init := p.stmt()
 	pos = p.cur().pos()
-	p.expect(.semi_colon) or {
+	p.expect(.semicolon) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse for statement *initializer* expression ${err.msg()}',
 			pos: pos
 		)
 	}
 	cond := p.expr(.lowest)
 	pos = p.cur().pos()
-	p.expect(.semi_colon) or {
+	p.expect(.semicolon) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse for statement *condition* expression ${err.msg()}',
 			pos: pos
 		)
 	}
 	if ignored_semi {
-		p.ignore << .semi_colon
+		p.ignore << .semicolon
 	}
 
 	incr := p.expr(.lowest)
