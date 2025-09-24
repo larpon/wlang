@@ -156,14 +156,13 @@ pub fn prefix_expr(mut p Parser) ast.Expr {
 	}
 	tok_operator := p.cur()
 	// dump(tok_operator)
-	p.next()
-	tok := p.cur()
+	tok := p.next()
 	if tok.kind == .number {
 		node := number_expr(tok_operator.lexeme, tok)
 		p.next()
 		return node
 	}
-	right := any_expr(mut p, tok_operator.precedence())
+	right := p.expr(.prefix)
 	return ast.PrefixExpr{
 		pos:      tok_operator.pos()
 		operator: tok_operator
