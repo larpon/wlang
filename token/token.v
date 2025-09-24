@@ -216,89 +216,80 @@ fn init() {
 // Representation of highest and lowest precedence
 pub enum Precedence {
 	lowest
-	cond // OR or AND
 	// in_as
-	assign  // =
-	eq      // == or !=
+	assign  // = += -= *= /=
+	cond    // || &&
+	eq      // == !=
+	ltgt    // > < >= <=
 	sum     // + - | ^
 	product // * / << >> >>> &
-	prefix  // -X or !X
-	postfix // ++ or --
+	prefix  // -X !X
+	postfix // ++ --
 	call    // func(X) or foo.method(X)
 	index   // array[index], map[key]
 	highest
 }
 
-pub fn build_precedences() []Precedence {
-	mut p := []Precedence{len: int(Kind._end_), init: Precedence.lowest}
-	p[Kind.lsbr] = .index
-	// p[Kind.nilsbr] = .index
-	p[Kind.dot] = .call
-	p[Kind.lpar] = .call
-	// `++` | `--` | `?`
-	p[Kind.plus_plus] = .postfix
-	p[Kind.dash_dash] = .postfix
-	// p[Kind.question] = .postfix
-	// `*` |  `/` | `%` | `<<` | `>>` | `>>>` | `&`
-	p[Kind.star] = .product
-	p[Kind.slash] = .product
-	p[Kind.mod] = .product
-	p[Kind.left_shift] = .product
-	p[Kind.right_shift] = .product
-	p[Kind.unsigned_right_shift] = .product
-	p[Kind.amp] = .product
-	// p[Kind.arrow] = .product
-	// `+` |  `-` |  `|` | `^`
-	p[Kind.plus] = .sum
-	p[Kind.dash] = .sum
-	p[Kind.pipe] = .sum
-	// p[Kind.xor] = .sum
-	// `==` | `!=` | `<` | `<=` | `>` | `>=` | `like`
-	p[Kind.eq] = .eq
-	p[Kind.ne] = .eq
-	p[Kind.lt] = .eq
-	p[Kind.le] = .eq
-	p[Kind.gt] = .eq
-	p[Kind.ge] = .eq
-	// p[Kind.key_like] = .eq
-	// p[Kind.key_ilike] = .eq
-	// `=` | `+=` | ...
-	p[Kind.assign] = .assign
-	p[Kind.plus_assign] = .assign
-	p[Kind.dash_assign] = .assign
-	p[Kind.star_assign] = .assign
-	p[Kind.slash_assign] = .assign
-	// p[Kind.mod_assign] = .assign
-	p[Kind.or_assign] = .assign
-	p[Kind.and_assign] = .assign
-	// <<= | *= | ...
-	p[Kind.left_shift_assign] = .assign
-	p[Kind.right_shift_assign] = .assign
-	p[Kind.unsigned_right_shift_assign] = .assign
-	// p[Kind.mult_assign] = .assign
-	// p[Kind.xor_assign] = .assign
-	p[Kind.boolean_or_assign] = .assign
-	p[Kind.boolean_and_assign] = .assign
-	// p[Kind.key_in] = .in_as
-	// p[Kind.not_in] = .in_as
-	// p[Kind.key_as] = .in_as
-	// p[Kind.key_is] = .in_as
-	// p[Kind.not_is] = .in_as
-	p[Kind.or] = .cond
-	p[Kind.and] = .cond
-	return p
-}
-
-const precedences = build_precedences()
-
-// precedence returns a tokens precedence if defined, otherwise 0
-@[direct_array_access; inline]
+// precedence returns a tokens precedence.
+@[inline]
 pub fn (t Token) precedence() Precedence {
-	return precedences[t.kind]
+	return t.kind.precedence()
 }
 
-// precedence returns the precedence of the given token `kind` if defined, otherwise 0
-@[direct_array_access; inline]
+// precedence returns the precedence of the given token `kind`.
+@[inline]
 pub fn (k Kind) precedence() Precedence {
-	return precedences[k]
+	return match k {
+		.lsbr {
+			.index
+		}
+		// .nilsbr { .index }
+		.dot, .lpar {
+			.call
+		}
+		// `++` | `--` | `?`
+		.plus_plus, .dash_dash {
+			.postfix
+		}
+		// .question { .postfix }
+		// `*` |  `/` | `%` | `<<` | `>>` | `>>>` | `&`
+		.star, .slash, .mod, .left_shift, .right_shift, .unsigned_right_shift, .amp {
+			.product
+		}
+		// .arrow { .product }
+		// `+` |  `-` |  `|` | `^`
+		.plus, .dash, .pipe {
+			.sum
+		}
+		// .xor { .sum }
+		// `==` | `!=` | `<` | `<=` | `>` | `>=` | `like`
+		.eq, .ne {
+			.eq
+		}
+		// .key_like, .key_ilike { .eq }
+		.lt, .le, .gt, .ge {
+			.ltgt
+		}
+		// `=` | `+=` | ...
+		.assign, .plus_assign, .dash_assign, .star_assign, .slash_assign {
+			.assign
+		}
+		// .mod_assign { .assign }
+		.or_assign, .and_assign {
+			.assign
+		}
+		// <<= | *= | ...
+		.left_shift_assign, .right_shift_assign, .unsigned_right_shift_assign, .boolean_or_assign,
+		.boolean_and_assign {
+			.assign
+		}
+		// .mult_assign, .xor_assign { .assign }
+		// .key_in, .not_in, .key_as, .key_is, .not_is { .in_as }
+		.and, .or {
+			.cond
+		}
+		else {
+			.lowest
+		}
+	}
 }
