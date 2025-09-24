@@ -50,24 +50,24 @@ fn (mut p Parser) register_token_lookups() {
 	p.register_infix(.slash_assign, assignment_expr)
 
 	// Logical
-	p.register_infix(.and, binary_expr)
-	p.register_infix(.or, binary_expr)
+	p.register_infix(.and, infix_expr)
+	p.register_infix(.or, infix_expr)
 	// p.register_infix(.dot_dot, .logical, range_expr)
 
 	// Relational
-	p.register_infix(.lt, binary_expr)
-	p.register_infix(.le, binary_expr)
-	p.register_infix(.gt, binary_expr)
-	p.register_infix(.ge, binary_expr)
-	p.register_infix(.eq, binary_expr)
-	p.register_infix(.ne, binary_expr)
+	p.register_infix(.lt, infix_expr)
+	p.register_infix(.le, infix_expr)
+	p.register_infix(.gt, infix_expr)
+	p.register_infix(.ge, infix_expr)
+	p.register_infix(.eq, infix_expr)
+	p.register_infix(.ne, infix_expr)
 
 	// Additive & Multiplicitave
-	p.register_infix(.plus, binary_expr)
-	p.register_infix(.dash, binary_expr)
-	p.register_infix(.slash, binary_expr)
-	p.register_infix(.star, binary_expr)
-	// led(token.PERCENT, multiplicative, parse_binary_expr)
+	p.register_infix(.plus, infix_expr)
+	p.register_infix(.dash, infix_expr)
+	p.register_infix(.slash, infix_expr)
+	p.register_infix(.star, infix_expr)
+	// led(token.PERCENT, multiplicative, parse_infix_expr)
 
 	// Literals & Symbols
 	p.register_prefix(.number, primary_expr)

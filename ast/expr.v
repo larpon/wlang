@@ -18,7 +18,7 @@ pub type Expr = ErrorExpr
 	| IntegerLitExpr
 	| StringExpr
 	| IdentExpr
-	| BinaryExpr
+	| InfixExpr
 	| PrefixExpr
 	| AssignExpr
 	| CallExpr
@@ -37,7 +37,7 @@ pub fn (e Expr) contains_ident(ident string) bool {
 		ErrorExpr, BoolLitExpr, FloatLitExpr, IntegerLitExpr, StringExpr {
 			false
 		}
-		BinaryExpr {
+		InfixExpr {
 			e.left.contains_ident(ident) || e.right.contains_ident(ident)
 		}
 		PrefixExpr {
@@ -73,7 +73,7 @@ pub fn (e Expr) lookup_ident(ident string) ?Expr {
 			}
 		}
 		ErrorExpr, BoolLitExpr, FloatLitExpr, IntegerLitExpr, StringExpr {}
-		BinaryExpr {
+		InfixExpr {
 			if e.left.contains_ident(ident) {
 				return e.left.lookup_ident(ident)
 			}
@@ -155,7 +155,7 @@ pub:
 //
 
 // 10 + 5 * 2
-pub struct BinaryExpr {
+pub struct InfixExpr {
 pub:
 	pos      w.Pos
 	left     Expr

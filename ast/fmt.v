@@ -163,7 +163,7 @@ pub fn (mut f Fmt) expr(expr Expr) string {
 		IdentExpr {
 			'${expr.value}'
 		}
-		BinaryExpr {
+		InfixExpr {
 			'${f.expr(expr.left)} ${expr.operator.lexeme} ${f.expr(expr.right)}'
 		}
 		PrefixExpr {

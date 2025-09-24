@@ -100,7 +100,7 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 				p.user_types[expr.value] or { return ast.Type.primitive(.unknown) } // TODO: faster and better solution!?
 			}
 		}
-		ast.BinaryExpr {
+		ast.InfixExpr {
 			// <left> +/-/>/< <right>
 			mut typ := w.Type.i8
 			if expr.operator.kind in [.and, .or, .not, .boolean_or_assign, .boolean_and_assign,

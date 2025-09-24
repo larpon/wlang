@@ -155,7 +155,7 @@ pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Val {
 				value: var
 			}
 		}
-		ast.BinaryExpr {
+		ast.InfixExpr {
 			// TODO: clean up these places where code is reusable and just copy-pasta
 			if expr.left is ast.MemberExpr {
 				ident_val := ip.evaluate(expr.left)
@@ -305,9 +305,9 @@ pub fn (mut ip Interpreter) execute(stmt ast.Stmt) Val {
 		ast.StructDeclStmt {
 			ip.struct_decl_stmt(stmt)
 		}
-		// else {
-		// 	ip.error_val('TODO XYZ not implemented', pos: stmt.pos)
-		// }
+		else {
+			ip.error_val('not implemented', pos: stmt.pos)
+		}
 	}
 	return VoidVal{}
 }

@@ -74,8 +74,9 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 	}
 }
 
-// binary_expr (Infix/LED) parses code like `left + <expr>` where `+` is the operator.
-pub fn binary_expr(mut p Parser, left ast.Expr) ast.Expr {
+// infix_expr parses code like `<left expr> <operator> <right expr>`. For example: `a + b`.
+// An "infix expression" is also known as a "binary expression"
+pub fn infix_expr(mut p Parser, left ast.Expr) ast.Expr {
 	$if trace_parser ? {
 		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
 		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
@@ -83,7 +84,7 @@ pub fn binary_expr(mut p Parser, left ast.Expr) ast.Expr {
 	tok_operator := p.cur()
 	p.next()
 	right := p.expr(tok_operator.precedence())
-	return ast.BinaryExpr{
+	return ast.InfixExpr{
 		pos:      tok_operator.pos()
 		left:     left
 		operator: tok_operator
@@ -185,7 +186,7 @@ pub fn assignment_expr(mut p Parser, left ast.Expr) ast.Expr {
 			pos:      tok_operator.pos()
 			left:     left
 			operator: token.make(.assign, '=', tok_operator.pos())
-			right:    ast.BinaryExpr{
+			right:    ast.InfixExpr{
 				pos:      tok_operator.pos()
 				left:     left
 				operator: token.make(.plus, '+', tok_operator.pos())
@@ -198,7 +199,7 @@ pub fn assignment_expr(mut p Parser, left ast.Expr) ast.Expr {
 			pos:      tok_operator.pos()
 			left:     left
 			operator: token.make(.assign, '=', tok_operator.pos())
-			right:    ast.BinaryExpr{
+			right:    ast.InfixExpr{
 				pos:      tok_operator.pos()
 				left:     left
 				operator: token.make(.plus, '-', tok_operator.pos())

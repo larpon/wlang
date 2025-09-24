@@ -19,7 +19,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 		ast.GroupExpr {
 			c.expr(expr.expr)
 		}
-		ast.BinaryExpr {
+		ast.InfixExpr {
 			c.expr(expr.left)
 			c.expr(expr.right)
 			c.operator(expr.operator)
