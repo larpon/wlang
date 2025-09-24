@@ -210,9 +210,9 @@ pub fn (mut ip Interpreter) evaluate(expr ast.Expr) Val {
 			)
 			// return ip.call_anon_fn_expr(expr)
 		}
-		// else {
-		// 	ip.error_val('TODO XYZ not implemented', pos: expr.pos)
-		// }
+		else {
+			ip.error_val('TODO ${expr} not implemented', pos: expr.pos)
+		}
 	}
 
 	return ip.error_val('(${@FILE_LINE}) reached end for ${expr}', pos: expr.pos)
@@ -306,7 +306,7 @@ pub fn (mut ip Interpreter) execute(stmt ast.Stmt) Val {
 			ip.struct_decl_stmt(stmt)
 		}
 		else {
-			ip.error_val('not implemented', pos: stmt.pos)
+			ip.error_val('${stmt} not implemented', pos: stmt.pos)
 		}
 	}
 	return VoidVal{}
