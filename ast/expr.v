@@ -111,6 +111,58 @@ pub fn (e Expr) lookup_ident(ident string) ?Expr {
 	return none
 }
 
+pub fn (e Expr) scope_string() string {
+	return match e {
+		ErrorExpr {
+			'(${e.value})'
+		}
+		BoolLitExpr {
+			'${e.value}'
+		}
+		FloatLitExpr {
+			'${e.value}'
+		}
+		IntegerLitExpr {
+			if e.value.int() > 0 {
+				'${e.value}'
+			} else {
+				'(${e.value})'
+			}
+		}
+		IdentExpr {
+			'${e.value}'
+		}
+		StringExpr {
+			'${e.delim + e.value + e.delim}'
+		}
+		InfixExpr {
+			'(${e.left.scope_string()} ${e.operator.lexeme} ${e.right.scope_string()})'
+		}
+		PrefixExpr {
+			'(${e.operator.lexeme}${e.right.scope_string()})'
+		}
+		AssignExpr {
+			'(${e.left.scope_string()} ${e.operator.lexeme} ${e.right.scope_string()})'
+		}
+		CallExpr {
+			mut args := ''
+			for arg in e.args {
+				args += '(${arg.scope_string()})'
+			}
+			'(${e.callee.scope_string()}(${args}))'
+		}
+		MemberExpr {
+			'(${e.left.scope_string()}.${e.ident})'
+		}
+		GroupExpr {
+			'(${e.expr.scope_string()})'
+		}
+		FnExpr {
+			'(TODO FnExpr)'
+		}
+	}
+}
+
 pub struct ErrorExpr {
 pub:
 	pos   w.Pos

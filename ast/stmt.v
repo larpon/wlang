@@ -19,6 +19,77 @@ pub type Stmt = ErrorStmt
 
 // | Comment
 
+pub fn (s Stmt) scope_string() string {
+	return match s {
+		ErrorStmt {
+			'(${s.value})'
+		}
+		AssertStmt {
+			'assert ${s.expr.scope_string()}'
+		}
+		PrintStmt {
+			'println(${s.expr.scope_string()})'
+		}
+		BlockStmt {
+			mut block := ''
+			for stmt in s.body {
+				block += '${stmt.scope_string()}'
+			}
+			'${block}'
+		}
+		ExprStmt {
+			'${s.expr.scope_string()}'
+		}
+		DeclStmt {
+			op := if s.is_const { '::' } else { ':=' }
+			'${s.ident} ${op} ${s.value.scope_string()}'
+		}
+		IfStmt {
+			mut elifs := ''
+			for elif in s.elseif {
+				elifs += 'else if (elif.cond.scope_string() { ${elif.body.scope_string()} } '
+			}
+			mut els := ''
+			if el := s.else {
+				els = 'else { ${el.scope_string()} }'
+			}
+			'if (${s.cond.scope_string()}) { ${s.body.scope_string()} } ${elifs}${els}'
+		}
+		ForStmt {
+			// init ?Stmt
+			// cond ?Expr
+			// incr ?Expr
+			// body Stmt
+			'TODO ForStmt'
+		}
+		BreakStmt {
+			'break'
+		}
+		ContinueStmt {
+			'continue'
+		}
+		ReturnStmt {
+			// expr ?Expr
+			'return TODO'
+		}
+		FnDeclStmt {
+			// ident    string
+			// receiver ?Receiver
+			// captures []string
+			// params   []FnParameter
+			// body     ?Stmt
+			// type     Type
+			'TODO FnDeclStmt'
+		}
+		StructDeclStmt {
+			'TODO StructDeclStmt'
+		}
+		SemicolonStmt {
+			''
+		}
+	}
+}
+
 pub struct ErrorStmt {
 pub mut:
 	pos   w.Pos
