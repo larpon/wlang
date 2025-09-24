@@ -565,3 +565,11 @@ pub fn (mut p Parser) struct_decl_field() !ast.StructField {
 		type:  type
 	}
 }
+
+pub fn (mut p Parser) semicolon_stmt() ast.Stmt {
+	pos := p.cur().pos()
+	p.expect(.semicolon) or { return p.error_stmt('(${@FILE_LINE}) ${err.msg()}', pos: pos) }
+	return ast.SemicolonStmt{
+		pos: pos
+	}
+}

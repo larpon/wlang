@@ -139,6 +139,9 @@ pub fn (mut f Fmt) walk(stmt Stmt) string {
 		ErrorStmt {
 			s += '${indents} // Error: ${stmt.value.text.replace('\n', ' ')}\n'
 		}
+		SemicolonStmt {
+			s += ';'
+		}
 		// Comment {
 		// 	s += '${stmt.tok.lexeme}\n'
 		// }

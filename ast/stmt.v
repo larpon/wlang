@@ -15,6 +15,7 @@ pub type Stmt = ErrorStmt
 	| ReturnStmt
 	| FnDeclStmt
 	| StructDeclStmt
+	| SemicolonStmt
 
 // | Comment
 
@@ -165,4 +166,9 @@ pub mut:
 	pos   w.Pos
 	name  string
 	ident string
+}
+
+pub struct SemicolonStmt {
+pub mut:
+	pos w.Pos
 }

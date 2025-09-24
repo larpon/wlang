@@ -28,6 +28,7 @@ pub fn (mut c Compiler) stmt(stmt ast.Stmt) {
 		ast.PrintStmt {
 			c.print_stmt(stmt)
 		}
+		ast.SemicolonStmt {}
 		else {
 			panic('Unimplemented stmt: ${stmt}')
 		}
