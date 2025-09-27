@@ -15,7 +15,6 @@ pub struct Config {
 pub:
 	file   string
 	source string
-	dump   bool
 }
 
 @[noinit]
