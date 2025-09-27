@@ -51,6 +51,14 @@ fn main() {
 	f2 := f32(3.14)
 	f3 := 123e-2 // 1.23
 	f4 := 456e+2 // 45600
+
+  strt0 :: 'W00t wOOt'
+  strs1 :: '\''
+  strs2 :: '\'\''
+  strd1 :: "\""
+  strd2 :: "\"\""
+  rune1 := `\``
+  rune2 :: `A`
 }
 
 fn run_file(path string) ! {

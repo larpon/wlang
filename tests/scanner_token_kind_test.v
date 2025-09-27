@@ -16,7 +16,7 @@ fn expect_token_kind(tests map[string][]token.Kind, ignore []token.Kind) ! {
 			return error(errors.trim('\n'))
 		}
 
-		test_tokens := v
+		test_token_kinds := v
 		mut filtered_tokens := []token.Token{}
 		for token in tokens {
 			$if debug_dump ? {
@@ -28,17 +28,22 @@ fn expect_token_kind(tests map[string][]token.Kind, ignore []token.Kind) ! {
 			}
 		}
 
-		assert test_tokens.len > 0
-		if test_tokens.len != filtered_tokens.len {
+		assert test_token_kinds.len > 0
+		is_same_size := test_token_kinds.len == filtered_tokens.len
+		if !is_same_size {
 			for i, token in filtered_tokens {
-				if test_tokens[i] != token.kind {
-					eprintln('input `${test_tokens[i]}` does not match `${token.kind}` at index ${i}')
+				test_kind := test_token_kinds[i] or {
+					return error('equivalent input token could not be found for `${token.kind}` (${token.lexeme}) at index ${i}.
+details: `tests` kinds: ${test_token_kinds}. Expected token kinds: ${filtered_tokens.map(it.kind)}.\ncode: ${code}')
+				}
+				if test_kind != token.kind {
+					eprintln('input `${test_kind}` does not match `${token.kind}` at index ${i}')
 				}
 			}
 		}
-		assert test_tokens.len == filtered_tokens.len
+		assert is_same_size, 'tests and filtered tokens are not the same size'
 		for i, token in filtered_tokens {
-			assert test_tokens[i] == token.kind, 'for `${code}`'
+			assert test_token_kinds[i] == token.kind, 'for `${code}`'
 		}
 	}
 }
@@ -60,6 +65,8 @@ fn test_token_kind_without_whitespace() {
 		'=+(){},;':    [token.Kind.assign, .plus, .lpar, .rpar, .lcbr, .rcbr, .comma, .semicolon]
 		'aa;bb + cc':  [token.Kind.ident, .semicolon, .ident, .plus, .ident]
 		'(1 + 2) < 4': [token.Kind.lpar, .number, .plus, .number, .rpar, .lt, .number]
+		r'`\``':       [token.Kind.rune]
+		r'`\```\``':   [token.Kind.rune, .rune]
 	}
 	expect_token_kind(code_and_expected, [token.Kind.whitespace, .eof])!
 }

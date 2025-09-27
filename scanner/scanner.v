@@ -306,15 +306,17 @@ pub fn (mut s Scanner) scan_string() token.Token {
 	// s.lexeme = ''
 	pos := s.pos()
 	mut ch := s.cur()
-	mut ch_prev := ch
+	// mut ch_prev := ch
+	is_rune := is_rune_quote(ch)
 	mut ch_ascii := ch.ascii_str()
 	if !is_quote(ch) {
-		s.error('${@FILE_LINE} unexpected start of string "${ch_ascii}"', pos)
+		s.error('${@FILE_LINE} unexpected start of ${if is_rune { 'rune' } else { 'string' }} "${ch_ascii}"',
+			pos)
 	}
 	s.lexeme += ch_ascii
 	quote_start := ch
 	for !s.done() {
-		ch_prev = ch
+		// ch_prev = ch
 		ch = s.next()
 		s.track_newline(ch)
 		ch_ascii = ch.ascii_str()
@@ -322,20 +324,25 @@ pub fn (mut s Scanner) scan_string() token.Token {
 		// See: https://github.com/munificent/craftinginterpreters/blob/master/note/answers/chapter16_scanning.md#1
 		// (Mentions wren-lang)
 
-		// TODO: handle "\'" and '\"' ...
-		// if ch_prev == `\\` && is_quote(ch) {
-		//   ch_ascii = '\\' + ch_ascii
-		// }
+		// handle "\'", '\"' and `\``...
+		if ch == `\\` {
+			ch_peek_1 := s.peek(1)
+			if is_quote(ch_peek_1) {
+				s.next()
+				ch_ascii = '\\' + ch_ascii
+			}
+		}
 
 		s.lexeme += ch_ascii
 		if ch == quote_start {
-			if ch == `\`` {
+			if is_rune_quote(ch) {
 				return token.make(.rune, s.lexeme, pos)
 			}
 			return token.make(.string, s.lexeme, pos)
 		}
 	}
-	s.error('${@FILE_LINE} unterminated string "${s.lexeme}"', pos)
+	s.error('${@FILE_LINE} unterminated ${if is_rune { 'rune' } else { 'string' }} "${s.lexeme}"',
+		pos)
 	return token.make(.error, '', s.pos())
 }
 
@@ -483,4 +490,12 @@ pub fn is_number(ch u8) bool {
 
 pub fn is_quote(ch u8) bool {
 	return ch in [`'`, `"`, `\``]
+}
+
+pub fn is_string_quote(ch u8) bool {
+	return ch in [`'`, `"`]
+}
+
+pub fn is_rune_quote(ch u8) bool {
+	return ch == `\``
 }
