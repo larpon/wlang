@@ -1,74 +1,26 @@
-import w.scanner
-import w.token
-
-fn expect_token_kind(tests map[string][]token.Kind, ignore []token.Kind) ! {
-	for code, v in tests {
-		source_code := code
-		file_path := '<`${code}`>'
-
-		mut s := scanner.make(source: source_code, file: file_path)
-		tokens := s.scan_all()
-		if s.errors.len > 0 {
-			mut errors := ''
-			for e in s.errors {
-				errors += e.msg() + '\n'
-			}
-			return error(errors.trim('\n'))
-		}
-
-		test_token_kinds := v
-		mut filtered_tokens := []token.Token{}
-		for token in tokens {
-			$if debug_dump ? {
-				dump(token.flat())
-			}
-
-			if token.kind !in ignore {
-				filtered_tokens << token
-			}
-		}
-
-		assert test_token_kinds.len > 0
-		is_same_size := test_token_kinds.len == filtered_tokens.len
-		if !is_same_size {
-			for i, token in filtered_tokens {
-				test_kind := test_token_kinds[i] or {
-					return error('equivalent input token could not be found for `${token.kind}` (${token.lexeme}) at index ${i}.
-details: `tests` kinds: ${test_token_kinds}. Expected token kinds: ${filtered_tokens.map(it.kind)}.\ncode: ${code}')
-				}
-				if test_kind != token.kind {
-					eprintln('input `${test_kind}` does not match `${token.kind}` at index ${i}')
-				}
-			}
-		}
-		assert is_same_size, 'tests and filtered tokens are not the same size'
-		for i, token in filtered_tokens {
-			assert test_token_kinds[i] == token.kind, 'for `${code}`'
-		}
-	}
-}
+import w.asserts
+import w.token { Kind }
 
 fn test_token_kind_with_whitespace() {
 	code_and_expected := {
-		'=+(){},;':    [token.Kind.assign, .plus, .lpar, .rpar, .lcbr, .rcbr, .comma, .semicolon,
+		'=+(){},;':    [Kind.assign, .plus, .lpar, .rpar, .lcbr, .rcbr, .comma, .semicolon, .eof]
+		'aa;bb + cc':  [Kind.ident, .semicolon, .ident, .whitespace, .plus, .whitespace, .ident,
 			.eof]
-		'aa;bb + cc':  [token.Kind.ident, .semicolon, .ident, .whitespace, .plus, .whitespace,
-			.ident, .eof]
-		'(1 + 2) < 4': [token.Kind.lpar, .number, .whitespace, .plus, .whitespace, .number, .rpar,
+		'(1 + 2) < 4': [Kind.lpar, .number, .whitespace, .plus, .whitespace, .number, .rpar,
 			.whitespace, .lt, .whitespace, .number, .eof]
 	}
-	expect_token_kind(code_and_expected, [])!
+	asserts.expect_token_kind(code_and_expected, [])!
 }
 
 fn test_token_kind_without_whitespace() {
 	code_and_expected := {
-		'=+(){},;':    [token.Kind.assign, .plus, .lpar, .rpar, .lcbr, .rcbr, .comma, .semicolon]
-		'aa;bb + cc':  [token.Kind.ident, .semicolon, .ident, .plus, .ident]
-		'(1 + 2) < 4': [token.Kind.lpar, .number, .plus, .number, .rpar, .lt, .number]
-		r'`\``':       [token.Kind.rune]
-		r'`\```\``':   [token.Kind.rune, .rune]
+		'=+(){},;':    [Kind.assign, .plus, .lpar, .rpar, .lcbr, .rcbr, .comma, .semicolon]
+		'aa;bb + cc':  [Kind.ident, .semicolon, .ident, .plus, .ident]
+		'(1 + 2) < 4': [Kind.lpar, .number, .plus, .number, .rpar, .lt, .number]
+		r'`\``':       [Kind.rune]
+		r'`\```\``':   [Kind.rune, .rune]
 	}
-	expect_token_kind(code_and_expected, [token.Kind.whitespace, .eof])!
+	asserts.expect_token_kind(code_and_expected, [Kind.whitespace, .eof])!
 }
 
 fn test_token_kind_with_code() {
@@ -98,7 +50,7 @@ if 5 < 10 {
 \'foo bar\'
 [1, 2]
 {"foo": "bar"}': [
-			token.Kind.ident, // five
+			Kind.ident, // five
 			.decl_assign, // :=
 			.number, // 5
 			.ident, // ten
@@ -183,8 +135,8 @@ if 5 < 10 {
 			.rcbr, // }
 		]
 	}
-	expect_token_kind(code_and_expected, [
-		token.Kind.whitespace,
+	asserts.expect_token_kind(code_and_expected, [
+		Kind.whitespace,
 		.nl,
 		.eof,
 	])!
