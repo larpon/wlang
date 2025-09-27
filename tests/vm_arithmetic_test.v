@@ -18,6 +18,7 @@ fn test_arithmetic_results() {
 		'1 * 2':                           Value(2)
 		'4 / 2':                           Value(2)
 		'50 / 2 * 2 + 10 - 5':             Value(55)
+		'2 + 50 / 2 - 10 - 5':             Value(12)
 		'5 + 5 + 5 + 5 - 10':              Value(10)
 		'2 * 2 * 2 * 2 * 2':               Value(32)
 		'5 * 2 + 10':                      Value(20)
