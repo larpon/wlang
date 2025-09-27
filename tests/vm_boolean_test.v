@@ -51,6 +51,9 @@ fn test_boolean_results() {
 		// '!(if false { 5 })':                       Value(true) // TODO: the inner if expr correctly leaves a Nil on the stack, force an `else` in such cases?
 		// '[1, 2, 3] == [1, 2, 3]':                  Value(true) // TODO generates no .eq operator...
 		'a1 :: [1, 2, 3]; a2 :: [1, 2, 3]; a1 == a2': Value(true)
+		'a1 :: [3, 2, 1]; a2 :: [1, 2, 3]; a1 != a2': Value(true)
+		'a1 :: [1, 2, 3]; a2 :: [1, 2, 3]; a1 != a2': Value(false)
+		'a1 :: [3, 2, 1]; a2 :: [1, 2, 3]; a1 == a2': Value(false)
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }
