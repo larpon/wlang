@@ -132,7 +132,23 @@ pub fn (v Value) eq(a Value) Value {
 			panic('Struct == Struct not implemented')
 		}
 		[]Value {
-			panic('[]Value == Array not implemented')
+			if a is []Value {
+				if v.len != a.len {
+					return false
+				}
+				for i, val in v {
+					res_val := val.eq(a[i] or { return false })
+					if res_val !is bool {
+						return false
+					}
+					res := res_val as bool
+					if !res {
+						return false
+					}
+				}
+				return true
+			}
+			return false
 		}
 		Fn {
 			panic('Fn == Fn not implemented')
