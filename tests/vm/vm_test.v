@@ -1,8 +1,6 @@
 import w.vm
 import os
 
-const debug_dump = false // true
-
 const c_tests_root_path = os.join_path(os.real_path(@DIR))
 
 fn run(file string) ! {
@@ -10,7 +8,7 @@ fn run(file string) ! {
 	source_code := os.read_file(file)!
 	file_path := file //'<memory>'
 	mut v := vm.make()
-	r := v.interpret(source: source_code, file: file_path, dump: debug_dump) or {
+	r := v.interpret(source: source_code, file: file_path) or {
 		return error('VM interpreter failed: ${err.msg()}')
 	}
 	if v.errors.len > 0 {
@@ -21,7 +19,7 @@ fn run(file string) ! {
 		}
 		return error(err_txt)
 	}
-	if debug_dump {
+	$if debug_dump_tests ? {
 		dump(r)
 	}
 	assert r == .ok

@@ -22,7 +22,7 @@ fn expect_token_kind(tests map[string][]token.Kind, ignore []token.Kind) ! {
 		test_token_kinds := v
 		mut filtered_tokens := []token.Token{}
 		for token in tokens {
-			$if debug_dump ? {
+			$if debug_dump_tests ? {
 				dump(token.flat())
 			}
 
@@ -66,7 +66,7 @@ fn expect_scope_string(tests map[string]string) ! {
 			return error(errors.trim('\n'))
 		}
 
-		$if debug_dump ? {
+		$if debug_dump_tests ? {
 			for token in tokens {
 				dump(token.flat())
 			}
@@ -86,7 +86,7 @@ fn expect_scope_string(tests map[string]string) ! {
 			}
 			return error(errors.trim('\n'))
 		}
-		$if debug_dump ? {
+		$if debug_dump_tests ? {
 			dump(stmt)
 		}
 		assert stmt.scope_string() == v, 'for `${code}`'
