@@ -6,6 +6,9 @@ import w.parser
 import w.vm
 
 pub fn expect_token_kind(tests map[string][]token.Kind, ignore []token.Kind) ! {
+	$if asserts_test_expect_fn_called ? {
+		assert false, '${@FN} was called'
+	}
 	assert tests.len > 0
 	for code, v in tests {
 		source_code := code
@@ -54,6 +57,9 @@ details: `tests` kinds: ${test_token_kinds}. Expected token kinds: ${filtered_to
 }
 
 pub fn expect_scope_string(tests map[string]string) ! {
+	$if asserts_test_expect_fn_called ? {
+		assert false, '${@FN} was called'
+	}
 	assert tests.len > 0
 	for code, v in tests {
 		source_code := code
@@ -132,8 +138,11 @@ fn call_and_run(mut v vm.VM, f vm.Fn, c vm.Config) !vm.Result {
 	return res
 }
 
-pub fn expect_popped_value(car map[string]vm.Value) ! {
-	for k, v in car {
+pub fn expect_popped_value(tests map[string]vm.Value) ! {
+	$if asserts_test_expect_fn_called ? {
+		assert false, '${@FN} was called'
+	}
+	for k, v in tests {
 		mut av, af, ac := compile_code(k)!
 		// dump(k)
 		// av.disassemble('${k}', af.chunk)
@@ -148,8 +157,11 @@ pub fn expect_popped_value(car map[string]vm.Value) ! {
 	}
 }
 
-pub fn expect_last_popped_value(car map[string]vm.Value) ! {
-	for k, v in car {
+pub fn expect_last_popped_value(tests map[string]vm.Value) ! {
+	$if asserts_test_expect_fn_called ? {
+		assert false, '${@FN} was called'
+	}
+	for k, v in tests {
 		mut av, af, ac := compile_code(k)!
 		call_and_run(mut av, af, ac)!
 		// dump(av.stack_ip)
