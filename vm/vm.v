@@ -20,7 +20,7 @@ pub:
 
 @[noinit]
 pub struct VM {
-mut:
+pub mut:
 	globals map[string]Value
 
 	stack    [$d('stack_max', 1024)]Value
@@ -30,7 +30,7 @@ mut:
 	frame_len int
 	// TODO: figure access pattern of this global
 	current Compiler //= unsafe { nil } // TODO: make_compiler vs. new_compiler
-pub mut:
+	// pub mut:
 	errors []w.WError
 }
 
@@ -90,7 +90,7 @@ pub fn (mut v VM) shutdown() {
 // 	return v.frames[v.frame_len - 1]
 // }
 
-fn (mut v VM) stack_push(value Value) {
+pub fn (mut v VM) stack_push(value Value) {
 	if v.stack_ip >= c_stack_max {
 		v.error('(${@FILE_LINE}) ${@FN} stack overflow (>= ${c_stack_max}) while pushing "${value}"')
 		return
@@ -99,12 +99,12 @@ fn (mut v VM) stack_push(value Value) {
 	v.stack_ip++
 }
 
-fn (mut v VM) stack_pop() Value {
+pub fn (mut v VM) stack_pop() Value {
 	v.stack_ip--
 	return v.stack[v.stack_ip]
 }
 
-fn (mut v VM) stack_top() Value {
+pub fn (mut v VM) stack_top() Value {
 	if v.stack_ip <= 0 {
 		eprintln('stack is empty returning nil')
 		return c_nil
@@ -112,7 +112,7 @@ fn (mut v VM) stack_top() Value {
 	return v.stack[v.stack_ip - 1]
 }
 
-fn (mut v VM) stack_last_popped() Value {
+pub fn (mut v VM) stack_last_popped() Value {
 	if v.stack_ip < 0 {
 		eprintln('stack is empty returning nil')
 		return c_nil
@@ -120,7 +120,7 @@ fn (mut v VM) stack_last_popped() Value {
 	return v.stack[v.stack_ip]
 }
 
-fn (mut v VM) stack_peek(n u8) Value {
+pub fn (mut v VM) stack_peek(n u8) Value {
 	value := v.stack[v.stack_ip - 1 - n] or {
 		mut err_msg := 'VM failed peeking ${n}. Stack:\n'
 		for i in 0 .. v.stack_ip {
@@ -140,23 +140,6 @@ fn (mut v VM) error(msg string, location w.Location) {
 			// pos:  pos
 		}
 	}
-}
-
-// NOTE: call_and_run is used primarily for testing right now...
-fn (mut v VM) call_and_run(f Fn, c Config) !Result {
-	v.stack_push(f)
-	v.call(f, f.arity)!
-	res := v.run(f, c)
-	if res != .ok {
-		if v.errors.len > 0 {
-			mut errors := ''
-			for e in v.errors {
-				errors += e.msg() + '\n'
-			}
-			return error(errors.trim('\n'))
-		}
-	}
-	return res
 }
 
 pub fn (mut v VM) interpret(config Config) !Result {
@@ -588,7 +571,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 }
 
 pub fn (v &VM) build_array(index_from int, index_to int) []Value {
-	mut elements := []Value{len: index_to - index_from}
+	mut elements := []Value{len: index_to - index_from, init: Value(c_nil)}
 	for i := index_from; i < index_to; i++ {
 		elements[i - index_from] = v.stack[i]
 	}

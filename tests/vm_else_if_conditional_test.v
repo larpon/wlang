@@ -1,40 +1,5 @@
-module vm
-
-fn compile_code(code string) !(VM, Fn, Config) {
-	mut v := make()
-	c := Config{
-		source: code
-	}
-	f := v.compile(c) or { return error('VM.compile failed: ${err.msg()}') }
-	if v.errors.len > 0 {
-		mut err_txt := ''
-		for error in v.errors {
-			err_txt += error.location.path + ': ' + error.text + '\n'
-			// eprintln(error)
-		}
-		return error(err_txt)
-	}
-	$if debug_dump ? {
-		dump(f)
-	}
-	return v, f, c
-}
-
-fn expect_popped_value(car map[string]Value) ! {
-	for k, v in car {
-		mut av, af, ac := compile_code(k)!
-		// dump(k)
-		// av.disassemble('${k}', af.chunk)
-		// dump(af.chunk.code)
-		av.call_and_run(af, ac)!
-		// dump(av.stack_ip)
-		if av.stack[av.stack_ip - 1] != v {
-			av.disassemble('${k}', af.chunk)
-			dump(af.chunk.code)
-		}
-		assert av.stack_pop() == v, ' for "${k}"'
-	}
-}
+import w.vm { OpCode, Value }
+import w.asserts
 
 fn test_vm_state_conditional_expressions() {
 	vm_compile_t_cond_1()!
@@ -51,18 +16,18 @@ fn test_conditional_results() {
 		'if true { 10 } else if true { 20 } else if true { 30 } else if true { 40 } else { 50 }':    Value(10)
 		'if 1 > 2  { 10 } else if 2 > 1 { 20 } else { 30 }':                                         Value(20)
 	}
-	expect_popped_value(code_and_result)!
+	asserts.expect_popped_value(code_and_result)!
 }
 
 fn vm_compile_t_cond_1() ! {
 	// code1 := 'if true { 10 } else { 20 } 3333'
-	// mut a1v, a1f, a1c := compile_code(code1)!
+	// mut a1v, a1f, a1c := asserts.compile_code(code1)!
 	//
 	// a1v.disassemble('${@FN} ==\n== ${code1}', a1f.chunk)
 	// dump(a1f.chunk.code)
 
 	code := 'if true { 10 } else if true { 20 } 3333'
-	mut av, af, ac := compile_code(code)!
+	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
 	// dump(af.chunk.code)
@@ -103,7 +68,7 @@ fn vm_compile_t_cond_1() ! {
 	assert af.chunk.constants[1] == Value(20)
 	assert af.chunk.constants[2] == Value(3333)
 
-	av.call_and_run(af, ac)!
+	asserts.call_and_run(mut av, af, ac)!
 
 	assert av.stack_last_popped() == Value(3333)
 	assert av.stack_pop() == Value(10) // value of statement(s) in first `true` branch
@@ -114,7 +79,7 @@ fn vm_compile_t_cond_1() ! {
 
 fn vm_compile_t_cond_2() ! {
 	// Tests that the second "else if true" branch is not evaluated since the first branch is `true`
-	mut av, af, ac := compile_code('if true { 10 } else if true { 20 } else { 30 } 3333')!
+	mut av, af, ac := asserts.compile_code('if true { 10 } else if true { 20 } else { 30 } 3333')!
 
 	av.disassemble('${@FN}', af.chunk)
 	dump(af.chunk.code)
@@ -155,7 +120,7 @@ fn vm_compile_t_cond_2() ! {
 	assert af.chunk.constants[2] == Value(30)
 	assert af.chunk.constants[3] == Value(3333)
 
-	av.call_and_run(af, ac)!
+	asserts.call_and_run(mut av, af, ac)!
 
 	assert av.stack_last_popped() == Value(3333)
 	assert av.stack_pop() == Value(10) // value of statement(s) in first `true` branch

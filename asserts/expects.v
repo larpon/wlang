@@ -3,8 +3,10 @@ module asserts
 import w.token
 import w.scanner
 import w.parser
+import w.vm
 
-fn expect_token_kind(tests map[string][]token.Kind, ignore []token.Kind) ! {
+pub fn expect_token_kind(tests map[string][]token.Kind, ignore []token.Kind) ! {
+	assert tests.len > 0
 	for code, v in tests {
 		source_code := code
 		file_path := '<`${code}`>'
@@ -51,7 +53,8 @@ details: `tests` kinds: ${test_token_kinds}. Expected token kinds: ${filtered_to
 	}
 }
 
-fn expect_scope_string(tests map[string]string) ! {
+pub fn expect_scope_string(tests map[string]string) ! {
+	assert tests.len > 0
 	for code, v in tests {
 		source_code := code
 		file_path := '<`${code}`>'
@@ -90,5 +93,70 @@ fn expect_scope_string(tests map[string]string) ! {
 			dump(stmt)
 		}
 		assert stmt.scope_string() == v, 'for `${code}`'
+	}
+}
+
+fn compile_code(code string) !(vm.VM, vm.Fn, vm.Config) {
+	mut v := vm.make()
+	c := vm.Config{
+		source: code
+	}
+	f := v.compile(c) or { return error('VM.compile failed: ${err.msg()}') }
+	if v.errors.len > 0 {
+		mut err_txt := ''
+		for error in v.errors {
+			err_txt += error.location.path + ': ' + error.text + '\n'
+			// eprintln(error)
+		}
+		return error(err_txt)
+	}
+	$if debug_dump_tests ? {
+		dump(f)
+	}
+	return v, f, c
+}
+
+fn call_and_run(mut v vm.VM, f vm.Fn, c vm.Config) !vm.Result {
+	v.stack_push(f)
+	v.call(f, f.arity)!
+	res := v.run(f, c)
+	if res != .ok {
+		if v.errors.len > 0 {
+			mut errors := ''
+			for e in v.errors {
+				errors += e.msg() + '\n'
+			}
+			return error(errors.trim('\n'))
+		}
+	}
+	return res
+}
+
+pub fn expect_popped_value(car map[string]vm.Value) ! {
+	for k, v in car {
+		mut av, af, ac := compile_code(k)!
+		// dump(k)
+		// av.disassemble('${k}', af.chunk)
+		// dump(af.chunk.code)
+		call_and_run(mut av, af, ac)!
+		// dump(av.stack_ip)
+		if av.stack[av.stack_ip - 1] != v {
+			av.disassemble('${k}', af.chunk)
+			dump(af.chunk.code)
+		}
+		assert av.stack_pop() == v, ' for "${k}"'
+	}
+}
+
+pub fn expect_last_popped_value(car map[string]vm.Value) ! {
+	for k, v in car {
+		mut av, af, ac := compile_code(k)!
+		call_and_run(mut av, af, ac)!
+		// dump(av.stack_ip)
+		if av.stack[av.stack_ip] != v {
+			av.disassemble('${k}', af.chunk)
+			dump(af.chunk.code)
+		}
+		assert av.stack_last_popped() == v, ' for "${k}"'
 	}
 }

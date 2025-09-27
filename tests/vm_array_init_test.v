@@ -1,44 +1,12 @@
-module vm
+import w.vm { OpCode, Value }
+import w.asserts
 
-fn compile_code(code string) !(VM, Fn, Config) {
-	mut v := make()
-	c := Config{
-		source: code
-	}
-	f := v.compile(c) or { return error('VM.compile failed: ${err.msg()}') }
-	if v.errors.len > 0 {
-		mut err_txt := ''
-		for error in v.errors {
-			err_txt += error.location.path + ': ' + error.text + '\n'
-			// eprintln(error)
-		}
-		return error(err_txt)
-	}
-	$if debug_dump ? {
-		dump(f)
-	}
-	return v, f, c
-}
-
-fn expect_last_pop_value(car map[string]Value) ! {
-	for k, v in car {
-		mut av, af, ac := compile_code(k)!
-		av.call_and_run(af, ac)!
-		// dump(av.stack_ip)
-		if av.stack[av.stack_ip] != v {
-			av.disassemble('${k}', af.chunk)
-			dump(af.chunk.code)
-		}
-		assert av.stack_last_popped() == v, ' for "${k}"'
-	}
-}
-
-fn expect_instructions(code []u8, expected []u8) {
-	for i, b in code {
-		assert b == expected[i]
-	}
-	assert code.len == expected.len
-}
+// fn expect_instructions(code []u8, expected []u8) {
+// 	for i, b in code {
+// 		assert b == expected[i]
+// 	}
+// 	assert code.len == expected.len
+// }
 
 fn test_vm_state_expressions() {
 	vm_t_1()!
@@ -52,12 +20,12 @@ fn test_results() {
 		'[1, 2, 3]':             Value([Value(1), 2, 3])
 		'[1 + 2, 3 * 4, 5 + 6]': Value([Value(3), 12, 11])
 	}
-	expect_last_pop_value(code_and_result)!
+	asserts.expect_last_popped_value(code_and_result)!
 }
 
 fn vm_t_1() ! {
 	code := '[]int{}'
-	mut av, af, ac := compile_code(code)!
+	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
 	// dump(af.chunk.code)
@@ -73,7 +41,7 @@ fn vm_t_1() ! {
 
 	assert af.chunk.constants.len == 0
 
-	av.call_and_run(af, ac)!
+	asserts.call_and_run(mut av, af, ac)!
 
 	assert av.stack_last_popped() == Value([]Value{})
 	assert av.stack_pop() == Value(af)
@@ -82,7 +50,7 @@ fn vm_t_1() ! {
 
 fn vm_t_2() ! {
 	code := '[1, 2, 3]'
-	mut av, af, ac := compile_code(code)!
+	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
 	// dump(af.chunk.code)
@@ -107,7 +75,7 @@ fn vm_t_2() ! {
 	assert af.chunk.constants[1] == Value(2)
 	assert af.chunk.constants[2] == Value(3)
 
-	av.call_and_run(af, ac)!
+	asserts.call_and_run(mut av, af, ac)!
 
 	assert av.stack_last_popped() == Value([Value(1), 2, 3])
 	assert av.stack_pop() == Value(af)
@@ -116,7 +84,7 @@ fn vm_t_2() ! {
 
 fn vm_t_3() ! {
 	code := '[1 + 2, 3 - 4, 5 * 6]'
-	mut av, af, ac := compile_code(code)!
+	mut av, af, ac := asserts.compile_code(code)!
 
 	av.disassemble('${@FN} ==\n== ${code}', af.chunk)
 	dump(af.chunk.code)
@@ -156,7 +124,7 @@ fn vm_t_3() ! {
 	assert af.chunk.constants[4] == Value(5)
 	assert af.chunk.constants[5] == Value(6)
 
-	av.call_and_run(af, ac)!
+	asserts.call_and_run(mut av, af, ac)!
 
 	assert av.stack_last_popped() == Value([Value(3), -1, 30])
 	assert av.stack_pop() == Value(af)

@@ -1,32 +1,13 @@
-module vm
+import w.vm { OpCode, Value }
+import w.asserts
 
-fn compile_code(code string) !(VM, Fn, Config) {
-	mut v := make()
-	c := Config{
-		source: code
-	}
-	f := v.compile(c) or { return error('VM.compile failed: ${err.msg()}') }
-	if v.errors.len > 0 {
-		mut err_txt := ''
-		for error in v.errors {
-			err_txt += error.location.path + ': ' + error.text + '\n'
-			// eprintln(error)
-		}
-		return error(err_txt)
-	}
-	$if debug_dump ? {
-		dump(f)
-	}
-	return v, f, c
-}
-
-fn expect_last_pop_value(car map[string]Value) ! {
+fn expect_last_popped_value(car map[string]Value) ! {
 	for k, v in car {
-		mut av, af, ac := compile_code(k)!
+		mut av, af, ac := asserts.compile_code(k)!
 		// dump(k)
 		// av.disassemble('${k}', af.chunk)
 		// dump(af.chunk.code)
-		av.call_and_run(af, ac)!
+		asserts.call_and_run(mut av, af, ac)!
 		// dump(av.stack_ip)
 		if av.stack[av.stack_ip] != v {
 			av.disassemble('${k}', af.chunk)
@@ -38,11 +19,11 @@ fn expect_last_pop_value(car map[string]Value) ! {
 
 fn expect_popped_value(car map[string]Value) ! {
 	for k, v in car {
-		mut av, af, ac := compile_code(k)!
+		mut av, af, ac := asserts.compile_code(k)!
 		// dump(k)
 		// av.disassemble('${k}', af.chunk)
 		// dump(af.chunk.code)
-		av.call_and_run(af, ac)!
+		asserts.call_and_run(mut av, af, ac)!
 		// dump(av.stack_ip)
 		if av.stack[av.stack_ip - 1] != v {
 			av.disassemble('${k}', af.chunk)
@@ -70,7 +51,7 @@ fn test_results() {
 		// 'x :: 3; y :: 7; y = x; y': <error: can not assign to const value "y". Use `:=` to declare a variable mutable>
 		// 'x = 33; y :: 66; z := x + y; z': <error: can not assign to undeclared variable. Use `:=` (mutable) or `::` (const) to declare a variable>
 	}
-	expect_last_pop_value(code_and_result_last_pop)!
+	asserts.expect_last_popped_value(code_and_result_last_pop)!
 
 	code_and_result_pop := {
 		'x := 5 * 5; if x > 10 { y := x * 2; y }': Value(50)
@@ -80,7 +61,7 @@ fn test_results() {
 
 fn vm_compile_t_1() ! {
 	code := 'one := 1; two := 2'
-	mut av, af, ac := compile_code(code)!
+	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
 	// dump(af.chunk.code)
@@ -104,7 +85,7 @@ fn vm_compile_t_1() ! {
 	assert af.chunk.constants[2] == Value(2)
 	assert af.chunk.constants[3] == Value('two')
 
-	av.call_and_run(af, ac)!
+	asserts.call_and_run(mut av, af, ac)!
 
 	assert av.stack_last_popped() == Value(2)
 	assert av.stack_pop() == Value(af)
@@ -113,7 +94,7 @@ fn vm_compile_t_1() ! {
 
 fn vm_compile_t_2() ! {
 	code := 'one := 1; one'
-	mut av, af, ac := compile_code(code)!
+	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
 	// dump(af.chunk.code)
@@ -135,7 +116,7 @@ fn vm_compile_t_2() ! {
 	assert af.chunk.constants[0] == Value(1)
 	assert af.chunk.constants[1] == Value('one')
 
-	av.call_and_run(af, ac)!
+	asserts.call_and_run(mut av, af, ac)!
 
 	assert av.stack_last_popped() == Value(1)
 	assert av.stack_pop() == Value(af)
@@ -144,7 +125,7 @@ fn vm_compile_t_2() ! {
 
 fn vm_compile_t_3() ! {
 	code := 'one := 1; two := one; two'
-	mut av, af, ac := compile_code(code)!
+	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
 	// dump(af.chunk.code)
@@ -171,7 +152,7 @@ fn vm_compile_t_3() ! {
 	assert af.chunk.constants[1] == Value('one')
 	assert af.chunk.constants[2] == Value('two')
 
-	av.call_and_run(af, ac)!
+	asserts.call_and_run(mut av, af, ac)!
 
 	assert av.stack_last_popped() == Value(1)
 	assert av.stack_pop() == Value(af)
@@ -180,7 +161,7 @@ fn vm_compile_t_3() ! {
 
 fn vm_compile_t_4() ! {
 	code := 'one := 21; two := one; one + two'
-	mut av, af, ac := compile_code(code)!
+	mut av, af, ac := asserts.compile_code(code)!
 
 	av.disassemble('${@FN} ==\n== ${code}', af.chunk)
 	dump(af.chunk.code)
@@ -211,7 +192,7 @@ fn vm_compile_t_4() ! {
 	assert af.chunk.constants[1] == Value('one')
 	assert af.chunk.constants[2] == Value('two')
 
-	av.call_and_run(af, ac)!
+	asserts.call_and_run(mut av, af, ac)!
 
 	assert av.stack_last_popped() == Value(42)
 	assert av.stack_pop() == Value(af)

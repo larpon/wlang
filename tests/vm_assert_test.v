@@ -1,32 +1,13 @@
-module vm
-
-fn compile_code(code string) !(VM, Fn, Config) {
-	mut v := make()
-	c := Config{
-		source: code
-	}
-	f := v.compile(c) or { return error('VM.compile failed: ${err.msg()}') }
-	if v.errors.len > 0 {
-		mut err_txt := ''
-		for error in v.errors {
-			err_txt += error.location.path + ': ' + error.text + '\n'
-			// eprintln(error)
-		}
-		return error(err_txt)
-	}
-	$if debug_dump ? {
-		dump(f)
-	}
-	return v, f, c
-}
+import w.vm { OpCode, Value }
+import w.asserts
 
 fn expect_failed_assert(car []string) ! {
 	for code in car {
-		mut av, af, ac := compile_code(code)!
+		mut av, af, ac := asserts.compile_code(code)!
 		// dump(k)
 		// av.disassemble('${code}', af.chunk)
 		// dump(af.chunk.code)
-		av.call_and_run(af, ac) or {
+		asserts.call_and_run(mut av, af, ac) or {
 			assert err.msg().contains('assert failed')
 			assert av.stack_last_popped() == Value(false)
 			continue
@@ -40,11 +21,11 @@ fn expect_failed_assert(car []string) ! {
 
 fn expect_pass_assert(car []string) ! {
 	for code in car {
-		mut av, af, ac := compile_code(code)!
+		mut av, af, ac := asserts.compile_code(code)!
 		// dump(k)
 		// av.disassemble('${code}', af.chunk)
 		// dump(af.chunk.code)
-		av.call_and_run(af, ac) or {
+		asserts.call_and_run(mut av, af, ac) or {
 			// dump(av.stack_ip)
 			av.disassemble('${code}', af.chunk)
 			dump(af.chunk.code)
@@ -86,7 +67,7 @@ fn test_results() {
 
 fn vm_compile_t_1() ! {
 	code := 'assert 1 < 2'
-	mut av, af, ac := compile_code(code)!
+	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
 	// dump(af.chunk.code)
@@ -108,7 +89,7 @@ fn vm_compile_t_1() ! {
 	assert af.chunk.constants[0] == Value(1)
 	assert af.chunk.constants[1] == Value(2)
 
-	av.call_and_run(af, ac)!
+	asserts.call_and_run(mut av, af, ac)!
 
 	assert av.stack_last_popped() == Value(true)
 	assert av.stack_pop() == Value(af)
@@ -117,7 +98,7 @@ fn vm_compile_t_1() ! {
 
 fn vm_compile_t_2() ! {
 	code := 'assert 1 > 2'
-	mut av, af, ac := compile_code(code)!
+	mut av, af, ac := asserts.compile_code(code)!
 
 	av.disassemble('${@FN} ==\n== ${code}', af.chunk)
 	dump(af.chunk.code)
@@ -139,7 +120,7 @@ fn vm_compile_t_2() ! {
 	assert af.chunk.constants[0] == Value(1)
 	assert af.chunk.constants[1] == Value(2)
 
-	av.call_and_run(af, ac) or {
+	asserts.call_and_run(mut av, af, ac) or {
 		assert err.msg().contains('assert failed')
 		assert av.stack_last_popped() == Value(false)
 		assert av.stack_pop() == Value(af)

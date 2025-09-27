@@ -7,7 +7,7 @@ const c_nil = Nil(`\0`)
 pub type Value = Nil | f64 | int | bool | string | Fn | Struct | []Value
 
 pub struct Fn {
-mut:
+pub mut:
 	arity int // aka. "number of parameters the function expects"
 	chunk Chunk
 	name  string

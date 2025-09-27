@@ -1,40 +1,5 @@
-module vm
-
-fn compile_code(code string) !(VM, Fn, Config) {
-	mut v := make()
-	c := Config{
-		source: code
-	}
-	f := v.compile(c) or { return error('VM.compile failed: ${err.msg()}') }
-	if v.errors.len > 0 {
-		mut err_txt := ''
-		for error in v.errors {
-			err_txt += error.location.path + ': ' + error.text + '\n'
-			// eprintln(error)
-		}
-		return error(err_txt)
-	}
-	$if debug_dump ? {
-		dump(f)
-	}
-	return v, f, c
-}
-
-fn expect_last_pop_value(car map[string]Value) ! {
-	for k, v in car {
-		mut av, af, ac := compile_code(k)!
-		// dump(k)
-		// av.disassemble('${k}', af.chunk)
-		// dump(af.chunk.code)
-		av.call_and_run(af, ac)!
-		// dump(av.stack_ip)
-		if av.stack[av.stack_ip] != v {
-			av.disassemble('${k}', af.chunk)
-			dump(af.chunk.code)
-		}
-		assert av.stack_last_popped() == v, ' for "${k}"'
-	}
-}
+import w.vm { OpCode, Value }
+import w.asserts
 
 fn test_vm_state_expressions() {
 	vm_compile_t_1()!
@@ -48,12 +13,12 @@ fn test_results() {
 		"'mon' + " + '"key"':       'monkey'
 		'"mon" + "key" + "banana"': 'monkeybanana'
 	}
-	expect_last_pop_value(code_and_result_last_pop)!
+	asserts.expect_last_popped_value(code_and_result_last_pop)!
 }
 
 fn vm_compile_t_1() ! {
 	code := '"monkey"'
-	mut av, af, ac := compile_code(code)!
+	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
 	// dump(af.chunk.code)
@@ -69,7 +34,7 @@ fn vm_compile_t_1() ! {
 
 	assert af.chunk.constants.len == 1
 	assert af.chunk.constants[0] == Value('monkey')
-	av.call_and_run(af, ac)!
+	asserts.call_and_run(mut av, af, ac)!
 
 	assert av.stack_last_popped() == Value('monkey')
 	assert av.stack_pop() == Value(af)
@@ -78,7 +43,7 @@ fn vm_compile_t_1() ! {
 
 fn vm_compile_t_2() ! {
 	code := '"mon" + "key"'
-	mut av, af, ac := compile_code(code)!
+	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
 	// dump(af.chunk.code)
@@ -99,7 +64,7 @@ fn vm_compile_t_2() ! {
 	assert af.chunk.constants.len == 2
 	assert af.chunk.constants[0] == Value('mon')
 	assert af.chunk.constants[1] == Value('key')
-	av.call_and_run(af, ac)!
+	asserts.call_and_run(mut av, af, ac)!
 
 	assert av.stack_last_popped() == Value('monkey')
 	assert av.stack_pop() == Value(af)
