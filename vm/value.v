@@ -136,6 +136,11 @@ pub fn (v Value) eq(a Value) Value {
 				if v.len != a.len {
 					return false
 				}
+				if v.len > 0 && a.len > 0 {
+					if v[0].kind() != a[0].kind() {
+						return false
+					}
+				}
 				for i, val in v {
 					res_val := val.eq(a[i] or { return false })
 					if res_val !is bool {

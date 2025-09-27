@@ -50,6 +50,9 @@ fn test_boolean_results() {
 		'(10 + 50 + -5 - 5 * 2 / 2) < (100 - 35)':    Value(true)
 		// '!(if false { 5 })':                       Value(true) // TODO: the inner if expr correctly leaves a Nil on the stack, force an `else` in such cases?
 		// '[1, 2, 3] == [1, 2, 3]':                  Value(true) // TODO generates no .eq operator...
+		'a1 :: []int{}; a2 :: []int{}; a1 == a2':     Value(true)
+		// 'a1 :: []f64{}; a2 :: []int{}; a1 == a2':     Value(false) // TODO: does not work currently
+		'a1 :: [1]; a2 :: ["1"]; a1 == a2':           Value(false)
 		'a1 :: [1, 2, 3]; a2 :: [1, 2, 3]; a1 == a2': Value(true)
 		'a1 :: [3, 2, 1]; a2 :: [1, 2, 3]; a1 != a2': Value(true)
 		'a1 :: [1, 2, 3]; a2 :: [1, 2, 3]; a1 != a2': Value(false)
