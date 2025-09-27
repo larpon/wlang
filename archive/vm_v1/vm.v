@@ -413,7 +413,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 					return .ok
 				}
 				// vm.stackTop = frame->slots;
-				for i in 0 .. frame.slots_len {
+				for _ in 0 .. frame.slots_len {
 					v.stack_pop()
 				}
 				v.stack_push(result)
