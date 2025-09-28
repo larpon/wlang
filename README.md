@@ -19,16 +19,24 @@ sub :: fn (a int, b int) int {
   return a - b
 }
 
+struct User {
+  name string
+}
+
 constant :: 40 // "::" assign at *compile time*
 constant_value :: $add(2, constant / 2) // == 22, call "add" function at *compile time* and assign value
 
 constant_with_explicit_type :u8: 40 // constant of type `u8`
-constant_with_explicit_array :int: [] // empty array of `int`s
-constant_with_explicit_map_type :string|int: {} // empty map of `string` keys to `int` values
+constant_empty_array :[]int: [] // constant empty array of `int`s
+constant_empty_map :{string}int: {} // constant empty map of `string` keys to `int` values
 
-variable_with_explicit_type :f32:= 40 // mutable variable of type `f32`
-variable_with_explicit_array :int:= [] // mutable empty array of `int`s
-variable_with_explicit_map_type :int|u16:= {} // mutable empty map of `int` keys to `u16` values
+variable_with_explicit_type :f32= 40 // mutable variable of type `f32`
+variable_with_explicit_array :[]int= [] // mutable empty array of `int`s
+variable_with_explicit_map_type :{int}u16= {} // mutable empty map of `int` keys to `u16` values
+
+// mutable map of `string` keys to values of a map of `int` keys to `u8` values
+variable_with_map_to_map_type :{string}{int}u8= {}
+// In V this would look like `mut x := map[string]map[int]u8{}`
 
 fn main() {
   variable := 2 // ":=" assign at *run time*
