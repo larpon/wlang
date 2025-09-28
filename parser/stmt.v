@@ -53,14 +53,11 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 	}
 
 	// If nothing found above it must be an expression statement
-	// stmt_fn := p.stmt_lu[tok.kind] or {
 	expr := p.expr(.lowest)
 	return ast.ExprStmt{
 		pos:  tok.pos()
 		expr: expr
 	}
-	// }
-	// return stmt_fn(mut p)
 }
 
 // block_stmt parses code like `{ ... }`.

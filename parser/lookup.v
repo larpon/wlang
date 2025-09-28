@@ -24,7 +24,6 @@ type PrefixFn = fn (mut Parser) ast.Expr
 type InfixFn = fn (mut Parser, ast.Expr) ast.Expr
 
 fn (mut p Parser) register_infix(kind token.Kind, infix_fn InfixFn) {
-	// p.bp_lu[kind] = bp
 	p.infix_lu[kind] = infix_fn
 }
 

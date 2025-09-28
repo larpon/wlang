@@ -5,8 +5,10 @@ import w.ast
 import w.util
 import w.token
 
+pub const c_default_ignored_tokens = [token.Kind.whitespace, .nl, .comment]
+
 pub fn make(config Config) Parser {
-	mut ignore := [token.Kind.whitespace, .nl, .comment]
+	mut ignore := c_default_ignored_tokens.clone()
 	if config.mode == .fmt {
 		ignore = [.whitespace, .nl]
 	}
@@ -39,14 +41,10 @@ mut:
 	index      int = -1
 	tokens     []token.Token
 	user_types map[string]ast.Type
-	ignore     []token.Kind = [.whitespace, .nl, .comment]
+	ignore     []token.Kind = c_default_ignored_tokens
 	// Lookups
-	// bp_lu   map[token.Kind]BindingPower
 	prefix_lu map[token.Kind]PrefixFn
 	infix_lu  map[token.Kind]InfixFn
-	// stmt_lu map[token.Kind]StmtFunc
-	//
-	// type_bp_lu map[token.Kind]BindingPower
 pub mut:
 	errors []w.WError
 }
