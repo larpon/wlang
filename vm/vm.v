@@ -593,6 +593,8 @@ pub fn (v &VM) build_map(index_from int, index_to int) Map {
 	for i := 0; i < kv_pairs.len; i += 2 {
 		m.set(kv_pairs[i], kv_pairs[i + 1])
 	}
+	// BUG: V has a C gen error with Map.create(kv_pairs):
+	// https://github.com/vlang/v/issues/25424
 	return m
 }
 
