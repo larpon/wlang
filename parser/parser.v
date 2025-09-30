@@ -34,6 +34,11 @@ pub:
 	mode   Mode
 }
 
+pub struct State {
+pub mut:
+	is_inside_scope bool
+}
+
 pub struct Parser {
 pub:
 	config Config
@@ -45,6 +50,8 @@ mut:
 	// Lookups
 	prefix_lu map[token.Kind]PrefixFn
 	infix_lu  map[token.Kind]InfixFn
+	//
+	state State
 pub mut:
 	errors []w.WError
 }

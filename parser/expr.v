@@ -87,7 +87,20 @@ pub fn (mut p Parser) expr(bp token.Precedence) ast.Expr {
 	}
 	mut tok := p.cur()
 
+	// Set some state to better be able to guide to map declaration
+	if p.prev().kind == .lcbr || tok.kind == .lcbr {
+		p.state.is_inside_scope = true
+	} else if p.prev().kind == .rcbr || tok.kind == .rcbr {
+		p.state.is_inside_scope = false
+	}
+
 	prefix_fn := p.prefix_lu[tok.kind] or {
+		if p.state.is_inside_scope && p.match(.colon) {
+			return p.error_expr('(${@FILE_LINE}) use `#{...}` or `#[Type]Type{}` to declare maps',
+				pos: tok.pos()
+			)
+		}
+
 		return p.error_expr('(${@FILE_LINE}) no (Prefix/NUD) lookup for Kind.${tok.kind} (${tok.lexeme})',
 			pos: tok.pos()
 		)
@@ -95,6 +108,7 @@ pub fn (mut p Parser) expr(bp token.Precedence) ast.Expr {
 
 	mut left := prefix_fn(mut p)
 	tok = p.cur()
+
 	for tok.kind != .eof && int(bp) < int(tok.precedence()) {
 		infix_fn := p.infix_lu[tok.kind] or { return left }
 		left = infix_fn(mut p, left)

@@ -10,10 +10,16 @@ fn test_results() {
 	code_and_result := {
 		// TODO: '{}': Should error
 		// TODO: '#{}': Should error
-		'#{1: 2, 3: 4, 5: 6}':   Value(Map.create(Value(1), Value(2), Value(3), Value(4),
-			Value(5), Value(6)))
-		'#{1: 2 + 3, 4: 5 * 6}': Value(Map.create(Value(1), Value(5), Value(4), Value(30)))
-		'#[string]string{}':     Value(Map{})
+		'#{1: 2, 3: 4, 5: 6}':           Value(Map.create(Value(1), Value(2), Value(3),
+			Value(4), Value(5), Value(6)))
+		'#{1: 2 + 3, 4: 5 * 6}':         Value(Map.create(Value(1), Value(5), Value(4),
+			Value(30)))
+		'#[string]string{}':             Value(Map{})
+		'#{1: 2, 2: 3}':                 Value(Map.create(Value(1), Value(2), Value(2),
+			Value(3)))
+		'#{1 + 1: 2 * 2, 3 + 3: 4 * 4}': Value(Map.create(Value(2), Value(4), Value(6),
+			Value(16)))
+		// TODO: correctly gives an error, but it is not checked anywhere ... '{1 + 1: 2 * 2, 3 + 3: 4 * 4}': Value(Map.create(Value(2), Value(4), Value(6), Value(16)))
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }
