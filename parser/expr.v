@@ -69,6 +69,9 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 		.lsbr {
 			return p.array_init_expr()
 		}
+		.hash {
+			return p.map_init_expr()
+		}
 		else {
 			return p.error_expr('(${@FILE_LINE}) no match for primary expression for Kind.${tok.kind} (${tok.lexeme})',
 				pos: tok.pos()
@@ -404,6 +407,128 @@ pub fn (mut p Parser) array_init_expr() ast.Expr {
 		len: ast.Expr(ast.IntegerLitExpr{
 			pos:   start_pos
 			value: '${exprs.len}'
+		})
+	}
+}
+
+pub fn (mut p Parser) map_init_expr() ast.Expr {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
+
+	mut tok := p.cur()
+	start_pos := tok.pos()
+	p.expect(.hash) or {
+		return p.error_expr('(${@FILE_LINE}) could not parse map init expression ${err.msg()}',
+			pos: start_pos
+		)
+	}
+	// TODO: type for multiple types ??!
+	mut key_type := ast.Type(ast.ErrorType{
+		value: w.WError{
+			location: w.Location{
+				pos: start_pos
+			}
+			text:     '(${@FILE_LINE}) could not resolve key type for map'
+		}
+	})
+	mut value_type := ast.Type(ast.ErrorType{
+		value: w.WError{
+			location: w.Location{
+				pos: start_pos
+			}
+			text:     '(${@FILE_LINE}) could not resolve value type for map'
+		}
+	})
+
+	mut kv_exprs := []ast.MapKeyValuePair{}
+
+	// #{...}
+	if p.match(.lcbr) {
+		tok = p.cur()
+		if tok.kind != .rcbr {
+			for !p.done() {
+				kv_tok_start := p.cur()
+				key_expr := p.expr(.lowest)
+				p.expect(.colon) or {
+					return p.error_expr('(${@FILE_LINE}) could not parse map key/value pair expression ${err.msg()}',
+						pos: kv_tok_start.pos().extend(p.cur().pos())
+					)
+				}
+
+				value_expr := p.expr(.lowest)
+				if kv_exprs.len == 0 {
+					key_type = p.type_from_expr(key_expr)
+					value_type = p.type_from_expr(value_expr)
+				}
+				// TODO: limit amount of entries!?
+				kv_exprs << ast.MapKeyValuePair{
+					key:   key_expr
+					value: value_expr
+				}
+				if p.match(.comma) {
+					if p.check(.rcbr) {
+						// Allow trailing `,`. E.g.: #{1 ,2, 3,}
+						break
+					}
+					continue
+				}
+				break
+			}
+		} else {
+			// TODO: error
+		}
+		p.expect(.rcbr) or {
+			return p.error_expr('(${@FILE_LINE}) could not parse end of map init expression ${err.msg()}',
+				pos: start_pos.extend(p.cur().pos())
+			)
+		}
+	}
+	// #[<type>]<type>{...}
+	if p.match(.lsbr) {
+		tok = p.cur()
+		key_type = p.type()
+		p.expect(.rsbr) or {
+			return p.error_expr('(${@FILE_LINE}) could not parse empty map type expression ${err.msg()}',
+				pos: start_pos.extend(p.cur().pos())
+			)
+		}
+		value_type = p.type()
+		p.expect(.lcbr) or {
+			return p.error_expr('(${@FILE_LINE}) could not parse start of empty map init expression ${err.msg()}',
+				pos: start_pos.extend(p.cur().pos())
+			)
+		}
+		// TODO: initializer
+		p.expect(.rcbr) or {
+			return p.error_expr('(${@FILE_LINE}) could not parse end of empty map init expression ${err.msg()}',
+				pos: start_pos.extend(p.cur().pos())
+			)
+		}
+	}
+
+	if key_type.w() == .unknown {
+		return p.error_expr('(${@FILE_LINE}) could not infer type for map keys',
+			pos: p.cur().pos()
+		)
+	}
+	if value_type.w() == .unknown {
+		return p.error_expr('(${@FILE_LINE}) could not infer type for map values',
+			pos: p.cur().pos()
+		)
+	}
+
+	return ast.MapInitExpr{
+		pos:        start_pos
+		key_type:   key_type
+		value_type: value_type
+		kv_exprs:   kv_exprs
+		// init  Expr
+		// cap   Expr
+		len: ast.Expr(ast.IntegerLitExpr{
+			pos:   start_pos
+			value: '${kv_exprs.len}'
 		})
 	}
 }

@@ -89,8 +89,8 @@ pub enum Kind as u16 {
 	semicolon // ;
 	colon     // :
 	// arrow      // <-
-	amp // &
-	// hash       // #
+	amp  // &
+	hash // #
 	// dollar     // $
 	at // @
 	//	str_dollar // '${'

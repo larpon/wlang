@@ -184,6 +184,18 @@ pub fn (mut f Fmt) expr(expr Expr) string {
 			exprs = exprs.trim_right(', ')
 			'[${exprs}]'
 		}
+		MapInitExpr {
+			// TODO: type  Type
+			// init  Expr
+			// cap   Expr
+			// len   Expr
+			mut exprs := ''
+			for kv_pairs in expr.kv_exprs {
+				exprs += '${f.expr(kv_pairs.key)}: ${f.expr(kv_pairs.value)}'
+			}
+			exprs = exprs.trim_right(', ')
+			'#{${exprs}}'
+		}
 		IdentExpr {
 			'${expr.value}'
 		}

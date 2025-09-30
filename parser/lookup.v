@@ -66,7 +66,8 @@ fn (mut p Parser) register_token_lookups() {
 	p.register_prefix(.ident, primary_expr)
 	p.register_prefix(.key_true, primary_expr)
 	p.register_prefix(.key_false, primary_expr)
-	p.register_prefix(.lsbr, primary_expr)
+	p.register_prefix(.lsbr, primary_expr) // Arrays
+	p.register_prefix(.hash, primary_expr) // Hash Maps
 	//
 	// Unary/Prefix
 	// nud(token.TYPEOF, parse_prefix_expr)

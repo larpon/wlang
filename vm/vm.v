@@ -551,8 +551,14 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				v.stack_ip = v.stack_ip - len
 				v.stack_push(array)
 			}
+			.map {
+				len := int(frame.read_byte()) * 2 // * 2, because 1 for key, 1 value
+				hash_map := v.build_map(v.stack_ip - len, v.stack_ip)
+				v.stack_ip = v.stack_ip - len
+				v.stack_push(hash_map)
+			}
 			else {
-				panic('Unimplemented instruction ${instruction}')
+				panic('unimplemented instruction ${instruction}')
 			}
 		}
 		$if debug_execution ? {
@@ -575,6 +581,19 @@ pub fn (v &VM) build_array(index_from int, index_to int) []Value {
 		elements[i - index_from] = v.stack[i]
 	}
 	return elements
+}
+
+pub fn (v &VM) build_map(index_from int, index_to int) Map {
+	mut kv_pairs := []Value{len: index_to - index_from, init: Value(c_nil)}
+	for i := index_from; i < index_to; i++ {
+		kv_pairs[i - index_from] = v.stack[i]
+	}
+	assert kv_pairs.len % 2 == 0
+	mut m := Map{}
+	for i := 0; i < kv_pairs.len; i += 2 {
+		m.set(kv_pairs[i], kv_pairs[i + 1])
+	}
+	return m
 }
 
 pub fn (v &VM) stack_dump() {
@@ -653,6 +672,10 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 		.array {
 			array_len := chunk.code[offset + 1]
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> [${array_len}]')
+		}
+		.map {
+			map_len := chunk.code[offset + 1]
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> #{${map_len}}')
 		}
 		.constant, .get_global, .set_global {
 			// constantInstruction

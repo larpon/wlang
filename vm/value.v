@@ -4,7 +4,7 @@ type Nil = u8
 
 const c_nil = Nil(`\0`)
 
-pub type Value = Nil | f64 | int | bool | string | Fn | Struct | []Value
+pub type Value = Nil | f64 | int | bool | string | Fn | Struct | []Value | Map
 
 pub struct Fn {
 pub mut:
@@ -25,6 +25,33 @@ pub fn make_fn() Fn {
 pub struct Struct {
 }
 
+pub struct Map {
+mut:
+	m map[string]Value
+}
+
+pub fn Map.create(values ...Value) Map {
+	assert values.len > 1
+	assert values.len % 2 == 0
+	mut m := Map{}
+	for i := 0; i < values.len; i += 2 {
+		m.set(values[i], values[i + 1])
+	}
+	return m
+}
+
+pub fn (mut m Map) set(key Value, value Value) {
+	m.m[key.string()] = value
+}
+
+pub fn (m &Map) get(key Value) Value {
+	return m.m[key.string()] or { c_nil }
+}
+
+pub fn (m &Map) len() int {
+	return m.m.len
+}
+
 pub enum Kind as u8 {
 	nil
 	number
@@ -33,6 +60,7 @@ pub enum Kind as u8 {
 	function
 	struct
 	array
+	map
 }
 
 pub fn (v Value) string() string {
@@ -74,6 +102,9 @@ pub fn (v Value) kind() Kind {
 		}
 		[]Value {
 			Kind.array
+		}
+		Map {
+			Kind.map
 		}
 		Nil {
 			Kind.nil
@@ -155,6 +186,25 @@ pub fn (v Value) eq(a Value) Value {
 			}
 			return false
 		}
+		Map {
+			if a is Map {
+				if v.len() != a.len() {
+					return false
+				}
+				for key, value in v.m {
+					res_val := a.m[key] or { return false }.eq(value)
+					if res_val !is bool {
+						return false
+					}
+					res := res_val as bool
+					if !res {
+						return false
+					}
+				}
+				return true
+			}
+			return false
+		}
 		Fn {
 			panic('Fn == Fn not implemented')
 		}
@@ -203,6 +253,9 @@ pub fn (v Value) lt(a Value) Value {
 		[]Value {
 			panic('[]Value < Array not possible')
 		}
+		Map {
+			panic('Map < Map not possible')
+		}
 		Fn {
 			panic('Fn < Fn not possible')
 		}
@@ -248,6 +301,9 @@ pub fn (v Value) gt(a Value) Value {
 		}
 		[]Value {
 			panic('[]Value > Array not possible')
+		}
+		Map {
+			panic('Map > Map not possible')
 		}
 		Fn {
 			panic('Fn > Fn not possible')

@@ -92,6 +92,9 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 		ast.ArrayInitExpr {
 			expr.type
 		}
+		ast.MapInitExpr {
+			expr.value_type // TODO: key value pair types???
+		}
 		ast.IdentExpr {
 			if expr.value.starts_with_capital() {
 				ast.Type.primitive(.struct)

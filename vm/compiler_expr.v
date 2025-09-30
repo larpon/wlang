@@ -102,8 +102,16 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			assert expr.exprs.len <= 255, 'TODO: array length'
 			c.emit_op_byte(.array, u8(expr.exprs.len))
 		}
+		ast.MapInitExpr {
+			for kv_pair in expr.kv_exprs {
+				c.expr(kv_pair.key)
+				c.expr(kv_pair.value)
+			}
+			assert expr.kv_exprs.len <= 255, 'TODO: map length'
+			c.emit_op_byte(.map, u8(expr.kv_exprs.len))
+		}
 		else {
-			panic('Unimplemented expr: ${expr}')
+			panic('unimplemented expr: ${expr}')
 		}
 	}
 }

@@ -30,7 +30,7 @@ pub fn (mut c Compiler) stmt(stmt ast.Stmt) {
 		}
 		ast.SemicolonStmt {}
 		else {
-			panic('Unimplemented stmt: ${stmt}')
+			panic('unimplemented stmt: ${stmt}')
 		}
 	}
 }

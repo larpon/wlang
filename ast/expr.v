@@ -14,7 +14,8 @@ pub type Expr = ErrorExpr
 	| FloatLitExpr // 1.1
 	| IntegerLitExpr // 1
 	| StringExpr // "hello" 'world'
-	| ArrayInitExpr // [?<<expr>,>]?<type>?{}
+	| ArrayInitExpr // [?<<expr>,>]?<type>{<init expr>}
+	| MapInitExpr // #[<key expr>]<value expr>{<init expr>} or #{<<key expr>: <value expr>>,}
 	| IdentExpr // my_var
 	| InfixExpr // <left><operator><right>
 	| PrefixExpr // <operator><right>
@@ -65,8 +66,38 @@ pub fn (e Expr) contains_ident(ident string) bool {
 				}
 			}
 
-			exprs_has || e.init.contains_ident(ident) || e.cap.contains_ident(ident)
-				|| e.len.contains_ident(ident)
+			mut init_has := false
+			if init := e.init {
+				init_has = init.contains_ident(ident)
+			}
+			mut cap_has := false
+			if cap := e.cap {
+				cap_has = cap.contains_ident(ident)
+			}
+
+			exprs_has || init_has || cap_has || e.len.contains_ident(ident)
+		}
+		MapInitExpr {
+			mut exprs_has := false
+			for kv_pair in e.kv_exprs {
+				if kv_pair.key.contains_ident(ident) {
+					exprs_has = true
+					break
+				} else if kv_pair.value.contains_ident(ident) {
+					exprs_has = true
+					break
+				}
+			}
+			mut init_has := false
+			if init := e.init {
+				init_has = init.contains_ident(ident)
+			}
+			mut cap_has := false
+			if cap := e.cap {
+				cap_has = cap.contains_ident(ident)
+			}
+
+			exprs_has || init_has || cap_has || e.len.contains_ident(ident)
 		}
 		// Comment {
 		// 	false
@@ -117,6 +148,9 @@ pub fn (e Expr) lookup_ident(ident string) ?Expr {
 		ArrayInitExpr {
 			// TODO: none
 		}
+		MapInitExpr {
+			// TODO: none
+		}
 		// Comment {
 		// 	// none
 		// }
@@ -148,6 +182,14 @@ pub fn (e Expr) scope_string() string {
 			}
 			exprs = exprs.trim_right(', ')
 			'[${exprs}]'
+		}
+		MapInitExpr {
+			mut exprs := ''
+			for kv_pair in e.kv_exprs {
+				exprs += '${kv_pair.key.scope_string()}: ${kv_pair.value.scope_string()}, '
+			}
+			exprs = exprs.trim_right(', ')
+			'#{${exprs}}'
 		}
 		IdentExpr {
 			'${e.value}'
@@ -220,18 +262,28 @@ pub:
 	pos   w.Pos
 	type  Type
 	exprs []Expr
-	init  Expr
-	cap   Expr
+	init  ?Expr
+	cap   ?Expr
 	len   Expr
 }
 
-// pub struct MapInitExpr {
-// pub:
-// 	pos  w.Pos
-// 	type Type
-// 	keys []Expr
-// 	vals []Expr
-// }
+// #[<stuff...>] or #{<stuff...>}
+pub struct MapInitExpr {
+pub:
+	pos        w.Pos
+	key_type   Type
+	value_type Type
+	kv_exprs   []MapKeyValuePair
+	init       ?Expr
+	cap        ?Expr
+	len        Expr
+}
+
+pub struct MapKeyValuePair {
+pub:
+	key   Expr
+	value Expr
+}
 
 pub struct IdentExpr {
 pub:

@@ -165,6 +165,9 @@ pub fn (mut s Scanner) scan() token.Token {
 			`,` {
 				return token.make(.comma, ch_ascii, pos)
 			}
+			`#` {
+				return token.make(.hash, ch_ascii, pos)
+			}
 			else {}
 		}
 
