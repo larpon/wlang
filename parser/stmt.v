@@ -408,7 +408,7 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 			)
 		}
 
-		type := p.any_type(.lowest)
+		type := p.type()
 		parameter := ast.FnParameter{
 			pos:   param_ident.pos()
 			ident: param_ident.lexeme
@@ -432,7 +432,7 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 	return_pos := p.cur().pos()
 	mut return_type := ast.Type(ast.Type.primitive(.void))
 	if p.cur().kind in [.ident, .key_fn] {
-		return_type = p.any_type(.lowest)
+		return_type = p.type()
 	}
 	// NOTE: for now there's always a function body
 	mut wrapped_body := ?ast.Stmt(none)
@@ -494,13 +494,13 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 	}
 	wrapped_body = body
 	return ast.FnDeclStmt{
-		pos:      start_pos
-		ident:    ident
-		receiver: receiver
-		captures: captures
-		params:   parameters
-		body:     wrapped_body
-		type:     return_type
+		pos:         start_pos
+		ident:       ident
+		receiver:    receiver
+		captures:    captures
+		params:      parameters
+		body:        wrapped_body
+		return_type: return_type
 	}
 }
 
@@ -516,7 +516,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 	mut ident := '<anon struct>'
 	if p.match(.ident) {
 		ident = p.peek(-1).lexeme
-		p.register_user_type(ident, .struct)
+		p.register_type(ident, .struct)
 	}
 
 	p.expect(.lcbr) or {
@@ -555,7 +555,7 @@ pub fn (mut p Parser) struct_decl_field() !ast.StructField {
 	mut cur := p.cur()
 	start_pos := cur.pos()
 	p.expect(.ident) or { return error('(${@FILE_LINE}) ${err.msg()}') }
-	type := p.any_type(.lowest)
+	type := p.type()
 	return ast.StructField{
 		pos:   start_pos
 		ident: cur.lexeme

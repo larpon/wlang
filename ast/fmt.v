@@ -80,7 +80,7 @@ pub fn (mut f Fmt) walk(stmt Stmt) string {
 			}
 			params = params.trim_right(' ,')
 			mut type := ''
-			type = '${f.type(stmt.type)}'
+			type = '${f.type(stmt.return_type)}'
 
 			s += '${indents}fn ${receiver}${stmt.ident}(${params}) ${type}${body}'
 		}

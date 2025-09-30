@@ -272,24 +272,24 @@ pub:
 // fn<ident>?([<captures>])(<params>) ?<type> ?<{<body>}>
 pub struct FnExpr {
 pub:
-	pos      w.Pos
-	ident    string
-	captures []string
-	params   []FnParameter
-	body     ?Stmt
-	type     Type
+	pos         w.Pos
+	ident       string
+	captures    []string
+	params      []FnParameter
+	body        ?Stmt
+	return_type Type
 }
 
 // to_stmt returns the `FnExpr` as a `Stmt(FnDeclStmt)`
 pub fn (e FnExpr) to_stmt() Stmt {
 	return FnDeclStmt{
-		pos:      e.pos
-		ident:    e.ident
-		receiver: none // NOTE: function expressions can not be struct (receiver) methods
-		captures: e.captures
-		params:   e.params
-		body:     e.body
-		type:     e.type
+		pos:         e.pos
+		ident:       e.ident
+		receiver:    none // NOTE: function expressions can not be struct (receiver) methods
+		captures:    e.captures
+		params:      e.params
+		body:        e.body
+		return_type: e.return_type
 	}
 }
 

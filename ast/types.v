@@ -4,6 +4,19 @@ import w
 
 pub type Type = ErrorType | PrimitiveType | FnType
 
+pub struct Types {
+mut:
+	idents map[string]Type
+}
+
+pub fn (mut t Types) register_ident(ident string, type Type) {
+	t.idents[ident] = type
+}
+
+pub fn (t &Types) get_ident(ident string) ?Type {
+	return t.idents[ident] or { none }
+}
+
 pub fn Type.primitive(w_type w.Type) PrimitiveType {
 	return PrimitiveType{
 		type: w_type

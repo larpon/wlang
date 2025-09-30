@@ -2,9 +2,8 @@ module parser
 
 import w
 import ast
-import token
 
-pub fn (mut p Parser) fn_type(bp token.Precedence) !ast.FnType {
+pub fn (mut p Parser) fn_type() !ast.FnType {
 	// Prefix/NUD
 	p.expect(.lpar) or {
 		return error('(${@FILE_LINE}) failed parsing function type: ${err.msg()}')
@@ -15,7 +14,7 @@ pub fn (mut p Parser) fn_type(bp token.Precedence) !ast.FnType {
 			p.match(.ident) // Ignore identifiers
 		}
 
-		type := p.any_type(.lowest)
+		type := p.type()
 		parameters << type
 		// TODO: limit amount of arguments!?
 		if p.match(.comma) {
@@ -30,7 +29,7 @@ pub fn (mut p Parser) fn_type(bp token.Precedence) !ast.FnType {
 
 	mut return_type := ast.Type(ast.Type.primitive(.void))
 	if p.cur().kind in [.ident, .key_fn] {
-		return_type = p.any_type(.lowest)
+		return_type = p.type()
 	}
 
 	return ast.FnType{
@@ -39,13 +38,11 @@ pub fn (mut p Parser) fn_type(bp token.Precedence) !ast.FnType {
 	}
 }
 
-pub fn (mut p Parser) any_type(bp token.Precedence) ast.Type {
-	// return any_type(mut p, bp)
-
+pub fn (mut p Parser) type() ast.Type {
 	pos := p.cur().pos()
 	// If the type is a function
 	if p.match(.key_fn) {
-		return p.fn_type(bp) or { return p.error_type('(${@FILE_LINE}) ${err.msg()}', pos: pos) }
+		return p.fn_type() or { return p.error_type('(${@FILE_LINE}) ${err.msg()}', pos: pos) }
 	}
 	// Prefix/NUD
 	primitive_type := p.cur()
@@ -55,9 +52,8 @@ pub fn (mut p Parser) any_type(bp token.Precedence) ast.Type {
 		)
 	}
 	type := w.Type.from(primitive_type.lexeme) or {
-		// NOTE: user types
-		return p.user_types[primitive_type.lexeme] or {
-			return p.error_type('(${@FILE_LINE}) primitive type conversion of "${primitive_type.lexeme}" failed: ${err.msg()}',
+		return p.types.get_ident(primitive_type.lexeme) or {
+			return p.error_type('(${@FILE_LINE}) primitive type conversion of "${primitive_type.lexeme}" failed.',
 				pos: pos
 			)
 		}
@@ -68,8 +64,8 @@ pub fn (mut p Parser) any_type(bp token.Precedence) ast.Type {
 	}
 }
 
-pub fn (mut p Parser) register_user_type(ident string, w_type w.Type) {
-	p.user_types[ident] = ast.Type.primitive(w_type)
+pub fn (mut p Parser) register_type(ident string, w_type w.Type) {
+	p.types.register_ident(ident, ast.Type.primitive(w_type))
 }
 
 pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
@@ -100,12 +96,12 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 			if expr.value.starts_with_capital() {
 				ast.Type.primitive(.struct)
 			} else {
-				p.user_types[expr.value] or { return ast.Type.primitive(.unknown) } // TODO: faster and better solution!?
+				p.types.get_ident(expr.value) or { return ast.Type.primitive(.unknown) } // TODO: faster and better solution!?
 			}
 		}
 		ast.InfixExpr {
 			// <left> +/-/>/< <right>
-			mut typ := w.Type.i8
+			mut typ := w.Type.unknown
 			if expr.operator.kind in [.and, .or, .not, .boolean_or_assign, .boolean_and_assign,
 				.eq, .ne, .gt, .lt, .ge, .le] {
 				typ = .bool
@@ -116,7 +112,7 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 		}
 		ast.PrefixExpr {
 			// !/+/-<right>
-			mut typ := w.Type.i8
+			mut typ := w.Type.unknown
 			if expr.operator.kind == .not {
 				typ = .bool
 			} else {
@@ -143,7 +139,7 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 			ast.Type.primitive(typ)
 		}
 		ast.FnExpr {
-			expr.type // return type
+			expr.return_type
 		}
 		// ast.Comment {
 		// 	ast.Type.primitive(.comment)

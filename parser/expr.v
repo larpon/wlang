@@ -337,7 +337,7 @@ pub fn (mut p Parser) array_init_expr() ast.Expr {
 	})
 	if p.match(.rsbr) {
 		// []<type>{<init>}
-		type = p.any_type(.lowest)
+		type = p.type()
 		if type.w() == .unknown {
 			return p.error_expr('(${@FILE_LINE}) expected a known type for array',
 				pos: p.cur().pos()

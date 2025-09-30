@@ -195,13 +195,13 @@ pub mut:
 // fn <ident>(<FnParameter>,?) <type> <block stmt>
 pub struct FnDeclStmt {
 pub mut:
-	pos      w.Pos
-	ident    string
-	receiver ?Receiver
-	captures []string
-	params   []FnParameter
-	body     ?Stmt
-	type     Type
+	pos         w.Pos
+	ident       string
+	receiver    ?Receiver
+	captures    []string
+	params      []FnParameter
+	body        ?Stmt
+	return_type Type
 }
 
 pub fn (s FnDeclStmt) to_expr() Expr {
@@ -209,10 +209,10 @@ pub fn (s FnDeclStmt) to_expr() Expr {
 		pos:   s.pos
 		ident: s.ident
 		// receiver: s.receiver // NOTE: function expressions can not be struct (receiver) methods
-		captures: s.captures
-		params:   s.params
-		body:     s.body
-		type:     s.type
+		captures:    s.captures
+		params:      s.params
+		body:        s.body
+		return_type: s.return_type
 	}
 }
 

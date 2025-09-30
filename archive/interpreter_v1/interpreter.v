@@ -836,8 +836,8 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 		if body := fn_decl_stmt.body {
 			return_val = ip.block_stmt(body as ast.BlockStmt, ip.env) or { VoidVal{} }
 			// TODO: should be a checker error
-			if fn_decl_stmt.type.w() != return_val.unwrap().w() {
-				return ip.error_val('(${@FILE_LINE}) unexpected return type "${return_val.unwrap().w()}" expected "${fn_decl_stmt.type.w()}"',
+			if fn_decl_stmt.return_type.w() != return_val.unwrap().w() {
+				return ip.error_val('(${@FILE_LINE}) unexpected return type "${return_val.unwrap().w()}" expected "${fn_decl_stmt.return_type.w()}"',
 					pos: pos
 				)
 			}
@@ -886,8 +886,8 @@ pub fn (mut ip Interpreter) call_expr(expr ast.CallExpr) Val {
 			return_val = ip.block_stmt(body as ast.BlockStmt, ip.env) or { VoidVal{} }
 			// dump(fn_val)
 			// TODO: should be a checker error
-			if fn_decl_stmt.type.w() != return_val.unwrap().w() {
-				return ip.error_val('(${@FILE_LINE}) unexpected return "${return_val.unwrap().w()}" expected "${fn_decl_stmt.type.w()}"',
+			if fn_decl_stmt.return_type.w() != return_val.unwrap().w() {
+				return ip.error_val('(${@FILE_LINE}) unexpected return "${return_val.unwrap().w()}" expected "${fn_decl_stmt.return_type.w()}"',
 					pos: fn_decl_stmt.pos // TODO: add method on FnDeclStmt to extend to some anchor point?: .extend(fn_decl_stmt.body.pos)
 				)
 			}

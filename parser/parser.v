@@ -38,10 +38,10 @@ pub struct Parser {
 pub:
 	config Config
 mut:
-	index      int = -1
-	tokens     []token.Token
-	user_types map[string]ast.Type
-	ignore     []token.Kind = c_default_ignored_tokens
+	index  int = -1
+	tokens []token.Token
+	types  ast.Types
+	ignore []token.Kind = c_default_ignored_tokens
 	// Lookups
 	prefix_lu map[token.Kind]PrefixFn
 	infix_lu  map[token.Kind]InfixFn
