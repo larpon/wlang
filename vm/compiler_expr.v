@@ -115,6 +115,9 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			c.expr(expr.index)
 			c.emit_op(.index)
 		}
+		ast.FnExpr {
+			panic('(${@FILE_LINE}) unimplemented expr: ${expr}')
+		}
 		else {
 			panic('(${@FILE_LINE}) unimplemented expr: ${expr}')
 		}

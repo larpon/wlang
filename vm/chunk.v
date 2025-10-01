@@ -6,6 +6,7 @@ import w
 pub enum OpCode as u8 {
 	nil
 	return
+	return_value
 	assert
 	constant
 	constant_u32
@@ -136,8 +137,8 @@ pub fn Chunk.instruction_size(op_code OpCode) int {
 
 pub fn Chunk.instruction_operands(op_code OpCode) int {
 	return match op_code {
-		.nil, .return, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate,
-		.true, .false, .print, .pop, .index {
+		.nil, .return, .return_value, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide,
+		.not, .negate, .true, .false, .print, .pop, .index {
 			0
 		}
 		.constant, .array, .map, .call, .get_local, .set_local, .get_global, .set_global {

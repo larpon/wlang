@@ -401,6 +401,9 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				// frame = &vm.frames[vm.frameCount - 1];
 				// ```
 			}
+			.return_value {
+				panic('(${@FILE_LINE}) TODO: unimplemented instruction ${instruction}')
+			}
 			.assert {
 				value := v.stack_pop()
 				if value is bool {
@@ -701,7 +704,7 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
 			// return offset + 1 + 2
 		}
-		.return, .code_end {
+		.return, .return_value, .code_end {
 			// simpleInstruction
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 			// return offset + 1

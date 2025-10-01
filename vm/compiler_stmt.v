@@ -29,6 +29,12 @@ pub fn (mut c Compiler) stmt(stmt ast.Stmt) {
 			c.print_stmt(stmt)
 		}
 		ast.SemicolonStmt {}
+		ast.FnDeclStmt {
+			c.fn_decl_stmt(stmt)
+		}
+		ast.ReturnStmt {
+			c.return_stmt(stmt)
+		}
 		else {
 			panic('(${@FILE_LINE}) unimplemented stmt: ${stmt}')
 		}
@@ -121,4 +127,69 @@ pub fn (mut c Compiler) assert_stmt(stmt ast.AssertStmt) {
 pub fn (mut c Compiler) print_stmt(stmt ast.PrintStmt) {
 	c.expr(stmt.expr)
 	c.emit_op(.print)
+}
+
+pub fn (mut c Compiler) fn_decl_stmt(stmt ast.FnDeclStmt) {
+	// pub struct FnDeclStmt {
+	// pub mut:
+	// 	pos         w.Pos
+	// 	ident       string
+	// 	receiver    ?Receiver
+	// 	captures    []string
+	// 	params      []FnParameter
+	// 	body        ?Stmt
+	// 	return_type Type
+	// }
+
+	if body := stmt.body {
+		// dump(stmt)
+		mut nc := make_compiler(c.config)
+		// mut nc := new_compiler(c.config)
+		nc.enclosing = unsafe { &c }
+		nc.init(.function)
+
+		nc.compile(body) or {
+			panic('TODO: this needs fixing. Nested compiler errored with: ${err.msg()}')
+		}
+		// nc.emit_op(.return) // TODO: implict / explicit returns...
+		chunk := nc.chunk()
+
+		if nc.errors.len > 0 {
+			// mut errors := ''
+			for e in nc.errors {
+				// errors += e.msg() + '\n'
+				c.errors << e
+			}
+			// return error(errors.trim('\n'))
+		}
+
+		fun := Fn{
+			arity: stmt.params.len
+			chunk: chunk
+			name:  stmt.ident
+		}
+
+		// endCompiler:
+		if nc.errors.len > 0 {
+			for e in nc.errors {
+				c.errors << e
+			}
+		}
+
+		// NOTE: no need to restore "current": current = current->enclosing;
+		// NOTE: not on heap currently
+		// unsafe { free(nc) }
+
+		c.emit_constant(fun)
+		c.emit_op(.pop)
+	}
+}
+
+pub fn (mut c Compiler) return_stmt(stmt ast.ReturnStmt) {
+	if expr := stmt.expr {
+		c.expr(expr)
+		c.emit_op(.return_value)
+	} else {
+		c.emit_op(.return)
+	}
 }
