@@ -5,7 +5,6 @@ import os
 import flag
 import w.scanner
 import w.parser
-import w.archive.interpreter_v1 as interpreter
 
 @[params]
 struct RunConfig {
@@ -105,20 +104,21 @@ fn run(source string, config RunConfig) ! {
 	if config.dump {
 		dump(stmt)
 	}
-	mut ip := interpreter.make(
-		source: s.buffer
-		file:   file_path
-	)
-
-	val := ip.interpret(stmt)
-	if ip.errors.len > 0 {
-		mut errors := ''
-		for e in ip.errors {
-			errors += e.msg() + '\n'
-		}
-		return error(errors.trim('\n'))
-	}
-	if config.dump {
-		dump(val)
-	}
+	panic('disabled old interpreter')
+	// mut ip := interpreter.make(
+	// 	source: s.buffer
+	// 	file:   file_path
+	// )
+	//
+	// val := ip.interpret(stmt)
+	// if ip.errors.len > 0 {
+	// 	mut errors := ''
+	// 	for e in ip.errors {
+	// 		errors += e.msg() + '\n'
+	// 	}
+	// 	return error(errors.trim('\n'))
+	// }
+	// if config.dump {
+	// 	dump(val)
+	// }
 }
