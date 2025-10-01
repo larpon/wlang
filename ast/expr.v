@@ -21,6 +21,7 @@ pub type Expr = ErrorExpr
 	| PrefixExpr // <operator><right>
 	| AssignExpr // <left> = <right>
 	| CallExpr // <expr>()
+	| IndexExpr // <left>[<expr>]
 	| MemberExpr // <left>.<ident>
 	| GroupExpr // (<expr>)
 	| FnExpr // fn<?ident>(<args>) <type> ?<{body}>
@@ -47,6 +48,9 @@ pub fn (e Expr) contains_ident(ident string) bool {
 		}
 		CallExpr {
 			e.callee.contains_ident(ident)
+		}
+		IndexExpr {
+			e.left.contains_ident(ident) || e.index.contains_ident(ident)
 		}
 		MemberExpr {
 			e.left.contains_ident(ident)
@@ -118,9 +122,7 @@ pub fn (e Expr) lookup_ident(ident string) ?Expr {
 			if e.left.contains_ident(ident) {
 				return e.left.lookup_ident(ident)
 			}
-			if e.right.contains_ident(ident) {
-				return e.right.lookup_ident(ident)
-			}
+			return e.right.lookup_ident(ident)
 		}
 		PrefixExpr {
 			return e.right.lookup_ident(ident)
@@ -129,12 +131,16 @@ pub fn (e Expr) lookup_ident(ident string) ?Expr {
 			if e.left.contains_ident(ident) {
 				return e.left.lookup_ident(ident)
 			}
-			if e.right.contains_ident(ident) {
-				return e.right.lookup_ident(ident)
-			}
+			return e.right.lookup_ident(ident)
 		}
 		CallExpr {
 			return e.callee.lookup_ident(ident)
+		}
+		IndexExpr {
+			if e.left.contains_ident(ident) {
+				return e.left.lookup_ident(ident)
+			}
+			return e.index.lookup_ident(ident)
 		}
 		MemberExpr {
 			return e.left.lookup_ident(ident)
@@ -181,7 +187,7 @@ pub fn (e Expr) scope_string() string {
 				exprs += '${expr.scope_string()}, '
 			}
 			exprs = exprs.trim_right(', ')
-			'[${exprs}]'
+			'([${exprs}])'
 		}
 		MapInitExpr {
 			mut exprs := ''
@@ -189,7 +195,7 @@ pub fn (e Expr) scope_string() string {
 				exprs += '${kv_pair.key.scope_string()}: ${kv_pair.value.scope_string()}, '
 			}
 			exprs = exprs.trim_right(', ')
-			'#{${exprs}}'
+			'(#{${exprs}})'
 		}
 		IdentExpr {
 			'${e.value}'
@@ -209,6 +215,9 @@ pub fn (e Expr) scope_string() string {
 				args += '(${arg.scope_string()})'
 			}
 			'(${e.callee.scope_string()}(${args}))'
+		}
+		IndexExpr {
+			'(${e.left.scope_string()}[${e.index.scope_string()}])'
 		}
 		MemberExpr {
 			'(${e.left.scope_string()}.${e.ident})'
@@ -352,6 +361,14 @@ pub:
 	callee Expr
 	end    w.Pos
 	args   []Expr
+}
+
+// <left>[<index>]
+pub struct IndexExpr {
+pub:
+	pos   w.Pos
+	left  Expr
+	index Expr
 }
 
 // <left>.<ident>

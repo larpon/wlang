@@ -44,19 +44,24 @@ pub fn (mut p Parser) type() ast.Type {
 	if p.match(.key_fn) {
 		return p.fn_type() or { return p.error_type('(${@FILE_LINE}) ${err.msg()}', pos: pos) }
 	}
+
+	mut type := w.Type.unknown
 	// Prefix/NUD
 	primitive_type := p.cur()
-	p.expect(.ident) or {
-		return p.error_type('(${@FILE_LINE}) could not parse primitive type: ${err.msg()}',
+	if p.match(.ident) {
+		type = w.Type.from(primitive_type.lexeme) or {
+			return p.types.get_ident(primitive_type.lexeme) or {
+				return p.error_type('(${@FILE_LINE}) primitive type conversion of "${primitive_type.lexeme}" failed.',
+					pos: pos
+				)
+			}
+		}
+	} else if p.match(.string) {
+		type = .string
+	} else {
+		return p.error_type('(${@FILE_LINE}) could not parse primitive type from "${p.cur().kind}"',
 			pos: pos
 		)
-	}
-	type := w.Type.from(primitive_type.lexeme) or {
-		return p.types.get_ident(primitive_type.lexeme) or {
-			return p.error_type('(${@FILE_LINE}) primitive type conversion of "${primitive_type.lexeme}" failed.',
-				pos: pos
-			)
-		}
 	}
 
 	return ast.PrimitiveType{
@@ -130,6 +135,11 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 		}
 		ast.CallExpr {
 			p.type_from_expr(expr.callee) // TODO: figure out/check if this is correct
+		}
+		ast.IndexExpr {
+			// <left>[<index>]
+			typ := p.type_from_expr(expr.left).type // TODO: figure out/check if this is correct
+			ast.Type.primitive(typ)
 		}
 		ast.MemberExpr {
 			// <left>.<ident>

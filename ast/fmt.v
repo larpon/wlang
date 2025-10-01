@@ -216,6 +216,9 @@ pub fn (mut f Fmt) expr(expr Expr) string {
 			args = args.trim_right(', ') + ')'
 			'${f.expr(expr.callee)}${args}'
 		}
+		IndexExpr {
+			'${f.expr(expr.left)}[${f.expr(expr.index)}]'
+		}
 		FnExpr {
 			ident := if expr.ident != '<anon fn>' { ' ' + expr.ident } else { '' }
 			mut captures := if expr.captures.len > 0 { ' [' } else { '' }

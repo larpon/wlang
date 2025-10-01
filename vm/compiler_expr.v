@@ -110,8 +110,13 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			assert expr.kv_exprs.len <= 255, 'TODO: map length'
 			c.emit_op_byte(.map, u8(expr.kv_exprs.len))
 		}
+		ast.IndexExpr {
+			c.expr(expr.left)
+			c.expr(expr.index)
+			c.emit_op(.index)
+		}
 		else {
-			panic('unimplemented expr: ${expr}')
+			panic('(${@FILE_LINE}) unimplemented expr: ${expr}')
 		}
 	}
 }

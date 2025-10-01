@@ -237,6 +237,7 @@ pub fn call_expr(mut p Parser, left ast.Expr) ast.Expr {
 	tok := p.cur()
 	start_pos := tok.pos()
 
+	// NOTE: no "p.expect(.lpar) or { ... }" here since the caller (primary_expr) does a p.next()...
 	if tok.kind != .lpar {
 		return p.error_expr('(${@FILE_LINE}) could not parse call expression', pos: start_pos)
 	}
@@ -280,6 +281,40 @@ pub fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 		callee: callee
 		end:    paren.pos()
 		args:   arguments
+	}
+}
+
+// index_expr parses code like `<left expr>[<index expr>]`
+pub fn index_expr(mut p Parser, left ast.Expr) ast.Expr {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
+
+	tok := p.cur()
+	start_pos := tok.pos()
+
+	p.expect(.lsbr) or {
+		return p.error_expr('(${@FILE_LINE}) could not parse end of index access expression: ${err.msg()}',
+			pos: p.cur().pos()
+		)
+	}
+	if tok.kind != .lsbr {
+		return p.error_expr('(${@FILE_LINE}) could not parse index access expression.',
+			pos: start_pos
+		)
+	}
+
+	mut index_expr := p.expr(.lowest)
+
+	p.expect(.rsbr) or {
+		return p.error_expr('(${@FILE_LINE}) could not parse end of index access expression: ${err.msg()}',
+			pos: p.cur().pos()
+		)
+	}
+	return ast.IndexExpr{
+		left:  left
+		index: index_expr
 	}
 }
 
@@ -498,9 +533,8 @@ pub fn (mut p Parser) map_init_expr() ast.Expr {
 				pos: start_pos.extend(p.cur().pos())
 			)
 		}
-	}
-	// #[<type>]<type>{...}
-	if p.match(.lsbr) {
+	} else if p.match(.lsbr) {
+		// #[<type>]<type>{...}
 		tok = p.cur()
 		key_type = p.type()
 		p.expect(.rsbr) or {

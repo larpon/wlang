@@ -545,6 +545,14 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 			// 	slot := frame.read_byte()
 			// 	// frame.slots[slot] = v.stack_peek(0)
 			// }
+			.index {
+				index := v.stack_pop()
+				left := v.stack_pop()
+				v.execute_index_expr(left, index) or {
+					v.runtime_error('(${@FILE_LINE}) ${instruction} failed executing index expression: ${err.msg()}')
+					return .runtime_error
+				}
+			}
 			.array {
 				len := int(frame.read_byte())
 				array := v.build_array(v.stack_ip - len, v.stack_ip)
@@ -558,7 +566,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				v.stack_push(hash_map)
 			}
 			else {
-				panic('unimplemented instruction ${instruction}')
+				panic('(${@FILE_LINE}) unimplemented instruction ${instruction}')
 			}
 		}
 		$if debug_execution ? {
@@ -573,6 +581,38 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 		}
 	}
 	return .unknown
+}
+
+pub fn (mut v VM) execute_index_expr(left Value, index Value) ! {
+	match left {
+		[]Value {
+			if index is int {
+				v.execute_array_index(left, index)!
+				return
+			}
+		}
+		Map {
+			v.execute_hash_index(left, index)!
+			return
+		}
+		else {}
+	}
+	return error('index operator not supported for type `${left.kind()}`.')
+}
+
+fn (mut v VM) execute_array_index(array []Value, index int) ! {
+	max := array.len - 1
+	if index < 0 || index > max {
+		return error('index out of range 0 - ${max}')
+	}
+	v.stack_push(array[index])
+}
+
+fn (mut v VM) execute_hash_index(hash_map Map, index Value) ! {
+	value := hash_map.get(index) or {
+		return error('getting value from hash map failed: ${err.msg()}')
+	}
+	v.stack_push(value)
 }
 
 pub fn (v &VM) build_array(index_from int, index_to int) []Value {
@@ -703,7 +743,7 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			return offset + 1 + 4
 		}
 		.nil, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate, .true,
-		.false, .print, .pop {
+		.false, .print, .pop, .index {
 			// simpleInstruction
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 			// return offset + 1

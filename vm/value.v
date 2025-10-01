@@ -44,8 +44,8 @@ pub fn (mut m Map) set(key Value, value Value) {
 	m.m[key.string()] = value
 }
 
-pub fn (m &Map) get(key Value) Value {
-	return m.m[key.string()] or { c_nil }
+pub fn (m &Map) get(key Value) !Value {
+	return m.m[key.string()] or { return error('Map.get(${key.string()}) not found') }
 }
 
 pub fn (m &Map) len() int {

@@ -75,10 +75,11 @@ fn (mut p Parser) register_token_lookups() {
 	p.register_prefix(.not, prefix_expr)
 	// nud(token.OPEN_BRACKET, parse_array_literal_expr)
 	//
-	// Field access / Computed // Call
+	// Field / access / Computed / Call
 	p.register_infix(.dot, member_expr)
 	// led(token.OPEN_BRACKET, member, parse_member_expr)
 	p.register_infix(.lpar, call_expr)
+	p.register_infix(.lsbr, index_expr)
 	//
 	// Grouping Expr
 	p.register_prefix(.lpar, grouping_expr)
