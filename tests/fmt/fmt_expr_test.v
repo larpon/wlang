@@ -53,7 +53,7 @@ fn test_results() {
 		'[1.0,2.0,3.0,]':                   '[1.0, 2.0, 3.0]'
 		'[1.2,2.1,3.3,]':                   '[1.2, 2.1, 3.3]'
 		'["42","ddd",\'yo\']':              "['42', 'ddd', 'yo']"
-		// TODO: make scanner handle escapes '["42","ddd",\'yo\'\']':            '[\'42\', \'ddd\', "yo\'"]'
+		// TODO: make scanner handle escapes and/or fix this test...: '["42","ddd",\'yo\'\']':            '[\'42\', \'ddd\', "yo\'"]'
 		'[true,false, true,   \t   false]': '[true, false, true, false]'
 		'[1 + 2, 2 + 3, 3 + 3,]':           '[1 + 2, 2 + 3, 3 + 3]'
 	}
