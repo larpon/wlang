@@ -73,7 +73,7 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 			return p.map_init_expr()
 		}
 		else {
-			return p.error_expr('(${@FILE_LINE}) no match for primary expression for Kind.${tok.kind} (${tok.lexeme})',
+			return p.error_expr('(${@FILE_LINE}) no match for primary expression for Kind.${tok.kind} (${tok.lexeme}).',
 				pos: tok.pos()
 			)
 		}
@@ -130,13 +130,13 @@ pub fn grouping_expr(mut p Parser) ast.Expr {
 	}
 	start_pos := p.cur().pos()
 	p.expect(.lpar) or {
-		return p.error_expr('(${@FILE_LINE}) could not parse group expression ${err.msg()}',
+		return p.error_expr('(${@FILE_LINE}) could not parse group expression: ${err.msg()}',
 			pos: start_pos
 		)
 	}
 	expr := p.expr(.lowest)
 	p.expect(.rpar) or {
-		return p.error_expr('(${@FILE_LINE}) could not parse group expression ${err.msg()}',
+		return p.error_expr('(${@FILE_LINE}) could not parse group expression: ${err.msg()}',
 			pos: start_pos
 		)
 	}
@@ -239,7 +239,7 @@ pub fn call_expr(mut p Parser, left ast.Expr) ast.Expr {
 
 	// NOTE: no "p.expect(.lpar) or { ... }" here since the caller (primary_expr) does a p.next()...
 	if tok.kind != .lpar {
-		return p.error_expr('(${@FILE_LINE}) could not parse call expression', pos: start_pos)
+		return p.error_expr('(${@FILE_LINE}) could not parse call expression.', pos: start_pos)
 	}
 
 	mut expr := left
@@ -272,7 +272,7 @@ pub fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 	}
 
 	paren := p.expect(.rpar) or {
-		return p.error_expr('(${@FILE_LINE}) could not parse end of call expression ${err.msg()}',
+		return p.error_expr('(${@FILE_LINE}) could not parse end of call expression: ${err.msg()}',
 			pos: p.cur().pos()
 		)
 	}
@@ -329,11 +329,11 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		return stmt.to_expr()
 	}
 	if stmt is ast.ErrorStmt {
-		return p.error_expr('(${@FILE_LINE}) expected FnDeclStmt got an error: ${stmt.value.text}',
+		return p.error_expr('(${@FILE_LINE}) expected FnDeclStmt got an error: ${stmt.value.text}.',
 			pos: stmt.value.location.pos
 		)
 	}
-	return p.error_expr('(${@FILE_LINE}) could not parse fn FnDeclStmt ${stmt}', pos: stmt.pos)
+	return p.error_expr('(${@FILE_LINE}) could not parse fn FnDeclStmt ${stmt}.', pos: stmt.pos)
 }
 
 // member_expr parses code like `<left>.<ident>`.
@@ -349,13 +349,13 @@ pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
 	// dump(left)
 	// dump(tok)
 	p.expect(.dot) or {
-		return p.error_expr('(${@FILE_LINE}) could not parse member access expression ${err.msg()}',
+		return p.error_expr('(${@FILE_LINE}) could not parse member access expression: ${err.msg()}',
 			pos: start_pos
 		)
 	}
 	ident := p.cur()
 	p.expect(.ident) or {
-		return p.error_expr('(${@FILE_LINE}) could not parse identifier of member access expression ${err.msg()}',
+		return p.error_expr('(${@FILE_LINE}) could not parse identifier of member access expression: ${err.msg()}',
 			pos: ident.pos()
 		)
 	}
@@ -375,7 +375,7 @@ pub fn (mut p Parser) array_init_expr() ast.Expr {
 	mut tok := p.cur()
 	start_pos := tok.pos()
 	p.expect(.lsbr) or {
-		return p.error_expr('(${@FILE_LINE}) could not parse array init expression ${err.msg()}',
+		return p.error_expr('(${@FILE_LINE}) could not parse array init expression: ${err.msg()}',
 			pos: start_pos
 		)
 	}
@@ -384,25 +384,25 @@ pub fn (mut p Parser) array_init_expr() ast.Expr {
 			location: w.Location{
 				pos: start_pos
 			}
-			text:     '(${@FILE_LINE}) could not resolve type for array'
+			text:     '(${@FILE_LINE}) could not resolve type for array.'
 		}
 	})
 	if p.match(.rsbr) {
 		// []<type>{<init>}
 		type = p.type()
 		if type.w() == .unknown {
-			return p.error_expr('(${@FILE_LINE}) expected a known type for array',
+			return p.error_expr('(${@FILE_LINE}) expected a known type for array.',
 				pos: p.cur().pos()
 			)
 		}
 		p.expect(.lcbr) or {
-			return p.error_expr('(${@FILE_LINE}) could not parse array initializer expression ${err.msg()}',
+			return p.error_expr('(${@FILE_LINE}) could not parse array initializer expression: ${err.msg()}',
 				pos: start_pos.extend(p.cur().pos())
 			)
 		}
 		// TODO: rest
 		p.expect(.rcbr) or {
-			return p.error_expr('(${@FILE_LINE}) could not parse end of array initializer expression ${err.msg()}',
+			return p.error_expr('(${@FILE_LINE}) could not parse end of array initializer expression: ${err.msg()}',
 				pos: start_pos.extend(p.cur().pos())
 			)
 		}
@@ -432,8 +432,9 @@ pub fn (mut p Parser) array_init_expr() ast.Expr {
 			break
 		}
 	}
-	p.expect(.rsbr) or {
-		return p.error_expr('(${@FILE_LINE}) could not parse end of array init expression ${err.msg()}',
+	// NOTE: no "p.expect(.rsbr) or { ... }" here since the caller (primary_expr) does a p.next()...
+	if p.cur().kind != .rsbr {
+		return p.error_expr('(${@FILE_LINE}) unexpected token "${tok.kind}" after array init expression.',
 			pos: start_pos.extend(p.cur().pos())
 		)
 	}
@@ -442,7 +443,7 @@ pub fn (mut p Parser) array_init_expr() ast.Expr {
 		type = p.type_from_expr(exprs[0])
 	}
 	if type.w() == .unknown {
-		return p.error_expr('(${@FILE_LINE}) could not infer type for array',
+		return p.error_expr('(${@FILE_LINE}) could not infer type for array.',
 			pos: start_pos
 		)
 	}
@@ -469,7 +470,7 @@ pub fn (mut p Parser) map_init_expr() ast.Expr {
 	mut tok := p.cur()
 	start_pos := tok.pos()
 	p.expect(.hash) or {
-		return p.error_expr('(${@FILE_LINE}) could not parse map init expression ${err.msg()}',
+		return p.error_expr('(${@FILE_LINE}) could not parse map init expression: ${err.msg()}',
 			pos: start_pos
 		)
 	}
@@ -479,7 +480,7 @@ pub fn (mut p Parser) map_init_expr() ast.Expr {
 			location: w.Location{
 				pos: start_pos
 			}
-			text:     '(${@FILE_LINE}) could not resolve key type for map'
+			text:     '(${@FILE_LINE}) could not resolve key type for map.'
 		}
 	})
 	mut value_type := ast.Type(ast.ErrorType{
@@ -487,7 +488,7 @@ pub fn (mut p Parser) map_init_expr() ast.Expr {
 			location: w.Location{
 				pos: start_pos
 			}
-			text:     '(${@FILE_LINE}) could not resolve value type for map'
+			text:     '(${@FILE_LINE}) could not resolve value type for map.'
 		}
 	})
 
@@ -501,7 +502,7 @@ pub fn (mut p Parser) map_init_expr() ast.Expr {
 				kv_tok_start := p.cur()
 				key_expr := p.expr(.lowest)
 				p.expect(.colon) or {
-					return p.error_expr('(${@FILE_LINE}) could not parse map key/value pair expression ${err.msg()}',
+					return p.error_expr('(${@FILE_LINE}) could not parse map key/value pair expression: ${err.msg()}',
 						pos: kv_tok_start.pos().extend(p.cur().pos())
 					)
 				}
@@ -528,8 +529,8 @@ pub fn (mut p Parser) map_init_expr() ast.Expr {
 		} else {
 			// TODO: error
 		}
-		p.expect(.rcbr) or {
-			return p.error_expr('(${@FILE_LINE}) could not parse end of map init expression ${err.msg()}',
+		if p.cur().kind != .rcbr {
+			return p.error_expr('(${@FILE_LINE}) expected "}" but got "${p.cur().kind}" at end of map init expression.',
 				pos: start_pos.extend(p.cur().pos())
 			)
 		}
@@ -538,31 +539,31 @@ pub fn (mut p Parser) map_init_expr() ast.Expr {
 		tok = p.cur()
 		key_type = p.type()
 		p.expect(.rsbr) or {
-			return p.error_expr('(${@FILE_LINE}) could not parse empty map type expression ${err.msg()}',
+			return p.error_expr('(${@FILE_LINE}) could not parse empty map type expression: ${err.msg()}',
 				pos: start_pos.extend(p.cur().pos())
 			)
 		}
 		value_type = p.type()
 		p.expect(.lcbr) or {
-			return p.error_expr('(${@FILE_LINE}) could not parse start of empty map init expression ${err.msg()}',
+			return p.error_expr('(${@FILE_LINE}) could not parse start of empty map init expression: ${err.msg()}',
 				pos: start_pos.extend(p.cur().pos())
 			)
 		}
 		// TODO: initializer
 		p.expect(.rcbr) or {
-			return p.error_expr('(${@FILE_LINE}) could not parse end of empty map init expression ${err.msg()}',
+			return p.error_expr('(${@FILE_LINE}) could not parse end of empty map init expression: ${err.msg()}',
 				pos: start_pos.extend(p.cur().pos())
 			)
 		}
 	}
 
 	if key_type.w() == .unknown {
-		return p.error_expr('(${@FILE_LINE}) could not infer type for map keys',
+		return p.error_expr('(${@FILE_LINE}) could not infer type for map keys.',
 			pos: p.cur().pos()
 		)
 	}
 	if value_type.w() == .unknown {
-		return p.error_expr('(${@FILE_LINE}) could not infer type for map values',
+		return p.error_expr('(${@FILE_LINE}) could not infer type for map values.',
 			pos: p.cur().pos()
 		)
 	}
