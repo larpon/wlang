@@ -66,7 +66,7 @@ fn run(source string, config RunConfig) ! {
 		file_path = '<memory>'
 	}
 	mut v := vm.make()
-	r := v.interpret(source: source_code, file: file_path, dump: config.dump) or {
+	r := v.interpret(source: source_code, file: file_path) or {
 		return error('VM interpreter failed: ${err.msg()}')
 	}
 	if v.errors.len > 0 {
