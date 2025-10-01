@@ -3,22 +3,6 @@ module parser
 import w.ast
 import w.token
 
-// pub enum BindingPower {
-// 	default
-// 	comma
-// 	assignment
-// 	logical
-// 	relational
-// 	additive
-// 	multiplicative
-// 	unary
-// 	call
-// 	member // fields / methods
-// 	primary
-// }
-
-// type StmtFunc = fn (mut Parser) ast.Stmt
-
 type PrefixFn = fn (mut Parser) ast.Expr
 
 type InfixFn = fn (mut Parser, ast.Expr) ast.Expr
