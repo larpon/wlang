@@ -13,10 +13,10 @@ pub type Stmt = ErrorStmt
 	| BreakStmt
 	| ContinueStmt
 	| ReturnStmt
-	| FnDeclStmt
 	| StructDeclStmt
 	| SemicolonStmt
 
+// | FnDeclStmt
 // | Comment
 
 pub fn (s Stmt) scope_string() string {
@@ -71,15 +71,6 @@ pub fn (s Stmt) scope_string() string {
 		ReturnStmt {
 			// expr ?Expr
 			'return TODO'
-		}
-		FnDeclStmt {
-			// ident    string
-			// receiver ?Receiver
-			// captures []string
-			// params   []FnParameter
-			// body     ?Stmt
-			// type     Type
-			'TODO FnDeclStmt'
 		}
 		StructDeclStmt {
 			'TODO StructDeclStmt'
@@ -182,42 +173,6 @@ pub struct ReturnStmt {
 pub mut:
 	pos  w.Pos
 	expr ?Expr
-}
-
-pub struct FnParameter {
-pub mut:
-	pos   w.Pos
-	ident string
-	type  Type
-	// is_mut bool
-}
-
-// fn <ident>(<FnParameter>,?) <type> <block stmt>
-pub struct FnDeclStmt {
-pub mut:
-	pos         w.Pos
-	ident       string
-	receiver    ?Receiver
-	captures    []string
-	params      []FnParameter
-	body        ?Stmt
-	return_type Type
-}
-
-pub fn (s &FnDeclStmt) is_anon() bool {
-	return s.ident == ''
-}
-
-pub fn (s FnDeclStmt) to_expr() Expr {
-	return FnExpr{
-		pos:   s.pos
-		ident: s.ident
-		// receiver: s.receiver // NOTE: function expressions can not be struct (receiver) methods
-		captures:    s.captures
-		params:      s.params
-		body:        s.body
-		return_type: s.return_type
-	}
 }
 
 // `struct St { f1 int ... }`

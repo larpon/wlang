@@ -29,11 +29,6 @@ pub fn (mut c Compiler) stmt(stmt ast.Stmt) {
 			c.print_stmt(stmt)
 		}
 		ast.SemicolonStmt {}
-		ast.FnDeclStmt {
-			c.fn_decl_stmt(stmt)
-			// NOTE: the .pop is here because that is how it looks in Monkey lang
-			c.emit_op(.pop)
-		}
 		ast.ReturnStmt {
 			c.return_stmt(stmt)
 		}
@@ -129,64 +124,6 @@ pub fn (mut c Compiler) assert_stmt(stmt ast.AssertStmt) {
 pub fn (mut c Compiler) print_stmt(stmt ast.PrintStmt) {
 	c.expr(stmt.expr)
 	c.emit_op(.print)
-}
-
-pub fn (mut c Compiler) fn_decl_stmt(stmt ast.FnDeclStmt) {
-	// pub struct FnDeclStmt {
-	// pub mut:
-	// 	pos         w.Pos
-	// 	ident       string
-	// 	receiver    ?Receiver
-	// 	captures    []string
-	// 	params      []FnParameter
-	// 	body        ?Stmt
-	// 	return_type Type
-	// }
-
-	if stmt.is_anon() {
-		// TODO: should be a checker error?!
-		c.error('can not declare a function with no name. Use `name :: fn() ...` or `fn name() ...` to declare a function',
-			pos: stmt.pos
-		)
-		return
-	}
-
-	if body := stmt.body {
-		// dump(stmt)
-		mut nc := make_compiler(c.config)
-		// mut nc := new_compiler(c.config)
-		nc.enclosing = unsafe { &c }
-		nc.init(.function)
-
-		nc.compile(body) or {
-			panic('TODO: this needs fixing. Nested compiler errored with: ${err.msg()}')
-		}
-
-		chunk := nc.chunk()
-
-		if nc.errors.len > 0 {
-			// mut errors := ''
-			for e in nc.errors {
-				// errors += e.msg() + '\n'
-				c.errors << e
-			}
-			// return error(errors.trim('\n'))
-		}
-
-		fun := Fn{
-			arity: stmt.params.len
-			chunk: chunk
-			name:  stmt.ident
-		}
-
-		// NOTE: no need to restore "current": current = current->enclosing;
-		// NOTE: not on heap currently
-		// unsafe { free(nc) }
-
-		// global_index := c.define_var(stmt.ident, scope: .global, is_const: true)
-		// c.emit_op_byte(.set_global, u8(global_index))
-		c.emit_constant(fun)
-	}
 }
 
 pub fn (mut c Compiler) return_stmt(stmt ast.ReturnStmt) {

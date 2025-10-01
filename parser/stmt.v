@@ -2,7 +2,7 @@ module parser
 
 import w
 import w.ast
-import w.token
+// import w.token
 
 pub fn (mut p Parser) stmt() ast.Stmt {
 	tok := p.cur()
@@ -30,9 +30,10 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 		.key_if {
 			return p.if_stmt()
 		}
-		.key_fn {
-			return p.fn_decl_stmt()
-		}
+		// TODO: replace FnDeclStmt and FnExpr with FnLitExpr
+		// .key_fn {
+		// 	return p.fn_decl_stmt()
+		// }
 		.key_struct {
 			return p.struct_decl_stmt()
 		}
@@ -62,6 +63,10 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 
 // block_stmt parses code like `{ ... }`.
 pub fn (mut p Parser) block_stmt() ast.Stmt {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
 	start_pos := p.cur().pos()
 	p.expect(.lcbr) or {
 		return p.error_stmt('(${@FILE_LINE}) error parsing start of block statement ${err.msg()}',
@@ -89,6 +94,10 @@ pub fn (mut p Parser) block_stmt() ast.Stmt {
 
 // decl_stmt parses `x :: ` or `x := `
 pub fn (mut p Parser) decl_stmt() ast.Stmt {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
 	ident := p.cur()
 	p.expect(.ident) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse declaration statement ${err.msg()}',
@@ -128,6 +137,10 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 
 // assert_stmt parses `assert <expr>, <expr>`
 pub fn (mut p Parser) assert_stmt() ast.Stmt {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
 	start_pos := p.cur().pos()
 	p.expect(.key_assert) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse assert statement ${err.msg()}',
@@ -143,6 +156,10 @@ pub fn (mut p Parser) assert_stmt() ast.Stmt {
 
 // print_stmt parses `(e)print(ln)(<expr>)`
 pub fn (mut p Parser) print_stmt() ast.Stmt {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
 	tok := p.cur()
 	start_pos := tok.pos()
 	if tok.lexeme !in w.print_identifiers {
@@ -164,6 +181,10 @@ pub fn (mut p Parser) print_stmt() ast.Stmt {
 
 // if_stmt parses `if <expr> <{block stmt}>`
 pub fn (mut p Parser) if_stmt() ast.Stmt {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
 	start_pos := p.cur().pos()
 	p.expect(.key_if) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse if statement ${err.msg()}',
@@ -214,6 +235,10 @@ pub fn (mut p Parser) if_stmt() ast.Stmt {
 
 // for_stmt parses `for (<expr>); (<expr>); (<expr>) <{block stmt}>`
 pub fn (mut p Parser) for_stmt() ast.Stmt {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
 	mut pos := p.cur().pos()
 	start_pos := pos
 	p.expect(.key_for) or {
@@ -276,6 +301,10 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 }
 
 pub fn (mut p Parser) break_stmt() ast.Stmt {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
 	mut pos := p.cur().pos()
 	p.expect(.key_break) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse break statement ${err.msg()}', pos: pos)
@@ -315,205 +344,12 @@ pub fn (mut p Parser) return_stmt() ast.Stmt {
 	}
 }
 
-// fn_decl_stmt parses code like `fn <ident>(<parameter,>?) <{block stmt}>`
-pub fn (mut p Parser) fn_decl_stmt() ast.Stmt {
-	return fn_decl_stmt(mut p)
-}
-
-// fn_decl_stmt parses code like `fn <(s Type)> <ident>(<parameter,>?) <{block stmt}>`
-pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
-	start_pos := p.cur().pos()
-	p.expect(.key_fn) or {
-		return p.error_stmt('(${@FILE_LINE}) error parsing start of function declaration statement ${err.msg()}',
-			pos: start_pos
-		)
-	}
-
-	mut captures := []string{}
-	mut is_method := false
-	mut receiver_name := token.make(.error, '', start_pos)
-	mut receiver_type := token.make(.error, '', start_pos)
-	// NOTE: done like this to solve parsing anon functions looking like this: `fn (a type) <type> {}`
-	if p.cur().kind == .lpar && p.peek(1).kind == .ident && p.peek(2).kind == .ident
-		&& p.peek(2).lexeme.starts_with_capital() {
-		p.expect(.lpar) or {
-			return p.error_stmt('(${@FILE_LINE}) error parsing receiver name of method declaration statement ${err.msg()}',
-				pos: p.cur().pos()
-			)
-		}
-
-		// receiver for method
-		receiver_name = p.cur()
-		p.expect(.ident) or {
-			return p.error_stmt('(${@FILE_LINE}) error parsing receiver name of method declaration statement ${err.msg()}',
-				pos: p.cur().pos()
-			)
-		}
-		receiver_type = p.cur()
-		p.expect(.ident) or {
-			return p.error_stmt('(${@FILE_LINE}) error parsing receiver type of method declaration statement ${err.msg()}',
-				pos: p.cur().pos()
-			)
-		}
-
-		p.expect(.rpar) or {
-			return p.error_stmt('(${@FILE_LINE}) no ")" found at end of method declaration statement ${err.msg()}',
-				pos: start_pos.extend(p.cur().pos())
-			)
-		}
-		is_method = true
-	} else {
-		// Captured variables
-		if p.match(.lsbr) {
-			for !p.done() {
-				capture_ident := p.cur()
-				p.expect(.ident) or {
-					return p.error_stmt('(${@FILE_LINE}) no identifier found in capture list for function declaration statement ${err.msg()}',
-						pos: p.cur().pos()
-					)
-				}
-				captures << capture_ident.lexeme
-				// TODO: limit amount of arguments!?
-				if p.match(.comma) {
-					continue
-				}
-				break
-			}
-			p.expect(.rsbr) or {
-				return p.error_stmt('(${@FILE_LINE}) no "]" found at end of capture list for function declaration statement ${err.msg()}',
-					pos: p.cur().pos()
-				)
-			}
-		}
-	}
-
-	ident := if p.match(.ident) {
-		p.peek(-1).lexeme
-	} else {
-		''
-	}
-
-	// ident := p.cur().lexeme
-	// p.expect(.ident) or {
-	// 	m_or_f := if is_method { 'method' } else { 'function' }
-	// 	return p.error_stmt('(${@FILE_LINE}) expecting name ident in ${m_or_f} declaration statement ${err.msg()}',
-	// 		pos: p.cur().pos()
-	// 	)
-	// }
-
-	p.expect(.lpar) or {
-		return p.error_stmt('(${@FILE_LINE}) no "(" found in function declaration statement ${err.msg()}',
-			pos: p.cur().pos()
-		)
-	}
-	mut parameters := []ast.FnParameter{}
-
-	for !p.done() && p.cur().kind != .rpar {
-		param_ident := p.cur()
-		p.expect(.ident) or {
-			return p.error_stmt('(${@FILE_LINE}) no identifier found in function parameters declaration statement ${err.msg()}',
-				pos: p.cur().pos()
-			)
-		}
-
-		type := p.type()
-		parameter := ast.FnParameter{
-			pos:   param_ident.pos()
-			ident: param_ident.lexeme
-			type:  type
-		}
-		// dump(parameter)
-		parameters << parameter
-		// TODO: limit amount of arguments!?
-		if p.match(.comma) {
-			continue
-		}
-		break
-	}
-
-	p.expect(.rpar) or {
-		return p.error_stmt('(${@FILE_LINE}) could not parse end of call expression ${err.msg()}',
-			pos: p.cur().pos()
-		)
-	}
-
-	return_pos := p.cur().pos()
-	mut return_type := ast.Type(ast.Type.primitive(.void))
-	if p.cur().kind in [.ident, .key_fn] {
-		return_type = p.type()
-	}
-	// NOTE: for now there's always a function body
-	mut wrapped_body := ?ast.Stmt(none)
-	body := p.block_stmt()
-	if body is ast.ErrorStmt {
-		return body
-	}
-
-	mut receiver := ?ast.Receiver(none)
-	if is_method {
-		receiver = ast.Receiver{
-			name:  receiver_name.lexeme
-			ident: receiver_type.lexeme
-		}
-	}
-
-	// TODO: should be checker errors
-	w_return_type := return_type.w()
-	// dump(body)
-	body_block := body as ast.BlockStmt
-	if body_block.body.len > 0 {
-		last_stmt := body_block.body.last()
-		if last_stmt is ast.ReturnStmt {
-			// dump(last_stmt)
-			if _ := last_stmt.expr {
-				// if last_stmt_expr := last_stmt.expr {
-				// TODO: missing functionality for looking up the type of identifiers...
-				// dump(p.type_from_expr(last_stmt_expr))
-				// w_return_expr_type := p.type_from_expr(last_stmt_expr).w()
-				// if w_return_type != w_return_expr_type {
-				// 	return p.error_stmt('(${@FILE_LINE}) function "${ident}" should return "${w_return_type}", not "${w_return_expr_type}"',
-				// 		pos:     last_stmt.pos
-				// 		details: w.Details{
-				// 			text: 'Function "${ident}" has a return type of ${w_return_type}'
-				// 		}
-				// 	)
-				// }
-			} else {
-				if w_return_type != .void {
-					return p.error_stmt('(${@FILE_LINE}) function "${ident}" should not return anything',
-						pos: last_stmt.pos
-					)
-				}
-			}
-		} else {
-			if w_return_type != .void {
-				return p.error_stmt('(${@FILE_LINE}) function "${ident}" should return "${w_return_type}"',
-					pos: last_stmt.pos
-				)
-			}
-		}
-	} else {
-		// No return statement but return type
-		if w_return_type != .void {
-			return p.error_stmt('(${@FILE_LINE}) function "${ident}" does not have a body so it can not return "${w_return_type}"',
-				pos: return_pos
-			)
-		}
-	}
-	wrapped_body = body
-	return ast.FnDeclStmt{
-		pos:         start_pos
-		ident:       ident
-		receiver:    receiver
-		captures:    captures
-		params:      parameters
-		body:        wrapped_body
-		return_type: return_type
-	}
-}
-
 // struct_decl_stmt parses `struct Name <{fields}>`
 pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
 	start_pos := p.cur().pos()
 	p.expect(.key_struct) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse struct declaration statement ${err.msg()}',
@@ -560,6 +396,10 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 }
 
 pub fn (mut p Parser) struct_decl_field() !ast.StructField {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
 	mut cur := p.cur()
 	start_pos := cur.pos()
 	p.expect(.ident) or { return error('(${@FILE_LINE}) ${err.msg()}') }
@@ -572,6 +412,10 @@ pub fn (mut p Parser) struct_decl_field() !ast.StructField {
 }
 
 pub fn (mut p Parser) semicolon_stmt() ast.Stmt {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
 	pos := p.cur().pos()
 	p.expect(.semicolon) or { return p.error_stmt('(${@FILE_LINE}) ${err.msg()}', pos: pos) }
 	return ast.SemicolonStmt{

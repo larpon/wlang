@@ -65,25 +65,6 @@ pub fn (mut f Fmt) walk(stmt Stmt) string {
 			expr := f.expr(stmt.expr)
 			s += '${indents}println(${expr})\n'
 		}
-		FnDeclStmt {
-			mut receiver := ''
-			if recv := stmt.receiver {
-				receiver = '(${recv.name} ${recv.ident}) '
-			}
-			mut body := ''
-			if b := stmt.body {
-				body = '${f.walk(b)}\n'
-			}
-			mut params := ''
-			for p in stmt.params {
-				params += '${p.ident} ${f.type(p.type)}, '
-			}
-			params = params.trim_right(' ,')
-			mut type := ''
-			type = '${f.type(stmt.return_type)}'
-
-			s += '${indents}fn ${receiver}${stmt.ident}(${params}) ${type}${body}'
-		}
 		ForStmt {
 			mut init := ''
 			if nit := stmt.init {
@@ -219,6 +200,25 @@ pub fn (mut f Fmt) expr(expr Expr) string {
 		IndexExpr {
 			'${f.expr(expr.left)}[${f.expr(expr.index)}]'
 		}
+		// TODO: FnDeclStmt {
+		// 	mut receiver := ''
+		// 	if recv := stmt.receiver {
+		// 		receiver = '(${recv.name} ${recv.ident}) '
+		// 	}
+		// 	mut body := ''
+		// 	if b := stmt.body {
+		// 		body = '${f.walk(b)}\n'
+		// 	}
+		// 	mut params := ''
+		// 	for p in stmt.params {
+		// 		params += '${p.ident} ${f.type(p.type)}, '
+		// 	}
+		// 	params = params.trim_right(' ,')
+		// 	mut type := ''
+		// 	type = '${f.type(stmt.return_type)}'
+		//
+		// 	s += '${indents}fn ${receiver}${stmt.ident}(${params}) ${type}${body}'
+		// }
 		FnExpr {
 			ident := if expr.ident != '' { ' ' + expr.ident } else { '' }
 			mut captures := if expr.captures.len > 0 { ' [' } else { '' }
