@@ -182,8 +182,8 @@ fn vm_compile_t_bool_6() ! {
 fn vm_compile_t_bool_7() ! {
 	mut av, af, ac := asserts.compile_code('!(5 - 4 > 3 * 2 != !true)')! // true
 
-	av.disassemble('${@FN} ("${ac.source}")', af.chunk)
-	dump(af.chunk.code)
+	// av.disassemble('${@FN} ("${ac.source}")', af.chunk)
+	// dump(af.chunk.code)
 
 	assert af.chunk.code.len == 18
 

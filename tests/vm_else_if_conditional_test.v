@@ -81,8 +81,8 @@ fn vm_compile_t_cond_2() ! {
 	// Tests that the second "else if true" branch is not evaluated since the first branch is `true`
 	mut av, af, ac := asserts.compile_code('if true { 10 } else if true { 20 } else { 30 } 3333')!
 
-	av.disassemble('${@FN}', af.chunk)
-	dump(af.chunk.code)
+	// av.disassemble('${@FN}', af.chunk)
+	// dump(af.chunk.code)
 
 	assert af.chunk.code.len == 24
 

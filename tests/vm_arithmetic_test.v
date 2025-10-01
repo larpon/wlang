@@ -179,7 +179,7 @@ fn vm_compile_t6() ! {
 
 fn vm_compile_t7() ! {
 	mut av, af, ac := asserts.compile_code('-(1 + 2)')!
-	av.disassemble('${@FN}', af.chunk)
+	// av.disassemble('${@FN}', af.chunk)
 	assert af.chunk.code.len == 8
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	assert af.chunk.code[2..4] == [u8(OpCode.constant), 1]

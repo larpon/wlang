@@ -81,8 +81,8 @@ fn vm_compile_t_cond_1() ! {
 fn vm_compile_t_cond_2() ! {
 	mut av, af, ac := asserts.compile_code('if true { 10 } else { 20 } 3333')!
 
-	av.disassemble('${@FN}', af.chunk)
-	dump(af.chunk.code)
+	// av.disassemble('${@FN}', af.chunk)
+	// dump(af.chunk.code)
 
 	assert af.chunk.code.len == 15
 

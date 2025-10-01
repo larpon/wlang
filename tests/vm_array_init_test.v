@@ -86,8 +86,8 @@ fn vm_t_3() ! {
 	code := '[1 + 2, 3 - 4, 5 * 6]'
 	mut av, af, ac := asserts.compile_code(code)!
 
-	av.disassemble('${@FN} ==\n== ${code}', af.chunk)
-	dump(af.chunk.code)
+	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
+	// dump(af.chunk.code)
 
 	assert af.chunk.code.len == 19
 

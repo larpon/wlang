@@ -163,8 +163,8 @@ fn vm_compile_t_4() ! {
 	code := 'one := 21; two := one; one + two'
 	mut av, af, ac := asserts.compile_code(code)!
 
-	av.disassemble('${@FN} ==\n== ${code}', af.chunk)
-	dump(af.chunk.code)
+	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
+	// dump(af.chunk.code)
 
 	assert af.chunk.code.len == 15
 
