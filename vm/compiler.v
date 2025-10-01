@@ -65,9 +65,10 @@ pub fn (mut c Compiler) init(fn_type FnType) {
 	c.fun_type = fn_type
 }
 
-pub fn (mut c Compiler) compile(node ast.Node) !Chunk {
+// compile compiles the AST `node` into it's VM chunk representation. Call `c.chunk/0` to get the compiled `Chunk`.
+pub fn (mut c Compiler) compile(node ast.Node) ! {
 	c.fun.chunk.init()
-	// Compile complete AST to this compiler's function chunk
+	// Compile complete AST to *this* compiler's function chunk
 	match node {
 		ast.Stmt {
 			c.stmt(node)
@@ -76,8 +77,10 @@ pub fn (mut c Compiler) compile(node ast.Node) !Chunk {
 			c.expr(node)
 		}
 	}
+	// c.emit_op(.return) // TODO: implict / explicit returns...
+}
 
-	c.emit_op(.return) // TODO: implict / explicit returns...
+pub fn (c &Compiler) chunk() Chunk {
 	return c.fun.chunk
 }
 
