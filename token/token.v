@@ -213,6 +213,20 @@ fn init() {
 // 	return potential_keyword in w.keywords
 // }
 
+// pub enum BindingPower {
+// 	default
+// 	comma
+// 	assignment
+// 	logical
+// 	relational
+// 	additive
+// 	multiplicative
+// 	unary
+// 	call
+// 	member // fields / methods
+// 	primary
+// }
+
 // Representation of highest and lowest precedence
 pub enum Precedence {
 	lowest
