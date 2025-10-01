@@ -188,7 +188,6 @@ pub fn (mut v VM) compile(config Config) !Fn {
 	c.init(.script)
 
 	c.compile(stmt)!
-	c.emit_op(.return) // TODO: implict / explicit returns...
 	chunk := c.chunk()
 
 	if c.errors.len > 0 {

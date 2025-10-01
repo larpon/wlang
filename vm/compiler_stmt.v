@@ -161,7 +161,7 @@ pub fn (mut c Compiler) fn_decl_stmt(stmt ast.FnDeclStmt) {
 		nc.compile(body) or {
 			panic('TODO: this needs fixing. Nested compiler errored with: ${err.msg()}')
 		}
-		// nc.emit_op(.return) // TODO: implict / explicit returns...
+
 		chunk := nc.chunk()
 
 		if nc.errors.len > 0 {
@@ -177,13 +177,6 @@ pub fn (mut c Compiler) fn_decl_stmt(stmt ast.FnDeclStmt) {
 			arity: stmt.params.len
 			chunk: chunk
 			name:  stmt.ident
-		}
-
-		// endCompiler:
-		if nc.errors.len > 0 {
-			for e in nc.errors {
-				c.errors << e
-			}
 		}
 
 		// NOTE: no need to restore "current": current = current->enclosing;

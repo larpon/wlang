@@ -77,7 +77,10 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 			c.expr(node)
 		}
 	}
-	// c.emit_op(.return) // TODO: implict / explicit returns...
+
+	if !c.is_last_op(.return_value) && !c.is_last_op(.return) {
+		c.emit_op(.return) // NOTE: for now functions *always* have a return as their last instruction
+	}
 }
 
 pub fn (c &Compiler) chunk() Chunk {
@@ -166,6 +169,9 @@ pub fn (mut c Compiler) emit_constant(value Value, meta Meta) {
 }
 
 pub fn (c &Compiler) is_last_op(op_code OpCode) bool {
+	if c.i_last_op < 0 || c.i_last_op >= c.fun.chunk.code.len {
+		return false
+	}
 	return c.fun.chunk.code[c.i_last_op] == u8(op_code)
 }
 
