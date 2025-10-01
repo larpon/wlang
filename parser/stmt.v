@@ -30,10 +30,6 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 		.key_if {
 			return p.if_stmt()
 		}
-		// TODO: replace FnDeclStmt and FnExpr with FnLitExpr
-		// .key_fn {
-		// 	return p.fn_decl_stmt()
-		// }
 		.key_struct {
 			return p.struct_decl_stmt()
 		}

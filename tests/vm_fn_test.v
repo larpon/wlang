@@ -27,7 +27,6 @@ fn vm_t_1() ! {
 
 	// 0002
 	// NOTE: the .pop is here because that is how it looks in Monkey lang
-	// it is "shoehorned" in via `ast.FnDeclStmt {}` in `compiler_stmt.v` in `Compiler.stmt/1`.
 	assert af.chunk.code[2..3] == [u8(OpCode.pop)]
 	// 0003
 	assert af.chunk.code[3..4] == [u8(OpCode.return)]
@@ -77,7 +76,6 @@ fn vm_t_2() ! {
 
 	// 0002
 	// NOTE: the .pop is here because that is how it looks in Monkey lang
-	// it is "shoehorned" in via `ast.FnDeclStmt {}` in `compiler_stmt.v` in `Compiler.stmt/1`.
 	assert af.chunk.code[2..3] == [u8(OpCode.pop)]
 	// 0003
 	assert af.chunk.code[3..4] == [u8(OpCode.return)]
@@ -129,7 +127,6 @@ fn vm_t_3() ! {
 
 	// 0002
 	// NOTE: the .pop is here because that is how it looks in Monkey lang
-	// it is "shoehorned" in via `ast.FnDeclStmt {}` in `compiler_stmt.v` in `Compiler.stmt/1`.
 	assert af.chunk.code[2..3] == [u8(OpCode.pop)]
 	// 0003
 	assert af.chunk.code[3..4] == [u8(OpCode.return)]
@@ -181,7 +178,6 @@ fn vm_t_4() ! {
 
 	// 0002
 	// NOTE: the .pop is here because that is how it looks in Monkey lang
-	// it is "shoehorned" in via `ast.FnDeclStmt {}` in `compiler_stmt.v` in `Compiler.stmt/1`.
 	assert af.chunk.code[2..3] == [u8(OpCode.pop)]
 	// 0003
 	assert af.chunk.code[3..4] == [u8(OpCode.return)]

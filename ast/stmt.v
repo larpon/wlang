@@ -16,7 +16,6 @@ pub type Stmt = ErrorStmt
 	| StructDeclStmt
 	| SemicolonStmt
 
-// | FnDeclStmt
 // | Comment
 
 pub fn (s Stmt) scope_string() string {

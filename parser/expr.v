@@ -106,14 +106,8 @@ pub fn (mut p Parser) expr(bp token.Precedence) ast.Expr {
 		)
 	}
 
-	// TODO: cheat for `fn f() {...}()` by checking if just done parsing FnDeclStmt??
-	// if tok.kind == .lpar && p.peek()
-	//
-	// dump(tok.kind)
 	mut left := prefix_fn(mut p)
 	tok = p.cur()
-	// dump(prefix_fn)
-	// dump(tok.kind)
 
 	// $if trace_parser ? {
 	// 	eprintln('>2 ${@FN} bp: ${bp} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
@@ -539,24 +533,6 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		return_type: return_type
 	}
 }
-
-// fn_expr parses code like `fn <ident>(<parameter,>?) <{block stmt}>`.
-// pub fn fn_expr(mut p Parser) ast.Expr {
-// 	$if trace_parser ? {
-// 		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-// 		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
-// 	}
-// 	stmt := p.fn_decl_stmt()
-// 	if stmt is ast.FnDeclStmt {
-// 		return stmt.to_expr()
-// 	}
-// 	if stmt is ast.ErrorStmt {
-// 		return p.error_expr('(${@FILE_LINE}) expected FnDeclStmt got an error: ${stmt.value.text}.',
-// 			pos: stmt.value.location.pos
-// 		)
-// 	}
-// 	return p.error_expr('(${@FILE_LINE}) could not parse fn FnDeclStmt ${stmt}.', pos: stmt.pos)
-// }
 
 // member_expr parses code like `<left>.<ident>`.
 pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {

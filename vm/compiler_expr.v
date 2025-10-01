@@ -116,11 +116,6 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			c.emit_op(.index)
 		}
 		ast.FnExpr {
-			// ast.FnDeclStmt {
-			// 	c.fn_decl_stmt(stmt)
-			// 	// NOTE: the .pop is here because that is how it looks in Monkey lang
-			// 	c.emit_op(.pop)
-			// }
 			c.fn_expr(expr)
 		}
 		else {

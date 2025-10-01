@@ -200,26 +200,15 @@ pub fn (mut f Fmt) expr(expr Expr) string {
 		IndexExpr {
 			'${f.expr(expr.left)}[${f.expr(expr.index)}]'
 		}
-		// TODO: FnDeclStmt {
-		// 	mut receiver := ''
-		// 	if recv := stmt.receiver {
-		// 		receiver = '(${recv.name} ${recv.ident}) '
-		// 	}
-		// 	mut body := ''
-		// 	if b := stmt.body {
-		// 		body = '${f.walk(b)}\n'
-		// 	}
-		// 	mut params := ''
-		// 	for p in stmt.params {
-		// 		params += '${p.ident} ${f.type(p.type)}, '
-		// 	}
-		// 	params = params.trim_right(' ,')
-		// 	mut type := ''
-		// 	type = '${f.type(stmt.return_type)}'
-		//
-		// 	s += '${indents}fn ${receiver}${stmt.ident}(${params}) ${type}${body}'
-		// }
 		FnExpr {
+			mut receiver := ''
+			if recv := expr.receiver {
+				receiver = '(${recv.name} ${recv.ident}) '
+			}
+
+			mut type := ''
+			type = '${f.type(expr.return_type)}'
+
 			ident := if expr.ident != '' { ' ' + expr.ident } else { '' }
 			mut captures := if expr.captures.len > 0 { ' [' } else { '' }
 			for c in expr.captures {
@@ -236,7 +225,7 @@ pub fn (mut f Fmt) expr(expr Expr) string {
 			if b := expr.body {
 				body = '${f.walk(b).trim_right('\n')}'
 			}
-			'fn${captures}${ident}${params}${body}'
+			'fn ${receiver}${captures}${ident}${params} ${type}${body}'
 		}
 		MemberExpr {
 			'${f.expr(expr.left)}.${expr.ident}'
