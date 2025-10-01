@@ -13,9 +13,9 @@ fn test_commands_in_cmd_dir_builds_and_runs() {
 		v_build_cmd := [v_exe, '"${v_file}"']
 		os.execute_or_panic(v_build_cmd.join(' '))
 		w_cmd := os.join_path(os.dir(v_file), os.file_name(v_file).trim_right('.v'))
-		defer { os.rm(w_cmd) or { panic('failed to remove "${w_cmd}"') } }
 		r := os.execute_or_panic([w_cmd, '-h'].join(' '))
 		dump(w_cmd)
 		dump(r)
+		os.rm(w_cmd) or { panic('failed to remove "${w_cmd}"') }
 	}
 }
