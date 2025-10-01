@@ -15,11 +15,16 @@ struct RunConfig {
 @[params]
 struct Options {
 	dump  bool
+	help  bool     @[short: h]
 	paths []string @[tail]
 }
 
 fn main() {
 	opt, _ := flag.to_struct[Options](arguments(), skip: 1)!
+	if opt.help {
+		println(flag.to_doc[Options]()!)
+		exit(0)
+	}
 	paths := opt.paths
 	if paths.len > 1 {
 		println('Usage: w [source_code_or_file.w]')
