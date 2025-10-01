@@ -220,7 +220,7 @@ pub fn (mut f Fmt) expr(expr Expr) string {
 			'${f.expr(expr.left)}[${f.expr(expr.index)}]'
 		}
 		FnExpr {
-			ident := if expr.ident != '<anon fn>' { ' ' + expr.ident } else { '' }
+			ident := if expr.ident != '' { ' ' + expr.ident } else { '' }
 			mut captures := if expr.captures.len > 0 { ' [' } else { '' }
 			for c in expr.captures {
 				captures += '${c}, '

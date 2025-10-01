@@ -31,6 +31,8 @@ pub fn (mut c Compiler) stmt(stmt ast.Stmt) {
 		ast.SemicolonStmt {}
 		ast.FnDeclStmt {
 			c.fn_decl_stmt(stmt)
+			// NOTE: the .pop is here because that is how it looks in Monkey lang
+			c.emit_op(.pop)
 		}
 		ast.ReturnStmt {
 			c.return_stmt(stmt)
@@ -141,6 +143,14 @@ pub fn (mut c Compiler) fn_decl_stmt(stmt ast.FnDeclStmt) {
 	// 	return_type Type
 	// }
 
+	if stmt.is_anon() {
+		// TODO: should be a checker error?!
+		c.error('can not declare a function with no name. Use `name :: fn() ...` or `fn name() ...` to declare a function',
+			pos: stmt.pos
+		)
+		return
+	}
+
 	if body := stmt.body {
 		// dump(stmt)
 		mut nc := make_compiler(c.config)
@@ -180,8 +190,9 @@ pub fn (mut c Compiler) fn_decl_stmt(stmt ast.FnDeclStmt) {
 		// NOTE: not on heap currently
 		// unsafe { free(nc) }
 
+		// global_index := c.define_var(stmt.ident, scope: .global, is_const: true)
+		// c.emit_op_byte(.set_global, u8(global_index))
 		c.emit_constant(fun)
-		c.emit_op(.pop)
 	}
 }
 

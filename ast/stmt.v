@@ -204,6 +204,10 @@ pub mut:
 	return_type Type
 }
 
+pub fn (s &FnDeclStmt) is_anon() bool {
+	return s.ident == ''
+}
+
 pub fn (s FnDeclStmt) to_expr() Expr {
 	return FnExpr{
 		pos:   s.pos

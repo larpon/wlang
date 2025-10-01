@@ -390,8 +390,16 @@ pub fn fn_decl_stmt(mut p Parser) ast.Stmt {
 	ident := if p.match(.ident) {
 		p.peek(-1).lexeme
 	} else {
-		'<anon fn>'
+		''
 	}
+
+	// ident := p.cur().lexeme
+	// p.expect(.ident) or {
+	// 	m_or_f := if is_method { 'method' } else { 'function' }
+	// 	return p.error_stmt('(${@FILE_LINE}) expecting name ident in ${m_or_f} declaration statement ${err.msg()}',
+	// 		pos: p.cur().pos()
+	// 	)
+	// }
 
 	p.expect(.lpar) or {
 		return p.error_stmt('(${@FILE_LINE}) no "(" found in function declaration statement ${err.msg()}',
