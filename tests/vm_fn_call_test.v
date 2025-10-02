@@ -14,14 +14,18 @@ fn test_results() {
 		fn_a_value.name = 'a' // TODO: FIXME: this is messy and a shoehorn...
 	}
 	code_and_result := {
-		'five_plus_ten :: fn() int { return 5 + 10 }; five_plus_ten()':                                                Value(15)
-		'one :: fn() int { return 1 }; two :: fn() int { return 2 }; one() + two()':                                   Value(3)
-		'a :: fn() int { return 1 }; b :: fn() int { return a() + 1 }; c :: fn() int { return b() + 1 }; c();':        Value(3)
-		'one :: fn() int { return 5 }; two :: fn() int { return one() }; three :: fn() int { return two() }; three()': Value(5)
-		'fn one() int { return 5 }; fn two() int { return one() }; fn three() int { return two() }; three()':          Value(5)
-		'fn a() {}':                                                                                                   Value(fn_a_value)
+		'five_plus_ten :: fn() int { return 5 + 10 }; five_plus_ten()':                                                                  Value(15)
+		'one :: fn() int { return 1 }; two :: fn() int { return 2 }; one() + two()':                                                     Value(3)
+		'a :: fn() int { return 1 }; b :: fn() int { return a() + 1 }; c :: fn() int { return b() + 1 }; c();':                          Value(3)
+		'one :: fn() int { return 5 }; two :: fn() int { return one() }; three :: fn() int { return two() }; three()':                   Value(5)
+		'fn one() int { return 5 }; fn two() int { return one() }; fn three() int { return two() }; three()':                            Value(5)
+		'fn a() {}':                                                                                                                     Value(fn_a_value)
+		'returns_one :: fn() int { return 1 }; returns_one_returner :: fn() fn() int { return returns_one }; returns_one_returner()();': Value(1)
+		// TODO: make this work (note the semicolon): 'returns_one :: fn() int { return 1; }; returns_one_returner :: fn() fn() int { return returns_one; }; returns_one_returner()();': Value(1)
 		// TODO: 'early_exit :: fn() int { return 99; 100; }; early_exit();' <- this errors correctly but is not tested, ad a test.
 		// TODO: 'early_exit :: fn() int { return 99; return 100; }; early_exit()': Value(99) // <- this errors incorrectly due to some type confusion
+		'no_return :: fn() {}; no_return();':                                                                                            Value(vm.c_nil) // TODO: this should not pass
+		'no_return :: fn() {}; no_return_two :: fn() { no_return(); }; no_return(); no_return_two();':                                   Value(vm.c_nil) // TODO: this shoudl not pass
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }
