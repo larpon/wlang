@@ -14,13 +14,19 @@ fn test_vm_state() {
 // no_arg :: fn a() { <body> } <- this is invalid: `a` should not be it's ident, `no_arg` is it's ident.
 
 fn test_results() {
+	_, mut fn_a_value, _ := asserts.compile_code('')!
+	{
+		fn_a_value.name = 'a' // TODO: FIXME: this is messy and a shoehorn...
+	}
 	code_and_result := {
 		'five_plus_ten :: fn() int { return 5 + 10 }; five_plus_ten()':                                                Value(15)
 		'one :: fn() int { return 1 }; two :: fn() int { return 2 }; one() + two()':                                   Value(3)
 		'a :: fn() int { return 1 }; b :: fn() int { return a() + 1 }; c :: fn() int { return b() + 1 }; c();':        Value(3)
 		'one :: fn() int { return 5 }; two :: fn() int { return one() }; three :: fn() int { return two() }; three()': Value(5)
 		'fn one() int { return 5 }; fn two() int { return one() }; fn three() int { return two() }; three()':          Value(5)
+		'fn a() {}':                                                                                                   Value(fn_a_value)
 		// TODO: 'early_exit :: fn() int { return 99; 100; }; early_exit();' <- this errors correctly but is not tested, ad a test.
+		// TODO: 'early_exit :: fn() int { return 99; return 100; }; early_exit()': Value(99) // <- this errors incorrectly due to some type confusion
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }
