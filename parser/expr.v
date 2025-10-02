@@ -420,7 +420,8 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	// }
 
 	p.expect(.lpar) or {
-		return p.error_expr('(${@FILE_LINE}) no "(" found in function declaration statement ${err.msg()}',
+		fn_name := if ident != '' { '"' + ident + '" ' } else { '' }
+		return p.error_expr('(${@FILE_LINE}) no "(" found in function ${fn_name}declaration statement ${err.msg()}',
 			pos: p.cur().pos()
 		)
 	}
@@ -429,7 +430,8 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	for !p.done() && p.cur().kind != .rpar {
 		param_ident := p.cur()
 		p.expect(.ident) or {
-			return p.error_expr('(${@FILE_LINE}) no identifier found in function parameters declaration statement ${err.msg()}',
+			fn_name := if ident != '' { '"' + ident + '" ' } else { '' }
+			return p.error_expr('(${@FILE_LINE}) no identifier found in function ${fn_name}parameters declaration statement ${err.msg()}',
 				pos: p.cur().pos()
 			)
 		}
@@ -450,7 +452,8 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	}
 
 	p.expect(.rpar) or {
-		return p.error_expr('(${@FILE_LINE}) could not parse end of call expression ${err.msg()}',
+		fn_name := if ident != '' { '"' + ident + '" ' } else { '' }
+		return p.error_expr('(${@FILE_LINE}) could not parse end of ${fn_name}call expression ${err.msg()}',
 			pos: p.cur().pos()
 		)
 	}
@@ -501,14 +504,16 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 				// }
 			} else {
 				if w_return_type != .void {
-					return p.error_expr('(${@FILE_LINE}) function "${ident}" should not return anything',
+					fn_name := if ident != '' { '"' + ident + '" ' } else { '' }
+					return p.error_expr('(${@FILE_LINE}) function ${fn_name}should not return anything',
 						pos: last_stmt.pos
 					)
 				}
 			}
 		} else {
 			if w_return_type != .void {
-				return p.error_expr('(${@FILE_LINE}) function "${ident}" should return "${w_return_type}"',
+				fn_name := if ident != '' { '"' + ident + '" ' } else { '' }
+				return p.error_expr('(${@FILE_LINE}) function ${fn_name}should return "${w_return_type}"',
 					pos: last_stmt.pos
 				)
 			}
@@ -516,7 +521,8 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	} else {
 		// No return statement but return type
 		if w_return_type != .void {
-			return p.error_expr('(${@FILE_LINE}) function "${ident}" does not have a body so it can not return "${w_return_type}"',
+			fn_name := if ident != '' { '"' + ident + '" ' } else { '' }
+			return p.error_expr('(${@FILE_LINE}) function ${fn_name}does not have a body so it can not return "${w_return_type}"',
 				pos: return_pos
 			)
 		}
