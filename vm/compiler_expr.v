@@ -74,7 +74,12 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 				return
 			}
 			op_code := unsafe { OpCode(c.fun.chunk.code[c.i_last_op]) }
-			assert op_code == .get_global
+			if op_code != .get_global {
+				c.error('Use `:=` (mutable) or `::` (const) to declare a variable',
+					pos: expr.operator.pos()
+				)
+				return
+			}
 			assert Chunk.instruction_operands(op_code) == 1
 
 			// Retrieve the global index sat by the emitted `get_global` OpCode
