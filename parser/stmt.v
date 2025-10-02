@@ -30,6 +30,9 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 		.key_if {
 			return p.if_stmt()
 		}
+		.key_fn {
+			return p.fn_decl()
+		}
 		.key_struct {
 			return p.struct_decl_stmt()
 		}
@@ -389,6 +392,42 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 	return p.error_stmt('(${@FILE_LINE}) could not find end of struct declaration statement body',
 		pos: start_pos
 	)
+}
+
+pub fn (mut p Parser) fn_decl() ast.Stmt {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
+	mut cur := p.cur()
+	start_pos := cur.pos()
+
+	fn_expr := p.fn_expr() as ast.FnExpr
+
+	if fn_expr.ident == '' {
+		return p.error_stmt('(${@FILE_LINE}) expecting a name for declared function',
+			pos: start_pos
+		)
+	}
+
+	decl_stmt := ast.DeclStmt{
+		pos:      start_pos
+		ident:    fn_expr.ident
+		value:    fn_expr
+		type:     p.type_from_expr(fn_expr)
+		is_const: true
+	}
+	// NOTE: special case when called immediately: `fn a() { return 24 }()` <- the tail "(<expr>)" is what we parse here.
+	// We could throw in some heuristics if the () should be a group stmt, e.g. check if there's a new line after the `}`
+	// ... or simply forbid it in W?
+	if p.check(.lpar) {
+		return ast.ExprStmt{
+			pos:  start_pos
+			expr: call_expr(mut p, fn_expr)
+		}
+	}
+
+	return decl_stmt
 }
 
 pub fn (mut p Parser) struct_decl_field() !ast.StructField {

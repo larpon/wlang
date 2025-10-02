@@ -171,6 +171,9 @@ pub fn (mut p Parser) parse() !ast.Stmt {
 	for !p.done() {
 		root.body << p.stmt()
 	}
+	$if dump_ast ? {
+		dump(root)
+	}
 	return root
 }
 

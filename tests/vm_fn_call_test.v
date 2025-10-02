@@ -19,14 +19,14 @@ fn test_results() {
 		'one :: fn() int { return 1 }; two :: fn() int { return 2 }; one() + two()':                                   Value(3)
 		'a :: fn() int { return 1 }; b :: fn() int { return a() + 1 }; c :: fn() int { return b() + 1 }; c();':        Value(3)
 		'one :: fn() int { return 5 }; two :: fn() int { return one() }; three :: fn() int { return two() }; three()': Value(5)
-		// TODO: 'fn one() int { return 5 }; fn two() int { return one() }; fn three() int { return two() }; three()':          Value(5)
+		'fn one() int { return 5 }; fn two() int { return one() }; fn three() int { return two() }; three()':          Value(5)
 		// TODO: 'early_exit :: fn() int { return 99; 100; }; early_exit();' <- this errors correctly but is not tested, ad a test.
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }
 
 fn vm_t_1() ! {
-	code := 'fn () { return 24 }()'
+	code := 'fn a() { return 24 }()'
 	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
@@ -43,7 +43,7 @@ fn vm_t_1() ! {
 
 	mut bv, mut bf, bc := asserts.compile_code('return 24')!
 	{
-		bf.name = '' // TODO: FIXME: this is messy and a shoehorn...
+		bf.name = 'a' // TODO: FIXME: this is messy and a shoehorn...
 
 		// bv.disassemble('${@FN} ==\n== ${bc.source}', bf.chunk)
 		// dump(bf.chunk.code)

@@ -22,14 +22,14 @@ fn vm_t_1() ! {
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
 	// dump(af.chunk.code)
 
+	assert af.chunk.code.len == 5
+
 	// 0000
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
-
 	// 0002
-	// NOTE: the .pop is here because that is how it looks in Monkey lang
-	assert af.chunk.code[2..3] == [u8(OpCode.pop)]
-	// 0003
-	assert af.chunk.code[3..4] == [u8(OpCode.return)]
+	assert af.chunk.code[2..4] == [u8(OpCode.set_global), 1]
+	// 0004
+	assert af.chunk.code[4..5] == [u8(OpCode.return)]
 
 	mut bv, mut bf, bc := asserts.compile_code('return 5 + 10')!
 	{
@@ -54,8 +54,9 @@ fn vm_t_1() ! {
 		assert bf.chunk.constants[1] == Value(10)
 	}
 
-	assert af.chunk.constants.len == 1
+	assert af.chunk.constants.len == 2
 	assert af.chunk.constants[0] as vm.Fn == bf
+	assert af.chunk.constants[1] == Value('a')
 
 	asserts.call_and_run(mut av, af, ac)!
 
@@ -71,14 +72,13 @@ fn vm_t_2() ! {
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
 	// dump(af.chunk.code)
 
+	assert af.chunk.code.len == 5
 	// 0000
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
-
 	// 0002
-	// NOTE: the .pop is here because that is how it looks in Monkey lang
-	assert af.chunk.code[2..3] == [u8(OpCode.pop)]
-	// 0003
-	assert af.chunk.code[3..4] == [u8(OpCode.return)]
+	assert af.chunk.code[2..4] == [u8(OpCode.set_global), 1]
+	// 0004
+	assert af.chunk.code[4..5] == [u8(OpCode.return)]
 
 	mut bv, mut bf, bc := asserts.compile_code('5 + 10')!
 	{
@@ -105,8 +105,9 @@ fn vm_t_2() ! {
 		assert bf.chunk.constants[1] == Value(10)
 	}
 
-	assert af.chunk.constants.len == 1
+	assert af.chunk.constants.len == 2
 	assert af.chunk.constants[0] as vm.Fn == bf
+	assert af.chunk.constants[1] == Value('a')
 
 	asserts.call_and_run(mut av, af, ac)!
 
@@ -122,14 +123,13 @@ fn vm_t_3() ! {
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
 	// dump(af.chunk.code)
 
+	assert af.chunk.code.len == 5
 	// 0000
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
-
 	// 0002
-	// NOTE: the .pop is here because that is how it looks in Monkey lang
-	assert af.chunk.code[2..3] == [u8(OpCode.pop)]
-	// 0003
-	assert af.chunk.code[3..4] == [u8(OpCode.return)]
+	assert af.chunk.code[2..4] == [u8(OpCode.set_global), 1]
+	// 0004
+	assert af.chunk.code[4..5] == [u8(OpCode.return)]
 
 	mut bv, mut bf, bc := asserts.compile_code('1; 2')!
 	{
@@ -156,8 +156,9 @@ fn vm_t_3() ! {
 		assert bf.chunk.constants[1] == Value(2)
 	}
 
-	assert af.chunk.constants.len == 1
+	assert af.chunk.constants.len == 2
 	assert af.chunk.constants[0] as vm.Fn == bf
+	assert af.chunk.constants[1] == Value('a')
 
 	asserts.call_and_run(mut av, af, ac)!
 
@@ -173,14 +174,13 @@ fn vm_t_4() ! {
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
 	// dump(af.chunk.code)
 
+	assert af.chunk.code.len == 5
 	// 0000
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
-
 	// 0002
-	// NOTE: the .pop is here because that is how it looks in Monkey lang
-	assert af.chunk.code[2..3] == [u8(OpCode.pop)]
-	// 0003
-	assert af.chunk.code[3..4] == [u8(OpCode.return)]
+	assert af.chunk.code[2..4] == [u8(OpCode.set_global), 1]
+	// 0004
+	assert af.chunk.code[4..5] == [u8(OpCode.return)]
 
 	mut bv, mut bf, bc := asserts.compile_code('')!
 	{
@@ -194,8 +194,9 @@ fn vm_t_4() ! {
 		assert bf.chunk.code[0..1] == [u8(OpCode.return)]
 	}
 
-	assert af.chunk.constants.len == 1
+	assert af.chunk.constants.len == 2
 	assert af.chunk.constants[0] as vm.Fn == bf
+	assert af.chunk.constants[1] == Value('a')
 
 	asserts.call_and_run(mut av, af, ac)!
 
