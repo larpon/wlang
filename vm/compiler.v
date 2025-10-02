@@ -120,6 +120,13 @@ pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) int {
 
 pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 	return c.symbols[ident] or {
+		if c.enclosing != unsafe { nil } {
+			sym := c.enclosing.resolve_var(ident)!
+			if sym.scope == .global {
+				c.define_var(sym.ident, sym.config)
+				return c.symbols[sym.ident]
+			}
+		}
 		return error('${@FILE_LINE} ${@FN} failed to resolve identifier "${ident}"')
 	}
 }
@@ -306,6 +313,10 @@ pub fn make_compiler(config Config) Compiler {
 		eprintln('Made (stack) compiler ${ptr_str(c)}...')
 	}
 	return c
+}
+
+pub fn (mut c Compiler) shutdown() {
+	unsafe { c.symbols.free() }
 }
 
 // pub fn (c &Compiler) last_error() w.WError {

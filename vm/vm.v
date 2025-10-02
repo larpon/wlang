@@ -25,8 +25,8 @@ pub mut:
 	stack    [$d('stack_max', 1024)]Value
 	stack_ip int // always point to *next free* element
 
-	frames    [$d('frames_max', 64)]&Frame
-	frame_len int
+	frames       [$d('frames_max', 64)]&Frame
+	frames_index int
 	// TODO: figure access pattern of this global
 	current Compiler //= unsafe { nil } // TODO: make_compiler vs. new_compiler
 	// pub mut:
@@ -62,7 +62,7 @@ pub fn (mut v VM) reset() {
 			frame = unsafe { nil }
 		}
 	}
-	v.frame_len = 0
+	v.frames_index = 0
 }
 
 pub fn (mut v VM) shutdown() {
@@ -70,24 +70,6 @@ pub fn (mut v VM) shutdown() {
 	// NOTE: not on heap currently
 	// unsafe { free(v.current) }
 }
-
-// fn (mut v VM) push_frame(frame &Frame) {
-// 	if v.frame_len >= c_frames_max {
-// 		v.error('(${@FILE_LINE}) ${@FN} frame stack overflow (>= ${c_frames_max}) while pushing')
-// 		return
-// 	}
-// 	v.frames[v.frame_len] = frame
-// 	v.frame_len++
-// }
-//
-// fn (mut v VM) pop_frame() &Frame {
-// 	v.frame_len--
-// 	return v.frames[v.frame_len]
-// }
-//
-// fn (mut v VM) cur_frame() &Frame {
-// 	return v.frames[v.frame_len - 1]
-// }
 
 pub fn (mut v VM) stack_push(value Value) {
 	if v.stack_ip >= c_stack_max {
@@ -129,6 +111,38 @@ pub fn (mut v VM) stack_peek(n u8) Value {
 		Value(false) // TODO: return error value??!
 	}
 	return value
+}
+
+pub fn (mut v VM) new_frame(func Fn) !&Frame {
+	if v.frames_index == c_frames_max {
+		return error('(${@FILE_LINE}) ${@FN} stack overflow before "${func.name}"')
+	}
+	mut frame := v.frames[v.frames_index]
+	if frame == unsafe { nil } {
+		$if trace_compiler ? {
+			eprintln('Heap allocating new Frame..')
+		}
+		frame = &Frame{}
+	}
+	// Bind arguments to parameters
+	frame.fun = func
+	frame.ip = 0 // func.chunk.code
+	// return v.frames[v.frames_index - 1]
+	return frame
+}
+
+pub fn (v &VM) current_frame() &Frame {
+	return v.frames[v.frames_index - 1]
+}
+
+pub fn (mut v VM) frame_push(frame &Frame) {
+	v.frames[v.frames_index] = unsafe { frame }
+	v.frames_index++
+}
+
+pub fn (mut v VM) frame_pop() &Frame {
+	v.frames_index--
+	return v.frames[v.frames_index]
 }
 
 fn (mut v VM) error(msg string, location w.Location) {
@@ -198,6 +212,7 @@ pub fn (mut v VM) compile(config Config) !Fn {
 		}
 		return error(errors.trim('\n'))
 	}
+	c.shutdown()
 
 	return Fn{
 		arity: 0
@@ -209,7 +224,7 @@ pub fn (mut v VM) compile(config Config) !Fn {
 // TODO: implement stack traces
 pub fn (mut v VM) runtime_error(msg string) {
 	v.error(msg)
-	// for i := v.frame_len - 1; i >= 0; i-- {
+	// for i := v.frames_index - 1; i >= 0; i-- {
 	// frame := v.frames[i]
 	// func := frame.fun
 	// instruction := frame->ip - function->chunk.code - 1;
@@ -228,54 +243,25 @@ pub fn (mut v VM) call(callee Fn, arg_count int) ! {
 		return error('(${@FILE_LINE}) ${@FN} expected ${callee.arity} arguments but got ${arg_count}')
 	}
 
-	if v.frame_len == c_frames_max {
-		return error('(${@FILE_LINE}) ${@FN} stack overflow before "${callee.name}"')
-	}
-	mut frame := v.frames[v.frame_len]
-	if frame == unsafe { nil } {
-		$if trace_compiler ? {
-			eprintln('Heap allocating new Frame..')
-		}
-		frame = &Frame{}
-	}
-
 	// eprintln('VM.call ${callee.name}')
-
-	// Bind arguments to parameters
-	frame.fun = callee
-	frame.ip = 0 // func.chunk.code
-	// frame->slots = vm.stackTop - arg_count - 1
-	// mut si := v.stack_ip - arg_count - 1 // TODO: 1="reserved_slots"
-	// added := v.stack_ip - si
-	// dump(added)
-	// TODO: FIX this mess
-	// for i in 0 .. 256 {
-	// 	if i >= added {
-	// 		break
-	// 	}
-	// 	// eprintln('copy v.stack[${si}] -> ${i}') // ${v.stack[si]}')
-	// 	// dump(v.stack[i])
-	// 	frame.slots[i] = v.stack[si]
-	// 	frame.slots_len = i + 1
-	// 	si++
-	// }
-	// dump(frame)
-	v.frames[v.frame_len] = frame
-	v.frame_len++
+	frame := v.new_frame(callee)!
+	v.frame_push(frame)
 }
 
 pub fn (mut v VM) call_value(callee Value, arg_count int) ! {
-	// callValue
 	if callee is Fn {
 		v.call(callee, arg_count)!
+		v.run(callee) // TODO: no config and this is... uhm .. mind-fuckery...
 		return
 	}
 	// Non-callable object type.
 	return error('(${@FILE_LINE}) ${@FN} can only call functions and struct methods')
 }
 
+// TODO: `func` is unused
 pub fn (mut v VM) run(func Fn, config Config) Result {
-	mut frame := v.frames[v.frame_len - 1]
+	// mut frame := v.frames[v.frames_index - 1]
+	mut frame := v.current_frame()
 
 	$if debug_execution ? {
 		name := if frame.fun.name == '' {
@@ -285,8 +271,8 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 		}
 		println('== ${name} ==')
 	}
-	// mut prev_frame_ip := 0
 	for frame.ip < frame.fun.chunk.code.len {
+		// frame.ip++ // NOTE: this is done in frame.read_X functions
 		$if debug_execution ? {
 			print('        |>')
 			for i in 0 .. v.stack_ip {
@@ -304,32 +290,35 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 			return .runtime_error
 		}
 		$if trace_compiler ? {
-			eprintln('> Frame(${ptr_str(frame)}) ${@FN} ${instruction}')
+			eprintln('> Frame(${ptr_str(frame)}).ip == ${frame.ip} ${@FN} ${instruction}')
 		}
 		match instruction {
 			// .loop {
 			// 	offset := frame.read_short()
 			// 	frame.ip -= offset
 			// }
-			// .call {
-			// 	// prev_frame_ip = frame.ip
-			// 	arg_count := frame.read_byte()
-			// 	// dump('CALL args ${arg_count}')
-			// 	// dump(frame.slots)
-			// 	// dump(v.stack[1..5])
-			// 	// dump(v.stack_peek(arg_count))
-			// 	v.call_value(v.stack_peek(arg_count), arg_count) or {
-			// 		v.runtime_error('(${@FILE_LINE}) error calling function: ${err.msg()}')
-			// 		return .runtime_error
-			// 	}
-			// 	// If call_value() is succeeds, there will be a new frame on the Frame stack for the called function.
-			// 	// The run() function has it's own version of the current frame, so we need to update that.
-			// 	// eprintln('----------------------------BEFORE-------------------------')
-			// 	// dump(frame)
-			// 	frame = v.frames[v.frame_len - 1]
-			// 	// eprintln('----------------------------AFTER-------------------------')
-			// 	// dump(frame)
-			// }
+			.call {
+				// prev_frame_ip = frame.ip
+				arg_count := frame.read_byte()
+				// dump('CALL args ${arg_count}')
+				// dump(frame.slots)
+				// dump(v.stack[1..5])
+				// dump(v.stack_peek(arg_count))
+				f := v.stack_peek(arg_count)
+
+				v.call_value(f, arg_count) or {
+					v.runtime_error('(${@FILE_LINE}) error calling function: ${err.msg()}')
+					return .runtime_error
+				}
+				// If call_value() is succeeds, there will be a new frame on the Frame stack for the called function.
+				// The run() function has it's own version of the current frame, so we need to update that.
+				// eprintln('----------------------------BEFORE-------------------------')
+				// dump(frame)
+				// frame = v.frames[v.frames_index - 1]
+				frame = v.current_frame()
+				// eprintln('----------------------------AFTER-------------------------')
+				// dump(frame)
+			}
 			.jump_direct {
 				address := frame.read_short_direct()
 				frame.ip = address
@@ -370,10 +359,12 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				v.stack_push(c_nil)
 			}
 			.return {
+				// v.frame_pop()
+				// v.stack_pop()
 				return .ok
 				// result := v.stack_pop()
-				// v.frame_len--
-				// if v.frame_len == 0 {
+				// v.frames_index--
+				// if v.frames_index == 0 {
 				// 	if v.stack_ip > 0 {
 				// 		v.stack_pop()
 				// 	}
@@ -384,7 +375,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				// // 	v.stack_pop()
 				// // }
 				// v.stack_push(result)
-				// frame = v.frames[v.frame_len - 1]
+				// frame = v.frames[v.frames_index - 1]
 				// frame.ip = prev_frame_ip + 1
 
 				// ```c
@@ -401,7 +392,10 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				// ```
 			}
 			.return_value {
-				panic('(${@FILE_LINE}) TODO: unimplemented instruction ${instruction}')
+				return_value := v.stack_pop()
+				v.frame_pop()
+				v.stack_pop()
+				v.stack_push(return_value)
 			}
 			.assert {
 				value := v.stack_pop()
@@ -570,7 +564,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				v.stack_push(hash_map)
 			}
 			else {
-				panic('(${@FILE_LINE}) unimplemented instruction ${instruction}')
+				panic('(${@FILE_LINE}) unimplemented instruction ".${instruction}"')
 			}
 		}
 		$if debug_execution ? {

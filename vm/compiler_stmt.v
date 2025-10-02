@@ -103,7 +103,17 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 }
 
 pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
-	c.expr(stmt.value)
+	mut value := stmt.value
+
+	// NOTE: Carry over the variable name to be the also the function's ident/name.
+	if value is ast.FnExpr {
+		value = ast.FnExpr{
+			...value as ast.FnExpr
+			ident: stmt.ident
+		}
+	}
+
+	c.expr(value)
 	// ::
 	if stmt.is_const {
 		global_index := c.define_var(stmt.ident, scope: .global, is_const: true)

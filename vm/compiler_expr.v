@@ -118,6 +118,9 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 		ast.FnExpr {
 			c.fn_expr(expr)
 		}
+		ast.CallExpr {
+			c.call_expr(expr)
+		}
 		else {
 			panic('(${@FILE_LINE}) unimplemented expr: ${expr}')
 		}
@@ -182,13 +185,13 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 	// 	return_type Type
 	// }
 
-	if expr.is_anon() {
-		// TODO: should be a checker error?!
-		c.error('can not declare a function with no name. Use `name :: fn() ...` or `fn name() ...` to declare a function',
-			pos: expr.pos
-		)
-		return
-	}
+	// if expr.is_anon() {
+	// 	// TODO: should be a checker error?!
+	// 	c.error('can not declare a function with no name. Use `name :: fn() ...` or `fn name() ...` to declare a function',
+	// 		pos: expr.pos
+	// 	)
+	// 	return
+	// }
 
 	if body := expr.body {
 		// dump(expr)
@@ -196,6 +199,10 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 		// mut nc := new_compiler(c.config)
 		nc.enclosing = unsafe { &c }
 		nc.init(.function)
+
+		// for ident, symbol in c.symbols {
+		//   nc.symbols[ident] = symbol
+		// }
 
 		nc.compile(body) or {
 			panic('TODO: this needs fixing. Nested compiler errored with: ${err.msg()}')
@@ -211,6 +218,7 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 			}
 			// return error(errors.trim('\n'))
 		}
+		nc.shutdown()
 
 		fun := Fn{
 			arity: expr.params.len
@@ -228,6 +236,19 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 	}
 }
 
-fn test_t() {
-	panic('Oooof')
+pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
+	arg_count := expr.args.len
+
+	if arg_count > 255 {
+		// TODO: how to get name of function here??
+		c.error('(${@FILE_LINE}) function argument list is > 255 (too many)',
+			pos: expr.pos
+		)
+		return
+	}
+	c.expr(expr.callee)
+	for arg_expr in expr.args {
+		c.expr(arg_expr)
+	}
+	c.emit_op_byte(.call, u8(arg_count))
 }

@@ -18,9 +18,9 @@ pub enum FnType {
 	script
 }
 
-pub fn make_fn() Fn {
-	return Fn{}
-}
+// pub fn make_fn() Fn {
+// 	return Fn{}
+// }
 
 pub struct Struct {
 }
