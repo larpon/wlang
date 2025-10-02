@@ -1,11 +1,6 @@
 import w.vm { OpCode, Value }
 import w.asserts
 
-fn test_vm_state() {
-	vm_t_1()!
-	vm_t_2()!
-}
-
 // TODO: make sure the following are not allowed:
 // `fn () { <body> }` <- this is an *unused* anonymous function, never assigned to a var, never called ...
 // `fn () { <body> }()` <- this is *valid* since it is called
@@ -29,6 +24,12 @@ fn test_results() {
 		// TODO: 'early_exit :: fn() int { return 99; return 100; }; early_exit()': Value(99) // <- this errors incorrectly due to some type confusion
 	}
 	asserts.expect_last_popped_value(code_and_result)!
+}
+
+fn test_vm_state() {
+	vm_t_1()!
+	vm_t_2()!
+	vm_t_3()!
 }
 
 fn vm_t_1() ! {
@@ -116,6 +117,50 @@ fn vm_t_2() ! {
 	assert af.chunk.constants.len == 2
 	assert af.chunk.constants[0] as vm.Fn == bf
 	assert af.chunk.constants[1] == Value('no_arg')
+
+	asserts.call_and_run(mut av, af, ac)!
+
+	assert av.stack_last_popped() == Value(24)
+	assert av.stack_pop() == Value(af)
+	assert av.stack_ip == 0
+}
+
+fn vm_t_3() ! {
+	code := 'fn () { return 24 }()'
+	mut av, af, ac := asserts.compile_code(code)!
+
+	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
+	// dump(af.chunk.code)
+
+	// 0000
+	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
+	// 0002
+	assert af.chunk.code[2..3] == [u8(OpCode.call)]
+	// 0004
+	assert af.chunk.code[4..5] == [u8(OpCode.pop)]
+	// 0005
+	assert af.chunk.code[5..6] == [u8(OpCode.return)]
+
+	mut bv, mut bf, bc := asserts.compile_code('return 24')!
+	{
+		bf.name = '' // TODO: FIXME: this is messy and a shoehorn...
+
+		// bv.disassemble('${@FN} ==\n== ${bc.source}', bf.chunk)
+		// dump(bf.chunk.code)
+
+		assert bf.chunk.code.len == 3
+
+		// 0000
+		assert bf.chunk.code[0..2] == [u8(OpCode.constant), 0]
+		// 0002
+		assert bf.chunk.code[2..3] == [u8(OpCode.return_value)]
+
+		assert bf.chunk.constants.len == 1
+		assert bf.chunk.constants[0] == Value(24)
+	}
+
+	assert af.chunk.constants.len == 1
+	assert af.chunk.constants[0] as vm.Fn == bf
 
 	asserts.call_and_run(mut av, af, ac)!
 

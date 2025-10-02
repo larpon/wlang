@@ -404,12 +404,6 @@ pub fn (mut p Parser) fn_decl() ast.Stmt {
 
 	fn_expr := p.fn_expr() as ast.FnExpr
 
-	if fn_expr.ident == '' {
-		return p.error_stmt('(${@FILE_LINE}) expecting a name for declared function',
-			pos: start_pos
-		)
-	}
-
 	decl_stmt := ast.DeclStmt{
 		pos:      start_pos
 		ident:    fn_expr.ident
@@ -425,6 +419,12 @@ pub fn (mut p Parser) fn_decl() ast.Stmt {
 			pos:  start_pos
 			expr: call_expr(mut p, fn_expr)
 		}
+	}
+
+	if fn_expr.ident == '' {
+		return p.error_stmt('(${@FILE_LINE}) expecting a name for declared function',
+			pos: start_pos
+		)
 	}
 
 	return decl_stmt
