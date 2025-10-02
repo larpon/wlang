@@ -20,6 +20,7 @@ fn test_results() {
 		'a :: fn() int { return 1 }; b :: fn() int { return a() + 1 }; c :: fn() int { return b() + 1 }; c();':        Value(3)
 		'one :: fn() int { return 5 }; two :: fn() int { return one() }; three :: fn() int { return two() }; three()': Value(5)
 		// TODO: 'fn one() int { return 5 }; fn two() int { return one() }; fn three() int { return two() }; three()':          Value(5)
+		// TODO: 'early_exit :: fn() int { return 99; 100; }; early_exit();' <- this errors correctly but is not tested, ad a test.
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }
