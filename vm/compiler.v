@@ -102,11 +102,30 @@ pub enum Scope as u8 {
 
 @[params]
 pub struct VarConfig {
-	scope    Scope
-	is_const bool
+	scope         Scope
+	is_const      bool
+	ignore_lookup bool
 }
 
-pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) int {
+pub fn (mut c Compiler) lookup_var(ident string, var_config VarConfig) ?Symbol {
+	return c.symbols[ident] or {
+		if c.enclosing != unsafe { nil } {
+			sym := c.enclosing.resolve_var(ident) or { return none }
+			if sym.scope == .global {
+				return c.symbols[sym.ident]
+			}
+		}
+		return none
+	}
+}
+
+pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) !int {
+	if !var_config.ignore_lookup {
+		if _ := c.lookup_var(ident) {
+			return error('(${@FILE_LINE}) ${@FN} "${ident}" already defined')
+		}
+	}
+
 	// TODO: make a way more efficient symbol table
 	var_index := c.fun.chunk.add_constant(ident)
 	c.symbols[ident] = Symbol{
@@ -122,10 +141,13 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 	return c.symbols[ident] or {
 		if c.enclosing != unsafe { nil } {
 			sym := c.enclosing.resolve_var(ident)!
-			if sym.scope == .global {
-				c.define_var(sym.ident, sym.config)
-				return c.symbols[sym.ident]
-			}
+			// if sym.scope == .global {
+			c.define_var(sym.ident, VarConfig{
+				...sym.config
+				ignore_lookup: true
+			})!
+			return c.symbols[sym.ident]
+			// }
 		}
 		return error('${@FILE_LINE} ${@FN} failed to resolve identifier "${ident}"')
 	}

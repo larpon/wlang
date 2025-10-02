@@ -84,15 +84,23 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 
 			// Retrieve the global index sat by the emitted `get_global` OpCode
 			global_index := c.fun.chunk.code[c.i_last_op + 1]
+			// ident := c.fun.chunk.constants[global_index] as string
+			// if sym := c.lookup_var(ident) {
+			//      if sym.is_const {
+			// 			c.error('variable "${ident}" is already defined as constant', pos: expr.operator.pos())
+			// 			return
+			//      }
+			// }
+			// dump(ident)
 
-			for ident, sym in c.symbols {
-				if sym.index == global_index && sym.is_const == true {
-					c.error('can not assign to const value "${ident}". Use `:=` to declare a variable mutable',
-						pos: expr.operator.pos()
-					)
-					return
-				}
-			}
+			// for _, sym in c.symbols {
+			// 	if sym.index == global_index && sym.is_const == true {
+			// 		c.error('can not assign to const value "${ident}". Use `:=` to declare a variable mutable',
+			// 			pos: expr.operator.pos()
+			// 		)
+			// 		return
+			// 	}
+			// }
 			// TODO: END
 
 			// emit operations for the value
