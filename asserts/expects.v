@@ -147,9 +147,15 @@ pub fn expect_popped_value(tests map[string]vm.Value) ! {
 		// dump(k)
 		// av.disassemble('${k}', af.chunk)
 		// dump(af.chunk.code)
-		call_and_run(mut av, af, ac)!
+		call_and_run(mut av, af, ac) or {
+			av.stack_dump()
+			av.disassemble('${k}', af.chunk)
+			dump(af.chunk.code)
+			return err
+		}
 		// dump(av.stack_ip)
 		if av.stack[av.stack_ip - 1] != v {
+			av.stack_dump()
 			av.disassemble('${k}', af.chunk)
 			dump(af.chunk.code)
 		}
@@ -163,9 +169,15 @@ pub fn expect_last_popped_value(tests map[string]vm.Value) ! {
 	}
 	for k, v in tests {
 		mut av, af, ac := compile_code(k)!
-		call_and_run(mut av, af, ac)!
+		call_and_run(mut av, af, ac) or {
+			av.stack_dump()
+			av.disassemble('${k}', af.chunk)
+			dump(af.chunk.code)
+			return err
+		}
 		// dump(av.stack_ip)
 		if av.stack[av.stack_ip] != v {
+			av.stack_dump()
 			av.disassemble('${k}', af.chunk)
 			dump(af.chunk.code)
 		}
