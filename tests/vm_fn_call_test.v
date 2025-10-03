@@ -24,8 +24,8 @@ fn test_results() {
 		// TODO: make this work (note the semicolon): 'returns_one :: fn() int { return 1; }; returns_one_returner :: fn() fn() int { return returns_one; }; returns_one_returner()();': Value(1)
 		// TODO: 'early_exit :: fn() int { return 99; 100; }; early_exit();' <- this errors correctly but is not tested, ad a test.
 		// TODO: 'early_exit :: fn() int { return 99; return 100; }; early_exit()': Value(99) // <- this errors incorrectly due to some type confusion
-		'no_return :: fn() {}; no_return();':                                                                                            Value(vm.c_nil) // TODO: this should not pass
-		'no_return :: fn() {}; no_return_two :: fn() { no_return(); }; no_return(); no_return_two();':                                   Value(vm.c_nil) // TODO: this shoudl not pass
+		// 'no_return :: fn() {}; no_return();':                                                                                            Value(vm.c_nil) // TODO: this should not pass
+		// 'no_return :: fn() {}; no_return_two :: fn() { no_return(); }; no_return(); no_return_two();':                                   Value(vm.c_nil) // TODO: this shoudl not pass
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }
@@ -52,11 +52,9 @@ fn vm_t_1() ! {
 	// 0005
 	assert af.chunk.code[5..6] == [u8(OpCode.return)]
 
-	mut bv, mut bf, bc := asserts.compile_code('return 24')!
+	bf := af.chunk.constants[0] as vm.Fn
 	{
-		bf.name = 'a' // TODO: FIXME: this is messy and a shoehorn...
-
-		// bv.disassemble('${@FN} ==\n== ${bc.source}', bf.chunk)
+		// bv.disassemble('${@FN} ==\n== return 24', bf.chunk)
 		// dump(bf.chunk.code)
 
 		assert bf.chunk.code.len == 3
@@ -100,11 +98,9 @@ fn vm_t_2() ! {
 	// 0009
 	assert af.chunk.code[9..10] == [u8(OpCode.return)]
 
-	mut bv, mut bf, bc := asserts.compile_code('return 24')!
+	bf := af.chunk.constants[0] as vm.Fn
 	{
-		bf.name = 'no_arg' // TODO: FIXME: this is messy and a shoehorn...
-
-		// bv.disassemble('${@FN} ==\n== ${bc.source}', bf.chunk)
+		// bv.disassemble('${@FN} ==\n== return 24', bf.chunk)
 		// dump(bf.chunk.code)
 
 		assert bf.chunk.code.len == 3
@@ -145,11 +141,9 @@ fn vm_t_3() ! {
 	// 0005
 	assert af.chunk.code[5..6] == [u8(OpCode.return)]
 
-	mut bv, mut bf, bc := asserts.compile_code('return 24')!
+	bf := af.chunk.constants[0] as vm.Fn
 	{
-		bf.name = '' // TODO: FIXME: this is messy and a shoehorn...
-
-		// bv.disassemble('${@FN} ==\n== ${bc.source}', bf.chunk)
+		// bv.disassemble('${@FN} ==\n== return 24', bf.chunk)
 		// dump(bf.chunk.code)
 
 		assert bf.chunk.code.len == 3
