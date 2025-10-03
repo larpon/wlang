@@ -181,6 +181,9 @@ pub fn expect_last_popped_value(tests map[string]vm.Value) ! {
 			av.disassemble('${k}', af.chunk)
 			dump(af.chunk.code)
 		}
+		if av.stack_last_popped() != v {
+			dump(av.stack_last_popped())
+		}
 		assert av.stack_last_popped() == v, ' for "${k}"'
 	}
 }
