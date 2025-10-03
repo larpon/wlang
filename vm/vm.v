@@ -243,7 +243,7 @@ pub fn (mut v VM) call(callee Fn, arg_count int) ! {
 		return error('(${@FILE_LINE}) ${@FN} expected ${callee.arity} arguments but got ${arg_count}')
 	}
 
-	// v.disassemble('callee: ${callee.name}',callee.chunk)
+	// v.disassemble('callee: ${callee.name}', callee.chunk)
 	// eprintln('VM.call ${callee.name}')
 	frame := v.new_frame(callee)!
 	v.frame_push(frame)
@@ -262,6 +262,11 @@ pub fn (mut v VM) call_value(callee Value, arg_count int) ! {
 
 // TODO: `func` is unused
 pub fn (mut v VM) run(func Fn, config Config) Result {
+	// eprintln('${@FN} > called for ${func.name}')
+	// defer {
+	// 	eprintln('${@FN} < out for ${func.name}')
+	// 	v.stack_dump()
+	// }
 	mut frame := v.current_frame()
 
 	$if debug_execution ? {
@@ -324,13 +329,16 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 			.return {
 				// eprintln('${frame.fun.name} returned')
 				v.frame_pop()
+				// eprintln('frame index: ${v.frames_index}')
 				// dump(v.stack_pop())
 				return .ok
 			}
 			.return_value {
 				return_value := v.stack_pop()
 				// eprintln('${frame.fun.name} returned (with value ${return_value})')
+				// v.stack_dump()
 				v.frame_pop()
+				// eprintln('frame index: ${v.frames_index}')
 				if v.stack_peek(0) !is Fn {
 					v.stack_pop() // pop the constant holding the index to the function
 				}
@@ -523,7 +531,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 			.set_local {
 				slot := frame.read_byte()
 				// dump(v.stack_peek(0))
-				frame.slots[slot] = v.stack_peek(0)
+				frame.slots[slot] = v.stack_pop()
 			}
 			.index {
 				index := v.stack_pop()

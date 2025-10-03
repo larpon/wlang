@@ -58,12 +58,12 @@ second_foobar :: fn() int { foobar :: 100; return foobar }
 first_foobar() + second_foobar()'
 	code_and_result := {
 		program_1:                                         Value(97)
-		// program_2:                                         Value(97)
-		// // program_3: Value(97)
+		program_2:                                         Value(97)
+		// program_3: Value(97)
 		'one :: fn() int { one := 1; return one }; one()': Value(1)
 		'fn one() int { one := 1; return one }; one()':    Value(1)
 		program_4:                                         Value(3)
-		// program_5:                                         Value(10)
+		program_5:                                         Value(10)
 		program_6:                                         Value(150)
 	}
 	asserts.expect_last_popped_value(code_and_result)!
