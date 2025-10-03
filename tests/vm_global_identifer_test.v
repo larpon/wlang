@@ -1,22 +1,6 @@
 import w.vm { OpCode, Value }
 import w.asserts
 
-fn expect_popped_value(car map[string]Value) ! {
-	for k, v in car {
-		mut av, af, ac := asserts.compile_code(k)!
-		// dump(k)
-		// av.disassemble('${k}', af.chunk)
-		// dump(af.chunk.code)
-		asserts.call_and_run(mut av, af, ac)!
-		// dump(av.stack_ip)
-		if av.stack[av.stack_ip - 1] != v {
-			av.disassemble('${k}', af.chunk)
-			dump(af.chunk.code)
-		}
-		assert av.stack_pop() == v, ' for "${k}"'
-	}
-}
-
 fn test_vm_state_expressions() {
 	vm_compile_t_1()!
 	vm_compile_t_2()!
@@ -40,7 +24,7 @@ fn test_results() {
 	code_and_result_pop := {
 		'x := 5 * 5; if x > 10 { y := x * 2; y }': Value(50)
 	}
-	expect_popped_value(code_and_result_pop)!
+	asserts.expect_popped_value(code_and_result_pop)!
 }
 
 fn vm_compile_t_1() ! {
