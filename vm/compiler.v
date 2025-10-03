@@ -102,52 +102,66 @@ pub enum Scope as u8 {
 
 @[params]
 pub struct VarConfig {
-	scope         Scope
+	scope         ?Scope
 	is_const      bool
 	ignore_lookup bool
 }
 
-pub fn (mut c Compiler) lookup_var(ident string, var_config VarConfig) ?Symbol {
+pub fn (mut c Compiler) lookup_var(ident string) ?Symbol {
 	return c.symbols[ident] or {
 		if c.enclosing != unsafe { nil } {
 			sym := c.enclosing.resolve_var(ident) or { return none }
-			if sym.scope == .global {
-				return c.symbols[sym.ident]
-			}
+			return sym
 		}
 		return none
 	}
 }
 
-pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) !int {
-	if !var_config.ignore_lookup {
-		if _ := c.lookup_var(ident) {
-			return error('(${@FILE_LINE}) ${@FN} "${ident}" already defined')
-		}
+pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) !Symbol {
+	// if !var_config.ignore_lookup {
+	// 	if _ := c.lookup_var(ident) {
+	// 		return error('(${@FILE_LINE}) ${@FN} "${ident}" already defined')
+	// 	}
+	// }
+	// if existing_var := c.lookup_var(ident) {
+	// 	eprintln('ident "${ident}" symbol already defined:')
+	// 	dump(existing_var)
+	// }
+
+	mut scope := if c.enclosing == unsafe { nil } { Scope.global } else { Scope.local }
+	if force_scope := var_config.scope {
+		// eprintln('forcing scope "${force_scope}" from config.')
+		scope = force_scope
 	}
 
 	// TODO: make a way more efficient symbol table
 	var_index := c.fun.chunk.add_constant(ident)
-	c.symbols[ident] = Symbol{
+	symbol := Symbol{
 		ident:    ident
-		scope:    var_config.scope
+		scope:    scope
 		is_const: var_config.is_const
 		index:    var_index
 	}
-	return var_index
+	// eprintln('defining var symbol "${ident}" as ${scope}:')
+	// dump(symbol)
+	c.symbols[ident] = symbol
+	return symbol
 }
 
 pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 	return c.symbols[ident] or {
 		if c.enclosing != unsafe { nil } {
-			sym := c.enclosing.resolve_var(ident)!
-			// if sym.scope == .global {
-			c.define_var(sym.ident, VarConfig{
-				...sym.config
-				ignore_lookup: true
-			})!
-			return c.symbols[sym.ident]
-			// }
+			mut symbol := c.enclosing.resolve_var(ident)!
+			if symbol.scope == .global {
+				// eprintln('resolved "${symbol.ident}" in parent scope ${symbol.scope}.')
+				symbol = c.define_var(symbol.ident, VarConfig{
+					...symbol.config
+					scope: .global
+				})!
+				// eprintln('transferred "${ident}" to global scope of this compiler.')
+				// dump(symbol)
+				return symbol
+			}
 		}
 		return error('${@FILE_LINE} ${@FN} failed to resolve identifier "${ident}"')
 	}
@@ -319,13 +333,13 @@ pub fn (mut c Compiler) patch_code_ends(from int) {
 // 	c.emit_op(.return)
 // }
 
-// pub fn new_compiler(config Config) &Compiler {
-// 	c := &Compiler{
-// 		config: config
-// 	}
-// 	eprintln('New (heap) compiler ${ptr_str(c)}...')
-// 	return c
-// }
+pub fn new_compiler(config Config) &Compiler {
+	c := &Compiler{
+		config: config
+	}
+	eprintln('New (heap) compiler ${ptr_str(c)}...')
+	return c
+}
 
 pub fn make_compiler(config Config) Compiler {
 	c := Compiler{

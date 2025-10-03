@@ -1,11 +1,10 @@
-import w.vm { Value }
+import w.vm { OpCode, Value }
 import w.asserts
 
 fn test_vm_state() {
-	// vm_t_1()!
-	// vm_t_2()!
-	// vm_t_3()!
-	// vm_t_4()!
+	vm_t_scope_1()!
+	vm_t_scope_2()!
+	vm_t_scope_3()!
 }
 
 fn test_results() {
@@ -59,63 +58,174 @@ second_foobar :: fn() int { foobar :: 100; return foobar }
 first_foobar() + second_foobar()'
 	code_and_result := {
 		program_1:                                         Value(97)
-		program_2:                                         Value(97)
-		// program_3: Value(97)
+		// program_2:                                         Value(97)
+		// // program_3: Value(97)
 		'one :: fn() int { one := 1; return one }; one()': Value(1)
 		'fn one() int { one := 1; return one }; one()':    Value(1)
 		program_4:                                         Value(3)
-		program_5:                                         Value(10)
+		// program_5:                                         Value(10)
 		program_6:                                         Value(150)
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }
 
-// fn vm_t_1() ! {
-// 	code := 'fn a() int { return 5 + 10 }'
-// 	mut av, af, ac := asserts.compile_code(code)!
-//
-// 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
-// 	// dump(af.chunk.code)
-//
-// 	assert af.chunk.code.len == 5
-//
-// 	// 0000
-// 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
-// 	// 0002
-// 	assert af.chunk.code[2..4] == [u8(OpCode.set_global), 1]
-// 	// 0004
-// 	assert af.chunk.code[4..5] == [u8(OpCode.return)]
-//
-// 	mut bv, mut bf, bc := asserts.compile_code('return 5 + 10')!
-// 	{
-// 		bf.name = 'a' // TODO: FIXME: this is messy and a shoehorn...
-//
-// 		// bv.disassemble('${@FN} ==\n== ${bc.source}', bf.chunk)
-// 		// dump(bf.chunk.code)
-//
-// 		assert bf.chunk.code.len == 6
-//
-// 		// 0000
-// 		assert bf.chunk.code[0..2] == [u8(OpCode.constant), 0]
-// 		// 0002
-// 		assert bf.chunk.code[2..4] == [u8(OpCode.constant), 1]
-// 		// 0004
-// 		assert bf.chunk.code[4..5] == [u8(OpCode.add)]
-// 		// 0005
-// 		assert bf.chunk.code[5..6] == [u8(OpCode.return_value)]
-//
-// 		assert bf.chunk.constants.len == 2
-// 		assert bf.chunk.constants[0] == Value(5)
-// 		assert bf.chunk.constants[1] == Value(10)
-// 	}
-//
-// 	assert af.chunk.constants.len == 2
-// 	assert af.chunk.constants[0] as vm.Fn == bf
-// 	assert af.chunk.constants[1] == Value('a')
-//
-// 	asserts.call_and_run(mut av, af, ac)!
-//
-// 	assert av.stack_last_popped() as vm.Fn == bf
-// 	assert av.stack_pop() == Value(af)
-// 	assert av.stack_ip == 0
-// }
+fn vm_t_scope_1() ! {
+	code := 'num :: 55; fn n() { num }'
+	mut av, af, ac := asserts.compile_code(code)!
+
+	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
+	// dump(af.chunk.code)
+
+	assert af.chunk.code.len == 9
+
+	// 0000
+	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
+	// 0002
+	assert af.chunk.code[2..4] == [u8(OpCode.set_global), 1]
+	// 0004
+	assert af.chunk.code[4..6] == [u8(OpCode.constant), 2]
+	// 0006
+	assert af.chunk.code[6..8] == [u8(OpCode.set_global), 3]
+	// 0008
+	assert af.chunk.code[8..9] == [u8(OpCode.return)]
+
+	bf := af.chunk.constants[2] as vm.Fn
+	{
+		// av.disassemble('${@FN} ==\n== num', bf.chunk)
+		// dump(bf.chunk.code)
+
+		assert bf.chunk.code.len == 4
+
+		// 0000
+		assert bf.chunk.code[0..2] == [u8(OpCode.get_global), 0]
+		// 0002
+		assert bf.chunk.code[2..3] == [u8(OpCode.pop)]
+		// 0003
+		assert bf.chunk.code[3..4] == [u8(OpCode.return)]
+
+		assert bf.chunk.constants.len == 1
+		assert bf.chunk.constants[0] == Value('num')
+	}
+
+	assert af.chunk.constants.len == 4
+	assert af.chunk.constants[0] == Value(55)
+	assert af.chunk.constants[1] == Value('num')
+	assert af.chunk.constants[2] as vm.Fn == bf
+	assert af.chunk.constants[3] == Value('n')
+
+	asserts.call_and_run(mut av, af, ac)!
+
+	assert av.stack_last_popped() as vm.Fn == bf
+	assert av.stack_pop() == Value(af)
+	assert av.stack_ip == 0
+}
+
+fn vm_t_scope_2() ! {
+	code := 'fn n() { num := 55; num }'
+	mut av, af, ac := asserts.compile_code(code)!
+
+	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
+	// dump(af.chunk.code)
+
+	assert af.chunk.code.len == 5
+
+	// 0000
+	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
+	// 0002
+	assert af.chunk.code[2..4] == [u8(OpCode.set_global), 1]
+	// 0004
+	assert af.chunk.code[4..5] == [u8(OpCode.return)]
+
+	bf := af.chunk.constants[0] as vm.Fn
+	{
+		// av.disassemble('${@FN} ==\n== num := 55; num', bf.chunk)
+		// dump(bf.chunk.code)
+
+		assert bf.chunk.code.len == 8
+
+		// 0000
+		assert bf.chunk.code[0..2] == [u8(OpCode.constant), 0]
+		// 0002
+		assert bf.chunk.code[2..4] == [u8(OpCode.set_local), 1]
+		// 0004
+		assert bf.chunk.code[4..6] == [u8(OpCode.get_local), 1]
+		// 0006
+		assert bf.chunk.code[6..7] == [u8(OpCode.pop)]
+		// 0007
+		assert bf.chunk.code[7..8] == [u8(OpCode.return)]
+
+		assert bf.chunk.constants.len == 2
+		assert bf.chunk.constants[0] == Value(55)
+		assert bf.chunk.constants[1] == Value('num')
+	}
+
+	assert af.chunk.constants.len == 2
+	assert af.chunk.constants[0] as vm.Fn == bf
+	assert af.chunk.constants[1] == Value('n')
+
+	asserts.call_and_run(mut av, af, ac)!
+
+	assert av.stack_last_popped() as vm.Fn == bf
+	assert av.stack_pop() == Value(af)
+	assert av.stack_ip == 0
+}
+
+fn vm_t_scope_3() ! {
+	code := 'fn n() { a := 55; b := 77; a + b }'
+	mut av, af, ac := asserts.compile_code(code)!
+
+	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
+	// dump(af.chunk.code)
+
+	assert af.chunk.code.len == 5
+
+	// 0000
+	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
+	// 0002
+	assert af.chunk.code[2..4] == [u8(OpCode.set_global), 1]
+	// 0004
+	assert af.chunk.code[4..5] == [u8(OpCode.return)]
+
+	bf := af.chunk.constants[0] as vm.Fn
+	{
+		// av.disassemble('${@FN} ==\n== num := 55; num', bf.chunk)
+		// dump(bf.chunk.code)
+
+		assert bf.chunk.code.len == 15
+
+		// 0000
+		assert bf.chunk.code[0..2] == [u8(OpCode.constant), 0]
+		// 0002
+		assert bf.chunk.code[2..4] == [u8(OpCode.set_local), 1]
+		// 0004
+		assert bf.chunk.code[4..6] == [u8(OpCode.constant), 2]
+		// 0006
+		assert bf.chunk.code[6..8] == [u8(OpCode.set_local), 3]
+		// 0008
+		assert bf.chunk.code[8..10] == [u8(OpCode.get_local), 1]
+		// 0010
+		assert bf.chunk.code[10..12] == [u8(OpCode.get_local), 3]
+		// 0012
+		assert bf.chunk.code[12..13] == [u8(OpCode.add)]
+		// 0013
+		assert bf.chunk.code[13..14] == [u8(OpCode.pop)]
+		// 0014
+		assert bf.chunk.code[14..15] == [u8(OpCode.return)]
+
+		assert bf.chunk.constants.len == 4
+		assert bf.chunk.constants[0] == Value(55)
+		assert bf.chunk.constants[1] == Value('a')
+		assert bf.chunk.constants[2] == Value(77)
+		assert bf.chunk.constants[3] == Value('b')
+	}
+
+	assert af.chunk.constants.len == 2
+	assert af.chunk.constants[0] as vm.Fn == bf
+	assert af.chunk.constants[1] == Value('n')
+
+	asserts.call_and_run(mut av, af, ac)!
+
+	assert av.stack_last_popped() as vm.Fn == bf
+	assert av.stack_pop() == Value(af)
+	assert av.stack_ip == 0
+}

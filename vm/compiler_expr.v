@@ -47,11 +47,15 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 		ast.IdentExpr {
 			var_ident := expr.value
 			symbol := c.resolve_var(var_ident) or {
-				c.error(err.msg(), pos: expr.pos)
+				c.error('resolving of "${var_ident}" failed: ${err.msg()}', pos: expr.pos)
 				return
 			}
 			assert symbol.index >= 0 && symbol.index <= 255, 'invalid symbol.index'
-			c.emit_op_byte(.get_global, u8(symbol.index))
+			if symbol.scope == .global {
+				c.emit_op_byte(.get_global, u8(symbol.index))
+			} else {
+				c.emit_op_byte(.get_local, u8(symbol.index))
+			}
 		}
 		ast.AssignExpr {
 			if expr.operator.kind != .assign {
@@ -187,6 +191,7 @@ pub fn (mut c Compiler) operator(tok Token) {
 }
 
 pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
+	// dump('${@FN}')
 	// pub struct FnExpr {
 	// pub mut:
 	// 	pos         w.Pos
@@ -213,6 +218,18 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 		nc.enclosing = unsafe { &c }
 		nc.init(.function)
 
+		// TODO: transfer arguments...
+
+		// dump(c)
+		for param in expr.params {
+			nc.define_var(param.ident, is_const: true) or {
+				c.error('(${@FILE_LINE}) failed defining const variable: ${err.msg()}',
+					pos: expr.pos
+				)
+				return
+			}
+			// nc.emit_op_byte(.set_global, u8(global_index))
+		}
 		// for ident, symbol in c.symbols {
 		//   nc.symbols[ident] = symbol
 		// }
@@ -227,6 +244,7 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 			// mut errors := ''
 			for e in nc.errors {
 				// errors += e.msg() + '\n'
+				// dump(e)
 				c.errors << e
 			}
 			// return error(errors.trim('\n'))
@@ -259,6 +277,7 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 		)
 		return
 	}
+	// dump('${@FN}')
 	c.expr(expr.callee)
 	for arg_expr in expr.args {
 		c.expr(arg_expr)

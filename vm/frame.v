@@ -4,11 +4,11 @@ import w.util
 
 pub struct Frame {
 pub mut:
-	fun Fn
-	ip  int // instruction pointer within this function
-	bp  int // stack offset for local variables
-	// slots     [$d('slots_max', 256)]Value
-	// slots_len int
+	fun       Fn
+	ip        int // instruction pointer within this function
+	bp        int // stack offset for local variables
+	slots     [$d('slots_max', 256)]Value
+	slots_len int
 }
 
 fn (mut f Frame) read_byte() u8 {
@@ -42,7 +42,10 @@ fn (mut f Frame) read_short_direct() u16 {
 
 fn (mut f Frame) read_constant() Value {
 	constant_index := int(f.read_byte())
-	constant_value := f.fun.chunk.constants[constant_index]
+	constant_value := f.fun.chunk.constants[constant_index] or {
+		eprintln('frame failed getting constant at index ${constant_index} in function "${f.fun.name}"')
+		return Value(c_nil)
+	}
 	return constant_value
 }
 

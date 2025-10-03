@@ -243,6 +243,7 @@ pub fn (mut v VM) call(callee Fn, arg_count int) ! {
 		return error('(${@FILE_LINE}) ${@FN} expected ${callee.arity} arguments but got ${arg_count}')
 	}
 
+	// v.disassemble('callee: ${callee.name}',callee.chunk)
 	// eprintln('VM.call ${callee.name}')
 	frame := v.new_frame(callee)!
 	v.frame_push(frame)
@@ -251,6 +252,7 @@ pub fn (mut v VM) call(callee Fn, arg_count int) ! {
 pub fn (mut v VM) call_value(callee Value, arg_count int) ! {
 	if callee is Fn {
 		v.call(callee, arg_count)!
+		// eprintln('VM.run ${callee.name}')
 		v.run(callee) // TODO: no config and this is... uhm .. mind-fuckery...
 		return
 	}
@@ -260,7 +262,6 @@ pub fn (mut v VM) call_value(callee Value, arg_count int) ! {
 
 // TODO: `func` is unused
 pub fn (mut v VM) run(func Fn, config Config) Result {
-	// mut frame := v.frames[v.frames_index - 1]
 	mut frame := v.current_frame()
 
 	$if debug_execution ? {
@@ -298,26 +299,43 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 			// 	frame.ip -= offset
 			// }
 			.call {
-				// prev_frame_ip = frame.ip
 				arg_count := frame.read_byte()
-				// dump('CALL args ${arg_count}')
-				// dump(frame.slots)
-				// dump(v.stack[1..5])
-				// dump(v.stack_peek(arg_count))
 				f := v.stack_peek(arg_count)
-
+				// dump(arg_count)
+				// dump(f)
 				v.call_value(f, arg_count) or {
 					v.runtime_error('(${@FILE_LINE}) error calling function: ${err.msg()}')
 					return .runtime_error
 				}
-				// If call_value() is succeeds, there will be a new frame on the Frame stack for the called function.
-				// The run() function has it's own version of the current frame, so we need to update that.
-				// eprintln('----------------------------BEFORE-------------------------')
-				// dump(frame)
-				// frame = v.frames[v.frames_index - 1]
+
+				// dump(frame.fun)
+
+				// if v.stack_ip > 0 {
+				// 	value := v.stack_pop()
+				// 	if v.stack_ip > 0 {
+				// 		_ := v.stack_pop()
+				// 	}
+				// 	v.stack_push(value)
+				// }
+				// v.stack_dump()
+
 				frame = v.current_frame()
-				// eprintln('----------------------------AFTER-------------------------')
-				// dump(frame)
+			}
+			.return {
+				// eprintln('${frame.fun.name} returned')
+				v.frame_pop()
+				// dump(v.stack_pop())
+				return .ok
+			}
+			.return_value {
+				return_value := v.stack_pop()
+				// eprintln('${frame.fun.name} returned (with value ${return_value})')
+				v.frame_pop()
+				if v.stack_peek(0) !is Fn {
+					v.stack_pop() // pop the constant holding the index to the function
+				}
+				v.stack_pop() // pop the function itself
+				v.stack_push(return_value)
 			}
 			.jump_direct {
 				address := frame.read_short_direct()
@@ -358,45 +376,6 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 			.nil {
 				v.stack_push(c_nil)
 			}
-			.return {
-				// v.frame_pop()
-				// v.stack_pop()
-				return .ok
-				// result := v.stack_pop()
-				// v.frames_index--
-				// if v.frames_index == 0 {
-				// 	if v.stack_ip > 0 {
-				// 		v.stack_pop()
-				// 	}
-				// 	return .ok
-				// }
-				// // vm.stackTop = frame->slots;
-				// // for i in 0 .. frame.slots_len {
-				// // 	v.stack_pop()
-				// // }
-				// v.stack_push(result)
-				// frame = v.frames[v.frames_index - 1]
-				// frame.ip = prev_frame_ip + 1
-
-				// ```c
-				// Value result = pop();
-				// vm.frameCount--;
-				// if (vm.frameCount == 0) {
-				//   pop();
-				//   return INTERPRET_OK;
-				// }
-				//
-				// vm.stackTop = frame->slots;
-				// push(result);
-				// frame = &vm.frames[vm.frameCount - 1];
-				// ```
-			}
-			.return_value {
-				return_value := v.stack_pop()
-				v.frame_pop()
-				v.stack_pop()
-				v.stack_push(return_value)
-			}
 			.assert {
 				value := v.stack_pop()
 				if value is bool {
@@ -432,11 +411,13 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 					&& (b.kind() == .number || b.kind() == .string) {
 					if a.kind() != b.kind() {
 						// TODO: move to checker step...
+						// v.stack_dump()
 						v.runtime_error('(${@FILE_LINE}) operands must both be of the same type got "${a.literal()} + ${b.literal()}"')
 						return .runtime_error
 					}
 				} else {
 					// TODO: move to checker step...
+					// v.stack_dump()
 					v.runtime_error('(${@FILE_LINE}) operands must be either number or strings got "${a.literal()} + ${b.literal()}"')
 					return .runtime_error
 				}
@@ -534,15 +515,16 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				value := v.stack_pop()
 				v.globals[ident] = value
 			}
-			// .get_local {
-			// 	slot := frame.read_byte()
-			// 	// dump(frame.slots)
-			// 	// v.stack_push(frame.slots[slot])
-			// }
-			// .set_local {
-			// 	slot := frame.read_byte()
-			// 	// frame.slots[slot] = v.stack_peek(0)
-			// }
+			.get_local {
+				slot := frame.read_byte()
+				// dump(frame.slots[slot])
+				v.stack_push(frame.slots[slot])
+			}
+			.set_local {
+				slot := frame.read_byte()
+				// dump(v.stack_peek(0))
+				frame.slots[slot] = v.stack_peek(0)
+			}
 			.index {
 				index := v.stack_pop()
 				left := v.stack_pop()
@@ -702,11 +684,11 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 			// return offset + 1
 		}
-		.get_local, .set_local, .call {
+		.get_local, .set_local {
 			// byteInstruction(const char* name, Chunk* chunk, int offset)
 			slot := chunk.code[offset + 1]
 			// printf("%-16s %4d\n", name, slot);
-			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> ${slot}')
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${slot} -> frame.slots[${slot}]')
 			// return offset + 1 + 1
 		}
 		.array {
@@ -716,6 +698,15 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 		.map {
 			map_len := chunk.code[offset + 1]
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> #{${map_len}}')
+		}
+		.call {
+			//
+			constant_index := chunk.code[offset + 1]
+			constant_value := chunk.constants[constant_index] or {
+				panic('ERROR ${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} no constant at index ${constant_index}')
+			}
+			constant := constant_value.literal()
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}"')
 		}
 		.constant, .get_global, .set_global {
 			// constantInstruction

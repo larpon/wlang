@@ -116,19 +116,27 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 	c.expr(value)
 	// ::
 	if stmt.is_const {
-		global_index := c.define_var(stmt.ident, scope: .global, is_const: true) or {
+		symbol := c.define_var(stmt.ident, is_const: true) or {
 			c.error('(${@FILE_LINE}) failed defining const variable: ${err.msg()}', pos: stmt.pos)
 			return
 		}
-		c.emit_op_byte(.set_global, u8(global_index))
+		if symbol.scope == .global {
+			c.emit_op_byte(.set_global, u8(symbol.index))
+		} else {
+			c.emit_op_byte(.set_local, u8(symbol.index))
+		}
 		// c.emit_op(.pop)
 	} else {
 		// :=
-		global_index := c.define_var(stmt.ident, scope: .global) or {
+		symbol := c.define_var(stmt.ident) or {
 			c.error('(${@FILE_LINE}) failed defining mutable variable: ${err.msg()}', pos: stmt.pos)
 			return
 		}
-		c.emit_op_byte(.set_global, u8(global_index))
+		if symbol.scope == .global {
+			c.emit_op_byte(.set_global, u8(symbol.index))
+		} else {
+			c.emit_op_byte(.set_local, u8(symbol.index))
+		}
 	}
 }
 
