@@ -78,15 +78,15 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 				return
 			}
 			op_code := unsafe { OpCode(c.fun.chunk.code[c.i_last_op]) }
-			if op_code != .get_global {
-				c.error('Use `:=` (mutable) or `::` (const) to declare a variable',
+			assert Chunk.instruction_operands(op_code) == 1
+			if op_code !in [OpCode.get_global, .get_local] {
+				c.error('Use `:=` (mutable) or `::` (const) to declare a variable (op_code == ${op_code})',
 					pos: expr.operator.pos()
 				)
 				return
 			}
-			assert Chunk.instruction_operands(op_code) == 1
 
-			// Retrieve the global index sat by the emitted `get_global` OpCode
+			// Retrieve the global index sat by the emitted `get_global/get_local` OpCode
 			global_index := c.fun.chunk.code[c.i_last_op + 1]
 			// ident := c.fun.chunk.constants[global_index] as string
 			// if sym := c.lookup_var(ident) {
@@ -110,7 +110,11 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			// emit operations for the value
 			c.expr(expr.right)
 			//
-			c.emit_op_byte(.set_global, global_index)
+			if op_code == .get_global {
+				c.emit_op_byte(.set_global, global_index)
+			} else {
+				c.emit_op_byte(.set_local, global_index)
+			}
 		}
 		ast.ArrayInitExpr {
 			for e in expr.exprs {
