@@ -54,7 +54,7 @@ fn vm_t_1() ! {
 
 	bf := af.chunk.constants[0] as vm.Fn
 	{
-		// bv.disassemble('${@FN} ==\n== return 24', bf.chunk)
+		// av.disassemble('${@FN} ==\n== return 24', bf.chunk)
 		// dump(bf.chunk.code)
 
 		assert bf.chunk.code.len == 3
@@ -100,7 +100,7 @@ fn vm_t_2() ! {
 
 	bf := af.chunk.constants[0] as vm.Fn
 	{
-		// bv.disassemble('${@FN} ==\n== return 24', bf.chunk)
+		// av.disassemble('${@FN} ==\n== return 24', bf.chunk)
 		// dump(bf.chunk.code)
 
 		assert bf.chunk.code.len == 3
@@ -143,7 +143,7 @@ fn vm_t_3() ! {
 
 	bf := af.chunk.constants[0] as vm.Fn
 	{
-		// bv.disassemble('${@FN} ==\n== return 24', bf.chunk)
+		// av.disassemble('${@FN} ==\n== return 24', bf.chunk)
 		// dump(bf.chunk.code)
 
 		assert bf.chunk.code.len == 3
