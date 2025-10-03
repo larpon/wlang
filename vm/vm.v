@@ -710,11 +710,7 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 		.call {
 			//
 			constant_index := chunk.code[offset + 1]
-			constant_value := chunk.constants[constant_index] or {
-				panic('ERROR ${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} no constant at index ${constant_index}')
-			}
-			constant := constant_value.literal()
-			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}"')
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}(num args: ${constant_index})')
 		}
 		.constant, .get_global, .set_global {
 			// constantInstruction
