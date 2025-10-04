@@ -105,7 +105,8 @@ pub fn expect_scope_string(tests map[string]string) ! {
 fn compile_code(code string) !(vm.VM, vm.Fn, vm.Config) {
 	mut v := vm.make()
 	c := vm.Config{
-		source: code
+		source:                     code
+		leave_stack_on_last_return: true
 	}
 	f := v.compile(c) or { return error('VM.compile failed: ${err.msg()}') }
 	if v.errors.len > 0 {
@@ -154,6 +155,13 @@ pub fn expect_popped_value(tests map[string]vm.Value) ! {
 			return err
 		}
 		// dump(av.stack_ip)
+		if av.stack_ip - 1 < 0 {
+			av.stack_dump()
+			av.disassemble('${k}', af.chunk)
+			dump(af.chunk.code)
+			return error('invalid stack access at ${av.stack_ip - 1}...')
+		}
+
 		if av.stack[av.stack_ip - 1] != v {
 			av.stack_dump()
 			av.disassemble('${k}', af.chunk)
