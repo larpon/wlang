@@ -242,6 +242,8 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 			panic('TODO: this needs fixing. Nested compiler errored with: ${err.msg()}')
 		}
 
+		num_locals := nc.symbols.len
+
 		chunk := nc.chunk()
 
 		if nc.errors.len > 0 {
@@ -256,9 +258,10 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 		nc.shutdown()
 
 		fun := Fn{
-			arity: expr.params.len
-			chunk: chunk
-			name:  expr.ident
+			arity:      expr.params.len
+			chunk:      chunk
+			name:       expr.ident
+			num_locals: num_locals
 		}
 
 		// NOTE: no need to restore "current": current = current->enclosing;

@@ -8,9 +8,10 @@ pub type Value = Nil | f64 | int | bool | string | Fn | Struct | []Value | Map
 
 pub struct Fn {
 pub mut:
-	arity int // aka. "number of parameters the function expects"
-	chunk Chunk
-	name  string
+	arity      int // aka. "number of parameters the function expects"
+	chunk      Chunk
+	name       string
+	num_locals int
 }
 
 pub enum FnType {

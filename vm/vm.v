@@ -13,13 +13,15 @@ const c_stack_max = $d('stack_max', 1024)
 @[params]
 pub struct Config {
 pub:
-	file   string
-	source string
+	file                       string // TODO: make a better way to pass around a file and/or sources, this is always a problem in every application of this kind... solve it
+	source                     string
+	leave_stack_on_last_return bool // TODO: jesus.. naming is hard
 }
 
 @[noinit]
 pub struct VM {
 pub mut:
+	config  Config
 	globals map[string]Value
 
 	stack    [$d('stack_max', 1024)]Value
@@ -31,6 +33,8 @@ pub mut:
 	current Compiler //= unsafe { nil } // TODO: make_compiler vs. new_compiler
 	// pub mut:
 	errors []w.WError
+
+	last_pop Value
 }
 
 pub enum Result {
@@ -40,12 +44,16 @@ pub enum Result {
 	unknown
 }
 
-pub fn make() VM {
-	return VM{}
+pub fn make(config Config) VM {
+	return VM{
+		config: config
+	}
 }
 
-// pub fn new() &VM {
-// 	return &VM{}
+// pub fn new(config Config) &VM {
+// 	return &VM{
+// 	config Config
+// 	}
 // }
 
 pub fn (mut v VM) init() {
@@ -82,7 +90,14 @@ pub fn (mut v VM) stack_push(value Value) {
 
 pub fn (mut v VM) stack_pop() Value {
 	v.stack_ip--
-	return v.stack[v.stack_ip]
+	if v.stack_ip < 0 {
+		eprintln('stack pop out of range, returning Nil...')
+		return c_nil
+	}
+	v.last_pop = v.stack[v.stack_ip]
+	dump(v.last_pop)
+	return v.last_pop
+	// return v.stack[v.stack_ip]
 }
 
 pub fn (mut v VM) stack_top() Value {
@@ -94,11 +109,12 @@ pub fn (mut v VM) stack_top() Value {
 }
 
 pub fn (mut v VM) stack_last_popped() Value {
-	if v.stack_ip < 0 {
-		eprintln('stack is empty returning nil')
-		return c_nil
-	}
-	return v.stack[v.stack_ip]
+	return v.last_pop
+	// if v.stack_ip < 0 {
+	// 	eprintln('stack is empty returning nil')
+	// 	return c_nil
+	// }
+	// return v.stack[v.stack_ip]
 }
 
 pub fn (mut v VM) stack_peek(n u8) Value {
@@ -113,7 +129,7 @@ pub fn (mut v VM) stack_peek(n u8) Value {
 	return value
 }
 
-pub fn (mut v VM) new_frame(func Fn) !&Frame {
+pub fn (mut v VM) new_frame(func Fn, base_pointer int) !&Frame {
 	if v.frames_index == c_frames_max {
 		return error('(${@FILE_LINE}) ${@FN} stack overflow before "${func.name}"')
 	}
@@ -127,6 +143,7 @@ pub fn (mut v VM) new_frame(func Fn) !&Frame {
 	// Bind arguments to parameters
 	frame.fun = func
 	frame.ip = 0 // func.chunk.code
+	frame.bp = base_pointer
 	// return v.frames[v.frames_index - 1]
 	return frame
 }
@@ -164,6 +181,7 @@ pub fn (mut v VM) interpret(config Config) !Result {
 }
 
 pub fn (mut v VM) compile(config Config) !Fn {
+	v.config = config // TODO: solve this mess passing around stuff all the time, it must be possible
 	mut source_code := config.source
 	if os.is_file(config.file) {
 		source_code = os.read_file(config.file)!
@@ -202,6 +220,7 @@ pub fn (mut v VM) compile(config Config) !Fn {
 	c.init(.script)
 
 	c.compile(stmt)!
+	num_locals := c.symbols.len
 	chunk := c.chunk()
 
 	if c.errors.len > 0 {
@@ -215,9 +234,10 @@ pub fn (mut v VM) compile(config Config) !Fn {
 	c.shutdown()
 
 	return Fn{
-		arity: 0
-		chunk: chunk
-		name:  'main'
+		arity:      0
+		chunk:      chunk
+		name:       'main'
+		num_locals: num_locals
 	}
 }
 
@@ -245,13 +265,18 @@ pub fn (mut v VM) call(callee Fn, arg_count int) ! {
 
 	// v.disassemble('callee: ${callee.name}', callee.chunk)
 	// eprintln('VM.call ${callee.name}')
-	frame := v.new_frame(callee)!
+	frame := v.new_frame(callee, v.stack_ip)!
 	v.frame_push(frame)
 }
 
 pub fn (mut v VM) call_value(callee Value, arg_count int) ! {
 	if callee is Fn {
 		v.call(callee, arg_count)!
+		dump(v.stack_ip)
+		dump(callee.num_locals)
+		f := v.current_frame()
+		v.stack_ip = f.bp + callee.num_locals
+		dump(v.stack_ip)
 		// eprintln('VM.run ${callee.name}')
 		v.run(callee) // TODO: no config and this is... uhm .. mind-fuckery...
 		return
@@ -328,8 +353,13 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 			}
 			.return {
 				// eprintln('${frame.fun.name} returned')
-				v.frame_pop()
+				f := v.frame_pop()
 				// eprintln('frame index: ${v.frames_index}')
+				//
+				// TODO:
+				if !v.config.leave_stack_on_last_return {
+					v.stack_ip = f.bp - 1
+				}
 				// dump(v.stack_pop())
 				return .ok
 			}
@@ -337,12 +367,16 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				return_value := v.stack_pop()
 				// eprintln('${frame.fun.name} returned (with value ${return_value})')
 				// v.stack_dump()
-				v.frame_pop()
+				f := v.frame_pop()
 				// eprintln('frame index: ${v.frames_index}')
-				if v.stack_peek(0) !is Fn {
-					v.stack_pop() // pop the constant holding the index to the function
-				}
-				v.stack_pop() // pop the function itself
+				//
+				// TODO:
+				v.stack_ip = f.bp - 1
+
+				// if v.stack_peek(0) !is Fn {
+				//  	v.stack_pop() // pop the constant holding the index to the function
+				//  }
+				//  v.stack_pop() // pop the function itself
 				v.stack_push(return_value)
 			}
 			.jump_direct {
@@ -525,13 +559,22 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 			}
 			.get_local {
 				slot := frame.read_byte()
+
+				// TODO:
+				// frame := vm.currentFrame()
+				v.stack_push(v.stack[frame.bp + int(slot)])
+
 				// dump(frame.slots[slot])
-				v.stack_push(frame.slots[slot])
+				// v.stack_push(frame.slots[slot])
 			}
 			.set_local {
 				slot := frame.read_byte()
+
+				// TODO:
+				v.stack[frame.bp + int(slot)] = v.stack_pop()
+
 				// dump(v.stack_peek(0))
-				frame.slots[slot] = v.stack_pop()
+				// frame.slots[slot] = v.stack_pop()
 			}
 			.index {
 				index := v.stack_pop()
