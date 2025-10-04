@@ -1,19 +1,6 @@
 import w.vm { OpCode, Value }
 import w.asserts
 
-fn expect_popped_value(car map[string]Value) ! {
-	for k, v in car {
-		mut av, af, ac := asserts.compile_code(k)!
-		asserts.call_and_run(mut av, af, ac)!
-		// dump(av.stack_ip)
-		if av.stack[av.stack_ip - 1] != v {
-			av.disassemble('${k}', af.chunk)
-			dump(af.chunk.code)
-		}
-		assert av.stack_pop() == v, ' for "${k}"'
-	}
-}
-
 fn test_vm_state_conditional_expressions() {
 	vm_compile_t_cond_1()!
 	vm_compile_t_cond_2()!
