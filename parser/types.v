@@ -74,7 +74,6 @@ pub fn (mut p Parser) register_type(ident string, w_type w.Type) {
 }
 
 pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
-	// dump(expr)
 	return match expr {
 		ast.ErrorExpr {
 			ast.ErrorType{

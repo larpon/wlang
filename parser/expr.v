@@ -10,7 +10,7 @@ pub fn number_expr(prefix string, tok token.Token) ast.Expr {
 		defer { eprintln('< ${@FN} prefix: "${prefix}"') }
 	}
 	lit := tok.lexeme
-	// dump(lit)
+
 	mut node := ast.Expr{}
 	node = if lit.index_any('.eE') >= 0 && lit[..2] !in ['0x', '0X', '0o', '0O', '0b', '0B'] {
 		ast.FloatLitExpr{
@@ -228,7 +228,7 @@ pub fn assignment_expr(mut p Parser, left ast.Expr) ast.Expr {
 			}
 		}
 	}
-	// dump(tok_operator)
+
 	p.next()
 	right := p.expr(tok_operator.precedence())
 	return ast.AssignExpr{
@@ -442,7 +442,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 			ident: param_ident.lexeme
 			type:  type
 		}
-		// dump(parameter)
+
 		parameters << parameter
 		// TODO: limit amount of arguments!?
 		if p.match(.comma) {
@@ -550,8 +550,6 @@ pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
 	tok := p.cur()
 	start_pos := tok.pos()
 
-	// dump(left)
-	// dump(tok)
 	p.expect(.dot) or {
 		return p.error_expr('(${@FILE_LINE}) could not parse member access expression: ${err.msg()}',
 			pos: start_pos
