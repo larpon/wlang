@@ -9,7 +9,7 @@ fn test_last_popped_values_of_function_declarations() {
 	asserts.expect_last_popped_value(code_and_result)!
 }
 
-fn test_chunk_state_of_short_decl_function_with_body_with_return() ! {
+fn test_chunk_state_of_short_decl_function_with_body_with_return() {
 	code := 'fn a() int { return 5 + 10 }'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -57,7 +57,7 @@ fn test_chunk_state_of_short_decl_function_with_body_with_return() ! {
 	assert av.stack_ip == 0
 }
 
-fn test_chunk_state_of_short_decl_function_with_body() ! {
+fn test_chunk_state_of_short_decl_function_with_body() {
 	code := 'fn a() { 5 + 10 }'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -106,7 +106,7 @@ fn test_chunk_state_of_short_decl_function_with_body() ! {
 	assert av.stack_ip == 0
 }
 
-fn test_chunk_state_of_short_decl_function_with_multi_stmt_body() ! {
+fn test_chunk_state_of_short_decl_function_with_multi_stmt_body() {
 	code := 'fn a() { 1; 2 }'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -155,7 +155,7 @@ fn test_chunk_state_of_short_decl_function_with_multi_stmt_body() ! {
 	assert av.stack_ip == 0
 }
 
-fn test_chunk_state_of_short_decl_function_with_empty_body() ! {
+fn test_chunk_state_of_short_decl_function_with_empty_body() {
 	code := 'fn a() {}'
 	mut av, af, ac := asserts.compile_code(code)!
 

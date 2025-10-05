@@ -20,7 +20,7 @@ fn test_last_popped_values_of_global_declared_idents() {
 	asserts.expect_popped_value(code_and_result_pop)!
 }
 
-fn test_chunk_state_of_two_mutable_global_idents() ! {
+fn test_chunk_state_of_two_mutable_global_idents() {
 	code := 'one := 1; two := 2'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -53,7 +53,7 @@ fn test_chunk_state_of_two_mutable_global_idents() ! {
 	assert av.stack_ip == 0
 }
 
-fn test_chunk_state_of_mutable_global_ident() ! {
+fn test_chunk_state_of_mutable_global_ident() {
 	code := 'one := 1; one'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -84,7 +84,7 @@ fn test_chunk_state_of_mutable_global_ident() ! {
 	assert av.stack_ip == 0
 }
 
-fn test_chunk_state_of_two_mutable_global_idents_with_tail_literal_expression() ! {
+fn test_chunk_state_of_two_mutable_global_idents_with_tail_literal_expression() {
 	code := 'one := 1; two := one; two'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -120,7 +120,7 @@ fn test_chunk_state_of_two_mutable_global_idents_with_tail_literal_expression() 
 	assert av.stack_ip == 0
 }
 
-fn test_chunk_state_of_two_mutable_global_idents_with_tail_expression() ! {
+fn test_chunk_state_of_two_mutable_global_idents_with_tail_expression() {
 	code := 'one := 21; two := one; one + two'
 	mut av, af, ac := asserts.compile_code(code)!
 

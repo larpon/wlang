@@ -11,7 +11,7 @@ fn test_last_popped_values_of_string_identifier_literal_expressions() {
 	asserts.expect_last_popped_value(code_and_result_last_pop)!
 }
 
-fn test_chunk_state_of_string_literal_expressions() ! {
+fn test_chunk_state_of_string_literal_expressions() {
 	code := '"monkey"'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -36,7 +36,7 @@ fn test_chunk_state_of_string_literal_expressions() ! {
 	assert av.stack_ip == 0
 }
 
-fn test_chunk_state_of_concat_via_addition_string_literal_expressions() ! {
+fn test_chunk_state_of_concat_via_addition_string_literal_expressions() {
 	code := '"mon" + "key"'
 	mut av, af, ac := asserts.compile_code(code)!
 

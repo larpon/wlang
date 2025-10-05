@@ -22,7 +22,7 @@ fn test_last_popped_values_of_various_index_access_expressions() {
 	asserts.expect_last_popped_value(code_and_result)!
 }
 
-fn test_chunk_state_of_index_expression_on_array_init() ! {
+fn test_chunk_state_of_index_expression_on_array_init() {
 	code := '[1, 2, 3][1 + 1]'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -66,7 +66,7 @@ fn test_chunk_state_of_index_expression_on_array_init() ! {
 	assert av.stack_ip == 0
 }
 
-fn test_chunk_state_of_index_expression_on_map_init() ! {
+fn test_chunk_state_of_index_expression_on_map_init() {
 	code := '#{1: 2}[2 - 1]'
 	mut av, af, ac := asserts.compile_code(code)!
 

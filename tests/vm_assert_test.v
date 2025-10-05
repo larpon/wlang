@@ -60,7 +60,7 @@ fn test_assert_statements_assert_correctly() {
 	expect_pass_assert(code_and_result_assert_pass)!
 }
 
-fn test_chunk_state_of_assert_with_less_than() ! {
+fn test_chunk_state_of_assert_with_less_than() {
 	code := 'assert 1 < 2'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -91,7 +91,7 @@ fn test_chunk_state_of_assert_with_less_than() ! {
 	assert av.stack_ip == 0
 }
 
-fn test_chunk_state_of_assert_with_greater_than() ! {
+fn test_chunk_state_of_assert_with_greater_than() {
 	code := 'assert 1 > 2'
 	mut av, af, ac := asserts.compile_code(code)!
 

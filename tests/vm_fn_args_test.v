@@ -69,7 +69,7 @@ fn test_chunk_state_one_arg_no_body() {
 	assert av.stack_ip == 0
 }
 
-fn test_chunk_state_multiple_args_no_body() ! {
+fn test_chunk_state_multiple_args_no_body() {
 	code := 'many_arg :: fn(a int, b int, c int) {}; many_arg(24, 25, 26)'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -126,7 +126,7 @@ fn test_chunk_state_multiple_args_no_body() ! {
 	assert av.stack_ip == 0
 }
 
-fn test_chunk_state_one_arg_with_body() ! {
+fn test_chunk_state_one_arg_with_body() {
 	code := 'one_arg :: fn(a int) { return a }; one_arg(24)'
 	mut av, af, ac := asserts.compile_code(code)!
 

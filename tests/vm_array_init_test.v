@@ -10,7 +10,7 @@ fn test_last_popped_values_of_array_init_expressions() {
 	asserts.expect_last_popped_value(code_and_result)!
 }
 
-fn test_chunk_state_of_empty_array_init_expression() ! {
+fn test_chunk_state_of_empty_array_init_expression() {
 	code := '[]int{}'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -35,7 +35,7 @@ fn test_chunk_state_of_empty_array_init_expression() ! {
 	assert av.stack_ip == 0
 }
 
-fn test_chunk_state_of_array_init_expression() ! {
+fn test_chunk_state_of_array_init_expression() {
 	code := '[1, 2, 3]'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -69,7 +69,7 @@ fn test_chunk_state_of_array_init_expression() ! {
 	assert av.stack_ip == 0
 }
 
-fn test_chunk_state_of_expressions_in_array_init_expression() ! {
+fn test_chunk_state_of_expressions_in_array_init_expression() {
 	code := '[1 + 2, 3 - 4, 5 * 6]'
 	mut av, af, ac := asserts.compile_code(code)!
 

@@ -21,7 +21,7 @@ fn test_last_popped_values_of_if_else_stmts() {
 	asserts.expect_popped_value(code_and_result)!
 }
 
-fn test_chunk_state_for_if_tail_expr() ! {
+fn test_chunk_state_for_if_tail_expr() {
 	mut av, af, ac := asserts.compile_code('if true { 10 } 3333')!
 
 	// av.disassemble('${@FN}', af.chunk)
@@ -60,7 +60,7 @@ fn test_chunk_state_for_if_tail_expr() ! {
 	assert av.stack_ip == 0
 }
 
-fn test_chunk_state_for_if_else_tail_expr() ! {
+fn test_chunk_state_for_if_else_tail_expr() {
 	mut av, af, ac := asserts.compile_code('if true { 10 } else { 20 } 3333')!
 
 	// av.disassemble('${@FN}', af.chunk)

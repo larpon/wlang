@@ -30,7 +30,7 @@ fn test_last_popped_values_of_function_calls_with_no_arguments() {
 	asserts.expect_last_popped_value(code_and_result)!
 }
 
-fn test_chunk_state_of_calling_function_directly_after_short_declaration() ! {
+fn test_chunk_state_of_calling_function_directly_after_short_declaration() {
 	code := 'fn a() { return 24 }()'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -72,7 +72,7 @@ fn test_chunk_state_of_calling_function_directly_after_short_declaration() ! {
 	assert av.stack_ip == 0
 }
 
-fn test_chunk_state_of_calling_no_arg_function_after_declaration() ! {
+fn test_chunk_state_of_calling_no_arg_function_after_declaration() {
 	code := 'no_arg :: fn () { return 24 }; no_arg()'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -119,7 +119,7 @@ fn test_chunk_state_of_calling_no_arg_function_after_declaration() ! {
 	assert av.stack_ip == 0
 }
 
-fn test_chunk_state_of_calling_anonymous_function_directly_after_short_declaration() ! {
+fn test_chunk_state_of_calling_anonymous_function_directly_after_short_declaration() {
 	code := 'fn () { return 24 }()'
 	mut av, af, ac := asserts.compile_code(code)!
 
