@@ -1,19 +1,13 @@
 import w.vm { OpCode, Value }
 import w.asserts
 
-fn test_vm_state() {
-	vm_t_1()!
-	vm_t_2()!
-	vm_t_3()!
-	vm_t_4()!
+fn test_last_popped_values_of_function_declarations() {
+	test_value_case_0_fn := asserts.compile_code_to_vm_function('', 'a')!
+	code_and_result := {
+		'fn a(){}': Value(test_value_case_0_fn)
+	}
+	asserts.expect_last_popped_value(code_and_result)!
 }
-
-// fn test_results() {
-// 	// code_and_result := {
-// 	// 	'[1, 2, 3][0]': Value(1) // TODO: <- add some fn test
-// 	// }
-// 	// asserts.expect_last_popped_value(code_and_result)!
-// }
 
 fn test_chunk_state_of_short_decl_function_with_body_with_return() ! {
 	code := 'fn a() int { return 5 + 10 }'
