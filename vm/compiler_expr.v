@@ -250,7 +250,7 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 			// mut errors := ''
 			for e in nc.errors {
 				// errors += e.msg() + '\n'
-				// dump(e)
+
 				c.errors << e
 			}
 			// return error(errors.trim('\n'))

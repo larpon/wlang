@@ -18,20 +18,15 @@ fn (mut f Frame) read_byte() u8 {
 }
 
 fn (mut f Frame) read_short_relative() u16 {
-	// dump(v.ip)
-	// dump(v.chunk.code.len)
 	f.ip += 2
 	m2 := f.fun.chunk.code[f.ip - 2]
 	m1 := f.fun.chunk.code[f.ip - 1]
 	b := u16((u16(m2) << 8) | m1)
-	// dump(b)
+
 	return b
 }
 
 fn (mut f Frame) read_short_direct() u16 {
-	// dump(v.ip)
-	// dump(v.chunk.code.len)
-
 	mut b16 := [util.c_u16_size]u8{}
 	b16[0] = f.read_byte()
 	b16[1] = f.read_byte()

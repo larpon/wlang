@@ -143,7 +143,7 @@ pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) !Symbol {
 		index:    var_index
 	}
 	// eprintln('defining var symbol "${ident}" as ${scope}:')
-	// dump(symbol)
+
 	c.symbols[ident] = symbol
 	return symbol
 }
@@ -159,7 +159,7 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 					scope: .global
 				})!
 				// eprintln('transferred "${ident}" to global scope of this compiler.')
-				// dump(symbol)
+
 				return symbol
 			}
 		}
@@ -252,7 +252,7 @@ pub fn (mut c Compiler) patch_direct_jump(jump_code_index int, jump_address int)
 	if jump_address > max_u16 {
 		c.error('can not jump over ${jump_address} bytes of code. Max is ${max_u16}')
 	}
-	// dump(jump_address)
+
 	jump := u16(jump_address)
 	offset := jump_code_index + 1
 	bytes := util.u16_to_fixed(jump)
@@ -277,7 +277,7 @@ pub fn (mut c Compiler) patch_relative_jump(offset int) {
 	// -2 to adjust for the bytecode for the jump offset itself.
 	// currentChunk()->count - offset - 2;
 	jump := c.fun.chunk.code.len - offset - 2
-	// dump(offset)
+
 	if jump > max_u16 {
 		c.error('can not jump over ${jump} bytes of code. Max is ${max_u16}')
 	}
@@ -301,7 +301,6 @@ pub fn (mut c Compiler) patch_code_ends(from int) {
 			i += op_size
 		}
 	}
-	// dump(c.fun.chunk.code)
 }
 
 //

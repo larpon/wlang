@@ -95,7 +95,7 @@ pub fn (mut v VM) stack_pop() Value {
 		return c_nil
 	}
 	v.last_pop = v.stack[v.stack_ip]
-	// dump(v.last_pop)
+
 	return v.last_pop
 	// return v.stack[v.stack_ip]
 }
@@ -272,11 +272,10 @@ pub fn (mut v VM) call(callee Fn, arg_count int) ! {
 pub fn (mut v VM) call_value(callee Value, arg_count int) ! {
 	if callee is Fn {
 		v.call(callee, arg_count)!
-		// dump(v.stack_ip)
-		// dump(callee.num_locals)
+
 		f := v.current_frame()
 		v.stack_ip = f.bp + callee.num_locals
-		// dump(v.stack_ip)
+
 		// eprintln('VM.run ${callee.name}')
 		v.run(callee) // TODO: no config and this is... uhm .. mind-fuckery...
 		return
@@ -360,7 +359,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				if !v.config.leave_stack_on_last_return {
 					v.stack_ip = f.bp - 1
 				}
-				// dump(v.stack_pop())
+
 				return .ok
 			}
 			.return_value {
@@ -564,7 +563,6 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				// frame := vm.currentFrame()
 				v.stack_push(v.stack[frame.bp + int(slot)])
 
-				// dump(frame.slots[slot])
 				// v.stack_push(frame.slots[slot])
 			}
 			.set_local {
@@ -573,7 +571,6 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				// TODO:
 				v.stack[frame.bp + int(slot)] = v.stack_pop()
 
-				// dump(v.stack_peek(0))
 				// frame.slots[slot] = v.stack_pop()
 			}
 			.index {
