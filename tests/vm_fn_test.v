@@ -15,7 +15,7 @@ fn test_vm_state() {
 // 	// asserts.expect_last_popped_value(code_and_result)!
 // }
 
-fn vm_t_1() ! {
+fn test_chunk_state_of_short_decl_function_with_body_with_return() ! {
 	code := 'fn a() int { return 5 + 10 }'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -63,7 +63,7 @@ fn vm_t_1() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_t_2() ! {
+fn test_chunk_state_of_short_decl_function_with_body() ! {
 	code := 'fn a() { 5 + 10 }'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -112,7 +112,7 @@ fn vm_t_2() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_t_3() ! {
+fn test_chunk_state_of_short_decl_function_with_multi_stmt_body() ! {
 	code := 'fn a() { 1; 2 }'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -161,7 +161,7 @@ fn vm_t_3() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_t_4() ! {
+fn test_chunk_state_of_short_decl_function_with_empty_body() ! {
 	code := 'fn a() {}'
 	mut av, af, ac := asserts.compile_code(code)!
 
