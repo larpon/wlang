@@ -1,12 +1,7 @@
 import w.vm { OpCode, Value }
 import w.asserts
 
-fn test_vm_state_conditional_expressions() {
-	vm_compile_t_cond_1()!
-	vm_compile_t_cond_2()!
-}
-
-fn test_conditional_results() {
+fn test_popped_values_of_if_else_conditional_expressions() {
 	code_and_result := {
 		'if true { 10 } else if true { 20 } else { 30 }':                                            Value(10)
 		'if false { 10 } else if true { 20 } else { 30 }':                                           Value(20)
@@ -19,7 +14,7 @@ fn test_conditional_results() {
 	asserts.expect_popped_value(code_and_result)!
 }
 
-fn vm_compile_t_cond_1() ! {
+fn test_chunk_state_of_if_with_else_if_branches_and_tail_expression() ! {
 	// code1 := 'if true { 10 } else { 20 } 3333'
 	// mut a1v, a1f, a1c := asserts.compile_code(code1)!
 	//
@@ -77,7 +72,7 @@ fn vm_compile_t_cond_1() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_compile_t_cond_2() ! {
+fn test_chunk_state_of_if_with_else_if_branches_an_else_and_tail_expression() ! {
 	// Tests that the second "else if true" branch is not evaluated since the first branch is `true`
 	mut av, af, ac := asserts.compile_code('if true { 10 } else if true { 20 } else { 30 } 3333')!
 
