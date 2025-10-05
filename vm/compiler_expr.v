@@ -284,7 +284,7 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 		)
 		return
 	}
-	// dump('${@FN}')
+
 	c.expr(expr.callee)
 	for arg_expr in expr.args {
 		c.expr(arg_expr)
