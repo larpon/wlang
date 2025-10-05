@@ -1,12 +1,7 @@
 import w.vm { OpCode, Value }
 import w.asserts
 
-fn test_vm_state_expressions() {
-	vm_compile_t_1()!
-	vm_compile_t_2()!
-}
-
-fn test_results() {
+fn test_last_popped_values_of_string_identifier_literal_expressions() {
 	code_and_result_last_pop := {
 		'"monkey"':                 Value('monkey')
 		'"mon" + "key"':            'monkey'
@@ -16,7 +11,7 @@ fn test_results() {
 	asserts.expect_last_popped_value(code_and_result_last_pop)!
 }
 
-fn vm_compile_t_1() ! {
+fn test_chunk_state_of_string_literal_expressions() ! {
 	code := '"monkey"'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -41,7 +36,7 @@ fn vm_compile_t_1() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_compile_t_2() ! {
+fn test_chunk_state_of_concat_via_addition_string_literal_expressions() ! {
 	code := '"mon" + "key"'
 	mut av, af, ac := asserts.compile_code(code)!
 
