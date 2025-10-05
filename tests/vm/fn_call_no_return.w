@@ -1,4 +1,4 @@
-fn sum(a, b, c) {
+fn sum(a int, b int, c int) {
   println(a + b + c)
 }
 
