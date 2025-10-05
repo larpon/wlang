@@ -95,7 +95,7 @@ pub fn (mut v VM) stack_pop() Value {
 		return c_nil
 	}
 	v.last_pop = v.stack[v.stack_ip]
-	dump(v.last_pop)
+	// dump(v.last_pop)
 	return v.last_pop
 	// return v.stack[v.stack_ip]
 }
@@ -265,18 +265,18 @@ pub fn (mut v VM) call(callee Fn, arg_count int) ! {
 
 	// v.disassemble('callee: ${callee.name}', callee.chunk)
 	// eprintln('VM.call ${callee.name}')
-	frame := v.new_frame(callee, v.stack_ip)!
+	frame := v.new_frame(callee, v.stack_ip - arg_count)!
 	v.frame_push(frame)
 }
 
 pub fn (mut v VM) call_value(callee Value, arg_count int) ! {
 	if callee is Fn {
 		v.call(callee, arg_count)!
-		dump(v.stack_ip)
-		dump(callee.num_locals)
+		// dump(v.stack_ip)
+		// dump(callee.num_locals)
 		f := v.current_frame()
 		v.stack_ip = f.bp + callee.num_locals
-		dump(v.stack_ip)
+		// dump(v.stack_ip)
 		// eprintln('VM.run ${callee.name}')
 		v.run(callee) // TODO: no config and this is... uhm .. mind-fuckery...
 		return
