@@ -109,6 +109,12 @@ fn compile_code_to_vm_function(code string, fn_name string) !vm.Fn {
 	return f
 }
 
+@[params]
+pub struct CompileCodeOptions {
+pub:
+	fn_name ?string
+}
+
 fn compile_code(code string, opts CompileCodeOptions) !(vm.VM, vm.Fn, vm.Config) {
 	mut v := vm.make()
 	c := vm.Config{
