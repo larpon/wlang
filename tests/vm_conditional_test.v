@@ -1,12 +1,7 @@
 import w.vm { OpCode, Value }
 import w.asserts
 
-fn test_vm_state_conditional_expressions() {
-	vm_compile_t_cond_1()!
-	vm_compile_t_cond_2()!
-}
-
-fn test_conditional_results() {
+fn test_last_popped_values_of_if_else_stmts() {
 	code_and_result := {
 		'if true { 10 }':                       Value(10)
 		'if true { 10 } else { 20 }':           Value(10)
@@ -26,7 +21,7 @@ fn test_conditional_results() {
 	asserts.expect_popped_value(code_and_result)!
 }
 
-fn vm_compile_t_cond_1() ! {
+fn test_chunk_state_for_if_tail_expr() ! {
 	mut av, af, ac := asserts.compile_code('if true { 10 } 3333')!
 
 	// av.disassemble('${@FN}', af.chunk)
@@ -65,7 +60,7 @@ fn vm_compile_t_cond_1() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_compile_t_cond_2() ! {
+fn test_chunk_state_for_if_else_tail_expr() ! {
 	mut av, af, ac := asserts.compile_code('if true { 10 } else { 20 } 3333')!
 
 	// av.disassemble('${@FN}', af.chunk)
