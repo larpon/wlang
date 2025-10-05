@@ -1,14 +1,7 @@
 import w.vm { OpCode, Value }
 import w.asserts
 
-fn test_vm_state() {
-	vm_t_1()!
-	vm_t_2()!
-	vm_t_3()!
-	vm_t_4()!
-}
-
-/* NOTE: GOAL:
+/* TODO: GOAL:
 let globalNum = 10;
 let sum = fn(a, b) {
 let c = a + b;
@@ -20,7 +13,7 @@ sum(1, 2) + sum(3, 4) + globalNum;
 outer() + globalNum;
 */
 
-fn test_results() {
+fn test_last_popped_values_of_functions_with_various_arguments() {
 	code_and_result := {
 		'one_arg :: fn(a int) { return a }; one_arg(24)':     Value(24)
 		'one_arg :: fn(a int) { return a + 1 }; one_arg(24)': Value(25)
@@ -28,7 +21,7 @@ fn test_results() {
 	asserts.expect_last_popped_value(code_and_result)!
 }
 
-fn vm_t_1() ! {
+fn test_chunk_state_one_arg_no_body() {
 	code := 'one_arg :: fn(a int) {}; one_arg(24)'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -76,7 +69,7 @@ fn vm_t_1() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_t_2() ! {
+fn test_chunk_state_multiple_args_no_body() ! {
 	code := 'many_arg :: fn(a int, b int, c int) {}; many_arg(24, 25, 26)'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -133,7 +126,7 @@ fn vm_t_2() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_t_3() ! {
+fn test_chunk_state_one_arg_with_body() ! {
 	code := 'one_arg :: fn(a int) { return a }; one_arg(24)'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -184,7 +177,7 @@ fn vm_t_3() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_t_4() ! {
+fn test_chunk_state_multiple_args_with_body() {
 	code := 'many_arg :: fn(a int, b int, c int) int { a; b; return c }; many_arg(24, 25, 26)'
 	mut av, af, ac := asserts.compile_code(code)!
 
