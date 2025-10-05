@@ -72,7 +72,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 
 			// Check that c.i_last_op is a valid access also (for undefined/first variables)
 			if c.i_last_op > c.fun.chunk.code.len - 1 {
-				c.error('can not assign to undeclared variable. Use `:=` (mutable) or `::` (const) to declare a variable',
+				c.error('can not assign to undeclared variable. Use `::` (const) or `:=` (mutable) to declare a variable',
 					pos: expr.operator.pos()
 				)
 				return
@@ -80,7 +80,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			op_code := unsafe { OpCode(c.fun.chunk.code[c.i_last_op]) }
 			assert Chunk.instruction_operands(op_code) == 1
 			if op_code !in [OpCode.get_global, .get_local] {
-				c.error('Use `:=` (mutable) or `::` (const) to declare a variable (op_code == ${op_code})',
+				c.error('Use `::` (const) or `:=` (mutable) to declare a variable (op_code == ${op_code})',
 					pos: expr.operator.pos()
 				)
 				return
