@@ -1,20 +1,7 @@
 import w.vm { OpCode, Value }
 import w.asserts
 
-// fn expect_instructions(code []u8, expected []u8) {
-// 	for i, b in code {
-// 		assert b == expected[i]
-// 	}
-// 	assert code.len == expected.len
-// }
-
-fn test_vm_state_expressions() {
-	vm_t_1()!
-	vm_t_2()!
-	vm_t_3()!
-}
-
-fn test_results() {
+fn test_last_popped_values_of_array_init_expressions() {
 	code_and_result := {
 		'[]int{}':               Value([]Value{})
 		'[1, 2, 3]':             Value([Value(1), 2, 3])
@@ -23,7 +10,7 @@ fn test_results() {
 	asserts.expect_last_popped_value(code_and_result)!
 }
 
-fn vm_t_1() ! {
+fn test_chunk_state_of_empty_array_init_expression() ! {
 	code := '[]int{}'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -48,7 +35,7 @@ fn vm_t_1() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_t_2() ! {
+fn test_chunk_state_of_array_init_expression() ! {
 	code := '[1, 2, 3]'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -82,7 +69,7 @@ fn vm_t_2() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_t_3() ! {
+fn test_chunk_state_of_expressions_in_array_init_expression() ! {
 	code := '[1 + 2, 3 - 4, 5 * 6]'
 	mut av, af, ac := asserts.compile_code(code)!
 
