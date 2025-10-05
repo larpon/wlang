@@ -1,12 +1,7 @@
 import w.vm { OpCode, Value }
 import w.asserts
 
-fn test_vm_state_expressions() {
-	vm_t_1()!
-	vm_t_2()!
-}
-
-fn test_results() {
+fn test_last_popped_values_of_various_index_access_expressions() {
 	code_and_result := {
 		'[1, 2, 3][0]':                                  Value(1)
 		'[1 + 2, 3 * 4, 5 + 6][2]':                      Value(11)
@@ -27,7 +22,7 @@ fn test_results() {
 	asserts.expect_last_popped_value(code_and_result)!
 }
 
-fn vm_t_1() ! {
+fn test_chunk_state_of_index_expression_on_array_init() ! {
 	code := '[1, 2, 3][1 + 1]'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -71,7 +66,7 @@ fn vm_t_1() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_t_2() ! {
+fn test_chunk_state_of_index_expression_on_map_init() ! {
 	code := '#{1: 2}[2 - 1]'
 	mut av, af, ac := asserts.compile_code(code)!
 
