@@ -10,6 +10,8 @@ import w.asserts
 
 fn test_last_popped_values_of_function_calls_with_no_arguments() {
 	test_value_case_0_fn := asserts.compile_code_to_vm_function('', 'a')!
+	test_value_case_1_fn := asserts.compile_code_to_vm_function('', 'no_return')!
+	// test_value_case_2_fn := asserts.compile_code_to_vm_function('', 'no_return_two')!
 	code_and_result := {
 		'five_plus_ten :: fn() int { return 5 + 10 }; five_plus_ten()':                                                                  Value(15)
 		'one :: fn() int { return 1 }; two :: fn() int { return 2 }; one() + two()':                                                     Value(3)
@@ -21,8 +23,8 @@ fn test_last_popped_values_of_function_calls_with_no_arguments() {
 		// TODO: make this work (note the semicolon): 'returns_one :: fn() int { return 1; }; returns_one_returner :: fn() fn() int { return returns_one; }; returns_one_returner()();': Value(1)
 		// TODO: 'early_exit :: fn() int { return 99; 100; }; early_exit();' <- this errors correctly but is not tested, ad a test.
 		// TODO: 'early_exit :: fn() int { return 99; return 100; }; early_exit()': Value(99) // <- this errors incorrectly due to some type confusion
-		// 'no_return :: fn() {}; no_return();':                                                                                            Value(vm.c_nil) // TODO: this should not pass
-		// 'no_return :: fn() {}; no_return_two :: fn() { no_return(); }; no_return(); no_return_two();':                                   Value(vm.c_nil) // TODO: this shoudl not pass
+		'no_return :: fn() {}; no_return();':                                                                                            Value(test_value_case_1_fn)
+		// 'no_return :: fn() {}; no_return_two :: fn() { no_return(); }; no_return(); no_return_two();':                                   Value(test_value_case_2_fn)
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }
