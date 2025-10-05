@@ -89,13 +89,38 @@ pub fn expect_scope_string(tests map[string]string) ! {
 	}
 }
 
-fn compile_code(code string) !(vm.VM, vm.Fn, vm.Config) {
+fn compile_code_to_vm_function(code string, fn_name string) !vm.Fn {
+	mut v := vm.make()
+	c := vm.Config{
+		source: code
+	}
+	mut f := v.compile(c) or {
+		return error('(${@FILE_LINE}) ${@FN} VM compile failed: ${err.msg()}')
+	}
+	f.name = fn_name
+	if v.errors.len > 0 {
+		mut err_txt := ''
+		for error in v.errors {
+			err_txt += error.location.path + ': ' + error.text + '\n'
+			// eprintln(error)
+		}
+		return error('(${@FILE_LINE}) ${@FN} VM compilation had errors:\n${err_txt}')
+	}
+	return f
+}
+
+fn compile_code(code string, opts CompileCodeOptions) !(vm.VM, vm.Fn, vm.Config) {
 	mut v := vm.make()
 	c := vm.Config{
 		source:                     code
 		leave_stack_on_last_return: true
 	}
-	f := v.compile(c) or { return error('VM.compile failed: ${err.msg()}') }
+	mut f := v.compile(c) or {
+		return error('(${@FILE_LINE}) ${@FN} VM compile failed: ${err.msg()}')
+	}
+	if fn_name := opts.fn_name {
+		f.name = fn_name
+	}
 	if v.errors.len > 0 {
 		mut err_txt := ''
 		for error in v.errors {
