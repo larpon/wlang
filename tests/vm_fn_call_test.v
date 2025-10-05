@@ -1,7 +1,7 @@
 import w.vm { OpCode, Value }
 import w.asserts
 
-// TODO: make sure the following are not allowed:
+// TODO: make sure the following are fixed/attended:
 // `fn () { <body> }` <- this is an *unused* anonymous function, never assigned to a var, never called ...
 // `fn () { a := 1 }()` <- this is techinaclly *valid* since it is called
 // `fn a() { <body> }` <- this is *valid* since it has a name and should thus be registered by
