@@ -50,7 +50,7 @@ fn test_chunk_state_of_number_literal() {
 fn test_chunk_state_of_negate_op_literal() {
 	mut av, af, ac := asserts.compile_code('-1')!
 	// av.disassemble('${@FN}', af.chunk)
-	// dump(af.chunk.code)
+
 	assert af.chunk.code.len == 5
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	assert af.chunk.code[2..3] == [u8(OpCode.negate)]

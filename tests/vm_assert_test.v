@@ -4,15 +4,15 @@ import w.asserts
 fn expect_failed_assert(car []string) ! {
 	for code in car {
 		mut av, af, ac := asserts.compile_code(code)!
-		// dump(k)
+
 		// av.disassemble('${code}', af.chunk)
-		// dump(af.chunk.code)
+
 		asserts.call_and_run(mut av, af, ac) or {
 			assert err.msg().contains('assert failed')
 			assert av.stack_last_popped() == Value(false)
 			continue
 		}
-		// dump(av.stack_ip)
+
 		av.disassemble('${code}', af.chunk)
 		dump(af.chunk.code)
 		assert false, 'unexpected pass of `${code}`'
@@ -22,11 +22,10 @@ fn expect_failed_assert(car []string) ! {
 fn expect_pass_assert(car []string) ! {
 	for code in car {
 		mut av, af, ac := asserts.compile_code(code)!
-		// dump(k)
+
 		// av.disassemble('${code}', af.chunk)
-		// dump(af.chunk.code)
+
 		asserts.call_and_run(mut av, af, ac) or {
-			// dump(av.stack_ip)
 			av.disassemble('${code}', af.chunk)
 			dump(af.chunk.code)
 			return err
@@ -65,7 +64,6 @@ fn test_chunk_state_of_assert_with_less_than() {
 	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
-	// dump(af.chunk.code)
 
 	assert af.chunk.code.len == 7
 
@@ -96,7 +94,6 @@ fn test_chunk_state_of_assert_with_greater_than() {
 	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
-	// dump(af.chunk.code)
 
 	assert af.chunk.code.len == 7
 

@@ -27,7 +27,6 @@ fn test_chunk_state_of_index_expression_on_array_init() {
 	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
-	// dump(af.chunk.code)
 
 	assert af.chunk.code.len == 16
 
@@ -71,7 +70,6 @@ fn test_chunk_state_of_index_expression_on_map_init() {
 	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
-	// dump(af.chunk.code)
 
 	assert af.chunk.code.len == 14
 

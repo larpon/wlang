@@ -19,13 +19,11 @@ fn test_chunk_state_of_if_with_else_if_branches_and_tail_expression() {
 	// mut a1v, a1f, a1c := asserts.compile_code(code1)!
 	//
 	// a1v.disassemble('${@FN} ==\n== ${code1}', a1f.chunk)
-	// dump(a1f.chunk.code)
 
 	code := 'if true { 10 } else if true { 20 } 3333'
 	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
-	// dump(af.chunk.code)
 
 	assert af.chunk.code.len == 23
 
@@ -77,7 +75,6 @@ fn test_chunk_state_of_if_with_else_if_branches_an_else_and_tail_expression() {
 	mut av, af, ac := asserts.compile_code('if true { 10 } else if true { 20 } else { 30 } 3333')!
 
 	// av.disassemble('${@FN}', af.chunk)
-	// dump(af.chunk.code)
 
 	assert af.chunk.code.len == 24
 

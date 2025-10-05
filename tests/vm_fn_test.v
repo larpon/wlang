@@ -14,7 +14,6 @@ fn test_chunk_state_of_short_decl_function_with_body_with_return() {
 	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
-	// dump(af.chunk.code)
 
 	assert af.chunk.code.len == 5
 
@@ -28,7 +27,6 @@ fn test_chunk_state_of_short_decl_function_with_body_with_return() {
 	bf := af.chunk.constants[0] as vm.Fn
 	{
 		// av.disassemble('${@FN} ==\n== return 5 + 10', bf.chunk)
-		// dump(bf.chunk.code)
 
 		assert bf.chunk.code.len == 6
 
@@ -62,7 +60,6 @@ fn test_chunk_state_of_short_decl_function_with_body() {
 	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
-	// dump(af.chunk.code)
 
 	assert af.chunk.code.len == 5
 	// 0000
@@ -75,7 +72,6 @@ fn test_chunk_state_of_short_decl_function_with_body() {
 	bf := af.chunk.constants[0] as vm.Fn
 	{
 		// av.disassemble('${@FN} ==\n== 5 + 10', bf.chunk)
-		// dump(bf.chunk.code)
 
 		assert bf.chunk.code.len == 7
 
@@ -111,7 +107,6 @@ fn test_chunk_state_of_short_decl_function_with_multi_stmt_body() {
 	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
-	// dump(af.chunk.code)
 
 	assert af.chunk.code.len == 5
 	// 0000
@@ -124,7 +119,6 @@ fn test_chunk_state_of_short_decl_function_with_multi_stmt_body() {
 	bf := af.chunk.constants[0] as vm.Fn
 	{
 		// av.disassemble('${@FN} ==\n== 1; 2', bf.chunk)
-		// dump(bf.chunk.code)
 
 		assert bf.chunk.code.len == 7
 
@@ -160,7 +154,6 @@ fn test_chunk_state_of_short_decl_function_with_empty_body() {
 	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
-	// dump(af.chunk.code)
 
 	assert af.chunk.code.len == 5
 	// 0000
@@ -173,7 +166,6 @@ fn test_chunk_state_of_short_decl_function_with_empty_body() {
 	bf := af.chunk.constants[0] as vm.Fn
 	{
 		// av.disassemble('${@FN} ==\n== <empty func>', bf.chunk)
-		// dump(bf.chunk.code)
 
 		assert bf.chunk.code.len == 1
 		// 0001

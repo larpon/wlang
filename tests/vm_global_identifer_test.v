@@ -25,7 +25,6 @@ fn test_chunk_state_of_two_mutable_global_idents() {
 	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
-	// dump(af.chunk.code)
 
 	assert af.chunk.code.len == 9
 
@@ -58,7 +57,6 @@ fn test_chunk_state_of_mutable_global_ident() {
 	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
-	// dump(af.chunk.code)
 
 	assert af.chunk.code.len == 8
 
@@ -89,7 +87,6 @@ fn test_chunk_state_of_two_mutable_global_idents_with_tail_literal_expression() 
 	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
-	// dump(af.chunk.code)
 
 	assert af.chunk.code.len == 12
 
@@ -125,7 +122,6 @@ fn test_chunk_state_of_two_mutable_global_idents_with_tail_expression() {
 	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
-	// dump(af.chunk.code)
 
 	assert af.chunk.code.len == 15
 

@@ -38,7 +38,6 @@ fn test_chunk_state_of_calling_function_directly_after_short_declaration() {
 	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
-	// dump(af.chunk.code)
 
 	// 0000
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
@@ -52,7 +51,6 @@ fn test_chunk_state_of_calling_function_directly_after_short_declaration() {
 	bf := af.chunk.constants[0] as vm.Fn
 	{
 		// av.disassemble('${@FN} ==\n== return 24', bf.chunk)
-		// dump(bf.chunk.code)
 
 		assert bf.chunk.code.len == 3
 
@@ -80,7 +78,6 @@ fn test_chunk_state_of_calling_no_arg_function_after_declaration() {
 	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
-	// dump(af.chunk.code)
 
 	// 0000
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
@@ -98,7 +95,6 @@ fn test_chunk_state_of_calling_no_arg_function_after_declaration() {
 	bf := af.chunk.constants[0] as vm.Fn
 	{
 		// av.disassemble('${@FN} ==\n== return 24', bf.chunk)
-		// dump(bf.chunk.code)
 
 		assert bf.chunk.code.len == 3
 
@@ -127,7 +123,6 @@ fn test_chunk_state_of_calling_anonymous_function_directly_after_short_declarati
 	mut av, af, ac := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
-	// dump(af.chunk.code)
 
 	// 0000
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
@@ -141,7 +136,6 @@ fn test_chunk_state_of_calling_anonymous_function_directly_after_short_declarati
 	bf := af.chunk.constants[0] as vm.Fn
 	{
 		// av.disassemble('${@FN} ==\n== return 24', bf.chunk)
-		// dump(bf.chunk.code)
 
 		assert bf.chunk.code.len == 3
 
