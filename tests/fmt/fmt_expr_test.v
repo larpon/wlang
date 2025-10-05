@@ -18,12 +18,6 @@ fn expect_formatted_string(tests map[string]string) ! {
 			return error(errors.trim('\n'))
 		}
 
-		$if debug_dump_tests ? {
-			for token in tokens {
-				dump(token.flat())
-			}
-		}
-
 		mut p := parser.make(
 			tokens: tokens
 			source: s.buffer
@@ -37,9 +31,6 @@ fn expect_formatted_string(tests map[string]string) ! {
 				errors += e.msg() + '\n'
 			}
 			return error(errors.trim('\n'))
-		}
-		$if debug_dump_tests ? {
-			dump(stmt)
 		}
 		assert ast.Fmt.format(stmt) == v, 'for `${code}`'
 	}

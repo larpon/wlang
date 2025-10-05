@@ -27,10 +27,6 @@ pub fn expect_token_kind(tests map[string][]token.Kind, ignore []token.Kind) ! {
 		test_token_kinds := v
 		mut filtered_tokens := []token.Token{}
 		for token in tokens {
-			$if debug_dump_tests ? {
-				dump(token.flat())
-			}
-
 			if token.kind !in ignore {
 				filtered_tokens << token
 			}
@@ -75,12 +71,6 @@ pub fn expect_scope_string(tests map[string]string) ! {
 			return error(errors.trim('\n'))
 		}
 
-		$if debug_dump_tests ? {
-			for token in tokens {
-				dump(token.flat())
-			}
-		}
-
 		mut p := parser.make(
 			tokens: tokens
 			source: s.buffer
@@ -94,9 +84,6 @@ pub fn expect_scope_string(tests map[string]string) ! {
 				errors += e.msg() + '\n'
 			}
 			return error(errors.trim('\n'))
-		}
-		$if debug_dump_tests ? {
-			dump(stmt)
 		}
 		assert stmt.scope_string() == v, 'for `${code}`'
 	}
@@ -116,9 +103,6 @@ fn compile_code(code string) !(vm.VM, vm.Fn, vm.Config) {
 			// eprintln(error)
 		}
 		return error(err_txt)
-	}
-	$if debug_dump_tests ? {
-		dump(f)
 	}
 	return v, f, c
 }

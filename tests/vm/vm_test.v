@@ -19,9 +19,6 @@ fn run(file string) ! {
 		}
 		return error(err_txt)
 	}
-	$if debug_dump_tests ? {
-		dump(r)
-	}
 	assert r == .ok
 }
 
