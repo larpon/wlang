@@ -1,18 +1,6 @@
 import w.vm { OpCode, Value }
 import w.asserts
 
-/* TODO: GOAL:
-let globalNum = 10;
-let sum = fn(a, b) {
-let c = a + b;
-c + globalNum;
-};
-let outer = fn() {
-sum(1, 2) + sum(3, 4) + globalNum;
-};
-outer() + globalNum;
-*/
-
 fn test_last_popped_values_of_functions_with_various_arguments() {
 	code_and_result := {
 		'one_arg :: fn(a int) { return a }; one_arg(24)':     Value(24)
