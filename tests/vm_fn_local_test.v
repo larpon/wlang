@@ -1,13 +1,7 @@
 import w.vm { OpCode, Value }
 import w.asserts
 
-fn test_vm_state() {
-	vm_t_scope_1()!
-	vm_t_scope_2()!
-	vm_t_scope_3()!
-}
-
-fn test_results() {
+fn test_last_popped_values_of_various_functions() {
 	program_1 := 'global_seed :: 50
 minus_one :: fn() int {
   num := 1
@@ -69,7 +63,7 @@ first_foobar() + second_foobar()'
 	asserts.expect_last_popped_value(code_and_result)!
 }
 
-fn vm_t_scope_1() ! {
+fn test_chunk_state_local_variable_scope_1() ! {
 	code := 'num :: 55; fn n() { num }'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -120,7 +114,7 @@ fn vm_t_scope_1() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_t_scope_2() ! {
+fn test_chunk_state_local_variable_scope_2() ! {
 	code := 'fn n() { num := 55; num }'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -170,7 +164,7 @@ fn vm_t_scope_2() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_t_scope_3() ! {
+fn test_chunk_state_local_variable_scope_3() ! {
 	code := 'fn n() { a := 55; b := 77; a + b }'
 	mut av, af, ac := asserts.compile_code(code)!
 
