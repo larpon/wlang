@@ -1,5 +1,6 @@
 module asserts
 
+import strings
 import w.token
 import w.scanner
 import w.parser
@@ -158,6 +159,7 @@ pub fn expect_popped_value(tests map[string]vm.Value) ! {
 	$if asserts_test_expect_fn_called ? {
 		assert false, '${@FN} was called'
 	}
+	assert tests.len > 0
 	for k, v in tests {
 		mut av, af, ac := compile_code(k)!
 
@@ -166,21 +168,18 @@ pub fn expect_popped_value(tests map[string]vm.Value) ! {
 		call_and_run(mut av, af, ac) or {
 			av.stack_dump()
 			av.disassemble('${k}', af.chunk)
-			dump(af.chunk.code)
 			return err
 		}
 
 		if av.stack_ip - 1 < 0 {
 			av.stack_dump()
 			av.disassemble('${k}', af.chunk)
-			dump(af.chunk.code)
 			return error('invalid stack access at ${av.stack_ip - 1}...')
 		}
 
 		if av.stack[av.stack_ip - 1] != v {
 			av.stack_dump()
 			av.disassemble('${k}', af.chunk)
-			dump(af.chunk.code)
 		}
 		assert av.stack_pop() == v, ' for "${k}"'
 	}
@@ -190,19 +189,18 @@ pub fn expect_last_popped_value(tests map[string]vm.Value) ! {
 	$if asserts_test_expect_fn_called ? {
 		assert false, '${@FN} was called'
 	}
+	assert tests.len > 0
 	for k, v in tests {
 		mut av, af, ac := compile_code(k)!
 		call_and_run(mut av, af, ac) or {
 			av.stack_dump()
 			av.disassemble('${k}', af.chunk)
-			dump(af.chunk.code)
 			return err
 		}
 
 		if av.stack[av.stack_ip] != v {
 			av.stack_dump()
 			av.disassemble('${k}', af.chunk)
-			dump(af.chunk.code)
 		}
 		last_pop := av.stack_last_popped()
 		if last_pop != v {
@@ -210,4 +208,48 @@ pub fn expect_last_popped_value(tests map[string]vm.Value) ! {
 		}
 		assert last_pop == v
 	}
+}
+
+pub struct ErrorMatch {
+pub:
+	error   string
+	pass_at f32
+}
+
+pub fn expect_errors(tests map[string]ErrorMatch) ! {
+	$if asserts_test_expect_fn_called ? {
+		assert false, '${@FN} was called'
+	}
+	assert tests.len > 0
+	mut i := 0
+	mut last_tested := ''
+	for k, v in tests {
+		i++
+		last_tested = k
+		mut av, af, ac := compile_code(k)!
+		call_and_run(mut av, af, ac) or {
+			if v.pass_at < 1 {
+				return error('\n[ERROR] very low pass threshold encountered. Did you mean "${100 * v.pass_at}" instead of "${v.pass_at}"?')
+			}
+			match_percent := strings.levenshtein_distance_percentage(err.msg(), v.error)
+			if match_percent >= v.pass_at {
+				eprintln('[PASS] the error "${v.error}" passed at ${match_percent}')
+				assert true
+				if i == tests.len {
+					return
+				}
+				continue
+			}
+			eprintln('\n[ERROR] the expected error:\n"${v.error}"\ndid not match close enough (got: ${match_percent}, want: ${v.pass_at}) to\n"${err.msg()}"')
+			av.stack_dump()
+			av.disassemble('${k}', af.chunk)
+			break
+		}
+		eprintln('\n[ERROR] expected: "${k}" to fail with "${v.error}", but it did not.')
+		av.stack_dump()
+		av.disassemble('${k}', af.chunk)
+		assert false
+	}
+	eprintln('\n[ERROR] not all failed as expected, iterated ${i} of ${tests.len} tests, last tested was: "${last_tested}"')
+	assert false
 }
