@@ -1,17 +1,7 @@
 import w.vm { OpCode, Value }
 import w.asserts
 
-fn test_vm_state_bool_expressions() {
-	vm_compile_t_bool_1()!
-	vm_compile_t_bool_2()!
-	vm_compile_t_bool_3()!
-	vm_compile_t_bool_4()!
-	vm_compile_t_bool_5()!
-	vm_compile_t_bool_6()!
-	vm_compile_t_bool_7()!
-}
-
-fn test_boolean_results() {
+fn test_last_popped_values_of_boolean_expressions() {
 	code_and_result := {
 		'true':                                       Value(true)
 		'!true':                                      Value(false)
@@ -19,8 +9,8 @@ fn test_boolean_results() {
 		'true == false':                              Value(false)
 		'false == false':                             Value(true)
 		'true != false':                              Value(true)
-		// 'true && true':          Value(true)
-		// 'true || true':          Value(true)
+		// 'true && true':          Value(true) // TODO: implement
+		// 'true || true':          Value(true) // TODO: implement
 		'1 > 2':                                      Value(false)
 		'11 < 12':                                    Value(true)
 		'3 >= 2':                                     Value(true)
@@ -61,7 +51,7 @@ fn test_boolean_results() {
 	asserts.expect_last_popped_value(code_and_result)!
 }
 
-fn vm_compile_t_bool_1() ! {
+fn test_chunk_state_of_greater_than_expression() ! {
 	mut av, af, ac := asserts.compile_code('1 > 2')!
 	assert af.chunk.code.len == 7
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
@@ -81,7 +71,7 @@ fn vm_compile_t_bool_1() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_compile_t_bool_2() ! {
+fn test_chunk_state_of_greater_than_equal_expression() ! {
 	mut av, af, ac := asserts.compile_code('3 >= 2')!
 	assert af.chunk.code.len == 8
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
@@ -101,7 +91,7 @@ fn vm_compile_t_bool_2() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_compile_t_bool_3() ! {
+fn test_chunk_state_of_less_than_equal_expression() ! {
 	mut av, af, ac := asserts.compile_code('4 <= 3')!
 	assert af.chunk.code.len == 8
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
@@ -121,7 +111,7 @@ fn vm_compile_t_bool_3() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_compile_t_bool_4() ! {
+fn test_chunk_state_of_not_equal_expression() ! {
 	mut av, af, ac := asserts.compile_code('14 != 30')!
 	assert af.chunk.code.len == 8
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
@@ -141,7 +131,7 @@ fn vm_compile_t_bool_4() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_compile_t_bool_5() ! {
+fn test_chunk_state_of_equal_expression() ! {
 	mut av, af, ac := asserts.compile_code('140 == 300')!
 	assert af.chunk.code.len == 7
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
@@ -161,7 +151,7 @@ fn vm_compile_t_bool_5() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_compile_t_bool_6() ! {
+fn test_chunk_state_of_not_true() ! {
 	mut av, af, ac := asserts.compile_code('!true')!
 	// av.disassemble('${@FN}', af.chunk)
 	assert af.chunk.code.len == 4
@@ -179,7 +169,7 @@ fn vm_compile_t_bool_6() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_compile_t_bool_7() ! {
+fn test_chunk_state_of_complex_boolean_expression() ! {
 	mut av, af, ac := asserts.compile_code('!(5 - 4 > 3 * 2 != !true)')! // true
 
 	// av.disassemble('${@FN} ("${ac.source}")', af.chunk)
