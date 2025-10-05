@@ -1,12 +1,7 @@
 import w.vm { Map, OpCode, Value }
 import w.asserts
 
-fn test_vm_state() {
-	vm_t_1()!
-	vm_t_2()!
-}
-
-fn test_results() {
+fn test_last_popped_values_of_map_init_expressions() {
 	code_and_result := {
 		// TODO: '{}': Should error
 		// TODO: '#{}': Should error
@@ -24,7 +19,7 @@ fn test_results() {
 	asserts.expect_last_popped_value(code_and_result)!
 }
 
-fn vm_t_1() ! {
+fn test_chunk_state_of_empty_map() ! {
 	code := '#[int]int{}'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -49,7 +44,7 @@ fn vm_t_1() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_t_2() ! {
+fn test_chunk_state_of_map_init_expression() ! {
 	code := '#{1: 2, 3: 4, 5: 6}'
 	mut av, af, ac := asserts.compile_code(code)!
 
