@@ -35,12 +35,7 @@ fn expect_pass_assert(car []string) ! {
 	}
 }
 
-fn test_vm_state_expressions() {
-	vm_compile_t_1()!
-	vm_compile_t_2()!
-}
-
-fn test_results() {
+fn test_assert_statements_assert_correctly() {
 	code_and_result_assert_fail := [
 		'assert 6 != 6',
 		'assert 4 > 5',
@@ -65,7 +60,7 @@ fn test_results() {
 	expect_pass_assert(code_and_result_assert_pass)!
 }
 
-fn vm_compile_t_1() ! {
+fn test_chunk_state_of_assert_with_less_than() ! {
 	code := 'assert 1 < 2'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -96,7 +91,7 @@ fn vm_compile_t_1() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_compile_t_2() ! {
+fn test_chunk_state_of_assert_with_greater_than() ! {
 	code := 'assert 1 > 2'
 	mut av, af, ac := asserts.compile_code(code)!
 
