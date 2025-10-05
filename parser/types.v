@@ -59,7 +59,7 @@ pub fn (mut p Parser) type() ast.Type {
 	} else if p.match(.string) {
 		type = .string
 	} else {
-		return p.error_type('(${@FILE_LINE}) could not parse primitive type from "${p.cur().kind}"',
+		return p.error_type('(${@FILE_LINE}) could not parse primitive type from "${p.cur().kind}". Use, for example, `var int` instead of just `var`.',
 			pos: pos
 		)
 	}
