@@ -408,7 +408,17 @@ pub fn (mut p Parser) fn_decl() ast.Stmt {
 	mut cur := p.cur()
 	start_pos := cur.pos()
 
-	fn_expr := p.fn_expr() as ast.FnExpr
+	fn_expr_wrapped := p.fn_expr()
+	if fn_expr_wrapped !is ast.FnExpr {
+		if fn_expr_wrapped is ast.ErrorExpr {
+			return fn_expr_wrapped.to_stmt()
+		}
+		return p.error_stmt('(${@FILE_LINE}) expected `FnExpr` but got `${fn_expr_wrapped.type_name()}`',
+			pos: start_pos
+		)
+	}
+
+	fn_expr := fn_expr_wrapped as ast.FnExpr
 
 	decl_stmt := ast.DeclStmt{
 		pos:      start_pos
