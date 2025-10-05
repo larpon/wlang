@@ -8,7 +8,7 @@ import w.asserts
 // it's indent `a` for later use. The thing is we need to somehow create an `a :: fn(){ <body> }` behind the scenes to make it work universally??
 // no_arg :: fn a() { <body> } <- this is invalid: `a` should not be it's ident, `no_arg` is it's ident.
 
-fn test_results() {
+fn test_last_popped_values_of_function_calls_with_no_arguments() {
 	_, mut fn_a_value, _ := asserts.compile_code('')!
 	{
 		fn_a_value.name = 'a' // TODO: FIXME: this is messy and a shoehorn...
@@ -30,13 +30,7 @@ fn test_results() {
 	asserts.expect_last_popped_value(code_and_result)!
 }
 
-fn test_vm_state() {
-	vm_t_1()!
-	vm_t_2()!
-	vm_t_3()!
-}
-
-fn vm_t_1() ! {
+fn test_chunk_state_of_calling_function_directly_after_short_declaration() ! {
 	code := 'fn a() { return 24 }()'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -78,7 +72,7 @@ fn vm_t_1() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_t_2() ! {
+fn test_chunk_state_of_calling_no_arg_function_after_declaration() ! {
 	code := 'no_arg :: fn () { return 24 }; no_arg()'
 	mut av, af, ac := asserts.compile_code(code)!
 
@@ -125,7 +119,7 @@ fn vm_t_2() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_t_3() ! {
+fn test_chunk_state_of_calling_anonymous_function_directly_after_short_declaration() ! {
 	code := 'fn () { return 24 }()'
 	mut av, af, ac := asserts.compile_code(code)!
 
