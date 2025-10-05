@@ -72,7 +72,7 @@ pub fn (mut p Parser) block_stmt() ast.Stmt {
 			pos: start_pos
 		)
 	}
-	// Empty body
+	// return early on empty body
 	if p.match(.rcbr) {
 		return ast.BlockStmt{
 			pos: start_pos
@@ -82,6 +82,12 @@ pub fn (mut p Parser) block_stmt() ast.Stmt {
 	for !p.done() {
 		body << p.stmt()
 		if p.match(.rcbr) {
+			if body.len > 0 {
+				last := body.last()
+				if last is ast.SemicolonStmt {
+					body.delete_last()
+				}
+			}
 			return ast.BlockStmt{
 				pos:  start_pos
 				body: body
