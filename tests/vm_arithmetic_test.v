@@ -1,18 +1,7 @@
 import w.vm { OpCode, Value }
 import w.asserts
 
-fn test_vm_state_arithmetic_expressions() {
-	vm_compile_t1()!
-	vm_compile_t1_neg()!
-	vm_compile_t2()!
-	vm_compile_t3()!
-	vm_compile_t4()!
-	vm_compile_t5()!
-	vm_compile_t6()!
-	vm_compile_t7()!
-}
-
-fn test_arithmetic_results() {
+fn test_last_popped_values_of_arithmetic_expressions() {
 	code_and_result := {
 		'1 - 2':                           Value(-1)
 		'1 * 2':                           Value(2)
@@ -40,7 +29,7 @@ fn test_arithmetic_results() {
 	asserts.expect_last_popped_value(code_and_result)!
 }
 
-fn vm_compile_t1() ! {
+fn test_chunk_state_of_number_literal() ! {
 	mut av, af, ac := asserts.compile_code('1')!
 	assert af.chunk.code.len == 4
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
@@ -58,7 +47,7 @@ fn vm_compile_t1() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_compile_t1_neg() ! {
+fn test_chunk_state_of_negate_op_literal() ! {
 	mut av, af, ac := asserts.compile_code('-1')!
 	// av.disassemble('${@FN}', af.chunk)
 	// dump(af.chunk.code)
@@ -79,7 +68,7 @@ fn vm_compile_t1_neg() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_compile_t2() ! {
+fn test_chunk_state_of_number_literal_2() ! {
 	mut av, af, ac := asserts.compile_code('2')!
 	assert af.chunk.code.len == 4
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
@@ -97,7 +86,7 @@ fn vm_compile_t2() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_compile_t3() ! {
+fn test_chunk_state_of_addition_expression() ! {
 	mut av, af, ac := asserts.compile_code('1 + 2')!
 	assert af.chunk.code.len == 7
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
@@ -117,7 +106,7 @@ fn vm_compile_t3() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_compile_t4() ! {
+fn test_chunk_state_of_subtraction_expression() ! {
 	mut av, af, ac := asserts.compile_code('4 - 2')!
 	assert af.chunk.code.len == 7
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
@@ -137,7 +126,7 @@ fn vm_compile_t4() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_compile_t5() ! {
+fn test_chunk_state_of_multiplication_expression() ! {
 	mut av, af, ac := asserts.compile_code('2 * 3')!
 	assert af.chunk.code.len == 7
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
@@ -157,7 +146,7 @@ fn vm_compile_t5() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_compile_t6() ! {
+fn test_chunk_state_of_division_expression() ! {
 	mut av, af, ac := asserts.compile_code('14 / 2')!
 	assert af.chunk.code.len == 7
 	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
@@ -177,7 +166,7 @@ fn vm_compile_t6() ! {
 	assert av.stack_ip == 0
 }
 
-fn vm_compile_t7() ! {
+fn test_chunk_state_of_negation_expression() ! {
 	mut av, af, ac := asserts.compile_code('-(1 + 2)')!
 	// av.disassemble('${@FN}', af.chunk)
 	assert af.chunk.code.len == 8
