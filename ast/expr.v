@@ -240,6 +240,13 @@ pub:
 	}
 }
 
+pub fn (e ErrorExpr) to_stmt() ErrorStmt {
+	return ErrorStmt{
+		pos:   e.pos
+		value: e.value
+	}
+}
+
 pub struct BoolLitExpr {
 pub:
 	pos   w.Pos
