@@ -22,136 +22,136 @@ fn test_last_popped_values_of_global_declared_idents() {
 
 fn test_chunk_state_of_two_mutable_global_idents() {
 	code := 'one := 1; two := 2'
-	mut av, af, ac := asserts.compile_code(code)!
+	mut av, acl, acf := asserts.compile_code(code)!
 
-	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
+	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert af.chunk.code.len == 9
+	assert acl.fun.chunk.code.len == 9
 
 	// 0000
-	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
+	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	// 0002
-	assert af.chunk.code[2..4] == [u8(OpCode.set_global), 1]
+	assert acl.fun.chunk.code[2..4] == [u8(OpCode.set_global), 1]
 	// 0004
-	assert af.chunk.code[4..6] == [u8(OpCode.constant), 2]
+	assert acl.fun.chunk.code[4..6] == [u8(OpCode.constant), 2]
 	// 0006
-	assert af.chunk.code[6..8] == [u8(OpCode.set_global), 3]
+	assert acl.fun.chunk.code[6..8] == [u8(OpCode.set_global), 3]
 	// 0008
-	assert af.chunk.code[8..9] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[8..9] == [u8(OpCode.return)]
 
-	assert af.chunk.constants.len == 4
-	assert af.chunk.constants[0] == Value(1)
-	assert af.chunk.constants[1] == Value('one')
-	assert af.chunk.constants[2] == Value(2)
-	assert af.chunk.constants[3] == Value('two')
+	assert acl.fun.chunk.constants.len == 4
+	assert acl.fun.chunk.constants[0] == Value(1)
+	assert acl.fun.chunk.constants[1] == Value('one')
+	assert acl.fun.chunk.constants[2] == Value(2)
+	assert acl.fun.chunk.constants[3] == Value('two')
 
-	asserts.call_and_run(mut av, af, ac)!
+	asserts.call_and_run(mut av, acl, acf)!
 
 	assert av.stack_last_popped() == Value(2)
-	assert av.stack_pop() == Value(af)
+	assert av.stack_pop() == Value(acl)
 	assert av.stack_ip == 0
 }
 
 fn test_chunk_state_of_mutable_global_ident() {
 	code := 'one := 1; one'
-	mut av, af, ac := asserts.compile_code(code)!
+	mut av, acl, acf := asserts.compile_code(code)!
 
-	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
+	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert af.chunk.code.len == 8
+	assert acl.fun.chunk.code.len == 8
 
 	// 0000
-	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
+	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	// 0002
-	assert af.chunk.code[2..4] == [u8(OpCode.set_global), 1]
+	assert acl.fun.chunk.code[2..4] == [u8(OpCode.set_global), 1]
 	// 0004
-	assert af.chunk.code[4..6] == [u8(OpCode.get_global), 1]
+	assert acl.fun.chunk.code[4..6] == [u8(OpCode.get_global), 1]
 	// 0006
-	assert af.chunk.code[6..7] == [u8(OpCode.pop)]
+	assert acl.fun.chunk.code[6..7] == [u8(OpCode.pop)]
 	// 0007
-	assert af.chunk.code[7..8] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[7..8] == [u8(OpCode.return)]
 
-	assert af.chunk.constants.len == 2
-	assert af.chunk.constants[0] == Value(1)
-	assert af.chunk.constants[1] == Value('one')
+	assert acl.fun.chunk.constants.len == 2
+	assert acl.fun.chunk.constants[0] == Value(1)
+	assert acl.fun.chunk.constants[1] == Value('one')
 
-	asserts.call_and_run(mut av, af, ac)!
+	asserts.call_and_run(mut av, acl, acf)!
 
 	assert av.stack_last_popped() == Value(1)
-	assert av.stack_pop() == Value(af)
+	assert av.stack_pop() == Value(acl)
 	assert av.stack_ip == 0
 }
 
 fn test_chunk_state_of_two_mutable_global_idents_with_tail_literal_expression() {
 	code := 'one := 1; two := one; two'
-	mut av, af, ac := asserts.compile_code(code)!
+	mut av, acl, acf := asserts.compile_code(code)!
 
-	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
+	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert af.chunk.code.len == 12
+	assert acl.fun.chunk.code.len == 12
 
 	// 0000
-	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
+	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	// 0002
-	assert af.chunk.code[2..4] == [u8(OpCode.set_global), 1]
+	assert acl.fun.chunk.code[2..4] == [u8(OpCode.set_global), 1]
 	// 0004
-	assert af.chunk.code[4..6] == [u8(OpCode.get_global), 1]
+	assert acl.fun.chunk.code[4..6] == [u8(OpCode.get_global), 1]
 	// 0006
-	assert af.chunk.code[6..8] == [u8(OpCode.set_global), 2]
+	assert acl.fun.chunk.code[6..8] == [u8(OpCode.set_global), 2]
 	// 0008
-	assert af.chunk.code[8..10] == [u8(OpCode.get_global), 2]
+	assert acl.fun.chunk.code[8..10] == [u8(OpCode.get_global), 2]
 	// 0010
-	assert af.chunk.code[10..11] == [u8(OpCode.pop)]
+	assert acl.fun.chunk.code[10..11] == [u8(OpCode.pop)]
 	// 0011
-	assert af.chunk.code[11..12] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[11..12] == [u8(OpCode.return)]
 
-	assert af.chunk.constants.len == 3
-	assert af.chunk.constants[0] == Value(1)
-	assert af.chunk.constants[1] == Value('one')
-	assert af.chunk.constants[2] == Value('two')
+	assert acl.fun.chunk.constants.len == 3
+	assert acl.fun.chunk.constants[0] == Value(1)
+	assert acl.fun.chunk.constants[1] == Value('one')
+	assert acl.fun.chunk.constants[2] == Value('two')
 
-	asserts.call_and_run(mut av, af, ac)!
+	asserts.call_and_run(mut av, acl, acf)!
 
 	assert av.stack_last_popped() == Value(1)
-	assert av.stack_pop() == Value(af)
+	assert av.stack_pop() == Value(acl)
 	assert av.stack_ip == 0
 }
 
 fn test_chunk_state_of_two_mutable_global_idents_with_tail_expression() {
 	code := 'one := 21; two := one; one + two'
-	mut av, af, ac := asserts.compile_code(code)!
+	mut av, acl, acf := asserts.compile_code(code)!
 
-	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
+	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert af.chunk.code.len == 15
+	assert acl.fun.chunk.code.len == 15
 
 	// 0000
-	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
+	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	// 0002
-	assert af.chunk.code[2..4] == [u8(OpCode.set_global), 1]
+	assert acl.fun.chunk.code[2..4] == [u8(OpCode.set_global), 1]
 	// 0004
-	assert af.chunk.code[4..6] == [u8(OpCode.get_global), 1]
+	assert acl.fun.chunk.code[4..6] == [u8(OpCode.get_global), 1]
 	// 0006
-	assert af.chunk.code[6..8] == [u8(OpCode.set_global), 2]
+	assert acl.fun.chunk.code[6..8] == [u8(OpCode.set_global), 2]
 	// 0008
-	assert af.chunk.code[8..10] == [u8(OpCode.get_global), 1]
+	assert acl.fun.chunk.code[8..10] == [u8(OpCode.get_global), 1]
 	// 0010
-	assert af.chunk.code[10..12] == [u8(OpCode.get_global), 2]
+	assert acl.fun.chunk.code[10..12] == [u8(OpCode.get_global), 2]
 	// 0012
-	assert af.chunk.code[12..13] == [u8(OpCode.add)]
+	assert acl.fun.chunk.code[12..13] == [u8(OpCode.add)]
 	// 0013
-	assert af.chunk.code[13..14] == [u8(OpCode.pop)]
+	assert acl.fun.chunk.code[13..14] == [u8(OpCode.pop)]
 	// 0014
-	assert af.chunk.code[14..15] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[14..15] == [u8(OpCode.return)]
 
-	assert af.chunk.constants.len == 3
-	assert af.chunk.constants[0] == Value(21)
-	assert af.chunk.constants[1] == Value('one')
-	assert af.chunk.constants[2] == Value('two')
+	assert acl.fun.chunk.constants.len == 3
+	assert acl.fun.chunk.constants[0] == Value(21)
+	assert acl.fun.chunk.constants[1] == Value('one')
+	assert acl.fun.chunk.constants[2] == Value('two')
 
-	asserts.call_and_run(mut av, af, ac)!
+	asserts.call_and_run(mut av, acl, acf)!
 
 	assert av.stack_last_popped() == Value(42)
-	assert av.stack_pop() == Value(af)
+	assert av.stack_pop() == Value(acl)
 	assert av.stack_ip == 0
 }

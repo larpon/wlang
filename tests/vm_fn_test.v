@@ -2,7 +2,7 @@ import w.vm { OpCode, Value }
 import w.asserts
 
 fn test_last_popped_values_of_function_declarations() {
-	test_value_case_0_fn := asserts.compile_code_to_vm_function('', 'a')!
+	test_value_case_0_fn := asserts.compile_code_to_vm_closure('', 'a')!
 	code_and_result := {
 		'fn a(){}': Value(test_value_case_0_fn)
 	}
@@ -11,20 +11,20 @@ fn test_last_popped_values_of_function_declarations() {
 
 fn test_chunk_state_of_short_decl_function_with_body_with_return() {
 	code := 'fn a() int { return 5 + 10 }'
-	mut av, af, ac := asserts.compile_code(code)!
+	mut av, acl, acf := asserts.compile_code(code)!
 
-	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
+	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert af.chunk.code.len == 5
+	assert acl.fun.chunk.code.len == 6
 
 	// 0000
-	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
-	// 0002
-	assert af.chunk.code[2..4] == [u8(OpCode.set_global), 1]
-	// 0004
-	assert af.chunk.code[4..5] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[0..3] == [u8(OpCode.closure), 0, 0]
+	// 0003
+	assert acl.fun.chunk.code[3..5] == [u8(OpCode.set_global), 1]
+	// 0005
+	assert acl.fun.chunk.code[5..6] == [u8(OpCode.return)]
 
-	bf := af.chunk.constants[0] as vm.Fn
+	bf := acl.fun.chunk.constants[0] as vm.Fn
 	{
 		// av.disassemble('${@FN} ==\n== return 5 + 10', bf.chunk)
 
@@ -44,32 +44,35 @@ fn test_chunk_state_of_short_decl_function_with_body_with_return() {
 		assert bf.chunk.constants[1] == Value(10)
 	}
 
-	assert af.chunk.constants.len == 2
-	assert af.chunk.constants[0] as vm.Fn == bf
-	assert af.chunk.constants[1] == Value('a')
+	assert acl.fun.chunk.constants.len == 2
+	assert acl.fun.chunk.constants[0] as vm.Fn == bf
+	assert acl.fun.chunk.constants[1] == Value('a')
 
-	asserts.call_and_run(mut av, af, ac)!
+	asserts.call_and_run(mut av, acl, acf)!
 
-	assert av.stack_last_popped() as vm.Fn == bf
-	assert av.stack_pop() == Value(af)
+	assert av.stack_last_popped() == Value(vm.Closure{
+		fun: bf
+	})
+	assert av.stack_pop() == Value(acl)
 	assert av.stack_ip == 0
 }
 
 fn test_chunk_state_of_short_decl_function_with_body() {
 	code := 'fn a() { 5 + 10 }'
-	mut av, af, ac := asserts.compile_code(code)!
+	mut av, acl, acf := asserts.compile_code(code)!
 
-	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
+	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert af.chunk.code.len == 5
+	assert acl.fun.chunk.code.len == 6
+
 	// 0000
-	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
-	// 0002
-	assert af.chunk.code[2..4] == [u8(OpCode.set_global), 1]
-	// 0004
-	assert af.chunk.code[4..5] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[0..3] == [u8(OpCode.closure), 0, 0]
+	// 0003
+	assert acl.fun.chunk.code[3..5] == [u8(OpCode.set_global), 1]
+	// 0005
+	assert acl.fun.chunk.code[5..6] == [u8(OpCode.return)]
 
-	bf := af.chunk.constants[0] as vm.Fn
+	bf := acl.fun.chunk.constants[0] as vm.Fn
 	{
 		// av.disassemble('${@FN} ==\n== 5 + 10', bf.chunk)
 
@@ -91,32 +94,35 @@ fn test_chunk_state_of_short_decl_function_with_body() {
 		assert bf.chunk.constants[1] == Value(10)
 	}
 
-	assert af.chunk.constants.len == 2
-	assert af.chunk.constants[0] as vm.Fn == bf
-	assert af.chunk.constants[1] == Value('a')
+	assert acl.fun.chunk.constants.len == 2
+	assert acl.fun.chunk.constants[0] as vm.Fn == bf
+	assert acl.fun.chunk.constants[1] == Value('a')
 
-	asserts.call_and_run(mut av, af, ac)!
+	asserts.call_and_run(mut av, acl, acf)!
 
-	assert av.stack_last_popped() as vm.Fn == bf
-	assert av.stack_pop() == Value(af)
+	assert av.stack_last_popped() == Value(vm.Closure{
+		fun: bf
+	})
+	assert av.stack_pop() == Value(acl)
 	assert av.stack_ip == 0
 }
 
 fn test_chunk_state_of_short_decl_function_with_multi_stmt_body() {
 	code := 'fn a() { 1; 2 }'
-	mut av, af, ac := asserts.compile_code(code)!
+	mut av, acl, acf := asserts.compile_code(code)!
 
-	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
+	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert af.chunk.code.len == 5
+	assert acl.fun.chunk.code.len == 6
+
 	// 0000
-	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
-	// 0002
-	assert af.chunk.code[2..4] == [u8(OpCode.set_global), 1]
-	// 0004
-	assert af.chunk.code[4..5] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[0..3] == [u8(OpCode.closure), 0, 0]
+	// 0003
+	assert acl.fun.chunk.code[3..5] == [u8(OpCode.set_global), 1]
+	// 0005
+	assert acl.fun.chunk.code[5..6] == [u8(OpCode.return)]
 
-	bf := af.chunk.constants[0] as vm.Fn
+	bf := acl.fun.chunk.constants[0] as vm.Fn
 	{
 		// av.disassemble('${@FN} ==\n== 1; 2', bf.chunk)
 
@@ -138,32 +144,35 @@ fn test_chunk_state_of_short_decl_function_with_multi_stmt_body() {
 		assert bf.chunk.constants[1] == Value(2)
 	}
 
-	assert af.chunk.constants.len == 2
-	assert af.chunk.constants[0] as vm.Fn == bf
-	assert af.chunk.constants[1] == Value('a')
+	assert acl.fun.chunk.constants.len == 2
+	assert acl.fun.chunk.constants[0] as vm.Fn == bf
+	assert acl.fun.chunk.constants[1] == Value('a')
 
-	asserts.call_and_run(mut av, af, ac)!
+	asserts.call_and_run(mut av, acl, acf)!
 
-	assert av.stack_last_popped() as vm.Fn == bf
-	assert av.stack_pop() == Value(af)
+	assert av.stack_last_popped() == Value(vm.Closure{
+		fun: bf
+	})
+	assert av.stack_pop() == Value(acl)
 	assert av.stack_ip == 0
 }
 
 fn test_chunk_state_of_short_decl_function_with_empty_body() {
 	code := 'fn a() {}'
-	mut av, af, ac := asserts.compile_code(code)!
+	mut av, acl, acf := asserts.compile_code(code)!
 
-	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
+	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert af.chunk.code.len == 5
+	assert acl.fun.chunk.code.len == 6
+
 	// 0000
-	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
-	// 0002
-	assert af.chunk.code[2..4] == [u8(OpCode.set_global), 1]
-	// 0004
-	assert af.chunk.code[4..5] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[0..3] == [u8(OpCode.closure), 0, 0]
+	// 0003
+	assert acl.fun.chunk.code[3..5] == [u8(OpCode.set_global), 1]
+	// 0005
+	assert acl.fun.chunk.code[5..6] == [u8(OpCode.return)]
 
-	bf := af.chunk.constants[0] as vm.Fn
+	bf := acl.fun.chunk.constants[0] as vm.Fn
 	{
 		// av.disassemble('${@FN} ==\n== <empty func>', bf.chunk)
 
@@ -172,13 +181,15 @@ fn test_chunk_state_of_short_decl_function_with_empty_body() {
 		assert bf.chunk.code[0..1] == [u8(OpCode.return)]
 	}
 
-	assert af.chunk.constants.len == 2
-	assert af.chunk.constants[0] as vm.Fn == bf
-	assert af.chunk.constants[1] == Value('a')
+	assert acl.fun.chunk.constants.len == 2
+	assert acl.fun.chunk.constants[0] as vm.Fn == bf
+	assert acl.fun.chunk.constants[1] == Value('a')
 
-	asserts.call_and_run(mut av, af, ac)!
+	asserts.call_and_run(mut av, acl, acf)!
 
-	assert av.stack_last_popped() as vm.Fn == bf
-	assert av.stack_pop() == Value(af)
+	assert av.stack_last_popped() == Value(vm.Closure{
+		fun: bf
+	})
+	assert av.stack_pop() == Value(acl)
 	assert av.stack_ip == 0
 }

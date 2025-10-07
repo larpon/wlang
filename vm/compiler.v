@@ -211,6 +211,25 @@ pub fn (mut c Compiler) emit_constant(value Value, meta Meta) {
 	// return index // c.constants.len - 1
 }
 
+pub fn (mut c Compiler) emit_closure(value Value, meta Meta) {
+	fn_index := c.fun.chunk.add_constant(value)
+	if fn_index > 255 {
+		eprintln('NOTE: Using .constant_u32 ...')
+		panic('TODO: more testing of which values fits best instead of guessing...')
+		// u32b := util.u32_to_fixed(u32(index))
+		// c.write_op(.constant_u32, meta)
+		// for b in u32b {
+		// 	c.write(b, meta)
+		// }
+		// return index // c.constants.len - 1
+	}
+	// c.write_op(.constant, meta)
+	assert fn_index >= 0 && fn_index <= 255
+	c.emit_op(.closure)
+	c.emit_byte(u8(fn_index))
+	c.emit_byte(0)
+}
+
 pub fn (c &Compiler) is_last_op(op_code OpCode) bool {
 	if c.i_last_op < 0 || c.i_last_op >= c.fun.chunk.code.len {
 		return false

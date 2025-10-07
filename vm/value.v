@@ -4,7 +4,7 @@ type Nil = u8
 
 const c_nil = Nil(`\0`)
 
-pub type Value = Nil | f64 | int | bool | string | Fn | Struct | []Value | Map
+pub type Value = Nil | f64 | int | bool | string | Fn | Closure | Struct | []Value | Map
 
 pub struct Fn {
 pub mut:
@@ -12,6 +12,12 @@ pub mut:
 	chunk      Chunk
 	name       string
 	num_locals int
+}
+
+pub struct Closure {
+pub mut:
+	fun  Fn
+	free []Value
 }
 
 pub enum FnType {
@@ -59,6 +65,7 @@ pub enum Kind as u8 {
 	bool
 	string
 	function
+	closure
 	struct
 	array
 	map
@@ -66,10 +73,10 @@ pub enum Kind as u8 {
 
 pub fn (v Value) string() string {
 	if v is Fn {
-		//   if v.name == '' {
-		// return '<script>'
-		//   }
 		return '<fn ${v.name}/${v.arity}>'
+	}
+	if v is Closure {
+		return '<closure [${v.free.len}] ${v.fun.name}/${v.fun.arity}>'
 	}
 	if v is Nil {
 		return '<NIL>'
@@ -80,6 +87,9 @@ pub fn (v Value) string() string {
 pub fn (v Value) literal() string {
 	if v is Fn {
 		return '<fn ${v.name}/${v.arity}>'
+	}
+	if v is Closure {
+		return '<closure [${v.free.len}] ${v.fun.name}/${v.fun.arity}>'
 	}
 	return v.str().all_after('(').all_before(')')
 }
@@ -97,6 +107,9 @@ pub fn (v Value) kind() Kind {
 		}
 		Fn {
 			Kind.function
+		}
+		Closure {
+			Kind.closure
 		}
 		Struct {
 			Kind.struct
@@ -209,6 +222,9 @@ pub fn (v Value) eq(a Value) Value {
 		Fn {
 			panic('Fn == Fn not implemented')
 		}
+		Closure {
+			panic('Closure == Closure not implemented')
+		}
 		Nil {
 			if a is Nil {
 				return true
@@ -260,6 +276,9 @@ pub fn (v Value) lt(a Value) Value {
 		Fn {
 			panic('Fn < Fn not possible')
 		}
+		Closure {
+			panic('Closure < Closure not possible')
+		}
 		Nil {
 			panic('NIL < NIL not possible')
 		}
@@ -309,6 +328,9 @@ pub fn (v Value) gt(a Value) Value {
 		Fn {
 			panic('Fn > Fn not possible')
 		}
+		Closure {
+			panic('Closure > Closure not possible')
+		}
 		Nil {
 			panic('NIL > NIL not possible')
 		}
@@ -320,7 +342,7 @@ pub fn (v Value) add(a Value) Value {
 	match a {
 		f64, int, string {}
 		else {
-			panic('(${@FILE_LINE}) Value.add(a) can not add "${a.literal()}"')
+			panic('(${@FILE_LINE}) Value.add can not add (${v.type_name()} + ${a.type_name()}) "${v.literal()}" + "${a.literal()}"')
 		}
 	}
 	return match v {
@@ -334,11 +356,11 @@ pub fn (v Value) add(a Value) Value {
 			if a is string {
 				'${v}${a}'
 			} else {
-				panic('(${@FILE_LINE}) Value.add can not add "${v}" + ${a.literal()}')
+				panic('(${@FILE_LINE}) Value.add can not add (string + ${a.type_name()}) "${v}" + ${a.literal()} ')
 			}
 		}
 		else {
-			panic('(${@FILE_LINE}) Value.add can not add "${v.literal()}"')
+			panic('(${@FILE_LINE}) Value.add can not add (${v.type_name()} + ${a.type_name()}) "${v.literal()}" + "${a.literal()}"')
 		}
 	}
 }
@@ -347,7 +369,7 @@ pub fn (v Value) subtract(a Value) Value {
 	match a {
 		f64, int {}
 		else {
-			panic('(${@FILE_LINE}) Value.subtract(a) can not subtract "${a.literal()}"')
+			panic('(${@FILE_LINE}) Value.subtract(a) can not subtract (${v.type_name()} - ${a.type_name()}) "${v.literal()}" - "${a.literal()}"')
 		}
 	}
 	return match v {
@@ -358,7 +380,7 @@ pub fn (v Value) subtract(a Value) Value {
 			f64(v) - f64(a as f64)
 		}
 		else {
-			panic('(${@FILE_LINE}) Value.subtract can not subtract "${v.literal()}"')
+			panic('(${@FILE_LINE}) Value.subtract can not subtract (${v.type_name()} - ${a.type_name()}) "${v.literal()}" - "${a.literal()}"')
 		}
 	}
 }
@@ -367,7 +389,7 @@ pub fn (v Value) multiply(a Value) Value {
 	match a {
 		f64, int {}
 		else {
-			panic('(${@FILE_LINE}) Value.multiply(a) can not multiply "${a.literal()}"')
+			panic('(${@FILE_LINE}) Value.multiply(a) can not multiply (${v.type_name()} * ${a.type_name()}) "${v.literal()}" * "${a.literal()}"')
 		}
 	}
 	return match v {
@@ -378,7 +400,7 @@ pub fn (v Value) multiply(a Value) Value {
 			f64(v) * f64(a as f64)
 		}
 		else {
-			panic('(${@FILE_LINE}) Value.multiply can not multiply "${v.literal()}"')
+			panic('(${@FILE_LINE}) Value.multiply can not multiply (${v.type_name()} * ${a.type_name()}) "${v.literal()}" * "${a.literal()}"')
 		}
 	}
 }
@@ -387,7 +409,7 @@ pub fn (v Value) divide(a Value) Value {
 	match a {
 		f64, int {}
 		else {
-			panic('(${@FILE_LINE}) Value.divide(a) can not divide "${a.literal()}"')
+			panic('(${@FILE_LINE}) Value.divide(a) can not divide (${v.type_name()} / ${a.type_name()}) "${v.literal()}" / "${a.literal()}"')
 		}
 	}
 	return match v {
@@ -398,7 +420,7 @@ pub fn (v Value) divide(a Value) Value {
 			f64(v) / f64(a as f64)
 		}
 		else {
-			panic('(${@FILE_LINE}) Value.divide can not divide "${v.literal()}"')
+			panic('(${@FILE_LINE}) Value.divide can not divide (${v.type_name()} / ${a.type_name()}) "${v.literal()}" / "${a.literal()}"')
 		}
 	}
 }

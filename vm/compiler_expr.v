@@ -264,13 +264,17 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 			num_locals: num_locals
 		}
 
+		// clo := Closure{
+		// 	fun: fun
+		// }
+
 		// NOTE: no need to restore "current": current = current->enclosing;
 		// NOTE: not on heap currently
 		// unsafe { free(nc) }
 
 		// global_index := c.define_var(expr.ident, scope: .global, is_const: true)
 		// c.emit_op_byte(.set_global, u8(global_index))
-		c.emit_constant(fun)
+		c.emit_closure(fun)
 	}
 }
 

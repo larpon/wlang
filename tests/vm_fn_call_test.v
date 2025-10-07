@@ -2,10 +2,10 @@ import w.vm { OpCode, Value }
 import w.asserts
 
 fn test_last_popped_values_of_function_calls_with_no_arguments() {
-	test_value_case_0_fn := asserts.compile_code_to_vm_function('', 'a')!
-	test_value_case_1_fn := asserts.compile_code_to_vm_function('', 'no_return')!
-	test_value_case_4_fn := asserts.compile_code_to_vm_function('', '')!
-	test_value_case_5_fn := asserts.compile_code_to_vm_function('println("ok")', 'a')!
+	test_value_case_0_fn := asserts.compile_code_to_vm_closure('', 'a')!
+	test_value_case_1_fn := asserts.compile_code_to_vm_closure('', 'no_return')!
+	test_value_case_4_fn := asserts.compile_code_to_vm_closure('', '')!
+	test_value_case_5_fn := asserts.compile_code_to_vm_closure('println("ok")', 'a')!
 	code_and_result := {
 		'five_plus_ten :: fn() int { return 5 + 10 }; five_plus_ten()':                                                                    Value(15)
 		'one :: fn() int { return 1 }; two :: fn() int { return 2 }; one() + two()':                                                       Value(3)
@@ -26,20 +26,22 @@ fn test_last_popped_values_of_function_calls_with_no_arguments() {
 
 fn test_chunk_state_of_calling_function_directly_after_short_declaration() {
 	code := 'fn a() { return 24 }()'
-	mut av, af, ac := asserts.compile_code(code)!
+	mut av, acl, acf := asserts.compile_code(code)!
 
-	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
+	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
+
+	assert acl.fun.chunk.code.len == 7
 
 	// 0000
-	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
-	// 0002
-	assert af.chunk.code[2..3] == [u8(OpCode.call)]
-	// 0004
-	assert af.chunk.code[4..5] == [u8(OpCode.pop)]
+	assert acl.fun.chunk.code[0..3] == [u8(OpCode.closure), 0, 0]
+	// 0003
+	assert acl.fun.chunk.code[3..4] == [u8(OpCode.call)]
 	// 0005
-	assert af.chunk.code[5..6] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[5..6] == [u8(OpCode.pop)]
+	// 0006
+	assert acl.fun.chunk.code[6..7] == [u8(OpCode.return)]
 
-	bf := af.chunk.constants[0] as vm.Fn
+	bf := acl.fun.chunk.constants[0] as vm.Fn
 	{
 		// av.disassemble('${@FN} ==\n== return 24', bf.chunk)
 
@@ -54,36 +56,38 @@ fn test_chunk_state_of_calling_function_directly_after_short_declaration() {
 		assert bf.chunk.constants[0] == Value(24)
 	}
 
-	assert af.chunk.constants.len == 1
-	assert af.chunk.constants[0] as vm.Fn == bf
+	assert acl.fun.chunk.constants.len == 1
+	assert acl.fun.chunk.constants[0] as vm.Fn == bf
 
-	asserts.call_and_run(mut av, af, ac)!
+	asserts.call_and_run(mut av, acl, acf)!
 
 	assert av.stack_last_popped() == Value(24)
-	assert av.stack_pop() == Value(af)
+	assert av.stack_pop() == Value(acl)
 	assert av.stack_ip == 0
 }
 
 fn test_chunk_state_of_calling_no_arg_function_after_declaration() {
 	code := 'no_arg :: fn () { return 24 }; no_arg()'
-	mut av, af, ac := asserts.compile_code(code)!
+	mut av, acl, acf := asserts.compile_code(code)!
 
-	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
+	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
+
+	assert acl.fun.chunk.code.len == 11
 
 	// 0000
-	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
-	// 0002
-	assert af.chunk.code[2..4] == [u8(OpCode.set_global), 1]
-	// 0004
-	assert af.chunk.code[4..6] == [u8(OpCode.get_global), 1]
-	// 0006
-	assert af.chunk.code[6..7] == [u8(OpCode.call)]
-	// 0008
-	assert af.chunk.code[8..9] == [u8(OpCode.pop)]
+	assert acl.fun.chunk.code[0..3] == [u8(OpCode.closure), 0, 0]
+	// 0003
+	assert acl.fun.chunk.code[3..5] == [u8(OpCode.set_global), 1]
+	// 0005
+	assert acl.fun.chunk.code[5..7] == [u8(OpCode.get_global), 1]
+	// 0007
+	assert acl.fun.chunk.code[7..8] == [u8(OpCode.call)]
 	// 0009
-	assert af.chunk.code[9..10] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[9..10] == [u8(OpCode.pop)]
+	// 0010
+	assert acl.fun.chunk.code[10..11] == [u8(OpCode.return)]
 
-	bf := af.chunk.constants[0] as vm.Fn
+	bf := acl.fun.chunk.constants[0] as vm.Fn
 	{
 		// av.disassemble('${@FN} ==\n== return 24', bf.chunk)
 
@@ -98,33 +102,35 @@ fn test_chunk_state_of_calling_no_arg_function_after_declaration() {
 		assert bf.chunk.constants[0] == Value(24)
 	}
 
-	assert af.chunk.constants.len == 2
-	assert af.chunk.constants[0] as vm.Fn == bf
-	assert af.chunk.constants[1] == Value('no_arg')
+	assert acl.fun.chunk.constants.len == 2
+	assert acl.fun.chunk.constants[0] as vm.Fn == bf
+	assert acl.fun.chunk.constants[1] == Value('no_arg')
 
-	asserts.call_and_run(mut av, af, ac)!
+	asserts.call_and_run(mut av, acl, acf)!
 
 	assert av.stack_last_popped() == Value(24)
-	assert av.stack_pop() == Value(af)
+	assert av.stack_pop() == Value(acl)
 	assert av.stack_ip == 0
 }
 
 fn test_chunk_state_of_calling_anonymous_function_directly_after_short_declaration() {
 	code := 'fn () { return 24 }()'
-	mut av, af, ac := asserts.compile_code(code)!
+	mut av, acl, acf := asserts.compile_code(code)!
 
-	// av.disassemble('${@FN} ==\n== ${code}', af.chunk)
+	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
+
+	assert acl.fun.chunk.code.len == 7
 
 	// 0000
-	assert af.chunk.code[0..2] == [u8(OpCode.constant), 0]
-	// 0002
-	assert af.chunk.code[2..3] == [u8(OpCode.call)]
-	// 0004
-	assert af.chunk.code[4..5] == [u8(OpCode.pop)]
+	assert acl.fun.chunk.code[0..3] == [u8(OpCode.closure), 0, 0]
+	// 0003
+	assert acl.fun.chunk.code[3..4] == [u8(OpCode.call)]
 	// 0005
-	assert af.chunk.code[5..6] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[5..6] == [u8(OpCode.pop)]
+	// 0006
+	assert acl.fun.chunk.code[6..7] == [u8(OpCode.return)]
 
-	bf := af.chunk.constants[0] as vm.Fn
+	bf := acl.fun.chunk.constants[0] as vm.Fn
 	{
 		// av.disassemble('${@FN} ==\n== return 24', bf.chunk)
 
@@ -139,12 +145,12 @@ fn test_chunk_state_of_calling_anonymous_function_directly_after_short_declarati
 		assert bf.chunk.constants[0] == Value(24)
 	}
 
-	assert af.chunk.constants.len == 1
-	assert af.chunk.constants[0] as vm.Fn == bf
+	assert acl.fun.chunk.constants.len == 1
+	assert acl.fun.chunk.constants[0] as vm.Fn == bf
 
-	asserts.call_and_run(mut av, af, ac)!
+	asserts.call_and_run(mut av, acl, acf)!
 
 	assert av.stack_last_popped() == Value(24)
-	assert av.stack_pop() == Value(af)
+	assert av.stack_pop() == Value(acl)
 	assert av.stack_ip == 0
 }

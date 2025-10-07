@@ -4,7 +4,7 @@ import w.util
 
 pub struct Frame {
 pub mut:
-	fun       Fn
+	closure   Closure
 	ip        int // instruction pointer within this function
 	bp        int // stack offset for local variables
 	slots     [$d('slots_max', 256)]Value
@@ -12,15 +12,15 @@ pub mut:
 }
 
 fn (mut f Frame) read_byte() u8 {
-	b := f.fun.chunk.code[f.ip]
+	b := f.closure.fun.chunk.code[f.ip]
 	f.ip++
 	return b
 }
 
 fn (mut f Frame) read_short_relative() u16 {
 	f.ip += 2
-	m2 := f.fun.chunk.code[f.ip - 2]
-	m1 := f.fun.chunk.code[f.ip - 1]
+	m2 := f.closure.fun.chunk.code[f.ip - 2]
+	m1 := f.closure.fun.chunk.code[f.ip - 1]
 	b := u16((u16(m2) << 8) | m1)
 
 	return b
@@ -37,8 +37,8 @@ fn (mut f Frame) read_short_direct() u16 {
 
 fn (mut f Frame) read_constant() Value {
 	constant_index := int(f.read_byte())
-	constant_value := f.fun.chunk.constants[constant_index] or {
-		eprintln('frame failed getting constant at index ${constant_index} in function "${f.fun.name}"')
+	constant_value := f.closure.fun.chunk.constants[constant_index] or {
+		eprintln('frame failed getting constant at index ${constant_index} in function "${f.closure.fun.name}"')
 		return Value(c_nil)
 	}
 	return constant_value

@@ -8,6 +8,7 @@ pub enum OpCode as u8 {
 	return
 	return_value
 	assert
+	closure
 	constant
 	constant_u32
 	not
@@ -144,7 +145,7 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 		.constant, .array, .map, .call, .get_local, .set_local, .get_global, .set_global {
 			1
 		}
-		.loop, .code_end, .jump_direct, .jump_relative, .jump_relative_if_false,
+		.loop, .closure, .code_end, .jump_direct, .jump_relative, .jump_relative_if_false,
 		.jump_direct_if_false {
 			2
 		}

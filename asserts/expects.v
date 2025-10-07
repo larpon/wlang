@@ -90,15 +90,15 @@ pub fn expect_scope_string(tests map[string]string) ! {
 	}
 }
 
-fn compile_code_to_vm_function(code string, fn_name string) !vm.Fn {
+fn compile_code_to_vm_closure(code string, name string) !vm.Closure {
 	mut v := vm.make()
 	c := vm.Config{
 		source: code
 	}
-	mut f := v.compile(c) or {
+	mut closure := v.compile(c) or {
 		return error('(${@FILE_LINE}) ${@FN} VM compile failed: ${err.msg()}')
 	}
-	f.name = fn_name
+	closure.fun.name = name
 	if v.errors.len > 0 {
 		mut err_txt := ''
 		for error in v.errors {
@@ -107,7 +107,7 @@ fn compile_code_to_vm_function(code string, fn_name string) !vm.Fn {
 		}
 		return error('(${@FILE_LINE}) ${@FN} VM compilation had errors:\n${err_txt}')
 	}
-	return f
+	return closure
 }
 
 @[params]
@@ -116,17 +116,17 @@ pub:
 	fn_name ?string
 }
 
-fn compile_code(code string, opts CompileCodeOptions) !(vm.VM, vm.Fn, vm.Config) {
+fn compile_code(code string, opts CompileCodeOptions) !(vm.VM, vm.Closure, vm.Config) {
 	mut v := vm.make()
 	c := vm.Config{
 		source:                     code
 		leave_stack_on_last_return: true
 	}
-	mut f := v.compile(c) or {
+	mut closure := v.compile(c) or {
 		return error('(${@FILE_LINE}) ${@FN} VM compile failed: ${err.msg()}')
 	}
 	if fn_name := opts.fn_name {
-		f.name = fn_name
+		closure.fun.name = fn_name
 	}
 	if v.errors.len > 0 {
 		mut err_txt := ''
@@ -136,13 +136,13 @@ fn compile_code(code string, opts CompileCodeOptions) !(vm.VM, vm.Fn, vm.Config)
 		}
 		return error(err_txt)
 	}
-	return v, f, c
+	return v, closure, c
 }
 
-fn call_and_run(mut v vm.VM, f vm.Fn, c vm.Config) !vm.Result {
-	v.stack_push(f)
-	v.call(f, f.arity)!
-	res := v.run(f, c)
+fn call_and_run(mut v vm.VM, closure vm.Closure, c vm.Config) !vm.Result {
+	v.stack_push(closure)
+	v.call(closure, closure.fun.arity)!
+	res := v.run(closure, c)
 	if res != .ok {
 		if v.errors.len > 0 {
 			mut errors := ''
@@ -161,25 +161,25 @@ pub fn expect_popped_value(tests map[string]vm.Value) ! {
 	}
 	assert tests.len > 0
 	for k, v in tests {
-		mut av, af, ac := compile_code(k)!
+		mut av, acl, acf := compile_code(k)!
 
-		// av.disassemble('${k}', af.chunk)
+		// av.disassemble('${k}', acl.fun.chunk)
 
-		call_and_run(mut av, af, ac) or {
+		call_and_run(mut av, acl, acf) or {
 			av.stack_dump()
-			av.disassemble('${k}', af.chunk)
+			av.disassemble('${k}', acl.fun.chunk)
 			return err
 		}
 
 		if av.stack_ip - 1 < 0 {
 			av.stack_dump()
-			av.disassemble('${k}', af.chunk)
+			av.disassemble('${k}', acl.fun.chunk)
 			return error('invalid stack access at ${av.stack_ip - 1}...')
 		}
 
 		if av.stack[av.stack_ip - 1] != v {
 			av.stack_dump()
-			av.disassemble('${k}', af.chunk)
+			av.disassemble('${k}', acl.fun.chunk)
 		}
 		assert av.stack_pop() == v, ' for "${k}"'
 	}
@@ -191,16 +191,16 @@ pub fn expect_last_popped_value(tests map[string]vm.Value) ! {
 	}
 	assert tests.len > 0
 	for k, v in tests {
-		mut av, af, ac := compile_code(k)!
-		call_and_run(mut av, af, ac) or {
+		mut av, acl, acf := compile_code(k)!
+		call_and_run(mut av, acl, acf) or {
 			av.stack_dump()
-			av.disassemble('${k}', af.chunk)
+			av.disassemble('${k}', acl.fun.chunk)
 			return err
 		}
 
 		if av.stack[av.stack_ip] != v {
 			av.stack_dump()
-			av.disassemble('${k}', af.chunk)
+			av.disassemble('${k}', acl.fun.chunk)
 		}
 		last_pop := av.stack_last_popped()
 		if last_pop != v {
@@ -229,7 +229,7 @@ pub fn expect_errors(tests map[string]ErrorMatch) ! {
 		}
 		i++
 		last_tested = k
-		mut av, af, ac := compile_code(k) or {
+		mut av, acl, acf := compile_code(k) or {
 			match_percent := strings.levenshtein_distance_percentage(err.msg(), v.error)
 			if match_percent >= v.pass_at {
 				eprintln('[PASS] the error "${v.error}" passed at ${match_percent}')
@@ -242,7 +242,7 @@ pub fn expect_errors(tests map[string]ErrorMatch) ! {
 			eprintln('\n[ERROR] (at compile time) the expected error:\n"${v.error}"\ndid not match close enough (got: ${match_percent}, want: ${v.pass_at}) to\n"${err.msg()}"')
 			break
 		}
-		call_and_run(mut av, af, ac) or {
+		call_and_run(mut av, acl, acf) or {
 			match_percent := strings.levenshtein_distance_percentage(err.msg(), v.error)
 			if match_percent >= v.pass_at {
 				eprintln('[PASS] the error "${v.error}" passed at ${match_percent}')
@@ -254,12 +254,12 @@ pub fn expect_errors(tests map[string]ErrorMatch) ! {
 			}
 			eprintln('\n[ERROR] the expected error:\n"${v.error}"\ndid not match close enough (got: ${match_percent}, want: ${v.pass_at}) to\n"${err.msg()}"')
 			av.stack_dump()
-			av.disassemble('${k}', af.chunk)
+			av.disassemble('${k}', acl.fun.chunk)
 			break
 		}
 		eprintln('\n[ERROR] expected: "${k}" to fail with "${v.error}", but it did not.')
 		av.stack_dump()
-		av.disassemble('${k}', af.chunk)
+		av.disassemble('${k}', acl.fun.chunk)
 		assert false
 	}
 	eprintln('\n[ERROR] not all failed as expected, iterated ${i} of ${tests.len} tests, last tested was: "${last_tested}"')

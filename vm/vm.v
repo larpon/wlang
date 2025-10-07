@@ -129,9 +129,9 @@ pub fn (mut v VM) stack_peek(n u8) Value {
 	return value
 }
 
-pub fn (mut v VM) new_frame(func Fn, base_pointer int) !&Frame {
+pub fn (mut v VM) new_frame(closure Closure, base_pointer int) !&Frame {
 	if v.frames_index == c_frames_max {
-		return error('(${@FILE_LINE}) ${@FN} stack overflow before "${func.name}"')
+		return error('(${@FILE_LINE}) ${@FN} stack overflow before "${closure.fun.name}"')
 	}
 	mut frame := v.frames[v.frames_index]
 	if frame == unsafe { nil } {
@@ -141,10 +141,9 @@ pub fn (mut v VM) new_frame(func Fn, base_pointer int) !&Frame {
 		frame = &Frame{}
 	}
 	// Bind arguments to parameters
-	frame.fun = func
-	frame.ip = 0 // func.chunk.code
+	frame.closure = closure
+	frame.ip = 0
 	frame.bp = base_pointer
-	// return v.frames[v.frames_index - 1]
 	return frame
 }
 
@@ -174,13 +173,13 @@ fn (mut v VM) error(msg string, location w.Location) {
 
 pub fn (mut v VM) interpret(config Config) !Result {
 	v.init()
-	func := v.compile(config)!
-	v.stack_push(func)
-	v.call(func, 0)!
-	return v.run(func, config)
+	closure := v.compile(config)!
+	v.stack_push(closure)
+	v.call(closure, 0)!
+	return v.run(closure, config)
 }
 
-pub fn (mut v VM) compile(config Config) !Fn {
+pub fn (mut v VM) compile(config Config) !Closure {
 	v.config = config // TODO: solve this mess passing around stuff all the time, it must be possible
 	mut source_code := config.source
 	if os.is_file(config.file) {
@@ -233,11 +232,13 @@ pub fn (mut v VM) compile(config Config) !Fn {
 	}
 	c.shutdown()
 
-	return Fn{
-		arity:      0
-		chunk:      chunk
-		name:       'main'
-		num_locals: num_locals
+	return Closure{
+		fun: Fn{
+			arity:      0
+			chunk:      chunk
+			name:       'main'
+			num_locals: num_locals
+		}
 	}
 }
 
@@ -257,10 +258,10 @@ pub fn (mut v VM) runtime_error(msg string) {
 	// }
 }
 
-pub fn (mut v VM) call(callee Fn, arg_count int) ! {
+pub fn (mut v VM) call(callee Closure, arg_count int) ! {
 	// call
-	if arg_count != callee.arity {
-		return error('(${@FILE_LINE}) ${@FN} expected ${callee.arity} arguments but got ${arg_count}')
+	if arg_count != callee.fun.arity {
+		return error('(${@FILE_LINE}) ${@FN} expected ${callee.fun.arity} arguments but got ${arg_count}')
 	}
 
 	// v.disassemble('callee: ${callee.name}', callee.chunk)
@@ -270,22 +271,22 @@ pub fn (mut v VM) call(callee Fn, arg_count int) ! {
 }
 
 pub fn (mut v VM) call_value(callee Value, arg_count int) ! {
-	if callee is Fn {
+	if callee is Closure {
 		v.call(callee, arg_count)!
 
 		f := v.current_frame()
-		v.stack_ip = f.bp + callee.num_locals
+		v.stack_ip = f.bp + callee.fun.num_locals
 
 		// eprintln('VM.run ${callee.name}')
 		v.run(callee) // TODO: no config and this is... uhm .. mind-fuckery...
 		return
 	}
 	// Non-callable object type.
-	return error('(${@FILE_LINE}) ${@FN} can only call functions and struct methods')
+	return error('(${@FILE_LINE}) ${@FN} can only call closures')
 }
 
 // TODO: `func` is unused
-pub fn (mut v VM) run(func Fn, config Config) Result {
+pub fn (mut v VM) run(closure Closure, config Config) Result {
 	// eprintln('${@FN} > called for ${func.name}')
 	// defer {
 	// 	eprintln('${@FN} < out for ${func.name}')
@@ -294,14 +295,14 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 	mut frame := v.current_frame()
 
 	$if debug_execution ? {
-		name := if frame.fun.name == '' {
+		name := if frame.closure.fun.name == '' {
 			'<script "${config.file}">'
 		} else {
-			frame.fun.name
+			frame.closure.fun.name
 		}
 		println('== ${name} ==')
 	}
-	for frame.ip < frame.fun.chunk.code.len {
+	for frame.ip < frame.closure.fun.chunk.code.len {
 		// frame.ip++ // NOTE: this is done in frame.read_X functions
 		$if debug_execution ? {
 			print('        |>')
@@ -312,7 +313,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				print(' ]')
 			}
 			println('')
-			frame.fun.chunk.disassemble_instruction(frame.ip - 0)
+			frame.closure.fun.chunk.disassemble_instruction(frame.ip - 0)
 		}
 
 		instruction := OpCode.from(frame.read_byte()) or {
@@ -351,7 +352,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				frame = v.current_frame()
 			}
 			.return {
-				// eprintln('${frame.fun.name} returned')
+				// eprintln('${frame.closure.fun.name} returned')
 				f := v.frame_pop()
 				// eprintln('frame index: ${v.frames_index}')
 				//
@@ -364,7 +365,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 			}
 			.return_value {
 				return_value := v.stack_pop()
-				// eprintln('${frame.fun.name} returned (with value ${return_value})')
+				// eprintln('${frame.closure.fun.name} returned (with value ${return_value})')
 				// v.stack_dump()
 				f := v.frame_pop()
 				// eprintln('frame index: ${v.frames_index}')
@@ -378,6 +379,18 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				//  v.stack_pop() // pop the function itself
 				v.stack_push(return_value)
 			}
+			.closure {
+				func := frame.read_constant()
+				_ := frame.read_byte() // placeholder
+				if func !is Fn {
+					v.runtime_error('(${@FILE_LINE}) expected function constant, got ${func.type_name()} "${func.literal()}"')
+					return .runtime_error
+				}
+				closure_fn := Closure{
+					fun: func as Fn
+				}
+				v.stack_push(closure_fn)
+			}
 			.jump_direct {
 				address := frame.read_short_direct()
 				frame.ip = address
@@ -390,7 +403,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				index := frame.read_short_direct()
 				a := v.stack_peek(0)
 				if a.kind() != .bool {
-					v.runtime_error('(${@FILE_LINE}) expected bool operand, got "${a.literal()}"')
+					v.runtime_error('(${@FILE_LINE}) expected bool operand, got ${a.type_name()} "${a.literal()}"')
 					return .runtime_error
 				}
 				b := a as bool
@@ -402,7 +415,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 				offset := frame.read_short_relative()
 				a := v.stack_peek(0)
 				if a.kind() != .bool {
-					v.runtime_error('(${@FILE_LINE}) expected bool operand, got "${a.literal()}"')
+					v.runtime_error('(${@FILE_LINE}) expected bool operand, got ${a.type_name()} "${a.literal()}"')
 					return .runtime_error
 				}
 				b := a as bool
@@ -425,7 +438,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 						return .runtime_error
 					}
 				} else {
-					v.runtime_error('(${@FILE_LINE}) can not assert non-bool value "${value.literal()}"')
+					v.runtime_error('(${@FILE_LINE}) can not assert non-bool value ${value.type_name()} "${value.literal()}"')
 					return .runtime_error
 				}
 			}
@@ -453,6 +466,7 @@ pub fn (mut v VM) run(func Fn, config Config) Result {
 					if a.kind() != b.kind() {
 						// TODO: move to checker step...
 						// v.stack_dump()
+						// TODO: include ${a.type_name()} and ${b.type_name()} in message for clarity
 						v.runtime_error('(${@FILE_LINE}) operands must both be of the same type got "${a.literal()} + ${b.literal()}"')
 						return .runtime_error
 					}
@@ -705,6 +719,16 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} ${offset} -> ${
 				offset + 3 + sign * jump}')
 			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
+			// return offset + 1 + 2
+		}
+		.closure {
+			constant_index := chunk.code[offset + 1]
+			constant_value := chunk.constants[constant_index] or {
+				panic('ERROR ${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} no constant at index ${constant_index}')
+			}
+			constant := constant_value.literal()
+			free_variable_index := chunk.code[offset + 2]
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}" [${free_variable_index}]')
 			// return offset + 1 + 2
 		}
 		.jump_relative, .jump_relative_if_false {
