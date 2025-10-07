@@ -1,19 +1,12 @@
 import w.vm { OpCode, Value }
 import w.asserts
 
-// TODO: make sure the following are fixed/attended:
-// `fn () { <body> }` <- this is an *unused* anonymous function, never assigned to a var, never called ...
-// `fn a() { <body> }` <- this is *valid* since it has a name and should thus be registered by
-// it's indent `a` for later use. The thing is we need to somehow create an `a :: fn(){ <body> }` behind the scenes to make it work universally??
-// no_arg :: fn a() { <body> } <- this is invalid: `a` should not be it's ident, `no_arg` is it's ident.
-
 fn test_last_popped_values_of_function_calls_with_no_arguments() {
 	test_value_case_0_fn := asserts.compile_code_to_vm_function('', 'a')!
 	test_value_case_1_fn := asserts.compile_code_to_vm_function('', 'no_return')!
 	test_value_case_4_fn := asserts.compile_code_to_vm_function('', '')!
+	test_value_case_5_fn := asserts.compile_code_to_vm_function('println("ok")', 'a')!
 	code_and_result := {
-		// TODO: 'early_exit :: fn() int { return 99; 100; }; early_exit();' <- this errors correctly but is not tested, ad a test.
-		// TODO: 'early_exit :: fn() int { return 99; return 100; }; early_exit()': Value(99) // <- this errors incorrectly due to some type confusion
 		'five_plus_ten :: fn() int { return 5 + 10 }; five_plus_ten()':                                                                    Value(15)
 		'one :: fn() int { return 1 }; two :: fn() int { return 2 }; one() + two()':                                                       Value(3)
 		'a :: fn() int { return 1 }; b :: fn() int { return a() + 1 }; c :: fn() int { return b() + 1 }; c();':                            Value(3)
@@ -26,6 +19,7 @@ fn test_last_popped_values_of_function_calls_with_no_arguments() {
 		'no_return :: fn() {}; no_return_two :: fn() { no_return(); }; no_return(); no_return_two();':                                     Value(vm.c_nil) // TODO: maybe return VM ".unknown" in this case?
 		'fn (){ a := 1 }()':                                                                                                               Value(vm.c_nil) // NOTE: The anonymous function does not return anything and is correctly popped off the stack in the VM's handling of `.return`
 		'fn (){}()':                                                                                                                       Value(test_value_case_4_fn) // TODO: this should... uhm.. probably fail? it's useless... I think?
+		'fn a() { println("ok") }':                                                                                                        Value(test_value_case_5_fn)
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }

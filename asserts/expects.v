@@ -224,13 +224,25 @@ pub fn expect_errors(tests map[string]ErrorMatch) ! {
 	mut i := 0
 	mut last_tested := ''
 	for k, v in tests {
+		if v.pass_at < 1 {
+			return error('\n[ERROR] very low pass threshold encountered. Did you mean "${100 * v.pass_at}" instead of "${v.pass_at}"?')
+		}
 		i++
 		last_tested = k
-		mut av, af, ac := compile_code(k)!
-		call_and_run(mut av, af, ac) or {
-			if v.pass_at < 1 {
-				return error('\n[ERROR] very low pass threshold encountered. Did you mean "${100 * v.pass_at}" instead of "${v.pass_at}"?')
+		mut av, af, ac := compile_code(k) or {
+			match_percent := strings.levenshtein_distance_percentage(err.msg(), v.error)
+			if match_percent >= v.pass_at {
+				eprintln('[PASS] the error "${v.error}" passed at ${match_percent}')
+				assert true
+				if i == tests.len {
+					return
+				}
+				continue
 			}
+			eprintln('\n[ERROR] (at compile time) the expected error:\n"${v.error}"\ndid not match close enough (got: ${match_percent}, want: ${v.pass_at}) to\n"${err.msg()}"')
+			break
+		}
+		call_and_run(mut av, af, ac) or {
 			match_percent := strings.levenshtein_distance_percentage(err.msg(), v.error)
 			if match_percent >= v.pass_at {
 				eprintln('[PASS] the error "${v.error}" passed at ${match_percent}')
