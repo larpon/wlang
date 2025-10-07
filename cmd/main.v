@@ -15,6 +15,7 @@ struct RunConfig {
 struct Options {
 	dump  bool
 	help  bool     @[short: h]
+	load  []string @[short: l]
 	paths []string @[tail]
 }
 
@@ -49,6 +50,23 @@ fn main() {
 fn run_repl(opt Options) ! {
 	mut rl := readline.Readline{}
 	mut source := []string{}
+	for file_to_load in opt.load {
+		if !os.is_file(file_to_load) {
+			return error('expected "${file_to_load}" to be a file')
+		}
+		code := os.read_file(file_to_load) or {
+			return error('failed to load file "${file_to_load}": ${err.msg()}')
+		}
+		source << '// contents of file "${file_to_load}" follows:'
+		source << code.split_into_lines()
+		source << '// end of file "${file_to_load}"'
+		if opt.dump {
+			eprintln('loaded file "${file_to_load}"')
+		}
+	}
+	for source_line in source {
+		rl.previous_lines << source_line.runes()
+	}
 	for {
 		line := rl.read_line('>>> ') or { break }
 		lines := source.join('\n') + '\n' + line
@@ -71,16 +89,15 @@ fn run(source string, config RunConfig) ! {
 		file_path = '<memory>'
 	}
 	mut v := vm.make()
-	r := v.interpret(source: source_code, file: file_path) or {
-		return error('VM interpreter failed: ${err.msg()}')
-	}
+	r := v.interpret(source: source_code, file: file_path)!
 	if v.errors.len > 0 {
+		mut errors := ''
 		for error in v.errors {
-			eprintln(error)
+			errors += error.location.path + ': ' + error.text + '\n'
 		}
-	}
-	if config.dump {
-		dump(r)
+		return error(errors)
+	} else if config.dump {
+		eprintln('[${r}] ' + v.stack_last_popped().string())
 	}
 	v.shutdown()
 }
