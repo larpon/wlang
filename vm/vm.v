@@ -331,36 +331,19 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 			.call {
 				arg_count := frame.read_byte()
 				f := v.stack_peek(arg_count)
-				// dump(arg_count)
-				// dump(f)
 				v.call_value(f, arg_count) or {
 					v.runtime_error('(${@FILE_LINE}) error calling function: ${err.msg()}')
 					return .runtime_error
 				}
-
-				// dump(frame.fun)
-
-				// if v.stack_ip > 0 {
-				// 	value := v.stack_pop()
-				// 	if v.stack_ip > 0 {
-				// 		_ := v.stack_pop()
-				// 	}
-				// 	v.stack_push(value)
-				// }
-				// v.stack_dump()
-
 				frame = v.current_frame()
 			}
 			.return {
 				// eprintln('${frame.closure.fun.name} returned')
 				f := v.frame_pop()
-				// eprintln('frame index: ${v.frames_index}')
-				//
-				// TODO:
+				// eprintln('@frame index: ${v.frames_index}')
 				if !v.config.leave_stack_on_last_return {
 					v.stack_ip = f.bp - 1
 				}
-
 				return .ok
 			}
 			.return_value {
@@ -368,26 +351,27 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				// eprintln('${frame.closure.fun.name} returned (with value ${return_value})')
 				// v.stack_dump()
 				f := v.frame_pop()
-				// eprintln('frame index: ${v.frames_index}')
-				//
-				// TODO:
+				// eprintln('@frame index: ${v.frames_index}')
 				v.stack_ip = f.bp - 1
-
-				// if v.stack_peek(0) !is Fn {
-				//  	v.stack_pop() // pop the constant holding the index to the function
-				//  }
-				//  v.stack_pop() // pop the function itself
 				v.stack_push(return_value)
 			}
 			.closure {
 				func := frame.read_constant()
-				_ := frame.read_byte() // placeholder
+				num_free := frame.read_byte()
 				if func !is Fn {
 					v.runtime_error('(${@FILE_LINE}) expected function constant, got ${func.type_name()} "${func.literal()}"')
 					return .runtime_error
 				}
+
+				mut free_values := []Value{}
+				for i := 0; i < num_free; i++ {
+					free_values << v.stack[v.stack_ip - num_free + i]
+				}
+				v.stack_ip = v.stack_ip - num_free
+
 				closure_fn := Closure{
-					fun: func as Fn
+					fun:  func as Fn
+					free: free_values
 				}
 				v.stack_push(closure_fn)
 			}
@@ -449,8 +433,6 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 			.constant {
 				value := frame.read_constant()
 				v.stack_push(value)
-				// println(value)
-				// break
 			}
 			// .constant_u32 {
 			// 	value := frame.read_constant_u32()
@@ -550,7 +532,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 			// .define_global {
 			// 	name := frame.read_constant() as string
 			// 	v.globals[name] = v.stack_peek(0)
-			// 	// v.stack_pop() // TODO: Why ???
+			// 	// v.stack_pop() // TODO: Why ??? .. REMOVE THIS INSTRUCTION
 			// 	v.stack_pop()
 			// }
 			.get_global {
@@ -572,20 +554,22 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 			}
 			.get_local {
 				slot := frame.read_byte()
-
-				// TODO:
-				// frame := vm.currentFrame()
-				v.stack_push(v.stack[frame.bp + int(slot)])
-
-				// v.stack_push(frame.slots[slot])
+				local := v.stack[frame.bp + int(slot)]
+				// eprintln('.get_local ${frame.bp} + ${slot} -> ${local.string()}')
+				v.stack_push(local)
 			}
 			.set_local {
 				slot := frame.read_byte()
 
-				// TODO:
-				v.stack[frame.bp + int(slot)] = v.stack_pop()
-
-				// frame.slots[slot] = v.stack_pop()
+				local := v.stack_pop()
+				// eprintln('.set_local ${slot} <- ${local.string()}')
+				v.stack[frame.bp + int(slot)] = local
+			}
+			.get_free {
+				free_index := frame.read_byte() // code.ReadUint8(ins[ip+1:])
+				v.stack_push(frame.closure.free[free_index] or {
+					panic('could not get free value at index ${free_index}')
+				})
 			}
 			.index {
 				index := v.stack_pop()
@@ -757,11 +741,23 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			// return offset + 1
 		}
 		.get_local, .set_local {
+			direction := if instruction == .get_local { '<-' } else { '->' }
 			// byteInstruction(const char* name, Chunk* chunk, int offset)
 			slot := chunk.code[offset + 1]
+
+			slot_string := 'frame.slots[${slot}]'
+			// if frame != unsafe { nil } {
+			//      if frames...??
+			// 	slot_string = frame.slots[slot].string()
+			// }
+
 			// printf("%-16s %4d\n", name, slot);
-			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${slot} -> frame.slots[${slot}]')
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${slot} ${direction} ${slot_string}')
 			// return offset + 1 + 1
+		}
+		.get_free {
+			index := chunk.code[offset + 1]
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${index}')
 		}
 		.array {
 			array_len := chunk.code[offset + 1]

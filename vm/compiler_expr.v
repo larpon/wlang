@@ -50,12 +50,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 				c.error('resolving of "${var_ident}" failed: ${err.msg()}', pos: expr.pos)
 				return
 			}
-			assert symbol.index >= 0 && symbol.index <= 255, 'invalid symbol.index'
-			if symbol.scope == .global {
-				c.emit_op_byte(.get_global, u8(symbol.index))
-			} else {
-				c.emit_op_byte(.get_local, u8(symbol.index))
-			}
+			c.load_symbol(symbol)
 		}
 		ast.AssignExpr {
 			if expr.operator.kind != .assign {
@@ -112,8 +107,10 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			//
 			if op_code == .get_global {
 				c.emit_op_byte(.set_global, global_index)
-			} else {
+			} else if op_code == .get_local {
 				c.emit_op_byte(.set_local, global_index)
+			} else {
+				panic('unsupported OpCode ${op_code}')
 			}
 		}
 		ast.ArrayInitExpr {
@@ -222,24 +219,33 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 		nc.enclosing = unsafe { &c }
 		nc.init(.function)
 
-		// TODO: transfer arguments...
-
 		// dump(c)
 		for param in expr.params {
+			// eprintln('compiler (${ptr_str(c)}) transferring ${expr.captures.len} params')
 			nc.define_var(param.ident, is_const: true) or {
 				c.error('(${@FILE_LINE}) failed defining const variable: ${err.msg()}',
 					pos: expr.pos
 				)
 				return
 			}
-			// nc.emit_op_byte(.set_global, u8(global_index))
 		}
-		// for ident, symbol in c.symbols {
-		//   nc.symbols[ident] = symbol
-		// }
 
+		// eprintln('compiler (${ptr_str(nc)}) is compiling...')
 		nc.compile(body) or {
 			panic('TODO: this needs fixing. Nested compiler errored with: ${err.msg()}')
+		}
+
+		for capture in expr.captures {
+			// eprintln('compiler (${ptr_str(c)}) transferring ${expr.captures.len} captures')
+			_ := c.resolve_var(capture) or {
+				c.error('resolving of "${capture}" failed: ${err.msg()}', pos: expr.pos)
+				return
+			}
+		}
+
+		for symbol in nc.free_symbols {
+			// eprintln('compiler (${ptr_str(nc)}) loading free symbol "${symbol.ident}"')
+			c.load_symbol(symbol)
 		}
 
 		num_locals := nc.symbols.len
@@ -274,7 +280,7 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 
 		// global_index := c.define_var(expr.ident, scope: .global, is_const: true)
 		// c.emit_op_byte(.set_global, u8(global_index))
-		c.emit_closure(fun)
+		c.emit_closure(fun, expr.captures.len)
 	}
 }
 

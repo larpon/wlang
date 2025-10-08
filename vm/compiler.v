@@ -48,7 +48,8 @@ mut:
 	i_last_op int
 	i_prev_op int
 	//
-	symbols map[string]Symbol
+	symbols      map[string]Symbol
+	free_symbols []Symbol
 pub mut:
 	errors []w.WError
 }
@@ -67,8 +68,12 @@ pub fn (mut c Compiler) init(fn_type FnType) {
 
 // compile compiles the AST `node` into it's VM chunk representation. Call `c.chunk/0` to get the compiled `Chunk`.
 pub fn (mut c Compiler) compile(node ast.Node) ! {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${node.type_name()}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${node.type_name()}"') }
+	}
 	c.fun.chunk.init()
-	// Compile complete AST to *this* compiler's function chunk
+	// Compile complete AST node to *this* compiler's function chunk
 	match node {
 		ast.Stmt {
 			c.stmt(node)
@@ -98,44 +103,59 @@ pub struct Symbol {
 pub enum Scope as u8 {
 	global
 	local
+	free
 }
 
 @[params]
 pub struct VarConfig {
 	scope         ?Scope
 	is_const      bool
-	ignore_lookup bool
+	ignore_lookup bool // TODO: remove this
 }
 
-pub fn (mut c Compiler) lookup_var(ident string) ?Symbol {
-	return c.symbols[ident] or {
-		if c.enclosing != unsafe { nil } {
-			sym := c.enclosing.resolve_var(ident) or { return none }
-			return sym
-		}
-		return none
+pub fn (mut c Compiler) load_symbol(symbol Symbol) {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})') }
+	}
+	assert symbol.index >= 0 && symbol.index <= 255, 'invalid symbol.index ${symbol.index}'
+	if symbol.scope == .global {
+		c.emit_op_byte(.get_global, u8(symbol.index))
+	} else if symbol.scope == .local {
+		c.emit_op_byte(.get_local, u8(symbol.index))
+	} else {
+		c.emit_op_byte(.get_free, u8(symbol.index))
 	}
 }
 
+// pub fn (mut c Compiler) lookup_var(ident string) ?Symbol {
+// 	return c.symbols[ident] or {
+// 		if c.enclosing != unsafe { nil } {
+// 			sym := c.enclosing.resolve_var(ident) or { return none }
+// 			return sym
+// 		}
+// 		return none
+// 	}
+// }
+
 pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) !Symbol {
-	// if !var_config.ignore_lookup {
-	// 	if _ := c.lookup_var(ident) {
-	// 		return error('(${@FILE_LINE}) ${@FN} "${ident}" already defined')
-	// 	}
-	// }
-	// if existing_var := c.lookup_var(ident) {
-	// 	eprintln('ident "${ident}" symbol already defined:')
-	// 	dump(existing_var)
-	// }
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${ident}"')
+		defer {
+			sym := c.symbols[ident]
+			eprintln('< (${ptr_str(c)}) ${@FN} "${ident}" @${sym.index} (${sym.scope})')
+		}
+	}
 
 	mut scope := if c.enclosing == unsafe { nil } { Scope.global } else { Scope.local }
 	if force_scope := var_config.scope {
-		// eprintln('forcing scope "${force_scope}" from config.')
+		// eprintln('forcing scope "${force_scope}" from config on "${ident}".')
 		scope = force_scope
 	}
 
 	// TODO: make a way more efficient symbol table
 	var_index := c.fun.chunk.add_constant(ident)
+	// eprintln('compiler (${ptr_str(c)}) symbol.index: ${var_index} ident: "${ident}" scope: "${scope}"')
 	symbol := Symbol{
 		ident:    ident
 		scope:    scope
@@ -143,13 +163,16 @@ pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) !Symbol {
 		index:    var_index
 	}
 	// eprintln('defining var symbol "${ident}" as ${scope}:')
-
 	c.symbols[ident] = symbol
 	return symbol
 }
 
 pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
-	return c.symbols[ident] or {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${ident}"')
+	}
+
+	sym := c.symbols[ident] or {
 		if c.enclosing != unsafe { nil } {
 			mut symbol := c.enclosing.resolve_var(ident)!
 			if symbol.scope == .global {
@@ -158,16 +181,37 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 					...symbol.config
 					scope: .global
 				})!
-				// eprintln('transferred "${ident}" to global scope of this compiler.')
-
+				// eprintln('transferred "${ident}" to global scope of compiler (${ptr_str(c)}).')
+				$if trace_compiler ? {
+					eprintln('< (${ptr_str(c)}) ${@FN} from global enclosing "${symbol.ident}" @${symbol.index} (${symbol.scope})')
+				}
 				return symbol
 			}
+
+			// "free" symbol
+			c.free_symbols << symbol
+			$if trace_compiler ? {
+				eprintln('+ (${ptr_str(c)}) ${@FN} freeing "${symbol.ident}" @${symbol.index} (${symbol.scope}) ...')
+			}
+			c.enclosing.symbols[ident] = Symbol{
+				...symbol
+				index: c.free_symbols.len - 1
+				scope: .free
+			}
+			symbol = c.enclosing.symbols[ident]
+			$if trace_compiler ? {
+				eprintln('< (${ptr_str(c)}) ${@FN} freed as "${symbol.ident}" @${symbol.index} (${symbol.scope})')
+			}
+			return symbol
 		}
 		return error('${@FILE_LINE} ${@FN} failed to resolve identifier "${ident}"')
 	}
+	$if trace_compiler ? {
+		eprintln('< (${ptr_str(c)}) ${@FN} "${sym.ident}" @${sym.index} (${sym.scope})')
+	}
+	return sym
 }
 
-//
 pub fn (mut c Compiler) emit_op(op_code OpCode) int {
 	// c.fun.chunk.write_op(op_code, pos: c.parser.cur.pos())
 	c.i_prev_op = c.i_last_op
@@ -211,7 +255,7 @@ pub fn (mut c Compiler) emit_constant(value Value, meta Meta) {
 	// return index // c.constants.len - 1
 }
 
-pub fn (mut c Compiler) emit_closure(value Value, meta Meta) {
+pub fn (mut c Compiler) emit_closure(value Value, amount_free_vars int, meta Meta) {
 	fn_index := c.fun.chunk.add_constant(value)
 	if fn_index > 255 {
 		eprintln('NOTE: Using .constant_u32 ...')
@@ -227,7 +271,7 @@ pub fn (mut c Compiler) emit_closure(value Value, meta Meta) {
 	assert fn_index >= 0 && fn_index <= 255
 	c.emit_op(.closure)
 	c.emit_byte(u8(fn_index))
-	c.emit_byte(0)
+	c.emit_byte(u8(amount_free_vars))
 }
 
 pub fn (c &Compiler) is_last_op(op_code OpCode) bool {
@@ -336,20 +380,6 @@ pub fn (mut c Compiler) patch_code_ends(from int) {
 // 	c.emit_byte(u8(offset & 0xff))
 // }
 //
-// pub fn (mut c Compiler) emit_return() {
-// 	// Calls and Functions return-nil < Methods and Initializers return-this
-// 	//   emitByte(OP_NIL);
-//
-// 	c.emit_op(.nil)
-// 	// if (c.fun_type == TYPE_INITIALIZER) {
-// 	//   emitBytes(OP_GET_LOCAL, 0);
-// 	// } else {
-// 	//   emitByte(OP_NIL);
-// 	// }
-//
-// 	//< Methods and Initializers return-this
-// 	c.emit_op(.return)
-// }
 
 pub fn new_compiler(config Config) &Compiler {
 	c := &Compiler{

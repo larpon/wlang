@@ -103,6 +103,10 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 }
 
 pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${stmt.ident}"')
+		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${stmt.ident}"') }
+	}
 	mut value := stmt.value
 
 	// NOTE: Carry over the variable name to be the also the function's ident/name.
@@ -122,10 +126,11 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 		}
 		if symbol.scope == .global {
 			c.emit_op_byte(.set_global, u8(symbol.index))
-		} else {
+		} else if symbol.scope == .local {
 			c.emit_op_byte(.set_local, u8(symbol.index))
+		} else {
+			panic('unsupported scope ${symbol.scope}')
 		}
-		// c.emit_op(.pop)
 	} else {
 		// :=
 		symbol := c.define_var(stmt.ident) or {
@@ -134,8 +139,10 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 		}
 		if symbol.scope == .global {
 			c.emit_op_byte(.set_global, u8(symbol.index))
-		} else {
+		} else if symbol.scope == .local {
 			c.emit_op_byte(.set_local, u8(symbol.index))
+		} else {
+			panic('unsupported scope ${symbol.scope}')
 		}
 	}
 }
