@@ -4,7 +4,7 @@ import w.asserts
 fn test_last_popped_values_of_function_calls_with_no_arguments() {
 	test_value_case_0_fn := asserts.compile_code_to_vm_closure('', 'a')!
 	test_value_case_1_fn := asserts.compile_code_to_vm_closure('', 'no_return')!
-	test_value_case_4_fn := asserts.compile_code_to_vm_closure('', '')!
+	test_value_case_4_fn := asserts.compile_code_to_vm_closure('', 'anon_1')!
 	test_value_case_5_fn := asserts.compile_code_to_vm_closure('println("ok")', 'a')!
 	code_and_result := {
 		'five_plus_ten :: fn() int { return 5 + 10 }; five_plus_ten()':                                                                    Value(15)
