@@ -64,7 +64,7 @@ fn run_repl(opt Options) ! {
 			eprintln('loaded file "${file_to_load}"')
 		}
 	}
-	for source_line in source {
+	for source_line in source.reverse() {
 		rl.previous_lines << source_line.runes()
 	}
 	for {
