@@ -418,15 +418,19 @@ pub fn (mut p Parser) fn_decl() ast.Stmt {
 		)
 	}
 
-	fn_expr := fn_expr_wrapped as ast.FnExpr
+	mut fn_expr := fn_expr_wrapped as ast.FnExpr
 
-	decl_stmt := ast.DeclStmt{
-		pos:      start_pos
-		ident:    fn_expr.ident
-		value:    fn_expr
-		type:     p.type_from_expr(fn_expr)
-		is_const: true
+	mut ident := fn_expr.ident
+
+	if ident == '' {
+		p.state.anonymous++
+		ident = 'anon_${p.state.anonymous}'
+		fn_expr = ast.FnExpr{
+			...fn_expr
+			ident: ident
+		}
 	}
+
 	// NOTE: special case when called immediately: `fn a() { return 24 }()` <- the tail "(<expr>)" is what we parse here.
 	// We could throw in some heuristics if the () should be a group stmt, e.g. check if there's a new line after the `}`
 	// ... or simply forbid it in W?
@@ -437,13 +441,13 @@ pub fn (mut p Parser) fn_decl() ast.Stmt {
 		}
 	}
 
-	if fn_expr.ident == '' {
-		return p.error_stmt('(${@FILE_LINE}) expecting a name for declared function',
-			pos: start_pos
-		)
+	return ast.DeclStmt{
+		pos:      start_pos
+		ident:    ident
+		value:    fn_expr
+		type:     p.type_from_expr(fn_expr)
+		is_const: true
 	}
-
-	return decl_stmt
 }
 
 pub fn (mut p Parser) struct_decl_field() !ast.StructField {

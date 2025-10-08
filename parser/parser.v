@@ -37,6 +37,7 @@ pub:
 pub struct State {
 pub mut:
 	is_inside_scope bool
+	anonymous       int
 }
 
 pub struct Parser {
