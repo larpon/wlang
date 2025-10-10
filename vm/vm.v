@@ -80,6 +80,9 @@ pub fn (mut v VM) shutdown() {
 }
 
 pub fn (mut v VM) stack_push(value Value) {
+	$if debug_stack ? {
+		eprintln('${@FN} ${value.string()}')
+	}
 	if v.stack_ip >= c_stack_max {
 		v.error('(${@FILE_LINE}) ${@FN} stack overflow (>= ${c_stack_max}) while pushing "${value}"')
 		return
@@ -95,6 +98,9 @@ pub fn (mut v VM) stack_pop() Value {
 		return c_nil
 	}
 	v.last_pop = v.stack[v.stack_ip]
+	$if debug_stack ? {
+		eprintln('${@FN} ${v.last_pop.string()}')
+	}
 
 	return v.last_pop
 	// return v.stack[v.stack_ip]
@@ -323,6 +329,9 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 		$if trace_compiler ? {
 			eprintln('> Frame(${ptr_str(frame)}).ip == ${frame.ip} ${@FN} ${instruction}')
 		}
+		$if debug_execution ? {
+			eprintln('${@FN} executing frame(${ptr_str(frame)}).ip == ${frame.ip} ${instruction}')
+		}
 		match instruction {
 			// .loop {
 			// 	offset := frame.read_short()
@@ -365,7 +374,9 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 
 				mut free_values := []Value{}
 				for i := 0; i < num_free; i++ {
-					free_values << v.stack[v.stack_ip - num_free + i]
+					si := v.stack_ip - num_free + i
+					dump(si)
+					free_values << v.stack[si]
 				}
 				v.stack_ip = v.stack_ip - num_free
 
