@@ -18,6 +18,15 @@ first_local :: fn[a,b]() fn()int {
 }
 first_local()()'
 
+// TODO: this should error that "c" is not in scope / unresolveable. Currently this results in a cryptic "V panic: could not get free value at index 0"
+const small_program_08 = '
+new_adder :: fn(a int, b int) fn(int)int {
+  c :: a + b
+  return fn(d int) { return c + d }
+}
+adder :: new_adder(1, 2)
+adder(8)'
+
 fn test_last_error_of_closure() {
 	code_and_result := {
 		small_program_07: ErrorMatch{

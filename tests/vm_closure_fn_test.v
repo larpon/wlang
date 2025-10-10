@@ -70,6 +70,14 @@ first_local :: fn() fn()int {
 }
 first_local()()'
 
+const small_program_08 = '
+new_adder :: fn(a int, b int) fn(int)int {
+  c :: a + b
+  return fn[c](d int) { return c + d }
+}
+adder :: new_adder(1, 2)
+adder(8)'
+
 fn test_last_popped_values_of_xxx() {
 	code_and_result := {
 		small_program_01: Value(5)
@@ -79,6 +87,7 @@ fn test_last_popped_values_of_xxx() {
 		small_program_05: Value(6)
 		small_program_06: Value(14)
 		small_program_07: Value(21)
+		small_program_08: Value(11)
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }
