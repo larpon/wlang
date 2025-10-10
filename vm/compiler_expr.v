@@ -235,12 +235,26 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 			panic('TODO: this needs fixing. Nested compiler errored with: ${err.msg()}')
 		}
 
+		mut capture_errors := []string{}
 		for capture in expr.captures {
 			// eprintln('compiler (${ptr_str(c)}) transferring ${expr.captures.len} captures')
-			_ := c.resolve_var(capture) or {
-				c.error('resolving of "${capture}" failed: ${err.msg()}', pos: expr.pos)
+			v := c.resolve_var(capture) or {
+				c.error('(${@FILE_LINE}) resolving of "${capture}" failed: ${err.msg()}',
+					pos: expr.pos
+				)
 				return
 			}
+			if v.scope == .global {
+				capture_errors << '(${@FILE_LINE}) no need to capture variable "${capture}" from global scope'
+			}
+		}
+
+		// TODO: should be a checker error...
+		if capture_errors.len > 0 {
+			for capture_error in capture_errors {
+				c.error(capture_error, pos: expr.pos)
+			}
+			return
 		}
 
 		for symbol in nc.free_symbols {

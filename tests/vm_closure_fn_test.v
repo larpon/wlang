@@ -1,54 +1,84 @@
 import w.vm { OpCode, Value }
 import w.asserts
 
-/* TODO: GOAL 2:
-let a = 1;
-let b = 2;
+const small_program_01 = '// GOAL 1
+new_adder :: fn(a int) fn(int) int {
+  adder :: fn[a](b int) int { return a + b }
+  return adder
+}
+add_two :: new_adder(2)
+add_two(3)'
 
-let firstLocal = fn() {
-  let c = 3;
-  let d = 4;
-  a + b + c + d;
-  let secondLocal = fn() {
-    let e = 5;
-    let f = 6;
-    a + b + c + d + e + f;
-  };
-};
-*/
+const small_program_02 = '
+o :: fn(a int) int {
+  f :: fn[a](b int) int {
+    return a + b
+  }
+  return f(2)
+}
+o(1)'
+
+const small_program_03 = '
+new_closure :: fn(a int) fn()int {
+  return fn[a]() { return a }
+}
+closure :: new_closure(99)
+closure()'
+
+const small_program_04 = '
+new_adder :: fn(a int, b int) fn(int) int {
+  return fn[a,b] v(c int) int { return a + b + c }
+}
+adder :: new_adder(1, 2)
+adder(8)'
+
+const small_program_05 = '
+fn(a int) fn(int)fn(int)int {
+  return fn[a](b int) fn(int)int {
+    return fn[a,b](c int) int {
+      return a + b + c
+    }
+  }
+}(1)(2)(3)'
+
+const small_program_06 = '
+new_adder_outer :: fn(a int, b int) fn(int)fn(int)int {
+  c :: a + b
+  return fn[c](d int) fn(int) int {
+    e :: d + c
+    return fn[e](f int) { return e + f }
+  }
+}
+new_adder_inner :: new_adder_outer(1, 2)
+adder :: new_adder_inner(3)
+adder(8)'
+
+const small_program_07 = '// GOAL 2
+a :: 1
+b :: 2
+
+first_local :: fn() fn()int {
+  c :: 3
+  d :: 4
+  v :: a + b + c + d
+  second_local :: fn[c,d]() int {
+    e :: 5
+    f :: 6
+    return a + b + c + d + e + f
+  }
+  return second_local
+}
+first_local()()'
+
 fn test_last_popped_values_of_xxx() {
 	code_and_result := {
-		'// GOAL 1
-		  new_adder :: fn(a int) fn(int) int {
-		    adder :: fn[a](b int) int { return a + b }
-		    return adder
-		  }
-		  add_two :: new_adder(2)
-		  add_two(3)': Value(5)
-		'o :: fn(a int) int {
-		    f :: fn[a](b int) int {
-		      return a + b
-		    }
-		    return f(2)
-		  }
-		  o(1)':                                                        Value(3)
-		'new_closure :: fn(a int) fn()int {
-		    return fn[a]() { return a }
-		  }
-		  closure :: new_closure(99)
-		  closure()':                                                 Value(99)
-		'new_adder :: fn(a int, b int) fn(int) int {
-		    return fn[a,b] v(c int) int { return a + b + c }
-		  }
-		  adder :: new_adder(1, 2)
-		  adder(8)':                      Value(11)
-		'fn(a int) fn(int)fn(int)int {
-    return fn[a](b int) fn(int)int {
-      return fn[a,b](c int) int {
-        return a + b + c
-      }
-    }
-  }(1)(2)(3)':                Value(6)
+		small_program_01: Value(5)
+		small_program_02: Value(3)
+		small_program_03: Value(99)
+		small_program_04: Value(11)
+		small_program_05: Value(6)
+		small_program_06: Value(14)
+		small_program_07: Value(21)
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }
