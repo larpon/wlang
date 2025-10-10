@@ -375,7 +375,6 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				mut free_values := []Value{}
 				for i := 0; i < num_free; i++ {
 					si := v.stack_ip - num_free + i
-					dump(si)
 					free_values << v.stack[si]
 				}
 				v.stack_ip = v.stack_ip - num_free
