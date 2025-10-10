@@ -21,7 +21,7 @@ fn test_last_error_of_function_with_mixed_arguments() {
 			pass_at: 94
 		}
 		'early_exit :: fn() int { return 99; 100; }; early_exit();': ErrorMatch{
-			error:   '(expects.v:126) compile_code VM compile failed: <memory>:1:37: error: (expr.v:516) function should return "int"
+			error:   '<memory>:1:37: error: (expr.v:516) function should return "int"
 early_exit :: fn() int { return 99; 100; }; early_exit();
                                     ~~~"'
 			pass_at: 94

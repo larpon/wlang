@@ -95,9 +95,7 @@ fn compile_code_to_vm_closure(code string, name string) !vm.Closure {
 	c := vm.Config{
 		source: code
 	}
-	mut closure := v.compile(c) or {
-		return error('(${@FILE_LINE}) ${@FN} VM compile failed: ${err.msg()}')
-	}
+	mut closure := v.compile(c)!
 	closure.fun.name = name
 	if v.errors.len > 0 {
 		mut err_txt := ''
@@ -122,9 +120,7 @@ fn compile_code(code string, opts CompileCodeOptions) !(vm.VM, vm.Closure, vm.Co
 		source:                     code
 		leave_stack_on_last_return: true
 	}
-	mut closure := v.compile(c) or {
-		return error('(${@FILE_LINE}) ${@FN} VM compile failed: ${err.msg()}')
-	}
+	mut closure := v.compile(c)!
 	if fn_name := opts.fn_name {
 		closure.fun.name = fn_name
 	}

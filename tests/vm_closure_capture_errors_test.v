@@ -30,9 +30,9 @@ adder(8)'
 fn test_last_error_of_closure() {
 	code_and_result := {
 		small_program_07: ErrorMatch{
-			error:   '(expects.v:123) compile_code VM compile failed: <memory>:0:0: error: (compiler_expr.v:123) no need to capture variable "a" from global scope
+			error:   '<memory>:0:0: error: (compiler_expr.v:123) no need to capture variable "a" from global scope
 <memory>:0:0: error: (compiler_expr.v:123) no need to capture variable "b" from global scope'
-			pass_at: 94
+			pass_at: 93
 		}
 	}
 	asserts.expect_errors(code_and_result)!
