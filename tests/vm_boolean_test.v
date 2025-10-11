@@ -9,8 +9,6 @@ fn test_last_popped_values_of_boolean_expressions() {
 		'true == false':                              Value(false)
 		'false == false':                             Value(true)
 		'true != false':                              Value(true)
-		// 'true && true':          Value(true) // TODO: implement
-		// 'true || true':          Value(true) // TODO: implement
 		'1 > 2':                                      Value(false)
 		'11 < 12':                                    Value(true)
 		'3 >= 2':                                     Value(true)
@@ -32,21 +30,23 @@ fn test_last_popped_values_of_boolean_expressions() {
 		'(1 > 2) == true':                            Value(false)
 		'(1 > 2) == false':                           Value(true)
 		'!false':                                     Value(true)
-		// '-(1 > 2) == true':                         Value(false) //TODO:should be a type mismatch error, currently Value = 0
-		// '!5':               Value(false) //TODO:should be a type mismatch error, currently Value = 0
 		'!!true':                                     Value(true)
 		'!!false':                                    Value(false)
-		// '!!5':              Value(true)  //TODO:should be a type mismatch error, currently Value = 0
 		'(10 + 50 + -5 - 5 * 2 / 2) < (100 - 35)':    Value(true)
-		// '!(if false { 5 })':                       Value(true) // TODO: the inner if expr correctly leaves a Nil on the stack, force an `else` in such cases?
-		// '[1, 2, 3] == [1, 2, 3]':                  Value(true) // TODO generates no .eq operator...
 		'a1 :: []int{}; a2 :: []int{}; a1 == a2':     Value(true)
-		// 'a1 :: []f64{}; a2 :: []int{}; a1 == a2':     Value(false) // TODO: should be a checker error, types does not match
-		'a1 :: [1]; a2 :: ["1"]; a1 == a2':           Value(false) // TODO: should be a checker error, types does not match
 		'a1 :: [1, 2, 3]; a2 :: [1, 2, 3]; a1 == a2': Value(true)
 		'a1 :: [3, 2, 1]; a2 :: [1, 2, 3]; a1 != a2': Value(true)
 		'a1 :: [1, 2, 3]; a2 :: [1, 2, 3]; a1 != a2': Value(false)
 		'a1 :: [3, 2, 1]; a2 :: [1, 2, 3]; a1 == a2': Value(false)
+		'a1 :: [1]; a2 :: ["1"]; a1 == a2':           Value(false) // TODO: should be a checker error, types does not match
+		// '!(if false { 5 })':                       Value(true) // TODO: the inner if expr correctly leaves a Nil on the stack, force an `else` in such cases?
+		// '[1, 2, 3] == [1, 2, 3]':                  Value(true) // TODO generates no .eq operator...
+		// 'a1 :: []f64{}; a2 :: []int{}; a1 == a2':     Value(false) // TODO: should be a checker error, types does not match
+		// '!!5':              Value(true)  //TODO:should be a type mismatch error, currently Value = 0
+		// 'true && true':          Value(true) // TODO: implement
+		// 'true || true':          Value(true) // TODO: implement
+		// '-(1 > 2) == true':                         Value(false) //TODO:should be a type mismatch error, currently Value = 0
+		// '!5':               Value(false) //TODO:should be a type mismatch error, currently Value = 0
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }
