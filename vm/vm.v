@@ -678,13 +678,7 @@ pub fn (v &VM) build_map(index_from int, index_to int) Map {
 		kv_pairs[i - index_from] = v.stack[i]
 	}
 	assert kv_pairs.len % 2 == 0
-	mut m := Map{}
-	for i := 0; i < kv_pairs.len; i += 2 {
-		m.set(kv_pairs[i], kv_pairs[i + 1])
-	}
-	// BUG: V has a C gen error with Map.create(kv_pairs):
-	// https://github.com/vlang/v/issues/25424
-	return m
+	return Map.create(...kv_pairs)
 }
 
 pub fn (v &VM) stack_dump() {
