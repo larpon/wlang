@@ -22,7 +22,7 @@ pub:
 pub struct VM {
 pub mut:
 	config  Config
-	globals map[string]Value
+	globals []Value = []Value{len: 65536, cap: 65536, init: c_nil}
 
 	stack    [$d('stack_max', 1024)]Value
 	stack_ip int // always point to *next free* element
@@ -270,7 +270,10 @@ pub fn (mut v VM) call(callee Closure, arg_count int) ! {
 		return error('(${@FILE_LINE}) ${@FN} expected ${callee.fun.arity} arguments but got ${arg_count}')
 	}
 
-	// v.disassemble('callee: ${callee.name}', callee.chunk)
+	$if debug_execution ? {
+		v.disassemble(Value(callee).string(), callee.fun.chunk)
+	}
+
 	// eprintln('VM.call ${callee.name}')
 	frame := v.new_frame(callee, v.stack_ip - arg_count)!
 	v.frame_push(frame)
@@ -280,15 +283,15 @@ pub fn (mut v VM) call_value(callee Value, arg_count int) ! {
 	if callee is Closure {
 		v.call(callee, arg_count)!
 
-		f := v.current_frame()
-		v.stack_ip = f.bp + callee.fun.num_locals
+		frame := v.current_frame()
+		v.stack_ip = frame.bp + callee.fun.num_locals
 
 		// eprintln('VM.run ${callee.name}')
 		v.run(callee) // TODO: no config and this is... uhm .. mind-fuckery...
 		return
 	}
 	// Non-callable object type.
-	return error('(${@FILE_LINE}) ${@FN} can only call closures')
+	return error('(${@FILE_LINE}) ${@FN} can only call closures got "${callee.string()}"')
 }
 
 // TODO: `func` is unused
@@ -326,12 +329,12 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 			v.runtime_error('(${@FILE_LINE}) error converting OpCode from byte ${err.msg()}')
 			return .runtime_error
 		}
-		$if trace_compiler ? {
-			eprintln('> Frame(${ptr_str(frame)}).ip == ${frame.ip} ${@FN} ${instruction}')
-		}
-		$if debug_execution ? {
-			eprintln('${@FN} executing frame(${ptr_str(frame)}).ip == ${frame.ip} ${instruction}')
-		}
+		// $if trace_compiler ? {
+		// 	eprintln('> Frame(${ptr_str(frame)}).ip == ${frame.ip} VM.${@FN} .${instruction}')
+		// }
+		// $if debug_execution ? {
+		// 	eprintln('${@FN} executing frame(${ptr_str(frame)}).ip == ${frame.ip} .${instruction}')
+		// }
 		match instruction {
 			// .loop {
 			// 	offset := frame.read_short()
@@ -340,6 +343,9 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 			.call {
 				arg_count := frame.read_byte()
 				f := v.stack_peek(arg_count)
+				// $if debug_execution ? {
+				// 	eprintln('> .${instruction} arg_count: ${arg_count}')
+				// }
 				v.call_value(f, arg_count) or {
 					v.runtime_error('(${@FILE_LINE}) error calling function: ${err.msg()}')
 					return .runtime_error
@@ -348,10 +354,11 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 			}
 			.return {
 				// eprintln('${frame.closure.fun.name} returned')
-				f := v.frame_pop()
+				frame = v.frame_pop()
 				// eprintln('@frame index: ${v.frames_index}')
-				if !v.config.leave_stack_on_last_return {
-					v.stack_ip = f.bp - 1
+				if frame.closure.fun.name == 'main' && v.config.leave_stack_on_last_return {
+				} else {
+					v.stack_ip = frame.bp - 1
 				}
 				return .ok
 			}
@@ -359,9 +366,9 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				return_value := v.stack_pop()
 				// eprintln('${frame.closure.fun.name} returned (with value ${return_value})')
 				// v.stack_dump()
-				f := v.frame_pop()
+				frame = v.frame_pop()
 				// eprintln('@frame index: ${v.frames_index}')
-				v.stack_ip = f.bp - 1
+				v.stack_ip = frame.bp - 1
 				v.stack_push(return_value)
 			}
 			.closure {
@@ -546,21 +553,23 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 			// 	v.stack_pop()
 			// }
 			.get_global {
-				ident := frame.read_constant() as string
-				value := v.globals[ident] or {
-					v.runtime_error('(${@FILE_LINE}) ${instruction} undefined variable "${ident}"')
+				// ident := frame.read_constant() as string
+				index := int(frame.read_byte())
+				value := v.globals[index] or {
+					v.runtime_error('(${@FILE_LINE}) .${instruction} undefined global at index "${index}"')
 					return .runtime_error
 				}
 				v.stack_push(value)
 			}
 			.set_global {
-				ident := frame.read_constant() as string
+				// ident := frame.read_constant() as string
+				index := int(frame.read_byte())
 				// if already_defined := v.globals[ident] {
 				// 	v.runtime_error('(${@FILE_LINE}) ${instruction} redefinition of variable "${ident}" = "${already_defined.literal()}"')
 				// 	return .runtime_error
 				// }
 				value := v.stack_pop()
-				v.globals[ident] = value
+				v.globals[index] = value
 			}
 			.get_local {
 				slot := frame.read_byte()
@@ -571,8 +580,12 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 			.set_local {
 				slot := frame.read_byte()
 
+				// x := frame.closure.fun.arity
 				local := v.stack_pop()
-				// eprintln('.set_local ${slot} <- ${local.string()}')
+				$if debug_execution ? {
+					eprintln('> .${instruction} ${slot} <- ${local.string()}')
+					dump(frame.closure)
+				}
 				v.stack[frame.bp + int(slot)] = local
 			}
 			.get_free {
@@ -755,7 +768,7 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			// byteInstruction(const char* name, Chunk* chunk, int offset)
 			slot := chunk.code[offset + 1]
 
-			slot_string := 'frame.slots[${slot}]'
+			slot_string := 'index:${slot}'
 			// if frame != unsafe { nil } {
 			//      if frames...??
 			// 	slot_string = frame.slots[slot].string()
@@ -782,7 +795,7 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			constant_index := chunk.code[offset + 1]
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}(num args: ${constant_index})')
 		}
-		.constant, .get_global, .set_global {
+		.constant {
 			// constantInstruction
 			constant_index := chunk.code[offset + 1]
 			constant_value := chunk.constants[constant_index] or {
@@ -790,6 +803,12 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			}
 			constant := constant_value.literal()
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}"')
+			// return offset + 1 + 1
+		}
+		.get_global, .set_global {
+			// constantInstruction
+			index := chunk.code[offset + 1]
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:globals[${index}]')
 			// return offset + 1 + 1
 		}
 		.constant_u32 {

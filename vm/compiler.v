@@ -49,6 +49,7 @@ mut:
 	i_prev_op int
 	//
 	symbols      map[string]Symbol
+	num_defs     int
 	free_symbols []Symbol
 pub mut:
 	errors []w.WError
@@ -148,13 +149,21 @@ pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) !Symbol {
 	}
 
 	mut scope := if c.enclosing == unsafe { nil } { Scope.global } else { Scope.local }
+
+	// TODO: make a way more efficient symbol table
+	var_index := c.num_defs
+	//  if scope == .global {
+	// 	c.fun.chunk.add_constant(ident)
+	// } else {
+	//    c.num_defs
+	// 	// c.symbols.len
+	// }
+
 	if force_scope := var_config.scope {
 		// eprintln('forcing scope "${force_scope}" from config on "${ident}".')
 		scope = force_scope
 	}
 
-	// TODO: make a way more efficient symbol table
-	var_index := c.fun.chunk.add_constant(ident)
 	// eprintln('compiler (${ptr_str(c)}) symbol.index: ${var_index} ident: "${ident}" scope: "${scope}"')
 	symbol := Symbol{
 		ident:    ident
@@ -164,6 +173,7 @@ pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) !Symbol {
 	}
 	// eprintln('defining var symbol "${ident}" as ${scope}:')
 	c.symbols[ident] = symbol
+	c.num_defs++
 	return symbol
 }
 
@@ -177,10 +187,12 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 			mut symbol := c.enclosing.resolve_var(ident)!
 			if symbol.scope == .global {
 				// eprintln('resolved "${symbol.ident}" in parent scope ${symbol.scope}.')
-				symbol = c.define_var(symbol.ident, VarConfig{
-					...symbol.config
-					scope: .global
-				})!
+				// eprintln('Symbol "${symbol.ident}" in parent scope ${symbol.scope} from: ${symbol.index}.')
+				// symbol = c.define_var(symbol.ident, VarConfig{
+				// 	...symbol.config
+				// 	scope: .global
+				// })!
+				// eprintln('Symbol "${symbol.ident}" in parent scope ${symbol.scope} to: ${symbol.index}.')
 				// eprintln('transferred "${ident}" to global scope of compiler (${ptr_str(c)}).')
 				$if trace_compiler ? {
 					eprintln('< (${ptr_str(c)}) ${@FN} from global enclosing "${symbol.ident}" @${symbol.index} (${symbol.scope})')

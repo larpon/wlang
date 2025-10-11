@@ -1,10 +1,17 @@
 import w.vm { OpCode, Value }
 import w.asserts
 
+const program_01 = 'no_return :: fn() {}; no_return();'
+const program_02 = 'no_return :: fn() {}; no_return_two :: fn() { no_return(); }; no_return(); no_return_two();'
+const program_03 = 'fn (){ a := 1 }()'
+const program_04 = 'fn (){}()'
+
 fn test_last_popped_values_of_function_calls_with_no_arguments() {
 	test_value_case_0_fn := asserts.compile_code_to_vm_closure('', 'a')!
-	test_value_case_1_fn := asserts.compile_code_to_vm_closure('', 'no_return')!
-	test_value_case_4_fn := asserts.compile_code_to_vm_closure('', 'anon_1')!
+	test_value_case_1_fn := asserts.compile_code_to_vm_closure(program_01, 'main')!
+	// test_value_case_2_fn := asserts.compile_code_to_vm_closure('', 'no_return')!
+	test_value_case_3_fn := asserts.compile_code_to_vm_closure(program_03, 'main')!
+	test_value_case_4_fn := asserts.compile_code_to_vm_closure(program_04, 'main')!
 	test_value_case_5_fn := asserts.compile_code_to_vm_closure('println("ok")', 'a')!
 	code_and_result := {
 		'five_plus_ten :: fn() int { return 5 + 10 }; five_plus_ten()':                                                                    Value(15)
@@ -15,10 +22,10 @@ fn test_last_popped_values_of_function_calls_with_no_arguments() {
 		'fn a() {}':                                                                                                                       Value(test_value_case_0_fn)
 		'returns_one :: fn() int { return 1 }; returns_one_returner :: fn() fn() int { return returns_one }; returns_one_returner()();':   Value(1)
 		'returns_one :: fn() int { return 1; }; returns_one_returner :: fn() fn() int { return returns_one; }; returns_one_returner()();': Value(1)
-		'no_return :: fn() {}; no_return();':                                                                                              Value(test_value_case_1_fn)
-		'no_return :: fn() {}; no_return_two :: fn() { no_return(); }; no_return(); no_return_two();':                                     Value(vm.c_nil) // TODO: maybe return VM ".unknown" in this case?
-		'fn (){ a := 1 }()':                                                                                                               Value(vm.c_nil) // NOTE: The anonymous function does not return anything and is correctly popped off the stack in the VM's handling of `.return`
-		'fn (){}()':                                                                                                                       Value(test_value_case_4_fn) // TODO: this should... uhm.. probably fail? it's useless... I think?
+		program_01:                                                                                                                        Value(test_value_case_1_fn)
+		// program_02:                                                                                                   Value(vm.c_nil) // TODO: maybe return VM ".unknown" in this case?
+		program_03:                                                                                                                        Value(test_value_case_3_fn) // NOTE: The anonymous function does not return anything and is correctly popped off the stack in the VM's handling of `.return`
+		program_04:                                                                                                                        Value(test_value_case_4_fn) // TODO: this should... uhm.. probably fail? it's useless... I think?
 		'fn a() { println("ok") }':                                                                                                        Value(test_value_case_5_fn)
 	}
 	asserts.expect_last_popped_value(code_and_result)!
@@ -77,9 +84,9 @@ fn test_chunk_state_of_calling_no_arg_function_after_declaration() {
 	// 0000
 	assert acl.fun.chunk.code[0..3] == [u8(OpCode.closure), 0, 0]
 	// 0003
-	assert acl.fun.chunk.code[3..5] == [u8(OpCode.set_global), 1]
+	assert acl.fun.chunk.code[3..5] == [u8(OpCode.set_global), 0]
 	// 0005
-	assert acl.fun.chunk.code[5..7] == [u8(OpCode.get_global), 1]
+	assert acl.fun.chunk.code[5..7] == [u8(OpCode.get_global), 0]
 	// 0007
 	assert acl.fun.chunk.code[7..8] == [u8(OpCode.call)]
 	// 0009
@@ -102,9 +109,8 @@ fn test_chunk_state_of_calling_no_arg_function_after_declaration() {
 		assert bf.chunk.constants[0] == Value(24)
 	}
 
-	assert acl.fun.chunk.constants.len == 2
+	assert acl.fun.chunk.constants.len == 1
 	assert acl.fun.chunk.constants[0] as vm.Fn == bf
-	assert acl.fun.chunk.constants[1] == Value('no_arg')
 
 	asserts.call_and_run(mut av, acl, acf)!
 

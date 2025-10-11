@@ -31,19 +31,17 @@ fn test_chunk_state_of_two_mutable_global_idents() {
 	// 0000
 	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	// 0002
-	assert acl.fun.chunk.code[2..4] == [u8(OpCode.set_global), 1]
+	assert acl.fun.chunk.code[2..4] == [u8(OpCode.set_global), 0]
 	// 0004
-	assert acl.fun.chunk.code[4..6] == [u8(OpCode.constant), 2]
+	assert acl.fun.chunk.code[4..6] == [u8(OpCode.constant), 1]
 	// 0006
-	assert acl.fun.chunk.code[6..8] == [u8(OpCode.set_global), 3]
+	assert acl.fun.chunk.code[6..8] == [u8(OpCode.set_global), 1]
 	// 0008
 	assert acl.fun.chunk.code[8..9] == [u8(OpCode.return)]
 
-	assert acl.fun.chunk.constants.len == 4
+	assert acl.fun.chunk.constants.len == 2
 	assert acl.fun.chunk.constants[0] == Value(1)
-	assert acl.fun.chunk.constants[1] == Value('one')
-	assert acl.fun.chunk.constants[2] == Value(2)
-	assert acl.fun.chunk.constants[3] == Value('two')
+	assert acl.fun.chunk.constants[1] == Value(2)
 
 	asserts.call_and_run(mut av, acl, acf)!
 
@@ -63,17 +61,16 @@ fn test_chunk_state_of_mutable_global_ident() {
 	// 0000
 	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	// 0002
-	assert acl.fun.chunk.code[2..4] == [u8(OpCode.set_global), 1]
+	assert acl.fun.chunk.code[2..4] == [u8(OpCode.set_global), 0]
 	// 0004
-	assert acl.fun.chunk.code[4..6] == [u8(OpCode.get_global), 1]
+	assert acl.fun.chunk.code[4..6] == [u8(OpCode.get_global), 0]
 	// 0006
 	assert acl.fun.chunk.code[6..7] == [u8(OpCode.pop)]
 	// 0007
 	assert acl.fun.chunk.code[7..8] == [u8(OpCode.return)]
 
-	assert acl.fun.chunk.constants.len == 2
+	assert acl.fun.chunk.constants.len == 1
 	assert acl.fun.chunk.constants[0] == Value(1)
-	assert acl.fun.chunk.constants[1] == Value('one')
 
 	asserts.call_and_run(mut av, acl, acf)!
 
@@ -93,22 +90,20 @@ fn test_chunk_state_of_two_mutable_global_idents_with_tail_literal_expression() 
 	// 0000
 	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	// 0002
-	assert acl.fun.chunk.code[2..4] == [u8(OpCode.set_global), 1]
+	assert acl.fun.chunk.code[2..4] == [u8(OpCode.set_global), 0]
 	// 0004
-	assert acl.fun.chunk.code[4..6] == [u8(OpCode.get_global), 1]
+	assert acl.fun.chunk.code[4..6] == [u8(OpCode.get_global), 0]
 	// 0006
-	assert acl.fun.chunk.code[6..8] == [u8(OpCode.set_global), 2]
+	assert acl.fun.chunk.code[6..8] == [u8(OpCode.set_global), 1]
 	// 0008
-	assert acl.fun.chunk.code[8..10] == [u8(OpCode.get_global), 2]
+	assert acl.fun.chunk.code[8..10] == [u8(OpCode.get_global), 1]
 	// 0010
 	assert acl.fun.chunk.code[10..11] == [u8(OpCode.pop)]
 	// 0011
 	assert acl.fun.chunk.code[11..12] == [u8(OpCode.return)]
 
-	assert acl.fun.chunk.constants.len == 3
+	assert acl.fun.chunk.constants.len == 1
 	assert acl.fun.chunk.constants[0] == Value(1)
-	assert acl.fun.chunk.constants[1] == Value('one')
-	assert acl.fun.chunk.constants[2] == Value('two')
 
 	asserts.call_and_run(mut av, acl, acf)!
 
@@ -128,15 +123,15 @@ fn test_chunk_state_of_two_mutable_global_idents_with_tail_expression() {
 	// 0000
 	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	// 0002
-	assert acl.fun.chunk.code[2..4] == [u8(OpCode.set_global), 1]
+	assert acl.fun.chunk.code[2..4] == [u8(OpCode.set_global), 0]
 	// 0004
-	assert acl.fun.chunk.code[4..6] == [u8(OpCode.get_global), 1]
+	assert acl.fun.chunk.code[4..6] == [u8(OpCode.get_global), 0]
 	// 0006
-	assert acl.fun.chunk.code[6..8] == [u8(OpCode.set_global), 2]
+	assert acl.fun.chunk.code[6..8] == [u8(OpCode.set_global), 1]
 	// 0008
-	assert acl.fun.chunk.code[8..10] == [u8(OpCode.get_global), 1]
+	assert acl.fun.chunk.code[8..10] == [u8(OpCode.get_global), 0]
 	// 0010
-	assert acl.fun.chunk.code[10..12] == [u8(OpCode.get_global), 2]
+	assert acl.fun.chunk.code[10..12] == [u8(OpCode.get_global), 1]
 	// 0012
 	assert acl.fun.chunk.code[12..13] == [u8(OpCode.add)]
 	// 0013
@@ -144,10 +139,8 @@ fn test_chunk_state_of_two_mutable_global_idents_with_tail_expression() {
 	// 0014
 	assert acl.fun.chunk.code[14..15] == [u8(OpCode.return)]
 
-	assert acl.fun.chunk.constants.len == 3
+	assert acl.fun.chunk.constants.len == 1
 	assert acl.fun.chunk.constants[0] == Value(21)
-	assert acl.fun.chunk.constants[1] == Value('one')
-	assert acl.fun.chunk.constants[2] == Value('two')
 
 	asserts.call_and_run(mut av, acl, acf)!
 

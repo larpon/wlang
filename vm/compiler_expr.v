@@ -236,14 +236,15 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 		}
 
 		mut capture_errors := []string{}
+		// eprintln('compiler (${ptr_str(c)}) transferring ${expr.captures.len} captures')
 		for capture in expr.captures {
-			// eprintln('compiler (${ptr_str(c)}) transferring ${expr.captures.len} captures')
 			v := c.resolve_var(capture) or {
 				c.error('(${@FILE_LINE}) resolving of "${capture}" failed: ${err.msg()}',
 					pos: expr.pos
 				)
 				return
 			}
+			// eprintln('compiler (${ptr_str(c)}) transferred capture "${capture}" as "${v.scope}"')
 			if v.scope == .global {
 				capture_errors << '(${@FILE_LINE}) no need to capture variable "${capture}" from global scope'
 			}
@@ -258,7 +259,7 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 		}
 
 		for symbol in nc.free_symbols {
-			// eprintln('compiler (${ptr_str(nc)}) loading free symbol "${symbol.ident}"')
+			// eprintln('compiler (${ptr_str(c)}) loading free (captured) symbol "${symbol.ident}"')
 			c.load_symbol(symbol)
 		}
 

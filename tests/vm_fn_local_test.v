@@ -67,22 +67,22 @@ fn test_chunk_state_local_variable_scope_1() {
 	code := 'num :: 55; fn n() { num }'
 	mut av, acl, acf := asserts.compile_code(code)!
 
-	av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
+	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
 	assert acl.fun.chunk.code.len == 10
 
 	// 0000
 	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	// 0002
-	assert acl.fun.chunk.code[2..4] == [u8(OpCode.set_global), 1]
+	assert acl.fun.chunk.code[2..4] == [u8(OpCode.set_global), 0]
 	// 0004
-	assert acl.fun.chunk.code[4..7] == [u8(OpCode.closure), 2, 0]
+	assert acl.fun.chunk.code[4..7] == [u8(OpCode.closure), 1, 0]
 	// 0007
-	assert acl.fun.chunk.code[7..9] == [u8(OpCode.set_global), 3]
+	assert acl.fun.chunk.code[7..9] == [u8(OpCode.set_global), 1]
 	// 0009
 	assert acl.fun.chunk.code[9..10] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[2] as vm.Fn
+	bf := acl.fun.chunk.constants[1] as vm.Fn
 	{
 		// av.disassemble('${@FN} ==\n== num', bf.chunk)
 
@@ -95,15 +95,12 @@ fn test_chunk_state_local_variable_scope_1() {
 		// 0003
 		assert bf.chunk.code[3..4] == [u8(OpCode.return)]
 
-		assert bf.chunk.constants.len == 1
-		assert bf.chunk.constants[0] == Value('num')
+		assert bf.chunk.constants.len == 0
 	}
 
-	assert acl.fun.chunk.constants.len == 4
+	assert acl.fun.chunk.constants.len == 2
 	assert acl.fun.chunk.constants[0] == Value(55)
-	assert acl.fun.chunk.constants[1] == Value('num')
-	assert acl.fun.chunk.constants[2] as vm.Fn == bf
-	assert acl.fun.chunk.constants[3] == Value('n')
+	assert acl.fun.chunk.constants[1] as vm.Fn == bf
 
 	asserts.call_and_run(mut av, acl, acf)!
 
@@ -125,7 +122,7 @@ fn test_chunk_state_local_variable_scope_2() {
 	// 0000
 	assert acl.fun.chunk.code[0..3] == [u8(OpCode.closure), 0, 0]
 	// 0003
-	assert acl.fun.chunk.code[3..5] == [u8(OpCode.set_global), 1]
+	assert acl.fun.chunk.code[3..5] == [u8(OpCode.set_global), 0]
 	// 0005
 	assert acl.fun.chunk.code[5..6] == [u8(OpCode.return)]
 
@@ -138,22 +135,20 @@ fn test_chunk_state_local_variable_scope_2() {
 		// 0000
 		assert bf.chunk.code[0..2] == [u8(OpCode.constant), 0]
 		// 0002
-		assert bf.chunk.code[2..4] == [u8(OpCode.set_local), 1]
+		assert bf.chunk.code[2..4] == [u8(OpCode.set_local), 0]
 		// 0004
-		assert bf.chunk.code[4..6] == [u8(OpCode.get_local), 1]
+		assert bf.chunk.code[4..6] == [u8(OpCode.get_local), 0]
 		// 0006
 		assert bf.chunk.code[6..7] == [u8(OpCode.pop)]
 		// 0007
 		assert bf.chunk.code[7..8] == [u8(OpCode.return)]
 
-		assert bf.chunk.constants.len == 2
+		assert bf.chunk.constants.len == 1
 		assert bf.chunk.constants[0] == Value(55)
-		assert bf.chunk.constants[1] == Value('num')
 	}
 
-	assert acl.fun.chunk.constants.len == 2
+	assert acl.fun.chunk.constants.len == 1
 	assert acl.fun.chunk.constants[0] as vm.Fn == bf
-	assert acl.fun.chunk.constants[1] == Value('n')
 
 	asserts.call_and_run(mut av, acl, acf)!
 
@@ -175,7 +170,7 @@ fn test_chunk_state_local_variable_scope_3() {
 	// 0000
 	assert acl.fun.chunk.code[0..3] == [u8(OpCode.closure), 0, 0]
 	// 0003
-	assert acl.fun.chunk.code[3..5] == [u8(OpCode.set_global), 1]
+	assert acl.fun.chunk.code[3..5] == [u8(OpCode.set_global), 0]
 	// 0005
 	assert acl.fun.chunk.code[5..6] == [u8(OpCode.return)]
 
@@ -188,15 +183,15 @@ fn test_chunk_state_local_variable_scope_3() {
 		// 0000
 		assert bf.chunk.code[0..2] == [u8(OpCode.constant), 0]
 		// 0002
-		assert bf.chunk.code[2..4] == [u8(OpCode.set_local), 1]
+		assert bf.chunk.code[2..4] == [u8(OpCode.set_local), 0]
 		// 0004
-		assert bf.chunk.code[4..6] == [u8(OpCode.constant), 2]
+		assert bf.chunk.code[4..6] == [u8(OpCode.constant), 1]
 		// 0006
-		assert bf.chunk.code[6..8] == [u8(OpCode.set_local), 3]
+		assert bf.chunk.code[6..8] == [u8(OpCode.set_local), 1]
 		// 0008
-		assert bf.chunk.code[8..10] == [u8(OpCode.get_local), 1]
+		assert bf.chunk.code[8..10] == [u8(OpCode.get_local), 0]
 		// 0010
-		assert bf.chunk.code[10..12] == [u8(OpCode.get_local), 3]
+		assert bf.chunk.code[10..12] == [u8(OpCode.get_local), 1]
 		// 0012
 		assert bf.chunk.code[12..13] == [u8(OpCode.add)]
 		// 0013
@@ -204,16 +199,13 @@ fn test_chunk_state_local_variable_scope_3() {
 		// 0014
 		assert bf.chunk.code[14..15] == [u8(OpCode.return)]
 
-		assert bf.chunk.constants.len == 4
+		assert bf.chunk.constants.len == 2
 		assert bf.chunk.constants[0] == Value(55)
-		assert bf.chunk.constants[1] == Value('a')
-		assert bf.chunk.constants[2] == Value(77)
-		assert bf.chunk.constants[3] == Value('b')
+		assert bf.chunk.constants[1] == Value(77)
 	}
 
-	assert acl.fun.chunk.constants.len == 2
+	assert acl.fun.chunk.constants.len == 1
 	assert acl.fun.chunk.constants[0] as vm.Fn == bf
-	assert acl.fun.chunk.constants[1] == Value('n')
 
 	asserts.call_and_run(mut av, acl, acf)!
 
