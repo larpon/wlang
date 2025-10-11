@@ -699,6 +699,9 @@ pub fn (v &VM) disassemble(name string, chunk Chunk) {
 	for offset < chunk.code.len {
 		offset = chunk.disassemble_instruction(offset)
 	}
+	$if !debug_execution ? {
+		eprintln('(pass `-d debug_execution` for full execution traces)')
+	}
 }
 
 pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
