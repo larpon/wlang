@@ -38,7 +38,6 @@ mut:
 }
 
 pub fn Map.create(values ...Value) Map {
-	assert values.len > 1
 	assert values.len % 2 == 0
 	mut m := Map{}
 	for i := 0; i < values.len; i += 2 {
