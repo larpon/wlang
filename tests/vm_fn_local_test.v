@@ -26,14 +26,15 @@ minus_two :: fn() int {
   return global_seed - num
 }
 minus_one() + minus_two()'
-	// 	program_3 := 'global_seed :: 50
+
+	// TODO: this should result in an error:
+	// program_3 := 'global_seed :: 50
 	// minus_one :: fn() int {
 	//   num := 0
-	//   global_seed = 0 // TODO: BUG: this is not giving an error
+	//   global_seed = 0 // <- this is not giving an error
 	//   { num = num + 1 }
 	//   return global_seed - num
 	// }
-	//
 	// minus_two :: fn() int {
 	//   num := 1
 	//   { num = num + 1 }
