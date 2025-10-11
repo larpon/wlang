@@ -23,7 +23,7 @@ fn test_last_popped_values_of_function_calls_with_no_arguments() {
 		'returns_one :: fn() int { return 1 }; returns_one_returner :: fn() fn() int { return returns_one }; returns_one_returner()();':   Value(1)
 		'returns_one :: fn() int { return 1; }; returns_one_returner :: fn() fn() int { return returns_one; }; returns_one_returner()();': Value(1)
 		program_01:                                                                                                                        Value(test_value_case_1_fn)
-		// program_02:                                                                                                   Value(vm.c_nil) // TODO: maybe return VM ".unknown" in this case?
+		program_02:                                                                                                                        Value(vm.c_nil) // TODO: maybe return VM ".unknown" in this case?
 		program_03:                                                                                                                        Value(test_value_case_3_fn) // NOTE: The anonymous function does not return anything and is correctly popped off the stack in the VM's handling of `.return`
 		program_04:                                                                                                                        Value(test_value_case_4_fn) // TODO: this should... uhm.. probably fail? it's useless... I think?
 		'fn a() { println("ok") }':                                                                                                        Value(test_value_case_5_fn)

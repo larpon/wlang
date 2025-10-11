@@ -95,6 +95,7 @@ pub fn (mut v VM) stack_pop() Value {
 	v.stack_ip--
 	if v.stack_ip < 0 {
 		eprintln('stack pop out of range, returning Nil...')
+		v.last_pop = c_nil
 		return c_nil
 	}
 	v.last_pop = v.stack[v.stack_ip]
