@@ -194,12 +194,10 @@ pub fn expect_last_popped_value(tests map[string]vm.Value) ! {
 			return err
 		}
 
-		if av.stack[av.stack_ip] != v {
-			av.stack_dump()
-			av.disassemble('${k}', acl.fun.chunk)
-		}
 		last_pop := av.stack_last_popped()
 		if last_pop != v {
+			av.stack_dump()
+			av.disassemble('${k}', acl.fun.chunk)
 			dump(last_pop)
 		}
 		assert last_pop == v
