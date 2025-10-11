@@ -76,7 +76,7 @@ pub fn (v Value) string() string {
 		return '<fn ${v.name}/${v.arity}>'
 	}
 	if v is Closure {
-		return '<closure [${v.free.len}] ${v.fun.name}/${v.fun.arity}>'
+		return '<closure ${v.fun.name}[${v.free.len}]/${v.fun.arity}>'
 	}
 	if v is Nil {
 		return '<NIL>'
@@ -89,7 +89,7 @@ pub fn (v Value) literal() string {
 		return '<fn ${v.name}/${v.arity}>'
 	}
 	if v is Closure {
-		return '<closure [${v.free.len}] ${v.fun.name}/${v.fun.arity}>'
+		return '<closure ${v.fun.name}[${v.free.len}]/${v.fun.arity}>'
 	}
 	return v.str().all_after('(').all_before(')')
 }
