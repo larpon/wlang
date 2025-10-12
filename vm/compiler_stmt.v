@@ -116,34 +116,19 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 			ident: stmt.ident
 		}
 	}
+	symbol := c.define_var(stmt.ident, is_const: stmt.is_const) or {
+		c.error('(${@FILE_LINE}) failed defining const variable: ${err.msg()}', pos: stmt.pos)
+		return
+	}
 
 	c.expr(value)
-	// ::
-	if stmt.is_const {
-		symbol := c.define_var(stmt.ident, is_const: true) or {
-			c.error('(${@FILE_LINE}) failed defining const variable: ${err.msg()}', pos: stmt.pos)
-			return
-		}
-		if symbol.scope == .global {
-			c.emit_op_byte(.set_global, u8(symbol.index))
-		} else if symbol.scope == .local {
-			c.emit_op_byte(.set_local, u8(symbol.index))
-		} else {
-			panic('unsupported scope ${symbol.scope}')
-		}
+	// :: = const, := = variable
+	if symbol.scope == .global {
+		c.emit_op_byte(.set_global, u8(symbol.index))
+	} else if symbol.scope == .local {
+		c.emit_op_byte(.set_local, u8(symbol.index))
 	} else {
-		// :=
-		symbol := c.define_var(stmt.ident) or {
-			c.error('(${@FILE_LINE}) failed defining mutable variable: ${err.msg()}', pos: stmt.pos)
-			return
-		}
-		if symbol.scope == .global {
-			c.emit_op_byte(.set_global, u8(symbol.index))
-		} else if symbol.scope == .local {
-			c.emit_op_byte(.set_local, u8(symbol.index))
-		} else {
-			panic('unsupported scope ${symbol.scope}')
-		}
+		panic('unsupported scope ${symbol.scope}')
 	}
 }
 

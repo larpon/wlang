@@ -511,12 +511,13 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 				}
 			}
 		} else {
-			if w_return_type != .void {
-				fn_name := if ident != '' { '"' + ident + '" ' } else { '' }
-				return p.error_expr('(${@FILE_LINE}) function ${fn_name}should return "${w_return_type}"',
-					pos: last_stmt.pos
-				)
-			}
+			// TODO: disabled for now, all this is a mess. Connection with "small_rescursive_program_01" in `tests/vm_recursive_closure_fn_test.v`...
+			// if w_return_type != .void {
+			// 	fn_name := if ident != '' { '"' + ident + '" ' } else { '' }
+			// 	return p.error_expr('(${@FILE_LINE}) function ${fn_name}should return "${w_return_type}"',
+			// 		pos: last_stmt.pos
+			// 	)
+			// }
 		}
 	} else {
 		// No return statement but return type

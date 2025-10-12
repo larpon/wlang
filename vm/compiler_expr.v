@@ -219,6 +219,14 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 		nc.enclosing = unsafe { &c }
 		nc.init(.function)
 
+		// dump(expr.ident)
+		nc.define_function(expr.ident) or {
+			c.error('(${@FILE_LINE}) failed defining function named "${expr.ident}": ${err.msg()}',
+				pos: expr.pos
+			)
+			return
+		}
+
 		// dump(c)
 		for param in expr.params {
 			// eprintln('compiler (${ptr_str(c)}) transferring ${expr.captures.len} params')

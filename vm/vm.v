@@ -100,7 +100,7 @@ pub fn (mut v VM) stack_pop() Value {
 	}
 	v.last_pop = v.stack[v.stack_ip]
 	$if debug_stack ? {
-		eprintln('${@FN} ${v.last_pop.string()}')
+		eprintln('${@FN}  ${v.last_pop.string()}')
 	}
 
 	return v.last_pop
@@ -138,7 +138,7 @@ pub fn (mut v VM) stack_peek(n u8) Value {
 
 pub fn (mut v VM) new_frame(closure Closure, base_pointer int) !&Frame {
 	if v.frames_index == c_frames_max {
-		return error('(${@FILE_LINE}) ${@FN} stack overflow before "${closure.fun.name}"')
+		return error('(${@FILE_LINE}) ${@FN} stack overflow before "${closure.fun.name}". Index ${v.frames_index} of ${c_frames_max}. Too much recursion.')
 	}
 	mut frame := v.frames[v.frames_index]
 	if frame == unsafe { nil } {
@@ -155,6 +155,9 @@ pub fn (mut v VM) new_frame(closure Closure, base_pointer int) !&Frame {
 }
 
 pub fn (v &VM) current_frame() &Frame {
+	if v.frames_index - 1 < 0 {
+		eprintln('${@FN} accessing invalid frame at index ${v.frames_index - 1}. Expect a panic...')
+	}
 	return v.frames[v.frames_index - 1]
 }
 
@@ -595,6 +598,10 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 					panic('could not get free value at index ${free_index}')
 				})
 			}
+			.current_closure {
+				current_closure := v.current_frame().closure
+				v.stack_push(current_closure)
+			}
 			.index {
 				index := v.stack_pop()
 				left := v.stack_pop()
@@ -823,7 +830,7 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			return offset + 1 + 4
 		}
 		.nil, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate, .true,
-		.false, .print, .pop, .index {
+		.false, .print, .pop, .index, .current_closure {
 			// simpleInstruction
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 			// return offset + 1

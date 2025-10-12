@@ -104,6 +104,7 @@ pub struct Symbol {
 pub enum Scope as u8 {
 	global
 	local
+	function
 	free
 }
 
@@ -119,13 +120,22 @@ pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})')
 		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})') }
 	}
-	assert symbol.index >= 0 && symbol.index <= 255, 'invalid symbol.index ${symbol.index}'
-	if symbol.scope == .global {
-		c.emit_op_byte(.get_global, u8(symbol.index))
-	} else if symbol.scope == .local {
-		c.emit_op_byte(.get_local, u8(symbol.index))
-	} else {
-		c.emit_op_byte(.get_free, u8(symbol.index))
+	if symbol.scope != .function {
+		assert symbol.index >= 0 && symbol.index <= 255, 'invalid symbol.index ${symbol.index}'
+	}
+	match symbol.scope {
+		.global {
+			c.emit_op_byte(.get_global, u8(symbol.index))
+		}
+		.local {
+			c.emit_op_byte(.get_local, u8(symbol.index))
+		}
+		.free {
+			c.emit_op_byte(.get_free, u8(symbol.index))
+		}
+		.function {
+			c.emit_op(.current_closure)
+		}
 	}
 }
 
@@ -138,6 +148,34 @@ pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 // 		return none
 // 	}
 // }
+
+pub fn (mut c Compiler) define_function(ident string, var_config VarConfig) !Symbol {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${ident}"')
+		defer {
+			sym := c.symbols[ident]
+			eprintln('< (${ptr_str(c)}) ${@FN} "${ident}" @${sym.index} (${sym.scope})')
+		}
+	}
+
+	// TODO: make a way more efficient symbol table
+	mut scope := Scope.function
+	if force_scope := var_config.scope {
+		// eprintln('forcing scope "${force_scope}" from config on "${ident}".')
+		scope = force_scope
+	}
+
+	// eprintln('compiler (${ptr_str(c)}) symbol.index: ${var_index} ident: "${ident}" scope: "${scope}"')
+	symbol := Symbol{
+		ident:    ident
+		scope:    scope
+		is_const: var_config.is_const
+		index:    -1
+	}
+	// eprintln('defining var symbol "${ident}" as ${scope}:')
+	c.symbols[ident] = symbol
+	return symbol
+}
 
 pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) !Symbol {
 	$if trace_compiler ? {
