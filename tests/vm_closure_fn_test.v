@@ -127,33 +127,6 @@ fn test_last_popped_values_of_small_programs() {
 	asserts.expect_last_popped_value(code_and_result)!
 }
 
-/*
-input: `
-fn(a) {
-  fn(b) {
-    a + b
-  }
-}
-`,
-expectedConstants: []interface{}{
-  []code.Instructions{
-    code.Make(code.OpGetFree, 0),
-    code.Make(code.OpGetLocal, 0),
-    code.Make(code.OpAdd),
-    code.Make(code.OpReturnValue),
-  },
-  []code.Instructions{
-    code.Make(code.OpGetLocal, 0),
-    code.Make(code.OpClosure, 0, 1),
-    code.Make(code.OpReturnValue),
-  },
-},
-expectedInstructions: []code.Instructions{
-  code.Make(code.OpClosure, 1, 0),
-  code.Make(code.OpPop),
-},
-*/
-
 fn test_chunk_state_for_2_anonymous_closures() ! {
 	code := 'fn(a int) { fn[a](b int) int { return a + b } }'
 	mut av, acl, acf := asserts.compile_code(code)!
@@ -214,45 +187,6 @@ fn test_chunk_state_for_2_anonymous_closures() ! {
 	assert av.stack_pop() == Value(acl)
 	assert av.stack_ip == 0
 }
-
-/*
-{
-  input: `
-  fn(a) {
-    fn(b) {
-      fn(c) {
-        a + b + c
-      }
-    }
-  };
-  `,
-  expectedInstructions: []code.Instructions{
-    code.Make(code.OpClosure, 2, 0),
-    code.Make(code.OpPop),
-  },
-  expectedConstants: []interface{}{
-    []code.Instructions{
-      code.Make(code.OpGetLocal, 0),
-      code.Make(code.OpClosure, 1, 1),
-      code.Make(code.OpReturnValue),
-    },
-    []code.Instructions{
-      code.Make(code.OpGetFree, 0),
-      code.Make(code.OpGetLocal, 0),
-      code.Make(code.OpClosure, 0, 2),
-      code.Make(code.OpReturnValue),
-    },
-    []code.Instructions{
-      code.Make(code.OpGetFree, 0),
-      code.Make(code.OpGetFree, 1),
-      code.Make(code.OpAdd),
-      code.Make(code.OpGetLocal, 0),
-      code.Make(code.OpAdd),
-      code.Make(code.OpReturnValue),
-    },
-  },
-},
-*/
 
 fn test_chunk_state_3_anonymous_closures() {
 	code := 'fn(a int) {
