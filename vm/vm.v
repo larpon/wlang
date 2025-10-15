@@ -317,7 +317,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 	}
 	for frame.ip < frame.closure.fun.chunk.code.len {
 		// frame.ip++ // NOTE: this is done in frame.read_X functions
-		$if debug_execution ? {
+		$if debug_execution ? && debug_stack ? {
 			print('        |>')
 			for i in 0 .. v.stack_ip {
 				value := v.stack[i]
@@ -326,6 +326,8 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				print(' ]')
 			}
 			println('')
+		}
+		$if debug_execution ? {
 			frame.closure.fun.chunk.disassemble_instruction(frame.ip - 0)
 		}
 
@@ -626,7 +628,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				panic('(${@FILE_LINE}) unimplemented instruction ".${instruction}"')
 			}
 		}
-		$if debug_execution ? {
+		$if debug_execution ? && debug_stack ? {
 			print('        |<')
 			for i in 0 .. v.stack_ip {
 				value := v.stack[i]
