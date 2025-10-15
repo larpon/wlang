@@ -400,14 +400,12 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 			}
 			.jump_direct {
 				address := frame.read_short_direct()
+				// dump('direct: ${address}')
 				frame.ip = address
-			}
-			.jump_relative {
-				offset := frame.read_short_relative()
-				frame.ip += offset
 			}
 			.jump_direct_if_false {
 				index := frame.read_short_direct()
+				// dump('direct if !: ${index}')
 				a := v.stack_peek(0)
 				if a.kind() != .bool {
 					v.runtime_error('(${@FILE_LINE}) expected bool operand, got ${a.type_name()} "${a.literal()}"')
@@ -417,6 +415,10 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				if !b {
 					frame.ip = index
 				}
+			}
+			.jump_relative {
+				offset := frame.read_short_relative()
+				frame.ip += offset
 			}
 			.jump_relative_if_false {
 				offset := frame.read_short_relative()
@@ -590,7 +592,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				local := v.stack_pop()
 				$if debug_execution ? {
 					eprintln('> .${instruction} ${slot} <- ${local.string()}')
-					dump(frame.closure)
+					// dump(frame.closure)
 				}
 				v.stack[frame.bp + int(slot)] = local
 			}
@@ -761,7 +763,7 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			b16[1] = chunk.code[offset + 2]
 
 			address := util.fixed_to_u16(b16)
-			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} ${offset} -> ${address:04}')
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} ${offset:04} -> ${address:04}')
 			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
 			// return offset + 1 + 2
 		}

@@ -134,6 +134,9 @@ pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 			c.emit_op_byte(.get_free, u8(symbol.index))
 		}
 		.function {
+			// if c.is_last_op(.nil) {
+			// 	c.remove_last_op()
+			// }
 			c.emit_op(.current_closure)
 		}
 	}
@@ -357,14 +360,15 @@ pub fn (mut c Compiler) remove_last_op() {
 //
 
 pub fn (mut c Compiler) emit_jump(op_code OpCode) int {
-	assert op_code in [OpCode.jump_direct, .jump_relative, .jump_direct_if_false,
-		.jump_relative_if_false, .code_end]
+	assert op_code in [OpCode.jump_direct, .jump_direct_if_false]
+	//.jump_relative, .jump_direct_if_false, .jump_relative_if_false, .code_end]
 	ci := c.emit_op(op_code)
 	c.emit_byte(0xff) // 16bit bytes for jumping over <= 65535 bytes of code
 	c.emit_byte(0xff)
-	if op_code in [.jump_relative, .jump_relative_if_false] {
-		return c.fun.chunk.code.len - 2 // code index where 1st byte after op_code was inserted
-	}
+	// eprintln('emitting jump .${op_code} at index ${ci}')
+	// if op_code in [.jump_relative, .jump_relative_if_false] {
+	// 	return c.fun.chunk.code.len - 2 // code index where 1st byte after op_code was inserted
+	// }
 	return ci // code index where op_code was inserted
 }
 
@@ -372,6 +376,11 @@ pub fn (mut c Compiler) patch_direct_jump(jump_code_index int, jump_address int)
 	if jump_address > max_u16 {
 		c.error('can not jump over ${jump_address} bytes of code. Max is ${max_u16}')
 	}
+
+	// eprintln('patching jump at index ${jump_code_index}/${c.fun.chunk.code.len}...')
+	op_code := unsafe { OpCode(c.fun.chunk.code[jump_code_index]) }
+	assert op_code in [OpCode.jump_direct, .jump_direct_if_false], c.config.source
+	// eprintln('patching jump .${op_code} at index ${jump_code_index}')
 
 	jump := u16(jump_address)
 	offset := jump_code_index + 1
@@ -381,47 +390,58 @@ pub fn (mut c Compiler) patch_direct_jump(jump_code_index int, jump_address int)
 }
 
 //
-// OFFSET BASED JUMP (WORKING)
+// OFFSET (relative) BASED JUMP (WORKING)
 //
 
-// pub fn (mut c Compiler) emit_jump(op_code OpCode) int {
-// 	assert op_code in [OpCode.jump, .jump_if_false] // TODO: ??? , .code_end]
-// 	c.emit_op(op_code)
-// 	c.emit_byte(0xff) // 16bit bytes for jumping over <= 65535 bytes of code
-// 	c.emit_byte(0xff)
-// 	// currentChunk()->count - 2
-// 	return c.fun.chunk.code.len - 2 // code index where 1st byte after op_code was inserted
+// pub fn (mut c Compiler) patch_relative_jump(offset int) {
+// 	// -2 to adjust for the bytecode for the jump offset itself.
+// 	// currentChunk()->count - offset - 2;
+// 	jump := c.fun.chunk.code.len - offset - 2
+//
+// 	if jump > max_u16 {
+// 		c.error('can not jump over ${jump} bytes of code. Max is ${max_u16}')
+// 	}
+// 	// currentChunk()->code[offset] = (jump >> 8) & 0xff;
+// 	// currentChunk()->code[offset + 1] = jump & 0xff;
+// 	c.fun.chunk.code[offset] = u8((jump >> 8) & 0xff)
+// 	c.fun.chunk.code[offset + 1] = u8(jump & 0xff)
+// }
+
+// pub fn (mut c Compiler) replace_instruction(pos int, new_instruction [4]byte, new_instruction_len u8) {
+//   assert new_instruction_len <= 4
+//   assert c.fun.chunk.byte_operands(pos) == new_instruction_len
+// 	for i := 0; i < new_instruction_len; i++ {
+// 		c.fun.chunk.code[pos+i] = new_instruction[i]
+// 	}
+// }
+
+// pub fn (mut c Compiler) change_u8_operand(op_pos int, operand u8) {
+// 	assert c.fun.chunk.byte_operands(op_pos) == 1
+// 	c.fun.chunk.code[op_pos + i] = operand
 // }
 //
-pub fn (mut c Compiler) patch_relative_jump(offset int) {
-	// -2 to adjust for the bytecode for the jump offset itself.
-	// currentChunk()->count - offset - 2;
-	jump := c.fun.chunk.code.len - offset - 2
+// pub fn (mut c Compiler) change_u16_operand(op_pos int, operand u16) {
+// 	assert c.fun.chunk.byte_operands(op_pos) == 2
+// 	c.fun.chunk.code[op_pos + i] = operand
+// }
 
-	if jump > max_u16 {
-		c.error('can not jump over ${jump} bytes of code. Max is ${max_u16}')
-	}
-	// currentChunk()->code[offset] = (jump >> 8) & 0xff;
-	// currentChunk()->code[offset + 1] = jump & 0xff;
-	c.fun.chunk.code[offset] = u8((jump >> 8) & 0xff)
-	c.fun.chunk.code[offset + 1] = u8(jump & 0xff)
-}
-
-pub fn (mut c Compiler) patch_code_ends(from int) {
-	// Find any placeholder instructions (which will be .code_end in the bytecode) and replace them with real jumps to *current* position.
-	mut i := from
-	for i < c.fun.chunk.code.len {
-		op_code := unsafe { OpCode(c.fun.chunk.code[i]) }
-		op_size := Chunk.instruction_size(op_code)
-		if op_code == .code_end {
-			c.fun.chunk.code[i] = u8(OpCode.jump_relative)
-			c.patch_relative_jump(i + 1)
-		} else {
-			// Next instruction and it's operands
-			i += op_size
-		}
-	}
-}
+// pub fn (mut c Compiler) patch_code_ends(from int) {
+// 	// Find any placeholder instructions (which will be .code_end in the bytecode) and replace them with real jumps to *current* position.
+// 	// dump(c.get_last_op())
+// 	mut i := from
+// 	for i < c.fun.chunk.code.len {
+// 		op_code := unsafe { OpCode(c.fun.chunk.code[i]) }
+// 		dump(op_code)
+// 		op_size := Chunk.instruction_size(op_code)
+// 		if op_code == .code_end {
+// 			c.fun.chunk.code[i] = u8(OpCode.jump_relative)
+// 			c.patch_relative_jump(i + 1)
+// 		} else {
+// 			// Next instruction and it's operands
+// 			i += op_size
+// 		}
+// 	}
+// }
 
 //
 //
