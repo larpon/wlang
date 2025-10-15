@@ -331,6 +331,13 @@ pub fn (c &Compiler) is_last_op(op_code OpCode) bool {
 	return c.fun.chunk.code[c.i_last_op] == u8(op_code)
 }
 
+pub fn (c &Compiler) get_last_op() OpCode {
+	if c.i_last_op < 0 || c.i_last_op >= c.fun.chunk.code.len {
+		return .code_end
+	}
+	return unsafe { OpCode(c.fun.chunk.code[c.i_last_op]) }
+}
+
 pub fn (mut c Compiler) remove_last_op() {
 	code_index := c.i_last_op
 	op_code := unsafe { OpCode(c.fun.chunk.code[code_index]) }
