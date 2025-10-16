@@ -45,7 +45,7 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 
 	c.stmt(stmt.body) // "Consequence" -> if { <consequence> }
 
-	if_returns := c.get_last_op() in [OpCode.return, .return_value] // TODO: these can be optimized, const list...
+	if_returns := c.get_last_op() in c_return_op_codes
 
 	if c.is_last_op(.pop) {
 		c.remove_last_op()
@@ -54,11 +54,12 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 	has_elseif := stmt.elseif.len > 0
 	has_else := stmt.else != none
 
-	mut exits := []int{cap: stmt.elseif.len + 1} // TODO: this can be optimized, move to Compiler struct and clear each time before use instead of new allocations here...
+	c.exits.clear()
+
 	if if_returns {
 		c.emit_jump(.code_end)
 	} else {
-		exits << c.emit_jump(.jump_direct) // when `if` is done executing it's body go to this position
+		c.exits << c.emit_jump(.jump_direct) // when `if` is done executing it's body go to this position
 	}
 	mut elseif_false_jump_pos := -1
 	if has_elseif {
@@ -72,7 +73,7 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 			elseif_false_jump_pos = c.emit_jump(.jump_direct_if_false) // if this `elseif` is false it should go here.
 
 			c.stmt(stmt_elif.body) // "Consequence" -> else if { <consequence> }
-			elseif_returns := c.get_last_op() in [OpCode.return, .return_value] // TODO: these can be optimized, const list...
+			elseif_returns := c.get_last_op() in c_return_op_codes
 
 			if c.is_last_op(.pop) {
 				c.remove_last_op()
@@ -81,7 +82,7 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 			if elseif_returns {
 				c.emit_jump(.code_end)
 			} else {
-				exits << c.emit_jump(.jump_direct)
+				c.exits << c.emit_jump(.jump_direct)
 			}
 		}
 	}
@@ -112,7 +113,7 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 		c.patch_direct_jump(if_false_jump_pos, after_else_pos) // if top `if` expr is `false` it should go here.
 	}
 	// else {
-	for exit_pos in exits {
+	for exit_pos in c.exits {
 		c.patch_direct_jump(exit_pos, after_else_pos)
 	}
 	//}

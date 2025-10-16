@@ -190,7 +190,7 @@ pub fn (mut v VM) interpret(config Config) !Result {
 }
 
 pub fn (mut v VM) compile(config Config) !Closure {
-	v.config = config // TODO: solve this mess passing around stuff all the time, it must be possible
+	v.config = config // TODO: solve this mess passing around "stuff" all the time, it must be possible
 	mut source_code := config.source
 	if os.is_file(config.file) {
 		source_code = os.read_file(config.file)!
@@ -298,22 +298,17 @@ pub fn (mut v VM) call_value(callee Value, arg_count int) ! {
 	return error('(${@FILE_LINE}) ${@FN} can only call closures got "${callee.string()}"')
 }
 
-// TODO: `func` is unused
+// TODO: `closure` is mostly unused - find a nicer setup for the API: vm.compile fn -> vm.run fn (without all the push fn to stack before run and the call/call_value BS)
 pub fn (mut v VM) run(closure Closure, config Config) Result {
-	// eprintln('${@FN} > called for ${func.name}')
+	// eprintln('${@FN} > called for ${closure.fun.name}')
 	// defer {
-	// 	eprintln('${@FN} < out for ${func.name}')
+	// 	eprintln('${@FN} < out for ${closure.fun.name}')
 	// 	v.stack_dump()
 	// }
 	mut frame := v.current_frame()
 
-	$if debug_execution ? {
-		name := if frame.closure.fun.name == '' {
-			'<script "${config.file}">'
-		} else {
-			frame.closure.fun.name
-		}
-		println('== ${name} ==')
+	$if debug_execution ? && debug_frame ? {
+		println('=== (FRAME) ${Value(closure).string()} ===')
 	}
 	for frame.ip < frame.closure.fun.chunk.code.len {
 		// frame.ip++ // NOTE: this is done in frame.read_X functions
@@ -327,8 +322,8 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 			}
 			println('')
 		}
-		$if debug_execution ? {
-			frame.closure.fun.chunk.disassemble_instruction(frame.ip - 0)
+		$if debug_execution ? && debug_frame ? {
+			frame.closure.fun.chunk.disassemble_instruction(frame.ip)
 		}
 
 		instruction := OpCode.from(frame.read_byte()) or {

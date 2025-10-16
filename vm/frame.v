@@ -64,7 +64,7 @@ fn (mut f Frame) read_constant() Value {
 		return Value(c_nil)
 	}
 	$if debug_frame ? {
-		eprintln('< ${@FN} ip: ${f.ip} constant_index: ${constant_index} constant_value ${constant_value.string()}')
+		eprintln('< ${@FN} ip: ${f.ip} constant_index: ${constant_index} constant_value "${constant_value.string()}"')
 	}
 	return constant_value
 }

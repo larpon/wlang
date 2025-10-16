@@ -37,6 +37,8 @@ pub const max_u16 = u16(65535)
 // pub const min_u64 = u64(0)
 // pub const max_u64 = u64(18446744073709551615)
 
+pub const c_return_op_codes = [OpCode.return, .return_value]
+
 pub struct Compiler {
 pub:
 	config Config
@@ -51,6 +53,8 @@ mut:
 	symbols      map[string]Symbol
 	num_defs     int
 	free_symbols []Symbol
+	//
+	exits []int = []int{cap: 20} // TODO: this can be optimized by using a fixed size and a length int
 pub mut:
 	errors []w.WError
 }
