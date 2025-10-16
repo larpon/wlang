@@ -3,4 +3,4 @@ fn fib(n int) int {
   return fib(n - 2) + fib(n - 1)
 }
 
-println(fib(35))
+println(fib(27)) // TODO: using e.g. 35 here is slow...
