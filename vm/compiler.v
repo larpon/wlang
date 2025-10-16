@@ -292,6 +292,16 @@ pub fn (mut c Compiler) emit_op_byte(op_code OpCode, b1 u8) int {
 	return code_index
 }
 
+pub fn (mut c Compiler) emit_short(b u16) int {
+	return c.fun.chunk.write_u16(b)
+}
+
+pub fn (mut c Compiler) emit_op_short(op_code OpCode, b u16) int {
+	code_index := c.emit_op(op_code)
+	c.fun.chunk.write_u16(b)
+	return code_index
+}
+
 pub fn (mut c Compiler) emit_constant(value Value, meta Meta) {
 	// return c.fun.chunk.write_constant(value, pos: c.parser.cur.pos())
 	// return c.fun.chunk.write_constant(value) //, pos: c.parser.cur.pos())
@@ -369,9 +379,7 @@ pub fn (mut c Compiler) remove_last_op() {
 pub fn (mut c Compiler) emit_jump(op_code OpCode) int {
 	assert op_code in [OpCode.jump_direct, .jump_direct_if_false, .code_end]
 	//.jump_relative, .jump_direct_if_false, .jump_relative_if_false, .code_end]
-	ci := c.emit_op(op_code)
-	c.emit_byte(0xff) // 16bit bytes for jumping over <= 65535 bytes of code
-	c.emit_byte(0xff)
+	ci := c.emit_op_short(op_code, 65535) // 16bit bytes for jumping over <= 65535 bytes of code
 	// eprintln('emitting jump .${op_code} at index ${ci}')
 	// if op_code in [.jump_relative, .jump_relative_if_false] {
 	// 	return c.fun.chunk.code.len - 2 // code index where 1st byte after op_code was inserted
@@ -391,9 +399,11 @@ pub fn (mut c Compiler) patch_direct_jump(jump_code_index int, jump_address int)
 
 	jump := u16(jump_address)
 	offset := jump_code_index + 1
-	bytes := util.u16_to_fixed(jump)
-	c.fun.chunk.code[offset] = bytes[0]
-	c.fun.chunk.code[offset + 1] = bytes[1]
+	// bytes := util.u16_to_fixed(jump)
+	// c.fun.chunk.code[offset] = bytes[0]
+	// c.fun.chunk.code[offset + 1] = bytes[1]
+	c.fun.chunk.code[offset] = u8((jump >> 8) & 0xff)
+	c.fun.chunk.code[offset + 1] = u8(jump & 0xff)
 }
 
 //

@@ -395,12 +395,12 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				v.stack_push(closure_fn)
 			}
 			.jump_direct {
-				address := frame.read_short_direct()
+				address := frame.read_short()
 				// dump('direct: ${address}')
 				frame.ip = address
 			}
 			.jump_direct_if_false {
-				index := frame.read_short_direct()
+				index := frame.read_short()
 				// dump('direct if !: ${index}')
 				a := v.stack_peek(0)
 				if a.kind() != .bool {
@@ -413,11 +413,11 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				}
 			}
 			.jump_relative {
-				offset := frame.read_short_relative()
+				offset := frame.read_short()
 				frame.ip += offset
 			}
 			.jump_relative_if_false {
-				offset := frame.read_short_relative()
+				offset := frame.read_short()
 				a := v.stack_peek(0)
 				if a.kind() != .bool {
 					v.runtime_error('(${@FILE_LINE}) expected bool operand, got ${a.type_name()} "${a.literal()}"')

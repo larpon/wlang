@@ -46,14 +46,13 @@ pub enum OpCode as u8 {
 @[params]
 pub struct Meta {
 pub mut:
-	pos      w.Pos
-	is_const bool
+	pos w.Pos
 }
 
 pub struct Chunk {
 pub mut:
 	code      []u8
-	meta      []Meta // TODO: get rid of this completely
+	meta      []Meta // TODO: get rid of this completely. Performance sink...
 	constants []Value
 }
 
@@ -76,6 +75,14 @@ pub fn (mut c Chunk) write(code u8, meta Meta) int {
 	c.code << code
 	c.meta << meta
 	return c.code.len - 1
+}
+
+pub fn (mut c Chunk) write_u16(bytes u16, meta Meta) int {
+	c.code << u8((bytes >> 8) & 0xff)
+	c.code << u8(bytes & 0xff)
+	c.meta << meta
+	c.meta << meta
+	return c.code.len - 2
 }
 
 pub fn (mut c Chunk) write_op(op OpCode, meta Meta) int {
