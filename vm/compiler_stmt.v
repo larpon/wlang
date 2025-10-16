@@ -45,6 +45,8 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 
 	c.stmt(stmt.body) // "Consequence" -> if { <consequence> }
 
+	if_returns := c.get_last_op() in [OpCode.return, .return_value] // TODO: these can be optimized, const list...
+
 	if c.is_last_op(.pop) {
 		c.remove_last_op()
 	}
@@ -52,61 +54,68 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 	has_elseif := stmt.elseif.len > 0
 	has_else := stmt.else != none
 
-	if_exit := c.emit_jump(.jump_direct) // when `if` is done executing it's body go to this position
-	dump(c.fun.chunk.code.len)
-
-	mut elseif_exits := []int{cap: stmt.elseif.len}
+	mut exits := []int{cap: stmt.elseif.len + 1} // TODO: this can be optimized, move to Compiler struct and clear each time before use instead of new allocations here...
+	if if_returns {
+		c.emit_jump(.code_end)
+	} else {
+		exits << c.emit_jump(.jump_direct) // when `if` is done executing it's body go to this position
+	}
 	mut elseif_false_jump_pos := -1
 	if has_elseif {
-		c.patch_direct_jump(if_false_jump_pos, c.fun.chunk.code.len) // if top `if` expr is `false` it should go here.
+		c.patch_direct_jump(if_false_jump_pos, c.code_end()) // if top `if` expr is `false` it should go here.
 		for stmt_elif in stmt.elseif {
 			if elseif_false_jump_pos > -1 {
-				c.patch_direct_jump(elseif_false_jump_pos, c.fun.chunk.code.len) // if top `if`` expr is `false` it should go here.
+				c.patch_direct_jump(elseif_false_jump_pos, c.code_end()) // if top `if`` expr is `false` it should go here.
 			}
 			c.expr(stmt_elif.cond)
 
 			elseif_false_jump_pos = c.emit_jump(.jump_direct_if_false) // if this `elseif` is false it should go here.
 
 			c.stmt(stmt_elif.body) // "Consequence" -> else if { <consequence> }
+			elseif_returns := c.get_last_op() in [OpCode.return, .return_value] // TODO: these can be optimized, const list...
 
 			if c.is_last_op(.pop) {
 				c.remove_last_op()
 			}
 
-			elseif_exits << c.emit_jump(.jump_direct)
+			if elseif_returns {
+				c.emit_jump(.code_end)
+			} else {
+				exits << c.emit_jump(.jump_direct)
+			}
 		}
 	}
 
 	if stmt_else := stmt.else {
 		if has_elseif {
 			if elseif_false_jump_pos > -1 {
-				c.patch_direct_jump(elseif_false_jump_pos, c.fun.chunk.code.len) // if top `if`` expr is `false` it should go here.
+				c.patch_direct_jump(elseif_false_jump_pos, c.code_end()) // if last `else if`` expr is `false` it should go here.
 			}
 		} else {
-			c.patch_direct_jump(if_false_jump_pos, c.fun.chunk.code.len) // if top `if` expr is `false` it should go here.
+			c.patch_direct_jump(if_false_jump_pos, c.code_end()) // if top `if` expr is `false` it should go here.
 		}
 		c.stmt(stmt_else) // "Alternative" -> else { <alternative> }
-
+		// else_returns := c.get_last_op() in [OpCode.return, .return_value]
 		if c.is_last_op(.pop) {
 			c.remove_last_op()
 		}
 	} else {
 		c.emit_op(.nil)
 		if elseif_false_jump_pos > -1 {
-			c.patch_direct_jump(elseif_false_jump_pos, c.fun.chunk.code.len) // if top `if`` expr is `false` it should go here.
+			c.patch_direct_jump(elseif_false_jump_pos, c.code_end()) // if top `if`` expr is `false` it should go here.
 		}
 	}
 
-	after_else_pos := c.fun.chunk.code.len
+	after_else_pos := c.code_end()
 
 	if !has_elseif && !has_else {
 		c.patch_direct_jump(if_false_jump_pos, after_else_pos) // if top `if` expr is `false` it should go here.
 	}
-
-	c.patch_direct_jump(if_exit, after_else_pos)
-	for elseif_exit in elseif_exits {
-		c.patch_direct_jump(elseif_exit, after_else_pos)
+	// else {
+	for exit_pos in exits {
+		c.patch_direct_jump(exit_pos, after_else_pos)
 	}
+	//}
 }
 
 pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {

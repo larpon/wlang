@@ -66,7 +66,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			// - also track declarations?!
 
 			// Check that c.i_last_op is a valid access also (for undefined/first variables)
-			if c.i_last_op > c.fun.chunk.code.len - 1 {
+			if c.i_last_op > c.code_end() - 1 {
 				c.error('can not assign to undeclared variable. Use `::` (const) or `:=` (mutable) to declare a variable',
 					pos: expr.operator.pos()
 				)

@@ -87,6 +87,7 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 	if !c.is_last_op(.return_value) && !c.is_last_op(.return) {
 		c.emit_op(.return) // NOTE: for now functions *always* have a return as their last instruction
 	}
+	c.patch_code_ends(0)
 }
 
 pub fn (c &Compiler) chunk() Chunk {
@@ -134,8 +135,9 @@ pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 			c.emit_op_byte(.get_free, u8(symbol.index))
 		}
 		.function {
-			// if c.is_last_op(.nil) {
-			// 	c.remove_last_op()
+			// if !c.is_last_op(.nil) {
+			// 	//c.remove_last_op()
+			//      c.emit_op(.nil)
 			// }
 			c.emit_op(.current_closure)
 		}
@@ -344,6 +346,7 @@ pub fn (c &Compiler) get_last_op() OpCode {
 pub fn (mut c Compiler) remove_last_op() {
 	code_index := c.i_last_op
 	op_code := unsafe { OpCode(c.fun.chunk.code[code_index]) }
+	// eprintln('removing "${op_code}"')
 	op_operands := Chunk.instruction_operands(op_code)
 	mut delete := 1 + op_operands
 	for i := code_index + op_operands; i < c.fun.chunk.code.len; i-- {
@@ -360,7 +363,7 @@ pub fn (mut c Compiler) remove_last_op() {
 //
 
 pub fn (mut c Compiler) emit_jump(op_code OpCode) int {
-	assert op_code in [OpCode.jump_direct, .jump_direct_if_false]
+	assert op_code in [OpCode.jump_direct, .jump_direct_if_false, .code_end]
 	//.jump_relative, .jump_direct_if_false, .jump_relative_if_false, .code_end]
 	ci := c.emit_op(op_code)
 	c.emit_byte(0xff) // 16bit bytes for jumping over <= 65535 bytes of code
@@ -425,23 +428,28 @@ pub fn (mut c Compiler) patch_direct_jump(jump_code_index int, jump_address int)
 // 	c.fun.chunk.code[op_pos + i] = operand
 // }
 
-// pub fn (mut c Compiler) patch_code_ends(from int) {
-// 	// Find any placeholder instructions (which will be .code_end in the bytecode) and replace them with real jumps to *current* position.
-// 	// dump(c.get_last_op())
-// 	mut i := from
-// 	for i < c.fun.chunk.code.len {
-// 		op_code := unsafe { OpCode(c.fun.chunk.code[i]) }
-// 		dump(op_code)
-// 		op_size := Chunk.instruction_size(op_code)
-// 		if op_code == .code_end {
-// 			c.fun.chunk.code[i] = u8(OpCode.jump_relative)
-// 			c.patch_relative_jump(i + 1)
-// 		} else {
-// 			// Next instruction and it's operands
-// 			i += op_size
-// 		}
-// 	}
-// }
+pub fn (c &Compiler) code_end() int {
+	return c.fun.chunk.code.len
+}
+
+pub fn (mut c Compiler) patch_code_ends(from int) {
+	// Find any placeholder instructions (which will be .code_end in the bytecode) and replace them with real jumps to *current* position.
+	// dump(c.get_last_op())
+	mut i := from
+	code_end := c.code_end()
+	for i < code_end {
+		op_code := unsafe { OpCode(c.fun.chunk.code[i]) }
+		// dump(op_code)
+		op_size := Chunk.instruction_size(op_code)
+		if op_code == .code_end {
+			c.fun.chunk.code[i] = u8(OpCode.jump_direct)
+			c.patch_direct_jump(i, code_end)
+		} else {
+			// Next instruction and it's operands
+			i += op_size
+		}
+	}
+}
 
 //
 //

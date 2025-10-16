@@ -50,12 +50,29 @@ fibonacci :: fn(x int) int {
 }
 fibonacci(15)'
 
+const program_05 = '
+fun :: fn(x int) int {
+  if x <= 0 {
+    return 0
+  }
+  return fun(x - 1) + fun(x - 2)
+}
+fun(15)'
+
+const program_06 = 'fn fib(n int) int {
+  if n < 2 { return n }
+  return fib(n - 2) + fib(n - 1)
+}
+println(fib(35))'
+
 fn test_last_popped_values_of_small_programs() {
 	code_and_result := {
 		program_01: Value(610)
 		program_02: Value(610)
 		program_03: Value(610)
-		// TODO: this is a nightmare: program_04: Value(610)
+		program_04: Value(610)
+		program_05: Value(0)
+		// program_06: Value(0) // TODO: infinite recursion
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }
