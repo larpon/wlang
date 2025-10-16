@@ -363,6 +363,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				frame = v.frame_pop()
 				// eprintln('@frame index: ${v.frames_index}')
 				if frame.closure.fun.name == 'main' && v.config.leave_stack_on_last_return {
+					eprintln('leaving last stack frame')
 				} else {
 					v.stack_ip = frame.bp - 1
 				}
@@ -468,6 +469,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 			.add, .subtract, .multiply, .divide {
 				b := v.stack_pop()
 				a := v.stack_pop()
+
 				if (a.kind() == .number || a.kind() == .string)
 					&& (b.kind() == .number || b.kind() == .string) {
 					if a.kind() != b.kind() {
@@ -694,7 +696,7 @@ pub fn (v &VM) build_map(index_from int, index_to int) Map {
 }
 
 pub fn (v &VM) stack_dump() {
-	println('=== stack ===')
+	println('=== stack dump ===')
 	for i in 0 .. v.stack_ip {
 		value := v.stack[i]
 		print('[ ')
