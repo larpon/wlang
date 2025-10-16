@@ -90,6 +90,9 @@ pub fn (v Value) literal() string {
 	if v is Closure {
 		return '<closure ${v.fun.name}[${v.free.len}]/${v.fun.arity}>'
 	}
+	if v is Nil {
+		return '<NIL>'
+	}
 	return v.str().all_after('(').all_before(')')
 }
 
