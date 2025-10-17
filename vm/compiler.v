@@ -2,8 +2,6 @@ module vm
 
 import w
 import w.ast
-import w.util
-// import w.token
 
 const c_local_stack_max = $d('local_stack', 256)
 
@@ -302,7 +300,7 @@ pub fn (mut c Compiler) emit_op_short(op_code OpCode, b u16) int {
 	return code_index
 }
 
-pub fn (mut c Compiler) emit_constant(value Value, meta Meta) {
+pub fn (mut c Compiler) emit_constant(value Value) {
 	// return c.fun.chunk.write_constant(value, pos: c.parser.cur.pos())
 	// return c.fun.chunk.write_constant(value) //, pos: c.parser.cur.pos())
 
@@ -324,7 +322,7 @@ pub fn (mut c Compiler) emit_constant(value Value, meta Meta) {
 	// return index // c.constants.len - 1
 }
 
-pub fn (mut c Compiler) emit_closure(value Value, amount_free_vars int, meta Meta) {
+pub fn (mut c Compiler) emit_closure(value Value, amount_free_vars int) {
 	fn_index := c.fun.chunk.add_constant(value)
 	if fn_index > 255 {
 		eprintln('NOTE: Using .constant_u32 ...')

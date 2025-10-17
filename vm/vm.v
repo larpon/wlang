@@ -717,11 +717,7 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 	code := chunk.code[offset]
 	instruction := OpCode.from(code) or { panic('unknown OpCode ${code}: ${err}') }
 
-	line_info := if offset > 0 && chunk.meta[offset].pos.line == chunk.meta[offset - 1].pos.line {
-		'   |'
-	} else {
-		'${chunk.meta[offset].pos.line:4}'
-	}
+	line_info := '   |'
 
 	instruction_size := Chunk.instruction_size(instruction)
 	match instruction {
