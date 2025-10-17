@@ -423,7 +423,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				}
 			}
 			.code_end {
-				v.runtime_error('(${@FILE_LINE}) unexpected code_end instruction')
+				v.runtime_error('(${@FILE_LINE}) unexpected .${instruction} instruction, `.${instruction}` should always be patched at compile time')
 				return .runtime_error
 			}
 			.nil {
@@ -486,7 +486,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 						v.stack_push(a.divide(b))
 					}
 					else {
-						panic('This should never happen')
+						panic('encountering .${instruction} should never happen at this point')
 					}
 				}
 			}
