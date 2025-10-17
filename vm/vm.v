@@ -306,7 +306,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 	for frame.ip < frame.closure.fun.chunk.code.len {
 		// frame.ip++ // NOTE: this is done in frame.read_X functions
 		$if debug_execution ? && debug_stack ? {
-			print('        |>')
+			print('        |<')
 			for i in 0 .. v.stack_ip {
 				value := v.stack[i]
 				print('[ ')
@@ -543,14 +543,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 			.pop {
 				v.stack_pop()
 			}
-			// .define_global {
-			// 	name := frame.read_constant() as string
-			// 	v.globals[name] = v.stack_peek(0)
-			// 	// v.stack_pop() // TODO: Why ??? .. REMOVE THIS INSTRUCTION
-			// 	v.stack_pop()
-			// }
 			.get_global {
-				// ident := frame.read_constant() as string
 				index := int(frame.read_byte())
 				value := v.globals[index] or {
 					v.runtime_error('(${@FILE_LINE}) .${instruction} undefined global at index "${index}"')
@@ -559,8 +552,8 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				v.stack_push(value)
 			}
 			.set_global {
-				// ident := frame.read_constant() as string
 				index := int(frame.read_byte())
+				// TODO: checker step
 				// if already_defined := v.globals[ident] {
 				// 	v.runtime_error('(${@FILE_LINE}) ${instruction} redefinition of variable "${ident}" = "${already_defined.literal()}"')
 				// 	return .runtime_error
@@ -571,13 +564,10 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 			.get_local {
 				slot := frame.read_byte()
 				local := v.stack[frame.bp + int(slot)]
-				// eprintln('.get_local ${frame.bp} + ${slot} -> ${local.string()}')
 				v.stack_push(local)
 			}
 			.set_local {
 				slot := frame.read_byte()
-
-				// x := frame.closure.fun.arity
 				local := v.stack_pop()
 				$if debug_execution ? {
 					eprintln('> .${instruction} ${slot} <- ${local.string()}')
@@ -620,7 +610,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 			}
 		}
 		$if debug_execution ? && debug_stack ? {
-			print('        |<')
+			print('        |>')
 			for i in 0 .. v.stack_ip {
 				value := v.stack[i]
 				print('[ ')

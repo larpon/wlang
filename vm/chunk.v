@@ -22,7 +22,6 @@ pub enum OpCode as u8 {
 	multiply
 	divide
 	pop
-	// define_global
 	get_global
 	set_global
 	get_local
