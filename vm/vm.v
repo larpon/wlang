@@ -268,16 +268,12 @@ pub fn (mut v VM) runtime_error(msg string) {
 }
 
 pub fn (mut v VM) call(callee Closure, arg_count int) ! {
-	// call
 	if arg_count != callee.fun.arity {
 		return error('(${@FILE_LINE}) ${@FN} expected ${callee.fun.arity} arguments but got ${arg_count}')
 	}
-
 	$if debug_execution ? {
 		v.disassemble(Value(callee).string(), callee.fun.chunk)
 	}
-
-	// eprintln('VM.call ${callee.name}')
 	frame := v.new_frame(callee, v.stack_ip - arg_count)!
 	v.frame_push(frame)
 }
@@ -288,8 +284,6 @@ pub fn (mut v VM) call_value(callee Value, arg_count int) ! {
 
 		frame := v.current_frame()
 		v.stack_ip = frame.bp + callee.fun.num_locals
-
-		// eprintln('VM.run ${callee.name}')
 		v.run(callee) // TODO: no config and this is... uhm .. mind-fuckery...
 		return
 	}
@@ -380,6 +374,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 					return .runtime_error
 				}
 
+				// TODO: this couls be a fixed size array on the stack and just a length sat on Closure...
 				mut free_values := []Value{}
 				for i := 0; i < num_free; i++ {
 					si := v.stack_ip - num_free + i
@@ -468,15 +463,13 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 					&& (b.kind() == .number || b.kind() == .string) {
 					if a.kind() != b.kind() {
 						// TODO: move to checker step...
-						// v.stack_dump()
-						// TODO: include ${a.type_name()} and ${b.type_name()} in message for clarity
-						v.runtime_error('(${@FILE_LINE}) operands must both be of the same type got "${a.literal()} + ${b.literal()}"')
+						v.runtime_error('(${@FILE_LINE}) operands must both be of the same type got "${a.literal()} + ${b.literal()}" (${a.type_name()} + ${b.type_name()})')
 						return .runtime_error
 					}
 				} else {
 					// TODO: move to checker step...
 					// v.stack_dump()
-					v.runtime_error('(${@FILE_LINE}) operands must be either number or strings got "${a.literal()} + ${b.literal()}"')
+					v.runtime_error('(${@FILE_LINE}) operands must be either number or strings got "${a.literal()} + ${b.literal()}" (${a.type_name()} + ${b.type_name()})')
 					return .runtime_error
 				}
 				match instruction {
@@ -500,7 +493,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 			.not {
 				a := v.stack_pop()
 				if a.kind() != .bool {
-					v.runtime_error('(${@FILE_LINE}) expected bool operand, got "${a.literal()}"')
+					v.runtime_error('(${@FILE_LINE}) expected bool operand, got "${a.literal()}" (${a.type_name()})')
 					return .runtime_error
 				}
 				v.stack_push(a.not())
@@ -528,7 +521,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				a := v.stack_pop()
 				if a.kind() != .number || b.kind() != .number {
 					// TODO: figure out if we should allow different types?
-					v.runtime_error('(${@FILE_LINE}) operands must both be numbers, got "${a.kind()} > ${b.kind()}"')
+					v.runtime_error('(${@FILE_LINE}) operands must both be numbers, got "${a.type_name()} < ${b.type_name()}"')
 					return .runtime_error
 					// v.stack_push(Value(false))
 				} else {
@@ -540,7 +533,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				a := v.stack_pop()
 				if a.kind() != .number || b.kind() != .number {
 					// TODO: figure out if we should allow different types?
-					v.runtime_error('(${@FILE_LINE}) operands must both be numbers, got "${a.kind()} < ${b.kind()}"')
+					v.runtime_error('(${@FILE_LINE}) operands must both be numbers, got "${a.type_name()} > ${b.type_name()}"')
 					return .runtime_error
 					// v.stack_push(Value(false))
 				} else {
