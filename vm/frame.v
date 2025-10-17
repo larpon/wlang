@@ -1,14 +1,10 @@
 module vm
 
-import w.util
-
 pub struct Frame {
 pub mut:
-	closure   Closure
-	ip        int // instruction pointer within this function
-	bp        int // stack offset for local variables
-	slots     [$d('slots_max', 256)]Value
-	slots_len int
+	closure Closure
+	ip      int // instruction pointer within this function
+	bp      int // stack offset for local variables
 }
 
 fn (mut f Frame) read_byte() u8 {
@@ -27,11 +23,6 @@ fn (mut f Frame) read_short() u16 {
 	$if debug_frame ? {
 		eprintln('> ${@FN} ip: ${f.ip}')
 	}
-	// mut b16 := [util.c_u16_size]u8{}
-	// b16[0] = f.read_byte()
-	// b16[1] = f.read_byte()
-	//
-	// b := util.fixed_to_u16(b16)
 	f.ip += 2
 	m2 := f.closure.fun.chunk.code[f.ip - 2]
 	m1 := f.closure.fun.chunk.code[f.ip - 1]

@@ -7,7 +7,6 @@ import w.scanner
 import w.parser
 
 const c_frames_max = $d('frames_max', 64)
-const c_slots_max = $d('slots_max', 256) // "Per frame stack max"
 const c_stack_max = $d('stack_max', 1024)
 
 @[params]
@@ -771,10 +770,6 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			slot := chunk.code[offset + 1]
 
 			slot_string := 'index:${slot}'
-			// if frame != unsafe { nil } {
-			//      if frames...??
-			// 	slot_string = frame.slots[slot].string()
-			// }
 
 			// printf("%-16s %4d\n", name, slot);
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${slot} ${direction} ${slot_string}')
