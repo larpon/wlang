@@ -266,23 +266,8 @@ pub fn (v Value) lt(a Value) Value {
 		string {
 			panic('string < string not decided (str.len < str.len??)')
 		}
-		Struct {
-			panic('Struct < Struct not possible')
-		}
-		[]Value {
-			panic('[]Value < Array not possible')
-		}
-		Map {
-			panic('Map < Map not possible')
-		}
-		Fn {
-			panic('Fn < Fn not possible')
-		}
-		Closure {
-			panic('Closure < Closure not possible')
-		}
-		Nil {
-			panic('NIL < NIL not possible')
+		else {
+			panic('${v.type_name()} < ${v.type_name()} not possible')
 		}
 	}
 	return false
@@ -318,23 +303,8 @@ pub fn (v Value) gt(a Value) Value {
 		string {
 			panic('string > string not decided (str.len > str.len??)')
 		}
-		Struct {
-			panic('Struct > Struct not possible')
-		}
-		[]Value {
-			panic('[]Value > Array not possible')
-		}
-		Map {
-			panic('Map > Map not possible')
-		}
-		Fn {
-			panic('Fn > Fn not possible')
-		}
-		Closure {
-			panic('Closure > Closure not possible')
-		}
-		Nil {
-			panic('NIL > NIL not possible')
+		else {
+			panic('${v.type_name()} > ${v.type_name()} not possible')
 		}
 	}
 	return false
