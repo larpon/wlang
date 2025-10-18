@@ -236,177 +236,177 @@ pub fn (v Value) eq(a Value) Value {
 	return false
 }
 
-pub fn (v Value) lt(a Value) Value {
-	match a {
+pub fn (l Value) lt(r Value) Value {
+	match r {
 		f64, int {}
 		else {
-			panic('(${@FILE_LINE}) Value.lt(a) can not do "${v.literal()}" < "${a.literal()}"')
+			panic('(${@FILE_LINE}) Value.lt(r) can not do "${l.literal()}" < "${r.literal()}"')
 		}
 	}
-	match v {
+	match l {
 		bool {
-			panic('(${@FILE_LINE}) Value.lt can not do "bool" < "${a.literal()}"')
+			panic('(${@FILE_LINE}) Value.lt can not do "bool" < "${r.literal()}"')
 		}
 		int {
-			if a is int {
-				return v < a
+			if r is int {
+				return l < r
 			}
-			if a is f64 {
-				return v < a
+			if r is f64 {
+				return l < r
 			}
 		}
 		f64 {
-			if a is f64 {
-				return v < a
+			if r is f64 {
+				return l < r
 			}
-			if a is int {
-				return v < a
+			if r is int {
+				return l < r
 			}
 		}
 		string {
 			panic('string < string not decided (str.len < str.len??)')
 		}
 		else {
-			panic('${v.type_name()} < ${v.type_name()} not possible')
+			panic('${l.type_name()} < ${l.type_name()} not possible')
 		}
 	}
 	return false
 }
 
-pub fn (v Value) gt(a Value) Value {
-	match a {
+pub fn (l Value) gt(r Value) Value {
+	match r {
 		f64, int {}
 		else {
-			panic('(${@FILE_LINE}) Value.lt(a) can not do "${v.literal()}" > "${a.literal()}"')
+			panic('(${@FILE_LINE}) Value.lt(r) can not do "${l.literal()}" > "${r.literal()}"')
 		}
 	}
-	match v {
+	match l {
 		bool {
-			panic('(${@FILE_LINE}) Value.lt can not do "bool" > "${a.literal()}"')
+			panic('(${@FILE_LINE}) Value.lt can not do "bool" > "${r.literal()}"')
 		}
 		int {
-			if a is int {
-				return v > a
+			if r is int {
+				return l > r
 			}
-			if a is f64 {
-				return v > a
+			if r is f64 {
+				return l > r
 			}
 		}
 		f64 {
-			if a is f64 {
-				return v > a
+			if r is f64 {
+				return l > r
 			}
-			if a is int {
-				return v > a
+			if r is int {
+				return l > r
 			}
 		}
 		string {
 			panic('string > string not decided (str.len > str.len??)')
 		}
 		else {
-			panic('${v.type_name()} > ${v.type_name()} not possible')
+			panic('${l.type_name()} > ${l.type_name()} not possible')
 		}
 	}
 	return false
 }
 
-pub fn (v Value) add(a Value) Value {
-	if v !is string {
-		match a {
+pub fn (l Value) add(r Value) Value {
+	if l !is string {
+		match r {
 			f64, int, string {}
 			else {
-				panic('(${@FILE_LINE}) Value.add can not add (${v.type_name()} + ${a.type_name()}) "${v.literal()}" + "${a.literal()}"')
+				panic('(${@FILE_LINE}) Value.add can not add (${l.type_name()} + ${r.type_name()}) "${l.literal()}" + "${r.literal()}"')
 			}
 		}
 	}
-	return match v {
+	return match l {
 		int {
-			int(v) + int(a as int)
+			int(l) + int(r as int)
 		}
 		f64 {
-			f64(v) + f64(a as f64)
+			f64(l) + f64(r as f64)
 		}
 		string {
-			match a {
+			match r {
 				string {
-					'${v}${a}'
+					'${l}${r}'
 				}
 				int {
-					'${v}${a}'
+					'${l}${r}'
 				}
 				f64 {
-					'${v}${a}'
+					'${l}${r}'
 				}
 				bool {
-					'${v}${a}'
+					'${l}${r}'
 				}
 				else {
-					panic('(${@FILE_LINE}) string + ${a.type_name()} "${v}" + ${a.literal()} not implemented yet')
+					panic('(${@FILE_LINE}) string + ${r.type_name()} "${l}" + ${r.literal()} not implemented yet')
 				}
 			}
 		}
 		else {
-			panic('(${@FILE_LINE}) Value.add can not add (${v.type_name()} + ${a.type_name()}) "${v.literal()}" + "${a.literal()}"')
+			panic('(${@FILE_LINE}) Value.add can not add (${l.type_name()} + ${r.type_name()}) "${l.literal()}" + "${r.literal()}"')
 		}
 	}
 }
 
-pub fn (v Value) subtract(a Value) Value {
-	match a {
+pub fn (l Value) subtract(r Value) Value {
+	match r {
 		f64, int {}
 		else {
-			panic('(${@FILE_LINE}) Value.subtract(a) can not subtract (${v.type_name()} - ${a.type_name()}) "${v.literal()}" - "${a.literal()}"')
+			panic('(${@FILE_LINE}) Value.subtract(r) can not subtract (${l.type_name()} - ${r.type_name()}) "${l.literal()}" - "${r.literal()}"')
 		}
 	}
-	return match v {
+	return match l {
 		int {
-			int(v) - int(a as int)
+			int(l) - int(r as int)
 		}
 		f64 {
-			f64(v) - f64(a as f64)
+			f64(l) - f64(r as f64)
 		}
 		else {
-			panic('(${@FILE_LINE}) Value.subtract can not subtract (${v.type_name()} - ${a.type_name()}) "${v.literal()}" - "${a.literal()}"')
+			panic('(${@FILE_LINE}) Value.subtract can not subtract (${l.type_name()} - ${r.type_name()}) "${l.literal()}" - "${r.literal()}"')
 		}
 	}
 }
 
-pub fn (v Value) multiply(a Value) Value {
-	match a {
+pub fn (l Value) multiply(r Value) Value {
+	match r {
 		f64, int {}
 		else {
-			panic('(${@FILE_LINE}) Value.multiply(a) can not multiply (${v.type_name()} * ${a.type_name()}) "${v.literal()}" * "${a.literal()}"')
+			panic('(${@FILE_LINE}) Value.multiply(r) can not multiply (${l.type_name()} * ${r.type_name()}) "${l.literal()}" * "${r.literal()}"')
 		}
 	}
-	return match v {
+	return match l {
 		int {
-			int(v) * int(a as int)
+			int(l) * int(r as int)
 		}
 		f64 {
-			f64(v) * f64(a as f64)
+			f64(l) * f64(r as f64)
 		}
 		else {
-			panic('(${@FILE_LINE}) Value.multiply can not multiply (${v.type_name()} * ${a.type_name()}) "${v.literal()}" * "${a.literal()}"')
+			panic('(${@FILE_LINE}) Value.multiply can not multiply (${l.type_name()} * ${r.type_name()}) "${l.literal()}" * "${r.literal()}"')
 		}
 	}
 }
 
-pub fn (v Value) divide(a Value) Value {
-	match a {
+pub fn (l Value) divide(r Value) Value {
+	match r {
 		f64, int {}
 		else {
-			panic('(${@FILE_LINE}) Value.divide(a) can not divide (${v.type_name()} / ${a.type_name()}) "${v.literal()}" / "${a.literal()}"')
+			panic('(${@FILE_LINE}) Value.divide(r) can not divide (${l.type_name()} / ${r.type_name()}) "${l.literal()}" / "${r.literal()}"')
 		}
 	}
-	return match v {
+	return match l {
 		int {
-			int(v) / int(a as int)
+			int(l) / int(r as int)
 		}
 		f64 {
-			f64(v) / f64(a as f64)
+			f64(l) / f64(r as f64)
 		}
 		else {
-			panic('(${@FILE_LINE}) Value.divide can not divide (${v.type_name()} / ${a.type_name()}) "${v.literal()}" / "${a.literal()}"')
+			panic('(${@FILE_LINE}) Value.divide can not divide (${l.type_name()} / ${r.type_name()}) "${l.literal()}" / "${r.literal()}"')
 		}
 	}
 }
