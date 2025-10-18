@@ -459,7 +459,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				b := v.stack_pop()
 				a := v.stack_pop()
 
-				if a.kind() == .string && instruction == .add {
+				if instruction == .add && a.kind() == .string {
 					v.stack_push(a.add(b))
 				} else {
 					if (a.kind() == .number || a.kind() == .string)
