@@ -341,10 +341,12 @@ pub fn (v Value) gt(a Value) Value {
 }
 
 pub fn (v Value) add(a Value) Value {
-	match a {
-		f64, int, string {}
-		else {
-			panic('(${@FILE_LINE}) Value.add can not add (${v.type_name()} + ${a.type_name()}) "${v.literal()}" + "${a.literal()}"')
+	if v !is string {
+		match a {
+			f64, int, string {}
+			else {
+				panic('(${@FILE_LINE}) Value.add can not add (${v.type_name()} + ${a.type_name()}) "${v.literal()}" + "${a.literal()}"')
+			}
 		}
 	}
 	return match v {
