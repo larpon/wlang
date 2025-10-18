@@ -355,10 +355,22 @@ pub fn (v Value) add(a Value) Value {
 			f64(v) + f64(a as f64)
 		}
 		string {
-			if a is string {
-				'${v}${a}'
-			} else {
-				panic('(${@FILE_LINE}) Value.add can not add (string + ${a.type_name()}) "${v}" + ${a.literal()} ')
+			match a {
+				string {
+					'${v}${a}'
+				}
+				int {
+					'${v}${a}'
+				}
+				f64 {
+					'${v}${a}'
+				}
+				bool {
+					'${v}${a}'
+				}
+				else {
+					panic('(${@FILE_LINE}) string + ${a.type_name()} "${v}" + ${a.literal()} not implemented yet')
+				}
 			}
 		}
 		else {

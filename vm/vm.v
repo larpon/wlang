@@ -351,7 +351,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				frame = v.frame_pop()
 				// eprintln('@frame index: ${v.frames_index}')
 				if frame.closure.fun.name == 'main' && v.config.leave_stack_on_last_return {
-					eprintln('leaving last stack frame')
+					eprintln('NOTE: leaving last stack frame')
 				} else {
 					v.stack_ip = frame.bp - 1
 				}
@@ -459,34 +459,38 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				b := v.stack_pop()
 				a := v.stack_pop()
 
-				if (a.kind() == .number || a.kind() == .string)
-					&& (b.kind() == .number || b.kind() == .string) {
-					if a.kind() != b.kind() {
+				if a.kind() == .string && instruction == .add {
+					v.stack_push(a.add(b))
+				} else {
+					if (a.kind() == .number || a.kind() == .string)
+						&& (b.kind() == .number || b.kind() == .string) {
+						if a.kind() != b.kind() {
+							// TODO: move to checker step...
+							v.runtime_error('(${@FILE_LINE}) operands must both be of the same type got "${a.literal()} + ${b.literal()}" (${a.type_name()} + ${b.type_name()})')
+							return .runtime_error
+						}
+					} else {
 						// TODO: move to checker step...
-						v.runtime_error('(${@FILE_LINE}) operands must both be of the same type got "${a.literal()} + ${b.literal()}" (${a.type_name()} + ${b.type_name()})')
+						// v.stack_dump()
+						v.runtime_error('(${@FILE_LINE}) operands must be either number or strings got "${a.literal()} + ${b.literal()}" (${a.type_name()} + ${b.type_name()})')
 						return .runtime_error
 					}
-				} else {
-					// TODO: move to checker step...
-					// v.stack_dump()
-					v.runtime_error('(${@FILE_LINE}) operands must be either number or strings got "${a.literal()} + ${b.literal()}" (${a.type_name()} + ${b.type_name()})')
-					return .runtime_error
-				}
-				match instruction {
-					.add {
-						v.stack_push(a.add(b))
-					}
-					.subtract {
-						v.stack_push(a.subtract(b))
-					}
-					.multiply {
-						v.stack_push(a.multiply(b))
-					}
-					.divide {
-						v.stack_push(a.divide(b))
-					}
-					else {
-						panic('encountering .${instruction} should never happen at this point')
+					match instruction {
+						.add {
+							v.stack_push(a.add(b))
+						}
+						.subtract {
+							v.stack_push(a.subtract(b))
+						}
+						.multiply {
+							v.stack_push(a.multiply(b))
+						}
+						.divide {
+							v.stack_push(a.divide(b))
+						}
+						else {
+							panic('encountering .${instruction} should never happen at this point')
+						}
 					}
 				}
 			}
