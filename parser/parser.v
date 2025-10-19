@@ -5,6 +5,10 @@ import w.ast
 import w.util
 import w.token
 
+$if time_parser ? {
+	import time
+}
+
 pub const c_default_ignored_tokens = [token.Kind.whitespace, .nl, .comment]
 
 pub fn make(config Config) Parser {
@@ -167,6 +171,10 @@ pub fn (mut p Parser) match(kind token.Kind) bool {
 }
 
 pub fn (mut p Parser) parse() !ast.Stmt {
+	$if time_parser ? {
+		mut sw := time.new_stopwatch()
+		defer { eprintln('> parsed in ${sw.elapsed().debug()}') }
+	}
 	mut root := ast.BlockStmt{}
 	p.next() // first forward
 	for !p.done() {

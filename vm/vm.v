@@ -6,6 +6,10 @@ import w.util
 import w.scanner
 import w.parser
 
+$if time_vm ? || time_run_closure ? {
+	import time
+}
+
 const c_frames_max = $d('frames_max', 64)
 const c_stack_max = $d('stack_max', 1024)
 
@@ -181,6 +185,10 @@ fn (mut v VM) error(msg string, location w.Location) {
 }
 
 pub fn (mut v VM) interpret(config Config) !Result {
+	$if time_vm ? {
+		mut sw := time.new_stopwatch()
+		defer { eprintln('> vm interpret in ${sw.elapsed().debug()}') }
+	}
 	v.init()
 	closure := v.compile(config)!
 	v.stack_push(closure)
@@ -222,7 +230,6 @@ pub fn (mut v VM) compile(config Config) !Closure {
 		return error(errors.trim('\n'))
 	}
 
-	// initCompiler
 	mut c := make_compiler(config)
 	// mut c := new_compiler(config)
 	c.init(.script)
@@ -293,6 +300,10 @@ pub fn (mut v VM) call_value(callee Value, arg_count int) ! {
 
 // TODO: `closure` is mostly unused - find a nicer setup for the API: vm.compile fn -> vm.run fn (without all the push fn to stack before run and the call/call_value BS)
 pub fn (mut v VM) run(closure Closure, config Config) Result {
+	$if time_run_closure ? {
+		mut sw := time.new_stopwatch()
+		defer { eprintln('> ran closure "${closure.fun.name}" in ${sw.elapsed().debug()}') }
+	}
 	// eprintln('${@FN} > called for ${closure.fun.name}')
 	// defer {
 	// 	eprintln('${@FN} < out for ${closure.fun.name}')

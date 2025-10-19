@@ -3,6 +3,10 @@ module vm
 import w
 import w.ast
 
+$if time_compile_ast ? {
+	import time
+}
+
 const c_local_stack_max = $d('local_stack', 256)
 
 // pub const min_i8 = i8(-128)
@@ -71,6 +75,10 @@ pub fn (mut c Compiler) init(fn_type FnType) {
 
 // compile compiles the AST `node` into it's VM chunk representation. Call `c.chunk/0` to get the compiled `Chunk`.
 pub fn (mut c Compiler) compile(node ast.Node) ! {
+	$if time_compile_ast ? {
+		mut sw := time.new_stopwatch()
+		defer { eprintln('> complied AST in ${sw.elapsed().debug()}') }
+	}
 	$if trace_compiler ? {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${node.type_name()}"')
 		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${node.type_name()}"') }

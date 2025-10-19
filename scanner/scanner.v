@@ -4,6 +4,10 @@ import w
 import w.util
 import w.token
 
+$if time_scanner ? {
+	import time
+}
+
 pub fn make(config Config) Scanner {
 	return Scanner{
 		config: config
@@ -91,6 +95,10 @@ pub fn (s &Scanner) done() bool {
 }
 
 pub fn (mut s Scanner) scan_all() []token.Token {
+	$if time_scanner ? {
+		mut sw := time.new_stopwatch()
+		defer { eprintln('> scanned in ${sw.elapsed().debug()}') }
+	}
 	mut tokens := []token.Token{}
 	for !s.done() {
 		tokens << s.scan()
