@@ -3,7 +3,7 @@ import vxt
 
 const c_cmd_root_path = os.join_path(os.real_path(@VMODROOT), 'cmd')
 
-fn test_commands_in_cmd_dir_builds_and_runs() {
+fn test_commands_in_cmd_dir_build_and_run() {
 	v_cmds := os.walk_ext(c_cmd_root_path, '.v')
 
 	v_exe := vxt.vexe()
