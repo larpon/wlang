@@ -2,6 +2,7 @@ module vm
 
 import os
 import w
+import w.ast
 import w.util
 import w.scanner
 import w.parser
@@ -66,11 +67,13 @@ pub fn (mut v VM) init() {
 
 pub fn (mut v VM) reset() {
 	v.stack_ip = 0
-	for mut frame in v.frames {
+	for frame in v.frames {
 		if frame != unsafe { nil } {
 			unsafe { free(frame) }
 		} else {
-			frame = unsafe { nil }
+			unsafe {
+				frame = nil
+			}
 		}
 	}
 	v.frames_index = 0
@@ -193,6 +196,7 @@ pub fn (mut v VM) interpret(config Config) !Result {
 	closure := v.compile(config)!
 	v.stack_push(closure)
 	v.call(closure, 0)!
+	// dump(closure)
 	return v.run(closure, config)
 }
 
@@ -220,7 +224,7 @@ pub fn (mut v VM) compile(config Config) !Closure {
 	)
 	p.init()
 	// eprintln('parsing "${file}"...')
-	stmt := p.parse()!
+	mut program := p.parse()!
 	if p.errors.len > 0 {
 		mut errors := ''
 		for e in p.errors {
@@ -230,11 +234,12 @@ pub fn (mut v VM) compile(config Config) !Closure {
 		return error(errors.trim('\n'))
 	}
 
+	program.todo_fix_stuff()
+
 	mut c := make_compiler(config)
 	// mut c := new_compiler(config)
 	c.init(.script)
-
-	c.compile(stmt)!
+	c.compile(program)!
 	num_locals := c.symbols.len
 	chunk := c.chunk()
 
@@ -252,7 +257,7 @@ pub fn (mut v VM) compile(config Config) !Closure {
 		fun: Fn{
 			arity:      0
 			chunk:      chunk
-			name:       'main'
+			name:       '<program>'
 			num_locals: num_locals
 		}
 	}
@@ -361,7 +366,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				// eprintln('${frame.closure.fun.name} returned')
 				frame = v.frame_pop()
 				// eprintln('@frame index: ${v.frames_index}')
-				if frame.closure.fun.name == 'main' && v.config.leave_stack_on_last_return {
+				if frame.closure.fun.name == '<program>' && v.config.leave_stack_on_last_return {
 					eprintln('NOTE: leaving last stack frame')
 				} else {
 					v.stack_ip = frame.bp - 1

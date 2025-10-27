@@ -75,7 +75,7 @@ fn run(source string, config RunConfig) ! {
 		mode:   .fmt
 	)
 	p.init()
-	stmt := p.parse()!
+	program := p.parse()!
 	if p.errors.len > 0 {
 		mut errors := ''
 		for e in p.errors {
@@ -85,6 +85,6 @@ fn run(source string, config RunConfig) ! {
 	}
 
 	mut fmt := ast.Fmt{}
-	code := fmt.format(stmt)
+	code := fmt.format(program)
 	println(code)
 }

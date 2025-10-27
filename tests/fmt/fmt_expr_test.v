@@ -24,7 +24,7 @@ fn expect_formatted_string(tests map[string]string) ! {
 			file:   file_path
 		)
 		p.init()
-		stmt := p.parse()!
+		program := p.parse()!
 		if p.errors.len > 0 {
 			mut errors := ''
 			for e in p.errors {
@@ -32,7 +32,7 @@ fn expect_formatted_string(tests map[string]string) ! {
 			}
 			return error(errors.trim('\n'))
 		}
-		assert ast.Fmt.format(stmt) == v, 'for `${code}`'
+		assert ast.Fmt.format(program) == v, 'for `${code}`'
 	}
 }
 

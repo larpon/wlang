@@ -15,13 +15,17 @@ mut:
 	indent_str string = ' '.repeat(2)
 }
 
-pub fn Fmt.format(stmt Stmt) string {
+pub fn Fmt.format(program Program) string {
 	mut f := Fmt{}
-	return f.walk(stmt).trim_right('\n')
+	return f.format(program)
 }
 
-pub fn (mut f Fmt) format(stmt Stmt) string {
-	return f.walk(stmt).trim_right('\n')
+pub fn (mut f Fmt) format(program Program) string {
+	mut s := ''
+	for stmt in program.body {
+		s += f.walk(stmt)
+	}
+	return s.trim_right('\n')
 }
 
 pub fn (mut f Fmt) indents() string {

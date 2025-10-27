@@ -77,13 +77,15 @@ pub fn (mut c Compiler) init(fn_type FnType) {
 pub fn (mut c Compiler) compile(node ast.Node) ! {
 	$if time_compile_ast ? {
 		mut sw := time.new_stopwatch()
-		defer { eprintln('> complied AST in ${sw.elapsed().debug()}') }
+		defer { eprintln('> complied ${node.type_name()} AST in ${sw.elapsed().debug()}') }
 	}
 	$if trace_compiler ? {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${node.type_name()}"')
 		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${node.type_name()}"') }
 	}
+
 	c.fun.chunk.init()
+
 	// Compile complete AST node to *this* compiler's function chunk
 	match node {
 		ast.Stmt {
@@ -91,6 +93,11 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 		}
 		ast.Expr {
 			c.expr(node)
+		}
+		ast.Program {
+			for stmt in node.body {
+				c.stmt(stmt)
+			}
 		}
 	}
 

@@ -93,16 +93,13 @@ fn run(source string, config RunConfig) ! {
 		file:   file_path
 	)
 	p.init()
-	stmt := p.parse()!
+	program := p.parse()!
 	if p.errors.len > 0 {
 		mut errors := ''
 		for e in p.errors {
 			errors += e.msg() + '\n'
 		}
 		return error(errors.trim('\n'))
-	}
-	if config.dump {
-		dump(stmt)
 	}
 	panic('disabled old interpreter')
 	// mut ip := interpreter.make(

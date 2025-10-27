@@ -170,20 +170,20 @@ pub fn (mut p Parser) match(kind token.Kind) bool {
 	return false
 }
 
-pub fn (mut p Parser) parse() !ast.Stmt {
+pub fn (mut p Parser) parse() !ast.Program {
 	$if time_parser ? {
 		mut sw := time.new_stopwatch()
-		defer { eprintln('> parsed in ${sw.elapsed().debug()}') }
+		defer { eprintln('> parsed program in ${sw.elapsed().debug()}') }
 	}
-	mut root := ast.BlockStmt{}
+	mut program := ast.Program{}
 	p.next() // first forward
 	for !p.done() {
-		root.body << p.stmt()
+		program.body << p.stmt()
 	}
 	$if dump_ast ? {
-		dump(root)
+		dump(program)
 	}
-	return root
+	return program
 }
 
 @[params]

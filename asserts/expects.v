@@ -78,7 +78,7 @@ pub fn expect_scope_string(tests map[string]string) ! {
 			file:   file_path
 		)
 		p.init()
-		stmt := p.parse()!
+		program := p.parse()!
 		if p.errors.len > 0 {
 			mut errors := ''
 			for e in p.errors {
@@ -86,7 +86,7 @@ pub fn expect_scope_string(tests map[string]string) ! {
 			}
 			return error(errors.trim('\n'))
 		}
-		assert stmt.scope_string() == v, 'for `${code}`'
+		assert program.scope_string() == v, 'for `${code}`'
 	}
 }
 
