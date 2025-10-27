@@ -1,4 +1,3 @@
-// Port of the V example `examples/hanoi.v`
 // hanoi tower
 num :: 7
 
