@@ -2,7 +2,6 @@ module vm
 
 import os
 import w
-import w.ast
 import w.util
 import w.scanner
 import w.parser
