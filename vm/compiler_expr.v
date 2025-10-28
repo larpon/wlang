@@ -20,9 +20,22 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			c.expr(expr.expr)
 		}
 		ast.InfixExpr {
-			c.expr(expr.left)
-			c.expr(expr.right)
-			c.operator(expr.operator)
+			if expr.operator.kind in [.and, .or] {
+				// Logical expressions &&, ||
+				c.expr(expr.left)
+				after_left_jump_pos := if expr.operator.kind == .and {
+					c.emit_jump(.jump_if_false)
+				} else {
+					c.emit_jump(.jump_if_true)
+				}
+				c.emit_op(.pop)
+				c.expr(expr.right)
+				c.patch_jump(after_left_jump_pos, c.code_end())
+			} else {
+				c.expr(expr.left)
+				c.expr(expr.right)
+				c.operator(expr.operator)
+			}
 		}
 		ast.IntegerLitExpr {
 			value := expr.value.int()
