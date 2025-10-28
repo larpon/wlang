@@ -723,11 +723,16 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 	instruction_size := Chunk.instruction_size(instruction)
 	match instruction {
 		.loop {
-			sign := -1
-			mut jump := u16(u16(chunk.code[offset + 1]) << 8)
-			jump |= chunk.code[offset + 2]
-			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} ${offset} -> ${
-				offset + 3 + sign * jump}')
+			m1 := chunk.code[offset + 1]
+			m2 := chunk.code[offset + 2]
+			address := u16((u16(m1) << 8) | m2)
+
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} ${offset:04} -> ${address:04}')
+			// sign := -1
+			// mut jump := u16(u16(chunk.code[offset + 1]) << 8)
+			// jump |= chunk.code[offset + 2]
+			// eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} ${offset} -> ${
+			// 	offset + 3 + sign * jump}')
 			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
 			// return offset + 1 + 2
 		}
@@ -751,12 +756,10 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 		// 	// return offset + 1 + 2
 		// }
 		.jump, .jump_if_false {
-			// sign := 1
-			mut b16 := [util.c_u16_size]u8{}
-			b16[0] = chunk.code[offset + 1]
-			b16[1] = chunk.code[offset + 2]
+			m1 := chunk.code[offset + 1]
+			m2 := chunk.code[offset + 2]
+			address := u16((u16(m1) << 8) | m2)
 
-			address := util.fixed_to_u16(b16)
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} ${offset:04} -> ${address:04}')
 			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
 			// return offset + 1 + 2
