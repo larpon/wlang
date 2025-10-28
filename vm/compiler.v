@@ -104,7 +104,7 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 	if !c.is_last_op(.return_value) && !c.is_last_op(.return) {
 		c.emit_op(.return) // NOTE: functions *always* have a return as their last instruction
 	}
-	c.patch_code_ends(0)
+	c.patch_ends(.code_end, 0)
 }
 
 pub fn (c &Compiler) chunk() Chunk {
@@ -455,7 +455,8 @@ pub fn (c &Compiler) code_end() int {
 	return c.fun.chunk.code.len
 }
 
-pub fn (mut c Compiler) patch_code_ends(from int) {
+pub fn (mut c Compiler) patch_ends(op_end OpCode, from int) {
+	assert op_end == OpCode.code_end //, .loop_end]
 	// Find any placeholder instructions (which will be .code_end in the bytecode) and replace them with real jumps to *current* position.
 	mut i := from
 	code_end := c.code_end()
@@ -463,7 +464,7 @@ pub fn (mut c Compiler) patch_code_ends(from int) {
 		op_code := unsafe { OpCode(c.fun.chunk.code[i]) }
 		// dump(op_code)
 		op_size := Chunk.instruction_size(op_code)
-		if op_code == .code_end {
+		if op_code == op_end {
 			c.fun.chunk.code[i] = u8(OpCode.jump)
 			c.patch_jump(i, code_end)
 		} else {
@@ -484,7 +485,6 @@ pub fn (mut c Compiler) patch_code_ends(from int) {
 // 	c.emit_byte(u8((offset >> 8) & 0xff))
 // 	c.emit_byte(u8(offset & 0xff))
 // }
-//
 
 pub fn new_compiler(config Config) &Compiler {
 	c := &Compiler{
