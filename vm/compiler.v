@@ -385,13 +385,9 @@ pub fn (mut c Compiler) remove_last_op() {
 	}
 }
 
-//
-// CODE INDEX BASED JUMP (WORKING/NOT WELL TESTED)
-//
-
 pub fn (mut c Compiler) emit_jump(op_code OpCode) int {
-	assert op_code in [OpCode.jump_direct, .jump_direct_if_false, .code_end]
-	//.jump_relative, .jump_direct_if_false, .jump_relative_if_false, .code_end]
+	assert op_code in [OpCode.jump, .jump_if_false, .code_end]
+	//.jump_relative, .jump_if_false, .jump_relative_if_false, .code_end]
 	ci := c.emit_op_short(op_code, 65535) // 16bit bytes for jumping over <= 65535 bytes of code
 	// eprintln('emitting jump .${op_code} at index ${ci}')
 	// if op_code in [.jump_relative, .jump_relative_if_false] {
@@ -400,14 +396,14 @@ pub fn (mut c Compiler) emit_jump(op_code OpCode) int {
 	return ci // code index where op_code was inserted
 }
 
-pub fn (mut c Compiler) patch_direct_jump(jump_code_index int, jump_address int) {
+pub fn (mut c Compiler) patch_jump(jump_code_index int, jump_address int) {
 	if jump_address > max_u16 {
 		c.error('can not jump over ${jump_address} bytes of code. Max is ${max_u16}')
 	}
 
 	// eprintln('patching jump at index ${jump_code_index}/${c.fun.chunk.code.len}...')
 	op_code := unsafe { OpCode(c.fun.chunk.code[jump_code_index]) }
-	assert op_code in [OpCode.jump_direct, .jump_direct_if_false], c.config.source
+	assert op_code in [OpCode.jump, .jump_if_false], c.config.source
 	// eprintln('patching jump .${op_code} at index ${jump_code_index}')
 
 	jump := u16(jump_address)
@@ -461,7 +457,6 @@ pub fn (c &Compiler) code_end() int {
 
 pub fn (mut c Compiler) patch_code_ends(from int) {
 	// Find any placeholder instructions (which will be .code_end in the bytecode) and replace them with real jumps to *current* position.
-	// dump(c.get_last_op())
 	mut i := from
 	code_end := c.code_end()
 	for i < code_end {
@@ -469,8 +464,8 @@ pub fn (mut c Compiler) patch_code_ends(from int) {
 		// dump(op_code)
 		op_size := Chunk.instruction_size(op_code)
 		if op_code == .code_end {
-			c.fun.chunk.code[i] = u8(OpCode.jump_direct)
-			c.patch_direct_jump(i, code_end)
+			c.fun.chunk.code[i] = u8(OpCode.jump)
+			c.patch_jump(i, code_end)
 		} else {
 			// Next instruction and it's operands
 			i += op_size
@@ -478,8 +473,6 @@ pub fn (mut c Compiler) patch_code_ends(from int) {
 	}
 }
 
-//
-//
 // pub fn (mut c Compiler) emit_loop(loop_start int) {
 // 	c.emit_op(.loop)
 //

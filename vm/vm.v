@@ -403,12 +403,12 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				}
 				v.stack_push(closure_fn)
 			}
-			.jump_direct {
+			.jump {
 				address := frame.read_short()
 				// dump('direct: ${address}')
 				frame.ip = address
 			}
-			.jump_direct_if_false {
+			.jump_if_false {
 				index := frame.read_short()
 				// dump('direct if !: ${index}')
 				a := v.stack_peek(0)
@@ -421,22 +421,22 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 					frame.ip = index
 				}
 			}
-			.jump_relative {
-				offset := frame.read_short()
-				frame.ip += offset
-			}
-			.jump_relative_if_false {
-				offset := frame.read_short()
-				a := v.stack_peek(0)
-				if a.kind() != .bool {
-					v.runtime_error('(${@FILE_LINE}) expected bool operand, got ${a.type_name()} "${a.literal()}"')
-					return .runtime_error
-				}
-				b := a as bool
-				if !b {
-					frame.ip += offset
-				}
-			}
+			// .jump_relative {
+			// 	offset := frame.read_short()
+			// 	frame.ip += offset
+			// }
+			// .jump_relative_if_false {
+			// 	offset := frame.read_short()
+			// 	a := v.stack_peek(0)
+			// 	if a.kind() != .bool {
+			// 		v.runtime_error('(${@FILE_LINE}) expected bool operand, got ${a.type_name()} "${a.literal()}"')
+			// 		return .runtime_error
+			// 	}
+			// 	b := a as bool
+			// 	if !b {
+			// 		frame.ip += offset
+			// 	}
+			// }
 			.code_end {
 				v.runtime_error('(${@FILE_LINE}) unexpected .${instruction} instruction, `.${instruction}` should always be patched at compile time')
 				return .runtime_error
@@ -741,16 +741,16 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}" [${free_variable_index}]')
 			// return offset + 1 + 2
 		}
-		.jump_relative, .jump_relative_if_false {
-			sign := 1
-			mut jump := u16(u16(chunk.code[offset + 1]) << 8)
-			jump |= chunk.code[offset + 2]
-			address := offset + 3 + sign * jump
-			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} ${offset} -> ${address:04}')
-			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
-			// return offset + 1 + 2
-		}
-		.jump_direct, .jump_direct_if_false {
+		// .jump_relative, .jump_relative_if_false {
+		// 	sign := 1
+		// 	mut jump := u16(u16(chunk.code[offset + 1]) << 8)
+		// 	jump |= chunk.code[offset + 2]
+		// 	address := offset + 3 + sign * jump
+		// 	eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} ${offset} -> ${address:04}')
+		// 	// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
+		// 	// return offset + 1 + 2
+		// }
+		.jump, .jump_if_false {
 			// sign := 1
 			mut b16 := [util.c_u16_size]u8{}
 			b16[0] = chunk.code[offset + 1]

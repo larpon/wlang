@@ -41,7 +41,7 @@ pub fn (mut c Compiler) stmt(stmt ast.Stmt) {
 pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 	c.expr(stmt.cond)
 
-	if_false_jump_pos := c.emit_jump(.jump_direct_if_false) // when `if` expr is `false` jump to this position
+	if_false_jump_pos := c.emit_jump(.jump_if_false) // when `if` expr is `false` jump to this position
 
 	c.stmt(stmt.body) // "Consequence" -> if { <consequence> }
 
@@ -59,18 +59,18 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 	if if_returns {
 		c.emit_jump(.code_end)
 	} else {
-		c.exits << c.emit_jump(.jump_direct) // when `if` is done executing it's body go to this position
+		c.exits << c.emit_jump(.jump) // when `if` is done executing it's body go to this position
 	}
 	mut elseif_false_jump_pos := -1
 	if has_elseif {
-		c.patch_direct_jump(if_false_jump_pos, c.code_end()) // if top `if` expr is `false` it should go here.
+		c.patch_jump(if_false_jump_pos, c.code_end()) // if top `if` expr is `false` it should go here.
 		for stmt_elif in stmt.elseif {
 			if elseif_false_jump_pos > -1 {
-				c.patch_direct_jump(elseif_false_jump_pos, c.code_end()) // if top `if`` expr is `false` it should go here.
+				c.patch_jump(elseif_false_jump_pos, c.code_end()) // if top `if`` expr is `false` it should go here.
 			}
 			c.expr(stmt_elif.cond)
 
-			elseif_false_jump_pos = c.emit_jump(.jump_direct_if_false) // if this `elseif` is false it should go here.
+			elseif_false_jump_pos = c.emit_jump(.jump_if_false) // if this `elseif` is false it should go here.
 
 			c.stmt(stmt_elif.body) // "Consequence" -> else if { <consequence> }
 			elseif_returns := c.get_last_op() in c_return_op_codes
@@ -82,7 +82,7 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 			if elseif_returns {
 				c.emit_jump(.code_end)
 			} else {
-				c.exits << c.emit_jump(.jump_direct)
+				c.exits << c.emit_jump(.jump)
 			}
 		}
 	}
@@ -90,10 +90,10 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 	if stmt_else := stmt.else {
 		if has_elseif {
 			if elseif_false_jump_pos > -1 {
-				c.patch_direct_jump(elseif_false_jump_pos, c.code_end()) // if last `else if`` expr is `false` it should go here.
+				c.patch_jump(elseif_false_jump_pos, c.code_end()) // if last `else if`` expr is `false` it should go here.
 			}
 		} else {
-			c.patch_direct_jump(if_false_jump_pos, c.code_end()) // if top `if` expr is `false` it should go here.
+			c.patch_jump(if_false_jump_pos, c.code_end()) // if top `if` expr is `false` it should go here.
 		}
 		c.stmt(stmt_else) // "Alternative" -> else { <alternative> }
 		// else_returns := c.get_last_op() in [OpCode.return, .return_value]
@@ -103,18 +103,18 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 	} else {
 		c.emit_op(.nil)
 		if elseif_false_jump_pos > -1 {
-			c.patch_direct_jump(elseif_false_jump_pos, c.code_end()) // if top `if`` expr is `false` it should go here.
+			c.patch_jump(elseif_false_jump_pos, c.code_end()) // if top `if`` expr is `false` it should go here.
 		}
 	}
 
 	after_else_pos := c.code_end()
 
 	if !has_elseif && !has_else {
-		c.patch_direct_jump(if_false_jump_pos, after_else_pos) // if top `if` expr is `false` it should go here.
+		c.patch_jump(if_false_jump_pos, after_else_pos) // if top `if` expr is `false` it should go here.
 	}
 	// else {
 	for exit_pos in c.exits {
-		c.patch_direct_jump(exit_pos, after_else_pos)
+		c.patch_jump(exit_pos, after_else_pos)
 	}
 	//}
 }
