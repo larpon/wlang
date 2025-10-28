@@ -36,6 +36,7 @@ pub enum OpCode as u8 {
 	map
 	index
 	call
+	loop_end
 	code_end
 }
 
@@ -106,7 +107,7 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 		.get_free {
 			1
 		}
-		.loop, .closure, .code_end, .jump, .jump_if_false { //  .jump_relative, .jump_relative_if_false,
+		.loop, .closure, .loop_end, .code_end, .jump, .jump_if_false { //  .jump_relative, .jump_relative_if_false,
 			2
 		}
 		.constant_u32 {

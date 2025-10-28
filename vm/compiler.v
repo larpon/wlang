@@ -456,7 +456,7 @@ pub fn (c &Compiler) code_end() int {
 }
 
 pub fn (mut c Compiler) patch_ends(op_end OpCode, from int) {
-	assert op_end == OpCode.code_end //, .loop_end]
+	assert op_end in [OpCode.code_end, .loop_end]
 	// Find any placeholder instructions (which will be .code_end in the bytecode) and replace them with real jumps to *current* position.
 	mut i := from
 	code_end := c.code_end()

@@ -437,7 +437,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 			// 		frame.ip += offset
 			// 	}
 			// }
-			.code_end {
+			.code_end, .loop_end {
 				v.runtime_error('(${@FILE_LINE}) unexpected .${instruction} instruction, `.${instruction}` should always be patched at compile time')
 				return .runtime_error
 			}
@@ -703,7 +703,6 @@ pub fn (v &VM) stack_dump() {
 }
 
 pub fn (v &VM) disassemble(name string, chunk Chunk) {
-	// disassembleChunk
 	eprintln('== ${name} ==')
 	mut offset := 0
 	for offset < chunk.code.len {
@@ -764,14 +763,12 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
 			// return offset + 1 + 2
 		}
-		.return, .return_value, .code_end {
-			// simpleInstruction
+		.return, .return_value, .loop_end, .code_end {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 			// return offset + 1
 		}
 		.get_local, .set_local {
 			direction := if instruction == .get_local { '<-' } else { '->' }
-			// byteInstruction(const char* name, Chunk* chunk, int offset)
 			slot := chunk.code[offset + 1]
 
 			slot_string := 'index:${slot}'
@@ -793,12 +790,10 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> #{${map_len}}')
 		}
 		.call {
-			//
 			constant_index := chunk.code[offset + 1]
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}(num args: ${constant_index})')
 		}
 		.constant {
-			// constantInstruction
 			constant_index := chunk.code[offset + 1]
 			constant_value := chunk.constants[constant_index] or {
 				panic('ERROR ${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} no constant at index ${constant_index}')
@@ -808,13 +803,11 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			// return offset + 1 + 1
 		}
 		.get_global, .set_global {
-			// constantInstruction
 			index := chunk.code[offset + 1]
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:globals[${index}]')
 			// return offset + 1 + 1
 		}
 		.constant_u32 {
-			// constantInstruction
 			mut b32 := [util.c_u32_size]u8{}
 			b32[0] = chunk.code[offset + 1]
 			b32[1] = chunk.code[offset + 2]
@@ -828,7 +821,6 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 		}
 		.nil, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate, .true,
 		.false, .print, .pop, .index, .current_closure {
-			// simpleInstruction
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 			// return offset + 1
 		}
