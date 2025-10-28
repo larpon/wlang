@@ -27,10 +27,11 @@ pub enum OpCode as u8 {
 	get_local
 	set_local
 	get_free
-	jump_if_false
+	// jump_relative
 	// jump_relative_if_false
 	jump
-	// jump_relative
+	jump_if_false
+	jump_if_true
 	loop
 	array
 	map
@@ -107,7 +108,7 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 		.get_free {
 			1
 		}
-		.loop, .closure, .loop_end, .code_end, .jump, .jump_if_false { //  .jump_relative, .jump_relative_if_false,
+		.loop, .closure, .loop_end, .code_end, .jump, .jump_if_false, .jump_if_true { //  .jump_relative, .jump_relative_if_false,
 			2
 		}
 		.constant_u32 {

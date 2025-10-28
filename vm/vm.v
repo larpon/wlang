@@ -408,7 +408,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				// dump('direct: ${address}')
 				frame.ip = address
 			}
-			.jump_if_false {
+			.jump_if_false, .jump_if_true {
 				index := frame.read_short()
 				// dump('direct if !: ${index}')
 				a := v.stack_peek(0)
@@ -417,7 +417,9 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 					return .runtime_error
 				}
 				b := a as bool
-				if !b {
+				if instruction == .jump_if_false && !b {
+					frame.ip = index
+				} else if instruction == .jump_if_true && b {
 					frame.ip = index
 				}
 			}
@@ -754,7 +756,7 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 		// 	// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
 		// 	// return offset + 1 + 2
 		// }
-		.jump, .jump_if_false {
+		.jump, .jump_if_false, .jump_if_true {
 			m1 := chunk.code[offset + 1]
 			m2 := chunk.code[offset + 2]
 			address := u16((u16(m1) << 8) | m2)

@@ -386,7 +386,7 @@ pub fn (mut c Compiler) remove_last_op() {
 }
 
 pub fn (mut c Compiler) emit_jump(op_code OpCode) int {
-	assert op_code in [OpCode.jump, .jump_if_false, .code_end]
+	assert op_code in [OpCode.jump, .jump_if_false, .jump_if_true, .code_end]
 	//.jump_relative, .jump_if_false, .jump_relative_if_false, .code_end]
 	ci := c.emit_op_short(op_code, 65535) // 16bit bytes for jumping over <= 65535 bytes of code
 	// eprintln('emitting jump .${op_code} at index ${ci}')
@@ -403,7 +403,7 @@ pub fn (mut c Compiler) patch_jump(jump_code_index int, jump_address int) {
 
 	// eprintln('patching jump at index ${jump_code_index}/${c.fun.chunk.code.len}...')
 	op_code := unsafe { OpCode(c.fun.chunk.code[jump_code_index]) }
-	assert op_code in [OpCode.jump, .jump_if_false], c.config.source
+	assert op_code in [OpCode.jump, .jump_if_false, .jump_if_true], c.config.source
 	// eprintln('patching jump .${op_code} at index ${jump_code_index}')
 
 	jump := u16(jump_address)
