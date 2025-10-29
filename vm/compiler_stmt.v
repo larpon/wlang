@@ -19,6 +19,9 @@ pub fn (mut c Compiler) stmt(stmt ast.Stmt) {
 		ast.IfStmt {
 			c.if_stmt(stmt)
 		}
+		ast.ForStmt {
+			c.for_stmt(stmt)
+		}
 		ast.DeclStmt {
 			c.decl_stmt(stmt)
 		}
@@ -165,5 +168,42 @@ pub fn (mut c Compiler) return_stmt(stmt ast.ReturnStmt) {
 		c.emit_op(.return_value)
 	} else {
 		c.emit_op(.return)
+	}
+}
+
+pub fn (mut c Compiler) for_stmt(stmt ast.ForStmt) {
+	patch_from := c.code_end()
+	defer {
+		// Find any placeholder instructions (which will be .loop_end in the bytecode) and replace them with real jumps.
+		c.patch_ends(.loop_end, patch_from)
+		// c.end_scope()
+	}
+
+	if stmt.style == .while {
+		loop_start_pos := c.code_end()
+		mut exit_jump := -1
+		if cond := stmt.cond {
+			c.expr(cond) // initializer or while-condition
+			// if c.is_last_op(.pop) {
+			// 	c.remove_last_op()
+			// }
+			exit_jump = c.emit_jump(.jump_if_false)
+			c.emit_op(.pop)
+		} else {
+			c.error('(${@FILE_LINE}) while-style for loops should always have a condition available',
+				pos: stmt.pos
+			)
+			return
+		}
+		// compile loop body
+		c.stmt(stmt.body)
+		c.emit_loop(loop_start_pos)
+
+		if exit_jump >= 0 {
+			c.patch_jump(exit_jump, c.code_end())
+			c.emit_op(.pop)
+		}
+
+		return
 	}
 }

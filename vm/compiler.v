@@ -386,7 +386,7 @@ pub fn (mut c Compiler) remove_last_op() {
 }
 
 pub fn (mut c Compiler) emit_jump(op_code OpCode) int {
-	assert op_code in [OpCode.jump, .jump_if_false, .jump_if_true, .code_end]
+	assert op_code in [OpCode.jump, .jump_if_false, .jump_if_true, .loop_end, .code_end]
 	//.jump_relative, .jump_if_false, .jump_relative_if_false, .code_end]
 	ci := c.emit_op_short(op_code, 65535) // 16bit bytes for jumping over <= 65535 bytes of code
 	// eprintln('emitting jump .${op_code} at index ${ci}')
@@ -472,6 +472,12 @@ pub fn (mut c Compiler) patch_ends(op_end OpCode, from int) {
 			i += op_size
 		}
 	}
+}
+
+pub fn (mut c Compiler) emit_loop(loop_start int) int {
+	assert loop_start >= 0 && loop_start <= max_u16
+	ci := c.emit_op_short(.loop, u16(loop_start))
+	return ci // code index where '.loop' was inserted
 }
 
 // pub fn (mut c Compiler) emit_loop(loop_start int) {

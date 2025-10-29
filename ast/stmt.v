@@ -18,6 +18,11 @@ pub type Stmt = ErrorStmt
 
 // | Comment
 
+pub enum LoopStyle {
+	for
+	while
+}
+
 pub fn (s Stmt) scope_string() string {
 	return match s {
 		ErrorStmt {
@@ -148,11 +153,12 @@ pub mut:
 // `for (<stmt>); (<expr>); (<expr>) <{block stmt}>`
 pub struct ForStmt {
 pub mut:
-	pos  w.Pos
-	init ?Stmt
-	cond ?Expr
-	incr ?Expr
-	body Stmt
+	pos   w.Pos
+	init  ?Stmt
+	cond  ?Expr
+	incr  ?Expr
+	body  Stmt
+	style LoopStyle
 }
 
 // `break`

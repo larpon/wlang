@@ -251,31 +251,55 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 	}
 
 	// infinite loop
+	// `for <{block stmt}>`
 	if p.cur().kind == .lcbr {
 		body_stmt := p.block_stmt()
 		return ast.ForStmt{
-			pos:  start_pos
-			init: ast.ExprStmt{
+			pos:   start_pos
+			init:  ast.ExprStmt{
 				pos:  start_pos
 				expr: ast.BoolLitExpr{
 					pos:   start_pos
 					value: true
 				}
 			}
-			cond: none
-			incr: none
-			body: body_stmt
+			cond:  none
+			incr:  none
+			body:  body_stmt
+			style: .while
 		}
 	}
 
-	ignored_semi := p.ignore.contains(.semicolon)
+	mut ignored_semi := p.ignore.contains(.semicolon)
 	if ignored_semi {
 		p.ignore.delete(p.ignore.index(.semicolon))
 	}
-
+	defer {
+		if ignored_semi {
+			p.ignore << .semicolon
+		}
+	}
 	init := p.stmt()
 	pos = p.cur().pos()
 	p.expect(.semicolon) or {
+		if init is ast.ExprStmt {
+			// `for <expr> <{block stmt}>`
+			if p.cur().kind == .lcbr {
+				if ignored_semi {
+					ignored_semi = false
+					p.ignore << .semicolon
+				}
+				body_stmt := p.block_stmt()
+				return ast.ForStmt{
+					pos:   start_pos
+					init:  none
+					cond:  init.expr
+					incr:  none
+					body:  body_stmt
+					style: .while
+				}
+			}
+		}
 		return p.error_stmt('(${@FILE_LINE}) could not parse for statement *initializer* expression ${err.msg()}',
 			pos: pos
 		)
@@ -288,6 +312,7 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 		)
 	}
 	if ignored_semi {
+		ignored_semi = false
 		p.ignore << .semicolon
 	}
 
@@ -297,11 +322,12 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 	body_stmt := p.block_stmt()
 
 	return ast.ForStmt{
-		pos:  start_pos
-		init: init
-		cond: cond
-		incr: incr
-		body: body_stmt
+		pos:   start_pos
+		init:  init
+		cond:  cond
+		incr:  incr
+		body:  body_stmt
+		style: .for
 	}
 }
 

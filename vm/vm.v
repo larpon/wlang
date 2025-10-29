@@ -345,10 +345,6 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 		// 	eprintln('${@FN} executing frame(${ptr_str(frame)}).ip == ${frame.ip} .${instruction}')
 		// }
 		match instruction {
-			// .loop {
-			// 	offset := frame.read_short()
-			// 	frame.ip -= offset
-			// }
 			.call {
 				arg_count := frame.read_byte()
 				f := v.stack_peek(arg_count)
@@ -403,7 +399,11 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				}
 				v.stack_push(closure_fn)
 			}
-			.jump {
+			// .loop {
+			// 	address := frame.read_short()
+			// 	frame.ip =address
+			// }
+			.jump, .loop {
 				address := frame.read_short()
 				// dump('direct: ${address}')
 				frame.ip = address
