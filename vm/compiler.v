@@ -320,7 +320,7 @@ pub fn (mut c Compiler) emit_constant(value Value) {
 	// return c.fun.chunk.write_constant(value) //, pos: c.parser.cur.pos())
 
 	index := c.fun.chunk.add_constant(value)
-	if index > 255 {
+	if index > max_u8 {
 		eprintln('NOTE: Using .constant_u32 ...')
 		panic('TODO: more testing of which values fits best instead of guessing...')
 		// u32b := util.u32_to_fixed(u32(index))
@@ -331,7 +331,7 @@ pub fn (mut c Compiler) emit_constant(value Value) {
 		// return index // c.constants.len - 1
 	}
 	// c.write_op(.constant, meta)
-	assert index >= 0 && index <= 255
+	assert index >= 0 && index <= max_u8
 	c.emit_op_byte(.constant, u8(index))
 	// c.write(u8(index), meta)
 	// return index // c.constants.len - 1
@@ -339,7 +339,7 @@ pub fn (mut c Compiler) emit_constant(value Value) {
 
 pub fn (mut c Compiler) emit_closure(value Value, amount_free_vars int) {
 	fn_index := c.fun.chunk.add_constant(value)
-	if fn_index > 255 {
+	if fn_index > max_u8 {
 		eprintln('NOTE: Using .constant_u32 ...')
 		panic('TODO: more testing of which values fits best instead of guessing...')
 		// u32b := util.u32_to_fixed(u32(index))
@@ -350,7 +350,7 @@ pub fn (mut c Compiler) emit_closure(value Value, amount_free_vars int) {
 		// return index // c.constants.len - 1
 	}
 	// c.write_op(.constant, meta)
-	assert fn_index >= 0 && fn_index <= 255
+	assert fn_index >= 0 && fn_index <= max_u8
 	c.emit_op(.closure)
 	c.emit_byte(u8(fn_index))
 	c.emit_byte(u8(amount_free_vars))
