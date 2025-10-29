@@ -64,7 +64,7 @@ fn test_chunk_state_of_for_while_style_loop() {
 	assert acl.fun.chunk.constants[3] == Value(1)
 	asserts.call_and_run(mut av, acl, acf)!
 
-	av.stack_dump()
+	// av.stack_dump()
 
 	assert av.stack_last_popped() == Value(false)
 	assert av.stack_pop() == Value(acl)

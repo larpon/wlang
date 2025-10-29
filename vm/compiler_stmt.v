@@ -188,7 +188,7 @@ pub fn (mut c Compiler) for_stmt(stmt ast.ForStmt) {
 			// 	c.remove_last_op()
 			// }
 			exit_jump = c.emit_jump(.jump_if_false)
-			c.emit_op(.pop)
+			c.emit_op(.pop) // eat condition result left on the stack.
 		} else {
 			c.error('(${@FILE_LINE}) while-style for loops should always have a condition available',
 				pos: stmt.pos
@@ -199,11 +199,51 @@ pub fn (mut c Compiler) for_stmt(stmt ast.ForStmt) {
 		c.stmt(stmt.body)
 		c.emit_loop(loop_start_pos)
 
-		if exit_jump >= 0 {
-			c.patch_jump(exit_jump, c.code_end())
-			c.emit_op(.pop)
-		}
+		c.patch_jump(exit_jump, c.code_end())
+		c.emit_op(.pop)
+
+		// c.emit_jump(.loop_end)
 
 		return
+	}
+
+	// if stmt.style == .for {
+
+	// initializer
+	if init := stmt.init {
+		c.stmt(init)
+	}
+
+	loop_start_pos := c.code_end()
+	// for exit / condition
+	mut exit_jump := -1
+	if cond := stmt.cond {
+		c.expr(cond)
+		// Jump out of the loop if the condition is false.
+		exit_jump = c.emit_jump(.jump_if_false)
+		c.emit_op(.pop) // eat condition result left on the stack.
+	}
+
+	c.stmt(stmt.body)
+
+	// increment
+	if incr := stmt.incr {
+		// body_jump := c.emit_jump(.jump)
+
+		// increment_start := c.code_end()
+		c.expr(incr)
+		c.emit_op(.pop) // eat increment result left on the stack.
+
+		// // c.emit_loop(loop_start)
+		// // loop_start = increment_start
+
+		// c.patch_jump(body_jump, c.code_end()) // TODO: Maybe the whole `body_jump` not even needed??
+	}
+	c.emit_loop(loop_start_pos)
+
+	// c.emit_loop(loop_start)
+	if exit_jump != -1 {
+		c.patch_jump(exit_jump, c.code_end())
+		c.emit_op(.pop) // condition
 	}
 }
