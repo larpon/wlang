@@ -48,7 +48,7 @@ fn test_chunk_state_of_logical_or_expression_2() {
 	code := 'true || true'
 	mut av, acl, acf := asserts.compile_code(code)!
 
-	av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
+	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
 	assert acl.fun.chunk.code.len == 8
 
@@ -77,7 +77,7 @@ fn test_chunk_state_of_logical_or_expression_3() {
 	code := 'false || false'
 	mut av, acl, acf := asserts.compile_code(code)!
 
-	av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
+	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
 	assert acl.fun.chunk.code.len == 8
 
