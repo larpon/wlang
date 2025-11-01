@@ -1,12 +1,12 @@
 import w.vm { OpCode, Value }
 import w.asserts
 
-// fn test_last_popped_values_of_logical_expressions() {
-// 	code_and_result_last_pop := {
-// 		'true && true':   Value(true)
-// 	}
-// 	asserts.expect_last_popped_value(code_and_result_last_pop)!
-// }
+fn test_last_popped_values_of_for_loop_statements() {
+	code_and_result_last_pop := {
+		'for j := 10; j > 0; j-- {}': Value(false)
+	}
+	asserts.expect_last_popped_value(code_and_result_last_pop)!
+}
 
 fn test_chunk_state_of_classic_for_loop() {
 	code := 'for i := 0; i < 10; i++ { assert i < 10 }'

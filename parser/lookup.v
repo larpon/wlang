@@ -19,6 +19,7 @@ fn (mut p Parser) register_token_lookups() {
 	// Assignment
 	p.register_infix(.assign, assignment_expr)
 	p.register_infix(.plus_plus, assignment_expr)
+	p.register_infix(.dash_dash, assignment_expr)
 	p.register_infix(.plus_assign, assignment_expr)
 	p.register_infix(.dash_assign, assignment_expr)
 	p.register_infix(.star_assign, assignment_expr)

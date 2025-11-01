@@ -215,6 +215,7 @@ pub fn assignment_expr(mut p Parser, left ast.Expr) ast.Expr {
 			}
 		}
 	} else if tok_operator.kind == .dash_dash {
+		// De-sugar `i--` to `i = i - 1`
 		p.next()
 		return ast.AssignExpr{
 			pos:      tok_operator.pos()
@@ -223,7 +224,7 @@ pub fn assignment_expr(mut p Parser, left ast.Expr) ast.Expr {
 			right:    ast.InfixExpr{
 				pos:      tok_operator.pos()
 				left:     left
-				operator: token.make(.plus, '-', tok_operator.pos())
+				operator: token.make(.dash, '-', tok_operator.pos())
 				right:    number_expr('', token.make(.number, '1', tok_operator.pos()))
 			}
 		}
