@@ -56,7 +56,8 @@ mut:
 	num_defs     int
 	free_symbols []Symbol
 	//
-	exits []int = []int{cap: 20} // TODO: this can be optimized by using a fixed size and a length int
+	exits     []int = []int{cap: 20} // TODO: this can be optimized by using a fixed size and a length int
+	continues []int = []int{cap: 20} // TODO: this can be optimized by using a fixed size and a length int
 pub mut:
 	errors []w.WError
 }
@@ -105,6 +106,9 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 		c.emit_op(.return) // NOTE: functions *always* have a return as their last instruction
 	}
 	c.patch_ends(.code_end, 0)
+
+	c.exits.clear()
+	c.continues.clear()
 }
 
 pub fn (c &Compiler) chunk() Chunk {

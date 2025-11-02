@@ -25,6 +25,9 @@ pub fn (mut c Compiler) stmt(stmt ast.Stmt) {
 		ast.BreakStmt {
 			c.break_stmt(stmt)
 		}
+		ast.ContinueStmt {
+			c.continue_stmt(stmt)
+		}
 		ast.DeclStmt {
 			c.decl_stmt(stmt)
 		}
@@ -180,11 +183,11 @@ pub fn (mut c Compiler) for_stmt(stmt ast.ForStmt) {
 		// Find any placeholder instructions (which will be .loop_end in the bytecode) and replace them with real jumps.
 		// These are typically emitted by `break` statements.
 		c.patch_ends(.loop_end, patch_from)
-		// c.end_scope()
 	}
 
 	if stmt.style == .while {
 		loop_start_pos := c.code_end()
+
 		mut exit_jump := -1
 		if cond := stmt.cond {
 			c.expr(cond) // initializer or while-condition
@@ -201,12 +204,19 @@ pub fn (mut c Compiler) for_stmt(stmt ast.ForStmt) {
 		}
 		// compile loop body
 		c.stmt(stmt.body)
+
+		if c.continues.len > 0 {
+			// `continue` statements emits jump positions, patch them here
+			continue_from := c.code_end()
+			for continue_pos in c.continues {
+				c.patch_jump(continue_pos, continue_from)
+			}
+		}
+
 		c.emit_loop(loop_start_pos)
 
 		c.patch_jump(exit_jump, c.code_end())
 		c.emit_op(.pop)
-
-		// c.emit_jump(.loop_end)
 
 		return
 	}
@@ -219,6 +229,7 @@ pub fn (mut c Compiler) for_stmt(stmt ast.ForStmt) {
 	}
 
 	loop_start_pos := c.code_end()
+
 	// for exit / condition
 	mut exit_jump := -1
 	if cond := stmt.cond {
@@ -230,22 +241,22 @@ pub fn (mut c Compiler) for_stmt(stmt ast.ForStmt) {
 
 	c.stmt(stmt.body)
 
+	if c.continues.len > 0 {
+		// `continue` statements emits jump positions, patch them here
+		continue_from := c.code_end()
+		for continue_pos in c.continues {
+			c.patch_jump(continue_pos, continue_from)
+		}
+	}
+
 	// increment
 	if incr := stmt.incr {
-		// body_jump := c.emit_jump(.jump)
-
-		// increment_start := c.code_end()
 		c.expr(incr)
 		c.emit_op(.pop) // eat increment result left on the stack.
-
-		// // c.emit_loop(loop_start)
-		// // loop_start = increment_start
-
-		// c.patch_jump(body_jump, c.code_end()) // TODO: Maybe the whole `body_jump` not even needed??
 	}
+
 	c.emit_loop(loop_start_pos)
 
-	// c.emit_loop(loop_start)
 	if exit_jump != -1 {
 		c.patch_jump(exit_jump, c.code_end())
 		c.emit_op(.pop) // condition
@@ -253,12 +264,12 @@ pub fn (mut c Compiler) for_stmt(stmt ast.ForStmt) {
 }
 
 pub fn (mut c Compiler) break_stmt(stmt ast.BreakStmt) {
-	// TODO: error if break is not inside loop
+	// TODO: error if break is not inside loop, should be in a checker
 	// if c.innermost_loop_start == -1 {
-	// 	c.error_stmt("can not use 'break' outside of a loop", pos: c.parser.cur.pos())
+	// 	c.error_stmt("can not use 'break' outside of a loop", pos: stmt.pos())
 	// 	return
 	// }
-	//
+
 	// TODO: is stack sanitization as expected???
 	// // Discard any locals created inside the loop.
 	// for i := c.locals_len - 1; i >= 0 && c.locals[i].depth > c.innermost_loop_scope_depth; i-- {
@@ -267,4 +278,21 @@ pub fn (mut c Compiler) break_stmt(stmt ast.BreakStmt) {
 
 	// Jump to end of current innermost loop.
 	c.emit_jump(.loop_end)
+}
+
+pub fn (mut c Compiler) continue_stmt(stmt ast.ContinueStmt) {
+	// TODO: error if continue is not inside loop, should be in a checker
+	// if c.innermost_loop_start == -1 {
+	// 	c.error_stmt("can not use 'continue' outside of a loop", pos: stmt.pos())
+	// 	return
+	// }
+
+	// TODO: is stack sanitization as expected???
+	// // Discard any locals created inside the loop.
+	// for i := c.locals_len - 1; i >= 0 && c.locals[i].depth > c.innermost_loop_scope_depth; i-- {
+	// 	c.emit_op(.pop)
+	// }
+
+	// Jump to top of current innermost loop.
+	c.continues << c.emit_jump(.jump) // when `continue` is met go to this position
 }
