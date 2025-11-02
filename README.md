@@ -1,5 +1,11 @@
 # Welcome to the world of W
 
+W is a language originally implemented as a mixture of the [Monkey](https://monkeylang.org/) programming language and
+the [V](https://vlang.io/) programming language with a dash of my own preferences.
+
+The name and character "W" was chosen because it's both an upside down "M" (for Monkey) and two
+combined "V"'s (for V) - to symbolize the, current, sources of inspiration.
+
 ```v
 module main
 
