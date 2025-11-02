@@ -22,6 +22,9 @@ pub fn (mut c Compiler) stmt(stmt ast.Stmt) {
 		ast.ForStmt {
 			c.for_stmt(stmt)
 		}
+		ast.BreakStmt {
+			c.break_stmt(stmt)
+		}
 		ast.DeclStmt {
 			c.decl_stmt(stmt)
 		}
@@ -175,6 +178,7 @@ pub fn (mut c Compiler) for_stmt(stmt ast.ForStmt) {
 	patch_from := c.code_end()
 	defer {
 		// Find any placeholder instructions (which will be .loop_end in the bytecode) and replace them with real jumps.
+		// These are typically emitted by `break` statements.
 		c.patch_ends(.loop_end, patch_from)
 		// c.end_scope()
 	}
@@ -246,4 +250,21 @@ pub fn (mut c Compiler) for_stmt(stmt ast.ForStmt) {
 		c.patch_jump(exit_jump, c.code_end())
 		c.emit_op(.pop) // condition
 	}
+}
+
+pub fn (mut c Compiler) break_stmt(stmt ast.BreakStmt) {
+	// TODO: error if break is not inside loop
+	// if c.innermost_loop_start == -1 {
+	// 	c.error_stmt("can not use 'break' outside of a loop", pos: c.parser.cur.pos())
+	// 	return
+	// }
+	//
+	// TODO: is stack sanitization as expected???
+	// // Discard any locals created inside the loop.
+	// for i := c.locals_len - 1; i >= 0 && c.locals[i].depth > c.innermost_loop_scope_depth; i-- {
+	// 	c.emit_op(.pop)
+	// }
+
+	// Jump to end of current innermost loop.
+	c.emit_jump(.loop_end)
 }
