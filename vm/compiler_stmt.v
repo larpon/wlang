@@ -293,6 +293,5 @@ pub fn (mut c Compiler) continue_stmt(stmt ast.ContinueStmt) {
 	// 	c.emit_op(.pop)
 	// }
 
-	// Jump to top of current innermost loop.
-	c.continues << c.emit_jump(.jump) // when `continue` is met go to this position
+	c.continues << c.emit_jump(.jump)
 }
