@@ -256,14 +256,11 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 		body_stmt := p.block_stmt()
 		return ast.ForStmt{
 			pos:   start_pos
-			init:  ast.ExprStmt{
-				pos:  start_pos
-				expr: ast.BoolLitExpr{
-					pos:   start_pos
-					value: true
-				}
+			init:  none
+			cond:  ast.BoolLitExpr{
+				pos:   start_pos
+				value: true
 			}
-			cond:  none
 			incr:  none
 			body:  body_stmt
 			style: .while
