@@ -233,7 +233,7 @@ pub fn (e Expr) scope_string() string {
 }
 
 pub struct ErrorExpr {
-pub:
+pub mut:
 	pos   w.Pos
 	value w.WError = w.WError{
 		text: 'undefined expression'
@@ -248,33 +248,33 @@ pub fn (e ErrorExpr) to_stmt() ErrorStmt {
 }
 
 pub struct BoolLitExpr {
-pub:
+pub mut:
 	pos   w.Pos
 	value bool
 }
 
 pub struct FloatLitExpr {
-pub:
+pub mut:
 	pos   w.Pos
 	value string
 }
 
 pub struct IntegerLitExpr {
-pub:
+pub mut:
 	pos   w.Pos
 	value string
 }
 
 pub struct StringExpr {
-pub:
+pub mut:
 	pos   w.Pos
-	delim string
+	delim string = "'"
 	value string
 }
 
 // [<stuff...>]
 pub struct ArrayInitExpr {
-pub:
+pub mut:
 	pos   w.Pos
 	type  Type
 	exprs []Expr
@@ -285,7 +285,7 @@ pub:
 
 // #[<stuff...>] or #{<stuff...>}
 pub struct MapInitExpr {
-pub:
+pub mut:
 	pos        w.Pos
 	key_type   Type
 	value_type Type
@@ -296,13 +296,13 @@ pub:
 }
 
 pub struct MapKeyValuePair {
-pub:
+pub mut:
 	key   Expr
 	value Expr
 }
 
 pub struct IdentExpr {
-pub:
+pub mut:
 	pos   w.Pos
 	value string
 }
@@ -313,7 +313,7 @@ pub:
 
 // 10 + 5 * 2
 pub struct InfixExpr {
-pub:
+pub mut:
 	pos      w.Pos
 	left     Expr
 	operator token.Token
@@ -322,7 +322,7 @@ pub:
 
 // <-/!><expr>
 pub struct PrefixExpr {
-pub:
+pub mut:
 	pos      w.Pos
 	operator token.Token
 	right    Expr
@@ -330,7 +330,7 @@ pub:
 
 // `a = b + 5`, `a += c + 2` etc.
 pub struct AssignExpr {
-pub:
+pub mut:
 	pos      w.Pos
 	left     Expr // assigned
 	operator token.Token
@@ -339,7 +339,7 @@ pub:
 
 // fn<ident>?([<captures>])(<params>) ?<type> ?<{<body>}>
 pub struct FnExpr {
-pub:
+pub mut:
 	pos         w.Pos
 	ident       string
 	receiver    ?Receiver // NOTE: function expressions can not be struct (receiver) methods
@@ -363,7 +363,7 @@ pub fn (s &FnExpr) is_anon() bool {
 
 // <callee>(<args>)
 pub struct CallExpr {
-pub:
+pub mut:
 	pos    w.Pos
 	callee Expr
 	end    w.Pos
@@ -379,7 +379,7 @@ pub fn (ce CallExpr) ident() string {
 
 // <left>[<index>]
 pub struct IndexExpr {
-pub:
+pub mut:
 	pos   w.Pos
 	left  Expr
 	index Expr
@@ -387,7 +387,7 @@ pub:
 
 // <left>.<ident>
 pub struct MemberExpr {
-pub:
+pub mut:
 	pos   w.Pos
 	left  Expr
 	ident string
@@ -395,7 +395,7 @@ pub:
 
 // (<expr)
 pub struct GroupExpr {
-pub:
+pub mut:
 	pos  w.Pos
 	expr Expr
 }
