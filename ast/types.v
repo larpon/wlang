@@ -2,7 +2,7 @@ module ast
 
 import w
 
-pub type Type = ErrorType | PrimitiveType | FnType
+pub type Type = ErrorType | PrimitiveType | FnType | UserType
 
 pub struct Types {
 mut:
@@ -23,6 +23,13 @@ pub fn Type.primitive(w_type w.Type) PrimitiveType {
 	}
 }
 
+pub fn Type.user(ident string, w_type w.Type) UserType {
+	return UserType{
+		ident: ident
+		type:  w_type
+	}
+}
+
 pub fn (t Type) w() w.Type {
 	return t.type
 }
@@ -31,6 +38,12 @@ pub struct ErrorType {
 pub mut:
 	type  w.Type
 	value w.WError
+}
+
+pub struct UserType {
+pub mut:
+	ident string
+	type  w.Type
 }
 
 pub struct PrimitiveType {

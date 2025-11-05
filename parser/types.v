@@ -70,7 +70,14 @@ pub fn (mut p Parser) type() ast.Type {
 }
 
 pub fn (mut p Parser) register_type(ident string, w_type w.Type) {
-	p.types.register_ident(ident, ast.Type.primitive(w_type))
+	match w_type {
+		.struct {
+			p.types.register_ident(ident, ast.Type.user(ident, w_type))
+		}
+		else {
+			p.types.register_ident(ident, ast.Type.primitive(w_type))
+		}
+	}
 }
 
 pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
@@ -92,6 +99,9 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 		}
 		ast.StringExpr {
 			ast.Type.primitive(.string)
+		}
+		ast.StructInitExpr {
+			expr.type
 		}
 		ast.ArrayInitExpr {
 			expr.type

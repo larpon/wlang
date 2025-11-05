@@ -30,6 +30,29 @@ pub enum FnType {
 // }
 
 pub struct Struct {
+pub:
+	ident string
+pub mut:
+	members map[string]Value
+}
+
+pub fn Struct.create(ident string, values ...Value) Struct {
+	assert values.len % 2 == 0
+	mut s := Struct{
+		ident: ident
+	}
+	for i := 0; i < values.len; i += 2 {
+		s.set_member(values[i] as string, values[i + 1])
+	}
+	return s
+}
+
+pub fn (mut s Struct) set_member(ident string, value Value) {
+	s.members[ident] = value
+}
+
+pub fn (s &Struct) get_member(ident string) !Value {
+	return s.members[ident] or { return error('Struct.get_member(${ident}) not found') }
 }
 
 pub struct Map {
@@ -71,29 +94,42 @@ pub enum Kind as u8 {
 }
 
 pub fn (v Value) string() string {
-	if v is Fn {
-		return '<fn ${v.name}/${v.arity}>'
+	return match v {
+		Fn, Nil, Closure, []Value, Struct {
+			Value(v).literal()
+		}
+		else {
+			v.literal().all_after("'").all_before("'")
+		}
 	}
-	if v is Closure {
-		return '<closure ${v.fun.name}[${v.free.len}]/${v.fun.arity}>'
-	}
-	if v is Nil {
-		return '<NIL>'
-	}
-	return v.literal().all_after("'").all_before("'")
 }
 
 pub fn (v Value) literal() string {
-	if v is Fn {
-		return '<fn ${v.name}/${v.arity}>'
+	return match v {
+		Fn {
+			'<fn ${v.name}/${v.arity}>'
+		}
+		Closure {
+			'<closure ${v.fun.name}[${v.free.len}]/${v.fun.arity}>'
+		}
+		Nil {
+			'<NIL>'
+		}
+		[]Value {
+			'${v.map(it.literal())}'
+		}
+		Struct {
+			mut s := '${v.ident} {\n'
+			for field, val in v.members {
+				s += '  ${field}: ${val.literal()}\n'
+			}
+			s += '}'
+			s
+		}
+		else {
+			v.str().all_after('(').all_before(')')
+		}
 	}
-	if v is Closure {
-		return '<closure ${v.fun.name}[${v.free.len}]/${v.fun.arity}>'
-	}
-	if v is Nil {
-		return '<NIL>'
-	}
-	return v.str().all_after('(').all_before(')')
 }
 
 pub fn (v Value) kind() Kind {

@@ -16,6 +16,79 @@ pub mut:
 }
 
 pub fn (mut p Program) todo_fix_stuff() {
+	p.todo_fix_orders_if_has_main_fn()
+	p.todo_fix_structs()
+}
+
+struct FixStructsContext {
+pub mut:
+	struct_decls map[string]StructDeclStmt
+}
+
+pub type FnVisitNode = fn (mut Program, mut Node, voidptr)
+
+fn (mut p Program) todo_fix_structs() {
+	mut struct_decls := map[string]StructDeclStmt{}
+	for body_stmt in p.body {
+		if body_stmt is StructDeclStmt {
+			struct_decls[body_stmt.ident] = body_stmt
+		}
+	}
+	fsc := &FixStructsContext{
+		struct_decls: struct_decls
+	}
+	fn_v := fn (mut p Program, mut node Node, user_ptr voidptr) {
+		mut context := unsafe { &FixStructsContext(user_ptr) }
+		if mut node is Expr {
+			if mut node is StructInitExpr {
+				// dump(node)
+				// dump(context)
+				ident := (node.type as UserType).ident
+				if decl := context.struct_decls[ident] {
+					for field in decl.fields {
+						if !node.has_member(field.ident) {
+							mut default := Expr{}
+
+							match field.type.w() {
+								.int {
+									default = IntegerLitExpr{
+										value: '0'
+									}
+								}
+								.string {
+									default = StringExpr{
+										value: ''
+									}
+								}
+								.f64 {
+									default = FloatLitExpr{
+										value: '0.0'
+									}
+								}
+								else {
+									panic('${@FILE_LINE} TODO for field type ${field.type.w()}')
+								}
+							}
+
+							node.members << KeyValueExpr{
+								key:   IdentExpr{
+									value: field.ident
+								}
+								value: default
+							}
+						}
+					}
+				}
+				//    dump(ident)
+			}
+		}
+	}
+	for mut body_stmt in p.body {
+		p.visit_node(mut body_stmt, fn_v, fsc)
+	}
+}
+
+fn (mut p Program) todo_fix_orders_if_has_main_fn() {
 	mut has_main := false
 	mut new_body := []Stmt{cap: p.body.len}
 	mut fn_decls := []DeclStmtSortInfo{}
@@ -112,4 +185,96 @@ pub fn (p &Program) scope_string() string {
 		body += '${stmt.scope_string()}'
 	}
 	return body
+}
+
+pub fn (mut p Program) visit_node(mut node Node, fun FnVisitNode, ctx voidptr) {
+	fun(mut p, mut node, ctx)
+	match mut node {
+		Expr {
+			p.visit_expr(mut node, fun, ctx)
+		}
+		Stmt {
+			p.visit_stmt(mut node, fun, ctx)
+		}
+		Program {
+			for mut stmt in node.body {
+				p.visit_stmt(mut stmt, fun, ctx)
+			}
+		}
+	}
+}
+
+pub fn (mut p Program) visit_stmt(mut stmt Stmt, fun FnVisitNode, ctx voidptr) {
+	fun(mut p, mut stmt, ctx)
+	match mut stmt {
+		BlockStmt {
+			for mut st in stmt.body {
+				p.visit_stmt(mut st, fun, ctx)
+			}
+		}
+		DeclStmt {
+			p.visit_expr(mut stmt.value, fun, ctx)
+		}
+		AssertStmt {
+			p.visit_expr(mut stmt.expr, fun, ctx)
+		}
+		PrintStmt {
+			p.visit_expr(mut stmt.expr, fun, ctx)
+		}
+		ForStmt {
+			if mut nit := stmt.init {
+				p.visit_stmt(mut nit, fun, ctx)
+				stmt.init = nit
+			}
+			if mut cnd := stmt.cond {
+				p.visit_expr(mut cnd, fun, ctx)
+				stmt.cond = cnd
+			}
+			if mut inc := stmt.incr {
+				p.visit_expr(mut inc, fun, ctx)
+				stmt.incr = inc
+			}
+			p.visit_stmt(mut stmt.body, fun, ctx)
+		}
+		ExprStmt {
+			p.visit_expr(mut stmt.expr, fun, ctx)
+		}
+		ReturnStmt {
+			if mut e := stmt.expr {
+				p.visit_expr(mut e, fun, ctx)
+				stmt.expr = e
+			}
+		}
+		IfStmt {
+			p.visit_expr(mut stmt.cond, fun, ctx)
+			p.visit_stmt(mut stmt.body, fun, ctx)
+			for mut el in stmt.elseif {
+				p.visit_expr(mut el.cond, fun, ctx)
+				p.visit_stmt(mut el.body, fun, ctx)
+			}
+			if mut els := stmt.else {
+				p.visit_stmt(mut els, fun, ctx)
+				stmt.else = els
+			}
+		}
+		BreakStmt, ContinueStmt, ErrorStmt, SemicolonStmt {}
+		StructDeclStmt {
+			// for field in stmt.fields {
+			// 	fields += '${indents}${field.ident} ${p.type(field.type)}\n'
+			// }
+		}
+	}
+}
+
+pub fn (mut p Program) visit_expr(mut expr Expr, fun FnVisitNode, ctx voidptr) {
+	fun(mut p, mut expr, ctx)
+	match mut expr {
+		BoolLitExpr {}
+		IntegerLitExpr {}
+		FloatLitExpr {}
+		StringExpr {}
+		StructInitExpr {
+		}
+		else {}
+	}
 }

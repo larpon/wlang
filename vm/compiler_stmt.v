@@ -31,6 +31,9 @@ pub fn (mut c Compiler) stmt(stmt ast.Stmt) {
 		ast.DeclStmt {
 			c.decl_stmt(stmt)
 		}
+		ast.StructDeclStmt {
+			c.struct_decl_stmt(stmt)
+		}
 		ast.AssertStmt {
 			c.assert_stmt(stmt)
 		}
@@ -135,6 +138,7 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 	}
 	mut value := stmt.value
 
+	// dump(value)
 	// NOTE: Carry over the variable name to be the also the function's ident/name.
 	if value is ast.FnExpr {
 		value = ast.FnExpr{
@@ -142,10 +146,11 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 			ident: stmt.ident
 		}
 	}
-	symbol := c.define_var(stmt.ident, is_const: stmt.is_const) or {
-		c.error('(${@FILE_LINE}) failed defining const variable: ${err.msg()}', pos: stmt.pos)
-		return
-	}
+	symbol := c.define_var(stmt.ident, is_const: stmt.is_const)
+	//  or {
+	// 	c.error('(${@FILE_LINE}) failed defining const variable: ${err.msg()}', pos: stmt.pos)
+	// 	return
+	// }
 
 	c.expr(value)
 	// :: = const, := = variable
@@ -155,6 +160,13 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 		c.emit_op_byte(.set_local, u8(symbol.index))
 	} else {
 		panic('unsupported scope ${symbol.scope}')
+	}
+}
+
+pub fn (mut c Compiler) struct_decl_stmt(stmt ast.StructDeclStmt) {
+	c.define_var(stmt.ident, scope: .struct, is_const: true)
+	for field in stmt.fields {
+		c.define_var(field.ident)
 	}
 }
 

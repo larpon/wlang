@@ -127,6 +127,7 @@ pub enum Scope as u8 {
 	global
 	local
 	function
+	struct
 	free
 }
 
@@ -142,11 +143,11 @@ pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})')
 		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})') }
 	}
-	if symbol.scope != .function {
+	if symbol.scope != Scope.function {
 		assert symbol.index >= 0 && symbol.index <= 255, 'invalid symbol.index ${symbol.index}'
 	}
 	match symbol.scope {
-		.global {
+		.global, .struct {
 			c.emit_op_byte(.get_global, u8(symbol.index))
 		}
 		.local {
@@ -175,7 +176,7 @@ pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 // 	}
 // }
 
-pub fn (mut c Compiler) define_function(ident string, var_config VarConfig) !Symbol {
+pub fn (mut c Compiler) define_function(ident string) Symbol {
 	$if trace_compiler ? {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${ident}"')
 		defer {
@@ -185,17 +186,12 @@ pub fn (mut c Compiler) define_function(ident string, var_config VarConfig) !Sym
 	}
 
 	// TODO: make a way more efficient symbol table
-	mut scope := Scope.function
-	if force_scope := var_config.scope {
-		// eprintln('forcing scope "${force_scope}" from config on "${ident}".')
-		scope = force_scope
-	}
 
-	// eprintln('compiler (${ptr_str(c)}) symbol.index: ${var_index} ident: "${ident}" scope: "${scope}"')
+	// eprintln('compiler (${ptr_str(c)}) symbol.index: -1 ident: "${ident}" scope: "${scope}"')
 	symbol := Symbol{
 		ident:    ident
-		scope:    scope
-		is_const: var_config.is_const
+		scope:    .function
+		is_const: true
 		index:    -1
 	}
 	// eprintln('defining var symbol "${ident}" as ${scope}:')
@@ -203,7 +199,32 @@ pub fn (mut c Compiler) define_function(ident string, var_config VarConfig) !Sym
 	return symbol
 }
 
-pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) !Symbol {
+// TODO: maybe move the functionality of this and `define_function` to `define_var` and rename that to `define_symbol`,
+// also remove the result error (!), since it cannot fail other that on OS / allocation level?
+// pub fn (mut c Compiler) define_struct(ident string) Symbol {
+// 	$if trace_compiler ? {
+// 		eprintln('> (${ptr_str(c)}) ${@FN} "${ident}"')
+// 		defer {
+// 			sym := c.symbols[ident]
+// 			eprintln('< (${ptr_str(c)}) ${@FN} "${ident}" @${sym.index} (${sym.scope})')
+// 		}
+// 	}
+//
+// 	// TODO: make a way more efficient symbol table
+//
+// 	// eprintln('compiler (${ptr_str(c)}) symbol.index: -1 ident: "${ident}" scope: "${scope}"')
+// 	symbol := Symbol{
+// 		ident:    ident
+// 		scope:    .struct
+// 		is_const: true
+// 		index:    -2
+// 	}
+// 	// eprintln('defining var symbol "${ident}" as ${scope}:')
+// 	c.symbols[ident] = symbol
+// 	return symbol
+// }
+
+pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) Symbol {
 	$if trace_compiler ? {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${ident}"')
 		defer {

@@ -14,6 +14,7 @@ pub type Expr = ErrorExpr
 	| FloatLitExpr // 1.1
 	| IntegerLitExpr // 1
 	| StringExpr // "hello" 'world'
+	| StructInitExpr // Ident{ <...>}
 	| ArrayInitExpr // [?<<expr>,>]?<type>{<init expr>}
 	| MapInitExpr // #[<key expr>]<value expr>{<init expr>} or #{<<key expr>: <value expr>>,}
 	| IdentExpr // my_var
@@ -60,6 +61,19 @@ pub fn (e Expr) contains_ident(ident string) bool {
 		}
 		FnExpr {
 			false // TODO: ??
+		}
+		StructInitExpr {
+			mut exprs_has := false
+			for kv_pair in e.members {
+				if kv_pair.key.contains_ident(ident) {
+					exprs_has = true
+					break
+				} else if kv_pair.value.contains_ident(ident) {
+					exprs_has = true
+					break
+				}
+			}
+			exprs_has
 		}
 		ArrayInitExpr {
 			mut exprs_has := false
@@ -151,6 +165,9 @@ pub fn (e Expr) lookup_ident(ident string) ?Expr {
 		FnExpr {
 			// TODO: none
 		}
+		StructInitExpr {
+			// TODO: none
+		}
 		ArrayInitExpr {
 			// TODO: none
 		}
@@ -180,6 +197,14 @@ pub fn (e Expr) scope_string() string {
 		}
 		StringExpr {
 			'${e.delim + e.value + e.delim}'
+		}
+		StructInitExpr {
+			mut exprs := ''
+			for kv_pair in e.members {
+				exprs += '${kv_pair.key.scope_string()}: ${kv_pair.value.scope_string()}, '
+			}
+			exprs = exprs.trim_right(', ')
+			'${e.type}{${exprs}}'
 		}
 		ArrayInitExpr {
 			mut exprs := ''
@@ -270,6 +295,25 @@ pub mut:
 	pos   w.Pos
 	delim string = "'"
 	value string
+}
+
+// Ident{...}
+pub struct StructInitExpr {
+pub mut:
+	pos     w.Pos
+	type    Type
+	members []KeyValueExpr
+}
+
+pub fn (sie &StructInitExpr) has_member(ident string) bool {
+	for member in sie.members {
+		if member.key is IdentExpr {
+			if member.key.value == ident {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // [<stuff...>]
@@ -435,6 +479,12 @@ pub fn (e Expr) used_call_expr() []CallExpr {
 		FnExpr {
 			if body := e.body {
 				call_exprs << body.used_call_expr()
+			}
+		}
+		StructInitExpr {
+			for kv_pair in e.members {
+				call_exprs << kv_pair.key.used_call_expr()
+				call_exprs << kv_pair.value.used_call_expr()
 			}
 		}
 		ArrayInitExpr {

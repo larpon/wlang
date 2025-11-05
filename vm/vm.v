@@ -234,6 +234,9 @@ pub fn (mut v VM) compile(config Config) !Closure {
 	}
 
 	program.todo_fix_stuff()
+	$if dump_program ? {
+		dump(program)
+	}
 
 	mut c := make_compiler(config)
 	// mut c := new_compiler(config)
@@ -602,6 +605,14 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				current_closure := v.current_frame().closure
 				v.stack_push(current_closure)
 			}
+			.member {
+				member := v.stack_pop() as string
+				left := v.stack_pop() as Struct
+				v.execute_struct_member_access(left, member) or {
+					v.runtime_error('(${@FILE_LINE}) ${instruction} failed executing member access expression: ${err.msg()}')
+					return .runtime_error
+				}
+			}
 			.index {
 				index := v.stack_pop()
 				left := v.stack_pop()
@@ -609,6 +620,12 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 					v.runtime_error('(${@FILE_LINE}) ${instruction} failed executing index expression: ${err.msg()}')
 					return .runtime_error
 				}
+			}
+			.struct {
+				len := int(frame.read_byte()) * 2 + 1 // * 2, because 1 for key, 1 value, +1 for the struct ident/name
+				st := v.build_struct(v.stack_ip - len, v.stack_ip)
+				v.stack_ip = v.stack_ip - len
+				v.stack_push(st)
 			}
 			.array {
 				len := int(frame.read_byte())
@@ -657,6 +674,13 @@ pub fn (mut v VM) execute_index_expr(left Value, index Value) ! {
 	return error('index operator not supported for type `${left.kind()}`.')
 }
 
+fn (mut v VM) execute_struct_member_access(s Struct, member string) ! {
+	value := s.get_member(member) or {
+		return error('getting member value from struct failed: ${err.msg()}')
+	}
+	v.stack_push(value)
+}
+
 fn (mut v VM) execute_array_index(array []Value, index int) ! {
 	max := array.len - 1
 	if index < 0 || index > max {
@@ -670,6 +694,18 @@ fn (mut v VM) execute_hash_index(hash_map Map, index Value) ! {
 		return error('getting value from hash map failed: ${err.msg()}')
 	}
 	v.stack_push(value)
+}
+
+pub fn (v &VM) build_struct(index_start int, index_to int) Struct {
+	len := index_to - index_start - 1
+	index_from := index_start + 1
+	mut kv_pairs := []Value{len: len, init: Value(c_nil)}
+	for i := index_from; i < index_to; i++ {
+		kv_pairs[i - index_from] = v.stack[i]
+	}
+	assert kv_pairs.len % 2 == 0
+	ident_val := v.stack[index_start] as string
+	return Struct.create(ident_val, ...kv_pairs)
 }
 
 pub fn (v &VM) build_array(index_from int, index_to int) []Value {
@@ -779,6 +815,10 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			index := chunk.code[offset + 1]
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${index}')
 		}
+		.struct {
+			members := chunk.code[offset + 1]
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> struct{ members: ${members} }')
+		}
 		.array {
 			array_len := chunk.code[offset + 1]
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> [${array_len}]')
@@ -818,7 +858,7 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			return offset + 1 + 4
 		}
 		.nil, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate, .true,
-		.false, .print, .pop, .index, .current_closure {
+		.false, .print, .pop, .member, .index, .current_closure {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 			// return offset + 1
 		}

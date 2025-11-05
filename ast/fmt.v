@@ -99,7 +99,7 @@ pub fn (mut f Fmt) walk(stmt Stmt) string {
 			body := f.walk(stmt.body)
 			s += '${indents}if ${f.expr(stmt.cond)} ${body}'
 			for el in stmt.elseif {
-				el_body := f.walk(stmt.body)
+				el_body := f.walk(el.body)
 				s = s.trim_right('\n') + '${indents} else if ${f.expr(el.cond)} ${el_body}'
 			}
 			if els := stmt.else {
@@ -157,6 +157,15 @@ pub fn (mut f Fmt) expr(expr Expr) string {
 			}
 			'${delim}${expr.value}${delim}'
 		}
+		StructInitExpr {
+			ident := (expr.type as UserType).ident
+			mut exprs := ''
+			for kv_pairs in expr.members {
+				exprs += '${f.expr(kv_pairs.key)}: ${f.expr(kv_pairs.value)}\n'
+			}
+			exprs = exprs.trim_right('\n')
+			'${ident}{${exprs}}'
+		}
 		ArrayInitExpr {
 			// TODO: type  Type
 			// init  Expr
@@ -176,9 +185,9 @@ pub fn (mut f Fmt) expr(expr Expr) string {
 			// len   Expr
 			mut exprs := ''
 			for kv_pairs in expr.kv_exprs {
-				exprs += '${f.expr(kv_pairs.key)}: ${f.expr(kv_pairs.value)}'
+				exprs += '${f.expr(kv_pairs.key)}: ${f.expr(kv_pairs.value)}\n'
 			}
-			exprs = exprs.trim_right(', ')
+			exprs = exprs.trim_right('\n')
 			'#{${exprs}}'
 		}
 		IdentExpr {
@@ -250,6 +259,9 @@ pub fn (mut f Fmt) type(type Type) string {
 	return match type {
 		PrimitiveType {
 			f.w_type(type.type)
+		}
+		UserType {
+			'${type.ident}'
 		}
 		FnType {
 			mut params := ''

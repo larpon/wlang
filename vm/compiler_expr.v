@@ -126,19 +126,37 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 				panic('unsupported OpCode ${op_code}')
 			}
 		}
+		ast.StructInitExpr {
+			assert expr.members.len <= 255, 'TODO: struct members length'
+			ident := (expr.type as ast.UserType).ident
+			// TODO: this should ideally be statically checked in a checker step
+			_ := c.resolve_var(ident) or {
+				c.error('(${@FILE_LINE}) resolving of struct "${ident}" failed: ${err.msg()}',
+					pos: expr.pos
+				)
+				return
+			}
+			c.emit_constant(ident)
+			for kv_pair in expr.members {
+				key_ident := (kv_pair.key as ast.IdentExpr).value
+				c.emit_constant(key_ident)
+				c.expr(kv_pair.value)
+			}
+			c.emit_op_byte(.struct, u8(expr.members.len))
+		}
 		ast.ArrayInitExpr {
+			assert expr.exprs.len <= 255, 'TODO: array length'
 			for e in expr.exprs {
 				c.expr(e)
 			}
-			assert expr.exprs.len <= 255, 'TODO: array length'
 			c.emit_op_byte(.array, u8(expr.exprs.len))
 		}
 		ast.MapInitExpr {
+			assert expr.kv_exprs.len <= 255, 'TODO: map length'
 			for kv_pair in expr.kv_exprs {
 				c.expr(kv_pair.key)
 				c.expr(kv_pair.value)
 			}
-			assert expr.kv_exprs.len <= 255, 'TODO: map length'
 			c.emit_op_byte(.map, u8(expr.kv_exprs.len))
 		}
 		ast.IndexExpr {
@@ -233,22 +251,17 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 		nc.init(.function)
 
 		// dump(expr.ident)
-		nc.define_function(expr.ident) or {
-			c.error('(${@FILE_LINE}) failed defining function named "${expr.ident}": ${err.msg()}',
-				pos: expr.pos
-			)
-			return
-		}
-
+		nc.define_function(expr.ident)
 		// dump(c)
 		for param in expr.params {
 			// eprintln('compiler (${ptr_str(c)}) transferring ${expr.captures.len} params')
-			nc.define_var(param.ident, is_const: true) or {
-				c.error('(${@FILE_LINE}) failed defining const variable: ${err.msg()}',
-					pos: expr.pos
-				)
-				return
-			}
+			nc.define_var(param.ident, is_const: true)
+			//    or {
+			// 	c.error('(${@FILE_LINE}) failed defining const variable: ${err.msg()}',
+			// 		pos: expr.pos
+			// 	)
+			// 	return
+			// }
 		}
 
 		// eprintln('compiler (${ptr_str(nc)}) is compiling...')

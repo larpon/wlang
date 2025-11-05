@@ -49,6 +49,9 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 			}
 		}
 		.ident {
+			if tok.lexeme.starts_with_capital() {
+				return p.struct_init_expr()
+			}
 			return ast.IdentExpr{
 				pos:   tok.pos()
 				value: tok.lexeme
@@ -567,6 +570,79 @@ pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
 	return ast.MemberExpr{
 		ident: ident.lexeme
 		left:  left
+	}
+}
+
+pub fn (mut p Parser) struct_init_expr() ast.Expr {
+	$if trace_parser ? {
+		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
+	mut tok := p.cur()
+	start_pos := tok.pos()
+	ident := tok
+
+	p.expect(.ident) or {
+		return p.error_expr('(${@FILE_LINE}) could not parse struct init expression: ${err.msg()}',
+			pos: start_pos
+		)
+	}
+	if !ident.lexeme.starts_with_capital() {
+		return p.error_expr('(${@FILE_LINE}) expected an uppercase letter as struct identifier in struct init expression',
+			pos: start_pos
+		)
+	}
+
+	type := p.types.get_ident(ident.lexeme) or {
+		return p.error_expr('(${@FILE_LINE}) unknown struct type "${ident.lexeme}"',
+			pos: start_pos
+		)
+	}
+
+	mut members := []ast.KeyValueExpr{}
+
+	// {...}
+	if p.match(.lcbr) {
+		tok = p.cur()
+		for !p.done() && tok.kind != .rcbr {
+			// kv_tok_start := p.cur()
+			key_expr := p.expr(.lowest)
+			// if mut key_expr is ast.IdentExpr {
+			// }
+
+			p.expect(.colon) or {
+				return p.error_expr('(${@FILE_LINE}) could not parse struct init field expression: ${err.msg()}',
+					pos: p.cur().pos()
+				)
+			}
+
+			value_expr := p.expr(.lowest)
+			// TODO: limit amount of entries!?
+			members << ast.KeyValueExpr{
+				key:   key_expr
+				value: value_expr
+			}
+			if p.match(.comma) {
+				if p.check(.rcbr) {
+					// Allow trailing `,`. E.g.: Struct{1 ,2, 3,}
+					break
+				}
+				continue
+			}
+			tok = p.cur()
+		}
+		if p.cur().kind != .rcbr {
+			dump(p.cur())
+			return p.error_expr('(${@FILE_LINE}) expected "}" but got "${p.cur().kind}" at end of struct init expression.',
+				pos: start_pos.extend(p.cur().pos())
+			)
+		}
+	}
+
+	return ast.StructInitExpr{
+		pos:     start_pos
+		type:    type
+		members: members
 	}
 }
 
