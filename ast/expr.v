@@ -289,13 +289,13 @@ pub mut:
 	pos        w.Pos
 	key_type   Type
 	value_type Type
-	kv_exprs   []MapKeyValuePair
+	kv_exprs   []KeyValueExpr
 	init       ?Expr
 	cap        ?Expr
 	len        Expr
 }
 
-pub struct MapKeyValuePair {
+pub struct KeyValueExpr {
 pub mut:
 	key   Expr
 	value Expr

@@ -696,7 +696,7 @@ pub fn (mut p Parser) map_init_expr() ast.Expr {
 		}
 	})
 
-	mut kv_exprs := []ast.MapKeyValuePair{}
+	mut kv_exprs := []ast.KeyValueExpr{}
 
 	// #{...}
 	if p.match(.lcbr) {
@@ -717,7 +717,7 @@ pub fn (mut p Parser) map_init_expr() ast.Expr {
 					value_type = p.type_from_expr(value_expr)
 				}
 				// TODO: limit amount of entries!?
-				kv_exprs << ast.MapKeyValuePair{
+				kv_exprs << ast.KeyValueExpr{
 					key:   key_expr
 					value: value_expr
 				}
