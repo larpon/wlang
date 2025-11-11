@@ -1,5 +1,7 @@
 module w
 
+pub const c_main_fn_ident = 'main'
+
 pub enum Type {
 	unknown
 	void

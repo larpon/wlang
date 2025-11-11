@@ -1,5 +1,7 @@
 module ast
 
+import w
+
 pub struct DeclStmtSortInfo {
 pub mut:
 	decl_stmt DeclStmt
@@ -96,7 +98,7 @@ fn (mut p Program) todo_fix_orders_if_has_main_fn() {
 	mut fn_call_heat := map[string]int{}
 	for body_stmt in p.body {
 		if body_stmt is DeclStmt {
-			if body_stmt.ident == 'main' {
+			if body_stmt.ident == w.c_main_fn_ident {
 				has_main = true
 			}
 			fn_expr := body_stmt.value
@@ -146,7 +148,7 @@ fn (mut p Program) todo_fix_orders_if_has_main_fn() {
 			fn_decl.heat = heat
 		}
 		fn_decl.weight = fn_decl.heat - fn_decl.calls
-		if fn_decl.ident == 'main' {
+		if fn_decl.ident == w.c_main_fn_ident {
 			fn_decl.weight = -2 * fn_decls.len
 		}
 	}
@@ -172,7 +174,7 @@ fn (mut p Program) todo_fix_orders_if_has_main_fn() {
 		p.body << Stmt(ExprStmt{
 			expr: CallExpr{
 				callee: Expr(IdentExpr{
-					value: 'main'
+					value: w.c_main_fn_ident
 				})
 			}
 		})
