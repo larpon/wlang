@@ -19,7 +19,7 @@ pub mut:
 
 pub fn (mut p Program) todo_fix_stuff() {
 	p.todo_fix_orders_if_has_main_fn()
-	p.todo_fix_structs()
+	p.todo_fix_struct_inits()
 }
 
 struct FixStructsContext {
@@ -29,7 +29,11 @@ pub mut:
 
 pub type FnVisitNode = fn (mut Program, mut Node, voidptr)
 
-fn (mut p Program) todo_fix_structs() {
+fn (mut p Program) todo_fix_struct_inits() {
+	// So... When initializing a struct in code with an empty (or partial) body: `s := Struct{}`
+	// We need to set default "0" values for fields not explicitly mentioned.
+	// We do that here so the AST contain the values instead of having to look it up somehow independently
+	// for each backend. Especially useful for the bytecode compiler.
 	mut struct_decls := map[string]StructDeclStmt{}
 	for body_stmt in p.body {
 		if body_stmt is StructDeclStmt {
@@ -43,33 +47,14 @@ fn (mut p Program) todo_fix_structs() {
 		mut context := unsafe { &FixStructsContext(user_ptr) }
 		if mut node is Expr {
 			if mut node is StructInitExpr {
-				// dump(node)
-				// dump(context)
 				ident := (node.type as UserType).ident
 				if decl := context.struct_decls[ident] {
 					for field in decl.fields {
 						if !node.has_member(field.ident) {
-							mut default := Expr{}
-
-							match field.type.w() {
-								.int {
-									default = IntegerLitExpr{
-										value: '0'
-									}
-								}
-								.string {
-									default = StringExpr{
-										value: ''
-									}
-								}
-								.f64 {
-									default = FloatLitExpr{
-										value: '0.0'
-									}
-								}
-								else {
-									panic('${@FILE_LINE} TODO for field type ${field.type.w()}')
-								}
+							default := if default_expr := field.default {
+								default_expr
+							} else {
+								field.default_value()
 							}
 
 							node.members << KeyValueExpr{

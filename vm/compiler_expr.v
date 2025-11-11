@@ -144,6 +144,11 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			}
 			c.emit_op_byte(.struct, u8(expr.members.len))
 		}
+		ast.MemberExpr {
+			c.expr(expr.left)
+			c.emit_constant(expr.ident)
+			c.emit_op(.member)
+		}
 		ast.ArrayInitExpr {
 			assert expr.exprs.len <= 255, 'TODO: array length'
 			for e in expr.exprs {

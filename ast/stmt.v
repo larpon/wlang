@@ -191,9 +191,33 @@ pub mut:
 // `field <type>`
 pub struct StructField {
 pub mut:
-	pos   w.Pos
-	ident string
-	type  Type
+	pos     w.Pos
+	ident   string
+	type    Type
+	default ?Expr
+}
+
+pub fn (sf &StructField) default_value() Expr {
+	return match sf.type.w() {
+		.int {
+			IntegerLitExpr{
+				value: '0'
+			}
+		}
+		.string {
+			StringExpr{
+				value: ''
+			}
+		}
+		.f64 {
+			FloatLitExpr{
+				value: '0.0'
+			}
+		}
+		else {
+			panic('${@FILE_LINE} TODO for field type ${sf.type.w()}')
+		}
+	}
 }
 
 pub struct Receiver {

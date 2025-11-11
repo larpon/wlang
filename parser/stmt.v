@@ -405,7 +405,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 	}
 	mut fields := []ast.StructField{}
 	for !p.done() {
-		fields << p.struct_decl_field() or {
+		fields << p.struct_field_decl() or {
 			return p.error_stmt('(${@FILE_LINE}) could not parse struct field declaration ${err.msg()}',
 				pos: p.cur().pos()
 			)
@@ -473,19 +473,25 @@ pub fn (mut p Parser) fn_decl() ast.Stmt {
 	}
 }
 
-pub fn (mut p Parser) struct_decl_field() !ast.StructField {
+pub fn (mut p Parser) struct_field_decl() !ast.StructField {
 	$if trace_parser ? {
 		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
 		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
-	mut cur := p.cur()
+	cur := p.cur()
 	start_pos := cur.pos()
 	p.expect(.ident) or { return error('(${@FILE_LINE}) ${err.msg()}') }
 	type := p.type()
+
+	mut default_value := ?ast.Expr(none)
+	if p.match(.assign) {
+		default_value = p.expr(.lowest)
+	}
 	return ast.StructField{
-		pos:   start_pos
-		ident: cur.lexeme
-		type:  type
+		pos:     start_pos
+		ident:   cur.lexeme
+		type:    type
+		default: default_value
 	}
 }
 
