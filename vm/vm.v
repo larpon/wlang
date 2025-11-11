@@ -205,6 +205,11 @@ pub fn (mut v VM) compile(config Config) !Closure {
 	if os.is_file(config.file) {
 		source_code = os.read_file(config.file)!
 	}
+
+	$if dump_source ? {
+		dump(source_code)
+	}
+
 	mut s := scanner.make(source: source_code, file: config.file)
 	// eprintln('scanning "${file}"...')
 	tokens := s.scan_all()
