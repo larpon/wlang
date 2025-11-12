@@ -70,7 +70,6 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 				c.error('only "=" allowed in assignment expressions', pos: expr.operator.pos())
 				return
 			}
-			// dump()
 			// emit operations for the ident / accessor
 			c.expr(expr.left)
 
@@ -85,7 +84,18 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 				)
 				return
 			}
+
 			op_code := unsafe { OpCode(c.fun.chunk.code[c.i_last_op]) }
+
+			if op_code == .member {
+				c.remove_last_op()
+				c.expr(expr.right)
+				c.emit_op(.member_set)
+				// NOTE: this is accounting for the `emit_op(.pop)` when compiling `ExprStmt`...
+				c.emit_op(.nil)
+				return
+			}
+
 			assert Chunk.instruction_operands(op_code) == 1
 			if op_code !in [OpCode.get_global, .get_local] {
 				c.error('Use `::` (const) or `:=` (mutable) to declare a variable (op_code == ${op_code})',
@@ -147,7 +157,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 		ast.MemberExpr {
 			c.expr(expr.left)
 			c.emit_constant(expr.ident)
-			c.emit_op(.member)
+			c.emit_op(.member) // TODO: consider just using .index since they do ~ the same things currently
 		}
 		ast.ArrayInitExpr {
 			assert expr.exprs.len <= 255, 'TODO: array length'

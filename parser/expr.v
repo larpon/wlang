@@ -551,7 +551,7 @@ pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
 		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
 		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
-	// defer { p.next() }
+
 	tok := p.cur()
 	start_pos := tok.pos()
 

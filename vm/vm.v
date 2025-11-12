@@ -86,7 +86,7 @@ pub fn (mut v VM) shutdown() {
 
 pub fn (mut v VM) stack_push(value Value) {
 	$if debug_stack ? {
-		eprintln('${@FN} ${value.string()}')
+		eprintln('        | ${@FN} ${value.string().replace('\n', ' ')}')
 	}
 	if v.stack_ip >= c_stack_max {
 		v.error('(${@FILE_LINE}) ${@FN} stack overflow (>= ${c_stack_max}) while pushing "${value}"')
@@ -105,7 +105,7 @@ pub fn (mut v VM) stack_pop() Value {
 	}
 	v.last_pop = v.stack[v.stack_ip]
 	$if debug_stack ? {
-		eprintln('${@FN}  ${v.last_pop.string()}')
+		eprintln('        | ${@FN}  ${v.last_pop.string().replace('\n', ' ')}')
 	}
 
 	return v.last_pop
@@ -333,7 +333,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 			for i in 0 .. v.stack_ip {
 				value := v.stack[i]
 				print('[ ')
-				print(value.literal())
+				print(value.literal().replace('\n', ' '))
 				print(' ]')
 			}
 			println('')
@@ -356,9 +356,6 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 			.call {
 				arg_count := frame.read_byte()
 				f := v.stack_peek(arg_count)
-				// $if debug_execution ? {
-				// 	eprintln('> .${instruction} arg_count: ${arg_count}')
-				// }
 				v.call_value(f, arg_count) or {
 					v.runtime_error('(${@FILE_LINE}) error calling function: ${err.msg()}')
 					return .runtime_error
@@ -585,6 +582,15 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				// }
 				value := v.stack_pop()
 				v.globals[index] = value
+				$if debug_execution ? {
+					print('        |< globals')
+					for i in 0 .. index + 1 {
+						print('[ ')
+						print(v.globals[i].literal().replace('\n', ' '))
+						print(' ]')
+					}
+					println('')
+				}
 			}
 			.get_local {
 				slot := frame.read_byte()
@@ -612,11 +618,23 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 			}
 			.member {
 				member := v.stack_pop() as string
-				left := v.stack_pop() as Struct
-				v.execute_struct_member_access(left, member) or {
-					v.runtime_error('(${@FILE_LINE}) ${instruction} failed executing member access expression: ${err.msg()}')
+				left := v.stack_pop() // as Struct
+				// TODO: A StructMember as part of the `Value` sumtype?
+				// But that would then require unpacking everywhere, maybe wait and see how methods calls turns out.
+				v.execute_struct_member_expr(left, member) or {
+					v.runtime_error('(${@FILE_LINE}) ${instruction} failed executing member get expression: ${err.msg()}')
 					return .runtime_error
 				}
+			}
+			.member_set {
+				value := v.stack_pop()
+				member := v.stack_pop() as string
+				mut left := v.stack_pop() as Struct
+				left.set_member(member, value)
+				// v.execute_struct_member_set(mut left, member, value) or {
+				// 	v.runtime_error('(${@FILE_LINE}) ${instruction} failed executing member set expression: ${err.msg()}')
+				// 	return .runtime_error
+				// }
 			}
 			.index {
 				index := v.stack_pop()
@@ -653,7 +671,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 			for i in 0 .. v.stack_ip {
 				value := v.stack[i]
 				print('[ ')
-				print(value.literal())
+				print(value.literal().replace('\n', ' '))
 				print(' ]')
 			}
 			println('\n        |')
@@ -679,11 +697,16 @@ pub fn (mut v VM) execute_index_expr(left Value, index Value) ! {
 	return error('index operator not supported for type `${left.kind()}`.')
 }
 
-fn (mut v VM) execute_struct_member_access(s Struct, member string) ! {
-	value := s.get_member(member) or {
-		return error('getting member value from struct failed: ${err.msg()}')
+// TODO: merge/use with execute_index_expr
+fn (mut v VM) execute_struct_member_expr(left Value, member string) ! {
+	if left is Struct {
+		value := left.get_member(member) or {
+			return error('getting member value from struct failed: ${err.msg()}')
+		}
+		v.stack_push(value)
+	} else {
+		return error('member operator not supported for type `${left.kind()}`.')
 	}
-	v.stack_push(value)
 }
 
 fn (mut v VM) execute_array_index(array []Value, index int) ! {
@@ -735,7 +758,7 @@ pub fn (v &VM) stack_dump() {
 	for i in 0 .. v.stack_ip {
 		value := v.stack[i]
 		print('[ ')
-		print(value.literal())
+		print(value.literal().replace('\n', ' '))
 		print(' ]')
 	}
 	println('===')
@@ -863,7 +886,7 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			return offset + 1 + 4
 		}
 		.nil, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate, .true,
-		.false, .print, .pop, .member, .index, .current_closure {
+		.false, .print, .pop, .member, .member_set, .index, .current_closure { // .member_get, .member_call,
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 			// return offset + 1
 		}
