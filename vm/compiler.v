@@ -249,7 +249,7 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 			}
 			return symbol
 		}
-		return error('${@FILE_LINE} ${@FN} failed to resolve identifier "${ident}"')
+		return error('${@FILE_LINE} ${@FN} failed to resolve identifier "${ident}". Use `::` (const) or `:=` (mutable) to declare a variable')
 	}
 	$if trace_compiler ? || trace_compiler_var ? {
 		eprintln('< (${ptr_str(c)}) ${@FN} "${sym.ident}" @${sym.index} (${sym.scope})')
