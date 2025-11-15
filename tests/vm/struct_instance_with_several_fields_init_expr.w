@@ -14,3 +14,5 @@ f1 = 3
 
 println(f1)
 println(s)
+assert f1 == 3
+assert s.f1 == 2
