@@ -159,11 +159,8 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 
 pub fn (mut c Compiler) struct_decl_stmt(stmt ast.StructDeclStmt) {
 	c.define_var(stmt.ident, is_const: true)
-	// NOTE: these show up as <NIl> values in the VM.globals array, since only the struct name (ident) is stored, the
-	// indicies of the fields are never used/refrenced in the VM (but *is* used in the compiler) so they effectively
-	// just become gaps in that array. Currently it is not a problem besides being noise. ¯\_(ツ)_/¯
 	for field in stmt.fields {
-		c.define_var(field.ident, is_const: true)
+		c.define_var(field.ident, scope: .member, is_const: true)
 	}
 }
 

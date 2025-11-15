@@ -1,7 +1,7 @@
 import w.vm { OpCode, Value }
 import w.asserts
 
-fn test_chunk_state_of_struct_with_one_field_access() {
+fn test_chunk_state_of_struct_member_get_access() {
 	code := 'struct Struct{f1 int}; s :: Struct{f1: 1}; s.f1'
 	mut av, acl, acf := asserts.compile_code(code)!
 
@@ -18,9 +18,9 @@ fn test_chunk_state_of_struct_with_one_field_access() {
 	// 0006
 	assert acl.fun.chunk.code[6..8] == [u8(OpCode.struct), 1]
 	// 0008
-	assert acl.fun.chunk.code[8..10] == [u8(OpCode.set_global), 2]
+	assert acl.fun.chunk.code[8..10] == [u8(OpCode.set_global), 1]
 	// 0010
-	assert acl.fun.chunk.code[10..12] == [u8(OpCode.get_global), 2]
+	assert acl.fun.chunk.code[10..12] == [u8(OpCode.get_global), 1]
 	// 0012
 	assert acl.fun.chunk.code[12..14] == [u8(OpCode.constant), 3]
 	// 0014

@@ -127,6 +127,7 @@ pub enum Scope as u8 {
 	global
 	local
 	function
+	member
 	free
 }
 
@@ -138,11 +139,11 @@ pub struct VarConfig {
 }
 
 pub fn (mut c Compiler) load_symbol(symbol Symbol) {
-	$if trace_compiler ? {
+	$if trace_compiler ? || trace_compiler_var ? {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})')
 		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})') }
 	}
-	if symbol.scope != Scope.function {
+	if symbol.scope !in [Scope.function, .member] {
 		assert symbol.index >= 0 && symbol.index <= 255, 'invalid symbol.index ${symbol.index}'
 	}
 	match symbol.scope {
@@ -158,6 +159,7 @@ pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 		.function {
 			c.emit_op(.current_closure)
 		}
+		.member {}
 	}
 }
 
@@ -171,36 +173,9 @@ pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 // 	}
 // }
 
-pub fn (mut c Compiler) define_function(ident string) Symbol {
-	$if trace_compiler ? {
-		eprintln('> (${ptr_str(c)}) ${@FN} "${ident}"')
-		defer {
-			sym := c.symbols[ident]
-			eprintln('< (${ptr_str(c)}) ${@FN} "${ident}" @${sym.index} (${sym.scope})')
-		}
-	}
-
-	// TODO: make a way more efficient symbol table
-
-	// eprintln('compiler (${ptr_str(c)}) symbol.index: -1 ident: "${ident}" scope: "${scope}"')
-	symbol := Symbol{
-		ident:    ident
-		scope:    .function
-		is_const: true
-		index:    -1
-	}
-	// eprintln('defining var symbol "${ident}" as ${scope}:')
-	c.symbols[ident] = symbol
-	return symbol
-}
-
 pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) Symbol {
-	$if trace_compiler ? {
+	$if trace_compiler ? || trace_compiler_var ? {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${ident}"')
-		defer {
-			sym := c.symbols[ident]
-			eprintln('< (${ptr_str(c)}) ${@FN} "${ident}" @${sym.index} (${sym.scope})')
-		}
 	}
 
 	mut scope := if c.enclosing == unsafe { nil } { Scope.global } else { Scope.local }
@@ -212,7 +187,12 @@ pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) Symbol {
 		scope = force_scope
 	}
 
-	var_index := c.num_defs
+	// NOTE: functions and members is only used in the compiler so this is to prevent "<NIL>-holes" in the VM `globals`.
+	var_index := match scope {
+		.function { -1 }
+		.member { -2 }
+		else { c.num_defs }
+	}
 	// eprintln('compiler (${ptr_str(c)}) symbol.index: ${var_index} ident: "${ident}" scope: "${scope}"')
 	symbol := Symbol{
 		ident:    ident
@@ -222,12 +202,22 @@ pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) Symbol {
 	}
 	// eprintln('defining var symbol "${ident}" as ${scope}:')
 	c.symbols[ident] = symbol
-	c.num_defs++
+	match scope {
+		.function, .member {
+			// NOTE: functions and members is only used in the compiler so this is to prevent "<NIL>-holes" in the VM `globals`.
+		}
+		else {
+			c.num_defs++
+		}
+	}
+	$if trace_compiler ? || trace_compiler_var ? {
+		eprintln('< (${ptr_str(c)}) ${@FN} "${ident}" index: ${symbol.index} (${symbol.scope})')
+	}
 	return symbol
 }
 
 pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
-	$if trace_compiler ? {
+	$if trace_compiler ? || trace_compiler_var ? {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${ident}"')
 	}
 
@@ -243,7 +233,7 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 
 			// "free" symbol
 			c.free_symbols << symbol
-			$if trace_compiler ? {
+			$if trace_compiler ? || trace_compiler_var ? {
 				eprintln('+ (${ptr_str(c)}) ${@FN} freeing "${symbol.ident}" @${symbol.index} (${symbol.scope}) ...')
 			}
 			c.enclosing.symbols[ident] = Symbol{
@@ -252,14 +242,14 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 				scope: .free
 			}
 			symbol = c.enclosing.symbols[ident]
-			$if trace_compiler ? {
+			$if trace_compiler ? || trace_compiler_var ? {
 				eprintln('< (${ptr_str(c)}) ${@FN} freed as "${symbol.ident}" @${symbol.index} (${symbol.scope})')
 			}
 			return symbol
 		}
 		return error('${@FILE_LINE} ${@FN} failed to resolve identifier "${ident}"')
 	}
-	$if trace_compiler ? {
+	$if trace_compiler ? || trace_compiler_var ? {
 		eprintln('< (${ptr_str(c)}) ${@FN} "${sym.ident}" @${sym.index} (${sym.scope})')
 	}
 	return sym

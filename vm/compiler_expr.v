@@ -253,7 +253,7 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 		nc.enclosing = unsafe { &c }
 		nc.init(.function)
 
-		nc.define_function(expr.ident)
+		nc.define_var(expr.ident, scope: .function, is_const: true)
 		for param in expr.params {
 			// eprintln('compiler (${ptr_str(c)}) transferring ${expr.captures.len} params')
 			nc.define_var(param.ident, is_const: true)

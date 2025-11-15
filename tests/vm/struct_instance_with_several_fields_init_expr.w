@@ -9,6 +9,7 @@ s := Struct{
   f2: 'two'
 }
 
+f1 := 1
 f1 = 3
 
 println(f1)
