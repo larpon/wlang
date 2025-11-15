@@ -163,7 +163,8 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 			ast.Type.primitive(typ)
 		}
 		ast.FnExpr {
-			expr.return_type
+			// expr.return_type // TODO: should be function *with* skeleton/definition ???
+			ast.Type.primitive(.function)
 		}
 		// ast.Comment {
 		// 	ast.Type.primitive(.comment)
