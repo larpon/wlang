@@ -147,6 +147,7 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 	symbol := c.define_var(stmt.ident, is_const: stmt.is_const)
 
 	c.expr(value)
+
 	// :: = const, := = variable
 	if symbol.scope == .global {
 		c.emit_op_byte(.set_global, u8(symbol.index))
@@ -154,6 +155,21 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 		c.emit_op_byte(.set_local, u8(symbol.index))
 	} else {
 		panic('unsupported scope ${symbol.scope}')
+	}
+
+	if mut value is ast.StructInitExpr {
+		// TODO: this solution is bad but fairly simple and works. We redundantly store the whole method (closure) on each
+		// struct *instance* as members. Another way to solve it might be to store/transfer the methods (closures) globally
+		// once when compiling the `StructDeclStmt` and then issue a `.member_call` that find the correct stored method in
+		// the VM somehow. Let's see what happens when receivers are implemented...
+		for kv_pair in value.methods {
+			c.emit_op_byte(.get_global, u8(symbol.index))
+			key_ident := (kv_pair.key as ast.IdentExpr).value
+			c.emit_constant(key_ident)
+			c.expr(kv_pair.value)
+			c.emit_op(.member_set)
+			return
+		}
 	}
 }
 

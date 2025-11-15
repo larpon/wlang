@@ -64,7 +64,16 @@ pub fn (e Expr) contains_ident(ident string) bool {
 		}
 		StructInitExpr {
 			mut exprs_has := false
-			for kv_pair in e.members {
+			for kv_pair in e.fields {
+				if kv_pair.key.contains_ident(ident) {
+					exprs_has = true
+					break
+				} else if kv_pair.value.contains_ident(ident) {
+					exprs_has = true
+					break
+				}
+			}
+			for kv_pair in e.methods {
 				if kv_pair.key.contains_ident(ident) {
 					exprs_has = true
 					break
@@ -200,7 +209,7 @@ pub fn (e Expr) scope_string() string {
 		}
 		StructInitExpr {
 			mut exprs := ''
-			for kv_pair in e.members {
+			for kv_pair in e.fields {
 				exprs += '${kv_pair.key.scope_string()}: ${kv_pair.value.scope_string()}, '
 			}
 			exprs = exprs.trim_right(', ')
@@ -302,19 +311,35 @@ pub struct StructInitExpr {
 pub mut:
 	pos     w.Pos
 	type    Type
-	members []KeyValueExpr
+	fields  []KeyValueExpr
+	methods []KeyValueExpr
 }
 
-pub fn (sie &StructInitExpr) has_member(ident string) bool {
-	for member in sie.members {
-		if member.key is IdentExpr {
-			if member.key.value == ident {
+pub fn (sie &StructInitExpr) has_field(ident string) bool {
+	for field in sie.fields {
+		if field.key is IdentExpr {
+			if field.key.value == ident {
 				return true
 			}
 		}
 	}
 	return false
 }
+
+pub fn (sie &StructInitExpr) has_method(ident string) bool {
+	for method in sie.methods {
+		if method.key is IdentExpr {
+			if method.key.value == ident {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// pub fn (sie &StructInitExpr) has_member(ident string) bool {
+// 	return sie.has_field(ident) || sie.has_method(ident)
+// }
 
 // [<stuff...>]
 pub struct ArrayInitExpr {
@@ -482,8 +507,12 @@ pub fn (e Expr) used_call_expr() []CallExpr {
 			}
 		}
 		StructInitExpr {
-			for kv_pair in e.members {
-				call_exprs << kv_pair.key.used_call_expr()
+			for kv_pair in e.fields {
+				// call_exprs << kv_pair.key.used_call_expr()
+				call_exprs << kv_pair.value.used_call_expr()
+			}
+			for kv_pair in e.methods {
+				// call_exprs << kv_pair.key.used_call_expr()
 				call_exprs << kv_pair.value.used_call_expr()
 			}
 		}

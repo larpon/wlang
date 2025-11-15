@@ -183,9 +183,11 @@ pub mut:
 // `struct St { f1 int ... }`
 pub struct StructDeclStmt {
 pub mut:
-	pos    w.Pos
-	ident  string
-	fields []StructField
+	pos   w.Pos
+	ident string
+	// arrays used to be able control/maintain the order
+	fields  []StructField
+	methods []FnExpr
 }
 
 // `field <type>`

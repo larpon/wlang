@@ -24,7 +24,8 @@ pub fn (mut p Program) todo_fix_stuff() {
 
 struct FixStructsContext {
 pub mut:
-	struct_decls map[string]StructDeclStmt
+	struct_decls        map[string]StructDeclStmt
+	struct_method_decls map[string]FnExpr
 }
 
 pub type FnVisitNode = fn (mut Program, mut Node, voidptr)
@@ -35,13 +36,22 @@ fn (mut p Program) todo_fix_struct_inits() {
 	// We do that here so the AST contain the values instead of having to look it up somehow independently
 	// for each backend. Especially useful for the bytecode compiler.
 	mut struct_decls := map[string]StructDeclStmt{}
+	mut struct_method_decls := map[string]FnExpr{} // struct ident -> function
 	for body_stmt in p.body {
 		if body_stmt is StructDeclStmt {
 			struct_decls[body_stmt.ident] = body_stmt
 		}
+		if body_stmt is DeclStmt {
+			if body_stmt.value is FnExpr {
+				if receiver := body_stmt.value.receiver {
+					struct_method_decls[receiver.ident] = body_stmt.value
+				}
+			}
+		}
 	}
 	fsc := &FixStructsContext{
-		struct_decls: struct_decls
+		struct_decls:        struct_decls
+		struct_method_decls: struct_method_decls
 	}
 	fn_v := fn (mut p Program, mut node Node, user_ptr voidptr) {
 		mut context := unsafe { &FixStructsContext(user_ptr) }
@@ -50,19 +60,29 @@ fn (mut p Program) todo_fix_struct_inits() {
 				ident := (node.type as UserType).ident
 				if decl := context.struct_decls[ident] {
 					for field in decl.fields {
-						if !node.has_member(field.ident) {
+						if !node.has_field(field.ident) {
 							default := if default_expr := field.default {
 								default_expr
 							} else {
 								field.default_value()
 							}
 
-							node.members << KeyValueExpr{
+							node.fields << KeyValueExpr{
 								key:   IdentExpr{
 									value: field.ident
 								}
 								value: default
 							}
+						}
+					}
+				}
+				for _, method_fn_expr in context.struct_method_decls {
+					if !node.has_method(method_fn_expr.ident) {
+						node.methods << KeyValueExpr{
+							key:   IdentExpr{
+								value: method_fn_expr.ident
+							}
+							value: method_fn_expr
 						}
 					}
 				}

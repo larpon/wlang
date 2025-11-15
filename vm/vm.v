@@ -619,6 +619,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 			.member {
 				member := v.stack_pop() as string
 				left := v.stack_pop() // as Struct
+				// eprintln('${left.literal()}.${member} -> stack')
 				// TODO: A StructMember as part of the `Value` sumtype?
 				// But that would then require unpacking everywhere, maybe wait and see how methods calls turns out.
 				v.execute_struct_member_expr(left, member) or {
@@ -630,6 +631,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				value := v.stack_pop()
 				member := v.stack_pop() as string
 				mut left := v.stack_pop() as Struct
+				// eprintln('${left.ident}.${member} = ${value.literal()}')
 				left.set_member(member, value)
 				// v.execute_struct_member_set(mut left, member, value) or {
 				// 	v.runtime_error('(${@FILE_LINE}) ${instruction} failed executing member set expression: ${err.msg()}')

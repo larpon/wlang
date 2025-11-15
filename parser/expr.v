@@ -599,7 +599,7 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 		)
 	}
 
-	mut members := []ast.KeyValueExpr{}
+	mut fields := []ast.KeyValueExpr{}
 
 	// {...}
 	if p.match(.lcbr) {
@@ -618,7 +618,7 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 
 			value_expr := p.expr(.lowest)
 			// TODO: limit amount of entries!?
-			members << ast.KeyValueExpr{
+			fields << ast.KeyValueExpr{
 				key:   key_expr
 				value: value_expr
 			}
@@ -640,9 +640,9 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 	}
 
 	return ast.StructInitExpr{
-		pos:     start_pos
-		type:    type
-		members: members
+		pos:    start_pos
+		type:   type
+		fields: fields
 	}
 }
 

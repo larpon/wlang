@@ -160,9 +160,10 @@ pub fn (mut f Fmt) expr(expr Expr) string {
 		StructInitExpr {
 			ident := (expr.type as UserType).ident
 			mut exprs := ''
-			for kv_pairs in expr.members {
+			for kv_pairs in expr.fields {
 				exprs += '${f.expr(kv_pairs.key)}: ${f.expr(kv_pairs.value)}\n'
 			}
+			// TODO: methods??
 			exprs = exprs.trim_right('\n')
 			'${ident}{${exprs}}'
 		}

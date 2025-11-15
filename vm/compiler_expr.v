@@ -87,7 +87,6 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 
 			op_code := unsafe { OpCode(c.fun.chunk.code[c.i_last_op]) }
 
-			// TODO: consider just using .index since they do ~ the same things currently
 			if op_code == .member {
 				c.remove_last_op()
 				c.expr(expr.right)
@@ -138,7 +137,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			}
 		}
 		ast.StructInitExpr {
-			assert expr.members.len <= 255, 'TODO: struct members length'
+			assert expr.fields.len <= 255, 'TODO: struct fields length'
 			ident := (expr.type as ast.UserType).ident
 			// TODO: this should ideally be statically checked in a checker step
 			_ := c.resolve_var(ident) or {
@@ -148,12 +147,12 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 				return
 			}
 			c.emit_constant(ident)
-			for kv_pair in expr.members {
+			for kv_pair in expr.fields {
 				key_ident := (kv_pair.key as ast.IdentExpr).value
 				c.emit_constant(key_ident)
 				c.expr(kv_pair.value)
 			}
-			c.emit_op_byte(.struct, u8(expr.members.len))
+			c.emit_op_byte(.struct, u8(expr.fields.len))
 		}
 		ast.MemberExpr {
 			c.expr(expr.left)
@@ -254,6 +253,9 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 		nc.init(.function)
 
 		nc.define_var(expr.ident, scope: .function, is_const: true)
+		if receiver := expr.receiver {
+			nc.define_var(receiver.name, is_const: true)
+		}
 		for param in expr.params {
 			// eprintln('compiler (${ptr_str(c)}) transferring ${expr.captures.len} params')
 			nc.define_var(param.ident, is_const: true)
