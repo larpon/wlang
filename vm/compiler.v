@@ -127,7 +127,6 @@ pub enum Scope as u8 {
 	global
 	local
 	function
-	struct
 	free
 }
 
@@ -147,7 +146,7 @@ pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 		assert symbol.index >= 0 && symbol.index <= 255, 'invalid symbol.index ${symbol.index}'
 	}
 	match symbol.scope {
-		.global, .struct {
+		.global {
 			c.emit_op_byte(.get_global, u8(symbol.index))
 		}
 		.local {
@@ -157,10 +156,6 @@ pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 			c.emit_op_byte(.get_free, u8(symbol.index))
 		}
 		.function {
-			// if !c.is_last_op(.nil) {
-			// 	//c.remove_last_op()
-			//      c.emit_op(.nil)
-			// }
 			c.emit_op(.current_closure)
 		}
 	}
@@ -199,31 +194,6 @@ pub fn (mut c Compiler) define_function(ident string) Symbol {
 	return symbol
 }
 
-// TODO: maybe move the functionality of this and `define_function` to `define_var` and rename that to `define_symbol`,
-// also remove the result error (!), since it cannot fail other that on OS / allocation level?
-// pub fn (mut c Compiler) define_struct(ident string) Symbol {
-// 	$if trace_compiler ? {
-// 		eprintln('> (${ptr_str(c)}) ${@FN} "${ident}"')
-// 		defer {
-// 			sym := c.symbols[ident]
-// 			eprintln('< (${ptr_str(c)}) ${@FN} "${ident}" @${sym.index} (${sym.scope})')
-// 		}
-// 	}
-//
-// 	// TODO: make a way more efficient symbol table
-//
-// 	// eprintln('compiler (${ptr_str(c)}) symbol.index: -1 ident: "${ident}" scope: "${scope}"')
-// 	symbol := Symbol{
-// 		ident:    ident
-// 		scope:    .struct
-// 		is_const: true
-// 		index:    -2
-// 	}
-// 	// eprintln('defining var symbol "${ident}" as ${scope}:')
-// 	c.symbols[ident] = symbol
-// 	return symbol
-// }
-
 pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) Symbol {
 	$if trace_compiler ? {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${ident}"')
@@ -236,19 +206,13 @@ pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) Symbol {
 	mut scope := if c.enclosing == unsafe { nil } { Scope.global } else { Scope.local }
 
 	// TODO: make a way more efficient symbol table
-	var_index := c.num_defs
-	//  if scope == .global {
-	// 	c.fun.chunk.add_constant(ident)
-	// } else {
-	//    c.num_defs
-	// 	// c.symbols.len
-	// }
 
 	if force_scope := var_config.scope {
 		// eprintln('forcing scope "${force_scope}" from config on "${ident}".')
 		scope = force_scope
 	}
 
+	var_index := c.num_defs
 	// eprintln('compiler (${ptr_str(c)}) symbol.index: ${var_index} ident: "${ident}" scope: "${scope}"')
 	symbol := Symbol{
 		ident:    ident
@@ -271,14 +235,6 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 		if c.enclosing != unsafe { nil } {
 			mut symbol := c.enclosing.resolve_var(ident)!
 			if symbol.scope == .global {
-				// eprintln('resolved "${symbol.ident}" in parent scope ${symbol.scope}.')
-				// eprintln('Symbol "${symbol.ident}" in parent scope ${symbol.scope} from: ${symbol.index}.')
-				// symbol = c.define_var(symbol.ident, VarConfig{
-				// 	...symbol.config
-				// 	scope: .global
-				// })!
-				// eprintln('Symbol "${symbol.ident}" in parent scope ${symbol.scope} to: ${symbol.index}.')
-				// eprintln('transferred "${ident}" to global scope of compiler (${ptr_str(c)}).')
 				$if trace_compiler ? {
 					eprintln('< (${ptr_str(c)}) ${@FN} from global enclosing "${symbol.ident}" @${symbol.index} (${symbol.scope})')
 				}
@@ -310,21 +266,16 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 }
 
 pub fn (mut c Compiler) emit_op(op_code OpCode) int {
-	// c.fun.chunk.write_op(op_code, pos: c.parser.cur.pos())
 	c.i_prev_op = c.i_last_op
 	c.i_last_op = c.fun.chunk.write_op(op_code)
 	return c.i_last_op
 }
 
 pub fn (mut c Compiler) emit_byte(b u8) int {
-	// c.fun.chunk.write(b, pos: c.parser.cur.pos())
 	return c.fun.chunk.write(b)
 }
 
 pub fn (mut c Compiler) emit_op_byte(op_code OpCode, b1 u8) int {
-	// // "emit_bytes" / emitBytes
-	// c.fun.chunk.write_op(op_code, pos: c.parser.cur.pos())
-	// c.fun.chunk.write(b2, pos: c.parser.cur.pos())
 	code_index := c.emit_op(op_code)
 	c.fun.chunk.write(b1)
 	return code_index
@@ -341,9 +292,6 @@ pub fn (mut c Compiler) emit_op_short(op_code OpCode, b u16) int {
 }
 
 pub fn (mut c Compiler) emit_constant(value Value) {
-	// return c.fun.chunk.write_constant(value, pos: c.parser.cur.pos())
-	// return c.fun.chunk.write_constant(value) //, pos: c.parser.cur.pos())
-
 	index := c.fun.chunk.add_constant(value)
 	if index > max_u8 {
 		eprintln('NOTE: Using .constant_u32 ...')
@@ -355,11 +303,8 @@ pub fn (mut c Compiler) emit_constant(value Value) {
 		// }
 		// return index // c.constants.len - 1
 	}
-	// c.write_op(.constant, meta)
 	assert index >= 0 && index <= max_u8
 	c.emit_op_byte(.constant, u8(index))
-	// c.write(u8(index), meta)
-	// return index // c.constants.len - 1
 }
 
 pub fn (mut c Compiler) emit_closure(value Value, amount_free_vars int) {
@@ -374,7 +319,6 @@ pub fn (mut c Compiler) emit_closure(value Value, amount_free_vars int) {
 		// }
 		// return index // c.constants.len - 1
 	}
-	// c.write_op(.constant, meta)
 	assert fn_index >= 0 && fn_index <= max_u8
 	c.emit_op(.closure)
 	c.emit_byte(u8(fn_index))
@@ -504,18 +448,6 @@ pub fn (mut c Compiler) emit_loop(loop_start int) int {
 	ci := c.emit_op_short(.loop, u16(loop_start))
 	return ci // code index where '.loop' was inserted
 }
-
-// pub fn (mut c Compiler) emit_loop(loop_start int) {
-// 	c.emit_op(.loop)
-//
-// 	offset := c.fun.chunk.code.len - loop_start + 2
-// 	if offset > max_u16 {
-// 		c.error('loop body too large. Max is ${max_u16}')
-// 	}
-//
-// 	c.emit_byte(u8((offset >> 8) & 0xff))
-// 	c.emit_byte(u8(offset & 0xff))
-// }
 
 pub fn new_compiler(config Config) &Compiler {
 	c := &Compiler{

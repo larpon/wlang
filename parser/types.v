@@ -143,6 +143,7 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 			ast.Type.primitive(typ)
 		}
 		ast.CallExpr {
+			// <callee>(...)
 			p.type_from_expr(expr.callee) // TODO: figure out/check if this is correct
 		}
 		ast.IndexExpr {
@@ -152,8 +153,9 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 		}
 		ast.MemberExpr {
 			// <left>.<ident>
-			typ := p.type_from_expr(expr.left).type // TODO: figure out/check if this is correct
-			ast.Type.primitive(typ)
+			p.types.get_ident(expr.ident) or { return ast.Type.primitive(.unknown) }
+			// typ := p.type_from_expr(expr.left).type // TODO: figure out/check if this is correct
+			// ast.Type.primitive(typ)
 		}
 		ast.GroupExpr {
 			// (<expr>)

@@ -73,7 +73,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			// emit operations for the ident / accessor
 			c.expr(expr.left)
 
-			// TODO: these lookups and checks for const / declared is very slow, they should be done in a
+			// TODO: (/start) these lookups and checks for const / declared is very slow, they should be done in a
 			// checker step beforehand somehow or alternatively by using a ".get_global_const" (so we know it is a const)
 			// - also track declarations?!
 
@@ -87,6 +87,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 
 			op_code := unsafe { OpCode(c.fun.chunk.code[c.i_last_op]) }
 
+			// TODO: consider just using .index since they do ~ the same things currently
 			if op_code == .member {
 				c.remove_last_op()
 				c.expr(expr.right)
@@ -123,7 +124,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			// 		return
 			// 	}
 			// }
-			// TODO: END
+			// TODO: (/end)
 
 			// emit operations for the value
 			c.expr(expr.right)
@@ -157,7 +158,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 		ast.MemberExpr {
 			c.expr(expr.left)
 			c.emit_constant(expr.ident)
-			c.emit_op(.member) // TODO: consider just using .index since they do ~ the same things currently
+			c.emit_op(.member)
 		}
 		ast.ArrayInitExpr {
 			assert expr.exprs.len <= 255, 'TODO: array length'
@@ -238,18 +239,6 @@ pub fn (mut c Compiler) operator(tok Token) {
 }
 
 pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
-	// dump('${@FN}')
-	// pub struct FnExpr {
-	// pub mut:
-	// 	pos         w.Pos
-	// 	ident       string
-	// 	receiver    ?Receiver
-	// 	captures    []string
-	// 	params      []FnParameter
-	// 	body        ?Stmt
-	// 	return_type Type
-	// }
-
 	// if expr.is_anon() {
 	// 	// TODO: should be a checker error?!
 	// 	c.error('can not declare a function with no name. Use `name :: fn() ...` or `fn name() ...` to declare a function',
@@ -259,24 +248,15 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 	// }
 
 	if body := expr.body {
-		// dump(expr)
 		mut nc := make_compiler(c.config)
 		// mut nc := new_compiler(c.config)
 		nc.enclosing = unsafe { &c }
 		nc.init(.function)
 
-		// dump(expr.ident)
 		nc.define_function(expr.ident)
-		// dump(c)
 		for param in expr.params {
 			// eprintln('compiler (${ptr_str(c)}) transferring ${expr.captures.len} params')
 			nc.define_var(param.ident, is_const: true)
-			//    or {
-			// 	c.error('(${@FILE_LINE}) failed defining const variable: ${err.msg()}',
-			// 		pos: expr.pos
-			// 	)
-			// 	return
-			// }
 		}
 
 		// eprintln('compiler (${ptr_str(nc)}) is compiling...')
@@ -316,14 +296,11 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 
 		chunk := nc.chunk()
 
+		// transfer errors
 		if nc.errors.len > 0 {
-			// mut errors := ''
 			for e in nc.errors {
-				// errors += e.msg() + '\n'
-
 				c.errors << e
 			}
-			// return error(errors.trim('\n'))
 		}
 		nc.shutdown()
 
@@ -334,16 +311,10 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 			num_locals: num_locals
 		}
 
-		// clo := Closure{
-		// 	fun: fun
-		// }
-
 		// NOTE: no need to restore "current": current = current->enclosing;
 		// NOTE: not on heap currently
 		// unsafe { free(nc) }
 
-		// global_index := c.define_var(expr.ident, scope: .global, is_const: true)
-		// c.emit_op_byte(.set_global, u8(global_index))
 		c.emit_closure(fun, expr.captures.len)
 	}
 }
