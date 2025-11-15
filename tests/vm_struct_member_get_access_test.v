@@ -18,9 +18,9 @@ fn test_chunk_state_of_struct_member_get_access() {
 	// 0006
 	assert acl.fun.chunk.code[6..8] == [u8(OpCode.struct), 1]
 	// 0008
-	assert acl.fun.chunk.code[8..10] == [u8(OpCode.set_global), 1]
+	assert acl.fun.chunk.code[8..10] == [u8(OpCode.set_global), 0]
 	// 0010
-	assert acl.fun.chunk.code[10..12] == [u8(OpCode.get_global), 1]
+	assert acl.fun.chunk.code[10..12] == [u8(OpCode.get_global), 0]
 	// 0012
 	assert acl.fun.chunk.code[12..14] == [u8(OpCode.constant), 3]
 	// 0014

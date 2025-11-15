@@ -18,9 +18,9 @@ fn test_chunk_state_of_struct_with_one_field_access() {
 	// 0006
 	assert acl.fun.chunk.code[6..8] == [u8(OpCode.struct), 1]
 	// 0008
-	assert acl.fun.chunk.code[8..10] == [u8(OpCode.set_global), 1]
+	assert acl.fun.chunk.code[8..10] == [u8(OpCode.set_global), 0]
 	// 0010
-	assert acl.fun.chunk.code[10..12] == [u8(OpCode.get_global), 1]
+	assert acl.fun.chunk.code[10..12] == [u8(OpCode.get_global), 0]
 	// 0012
 	assert acl.fun.chunk.code[12..14] == [u8(OpCode.constant), 3]
 	// 0014
@@ -32,7 +32,7 @@ fn test_chunk_state_of_struct_with_one_field_access() {
 	// 0018
 	assert acl.fun.chunk.code[18..19] == [u8(OpCode.pop)]
 	// 0019
-	assert acl.fun.chunk.code[19..21] == [u8(OpCode.get_global), 1]
+	assert acl.fun.chunk.code[19..21] == [u8(OpCode.get_global), 0]
 	// 0021
 	assert acl.fun.chunk.code[21..23] == [u8(OpCode.constant), 5]
 	// 0023

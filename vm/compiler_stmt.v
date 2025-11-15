@@ -158,7 +158,7 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 }
 
 pub fn (mut c Compiler) struct_decl_stmt(stmt ast.StructDeclStmt) {
-	c.define_var(stmt.ident, is_const: true)
+	c.define_var(stmt.ident, scope: .struct, is_const: true)
 	for field in stmt.fields {
 		c.define_var(field.ident, scope: .member, is_const: true)
 	}

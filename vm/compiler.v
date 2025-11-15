@@ -127,6 +127,7 @@ pub enum Scope as u8 {
 	global
 	local
 	function
+	struct
 	member
 	free
 }
@@ -159,7 +160,7 @@ pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 		.function {
 			c.emit_op(.current_closure)
 		}
-		.member {}
+		.struct, .member {}
 	}
 }
 
@@ -190,7 +191,8 @@ pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) Symbol {
 	// NOTE: functions and members is only used in the compiler so this is to prevent "<NIL>-holes" in the VM `globals`.
 	var_index := match scope {
 		.function { -1 }
-		.member { -2 }
+		.struct { -2 }
+		.member { -3 }
 		else { c.num_defs }
 	}
 	// eprintln('compiler (${ptr_str(c)}) symbol.index: ${var_index} ident: "${ident}" scope: "${scope}"')
@@ -203,7 +205,7 @@ pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) Symbol {
 	// eprintln('defining var symbol "${ident}" as ${scope}:')
 	c.symbols[ident] = symbol
 	match scope {
-		.function, .member {
+		.function, .struct, .member {
 			// NOTE: functions and members is only used in the compiler so this is to prevent "<NIL>-holes" in the VM `globals`.
 		}
 		else {
