@@ -87,7 +87,8 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 
 			op_code := unsafe { OpCode(c.fun.chunk.code[c.i_last_op]) }
 
-			if op_code == .member {
+			// handles assign of struct fields `s.field = <expr>`
+			if op_code == .member_get {
 				c.remove_last_op()
 				c.expr(expr.right)
 				c.emit_op(.member_set)
@@ -158,7 +159,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 		ast.MemberExpr {
 			c.expr(expr.left)
 			c.emit_constant(expr.ident)
-			c.emit_op(.member)
+			c.emit_op(.member_get)
 		}
 		ast.ArrayInitExpr {
 			assert expr.exprs.len <= 255, 'TODO: array length'

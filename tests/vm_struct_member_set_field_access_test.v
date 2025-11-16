@@ -36,7 +36,7 @@ fn test_chunk_state_of_struct_with_one_field_access() {
 	// 0021
 	assert acl.fun.chunk.code[21..23] == [u8(OpCode.constant), 5]
 	// 0023
-	assert acl.fun.chunk.code[23..24] == [u8(OpCode.member)]
+	assert acl.fun.chunk.code[23..24] == [u8(OpCode.member_get)]
 	// 0024
 	assert acl.fun.chunk.code[24..25] == [u8(OpCode.pop)]
 	// 0025

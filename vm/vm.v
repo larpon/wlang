@@ -616,7 +616,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				current_closure := v.current_frame().closure
 				v.stack_push(current_closure)
 			}
-			.member {
+			.member_get {
 				member := v.stack_pop() as string
 				left := v.stack_pop() // as Struct
 				// eprintln('${left.literal()}.${member} -> stack')
@@ -876,7 +876,7 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			return offset + 1 + 4
 		}
 		.nil, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate, .true,
-		.false, .print, .pop, .member, .member_set, .index, .current_closure {
+		.false, .print, .pop, .member_get, .member_set, .index, .current_closure {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 			// return offset + 1
 		}

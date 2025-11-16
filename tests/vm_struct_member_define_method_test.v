@@ -36,7 +36,7 @@ fn test_chunk_state_of_struct_with_one_field_one_method_no_receiver_use() {
 	// 0025
 	assert acl.fun.chunk.code[25..27] == [u8(OpCode.constant), 6]
 	// 0027
-	assert acl.fun.chunk.code[27..28] == [u8(OpCode.member)]
+	assert acl.fun.chunk.code[27..28] == [u8(OpCode.member_get)]
 	// 0028
 	assert acl.fun.chunk.code[28..29] == [u8(OpCode.pop)]
 	// 0029
@@ -44,7 +44,7 @@ fn test_chunk_state_of_struct_with_one_field_one_method_no_receiver_use() {
 	// 0031
 	assert acl.fun.chunk.code[31..33] == [u8(OpCode.constant), 7]
 	// 0033
-	assert acl.fun.chunk.code[33..34] == [u8(OpCode.member)]
+	assert acl.fun.chunk.code[33..34] == [u8(OpCode.member_get)]
 	// 0034
 	assert acl.fun.chunk.code[34..36] == [u8(OpCode.call), 0]
 	// 0036
