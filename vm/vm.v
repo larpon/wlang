@@ -888,7 +888,7 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			return offset + 1 + 4
 		}
 		.nil, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate, .true,
-		.false, .print, .pop, .member, .member_set, .index, .current_closure { // .member_get, .member_call,
+		.false, .print, .pop, .member, .member_set, .index, .current_closure {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 			// return offset + 1
 		}

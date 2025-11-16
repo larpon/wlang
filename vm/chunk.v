@@ -35,9 +35,7 @@ pub enum OpCode as u8 {
 	loop
 	struct
 	member
-	// member_get
 	member_set
-	// member_call
 	array
 	map
 	index
@@ -106,8 +104,7 @@ pub fn Chunk.instruction_size(op_code OpCode) int {
 pub fn Chunk.instruction_operands(op_code OpCode) int {
 	return match op_code {
 		.nil, .return, .return_value, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide,
-		.not, .negate, .true, .false, .print, .pop, .member, .member_set, .index,  //  .member_get, .member_call,
-		.current_closure {
+		.not, .negate, .true, .false, .print, .pop, .member, .member_set, .index, .current_closure {
 			0
 		}
 		.constant, .struct, .array, .map, .call, .get_local, .set_local, .get_global, .set_global,
