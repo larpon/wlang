@@ -634,9 +634,14 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 			.member_set {
 				value := v.stack_pop()
 				member := v.stack_pop() as string
-				mut left := v.stack_pop() as Struct
-				// eprintln('${left.ident}.${member} = ${value.literal()}')
-				left.set_member(member, value)
+				mut left := v.stack_pop()
+				if mut left is Struct {
+					// eprintln('${left.ident}.${member} = ${value.literal()}')
+					left.set_member(member, value)
+				} else {
+					v.runtime_error('(${@FILE_LINE}) ${instruction} failed: operator not supported for type `${left.kind()}`')
+					return .runtime_error
+				}
 			}
 			.index {
 				index := v.stack_pop()
