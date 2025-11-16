@@ -281,6 +281,20 @@ pub fn (mut p Program) visit_expr(mut expr Expr, fun FnVisitNode, ctx voidptr) {
 		FloatLitExpr {}
 		StringExpr {}
 		StructInitExpr {
+			for mut kv_pairs in expr.fields {
+				p.visit_expr(mut kv_pairs.key, fun, ctx)
+				p.visit_expr(mut kv_pairs.value, fun, ctx)
+			}
+			for mut kv_pairs in expr.methods {
+				p.visit_expr(mut kv_pairs.key, fun, ctx)
+				p.visit_expr(mut kv_pairs.value, fun, ctx)
+			}
+		}
+		FnExpr {
+			if mut body := expr.body {
+				p.visit_stmt(mut body, fun, ctx)
+				expr.body = body
+			}
 		}
 		else {}
 	}
