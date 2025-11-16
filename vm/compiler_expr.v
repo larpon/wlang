@@ -152,6 +152,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 				c.emit_constant(key_ident)
 				c.expr(kv_pair.value)
 			}
+			// NOTE: see `Compiler` `decl_stmt` for handling of `expr.methods`
 			c.emit_op_byte(.struct, u8(expr.fields.len))
 		}
 		ast.MemberExpr {
