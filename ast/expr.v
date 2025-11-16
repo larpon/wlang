@@ -418,6 +418,37 @@ pub mut:
 	return_type Type
 }
 
+@[flag]
+pub enum CallType {
+	function
+	method
+	closure
+}
+
+pub fn (ct CallType) str() string {
+	mut s := if ct.has(.method) {
+		'method'
+	} else {
+		'function'
+	}
+	if ct.has(.closure) {
+		s += '.closure'
+	}
+	return s
+}
+
+fn (fe &FnExpr) call_type() CallType {
+	mut ct := if _ := fe.receiver {
+		CallType.method
+	} else {
+		CallType.function
+	}
+	if fe.captures.len > 0 {
+		ct.set(.closure)
+	}
+	return ct
+}
+
 pub struct FnParameter {
 pub mut:
 	pos   w.Pos
