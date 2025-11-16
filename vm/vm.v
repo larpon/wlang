@@ -620,10 +620,14 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				member := v.stack_pop() as string
 				left := v.stack_pop() // as Struct
 				// eprintln('${left.literal()}.${member} -> stack')
-				// TODO: A StructMember as part of the `Value` sumtype?
-				// But that would then require unpacking everywhere, maybe wait and see how methods calls turns out.
-				v.execute_struct_member_expr(left, member) or {
-					v.runtime_error('(${@FILE_LINE}) ${instruction} failed executing member get expression: ${err.msg()}')
+				if left is Struct {
+					value := left.get_member(member) or {
+						v.runtime_error('(${@FILE_LINE}) ${instruction} failed getting member value from struct failed: ${err.msg()}')
+						return .runtime_error
+					}
+					v.stack_push(value)
+				} else {
+					v.runtime_error('(${@FILE_LINE}) ${instruction} failed: member operator not supported for type `${left.kind()}`.')
 					return .runtime_error
 				}
 			}
@@ -693,18 +697,6 @@ pub fn (mut v VM) execute_index_expr(left Value, index Value) ! {
 		else {}
 	}
 	return error('index operator not supported for type `${left.kind()}`.')
-}
-
-// TODO: merge/use with execute_index_expr
-fn (mut v VM) execute_struct_member_expr(left Value, member string) ! {
-	if left is Struct {
-		value := left.get_member(member) or {
-			return error('getting member value from struct failed: ${err.msg()}')
-		}
-		v.stack_push(value)
-	} else {
-		return error('member operator not supported for type `${left.kind()}`.')
-	}
 }
 
 fn (mut v VM) execute_array_index(array []Value, index int) ! {
