@@ -411,7 +411,7 @@ pub struct FnExpr {
 pub mut:
 	pos         w.Pos
 	ident       string
-	receiver    ?Receiver // NOTE: function expressions can not be struct (receiver) methods
+	receiver    ?Receiver
 	captures    []string
 	params      []FnParameter
 	body        ?Stmt
