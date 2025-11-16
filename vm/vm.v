@@ -99,7 +99,7 @@ pub fn (mut v VM) stack_push(value Value) {
 pub fn (mut v VM) stack_pop() Value {
 	v.stack_ip--
 	if v.stack_ip < 0 {
-		eprintln('stack pop out of range, returning Nil...')
+		eprintln('stack pop out of range, returning Nil')
 		v.last_pop = c_nil
 		return c_nil
 	}
@@ -143,12 +143,12 @@ pub fn (mut v VM) stack_peek(n u8) Value {
 
 pub fn (mut v VM) new_frame(closure Closure, base_pointer int) !&Frame {
 	if v.frames_index == c_frames_max {
-		return error('(${@FILE_LINE}) ${@FN} stack overflow before "${closure.fun.name}". Index ${v.frames_index} of ${c_frames_max}. Too much recursion.')
+		return error('(${@FILE_LINE}) ${@FN} stack overflow before "${closure.fun.name}". Index ${v.frames_index} of ${c_frames_max}. Too much recursion')
 	}
 	mut frame := v.frames[v.frames_index]
 	if frame == unsafe { nil } {
 		$if trace_compiler ? {
-			eprintln('Heap allocating new Frame..')
+			eprintln('Heap allocating new Frame')
 		}
 		frame = &Frame{}
 	}
@@ -161,7 +161,7 @@ pub fn (mut v VM) new_frame(closure Closure, base_pointer int) !&Frame {
 
 pub fn (v &VM) current_frame() &Frame {
 	if v.frames_index - 1 < 0 {
-		eprintln('${@FN} accessing invalid frame at index ${v.frames_index - 1}. Expect a panic...')
+		eprintln('${@FN} accessing invalid frame at index ${v.frames_index - 1}. Expect a panic')
 	}
 	return v.frames[v.frames_index - 1]
 }
@@ -627,7 +627,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 					}
 					v.stack_push(value)
 				} else {
-					v.runtime_error('(${@FILE_LINE}) ${instruction} failed: member operator not supported for type `${left.kind()}`.')
+					v.runtime_error('(${@FILE_LINE}) ${instruction} failed: operator not supported for type `${left.kind()}`')
 					return .runtime_error
 				}
 			}
@@ -696,7 +696,7 @@ pub fn (mut v VM) execute_index_expr(left Value, index Value) ! {
 		}
 		else {}
 	}
-	return error('index operator not supported for type `${left.kind()}`.')
+	return error('index operator not supported for type `${left.kind()}`')
 }
 
 fn (mut v VM) execute_array_index(array []Value, index int) ! {

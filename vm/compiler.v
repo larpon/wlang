@@ -184,7 +184,7 @@ pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) Symbol {
 	// TODO: make a way more efficient symbol table
 
 	if force_scope := var_config.scope {
-		// eprintln('forcing scope "${force_scope}" from config on "${ident}".')
+		// eprintln('forcing scope "${force_scope}" from config on "${ident}"')
 		scope = force_scope
 	}
 
@@ -236,7 +236,7 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 			// "free" symbol
 			c.free_symbols << symbol
 			$if trace_compiler ? || trace_compiler_var ? {
-				eprintln('+ (${ptr_str(c)}) ${@FN} freeing "${symbol.ident}" @${symbol.index} (${symbol.scope}) ...')
+				eprintln('+ (${ptr_str(c)}) ${@FN} freeing "${symbol.ident}" @${symbol.index} (${symbol.scope})')
 			}
 			c.enclosing.symbols[ident] = Symbol{
 				...symbol
@@ -445,7 +445,7 @@ pub fn new_compiler(config Config) &Compiler {
 	c := &Compiler{
 		config: config
 	}
-	eprintln('New (heap) compiler ${ptr_str(c)}...')
+	eprintln('New (heap) compiler ${ptr_str(c)}')
 	return c
 }
 
@@ -454,7 +454,7 @@ pub fn make_compiler(config Config) Compiler {
 		config: config
 	}
 	$if trace_compiler ? {
-		eprintln('Made (stack) compiler ${ptr_str(c)}...')
+		eprintln('Made (stack) compiler ${ptr_str(c)}')
 	}
 	return c
 }

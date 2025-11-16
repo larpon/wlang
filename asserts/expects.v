@@ -170,7 +170,7 @@ pub fn expect_popped_value(tests map[string]vm.Value) ! {
 		if av.stack_ip - 1 < 0 {
 			av.stack_dump()
 			av.disassemble('${k}', acl.fun.chunk)
-			return error('invalid stack access at ${av.stack_ip - 1}...')
+			return error('invalid stack access at ${av.stack_ip - 1}')
 		}
 
 		if av.stack[av.stack_ip - 1] != v {
@@ -251,7 +251,7 @@ pub fn expect_errors(tests map[string]ErrorMatch) ! {
 			av.disassemble('${k}', acl.fun.chunk)
 			break
 		}
-		eprintln('\n[ERROR] expected: "${k}" to fail with "${v.error}", but it did not.')
+		eprintln('\n[ERROR] expected: "${k}" to fail with "${v.error}", but it did not')
 		av.stack_dump()
 		av.disassemble('${k}', acl.fun.chunk)
 		assert false
