@@ -162,7 +162,12 @@ fn (mut p Program) todo_fix_orders_if_has_main_fn() {
 
 	for fn_decl in fn_decls {
 		// eprintln('"${fn_decl.ident}" heat: ${fn_decl.heat} calls: ${fn_decl.calls} weight: ${fn_decl.weight}')
-		new_body << fn_decl.decl_stmt
+		if fn_decl.heat > 0 || fn_decl.ident == w.c_main_fn_ident {
+			new_body << fn_decl.decl_stmt
+		} else {
+			call_type := fn_decl.fn_expr.call_type()
+			eprintln('Skipping unused ${call_type} "${fn_decl.ident}"')
+		}
 	}
 
 	p.body.clear()
