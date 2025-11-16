@@ -158,8 +158,11 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 	}
 
 	if mut value is ast.StructInitExpr {
-		// TODO: this solution is bad but fairly simple and works. We redundantly store the whole method (closure) on each
-		// struct *instance* as members. Another way to solve it might be to store/transfer the methods (closures) globally
+		// NOTE: this solution is a bit *meh* but fairly simple and works.
+		// The reason we can not handel this directly in `compile_expr`'s case for StructInitExpr is that the struct
+		// instance is not initialized in the VM yet (via the `.struct` OpCode). So...
+		// We redundantly store the whole method (closure) on each struct *instance* as members.
+		// Another way to solve it might be to store/transfer the methods (closures) globally
 		// once when compiling the `StructDeclStmt` and then issue a `.member_call` that find the correct stored method in
 		// the VM somehow. Let's see what happens when receivers are implemented...
 		for kv_pair in value.methods {
