@@ -144,7 +144,7 @@ pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})')
 		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})') }
 	}
-	if symbol.scope !in [Scope.function, .member] {
+	if symbol.scope !in [Scope.function, .member, .struct] {
 		assert symbol.index >= 0 && symbol.index <= 255, 'invalid symbol.index ${symbol.index}'
 	}
 	match symbol.scope {
