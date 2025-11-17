@@ -240,7 +240,15 @@ pub fn (mut v VM) compile(config Config) !Closure {
 
 	program.todo_fix_stuff()
 	$if dump_program ? {
-		dump(program)
+		dump(program.body)
+	}
+	if program.errors.len > 0 {
+		mut errors := ''
+		for e in program.errors {
+			errors += e.msg() + '\n'
+			// v.errors << e
+		}
+		return error(errors.trim('\n'))
 	}
 
 	mut c := make_compiler(config)

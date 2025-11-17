@@ -182,7 +182,7 @@ pub fn (mut p Parser) parse() !ast.Program {
 		program.body << p.stmt()
 	}
 	$if dump_ast ? {
-		dump(program)
+		dump(program.body)
 	}
 	return program
 }

@@ -14,7 +14,8 @@ pub mut:
 
 pub struct Program {
 pub mut:
-	body []Stmt
+	body   []Stmt
+	errors []w.WError
 }
 
 pub fn (mut p Program) todo_fix_stuff() {
