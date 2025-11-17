@@ -338,7 +338,7 @@ pub fn (mut p Parser) fn_expr() ast.Expr {
 	return fn_expr(mut p)
 }
 
-// fn_expr parses code like `fn <(s Type)> <ident>(<parameter,>?) <{block stmt}>`
+// fn_expr parses code like `fn <(r Receiver)> <ident>(<parameter,>?) <{block stmt}>`
 pub fn fn_expr(mut p Parser) ast.Expr {
 	$if trace_parser ? {
 		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
