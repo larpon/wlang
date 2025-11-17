@@ -149,7 +149,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			}
 			c.emit_constant(ident)
 			for kv_pair in expr.fields {
-				key_ident := (kv_pair.key as ast.IdentExpr).value
+				key_ident := kv_pair.key_as_string()
 				c.emit_constant(key_ident)
 				c.expr(kv_pair.value)
 			}

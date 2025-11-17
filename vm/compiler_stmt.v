@@ -167,7 +167,7 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 		// the VM somehow. Let's see what happens when receivers are implemented...
 		for kv_pair in value.methods {
 			c.emit_op_byte(.get_global, u8(symbol.index))
-			key_ident := (kv_pair.key as ast.IdentExpr).value
+			key_ident := kv_pair.key_as_string()
 			c.emit_constant(key_ident)
 			c.expr(kv_pair.value)
 			c.emit_op(.member_set)
