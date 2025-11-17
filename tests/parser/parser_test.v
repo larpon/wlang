@@ -21,7 +21,7 @@ fn run(file string) ! {
 		source: s.buffer
 		file:   file
 	)
-	p.init()
+
 	// eprintln('parsing "${file}"...')
 	stmt := p.parse()!
 	if p.errors.len > 0 {

@@ -77,7 +77,7 @@ pub fn expect_scope_string(tests map[string]string) ! {
 			source: s.buffer
 			file:   file_path
 		)
-		p.init()
+
 		program := p.parse()!
 		if p.errors.len > 0 {
 			mut errors := ''

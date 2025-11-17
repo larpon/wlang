@@ -74,7 +74,7 @@ fn run(source string, config RunConfig) ! {
 		file:   file_path
 		mode:   .fmt
 	)
-	p.init()
+
 	program := p.parse()!
 	if p.errors.len > 0 {
 		mut errors := ''

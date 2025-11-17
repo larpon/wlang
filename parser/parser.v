@@ -16,11 +16,12 @@ pub fn make(config Config) Parser {
 	if config.mode == .fmt {
 		ignore = [.whitespace, .nl]
 	}
-	p := Parser{
+	mut p := Parser{
 		config: config
 		tokens: config.tokens
 		ignore: ignore
 	}
+	p.init()
 	return p
 }
 
@@ -61,7 +62,7 @@ pub mut:
 	errors []w.WError
 }
 
-pub fn (mut p Parser) init() {
+fn (mut p Parser) init() {
 	p.register_token_lookups()
 }
 

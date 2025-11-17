@@ -226,7 +226,7 @@ pub fn (mut v VM) compile(config Config) !Closure {
 		source: s.buffer
 		file:   config.file
 	)
-	p.init()
+
 	// eprintln('parsing "${file}"...')
 	mut program := p.parse()!
 	if p.errors.len > 0 {
