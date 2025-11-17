@@ -264,7 +264,7 @@ pub fn (mut v VM) compile(config Config) !Closure {
 		fun: Fn{
 			arity:      0
 			chunk:      chunk
-			name:       '<program>'
+			name:       w.c_program_fn_ident
 			num_locals: num_locals
 		}
 	}
@@ -366,7 +366,8 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				// eprintln('${frame.closure.fun.name} returned')
 				frame = v.frame_pop()
 				// eprintln('@frame index: ${v.frames_index}')
-				if frame.closure.fun.name == '<program>' && v.config.leave_stack_on_last_return {
+				if frame.closure.fun.name == w.c_program_fn_ident
+					&& v.config.leave_stack_on_last_return {
 					eprintln('NOTE: leaving last stack frame')
 				} else {
 					v.stack_ip = frame.bp - 1

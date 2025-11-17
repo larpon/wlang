@@ -1,3 +1,4 @@
+import w
 import w.vm { Value }
 import w.asserts
 
@@ -47,7 +48,7 @@ outer :: fn() int {
 outer() + global_num'
 
 fn test_last_popped_values_of_function_declarations() {
-	test_value_program_2 := asserts.compile_code_to_vm_closure(small_program_2, '<program>')!
+	test_value_program_2 := asserts.compile_code_to_vm_closure(small_program_2, w.c_program_fn_ident)!
 	code_and_result := {
 		small_program_0:           Value(3)
 		small_program_0_semicolon: Value(3)

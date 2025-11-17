@@ -1,3 +1,4 @@
+import w
 import w.vm { OpCode, Value }
 import w.asserts
 
@@ -8,10 +9,10 @@ const program_04 = 'fn (){}()'
 // const program_05 = 'fn a(){}'
 
 fn test_last_popped_values_of_function_calls_with_no_arguments() {
-	test_value_case_1_fn := asserts.compile_code_to_vm_closure(program_01, '<program>')!
+	test_value_case_1_fn := asserts.compile_code_to_vm_closure(program_01, w.c_program_fn_ident)!
 	// test_value_case_2_fn := asserts.compile_code_to_vm_closure('', 'no_return')!
-	test_value_case_3_fn := asserts.compile_code_to_vm_closure(program_03, '<program>')!
-	test_value_case_4_fn := asserts.compile_code_to_vm_closure(program_04, '<program>')!
+	test_value_case_3_fn := asserts.compile_code_to_vm_closure(program_03, w.c_program_fn_ident)!
+	test_value_case_4_fn := asserts.compile_code_to_vm_closure(program_04, w.c_program_fn_ident)!
 
 	mut test_value_case_5_fn := asserts.compile_code_to_vm_closure('println("ok")', 'a')!
 	// TODO: find a way to do this without shoehorning
