@@ -337,9 +337,17 @@ pub fn (sie &StructInitExpr) has_method(ident string) bool {
 	return false
 }
 
-// pub fn (sie &StructInitExpr) has_member(ident string) bool {
-// 	return sie.has_field(ident) || sie.has_method(ident)
-// }
+pub fn (mut sie StructInitExpr) add_field(ident string, expr Expr) {
+	assert ident != ''
+	assert sie.has_field(ident) == false
+	sie.fields << gen_string_key_value_expr(ident, expr)
+}
+
+pub fn (mut sie StructInitExpr) add_method(fn_expr FnExpr) {
+	assert fn_expr.ident != ''
+	assert sie.has_method(fn_expr.ident) == false
+	sie.methods << gen_string_key_value_expr(fn_expr.ident, fn_expr)
+}
 
 // [<stuff...>]
 pub struct ArrayInitExpr {
@@ -362,6 +370,15 @@ pub mut:
 	init       ?Expr
 	cap        ?Expr
 	len        Expr
+}
+
+pub fn gen_string_key_value_expr(ident string, value Expr) KeyValueExpr {
+	return KeyValueExpr{
+		key:   IdentExpr{
+			value: ident
+		}
+		value: value
+	}
 }
 
 pub struct KeyValueExpr {
