@@ -217,7 +217,7 @@ pub fn (mut v VM) compile(config Config) !Closure {
 		mut errors := ''
 		for e in s.errors {
 			errors += e.msg() + '\n'
-			v.errors << e
+			// v.errors << e
 		}
 		return error(errors.trim('\n'))
 	}
@@ -233,7 +233,7 @@ pub fn (mut v VM) compile(config Config) !Closure {
 		mut errors := ''
 		for e in p.errors {
 			errors += e.msg() + '\n'
-			v.errors << e
+			// v.errors << e
 		}
 		return error(errors.trim('\n'))
 	}
@@ -254,7 +254,7 @@ pub fn (mut v VM) compile(config Config) !Closure {
 		mut errors := ''
 		for e in c.errors {
 			errors += e.msg() + '\n'
-			v.errors << e
+			// v.errors << e
 		}
 		return error(errors.trim('\n'))
 	}
