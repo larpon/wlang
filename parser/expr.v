@@ -333,7 +333,7 @@ pub fn index_expr(mut p Parser, left ast.Expr) ast.Expr {
 	}
 }
 
-// fn_expr parses code like `fn <ident>(<parameter,>?) <{block stmt}>`
+// fn_expr parses code like `fn <(r Receiver)> <ident>(<parameter,>?) <{block stmt}>`
 pub fn (mut p Parser) fn_expr() ast.Expr {
 	return fn_expr(mut p)
 }
