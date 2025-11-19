@@ -129,13 +129,10 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 		}
 	}
 
-	type := p.type_from_expr(value)
-
 	return ast.DeclStmt{
 		pos:      ident.pos()
 		ident:    ident.lexeme
 		value:    value
-		type:     type
 		is_const: is_const
 	}
 }
@@ -468,7 +465,6 @@ pub fn (mut p Parser) fn_decl() ast.Stmt {
 		pos:      start_pos
 		ident:    ident
 		value:    fn_expr
-		type:     p.type_from_expr(fn_expr)
 		is_const: true
 	}
 }

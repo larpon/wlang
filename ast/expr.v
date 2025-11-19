@@ -488,15 +488,23 @@ pub struct CallExpr {
 pub mut:
 	pos    w.Pos
 	callee Expr
-	end    w.Pos
-	args   []Expr
+	args []Expr
 }
 
-pub fn (ce CallExpr) ident() string {
-	if ce.callee is IdentExpr {
-		return (ce.callee as IdentExpr).value
+pub fn (ce CallExpr) unique_ident() string {
+	match ce.callee {
+		IdentExpr {
+			return (ce.callee as IdentExpr).value
+		}
+		MemberExpr {
+			return 'TODO'
+			// TODO: get type name transported to CallExpr so we can use it here.
+			// For this to happen we need the outermost name of the function scope e.g. "main" (TODO),
+			// the type of the `MemberExpr.left` (TODO), and the `ident`
+		}
+		else {}
 	}
-	return ''
+	panic('(${@FILE_LINE}) unsupported CallExpr callee: ${ce.callee.type_name()}')
 }
 
 // <left>[<index>]

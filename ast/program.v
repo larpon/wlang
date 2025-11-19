@@ -13,12 +13,17 @@ pub mut:
 }
 
 pub struct Program {
+mut:
+	facts &Facts = unsafe { nil }
 pub mut:
 	body   []Stmt
 	errors []w.WError
 }
 
 pub fn (mut p Program) todo_fix_stuff() {
+	p.check()
+
+	assert p.facts != unsafe { nil }
 	p.todo_fix_orders_if_has_main_fn()
 	p.todo_fix_struct_inits()
 }
@@ -31,25 +36,62 @@ pub mut:
 
 pub type FnVisitNode = fn (mut Program, mut Node, voidptr)
 
+fn (mut p Program) check() {
+	p.facts = &Facts{}
+	assert p.facts != unsafe { nil }
+
+	fn_v := fn (mut p Program, mut node Node, _ voidptr) {
+		if mut node is Expr {
+			if mut node is FnExpr {
+				ident := node.ident
+				p.facts.fn_exprs[ident] = node
+				if ident == w.c_main_fn_ident {
+					if p.facts.has_main_fn {
+						p.error('(${@FILE_LINE}) function "${ident}" can only be declared once in a program',
+							pos: node.pos
+						)
+					}
+					if node.captures.len > 0 {
+						p.error('(${@FILE_LINE}) function "${ident}" can not be a closure and may thus not capture variables',
+							pos: node.pos
+						)
+					}
+					if node.params.len > 0 {
+						p.error('(${@FILE_LINE}) function "${ident}" can not take parameters',
+							pos: node.pos
+						)
+					}
+					p.facts.has_main_fn = true
+				}
+			}
+		} else if mut node is Stmt {
+			if mut node is StructDeclStmt {
+				p.facts.struct_decls[node.ident] = node
+			} else if mut node is DeclStmt {
+				p.facts.decl_stmts[node.ident] = node
+			}
+		}
+	}
+	for mut body_stmt in p.body {
+		p.visit_node(mut body_stmt, fn_v, unsafe { nil })
+	}
+}
+
 fn (mut p Program) todo_fix_struct_inits() {
 	// So... When initializing a struct in code with an empty (or partial) body: `s := Struct{}`
 	// We need to set default "0" values for fields not explicitly mentioned.
 	// We do that here so the AST contain the values instead of having to look it up somehow independently
 	// for each backend. Especially useful for the bytecode compiler.
-	mut struct_decls := map[string]StructDeclStmt{}
+	struct_decls := unsafe { p.facts.struct_decls }
 	mut struct_method_decls := map[string]FnExpr{} // struct ident -> function
-	for body_stmt in p.body {
-		if body_stmt is StructDeclStmt {
-			struct_decls[body_stmt.ident] = body_stmt
-		}
-		if body_stmt is DeclStmt {
-			if body_stmt.value is FnExpr {
-				if receiver := body_stmt.value.receiver {
-					struct_method_decls[receiver.ident] = body_stmt.value
-				}
+	for _, decl_stmt in p.facts.decl_stmts {
+		if decl_stmt.value is FnExpr {
+			if receiver := decl_stmt.value.receiver {
+				struct_method_decls[receiver.ident] = decl_stmt.value
 			}
 		}
 	}
+
 	fsc := &FixStructsContext{
 		struct_decls:        struct_decls
 		struct_method_decls: struct_method_decls
@@ -67,27 +109,15 @@ fn (mut p Program) todo_fix_struct_inits() {
 							} else {
 								field.default_value()
 							}
-
-							node.fields << KeyValueExpr{
-								key:   IdentExpr{
-									value: field.ident
-								}
-								value: default
-							}
+							node.add_field(field.ident, default)
 						}
 					}
 				}
 				for _, method_fn_expr in context.struct_method_decls {
 					if !node.has_method(method_fn_expr.ident) {
-						node.methods << KeyValueExpr{
-							key:   IdentExpr{
-								value: method_fn_expr.ident
-							}
-							value: method_fn_expr
-						}
+						node.add_method(method_fn_expr)
 					}
 				}
-				//    dump(ident)
 			}
 		}
 	}
@@ -97,21 +127,21 @@ fn (mut p Program) todo_fix_struct_inits() {
 }
 
 fn (mut p Program) todo_fix_orders_if_has_main_fn() {
-	mut has_main := false
-	mut new_body := []Stmt{cap: p.body.len}
+	if !p.facts.has_main_fn {
+		return
+	}
+	mut new_program_body := []Stmt{cap: p.body.len}
 	mut fn_decls := []DeclStmtSortInfo{}
 	mut fn_calls := []ExprStmt{}
 	mut fn_call_heat := map[string]int{}
-	for body_stmt in p.body {
-		if body_stmt is DeclStmt {
-			if body_stmt.ident == w.c_main_fn_ident {
-				has_main = true
-			}
-			fn_expr := body_stmt.value
+	for stmt in p.body {
+		if stmt is DeclStmt {
+			fn_expr := stmt.value
 			if fn_expr is FnExpr {
 				// expr := fn_expr
 				used_call_exprs := Expr(fn_expr).used_call_expr()
-				used_calls_unfiltered := used_call_exprs.map(it.ident())
+				dump(used_call_exprs)
+				used_calls_unfiltered := used_call_exprs.map(it.unique_ident())
 				mut used_calls := []string{}
 				for used_call in used_calls_unfiltered {
 					if used_call == fn_expr.ident {
@@ -125,27 +155,23 @@ fn (mut p Program) todo_fix_orders_if_has_main_fn() {
 				}
 				// TODO: filter methods?
 				fn_decls << DeclStmtSortInfo{
-					decl_stmt: body_stmt
+					decl_stmt: stmt
 					fn_expr:   fn_expr
 					ident:     fn_expr.ident
 					calls:     used_calls.len
 				}
 			} else {
-				new_body << body_stmt
+				new_program_body << stmt
 			}
-		} else if body_stmt is ExprStmt {
-			if body_stmt.expr is CallExpr {
-				fn_calls << body_stmt
+		} else if stmt is ExprStmt {
+			if stmt.expr is CallExpr {
+				fn_calls << stmt
 			} else {
-				new_body << body_stmt
+				new_program_body << stmt
 			}
 		} else {
-			new_body << body_stmt
+			new_program_body << stmt
 		}
-	}
-
-	if !has_main {
-		return
 	}
 
 	for mut fn_decl in fn_decls {
@@ -164,15 +190,23 @@ fn (mut p Program) todo_fix_orders_if_has_main_fn() {
 	for fn_decl in fn_decls {
 		// eprintln('"${fn_decl.ident}" heat: ${fn_decl.heat} calls: ${fn_decl.calls} weight: ${fn_decl.weight}')
 		if fn_decl.heat > 0 || fn_decl.ident == w.c_main_fn_ident {
-			new_body << fn_decl.decl_stmt
+			new_program_body << fn_decl.decl_stmt
 		} else {
 			call_type := fn_decl.fn_expr.call_type()
+			if node := p.facts.decl_stmts[fn_decl.ident] {
+				if node.value is FnExpr {
+					node_call_type := node.value.call_type()
+					if call_type == node_call_type {
+						p.facts.decl_stmts.delete(fn_decl.ident)
+					}
+				}
+			}
 			eprintln('Skipping unused ${call_type} "${fn_decl.ident}"')
 		}
 	}
 
 	p.body.clear()
-	for new_stmt in new_body {
+	for new_stmt in new_program_body {
 		p.body << new_stmt
 	}
 
@@ -181,15 +215,13 @@ fn (mut p Program) todo_fix_orders_if_has_main_fn() {
 		p.body << Stmt(fn_call)
 	}
 
-	if has_main {
-		p.body << Stmt(ExprStmt{
-			expr: CallExpr{
-				callee: Expr(IdentExpr{
-					value: w.c_main_fn_ident
-				})
-			}
-		})
-	}
+	p.body << Stmt(ExprStmt{
+		expr: CallExpr{
+			callee: Expr(IdentExpr{
+				value: w.c_main_fn_ident
+			})
+		}
+	})
 }
 
 pub fn (p &Program) scope_string() string {

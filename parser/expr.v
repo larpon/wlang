@@ -286,7 +286,8 @@ pub fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 		}
 	}
 
-	paren := p.expect(.rpar) or {
+	// paren :=
+	p.expect(.rpar) or {
 		return p.error_expr('(${@FILE_LINE}) could not parse end of call expression: ${err.msg()}',
 			pos: p.cur().pos()
 		)
@@ -294,8 +295,7 @@ pub fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 	return ast.CallExpr{
 		pos:    start_pos
 		callee: callee
-		end:    paren.pos()
-		args:   arguments
+		args: arguments
 	}
 }
 
@@ -835,17 +835,6 @@ pub fn (mut p Parser) map_init_expr() ast.Expr {
 				pos: start_pos.extend(p.cur().pos())
 			)
 		}
-	}
-
-	if key_type.w() == .unknown {
-		return p.error_expr('(${@FILE_LINE}) could not infer type for map keys.',
-			pos: p.cur().pos()
-		)
-	}
-	if value_type.w() == .unknown {
-		return p.error_expr('(${@FILE_LINE}) could not infer type for map values.',
-			pos: p.cur().pos()
-		)
 	}
 
 	return ast.MapInitExpr{

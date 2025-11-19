@@ -128,7 +128,6 @@ pub mut:
 	pos      w.Pos
 	ident    string
 	value    Expr
-	type     Type
 	is_const bool
 }
 
