@@ -462,7 +462,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		)
 	}
 
-	return_pos := p.cur().pos()
+	// return_pos := p.cur().pos()
 	mut return_type := ast.Type(ast.Type.primitive(.void))
 	if p.cur().kind in [.ident, .key_fn] {
 		return_type = p.type()

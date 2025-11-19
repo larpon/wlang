@@ -42,7 +42,7 @@ pub enum Type {
 	// int_literal
 	// aggregate
 	// thread
-	comment
+	// comment
 }
 
 pub enum Keyword as u16 {

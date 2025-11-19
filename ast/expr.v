@@ -459,7 +459,7 @@ pub fn (ct CallType) str() string {
 	return s
 }
 
-fn (fe &FnExpr) call_type() CallType {
+pub fn (fe &FnExpr) call_type() CallType {
 	mut ct := if _ := fe.receiver {
 		CallType.method
 	} else {

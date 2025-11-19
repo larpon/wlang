@@ -5,6 +5,7 @@ import w
 import w.util
 import w.scanner
 import w.parser
+import w.valid
 
 $if time_vm ? || time_run_closure ? {
 	import time
@@ -238,7 +239,9 @@ pub fn (mut v VM) compile(config Config) !Closure {
 		return error(errors.trim('\n'))
 	}
 
-	program.todo_fix_stuff()
+	mut facts := valid.check(mut program)
+	valid.up(mut program, mut facts)
+
 	$if dump_program ? {
 		dump(program.body)
 	}
