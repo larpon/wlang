@@ -123,3 +123,61 @@ pub fn (mut p Program) visit_expr(mut expr Expr, fun FnVisitNode, ctx voidptr) {
 		else {}
 	}
 }
+
+@[params]
+pub struct ErrorConfig {
+pub:
+	pos     w.Pos
+	details w.Details
+}
+
+pub fn (mut p Program) error(msg string, error_config ErrorConfig) {
+	details := error_config.details
+	mut text := msg
+	// if p.config.source.len > 0 {
+	// 	// TODO: yuk-sauce but good enough for now
+	// 	source := p.config.source
+	// 	pos := error_config.pos
+	// 	// NOTE: pos.index == start of token
+	// 	mut index_of_eol_above := util.index(source, `\n`, pos.index, -1) + 1
+	// 	if index_of_eol_above < 0 {
+	// 		index_of_eol_above = 0
+	// 	}
+	// 	mut index_of_start_above := util.index(source, `\n`, index_of_eol_above, -1) - 1
+	// 	excerpt_before := source#[index_of_start_above..index_of_eol_above].clone()
+	//
+	// 	mut index_of_eol := util.index(source, `\n`, pos.index, 1)
+	// 	if index_of_eol < 0 {
+	// 		index_of_eol = source.len
+	// 	}
+	// 	excerpt_mid := source#[index_of_eol_above..index_of_eol].clone()
+	//
+	// 	mut index_of_eol_below := util.index(source, `\n`, index_of_eol, 1)
+	// 	excerpt_after := source#[index_of_eol..index_of_eol_below].clone()
+	// 	mut excerpt := ''
+	// 	if excerpt_before.len > 0 {
+	// 		excerpt += unsafe { tos_clone(excerpt_before.data) }
+	// 	}
+	// 	if excerpt_mid.len > 0 {
+	// 		excerpt += unsafe { tos_clone(excerpt_mid.data) }
+	// 		excerpt_underline := ' '.repeat(pos.index - index_of_eol_above) + '~'.repeat(pos.len)
+	// 		excerpt += '\n' + excerpt_underline
+	// 	}
+	// 	if excerpt_after.len > 0 {
+	// 		excerpt += unsafe { tos_clone(excerpt_after.data) }
+	// 	}
+	// 	text += '\n' + excerpt
+	// }
+
+	p.errors << w.WError{
+		text:     text
+		location: w.Location{
+			// TODO: path: if p.config.file != '' { p.config.file } else { '<memory>' }
+			pos: error_config.pos
+		}
+		details:  details
+	}
+
+	// TODO: make logic for syncronization of parser state somehow:
+	// https://craftinginterpreters.com/parsing-expressions.html#synchronizing-a-recursive-descent-parser
+}
