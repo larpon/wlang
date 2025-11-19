@@ -486,52 +486,52 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	}
 
 	// TODO: should be checker errors
-	w_return_type := return_type.w()
-	// dump(body)
-	body_block := body as ast.BlockStmt
-	if body_block.body.len > 0 {
-		last_stmt := body_block.body.last()
-		if last_stmt is ast.ReturnStmt {
-			// dump(last_stmt)
-			if _ := last_stmt.expr {
-				// if last_stmt_expr := last_stmt.expr {
-				// TODO: missing functionality for looking up the type of identifiers...
-				// dump(p.type_from_expr(last_stmt_expr))
-				// w_return_expr_type := p.type_from_expr(last_stmt_expr).w()
-				// if w_return_type != w_return_expr_type {
-				// 	return p.error_expr('(${@FILE_LINE}) function "${ident}" should return "${w_return_type}", not "${w_return_expr_type}"',
-				// 		pos:     last_stmt.pos
-				// 		details: w.Details{
-				// 			text: 'Function "${ident}" has a return type of ${w_return_type}'
-				// 		}
-				// 	)
-				// }
-			} else {
-				if w_return_type != .void {
-					fn_name := if ident != '' { '"' + ident + '" ' } else { '' }
-					return p.error_expr('(${@FILE_LINE}) function ${fn_name}should not return anything',
-						pos: last_stmt.pos
-					)
-				}
-			}
-		} else {
-			// TODO: disabled for now, all this is a mess. Connection with "small_rescursive_program_01" in `tests/vm_recursive_closure_fn_test.v`...
-			// if w_return_type != .void {
-			// 	fn_name := if ident != '' { '"' + ident + '" ' } else { '' }
-			// 	return p.error_expr('(${@FILE_LINE}) function ${fn_name}should return "${w_return_type}"',
-			// 		pos: last_stmt.pos
-			// 	)
-			// }
-		}
-	} else {
-		// No return statement but return type
-		if w_return_type != .void {
-			fn_name := if ident != '' { '"' + ident + '" ' } else { '' }
-			return p.error_expr('(${@FILE_LINE}) function ${fn_name}does not have a body so it can not return "${w_return_type}"',
-				pos: return_pos
-			)
-		}
-	}
+	// w_return_type := return_type.w()
+	// // dump(body)
+	// body_block := body as ast.BlockStmt
+	// if body_block.body.len > 0 {
+	// 	last_stmt := body_block.body.last()
+	// 	if last_stmt is ast.ReturnStmt {
+	// 		// dump(last_stmt)
+	// 		if _ := last_stmt.expr {
+	// 			// if last_stmt_expr := last_stmt.expr {
+	// 			// TODO: missing functionality for looking up the type of identifiers...
+	// 			// dump(p.type_from_expr(last_stmt_expr))
+	// 			// w_return_expr_type := p.type_from_expr(last_stmt_expr).w()
+	// 			// if w_return_type != w_return_expr_type {
+	// 			// 	return p.error_expr('(${@FILE_LINE}) function "${ident}" should return "${w_return_type}", not "${w_return_expr_type}"',
+	// 			// 		pos:     last_stmt.pos
+	// 			// 		details: w.Details{
+	// 			// 			text: 'Function "${ident}" has a return type of ${w_return_type}'
+	// 			// 		}
+	// 			// 	)
+	// 			// }
+	// 		} else {
+	// 			if w_return_type != .void {
+	// 				fn_name := if ident != '' { '"' + ident + '" ' } else { '' }
+	// 				return p.error_expr('(${@FILE_LINE}) function ${fn_name}should not return anything',
+	// 					pos: last_stmt.pos
+	// 				)
+	// 			}
+	// 		}
+	// 	} else {
+	// 		// TODO: disabled for now, all this is a mess. Connection with "small_rescursive_program_01" in `tests/vm_recursive_closure_fn_test.v`...
+	// 		// if w_return_type != .void {
+	// 		// 	fn_name := if ident != '' { '"' + ident + '" ' } else { '' }
+	// 		// 	return p.error_expr('(${@FILE_LINE}) function ${fn_name}should return "${w_return_type}"',
+	// 		// 		pos: last_stmt.pos
+	// 		// 	)
+	// 		// }
+	// 	}
+	// } else {
+	// 	// No return statement but return type
+	// 	if w_return_type != .void {
+	// 		fn_name := if ident != '' { '"' + ident + '" ' } else { '' }
+	// 		return p.error_expr('(${@FILE_LINE}) function ${fn_name}does not have a body so it can not return "${w_return_type}"',
+	// 			pos: return_pos
+	// 		)
+	// 	}
+	// }
 	wrapped_body = body
 
 	return ast.FnExpr{
