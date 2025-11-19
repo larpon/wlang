@@ -295,7 +295,7 @@ pub fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 	return ast.CallExpr{
 		pos:    start_pos
 		callee: callee
-		args: arguments
+		args:   arguments
 	}
 }
 

@@ -488,7 +488,7 @@ pub struct CallExpr {
 pub mut:
 	pos    w.Pos
 	callee Expr
-	args []Expr
+	args   []Expr
 }
 
 pub fn (ce CallExpr) unique_ident() string {
