@@ -25,9 +25,9 @@ pub enum Type {
 	bool
 	// none
 	string
-	// array_dynamic
+	array_dynamic
 	array_fixed
-	// map
+	map
 	// chan
 	// any
 	struct

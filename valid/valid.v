@@ -2,6 +2,7 @@ module valid
 
 import w
 import w.ast
+import w.types
 
 pub struct DeclStmtSortInfo {
 pub mut:
@@ -13,33 +14,39 @@ pub mut:
 	weight    int
 }
 
-pub fn check(mut p ast.Program) &Facts {
-	facts := &Facts{}
-	// assert facts != unsafe { nil }
+fn check_main(mut p ast.Program, mut node ast.FnExpr, mut facts Facts) {
+	ident := node.ident
+	if facts.has_main_fn {
+		p.error('(${@FILE_LINE}) function "${ident}" can only be declared once in a program',
+			pos: node.pos
+		)
+	}
+	if node.captures.len > 0 {
+		p.error('(${@FILE_LINE}) function "${ident}" can not be a closure and may thus not capture variables',
+			pos: node.pos
+		)
+	}
+	if node.params.len > 0 {
+		p.error('(${@FILE_LINE}) function "${ident}" can not take parameters',
+			pos: node.pos
+		)
+	}
+	facts.has_main_fn = true
+}
 
-	fn_v := fn (mut p ast.Program, mut node ast.Node, user_ptr voidptr) {
+pub fn check(mut p ast.Program, mut facts Facts) &Facts {
+	assert facts != unsafe { nil }
+
+	facts.gather_types(p)
+
+	fn_v := fn (mut p ast.Program, mut node ast.Node, user_ptr voidptr) ast.FnVisitControl {
 		mut facts := unsafe { &Facts(user_ptr) }
 		if mut node is ast.Expr {
 			if mut node is ast.FnExpr {
 				ident := node.ident
 				facts.fn_exprs[ident] = node
 				if ident == w.c_main_fn_ident {
-					if facts.has_main_fn {
-						p.error('(${@FILE_LINE}) function "${ident}" can only be declared once in a program',
-							pos: node.pos
-						)
-					}
-					if node.captures.len > 0 {
-						p.error('(${@FILE_LINE}) function "${ident}" can not be a closure and may thus not capture variables',
-							pos: node.pos
-						)
-					}
-					if node.params.len > 0 {
-						p.error('(${@FILE_LINE}) function "${ident}" can not take parameters',
-							pos: node.pos
-						)
-					}
-					facts.has_main_fn = true
+					check_main(mut p, mut node, mut facts)
 				}
 			}
 		} else if mut node is ast.Stmt {
@@ -49,10 +56,12 @@ pub fn check(mut p ast.Program) &Facts {
 				facts.decl_stmts[node.ident] = node
 			}
 		}
+		return ast.FnVisitControl{}
 	}
-	for mut body_stmt in p.body {
-		p.visit_node(mut body_stmt, fn_v, facts)
-	}
+	p.visit_node(mut p, fn_v, facts)
+
+	up(mut p, mut facts)
+
 	return facts
 }
 
@@ -87,11 +96,11 @@ fn todo_fix_struct_inits(mut p ast.Program, mut facts Facts) {
 		struct_decls:        struct_decls
 		struct_method_decls: struct_method_decls
 	}
-	fn_v := fn (mut p ast.Program, mut node ast.Node, user_ptr voidptr) {
+	fn_v := fn (mut p ast.Program, mut node ast.Node, user_ptr voidptr) ast.FnVisitControl {
 		mut context := unsafe { &FixStructsContext(user_ptr) }
 		if mut node is ast.Expr {
 			if mut node is ast.StructInitExpr {
-				ident := (node.type as ast.UserType).ident
+				ident := (node.type as types.Struct).ident
 				if decl := context.struct_decls[ident] {
 					for field in decl.fields {
 						if !node.has_field(field.ident) {
@@ -111,10 +120,9 @@ fn todo_fix_struct_inits(mut p ast.Program, mut facts Facts) {
 				}
 			}
 		}
+		return ast.FnVisitControl{}
 	}
-	for mut body_stmt in p.body {
-		p.visit_node(mut body_stmt, fn_v, fsc)
-	}
+	p.visit_node(mut p, fn_v, fsc)
 }
 
 fn todo_fix_orders_if_has_main_fn(mut p ast.Program, mut facts Facts) {
@@ -125,6 +133,9 @@ fn todo_fix_orders_if_has_main_fn(mut p ast.Program, mut facts Facts) {
 	mut fn_decls := []DeclStmtSortInfo{}
 	mut fn_calls := []ast.ExprStmt{}
 	mut fn_call_heat := map[string]int{}
+
+	mut k := c_default_key
+
 	for stmt in p.body {
 		if stmt is ast.DeclStmt {
 			fn_expr := stmt.value

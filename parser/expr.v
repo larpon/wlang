@@ -3,6 +3,7 @@ module parser
 import w
 import w.ast
 import w.token
+import w.types
 
 pub fn number_expr(prefix string, tok token.Token) ast.Expr {
 	$if trace_parser ? {
@@ -463,7 +464,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	}
 
 	// return_pos := p.cur().pos()
-	mut return_type := ast.Type(ast.Type.primitive(.void))
+	mut return_type := types.Type(types.primitive(.void))
 	if p.cur().kind in [.ident, .key_fn] {
 		return_type = p.type()
 	}
@@ -568,6 +569,7 @@ pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
 	}
 
 	return ast.MemberExpr{
+		pos:   start_pos
 		ident: ident.lexeme
 		left:  left
 	}
@@ -593,13 +595,14 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 		)
 	}
 
-	type := p.types.get_ident(ident.lexeme) or {
-		return p.error_expr('(${@FILE_LINE}) unknown struct type "${ident.lexeme}"',
-			pos: start_pos
-		)
-	}
+	//  p.types.get_ident(ident.lexeme) or {
+	// 	return p.error_expr('(${@FILE_LINE}) unknown struct type "${ident.lexeme}"',
+	// 		pos: start_pos
+	// 	)
+	// }
 
 	mut fields := []ast.KeyValueExpr{}
+	mut fields_type := []types.Field{}
 
 	// {...}
 	if p.match(.lcbr) {
@@ -622,6 +625,10 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 				key:   key_expr
 				value: value_expr
 			}
+			fields_type << types.Field{
+				ident: (key_expr as ast.IdentExpr).value
+				type:  p.type_from_expr(value_expr)
+			}
 			if p.match(.comma) {
 				if p.check(.rcbr) {
 					// Allow trailing `,`. E.g.: Struct{1 ,2, 3,}
@@ -637,6 +644,11 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 				pos: start_pos.extend(p.cur().pos())
 			)
 		}
+	}
+
+	type := types.Struct{
+		ident:  ident.lexeme
+		fields: fields_type
 	}
 
 	return ast.StructInitExpr{
@@ -659,7 +671,7 @@ pub fn (mut p Parser) array_init_expr() ast.Expr {
 			pos: start_pos
 		)
 	}
-	mut type := ast.Type(ast.ErrorType{
+	mut type := types.Type(types.Err{
 		value: w.WError{
 			location: w.Location{
 				pos: start_pos
@@ -755,7 +767,7 @@ pub fn (mut p Parser) map_init_expr() ast.Expr {
 		)
 	}
 	// TODO: type for multiple types ??!
-	mut key_type := ast.Type(ast.ErrorType{
+	mut key_type := types.Type(types.Err{
 		value: w.WError{
 			location: w.Location{
 				pos: start_pos
@@ -763,7 +775,7 @@ pub fn (mut p Parser) map_init_expr() ast.Expr {
 			text:     '(${@FILE_LINE}) could not resolve key type for map.'
 		}
 	})
-	mut value_type := ast.Type(ast.ErrorType{
+	mut value_type := types.Type(types.Err{
 		value: w.WError{
 			location: w.Location{
 				pos: start_pos

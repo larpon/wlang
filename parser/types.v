@@ -1,21 +1,25 @@
 module parser
 
 import w
-import ast
+import w.ast
+import w.types
 
-pub fn (mut p Parser) fn_type() !ast.FnType {
+pub fn (mut p Parser) fn_type() !types.FnType {
 	// Prefix/NUD
 	p.expect(.lpar) or {
 		return error('(${@FILE_LINE}) failed parsing function type: ${err.msg()}')
 	}
-	mut parameters := []ast.Type{}
+	mut parameters := []types.Parameter{}
 	for p.cur().kind != .rpar {
 		if p.peek(1).kind == .ident {
 			p.match(.ident) // Ignore identifiers
 		}
 
 		type := p.type()
-		parameters << type
+		parameters << types.Parameter{
+			ident: '??TODO??'
+			type:  type
+		}
 		// TODO: limit amount of arguments!?
 		if p.match(.comma) {
 			continue
@@ -27,18 +31,18 @@ pub fn (mut p Parser) fn_type() !ast.FnType {
 		return error('(${@FILE_LINE}) could not parse end of function type expression ${err.msg()}')
 	}
 
-	mut return_type := ast.Type(ast.Type.primitive(.void))
+	mut return_type := types.Type(types.Void(0)) // TODO: have a constant
 	if p.cur().kind in [.ident, .key_fn] {
 		return_type = p.type()
 	}
 
-	return ast.FnType{
-		params: parameters
-		ret:    return_type
+	return types.FnType{
+		params:      parameters
+		return_type: return_type
 	}
 }
 
-pub fn (mut p Parser) type() ast.Type {
+pub fn (mut p Parser) type() types.Type {
 	pos := p.cur().pos()
 	// If the type is a function
 	if p.match(.key_fn) {
@@ -49,11 +53,15 @@ pub fn (mut p Parser) type() ast.Type {
 	// Prefix/NUD
 	primitive_type := p.cur()
 	if p.match(.ident) {
-		type = w.Type.from(primitive_type.lexeme) or {
-			return p.types.get_ident(primitive_type.lexeme) or {
+		if primitive_type.lexeme.starts_with_capital() {
+			return types.primitive(.struct)
+		} else {
+			type = w.Type.from(primitive_type.lexeme) or {
+				// return p.types.get_ident(primitive_type.lexeme) or {
 				return p.error_type('(${@FILE_LINE}) primitive type conversion of "${primitive_type.lexeme}" failed.',
 					pos: pos
 				)
+				// }
 			}
 		}
 	} else if p.match(.string) {
@@ -64,41 +72,41 @@ pub fn (mut p Parser) type() ast.Type {
 		)
 	}
 
-	return ast.PrimitiveType{
+	return types.Primitive{
 		type: type
+		// TODO: size
 	}
 }
 
-pub fn (mut p Parser) register_type(ident string, w_type w.Type) {
-	match w_type {
-		.struct {
-			p.types.register_ident(ident, ast.Type.user(ident, w_type))
-		}
-		else {
-			p.types.register_ident(ident, ast.Type.primitive(w_type))
-		}
-	}
-}
+// pub fn (mut p Parser) register_type(ident string, w_type w.Type) {
+// 	match w_type {
+// 		.struct {
+// 			p.types.register_ident(ident, ast.Type.user(ident, w_type))
+// 		}
+// 		else {
+// 			p.types.register_ident(ident, ast.Type.primitive(w_type))
+// 		}
+// 	}
+// }
 
-pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
+pub fn (mut p Parser) type_from_expr(expr ast.Expr) types.Type {
 	return match expr {
 		ast.ErrorExpr {
-			ast.ErrorType{
-				type:  .unknown
+			types.Err{
 				value: expr.value
 			}
 		}
 		ast.BoolLitExpr {
-			ast.Type.primitive(.bool)
+			types.primitive(.bool)
 		}
 		ast.IntegerLitExpr {
-			ast.Type.primitive(.int)
+			types.primitive(.int)
 		}
 		ast.FloatLitExpr {
-			ast.Type.primitive(.f64)
+			types.primitive(.f64)
 		}
 		ast.StringExpr {
-			ast.Type.primitive(.string)
+			types.primitive(.string)
 		}
 		ast.StructInitExpr {
 			expr.type
@@ -111,36 +119,40 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 		}
 		ast.IdentExpr {
 			if expr.value.starts_with_capital() {
-				ast.Type.primitive(.struct)
+				types.primitive(.struct)
 			} else {
-				p.types.get_ident(expr.value) or { return ast.Type.primitive(.unknown) } // TODO: faster and better solution!?
+				types.Err{
+					value: w.WError{
+						text: '(${@FILE_LINE}) unknown type for ident "${expr.value}"'
+					}
+				}
+				// p.types.get_ident(expr.value) or { return ast.Type.primitive(.unknown) }
 			}
 		}
 		ast.InfixExpr {
 			// <left> +/-/>/< <right>
-			mut typ := w.Type.unknown
+			mut typ := types.Type(types.primitive(.unknown))
 			if expr.operator.kind in [.and, .or, .not, .boolean_or_assign, .boolean_and_assign,
 				.eq, .ne, .gt, .lt, .ge, .le] {
-				typ = .bool
+				typ = types.primitive(.bool)
 			} else {
-				typ = p.type_from_expr(expr.left).type
+				typ = p.type_from_expr(expr.left)
 			}
-			ast.Type.primitive(typ)
+			typ
 		}
 		ast.PrefixExpr {
 			// !/+/-<right>
-			mut typ := w.Type.unknown
+			mut typ := types.Type(types.primitive(.unknown))
 			if expr.operator.kind == .not {
-				typ = .bool
+				typ = types.primitive(.bool)
 			} else {
-				typ = p.type_from_expr(expr.right).type
+				typ = p.type_from_expr(expr.right)
 			}
-			ast.Type.primitive(typ)
+			typ
 		}
 		ast.AssignExpr {
 			// <left> = <right>
-			typ := p.type_from_expr(expr.right).type
-			ast.Type.primitive(typ)
+			p.type_from_expr(expr.right)
 		}
 		ast.CallExpr {
 			// <callee>(...)
@@ -148,23 +160,18 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) ast.Type {
 		}
 		ast.IndexExpr {
 			// <left>[<index>]
-			typ := p.type_from_expr(expr.left).type // TODO: figure out/check if this is correct
-			ast.Type.primitive(typ)
+			p.type_from_expr(expr.left) // TODO: figure out/check if this is correct
 		}
 		ast.MemberExpr {
 			// <left>.<ident>
-			p.types.get_ident(expr.ident) or { return ast.Type.primitive(.unknown) }
-			// typ := p.type_from_expr(expr.left).type // TODO: figure out/check if this is correct
-			// ast.Type.primitive(typ)
+			types.primitive(.unknown) // TODO: should be figured out by the types system
 		}
 		ast.GroupExpr {
 			// (<expr>)
-			typ := p.type_from_expr(expr.expr).type // TODO: figure out/check if this is correct
-			ast.Type.primitive(typ)
+			p.type_from_expr(expr.expr) // TODO: figure out/check if this is correct
 		}
 		ast.FnExpr {
-			// expr.return_type // TODO: should be function *with* skeleton/definition ???
-			ast.Type.primitive(.function)
+			expr.type()
 		}
 		// ast.Comment {
 		// 	ast.Type.primitive(.comment)

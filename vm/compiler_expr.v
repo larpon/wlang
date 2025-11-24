@@ -3,6 +3,7 @@ module vm
 // import w
 import w.ast
 import w.token { Token }
+import w.types
 
 pub fn (mut c Compiler) expr(expr ast.Expr) {
 	match expr {
@@ -139,7 +140,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 		}
 		ast.StructInitExpr {
 			assert expr.fields.len <= 255, 'TODO: struct fields length'
-			ident := (expr.type as ast.UserType).ident
+			ident := (expr.type as types.Struct).ident
 			// TODO: this should ideally be statically checked in a checker step
 			_ := c.resolve_var(ident) or {
 				c.error('(${@FILE_LINE}) resolving of struct "${ident}" failed: ${err.msg()}',

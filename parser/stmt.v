@@ -385,7 +385,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 	mut ident := '<anon struct>'
 	if p.match(.ident) {
 		ident = p.peek(-1).lexeme
-		p.register_type(ident, .struct)
+		// TODO: p.register_type(ident, .struct)
 	}
 
 	p.expect(.lcbr) or {

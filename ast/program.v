@@ -8,7 +8,11 @@ pub mut:
 	errors []w.WError
 }
 
-pub type FnVisitNode = fn (mut Program, mut Node, voidptr)
+pub type FnVisitNode = fn (mut Program, mut Node, voidptr) FnVisitControl // TODO: probably not needed, maybe just a bool, maybe nothing ¯\_(ツ)_/¯
+
+pub struct FnVisitControl {
+	stop bool
+}
 
 pub fn (p &Program) scope_string() string {
 	mut body := ''
@@ -19,7 +23,9 @@ pub fn (p &Program) scope_string() string {
 }
 
 pub fn (mut p Program) visit_node(mut node Node, fun FnVisitNode, ctx voidptr) {
-	fun(mut p, mut node, ctx)
+	if fun(mut p, mut node, ctx).stop {
+		return
+	}
 	match mut node {
 		Expr {
 			p.visit_expr(mut node, fun, ctx)
@@ -36,7 +42,9 @@ pub fn (mut p Program) visit_node(mut node Node, fun FnVisitNode, ctx voidptr) {
 }
 
 pub fn (mut p Program) visit_stmt(mut stmt Stmt, fun FnVisitNode, ctx voidptr) {
-	fun(mut p, mut stmt, ctx)
+	if fun(mut p, mut stmt, ctx).stop {
+		return
+	}
 	match mut stmt {
 		BlockStmt {
 			for mut st in stmt.body {
@@ -98,7 +106,9 @@ pub fn (mut p Program) visit_stmt(mut stmt Stmt, fun FnVisitNode, ctx voidptr) {
 }
 
 pub fn (mut p Program) visit_expr(mut expr Expr, fun FnVisitNode, ctx voidptr) {
-	fun(mut p, mut expr, ctx)
+	if fun(mut p, mut expr, ctx).stop {
+		return
+	}
 	match mut expr {
 		BoolLitExpr {}
 		IntegerLitExpr {}

@@ -1,0 +1,179 @@
+module types
+
+import w
+// import w.ast
+
+pub type Type = Err | Void | Primitive | Array | FnType | Map | String | Struct
+
+pub fn (t Type) ident() string {
+	match t {
+		Primitive, Void, Array, FnType, Map, String, Struct, Err {
+			return t.ident()
+		}
+	}
+}
+
+pub fn (t Type) w() w.Type {
+	return match t {
+		Primitive {
+			t.type
+		}
+		Void {
+			w.Type.void
+		}
+		Array {
+			w.Type.array_dynamic
+		}
+		FnType {
+			w.Type.function
+		}
+		Map {
+			w.Type.map
+		}
+		String {
+			w.Type.string
+		}
+		Struct {
+			w.Type.struct
+		}
+		Err {
+			panic('(${@FILE_LINE}) can not get W type of error: "${t.value.text}"')
+		}
+	}
+}
+
+pub type Object = Fn | Var | Type
+
+pub struct Err {
+pub mut:
+	value w.WError
+}
+
+pub fn primitive(t w.Type) Primitive {
+	return Primitive{
+		type: t
+		// TODO: size: ?
+	}
+}
+
+pub struct Primitive {
+pub:
+	type w.Type
+	size u8
+}
+
+pub struct Array {
+pub:
+	value_type Type
+}
+
+pub struct Parameter {
+pub:
+	ident string
+	type  Type
+}
+
+pub struct FnType {
+pub:
+	params []Parameter
+	// captures    []string
+	return_type ?Type
+}
+
+pub struct Map {
+pub:
+	key_type   Type
+	value_type Type
+}
+
+pub struct Field {
+pub:
+	ident string
+	type  Type
+}
+
+pub struct Method {
+pub:
+	ident string
+	type  FnType
+}
+
+pub struct Struct {
+pub:
+	ident string
+pub mut:
+	fields  []Field
+	methods []Method
+}
+
+pub type String = u8
+pub type Void = u8
+
+pub fn (e Err) ident() string {
+	return e.value.text
+}
+
+pub fn (p Primitive) ident() string {
+	return match p.type {
+		.int, .f32, .bool {
+			'${p.type}'
+		}
+		else {
+			panic('(${@FILE_LINE}) invalid or unimplemented for "${p.type}"')
+		}
+	}
+}
+
+pub fn (a Array) ident() string {
+	return '[]${a.value_type.ident()}'
+}
+
+pub fn (ft FnType) ident() string {
+	mut ident := 'fn ('
+	for i, param in ft.params {
+		if param.ident != '' {
+			ident += '${param.ident} '
+		}
+		ident += param.type.ident()
+		if i < ft.params.len - 1 {
+			ident += ', '
+		}
+	}
+	mut return_type_ident := ''
+	if rt := ft.return_type {
+		return_type_ident = rt.ident()
+	}
+	ident += ') ${return_type_ident}'.trim_space()
+	return ident
+}
+
+pub fn (m Map) ident() string {
+	return '#[${m.key_type.ident()}]${m.value_type.ident()}'
+}
+
+pub fn (s String) ident() string {
+	return 'string'
+}
+
+pub fn (v Void) ident() string {
+	return 'void'
+}
+
+pub fn (s Struct) ident() string {
+	return s.ident
+}
+
+// Objects
+
+pub struct Fn {
+pub:
+	ident     string
+	signature Type
+}
+
+pub struct Var {
+pub:
+	// pos   token.Pos
+	ident string
+	type  Type
+}

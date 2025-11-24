@@ -222,10 +222,13 @@ pub fn (mut v VM) compile(config Config) !Closure {
 		}
 		return error(errors.trim('\n'))
 	}
+
+	mut facts := valid.Facts.new()
 	mut p := parser.make(
 		tokens: tokens
 		source: s.buffer
 		file:   config.file
+		facts:  facts
 	)
 
 	// eprintln('parsing "${file}"...')
@@ -239,8 +242,7 @@ pub fn (mut v VM) compile(config Config) !Closure {
 		return error(errors.trim('\n'))
 	}
 
-	mut facts := valid.check(mut program)
-	valid.up(mut program, mut facts)
+	valid.check(mut program, mut facts)
 
 	$if dump_program ? {
 		dump(program.body)

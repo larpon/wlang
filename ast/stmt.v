@@ -1,6 +1,7 @@
 module ast
 
 import w
+import w.types
 
 pub type Stmt = ErrorStmt
 	| AssertStmt
@@ -194,8 +195,8 @@ pub struct StructField {
 pub mut:
 	pos     w.Pos
 	ident   string
-	type    Type
-	default ?Expr
+	type    types.Type
+	default ?Expr // = <expr>
 }
 
 pub fn (sf &StructField) default_value() Expr {

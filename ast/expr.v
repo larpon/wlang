@@ -1,7 +1,8 @@
 module ast
 
 import w
-import token
+import w.types
+import w.token
 
 // pub const empty_expr = Expr(EmptyExpr(0))
 // pub const empty_stmt = Stmt(EmptyStmt(0))
@@ -310,7 +311,7 @@ pub mut:
 pub struct StructInitExpr {
 pub mut:
 	pos     w.Pos
-	type    Type
+	type    types.Type
 	fields  []KeyValueExpr
 	methods []KeyValueExpr
 }
@@ -353,7 +354,7 @@ pub fn (mut sie StructInitExpr) add_method(fn_expr FnExpr) {
 pub struct ArrayInitExpr {
 pub mut:
 	pos   w.Pos
-	type  Type
+	type  types.Type
 	exprs []Expr
 	init  ?Expr
 	cap   ?Expr
@@ -364,8 +365,8 @@ pub mut:
 pub struct MapInitExpr {
 pub mut:
 	pos        w.Pos
-	key_type   Type
-	value_type Type
+	key_type   types.Type
+	value_type types.Type
 	kv_exprs   []KeyValueExpr
 	init       ?Expr
 	cap        ?Expr
@@ -437,7 +438,21 @@ pub mut:
 	captures    []string
 	params      []FnParameter
 	body        ?Stmt
-	return_type Type
+	return_type types.Type
+}
+
+pub fn (fe FnExpr) type() types.FnType {
+	mut params := []types.Parameter{}
+	for param in fe.params {
+		params << types.Parameter{
+			ident: param.ident
+			type:  param.type
+		}
+	}
+	return types.FnType{
+		params:      params
+		return_type: fe.return_type
+	}
 }
 
 @[flag]
@@ -475,7 +490,7 @@ pub struct FnParameter {
 pub mut:
 	pos   w.Pos
 	ident string
-	type  Type
+	type  types.Type
 	// is_mut bool
 }
 
@@ -521,6 +536,7 @@ pub mut:
 	pos   w.Pos
 	left  Expr
 	ident string
+	scope string
 }
 
 // (<expr)

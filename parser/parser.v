@@ -4,6 +4,8 @@ import w
 import w.ast
 import w.util
 import w.token
+import w.types
+import w.valid
 
 $if time_parser ? {
 	import time
@@ -16,10 +18,15 @@ pub fn make(config Config) Parser {
 	if config.mode == .fmt {
 		ignore = [.whitespace, .nl]
 	}
+	mut facts := config.facts
+	if facts == unsafe { nil } {
+		facts = valid.Facts.new()
+	}
 	mut p := Parser{
 		config: config
 		tokens: config.tokens
 		ignore: ignore
+		facts:  facts
 	}
 	p.init()
 	return p
@@ -37,6 +44,7 @@ pub:
 	source []u8
 	tokens []token.Token
 	mode   Mode
+	facts  &valid.Facts = unsafe { nil }
 }
 
 pub struct State {
@@ -51,7 +59,6 @@ pub:
 mut:
 	index  int = -1
 	tokens []token.Token
-	types  ast.Types
 	ignore []token.Kind = c_default_ignored_tokens
 	// Lookups
 	prefix_lu map[token.Kind]PrefixFn
@@ -59,10 +66,14 @@ mut:
 	//
 	state State
 pub mut:
+	facts  &valid.Facts = unsafe { nil }
 	errors []w.WError
 }
 
 fn (mut p Parser) init() {
+	if p.facts == unsafe { nil } {
+		panic('(${@FILE_LINE}) please provide a Facts instance')
+	}
 	p.register_token_lookups()
 }
 
@@ -209,9 +220,9 @@ pub fn (mut p Parser) error_expr(msg string, error_config ErrorConfig) ast.Error
 	}
 }
 
-pub fn (mut p Parser) error_type(msg string, error_config ErrorConfig) ast.ErrorType {
+pub fn (mut p Parser) error_type(msg string, error_config ErrorConfig) types.Err {
 	p.error(msg, error_config)
-	return ast.ErrorType{
+	return types.Err{
 		// pos:   error_config.pos
 		value: p.last_error()
 	}

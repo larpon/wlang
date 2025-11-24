@@ -1,7 +1,8 @@
 module ast
 
 import w
-import token
+import w.token
+import w.types
 
 pub struct Comment {
 pub mut:
@@ -158,7 +159,7 @@ pub fn (mut f Fmt) expr(expr Expr) string {
 			'${delim}${expr.value}${delim}'
 		}
 		StructInitExpr {
-			ident := (expr.type as UserType).ident
+			ident := expr.type.ident
 			mut exprs := ''
 			for kv_pairs in expr.fields {
 				exprs += '${f.expr(kv_pairs.key)}: ${f.expr(kv_pairs.value)}\n'
@@ -256,23 +257,24 @@ pub fn (mut f Fmt) expr(expr Expr) string {
 	}
 }
 
-pub fn (mut f Fmt) type(type Type) string {
+pub fn (mut f Fmt) type(type types.Type) string {
 	return match type {
-		PrimitiveType {
+		types.Primitive {
 			f.w_type(type.type)
 		}
-		UserType {
+		types.Struct {
 			'${type.ident}'
 		}
-		FnType {
-			mut params := ''
-			for p in type.params {
-				// ident / type
-				params += '${f.w_type(p.type)}, ' //.trim_left(' ')
-			}
-			params = params.trim_right(' ,')
-
-			'fn (${params}) ${f.type(type.ret)}'.trim_right(' ')
+		types.FnType {
+			type.ident()
+			// mut params := ''
+			// for p in type.params {
+			// 	// ident / type
+			// 	params += '${f.w_type(p.type)}, ' //.trim_left(' ')
+			// }
+			// params = params.trim_right(' ,')
+			//
+			// 'fn (${params}) ${f.type(type.ret)}'.trim_right(' ')
 		}
 		else {
 			'${type} not implemented'
