@@ -1,5 +1,7 @@
 module vm
 
+import w
+
 type Nil = u8
 
 const c_nil = Nil(`\0`)
@@ -33,7 +35,8 @@ pub struct Struct {
 pub:
 	ident string
 pub mut:
-	members map[string]Value
+	fields  map[string]Value
+	methods map[string]Value // TODO: store methods as `map[ident]Value` on the VM instead since methods can not be redefined and thus we save a lot of memory on not storing each method instance for exh struct instance
 }
 
 pub fn Struct.create(ident string, values ...Value) Struct {
@@ -42,17 +45,31 @@ pub fn Struct.create(ident string, values ...Value) Struct {
 		ident: ident
 	}
 	for i := 0; i < values.len; i += 2 {
-		s.set_member(values[i] as string, values[i + 1])
+		s.set_member(values[i] as string, w.MemberType.field, values[i + 1])
 	}
 	return s
 }
 
-pub fn (mut s Struct) set_member(ident string, value Value) {
-	s.members[ident] = value
+pub fn (mut s Struct) set_member(ident string, t w.MemberType, value Value) {
+	match t {
+		.field {
+			s.fields[ident] = value
+		}
+		.method {
+			s.methods[ident] = value
+		}
+	}
 }
 
-pub fn (s &Struct) get_member(ident string) !Value {
-	return s.members[ident] or { return error('Struct.get_member(${ident}) not found') }
+pub fn (s &Struct) get_member(ident string, t w.MemberType) !Value {
+	return match t {
+		.field {
+			s.fields[ident] or { error('Struct.get_member(${ident}, ${t}) not found') }
+		}
+		.method {
+			s.methods[ident] or { error('Struct.get_member(${ident}, ${t}) not found') }
+		}
+	}
 }
 
 pub struct Map {
@@ -120,9 +137,10 @@ pub fn (v Value) literal() string {
 		}
 		Struct {
 			mut s := '${v.ident} {\n'
-			for field, val in v.members {
+			for field, val in v.fields {
 				s += '  ${field}: ${val.literal()}\n'
 			}
+			// TODO: methods?
 			s += '}'
 			s
 		}

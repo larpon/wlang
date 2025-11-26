@@ -397,6 +397,7 @@ pub struct IdentExpr {
 pub mut:
 	pos   w.Pos
 	value string
+	// scope string
 }
 
 //
@@ -434,11 +435,26 @@ pub struct FnExpr {
 pub mut:
 	pos         w.Pos
 	ident       string
+	scope       string
 	receiver    ?Receiver
 	captures    []string
 	params      []FnParameter
 	body        ?Stmt
 	return_type types.Type
+}
+
+pub fn (fe FnExpr) scope_type_key() string {
+	if receiver := fe.receiver {
+		return '${fe.scope}.${receiver.ident}'
+	}
+	return '${fe.scope}.${fe.ident}'
+}
+
+pub fn (fe FnExpr) scope_key() string {
+	if _ := fe.receiver {
+		return '${fe.scope_type_key()}.${fe.ident}'
+	}
+	return '${fe.scope}.${fe.ident}'
 }
 
 pub fn (fe FnExpr) type() types.FnType {
@@ -504,23 +520,24 @@ pub mut:
 	pos    w.Pos
 	callee Expr
 	args   []Expr
+	caller string // a scope key e.g. `main.module.main`
 }
 
-pub fn (ce CallExpr) unique_ident() string {
-	match ce.callee {
-		IdentExpr {
-			return (ce.callee as IdentExpr).value
-		}
-		MemberExpr {
-			return 'TODO'
-			// TODO: get type name transported to CallExpr so we can use it here.
-			// For this to happen we need the outermost name of the function scope e.g. "main" (TODO),
-			// the type of the `MemberExpr.left` (TODO), and the `ident`
-		}
-		else {}
-	}
-	panic('(${@FILE_LINE}) unsupported CallExpr callee: ${ce.callee.type_name()}')
-}
+// pub fn (ce CallExpr) unique_ident() string {
+// 	match ce.callee {
+// 		IdentExpr {
+// 			return (ce.callee as IdentExpr).value
+// 		}
+// 		MemberExpr {
+// 			return 'TODO'
+// 			// TODO: get type name transported to CallExpr so we can use it here.
+// 			// For this to happen we need the outermost name of the function scope e.g. "main" (TODO),
+// 			// the type of the `MemberExpr.left` (TODO), and the `ident`
+// 		}
+// 		else {}
+// 	}
+// 	panic('(${@FILE_LINE}) unsupported CallExpr callee: ${ce.callee.type_name()}')
+// }
 
 // <left>[<index>]
 pub struct IndexExpr {

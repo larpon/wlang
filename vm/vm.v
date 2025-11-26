@@ -20,6 +20,7 @@ pub:
 	file                       string // TODO: make a better way to pass around a file and/or sources, this is always a problem in every application of this kind... solve it
 	source                     string
 	leave_stack_on_last_return bool // TODO: jesus.. naming is hard
+	facts                      &valid.Facts = unsafe { nil }
 }
 
 @[noinit]
@@ -67,11 +68,11 @@ pub fn (mut v VM) init() {
 
 pub fn (mut v VM) reset() {
 	v.stack_ip = 0
-	for frame in v.frames {
-		if frame != unsafe { nil } {
-			unsafe { free(frame) }
-		} else {
-			unsafe {
+	unsafe {
+		for frame in v.frames {
+			if frame != nil {
+				free(frame)
+			} else {
 				frame = nil
 			}
 		}
@@ -256,7 +257,7 @@ pub fn (mut v VM) compile(config Config) !Closure {
 		return error(errors.trim('\n'))
 	}
 
-	mut c := make_compiler(config)
+	mut c := make_compiler(Config{ ...config, facts: facts })
 	// mut c := new_compiler(config)
 	c.init(.script)
 	c.compile(program)!
@@ -631,11 +632,12 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				v.stack_push(current_closure)
 			}
 			.member_get {
+				type := unsafe { w.MemberType(frame.read_byte()) }
 				member := v.stack_pop() as string
 				left := v.stack_pop() // as Struct
-				// eprintln('${left.literal()}.${member} -> stack')
+				// eprintln('${left.literal()}.${member} (${type}) -> stack')
 				if left is Struct {
-					value := left.get_member(member) or {
+					value := left.get_member(member, type) or {
 						v.runtime_error('(${@FILE_LINE}) ${instruction} failed getting member value from struct failed: ${err.msg()}')
 						return .runtime_error
 					}
@@ -646,12 +648,13 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				}
 			}
 			.member_set {
+				type := unsafe { w.MemberType(frame.read_byte()) }
 				value := v.stack_pop()
 				member := v.stack_pop() as string
 				mut left := v.stack_pop()
 				if mut left is Struct {
-					// eprintln('${left.ident}.${member} = ${value.literal()}')
-					left.set_member(member, value)
+					// eprintln('${left.ident}.${member} (${type}) = ${value.literal()}')
+					left.set_member(member, type, value)
 				} else {
 					v.runtime_error('(${@FILE_LINE}) ${instruction} failed: operator not supported for type `${left.kind()}`')
 					return .runtime_error
@@ -853,8 +856,8 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${index}')
 		}
 		.struct {
-			members := chunk.code[offset + 1]
-			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> struct{ members: ${members} }')
+			fields := chunk.code[offset + 1]
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> struct{ fields: ${fields} }')
 		}
 		.array {
 			array_len := chunk.code[offset + 1]
@@ -877,6 +880,11 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}"')
 			// return offset + 1 + 1
 		}
+		.member_get, .member_set {
+			member_type := unsafe { w.MemberType(chunk.code[offset + 1]) }
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${member_type}')
+			// return offset + 1 + 1
+		}
 		.get_global, .set_global {
 			index := chunk.code[offset + 1]
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:globals[${index}]')
@@ -895,7 +903,7 @@ pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
 			return offset + 1 + 4
 		}
 		.nil, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate, .true,
-		.false, .print, .pop, .member_get, .member_set, .index, .current_closure {
+		.false, .print, .pop, .index, .current_closure {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 			// return offset + 1
 		}

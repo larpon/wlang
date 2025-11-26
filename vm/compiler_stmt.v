@@ -1,6 +1,6 @@
 module vm
 
-// import w
+import w
 import w.ast
 // import w.token
 
@@ -137,13 +137,6 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 	}
 	mut value := stmt.value
 
-	// NOTE: Carry over the variable name to be the also the function's ident/name.
-	if value is ast.FnExpr {
-		value = ast.FnExpr{
-			...value as ast.FnExpr
-			ident: stmt.ident
-		}
-	}
 	symbol := c.define_var(stmt.ident, is_const: stmt.is_const)
 
 	c.expr(value)
@@ -166,11 +159,11 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 		// once when compiling the `StructDeclStmt` and then issue a `.member_call` that find the correct stored method in
 		// the VM somehow. Let's see what happens when receivers are implemented...
 		for kv_pair in value.methods {
-			c.emit_op_byte(.get_global, u8(symbol.index))
+			c.emit_op_byte(.get_local, u8(symbol.index))
 			key_ident := kv_pair.key_as_string()
 			c.emit_constant(key_ident)
 			c.expr(kv_pair.value)
-			c.emit_op(.member_set)
+			c.emit_op_byte(.member_set, u8(w.MemberType.method))
 			return
 		}
 	}

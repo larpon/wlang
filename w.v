@@ -1,6 +1,7 @@
 module w
 
 pub const c_main_fn_ident = 'main'
+pub const c_main_fn_scope_key = 'main.module.main'
 pub const c_program_fn_ident = '<program>'
 
 pub enum Type {
@@ -98,6 +99,11 @@ pub enum Keyword as u16 {
 	unsafe
 	spawn
 	_end_ // NOTE: _end_ is a marker/count, not a keyword...
+}
+
+pub enum MemberType as u8 {
+	field
+	method
 }
 
 pub const print_identifiers = [

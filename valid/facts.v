@@ -3,21 +3,20 @@ module valid
 import w.ast
 import w.types
 
-const c_default_key = Key{
+pub const c_default_key = Key{
 	m: 'main'
-	s: ['module']
+	s: ['module'] // TODO: just let the key be an array `['main']` ... maybe even fixed size for speed at some point
 }
 
 @[noinit]
 pub struct Facts {
-mut:
-	key Key = c_default_key
 pub mut:
-	has_main_fn  bool
-	scopes       map[string]&types.Scope // = map[string]&types.Scope{}
-	struct_decls map[string]ast.StructDeclStmt
-	decl_stmts   map[string]ast.DeclStmt
-	fn_exprs     map[string]ast.FnExpr
+	key             Key = c_default_key
+	has_main_fn     bool
+	scopes          map[string]&types.Scope // = map[string]&types.Scope{}
+	struct_decls    map[string]ast.StructDeclStmt
+	decl_stmts      map[string]ast.DeclStmt
+	unused_fn_exprs map[string]ast.FnExpr
 }
 
 pub struct Key { // TODO: rename to ScopeKey ??
@@ -79,8 +78,10 @@ pub fn (f &Facts) key(mod_scope ...string) Key {
 pub fn (mut f Facts) scope(key Key) &types.Scope {
 	k := key.str()
 	return f.scopes[k] or {
-		s := types.Scope.new(key.s.join('.'))
-		eprintln('> new scope ${k} (${ptr_str(s)})')
+		s := types.Scope.new(k)
+		$if trace_scope ? || trace_facts ? {
+			eprintln('> scope new "${k}" (${ptr_str(s)})')
+		}
 		f.scopes[k] = s
 		s
 	}
@@ -91,21 +92,37 @@ pub fn (mut f Facts) find_scope(key Key) ?&types.Scope {
 	return f.scopes[k] or { none }
 }
 
-pub fn (f &Facts) find_ident_type(ident string, key Key) ?types.Object {
+pub fn (f &Facts) find_ident(ident string, key Key) (?types.Object, &types.Scope) {
+	// eprintln('locating ${ident} in scope ${key}...')
 	mut k := key
-	mut scope := f.scopes[k.str()] or { return none }
+	mut scope := f.scopes[k.str()] or {
+		// eprintln('no scope ${k}')
+		if k.len() > 0 {
+			k.pop()
+			// eprintln('trying further up in ${k}')
+			return f.find_ident(ident, k)
+		}
+		return none, unsafe { nil }
+	}
 	mut obj := ?types.Object(none)
 	obj = scope.find(ident)
 	if obj == none {
 		if k.len() > 0 {
 			k.pop()
-			return f.find_ident_type(ident, k)
+			// eprintln('trying further up in ${k}')
+			return f.find_ident(ident, k)
 		}
 	}
-	return obj
+	// eprintln('found ${ident} from scope ${key}!')
+	return obj, scope
+}
+
+pub fn (mut f Facts) reset_key() {
+	f.key = c_default_key
 }
 
 fn (mut f Facts) gather_types(node ast.Node) {
+	// TODO: currently unused
 	mut scope := f.scope(f.key)
 	// dump(node)
 	match node {
@@ -116,6 +133,7 @@ fn (mut f Facts) gather_types(node ast.Node) {
 		}
 		ast.Expr {
 			if node is ast.FnExpr {
+				// eprintln('heyo')
 				// dump(node)
 				if receiver := node.receiver {
 					if obj := scope.find(receiver.ident) {
@@ -127,6 +145,7 @@ fn (mut f Facts) gather_types(node ast.Node) {
 									// return_type: types.from_ast_type(node.return_type)
 								}
 							}
+							eprintln('hep')
 							scope.objects[receiver.ident] = types.Type(st)
 						}
 					}
@@ -142,55 +161,63 @@ fn (mut f Facts) gather_types(node ast.Node) {
 		}
 		ast.Stmt {
 			if node is ast.StructDeclStmt {
-				mut fields := []types.Field{cap: node.fields.len}
-				for field in node.fields {
-					fields << types.Field{
-						ident: field.ident
-						// type:  types.from_ast_type(field.type)
+				if obj := scope.find(node.ident) {
+					if obj is types.Type {
+						// dump(node.scope_key())
+						// dump(node)
+						// dump(obj)
+						// mut st := obj as types.Struct
+						// TODO: some kind of merge here??
+						// st.methods << types.Method{
+						// 	ident: node.ident
+						// 	type:  types.FnType{
+						// 		// return_type: types.from_ast_type(node.return_type)
+						// 	}
+						// }
+						// scope.objects[node.ident] = types.Type(st)
 					}
-				}
-				st := types.Type(types.Struct{
-					ident:  node.ident
-					fields: fields
-					// methods []Method
-				})
-
-				scope.insert(node.ident, st) or { panic(err) }
-			} else if node is ast.DeclStmt {
-				ident := node.ident
-				if node.value is ast.FnExpr {
-					fn_expr := node.value
-
-					if receiver := fn_expr.receiver {
-						f.key.add(receiver.ident)
-						f.key.add(ident)
-						f.gather_types(ast.Node(ast.Expr(fn_expr)))
-						f.key.pop()
-						f.key.pop()
-					} else {
-						f.key.add(ident)
-						f.gather_types(ast.Node(ast.Expr(fn_expr)))
-						f.key.pop()
-					}
-					// dump(fn_expr)
-				} else if node.value is ast.StructInitExpr {
-					// dump(node.value)
-					struct_type_ident := (node.value.type as types.Struct).ident
-					typ := f.find_ident_type(struct_type_ident, f.key)
-					// dump(typ)
-					if typ != none {
-						var := types.Var{
-							// pos: node.pos
-							ident: ident
-							type:  typ.type()
-						}
-						// dump(var)
-						scope.insert(node.ident, var) or { panic(err) }
-					} else {
-						panic('(${@FILE_LINE}) can not locate type of "${ident}" from ${f.key}')
-					}
+				} else {
+					dump(node.scope_key())
+					st := types.Type(node.type())
+					scope.insert(node.ident, st) or { panic(err) }
 				}
 			}
+			//    else if node is ast.DeclStmt {
+			// ident := node.ident
+			// if node.value is ast.FnExpr {
+			// 	fn_expr := node.value
+			//
+			// 	if receiver := fn_expr.receiver {
+			// 		f.key.add(receiver.ident)
+			// 		f.key.add(ident)
+			// 		f.gather_types(ast.Node(ast.Expr(fn_expr)))
+			// 		f.key.pop()
+			// 		f.key.pop()
+			// 	} else {
+			// 		f.key.add(ident)
+			// 		f.gather_types(ast.Node(ast.Expr(fn_expr)))
+			// 		f.key.pop()
+			// 	}
+			// 	// dump(fn_expr)
+			// }
+			// else if node.value is ast.StructInitExpr {
+			// 		// dump(node.value)
+			// 		struct_type_ident := (node.value.type as UserType).ident
+			// 		typ, _ := f.find_ident(, f.key)
+			// 		// TODO: convert node.value.type to the type `Struct`
+			// 		if typ != none {
+			// 			var := types.Var{
+			// 				// pos: node.pos
+			// 				ident: ident
+			// 				type:  typ.type()
+			// 			}
+			// 			dump(var)
+			// 			scope.insert(node.ident, var) or { panic(err) }
+			// 		} else {
+			// 			panic('(${@FILE_LINE}) can not locate type of "${ident}" from ${f.key}')
+			// 		}
+			// 	}
+			// }
 		}
 	}
 }

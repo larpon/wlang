@@ -185,9 +185,34 @@ pub struct StructDeclStmt {
 pub mut:
 	pos   w.Pos
 	ident string
-	// arrays used to be able control/maintain the order
+	scope string
+	// arrays are used to be able control/maintain the order
 	fields  []StructField
 	methods []FnExpr
+}
+
+pub fn (sds &StructDeclStmt) scope_key() string {
+	return '${sds.scope}.${sds.ident}'
+}
+
+pub fn (sds &StructDeclStmt) type() types.Struct {
+	mut fields := []types.Field{cap: sds.fields.len}
+	for field in sds.fields {
+		fields << field.type()
+	}
+	mut methods := []types.Method{cap: sds.methods.len}
+	for method in sds.methods {
+		methods << types.Method{
+			ident: method.ident
+			type:  method.type()
+		}
+	}
+	st := types.Struct{
+		ident:   sds.ident
+		fields:  fields
+		methods: methods
+	}
+	return st
 }
 
 // `field <type>`
@@ -197,6 +222,13 @@ pub mut:
 	ident   string
 	type    types.Type
 	default ?Expr // = <expr>
+}
+
+pub fn (sf &StructField) type() types.Field {
+	return types.Field{
+		ident: sf.ident
+		type:  sf.type
+	}
 }
 
 pub fn (sf &StructField) default_value() Expr {

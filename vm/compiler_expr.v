@@ -1,9 +1,10 @@
 module vm
 
-// import w
+import w
 import w.ast
 import w.token { Token }
 import w.types
+import w.valid
 
 pub fn (mut c Compiler) expr(expr ast.Expr) {
 	match expr {
@@ -90,9 +91,10 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 
 			// handles assign of struct fields `s.field = <expr>`
 			if op_code == .member_get {
+				op_code_arg := unsafe { c.fun.chunk.code[c.i_last_op + 1] }
 				c.remove_last_op()
 				c.expr(expr.right)
-				c.emit_op(.member_set)
+				c.emit_op_byte(.member_set, op_code_arg)
 				// NOTE: this is accounting for the `emit_op(.pop)` when compiling `ExprStmt`...
 				c.emit_op(.nil)
 				return
@@ -158,9 +160,32 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			c.emit_op_byte(.struct, u8(expr.fields.len))
 		}
 		ast.MemberExpr {
+			ident := expr.ident
 			c.expr(expr.left)
-			c.emit_constant(expr.ident)
-			c.emit_op(.member_get)
+			c.emit_constant(ident)
+
+			// TODO: make method or function for this.. maybe on facts? (remember other usages!)
+			ident_left := (expr.left as ast.IdentExpr).value
+
+			// TODO: make this smoother
+			sk := expr.scope.split('.')
+			key := valid.Key{
+				m: sk[0]
+				s: sk[1..].clone()
+			}
+
+			mut member_type := w.MemberType.field
+			obj_opt, _ := c.facts().find_ident(ident_left, key)
+			if obj_opt != none {
+				obj_type := obj_opt.type()
+				if obj_type is types.Struct {
+					member_type = obj_type.member_type(ident)
+				}
+			} else {
+				panic('(${@FILE_LINE}) could not find type of (${ident_left} left hand side of member ${ident} could not be found')
+			}
+
+			c.emit_op_byte(.member_get, u8(member_type))
 		}
 		ast.ArrayInitExpr {
 			assert expr.exprs.len <= 255, 'TODO: array length'

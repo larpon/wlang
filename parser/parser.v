@@ -51,6 +51,7 @@ pub struct State {
 pub mut:
 	is_inside_scope bool
 	anonymous       int
+	variable_ident  string
 }
 
 pub struct Parser {
@@ -74,7 +75,12 @@ fn (mut p Parser) init() {
 	if p.facts == unsafe { nil } {
 		panic('(${@FILE_LINE}) please provide a Facts instance')
 	}
+	p.facts.reset_key()
 	p.register_token_lookups()
+}
+
+pub fn (mut p Parser) scope() &types.Scope {
+	return p.facts.scope(p.facts.key)
 }
 
 pub fn (mut p Parser) done() bool {

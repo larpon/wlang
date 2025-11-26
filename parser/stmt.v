@@ -2,7 +2,7 @@ module parser
 
 import w
 import w.ast
-// import w.token
+import w.types
 
 pub fn (mut p Parser) stmt() ast.Stmt {
 	tok := p.cur()
@@ -117,9 +117,11 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	}
 	is_const := tok_assign.kind == .colon_colon
 
-	value := p.expr(.lowest)
+	p.state.variable_ident = ident.lexeme
+	defer { p.state.variable_ident = '' }
+	mut value := p.expr(.lowest)
 
-	// TODO: move to a checker step...
+	// TODO: move to a checker step... ?
 	if e := value.lookup_ident(ident.lexeme) {
 		// a := a
 		if e is ast.IdentExpr {
@@ -372,8 +374,8 @@ pub fn (mut p Parser) return_stmt() ast.Stmt {
 // struct_decl_stmt parses `struct Name <{fields}>`
 pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 	$if trace_parser ? {
-		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		eprintln('> ${@FN} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	start_pos := p.cur().pos()
 	p.expect(.key_struct) or {
@@ -381,11 +383,17 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 			pos: start_pos
 		)
 	}
-
 	mut ident := '<anon struct>'
 	if p.match(.ident) {
 		ident = p.peek(-1).lexeme
-		// TODO: p.register_type(ident, .struct)
+	} else {
+		return p.error_stmt('(${@FILE_LINE}) anonymous structs are not supported',
+			pos: p.cur().pos()
+		)
+	}
+
+	mut st := types.Struct{
+		ident: ident
 	}
 
 	p.expect(.lcbr) or {
@@ -393,24 +401,44 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 			pos: p.cur().pos()
 		)
 	}
-	// Empty body
+
+	mut scope := p.scope()
+	// empty bodied struct
 	if p.match(.rcbr) {
+		obj, _ := p.facts.find_ident(ident, p.facts.key)
+		if obj == none {
+			scope.insert(ident, types.Type(st)) or { panic(err) }
+		}
 		return ast.StructDeclStmt{
 			pos:   start_pos
 			ident: ident
+			scope: p.facts.key.str()
 		}
 	}
 	mut fields := []ast.StructField{}
 	for !p.done() {
-		fields << p.struct_field_decl() or {
+		field := p.struct_field_decl() or {
 			return p.error_stmt('(${@FILE_LINE}) could not parse struct field declaration ${err.msg()}',
 				pos: p.cur().pos()
 			)
 		}
+		fields << field
+		st.fields << field.type()
 		if p.match(.rcbr) {
+			obj, _ := p.facts.find_ident(ident, p.facts.key)
+			if obj == none {
+				scope.insert(ident, types.Type(st)) or { panic(err) }
+			} else {
+				if obj is types.Type {
+					ost := obj as types.Struct
+					st.methods = ost.methods
+				}
+				scope.update(ident, types.Type(st)) or { panic(err) } // TODO: upsert ??
+			}
 			return ast.StructDeclStmt{
 				pos:    start_pos
 				ident:  ident
+				scope:  p.facts.key.str()
 				fields: fields
 			}
 		}
@@ -438,18 +466,7 @@ pub fn (mut p Parser) fn_decl() ast.Stmt {
 		)
 	}
 
-	mut fn_expr := fn_expr_wrapped as ast.FnExpr
-
-	mut ident := fn_expr.ident
-
-	if ident == '' {
-		p.state.anonymous++
-		ident = 'anon_${p.state.anonymous}'
-		fn_expr = ast.FnExpr{
-			...fn_expr
-			ident: ident
-		}
-	}
+	fn_expr := fn_expr_wrapped as ast.FnExpr
 
 	// NOTE: special case when called immediately: `fn a() { return 24 }()` <- the tail "(<expr>)" is what we parse here.
 	// We could throw in some heuristics if the () should be a group stmt, e.g. check if there's a new line after the `}`
@@ -463,7 +480,7 @@ pub fn (mut p Parser) fn_decl() ast.Stmt {
 
 	return ast.DeclStmt{
 		pos:      start_pos
-		ident:    ident
+		ident:    fn_expr.ident
 		value:    fn_expr
 		is_const: true
 	}

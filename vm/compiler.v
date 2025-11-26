@@ -2,6 +2,7 @@ module vm
 
 import w
 import w.ast
+import w.valid
 
 $if time_compile_ast ? {
 	import time
@@ -72,6 +73,11 @@ pub fn (mut c Compiler) init(fn_type FnType) {
 	// NOTE: already done via V's implicit zero fields
 	// c.fun = NULL;
 	c.fun_type = fn_type
+}
+
+pub fn (mut c Compiler) facts() &valid.Facts {
+	assert c.config.facts != unsafe { nil }
+	return c.config.facts
 }
 
 // compile compiles the AST `node` into it's VM chunk representation. Call `c.chunk/0` to get the compiled `Chunk`.

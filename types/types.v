@@ -106,6 +106,20 @@ pub mut:
 	methods []Method
 }
 
+pub fn (s Struct) member_type(ident string) w.MemberType {
+	for field in s.fields {
+		if field.ident == ident {
+			return .field
+		}
+	}
+	for method in s.methods {
+		if method.ident == ident {
+			return .method
+		}
+	}
+	panic('(${@FILE_LINE}) struct member ${s.ident}.${ident} could not be found')
+}
+
 pub type String = u8
 pub type Void = u8
 

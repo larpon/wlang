@@ -56,6 +56,7 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 			return ast.IdentExpr{
 				pos:   tok.pos()
 				value: tok.lexeme
+				// scope: p.facts.key.str()
 			}
 		}
 		.key_true {
@@ -269,10 +270,10 @@ pub fn call_expr(mut p Parser, left ast.Expr) ast.Expr {
 	return expr
 }
 
-pub fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
+fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		eprintln('> ${@FN} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	tok := p.cur()
 	mut arguments := []ast.Expr{}
@@ -293,10 +294,12 @@ pub fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 			pos: p.cur().pos()
 		)
 	}
+
 	return ast.CallExpr{
 		pos:    start_pos
 		callee: callee
 		args:   arguments
+		caller: p.facts.key.str()
 	}
 }
 
@@ -342,8 +345,8 @@ pub fn (mut p Parser) fn_expr() ast.Expr {
 // fn_expr parses code like `fn <(r Receiver)> <ident>(<parameter,>?) <{block stmt}>`
 pub fn fn_expr(mut p Parser) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		eprintln('> ${@FN} (${p.facts.key}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} (${p.facts.key}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	start_pos := p.cur().pos()
 	p.expect(.key_fn) or {
@@ -356,7 +359,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	mut is_method := false
 	mut receiver_name := token.make(.error, '', start_pos)
 	mut receiver_type := token.make(.error, '', start_pos)
-	// NOTE: done like this to solve parsing anon functions looking like this: `fn (a type) <type> {}`
+	// NOTE: done like this to solve parsing anon functions looking like this: `fn (a <type>) <type> {}`
 	if p.cur().kind == .lpar && p.peek(1).kind == .ident && p.peek(2).kind == .ident
 		&& p.peek(2).lexeme.starts_with_capital() {
 		p.expect(.lpar) or {
@@ -413,7 +416,14 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	ident := if p.match(.ident) {
 		p.peek(-1).lexeme
 	} else {
-		''
+		defer(fn) { p.state.variable_ident = '' }
+		p.state.variable_ident
+		if p.state.variable_ident == '' {
+			p.state.anonymous++
+			'anon_${p.state.anonymous}'
+		} else {
+			p.state.variable_ident
+		}
 	}
 
 	// ident := p.cur().lexeme
@@ -464,10 +474,23 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	}
 
 	// return_pos := p.cur().pos()
-	mut return_type := types.Type(types.primitive(.void))
+	mut return_type := types.Type(types.Void(0)) // TODO: have a constant
 	if p.cur().kind in [.ident, .key_fn] {
 		return_type = p.type()
 	}
+
+	scope_key := p.facts.key.str()
+	if is_method {
+		p.facts.key.add(receiver_type.lexeme)
+		defer(fn) {
+			p.facts.key.pop()
+		}
+	}
+	p.facts.key.add(ident)
+	defer {
+		p.facts.key.pop()
+	}
+
 	// NOTE: for now there's always a function body
 	mut wrapped_body := ?ast.Stmt(none)
 	body := p.block_stmt()
@@ -535,15 +558,71 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	// }
 	wrapped_body = body
 
-	return ast.FnExpr{
+	fe := ast.FnExpr{
 		pos:         start_pos
 		ident:       ident
+		scope:       scope_key
 		receiver:    receiver
 		captures:    captures
 		params:      parameters
 		body:        wrapped_body
 		return_type: return_type
 	}
+
+	// TODO: incapsulate this in a "p.register_type" method or something??
+	if is_method {
+		obj, mut scope := p.facts.find_ident(receiver_type.lexeme, p.facts.key)
+		if obj != none {
+			if obj is types.Type {
+				mut st := obj as types.Struct
+				st.methods << types.Method{
+					ident: ident
+					type:  fe.type()
+				}
+				scope.objects[receiver_type.lexeme] = types.Type(st)
+			}
+		} else {
+			// NOTE: we can not possibly know how the struct's properties but we can register its precence
+			// in the same scope as the function and then let the type checking fill out the properties later
+			mut k := p.facts.key // TODO: use scope_key
+			k.pop()
+			k.pop()
+			mut st := types.Struct{
+				ident: receiver_type.lexeme
+			}
+			st.methods << types.Method{
+				ident: ident
+				type:  fe.type()
+			}
+			mut fn_scope := p.facts.scope(k)
+			fn_scope.insert(receiver_type.lexeme, types.Type(st)) or { panic(err) }
+		}
+	} else {
+		obj, _ := p.facts.find_ident(ident, p.facts.key)
+		// if obj != none {
+		// 	// if obj is types.Type {
+		// 	// 	mut st := obj as types.Struct
+		// 	// 	st.methods << types.Method{
+		// 	// 		ident: ident
+		// 	// 		type:  fe.type()
+		// 	// 	}
+		// 	// 	scope.objects[receiver_type.lexeme] = types.Type(st)
+		// 	// }
+		// 	dump(p.facts.key.str())
+		// 	dump(obj)
+		// 	dump(p.config.source.bytestr())
+		// 	dump(ident)
+		// 	panic('TODO')
+		// } else
+		if obj == none {
+			mut k := p.facts.key
+			k.pop()
+			mut fn_scope := p.facts.scope(k)
+			fn_scope.insert(ident, types.Type(fe.type())) or { panic(err) }
+		}
+	}
+
+	return fe
 }
 
 // member_expr parses code like `<left>.<ident>`.
@@ -572,13 +651,16 @@ pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
 		pos:   start_pos
 		ident: ident.lexeme
 		left:  left
+		scope: p.facts.key.str()
 	}
 }
 
+// <ident>{ f1: <expr>, f2: ... }
 pub fn (mut p Parser) struct_init_expr() ast.Expr {
+	mut scope := p.scope()
 	$if trace_parser ? {
-		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		eprintln('> ${@FN} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	mut tok := p.cur()
 	start_pos := tok.pos()
@@ -646,10 +728,23 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 		}
 	}
 
-	type := types.Struct{
-		ident:  ident.lexeme
-		fields: fields_type
+	mut type_opt, _ := p.facts.find_ident(ident.lexeme, p.facts.key)
+	obj := if type_opt != none {
+		type_opt
+	} else {
+		types.Object(types.Type(types.Struct{
+			ident:  ident.lexeme
+			fields: fields_type
+		}))
 	}
+	type := obj.type()
+
+	var := types.Var{
+		// pos: node.pos
+		ident: p.state.variable_ident
+		type:  type
+	}
+	scope.insert(p.state.variable_ident, var) or { panic(err) }
 
 	return ast.StructInitExpr{
 		pos:    start_pos
