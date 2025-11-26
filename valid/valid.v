@@ -37,7 +37,7 @@ fn check_main(mut p ast.Program, node ast.FnExpr, mut facts Facts) {
 pub fn check(mut p ast.Program, mut facts Facts) {
 	assert facts != unsafe { nil }
 
-	// Move all declared struct methods to their respective declaration statements
+	// Move *all* declared struct methods from program body to their respective struct declaration statements
 	mut new_program_body := []ast.Stmt{cap: p.body.len}
 	mut methods := []ast.FnExpr{}
 	for stmt in p.body {
@@ -69,8 +69,6 @@ pub fn check(mut p ast.Program, mut facts Facts) {
 					$if trace_facts ? {
 						eprintln('> moving ${fn_expr.scope_key()} to ${stmt.scope_key()}.methods')
 					}
-
-					// dump(st_sk +' vs '+fe_sk)
 					stmt.methods << fn_expr
 					methods.delete(i)
 				}
@@ -121,7 +119,13 @@ fn todo_fix_struct_inits(mut p ast.Program, mut facts Facts) {
 						if _ := facts.unused_fn_exprs[sk] {
 							continue
 						}
-						node.add_method(fn_expr)
+						if !node.has_method(fn_expr.ident) {
+							node.add_method(fn_expr)
+						} else {
+							p.error('(${@FILE_LINE}) duplicate method "${fn_expr.ident}" on struct ${ident} can only be declared once',
+								pos: fn_expr.pos
+							)
+						}
 					}
 				}
 			}
@@ -147,7 +151,7 @@ fn todo_fix_orders_if_has_main_fn(mut p ast.Program, mut facts Facts) {
 		callee := call_expr.callee
 		// TODO: make a method or similar for this, find terminology to distiguish going between string (map_key?) <-> Key
 		sk := call_expr.caller.split('.')
-		mut key := Key{
+		key := Key{
 			m: sk[0]
 			s: sk[1..].clone()
 		}
