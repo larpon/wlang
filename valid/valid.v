@@ -67,7 +67,7 @@ pub fn check(mut p ast.Program, mut facts Facts) {
 				fe_sk := fn_expr.scope_type_key()
 				if st_sk == fe_sk {
 					$if trace_facts ? {
-						eprintln('> moving ${fn_expr.scope_key()} to ${stmt.scope_key()}.methods')
+						eprintln('> moving ${fn_expr.scope_key()} to ${stmt.scope_key()}->methods')
 					}
 					stmt.methods << fn_expr
 					methods.delete(i)
@@ -86,7 +86,7 @@ pub fn check(mut p ast.Program, mut facts Facts) {
 	// return facts
 }
 
-pub fn up(mut p ast.Program, mut facts Facts) {
+fn up(mut p ast.Program, mut facts Facts) {
 	assert facts != unsafe { nil }
 	todo_fix_orders_if_has_main_fn(mut p, mut facts)
 	todo_fix_struct_inits(mut p, mut facts)
@@ -144,10 +144,9 @@ fn todo_fix_orders_if_has_main_fn(mut p ast.Program, mut facts Facts) {
 	mut fn_calls := []ast.CallExpr{}
 	mut fn_call_heat := map[string]int{}
 
-	used_call_exprs := p.used_call_expr() // TODO: gather in facts, since this is also walking the AST...
 	mut used_calls := map[string]map[string]bool{}
 	mut call_s := map[string]int{}
-	for call_expr in used_call_exprs {
+	for call_expr in facts.call_exprs {
 		callee := call_expr.callee
 		// TODO: make a method or similar for this, find terminology to distiguish going between string (map_key?) <-> Key
 		sk := call_expr.caller.split('.')

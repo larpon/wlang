@@ -295,12 +295,14 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 		)
 	}
 
-	return ast.CallExpr{
+	ce := ast.CallExpr{
 		pos:    start_pos
 		callee: callee
 		args:   arguments
 		caller: p.facts.key.str()
 	}
+	p.facts.call_exprs << ce
+	return ce
 }
 
 // index_expr parses code like `<left expr>[<index expr>]`

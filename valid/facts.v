@@ -16,6 +16,7 @@ pub mut:
 	scopes          map[string]&types.Scope // = map[string]&types.Scope{}
 	struct_decls    map[string]ast.StructDeclStmt
 	decl_stmts      map[string]ast.DeclStmt
+	call_exprs      []ast.CallExpr
 	unused_fn_exprs map[string]ast.FnExpr
 }
 
