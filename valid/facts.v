@@ -19,7 +19,7 @@ pub mut:
 	unused_fn_exprs map[string]ast.FnExpr
 }
 
-pub struct Key { // TODO: rename to ScopeKey ??
+pub struct Key { // TODO: rename to ScopeKey / FactKey ??
 pub mut:
 	m string
 	s []string
