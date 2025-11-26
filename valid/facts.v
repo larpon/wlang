@@ -8,6 +8,7 @@ pub const c_default_key = Key{
 	s: ['module'] // TODO: just let the key be an array `['main']` ... maybe even fixed size for speed at some point
 }
 
+// TODO: move to own `facts` module (Facts + Key)
 @[noinit]
 pub struct Facts {
 pub mut:
