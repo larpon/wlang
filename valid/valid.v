@@ -35,7 +35,7 @@ fn check_main(mut p ast.Program, node ast.FnExpr, mut facts Facts) {
 	facts.has_main_fn = true
 }
 
-pub fn check(mut p ast.Program, mut facts Facts) {
+pub fn check_and_prepare(mut p ast.Program, mut facts Facts) {
 	assert facts != unsafe { nil }
 
 	// Move *all* declared struct methods from program body to their respective struct declaration statements

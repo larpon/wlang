@@ -244,7 +244,7 @@ pub fn (mut v VM) compile(config Config) !Closure {
 		return error(errors.trim('\n'))
 	}
 
-	valid.check(mut program, mut facts)
+	valid.check_and_prepare(mut program, mut facts)
 
 	$if dump_program ? {
 		dump(program.body)
