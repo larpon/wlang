@@ -30,8 +30,8 @@ pub fn number_expr(prefix string, tok token.Token) ast.Expr {
 
 pub fn primary_expr(mut p Parser) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	defer { p.next() }
 	tok := p.cur()
@@ -88,8 +88,8 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 
 pub fn (mut p Parser) expr(bp token.Precedence) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} bp: ${bp} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		eprintln('> ${@FN} ${p.mode} bp: ${bp} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	mut tok := p.cur()
 
@@ -136,8 +136,8 @@ pub fn (mut p Parser) grouping() ast.Expr {
 // grouping_expr (Prefix/NUD) parses code like `(<expr>)`.
 pub fn grouping_expr(mut p Parser) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	start_pos := p.cur().pos()
 	p.expect(.lpar) or {
@@ -167,8 +167,8 @@ pub fn grouping_expr(mut p Parser) ast.Expr {
 // An "infix expression" is also known as "binary expression" and LED/Left Denotation/led
 pub fn infix_expr(mut p Parser, left ast.Expr) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	tok_operator := p.cur()
 	p.next()
@@ -185,8 +185,8 @@ pub fn infix_expr(mut p Parser, left ast.Expr) ast.Expr {
 // An "prefix expression" is also known as NUD/Null Denotation/nud
 pub fn prefix_expr(mut p Parser) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	tok_operator := p.cur()
 	p.next()
@@ -201,8 +201,8 @@ pub fn prefix_expr(mut p Parser) ast.Expr {
 // assignment_expr (Infix/LED)
 pub fn assignment_expr(mut p Parser, left ast.Expr) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	tok_operator := p.cur()
 
@@ -248,8 +248,8 @@ pub fn assignment_expr(mut p Parser, left ast.Expr) ast.Expr {
 
 pub fn call_expr(mut p Parser, left ast.Expr) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	// defer { p.next() }
 	tok := p.cur()
@@ -273,8 +273,8 @@ pub fn call_expr(mut p Parser, left ast.Expr) ast.Expr {
 
 fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		eprintln('> ${@FN} ${p.mode} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} ${p.mode} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	tok := p.cur()
 	mut arguments := []ast.Expr{}
@@ -309,8 +309,8 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 // index_expr parses code like `<left expr>[<index expr>]`
 pub fn index_expr(mut p Parser, left ast.Expr) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 
 	tok := p.cur()
@@ -348,8 +348,8 @@ pub fn (mut p Parser) fn_expr() ast.Expr {
 // fn_expr parses code like `fn <(r Receiver)> <ident>(<parameter,>?) <{block stmt}>`
 pub fn fn_expr(mut p Parser) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} (${p.facts.key}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} (${p.facts.key}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		eprintln('> ${@FN} ${p.mode} (${p.facts.key}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} ${p.mode} (${p.facts.key}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	start_pos := p.cur().pos()
 	p.expect(.key_fn) or {
@@ -617,8 +617,8 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 // member_expr parses code like `<left>.<ident>`.
 pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 
 	tok := p.cur()
@@ -648,8 +648,8 @@ pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
 pub fn (mut p Parser) struct_init_expr() ast.Expr {
 	mut scope := p.scope()
 	$if trace_parser ? {
-		eprintln('> ${@FN} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		eprintln('> ${@FN} ${p.mode} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} ${p.mode} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	mut tok := p.cur()
 	start_pos := tok.pos()
@@ -744,8 +744,8 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 
 pub fn (mut p Parser) array_init_expr() ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 
 	mut tok := p.cur()
@@ -839,8 +839,8 @@ pub fn (mut p Parser) array_init_expr() ast.Expr {
 
 pub fn (mut p Parser) map_init_expr() ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 
 	mut tok := p.cur()

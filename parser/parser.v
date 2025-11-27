@@ -23,6 +23,7 @@ pub fn make(config Config) Parser {
 		facts = Facts.new()
 	}
 	mut p := Parser{
+		mode:   config.mode
 		config: config
 		tokens: config.tokens
 		ignore: ignore
@@ -34,6 +35,7 @@ pub fn make(config Config) Parser {
 
 pub enum Mode as u8 {
 	compile
+	types
 	fmt
 }
 
@@ -43,8 +45,8 @@ pub:
 	file   string
 	source []u8
 	tokens []token.Token
-	mode   Mode
 	facts  &Facts = unsafe { nil }
+	mode   Mode
 }
 
 pub struct State {
@@ -58,6 +60,7 @@ pub struct Parser {
 pub:
 	config Config
 mut:
+	mode   Mode
 	index  int = -1
 	tokens []token.Token
 	ignore []token.Kind = c_default_ignored_tokens
@@ -77,6 +80,14 @@ fn (mut p Parser) init() {
 	}
 	p.facts.reset_key()
 	p.register_token_lookups()
+}
+
+// reset resets the parsers internal state
+pub fn (mut p Parser) reset() {
+	p.index = -1
+	p.ignore = c_default_ignored_tokens
+	p.state = State{}
+	// p.errors.clear()
 }
 
 pub fn (mut p Parser) scope() &Scope {
@@ -112,7 +123,7 @@ pub fn (mut p Parser) prev() token.Token {
 }
 
 pub fn (mut p Parser) comment() {
-	if p.config.mode == .fmt {
+	if p.mode == .fmt {
 		mut t := p.tokens[p.index] or { token.eof() }
 		for t.kind == .comment {
 			// TODO: record comment by position or use some token index anchor?
@@ -140,7 +151,7 @@ pub fn (p &Parser) peek(n i8) token.Token {
 	mut i := p.index + n
 	for {
 		peek := p.tokens[i] or { token.eof() }
-		if peek.kind in p.ignore { //}|| (p.config.mode == .fmt && peek.kind == .comment) {
+		if peek.kind in p.ignore { //}|| (p.mode == .fmt && peek.kind == .comment) {
 			if n > 0 {
 				i++
 			} else {
@@ -188,11 +199,28 @@ pub fn (mut p Parser) match(kind token.Kind) bool {
 	return false
 }
 
+pub fn (mut p Parser) parse_types() {
+	$if time_parser ? {
+		mut sw := time.new_stopwatch()
+		defer { eprintln('> parsed types in ${sw.elapsed().debug()}') }
+	}
+	p.reset()
+	previous_mode := p.mode
+	p.mode = .types
+	p.next() // first forward
+	for !p.done() {
+		p.stmt()
+	}
+	p.mode = previous_mode
+}
+
 pub fn (mut p Parser) parse() !ast.Program {
+	// p.parse_types()
 	$if time_parser ? {
 		mut sw := time.new_stopwatch()
 		defer { eprintln('> parsed program in ${sw.elapsed().debug()}') }
 	}
+	// p.reset()
 	mut program := ast.Program{}
 	p.next() // first forward
 	for !p.done() {
