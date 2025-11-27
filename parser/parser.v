@@ -54,6 +54,7 @@ pub mut:
 	is_inside_scope bool
 	anonymous       int
 	variable_ident  string
+	depth           int
 }
 
 pub struct Parser {
@@ -138,6 +139,11 @@ pub fn (mut p Parser) next() token.Token {
 	p.index++
 	for {
 		cur := p.cur()
+		if cur.kind == .lcbr {
+			p.state.depth++
+		} else if cur.kind == .rcbr {
+			p.state.depth--
+		}
 		if cur.kind in p.ignore {
 			p.index++
 			continue
