@@ -2,6 +2,7 @@ module parser
 
 import w
 import w.ast
+import w.facts
 import w.token
 import w.types
 
@@ -359,7 +360,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 
 	mut captures := []string{}
 	mut is_method := false
-	mut receiver_name := token.make(.error, '', start_pos)
+	mut receiver_ident := token.make(.error, '', start_pos)
 	mut receiver_type := token.make(.error, '', start_pos)
 	// NOTE: done like this to solve parsing anon functions looking like this: `fn (a <type>) <type> {}`
 	if p.cur().kind == .lpar && p.peek(1).kind == .ident && p.peek(2).kind == .ident
@@ -371,7 +372,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		}
 
 		// receiver for method
-		receiver_name = p.cur()
+		receiver_ident = p.cur()
 		p.expect(.ident) or {
 			return p.error_expr('(${@FILE_LINE}) error parsing receiver name of method declaration statement ${err.msg()}',
 				pos: p.cur().pos()
@@ -428,14 +429,6 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		}
 	}
 
-	// ident := p.cur().lexeme
-	// p.expect(.ident) or {
-	// 	m_or_f := if is_method { 'method' } else { 'function' }
-	// 	return p.error_expr('(${@FILE_LINE}) expecting name ident in ${m_or_f} declaration statement ${err.msg()}',
-	// 		pos: p.cur().pos()
-	// 	)
-	// }
-
 	p.expect(.lpar) or {
 		fn_name := if ident != '' { '"' + ident + '" ' } else { '' }
 		return p.error_expr('(${@FILE_LINE}) no "(" found in function ${fn_name}declaration statement ${err.msg()}',
@@ -481,7 +474,9 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		return_type = p.type()
 	}
 
-	scope_key := p.facts.key.str()
+	mut scope_def := p.scope()
+	scope_def_key := p.facts.key.str()
+
 	if is_method {
 		p.facts.key.add(receiver_type.lexeme)
 		defer(fn) {
@@ -492,6 +487,10 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	defer {
 		p.facts.key.pop()
 	}
+
+	// open scope for this function or method
+	mut scope_body := p.scope()
+	scope_body_key := p.facts.key.str()
 
 	// NOTE: for now there's always a function body
 	mut wrapped_body := ?ast.Stmt(none)
@@ -506,7 +505,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	mut receiver := ?ast.Receiver(none)
 	if is_method {
 		receiver = ast.Receiver{
-			name:  receiver_name.lexeme
+			name:  receiver_ident.lexeme
 			ident: receiver_type.lexeme
 		}
 	}
@@ -563,7 +562,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	fe := ast.FnExpr{
 		pos:         start_pos
 		ident:       ident
-		scope:       scope_key
+		scope:       scope_def_key
 		receiver:    receiver
 		captures:    captures
 		params:      parameters
@@ -573,22 +572,23 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 
 	// TODO: incapsulate this in a "p.register_type" method or something??
 	if is_method {
-		obj, mut scope := p.facts.find_ident(receiver_type.lexeme, p.facts.key)
-		if obj != none {
-			if obj is types.Type {
-				mut st := obj as types.Struct
+		obj_opt, _ := p.facts.find_ident(receiver_type.lexeme, p.facts.key)
+		mut obj := types.Type{}
+		if obj_opt != none {
+			if obj_opt is types.Type {
+				mut st := obj_opt as types.Struct
 				st.methods << types.Method{
 					ident: ident
 					type:  fe.type()
 				}
-				scope.objects[receiver_type.lexeme] = types.Type(st)
+				obj = types.Type(st)
+				scope_def.update(receiver_type.lexeme, obj) or { panic(err) }
+			} else {
+				panic('TODO')
 			}
 		} else {
-			// NOTE: we can not possibly know how the struct's properties but we can register its precence
-			// in the same scope as the function and then let the type checking fill out the properties later
-			mut k := p.facts.key // TODO: use scope_key
-			k.pop()
-			k.pop()
+			// NOTE: we can not possibly know how the struct's properties, but we can register its precence in the same
+			// scope as the method is defined and then let the final type checking fill out the properties later
 			mut st := types.Struct{
 				ident: receiver_type.lexeme
 			}
@@ -596,31 +596,18 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 				ident: ident
 				type:  fe.type()
 			}
-			mut fn_scope := p.facts.scope(k)
-			fn_scope.insert(receiver_type.lexeme, types.Type(st)) or { panic(err) }
+			obj = types.Type(st)
+			scope_def.insert(receiver_type.lexeme, obj) or { panic(err) }
 		}
+		// register the receiver in the function body scope
+		scope_body.insert(receiver_ident.lexeme, obj) or { panic(err) }
 	} else {
-		obj, _ := p.facts.find_ident(ident, p.facts.key)
-		// if obj != none {
-		// 	// if obj is types.Type {
-		// 	// 	mut st := obj as types.Struct
-		// 	// 	st.methods << types.Method{
-		// 	// 		ident: ident
-		// 	// 		type:  fe.type()
-		// 	// 	}
-		// 	// 	scope.objects[receiver_type.lexeme] = types.Type(st)
-		// 	// }
-		// 	dump(p.facts.key.str())
-		// 	dump(obj)
-		// 	dump(p.config.source.bytestr())
-		// 	dump(ident)
-		// 	panic('TODO')
-		// } else
-		if obj == none {
+		obj_opt, _ := p.facts.find_ident(ident, p.facts.key)
+		if obj_opt == none {
 			mut k := p.facts.key
 			k.pop()
-			mut fn_scope := p.facts.scope(k)
-			fn_scope.insert(ident, types.Type(fe.type())) or { panic(err) }
+			mut fn_s := p.facts.scope(k)
+			fn_s.insert(ident, types.Type(fe.type())) or { panic(err) }
 		}
 	}
 
