@@ -68,7 +68,7 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 pub fn (mut p Parser) block_stmt() ast.Stmt {
 	$if trace_parser ? {
 		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	start_pos := p.cur().pos()
 	p.expect(.lcbr) or {
@@ -105,7 +105,7 @@ pub fn (mut p Parser) block_stmt() ast.Stmt {
 pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	$if trace_parser ? {
 		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	ident := p.cur()
 	p.expect(.ident) or {
@@ -147,7 +147,7 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 pub fn (mut p Parser) assert_stmt() ast.Stmt {
 	$if trace_parser ? {
 		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	start_pos := p.cur().pos()
 	p.expect(.key_assert) or {
@@ -166,7 +166,7 @@ pub fn (mut p Parser) assert_stmt() ast.Stmt {
 pub fn (mut p Parser) print_stmt() ast.Stmt {
 	$if trace_parser ? {
 		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	tok := p.cur()
 	start_pos := tok.pos()
@@ -191,7 +191,7 @@ pub fn (mut p Parser) print_stmt() ast.Stmt {
 pub fn (mut p Parser) if_stmt() ast.Stmt {
 	$if trace_parser ? {
 		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	start_pos := p.cur().pos()
 	p.expect(.key_if) or {
@@ -245,7 +245,7 @@ pub fn (mut p Parser) if_stmt() ast.Stmt {
 pub fn (mut p Parser) for_stmt() ast.Stmt {
 	$if trace_parser ? {
 		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	mut pos := p.cur().pos()
 	start_pos := pos
@@ -334,7 +334,7 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 pub fn (mut p Parser) break_stmt() ast.Stmt {
 	$if trace_parser ? {
 		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	mut pos := p.cur().pos()
 	p.expect(.key_break) or {
@@ -379,7 +379,7 @@ pub fn (mut p Parser) return_stmt() ast.Stmt {
 pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 	$if trace_parser ? {
 		eprintln('> ${@FN} ${p.mode} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} ${p.mode} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	start_pos := p.cur().pos()
 	p.expect(.key_struct) or {
@@ -455,7 +455,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 pub fn (mut p Parser) fn_decl() ast.Stmt {
 	$if trace_parser ? {
 		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	mut cur := p.cur()
 	start_pos := cur.pos()
@@ -493,7 +493,7 @@ pub fn (mut p Parser) fn_decl() ast.Stmt {
 pub fn (mut p Parser) struct_field_decl() !ast.StructField {
 	$if trace_parser ? {
 		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	cur := p.cur()
 	start_pos := cur.pos()
@@ -515,7 +515,7 @@ pub fn (mut p Parser) struct_field_decl() !ast.StructField {
 pub fn (mut p Parser) semicolon_stmt() ast.Stmt {
 	$if trace_parser ? {
 		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	pos := p.cur().pos()
 	p.expect(.semicolon) or { return p.error_stmt('(${@FILE_LINE}) ${err.msg()}', pos: pos) }

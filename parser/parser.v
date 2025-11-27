@@ -200,9 +200,16 @@ pub fn (mut p Parser) match(kind token.Kind) bool {
 }
 
 pub fn (mut p Parser) parse_types() {
+	$if trace_parser ? {
+		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer(fn) {
+			eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+			eprintln('--- TYPES PARSED ---')
+		}
+	}
 	$if time_parser ? {
 		mut sw := time.new_stopwatch()
-		defer { eprintln('> parsed types in ${sw.elapsed().debug()}') }
+		defer(fn) { eprintln('> parsed types in ${sw.elapsed().debug()}') }
 	}
 	p.reset()
 	previous_mode := p.mode
@@ -216,9 +223,13 @@ pub fn (mut p Parser) parse_types() {
 
 pub fn (mut p Parser) parse() !ast.Program {
 	// p.parse_types()
+	$if trace_parser ? {
+		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
 	$if time_parser ? {
 		mut sw := time.new_stopwatch()
-		defer { eprintln('> parsed program in ${sw.elapsed().debug()}') }
+		defer(fn) { eprintln('> parsed program in ${sw.elapsed().debug()}') }
 	}
 	// p.reset()
 	mut program := ast.Program{}

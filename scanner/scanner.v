@@ -97,7 +97,7 @@ pub fn (s &Scanner) done() bool {
 pub fn (mut s Scanner) scan_all() []token.Token {
 	$if time_scanner ? {
 		mut sw := time.new_stopwatch()
-		defer { eprintln('> scanned in ${sw.elapsed().debug()}') }
+		defer(fn) { eprintln('> scanned in ${sw.elapsed().debug()}') }
 	}
 	mut tokens := []token.Token{}
 	for !s.done() {

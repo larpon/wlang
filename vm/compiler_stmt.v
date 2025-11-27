@@ -133,7 +133,7 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 	$if trace_compiler ? {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${stmt.ident}"')
-		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${stmt.ident}"') }
+		defer(fn) { eprintln('< (${ptr_str(c)}) ${@FN} "${stmt.ident}"') }
 	}
 	mut value := stmt.value
 

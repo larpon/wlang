@@ -84,11 +84,11 @@ pub fn (mut c Compiler) facts() &Facts {
 pub fn (mut c Compiler) compile(node ast.Node) ! {
 	$if time_compile_ast ? {
 		mut sw := time.new_stopwatch()
-		defer { eprintln('> complied ${node.type_name()} AST in ${sw.elapsed().debug()}') }
+		defer(fn) { eprintln('> complied ${node.type_name()} AST in ${sw.elapsed().debug()}') }
 	}
 	$if trace_compiler ? {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${node.type_name()}"')
-		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${node.type_name()}"') }
+		defer(fn) { eprintln('< (${ptr_str(c)}) ${@FN} "${node.type_name()}"') }
 	}
 
 	c.fun.chunk.init()
@@ -148,7 +148,7 @@ pub struct VarConfig {
 pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 	$if trace_compiler ? || trace_compiler_var ? {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})')
-		defer { eprintln('< (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})') }
+		defer(fn) { eprintln('< (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})') }
 	}
 	if symbol.scope !in [Scope.function, .member, .struct] {
 		assert symbol.index >= 0 && symbol.index <= 255, 'invalid symbol.index ${symbol.index}'
@@ -484,7 +484,7 @@ pub fn (mut c Compiler) error_expr(msg string, error_config ErrorConfig) {
 pub fn (mut c Compiler) error(msg string, error_config ErrorConfig) {
 	// $if trace_compiler ? {
 	// 	eprintln('> (${ptr_str(c)}) ${@FN} "${msg}" "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
-	// 	defer { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
+	// 	defer(fn) { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
 	// }
 	details := error_config.details
 	mut text := msg
