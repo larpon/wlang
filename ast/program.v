@@ -2,6 +2,9 @@ module ast
 
 import w
 
+pub const c_no_stmt = Stmt{}
+pub const c_no_expr = Expr{}
+
 pub type Node = Expr | Stmt | Program
 
 pub struct Program {
