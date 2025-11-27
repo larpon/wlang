@@ -6,6 +6,7 @@ import w.util
 import w.scanner
 import w.parser
 import w.valid
+import w.facts as _ { Facts }
 
 $if time_vm ? || time_run_closure ? {
 	import time
@@ -20,7 +21,7 @@ pub:
 	file                       string // TODO: make a better way to pass around a file and/or sources, this is always a problem in every application of this kind... solve it
 	source                     string
 	leave_stack_on_last_return bool // TODO: jesus.. naming is hard
-	facts                      &valid.Facts = unsafe { nil }
+	facts                      &Facts = unsafe { nil }
 }
 
 @[noinit]
@@ -224,7 +225,7 @@ pub fn (mut v VM) compile(config Config) !Closure {
 		return error(errors.trim('\n'))
 	}
 
-	mut facts := valid.Facts.new()
+	mut facts := Facts.new()
 	mut p := parser.make(
 		tokens: tokens
 		source: s.buffer

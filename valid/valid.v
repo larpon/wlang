@@ -2,6 +2,7 @@ module valid
 
 import w
 import w.ast
+import w.facts as _ { Facts, Key }
 import w.types
 
 pub struct DeclStmtSortInfo {

@@ -44,6 +44,20 @@ pub fn (t Type) w() w.Type {
 
 pub type Object = Fn | Var | Type
 
+pub fn (obj &Object) type() Type {
+	return match obj {
+		Fn {
+			obj.signature
+		}
+		Var {
+			obj.type
+		}
+		Type {
+			obj
+		}
+	}
+}
+
 pub struct Err {
 pub mut:
 	value w.WError

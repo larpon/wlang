@@ -2,9 +2,9 @@ module vm
 
 import w
 import w.ast
+import w.facts { Key }
 import w.token { Token }
 import w.types
-import w.valid
 
 pub fn (mut c Compiler) expr(expr ast.Expr) {
 	match expr {
@@ -169,7 +169,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 
 			// TODO: make this smoother
 			sk := expr.scope.split('.')
-			key := valid.Key{
+			key := Key{
 				m: sk[0]
 				s: sk[1..].clone()
 			}

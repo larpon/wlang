@@ -2,7 +2,7 @@ module vm
 
 import w
 import w.ast
-import w.valid
+import w.facts { Facts }
 
 $if time_compile_ast ? {
 	import time
@@ -75,7 +75,7 @@ pub fn (mut c Compiler) init(fn_type FnType) {
 	c.fun_type = fn_type
 }
 
-pub fn (mut c Compiler) facts() &valid.Facts {
+pub fn (mut c Compiler) facts() &Facts {
 	assert c.config.facts != unsafe { nil }
 	return c.config.facts
 }

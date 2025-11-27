@@ -5,7 +5,7 @@ import w.ast
 import w.util
 import w.token
 import w.types
-import w.valid
+import w.facts as _ { Facts, Scope }
 
 $if time_parser ? {
 	import time
@@ -20,7 +20,7 @@ pub fn make(config Config) Parser {
 	}
 	mut facts := config.facts
 	if facts == unsafe { nil } {
-		facts = valid.Facts.new()
+		facts = Facts.new()
 	}
 	mut p := Parser{
 		config: config
@@ -44,7 +44,7 @@ pub:
 	source []u8
 	tokens []token.Token
 	mode   Mode
-	facts  &valid.Facts = unsafe { nil }
+	facts  &Facts = unsafe { nil }
 }
 
 pub struct State {
@@ -67,7 +67,7 @@ mut:
 	//
 	state State
 pub mut:
-	facts  &valid.Facts = unsafe { nil }
+	facts  &Facts = unsafe { nil }
 	errors []w.WError
 }
 
@@ -79,7 +79,7 @@ fn (mut p Parser) init() {
 	p.register_token_lookups()
 }
 
-pub fn (mut p Parser) scope() &types.Scope {
+pub fn (mut p Parser) scope() &Scope {
 	return p.facts.scope(p.facts.key)
 }
 
