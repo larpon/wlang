@@ -149,12 +149,7 @@ fn todo_fix_orders_if_has_main_fn(mut p ast.Program, mut facts Facts) {
 	mut call_s := map[string]int{}
 	for call_expr in facts.call_exprs {
 		callee := call_expr.callee
-		// TODO: make a method or similar for this, find terminology to distiguish going between string (map_key?) <-> Key
-		sk := call_expr.caller.split('.')
-		key := Key{
-			m: sk[0]
-			s: sk[1..].clone()
-		}
+		key := Key.from_string(call_expr.caller)
 		match callee {
 			ast.IdentExpr {
 				ident := callee.value
@@ -277,7 +272,7 @@ fn todo_fix_orders_if_has_main_fn(mut p ast.Program, mut facts Facts) {
 			callee: ast.Expr(ast.IdentExpr{
 				value: w.c_main_fn_ident
 			})
-			caller: 'main.module' // TODO: this should be a const or other..
+			caller: w.c_main_fn_scope
 		}
 	})
 }

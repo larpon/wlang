@@ -4,8 +4,7 @@ import w.ast
 import w.types
 
 pub const c_default_key = Key{
-	m: 'main'
-	s: ['module']
+	s: ['global', 'main']
 }
 
 // TODO: move to own `facts` module (Facts + Key)
@@ -23,8 +22,13 @@ pub mut:
 
 pub struct Key { // TODO: rename to ScopeKey / FactKey ??
 pub mut:
-	m string
-	s []string // TODO: just let the key be an array `['main']` ... maybe even fixed size for speed at some point
+	s []string // TODO: fixed size for speed at some point??
+}
+
+pub fn Key.from_string(string_with_dots string) Key {
+	return Key{
+		s: string_with_dots.split('.')
+	}
 }
 
 pub fn (mut k Key) len() int {
@@ -41,29 +45,11 @@ pub fn (mut k Key) add(s string) {
 }
 
 pub fn (k Key) str() string {
-	return '${k.m}.${k.s.join('.')}'.trim_right('.')
+	return k.s.join('.')
 }
 
 pub fn Facts.new() &Facts {
 	return &Facts{}
-}
-
-pub fn (f &Facts) key(mod_scope ...string) Key {
-	if mod_scope.len == 0 {
-		return f.key
-	}
-	mut key := Key{}
-	if module_name := mod_scope[0] {
-		key.m = module_name
-	}
-	if mod_scope.len > 2 {
-		for i in 1 .. mod_scope.len {
-			key.s << mod_scope[i]
-		}
-	} else {
-		key.s = f.key.s.clone()
-	}
-	return key
 }
 
 pub fn (mut f Facts) scope(key Key) &Scope {

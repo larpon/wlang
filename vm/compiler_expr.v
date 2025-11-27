@@ -167,12 +167,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			// TODO: make method or function for this.. maybe on facts? (remember other usages!)
 			ident_left := (expr.left as ast.IdentExpr).value
 
-			// TODO: make this smoother
-			sk := expr.scope.split('.')
-			key := Key{
-				m: sk[0]
-				s: sk[1..].clone()
-			}
+			key := Key.from_string(expr.scope)
 
 			mut member_type := w.MemberType.field
 			obj_opt, _ := c.facts().find_ident(ident_left, key)

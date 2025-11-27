@@ -1,7 +1,8 @@
 module w
 
 pub const c_main_fn_ident = 'main'
-pub const c_main_fn_scope_key = 'main.module.main'
+pub const c_main_fn_scope = 'global.main'
+pub const c_main_fn_scope_key = 'global.main.main'
 pub const c_program_fn_ident = '<program>'
 
 pub enum Type {
