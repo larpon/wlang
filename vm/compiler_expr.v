@@ -177,7 +177,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 					member_type = obj_type.member_type(ident)
 				}
 			} else {
-				panic('(${@FILE_LINE}) could not find type of (${ident_left} left hand side of member ${ident} could not be found')
+				panic('(${@FILE_LINE}) could not find type of ("${ident_left}" left hand side) of member ${ident}')
 			}
 
 			c.emit_op_byte(.member_get, u8(member_type))
