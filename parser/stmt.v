@@ -7,56 +7,60 @@ import w.types
 pub fn (mut p Parser) stmt() ast.Stmt {
 	tok := p.cur()
 
-	match tok.kind {
+	return match tok.kind {
 		.key_assert {
-			return p.assert_stmt()
+			p.assert_stmt()
 		}
 		.ident {
 			peek_kind := p.peek(1).kind
 
 			// ident := / ::
 			if peek_kind in [.decl_assign, .colon_colon] {
-				return p.decl_stmt()
+				p.decl_stmt()
 			} else if tok.lexeme in w.print_identifiers {
-				return p.print_stmt()
+				p.print_stmt()
+			} else {
+				ast.ExprStmt{
+					pos:  tok.pos()
+					expr: p.expr(.lowest)
+				}
 			}
 		}
 		.lcbr {
-			return p.block_stmt()
+			p.block_stmt()
 		}
 		.semicolon {
-			return p.semicolon_stmt()
+			p.semicolon_stmt()
 		}
 		.key_if {
-			return p.if_stmt()
+			p.if_stmt()
 		}
 		.key_fn {
-			return p.fn_decl()
+			p.fn_decl()
 		}
 		.key_struct {
-			return p.struct_decl_stmt()
+			p.struct_decl_stmt()
 		}
 		.key_for {
-			return p.for_stmt()
+			p.for_stmt()
 		}
 		.key_break {
-			return p.break_stmt()
+			p.break_stmt()
 		}
 		.key_continue {
-			return p.continue_stmt()
+			p.continue_stmt()
 		}
 		.key_return {
-			return p.return_stmt()
+			p.return_stmt()
 		}
 		// p.import_stmt(token.IMPORT)
-		else {}
-	}
-
-	// If nothing found above it must be an expression statement
-	expr := p.expr(.lowest)
-	return ast.ExprStmt{
-		pos:  tok.pos()
-		expr: expr
+		else {
+			// If nothing found above assume an expression statement
+			ast.ExprStmt{
+				pos:  tok.pos()
+				expr: p.expr(.lowest)
+			}
+		}
 	}
 }
 
