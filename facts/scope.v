@@ -16,7 +16,7 @@ pub fn Scope.new(name string) &Scope {
 		s := &Scope{
 			name: name
 		}
-		$if trace_scope ? || trace_facts ? {
+		$if trace_facts ? {
 			eprintln('> scope new "${name}" (${ptr_str(s)})')
 		}
 		return s
@@ -36,7 +36,7 @@ pub fn (mut s Scope) insert(ident string, obj types.Object) ! {
 	if o := s.objects[ident] {
 		return error('"${ident}" ${o.type_name().all_after_last('.')} (${o.type().w()}) already registered in scope "${s.name}" (${ptr_str(s)})')
 	}
-	$if trace_scope ? || trace_facts ? {
+	$if trace_facts ? {
 		eprintln('> scope "${s.name}" (${ptr_str(s)}) registered "${ident}" as ${obj.type_name().all_after_last('.')}(${obj.type().w()})')
 	}
 	s.objects[ident] = obj
@@ -45,7 +45,7 @@ pub fn (mut s Scope) insert(ident string, obj types.Object) ! {
 pub fn (mut s Scope) update(ident string, obj types.Object) ! {
 	assert ident != ''
 	if _ := s.objects[ident] {
-		$if trace_scope ? || trace_facts ? {
+		$if trace_facts ? {
 			eprintln('> scope "${s.name}" (${ptr_str(s)}) updated "${ident}" ${obj.type_name().all_after_last('.')}(${obj.type().w()})')
 		}
 		s.objects[ident] = obj
