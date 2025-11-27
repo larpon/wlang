@@ -2,7 +2,7 @@ module parser
 
 import w
 import w.ast
-import w.facts
+// import w.facts
 import w.token
 import w.types
 
@@ -91,6 +91,10 @@ pub fn (mut p Parser) expr(bp token.Precedence) ast.Expr {
 		eprintln('> ${@FN} ${p.mode} bp: ${bp} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
 		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
+	if p.skip() {
+		return p.no_expr()
+	}
+
 	mut tok := p.cur()
 
 	// Set some state to better be able to guide to map declaration
@@ -251,7 +255,7 @@ pub fn call_expr(mut p Parser, left ast.Expr) ast.Expr {
 		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
 		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
-	// defer { p.next() }
+
 	tok := p.cur()
 	start_pos := tok.pos()
 
@@ -302,7 +306,9 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 		args:   arguments
 		caller: p.facts.key.str()
 	}
-	p.facts.call_exprs << ce
+	if p.mode != .types {
+		p.facts.call_exprs << ce
+	}
 	return ce
 }
 
@@ -490,7 +496,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 
 	// open scope for this function or method
 	mut scope_body := p.scope()
-	scope_body_key := p.facts.key.str()
+	// scope_body_key := p.facts.key.str()
 
 	// NOTE: for now there's always a function body
 	mut wrapped_body := ?ast.Stmt(none)
@@ -587,17 +593,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 				panic('TODO')
 			}
 		} else {
-			// NOTE: we can not possibly know how the struct's properties, but we can register its precence in the same
-			// scope as the method is defined and then let the final type checking fill out the properties later
-			mut st := types.Struct{
-				ident: receiver_type.lexeme
-			}
-			st.methods << types.Method{
-				ident: ident
-				type:  fe.type()
-			}
-			obj = types.Type(st)
-			scope_def.insert(receiver_type.lexeme, obj) or { panic(err) }
+			panic('TODO ??')
 		}
 		// register the receiver in the function body scope
 		scope_body.insert(receiver_ident.lexeme, obj) or { panic(err) }
@@ -650,6 +646,9 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 	$if trace_parser ? {
 		eprintln('> ${@FN} ${p.mode} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
 		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
+	if p.skip() {
+		return p.no_expr()
 	}
 	mut tok := p.cur()
 	start_pos := tok.pos()
@@ -728,12 +727,14 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 	}
 	type := obj.type()
 
-	var := types.Var{
-		// pos: node.pos
-		ident: p.state.variable_ident
-		type:  type
+	if p.mode != .types {
+		var := types.Var{
+			// pos: node.pos
+			ident: p.state.variable_ident
+			type:  type
+		}
+		scope.insert(p.state.variable_ident, var) or { panic(err) }
 	}
-	scope.insert(p.state.variable_ident, var) or { panic(err) }
 
 	return ast.StructInitExpr{
 		pos:    start_pos

@@ -88,6 +88,7 @@ pub fn (mut p Parser) reset() {
 	p.index = -1
 	p.ignore = c_default_ignored_tokens
 	p.state = State{}
+	p.facts.reset_key()
 	// p.errors.clear()
 }
 
@@ -225,10 +226,11 @@ pub fn (mut p Parser) parse_types() {
 		p.stmt()
 	}
 	p.mode = previous_mode
+	p.errors.clear()
 }
 
 pub fn (mut p Parser) parse() !ast.Program {
-	// p.parse_types()
+	p.parse_types()
 	$if trace_parser ? {
 		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
 		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
@@ -237,7 +239,7 @@ pub fn (mut p Parser) parse() !ast.Program {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> parsed program in ${sw.elapsed().debug()}') }
 	}
-	// p.reset()
+	p.reset()
 	mut program := ast.Program{}
 	p.next() // first forward
 	for !p.done() {
@@ -247,6 +249,36 @@ pub fn (mut p Parser) parse() !ast.Program {
 		dump(program.body)
 	}
 	return program
+}
+
+fn (mut p Parser) skip() bool {
+	skip := p.mode == .types && p.state.depth > 0
+	if skip {
+		for !p.done() {
+			tok := p.next()
+			$if trace_parser ? {
+				eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+				defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+			}
+			if p.state.depth > 0 {
+				continue
+			}
+
+			if tok.kind == .rcbr {
+				// p.next()
+				return skip
+			}
+		}
+	}
+	return skip
+}
+
+fn (mut p Parser) no_stmt() ast.Stmt {
+	return ast.c_no_stmt
+}
+
+fn (mut p Parser) no_expr() ast.Expr {
+	return ast.c_no_expr
 }
 
 @[params]

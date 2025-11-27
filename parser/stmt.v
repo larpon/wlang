@@ -5,6 +5,10 @@ import w.ast
 import w.types
 
 pub fn (mut p Parser) stmt() ast.Stmt {
+	if p.skip() {
+		return p.no_stmt()
+	}
+
 	tok := p.cur()
 
 	return match tok.kind {
@@ -70,6 +74,10 @@ pub fn (mut p Parser) block_stmt() ast.Stmt {
 		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
 		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
+	if p.skip() {
+		return p.no_stmt()
+	}
+
 	start_pos := p.cur().pos()
 	p.expect(.lcbr) or {
 		return p.error_stmt('(${@FILE_LINE}) error parsing start of block statement ${err.msg()}',
@@ -409,9 +417,11 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 	mut scope := p.scope()
 	// empty bodied struct
 	if p.match(.rcbr) {
-		obj, _ := p.facts.find_ident(ident, p.facts.key)
-		if obj == none {
+		if p.mode == .types {
+			// obj, _ := p.facts.find_ident(ident, p.facts.key)
+			// if obj == none {
 			scope.insert(ident, types.Type(st)) or { panic(err) }
+			// }
 		}
 		return ast.StructDeclStmt{
 			pos:   start_pos
@@ -429,15 +439,18 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 		fields << field
 		st.fields << field.type()
 		if p.match(.rcbr) {
-			obj, _ := p.facts.find_ident(ident, p.facts.key)
-			if obj == none {
+			if p.mode == .types {
+				// obj, _ := p.facts.find_ident(ident, p.facts.key)
+				// if obj == none {
 				scope.insert(ident, types.Type(st)) or { panic(err) }
-			} else {
-				if obj is types.Type {
-					ost := obj as types.Struct
-					st.methods = ost.methods
-				}
-				scope.update(ident, types.Type(st)) or { panic(err) } // TODO: upsert ??
+				// }
+				//    else {
+				// 	if obj is types.Type {
+				// 		ost := obj as types.Struct
+				// 		st.methods = ost.methods
+				// 	}
+				// 	scope.update(ident, types.Type(st)) or { panic(err) } // TODO: upsert ??
+				// }
 			}
 			return ast.StructDeclStmt{
 				pos:    start_pos
