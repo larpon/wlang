@@ -37,7 +37,12 @@ pub fn (mut s Scope) insert(ident string, obj types.Object) ! {
 		return error('"${ident}" ${o.type_name().all_after_last('.')} (${o.type().w()}) already registered in scope "${s.name}" (${ptr_str(s)})')
 	}
 	$if trace_facts ? {
-		eprintln('> scope "${s.name}" (${ptr_str(s)}) registered "${ident}" as ${obj.type_name().all_after_last('.')}(${obj.type().w()})')
+		extra := if obj is types.Type {
+			': ${obj.ident()}'
+		} else {
+			''
+		}
+		eprintln('> scope "${s.name}" (${ptr_str(s)}) registered "${ident}" as ${obj.type_name().all_after_last('.')}(${obj.type().w()})${extra}')
 	}
 	s.objects[ident] = obj
 }
