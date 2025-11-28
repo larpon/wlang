@@ -198,7 +198,6 @@ pub fn (mut v VM) interpret(config Config) !Result {
 	closure := v.compile(config)!
 	v.stack_push(closure)
 	v.call(closure, 0)!
-	// dump(closure)
 	return v.run(closure, config)
 }
 
@@ -422,12 +421,10 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 			}
 			.jump, .loop {
 				address := frame.read_short()
-				// dump('direct: ${address}')
 				frame.ip = address
 			}
 			.jump_if_false, .jump_if_true {
 				index := frame.read_short()
-				// dump('direct if !: ${index}')
 				a := v.stack_peek(0)
 				if a.kind() != .bool {
 					v.runtime_error('(${@FILE_LINE}) expected bool operand, got ${a.type_name()} "${a.literal()}"')
@@ -618,7 +615,6 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				local := v.stack_pop()
 				$if debug_execution ? {
 					eprintln('> .${instruction} ${slot} <- ${local.string()}')
-					// dump(frame.closure)
 				}
 				v.stack[frame.bp + int(slot)] = local
 			}

@@ -429,7 +429,6 @@ pub fn (mut c Compiler) patch_ends(op_end OpCode, from int) {
 	code_end := c.code_end()
 	for i < code_end {
 		op_code := unsafe { OpCode(c.fun.chunk.code[i]) }
-		// dump(op_code)
 		op_size := Chunk.instruction_size(op_code)
 		if op_code == op_end {
 			c.fun.chunk.code[i] = u8(OpCode.jump)
