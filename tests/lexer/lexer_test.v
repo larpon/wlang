@@ -1,23 +1,23 @@
-import w.scanner
+import w.lexer
 import os
 
 const c_tests_root_path = os.join_path(os.real_path(@DIR))
 
 fn run(file string) ! {
 	source_code := os.read_file(file)!
-	mut s := scanner.make(source: source_code, file: file)
-	// eprintln('scanning "${file}"...')
-	tokens := s.scan_all()
-	if s.errors.len > 0 {
+	mut l := lexer.make(source: source_code, file: file)
+	// eprintln('lexing "${file}"...')
+	tokens := l.lex_all()
+	if l.errors.len > 0 {
 		mut errors := ''
-		for e in s.errors {
+		for e in l.errors {
 			errors += e.msg() + '\n'
 		}
 		return error(errors.trim('\n'))
 	}
 }
 
-fn test_scanner() {
+fn test_lexer() {
 	tests_root_path := c_tests_root_path
 	files := os.walk_ext(tests_root_path, '.w')
 	for file in files {
@@ -35,7 +35,7 @@ fn test_scanner() {
 	assert true
 }
 
-fn test_scanner_error() {
+fn test_lexer_error() {
 	tests_root_path := c_tests_root_path
 	files := os.walk_ext(tests_root_path, '.w')
 	for file in files {

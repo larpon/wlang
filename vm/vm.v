@@ -3,7 +3,7 @@ module vm
 import os
 import w
 import w.util
-import w.scanner
+import w.lexer
 import w.parser
 import w.valid
 import w.facts as _ { Facts }
@@ -212,12 +212,12 @@ pub fn (mut v VM) compile(config Config) !Closure {
 		dump(source_code)
 	}
 
-	mut s := scanner.make(source: source_code, file: config.file)
-	// eprintln('scanning "${file}"...')
-	tokens := s.scan_all()
-	if s.errors.len > 0 {
+	mut l := lexer.make(source: source_code, file: config.file)
+	// eprintln('lexing "${file}"...')
+	tokens := l.lex_all()
+	if l.errors.len > 0 {
 		mut errors := ''
-		for e in s.errors {
+		for e in l.errors {
 			errors += e.msg() + '\n'
 			// v.errors << e
 		}
@@ -227,7 +227,7 @@ pub fn (mut v VM) compile(config Config) !Closure {
 	mut facts := Facts.new()
 	mut p := parser.make(
 		tokens: tokens
-		source: s.buffer
+		source: l.buffer
 		file:   config.file
 		facts:  facts
 	)

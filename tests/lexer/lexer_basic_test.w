@@ -75,8 +75,8 @@ fn run_repl() ! {
 }
 
 fn run(source string) ! {
-	mut scanner := Scanner.make(source)
-	tokens := scanner.scan()
+	mut lexer := Lexer.make(source)
+	tokens := lexer.lex()
 	for token in tokens {
 		println(token)
 	}

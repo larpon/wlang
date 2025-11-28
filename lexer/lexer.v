@@ -1,15 +1,15 @@
-module scanner
+module lexer
 
 import w
 import w.util
 import w.token
 
-$if time_scanner ? {
+$if time_lexer ? {
 	import time
 }
 
-pub fn make(config Config) Scanner {
-	return Scanner{
+pub fn make(config Config) Lexer {
+	return Lexer{
 		config: config
 		buffer: config.source.bytes()
 	}
@@ -22,7 +22,7 @@ pub:
 	file   string
 }
 
-pub struct Scanner {
+pub struct Lexer {
 mut:
 	index  int = -1
 	col    int
@@ -35,11 +35,11 @@ pub mut:
 	errors []w.WError
 }
 
-pub fn (mut s Scanner) error(msg string, pos w.Pos) {
+pub fn (mut l Lexer) error(msg string, pos w.Pos) {
 	mut text := msg
-	if s.buffer.len > 0 {
+	if l.buffer.len > 0 {
 		// TODO: yuk-sauce but good enough for now
-		source := s.buffer
+		source := l.buffer
 		// pos := error_config.pos
 		// NOTE: pos.index == start of token
 		mut index_of_eol_above := util.index(source, `\n`, pos.index, -1)
@@ -72,78 +72,78 @@ pub fn (mut s Scanner) error(msg string, pos w.Pos) {
 		text += '\n' + excerpt
 	}
 
-	s.errors << w.WError{
+	l.errors << w.WError{
 		text:     text
 		location: w.Location{
-			path: if s.config.file != '' { s.config.file } else { '<memory>' }
+			path: if l.config.file != '' { l.config.file } else { '<memory>' }
 			pos:  pos
 		}
 	}
 }
 
-pub fn (s &Scanner) pos() w.Pos {
+pub fn (l &Lexer) pos() w.Pos {
 	return w.Pos{
-		index: s.index
-		line:  s.line
+		index: l.index
+		line:  l.line
 		len:   1
-		col:   s.col
+		col:   l.col
 	}
 }
 
-pub fn (s &Scanner) done() bool {
-	return s.index >= s.buffer.len
+pub fn (l &Lexer) done() bool {
+	return l.index >= l.buffer.len
 }
 
-pub fn (mut s Scanner) scan_all() []token.Token {
-	$if time_scanner ? {
+pub fn (mut l Lexer) lex_all() []token.Token {
+	$if time_lexer ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> scanned in ${sw.elapsed().debug()}') }
+		defer(fn) { eprintln('> lexed in ${sw.elapsed().debug()}') }
 	}
 	mut tokens := []token.Token{}
-	for !s.done() {
-		tokens << s.scan()
+	for !l.done() {
+		tokens << l.lex()
 	}
 	return tokens
 }
 
-// next forwards the scanner by 1 character and returns current character.
-pub fn (mut s Scanner) next() u8 {
-	s.index++
-	s.col++
-	return s.cur()
+// next forwards the lexer by 1 character and returns current character.
+pub fn (mut l Lexer) next() u8 {
+	l.index++
+	l.col++
+	return l.cur()
 }
 
 // match returns `true` if `ch_in` matches `ch_expect`, `false` otherwise.
-// if `true` is returned the scanner also forwards to the next character.
-pub fn (mut s Scanner) match(ch u8, ch_expect u8) bool {
+// if `true` is returned the lexer also forwards to the next character.
+pub fn (mut l Lexer) match(ch u8, ch_expect u8) bool {
 	if ch == ch_expect {
-		s.next()
+		l.next()
 		return true
 	}
 	return false
 }
 
-// cur returns the character currently scanned.
-pub fn (s &Scanner) cur() u8 {
-	return s.buffer[s.index] or { `\0` }
+// cur returns the character currently lexed.
+pub fn (l &Lexer) cur() u8 {
+	return l.buffer[l.index] or { `\0` }
 }
 
-pub fn (s &Scanner) peek(n i8) u8 {
-	return s.buffer[s.index + n] or { `\0` }
+pub fn (l &Lexer) peek(n i8) u8 {
+	return l.buffer[l.index + n] or { `\0` }
 }
 
-pub fn (mut s Scanner) scan() token.Token {
-	s.lexeme = ''
-	for !s.done() {
-		ch := s.next()
-		pos := s.pos()
+pub fn (mut l Lexer) lex() token.Token {
+	l.lexeme = ''
+	for !l.done() {
+		ch := l.next()
+		pos := l.pos()
 		ch_ascii := ch.ascii_str()
 
 		// Single char tokens
 		match ch {
 			`\n` {
-				s.col = 0
-				s.line++
+				l.col = 0
+				l.line++
 				return token.make(.nl, '\n', pos)
 			}
 			` `, `\t`, `\r` {
@@ -180,34 +180,34 @@ pub fn (mut s Scanner) scan() token.Token {
 		}
 
 		// Two or more char tokens
-		ch_peek_1 := s.peek(1)
+		ch_peek_1 := l.peek(1)
 
 		match ch {
 			`+` {
-				if s.match(ch_peek_1, `+`) {
+				if l.match(ch_peek_1, `+`) {
 					return token.make(.plus_plus, '++', pos)
-				} else if s.match(ch_peek_1, `=`) {
+				} else if l.match(ch_peek_1, `=`) {
 					return token.make(.plus_assign, '+=', pos)
 				}
 				return token.make(.plus, ch_ascii, pos)
 			}
 			`-` {
-				if s.match(ch_peek_1, `-`) {
+				if l.match(ch_peek_1, `-`) {
 					return token.make(.dash_dash, '--', pos)
-				} else if s.match(ch_peek_1, `=`) {
+				} else if l.match(ch_peek_1, `=`) {
 					return token.make(.dash_assign, '-=', pos)
 				}
 				return token.make(.dash, ch_ascii, pos)
 			}
 			`*` {
-				if s.match(ch_peek_1, `=`) {
+				if l.match(ch_peek_1, `=`) {
 					return token.make(.star_assign, '*=', pos)
 				}
 				return token.make(.star, ch_ascii, pos)
 			}
 			`.` {
-				if s.match(ch_peek_1, `.`) {
-					// if s.match(s.peek(1), `.`) {
+				if l.match(ch_peek_1, `.`) {
+					// if l.match(l.peek(1), `.`) {
 					// 	return token.make(.ellipsis, '...', pos)
 					// }
 					return token.make(.dot_dot, '..', pos)
@@ -215,81 +215,81 @@ pub fn (mut s Scanner) scan() token.Token {
 				return token.make(.dot, ch_ascii, pos)
 			}
 			`=` {
-				if s.match(ch_peek_1, `=`) {
+				if l.match(ch_peek_1, `=`) {
 					return token.make(.eq, '==', pos)
 				}
 				return token.make(.assign, ch_ascii, pos)
 			}
 			`!` {
-				if s.match(ch_peek_1, `=`) {
+				if l.match(ch_peek_1, `=`) {
 					return token.make(.ne, '!=', pos)
 				}
 				return token.make(.not, ch_ascii, pos)
 			}
 			`:` {
-				if s.match(ch_peek_1, `:`) {
+				if l.match(ch_peek_1, `:`) {
 					return token.make(.colon_colon, '::', pos)
 				}
-				if s.match(ch_peek_1, `=`) {
+				if l.match(ch_peek_1, `=`) {
 					return token.make(.decl_assign, ':=', pos)
 				}
 				return token.make(.colon, ch_ascii, pos)
 			}
 			`>` {
-				if s.match(ch_peek_1, `>`) {
-					if s.match(s.peek(1), `>`) {
-						if s.match(s.peek(1), `=`) {
+				if l.match(ch_peek_1, `>`) {
+					if l.match(l.peek(1), `>`) {
+						if l.match(l.peek(1), `=`) {
 							return token.make(.unsigned_right_shift_assign, '>>>=', pos)
 						}
 						return token.make(.unsigned_right_shift, '>>>', pos)
-					} else if s.match(s.peek(1), `=`) { // >>=
+					} else if l.match(l.peek(1), `=`) { // >>=
 						return token.make(.right_shift_assign, '>>=', pos)
 					}
 					return token.make(.right_shift, '>>', pos)
-				} else if s.match(ch_peek_1, `=`) {
+				} else if l.match(ch_peek_1, `=`) {
 					return token.make(.ge, '>=', pos)
 				}
 				return token.make(.gt, ch_ascii, pos)
 			}
 			`<` {
-				if s.match(ch_peek_1, `<`) {
-					if s.match(s.peek(1), `=`) {
+				if l.match(ch_peek_1, `<`) {
+					if l.match(l.peek(1), `=`) {
 						return token.make(.left_shift_assign, '<<=', pos)
 					}
 					return token.make(.left_shift, '<<', pos)
-				} else if s.match(ch_peek_1, `=`) {
+				} else if l.match(ch_peek_1, `=`) {
 					return token.make(.le, '<=', pos)
 				}
 				return token.make(.lt, ch_ascii, pos)
 			}
 			`&` {
-				if s.match(ch_peek_1, `&`) {
-					if s.match(s.peek(1), `=`) { // &&=
+				if l.match(ch_peek_1, `&`) {
+					if l.match(l.peek(1), `=`) { // &&=
 						return token.make(.boolean_and_assign, '&&=', pos)
 					}
 					return token.make(.and, '&&', pos)
-				} else if s.match(ch_peek_1, `=`) { // &=
+				} else if l.match(ch_peek_1, `=`) { // &=
 					return token.make(.and_assign, '&=', pos)
 				}
 				return token.make(.amp, ch_ascii, pos)
 			}
 			`|` {
-				if s.match(ch_peek_1, `|`) {
-					if s.match(s.peek(1), `=`) { // ||=
+				if l.match(ch_peek_1, `|`) {
+					if l.match(l.peek(1), `=`) { // ||=
 						return token.make(.boolean_or_assign, '||=', pos)
 					}
 					return token.make(.or, '||', pos)
-				} else if s.match(ch_peek_1, `=`) { // |=
+				} else if l.match(ch_peek_1, `=`) { // |=
 					return token.make(.or_assign, '&=', pos)
 				}
 				return token.make(.pipe, ch_ascii, pos)
 			}
 			`/` {
 				if ch_peek_1 == `/` {
-					return s.scan_inline_comment()
+					return l.inline_comment()
 				} else if ch_peek_1 == `*` {
-					return s.scan_block_comment()
-				} else if s.match(ch_peek_1, `=`) {
+					return l.block_comment()
+				} else if l.match(ch_peek_1, `=`) {
 					return token.make(.slash_assign, '/=', pos)
 				}
 				return token.make(.slash, ch_ascii, pos)
@@ -298,38 +298,38 @@ pub fn (mut s Scanner) scan() token.Token {
 		}
 
 		if ch.is_digit() {
-			return s.scan_number()
+			return l.number()
 		} else if is_alpha(ch) {
-			return s.scan_identifier()
+			return l.identifier()
 		} else if is_quote(ch) {
-			return s.scan_string()
+			return l.strings()
 		}
 
-		if !s.done() {
-			s.error('unexpected char "${ch_ascii}"', pos)
-			// return token.make(.unknown, ch_ascii, s.pos())
+		if !l.done() {
+			l.error('unexpected char "${ch_ascii}"', pos)
+			// return token.make(.unknown, ch_ascii, l.pos())
 		}
 	}
-	return token.make(.eof, '', s.pos())
+	return token.make(.eof, '', l.pos())
 }
 
-pub fn (mut s Scanner) scan_string() token.Token {
-	// s.lexeme = ''
-	pos := s.pos()
-	mut ch := s.cur()
+pub fn (mut l Lexer) strings() token.Token {
+	// l.lexeme = ''
+	pos := l.pos()
+	mut ch := l.cur()
 	// mut ch_prev := ch
 	is_rune := is_rune_quote(ch)
 	mut ch_ascii := ch.ascii_str()
 	if !is_quote(ch) {
-		s.error('${@FILE_LINE} unexpected start of ${if is_rune { 'rune' } else { 'string' }} "${ch_ascii}"',
+		l.error('${@FILE_LINE} unexpected start of ${if is_rune { 'rune' } else { 'string' }} "${ch_ascii}"',
 			pos)
 	}
-	s.lexeme += ch_ascii
+	l.lexeme += ch_ascii
 	quote_start := ch
-	for !s.done() {
+	for !l.done() {
 		// ch_prev = ch
-		ch = s.next()
-		s.track_newline(ch)
+		ch = l.next()
+		l.track_newline(ch)
 		ch_ascii = ch.ascii_str()
 		// TODO: add support for .string_interpolation token
 		// See: https://github.com/munificent/craftinginterpreters/blob/master/note/answers/chapter16_scanning.md#1
@@ -337,153 +337,153 @@ pub fn (mut s Scanner) scan_string() token.Token {
 
 		// handle "\'", '\"' and `\``...
 		if ch == `\\` {
-			ch_peek_1 := s.peek(1)
+			ch_peek_1 := l.peek(1)
 			if is_quote(ch_peek_1) {
-				s.next()
+				l.next()
 				ch_ascii = '\\' + ch_ascii
 			}
 		}
 
-		s.lexeme += ch_ascii
+		l.lexeme += ch_ascii
 		if ch == quote_start {
 			if is_rune_quote(ch) {
-				return token.make(.rune, s.lexeme, pos)
+				return token.make(.rune, l.lexeme, pos)
 			}
-			return token.make(.string, s.lexeme, pos)
+			return token.make(.string, l.lexeme, pos)
 		}
 	}
-	s.error('${@FILE_LINE} unterminated ${if is_rune { 'rune' } else { 'string' }} "${s.lexeme}"',
+	l.error('${@FILE_LINE} unterminated ${if is_rune { 'rune' } else { 'string' }} "${l.lexeme}"',
 		pos)
-	return token.make(.error, '', s.pos())
+	return token.make(.error, '', l.pos())
 }
 
-pub fn (mut s Scanner) scan_number() token.Token {
-	// s.lexeme = ''
-	pos := s.pos()
-	ch_cur := s.cur()
+pub fn (mut l Lexer) number() token.Token {
+	// l.lexeme = ''
+	pos := l.pos()
+	ch_cur := l.cur()
 	mut ch_ascii := ch_cur.ascii_str()
 	if !ch_cur.is_digit() {
-		s.error('${@FILE_LINE} unexpected start of number "${ch_ascii}"', pos)
+		l.error('${@FILE_LINE} unexpected start of number "${ch_ascii}"', pos)
 	}
-	s.lexeme += ch_ascii
-	mut ch_peek_1 := s.peek(1)
+	l.lexeme += ch_ascii
+	mut ch_peek_1 := l.peek(1)
 	if !is_number(ch_peek_1) {
-		return token.make(.number, s.lexeme, pos)
+		return token.make(.number, l.lexeme, pos)
 	}
-	for !s.done() {
-		ch := s.next()
+	for !l.done() {
+		ch := l.next()
 		ch_ascii = ch.ascii_str()
-		ch_peek_1 = s.peek(1)
-		s.lexeme += ch_ascii
+		ch_peek_1 = l.peek(1)
+		l.lexeme += ch_ascii
 		if !is_number(ch_peek_1) {
-			return token.make(.number, s.lexeme, pos)
+			return token.make(.number, l.lexeme, pos)
 		}
 	}
-	s.error('${@FILE_LINE} unknown number "${s.lexeme}"', pos)
-	return token.make(.error, '', s.pos())
+	l.error('${@FILE_LINE} unknown number "${l.lexeme}"', pos)
+	return token.make(.error, '', l.pos())
 }
 
-pub fn (mut s Scanner) scan_identifier() token.Token {
-	// s.lexeme = ''
-	pos := s.pos()
-	ch_cur := s.cur()
+pub fn (mut l Lexer) identifier() token.Token {
+	// l.lexeme = ''
+	pos := l.pos()
+	ch_cur := l.cur()
 	mut ch_ascii := ch_cur.ascii_str()
 	if !is_alpha(ch_cur) {
-		s.error('${@FILE_LINE} unexpected start of identifier "${ch_ascii}"', pos)
+		l.error('${@FILE_LINE} unexpected start of identifier "${ch_ascii}"', pos)
 	}
-	s.lexeme += ch_ascii
-	mut ch_peek_1 := s.peek(1)
+	l.lexeme += ch_ascii
+	mut ch_peek_1 := l.peek(1)
 	if !(is_alpha(ch_peek_1) || ch_peek_1.is_digit()) {
 		// TODO: Optimize looking up keywords instead of using "from"...
-		keyword_or_ident := token.Kind.from('key_' + s.lexeme) or { token.Kind.ident }
-		return token.make(keyword_or_ident, s.lexeme, pos)
-		// return token.make(token.Kind.from('key_' + s.lexeme) or { token.Kind.ident }, s.lexeme, pos)
+		keyword_or_ident := token.Kind.from('key_' + l.lexeme) or { token.Kind.ident }
+		return token.make(keyword_or_ident, l.lexeme, pos)
+		// return token.make(token.Kind.from('key_' + l.lexeme) or { token.Kind.ident }, l.lexeme, pos)
 	}
-	for !s.done() {
-		ch := s.next()
+	for !l.done() {
+		ch := l.next()
 		ch_ascii = ch.ascii_str()
-		s.lexeme += ch_ascii
-		ch_peek_1 = s.peek(1)
+		l.lexeme += ch_ascii
+		ch_peek_1 = l.peek(1)
 		if is_alpha(ch_peek_1) || ch_peek_1.is_digit() {
 			continue
 		}
 		// TODO: Optimize looking up keywords instead of using "from"...
-		keyword_or_ident := token.Kind.from('key_' + s.lexeme) or { token.Kind.ident }
-		return token.make(keyword_or_ident, s.lexeme, pos)
+		keyword_or_ident := token.Kind.from('key_' + l.lexeme) or { token.Kind.ident }
+		return token.make(keyword_or_ident, l.lexeme, pos)
 	}
-	s.error('${@FILE_LINE} unknown identifier "${s.lexeme}"', pos)
-	return token.make(.error, '', s.pos())
+	l.error('${@FILE_LINE} unknown identifier "${l.lexeme}"', pos)
+	return token.make(.error, '', l.pos())
 }
 
-pub fn (mut s Scanner) scan_inline_comment() token.Token {
-	// s.lexeme = ''
-	pos := s.pos()
-	ch_cur := s.cur()
+pub fn (mut l Lexer) inline_comment() token.Token {
+	// l.lexeme = ''
+	pos := l.pos()
+	ch_cur := l.cur()
 	mut ch_ascii := ch_cur.ascii_str()
 	if ch_cur != `/` {
-		s.error('${@FILE_LINE} unexpected start of inline comment "${ch_ascii}"', pos)
-	} else if s.peek(1) != `/` {
-		s.error('${@FILE_LINE} unexpected 2nd start of inline comment "${s.peek(1).ascii_str()}"',
+		l.error('${@FILE_LINE} unexpected start of inline comment "${ch_ascii}"', pos)
+	} else if l.peek(1) != `/` {
+		l.error('${@FILE_LINE} unexpected 2nd start of inline comment "${l.peek(1).ascii_str()}"',
 			pos)
 	}
-	s.lexeme += ch_ascii
-	for !s.done() {
-		ch := s.next()
+	l.lexeme += ch_ascii
+	for !l.done() {
+		ch := l.next()
 		ch_ascii = ch.ascii_str()
-		s.lexeme += ch_ascii
-		if s.peek(1) != `\n` {
+		l.lexeme += ch_ascii
+		if l.peek(1) != `\n` {
 			continue
 		}
-		return token.make(.comment, s.lexeme, pos)
+		return token.make(.comment, l.lexeme, pos)
 	}
-	s.error('${@FILE_LINE} unknown inline comment "${s.lexeme}"', pos)
-	return token.make(.error, '', s.pos())
+	l.error('${@FILE_LINE} unknown inline comment "${l.lexeme}"', pos)
+	return token.make(.error, '', l.pos())
 }
 
-pub fn (mut s Scanner) scan_block_comment() token.Token {
-	// s.lexeme = ''
-	pos := s.pos()
+pub fn (mut l Lexer) block_comment() token.Token {
+	// l.lexeme = ''
+	pos := l.pos()
 	mut balance := 0
-	ch_cur := s.cur()
+	ch_cur := l.cur()
 	mut ch_ascii := ch_cur.ascii_str()
 	if ch_cur != `/` {
-		s.error('${@FILE_LINE} unexpected 1st char of start block comment "${ch_ascii}"',
+		l.error('${@FILE_LINE} unexpected 1st char of start block comment "${ch_ascii}"',
 			pos)
 	}
-	s.lexeme += ch_ascii
-	if !s.match(s.peek(1), `*`) {
-		s.error('${@FILE_LINE} unexpected 2nd char of start block comment "${s.peek(1).ascii_str()}"',
+	l.lexeme += ch_ascii
+	if !l.match(l.peek(1), `*`) {
+		l.error('${@FILE_LINE} unexpected 2nd char of start block comment "${l.peek(1).ascii_str()}"',
 			pos)
 	}
-	s.lexeme += '*'
+	l.lexeme += '*'
 	balance++
-	for !s.done() {
-		ch := s.next()
-		s.track_newline(ch)
+	for !l.done() {
+		ch := l.next()
+		l.track_newline(ch)
 		ch_ascii = ch.ascii_str()
-		s.lexeme += ch_ascii
+		l.lexeme += ch_ascii
 
-		if ch == `/` && s.match(s.peek(1), `*`) {
-			s.lexeme += s.cur().ascii_str()
+		if ch == `/` && l.match(l.peek(1), `*`) {
+			l.lexeme += l.cur().ascii_str()
 			balance++
 		}
 
-		if ch == `*` && s.match(s.peek(1), `/`) {
-			s.lexeme += s.cur().ascii_str()
+		if ch == `*` && l.match(l.peek(1), `/`) {
+			l.lexeme += l.cur().ascii_str()
 			balance--
 			if balance == 0 {
-				return token.make(.comment, s.lexeme, pos)
+				return token.make(.comment, l.lexeme, pos)
 			}
 		}
 	}
-	s.error('${@FILE_LINE} unbalanced block comment "${s.lexeme}"', pos)
-	return token.make(.error, '', s.pos())
+	l.error('${@FILE_LINE} unbalanced block comment "${l.lexeme}"', pos)
+	return token.make(.error, '', l.pos())
 }
 
-pub fn (mut s Scanner) track_newline(ch u8) {
+pub fn (mut l Lexer) track_newline(ch u8) {
 	if ch == `\n` {
-		s.col = 0
-		s.line++
+		l.col = 0
+		l.line++
 	}
 }
 

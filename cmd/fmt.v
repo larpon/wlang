@@ -2,7 +2,7 @@ module main
 
 import os
 import flag
-import w.scanner
+import w.lexer
 import w.parser
 import w.ast
 
@@ -58,11 +58,11 @@ fn run(source string, config RunConfig) ! {
 		source_code = source
 		file_path = '<memory>'
 	}
-	mut s := scanner.make(source: source_code, file: file_path)
-	tokens := s.scan_all()
-	if s.errors.len > 0 {
+	mut l := lexer.make(source: source_code, file: file_path)
+	tokens := l.lex_all()
+	if l.errors.len > 0 {
 		mut errors := ''
-		for e in s.errors {
+		for e in l.errors {
 			errors += e.msg() + '\n'
 		}
 		return error(errors.trim('\n'))
@@ -70,7 +70,7 @@ fn run(source string, config RunConfig) ! {
 
 	mut p := parser.make(
 		tokens: tokens
-		source: s.buffer
+		source: l.buffer
 		file:   file_path
 		mode:   .fmt
 	)

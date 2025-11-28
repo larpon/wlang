@@ -2,7 +2,7 @@ module asserts
 
 import strings
 import w.token
-import w.scanner
+import w.lexer
 import w.parser
 import w.vm
 
@@ -15,11 +15,11 @@ pub fn expect_token_kind(tests map[string][]token.Kind, ignore []token.Kind) ! {
 		source_code := code
 		file_path := '<`${code}`>'
 
-		mut s := scanner.make(source: source_code, file: file_path)
-		tokens := s.scan_all()
-		if s.errors.len > 0 {
+		mut l := lexer.make(source: source_code, file: file_path)
+		tokens := l.lex_all()
+		if l.errors.len > 0 {
 			mut errors := ''
-			for e in s.errors {
+			for e in l.errors {
 				errors += e.msg() + '\n'
 			}
 			return error(errors.trim('\n'))
@@ -62,11 +62,11 @@ pub fn expect_scope_string(tests map[string]string) ! {
 		source_code := code
 		file_path := '<`${code}`>'
 
-		mut s := scanner.make(source: source_code, file: file_path)
-		tokens := s.scan_all()
-		if s.errors.len > 0 {
+		mut l := lexer.make(source: source_code, file: file_path)
+		tokens := l.lex_all()
+		if l.errors.len > 0 {
 			mut errors := ''
-			for e in s.errors {
+			for e in l.errors {
 				errors += e.msg() + '\n'
 			}
 			return error(errors.trim('\n'))
@@ -74,7 +74,7 @@ pub fn expect_scope_string(tests map[string]string) ! {
 
 		mut p := parser.make(
 			tokens: tokens
-			source: s.buffer
+			source: l.buffer
 			file:   file_path
 		)
 

@@ -1,4 +1,4 @@
-import w.scanner
+import w.lexer
 import w.parser
 import w.ast
 
@@ -8,11 +8,11 @@ fn expect_formatted_string(tests map[string]string) ! {
 		source_code := code
 		file_path := '<`${code}`>'
 
-		mut s := scanner.make(source: source_code, file: file_path)
-		tokens := s.scan_all()
-		if s.errors.len > 0 {
+		mut l := lexer.make(source: source_code, file: file_path)
+		tokens := l.lex_all()
+		if l.errors.len > 0 {
 			mut errors := ''
-			for e in s.errors {
+			for e in l.errors {
 				errors += e.msg() + '\n'
 			}
 			return error(errors.trim('\n'))
@@ -20,7 +20,7 @@ fn expect_formatted_string(tests map[string]string) ! {
 
 		mut p := parser.make(
 			tokens: tokens
-			source: s.buffer
+			source: l.buffer
 			file:   file_path
 		)
 
@@ -44,7 +44,7 @@ fn test_results() {
 		'[1.0,2.0,3.0,]':                   '[1.0, 2.0, 3.0]'
 		'[1.2,2.1,3.3,]':                   '[1.2, 2.1, 3.3]'
 		'["42","ddd",\'yo\']':              "['42', 'ddd', 'yo']"
-		// TODO: make scanner handle escapes and/or fix this test...: '["42","ddd",\'yo\'\']':            '[\'42\', \'ddd\', "yo\'"]'
+		// TODO: make lexer handle escapes and/or fix this test...: '["42","ddd",\'yo\'\']':            '[\'42\', \'ddd\', "yo\'"]'
 		'[true,false, true,   \t   false]': '[true, false, true, false]'
 		'[1 + 2, 2 + 3, 3 + 3,]':           '[1 + 2, 2 + 3, 3 + 3]'
 	}
