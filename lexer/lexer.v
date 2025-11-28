@@ -4,7 +4,7 @@ import w
 import w.util
 import w.token
 
-$if time_lexer ? {
+$if time_lexer ? || time_all ? {
 	import time
 }
 
@@ -95,7 +95,7 @@ pub fn (l &Lexer) done() bool {
 }
 
 pub fn (mut l Lexer) lex_all() []token.Token {
-	$if time_lexer ? {
+	$if time_lexer ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> lexed in ${sw.elapsed().debug()}') }
 	}

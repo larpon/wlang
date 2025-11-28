@@ -4,7 +4,7 @@ import w
 import w.ast
 import w.facts { Facts }
 
-$if time_compile_ast ? {
+$if time_compile_ast ? || time_all ? {
 	import time
 }
 
@@ -82,9 +82,21 @@ pub fn (mut c Compiler) facts() &Facts {
 
 // compile compiles the AST `node` into it's VM chunk representation. Call `c.chunk/0` to get the compiled `Chunk`.
 pub fn (mut c Compiler) compile(node ast.Node) ! {
-	$if time_compile_ast ? {
+	$if time_compile_ast ? || time_all ? {
+		wrap_type := match node {
+			ast.Stmt {
+				node.type_name()
+			}
+			ast.Expr {
+				node.type_name()
+			}
+			ast.Program {
+				''
+			}
+		}.all_after_last('.')
+
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> complied ${node.type_name()} AST in ${sw.elapsed().debug()}') }
+		defer(fn) { eprintln('> compiler (${ptr_str(c)}) compiled ${node.type_name()}(${wrap_type})  in ${sw.elapsed().debug()}') }
 	}
 	$if trace_compiler ? {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${node.type_name()}"')

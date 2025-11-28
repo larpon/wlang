@@ -8,7 +8,7 @@ import w.parser
 import w.valid
 import w.facts as _ { Facts }
 
-$if time_vm ? || time_run_closure ? {
+$if time_vm ? || time_vm_run ? || time_all ? {
 	import time
 }
 
@@ -190,7 +190,7 @@ fn (mut v VM) error(msg string, location w.Location) {
 }
 
 pub fn (mut v VM) interpret(config Config) !Result {
-	$if time_vm ? {
+	$if time_vm ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> vm interpret in ${sw.elapsed().debug()}') }
 	}
@@ -326,7 +326,7 @@ pub fn (mut v VM) call_value(callee Value, arg_count int) ! {
 
 // TODO: `closure` is mostly unused - find a nicer setup for the API: vm.compile fn -> vm.run fn (without all the push fn to stack before run and the call/call_value BS)
 pub fn (mut v VM) run(closure Closure, config Config) Result {
-	$if time_run_closure ? {
+	$if time_vm_run ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> ran closure "${closure.fun.name}" in ${sw.elapsed().debug()}') }
 	}
