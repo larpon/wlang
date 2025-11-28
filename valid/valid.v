@@ -162,19 +162,23 @@ fn todo_fix_orders_if_has_main_fn(mut p ast.Program, mut facts Facts) {
 			}
 			ast.MemberExpr {
 				// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
-				ident_left := (callee.left as ast.IdentExpr).value
-				obj_opt, _ := facts.find_ident(ident_left, key)
-				if obj_opt != none {
-					type := obj_opt.type()
-					if type is types.Struct {
-						st_type_obj_opt, st_type_obj_scope := facts.find_ident(type.ident,
-							key)
-						if st_type_obj_opt != none {
-							sssk := '${st_type_obj_scope.name}.${type.ident}.${callee.ident}'
-							used_calls[call_expr.caller][sssk] = call_expr.caller == sssk
-							call_s[sssk]++
+				if callee.left is ast.IdentExpr {
+					ident_left := (callee.left as ast.IdentExpr).value
+					obj_opt, _ := facts.find_ident(ident_left, key)
+					if obj_opt != none {
+						type := obj_opt.type()
+						if type is types.Struct {
+							st_type_obj_opt, st_type_obj_scope := facts.find_ident(type.ident,
+								key)
+							if st_type_obj_opt != none {
+								sssk := '${st_type_obj_scope.name}.${type.ident}.${callee.ident}'
+								used_calls[call_expr.caller][sssk] = call_expr.caller == sssk
+								call_s[sssk]++
+							}
 						}
 					}
+				} else {
+					panic('(${@FILE_LINE}) unexpected type "${callee.left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
 				}
 			}
 			else {

@@ -164,20 +164,24 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			c.expr(expr.left)
 			c.emit_constant(ident)
 
-			// TODO: make method or function for this.. maybe on facts? (remember other usages!)
-			ident_left := (expr.left as ast.IdentExpr).value
-			key := Key.from_string(expr.scope)
 			mut member_type := w.MemberType.field
-			obj_opt, _ := c.facts().find_ident(ident_left, key)
-			if obj_opt != none {
-				obj_type := obj_opt.type()
-				if obj_type is types.Struct {
-					member_type = obj_type.member_type(ident)
+			// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
+			if expr.left is ast.IdentExpr {
+				ident_left := (expr.left as ast.IdentExpr).value
+				key := Key.from_string(expr.scope)
+				obj_opt, _ := c.facts().find_ident(ident_left, key)
+				if obj_opt != none {
+					obj_type := obj_opt.type()
+					if obj_type is types.Struct {
+						member_type = obj_type.member_type(ident)
+					} else {
+						panic('(${@FILE_LINE}) expected struct type for ("${ident_left}" left hand side) of member ${ident}')
+					}
 				} else {
-					panic('(${@FILE_LINE}) expected struct type for ("${ident_left}" left hand side) of member ${ident}')
+					panic('(${@FILE_LINE}) could not find type of ("${ident_left}" left hand side) of member ${ident}')
 				}
 			} else {
-				panic('(${@FILE_LINE}) could not find type of ("${ident_left}" left hand side) of member ${ident}')
+				panic('(${@FILE_LINE}) unexpected type "${expr.left.type_name()}" of left hand side of `MemberExpr` of member ${ident}')
 			}
 
 			c.emit_op_byte(.member_get, u8(member_type))

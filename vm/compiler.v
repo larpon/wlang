@@ -121,7 +121,7 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 	}
 
 	if !c.is_last_op(.return_value) && !c.is_last_op(.return) {
-		c.emit_op(.return) // NOTE: functions *always* have a return as their last instruction
+		c.emit_op(.return) // NOTE: makes sure functions *always* have a return as their last instruction
 	}
 	c.patch_ends(.code_end, 0)
 
