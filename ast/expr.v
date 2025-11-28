@@ -350,6 +350,29 @@ pub fn (mut sie StructInitExpr) add_method(fn_expr FnExpr) {
 	sie.methods << gen_string_key_value_expr(fn_expr.ident, fn_expr)
 }
 
+pub fn (mut sie StructInitExpr) sync_types() {
+	mut stype := sie.type as types.Struct
+	for i in 0 .. stype.fields.len {
+		type_field := stype.fields[i]
+		if !sie.has_field(type_field.ident) {
+			$if trace_facts ? {
+				eprintln('> removing unused field type ${type_field.ident} on struct "${stype.ident}"')
+				stype.fields.delete(i)
+			}
+		}
+	}
+	for i in 0 .. stype.methods.len {
+		type_method := stype.methods[i]
+		if !sie.has_method(type_method.ident) {
+			$if trace_facts ? {
+				eprintln('> removing unused method type ${type_method.ident} on struct "${stype.ident}"')
+				stype.methods.delete(i)
+			}
+		}
+	}
+	sie.type = stype
+}
+
 // [<stuff...>]
 pub struct ArrayInitExpr {
 pub mut:
