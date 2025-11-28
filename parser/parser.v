@@ -207,16 +207,16 @@ pub fn (mut p Parser) match(kind token.Kind) bool {
 }
 
 pub fn (mut p Parser) parse_types() {
+	$if time_parser ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) { eprintln('> parsed types in ${sw.elapsed().debug()}') }
+	}
 	$if trace_parser ? {
 		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
 		defer(fn) {
 			eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
 			eprintln('--- TYPES PARSED ---')
 		}
-	}
-	$if time_parser ? {
-		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> parsed types in ${sw.elapsed().debug()}') }
 	}
 	p.reset()
 	previous_mode := p.mode
@@ -230,6 +230,10 @@ pub fn (mut p Parser) parse_types() {
 }
 
 pub fn (mut p Parser) parse() !ast.Program {
+	$if time_parser ? {
+		mut sw_total := time.new_stopwatch()
+		defer(fn) { eprintln('> parsed all total ${sw_total.elapsed().debug()}') }
+	}
 	p.parse_types()
 	$if trace_parser ? {
 		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
