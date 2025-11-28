@@ -282,6 +282,22 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 	}
 	tok := p.cur()
 	mut arguments := []ast.Expr{}
+
+	// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
+	if callee is ast.MemberExpr {
+		if callee.left is ast.IdentExpr {
+			key := p.facts.key // Key.from_string(expr.caller)
+			ident_left := (callee.left as ast.IdentExpr).value
+			obj_opt, _ := p.facts.find_ident(ident_left, key)
+			if obj_opt != none {
+				type := obj_opt.type()
+				if type is types.Struct {
+					arguments << callee.left
+				}
+			}
+		}
+	}
+
 	if tok.kind != .rpar {
 		for !p.done() {
 			arguments << p.expr(.lowest)

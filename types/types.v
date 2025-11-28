@@ -188,7 +188,16 @@ pub fn (v Void) ident() string {
 }
 
 pub fn (s Struct) ident() string {
-	return s.ident
+	mut ident := '${s.ident}{'
+	for field in s.fields {
+		ident += ' ${field.ident}, '
+	}
+	ident = ident.trim_right(' ,')
+	if s.methods.len > 0 {
+		ident += ' + ${s.methods.len} methods'
+	}
+	ident += ' }'
+	return ident
 }
 
 // Objects

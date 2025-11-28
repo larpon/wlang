@@ -8,7 +8,7 @@ fn test_chunk_state_of_struct_with_one_field_one_method_no_receiver_use() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 36
+	assert acl.fun.chunk.code.len == 38
 
 	// 0000
 	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
@@ -43,11 +43,13 @@ fn test_chunk_state_of_struct_with_one_field_one_method_no_receiver_use() {
 	// 0030
 	assert acl.fun.chunk.code[30..32] == [u8(OpCode.member_get), u8(w.MemberType.method)]
 	// 0032
-	assert acl.fun.chunk.code[32..34] == [u8(OpCode.call), 0]
+	assert acl.fun.chunk.code[32..34] == [u8(OpCode.get_global), 0]
 	// 0034
-	assert acl.fun.chunk.code[34..35] == [u8(OpCode.pop)]
-	// 0035
-	assert acl.fun.chunk.code[35..36] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[34..36] == [u8(OpCode.call), 1]
+	// 0036
+	assert acl.fun.chunk.code[36..37] == [u8(OpCode.pop)]
+	// 0037
+	assert acl.fun.chunk.code[37..38] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == 7
 

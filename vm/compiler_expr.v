@@ -166,15 +166,15 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 
 			// TODO: make method or function for this.. maybe on facts? (remember other usages!)
 			ident_left := (expr.left as ast.IdentExpr).value
-
 			key := Key.from_string(expr.scope)
-
 			mut member_type := w.MemberType.field
 			obj_opt, _ := c.facts().find_ident(ident_left, key)
 			if obj_opt != none {
 				obj_type := obj_opt.type()
 				if obj_type is types.Struct {
 					member_type = obj_type.member_type(ident)
+				} else {
+					panic('(${@FILE_LINE}) expected struct type for ("${ident_left}" left hand side) of member ${ident}')
 				}
 			} else {
 				panic('(${@FILE_LINE}) could not find type of ("${ident_left}" left hand side) of member ${ident}')
@@ -275,15 +275,18 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 		nc.enclosing = unsafe { &c }
 		nc.init(.function)
 
+		mut arity := 0
+
 		nc.define_var(expr.ident, scope: .function, is_const: true)
-		// if receiver := expr.receiver {
-		// 	nc.define_var(receiver.name, is_const: true)
-		// }
+		if receiver := expr.receiver {
+			arity++
+			nc.define_var(receiver.name, is_const: true)
+		}
 		for param in expr.params {
 			// eprintln('compiler (${ptr_str(c)}) transferring ${expr.captures.len} params')
 			nc.define_var(param.ident, is_const: true)
 		}
-
+		arity += expr.params.len
 		// eprintln('compiler (${ptr_str(nc)}) is compiling...')
 		nc.compile(body) or {
 			panic('TODO: this needs fixing. Nested compiler errored with: ${err.msg()}')
@@ -330,12 +333,11 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 		nc.shutdown()
 
 		fun := Fn{
-			arity:      expr.params.len
+			arity:      arity
 			chunk:      chunk
 			name:       expr.ident
 			num_locals: num_locals
 		}
-
 		// NOTE: no need to restore "current": current = current->enclosing;
 		// NOTE: not on heap currently
 		// unsafe { free(nc) }

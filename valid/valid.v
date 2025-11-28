@@ -161,7 +161,7 @@ fn todo_fix_orders_if_has_main_fn(mut p ast.Program, mut facts Facts) {
 				}
 			}
 			ast.MemberExpr {
-				// TODO: make method or function for this.. maybe on facts? (remember other usages!)
+				// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
 				ident_left := (callee.left as ast.IdentExpr).value
 				obj_opt, _ := facts.find_ident(ident_left, key)
 				if obj_opt != none {
