@@ -17,7 +17,10 @@ pub mut:
 	struct_decls    map[string]ast.StructDeclStmt
 	decl_stmts      map[string]ast.DeclStmt
 	call_exprs      []ast.CallExpr
+	used_fn_exprs   map[string]ast.FnExpr
 	unused_fn_exprs map[string]ast.FnExpr
+	// used by the VM ...
+	vm_struct_method_index map[string]int
 }
 
 pub struct Key { // TODO: rename to ScopeKey / FactKey ??
@@ -93,6 +96,26 @@ pub fn (f &Facts) find_ident(ident string, key Key) (?types.Object, &Scope) {
 
 pub fn (mut f Facts) reset_key() {
 	f.key = c_default_key
+}
+
+pub fn (mut f Facts) vm_struct_method_index_set(key string, index int) {
+	f.vm_struct_method_index[key] = index
+}
+
+pub fn (mut f Facts) vm_struct_method_index_get(key string) int {
+	return f.vm_struct_method_index[key] or {
+		panic('(${@FILE_LINE}) could not find struct method index for "${key}"')
+	}
+}
+
+pub fn (f &Facts) get_struct_methods(ident string) []ast.FnExpr {
+	mut methods := []ast.FnExpr{}
+	for scope_key, fn_expr in f.used_fn_exprs {
+		if scope_key.contains(ident) {
+			methods << fn_expr
+		}
+	}
+	return methods
 }
 
 // fn (mut f Facts) gather_types(node ast.Node) {

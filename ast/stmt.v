@@ -128,6 +128,7 @@ pub struct DeclStmt {
 pub mut:
 	pos      w.Pos
 	ident    string
+	scope    string
 	value    Expr
 	is_const bool
 }
@@ -186,9 +187,8 @@ pub mut:
 	pos   w.Pos
 	ident string
 	scope string
-	// arrays are used to be able control/maintain the order
-	fields  []StructField
-	methods []FnExpr
+	// array is used to be able control/maintain the order
+	fields []StructField
 }
 
 pub fn (sds &StructDeclStmt) scope_key() string {
@@ -200,17 +200,9 @@ pub fn (sds &StructDeclStmt) type() types.Struct {
 	for field in sds.fields {
 		fields << field.type()
 	}
-	mut methods := []types.Method{cap: sds.methods.len}
-	for method in sds.methods {
-		methods << types.Method{
-			ident: method.ident
-			type:  method.type()
-		}
-	}
 	st := types.Struct{
-		ident:   sds.ident
-		fields:  fields
-		methods: methods
+		ident:  sds.ident
+		fields: fields
 	}
 	return st
 }

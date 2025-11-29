@@ -16,6 +16,7 @@ pub mut:
 pub type FnVisitNode = fn (mut Program, mut Node, voidptr) FnVisitControl // TODO: probably not needed, maybe just a bool, maybe nothing ¯\_(ツ)_/¯
 
 pub struct FnVisitControl {
+pub mut:
 	stop bool
 }
 
@@ -111,6 +112,7 @@ pub fn (mut p Program) visit_stmt(mut stmt Stmt, fun FnVisitNode, ctx voidptr) {
 		}
 		BreakStmt, ContinueStmt, ErrorStmt, SemicolonStmt {}
 		StructDeclStmt {
+			// TODO: ??
 			// for field in stmt.fields {
 			// 	fields += '${indents}${field.ident} ${p.type(field.type)}\n'
 			// }
@@ -132,15 +134,21 @@ pub fn (mut p Program) visit_expr(mut expr Expr, fun FnVisitNode, ctx voidptr) {
 				p.visit_expr(mut kv_pairs.key, fun, ctx)
 				p.visit_expr(mut kv_pairs.value, fun, ctx)
 			}
-			for mut kv_pairs in expr.methods {
-				p.visit_expr(mut kv_pairs.key, fun, ctx)
-				p.visit_expr(mut kv_pairs.value, fun, ctx)
-			}
 		}
 		FnExpr {
 			if mut body := expr.body {
 				p.visit_stmt(mut body, fun, ctx)
 				expr.body = body
+			}
+		}
+		InfixExpr {
+			p.visit_expr(mut expr.left, fun, ctx)
+			p.visit_expr(mut expr.right, fun, ctx)
+		}
+		CallExpr {
+			p.visit_expr(mut expr.callee, fun, ctx)
+			for mut arg in expr.args {
+				p.visit_expr(mut arg, fun, ctx)
 			}
 		}
 		else {}

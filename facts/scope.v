@@ -42,7 +42,7 @@ pub fn (mut s Scope) insert(ident string, obj types.Object) ! {
 		} else {
 			''
 		}
-		eprintln('> scope "${s.name}" (${ptr_str(s)}) registered "${ident}" as ${obj.type_name().all_after_last('.')}(${obj.type().w()})${extra}')
+		eprintln('> scope registered "${s.name}" "${ident}" as ${obj.type_name().all_after_last('.')}(${obj.type().w()})${extra} (${ptr_str(s)})')
 	}
 	s.objects[ident] = obj
 }
@@ -51,7 +51,12 @@ pub fn (mut s Scope) update(ident string, obj types.Object) ! {
 	assert ident != ''
 	if _ := s.objects[ident] {
 		$if trace_facts ? {
-			eprintln('> scope "${s.name}" (${ptr_str(s)}) updated "${ident}" ${obj.type_name().all_after_last('.')}(${obj.type().w()})')
+			extra := if obj is types.Type {
+				': ${obj.ident()}'
+			} else {
+				''
+			}
+			eprintln('> scope updated "${s.name}" "${ident}" ${obj.type_name().all_after_last('.')}(${obj.type().w()})${extra} (${ptr_str(s)})')
 		}
 		s.objects[ident] = obj
 		return

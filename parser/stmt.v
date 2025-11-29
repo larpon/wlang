@@ -146,6 +146,7 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	return ast.DeclStmt{
 		pos:      ident.pos()
 		ident:    ident.lexeme
+		scope:    p.facts.key.str()
 		value:    value
 		is_const: is_const
 	}
@@ -498,6 +499,7 @@ pub fn (mut p Parser) fn_decl() ast.Stmt {
 	return ast.DeclStmt{
 		pos:      start_pos
 		ident:    fn_expr.ident
+		scope:    p.facts.key.str()
 		value:    fn_expr
 		is_const: true
 	}

@@ -57,7 +57,7 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 			return ast.IdentExpr{
 				pos:   tok.pos()
 				value: tok.lexeme
-				// scope: p.facts.key.str()
+				scope: p.facts.key.str()
 			}
 		}
 		.key_true {

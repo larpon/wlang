@@ -1,3 +1,4 @@
+import w.valid
 import w.vm
 import os
 
@@ -8,9 +9,13 @@ fn run(file string) ! {
 	source_code := os.read_file(file)!
 	file_path := file //'<memory>'
 	mut v := vm.make()
-	r := v.interpret(source: source_code, file: file_path) or {
-		return error('VM interpreter failed: ${err.msg()}')
-	}
+	r := v.interpret(
+		source: source_code
+		file:   file_path
+		// check_config: valid.CheckConfig{
+		// 	add_main_if_missing: true
+		// }
+	) or { return error('VM interpreter failed: ${err.msg()}') }
 	if v.errors.len > 0 {
 		mut err_txt := ''
 		for error in v.errors {

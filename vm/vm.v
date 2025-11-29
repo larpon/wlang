@@ -22,6 +22,7 @@ pub:
 	source                     string
 	leave_stack_on_last_return bool // TODO: jesus.. naming is hard
 	facts                      &Facts = unsafe { nil }
+	check_config               valid.CheckConfig
 }
 
 @[noinit]
@@ -207,7 +208,6 @@ pub fn (mut v VM) compile(config Config) !Closure {
 	if os.is_file(config.file) {
 		source_code = os.read_file(config.file)!
 	}
-
 	$if dump_source ? {
 		dump(source_code)
 	}
@@ -243,7 +243,7 @@ pub fn (mut v VM) compile(config Config) !Closure {
 		return error(errors.trim('\n'))
 	}
 
-	valid.check_and_prepare(mut program, mut facts)
+	valid.check_and_prepare(mut program, mut facts, config.check_config)
 
 	$if dump_program ? {
 		dump(program.body)
@@ -598,7 +598,7 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 				$if debug_execution ? {
 					print('        |< globals')
 					for i in 0 .. index + 1 {
-						print('[ ')
+						print('[ ${i}: ')
 						print(v.globals[i].literal().replace('\n', ' '))
 						print(' ]')
 					}
@@ -639,6 +639,23 @@ pub fn (mut v VM) run(closure Closure, config Config) Result {
 						return .runtime_error
 					}
 					v.stack_push(value)
+					// match type {
+					// 	.field {
+					// 		value := left.get_member(member, type) or {
+					// 			v.runtime_error('(${@FILE_LINE}) ${instruction} failed getting member value from struct failed: ${err.msg()}')
+					// 			return .runtime_error
+					// 		}
+					// 		v.stack_push(value)
+					// 	}
+					// 	.method {
+					// 		index_value := left.get_member(member, type) or {
+					// 			v.runtime_error('(${@FILE_LINE}) ${instruction} failed getting member value from struct failed: ${err.msg()}')
+					// 			return .runtime_error
+					// 		}
+					// 		value := v.globals[(index_value as int)]
+					// 		v.stack_push(value)
+					// 	}
+					// }
 				} else {
 					v.runtime_error('(${@FILE_LINE}) ${instruction} failed: operator not supported for type `${left.kind()}`')
 					return .runtime_error

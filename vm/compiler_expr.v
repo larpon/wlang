@@ -361,6 +361,10 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 		return
 	}
 
+	// op_code := unsafe { OpCode(c.fun.chunk.code[c.i_last_op]) }
+	// dump(op_code)
+	// if op_code == .member_get {
+
 	c.expr(expr.callee)
 	for arg_expr in expr.args {
 		c.expr(arg_expr)

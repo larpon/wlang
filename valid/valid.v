@@ -5,6 +5,12 @@ import w.ast
 import w.facts as _ { Facts, Key }
 import w.types
 
+@[params]
+pub struct CheckConfig {
+pub:
+	add_main_if_missing bool
+}
+
 pub struct DeclStmtSortInfo {
 pub mut:
 	decl_stmt ast.DeclStmt
@@ -37,13 +43,13 @@ fn check_main(mut p ast.Program, node ast.FnExpr, mut facts Facts) {
 }
 
 // check_and_prepare expects the program `p` to be a full program AST.
-pub fn check_and_prepare(mut p ast.Program, mut facts Facts) {
+pub fn check_and_prepare(mut p ast.Program, mut facts Facts, config CheckConfig) {
 	assert facts != unsafe { nil }
 
-	// Move *all* declared struct methods from program body to their respective struct declaration statements
-	mut new_program_body := []ast.Stmt{cap: p.body.len}
-	mut methods := []ast.FnExpr{}
 	for stmt in p.body {
+		if stmt is ast.StructDeclStmt {
+			facts.struct_decls[stmt.ident] = stmt
+		}
 		if stmt is ast.DeclStmt {
 			fn_expr := stmt.value
 			if fn_expr is ast.FnExpr {
@@ -51,129 +57,177 @@ pub fn check_and_prepare(mut p ast.Program, mut facts Facts) {
 					// NOTE: this check is just leeching on the loop as an optimization
 					check_main(mut p, fn_expr, mut facts)
 				}
-				if _ := fn_expr.receiver {
-					methods << fn_expr
-					continue
-				}
 			}
 		}
-		new_program_body << stmt
 	}
-	p.body.clear()
-	for new_stmt in new_program_body {
-		p.body << new_stmt
-	}
-	for mut stmt in p.body {
-		if mut stmt is ast.StructDeclStmt {
-			st_sk := stmt.scope_key()
-			for i in 0 .. methods.len {
-				fn_expr := methods[i]
-				fe_sk := fn_expr.scope_type_key()
-				if st_sk == fe_sk {
-					$if trace_facts ? {
-						eprintln('> moving ${fn_expr.scope_key()} to ${stmt.scope_key()}->methods')
-					}
-					stmt.methods << fn_expr
-					methods.delete(i)
-				}
-			}
-			facts.struct_decls[stmt.ident] = stmt
-		}
-	}
-	assert methods.len == 0
-
 	// facts.reset_key()
 	// facts.gather_types(p)
 
-	rewrite(mut p, mut facts)
+	rewrite(mut p, mut facts, config)
 
 	// return facts
 }
 
 // rewrite rewrites the program AST in various ways that makes the program more reliable.
-fn rewrite(mut p ast.Program, mut facts Facts) {
+fn rewrite(mut p ast.Program, mut facts Facts, config CheckConfig) {
 	assert facts != unsafe { nil }
-	initial_steps(mut p, mut facts)
-	enrich_struct_init_exprs(mut p, mut facts)
+	initial_steps(mut p, mut facts, config)
+	enrich_struct_init_exprs(mut p, mut facts, config)
 }
 
-fn initial_steps(mut p ast.Program, mut facts Facts) {
+struct CtxMarkCallUsage {
+pub mut:
+	facts      &Facts = unsafe { nil }
+	used_calls map[string]map[string]bool
+	call_s     map[string]int
+}
+
+fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
+	// TODO: ... OMG language dev becomes *hard* when doing magic to ease the use for the end user.
+	// change the VM to add struct members that are already compiled (instead of compiling anew in compiler_stmt "if mut value is ast.StructInitExpr")
+	// So we need a way to look up the global id of the compiled function instead of facts.get_struct_methods...
+	// If we achieve that, this function should not be necessary
 	if !facts.has_main_fn {
+		mut new_program_body := []ast.Stmt{cap: p.body.len}
+		for stmt in p.body {
+			if stmt is ast.DeclStmt {
+				fn_expr := stmt.value
+				if fn_expr is ast.FnExpr {
+					facts.used_fn_exprs[fn_expr.scope_key()] = fn_expr
+					if fn_expr.receiver == none {
+						new_program_body << stmt
+					}
+				} else {
+					new_program_body << stmt
+				}
+			} else {
+				new_program_body << stmt
+			}
+		}
+		p.body.clear()
+		for stmt in new_program_body {
+			p.body << stmt
+		}
 		return
 	}
+
 	mut fn_decls := []DeclStmtSortInfo{}
 	mut fn_calls := []ast.CallExpr{}
 	mut fn_call_heat := map[string]int{}
 
-	mut used_calls := map[string]map[string]bool{}
-	mut call_s := map[string]int{}
-	for call_expr in facts.call_exprs {
-		callee := call_expr.callee
-		key := Key.from_string(call_expr.caller)
-		match callee {
-			ast.IdentExpr {
-				ident := callee.value
-				obj_opt, scope := facts.find_ident(ident, key)
-				if obj_opt != none {
-					isk := '${scope.name}.${ident}'
-					used_calls[call_expr.caller][isk] = call_expr.caller == isk
-					call_s[isk]++
-				}
-			}
-			ast.MemberExpr {
-				// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
-				if callee.left is ast.IdentExpr {
-					ident_left := (callee.left as ast.IdentExpr).value
-					obj_opt, _ := facts.find_ident(ident_left, key)
-					if obj_opt != none {
-						type := obj_opt.type()
-						if type is types.Struct {
-							st_type_obj_opt, st_type_obj_scope := facts.find_ident(type.ident,
-								key)
-							if st_type_obj_opt != none {
-								sssk := '${st_type_obj_scope.name}.${type.ident}.${callee.ident}'
-								used_calls[call_expr.caller][sssk] = call_expr.caller == sssk
-								call_s[sssk]++
-							}
+	fn_v := fn (mut p ast.Program, mut node ast.Node, user_ptr voidptr) ast.FnVisitControl {
+		mut ctx := unsafe { &CtxMarkCallUsage(user_ptr) }
+		// mut facts := unsafe { &Facts(user_ptr) }
+		mut facts := ctx.facts
+		if mut node is ast.Expr {
+			if mut node is ast.CallExpr {
+				call_expr := node
+				callee := call_expr.callee
+				key := Key.from_string(call_expr.caller)
+				match callee {
+					ast.IdentExpr {
+						ident := callee.value
+						obj_opt, scope := facts.find_ident(ident, key)
+						if obj_opt != none {
+							isk := '${scope.name}.${ident}'
+							ctx.used_calls[call_expr.caller][isk] = call_expr.caller == isk
+							ctx.call_s[isk]++
 						}
 					}
-				} else {
-					panic('(${@FILE_LINE}) unexpected type "${callee.left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
+					ast.MemberExpr {
+						// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
+						if callee.left is ast.IdentExpr {
+							ident_left := (callee.left as ast.IdentExpr).value
+							obj_opt, _ := facts.find_ident(ident_left, key)
+							if obj_opt != none {
+								type := obj_opt.type()
+								if type is types.Struct {
+									st_type_obj_opt, st_type_obj_scope := facts.find_ident(type.ident,
+										key)
+									if st_type_obj_opt != none {
+										sssk := '${st_type_obj_scope.name}.${type.ident}.${callee.ident}'
+										ctx.used_calls[call_expr.caller][sssk] = call_expr.caller == sssk
+										ctx.call_s[sssk]++
+									}
+								}
+							}
+						} else {
+							panic('(${@FILE_LINE}) unexpected type "${callee.left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
+						}
+					}
+					else {
+						// panic('(${@FILE_LINE}) unsupported CallExpr callee: ${callee.type_name()}')
+					}
+				}
+				for arg in node.args {
+					match arg {
+						ast.IdentExpr {
+							ident := arg.value
+							obj_opt, scope := facts.find_ident(ident, key)
+							if obj_opt != none {
+								isk := '${scope.name}.${ident}'
+								ctx.used_calls[call_expr.caller][isk] = call_expr.caller == isk
+								ctx.call_s[isk]++
+							}
+						}
+						ast.MemberExpr {
+							// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
+							if arg.left is ast.IdentExpr {
+								ident_left := (arg.left as ast.IdentExpr).value
+								obj_opt, _ := facts.find_ident(ident_left, key)
+								if obj_opt != none {
+									type := obj_opt.type()
+									if type is types.Struct {
+										st_type_obj_opt, st_type_obj_scope := facts.find_ident(type.ident,
+											key)
+										if st_type_obj_opt != none {
+											sssk := '${st_type_obj_scope.name}.${type.ident}.${arg.ident}'
+											ctx.used_calls[call_expr.caller][sssk] = call_expr.caller == sssk
+											ctx.call_s[sssk]++
+										}
+									}
+								}
+							} else {
+								panic('(${@FILE_LINE}) unexpected type "${arg.left.type_name()}" of left hand side of `MemberExpr` of member ${arg.ident}')
+							}
+						}
+						else {
+							// panic('(${@FILE_LINE}) unsupported CallExpr arg: ${arg.type_name()}')
+						}
+					}
+				}
+			} else if mut node is ast.IdentExpr {
+				// dump(node)
+				ident := node.value
+				key := Key.from_string(node.scope_key())
+				obj_opt, _ := facts.find_ident(ident, key)
+				if obj_opt != none {
+					// dump(obj_opt)
+					if obj_opt is types.Type {
+						if obj_opt is types.FnType {
+							ctx.used_calls[node.scope][key.str()] = false
+							ctx.call_s[key.str()]++
+						}
+					}
+					// isk := '${scope.name}.${ident}'
+					// ctx.used_calls[call_expr.caller][isk] = call_expr.caller == isk
+					// ctx.call_s[isk]++
 				}
 			}
-			else {
-				panic('(${@FILE_LINE}) unsupported CallExpr callee: ${callee.type_name()}')
-			}
 		}
+		return ast.FnVisitControl{}
 	}
+	ctx := &CtxMarkCallUsage{
+		facts: facts
+	}
+	p.visit_node(mut p, fn_v, ctx)
+
+	used_calls := ctx.used_calls.clone()
+	call_s := ctx.call_s.clone()
 
 	mut new_program_body := []ast.Stmt{cap: p.body.len}
 	for stmt in p.body {
 		// TODO: find much much better way to keep the AST + types in sync
-		if stmt is ast.StructDeclStmt {
-			for fn_expr in stmt.methods {
-				ssk := fn_expr.scope_key()
-				for _, calls in used_calls {
-					if recursive := calls[ssk] {
-						if recursive {
-							continue
-						}
-						fn_call_heat[ssk]++
-					}
-				}
-				fn_decls << DeclStmtSortInfo{
-					decl_stmt: ast.DeclStmt{
-						pos:      fn_expr.pos
-						ident:    fn_expr.ident
-						value:    fn_expr
-						is_const: true
-					}
-					fn_expr:   fn_expr
-					ident:     fn_expr.scope_key()
-					calls:     call_s[ssk] // used_calls.len
-				}
-			}
-		}
 		if stmt is ast.DeclStmt {
 			fn_expr := stmt.value
 			if fn_expr is ast.FnExpr {
@@ -207,7 +261,6 @@ fn initial_steps(mut p ast.Program, mut facts Facts) {
 	}
 
 	for mut fn_decl in fn_decls {
-		// fn_expr := fn_decl.fn_expr
 		if heat := fn_call_heat[fn_decl.ident] {
 			fn_decl.heat = heat
 		}
@@ -229,7 +282,7 @@ fn initial_steps(mut p ast.Program, mut facts Facts) {
 	}
 
 	for fn_decl in fn_decls {
-		include_function := fn_decl.heat > 0 || fn_decl.ident == '${w.c_main_fn_scope_key}'
+		include_function := fn_decl.calls > 0 || fn_decl.ident == '${w.c_main_fn_scope_key}'
 		if !include_function {
 			call_type := fn_decl.fn_expr.call_type()
 			if node := facts.decl_stmts[fn_decl.ident] {
@@ -240,37 +293,23 @@ fn initial_steps(mut p ast.Program, mut facts Facts) {
 					}
 				}
 			}
-			// TODO: find much much better way to keep the AST + types in sync
-			if call_type == .method {
-				for mut stmt in p.body {
-					if mut stmt is ast.StructDeclStmt {
-						for i in 0 .. stmt.methods.len {
-							fn_expr := stmt.methods[i]
-							if fn_expr.scope_key() == fn_decl.fn_expr.scope_key() {
-								$if trace_facts ? {
-									eprintln('> skipping unused ${call_type} "${fn_decl.ident}"')
-								}
-								stmt.methods.delete(i)
-								// dump(stmt)
-								facts.struct_decls[stmt.ident] = stmt
-							}
-						}
-					}
-				}
-			} else {
-				$if trace_facts ? {
-					eprintln('> skipping unused ${call_type} "${fn_decl.ident}"')
-				}
+			$if trace_facts ? {
+				eprintln('> skipping unused ${call_type} "${fn_decl.ident}"')
 			}
 			facts.unused_fn_exprs[fn_decl.fn_expr.scope_key()] = fn_decl.fn_expr
 		} else {
+			$if trace_facts ? {
+				call_type := fn_decl.fn_expr.call_type()
+				eprintln('> including used ${call_type} "${fn_decl.ident}"')
+			}
 			new_program_body << fn_decl.decl_stmt
+			facts.used_fn_exprs[fn_decl.fn_expr.scope_key()] = fn_decl.fn_expr
 		}
 	}
 
 	p.body.clear()
-	for new_stmt in new_program_body {
-		p.body << new_stmt
+	for stmt in new_program_body {
+		p.body << stmt
 	}
 
 	for fn_call in fn_calls {
@@ -279,17 +318,20 @@ fn initial_steps(mut p ast.Program, mut facts Facts) {
 		})
 	}
 
-	p.body << ast.Stmt(ast.ExprStmt{
-		expr: ast.CallExpr{
-			callee: ast.Expr(ast.IdentExpr{
-				value: w.c_main_fn_ident
-			})
-			caller: w.c_main_fn_scope
-		}
-	})
+	if facts.has_main_fn {
+		p.body << ast.Stmt(ast.ExprStmt{
+			expr: ast.CallExpr{
+				callee: ast.Expr(ast.IdentExpr{
+					value: w.c_main_fn_ident
+					scope: w.c_main_fn_scope
+				})
+				caller: w.c_main_fn_scope
+			}
+		})
+	}
 }
 
-fn enrich_struct_init_exprs(mut p ast.Program, mut facts Facts) {
+fn enrich_struct_init_exprs(mut p ast.Program, mut facts Facts, config CheckConfig) {
 	// NOTE: So... When initializing a struct in code with an empty (or partial) body: `s := Struct{}`
 	// We need to set default "0" values for fields not explicitly mentioned.
 	// We do that here so the AST contain the values instead of having to look it up somehow independently
@@ -310,21 +352,6 @@ fn enrich_struct_init_exprs(mut p ast.Program, mut facts Facts) {
 							node.add_field(field.ident, default)
 						}
 					}
-					for fn_expr in decl.methods {
-						sk := fn_expr.scope_key()
-						if _ := facts.unused_fn_exprs[sk] {
-							// NOTE: should probably not be filtered if we some day support compiling to "shared" objects/libs
-							continue
-						}
-						if !node.has_method(fn_expr.ident) {
-							node.add_method(fn_expr)
-						} else {
-							p.error('(${@FILE_LINE}) duplicate method "${fn_expr.ident}" on struct ${ident} can only be declared once',
-								pos: fn_expr.pos
-							)
-						}
-					}
-					node.sync_types()
 				}
 			}
 		}

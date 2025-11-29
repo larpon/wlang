@@ -66,19 +66,11 @@ pub fn (e Expr) contains_ident(ident string) bool {
 		StructInitExpr {
 			mut exprs_has := false
 			for kv_pair in e.fields {
-				if kv_pair.key.contains_ident(ident) {
-					exprs_has = true
-					break
-				} else if kv_pair.value.contains_ident(ident) {
-					exprs_has = true
-					break
-				}
-			}
-			for kv_pair in e.methods {
-				if kv_pair.key.contains_ident(ident) {
-					exprs_has = true
-					break
-				} else if kv_pair.value.contains_ident(ident) {
+				// if kv_pair.key.contains_ident(ident) {
+				// 	exprs_has = true
+				// 	break
+				// } else
+				if kv_pair.value.contains_ident(ident) {
 					exprs_has = true
 					break
 				}
@@ -310,10 +302,9 @@ pub mut:
 // Ident{...}
 pub struct StructInitExpr {
 pub mut:
-	pos     w.Pos
-	type    types.Type
-	fields  []KeyValueExpr
-	methods []KeyValueExpr
+	pos    w.Pos
+	type   types.Type
+	fields []KeyValueExpr
 }
 
 pub fn (sie &StructInitExpr) has_field(ident string) bool {
@@ -327,50 +318,10 @@ pub fn (sie &StructInitExpr) has_field(ident string) bool {
 	return false
 }
 
-pub fn (sie &StructInitExpr) has_method(ident string) bool {
-	for method in sie.methods {
-		if method.key is IdentExpr {
-			if method.key.value == ident {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 pub fn (mut sie StructInitExpr) add_field(ident string, expr Expr) {
 	assert ident != ''
 	assert sie.has_field(ident) == false
 	sie.fields << gen_string_key_value_expr(ident, expr)
-}
-
-pub fn (mut sie StructInitExpr) add_method(fn_expr FnExpr) {
-	assert fn_expr.ident != ''
-	assert sie.has_method(fn_expr.ident) == false
-	sie.methods << gen_string_key_value_expr(fn_expr.ident, fn_expr)
-}
-
-pub fn (mut sie StructInitExpr) sync_types() {
-	mut stype := sie.type as types.Struct
-	for i in 0 .. stype.fields.len {
-		type_field := stype.fields[i]
-		if !sie.has_field(type_field.ident) {
-			$if trace_facts ? {
-				eprintln('> removing unused field type ${type_field.ident} on struct "${stype.ident}"')
-				stype.fields.delete(i)
-			}
-		}
-	}
-	for i in 0 .. stype.methods.len {
-		type_method := stype.methods[i]
-		if !sie.has_method(type_method.ident) {
-			$if trace_facts ? {
-				eprintln('> removing unused method type ${type_method.ident} on struct "${stype.ident}"')
-				stype.methods.delete(i)
-			}
-		}
-	}
-	sie.type = stype
 }
 
 // [<stuff...>]
@@ -420,7 +371,11 @@ pub struct IdentExpr {
 pub mut:
 	pos   w.Pos
 	value string
-	// scope string
+	scope string
+}
+
+pub fn (ie &IdentExpr) scope_key() string {
+	return '${ie.scope}.${ie.value}'
 }
 
 //
@@ -463,7 +418,7 @@ pub mut:
 	captures    []string
 	params      []FnParameter
 	body        ?Stmt
-	return_type types.Type
+	return_type types.Type = types.Type(types.Void(0)) // TODO: have a constant or function
 }
 
 pub fn (fe FnExpr) scope_type_key() string {
@@ -546,22 +501,6 @@ pub mut:
 	caller string // a scope key e.g. `main.module.main`
 }
 
-// pub fn (ce CallExpr) unique_ident() string {
-// 	match ce.callee {
-// 		IdentExpr {
-// 			return (ce.callee as IdentExpr).value
-// 		}
-// 		MemberExpr {
-// 			return 'TODO'
-// 			// TODO: get type name transported to CallExpr so we can use it here.
-// 			// For this to happen we need the outermost name of the function scope e.g. "main" (TODO),
-// 			// the type of the `MemberExpr.left` (TODO), and the `ident`
-// 		}
-// 		else {}
-// 	}
-// 	panic('(${@FILE_LINE}) unsupported CallExpr callee: ${ce.callee.type_name()}')
-// }
-
 // <left>[<index>]
 pub struct IndexExpr {
 pub mut:
@@ -625,10 +564,6 @@ pub fn (e Expr) used_call_expr() []CallExpr {
 		}
 		StructInitExpr {
 			for kv_pair in e.fields {
-				// call_exprs << kv_pair.key.used_call_expr()
-				call_exprs << kv_pair.value.used_call_expr()
-			}
-			for kv_pair in e.methods {
 				// call_exprs << kv_pair.key.used_call_expr()
 				call_exprs << kv_pair.value.used_call_expr()
 			}

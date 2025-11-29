@@ -2,6 +2,8 @@ module vm
 
 import w
 import w.ast
+import w.types
+import w.facts as _
 // import w.token
 
 pub fn (mut c Compiler) stmt(stmt ast.Stmt) {
@@ -147,24 +149,71 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 	} else if symbol.scope == .local {
 		c.emit_op_byte(.set_local, u8(symbol.index))
 	} else {
-		panic('unsupported scope ${symbol.scope}')
+		panic('(${@FILE_LINE}) unsupported scope ${symbol.scope}')
 	}
 
-	if mut value is ast.StructInitExpr {
+	// dump(stmt)
+	mut facts := c.facts()
+	if mut value is ast.FnExpr {
+		// if _ := value.receiver {
+		// 	// dump(value.scope_key())
+		// 	facts.vm_struct_method_index_set(value.scope_key(), symbol.index)
+		// }
+	} else if mut value is ast.StructInitExpr {
 		// NOTE: this solution is a bit *meh* but fairly simple and works.
-		// The reason we can not handel this directly in `compile_expr`'s case for StructInitExpr is that the struct
+		// The reason we can not handle this directly in `compile_expr`'s case for StructInitExpr is that the struct
 		// instance is not initialized in the VM yet (via the `.struct` + `.set_global` `OpCode`s). So...
 		// We redundantly store the whole method (closure) on each struct *instance* as members.
 		// Another way to solve it might be to store/transfer the methods (closures) globally
 		// once when compiling the `StructDeclStmt` and then issue a `.member_call` that find the correct stored method in
 		// the VM somehow. Let's see what happens when receivers are implemented...
-		for kv_pair in value.methods {
-			c.emit_op_byte(.get_local, u8(symbol.index))
-			key_ident := kv_pair.key_as_string()
+		stype := (value.type as types.Struct)
+		ident := stype.ident
+		// key := Key.from_string('${stmt.scope}.${ident}')
+		// obj_opt, scope := facts.find_ident(ident, key)
+		// if obj_opt != none {
+		// 	// skey :=  '${scope.name}.${ident}'
+		// 	// dump(skey)
+		// 	methods := stype.methods
+		// 	for method_type in methods {
+		// 		skey := '${scope.name}.${ident}.${method_type.ident}'
+		//
+		// 		if _ := facts.unused_fn_exprs[skey] {
+		// 			dump('skipping')
+		// 			continue
+		// 		}
+		//
+		// 		// dump(skey)
+		// 		global_index := facts.vm_struct_method_index_get(skey)
+		// 		struct_name_symbol := c.resolve_var(stmt.ident) or {
+		// 			c.error('resolving of "${stmt.ident}" failed: ${err.msg()}', pos: value.pos)
+		// 			return
+		// 		}
+		// 		// dump(struct_name_symbol)
+		// 		// dump(global_index)
+		// 		// c.emit_op_byte(.get_local, u8(symbol.index)) // the struct instance
+		// 		c.emit_op_byte(.get_global, u8(struct_name_symbol.index))
+		// 		c.emit_constant(method_type.ident)
+		// 		c.emit_constant(global_index)
+		// 		// c.emit_op_byte(.get_global, u8(global_index))
+		// 		c.emit_op_byte(.member_set, u8(w.MemberType.method))
+		// 	}
+		// } else {
+		// 	panic('(${@FILE_LINE}) could not find scope for ${ident}')
+		// }
+
+		// TODO: So we need a way to look up the global id of the compiled function (method) instead of facts.get_struct_methods...
+		// If we achieve that, this section should not be necessary.
+		// Basically we need .member_set .method to register that what it needs to load is a closure from a global index...
+		// .. that global index for the closure needs to be retrieved here...
+		// dump(value)
+		methods := c.facts().get_struct_methods(ident)
+		for fn_expr in methods {
+			c.emit_op_byte(.get_local, u8(symbol.index)) // the struct instance
+			key_ident := fn_expr.ident
 			c.emit_constant(key_ident)
-			c.expr(kv_pair.value)
+			c.expr(fn_expr)
 			c.emit_op_byte(.member_set, u8(w.MemberType.method))
-			return
 		}
 	}
 }
