@@ -62,7 +62,10 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 		ast.IdentExpr {
 			var_ident := expr.value
 			symbol := c.resolve_var(var_ident) or {
-				c.error('resolving of "${var_ident}" failed: ${err.msg()}', pos: expr.pos)
+				c.error('resolving of "${var_ident}" failed: ${err.msg()}',
+					pos:     expr.pos
+					details: c.declare_help_details()
+				)
 				return
 			}
 			c.load_symbol(symbol)
@@ -81,8 +84,9 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 
 			// Check that c.i_last_op is a valid access also (for undefined/first variables)
 			if c.i_last_op > c.code_end() - 1 {
-				c.error('can not assign to undeclared variable. Use `::` (const) or `:=` (mutable) to declare a variable',
-					pos: expr.operator.pos()
+				c.error('can not assign to undeclared variable',
+					pos:     expr.operator.pos()
+					details: c.declare_help_details()
 				)
 				return
 			}
@@ -102,8 +106,9 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 
 			assert Chunk.instruction_operands(op_code) == 1
 			if op_code !in [OpCode.get_global, .get_local] {
-				c.error('Use `::` (const) or `:=` (mutable) to declare a variable (op_code == ${op_code})',
-					pos: expr.operator.pos()
+				c.error('Unexpected OpCode (op_code == ${op_code})',
+					pos:     expr.operator.pos()
+					details: c.declare_help_details()
 				)
 				return
 			}
@@ -146,7 +151,8 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			// TODO: this should ideally be statically checked in a checker step
 			_ := c.resolve_var(ident) or {
 				c.error('(${@FILE_LINE}) resolving of struct "${ident}" failed: ${err.msg()}',
-					pos: expr.pos
+					pos:     expr.pos
+					details: c.declare_help_details()
 				)
 				return
 			}

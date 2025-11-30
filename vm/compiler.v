@@ -277,7 +277,7 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 			}
 			return symbol
 		}
-		return error('${@FILE_LINE} ${@FN} failed to resolve identifier "${ident}". Use `::` (const) or `:=` (mutable) to declare a variable')
+		return error('(${@FILE_LINE}) ${@FN} failed to resolve identifier "${ident}"')
 	}
 	$if trace_compiler ? || trace_compiler_var ? {
 		eprintln('< (${ptr_str(c)}) ${@FN} "${sym.ident}" @${sym.index} (${sym.scope})')
@@ -493,6 +493,17 @@ pub fn (mut c Compiler) shutdown() {
 // pub fn (c &Compiler) last_error() w.WError {
 // 	return c.errors[c.errors.len - 1]
 // }
+pub fn (mut c Compiler) declare_help_details() w.Details {
+	mut details := w.Details{
+		text: 'Use `::` (const) or `:=` (mutable) to declare a variable'
+	}
+	if !c.facts().has_main_fn {
+		details = w.Details{
+			text: '${details.text}.\nWhen no ${w.c_main_fn_ident} is provided, declaration order of types matter and must be known at compile time'
+		}
+	}
+	return details
+}
 
 pub fn (mut c Compiler) error_stmt(msg string, error_config ErrorConfig) {
 	c.error(msg, error_config)
