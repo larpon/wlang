@@ -128,7 +128,6 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 		)
 	}
 	is_const := tok_assign.kind == .colon_colon
-
 	p.state.variable_ident = ident.lexeme
 	defer { p.state.variable_ident = '' }
 	mut value := p.expr(.lowest)
@@ -419,10 +418,16 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 	// empty bodied struct
 	if p.match(.rcbr) {
 		if p.mode == .types {
-			// obj, _ := p.facts.find_ident(ident, p.facts.key)
-			// if obj == none {
-			scope.insert(ident, types.Type(st)) or { panic(err) }
-			// }
+			obj, _ := p.facts.find_ident(ident, p.facts.key)
+			if obj == none {
+				scope.insert(ident, types.Type(st)) or { panic(err) }
+			} else {
+				if obj is types.Type {
+					ost := obj as types.Struct
+					st.methods = ost.methods
+				}
+				scope.update(ident, types.Type(st)) or { panic(err) } // TODO: upsert ??
+			}
 		}
 		return ast.StructDeclStmt{
 			pos:   start_pos
@@ -441,17 +446,16 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 		st.fields << field.type()
 		if p.match(.rcbr) {
 			if p.mode == .types {
-				// obj, _ := p.facts.find_ident(ident, p.facts.key)
-				// if obj == none {
-				scope.insert(ident, types.Type(st)) or { panic(err) }
-				// }
-				//    else {
-				// 	if obj is types.Type {
-				// 		ost := obj as types.Struct
-				// 		st.methods = ost.methods
-				// 	}
-				// 	scope.update(ident, types.Type(st)) or { panic(err) } // TODO: upsert ??
-				// }
+				obj, _ := p.facts.find_ident(ident, p.facts.key)
+				if obj == none {
+					scope.insert(ident, types.Type(st)) or { panic(err) }
+				} else {
+					if obj is types.Type {
+						ost := obj as types.Struct
+						st.methods = ost.methods
+					}
+					scope.update(ident, types.Type(st)) or { panic(err) } // TODO: upsert ??
+				}
 			}
 			return ast.StructDeclStmt{
 				pos:    start_pos

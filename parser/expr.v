@@ -514,6 +514,55 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	mut scope_body := p.scope()
 	// scope_body_key := p.facts.key.str()
 
+	if p.mode == .types {
+		// TODO: incapsulate this in a "p.register_type" method or something??
+		fn_type := types.FnType{
+			params:      parameters.type()
+			return_type: return_type
+		}
+		if is_method {
+			obj_opt, _ := p.facts.find_ident(receiver_type.lexeme, p.facts.key)
+			mut obj := types.Type{}
+			if obj_opt != none {
+				if obj_opt is types.Type {
+					mut st := obj_opt as types.Struct
+					st.methods << types.Method{
+						ident: ident
+						type:  fn_type
+					}
+					obj = types.Type(st)
+					scope_def.update(receiver_type.lexeme, obj) or { panic(err) }
+				} else {
+					panic('TODO Huh?')
+				}
+			} else {
+				mut st := types.Struct{
+					ident: receiver_type.lexeme
+				}
+				st.methods << types.Method{
+					ident: ident
+					type:  fn_type
+				}
+				obj = types.Type(st)
+				scope_def.insert(receiver_type.lexeme, obj) or { panic(err) }
+				// panic('TODO type is not complete as it should be. Complexity goes through the roof??')
+			}
+			// register the receiver in the function body scope
+			scope_body.insert(receiver_ident.lexeme, obj) or { panic(err) }
+		} else {
+			obj_opt, _ := p.facts.find_ident(ident, p.facts.key)
+			if obj_opt == none {
+				mut k := p.facts.key
+				k.pop()
+				mut fn_s := p.facts.scope(k)
+				fn_s.insert(ident, types.Type(fn_type)) or { panic(err) }
+			}
+		}
+
+		// scope_def.insert(ident, types.Type(st)) or { panic(err) }
+		// p.state.variable_ident = ident.lexeme
+	}
+
 	// NOTE: for now there's always a function body
 	mut wrapped_body := ?ast.Stmt(none)
 	body := p.block_stmt()
@@ -590,37 +639,6 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		params:      parameters
 		body:        wrapped_body
 		return_type: return_type
-	}
-
-	// TODO: incapsulate this in a "p.register_type" method or something??
-	if is_method {
-		obj_opt, _ := p.facts.find_ident(receiver_type.lexeme, p.facts.key)
-		mut obj := types.Type{}
-		if obj_opt != none {
-			if obj_opt is types.Type {
-				mut st := obj_opt as types.Struct
-				st.methods << types.Method{
-					ident: ident
-					type:  fe.type()
-				}
-				obj = types.Type(st)
-				scope_def.update(receiver_type.lexeme, obj) or { panic(err) }
-			} else {
-				panic('TODO')
-			}
-		} else {
-			panic('TODO ??')
-		}
-		// register the receiver in the function body scope
-		scope_body.insert(receiver_ident.lexeme, obj) or { panic(err) }
-	} else {
-		obj_opt, _ := p.facts.find_ident(ident, p.facts.key)
-		if obj_opt == none {
-			mut k := p.facts.key
-			k.pop()
-			mut fn_s := p.facts.scope(k)
-			fn_s.insert(ident, types.Type(fe.type())) or { panic(err) }
-		}
 	}
 
 	return fe
