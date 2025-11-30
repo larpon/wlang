@@ -12,9 +12,6 @@ fn run(file string) ! {
 	r := v.interpret(
 		source: source_code
 		file:   file_path
-		// check_config: valid.CheckConfig{
-		// 	add_main_if_missing: true
-		// }
 	) or { return error('VM interpreter failed: ${err.msg()}') }
 	if v.errors.len > 0 {
 		mut err_txt := ''

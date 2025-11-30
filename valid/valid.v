@@ -6,10 +6,7 @@ import w.facts as _ { Facts, ScopeKey }
 import w.types
 
 @[params]
-pub struct CheckConfig {
-pub:
-	add_main_if_missing bool
-}
+pub struct CheckConfig {}
 
 pub struct DeclStmtSortInfo {
 pub mut:
