@@ -42,7 +42,7 @@ pub fn (mut s Scope) insert(ident string, obj types.Object) ! {
 		} else {
 			''
 		}
-		eprintln('> facts scope inserted ${obj.type_name().all_after_last('.')} "${s.name}" "${ident}" as (${obj.type().w()})${extra} (${ptr_str(s)})')
+		eprintln('> facts scope inserted ${obj.type_name().all_after_last('.')} in "${s.name}" "${ident}" as (${obj.type().w()})${extra} (${ptr_str(s)})')
 	}
 	s.objects[ident] = obj
 }
@@ -56,7 +56,7 @@ pub fn (mut s Scope) update(ident string, obj types.Object) ! {
 			} else {
 				''
 			}
-			eprintln('> facts scope updated "${s.name}" "${ident}" ${obj.type_name().all_after_last('.')}(${obj.type().w()})${extra} (${ptr_str(s)})')
+			eprintln('> facts scope updated ${obj.type_name().all_after_last('.')} in "${s.name}" "${ident}" ${obj.type_name().all_after_last('.')}(${obj.type().w()})${extra} (${ptr_str(s)})')
 		}
 		s.objects[ident] = obj
 		return
