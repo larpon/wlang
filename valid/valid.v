@@ -241,14 +241,6 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 		include_function := fn_decl.calls > 0 || fn_decl.ident == '${w.c_main_fn_scope_id}'
 		if !include_function {
 			call_type := fn_decl.fn_expr.call_type()
-			if node := facts.decl_stmts[fn_decl.ident] {
-				if node.value is ast.FnExpr {
-					node_call_type := node.value.call_type()
-					if call_type == node_call_type {
-						facts.decl_stmts.delete(fn_decl.ident)
-					}
-				}
-			}
 			$if trace_facts ? {
 				eprintln('> facts skipping unused ${call_type} "${fn_decl.ident}"')
 			}

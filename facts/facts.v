@@ -14,7 +14,6 @@ pub mut:
 	has_main_fn     bool
 	scopes          map[string]&Scope
 	struct_decls    map[string]ast.StructDeclStmt
-	decl_stmts      map[string]ast.DeclStmt
 	call_exprs      []ast.CallExpr
 	used_fn_exprs   map[string]ast.FnExpr
 	unused_fn_exprs map[string]ast.FnExpr
