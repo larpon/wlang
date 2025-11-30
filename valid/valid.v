@@ -274,7 +274,7 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 
 	$if trace_facts ? {
 		if fn_decls.len > 0 {
-			eprintln('> function heat:')
+			eprintln('> facts function heat:')
 		}
 		for fn_decl in fn_decls {
 			eprintln('>  * ${fn_decl.ident} weight: ${fn_decl.weight} heat: ${fn_decl.heat} calls: ${fn_decl.calls}')
@@ -294,13 +294,13 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 				}
 			}
 			$if trace_facts ? {
-				eprintln('> skipping unused ${call_type} "${fn_decl.ident}"')
+				eprintln('> facts skipping unused ${call_type} "${fn_decl.ident}"')
 			}
 			facts.unused_fn_exprs[fn_decl.fn_expr.scope_key()] = fn_decl.fn_expr
 		} else {
 			$if trace_facts ? {
 				call_type := fn_decl.fn_expr.call_type()
-				eprintln('> including used ${call_type} "${fn_decl.ident}"')
+				eprintln('> facts including used ${call_type} "${fn_decl.ident}"')
 			}
 			new_program_body << fn_decl.decl_stmt
 			facts.used_fn_exprs[fn_decl.fn_expr.scope_key()] = fn_decl.fn_expr

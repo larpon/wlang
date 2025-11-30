@@ -153,7 +153,7 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 	}
 
 	// dump(stmt)
-	mut facts := c.facts()
+	// mut facts := c.facts()
 	if mut value is ast.FnExpr {
 		// if _ := value.receiver {
 		// 	// dump(value.scope_key())

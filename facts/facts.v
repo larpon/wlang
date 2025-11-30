@@ -70,13 +70,13 @@ pub fn (mut f Facts) find_scope(key Key) ?&Scope {
 }
 
 pub fn (f &Facts) find_ident(ident string, key Key) (?types.Object, &Scope) {
-	// eprintln('> scope ${key} locating ${ident}...')
+	// eprintln('> facts scope ${key} locating ${ident}...')
 	mut k := key
 	mut scope := f.scopes[k.str()] or {
 		// eprintln('no scope ${k}')
 		if k.len() > 0 {
 			k.pop()
-			// eprintln('> scope trying further up in ${k}')
+			// eprintln('> facts scope trying further up in ${k}')
 			return f.find_ident(ident, k)
 		}
 		return none, unsafe { nil }

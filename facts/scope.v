@@ -17,7 +17,7 @@ pub fn Scope.new(name string) &Scope {
 			name: name
 		}
 		$if trace_facts ? {
-			eprintln('> scope new "${name}" (${ptr_str(s)})')
+			eprintln('> facts scope new "${name}" (${ptr_str(s)})')
 		}
 		return s
 	}
@@ -42,7 +42,7 @@ pub fn (mut s Scope) insert(ident string, obj types.Object) ! {
 		} else {
 			''
 		}
-		eprintln('> scope registered "${s.name}" "${ident}" as ${obj.type_name().all_after_last('.')}(${obj.type().w()})${extra} (${ptr_str(s)})')
+		eprintln('> facts scope inserted ${obj.type_name().all_after_last('.')} "${s.name}" "${ident}" as (${obj.type().w()})${extra} (${ptr_str(s)})')
 	}
 	s.objects[ident] = obj
 }
@@ -56,7 +56,7 @@ pub fn (mut s Scope) update(ident string, obj types.Object) ! {
 			} else {
 				''
 			}
-			eprintln('> scope updated "${s.name}" "${ident}" ${obj.type_name().all_after_last('.')}(${obj.type().w()})${extra} (${ptr_str(s)})')
+			eprintln('> facts scope updated "${s.name}" "${ident}" ${obj.type_name().all_after_last('.')}(${obj.type().w()})${extra} (${ptr_str(s)})')
 		}
 		s.objects[ident] = obj
 		return
@@ -65,7 +65,7 @@ pub fn (mut s Scope) update(ident string, obj types.Object) ! {
 }
 
 pub fn (s &Scope) eprint() {
-	eprintln('> Scope ${ptr_str(s)}')
+	eprintln('> facts scope ${ptr_str(s)}')
 	for ident, obj in s.objects {
 		eprintln(' * ${ident}: ${obj.type()}')
 	}
