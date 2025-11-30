@@ -3,6 +3,7 @@ module vm
 import w
 import w.ast
 import w.facts { Facts }
+import valid
 
 $if time_compile_ast ? || time_all ? {
 	import time
@@ -42,9 +43,18 @@ pub const max_u16 = u16(65535)
 
 pub const c_return_op_codes = [OpCode.return, .return_value]
 
+@[params]
+pub struct CompilerConfig {
+pub:
+	file         string // TODO: make a better way to pass around a file and/or sources, this is always a problem in every application of this kind... solve it
+	source       string
+	facts        &Facts = unsafe { nil }
+	check_config valid.CheckConfig
+}
+
 pub struct Compiler {
 pub:
-	config Config
+	config CompilerConfig
 mut:
 	enclosing &Compiler = unsafe { nil }
 	fun       Fn
@@ -458,15 +468,15 @@ pub fn (mut c Compiler) emit_loop(loop_start int) int {
 	return ci // code index where '.loop' was inserted
 }
 
-pub fn new_compiler(config Config) &Compiler {
-	c := &Compiler{
-		config: config
-	}
-	eprintln('New (heap) compiler ${ptr_str(c)}')
-	return c
-}
+// pub fn new_compiler(config Config) &Compiler {
+// 	c := &Compiler{
+// 		config: config
+// 	}
+// 	eprintln('New (heap) compiler ${ptr_str(c)}')
+// 	return c
+// }
 
-pub fn make_compiler(config Config) Compiler {
+pub fn make_compiler(config CompilerConfig) Compiler {
 	c := Compiler{
 		config: config
 	}

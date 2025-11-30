@@ -92,7 +92,7 @@ pub fn expect_scope_string(tests map[string]string) ! {
 
 fn compile_code_to_vm_closure(code string, name string) !vm.Closure {
 	mut v := vm.make()
-	c := vm.Config{
+	c := vm.CompilerConfig{
 		source: code
 	}
 	mut closure := v.compile(c)!
@@ -114,11 +114,12 @@ pub:
 	fn_name ?string
 }
 
-fn compile_code(code string, opts CompileCodeOptions) !(vm.VM, vm.Closure, vm.Config) {
-	mut v := vm.make()
-	c := vm.Config{
-		source:                     code
+fn compile_code(code string, opts CompileCodeOptions) !(vm.VM, vm.Closure, vm.CompilerConfig) {
+	mut v := vm.make(
 		leave_stack_on_last_return: true
+	)
+	c := vm.CompilerConfig{
+		source: code
 	}
 	mut closure := v.compile(c)!
 	if fn_name := opts.fn_name {
@@ -135,7 +136,7 @@ fn compile_code(code string, opts CompileCodeOptions) !(vm.VM, vm.Closure, vm.Co
 	return v, closure, c
 }
 
-fn call_and_run(mut v vm.VM, closure vm.Closure, c vm.Config) !vm.Result {
+fn call_and_run(mut v vm.VM, closure vm.Closure, c vm.CompilerConfig) !vm.Result {
 	v.stack_push(closure)
 	v.call(closure, closure.fun.arity)!
 	res := v.run(closure, c)
