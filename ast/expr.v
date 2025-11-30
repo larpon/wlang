@@ -374,7 +374,7 @@ pub mut:
 	scope string
 }
 
-pub fn (ie &IdentExpr) scope_key() string {
+pub fn (ie &IdentExpr) scope_id() string {
 	return '${ie.scope}.${ie.value}'
 }
 
@@ -428,7 +428,7 @@ pub fn (fe FnExpr) scope_type_key() string {
 	return '${fe.scope}.${fe.ident}'
 }
 
-pub fn (fe FnExpr) scope_key() string {
+pub fn (fe FnExpr) scope_id() string {
 	if _ := fe.receiver {
 		return '${fe.scope_type_key()}.${fe.ident}'
 	}

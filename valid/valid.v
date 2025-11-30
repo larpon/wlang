@@ -53,7 +53,7 @@ pub fn check_and_prepare(mut p ast.Program, mut facts Facts, config CheckConfig)
 		if stmt is ast.DeclStmt {
 			fn_expr := stmt.value
 			if fn_expr is ast.FnExpr {
-				if fn_expr.scope_key() == w.c_main_fn_scope_key {
+				if fn_expr.scope_id() == w.c_main_fn_scope_id {
 					// NOTE: this check is just leeching on the loop as an optimization
 					check_main(mut p, fn_expr, mut facts)
 				}
@@ -93,7 +93,7 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 			if stmt is ast.DeclStmt {
 				fn_expr := stmt.value
 				if fn_expr is ast.FnExpr {
-					facts.used_fn_exprs[fn_expr.scope_key()] = fn_expr
+					facts.used_fn_exprs[fn_expr.scope_id()] = fn_expr
 					if fn_expr.receiver == none {
 						new_program_body << stmt
 					}
@@ -123,7 +123,7 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 			if mut node is ast.CallExpr {
 				call_expr := node
 				callee := call_expr.callee
-				key := Key.from_string(call_expr.caller)
+				key := Key.from_id(call_expr.caller)
 				match callee {
 					ast.IdentExpr {
 						ident := callee.value
@@ -161,7 +161,7 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 				}
 			} else if mut node is ast.IdentExpr {
 				ident := node.value
-				key := Key.from_string(node.scope_key())
+				key := Key.from_id(node.scope_id())
 				obj_opt, _ := facts.find_ident(ident, key)
 				if obj_opt != none {
 					if obj_opt is types.Type {
@@ -189,7 +189,7 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 		if stmt is ast.DeclStmt {
 			fn_expr := stmt.value
 			if fn_expr is ast.FnExpr {
-				ssk := fn_expr.scope_key()
+				ssk := fn_expr.scope_id()
 				for _, calls in used_calls {
 					if recursive := calls[ssk] {
 						if recursive {
@@ -201,7 +201,7 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 				fn_decls << DeclStmtSortInfo{
 					decl_stmt: stmt
 					fn_expr:   fn_expr
-					ident:     fn_expr.scope_key()
+					ident:     fn_expr.scope_id()
 					calls:     call_s[ssk] // used_calls.len
 				}
 			} else {
@@ -223,7 +223,7 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 			fn_decl.heat = heat
 		}
 		fn_decl.weight = fn_decl.heat - fn_decl.calls
-		if fn_decl.ident == w.c_main_fn_scope_key {
+		if fn_decl.ident == w.c_main_fn_scope_id {
 			fn_decl.weight = -2 * fn_decls.len
 		}
 	}
@@ -240,7 +240,7 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 	}
 
 	for fn_decl in fn_decls {
-		include_function := fn_decl.calls > 0 || fn_decl.ident == '${w.c_main_fn_scope_key}'
+		include_function := fn_decl.calls > 0 || fn_decl.ident == '${w.c_main_fn_scope_id}'
 		if !include_function {
 			call_type := fn_decl.fn_expr.call_type()
 			if node := facts.decl_stmts[fn_decl.ident] {
@@ -254,14 +254,14 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 			$if trace_facts ? {
 				eprintln('> facts skipping unused ${call_type} "${fn_decl.ident}"')
 			}
-			facts.unused_fn_exprs[fn_decl.fn_expr.scope_key()] = fn_decl.fn_expr
+			facts.unused_fn_exprs[fn_decl.fn_expr.scope_id()] = fn_decl.fn_expr
 		} else {
 			$if trace_facts ? {
 				call_type := fn_decl.fn_expr.call_type()
 				eprintln('> facts including used ${call_type} "${fn_decl.ident}"')
 			}
 			new_program_body << fn_decl.decl_stmt
-			facts.used_fn_exprs[fn_decl.fn_expr.scope_key()] = fn_decl.fn_expr
+			facts.used_fn_exprs[fn_decl.fn_expr.scope_id()] = fn_decl.fn_expr
 		}
 	}
 

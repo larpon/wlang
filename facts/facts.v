@@ -28,7 +28,7 @@ pub mut:
 	s []string // TODO: fixed size for speed at some point??
 }
 
-pub fn Key.from_string(string_with_dots string) Key {
+pub fn Key.from_id(string_with_dots string) Key {
 	return Key{
 		s: string_with_dots.split('.')
 	}
@@ -110,8 +110,8 @@ pub fn (mut f Facts) vm_struct_method_index_get(key string) int {
 
 pub fn (f &Facts) get_struct_methods(ident string) []ast.FnExpr {
 	mut methods := []ast.FnExpr{}
-	for scope_key, fn_expr in f.used_fn_exprs {
-		if scope_key.contains(ident) {
+	for scope_id, fn_expr in f.used_fn_exprs {
+		if scope_id.contains(ident) {
 			methods << fn_expr
 		}
 	}
@@ -160,7 +160,7 @@ pub fn (f &Facts) get_struct_methods(ident string) []ast.FnExpr {
 // 			if node is ast.StructDeclStmt {
 // 				if obj := scope.find(node.ident) {
 // 					if obj is types.Type {
-// 						// dump(node.scope_key())
+// 						// dump(node.scope_id())
 // 						// dump(node)
 // 						// dump(obj)
 // 						// mut st := obj as types.Struct
@@ -174,7 +174,7 @@ pub fn (f &Facts) get_struct_methods(ident string) []ast.FnExpr {
 // 						// scope.objects[node.ident] = types.Type(st)
 // 					}
 // 				} else {
-// 					dump(node.scope_key())
+// 					dump(node.scope_id())
 // 					st := types.Type(node.type())
 // 					scope.insert(node.ident, st) or { panic(err) }
 // 				}

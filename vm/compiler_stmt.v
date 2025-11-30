@@ -156,8 +156,8 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 	// mut facts := c.facts()
 	if mut value is ast.FnExpr {
 		// if _ := value.receiver {
-		// 	// dump(value.scope_key())
-		// 	facts.vm_struct_method_index_set(value.scope_key(), symbol.index)
+		// 	// dump(value.scope_id())
+		// 	facts.vm_struct_method_index_set(value.scope_id(), symbol.index)
 		// }
 	} else if mut value is ast.StructInitExpr {
 		// NOTE: this solution is a bit *meh* but fairly simple and works.
@@ -169,7 +169,7 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 		// the VM somehow. Let's see what happens when receivers are implemented...
 		stype := (value.type as types.Struct)
 		ident := stype.ident
-		// key := Key.from_string('${stmt.scope}.${ident}')
+		// key := Key.from_id('${stmt.scope}.${ident}')
 		// obj_opt, scope := facts.find_ident(ident, key)
 		// if obj_opt != none {
 		// 	// skey :=  '${scope.name}.${ident}'

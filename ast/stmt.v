@@ -191,7 +191,7 @@ pub mut:
 	fields []StructField
 }
 
-pub fn (sds &StructDeclStmt) scope_key() string {
+pub fn (sds &StructDeclStmt) scope_id() string {
 	return '${sds.scope}.${sds.ident}'
 }
 
