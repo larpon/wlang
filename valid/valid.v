@@ -75,7 +75,7 @@ fn rewrite(mut p ast.Program, mut facts Facts, config CheckConfig) {
 	enrich_struct_init_exprs(mut p, mut facts, config)
 }
 
-struct CtxMarkCallUsage {
+struct CtxCallUsage {
 pub mut:
 	facts      &Facts = unsafe { nil }
 	used_calls map[string]map[string]bool
@@ -116,7 +116,7 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 	mut fn_call_heat := map[string]int{}
 
 	fn_v := fn (mut p ast.Program, mut node ast.Node, user_ptr voidptr) ast.FnVisitControl {
-		mut ctx := unsafe { &CtxMarkCallUsage(user_ptr) }
+		mut ctx := unsafe { &CtxCallUsage(user_ptr) }
 		// mut facts := unsafe { &Facts(user_ptr) }
 		mut facts := ctx.facts
 		if mut node is ast.Expr {
@@ -156,68 +156,26 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 						}
 					}
 					else {
-						// panic('(${@FILE_LINE}) unsupported CallExpr callee: ${callee.type_name()}')
-					}
-				}
-				for arg in node.args {
-					match arg {
-						ast.IdentExpr {
-							ident := arg.value
-							obj_opt, scope := facts.find_ident(ident, key)
-							if obj_opt != none {
-								isk := '${scope.name}.${ident}'
-								ctx.used_calls[call_expr.caller][isk] = call_expr.caller == isk
-								ctx.call_s[isk]++
-							}
-						}
-						ast.MemberExpr {
-							// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
-							if arg.left is ast.IdentExpr {
-								ident_left := (arg.left as ast.IdentExpr).value
-								obj_opt, _ := facts.find_ident(ident_left, key)
-								if obj_opt != none {
-									type := obj_opt.type()
-									if type is types.Struct {
-										st_type_obj_opt, st_type_obj_scope := facts.find_ident(type.ident,
-											key)
-										if st_type_obj_opt != none {
-											sssk := '${st_type_obj_scope.name}.${type.ident}.${arg.ident}'
-											ctx.used_calls[call_expr.caller][sssk] = call_expr.caller == sssk
-											ctx.call_s[sssk]++
-										}
-									}
-								}
-							} else {
-								panic('(${@FILE_LINE}) unexpected type "${arg.left.type_name()}" of left hand side of `MemberExpr` of member ${arg.ident}')
-							}
-						}
-						else {
-							// panic('(${@FILE_LINE}) unsupported CallExpr arg: ${arg.type_name()}')
-						}
+						panic('(${@FILE_LINE}) unsupported CallExpr callee: ${callee.type_name()}')
 					}
 				}
 			} else if mut node is ast.IdentExpr {
-				// dump(node)
 				ident := node.value
 				key := Key.from_string(node.scope_key())
 				obj_opt, _ := facts.find_ident(ident, key)
 				if obj_opt != none {
-					// dump(obj_opt)
 					if obj_opt is types.Type {
 						if obj_opt is types.FnType {
 							ctx.used_calls[node.scope][key.str()] = false
 							ctx.call_s[key.str()]++
 						}
 					}
-					// isk := '${scope.name}.${ident}'
-					// ctx.used_calls[call_expr.caller][isk] = call_expr.caller == isk
-					// ctx.call_s[isk]++
 				}
 			}
 		}
 		return ast.FnVisitControl{}
 	}
-	ctx := &CtxMarkCallUsage{
+	ctx := &CtxCallUsage{
 		facts: facts
 	}
 	p.visit_node(mut p, fn_v, ctx)
