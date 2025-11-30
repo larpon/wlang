@@ -18,7 +18,7 @@ pub mut:
 	call_exprs      []ast.CallExpr
 	used_fn_exprs   map[string]ast.FnExpr
 	unused_fn_exprs map[string]ast.FnExpr
-	// used by the VM ...
+	// TODO: used by VM compiler instances... should they live here?
 	vm_struct_method_index map[string]int
 }
 
