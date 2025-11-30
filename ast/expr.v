@@ -436,15 +436,8 @@ pub fn (fe FnExpr) scope_id() string {
 }
 
 pub fn (fe FnExpr) type() types.FnType {
-	mut params := []types.Parameter{}
-	for param in fe.params {
-		params << types.Parameter{
-			ident: param.ident
-			type:  param.type
-		}
-	}
 	return types.FnType{
-		params:      params
+		params:      fe.params.type()
 		return_type: fe.return_type
 	}
 }
@@ -488,9 +481,20 @@ pub mut:
 	// is_mut bool
 }
 
-pub fn (s &FnExpr) is_anon() bool {
-	return s.ident == ''
+pub fn (fps []FnParameter) type() []types.Parameter {
+	mut params := []types.Parameter{}
+	for param in fps {
+		params << types.Parameter{
+			ident: param.ident
+			type:  param.type
+		}
+	}
+	return params
 }
+
+// pub fn (s &FnExpr) is_anon() bool {
+// 	return s.ident == ''
+// }
 
 // <callee>(<args>)
 pub struct CallExpr {
