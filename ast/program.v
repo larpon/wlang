@@ -28,14 +28,6 @@ pub fn (p &Program) scope_string() string {
 	return body
 }
 
-pub fn (p Program) used_call_expr() []CallExpr {
-	mut call_exprs := []CallExpr{}
-	for stmt in p.body {
-		call_exprs << stmt.used_call_expr()
-	}
-	return call_exprs
-}
-
 pub fn (mut p Program) visit_node(mut node Node, fun FnVisitNode, ctx voidptr) {
 	if fun(mut p, mut node, ctx).stop {
 		return
