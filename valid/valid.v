@@ -54,6 +54,7 @@ pub fn check_and_prepare(mut p ast.Program, mut facts Facts, config CheckConfig)
 					// NOTE: this check is just leeching on the loop as an optimization
 					check_main(mut p, fn_expr, mut facts)
 				}
+				facts.used_fn_exprs[fn_expr.scope_id()] = fn_expr
 			}
 		}
 	}
@@ -90,7 +91,6 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 			if stmt is ast.DeclStmt {
 				fn_expr := stmt.value
 				if fn_expr is ast.FnExpr {
-					facts.used_fn_exprs[fn_expr.scope_id()] = fn_expr
 					if fn_expr.receiver == none {
 						new_program_body << stmt
 					}
@@ -236,6 +236,7 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 		}
 	}
 
+	facts.used_fn_exprs.clear()
 	for fn_decl in fn_decls {
 		include_function := fn_decl.calls > 0 || fn_decl.ident == '${w.c_main_fn_scope_id}'
 		if !include_function {
