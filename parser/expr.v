@@ -322,9 +322,9 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 		args:   arguments
 		caller: p.facts.key.str()
 	}
-	if p.mode != .types {
-		p.facts.call_exprs << ce
-	}
+	// if p.mode != .types {
+	// 	p.facts.call_exprs << ce
+	// }
 	return ce
 }
 
