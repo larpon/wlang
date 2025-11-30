@@ -286,7 +286,7 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 	// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
 	if callee is ast.MemberExpr {
 		if callee.left is ast.IdentExpr {
-			key := p.facts.key // Key.from_id(expr.caller)
+			key := p.facts.key // ScopeKey.from_id(expr.caller)
 			ident_left := (callee.left as ast.IdentExpr).value
 			obj_opt, _ := p.facts.find_ident(ident_left, key)
 			if obj_opt != none {

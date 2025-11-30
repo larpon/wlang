@@ -3,15 +3,14 @@ module facts
 import w.ast
 import w.types
 
-pub const c_default_key = Key{
+pub const c_default_key = ScopeKey{
 	s: ['global', 'main']
 }
 
-// TODO: move to own `facts` module (Facts + Key)
 @[noinit]
 pub struct Facts {
 pub mut:
-	key             Key = c_default_key
+	key             ScopeKey = c_default_key
 	has_main_fn     bool
 	scopes          map[string]&Scope
 	struct_decls    map[string]ast.StructDeclStmt
@@ -23,31 +22,31 @@ pub mut:
 	vm_struct_method_index map[string]int
 }
 
-pub struct Key { // TODO: rename to ScopeKey / FactKey ??
+pub struct ScopeKey {
 pub mut:
 	s []string // TODO: fixed size for speed at some point??
 }
 
-pub fn Key.from_id(string_with_dots string) Key {
-	return Key{
+pub fn ScopeKey.from_id(string_with_dots string) ScopeKey {
+	return ScopeKey{
 		s: string_with_dots.split('.')
 	}
 }
 
-pub fn (mut k Key) len() int {
+pub fn (mut k ScopeKey) len() int {
 	return k.s.len
 }
 
-pub fn (mut k Key) pop() string {
+pub fn (mut k ScopeKey) pop() string {
 	assert k.s.len > 0
 	return k.s.pop()
 }
 
-pub fn (mut k Key) add(s string) {
+pub fn (mut k ScopeKey) add(s string) {
 	k.s << s
 }
 
-pub fn (k Key) str() string {
+pub fn (k ScopeKey) str() string {
 	return k.s.join('.')
 }
 
@@ -55,7 +54,7 @@ pub fn Facts.new() &Facts {
 	return &Facts{}
 }
 
-pub fn (mut f Facts) scope(key Key) &Scope {
+pub fn (mut f Facts) scope(key ScopeKey) &Scope {
 	k := key.str()
 	return f.scopes[k] or {
 		s := Scope.new(k)
@@ -64,12 +63,12 @@ pub fn (mut f Facts) scope(key Key) &Scope {
 	}
 }
 
-pub fn (mut f Facts) find_scope(key Key) ?&Scope {
+pub fn (mut f Facts) find_scope(key ScopeKey) ?&Scope {
 	k := key.str()
 	return f.scopes[k] or { none }
 }
 
-pub fn (f &Facts) find_ident(ident string, key Key) (?types.Object, &Scope) {
+pub fn (f &Facts) find_ident(ident string, key ScopeKey) (?types.Object, &Scope) {
 	// eprintln('> facts scope ${key} locating ${ident}...')
 	mut k := key
 	mut scope := f.scopes[k.str()] or {

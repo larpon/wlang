@@ -2,7 +2,7 @@ module valid
 
 import w
 import w.ast
-import w.facts as _ { Facts, Key }
+import w.facts as _ { Facts, ScopeKey }
 import w.types
 
 @[params]
@@ -123,7 +123,7 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 			if mut node is ast.CallExpr {
 				call_expr := node
 				callee := call_expr.callee
-				key := Key.from_id(call_expr.caller)
+				key := ScopeKey.from_id(call_expr.caller)
 				match callee {
 					ast.IdentExpr {
 						ident := callee.value
@@ -161,7 +161,7 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 				}
 			} else if mut node is ast.IdentExpr {
 				ident := node.value
-				key := Key.from_id(node.scope_id())
+				key := ScopeKey.from_id(node.scope_id())
 				obj_opt, _ := facts.find_ident(ident, key)
 				if obj_opt != none {
 					if obj_opt is types.Type {

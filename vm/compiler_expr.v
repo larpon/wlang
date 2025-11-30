@@ -2,7 +2,7 @@ module vm
 
 import w
 import w.ast
-import w.facts { Key }
+import w.facts { ScopeKey }
 import w.token { Token }
 import w.types
 
@@ -168,7 +168,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
 			if expr.left is ast.IdentExpr {
 				ident_left := (expr.left as ast.IdentExpr).value
-				key := Key.from_id(expr.scope)
+				key := ScopeKey.from_id(expr.scope)
 				obj_opt, _ := c.facts().find_ident(ident_left, key)
 				if obj_opt != none {
 					obj_type := obj_opt.type()

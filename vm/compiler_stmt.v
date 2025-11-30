@@ -169,7 +169,7 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 		// the VM somehow. Let's see what happens when receivers are implemented...
 		stype := (value.type as types.Struct)
 		ident := stype.ident
-		// key := Key.from_id('${stmt.scope}.${ident}')
+		// key := ScopeKey.from_id('${stmt.scope}.${ident}')
 		// obj_opt, scope := facts.find_ident(ident, key)
 		// if obj_opt != none {
 		// 	// skey :=  '${scope.name}.${ident}'
