@@ -15,7 +15,7 @@ pub type Expr = ErrorExpr
 	| FloatLitExpr // 1.1
 	| IntegerLitExpr // 1
 	| StringExpr // "hello" 'world'
-	| StructInitExpr // Ident{ <...>}
+	| StructInitExpr // <Ident>{<...>}
 	| ArrayInitExpr // [?<<expr>,>]?<type>{<init expr>}
 	| MapInitExpr // #[<key expr>]<value expr>{<init expr>} or #{<<key expr>: <value expr>>,}
 	| IdentExpr // my_var
@@ -30,7 +30,7 @@ pub type Expr = ErrorExpr
 
 // | Comment
 
-// TODO: move to a checker step...
+// TODO: move to a checker step... only used one place
 pub fn (e Expr) contains_ident(ident string) bool {
 	return match e {
 		IdentExpr {
@@ -125,7 +125,7 @@ pub fn (e Expr) contains_ident(ident string) bool {
 	}
 }
 
-// TODO: move to a checker step...
+// TODO: move to a checker step... only used one place
 pub fn (e Expr) lookup_ident(ident string) ?Expr {
 	match e {
 		IdentExpr {
