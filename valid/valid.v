@@ -81,30 +81,7 @@ pub mut:
 }
 
 fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
-	// TODO: ... OMG language dev becomes *hard* when doing magic to ease the use for the end user.
-	// change the VM to add struct members that are already compiled (instead of compiling anew in compiler_stmt "if mut value is ast.StructInitExpr")
-	// So we need a way to look up the global id of the compiled function instead of facts.get_struct_methods...
-	// If we achieve that, this function should not be necessary
 	if !facts.has_main_fn {
-		mut new_program_body := []ast.Stmt{cap: p.body.len}
-		for stmt in p.body {
-			if stmt is ast.DeclStmt {
-				fn_expr := stmt.value
-				if fn_expr is ast.FnExpr {
-					if fn_expr.receiver == none {
-						new_program_body << stmt
-					}
-				} else {
-					new_program_body << stmt
-				}
-			} else {
-				new_program_body << stmt
-			}
-		}
-		p.body.clear()
-		for stmt in new_program_body {
-			p.body << stmt
-		}
 		return
 	}
 
@@ -179,6 +156,9 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 
 	used_calls := ctx.used_calls.clone()
 	call_s := ctx.call_s.clone()
+
+	// TODO: collect call graph (CallExpr) in parser? Now that we added a way to look up what function we are called by...
+	// dump(used_calls)
 
 	mut new_program_body := []ast.Stmt{cap: p.body.len}
 	for stmt in p.body {

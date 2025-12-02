@@ -105,16 +105,6 @@ pub fn (mut f Facts) vm_struct_method_index_get(key string) int {
 	}
 }
 
-pub fn (f &Facts) get_struct_methods(ident string) []ast.FnExpr {
-	mut methods := []ast.FnExpr{}
-	for scope_id, fn_expr in f.used_fn_exprs {
-		if scope_id.contains(ident) {
-			methods << fn_expr
-		}
-	}
-	return methods
-}
-
 // fn (mut f Facts) gather_types(node ast.Node) {
 // 	// TODO: currently unused
 // 	mut scope := f.scope(f.key)

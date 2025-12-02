@@ -632,26 +632,17 @@ pub fn (mut v VM) run(closure Closure, config CompilerConfig) Result {
 						v.runtime_error('(${@FILE_LINE}) ${instruction} failed getting member value from struct failed: ${err.msg()}')
 						return .runtime_error
 					}
-					v.stack_push(value)
-					// match type {
-					// 	.field {
-					// 		value := left.get_member(member, type) or {
-					// 			v.runtime_error('(${@FILE_LINE}) ${instruction} failed getting member value from struct failed: ${err.msg()}')
-					// 			return .runtime_error
-					// 		}
-					// 		v.stack_push(value)
-					// 	}
-					// 	.method {
-					// 		index_value := left.get_member(member, type) or {
-					// 			v.runtime_error('(${@FILE_LINE}) ${instruction} failed getting member value from struct failed: ${err.msg()}')
-					// 			return .runtime_error
-					// 		}
-					// 		value := v.globals[(index_value as int)]
-					// 		v.stack_push(value)
-					// 	}
-					// }
+					match type {
+						.field {
+							v.stack_push(value)
+						}
+						.method {
+							val := v.globals[(value as int)] as Closure
+							v.stack_push(val)
+						}
+					}
 				} else {
-					v.runtime_error('(${@FILE_LINE}) ${instruction} failed: operator not supported for type `${left.kind()}`')
+					v.runtime_error('(${@FILE_LINE}) ${instruction} failed: operator not supported for type `${left.kind()}` (${left.type_name()})')
 					return .runtime_error
 				}
 			}
@@ -664,7 +655,7 @@ pub fn (mut v VM) run(closure Closure, config CompilerConfig) Result {
 					// eprintln('${left.ident}.${member} (${type}) = ${value.literal()}')
 					left.set_member(member, type, value)
 				} else {
-					v.runtime_error('(${@FILE_LINE}) ${instruction} failed: operator not supported for type `${left.kind()}`')
+					v.runtime_error('(${@FILE_LINE}) ${instruction} failed: operator not supported for type `${left.kind()}` (${left.type_name()})')
 					return .runtime_error
 				}
 			}
