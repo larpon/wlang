@@ -100,7 +100,7 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 				match callee {
 					ast.IdentExpr {
 						ident := callee.value
-						obj_opt, scope := facts.find_ident(ident, key)
+						obj_opt, scope := facts.find_type(ident, key)
 						if obj_opt != none {
 							isk := '${scope.name}.${ident}'
 							ctx.used_calls[call_expr.caller][isk] = call_expr.caller == isk
@@ -111,11 +111,11 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 						// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
 						if callee.left is ast.IdentExpr {
 							ident_left := (callee.left as ast.IdentExpr).value
-							obj_opt, _ := facts.find_ident(ident_left, key)
+							obj_opt, _ := facts.find_type(ident_left, key)
 							if obj_opt != none {
 								type := obj_opt.type()
 								if type is types.Struct {
-									st_type_obj_opt, st_type_obj_scope := facts.find_ident(type.ident,
+									st_type_obj_opt, st_type_obj_scope := facts.find_type(type.ident,
 										key)
 									if st_type_obj_opt != none {
 										sssk := '${st_type_obj_scope.name}.${type.ident}.${callee.ident}'
@@ -135,7 +135,7 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 			} else if mut node is ast.IdentExpr {
 				ident := node.value
 				key := ScopeKey.from_id(node.scope_id())
-				obj_opt, _ := facts.find_ident(ident, key)
+				obj_opt, _ := facts.find_type(ident, key)
 				if obj_opt != none {
 					if obj_opt is types.Type {
 						if obj_opt is types.FnType {

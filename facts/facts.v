@@ -69,7 +69,7 @@ pub fn (mut f Facts) find_scope(key ScopeKey) ?&Scope {
 	return f.scopes[k] or { none }
 }
 
-pub fn (f &Facts) find_ident(ident string, key ScopeKey) (?types.Object, &Scope) {
+pub fn (f &Facts) find_type(ident string, key ScopeKey) (?types.Object, &Scope) {
 	// eprintln('> facts scope ${key} locating ${ident}...')
 	mut k := key
 	mut scope := f.scopes[k.str()] or {
@@ -77,7 +77,7 @@ pub fn (f &Facts) find_ident(ident string, key ScopeKey) (?types.Object, &Scope)
 		if k.len() > 0 {
 			k.pop()
 			// eprintln('> facts scope trying further up in ${k}')
-			return f.find_ident(ident, k)
+			return f.find_type(ident, k)
 		}
 		return none, unsafe { nil }
 	}
@@ -87,7 +87,7 @@ pub fn (f &Facts) find_ident(ident string, key ScopeKey) (?types.Object, &Scope)
 		if k.len() > 0 {
 			k.pop()
 			// eprintln('trying further up in ${k}')
-			return f.find_ident(ident, k)
+			return f.find_type(ident, k)
 		}
 	}
 	// eprintln('found ${ident} from scope ${key}!')
@@ -126,7 +126,7 @@ pub fn (mut f Facts) mark(node ast.Node, mark Mark) {
 								mut skey := ScopeKey.from_id(scope_id)
 								skey.pop() // method ident
 								struct_ident := skey.pop()
-								obj_opt, mut scope := f.find_ident(struct_ident, skey)
+								obj_opt, mut scope := f.find_type(struct_ident, skey)
 								if obj_opt != none {
 									obj_type := obj_opt as types.Type
 									mut typ := obj_type as types.Struct
@@ -232,7 +232,7 @@ pub fn (mut f Facts) mark(node ast.Node, mark Mark) {
 // 			// else if node.value is ast.StructInitExpr {
 // 			// 		// dump(node.value)
 // 			// 		struct_type_ident := (node.value.type as UserType).ident
-// 			// 		typ, _ := f.find_ident(, f.key)
+// 			// 		typ, _ := f.find_type(, f.key)
 // 			// 		// TODO: convert node.value.type to the type `Struct`
 // 			// 		if typ != none {
 // 			// 			var := types.Var{
