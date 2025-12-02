@@ -206,7 +206,7 @@ pub fn (e Expr) scope_string() string {
 				exprs += '${kv_pair.key.scope_string()}: ${kv_pair.value.scope_string()}, '
 			}
 			exprs = exprs.trim_right(', ')
-			'${e.type}{${exprs}}'
+			'${e.type_ident}{${exprs}}'
 		}
 		ArrayInitExpr {
 			mut exprs := ''
@@ -299,12 +299,12 @@ pub mut:
 	value string
 }
 
-// Ident{...}
+// <type_ident>{...}
 pub struct StructInitExpr {
 pub mut:
-	pos    w.Pos
-	type   types.Type
-	fields []KeyValueExpr
+	pos        w.Pos
+	type_ident string
+	fields     []KeyValueExpr
 }
 
 pub fn (sie &StructInitExpr) has_field(ident string) bool {

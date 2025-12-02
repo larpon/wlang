@@ -120,6 +120,19 @@ pub mut:
 	methods []Method
 }
 
+pub fn (mut s Struct) remove_method(ident string) {
+	for i in 0 .. s.methods.len {
+		method := s.methods[i]
+		if method.ident == ident {
+			$if trace_facts ? {
+				eprintln('> facts(types) removing method "${ident}" from Type() ${s.ident}')
+			}
+			s.methods.delete(i)
+			return
+		}
+	}
+}
+
 pub fn (s Struct) member_type(ident string) w.MemberType {
 	for field in s.fields {
 		if field.ident == ident {

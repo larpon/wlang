@@ -147,7 +147,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 		}
 		ast.StructInitExpr {
 			assert expr.fields.len <= 255, 'TODO: struct fields length'
-			ident := (expr.type as types.Struct).ident
+			ident := expr.type_ident
 			// TODO: this should ideally be statically checked in a checker step
 			_ := c.resolve_var(ident) or {
 				c.error('(${@FILE_LINE}) resolving of struct "${ident}" failed: ${err.msg()}',

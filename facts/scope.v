@@ -17,7 +17,7 @@ pub fn Scope.new(name string) &Scope {
 			name: name
 		}
 		$if trace_facts ? {
-			eprintln('> facts scope new "${name}" (${ptr_str(s)})')
+			eprintln('> facts(scope:new) "${name}" (${ptr_str(s)})')
 		}
 		return s
 	}
@@ -37,12 +37,18 @@ pub fn (mut s Scope) insert(ident string, obj types.Object) ! {
 		return error('"${ident}" ${o.type_name().all_after_last('.')} (${o.type().w()}) already registered in scope "${s.name}" (${ptr_str(s)})')
 	}
 	$if trace_facts ? {
-		extra := if obj is types.Type {
-			': ${obj.ident()}'
-		} else {
-			''
+		extra := match obj {
+			types.Type {
+				': ${obj.ident()}'
+			}
+			types.Var {
+				': ${obj.type.ident()}'
+			}
+			else {
+				''
+			}
 		}
-		eprintln('> facts scope inserted ${obj.type_name().all_after_last('.')} in "${s.name}" "${ident}" as (${obj.type().w()})${extra} (${ptr_str(s)})')
+		eprintln('> facts(scope:insert) ${obj.type_name().all_after_last('.')} in "${s.name}" "${ident}" as (${obj.type().w()})${extra} (${ptr_str(s)})')
 	}
 	s.objects[ident] = obj
 }
@@ -56,7 +62,7 @@ pub fn (mut s Scope) update(ident string, obj types.Object) ! {
 			} else {
 				''
 			}
-			eprintln('> facts scope updated ${obj.type_name().all_after_last('.')} in "${s.name}" "${ident}" ${obj.type_name().all_after_last('.')}(${obj.type().w()})${extra} (${ptr_str(s)})')
+			eprintln('> facts(scope:update) ${obj.type_name().all_after_last('.')} in "${s.name}" "${ident}" ${obj.type_name().all_after_last('.')}(${obj.type().w()})${extra} (${ptr_str(s)})')
 		}
 		s.objects[ident] = obj
 		return
@@ -64,9 +70,9 @@ pub fn (mut s Scope) update(ident string, obj types.Object) ! {
 	return error('"${ident}" ${obj.type_name().all_after_last('.')} (${obj.type().w()}) not registered in scope "${s.name}" (${ptr_str(s)})')
 }
 
-pub fn (s &Scope) eprint() {
-	eprintln('> facts scope ${ptr_str(s)}')
-	for ident, obj in s.objects {
-		eprintln(' * ${ident}: ${obj.type()}')
-	}
-}
+// pub fn (s &Scope) eprint() {
+// 	eprintln('> facts scope ${ptr_str(s)}')
+// 	for ident, obj in s.objects {
+// 		eprintln(' * ${ident}: ${obj.type()}')
+// 	}
+// }

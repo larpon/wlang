@@ -158,21 +158,15 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 			facts.vm_struct_method_index_set(value.scope_id(), symbol.index)
 		}
 	} else if value is ast.StructInitExpr {
-		stype := (value.type as types.Struct)
-		ident := stype.ident
+		ident := value.type_ident
 
 		key := ScopeKey.from_id('${stmt.scope}.${ident}')
 		obj_opt, scope := facts.find_ident(ident, key)
 		if obj_opt != none {
+			stype := (obj_opt as types.Type) as types.Struct
 			methods := stype.methods
 			for method_type in methods {
 				skey := '${scope.name}.${ident}.${method_type.ident}'
-
-				// TODO: this should not be necessary if types are maintained over time ...
-				if _ := facts.unused_fn_exprs[skey] {
-					dump('TODO: skipping')
-					continue
-				}
 
 				global_index := facts.vm_struct_method_index_get(skey)
 				struct_name_symbol := c.resolve_var(stmt.ident) or {

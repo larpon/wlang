@@ -7,15 +7,18 @@ pub const c_default_key = ScopeKey{
 	s: ['global', 'main']
 }
 
+pub enum Mark {
+	used
+	unused
+}
+
 @[noinit]
 pub struct Facts {
 pub mut:
-	key             ScopeKey = c_default_key
-	has_main_fn     bool
-	scopes          map[string]&Scope
-	struct_decls    map[string]ast.StructDeclStmt
-	used_fn_exprs   map[string]ast.FnExpr
-	unused_fn_exprs map[string]ast.FnExpr
+	key          ScopeKey = c_default_key
+	has_main_fn  bool
+	scopes       map[string]&Scope
+	struct_decls map[string]ast.StructDeclStmt
 	// TODO: used by VM compiler instances... should they live here?
 	vm_struct_method_index map[string]int
 }
@@ -102,6 +105,48 @@ pub fn (mut f Facts) vm_struct_method_index_set(key string, index int) {
 pub fn (mut f Facts) vm_struct_method_index_get(key string) int {
 	return f.vm_struct_method_index[key] or {
 		panic('(${@FILE_LINE}) could not find struct method index for "${key}"')
+	}
+}
+
+pub fn (mut f Facts) mark(node ast.Node, mark Mark) {
+	match node {
+		ast.Expr {
+			match node {
+				ast.FnExpr {
+					scope_id := node.scope_id()
+					$if trace_facts ? {
+						call_type := node.call_type()
+						eprintln('> facts(mark:${mark}) ${call_type} "${scope_id}"')
+					}
+					match mark {
+						.used {}
+						.unused {
+							// TODO: update it's type here
+							if _ := node.receiver {
+								mut skey := ScopeKey.from_id(scope_id)
+								skey.pop() // method ident
+								struct_ident := skey.pop()
+								obj_opt, mut scope := f.find_ident(struct_ident, skey)
+								if obj_opt != none {
+									obj_type := obj_opt as types.Type
+									mut typ := obj_type as types.Struct
+									typ.remove_method(node.ident)
+									scope.update(struct_ident, types.Type(typ)) or { panic(err) }
+								} else {
+									panic('(${@FILE_LINE}) no type found for struct "${struct_ident}"... this should not happen')
+								}
+							}
+						}
+					}
+				}
+				else {
+					panic('(${@FILE_LINE}) unsupported expression type ${node.type_name()} for marking')
+				}
+			}
+		}
+		else {
+			panic('(${@FILE_LINE}) unsupported node type ${node.type_name()} for marking')
+		}
 	}
 }
 

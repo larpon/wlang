@@ -750,18 +750,18 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 		}
 	}
 
-	mut type_opt, _ := p.facts.find_ident(ident.lexeme, p.facts.key)
-	obj := if type_opt != none {
-		type_opt
-	} else {
-		types.Object(types.Type(types.Struct{
-			ident:  ident.lexeme
-			fields: fields_type
-		}))
-	}
-	type := obj.type()
-
 	if p.mode != .types {
+		mut type_opt, _ := p.facts.find_ident(ident.lexeme, p.facts.key)
+		obj := if type_opt != none {
+			type_opt
+		} else {
+			types.Object(types.Type(types.Struct{
+				ident:  ident.lexeme
+				fields: fields_type
+			}))
+		}
+		type := obj.type()
+
 		var := types.Var{
 			// pos: node.pos
 			ident: p.state.variable_ident
@@ -771,9 +771,9 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 	}
 
 	return ast.StructInitExpr{
-		pos:    start_pos
-		type:   type
-		fields: fields
+		pos:        start_pos
+		type_ident: ident.lexeme
+		fields:     fields
 	}
 }
 

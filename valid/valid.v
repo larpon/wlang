@@ -54,7 +54,6 @@ pub fn check_and_prepare(mut p ast.Program, mut facts Facts, config CheckConfig)
 					// NOTE: this check is just leeching on the loop as an optimization
 					check_main(mut p, fn_expr, mut facts)
 				}
-				facts.used_fn_exprs[fn_expr.scope_id()] = fn_expr
 			}
 		}
 	}
@@ -216,22 +215,13 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 		}
 	}
 
-	facts.used_fn_exprs.clear()
 	for fn_decl in fn_decls {
 		include_function := fn_decl.calls > 0 || fn_decl.ident == '${w.c_main_fn_scope_id}'
 		if !include_function {
-			call_type := fn_decl.fn_expr.call_type()
-			$if trace_facts ? {
-				eprintln('> facts skipping unused ${call_type} "${fn_decl.ident}"')
-			}
-			facts.unused_fn_exprs[fn_decl.fn_expr.scope_id()] = fn_decl.fn_expr
+			facts.mark(ast.Expr(fn_decl.fn_expr), .unused)
 		} else {
-			$if trace_facts ? {
-				call_type := fn_decl.fn_expr.call_type()
-				eprintln('> facts including used ${call_type} "${fn_decl.ident}"')
-			}
 			new_program_body << fn_decl.decl_stmt
-			facts.used_fn_exprs[fn_decl.fn_expr.scope_id()] = fn_decl.fn_expr
+			facts.mark(ast.Expr(fn_decl.fn_expr), .used)
 		}
 	}
 
@@ -268,7 +258,7 @@ fn enrich_struct_init_exprs(mut p ast.Program, mut facts Facts, config CheckConf
 		mut facts := unsafe { &Facts(user_ptr) }
 		if mut node is ast.Expr {
 			if mut node is ast.StructInitExpr {
-				ident := (node.type as types.Struct).ident
+				ident := node.type_ident
 				if decl := facts.struct_decls[ident] {
 					for field in decl.fields {
 						if !node.has_field(field.ident) {

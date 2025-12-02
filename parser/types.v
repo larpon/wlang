@@ -109,7 +109,9 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) types.Type {
 			types.primitive(.string)
 		}
 		ast.StructInitExpr {
-			expr.type
+			types.Struct{
+				ident: expr.type_ident
+			}
 		}
 		ast.ArrayInitExpr {
 			expr.type

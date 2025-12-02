@@ -159,7 +159,7 @@ pub fn (mut f Fmt) expr(expr Expr) string {
 			'${delim}${expr.value}${delim}'
 		}
 		StructInitExpr {
-			ident := expr.type.ident
+			ident := expr.type_ident
 			mut exprs := ''
 			for kv_pairs in expr.fields {
 				exprs += '${f.expr(kv_pairs.key)}: ${f.expr(kv_pairs.value)}\n'
