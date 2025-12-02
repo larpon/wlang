@@ -179,8 +179,9 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 					c.error('resolving of "${stmt.ident}" failed: ${err.msg()}', pos: value.pos)
 					return
 				}
+				// the struct instance
 				if facts.has_main_fn { // TODO: figure out using type system or scope instead?
-					c.emit_op_byte(.get_local, u8(symbol.index)) // the struct instance
+					c.emit_op_byte(.get_local, u8(symbol.index))
 				} else {
 					c.emit_op_byte(.get_global, u8(struct_name_symbol.index))
 				}
