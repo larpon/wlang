@@ -137,7 +137,7 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${stmt.ident}"')
 		defer(fn) { eprintln('< (${ptr_str(c)}) ${@FN} "${stmt.ident}"') }
 	}
-	mut value := stmt.value
+	value := stmt.value
 
 	symbol := c.define_var(stmt.ident, is_const: stmt.is_const)
 
@@ -153,11 +153,11 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 	}
 
 	mut facts := c.facts()
-	if mut value is ast.FnExpr {
+	if value is ast.FnExpr {
 		if _ := value.receiver {
 			facts.vm_struct_method_index_set(value.scope_id(), symbol.index)
 		}
-	} else if mut value is ast.StructInitExpr {
+	} else if value is ast.StructInitExpr {
 		stype := (value.type as types.Struct)
 		ident := stype.ident
 
