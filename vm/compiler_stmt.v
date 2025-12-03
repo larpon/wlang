@@ -161,7 +161,7 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 		ident := value.type_ident
 
 		key := ScopeKey.from_id('${stmt.scope}.${ident}')
-		obj_opt, scope := facts.find_type(ident, key)
+		obj_opt, scope := facts.find_object(ident, key)
 		if obj_opt != none {
 			stype := (obj_opt as types.Type) as types.Struct
 			methods := stype.methods

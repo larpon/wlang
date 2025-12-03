@@ -288,7 +288,7 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 		if callee.left is ast.IdentExpr {
 			key := p.facts.key // ScopeKey.from_id(expr.caller)
 			ident_left := (callee.left as ast.IdentExpr).value
-			obj_opt, _ := p.facts.find_type(ident_left, key)
+			obj_opt, _ := p.facts.find_object(ident_left, key)
 			if obj_opt != none {
 				type := obj_opt.type()
 				if type is types.Struct {
@@ -521,7 +521,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 			return_type: return_type
 		}
 		if is_method {
-			obj_opt, _ := p.facts.find_type(receiver_type.lexeme, p.facts.key)
+			obj_opt, _ := p.facts.find_object(receiver_type.lexeme, p.facts.key)
 			mut obj := types.Type{}
 			if obj_opt != none {
 				if obj_opt is types.Type {
@@ -550,7 +550,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 			// register the receiver in the function body scope
 			scope_body.insert(receiver_ident.lexeme, obj) or { panic(err) }
 		} else {
-			obj_opt, _ := p.facts.find_type(ident, p.facts.key)
+			obj_opt, _ := p.facts.find_object(ident, p.facts.key)
 			if obj_opt == none {
 				mut k := p.facts.key
 				k.pop()
@@ -751,7 +751,7 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 	}
 
 	if p.mode != .types {
-		mut type_opt, _ := p.facts.find_type(ident.lexeme, p.facts.key)
+		mut type_opt, _ := p.facts.find_object(ident.lexeme, p.facts.key)
 		obj := if type_opt != none {
 			type_opt
 		} else {

@@ -418,7 +418,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 	// empty bodied struct
 	if p.match(.rcbr) {
 		if p.mode == .types {
-			obj, _ := p.facts.find_type(ident, p.facts.key)
+			obj, _ := p.facts.find_object(ident, p.facts.key)
 			if obj == none {
 				scope.insert(ident, types.Type(st)) or { panic(err) }
 			} else {
@@ -446,7 +446,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 		st.fields << field.type()
 		if p.match(.rcbr) {
 			if p.mode == .types {
-				obj, _ := p.facts.find_type(ident, p.facts.key)
+				obj, _ := p.facts.find_object(ident, p.facts.key)
 				if obj == none {
 					scope.insert(ident, types.Type(st)) or { panic(err) }
 				} else {
