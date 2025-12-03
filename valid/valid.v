@@ -113,7 +113,7 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 							if obj_opt != none {
 								type := obj_opt.type()
 								if type is types.Struct {
-									st_type_obj_opt, st_type_obj_scope := facts.find_object(type.ident,
+									st_type_obj_opt, st_type_obj_scope := facts.find_type(type.ident,
 										key)
 									if st_type_obj_opt != none {
 										sssk := '${st_type_obj_scope.name}.${type.ident}.${callee.ident}'
@@ -133,13 +133,11 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 			} else if mut node is ast.IdentExpr {
 				ident := node.value
 				key := ScopeKey.from_id(node.scope_id())
-				obj_opt, _ := facts.find_object(ident, key)
-				if obj_opt != none {
-					if obj_opt is types.Type {
-						if obj_opt is types.FnType {
-							ctx.used_calls[node.scope][key.str()] = false
-							ctx.call_s[key.str()]++
-						}
+				type_opt, _ := facts.find_type(ident, key)
+				if type_opt != none {
+					if type_opt is types.FnType {
+						ctx.used_calls[node.scope][key.str()] = false
+						ctx.call_s[key.str()]++
 					}
 				}
 			}

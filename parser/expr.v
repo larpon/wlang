@@ -288,7 +288,7 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 		if callee.left is ast.IdentExpr {
 			key := p.facts.key // ScopeKey.from_id(expr.caller)
 			ident_left := (callee.left as ast.IdentExpr).value
-			obj_opt, _ := p.facts.find_object(ident_left, key)
+			obj_opt, _ := p.facts.find_object(ident_left, key) // TODO: make a find_var() ...
 			if obj_opt != none {
 				type := obj_opt.type()
 				if type is types.Struct {
@@ -521,20 +521,17 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 			return_type: return_type
 		}
 		if is_method {
-			obj_opt, _ := p.facts.find_object(receiver_type.lexeme, p.facts.key)
+			type_opt, _ := p.facts.find_type(receiver_type.lexeme, p.facts.key)
 			mut obj := types.Type{}
-			if obj_opt != none {
-				if obj_opt is types.Type {
-					mut st := obj_opt as types.Struct
-					st.methods << types.Method{
-						ident: ident
-						type:  fn_type
-					}
-					obj = types.Type(st)
-					scope_def.update(receiver_type.lexeme, obj) or { panic(err) }
-				} else {
-					panic('TODO Huh?')
+			if type_opt != none {
+				// TODO: implement a types.expect() or { error } ??
+				mut st := type_opt as types.Struct
+				st.methods << types.Method{
+					ident: ident
+					type:  fn_type
 				}
+				obj = types.Type(st)
+				scope_def.update(receiver_type.lexeme, obj) or { panic(err) }
 			} else {
 				mut st := types.Struct{
 					ident: receiver_type.lexeme
@@ -751,6 +748,9 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 	}
 
 	if p.mode != .types {
+		// NOTE: this is not done during type collection since type collection is meant for collecting top-level declared
+		// types only so if we are parsing a script with no `main()` we ensure only registering the variable when complete
+		// type information is available and to avoid having to update type info.
 		mut type_opt, _ := p.facts.find_object(ident.lexeme, p.facts.key)
 		obj := if type_opt != none {
 			type_opt

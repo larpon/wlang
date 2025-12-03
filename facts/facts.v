@@ -94,6 +94,17 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey) (?types.Object, &Scope
 	return obj, scope
 }
 
+pub fn (f &Facts) find_type(ident string, key ScopeKey) (?types.Type, &Scope) {
+	obj_opt, scope := f.find_object(ident, key)
+
+	if obj_opt != none {
+		if obj_opt is types.Type {
+			return obj_opt, scope
+		}
+	}
+	return none, unsafe { nil }
+}
+
 pub fn (mut f Facts) reset_key() {
 	f.key = c_default_key
 }
@@ -121,15 +132,14 @@ pub fn (mut f Facts) mark(node ast.Node, mark Mark) {
 					match mark {
 						.used {}
 						.unused {
-							// TODO: update it's type here
 							if _ := node.receiver {
+								// NOTE: if the unused function is a struct method we update it's type here
 								mut skey := ScopeKey.from_id(scope_id)
 								skey.pop() // method ident
 								struct_ident := skey.pop()
-								obj_opt, mut scope := f.find_object(struct_ident, skey)
-								if obj_opt != none {
-									obj_type := obj_opt as types.Type
-									mut typ := obj_type as types.Struct
+								type_opt, mut scope := f.find_type(struct_ident, skey)
+								if type_opt != none {
+									mut typ := type_opt as types.Struct
 									typ.remove_method(node.ident)
 									scope.update(struct_ident, types.Type(typ)) or { panic(err) }
 								} else {

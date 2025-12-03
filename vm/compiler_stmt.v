@@ -161,10 +161,11 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 		ident := value.type_ident
 
 		key := ScopeKey.from_id('${stmt.scope}.${ident}')
-		obj_opt, scope := facts.find_object(ident, key)
-		if obj_opt != none {
-			stype := (obj_opt as types.Type) as types.Struct
-			methods := stype.methods
+		type_opt, scope := facts.find_type(ident, key)
+		if type_opt != none {
+			// TODO: implement a types.expect() or { error } ??
+			type := type_opt as types.Struct
+			methods := type.methods
 			for method_type in methods {
 				skey := '${scope.name}.${ident}.${method_type.ident}'
 
@@ -184,7 +185,7 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 				c.emit_op_byte(.member_set, u8(w.MemberType.method))
 			}
 		} else {
-			panic('(${@FILE_LINE}) could not find scope for ${ident}')
+			panic('(${@FILE_LINE}) could not find type for ${ident}')
 		}
 
 		// TODO: also make this work (without a main() defined) where struct type is declared *after* use??
