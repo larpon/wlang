@@ -555,9 +555,6 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 				fn_s.insert(ident, types.Type(fn_type)) or { panic(err) }
 			}
 		}
-
-		// scope_def.insert(ident, types.Type(st)) or { panic(err) }
-		// p.state.variable_ident = ident.lexeme
 	}
 
 	// NOTE: for now there's always a function body
@@ -673,7 +670,6 @@ pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
 
 // <ident>{ f1: <expr>, f2: ... }
 pub fn (mut p Parser) struct_init_expr() ast.Expr {
-	mut scope := p.scope()
 	$if trace_parser ? {
 		eprintln('> ${@FN} ${p.mode} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
 		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
@@ -696,14 +692,23 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 		)
 	}
 
-	//  p.types.get_ident(ident.lexeme) or {
-	// 	return p.error_expr('(${@FILE_LINE}) unknown struct type "${ident.lexeme}"',
-	// 		pos: start_pos
-	// 	)
-	// }
+	if p.mode != .types {
+		// TODO: should probably be in a checker step - not checked in CI/tests currently
+		type_opt, _ := p.facts.find_type(ident.lexeme, p.facts.key)
+		if type_opt != none {
+			if type_opt !is types.Struct {
+				return p.error_expr('(${@FILE_LINE}) expected struct type for "${ident.lexeme}" got "${type_opt.type_name()}" instead',
+					pos: start_pos
+				)
+			}
+		} else {
+			return p.error_expr('(${@FILE_LINE}) expected struct type for "${ident.lexeme}" but no types was found',
+				pos: start_pos
+			)
+		}
+	}
 
 	mut fields := []ast.KeyValueExpr{}
-	mut fields_type := []types.Field{}
 
 	// {...}
 	if p.match(.lcbr) {
@@ -726,10 +731,6 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 				key:   key_expr
 				value: value_expr
 			}
-			fields_type << types.Field{
-				ident: (key_expr as ast.IdentExpr).value
-				type:  p.type_from_expr(value_expr)
-			}
 			if p.match(.comma) {
 				if p.check(.rcbr) {
 					// Allow trailing `,`. E.g.: Struct{1 ,2, 3,}
@@ -740,34 +741,10 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 			tok = p.cur()
 		}
 		if p.cur().kind != .rcbr {
-			dump(p.cur())
 			return p.error_expr('(${@FILE_LINE}) expected "}" but got "${p.cur().kind}" at end of struct init expression.',
 				pos: start_pos.extend(p.cur().pos())
 			)
 		}
-	}
-
-	if p.mode != .types {
-		// NOTE: this is not done during type collection since type collection is meant for collecting top-level declared
-		// types only so if we are parsing a script with no `main()` we ensure only registering the variable when complete
-		// type information is available and to avoid having to update type info.
-		mut type_opt, _ := p.facts.find_object(ident.lexeme, p.facts.key)
-		obj := if type_opt != none {
-			type_opt
-		} else {
-			types.Object(types.Type(types.Struct{
-				ident:  ident.lexeme
-				fields: fields_type
-			}))
-		}
-		type := obj.type()
-
-		var := types.Var{
-			// pos: node.pos
-			ident: p.state.variable_ident
-			type:  type
-		}
-		scope.insert(p.state.variable_ident, var) or { panic(err) }
 	}
 
 	return ast.StructInitExpr{
