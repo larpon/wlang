@@ -496,18 +496,29 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		return_type = p.type()
 	}
 
+	mut receiver := ?ast.Receiver(none)
+	if is_method {
+		receiver = ast.Receiver{
+			name:  receiver_ident.lexeme
+			ident: receiver_type.lexeme
+		}
+	}
+
 	mut scope_def := p.scope()
 	scope_def_key := p.facts.key.str()
 
-	if is_method {
-		p.facts.key.add(receiver_type.lexeme)
-		defer(fn) {
-			p.facts.key.pop()
-		}
-	}
-	p.facts.key.add(ident)
+	// NOTE: key state
+	p.facts.scope_enter(ast.Expr(ast.FnExpr{
+		ident:    ident
+		scope:    scope_def_key
+		receiver: receiver
+	}))
 	defer {
-		p.facts.key.pop()
+		p.facts.scope_leave(ast.Expr(ast.FnExpr{
+			ident:    ident
+			scope:    scope_def_key
+			receiver: receiver
+		}))
 	}
 
 	// open scope for this function or method
@@ -567,14 +578,6 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		}
 	}
 
-	mut receiver := ?ast.Receiver(none)
-	if is_method {
-		receiver = ast.Receiver{
-			name:  receiver_ident.lexeme
-			ident: receiver_type.lexeme
-		}
-	}
-
 	// TODO: should be checker errors
 	// w_return_type := return_type.w()
 	// // dump(body)
@@ -624,7 +627,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	// }
 	wrapped_body = body
 
-	fe := ast.FnExpr{
+	return ast.FnExpr{
 		pos:         start_pos
 		ident:       ident
 		scope:       scope_def_key
@@ -634,8 +637,6 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		body:        wrapped_body
 		return_type: return_type
 	}
-
-	return fe
 }
 
 // member_expr parses code like `<left>.<ident>`.

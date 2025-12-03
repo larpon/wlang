@@ -159,3 +159,39 @@ pub fn (mut f Facts) mark(node ast.Node, mark Mark) {
 		}
 	}
 }
+
+pub fn (mut f Facts) scope_enter(node ast.Node) {
+	match node {
+		ast.Program {}
+		ast.Stmt {}
+		ast.Expr {
+			match node {
+				ast.FnExpr {
+					if receiver := node.receiver {
+						f.key.add(receiver.ident)
+					}
+					f.key.add(node.ident)
+				}
+				else {}
+			}
+		}
+	}
+}
+
+pub fn (mut f Facts) scope_leave(node ast.Node) {
+	match node {
+		ast.Program {}
+		ast.Stmt {}
+		ast.Expr {
+			match node {
+				ast.FnExpr {
+					if receiver := node.receiver {
+						f.key.pop()
+					}
+					f.key.pop()
+				}
+				else {}
+			}
+		}
+	}
+}
