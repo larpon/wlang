@@ -57,8 +57,6 @@ pub fn check_and_prepare(mut p ast.Program, mut facts Facts, config CheckConfig)
 			}
 		}
 	}
-	// facts.reset_key()
-	// facts.gather_types(p)
 
 	rewrite(mut p, mut facts, config)
 
