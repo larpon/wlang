@@ -132,7 +132,7 @@ pub fn (mut f Facts) mark(node ast.Node, mark Mark) {
 					match mark {
 						.used {}
 						.unused {
-							if _ := node.receiver {
+							if node.is_method {
 								// NOTE: if the unused function is a struct method we update it's type here
 								mut skey := ScopeKey.from_id(scope_id)
 								skey.pop() // method ident
@@ -167,8 +167,8 @@ pub fn (mut f Facts) scope_enter(node ast.Node) {
 		ast.Expr {
 			match node {
 				ast.FnExpr {
-					if receiver := node.receiver {
-						f.key.add(receiver.ident)
+					if receiver := node.receiver() {
+						f.key.add(receiver.type.ident())
 					}
 					f.key.add(node.ident)
 				}
@@ -185,7 +185,7 @@ pub fn (mut f Facts) scope_leave(node ast.Node) {
 		ast.Expr {
 			match node {
 				ast.FnExpr {
-					if _ := node.receiver {
+					if node.is_method {
 						f.key.pop()
 					}
 					f.key.pop()

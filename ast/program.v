@@ -128,10 +128,7 @@ pub fn (mut p Program) visit_expr(mut expr Expr, fun FnVisitNode, ctx voidptr) {
 			}
 		}
 		FnExpr {
-			if mut body := expr.body {
-				p.visit_stmt(mut body, fun, ctx)
-				expr.body = body
-			}
+			p.visit_stmt(mut expr.body, fun, ctx)
 		}
 		InfixExpr {
 			p.visit_expr(mut expr.left, fun, ctx)

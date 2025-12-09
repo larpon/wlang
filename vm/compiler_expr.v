@@ -271,89 +271,74 @@ pub fn (mut c Compiler) operator(tok Token) {
 }
 
 pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
-	// if expr.is_anon() {
-	// 	// TODO: should be a checker error?!
-	// 	c.error('can not declare a function with no name. Use `name :: fn() ...` or `fn name() ...` to declare a function',
-	// 		pos: expr.pos
-	// 	)
-	// 	return
-	// }
+	body := expr.body
+	mut nc := make_compiler(c.config)
+	// mut nc := new_compiler(c.config)
+	nc.enclosing = unsafe { &c }
+	nc.init(.function)
 
-	if body := expr.body {
-		mut nc := make_compiler(c.config)
-		// mut nc := new_compiler(c.config)
-		nc.enclosing = unsafe { &c }
-		nc.init(.function)
+	nc.define_var(expr.ident, scope: .function, is_const: true)
+	for param in expr.params {
+		// eprintln('compiler (${ptr_str(c)}) transferring ${expr.captures.len} params')
+		nc.define_var(param.ident, is_const: true)
+	}
+	arity := expr.params.len
+	// eprintln('compiler (${ptr_str(nc)}) is compiling...')
+	nc.compile(body) or {
+		panic('TODO: this needs fixing. Nested compiler errored with: ${err.msg()}')
+	}
 
-		mut arity := 0
-
-		nc.define_var(expr.ident, scope: .function, is_const: true)
-		if receiver := expr.receiver {
-			arity++
-			nc.define_var(receiver.name, is_const: true)
-		}
-		for param in expr.params {
-			// eprintln('compiler (${ptr_str(c)}) transferring ${expr.captures.len} params')
-			nc.define_var(param.ident, is_const: true)
-		}
-		arity += expr.params.len
-		// eprintln('compiler (${ptr_str(nc)}) is compiling...')
-		nc.compile(body) or {
-			panic('TODO: this needs fixing. Nested compiler errored with: ${err.msg()}')
-		}
-
-		mut capture_errors := []string{}
-		// eprintln('compiler (${ptr_str(c)}) transferring ${expr.captures.len} captures')
-		for capture in expr.captures {
-			v := c.resolve_var(capture) or {
-				c.error('(${@FILE_LINE}) resolving of "${capture}" failed: ${err.msg()}',
-					pos: expr.pos
-				)
-				return
-			}
-			// eprintln('compiler (${ptr_str(c)}) transferred capture "${capture}" as "${v.scope}"')
-			if v.scope == .global {
-				capture_errors << '(${@FILE_LINE}) no need to capture variable "${capture}" from global scope'
-			}
-		}
-
-		// TODO: should be a checker error...
-		if capture_errors.len > 0 {
-			for capture_error in capture_errors {
-				c.error(capture_error, pos: expr.pos)
-			}
+	mut capture_errors := []string{}
+	// eprintln('compiler (${ptr_str(c)}) transferring ${expr.captures.len} captures')
+	for capture in expr.captures {
+		v := c.resolve_var(capture) or {
+			c.error('(${@FILE_LINE}) resolving of "${capture}" failed: ${err.msg()}',
+				pos: expr.pos
+			)
 			return
 		}
-
-		for symbol in nc.free_symbols {
-			// eprintln('compiler (${ptr_str(c)}) loading free (captured) symbol "${symbol.ident}"')
-			c.load_symbol(symbol)
+		// eprintln('compiler (${ptr_str(c)}) transferred capture "${capture}" as "${v.scope}"')
+		if v.scope == .global {
+			capture_errors << '(${@FILE_LINE}) no need to capture variable "${capture}" from global scope'
 		}
-
-		num_locals := nc.symbols.len
-
-		chunk := nc.chunk()
-
-		// transfer errors
-		if nc.errors.len > 0 {
-			for e in nc.errors {
-				c.errors << e
-			}
-		}
-		nc.shutdown()
-
-		fun := Fn{
-			arity:      arity
-			chunk:      chunk
-			name:       expr.ident
-			num_locals: num_locals
-		}
-		// NOTE: no need to restore "current": current = current->enclosing;
-		// NOTE: not on heap currently
-		// unsafe { free(nc) }
-
-		c.emit_closure(fun, expr.captures.len)
 	}
+
+	// TODO: should be a checker error...
+	if capture_errors.len > 0 {
+		for capture_error in capture_errors {
+			c.error(capture_error, pos: expr.pos)
+		}
+		return
+	}
+
+	for symbol in nc.free_symbols {
+		// eprintln('compiler (${ptr_str(c)}) loading free (captured) symbol "${symbol.ident}"')
+		c.load_symbol(symbol)
+	}
+
+	num_locals := nc.symbols.len
+
+	chunk := nc.chunk()
+
+	// transfer errors
+	if nc.errors.len > 0 {
+		for e in nc.errors {
+			c.errors << e
+		}
+	}
+	nc.shutdown()
+
+	fun := Fn{
+		arity:      arity
+		chunk:      chunk
+		name:       expr.ident
+		num_locals: num_locals
+	}
+	// NOTE: no need to restore "current": current = current->enclosing;
+	// NOTE: not on heap currently
+	// unsafe { free(nc) }
+
+	c.emit_closure(fun, expr.captures.len)
 }
 
 pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {

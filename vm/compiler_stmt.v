@@ -154,7 +154,7 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 
 	mut facts := c.facts()
 	if value is ast.FnExpr {
-		if _ := value.receiver {
+		if value.is_method {
 			facts.vm_struct_method_index_set(value.scope_id(), symbol.index)
 		}
 	} else if value is ast.StructInitExpr {

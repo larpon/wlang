@@ -408,28 +408,28 @@ pub mut:
 	right    Expr
 }
 
-// fn<ident>?([<captures>])(<params>) ?<type> ?<{<body>}>
+// fn<ident>([<captures>])(<params>) <type> <{<body>}>
 pub struct FnExpr {
 pub mut:
 	pos         w.Pos
 	ident       string
+	body        Stmt
 	scope       string
-	receiver    ?Receiver
-	captures    []string
 	params      []FnParameter
-	body        ?Stmt
+	captures    []string
+	is_method   bool // if `true`, the first `FnParameter` will be the receiver (use `FnExpr.receiver()` method)
 	return_type types.Type = types.Type(types.Void(0)) // TODO: have a constant or function
 }
 
 pub fn (fe FnExpr) scope_type_key() string {
-	if receiver := fe.receiver {
-		return '${fe.scope}.${receiver.ident}'
+	if receiver := fe.receiver() {
+		return '${fe.scope}.${receiver.type.ident()}'
 	}
 	return '${fe.scope}.${fe.ident}'
 }
 
 pub fn (fe FnExpr) scope_id() string {
-	if _ := fe.receiver {
+	if fe.is_method {
 		return '${fe.scope_type_key()}.${fe.ident}'
 	}
 	return '${fe.scope}.${fe.ident}'
@@ -440,6 +440,13 @@ pub fn (fe FnExpr) type() types.FnType {
 		params:      fe.params.type()
 		return_type: fe.return_type
 	}
+}
+
+pub fn (fe FnExpr) receiver() ?FnParameter {
+	if fe.is_method {
+		return fe.params[0]
+	}
+	return none
 }
 
 @[flag]
@@ -462,7 +469,7 @@ pub fn (ct CallType) str() string {
 }
 
 pub fn (fe &FnExpr) call_type() CallType {
-	mut ct := if _ := fe.receiver {
+	mut ct := if fe.is_method {
 		CallType.method
 	} else {
 		CallType.function
@@ -491,10 +498,6 @@ pub fn (fps []FnParameter) type() []types.Parameter {
 	}
 	return params
 }
-
-// pub fn (s &FnExpr) is_anon() bool {
-// 	return s.ident == ''
-// }
 
 // <callee>(<args>)
 pub struct CallExpr {

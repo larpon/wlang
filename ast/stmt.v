@@ -246,13 +246,6 @@ pub fn (sf &StructField) default_value() Expr {
 	}
 }
 
-pub struct Receiver {
-pub mut:
-	pos   w.Pos
-	name  string
-	ident string
-}
-
 pub struct SemicolonStmt {
 pub mut:
 	pos w.Pos

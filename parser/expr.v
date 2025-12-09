@@ -368,12 +368,18 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	mut captures := []string{}
 	mut is_method := false
 	mut receiver_ident := token.make(.error, '', start_pos)
-	mut receiver_type := token.make(.error, '', start_pos)
+	mut receiver_type := types.Type(types.Err{
+		value: w.WError{
+			location: w.Location{
+				pos: start_pos
+			}
+		}
+	})
 	// NOTE: done like this to solve parsing anon functions looking like this: `fn (a <type>) <type> {}`
 	if p.cur().kind == .lpar && p.peek(1).kind == .ident && p.peek(2).kind == .ident
 		&& p.peek(2).lexeme.starts_with_capital() {
 		p.expect(.lpar) or {
-			return p.error_expr('(${@FILE_LINE}) error parsing receiver name of method declaration statement ${err.msg()}',
+			return p.error_expr('(${@FILE_LINE}) error parsing start of receiver for method declaration statement ${err.msg()}',
 				pos: p.cur().pos()
 			)
 		}
@@ -381,16 +387,11 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		// receiver for method
 		receiver_ident = p.cur()
 		p.expect(.ident) or {
-			return p.error_expr('(${@FILE_LINE}) error parsing receiver name of method declaration statement ${err.msg()}',
+			return p.error_expr('(${@FILE_LINE}) error parsing receiver ident of method declaration statement ${err.msg()}',
 				pos: p.cur().pos()
 			)
 		}
-		receiver_type = p.cur()
-		p.expect(.ident) or {
-			return p.error_expr('(${@FILE_LINE}) error parsing receiver type of method declaration statement ${err.msg()}',
-				pos: p.cur().pos()
-			)
-		}
+		receiver_type = p.type()
 
 		p.expect(.rpar) or {
 			return p.error_expr('(${@FILE_LINE}) no ")" found at end of method declaration statement ${err.msg()}',
@@ -443,6 +444,14 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	}
 	mut parameters := []ast.FnParameter{}
 
+	if is_method {
+		parameters << ast.FnParameter{
+			pos:   receiver_ident.pos()
+			ident: receiver_ident.lexeme
+			type:  receiver_type
+		}
+	}
+
 	for !p.done() && p.cur().kind != .rpar {
 		param_ident := p.cur()
 		p.expect(.ident) or {
@@ -479,26 +488,19 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		return_type = p.type()
 	}
 
-	mut receiver := ?ast.Receiver(none) // TODO: introduce an `is_method` `bool` and use 1st param instead.
-	if is_method {
-		receiver = ast.Receiver{
-			name:  receiver_ident.lexeme
-			ident: receiver_type.lexeme
-		}
-	}
-
 	mut scope_def := p.scope()
 	scope_def_key := p.facts.key.str()
 
-	// NOTE: key state
 	p.facts.scope_enter(ast.Expr(ast.FnExpr{
-		ident:    ident
-		receiver: receiver
+		ident:     ident
+		is_method: is_method
+		params:    parameters
 	}))
 	defer {
 		p.facts.scope_leave(ast.Expr(ast.FnExpr{
-			ident:    ident
-			receiver: receiver
+			ident:     ident
+			is_method: is_method
+			params:    parameters
 		}))
 	}
 
@@ -506,38 +508,32 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	mut scope_body := p.scope()
 	// scope_body_key := p.facts.key.str()
 
-	if p.mode == .types {
+	if p.mode != .types {
 		// TODO: incapsulate this in a "p.register_type" method or something??
 		fn_type := types.FnType{
 			params:      parameters.type()
 			return_type: return_type
 		}
 		if is_method {
-			type_opt, _ := p.facts.find_type(receiver_type.lexeme, p.facts.key)
+			receiver := parameters[0]
+
+			type_opt, _ := p.facts.find_type(receiver.type.ident(), p.facts.key)
 			mut obj := types.Type{}
 			if type_opt != none {
-				// TODO: implement a types.expect() or { error } ??
-				mut st := type_opt as types.Struct
+				mut st := type_opt as types.Struct // TODO: will not work for e.g. alias methods so will have to check for other types here...
 				st.methods << types.Method{
 					ident: ident
 					type:  fn_type
 				}
 				obj = types.Type(st)
-				scope_def.update(receiver_type.lexeme, obj) or { panic(err) }
+				scope_def.update(receiver.type.ident(), obj) or { panic(err) }
 			} else {
-				mut st := types.Struct{
-					ident: receiver_type.lexeme
-				}
-				st.methods << types.Method{
-					ident: ident
-					type:  fn_type
-				}
-				obj = types.Type(st)
-				scope_def.insert(receiver_type.lexeme, obj) or { panic(err) }
-				// panic('TODO type is not complete as it should be. Complexity goes through the roof??')
+				return p.error_expr('(${@FILE_LINE}) unknown receiver type "${receiver.type.ident()}"',
+					pos: receiver.pos
+				)
 			}
 			// register the receiver in the function body scope
-			scope_body.insert(receiver_ident.lexeme, obj) or { panic(err) }
+			scope_body.insert(receiver.ident, obj) or { panic(err) }
 		} else {
 			obj_opt, _ := p.facts.find_object(ident, p.facts.key)
 			if obj_opt == none {
@@ -549,8 +545,6 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		}
 	}
 
-	// NOTE: for now there's always a function body
-	mut wrapped_body := ?ast.Stmt(none) // TODO: make it always be there.. to avoid unwrapping everywhere
 	body := p.block_stmt()
 	if body is ast.ErrorStmt {
 		return ast.ErrorExpr{
@@ -606,16 +600,15 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	// 		)
 	// 	}
 	// }
-	wrapped_body = body
 
 	return ast.FnExpr{
 		pos:         start_pos
 		ident:       ident
 		scope:       scope_def_key
-		receiver:    receiver
+		is_method:   is_method
 		captures:    captures
 		params:      parameters
-		body:        wrapped_body
+		body:        body
 		return_type: return_type
 	}
 }

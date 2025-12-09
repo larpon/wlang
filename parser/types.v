@@ -51,14 +51,16 @@ pub fn (mut p Parser) type() types.Type {
 
 	mut type := w.Type.unknown
 	// Prefix/NUD
-	primitive_type := p.cur()
+	type_ident := p.cur()
 	if p.match(.ident) {
-		if primitive_type.lexeme.starts_with_capital() {
-			return types.primitive(.struct)
+		if type_ident.lexeme.starts_with_capital() {
+			return types.Struct{
+				ident: type_ident.lexeme
+			}
 		} else {
-			type = w.Type.from(primitive_type.lexeme) or {
-				// return p.types.get_ident(primitive_type.lexeme) or {
-				return p.error_type('(${@FILE_LINE}) primitive type conversion of "${primitive_type.lexeme}" failed.',
+			type = w.Type.from(type_ident.lexeme) or {
+				// return p.types.get_ident(type_ident.lexeme) or {
+				return p.error_type('(${@FILE_LINE}) primitive type conversion of "${type_ident.lexeme}" failed.',
 					pos: pos
 				)
 				// }

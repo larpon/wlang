@@ -217,8 +217,8 @@ pub fn (mut f Fmt) expr(expr Expr) string {
 		}
 		FnExpr {
 			mut receiver := ''
-			if recv := expr.receiver {
-				receiver = '(${recv.name} ${recv.ident}) '
+			if recv := expr.receiver() {
+				receiver = '(${recv.ident} ${recv.type.ident()}) '
 			}
 
 			mut type := ''
@@ -236,10 +236,7 @@ pub fn (mut f Fmt) expr(expr Expr) string {
 				params += '${p.ident} ${f.type(p.type)}, '
 			}
 			params = params.trim_right(' ,') + ')'
-			mut body := ''
-			if b := expr.body {
-				body = '${f.walk(b).trim_right('\n')}'
-			}
+			body := '${f.walk(expr.body).trim_right('\n')}'
 			'fn ${receiver}${captures}${ident}${params} ${type}${body}'
 		}
 		MemberExpr {

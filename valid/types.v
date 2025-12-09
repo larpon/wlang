@@ -35,11 +35,9 @@ fn complete_types_expr(mut expr ast.Expr, mut facts Facts, config CheckConfig) !
 	defer { facts.scope_leave(expr) }
 	match mut expr {
 		ast.FnExpr {
-			if body := expr.body {
-				mut bs := body as ast.BlockStmt
-				for mut stmt in bs.body {
-					complete_types_stmt(mut stmt, mut facts, config)!
-				}
+			mut block := expr.body as ast.BlockStmt
+			for mut stmt in block.body {
+				complete_types_stmt(mut stmt, mut facts, config)!
 			}
 		}
 		ast.InfixExpr {
@@ -177,12 +175,14 @@ fn complete_types_decl_stmt(decl_stmt ast.DeclStmt, mut facts Facts, config Chec
 		scope.insert(var_ident, var) or { panic(err) }
 		return
 	} else if var_value is ast.FnExpr {
-		var := types.Var{
-			// pos: node.pos
-			ident: var_ident
-			type:  var_value.type()
+		if !var_value.is_method {
+			var := types.Var{
+				// pos: node.pos
+				ident: var_ident
+				type:  var_value.type()
+			}
+			scope.insert(var_ident, var) or { panic(err) }
 		}
-		scope.insert(var_ident, var) or { panic(err) }
 		return
 	}
 	// dump(var_ident)

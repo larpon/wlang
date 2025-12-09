@@ -13,6 +13,17 @@ pub fn (t Type) ident() string {
 	}
 }
 
+pub fn (t Type) debug() string {
+	match t {
+		Primitive, Void, Array, FnType, Map, String, Err {
+			return t.ident()
+		}
+		Struct {
+			return t.debug()
+		}
+	}
+}
+
 pub fn (t Type) w() w.Type {
 	return match t {
 		Primitive {
@@ -201,6 +212,10 @@ pub fn (v Void) ident() string {
 }
 
 pub fn (s Struct) ident() string {
+	return s.ident
+}
+
+pub fn (s Struct) debug() string {
 	mut ident := '${s.ident}{'
 	for field in s.fields {
 		ident += ' ${field.ident}, '

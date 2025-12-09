@@ -39,10 +39,10 @@ pub fn (mut s Scope) insert(ident string, obj types.Object) ! {
 	$if trace_facts ? {
 		extra := match obj {
 			types.Type {
-				': ${obj.ident()}'
+				': ${obj.debug()}'
 			}
 			types.Var {
-				': ${obj.type.ident()}'
+				': ${obj.type.debug()}'
 			}
 			else {
 				''
@@ -55,10 +55,11 @@ pub fn (mut s Scope) insert(ident string, obj types.Object) ! {
 
 pub fn (mut s Scope) update(ident string, obj types.Object) ! {
 	assert ident != ''
-	if _ := s.objects[ident] {
+	if old_obj := s.objects[ident] {
+		assert old_obj.type_name() == obj.type_name() // TODO: should probably be validated much more detailed
 		$if trace_facts ? {
 			extra := if obj is types.Type {
-				': ${obj.ident()}'
+				': ${obj.debug()}'
 			} else {
 				''
 			}
