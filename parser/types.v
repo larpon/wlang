@@ -108,12 +108,19 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) types.Type {
 			types.primitive(.f64)
 		}
 		ast.StringExpr {
-			types.primitive(.string)
+			types.String(0)
 		}
 		ast.StructInitExpr {
 			panic('Unexpected ${expr}')
-			// types.Struct{
-			// 	ident: expr.type_ident
+			// type_opt, _ := p.facts.find_type(expr.type_ident, p.facts.key)
+			// if type_opt != none {
+			// 	type_opt
+			// } else {
+			// 	types.Err{
+			// 		value: w.WError{
+			// 			text: '(${@FILE_LINE}) unknown type for ident "${expr.type_ident}"'
+			// 		}
+			// 	}
 			// }
 		}
 		ast.ArrayInitExpr {
@@ -140,28 +147,28 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) types.Type {
 		}
 		ast.InfixExpr {
 			// <left> +/-/>/< <right>
-			mut typ := types.Type(types.primitive(.unknown))
 			if expr.operator.kind in [.and, .or, .not, .boolean_or_assign, .boolean_and_assign,
 				.eq, .ne, .gt, .lt, .ge, .le] {
-				typ = types.primitive(.bool)
+				types.Type(types.primitive(.bool))
 			} else {
-				typ = p.type_from_expr(expr.left)
+				p.type_from_expr(expr.left)
 			}
-			typ
 		}
 		ast.PrefixExpr {
 			// !/+/-<right>
-			mut typ := types.Type(types.primitive(.unknown))
-			if expr.operator.kind == .not {
-				typ = types.primitive(.bool)
-			} else {
-				typ = p.type_from_expr(expr.right)
-			}
-			typ
+			panic('Unexpected ${expr}')
+			// mut typ := types.Type(types.primitive(.unknown))
+			// if expr.operator.kind == .not {
+			// 	typ = types.primitive(.bool)
+			// } else {
+			// 	typ = p.type_from_expr(expr.right)
+			// }
+			// typ
 		}
 		ast.AssignExpr {
 			// <left> = <right>
-			p.type_from_expr(expr.right)
+			panic('Unexpected ${expr}')
+			// p.type_from_expr(expr.right)
 		}
 		ast.CallExpr {
 			// <callee>(...)
@@ -170,7 +177,8 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) types.Type {
 		}
 		ast.IndexExpr {
 			// <left>[<index>]
-			p.type_from_expr(expr.left) // TODO: figure out/check if this is correct
+			panic('Unexpected ${expr}')
+			// p.type_from_expr(expr.left) // TODO: figure out/check if this is correct
 		}
 		ast.MemberExpr {
 			// <left>.<ident>
@@ -179,10 +187,12 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) types.Type {
 		}
 		ast.GroupExpr {
 			// (<expr>)
-			p.type_from_expr(expr.expr) // TODO: figure out/check if this is correct
+			panic('Unexpected ${expr}')
+			// p.type_from_expr(expr.expr) // TODO: figure out/check if this is correct
 		}
 		ast.FnExpr {
-			expr.type()
+			panic('Unexpected ${expr}')
+			// expr.type()
 		}
 		// ast.Comment {
 		// 	ast.Type.primitive(.comment)

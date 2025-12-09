@@ -77,6 +77,7 @@ pub mut:
 }
 
 pub fn primitive(t w.Type) Primitive {
+	assert t in w.c_primitives
 	return Primitive{
 		type: t
 		// TODO: size: ?
