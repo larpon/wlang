@@ -111,26 +111,31 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) types.Type {
 			types.primitive(.string)
 		}
 		ast.StructInitExpr {
-			types.Struct{
-				ident: expr.type_ident
-			}
+			panic('Unexpected ${expr}')
+			// types.Struct{
+			// 	ident: expr.type_ident
+			// }
 		}
 		ast.ArrayInitExpr {
 			expr.type
 		}
 		ast.MapInitExpr {
-			expr.value_type // TODO: key value pair types???
+			panic('Unexpected ${expr}')
+			// types.Map{
+			// 	key_type:   expr.key_type
+			// 	value_type: expr.value_type
+			// }
 		}
 		ast.IdentExpr {
-			if expr.value.starts_with_capital() {
-				types.primitive(.struct)
+			type_opt, _ := p.facts.find_type(expr.value, p.facts.key)
+			if type_opt != none {
+				type_opt
 			} else {
 				types.Err{
 					value: w.WError{
 						text: '(${@FILE_LINE}) unknown type for ident "${expr.value}"'
 					}
 				}
-				// p.types.get_ident(expr.value) or { return ast.Type.primitive(.unknown) }
 			}
 		}
 		ast.InfixExpr {
@@ -160,7 +165,8 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) types.Type {
 		}
 		ast.CallExpr {
 			// <callee>(...)
-			p.type_from_expr(expr.callee) // TODO: figure out/check if this is correct
+			panic('Unexpected ${expr}')
+			// p.type_from_expr(expr.callee) // TODO: figure out/check if this is correct
 		}
 		ast.IndexExpr {
 			// <left>[<index>]
@@ -168,7 +174,8 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) types.Type {
 		}
 		ast.MemberExpr {
 			// <left>.<ident>
-			types.primitive(.unknown) // TODO: should be figured out by the types system
+			panic('Unexpected ${expr}')
+			// types.primitive(.unknown) // TODO: should be figured out by the types system
 		}
 		ast.GroupExpr {
 			// (<expr>)
