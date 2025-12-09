@@ -3,6 +3,8 @@ module types
 import w
 // import w.ast
 
+pub const c_type_void = Type(Void(0))
+
 pub type Type = Err | Void | Primitive | Array | FnType | Map | String | Struct
 
 pub fn (t Type) ident() string {
@@ -15,10 +17,10 @@ pub fn (t Type) ident() string {
 
 pub fn (t Type) debug() string {
 	match t {
-		Primitive, Void, Array, FnType, Map, String, Err {
+		Primitive, Array, FnType, Map, String, Err {
 			return t.ident()
 		}
-		Struct {
+		Void, Struct {
 			return t.debug()
 		}
 	}
@@ -208,6 +210,10 @@ pub fn (s String) ident() string {
 }
 
 pub fn (v Void) ident() string {
+	return ''
+}
+
+pub fn (v Void) debug() string {
 	return 'void'
 }
 

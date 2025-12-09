@@ -31,7 +31,7 @@ pub fn (mut p Parser) fn_type() !types.FnType {
 		return error('(${@FILE_LINE}) could not parse end of function type expression ${err.msg()}')
 	}
 
-	mut return_type := types.Type(types.Void(0)) // TODO: have a constant
+	mut return_type := types.c_type_void
 	if p.cur().kind in [.ident, .key_fn] {
 		return_type = p.type()
 	}

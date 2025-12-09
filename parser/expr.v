@@ -483,7 +483,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		)
 	}
 
-	mut return_type := types.Type(types.Void(0)) // TODO: have a constant
+	mut return_type := types.c_type_void
 	if p.cur().kind in [.ident, .key_fn] {
 		return_type = p.type()
 	}
