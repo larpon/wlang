@@ -57,23 +57,24 @@ pub fn (mut p Parser) type() types.Type {
 			return types.Struct{
 				ident: type_ident.lexeme
 			}
+		} else if type_ident.lexeme == 'string' {
+			return types.Type(types.String(0))
 		} else {
 			type = w.Type.from(type_ident.lexeme) or {
-				// return p.types.get_ident(type_ident.lexeme) or {
 				return p.error_type('(${@FILE_LINE}) primitive type conversion of "${type_ident.lexeme}" failed.',
 					pos: pos
 				)
-				// }
 			}
 		}
 	} else if p.match(.string) {
-		type = .string
+		return types.Type(types.String(0))
 	} else {
-		return p.error_type('(${@FILE_LINE}) could not parse primitive type from "${p.cur().kind}". Use, for example, `var int` instead of just `var`.',
+		return p.error_type('(${@FILE_LINE}) could not parse primitive type from "${p.cur().kind}". Use, for example, `variable int` instead of just `variable`.',
 			pos: pos
 		)
 	}
 
+	assert type in w.c_primitives
 	return types.Primitive{
 		type: type
 		// TODO: size
