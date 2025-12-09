@@ -564,8 +564,8 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	// 		if _ := last_stmt.expr {
 	// 			// if last_stmt_expr := last_stmt.expr {
 	// 			// TODO: missing functionality for looking up the type of identifiers...
-	// 			// dump(p.type_from_expr(last_stmt_expr))
-	// 			// w_return_expr_type := p.type_from_expr(last_stmt_expr).w()
+	// 			// dump(p.infer_type_from_expr(last_stmt_expr))
+	// 			// w_return_expr_type := p.infer_type_from_expr(last_stmt_expr).w()
 	// 			// if w_return_type != w_return_expr_type {
 	// 			// 	return p.error_expr('(${@FILE_LINE}) function "${ident}" should return "${w_return_type}", not "${w_return_expr_type}"',
 	// 			// 		pos:     last_stmt.pos
@@ -803,7 +803,7 @@ pub fn (mut p Parser) array_init_expr() ast.Expr {
 	}
 
 	if exprs.len > 0 {
-		type = p.type_from_expr(exprs[0])
+		type = p.infer_type_from_expr(exprs[0])
 	}
 	if type.w() == .unknown {
 		return p.error_expr('(${@FILE_LINE}) could not infer type for array.',
@@ -872,8 +872,8 @@ pub fn (mut p Parser) map_init_expr() ast.Expr {
 
 				value_expr := p.expr(.lowest)
 				if kv_exprs.len == 0 {
-					key_type = p.type_from_expr(key_expr)
-					value_type = p.type_from_expr(value_expr)
+					key_type = p.infer_type_from_expr(key_expr)
+					value_type = p.infer_type_from_expr(value_expr)
 				}
 				// TODO: limit amount of entries!?
 				kv_exprs << ast.KeyValueExpr{

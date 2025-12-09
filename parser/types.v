@@ -91,7 +91,7 @@ pub fn (mut p Parser) type() types.Type {
 // 	}
 // }
 
-pub fn (mut p Parser) type_from_expr(expr ast.Expr) types.Type {
+pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) types.Type {
 	return match expr {
 		ast.ErrorExpr {
 			types.Err{
@@ -151,7 +151,7 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) types.Type {
 				.eq, .ne, .gt, .lt, .ge, .le] {
 				types.Type(types.primitive(.bool))
 			} else {
-				p.type_from_expr(expr.left)
+				p.infer_type_from_expr(expr.left)
 			}
 		}
 		ast.PrefixExpr {
@@ -161,24 +161,24 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) types.Type {
 			// if expr.operator.kind == .not {
 			// 	typ = types.primitive(.bool)
 			// } else {
-			// 	typ = p.type_from_expr(expr.right)
+			// 	typ = p.infer_type_from_expr(expr.right)
 			// }
 			// typ
 		}
 		ast.AssignExpr {
 			// <left> = <right>
 			panic('Unexpected ${expr}')
-			// p.type_from_expr(expr.right)
+			// p.infer_type_from_expr(expr.right)
 		}
 		ast.CallExpr {
 			// <callee>(...)
 			panic('Unexpected ${expr}')
-			// p.type_from_expr(expr.callee) // TODO: figure out/check if this is correct
+			// p.infer_type_from_expr(expr.callee) // TODO: figure out/check if this is correct
 		}
 		ast.IndexExpr {
 			// <left>[<index>]
 			panic('Unexpected ${expr}')
-			// p.type_from_expr(expr.left) // TODO: figure out/check if this is correct
+			// p.infer_type_from_expr(expr.left) // TODO: figure out/check if this is correct
 		}
 		ast.MemberExpr {
 			// <left>.<ident>
@@ -188,7 +188,7 @@ pub fn (mut p Parser) type_from_expr(expr ast.Expr) types.Type {
 		ast.GroupExpr {
 			// (<expr>)
 			panic('Unexpected ${expr}')
-			// p.type_from_expr(expr.expr) // TODO: figure out/check if this is correct
+			// p.infer_type_from_expr(expr.expr) // TODO: figure out/check if this is correct
 		}
 		ast.FnExpr {
 			panic('Unexpected ${expr}')
