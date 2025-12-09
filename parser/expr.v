@@ -283,21 +283,6 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 	tok := p.cur()
 	mut arguments := []ast.Expr{}
 
-	// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
-	if callee is ast.MemberExpr {
-		if callee.left is ast.IdentExpr {
-			key := p.facts.key // ScopeKey.from_id(expr.caller)
-			ident_left := (callee.left as ast.IdentExpr).value
-			obj_opt, _ := p.facts.find_object(ident_left, key) // TODO: make a find_var() ...
-			if obj_opt != none {
-				type := obj_opt.type()
-				if type is types.Struct {
-					arguments << callee.left
-				}
-			}
-		}
-	}
-
 	if tok.kind != .rpar {
 		for !p.done() {
 			arguments << p.expr(.lowest)
@@ -442,7 +427,6 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		p.peek(-1).lexeme
 	} else {
 		defer(fn) { p.state.variable_ident = '' }
-		p.state.variable_ident
 		if p.state.variable_ident == '' {
 			p.state.anonymous++
 			'anon_${p.state.anonymous}'
@@ -490,13 +474,12 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		)
 	}
 
-	// return_pos := p.cur().pos()
 	mut return_type := types.Type(types.Void(0)) // TODO: have a constant
 	if p.cur().kind in [.ident, .key_fn] {
 		return_type = p.type()
 	}
 
-	mut receiver := ?ast.Receiver(none)
+	mut receiver := ?ast.Receiver(none) // TODO: introduce an `is_method` `bool` and use 1st param instead.
 	if is_method {
 		receiver = ast.Receiver{
 			name:  receiver_ident.lexeme
@@ -510,13 +493,11 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	// NOTE: key state
 	p.facts.scope_enter(ast.Expr(ast.FnExpr{
 		ident:    ident
-		scope:    scope_def_key
 		receiver: receiver
 	}))
 	defer {
 		p.facts.scope_leave(ast.Expr(ast.FnExpr{
 			ident:    ident
-			scope:    scope_def_key
 			receiver: receiver
 		}))
 	}
@@ -569,7 +550,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	}
 
 	// NOTE: for now there's always a function body
-	mut wrapped_body := ?ast.Stmt(none)
+	mut wrapped_body := ?ast.Stmt(none) // TODO: make it always be there.. to avoid unwrapping everywhere
 	body := p.block_stmt()
 	if body is ast.ErrorStmt {
 		return ast.ErrorExpr{

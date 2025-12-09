@@ -5,6 +5,10 @@ import w.ast
 import w.facts as _ { Facts, ScopeKey }
 import w.types
 
+$if time_valid ? || time_all ? {
+	import time
+}
+
 @[params]
 pub struct CheckConfig {}
 
@@ -42,6 +46,10 @@ fn check_main(mut p ast.Program, node ast.FnExpr, mut facts Facts) {
 // check_and_prepare expects the program `p` to be a full program AST.
 pub fn check_and_prepare(mut p ast.Program, mut facts Facts, config CheckConfig) {
 	assert facts != unsafe { nil }
+	$if time_valid ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) { eprintln('> valid checked and prepared in ${sw.elapsed().debug()}') }
+	}
 
 	for stmt in p.body {
 		if stmt is ast.StructDeclStmt {
@@ -51,12 +59,13 @@ pub fn check_and_prepare(mut p ast.Program, mut facts Facts, config CheckConfig)
 			fn_expr := stmt.value
 			if fn_expr is ast.FnExpr {
 				if fn_expr.scope_id() == w.c_main_fn_scope_id {
-					// NOTE: this check is just leeching on the loop as an optimization
 					check_main(mut p, fn_expr, mut facts)
 				}
 			}
 		}
 	}
+
+	complete_types(mut p, mut facts, config) or { panic(err) }
 
 	rewrite(mut p, mut facts, config)
 

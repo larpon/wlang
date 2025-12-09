@@ -116,7 +116,6 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	ident := p.cur()
-	start_pos := p.cur().pos()
 	p.expect(.ident) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse declaration statement ${err.msg()}',
 			pos: ident.pos()
@@ -133,7 +132,7 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	defer { p.state.variable_ident = '' }
 	value := p.expr(.lowest)
 
-	// TODO: move to a checker step... ?
+	// TODO: move to a checker/valid step... ?
 	if e := value.lookup_ident(ident.lexeme) {
 		// a := a
 		if e is ast.IdentExpr {
@@ -144,21 +143,13 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	}
 
 	scope_id := p.facts.key.str()
-	ds := ast.DeclStmt{
+	return ast.DeclStmt{
 		pos:      ident.pos()
 		ident:    ident.lexeme
 		scope:    scope_id
 		value:    value
 		is_const: is_const
 	}
-	if p.mode != .types {
-		p.var_instance(ast.Stmt(ds)) or {
-			return p.error_stmt('(${@FILE_LINE}) could not register instantiation of "${ds.ident}": ${err.msg()}',
-				pos: start_pos
-			)
-		}
-	}
-	return ds
 }
 
 // assert_stmt parses `assert <expr>, <expr>`

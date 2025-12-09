@@ -185,7 +185,7 @@ pub fn (mut f Facts) scope_leave(node ast.Node) {
 		ast.Expr {
 			match node {
 				ast.FnExpr {
-					if receiver := node.receiver {
+					if _ := node.receiver {
 						f.key.pop()
 					}
 					f.key.pop()

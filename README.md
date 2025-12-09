@@ -51,3 +51,9 @@ fn main() {
   // TODO: assert $add(constant_value, 2) == 22
 }
 ```
+
+# NOTES
+
+Parse *all* top-level types via `p.parse_types` for *all* files being compiled.
+Then parse files normally this ensures all types are known and can thus be stuck on to
+ast nodes without worry.
