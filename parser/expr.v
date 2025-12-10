@@ -877,7 +877,9 @@ pub fn (mut p Parser) map_init_expr() ast.Expr {
 				break
 			}
 		} else {
-			// TODO: error
+			return p.error_expr('(${@FILE_LINE}) initialization of empty maps are not allowed. Use #[<type>]<type>{} instead',
+				pos: start_pos.extend(p.cur().pos())
+			)
 		}
 		if p.cur().kind != .rcbr {
 			return p.error_expr('(${@FILE_LINE}) expected "}" but got "${p.cur().kind}" at end of map init expression.',
