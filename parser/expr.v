@@ -833,12 +833,12 @@ pub fn (mut p Parser) map_init_expr() ast.Expr {
 	}
 
 	mut key_type := types.Type(types.Err{
-		value: p.make_w_error('(${@FILE_LINE}) could not resolve key type for map.',
+		value: p.make_w_error('(${@FILE_LINE}) could not resolve key type for map',
 			pos: start_pos
 		)
 	})
 	mut value_type := types.Type(types.Err{
-		value: p.make_w_error('(${@FILE_LINE}) could not resolve value type for map.',
+		value: p.make_w_error('(${@FILE_LINE}) could not resolve value type for map',
 			pos: start_pos
 		)
 	})
