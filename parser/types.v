@@ -54,8 +54,15 @@ pub fn (mut p Parser) type() types.Type {
 	type_ident := p.cur()
 	if p.match(.ident) {
 		if type_ident.lexeme.starts_with_capital() {
-			return types.Struct{
-				ident: type_ident.lexeme
+			type_opt, _ := p.facts.find_type(type_ident.lexeme, p.facts.key)
+			if type_opt != none {
+				return type_opt
+			} else {
+				return types.Err{
+					value: w.WError{
+						text: '(${@FILE_LINE}) unknown type for ident "${type_ident.lexeme}"'
+					}
+				}
 			}
 		} else if type_ident.lexeme == 'string' {
 			return types.Type(types.String(0))
