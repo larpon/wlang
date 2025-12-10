@@ -316,6 +316,13 @@ pub fn (mut p Parser) error_type(msg string, error_config ErrorConfig) types.Err
 }
 
 pub fn (mut p Parser) error(msg string, error_config ErrorConfig) {
+	p.errors << p.make_error(msg, error_config)
+	// TODO: make logic for syncronization of parser state somehow:
+	// https://craftinginterpreters.com/parsing-expressions.html#synchronizing-a-recursive-descent-parser
+	p.next() // advance just one token after error for now...
+}
+
+pub fn (p &Parser) make_error(msg string, error_config ErrorConfig) w.WError {
 	details := error_config.details
 	mut text := msg
 	if p.config.source.len > 0 {
@@ -352,8 +359,7 @@ pub fn (mut p Parser) error(msg string, error_config ErrorConfig) {
 		}
 		text += '\n' + excerpt
 	}
-
-	p.errors << w.WError{
+	return w.WError{
 		text:     text
 		location: w.Location{
 			path: if p.config.file != '' { p.config.file } else { '<memory>' }
@@ -361,10 +367,6 @@ pub fn (mut p Parser) error(msg string, error_config ErrorConfig) {
 		}
 		details:  details
 	}
-
-	// TODO: make logic for syncronization of parser state somehow:
-	// https://craftinginterpreters.com/parsing-expressions.html#synchronizing-a-recursive-descent-parser
-	p.next() // advance just one token after error for now...
 }
 
 pub fn (p &Parser) last_error() w.WError {
