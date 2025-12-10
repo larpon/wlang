@@ -152,17 +152,13 @@ fn complete_types_decl_stmt(decl_stmt ast.DeclStmt, mut facts Facts, config Chec
 	if var_value is ast.StructInitExpr {
 		// dump(var_value)
 		struct_ident := var_value.type_ident
-		type_opt, _ := facts.find_type(struct_ident, facts.key) // TODO: find_type_or_error(...) ??
-		type := if type_opt != none {
-			type_opt
-		} else {
+		type_type, _ := facts.find_type_or_error(struct_ident, facts.key) or {
 			panic('NOTE: this should never happen - all types should have been resolved at this point')
 		}
-		// type := obj.type()
 		var := types.Var{
 			// pos: node.pos
 			ident: var_ident
-			type:  type
+			type:  type_type
 		}
 		scope.insert(var_ident, var) or { panic(err) }
 		return

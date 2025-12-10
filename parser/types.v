@@ -54,16 +54,12 @@ pub fn (mut p Parser) type() types.Type {
 	type_ident := p.cur()
 	if p.match(.ident) {
 		if type_ident.lexeme.starts_with_capital() {
-			type_opt, _ := p.facts.find_type(type_ident.lexeme, p.facts.key)
-			if type_opt != none {
-				return type_opt
-			} else {
-				return types.Err{
-					value: w.WError{
-						text: '(${@FILE_LINE}) unknown type for ident "${type_ident.lexeme}"'
-					}
-				}
+			type_type, _ := p.facts.find_type_or_error(type_ident.lexeme, p.facts.key) or {
+				return p.error_type('(${@FILE_LINE}) unknown type for ident "${type_ident.lexeme}": ${err.msg()}',
+					pos: pos
+				)
 			}
+			return type_type
 		} else if type_ident.lexeme == 'string' {
 			return types.Type(types.String(0))
 		} else {
@@ -120,16 +116,12 @@ pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) types.Type {
 		}
 		ast.StructInitExpr {
 			panic('Unexpected ${expr}')
-			// type_opt, _ := p.facts.find_type(expr.type_ident, p.facts.key)
-			// if type_opt != none {
-			// 	type_opt
-			// } else {
-			// 	types.Err{
-			// 		value: w.WError{
-			// 			text: '(${@FILE_LINE}) unknown type for ident "${expr.type_ident}"'
-			// 		}
-			// 	}
+			// type_type, _ := p.facts.find_type_or_error(expr.type_ident, p.facts.key) or {
+			// 	return p.error_type('(${@FILE_LINE}) unknown type for ident "${expr.type_ident}": ${err.msg()}',
+			// 		pos: expr.pos
+			// 	)
 			// }
+			// type_type
 		}
 		ast.ArrayInitExpr {
 			expr.type
@@ -142,16 +134,12 @@ pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) types.Type {
 			// }
 		}
 		ast.IdentExpr {
-			type_opt, _ := p.facts.find_type(expr.value, p.facts.key)
-			if type_opt != none {
-				type_opt
-			} else {
-				types.Err{
-					value: w.WError{
-						text: '(${@FILE_LINE}) unknown type for ident "${expr.value}"'
-					}
-				}
+			type_type, _ := p.facts.find_type_or_error(expr.value, p.facts.key) or {
+				return p.error_type('(${@FILE_LINE}) unknown type for ident "${expr.value}": ${err.msg()}',
+					pos: expr.pos
+				)
 			}
+			type_type
 		}
 		ast.InfixExpr {
 			// <left> +/-/>/< <right>

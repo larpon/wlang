@@ -161,31 +161,29 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 		ident := value.type_ident
 
 		key := ScopeKey.from_id('${stmt.scope}.${ident}')
-		type_opt, scope := facts.find_type(ident, key)
-		if type_opt != none {
-			// TODO: implement a types.expect() or { error } ??
-			type := type_opt as types.Struct
-			methods := type.methods
-			for method_type in methods {
-				skey := '${scope.name}.${ident}.${method_type.ident}'
-
-				global_index := facts.vm_struct_method_index_get(skey)
-				struct_name_symbol := c.resolve_var(stmt.ident) or {
-					c.error('resolving of "${stmt.ident}" failed: ${err.msg()}', pos: value.pos)
-					return
-				}
-				// the struct instance
-				if facts.has_main_fn { // TODO: figure out using type system or scope instead?
-					c.emit_op_byte(.get_local, u8(symbol.index))
-				} else {
-					c.emit_op_byte(.get_global, u8(struct_name_symbol.index))
-				}
-				c.emit_constant(method_type.ident)
-				c.emit_constant(global_index)
-				c.emit_op_byte(.member_set, u8(w.MemberType.method))
-			}
-		} else {
+		type_type, scope := facts.find_type_or_error(ident, key) or {
 			panic('(${@FILE_LINE}) could not find type for ${ident}')
+		}
+		// TODO: implement a types.expect() or { error } ??
+		type := type_type as types.Struct
+		methods := type.methods
+		for method_type in methods {
+			skey := '${scope.name}.${ident}.${method_type.ident}'
+
+			global_index := facts.vm_struct_method_index_get(skey)
+			struct_name_symbol := c.resolve_var(stmt.ident) or {
+				c.error('resolving of "${stmt.ident}" failed: ${err.msg()}', pos: value.pos)
+				return
+			}
+			// the struct instance
+			if facts.has_main_fn { // TODO: figure out using type system or scope instead?
+				c.emit_op_byte(.get_local, u8(symbol.index))
+			} else {
+				c.emit_op_byte(.get_global, u8(struct_name_symbol.index))
+			}
+			c.emit_constant(method_type.ident)
+			c.emit_constant(global_index)
+			c.emit_op_byte(.member_set, u8(w.MemberType.method))
 		}
 
 		// TODO: also make this work (without a main() defined) where struct type is declared *after* use??

@@ -419,11 +419,11 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 	// empty bodied struct
 	if p.match(.rcbr) {
 		if p.mode == .types {
-			type, _ := p.facts.find_type(ident, p.facts.key)
-			if type == none {
+			type_obj, _ := p.facts.find_type(ident, p.facts.key)
+			if type_obj == none {
 				scope.insert(ident, types.Type(st)) or { panic(err) }
 			} else {
-				ost := type as types.Struct
+				ost := type_obj as types.Struct
 				st.methods = ost.methods
 				scope.update(ident, types.Type(st)) or { panic(err) } // TODO: upsert ??
 			}

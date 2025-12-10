@@ -105,6 +105,15 @@ pub fn (f &Facts) find_type(ident string, key ScopeKey) (?types.Type, &Scope) {
 	return none, unsafe { nil }
 }
 
+pub fn (f &Facts) find_type_or_error(ident string, key ScopeKey) !(types.Type, &Scope) {
+	obj_type, scope := f.find_type(ident, key)
+	if obj_type == none {
+		return error('(${@FILE_LINE}) could not find identifier "${ident}" from scope id "${key}"')
+	} else {
+		return obj_type, scope
+	}
+}
+
 pub fn (mut f Facts) reset_key() {
 	f.key = c_default_key
 }
@@ -137,14 +146,14 @@ pub fn (mut f Facts) mark(node ast.Node, mark Mark) {
 								mut skey := ScopeKey.from_id(scope_id)
 								skey.pop() // method ident
 								struct_ident := skey.pop()
-								type_opt, mut scope := f.find_type(struct_ident, skey)
-								if type_opt != none {
-									mut typ := type_opt as types.Struct
-									typ.remove_method(node.ident)
-									scope.update(struct_ident, types.Type(typ)) or { panic(err) }
-								} else {
+
+								type_type, mut scope := f.find_type_or_error(struct_ident,
+									skey) or {
 									panic('(${@FILE_LINE}) no type found for struct "${struct_ident}"... this should not happen')
 								}
+								mut typ := type_type as types.Struct
+								typ.remove_method(node.ident)
+								scope.update(struct_ident, types.Type(typ)) or { panic(err) }
 							}
 						}
 					}

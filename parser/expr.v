@@ -516,22 +516,18 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		}
 		if is_method {
 			receiver := parameters[0]
-
-			type_opt, _ := p.facts.find_type(receiver.type.ident(), p.facts.key)
-			mut obj := types.Type{}
-			if type_opt != none {
-				mut st := type_opt as types.Struct // TODO: will not work for e.g. alias methods so will have to check for other types here...
-				st.methods << types.Method{
-					ident: ident
-					type:  fn_type
-				}
-				obj = types.Type(st)
-				scope_def.update(receiver.type.ident(), obj) or { panic(err) }
-			} else {
-				return p.error_expr('(${@FILE_LINE}) unknown receiver type "${receiver.type.ident()}"',
+			type_type, _ := p.facts.find_type_or_error(receiver.type.ident(), p.facts.key) or {
+				return p.error_expr('(${@FILE_LINE}) unknown receiver type "${receiver.type.ident()}": ${err.msg()}',
 					pos: receiver.pos
 				)
 			}
+			mut st := type_type as types.Struct // TODO: will not work for e.g. alias methods so will have to check for other types here...
+			st.methods << types.Method{
+				ident: ident
+				type:  fn_type
+			}
+			obj := types.Type(st)
+			scope_def.update(receiver.type.ident(), obj) or { panic(err) }
 			// register the receiver in the function body scope
 			scope_body.insert(receiver.ident, obj) or { panic(err) }
 		} else {
@@ -669,15 +665,13 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 
 	if p.mode != .types {
 		// TODO: should probably be in a checker step - not checked in CI/tests currently
-		type_opt, _ := p.facts.find_type(ident.lexeme, p.facts.key)
-		if type_opt != none {
-			if type_opt !is types.Struct {
-				return p.error_expr('(${@FILE_LINE}) expected struct type for "${ident.lexeme}" got "${type_opt.type_name()}" instead',
-					pos: start_pos
-				)
-			}
-		} else {
-			return p.error_expr('(${@FILE_LINE}) expected struct type for "${ident.lexeme}" but no types was found',
+		type_type, _ := p.facts.find_type_or_error(ident.lexeme, p.facts.key) or {
+			return p.error_expr('(${@FILE_LINE}) expected struct type for "${ident.lexeme}" but no type was found: ${err.msg()}',
+				pos: start_pos
+			)
+		}
+		if type_type !is types.Struct {
+			return p.error_expr('(${@FILE_LINE}) expected struct type for "${ident.lexeme}" got "${type_type.type_name()}" instead',
 				pos: start_pos
 			)
 		}
