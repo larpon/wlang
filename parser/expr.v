@@ -831,7 +831,7 @@ pub fn (mut p Parser) map_init_expr() ast.Expr {
 			pos: start_pos
 		)
 	}
-	// TODO: type for multiple types ??!
+
 	mut key_type := types.Type(types.Err{
 		value: p.make_error('(${@FILE_LINE}) could not resolve key type for map.',
 			pos: start_pos
