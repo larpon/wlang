@@ -103,14 +103,14 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 			if mut node is ast.CallExpr {
 				call_expr := node
 				callee := call_expr.callee
-				key := ScopeKey.from_id(call_expr.caller)
+				key := ScopeKey.from_id(call_expr.scope_id)
 				match callee {
 					ast.IdentExpr {
 						ident := callee.value
 						obj_opt, scope := facts.find_object(ident, key)
 						if obj_opt != none {
 							isk := '${scope.name}.${ident}'
-							ctx.used_calls[call_expr.caller][isk] = call_expr.caller == isk
+							ctx.used_calls[call_expr.scope_id][isk] = call_expr.scope_id == isk
 							ctx.call_s[isk]++
 						}
 					}
@@ -126,7 +126,7 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 										key)
 									if st_type_obj_opt != none {
 										sssk := '${st_type_obj_scope.name}.${type.ident}.${callee.ident}'
-										ctx.used_calls[call_expr.caller][sssk] = call_expr.caller == sssk
+										ctx.used_calls[call_expr.scope_id][sssk] = call_expr.scope_id == sssk
 										ctx.call_s[sssk]++
 									}
 								}
@@ -244,11 +244,11 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 	if facts.has_main_fn {
 		p.body << ast.Stmt(ast.ExprStmt{
 			expr: ast.CallExpr{
-				callee: ast.Expr(ast.IdentExpr{
+				callee:   ast.Expr(ast.IdentExpr{
 					value: w.c_main_fn_ident
 					scope: w.c_main_fn_scope
 				})
-				caller: w.c_main_fn_scope
+				scope_id: w.c_main_fn_scope
 			}
 		})
 	}

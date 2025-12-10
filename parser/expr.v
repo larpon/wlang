@@ -302,10 +302,10 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 	}
 
 	ce := ast.CallExpr{
-		pos:    start_pos
-		callee: callee
-		args:   arguments
-		caller: p.facts.key.str()
+		pos:      start_pos
+		callee:   callee
+		args:     arguments
+		scope_id: p.facts.key.str()
 	}
 	// if p.mode != .types {
 	// 	p.facts.call_exprs << ce

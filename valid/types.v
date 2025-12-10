@@ -52,7 +52,7 @@ fn complete_types_expr(mut expr ast.Expr, mut facts Facts, config CheckConfig) !
 			// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
 			if callee is ast.MemberExpr {
 				if callee.left is ast.IdentExpr {
-					key := facts.key // ScopeKey.from_id(expr.caller)
+					key := facts.key // ScopeKey.from_id(expr.scope_id)
 					ident_left := (callee.left as ast.IdentExpr).value
 					obj_opt, _ := facts.find_object(ident_left, key) // TODO: make a find_var() ...
 					if obj_opt != none {

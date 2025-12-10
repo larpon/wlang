@@ -502,10 +502,10 @@ pub fn (fps []FnParameter) type() []types.Parameter {
 // <callee>(<args>)
 pub struct CallExpr {
 pub mut:
-	pos    w.Pos
-	callee Expr
-	args   []Expr
-	caller string // a scope key e.g. `main.module.main`
+	pos      w.Pos
+	callee   Expr
+	args     []Expr
+	scope_id string // a scope key e.g. `main.module.main`
 }
 
 // <left>[<index>]
