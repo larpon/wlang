@@ -345,16 +345,12 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 	arg_count := expr.args.len
 
 	if arg_count > 255 {
-		// TODO: how to get name of function here??
-		c.error('(${@FILE_LINE}) function argument list is > 255 (too many)',
+		fn_name := c.facts().call_expr_fn_name(expr)
+		c.error('(${@FILE_LINE}) function "${fn_name}" argument list is > 255 (too many)',
 			pos: expr.pos
 		)
 		return
 	}
-
-	// op_code := unsafe { OpCode(c.fun.chunk.code[c.i_last_op]) }
-	// dump(op_code)
-	// if op_code == .member_get {
 
 	c.expr(expr.callee)
 	for arg_expr in expr.args {

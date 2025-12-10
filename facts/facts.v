@@ -204,3 +204,21 @@ pub fn (mut f Facts) scope_leave(node ast.Node) {
 		}
 	}
 }
+
+// TODO: this should maybe return a more "juicy" struct with various info so the caller can choose in more
+// detail what/how to show the various info coming from the type system. E.g. the struct name
+// if MemberExpr left side is a struct etc...
+pub fn (f &Facts) call_expr_fn_name(expr ast.CallExpr) string {
+	callee := expr.callee
+	return match callee {
+		ast.IdentExpr {
+			callee.value
+		}
+		ast.MemberExpr {
+			callee.ident
+		}
+		else {
+			'<unknown>'
+		}
+	}
+}
