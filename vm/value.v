@@ -36,7 +36,7 @@ pub:
 	ident string
 pub mut:
 	fields  map[string]Value
-	methods map[string]Value // TODO: store methods as `map[ident]Value` on the VM instead since methods can not be redefined and thus we save a lot of memory on not storing each method instance for exh struct instance
+	methods map[string]Value
 }
 
 pub fn Struct.create(ident string, values ...Value) Struct {

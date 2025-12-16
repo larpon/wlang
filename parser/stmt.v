@@ -142,11 +142,11 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 		}
 	}
 
-	scope_id := p.facts.key.str()
+	scope_id := p.facts.scope_id()
 	return ast.DeclStmt{
 		pos:      ident.pos()
 		ident:    ident.lexeme
-		scope:    scope_id
+		scope_id: scope_id
 		value:    value
 		is_const: is_const
 	}
@@ -387,8 +387,8 @@ pub fn (mut p Parser) return_stmt() ast.Stmt {
 // struct_decl_stmt parses `struct Name <{fields}>`
 pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		eprintln('> ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	start_pos := p.cur().pos()
 	p.expect(.key_struct) or {
@@ -429,9 +429,9 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 			}
 		}
 		return ast.StructDeclStmt{
-			pos:   start_pos
-			ident: ident
-			scope: p.facts.key.str()
+			pos:      start_pos
+			ident:    ident
+			scope_id: p.facts.scope_id()
 		}
 	}
 	mut fields := []ast.StructField{}
@@ -455,10 +455,10 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 				}
 			}
 			return ast.StructDeclStmt{
-				pos:    start_pos
-				ident:  ident
-				scope:  p.facts.key.str()
-				fields: fields
+				pos:      start_pos
+				ident:    ident
+				scope_id: p.facts.scope_id()
+				fields:   fields
 			}
 		}
 	}
@@ -500,7 +500,7 @@ pub fn (mut p Parser) fn_decl() ast.Stmt {
 	return ast.DeclStmt{
 		pos:      start_pos
 		ident:    fn_expr.ident
-		scope:    p.facts.key.str()
+		scope_id: p.facts.scope_id()
 		value:    fn_expr
 		is_const: true
 	}

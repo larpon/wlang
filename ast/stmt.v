@@ -128,7 +128,7 @@ pub struct DeclStmt {
 pub mut:
 	pos      w.Pos
 	ident    string
-	scope    string
+	scope_id string
 	value    Expr
 	is_const bool
 }
@@ -184,15 +184,15 @@ pub mut:
 // `struct St { f1 int ... }`
 pub struct StructDeclStmt {
 pub mut:
-	pos   w.Pos
-	ident string
-	scope string
+	pos      w.Pos
+	ident    string
+	scope_id string
 	// array is used to be able control/maintain the order
 	fields []StructField
 }
 
 pub fn (sds &StructDeclStmt) scope_id() string {
-	return '${sds.scope}.${sds.ident}'
+	return '${sds.scope_id}.${sds.ident}'
 }
 
 pub fn (sds &StructDeclStmt) type() types.Struct {

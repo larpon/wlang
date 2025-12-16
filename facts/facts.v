@@ -47,7 +47,11 @@ pub fn (mut k ScopeKey) add(s string) {
 	k.s << s
 }
 
-pub fn (k ScopeKey) str() string {
+// pub fn (k ScopeKey) str() string {
+// 	return k.s.join('.')
+// }
+
+pub fn (k ScopeKey) id() string {
 	return k.s.join('.')
 }
 
@@ -56,7 +60,7 @@ pub fn Facts.new() &Facts {
 }
 
 pub fn (mut f Facts) scope(key ScopeKey) &Scope {
-	k := key.str()
+	k := key.id()
 	return f.scopes[k] or {
 		s := Scope.new(k)
 		f.scopes[k] = s
@@ -65,14 +69,14 @@ pub fn (mut f Facts) scope(key ScopeKey) &Scope {
 }
 
 pub fn (mut f Facts) find_scope(key ScopeKey) ?&Scope {
-	k := key.str()
+	k := key.id()
 	return f.scopes[k] or { none }
 }
 
 pub fn (f &Facts) find_object(ident string, key ScopeKey) (?types.Object, &Scope) {
 	// eprintln('> facts scope ${key} locating ${ident}...')
 	mut k := key
-	mut scope := f.scopes[k.str()] or {
+	mut scope := f.scopes[k.id()] or {
 		// eprintln('no scope ${k}')
 		if k.len() > 0 {
 			k.pop()
@@ -167,6 +171,10 @@ pub fn (mut f Facts) mark(node ast.Node, mark Mark) {
 			panic('(${@FILE_LINE}) unsupported node type ${node.type_name()} for marking')
 		}
 	}
+}
+
+pub fn (f &Facts) scope_id() string {
+	return f.key.id()
 }
 
 pub fn (mut f Facts) scope_enter(node ast.Node) {

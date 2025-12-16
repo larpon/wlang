@@ -174,7 +174,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
 			if expr.left is ast.IdentExpr {
 				ident_left := (expr.left as ast.IdentExpr).value
-				key := ScopeKey.from_id(expr.scope)
+				key := ScopeKey.from_id(expr.scope_id)
 				obj_opt, _ := c.facts().find_object(ident_left, key)
 				if obj_opt != none {
 					obj_type := obj_opt.type()

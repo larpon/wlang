@@ -160,7 +160,7 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 	} else if value is ast.StructInitExpr {
 		ident := value.type_ident
 
-		key := ScopeKey.from_id('${stmt.scope}.${ident}')
+		key := ScopeKey.from_id('${stmt.scope_id}.${ident}')
 		type_type, scope := facts.find_type_or_error(ident, key) or {
 			panic('(${@FILE_LINE}) could not find type for ${ident}')
 		}

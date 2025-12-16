@@ -55,9 +55,9 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 				return p.struct_init_expr()
 			}
 			return ast.IdentExpr{
-				pos:   tok.pos()
-				value: tok.lexeme
-				scope: p.facts.key.str()
+				pos:      tok.pos()
+				value:    tok.lexeme
+				scope_id: p.facts.scope_id()
 			}
 		}
 		.key_true {
@@ -277,8 +277,8 @@ pub fn call_expr(mut p Parser, left ast.Expr) ast.Expr {
 
 fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		eprintln('> ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	tok := p.cur()
 	mut arguments := []ast.Expr{}
@@ -305,7 +305,7 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 		pos:      start_pos
 		callee:   callee
 		args:     arguments
-		scope_id: p.facts.key.str()
+		scope_id: p.facts.scope_id()
 	}
 	// if p.mode != .types {
 	// 	p.facts.call_exprs << ce
@@ -355,8 +355,8 @@ pub fn (mut p Parser) fn_expr() ast.Expr {
 // fn_expr parses code like `fn <(r Receiver)> <ident>(<parameter,>?) <{block stmt}>`
 pub fn fn_expr(mut p Parser) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} (${p.facts.key}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.key}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		eprintln('> ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	start_pos := p.cur().pos()
 	p.expect(.key_fn) or {
@@ -489,7 +489,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	}
 
 	mut scope_def := p.scope()
-	scope_def_key := p.facts.key.str()
+	scope_def_key := p.facts.scope_id()
 
 	p.facts.scope_enter(ast.Expr(ast.FnExpr{
 		ident:     ident
@@ -506,7 +506,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 
 	// open scope for this function or method
 	mut scope_body := p.scope()
-	// scope_body_key := p.facts.key.str()
+	// scope_body_key := p.facts.scope_id()
 
 	if p.mode != .types {
 		// TODO: incapsulate this in a "p.register_type" method or something??
@@ -600,7 +600,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	return ast.FnExpr{
 		pos:         start_pos
 		ident:       ident
-		scope:       scope_def_key
+		scope_id:    scope_def_key
 		is_method:   is_method
 		captures:    captures
 		params:      parameters
@@ -632,18 +632,18 @@ pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
 	}
 
 	return ast.MemberExpr{
-		pos:   start_pos
-		ident: ident.lexeme
-		left:  left
-		scope: p.facts.key.str()
+		pos:      start_pos
+		ident:    ident.lexeme
+		left:     left
+		scope_id: p.facts.scope_id()
 	}
 }
 
 // <ident>{ f1: <expr>, f2: ... }
 pub fn (mut p Parser) struct_init_expr() ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.key.str()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		eprintln('> ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	if p.skip() {
 		return p.no_expr()

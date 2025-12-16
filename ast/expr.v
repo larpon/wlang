@@ -369,13 +369,13 @@ pub fn (kve &KeyValueExpr) key_as_string() string {
 
 pub struct IdentExpr {
 pub mut:
-	pos   w.Pos
-	value string
-	scope string
+	pos      w.Pos
+	value    string
+	scope_id string
 }
 
 pub fn (ie &IdentExpr) scope_id() string {
-	return '${ie.scope}.${ie.value}'
+	return '${ie.scope_id}.${ie.value}'
 }
 
 //
@@ -414,7 +414,7 @@ pub mut:
 	pos         w.Pos
 	ident       string
 	body        Stmt
-	scope       string
+	scope_id    string
 	params      []FnParameter
 	captures    []string
 	is_method   bool // if `true`, the first `FnParameter` will be the receiver (use `FnExpr.receiver()` method)
@@ -423,16 +423,16 @@ pub mut:
 
 pub fn (fe FnExpr) scope_type_key() string {
 	if receiver := fe.receiver() {
-		return '${fe.scope}.${receiver.type.ident()}'
+		return '${fe.scope_id}.${receiver.type.ident()}'
 	}
-	return '${fe.scope}.${fe.ident}'
+	return '${fe.scope_id}.${fe.ident}'
 }
 
 pub fn (fe FnExpr) scope_id() string {
 	if fe.is_method {
 		return '${fe.scope_type_key()}.${fe.ident}'
 	}
-	return '${fe.scope}.${fe.ident}'
+	return '${fe.scope_id}.${fe.ident}'
 }
 
 pub fn (fe FnExpr) type() types.FnType {
@@ -519,10 +519,10 @@ pub mut:
 // <left>.<ident>
 pub struct MemberExpr {
 pub mut:
-	pos   w.Pos
-	left  Expr
-	ident string
-	scope string
+	pos      w.Pos
+	left     Expr
+	ident    string
+	scope_id string
 }
 
 // (<expr)

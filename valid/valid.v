@@ -145,8 +145,9 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 				type_opt, _ := facts.find_type(ident, key)
 				if type_opt != none {
 					if type_opt is types.FnType {
-						ctx.used_calls[node.scope][key.str()] = false
-						ctx.call_s[key.str()]++
+						ident_scope_id := key.id()
+						ctx.used_calls[node.scope_id][ident_scope_id] = false
+						ctx.call_s[ident_scope_id]++
 					}
 				}
 			}
@@ -245,8 +246,8 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 		p.body << ast.Stmt(ast.ExprStmt{
 			expr: ast.CallExpr{
 				callee:   ast.Expr(ast.IdentExpr{
-					value: w.c_main_fn_ident
-					scope: w.c_main_fn_scope
+					value:    w.c_main_fn_ident
+					scope_id: w.c_main_fn_scope
 				})
 				scope_id: w.c_main_fn_scope
 			}
