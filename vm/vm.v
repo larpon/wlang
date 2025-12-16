@@ -399,7 +399,7 @@ pub fn (mut v VM) run(closure Closure, config CompilerConfig) Result {
 					return .runtime_error
 				}
 
-				// TODO: this couls be a fixed size array on the stack and just a length sat on Closure...
+				// TODO: this could be a fixed size array on the stack and just a length sat on Closure...
 				mut free_values := []Value{}
 				for i := 0; i < num_free; i++ {
 					si := v.stack_ip - num_free + i
