@@ -131,11 +131,20 @@ pub fn (mut p Parser) comment() {
 			// TODO: record comment by position or use some token index anchor?
 			p.index++
 			t = p.tokens[p.index] or { token.eof() }
+			if t.kind == .lcbr {
+				p.state.depth++
+			} else if t.kind == .rcbr {
+				p.state.depth--
+			}
+			if t.kind in p.ignore {
+				p.index++
+				continue
+			}
 		}
 	}
 }
 
-// next forwards the parser by 1 token and returns current token.
+// next forwards the parser by 1 token while the token is not ignored, then return it.
 pub fn (mut p Parser) next() token.Token {
 	p.index++
 	for {
