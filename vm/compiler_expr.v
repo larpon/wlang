@@ -146,7 +146,8 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			}
 		}
 		ast.StructInitExpr {
-			assert expr.fields.len <= 255, 'TODO: struct fields length'
+			// TODO: this should ideally be statically checked in a checker step
+			assert expr.fields.len <= w.c_max_struct_fields
 			ident := expr.type_ident
 			// TODO: this should ideally be statically checked in a checker step
 			_ := c.resolve_var(ident) or {

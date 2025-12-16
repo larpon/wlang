@@ -7,6 +7,7 @@ pub const c_program_fn_ident = '<program>'
 
 pub const c_max_fn_parameters = 127
 pub const c_max_closure_captures = 127
+pub const c_max_struct_fields = 1023
 
 pub enum Type {
 	unknown
