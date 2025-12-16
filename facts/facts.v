@@ -47,10 +47,6 @@ pub fn (mut k ScopeKey) add(s string) {
 	k.s << s
 }
 
-// pub fn (k ScopeKey) str() string {
-// 	return k.s.join('.')
-// }
-
 pub fn (k ScopeKey) id() string {
 	return k.s.join('.')
 }
