@@ -286,12 +286,17 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 	if tok.kind != .rpar {
 		for !p.done() {
 			arguments << p.expr(.lowest)
-			// TODO: limit amount of arguments!?
 			if p.match(.comma) {
 				continue
 			}
 			break
 		}
+	}
+
+	if arguments.len > w.c_max_fn_parameters {
+		return p.error_expr('(${@FILE_LINE}) argument list of call is longer than the allowed ${w.c_max_fn_parameters}',
+			pos: start_pos.extend(p.cur().pos())
+		)
 	}
 
 	// paren :=
@@ -301,16 +306,12 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 		)
 	}
 
-	ce := ast.CallExpr{
+	return ast.CallExpr{
 		pos:      start_pos
 		callee:   callee
 		args:     arguments
 		scope_id: p.facts.scope_id()
 	}
-	// if p.mode != .types {
-	// 	p.facts.call_exprs << ce
-	// }
-	return ce
 }
 
 // index_expr parses code like `<left expr>[<index expr>]`
@@ -410,7 +411,6 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 					)
 				}
 				captures << capture_ident.lexeme
-				// TODO: limit amount of arguments!?
 				if p.match(.comma) {
 					continue
 				}
@@ -424,6 +424,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		}
 	}
 
+	// Guarantee an ident
 	ident := if p.match(.ident) {
 		p.peek(-1).lexeme
 	} else {
@@ -436,9 +437,14 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		}
 	}
 
+	if captures.len > w.c_max_closure_captures {
+		return p.error_expr('(${@FILE_LINE}) capture list of "${ident}" is longer than the allowed ${w.c_max_closure_captures}',
+			pos: start_pos.extend(p.cur().pos())
+		)
+	}
+
 	p.expect(.lpar) or {
-		fn_name := if ident != '' { '"' + ident + '" ' } else { '' }
-		return p.error_expr('(${@FILE_LINE}) no "(" found in function ${fn_name}declaration statement ${err.msg()}',
+		return p.error_expr('(${@FILE_LINE}) no "(" found in function "${ident}" declaration statement ${err.msg()}',
 			pos: p.cur().pos()
 		)
 	}
@@ -455,8 +461,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	for !p.done() && p.cur().kind != .rpar {
 		param_ident := p.cur()
 		p.expect(.ident) or {
-			fn_name := if ident != '' { '"' + ident + '" ' } else { '' }
-			return p.error_expr('(${@FILE_LINE}) no identifier found in function ${fn_name}parameters declaration statement ${err.msg()}',
+			return p.error_expr('(${@FILE_LINE}) no identifier found in function "${ident}" parameters declaration statement ${err.msg()}',
 				pos: p.cur().pos()
 			)
 		}
@@ -469,16 +474,20 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		}
 
 		parameters << parameter
-		// TODO: limit amount of arguments!?
 		if p.match(.comma) {
 			continue
 		}
 		break
 	}
 
+	if parameters.len > w.c_max_fn_parameters {
+		return p.error_expr('(${@FILE_LINE}) parameter list of "${ident}" is longer than the allowed ${w.c_max_fn_parameters}',
+			pos: start_pos.extend(p.cur().pos())
+		)
+	}
+
 	p.expect(.rpar) or {
-		fn_name := if ident != '' { '"' + ident + '" ' } else { '' }
-		return p.error_expr('(${@FILE_LINE}) could not parse end of ${fn_name}call expression ${err.msg()}',
+		return p.error_expr('(${@FILE_LINE}) could not parse end of "${ident}" call expression ${err.msg()}',
 			pos: p.cur().pos()
 		)
 	}

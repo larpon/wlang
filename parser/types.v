@@ -20,11 +20,14 @@ pub fn (mut p Parser) fn_type() !types.FnType {
 			ident: '??TODO??'
 			type:  type
 		}
-		// TODO: limit amount of arguments!?
 		if p.match(.comma) {
 			continue
 		}
 		break
+	}
+
+	if parameters.len > w.c_max_fn_parameters {
+		return error('(${@FILE_LINE}) parameter list is longer than the allowed ${w.c_max_fn_parameters}')
 	}
 
 	p.expect(.rpar) or {
