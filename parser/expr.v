@@ -489,7 +489,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	}
 
 	mut scope_def := p.scope()
-	scope_def_key := p.facts.scope_id()
+	scope_def_id := p.facts.scope_id()
 
 	p.facts.scope_enter(ast.Expr(ast.FnExpr{
 		ident:     ident
@@ -600,7 +600,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	return ast.FnExpr{
 		pos:         start_pos
 		ident:       ident
-		scope_id:    scope_def_key
+		scope_id:    scope_def_id
 		is_method:   is_method
 		captures:    captures
 		params:      parameters
