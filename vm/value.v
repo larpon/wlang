@@ -140,7 +140,7 @@ pub fn (v Value) literal() string {
 			for field, val in v.fields {
 				s += '  ${field}: ${val.literal()}\n'
 			}
-			// TODO: methods?
+			// NOTE: methods are separate FnExpr, so no need to include them here.
 			s += '}'
 			s
 		}
