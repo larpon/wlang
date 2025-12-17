@@ -176,6 +176,9 @@ pub fn (mut l Lexer) lex() token.Token {
 			`#` {
 				return token.make(.hash, ch_ascii, pos)
 			}
+			`$` {
+				return token.make(.dollar, ch_ascii, pos)
+			}
 			else {}
 		}
 

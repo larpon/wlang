@@ -27,6 +27,7 @@ pub type Expr = ErrorExpr
 	| MemberExpr // <left>.<ident>
 	| GroupExpr // (<expr>)
 	| FnExpr // fn<?ident>(<args>) <type> ?<{body}>
+	| CompTimeExpr // $<ident> <expr>
 
 // | Comment
 
@@ -119,6 +120,9 @@ pub fn (e Expr) contains_ident(ident string) bool {
 
 			exprs_has || init_has || cap_has || e.len.contains_ident(ident)
 		}
+		CompTimeExpr {
+			e.expr.contains_ident(ident)
+		}
 		// Comment {
 		// 	false
 		// }
@@ -175,6 +179,9 @@ pub fn (e Expr) lookup_ident(ident string) ?Expr {
 		}
 		MapInitExpr {
 			// TODO: none
+		}
+		CompTimeExpr {
+			e.expr.contains_ident(ident)
 		}
 		// Comment {
 		// 	// none
@@ -255,6 +262,9 @@ pub fn (e Expr) scope_string() string {
 		FnExpr {
 			// TODO: implement this
 			'TODO: scope_string for ${e}'
+		}
+		CompTimeExpr {
+			'($${e.ident} ${e.expr.scope_string()})'
 		}
 	}
 }
@@ -530,4 +540,13 @@ pub struct GroupExpr {
 pub mut:
 	pos  w.Pos
 	expr Expr
+}
+
+// $<ident> <expr>
+pub struct CompTimeExpr {
+pub mut:
+	pos   w.Pos
+	ident string
+	expr  Expr
+	// scope_id string
 }

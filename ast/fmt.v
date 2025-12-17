@@ -248,6 +248,9 @@ pub fn (mut f Fmt) expr(expr Expr) string {
 		ErrorExpr {
 			'/* Error: ${expr.value.text.replace('\n', ' ')} */'
 		}
+		CompTimeExpr {
+			'$${expr.ident} ${f.expr(expr.expr)}'
+		}
 		// Comment {
 		// 	'${expr.tok.lexeme}'
 		// }

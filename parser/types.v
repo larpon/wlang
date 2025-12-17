@@ -193,6 +193,10 @@ pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) types.Type {
 			panic('Unexpected ${expr}')
 			// expr.type()
 		}
+		ast.CompTimeExpr {
+			panic('Unexpected ${expr}')
+			// p.infer_type_from_expr(expr.expr)
+		}
 		// ast.Comment {
 		// 	ast.Type.primitive(.comment)
 		// }

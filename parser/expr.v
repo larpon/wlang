@@ -80,6 +80,9 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 		.hash {
 			return p.map_init_expr()
 		}
+		.dollar {
+			return p.comp_time_expr()
+		}
 		else {
 			return p.error_expr('(${@FILE_LINE}) no match for primary expression for Kind.${tok.kind} (${tok.lexeme}).',
 				pos: tok.pos()
@@ -931,5 +934,50 @@ pub fn (mut p Parser) map_init_expr() ast.Expr {
 			pos:   start_pos
 			value: '${kv_exprs.len}'
 		})
+	}
+}
+
+pub fn (mut p Parser) comp_time_expr() ast.Expr {
+	$if trace_parser ? {
+		eprintln('> ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+	}
+
+	p.expect(.dollar) or {
+		return p.error_expr('(${@FILE_LINE}) parsing compile time expression failed: ${err.msg()}',
+			pos: p.cur().pos()
+		)
+	}
+
+	tok := p.cur()
+	start_pos := tok.pos()
+
+	p.expect(.ident) or {
+		return p.error_expr('(${@FILE_LINE}) could not parse identifier of compile time expression: ${err.msg()}',
+			pos: start_pos
+		)
+	}
+	ident := tok.lexeme
+
+	if ident != 'run' {
+		// TODO: add error test
+		return p.error_expr('(${@FILE_LINE}) unsupported compile time expression type "${ident}"',
+			pos: start_pos
+		)
+	}
+
+	expr := p.expr(.lowest)
+
+	if p.prev().kind == .rpar {
+		p.index-- // TODO: this is odd. If not here `primary_expr` will do `p.next()` as part of it's loop. Figure out how to do this in a nice way
+		$if trace_parser ? {
+			eprintln('+ HACK ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		}
+	}
+
+	return ast.CompTimeExpr{
+		pos:   start_pos
+		ident: ident
+		expr:  expr
 	}
 }

@@ -219,6 +219,9 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 		ast.CallExpr {
 			c.call_expr(expr)
 		}
+		ast.CompTimeExpr {
+			c.comp_time_expr(expr)
+		}
 		else {
 			panic('(${@FILE_LINE}) unimplemented expr: ${expr}')
 		}
@@ -358,4 +361,71 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 		c.expr(arg_expr)
 	}
 	c.emit_op_byte(.call, u8(arg_count))
+}
+
+pub fn (mut c Compiler) comp_time_expr(expr ast.CompTimeExpr) {
+	// TODO: make this happen after parsing instead so ideally the value can be written as a *LitExpr node to the final program...
+	if expr.ident == 'run' {
+		call_expr := (expr.expr as ast.CallExpr)
+		// dump(call_expr)
+		ident_expr := (call_expr.callee as ast.IdentExpr)
+		fn_ident := ident_expr.value
+		fn_symbol := c.resolve_var(fn_ident) or {
+			c.error('resolving of function "${fn_ident}" failed: ${err.msg()}', pos: ident_expr.pos)
+			return
+		}
+		// dump(fn_symbol)
+		mut fun := c.fun.chunk.constants[fn_symbol.index] or {
+			c.error('look up of function "${fn_ident}" as constant ${fn_symbol.index}',
+				pos: ident_expr.pos
+			)
+			return
+		} as Fn
+		assert fun.name == fn_ident
+		closure := Closure{
+			fun: fun
+		}
+		// dump(fun)
+		// dump(fun.chunk)
+		// dump(closure)
+		mut v := make()
+		// fn call_and_run(mut v vm.VM, closure vm.Closure, c vm.CompilerConfig) !vm.Result {
+		v.stack_push(closure)
+		// TODO: this might have to be in reverse order, untested
+		for arg_expr in call_expr.args {
+			match arg_expr {
+				ast.IntegerLitExpr {
+					v.stack_push(arg_expr.value.int())
+				}
+				else {
+					c.error('expecting literals only as arguments when running functions like "${fn_ident}" at compile time',
+						pos: arg_expr.pos
+					)
+					return
+				}
+			}
+		}
+		v.call(closure, closure.fun.arity) or {
+			c.error('running function "${fn_ident}" at compile time failed: ${err.msg()}',
+				pos: ident_expr.pos
+			)
+			return
+		}
+		res := v.run(closure, c.config)
+		value := v.stack_last_popped()
+		// dump(value)
+		if res != .ok {
+			if v.errors.len > 0 {
+				mut errors := ''
+				for e in v.errors {
+					errors += e.msg() + '\n'
+				}
+				c.error(errors.trim('\n'))
+				return
+			}
+		}
+		// dump(res)
+		// value := expr.value.int()
+		c.emit_constant(value as int)
+	}
 }
