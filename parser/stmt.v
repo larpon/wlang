@@ -71,8 +71,8 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 // block_stmt parses code like `{ ... }`.
 pub fn (mut p Parser) block_stmt() ast.Stmt {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		eprintln('> ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	if p.skip() {
 		return p.no_stmt()
