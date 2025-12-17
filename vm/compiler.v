@@ -3,7 +3,7 @@ module vm
 import w
 import w.ast
 import w.facts { Facts }
-import valid
+import w.valid
 
 $if time_compile_ast ? || time_all ? {
 	import time
