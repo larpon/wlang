@@ -4,6 +4,7 @@ import readline
 import os
 import flag
 import w.vm
+import w.code
 
 @[params]
 struct RunConfig {
@@ -54,11 +55,11 @@ fn run_repl(opt Options) ! {
 		if !os.is_file(file_to_load) {
 			return error('expected "${file_to_load}" to be a file')
 		}
-		code := os.read_file(file_to_load) or {
+		source_code := os.read_file(file_to_load) or {
 			return error('failed to load file "${file_to_load}": ${err.msg()}')
 		}
 		source << '// contents of file "${file_to_load}" follows:'
-		source << code.split_into_lines()
+		source << source_code.split_into_lines()
 		source << '// end of file "${file_to_load}"'
 		if opt.dump {
 			eprintln('loaded file "${file_to_load}"')
@@ -88,8 +89,12 @@ fn run(source string, config RunConfig) ! {
 		source_code = source
 		file_path = '<memory>'
 	}
-	mut v := vm.make()
-	r := v.interpret(source: source_code, file: file_path)!
+	// mut v := vm.make()
+	vm_compiler_config := vm.CompilerConfig{
+		source: source_code
+		file:   file_path
+	}
+	mut v, r := code.interpret(vm_compiler_config: vm_compiler_config)!
 	if v.errors.len > 0 {
 		mut errors := ''
 		for error in v.errors {

@@ -1,12 +1,7 @@
 module vm
 
-import os
 import w
 import w.util
-import w.lexer
-import w.parser
-import w.cat
-import w.facts as _ { Facts }
 
 $if time_vm ? || time_vm_run ? || time_all ? {
 	import time
@@ -181,100 +176,6 @@ fn (mut v VM) error(msg string, location w.Location) {
 		// 	path: if v.config.file != '' { v.config.file } else { '<memory>' }
 		// 	// pos:  pos
 		// }
-	}
-}
-
-pub fn (mut v VM) interpret(config CompilerConfig) !Result {
-	$if time_vm ? || time_all ? {
-		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> vm interpret in ${sw.elapsed().debug()}') }
-	}
-	v.init()
-	closure := v.compile(config)!
-	v.stack_push(closure)
-	v.call(closure, 0)!
-	return v.run(closure, config)
-}
-
-pub fn (mut v VM) compile(config CompilerConfig) !Closure {
-	mut source_code := config.source
-	if os.is_file(config.file) {
-		source_code = os.read_file(config.file)!
-	}
-	$if dump_source ? {
-		eprintln('> compile source code:')
-		eprintln(source_code)
-	}
-
-	mut l := lexer.make(source: source_code, file: config.file)
-	// eprintln('lexing "${file}"...')
-	tokens := l.lex_all()
-	if l.errors.len > 0 {
-		mut errors := ''
-		for e in l.errors {
-			errors += e.msg() + '\n'
-			// v.errors << e
-		}
-		return error(errors.trim('\n'))
-	}
-
-	mut facts := Facts.new()
-	mut p := parser.make(
-		tokens: tokens
-		source: l.buffer
-		file:   config.file
-		facts:  facts
-	)
-
-	// eprintln('parsing "${file}"...')
-	mut program := p.parse()!
-	if p.errors.len > 0 {
-		mut errors := ''
-		for e in p.errors {
-			errors += e.msg() + '\n'
-			// v.errors << e
-		}
-		return error(errors.trim('\n'))
-	}
-
-	cat.check_and_prepare(mut program, mut facts, config.check_config)
-
-	$if dump_program ? {
-		dump(program.body)
-	}
-	if program.errors.len > 0 {
-		mut errors := ''
-		for e in program.errors {
-			errors += e.msg() + '\n'
-			// v.errors << e
-		}
-		return error(errors.trim('\n'))
-	}
-
-	mut c := make_compiler(CompilerConfig{ ...config, facts: facts })
-	// mut c := new_compiler(config)
-	c.init(.script)
-	c.compile(program)!
-	num_locals := c.symbols.len
-	chunk := c.chunk()
-
-	if c.errors.len > 0 {
-		mut errors := ''
-		for e in c.errors {
-			errors += e.msg() + '\n'
-			// v.errors << e
-		}
-		return error(errors.trim('\n'))
-	}
-	c.shutdown()
-
-	return Closure{
-		fun: Fn{
-			arity:      0
-			chunk:      chunk
-			name:       w.c_program_fn_ident
-			num_locals: num_locals
-		}
 	}
 }
 

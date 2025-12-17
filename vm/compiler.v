@@ -3,7 +3,6 @@ module vm
 import w
 import w.ast
 import w.facts { Facts }
-import w.cat
 
 $if time_compile_ast ? || time_all ? {
 	import time
@@ -46,10 +45,9 @@ pub const c_return_op_codes = [OpCode.return, .return_value]
 @[params]
 pub struct CompilerConfig {
 pub:
-	file         string // TODO: make a better way to pass around a file and/or sources, this is always a problem in every application of this kind... solve it
-	source       string
-	facts        &Facts = unsafe { nil }
-	check_config cat.CheckConfig
+	file   string // TODO: make a better way to pass around a file and/or sources, this is always a problem in every application of this kind... solve it
+	source string
+	facts  &Facts = unsafe { nil }
 }
 
 pub struct Compiler {
@@ -141,6 +139,10 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 
 pub fn (c &Compiler) chunk() Chunk {
 	return c.fun.chunk
+}
+
+pub fn (c &Compiler) symbols() map[string]Symbol {
+	return c.symbols
 }
 
 pub struct Symbol {

@@ -1,19 +1,20 @@
 module asserts
 
 import strings
+import w.vm
+import w.code
 import w.token
 import w.lexer
 import w.parser
-import w.vm
 
 pub fn expect_token_kind(tests map[string][]token.Kind, ignore []token.Kind) ! {
 	$if asserts_test_expect_fn_called ? {
 		assert false, '${@FN} was called'
 	}
 	assert tests.len > 0
-	for code, v in tests {
-		source_code := code
-		file_path := '<`${code}`>'
+	for code_snippet, v in tests {
+		source_code := code_snippet
+		file_path := '<`${code_snippet}`>'
 
 		mut l := lexer.make(source: source_code, file: file_path)
 		tokens := l.lex_all()
@@ -39,7 +40,7 @@ pub fn expect_token_kind(tests map[string][]token.Kind, ignore []token.Kind) ! {
 			for i, token in filtered_tokens {
 				test_kind := test_token_kinds[i] or {
 					return error('equivalent input token could not be found for `${token.kind}` (${token.lexeme}) at index ${i}.
-details: `tests` kinds: ${test_token_kinds}. Expected token kinds: ${filtered_tokens.map(it.kind)}.\ncode: ${code}')
+details: `tests` kinds: ${test_token_kinds}. Expected token kinds: ${filtered_tokens.map(it.kind)}.\ncode: ${code_snippet}')
 				}
 				if test_kind != token.kind {
 					eprintln('input `${test_kind}` does not match `${token.kind}` at index ${i}')
@@ -48,7 +49,7 @@ details: `tests` kinds: ${test_token_kinds}. Expected token kinds: ${filtered_to
 		}
 		assert is_same_size, 'tests and filtered tokens are not the same size'
 		for i, token in filtered_tokens {
-			assert test_token_kinds[i] == token.kind, 'for `${code}`'
+			assert test_token_kinds[i] == token.kind, 'for `${code_snippet}`'
 		}
 	}
 }
@@ -58,9 +59,9 @@ pub fn expect_scope_string(tests map[string]string) ! {
 		assert false, '${@FN} was called'
 	}
 	assert tests.len > 0
-	for code, v in tests {
-		source_code := code
-		file_path := '<`${code}`>'
+	for code_snippet, v in tests {
+		source_code := code_snippet
+		file_path := '<`${code_snippet}`>'
 
 		mut l := lexer.make(source: source_code, file: file_path)
 		tokens := l.lex_all()
@@ -86,16 +87,16 @@ pub fn expect_scope_string(tests map[string]string) ! {
 			}
 			return error(errors.trim('\n'))
 		}
-		assert program.scope_string() == v, 'for `${code}`'
+		assert program.scope_string() == v, 'for `${code_snippet}`'
 	}
 }
 
-fn compile_code_to_vm_closure(code string, name string) !vm.Closure {
+fn compile_code_to_vm_closure(source_code string, name string) !vm.Closure {
 	mut v := vm.make()
 	c := vm.CompilerConfig{
-		source: code
+		source: source_code
 	}
-	mut closure := v.compile(c)!
+	mut closure := code.compile(code.Config{ vm_compiler_config: c })!
 	closure.fun.name = name
 	if v.errors.len > 0 {
 		mut err_txt := ''
@@ -114,14 +115,14 @@ pub:
 	fn_name ?string
 }
 
-fn compile_code(code string, opts CompileCodeOptions) !(vm.VM, vm.Closure, vm.CompilerConfig) {
+fn compile_code(source_code string, opts CompileCodeOptions) !(vm.VM, vm.Closure, vm.CompilerConfig) {
 	mut v := vm.make(
 		leave_stack_on_last_return: true
 	)
 	c := vm.CompilerConfig{
-		source: code
+		source: source_code
 	}
-	mut closure := v.compile(c)!
+	mut closure := code.compile(code.Config{ vm_compiler_config: c })!
 	if fn_name := opts.fn_name {
 		closure.fun.name = fn_name
 	}

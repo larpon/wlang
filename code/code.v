@@ -1,0 +1,116 @@
+module code
+
+import os
+import w
+import w.vm
+import w.cat
+import w.facts as _ { Facts }
+import w.lexer
+import w.parser
+
+$if time_vm ? || time_all ? {
+	import time
+}
+@[params]
+pub struct Config {
+pub:
+	vm_compiler_config vm.CompilerConfig
+	cat_check_config   cat.CheckConfig
+}
+
+pub fn interpret(config Config) !(vm.VM, vm.Result) {
+	$if time_vm ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) { eprintln('> vm interpret in ${sw.elapsed().debug()}') }
+		defer(fn) {} // BUG: fixes (TS?) syntax highlighting :(
+	}
+	mut v := vm.make()
+	v.init()
+	closure := compile(config)!
+	v.stack_push(closure)
+	v.call(closure, 0)!
+	return v, v.run(closure, config.vm_compiler_config)
+}
+
+pub fn compile(config Config) !vm.Closure {
+	mut source_code := config.vm_compiler_config.source
+	if os.is_file(config.vm_compiler_config.file) {
+		source_code = os.read_file(config.vm_compiler_config.file)!
+	}
+	$if dump_source ? {
+		eprintln('> compile source code:')
+		eprintln(source_code)
+		defer(fn) {} // BUG: fixes (TS?) syntax highlighting :(
+	}
+
+	mut l := lexer.make(source: source_code, file: config.vm_compiler_config.file)
+	// eprintln('lexing "${file}"...')
+	tokens := l.lex_all()
+	if l.errors.len > 0 {
+		mut errors := ''
+		for e in l.errors {
+			errors += e.msg() + '\n'
+			// v.errors << e
+		}
+		return error(errors.trim('\n'))
+	}
+
+	mut facts := Facts.new()
+	mut p := parser.make(
+		tokens: tokens
+		source: l.buffer
+		file:   config.vm_compiler_config.file
+		facts:  facts
+	)
+
+	// eprintln('parsing "${file}"...')
+	mut program := p.parse()!
+	if p.errors.len > 0 {
+		mut errors := ''
+		for e in p.errors {
+			errors += e.msg() + '\n'
+			// v.errors << e
+		}
+		return error(errors.trim('\n'))
+	}
+
+	cat.check_and_prepare(mut program, mut facts, config.cat_check_config)
+
+	$if dump_program ? {
+		dump(program.body)
+	}
+	if program.errors.len > 0 {
+		mut errors := ''
+		for e in program.errors {
+			errors += e.msg() + '\n'
+			// v.errors << e
+		}
+		return error(errors.trim('\n'))
+	}
+
+	mut c := vm.make_compiler(vm.CompilerConfig{ ...config.vm_compiler_config, facts: facts })
+	// mut c := new_compiler(config)
+	c.init(.script)
+	c.compile(program)!
+	num_locals := c.symbols().len
+	chunk := c.chunk()
+
+	if c.errors.len > 0 {
+		mut errors := ''
+		for e in c.errors {
+			errors += e.msg() + '\n'
+			// v.errors << e
+		}
+		return error(errors.trim('\n'))
+	}
+	c.shutdown()
+
+	return vm.Closure{
+		fun: vm.Fn{
+			arity:      0
+			chunk:      chunk
+			name:       w.c_program_fn_ident
+			num_locals: num_locals
+		}
+	}
+}

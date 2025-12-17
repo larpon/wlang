@@ -1,5 +1,6 @@
 import w.cat
 import w.vm
+import w.code
 import os
 
 const c_tests_root_path = os.join_path(os.real_path(@DIR))
@@ -8,11 +9,13 @@ fn run(file string) ! {
 	eprintln('[INFO] running ${file}')
 	source_code := os.read_file(file)!
 	file_path := file //'<memory>'
-	mut v := vm.make()
-	r := v.interpret(
-		source: source_code
-		file:   file_path
-	) or { return error('VM interpreter failed: ${err.msg()}') }
+	// mut v := vm.make()
+	v, r := code.interpret(
+		vm_compiler_config: vm.CompilerConfig{
+			source: source_code
+			file:   file_path
+		}
+	) or { return error('code interpreter failed: ${err.msg()}') }
 	if v.errors.len > 0 {
 		mut err_txt := ''
 		for error in v.errors {
