@@ -49,6 +49,7 @@ pub fn check_and_prepare(mut p ast.Program, mut facts Facts, config CheckConfig)
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> cat checked and prepared in ${sw.elapsed().debug()}') }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 
 	for stmt in p.body {

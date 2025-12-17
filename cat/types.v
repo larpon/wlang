@@ -103,8 +103,7 @@ fn complete_types_stmt(mut stmt ast.Stmt, mut facts Facts, config CheckConfig) !
 			complete_types_stmt(mut stmt.body, mut facts, config)!
 		}
 		ast.DeclStmt {
-			complete_types_decl_stmt(stmt, mut facts, config)!
-			complete_types_expr(mut stmt.value, mut facts, config)!
+			complete_types_decl_stmt(mut stmt, mut facts, config)!
 		}
 		ast.StructDeclStmt {
 			for mut field in stmt.fields {
@@ -130,7 +129,7 @@ fn complete_types_stmt(mut stmt ast.Stmt, mut facts Facts, config CheckConfig) !
 	}
 }
 
-fn complete_types_decl_stmt(decl_stmt ast.DeclStmt, mut facts Facts, config CheckConfig) ! {
+fn complete_types_decl_stmt(mut decl_stmt ast.DeclStmt, mut facts Facts, config CheckConfig) ! {
 	// pub fn (mut p Parser) var_instance(node ast.Node) ! {
 	mut scope := facts.scope(facts.key)
 
@@ -143,6 +142,7 @@ fn complete_types_decl_stmt(decl_stmt ast.DeclStmt, mut facts Facts, config Chec
 		if obj_opt is types.Type {
 			if obj_opt is types.FnType {
 				// NOTE: function types are handled in p.fn_expr ...
+				complete_types_expr(mut decl_stmt.value, mut facts, config)!
 				return
 			}
 		}
@@ -161,7 +161,6 @@ fn complete_types_decl_stmt(decl_stmt ast.DeclStmt, mut facts Facts, config Chec
 			type:  type_type
 		}
 		scope.insert(var_ident, var) or { panic(err) }
-		return
 	} else if var_value is ast.IntegerLitExpr {
 		var := types.Var{
 			// pos: node.pos
@@ -169,7 +168,6 @@ fn complete_types_decl_stmt(decl_stmt ast.DeclStmt, mut facts Facts, config Chec
 			type:  types.primitive(.int)
 		}
 		scope.insert(var_ident, var) or { panic(err) }
-		return
 	} else if var_value is ast.FnExpr {
 		if !var_value.is_method {
 			var := types.Var{
@@ -179,11 +177,11 @@ fn complete_types_decl_stmt(decl_stmt ast.DeclStmt, mut facts Facts, config Chec
 			}
 			scope.insert(var_ident, var) or { panic(err) }
 		}
-		return
 	}
 	// dump(var_ident)
 	// dump(var_scope_id)
 	// dump(var_value)
 	// dump(p.config.source.bytestr())
 	// panic('TODO:\n${var_value}')
+	complete_types_expr(mut decl_stmt.value, mut facts, config)!
 }
