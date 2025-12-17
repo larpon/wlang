@@ -3,7 +3,7 @@ module vm
 import w
 import w.ast
 import w.facts { Facts }
-import w.valid
+import w.cat
 
 $if time_compile_ast ? || time_all ? {
 	import time
@@ -49,7 +49,7 @@ pub:
 	file         string // TODO: make a better way to pass around a file and/or sources, this is always a problem in every application of this kind... solve it
 	source       string
 	facts        &Facts = unsafe { nil }
-	check_config valid.CheckConfig
+	check_config cat.CheckConfig
 }
 
 pub struct Compiler {

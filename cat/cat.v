@@ -1,11 +1,11 @@
-module valid
+module cat
 
 import w
 import w.ast
 import w.facts as _ { Facts, ScopeKey }
 import w.types
 
-$if time_valid ? || time_all ? {
+$if time_cat ? || time_all ? {
 	import time
 }
 
@@ -46,9 +46,9 @@ fn check_main(mut p ast.Program, node ast.FnExpr, mut facts Facts) {
 // check_and_prepare expects the program `p` to be a full program AST.
 pub fn check_and_prepare(mut p ast.Program, mut facts Facts, config CheckConfig) {
 	assert facts != unsafe { nil }
-	$if time_valid ? || time_all ? {
+	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> valid checked and prepared in ${sw.elapsed().debug()}') }
+		defer(fn) { eprintln('> cat checked and prepared in ${sw.elapsed().debug()}') }
 	}
 
 	for stmt in p.body {

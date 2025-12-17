@@ -5,7 +5,7 @@ import w
 import w.util
 import w.lexer
 import w.parser
-import w.valid
+import w.cat
 import w.facts as _ { Facts }
 
 $if time_vm ? || time_vm_run ? || time_all ? {
@@ -237,7 +237,7 @@ pub fn (mut v VM) compile(config CompilerConfig) !Closure {
 		return error(errors.trim('\n'))
 	}
 
-	valid.check_and_prepare(mut program, mut facts, config.check_config)
+	cat.check_and_prepare(mut program, mut facts, config.check_config)
 
 	$if dump_program ? {
 		dump(program.body)

@@ -1,20 +1,20 @@
-module valid
+module cat
 
 // import w
 import w.ast
 import w.facts as _ { Facts }
 import w.types
 
-$if time_valid ? || time_all ? {
+$if time_cat ? || time_all ? {
 	import time
 }
 
 fn complete_types(mut node ast.Node, mut facts Facts, config CheckConfig) ! {
 	match mut node {
 		ast.Program {
-			$if time_valid ? || time_all ? {
+			$if time_cat ? || time_all ? {
 				mut sw := time.new_stopwatch()
-				defer(fn) { eprintln('> valid types in ${sw.elapsed().debug()}') }
+				defer(fn) { eprintln('> cat types in ${sw.elapsed().debug()}') }
 			}
 			facts.reset_key()
 			for mut stmt in node.body {
