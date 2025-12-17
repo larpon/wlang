@@ -8,8 +8,10 @@ import w.types
 
 pub fn number_expr(prefix string, tok token.Token) ast.Expr {
 	$if trace_parser ? {
-		// eprintln('> ${@FN} prefix: "${prefix}" ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		// defer(fn) { eprintln('< ${@FN} prefix: "${prefix}" ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		// $if trace_parser ? {
+		// 	p.trace('>', @FN)
+		// 	defer(fn) { p.trace('<', @FN) }
+		// }
 		eprintln('> ${@FN} prefix: "${prefix}"')
 		defer(fn) { eprintln('< ${@FN} prefix: "${prefix}"') }
 	}
@@ -32,8 +34,9 @@ pub fn number_expr(prefix string, tok token.Token) ast.Expr {
 
 pub fn primary_expr(mut p Parser) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	tok := p.cur()
 	defer { p.next() }
@@ -93,8 +96,8 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 
 pub fn (mut p Parser) expr(bp token.Precedence) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} bp: ${bp} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
 	}
 	if p.skip() {
 		return p.no_expr()
@@ -145,8 +148,9 @@ pub fn (mut p Parser) grouping() ast.Expr {
 // grouping_expr (Prefix/NUD) parses code like `(<expr>)`.
 pub fn grouping_expr(mut p Parser) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	start_pos := p.cur().pos()
 	p.expect(.lpar) or {
@@ -176,8 +180,9 @@ pub fn grouping_expr(mut p Parser) ast.Expr {
 // An "infix expression" is also known as "binary expression" and LED/Left Denotation/led
 pub fn infix_expr(mut p Parser, left ast.Expr) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	tok_operator := p.cur()
 	p.next()
@@ -194,8 +199,9 @@ pub fn infix_expr(mut p Parser, left ast.Expr) ast.Expr {
 // An "prefix expression" is also known as NUD/Null Denotation/nud
 pub fn prefix_expr(mut p Parser) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	tok_operator := p.cur()
 	p.next()
@@ -210,8 +216,9 @@ pub fn prefix_expr(mut p Parser) ast.Expr {
 // assignment_expr (Infix/LED)
 pub fn assignment_expr(mut p Parser, left ast.Expr) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	tok_operator := p.cur()
 
@@ -257,10 +264,10 @@ pub fn assignment_expr(mut p Parser, left ast.Expr) ast.Expr {
 
 pub fn call_expr(mut p Parser, left ast.Expr) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
-
 	tok := p.cur()
 	start_pos := tok.pos()
 
@@ -282,8 +289,9 @@ pub fn call_expr(mut p Parser, left ast.Expr) ast.Expr {
 
 fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	tok := p.cur()
 	mut arguments := []ast.Expr{}
@@ -322,8 +330,9 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 // index_expr parses code like `<left expr>[<index expr>]`
 pub fn index_expr(mut p Parser, left ast.Expr) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 
 	tok := p.cur()
@@ -361,8 +370,8 @@ pub fn (mut p Parser) fn_expr() ast.Expr {
 // fn_expr parses code like `fn <(r Receiver)> <ident>(<parameter,>?) <{block stmt}>`
 pub fn fn_expr(mut p Parser) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
 	}
 	start_pos := p.cur().pos()
 	p.expect(.key_fn) or {
@@ -626,10 +635,10 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 // member_expr parses code like `<left>.<ident>`.
 pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
-
 	tok := p.cur()
 	start_pos := tok.pos()
 
@@ -656,8 +665,8 @@ pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
 // <ident>{ f1: <expr>, f2: ... }
 pub fn (mut p Parser) struct_init_expr() ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
 	}
 	if p.skip() {
 		return p.no_expr()
@@ -739,8 +748,8 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 
 pub fn (mut p Parser) array_init_expr() ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
 	}
 
 	mut tok := p.cur()
@@ -834,8 +843,8 @@ pub fn (mut p Parser) array_init_expr() ast.Expr {
 
 pub fn (mut p Parser) map_init_expr() ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
 	}
 
 	mut tok := p.cur()
@@ -939,8 +948,8 @@ pub fn (mut p Parser) map_init_expr() ast.Expr {
 
 pub fn (mut p Parser) comp_time_expr() ast.Expr {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
 	}
 
 	p.expect(.dollar) or {
@@ -971,7 +980,7 @@ pub fn (mut p Parser) comp_time_expr() ast.Expr {
 	if p.prev().kind == .rpar {
 		p.index-- // TODO: this is odd. If not here `primary_expr` will do `p.next()` as part of it's loop. Figure out how to do this in a nice way
 		$if trace_parser ? {
-			eprintln('+ HACK ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+			p.trace('+ TODO HACK +', @FN)
 		}
 	}
 

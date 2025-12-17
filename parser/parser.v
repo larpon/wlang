@@ -381,3 +381,20 @@ pub fn (p &Parser) make_w_error(msg string, error_config ErrorConfig) w.WError {
 pub fn (p &Parser) last_error() w.WError {
 	return p.errors[p.errors.len - 1]
 }
+
+@[params; if trace_parser ?]
+struct TraceOptions {
+	custom string
+}
+
+@[if trace_parser ?]
+pub fn (mut p Parser) trace(pre string, fn_name string, opts TraceOptions) {
+	indent := ' '.repeat(p.state.depth)
+	custom := if opts.custom != '' { ' ${opts.custom}' } else { '' }
+	eprintln('${pre} ${indent}${fn_name}${custom} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme.replace_each([
+		'\n',
+		'\\n',
+		'\t',
+		'\\t',
+	])}" cur: "${p.cur().lexeme.replace_each(['\n', '\\n', '\t', '\\t'])}"')
+}

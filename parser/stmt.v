@@ -71,8 +71,8 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 // block_stmt parses code like `{ ... }`.
 pub fn (mut p Parser) block_stmt() ast.Stmt {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
 	}
 	if p.skip() {
 		return p.no_stmt()
@@ -112,8 +112,9 @@ pub fn (mut p Parser) block_stmt() ast.Stmt {
 // decl_stmt parses `x :: ` or `x := `
 pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	ident := p.cur()
 	p.expect(.ident) or {
@@ -155,8 +156,9 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 // assert_stmt parses `assert <expr>, <expr>`
 pub fn (mut p Parser) assert_stmt() ast.Stmt {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	start_pos := p.cur().pos()
 	p.expect(.key_assert) or {
@@ -174,8 +176,9 @@ pub fn (mut p Parser) assert_stmt() ast.Stmt {
 // print_stmt parses `(e)print(ln)(<expr>)`
 pub fn (mut p Parser) print_stmt() ast.Stmt {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	tok := p.cur()
 	start_pos := tok.pos()
@@ -199,8 +202,9 @@ pub fn (mut p Parser) print_stmt() ast.Stmt {
 // if_stmt parses `if <expr> <{block stmt}>`
 pub fn (mut p Parser) if_stmt() ast.Stmt {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	start_pos := p.cur().pos()
 	p.expect(.key_if) or {
@@ -253,8 +257,8 @@ pub fn (mut p Parser) if_stmt() ast.Stmt {
 // for_stmt parses `for (<expr>); (<expr>); (<expr>) <{block stmt}>`
 pub fn (mut p Parser) for_stmt() ast.Stmt {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
 	}
 	mut pos := p.cur().pos()
 	start_pos := pos
@@ -342,8 +346,8 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 
 pub fn (mut p Parser) break_stmt() ast.Stmt {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
 	}
 	mut pos := p.cur().pos()
 	p.expect(.key_break) or {
@@ -355,6 +359,10 @@ pub fn (mut p Parser) break_stmt() ast.Stmt {
 }
 
 pub fn (mut p Parser) continue_stmt() ast.Stmt {
+	$if trace_parser ? {
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+	}
 	mut pos := p.cur().pos()
 	p.expect(.key_continue) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse continue statement ${err.msg()}',
@@ -367,6 +375,10 @@ pub fn (mut p Parser) continue_stmt() ast.Stmt {
 }
 
 pub fn (mut p Parser) return_stmt() ast.Stmt {
+	$if trace_parser ? {
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+	}
 	mut pos := p.cur().pos()
 	p.expect(.key_return) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse continue statement ${err.msg()}',
@@ -387,8 +399,9 @@ pub fn (mut p Parser) return_stmt() ast.Stmt {
 // struct_decl_stmt parses `struct Name <{fields}>`
 pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	start_pos := p.cur().pos()
 	p.expect(.key_struct) or {
@@ -469,8 +482,8 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 
 pub fn (mut p Parser) fn_decl() ast.Stmt {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
 	}
 	mut cur := p.cur()
 	start_pos := cur.pos()
@@ -508,8 +521,9 @@ pub fn (mut p Parser) fn_decl() ast.Stmt {
 
 pub fn (mut p Parser) struct_field_decl() !ast.StructField {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	cur := p.cur()
 	start_pos := cur.pos()
@@ -530,8 +544,9 @@ pub fn (mut p Parser) struct_field_decl() !ast.StructField {
 
 pub fn (mut p Parser) semicolon_stmt() ast.Stmt {
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	pos := p.cur().pos()
 	p.expect(.semicolon) or { return p.error_stmt('(${@FILE_LINE}) ${err.msg()}', pos: pos) }
