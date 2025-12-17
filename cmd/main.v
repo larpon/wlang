@@ -89,7 +89,7 @@ fn run(source string, config RunConfig) ! {
 		source_code = source
 		file_path = '<memory>'
 	}
-	// mut v := vm.make()
+
 	vm_compiler_config := vm.CompilerConfig{
 		source: source_code
 		file:   file_path

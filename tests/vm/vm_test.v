@@ -9,7 +9,7 @@ fn run(file string) ! {
 	eprintln('[INFO] running ${file}')
 	source_code := os.read_file(file)!
 	file_path := file //'<memory>'
-	// mut v := vm.make()
+
 	v, r := code.interpret(
 		vm_compiler_config: vm.CompilerConfig{
 			source: source_code
