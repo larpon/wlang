@@ -367,6 +367,7 @@ pub fn (mut c Compiler) comp_time_expr(expr ast.CompTimeExpr) {
 		eprintln('> (${ptr_str(c)}) ${@FN}')
 		defer(fn) { eprintln('< (${ptr_str(c)}) ${@FN}') }
 	}
+	// NOTE: Compile time expressions should have been resolved to AST literals etc. at this point
 	c.error('(${@FILE_LINE}) unexpected compile time expression "${expr.ident}"',
 		pos: expr.pos
 	)
