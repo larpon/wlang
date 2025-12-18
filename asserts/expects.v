@@ -1,6 +1,7 @@
 module asserts
 
 import strings
+import w
 import w.vm
 import w.code
 import w.token
@@ -117,6 +118,7 @@ pub:
 
 fn compile_code(source_code string, opts CompileCodeOptions) !(vm.VM, vm.Closure, vm.CompilerConfig) {
 	mut v := vm.make(
+		std:                        w.Std.err
 		leave_stack_on_last_return: true
 	)
 	c := vm.CompilerConfig{

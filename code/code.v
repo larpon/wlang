@@ -14,6 +14,7 @@ $if time_vm ? || time_all ? {
 @[params]
 pub struct Config {
 pub:
+	vm_config          vm.Config
 	vm_compiler_config vm.CompilerConfig
 	cat_run_config     cat.RunConfig
 }
@@ -24,7 +25,7 @@ pub fn interpret(config Config) !(vm.VM, vm.Result) {
 		defer(fn) { eprintln('> code ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 		defer(fn) {} // BUG: fixes (TS?) syntax highlighting :(
 	}
-	mut v := vm.make()
+	mut v := vm.make(config.vm_config)
 	v.init()
 	closure := compile(config)!
 	v.stack_push(closure)

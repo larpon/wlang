@@ -13,6 +13,7 @@ const c_stack_max = $d('stack_max', 1024)
 @[params]
 pub struct Config {
 pub:
+	std                        w.Std = ~w.Std.zero()
 	leave_stack_on_last_return bool // TODO: jesus.. naming is hard
 }
 
@@ -223,7 +224,7 @@ pub fn (mut v VM) call_value(callee Value, arg_count int) ! {
 pub fn (mut v VM) run(closure Closure, config CompilerConfig) Result {
 	$if time_vm_run ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> ran closure "${closure.fun.name}" in ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('> vm ${@FN} closure "${closure.fun.name}" took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 	// eprintln('${@FN} > called for ${closure.fun.name}')
 	// defer {
@@ -277,7 +278,7 @@ pub fn (mut v VM) run(closure Closure, config CompilerConfig) Result {
 				// eprintln('@frame index: ${v.frames_index}')
 				if frame.closure.fun.name == w.c_program_fn_ident
 					&& v.config.leave_stack_on_last_return {
-					eprintln('NOTE: leaving last stack frame')
+					// eprintln('NOTE: leaving last stack frame')
 				} else {
 					v.stack_ip = frame.bp - 1
 				}
@@ -369,7 +370,9 @@ pub fn (mut v VM) run(closure Closure, config CompilerConfig) Result {
 			}
 			.print {
 				value := v.stack_pop()
-				println(value.string())
+				if v.config.std.has(.out) {
+					println(value.string())
+				}
 			}
 			.constant {
 				value := frame.read_constant()

@@ -9,6 +9,13 @@ pub const c_max_fn_parameters = 127
 pub const c_max_closure_captures = 127
 pub const c_max_struct_fields = 1023
 
+@[flag]
+pub enum Std {
+	in
+	out
+	err
+}
+
 pub enum Type {
 	unknown
 	void

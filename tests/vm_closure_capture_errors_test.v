@@ -1,4 +1,3 @@
-import w.vm
 import w.asserts { ErrorMatch }
 
 const small_program_07 = '// GOAL 2

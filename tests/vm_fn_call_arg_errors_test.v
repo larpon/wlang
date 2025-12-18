@@ -1,4 +1,3 @@
-import w.vm
 import w.asserts { ErrorMatch }
 
 // TODO: make sure the following are fixed/attended:

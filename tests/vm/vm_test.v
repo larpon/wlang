@@ -1,4 +1,4 @@
-import w.cat
+import w
 import w.vm
 import w.code
 import os
@@ -11,11 +11,14 @@ fn run(file string) ! {
 	file_path := file //'<memory>'
 
 	v, r := code.interpret(
+		vm_config:          vm.Config{
+			std: w.Std.err
+		}
 		vm_compiler_config: vm.CompilerConfig{
 			source: source_code
 			file:   file_path
 		}
-	) or { return error('code interpreter failed: ${err.msg()}') }
+	) or { return error('code interpret failed: ${err.msg()}') }
 	if v.errors.len > 0 {
 		mut err_txt := ''
 		for error in v.errors {
