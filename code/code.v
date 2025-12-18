@@ -37,7 +37,6 @@ pub fn compile(config Config) !vm.Closure {
 	$if time_code ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> code ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
-		defer(fn) {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	mut source_code := config.vm_compiler_config.source
 	if os.is_file(config.vm_compiler_config.file) {
