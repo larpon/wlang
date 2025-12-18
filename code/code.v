@@ -8,7 +8,7 @@ import w.facts as _ { Facts }
 import w.lexer
 import w.parser
 
-$if time_vm ? || time_all ? {
+$if time_code ? || time_all ? {
 	import time
 }
 @[params]
@@ -20,7 +20,7 @@ pub:
 }
 
 pub fn interpret(config Config) !(vm.VM, vm.Result) {
-	$if time_vm ? || time_all ? {
+	$if time_code ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> code ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 		defer(fn) {} // BUG: fixes (TS?) syntax highlighting :(
@@ -34,6 +34,11 @@ pub fn interpret(config Config) !(vm.VM, vm.Result) {
 }
 
 pub fn compile(config Config) !vm.Closure {
+	$if time_code ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) { eprintln('> code ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) {} // BUG: fixes (TS?) syntax highlighting :(
+	}
 	mut source_code := config.vm_compiler_config.source
 	if os.is_file(config.vm_compiler_config.file) {
 		source_code = os.read_file(config.vm_compiler_config.file)!
