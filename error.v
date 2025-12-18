@@ -1,8 +1,16 @@
 module w
 
+pub enum WErrorOrigin as u8 {
+	lexer
+	parser
+	cat
+	interpret
+}
+
 pub struct WError {
 	Error
 pub:
+	origin   WErrorOrigin
 	text     string
 	location Location
 	details  Details

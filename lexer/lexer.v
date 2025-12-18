@@ -35,8 +35,23 @@ pub mut:
 	errors []w.WError
 }
 
+@[params]
+pub struct ErrorConfig {
+	pos     w.Pos
+	details w.Details
+}
+
 pub fn (mut l Lexer) error(msg string, pos w.Pos) {
+	l.errors << l.make_w_error(msg, pos: pos)
+	// TODO: make logic for syncronization of parser state somehow:
+	// https://craftinginterpreters.com/parsing-expressions.html#synchronizing-a-recursive-descent-parser
+	// p.next() // advance just one token after error for now...
+}
+
+pub fn (l &Lexer) make_w_error(msg string, error_config ErrorConfig) w.WError {
+	details := error_config.details
 	mut text := msg
+	pos := error_config.pos
 	if l.buffer.len > 0 {
 		// TODO: yuk-sauce but good enough for now
 		source := l.buffer
@@ -72,12 +87,14 @@ pub fn (mut l Lexer) error(msg string, pos w.Pos) {
 		text += '\n' + excerpt
 	}
 
-	l.errors << w.WError{
+	return w.WError{
+		origin:   .lexer
 		text:     text
 		location: w.Location{
 			path: if l.config.file != '' { l.config.file } else { '<memory>' }
 			pos:  pos
 		}
+		details:  details
 	}
 }
 
