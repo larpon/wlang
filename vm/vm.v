@@ -391,12 +391,12 @@ pub fn (mut v VM) run(closure Closure, config CompilerConfig) Result {
 					if (a.kind() == .number || a.kind() == .string)
 						&& (b.kind() == .number || b.kind() == .string) {
 						if a.kind() != b.kind() {
-							// TODO: move to checker step...
+							// TODO: move to CAT check step...
 							v.runtime_error('(${@FILE_LINE}) operands must both be of the same type got "${a.literal()} + ${b.literal()}" (${a.type_name()} + ${b.type_name()})')
 							return .runtime_error
 						}
 					} else {
-						// TODO: move to checker step...
+						// TODO: move to CAT check step...
 						// v.stack_dump()
 						v.runtime_error('(${@FILE_LINE}) operands must be either number or strings got "${a.literal()} + ${b.literal()}" (${a.type_name()} + ${b.type_name()})')
 						return .runtime_error
@@ -483,7 +483,7 @@ pub fn (mut v VM) run(closure Closure, config CompilerConfig) Result {
 			}
 			.set_global {
 				index := int(frame.read_byte())
-				// TODO: checker step
+				// TODO: CAT check step
 				// if already_defined := v.globals[ident] {
 				// 	v.runtime_error('(${@FILE_LINE}) ${instruction} redefinition of variable "${ident}" = "${already_defined.literal()}"')
 				// 	return .runtime_error

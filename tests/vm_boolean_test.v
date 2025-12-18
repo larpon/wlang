@@ -38,10 +38,10 @@ fn test_last_popped_values_of_boolean_expressions() {
 		'a1 :: [3, 2, 1]; a2 :: [1, 2, 3]; a1 != a2': Value(true)
 		'a1 :: [1, 2, 3]; a2 :: [1, 2, 3]; a1 != a2': Value(false)
 		'a1 :: [3, 2, 1]; a2 :: [1, 2, 3]; a1 == a2': Value(false)
-		'a1 :: [1]; a2 :: ["1"]; a1 == a2':           Value(false) // TODO: should be a checker error, types does not match
+		'a1 :: [1]; a2 :: ["1"]; a1 == a2':           Value(false) // TODO: should be a CAT check error, types does not match
 		// '!(if false { 5 })':                       Value(true) // TODO: the inner if expr correctly leaves a Nil on the stack, force an `else` in such cases?
 		// '[1, 2, 3] == [1, 2, 3]':                  Value(true) // TODO generates no .eq operator...
-		// 'a1 :: []f64{}; a2 :: []int{}; a1 == a2':     Value(false) // TODO: should be a checker error, types does not match
+		// 'a1 :: []f64{}; a2 :: []int{}; a1 == a2':     Value(false) // TODO: should be a CAT check error, types does not match
 		// '!!5':              Value(true)  //TODO:should be a type mismatch error, currently Value = 0
 		// 'true && true':          Value(true) // TODO: implement
 		// 'true || true':          Value(true) // TODO: implement

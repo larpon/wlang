@@ -572,7 +572,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		}
 	}
 
-	// TODO: should be checker errors
+	// TODO: should be CAT check errors
 	// w_return_type := return_type.w()
 	// // dump(body)
 	// body_block := body as ast.BlockStmt
@@ -687,7 +687,7 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 	}
 
 	if p.mode != .types {
-		// TODO: should probably be in a checker step - not checked in CI/tests currently
+		// TODO: should probably be in a CAT check step - not checked in CI/tests currently
 		type_type, _ := p.facts.find_type_or_error(ident.lexeme, p.facts.key) or {
 			return p.error_expr('(${@FILE_LINE}) expected struct type for "${ident.lexeme}" but no type was found: ${err.msg()}',
 				pos: start_pos

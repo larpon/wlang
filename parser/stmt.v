@@ -133,7 +133,7 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	defer { p.state.variable_ident = '' }
 	value := p.expr(.lowest)
 
-	// TODO: move to a checker/cat step... ?
+	// TODO: move to a CAT check step... ?
 	if e := value.lookup_ident(ident.lexeme) {
 		// a := a
 		if e is ast.IdentExpr {

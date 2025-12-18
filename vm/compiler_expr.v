@@ -79,7 +79,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			c.expr(expr.left)
 
 			// TODO: (/start) these lookups and checks for const / declared is very slow, they should be done in a
-			// checker step beforehand somehow or alternatively by using a ".get_global_const" (so we know it is a const)
+			// CAT check step beforehand somehow or alternatively by using a ".get_global_const" (so we know it is a const)
 			// - also track declarations?!
 
 			// Check that c.i_last_op is a valid access also (for undefined/first variables)
@@ -146,10 +146,10 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			}
 		}
 		ast.StructInitExpr {
-			// TODO: this should ideally be statically checked in a checker step
+			// TODO: this should ideally be statically checked in a CAT check step
 			assert expr.fields.len <= w.c_max_struct_fields
 			ident := expr.type_ident
-			// TODO: this should ideally be statically checked in a checker step
+			// TODO: this should ideally be statically checked in a CAT check step
 			_ := c.resolve_var(ident) or {
 				c.error('(${@FILE_LINE}) resolving of struct "${ident}" failed: ${err.msg()}',
 					pos:     expr.pos
@@ -306,7 +306,7 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 		}
 	}
 
-	// TODO: should be a checker error...
+	// TODO: should be a CAT check error...
 	if capture_errors.len > 0 {
 		for capture_error in capture_errors {
 			c.error(capture_error, pos: expr.pos)

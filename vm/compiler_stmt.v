@@ -304,7 +304,7 @@ pub fn (mut c Compiler) for_stmt(stmt ast.ForStmt) {
 }
 
 pub fn (mut c Compiler) break_stmt(stmt ast.BreakStmt) {
-	// TODO: error if break is not inside loop, should be in a checker
+	// TODO: error if break is not inside loop, should be in a CAT check
 	// if c.innermost_loop_start == -1 {
 	// 	c.error_stmt("can not use 'break' outside of a loop", pos: stmt.pos())
 	// 	return
@@ -321,7 +321,7 @@ pub fn (mut c Compiler) break_stmt(stmt ast.BreakStmt) {
 }
 
 pub fn (mut c Compiler) continue_stmt(stmt ast.ContinueStmt) {
-	// TODO: error if continue is not inside loop, should be in a checker
+	// TODO: error if continue is not inside loop, should be in a CAT check
 	// if c.innermost_loop_start == -1 {
 	// 	c.error_stmt("can not use 'continue' outside of a loop", pos: stmt.pos())
 	// 	return

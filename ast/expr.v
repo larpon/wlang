@@ -31,7 +31,7 @@ pub type Expr = ErrorExpr
 
 // | Comment
 
-// TODO: move to a checker step... only used one place
+// TODO: move to a CAT check step... only used one place
 pub fn (e Expr) contains_ident(ident string) bool {
 	return match e {
 		IdentExpr {
@@ -129,7 +129,7 @@ pub fn (e Expr) contains_ident(ident string) bool {
 	}
 }
 
-// TODO: move to a checker step... only used one place
+// TODO: move to a CAT check step... only used one place
 pub fn (e Expr) lookup_ident(ident string) ?Expr {
 	match e {
 		IdentExpr {
