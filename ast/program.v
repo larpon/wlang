@@ -140,6 +140,9 @@ pub fn (mut p Program) visit_expr(mut expr Expr, fun FnVisitNode, ctx voidptr) {
 				p.visit_expr(mut arg, fun, ctx)
 			}
 		}
+		CompTimeExpr {
+			p.visit_expr(mut expr.expr, fun, ctx)
+		}
 		else {}
 	}
 }

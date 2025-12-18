@@ -223,7 +223,7 @@ pub fn (mut v VM) call_value(callee Value, arg_count int) ! {
 pub fn (mut v VM) run(closure Closure, config CompilerConfig) Result {
 	$if time_vm_run ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> ran closure "${closure.fun.name}" in ${sw.elapsed().debug()}') }
+		defer(fn) { eprintln('> ran closure "${closure.fun.name}" in ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 	// eprintln('${@FN} > called for ${closure.fun.name}')
 	// defer {

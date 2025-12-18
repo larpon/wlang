@@ -2,59 +2,49 @@ module cat
 
 // import w
 import w.ast
-import w.facts as _ { Facts }
+import w.facts as _
 import w.types
 
 $if time_cat ? || time_all ? {
 	import time
 }
 
-fn complete_types(mut node ast.Node, mut facts Facts, config CheckConfig) ! {
-	match mut node {
-		ast.Program {
-			$if time_cat ? || time_all ? {
-				mut sw := time.new_stopwatch()
-				defer(fn) { eprintln('> cat types in ${sw.elapsed().debug()}') }
-			}
-			facts.reset_key()
-			for mut stmt in node.body {
-				complete_types_stmt(mut stmt, mut facts, config)!
-			}
-		}
-		ast.Stmt {
-			complete_types_stmt(mut node, mut facts, config)!
-		}
-		ast.Expr {
-			complete_types_expr(mut node, mut facts, config)!
-		}
+pub fn (mut c Cat) complete_types(mut program ast.Program, config RunConfig) ! {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+	}
+	c.facts.reset_key()
+	for mut stmt in program.body {
+		c.complete_types_stmt(mut stmt, config)!
 	}
 }
 
-fn complete_types_expr(mut expr ast.Expr, mut facts Facts, config CheckConfig) ! {
-	facts.scope_enter(expr)
-	defer { facts.scope_leave(expr) }
+pub fn (mut c Cat) complete_types_expr(mut expr ast.Expr, config RunConfig) ! {
+	c.facts.scope_enter(expr)
+	defer { c.facts.scope_leave(expr) }
 	match mut expr {
 		ast.FnExpr {
 			mut block := expr.body as ast.BlockStmt
 			for mut stmt in block.body {
-				complete_types_stmt(mut stmt, mut facts, config)!
+				c.complete_types_stmt(mut stmt, config)!
 			}
 		}
 		ast.InfixExpr {
-			complete_types_expr(mut expr.left, mut facts, config)!
-			complete_types_expr(mut expr.right, mut facts, config)!
+			c.complete_types_expr(mut expr.left, config)!
+			c.complete_types_expr(mut expr.right, config)!
 		}
 		ast.MemberExpr {
-			complete_types_expr(mut expr.left, mut facts, config)!
+			c.complete_types_expr(mut expr.left, config)!
 		}
 		ast.CallExpr {
 			callee := expr.callee
 			// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
 			if callee is ast.MemberExpr {
 				if callee.left is ast.IdentExpr {
-					key := facts.key // ScopeKey.from_id(expr.scope_id)
+					key := c.facts.key // ScopeKey.from_id(expr.scope_id)
 					ident_left := (callee.left as ast.IdentExpr).value
-					obj_opt, _ := facts.find_object(ident_left, key) // TODO: make a find_var() ...
+					obj_opt, _ := c.facts.find_object(ident_left, key) // TODO: make a find_var() ...
 					if obj_opt != none {
 						type := obj_opt.type()
 						if type is types.Struct {
@@ -68,59 +58,59 @@ fn complete_types_expr(mut expr ast.Expr, mut facts Facts, config CheckConfig) !
 	}
 }
 
-fn complete_types_stmt(mut stmt ast.Stmt, mut facts Facts, config CheckConfig) ! {
+pub fn (mut c Cat) complete_types_stmt(mut stmt ast.Stmt, config RunConfig) ! {
 	match mut stmt {
 		ast.BreakStmt, ast.ContinueStmt, ast.SemicolonStmt {}
 		ast.BlockStmt {
 			for mut stm in stmt.body {
-				complete_types_stmt(mut stm, mut facts, config)!
+				c.complete_types_stmt(mut stm, config)!
 			}
 		}
 		ast.ExprStmt {
-			complete_types_expr(mut stmt.expr, mut facts, config)!
+			c.complete_types_expr(mut stmt.expr, config)!
 		}
 		ast.IfStmt {
-			complete_types_expr(mut stmt.cond, mut facts, config)!
-			complete_types_stmt(mut stmt.body, mut facts, config)!
+			c.complete_types_expr(mut stmt.cond, config)!
+			c.complete_types_stmt(mut stmt.body, config)!
 			for mut elif in stmt.elseif {
-				complete_types_expr(mut elif.cond, mut facts, config)!
-				complete_types_stmt(mut elif.body, mut facts, config)!
+				c.complete_types_expr(mut elif.cond, config)!
+				c.complete_types_stmt(mut elif.body, config)!
 			}
 			if mut el := stmt.else {
-				complete_types_stmt(mut el, mut facts, config)!
+				c.complete_types_stmt(mut el, config)!
 			}
 		}
 		ast.ForStmt {
 			if mut init := stmt.init {
-				complete_types_stmt(mut init, mut facts, config)!
+				c.complete_types_stmt(mut init, config)!
 			}
 			if mut cond := stmt.cond {
-				complete_types_expr(mut cond, mut facts, config)!
+				c.complete_types_expr(mut cond, config)!
 			}
 			if mut incr := stmt.incr {
-				complete_types_expr(mut incr, mut facts, config)!
+				c.complete_types_expr(mut incr, config)!
 			}
-			complete_types_stmt(mut stmt.body, mut facts, config)!
+			c.complete_types_stmt(mut stmt.body, config)!
 		}
 		ast.DeclStmt {
-			complete_types_decl_stmt(mut stmt, mut facts, config)!
+			c.complete_types_decl_stmt(mut stmt, config)!
 		}
 		ast.StructDeclStmt {
 			for mut field in stmt.fields {
 				if mut def := field.default {
-					complete_types_expr(mut def, mut facts, config)!
+					c.complete_types_expr(mut def, config)!
 				}
 			}
 		}
 		ast.AssertStmt {
-			complete_types_expr(mut stmt.expr, mut facts, config)!
+			c.complete_types_expr(mut stmt.expr, config)!
 		}
 		ast.PrintStmt {
-			complete_types_expr(mut stmt.expr, mut facts, config)!
+			c.complete_types_expr(mut stmt.expr, config)!
 		}
 		ast.ReturnStmt {
 			if mut rv := stmt.expr {
-				complete_types_expr(mut rv, mut facts, config)!
+				c.complete_types_expr(mut rv, config)!
 			}
 		}
 		else {
@@ -129,8 +119,8 @@ fn complete_types_stmt(mut stmt ast.Stmt, mut facts Facts, config CheckConfig) !
 	}
 }
 
-fn complete_types_decl_stmt(mut decl_stmt ast.DeclStmt, mut facts Facts, config CheckConfig) ! {
-	// pub fn (mut p Parser) var_instance(node ast.Node) ! {
+pub fn (mut c Cat) complete_types_decl_stmt(mut decl_stmt ast.DeclStmt, config RunConfig) ! {
+	mut facts := c.facts
 	mut scope := facts.scope(facts.key)
 
 	var_ident := decl_stmt.ident
@@ -142,7 +132,7 @@ fn complete_types_decl_stmt(mut decl_stmt ast.DeclStmt, mut facts Facts, config 
 		if obj_opt is types.Type {
 			if obj_opt is types.FnType {
 				// NOTE: function types are handled in p.fn_expr ...
-				complete_types_expr(mut decl_stmt.value, mut facts, config)!
+				c.complete_types_expr(mut decl_stmt.value, config)!
 				return
 			}
 		}
@@ -183,5 +173,5 @@ fn complete_types_decl_stmt(mut decl_stmt ast.DeclStmt, mut facts Facts, config 
 	// dump(var_value)
 	// dump(p.config.source.bytestr())
 	// panic('TODO:\n${var_value}')
-	complete_types_expr(mut decl_stmt.value, mut facts, config)!
+	c.complete_types_expr(mut decl_stmt.value, config)!
 }

@@ -1,6 +1,8 @@
+// The CAT: "Check And Transform"
 module cat
 
 import w
+import w.vm
 import w.ast
 import w.facts as _ { Facts, ScopeKey }
 import w.types
@@ -10,7 +12,18 @@ $if time_cat ? || time_all ? {
 }
 
 @[params]
-pub struct CheckConfig {}
+pub struct RunConfig {}
+
+@[params]
+pub struct CatConfig {
+pub:
+	facts &Facts
+}
+
+@[params]
+pub struct CompileTimeConfig {
+	bytecode vm.Fn
+}
 
 pub struct DeclStmtSortInfo {
 pub mut:
@@ -22,62 +35,74 @@ pub mut:
 	weight    int
 }
 
+pub struct Cat {
+mut:
+	facts        &Facts
+	comptime_fns map[string]vm.Fn
+}
+
+pub fn make(config CatConfig) Cat {
+	return Cat{
+		facts: config.facts
+	}
+}
+
 // check_main checks specific things related to the main() function.
-fn check_main(mut p ast.Program, node ast.FnExpr, mut facts Facts) {
+pub fn (mut c Cat) check_main(mut program ast.Program, node ast.FnExpr) {
 	ident := node.ident
-	if facts.has_main_fn {
-		p.error('(${@FILE_LINE}) function "${ident}" can only be declared once in a program',
+	if c.facts.has_main_fn {
+		program.error('(${@FILE_LINE}) function "${ident}" can only be declared once in a program',
 			pos: node.pos
 		)
 	}
 	if node.captures.len > 0 {
-		p.error('(${@FILE_LINE}) function "${ident}" can not be a closure and may thus not capture variables',
+		program.error('(${@FILE_LINE}) function "${ident}" can not be a closure and may thus not capture variables',
 			pos: node.pos
 		)
 	}
 	if node.params.len > 0 {
-		p.error('(${@FILE_LINE}) function "${ident}" can not take parameters',
+		program.error('(${@FILE_LINE}) function "${ident}" can not take parameters',
 			pos: node.pos
 		)
 	}
-	facts.has_main_fn = true
+	c.facts.has_main_fn = true
 }
 
-// check_and_prepare expects the program `p` to be a full program AST.
-pub fn check_and_prepare(mut p ast.Program, mut facts Facts, config CheckConfig) {
-	assert facts != unsafe { nil }
+// check_and_transform expects `program` to be a full program AST.
+pub fn (mut c Cat) check_and_transform(mut program ast.Program, config RunConfig) {
+	assert c.facts != unsafe { nil }
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> cat checked and prepared in ${sw.elapsed().debug()}') }
+		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 
-	for stmt in p.body {
+	for stmt in program.body {
 		if stmt is ast.StructDeclStmt {
-			facts.struct_decls[stmt.ident] = stmt
+			c.facts.struct_decls[stmt.ident] = stmt
 		}
 		if stmt is ast.DeclStmt {
 			fn_expr := stmt.value
 			if fn_expr is ast.FnExpr {
 				if fn_expr.scope_id() == w.c_main_fn_scope_id {
-					check_main(mut p, fn_expr, mut facts)
+					c.check_main(mut program, fn_expr)
 				}
 			}
 		}
 	}
 
-	complete_types(mut p, mut facts, config) or { panic(err) }
+	c.complete_types(mut program, config) or { panic(err) }
 
-	rewrite(mut p, mut facts, config)
+	c.rewrite(mut program, config)
 
+	c.comptime(mut program) or { panic(err) }
 	// return facts
 }
 
 // rewrite rewrites the program AST in various ways that makes the program more reliable.
-fn rewrite(mut p ast.Program, mut facts Facts, config CheckConfig) {
-	assert facts != unsafe { nil }
-	initial_steps(mut p, mut facts, config)
-	enrich_struct_init_exprs(mut p, mut facts, config)
+pub fn (mut c Cat) rewrite(mut program ast.Program, config RunConfig) {
+	initial_steps(mut program, mut c.facts, config)
+	enrich_struct_init_exprs(mut program, mut c.facts, config)
 }
 
 struct CtxCallUsage {
@@ -87,7 +112,7 @@ pub mut:
 	call_s     map[string]int
 }
 
-fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
+fn initial_steps(mut p ast.Program, mut facts Facts, config RunConfig) {
 	if !facts.has_main_fn {
 		return
 	}
@@ -102,6 +127,7 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 		mut facts := ctx.facts
 		if mut node is ast.Expr {
 			if mut node is ast.CallExpr {
+				// dump(node)
 				call_expr := node
 				callee := call_expr.callee
 				key := ScopeKey.from_id(call_expr.scope_id)
@@ -256,7 +282,7 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config CheckConfig) {
 	}
 }
 
-fn enrich_struct_init_exprs(mut p ast.Program, mut facts Facts, config CheckConfig) {
+fn enrich_struct_init_exprs(mut p ast.Program, mut facts Facts, config RunConfig) {
 	// NOTE: So... When initializing a struct in code with an empty (or partial) body: `s := Struct{}`
 	// We need to set default "0" values for fields not explicitly mentioned.
 	// We do that here so the AST contain the values instead of having to look it up somehow independently

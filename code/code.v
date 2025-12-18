@@ -15,13 +15,13 @@ $if time_vm ? || time_all ? {
 pub struct Config {
 pub:
 	vm_compiler_config vm.CompilerConfig
-	cat_check_config   cat.CheckConfig
+	cat_run_config     cat.RunConfig
 }
 
 pub fn interpret(config Config) !(vm.VM, vm.Result) {
 	$if time_vm ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> vm interpret in ${sw.elapsed().debug()}') }
+		defer(fn) { eprintln('> code ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 		defer(fn) {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	mut v := vm.make()
@@ -40,11 +40,9 @@ pub fn compile(config Config) !vm.Closure {
 	$if dump_source ? {
 		eprintln('> compile source code:')
 		eprintln(source_code)
-		defer(fn) {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 
 	mut l := lexer.make(source: source_code, file: config.vm_compiler_config.file)
-	// eprintln('lexing "${file}"...')
 	tokens := l.lex_all()
 	if l.errors.len > 0 {
 		mut errors := ''
@@ -63,7 +61,6 @@ pub fn compile(config Config) !vm.Closure {
 		facts:  facts
 	)
 
-	// eprintln('parsing "${file}"...')
 	mut program := p.parse()!
 	if p.errors.len > 0 {
 		mut errors := ''
@@ -74,7 +71,8 @@ pub fn compile(config Config) !vm.Closure {
 		return error(errors.trim('\n'))
 	}
 
-	cat.check_and_prepare(mut program, mut facts, config.cat_check_config)
+	mut cati := cat.make(facts: facts)
+	cati.check_and_transform(mut program, config.cat_run_config)
 
 	$if dump_program ? {
 		dump(program.body)

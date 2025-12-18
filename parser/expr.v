@@ -984,6 +984,9 @@ pub fn (mut p Parser) comp_time_expr() ast.Expr {
 		}
 	}
 
+	if p.mode != .types {
+		p.facts.stats.comptime_expr++
+	}
 	return ast.CompTimeExpr{
 		pos:   start_pos
 		ident: ident

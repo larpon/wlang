@@ -17,10 +17,16 @@ pub struct Facts {
 pub mut:
 	key          ScopeKey = c_default_key
 	has_main_fn  bool
+	stats        Stats
 	scopes       map[string]&Scope
 	struct_decls map[string]ast.StructDeclStmt
 	// TODO: used by VM compiler instances... should they live here?
 	vm_struct_method_index map[string]int
+}
+
+pub struct Stats {
+pub mut:
+	comptime_expr u16
 }
 
 pub struct ScopeKey {

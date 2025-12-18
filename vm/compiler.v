@@ -4,9 +4,9 @@ import w
 import w.ast
 import w.facts { Facts }
 
-$if time_compile_ast ? || time_all ? {
-	import time
-}
+// $if time_compile_ast ? || time_all ? {
+// 	import time
+// }
 
 const c_local_stack_max = $d('local_stack', 256)
 
@@ -90,22 +90,22 @@ pub fn (mut c Compiler) facts() &Facts {
 
 // compile compiles the AST `node` into it's VM chunk representation. Call `c.chunk/0` to get the compiled `Chunk`.
 pub fn (mut c Compiler) compile(node ast.Node) ! {
-	$if time_compile_ast ? || time_all ? {
-		wrap_type := match node {
-			ast.Stmt {
-				node.type_name()
-			}
-			ast.Expr {
-				node.type_name()
-			}
-			ast.Program {
-				''
-			}
-		}.all_after_last('.')
-
-		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> compiler (${ptr_str(c)}) compiled ${node.type_name()}(${wrap_type})  in ${sw.elapsed().debug()}') }
-	}
+	// $if time_compile_ast ? || time_all ? {
+	// 	wrap_type := match node {
+	// 		ast.Stmt {
+	// 			node.type_name()
+	// 		}
+	// 		ast.Expr {
+	// 			node.type_name()
+	// 		}
+	// 		ast.Program {
+	// 			''
+	// 		}
+	// 	}.all_after_last('.')
+	//
+	// 	mut sw := time.new_stopwatch()
+	// 	defer(fn) { eprintln('> compiler (${ptr_str(c)}) compiled ${node.type_name()}(${wrap_type})  in ${sw.elapsed().debug().all_after('ion: ')}') }
+	// }
 	$if trace_compiler ? {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${node.type_name()}"')
 		defer(fn) { eprintln('< (${ptr_str(c)}) ${@FN} "${node.type_name()}"') }
@@ -164,6 +164,7 @@ pub enum Scope as u8 {
 
 @[params]
 pub struct VarConfig {
+pub:
 	scope         ?Scope
 	is_const      bool
 	ignore_lookup bool // TODO: remove this
@@ -497,7 +498,7 @@ pub fn (mut c Compiler) shutdown() {
 // }
 pub fn (mut c Compiler) declare_help_details() w.Details {
 	mut details := w.Details{
-		text: 'Use `::` (const) or `:=` (mutable) to declare a variable.\nFor example `my_var := 5` or `my_const :: 5`\nUse `struct St {}` to declare a struct'
+		text: 'Use `::` (const) or `:=` (mutable) to declare a variable.\nFor example `my_var := 5` or `my_const :: 5`\nUse `struct St {}` to declare a struct\nUse `fn f() {}` or `f :: fn() {}` to declare a function'
 	}
 	if !c.facts().has_main_fn {
 		details = w.Details{
