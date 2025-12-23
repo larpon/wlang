@@ -31,7 +31,7 @@ pub mut:
 	fn_expr   ast.FnExpr
 	ident     string
 	heat      int
-	calls     int
+	usage     CallUsage
 	weight    int
 }
 
@@ -90,6 +90,13 @@ pub fn (mut c Cat) check_and_transform(mut program ast.Program, config RunConfig
 			}
 		}
 	}
+	$if trace_facts ? {
+		if c.facts.has_main_fn {
+			eprintln('> facts program has main function')
+		} else {
+			eprintln('> facts program has NO main function')
+		}
+	}
 
 	c.complete_types(mut program, config) or { panic(err) }
 
@@ -105,103 +112,139 @@ pub fn (mut c Cat) rewrite(mut program ast.Program, config RunConfig) {
 	enrich_struct_init_exprs(mut program, mut c.facts, config)
 }
 
+struct CallUsage {
+pub mut:
+	is_recursive bool
+	references   int
+	calls        int
+}
+
 struct CtxCallUsage {
 pub mut:
 	facts      &Facts = unsafe { nil }
-	used_calls map[string]map[string]bool
-	call_s     map[string]int
+	used_calls map[string]map[string]CallUsage
+}
+
+fn fn_usage_collect(mut p ast.Program, mut node ast.Node, user_ptr voidptr) ast.FnVisitControl {
+	mut ctx := unsafe { &CtxCallUsage(user_ptr) }
+	// mut facts := unsafe { &Facts(user_ptr) }
+	mut facts := ctx.facts
+	if mut node is ast.Expr {
+		if mut node is ast.CallExpr {
+			// dump(node)
+			call_expr := node
+			callee := call_expr.callee
+			key := ScopeKey.from_id(call_expr.scope_id)
+			match callee {
+				ast.IdentExpr {
+					ident := callee.value
+					obj_opt, scope := facts.find_object(ident, key)
+					if obj_opt != none {
+						isk := '${scope.name}.${ident}'
+						mut call_usage := ctx.used_calls[call_expr.scope_id][isk] or { CallUsage{} }
+						call_usage.is_recursive = call_expr.scope_id == isk
+						// call_usage.references++
+						call_usage.calls++
+						ctx.used_calls[call_expr.scope_id][isk] = call_usage
+					}
+				}
+				ast.MemberExpr {
+					// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
+					if callee.left is ast.IdentExpr {
+						ident_left := (callee.left as ast.IdentExpr).value
+						obj_opt, _ := facts.find_object(ident_left, key)
+						if obj_opt != none {
+							type := obj_opt.type()
+							if type is types.Struct {
+								st_type_obj_opt, st_type_obj_scope := facts.find_type(type.ident,
+									key)
+								if st_type_obj_opt != none {
+									sssk := '${st_type_obj_scope.name}.${type.ident}.${callee.ident}'
+									mut call_usage := ctx.used_calls[call_expr.scope_id][sssk] or {
+										CallUsage{}
+									}
+									call_usage.is_recursive = call_expr.scope_id == sssk
+									// call_usage.references++
+									call_usage.calls++
+									ctx.used_calls[call_expr.scope_id][sssk] = call_usage
+								}
+							}
+						}
+					} else {
+						panic('(${@FILE_LINE}) unexpected type "${callee.left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
+					}
+				}
+				ast.FnExpr {
+					ident := callee.ident
+					obj_opt, scope := facts.find_object(ident, key)
+					if obj_opt != none {
+						isk := '${scope.name}.${ident}'
+						mut call_usage := ctx.used_calls[call_expr.scope_id][isk] or { CallUsage{} }
+						call_usage.is_recursive = call_expr.scope_id == isk
+						call_usage.references++
+						call_usage.calls++
+						ctx.used_calls[call_expr.scope_id][isk] = call_usage
+					}
+				}
+				ast.CallExpr {
+					mut n := ast.Expr(callee)
+					fn_usage_collect(mut p, mut n, user_ptr)
+				}
+				else {
+					panic('(${@FILE_LINE}) unsupported CallExpr callee: ${callee.type_name()}')
+				}
+			}
+		} else if mut node is ast.IdentExpr {
+			ident := node.value
+			key := ScopeKey.from_id(node.scope_id())
+			type_opt, _ := facts.find_type(ident, key)
+			if type_opt != none {
+				if type_opt is types.FnType {
+					ident_scope_id := key.id()
+					mut call_usage := ctx.used_calls[node.scope_id][ident_scope_id] or {
+						CallUsage{}
+					}
+					// call_usage.is_recursive = false
+					call_usage.references++
+					ctx.used_calls[node.scope_id][ident_scope_id] = call_usage
+				}
+			}
+		}
+	}
+	return ast.FnVisitControl{}
 }
 
 fn initial_steps(mut p ast.Program, mut facts Facts, config RunConfig) {
-	if !facts.has_main_fn {
-		return
-	}
-
 	mut fn_decls := []DeclStmtSortInfo{}
 	mut fn_calls := []ast.CallExpr{}
 	mut fn_call_heat := map[string]int{}
 
-	fn_v := fn (mut p ast.Program, mut node ast.Node, user_ptr voidptr) ast.FnVisitControl {
-		mut ctx := unsafe { &CtxCallUsage(user_ptr) }
-		// mut facts := unsafe { &Facts(user_ptr) }
-		mut facts := ctx.facts
-		if mut node is ast.Expr {
-			if mut node is ast.CallExpr {
-				// dump(node)
-				call_expr := node
-				callee := call_expr.callee
-				key := ScopeKey.from_id(call_expr.scope_id)
-				match callee {
-					ast.IdentExpr {
-						ident := callee.value
-						obj_opt, scope := facts.find_object(ident, key)
-						if obj_opt != none {
-							isk := '${scope.name}.${ident}'
-							ctx.used_calls[call_expr.scope_id][isk] = call_expr.scope_id == isk
-							ctx.call_s[isk]++
-						}
-					}
-					ast.MemberExpr {
-						// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
-						if callee.left is ast.IdentExpr {
-							ident_left := (callee.left as ast.IdentExpr).value
-							obj_opt, _ := facts.find_object(ident_left, key)
-							if obj_opt != none {
-								type := obj_opt.type()
-								if type is types.Struct {
-									st_type_obj_opt, st_type_obj_scope := facts.find_type(type.ident,
-										key)
-									if st_type_obj_opt != none {
-										sssk := '${st_type_obj_scope.name}.${type.ident}.${callee.ident}'
-										ctx.used_calls[call_expr.scope_id][sssk] = call_expr.scope_id == sssk
-										ctx.call_s[sssk]++
-									}
-								}
-							}
-						} else {
-							panic('(${@FILE_LINE}) unexpected type "${callee.left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
-						}
-					}
-					else {
-						panic('(${@FILE_LINE}) unsupported CallExpr callee: ${callee.type_name()}')
-					}
-				}
-			} else if mut node is ast.IdentExpr {
-				ident := node.value
-				key := ScopeKey.from_id(node.scope_id())
-				type_opt, _ := facts.find_type(ident, key)
-				if type_opt != none {
-					if type_opt is types.FnType {
-						ident_scope_id := key.id()
-						ctx.used_calls[node.scope_id][ident_scope_id] = false
-						ctx.call_s[ident_scope_id]++
-					}
-				}
-			}
-		}
-		return ast.FnVisitControl{}
-	}
 	ctx := &CtxCallUsage{
 		facts: facts
 	}
-	p.visit_node(mut p, fn_v, ctx)
+	p.visit_node(mut p, fn_usage_collect, ctx)
 
 	used_calls := ctx.used_calls.clone()
-	call_s := ctx.call_s.clone()
+	mut call_s := map[string]CallUsage{}
+	for _, used_scopes in used_calls {
+		for k, used_call in used_scopes {
+			call_s[k].references += used_call.references
+			call_s[k].calls += used_call.calls
+		}
+	}
 
 	// TODO: collect call graph (CallExpr) in parser? Now that we added a way to look up what function we are called by...
 	// dump(used_calls)
 
 	mut new_program_body := []ast.Stmt{cap: p.body.len}
 	for stmt in p.body {
-		// TODO: find much much better way to keep the AST + types in sync
 		if stmt is ast.DeclStmt {
 			fn_expr := stmt.value
 			if fn_expr is ast.FnExpr {
 				ssk := fn_expr.scope_id()
 				for _, calls in used_calls {
-					if recursive := calls[ssk] {
-						if recursive {
+					if call := calls[ssk] {
+						if call.is_recursive {
 							continue
 						}
 						fn_call_heat[ssk]++
@@ -210,8 +253,8 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config RunConfig) {
 				fn_decls << DeclStmtSortInfo{
 					decl_stmt: stmt
 					fn_expr:   fn_expr
-					ident:     fn_expr.scope_id()
-					calls:     call_s[ssk] // used_calls.len
+					ident:     ssk
+					usage:     call_s[ssk]
 				}
 			} else {
 				new_program_body << stmt
@@ -231,25 +274,36 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config RunConfig) {
 		if heat := fn_call_heat[fn_decl.ident] {
 			fn_decl.heat = heat
 		}
-		fn_decl.weight = fn_decl.heat - fn_decl.calls
+		fn_decl.weight = fn_decl.heat - (fn_decl.usage.calls + fn_decl.usage.references)
 		if fn_decl.ident == w.c_main_fn_scope_id {
 			fn_decl.weight = -2 * fn_decls.len
 		}
 	}
 
-	fn_decls.sort(a.weight > b.weight)
+	if facts.has_main_fn {
+		fn_decls.sort(a.weight > b.weight)
+	}
 
 	$if trace_facts ? {
+		if used_calls.len > 0 {
+			eprintln('> facts used functions:')
+		}
+		for ident, call_usage in call_s {
+			eprintln('>  * ${ident} references: ${call_usage.references} calls: ${call_usage.calls}')
+		}
 		if fn_decls.len > 0 {
 			eprintln('> facts function heat:')
+		} else {
+			eprintln('> facts function heat (no fn declarations)')
 		}
 		for fn_decl in fn_decls {
-			eprintln('>  * ${fn_decl.ident} weight: ${fn_decl.weight} heat: ${fn_decl.heat} calls: ${fn_decl.calls}')
+			eprintln('>  * ${fn_decl.ident} weight: ${fn_decl.weight} heat: ${fn_decl.heat} references: ${fn_decl.usage.references} calls: ${fn_decl.usage.calls}')
 		}
 	}
 
 	for fn_decl in fn_decls {
-		include_function := fn_decl.calls > 0 || fn_decl.ident == '${w.c_main_fn_scope_id}'
+		include_function := fn_decl.usage.calls > 0 || fn_decl.usage.references > 0
+			|| fn_decl.ident == w.c_main_fn_scope_id
 		if !include_function {
 			facts.mark(ast.Expr(fn_decl.fn_expr), .unused)
 		} else {
@@ -258,18 +312,19 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config RunConfig) {
 		}
 	}
 
-	p.body.clear()
-	for stmt in new_program_body {
-		p.body << stmt
-	}
-
-	for fn_call in fn_calls {
-		p.body << ast.Stmt(ast.ExprStmt{
-			expr: fn_call
-		})
-	}
-
+	// TODO: remove unused fn decls for scripts (!facts.has_main_fn)
 	if facts.has_main_fn {
+		p.body.clear()
+		for stmt in new_program_body {
+			p.body << stmt
+		}
+
+		for fn_call in fn_calls {
+			p.body << ast.Stmt(ast.ExprStmt{
+				expr: fn_call
+			})
+		}
+
 		p.body << ast.Stmt(ast.ExprStmt{
 			expr: ast.CallExpr{
 				callee:   ast.Expr(ast.IdentExpr{
