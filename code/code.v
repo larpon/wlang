@@ -14,16 +14,15 @@ $if time_code ? || time_all ? {
 @[params]
 pub struct Config {
 pub:
-	vm_config          vm.Config
-	vm_compiler_config vm.CompilerConfig
-	cat_run_config     cat.RunConfig
+	vm_config           vm.Config
+	vm_compiler_config  vm.CompilerConfig
+	cat_finalize_config cat.FinalizeConfig
 }
 
 pub fn interpret(config Config) !(vm.VM, vm.Result) {
 	$if time_code ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> code ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
-		defer(fn) {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	mut v := vm.make(config.vm_config)
 	v.init()
@@ -76,11 +75,12 @@ pub fn compile(config Config) !vm.Closure {
 		return error(errors.trim('\n'))
 	}
 
-	mut cati := cat.make(facts: facts)
-	cati.check_and_transform(mut program, config.cat_run_config)
+	mut acat := cat.make(facts: facts)
+	acat.finalize(mut program, config.cat_finalize_config)
 
 	$if dump_program ? {
-		dump(program.body)
+		eprintln('> final program AST:')
+		program.dump()
 	}
 	if program.errors.len > 0 {
 		mut errors := ''

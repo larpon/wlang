@@ -259,7 +259,8 @@ pub fn (mut p Parser) parse() !ast.Program {
 		program.body << p.stmt()
 	}
 	$if dump_ast ? {
-		dump(program.body)
+		eprintln('> parsed AST:')
+		program.dump()
 	}
 	return program
 }

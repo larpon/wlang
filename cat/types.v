@@ -9,7 +9,7 @@ $if time_cat ? || time_all ? {
 	import time
 }
 
-pub fn (mut c Cat) complete_types(mut program ast.Program, config RunConfig) ! {
+pub fn (mut c Cat) complete_types(mut program ast.Program, config FinalizeConfig) ! {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
@@ -20,7 +20,7 @@ pub fn (mut c Cat) complete_types(mut program ast.Program, config RunConfig) ! {
 	}
 }
 
-pub fn (mut c Cat) complete_types_expr(mut expr ast.Expr, config RunConfig) ! {
+pub fn (mut c Cat) complete_types_expr(mut expr ast.Expr, config FinalizeConfig) ! {
 	c.facts.scope_enter(expr)
 	defer { c.facts.scope_leave(expr) }
 	match mut expr {
@@ -58,7 +58,7 @@ pub fn (mut c Cat) complete_types_expr(mut expr ast.Expr, config RunConfig) ! {
 	}
 }
 
-pub fn (mut c Cat) complete_types_stmt(mut stmt ast.Stmt, config RunConfig) ! {
+pub fn (mut c Cat) complete_types_stmt(mut stmt ast.Stmt, config FinalizeConfig) ! {
 	match mut stmt {
 		ast.BreakStmt, ast.ContinueStmt, ast.SemicolonStmt {}
 		ast.BlockStmt {
@@ -119,7 +119,7 @@ pub fn (mut c Cat) complete_types_stmt(mut stmt ast.Stmt, config RunConfig) ! {
 	}
 }
 
-pub fn (mut c Cat) complete_types_decl_stmt(mut decl_stmt ast.DeclStmt, config RunConfig) ! {
+pub fn (mut c Cat) complete_types_decl_stmt(mut decl_stmt ast.DeclStmt, config FinalizeConfig) ! {
 	mut facts := c.facts
 	mut scope := facts.scope(facts.key)
 

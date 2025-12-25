@@ -20,6 +20,12 @@ pub mut:
 	stop bool
 }
 
+pub fn (p &Program) dump() {
+	for stmt in p.body {
+		eprintln('${stmt}')
+	}
+}
+
 pub fn (p &Program) scope_string() string {
 	mut body := ''
 	for stmt in p.body {

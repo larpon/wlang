@@ -12,7 +12,7 @@ $if time_cat ? || time_all ? {
 }
 
 @[params]
-pub struct RunConfig {}
+pub struct FinalizeConfig {}
 
 @[params]
 pub struct CatConfig {
@@ -68,28 +68,18 @@ pub fn (mut c Cat) check_main(mut program ast.Program, node ast.FnExpr) {
 	c.facts.has_main_fn = true
 }
 
-// check_and_transform expects `program` to be a full program AST.
-pub fn (mut c Cat) check_and_transform(mut program ast.Program, config RunConfig) {
+// finalize finalizes `program` by checking various AST constructs and making various transformations
+// to the AST e.g. transformations of `ast.CompTime*` nodes to `ast.*LitExpr`.
+// finalize expects `program` to be a full AST for a program.
+pub fn (mut c Cat) finalize(mut program ast.Program, config FinalizeConfig) {
 	assert c.facts != unsafe { nil }
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
-		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 
-	for stmt in program.body {
-		if stmt is ast.StructDeclStmt {
-			c.facts.struct_decls[stmt.ident] = stmt
-		}
-		if stmt is ast.DeclStmt {
-			fn_expr := stmt.value
-			if fn_expr is ast.FnExpr {
-				if fn_expr.scope_id() == w.c_main_fn_scope_id {
-					c.check_main(mut program, fn_expr)
-				}
-			}
-		}
-	}
+	c.prepare(mut program, config)
+
 	$if trace_facts ? {
 		if c.facts.has_main_fn {
 			eprintln('> facts program has main function')
@@ -103,11 +93,27 @@ pub fn (mut c Cat) check_and_transform(mut program ast.Program, config RunConfig
 	c.rewrite(mut program, config)
 
 	c.comptime(mut program) or { panic(err) }
-	// return facts
+}
+
+// prepare prepares the CAT with data needed in later stages
+fn (mut c Cat) prepare(mut program ast.Program, config FinalizeConfig) {
+	for stmt in program.body {
+		if stmt is ast.StructDeclStmt {
+			c.facts.struct_decls[stmt.ident] = stmt
+		}
+		if stmt is ast.DeclStmt {
+			fn_expr := stmt.value
+			if fn_expr is ast.FnExpr {
+				if fn_expr.scope_id() == w.c_main_fn_scope_id {
+					c.check_main(mut program, fn_expr)
+				}
+			}
+		}
+	}
 }
 
 // rewrite rewrites the program AST in various ways that makes the program more reliable.
-pub fn (mut c Cat) rewrite(mut program ast.Program, config RunConfig) {
+pub fn (mut c Cat) rewrite(mut program ast.Program, config FinalizeConfig) {
 	initial_steps(mut program, mut c.facts, config)
 	enrich_struct_init_exprs(mut program, mut c.facts, config)
 }
@@ -214,7 +220,7 @@ fn fn_usage_collect(mut p ast.Program, mut node ast.Node, user_ptr voidptr) ast.
 	return ast.FnVisitControl{}
 }
 
-fn initial_steps(mut p ast.Program, mut facts Facts, config RunConfig) {
+fn initial_steps(mut p ast.Program, mut facts Facts, config FinalizeConfig) {
 	mut fn_decls := []DeclStmtSortInfo{}
 	mut fn_calls := []ast.CallExpr{}
 	mut fn_call_heat := map[string]int{}
@@ -337,7 +343,7 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config RunConfig) {
 	}
 }
 
-fn enrich_struct_init_exprs(mut p ast.Program, mut facts Facts, config RunConfig) {
+fn enrich_struct_init_exprs(mut p ast.Program, mut facts Facts, config FinalizeConfig) {
 	// NOTE: So... When initializing a struct in code with an empty (or partial) body: `s := Struct{}`
 	// We need to set default "0" values for fields not explicitly mentioned.
 	// We do that here so the AST contain the values instead of having to look it up somehow independently
