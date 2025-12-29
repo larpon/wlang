@@ -752,7 +752,7 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 			tok = p.cur()
 		}
 		if p.cur().kind != .rcbr {
-			return p.error_expr('(${@FILE_LINE}) expected "}" but got "${p.cur().kind}" at end of struct init expression.',
+			return p.error_expr('(${@FILE_LINE}) expected .rcbr ("}") but got "${p.cur().kind}" at end of struct init expression.',
 				pos: start_pos.extend(p.cur().pos())
 			)
 		}
