@@ -56,14 +56,7 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 			}
 		}
 		.ident {
-			if tok.lexeme.starts_with_capital() {
-				return p.struct_init_expr()
-			}
-			return ast.IdentExpr{
-				pos:      tok.pos()
-				value:    tok.lexeme
-				scope_id: p.facts.scope_id()
-			}
+			return p.ident_expr()
 		}
 		.key_true {
 			return ast.BoolLitExpr{
@@ -173,6 +166,32 @@ pub fn grouping_expr(mut p Parser) ast.Expr {
 	return ast.GroupExpr{
 		pos:  start_pos
 		expr: expr
+	}
+}
+
+pub fn (mut p Parser) ident_expr() ast.Expr {
+	$if trace_parser ? {
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
+	}
+
+	if !p.check(.ident) {
+		return p.error_expr('(${@FILE_LINE}) expected ident but got "${p.cur().kind}',
+			pos: p.cur().pos()
+		)
+	}
+
+	tok := p.cur()
+	// start_pos := tok.pos()
+
+	if tok.lexeme.starts_with_capital() {
+		return p.struct_init_expr()
+	}
+	return ast.IdentExpr{
+		pos:      tok.pos()
+		value:    tok.lexeme
+		scope_id: p.facts.scope_id()
 	}
 }
 
