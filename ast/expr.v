@@ -377,6 +377,7 @@ pub fn (kve &KeyValueExpr) key_as_string() string {
 	return (kve.key as IdentExpr).value
 }
 
+// <value>
 pub struct IdentExpr {
 pub mut:
 	pos      w.Pos
