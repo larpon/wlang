@@ -173,7 +173,6 @@ pub fn (mut p Parser) ident_expr() ast.Expr {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
-		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 
 	if !p.check(.ident) {
@@ -391,6 +390,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	start_pos := p.cur().pos()
 	p.expect(.key_fn) or {
