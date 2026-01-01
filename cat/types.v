@@ -125,7 +125,7 @@ pub fn (mut c Cat) complete_types_decl_stmt(mut decl_stmt ast.DeclStmt, config F
 
 	var_ident := decl_stmt.ident
 	var_value := decl_stmt.value
-	// var_scope_id := decl_stmt.scope
+	// var_scope_id := decl_stmt.scope_id
 
 	mut obj_opt, _ := facts.find_object(var_ident, facts.key)
 	if obj_opt != none {
@@ -171,7 +171,6 @@ pub fn (mut c Cat) complete_types_decl_stmt(mut decl_stmt ast.DeclStmt, config F
 	// dump(var_ident)
 	// dump(var_scope_id)
 	// dump(var_value)
-	// dump(p.config.source.bytestr())
 	// panic('TODO:\n${var_value}')
 	c.complete_types_expr(mut decl_stmt.value, config)!
 }

@@ -8,6 +8,10 @@ fn expect_formatted_string(tests map[string]string) ! {
 		source_code := code
 		file_path := '<`${code}`>'
 
+		$if dump_source ? {
+			eprintln('> expect_formatted_string source code:')
+			eprintln(source_code)
+		}
 		mut l := lexer.make(source: source_code, file: file_path)
 		tokens := l.lex_all()
 		if l.errors.len > 0 {
@@ -25,6 +29,10 @@ fn expect_formatted_string(tests map[string]string) ! {
 		)
 
 		program := p.parse()!
+		$if dump_ast ? {
+			eprintln('> expect_formatted_string parsed program AST:')
+			program.dump()
+		}
 		if p.errors.len > 0 {
 			mut errors := ''
 			for e in p.errors {

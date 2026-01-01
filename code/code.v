@@ -66,6 +66,10 @@ pub fn compile(config Config) !vm.Closure {
 	)
 
 	mut program := p.parse()!
+	$if dump_ast ? {
+		eprintln('> compile parsed program AST:')
+		program.dump()
+	}
 	if p.errors.len > 0 {
 		mut errors := ''
 		for e in p.errors {
@@ -79,7 +83,7 @@ pub fn compile(config Config) !vm.Closure {
 	acat.finalize(mut program, config.cat_finalize_config)
 
 	$if dump_program ? {
-		eprintln('> final program AST:')
+		eprintln('> compile final program AST:')
 		program.dump()
 	}
 	if program.errors.len > 0 {

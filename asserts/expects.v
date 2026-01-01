@@ -81,6 +81,10 @@ pub fn expect_scope_string(tests map[string]string) ! {
 		)
 
 		program := p.parse()!
+		$if dump_ast ? {
+			eprintln('> parsed program AST:')
+			program.dump()
+		}
 		if p.errors.len > 0 {
 			mut errors := ''
 			for e in p.errors {

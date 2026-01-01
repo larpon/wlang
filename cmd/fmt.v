@@ -58,6 +58,10 @@ fn run(source string, config RunConfig) ! {
 		source_code = source
 		file_path = '<memory>'
 	}
+	$if dump_source ? {
+		eprintln('> run source code:')
+		eprintln(source_code)
+	}
 	mut l := lexer.make(source: source_code, file: file_path)
 	tokens := l.lex_all()
 	if l.errors.len > 0 {
@@ -76,6 +80,10 @@ fn run(source string, config RunConfig) ! {
 	)
 
 	program := p.parse()!
+	$if dump_ast ? {
+		eprintln('> run parsed program AST:')
+		program.dump()
+	}
 	if p.errors.len > 0 {
 		mut errors := ''
 		for e in p.errors {
