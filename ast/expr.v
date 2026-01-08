@@ -527,7 +527,7 @@ pub mut:
 	pos      w.Pos
 	callee   Expr
 	args     []Expr
-	scope_id string // a scope key e.g. `main.module.main`
+	scope_id string // a scope key e.g. `global.main`
 }
 
 // <left>[<index>]

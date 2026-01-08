@@ -6,7 +6,7 @@ import w.vm
 import w.ast
 import w.lexer
 import w.parser
-// import w.facts as _
+import w.facts as _ { Facts }
 // import w.types
 import w.bytecode as bc
 
@@ -40,17 +40,21 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 	// 	}
 	// 	return error(errors.trim('\n'))
 	// }
+	name := match code_ast.type {
+		.program { w.c_program_fn_ident }
+		.module { w.c_module_fn_ident }
+	}
 	nc.shutdown()
 	fun := bc.Fn{
 		arity:      0
 		chunk:      chunk
-		name:       w.c_program_fn_ident
+		name:       name
 		num_locals: num_locals
 	}
-	ctc := CompileTimeConfig{
-		bytecode: fun
-	}
-	// dump(fun)
+
+	c.facts.fn_cache[code_ast.scope_id] = fun
+
+	ctc := CompileTimeConfig{}
 
 	c.mode = .compile_time_execution
 	c.facts.reset_key()
@@ -286,7 +290,7 @@ pub fn (mut c Cat) comptime_decl_stmt(mut decl_stmt ast.DeclStmt, config Compile
 	// var_scope_id := decl_stmt.scope
 	// if var_value is ast.FnExpr {
 	// 	if !var_value.is_method && var_ident != w.c_main_fn_ident {
-	// 		if fun := locate_fn(config.bytecode, var_ident) {
+	// 		if fun := locate_fn_bytecode(config.bytecode, var_ident) {
 	// 		} else {
 	// 			return error('(${@FILE_LINE}) could not locate ${var_ident} in program')
 	// 		}
@@ -301,7 +305,8 @@ pub fn (mut c Cat) comptime_decl_stmt(mut decl_stmt ast.DeclStmt, config Compile
 				call_expr := expr.expr as ast.CallExpr
 				callee := call_expr.callee as ast.IdentExpr
 				fn_name := callee.value
-				if fun := locate_fn(config.bytecode, fn_name) {
+				mod_name := call_expr.scope_id
+				if fun := locate_fn_bytecode(c.facts, mod_name, fn_name) {
 					// dump(fun)
 					closure := bc.Closure{
 						fun: fun
@@ -366,6 +371,13 @@ pub fn (mut c Cat) comptime_decl_stmt(mut decl_stmt ast.DeclStmt, config Compile
 	// mut scope := facts.scope(facts.key)
 
 	c.comptime_expr(mut decl_stmt.value, config)!
+}
+
+fn locate_fn_bytecode(f &Facts, mod_name string, fn_name string) ?bc.Fn {
+	if mod_fn := f.fn_cache[mod_name] {
+		return locate_fn(mod_fn, fn_name)
+	}
+	return none
 }
 
 fn locate_fn(f bc.Fn, fn_name string) ?bc.Fn {

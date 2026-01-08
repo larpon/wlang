@@ -2,6 +2,7 @@ module facts
 
 import w.ast
 import w.types
+import w.bytecode as bc
 
 pub const c_default_key = ScopeKey{
 	s: ['global', 'main']
@@ -23,6 +24,7 @@ pub mut:
 	struct_decls map[string]ast.StructDeclStmt
 	// TODO: used by VM compiler instances... should they live here?
 	vm_struct_method_index map[string]int
+	fn_cache               map[string]bc.Fn // [<global.<name>.<ident>] -> Fn
 }
 
 pub struct Stats {

@@ -169,9 +169,6 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 		}
 		ast.MemberExpr {
 			ident := expr.ident
-			c.expr(expr.left)
-			c.emit_constant(ident)
-
 			mut member_type := w.MemberType.field
 			// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
 			if expr.left is ast.IdentExpr {
@@ -186,12 +183,16 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 						panic('(${@FILE_LINE}) expected struct type for ("${ident_left}" left hand side) of member ${ident}')
 					}
 				} else {
-					panic('(${@FILE_LINE}) could not find type of ("${ident_left}" left hand side) of member ${ident}\nThis can happen if "${ident_left}" is a module, figure out how far we can do comptime replacements in the CAT comptime step...')
+					panic('(${@FILE_LINE}) could not find type of ("${ident_left}" left hand side) of member ${ident}.
+This can happen if "${ident_left}" is a module, figure out how far we can do comptime replacements in the CAT comptime step
+or how much can be done at run time...')
 				}
 			} else {
 				panic('(${@FILE_LINE}) unexpected type "${expr.left.type_name()}" of left hand side of `MemberExpr` of member ${ident}')
 			}
 
+			c.expr(expr.left)
+			c.emit_constant(ident)
 			c.emit_op_byte(.member_get, u8(member_type))
 		}
 		ast.ArrayInitExpr {
@@ -356,7 +357,24 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 		return
 	}
 
-	c.expr(expr.callee)
+	mut callee := expr.callee
+	if mut callee is ast.MemberExpr {
+		if callee.left is ast.IdentExpr {
+			ident_left := (callee.left as ast.IdentExpr).value
+			if module_ := c.facts().modules[ident_left] {
+				for stmt in module_.body {
+					if stmt is ast.DeclStmt {
+						if stmt.ident == callee.ident {
+							callee = stmt.value
+							break
+						}
+					}
+				}
+			}
+		}
+	}
+
+	c.expr(callee)
 	for arg_expr in expr.args {
 		c.expr(arg_expr)
 	}

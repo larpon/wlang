@@ -5,7 +5,6 @@ import w
 import w.ast
 import w.facts as _ { Facts, ScopeKey }
 import w.types
-import w.bytecode as bc
 
 $if time_cat ? || time_all ? {
 	import time
@@ -20,10 +19,9 @@ pub:
 	facts &Facts
 }
 
+// TODO: REMOVE if it stays unused (marked 20260108)
 @[params]
-pub struct CompileTimeConfig {
-	bytecode bc.Fn
-}
+pub struct CompileTimeConfig {}
 
 pub struct DeclStmtSortInfo {
 pub mut:
@@ -42,9 +40,8 @@ pub enum Mode {
 
 pub struct Cat {
 mut:
-	mode         Mode
-	facts        &Facts
-	comptime_fns map[string]bc.Fn
+	mode  Mode
+	facts &Facts
 }
 
 pub fn make(config CatConfig) Cat {
@@ -326,6 +323,12 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 	}
 
 	$if trace_facts ? {
+		if code_ast.type == .program {
+			for mod_id, _ in facts.fn_cache {
+				eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") compiled bytecode "${mod_id}"')
+			}
+		}
+
 		if used_calls.len > 0 {
 			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") used functions:')
 		}

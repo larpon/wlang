@@ -43,7 +43,7 @@ pub fn compile(config Config) !Closure {
 		source_code = os.read_file(config.vm_compiler_config.file)!
 	}
 	$if dump_source ? {
-		eprintln('> compile source code:')
+		eprintln('> code compile source code:')
 		eprintln(source_code)
 	}
 
@@ -66,10 +66,10 @@ pub fn compile(config Config) !Closure {
 		facts:  facts
 	)
 
-	mut program := p.parse()!
+	mut code_ast := p.parse()!
 	$if dump_ast ? {
-		eprintln('> compile parsed program AST:')
-		program.dump()
+		eprintln('> code compile parsed ${code_ast.type} AST:')
+		code_ast.dump()
 	}
 	if p.errors.len > 0 {
 		mut errors := ''
@@ -81,15 +81,15 @@ pub fn compile(config Config) !Closure {
 	}
 
 	mut acat := cat.make(facts: facts)
-	acat.finalize(mut program, config.cat_finalize_config)
+	acat.finalize(mut code_ast, config.cat_finalize_config)
 
 	$if dump_program ? {
-		eprintln('> compile final program AST:')
-		program.dump()
+		eprintln('> compile final ${code_ast.type} AST:')
+		code_ast.dump()
 	}
-	if program.errors.len > 0 {
+	if code_ast.errors.len > 0 {
 		mut errors := ''
-		for e in program.errors {
+		for e in code_ast.errors {
 			errors += e.msg() + '\n'
 			// v.errors << e
 		}
@@ -98,8 +98,8 @@ pub fn compile(config Config) !Closure {
 
 	mut c := vm.make_compiler(vm.CompilerConfig{ ...config.vm_compiler_config, facts: facts })
 	// mut c := new_compiler(config)
-	c.init(.script)
-	c.compile(program)!
+	c.init(.script) // TODO: can this be removed everywhere in favor of code_ast.type ??
+	c.compile(code_ast)!
 	num_locals := c.symbols().len
 	chunk := c.chunk()
 
