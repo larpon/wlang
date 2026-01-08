@@ -81,10 +81,10 @@ pub fn expect_scope_string(tests map[string]string) ! {
 			file:   file_path
 		)
 
-		program := p.parse()!
+		code_ast := p.parse()!
 		$if dump_ast ? {
-			eprintln('> parsed program AST:')
-			program.dump()
+			eprintln('> parsed code AST:')
+			code_ast.dump()
 		}
 		if p.errors.len > 0 {
 			mut errors := ''
@@ -93,7 +93,7 @@ pub fn expect_scope_string(tests map[string]string) ! {
 			}
 			return error(errors.trim('\n'))
 		}
-		assert program.scope_string() == v, 'for `${code_snippet}`'
+		assert code_ast.scope_string() == v, 'for `${code_snippet}`'
 	}
 }
 

@@ -54,37 +54,37 @@ pub fn make(config CatConfig) Cat {
 }
 
 // check_main checks specific things related to the main() function.
-pub fn (mut c Cat) check_main(mut program ast.AST, node ast.FnExpr) {
+pub fn (mut c Cat) check_main(mut code_ast ast.AST, node ast.FnExpr) {
 	ident := node.ident
 	if c.facts.has_main_fn {
-		program.error('(${@FILE_LINE}) function "${ident}" can only be declared once in a program',
+		code_ast.error('(${@FILE_LINE}) function "${ident}" can only be declared once in a program',
 			pos: node.pos
 		)
 	}
 	if node.captures.len > 0 {
-		program.error('(${@FILE_LINE}) function "${ident}" can not be a closure and may thus not capture variables',
+		code_ast.error('(${@FILE_LINE}) function "${ident}" can not be a closure and may thus not capture variables',
 			pos: node.pos
 		)
 	}
 	if node.params.len > 0 {
-		program.error('(${@FILE_LINE}) function "${ident}" can not take parameters',
+		code_ast.error('(${@FILE_LINE}) function "${ident}" can not take parameters',
 			pos: node.pos
 		)
 	}
 	c.facts.has_main_fn = true
 }
 
-// finalize finalizes `program` by checking various AST constructs and making various transformations
+// finalize finalizes `code_ast` by checking various AST constructs and making various transformations
 // to the AST e.g. transformations of `ast.CompTime*` nodes to `ast.*LitExpr`.
-// finalize expects `program` to be a full AST for a main program.
-pub fn (mut c Cat) finalize(mut program ast.AST, config FinalizeConfig) {
+// finalize expects `code_ast` to be a full AST.
+pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) {
 	assert c.facts != unsafe { nil }
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
-	c.prepare(mut program, config)
+	c.prepare(mut code_ast, config)
 
 	$if trace_facts ? {
 		if c.facts.has_main_fn {
@@ -94,31 +94,31 @@ pub fn (mut c Cat) finalize(mut program ast.AST, config FinalizeConfig) {
 		}
 	}
 
-	c.imports(mut program) or { panic(err) }
+	c.imports(mut code_ast) or { panic(err) }
 
-	c.complete_types(mut program, config) or { panic(err) }
+	c.complete_types(mut code_ast, config) or { panic(err) }
 
-	c.rewrite(mut program, config)
+	c.rewrite(mut code_ast, config)
 
-	c.comptime(mut program) or { panic(err) }
+	c.comptime(mut code_ast) or { panic(err) }
 }
 
 // prepare prepares the CAT with data needed in later stages
-fn (mut c Cat) prepare(mut program ast.AST, config FinalizeConfig) {
-	for stmt in program.body {
+fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) {
+	for stmt in code_ast.body {
 		if stmt is ast.StructDeclStmt {
 			c.facts.struct_decls[stmt.scope_id()] = stmt
 		}
 		if stmt is ast.DeclStmt {
 			fn_expr := stmt.value
 			if fn_expr is ast.FnExpr {
+				if code_ast.type != .program && fn_expr.ident == w.c_main_fn_ident {
+					code_ast.error('(${@FILE_LINE}) module "${code_ast.scope_id}" can not define a main function, only "${w.c_main_fn_scope}" can',
+						pos: fn_expr.pos
+					)
+				}
 				if fn_expr.scope_id() == w.c_main_fn_scope_id {
-					if !program.scope_id.ends_with('main') {
-						program.error('(${@FILE_LINE}) module "${program.scope_id}" can not define a main function, only "${w.c_main_fn_scope}" can',
-							pos: fn_expr.pos
-						)
-					}
-					c.check_main(mut program, fn_expr)
+					c.check_main(mut code_ast, fn_expr)
 				}
 			}
 		}
@@ -126,9 +126,9 @@ fn (mut c Cat) prepare(mut program ast.AST, config FinalizeConfig) {
 }
 
 // rewrite rewrites the program AST in various ways that makes the program more reliable.
-pub fn (mut c Cat) rewrite(mut program ast.AST, config FinalizeConfig) {
-	initial_steps(mut program, mut c.facts, config)
-	enrich_struct_init_exprs(mut program, mut c.facts, config)
+pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
+	initial_steps(mut code_ast, mut c.facts, config)
+	enrich_struct_init_exprs(mut code_ast, mut c.facts, config)
 }
 
 struct CallUsage {

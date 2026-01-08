@@ -14,7 +14,7 @@ $if time_cat ? || time_all ? {
 	import time
 }
 
-pub fn (mut c Cat) comptime(mut program ast.AST) ! {
+pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
@@ -24,12 +24,12 @@ pub fn (mut c Cat) comptime(mut program ast.AST) ! {
 		return
 	}
 
-	c.imports(mut program)!
+	c.imports(mut code_ast)!
 
 	mut nc := vm.make_compiler(vm.CompilerConfig{ facts: c.facts })
 
 	nc.init(.script)
-	nc.compile(program)!
+	nc.compile(code_ast)!
 	num_locals := nc.symbols().len
 	chunk := nc.chunk()
 	// if nc.errors.len > 0 {
@@ -54,12 +54,12 @@ pub fn (mut c Cat) comptime(mut program ast.AST) ! {
 
 	c.mode = .compile_time_execution
 	c.facts.reset_key()
-	for mut stmt in program.body {
+	for mut stmt in code_ast.body {
 		c.comptime_stmt(mut stmt, ctc)!
 	}
 }
 
-pub fn (mut c Cat) imports(mut program ast.AST) ! {
+pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
@@ -70,8 +70,8 @@ pub fn (mut c Cat) imports(mut program ast.AST) ! {
 	}
 
 	c.facts.reset_key()
-	for i := 0; i < program.body.len; i++ {
-		stmt := program.body[i]
+	for i := 0; i < code_ast.body.len; i++ {
+		stmt := code_ast.body[i]
 		if stmt is ast.ExprStmt {
 			expr := stmt.expr
 			if expr is ast.CompTimeExpr {
@@ -79,7 +79,7 @@ pub fn (mut c Cat) imports(mut program ast.AST) ! {
 					// dump(expr)
 					mod := (expr.expr as ast.IdentExpr).value
 					defer {
-						program.body.delete(i)
+						code_ast.body.delete(i)
 						c.facts.stats.comptime_expr--
 					}
 					if _ := c.facts.modules[mod] {
@@ -123,10 +123,11 @@ pub fn (mut c Cat) imports(mut program ast.AST) ! {
 						facts:  c.facts
 					)
 
-					mut program_ := p.parse()!
+					mut module_ast := p.parse()!
+					module_ast.type = .module
 					$if dump_ast ? {
 						eprintln('> cat parsed module "${mod}" AST:')
-						program_.dump()
+						module_ast.dump()
 					}
 					if p.errors.len > 0 {
 						mut errors := ''
@@ -136,15 +137,14 @@ pub fn (mut c Cat) imports(mut program ast.AST) ! {
 						}
 						return error(errors.trim('\n'))
 					}
-
 					// mut acat := make(facts: c.facts)
-					// c.complete_types(mut program_) or { panic(err) }
-					// c.comptime(mut program_) or { panic(err) }
-					// acat.finalize(mut program_)
-					c.finalize(mut program_)
-					if program_.errors.len > 0 {
+					// c.complete_types(mut module_ast) or { panic(err) }
+					// c.comptime(mut module_ast) or { panic(err) }
+					// acat.finalize(mut module_ast)
+					c.finalize(mut module_ast)
+					if module_ast.errors.len > 0 {
 						mut errors := ''
-						for e in program_.errors {
+						for e in module_ast.errors {
 							errors += e.msg() + '\n'
 							// v.errors << e
 						}
@@ -153,18 +153,12 @@ pub fn (mut c Cat) imports(mut program ast.AST) ! {
 
 					$if dump_module ? {
 						eprintln('> cat final module "${mod}" AST:')
-						program_.dump()
-					}
-					module_ := ast.AST{
-						type:     .module
-						body:     program_.body.clone()
-						errors:   program_.errors.clone()
-						scope_id: program.scope_id
+						module_ast.dump()
 					}
 
 					c.facts.default_key()
 
-					c.facts.modules[mod] = module_
+					c.facts.modules[mod] = module_ast
 
 					// dump(module_)
 					// dump(c.facts)
@@ -175,7 +169,7 @@ pub fn (mut c Cat) imports(mut program ast.AST) ! {
 
 	c.mode = .imports
 	c.facts.reset_key()
-	for mut stmt in program.body {
+	for mut stmt in code_ast.body {
 		c.comptime_stmt(mut stmt)!
 	}
 }

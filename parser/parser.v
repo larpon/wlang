@@ -251,17 +251,17 @@ pub fn (mut p Parser) parse() !ast.AST {
 	}
 	$if time_parser ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> parser ${@FN} program took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('> parser ${@FN} AST took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 	p.reset()
-	mut program := ast.AST{
+	mut code_ast := ast.AST{
 		scope_id: p.facts.key.id()
 	}
 	p.next() // first forward
 	for !p.done() {
-		program.body << p.stmt()
+		code_ast.body << p.stmt()
 	}
-	return program
+	return code_ast
 }
 
 fn (mut p Parser) skip() bool {
