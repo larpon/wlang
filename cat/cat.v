@@ -144,7 +144,7 @@ pub mut:
 	used_calls map[string]map[string]CallUsage
 }
 
-fn fn_usage_collect(mut p ast.AST, mut node ast.Node, user_ptr voidptr) ast.FnVisitControl {
+fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) ast.FnVisitControl {
 	mut ctx := unsafe { &CtxCallUsage(user_ptr) }
 	// mut facts := unsafe { &Facts(user_ptr) }
 	mut facts := ctx.facts
@@ -174,7 +174,7 @@ fn fn_usage_collect(mut p ast.AST, mut node ast.Node, user_ptr voidptr) ast.FnVi
 
 						// TODO: if `ident_left` is imported module:
 						if module_ := facts.modules[ident_left] {
-							module_id := 'global.${ident_left}'
+							module_id := module_.scope_id
 							module_scope_key := ScopeKey.from_id(module_id)
 							obj_opt, _ := facts.find_object(callee.ident, module_scope_key)
 							if obj_opt != none {
@@ -226,7 +226,7 @@ fn fn_usage_collect(mut p ast.AST, mut node ast.Node, user_ptr voidptr) ast.FnVi
 				}
 				ast.CallExpr {
 					mut n := ast.Expr(callee)
-					fn_usage_collect(mut p, mut n, user_ptr)
+					fn_usage_collect(mut code_ast, mut n, user_ptr)
 				}
 				else {
 					panic('(${@FILE_LINE}) unsupported CallExpr callee: ${callee.type_name()}')
@@ -252,7 +252,7 @@ fn fn_usage_collect(mut p ast.AST, mut node ast.Node, user_ptr voidptr) ast.FnVi
 	return ast.FnVisitControl{}
 }
 
-fn initial_steps(mut p ast.AST, mut facts Facts, config FinalizeConfig) {
+fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 	mut fn_decls := []DeclStmtSortInfo{}
 	mut fn_calls := []ast.CallExpr{}
 	mut fn_call_heat := map[string]int{}
@@ -260,7 +260,7 @@ fn initial_steps(mut p ast.AST, mut facts Facts, config FinalizeConfig) {
 	ctx := &CtxCallUsage{
 		facts: facts
 	}
-	p.visit_node(mut p, fn_usage_collect, ctx)
+	code_ast.visit_node(mut code_ast, fn_usage_collect, ctx)
 
 	used_calls := ctx.used_calls.clone()
 	mut call_s := map[string]CallUsage{}
@@ -274,8 +274,8 @@ fn initial_steps(mut p ast.AST, mut facts Facts, config FinalizeConfig) {
 	// TODO: collect call graph (CallExpr) in parser? Now that we added a way to look up what function we are called by...
 	// dump(used_calls)
 
-	mut new_program_body := []ast.Stmt{cap: p.body.len}
-	for stmt in p.body {
+	mut new_program_body := []ast.Stmt{cap: code_ast.body.len}
+	for stmt in code_ast.body {
 		if stmt is ast.DeclStmt {
 			fn_expr := stmt.value
 			if fn_expr is ast.FnExpr {
@@ -352,18 +352,18 @@ fn initial_steps(mut p ast.AST, mut facts Facts, config FinalizeConfig) {
 
 	// TODO: remove unused fn decls for scripts (!facts.has_main_fn)
 	if facts.has_main_fn {
-		p.body.clear()
+		code_ast.body.clear()
 		for stmt in new_program_body {
-			p.body << stmt
+			code_ast.body << stmt
 		}
 
 		for fn_call in fn_calls {
-			p.body << ast.Stmt(ast.ExprStmt{
+			code_ast.body << ast.Stmt(ast.ExprStmt{
 				expr: fn_call
 			})
 		}
 
-		p.body << ast.Stmt(ast.ExprStmt{
+		code_ast.body << ast.Stmt(ast.ExprStmt{
 			expr: ast.CallExpr{
 				callee:   ast.Expr(ast.IdentExpr{
 					value:    w.c_main_fn_ident
@@ -375,16 +375,16 @@ fn initial_steps(mut p ast.AST, mut facts Facts, config FinalizeConfig) {
 	}
 }
 
-fn enrich_struct_init_exprs(mut p ast.AST, mut facts Facts, config FinalizeConfig) {
+fn enrich_struct_init_exprs(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 	// NOTE: So... When initializing a struct in code with an empty (or partial) body: `s := Struct{}`
 	// We need to set default "0" values for fields not explicitly mentioned.
 	// We do that here so the AST contain the values instead of having to look it up somehow independently
 	// for each backend. Especially useful for the bytecode compiler.
-	fn_v := fn (mut p ast.AST, mut node ast.Node, user_ptr voidptr) ast.FnVisitControl {
+	fn_v := fn (mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) ast.FnVisitControl {
 		mut facts := unsafe { &Facts(user_ptr) }
 		if mut node is ast.Expr {
 			if mut node is ast.StructInitExpr {
-				ident := '${p.scope_id}.${node.type_ident}'
+				ident := '${code_ast.scope_id}.${node.type_ident}'
 				if decl := facts.struct_decls[ident] {
 					for field in decl.fields {
 						if !node.has_field(field.ident) {
@@ -401,5 +401,5 @@ fn enrich_struct_init_exprs(mut p ast.AST, mut facts Facts, config FinalizeConfi
 		}
 		return ast.FnVisitControl{}
 	}
-	p.visit_node(mut p, fn_v, facts)
+	code_ast.visit_node(mut code_ast, fn_v, facts)
 }

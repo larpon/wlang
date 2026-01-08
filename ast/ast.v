@@ -42,77 +42,77 @@ pub fn (p &AST) scope_string() string {
 	return body
 }
 
-pub fn (mut p AST) visit_node(mut node Node, fun FnVisitNode, ctx voidptr) {
-	if fun(mut p, mut node, ctx).stop {
+pub fn (mut a AST) visit_node(mut node Node, fun FnVisitNode, ctx voidptr) {
+	if fun(mut a, mut node, ctx).stop {
 		return
 	}
 	match mut node {
 		Expr {
-			p.visit_expr(mut node, fun, ctx)
+			a.visit_expr(mut node, fun, ctx)
 		}
 		Stmt {
-			p.visit_stmt(mut node, fun, ctx)
+			a.visit_stmt(mut node, fun, ctx)
 		}
 		AST {
 			for mut stmt in node.body {
-				p.visit_stmt(mut stmt, fun, ctx)
+				a.visit_stmt(mut stmt, fun, ctx)
 			}
 		}
 	}
 }
 
-pub fn (mut p AST) visit_stmt(mut stmt Stmt, fun FnVisitNode, ctx voidptr) {
-	if fun(mut p, mut stmt, ctx).stop {
+pub fn (mut a AST) visit_stmt(mut stmt Stmt, fun FnVisitNode, ctx voidptr) {
+	if fun(mut a, mut stmt, ctx).stop {
 		return
 	}
 	match mut stmt {
 		BlockStmt {
 			for mut st in stmt.body {
-				p.visit_stmt(mut st, fun, ctx)
+				a.visit_stmt(mut st, fun, ctx)
 			}
 		}
 		DeclStmt {
-			p.visit_expr(mut stmt.value, fun, ctx)
+			a.visit_expr(mut stmt.value, fun, ctx)
 		}
 		AssertStmt {
-			p.visit_expr(mut stmt.expr, fun, ctx)
+			a.visit_expr(mut stmt.expr, fun, ctx)
 		}
 		PrintStmt {
-			p.visit_expr(mut stmt.expr, fun, ctx)
+			a.visit_expr(mut stmt.expr, fun, ctx)
 		}
 		ForStmt {
 			if mut nit := stmt.init {
-				p.visit_stmt(mut nit, fun, ctx)
+				a.visit_stmt(mut nit, fun, ctx)
 				stmt.init = nit
 			}
 			if mut cnd := stmt.cond {
-				p.visit_expr(mut cnd, fun, ctx)
+				a.visit_expr(mut cnd, fun, ctx)
 				stmt.cond = cnd
 			}
 			if mut inc := stmt.incr {
-				p.visit_expr(mut inc, fun, ctx)
+				a.visit_expr(mut inc, fun, ctx)
 				stmt.incr = inc
 			}
-			p.visit_stmt(mut stmt.body, fun, ctx)
+			a.visit_stmt(mut stmt.body, fun, ctx)
 		}
 		ExprStmt {
-			p.visit_expr(mut stmt.expr, fun, ctx)
+			a.visit_expr(mut stmt.expr, fun, ctx)
 		}
 		ReturnStmt {
 			if mut e := stmt.expr {
-				p.visit_expr(mut e, fun, ctx)
+				a.visit_expr(mut e, fun, ctx)
 				stmt.expr = e
 			}
 		}
 		IfStmt {
-			p.visit_expr(mut stmt.cond, fun, ctx)
-			p.visit_stmt(mut stmt.body, fun, ctx)
+			a.visit_expr(mut stmt.cond, fun, ctx)
+			a.visit_stmt(mut stmt.body, fun, ctx)
 			for mut el in stmt.elseif {
-				p.visit_expr(mut el.cond, fun, ctx)
-				p.visit_stmt(mut el.body, fun, ctx)
+				a.visit_expr(mut el.cond, fun, ctx)
+				a.visit_stmt(mut el.body, fun, ctx)
 			}
 			if mut els := stmt.else {
-				p.visit_stmt(mut els, fun, ctx)
+				a.visit_stmt(mut els, fun, ctx)
 				stmt.else = els
 			}
 		}
@@ -126,8 +126,8 @@ pub fn (mut p AST) visit_stmt(mut stmt Stmt, fun FnVisitNode, ctx voidptr) {
 	}
 }
 
-pub fn (mut p AST) visit_expr(mut expr Expr, fun FnVisitNode, ctx voidptr) {
-	if fun(mut p, mut expr, ctx).stop {
+pub fn (mut a AST) visit_expr(mut expr Expr, fun FnVisitNode, ctx voidptr) {
+	if fun(mut a, mut expr, ctx).stop {
 		return
 	}
 	match mut expr {
@@ -137,25 +137,25 @@ pub fn (mut p AST) visit_expr(mut expr Expr, fun FnVisitNode, ctx voidptr) {
 		StringExpr {}
 		StructInitExpr {
 			for mut kv_pairs in expr.fields {
-				p.visit_expr(mut kv_pairs.key, fun, ctx)
-				p.visit_expr(mut kv_pairs.value, fun, ctx)
+				a.visit_expr(mut kv_pairs.key, fun, ctx)
+				a.visit_expr(mut kv_pairs.value, fun, ctx)
 			}
 		}
 		FnExpr {
-			p.visit_stmt(mut expr.body, fun, ctx)
+			a.visit_stmt(mut expr.body, fun, ctx)
 		}
 		InfixExpr {
-			p.visit_expr(mut expr.left, fun, ctx)
-			p.visit_expr(mut expr.right, fun, ctx)
+			a.visit_expr(mut expr.left, fun, ctx)
+			a.visit_expr(mut expr.right, fun, ctx)
 		}
 		CallExpr {
-			p.visit_expr(mut expr.callee, fun, ctx)
+			a.visit_expr(mut expr.callee, fun, ctx)
 			for mut arg in expr.args {
-				p.visit_expr(mut arg, fun, ctx)
+				a.visit_expr(mut arg, fun, ctx)
 			}
 		}
 		CompTimeExpr {
-			p.visit_expr(mut expr.expr, fun, ctx)
+			a.visit_expr(mut expr.expr, fun, ctx)
 		}
 		else {}
 	}
@@ -168,7 +168,7 @@ pub:
 	details w.Details
 }
 
-pub fn (mut p AST) error(msg string, error_config ErrorConfig) {
+pub fn (mut a AST) error(msg string, error_config ErrorConfig) {
 	details := error_config.details
 	mut text := msg
 	// if p.config.source.len > 0 {
@@ -206,7 +206,7 @@ pub fn (mut p AST) error(msg string, error_config ErrorConfig) {
 	// 	text += '\n' + excerpt
 	// }
 
-	p.errors << w.WError{
+	a.errors << w.WError{
 		text:     text
 		location: w.Location{
 			// TODO: path: if p.config.file != '' { p.config.file } else { '<memory>' }

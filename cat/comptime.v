@@ -137,10 +137,6 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 						}
 						return error(errors.trim('\n'))
 					}
-					// mut acat := make(facts: c.facts)
-					// c.complete_types(mut module_ast) or { panic(err) }
-					// c.comptime(mut module_ast) or { panic(err) }
-					// acat.finalize(mut module_ast)
 					c.finalize(mut module_ast)
 					if module_ast.errors.len > 0 {
 						mut errors := ''
