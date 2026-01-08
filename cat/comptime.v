@@ -77,27 +77,27 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 			if expr is ast.CompTimeExpr {
 				if expr.ident == .import {
 					// dump(expr)
-					mod := (expr.expr as ast.IdentExpr).value
+					module_ident := (expr.expr as ast.IdentExpr).value
 					defer {
 						code_ast.body.delete(i)
 						c.facts.stats.comptime_expr--
 					}
-					if _ := c.facts.modules[mod] {
+					if _ := c.facts.modules[module_ident] {
 						continue
 					}
 
-					module_path := os.join_path(@VMODROOT, 'modules', mod)
-					module_file := os.join_path(module_path, '${mod}.w')
+					module_path := os.join_path(@VMODROOT, 'modules', module_ident)
+					module_file := os.join_path(module_path, '${module_ident}.w')
 					if !os.is_dir(module_path) {
-						return error('Expected to find module directory "${module_path}" for module "${mod}"')
+						return error('Expected to find module directory "${module_path}" for module "${module_ident}"')
 					}
 					if !os.is_file(module_file) {
-						return error('Expected to find module file "${module_file}" for module "${mod}"')
+						return error('Expected to find module file "${module_file}" for module "${module_ident}"')
 					}
 
 					source_code := os.read_file(module_file)!
 					$if dump_source ? {
-						eprintln('> cat compile module "${mod}" source code:')
+						eprintln('> cat compile module "${module_ident}" source code:')
 						eprintln(source_code)
 					}
 
@@ -113,7 +113,7 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 					}
 
 					// mut facts := Facts.new()
-					c.facts.module_key(mod)
+					c.facts.module_key(module_ident)
 					// dump(p.facts.key)
 
 					mut p := parser.make(
@@ -126,7 +126,7 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 					mut module_ast := p.parse()!
 					module_ast.type = .module
 					$if dump_ast ? {
-						eprintln('> cat parsed module "${mod}" AST:')
+						eprintln('> cat parsed module "${module_ident}" AST:')
 						module_ast.dump()
 					}
 					if p.errors.len > 0 {
@@ -152,13 +152,13 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 					}
 
 					$if dump_module ? {
-						eprintln('> cat final module "${mod}" AST:')
+						eprintln('> cat final module "${module_ident}" AST:')
 						module_ast.dump()
 					}
 
 					c.facts.default_key()
 
-					c.facts.modules[mod] = module_ast
+					c.facts.modules[module_ident] = module_ast
 
 					// dump(module_)
 					// dump(c.facts)
