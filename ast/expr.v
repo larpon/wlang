@@ -443,33 +443,37 @@ pub mut:
 	return_type types.Type = types.c_type_void
 }
 
-pub fn (fe FnExpr) scope_type_key() string {
+pub fn (fe &FnExpr) scope_type_key() string {
 	if receiver := fe.receiver() {
 		return '${fe.scope_id}.${receiver.type.ident()}'
 	}
 	return '${fe.scope_id}.${fe.ident}'
 }
 
-pub fn (fe FnExpr) scope_id() string {
+pub fn (fe &FnExpr) scope_id() string {
 	if fe.is_method {
 		return '${fe.scope_type_key()}.${fe.ident}'
 	}
 	return '${fe.scope_id}.${fe.ident}'
 }
 
-pub fn (fe FnExpr) type() types.FnType {
+pub fn (fe &FnExpr) type() types.FnType {
 	return types.FnType{
 		params:      fe.params.type()
 		return_type: fe.return_type
 	}
 }
 
-pub fn (fe FnExpr) receiver() ?FnParameter {
+pub fn (fe &FnExpr) receiver() ?FnParameter {
 	if fe.is_method {
 		return fe.params[0]
 	}
 	return none
 }
+
+// pub fn (fe &FnExpr) is_compile_time_compatible() bool {
+// 	return fe.captures.len == 0 && !fe.is_method
+// }
 
 @[flag]
 pub enum CallType {
