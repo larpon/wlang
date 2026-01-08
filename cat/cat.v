@@ -144,6 +144,7 @@ pub mut:
 	used_calls map[string]map[string]CallUsage
 }
 
+// TODO: find a much nicer solution for this. Maybe collect in parser (after types are parsed)?
 fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) ast.FnVisitControl {
 	mut ctx := unsafe { &CtxCallUsage(user_ptr) }
 	// mut facts := unsafe { &Facts(user_ptr) }
@@ -235,10 +236,10 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 		} else if mut node is ast.IdentExpr {
 			ident := node.value
 			key := ScopeKey.from_id(node.scope_id())
-			type_opt, _ := facts.find_type(ident, key)
+			type_opt, scope := facts.find_type(ident, key)
 			if type_opt != none {
 				if type_opt is types.FnType {
-					ident_scope_id := key.id()
+					ident_scope_id := '${scope.name}.${ident}'
 					mut call_usage := ctx.used_calls[node.scope_id][ident_scope_id] or {
 						CallUsage{}
 					}

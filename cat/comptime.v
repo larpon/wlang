@@ -301,11 +301,18 @@ pub fn (mut c Cat) comptime_decl_stmt(mut decl_stmt ast.DeclStmt, config Compile
 		expr := var_value
 		match expr.ident {
 			.run {
-				// dump(expr)
+				// dump(expr
 				call_expr := expr.expr as ast.CallExpr
 				callee := call_expr.callee as ast.IdentExpr
 				fn_name := callee.value
-				mod_name := call_expr.scope_id
+				// dump(c.facts.key)
+				dots := call_expr.scope_id.count('.')
+				mod_name := if dots > 1 {
+					split := call_expr.scope_id.split('.')
+					'${split[0]}.${split[1]}'
+				} else {
+					call_expr.scope_id
+				}
 				if fun := locate_fn_bytecode(c.facts, mod_name, fn_name) {
 					// dump(fun)
 					closure := bc.Closure{
@@ -359,7 +366,7 @@ pub fn (mut c Cat) comptime_decl_stmt(mut decl_stmt ast.DeclStmt, config Compile
 						value: value.literal()
 					})
 				} else {
-					return error('(${@FILE_LINE}) could not locate ${fn_name} in program')
+					return error('(${@FILE_LINE}) could not locate ${mod_name}.${fn_name} in program')
 				}
 			}
 			else {
