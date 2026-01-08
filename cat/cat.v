@@ -327,15 +327,15 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 
 	$if trace_facts ? {
 		if used_calls.len > 0 {
-			eprintln('> facts used functions:')
+			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") used functions:')
 		}
 		for ident, call_usage in call_s {
 			eprintln('>  * ${ident} references: ${call_usage.references} calls: ${call_usage.calls}')
 		}
 		if fn_decls.len > 0 {
-			eprintln('> facts function heat:')
+			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") functions heat:')
 		} else {
-			eprintln('> facts function heat (no fn declarations)')
+			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") functions heat (no fn declarations)')
 		}
 		for fn_decl in fn_decls {
 			eprintln('>  * ${fn_decl.ident} weight: ${fn_decl.weight} heat: ${fn_decl.heat} references: ${fn_decl.usage.references} calls: ${fn_decl.usage.calls}')
