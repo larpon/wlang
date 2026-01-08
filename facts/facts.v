@@ -19,7 +19,7 @@ pub mut:
 	has_main_fn  bool
 	stats        Stats
 	scopes       map[string]&Scope
-	modules      map[string]ast.Module
+	modules      map[string]ast.AST
 	struct_decls map[string]ast.StructDeclStmt
 	// TODO: used by VM compiler instances... should they live here?
 	vm_struct_method_index map[string]int
@@ -200,7 +200,7 @@ pub fn (mut f Facts) scope_id() string {
 
 pub fn (mut f Facts) scope_enter(node ast.Node) {
 	match node {
-		ast.Program {}
+		ast.AST {}
 		ast.Stmt {}
 		ast.Expr {
 			match node {
@@ -218,7 +218,7 @@ pub fn (mut f Facts) scope_enter(node ast.Node) {
 
 pub fn (mut f Facts) scope_leave(node ast.Node) {
 	match node {
-		ast.Program {}
+		ast.AST {}
 		ast.Stmt {}
 		ast.Expr {
 			match node {

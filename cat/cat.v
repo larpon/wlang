@@ -54,7 +54,7 @@ pub fn make(config CatConfig) Cat {
 }
 
 // check_main checks specific things related to the main() function.
-pub fn (mut c Cat) check_main(mut program ast.Program, node ast.FnExpr) {
+pub fn (mut c Cat) check_main(mut program ast.AST, node ast.FnExpr) {
 	ident := node.ident
 	if c.facts.has_main_fn {
 		program.error('(${@FILE_LINE}) function "${ident}" can only be declared once in a program',
@@ -77,7 +77,7 @@ pub fn (mut c Cat) check_main(mut program ast.Program, node ast.FnExpr) {
 // finalize finalizes `program` by checking various AST constructs and making various transformations
 // to the AST e.g. transformations of `ast.CompTime*` nodes to `ast.*LitExpr`.
 // finalize expects `program` to be a full AST for a main program.
-pub fn (mut c Cat) finalize(mut program ast.Program, config FinalizeConfig) {
+pub fn (mut c Cat) finalize(mut program ast.AST, config FinalizeConfig) {
 	assert c.facts != unsafe { nil }
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
@@ -104,7 +104,7 @@ pub fn (mut c Cat) finalize(mut program ast.Program, config FinalizeConfig) {
 }
 
 // prepare prepares the CAT with data needed in later stages
-fn (mut c Cat) prepare(mut program ast.Program, config FinalizeConfig) {
+fn (mut c Cat) prepare(mut program ast.AST, config FinalizeConfig) {
 	for stmt in program.body {
 		if stmt is ast.StructDeclStmt {
 			c.facts.struct_decls[stmt.scope_id()] = stmt
@@ -113,6 +113,11 @@ fn (mut c Cat) prepare(mut program ast.Program, config FinalizeConfig) {
 			fn_expr := stmt.value
 			if fn_expr is ast.FnExpr {
 				if fn_expr.scope_id() == w.c_main_fn_scope_id {
+					if !program.scope_id.ends_with('main') {
+						program.error('(${@FILE_LINE}) module "${program.scope_id}" can not define a main function, only "${w.c_main_fn_scope}" can',
+							pos: fn_expr.pos
+						)
+					}
 					c.check_main(mut program, fn_expr)
 				}
 			}
@@ -121,7 +126,7 @@ fn (mut c Cat) prepare(mut program ast.Program, config FinalizeConfig) {
 }
 
 // rewrite rewrites the program AST in various ways that makes the program more reliable.
-pub fn (mut c Cat) rewrite(mut program ast.Program, config FinalizeConfig) {
+pub fn (mut c Cat) rewrite(mut program ast.AST, config FinalizeConfig) {
 	initial_steps(mut program, mut c.facts, config)
 	enrich_struct_init_exprs(mut program, mut c.facts, config)
 }
@@ -139,7 +144,7 @@ pub mut:
 	used_calls map[string]map[string]CallUsage
 }
 
-fn fn_usage_collect(mut p ast.Program, mut node ast.Node, user_ptr voidptr) ast.FnVisitControl {
+fn fn_usage_collect(mut p ast.AST, mut node ast.Node, user_ptr voidptr) ast.FnVisitControl {
 	mut ctx := unsafe { &CtxCallUsage(user_ptr) }
 	// mut facts := unsafe { &Facts(user_ptr) }
 	mut facts := ctx.facts
@@ -247,7 +252,7 @@ fn fn_usage_collect(mut p ast.Program, mut node ast.Node, user_ptr voidptr) ast.
 	return ast.FnVisitControl{}
 }
 
-fn initial_steps(mut p ast.Program, mut facts Facts, config FinalizeConfig) {
+fn initial_steps(mut p ast.AST, mut facts Facts, config FinalizeConfig) {
 	mut fn_decls := []DeclStmtSortInfo{}
 	mut fn_calls := []ast.CallExpr{}
 	mut fn_call_heat := map[string]int{}
@@ -370,12 +375,12 @@ fn initial_steps(mut p ast.Program, mut facts Facts, config FinalizeConfig) {
 	}
 }
 
-fn enrich_struct_init_exprs(mut p ast.Program, mut facts Facts, config FinalizeConfig) {
+fn enrich_struct_init_exprs(mut p ast.AST, mut facts Facts, config FinalizeConfig) {
 	// NOTE: So... When initializing a struct in code with an empty (or partial) body: `s := Struct{}`
 	// We need to set default "0" values for fields not explicitly mentioned.
 	// We do that here so the AST contain the values instead of having to look it up somehow independently
 	// for each backend. Especially useful for the bytecode compiler.
-	fn_v := fn (mut p ast.Program, mut node ast.Node, user_ptr voidptr) ast.FnVisitControl {
+	fn_v := fn (mut p ast.AST, mut node ast.Node, user_ptr voidptr) ast.FnVisitControl {
 		mut facts := unsafe { &Facts(user_ptr) }
 		if mut node is ast.Expr {
 			if mut node is ast.StructInitExpr {

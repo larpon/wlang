@@ -99,7 +99,7 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 	// 		ast.Expr {
 	// 			node.type_name()
 	// 		}
-	// 		ast.Program {
+	// 		ast.AST {
 	// 			''
 	// 		}
 	// 	}.all_after_last('.')
@@ -122,7 +122,7 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 		ast.Expr {
 			c.expr(node)
 		}
-		ast.Program {
+		ast.AST {
 			for stmt in node.body {
 				c.stmt(stmt)
 			}

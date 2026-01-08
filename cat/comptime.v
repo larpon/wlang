@@ -14,7 +14,7 @@ $if time_cat ? || time_all ? {
 	import time
 }
 
-pub fn (mut c Cat) comptime(mut program ast.Program) ! {
+pub fn (mut c Cat) comptime(mut program ast.AST) ! {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
@@ -59,7 +59,7 @@ pub fn (mut c Cat) comptime(mut program ast.Program) ! {
 	}
 }
 
-pub fn (mut c Cat) imports(mut program ast.Program) ! {
+pub fn (mut c Cat) imports(mut program ast.AST) ! {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
@@ -155,7 +155,8 @@ pub fn (mut c Cat) imports(mut program ast.Program) ! {
 						eprintln('> cat final module "${mod}" AST:')
 						program_.dump()
 					}
-					module_ := ast.Module{
+					module_ := ast.AST{
+						type:     .module
 						body:     program_.body.clone()
 						errors:   program_.errors.clone()
 						scope_id: program.scope_id

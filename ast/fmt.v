@@ -16,12 +16,12 @@ mut:
 	indent_str string = ' '.repeat(2)
 }
 
-pub fn Fmt.format(program Program) string {
+pub fn Fmt.format(program AST) string {
 	mut f := Fmt{}
 	return f.format(program)
 }
 
-pub fn (mut f Fmt) format(program Program) string {
+pub fn (mut f Fmt) format(program AST) string {
 	mut s := ''
 	for stmt in program.body {
 		s += f.walk(stmt)

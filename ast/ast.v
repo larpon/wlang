@@ -5,37 +5,36 @@ import w
 pub const c_no_stmt = Stmt{}
 pub const c_no_expr = Expr{}
 
-pub type Node = Expr | Stmt | Program
+pub type Node = Expr | Stmt | AST
 
-pub struct Module {
+pub enum ASTType {
+	program
+	module
+}
+
+pub struct AST {
 pub mut:
+	type     ASTType
 	body     []Stmt
+	modules  map[string]AST
 	errors   []w.WError
 	scope_id string
 }
 
-pub struct Program {
-pub mut:
-	body     []Stmt
-	modules  map[string]Module
-	errors   []w.WError
-	scope_id string
-}
-
-pub type FnVisitNode = fn (mut Program, mut Node, voidptr) FnVisitControl // TODO: probably not needed, maybe just a bool, maybe nothing ¯\_(ツ)_/¯
+pub type FnVisitNode = fn (mut AST, mut Node, voidptr) FnVisitControl // TODO: probably not needed, maybe just a bool, maybe nothing ¯\_(ツ)_/¯
 
 pub struct FnVisitControl {
 pub mut:
 	stop bool
 }
 
-pub fn (p &Program) dump() {
+pub fn (p &AST) dump() {
 	for stmt in p.body {
 		eprintln('${stmt}')
 	}
 }
 
-pub fn (p &Program) scope_string() string {
+pub fn (p &AST) scope_string() string {
 	mut body := ''
 	for stmt in p.body {
 		body += '${stmt.scope_string()}'
@@ -43,7 +42,7 @@ pub fn (p &Program) scope_string() string {
 	return body
 }
 
-pub fn (mut p Program) visit_node(mut node Node, fun FnVisitNode, ctx voidptr) {
+pub fn (mut p AST) visit_node(mut node Node, fun FnVisitNode, ctx voidptr) {
 	if fun(mut p, mut node, ctx).stop {
 		return
 	}
@@ -54,7 +53,7 @@ pub fn (mut p Program) visit_node(mut node Node, fun FnVisitNode, ctx voidptr) {
 		Stmt {
 			p.visit_stmt(mut node, fun, ctx)
 		}
-		Program {
+		AST {
 			for mut stmt in node.body {
 				p.visit_stmt(mut stmt, fun, ctx)
 			}
@@ -62,7 +61,7 @@ pub fn (mut p Program) visit_node(mut node Node, fun FnVisitNode, ctx voidptr) {
 	}
 }
 
-pub fn (mut p Program) visit_stmt(mut stmt Stmt, fun FnVisitNode, ctx voidptr) {
+pub fn (mut p AST) visit_stmt(mut stmt Stmt, fun FnVisitNode, ctx voidptr) {
 	if fun(mut p, mut stmt, ctx).stop {
 		return
 	}
@@ -127,7 +126,7 @@ pub fn (mut p Program) visit_stmt(mut stmt Stmt, fun FnVisitNode, ctx voidptr) {
 	}
 }
 
-pub fn (mut p Program) visit_expr(mut expr Expr, fun FnVisitNode, ctx voidptr) {
+pub fn (mut p AST) visit_expr(mut expr Expr, fun FnVisitNode, ctx voidptr) {
 	if fun(mut p, mut expr, ctx).stop {
 		return
 	}
@@ -169,7 +168,7 @@ pub:
 	details w.Details
 }
 
-pub fn (mut p Program) error(msg string, error_config ErrorConfig) {
+pub fn (mut p AST) error(msg string, error_config ErrorConfig) {
 	details := error_config.details
 	mut text := msg
 	// if p.config.source.len > 0 {

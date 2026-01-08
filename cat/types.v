@@ -9,7 +9,7 @@ $if time_cat ? || time_all ? {
 	import time
 }
 
-pub fn (mut c Cat) complete_types(mut program ast.Program, config FinalizeConfig) ! {
+pub fn (mut c Cat) complete_types(mut program ast.AST, config FinalizeConfig) ! {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }

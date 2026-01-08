@@ -239,7 +239,7 @@ pub fn (mut p Parser) parse_types() {
 	p.errors.clear()
 }
 
-pub fn (mut p Parser) parse() !ast.Program {
+pub fn (mut p Parser) parse() !ast.AST {
 	$if time_parser ? || time_all ? {
 		mut sw_total := time.new_stopwatch()
 		defer(fn) { eprintln('> parser ${@FN} took ${sw_total.elapsed().debug().all_after('ion: ')}') }
@@ -254,7 +254,7 @@ pub fn (mut p Parser) parse() !ast.Program {
 		defer(fn) { eprintln('> parser ${@FN} program took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 	p.reset()
-	mut program := ast.Program{
+	mut program := ast.AST{
 		scope_id: p.facts.key.id()
 	}
 	p.next() // first forward
