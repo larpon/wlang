@@ -1,5 +1,5 @@
-import w.vm { OpCode, Value }
 import w.asserts
+import w.bytecode { OpCode, Value }
 
 fn expect_failed_assert(car []string) ! {
 	for code in car {

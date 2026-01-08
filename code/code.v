@@ -7,6 +7,7 @@ import w.cat
 import w.facts as _ { Facts }
 import w.lexer
 import w.parser
+import w.bytecode { Closure, Fn }
 
 $if time_code ? || time_all ? {
 	import time
@@ -32,7 +33,7 @@ pub fn interpret(config Config) !(vm.VM, vm.Result) {
 	return v, v.run(closure, config.vm_compiler_config)
 }
 
-pub fn compile(config Config) !vm.Closure {
+pub fn compile(config Config) !Closure {
 	$if time_code ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> code ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
@@ -112,8 +113,8 @@ pub fn compile(config Config) !vm.Closure {
 	}
 	c.shutdown()
 
-	return vm.Closure{
-		fun: vm.Fn{
+	return Closure{
+		fun: Fn{
 			arity:      0
 			chunk:      chunk
 			name:       w.c_program_fn_ident

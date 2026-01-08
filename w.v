@@ -128,6 +128,11 @@ pub const print_identifiers = [
 	'eprint',
 ]!
 
+pub enum CompileTimeIdent {
+	run
+	import
+}
+
 pub enum Language {
 	w
 	c

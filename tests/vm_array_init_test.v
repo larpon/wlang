@@ -1,5 +1,5 @@
-import w.vm { OpCode, Value }
 import w.asserts
+import w.bytecode { OpCode, Value }
 
 fn test_last_popped_values_of_array_init_expressions() {
 	code_and_result := {

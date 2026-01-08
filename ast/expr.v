@@ -31,6 +31,17 @@ pub type Expr = ErrorExpr
 
 // | Comment
 
+pub fn (e Expr) is_literal() bool {
+	return match e {
+		BoolLitExpr, FloatLitExpr, IntegerLitExpr {
+			true
+		}
+		else {
+			false
+		}
+	}
+}
+
 // TODO: move to a CAT check step... only used one place
 pub fn (e Expr) contains_ident(ident string) bool {
 	return match e {
@@ -536,6 +547,13 @@ pub mut:
 	scope_id string
 }
 
+pub fn (me MemberExpr) left_most() Expr {
+	if me.left is MemberExpr {
+		return me.left.left_most()
+	}
+	return me.left
+}
+
 // (<expr)
 pub struct GroupExpr {
 pub mut:
@@ -547,7 +565,7 @@ pub mut:
 pub struct CompTimeExpr {
 pub mut:
 	pos   w.Pos
-	ident string
+	ident w.CompileTimeIdent
 	expr  Expr
 	// scope_id string
 }

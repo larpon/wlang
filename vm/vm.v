@@ -2,6 +2,7 @@ module vm
 
 import w
 import w.util
+import w.bytecode as bc
 
 $if time_vm ? || time_vm_run ? || time_all ? {
 	import time
@@ -21,9 +22,9 @@ pub:
 pub struct VM {
 pub mut:
 	config  Config
-	globals []Value = []Value{len: 65536, cap: 65536, init: c_nil}
+	globals []bc.Value = []bc.Value{len: 65536, cap: 65536, init: bc.c_nil}
 
-	stack    [$d('stack_max', 1024)]Value
+	stack    [$d('stack_max', 1024)]bc.Value
 	stack_ip int // always point to *next free* element
 
 	frames       [$d('frames_max', 64)]&Frame
@@ -31,7 +32,7 @@ pub mut:
 	// pub mut:
 	errors []w.WError
 
-	last_pop Value
+	last_pop bc.Value
 }
 
 pub enum Result {
@@ -78,7 +79,7 @@ pub fn (mut v VM) shutdown() {
 	// unsafe { free(v.current) }
 }
 
-pub fn (mut v VM) stack_push(value Value) {
+pub fn (mut v VM) stack_push(value bc.Value) {
 	$if debug_stack ? {
 		eprintln('        | ${@FN} ${value.string().replace('\n', ' ')}')
 	}
@@ -90,12 +91,12 @@ pub fn (mut v VM) stack_push(value Value) {
 	v.stack_ip++
 }
 
-pub fn (mut v VM) stack_pop() Value {
+pub fn (mut v VM) stack_pop() bc.Value {
 	v.stack_ip--
 	if v.stack_ip < 0 {
 		eprintln('stack pop out of range, returning Nil')
-		v.last_pop = c_nil
-		return c_nil
+		v.last_pop = bc.c_nil
+		return bc.c_nil
 	}
 	v.last_pop = v.stack[v.stack_ip]
 	$if debug_stack ? {
@@ -106,36 +107,36 @@ pub fn (mut v VM) stack_pop() Value {
 	// return v.stack[v.stack_ip]
 }
 
-pub fn (mut v VM) stack_top() Value {
+pub fn (mut v VM) stack_top() bc.Value {
 	if v.stack_ip <= 0 {
 		eprintln('stack is empty returning nil')
-		return c_nil
+		return bc.c_nil
 	}
 	return v.stack[v.stack_ip - 1]
 }
 
-pub fn (mut v VM) stack_last_popped() Value {
+pub fn (mut v VM) stack_last_popped() bc.Value {
 	return v.last_pop
 	// if v.stack_ip < 0 {
 	// 	eprintln('stack is empty returning nil')
-	// 	return c_nil
+	// 	return bc.c_nil
 	// }
 	// return v.stack[v.stack_ip]
 }
 
-pub fn (mut v VM) stack_peek(n u8) Value {
+pub fn (mut v VM) stack_peek(n u8) bc.Value {
 	value := v.stack[v.stack_ip - 1 - n] or {
 		mut err_msg := 'VM failed peeking ${n}. Stack:\n'
 		for i in 0 .. v.stack_ip {
 			err_msg += '${i}: ${v.stack[i]}\n'
 		}
 		v.error(err_msg.trim_space_right())
-		Value(false) // TODO: return error value??!
+		bc.Value(false) // TODO: return error value??!
 	}
 	return value
 }
 
-pub fn (mut v VM) new_frame(closure Closure, base_pointer int) !&Frame {
+pub fn (mut v VM) new_frame(closure bc.Closure, base_pointer int) !&Frame {
 	if v.frames_index == c_frames_max {
 		return error('(${@FILE_LINE}) ${@FN} stack overflow before "${closure.fun.name}". Index ${v.frames_index} of ${c_frames_max}. Too much recursion')
 	}
@@ -196,7 +197,7 @@ pub fn (mut v VM) runtime_error(msg string) {
 	// }
 }
 
-pub fn (mut v VM) call(callee Closure, arg_count int) ! {
+pub fn (mut v VM) call(callee bc.Closure, arg_count int) ! {
 	if arg_count != callee.fun.arity {
 		return error('(${@FILE_LINE}) ${@FN} expected ${callee.fun.arity} arguments but got ${arg_count}')
 	}
@@ -207,8 +208,8 @@ pub fn (mut v VM) call(callee Closure, arg_count int) ! {
 	v.frame_push(frame)
 }
 
-pub fn (mut v VM) call_value(callee Value, arg_count int) ! {
-	if callee is Closure {
+pub fn (mut v VM) call_value(callee bc.Value, arg_count int) ! {
+	if callee is bc.Closure {
 		v.call(callee, arg_count)!
 
 		frame := v.current_frame()
@@ -221,7 +222,7 @@ pub fn (mut v VM) call_value(callee Value, arg_count int) ! {
 }
 
 // TODO: `closure` is mostly unused - find a nicer setup for the API: vm.compile fn -> vm.run fn (without all the push fn to stack before run and the call/call_value BS)
-pub fn (mut v VM) run(closure Closure, config CompilerConfig) Result {
+pub fn (mut v VM) run(closure bc.Closure, config CompilerConfig) Result {
 	$if time_vm_run ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> vm ${@FN} closure "${closure.fun.name}" took ${sw.elapsed().debug().all_after('ion: ')}') }
@@ -252,7 +253,7 @@ pub fn (mut v VM) run(closure Closure, config CompilerConfig) Result {
 			frame.closure.fun.chunk.disassemble_instruction(frame.ip)
 		}
 
-		instruction := OpCode.from(frame.read_byte()) or {
+		instruction := bc.OpCode.from(frame.read_byte()) or {
 			v.runtime_error('(${@FILE_LINE}) error converting OpCode from byte ${err.msg()}')
 			return .runtime_error
 		}
@@ -296,21 +297,21 @@ pub fn (mut v VM) run(closure Closure, config CompilerConfig) Result {
 			.closure {
 				func := frame.read_constant()
 				num_free := frame.read_byte()
-				if func !is Fn {
+				if func !is bc.Fn {
 					v.runtime_error('(${@FILE_LINE}) expected function constant, got ${func.type_name()} "${func.literal()}"')
 					return .runtime_error
 				}
 
 				// TODO: this could be a fixed size array on the stack and just a length sat on Closure...
-				mut free_values := []Value{}
+				mut free_values := []bc.Value{}
 				for i := 0; i < num_free; i++ {
 					si := v.stack_ip - num_free + i
 					free_values << v.stack[si]
 				}
 				v.stack_ip = v.stack_ip - num_free
 
-				closure_fn := Closure{
-					fun:  func as Fn
+				closure_fn := bc.Closure{
+					fun:  func as bc.Fn
 					free: free_values
 				}
 				v.stack_push(closure_fn)
@@ -354,7 +355,7 @@ pub fn (mut v VM) run(closure Closure, config CompilerConfig) Result {
 				return .runtime_error
 			}
 			.nil {
-				v.stack_push(c_nil)
+				v.stack_push(bc.c_nil)
 			}
 			.assert {
 				value := v.stack_pop()
@@ -529,9 +530,9 @@ pub fn (mut v VM) run(closure Closure, config CompilerConfig) Result {
 			.member_get {
 				type := unsafe { w.MemberType(frame.read_byte()) }
 				member := v.stack_pop() as string
-				left := v.stack_pop() // as Struct
+				left := v.stack_pop() // as bc.Struct
 				// eprintln('${left.literal()}.${member} (${type}) -> stack')
-				if left is Struct {
+				if left is bc.Struct {
 					value := left.get_member(member, type) or {
 						v.runtime_error('(${@FILE_LINE}) ${instruction} failed getting member value from struct failed: ${err.msg()}')
 						return .runtime_error
@@ -541,7 +542,7 @@ pub fn (mut v VM) run(closure Closure, config CompilerConfig) Result {
 							v.stack_push(value)
 						}
 						.method {
-							val := v.globals[(value as int)] as Closure
+							val := v.globals[(value as int)] as bc.Closure
 							v.stack_push(val)
 						}
 					}
@@ -555,7 +556,7 @@ pub fn (mut v VM) run(closure Closure, config CompilerConfig) Result {
 				value := v.stack_pop()
 				member := v.stack_pop() as string
 				mut left := v.stack_pop()
-				if mut left is Struct {
+				if mut left is bc.Struct {
 					// eprintln('${left.ident}.${member} (${type}) = ${value.literal()}')
 					left.set_member(member, type, value)
 				} else {
@@ -607,15 +608,15 @@ pub fn (mut v VM) run(closure Closure, config CompilerConfig) Result {
 	return .unknown
 }
 
-pub fn (mut v VM) execute_index_expr(left Value, index Value) ! {
+pub fn (mut v VM) execute_index_expr(left bc.Value, index bc.Value) ! {
 	match left {
-		[]Value {
+		[]bc.Value {
 			if index is int {
 				v.execute_array_index(left, index)!
 				return
 			}
 		}
-		Map {
+		bc.Map {
 			v.execute_hash_index(left, index)!
 			return
 		}
@@ -624,7 +625,7 @@ pub fn (mut v VM) execute_index_expr(left Value, index Value) ! {
 	return error('index operator not supported for type `${left.kind()}`')
 }
 
-fn (mut v VM) execute_array_index(array []Value, index int) ! {
+fn (mut v VM) execute_array_index(array []bc.Value, index int) ! {
 	max := array.len - 1
 	if index < 0 || index > max {
 		return error('index out of range 0 - ${max}')
@@ -632,40 +633,40 @@ fn (mut v VM) execute_array_index(array []Value, index int) ! {
 	v.stack_push(array[index])
 }
 
-fn (mut v VM) execute_hash_index(hash_map Map, index Value) ! {
+fn (mut v VM) execute_hash_index(hash_map bc.Map, index bc.Value) ! {
 	value := hash_map.get(index) or {
 		return error('getting value from hash map failed: ${err.msg()}')
 	}
 	v.stack_push(value)
 }
 
-pub fn (v &VM) build_struct(index_start int, index_to int) Struct {
+pub fn (v &VM) build_struct(index_start int, index_to int) bc.Struct {
 	len := index_to - index_start - 1
 	index_from := index_start + 1
-	mut kv_pairs := []Value{len: len, init: Value(c_nil)}
+	mut kv_pairs := []bc.Value{len: len, init: bc.Value(bc.c_nil)}
 	for i := index_from; i < index_to; i++ {
 		kv_pairs[i - index_from] = v.stack[i]
 	}
 	assert kv_pairs.len % 2 == 0
 	ident_val := v.stack[index_start] as string
-	return Struct.create(ident_val, ...kv_pairs)
+	return bc.Struct.create(ident_val, ...kv_pairs)
 }
 
-pub fn (v &VM) build_array(index_from int, index_to int) []Value {
-	mut elements := []Value{len: index_to - index_from, init: Value(c_nil)}
+pub fn (v &VM) build_array(index_from int, index_to int) []bc.Value {
+	mut elements := []bc.Value{len: index_to - index_from, init: bc.Value(bc.c_nil)}
 	for i := index_from; i < index_to; i++ {
 		elements[i - index_from] = v.stack[i]
 	}
 	return elements
 }
 
-pub fn (v &VM) build_map(index_from int, index_to int) Map {
-	mut kv_pairs := []Value{len: index_to - index_from, init: Value(c_nil)}
+pub fn (v &VM) build_map(index_from int, index_to int) bc.Map {
+	mut kv_pairs := []bc.Value{len: index_to - index_from, init: bc.Value(bc.c_nil)}
 	for i := index_from; i < index_to; i++ {
 		kv_pairs[i - index_from] = v.stack[i]
 	}
 	assert kv_pairs.len % 2 == 0
-	return Map.create(...kv_pairs)
+	return bc.Map.create(...kv_pairs)
 }
 
 pub fn (v &VM) stack_dump() {
@@ -679,24 +680,24 @@ pub fn (v &VM) stack_dump() {
 	println('===')
 }
 
-pub fn (v &VM) disassemble(name string, chunk Chunk) {
+pub fn (v &VM) disassemble(name string, chunk bc.Chunk) {
 	eprintln('== ${name} ==')
 	mut offset := 0
 	for offset < chunk.code.len {
-		offset = chunk.disassemble_instruction(offset)
+		offset = disassemble_instruction(chunk, offset)
 	}
 	$if !debug_execution ? {
 		eprintln('(pass `-d debug_execution` for full execution traces)')
 	}
 }
 
-pub fn (chunk &Chunk) disassemble_instruction(offset int) int {
+pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 	code := chunk.code[offset]
-	instruction := OpCode.from(code) or { panic('unknown OpCode ${code}: ${err}') }
+	instruction := bc.OpCode.from(code) or { panic('unknown bc.OpCode ${code}: ${err}') }
 
 	line_info := '   |'
 
-	instruction_size := Chunk.instruction_size(instruction)
+	instruction_size := bc.Chunk.instruction_size(instruction)
 	match instruction {
 		.loop {
 			m1 := chunk.code[offset + 1]

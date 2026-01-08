@@ -7,6 +7,7 @@ import w.code
 import w.token
 import w.lexer
 import w.parser
+import w.bytecode as bc
 
 pub fn expect_token_kind(tests map[string][]token.Kind, ignore []token.Kind) ! {
 	$if asserts_test_expect_fn_called ? {
@@ -96,7 +97,7 @@ pub fn expect_scope_string(tests map[string]string) ! {
 	}
 }
 
-fn compile_code_to_vm_closure(source_code string, name string) !vm.Closure {
+fn compile_code_to_vm_closure(source_code string, name string) !bc.Closure {
 	mut v := vm.make()
 	c := vm.CompilerConfig{
 		source: source_code
@@ -120,7 +121,7 @@ pub:
 	fn_name ?string
 }
 
-fn compile_code(source_code string, opts CompileCodeOptions) !(vm.VM, vm.Closure, vm.CompilerConfig) {
+fn compile_code(source_code string, opts CompileCodeOptions) !(vm.VM, bc.Closure, vm.CompilerConfig) {
 	mut v := vm.make(
 		std:                        w.Std.err
 		leave_stack_on_last_return: true
@@ -143,7 +144,7 @@ fn compile_code(source_code string, opts CompileCodeOptions) !(vm.VM, vm.Closure
 	return v, closure, c
 }
 
-fn call_and_run(mut v vm.VM, closure vm.Closure, c vm.CompilerConfig) !vm.Result {
+fn call_and_run(mut v vm.VM, closure bc.Closure, c vm.CompilerConfig) !vm.Result {
 	v.stack_push(closure)
 	v.call(closure, closure.fun.arity)!
 	res := v.run(closure, c)
@@ -159,7 +160,7 @@ fn call_and_run(mut v vm.VM, closure vm.Closure, c vm.CompilerConfig) !vm.Result
 	return res
 }
 
-pub fn expect_popped_value(tests map[string]vm.Value) ! {
+pub fn expect_popped_value(tests map[string]bc.Value) ! {
 	$if asserts_test_expect_fn_called ? {
 		assert false, '${@FN} was called'
 	}
@@ -189,7 +190,7 @@ pub fn expect_popped_value(tests map[string]vm.Value) ! {
 	}
 }
 
-pub fn expect_last_popped_value(tests map[string]vm.Value) ! {
+pub fn expect_last_popped_value(tests map[string]bc.Value) ! {
 	$if asserts_test_expect_fn_called ? {
 		assert false, '${@FN} was called'
 	}

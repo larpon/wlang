@@ -673,6 +673,21 @@ pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
 		)
 	}
 
+	// if p.mode != .types {
+	// 	if left is ast.MemberExpr {
+	// 		left_most := left.left_most()
+	// 		if left_most is ast.IdentExpr {
+	// 			dump(left.ident)
+	// 			dump(ident.lexeme)
+	// 			dump(left_most)
+	// 			// if tok.lexeme in p.imports {}
+	// 			// if p.peek(1).kind == .dot && p.peek(2) == .ident {
+	// 			//
+	// 			// }
+	// 		}
+	// 	}
+	// }
+
 	return ast.MemberExpr{
 		pos:      start_pos
 		ident:    ident.lexeme
@@ -987,28 +1002,29 @@ pub fn (mut p Parser) comp_time_expr() ast.Expr {
 	}
 	ident := tok.lexeme
 
-	if ident != 'run' {
+	compile_time_ident := w.CompileTimeIdent.from(ident) or {
 		// TODO: add error test
-		return p.error_expr('(${@FILE_LINE}) unsupported compile time expression type "${ident}"',
+		return p.error_expr('(${@FILE_LINE}) unsupported compile time expression type "${ident}": ${err.msg()}',
 			pos: start_pos
 		)
 	}
 
 	expr := p.expr(.lowest)
 
-	if p.prev().kind == .rpar {
-		p.index-- // TODO: this is odd. If not here `primary_expr` will do `p.next()` as part of it's loop. Figure out how to do this in a nice way
-		$if trace_parser ? {
-			p.trace('+ TODO HACK +', @FN)
-		}
+	// if p.prev().kind == .rpar {
+	p.index-- // TODO: this is odd. If not here `primary_expr` will do `p.next()` as part of it's loop. Figure out how to do this in a nice way
+	$if trace_parser ? {
+		p.trace('+ TODO HACK +', @FN)
 	}
+	// }
 
 	if p.mode != .types {
 		p.facts.stats.comptime_expr++
 	}
+
 	return ast.CompTimeExpr{
 		pos:   start_pos
-		ident: ident
+		ident: compile_time_ident
 		expr:  expr
 	}
 }

@@ -1,8 +1,10 @@
 module vm
 
+import w.bytecode as bc
+
 pub struct Frame {
 pub mut:
-	closure Closure
+	closure bc.Closure
 	ip      int // instruction pointer within this function
 	bp      int // stack offset for local variables
 }
@@ -34,14 +36,14 @@ fn (mut f Frame) read_short() u16 {
 	return b
 }
 
-fn (mut f Frame) read_constant() Value {
+fn (mut f Frame) read_constant() bc.Value {
 	$if debug_frame ? {
 		eprintln('> ${@FN} ip: ${f.ip}')
 	}
 	constant_index := int(f.read_byte())
 	constant_value := f.closure.fun.chunk.constants[constant_index] or {
 		eprintln('frame failed getting constant at index ${constant_index} in function "${f.closure.fun.name}"')
-		return Value(c_nil)
+		return bc.Value(bc.c_nil)
 	}
 	$if debug_frame ? {
 		eprintln('< ${@FN} ip: ${f.ip} constant_index: ${constant_index} constant_value "${constant_value.string()}"')
@@ -49,7 +51,7 @@ fn (mut f Frame) read_constant() Value {
 	return constant_value
 }
 
-// fn (mut f Frame) read_constant_u32() Value {
+// fn (mut f Frame) read_constant_u32() bc.Value {
 // 	mut b32 := [util.c_u32_size]u8{}
 // 	b32[0] = f.read_byte()
 // 	b32[1] = f.read_byte()

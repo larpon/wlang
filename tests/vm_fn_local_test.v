@@ -1,4 +1,4 @@
-import w.vm { OpCode, Value }
+import w.bytecode { Closure, Fn, OpCode, Value }
 import w.asserts
 
 fn test_last_popped_values_of_various_functions() {
@@ -83,7 +83,7 @@ fn test_chunk_state_local_variable_scope_1() {
 	// 0009
 	assert acl.fun.chunk.code[9..10] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[1] as vm.Fn
+	bf := acl.fun.chunk.constants[1] as Fn
 	{
 		// av.disassemble('${@FN} ==\n== num', bf.chunk)
 
@@ -101,11 +101,11 @@ fn test_chunk_state_local_variable_scope_1() {
 
 	assert acl.fun.chunk.constants.len == 2
 	assert acl.fun.chunk.constants[0] == Value(55)
-	assert acl.fun.chunk.constants[1] as vm.Fn == bf
+	assert acl.fun.chunk.constants[1] as Fn == bf
 
 	asserts.call_and_run(mut av, acl, acf)!
 
-	assert av.stack_last_popped() == Value(vm.Closure{
+	assert av.stack_last_popped() == Value(Closure{
 		fun: bf
 	})
 	assert av.stack_pop() == Value(acl)
@@ -127,7 +127,7 @@ fn test_chunk_state_local_variable_scope_2() {
 	// 0005
 	assert acl.fun.chunk.code[5..6] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[0] as vm.Fn
+	bf := acl.fun.chunk.constants[0] as Fn
 	{
 		// av.disassemble('${@FN} ==\n== num := 55; num', bf.chunk)
 
@@ -149,11 +149,11 @@ fn test_chunk_state_local_variable_scope_2() {
 	}
 
 	assert acl.fun.chunk.constants.len == 1
-	assert acl.fun.chunk.constants[0] as vm.Fn == bf
+	assert acl.fun.chunk.constants[0] as Fn == bf
 
 	asserts.call_and_run(mut av, acl, acf)!
 
-	assert av.stack_last_popped() == Value(vm.Closure{
+	assert av.stack_last_popped() == Value(Closure{
 		fun: bf
 	})
 	assert av.stack_pop() == Value(acl)
@@ -175,7 +175,7 @@ fn test_chunk_state_local_variable_scope_3() {
 	// 0005
 	assert acl.fun.chunk.code[5..6] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[0] as vm.Fn
+	bf := acl.fun.chunk.constants[0] as Fn
 	{
 		// av.disassemble('${@FN} ==\n== num := 55; num', bf.chunk)
 
@@ -206,11 +206,11 @@ fn test_chunk_state_local_variable_scope_3() {
 	}
 
 	assert acl.fun.chunk.constants.len == 1
-	assert acl.fun.chunk.constants[0] as vm.Fn == bf
+	assert acl.fun.chunk.constants[0] as Fn == bf
 
 	asserts.call_and_run(mut av, acl, acf)!
 
-	assert av.stack_last_popped() == Value(vm.Closure{
+	assert av.stack_last_popped() == Value(Closure{
 		fun: bf
 	})
 	assert av.stack_pop() == Value(acl)

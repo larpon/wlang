@@ -1,4 +1,4 @@
-import w.vm { OpCode, Struct, Value }
+import w.bytecode { OpCode, Struct, Value }
 import w.asserts
 
 fn test_chunk_state_of_struct_with_one_field() {

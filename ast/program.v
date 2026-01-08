@@ -7,10 +7,19 @@ pub const c_no_expr = Expr{}
 
 pub type Node = Expr | Stmt | Program
 
+pub struct Module {
+pub mut:
+	body     []Stmt
+	errors   []w.WError
+	scope_id string
+}
+
 pub struct Program {
 pub mut:
-	body   []Stmt
-	errors []w.WError
+	body     []Stmt
+	modules  map[string]Module
+	errors   []w.WError
+	scope_id string
 }
 
 pub type FnVisitNode = fn (mut Program, mut Node, voidptr) FnVisitControl // TODO: probably not needed, maybe just a bool, maybe nothing ¯\_(ツ)_/¯

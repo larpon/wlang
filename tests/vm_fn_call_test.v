@@ -1,5 +1,5 @@
 import w
-import w.vm { OpCode, Value }
+import w.bytecode as bc { Fn, OpCode, Value }
 import w.asserts
 
 const program_01 = 'no_return :: fn() {}; no_return();'
@@ -30,7 +30,7 @@ fn test_last_popped_values_of_function_calls_with_no_arguments() {
 		'returns_one :: fn() int { return 1 }; returns_one_returner :: fn() fn() int { return returns_one }; returns_one_returner()();':   Value(1)
 		'returns_one :: fn() int { return 1; }; returns_one_returner :: fn() fn() int { return returns_one; }; returns_one_returner()();': Value(1)
 		program_01:                                                                                                                        Value(test_value_case_1_fn)
-		program_02:                                                                                                                        Value(vm.c_nil) // TODO: maybe return VM ".unknown" in this case?
+		program_02:                                                                                                                        Value(bc.c_nil) // TODO: maybe return VM ".unknown" in this case?
 		program_03:                                                                                                                        Value(test_value_case_3_fn) // NOTE: The anonymous function does not return anything and is correctly popped off the stack in the VM's handling of `.return`
 		program_04:                                                                                                                        Value(test_value_case_4_fn) // TODO: this should... uhm.. probably fail? it's useless... I think?
 		'fn a() { println("ok") }':                                                                                                        Value(test_value_case_5_fn)
@@ -55,7 +55,7 @@ fn test_chunk_state_of_calling_function_directly_after_short_declaration() {
 	// 0006
 	assert acl.fun.chunk.code[6..7] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[0] as vm.Fn
+	bf := acl.fun.chunk.constants[0] as Fn
 	{
 		// av.disassemble('${@FN} ==\n== return 24', bf.chunk)
 
@@ -71,7 +71,7 @@ fn test_chunk_state_of_calling_function_directly_after_short_declaration() {
 	}
 
 	assert acl.fun.chunk.constants.len == 1
-	assert acl.fun.chunk.constants[0] as vm.Fn == bf
+	assert acl.fun.chunk.constants[0] as Fn == bf
 
 	asserts.call_and_run(mut av, acl, acf)!
 
@@ -101,7 +101,7 @@ fn test_chunk_state_of_calling_no_arg_function_after_declaration() {
 	// 0010
 	assert acl.fun.chunk.code[10..11] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[0] as vm.Fn
+	bf := acl.fun.chunk.constants[0] as Fn
 	{
 		// av.disassemble('${@FN} ==\n== return 24', bf.chunk)
 
@@ -117,7 +117,7 @@ fn test_chunk_state_of_calling_no_arg_function_after_declaration() {
 	}
 
 	assert acl.fun.chunk.constants.len == 1
-	assert acl.fun.chunk.constants[0] as vm.Fn == bf
+	assert acl.fun.chunk.constants[0] as Fn == bf
 
 	asserts.call_and_run(mut av, acl, acf)!
 
@@ -143,7 +143,7 @@ fn test_chunk_state_of_calling_anonymous_function_directly_after_short_declarati
 	// 0006
 	assert acl.fun.chunk.code[6..7] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[0] as vm.Fn
+	bf := acl.fun.chunk.constants[0] as Fn
 	{
 		// av.disassemble('${@FN} ==\n== return 24', bf.chunk)
 
@@ -159,7 +159,7 @@ fn test_chunk_state_of_calling_anonymous_function_directly_after_short_declarati
 	}
 
 	assert acl.fun.chunk.constants.len == 1
-	assert acl.fun.chunk.constants[0] as vm.Fn == bf
+	assert acl.fun.chunk.constants[0] as Fn == bf
 
 	asserts.call_and_run(mut av, acl, acf)!
 

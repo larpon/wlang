@@ -3,6 +3,7 @@ module vm
 import w
 import w.ast
 import w.facts { Facts }
+import w.bytecode as bc
 
 // $if time_compile_ast ? || time_all ? {
 // 	import time
@@ -40,7 +41,7 @@ pub const max_u16 = u16(65535)
 // pub const min_u64 = u64(0)
 // pub const max_u64 = u64(18446744073709551615)
 
-pub const c_return_op_codes = [OpCode.return, .return_value]
+pub const c_return_op_codes = [bc.OpCode.return, .return_value]
 
 @[params]
 pub struct CompilerConfig {
@@ -55,8 +56,8 @@ pub:
 	config CompilerConfig
 mut:
 	enclosing &Compiler = unsafe { nil }
-	fun       Fn
-	fun_type  FnType
+	fun       bc.Fn
+	fun_type  bc.FnType
 	//
 	i_last_op int
 	i_prev_op int
@@ -77,7 +78,7 @@ pub struct ErrorConfig {
 	details w.Details
 }
 
-pub fn (mut c Compiler) init(fn_type FnType) {
+pub fn (mut c Compiler) init(fn_type bc.FnType) {
 	// NOTE: already done via V's implicit zero fields
 	// c.fun = NULL;
 	c.fun_type = fn_type
@@ -137,7 +138,7 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 	c.continues.clear()
 }
 
-pub fn (c &Compiler) chunk() Chunk {
+pub fn (c &Compiler) chunk() bc.Chunk {
 	return c.fun.chunk
 }
 
@@ -288,7 +289,7 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 	return sym
 }
 
-pub fn (mut c Compiler) emit_op(op_code OpCode) int {
+pub fn (mut c Compiler) emit_op(op_code bc.OpCode) int {
 	c.i_prev_op = c.i_last_op
 	c.i_last_op = c.fun.chunk.write_op(op_code)
 	return c.i_last_op
@@ -298,7 +299,7 @@ pub fn (mut c Compiler) emit_byte(b u8) int {
 	return c.fun.chunk.write(b)
 }
 
-pub fn (mut c Compiler) emit_op_byte(op_code OpCode, b1 u8) int {
+pub fn (mut c Compiler) emit_op_byte(op_code bc.OpCode, b1 u8) int {
 	code_index := c.emit_op(op_code)
 	c.fun.chunk.write(b1)
 	return code_index
@@ -308,13 +309,13 @@ pub fn (mut c Compiler) emit_short(b u16) int {
 	return c.fun.chunk.write_u16(b)
 }
 
-pub fn (mut c Compiler) emit_op_short(op_code OpCode, b u16) int {
+pub fn (mut c Compiler) emit_op_short(op_code bc.OpCode, b u16) int {
 	code_index := c.emit_op(op_code)
 	c.fun.chunk.write_u16(b)
 	return code_index
 }
 
-pub fn (mut c Compiler) emit_constant(value Value) {
+pub fn (mut c Compiler) emit_constant(value bc.Value) {
 	index := c.fun.chunk.add_constant(value)
 	if index > max_u8 {
 		eprintln('NOTE: Using .constant_u32 ...')
@@ -330,7 +331,7 @@ pub fn (mut c Compiler) emit_constant(value Value) {
 	c.emit_op_byte(.constant, u8(index))
 }
 
-pub fn (mut c Compiler) emit_closure(value Value, amount_free_vars int) {
+pub fn (mut c Compiler) emit_closure(value bc.Value, amount_free_vars int) {
 	fn_index := c.fun.chunk.add_constant(value)
 	if fn_index > max_u8 {
 		eprintln('NOTE: Using .constant_u32 ...')
@@ -348,25 +349,25 @@ pub fn (mut c Compiler) emit_closure(value Value, amount_free_vars int) {
 	c.emit_byte(u8(amount_free_vars))
 }
 
-pub fn (c &Compiler) is_last_op(op_code OpCode) bool {
+pub fn (c &Compiler) is_last_op(op_code bc.OpCode) bool {
 	if c.i_last_op < 0 || c.i_last_op >= c.fun.chunk.code.len {
 		return false
 	}
 	return c.fun.chunk.code[c.i_last_op] == u8(op_code)
 }
 
-pub fn (c &Compiler) get_last_op() OpCode {
+pub fn (c &Compiler) get_last_op() bc.OpCode {
 	if c.i_last_op < 0 || c.i_last_op >= c.fun.chunk.code.len {
 		return .code_end
 	}
-	return unsafe { OpCode(c.fun.chunk.code[c.i_last_op]) }
+	return unsafe { bc.OpCode(c.fun.chunk.code[c.i_last_op]) }
 }
 
 pub fn (mut c Compiler) remove_last_op() {
 	code_index := c.i_last_op
-	op_code := unsafe { OpCode(c.fun.chunk.code[code_index]) }
+	op_code := unsafe { bc.OpCode(c.fun.chunk.code[code_index]) }
 	// eprintln('removing "${op_code}"')
-	op_operands := Chunk.instruction_operands(op_code)
+	op_operands := bc.Chunk.instruction_operands(op_code)
 	mut delete := 1 + op_operands
 	for i := code_index + op_operands; i < c.fun.chunk.code.len; i-- {
 		c.fun.chunk.code.delete(i)
@@ -377,8 +378,8 @@ pub fn (mut c Compiler) remove_last_op() {
 	}
 }
 
-pub fn (mut c Compiler) emit_jump(op_code OpCode) int {
-	assert op_code in [OpCode.jump, .jump_if_false, .jump_if_true, .loop_end, .code_end]
+pub fn (mut c Compiler) emit_jump(op_code bc.OpCode) int {
+	assert op_code in [bc.OpCode.jump, .jump_if_false, .jump_if_true, .loop_end, .code_end]
 	//.jump_relative, .jump_if_false, .jump_relative_if_false, .code_end]
 	ci := c.emit_op_short(op_code, 65535) // 16bit bytes for jumping over <= 65535 bytes of code
 	// eprintln('emitting jump .${op_code} at index ${ci}')
@@ -394,8 +395,8 @@ pub fn (mut c Compiler) patch_jump(jump_code_index int, jump_address int) {
 	}
 
 	// eprintln('patching jump at index ${jump_code_index}/${c.fun.chunk.code.len}...')
-	op_code := unsafe { OpCode(c.fun.chunk.code[jump_code_index]) }
-	assert op_code in [OpCode.jump, .jump_if_false, .jump_if_true], c.config.source
+	op_code := unsafe { bc.OpCode(c.fun.chunk.code[jump_code_index]) }
+	assert op_code in [bc.OpCode.jump, .jump_if_false, .jump_if_true], c.config.source
 	// eprintln('patching jump .${op_code} at index ${jump_code_index}')
 
 	jump := u16(jump_address)
@@ -447,16 +448,16 @@ pub fn (c &Compiler) code_end() int {
 	return c.fun.chunk.code.len
 }
 
-pub fn (mut c Compiler) patch_ends(op_end OpCode, from int) {
-	assert op_end in [OpCode.code_end, .loop_end]
+pub fn (mut c Compiler) patch_ends(op_end bc.OpCode, from int) {
+	assert op_end in [bc.OpCode.code_end, .loop_end]
 	// Find any placeholder instructions (which will be .code_end in the bytecode) and replace them with real jumps to *current* position.
 	mut i := from
 	code_end := c.code_end()
 	for i < code_end {
-		op_code := unsafe { OpCode(c.fun.chunk.code[i]) }
-		op_size := Chunk.instruction_size(op_code)
+		op_code := unsafe { bc.OpCode(c.fun.chunk.code[i]) }
+		op_size := bc.Chunk.instruction_size(op_code)
 		if op_code == op_end {
-			c.fun.chunk.code[i] = u8(OpCode.jump)
+			c.fun.chunk.code[i] = u8(bc.OpCode.jump)
 			c.patch_jump(i, code_end)
 		} else {
 			// Next instruction and it's operands

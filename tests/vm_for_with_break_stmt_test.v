@@ -1,4 +1,4 @@
-import w.vm { OpCode, Value }
+import w.bytecode { OpCode, Value }
 import w.asserts
 
 fn test_chunk_state_of_infinite_for_loop_with_break() {

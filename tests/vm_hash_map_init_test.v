@@ -1,4 +1,4 @@
-import w.vm { Map, OpCode, Value }
+import w.bytecode { Map, OpCode, Value }
 import w.asserts
 
 fn test_last_popped_values_of_map_init_expressions() {

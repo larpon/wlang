@@ -1,4 +1,4 @@
-module vm
+module bytecode
 
 pub enum OpCode as u8 {
 	nil
@@ -73,7 +73,7 @@ pub fn (mut c Chunk) write_op(op OpCode) int {
 	return c.code.len - 1
 }
 
-fn (mut c Chunk) add_constant(v Value) int {
+pub fn (mut c Chunk) add_constant(v Value) int {
 	c.constants << v
 	return c.constants.len - 1
 }

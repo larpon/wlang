@@ -1,5 +1,5 @@
-import w.vm { OpCode, Value }
 import w.asserts
+import w.bytecode { Fn, OpCode, Value }
 
 fn test_last_popped_values_of_functions_with_various_arguments() {
 	code_and_result := {
@@ -32,7 +32,7 @@ fn test_chunk_state_one_arg_no_body() {
 	// 0012
 	assert acl.fun.chunk.code[12..13] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[0] as vm.Fn
+	bf := acl.fun.chunk.constants[0] as Fn
 	{
 		// av.disassemble('${@FN} ==\n== <empty body>', bf.chunk)
 
@@ -46,7 +46,7 @@ fn test_chunk_state_one_arg_no_body() {
 
 	assert acl.fun.chunk.constants.len == 2
 
-	assert acl.fun.chunk.constants[0] as vm.Fn == bf
+	assert acl.fun.chunk.constants[0] as Fn == bf
 	assert acl.fun.chunk.constants[1] == Value(24)
 
 	asserts.call_and_run(mut av, acl, acf)!
@@ -82,7 +82,7 @@ fn test_chunk_state_multiple_args_no_body() {
 	// 0016
 	assert acl.fun.chunk.code[16..17] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[0] as vm.Fn
+	bf := acl.fun.chunk.constants[0] as Fn
 	{
 		// av.disassemble('${@FN} ==\n== <empty body>', bf.chunk)
 
@@ -96,7 +96,7 @@ fn test_chunk_state_multiple_args_no_body() {
 
 	assert acl.fun.chunk.constants.len == 4
 
-	assert acl.fun.chunk.constants[0] as vm.Fn == bf
+	assert acl.fun.chunk.constants[0] as Fn == bf
 	assert acl.fun.chunk.constants[1] == Value(24)
 	assert acl.fun.chunk.constants[2] == Value(25)
 	assert acl.fun.chunk.constants[3] == Value(26)
@@ -130,7 +130,7 @@ fn test_chunk_state_one_arg_with_body() {
 	// 0012
 	assert acl.fun.chunk.code[12..13] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[0] as vm.Fn
+	bf := acl.fun.chunk.constants[0] as Fn
 	{
 		// av.disassemble('${@FN} ==\n== return a', bf.chunk)
 
@@ -146,7 +146,7 @@ fn test_chunk_state_one_arg_with_body() {
 
 	assert acl.fun.chunk.constants.len == 2
 
-	assert acl.fun.chunk.constants[0] as vm.Fn == bf
+	assert acl.fun.chunk.constants[0] as Fn == bf
 	assert acl.fun.chunk.constants[1] == Value(24)
 
 	asserts.call_and_run(mut av, acl, acf)!
@@ -184,7 +184,7 @@ fn test_chunk_state_multiple_args_with_body() {
 	// 0016
 	assert acl.fun.chunk.code[16..17] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[0] as vm.Fn
+	bf := acl.fun.chunk.constants[0] as Fn
 	{
 		// av.disassemble('${@FN} ==\n== return a', bf.chunk)
 
@@ -208,7 +208,7 @@ fn test_chunk_state_multiple_args_with_body() {
 
 	assert acl.fun.chunk.constants.len == 4
 
-	assert acl.fun.chunk.constants[0] as vm.Fn == bf
+	assert acl.fun.chunk.constants[0] as Fn == bf
 	assert acl.fun.chunk.constants[1] == Value(24)
 	assert acl.fun.chunk.constants[2] == Value(25)
 	assert acl.fun.chunk.constants[3] == Value(26)

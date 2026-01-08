@@ -19,6 +19,7 @@ pub mut:
 	has_main_fn  bool
 	stats        Stats
 	scopes       map[string]&Scope
+	modules      map[string]ast.Module
 	struct_decls map[string]ast.StructDeclStmt
 	// TODO: used by VM compiler instances... should they live here?
 	vm_struct_method_index map[string]int
@@ -120,8 +121,20 @@ pub fn (f &Facts) find_type_or_error(ident string, key ScopeKey) !(types.Type, &
 	}
 }
 
-pub fn (mut f Facts) reset_key() {
+pub fn (mut f Facts) module_key(mod string) {
+	f.key.s.delete(1)
+	f.key.s.insert(1, mod)
+}
+
+pub fn (mut f Facts) default_key() {
 	f.key = c_default_key
+}
+
+pub fn (mut f Facts) reset_key() {
+	assert f.key.s.len >= 2
+	if f.key.s.len > 2 {
+		f.key.s.trim(2)
+	}
 }
 
 pub fn (mut f Facts) vm_struct_method_index_set(key string, index int) {
@@ -140,14 +153,14 @@ pub fn (mut f Facts) mark(node ast.Node, mark Mark) {
 			match node {
 				ast.FnExpr {
 					scope_id := node.scope_id()
-					$if trace_facts ? {
-						call_type := node.call_type()
-						eprintln('> facts(mark:${mark}) ${call_type} "${scope_id}"')
-					}
 					match mark {
 						.used {}
 						.unused {
 							if node.is_method {
+								$if trace_facts ? {
+									call_type := node.call_type()
+									eprintln('> facts(mark:${mark}) ${call_type} "${scope_id}"')
+								}
 								// NOTE: if the unused function is a struct method we update it's type here
 								mut skey := ScopeKey.from_id(scope_id)
 								skey.pop() // method ident
@@ -175,8 +188,14 @@ pub fn (mut f Facts) mark(node ast.Node, mark Mark) {
 	}
 }
 
-pub fn (f &Facts) scope_id() string {
-	return f.key.id()
+pub fn (mut f Facts) scope_id() string {
+	scope_id := f.key.id()
+	_ := f.scopes[scope_id] or {
+		s := Scope.new(scope_id)
+		f.scopes[scope_id] = s
+		s
+	}
+	return scope_id
 }
 
 pub fn (mut f Facts) scope_enter(node ast.Node) {

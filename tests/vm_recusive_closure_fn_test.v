@@ -1,4 +1,4 @@
-import w.vm { OpCode, Value }
+import w.bytecode { Fn, OpCode, Value }
 import w.asserts
 
 const small_rescursive_program_01 = '
@@ -69,7 +69,7 @@ fn test_chunk_state_for_recursive_closure() ! {
 	// 0012
 	assert acl.fun.chunk.code[12..13] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[0] as vm.Fn
+	bf := acl.fun.chunk.constants[0] as Fn
 	{
 		// av.disassemble('${@FN} ==\n== return count_down(x - 1)', bf.chunk)
 
@@ -93,7 +93,7 @@ fn test_chunk_state_for_recursive_closure() ! {
 
 	assert acl.fun.chunk.constants.len == 2
 
-	assert acl.fun.chunk.constants[0] as vm.Fn == bf
+	assert acl.fun.chunk.constants[0] as Fn == bf
 	assert acl.fun.chunk.constants[1] == Value(1)
 
 	// NOTE: Program is an infinite loop so we do not run it:
@@ -128,7 +128,7 @@ wrapper()'
 	// 0010
 	assert acl.fun.chunk.code[10..11] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[0] as vm.Fn
+	bf := acl.fun.chunk.constants[0] as Fn
 	{
 		// av.disassemble('${@FN} ==\n==\ncount_down :: fn(x int) int {\n  return count_down(x - 1)\n}\ncount_down(1)',
 		// 	bf.chunk)
@@ -148,7 +148,7 @@ wrapper()'
 		// 0011
 		assert bf.chunk.code[11..12] == [u8(OpCode.return_value)]
 
-		cf := bf.chunk.constants[0] as vm.Fn
+		cf := bf.chunk.constants[0] as Fn
 		{
 			// av.disassemble('${@FN} ==\n== return count_down(x - 1)', cf.chunk)
 
@@ -175,7 +175,7 @@ wrapper()'
 
 	assert acl.fun.chunk.constants.len == 1
 
-	assert acl.fun.chunk.constants[0] as vm.Fn == bf
+	assert acl.fun.chunk.constants[0] as Fn == bf
 
 	// NOTE: Program is an infinite loop so we do not run it:
 	// asserts.call_and_run(mut av, acl, acf)!

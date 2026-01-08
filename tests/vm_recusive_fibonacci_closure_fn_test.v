@@ -1,4 +1,4 @@
-import w.vm { Value }
+import w.bytecode { Value }
 import w.asserts
 
 const program_01 = '

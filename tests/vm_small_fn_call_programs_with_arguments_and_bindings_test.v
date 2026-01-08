@@ -1,5 +1,5 @@
 import w
-import w.vm { Value }
+import w.bytecode { Value }
 import w.asserts
 
 const small_program_0_semicolon = 'sum :: fn(a int, b int) int { c := a + b; return c; }; sum(1, 2);'

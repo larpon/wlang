@@ -1,4 +1,4 @@
-import w.vm { OpCode }
+import w.bytecode { OpCode }
 import w.asserts
 
 fn test_chunk_state_of_for_loop_with_continue() {

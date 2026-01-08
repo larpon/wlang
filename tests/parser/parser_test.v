@@ -7,7 +7,7 @@ const c_tests_root_path = os.join_path(os.real_path(@DIR))
 fn run(file string) ! {
 	source_code := os.read_file(file)!
 	$if dump_source ? {
-		eprintln('> run source code:')
+		eprintln('> test source code:')
 		eprintln(source_code)
 	}
 	mut l := lexer.make(source: source_code, file: file)
@@ -29,7 +29,7 @@ fn run(file string) ! {
 	// eprintln('parsing "${file}"...')
 	stmt := p.parse()!
 	$if dump_ast ? {
-		eprintln('> run parsed program AST:')
+		eprintln('> test program AST:')
 		program.dump()
 	}
 	if p.errors.len > 0 {

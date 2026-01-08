@@ -1,4 +1,4 @@
-import w.vm { Value }
+import w.bytecode { Value }
 import w.asserts
 
 fn test_last_popped_values_of_logical_expressions() {

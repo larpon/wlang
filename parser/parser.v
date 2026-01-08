@@ -21,6 +21,7 @@ pub fn make(config Config) Parser {
 	mut facts := config.facts
 	if facts == unsafe { nil } {
 		facts = Facts.new()
+		facts.default_key()
 	}
 	mut p := Parser{
 		mode:   config.mode
@@ -253,7 +254,9 @@ pub fn (mut p Parser) parse() !ast.Program {
 		defer(fn) { eprintln('> parser ${@FN} program took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 	p.reset()
-	mut program := ast.Program{}
+	mut program := ast.Program{
+		scope_id: p.facts.key.id()
+	}
 	p.next() // first forward
 	for !p.done() {
 		program.body << p.stmt()

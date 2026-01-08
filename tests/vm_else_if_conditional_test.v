@@ -1,5 +1,5 @@
-import w.vm { OpCode, Value }
 import w.asserts
+import w.bytecode { OpCode, Value }
 
 fn test_popped_values_of_if_else_conditional_expressions() {
 	code_and_result := {

@@ -150,13 +150,13 @@ pub enum Kind as u16 {
 	key_go
 	key_goto
 	key_if
-	key_import
+	// key_import
 	key_in
 	key_interface
 	key_implements
 	// key_is
 	key_match
-	key_module
+	// key_module
 	key_mut
 	key_nil
 	// key_shared

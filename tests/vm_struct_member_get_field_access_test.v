@@ -1,5 +1,5 @@
 import w
-import w.vm { OpCode, Value }
+import w.bytecode { OpCode, Value }
 import w.asserts
 
 fn test_chunk_state_of_struct_member_get_access() {

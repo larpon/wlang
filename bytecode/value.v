@@ -1,10 +1,10 @@
-module vm
+module bytecode
 
 import w
 
 type Nil = u8
 
-const c_nil = Nil(`\0`)
+pub const c_nil = Nil(`\0`)
 
 pub type Value = Nil | f64 | int | bool | string | Fn | Closure | Struct | []Value | Map
 

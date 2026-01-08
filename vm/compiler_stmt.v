@@ -109,7 +109,7 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 			c.patch_jump(if_false_jump_pos, c.code_end()) // if top `if` expr is `false` it should go here.
 		}
 		c.stmt(stmt_else) // "Alternative" -> else { <alternative> }
-		// else_returns := c.get_last_op() in [OpCode.return, .return_value]
+		// else_returns := c.get_last_op() in [bc.OpCode.return, .return_value]
 		if c.is_last_op(.pop) {
 			c.remove_last_op()
 		}
@@ -141,7 +141,27 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 
 	symbol := c.define_var(stmt.ident, is_const: stmt.is_const)
 
-	c.expr(value)
+	mut handled_value := false
+	// if value is ast.MemberExpr {
+	// 	if value.left is ast.IdentExpr {
+	// 		module_ident := value.left.value
+	// 		if mod := c.facts().modules[module_ident] {
+	// 			for mod_stmt in mod.body {
+	// 				if mod_stmt is ast.DeclStmt {
+	// 					if mod_stmt.ident == value.ident {
+	// 						c.expr(mod_stmt.value)
+	// 						handled_value = true
+	// 						break
+	// 					}
+	// 				}
+	// 			}
+	// 		}
+	// 	}
+	// }
+
+	if !handled_value {
+		c.expr(value)
+	}
 
 	// :: = const, := = variable
 	if symbol.scope == .global {

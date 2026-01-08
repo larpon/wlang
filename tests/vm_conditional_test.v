@@ -1,5 +1,5 @@
-import w.vm { OpCode, Value }
 import w.asserts
+import w.bytecode { OpCode, Value }
 
 fn test_last_popped_values_of_if_else_stmts() {
 	code_and_result := {
@@ -14,9 +14,9 @@ fn test_last_popped_values_of_if_else_stmts() {
 		'if (1 < 2) { 10 } else { 20 }': Value(10)
 		'if (1 > 2) { 10 } else { 20 }': Value(20)
 		// TODO: figure out what these should result in. relative jumps gives nil, direct gives the last stack value for some reason... *sigh*
-		// 'if 1 > 2 { 10 }':                      vm.c_nil
-		// 'if false { 10 }':                      vm.c_nil
-		// 'if false { 10 } else if false { 20 }': vm.c_nil
+		// 'if 1 > 2 { 10 }':                      bc.c_nil
+		// 'if false { 10 }':                      bc.c_nil
+		// 'if false { 10 } else if false { 20 }': bc.c_nil
 		// 'if ((if false { 10 })) { 10 } else { 20 }': Value(20) // TODO: odd case, the inner if leaves a nil on the stack and would thus be a runtime error, force an `else` in such cases
 	}
 	asserts.expect_popped_value(code_and_result)!

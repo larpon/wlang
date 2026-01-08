@@ -5,6 +5,7 @@ import w.ast
 import w.facts { ScopeKey }
 import w.token { Token }
 import w.types
+import w.bytecode as bc
 
 pub fn (mut c Compiler) expr(expr ast.Expr) {
 	match expr {
@@ -91,7 +92,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 				return
 			}
 
-			op_code := unsafe { OpCode(c.fun.chunk.code[c.i_last_op]) }
+			op_code := unsafe { bc.OpCode(c.fun.chunk.code[c.i_last_op]) }
 
 			// handles assign of struct fields `s.field = <expr>`
 			if op_code == .member_get {
@@ -104,8 +105,8 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 				return
 			}
 
-			assert Chunk.instruction_operands(op_code) == 1
-			if op_code !in [OpCode.get_global, .get_local] {
+			assert bc.Chunk.instruction_operands(op_code) == 1
+			if op_code !in [bc.OpCode.get_global, .get_local] {
 				c.error('Unexpected OpCode (op_code == ${op_code})',
 					pos:     expr.operator.pos()
 					details: c.declare_help_details()
@@ -185,7 +186,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 						panic('(${@FILE_LINE}) expected struct type for ("${ident_left}" left hand side) of member ${ident}')
 					}
 				} else {
-					panic('(${@FILE_LINE}) could not find type of ("${ident_left}" left hand side) of member ${ident}')
+					panic('(${@FILE_LINE}) could not find type of ("${ident_left}" left hand side) of member ${ident}\nThis can happen if "${ident_left}" is a module, figure out how far we can do comptime replacements in the CAT comptime step...')
 				}
 			} else {
 				panic('(${@FILE_LINE}) unexpected type "${expr.left.type_name()}" of left hand side of `MemberExpr` of member ${ident}')
@@ -331,7 +332,7 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 	}
 	nc.shutdown()
 
-	fun := Fn{
+	fun := bc.Fn{
 		arity:      arity
 		chunk:      chunk
 		name:       expr.ident

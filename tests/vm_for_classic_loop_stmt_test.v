@@ -1,4 +1,4 @@
-import w.vm { OpCode, Value }
+import w.bytecode { OpCode, Value }
 import w.asserts
 
 fn test_last_popped_values_of_for_loop_statements() {

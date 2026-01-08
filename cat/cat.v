@@ -2,10 +2,10 @@
 module cat
 
 import w
-import w.vm
 import w.ast
 import w.facts as _ { Facts, ScopeKey }
 import w.types
+import w.bytecode as bc
 
 $if time_cat ? || time_all ? {
 	import time
@@ -22,7 +22,7 @@ pub:
 
 @[params]
 pub struct CompileTimeConfig {
-	bytecode vm.Fn
+	bytecode bc.Fn
 }
 
 pub struct DeclStmtSortInfo {
@@ -35,10 +35,16 @@ pub mut:
 	weight    int
 }
 
+pub enum Mode {
+	imports
+	compile_time_execution
+}
+
 pub struct Cat {
 mut:
+	mode         Mode
 	facts        &Facts
-	comptime_fns map[string]vm.Fn
+	comptime_fns map[string]bc.Fn
 }
 
 pub fn make(config CatConfig) Cat {
@@ -70,7 +76,7 @@ pub fn (mut c Cat) check_main(mut program ast.Program, node ast.FnExpr) {
 
 // finalize finalizes `program` by checking various AST constructs and making various transformations
 // to the AST e.g. transformations of `ast.CompTime*` nodes to `ast.*LitExpr`.
-// finalize expects `program` to be a full AST for a program.
+// finalize expects `program` to be a full AST for a main program.
 pub fn (mut c Cat) finalize(mut program ast.Program, config FinalizeConfig) {
 	assert c.facts != unsafe { nil }
 	$if time_cat ? || time_all ? {
@@ -88,6 +94,8 @@ pub fn (mut c Cat) finalize(mut program ast.Program, config FinalizeConfig) {
 		}
 	}
 
+	c.imports(mut program) or { panic(err) }
+
 	c.complete_types(mut program, config) or { panic(err) }
 
 	c.rewrite(mut program, config)
@@ -99,7 +107,7 @@ pub fn (mut c Cat) finalize(mut program ast.Program, config FinalizeConfig) {
 fn (mut c Cat) prepare(mut program ast.Program, config FinalizeConfig) {
 	for stmt in program.body {
 		if stmt is ast.StructDeclStmt {
-			c.facts.struct_decls[stmt.ident] = stmt
+			c.facts.struct_decls[stmt.scope_id()] = stmt
 		}
 		if stmt is ast.DeclStmt {
 			fn_expr := stmt.value
@@ -158,6 +166,25 @@ fn fn_usage_collect(mut p ast.Program, mut node ast.Node, user_ptr voidptr) ast.
 					// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
 					if callee.left is ast.IdentExpr {
 						ident_left := (callee.left as ast.IdentExpr).value
+
+						// TODO: if `ident_left` is imported module:
+						if module_ := facts.modules[ident_left] {
+							module_id := 'global.${ident_left}'
+							module_scope_key := ScopeKey.from_id(module_id)
+							obj_opt, _ := facts.find_object(callee.ident, module_scope_key)
+							if obj_opt != none {
+								isk := '${module_id}.${callee.ident}'
+								mut call_usage := ctx.used_calls[call_expr.scope_id][isk] or {
+									CallUsage{}
+								}
+								call_usage.is_recursive = false // call_expr.scope_id == isk
+								// call_usage.references++
+								call_usage.calls++
+								ctx.used_calls[call_expr.scope_id][isk] = call_usage
+							}
+							// dump(module_)
+						}
+
 						obj_opt, _ := facts.find_object(ident_left, key)
 						if obj_opt != none {
 							type := obj_opt.type()
@@ -352,7 +379,7 @@ fn enrich_struct_init_exprs(mut p ast.Program, mut facts Facts, config FinalizeC
 		mut facts := unsafe { &Facts(user_ptr) }
 		if mut node is ast.Expr {
 			if mut node is ast.StructInitExpr {
-				ident := node.type_ident
+				ident := '${p.scope_id}.${node.type_ident}'
 				if decl := facts.struct_decls[ident] {
 					for field in decl.fields {
 						if !node.has_field(field.ident) {
