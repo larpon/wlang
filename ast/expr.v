@@ -531,7 +531,7 @@ pub mut:
 	pos      w.Pos
 	callee   Expr
 	args     []Expr
-	scope_id string // a scope key e.g. `global.main`
+	scope_id string // the scope id of the call *itself* e.g. `global.main` (if called in script with no main()) or `global.main.main` (if called inside a function called `main`)
 }
 
 // <left>[<index>]
