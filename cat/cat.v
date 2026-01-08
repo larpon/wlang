@@ -98,6 +98,8 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) {
 	c.rewrite(mut code_ast, config)
 
 	c.comptime(mut code_ast) or { panic(err) }
+
+	assert c.sanity_checks(code_ast) == true
 }
 
 // prepare prepares the CAT with data needed in later stages
@@ -267,6 +269,11 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 	mut call_s := map[string]CallUsage{}
 	for _, used_scopes in used_calls {
 		for k, used_call in used_scopes {
+			// TODO: this is a very nice sanity check to have but it is expensive...
+			for mod_name in facts.modules.keys() {
+				assert k.count('${mod_name}.${mod_name}') == 0
+			}
+			assert k.count('main.main') == 0
 			call_s[k].references += used_call.references
 			call_s[k].calls += used_call.calls
 		}
