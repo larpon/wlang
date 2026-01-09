@@ -108,9 +108,9 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) {
 
 // prepare prepares the CAT with data needed in later stages
 fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) {
-	if code_ast.type == .module && code_ast.modules.len > 0 {
-		code_ast.error('(${@FILE_LINE}) ${code_ast.type} "${code_ast.scope_id}" can not have sub-modules (YET?), only "${w.c_main_fn_scope}" can')
-	}
+	// if code_ast.type == .module && code_ast.modules.len > 0 {
+	// 	code_ast.error('(${@FILE_LINE}) ${code_ast.type} "${code_ast.scope_id}" can not have sub-modules (YET?), only "${w.c_main_fn_scope}" can')
+	// }
 	for stmt in code_ast.body {
 		if stmt is ast.StructDeclStmt {
 			c.facts.struct_decls[stmt.scope_id()] = stmt

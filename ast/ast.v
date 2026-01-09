@@ -14,9 +14,9 @@ pub enum ASTType {
 
 pub struct AST {
 pub mut:
-	type     ASTType
-	body     []Stmt
-	modules  map[string]AST
+	type ASTType
+	body []Stmt
+	// modules  map[string]AST
 	errors   []w.WError
 	scope_id string
 }
@@ -28,15 +28,19 @@ pub mut:
 	stop bool
 }
 
-pub fn (p &AST) dump() {
-	for stmt in p.body {
+pub fn (a &AST) dump() {
+	eprintln('=== AST ${a.scope_id} (${a.type}) ===')
+	// for _, module_ast in a.modules {
+	// 	module_ast.dump()
+	// }
+	for stmt in a.body {
 		eprintln('${stmt}')
 	}
 }
 
-pub fn (p &AST) scope_string() string {
+pub fn (a &AST) scope_string() string {
 	mut body := ''
-	for stmt in p.body {
+	for stmt in a.body {
 		body += '${stmt.scope_string()}'
 	}
 	return body
