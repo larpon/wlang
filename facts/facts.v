@@ -30,34 +30,34 @@ pub mut:
 pub struct Stats {
 pub mut:
 	comptime_expr u16
-	used_calls    map[string]map[string]CallUsage // TODO: rename to call_graph ??
+	usages        map[string]map[string]Usage // TODO: rename to call_graph ??
 }
 
-pub fn (s &Stats) get_call_usage(calling_scope_id string, ident_scope_id string) CallUsage {
-	return s.used_calls[calling_scope_id][ident_scope_id] or { CallUsage{} }
+pub fn (s &Stats) get_usage(calling_scope_id string, ident_scope_id string) Usage {
+	return s.usages[calling_scope_id][ident_scope_id] or { Usage{} }
 }
 
-pub fn (mut s Stats) set_call_usage(calling_scope_id string, ident_scope_id string, call_usage CallUsage) {
-	s.used_calls[calling_scope_id][ident_scope_id] = call_usage
+pub fn (mut s Stats) set_usage(calling_scope_id string, ident_scope_id string, call_usage Usage) {
+	s.usages[calling_scope_id][ident_scope_id] = call_usage
 }
 
 pub fn (mut s Stats) set_call_recursive(calling_scope_id string, ident_scope_id string, is_recursive bool) {
-	mut cu := s.get_call_usage(calling_scope_id, ident_scope_id)
+	mut cu := s.get_usage(calling_scope_id, ident_scope_id)
 	cu.is_recursive = is_recursive
-	s.set_call_usage(calling_scope_id, ident_scope_id, cu)
+	s.set_usage(calling_scope_id, ident_scope_id, cu)
 }
 
-pub fn (mut s Stats) update_call_usage(calling_scope_id string, ident_scope_id string, call_usage CallUsage) {
-	mut cu := s.used_calls[calling_scope_id][ident_scope_id] or { CallUsage{} }
+pub fn (mut s Stats) update_usage(calling_scope_id string, ident_scope_id string, call_usage Usage) {
+	mut cu := s.usages[calling_scope_id][ident_scope_id] or { Usage{} }
 	cu.references += call_usage.references
 	cu.ct_calls += call_usage.ct_calls
 	cu.rt_calls += call_usage.rt_calls
-	s.used_calls[calling_scope_id][ident_scope_id] = cu
+	s.usages[calling_scope_id][ident_scope_id] = cu
 }
 
-pub fn (s &Stats) calls() map[string]CallUsage {
-	mut call_s := map[string]CallUsage{}
-	for _, used_scopes in s.used_calls {
+pub fn (s &Stats) calls() map[string]Usage {
+	mut call_s := map[string]Usage{}
+	for _, used_scopes in s.usages {
 		for k, used_call in used_scopes {
 			call_s[k].references += used_call.references
 			call_s[k].rt_calls += used_call.rt_calls
@@ -68,7 +68,7 @@ pub fn (s &Stats) calls() map[string]CallUsage {
 }
 
 @[params]
-pub struct CallUsage {
+pub struct Usage {
 pub mut:
 	is_recursive bool
 	references   int
