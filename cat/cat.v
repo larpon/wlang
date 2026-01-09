@@ -406,9 +406,6 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 		}
 	}
 
-	// TODO: collect call graph (CallExpr) in parser? Now that we added a way to look up what function we are called by...
-	// dump(used_calls)
-
 	mut new_program_body := []ast.Stmt{cap: code_ast.body.len}
 	for stmt in code_ast.body {
 		if stmt is ast.DeclStmt {
