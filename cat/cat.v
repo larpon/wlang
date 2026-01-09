@@ -145,17 +145,10 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 	code_ast.visit_node(mut code_ast, fn_usage_collect, facts)
 
 	used_calls := unsafe { &facts.stats.used_calls } // .clone()
-	mut call_s := map[string]CallUsage{}
-	for _, used_scopes in used_calls {
-		for k, used_call in used_scopes {
-			call_s[k].references += used_call.references
-			call_s[k].rt_calls += used_call.rt_calls
-			call_s[k].ct_calls += used_call.ct_calls
-		}
-	}
+	call_s := facts.stats.calls()
 
 	$if trace_facts ? {
-		eprintln('> facts === POST COMPILE TIME ===')
+		eprintln('> facts === POST COMPILE TIME (${code_ast.type} "${code_ast.scope_id}") ===')
 
 		if used_calls.len > 0 {
 			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") used functions:')
@@ -194,14 +187,14 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 						if type_opt != none {
 							assert type_opt is types.FnType
 							isk := '${scope.name}.${ident}'
-							mut call_usage := facts.stats.used_calls[call_expr.scope_id][isk] or {
-								CallUsage{}
-							}
+
+							mut call_usage := facts.stats.get_call_usage(call_expr.scope_id,
+								isk)
 							call_usage.is_recursive = call_expr.scope_id == isk
 							// call_usage.references++
 							call_usage.ct_calls++
 							call_usage.rt_calls--
-							facts.stats.used_calls[call_expr.scope_id][isk] = call_usage
+							facts.stats.set_call_usage(call_expr.scope_id, isk, call_usage)
 						}
 					}
 					// ast.MemberExpr {
@@ -286,13 +279,12 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 					if type_opt != none {
 						assert type_opt is types.FnType
 						isk := '${scope.name}.${ident}'
-						mut call_usage := facts.stats.used_calls[call_expr.scope_id][isk] or {
-							CallUsage{}
-						}
+						mut call_usage := facts.stats.get_call_usage(call_expr.scope_id,
+							isk)
 						call_usage.is_recursive = call_expr.scope_id == isk
 						// call_usage.references++
 						call_usage.rt_calls++
-						facts.stats.used_calls[call_expr.scope_id][isk] = call_usage
+						facts.stats.set_call_usage(call_expr.scope_id, isk, call_usage)
 					}
 				}
 				ast.MemberExpr {
@@ -307,13 +299,9 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 							if type_opt != none {
 								assert type_opt is types.FnType
 								isk := '${module_id}.${callee.ident}'
-								mut call_usage := facts.stats.used_calls[call_expr.scope_id][isk] or {
-									CallUsage{}
-								}
-								call_usage.is_recursive = false // call_expr.scope_id == isk
-								// call_usage.references++
-								call_usage.rt_calls++
-								facts.stats.used_calls[call_expr.scope_id][isk] = call_usage
+								facts.stats.update_call_usage(call_expr.scope_id, isk,
+									rt_calls: 1
+								)
 							}
 						} else {
 							var_opt, _ := facts.find_var(ident_left, key)
@@ -324,13 +312,13 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 										key)
 									if type_opt != none {
 										sssk := '${type_scope.name}.${type.ident}.${callee.ident}'
-										mut call_usage := facts.stats.used_calls[call_expr.scope_id][sssk] or {
-											CallUsage{}
-										}
+										mut call_usage := facts.stats.get_call_usage(call_expr.scope_id,
+											sssk)
 										call_usage.is_recursive = call_expr.scope_id == sssk
 										// call_usage.references++
 										call_usage.rt_calls++
-										facts.stats.used_calls[call_expr.scope_id][sssk] = call_usage
+										facts.stats.set_call_usage(call_expr.scope_id,
+											sssk, call_usage)
 									}
 								}
 							}
@@ -345,13 +333,12 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 					if type_opt != none {
 						assert type_opt is types.FnType
 						isk := '${scope.name}.${ident}'
-						mut call_usage := facts.stats.used_calls[call_expr.scope_id][isk] or {
-							CallUsage{}
-						}
+						mut call_usage := facts.stats.get_call_usage(call_expr.scope_id,
+							isk)
 						call_usage.is_recursive = call_expr.scope_id == isk
 						call_usage.references++
 						call_usage.rt_calls++
-						facts.stats.used_calls[call_expr.scope_id][isk] = call_usage
+						facts.stats.set_call_usage(call_expr.scope_id, isk, call_usage)
 					}
 				}
 				ast.CallExpr {
@@ -369,12 +356,7 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 			if type_opt != none {
 				if type_opt is types.FnType {
 					ident_scope_id := '${scope.name}.${ident}'
-					mut call_usage := facts.stats.used_calls[node.scope_id][ident_scope_id] or {
-						CallUsage{}
-					}
-					// call_usage.is_recursive = false
-					call_usage.references++
-					facts.stats.used_calls[node.scope_id][ident_scope_id] = call_usage
+					facts.stats.update_call_usage(node.scope_id, ident_scope_id, references: 1)
 				}
 			}
 		}
@@ -392,18 +374,14 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 
 	// used_calls := unsafe { &facts.stats.used_calls }// .clone()
 	used_calls := facts.stats.used_calls.clone()
-	mut call_s := map[string]CallUsage{}
-	for _, used_scopes in used_calls {
-		for k, used_call in used_scopes {
-			// TODO: these are important sanity checks to have, but expensive...
-			for mod_name in facts.modules.keys() {
-				assert k.count('${mod_name}.${mod_name}') == 0
-			}
-			assert k.count('main.main') == 0
-			call_s[k].references += used_call.references
-			call_s[k].rt_calls += used_call.rt_calls
-			call_s[k].ct_calls += used_call.ct_calls
+	call_s := facts.stats.calls()
+
+	// TODO: these are important sanity checks to have, but expensive...
+	for k in call_s.keys() {
+		for mod_name in facts.modules.keys() {
+			assert k.count('${mod_name}.${mod_name}') == 0
 		}
+		assert k.count('main.main') == 0
 	}
 
 	mut new_program_body := []ast.Stmt{cap: code_ast.body.len}
@@ -455,7 +433,7 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 	}
 
 	$if trace_facts ? {
-		eprintln('> facts === PRE COMPILE TIME ===')
+		eprintln('> facts === PRE COMPILE TIME (${code_ast.type} "${code_ast.scope_id}") ===')
 		if code_ast.type == .program {
 			for mod_id, _ in facts.fn_cache {
 				eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") compiled bytecode "${mod_id}"')

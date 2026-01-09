@@ -30,9 +30,38 @@ pub mut:
 pub struct Stats {
 pub mut:
 	comptime_expr u16
-	used_calls    map[string]map[string]CallUsage // TODO: rename to call_graph
+	used_calls    map[string]map[string]CallUsage // TODO: rename to call_graph ??
 }
 
+pub fn (s &Stats) get_call_usage(calling_scope_id string, ident_scope_id string) CallUsage {
+	return s.used_calls[calling_scope_id][ident_scope_id] or { CallUsage{} }
+}
+
+pub fn (mut s Stats) set_call_usage(calling_scope_id string, ident_scope_id string, call_usage CallUsage) {
+	s.used_calls[calling_scope_id][ident_scope_id] = call_usage
+}
+
+pub fn (mut s Stats) update_call_usage(calling_scope_id string, ident_scope_id string, call_usage CallUsage) {
+	mut cu := s.used_calls[calling_scope_id][ident_scope_id] or { CallUsage{} }
+	cu.references += call_usage.references
+	cu.ct_calls += call_usage.ct_calls
+	cu.rt_calls += call_usage.ct_calls
+	s.used_calls[calling_scope_id][ident_scope_id] = cu
+}
+
+pub fn (s &Stats) calls() map[string]CallUsage {
+	mut call_s := map[string]CallUsage{}
+	for _, used_scopes in s.used_calls {
+		for k, used_call in used_scopes {
+			call_s[k].references += used_call.references
+			call_s[k].rt_calls += used_call.rt_calls
+			call_s[k].ct_calls += used_call.ct_calls
+		}
+	}
+	return call_s
+}
+
+@[params]
 pub struct CallUsage {
 pub mut:
 	is_recursive bool
