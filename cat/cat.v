@@ -315,6 +315,8 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 											rt_calls: 1
 										)
 									}
+								} else {
+									panic('(${@FILE_LINE}) unhandled type "${type.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
 								}
 							}
 						}
