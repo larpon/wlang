@@ -144,7 +144,7 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 	facts.stats.used_calls.clear()
 	code_ast.visit_node(mut code_ast, fn_usage_collect, facts)
 
-	used_calls := facts.stats.used_calls.clone()
+	used_calls := unsafe { &facts.stats.used_calls } // .clone()
 	mut call_s := map[string]CallUsage{}
 	for _, used_scopes in used_calls {
 		for k, used_call in used_scopes {
@@ -390,6 +390,7 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 	facts.stats.used_calls.clear()
 	code_ast.visit_node(mut code_ast, fn_usage_collect, facts)
 
+	// used_calls := unsafe { &facts.stats.used_calls }// .clone()
 	used_calls := facts.stats.used_calls.clone()
 	mut call_s := map[string]CallUsage{}
 	for _, used_scopes in used_calls {
