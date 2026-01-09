@@ -41,11 +41,17 @@ pub fn (mut s Stats) set_call_usage(calling_scope_id string, ident_scope_id stri
 	s.used_calls[calling_scope_id][ident_scope_id] = call_usage
 }
 
+pub fn (mut s Stats) set_call_recursive(calling_scope_id string, ident_scope_id string, is_recursive bool) {
+	mut cu := s.get_call_usage(calling_scope_id, ident_scope_id)
+	cu.is_recursive = is_recursive
+	s.set_call_usage(calling_scope_id, ident_scope_id, cu)
+}
+
 pub fn (mut s Stats) update_call_usage(calling_scope_id string, ident_scope_id string, call_usage CallUsage) {
 	mut cu := s.used_calls[calling_scope_id][ident_scope_id] or { CallUsage{} }
 	cu.references += call_usage.references
 	cu.ct_calls += call_usage.ct_calls
-	cu.rt_calls += call_usage.ct_calls
+	cu.rt_calls += call_usage.rt_calls
 	s.used_calls[calling_scope_id][ident_scope_id] = cu
 }
 

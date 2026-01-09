@@ -188,13 +188,11 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 							assert type_opt is types.FnType
 							isk := '${scope.name}.${ident}'
 
-							mut call_usage := facts.stats.get_call_usage(call_expr.scope_id,
-								isk)
-							call_usage.is_recursive = call_expr.scope_id == isk
-							// call_usage.references++
-							call_usage.ct_calls++
-							call_usage.rt_calls--
-							facts.stats.set_call_usage(call_expr.scope_id, isk, call_usage)
+							facts.stats.set_call_recursive(call_expr.scope_id, isk, call_expr.scope_id == isk)
+							facts.stats.update_call_usage(call_expr.scope_id, isk,
+								ct_calls: 1
+								rt_calls: -1
+							)
 						}
 					}
 					// ast.MemberExpr {
@@ -279,12 +277,10 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 					if type_opt != none {
 						assert type_opt is types.FnType
 						isk := '${scope.name}.${ident}'
-						mut call_usage := facts.stats.get_call_usage(call_expr.scope_id,
-							isk)
-						call_usage.is_recursive = call_expr.scope_id == isk
-						// call_usage.references++
-						call_usage.rt_calls++
-						facts.stats.set_call_usage(call_expr.scope_id, isk, call_usage)
+						facts.stats.set_call_recursive(call_expr.scope_id, isk, call_expr.scope_id == isk)
+						facts.stats.update_call_usage(call_expr.scope_id, isk,
+							rt_calls: 1
+						)
 					}
 				}
 				ast.MemberExpr {
@@ -312,13 +308,13 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 										key)
 									if type_opt != none {
 										sssk := '${type_scope.name}.${type.ident}.${callee.ident}'
-										mut call_usage := facts.stats.get_call_usage(call_expr.scope_id,
-											sssk)
-										call_usage.is_recursive = call_expr.scope_id == sssk
-										// call_usage.references++
-										call_usage.rt_calls++
-										facts.stats.set_call_usage(call_expr.scope_id,
-											sssk, call_usage)
+
+										facts.stats.set_call_recursive(call_expr.scope_id,
+											sssk, call_expr.scope_id == sssk)
+										facts.stats.update_call_usage(call_expr.scope_id,
+											sssk,
+											rt_calls: 1
+										)
 									}
 								}
 							}
@@ -333,12 +329,12 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 					if type_opt != none {
 						assert type_opt is types.FnType
 						isk := '${scope.name}.${ident}'
-						mut call_usage := facts.stats.get_call_usage(call_expr.scope_id,
-							isk)
-						call_usage.is_recursive = call_expr.scope_id == isk
-						call_usage.references++
-						call_usage.rt_calls++
-						facts.stats.set_call_usage(call_expr.scope_id, isk, call_usage)
+
+						facts.stats.set_call_recursive(call_expr.scope_id, isk, call_expr.scope_id == isk)
+						facts.stats.update_call_usage(call_expr.scope_id, isk,
+							references: 1
+							rt_calls:   1
+						)
 					}
 				}
 				ast.CallExpr {
