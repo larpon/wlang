@@ -22,9 +22,9 @@ pub mut:
 	scopes       map[string]&Scope
 	modules      map[string]ast.AST
 	struct_decls map[string]ast.StructDeclStmt
+	fn_cache     map[string]bc.Fn // [<global.module>] -> Fn
 	// TODO: used by VM compiler instances... should they live here?
 	vm_struct_method_index map[string]int
-	fn_cache               map[string]bc.Fn // [<global.<name>.<ident>] -> Fn
 }
 
 pub struct Stats {
