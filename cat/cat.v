@@ -190,8 +190,9 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 				match callee {
 					ast.IdentExpr {
 						ident := callee.value
-						obj_opt, scope := facts.find_object(ident, key)
-						if obj_opt != none {
+						type_opt, scope := facts.find_type(ident, key)
+						if type_opt != none {
+							assert type_opt is types.FnType
 							isk := '${scope.name}.${ident}'
 							mut call_usage := facts.stats.used_calls[call_expr.scope_id][isk] or {
 								CallUsage{}
@@ -282,8 +283,9 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 			match callee {
 				ast.IdentExpr {
 					ident := callee.value
-					obj_opt, scope := facts.find_object(ident, key)
-					if obj_opt != none {
+					type_opt, scope := facts.find_type(ident, key)
+					if type_opt != none {
+						assert type_opt is types.FnType
 						isk := '${scope.name}.${ident}'
 						mut call_usage := facts.stats.used_calls[call_expr.scope_id][isk] or {
 							CallUsage{}
@@ -302,8 +304,9 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 						if module_ := facts.modules[ident_left] {
 							module_id := module_.scope_id
 							module_scope_key := ScopeKey.from_id(module_id)
-							obj_opt, _ := facts.find_object(callee.ident, module_scope_key)
-							if obj_opt != none {
+							type_opt, _ := facts.find_type(callee.ident, module_scope_key)
+							if type_opt != none {
+								assert type_opt is types.FnType
 								isk := '${module_id}.${callee.ident}'
 								mut call_usage := facts.stats.used_calls[call_expr.scope_id][isk] or {
 									CallUsage{}
@@ -314,9 +317,9 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 								facts.stats.used_calls[call_expr.scope_id][isk] = call_usage
 							}
 						} else {
-							obj_opt, _ := facts.find_object(ident_left, key)
-							if obj_opt != none {
-								type := obj_opt.type()
+							var_opt, _ := facts.find_var(ident_left, key)
+							if var_opt != none {
+								type := var_opt.type
 								if type is types.Struct {
 									st_type_obj_opt, st_type_obj_scope := facts.find_type(type.ident,
 										key)
@@ -339,8 +342,9 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 				}
 				ast.FnExpr {
 					ident := callee.ident
-					obj_opt, scope := facts.find_object(ident, key)
-					if obj_opt != none {
+					type_opt, scope := facts.find_type(ident, key)
+					if type_opt != none {
+						assert type_opt is types.FnType
 						isk := '${scope.name}.${ident}'
 						mut call_usage := facts.stats.used_calls[call_expr.scope_id][isk] or {
 							CallUsage{}
@@ -384,6 +388,7 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 	mut fn_calls := []ast.CallExpr{}
 	mut fn_call_heat := map[string]int{}
 
+	facts.stats.used_calls.clear()
 	code_ast.visit_node(mut code_ast, fn_usage_collect, facts)
 
 	used_calls := facts.stats.used_calls.clone()

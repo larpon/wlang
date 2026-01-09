@@ -44,9 +44,9 @@ pub fn (mut c Cat) complete_types_expr(mut expr ast.Expr, config FinalizeConfig)
 				if callee.left is ast.IdentExpr {
 					key := c.facts.key // ScopeKey.from_id(expr.scope_id)
 					ident_left := (callee.left as ast.IdentExpr).value
-					obj_opt, _ := c.facts.find_object(ident_left, key) // TODO: make a find_var() ...
-					if obj_opt != none {
-						type := obj_opt.type()
+					var_opt, _ := c.facts.find_var(ident_left, key)
+					if var_opt != none {
+						type := var_opt.type
 						if type is types.Struct {
 							expr.args << callee.left
 						}
@@ -127,16 +127,14 @@ pub fn (mut c Cat) complete_types_decl_stmt(mut decl_stmt ast.DeclStmt, config F
 	var_value := decl_stmt.value
 	// var_scope_id := decl_stmt.scope_id
 
-	mut obj_opt, _ := facts.find_object(var_ident, facts.key)
-	if obj_opt != none {
-		if obj_opt is types.Type {
-			if obj_opt is types.FnType {
-				// NOTE: function types are handled in p.fn_expr ...
-				c.complete_types_expr(mut decl_stmt.value, config)!
-				return
-			}
+	mut type_opt, _ := facts.find_type(var_ident, facts.key)
+	if type_opt != none {
+		if type_opt is types.FnType {
+			// NOTE: function types are handled in p.fn_expr ...
+			c.complete_types_expr(mut decl_stmt.value, config)!
+			return
 		}
-		return error('(${@FILE_LINE}) variable "${var_ident}" already declared as type "${obj_opt.type()}"')
+		return error('(${@FILE_LINE}) variable "${var_ident}" already declared as type "${type_opt.type_name()}"')
 	}
 	// x := <type ident>{[key: <expr>]}
 	if var_value is ast.StructInitExpr {

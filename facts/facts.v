@@ -112,6 +112,17 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey) (?types.Object, &Scope
 	return obj, scope
 }
 
+pub fn (f &Facts) find_var(ident string, key ScopeKey) (?types.Var, &Scope) {
+	obj_opt, scope := f.find_object(ident, key)
+
+	if obj_opt != none {
+		if obj_opt is types.Var {
+			return obj_opt, scope
+		}
+	}
+	return none, unsafe { nil }
+}
+
 pub fn (f &Facts) find_type(ident string, key ScopeKey) (?types.Type, &Scope) {
 	obj_opt, scope := f.find_object(ident, key)
 
