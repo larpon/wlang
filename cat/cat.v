@@ -199,7 +199,6 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 							}
 							call_usage.is_recursive = call_expr.scope_id == isk
 							// call_usage.references++
-							// call_usage.references++
 							call_usage.ct_calls++
 							call_usage.rt_calls--
 							facts.stats.used_calls[call_expr.scope_id][isk] = call_usage
@@ -321,10 +320,10 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 							if var_opt != none {
 								type := var_opt.type
 								if type is types.Struct {
-									st_type_obj_opt, st_type_obj_scope := facts.find_type(type.ident,
+									type_opt, type_scope := facts.find_type(type.ident,
 										key)
-									if st_type_obj_opt != none {
-										sssk := '${st_type_obj_scope.name}.${type.ident}.${callee.ident}'
+									if type_opt != none {
+										sssk := '${type_scope.name}.${type.ident}.${callee.ident}'
 										mut call_usage := facts.stats.used_calls[call_expr.scope_id][sssk] or {
 											CallUsage{}
 										}
