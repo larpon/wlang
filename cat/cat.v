@@ -3,7 +3,7 @@ module cat
 
 import w
 import w.ast
-import w.facts as _ { Facts, ScopeKey }
+import w.facts as _ { CallUsage, Facts, ScopeKey }
 import w.types
 
 $if time_cat ? || time_all ? {
@@ -91,6 +91,8 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) {
 		}
 	}
 
+	// NOTE: order is important here. Doing imports first lets us have complete types for each module.
+	// This is *extremely* valuable in terms of lowered complexity when completing the rest of a program/module
 	c.imports(mut code_ast) or { panic(err) }
 
 	c.complete_types(mut code_ast, config) or { panic(err) }
@@ -98,6 +100,8 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) {
 	c.rewrite(mut code_ast, config)
 
 	c.comptime(mut code_ast) or { panic(err) }
+
+	c.post_comptime(mut code_ast, config)
 
 	assert c.sanity_checks(code_ast) == true
 }
@@ -133,25 +137,143 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	enrich_struct_init_exprs(mut code_ast, mut c.facts, config)
 }
 
-struct CallUsage {
-pub mut:
-	is_recursive bool
-	references   int
-	calls        int
-}
+pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
+	// TODO: does not do what it should yet... The idea is to remove unused functions that where only used at compile time
+	mut facts := c.facts
 
-struct CtxCallUsage {
-pub mut:
-	facts      &Facts = unsafe { nil }
-	used_calls map[string]map[string]CallUsage
+	facts.stats.used_calls.clear()
+	code_ast.visit_node(mut code_ast, fn_usage_collect, facts)
+
+	used_calls := facts.stats.used_calls.clone()
+	mut call_s := map[string]CallUsage{}
+	for _, used_scopes in used_calls {
+		for k, used_call in used_scopes {
+			call_s[k].references += used_call.references
+			call_s[k].rt_calls += used_call.rt_calls
+			call_s[k].ct_calls += used_call.ct_calls
+		}
+	}
+
+	$if trace_facts ? {
+		eprintln('> facts === POST COMPILE TIME ===')
+
+		if used_calls.len > 0 {
+			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") used functions:')
+		}
+		for ident, call_usage in call_s {
+			assert call_usage.ct_calls == 0
+			eprintln('>  * ${ident} references: ${call_usage.references} calls: ${call_usage.rt_calls} (runtime) ${call_usage.ct_calls} (comptime)')
+		}
+	}
+
+	// for fn_decl in fn_decls {
+	// 	include_function := fn_decl.usage.rt_calls > 0 || fn_decl.usage.references > 0
+	// 		|| fn_decl.ident == w.c_main_fn_scope_id
+	// 	if !include_function {
+	// 		facts.mark(ast.Expr(fn_decl.fn_expr), .unused)
+	// 	} else {
+	// 		new_program_body << fn_decl.decl_stmt
+	// 		facts.mark(ast.Expr(fn_decl.fn_expr), .used)
+	// 	}
+	// }
 }
 
 // TODO: find a much nicer solution for this.
 fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) ast.FnVisitControl {
-	mut ctx := unsafe { &CtxCallUsage(user_ptr) }
-	// mut facts := unsafe { &Facts(user_ptr) }
-	mut facts := ctx.facts
+	mut facts := unsafe { &Facts(user_ptr) }
 	if mut node is ast.Expr {
+		if mut node is ast.CompTimeExpr {
+			if node.ident == .run {
+				call_expr := (node.expr as ast.CallExpr)
+				callee := call_expr.callee
+				key := ScopeKey.from_id(call_expr.scope_id)
+				match callee {
+					ast.IdentExpr {
+						ident := callee.value
+						obj_opt, scope := facts.find_object(ident, key)
+						if obj_opt != none {
+							isk := '${scope.name}.${ident}'
+							mut call_usage := facts.stats.used_calls[call_expr.scope_id][isk] or {
+								CallUsage{}
+							}
+							call_usage.is_recursive = call_expr.scope_id == isk
+							// call_usage.references++
+							// call_usage.references++
+							call_usage.ct_calls++
+							call_usage.rt_calls--
+							facts.stats.used_calls[call_expr.scope_id][isk] = call_usage
+						}
+					}
+					// ast.MemberExpr {
+					// 	// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
+					// 	if callee.left is ast.IdentExpr {
+					// 		ident_left := (callee.left as ast.IdentExpr).value
+					//
+					// 		if module_ := facts.modules[ident_left] {
+					// 			module_id := module_.scope_id
+					// 			module_scope_key := ScopeKey.from_id(module_id)
+					// 			obj_opt, _ := facts.find_object(callee.ident, module_scope_key)
+					// 			if obj_opt != none {
+					// 				isk := '${module_id}.${callee.ident}'
+					// 				mut call_usage := facts.stats.used_calls[call_expr.scope_id][isk] or {
+					// 					panic('WHOOPS') // CallUsage{}
+					// 				}
+					// 				call_usage.is_recursive = false // call_expr.scope_id == isk
+					// 				// call_usage.references++
+					// 				call_usage.ct_calls++
+					// 				call_usage.rt_calls--
+					// 				facts.stats.used_calls[call_expr.scope_id][isk] = call_usage
+					// 			}
+					// 		} else {
+					// 			obj_opt, _ := facts.find_object(ident_left, key)
+					// 			if obj_opt != none {
+					// 				type := obj_opt.type()
+					// 				if type is types.Struct {
+					// 					st_type_obj_opt, st_type_obj_scope := facts.find_type(type.ident,
+					// 						key)
+					// 					if st_type_obj_opt != none {
+					// 						sssk := '${st_type_obj_scope.name}.${type.ident}.${callee.ident}'
+					// 						mut call_usage := facts.stats.used_calls[call_expr.scope_id][sssk] or {
+					// 							panic('WHOOPS') // CallUsage{}
+					// 						}
+					// 						call_usage.is_recursive = call_expr.scope_id == sssk
+					// 						// call_usage.references++
+					// 						call_usage.ct_calls++
+					// 						call_usage.rt_calls--
+					// 						facts.stats.used_calls[call_expr.scope_id][sssk] = call_usage
+					// 					}
+					// 				}
+					// 			}
+					// 		}
+					// 	} else {
+					// 		panic('(${@FILE_LINE}) unexpected type "${callee.left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
+					// 	}
+					// }
+					// ast.FnExpr {
+					// 	ident := callee.ident
+					// 	obj_opt, scope := facts.find_object(ident, key)
+					// 	if obj_opt != none {
+					// 		isk := '${scope.name}.${ident}'
+					// 		mut call_usage := facts.stats.used_calls[call_expr.scope_id][isk] or {
+					// 			panic('WHOOPS') // CallUsage{}
+					// 		}
+					// 		call_usage.is_recursive = call_expr.scope_id == isk
+					// 		// call_usage.references++
+					// 		call_usage.ct_calls++
+					// 		call_usage.rt_calls--
+					// 		facts.stats.used_calls[call_expr.scope_id][isk] = call_usage
+					// 	}
+					// }
+					// ast.CallExpr {
+					// 	mut n := ast.Expr(callee)
+					// 	fn_usage_collect(mut code_ast, mut n, user_ptr)
+					// }
+					else {
+						panic('(${@FILE_LINE}) unsupported CallExpr callee: ${callee.type_name()}')
+					}
+				}
+			}
+		}
 		if mut node is ast.CallExpr {
 			// dump(node)
 			call_expr := node
@@ -163,11 +285,13 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 					obj_opt, scope := facts.find_object(ident, key)
 					if obj_opt != none {
 						isk := '${scope.name}.${ident}'
-						mut call_usage := ctx.used_calls[call_expr.scope_id][isk] or { CallUsage{} }
+						mut call_usage := facts.stats.used_calls[call_expr.scope_id][isk] or {
+							CallUsage{}
+						}
 						call_usage.is_recursive = call_expr.scope_id == isk
 						// call_usage.references++
-						call_usage.calls++
-						ctx.used_calls[call_expr.scope_id][isk] = call_usage
+						call_usage.rt_calls++
+						facts.stats.used_calls[call_expr.scope_id][isk] = call_usage
 					}
 				}
 				ast.MemberExpr {
@@ -181,13 +305,13 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 							obj_opt, _ := facts.find_object(callee.ident, module_scope_key)
 							if obj_opt != none {
 								isk := '${module_id}.${callee.ident}'
-								mut call_usage := ctx.used_calls[call_expr.scope_id][isk] or {
+								mut call_usage := facts.stats.used_calls[call_expr.scope_id][isk] or {
 									CallUsage{}
 								}
 								call_usage.is_recursive = false // call_expr.scope_id == isk
 								// call_usage.references++
-								call_usage.calls++
-								ctx.used_calls[call_expr.scope_id][isk] = call_usage
+								call_usage.rt_calls++
+								facts.stats.used_calls[call_expr.scope_id][isk] = call_usage
 							}
 						} else {
 							obj_opt, _ := facts.find_object(ident_left, key)
@@ -198,13 +322,13 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 										key)
 									if st_type_obj_opt != none {
 										sssk := '${st_type_obj_scope.name}.${type.ident}.${callee.ident}'
-										mut call_usage := ctx.used_calls[call_expr.scope_id][sssk] or {
+										mut call_usage := facts.stats.used_calls[call_expr.scope_id][sssk] or {
 											CallUsage{}
 										}
 										call_usage.is_recursive = call_expr.scope_id == sssk
 										// call_usage.references++
-										call_usage.calls++
-										ctx.used_calls[call_expr.scope_id][sssk] = call_usage
+										call_usage.rt_calls++
+										facts.stats.used_calls[call_expr.scope_id][sssk] = call_usage
 									}
 								}
 							}
@@ -218,11 +342,13 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 					obj_opt, scope := facts.find_object(ident, key)
 					if obj_opt != none {
 						isk := '${scope.name}.${ident}'
-						mut call_usage := ctx.used_calls[call_expr.scope_id][isk] or { CallUsage{} }
+						mut call_usage := facts.stats.used_calls[call_expr.scope_id][isk] or {
+							CallUsage{}
+						}
 						call_usage.is_recursive = call_expr.scope_id == isk
 						call_usage.references++
-						call_usage.calls++
-						ctx.used_calls[call_expr.scope_id][isk] = call_usage
+						call_usage.rt_calls++
+						facts.stats.used_calls[call_expr.scope_id][isk] = call_usage
 					}
 				}
 				ast.CallExpr {
@@ -240,12 +366,12 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 			if type_opt != none {
 				if type_opt is types.FnType {
 					ident_scope_id := '${scope.name}.${ident}'
-					mut call_usage := ctx.used_calls[node.scope_id][ident_scope_id] or {
+					mut call_usage := facts.stats.used_calls[node.scope_id][ident_scope_id] or {
 						CallUsage{}
 					}
 					// call_usage.is_recursive = false
 					call_usage.references++
-					ctx.used_calls[node.scope_id][ident_scope_id] = call_usage
+					facts.stats.used_calls[node.scope_id][ident_scope_id] = call_usage
 				}
 			}
 		}
@@ -258,12 +384,9 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 	mut fn_calls := []ast.CallExpr{}
 	mut fn_call_heat := map[string]int{}
 
-	ctx := &CtxCallUsage{
-		facts: facts
-	}
-	code_ast.visit_node(mut code_ast, fn_usage_collect, ctx)
+	code_ast.visit_node(mut code_ast, fn_usage_collect, facts)
 
-	used_calls := ctx.used_calls.clone()
+	used_calls := facts.stats.used_calls.clone()
 	mut call_s := map[string]CallUsage{}
 	for _, used_scopes in used_calls {
 		for k, used_call in used_scopes {
@@ -273,7 +396,8 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 			}
 			assert k.count('main.main') == 0
 			call_s[k].references += used_call.references
-			call_s[k].calls += used_call.calls
+			call_s[k].rt_calls += used_call.rt_calls
+			call_s[k].ct_calls += used_call.ct_calls
 		}
 	}
 
@@ -318,7 +442,7 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 		if heat := fn_call_heat[fn_decl.ident] {
 			fn_decl.heat = heat
 		}
-		fn_decl.weight = fn_decl.heat - (fn_decl.usage.calls + fn_decl.usage.references)
+		fn_decl.weight = fn_decl.heat - (fn_decl.usage.rt_calls + fn_decl.usage.references)
 		if fn_decl.ident == w.c_main_fn_scope_id {
 			fn_decl.weight = -2 * fn_decls.len
 		}
@@ -329,6 +453,7 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 	}
 
 	$if trace_facts ? {
+		eprintln('> facts === PRE COMPILE TIME ===')
 		if code_ast.type == .program {
 			for mod_id, _ in facts.fn_cache {
 				eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") compiled bytecode "${mod_id}"')
@@ -339,7 +464,7 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") used functions:')
 		}
 		for ident, call_usage in call_s {
-			eprintln('>  * ${ident} references: ${call_usage.references} calls: ${call_usage.calls}')
+			eprintln('>  * ${ident} references: ${call_usage.references} calls: ${call_usage.rt_calls} (runtime) ${call_usage.ct_calls} (comptime)')
 		}
 		if fn_decls.len > 0 {
 			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") functions heat:')
@@ -347,12 +472,12 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") functions heat (no fn declarations)')
 		}
 		for fn_decl in fn_decls {
-			eprintln('>  * ${fn_decl.ident} weight: ${fn_decl.weight} heat: ${fn_decl.heat} references: ${fn_decl.usage.references} calls: ${fn_decl.usage.calls}')
+			eprintln('>  * ${fn_decl.ident} weight: ${fn_decl.weight} heat: ${fn_decl.heat} references: ${fn_decl.usage.references} calls: ${fn_decl.usage.rt_calls} (runtime) ${fn_decl.usage.ct_calls} (comptime)')
 		}
 	}
 
 	for fn_decl in fn_decls {
-		include_function := fn_decl.usage.calls > 0 || fn_decl.usage.references > 0
+		include_function := fn_decl.usage.rt_calls > 0 || fn_decl.usage.references > 0
 			|| fn_decl.ident == w.c_main_fn_scope_id
 		if !include_function {
 			facts.mark(ast.Expr(fn_decl.fn_expr), .unused)

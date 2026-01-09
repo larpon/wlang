@@ -30,6 +30,15 @@ pub mut:
 pub struct Stats {
 pub mut:
 	comptime_expr u16
+	used_calls    map[string]map[string]CallUsage // TODO: rename to call_graph
+}
+
+pub struct CallUsage {
+pub mut:
+	is_recursive bool
+	references   int
+	rt_calls     int
+	ct_calls     int
 }
 
 pub struct ScopeKey {

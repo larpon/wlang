@@ -301,12 +301,13 @@ pub fn (mut c Cat) comptime_decl_stmt(mut decl_stmt ast.DeclStmt, config Compile
 		expr := var_value
 		match expr.ident {
 			.run {
-				// dump(expr
+				// dump(expr)
 				call_expr := expr.expr as ast.CallExpr
 				callee := call_expr.callee as ast.IdentExpr
 				fn_name := callee.value
 				// dump(c.facts.key)
 				dots := call_expr.scope_id.count('.')
+				// TODO: use type system instead of this
 				mod_name := if dots > 1 {
 					split := call_expr.scope_id.split('.')
 					'${split[0]}.${split[1]}'
