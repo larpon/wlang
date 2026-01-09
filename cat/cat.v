@@ -395,7 +395,7 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 	mut call_s := map[string]CallUsage{}
 	for _, used_scopes in used_calls {
 		for k, used_call in used_scopes {
-			// TODO: this is an important sanity check to have but it is expensive...
+			// TODO: these are important sanity checks to have, but expensive...
 			for mod_name in facts.modules.keys() {
 				assert k.count('${mod_name}.${mod_name}') == 0
 			}
