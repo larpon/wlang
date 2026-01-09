@@ -146,7 +146,7 @@ pub mut:
 	used_calls map[string]map[string]CallUsage
 }
 
-// TODO: find a much nicer solution for this. Maybe collect in parser (after types are parsed)?
+// TODO: find a much nicer solution for this.
 fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) ast.FnVisitControl {
 	mut ctx := unsafe { &CtxCallUsage(user_ptr) }
 	// mut facts := unsafe { &Facts(user_ptr) }
@@ -269,7 +269,7 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 	mut call_s := map[string]CallUsage{}
 	for _, used_scopes in used_calls {
 		for k, used_call in used_scopes {
-			// TODO: this is a very nice sanity check to have but it is expensive...
+			// TODO: this is an important sanity check to have but it is expensive...
 			for mod_name in facts.modules.keys() {
 				assert k.count('${mod_name}.${mod_name}') == 0
 			}
