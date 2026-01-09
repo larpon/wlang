@@ -175,7 +175,6 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 					if callee.left is ast.IdentExpr {
 						ident_left := (callee.left as ast.IdentExpr).value
 
-						// TODO: if `ident_left` is imported module:
 						if module_ := facts.modules[ident_left] {
 							module_id := module_.scope_id
 							module_scope_key := ScopeKey.from_id(module_id)
@@ -190,24 +189,23 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 								call_usage.calls++
 								ctx.used_calls[call_expr.scope_id][isk] = call_usage
 							}
-							// dump(module_)
-						}
-
-						obj_opt, _ := facts.find_object(ident_left, key)
-						if obj_opt != none {
-							type := obj_opt.type()
-							if type is types.Struct {
-								st_type_obj_opt, st_type_obj_scope := facts.find_type(type.ident,
-									key)
-								if st_type_obj_opt != none {
-									sssk := '${st_type_obj_scope.name}.${type.ident}.${callee.ident}'
-									mut call_usage := ctx.used_calls[call_expr.scope_id][sssk] or {
-										CallUsage{}
+						} else {
+							obj_opt, _ := facts.find_object(ident_left, key)
+							if obj_opt != none {
+								type := obj_opt.type()
+								if type is types.Struct {
+									st_type_obj_opt, st_type_obj_scope := facts.find_type(type.ident,
+										key)
+									if st_type_obj_opt != none {
+										sssk := '${st_type_obj_scope.name}.${type.ident}.${callee.ident}'
+										mut call_usage := ctx.used_calls[call_expr.scope_id][sssk] or {
+											CallUsage{}
+										}
+										call_usage.is_recursive = call_expr.scope_id == sssk
+										// call_usage.references++
+										call_usage.calls++
+										ctx.used_calls[call_expr.scope_id][sssk] = call_usage
 									}
-									call_usage.is_recursive = call_expr.scope_id == sssk
-									// call_usage.references++
-									call_usage.calls++
-									ctx.used_calls[call_expr.scope_id][sssk] = call_usage
 								}
 							}
 						}
