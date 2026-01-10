@@ -316,6 +316,11 @@ pub fn (mut c Cat) comptime_decl_stmt(mut decl_stmt ast.DeclStmt, config Compile
 					fqid = '${scope.name}.${fn_ident}'
 				}
 				if fun := locate_fn_bytecode(c.facts, mod_name, fn_ident) {
+					defer {
+						c.facts.update_usage(calling_scope_id, fqid,
+							ct_calls: -1
+						)
+					}
 					closure := bc.Closure{
 						fun: fun
 					}

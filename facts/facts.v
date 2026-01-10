@@ -33,35 +33,32 @@ pub mut:
 	usages        map[string]map[string]Usage // TODO: rename to call_graph ??
 }
 
-pub fn (s &Stats) get_usage(calling_scope_id string, ident_scope_id string) Usage {
-	return s.usages[calling_scope_id][ident_scope_id] or { Usage{} }
+pub fn (f &Facts) get_usage(calling_scope_id string, ident_scope_id string) Usage {
+	return f.stats.usages[calling_scope_id][ident_scope_id] or { Usage{} }
 }
 
-pub fn (mut s Stats) set_usage(calling_scope_id string, ident_scope_id string, call_usage Usage) {
-	s.usages[calling_scope_id][ident_scope_id] = call_usage
+pub fn (mut f Facts) set_usage(calling_scope_id string, ident_scope_id string, call_usage Usage) {
+	f.stats.usages[calling_scope_id][ident_scope_id] = call_usage
 }
 
-pub fn (mut s Stats) set_call_recursive(calling_scope_id string, ident_scope_id string, is_recursive bool) {
-	mut cu := s.get_usage(calling_scope_id, ident_scope_id)
-	cu.is_recursive = is_recursive
-	s.set_usage(calling_scope_id, ident_scope_id, cu)
-}
-
-pub fn (mut s Stats) update_usage(calling_scope_id string, ident_scope_id string, call_usage Usage) {
-	mut cu := s.usages[calling_scope_id][ident_scope_id] or { Usage{} }
+pub fn (mut f Facts) update_usage(calling_scope_id string, ident_scope_id string, call_usage Usage) {
+	mut cu := f.get_usage(calling_scope_id, ident_scope_id)
 	cu.references += call_usage.references
 	cu.ct_calls += call_usage.ct_calls
 	cu.rt_calls += call_usage.rt_calls
-	s.usages[calling_scope_id][ident_scope_id] = cu
+	f.set_usage(calling_scope_id, ident_scope_id, cu)
 }
 
 pub fn (s &Stats) calls() map[string]Usage {
 	mut call_s := map[string]Usage{}
-	for _, used_scopes in s.usages {
-		for k, used_call in used_scopes {
-			call_s[k].references += used_call.references
-			call_s[k].rt_calls += used_call.rt_calls
-			call_s[k].ct_calls += used_call.ct_calls
+	for csid, used_scopes in s.usages {
+		for isid, used_ident in used_scopes {
+			if call_s[isid].is_recursive == false && csid == isid {
+				call_s[isid].is_recursive = true
+			}
+			call_s[isid].references += used_ident.references
+			call_s[isid].rt_calls += used_ident.rt_calls
+			call_s[isid].ct_calls += used_ident.ct_calls
 		}
 	}
 	return call_s

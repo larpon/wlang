@@ -141,21 +141,44 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 	// TODO: does not do what it should yet... The idea is to remove unused functions that where only used at compile time
 	mut facts := c.facts
 
-	facts.stats.usages.clear()
-	code_ast.visit_node(mut code_ast, fn_usage_collect, facts)
-
-	usages := unsafe { &facts.stats.usages } // .clone()
+	usages := facts.stats.usages.clone()
 	call_s := facts.stats.calls()
 
 	$if trace_facts ? {
-		eprintln('> facts === POST COMPILE TIME (${code_ast.type} "${code_ast.scope_id}") ===')
+		eprintln('> facts === POST COMPILE TIME *BEFORE* (${code_ast.type} "${code_ast.scope_id}") ===')
 
 		if usages.len > 0 {
 			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") used functions:')
 		}
 		for ident, call_usage in call_s {
 			assert call_usage.ct_calls == 0
-			eprintln('>  * ${ident} references: ${call_usage.references} calls: ${call_usage.rt_calls} (runtime) ${call_usage.ct_calls} (comptime)')
+			if call_usage.references == 1 && call_usage.rt_calls == 0 && call_usage.ct_calls == 0 {
+				eprintln('>  * ${ident} references: ${call_usage.references} calls: ${
+					call_usage.ct_calls + call_usage.rt_calls} (${call_usage.ct_calls} comptime / ${call_usage.rt_calls} runtime) **TODO: UNUSED, COULD BE REMOVED FROM AST**')
+			} else {
+				eprintln('>  * ${ident} references: ${call_usage.references} calls: ${
+					call_usage.ct_calls + call_usage.rt_calls} (${call_usage.ct_calls} comptime / ${call_usage.rt_calls} runtime)')
+			}
+		}
+
+		// TODO: assert that the stats *before* a clean run is the same as *after* this will ensure data integrity.
+		facts.stats.usages.clear()
+		code_ast.visit_node(mut code_ast, fn_usage_collect, facts)
+
+		usages_after := facts.stats.usages.clone()
+		call_s_after := facts.stats.calls()
+
+		// assert usages_after == usages
+		// assert call_s_after == call_s
+
+		eprintln('> facts === POST COMPILE TIME *AFTER* (${code_ast.type} "${code_ast.scope_id}") ===')
+		if usages_after.len > 0 {
+			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") used functions:')
+		}
+		for ident, call_usage in call_s_after {
+			assert call_usage.ct_calls == 0
+			eprintln('>  * ${ident} references: ${call_usage.references} calls: ${
+				call_usage.ct_calls + call_usage.rt_calls} (${call_usage.ct_calls} comptime / ${call_usage.rt_calls} runtime)')
 		}
 	}
 
@@ -188,8 +211,7 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 							assert type_opt is types.FnType
 							isk := '${scope.name}.${ident}'
 
-							facts.stats.set_call_recursive(call_expr.scope_id, isk, call_expr.scope_id == isk)
-							facts.stats.update_usage(call_expr.scope_id, isk,
+							facts.update_usage(call_expr.scope_id, isk,
 								ct_calls: 1
 								rt_calls: -1
 							)
@@ -212,8 +234,7 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 					if type_opt != none {
 						assert type_opt is types.FnType
 						isk := '${scope.name}.${ident}'
-						facts.stats.set_call_recursive(call_expr.scope_id, isk, call_expr.scope_id == isk)
-						facts.stats.update_usage(call_expr.scope_id, isk,
+						facts.update_usage(call_expr.scope_id, isk,
 							rt_calls: 1
 						)
 					}
@@ -230,7 +251,7 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 							if type_opt != none {
 								assert type_opt is types.FnType
 								isk := '${module_id}.${callee.ident}'
-								facts.stats.update_usage(call_expr.scope_id, isk,
+								facts.update_usage(call_expr.scope_id, isk,
 									rt_calls: 1
 								)
 							}
@@ -244,9 +265,7 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 									if type_opt != none {
 										sssk := '${type_scope.name}.${type.ident}.${callee.ident}'
 
-										facts.stats.set_call_recursive(call_expr.scope_id,
-											sssk, call_expr.scope_id == sssk)
-										facts.stats.update_usage(call_expr.scope_id, sssk,
+										facts.update_usage(call_expr.scope_id, sssk,
 											rt_calls: 1
 										)
 									}
@@ -266,10 +285,9 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 						assert type_opt is types.FnType
 						isk := '${scope.name}.${ident}'
 
-						facts.stats.set_call_recursive(call_expr.scope_id, isk, call_expr.scope_id == isk)
-						facts.stats.update_usage(call_expr.scope_id, isk,
+						facts.update_usage(call_expr.scope_id, isk,
 							references: 1
-							rt_calls:   1
+							// rt_calls:   1
 						)
 					}
 				}
@@ -288,7 +306,7 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 			if type_opt != none {
 				if type_opt is types.FnType {
 					ident_scope_id := '${scope.name}.${ident}'
-					facts.stats.update_usage(node.scope_id, ident_scope_id, references: 1)
+					facts.update_usage(node.scope_id, ident_scope_id, references: 1)
 				}
 			}
 		}
@@ -376,7 +394,8 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") used functions:')
 		}
 		for ident, call_usage in call_s {
-			eprintln('>  * ${ident} references: ${call_usage.references} calls: ${call_usage.rt_calls} (runtime) ${call_usage.ct_calls} (comptime)')
+			eprintln('>  * ${ident} references: ${call_usage.references} calls: ${
+				call_usage.ct_calls + call_usage.rt_calls} (${call_usage.ct_calls} comptime / ${call_usage.rt_calls} runtime)')
 		}
 		if fn_decls.len > 0 {
 			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") functions heat:')
@@ -384,7 +403,8 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") functions heat (no fn declarations)')
 		}
 		for fn_decl in fn_decls {
-			eprintln('>  * ${fn_decl.ident} weight: ${fn_decl.weight} heat: ${fn_decl.heat} references: ${fn_decl.usage.references} calls: ${fn_decl.usage.rt_calls} (runtime) ${fn_decl.usage.ct_calls} (comptime)')
+			eprintln('>  * ${fn_decl.ident} weight: ${fn_decl.weight} heat: ${fn_decl.heat} references: ${fn_decl.usage.references} calls: ${
+				fn_decl.usage.ct_calls + fn_decl.usage.rt_calls} (${fn_decl.usage.ct_calls} comptime / ${fn_decl.usage.rt_calls} runtime)')
 		}
 	}
 
@@ -421,6 +441,7 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 				scope_id: w.c_main_fn_scope
 			}
 		})
+		facts.update_usage(w.c_main_fn_scope, w.c_main_fn_scope_id, references: 1, rt_calls: 1)
 	}
 }
 
