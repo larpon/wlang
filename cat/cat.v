@@ -200,8 +200,7 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 					}
 				}
 			}
-		}
-		if mut node is ast.CallExpr {
+		} else if mut node is ast.CallExpr {
 			// dump(node)
 			call_expr := node
 			callee := call_expr.callee
