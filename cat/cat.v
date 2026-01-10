@@ -160,7 +160,8 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 					call_usage.ct_calls + call_usage.rt_calls} (${call_usage.ct_calls} comptime / ${call_usage.rt_calls} runtime)')
 			}
 		}
-
+	}
+	$if trace_facts ? {
 		// TODO: assert that the stats *before* a clean run is the same as *after* this will ensure data integrity.
 		facts.stats.usages.clear()
 		code_ast.visit_node(mut code_ast, fn_usage_collect, facts)
