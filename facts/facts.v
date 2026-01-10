@@ -33,20 +33,20 @@ pub mut:
 	usages        map[string]map[string]Usage // TODO: rename to call_graph ??
 }
 
-pub fn (f &Facts) get_usage(calling_scope_id string, ident_scope_id string) Usage {
-	return f.stats.usages[calling_scope_id][ident_scope_id] or { Usage{} }
+pub fn (f &Facts) get_usage(containing_scope_id string, ident_scope_id string) Usage {
+	return f.stats.usages[containing_scope_id][ident_scope_id] or { Usage{} }
 }
 
-pub fn (mut f Facts) set_usage(calling_scope_id string, ident_scope_id string, call_usage Usage) {
-	f.stats.usages[calling_scope_id][ident_scope_id] = call_usage
+pub fn (mut f Facts) set_usage(containing_scope_id string, ident_scope_id string, call_usage Usage) {
+	f.stats.usages[containing_scope_id][ident_scope_id] = call_usage
 }
 
-pub fn (mut f Facts) update_usage(calling_scope_id string, ident_scope_id string, call_usage Usage) {
-	mut cu := f.get_usage(calling_scope_id, ident_scope_id)
+pub fn (mut f Facts) update_usage(containing_scope_id string, ident_scope_id string, call_usage Usage) {
+	mut cu := f.get_usage(containing_scope_id, ident_scope_id)
 	cu.references += call_usage.references
 	cu.ct_calls += call_usage.ct_calls
 	cu.rt_calls += call_usage.rt_calls
-	f.set_usage(calling_scope_id, ident_scope_id, cu)
+	f.set_usage(containing_scope_id, ident_scope_id, cu)
 }
 
 pub fn (s &Stats) calls() map[string]Usage {
