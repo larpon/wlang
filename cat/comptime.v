@@ -6,8 +6,8 @@ import w.vm
 import w.ast
 import w.lexer
 import w.parser
-import w.facts as _ { Facts }
-// import w.types
+import w.facts as _ { Facts, ScopeKey }
+import w.types
 import w.bytecode as bc
 
 $if time_cat ? || time_all ? {
@@ -304,18 +304,18 @@ pub fn (mut c Cat) comptime_decl_stmt(mut decl_stmt ast.DeclStmt, config Compile
 				// dump(expr)
 				call_expr := expr.expr as ast.CallExpr
 				callee := call_expr.callee as ast.IdentExpr
-				fn_name := callee.value
-				// dump(c.facts.key)
-				dots := call_expr.scope_id.count('.')
-				// TODO: use type system instead of this
-				mod_name := if dots > 1 {
-					split := call_expr.scope_id.split('.')
-					'${split[0]}.${split[1]}'
-				} else {
-					call_expr.scope_id
+				fn_ident := callee.value
+				calling_scope_id := call_expr.scope_id
+
+				mut mod_name := calling_scope_id
+				mut fqid := '${mod_name}.${fn_ident}'
+				type_opt, scope := c.facts.find_type(fn_ident, ScopeKey.from_id(calling_scope_id))
+				if type_opt != none {
+					assert type_opt is types.FnType
+					mod_name = scope.name
+					fqid = '${scope.name}.${fn_ident}'
 				}
-				if fun := locate_fn_bytecode(c.facts, mod_name, fn_name) {
-					// dump(fun)
+				if fun := locate_fn_bytecode(c.facts, mod_name, fn_ident) {
 					closure := bc.Closure{
 						fun: fun
 					}
@@ -367,7 +367,7 @@ pub fn (mut c Cat) comptime_decl_stmt(mut decl_stmt ast.DeclStmt, config Compile
 						value: value.literal()
 					})
 				} else {
-					return error('(${@FILE_LINE}) could not locate ${mod_name}.${fn_name} in program')
+					return error('(${@FILE_LINE}) could not locate ${fqid} in program')
 				}
 			}
 			else {
