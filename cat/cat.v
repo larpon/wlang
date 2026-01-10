@@ -217,8 +217,9 @@ fn usage_collect_cb(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 								// NOTE: this is hack because of how the AST is traversed.
 								// Currently we can only do comptime on ASTs that can actually run. So programs
 								// that have a main function have to have their definition orders resolved/sorted
-								// since W allows e.g. method definitions before definition of the receiver (but only in programs with a main)
-								// Usage collection is currently used for this ordering.
+								// since W allows e.g. method definitions before definition of the receiver
+								// (but only in programs with a main). Usage collection is currently used for this ordering,
+								// so for some reason the function is also counted as a runtime call when the tree is traversed.
 								rt_calls: -1
 							)
 						}
