@@ -161,17 +161,18 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 			}
 		}
 	}
+
+	// TODO: assert that the stats *before* a clean run is the same as *after* this will ensure data integrity.
+	facts.stats.usages.clear()
+	code_ast.visit_node(mut code_ast, fn_usage_collect, facts)
+
+	usages_after := facts.stats.usages.clone()
+	call_s_after := facts.stats.calls()
+
+	// assert usages_after == usages
+	// assert call_s_after == call_s
+
 	$if trace_facts ? {
-		// TODO: assert that the stats *before* a clean run is the same as *after* this will ensure data integrity.
-		facts.stats.usages.clear()
-		code_ast.visit_node(mut code_ast, fn_usage_collect, facts)
-
-		usages_after := facts.stats.usages.clone()
-		call_s_after := facts.stats.calls()
-
-		// assert usages_after == usages
-		// assert call_s_after == call_s
-
 		eprintln('> facts === POST COMPILE TIME *AFTER* (${code_ast.type} "${code_ast.scope_id}") ===')
 		if usages_after.len > 0 {
 			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") used functions:')
