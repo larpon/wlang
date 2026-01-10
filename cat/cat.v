@@ -142,7 +142,7 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 	mut facts := c.facts
 
 	usages := facts.stats.usages.clone()
-	call_s := facts.stats.calls()
+	calls := facts.stats.calls()
 
 	$if trace_facts ? {
 		eprintln('> facts === POST COMPILE TIME *BEFORE* (${code_ast.type} "${code_ast.scope_id}") ===')
@@ -150,14 +150,14 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 		if usages.len > 0 {
 			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") used functions:')
 		}
-		for ident, call_usage in call_s {
-			assert call_usage.ct_calls == 0
-			if call_usage.references == 1 && call_usage.rt_calls == 0 && call_usage.ct_calls == 0 {
-				eprintln('>  * ${ident} references: ${call_usage.references} calls: ${
-					call_usage.ct_calls + call_usage.rt_calls} (${call_usage.ct_calls} comptime / ${call_usage.rt_calls} runtime) **TODO: UNUSED, COULD BE REMOVED FROM AST**')
+		for ident, usage in calls {
+			assert usage.ct_calls == 0
+			if usage.references == 1 && usage.rt_calls == 0 && usage.ct_calls == 0 {
+				eprintln('>  * ${ident} references: ${usage.references} calls: ${usage.ct_calls +
+					usage.rt_calls} (${usage.ct_calls} comptime / ${usage.rt_calls} runtime) **TODO: UNUSED, COULD BE REMOVED FROM AST**')
 			} else {
-				eprintln('>  * ${ident} references: ${call_usage.references} calls: ${
-					call_usage.ct_calls + call_usage.rt_calls} (${call_usage.ct_calls} comptime / ${call_usage.rt_calls} runtime)')
+				eprintln('>  * ${ident} references: ${usage.references} calls: ${usage.ct_calls +
+					usage.rt_calls} (${usage.ct_calls} comptime / ${usage.rt_calls} runtime)')
 			}
 		}
 	}
@@ -167,20 +167,20 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 	code_ast.visit_node(mut code_ast, usage_collect_cb, facts)
 
 	usages_after := facts.stats.usages.clone()
-	call_s_after := facts.stats.calls()
+	calls_after := facts.stats.calls()
 
 	// assert usages_after == usages
-	// assert call_s_after == call_s
+	// assert calls_after == call_s
 
 	$if trace_facts ? {
 		eprintln('> facts === POST COMPILE TIME *AFTER* (${code_ast.type} "${code_ast.scope_id}") ===')
 		if usages_after.len > 0 {
 			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") used functions:')
 		}
-		for ident, call_usage in call_s_after {
-			assert call_usage.ct_calls == 0
-			eprintln('>  * ${ident} references: ${call_usage.references} calls: ${
-				call_usage.ct_calls + call_usage.rt_calls} (${call_usage.ct_calls} comptime / ${call_usage.rt_calls} runtime)')
+		for ident, usage in calls_after {
+			assert usage.ct_calls == 0
+			eprintln('>  * ${ident} references: ${usage.references} calls: ${usage.ct_calls +
+				usage.rt_calls} (${usage.ct_calls} comptime / ${usage.rt_calls} runtime)')
 		}
 	}
 
@@ -292,7 +292,6 @@ fn usage_collect_cb(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 						ident_scope_id := '${scope.name}.${ident}'
 						facts.update_usage(call_expr.scope_id, ident_scope_id,
 							references: 1
-							// rt_calls:   1
 						)
 					}
 				}
@@ -399,9 +398,9 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 		if usages.len > 0 {
 			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") used functions:')
 		}
-		for ident, call_usage in call_s {
-			eprintln('>  * ${ident} references: ${call_usage.references} calls: ${
-				call_usage.ct_calls + call_usage.rt_calls} (${call_usage.ct_calls} comptime / ${call_usage.rt_calls} runtime)')
+		for ident, usage in call_s {
+			eprintln('>  * ${ident} references: ${usage.references} calls: ${usage.ct_calls +
+				usage.rt_calls} (${usage.ct_calls} comptime / ${usage.rt_calls} runtime)')
 		}
 		if fn_decls.len > 0 {
 			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") functions heat:')
