@@ -339,6 +339,7 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 	}
 
 	// TODO: `facts.stats.usage` probably is a better fit and metric; find a better way to remove unused stuff from the AST...
+	// The type system can be used to locate functions also...
 	mut new_program_body := []ast.Stmt{cap: code_ast.body.len}
 	for stmt in code_ast.body {
 		if stmt is ast.DeclStmt {
