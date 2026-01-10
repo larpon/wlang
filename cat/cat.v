@@ -162,9 +162,9 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 		}
 	}
 
-	// TODO: assert that the stats *before* a clean run is the same as *after* this will ensure data integrity.
+	// TODO: assert that the stats *BEFORE* a clean run is the same as *AFTER* this will ensure data integrity.
 	facts.stats.usages.clear()
-	code_ast.visit_node(mut code_ast, fn_usage_collect, facts)
+	code_ast.visit_node(mut code_ast, usage_collect_cb, facts)
 
 	usages_after := facts.stats.usages.clone()
 	call_s_after := facts.stats.calls()
@@ -197,7 +197,7 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 }
 
 // TODO: find a much nicer solution for this.
-fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) ast.FnVisitControl {
+fn usage_collect_cb(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) ast.FnVisitControl {
 	mut facts := unsafe { &Facts(user_ptr) }
 	if mut node is ast.Expr {
 		if mut node is ast.CompTimeExpr {
@@ -211,9 +211,8 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 						type_opt, scope := facts.find_type(ident, key)
 						if type_opt != none {
 							assert type_opt is types.FnType
-							isk := '${scope.name}.${ident}'
-
-							facts.update_usage(call_expr.scope_id, isk,
+							ident_scope_id := '${scope.name}.${ident}'
+							facts.update_usage(call_expr.scope_id, ident_scope_id,
 								ct_calls: 1
 								rt_calls: -1
 							)
@@ -235,8 +234,8 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 					type_opt, scope := facts.find_type(ident, key)
 					if type_opt != none {
 						assert type_opt is types.FnType
-						isk := '${scope.name}.${ident}'
-						facts.update_usage(call_expr.scope_id, isk,
+						ident_scope_id := '${scope.name}.${ident}'
+						facts.update_usage(call_expr.scope_id, ident_scope_id,
 							rt_calls: 1
 						)
 					}
@@ -252,8 +251,8 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 							type_opt, _ := facts.find_type(callee.ident, module_scope_key)
 							if type_opt != none {
 								assert type_opt is types.FnType
-								isk := '${module_id}.${callee.ident}'
-								facts.update_usage(call_expr.scope_id, isk,
+								ident_scope_id := '${module_id}.${callee.ident}'
+								facts.update_usage(call_expr.scope_id, ident_scope_id,
 									rt_calls: 1
 								)
 							}
@@ -265,9 +264,8 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 									type_opt, type_scope := facts.find_type(type.ident,
 										key)
 									if type_opt != none {
-										sssk := '${type_scope.name}.${type.ident}.${callee.ident}'
-
-										facts.update_usage(call_expr.scope_id, sssk,
+										sident_scope_id := '${type_scope.name}.${type.ident}.${callee.ident}'
+										facts.update_usage(call_expr.scope_id, sident_scope_id,
 											rt_calls: 1
 										)
 									}
@@ -285,9 +283,8 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 					type_opt, scope := facts.find_type(ident, key)
 					if type_opt != none {
 						assert type_opt is types.FnType
-						isk := '${scope.name}.${ident}'
-
-						facts.update_usage(call_expr.scope_id, isk,
+						ident_scope_id := '${scope.name}.${ident}'
+						facts.update_usage(call_expr.scope_id, ident_scope_id,
 							references: 1
 							// rt_calls:   1
 						)
@@ -295,7 +292,7 @@ fn fn_usage_collect(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 				}
 				ast.CallExpr {
 					mut n := ast.Expr(callee)
-					fn_usage_collect(mut code_ast, mut n, user_ptr)
+					usage_collect_cb(mut code_ast, mut n, user_ptr)
 				}
 				else {
 					panic('(${@FILE_LINE}) unsupported CallExpr callee: ${callee.type_name()}')
@@ -322,7 +319,7 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 	mut fn_call_heat := map[string]int{}
 
 	facts.stats.usages.clear()
-	code_ast.visit_node(mut code_ast, fn_usage_collect, facts)
+	code_ast.visit_node(mut code_ast, usage_collect_cb, facts)
 
 	// usages := unsafe { &facts.stats.usages }// .clone()
 	usages := facts.stats.usages.clone()
