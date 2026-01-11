@@ -48,7 +48,13 @@ pub fn (mut s Scope) insert(ident string, obj types.Object) ! {
 				''
 			}
 		}
-		eprintln('> facts(scope:insert) ${obj.type_name().all_after_last('.')} in "${s.name}" "${ident}" as (${obj.type().w()})${extra} (${ptr_str(s)})')
+		t := obj.type()
+		w_type := match t {
+			types.TRef { '<*${t.debug()}>' }
+			else { t.w().str() }
+		}
+
+		eprintln('> facts(scope:insert) ${obj.type_name().all_after_last('.')} in "${s.name}" "${ident}" as (${w_type})${extra} (${ptr_str(s)})')
 	}
 	s.objects[ident] = obj
 }

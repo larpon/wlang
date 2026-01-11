@@ -142,7 +142,7 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 	mut facts := c.facts
 
 	usages := facts.stats.usages.clone()
-	calls := facts.stats.calls()
+	calls := facts.calls()
 
 	$if trace_facts ? {
 		eprintln('> facts === POST COMPILE TIME *BEFORE* (${code_ast.type} "${code_ast.scope_id}") ===')
@@ -167,10 +167,10 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 	code_ast.visit_node(mut code_ast, usage_collect_cb, facts)
 
 	usages_after := facts.stats.usages.clone()
-	calls_after := facts.stats.calls()
+	calls_after := facts.calls()
 
 	// assert usages_after == usages
-	// assert calls_after == call_s
+	// assert calls_after == calls
 
 	$if trace_facts ? {
 		eprintln('> facts === POST COMPILE TIME *AFTER* (${code_ast.type} "${code_ast.scope_id}") ===')
@@ -184,6 +184,7 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 		}
 	}
 
+	// dump(facts.scopes)
 	// for fn_decl in fn_decls {
 	// 	include_function := fn_decl.usage.rt_calls > 0 || fn_decl.usage.references > 0
 	// 		|| fn_decl.ident == w.c_main_fn_scope_id
@@ -264,6 +265,7 @@ fn usage_collect_cb(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 							}
 						} else {
 							var_opt, _ := facts.find_var(ident_left, key)
+							// dump(var_opt)
 							if var_opt != none {
 								type := var_opt.type
 								if type is types.Struct {
@@ -305,8 +307,7 @@ fn usage_collect_cb(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 			}
 		} else if mut node is ast.IdentExpr {
 			ident := node.value
-			key := ScopeKey.from_id(node.scope_id())
-			type_opt, scope := facts.find_type(ident, key)
+			type_opt, scope := facts.find_type(ident, ScopeKey.from_id(node.scope_id()))
 			if type_opt != none {
 				if type_opt is types.FnType {
 					ident_scope_id := '${scope.name}.${ident}'
@@ -328,7 +329,7 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 
 	// usages := unsafe { &facts.stats.usages }// .clone()
 	usages := facts.stats.usages.clone()
-	call_s := facts.stats.calls()
+	call_s := facts.calls()
 
 	// TODO: these are important sanity checks to have, but expensive...
 	for k in call_s.keys() {

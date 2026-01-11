@@ -571,7 +571,18 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 			obj := types.Type(st)
 			scope_def.update(receiver.type.ident(), obj) or { panic(err) }
 			// register the receiver in the function body scope
-			scope_body.insert(receiver.ident, obj) or { panic(err) }
+			// dump(receiver.ident)
+			// dump(receiver.type.ident())
+			// dump(scope_def.name)
+			var := types.Var{
+				// pos: node.pos
+				ident: receiver.ident
+				type:  types.TRef{
+					scope_id: scope_def.name
+					ident:    receiver.type.ident()
+				}
+			}
+			scope_body.insert(receiver.ident, var) or { panic(err) }
 		} else {
 			obj_opt, _ := p.facts.find_object(ident, p.facts.key)
 			if obj_opt == none {

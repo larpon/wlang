@@ -33,27 +33,39 @@ pub mut:
 	usages        map[string]map[string]Usage // TODO: rename to call_graph ??
 }
 
-pub fn (f &Facts) get_usage(containing_scope_id string, ident_scope_id string) Usage {
-	return f.stats.usages[containing_scope_id][ident_scope_id] or { Usage{} }
+pub fn (f &Facts) get_usage(parent_scope_id string, ident_scope_id string) Usage {
+	return f.stats.usages[parent_scope_id][ident_scope_id] or { Usage{} }
 }
 
-pub fn (mut f Facts) set_usage(containing_scope_id string, ident_scope_id string, call_usage Usage) {
-	f.stats.usages[containing_scope_id][ident_scope_id] = call_usage
+pub fn (mut f Facts) set_usage(parent_scope_id string, ident_scope_id string, call_usage Usage) {
+	f.stats.usages[parent_scope_id][ident_scope_id] = call_usage
 }
 
-pub fn (mut f Facts) update_usage(containing_scope_id string, ident_scope_id string, call_usage Usage) {
-	mut cu := f.get_usage(containing_scope_id, ident_scope_id)
+pub fn (mut f Facts) update_usage(parent_scope_id string, ident_scope_id string, call_usage Usage) {
+	mut cu := f.get_usage(parent_scope_id, ident_scope_id)
 	cu.references += call_usage.references
 	cu.ct_calls += call_usage.ct_calls
 	cu.rt_calls += call_usage.rt_calls
-	f.set_usage(containing_scope_id, ident_scope_id, cu)
+	f.set_usage(parent_scope_id, ident_scope_id, cu)
 }
 
-pub fn (s &Stats) calls() map[string]Usage {
+pub fn (f &Facts) calls() map[string]Usage {
 	mut call_s := map[string]Usage{}
-	for csid, used_scopes in s.usages {
-		for isid, used_ident in used_scopes {
-			if call_s[isid].is_recursive == false && csid == isid {
+	for psid, parent_scopes in f.stats.usages {
+		for isid, used_ident in parent_scopes {
+			// eprintln('calls: ${isid} ${isid.all_after_last('.')}')
+			ident_type, _ := f.find_type_or_error(isid.all_after_last('.'), ScopeKey.from_id(isid)) or {
+				// NOTE: good way to check for missing types
+				panic('(${@FILE_LINE}) unknown type: ${err.msg()}')
+				// eprintln('(${@FILE_LINE}) unknown find type: ${err.msg()}')
+				// dump(f.scopes)
+				// continue
+			}
+			if ident_type !is types.FnType {
+				// eprintln('(${@FILE_LINE}) unknown ident_type: ${ident_type.type_name()}')
+				continue
+			}
+			if call_s[isid].is_recursive == false && psid == isid {
 				call_s[isid].is_recursive = true
 			}
 			call_s[isid].references += used_ident.references
@@ -120,27 +132,59 @@ pub fn (mut f Facts) find_scope(key ScopeKey) ?&Scope {
 }
 
 pub fn (f &Facts) find_object(ident string, key ScopeKey) (?types.Object, &Scope) {
-	// eprintln('> facts scope ${key} locating ${ident}...')
+	// eprintln('> facts scope "${key.id()}" locating "${ident}"...')
 	mut k := key
-	mut scope := f.scopes[k.id()] or {
-		// eprintln('no scope ${k}')
-		if k.len() > 0 {
+	id := k.id()
+	k_len := k.len()
+
+	if k_len > 0 {
+		end := k.s[k_len - 1]
+		if end != ident && end.is_title() {
+			t, _ := f.find_type(end, ScopeKey.from_id(id.all_before_last('.')))
+			if t != none {
+				if t is types.Struct {
+					// NOTE: `v -d trace_facts -d dump_source run cmd/main.v 'struct Struct{f1 int = 42}; fn (s Struct) m1() int { return s.f1 }; st :: Struct{}; st.f1; st.m1()'`
+					// TODO: make global.main.Struct *a scope* where types can be looked up in??
+					mut ff := unsafe { f }
+					if t.has_member(ident, .field) {
+						return types.Object(t.get_type_of_member(ident, .field)), ff.scope(ScopeKey.from_id(id))
+					}
+					if t.has_member(ident, .method) {
+						return types.Object(t.get_type_of_member(ident, .method)), ff.scope(ScopeKey.from_id(id))
+					}
+				}
+			}
+		}
+	}
+	mut scope := f.scopes[id] or {
+		if k_len > 0 {
 			k.pop()
-			// eprintln('> facts scope trying further up in ${k}')
+			// eprintln('> facts scope trying further up in "${k.id()}"')
 			return f.find_object(ident, k)
 		}
 		return none, unsafe { nil }
 	}
 	mut obj := ?types.Object(none)
+
 	obj = scope.find(ident)
-	if obj == none {
-		if k.len() > 0 {
+
+	if mut obj != none {
+		if mut obj is types.Var {
+			if mut obj.type is types.TRef {
+				t, _ := f.find_type_or_error(obj.type.ident, ScopeKey.from_id(obj.type.scope_id)) or {
+					panic('(${@FILE_LINE}) unknown find_object TRef type: ${err.msg()}')
+				}
+				obj.type = t
+			}
+		}
+	} else {
+		if k_len > 0 {
 			k.pop()
-			// eprintln('trying further up in ${k}')
+			// eprintln('trying further up in "${k.id()}"')
 			return f.find_object(ident, k)
 		}
 	}
-	// eprintln('found ${ident} from scope ${key}!')
+	// eprintln('found "${ident}" in scope "${key.id()}"!')
 	return obj, scope
 }
 
@@ -169,7 +213,7 @@ pub fn (f &Facts) find_type(ident string, key ScopeKey) (?types.Type, &Scope) {
 pub fn (f &Facts) find_type_or_error(ident string, key ScopeKey) !(types.Type, &Scope) {
 	obj_type, scope := f.find_type(ident, key)
 	if obj_type == none {
-		return error('(${@FILE_LINE}) could not find identifier "${ident}" from scope id "${key}"')
+		return error('(${@FILE_LINE}) could not find identifier "${ident}" from scope id "${key.id()}"')
 	} else {
 		return obj_type, scope
 	}
@@ -227,6 +271,7 @@ pub fn (mut f Facts) mark(node ast.Node, mark Mark) {
 								mut typ := type_type as types.Struct
 								typ.remove_method(node.ident)
 								scope.update(struct_ident, types.Type(typ)) or { panic(err) }
+								f.scopes.delete(scope_id)
 							}
 						}
 					}

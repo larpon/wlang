@@ -5,11 +5,11 @@ import w
 
 pub const c_type_void = Type(Void(0))
 
-pub type Type = Err | Void | Primitive | Array | FnType | Map | String | Struct
+pub type Type = Err | Void | Primitive | TRef | Array | FnType | Map | String | Struct
 
 pub fn (t Type) ident() string {
 	match t {
-		Primitive, Void, Array, FnType, Map, String, Struct, Err {
+		Primitive, Void, Array, FnType, Map, String, Struct, Err, TRef {
 			return t.ident()
 		}
 	}
@@ -20,7 +20,7 @@ pub fn (t Type) debug() string {
 		Primitive, Array, FnType, Map, String, Err {
 			return t.ident()
 		}
-		Void, Struct {
+		Void, Struct, TRef {
 			return t.debug()
 		}
 	}
@@ -49,6 +49,10 @@ pub fn (t Type) w() w.Type {
 		Struct {
 			w.Type.struct
 		}
+		TRef {
+			panic('(${@FILE_LINE}) can not get W type of TRef (type reference): "${t.scope_id}.${t.ident}"')
+			// w.Type.voidptr
+		}
 		Err {
 			panic('(${@FILE_LINE}) can not get W type of error: "${t.value.text}"')
 		}
@@ -69,6 +73,12 @@ pub fn (obj &Object) type() Type {
 			obj
 		}
 	}
+}
+
+pub struct TRef {
+pub mut:
+	scope_id string
+	ident    string
 }
 
 pub struct Err {
@@ -147,6 +157,24 @@ pub fn (mut s Struct) remove_method(ident string) {
 	}
 }
 
+pub fn (s Struct) get_type_of_member(ident string, member_type w.MemberType) Type {
+	for field in s.fields {
+		if field.ident == ident {
+			return field.type
+		}
+	}
+	for method in s.methods {
+		if method.ident == ident {
+			return method.type
+		}
+	}
+	return Err{
+		value: w.WError{
+			text: '(${@FILE_LINE}) struct member ${s.ident}.${ident} could not be found'
+		}
+	}
+}
+
 pub fn (s Struct) member_type(ident string) w.MemberType {
 	for field in s.fields {
 		if field.ident == ident {
@@ -161,8 +189,36 @@ pub fn (s Struct) member_type(ident string) w.MemberType {
 	panic('(${@FILE_LINE}) struct member ${s.ident}.${ident} could not be found')
 }
 
+pub fn (s Struct) has_member(ident string, member_type w.MemberType) bool {
+	match member_type {
+		.field {
+			for field in s.fields {
+				if field.ident == ident {
+					return true
+				}
+			}
+		}
+		.method {
+			for method in s.methods {
+				if method.ident == ident {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 pub type String = u8
 pub type Void = u8
+
+pub fn (tr TRef) ident() string {
+	return tr.ident
+}
+
+pub fn (tr TRef) debug() string {
+	return '${tr.scope_id}.${tr.ident}'
+}
 
 pub fn (e Err) ident() string {
 	return e.value.text
@@ -247,5 +303,6 @@ pub struct Var {
 pub:
 	// pos   token.Pos
 	ident string
-	type  Type
+pub mut:
+	type Type
 }

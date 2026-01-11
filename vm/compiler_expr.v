@@ -180,7 +180,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 					if obj_type is types.Struct {
 						member_type = obj_type.member_type(ident)
 					} else {
-						panic('(${@FILE_LINE}) expected struct type for ("${ident_left}" left hand side) of member ${ident}')
+						panic('(${@FILE_LINE}) expected struct type for ("${ident_left}" left hand side) of member ${ident} but got "${obj_type.type_name()}"')
 					}
 				} else {
 					panic('(${@FILE_LINE}) could not find type of ("${ident_left}" left hand side) of member ${ident}.

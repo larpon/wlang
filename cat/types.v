@@ -140,13 +140,17 @@ pub fn (mut c Cat) complete_types_decl_stmt(mut decl_stmt ast.DeclStmt, config F
 	if var_value is ast.StructInitExpr {
 		// dump(var_value)
 		struct_ident := var_value.type_ident
-		type_type, _ := facts.find_type_or_error(struct_ident, facts.key) or {
+		type_type, scope_def := facts.find_type_or_error(struct_ident, facts.key) or {
 			panic('NOTE: this should never happen - all types should have been resolved at this point')
 		}
+		assert type_type is types.Struct
 		var := types.Var{
 			// pos: node.pos
 			ident: var_ident
-			type:  type_type
+			type:  types.TRef{
+				scope_id: scope_def.name
+				ident:    struct_ident
+			}
 		}
 		scope.insert(var_ident, var) or { panic(err) }
 	} else if var_value is ast.IntegerLitExpr {

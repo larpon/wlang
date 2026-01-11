@@ -305,11 +305,11 @@ pub fn (mut c Cat) comptime_decl_stmt(mut decl_stmt ast.DeclStmt, config Compile
 				call_expr := expr.expr as ast.CallExpr
 				callee := call_expr.callee as ast.IdentExpr
 				fn_ident := callee.value
-				containing_scope_id := call_expr.scope_id
+				parent_scope_id := call_expr.scope_id
 
-				mut mod_name := containing_scope_id
+				mut mod_name := parent_scope_id
 				mut fqid := '${mod_name}.${fn_ident}'
-				type_opt, scope := c.facts.find_type(fn_ident, ScopeKey.from_id(containing_scope_id))
+				type_opt, scope := c.facts.find_type(fn_ident, ScopeKey.from_id(parent_scope_id))
 				if type_opt != none {
 					assert type_opt is types.FnType
 					mod_name = scope.name
@@ -317,7 +317,7 @@ pub fn (mut c Cat) comptime_decl_stmt(mut decl_stmt ast.DeclStmt, config Compile
 				}
 				if fun := locate_fn_bytecode(c.facts, mod_name, fn_ident) {
 					defer {
-						c.facts.update_usage(containing_scope_id, fqid,
+						c.facts.update_usage(parent_scope_id, fqid,
 							ct_calls: -1
 						)
 					}
