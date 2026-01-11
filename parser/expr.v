@@ -787,7 +787,8 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 	return ast.StructInitExpr{
 		pos:        start_pos
 		type_ident: ident.lexeme
-		fields:     fields
+		// type_module
+		fields: fields
 	}
 }
 

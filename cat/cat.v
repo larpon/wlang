@@ -461,6 +461,10 @@ fn enrich_struct_init_exprs(mut code_ast ast.AST, mut facts Facts, config Finali
 		mut facts := unsafe { &Facts(user_ptr) }
 		if mut node is ast.Expr {
 			if mut node is ast.StructInitExpr {
+				// key := ScopeKey.from_id('${stmt.scope_id}.${ident}')
+				// type_type, scope := facts.find_type_or_error(ident, key) or {
+				// 	panic('(${@FILE_LINE}) could not find type for ${ident}')
+				// }
 				ident := '${code_ast.scope_id}.${node.type_ident}'
 				if decl := facts.struct_decls[ident] {
 					for field in decl.fields {
@@ -470,7 +474,7 @@ fn enrich_struct_init_exprs(mut code_ast ast.AST, mut facts Facts, config Finali
 							} else {
 								field.default_value()
 							}
-							node.add_field(field.ident, default)
+							node.add_field(field.ident, ident, default)
 						}
 					}
 				}

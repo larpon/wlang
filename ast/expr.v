@@ -339,10 +339,10 @@ pub fn (sie &StructInitExpr) has_field(ident string) bool {
 	return false
 }
 
-pub fn (mut sie StructInitExpr) add_field(ident string, expr Expr) {
+pub fn (mut sie StructInitExpr) add_field(ident string, scope_id string, expr Expr) {
 	assert ident != ''
 	assert sie.has_field(ident) == false
-	sie.fields << gen_string_key_value_expr(ident, expr)
+	sie.fields << gen_string_key_value_expr(ident, scope_id, expr)
 }
 
 // [<stuff...>]
@@ -368,10 +368,11 @@ pub mut:
 	len        Expr
 }
 
-pub fn gen_string_key_value_expr(ident string, value Expr) KeyValueExpr {
+pub fn gen_string_key_value_expr(ident string, scope_id string, value Expr) KeyValueExpr {
 	return KeyValueExpr{
 		key:   IdentExpr{
-			value: ident
+			value:    ident
+			scope_id: scope_id
 		}
 		value: value
 	}

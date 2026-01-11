@@ -91,6 +91,8 @@ pub mut:
 }
 
 pub fn ScopeKey.from_id(string_with_dots string) ScopeKey {
+	assert !string_with_dots.starts_with('.')
+	assert string_with_dots != ''
 	return ScopeKey{
 		s: string_with_dots.split('.')
 	}
@@ -132,15 +134,15 @@ pub fn (mut f Facts) find_scope(key ScopeKey) ?&Scope {
 }
 
 pub fn (f &Facts) find_object(ident string, key ScopeKey) (?types.Object, &Scope) {
-	// eprintln('> facts scope "${key.id()}" locating "${ident}"...')
 	mut k := key
 	id := k.id()
 	k_len := k.len()
-
+	// eprintln('> facts scope "${id}" locating "${ident}"...')
 	if k_len > 0 {
 		end := k.s[k_len - 1]
 		if end != ident && end.is_title() {
-			t, _ := f.find_type(end, ScopeKey.from_id(id.all_before_last('.')))
+			s_id := id.all_before_last('.')
+			t, _ := f.find_type(end, ScopeKey.from_id(s_id))
 			if t != none {
 				if t is types.Struct {
 					// NOTE: `v -d trace_facts -d dump_source run cmd/main.v 'struct Struct{f1 int = 42}; fn (s Struct) m1() int { return s.f1 }; st :: Struct{}; st.f1; st.m1()'`
