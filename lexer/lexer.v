@@ -28,6 +28,7 @@ mut:
 	col    int
 	line   int = 1
 	lexeme string
+	prev   token.Token
 pub:
 	config Config
 	buffer []u8
@@ -150,6 +151,9 @@ pub fn (l &Lexer) peek(n i8) u8 {
 }
 
 pub fn (mut l Lexer) lex() token.Token {
+	defer {
+		l.prev = $res()
+	}
 	l.lexeme = ''
 	for !l.done() {
 		ch := l.next()
@@ -415,7 +419,12 @@ pub fn (mut l Lexer) identifier() token.Token {
 	mut ch_peek_1 := l.peek(1)
 	if !(is_alpha(ch_peek_1) || ch_peek_1.is_digit()) {
 		// TODO: Optimize looking up keywords instead of using "from"...
-		keyword_or_ident := token.Kind.from('key_' + l.lexeme) or { token.Kind.ident }
+		keyword_or_ident := if l.prev.kind == .dollar {
+			// compile time is always `$<ident>`, even keywords
+			token.Kind.ident
+		} else {
+			token.Kind.from('key_' + l.lexeme) or { token.Kind.ident }
+		}
 		return token.make(keyword_or_ident, l.lexeme, pos)
 		// return token.make(token.Kind.from('key_' + l.lexeme) or { token.Kind.ident }, l.lexeme, pos)
 	}
@@ -428,7 +437,12 @@ pub fn (mut l Lexer) identifier() token.Token {
 			continue
 		}
 		// TODO: Optimize looking up keywords instead of using "from"...
-		keyword_or_ident := token.Kind.from('key_' + l.lexeme) or { token.Kind.ident }
+		keyword_or_ident := if l.prev.kind == .dollar {
+			// compile time is always `$<ident>`, even keywords
+			token.Kind.ident
+		} else {
+			token.Kind.from('key_' + l.lexeme) or { token.Kind.ident }
+		}
 		return token.make(keyword_or_ident, l.lexeme, pos)
 	}
 	l.error('${@FILE_LINE} unknown identifier "${l.lexeme}"', pos)
