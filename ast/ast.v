@@ -127,6 +127,9 @@ pub fn (mut a AST) visit_stmt(mut stmt Stmt, fun FnVisitNode, ctx voidptr) {
 			// 	fields += '${indents}${field.ident} ${p.type(field.type)}\n'
 			// }
 		}
+		CompTimeStmt {
+			a.visit_expr(mut stmt.expr, fun, ctx)
+		}
 	}
 }
 

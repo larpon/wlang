@@ -29,6 +29,7 @@ pub mut:
 
 pub struct Stats {
 pub mut:
+	comptime_stmt u16
 	comptime_expr u16
 	usages        map[string]map[string]Usage // TODO: rename to call_graph ??
 }

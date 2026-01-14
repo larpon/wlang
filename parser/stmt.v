@@ -57,6 +57,9 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 		.key_return {
 			p.return_stmt()
 		}
+		.dollar {
+			p.comp_time_stmt()
+		}
 		// p.import_stmt(token.IMPORT)
 		else {
 			// If nothing found above assume an expression statement
@@ -552,5 +555,56 @@ pub fn (mut p Parser) semicolon_stmt() ast.Stmt {
 	p.expect(.semicolon) or { return p.error_stmt('(${@FILE_LINE}) ${err.msg()}', pos: pos) }
 	return ast.SemicolonStmt{
 		pos: pos
+	}
+}
+
+pub fn (mut p Parser) comp_time_stmt() ast.Stmt {
+	$if trace_parser ? {
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
+	}
+
+	p.expect(.dollar) or {
+		return p.error_stmt('(${@FILE_LINE}) parsing compile time statement failed: ${err.msg()}',
+			pos: p.cur().pos()
+		)
+	}
+
+	tok := p.cur()
+	start_pos := tok.pos()
+
+	p.expect(.ident) or {
+		return p.error_stmt('(${@FILE_LINE}) could not parse identifier of compile time statement: ${err.msg()}',
+			pos: start_pos
+		)
+	}
+	ident := tok.lexeme
+
+	// dump(ident)
+	compile_time_ident := w.CompileTimeIdent.from(ident) or {
+		// TODO: add error test
+		return p.error_stmt('(${@FILE_LINE}) unsupported compile time statement type "${ident}": ${err.msg()}',
+			pos: start_pos
+		)
+	}
+
+	expr := p.expr(.lowest)
+
+	// if p.prev().kind == .rpar {
+	// p.index-- // TODO: this is odd. If not here `primary_expr` will do `p.next()` as part of it's loop. Figure out how to do this in a nice way
+	// $if trace_parser ? {
+	// 	p.trace('+ TODO HACK +', @FN)
+	// }
+	// }
+
+	if p.mode != .types { // TODO: if `mode` is expanded this counts wrong make all these counts only happen on "==" explicitly.
+		p.facts.stats.comptime_stmt++
+	}
+
+	return ast.CompTimeStmt{
+		pos:   start_pos
+		ident: compile_time_ident
+		expr:  expr
 	}
 }

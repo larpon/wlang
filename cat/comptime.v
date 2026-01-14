@@ -20,7 +20,7 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
-	if c.facts.stats.comptime_expr == 0 {
+	if c.facts.stats.comptime_expr + c.facts.stats.comptime_stmt == 0 {
 		return
 	}
 
@@ -69,100 +69,97 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
-	if c.facts.stats.comptime_expr == 0 {
+	if c.facts.stats.comptime_stmt == 0 {
 		return
 	}
 
 	c.facts.reset_key()
 	for i := 0; i < code_ast.body.len; i++ {
 		stmt := code_ast.body[i]
-		if stmt is ast.ExprStmt {
-			expr := stmt.expr
-			if expr is ast.CompTimeExpr {
-				if expr.ident == .import {
-					// dump(expr)
-					module_ident := (expr.expr as ast.IdentExpr).value
-					defer {
-						code_ast.body.delete(i)
-						c.facts.stats.comptime_expr--
-					}
-					if _ := c.facts.modules[module_ident] {
-						continue
-					}
-
-					module_path := os.join_path(@VMODROOT, 'modules', module_ident)
-					module_file := os.join_path(module_path, '${module_ident}.w')
-					if !os.is_dir(module_path) {
-						return error('Expected to find module directory "${module_path}" for module "${module_ident}"')
-					}
-					if !os.is_file(module_file) {
-						return error('Expected to find module file "${module_file}" for module "${module_ident}"')
-					}
-
-					source_code := os.read_file(module_file)!
-					$if dump_source ? {
-						eprintln('> cat compile module "${module_ident}" source code:')
-						eprintln(source_code)
-					}
-
-					mut l := lexer.make(source: source_code, file: module_file)
-					tokens := l.lex_all()
-					if l.errors.len > 0 {
-						mut errors := ''
-						for e in l.errors {
-							errors += e.msg() + '\n'
-							// v.errors << e
-						}
-						return error(errors.trim('\n'))
-					}
-
-					// mut facts := Facts.new()
-					c.facts.module_key(module_ident)
-					// dump(p.facts.key)
-
-					mut p := parser.make(
-						tokens: tokens
-						source: l.buffer
-						file:   module_file
-						facts:  c.facts
-					)
-
-					mut module_ast := p.parse()!
-					module_ast.type = .module
-					$if dump_ast ? {
-						eprintln('> cat parsed module "${module_ident}" AST:')
-						module_ast.dump()
-					}
-					if p.errors.len > 0 {
-						mut errors := ''
-						for e in p.errors {
-							errors += e.msg() + '\n'
-							// v.errors << e
-						}
-						return error(errors.trim('\n'))
-					}
-					c.finalize(mut module_ast)
-					if module_ast.errors.len > 0 {
-						mut errors := ''
-						for e in module_ast.errors {
-							errors += e.msg() + '\n'
-							// v.errors << e
-						}
-						return error(errors.trim('\n'))
-					}
-
-					$if dump_module ? {
-						eprintln('> cat final module "${module_ident}" AST:')
-						module_ast.dump()
-					}
-
-					c.facts.default_key()
-
-					c.facts.modules[module_ident] = module_ast
-
-					// dump(module_)
-					// dump(c.facts)
+		if stmt is ast.CompTimeStmt {
+			if stmt.ident == .import {
+				// dump(stmt)
+				module_ident := (stmt.expr as ast.IdentExpr).value
+				c.facts.stats.comptime_stmt--
+				defer {
+					code_ast.body.delete(i)
 				}
+				if _ := c.facts.modules[module_ident] {
+					continue
+				}
+
+				module_path := os.join_path(@VMODROOT, 'modules', module_ident)
+				module_file := os.join_path(module_path, '${module_ident}.w')
+				if !os.is_dir(module_path) {
+					return error('Expected to find module directory "${module_path}" for module "${module_ident}"')
+				}
+				if !os.is_file(module_file) {
+					return error('Expected to find module file "${module_file}" for module "${module_ident}"')
+				}
+
+				source_code := os.read_file(module_file)!
+				$if dump_source ? {
+					eprintln('> cat compile module "${module_ident}" source code:')
+					eprintln(source_code)
+				}
+
+				mut l := lexer.make(source: source_code, file: module_file)
+				tokens := l.lex_all()
+				if l.errors.len > 0 {
+					mut errors := ''
+					for e in l.errors {
+						errors += e.msg() + '\n'
+						// v.errors << e
+					}
+					return error(errors.trim('\n'))
+				}
+
+				// mut facts := Facts.new()
+				c.facts.module_key(module_ident)
+				// dump(p.facts.key)
+
+				mut p := parser.make(
+					tokens: tokens
+					source: l.buffer
+					file:   module_file
+					facts:  c.facts
+				)
+
+				mut module_ast := p.parse()!
+				module_ast.type = .module
+				$if dump_ast ? {
+					eprintln('> cat parsed module "${module_ident}" AST:')
+					module_ast.dump()
+				}
+				if p.errors.len > 0 {
+					mut errors := ''
+					for e in p.errors {
+						errors += e.msg() + '\n'
+						// v.errors << e
+					}
+					return error(errors.trim('\n'))
+				}
+				c.finalize(mut module_ast)
+				if module_ast.errors.len > 0 {
+					mut errors := ''
+					for e in module_ast.errors {
+						errors += e.msg() + '\n'
+						// v.errors << e
+					}
+					return error(errors.trim('\n'))
+				}
+
+				$if dump_module ? {
+					eprintln('> cat final module "${module_ident}" AST:')
+					module_ast.dump()
+				}
+
+				c.facts.default_key()
+
+				c.facts.modules[module_ident] = module_ast
+
+				// dump(module_)
+				// dump(c.facts)
 			}
 		}
 	}

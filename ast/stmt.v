@@ -16,6 +16,7 @@ pub type Stmt = ErrorStmt
 	| ReturnStmt
 	| StructDeclStmt
 	| SemicolonStmt
+	| CompTimeStmt
 
 // | Comment
 
@@ -82,6 +83,9 @@ pub fn (s Stmt) scope_string() string {
 		}
 		SemicolonStmt {
 			''
+		}
+		CompTimeStmt {
+			'\$${s.ident} ${s.expr.scope_string()}'
 		}
 	}
 }
@@ -249,4 +253,13 @@ pub fn (sf &StructField) default_value() Expr {
 pub struct SemicolonStmt {
 pub mut:
 	pos w.Pos
+}
+
+// $<ident> <expr>
+pub struct CompTimeStmt {
+pub mut:
+	pos   w.Pos
+	ident w.CompileTimeIdent
+	expr  Expr
+	// scope_id string
 }

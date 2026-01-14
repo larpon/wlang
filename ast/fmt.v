@@ -133,6 +133,9 @@ pub fn (mut f Fmt) walk(stmt Stmt) string {
 		SemicolonStmt {
 			s += ';'
 		}
+		CompTimeStmt {
+			s += '${indents}\$${stmt.ident} ${f.expr(stmt.expr)}}\n'
+		}
 		// Comment {
 		// 	s += '${stmt.tok.lexeme}\n'
 		// }
