@@ -1,0 +1,51 @@
+// Directed Acyclic Graph
+module dag
+
+pub struct Solver {
+mut:
+	graph    map[string][]string // map[<id>] -> list of dependencies <ids>
+	resolved []string
+	visiting map[string]bool
+	visited  map[string]bool
+}
+
+// add adds 'id' and its 'dependencies' (also `id`s) to the graph
+pub fn (mut s Solver) add(id string, dependencies []string) {
+	s.graph[id] = dependencies
+}
+
+pub fn (mut s Solver) reset() {
+	s.graph.clear()
+	s.resolved.clear()
+	s.visited.clear()
+	s.visiting.clear()
+}
+
+// resolve calculates the order of ids
+pub fn (mut s Solver) resolve() ![]string {
+	for node, _ in s.graph {
+		s.visit(node)!
+	}
+
+	return s.resolved
+}
+
+// visit visits each node in the graph recursively
+fn (mut s Solver) visit(node string) ! {
+	if s.visiting[node] {
+		return error('circular dependency detected at: ${node}')
+	}
+
+	if !s.visited[node] {
+		s.visiting[node] = true
+
+		deps := s.graph[node]
+		for dep in deps {
+			s.visit(dep)!
+		}
+
+		s.visiting[node] = false
+		s.visited[node] = true
+		s.resolved << node
+	}
+}
