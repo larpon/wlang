@@ -9,9 +9,14 @@ mut:
 	visited  map[string]bool
 }
 
-// add adds 'id' and its 'dependencies' (also `id`s) to the graph
-pub fn (mut s Solver) add(id string, dependencies []string) {
-	s.graph[id] = dependencies
+// set sets 'id' and all its 'dependencies' (also `id`s) to the graph
+// pub fn (mut s Solver) set(id string, dependencies []string) {
+// 	s.graph[id] = dependencies
+// }
+
+// add_to adds 'dependencies' to `id` in the graph
+pub fn (mut s Solver) add_to(id string, dependencies []string) {
+	s.graph[id] << dependencies
 }
 
 pub fn (mut s Solver) reset() {
