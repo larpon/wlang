@@ -112,8 +112,17 @@ pub fn (mut k ScopeKey) add(s string) {
 	k.s << s
 }
 
-pub fn (k ScopeKey) id() string {
+pub fn (k &ScopeKey) id() string {
 	return k.s.join('.')
+}
+
+pub fn (k &ScopeKey) module_id() string {
+	if k.s.len == 0 {
+		panic('(${@FILE_LINE}) can not get cur_module_id...')
+	} else if k.s.len == 1 {
+		return '${k.s[0]}'
+	}
+	return '${k.s[0]}.${k.s[1]}'
 }
 
 pub fn Facts.new() &Facts {
@@ -127,6 +136,10 @@ pub fn (mut f Facts) scope(key ScopeKey) &Scope {
 		f.scopes[k] = s
 		s
 	}
+}
+
+pub fn (mut f Facts) cur_scope() &Scope {
+	return f.scope(f.key)
 }
 
 pub fn (mut f Facts) find_scope(key ScopeKey) ?&Scope {
@@ -216,9 +229,18 @@ pub fn (f &Facts) find_type(ident string, key ScopeKey) (?types.Type, &Scope) {
 pub fn (f &Facts) find_type_or_error(ident string, key ScopeKey) !(types.Type, &Scope) {
 	obj_type, scope := f.find_type(ident, key)
 	if obj_type == none {
-		return error('(${@FILE_LINE}) could not find identifier "${ident}" from scope id "${key.id()}"')
+		return error('(${@FILE_LINE}) could not find type identifier "${ident}" from scope id "${key.id()}"')
 	} else {
 		return obj_type, scope
+	}
+}
+
+pub fn (f &Facts) find_var_or_error(ident string, key ScopeKey) !(types.Var, &Scope) {
+	obj_var, scope := f.find_var(ident, key)
+	if obj_var == none {
+		return error('(${@FILE_LINE}) could not find var identifier "${ident}" from scope id "${key.id()}"')
+	} else {
+		return obj_var, scope
 	}
 }
 
