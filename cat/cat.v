@@ -386,6 +386,7 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 	}
 
 	if facts.has_main_fn {
+		// TODO: bite it and do a full dependency graph on top-level statements (except in no-main/script mode)
 		fn_decls.sort(a.weight > b.weight)
 	}
 
@@ -428,6 +429,7 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 
 	// TODO: remove unused fn decls for scripts (!facts.has_main_fn)
 	if facts.has_main_fn {
+		// TODO: this sorting should be done *before* `imports` since then all code will be compilable from there?
 		code_ast.body.clear()
 		for stmt in new_program_body {
 			code_ast.body << stmt
