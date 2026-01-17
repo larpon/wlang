@@ -190,7 +190,7 @@ pub fn (mut p Parser) ident_expr() ast.Expr {
 	return ast.IdentExpr{
 		pos:      tok.pos()
 		value:    tok.lexeme
-		scope_id: p.facts.scope_id()
+		scope_id: p.facts.cur_scope_id()
 	}
 }
 
@@ -341,7 +341,7 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 		pos:      start_pos
 		callee:   callee
 		args:     arguments
-		scope_id: p.facts.scope_id()
+		scope_id: p.facts.cur_scope_id()
 	}
 }
 
@@ -531,7 +531,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	}
 
 	mut scope_def := p.scope()
-	scope_def_id := p.facts.scope_id()
+	scope_def_id := p.facts.cur_scope_id()
 
 	p.facts.scope_enter(ast.Expr(ast.FnExpr{
 		ident:     ident
@@ -548,7 +548,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 
 	// open scope for this function or method
 	mut scope_body := p.scope()
-	// scope_body_key := p.facts.scope_id()
+	// scope_body_key := p.facts.cur_scope_id()
 
 	if p.mode != .types {
 		// TODO: incapsulate this in a "p.register_type" method or something??
@@ -703,7 +703,7 @@ pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
 		pos:      start_pos
 		ident:    ident.lexeme
 		left:     left
-		scope_id: p.facts.scope_id()
+		scope_id: p.facts.cur_scope_id()
 	}
 }
 

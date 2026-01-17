@@ -112,7 +112,7 @@ pub fn (mut p Parser) block_stmt() ast.Stmt {
 	return p.error_stmt('(${@FILE_LINE}) could not find end of block statement', pos: start_pos)
 }
 
-// decl_stmt parses `x :: ` or `x := `
+// decl_stmt parses `x :: <expr>` or `x := <expr>`
 pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	$if trace_parser ? {
 		p.trace('>', @FN)
@@ -133,7 +133,9 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	}
 	is_const := tok_assign.kind == .colon_colon
 	p.state.variable_ident = ident.lexeme
-	defer { p.state.variable_ident = '' }
+	defer {
+		p.state.variable_ident = ''
+	}
 	value := p.expr(.lowest)
 
 	// TODO: move to a CAT check step... ?
@@ -146,7 +148,8 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 		}
 	}
 
-	scope_id := p.facts.scope_id()
+	mut scope := p.facts.cur_scope()
+	scope_id := scope.name
 	return ast.DeclStmt{
 		pos:      ident.pos()
 		ident:    ident.lexeme
@@ -447,7 +450,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 		return ast.StructDeclStmt{
 			pos:      start_pos
 			ident:    ident
-			scope_id: p.facts.scope_id()
+			scope_id: p.facts.cur_scope_id()
 		}
 	}
 	mut fields := []ast.StructField{}
@@ -473,7 +476,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 			return ast.StructDeclStmt{
 				pos:      start_pos
 				ident:    ident
-				scope_id: p.facts.scope_id()
+				scope_id: p.facts.cur_scope_id()
 				fields:   fields
 			}
 		}
@@ -516,7 +519,7 @@ pub fn (mut p Parser) fn_decl() ast.Stmt {
 	return ast.DeclStmt{
 		pos:      start_pos
 		ident:    fn_expr.ident
-		scope_id: p.facts.scope_id()
+		scope_id: p.facts.cur_scope_id()
 		value:    fn_expr
 		is_const: true
 	}

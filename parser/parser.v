@@ -392,7 +392,7 @@ struct TraceOptions {
 pub fn (mut p Parser) trace(pre string, fn_name string, opts TraceOptions) {
 	indent := ' '.repeat(p.state.depth)
 	custom := if opts.custom != '' { ' ${opts.custom}' } else { '' }
-	eprintln('${pre} ${indent}${fn_name}${custom} ${p.mode} (${p.facts.scope_id()}) prev: "${p.prev().lexeme.replace_each([
+	eprintln('${pre} ${indent}${fn_name}${custom} ${p.mode} (${p.facts.cur_scope_id()}) prev: "${p.prev().lexeme.replace_each([
 		'\n',
 		'\\n',
 		'\t',

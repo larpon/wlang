@@ -142,6 +142,16 @@ pub fn (mut f Facts) cur_scope() &Scope {
 	return f.scope(f.key)
 }
 
+pub fn (mut f Facts) cur_scope_id() string {
+	scope_id := f.key.id()
+	_ := f.scopes[scope_id] or {
+		s := Scope.new(scope_id)
+		f.scopes[scope_id] = s
+		s
+	}
+	return scope_id
+}
+
 pub fn (mut f Facts) find_scope(key ScopeKey) ?&Scope {
 	k := key.id()
 	return f.scopes[k] or { none }
@@ -310,16 +320,6 @@ pub fn (mut f Facts) mark(node ast.Node, mark Mark) {
 			panic('(${@FILE_LINE}) unsupported node type ${node.type_name()} for marking')
 		}
 	}
-}
-
-pub fn (mut f Facts) scope_id() string {
-	scope_id := f.key.id()
-	_ := f.scopes[scope_id] or {
-		s := Scope.new(scope_id)
-		f.scopes[scope_id] = s
-		s
-	}
-	return scope_id
 }
 
 pub fn (mut f Facts) scope_enter(node ast.Node) {
