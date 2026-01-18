@@ -302,6 +302,7 @@ pub fn call_expr(mut p Parser, left ast.Expr) ast.Expr {
 			break
 		}
 	}
+
 	return expr
 }
 
@@ -335,6 +336,27 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 		return p.error_expr('(${@FILE_LINE}) could not parse end of call expression: ${err.msg()}',
 			pos: p.cur().pos()
 		)
+	}
+
+	if p.mode == .normal {
+		// if mut expr is ast.CallExpr {
+		// callee := expr.callee
+		// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
+		if callee is ast.MemberExpr {
+			if callee.left is ast.IdentExpr {
+				key := p.facts.key // ScopeKey.from_id(expr.scope_id)
+				ident_left := (callee.left as ast.IdentExpr).value
+				var_opt, _ := p.facts.find_var(ident_left, key)
+				if var_opt != none {
+					type := var_opt.type
+					if type is types.Struct {
+						// expr.args << callee.left
+						arguments << callee.left
+					}
+				}
+			}
+		}
+		// }
 	}
 
 	return ast.CallExpr{
@@ -550,7 +572,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	mut scope_body := p.scope()
 	// scope_body_key := p.facts.cur_scope_id()
 
-	if p.mode != .types {
+	if p.mode == .types && p.state.types_pass == 2 {
 		// TODO: incapsulate this in a "p.register_type" method or something??
 		fn_type := types.FnType{
 			params:      parameters.type()
@@ -731,7 +753,7 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 		)
 	}
 
-	if p.mode != .types {
+	if p.mode == .normal {
 		// TODO: should probably be in a CAT check step - not checked in CI/tests currently
 		type_type, _ := p.facts.find_type_or_error(ident.lexeme, p.facts.key) or {
 			return p.error_expr('(${@FILE_LINE}) expected struct type for "${ident.lexeme}" but no type was found: ${err.msg()}',
@@ -1031,7 +1053,7 @@ pub fn (mut p Parser) comp_time_expr() ast.Expr {
 	}
 	// }
 
-	if p.mode != .types {
+	if p.mode == .normal {
 		p.facts.stats.comptime_expr++
 	}
 

@@ -95,8 +95,6 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) {
 	// This is *extremely* valuable in terms of lowered complexity when completing the rest of a program/module
 	c.imports(mut code_ast) or { panic(err) }
 
-	c.complete_types(mut code_ast, config) or { panic(err) }
-
 	c.rewrite(mut code_ast, config)
 
 	c.comptime(mut code_ast) or { panic(err) }

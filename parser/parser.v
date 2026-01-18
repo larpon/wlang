@@ -35,7 +35,7 @@ pub fn make(config Config) Parser {
 }
 
 pub enum Mode as u8 {
-	compile
+	normal
 	types
 	fmt
 }
@@ -52,6 +52,7 @@ pub:
 
 pub struct State {
 pub mut:
+	types_pass      u8 = 0
 	is_inside_scope bool
 	anonymous       int
 	variable_ident  string
@@ -87,6 +88,7 @@ fn (mut p Parser) init() {
 // reset resets the parsers internal state
 pub fn (mut p Parser) reset() {
 	p.index = -1
+	p.mode = .normal
 	p.ignore = c_default_ignored_tokens
 	p.state = State{}
 	p.facts.reset_key()
@@ -228,13 +230,24 @@ pub fn (mut p Parser) parse_types() {
 			eprintln('--- TYPES PARSED ---')
 		}
 	}
-	p.reset()
 	previous_mode := p.mode
+
+	p.reset()
 	p.mode = .types
+	p.state.types_pass = 1
 	p.next() // first forward
 	for !p.done() {
 		p.stmt()
 	}
+
+	p.reset()
+	p.mode = .types
+	p.state.types_pass = 2
+	p.next() // first forward
+	for !p.done() {
+		p.stmt()
+	}
+
 	p.mode = previous_mode
 	p.errors.clear()
 }
@@ -254,6 +267,7 @@ pub fn (mut p Parser) parse() !ast.AST {
 		defer(fn) { eprintln('> parser ${@FN} AST took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 	p.reset()
+	p.mode = .normal
 	mut code_ast := ast.AST{
 		scope_id: p.facts.key.id()
 	}

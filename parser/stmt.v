@@ -150,13 +150,21 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 
 	mut scope := p.facts.cur_scope()
 	scope_id := scope.name
-	return ast.DeclStmt{
+	decl_stmt := ast.DeclStmt{
 		pos:      ident.pos()
 		ident:    ident.lexeme
 		scope_id: scope_id
 		value:    value
 		is_const: is_const
 	}
+
+	p.register_decl_stmt(decl_stmt) or {
+		return p.error_stmt('(${@FILE_LINE}) error while registering type of ${decl_stmt.ident}: ${err.msg()}`',
+			pos: ident.pos()
+		)
+	}
+
+	return decl_stmt
 }
 
 // assert_stmt parses `assert <expr>, <expr>`
@@ -437,7 +445,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 	mut scope := p.scope()
 	// empty bodied struct
 	if p.match(.rcbr) {
-		if p.mode == .types {
+		if p.mode == .types && p.state.types_pass == 1 {
 			type_obj, _ := p.facts.find_type(ident, p.facts.key)
 			if type_obj == none {
 				scope.insert(ident, types.Type(st)) or { panic(err) }
@@ -463,7 +471,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 		fields << field
 		st.fields << field.type()
 		if p.match(.rcbr) {
-			if p.mode == .types {
+			if p.mode == .types && p.state.types_pass == 1 {
 				type, _ := p.facts.find_type(ident, p.facts.key)
 				if type == none {
 					scope.insert(ident, types.Type(st)) or { panic(err) }
@@ -516,13 +524,21 @@ pub fn (mut p Parser) fn_decl() ast.Stmt {
 		}
 	}
 
-	return ast.DeclStmt{
+	decl_stmt := ast.DeclStmt{
 		pos:      start_pos
 		ident:    fn_expr.ident
 		scope_id: p.facts.cur_scope_id()
 		value:    fn_expr
 		is_const: true
 	}
+
+	p.register_decl_stmt(decl_stmt) or {
+		return p.error_stmt('(${@FILE_LINE}) error while registering type of ${decl_stmt.ident}: ${err.msg()}`',
+			pos: start_pos
+		)
+	}
+
+	return decl_stmt
 }
 
 pub fn (mut p Parser) struct_field_decl() !ast.StructField {
@@ -601,7 +617,7 @@ pub fn (mut p Parser) comp_time_stmt() ast.Stmt {
 	// }
 	// }
 
-	if p.mode != .types { // TODO: if `mode` is expanded this counts wrong make all these counts only happen on "==" explicitly.
+	if p.mode == .normal {
 		p.facts.stats.comptime_stmt++
 	}
 
@@ -609,5 +625,67 @@ pub fn (mut p Parser) comp_time_stmt() ast.Stmt {
 		pos:   start_pos
 		ident: compile_time_ident
 		expr:  expr
+	}
+}
+
+fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt) ! {
+	if p.mode != .normal {
+		return
+	}
+	mut facts := p.facts
+	mut scope := facts.scope(facts.key)
+
+	var_ident := decl_stmt.ident
+	var_value := decl_stmt.value
+	// var_scope_id := decl_stmt.scope_id
+
+	mut type_opt, _ := facts.find_type(var_ident, facts.key)
+	if type_opt != none {
+		if type_opt is types.FnType {
+			// NOTE: function types are handled in p.fn_expr ...
+			// c.complete_types_expr(mut decl_stmt.value, config)!
+			return
+		}
+		return error('(${@FILE_LINE}) variable "${var_ident}" already declared as type "${type_opt.type_name()}"')
+	}
+	// x := <type ident>{[key: <expr>]}
+	if var_value is ast.StructInitExpr {
+		// dump(var_value)
+		struct_ident := var_value.type_ident
+		type_type, scope_def := facts.find_type_or_error(struct_ident, facts.key) or {
+			panic('NOTE: this should never happen - all types should have been resolved at this point')
+		}
+		assert type_type is types.Struct
+		var := types.Var{
+			// pos: node.pos
+			ident: var_ident
+			type:  types.TRef{
+				scope_id: scope_def.name
+				ident:    struct_ident
+			}
+		}
+		scope.insert(var_ident, var) or {
+			return error('(${@FILE_LINE}) error inserting StructInitExpr to scope "${var_ident}": ${err.msg()}')
+		}
+	} else if var_value is ast.IntegerLitExpr {
+		var := types.Var{
+			// pos: node.pos
+			ident: var_ident
+			type:  types.primitive(.int)
+		}
+		scope.insert(var_ident, var) or {
+			return error('(${@FILE_LINE}) error inserting IntegerLitExpr to scope "${var_ident}": ${err.msg()}')
+		}
+	} else if var_value is ast.FnExpr {
+		if !var_value.is_method {
+			var := types.Var{
+				// pos: node.pos
+				ident: var_ident
+				type:  var_value.type()
+			}
+			scope.insert(var_ident, var) or {
+				return error('(${@FILE_LINE}) error inserting FnExpr to scope "${var_ident}": ${err.msg()}')
+			}
+		}
 	}
 }
