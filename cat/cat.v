@@ -28,9 +28,7 @@ pub mut:
 	decl_stmt ast.DeclStmt
 	fn_expr   ast.FnExpr
 	ident     string
-	heat      int
 	usage     Usage
-	weight    int
 }
 
 pub enum Mode {
@@ -95,7 +93,7 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) {
 	// This is *extremely* valuable in terms of lowered complexity when completing the rest of a program/module
 	c.imports(mut code_ast) or { panic(err) }
 
-	c.rewrite(mut code_ast, config)
+	c.rewrite(mut code_ast, config) // NOTE: can be moved up currently...
 
 	c.comptime(mut code_ast) or { panic(err) }
 
@@ -110,9 +108,6 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) {
 	// 	code_ast.error('(${@FILE_LINE}) ${code_ast.type} "${code_ast.scope_id}" can not have sub-modules (YET?), only "${w.c_main_fn_scope}" can')
 	// }
 	for stmt in code_ast.body {
-		if stmt is ast.StructDeclStmt {
-			c.facts.struct_decls[stmt.scope_id()] = stmt
-		}
 		if stmt is ast.DeclStmt {
 			fn_expr := stmt.value
 			if fn_expr is ast.FnExpr {
@@ -127,12 +122,104 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) {
 			}
 		}
 	}
-}
 
-// rewrite rewrites the program AST in various ways that makes the program more reliable.
-pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
-	initial_steps(mut code_ast, mut c.facts, config)
-	enrich_struct_init_exprs(mut code_ast, mut c.facts, config)
+	// At this point *all* types should have been resolved
+	if c.facts.has_main_fn {
+		_ := c.facts.scopes[code_ast.scope_id] or {
+			panic('(${@FILE_LINE}) failed looking up scope "${code_ast.scope_id}"')
+		}
+		// dump(ast_scopes)
+	} else {
+		if code_ast.type == .module {
+			_ := c.facts.scopes[code_ast.scope_id] or {
+				panic('(${@FILE_LINE}) failed looking up scope "${code_ast.scope_id}"')
+			}
+		}
+	}
+
+	mut top_level_ordered := c.facts.solver.resolve() or { panic(err) }
+	$if dump_top_level_order ? {
+		eprintln('> facts cat.${@FN} order of resolved dependencies:')
+		// dump(c.facts.solver)
+		for fqi in top_level_ordered {
+			eprintln('> * ${fqi}')
+		}
+	}
+	if c.facts.has_main_fn {
+		mut delete_indicies := []int{cap: code_ast.body.len}
+		mut new_top_level := []ast.Stmt{cap: code_ast.body.len}
+		mut main_decl_stmt := ast.Stmt{}
+		for i, fqi in top_level_ordered {
+			fqi_scope_key := ScopeKey.from_id(fqi)
+			module_id := fqi_scope_key.module_id()
+			mut type := fqi.all_before_last('.').all_after_last('.')
+			if !type.is_title() {
+				type = ''
+			}
+			ident := fqi.all_after_last('.')
+			// eprintln('cur i: ${i} fqi: ${fqi}')
+			// tl_stmt := code_ast.tl_remove(fqi) or { panic(err) }
+			for j, tl_stmt in code_ast.body {
+				// dump(tl_stmt)
+				if tl_stmt is ast.DeclStmt {
+					if tl_stmt.scope_id == module_id && tl_stmt.ident == ident {
+						if ident == w.c_main_fn_ident {
+							code_ast.body.delete(j)
+							delete_indicies << i
+							main_decl_stmt = ast.Stmt(tl_stmt)
+							break
+						}
+						value := tl_stmt.value
+						if value is ast.FnExpr {
+							fn_expr := value
+							if fn_expr.is_method {
+								st_ident := (fn_expr.params[0].type as types.Struct).ident
+								if st_ident == type {
+									// dump('found FQI (method) ${fqi}')
+								}
+							} else {
+								if type == '' {
+									// dump('found FQI (fn) ${fqi}')
+								} else {
+									// TODO: fix this in when calling facts.solver.add_once ... somewhere
+									// dump('found FQI (field?) ${fqi}')
+									continue
+								}
+							}
+						} else if value is ast.IdentExpr {
+							// dump('found FQI (ident) ${fqi}')
+						} else if value.is_literal() {
+							// dump('found FQI (literal) ${fqi}')
+						}
+						code_ast.body.delete(j)
+						delete_indicies << i
+						new_top_level << tl_stmt
+						break
+					}
+				} else if tl_stmt is ast.StructDeclStmt {
+					if tl_stmt.scope_id == module_id && tl_stmt.ident == ident {
+						// dump('found FQI (struct) ${fqi}')
+						code_ast.body.delete(j)
+						delete_indicies << i
+						new_top_level << tl_stmt
+						break
+					}
+				}
+			}
+		}
+
+		// for i, fqi in top_level_ordered {
+		// 	if i !in delete_indicies {
+		// 		dump('Ordering did not handle: ${fqi}')
+		// 	}
+		// }
+
+		new_top_level << code_ast.body
+		new_top_level << main_decl_stmt
+		code_ast.body = new_top_level
+		// dump(top_level_ordered)
+		// dump(code_ast)
+	}
 }
 
 pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
@@ -317,10 +404,10 @@ fn usage_collect_cb(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 	return ast.FnVisitControl{}
 }
 
-fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
+// rewrite rewrites the program AST in various ways that makes the program more reliable.
+pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
+	mut facts := c.facts
 	mut fn_decls := []DeclStmtSortInfo{}
-	mut fn_calls := []ast.CallExpr{}
-	mut fn_call_heat := map[string]int{}
 
 	facts.stats.usages.clear()
 	code_ast.visit_node(mut code_ast, usage_collect_cb, facts)
@@ -350,7 +437,6 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 						if call.is_recursive {
 							continue
 						}
-						fn_call_heat[ssk]++
 					}
 				}
 				fn_decls << DeclStmtSortInfo{
@@ -362,30 +448,9 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 			} else {
 				new_program_body << stmt
 			}
-		} else if stmt is ast.ExprStmt {
-			if stmt.expr is ast.CallExpr {
-				fn_calls << stmt.expr
-			} else {
-				new_program_body << stmt
-			}
 		} else {
 			new_program_body << stmt
 		}
-	}
-
-	for mut fn_decl in fn_decls {
-		if heat := fn_call_heat[fn_decl.ident] {
-			fn_decl.heat = heat
-		}
-		fn_decl.weight = fn_decl.heat - (fn_decl.usage.rt_calls + fn_decl.usage.references)
-		if fn_decl.ident == w.c_main_fn_scope_id {
-			fn_decl.weight = -2 * fn_decls.len
-		}
-	}
-
-	if facts.has_main_fn {
-		// TODO: bite it and do a full dependency graph on top-level statements (except in no-main/script mode)
-		fn_decls.sort(a.weight > b.weight)
 	}
 
 	$if trace_facts ? {
@@ -409,7 +474,7 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") functions heat (no fn declarations)')
 		}
 		for fn_decl in fn_decls {
-			eprintln('>  * ${fn_decl.ident} weight: ${fn_decl.weight} heat: ${fn_decl.heat} references: ${fn_decl.usage.references} calls: ${
+			eprintln('>  * ${fn_decl.ident} references: ${fn_decl.usage.references} calls: ${
 				fn_decl.usage.ct_calls + fn_decl.usage.rt_calls} (${fn_decl.usage.ct_calls} comptime / ${fn_decl.usage.rt_calls} runtime)')
 		}
 	}
@@ -433,12 +498,6 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 			code_ast.body << stmt
 		}
 
-		for fn_call in fn_calls {
-			code_ast.body << ast.Stmt(ast.ExprStmt{
-				expr: fn_call
-			})
-		}
-
 		code_ast.body << ast.Stmt(ast.ExprStmt{
 			expr: ast.CallExpr{
 				callee:   ast.Expr(ast.IdentExpr{
@@ -450,37 +509,4 @@ fn initial_steps(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
 		})
 		facts.update_usage(w.c_main_fn_scope, w.c_main_fn_scope_id, references: 1, rt_calls: 1)
 	}
-}
-
-fn enrich_struct_init_exprs(mut code_ast ast.AST, mut facts Facts, config FinalizeConfig) {
-	// NOTE: So... When initializing a struct in code with an empty (or partial) body: `s := Struct{}`
-	// We need to set default "0" values for fields not explicitly mentioned.
-	// We do that here so the AST contain the values instead of having to look it up somehow independently
-	// for each backend. Especially useful for the bytecode compiler.
-	fn_v := fn (mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) ast.FnVisitControl {
-		mut facts := unsafe { &Facts(user_ptr) }
-		if mut node is ast.Expr {
-			if mut node is ast.StructInitExpr {
-				// key := ScopeKey.from_id('${stmt.scope_id}.${ident}')
-				// type_type, scope := facts.find_type_or_error(ident, key) or {
-				// 	panic('(${@FILE_LINE}) could not find type for ${ident}')
-				// }
-				ident := '${code_ast.scope_id}.${node.type_ident}'
-				if decl := facts.struct_decls[ident] {
-					for field in decl.fields {
-						if !node.has_field(field.ident) {
-							default := if default_expr := field.default {
-								default_expr
-							} else {
-								field.default_value()
-							}
-							node.add_field(field.ident, ident, default)
-						}
-					}
-				}
-			}
-		}
-		return ast.FnVisitControl{}
-	}
-	code_ast.visit_node(mut code_ast, fn_v, facts)
 }

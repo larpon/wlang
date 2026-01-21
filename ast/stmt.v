@@ -211,6 +211,15 @@ pub fn (sds &StructDeclStmt) type() types.Struct {
 	return st
 }
 
+pub fn (sds &StructDeclStmt) get_field(ident string) !StructField {
+	for field in sds.fields {
+		if field.ident == ident {
+			return field
+		}
+	}
+	return error('(@FILE_LINE): field "${ident}" not found on StructDeclStmt "${sds.ident}"')
+}
+
 // `field <type>`
 pub struct StructField {
 pub mut:
@@ -227,6 +236,7 @@ pub fn (sf &StructField) type() types.Field {
 	}
 }
 
+// TODO: remove
 pub fn (sf &StructField) default_value() Expr {
 	return match sf.type.w() {
 		.int {

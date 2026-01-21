@@ -14,6 +14,19 @@ mut:
 // 	s.graph[id] = dependencies
 // }
 
+// add_once adds 'dependencies' to `id` in the graph, if not already found
+pub fn (mut s Solver) add_once(id string, dependencies []string) {
+	if dependencies.len == 0 {
+		s.add_to(id, dependencies)
+		return
+	}
+	for dependency in dependencies {
+		if dependency !in s.graph[id] {
+			s.graph[id] << dependency
+		}
+	}
+}
+
 // add_to adds 'dependencies' to `id` in the graph
 pub fn (mut s Solver) add_to(id string, dependencies []string) {
 	s.graph[id] << dependencies

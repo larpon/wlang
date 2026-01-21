@@ -3,6 +3,7 @@ module parser
 import w
 import w.ast
 import w.types
+import w.facts as _ { ScopeKey }
 
 pub fn (mut p Parser) stmt() ast.Stmt {
 	if p.skip() {
@@ -132,13 +133,17 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 		)
 	}
 	is_const := tok_assign.kind == .colon_colon
+
+	mut scope := p.facts.cur_scope()
+	scope_id := scope.name
+
 	p.state.variable_ident = ident.lexeme
 	defer {
 		p.state.variable_ident = ''
 	}
 	value := p.expr(.lowest)
 
-	// TODO: move to a CAT check step... ?
+	// TODO: move to a CAT check step or via the top level graph solver... ?
 	if e := value.lookup_ident(ident.lexeme) {
 		// a := a
 		if e is ast.IdentExpr {
@@ -148,8 +153,6 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 		}
 	}
 
-	mut scope := p.facts.cur_scope()
-	scope_id := scope.name
 	decl_stmt := ast.DeclStmt{
 		pos:      ident.pos()
 		ident:    ident.lexeme
@@ -432,6 +435,14 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 		)
 	}
 
+	if p.mode == .normal {
+		if p.state.depth == 0 {
+			fqi := '${p.facts.cur_scope_id()}.${ident}'
+			p.facts.solver.add_once(fqi, [])
+		}
+		// dump(p.facts.solver)
+	}
+
 	mut st := types.Struct{
 		ident: ident
 	}
@@ -443,11 +454,13 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 	}
 
 	mut scope := p.scope()
+	fqi := '${p.facts.cur_scope_id()}.${ident}'
 	// empty bodied struct
 	if p.match(.rcbr) {
 		if p.mode == .types && p.state.types_pass == 1 {
 			type_obj, _ := p.facts.find_type(ident, p.facts.key)
 			if type_obj == none {
+				p.facts.scope(ScopeKey.from_id('${scope.name}.${ident}')) // NOTE: creating a scope for the struct is undecided - for now we have one.
 				scope.insert(ident, types.Type(st)) or { panic(err) }
 			} else {
 				ost := type_obj as types.Struct
@@ -455,11 +468,16 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 				scope.update(ident, types.Type(st)) or { panic(err) } // TODO: upsert ??
 			}
 		}
-		return ast.StructDeclStmt{
+
+		struct_decl_stmt := ast.StructDeclStmt{
 			pos:      start_pos
 			ident:    ident
 			scope_id: p.facts.cur_scope_id()
 		}
+		// TODO: find a way out of this dependency via some lighter data structure in the types system??
+		p.facts.struct_decls[fqi] = struct_decl_stmt
+
+		return struct_decl_stmt
 	}
 	mut fields := []ast.StructField{}
 	for !p.done() {
@@ -474,6 +492,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 			if p.mode == .types && p.state.types_pass == 1 {
 				type, _ := p.facts.find_type(ident, p.facts.key)
 				if type == none {
+					p.facts.scope(ScopeKey.from_id('${scope.name}.${ident}')) // NOTE: creating a scope for the struct is undecided - for now we have one.
 					scope.insert(ident, types.Type(st)) or { panic(err) }
 				} else {
 					ost := type as types.Struct
@@ -481,12 +500,16 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 					scope.update(ident, types.Type(st)) or { panic(err) } // TODO: upsert ??
 				}
 			}
-			return ast.StructDeclStmt{
+			struct_decl_stmt := ast.StructDeclStmt{
 				pos:      start_pos
 				ident:    ident
 				scope_id: p.facts.cur_scope_id()
 				fields:   fields
 			}
+			// TODO: find a way out of this dependency via some lighter data structure in the types system??
+			p.facts.struct_decls[fqi] = struct_decl_stmt
+
+			return struct_decl_stmt
 		}
 	}
 	return p.error_stmt('(${@FILE_LINE}) could not find end of struct declaration statement body',
@@ -610,13 +633,6 @@ pub fn (mut p Parser) comp_time_stmt() ast.Stmt {
 
 	expr := p.expr(.lowest)
 
-	// if p.prev().kind == .rpar {
-	// p.index-- // TODO: this is odd. If not here `primary_expr` will do `p.next()` as part of it's loop. Figure out how to do this in a nice way
-	// $if trace_parser ? {
-	// 	p.trace('+ TODO HACK +', @FN)
-	// }
-	// }
-
 	if p.mode == .normal {
 		p.facts.stats.comptime_stmt++
 	}
@@ -629,9 +645,6 @@ pub fn (mut p Parser) comp_time_stmt() ast.Stmt {
 }
 
 fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt) ! {
-	if p.mode != .normal {
-		return
-	}
 	mut facts := p.facts
 	mut scope := facts.scope(facts.key)
 
@@ -639,15 +652,57 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt) ! {
 	var_value := decl_stmt.value
 	// var_scope_id := decl_stmt.scope_id
 
+	// NOTE: top-level literals, e.g `x :: 42`, can be registered early
+	if p.mode == .types && p.state.types_pass == 1 {
+		if var_value.is_literal() {
+			var_obj, _ := p.facts.find_var(var_ident, facts.key)
+			if var_obj == none {
+				scope.insert(var_ident, types.Var{
+					// pos: node.pos
+					ident: var_ident
+					type:  p.infer_type_from_expr(var_value)
+				}) or { panic(err) }
+			}
+		}
+	}
+
+	if p.mode == .types {
+		if !var_value.is_literal() {
+			if var_value is ast.IdentExpr {
+				var_obj, _ := p.facts.find_var(var_ident, facts.key)
+				if var_obj == none {
+					ident := var_value.value
+					ident_var, ident_scope_def := facts.find_var(ident, facts.key)
+					if ident_var != none {
+						var := types.Var{
+							ident: var_ident
+							type:  types.TRef{
+								scope_id: ident_scope_def.name
+								ident:    ident_var.ident
+							}
+						}
+						scope.insert(var_ident, var) or {
+							return error('(${@FILE_LINE}) error inserting IdentExpr to scope "${var_ident}": ${err.msg()}')
+						}
+					}
+				}
+			}
+		}
+	}
+
+	if p.mode != .normal {
+		return
+	}
+
 	mut type_opt, _ := facts.find_type(var_ident, facts.key)
 	if type_opt != none {
 		if type_opt is types.FnType {
 			// NOTE: function types are handled in p.fn_expr ...
-			// c.complete_types_expr(mut decl_stmt.value, config)!
 			return
 		}
 		return error('(${@FILE_LINE}) variable "${var_ident}" already declared as type "${type_opt.type_name()}"')
 	}
+
 	// x := <type ident>{[key: <expr>]}
 	if var_value is ast.StructInitExpr {
 		// dump(var_value)
@@ -666,15 +721,6 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt) ! {
 		}
 		scope.insert(var_ident, var) or {
 			return error('(${@FILE_LINE}) error inserting StructInitExpr to scope "${var_ident}": ${err.msg()}')
-		}
-	} else if var_value is ast.IntegerLitExpr {
-		var := types.Var{
-			// pos: node.pos
-			ident: var_ident
-			type:  types.primitive(.int)
-		}
-		scope.insert(var_ident, var) or {
-			return error('(${@FILE_LINE}) error inserting IntegerLitExpr to scope "${var_ident}": ${err.msg()}')
 		}
 	} else if var_value is ast.FnExpr {
 		if !var_value.is_method {

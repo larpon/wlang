@@ -52,7 +52,7 @@ pub:
 
 pub struct State {
 pub mut:
-	types_pass      u8 = 0
+	types_pass      u8
 	is_inside_scope bool
 	anonymous       int
 	variable_ident  string
@@ -92,6 +92,7 @@ pub fn (mut p Parser) reset() {
 	p.ignore = c_default_ignored_tokens
 	p.state = State{}
 	p.facts.reset_key()
+	p.facts.solver.reset()
 	// p.errors.clear()
 }
 
@@ -275,6 +276,7 @@ pub fn (mut p Parser) parse() !ast.AST {
 	for !p.done() {
 		code_ast.body << p.stmt()
 	}
+
 	return code_ast
 }
 

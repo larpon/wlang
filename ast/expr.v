@@ -511,7 +511,7 @@ pub struct FnParameter {
 pub mut:
 	pos   w.Pos
 	ident string
-	type  types.Type
+	type  types.Type // TODO: is this really needed anymore ??
 	// is_mut bool
 }
 

@@ -1,6 +1,7 @@
 module facts
 
 import w.ast
+import w.dag
 import w.types
 import w.bytecode as bc
 
@@ -21,10 +22,12 @@ pub mut:
 	stats        Stats
 	scopes       map[string]&Scope
 	modules      map[string]ast.AST
-	struct_decls map[string]ast.StructDeclStmt
-	fn_cache     map[string]bc.Fn // [<global.module>] -> Fn
+	struct_decls map[string]ast.StructDeclStmt // TODO: find a way out of this dependency via some lighter data structure in the types system??
+	fn_cache     map[string]bc.Fn              // [<global.module>] -> Fn
 	// TODO: used by VM compiler instances... should they live here?
 	vm_struct_method_index map[string]int
+	// DAG
+	solver dag.Solver
 }
 
 pub struct Stats {
@@ -116,6 +119,14 @@ pub fn (k &ScopeKey) id() string {
 	return k.s.join('.')
 }
 
+pub fn (k &ScopeKey) top_level_id() string {
+	return if k.s.len > 3 {
+		'${k.s[0]}.${k.s[1]}.${k.s[2]}'
+	} else {
+		k.id()
+	}
+}
+
 pub fn (k &ScopeKey) module_id() string {
 	if k.s.len == 0 {
 		panic('(${@FILE_LINE}) can not get cur_module_id...')
@@ -157,7 +168,13 @@ pub fn (mut f Facts) find_scope(key ScopeKey) ?&Scope {
 	return f.scopes[k] or { none }
 }
 
-pub fn (f &Facts) find_object(ident string, key ScopeKey) (?types.Object, &Scope) {
+@[params]
+pub struct FindConfig {
+pub:
+	var_refs bool = true
+}
+
+pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?types.Object, &Scope) {
 	mut k := key
 	id := k.id()
 	k_len := k.len()
@@ -166,7 +183,7 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey) (?types.Object, &Scope
 		end := k.s[k_len - 1]
 		if end != ident && end.is_title() {
 			s_id := id.all_before_last('.')
-			t, _ := f.find_type(end, ScopeKey.from_id(s_id))
+			t, _ := f.find_type(end, ScopeKey.from_id(s_id), config)
 			if t != none {
 				if t is types.Struct {
 					// NOTE: `v -d trace_facts -d dump_source run cmd/main.v 'struct Struct{f1 int = 42}; fn (s Struct) m1() int { return s.f1 }; st :: Struct{}; st.f1; st.m1()'`
@@ -186,7 +203,7 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey) (?types.Object, &Scope
 		if k_len > 0 {
 			k.pop()
 			// eprintln('> facts scope trying further up in "${k.id()}"')
-			return f.find_object(ident, k)
+			return f.find_object(ident, k, config)
 		}
 		return none, unsafe { nil }
 	}
@@ -197,25 +214,39 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey) (?types.Object, &Scope
 	if mut obj != none {
 		if mut obj is types.Var {
 			if mut obj.type is types.TRef {
-				t, _ := f.find_type_or_error(obj.type.ident, ScopeKey.from_id(obj.type.scope_id)) or {
-					panic('(${@FILE_LINE}) unknown find_object TRef type: ${err.msg()}')
+				t, _ := f.find_object_or_error(obj.type.ident, ScopeKey.from_id(obj.type.scope_id),
+					config) or { panic('(${@FILE_LINE}) unknown find_object TRef: ${err.msg()}') }
+				if t is types.Type {
+					obj.type = t
+				} else if t is types.Var {
+					if config.var_refs {
+						obj.type = t.type
+					}
 				}
-				obj.type = t
 			}
 		}
 	} else {
 		if k_len > 0 {
 			k.pop()
 			// eprintln('trying further up in "${k.id()}"')
-			return f.find_object(ident, k)
+			return f.find_object(ident, k, config)
 		}
 	}
 	// eprintln('found "${ident}" in scope "${key.id()}"!')
 	return obj, scope
 }
 
-pub fn (f &Facts) find_var(ident string, key ScopeKey) (?types.Var, &Scope) {
-	obj_opt, scope := f.find_object(ident, key)
+pub fn (f &Facts) find_object_or_error(ident string, key ScopeKey, config FindConfig) !(types.Object, &Scope) {
+	obj_type, scope := f.find_object(ident, key, config)
+	if obj_type == none {
+		return error('(${@FILE_LINE}) could not find object identifier "${ident}" from scope id "${key.id()}"')
+	} else {
+		return obj_type, scope
+	}
+}
+
+pub fn (f &Facts) find_var(ident string, key ScopeKey, config FindConfig) (?types.Var, &Scope) {
+	obj_opt, scope := f.find_object(ident, key, config)
 
 	if obj_opt != none {
 		if obj_opt is types.Var {
@@ -225,8 +256,8 @@ pub fn (f &Facts) find_var(ident string, key ScopeKey) (?types.Var, &Scope) {
 	return none, unsafe { nil }
 }
 
-pub fn (f &Facts) find_type(ident string, key ScopeKey) (?types.Type, &Scope) {
-	obj_opt, scope := f.find_object(ident, key)
+pub fn (f &Facts) find_type(ident string, key ScopeKey, config FindConfig) (?types.Type, &Scope) {
+	obj_opt, scope := f.find_object(ident, key, config)
 
 	if obj_opt != none {
 		if obj_opt is types.Type {
@@ -236,8 +267,8 @@ pub fn (f &Facts) find_type(ident string, key ScopeKey) (?types.Type, &Scope) {
 	return none, unsafe { nil }
 }
 
-pub fn (f &Facts) find_type_or_error(ident string, key ScopeKey) !(types.Type, &Scope) {
-	obj_type, scope := f.find_type(ident, key)
+pub fn (f &Facts) find_type_or_error(ident string, key ScopeKey, config FindConfig) !(types.Type, &Scope) {
+	obj_type, scope := f.find_type(ident, key, config)
 	if obj_type == none {
 		return error('(${@FILE_LINE}) could not find type identifier "${ident}" from scope id "${key.id()}"')
 	} else {
@@ -245,8 +276,8 @@ pub fn (f &Facts) find_type_or_error(ident string, key ScopeKey) !(types.Type, &
 	}
 }
 
-pub fn (f &Facts) find_var_or_error(ident string, key ScopeKey) !(types.Var, &Scope) {
-	obj_var, scope := f.find_var(ident, key)
+pub fn (f &Facts) find_var_or_error(ident string, key ScopeKey, config FindConfig) !(types.Var, &Scope) {
+	obj_var, scope := f.find_var(ident, key, config)
 	if obj_var == none {
 		return error('(${@FILE_LINE}) could not find var identifier "${ident}" from scope id "${key.id()}"')
 	} else {

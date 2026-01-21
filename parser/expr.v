@@ -184,12 +184,73 @@ pub fn (mut p Parser) ident_expr() ast.Expr {
 	tok := p.cur()
 	// start_pos := tok.pos()
 
-	if tok.lexeme.starts_with_capital() {
+	ident := tok.lexeme
+
+	if p.mode == .normal {
+		if p.state.depth == 0 {
+			var_obj, _ := p.facts.find_var(ident, p.facts.key)
+			if var_obj != none {
+				var_type := var_obj.type
+				if var_type !is types.Primitive {
+				} else {
+					fqi := p.facts.key.top_level_id()
+					depqi := '${p.facts.cur_scope_id()}.${ident}'
+					p.facts.solver.add_once(fqi, [depqi])
+				}
+			}
+		} else {
+			var_obj, var_scope := p.facts.find_var(ident, p.facts.key, var_refs: false)
+			if var_obj != none {
+				var_type := var_obj.type
+				if var_type is types.TRef {
+					fqi := p.facts.key.top_level_id()
+					depqi := '${var_type.scope_id}.${var_type.ident}'
+					p.facts.solver.add_once(fqi, [depqi])
+				} else if var_type !is types.Primitive {
+					_, type_scope := p.facts.find_type_or_error(var_type.ident(), p.facts.key) or {
+						eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${var_type.ident()}", that is a sign of incomplete type parsing: ${err.msg()}')
+						unsafe {
+							goto todo
+						}
+						// BUG:
+						return p.no_expr()
+					}
+					fqi := var_scope.name
+					depqi := '${type_scope.name}.${var_type.ident()}'
+					p.facts.solver.add_once(fqi, [depqi])
+				}
+			} else {
+				ident_type, type_scope := p.facts.find_type_or_error(ident, p.facts.key) or {
+					eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}')
+					unsafe {
+						goto todo
+					}
+					// BUG:
+					return p.no_expr()
+				}
+				fqi := p.facts.key.top_level_id()
+				mut depqi := '${type_scope.name}.${ident_type.ident()}'
+				if ident_type is types.FnType {
+					depqi = '${type_scope.name}.${ident}'
+					if fqi == depqi {
+						// recursive function
+						unsafe {
+							goto todo
+						}
+					}
+				}
+				p.facts.solver.add_once(fqi, [depqi])
+			}
+		}
+	}
+
+	todo:
+	if ident.starts_with_capital() {
 		return p.struct_init_expr()
 	}
 	return ast.IdentExpr{
 		pos:      tok.pos()
-		value:    tok.lexeme
+		value:    ident
 		scope_id: p.facts.cur_scope_id()
 	}
 }
@@ -356,7 +417,6 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 				}
 			}
 		}
-		// }
 	}
 
 	return ast.CallExpr{
@@ -604,6 +664,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 					ident:    receiver.type.ident()
 				}
 			}
+			// dump(ident)
 			scope_body.insert(receiver.ident, var) or { panic(err) }
 		} else {
 			obj_opt, _ := p.facts.find_object(ident, p.facts.key)
@@ -613,6 +674,17 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 				mut fn_s := p.facts.scope(k)
 				fn_s.insert(ident, types.Type(fn_type)) or { panic(err) }
 			}
+		}
+	}
+
+	if p.mode == .normal {
+		if is_method {
+			receiver := parameters[0]
+			fqi := '${scope_def.name}.${receiver.type.ident()}'
+			p.facts.solver.add_once('${fqi}.${ident}', [fqi])
+		} else {
+			fqi := '${scope_def.name}.${ident}'
+			p.facts.solver.add_once(fqi, [])
 		}
 	}
 
@@ -706,27 +778,38 @@ pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
 		)
 	}
 
-	// if p.mode != .types {
-	// 	if left is ast.MemberExpr {
-	// 		left_most := left.left_most()
-	// 		if left_most is ast.IdentExpr {
-	// 			dump(left.ident)
-	// 			dump(ident.lexeme)
-	// 			dump(left_most)
-	// 			// if tok.lexeme in p.imports {}
-	// 			// if p.peek(1).kind == .dot && p.peek(2) == .ident {
-	// 			//
-	// 			// }
-	// 		}
-	// 	}
-	// }
-
-	return ast.MemberExpr{
+	member_expr := ast.MemberExpr{
 		pos:      start_pos
 		ident:    ident.lexeme
 		left:     left
 		scope_id: p.facts.cur_scope_id()
 	}
+
+	if p.mode == .normal {
+		if left is ast.IdentExpr {
+			l_ident := left.value
+			r_ident := ident.lexeme
+
+			// TODO: handle module idents
+			l_var_obj, l_var_scope := p.facts.find_var_or_error(l_ident, p.facts.key) or {
+				eprintln('TODO: (${@FILE_LINE}) could not get var of left ident in member expr, that is a sign of incomplete type parsing: ${err.msg()}')
+				return member_expr
+			}
+			l_type_obj, l_type_scope := p.facts.find_type_or_error(l_var_obj.type.ident(),
+				p.facts.key) or {
+				panic('(${@FILE_LINE}) could not get type of left ident in member expr, that is a sign of incomplete type parsing: ${err.msg()}')
+			}
+
+			if l_type_obj is types.Struct {
+				fqi := l_var_scope.name
+				// dump(fqi)
+				dep_fqi := '${l_type_scope.name}.${l_type_obj.ident}.${r_ident}'
+				// dump(dep_fqi)
+				p.facts.solver.add_once(fqi, [dep_fqi])
+			}
+		}
+	}
+	return member_expr
 }
 
 // <ident>{ f1: <expr>, f2: ... }
@@ -806,12 +889,38 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 		}
 	}
 
-	return ast.StructInitExpr{
+	mut struct_init_expr := ast.StructInitExpr{
 		pos:        start_pos
 		type_ident: ident.lexeme
 		// type_module
 		fields: fields
 	}
+
+	if p.mode == .normal {
+		type, scope := p.facts.find_type_or_error(ident.lexeme, p.facts.key) or {
+			panic('(${@FILE_LINE}) could not get type of StructInitExpr ident "${ident.lexeme}", that is a sign of incomplete type parsing: ${err.msg()}')
+		}
+		type_st := type as types.Struct
+		// dump(type_st)
+		fqi := '${scope.name}.${ident.lexeme}'
+		if decl := p.facts.struct_decls[fqi] {
+			for field in type_st.fields {
+				if !struct_init_expr.has_field(field.ident) {
+					decl_field := decl.get_field(field.ident) or {
+						panic('(${@FILE_LINE}) could not get field StructInitExpr ident "${ident.lexeme}": ${err.msg()}')
+					}
+					default := if default_expr := decl_field.default {
+						default_expr
+					} else {
+						decl_field.default_value()
+					}
+					struct_init_expr.add_field(field.ident, fqi, default)
+				}
+			}
+		}
+	}
+
+	return struct_init_expr
 }
 
 pub fn (mut p Parser) array_init_expr() ast.Expr {
