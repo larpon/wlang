@@ -136,7 +136,7 @@ pub fn (e &Expr) lookup_ident(ident string) ?Expr {
 					return expr
 				}
 			}
-			mut cap_has := false
+
 			if cap := e.cap {
 				if expr := cap.lookup_ident(ident) {
 					return expr
