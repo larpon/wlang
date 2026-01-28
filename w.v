@@ -1,5 +1,6 @@
 module w
 
+pub const c_global_ident = 'global'
 pub const c_main_fn_ident = 'main'
 pub const c_main_fn_scope = 'global.main'
 pub const c_main_fn_scope_id = 'global.main.main'
@@ -130,8 +131,9 @@ pub const print_identifiers = [
 ]!
 
 pub enum CompileTimeIdent {
-	run
 	import
+	run
+	if
 }
 
 pub enum Language {

@@ -58,7 +58,7 @@ pub fn (mut f Fmt) walk(stmt Stmt) string {
 			// }
 		}
 		DeclStmt {
-			assign := if stmt.is_const { '::' } else { ':=' }
+			assign := if stmt.hints.has(.const) { '::' } else { ':=' }
 			expr := f.expr(stmt.value)
 			s += '${indents}${stmt.ident} ${assign} ${expr}\n'
 		}
@@ -134,7 +134,7 @@ pub fn (mut f Fmt) walk(stmt Stmt) string {
 			s += ';'
 		}
 		CompTimeStmt {
-			s += '${indents}\$${stmt.ident} ${f.expr(stmt.expr)}}\n'
+			s += '${indents}\$${stmt.ident} ${f.walk(stmt.stmt)}}\n'
 		}
 		// Comment {
 		// 	s += '${stmt.tok.lexeme}\n'

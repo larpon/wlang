@@ -2,14 +2,17 @@ module ast
 
 import w
 
-pub const c_no_stmt = Stmt{}
-pub const c_no_expr = Expr{}
-
 pub type Node = Expr | Stmt | AST
 
 pub enum ASTType {
 	program
 	module
+}
+
+@[flag]
+pub enum Hints {
+	const
+	compile_time_const
 }
 
 pub struct AST {
@@ -44,6 +47,15 @@ pub fn (a &AST) scope_string() string {
 		body += '${stmt.scope_string()}'
 	}
 	return body
+}
+
+pub fn (a &AST) lookup_ident(ident string) ?Expr {
+	for stmt in a.body {
+		if expr := stmt.lookup_ident(ident) {
+			return expr
+		}
+	}
+	return none
 }
 
 pub fn (mut a AST) visit_node(mut node Node, fun FnVisitNode, ctx voidptr) {
@@ -128,7 +140,7 @@ pub fn (mut a AST) visit_stmt(mut stmt Stmt, fun FnVisitNode, ctx voidptr) {
 			// }
 		}
 		CompTimeStmt {
-			a.visit_expr(mut stmt.expr, fun, ctx)
+			a.visit_stmt(mut stmt.stmt, fun, ctx)
 		}
 	}
 }
@@ -224,4 +236,26 @@ pub fn (mut a AST) error(msg string, error_config ErrorConfig) {
 
 	// TODO: make logic for syncronization of parser state somehow:
 	// https://craftinginterpreters.com/parsing-expressions.html#synchronizing-a-recursive-descent-parser
+}
+
+pub fn no_stmt(hint string) Stmt {
+	return ErrorStmt{
+		value: w.WError{
+			text:    'undefined statement'
+			details: w.Details{
+				text: hint
+			}
+		}
+	}
+}
+
+pub fn no_expr(hint string) Expr {
+	return ErrorExpr{
+		value: w.WError{
+			text:    'undefined statement'
+			details: w.Details{
+				text: hint
+			}
+		}
+	}
 }

@@ -35,9 +35,9 @@ pub fn make(config Config) Parser {
 }
 
 pub enum Mode as u8 {
-	normal
-	types
-	fmt
+	normal // 1 pass
+	types  // 2 sub passes
+	fmt    // 1 pass for formatter only
 }
 
 @[params]
@@ -50,12 +50,18 @@ pub:
 	mode   Mode
 }
 
+pub struct DeclData {
+pub mut:
+	ident string
+	hints ast.Hints = ~ast.Hints.zero()
+}
+
 pub struct State {
 pub mut:
 	types_pass      u8
 	is_inside_scope bool
 	anonymous       int
-	variable_ident  string
+	decl_stack      []DeclData
 	depth           int
 }
 
@@ -300,14 +306,6 @@ fn (mut p Parser) skip() bool {
 		}
 	}
 	return skip
-}
-
-fn (mut p Parser) no_stmt() ast.Stmt {
-	return ast.c_no_stmt
-}
-
-fn (mut p Parser) no_expr() ast.Expr {
-	return ast.c_no_expr
 }
 
 @[params]

@@ -183,6 +183,19 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 						panic('(${@FILE_LINE}) expected struct type for ("${ident_left}" left hand side) of member ${ident} but got "${obj_type.type_name()}"')
 					}
 				} else {
+					if module_ := c.facts().modules[ident_left] {
+						module_id := module_.scope_id
+						module_scope_key := ScopeKey.from_id(module_id)
+						m_obj_opt, _ := c.facts().find_object(ident, module_scope_key)
+						if m_obj_opt != none {
+							if mod_expr := module_.lookup_ident(ident) {
+								c.expr(mod_expr)
+								return
+							} else {
+								panic('(${@FILE_LINE}) looking up "${ident}" expression in module ${ident_left} failed. Nothing found. This should not happen')
+							}
+						}
+					}
 					panic('(${@FILE_LINE}) could not find type of ("${ident_left}" left hand side) of member ${ident}.
 This can happen if "${ident_left}" is a module, figure out how far we can do comptime replacements in the CAT comptime step
 or how much can be done at run time...')

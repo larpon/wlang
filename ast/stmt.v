@@ -25,6 +25,95 @@ pub enum LoopStyle {
 	while
 }
 
+pub fn (s &Stmt) lookup_ident(ident string) ?Expr {
+	match s {
+		ErrorStmt {
+			return none
+		}
+		AssertStmt {
+			return s.expr.lookup_ident(ident)
+		}
+		PrintStmt {
+			return s.expr.lookup_ident(ident)
+		}
+		BlockStmt {
+			for stmt in s.body {
+				if expr := stmt.lookup_ident(ident) {
+					return expr
+				}
+			}
+		}
+		ExprStmt {
+			return s.expr.lookup_ident(ident)
+		}
+		DeclStmt {
+			if s.ident == ident {
+				return s.value
+			}
+			return s.value.lookup_ident(ident)
+		}
+		IfStmt {
+			if res := s.cond.lookup_ident(ident) {
+				return res
+			}
+			if res := s.body.lookup_ident(ident) {
+				return res
+			}
+			for elif in s.elseif {
+				if res := elif.cond.lookup_ident(ident) {
+					return res
+				}
+				if res := elif.body.lookup_ident(ident) {
+					return res
+				}
+			}
+			if el := s.else {
+				return el.lookup_ident(ident)
+			}
+		}
+		ForStmt {
+			if init := s.init {
+				if res := init.lookup_ident(ident) {
+					return res
+				}
+			}
+			if cond := s.cond {
+				if res := cond.lookup_ident(ident) {
+					return res
+				}
+			}
+			if incr := s.incr {
+				if res := incr.lookup_ident(ident) {
+					return res
+				}
+			}
+			return s.body.lookup_ident(ident)
+		}
+		BreakStmt, ContinueStmt {
+			return none
+		}
+		ReturnStmt {
+			if expr := s.expr {
+				return expr.lookup_ident(ident)
+			}
+		}
+		StructDeclStmt {
+			// Usually returns none unless you are looking for the struct name itself
+			if s.ident == ident {
+				// If you have a way to represent the struct as an Expr, return it here
+				return none
+			}
+		}
+		SemicolonStmt {
+			return none
+		}
+		CompTimeStmt {
+			return s.stmt.lookup_ident(ident)
+		}
+	}
+	return none
+}
+
 pub fn (s Stmt) scope_string() string {
 	return match s {
 		ErrorStmt {
@@ -47,7 +136,7 @@ pub fn (s Stmt) scope_string() string {
 			'${s.expr.scope_string()}'
 		}
 		DeclStmt {
-			op := if s.is_const { '::' } else { ':=' }
+			op := if s.hints.has(.const) { '::' } else { ':=' }
 			'${s.ident} ${op} ${s.value.scope_string()}'
 		}
 		IfStmt {
@@ -85,7 +174,7 @@ pub fn (s Stmt) scope_string() string {
 			''
 		}
 		CompTimeStmt {
-			'\$${s.ident} ${s.expr.scope_string()}'
+			'\$${s.ident} ${s.stmt.scope_string()}'
 		}
 	}
 }
@@ -134,7 +223,7 @@ pub mut:
 	ident    string
 	scope_id string
 	value    Expr
-	is_const bool
+	hints    Hints = ~Hints.zero()
 }
 
 // `if <expr> { <stmt> }`
@@ -193,6 +282,7 @@ pub mut:
 	scope_id string
 	// array is used to be able control/maintain the order
 	fields []StructField
+	hints  Hints = .const
 }
 
 pub fn (sds &StructDeclStmt) scope_id() string {
@@ -265,11 +355,11 @@ pub mut:
 	pos w.Pos
 }
 
-// $<ident> <expr>
+// $<ident> <expr or stmt>
 pub struct CompTimeStmt {
 pub mut:
 	pos   w.Pos
 	ident w.CompileTimeIdent
-	expr  Expr
+	stmt  Stmt
 	// scope_id string
 }

@@ -24,8 +24,6 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 		return
 	}
 
-	c.imports(mut code_ast)!
-
 	mut nc := vm.make_compiler(vm.CompilerConfig{ facts: c.facts })
 
 	nc.init(.script)
@@ -73,13 +71,25 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 		return
 	}
 
+	// dump(c.facts.stats.comptime_stmt)
+	mut nc := vm.make_compiler(vm.CompilerConfig{ facts: c.facts })
+	nc.init(.script)
+
+	// TODO: make no_stmt/0 and no_expr/0 parser methods take args so they can be traced somehow:
+	// See output of: `v -g -d dump_source run cmd/main.v tests/vm/compile_time_if_stmt_with_main.w`
+
+	// if code_ast.type == .program {
+	// code_ast.dump()
+	// }
+
+	// eprintln('1st PASS')
 	c.facts.reset_key()
 	for i := 0; i < code_ast.body.len; i++ {
 		stmt := code_ast.body[i]
 		if stmt is ast.CompTimeStmt {
 			if stmt.ident == .import {
 				// dump(stmt)
-				module_ident := (stmt.expr as ast.IdentExpr).value
+				module_ident := ((stmt.stmt as ast.ExprStmt).expr as ast.IdentExpr).value
 				c.facts.stats.comptime_stmt--
 				defer {
 					code_ast.body.delete(i)
@@ -99,7 +109,7 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 
 				source_code := os.read_file(module_file)!
 				$if dump_source ? {
-					eprintln('> cat compile module "${module_ident}" source code:')
+					eprintln('> cat import compile module "${module_ident}" source code:')
 					eprintln(source_code)
 				}
 
@@ -128,7 +138,7 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 				mut module_ast := p.parse()!
 				module_ast.type = .module
 				$if dump_ast ? {
-					eprintln('> cat parsed module "${module_ident}" AST:')
+					eprintln('> cat import parsed module "${module_ident}" AST:')
 					module_ast.dump()
 				}
 				if p.errors.len > 0 {
@@ -150,25 +160,295 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 				}
 
 				$if dump_module ? {
-					eprintln('> cat final module "${module_ident}" AST:')
+					eprintln('> cat import final module "${module_ident}" AST:')
 					module_ast.dump()
 				}
 
 				c.facts.default_key()
 
 				c.facts.modules[module_ident] = module_ast
+			} else if stmt.ident == .if {
+				// dump(stmt)
+				if_stmt := (stmt.stmt as ast.IfStmt)
+				// dump(if_stmt)
+				ident := (if_stmt.cond as ast.IdentExpr)
+				// dump(c.facts.scopes)
+				type, _ := c.facts.find_var_or_error(ident.value, ScopeKey.from_id(ident.scope_id)) or {
+					return error('(${@FILE_LINE}) error: ${err.msg()}. W only supports refering constants at compile time. Constant "${ident.value}" was not found')
+				}
 
-				// dump(module_)
-				// dump(c.facts)
+				mut c_nc := vm.Compiler{
+					...nc
+				}
+				c_nc.stmt(ast.Stmt(ast.ExprStmt{
+					expr: ident
+				}))
+				// if nc.errors.len > 0 {
+				// 	mut errors := ''
+				// 	for e in nc.errors {
+				// 		errors += e.msg() + '\n'
+				// 		// v.errors << e
+				// 	}
+				// 	return error(errors.trim('\n'))
+				// }
+				closure := bc.Closure{
+					fun: bc.Fn{
+						arity:      0
+						chunk:      c_nc.chunk()
+						name:       '<temporary \$if ${ident.value}>'
+						num_locals: c_nc.symbols().len
+					}
+				}
+				mut v := vm.make()
+				v.stack_push(closure)
+				v.call(closure, closure.fun.arity) or {
+					// c.error('running function "${fn_ident}" at compile time failed: ${err.msg()}',
+					// 	pos: ident_expr.pos
+					// )
+					// return
+				}
+				cc := vm.CompilerConfig{
+					facts: c.facts
+				}
+				v.run(closure, cc)
+				// res := v.run(closure, cc)
+				value := v.stack_last_popped()
+				// dump(closure)
+				if type.type.w() == .bool {
+					bc_value := value as bool
+					if bc_value {
+						code_ast.body.delete(i)
+						for if_body_stmt in (if_stmt.body as ast.BlockStmt).body {
+							code_ast.body.insert(i, if_body_stmt)
+						}
+						c.facts.stats.comptime_stmt--
+					}
+				} else {
+					panic('(${@FILE_LINE}) Oooof... WIP here')
+				}
+				// if res != .ok {
+				// 	if v.errors.len > 0 {
+				// 		mut errors := ''
+				// 		for e in v.errors {
+				// 			errors += e.msg() + '\n'
+				// 		}
+				// 		c.error(errors.trim('\n'))
+				// 		return
+				// 	}
+				// }
+				// dump(res)
+				// value := expr.value.int()
+				// dump(value)
+				// decl_stmt.value = ast.Expr(ast.IntegerLitExpr{
+				// 	pos:   var_value.pos
+				// 	value: value.literal()
+				// })
+				// dump(nc)
+				// dump(type)
+			}
+		} else {
+			match stmt {
+				ast.DeclStmt {
+					if stmt.hints.has(.compile_time_const) {
+						if stmt.value is ast.FnExpr {
+							if stmt.value.scope_id() == w.c_main_fn_scope_id {
+								// TODO: here we need to look up if a functions dependants are ignored (no `.compile_time_const`),
+								// that can be done via the graph resolved for dependencies and maintaining a blacklist of idents
+								// having no `.compile_time_const`
+								continue
+							}
+						}
+						// eprintln('Compiling declaration ${stmt.ident}')
+						nc.compile(ast.Stmt(stmt))!
+						// chunk := nc.chunk()
+					}
+				}
+				ast.StructDeclStmt {
+					if stmt.hints.has(.compile_time_const) {
+						// eprintln('Compiling struct declaration ${stmt.ident}')
+						nc.compile(ast.Stmt(stmt))!
+						// chunk := nc.chunk()
+					}
+				}
+				else {}
+			}
+			// dump(stmt)
+		}
+	}
+
+	// if code_ast.type == .program {
+	// 	code_ast.dump()
+	// }
+	// num_locals := nc.symbols().len
+	// chunk := nc.chunk()
+	// if nc.errors.len > 0 {
+	// 	mut errors := ''
+	// 	for e in nc.errors {
+	// 		errors += e.msg() + '\n'
+	// 		// v.errors << e
+	// 	}
+	// 	return error(errors.trim('\n'))
+	// }
+	// name := match code_ast.type {
+	// 	.program { w.c_program_fn_ident }
+	// 	.module { w.c_module_fn_ident }
+	// }
+	nc.shutdown()
+	// c.tl_vm_compiler = nc
+	// fun := bc.Fn{
+	// 	arity:      0
+	// 	chunk:      chunk
+	// 	name:       name
+	// 	num_locals: num_locals
+	// }
+
+	// eprintln('2nd PASS')
+
+	nc = vm.make_compiler(vm.CompilerConfig{ facts: c.facts })
+	nc.init(.script)
+
+	if c.facts.stats.comptime_stmt > 0 {
+		c.facts.reset_key()
+		for i := 0; i < code_ast.body.len; i++ {
+			stmt := code_ast.body[i]
+			if stmt is ast.CompTimeStmt {
+				if stmt.ident == .import {
+					// dump(stmt)
+					module_ident := ((stmt.stmt as ast.ExprStmt).expr as ast.IdentExpr).value
+					c.facts.stats.comptime_stmt--
+					defer {
+						code_ast.body.delete(i)
+					}
+					if _ := c.facts.modules[module_ident] {
+						continue
+					}
+
+					module_path := os.join_path(@VMODROOT, 'modules', module_ident)
+					module_file := os.join_path(module_path, '${module_ident}.w')
+					if !os.is_dir(module_path) {
+						return error('Expected to find module directory "${module_path}" for module "${module_ident}"')
+					}
+					if !os.is_file(module_file) {
+						return error('Expected to find module file "${module_file}" for module "${module_ident}"')
+					}
+
+					source_code := os.read_file(module_file)!
+					$if dump_source ? {
+						eprintln('> cat import compile module "${module_ident}" source code:')
+						eprintln(source_code)
+					}
+
+					mut l := lexer.make(source: source_code, file: module_file)
+					tokens := l.lex_all()
+					if l.errors.len > 0 {
+						mut errors := ''
+						for e in l.errors {
+							errors += e.msg() + '\n'
+							// v.errors << e
+						}
+						return error(errors.trim('\n'))
+					}
+
+					// mut facts := Facts.new()
+					c.facts.module_key(module_ident)
+					// dump(p.facts.key)
+
+					mut p := parser.make(
+						tokens: tokens
+						source: l.buffer
+						file:   module_file
+						facts:  c.facts
+					)
+
+					mut module_ast := p.parse()!
+					module_ast.type = .module
+					$if dump_ast ? {
+						eprintln('> cat import parsed module "${module_ident}" AST:')
+						module_ast.dump()
+					}
+					if p.errors.len > 0 {
+						mut errors := ''
+						for e in p.errors {
+							errors += e.msg() + '\n'
+							// v.errors << e
+						}
+						return error(errors.trim('\n'))
+					}
+					c.finalize(mut module_ast)
+					if module_ast.errors.len > 0 {
+						mut errors := ''
+						for e in module_ast.errors {
+							errors += e.msg() + '\n'
+							// v.errors << e
+						}
+						return error(errors.trim('\n'))
+					}
+
+					$if dump_module ? {
+						eprintln('> cat import final module "${module_ident}" AST:')
+						module_ast.dump()
+					}
+
+					c.facts.default_key()
+
+					c.facts.modules[module_ident] = module_ast
+				} else if stmt.ident == .if {
+					return error('(${@FILE_LINE}) all compile time `\$if ... {` statements should have been resolved at this point')
+				}
+			} else {
+				match stmt {
+					ast.DeclStmt {
+						if stmt.hints.has(.compile_time_const) {
+							if stmt.value is ast.FnExpr {
+								if stmt.value.scope_id() == w.c_main_fn_scope_id {
+									// TODO: here we need to look up if a functions dependants are ignored (no `.compile_time_const`),
+									// that can be done via the graph resolved for dependencies and maintaining a blacklist of idents
+									// having no `.compile_time_const`
+									continue
+								}
+							}
+							// eprintln('Compiling declaration ${stmt.ident}')
+							nc.compile(ast.Stmt(stmt))!
+							// chunk := nc.chunk()
+						}
+					}
+					ast.StructDeclStmt {
+						if stmt.hints.has(.compile_time_const) {
+							// eprintln('Compiling struct declaration ${stmt.ident}')
+							nc.compile(ast.Stmt(stmt))!
+							// chunk := nc.chunk()
+						}
+					}
+					else {}
+				}
+				// dump(stmt)
 			}
 		}
 	}
+
+	// if code_ast.type == .program {
+	// 	code_ast.dump()
+	// }
+	// if nc.errors.len > 0 {
+	// 	mut errors := ''
+	// 	for e in nc.errors {
+	// 		errors += e.msg() + '\n'
+	// 		// v.errors << e
+	// 	}
+	// 	return error(errors.trim('\n'))
+	// }
+
+	// eprintln('3rd PASS')
+	c.tl_vm_compiler = nc
 
 	c.mode = .imports
 	c.facts.reset_key()
 	for mut stmt in code_ast.body {
 		c.comptime_stmt(mut stmt)!
 	}
+	// if code_ast.type == .program {
+	// 	code_ast.dump()
+	// }
 }
 
 pub fn (mut c Cat) comptime_expr(mut expr ast.Expr, config CompileTimeConfig) ! {
@@ -194,6 +474,7 @@ pub fn (mut c Cat) comptime_expr(mut expr ast.Expr, config CompileTimeConfig) ! 
 }
 
 pub fn (mut c Cat) comptime_stmt(mut stmt ast.Stmt, config CompileTimeConfig) ! {
+	mut o_stmt := stmt
 	match mut stmt {
 		ast.BreakStmt, ast.ContinueStmt, ast.SemicolonStmt {}
 		ast.BlockStmt {
@@ -249,10 +530,75 @@ pub fn (mut c Cat) comptime_stmt(mut stmt ast.Stmt, config CompileTimeConfig) ! 
 				c.comptime_expr(mut rv, config)!
 			}
 		}
+		ast.CompTimeStmt {
+			// dump(stmt)
+			if stmt.ident == .import {
+				return error('Unexpected "\$import" TODO TODO :(')
+			} else if stmt.ident == .if {
+				// dump(stmt)
+				if_stmt := (stmt.stmt as ast.IfStmt)
+				// dump(if_stmt)
+				ident := (if_stmt.cond as ast.IdentExpr)
+				// dump(c.facts.scopes)
+				type, _ := c.facts.find_var_or_error(ident.value, ScopeKey.from_id(ident.scope_id)) or {
+					return error('(${@FILE_LINE}) error: ${err.msg()}. W only supports refering constants at compile time. Constant "${ident.value}" was not found')
+				}
+
+				mut c_nc := vm.Compiler{
+					...c.tl_vm_compiler
+				}
+				c_nc.stmt(ast.Stmt(ast.ExprStmt{
+					expr: ident
+				}))
+				// if c_nc.errors.len > 0 {
+				// 	mut errors := ''
+				// 	for e in c_nc.errors {
+				// 		errors += e.msg() + '\n'
+				// 		// v.errors << e
+				// 	}
+				// 	return error(errors.trim('\n'))
+				// }
+				closure := bc.Closure{
+					fun: bc.Fn{
+						arity:      0
+						chunk:      c_nc.chunk()
+						name:       '<temporary \$if ${ident.value}>'
+						num_locals: c_nc.symbols().len
+					}
+				}
+				// leave_stack_on_last_return: true
+				mut v := vm.make()
+				v.stack_push(closure)
+				v.call(closure, closure.fun.arity) or {
+					// c.error('running function "${fn_ident}" at compile time failed: ${err.msg()}',
+					// 	pos: ident_expr.pos
+					// )
+					// return
+				}
+				cc := vm.CompilerConfig{
+					facts: c.facts
+				}
+				v.run(closure, cc)
+				// res := v.run(closure, cc)
+				value := v.stack_last_popped()
+				// dump(closure)
+				// dump(v)
+				if type.type.w() == .bool {
+					bc_value := value as bool
+					if bc_value {
+						o_stmt = if_stmt.body
+						c.facts.stats.comptime_stmt--
+					}
+				} else {
+					panic('(${@FILE_LINE}) Oooof... WIP here')
+				}
+			}
+		}
 		else {
 			panic('(${@FILE_LINE}) unimplemented stmt: ${stmt}')
 		}
 	}
+	stmt = o_stmt
 }
 
 pub fn (mut c Cat) comptime_decl_stmt(mut decl_stmt ast.DeclStmt, config CompileTimeConfig) ! {
@@ -276,6 +622,7 @@ pub fn (mut c Cat) comptime_decl_stmt(mut decl_stmt ast.DeclStmt, config Compile
 				}
 			}
 		}
+		c.comptime_expr(mut decl_stmt.value, config)!
 	}
 
 	if c.mode != .compile_time_execution {

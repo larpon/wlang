@@ -1,12 +1,13 @@
 module facts
 
+import w
 import w.ast
 import w.dag
 import w.types
 import w.bytecode as bc
 
 pub const c_default_key = ScopeKey{
-	s: ['global', 'main']
+	s: [w.c_global_ident, w.c_main_fn_ident]
 }
 
 pub enum Mark {
@@ -34,7 +35,8 @@ pub struct Stats {
 pub mut:
 	comptime_stmt u16
 	comptime_expr u16
-	usages        map[string]map[string]Usage // TODO: rename to call_graph ??
+	usages        map[string]map[string]Usage // map[<global.module>] -> <fqi> -> Usage  TODO: rename to call_graph ??
+	// graph         map[string][]string         // map[<global.module>] -> ['resolved','graph']
 }
 
 pub fn (f &Facts) get_usage(parent_scope_id string, ident_scope_id string) Usage {

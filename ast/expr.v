@@ -42,116 +42,17 @@ pub fn (e Expr) is_literal() bool {
 	}
 }
 
-// TODO: move to a CAT check step... only used one place
-pub fn (e Expr) contains_ident(ident string) bool {
-	return match e {
-		IdentExpr {
-			e.value == ident
-		}
-		ErrorExpr, BoolLitExpr, FloatLitExpr, IntegerLitExpr, StringExpr {
-			false
-		}
-		InfixExpr {
-			e.left.contains_ident(ident) || e.right.contains_ident(ident)
-		}
-		PrefixExpr {
-			e.right.contains_ident(ident)
-		}
-		AssignExpr {
-			e.left.contains_ident(ident) || e.right.contains_ident(ident)
-		}
-		CallExpr {
-			e.callee.contains_ident(ident)
-		}
-		IndexExpr {
-			e.left.contains_ident(ident) || e.index.contains_ident(ident)
-		}
-		MemberExpr {
-			e.left.contains_ident(ident)
-		}
-		GroupExpr {
-			e.expr.contains_ident(ident)
-		}
-		FnExpr {
-			false // TODO: ??
-		}
-		StructInitExpr {
-			mut exprs_has := false
-			for kv_pair in e.fields {
-				// if kv_pair.key.contains_ident(ident) {
-				// 	exprs_has = true
-				// 	break
-				// } else
-				if kv_pair.value.contains_ident(ident) {
-					exprs_has = true
-					break
-				}
-			}
-			exprs_has
-		}
-		ArrayInitExpr {
-			mut exprs_has := false
-			for exprr in e.exprs {
-				if exprr.contains_ident(ident) {
-					exprs_has = true
-					break
-				}
-			}
-
-			mut init_has := false
-			if init := e.init {
-				init_has = init.contains_ident(ident)
-			}
-			mut cap_has := false
-			if cap := e.cap {
-				cap_has = cap.contains_ident(ident)
-			}
-
-			exprs_has || init_has || cap_has || e.len.contains_ident(ident)
-		}
-		MapInitExpr {
-			mut exprs_has := false
-			for kv_pair in e.kv_exprs {
-				if kv_pair.key.contains_ident(ident) {
-					exprs_has = true
-					break
-				} else if kv_pair.value.contains_ident(ident) {
-					exprs_has = true
-					break
-				}
-			}
-			mut init_has := false
-			if init := e.init {
-				init_has = init.contains_ident(ident)
-			}
-			mut cap_has := false
-			if cap := e.cap {
-				cap_has = cap.contains_ident(ident)
-			}
-
-			exprs_has || init_has || cap_has || e.len.contains_ident(ident)
-		}
-		CompTimeExpr {
-			e.expr.contains_ident(ident)
-		}
-		// Comment {
-		// 	false
-		// }
-	}
-}
-
-// TODO: move to a CAT check step... only used one place
-pub fn (e Expr) lookup_ident(ident string) ?Expr {
+pub fn (e &Expr) lookup_ident(ident string) ?Expr {
 	match e {
 		IdentExpr {
-			if Expr(e).contains_ident(ident) {
+			if e.value == ident {
 				return e
 			}
 		}
 		ErrorExpr, BoolLitExpr, FloatLitExpr, IntegerLitExpr, StringExpr {}
 		InfixExpr {
-			if e.left.contains_ident(ident) {
-				return e.left.lookup_ident(ident)
+			if expr := e.left.lookup_ident(ident) {
+				return expr
 			}
 			return e.right.lookup_ident(ident)
 		}
@@ -159,8 +60,8 @@ pub fn (e Expr) lookup_ident(ident string) ?Expr {
 			return e.right.lookup_ident(ident)
 		}
 		AssignExpr {
-			if e.left.contains_ident(ident) {
-				return e.left.lookup_ident(ident)
+			if expr := e.left.lookup_ident(ident) {
+				return expr
 			}
 			return e.right.lookup_ident(ident)
 		}
@@ -168,8 +69,8 @@ pub fn (e Expr) lookup_ident(ident string) ?Expr {
 			return e.callee.lookup_ident(ident)
 		}
 		IndexExpr {
-			if e.left.contains_ident(ident) {
-				return e.left.lookup_ident(ident)
+			if expr := e.left.lookup_ident(ident) {
+				return expr
 			}
 			return e.index.lookup_ident(ident)
 		}
@@ -177,22 +78,75 @@ pub fn (e Expr) lookup_ident(ident string) ?Expr {
 			return e.left.lookup_ident(ident)
 		}
 		GroupExpr {
-			e.expr.lookup_ident(ident)
+			return e.expr.lookup_ident(ident)
 		}
 		FnExpr {
-			// TODO: none
+			if e.ident == ident {
+				return e
+			}
+			for stmt in (e.body as BlockStmt).body {
+				if expr := stmt.lookup_ident(ident) {
+					return expr
+				}
+			}
 		}
 		StructInitExpr {
-			// TODO: none
+			for kv_pair in e.fields {
+				// if kv_pair.key.contains_ident(ident) {
+				// 	exprs_has = true
+				// 	break
+				// } else
+				if expr := kv_pair.value.lookup_ident(ident) {
+					return expr
+				}
+			}
 		}
 		ArrayInitExpr {
-			// TODO: none
+			for expr_ in e.exprs {
+				if expr := expr_.lookup_ident(ident) {
+					return expr
+				}
+			}
+
+			if init := e.init {
+				if expr := init.lookup_ident(ident) {
+					return expr
+				}
+			}
+
+			if cap := e.cap {
+				if expr := cap.lookup_ident(ident) {
+					return expr
+				}
+			}
+
+			return e.len.lookup_ident(ident)
 		}
 		MapInitExpr {
-			// TODO: none
+			for kv_pair in e.kv_exprs {
+				if expr := kv_pair.key.lookup_ident(ident) {
+					return expr
+				} else if expr := kv_pair.value.lookup_ident(ident) {
+					return expr
+				}
+			}
+
+			if init := e.init {
+				if expr := init.lookup_ident(ident) {
+					return expr
+				}
+			}
+			mut cap_has := false
+			if cap := e.cap {
+				if expr := cap.lookup_ident(ident) {
+					return expr
+				}
+			}
+
+			return e.len.lookup_ident(ident)
 		}
 		CompTimeExpr {
-			e.expr.contains_ident(ident)
+			return e.expr.lookup_ident(ident)
 		}
 		// Comment {
 		// 	// none

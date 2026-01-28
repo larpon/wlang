@@ -2,7 +2,7 @@ module parser
 
 import w
 import w.ast
-// import w.facts
+import w.facts as _ { Scope }
 import w.token
 import w.types
 
@@ -93,7 +93,7 @@ pub fn (mut p Parser) expr(bp token.Precedence) ast.Expr {
 		defer(fn) { p.trace('<', @FN) }
 	}
 	if p.skip() {
-		return p.no_expr()
+		return ast.no_expr('(${@FILE_LINE}) skip in ${@FN}')
 	}
 
 	mut tok := p.cur()
@@ -207,26 +207,33 @@ pub fn (mut p Parser) ident_expr() ast.Expr {
 					depqi := '${var_type.scope_id}.${var_type.ident}'
 					p.facts.solver.add_once(fqi, [depqi])
 				} else if var_type !is types.Primitive {
+					//   dump(var_type)
+					// dump(ident)
 					_, type_scope := p.facts.find_type_or_error(var_type.ident(), p.facts.key) or {
 						eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${var_type.ident()}", that is a sign of incomplete type parsing: ${err.msg()}')
 						unsafe {
 							goto todo
 						}
 						// BUG:
-						return p.no_expr()
+						return ast.no_expr('TODO: (${@FILE_LINE}) could not get type of ident "${var_type.ident()}", that is a sign of incomplete type parsing: ${err.msg()}')
 					}
 					fqi := var_scope.name
 					depqi := '${type_scope.name}.${var_type.ident()}'
 					p.facts.solver.add_once(fqi, [depqi])
 				}
 			} else {
-				ident_type, type_scope := p.facts.find_type_or_error(ident, p.facts.key) or {
-					eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}')
+				mut ident_type := types.Type{}
+				mut type_scope := &Scope(unsafe { nil })
+				ident_type, type_scope = p.facts.find_type_or_error(ident, p.facts.key) or {
+					eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.
+If "${ident}" is a module it could be be that the import is guarded by compile time logic, in which case this is okay')
 					unsafe {
 						goto todo
 					}
 					// BUG:
-					return p.no_expr()
+					return ast.no_expr('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.
+If "${ident}" is a module it could be be that the import is guarded by compile time logic, in which case this is okay')
+					// }
 				}
 				fqi := p.facts.key.top_level_id()
 				mut depqi := '${type_scope.name}.${ident_type.ident()}'
@@ -539,18 +546,31 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		}
 	}
 
-	// Guarantee an ident
+	if p.state.decl_stack.len == 0 {
+		// NOTE: This accounts for when parsing inline anonymous functions like:
+		// `thrice(fn (a int) { println(a) })`
+		p.state.decl_stack << DeclData{
+			hints: .const | .compile_time_const
+		}
+		// Pop them again after parsing for a sanitized stack
+		defer(fn) { p.state.decl_stack.pop() }
+	}
+
+	mut decl_data := p.state.decl_stack.pop()
+	// Guarantees an ident for *all* functions
 	ident := if p.match(.ident) {
 		p.peek(-1).lexeme
 	} else {
-		defer(fn) { p.state.variable_ident = '' }
-		if p.state.variable_ident == '' {
+		// defer(fn) { p.state.variable_ident = '' }
+		if decl_data.ident == '' {
 			p.state.anonymous++
 			'anon_${p.state.anonymous}'
 		} else {
-			p.state.variable_ident
+			decl_data.ident
 		}
 	}
+	decl_data.ident = ident
+	p.state.decl_stack << decl_data
 
 	if captures.len > w.c_max_closure_captures {
 		return p.error_expr('(${@FILE_LINE}) capture list of "${ident}" is longer than the allowed ${w.c_max_closure_captures}',
@@ -675,16 +695,30 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 				fn_s.insert(ident, types.Type(fn_type)) or { panic(err) }
 			}
 		}
+		// Register parameter types
+		for parameter in parameters {
+			var := types.Var{
+				// pos: node.pos
+				ident: parameter.ident
+				type:  parameter.type
+			}
+			if scope_def.find(parameter.ident) == none {
+				scope_def.insert(parameter.ident, var) or { panic(err) }
+			}
+		}
 	}
 
 	if p.mode == .normal {
-		if is_method {
-			receiver := parameters[0]
-			fqi := '${scope_def.name}.${receiver.type.ident()}'
-			p.facts.solver.add_once('${fqi}.${ident}', [fqi])
-		} else {
+		if !is_method {
 			fqi := '${scope_def.name}.${ident}'
 			p.facts.solver.add_once(fqi, [])
+		}
+		// NOTE: for methods, the receiver is parameters[0], so the loop covers that case as well
+		for parameter in parameters {
+			if parameter.type !is types.Primitive {
+				fqi := '${scope_def.name}.${parameter.type.ident()}'
+				p.facts.solver.add_once('${fqi}.${ident}', [fqi])
+			}
 		}
 	}
 
@@ -819,7 +853,7 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 		defer(fn) { p.trace('<', @FN) }
 	}
 	if p.skip() {
-		return p.no_expr()
+		return ast.no_expr('(${@FILE_LINE}) skip ${@FN}')
 	}
 	mut tok := p.cur()
 	start_pos := tok.pos()
@@ -1164,6 +1198,11 @@ pub fn (mut p Parser) comp_time_expr() ast.Expr {
 
 	if p.mode == .normal {
 		p.facts.stats.comptime_expr++
+		if p.state.depth > 0 {
+			mut decl_data := p.state.decl_stack.pop()
+			decl_data.hints.clear(.compile_time_const)
+			p.state.decl_stack << decl_data
+		}
 	}
 
 	return ast.CompTimeExpr{

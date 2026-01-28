@@ -7,7 +7,7 @@ import w.facts as _ { ScopeKey }
 
 pub fn (mut p Parser) stmt() ast.Stmt {
 	if p.skip() {
-		return p.no_stmt()
+		return ast.no_stmt('(${@FILE_LINE}) skip ${@FN}')
 	}
 
 	tok := p.cur()
@@ -79,7 +79,7 @@ pub fn (mut p Parser) block_stmt() ast.Stmt {
 		defer(fn) { p.trace('<', @FN) }
 	}
 	if p.skip() {
-		return p.no_stmt()
+		return ast.no_stmt('(${@FILE_LINE}) skip ${@FN}')
 	}
 
 	start_pos := p.cur().pos()
@@ -137,10 +137,20 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	mut scope := p.facts.cur_scope()
 	scope_id := scope.name
 
-	p.state.variable_ident = ident.lexeme
-	defer {
-		p.state.variable_ident = ''
+	mut hints := ~ast.Hints.zero()
+	if is_const {
+		hints.set(.const)
 	}
+	hints.set(.compile_time_const)
+
+	mut decl_data := DeclData{
+		ident: ident.lexeme
+		hints: hints
+	}
+	p.state.decl_stack << decl_data
+	// defer {
+	// 	p.state.decl_stack.pop()
+	// }
 	value := p.expr(.lowest)
 
 	// TODO: move to a CAT check step or via the top level graph solver... ?
@@ -153,12 +163,22 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 		}
 	}
 
+	decl_data = p.state.decl_stack.pop()
+	if p.mode == .normal {
+		// dump(value)
+		// TODO: do not mark `$run ...` expressions ?
+		if !value.is_literal() {
+			// eprintln('marking "${decl_data.ident}" as non-compile time because right hand is "${value.type_name()}"')
+			decl_data.hints.clear(.compile_time_const)
+		}
+	}
+
 	decl_stmt := ast.DeclStmt{
 		pos:      ident.pos()
 		ident:    ident.lexeme
 		scope_id: scope_id
 		value:    value
-		is_const: is_const
+		hints:    decl_data.hints
 	}
 
 	p.register_decl_stmt(decl_stmt) or {
@@ -229,6 +249,58 @@ pub fn (mut p Parser) if_stmt() ast.Stmt {
 			pos: start_pos
 		)
 	}
+	condition := p.expr(.lowest)
+
+	body_stmt := p.block_stmt()
+
+	mut elseif := []ast.ElseIf{}
+	for !p.done() && p.cur().kind == .key_else && p.peek(1).kind == .key_if {
+		elseif_pos := p.cur().pos()
+		p.expect(.key_else) or {
+			return p.error_stmt('(${@FILE_LINE}) could not parse else in else if statement ${err.msg()}',
+				pos: elseif_pos
+			)
+		}
+		p.expect(.key_if) or {
+			return p.error_stmt('(${@FILE_LINE}) could not parse if in else if statement ${err.msg()}',
+				pos: p.cur().pos()
+			)
+		}
+
+		elseif_condition := p.expr(.lowest)
+		elseif_body := p.block_stmt()
+
+		elseif << ast.ElseIf{
+			pos:  elseif_pos
+			cond: elseif_condition
+			body: elseif_body
+		}
+	}
+
+	mut else_stmt := ?ast.Stmt(none)
+	if p.match(.key_else) {
+		else_stmt = p.block_stmt()
+	}
+
+	return ast.IfStmt{
+		pos:    start_pos
+		cond:   condition
+		body:   body_stmt
+		elseif: elseif
+		else:   else_stmt
+	}
+}
+
+// comptime_if_stmt parses `<expr> <{block stmt}>`, the `$if` has already been parsed...
+// TODO: consider merging with `p.if_stmt/0` ...
+pub fn (mut p Parser) comptime_if_stmt() ast.Stmt {
+	$if trace_parser ? {
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
+	}
+	start_pos := p.cur().pos()
+
 	condition := p.expr(.lowest)
 
 	body_stmt := p.block_stmt()
@@ -453,6 +525,16 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 		)
 	}
 
+	mut hints := ~ast.Hints.zero()
+	hints.set(.const | .compile_time_const)
+	p.state.decl_stack << DeclData{
+		ident: ident
+		hints: hints
+	}
+	defer {
+		p.state.decl_stack.pop()
+	}
+
 	mut scope := p.scope()
 	fqi := '${p.facts.cur_scope_id()}.${ident}'
 	// empty bodied struct
@@ -473,6 +555,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 			pos:      start_pos
 			ident:    ident
 			scope_id: p.facts.cur_scope_id()
+			hints:    hints
 		}
 		// TODO: find a way out of this dependency via some lighter data structure in the types system??
 		p.facts.struct_decls[fqi] = struct_decl_stmt
@@ -500,11 +583,13 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 					scope.update(ident, types.Type(st)) or { panic(err) } // TODO: upsert ??
 				}
 			}
+			decl_data := p.state.decl_stack.last()
 			struct_decl_stmt := ast.StructDeclStmt{
 				pos:      start_pos
 				ident:    ident
 				scope_id: p.facts.cur_scope_id()
 				fields:   fields
+				hints:    decl_data.hints
 			}
 			// TODO: find a way out of this dependency via some lighter data structure in the types system??
 			p.facts.struct_decls[fqi] = struct_decl_stmt
@@ -525,7 +610,27 @@ pub fn (mut p Parser) fn_decl() ast.Stmt {
 	mut cur := p.cur()
 	start_pos := cur.pos()
 
+	peek := p.peek(1)
+	ident := if peek.kind == .ident {
+		peek.lexeme
+	} else {
+		''
+	}
+
+	mut hints := ~ast.Hints.zero()
+	hints.set(.const | .compile_time_const)
+
+	mut decl_data := DeclData{
+		ident: ident
+		hints: hints
+	}
+	p.state.decl_stack << decl_data
+	defer { p.state.decl_stack.pop() }
+
 	fn_expr_wrapped := p.fn_expr()
+
+	decl_data = p.state.decl_stack.last()
+
 	if fn_expr_wrapped !is ast.FnExpr {
 		if fn_expr_wrapped is ast.ErrorExpr {
 			return fn_expr_wrapped.to_stmt()
@@ -552,7 +657,7 @@ pub fn (mut p Parser) fn_decl() ast.Stmt {
 		ident:    fn_expr.ident
 		scope_id: p.facts.cur_scope_id()
 		value:    fn_expr
-		is_const: true
+		hints:    decl_data.hints
 	}
 
 	p.register_decl_stmt(decl_stmt) or {
@@ -631,16 +736,37 @@ pub fn (mut p Parser) comp_time_stmt() ast.Stmt {
 		)
 	}
 
-	expr := p.expr(.lowest)
+	stmt := match compile_time_ident {
+		.if {
+			p.comptime_if_stmt() // TODO: maybe just modify `p.if_stmt/0` ...
+		}
+		.import {
+			expr := p.expr(.lowest)
+			ast.ExprStmt{
+				pos:  expr.pos
+				expr: expr
+			}
+		}
+		else {
+			return p.error_stmt('(${@FILE_LINE}) unimplemented compile time statement type "${ident}"\nNOTE: IT MAY NEVER BE SUPPORTED',
+				pos: start_pos
+			)
+		}
+	}
 
 	if p.mode == .normal {
 		p.facts.stats.comptime_stmt++
+		if p.state.depth > 0 {
+			mut decl_data := p.state.decl_stack.pop()
+			decl_data.hints.clear(.compile_time_const)
+			p.state.decl_stack << decl_data
+		}
 	}
 
 	return ast.CompTimeStmt{
 		pos:   start_pos
 		ident: compile_time_ident
-		expr:  expr
+		stmt:  stmt
 	}
 }
 
@@ -708,7 +834,7 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt) ! {
 		// dump(var_value)
 		struct_ident := var_value.type_ident
 		type_type, scope_def := facts.find_type_or_error(struct_ident, facts.key) or {
-			panic('NOTE: this should never happen - all types should have been resolved at this point')
+			panic('NOTE: (${@FILE_LINE}) this should never happen - all types should have been resolved at this point, but "${struct_ident}" was not?')
 		}
 		assert type_type is types.Struct
 		var := types.Var{
@@ -720,7 +846,7 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt) ! {
 			}
 		}
 		scope.insert(var_ident, var) or {
-			return error('(${@FILE_LINE}) error inserting StructInitExpr to scope "${var_ident}": ${err.msg()}')
+			return error('(${@FILE_LINE}) error inserting "${var_ident}" (StructInitExpr) to scope "${scope.name}": ${err.msg()}')
 		}
 	} else if var_value is ast.FnExpr {
 		if !var_value.is_method {
@@ -730,8 +856,38 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt) ! {
 				type:  var_value.type()
 			}
 			scope.insert(var_ident, var) or {
-				return error('(${@FILE_LINE}) error inserting FnExpr to scope "${var_ident}": ${err.msg()}')
+				return error('(${@FILE_LINE}) error inserting "${var_ident}" (FnExpr) to scope "${scope.name}": ${err.msg()}')
 			}
+		}
+	} else if var_value is ast.CallExpr {
+		callee := var_value.callee
+		match callee {
+			ast.IdentExpr {
+				ident := callee.value
+				// dump(ident)
+				// dump(callee)
+				type_type, _ := facts.find_type_or_error(ident, facts.key) or {
+					eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.
+If "${ident}" is a module it could be be that the import is guarded by compile time logic, in which case this is okay')
+					return
+				}
+				fn_type := type_type as types.FnType
+				if fn_rt := fn_type.return_type {
+					var := types.Var{
+						// pos: node.pos
+						ident: var_ident
+						type:  fn_rt
+					}
+					if scope.find(var_ident) == none {
+						scope.insert(var_ident, var) or {
+							return error('(${@FILE_LINE}) error inserting "${var_ident}" (CallExpr.callee) to scope "${scope.name}": ${err.msg()}')
+						}
+					}
+				} else {
+					return error('(${@FILE_LINE}) error function "${ident}" does not return anything and a result can not be assigned to "${var_ident}"')
+				}
+			}
+			else {}
 		}
 	}
 }

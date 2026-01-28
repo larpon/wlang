@@ -3,6 +3,7 @@ module cat
 
 import w
 import w.ast
+import w.vm
 import w.facts as _ { Facts, ScopeKey, Usage }
 import w.types
 
@@ -38,8 +39,9 @@ pub enum Mode {
 
 pub struct Cat {
 mut:
-	mode  Mode
-	facts &Facts
+	mode           Mode
+	facts          &Facts
+	tl_vm_compiler vm.Compiler
 }
 
 pub fn make(config CatConfig) Cat {
@@ -100,6 +102,10 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) {
 	c.post_comptime(mut code_ast, config)
 
 	assert c.sanity_checks(code_ast) == true
+
+	$if trace_facts ? {
+		eprintln('> cat ${@FN} done')
+	}
 }
 
 // prepare prepares the CAT with data needed in later stages
@@ -148,7 +154,11 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) {
 	if c.facts.has_main_fn {
 		mut delete_indicies := []int{cap: code_ast.body.len}
 		mut new_top_level := []ast.Stmt{cap: code_ast.body.len}
-		mut main_decl_stmt := ast.Stmt{}
+		mut main_decl_stmt := ast.Stmt(ast.ErrorStmt{
+			value: w.WError{
+				text: '(${@FILE_LINE}) no main'
+			}
+		})
 		for i, fqi in top_level_ordered {
 			fqi_scope_key := ScopeKey.from_id(fqi)
 			module_id := fqi_scope_key.module_id()
@@ -215,7 +225,9 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) {
 		// }
 
 		new_top_level << code_ast.body
-		new_top_level << main_decl_stmt
+		if code_ast.type == .program {
+			new_top_level << main_decl_stmt
+		}
 		code_ast.body = new_top_level
 		// dump(top_level_ordered)
 		// dump(code_ast)

@@ -202,7 +202,7 @@ pub fn (mut v VM) call(callee bc.Closure, arg_count int) ! {
 		return error('(${@FILE_LINE}) ${@FN} expected ${callee.fun.arity} arguments but got ${arg_count}')
 	}
 	$if debug_execution ? {
-		v.disassemble(Value(callee).string(), callee.fun.chunk)
+		v.disassemble(bc.Value(callee).string(), callee.fun.chunk)
 	}
 	frame := v.new_frame(callee, v.stack_ip - arg_count)!
 	v.frame_push(frame)
@@ -293,6 +293,7 @@ pub fn (mut v VM) run(closure bc.Closure, config CompilerConfig) Result {
 				// eprintln('@frame index: ${v.frames_index}')
 				v.stack_ip = frame.bp - 1
 				v.stack_push(return_value)
+				break
 			}
 			.closure {
 				func := frame.read_constant()

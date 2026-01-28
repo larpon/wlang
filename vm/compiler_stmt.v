@@ -139,7 +139,7 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 	}
 	value := stmt.value
 
-	symbol := c.define_var(stmt.ident, is_const: stmt.is_const)
+	symbol := c.define_var(stmt.ident, is_const: stmt.hints.has(.const))
 
 	mut handled_value := false
 	// if value is ast.MemberExpr {
