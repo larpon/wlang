@@ -787,13 +787,15 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt) ! {
 	// NOTE: top-level literals, e.g `x :: 42`, can be registered early
 	if p.mode == .types && p.state.types_pass == 1 {
 		if var_value.is_literal() {
-			var_obj, _ := p.facts.find_var(var_ident, facts.key)
+			var_obj, var_scope := p.facts.find_var(var_ident, facts.key)
 			if var_obj == none {
 				scope.insert(var_ident, types.Var{
 					// pos: node.pos
 					ident: var_ident
 					type:  p.infer_type_from_expr(var_value)
 				}) or { panic(err) }
+			} else {
+				return error('(${@FILE_LINE}) error "${var_ident}" already registered in scope ${var_scope.name}')
 			}
 		}
 	}
@@ -826,7 +828,7 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt) ! {
 						scope.insert(var_ident, types.Var{
 							// pos: node.pos
 							ident: var_ident
-							type:  p.infer_type_from_expr(var_value)
+							type:  p.infer_type_from_expr(left)
 						}) or { panic(err) }
 					}
 				} else {
