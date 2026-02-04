@@ -797,13 +797,9 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt) ! {
 			} else {
 				return error('(${@FILE_LINE}) error "${var_ident}" already registered in scope ${var_scope.name}')
 			}
-		}
-	}
-
-	if p.mode == .types {
-		if !var_value.is_literal() {
+		} else {
 			if var_value is ast.IdentExpr {
-				var_obj, _ := p.facts.find_var(var_ident, facts.key)
+				var_obj, var_scope := p.facts.find_var(var_ident, facts.key)
 				if var_obj == none {
 					ident := var_value.value
 					ident_var, ident_scope_def := facts.find_var(ident, facts.key)
@@ -819,29 +815,35 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt) ! {
 							return error('(${@FILE_LINE}) error inserting IdentExpr to scope "${var_ident}": ${err.msg()}')
 						}
 					}
+				} else {
+					return error('(${@FILE_LINE}) error "${var_ident}" already registered in scope ${var_scope.name}')
 				}
 			} else if var_value is ast.InfixExpr {
 				left := var_value.left
 				if left.is_literal() {
-					var_obj, _ := p.facts.find_var(var_ident, facts.key)
+					var_obj, var_scope := p.facts.find_var(var_ident, facts.key)
 					if var_obj == none {
 						scope.insert(var_ident, types.Var{
 							// pos: node.pos
 							ident: var_ident
 							type:  p.infer_type_from_expr(left)
 						}) or { panic(err) }
+					} else {
+						return error('(${@FILE_LINE}) error "${var_ident}" already registered in scope ${var_scope.name}')
 					}
 				} else {
 					match left {
 						ast.PrefixExpr {
 							if left.right.is_literal() {
-								var_obj, _ := p.facts.find_var(var_ident, facts.key)
+								var_obj, var_scope := p.facts.find_var(var_ident, facts.key)
 								if var_obj == none {
 									scope.insert(var_ident, types.Var{
 										// pos: node.pos
 										ident: var_ident
 										type:  p.infer_type_from_expr(left.right)
 									}) or { panic(err) }
+								} else {
+									return error('(${@FILE_LINE}) error "${var_ident}" already registered in scope ${var_scope.name}')
 								}
 							}
 						}
@@ -851,13 +853,15 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt) ! {
 			} else if var_value is ast.PrefixExpr {
 				right := var_value.right
 				if right.is_literal() {
-					var_obj, _ := p.facts.find_var(var_ident, facts.key)
+					var_obj, var_scope := p.facts.find_var(var_ident, facts.key)
 					if var_obj == none {
 						scope.insert(var_ident, types.Var{
 							// pos: node.pos
 							ident: var_ident
 							type:  p.infer_type_from_expr(right)
 						}) or { panic(err) }
+					} else {
+						return error('(${@FILE_LINE}) error "${var_ident}" already registered in scope ${var_scope.name}')
 					}
 				}
 			}
