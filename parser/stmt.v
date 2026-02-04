@@ -930,25 +930,18 @@ If "${ident}" is a module it could be be that the import is guarded by compile t
 		match left {
 			ast.IdentExpr {
 				ident := left.value
-				// dump(ident)
-				// dump(callee)
 				var_type, _ := facts.find_var_or_error(ident, facts.key) or {
-					// TODO: make this a panic and run `v test .` to see what is missing
-					eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.
-If "${ident}" is a module it could be be that the import is guarded by compile time logic, in which case this is okay')
-					return
+					panic('(${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}')
+					// return
 				}
 				var := types.Var{
 					// pos: node.pos
 					ident: var_ident
 					type:  var_type.type
 				}
-				// if scope.find(var_ident) == none {
 				scope.insert(var_ident, var) or {
 					return error('(${@FILE_LINE}) error inserting "${var_ident}" (InfixExpr.left) to scope "${scope.name}": ${err.msg()}')
 				}
-				// }
-				// dump(var_type)
 			}
 			else {}
 		}

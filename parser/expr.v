@@ -489,6 +489,8 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 			pos: start_pos
 		)
 	}
+	mut scope_def := p.scope()
+	scope_def_id := p.facts.cur_scope_id()
 
 	mut captures := []string{}
 	mut is_method := false
@@ -563,8 +565,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	ident := if p.match(.ident) {
 		p.peek(-1).lexeme
 	} else {
-		// defer(fn) { p.state.variable_ident = '' }
-		if decl_data.ident == '' {
+		if decl_data.ident == '' || decl_data.ident == scope_def_id.all_after_last('.') {
 			p.state.anonymous++
 			'anon_${p.state.anonymous}'
 		} else {
@@ -634,9 +635,6 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		return_type = p.type()
 	}
 
-	mut scope_def := p.scope()
-	scope_def_id := p.facts.cur_scope_id()
-
 	p.facts.scope_enter(ast.Expr(ast.FnExpr{
 		ident:     ident
 		is_method: is_method
@@ -697,16 +695,16 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 				fn_s.insert(ident, types.Type(fn_type)) or { panic(err) }
 			}
 		}
-		// Register parameter types
-		for parameter in parameters {
-			var := types.Var{
-				// pos: node.pos
-				ident: parameter.ident
-				type:  parameter.type
-			}
-			if scope_def.find(parameter.ident) == none {
-				scope_def.insert(parameter.ident, var) or { panic(err) }
-			}
+	}
+	// Register parameter types
+	for parameter in parameters {
+		var := types.Var{
+			// pos: node.pos
+			ident: parameter.ident
+			type:  parameter.type
+		}
+		if scope_def.find(parameter.ident) == none {
+			scope_def.insert(parameter.ident, var) or { panic(err) }
 		}
 	}
 
