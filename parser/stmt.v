@@ -848,6 +848,18 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt) ! {
 						else {}
 					}
 				}
+			} else if var_value is ast.PrefixExpr {
+				right := var_value.right
+				if right.is_literal() {
+					var_obj, _ := p.facts.find_var(var_ident, facts.key)
+					if var_obj == none {
+						scope.insert(var_ident, types.Var{
+							// pos: node.pos
+							ident: var_ident
+							type:  p.infer_type_from_expr(right)
+						}) or { panic(err) }
+					}
+				}
 			}
 		}
 	}
