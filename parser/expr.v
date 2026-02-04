@@ -225,8 +225,10 @@ pub fn (mut p Parser) ident_expr() ast.Expr {
 				mut ident_type := types.Type{}
 				mut type_scope := &Scope(unsafe { nil })
 				ident_type, type_scope = p.facts.find_type_or_error(ident, p.facts.key) or {
-					eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.
-If "${ident}" is a module it could be be that the import is guarded by compile time logic, in which case this is okay')
+					if ident !in p.facts.stats.all_imports {
+						// TODO: make this a panic and run `v test .` to see what is missing
+						eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.')
+					}
 					unsafe {
 						goto todo
 					}
@@ -826,13 +828,14 @@ pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
 
 			// TODO: handle module idents
 			l_var_obj, l_var_scope := p.facts.find_var_or_error(l_ident, p.facts.key) or {
-				eprintln('TODO: (${@FILE_LINE}) could not get var of left ident "${l_ident}" in member expr, that is a sign of incomplete type parsing: ${err.msg()}.
-If "${l_ident}" is a module it could be be that the import is guarded by compile time logic, in which case this is okay')
+				if l_ident !in p.facts.stats.all_imports {
+					panic('TODO: (${@FILE_LINE}) could not get var of left ident "${l_ident}" in member expr, that is a sign of incomplete type parsing: ${err.msg()}.')
+				}
 				return member_expr
 			}
 			l_type_obj, l_type_scope := p.facts.find_type_or_error(l_var_obj.type.ident(),
 				p.facts.key) or {
-				panic('(${@FILE_LINE}) could not get type of left ident in member expr, that is a sign of incomplete type parsing: ${err.msg()}')
+				panic('(${@FILE_LINE}) could not get type of left ident "${l_var_obj.type.ident()}" in member expr, that is a sign of incomplete type parsing: ${err.msg()}')
 			}
 
 			if l_type_obj is types.Struct {

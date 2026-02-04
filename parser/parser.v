@@ -53,7 +53,7 @@ pub:
 pub struct DeclData {
 pub mut:
 	ident string
-	hints ast.Hints = ~ast.Hints.zero()
+	hints ast.Hints = ast.Hints.zero()
 }
 
 pub struct State {
@@ -141,11 +141,11 @@ pub fn (mut p Parser) comment() {
 			// TODO: record comment by position or use some token index anchor?
 			p.index++
 			t = p.tokens[p.index] or { token.eof() }
-			if t.kind == .lcbr {
-				p.state.depth++
-			} else if t.kind == .rcbr {
-				p.state.depth--
-			}
+			// if t.kind == .lcbr {
+			// 	p.state.depth++
+			// } else if t.kind == .rcbr {
+			// 	p.state.depth--
+			// }
 			if t.kind in p.ignore {
 				p.index++
 				continue
@@ -306,6 +306,10 @@ fn (mut p Parser) skip() bool {
 		}
 	}
 	return skip
+}
+
+fn (mut p Parser) depth_quirk_workaround() bool {
+	return p.state.depth == 0 || (p.state.depth == 1 && p.cur().kind == .lcbr)
 }
 
 @[params]

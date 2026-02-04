@@ -223,7 +223,7 @@ pub mut:
 	ident    string
 	scope_id string
 	value    Expr
-	hints    Hints = ~Hints.zero()
+	hints    Hints = Hints.zero()
 }
 
 // `if <expr> { <stmt> }`

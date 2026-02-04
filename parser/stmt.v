@@ -127,7 +127,7 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 		)
 	}
 	tok_assign := p.cur()
-	p.expect_any(.assign, .decl_assign, .colon_colon) or {
+	p.expect_any(.decl_assign, .colon_colon) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse declaration statement ${err.msg()}',
 			pos: tok_assign.pos()
 		)
@@ -137,12 +137,11 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	mut scope := p.facts.cur_scope()
 	scope_id := scope.name
 
-	mut hints := ~ast.Hints.zero()
+	mut hints := ast.Hints.zero()
 	if is_const {
 		hints.set(.const)
 	}
 	hints.set(.compile_time_const)
-
 	mut decl_data := DeclData{
 		ident: ident.lexeme
 		hints: hints
@@ -525,7 +524,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 		)
 	}
 
-	mut hints := ~ast.Hints.zero()
+	mut hints := ast.Hints.zero()
 	hints.set(.const | .compile_time_const)
 	p.state.decl_stack << DeclData{
 		ident: ident
@@ -617,7 +616,7 @@ pub fn (mut p Parser) fn_decl() ast.Stmt {
 		''
 	}
 
-	mut hints := ~ast.Hints.zero()
+	mut hints := ast.Hints.zero()
 	hints.set(.const | .compile_time_const)
 
 	mut decl_data := DeclData{
@@ -741,6 +740,14 @@ pub fn (mut p Parser) comp_time_stmt() ast.Stmt {
 			p.comptime_if_stmt() // TODO: maybe just modify `p.if_stmt/0` ...
 		}
 		.import {
+			if p.mode == .normal {
+				peek := p.peek(0)
+				if peek.kind == .ident {
+					if peek.lexeme !in p.facts.stats.all_imports {
+						p.facts.stats.all_imports << peek.lexeme
+					}
+				}
+			}
 			expr := p.expr(.lowest)
 			ast.ExprStmt{
 				pos:  expr.pos
@@ -753,7 +760,6 @@ pub fn (mut p Parser) comp_time_stmt() ast.Stmt {
 			)
 		}
 	}
-
 	if p.mode == .normal {
 		p.facts.stats.comptime_stmt++
 		if p.state.depth > 0 {
@@ -810,6 +816,34 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt) ! {
 						scope.insert(var_ident, var) or {
 							return error('(${@FILE_LINE}) error inserting IdentExpr to scope "${var_ident}": ${err.msg()}')
 						}
+					}
+				}
+			} else if var_value is ast.InfixExpr {
+				left := var_value.left
+				if left.is_literal() {
+					var_obj, _ := p.facts.find_var(var_ident, facts.key)
+					if var_obj == none {
+						scope.insert(var_ident, types.Var{
+							// pos: node.pos
+							ident: var_ident
+							type:  p.infer_type_from_expr(var_value)
+						}) or { panic(err) }
+					}
+				} else {
+					match left {
+						ast.PrefixExpr {
+							if left.right.is_literal() {
+								var_obj, _ := p.facts.find_var(var_ident, facts.key)
+								if var_obj == none {
+									scope.insert(var_ident, types.Var{
+										// pos: node.pos
+										ident: var_ident
+										type:  p.infer_type_from_expr(left.right)
+									}) or { panic(err) }
+								}
+							}
+						}
+						else {}
 					}
 				}
 			}
@@ -888,6 +922,69 @@ If "${ident}" is a module it could be be that the import is guarded by compile t
 				}
 			}
 			else {}
+		}
+	} else if var_value is ast.InfixExpr {
+		left := var_value.left
+		match left {
+			ast.IdentExpr {
+				ident := left.value
+				// dump(ident)
+				// dump(callee)
+				var_type, _ := facts.find_var_or_error(ident, facts.key) or {
+					// TODO: make this a panic and run `v test .` to see what is missing
+					eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.
+If "${ident}" is a module it could be be that the import is guarded by compile time logic, in which case this is okay')
+					return
+				}
+				var := types.Var{
+					// pos: node.pos
+					ident: var_ident
+					type:  var_type.type
+				}
+				// if scope.find(var_ident) == none {
+				scope.insert(var_ident, var) or {
+					return error('(${@FILE_LINE}) error inserting "${var_ident}" (InfixExpr.left) to scope "${scope.name}": ${err.msg()}')
+				}
+				// }
+				// dump(var_type)
+			}
+			else {}
+		}
+	} else if var_value is ast.IntegerLitExpr {
+		if p.depth_quirk_workaround() {
+			return
+		}
+		var := types.Var{
+			// pos: node.pos
+			ident: var_ident
+			type:  types.primitive(.int)
+		}
+		scope.insert(var_ident, var) or {
+			panic('(${@FILE_LINE}) error inserting "${var_ident}" (IntegerLitExpr) to scope "${scope.name}": ${err.msg()}')
+		}
+	} else if var_value is ast.FloatLitExpr {
+		if p.depth_quirk_workaround() {
+			return
+		}
+		var := types.Var{
+			// pos: node.pos
+			ident: var_ident
+			type:  types.primitive(.f64)
+		}
+		scope.insert(var_ident, var) or {
+			return error('(${@FILE_LINE}) error inserting "${var_ident}" (FloatLitExpr) to scope "${scope.name}": ${err.msg()}')
+		}
+	} else if var_value is ast.BoolLitExpr {
+		if p.depth_quirk_workaround() {
+			return
+		}
+		var := types.Var{
+			// pos: node.pos
+			ident: var_ident
+			type:  types.primitive(.bool)
+		}
+		scope.insert(var_ident, var) or {
+			return error('(${@FILE_LINE}) error inserting "${var_ident}" (BoolLitExpr) to scope "${scope.name}": ${err.msg()}')
 		}
 	}
 }

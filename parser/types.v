@@ -155,7 +155,14 @@ pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) types.Type {
 		}
 		ast.PrefixExpr {
 			// !/+/-<right>
-			panic('Unexpected ${expr}')
+			match expr.operator.kind {
+				.dash, .plus {
+					p.infer_type_from_expr(expr.right)
+				}
+				else {
+					panic('Unexpected ${expr}')
+				}
+			}
 			// mut typ := types.Type(types.primitive(.unknown))
 			// if expr.operator.kind == .not {
 			// 	typ = types.primitive(.bool)
