@@ -826,7 +826,8 @@ pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
 
 			// TODO: handle module idents
 			l_var_obj, l_var_scope := p.facts.find_var_or_error(l_ident, p.facts.key) or {
-				eprintln('TODO: (${@FILE_LINE}) could not get var of left ident in member expr, that is a sign of incomplete type parsing: ${err.msg()}')
+				eprintln('TODO: (${@FILE_LINE}) could not get var of left ident "${l_ident}" in member expr, that is a sign of incomplete type parsing: ${err.msg()}.
+If "${l_ident}" is a module it could be be that the import is guarded by compile time logic, in which case this is okay')
 				return member_expr
 			}
 			l_type_obj, l_type_scope := p.facts.find_type_or_error(l_var_obj.type.ident(),
