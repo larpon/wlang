@@ -228,6 +228,8 @@ pub fn (mut p Parser) ident_expr() ast.Expr {
 					if ident !in p.facts.stats.all_imports {
 						// TODO: make this a panic and run `v test .` to see what is missing
 						eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.')
+					} else {
+						eprintln('TODO: (${@FILE_LINE}) type of ident "${ident}", is a module')
 					}
 					unsafe {
 						goto todo
@@ -831,6 +833,8 @@ pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
 			l_var_obj, l_var_scope := p.facts.find_var_or_error(l_ident, p.facts.key) or {
 				if l_ident !in p.facts.stats.all_imports {
 					panic('TODO: (${@FILE_LINE}) could not get var of left ident "${l_ident}" in member expr, that is a sign of incomplete type parsing: ${err.msg()}.')
+				} else {
+					eprintln('TODO: (${@FILE_LINE}) type of ident "${l_ident}", is an import and should be dealt with after imports?')
 				}
 				return member_expr
 			}

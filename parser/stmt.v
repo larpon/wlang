@@ -988,13 +988,18 @@ If "${ident}" is a module it could be be that the import is guarded by compile t
 			}
 		}
 		ast.MemberExpr {
-			left := var_value.left
+			left := var_value.left_most()
 			if left is ast.IdentExpr {
 				// NOTE: modules is not imported yet
-				// module_ident := left.value
+				ident := left.value
 				// if _ := p.facts.modules[module_ident] {
 				// 	dump(module_ident)
 				// }
+				if ident in p.facts.stats.all_imports {
+					eprintln('TODO: (${@FILE_LINE}) type of ident "${ident}", is an import and should be dealt with after imports? Variable "${var_ident}" in scope "${var_value.scope_id}"...')
+					// dump(var_value)
+				}
+				return
 			}
 		}
 		ast.IntegerLitExpr {
