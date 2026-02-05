@@ -798,72 +798,78 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt) ! {
 				return error('(${@FILE_LINE}) error "${var_ident}" already registered in scope ${var_scope.name}')
 			}
 		} else {
-			if var_value is ast.IdentExpr {
-				var_obj, var_scope := p.facts.find_var(var_ident, facts.key)
-				if var_obj == none {
-					ident := var_value.value
-					ident_var, ident_scope_def := facts.find_var(ident, facts.key)
-					if ident_var != none {
-						var := types.Var{
-							ident: var_ident
-							type:  types.TRef{
-								scope_id: ident_scope_def.name
-								ident:    ident_var.ident
-							}
-						}
-						scope.insert(var_ident, var) or {
-							return error('(${@FILE_LINE}) error inserting IdentExpr to scope "${var_ident}": ${err.msg()}')
-						}
-					}
-				} else {
-					return error('(${@FILE_LINE}) error "${var_ident}" (IdentExpr) already registered in scope ${var_scope.name}')
-				}
-			} else if var_value is ast.InfixExpr {
-				left := var_value.left
-				if left.is_literal() {
+			match var_value {
+				ast.IdentExpr {
 					var_obj, var_scope := p.facts.find_var(var_ident, facts.key)
 					if var_obj == none {
-						scope.insert(var_ident, types.Var{
-							// pos: node.pos
-							ident: var_ident
-							type:  p.infer_type_from_expr(left)
-						}) or { panic(err) }
-					} else {
-						return error('(${@FILE_LINE}) error "${var_ident}" (InfixExpr.left) already registered in scope ${var_scope.name}')
-					}
-				} else {
-					match left {
-						ast.PrefixExpr {
-							if left.right.is_literal() {
-								var_obj, var_scope := p.facts.find_var(var_ident, facts.key)
-								if var_obj == none {
-									scope.insert(var_ident, types.Var{
-										// pos: node.pos
-										ident: var_ident
-										type:  p.infer_type_from_expr(left.right)
-									}) or { panic(err) }
-								} else {
-									return error('(${@FILE_LINE}) error "${var_ident}" (InfixExpr.left.PrefixExpr) already registered in scope ${var_scope.name}')
+						ident := var_value.value
+						ident_var, ident_scope_def := facts.find_var(ident, facts.key)
+						if ident_var != none {
+							var := types.Var{
+								ident: var_ident
+								type:  types.TRef{
+									scope_id: ident_scope_def.name
+									ident:    ident_var.ident
 								}
 							}
+							scope.insert(var_ident, var) or {
+								return error('(${@FILE_LINE}) error inserting IdentExpr to scope "${var_ident}": ${err.msg()}')
+							}
 						}
-						else {}
-					}
-				}
-			} else if var_value is ast.PrefixExpr {
-				right := var_value.right
-				if right.is_literal() {
-					var_obj, var_scope := p.facts.find_var(var_ident, facts.key)
-					if var_obj == none {
-						scope.insert(var_ident, types.Var{
-							// pos: node.pos
-							ident: var_ident
-							type:  p.infer_type_from_expr(right)
-						}) or { panic(err) }
 					} else {
-						return error('(${@FILE_LINE}) error "${var_ident}" (PrefixExpr) already registered in scope ${var_scope.name}')
+						return error('(${@FILE_LINE}) error "${var_ident}" (IdentExpr) already registered in scope ${var_scope.name}')
 					}
 				}
+				ast.InfixExpr {
+					left := var_value.left
+					if left.is_literal() {
+						var_obj, var_scope := p.facts.find_var(var_ident, facts.key)
+						if var_obj == none {
+							scope.insert(var_ident, types.Var{
+								// pos: node.pos
+								ident: var_ident
+								type:  p.infer_type_from_expr(left)
+							}) or { panic(err) }
+						} else {
+							return error('(${@FILE_LINE}) error "${var_ident}" (InfixExpr.left) already registered in scope ${var_scope.name}')
+						}
+					} else {
+						match left {
+							ast.PrefixExpr {
+								if left.right.is_literal() {
+									var_obj, var_scope := p.facts.find_var(var_ident,
+										facts.key)
+									if var_obj == none {
+										scope.insert(var_ident, types.Var{
+											// pos: node.pos
+											ident: var_ident
+											type:  p.infer_type_from_expr(left.right)
+										}) or { panic(err) }
+									} else {
+										return error('(${@FILE_LINE}) error "${var_ident}" (InfixExpr.left.PrefixExpr) already registered in scope ${var_scope.name}')
+									}
+								}
+							}
+							else {}
+						}
+					}
+				}
+				ast.PrefixExpr {
+					right := var_value.right
+					if right.is_literal() {
+						var_obj, var_scope := p.facts.find_var(var_ident, facts.key)
+						if var_obj == none {
+							scope.insert(var_ident, types.Var{
+								// pos: node.pos
+								ident: var_ident
+								type:  p.infer_type_from_expr(right)
+							}) or { panic(err) }
+						} else {
+							return error('(${@FILE_LINE}) error "${var_ident}" (PrefixExpr) already registered in scope ${var_scope.name}')
+						}
+					}
+				}
+				else {}
 			}
 		}
 	}
@@ -882,119 +888,140 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt) ! {
 	}
 
 	// x := <type ident>{[key: <expr>]}
-	if var_value is ast.StructInitExpr {
-		// dump(var_value)
-		struct_ident := var_value.type_ident
-		type_type, scope_def := facts.find_type_or_error(struct_ident, facts.key) or {
-			panic('NOTE: (${@FILE_LINE}) this should never happen - all types should have been resolved at this point, but "${struct_ident}" was not?')
-		}
-		assert type_type is types.Struct
-		var := types.Var{
-			// pos: node.pos
-			ident: var_ident
-			type:  types.TRef{
-				scope_id: scope_def.name
-				ident:    struct_ident
+	match var_value {
+		ast.StructInitExpr {
+			// dump(var_value)
+			struct_ident := var_value.type_ident
+			type_type, scope_def := facts.find_type_or_error(struct_ident, facts.key) or {
+				panic('NOTE: (${@FILE_LINE}) this should never happen - all types should have been resolved at this point, but "${struct_ident}" was not?')
 			}
-		}
-		scope.insert(var_ident, var) or {
-			return error('(${@FILE_LINE}) error inserting "${var_ident}" (StructInitExpr) to scope "${scope.name}": ${err.msg()}')
-		}
-	} else if var_value is ast.FnExpr {
-		if !var_value.is_method {
+			assert type_type is types.Struct
 			var := types.Var{
 				// pos: node.pos
 				ident: var_ident
-				type:  var_value.type()
+				type:  types.TRef{
+					scope_id: scope_def.name
+					ident:    struct_ident
+				}
 			}
 			scope.insert(var_ident, var) or {
-				return error('(${@FILE_LINE}) error inserting "${var_ident}" (FnExpr) to scope "${scope.name}": ${err.msg()}')
+				return error('(${@FILE_LINE}) error inserting "${var_ident}" (StructInitExpr) to scope "${scope.name}": ${err.msg()}')
 			}
 		}
-	} else if var_value is ast.CallExpr {
-		callee := var_value.callee
-		match callee {
-			ast.IdentExpr {
-				ident := callee.value
-				// dump(ident)
-				// dump(callee)
-				type_type, _ := facts.find_type_or_error(ident, facts.key) or {
-					eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.
-If "${ident}" is a module it could be be that the import is guarded by compile time logic, in which case this is okay')
-					return
-				}
-				fn_type := type_type as types.FnType
-				if fn_rt := fn_type.return_type {
-					var := types.Var{
-						// pos: node.pos
-						ident: var_ident
-						type:  fn_rt
-					}
-					if scope.find(var_ident) == none {
-						scope.insert(var_ident, var) or {
-							return error('(${@FILE_LINE}) error inserting "${var_ident}" (CallExpr.callee) to scope "${scope.name}": ${err.msg()}')
-						}
-					}
-				} else {
-					return error('(${@FILE_LINE}) error function "${ident}" does not return anything and a result can not be assigned to "${var_ident}"')
-				}
-			}
-			else {}
-		}
-	} else if var_value is ast.InfixExpr {
-		left := var_value.left
-		match left {
-			ast.IdentExpr {
-				ident := left.value
-				var_type, _ := facts.find_var_or_error(ident, facts.key) or {
-					return error('(${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}')
-				}
+		ast.FnExpr {
+			if !var_value.is_method {
 				var := types.Var{
 					// pos: node.pos
 					ident: var_ident
-					type:  var_type.type
+					type:  var_value.type()
 				}
 				scope.insert(var_ident, var) or {
-					return error('(${@FILE_LINE}) error inserting "${var_ident}" (InfixExpr.left) to scope "${scope.name}": ${err.msg()}')
+					return error('(${@FILE_LINE}) error inserting "${var_ident}" (FnExpr) to scope "${scope.name}": ${err.msg()}')
 				}
 			}
-			else {}
 		}
-	} else if var_value is ast.IntegerLitExpr {
-		if p.depth_quirk_workaround() {
-			return
+		ast.CallExpr {
+			callee := var_value.callee
+			match callee {
+				ast.IdentExpr {
+					ident := callee.value
+					// dump(ident)
+					// dump(callee)
+					type_type, _ := facts.find_type_or_error(ident, facts.key) or {
+						eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.
+If "${ident}" is a module it could be be that the import is guarded by compile time logic, in which case this is okay')
+						return
+					}
+					fn_type := type_type as types.FnType
+					if fn_rt := fn_type.return_type {
+						var := types.Var{
+							// pos: node.pos
+							ident: var_ident
+							type:  fn_rt
+						}
+						if scope.find(var_ident) == none {
+							scope.insert(var_ident, var) or {
+								return error('(${@FILE_LINE}) error inserting "${var_ident}" (CallExpr.callee) to scope "${scope.name}": ${err.msg()}')
+							}
+						}
+					} else {
+						return error('(${@FILE_LINE}) error function "${ident}" does not return anything and a result can not be assigned to "${var_ident}"')
+					}
+				}
+				else {}
+			}
 		}
-		var := types.Var{
-			// pos: node.pos
-			ident: var_ident
-			type:  types.primitive(.int)
+		ast.InfixExpr {
+			left := var_value.left
+			match left {
+				ast.IdentExpr {
+					ident := left.value
+					var_type, _ := facts.find_var_or_error(ident, facts.key) or {
+						return error('(${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}')
+					}
+					var := types.Var{
+						// pos: node.pos
+						ident: var_ident
+						type:  var_type.type
+					}
+					scope.insert(var_ident, var) or {
+						return error('(${@FILE_LINE}) error inserting "${var_ident}" (InfixExpr.left) to scope "${scope.name}": ${err.msg()}')
+					}
+				}
+				else {}
+			}
 		}
-		scope.insert(var_ident, var) or {
-			return error('(${@FILE_LINE}) error inserting "${var_ident}" (IntegerLitExpr) to scope "${scope.name}": ${err.msg()}')
+		ast.MemberExpr {
+			left := var_value.left
+			if left is ast.IdentExpr {
+				// NOTE: modules is not imported yet
+				// module_ident := left.value
+				// if _ := p.facts.modules[module_ident] {
+				// 	dump(module_ident)
+				// }
+			}
 		}
-	} else if var_value is ast.FloatLitExpr {
-		if p.depth_quirk_workaround() {
-			return
+		ast.IntegerLitExpr {
+			if p.depth_quirk_workaround() {
+				return
+			}
+			var := types.Var{
+				// pos: node.pos
+				ident: var_ident
+				type:  types.primitive(.int)
+			}
+			scope.insert(var_ident, var) or {
+				return error('(${@FILE_LINE}) error inserting "${var_ident}" (IntegerLitExpr) to scope "${scope.name}": ${err.msg()}')
+			}
 		}
-		var := types.Var{
-			// pos: node.pos
-			ident: var_ident
-			type:  types.primitive(.f64)
+		ast.FloatLitExpr {
+			if p.depth_quirk_workaround() {
+				return
+			}
+			var := types.Var{
+				// pos: node.pos
+				ident: var_ident
+				type:  types.primitive(.f64)
+			}
+			scope.insert(var_ident, var) or {
+				return error('(${@FILE_LINE}) error inserting "${var_ident}" (FloatLitExpr) to scope "${scope.name}": ${err.msg()}')
+			}
 		}
-		scope.insert(var_ident, var) or {
-			return error('(${@FILE_LINE}) error inserting "${var_ident}" (FloatLitExpr) to scope "${scope.name}": ${err.msg()}')
+		ast.BoolLitExpr {
+			if p.depth_quirk_workaround() {
+				return
+			}
+			var := types.Var{
+				// pos: node.pos
+				ident: var_ident
+				type:  types.primitive(.bool)
+			}
+			scope.insert(var_ident, var) or {
+				return error('(${@FILE_LINE}) error inserting "${var_ident}" (BoolLitExpr) to scope "${scope.name}": ${err.msg()}')
+			}
 		}
-	} else if var_value is ast.BoolLitExpr {
-		if p.depth_quirk_workaround() {
-			return
-		}
-		var := types.Var{
-			// pos: node.pos
-			ident: var_ident
-			type:  types.primitive(.bool)
-		}
-		scope.insert(var_ident, var) or {
-			return error('(${@FILE_LINE}) error inserting "${var_ident}" (BoolLitExpr) to scope "${scope.name}": ${err.msg()}')
+		else {
+			// panic('missing handling: ${var_value}')
 		}
 	}
 }
