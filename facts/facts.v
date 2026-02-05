@@ -95,6 +95,9 @@ pub mut:
 pub struct ScopeKey {
 pub mut:
 	s []string // TODO: fixed size for speed at some point??
+	//
+	anon_scopes u32
+	for_scopes  u32
 }
 
 pub fn ScopeKey.from_id(string_with_dots string) ScopeKey {
@@ -297,11 +300,27 @@ pub fn (mut f Facts) default_key() {
 	f.key = c_default_key
 }
 
-pub fn (mut f Facts) reset_key() {
+@[params]
+pub struct ScopeKeyResetOptions {
+pub:
+	counts bool
+}
+
+pub fn (mut f Facts) reset_key(reset_options ScopeKeyResetOptions) {
 	assert f.key.s.len >= 2
 	if f.key.s.len > 2 {
 		f.key.s.trim(2)
 	}
+	if reset_options.counts {
+		f.key.anon_scopes = 0
+		f.key.for_scopes = 0
+	}
+}
+
+pub fn (mut f Facts) reset_for_pass() {
+	f.reset_key(counts: true)
+	f.solver.reset()
+	// f.stats = Stats{}
 }
 
 pub fn (mut f Facts) vm_struct_method_index_set(key string, index int) {
@@ -359,7 +378,19 @@ pub fn (mut f Facts) mark(node ast.Node, mark Mark) {
 pub fn (mut f Facts) scope_enter(node ast.Node) {
 	match node {
 		ast.AST {}
-		ast.Stmt {}
+		ast.Stmt {
+			match node {
+				ast.BlockStmt {
+					f.key.anon_scopes++
+					f.key.add('#${f.key.anon_scopes}')
+				}
+				ast.ForStmt {
+					f.key.for_scopes++
+					f.key.add('for#${f.key.for_scopes}')
+				}
+				else {}
+			}
+		}
 		ast.Expr {
 			match node {
 				ast.FnExpr {
@@ -377,7 +408,17 @@ pub fn (mut f Facts) scope_enter(node ast.Node) {
 pub fn (mut f Facts) scope_leave(node ast.Node) {
 	match node {
 		ast.AST {}
-		ast.Stmt {}
+		ast.Stmt {
+			match node {
+				ast.BlockStmt {
+					f.key.pop()
+				}
+				ast.ForStmt {
+					f.key.pop()
+				}
+				else {}
+			}
+		}
 		ast.Expr {
 			match node {
 				ast.FnExpr {

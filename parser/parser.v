@@ -87,7 +87,7 @@ fn (mut p Parser) init() {
 	if p.facts == unsafe { nil } {
 		panic('(${@FILE_LINE}) please provide a Facts instance')
 	}
-	p.facts.reset_key()
+	p.facts.reset_for_pass()
 	p.register_token_lookups()
 }
 
@@ -97,8 +97,7 @@ pub fn (mut p Parser) reset() {
 	p.mode = .normal
 	p.ignore = c_default_ignored_tokens
 	p.state = State{}
-	p.facts.reset_key()
-	p.facts.solver.reset()
+	p.facts.reset_for_pass()
 	// p.errors.clear()
 }
 

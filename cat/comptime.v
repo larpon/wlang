@@ -55,7 +55,7 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 	ctc := CompileTimeConfig{}
 
 	c.mode = .compile_time_execution
-	c.facts.reset_key()
+	c.facts.reset_key(counts: true)
 	for mut stmt in code_ast.body {
 		c.comptime_stmt(mut stmt, ctc)!
 	}
@@ -83,7 +83,7 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 	// }
 
 	// eprintln('1st PASS')
-	c.facts.reset_key()
+	c.facts.reset_key(counts: true)
 	for i := 0; i < code_ast.body.len; i++ {
 		stmt := code_ast.body[i]
 		if stmt is ast.CompTimeStmt {
@@ -308,7 +308,7 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 	nc.init(.script)
 
 	if c.facts.stats.comptime_stmt > 0 {
-		c.facts.reset_key()
+		c.facts.reset_key(counts: true)
 		for i := 0; i < code_ast.body.len; i++ {
 			stmt := code_ast.body[i]
 			if stmt is ast.CompTimeStmt {
@@ -442,7 +442,7 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 	c.tl_vm_compiler = nc
 
 	c.mode = .imports
-	c.facts.reset_key()
+	c.facts.reset_key(counts: true)
 	for mut stmt in code_ast.body {
 		c.comptime_stmt(mut stmt)!
 	}
@@ -474,6 +474,8 @@ pub fn (mut c Cat) comptime_expr(mut expr ast.Expr, config CompileTimeConfig) ! 
 }
 
 pub fn (mut c Cat) comptime_stmt(mut stmt ast.Stmt, config CompileTimeConfig) ! {
+	c.facts.scope_enter(stmt)
+	defer { c.facts.scope_leave(stmt) }
 	mut o_stmt := stmt
 	match mut stmt {
 		ast.BreakStmt, ast.ContinueStmt, ast.SemicolonStmt {}

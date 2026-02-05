@@ -88,6 +88,13 @@ pub fn (mut p Parser) block_stmt() ast.Stmt {
 			pos: start_pos
 		)
 	}
+	p.facts.scope_enter(ast.Stmt(ast.BlockStmt{
+		pos: start_pos
+	}))
+	defer {
+		p.facts.scope_leave($res())
+	}
+
 	// return early on empty body
 	if p.match(.rcbr) {
 		return ast.BlockStmt{
@@ -352,6 +359,13 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 	start_pos := pos
 	p.expect(.key_for) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse for statement ${err.msg()}', pos: pos)
+	}
+
+	p.facts.scope_enter(ast.Stmt(ast.ForStmt{
+		pos: start_pos
+	}))
+	defer {
+		p.facts.scope_leave($res())
 	}
 
 	// infinite loop
@@ -943,6 +957,8 @@ If "${ident}" is a module it could be be that the import is guarded by compile t
 							scope.insert(var_ident, var) or {
 								return error('(${@FILE_LINE}) error inserting "${var_ident}" (CallExpr.callee) to scope "${scope.name}": ${err.msg()}')
 							}
+						} else {
+							// return error('(${@FILE_LINE}) error "${var_ident}" (CallExpr) already registered in scope ${scope.name}')
 						}
 					} else {
 						return error('(${@FILE_LINE}) error function "${ident}" does not return anything and a result can not be assigned to "${var_ident}"')
