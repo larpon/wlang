@@ -816,7 +816,7 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt) ! {
 						}
 					}
 				} else {
-					return error('(${@FILE_LINE}) error "${var_ident}" already registered in scope ${var_scope.name}')
+					return error('(${@FILE_LINE}) error "${var_ident}" (IdentExpr) already registered in scope ${var_scope.name}')
 				}
 			} else if var_value is ast.InfixExpr {
 				left := var_value.left
@@ -829,7 +829,7 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt) ! {
 							type:  p.infer_type_from_expr(left)
 						}) or { panic(err) }
 					} else {
-						return error('(${@FILE_LINE}) error "${var_ident}" already registered in scope ${var_scope.name}')
+						return error('(${@FILE_LINE}) error "${var_ident}" (InfixExpr.left) already registered in scope ${var_scope.name}')
 					}
 				} else {
 					match left {
@@ -843,7 +843,7 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt) ! {
 										type:  p.infer_type_from_expr(left.right)
 									}) or { panic(err) }
 								} else {
-									return error('(${@FILE_LINE}) error "${var_ident}" already registered in scope ${var_scope.name}')
+									return error('(${@FILE_LINE}) error "${var_ident}" (InfixExpr.left.PrefixExpr) already registered in scope ${var_scope.name}')
 								}
 							}
 						}
@@ -861,7 +861,7 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt) ! {
 							type:  p.infer_type_from_expr(right)
 						}) or { panic(err) }
 					} else {
-						return error('(${@FILE_LINE}) error "${var_ident}" already registered in scope ${var_scope.name}')
+						return error('(${@FILE_LINE}) error "${var_ident}" (PrefixExpr) already registered in scope ${var_scope.name}')
 					}
 				}
 			}
@@ -947,8 +947,7 @@ If "${ident}" is a module it could be be that the import is guarded by compile t
 			ast.IdentExpr {
 				ident := left.value
 				var_type, _ := facts.find_var_or_error(ident, facts.key) or {
-					panic('(${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}')
-					// return
+					return error('(${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}')
 				}
 				var := types.Var{
 					// pos: node.pos
@@ -971,7 +970,7 @@ If "${ident}" is a module it could be be that the import is guarded by compile t
 			type:  types.primitive(.int)
 		}
 		scope.insert(var_ident, var) or {
-			panic('(${@FILE_LINE}) error inserting "${var_ident}" (IntegerLitExpr) to scope "${scope.name}": ${err.msg()}')
+			return error('(${@FILE_LINE}) error inserting "${var_ident}" (IntegerLitExpr) to scope "${scope.name}": ${err.msg()}')
 		}
 	} else if var_value is ast.FloatLitExpr {
 		if p.depth_quirk_workaround() {
