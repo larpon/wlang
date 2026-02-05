@@ -697,14 +697,17 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		}
 	}
 	// Register parameter types
-	for parameter in parameters {
+	for i, parameter in parameters {
+		if is_method && i == 0 {
+			continue
+		}
 		var := types.Var{
 			// pos: node.pos
 			ident: parameter.ident
 			type:  parameter.type
 		}
-		if scope_def.find(parameter.ident) == none {
-			scope_def.insert(parameter.ident, var) or { panic(err) }
+		if scope_body.find(parameter.ident) == none {
+			scope_body.insert(parameter.ident, var) or { panic(err) }
 		}
 	}
 
