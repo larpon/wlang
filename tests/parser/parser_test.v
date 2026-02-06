@@ -7,7 +7,7 @@ const c_tests_root_path = os.join_path(os.real_path(@DIR))
 fn run(file string) ! {
 	source_code := os.read_file(file)!
 	$if dump_source ? {
-		eprintln('> test source code:')
+		eprintln('> test parser source code:')
 		eprintln(source_code)
 	}
 	mut l := lexer.make(source: source_code, file: file)
@@ -29,7 +29,7 @@ fn run(file string) ! {
 	// eprintln('parsing "${file}"...')
 	stmt := p.parse()!
 	$if dump_ast ? {
-		eprintln('> test program AST:')
+		eprintln('> test parser program AST:')
 		program.dump()
 	}
 	if p.errors.len > 0 {
@@ -50,8 +50,8 @@ fn test_parser() {
 			continue
 		}
 		run(file) or {
-			eprintln('[ERROR] ${file}:\n${err.msg()}')
-			panic('[ERROR] The above test failed')
+			eprintln('[ERROR] (parser test) ${file}:\n${err.msg()}')
+			panic('[ERROR] (parser test) The above test failed')
 		}
 		eprintln('[OK] ${file}')
 	}
@@ -71,8 +71,8 @@ fn test_parser_errors() {
 			eprintln('[OK] Correctly errored "${err.msg()}"')
 			continue
 		}
-		eprintln('[ERROR] ${file}')
-		panic('[ERROR] The above test failed')
+		eprintln('[ERROR] (parser test) ${file}')
+		panic('[ERROR] (parser test) The above test failed')
 	}
 	assert files.len > 0
 }
