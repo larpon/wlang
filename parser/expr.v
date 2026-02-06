@@ -312,7 +312,7 @@ pub fn assignment_expr(mut p Parser, left ast.Expr) ast.Expr {
 	}
 	tok_operator := p.cur()
 
-	// De-sugar `i++` to `i = i + 1`
+	// De-sugar `<left>++` to `<left> = <left> + 1`
 	if tok_operator.kind == .plus_plus {
 		p.next()
 		return ast.AssignExpr{
@@ -327,7 +327,7 @@ pub fn assignment_expr(mut p Parser, left ast.Expr) ast.Expr {
 			}
 		}
 	} else if tok_operator.kind == .dash_dash {
-		// De-sugar `i--` to `i = i - 1`
+		// De-sugar `<left>--` to `<left> = <left> - 1`
 		p.next()
 		return ast.AssignExpr{
 			pos:      tok_operator.pos()
@@ -341,9 +341,37 @@ pub fn assignment_expr(mut p Parser, left ast.Expr) ast.Expr {
 			}
 		}
 	}
-
 	p.next()
 	right := p.expr(tok_operator.precedence())
+
+	if tok_operator.kind == .plus_assign {
+		// De-sugar `<left> += <right>` to `<left> = <left> + <right>`
+		return ast.AssignExpr{
+			pos:      tok_operator.pos()
+			left:     left
+			operator: token.make(.assign, '=', tok_operator.pos())
+			right:    ast.InfixExpr{
+				pos:      tok_operator.pos()
+				left:     left
+				operator: token.make(.plus, '+', tok_operator.pos())
+				right:    right
+			}
+		}
+	} else if tok_operator.kind == .dash_assign {
+		// De-sugar `<left> -= <right>` to `<left> = <left> - <right>`
+		return ast.AssignExpr{
+			pos:      tok_operator.pos()
+			left:     left
+			operator: token.make(.assign, '=', tok_operator.pos())
+			right:    ast.InfixExpr{
+				pos:      tok_operator.pos()
+				left:     left
+				operator: token.make(.dash, '-', tok_operator.pos())
+				right:    right
+			}
+		}
+	}
+
 	return ast.AssignExpr{
 		pos:      tok_operator.pos()
 		left:     left
