@@ -575,6 +575,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 
 		return struct_decl_stmt
 	}
+
 	mut fields := []ast.StructField{}
 	for !p.done() {
 		field := p.struct_field_decl() or {
@@ -690,6 +691,7 @@ pub fn (mut p Parser) struct_field_decl() !ast.StructField {
 	}
 	cur := p.cur()
 	start_pos := cur.pos()
+
 	p.expect(.ident) or { return error('(${@FILE_LINE}) ${err.msg()}') }
 	type := p.type()
 
@@ -697,6 +699,9 @@ pub fn (mut p Parser) struct_field_decl() !ast.StructField {
 	if p.match(.assign) {
 		default_value = p.expr(.lowest)
 	}
+
+	p.match(.semicolon) // Allow trailing semicolons: `struct St { f1 int; f2 int }`
+
 	return ast.StructField{
 		pos:     start_pos
 		ident:   cur.lexeme
