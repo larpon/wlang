@@ -988,7 +988,7 @@ If "${ident}" is a module it could be be that the import is guarded by compile t
 			}
 		}
 		ast.MemberExpr {
-			left := var_value.left_most()
+			left := var_value.left //_most()
 			if left is ast.IdentExpr {
 				// NOTE: modules is not imported yet
 				ident := left.value
@@ -998,8 +998,30 @@ If "${ident}" is a module it could be be that the import is guarded by compile t
 				if ident in p.facts.stats.all_imports {
 					eprintln('TODO: (${@FILE_LINE}) type of ident "${ident}", is an import and should be dealt with after imports? Variable "${var_ident}" in scope "${var_value.scope_id}"...')
 					// dump(var_value)
+					return
+				} else {
+					var_type, var_scope := facts.find_var_or_error(ident, facts.key) or {
+						return error('(${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}')
+					}
+
+					if var_type.type is types.Struct {
+						var := types.Var{
+							// pos: node.pos
+							ident: var_ident
+							type:  types.TRef{
+								scope_id: var_scope.name
+								ident:    var_type.type.ident
+							}
+						}
+						scope.insert(var_ident, var) or {
+							return error('(${@FILE_LINE}) error inserting "${var_ident}" (MemberExpr.left) to scope "${scope.name}": ${err.msg()}')
+						}
+					} else {
+						return error('(${@FILE_LINE}) error ... needs more work')
+					}
 				}
-				return
+			} else {
+				return error('(${@FILE_LINE}) error anything other than MemberExpr.left.IdentExpr needs work')
 			}
 		}
 		ast.IntegerLitExpr {
