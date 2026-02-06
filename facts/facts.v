@@ -179,6 +179,7 @@ pub fn (mut f Facts) find_scope(key ScopeKey) ?&Scope {
 @[params]
 pub struct FindConfig {
 pub:
+	raw      bool
 	var_refs bool = true
 }
 
@@ -223,15 +224,19 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 	obj = scope.find(ident)
 
 	if mut obj != none {
-		if mut obj is types.Var {
-			if mut obj.type is types.TRef {
-				t, _ := f.find_object_or_error(obj.type.ident, ScopeKey.from_id(obj.type.scope_id),
-					config) or { panic('(${@FILE_LINE}) unknown find_object TRef: ${err.msg()}') }
-				if t is types.Type {
-					obj.type = t
-				} else if t is types.Var {
-					if config.var_refs {
-						obj.type = t.type
+		if !config.raw {
+			if mut obj is types.Var {
+				if mut obj.type is types.TRef {
+					t, _ := f.find_object_or_error(obj.type.ident, ScopeKey.from_id(obj.type.scope_id),
+						config) or {
+						panic('(${@FILE_LINE}) unknown find_object TRef: ${err.msg()}')
+					}
+					if t is types.Type {
+						obj.type = t
+					} else if t is types.Var {
+						if config.var_refs {
+							obj.type = t.type
+						}
 					}
 				}
 			}
