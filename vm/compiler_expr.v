@@ -73,7 +73,9 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 		}
 		ast.AssignExpr {
 			if expr.operator.kind != .assign {
-				c.error('only "=" allowed in assignment expressions', pos: expr.operator.pos())
+				c.error('only "=" allowed in assignment expressions, got "${expr.operator.kind}"',
+					pos: expr.operator.pos()
+				)
 				return
 			}
 			// emit operations for the ident / accessor
