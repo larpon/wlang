@@ -224,8 +224,11 @@ pub fn (mut f Fmt) expr(expr Expr) string {
 				receiver = '(${recv.ident} ${recv.type.ident()}) '
 			}
 
-			mut type := ''
-			type = '${f.type(expr.return_type)}'
+			type := if return_type := expr.return_type {
+				'${f.type(return_type)}'
+			} else {
+				''
+			}
 
 			ident := if expr.ident != '' { ' ' + expr.ident } else { '' }
 			mut captures := if expr.captures.len > 0 { ' [' } else { '' }

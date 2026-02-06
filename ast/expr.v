@@ -395,7 +395,7 @@ pub mut:
 	params      []FnParameter
 	captures    []string
 	is_method   bool // if `true`, the first `FnParameter` will be the receiver (use `FnExpr.receiver()` method)
-	return_type types.Type = types.c_type_void
+	return_type ?types.Type
 }
 
 pub fn (fe &FnExpr) scope_type_key() string {
