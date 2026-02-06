@@ -11,7 +11,8 @@ fn (s Struct) add_to_f1(i int) {
 ins := Struct{}
 // NOTE: the following construct will likely be *invalid* W.
 // `ins` will become an implicit capture and require all kinds of tricks if not heap allocated etc.
-// aka. complex nightmare stuff...
+// aka. complex nightmare stuff... we could consider, though, to let `add_to_f1_method` require to be called as:
+// `add_to_f1_method(ins, x)` ...
 add_to_f1_method := ins.add_to_f1
 assert ins.f1 == 0
 add_to_f1_method(1)
