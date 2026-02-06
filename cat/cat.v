@@ -346,6 +346,7 @@ fn usage_collect_cb(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 				}
 				ast.MemberExpr {
 					// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
+					// dump(callee)
 					if callee.left is ast.IdentExpr {
 						ident_left := (callee.left as ast.IdentExpr).value
 
@@ -401,6 +402,46 @@ fn usage_collect_cb(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 				else {
 					panic('(${@FILE_LINE}) unsupported CallExpr callee: ${callee.type_name()}')
 				}
+			}
+		} else if mut node is ast.MemberExpr {
+			// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
+			// dump(node)
+			callee := node
+			key := ScopeKey.from_id(node.scope_id)
+			if callee.left is ast.IdentExpr {
+				ident_left := (callee.left as ast.IdentExpr).value
+
+				if module_ := facts.modules[ident_left] {
+					module_id := module_.scope_id
+					module_scope_key := ScopeKey.from_id(module_id)
+					type_opt, _ := facts.find_type(callee.ident, module_scope_key)
+					if type_opt != none {
+						assert type_opt is types.FnType
+						ident_scope_id := '${module_id}.${callee.ident}'
+						facts.update_usage(node.scope_id, ident_scope_id,
+							references: 1
+						)
+					}
+				} else {
+					var_opt, _ := facts.find_var(ident_left, key)
+					// dump(var_opt)
+					if var_opt != none {
+						type := var_opt.type
+						if type is types.Struct {
+							type_opt, type_scope := facts.find_type(type.ident, key)
+							if type_opt != none {
+								sident_scope_id := '${type_scope.name}.${type.ident}.${callee.ident}'
+								facts.update_usage(node.scope_id, sident_scope_id,
+									references: 1
+								)
+							}
+						} else {
+							panic('(${@FILE_LINE}) unhandled type "${type.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
+						}
+					}
+				}
+			} else {
+				panic('(${@FILE_LINE}) unexpected type "${callee.left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
 			}
 		} else if mut node is ast.IdentExpr {
 			ident := node.value

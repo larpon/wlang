@@ -154,6 +154,7 @@ pub fn (mut a AST) visit_expr(mut expr Expr, fun FnVisitNode, ctx voidptr) {
 		IntegerLitExpr {}
 		FloatLitExpr {}
 		StringExpr {}
+		IdentExpr {}
 		StructInitExpr {
 			for mut kv_pairs in expr.fields {
 				a.visit_expr(mut kv_pairs.key, fun, ctx)
@@ -176,7 +177,19 @@ pub fn (mut a AST) visit_expr(mut expr Expr, fun FnVisitNode, ctx voidptr) {
 		CompTimeExpr {
 			a.visit_expr(mut expr.expr, fun, ctx)
 		}
-		else {}
+		MemberExpr {
+			a.visit_expr(mut expr.left, fun, ctx)
+		}
+		AssignExpr {
+			a.visit_expr(mut expr.left, fun, ctx)
+			a.visit_expr(mut expr.right, fun, ctx)
+		}
+		PrefixExpr {
+			a.visit_expr(mut expr.right, fun, ctx)
+		}
+		else {
+			// panic('missing branch for "${expr.type_name()}"')
+		}
 	}
 }
 

@@ -143,7 +143,9 @@ pub fn (k &ScopeKey) module_id() string {
 }
 
 pub fn Facts.new() &Facts {
-	return &Facts{}
+	f := &Facts{}
+	// eprintln('> facts new (${ptr_str(f)})...')
+	return f
 }
 
 pub fn (mut f Facts) scope(key ScopeKey) &Scope {
@@ -196,9 +198,11 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 					// TODO: make global.main.Struct *a scope* where types can be looked up in??
 					mut ff := unsafe { f }
 					if t.has_member(ident, .field) {
+						// eprintln('> facts found "${ident}" in scope "${key.id()}" as member field!')
 						return types.Object(t.get_type_of_member(ident, .field)), ff.scope(ScopeKey.from_id(id))
 					}
 					if t.has_member(ident, .method) {
+						// eprintln('> facts found "${ident}" in scope "${key.id()}" as member method!')
 						return types.Object(t.get_type_of_member(ident, .method)), ff.scope(ScopeKey.from_id(id))
 					}
 				}
@@ -211,6 +215,7 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 			// eprintln('> facts scope trying further up in "${k.id()}"')
 			return f.find_object(ident, k, config)
 		}
+		// eprintln('> facts scope found nothing for "${ident}"')
 		return none, unsafe { nil }
 	}
 	mut obj := ?types.Object(none)
@@ -234,11 +239,12 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 	} else {
 		if k_len > 0 {
 			k.pop()
-			// eprintln('trying further up in "${k.id()}"')
+			// eprintln('> facts trying further up in "${k.id()}"')
+			// dump('${f.scopes.keys()}')
 			return f.find_object(ident, k, config)
 		}
 	}
-	// eprintln('found "${ident}" in scope "${key.id()}"!')
+	// eprintln('> facts found "${ident}" in scope "${key.id()}"!')
 	return obj, scope
 }
 
