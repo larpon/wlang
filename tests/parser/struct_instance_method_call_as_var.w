@@ -9,7 +9,10 @@ fn (s Struct) add_to_f1(i int) {
 }
 
 ins := Struct{}
-add_to_f1_method := ins.add_to_f1 // NOTE: this will likely be *invalid* W, since `ins` will become an implicit capture...
+// NOTE: the following construct will likely be *invalid* W.
+// `ins` will become an implicit capture and require all kinds of tricks if not heap allocated etc.
+// aka. complex nightmare stuff...
+add_to_f1_method := ins.add_to_f1
 assert ins.f1 == 0
 add_to_f1_method(1)
 s := 5 // NOTE: tests that no redeclare is not happening with the `s` receiver in `add_to_f1` scope
@@ -17,7 +20,7 @@ assert ins.f1 == 1
 f1 := ins.f1
 add_to_f1_method(41)
 assert ins.f1 == 42
-add_to_f1_method_2 := ins.add_to_f1 // NOTE: this will likely be *invalid* W
+add_to_f1_method_2 := ins.add_to_f1 // NOTE: this will likely be *invalid* W, see above
 s = 6 // NOTE: tests that no redeclare is not happening with the `s` receiver in `add_to_f1` scope
 add_to_f1_method_2(-2)
 assert ins.f1 == 40
