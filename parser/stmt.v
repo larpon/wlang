@@ -888,7 +888,9 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt) ! {
 						}
 					}
 				}
-				else {}
+				else {
+					// panic('(${@FILE_LINE}) error "${var_ident}" (${var_value.type_name()}) not handled yet in scope ${scope.name}')
+				}
 			}
 		}
 	}
@@ -1066,6 +1068,22 @@ If "${ident}" is a module it could be be that the import is guarded by compile t
 			}
 			scope.insert(var_ident, var) or {
 				return error('(${@FILE_LINE}) error inserting "${var_ident}" (BoolLitExpr) to scope "${scope.name}": ${err.msg()}')
+			}
+		}
+		ast.IdentExpr {
+			ident := var_value.value
+			obj, _ := facts.find_object(ident, facts.key, refs: true)
+			if obj != none {
+				if obj is types.Type {
+					var := types.Var{
+						// pos: node.pos
+						ident: var_ident
+						type:  obj
+					}
+					scope.insert(var_ident, var) or {
+						return error('(${@FILE_LINE}) error inserting "${var_ident}" (IdentExpr) to scope "${scope.name}": ${err.msg()}')
+					}
+				}
 			}
 		}
 		else {

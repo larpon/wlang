@@ -11,7 +11,7 @@ pub struct TypeCheck {
 	ident             string
 	type_object       types.Object
 	expected_scope_id string
-	refs               bool
+	refs              bool
 }
 
 pub fn make_var_type_check(scope_id string, ident string, expected_scope_id string, expected types.Type) TypeCheck {
