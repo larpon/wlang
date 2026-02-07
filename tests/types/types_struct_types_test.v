@@ -112,6 +112,34 @@ fn test_struct_types() {
 			},
 		]
 	}
+	type_st_with_1_field_1_method := types.Struct{
+		ident:   'St1f1m'
+		fields:  [types.Field{
+			ident: 'f1'
+			type:  types.primitive(.f64)
+		}]
+		methods: [
+			types.Method{
+				ident: 'm1'
+				type:  types.FnType{
+					params: [
+						types.Parameter{
+							ident: 's'
+							type:  types.Struct{
+								ident:  'St1f1m'
+								fields: [
+									types.Field{
+										ident: 'f1'
+										type:  types.primitive(.f64)
+									},
+								]
+							}
+						},
+					]
+				}
+			},
+		]
+	}
 
 	code_and_expected := {
 		'struct St {}; a :: St{}':                                                                                   [
@@ -138,6 +166,10 @@ fn test_struct_types() {
 		'struct St2m {}; fn (s St2m) m1() { return 0 }; fn (s St2m) m2() { return 0 }; a :: St2m{}; a.m1(); a.m2()': [
 			asserts.make_var_type_check(scope_search, 'a', scope_defined, type_st_with_2_methods),
 			asserts.make_type_check(scope_search, 'St2m', scope_defined, type_st_with_2_methods),
+		]
+		'struct St1f1m { f1 f64 }; fn (s St1f1m) m1() {}; a :: St1f1m{}; a.m1()':                                    [
+			asserts.make_var_type_check(scope_search, 'a', scope_defined, type_st_with_1_field_1_method),
+			asserts.make_type_check(scope_search, 'St1f1m', scope_defined, type_st_with_1_field_1_method),
 		]
 	}
 	asserts.expect_types(code_and_expected)!
