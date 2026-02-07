@@ -1,0 +1,3 @@
+(stmt.v:752) unsupported compile time statement type "non_existent_compile_time_directive": invalid value
+$non_existent_compile_time_directive xyz
+ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
