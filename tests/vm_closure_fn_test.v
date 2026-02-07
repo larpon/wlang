@@ -279,152 +279,120 @@ fn test_chunk_state_3_anonymous_closures() {
 	assert av.stack_ip == 0
 }
 
-/* TODO: also add this
-{
-  input: `
-  let global = 55;
-  fn() {
-    let a = 66;
-    fn() {
-      let b = 77;
-      fn() {
-        let c = 88;
-        global + a + b + c;
-      }
+fn test_chunk_state_4_anonymous_closures() {
+	code := 'glbl :: 55
+fn() {
+  a :: 66
+  fn[a]() {
+    b :: 77
+    fn[a,b]() int {
+      c :: 88
+      return glbl + a + b + c
     }
   }
-  `,
-  expectedConstants: []interface{}{
-    55,
-    66,
-    77,
-    88,
-    []code.Instructions{
-      code.Make(code.OpConstant, 3),
-      code.Make(code.OpSetLocal, 0),
-      code.Make(code.OpGetGlobal, 0),
-      code.Make(code.OpGetFree, 0),
-      code.Make(code.OpAdd),
-      code.Make(code.OpGetFree, 1),
-      code.Make(code.OpAdd),
-      code.Make(code.OpGetLocal, 0),
-      code.Make(code.OpAdd),
-      code.Make(code.OpReturnValue),
-    },
-    []code.Instructions{
-      code.Make(code.OpConstant, 2),
-      code.Make(code.OpSetLocal, 0),
-      code.Make(code.OpGetFree, 0),
-      code.Make(code.OpGetLocal, 0),
-      code.Make(code.OpClosure, 4, 2),
-      code.Make(code.OpReturnValue),
-    },
-    []code.Instructions{
-      code.Make(code.OpConstant, 1),
-      code.Make(code.OpSetLocal, 0),
-      code.Make(code.OpGetLocal, 0),
-      code.Make(code.OpClosure, 5, 1),
-      code.Make(code.OpReturnValue),
-    },
-  },
-  expectedInstructions: []code.Instructions{
-    code.Make(code.OpConstant, 0),
-    code.Make(code.OpSetGlobal, 0),
-    code.Make(code.OpClosure, 6, 0),
-    code.Make(code.OpPop),
-  },
-},
-*/
-// fn test_chunk_state_4_anonymous_closures() {
-//   code := 'global :: 55
-// fn() {
-//   a :: 66
-//   fn[a]() {
-//     b :: 77
-//     fn[a,b]() int {
-//       c :: 88
-//       return global + a + b + c
-//     }
-//   }
-// }'
-// 	mut av, acl, acf := asserts.compile_code(code)!
-//
-// 	av.disassemble('${@FN} ==\n== code ==\n${code}\n== /code', acl.fun.chunk)
-//
-// 	// assert acl.fun.chunk.code.len == 6
-// 	//
-// 	// // 0000
-// 	// assert acl.fun.chunk.code[0..3] == [u8(OpCode.closure), 0, 0]
-// 	// // 0003
-// 	// assert acl.fun.chunk.code[3..5] == [u8(OpCode.set_global), 1]
-// 	// // 0005
-// 	// assert acl.fun.chunk.code[5..6] == [u8(OpCode.return)]
-//
-// 	bf := acl.fun.chunk.constants[2] as Fn
-// 	{
-// 		av.disassemble('${@FN} ==\n== fn[a](b int) int { fn[a,b](c int) int { return a + b + c } }', bf.chunk)
-//
-// 		// assert bf.chunk.code.len == 6
-// 		//
-// 		// // 0000
-// 		// assert bf.chunk.code[0..3] == [u8(OpCode.closure), 0, 1]
-// 		// // 0003
-// 		// assert bf.chunk.code[3..5] == [u8(OpCode.set_local), 1]
-// 		// // 0005
-// 		// assert bf.chunk.code[5..6] == [u8(OpCode.return)]
-//
-// 		cf := bf.chunk.constants[3] as Fn
-// 		{
-// 			av.disassemble('${@FN} ==\n== fn[a,b](c int) int { return a + b + c }', cf.chunk)
-//
-// 			// assert cf.chunk.code.len == 6
-// 			//
-// 			// // 0000
-// 			// assert cf.chunk.code[0..2] == [u8(OpCode.get_free), 0]
-// 			// // 0002
-// 			// assert cf.chunk.code[2..4] == [u8(OpCode.get_local), 1]
-// 			// // 0004
-// 			// assert cf.chunk.code[4..5] == [u8(OpCode.add)]
-// 			// // 0005
-// 			// assert cf.chunk.code[5..6] == [u8(OpCode.return_value)]
-//
-// 		df := cf.chunk.constants[3] as Fn
-// 		{
-// 			av.disassemble('${@FN} ==\n== return a + b + c', df.chunk)
-//
-// 			// assert cf.chunk.code.len == 6
-// 			//
-// 			// // 0000
-// 			// assert df.chunk.code[0..2] == [u8(OpCode.get_free), 0]
-// 			// // 0002
-// 			// assert df.chunk.code[2..4] == [u8(OpCode.get_local), 1]
-// 			// // 0004
-// 			// assert df.chunk.code[4..5] == [u8(OpCode.add)]
-// 			// // 0005
-// 			// assert df.chunk.code[5..6] == [u8(OpCode.return_value)]
-// 			//
-// 			// assert df.chunk.constants.len == 0
-// 		}
-//
-//
-// 			// assert cf.chunk.constants.len == 0
-// 		}
-//
-// 		// assert bf.chunk.constants.len == 2
-// 	}
-// 	// assert acl.fun.chunk.constants.len == 2
-// 	//
-// 	// assert acl.fun.chunk.constants[0] as Fn == bf
-// 	// assert acl.fun.chunk.constants[1] == Value('anon_2')
-// 	// assert acl.fun.chunk.constants[2] == Value(24)
-//
-// 	asserts.call_and_run(mut av, acl, acf)!
-//   assert false
-//
-//   // TODO: add asserts here also
-// 	// assert av.stack_pop() == Value(Closure{
-// 	// 	fun: bf
-// 	// })
-// 	// assert av.stack_pop() == Value(acl)
-// 	// assert av.stack_ip == 0
-// }
+}'
+	mut av, acl, acf := asserts.compile_code(code)!
+
+	av.disassemble('${@FN} ==\n== code ==\n${code}\n== /code', acl.fun.chunk)
+
+	assert acl.fun.chunk.code.len == 10
+
+	// 0000
+	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
+	// 0002
+	assert acl.fun.chunk.code[2..4] == [u8(OpCode.set_global), 0]
+	// 0004
+	assert acl.fun.chunk.code[4..7] == [u8(OpCode.closure), 1, 0]
+	// 0007
+	assert acl.fun.chunk.code[7..9] == [u8(OpCode.set_global), 1]
+	// 0009
+	assert acl.fun.chunk.code[9..10] == [u8(OpCode.return)]
+
+	bf := acl.fun.chunk.constants[1] as Fn
+	{
+		av.disassemble('${@FN} ==\n== fn() { a :: 66; fn[a]() { b :: 88; fn[a,b]() int { c :: 88; return glbl + a + b + c } }',
+			bf.chunk)
+
+		assert bf.chunk.code.len == 12
+
+		// 0000
+		assert bf.chunk.code[0..2] == [u8(OpCode.constant), 0]
+		// 0002
+		assert bf.chunk.code[2..4] == [u8(OpCode.set_local), 0]
+		// 0004
+		assert bf.chunk.code[4..6] == [u8(OpCode.get_local), 0]
+		// 0006
+		assert bf.chunk.code[6..9] == [u8(OpCode.closure), 1, 1]
+		// 0009
+		assert bf.chunk.code[9..11] == [u8(OpCode.set_local), 1]
+		// 0011
+		assert bf.chunk.code[11..12] == [u8(OpCode.return)]
+
+		cf := bf.chunk.constants[1] as Fn
+		{
+			av.disassemble('${@FN} ==\n== fn[a]() { b :: 88; fn[a,b]() int { c :: 88; return glbl + a + b + c } }',
+				cf.chunk)
+
+			assert cf.chunk.code.len == 14
+
+			// 0000
+			assert cf.chunk.code[0..2] == [u8(OpCode.constant), 0]
+			// 0002
+			assert cf.chunk.code[2..4] == [u8(OpCode.set_local), 0]
+			// 0004
+			assert cf.chunk.code[4..6] == [u8(OpCode.get_free), 0]
+			// 0006
+			assert cf.chunk.code[6..8] == [u8(OpCode.get_local), 0]
+			// 0008
+			assert cf.chunk.code[8..11] == [u8(OpCode.closure), 1, 2]
+			// 0011
+			assert cf.chunk.code[11..13] == [u8(OpCode.set_local), 1]
+			// 0013
+			assert cf.chunk.code[13..14] == [u8(OpCode.return)]
+
+			df := cf.chunk.constants[1] as Fn
+			{
+				av.disassemble('${@FN} ==\n== fn[a,b]() int { c :: 88; return glbl + a + b + c } }',
+					df.chunk)
+
+				assert cf.chunk.code.len == 14
+
+				// 0000
+				assert df.chunk.code[0..2] == [u8(OpCode.constant), 0]
+				// 0002
+				assert df.chunk.code[2..4] == [u8(OpCode.set_local), 0]
+				// 0004
+				assert df.chunk.code[4..6] == [u8(OpCode.get_global), 0]
+				// 0006
+				assert df.chunk.code[6..8] == [u8(OpCode.get_free), 0]
+				// 0008
+				assert df.chunk.code[8..9] == [u8(OpCode.add)]
+				// 0009
+				assert df.chunk.code[9..11] == [u8(OpCode.get_free), 1]
+				// 0011
+				assert df.chunk.code[11..12] == [u8(OpCode.add)]
+				// 0012
+				assert df.chunk.code[12..14] == [u8(OpCode.get_local), 0]
+				// 0014
+				assert df.chunk.code[14..15] == [u8(OpCode.add)]
+				// 0015
+				assert df.chunk.code[15..16] == [u8(OpCode.return_value)]
+
+				assert df.chunk.constants.len == 1
+			}
+
+			assert cf.chunk.constants.len == 2
+		}
+
+		assert bf.chunk.constants.len == 2
+	}
+	assert acl.fun.chunk.constants.len == 2
+
+	assert acl.fun.chunk.constants[0] == Value(55)
+	assert acl.fun.chunk.constants[1] as Fn == bf
+
+	asserts.call_and_run(mut av, acl, acf)!
+
+	assert av.stack_pop() == Value(acl)
+	assert av.stack_ip == 0
+}
