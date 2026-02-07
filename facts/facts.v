@@ -179,15 +179,29 @@ pub fn (mut f Facts) find_scope(key ScopeKey) ?&Scope {
 @[params]
 pub struct FindConfig {
 pub:
-	raw      bool
+	refs     bool
 	var_refs bool = true
 }
 
 pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?types.Object, &Scope) {
+	if key.s.len == 0 {
+		return none, unsafe { nil }
+	}
 	mut k := key
 	id := k.id()
 	k_len := k.len()
-	// eprintln('> facts scope "${id}" locating "${ident}"...')
+	$if trace_find_ident ? {
+		eprintln('> facts(find) locating "${ident}" from scope "${id}"...')
+		defer(fn) {
+			opt := $res(0)
+			if opt != none {
+				scope := $res(1)
+				eprintln('> facts(find) FOUND "${ident}" in scope "${scope.name}"')
+			} else {
+				eprintln('> facts(find) did not find "${ident}"')
+			}
+		}
+	}
 	if k_len > 0 {
 		end := k.s[k_len - 1]
 		if end != ident && end.is_title() {
@@ -199,11 +213,15 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 					// TODO: make global.main.Struct *a scope* where types can be looked up in??
 					mut ff := unsafe { f }
 					if t.has_member(ident, .field) {
-						// eprintln('> facts found "${ident}" in scope "${key.id()}" as member field!')
+						$if trace_find_ident ? {
+							eprintln('> facts(find) found "${ident}" in scope "${key.id()}" (member field)')
+						}
 						return types.Object(t.get_type_of_member(ident, .field)), ff.scope(ScopeKey.from_id(id))
 					}
 					if t.has_member(ident, .method) {
-						// eprintln('> facts found "${ident}" in scope "${key.id()}" as member method!')
+						$if trace_find_ident ? {
+							eprintln('> facts(find) found "${ident}" in scope "${key.id()}" (member method)')
+						}
 						return types.Object(t.get_type_of_member(ident, .method)), ff.scope(ScopeKey.from_id(id))
 					}
 				}
@@ -213,7 +231,9 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 	mut scope := f.scopes[id] or {
 		if k_len > 0 {
 			k.pop()
-			// eprintln('> facts scope trying further up in "${k.id()}"')
+			$if trace_find_ident ? {
+				eprintln('> facts(find) scope "${id}" does not exist, trying further up in "${k.id()}"')
+			}
 			return f.find_object(ident, k, config)
 		}
 		// eprintln('> facts scope found nothing for "${ident}"')
@@ -224,7 +244,7 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 	obj = scope.find(ident)
 
 	if mut obj != none {
-		if !config.raw {
+		if !config.refs {
 			if mut obj is types.Var {
 				if mut obj.type is types.TRef {
 					t, _ := f.find_object_or_error(obj.type.ident, ScopeKey.from_id(obj.type.scope_id),
@@ -244,7 +264,9 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 	} else {
 		if k_len > 0 {
 			k.pop()
-			// eprintln('> facts trying further up in "${k.id()}"')
+			$if trace_find_ident ? {
+				eprintln('> facts(find) scope "${id}" did not have "${ident}", trying further up in "${k.id()}"')
+			}
 			// dump('${f.scopes.keys()}')
 			return f.find_object(ident, k, config)
 		}
