@@ -89,7 +89,7 @@ pub fn (l &Lexer) make_w_error(msg string, error_config ErrorConfig) w.WError {
 	}
 
 	return w.WError{
-		origin:   .lexer
+		area:     .lexer
 		text:     text
 		location: w.Location{
 			path: if l.config.file != '' { l.config.file } else { '<memory>' }

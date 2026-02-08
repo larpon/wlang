@@ -1,6 +1,6 @@
 module w
 
-pub enum WErrorOrigin as u8 {
+pub enum WErrorArea as u8 {
 	lexer
 	parser
 	cat
@@ -10,7 +10,8 @@ pub enum WErrorOrigin as u8 {
 pub struct WError {
 	Error
 pub:
-	origin   WErrorOrigin
+	area     WErrorArea
+	origin   string
 	text     string
 	location Location
 	details  Details

@@ -386,7 +386,7 @@ pub fn (p &Parser) make_w_error(msg string, error_config ErrorConfig) w.WError {
 		text += '\n' + excerpt
 	}
 	return w.WError{
-		origin:   .parser
+		area:     .parser
 		text:     text
 		location: w.Location{
 			path: if p.config.file != '' { p.config.file } else { '<memory>' }
