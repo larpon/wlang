@@ -23,7 +23,7 @@ fn test_last_popped_values_of_if_else_stmts() {
 }
 
 fn test_chunk_state_for_if_tail_expr() {
-	mut av, acl, acf := asserts.compile_code('if true { 10 } 3333')!
+	mut av, acl, facts := asserts.compile_code('if true { 10 } 3333')!
 
 	// av.disassemble('${@FN}', acl.fun.chunk)
 
@@ -51,7 +51,7 @@ fn test_chunk_state_for_if_tail_expr() {
 	assert acl.fun.chunk.constants[0] == Value(10)
 	assert acl.fun.chunk.constants[1] == Value(3333)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(3333)
 	assert av.stack_pop() == Value(10)
@@ -61,7 +61,7 @@ fn test_chunk_state_for_if_tail_expr() {
 }
 
 fn test_chunk_state_for_if_else_tail_expr() {
-	mut av, acl, acf := asserts.compile_code('if true { 10 } else { 20 } 3333')!
+	mut av, acl, facts := asserts.compile_code('if true { 10 } else { 20 } 3333')!
 
 	// av.disassemble('${@FN}', acl.fun.chunk)
 
@@ -94,7 +94,7 @@ fn test_chunk_state_for_if_else_tail_expr() {
 	assert acl.fun.chunk.constants[1] == Value(20)
 	assert acl.fun.chunk.constants[2] == Value(3333)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(3333)
 	assert av.stack_pop() == Value(10)

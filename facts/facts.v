@@ -17,6 +17,8 @@ pub enum Mark {
 
 @[noinit]
 pub struct Facts {
+mut:
+	inputs []w.Input
 pub mut:
 	key          ScopeKey = c_default_key
 	has_main_fn  bool
@@ -81,6 +83,15 @@ pub fn (f &Facts) calls() map[string]Usage {
 		}
 	}
 	return call_s
+}
+
+pub fn (mut f Facts) register_input(input w.Input) w.InputId {
+	f.inputs << input
+	return w.InputId(u16(f.inputs.len))
+}
+
+pub fn (f &Facts) get_input(id w.InputId) ?w.Input {
+	return f.inputs[int(id) - 1] or { none }
 }
 
 @[params]

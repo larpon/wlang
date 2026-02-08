@@ -1,7 +1,10 @@
 module asserts
 
+import w
+import w.facts as _ { Facts }
 import w.token
 import w.lexer
+import w.errors
 
 pub fn expect_token_kind(tests map[string][]token.Kind, ignore []token.Kind) ! {
 	$if asserts_test_expect_fn_called ? {
@@ -9,17 +12,28 @@ pub fn expect_token_kind(tests map[string][]token.Kind, ignore []token.Kind) ! {
 	}
 	assert tests.len > 0
 	for code_snippet, v in tests {
-		source_code := code_snippet
-		file_path := '<`${code_snippet}`>'
+		input := w.Input{
+			source: code_snippet
+			type:   .code
+		}
 
-		mut l := lexer.make(source: source_code, file: file_path)
+		mut facts := Facts.new()
+		input_id := facts.register_input(input)
+		input_u8 := input.to(.buffer_u8)!
+
+		$if dump_source ? {
+			eprintln('> (${@FN}) source code:')
+			input.dump()
+		}
+
+		mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, facts: facts)
 		tokens := l.lex_all()
 		if l.errors.len > 0 {
-			mut errors := ''
-			for e in l.errors {
-				errors += e.msg() + '\n'
+			mut w_errors := ''
+			for error in l.errors {
+				w_errors += errors.pretty(facts, error) + '\n'
 			}
-			return error(errors.trim('\n'))
+			return error(w_errors.trim('\n'))
 		}
 
 		test_token_kinds := v

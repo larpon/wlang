@@ -3,10 +3,11 @@ module asserts
 import w
 import w.vm
 import w.code
-import w.facts as _
+import w.facts as _ { Facts }
 import w.lexer
 import w.parser
 import w.bytecode as bc
+import w.errors
 
 pub fn expect_scope_string(tests map[string]string) ! {
 	$if asserts_test_expect_fn_called ? {
@@ -14,56 +15,59 @@ pub fn expect_scope_string(tests map[string]string) ! {
 	}
 	assert tests.len > 0
 	for code_snippet, v in tests {
-		source_code := code_snippet
-		file_path := '<`${code_snippet}`>'
+		input := w.Input{
+			source: code_snippet
+			type:   .code
+		}
 
-		mut l := lexer.make(source: source_code, file: file_path)
+		mut facts := Facts.new()
+		input_id := facts.register_input(input)
+		input_u8 := input.to(.buffer_u8)!
+
+		$if dump_source ? {
+			eprintln('> expect parsed source code:')
+			input.dump()
+		}
+
+		mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, facts: facts)
 		tokens := l.lex_all()
 		if l.errors.len > 0 {
-			mut errors := ''
-			for e in l.errors {
-				errors += e.msg() + '\n'
+			mut w_errors := ''
+			for error in l.errors {
+				w_errors += errors.pretty(facts, error) + '\n'
 			}
-			return error(errors.trim('\n'))
+			return error(w_errors.trim('\n'))
 		}
 
 		mut p := parser.make(
 			tokens: tokens
-			source: l.buffer
-			file:   file_path
+			buffer: l.buffer
+			facts:  facts
 		)
 
 		code_ast := p.parse()!
 		$if dump_ast ? {
-			eprintln('> parsed code AST:')
+			eprintln('> expect parsed code AST:')
 			code_ast.dump()
 		}
 		if p.errors.len > 0 {
-			mut errors := ''
-			for e in p.errors {
-				errors += e.msg() + '\n'
+			mut w_errors := ''
+			for error in p.errors {
+				w_errors += errors.pretty(facts, error) + '\n'
 			}
-			return error(errors.trim('\n'))
+			return error(w_errors.trim('\n'))
 		}
 		assert code_ast.scope_string() == v, 'for `${code_snippet}`'
 	}
 }
 
 fn compile_code_to_vm_closure(source_code string, name string) !bc.Closure {
-	mut v := vm.make()
-	c := vm.CompilerConfig{
+	input := w.Input{
 		source: source_code
+		type:   .code
 	}
-	mut closure := code.compile(code.Config{ vm_compiler_config: c })!
+	mut closure, _ := code.compile(code.Config{ input: input })!
 	closure.fun.name = name
-	if v.errors.len > 0 {
-		mut err_txt := ''
-		for error in v.errors {
-			err_txt += error.location.path + ': ' + error.text + '\n'
-			// eprintln(error)
-		}
-		return error('(${@FILE_LINE}) ${@FN} VM compilation had errors:\n${err_txt}')
-	}
 	return closure
 }
 
@@ -73,41 +77,34 @@ pub:
 	fn_name ?string
 }
 
-fn compile_code(source_code string, opts CompileCodeOptions) !(vm.VM, bc.Closure, vm.CompilerConfig) {
+fn compile_code(source_code string, opts CompileCodeOptions) !(vm.VM, bc.Closure, &Facts) {
+	input := w.Input{
+		source: source_code
+		type:   .code
+	}
+
+	mut closure, facts := code.compile(code.Config{ input: input })!
+	if fn_name := opts.fn_name {
+		closure.fun.name = fn_name
+	}
 	mut v := vm.make(
 		std:                        w.Std.err
 		leave_stack_on_last_return: true
 	)
-	c := vm.CompilerConfig{
-		source: source_code
-	}
-	mut closure := code.compile(code.Config{ vm_compiler_config: c })!
-	if fn_name := opts.fn_name {
-		closure.fun.name = fn_name
-	}
-	if v.errors.len > 0 {
-		mut err_txt := ''
-		for error in v.errors {
-			err_txt += error.location.path + ': ' + error.text + '\n'
-			// eprintln(error)
-		}
-		return error(err_txt)
-	}
-	return v, closure, c
+
+	return v, closure, facts
 }
 
-fn call_and_run(mut v vm.VM, closure bc.Closure, c vm.CompilerConfig) !vm.Result {
+fn call_and_run(mut v vm.VM, closure bc.Closure, facts &Facts) !vm.Result {
 	v.stack_push(closure)
 	v.call(closure, closure.fun.arity)!
-	res := v.run(closure, c)
+	res := v.run(closure)
 	if res != .ok {
-		if v.errors.len > 0 {
-			mut errors := ''
-			for e in v.errors {
-				errors += e.msg() + '\n'
-			}
-			return error(errors.trim('\n'))
+		mut w_errors := ''
+		for error in v.errors {
+			w_errors += errors.pretty(facts, error) + '\n'
 		}
+		return error(w_errors.trim('\n'))
 	}
 	return res
 }

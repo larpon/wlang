@@ -1,5 +1,7 @@
 module w
 
+import os
+
 pub const c_global_ident = 'global'
 pub const c_main_fn_ident = 'main'
 pub const c_main_fn_scope = 'global.main'
@@ -134,6 +136,73 @@ pub enum CompileTimeIdent {
 	import
 	run
 	if
+}
+
+pub type InputId = u16
+
+pub struct Input {
+pub:
+	source    string // file path or source code
+	buffer_u8 []u8   // u8 array source code
+	type      InputType
+}
+
+pub fn (i &Input) to(input_type InputType) !Input {
+	match input_type {
+		.buffer_u8 {
+			match i.type {
+				.code {
+					return Input{
+						source:    i.source // <memory> ??
+						buffer_u8: i.source.bytes()
+						type:      .buffer_u8
+					}
+				}
+				.file {
+					return Input{
+						source:    i.source
+						buffer_u8: os.read_bytes(i.source) or {
+							return error('could not read input file "${i.source}"')
+						}
+						type:      .buffer_u8
+					}
+				}
+				.buffer_u8 {
+					return Input{
+						...i
+					}
+				}
+			}
+		}
+		else {
+			return error('unsupported input conversion from "${i.type}" to "${input_type}"')
+		}
+	}
+}
+
+pub fn (i &Input) dump() {
+	match i.type {
+		.code {
+			eprintln('${i.type}:')
+			eprintln(i.source)
+		}
+		.file {
+			eprintln('${i.type}: ${i.source}:')
+			eprintln(os.read_file(i.source) or {
+				panic('Input.dump() could not read input file "${i.source}"')
+			})
+		}
+		.buffer_u8 {
+			eprintln('${i.type}:')
+			eprintln(i.source)
+		}
+	}
+}
+
+pub enum InputType {
+	code
+	buffer_u8
+	file
 }
 
 pub enum Language {

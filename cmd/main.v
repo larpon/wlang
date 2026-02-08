@@ -3,13 +3,14 @@ module main
 import readline
 import os
 import flag
-import w.vm
+import w
+// import w.vm
 import w.code
+import w.errors
 
 @[params]
 struct RunConfig {
-	is_file bool
-	dump    bool
+	dump bool
 }
 
 @[params]
@@ -33,12 +34,20 @@ fn main() {
 	} else if paths.len == 1 {
 		file_path_or_code := paths[0]
 		if os.is_file(file_path_or_code) {
-			run(file_path_or_code, is_file: true, dump: opt.dump) or {
+			w_in := w.Input{
+				source: file_path_or_code
+				type:   .file
+			}
+			run(w_in, dump: opt.dump) or {
 				eprintln('run_file failed:\n${err.msg()}')
 				exit(1)
 			}
 		} else {
-			run(file_path_or_code, dump: opt.dump) or {
+			w_in := w.Input{
+				source: file_path_or_code
+				type:   .code
+			}
+			run(w_in, dump: opt.dump) or {
 				eprintln('run_code failed:\n${err.msg()}')
 				exit(1)
 			}
@@ -71,7 +80,11 @@ fn run_repl(opt Options) ! {
 	for {
 		line := rl.read_line('>>> ') or { break }
 		lines := source.join('\n') + '\n' + line
-		run(lines, dump: opt.dump) or {
+		w_in := w.Input{
+			source: lines
+			type:   .code
+		}
+		run(w_in, dump: opt.dump) or {
 			eprintln('run failed:\n${err.msg()}')
 			continue
 		}
@@ -79,28 +92,14 @@ fn run_repl(opt Options) ! {
 	}
 }
 
-fn run(source string, config RunConfig) ! {
-	mut source_code := ''
-	mut file_path := ''
-	if config.is_file {
-		source_code = os.read_file(source)!
-		file_path = source
-	} else {
-		source_code = source
-		file_path = '<memory>'
-	}
-
-	vm_compiler_config := vm.CompilerConfig{
-		source: source_code
-		file:   file_path
-	}
-	mut v, r := code.interpret(vm_compiler_config: vm_compiler_config)!
+fn run(input w.Input, config RunConfig) ! {
+	mut r, mut v, facts := code.interpret(input: input)!
 	if v.errors.len > 0 {
-		mut errors := ''
+		mut w_errors := ''
 		for error in v.errors {
-			errors += error.location.path + ': ' + error.text + '\n'
+			w_errors += errors.pretty(facts, error) + '\n'
 		}
-		return error(errors)
+		return error(w_errors)
 	} else if config.dump {
 		eprintln('[${r}] ' + v.stack_last_popped().string())
 	}

@@ -1,31 +1,41 @@
+import w
+import w.facts as _ { Facts }
+import w.ast
 import w.lexer
 import w.parser
-import w.ast
+import w.errors
 
 fn expect_formatted_string(tests map[string]string) ! {
 	mut fmt := ast.Fmt{}
 	for code, v in tests {
-		source_code := code
-		file_path := '<`${code}`>'
+		input := w.Input{
+			source: code
+			type:   .code
+		}
+
+		mut facts := Facts.new()
+		input_id := facts.register_input(input)
+		input_u8 := input.to(.buffer_u8)!
 
 		$if dump_source ? {
 			eprintln('> expect_formatted_string source code:')
-			eprintln(source_code)
+			input.dump()
 		}
-		mut l := lexer.make(source: source_code, file: file_path)
+
+		mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, facts: facts)
 		tokens := l.lex_all()
 		if l.errors.len > 0 {
-			mut errors := ''
-			for e in l.errors {
-				errors += e.msg() + '\n'
+			mut w_errors := ''
+			for error in l.errors {
+				w_errors += errors.pretty(facts, error) + '\n'
 			}
-			return error(errors.trim('\n'))
+			return error(w_errors.trim('\n'))
 		}
 
 		mut p := parser.make(
 			tokens: tokens
-			source: l.buffer
-			file:   file_path
+			buffer: l.buffer
+			facts:  facts
 		)
 
 		program := p.parse()!
@@ -34,11 +44,11 @@ fn expect_formatted_string(tests map[string]string) ! {
 			program.dump()
 		}
 		if p.errors.len > 0 {
-			mut errors := ''
-			for e in p.errors {
-				errors += e.msg() + '\n'
+			mut w_errors := ''
+			for error in p.errors {
+				w_errors += errors.pretty(facts, error) + '\n'
 			}
-			return error(errors.trim('\n'))
+			return error(w_errors.trim('\n'))
 		}
 		assert ast.Fmt.format(program) == v, 'for `${code}`'
 	}

@@ -40,7 +40,7 @@ fn test_last_popped_values_of_function_calls_with_no_arguments() {
 
 fn test_chunk_state_of_calling_function_directly_after_short_declaration() {
 	code := 'fn a() { return 24 }()'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -73,7 +73,7 @@ fn test_chunk_state_of_calling_function_directly_after_short_declaration() {
 	assert acl.fun.chunk.constants.len == 1
 	assert acl.fun.chunk.constants[0] as Fn == bf
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(24)
 	assert av.stack_pop() == Value(acl)
@@ -82,7 +82,7 @@ fn test_chunk_state_of_calling_function_directly_after_short_declaration() {
 
 fn test_chunk_state_of_calling_no_arg_function_after_declaration() {
 	code := 'no_arg :: fn () { return 24 }; no_arg()'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -119,7 +119,7 @@ fn test_chunk_state_of_calling_no_arg_function_after_declaration() {
 	assert acl.fun.chunk.constants.len == 1
 	assert acl.fun.chunk.constants[0] as Fn == bf
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(24)
 	assert av.stack_pop() == Value(acl)
@@ -128,7 +128,7 @@ fn test_chunk_state_of_calling_no_arg_function_after_declaration() {
 
 fn test_chunk_state_of_calling_anonymous_function_directly_after_short_declaration() {
 	code := 'fn () { return 24 }()'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -161,7 +161,7 @@ fn test_chunk_state_of_calling_anonymous_function_directly_after_short_declarati
 	assert acl.fun.chunk.constants.len == 1
 	assert acl.fun.chunk.constants[0] as Fn == bf
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(24)
 	assert av.stack_pop() == Value(acl)

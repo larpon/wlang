@@ -22,7 +22,7 @@ fn test_last_popped_values_of_global_declared_idents() {
 
 fn test_chunk_state_of_two_mutable_global_idents() {
 	code := 'one := 1; two := 2'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -43,7 +43,7 @@ fn test_chunk_state_of_two_mutable_global_idents() {
 	assert acl.fun.chunk.constants[0] == Value(1)
 	assert acl.fun.chunk.constants[1] == Value(2)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(2)
 	assert av.stack_pop() == Value(acl)
@@ -52,7 +52,7 @@ fn test_chunk_state_of_two_mutable_global_idents() {
 
 fn test_chunk_state_of_mutable_global_ident() {
 	code := 'one := 1; one'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -72,7 +72,7 @@ fn test_chunk_state_of_mutable_global_ident() {
 	assert acl.fun.chunk.constants.len == 1
 	assert acl.fun.chunk.constants[0] == Value(1)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(1)
 	assert av.stack_pop() == Value(acl)
@@ -81,7 +81,7 @@ fn test_chunk_state_of_mutable_global_ident() {
 
 fn test_chunk_state_of_two_mutable_global_idents_with_tail_literal_expression() {
 	code := 'one := 1; two := one; two'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -105,7 +105,7 @@ fn test_chunk_state_of_two_mutable_global_idents_with_tail_literal_expression() 
 	assert acl.fun.chunk.constants.len == 1
 	assert acl.fun.chunk.constants[0] == Value(1)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(1)
 	assert av.stack_pop() == Value(acl)
@@ -114,7 +114,7 @@ fn test_chunk_state_of_two_mutable_global_idents_with_tail_literal_expression() 
 
 fn test_chunk_state_of_two_mutable_global_idents_with_tail_expression() {
 	code := 'one := 21; two := one; one + two'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -142,7 +142,7 @@ fn test_chunk_state_of_two_mutable_global_idents_with_tail_expression() {
 	assert acl.fun.chunk.constants.len == 1
 	assert acl.fun.chunk.constants[0] == Value(21)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(42)
 	assert av.stack_pop() == Value(acl)

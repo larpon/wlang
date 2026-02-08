@@ -527,9 +527,8 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	mut receiver_ident := token.make(.error, '', start_pos)
 	mut receiver_type := types.Type(types.Err{
 		value: w.WError{
-			location: w.Location{
-				pos: start_pos
-			}
+			area: .parser
+			pos:  start_pos
 		}
 	})
 	// NOTE: done like this to solve parsing anon functions looking like this: `fn (a <type>) <type> {}`
@@ -1009,17 +1008,16 @@ pub fn (mut p Parser) array_init_expr() ast.Expr {
 	}
 	mut type := types.Type(types.Err{
 		value: w.WError{
-			location: w.Location{
-				pos: start_pos
-			}
-			text:     '(${@FILE_LINE}) could not resolve type for array.'
+			area: .parser
+			pos:  start_pos
+			text: '(${@FILE_LINE}) could not resolve type for array'
 		}
 	})
 	if p.match(.rsbr) {
 		// []<type>{<init>}
 		type = p.type()
 		if type.w() == .unknown {
-			return p.error_expr('(${@FILE_LINE}) expected a known type for array.',
+			return p.error_expr('(${@FILE_LINE}) expected a known type for array',
 				pos: p.cur().pos()
 			)
 		}

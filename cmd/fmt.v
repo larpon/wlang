@@ -2,14 +2,16 @@ module main
 
 import os
 import flag
+import w
+import w.ast
+import w.facts as _ { Facts }
 import w.lexer
 import w.parser
-import w.ast
+import w.errors
 
 @[params]
 struct RunConfig {
-	is_file bool
-	dump    bool
+	dump bool
 }
 
 @[params]
@@ -32,12 +34,20 @@ fn main() {
 	} else if paths.len == 1 {
 		file_path_or_code := paths[0]
 		if os.is_file(file_path_or_code) {
-			run(file_path_or_code, is_file: true, dump: opt.dump) or {
+			w_in := w.Input{
+				source: file_path_or_code
+				type:   .file
+			}
+			run(w_in, dump: opt.dump) or {
 				eprintln('run failed:\n${err.msg()}')
 				exit(1)
 			}
 		} else {
-			run(file_path_or_code, dump: opt.dump) or {
+			w_in := w.Input{
+				source: file_path_or_code
+				type:   .code
+			}
+			run(w_in, dump: opt.dump) or {
 				eprintln('run failed:\n${err.msg()}')
 				exit(1)
 			}
@@ -48,34 +58,30 @@ fn main() {
 	}
 }
 
-fn run(source string, config RunConfig) ! {
-	mut source_code := ''
-	mut file_path := ''
-	if config.is_file {
-		source_code = os.read_file(source)!
-		file_path = source
-	} else {
-		source_code = source
-		file_path = '<memory>'
-	}
+fn run(input w.Input, config RunConfig) ! {
+	mut facts := Facts.new()
+	input_id := facts.register_input(input)
+	input_u8 := input.to(.buffer_u8)!
+
 	$if dump_source ? {
 		eprintln('> run source code:')
-		eprintln(source_code)
+		input.dump()
 	}
-	mut l := lexer.make(source: source_code, file: file_path)
+
+	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, facts: facts)
 	tokens := l.lex_all()
 	if l.errors.len > 0 {
-		mut errors := ''
-		for e in l.errors {
-			errors += e.msg() + '\n'
+		mut w_errors := ''
+		for error in l.errors {
+			w_errors += errors.pretty(facts, error) + '\n'
 		}
-		return error(errors.trim('\n'))
+		return error(w_errors.trim('\n'))
 	}
 
 	mut p := parser.make(
 		tokens: tokens
-		source: l.buffer
-		file:   file_path
+		buffer: l.buffer
+		facts:  facts
 		mode:   .fmt
 	)
 
@@ -85,11 +91,11 @@ fn run(source string, config RunConfig) ! {
 		program.dump()
 	}
 	if p.errors.len > 0 {
-		mut errors := ''
-		for e in p.errors {
-			errors += e.msg() + '\n'
+		mut w_errors := ''
+		for error in p.errors {
+			w_errors += errors.pretty(facts, error) + '\n'
 		}
-		return error(errors.trim('\n'))
+		return error(w_errors.trim('\n'))
 	}
 
 	mut fmt := ast.Fmt{}

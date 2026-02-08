@@ -9,6 +9,7 @@ import w.parser
 import w.facts as _ { Facts, ScopeKey }
 import w.types
 import w.bytecode as bc
+import w.errors
 
 $if time_cat ? || time_all ? {
 	import time
@@ -107,21 +108,27 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 					return error('Expected to find module file "${module_file}" for module "${module_ident}"')
 				}
 
-				source_code := os.read_file(module_file)!
-				$if dump_source ? {
-					eprintln('> cat import compile module "${module_ident}" source code:')
-					eprintln(source_code)
+				input := w.Input{
+					source: module_file
+					type:   .file
 				}
 
-				mut l := lexer.make(source: source_code, file: module_file)
+				input_id := c.facts.register_input(input)
+				input_u8 := input.to(.buffer_u8)!
+
+				$if dump_source ? {
+					eprintln('> cat import compile module "${module_ident}" source code:')
+					input.dump()
+				}
+
+				mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, facts: c.facts)
 				tokens := l.lex_all()
 				if l.errors.len > 0 {
-					mut errors := ''
-					for e in l.errors {
-						errors += e.msg() + '\n'
-						// v.errors << e
+					mut w_errors := ''
+					for error in l.errors {
+						w_errors += errors.pretty(c.facts, error) + '\n'
 					}
-					return error(errors.trim('\n'))
+					return error(w_errors.trim('\n'))
 				}
 
 				// mut facts := Facts.new()
@@ -130,8 +137,7 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 
 				mut p := parser.make(
 					tokens: tokens
-					source: l.buffer
-					file:   module_file
+					buffer: l.buffer
 					facts:  c.facts
 				)
 
@@ -142,21 +148,19 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 					module_ast.dump()
 				}
 				if p.errors.len > 0 {
-					mut errors := ''
-					for e in p.errors {
-						errors += e.msg() + '\n'
-						// v.errors << e
+					mut w_errors := ''
+					for error in p.errors {
+						w_errors += errors.pretty(c.facts, error) + '\n'
 					}
-					return error(errors.trim('\n'))
+					return error(w_errors.trim('\n'))
 				}
 				c.finalize(mut module_ast)
 				if module_ast.errors.len > 0 {
-					mut errors := ''
-					for e in module_ast.errors {
-						errors += e.msg() + '\n'
-						// v.errors << e
+					mut w_errors := ''
+					for error in module_ast.errors {
+						w_errors += errors.pretty(c.facts, error) + '\n'
 					}
-					return error(errors.trim('\n'))
+					return error(w_errors.trim('\n'))
 				}
 
 				$if dump_module ? {
@@ -207,10 +211,10 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 					// )
 					// return
 				}
-				cc := vm.CompilerConfig{
-					facts: c.facts
-				}
-				v.run(closure, cc)
+				// cc := vm.CompilerConfig{
+				// 	facts: c.facts
+				// }
+				v.run(closure)
 				// res := v.run(closure, cc)
 				value := v.stack_last_popped()
 				// dump(closure)
@@ -332,31 +336,39 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 						return error('Expected to find module file "${module_file}" for module "${module_ident}"')
 					}
 
-					source_code := os.read_file(module_file)!
-					$if dump_source ? {
-						eprintln('> cat import compile module "${module_ident}" source code:')
-						eprintln(source_code)
+					input := w.Input{
+						source: module_file
+						type:   .file
 					}
 
-					mut l := lexer.make(source: source_code, file: module_file)
+					input_id := c.facts.register_input(input)
+					input_u8 := input.to(.buffer_u8)!
+
+					$if dump_source ? {
+						eprintln('> cat import compile module "${module_ident}" source code:')
+						input.dump()
+					}
+
+					mut l := lexer.make(
+						input_id: input_id
+						buffer:   input_u8.buffer_u8
+						facts:    c.facts
+					)
 					tokens := l.lex_all()
 					if l.errors.len > 0 {
-						mut errors := ''
-						for e in l.errors {
-							errors += e.msg() + '\n'
-							// v.errors << e
+						mut w_errors := ''
+						for error in l.errors {
+							w_errors += errors.pretty(c.facts, error) + '\n'
 						}
-						return error(errors.trim('\n'))
+						return error(w_errors.trim('\n'))
 					}
 
 					// mut facts := Facts.new()
 					c.facts.module_key(module_ident)
 					// dump(p.facts.key)
-
 					mut p := parser.make(
 						tokens: tokens
-						source: l.buffer
-						file:   module_file
+						buffer: l.buffer
 						facts:  c.facts
 					)
 
@@ -367,21 +379,19 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 						module_ast.dump()
 					}
 					if p.errors.len > 0 {
-						mut errors := ''
-						for e in p.errors {
-							errors += e.msg() + '\n'
-							// v.errors << e
+						mut w_errors := ''
+						for error in p.errors {
+							w_errors += errors.pretty(c.facts, error) + '\n'
 						}
-						return error(errors.trim('\n'))
+						return error(w_errors.trim('\n'))
 					}
 					c.finalize(mut module_ast)
 					if module_ast.errors.len > 0 {
-						mut errors := ''
-						for e in module_ast.errors {
-							errors += e.msg() + '\n'
-							// v.errors << e
+						mut w_errors := ''
+						for error in module_ast.errors {
+							w_errors += errors.pretty(c.facts, error) + '\n'
 						}
-						return error(errors.trim('\n'))
+						return error(w_errors.trim('\n'))
 					}
 
 					$if dump_module ? {
@@ -577,10 +587,7 @@ pub fn (mut c Cat) comptime_stmt(mut stmt ast.Stmt, config CompileTimeConfig) ! 
 					// )
 					// return
 				}
-				cc := vm.CompilerConfig{
-					facts: c.facts
-				}
-				v.run(closure, cc)
+				v.run(closure)
 				// res := v.run(closure, cc)
 				value := v.stack_last_popped()
 				// dump(closure)
@@ -672,7 +679,7 @@ pub fn (mut c Cat) comptime_decl_stmt(mut decl_stmt ast.DeclStmt, config Compile
 						fun: fun
 					}
 					mut v := vm.make()
-					// fn call_and_run(mut v vm.VM, closure bc.Closure, c vm.CompilerConfig) !vm.Result {
+					// fn call_and_run(mut v vm.VM, closure bc.Closure, c vm.CompilerConfig, facts) !vm.Result {
 					v.stack_push(closure)
 					// TODO: this might have to be in reverse order, untested
 					for arg_expr in call_expr.args {
@@ -694,10 +701,7 @@ pub fn (mut c Cat) comptime_decl_stmt(mut decl_stmt ast.DeclStmt, config Compile
 						// )
 						// return
 					}
-					cc := vm.CompilerConfig{
-						facts: c.facts
-					}
-					v.run(closure, cc)
+					v.run(closure)
 					// res := v.run(closure, cc)
 					value := v.stack_last_popped()
 					// dump(value)

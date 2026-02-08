@@ -43,6 +43,7 @@ pub enum Result {
 }
 
 pub fn make(config Config) VM {
+	// assert config.facts != unsafe { nil }
 	return VM{
 		config: config
 	}
@@ -115,7 +116,7 @@ pub fn (mut v VM) stack_top() bc.Value {
 	return v.stack[v.stack_ip - 1]
 }
 
-pub fn (mut v VM) stack_last_popped() bc.Value {
+pub fn (v &VM) stack_last_popped() bc.Value {
 	return v.last_pop
 	// if v.stack_ip < 0 {
 	// 	eprintln('stack is empty returning nil')
@@ -171,14 +172,17 @@ pub fn (mut v VM) frame_pop() &Frame {
 	return v.frames[v.frames_index]
 }
 
-fn (mut v VM) error(msg string, location w.Location) {
-	v.errors << w.WError{
-		text: msg
-		// location: w.Location{
-		// 	path: if v.config.file != '' { v.config.file } else { '<memory>' }
-		// 	// pos:  pos
-		// }
+fn make_w_error(area w.WErrorArea, msg string, error_config ErrorConfig) w.WError {
+	return w.WError{
+		area:    area
+		text:    msg
+		pos:     error_config.pos
+		details: error_config.details
 	}
+}
+
+fn (mut v VM) error(msg string, error_config ErrorConfig) {
+	v.errors << make_w_error(.vm, msg, error_config)
 }
 
 // TODO: implement stack traces
@@ -222,7 +226,7 @@ pub fn (mut v VM) call_value(callee bc.Value, arg_count int) ! {
 }
 
 // TODO: `closure` is mostly unused - find a nicer setup for the API: vm.compile fn -> vm.run fn (without all the push fn to stack before run and the call/call_value BS)
-pub fn (mut v VM) run(closure bc.Closure, config CompilerConfig) Result {
+pub fn (mut v VM) run(closure bc.Closure) Result {
 	$if time_vm_run ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> vm ${@FN} closure "${closure.fun.name}" took ${sw.elapsed().debug().all_after('ion: ')}') }

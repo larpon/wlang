@@ -30,7 +30,7 @@ fn test_last_popped_values_of_arithmetic_expressions() {
 }
 
 fn test_chunk_state_of_number_literal() {
-	mut av, acl, acf := asserts.compile_code('1')!
+	mut av, acl, facts := asserts.compile_code('1')!
 	assert acl.fun.chunk.code.len == 4
 	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	assert acl.fun.chunk.code[2..3] == [u8(OpCode.pop)]
@@ -38,7 +38,7 @@ fn test_chunk_state_of_number_literal() {
 	assert acl.fun.chunk.constants.len == 1
 	assert acl.fun.chunk.constants[0] == Value(1)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(1)
 	assert av.stack_top() == Value(acl)
@@ -48,7 +48,7 @@ fn test_chunk_state_of_number_literal() {
 }
 
 fn test_chunk_state_of_negate_op_literal() {
-	mut av, acl, acf := asserts.compile_code('-1')!
+	mut av, acl, facts := asserts.compile_code('-1')!
 	// av.disassemble('${@FN}', acl.fun.chunk)
 
 	assert acl.fun.chunk.code.len == 5
@@ -59,7 +59,7 @@ fn test_chunk_state_of_negate_op_literal() {
 	assert acl.fun.chunk.constants.len == 1
 	assert acl.fun.chunk.constants[0] == Value(1)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(-1)
 	assert av.stack_top() == Value(acl)
@@ -69,7 +69,7 @@ fn test_chunk_state_of_negate_op_literal() {
 }
 
 fn test_chunk_state_of_number_literal_2() {
-	mut av, acl, acf := asserts.compile_code('2')!
+	mut av, acl, facts := asserts.compile_code('2')!
 	assert acl.fun.chunk.code.len == 4
 	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	assert acl.fun.chunk.code[2..3] == [u8(OpCode.pop)]
@@ -77,7 +77,7 @@ fn test_chunk_state_of_number_literal_2() {
 	assert acl.fun.chunk.constants.len == 1
 	assert acl.fun.chunk.constants[0] == Value(2)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(2)
 	assert av.stack_top() == Value(acl)
@@ -87,7 +87,7 @@ fn test_chunk_state_of_number_literal_2() {
 }
 
 fn test_chunk_state_of_addition_expression() {
-	mut av, acl, acf := asserts.compile_code('1 + 2')!
+	mut av, acl, facts := asserts.compile_code('1 + 2')!
 	assert acl.fun.chunk.code.len == 7
 	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	assert acl.fun.chunk.code[2..4] == [u8(OpCode.constant), 1]
@@ -98,7 +98,7 @@ fn test_chunk_state_of_addition_expression() {
 	assert acl.fun.chunk.constants[0] == Value(1)
 	assert acl.fun.chunk.constants[1] == Value(2)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(3)
 	assert av.stack_ip == 1
@@ -107,7 +107,7 @@ fn test_chunk_state_of_addition_expression() {
 }
 
 fn test_chunk_state_of_subtraction_expression() {
-	mut av, acl, acf := asserts.compile_code('4 - 2')!
+	mut av, acl, facts := asserts.compile_code('4 - 2')!
 	assert acl.fun.chunk.code.len == 7
 	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	assert acl.fun.chunk.code[2..4] == [u8(OpCode.constant), 1]
@@ -118,7 +118,7 @@ fn test_chunk_state_of_subtraction_expression() {
 	assert acl.fun.chunk.constants[0] == Value(4)
 	assert acl.fun.chunk.constants[1] == Value(2)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(2)
 	assert av.stack_ip == 1
@@ -127,7 +127,7 @@ fn test_chunk_state_of_subtraction_expression() {
 }
 
 fn test_chunk_state_of_multiplication_expression() {
-	mut av, acl, acf := asserts.compile_code('2 * 3')!
+	mut av, acl, facts := asserts.compile_code('2 * 3')!
 	assert acl.fun.chunk.code.len == 7
 	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	assert acl.fun.chunk.code[2..4] == [u8(OpCode.constant), 1]
@@ -138,7 +138,7 @@ fn test_chunk_state_of_multiplication_expression() {
 	assert acl.fun.chunk.constants[0] == Value(2)
 	assert acl.fun.chunk.constants[1] == Value(3)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(6)
 	assert av.stack_ip == 1
@@ -147,7 +147,7 @@ fn test_chunk_state_of_multiplication_expression() {
 }
 
 fn test_chunk_state_of_division_expression() {
-	mut av, acl, acf := asserts.compile_code('14 / 2')!
+	mut av, acl, facts := asserts.compile_code('14 / 2')!
 	assert acl.fun.chunk.code.len == 7
 	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	assert acl.fun.chunk.code[2..4] == [u8(OpCode.constant), 1]
@@ -158,7 +158,7 @@ fn test_chunk_state_of_division_expression() {
 	assert acl.fun.chunk.constants[0] == Value(14)
 	assert acl.fun.chunk.constants[1] == Value(2)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(7)
 	assert av.stack_ip == 1
@@ -167,7 +167,7 @@ fn test_chunk_state_of_division_expression() {
 }
 
 fn test_chunk_state_of_negation_expression() {
-	mut av, acl, acf := asserts.compile_code('-(1 + 2)')!
+	mut av, acl, facts := asserts.compile_code('-(1 + 2)')!
 	// av.disassemble('${@FN}', acl.fun.chunk)
 	assert acl.fun.chunk.code.len == 8
 	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
@@ -180,7 +180,7 @@ fn test_chunk_state_of_negation_expression() {
 	assert acl.fun.chunk.constants[0] == Value(1)
 	assert acl.fun.chunk.constants[1] == Value(2)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(-3)
 	assert av.stack_ip == 1

@@ -24,7 +24,7 @@ fn test_last_popped_values_of_various_index_access_expressions() {
 
 fn test_chunk_state_of_index_expression_on_array_init() {
 	code := '[1, 2, 3][1 + 1]'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -58,7 +58,7 @@ fn test_chunk_state_of_index_expression_on_array_init() {
 	assert acl.fun.chunk.constants[3] == Value(1)
 	assert acl.fun.chunk.constants[4] == Value(1)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(3)
 	assert av.stack_pop() == Value(acl)
@@ -67,7 +67,7 @@ fn test_chunk_state_of_index_expression_on_array_init() {
 
 fn test_chunk_state_of_index_expression_on_map_init() {
 	code := '#{1: 2}[2 - 1]'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -98,7 +98,7 @@ fn test_chunk_state_of_index_expression_on_map_init() {
 	assert acl.fun.chunk.constants[2] == Value(2)
 	assert acl.fun.chunk.constants[3] == Value(1)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(2)
 	assert av.stack_pop() == Value(acl)

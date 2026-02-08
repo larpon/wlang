@@ -170,6 +170,7 @@ pub fn (s Struct) get_type_of_member(ident string, member_type w.MemberType) Typ
 	}
 	return Err{
 		value: w.WError{
+			area: .types
 			text: '(${@FILE_LINE}) struct member ${s.ident}.${ident} could not be found'
 		}
 	}

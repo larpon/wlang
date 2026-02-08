@@ -129,7 +129,7 @@ fn test_last_popped_values_of_small_programs() {
 
 fn test_chunk_state_for_2_anonymous_closures() ! {
 	code := 'fn(a int) { fn[a](b int) int { return a + b } }'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -182,7 +182,7 @@ fn test_chunk_state_for_2_anonymous_closures() ! {
 
 	assert acl.fun.chunk.constants[0] as Fn == bf
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_pop() == Value(acl)
 	assert av.stack_ip == 0
@@ -196,7 +196,7 @@ fn test_chunk_state_3_anonymous_closures() {
       }
     }
   }'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== code ==\n${code}\n== /code', acl.fun.chunk)
 
@@ -273,7 +273,7 @@ fn test_chunk_state_3_anonymous_closures() {
 
 	assert acl.fun.chunk.constants[0] as Fn == bf
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_pop() == Value(acl)
 	assert av.stack_ip == 0
@@ -291,9 +291,9 @@ fn() {
     }
   }
 }'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
-	av.disassemble('${@FN} ==\n== code ==\n${code}\n== /code', acl.fun.chunk)
+	// av.disassemble('${@FN} ==\n== code ==\n${code}\n== /code', acl.fun.chunk)
 
 	assert acl.fun.chunk.code.len == 10
 
@@ -310,8 +310,7 @@ fn() {
 
 	bf := acl.fun.chunk.constants[1] as Fn
 	{
-		av.disassemble('${@FN} ==\n== fn() { a :: 66; fn[a]() { b :: 88; fn[a,b]() int { c :: 88; return glbl + a + b + c } }',
-			bf.chunk)
+		// av.disassemble('${@FN} ==\n== fn() { a :: 66; fn[a]() { b :: 88; fn[a,b]() int { c :: 88; return glbl + a + b + c } }', bf.chunk)
 
 		assert bf.chunk.code.len == 12
 
@@ -330,8 +329,7 @@ fn() {
 
 		cf := bf.chunk.constants[1] as Fn
 		{
-			av.disassemble('${@FN} ==\n== fn[a]() { b :: 88; fn[a,b]() int { c :: 88; return glbl + a + b + c } }',
-				cf.chunk)
+			// av.disassemble('${@FN} ==\n== fn[a]() { b :: 88; fn[a,b]() int { c :: 88; return glbl + a + b + c } }', cf.chunk)
 
 			assert cf.chunk.code.len == 14
 
@@ -352,8 +350,7 @@ fn() {
 
 			df := cf.chunk.constants[1] as Fn
 			{
-				av.disassemble('${@FN} ==\n== fn[a,b]() int { c :: 88; return glbl + a + b + c } }',
-					df.chunk)
+				// av.disassemble('${@FN} ==\n== fn[a,b]() int { c :: 88; return glbl + a + b + c } }', df.chunk)
 
 				assert cf.chunk.code.len == 14
 
@@ -391,7 +388,7 @@ fn() {
 	assert acl.fun.chunk.constants[0] == Value(55)
 	assert acl.fun.chunk.constants[1] as Fn == bf
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_pop() == Value(acl)
 	assert av.stack_ip == 0

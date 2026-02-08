@@ -10,7 +10,7 @@ fn test_last_popped_values_of_for_loop_statements() {
 
 fn test_chunk_state_of_classic_for_loop() {
 	code := 'for i := 0; i < 10; i++ { assert i < 10 }'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -62,7 +62,7 @@ fn test_chunk_state_of_classic_for_loop() {
 	assert acl.fun.chunk.constants[1] == Value(10)
 	assert acl.fun.chunk.constants[2] == Value(10)
 	assert acl.fun.chunk.constants[3] == Value(1)
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(false)
 	assert av.stack_pop() == Value(acl)

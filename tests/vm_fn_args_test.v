@@ -11,7 +11,7 @@ fn test_last_popped_values_of_functions_with_various_arguments() {
 
 fn test_chunk_state_one_arg_no_body() {
 	code := 'one_arg :: fn(a int) {}; one_arg(24)'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -49,7 +49,7 @@ fn test_chunk_state_one_arg_no_body() {
 	assert acl.fun.chunk.constants[0] as Fn == bf
 	assert acl.fun.chunk.constants[1] == Value(24)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(acl)
 	assert av.stack_ip == 0
@@ -57,7 +57,7 @@ fn test_chunk_state_one_arg_no_body() {
 
 fn test_chunk_state_multiple_args_no_body() {
 	code := 'many_arg :: fn(a int, b int, c int) {}; many_arg(24, 25, 26)'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -101,7 +101,7 @@ fn test_chunk_state_multiple_args_no_body() {
 	assert acl.fun.chunk.constants[2] == Value(25)
 	assert acl.fun.chunk.constants[3] == Value(26)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(acl)
 	assert av.stack_ip == 0
@@ -109,7 +109,7 @@ fn test_chunk_state_multiple_args_no_body() {
 
 fn test_chunk_state_one_arg_with_body() {
 	code := 'one_arg :: fn(a int) { return a }; one_arg(24)'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -149,7 +149,7 @@ fn test_chunk_state_one_arg_with_body() {
 	assert acl.fun.chunk.constants[0] as Fn == bf
 	assert acl.fun.chunk.constants[1] == Value(24)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	av.stack_dump()
 	assert av.stack_last_popped() == Value(24)
@@ -159,7 +159,7 @@ fn test_chunk_state_one_arg_with_body() {
 
 fn test_chunk_state_multiple_args_with_body() {
 	code := 'many_arg :: fn(a int, b int, c int) int { a; b; return c }; many_arg(24, 25, 26)'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -213,7 +213,7 @@ fn test_chunk_state_multiple_args_with_body() {
 	assert acl.fun.chunk.constants[2] == Value(25)
 	assert acl.fun.chunk.constants[3] == Value(26)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	av.stack_dump()
 	assert av.stack_last_popped() == Value(26)

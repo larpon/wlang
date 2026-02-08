@@ -66,7 +66,7 @@ first_foobar() + second_foobar()'
 
 fn test_chunk_state_local_variable_scope_1() {
 	code := 'num :: 55; fn n() { num }'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -103,7 +103,7 @@ fn test_chunk_state_local_variable_scope_1() {
 	assert acl.fun.chunk.constants[0] == Value(55)
 	assert acl.fun.chunk.constants[1] as Fn == bf
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(Closure{
 		fun: bf
@@ -114,7 +114,7 @@ fn test_chunk_state_local_variable_scope_1() {
 
 fn test_chunk_state_local_variable_scope_2() {
 	code := 'fn n() { num := 55; num }'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -151,7 +151,7 @@ fn test_chunk_state_local_variable_scope_2() {
 	assert acl.fun.chunk.constants.len == 1
 	assert acl.fun.chunk.constants[0] as Fn == bf
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(Closure{
 		fun: bf
@@ -162,7 +162,7 @@ fn test_chunk_state_local_variable_scope_2() {
 
 fn test_chunk_state_local_variable_scope_3() {
 	code := 'fn n() { a := 55; b := 77; a + b }'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -208,7 +208,7 @@ fn test_chunk_state_local_variable_scope_3() {
 	assert acl.fun.chunk.constants.len == 1
 	assert acl.fun.chunk.constants[0] as Fn == bf
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(Closure{
 		fun: bf

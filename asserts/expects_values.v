@@ -8,11 +8,11 @@ pub fn expect_popped_value(tests map[string]bc.Value) ! {
 	}
 	assert tests.len > 0
 	for k, v in tests {
-		mut av, acl, acf := compile_code(k)!
+		mut av, acl, facts := compile_code(k)!
 
 		// av.disassemble('${k}', acl.fun.chunk)
 
-		call_and_run(mut av, acl, acf) or {
+		call_and_run(mut av, acl, facts) or {
 			av.stack_dump()
 			av.disassemble('${k}', acl.fun.chunk)
 			return err
@@ -38,8 +38,8 @@ pub fn expect_last_popped_value(tests map[string]bc.Value) ! {
 	}
 	assert tests.len > 0
 	for k, v in tests {
-		mut av, acl, acf := compile_code(k)!
-		call_and_run(mut av, acl, acf) or {
+		mut av, acl, facts := compile_code(k)!
+		call_and_run(mut av, acl, facts) or {
 			av.stack_dump()
 			av.disassemble('${k}', acl.fun.chunk)
 			return err

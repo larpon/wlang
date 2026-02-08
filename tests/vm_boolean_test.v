@@ -52,7 +52,7 @@ fn test_last_popped_values_of_boolean_expressions() {
 }
 
 fn test_chunk_state_of_greater_than_expression() {
-	mut av, acl, acf := asserts.compile_code('1 > 2')!
+	mut av, acl, facts := asserts.compile_code('1 > 2')!
 	assert acl.fun.chunk.code.len == 7
 	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	assert acl.fun.chunk.code[2..4] == [u8(OpCode.constant), 1]
@@ -63,7 +63,7 @@ fn test_chunk_state_of_greater_than_expression() {
 	assert acl.fun.chunk.constants[0] == Value(1)
 	assert acl.fun.chunk.constants[1] == Value(2)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(false)
 	assert av.stack_ip == 1
@@ -72,7 +72,7 @@ fn test_chunk_state_of_greater_than_expression() {
 }
 
 fn test_chunk_state_of_greater_than_equal_expression() {
-	mut av, acl, acf := asserts.compile_code('3 >= 2')!
+	mut av, acl, facts := asserts.compile_code('3 >= 2')!
 	assert acl.fun.chunk.code.len == 8
 	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	assert acl.fun.chunk.code[2..4] == [u8(OpCode.constant), 1]
@@ -83,7 +83,7 @@ fn test_chunk_state_of_greater_than_equal_expression() {
 	assert acl.fun.chunk.constants[0] == Value(3)
 	assert acl.fun.chunk.constants[1] == Value(2)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(true)
 	assert av.stack_ip == 1
@@ -92,7 +92,7 @@ fn test_chunk_state_of_greater_than_equal_expression() {
 }
 
 fn test_chunk_state_of_less_than_equal_expression() {
-	mut av, acl, acf := asserts.compile_code('4 <= 3')!
+	mut av, acl, facts := asserts.compile_code('4 <= 3')!
 	assert acl.fun.chunk.code.len == 8
 	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	assert acl.fun.chunk.code[2..4] == [u8(OpCode.constant), 1]
@@ -103,7 +103,7 @@ fn test_chunk_state_of_less_than_equal_expression() {
 	assert acl.fun.chunk.constants[0] == Value(4)
 	assert acl.fun.chunk.constants[1] == Value(3)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(false)
 	assert av.stack_ip == 1
@@ -112,7 +112,7 @@ fn test_chunk_state_of_less_than_equal_expression() {
 }
 
 fn test_chunk_state_of_not_equal_expression() {
-	mut av, acl, acf := asserts.compile_code('14 != 30')!
+	mut av, acl, facts := asserts.compile_code('14 != 30')!
 	assert acl.fun.chunk.code.len == 8
 	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	assert acl.fun.chunk.code[2..4] == [u8(OpCode.constant), 1]
@@ -123,7 +123,7 @@ fn test_chunk_state_of_not_equal_expression() {
 	assert acl.fun.chunk.constants[0] == Value(14)
 	assert acl.fun.chunk.constants[1] == Value(30)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(true)
 	assert av.stack_ip == 1
@@ -132,7 +132,7 @@ fn test_chunk_state_of_not_equal_expression() {
 }
 
 fn test_chunk_state_of_equal_expression() {
-	mut av, acl, acf := asserts.compile_code('140 == 300')!
+	mut av, acl, facts := asserts.compile_code('140 == 300')!
 	assert acl.fun.chunk.code.len == 7
 	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
 	assert acl.fun.chunk.code[2..4] == [u8(OpCode.constant), 1]
@@ -143,7 +143,7 @@ fn test_chunk_state_of_equal_expression() {
 	assert acl.fun.chunk.constants[0] == Value(140)
 	assert acl.fun.chunk.constants[1] == Value(300)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(false)
 	assert av.stack_ip == 1
@@ -152,7 +152,7 @@ fn test_chunk_state_of_equal_expression() {
 }
 
 fn test_chunk_state_of_not_true() {
-	mut av, acl, acf := asserts.compile_code('!true')!
+	mut av, acl, facts := asserts.compile_code('!true')!
 	// av.disassemble('${@FN}', acl.fun.chunk)
 	assert acl.fun.chunk.code.len == 4
 	assert acl.fun.chunk.code[0..1] == [u8(OpCode.true)]
@@ -161,7 +161,7 @@ fn test_chunk_state_of_not_true() {
 	assert acl.fun.chunk.code[3..4] == [u8(OpCode.return)]
 	assert acl.fun.chunk.constants.len == 0
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(false)
 	assert av.stack_ip == 1
@@ -170,7 +170,7 @@ fn test_chunk_state_of_not_true() {
 }
 
 fn test_chunk_state_of_complex_boolean_expression() {
-	mut av, acl, acf := asserts.compile_code('!(5 - 4 > 3 * 2 != !true)')! // true
+	mut av, acl, facts := asserts.compile_code('!(5 - 4 > 3 * 2 != !true)')! // true
 
 	// av.disassemble('${@FN} ("${ac.source}")', acl.fun.chunk)
 
@@ -197,7 +197,7 @@ fn test_chunk_state_of_complex_boolean_expression() {
 	assert acl.fun.chunk.constants[2] == Value(3)
 	assert acl.fun.chunk.constants[3] == Value(2)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(true)
 	assert av.stack_ip == 1

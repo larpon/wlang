@@ -4,7 +4,7 @@ import w.asserts
 
 fn test_chunk_state_of_struct_member_get_access() {
 	code := 'struct Struct{f1 int}; s :: Struct{f1: 1}; s.f1'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -33,7 +33,7 @@ fn test_chunk_state_of_struct_member_get_access() {
 
 	assert acl.fun.chunk.constants.len == 4
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(1)
 	assert av.stack_pop() == Value(acl)

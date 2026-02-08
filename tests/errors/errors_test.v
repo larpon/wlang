@@ -1,43 +1,61 @@
 import os
 import strings
 import w
+import w.facts as _ { Facts }
 import w.lexer
 import w.parser
+import w.errors
 
 const c_tests_root_path = os.join_path(os.real_path(@DIR))
 
 fn run_parser(file string) ![]w.WError {
-	source_code := os.read_file(file)!
+	input := w.Input{
+		source: file
+		type:   .file
+	}
+
+	mut facts := Facts.new()
+	input_id := facts.register_input(input)
+	input_u8 := input.to(.buffer_u8)!
+
 	$if dump_source ? {
 		eprintln('> test parser errors source code:')
-		eprintln(source_code)
+		input.dump()
 	}
-	mut l := lexer.make(source: source_code, file: file)
-	// eprintln('lexing "${file}"...')
+
+	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, facts: facts)
 	tokens := l.lex_all()
 	if l.errors.len > 0 {
-		mut errors := ''
-		for e in l.errors {
-			errors += e.msg() + '\n'
+		mut w_errors := ''
+		for error in l.errors {
+			w_errors += errors.pretty(facts, error) + '\n'
 		}
-		return error(errors.trim('\n'))
+		return error(w_errors.trim('\n'))
 	}
 	mut p := parser.make(
 		tokens: tokens
-		source: l.buffer
-		file:   file
+		buffer: l.buffer
+		facts:  facts
 	)
 
 	// eprintln('parsing "${file}"...')
 	stmt := p.parse()!
 	$if dump_ast ? {
 		eprintln('> test parser errors program AST:')
-		program.dump()
+		stmt.dump()
 	}
 	if p.errors.len == 0 {
 		return error('expected errors, but parsing succeeded')
 	}
-	return p.errors
+
+	mut w_errors := []w.WError{}
+	for error in p.errors {
+		w_errors << w.WError{
+			...error
+			text: errors.pretty(facts, error)
+		}
+	}
+	return w_errors
 }
 
 fn test_errors() {

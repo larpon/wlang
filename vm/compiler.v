@@ -46,9 +46,8 @@ pub const c_return_op_codes = [bc.OpCode.return, .return_value]
 @[params]
 pub struct CompilerConfig {
 pub:
-	file   string // TODO: make a better way to pass around a file and/or sources, this is always a problem in every application of this kind... solve it
-	source string
-	facts  &Facts = unsafe { nil }
+	input w.Input
+	facts &Facts = unsafe { nil }
 }
 
 pub struct Compiler {
@@ -396,7 +395,7 @@ pub fn (mut c Compiler) patch_jump(jump_code_index int, jump_address int) {
 
 	// eprintln('patching jump at index ${jump_code_index}/${c.fun.chunk.code.len}...')
 	op_code := unsafe { bc.OpCode(c.fun.chunk.code[jump_code_index]) }
-	assert op_code in [bc.OpCode.jump, .jump_if_false, .jump_if_true], c.config.source
+	assert op_code in [bc.OpCode.jump, .jump_if_false, .jump_if_true] // , c.config.source
 	// eprintln('patching jump .${op_code} at index ${jump_code_index}')
 
 	jump := u16(jump_address)
@@ -522,54 +521,8 @@ pub fn (mut c Compiler) error(msg string, error_config ErrorConfig) {
 	// 	eprintln('> (${ptr_str(c)}) ${@FN} "${msg}" "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
 	// 	defer(fn) { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
 	// }
-	details := error_config.details
-	mut text := msg
-	// if c.buffer.len > 0 {
-	// 	// TODO: yuk-sauce but good enough for now
-	// 	source := c.buffer
-	// 	pos := error_config.pos
-	// 	// NOTE: pos.index == start of token
-	// 	mut index_of_eol_above := util.index(source, `\n`, pos.index, -1) + 1
-	// 	if index_of_eol_above < 0 {
-	// 		index_of_eol_above = 0
-	// 	}
-	// 	mut index_of_start_above := util.index(source, `\n`, index_of_eol_above, -1) - 1
-	// 	excerpt_before := source#[index_of_start_above..index_of_eol_above].clone()
-	//
-	// 	mut index_of_eol := util.index(source, `\n`, pos.index, 1)
-	// 	if index_of_eol < 0 {
-	// 		index_of_eol = source.len
-	// 	}
-	// 	excerpt_mid := source#[index_of_eol_above..index_of_eol].clone()
-	//
-	// 	mut index_of_eol_below := util.index(source, `\n`, index_of_eol, 1)
-	// 	excerpt_after := source#[index_of_eol..index_of_eol_below].clone()
-	// 	mut excerpt := ''
-	//
-	// 	if excerpt_before.len > 0 {
-	// 		excerpt += unsafe { tos_clone(excerpt_before.data) }
-	// 	}
-	// 	if excerpt_mid.len > 0 {
-	// 		excerpt += unsafe { tos_clone(excerpt_mid.data) }
-	// 		excerpt_underline := ' '.repeat(pos.index - index_of_eol_above) + '~'.repeat(pos.len)
-	// 		excerpt += '\n' + excerpt_underline
-	// 	}
-	// 	if excerpt_after.len > 0 {
-	// 		excerpt += unsafe { tos_clone(excerpt_after.data) }
-	// 	}
-	// 	text += '\n' + excerpt
-	// }
-
-	c.errors << w.WError{
-		text:     text
-		location: w.Location{
-			path: if c.config.file != '' { c.config.file } else { '<memory>' }
-			pos:  error_config.pos
-		}
-		details:  details
-	}
+	c.errors << make_w_error(.bytecode_compiler, msg, error_config)
 
 	// TODO: make logic for syncronization of parser state somehow:
 	// https://craftinginterpreters.com/parsing-expressions.html#synchronizing-a-recursive-descent-parser
-	// p.next() // advance just one token after error for now...
 }

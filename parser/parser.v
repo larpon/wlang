@@ -2,7 +2,7 @@ module parser
 
 import w
 import w.ast
-import w.util
+// import w.util
 import w.token
 import w.types
 import w.facts as _ { Facts, Scope }
@@ -14,15 +14,16 @@ $if time_parser ? || time_all ? {
 pub const c_default_ignored_tokens = [token.Kind.whitespace, .nl, .comment]
 
 pub fn make(config Config) Parser {
+	assert config.facts != unsafe { nil }
 	mut ignore := c_default_ignored_tokens.clone()
 	if config.mode == .fmt {
 		ignore = [.whitespace, .nl]
 	}
 	mut facts := config.facts
-	if facts == unsafe { nil } {
-		facts = Facts.new()
-		facts.default_key()
-	}
+	// if facts == unsafe { nil } {
+	// 	facts = Facts.new()
+	// facts.default_key()
+	// }
 	mut p := Parser{
 		mode:   config.mode
 		config: config
@@ -43,8 +44,7 @@ pub enum Mode as u8 {
 @[params]
 pub struct Config {
 pub:
-	file   string
-	source []u8
+	buffer []u8
 	tokens []token.Token
 	facts  &Facts = unsafe { nil }
 	mode   Mode
@@ -349,50 +349,11 @@ pub fn (mut p Parser) error(msg string, error_config ErrorConfig) {
 }
 
 pub fn (p &Parser) make_w_error(msg string, error_config ErrorConfig) w.WError {
-	details := error_config.details
-	mut text := msg
-	if p.config.source.len > 0 {
-		// TODO: yuk-sauce but good enough for now
-		source := p.config.source
-		pos := error_config.pos
-		// NOTE: pos.index == start of token
-		mut index_of_eol_above := util.index(source, `\n`, pos.index, -1) + 1
-		if index_of_eol_above < 0 {
-			index_of_eol_above = 0
-		}
-		mut index_of_start_above := util.index(source, `\n`, index_of_eol_above, -1) - 1
-		excerpt_before := source#[index_of_start_above..index_of_eol_above].clone()
-
-		mut index_of_eol := util.index(source, `\n`, pos.index, 1)
-		if index_of_eol < 0 {
-			index_of_eol = source.len
-		}
-		excerpt_mid := source#[index_of_eol_above..index_of_eol].clone()
-
-		mut index_of_eol_below := util.index(source, `\n`, index_of_eol, 1)
-		excerpt_after := source#[index_of_eol..index_of_eol_below].clone()
-		mut excerpt := ''
-		if excerpt_before.len > 0 {
-			excerpt += unsafe { tos_clone(excerpt_before.data) }
-		}
-		if excerpt_mid.len > 0 {
-			excerpt += unsafe { tos_clone(excerpt_mid.data) }
-			excerpt_underline := ' '.repeat(pos.index - index_of_eol_above) + '~'.repeat(pos.len)
-			excerpt += '\n' + excerpt_underline
-		}
-		if excerpt_after.len > 0 {
-			excerpt += unsafe { tos_clone(excerpt_after.data) }
-		}
-		text += '\n' + excerpt
-	}
 	return w.WError{
-		area:     .parser
-		text:     text
-		location: w.Location{
-			path: if p.config.file != '' { p.config.file } else { '<memory>' }
-			pos:  error_config.pos
-		}
-		details:  details
+		area:    .parser
+		text:    msg
+		pos:     error_config.pos
+		details: error_config.details
 	}
 }
 

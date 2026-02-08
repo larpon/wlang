@@ -1,10 +1,12 @@
 module asserts
 
+import w
 import w.cat
-import w.facts as _ { ScopeKey }
+import w.facts as _ { Facts, ScopeKey }
 import w.types
 import w.lexer
 import w.parser
+import w.errors
 
 pub struct TypeCheck {
 	scope_id          string
@@ -41,23 +43,34 @@ pub fn expect_types(tests map[string][]TypeCheck) ! {
 	}
 	assert tests.len > 0
 	for code_snippet, type_checks in tests {
-		source_code := code_snippet
-		file_path := '<`${code_snippet}`>'
+		input := w.Input{
+			source: code_snippet
+			type:   .code
+		}
 
-		mut l := lexer.make(source: source_code, file: file_path)
+		mut facts := Facts.new()
+		input_id := facts.register_input(input)
+		input_u8 := input.to(.buffer_u8)!
+
+		// $if dump_source ? {
+		// 	eprintln('> (${@FN}) source code:')
+		// 	input.dump()
+		// }
+
+		mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, facts: facts)
 		tokens := l.lex_all()
 		if l.errors.len > 0 {
-			mut errors := ''
-			for e in l.errors {
-				errors += e.msg() + '\n'
+			mut w_errors := ''
+			for error in l.errors {
+				w_errors += errors.pretty(facts, error) + '\n'
 			}
-			return error(errors.trim('\n'))
+			return error(w_errors.trim('\n'))
 		}
 
 		mut p := parser.make(
 			tokens: tokens
-			source: l.buffer
-			file:   file_path
+			buffer: l.buffer
+			facts:  facts
 		)
 
 		mut code_ast := p.parse()!
@@ -66,14 +79,13 @@ pub fn expect_types(tests map[string][]TypeCheck) ! {
 			code_ast.dump()
 		}
 		if p.errors.len > 0 {
-			mut errors := ''
-			for e in p.errors {
-				errors += e.msg() + '\n'
+			mut w_errors := ''
+			for error in p.errors {
+				w_errors += errors.pretty(facts, error) + '\n'
 			}
-			return error(errors.trim('\n'))
+			return error(w_errors.trim('\n'))
 		}
 
-		facts := p.facts
 		mut acat := cat.make(facts: facts)
 		acat.finalize(mut code_ast)
 
@@ -82,12 +94,11 @@ pub fn expect_types(tests map[string][]TypeCheck) ! {
 			code_ast.dump()
 		}
 		if code_ast.errors.len > 0 {
-			mut errors := ''
-			for e in code_ast.errors {
-				errors += e.msg() + '\n'
-				// v.errors << e
+			mut w_errors := ''
+			for error in code_ast.errors {
+				w_errors += errors.pretty(facts, error) + '\n'
 			}
-			return error(errors.trim('\n'))
+			return error(w_errors.trim('\n'))
 		}
 
 		for type_check in type_checks {
@@ -95,7 +106,7 @@ pub fn expect_types(tests map[string][]TypeCheck) ! {
 			obj, obj_scope := facts.find_object_or_error(type_check.ident, sk) or {
 				$if dump_source ? {
 					eprintln('> code (${@MOD}.${@FN}):')
-					eprintln(source_code)
+					input.dump()
 				}
 				return error('[ERROR] type object was not found: ${err.msg()}')
 			}

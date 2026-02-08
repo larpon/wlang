@@ -3,7 +3,7 @@ import w.asserts
 
 fn test_chunk_state_of_struct_with_one_field() {
 	code := 'struct Struct{f1 int}; s :: Struct{}'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -24,7 +24,7 @@ fn test_chunk_state_of_struct_with_one_field() {
 
 	assert acl.fun.chunk.constants.len == 3
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(Struct.create(acl.fun.chunk.constants[0] as string,
 		acl.fun.chunk.constants[1], acl.fun.chunk.constants[2]))
@@ -34,7 +34,7 @@ fn test_chunk_state_of_struct_with_one_field() {
 
 fn test_chunk_state_of_struct_with_one_field_one_init() {
 	code := 'struct Struct{f1 int}; s :: Struct{f1: 1}'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -55,7 +55,7 @@ fn test_chunk_state_of_struct_with_one_field_one_init() {
 
 	assert acl.fun.chunk.constants.len == 3
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(Struct.create(acl.fun.chunk.constants[0] as string,
 		acl.fun.chunk.constants[1], acl.fun.chunk.constants[2]))
@@ -65,7 +65,7 @@ fn test_chunk_state_of_struct_with_one_field_one_init() {
 
 fn test_chunk_state_of_struct_with_two_fields_one_init() {
 	code := 'struct Struct{f1 int f2 string}; s :: Struct{f1: 1}'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -90,7 +90,7 @@ fn test_chunk_state_of_struct_with_two_fields_one_init() {
 
 	assert acl.fun.chunk.constants.len == 5
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(Struct.create(acl.fun.chunk.constants[0] as string,
 		acl.fun.chunk.constants[1], acl.fun.chunk.constants[2], acl.fun.chunk.constants[3],

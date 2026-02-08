@@ -1,19 +1,34 @@
-import w.lexer
 import os
+import w
+import w.facts as _ { Facts }
+import w.lexer
+import w.errors
 
 const c_tests_root_path = os.join_path(os.real_path(@DIR))
 
 fn run(file string) ! {
-	source_code := os.read_file(file)!
-	mut l := lexer.make(source: source_code, file: file)
-	// eprintln('lexing "${file}"...')
+	input := w.Input{
+		source: file
+		type:   .file
+	}
+
+	mut facts := Facts.new()
+	input_id := facts.register_input(input)
+	input_u8 := input.to(.buffer_u8)!
+
+	$if dump_source ? {
+		eprintln('> lexer test source code:')
+		input.dump()
+	}
+
+	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, facts: facts)
 	tokens := l.lex_all()
 	if l.errors.len > 0 {
-		mut errors := ''
-		for e in l.errors {
-			errors += e.msg() + '\n'
+		mut w_errors := ''
+		for error in l.errors {
+			w_errors += errors.pretty(facts, error) + '\n'
 		}
-		return error(errors.trim('\n'))
+		return error(w_errors.trim('\n'))
 	}
 }
 

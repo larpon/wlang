@@ -3,7 +3,7 @@ import w.asserts
 
 fn test_chunk_state_of_infinite_for_loop_with_break() {
 	code := 'for { break }'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -25,7 +25,7 @@ fn test_chunk_state_of_infinite_for_loop_with_break() {
 	assert acl.fun.chunk.code[12..13] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == 0
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(true) // the de-sugared `true` in `for true {`
 	assert av.stack_pop() == Value(acl)

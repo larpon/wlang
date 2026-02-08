@@ -1,39 +1,40 @@
+import os
 import w
 import w.vm
 import w.code
-import os
+import w.errors
 
 const c_tests_root_path = os.join_path(os.real_path(@DIR))
 
 fn run(file string) ! {
 	eprintln('[INFO] running ${file}')
-	source_code := os.read_file(file)!
-	file_path := file //'<memory>'
 
-	v, r := code.interpret(
-		vm_config:          vm.Config{
+	input := w.Input{
+		source: file
+		type:   .file
+	}
+
+	r, v, facts := code.interpret(
+		vm_config: vm.Config{
 			std: w.Std.err
 		}
-		vm_compiler_config: vm.CompilerConfig{
-			source: source_code
-			file:   file_path
-		}
+		input:     input
 	) or { return error('code interpret failed: ${err.msg()}') }
 	if v.errors.len > 0 {
-		mut err_txt := ''
+		mut w_errors := ''
 		for error in v.errors {
-			err_txt += error.location.path + ': ' + error.text + '\n'
-			// eprintln(error)
+			w_errors += errors.pretty(facts, error) + '\n'
 		}
-		return error(err_txt)
+		return error(w_errors.trim('\n'))
 	}
+
 	assert r == .ok
 }
 
 fn test_vm() {
 	tests_root_path := c_tests_root_path
 	files := os.walk_ext(tests_root_path, '.w')
-	mut errors := []string{}
+	mut errs := []string{}
 	for file in files {
 		if os.file_name(file).starts_with('error_') {
 			// eprintln('[SKIP] "${file}"...')
@@ -41,13 +42,13 @@ fn test_vm() {
 		}
 		run(file) or {
 			eprintln('[ERROR] ${file}:\n${err.msg()}')
-			errors << err.msg()
+			errs << err.msg()
 		}
 		eprintln('[OK] ${file}')
 	}
 	assert files.len > 0
-	if errors.len > 0 {
-		for e in errors {
+	if errs.len > 0 {
+		for e in errs {
 			eprintln('[ERROR] ${e}')
 		}
 		panic('[ERROR] The above tests failed')

@@ -238,6 +238,7 @@ pub struct ErrorExpr {
 pub mut:
 	pos   w.Pos
 	value w.WError = w.WError{
+		area: .ast
 		text: 'undefined expression'
 	}
 }

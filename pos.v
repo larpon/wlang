@@ -2,10 +2,11 @@ module w
 
 pub struct Pos {
 pub:
-	index int // index in the source code buffer
-	len   int // the length from index
-	col   int // column in the source code
-	line  int // line number in the source code
+	input_id InputId // compilation file index
+	index    int     // index in the source code buffer
+	len      int     // the length from index
+	col      int     // column in the source code
+	line     int     // line number in the source code
 }
 
 pub fn (p Pos) str() string {
@@ -28,5 +29,5 @@ pub fn (p Pos) extend(to Pos) Pos {
 }
 
 pub fn (p Pos) flat() string {
-	return '${@MOD}.Pos{ index: ${p.index}, len: ${p.len}, col: ${p.col}, line: ${p.line} }'
+	return '${@MOD}.Pos{ input_id: ${p.input_id}, index: ${p.index}, len: ${p.len}, col: ${p.col}, line: ${p.line} }'
 }

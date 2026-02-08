@@ -21,7 +21,7 @@ pub fn expect_errors(tests map[string]ErrorMatch) ! {
 		}
 		i++
 		last_tested = k
-		mut av, acl, acf := compile_code(k) or {
+		mut av, acl, facts := compile_code(k) or {
 			match_percent := strings.levenshtein_distance_percentage(err.msg(), v.error)
 			if match_percent >= v.pass_at {
 				eprintln('[PASS] the error "${v.error}" passed at ${match_percent}')
@@ -34,7 +34,7 @@ pub fn expect_errors(tests map[string]ErrorMatch) ! {
 			eprintln('\n[ERROR] (at compile time) the expected error:\n"${v.error}"\ndid not match close enough (got: ${match_percent}, want: ${v.pass_at}) to\n"${err.msg()}"')
 			break
 		}
-		call_and_run(mut av, acl, acf) or {
+		call_and_run(mut av, acl, facts) or {
 			match_percent := strings.levenshtein_distance_percentage(err.msg(), v.error)
 			if match_percent >= v.pass_at {
 				eprintln('[PASS] the error "${v.error}" passed at ${match_percent}')

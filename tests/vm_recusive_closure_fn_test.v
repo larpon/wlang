@@ -48,7 +48,7 @@ fn test_last_popped_values_of_small_programs() {
 
 fn test_chunk_state_for_recursive_closure() ! {
 	code := 'count_down :: fn(x int) int { return count_down(x - 1) }; count_down(1)'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -97,7 +97,7 @@ fn test_chunk_state_for_recursive_closure() ! {
 	assert acl.fun.chunk.constants[1] == Value(1)
 
 	// NOTE: Program is an infinite loop so we do not run it:
-	// asserts.call_and_run(mut av, acl, acf)!
+	// asserts.call_and_run(mut av, acl, facts)!
 }
 
 fn test_chunk_state_for_wrapped_recursive_closure() ! {
@@ -109,7 +109,7 @@ wrapper :: fn() int {
   return count_down(1)
 }
 wrapper()'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -178,5 +178,5 @@ wrapper()'
 	assert acl.fun.chunk.constants[0] as Fn == bf
 
 	// NOTE: Program is an infinite loop so we do not run it:
-	// asserts.call_and_run(mut av, acl, acf)!
+	// asserts.call_and_run(mut av, acl, facts)!
 }

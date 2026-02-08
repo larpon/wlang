@@ -17,7 +17,7 @@ fn test_last_popped_values_of_logical_expressions() {
 
 fn test_chunk_state_of_logical_or_expression_1() {
 	code := 'false || true'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -37,7 +37,7 @@ fn test_chunk_state_of_logical_or_expression_1() {
 	assert acl.fun.chunk.code[7..8] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == 0
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(true)
 	assert av.stack_pop() == Value(acl)
@@ -46,7 +46,7 @@ fn test_chunk_state_of_logical_or_expression_1() {
 
 fn test_chunk_state_of_logical_or_expression_2() {
 	code := 'true || true'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -66,7 +66,7 @@ fn test_chunk_state_of_logical_or_expression_2() {
 	assert acl.fun.chunk.code[7..8] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == 0
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(true)
 	assert av.stack_pop() == Value(acl)
@@ -75,7 +75,7 @@ fn test_chunk_state_of_logical_or_expression_2() {
 
 fn test_chunk_state_of_logical_or_expression_3() {
 	code := 'false || false'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -95,7 +95,7 @@ fn test_chunk_state_of_logical_or_expression_3() {
 	assert acl.fun.chunk.code[7..8] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == 0
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(false)
 	assert av.stack_pop() == Value(acl)
@@ -104,7 +104,7 @@ fn test_chunk_state_of_logical_or_expression_3() {
 
 fn test_chunk_state_of_logical_and_expression_1() {
 	code := 'false && true'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -124,7 +124,7 @@ fn test_chunk_state_of_logical_and_expression_1() {
 	assert acl.fun.chunk.code[7..8] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == 0
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(false)
 	assert av.stack_pop() == Value(acl)
@@ -133,7 +133,7 @@ fn test_chunk_state_of_logical_and_expression_1() {
 
 fn test_chunk_state_of_logical_and_expression_2() {
 	code := 'true && true'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -153,7 +153,7 @@ fn test_chunk_state_of_logical_and_expression_2() {
 	assert acl.fun.chunk.code[7..8] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == 0
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(true)
 	assert av.stack_pop() == Value(acl)
@@ -162,7 +162,7 @@ fn test_chunk_state_of_logical_and_expression_2() {
 
 fn test_chunk_state_of_logical_and_expression_3() {
 	code := 'false && false'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -182,7 +182,7 @@ fn test_chunk_state_of_logical_and_expression_3() {
 	assert acl.fun.chunk.code[7..8] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == 0
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(false)
 	assert av.stack_pop() == Value(acl)

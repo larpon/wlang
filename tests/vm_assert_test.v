@@ -3,11 +3,11 @@ import w.bytecode { OpCode, Value }
 
 fn expect_failed_assert(car []string) ! {
 	for code in car {
-		mut av, acl, acf := asserts.compile_code(code)!
+		mut av, acl, facts := asserts.compile_code(code)!
 
 		// av.disassemble('${code}', acl.fun.chunk)
 
-		asserts.call_and_run(mut av, acl, acf) or {
+		asserts.call_and_run(mut av, acl, facts) or {
 			assert err.msg().contains('assert failed')
 			assert av.stack_last_popped() == Value(false)
 			continue
@@ -21,11 +21,11 @@ fn expect_failed_assert(car []string) ! {
 
 fn expect_pass_assert(car []string) ! {
 	for code in car {
-		mut av, acl, acf := asserts.compile_code(code)!
+		mut av, acl, facts := asserts.compile_code(code)!
 
 		// av.disassemble('${code}', acl.fun.chunk)
 
-		asserts.call_and_run(mut av, acl, acf) or {
+		asserts.call_and_run(mut av, acl, facts) or {
 			av.disassemble('${code}', acl.fun.chunk)
 			dump(acl.fun.chunk.code)
 			return err
@@ -61,7 +61,7 @@ fn test_assert_statements_assert_correctly() {
 
 fn test_chunk_state_of_assert_with_less_than() {
 	code := 'assert 1 < 2'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -82,7 +82,7 @@ fn test_chunk_state_of_assert_with_less_than() {
 	assert acl.fun.chunk.constants[0] == Value(1)
 	assert acl.fun.chunk.constants[1] == Value(2)
 
-	asserts.call_and_run(mut av, acl, acf)!
+	asserts.call_and_run(mut av, acl, facts)!
 
 	assert av.stack_last_popped() == Value(true)
 	assert av.stack_pop() == Value(acl)
@@ -91,7 +91,7 @@ fn test_chunk_state_of_assert_with_less_than() {
 
 fn test_chunk_state_of_assert_with_greater_than() {
 	code := 'assert 1 > 2'
-	mut av, acl, acf := asserts.compile_code(code)!
+	mut av, acl, facts := asserts.compile_code(code)!
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -112,7 +112,7 @@ fn test_chunk_state_of_assert_with_greater_than() {
 	assert acl.fun.chunk.constants[0] == Value(1)
 	assert acl.fun.chunk.constants[1] == Value(2)
 
-	asserts.call_and_run(mut av, acl, acf) or {
+	asserts.call_and_run(mut av, acl, facts) or {
 		assert err.msg().contains('assert failed')
 		assert av.stack_last_popped() == Value(false)
 		assert av.stack_pop() == Value(acl)

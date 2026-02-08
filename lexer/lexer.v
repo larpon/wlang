@@ -1,7 +1,8 @@
 module lexer
 
 import w
-import w.util
+import w.facts as _ { Facts }
+// import w.util
 import w.token
 
 $if time_lexer ? || time_all ? {
@@ -9,17 +10,21 @@ $if time_lexer ? || time_all ? {
 }
 
 pub fn make(config Config) Lexer {
+	assert config.facts != unsafe { nil }
 	return Lexer{
 		config: config
-		buffer: config.source.bytes()
+		buffer: config.buffer // source.bytes()
 	}
 }
 
 @[params]
 pub struct Config {
 pub:
-	source string
-	file   string
+	input_id w.InputId
+	buffer   []u8
+	// source string // TODO: get rid of this
+	// file   string // TODO: get rid of this, pass a file index instead
+	facts &Facts = unsafe { nil }
 }
 
 pub struct Lexer {
@@ -44,67 +49,26 @@ pub struct ErrorConfig {
 
 pub fn (mut l Lexer) error(msg string, pos w.Pos) {
 	l.errors << l.make_w_error(msg, pos: pos)
-	// TODO: make logic for syncronization of parser state somehow:
+	// TODO: make logic for syncronization of lexer state somehow:
 	// https://craftinginterpreters.com/parsing-expressions.html#synchronizing-a-recursive-descent-parser
-	// p.next() // advance just one token after error for now...
 }
 
 pub fn (l &Lexer) make_w_error(msg string, error_config ErrorConfig) w.WError {
-	details := error_config.details
-	mut text := msg
-	pos := error_config.pos
-	if l.buffer.len > 0 {
-		// TODO: yuk-sauce but good enough for now
-		source := l.buffer
-		// pos := error_config.pos
-		// NOTE: pos.index == start of token
-		mut index_of_eol_above := util.index(source, `\n`, pos.index, -1)
-		if index_of_eol_above < 0 {
-			index_of_eol_above = 0
-		}
-		mut index_of_start_above := util.index(source, `\n`, index_of_eol_above, -1) - 1
-		excerpt_before := source#[index_of_start_above..index_of_eol_above].clone()
-
-		mut index_of_eol := util.index(source, `\n`, pos.index, 1)
-		if index_of_eol < 0 {
-			index_of_eol = source.len
-		}
-		excerpt_mid := source#[index_of_eol_above..index_of_eol].clone()
-
-		mut index_of_eol_below := util.index(source, `\n`, index_of_eol, 1)
-		excerpt_after := source#[index_of_eol..index_of_eol_below].clone()
-		mut excerpt := ''
-		if excerpt_before.len > 0 {
-			excerpt += unsafe { tos_clone(excerpt_before.data) }
-		}
-		if excerpt_mid.len > 0 {
-			excerpt += unsafe { tos_clone(excerpt_mid.data) }
-			excerpt_underline := ' '.repeat(pos.index - index_of_eol_above) + '~'.repeat(pos.len)
-			excerpt += '\n' + excerpt_underline
-		}
-		if excerpt_after.len > 0 {
-			excerpt += unsafe { tos_clone(excerpt_after.data) }
-		}
-		text += '\n' + excerpt
-	}
-
 	return w.WError{
-		area:     .lexer
-		text:     text
-		location: w.Location{
-			path: if l.config.file != '' { l.config.file } else { '<memory>' }
-			pos:  pos
-		}
-		details:  details
+		area:    .lexer
+		text:    msg
+		pos:     error_config.pos
+		details: error_config.details
 	}
 }
 
 pub fn (l &Lexer) pos() w.Pos {
 	return w.Pos{
-		index: l.index
-		line:  l.line
-		len:   1
-		col:   l.col
+		input_id: l.config.input_id
+		index:    l.index
+		line:     l.line
+		len:      1
+		col:      l.col
 	}
 }
 

@@ -156,6 +156,7 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) {
 		mut new_top_level := []ast.Stmt{cap: code_ast.body.len}
 		mut main_decl_stmt := ast.Stmt(ast.ErrorStmt{
 			value: w.WError{
+				area: .cat
 				text: '(${@FILE_LINE}) no main'
 			}
 		})
