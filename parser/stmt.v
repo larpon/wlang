@@ -749,7 +749,7 @@ pub fn (mut p Parser) comp_time_stmt() ast.Stmt {
 	// dump(ident)
 	compile_time_ident := w.CompileTimeIdent.from(ident) or {
 		// TODO: add error test
-		return p.error_stmt('(${@FILE_LINE}) unsupported compile time statement type "${ident}": ${err.msg()}',
+		return p.error_stmt('(${@FILE_LINE}) unsupported compile time statement identifier "${ident}"',
 			pos: start_pos
 		)
 	}

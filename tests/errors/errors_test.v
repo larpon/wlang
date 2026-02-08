@@ -68,8 +68,8 @@ fn test_errors() {
 				}
 			}
 			if !error_was_present {
-				list := parse_errors.map(it.text).join('\n-------------------------------------------\n')
-				panic('[ERROR] expected parser error:\n${expected_error}\n... was not found in, or did not match close enough to, any of:\n${list}')
+				list := parse_errors.map(it.text).join('\n---\n')
+				panic('[ERROR] expected parser error:\n${expected_error}\n---\nThe above was not found in, or did not match close enough to, any of:\n${list}')
 			}
 		}
 	}
