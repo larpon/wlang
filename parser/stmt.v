@@ -727,7 +727,6 @@ pub fn (mut p Parser) comp_time_stmt() ast.Stmt {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
-		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 
 	p.expect(.dollar) or {
