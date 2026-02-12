@@ -1,5 +1,3 @@
-// vtest flaky: true
-// vtest retry: 2
 import os
 import vxt
 
@@ -12,11 +10,12 @@ fn test_commands_in_cmd_dir_build_and_run() {
 	assert v_exe != '', 'this test requires the `v` compiler to be installed and executable'
 	assert v_cmds.len > 0
 
+	tmp_dir := os.vtmp_dir()
 	for v_file in v_cmds {
-		v_build_cmd := [v_exe, '"${v_file}"']
+		cmd := os.join_path(tmp_dir, os.file_name(v_file).trim_right('.v'))
+		v_build_cmd := [v_exe, '"${v_file}"', '-o', '"${cmd}"']
 		os.execute_or_panic(v_build_cmd.join(' '))
-		w_cmd := os.join_path(os.dir(v_file), os.file_name(v_file).trim_right('.v'))
-		os.execute_or_panic([w_cmd, '-h'].join(' '))
-		os.rm(w_cmd) or { panic('failed to remove "${w_cmd}"') }
+		assert os.is_file(cmd)
+		os.execute_or_panic([cmd, '-h'].join(' '))
 	}
 }

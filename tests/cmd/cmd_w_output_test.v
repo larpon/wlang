@@ -10,7 +10,7 @@ fn build_w() string {
 
 	w_source := os.join_path(c_cmd_root_path, 'w.v')
 	w_bin := os.join_path(os.vtmp_dir(), 'w')
-	build_res := os.execute('${v_exe} "${w_source}" -o "${w_bin}"')
+	build_res := os.execute_or_panic('${v_exe} "${w_source}" -o "${w_bin}"')
 	assert build_res.exit_code == 0, 'failed to build w: ${build_res.output}'
 	assert os.is_executable(w_bin), 'w binary not found at ${w_bin}'
 
