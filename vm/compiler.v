@@ -196,16 +196,6 @@ pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 	}
 }
 
-// pub fn (mut c Compiler) lookup_var(ident string) ?Symbol {
-// 	return c.symbols[ident] or {
-// 		if c.enclosing != unsafe { nil } {
-// 			sym := c.enclosing.resolve_var(ident) or { return none }
-// 			return sym
-// 		}
-// 		return none
-// 	}
-// }
-
 pub fn (c &Compiler) get_peak_symbol_definitions() int {
 	// Use peak num_defs + 1 (+1 = the function symbol) to ensure
 	// enough stack slots are pre-allocated even when block scopes reuse local indices.
