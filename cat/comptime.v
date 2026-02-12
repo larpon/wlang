@@ -77,7 +77,7 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 	nc.init(.script)
 
 	// TODO: make no_stmt/0 and no_expr/0 parser methods take args so they can be traced somehow:
-	// See output of: `v -g -d dump_source run cmd/main.v tests/vm/compile_time_if_stmt_with_main.w`
+	// See output of: `v -g -d dump_source run cmd/w.v tests/vm/compile_time_if_stmt_with_main.w`
 
 	// if code_ast.type == .program {
 	// code_ast.dump()

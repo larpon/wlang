@@ -220,7 +220,7 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 			t, _ := f.find_type(end, ScopeKey.from_id(s_id), config)
 			if t != none {
 				if t is types.Struct {
-					// NOTE: `v -d trace_facts -d dump_source run cmd/main.v 'struct Struct{f1 int = 42}; fn (s Struct) m1() int { return s.f1 }; st :: Struct{}; st.f1; st.m1()'`
+					// NOTE: `v -d trace_facts -d dump_source run cmd/w.v 'struct Struct{f1 int = 42}; fn (s Struct) m1() int { return s.f1 }; st :: Struct{}; st.f1; st.m1()'`
 					// TODO: make global.main.Struct *a scope* where types can be looked up in??
 					mut ff := unsafe { f }
 					if t.has_member(ident, .field) {

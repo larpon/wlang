@@ -213,7 +213,7 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 		}
 
 		// TODO: also make this work (without a main() defined) where struct type is declared *after* use??
-		//   v -d dump_source -d trace_facts run cmd/main.v 'fn (s Struct) m1() int { return 42 }; st :: Struct{}; st.f1; println(st.m1()); struct Struct{f1 int};'
+		//   v -d dump_source -d trace_facts run cmd/w.v 'fn (s Struct) m1() int { return 42 }; st :: Struct{}; st.f1; println(st.m1()); struct Struct{f1 int};'
 	}
 }
 
