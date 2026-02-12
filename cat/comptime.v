@@ -29,7 +29,7 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 
 	nc.init(.script)
 	nc.compile(code_ast)!
-	num_locals := nc.symbols().len
+	num_locals := nc.get_peak_symbol_definitions()
 	chunk := nc.chunk()
 	// if nc.errors.len > 0 {
 	// 	mut errors := ''
@@ -200,7 +200,7 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 						arity:      0
 						chunk:      c_nc.chunk()
 						name:       '<temporary \$if ${ident.value}>'
-						num_locals: c_nc.symbols().len
+						num_locals: c_nc.get_peak_symbol_definitions()
 					}
 				}
 				mut v := vm.make()
@@ -283,7 +283,7 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 	// if code_ast.type == .program {
 	// 	code_ast.dump()
 	// }
-	// num_locals := nc.symbols().len
+	// num_locals := nc.get_peak_symbol_definitions()
 	// chunk := nc.chunk()
 	// if nc.errors.len > 0 {
 	// 	mut errors := ''
@@ -575,7 +575,7 @@ pub fn (mut c Cat) comptime_stmt(mut stmt ast.Stmt, config CompileTimeConfig) ! 
 						arity:      0
 						chunk:      c_nc.chunk()
 						name:       '<temporary \$if ${ident.value}>'
-						num_locals: c_nc.symbols().len
+						num_locals: c_nc.get_peak_symbol_definitions()
 					}
 				}
 				// leave_stack_on_last_return: true

@@ -15,8 +15,6 @@ fn test_last_popped_values_of_function_calls_with_no_arguments() {
 	test_value_case_4_fn := asserts.compile_code_to_vm_closure(program_04, w.c_program_fn_ident)!
 
 	mut test_value_case_5_fn := asserts.compile_code_to_vm_closure('println("ok")', 'a')!
-	// TODO: find a way to do this without shoehorning
-	test_value_case_5_fn.fun.num_locals++
 
 	// test_value_case_0_fn := asserts.compile_code_to_vm_closure(program_05, 'main')!
 	code_and_result := {

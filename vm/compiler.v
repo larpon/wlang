@@ -63,6 +63,7 @@ mut:
 	//
 	symbols      map[string]Symbol
 	num_defs     int
+	max_num_defs int
 	free_symbols []Symbol
 	//
 	exits     []int = []int{cap: 20} // TODO: this can be optimized by using a fixed size and a length int
@@ -205,6 +206,22 @@ pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 // 	}
 // }
 
+pub fn (c &Compiler) get_peak_symbol_definitions() int {
+	// Use peak num_defs + 1 (+1 = the function symbol) to ensure
+	// enough stack slots are pre-allocated even when block scopes reuse local indices.
+	return c.max_num_defs + 1
+}
+
+// delete_anon_local_symbols deletes local symbols created inside anonymous block scopes.
+// See: `tests/vm/tests/vm/block_scopes_x3_in_fn.w` for a test that otherwise fails.
+fn (mut c Compiler) delete_anon_local_symbols(index_limit int) {
+	for key, sym in c.symbols {
+		if sym.scope == .local && sym.index >= index_limit {
+			c.symbols.delete(key)
+		}
+	}
+}
+
 pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) Symbol {
 	$if trace_compiler ? || trace_compiler_var ? {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${ident}"')
@@ -241,6 +258,9 @@ pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) Symbol {
 		}
 		else {
 			c.num_defs++
+			if c.num_defs > c.max_num_defs {
+				c.max_num_defs = c.num_defs
+			}
 		}
 	}
 	$if trace_compiler ? || trace_compiler_var ? {

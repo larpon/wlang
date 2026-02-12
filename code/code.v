@@ -100,7 +100,7 @@ pub fn compile(config Config) !(Closure, &Facts) {
 	// mut c := new_compiler(config)
 	c.init(.script) // TODO: can this be removed everywhere in favor of code_ast.type ??
 	c.compile(code_ast)!
-	num_locals := c.symbols().len
+	num_locals := c.get_peak_symbol_definitions()
 	chunk := c.chunk()
 	if c.errors.len > 0 {
 		mut w_errors := ''

@@ -9,9 +9,15 @@ import w.facts as _ { ScopeKey }
 pub fn (mut c Compiler) stmt(stmt ast.Stmt) {
 	match stmt {
 		ast.BlockStmt {
+			prev_num_defs := c.num_defs
+
 			for stm in stmt.body {
 				c.stmt(stm)
 			}
+
+			// Remove symbols defined in this block scope
+			c.delete_anon_local_symbols(prev_num_defs)
+			c.num_defs = prev_num_defs
 		}
 		ast.ExprStmt {
 			c.expr(stmt.expr)

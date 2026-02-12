@@ -336,7 +336,7 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 		c.load_symbol(symbol)
 	}
 
-	num_locals := nc.symbols.len
+	num_locals := nc.get_peak_symbol_definitions()
 
 	chunk := nc.chunk()
 
