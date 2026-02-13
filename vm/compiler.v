@@ -166,9 +166,8 @@ pub enum Scope as u8 {
 @[params]
 pub struct VarConfig {
 pub:
-	scope         ?Scope
-	is_const      bool
-	ignore_lookup bool // TODO: remove this
+	scope    ?Scope
+	is_const bool
 }
 
 pub fn (mut c Compiler) load_symbol(symbol Symbol) {
