@@ -22,9 +22,7 @@ pub struct Config {
 pub:
 	input_id w.InputId
 	buffer   []u8
-	// source string // TODO: get rid of this
-	// file   string // TODO: get rid of this, pass a file index instead
-	facts &Facts = unsafe { nil }
+	facts    &Facts = unsafe { nil }
 }
 
 pub struct Lexer {
