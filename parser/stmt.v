@@ -171,9 +171,7 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 
 	decl_data = p.state.decl_stack.pop()
 	if p.mode == .normal {
-		// dump(value)
-		// TODO: do not mark `$run ...` expressions ?
-		if !value.is_literal() {
+		if !value.is_literal() && value !is ast.CompTimeExpr {
 			// eprintln('marking "${decl_data.ident}" as non-compile time because right hand is "${value.type_name()}"')
 			decl_data.hints.clear(.compile_time_const)
 		}
@@ -1067,6 +1065,31 @@ If "${ident}" is a module it could be be that the import is guarded by compile t
 			}
 			scope.insert(var_ident, var) or {
 				return error('(${@FILE_LINE}) error inserting "${var_ident}" (BoolLitExpr) to scope "${scope.name}": ${err.msg()}')
+			}
+		}
+		ast.CompTimeExpr {
+			if var_value.ident == .run {
+				if var_value.expr is ast.CallExpr {
+					callee := var_value.expr.callee
+					if callee is ast.IdentExpr {
+						ident := callee.value
+						type_type, _ := facts.find_type_or_error(ident, facts.key) or { return }
+						fn_type := type_type as types.FnType
+						if fn_rt := fn_type.return_type {
+							var := types.Var{
+								ident: var_ident
+								type:  fn_rt
+							}
+							if scope.find(var_ident) == none {
+								scope.insert(var_ident, var) or {
+									return error('(${@FILE_LINE}) error inserting "${var_ident}" (CompTimeExpr) to scope "${scope.name}": ${err.msg()}')
+								}
+							}
+						} else {
+							return error('(${@FILE_LINE}) error function "${ident}" does not return anything and a result can not be assigned to "${var_ident}"')
+						}
+					}
+				}
 			}
 		}
 		ast.IdentExpr {
