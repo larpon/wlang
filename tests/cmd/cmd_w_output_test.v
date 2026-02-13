@@ -27,18 +27,15 @@ fn test_cmd_output() {
 	for w_file in w_files {
 		expected_file := w_file.trim_right('.w') + '.txt'
 		if !os.is_file(expected_file) {
-			errs << '${os.file_name(w_file)}: missing .txt file'
-			continue
+			panic('${os.file_name(w_file)}: missing .txt file')
 		}
 		expected := os.read_file(expected_file) or {
-			errs << '${os.file_name(w_file)}: failed to read .txt file: ${err.msg()}'
-			continue
+			panic('${os.file_name(w_file)}: failed to read .txt file: ${err.msg()}')
 		}
 
 		res := os.execute('"${w_bin}" "${w_file}"')
 		if res.exit_code != 0 {
-			errs << '${os.file_name(w_file)}: exit code ${res.exit_code}\n${res.output}'
-			continue
+			panic('${os.file_name(w_file)}: exit code ${res.exit_code}\n${res.output}')
 		}
 
 		actual := res.output
