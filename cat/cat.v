@@ -166,7 +166,10 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 						}
 						if code_file_path.starts_with('.${os.path_separator}') {
 							input_loaded_from := c.facts.get_input(stmt.pos.input_id) or {
-								return error('failed loading relative file "${code_file_path}": ${err.msg()}')
+								code_ast.error('(${@FILE_LINE}) failed loading relative file "${code_file_path}": ${err.msg()}',
+									pos: str_expr.pos
+								)
+								return
 							}
 							assert input_loaded_from.type == .file
 							code_file_path = os.real_path(os.join_path(input_loaded_from.source.all_before_last(os.path_separator),
@@ -177,7 +180,10 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 						facts.key = c.facts.key // module_key(module_ident)
 						// module_file := os.join_path(module_path, '${module_ident}.w')
 						if !os.is_file(code_file_path) {
-							return error('Expected to find file "${code_file_path}" for "\$load" statement')
+							code_ast.error('(${@FILE_LINE}) Expected to find file "${code_file_path}" for "\$load" statement',
+								pos: str_expr.pos
+							)
+							return
 						}
 
 						input := w.Input{
