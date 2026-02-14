@@ -72,8 +72,13 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 	}
 }
 
+@[params]
+pub struct BlockStmtConfig {
+	is_scoped bool = true // == false; will act as a collection of statements, useful for reuse
+}
+
 // block_stmt parses code like `{ ... }`.
-pub fn (mut p Parser) block_stmt() ast.Stmt {
+pub fn (mut p Parser) block_stmt(config BlockStmtConfig) ast.Stmt {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -89,7 +94,8 @@ pub fn (mut p Parser) block_stmt() ast.Stmt {
 		)
 	}
 	p.facts.scope_enter(ast.Stmt(ast.BlockStmt{
-		pos: start_pos
+		pos:       start_pos
+		is_scoped: config.is_scoped
 	}))
 	defer {
 		p.facts.scope_leave($res())
@@ -98,7 +104,8 @@ pub fn (mut p Parser) block_stmt() ast.Stmt {
 	// return early on empty body
 	if p.match(.rcbr) {
 		return ast.BlockStmt{
-			pos: start_pos
+			pos:       start_pos
+			is_scoped: config.is_scoped
 		}
 	}
 	mut body := []ast.Stmt{}
@@ -112,8 +119,9 @@ pub fn (mut p Parser) block_stmt() ast.Stmt {
 				}
 			}
 			return ast.BlockStmt{
-				pos:  start_pos
-				body: body
+				pos:       start_pos
+				body:      body
+				is_scoped: config.is_scoped
 			}
 		}
 	}
@@ -376,7 +384,7 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 	// infinite loop
 	// `for <{block stmt}>`
 	if p.cur().kind == .lcbr {
-		body_stmt := p.block_stmt()
+		body_stmt := p.block_stmt(is_scoped: false)
 		return ast.ForStmt{
 			pos:   start_pos
 			init:  none
@@ -409,7 +417,7 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 					ignored_semi = false
 					p.ignore << .semicolon
 				}
-				body_stmt := p.block_stmt()
+				body_stmt := p.block_stmt(is_scoped: false)
 				return ast.ForStmt{
 					pos:   start_pos
 					init:  none
@@ -439,7 +447,7 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 	incr := p.expr(.lowest)
 	// pos = p.cur().pos()
 
-	body_stmt := p.block_stmt()
+	body_stmt := p.block_stmt(is_scoped: false)
 
 	return ast.ForStmt{
 		pos:   start_pos

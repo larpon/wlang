@@ -760,7 +760,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		}
 	}
 
-	body := p.block_stmt()
+	body := p.block_stmt(is_scoped: false)
 	if body is ast.ErrorStmt {
 		return ast.ErrorExpr{
 			pos:   body.pos

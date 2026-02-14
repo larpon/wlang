@@ -127,8 +127,14 @@ pub fn (s Stmt) scope_string() string {
 		}
 		BlockStmt {
 			mut block := ''
+			if s.is_scoped {
+				block += '{ '
+			}
 			for stmt in s.body {
 				block += '${stmt.scope_string()}'
+			}
+			if s.is_scoped {
+				block += ' }'
 			}
 			'${block}'
 		}
@@ -207,8 +213,9 @@ pub mut:
 // { ... []Stmt }
 pub struct BlockStmt {
 pub mut:
-	pos  w.Pos
-	body []Stmt
+	pos       w.Pos
+	body      []Stmt
+	is_scoped bool = true // == false; will act as a collection of statements, useful for reuse
 }
 
 pub struct ExprStmt {

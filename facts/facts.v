@@ -435,8 +435,10 @@ pub fn (mut f Facts) scope_enter(node ast.Node) {
 		ast.Stmt {
 			match node {
 				ast.BlockStmt {
-					f.key.anon_scopes++
-					f.key.add('#${f.key.anon_scopes}')
+					if node.is_scoped {
+						f.key.anon_scopes++
+						f.key.add('#${f.key.anon_scopes}')
+					}
 				}
 				ast.ForStmt {
 					f.key.for_scopes++
@@ -465,7 +467,9 @@ pub fn (mut f Facts) scope_leave(node ast.Node) {
 		ast.Stmt {
 			match node {
 				ast.BlockStmt {
-					f.key.pop()
+					if node.is_scoped {
+						f.key.pop()
+					}
 				}
 				ast.ForStmt {
 					f.key.pop()

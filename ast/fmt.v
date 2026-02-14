@@ -39,7 +39,7 @@ pub fn (mut f Fmt) walk(stmt Stmt) string {
 	match stmt {
 		BlockStmt {
 			f.indent++
-			if f.indent > 0 {
+			if f.indent > 0 && stmt.is_scoped {
 				s += '${indents}{\n'
 			}
 			for st in stmt.body {
@@ -50,7 +50,7 @@ pub fn (mut f Fmt) walk(stmt Stmt) string {
 			}
 			f.indent--
 			indents = f.indents()
-			if f.indent >= 0 {
+			if f.indent >= 0 && stmt.is_scoped {
 				s += '${indents}}\n'
 			}
 			// if f.indent == 0 {
