@@ -34,6 +34,9 @@ pub fn pretty(facts &Facts, werr w.WError) string {
 		text = '<memory>:${pos.line}:${pos.col}: error: ${werr.text}'
 	}
 
+	if werr.details.text != '' {
+		text += '\ndetails:\n${werr.details.text}'
+	}
 	// dump(werr)
 	// dump(input)
 
