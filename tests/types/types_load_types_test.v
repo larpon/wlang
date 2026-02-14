@@ -4,7 +4,7 @@ import w.asserts
 import w.types
 
 const scope_search_main = w.c_main_fn_scope_id
-const scope_search_woo = w.c_global_ident + '.woo'
+const scope_search_woo = w.c_main_fn_scope + '.woo'
 
 const scope_defined_in_main = w.c_main_fn_scope
 const scope_defined_inside_main = w.c_main_fn_scope_id
@@ -62,12 +62,10 @@ fn test_load_types() {
 				type_fn),
 			// TODO: asserts.make_var_type_check(scope_search_main, 'msg', scope_defined, type_fn),
 		]
-		// TODO:
-		// '${test_code_4}': [
-		// 	asserts.make_type_check(scope_search_woo, 'loaded', scope_defined_in_main,
-		// 		type_fn),
-		// 	// TODO: asserts.make_var_type_check(scope_search_main, 'msg', scope_defined, type_fn),
-		// ]
+		'${test_code_4}': [
+			asserts.make_type_check(scope_search_woo, 'loaded', scope_search_woo, type_fn),
+			// TODO: asserts.make_var_type_check(scope_search_main, 'msg', scope_defined, type_fn),
+		]
 	}
 	asserts.expect_types(code_and_expected)!
 }
