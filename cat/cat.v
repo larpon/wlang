@@ -191,7 +191,7 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 							type:   .file
 						}
 
-						input_id := facts.register_input(input)
+						input_id := c.facts.register_input(input)
 						input_u8 := input.to(.buffer_u8)!
 
 						$if dump_source ? {
