@@ -86,6 +86,14 @@ pub fn (f &Facts) calls() map[string]Usage {
 }
 
 pub fn (mut f Facts) register_input(input w.Input) w.InputId {
+	// NOTE: for files, reuse id if it is already registered
+	if input.type == .file {
+		for i, existing_input in f.inputs {
+			if existing_input.source == input.source {
+				return w.InputId(u16(i + 1))
+			}
+		}
+	}
 	f.inputs << input
 	return w.InputId(u16(f.inputs.len))
 }
