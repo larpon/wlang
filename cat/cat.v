@@ -97,6 +97,9 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) {
 
 	c.comptime(mut code_ast) or { panic(err) }
 
+	// After compile time, register any missing types
+	c.register_missing_types(code_ast.body) or { panic(err) }
+
 	c.post_comptime(mut code_ast, config)
 
 	assert c.sanity_checks(code_ast) == true
@@ -375,6 +378,63 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 		code_ast.body = new_top_level
 		// dump(top_level_ordered)
 		// dump(code_ast)
+	}
+}
+
+// register_missing_types walks the AST after compile time constructs like `$if`, `$import` and `$load`, to register missing types.
+fn (mut c Cat) register_missing_types(body []ast.Stmt) ! {
+	for stmt in body {
+		match stmt {
+			ast.DeclStmt {
+				value := stmt.value
+				match value {
+					ast.CallExpr {
+						callee := value.callee
+						if callee is ast.IdentExpr {
+							c.try_register_call_decl(stmt.scope_id, stmt.ident, callee.value)!
+						}
+					}
+					ast.CompTimeExpr {
+						if value.ident == .run {
+							if value.expr is ast.CallExpr {
+								callee := value.expr.callee
+								if callee is ast.IdentExpr {
+									c.try_register_call_decl(stmt.scope_id, stmt.ident,
+										callee.value)!
+								}
+							}
+						}
+					}
+					ast.FnExpr {
+						block := value.body as ast.BlockStmt
+						c.register_missing_types(block.body)!
+					}
+					else {}
+				}
+			}
+			else {}
+		}
+	}
+}
+
+fn (mut c Cat) try_register_call_decl(scope_id string, var_ident string, callee_ident string) ! {
+	mut scope := c.facts.scopes[scope_id] or { return }
+	if scope.find(var_ident) != none {
+		return
+	}
+	sk := ScopeKey.from_id(scope_id)
+	type_opt, _ := c.facts.find_type(callee_ident, sk)
+	if type_type := type_opt {
+		if type_type is types.FnType {
+			if fn_rt := type_type.return_type {
+				scope.insert(var_ident, types.Var{
+					ident: var_ident
+					type:  fn_rt
+				}) or {
+					return error('(${@FILE_LINE}) error inserting "${var_ident}" to scope "${scope.name}": ${err.msg()}')
+				}
+			}
+		}
 	}
 }
 

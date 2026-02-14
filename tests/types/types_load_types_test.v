@@ -42,29 +42,35 @@ fn main() {
 }'
 
 fn test_load_types() {
+	type_string := types.String(0)
+
 	type_fn := types.FnType{
-		return_type: types.String(0)
+		return_type: type_string
 	}
 
 	code_and_expected := {
 		'${test_code_1}': [
 			asserts.make_type_check(scope_search_main, 'loaded', scope_defined_in_main,
 				type_fn),
-			// TODO: asserts.make_var_type_check(scope_search_main, 'msg', scope_defined, type_fn),
+			asserts.make_var_type_check(scope_search_main, 'msg', scope_defined_inside_main,
+				type_string),
 		]
 		'${test_code_2}': [
 			asserts.make_type_check(scope_search_main, 'loaded', scope_defined_inside_main,
 				type_fn),
-			// TODO: asserts.make_var_type_check(scope_search_main, 'msg', scope_defined, type_fn),
+			asserts.make_var_type_check(scope_search_main, 'msg', scope_defined_inside_main,
+				type_string),
 		]
 		'${test_code_3}': [
 			asserts.make_type_check(scope_search_main, 'loaded', scope_defined_in_main,
 				type_fn),
-			// TODO: asserts.make_var_type_check(scope_search_main, 'msg', scope_defined, type_fn),
+			asserts.make_var_type_check(scope_search_main, 'msg', scope_defined_in_main,
+				type_string),
 		]
 		'${test_code_4}': [
 			asserts.make_type_check(scope_search_woo, 'loaded', scope_search_woo, type_fn),
-			// TODO: asserts.make_var_type_check(scope_search_main, 'msg', scope_defined, type_fn),
+			asserts.make_var_type_check(scope_search_main, 'msg', scope_defined_inside_main,
+				type_string),
 		]
 	}
 	asserts.expect_types(code_and_expected)!
