@@ -150,11 +150,19 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 			ast.CompTimeStmt {
 				match stmt.ident {
 					.load {
+						defer {
+							c.facts.stats.comptime_stmt--
+						}
 						// TODO: this can be made into a CAT method and probably be reused in non-top-level `$load <expr>` compile time scenarios
 						str_expr := ((stmt.stmt as ast.ExprStmt).expr as ast.StringExpr)
 						// NOTE: interpolated string can not be used
-						assert str_expr.hints.has(.compile_time_const)
 						mut code_file_path := str_expr.value
+						if !str_expr.hints.has(.compile_time_const) {
+							code_ast.error('(${@FILE_LINE}) "\$load" argument "${code_file_path}" is not a constant string',
+								pos: str_expr.pos
+							)
+							return
+						}
 						if code_file_path.starts_with('.${os.path_separator}') {
 							input_loaded_from := c.facts.get_input(stmt.pos.input_id) or {
 								return error('failed loading relative file "${code_file_path}": ${err.msg()}')
@@ -224,7 +232,6 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 
 						unsafe { free(facts) }
 
-						c.facts.stats.comptime_stmt--
 						// c.finalize(mut file_code_ast)
 						// if file_code_ast.errors.len > 0 {
 						// 	mut w_errors := ''

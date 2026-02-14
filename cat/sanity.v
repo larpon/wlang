@@ -17,5 +17,10 @@ fn (mut c Cat) sanity_checks(code_ast ast.AST) bool {
 		assert c.facts.stats.comptime_expr == 0
 		assert c.facts.stats.comptime_stmt == 0
 	}
+
+	// NOTE: currently should not be checked here, it is the responsibility of programmers,
+	// calling "CAT.finalize" to check for AST errors afterwards...
+	// assert code_ast.errors.len == 0
+
 	return true
 }
