@@ -23,6 +23,16 @@ pub fn Scope.new(name string) &Scope {
 	}
 }
 
+pub fn (mut s Scope) merge(src &Scope) ! {
+	for src_obj_id, src_object in src.objects {
+		if _ := s.objects[src_obj_id] {
+			return error('(${@FILE_LINE}) merge failed, entry "${src_obj_id}" already exists')
+		} else {
+			s.objects[src_obj_id] = src_object
+		}
+	}
+}
+
 pub fn (s &Scope) find(ident string) ?types.Object {
 	assert ident != ''
 	if obj := s.objects[ident] {

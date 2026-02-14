@@ -134,6 +134,7 @@ pub const print_identifiers = [
 
 pub enum CompileTimeIdent {
 	import
+	load
 	run
 	if
 }

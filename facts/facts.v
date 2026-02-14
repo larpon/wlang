@@ -155,7 +155,9 @@ pub fn (k &ScopeKey) module_id() string {
 
 pub fn Facts.new() &Facts {
 	f := &Facts{}
-	// eprintln('> facts new (${ptr_str(f)})...')
+	$if trace_facts ? {
+		eprintln('> facts new (${ptr_str(f)})...')
+	}
 	return f
 }
 
@@ -493,4 +495,36 @@ pub fn (f &Facts) call_expr_fn_name(expr ast.CallExpr) string {
 			'<unknown>'
 		}
 	}
+}
+
+pub fn (mut f Facts) merge(src &Facts) ! {
+	for src_scope_id, src_scope in src.scopes {
+		if mut dst_scope := f.scopes[src_scope_id] {
+			$if trace_facts ? {
+				eprintln('> facts(${@FN}) "${dst_scope.name}" with "${src_scope_id}"')
+			}
+			assert dst_scope.name == src_scope_id
+			dst_scope.merge(src_scope)!
+		} else {
+			$if trace_facts ? {
+				eprintln('> facts(${@FN}) adding new scope "${src_scope_id}"')
+			}
+			f.scopes[src_scope_id] = src_scope
+		}
+	}
+
+	f.solver.merge(src.solver)!
+
+	// inputs []w.Input
+	// key          ScopeKey = c_default_key
+	// has_main_fn  bool
+	// stats        Stats
+	// scopes       map[string]&Scope
+	// modules      map[string]ast.AST
+	// struct_decls map[string]ast.StructDeclStmt
+	// fn_cache     map[string]bc.Fn
+	//
+	// vm_struct_method_index map[string]int
+	// // DAG
+	// solver dag.Solver
 }

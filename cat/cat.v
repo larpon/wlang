@@ -1,6 +1,11 @@
 // The CAT: "Check And Transform"
 module cat
 
+import os
+import w.lexer
+import w.parser
+import w.errors
+// TODO: ^ only for $load move to other file/function
 import w
 import w.ast
 import w.vm
@@ -81,15 +86,7 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) {
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
-	c.prepare(mut code_ast, config)
-
-	$if trace_facts ? {
-		if c.facts.has_main_fn {
-			eprintln('> facts ${code_ast.type} has main function')
-		} else {
-			eprintln('> facts ${code_ast.type} has NO main function')
-		}
-	}
+	c.prepare(mut code_ast, config) or { panic(err) }
 
 	// NOTE: order is important here. Doing imports first lets us have complete types for each module.
 	// This is *extremely* valuable in terms of lowered complexity when completing the rest of a program/module
@@ -109,7 +106,7 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) {
 }
 
 // prepare prepares the CAT with data needed in later stages
-fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) {
+fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
@@ -118,21 +115,142 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) {
 	// if code_ast.type == .module && code_ast.modules.len > 0 {
 	// 	code_ast.error('(${@FILE_LINE}) ${code_ast.type} "${code_ast.scope_id}" can not have sub-modules (YET?), only "${w.c_main_fn_scope}" can')
 	// }
+
 	for stmt in code_ast.body {
-		if stmt is ast.DeclStmt {
-			fn_expr := stmt.value
-			if fn_expr is ast.FnExpr {
-				if code_ast.type != .program && fn_expr.ident == w.c_main_fn_ident {
-					code_ast.error('(${@FILE_LINE}) ${code_ast.type} "${code_ast.scope_id}" can not define a main function, only "${w.c_main_fn_scope}" can',
-						pos: fn_expr.pos
-					)
+		match stmt {
+			ast.DeclStmt {
+				if stmt.value is ast.FnExpr {
+					fn_expr := stmt.value
+					if code_ast.type != .program && fn_expr.ident == w.c_main_fn_ident {
+						code_ast.error('(${@FILE_LINE}) ${code_ast.type} "${code_ast.scope_id}" can not define a main function, only "${w.c_main_fn_scope}" can',
+							pos: fn_expr.pos
+						)
+					}
+					if fn_expr.scope_id() == w.c_main_fn_scope_id {
+						c.check_main(mut code_ast, fn_expr)
+					}
 				}
-				if fn_expr.scope_id() == w.c_main_fn_scope_id {
-					c.check_main(mut code_ast, fn_expr)
+			}
+			else {}
+		}
+	}
+
+	$if trace_facts ? {
+		if c.facts.has_main_fn {
+			eprintln('> facts ${code_ast.type} has main function')
+		} else {
+			eprintln('> facts ${code_ast.type} has NO main function')
+		}
+	}
+
+	mut new_body := []ast.Stmt{}
+
+	for stmt in code_ast.body {
+		match stmt {
+			ast.CompTimeStmt {
+				match stmt.ident {
+					.load {
+						// TODO: this can be made into a CAT method and probably be reused in non-top-level `$load <expr>` compile time scenarios
+						str_expr := ((stmt.stmt as ast.ExprStmt).expr as ast.StringExpr)
+						// TODO: check for interpolation when development is further
+						mut code_file_path := str_expr.value
+						if code_file_path.starts_with('.${os.path_separator}') {
+							input_loaded_from := c.facts.get_input(stmt.pos.input_id) or {
+								return error('failed loading relative file "${code_file_path}": ${err.msg()}')
+							}
+							assert input_loaded_from.type == .file
+							code_file_path = os.real_path(os.join_path(input_loaded_from.source.all_before_last(os.path_separator),
+								code_file_path))
+						}
+
+						mut facts := Facts.new()
+						facts.key = c.facts.key // module_key(module_ident)
+						// module_file := os.join_path(module_path, '${module_ident}.w')
+						if !os.is_file(code_file_path) {
+							return error('Expected to find file "${code_file_path}" for "\$load" statement')
+						}
+
+						input := w.Input{
+							source: code_file_path
+							type:   .file
+						}
+
+						input_id := facts.register_input(input)
+						input_u8 := input.to(.buffer_u8)!
+
+						$if dump_source ? {
+							eprintln('> cat ${@FN} load file "${code_file_path}" source code:')
+							input.dump()
+						}
+
+						mut l := lexer.make(
+							input_id: input_id
+							buffer:   input_u8.buffer_u8
+							facts:    facts
+						)
+						tokens := l.lex_all()
+						if l.errors.len > 0 {
+							mut w_errors := ''
+							for error in l.errors {
+								w_errors += errors.pretty(c.facts, error) + '\n'
+							}
+							return error(w_errors.trim('\n'))
+						}
+
+						mut p := parser.make(
+							tokens: tokens
+							buffer: l.buffer
+							facts:  facts
+						)
+
+						mut file_code_ast := p.parse()!
+						// file_code_ast.type = .module
+						$if dump_ast ? {
+							eprintln('> cat ${@FN} load file "${code_file_path}" AST:')
+							file_code_ast.dump()
+						}
+						if p.errors.len > 0 {
+							mut w_errors := ''
+							for error in p.errors {
+								w_errors += errors.pretty(facts, error) + '\n'
+							}
+							return error(w_errors.trim('\n'))
+						}
+
+						c.facts.merge(facts) or {
+							return error('(${@FILE_LINE}) error in \$load "${code_file_path}" while merging facts: ${err.msg()}')
+						}
+
+						unsafe { free(facts) }
+
+						c.facts.stats.comptime_stmt--
+						// c.finalize(mut file_code_ast)
+						// if file_code_ast.errors.len > 0 {
+						// 	mut w_errors := ''
+						// 	for error in file_code_ast.errors {
+						// 		w_errors += errors.pretty(c.facts, error) + '\n'
+						// 	}
+						// 	return error(w_errors.trim('\n'))
+						// }
+
+						$if dump_load ? {
+							eprintln('> cat ${@FN} load file "${code_file_path}" AST:')
+							file_code_ast.dump()
+						}
+						new_body << file_code_ast.body
+					}
+					else {
+						new_body << stmt
+					}
 				}
+			}
+			else {
+				new_body << stmt
 			}
 		}
 	}
+	code_ast.body.clear()
+	code_ast.body = new_body
 
 	// At this point *all* types should have been resolved
 	if c.facts.has_main_fn {

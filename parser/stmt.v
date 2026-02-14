@@ -755,6 +755,14 @@ pub fn (mut p Parser) comp_time_stmt() ast.Stmt {
 		.if {
 			p.comptime_if_stmt() // TODO: maybe just modify `p.if_stmt/0` ...
 		}
+		.load {
+			expr := p.expr(.lowest)
+			assert expr is ast.StringExpr
+			ast.ExprStmt{
+				pos:  expr.pos
+				expr: expr
+			}
+		}
 		.import {
 			if p.mode == .normal {
 				peek := p.peek(0)

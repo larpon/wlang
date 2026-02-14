@@ -32,6 +32,12 @@ pub fn (mut s Solver) add_to(id string, dependencies []string) {
 	s.graph[id] << dependencies
 }
 
+pub fn (mut s Solver) merge(src Solver) ! {
+	for id, dependencies in src.graph {
+		s.add_once(id, dependencies)
+	}
+}
+
 pub fn (mut s Solver) reset() {
 	s.graph.clear()
 	s.resolved.clear()
