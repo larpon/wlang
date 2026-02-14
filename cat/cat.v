@@ -207,7 +207,6 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 						mut l := lexer.make(
 							input_id: input_id
 							buffer:   input_u8.buffer_u8
-							// facts:    c.facts
 						)
 						tokens := l.lex_all()
 						if l.errors.len > 0 {

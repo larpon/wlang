@@ -126,7 +126,6 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 						mut l := lexer.make(
 							input_id: input_id
 							buffer:   input_u8.buffer_u8
-							// facts:    c.facts
 						)
 						tokens := l.lex_all()
 						if l.errors.len > 0 {
@@ -359,7 +358,6 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 					mut l := lexer.make(
 						input_id: input_id
 						buffer:   input_u8.buffer_u8
-						// facts:    c.facts
 					)
 					tokens := l.lex_all()
 					if l.errors.len > 0 {
@@ -666,7 +664,6 @@ pub fn (mut c Cat) comptime_stmt(mut stmt ast.Stmt, config CompileTimeConfig) ! 
 					mut l := lexer.make(
 						input_id: input_id
 						buffer:   input_u8.buffer_u8
-						// facts:    facts
 					)
 					tokens := l.lex_all()
 					if l.errors.len > 0 {
