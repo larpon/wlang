@@ -51,8 +51,11 @@ pub fn (mut c Compiler) stmt(stmt ast.Stmt) {
 		ast.ReturnStmt {
 			c.return_stmt(stmt)
 		}
-		else {
-			panic('(${@FILE_LINE}) unimplemented stmt: ${stmt}')
+		ast.ErrorStmt {
+			panic('(${@FILE_LINE}) unexpected ErrorStmt encountered during bytecode compilation:\n${stmt}')
+		}
+		ast.CompTimeStmt {
+			panic('(${@FILE_LINE}) the compile time statement "${stmt.ident}" should have been handled in the CAT:\n${stmt}')
 		}
 	}
 }
