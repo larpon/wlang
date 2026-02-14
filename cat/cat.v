@@ -79,6 +79,7 @@ pub fn (mut c Cat) check_main(mut code_ast ast.AST, node ast.FnExpr) {
 // finalize finalizes `code_ast` by checking various AST constructs and making various transformations
 // to the AST e.g. transformations of `ast.CompTime*` nodes to `ast.*LitExpr`.
 // finalize expects `code_ast` to be a full AST.
+// NOTE: it is strongly adviced that programmers handle any `code_ast.errors` after calling this method since
 pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) {
 	assert c.facts != unsafe { nil }
 	$if time_cat ? || time_all ? {
