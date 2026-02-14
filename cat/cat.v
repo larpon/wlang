@@ -110,6 +110,11 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) {
 
 // prepare prepares the CAT with data needed in later stages
 fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+	}
+
 	// if code_ast.type == .module && code_ast.modules.len > 0 {
 	// 	code_ast.error('(${@FILE_LINE}) ${code_ast.type} "${code_ast.scope_id}" can not have sub-modules (YET?), only "${w.c_main_fn_scope}" can')
 	// }
@@ -236,6 +241,11 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) {
 }
 
 pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+	}
+
 	// TODO: does not do what it should yet... The idea is to remove unused functions that where only used at compile time
 	mut facts := c.facts
 
@@ -460,6 +470,11 @@ fn usage_collect_cb(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 
 // rewrite rewrites the program AST in various ways that makes the program more reliable.
 pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+	}
+
 	mut facts := c.facts
 	mut fn_decls := []DeclStmtSortInfo{}
 

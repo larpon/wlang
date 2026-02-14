@@ -2,7 +2,16 @@ module cat
 
 import w.ast
 
+$if time_cat ? || time_all ? {
+	import time
+}
+
 fn (mut c Cat) sanity_checks(code_ast ast.AST) bool {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+	}
+
 	// At this point all comptime_stmt/comptime_expr should have been handled
 	if code_ast.type == .program {
 		assert c.facts.stats.comptime_expr == 0
