@@ -771,8 +771,11 @@ pub fn (mut p Parser) comp_time_stmt() ast.Stmt {
 			}
 		}
 		else {
-			return p.error_stmt('(${@FILE_LINE}) unimplemented compile time statement type "${ident}"\nNOTE: IT MAY NEVER BE SUPPORTED',
-				pos: start_pos
+			return p.error_stmt('(${@FILE_LINE}) unimplemented compile time statement type "${ident}"',
+				pos:     start_pos
+				details: w.Details{
+					text: '"${ident}" may or may not be under development, do not use it for now'
+				}
 			)
 		}
 	}
