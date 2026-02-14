@@ -637,8 +637,15 @@ pub fn (mut c Cat) comptime_stmt(mut stmt ast.Stmt, config CompileTimeConfig) ! 
 							code_file_path))
 					}
 
+					// NOTE: "mut facts := c.facts" does not work for a couple of reasons I can think of:
+					// * "facts.solver" gets reset when parsing starts (because of p.mode(s)) - so loaded code will not get registered in the solver
+					// * if parsed as program something errors with "V panic: (compiler_stmt.v) unexpected ErrorStmt encountered during bytecode compilation"
+					//   *after* the CAT finalize stage??
+					// mut facts := c.facts
+
 					mut facts := Facts.new()
-					facts.key = c.facts.key // module_key(module_ident)
+					defer { unsafe { free(facts) } }
+
 					// module_file := os.join_path(module_path, '${module_ident}.w')
 					if !os.is_file(code_file_path) {
 						return error('(${@FILE_LINE}) Expected to find file "${code_file_path}" for "\$load" statement')
@@ -669,15 +676,16 @@ pub fn (mut c Cat) comptime_stmt(mut stmt ast.Stmt, config CompileTimeConfig) ! 
 					if l.errors.len > 0 {
 						mut w_errors := ''
 						for error in l.errors {
-							w_errors += errors.pretty(c.facts, error) + '\n'
+							w_errors += errors.pretty(facts, error) + '\n'
 						}
 						return error(w_errors.trim('\n'))
 					}
 
 					mut p := parser.make(
-						tokens: tokens
-						buffer: l.buffer
-						facts:  facts
+						tokens:    tokens
+						buffer:    l.buffer
+						facts:     facts
+						reset_key: c.facts.key
 					)
 
 					mut file_code_ast := p.parse()!
@@ -698,13 +706,11 @@ pub fn (mut c Cat) comptime_stmt(mut stmt ast.Stmt, config CompileTimeConfig) ! 
 						return error('(${@FILE_LINE}) error in \$load "${code_file_path}" while merging facts: ${err.msg()}')
 					}
 
-					unsafe { free(facts) }
-
 					// c.finalize(mut file_code_ast)
 					// if file_code_ast.errors.len > 0 {
 					// 	mut w_errors := ''
 					// 	for error in file_code_ast.errors {
-					// 		w_errors += errors.pretty(c.facts, error) + '\n'
+					// 		w_errors += errors.pretty(facts, error) + '\n'
 					// 	}
 					// 	return error(w_errors.trim('\n'))
 					// }

@@ -360,6 +360,13 @@ pub:
 	counts bool
 }
 
+@[params]
+pub struct PassResetOptions {
+pub:
+	key        ?ScopeKey
+	key_counts bool
+}
+
 pub fn (mut f Facts) reset_key(reset_options ScopeKeyResetOptions) {
 	assert f.key.s.len >= 2
 	if f.key.s.len > 2 {
@@ -371,8 +378,18 @@ pub fn (mut f Facts) reset_key(reset_options ScopeKeyResetOptions) {
 	}
 }
 
-pub fn (mut f Facts) reset_for_pass() {
-	f.reset_key(counts: true)
+pub fn (mut f Facts) reset_for_pass(reset_options PassResetOptions) {
+	if scope_key := reset_options.key {
+		anon_scopes := f.key.anon_scopes
+		for_scopes := f.key.for_scopes
+		f.key = scope_key
+		if !reset_options.key_counts {
+			f.key.anon_scopes = anon_scopes
+			f.key.for_scopes = for_scopes
+		}
+	} else {
+		f.reset_key(counts: true)
+	}
 	f.solver.reset()
 	// f.stats = Stats{}
 }
@@ -513,7 +530,7 @@ pub fn (mut f Facts) merge(src &Facts) ! {
 	for src_scope_id, src_scope in src.scopes {
 		if mut dst_scope := f.scopes[src_scope_id] {
 			$if trace_facts ? {
-				eprintln('> facts(${@FN}) "${dst_scope.name}" with "${src_scope_id}"')
+				eprintln('> facts(${@FN}) "${dst_scope.name}" into "${src_scope_id}"')
 			}
 			assert dst_scope.name == src_scope_id
 			dst_scope.merge(src_scope)!
@@ -525,8 +542,20 @@ pub fn (mut f Facts) merge(src &Facts) ! {
 		}
 	}
 
+	$if trace_facts ? {
+		eprintln('> facts(${@FN}) solver')
+	}
 	f.solver.merge(src.solver)!
 
+	for src_scope_id, src_mod in src.modules {
+		if _ := f.modules[src_scope_id] {
+		} else {
+			$if trace_facts ? {
+				eprintln('> facts(${@FN}) module "${src_scope_id}"')
+			}
+			f.modules[src_scope_id] = src_mod
+		}
+	}
 	// inputs []w.Input
 	// key          ScopeKey = c_default_key
 	// has_main_fn  bool

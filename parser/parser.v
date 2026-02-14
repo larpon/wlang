@@ -5,7 +5,7 @@ import w.ast
 // import w.util
 import w.token
 import w.types
-import w.facts as _ { Facts, Scope }
+import w.facts as _ { Facts, Scope, ScopeKey }
 
 $if time_parser ? || time_all ? {
 	import time
@@ -44,10 +44,11 @@ pub enum Mode as u8 {
 @[params]
 pub struct Config {
 pub:
-	buffer []u8
-	tokens []token.Token
-	facts  &Facts = unsafe { nil }
-	mode   Mode
+	buffer    []u8
+	tokens    []token.Token
+	facts     &Facts = unsafe { nil }
+	mode      Mode
+	reset_key ?ScopeKey
 }
 
 pub struct DeclData {
@@ -87,7 +88,7 @@ fn (mut p Parser) init() {
 	if p.facts == unsafe { nil } {
 		panic('(${@FILE_LINE}) please provide a Facts instance')
 	}
-	p.facts.reset_for_pass()
+	p.facts.reset_for_pass(key: p.config.reset_key)
 	p.register_token_lookups()
 }
 
@@ -97,7 +98,7 @@ pub fn (mut p Parser) reset() {
 	p.mode = .normal
 	p.ignore = c_default_ignored_tokens
 	p.state = State{}
-	p.facts.reset_for_pass()
+	p.facts.reset_for_pass(key: p.config.reset_key)
 	// p.errors.clear()
 }
 
