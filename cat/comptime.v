@@ -611,6 +611,117 @@ pub fn (mut c Cat) comptime_stmt(mut stmt ast.Stmt, config CompileTimeConfig) ! 
 						panic('(${@FILE_LINE}) Oooof... WIP here')
 					}
 				}
+				.load {
+					defer {
+						c.facts.stats.comptime_stmt--
+					}
+					// TODO: this can be made into a CAT method and probably be reused in non-top-level `$load <expr>` compile time scenarios
+					str_expr := ((stmt.stmt as ast.ExprStmt).expr as ast.StringExpr)
+					// NOTE: interpolated string can not be used
+					mut code_file_path := str_expr.value
+					if !str_expr.hints.has(.compile_time_const) {
+						return error('(${@FILE_LINE}) "\$load" argument "${code_file_path}" is not a constant string')
+						// code_ast.error('(${@FILE_LINE}) "\$load" argument "${code_file_path}" is not a constant string',
+						// 	pos: str_expr.pos
+						// )
+						// return
+					}
+					if code_file_path.starts_with('.${os.path_separator}') {
+						input_loaded_from := c.facts.get_input(stmt.pos.input_id) or {
+							return error('(${@FILE_LINE}) failed loading relative file "${code_file_path}": ${err.msg()}')
+							// code_ast.error('(${@FILE_LINE}) failed loading relative file "${code_file_path}": ${err.msg()}',
+							// 	pos: str_expr.pos
+							// )
+							// return
+						}
+						assert input_loaded_from.type == .file
+						code_file_path = os.real_path(os.join_path(input_loaded_from.source.all_before_last(os.path_separator),
+							code_file_path))
+					}
+
+					mut facts := Facts.new()
+					facts.key = c.facts.key // module_key(module_ident)
+					// module_file := os.join_path(module_path, '${module_ident}.w')
+					if !os.is_file(code_file_path) {
+						return error('(${@FILE_LINE}) Expected to find file "${code_file_path}" for "\$load" statement')
+						// code_ast.error('(${@FILE_LINE}) Expected to find file "${code_file_path}" for "\$load" statement',
+						// 	pos: str_expr.pos
+						// )
+						// return
+					}
+
+					input := w.Input{
+						source: code_file_path
+						type:   .file
+					}
+
+					input_id := c.facts.register_input(input)
+					input_u8 := input.to(.buffer_u8)!
+
+					$if dump_source ? {
+						eprintln('> cat ${@FN} load file "${code_file_path}" source code:')
+						input.dump()
+					}
+
+					mut l := lexer.make(
+						input_id: input_id
+						buffer:   input_u8.buffer_u8
+						facts:    facts
+					)
+					tokens := l.lex_all()
+					if l.errors.len > 0 {
+						mut w_errors := ''
+						for error in l.errors {
+							w_errors += errors.pretty(c.facts, error) + '\n'
+						}
+						return error(w_errors.trim('\n'))
+					}
+
+					mut p := parser.make(
+						tokens: tokens
+						buffer: l.buffer
+						facts:  facts
+					)
+
+					mut file_code_ast := p.parse()!
+					// file_code_ast.type = .module
+					$if dump_ast ? {
+						eprintln('> cat ${@FN} load file "${code_file_path}" AST:')
+						file_code_ast.dump()
+					}
+					if p.errors.len > 0 {
+						mut w_errors := ''
+						for error in p.errors {
+							w_errors += errors.pretty(facts, error) + '\n'
+						}
+						return error(w_errors.trim('\n'))
+					}
+
+					c.facts.merge(facts) or {
+						return error('(${@FILE_LINE}) error in \$load "${code_file_path}" while merging facts: ${err.msg()}')
+					}
+
+					unsafe { free(facts) }
+
+					// c.finalize(mut file_code_ast)
+					// if file_code_ast.errors.len > 0 {
+					// 	mut w_errors := ''
+					// 	for error in file_code_ast.errors {
+					// 		w_errors += errors.pretty(c.facts, error) + '\n'
+					// 	}
+					// 	return error(w_errors.trim('\n'))
+					// }
+
+					$if dump_load ? {
+						eprintln('> cat ${@FN} load file "${code_file_path}" AST:')
+						file_code_ast.dump()
+					}
+					o_stmt = ast.BlockStmt{
+						pos:       stmt.pos
+						body:      file_code_ast.body
+						is_scoped: false
+					}
+				}
 				else {}
 			}
 		}
