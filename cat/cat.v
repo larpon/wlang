@@ -176,8 +176,13 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 								code_file_path))
 						}
 
+						// mut facts := c.facts
+
 						mut facts := Facts.new()
+						defer { unsafe { free(facts) } }
+
 						facts.key = c.facts.key // module_key(module_ident)
+
 						// module_file := os.join_path(module_path, '${module_ident}.w')
 						if !os.is_file(code_file_path) {
 							code_ast.error('(${@FILE_LINE}) Expected to find file "${code_file_path}" for "\$load" statement',
@@ -202,13 +207,13 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 						mut l := lexer.make(
 							input_id: input_id
 							buffer:   input_u8.buffer_u8
-							facts:    facts
+							// facts:    c.facts
 						)
 						tokens := l.lex_all()
 						if l.errors.len > 0 {
 							mut w_errors := ''
 							for error in l.errors {
-								w_errors += errors.pretty(c.facts, error) + '\n'
+								w_errors += errors.pretty(facts, error) + '\n'
 							}
 							return error(w_errors.trim('\n'))
 						}
@@ -233,17 +238,17 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 							return error(w_errors.trim('\n'))
 						}
 
+						// dump('lol')
+
 						c.facts.merge(facts) or {
 							return error('(${@FILE_LINE}) error in \$load "${code_file_path}" while merging facts: ${err.msg()}')
 						}
-
-						unsafe { free(facts) }
 
 						// c.finalize(mut file_code_ast)
 						// if file_code_ast.errors.len > 0 {
 						// 	mut w_errors := ''
 						// 	for error in file_code_ast.errors {
-						// 		w_errors += errors.pretty(c.facts, error) + '\n'
+						// 		w_errors += errors.pretty(facts, error) + '\n'
 						// 	}
 						// 	return error(w_errors.trim('\n'))
 						// }

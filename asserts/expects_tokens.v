@@ -26,7 +26,7 @@ pub fn expect_token_kind(tests map[string][]token.Kind, ignore []token.Kind) ! {
 			input.dump()
 		}
 
-		mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, facts: facts)
+		mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8)
 		tokens := l.lex_all()
 		if l.errors.len > 0 {
 			mut w_errors := ''

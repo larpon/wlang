@@ -1,7 +1,7 @@
 module lexer
 
 import w
-import w.facts as _ { Facts }
+// import w.facts as _ { Facts }
 // import w.util
 import w.token
 
@@ -10,7 +10,7 @@ $if time_lexer ? || time_all ? {
 }
 
 pub fn make(config Config) Lexer {
-	assert config.facts != unsafe { nil }
+	// assert config.facts != unsafe { nil }
 	return Lexer{
 		config: config
 		buffer: config.buffer // source.bytes()
@@ -22,7 +22,7 @@ pub struct Config {
 pub:
 	input_id w.InputId
 	buffer   []u8
-	facts    &Facts = unsafe { nil }
+	// facts    &Facts = unsafe { nil }
 }
 
 pub struct Lexer {

@@ -57,7 +57,7 @@ pub fn expect_types(tests map[string][]TypeCheck) ! {
 		// 	input.dump()
 		// }
 
-		mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, facts: facts)
+		mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8)
 		tokens := l.lex_all()
 		if l.errors.len > 0 {
 			mut w_errors := ''
