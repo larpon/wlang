@@ -172,8 +172,15 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	decl_data = p.state.decl_stack.pop()
 	if p.mode == .normal {
 		if !value.is_literal() && value !is ast.CompTimeExpr {
-			// eprintln('marking "${decl_data.ident}" as non-compile time because right hand is "${value.type_name()}"')
-			decl_data.hints.clear(.compile_time_const)
+			if value is ast.StringExpr {
+				if !value.hints.has(.compile_time_const) {
+					// eprintln('marking "${decl_data.ident}" as non-compile time because right hand is "${value.type_name()}"')
+					decl_data.hints.clear(.compile_time_const)
+				}
+			} else {
+				// eprintln('marking "${decl_data.ident}" as non-compile time because right hand is "${value.type_name()}"')
+				decl_data.hints.clear(.compile_time_const)
+			}
 		}
 	}
 

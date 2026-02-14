@@ -152,7 +152,8 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 					.load {
 						// TODO: this can be made into a CAT method and probably be reused in non-top-level `$load <expr>` compile time scenarios
 						str_expr := ((stmt.stmt as ast.ExprStmt).expr as ast.StringExpr)
-						// TODO: check for interpolation when development is further
+						// NOTE: interpolated string can not be used
+						assert str_expr.hints.has(.compile_time_const)
 						mut code_file_path := str_expr.value
 						if code_file_path.starts_with('.${os.path_separator}') {
 							input_loaded_from := c.facts.get_input(stmt.pos.input_id) or {

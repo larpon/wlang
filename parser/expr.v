@@ -45,15 +45,7 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 			return number_expr('', tok)
 		}
 		.string {
-			mut delim := ''
-			if dlm := tok.lexeme[0] {
-				delim = dlm.ascii_str()
-			}
-			return ast.StringExpr{
-				pos:   tok.pos()
-				delim: delim
-				value: tok.lexeme.trim(delim)
-			}
+			return p.string_expr()
 		}
 		.ident {
 			return p.ident_expr()
@@ -263,6 +255,20 @@ If "${ident}" is a module it could be be that the import is guarded by compile t
 		pos:      tok.pos()
 		value:    ident
 		scope_id: p.facts.cur_scope_id()
+	}
+}
+
+pub fn (mut p Parser) string_expr() ast.Expr {
+	tok := p.cur()
+	mut delim := ''
+	if dlm := tok.lexeme[0] {
+		delim = dlm.ascii_str()
+	}
+	return ast.StringExpr{
+		pos:   tok.pos()
+		delim: delim
+		value: tok.lexeme.trim(delim)
+		hints: .const | .compile_time_const // TODO: in current phase all string expr are const (no interpolation)
 	}
 }
 

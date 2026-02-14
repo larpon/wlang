@@ -273,6 +273,7 @@ pub mut:
 	pos   w.Pos
 	delim string = "'"
 	value string
+	hints Hints = Hints.zero()
 }
 
 // <type_ident>{...}
