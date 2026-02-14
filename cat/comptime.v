@@ -551,63 +551,67 @@ pub fn (mut c Cat) comptime_stmt(mut stmt ast.Stmt, config CompileTimeConfig) ! 
 		}
 		ast.CompTimeStmt {
 			// dump(stmt)
-			if stmt.ident == .import {
-				return error('Unexpected "\$import" TODO TODO :(')
-			} else if stmt.ident == .if {
-				// dump(stmt)
-				if_stmt := (stmt.stmt as ast.IfStmt)
-				// dump(if_stmt)
-				ident := (if_stmt.cond as ast.IdentExpr)
-				// dump(c.facts.scopes)
-				type, _ := c.facts.find_var_or_error(ident.value, ScopeKey.from_id(ident.scope_id)) or {
-					return error('(${@FILE_LINE}) error: ${err.msg()}. W only supports refering constants at compile time. Constant "${ident.value}" was not found')
+			match stmt.ident {
+				.import {
+					return error('Unexpected "\$import" TODO TODO :(')
 				}
+				.if {
+					// dump(stmt)
+					if_stmt := (stmt.stmt as ast.IfStmt)
+					// dump(if_stmt)
+					ident := (if_stmt.cond as ast.IdentExpr)
+					// dump(c.facts.scopes)
+					type, _ := c.facts.find_var_or_error(ident.value, ScopeKey.from_id(ident.scope_id)) or {
+						return error('(${@FILE_LINE}) error: ${err.msg()}. W only supports refering constants at compile time. Constant "${ident.value}" was not found')
+					}
 
-				mut c_nc := vm.Compiler{
-					...c.tl_vm_compiler
-				}
-				c_nc.stmt(ast.Stmt(ast.ExprStmt{
-					expr: ident
-				}))
-				// if c_nc.errors.len > 0 {
-				// 	mut errors := ''
-				// 	for e in c_nc.errors {
-				// 		errors += e.msg() + '\n'
-				// 		// v.errors << e
-				// 	}
-				// 	return error(errors.trim('\n'))
-				// }
-				closure := bc.Closure{
-					fun: bc.Fn{
-						arity:      0
-						chunk:      c_nc.chunk()
-						name:       '<temporary \$if ${ident.value}>'
-						num_locals: c_nc.get_peak_symbol_definitions()
+					mut c_nc := vm.Compiler{
+						...c.tl_vm_compiler
+					}
+					c_nc.stmt(ast.Stmt(ast.ExprStmt{
+						expr: ident
+					}))
+					// if c_nc.errors.len > 0 {
+					// 	mut errors := ''
+					// 	for e in c_nc.errors {
+					// 		errors += e.msg() + '\n'
+					// 		// v.errors << e
+					// 	}
+					// 	return error(errors.trim('\n'))
+					// }
+					closure := bc.Closure{
+						fun: bc.Fn{
+							arity:      0
+							chunk:      c_nc.chunk()
+							name:       '<temporary \$if ${ident.value}>'
+							num_locals: c_nc.get_peak_symbol_definitions()
+						}
+					}
+					// leave_stack_on_last_return: true
+					mut v := vm.make()
+					v.stack_push(closure)
+					v.call(closure, closure.fun.arity) or {
+						// c.error('running function "${fn_ident}" at compile time failed: ${err.msg()}',
+						// 	pos: ident_expr.pos
+						// )
+						// return
+					}
+					v.run(closure)
+					// res := v.run(closure, cc)
+					value := v.stack_last_popped()
+					// dump(closure)
+					// dump(v)
+					if type.type.w() == .bool {
+						bc_value := value as bool
+						if bc_value {
+							o_stmt = if_stmt.body
+							c.facts.stats.comptime_stmt--
+						}
+					} else {
+						panic('(${@FILE_LINE}) Oooof... WIP here')
 					}
 				}
-				// leave_stack_on_last_return: true
-				mut v := vm.make()
-				v.stack_push(closure)
-				v.call(closure, closure.fun.arity) or {
-					// c.error('running function "${fn_ident}" at compile time failed: ${err.msg()}',
-					// 	pos: ident_expr.pos
-					// )
-					// return
-				}
-				v.run(closure)
-				// res := v.run(closure, cc)
-				value := v.stack_last_popped()
-				// dump(closure)
-				// dump(v)
-				if type.type.w() == .bool {
-					bc_value := value as bool
-					if bc_value {
-						o_stmt = if_stmt.body
-						c.facts.stats.comptime_stmt--
-					}
-				} else {
-					panic('(${@FILE_LINE}) Oooof... WIP here')
-				}
+				else {}
 			}
 		}
 		else {
