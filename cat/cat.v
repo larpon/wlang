@@ -395,15 +395,7 @@ fn (mut c Cat) register_missing_types(body []ast.Stmt) ! {
 						}
 					}
 					ast.CompTimeExpr {
-						if value.ident == .run {
-							if value.expr is ast.CallExpr {
-								callee := value.expr.callee
-								if callee is ast.IdentExpr {
-									c.try_register_call_decl(stmt.scope_id, stmt.ident,
-										callee.value)!
-								}
-							}
-						}
+						return error('(${@FILE_LINE}) error call CompTimeExpr should be resolved by now')
 					}
 					ast.FnExpr {
 						block := value.body as ast.BlockStmt
@@ -411,6 +403,9 @@ fn (mut c Cat) register_missing_types(body []ast.Stmt) ! {
 					}
 					else {}
 				}
+			}
+			ast.CompTimeStmt {
+				return error('(${@FILE_LINE}) error call CompTimeStmt should be resolved by now')
 			}
 			else {}
 		}
@@ -423,17 +418,20 @@ fn (mut c Cat) try_register_call_decl(scope_id string, var_ident string, callee_
 		return
 	}
 	sk := ScopeKey.from_id(scope_id)
-	type_opt, _ := c.facts.find_type(callee_ident, sk)
+	type_opt, _ := c.facts.find_type(callee_ident, sk, var_refs: false)
 	if type_type := type_opt {
-		if type_type is types.FnType {
-			if fn_rt := type_type.return_type {
-				scope.insert(var_ident, types.Var{
-					ident: var_ident
-					type:  fn_rt
-				}) or {
-					return error('(${@FILE_LINE}) error inserting "${var_ident}" to scope "${scope.name}": ${err.msg()}')
+		match type_type {
+			types.FnType {
+				if fn_rt := type_type.return_type {
+					scope.insert(var_ident, types.Var{
+						ident: var_ident
+						type:  fn_rt
+					}) or {
+						return error('(${@FILE_LINE}) error inserting "${var_ident}" to scope "${scope.name}": ${err.msg()}')
+					}
 				}
 			}
+			else {}
 		}
 	}
 }
