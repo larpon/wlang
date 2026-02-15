@@ -21,10 +21,6 @@ pub:
 	facts &Facts
 }
 
-// TODO: REMOVE if it stays unused (marked 20260108)
-@[params]
-pub struct CompileTimeConfig {}
-
 pub struct DeclStmtSortInfo {
 pub mut:
 	decl_stmt ast.DeclStmt
@@ -33,14 +29,8 @@ pub mut:
 	usage     Usage
 }
 
-pub enum Mode {
-	imports
-	compile_time_execution
-}
-
 pub struct Cat {
 mut:
-	mode           Mode
 	facts          &Facts
 	tl_vm_compiler vm.Compiler
 }
@@ -85,18 +75,11 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) {
 
 	c.prepare(mut code_ast, config) or { panic(err) }
 
-	c.comptime_loads(mut code_ast) or { panic(err) }
-
-	c.sort_top_level_orders(mut code_ast) or { panic(err) }
-
-	c.imports(mut code_ast) or { panic(err) }
-
-	c.rewrite(mut code_ast, config) // NOTE: can be moved up currently...
-
 	c.comptime(mut code_ast) or { panic(err) }
 
-	// After compile time, register any missing types
 	c.register_missing_types(code_ast.body) or { panic(err) }
+
+	c.rewrite(mut code_ast, config)
 
 	c.post_comptime(mut code_ast, config)
 
