@@ -143,6 +143,7 @@ fn (mut c Cat) comptime_load(stmt ast.CompTimeStmt) ![]ast.Stmt {
 		return error('(${@FILE_LINE}) error in \$load "${code_file_path}" while merging facts: ${err.msg()}')
 	}
 
+	// TODO: V panic: (comptime.v:726) unimplemented stmt: ... w.WError{ area: cat text: '(cat.v:204) no main'
 	// c.finalize(mut file_code_ast)
 	// if file_code_ast.errors.len > 0 {
 	// 	mut w_errors := ''
