@@ -279,18 +279,12 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 					.if {
 						// dump(stmt)
 						if_stmt := (stmt.stmt as ast.IfStmt)
-						// dump(if_stmt)
-						ident := (if_stmt.cond as ast.IdentExpr)
-						// dump(c.facts.scopes)
-						type, _ := c.facts.find_var_or_error(ident.value, ScopeKey.from_id(ident.scope_id)) or {
-							return error('(${@FILE_LINE}) error: ${err.msg()}. W only supports refering constants at compile time. Constant "${ident.value}" was not found')
-						}
 
 						mut c_nc := vm.Compiler{
 							...nc
 						}
 						c_nc.stmt(ast.Stmt(ast.ExprStmt{
-							expr: ident
+							expr: if_stmt.cond
 						}))
 						// if nc.errors.len > 0 {
 						// 	mut errors := ''
@@ -304,56 +298,23 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 							fun: bc.Fn{
 								arity:      0
 								chunk:      c_nc.chunk()
-								name:       '<temporary \$if ${ident.value}>'
+								name:       '<temporary \$if>'
 								num_locals: c_nc.get_peak_symbol_definitions()
 							}
 						}
 						mut v := vm.make()
 						v.stack_push(closure)
-						v.call(closure, closure.fun.arity) or {
-							// c.error('running function "${fn_ident}" at compile time failed: ${err.msg()}',
-							// 	pos: ident_expr.pos
-							// )
-							// return
-						}
-						// cc := vm.CompilerConfig{
-						// 	facts: c.facts
-						// }
+						v.call(closure, closure.fun.arity) or {}
 						v.run(closure)
-						// res := v.run(closure, cc)
 						value := v.stack_last_popped()
-						// dump(closure)
-						if type.type.w() == .bool {
-							bc_value := value as bool
-							if bc_value {
-								code_ast.body.delete(i)
-								c.facts.stats.comptime_stmt--
-								for if_body_stmt in (if_stmt.body as ast.BlockStmt).body {
-									code_ast.body.insert(i, if_body_stmt)
-								}
+						bc_value := value as bool
+						if bc_value {
+							code_ast.body.delete(i)
+							c.facts.stats.comptime_stmt--
+							for if_body_stmt in (if_stmt.body as ast.BlockStmt).body {
+								code_ast.body.insert(i, if_body_stmt)
 							}
-						} else {
-							panic('(${@FILE_LINE}) Oooof... WIP here')
 						}
-						// if res != .ok {
-						// 	if v.errors.len > 0 {
-						// 		mut errors := ''
-						// 		for e in v.errors {
-						// 			errors += e.msg() + '\n'
-						// 		}
-						// 		c.error(errors.trim('\n'))
-						// 		return
-						// 	}
-						// }
-						// dump(res)
-						// value := expr.value.int()
-						// dump(value)
-						// decl_stmt.value = ast.Expr(ast.IntegerLitExpr{
-						// 	pos:   var_value.pos
-						// 	value: value.literal()
-						// })
-						// dump(nc)
-						// dump(type)
 					}
 					else {}
 				}
@@ -655,18 +616,12 @@ pub fn (mut c Cat) comptime_stmt(mut stmt ast.Stmt, config CompileTimeConfig) ! 
 				.if {
 					// dump(stmt)
 					if_stmt := (stmt.stmt as ast.IfStmt)
-					// dump(if_stmt)
-					ident := (if_stmt.cond as ast.IdentExpr)
-					// dump(c.facts.scopes)
-					type, _ := c.facts.find_var_or_error(ident.value, ScopeKey.from_id(ident.scope_id)) or {
-						return error('(${@FILE_LINE}) error: ${err.msg()}. W only supports refering constants at compile time. Constant "${ident.value}" was not found')
-					}
 
 					mut c_nc := vm.Compiler{
 						...c.tl_vm_compiler
 					}
 					c_nc.stmt(ast.Stmt(ast.ExprStmt{
-						expr: ident
+						expr: if_stmt.cond
 					}))
 					// if c_nc.errors.len > 0 {
 					// 	mut errors := ''
@@ -680,33 +635,21 @@ pub fn (mut c Cat) comptime_stmt(mut stmt ast.Stmt, config CompileTimeConfig) ! 
 						fun: bc.Fn{
 							arity:      0
 							chunk:      c_nc.chunk()
-							name:       '<temporary \$if ${ident.value}>'
+							name:       '<temporary \$if>'
 							num_locals: c_nc.get_peak_symbol_definitions()
 						}
 					}
 					// leave_stack_on_last_return: true
 					mut v := vm.make()
 					v.stack_push(closure)
-					v.call(closure, closure.fun.arity) or {
-						// c.error('running function "${fn_ident}" at compile time failed: ${err.msg()}',
-						// 	pos: ident_expr.pos
-						// )
-						// return
-					}
+					v.call(closure, closure.fun.arity) or {}
 					v.run(closure)
-					// res := v.run(closure, cc)
 					value := v.stack_last_popped()
-					// dump(closure)
-					// dump(v)
-					if type.type.w() == .bool {
-						bc_value := value as bool
-						if bc_value {
-							o_stmt = if_stmt.body
-							c.facts.stats.comptime_stmt--
-							c.comptime_stmt(mut o_stmt, config)!
-						}
-					} else {
-						panic('(${@FILE_LINE}) Oooof... WIP here')
+					bc_value := value as bool
+					if bc_value {
+						o_stmt = if_stmt.body
+						c.facts.stats.comptime_stmt--
+						c.comptime_stmt(mut o_stmt, config)!
 					}
 				}
 				.load {
