@@ -228,10 +228,10 @@ pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 							bc_value := value as bool
 							if bc_value {
 								code_ast.body.delete(i)
+								c.facts.stats.comptime_stmt--
 								for if_body_stmt in (if_stmt.body as ast.BlockStmt).body {
 									code_ast.body.insert(i, if_body_stmt)
 								}
-								c.facts.stats.comptime_stmt--
 							}
 						} else {
 							panic('(${@FILE_LINE}) Oooof... WIP here')
@@ -604,6 +604,7 @@ pub fn (mut c Cat) comptime_stmt(mut stmt ast.Stmt, config CompileTimeConfig) ! 
 						if bc_value {
 							o_stmt = if_stmt.body
 							c.facts.stats.comptime_stmt--
+							c.comptime_stmt(mut o_stmt, config)!
 						}
 					} else {
 						panic('(${@FILE_LINE}) Oooof... WIP here')
@@ -613,7 +614,7 @@ pub fn (mut c Cat) comptime_stmt(mut stmt ast.Stmt, config CompileTimeConfig) ! 
 					defer {
 						c.facts.stats.comptime_stmt--
 					}
-					// TODO: this can be made into a CAT method and probably be reused in non-top-level `$load <expr>` compile time scenarios
+					// TODO: this can be made into a CAT method and probably be reused in top-level `$load <expr>` compile time scenarios
 					str_expr := ((stmt.stmt as ast.ExprStmt).expr as ast.StringExpr)
 					// NOTE: interpolated string can not be used
 					mut code_file_path := str_expr.value
