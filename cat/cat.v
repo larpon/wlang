@@ -149,9 +149,7 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 			ast.CompTimeStmt {
 				match stmt.ident {
 					.load {
-						defer {
-							c.facts.stats.comptime_stmt--
-						}
+						c.facts.stats.comptime_stmt--
 						loaded_body := c.comptime_load(stmt) or {
 							code_ast.error('(${@FILE_LINE}) ${err.msg()}',
 								pos: stmt.pos
