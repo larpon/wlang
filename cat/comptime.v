@@ -62,6 +62,37 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 	}
 }
 
+pub fn (mut c Cat) comptime_loads(mut code_ast ast.AST) ! {
+	mut new_body := []ast.Stmt{}
+
+	for stmt in code_ast.body {
+		match stmt {
+			ast.CompTimeStmt {
+				match stmt.ident {
+					.load {
+						c.facts.stats.comptime_stmt--
+						loaded_body := c.comptime_load(stmt) or {
+							code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+								pos: stmt.pos
+							)
+							return
+						}
+						new_body << loaded_body
+					}
+					else {
+						new_body << stmt
+					}
+				}
+			}
+			else {
+				new_body << stmt
+			}
+		}
+	}
+	code_ast.body.clear()
+	code_ast.body = new_body
+}
+
 // comptime_load returns an array of `ast.AST` `ast.Stmt` nodes loaded from the file (`string`) argument of `$load`.
 fn (mut c Cat) comptime_load(stmt ast.CompTimeStmt) ![]ast.Stmt {
 	assert stmt.ident == .load

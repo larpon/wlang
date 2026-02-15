@@ -85,8 +85,10 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) {
 
 	c.prepare(mut code_ast, config) or { panic(err) }
 
-	// NOTE: order is important here. Doing imports first lets us have complete types for each module.
-	// This is *extremely* valuable in terms of lowered complexity when completing the rest of a program/module
+	c.comptime_loads(mut code_ast) or { panic(err) }
+
+	c.sort_top_level_orders(mut code_ast) or { panic(err) }
+
 	c.imports(mut code_ast) or { panic(err) }
 
 	c.rewrite(mut code_ast, config) // NOTE: can be moved up currently...
@@ -105,74 +107,7 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) {
 	}
 }
 
-// prepare prepares the CAT with data needed in later stages
-fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
-	$if time_cat ? || time_all ? {
-		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
-	}
-
-	// if code_ast.type == .module && code_ast.modules.len > 0 {
-	// 	code_ast.error('(${@FILE_LINE}) ${code_ast.type} "${code_ast.scope_id}" can not have sub-modules (YET?), only "${w.c_main_fn_scope}" can')
-	// }
-
-	for stmt in code_ast.body {
-		match stmt {
-			ast.DeclStmt {
-				if stmt.value is ast.FnExpr {
-					fn_expr := stmt.value
-					if code_ast.type != .program && fn_expr.ident == w.c_main_fn_ident {
-						code_ast.error('(${@FILE_LINE}) ${code_ast.type} "${code_ast.scope_id}" can not define a main function, only "${w.c_main_fn_scope}" can',
-							pos: fn_expr.pos
-						)
-					}
-					if fn_expr.scope_id() == w.c_main_fn_scope_id {
-						c.check_main(mut code_ast, fn_expr)
-					}
-				}
-			}
-			else {}
-		}
-	}
-
-	$if trace_facts ? {
-		if c.facts.has_main_fn {
-			eprintln('> facts ${code_ast.type} has main function')
-		} else {
-			eprintln('> facts ${code_ast.type} has NO main function')
-		}
-	}
-
-	mut new_body := []ast.Stmt{}
-
-	for stmt in code_ast.body {
-		match stmt {
-			ast.CompTimeStmt {
-				match stmt.ident {
-					.load {
-						c.facts.stats.comptime_stmt--
-						loaded_body := c.comptime_load(stmt) or {
-							code_ast.error('(${@FILE_LINE}) ${err.msg()}',
-								pos: stmt.pos
-							)
-							return
-						}
-						new_body << loaded_body
-					}
-					else {
-						new_body << stmt
-					}
-				}
-			}
-			else {
-				new_body << stmt
-			}
-		}
-	}
-	code_ast.body.clear()
-	code_ast.body = new_body
-
-	// At this point *all* types should have been resolved
+fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 	if c.facts.has_main_fn {
 		_ := c.facts.scopes[code_ast.scope_id] or {
 			panic('(${@FILE_LINE}) failed looking up scope "${code_ast.scope_id}"')
@@ -275,6 +210,45 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 		code_ast.body = new_top_level
 		// dump(top_level_ordered)
 		// dump(code_ast)
+	}
+}
+
+// prepare prepares the CAT with data needed in later stages
+fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+	}
+
+	// if code_ast.type == .module && code_ast.modules.len > 0 {
+	// 	code_ast.error('(${@FILE_LINE}) ${code_ast.type} "${code_ast.scope_id}" can not have sub-modules (YET?), only "${w.c_main_fn_scope}" can')
+	// }
+
+	for stmt in code_ast.body {
+		match stmt {
+			ast.DeclStmt {
+				if stmt.value is ast.FnExpr {
+					fn_expr := stmt.value
+					if code_ast.type != .program && fn_expr.ident == w.c_main_fn_ident {
+						code_ast.error('(${@FILE_LINE}) ${code_ast.type} "${code_ast.scope_id}" can not define a main function, only "${w.c_main_fn_scope}" can',
+							pos: fn_expr.pos
+						)
+					}
+					if fn_expr.scope_id() == w.c_main_fn_scope_id {
+						c.check_main(mut code_ast, fn_expr)
+					}
+				}
+			}
+			else {}
+		}
+	}
+
+	$if trace_facts ? {
+		if c.facts.has_main_fn {
+			eprintln('> facts ${code_ast.type} has main function')
+		} else {
+			eprintln('> facts ${code_ast.type} has NO main function')
+		}
 	}
 }
 
