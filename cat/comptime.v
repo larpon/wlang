@@ -62,6 +62,104 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 	}
 }
 
+// comptime_load returns an array of `ast.AST` `ast.Stmt` nodes loaded from the file (`string`) argument of `$load`.
+fn (mut c Cat) comptime_load(stmt ast.CompTimeStmt) ![]ast.Stmt {
+	assert stmt.ident == .load
+	str_expr := ((stmt.stmt as ast.ExprStmt).expr as ast.StringExpr)
+	mut code_file_path := str_expr.value
+	if !str_expr.hints.has(.compile_time_const) {
+		return error('(${@FILE_LINE}) "\$load" argument "${code_file_path}" is not a constant string')
+	}
+	if code_file_path.starts_with('.${os.path_separator}')
+		|| code_file_path.starts_with('..${os.path_separator}') {
+		input_loaded_from := c.facts.get_input(stmt.pos.input_id) or {
+			return error('(${@FILE_LINE}) failed loading relative file "${code_file_path}": ${err.msg()}')
+		}
+		assert input_loaded_from.type == .file
+		code_file_path = os.real_path(os.join_path(input_loaded_from.source.all_before_last(os.path_separator),
+			code_file_path))
+	}
+
+	if !os.is_file(code_file_path) {
+		return error('(${@FILE_LINE}) Expected to find file "${code_file_path}" for "\$load" statement')
+	}
+
+	// NOTE: "mut facts := c.facts" does not work for a couple of reasons I can think of:
+	// * "facts.solver" gets reset when parsing starts (because of p.mode(s)) - so loaded code will not get registered in the solver
+	// * if parsed as program something errors with "V panic: (compiler_stmt.v) unexpected ErrorStmt encountered during bytecode compilation"
+	//   *after* the CAT finalize stage??
+	// mut facts := c.facts
+
+	mut facts := Facts.new()
+	defer { unsafe { free(facts) } }
+
+	input := w.Input{
+		source: code_file_path
+		type:   .file
+	}
+
+	input_id := c.facts.register_input(input)
+	input_u8 := input.to(.buffer_u8)!
+
+	$if dump_source ? {
+		eprintln('> cat ${@FN} load file "${code_file_path}" source code:')
+		input.dump()
+	}
+
+	mut l := lexer.make(
+		input_id: input_id
+		buffer:   input_u8.buffer_u8
+	)
+	tokens := l.lex_all()
+	if l.errors.len > 0 {
+		mut w_errors := ''
+		for err_item in l.errors {
+			w_errors += errors.pretty(facts, err_item) + '\n'
+		}
+		return error(w_errors.trim('\n'))
+	}
+
+	mut p := parser.make(
+		tokens:    tokens
+		buffer:    l.buffer
+		facts:     facts
+		reset_key: c.facts.key
+	)
+
+	mut file_code_ast := p.parse()!
+	$if dump_ast ? {
+		eprintln('> cat ${@FN} load file "${code_file_path}" AST:')
+		file_code_ast.dump()
+	}
+	if p.errors.len > 0 {
+		mut w_errors := ''
+		for err_item in p.errors {
+			w_errors += errors.pretty(facts, err_item) + '\n'
+		}
+		return error(w_errors.trim('\n'))
+	}
+
+	c.facts.merge(facts) or {
+		return error('(${@FILE_LINE}) error in \$load "${code_file_path}" while merging facts: ${err.msg()}')
+	}
+
+	// c.finalize(mut file_code_ast)
+	// if file_code_ast.errors.len > 0 {
+	// 	mut w_errors := ''
+	// 	for error in file_code_ast.errors {
+	// 		w_errors += errors.pretty(facts, error) + '\n'
+	// 	}
+	// 	return error(w_errors.trim('\n'))
+	// }
+
+	$if dump_load ? {
+		eprintln('> cat ${@FN} load file "${code_file_path}" AST:')
+		file_code_ast.dump()
+	}
+
+	return file_code_ast.body
+}
+
 pub fn (mut c Cat) imports(mut code_ast ast.AST) ! {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
@@ -614,117 +712,10 @@ pub fn (mut c Cat) comptime_stmt(mut stmt ast.Stmt, config CompileTimeConfig) ! 
 					defer {
 						c.facts.stats.comptime_stmt--
 					}
-					// TODO: this can be made into a CAT method and probably be reused in top-level `$load <expr>` compile time scenarios
-					str_expr := ((stmt.stmt as ast.ExprStmt).expr as ast.StringExpr)
-					// NOTE: interpolated string can not be used
-					mut code_file_path := str_expr.value
-					if !str_expr.hints.has(.compile_time_const) {
-						return error('(${@FILE_LINE}) "\$load" argument "${code_file_path}" is not a constant string')
-						// code_ast.error('(${@FILE_LINE}) "\$load" argument "${code_file_path}" is not a constant string',
-						// 	pos: str_expr.pos
-						// )
-						// return
-					}
-
-					if code_file_path.starts_with('.${os.path_separator}')
-						|| code_file_path.starts_with('..${os.path_separator}') {
-						input_loaded_from := c.facts.get_input(stmt.pos.input_id) or {
-							return error('(${@FILE_LINE}) failed loading relative file "${code_file_path}": ${err.msg()}')
-							// code_ast.error('(${@FILE_LINE}) failed loading relative file "${code_file_path}": ${err.msg()}',
-							// 	pos: str_expr.pos
-							// )
-							// return
-						}
-						assert input_loaded_from.type == .file
-						code_file_path = os.real_path(os.join_path(input_loaded_from.source.all_before_last(os.path_separator),
-							code_file_path))
-					}
-
-					// NOTE: "mut facts := c.facts" does not work for a couple of reasons I can think of:
-					// * "facts.solver" gets reset when parsing starts (because of p.mode(s)) - so loaded code will not get registered in the solver
-					// * if parsed as program something errors with "V panic: (compiler_stmt.v) unexpected ErrorStmt encountered during bytecode compilation"
-					//   *after* the CAT finalize stage??
-					// mut facts := c.facts
-
-					mut facts := Facts.new()
-					defer { unsafe { free(facts) } }
-
-					// module_file := os.join_path(module_path, '${module_ident}.w')
-					if !os.is_file(code_file_path) {
-						return error('(${@FILE_LINE}) Expected to find file "${code_file_path}" for "\$load" statement')
-						// code_ast.error('(${@FILE_LINE}) Expected to find file "${code_file_path}" for "\$load" statement',
-						// 	pos: str_expr.pos
-						// )
-						// return
-					}
-
-					input := w.Input{
-						source: code_file_path
-						type:   .file
-					}
-
-					input_id := c.facts.register_input(input)
-					input_u8 := input.to(.buffer_u8)!
-
-					$if dump_source ? {
-						eprintln('> cat ${@FN} load file "${code_file_path}" source code:')
-						input.dump()
-					}
-
-					mut l := lexer.make(
-						input_id: input_id
-						buffer:   input_u8.buffer_u8
-					)
-					tokens := l.lex_all()
-					if l.errors.len > 0 {
-						mut w_errors := ''
-						for error in l.errors {
-							w_errors += errors.pretty(facts, error) + '\n'
-						}
-						return error(w_errors.trim('\n'))
-					}
-
-					mut p := parser.make(
-						tokens:    tokens
-						buffer:    l.buffer
-						facts:     facts
-						reset_key: c.facts.key
-					)
-
-					mut file_code_ast := p.parse()!
-					// file_code_ast.type = .module
-					$if dump_ast ? {
-						eprintln('> cat ${@FN} load file "${code_file_path}" AST:')
-						file_code_ast.dump()
-					}
-					if p.errors.len > 0 {
-						mut w_errors := ''
-						for error in p.errors {
-							w_errors += errors.pretty(facts, error) + '\n'
-						}
-						return error(w_errors.trim('\n'))
-					}
-
-					c.facts.merge(facts) or {
-						return error('(${@FILE_LINE}) error in \$load "${code_file_path}" while merging facts: ${err.msg()}')
-					}
-
-					// c.finalize(mut file_code_ast)
-					// if file_code_ast.errors.len > 0 {
-					// 	mut w_errors := ''
-					// 	for error in file_code_ast.errors {
-					// 		w_errors += errors.pretty(facts, error) + '\n'
-					// 	}
-					// 	return error(w_errors.trim('\n'))
-					// }
-
-					$if dump_load ? {
-						eprintln('> cat ${@FN} load file "${code_file_path}" AST:')
-						file_code_ast.dump()
-					}
+					loaded_body := c.comptime_load(stmt)!
 					o_stmt = ast.BlockStmt{
 						pos:       stmt.pos
-						body:      file_code_ast.body
+						body:      loaded_body
 						is_scoped: false
 					}
 				}
