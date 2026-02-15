@@ -9,21 +9,7 @@ import w.facts as _ { ScopeKey }
 pub fn (mut c Compiler) stmt(stmt ast.Stmt) {
 	match stmt {
 		ast.BlockStmt {
-			if stmt.is_scoped {
-				prev_num_defs := c.num_defs
-
-				for stm in stmt.body {
-					c.stmt(stm)
-				}
-
-				// Remove symbols defined in this block scope
-				c.delete_anon_local_symbols(prev_num_defs)
-				c.num_defs = prev_num_defs
-			} else {
-				for stm in stmt.body {
-					c.stmt(stm)
-				}
-			}
+			c.block_stmt(stmt)
 		}
 		ast.ExprStmt {
 			c.expr(stmt.expr)
@@ -62,6 +48,24 @@ pub fn (mut c Compiler) stmt(stmt ast.Stmt) {
 		}
 		ast.CompTimeStmt {
 			panic('(${@FILE_LINE}) the compile time statement "${stmt.ident}" should have been handled in the CAT:\n${stmt}')
+		}
+	}
+}
+
+pub fn (mut c Compiler) block_stmt(stmt ast.BlockStmt) {
+	if stmt.is_scoped {
+		prev_num_defs := c.num_defs
+
+		for stm in stmt.body {
+			c.stmt(stm)
+		}
+
+		// Remove symbols defined in this block scope
+		c.delete_anon_local_symbols(prev_num_defs)
+		c.num_defs = prev_num_defs
+	} else {
+		for stm in stmt.body {
+			c.stmt(stm)
 		}
 	}
 }
