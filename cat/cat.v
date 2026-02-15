@@ -167,7 +167,8 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 							)
 							return
 						}
-						if code_file_path.starts_with('.${os.path_separator}') {
+						if code_file_path.starts_with('.${os.path_separator}')
+							|| code_file_path.starts_with('..${os.path_separator}') {
 							input_loaded_from := c.facts.get_input(stmt.pos.input_id) or {
 								code_ast.error('(${@FILE_LINE}) failed loading relative file "${code_file_path}": ${err.msg()}',
 									pos: str_expr.pos

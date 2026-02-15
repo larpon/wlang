@@ -625,7 +625,9 @@ pub fn (mut c Cat) comptime_stmt(mut stmt ast.Stmt, config CompileTimeConfig) ! 
 						// )
 						// return
 					}
-					if code_file_path.starts_with('.${os.path_separator}') {
+
+					if code_file_path.starts_with('.${os.path_separator}')
+						|| code_file_path.starts_with('..${os.path_separator}') {
 						input_loaded_from := c.facts.get_input(stmt.pos.input_id) or {
 							return error('(${@FILE_LINE}) failed loading relative file "${code_file_path}": ${err.msg()}')
 							// code_ast.error('(${@FILE_LINE}) failed loading relative file "${code_file_path}": ${err.msg()}',
