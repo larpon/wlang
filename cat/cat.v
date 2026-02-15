@@ -590,7 +590,8 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	}
 
 	// TODO: `facts.stats.usage` probably is a better fit and metric; find a better way to remove unused stuff from the AST...
-	// The type system can be used to locate functions also...
+	// The type system can be used to locate functions also... Currently all tests pass since the effects of `new_program_body`
+	// is not tested
 	mut new_program_body := []ast.Stmt{cap: code_ast.body.len}
 	for stmt in code_ast.body {
 		if stmt is ast.DeclStmt {
