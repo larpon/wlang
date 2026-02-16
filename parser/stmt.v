@@ -803,7 +803,12 @@ pub fn (mut p Parser) comp_time_stmt() ast.Stmt {
 		}
 	}
 	if p.mode == .normal {
-		p.facts.stats.comptime_stmt++
+		match compile_time_ident {
+			.if { p.facts.stats.comptime_if_stmt++ }
+			.load { p.facts.stats.comptime_load_stmt++ }
+			.import { p.facts.stats.comptime_import_stmt++ }
+			else {}
+		}
 		if p.state.depth > 0 {
 			mut decl_data := p.state.decl_stack.pop()
 			decl_data.hints.clear(.compile_time_const)

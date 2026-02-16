@@ -26,7 +26,7 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 	mut new_body := []ast.Stmt{}
 	for stmt in code_ast.body {
 		if stmt is ast.CompTimeStmt && stmt.ident == .load {
-			c.facts.stats.comptime_stmt--
+			c.facts.stats.comptime_load_stmt--
 			loaded_body := c.comptime_load(stmt) or {
 				code_ast.error('(${@FILE_LINE}) ${err.msg()}',
 					pos: stmt.pos
@@ -43,10 +43,10 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 
 	c.sort_top_level_orders(mut code_ast)!
 
-	if c.facts.stats.comptime_stmt > 0 {
+	if c.facts.stats.comptime_stmt() > 0 {
 		// Loop passes until comptime_stmt stabilizes
 		for {
-			prev := c.facts.stats.comptime_stmt
+			prev := c.facts.stats.comptime_stmt()
 
 			mut nc := vm.make_compiler(vm.CompilerConfig{ facts: c.facts })
 			nc.init(.script)
@@ -95,7 +95,7 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 
 			c.tl_vm_compiler = nc
 
-			if c.facts.stats.comptime_stmt == prev {
+			if c.facts.stats.comptime_stmt() == prev {
 				break
 			}
 		}
@@ -108,7 +108,7 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 	}
 
 	// Resolve `$run` expressions
-	if c.facts.stats.comptime_expr > 0 {
+	if c.facts.stats.comptime_expr() > 0 {
 		mut nc := vm.make_compiler(vm.CompilerConfig{ facts: c.facts })
 		nc.init(.script)
 		nc.compile(code_ast)!
@@ -139,7 +139,7 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 // then deletes the import statement from code_ast.body at index `i`.
 fn (mut c Cat) process_import(mut code_ast ast.AST, stmt ast.CompTimeStmt, i int) ! {
 	module_ident := ((stmt.stmt as ast.ExprStmt).expr as ast.IdentExpr).value
-	c.facts.stats.comptime_stmt--
+	c.facts.stats.comptime_import_stmt--
 	code_ast.body.delete(i)
 
 	if _ := c.facts.modules[module_ident] {
@@ -249,7 +249,7 @@ fn (mut c Cat) process_comptime_if(mut code_ast ast.AST, nc vm.Compiler, i int) 
 	bc_value := value as bool
 	if bc_value {
 		code_ast.body.delete(i)
-		c.facts.stats.comptime_stmt--
+		c.facts.stats.comptime_if_stmt--
 		for if_body_stmt in (if_stmt.body as ast.BlockStmt).body {
 			code_ast.body.insert(i, if_body_stmt)
 		}
@@ -367,13 +367,13 @@ fn (mut c Cat) resolve_nested_comptime(mut stmt ast.Stmt) ! {
 					bc_value := value as bool
 					if bc_value {
 						o_stmt = if_stmt.body
-						c.facts.stats.comptime_stmt--
+						c.facts.stats.comptime_if_stmt--
 						c.resolve_nested_comptime(mut o_stmt)!
 					}
 				}
 				.load {
 					defer {
-						c.facts.stats.comptime_stmt--
+						c.facts.stats.comptime_load_stmt--
 					}
 					loaded_body := c.comptime_load(stmt)!
 					o_stmt = ast.BlockStmt{
@@ -524,7 +524,7 @@ fn (mut c Cat) resolve_run_in_decl(mut decl_stmt ast.DeclStmt) ! {
 				}
 				if fun := locate_fn_bytecode(c.facts, mod_name, fn_ident) {
 					defer {
-						c.facts.stats.comptime_expr--
+						c.facts.stats.comptime_run_expr--
 						c.facts.update_usage(parent_scope_id, fqid,
 							ct_calls: -1
 						)

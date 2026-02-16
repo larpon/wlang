@@ -35,11 +35,21 @@ pub mut:
 
 pub struct Stats {
 pub mut:
-	comptime_stmt u16
-	comptime_expr u16
-	usages        map[string]map[string]Usage // map[<global.module>] -> <fqi> -> Usage  TODO: rename to call_graph ??
+	comptime_if_stmt     u16
+	comptime_load_stmt   u16
+	comptime_import_stmt u16
+	comptime_run_expr    u16
+	usages               map[string]map[string]Usage // map[<global.module>] -> <fqi> -> Usage  TODO: rename to call_graph ??
 	// graph         map[string][]string         // map[<global.module>] -> ['resolved','graph']
 	all_imports []string // including compile time guarded imports
+}
+
+pub fn (s &Stats) comptime_stmt() u16 {
+	return s.comptime_if_stmt + s.comptime_load_stmt + s.comptime_import_stmt
+}
+
+pub fn (s &Stats) comptime_expr() u16 {
+	return s.comptime_run_expr
 }
 
 pub fn (f &Facts) get_usage(parent_scope_id string, ident_scope_id string) Usage {

@@ -1240,7 +1240,7 @@ pub fn (mut p Parser) comp_time_expr() ast.Expr {
 	// }
 
 	if p.mode == .normal {
-		p.facts.stats.comptime_expr++
+		p.facts.stats.comptime_run_expr++
 		if p.state.depth > 0 {
 			mut decl_data := p.state.decl_stack.pop()
 			decl_data.hints.clear(.compile_time_const)
