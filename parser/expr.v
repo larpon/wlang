@@ -85,7 +85,7 @@ pub fn (mut p Parser) expr(bp token.Precedence) ast.Expr {
 		defer(fn) { p.trace('<', @FN) }
 	}
 	if p.skip() {
-		return ast.no_expr('(${@FILE_LINE}) skip in ${@FN}')
+		return ast.error_expr('(${@FILE_LINE}) skip in ${@FN}')
 	}
 
 	mut tok := p.cur()
@@ -207,7 +207,7 @@ pub fn (mut p Parser) ident_expr() ast.Expr {
 							goto todo
 						}
 						// BUG:
-						return ast.no_expr('TODO: (${@FILE_LINE}) could not get type of ident "${var_type.ident()}", that is a sign of incomplete type parsing: ${err.msg()}')
+						return ast.error_expr('TODO: (${@FILE_LINE}) could not get type of ident "${var_type.ident()}", that is a sign of incomplete type parsing: ${err.msg()}')
 					}
 					fqi := var_scope.name
 					depqi := '${type_scope.name}.${var_type.ident()}'
@@ -227,7 +227,7 @@ pub fn (mut p Parser) ident_expr() ast.Expr {
 						goto todo
 					}
 					// BUG:
-					return ast.no_expr('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.
+					return ast.error_expr('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.
 This is probably OK if it is something guarded by compile time logic like:
 * if "${ident}" is a module
 * if "${ident}" is not yet loaded via a "\$load \'...\'" statement')
@@ -897,7 +897,7 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 		defer(fn) { p.trace('<', @FN) }
 	}
 	if p.skip() {
-		return ast.no_expr('(${@FILE_LINE}) skip ${@FN}')
+		return ast.error_expr('(${@FILE_LINE}) skip ${@FN}')
 	}
 	mut tok := p.cur()
 	start_pos := tok.pos()
@@ -1240,7 +1240,7 @@ pub fn (mut p Parser) comp_time_expr() ast.Expr {
 	// }
 
 	if p.mode == .normal {
-		p.facts.stats.comptime_run_expr++
+		p.facts.stats.comptime.run_expr++
 		if p.state.depth > 0 {
 			mut decl_data := p.state.decl_stack.pop()
 			decl_data.hints.clear(.compile_time_const)

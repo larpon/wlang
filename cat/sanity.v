@@ -14,8 +14,8 @@ fn (mut c Cat) sanity_checks(code_ast ast.AST) bool {
 
 	// At this point all comptime_stmt/comptime_expr should have been resolved
 	if code_ast.type == .program {
-		assert c.facts.stats.comptime_expr() == 0
-		assert c.facts.stats.comptime_stmt() == 0
+		assert c.facts.stats.comptime.exprs() == 0
+		assert c.facts.stats.comptime.stmts() == 0
 	}
 
 	// NOTE: currently should not be checked here, it is the responsibility of programmers,

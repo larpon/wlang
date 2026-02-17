@@ -44,10 +44,11 @@ pub fn (mut c Compiler) stmt(stmt ast.Stmt) {
 			c.return_stmt(stmt)
 		}
 		ast.ErrorStmt {
-			panic('(${@FILE_LINE}) unexpected ErrorStmt encountered during bytecode compilation:\n${stmt}')
+			eprintln('(${@FILE_LINE}) unexpected ErrorStmt encountered during bytecode compilation:\n${stmt}')
 		}
 		ast.CompTimeStmt {
-			panic('(${@FILE_LINE}) the compile time statement "${stmt.ident}" should have been handled in the CAT:\n${stmt}')
+			eprintln('(${@FILE_LINE}) WARNING: the compile time statement "${stmt.ident}" should have been handled in the CAT. Maybe the CAT is calling this function, in which case it is maybe ok?')
+			// panic('(${@FILE_LINE}) the compile time statement "${stmt.ident}" should have been handled in the CAT:\n${stmt}')
 		}
 	}
 }

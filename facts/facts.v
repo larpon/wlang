@@ -33,23 +33,46 @@ pub mut:
 	solver dag.Solver
 }
 
+pub struct StatsComptime {
+pub mut:
+	if_stmt     u16
+	load_stmt   u16
+	import_stmt u16
+	run_expr    u16
+}
+
+pub fn (sc &StatsComptime) stmts() u16 {
+	return sc.if_stmt + sc.load_stmt + sc.import_stmt
+}
+
+pub fn (sc &StatsComptime) exprs() u16 {
+	return sc.run_expr
+}
+
+pub fn (sc &StatsComptime) total() u16 {
+	return sc.stmts() + sc.exprs()
+}
+
+pub fn (mut sc StatsComptime) add(s StatsComptime) {
+	sc.if_stmt += s.if_stmt
+	sc.load_stmt += s.load_stmt
+	sc.import_stmt += s.import_stmt
+	sc.run_expr += s.run_expr
+}
+
+pub fn (mut sc StatsComptime) minus(s StatsComptime) {
+	sc.if_stmt -= s.if_stmt
+	sc.load_stmt -= s.load_stmt
+	sc.import_stmt -= s.import_stmt
+	sc.run_expr -= s.run_expr
+}
+
 pub struct Stats {
 pub mut:
-	comptime_if_stmt     u16
-	comptime_load_stmt   u16
-	comptime_import_stmt u16
-	comptime_run_expr    u16
-	usages               map[string]map[string]Usage // map[<global.module>] -> <fqi> -> Usage  TODO: rename to call_graph ??
+	comptime StatsComptime
+	usages   map[string]map[string]Usage // map[<global.module>] -> <fqi> -> Usage  TODO: rename to call_graph ??
 	// graph         map[string][]string         // map[<global.module>] -> ['resolved','graph']
 	all_imports []string // including compile time guarded imports
-}
-
-pub fn (s &Stats) comptime_stmt() u16 {
-	return s.comptime_if_stmt + s.comptime_load_stmt + s.comptime_import_stmt
-}
-
-pub fn (s &Stats) comptime_expr() u16 {
-	return s.comptime_run_expr
 }
 
 pub fn (f &Facts) get_usage(parent_scope_id string, ident_scope_id string) Usage {

@@ -212,7 +212,7 @@ pub fn (mut a AST) error(msg string, error_config ErrorConfig) {
 	// https://craftinginterpreters.com/parsing-expressions.html#synchronizing-a-recursive-descent-parser
 }
 
-pub fn no_stmt(hint string) Stmt {
+pub fn error_stmt(hint string) Stmt {
 	return ErrorStmt{
 		value: w.WError{
 			area:    .ast
@@ -224,7 +224,7 @@ pub fn no_stmt(hint string) Stmt {
 	}
 }
 
-pub fn no_expr(hint string) Expr {
+pub fn error_expr(hint string) Expr {
 	return ErrorExpr{
 		value: w.WError{
 			area:    .ast

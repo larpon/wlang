@@ -31,8 +31,10 @@ pub mut:
 
 pub struct Cat {
 mut:
-	facts          &Facts
-	tl_vm_compiler vm.Compiler
+	facts                &Facts
+	comptime_compiler    vm.Compiler
+	comptime_if_compiler vm.Compiler
+	comptime_calls       u16
 }
 
 pub fn make(config CatConfig) Cat {
@@ -249,7 +251,7 @@ fn (mut c Cat) register_missing_types(body []ast.Stmt) ! {
 						}
 					}
 					ast.CompTimeExpr {
-						return error('(${@FILE_LINE}) error call CompTimeExpr should be resolved by now')
+						return error('(${@FILE_LINE}) error call CompTimeExpr should be resolved by now. Unresolved:\n${value}')
 					}
 					ast.FnExpr {
 						block := value.body as ast.BlockStmt
@@ -633,4 +635,15 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		})
 		facts.update_usage(w.c_main_fn_scope, w.c_main_fn_scope_id, references: 1, rt_calls: 1)
 	}
+}
+
+@[params; if trace_parser ?]
+struct TraceOptions {
+	custom string
+}
+
+@[if trace_comptime ?]
+pub fn (mut c Cat) trace(pre string, fn_name string, opts TraceOptions) {
+	custom := if opts.custom != '' { ' ${opts.custom}' } else { '' }
+	eprintln('${pre} ${fn_name}${custom}')
 }

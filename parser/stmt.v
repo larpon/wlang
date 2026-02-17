@@ -7,7 +7,7 @@ import w.facts as _ { ScopeKey }
 
 pub fn (mut p Parser) stmt() ast.Stmt {
 	if p.skip() {
-		return ast.no_stmt('(${@FILE_LINE}) skip ${@FN}')
+		return ast.error_stmt('(${@FILE_LINE}) skip ${@FN}')
 	}
 
 	tok := p.cur()
@@ -84,7 +84,7 @@ pub fn (mut p Parser) block_stmt(config BlockStmtConfig) ast.Stmt {
 		defer(fn) { p.trace('<', @FN) }
 	}
 	if p.skip() {
-		return ast.no_stmt('(${@FILE_LINE}) skip ${@FN}')
+		return ast.error_stmt('(${@FILE_LINE}) skip ${@FN}')
 	}
 
 	start_pos := p.cur().pos()
@@ -804,9 +804,9 @@ pub fn (mut p Parser) comp_time_stmt() ast.Stmt {
 	}
 	if p.mode == .normal {
 		match compile_time_ident {
-			.if { p.facts.stats.comptime_if_stmt++ }
-			.load { p.facts.stats.comptime_load_stmt++ }
-			.import { p.facts.stats.comptime_import_stmt++ }
+			.if { p.facts.stats.comptime.if_stmt++ }
+			.load { p.facts.stats.comptime.load_stmt++ }
+			.import { p.facts.stats.comptime.import_stmt++ }
 			else {}
 		}
 		if p.state.depth > 0 {

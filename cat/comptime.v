@@ -6,7 +6,7 @@ import w.vm
 import w.ast
 import w.lexer
 import w.parser
-import w.facts as _ { Facts, ScopeKey }
+import w.facts as _ { Facts, ScopeKey, StatsComptime }
 import w.types
 import w.bytecode as bc
 import w.errors
@@ -17,25 +17,137 @@ $if time_cat ? || time_all ? {
 
 // comptime resolves all compile-time constructs in the AST.
 pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
+	c.comptime_calls++
+	$if trace_comptime ? {
+		c.trace('>', @FN)
+		defer(fn) { c.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
+	}
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
-	// Resolve $load (top-level only)
+	if c.facts.stats.comptime.total() == 0 {
+		c.sort_top_level_orders(mut code_ast)!
+		return
+	}
+
+	if c.comptime_calls > 50 {
+		return error('(${@FILE_LINE}) too much recursion (> 50 calls), that usually means some compile time logic does not resolve as it should. Here is the stats:\n${c.facts.stats.comptime}')
+	}
+
+	// Compile AST as-is in this state
+	mut nc := vm.make_compiler(vm.CompilerConfig{ facts: c.facts })
+	nc.init(.script)
+	c.comptime_compiler = nc
+
+	mut nc_2 := vm.make_compiler(vm.CompilerConfig{ facts: c.facts })
+	nc_2.init(.script)
+	c.comptime_if_compiler = nc_2
+
+	// resolve top-level
 	mut new_body := []ast.Stmt{}
 	for stmt in code_ast.body {
-		if stmt is ast.CompTimeStmt && stmt.ident == .load {
-			c.facts.stats.comptime_load_stmt--
-			loaded_body := c.comptime_load(stmt) or {
-				code_ast.error('(${@FILE_LINE}) ${err.msg()}',
-					pos: stmt.pos
-				)
-				return
+		match stmt {
+			ast.CompTimeStmt {
+				match stmt.ident {
+					.load {
+						// .load results in new AST nodes
+						c.facts.stats.comptime.load_stmt--
+						loaded_ast := c.comptime_load(stmt) or {
+							code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+								pos: stmt.pos
+							)
+							return
+						}
+						new_body << loaded_ast
+					}
+					.import {
+						// .import results in a module AST added to internal `facts.modules`
+						c.facts.stats.comptime.import_stmt--
+						c.comptime_import(stmt) or {
+							code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+								pos: stmt.pos
+							)
+							return
+						}
+					}
+					.if {
+						// .if results in new AST nodes (the body of the evaluation)
+						c.facts.stats.comptime.if_stmt--
+						body_ast := c.comptime_if(stmt) or {
+							code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+								pos: stmt.pos
+							)
+							return
+						}
+						new_body << body_ast
+					}
+					// CompTimeExpr can not be top-level, but it can be part of a CompTimeStmt
+					else {
+						new_body << stmt
+					}
+				}
 			}
-			new_body << loaded_body
-		} else {
-			new_body << stmt
+			ast.DeclStmt {
+				mut is_main := false
+				if stmt.value is ast.FnExpr {
+					fn_expr := stmt.value
+					if fn_expr.ident == w.c_main_fn_ident {
+						is_main = true
+					}
+				}
+				if !is_main {
+					c.comptime_if_compiler.stmt(stmt)
+				}
+
+				value := stmt.value
+				// TODO: Resolve module.member references
+				// if value is ast.MemberExpr {
+				// 	if value.left is ast.IdentExpr {
+				// 		module_ident := value.left.value
+				// 		if mod := c.facts.modules[module_ident] {
+				// 			for mod_stmt in mod.body {
+				// 				if mod_stmt is ast.DeclStmt {
+				// 					if mod_stmt.ident == value.ident {
+				// 						if mod_stmt.value.is_literal() {
+				// 							value = mod_stmt.value
+				// 							break
+				// 						}
+				// 					}
+				// 				}
+				// 			}
+				// 		}
+				// 	}
+				// }
+
+				mut val := stmt.value
+				if value is ast.CompTimeExpr {
+					match value.ident {
+						.run {
+							c.facts.stats.comptime.run_expr--
+							val = c.comptime_run_expr(mut code_ast, value) or {
+								code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+									pos: stmt.pos
+								)
+								return
+							}
+						}
+						else {
+							return error('(${@FILE_LINE}) unexpected or unimplemented CompTimeExpr "${value.ident}"')
+						}
+					}
+				}
+
+				new_body << ast.Stmt(ast.DeclStmt{
+					...stmt
+					value: val
+				})
+			}
+			else {
+				new_body << stmt
+			}
 		}
 	}
 	code_ast.body.clear()
@@ -43,105 +155,32 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 
 	c.sort_top_level_orders(mut code_ast)!
 
-	if c.facts.stats.comptime_stmt() > 0 {
-		// Loop passes until comptime_stmt stabilizes
-		for {
-			prev := c.facts.stats.comptime_stmt()
+	// Compile AST as-is in this state
+	// mut nc := vm.make_compiler(vm.CompilerConfig{ facts: c.facts })
+	// nc.init(.script)
+	// c.comptime_compiler = nc
 
-			mut nc := vm.make_compiler(vm.CompilerConfig{ facts: c.facts })
-			nc.init(.script)
+	// Walk non-top-level AST nodes
+	c.comptime_walk(mut code_ast)!
 
-			c.facts.reset_key(counts: true)
-			mut i := 0
-			for i < code_ast.body.len {
-				stmt := code_ast.body[i]
-				match stmt {
-					ast.CompTimeStmt {
-						match stmt.ident {
-							.import {
-								c.process_import(mut code_ast, stmt, i)!
-								// element deleted at i, don't increment
-								continue
-							}
-							.if {
-								if c.process_comptime_if(mut code_ast, nc, i)! {
-									// body inserted at i, don't increment to process new stmts
-									continue
-								}
-							}
-							else {}
-						}
-					}
-					ast.DeclStmt {
-						if stmt.hints.has(.compile_time_const) {
-							if stmt.value is ast.FnExpr {
-								if stmt.value.scope_id() == w.c_main_fn_scope_id {
-									i++
-									continue
-								}
-							}
-							nc.compile(ast.Stmt(stmt))!
-						}
-					}
-					ast.StructDeclStmt {
-						if stmt.hints.has(.compile_time_const) {
-							nc.compile(ast.Stmt(stmt))!
-						}
-					}
-					else {}
-				}
-				i++
-			}
-
-			c.tl_vm_compiler = nc
-
-			if c.facts.stats.comptime_stmt() == prev {
-				break
-			}
-		}
-
-		// Walk into function bodies to resolve nested $if, $load, and module member references
-		c.facts.reset_key(counts: true)
-		for mut stmt in code_ast.body {
-			c.resolve_nested_comptime(mut stmt)!
-		}
-	}
-
-	// Resolve `$run` expressions
-	if c.facts.stats.comptime_expr() > 0 {
-		mut nc := vm.make_compiler(vm.CompilerConfig{ facts: c.facts })
-		nc.init(.script)
-		nc.compile(code_ast)!
-		num_locals := nc.get_peak_symbol_definitions()
-		chunk := nc.chunk()
-		name := match code_ast.type {
-			.program { w.c_program_fn_ident }
-			.module { w.c_module_fn_ident }
-		}
-		nc.shutdown()
-		fun := bc.Fn{
-			arity:      0
-			chunk:      chunk
-			name:       name
-			num_locals: num_locals
-		}
-
-		c.facts.fn_cache[code_ast.scope_id] = fun
-
-		c.facts.reset_key(counts: true)
-		for mut stmt in code_ast.body {
-			c.resolve_run_in_stmt(mut stmt)!
-		}
+	if c.facts.stats.comptime.stmts() > 0 || c.facts.stats.comptime.exprs() > 0 {
+		// if there is still unresolved comptime AST nodes, call recursively
+		c.comptime(mut code_ast)!
 	}
 }
 
-// process_import handles a single `$import` statement: loads and finalizes the module,
-// then deletes the import statement from code_ast.body at index `i`.
-fn (mut c Cat) process_import(mut code_ast ast.AST, stmt ast.CompTimeStmt, i int) ! {
+// comptime_import handles a single `$import` statement: loads and finalizes the module,
+// an `$import` only mutate internal data structures so does not return any "new" AST nodes.
+fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
+	$if trace_comptime ? {
+		c.trace('>', @FN)
+		defer(fn) { c.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
+	}
+	assert stmt.ident == .import
 	module_ident := ((stmt.stmt as ast.ExprStmt).expr as ast.IdentExpr).value
-	c.facts.stats.comptime_import_stmt--
-	code_ast.body.delete(i)
 
+	// already handled
 	if _ := c.facts.modules[module_ident] {
 		return
 	}
@@ -164,7 +203,7 @@ fn (mut c Cat) process_import(mut code_ast ast.AST, stmt ast.CompTimeStmt, i int
 	input_u8 := input.to(.buffer_u8)!
 
 	$if dump_source ? {
-		eprintln('> cat import compile module "${module_ident}" source code:')
+		eprintln('> cat ${@FN} compile module "${module_ident}" source code:')
 		input.dump()
 	}
 
@@ -181,18 +220,21 @@ fn (mut c Cat) process_import(mut code_ast ast.AST, stmt ast.CompTimeStmt, i int
 		return error(w_errors.trim('\n'))
 	}
 
-	c.facts.module_key(module_ident)
+	mut facts := Facts.new()
+	defer { unsafe { free(facts) } }
+
+	facts.module_key(module_ident)
 
 	mut p := parser.make(
 		tokens: tokens
 		buffer: l.buffer
-		facts:  c.facts
+		facts:  facts
 	)
 
 	mut module_ast := p.parse()!
 	module_ast.type = .module
 	$if dump_ast ? {
-		eprintln('> cat import parsed module "${module_ident}" AST:')
+		eprintln('> cat ${@FN} parsed module "${module_ident}" AST:')
 		module_ast.dump()
 	}
 	if p.errors.len > 0 {
@@ -202,6 +244,8 @@ fn (mut c Cat) process_import(mut code_ast ast.AST, stmt ast.CompTimeStmt, i int
 		}
 		return error(w_errors.trim('\n'))
 	}
+	prev_facts := c.facts
+	c.facts = facts
 	c.finalize(mut module_ast)
 	if module_ast.errors.len > 0 {
 		mut w_errors := ''
@@ -210,9 +254,14 @@ fn (mut c Cat) process_import(mut code_ast ast.AST, stmt ast.CompTimeStmt, i int
 		}
 		return error(w_errors.trim('\n'))
 	}
+	c.facts = prev_facts
+
+	c.facts.merge(facts) or {
+		return error('(${@FILE_LINE}) error in \$import "${module_file}" while merging facts: ${err.msg()}')
+	}
 
 	$if dump_module ? {
-		eprintln('> cat import final module "${module_ident}" AST:')
+		eprintln('> cat ${@FN} final module "${module_ident}" AST:')
 		module_ast.dump()
 	}
 
@@ -221,14 +270,18 @@ fn (mut c Cat) process_import(mut code_ast ast.AST, stmt ast.CompTimeStmt, i int
 	c.facts.modules[module_ident] = module_ast
 }
 
-// process_comptime_if evaluates a top-level `$if` condition and, if true, splices the body
-// into code_ast.body at index `i` (replacing the `$if`). Returns true if the condition was true.
-fn (mut c Cat) process_comptime_if(mut code_ast ast.AST, nc vm.Compiler, i int) !bool {
-	ct_stmt := code_ast.body[i] as ast.CompTimeStmt
-	if_stmt := (ct_stmt.stmt as ast.IfStmt)
+// comptime_if evaluates a compile time `$if` condition and returns the AST element from the body of the evaluation.
+fn (mut c Cat) comptime_if(stmt ast.CompTimeStmt) ![]ast.Stmt {
+	$if trace_comptime ? {
+		c.trace('>', @FN)
+		defer(fn) { c.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
+	}
+	assert stmt.ident == .if
+	if_stmt := (stmt.stmt as ast.IfStmt)
 
 	mut c_nc := vm.Compiler{
-		...nc
+		...c.comptime_if_compiler
 	}
 	c_nc.stmt(ast.Stmt(ast.ExprStmt{
 		expr: if_stmt.cond
@@ -246,325 +299,31 @@ fn (mut c Cat) process_comptime_if(mut code_ast ast.AST, nc vm.Compiler, i int) 
 	v.call(closure, closure.fun.arity) or {}
 	v.run(closure)
 	value := v.stack_last_popped()
+	if value !is bool {
+		return error('(${@FILE_LINE}) resulting value of comptime \$if is not a bool, this was not suppossed to happen')
+	}
+	mut stmts := []ast.Stmt{}
 	bc_value := value as bool
 	if bc_value {
-		code_ast.body.delete(i)
-		c.facts.stats.comptime_if_stmt--
 		for if_body_stmt in (if_stmt.body as ast.BlockStmt).body {
-			code_ast.body.insert(i, if_body_stmt)
+			stmts << if_body_stmt
 		}
-		return true
+	} else {
+		cs := comptime_stats(if_stmt.body)
+		c.facts.stats.comptime.minus(cs)
+		// dump(if_stmt.body)
+		// c.facts.stats.comptime.load_stmt--
 	}
-	return false
-}
-
-// resolve_nested_comptime recursively walks statements to resolve nested `$if`, `$load`,
-// and module member references inside function bodies.
-fn (mut c Cat) resolve_nested_comptime(mut stmt ast.Stmt) ! {
-	c.facts.scope_enter(stmt)
-	defer { c.facts.scope_leave(stmt) }
-	mut o_stmt := stmt
-	match mut stmt {
-		ast.BreakStmt, ast.ContinueStmt, ast.SemicolonStmt {}
-		ast.BlockStmt {
-			for mut stm in stmt.body {
-				c.resolve_nested_comptime(mut stm)!
-			}
-		}
-		ast.ExprStmt {
-			c.resolve_nested_expr(mut stmt.expr)!
-		}
-		ast.IfStmt {
-			c.resolve_nested_expr(mut stmt.cond)!
-			c.resolve_nested_comptime(mut stmt.body)!
-			for mut elif in stmt.elseif {
-				c.resolve_nested_expr(mut elif.cond)!
-				c.resolve_nested_comptime(mut elif.body)!
-			}
-			if mut el := stmt.else {
-				c.resolve_nested_comptime(mut el)!
-			}
-		}
-		ast.ForStmt {
-			if mut init := stmt.init {
-				c.resolve_nested_comptime(mut init)!
-			}
-			if mut cond := stmt.cond {
-				c.resolve_nested_expr(mut cond)!
-			}
-			if mut incr := stmt.incr {
-				c.resolve_nested_expr(mut incr)!
-			}
-			c.resolve_nested_comptime(mut stmt.body)!
-		}
-		ast.DeclStmt {
-			// Resolve module.member references
-			value := stmt.value
-			if value is ast.MemberExpr {
-				if value.left is ast.IdentExpr {
-					module_ident := value.left.value
-					if mod := c.facts.modules[module_ident] {
-						for mod_stmt in mod.body {
-							if mod_stmt is ast.DeclStmt {
-								if mod_stmt.ident == value.ident {
-									if mod_stmt.value.is_literal() {
-										stmt.value = mod_stmt.value
-										break
-									}
-								}
-							}
-						}
-					}
-				}
-			}
-			c.resolve_nested_expr(mut stmt.value)!
-		}
-		ast.StructDeclStmt {
-			for mut field in stmt.fields {
-				if mut def := field.default {
-					c.resolve_nested_expr(mut def)!
-				}
-			}
-		}
-		ast.AssertStmt {
-			c.resolve_nested_expr(mut stmt.expr)!
-		}
-		ast.PrintStmt {
-			c.resolve_nested_expr(mut stmt.expr)!
-		}
-		ast.ReturnStmt {
-			if mut rv := stmt.expr {
-				c.resolve_nested_expr(mut rv)!
-			}
-		}
-		ast.CompTimeStmt {
-			match stmt.ident {
-				.import {
-					return error('Unexpected "\$import" TODO TODO :(')
-				}
-				.if {
-					if_stmt := (stmt.stmt as ast.IfStmt)
-
-					mut c_nc := vm.Compiler{
-						...c.tl_vm_compiler
-					}
-					c_nc.stmt(ast.Stmt(ast.ExprStmt{
-						expr: if_stmt.cond
-					}))
-					closure := bc.Closure{
-						fun: bc.Fn{
-							arity:      0
-							chunk:      c_nc.chunk()
-							name:       '<temporary \$if>'
-							num_locals: c_nc.get_peak_symbol_definitions()
-						}
-					}
-					mut v := vm.make()
-					v.stack_push(closure)
-					v.call(closure, closure.fun.arity) or {}
-					v.run(closure)
-					value := v.stack_last_popped()
-					bc_value := value as bool
-					if bc_value {
-						o_stmt = if_stmt.body
-						c.facts.stats.comptime_if_stmt--
-						c.resolve_nested_comptime(mut o_stmt)!
-					}
-				}
-				.load {
-					defer {
-						c.facts.stats.comptime_load_stmt--
-					}
-					loaded_body := c.comptime_load(stmt)!
-					o_stmt = ast.BlockStmt{
-						pos:       stmt.pos
-						body:      loaded_body
-						is_scoped: false
-					}
-				}
-				else {}
-			}
-		}
-		else {
-			panic('(${@FILE_LINE}) unimplemented stmt: ${stmt}')
-		}
-	}
-	stmt = o_stmt
-}
-
-// resolve_nested_expr recursively walks expressions to resolve nested compile-time constructs.
-fn (mut c Cat) resolve_nested_expr(mut expr ast.Expr) ! {
-	c.facts.scope_enter(expr)
-	defer { c.facts.scope_leave(expr) }
-	match mut expr {
-		ast.FnExpr {
-			mut block := expr.body as ast.BlockStmt
-			for mut stmt in block.body {
-				c.resolve_nested_comptime(mut stmt)!
-			}
-		}
-		ast.InfixExpr {
-			c.resolve_nested_expr(mut expr.left)!
-			c.resolve_nested_expr(mut expr.right)!
-		}
-		ast.MemberExpr {
-			c.resolve_nested_expr(mut expr.left)!
-		}
-		else {}
-	}
-}
-
-// resolve_run_in_stmt recursively walks statements to resolve `$run` expressions.
-fn (mut c Cat) resolve_run_in_stmt(mut stmt ast.Stmt) ! {
-	c.facts.scope_enter(stmt)
-	defer { c.facts.scope_leave(stmt) }
-	match mut stmt {
-		ast.BreakStmt, ast.ContinueStmt, ast.SemicolonStmt {}
-		ast.BlockStmt {
-			for mut stm in stmt.body {
-				c.resolve_run_in_stmt(mut stm)!
-			}
-		}
-		ast.ExprStmt {
-			c.resolve_run_in_expr(mut stmt.expr)!
-		}
-		ast.IfStmt {
-			c.resolve_run_in_expr(mut stmt.cond)!
-			c.resolve_run_in_stmt(mut stmt.body)!
-			for mut elif in stmt.elseif {
-				c.resolve_run_in_expr(mut elif.cond)!
-				c.resolve_run_in_stmt(mut elif.body)!
-			}
-			if mut el := stmt.else {
-				c.resolve_run_in_stmt(mut el)!
-			}
-		}
-		ast.ForStmt {
-			if mut init := stmt.init {
-				c.resolve_run_in_stmt(mut init)!
-			}
-			if mut cond := stmt.cond {
-				c.resolve_run_in_expr(mut cond)!
-			}
-			if mut incr := stmt.incr {
-				c.resolve_run_in_expr(mut incr)!
-			}
-			c.resolve_run_in_stmt(mut stmt.body)!
-		}
-		ast.DeclStmt {
-			c.resolve_run_in_decl(mut stmt)!
-		}
-		ast.StructDeclStmt {
-			for mut field in stmt.fields {
-				if mut def := field.default {
-					c.resolve_run_in_expr(mut def)!
-				}
-			}
-		}
-		ast.AssertStmt {
-			c.resolve_run_in_expr(mut stmt.expr)!
-		}
-		ast.PrintStmt {
-			c.resolve_run_in_expr(mut stmt.expr)!
-		}
-		ast.ReturnStmt {
-			if mut rv := stmt.expr {
-				c.resolve_run_in_expr(mut rv)!
-			}
-		}
-		ast.CompTimeStmt {}
-		else {
-			panic('(${@FILE_LINE}) unimplemented stmt: ${stmt}')
-		}
-	}
-}
-
-// resolve_run_in_expr recursively walks expressions for `$run` resolution.
-fn (mut c Cat) resolve_run_in_expr(mut expr ast.Expr) ! {
-	c.facts.scope_enter(expr)
-	defer { c.facts.scope_leave(expr) }
-	match mut expr {
-		ast.FnExpr {
-			mut block := expr.body as ast.BlockStmt
-			for mut stmt in block.body {
-				c.resolve_run_in_stmt(mut stmt)!
-			}
-		}
-		ast.InfixExpr {
-			c.resolve_run_in_expr(mut expr.left)!
-			c.resolve_run_in_expr(mut expr.right)!
-		}
-		ast.MemberExpr {
-			c.resolve_run_in_expr(mut expr.left)!
-		}
-		else {}
-	}
-}
-
-// resolve_run_in_decl resolves `$run` expressions in declaration statement values.
-fn (mut c Cat) resolve_run_in_decl(mut decl_stmt ast.DeclStmt) ! {
-	var_value := decl_stmt.value
-
-	if var_value is ast.CompTimeExpr {
-		expr := var_value
-		match expr.ident {
-			.run {
-				call_expr := expr.expr as ast.CallExpr
-				callee := call_expr.callee as ast.IdentExpr
-				fn_ident := callee.value
-				parent_scope_id := call_expr.scope_id
-
-				mut mod_name := parent_scope_id
-				mut fqid := '${mod_name}.${fn_ident}'
-				type_opt, scope := c.facts.find_type(fn_ident, ScopeKey.from_id(parent_scope_id))
-				if type_opt != none {
-					assert type_opt is types.FnType
-					mod_name = scope.name
-					fqid = '${scope.name}.${fn_ident}'
-				}
-				if fun := locate_fn_bytecode(c.facts, mod_name, fn_ident) {
-					defer {
-						c.facts.stats.comptime_run_expr--
-						c.facts.update_usage(parent_scope_id, fqid,
-							ct_calls: -1
-						)
-					}
-					closure := bc.Closure{
-						fun: fun
-					}
-					mut v := vm.make()
-					v.stack_push(closure)
-					// TODO: this might have to be in reverse order, untested
-					for arg_expr in call_expr.args {
-						match arg_expr {
-							ast.IntegerLitExpr {
-								v.stack_push(arg_expr.value.int())
-							}
-							else {}
-						}
-					}
-					v.call(closure, closure.fun.arity) or {}
-					v.run(closure)
-					value := v.stack_last_popped()
-					decl_stmt.value = ast.Expr(ast.IntegerLitExpr{
-						pos:   var_value.pos
-						value: value.literal()
-					})
-				} else {
-					return error('(${@FILE_LINE}) could not locate ${fqid} in program')
-				}
-			}
-			else {
-				return error('(${@FILE_LINE}) invalid compile time ident ${expr.ident}')
-			}
-		}
-	}
-
-	c.resolve_run_in_expr(mut decl_stmt.value)!
+	return stmts
 }
 
 // comptime_load returns an array of `ast.AST` `ast.Stmt` nodes loaded from the file (`string`) argument of `$load`.
 fn (mut c Cat) comptime_load(stmt ast.CompTimeStmt) ![]ast.Stmt {
+	$if trace_comptime ? {
+		c.trace('>', @FN)
+		defer(fn) { c.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
+	}
 	assert stmt.ident == .load
 	str_expr := ((stmt.stmt as ast.ExprStmt).expr as ast.StringExpr)
 	mut code_file_path := str_expr.value
@@ -615,7 +374,7 @@ fn (mut c Cat) comptime_load(stmt ast.CompTimeStmt) ![]ast.Stmt {
 	if l.errors.len > 0 {
 		mut w_errors := ''
 		for err_item in l.errors {
-			w_errors += errors.pretty(facts, err_item) + '\n'
+			w_errors += errors.pretty(c.facts, err_item) + '\n'
 		}
 		return error(w_errors.trim('\n'))
 	}
@@ -635,7 +394,7 @@ fn (mut c Cat) comptime_load(stmt ast.CompTimeStmt) ![]ast.Stmt {
 	if p.errors.len > 0 {
 		mut w_errors := ''
 		for err_item in p.errors {
-			w_errors += errors.pretty(facts, err_item) + '\n'
+			w_errors += errors.pretty(c.facts, err_item) + '\n'
 		}
 		return error(w_errors.trim('\n'))
 	}
@@ -650,6 +409,293 @@ fn (mut c Cat) comptime_load(stmt ast.CompTimeStmt) ![]ast.Stmt {
 	}
 
 	return file_code_ast.body
+}
+
+// comptime_run_expr runs the funtion in the `$run` expression and returns it's value.
+fn (mut c Cat) comptime_run_expr(mut code_ast ast.AST, expr ast.CompTimeExpr) !ast.Expr {
+	$if trace_comptime ? {
+		c.trace('>', @FN)
+		defer(fn) { c.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
+	}
+	assert expr.ident == .run
+	match expr.ident {
+		.run {
+			call_expr := expr.expr as ast.CallExpr
+			callee := call_expr.callee as ast.IdentExpr
+			fn_ident := callee.value
+			parent_scope_id := call_expr.scope_id
+
+			mut mod_name := parent_scope_id
+			mut fqid := '${mod_name}.${fn_ident}'
+			type_opt, scope := c.facts.find_type(fn_ident, ScopeKey.from_id(parent_scope_id))
+			if type_opt != none {
+				assert type_opt is types.FnType
+				mod_name = scope.name
+				fqid = '${scope.name}.${fn_ident}'
+			}
+
+			mut fun := locate_fn_bytecode(c.facts, mod_name, fn_ident)
+			if fun == none {
+				mut nc := vm.Compiler{
+					...c.comptime_compiler
+				}
+
+				nc.init(.script)
+				nc.compile(code_ast)!
+				num_locals := nc.get_peak_symbol_definitions()
+				chunk := nc.chunk()
+				name := match code_ast.type {
+					.program { w.c_program_fn_ident }
+					.module { w.c_module_fn_ident }
+				}
+				nc.shutdown()
+				func := bc.Fn{
+					arity:      0
+					chunk:      chunk
+					name:       name
+					num_locals: num_locals
+				}
+
+				$if trace_comptime ? {
+					eprintln('> ${@FN} cache "${fqid}" in "${code_ast.scope_id}"')
+				}
+				c.facts.fn_cache[code_ast.scope_id] = func
+			}
+
+			fun = locate_fn_bytecode(c.facts, mod_name, fn_ident)
+			if fun != none {
+				defer {
+					c.facts.update_usage(parent_scope_id, fqid,
+						ct_calls: -1
+					)
+				}
+				closure := bc.Closure{
+					fun: fun
+				}
+				mut v := vm.make()
+				v.stack_push(closure)
+				// TODO: this might have to be in reverse order, untested
+				for arg_expr in call_expr.args {
+					match arg_expr {
+						ast.IntegerLitExpr {
+							v.stack_push(arg_expr.value.int())
+						}
+						else {}
+					}
+				}
+				v.call(closure, closure.fun.arity) or {}
+				v.run(closure)
+				value := v.stack_last_popped()
+				return ast.Expr(ast.IntegerLitExpr{
+					pos:   expr.pos
+					value: value.literal()
+				})
+			} else {
+				return error('(${@FILE_LINE}) could not locate ${fqid} in program')
+			}
+		}
+		else {
+			return error('(${@FILE_LINE}) invalid compile time ident ${expr.ident}')
+		}
+	}
+	return error('(${@FILE_LINE}) this should not happen for a CompTimeExpr')
+}
+
+fn (mut c Cat) comptime_walk(mut code_ast ast.AST) ! {
+	$if trace_comptime ? {
+		c.trace('>', @FN)
+		defer(fn) { c.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
+	}
+	c.facts.reset_key(counts: true)
+	for mut stmt in code_ast.body {
+		c.comptime_walk_stmt(mut code_ast, mut stmt) or {
+			code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+				pos: stmt.pos
+			)
+			return
+		}
+	}
+}
+
+// comptime_walk_stmt recursively walks statements to resolve remaining comptime AST nodes.
+fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, mut stmt ast.Stmt) ! {
+	c.facts.scope_enter(stmt)
+	defer { c.facts.scope_leave(stmt) }
+	mut o_stmt := stmt
+	match mut stmt {
+		ast.BreakStmt, ast.ContinueStmt, ast.SemicolonStmt {}
+		ast.BlockStmt {
+			for mut stm in stmt.body {
+				c.comptime_walk_stmt(mut code_ast, mut stm)!
+			}
+		}
+		ast.ExprStmt {
+			c.comptime_walk_expr(mut code_ast, mut stmt.expr)!
+		}
+		ast.IfStmt {
+			c.comptime_walk_expr(mut code_ast, mut stmt.cond)!
+			c.comptime_walk_stmt(mut code_ast, mut stmt.body)!
+			for mut elif in stmt.elseif {
+				c.comptime_walk_expr(mut code_ast, mut elif.cond)!
+				c.comptime_walk_stmt(mut code_ast, mut elif.body)!
+			}
+			if mut el := stmt.else {
+				c.comptime_walk_stmt(mut code_ast, mut el)!
+			}
+		}
+		ast.ForStmt {
+			if mut init := stmt.init {
+				c.comptime_walk_stmt(mut code_ast, mut init)!
+			}
+			if mut cond := stmt.cond {
+				c.comptime_walk_expr(mut code_ast, mut cond)!
+			}
+			if mut incr := stmt.incr {
+				c.comptime_walk_expr(mut code_ast, mut incr)!
+			}
+			c.comptime_walk_stmt(mut code_ast, mut stmt.body)!
+		}
+		ast.DeclStmt {
+			// Resolve module.member references
+			value := stmt.value
+			if value is ast.MemberExpr {
+				if value.left is ast.IdentExpr {
+					module_ident := value.left.value
+					if mod := c.facts.modules[module_ident] {
+						for mod_stmt in mod.body {
+							if mod_stmt is ast.DeclStmt {
+								if mod_stmt.ident == value.ident {
+									if mod_stmt.value.is_literal() {
+										stmt.value = mod_stmt.value
+										break
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+
+			if value is ast.CompTimeExpr {
+				match value.ident {
+					.run {
+						c.facts.stats.comptime.run_expr--
+						stmt.value = c.comptime_run_expr(mut code_ast, value) or {
+							code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+								pos: stmt.pos
+							)
+							return
+						}
+						// dump(stmt.value)
+					}
+					else {
+						return error('(${@FILE_LINE}) unexpected or unimplemented CompTimeExpr "${value.ident}"')
+					}
+				}
+			}
+
+			// NOTE: not needed?
+			c.comptime_walk_expr(mut code_ast, mut stmt.value)!
+		}
+		ast.StructDeclStmt {
+			for mut field in stmt.fields {
+				if mut def := field.default {
+					c.comptime_walk_expr(mut code_ast, mut def)!
+				}
+			}
+		}
+		ast.AssertStmt {
+			c.comptime_walk_expr(mut code_ast, mut stmt.expr)!
+		}
+		ast.PrintStmt {
+			c.comptime_walk_expr(mut code_ast, mut stmt.expr)!
+		}
+		ast.ReturnStmt {
+			if mut rv := stmt.expr {
+				c.comptime_walk_expr(mut code_ast, mut rv)!
+			}
+		}
+		ast.CompTimeStmt {
+			match stmt.ident {
+				.load {
+					// .load results in new AST nodes
+					c.facts.stats.comptime.load_stmt--
+					loaded_ast := c.comptime_load(stmt) or {
+						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+							pos: stmt.pos
+						)
+						return
+					}
+					o_stmt = ast.BlockStmt{
+						pos:       stmt.pos
+						body:      loaded_ast
+						is_scoped: false
+					}
+				}
+				.import {
+					// .import results in a module AST added to internal `facts.modules`
+					c.facts.stats.comptime.import_stmt--
+					c.comptime_import(stmt) or {
+						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+							pos: stmt.pos
+						)
+						return
+					}
+					o_stmt = ast.BlockStmt{
+						pos:       stmt.pos
+						body:      []
+						is_scoped: false
+					}
+				}
+				.if {
+					// .if results in new AST nodes (the body of the evaluation)
+					c.facts.stats.comptime.if_stmt--
+					body_ast := c.comptime_if(stmt) or {
+						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+							pos: stmt.pos
+						)
+						return
+					}
+					o_stmt = ast.BlockStmt{
+						pos:       stmt.pos
+						body:      body_ast
+						is_scoped: false
+					}
+				}
+				else {}
+			}
+		}
+		else {
+			panic('(${@FILE_LINE}) unimplemented stmt: ${stmt}')
+		}
+	}
+	stmt = o_stmt
+}
+
+// comptime_walk_expr recursively walks expressions to resolve nested compile-time constructs.
+fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, mut expr ast.Expr) ! {
+	c.facts.scope_enter(expr)
+	defer { c.facts.scope_leave(expr) }
+	match mut expr {
+		ast.FnExpr {
+			mut block := expr.body as ast.BlockStmt
+			for mut stmt in block.body {
+				c.comptime_walk_stmt(mut code_ast, mut stmt)!
+			}
+		}
+		ast.InfixExpr {
+			c.comptime_walk_expr(mut code_ast, mut expr.left)!
+			c.comptime_walk_expr(mut code_ast, mut expr.right)!
+		}
+		ast.MemberExpr {
+			c.comptime_walk_expr(mut code_ast, mut expr.left)!
+		}
+		else {
+			// TODO: implement support for more expr types here
+		}
+	}
 }
 
 fn locate_fn_bytecode(f &Facts, mod_name string, fn_name string) ?bc.Fn {
@@ -669,4 +715,150 @@ fn locate_fn(f bc.Fn, fn_name string) ?bc.Fn {
 		}
 	}
 	return none
+}
+
+pub fn comptime_stats(node ast.Node) StatsComptime {
+	mut sc := StatsComptime{}
+	match node {
+		ast.AST {
+			for stmt in node.body {
+				sc.add(comptime_stats(stmt))
+			}
+		}
+		ast.Stmt {
+			sc.add(comptime_stats_stmt(node))
+		}
+		ast.Expr {
+			sc.add(comptime_stats_expr(node))
+		}
+	}
+	return sc
+}
+
+pub fn comptime_stats_stmt(stmt ast.Stmt) StatsComptime {
+	mut sc := StatsComptime{}
+	match stmt {
+		ast.CompTimeStmt {
+			match stmt.ident {
+				.if {
+					sc.if_stmt++
+					sc.add(comptime_stats_stmt(stmt.stmt))
+				}
+				.load {
+					sc.load_stmt++
+					sc.add(comptime_stats(stmt.stmt))
+				}
+				.import {
+					sc.import_stmt++
+					sc.add(comptime_stats(stmt.stmt))
+				}
+				else {}
+			}
+		}
+		ast.BlockStmt {
+			for st in stmt.body {
+				sc.add(comptime_stats_stmt(st))
+			}
+		}
+		ast.DeclStmt {
+			sc.add(comptime_stats_expr(stmt.value))
+		}
+		ast.AssertStmt {
+			sc.add(comptime_stats_expr(stmt.expr))
+		}
+		ast.PrintStmt {
+			sc.add(comptime_stats_expr(stmt.expr))
+		}
+		ast.ForStmt {
+			if nit := stmt.init {
+				sc.add(comptime_stats_stmt(nit))
+			}
+			if cnd := stmt.cond {
+				sc.add(comptime_stats_expr(cnd))
+			}
+			if inc := stmt.incr {
+				sc.add(comptime_stats_expr(inc))
+			}
+			sc.add(comptime_stats_stmt(stmt.body))
+		}
+		ast.ExprStmt {
+			sc.add(comptime_stats_expr(stmt.expr))
+		}
+		ast.ReturnStmt {
+			if e := stmt.expr {
+				sc.add(comptime_stats_expr(e))
+			}
+		}
+		ast.IfStmt {
+			sc.add(comptime_stats_expr(stmt.cond))
+			sc.add(comptime_stats_stmt(stmt.body))
+			for el in stmt.elseif {
+				sc.add(comptime_stats_expr(el.cond))
+				sc.add(comptime_stats_stmt(el.body))
+			}
+			if els := stmt.else {
+				sc.add(comptime_stats_stmt(els))
+			}
+		}
+		ast.BreakStmt, ast.ContinueStmt, ast.ErrorStmt, ast.SemicolonStmt {}
+		ast.StructDeclStmt {
+			panic('missing implementation in comptime_stats_stmt')
+			// TODO: ??
+			// for field in stmt.fields {
+			// 	fields += '${indents}${field.ident} ${p.type(field.type)}\n'
+			// }
+		}
+	}
+	return sc
+}
+
+pub fn comptime_stats_expr(expr ast.Expr) StatsComptime {
+	mut sc := StatsComptime{}
+	match expr {
+		ast.CompTimeExpr {
+			match expr.ident {
+				.run {
+					sc.run_expr++
+				}
+				else {}
+			}
+		}
+		ast.BoolLitExpr {}
+		ast.IntegerLitExpr {}
+		ast.FloatLitExpr {}
+		ast.StringExpr {}
+		ast.IdentExpr {}
+		ast.StructInitExpr {
+			for kv_pairs in expr.fields {
+				comptime_stats_expr(kv_pairs.value)
+			}
+		}
+		ast.FnExpr {
+			comptime_stats_stmt(expr.body)
+		}
+		ast.InfixExpr {
+			comptime_stats_expr(expr.left)
+			comptime_stats_expr(expr.right)
+		}
+		ast.CallExpr {
+			comptime_stats_expr(expr.callee)
+			for arg in expr.args {
+				comptime_stats_expr(arg)
+			}
+		}
+		ast.MemberExpr {
+			comptime_stats_expr(expr.left)
+		}
+		ast.AssignExpr {
+			comptime_stats_expr(expr.left)
+			comptime_stats_expr(expr.right)
+		}
+		ast.PrefixExpr {
+			comptime_stats_expr(expr.right)
+		}
+		else {
+			panic('missing implementation in comptime_stats_expr')
+		}
+	}
+	return sc
 }
