@@ -12,7 +12,7 @@ fn (mut c Cat) sanity_checks(code_ast ast.AST) bool {
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
-	// At this point all comptime_stmt/comptime_expr should have been handled
+	// At this point all comptime_stmt/comptime_expr should have been resolved
 	if code_ast.type == .program {
 		assert c.facts.stats.comptime_expr() == 0
 		assert c.facts.stats.comptime_stmt() == 0
