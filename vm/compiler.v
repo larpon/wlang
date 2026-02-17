@@ -507,7 +507,7 @@ pub fn (mut c Compiler) shutdown() {
 // }
 pub fn (mut c Compiler) declare_help_details() w.Details {
 	mut details := w.Details{
-		text: 'Use `::` (const) or `:=` (mutable) to declare a variable.\nFor example `my_var := 5` or `my_const :: 5`\nUse `struct St {}` to declare a struct\nUse `fn f() {}` or `f :: fn() {}` to declare a function'
+		text: 'Use `::` (const) or `:=` (mutable) to declare a variable. For example `my_var := 5` or `my_const :: 5`\nUse `struct St {}` to declare a struct\nUse `fn f() {}` or `f :: fn() {}` to declare a function'
 	}
 	if !c.facts().has_main_fn {
 		details = w.Details{
