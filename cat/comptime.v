@@ -82,7 +82,9 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 							)
 							return
 						}
-						new_body << body_ast
+						if body_ast.len > 0 {
+							new_body << body_ast
+						}
 					}
 					// CompTimeExpr can not be top-level, but it can be part of a CompTimeStmt
 					else {
@@ -658,10 +660,16 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, mut stmt ast.Stmt) ! {
 						)
 						return
 					}
-					o_stmt = ast.BlockStmt{
-						pos:       stmt.pos
-						body:      body_ast
-						is_scoped: false
+					if body_ast.len > 0 {
+						o_stmt = ast.BlockStmt{
+							pos:       stmt.pos
+							body:      body_ast
+							is_scoped: false
+						}
+					} else {
+						o_stmt = ast.SemicolonStmt{
+							pos: stmt.pos
+						}
 					}
 				}
 				else {}
