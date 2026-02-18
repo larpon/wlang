@@ -47,7 +47,8 @@ pub fn (mut c Compiler) stmt(stmt ast.Stmt) {
 			eprintln('(${@FILE_LINE}) unexpected ErrorStmt encountered during bytecode compilation:\n${stmt}')
 		}
 		ast.CompTimeStmt {
-			eprintln('(${@FILE_LINE}) WARNING: the compile time statement "${stmt.ident}" should have been handled in the CAT. Maybe the CAT is calling this function, in which case it is maybe ok?')
+			// TODO: decide if we just ignore, add a -d xyz, or let the compiler know the CAT is doing comptime now
+			eprintln('(${@FILE_LINE}) TODO: the compile time statement "${stmt.ident}" should have been handled in the CAT. Maybe the CAT is calling this function, in which case it is maybe ok?')
 			// panic('(${@FILE_LINE}) the compile time statement "${stmt.ident}" should have been handled in the CAT:\n${stmt}')
 		}
 	}
