@@ -352,7 +352,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 				arg_count := frame.read_byte()
 				mut args := []bc.Value{cap: i32(arg_count)}
 				for _ in 0 .. arg_count {
-					args << v.stack_pop()
+					args.insert(0, v.stack_pop())
 				}
 
 				$if debug_execution ? {
@@ -365,7 +365,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 					return .runtime_error
 				}
 
-				ffi_value := v.ffi.call(ffi_fn, args.reverse()) or {
+				ffi_value := v.ffi.call(ffi_fn, args) or {
 					v.runtime_error('(${@FILE_LINE}) error calling FFI function "${ffi_fn.name}": ${err.msg()}')
 					return .runtime_error
 				}
