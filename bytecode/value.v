@@ -1,12 +1,13 @@
 module bytecode
 
 import w
+import w.types
 
 type Nil = u8
 
 pub const c_nil = Nil(`\0`)
 
-pub type Value = Nil | f64 | int | bool | string | Fn | Closure | Struct | []Value | Map
+pub type Value = Nil | f64 | int | bool | string | Fn | Closure | Struct | []Value | Map | FFIFn
 
 pub struct Fn {
 pub mut:
@@ -14,6 +15,12 @@ pub mut:
 	chunk      Chunk
 	name       string
 	num_locals int
+}
+
+pub struct FFIFn {
+pub mut:
+	name string
+	type types.FnType
 }
 
 pub struct Closure {
@@ -104,6 +111,7 @@ pub enum Kind as u8 {
 	bool
 	string
 	function
+	foreign_function
 	closure
 	struct
 	array
@@ -128,6 +136,14 @@ pub fn (v Value) literal() string {
 		}
 		Closure {
 			'<closure ${v.fun.name}[${v.free.len}]/${v.fun.arity}>'
+		}
+		FFIFn {
+			if foreign_type := v.type.foreign_type {
+				ffi_lib := foreign_type as types.FFILib
+				'<fn ${v.name}/${v.type.params.len} (${ffi_lib.type}:${ffi_lib.lib})>'
+			} else {
+				panic('Value <fn ${v.name}/${v.type.params.len}> should have had a foreign type but it does not')
+			}
 		}
 		Nil {
 			'<NIL>'
@@ -166,6 +182,9 @@ pub fn (v Value) kind() Kind {
 		}
 		Closure {
 			Kind.closure
+		}
+		FFIFn {
+			Kind.foreign_function
 		}
 		Struct {
 			Kind.struct
@@ -280,6 +299,9 @@ pub fn (v Value) eq(a Value) Value {
 		}
 		Closure {
 			panic('Closure == Closure not implemented')
+		}
+		FFIFn {
+			panic('FFIFn == FFIFn not implemented')
 		}
 		Nil {
 			if a is Nil {

@@ -136,6 +136,15 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 								return
 							}
 						}
+						.system_library {
+							c.facts.stats.comptime.system_library_expr--
+							// str_expr := (value.expr as ast.StringExpr)
+							_, _ := c.facts.find_var_or_error(stmt.ident, ScopeKey.from_id(stmt.scope_id)) or {
+								return error('(${@FILE_LINE}) CompTimeExpr "${value.ident}" should have a known var type at this point')
+							}
+							// it has a type as expected, move on
+							continue
+						}
 						else {
 							return error('(${@FILE_LINE}) unexpected or unimplemented CompTimeExpr "${value.ident}"')
 						}

@@ -204,7 +204,7 @@ pub fn (mut p Parser) ident_expr() ast.Expr {
 					_, type_scope := p.facts.find_type_or_error(var_type.ident(), p.facts.key) or {
 						eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${var_type.ident()}", that is a sign of incomplete type parsing: ${err.msg()}')
 						unsafe {
-							goto todo
+							goto todo_goto
 						}
 						// BUG:
 						return ast.error_expr('TODO: (${@FILE_LINE}) could not get type of ident "${var_type.ident()}", that is a sign of incomplete type parsing: ${err.msg()}')
@@ -224,7 +224,7 @@ pub fn (mut p Parser) ident_expr() ast.Expr {
 						eprintln('TODO: (${@FILE_LINE}) type of ident "${ident}", is a module')
 					}
 					unsafe {
-						goto todo
+						goto todo_goto
 					}
 					// BUG:
 					return ast.error_expr('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.
@@ -240,7 +240,7 @@ This is probably OK if it is something guarded by compile time logic like:
 					if fqi == depqi {
 						// recursive function
 						unsafe {
-							goto todo
+							goto todo_goto
 						}
 					}
 				}
@@ -249,7 +249,7 @@ This is probably OK if it is something guarded by compile time logic like:
 		}
 	}
 
-	todo:
+	todo_goto:
 	if ident.starts_with_capital() {
 		return p.struct_init_expr()
 	}
@@ -689,6 +689,11 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	mut scope_body := p.scope()
 	// scope_body_key := p.facts.cur_scope_id()
 
+	// Check for trailing `$foreign <ident>`.
+	peek_foreign := p.peek(1)
+	is_foreign := p.cur().kind == .dollar && peek_foreign.kind == .ident
+		&& peek_foreign.lexeme == '${w.CompileTimeIdent.foreign}'
+
 	if p.mode == .types && p.state.types_pass == 2 {
 		// TODO: incapsulate this in a "p.register_type" method or something??
 		fn_type := types.FnType{
@@ -759,6 +764,62 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 				fqi := '${scope_def.name}.${parameter.type.ident()}'
 				p.facts.solver.add_once('${fqi}.${ident}', [fqi])
 			}
+		}
+	}
+
+	// If `$foreign` no body `{ ... }` follows.
+	if is_foreign {
+		p.expect(.dollar) or {
+			return p.error_expr('(${@FILE_LINE}) error parsing \$foreign declaration: ${err.msg()}',
+				pos: p.cur().pos()
+			)
+		}
+		p.expect(.ident) or {
+			return p.error_expr('(${@FILE_LINE}) error parsing \$foreign declaration identifier: ${err.msg()}',
+				pos: p.cur().pos()
+			)
+		}
+		lib_tok := p.cur()
+		p.expect(.ident) or {
+			return p.error_expr('(${@FILE_LINE}) expected library identifier after \$foreign: ${err.msg()}',
+				pos: p.cur().pos()
+			)
+		}
+		foreign_lib := lib_tok.lexeme
+
+		// modifiy the type of the function
+		if p.mode == .types && p.state.types_pass == 2 {
+			_, mut fn_scope := p.facts.find_type_or_error(ident, p.facts.key) or {
+				return p.error_expr('(${@FILE_LINE}) expected previously defined function type for ${ident} (\$foreign ${foreign_lib}): ${err.msg()}',
+					pos: start_pos.extend(p.cur().pos())
+				)
+			}
+			foreign_type_var, _ := p.facts.find_var_or_error(foreign_lib, p.facts.key) or {
+				return p.error_expr('(${@FILE_LINE}) type of "${foreign_lib}" (should be \$foreign ${foreign_lib}) should have a known var type at this point: ${err.msg()}',
+					pos: start_pos.extend(p.cur().pos())
+				)
+			}
+			fn_type := types.FnType{
+				params:       parameters.type()
+				return_type:  return_type
+				foreign_type: foreign_type_var.type
+			}
+			fn_scope.update(ident, types.Type(fn_type)) or { panic(err) }
+		}
+
+		return ast.FnExpr{
+			pos:         start_pos
+			ident:       ident
+			scope_id:    scope_def_id
+			is_method:   is_method
+			captures:    captures
+			params:      parameters
+			body:        ast.BlockStmt{
+				pos:       p.cur().pos()
+				is_scoped: false
+			}
+			return_type: return_type
+			foreign_lib: lib_tok.lexeme
 		}
 	}
 
@@ -1240,7 +1301,16 @@ pub fn (mut p Parser) comp_time_expr() ast.Expr {
 	// }
 
 	if p.mode == .normal {
-		p.facts.stats.comptime.run_expr++
+		match compile_time_ident {
+			.run {
+				p.facts.stats.comptime.run_expr++
+			}
+			.system_library {
+				p.facts.stats.comptime.system_library_expr++
+			}
+			.foreign {}
+			.if, .load, .import {}
+		}
 		if p.state.depth > 0 {
 			mut decl_data := p.state.decl_stack.pop()
 			decl_data.hints.clear(.compile_time_const)

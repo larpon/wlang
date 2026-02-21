@@ -339,6 +339,24 @@ pub fn (mut c Compiler) emit_constant(value bc.Value) {
 	c.emit_op_byte(.constant, u8(index))
 }
 
+pub fn (mut c Compiler) emit_call_ffi(value bc.Value, arg_count int) {
+	fn_index := c.fun.chunk.add_constant(value)
+	if fn_index > max_u8 {
+		eprintln('NOTE: Using .constant_u32 ...')
+		panic('TODO: more testing of which values fits best instead of guessing...')
+		// u32b := util.u32_to_fixed(u32(index))
+		// c.write_op(.constant_u32, meta)
+		// for b in u32b {
+		// 	c.write(b, meta)
+		// }
+		// return index // c.constants.len - 1
+	}
+	assert fn_index >= 0 && fn_index <= max_u8
+	c.emit_op(.call_ffi)
+	c.emit_byte(u8(fn_index))
+	c.emit_byte(u8(arg_count))
+}
+
 pub fn (mut c Compiler) emit_closure(value bc.Value, amount_free_vars int) {
 	fn_index := c.fun.chunk.add_constant(value)
 	if fn_index > max_u8 {

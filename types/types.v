@@ -5,11 +5,11 @@ import w
 
 pub const c_type_void = Type(Void(0))
 
-pub type Type = Err | Void | Primitive | TRef | Array | FnType | Map | String | Struct
+pub type Type = Err | Void | Primitive | TRef | Array | FnType | Map | String | Struct | FFILib
 
 pub fn (t Type) ident() string {
 	match t {
-		Primitive, Void, Array, FnType, Map, String, Struct, Err, TRef {
+		Primitive, Void, Array, FnType, Map, String, Struct, Err, TRef, FFILib {
 			return t.ident()
 		}
 	}
@@ -17,7 +17,7 @@ pub fn (t Type) ident() string {
 
 pub fn (t Type) debug() string {
 	match t {
-		Primitive, Array, FnType, Map, String, Err {
+		Primitive, Array, FnType, Map, String, Err, FFILib {
 			return t.ident()
 		}
 		Void, Struct, TRef {
@@ -48,6 +48,9 @@ pub fn (t Type) w() w.Type {
 		}
 		Struct {
 			w.Type.struct
+		}
+		FFILib {
+			w.Type.ffi_lib // TODO: use w.Type.void ???
 		}
 		TRef {
 			panic('(${@FILE_LINE}) can not get W type of TRef (type reference): "${t.scope_id}.${t.ident}"')
@@ -115,7 +118,8 @@ pub struct FnType {
 pub:
 	params []Parameter
 	// captures    []string
-	return_type ?Type
+	return_type  ?Type
+	foreign_type ?Type
 }
 
 pub struct Map {
@@ -208,6 +212,18 @@ pub fn (s Struct) has_member(ident string, member_type w.MemberType) bool {
 		}
 	}
 	return false
+}
+
+// FFILib represents an external C library declared via `$system_library 'name'`.
+pub struct FFILib {
+pub:
+	lib  string // the system library name, e.g. 'libm'
+	type w.FFILibType
+}
+
+pub fn (f FFILib) ident() string {
+	// TODO: proper ident representation for FFI libraries
+	return 'ffi_lib(${f.lib})'
 }
 
 pub type String = u8

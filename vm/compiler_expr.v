@@ -292,6 +292,23 @@ pub fn (mut c Compiler) operator(tok Token) {
 }
 
 pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
+	if foreign_lib := expr.foreign_lib {
+		_, _ := c.facts().find_var_or_error(foreign_lib, ScopeKey.from_id(expr.scope_id)) or {
+			c.error('(${@FILE_LINE}) type of "${foreign_lib}" (should be \$foreign ${foreign_lib}) should have a known var type at this point: ${err.msg()}',
+				pos: expr.pos
+			)
+			return
+		}
+		_, _ := c.facts().find_type_or_error(expr.ident, ScopeKey.from_id(expr.scope_id)) or {
+			c.error('(${@FILE_LINE}) type of "${expr.ident}" (marked as \$foreign) should have a known type at this point: ${err.msg()}',
+				pos: expr.pos
+			)
+			return
+		}
+		// TODO: find out if some kind of pre-loading of the lib is worth it (vm -> .ffi_load { ffi.ensure_access(...) } ) ?
+		return
+	}
+
 	mut nc := make_compiler(c.config)
 	// mut nc := new_compiler(c.config)
 	nc.enclosing = unsafe { &c }
@@ -389,6 +406,39 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 		}
 	}
 
+	if mut callee is ast.IdentExpr {
+		ident := callee.value
+		ident_type, _ := c.facts().find_type_or_error(ident, ScopeKey.from_id(callee.scope_id)) or {
+			// TODO: figure out if this logic can stay or if types are too incomplete in some cases:
+			// c.error('(${@FILE_LINE}) could not find type for "${ident}" call: ${err.msg()}',
+			// 	pos: callee.pos
+			// )
+			unsafe {
+				goto todo_goto
+			}
+			return
+		}
+		if ident_type !is types.FnType {
+			c.error('(${@FILE_LINE}) expected "${ident}" to be of type "FnType", but got "${ident_type.type_name()}"',
+				pos: callee.pos
+			)
+			return
+		}
+		fn_type := ident_type as types.FnType
+		if _ := fn_type.foreign_type {
+			ffi_fn := bc.FFIFn{
+				name: ident
+				type: fn_type
+			}
+			for arg_expr in expr.args {
+				c.expr(arg_expr)
+			}
+			c.emit_call_ffi(ffi_fn, arg_count)
+			return
+		}
+	}
+
+	todo_goto:
 	c.expr(callee)
 	for arg_expr in expr.args {
 		c.expr(arg_expr)

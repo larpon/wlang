@@ -54,6 +54,7 @@ pub enum Type {
 	alias
 	enum
 	function
+	ffi_lib // external C library bound via `$system_library` or `$library`
 	// interface
 	// float_literal
 	// int_literal
@@ -133,10 +134,17 @@ pub const print_identifiers = [
 ]!
 
 pub enum CompileTimeIdent {
-	import
-	load
-	run
-	if
+	import         // $import <IdentExpr>
+	load           // $load '<StringExpr>'
+	run            // $run <CallExpr>()
+	if             // $if <expr> { ... } $else $if { ... } $else { ... }
+	system_library // $system_library 'libname' — declares an FFI library binding
+	foreign        // $foreign <lib_ident>       — marks a fn as a foreign C function
+}
+
+pub enum FFILibType {
+	system
+	user
 }
 
 pub type InputId = u16

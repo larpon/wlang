@@ -807,7 +807,8 @@ pub fn (mut p Parser) comp_time_stmt() ast.Stmt {
 			.if { p.facts.stats.comptime.if_stmt++ }
 			.load { p.facts.stats.comptime.load_stmt++ }
 			.import { p.facts.stats.comptime.import_stmt++ }
-			else {}
+			.foreign {}
+			.run, .system_library {}
 		}
 		if p.state.depth > 0 {
 			mut decl_data := p.state.decl_stack.pop()
@@ -914,6 +915,19 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt) ! {
 						} else {
 							return error('(${@FILE_LINE}) error "${var_ident}" (PrefixExpr) already registered in scope ${var_scope.name}')
 						}
+					}
+				}
+				ast.CompTimeExpr {
+					if var_value.ident == .system_library {
+						str_expr := (var_value.expr as ast.StringExpr)
+						scope.insert(var_ident, types.Var{
+							// pos: node.pos
+							ident: var_ident
+							type:  types.FFILib{
+								lib:  str_expr.value // TODO: do we even need this?
+								type: .system
+							}
+						}) or { panic(err) }
 					}
 				}
 				else {

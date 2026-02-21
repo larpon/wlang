@@ -398,6 +398,7 @@ pub mut:
 	captures    []string
 	is_method   bool // if `true`, the first `FnParameter` will be the receiver (use `FnExpr.receiver()` method)
 	return_type ?types.Type
+	foreign_lib ?string // set to the library identifier when declared with `$foreign <lib_ident>`
 }
 
 pub fn (fe &FnExpr) scope_type_key() string {

@@ -35,6 +35,8 @@ pub mut:
 	last_pop bc.Value
 
 	cur_instruction bc.OpCode
+
+	ffi FFI
 }
 
 pub enum Result {
@@ -336,9 +338,40 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 					free: free_values
 				}
 				$if debug_execution ? {
-					eprintln('${instruction_header(frame, instruction)} stack << ${bc.Value(closure_fn).string()})')
+					eprintln('${instruction_header(frame, instruction)} stack << ${bc.Value(closure_fn).string()}')
 				}
 				v.stack_push(closure_fn)
+			}
+			.call_ffi {
+				value := frame.read_constant()
+				if value !is bc.FFIFn {
+					v.runtime_error('(${@FILE_LINE}) expected FFI function from constant, got ${value.type_name()} "${value.literal()}"')
+					return .runtime_error
+				}
+
+				arg_count := frame.read_byte()
+				mut args := []bc.Value{cap: i32(arg_count)}
+				for _ in 0 .. arg_count {
+					args << v.stack_pop()
+				}
+
+				$if debug_execution ? {
+					eprintln('${instruction_header(frame, instruction)} ${bc.Value(value).string()} (${args.map(it.string())})')
+				}
+
+				ffi_fn := value as bc.FFIFn
+				v.ffi.ensure_access(ffi_fn) or {
+					v.runtime_error('(${@FILE_LINE}) error ensuring access to FFI function "${ffi_fn.name}": ${err.msg()}')
+					return .runtime_error
+				}
+
+				ffi_value := v.ffi.call(ffi_fn, args.reverse()) or {
+					v.runtime_error('(${@FILE_LINE}) error calling FFI function "${ffi_fn.name}": ${err.msg()}')
+					return .runtime_error
+				}
+				if _ := ffi_fn.type.return_type {
+					v.stack_push(ffi_value)
+				}
 			}
 			.jump, .loop {
 				address := frame.read_short()
@@ -846,6 +879,16 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			free_variable_index := chunk.code[offset + 2]
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}" [${free_variable_index}]')
 			// return offset + 1 + 2
+		}
+		.call_ffi {
+			constant_index := chunk.code[offset + 1]
+			constant_value := chunk.constants[constant_index] or {
+				panic('ERROR ${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} no constant at index ${constant_index}')
+			}
+			constant := constant_value.literal()
+			arg_count := chunk.code[offset + 2]
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}" (${arg_count})')
+			// return offset + 1 + 1
 		}
 		// .jump_relative, .jump_relative_if_false {
 		// 	sign := 1
