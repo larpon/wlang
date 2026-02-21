@@ -2,10 +2,13 @@
 
 W is a language originally implemented as a mixture of the [Monkey](https://monkeylang.org/) programming language and
 the [V](https://vlang.io/) programming language with a dash of my own preferences.
+Over time, W's strong compile time logic has been inspired from the (at the time of writing, unreleased)
+Jai programming language.
 
-The name and character "W" was chosen because it's both an upside down "M" (for Monkey) and two
-combined "V"'s (for V) - to symbolize the, current, sources of inspiration.
+The name and character letter "W" was chosen because it's both an upside down "M" (for Monkey) and two
+combined "V"'s (for V) - to symbolize the original sources of inspiration.
 
+## Examples
 ```v
 // main.w
 
@@ -14,9 +17,11 @@ fn main() {
 }
 ```
 
-## Feature example
+### Feature example
 
 ```v
+// main.w
+
 fn add(a int, b int) int {
   return a + b
 }
@@ -47,13 +52,9 @@ variable_with_map_to_map_type := #[string]#[int]u8{}
 fn main() {
   variable := 2 // ":=" assign at *run time*
   assert add(constant, variable) == 42 // call "add" function at *run time*
-  assert add(constant_value, 2) == 22
-  assert $run add(constant_value, 2) == 22
+  assert add(constant_value, 2) == 24
+
+  // call "add" at *compile time* resulting in literal "assert 22 == 22" at *run time*
+  assert $run add(constant_value, 2) == 24
 }
 ```
-
-# NOTES
-
-Parse *all* top-level types via `p.parse_types` for *all* files being compiled.
-Then parse files normally this ensures all types are known and can thus be stuck on to
-ast nodes without worry.
