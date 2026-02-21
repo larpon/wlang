@@ -1291,7 +1291,7 @@ pub fn (mut p Parser) comp_time_expr() ast.Expr {
 		)
 	}
 
-	expr := p.expr(.lowest)
+	expr := p.expr(.ltgt) // TODO: this may not work for all cases, it was adjusted for `assert $run ... == 24` in "tests/vm/compile_time_assert_run_const_in_main.w"
 
 	// if p.prev().kind == .rpar {
 	p.index-- // TODO: this is odd. If not here `primary_expr` will do `p.next()` as part of it's loop. Figure out how to do this in a nice way

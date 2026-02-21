@@ -696,6 +696,7 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, mut stmt ast.Stmt) ! {
 fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, mut expr ast.Expr) ! {
 	c.facts.scope_enter(expr)
 	defer { c.facts.scope_leave(expr) }
+	mut o_expr := expr
 	match mut expr {
 		ast.FnExpr {
 			mut block := expr.body as ast.BlockStmt
@@ -710,10 +711,27 @@ fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, mut expr ast.Expr) ! {
 		ast.MemberExpr {
 			c.comptime_walk_expr(mut code_ast, mut expr.left)!
 		}
+		ast.CompTimeExpr {
+			match expr.ident {
+				.run {
+					c.facts.stats.comptime.run_expr--
+					o_expr = c.comptime_run_expr(mut code_ast, expr) or {
+						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+							pos: expr.pos
+						)
+						return
+					}
+				}
+				else {
+					return error('(${@FILE_LINE}) unexpected or unimplemented CompTimeExpr "${expr.ident}"')
+				}
+			}
+		}
 		else {
 			// TODO: implement support for more expr types here
 		}
 	}
+	expr = o_expr
 }
 
 // fn locate_fn_bytecode(f &Facts, mod_name string, fn_name string) ?bc.Fn {

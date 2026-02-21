@@ -48,7 +48,7 @@ fn main() {
   variable := 2 // ":=" assign at *run time*
   assert add(constant, variable) == 42 // call "add" function at *run time*
   assert add(constant_value, 2) == 22
-  // TODO: assert $run add(constant_value, 2) == 22
+  assert $run add(constant_value, 2) == 22
 }
 ```
 

@@ -85,6 +85,11 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) {
 
 	c.post_comptime(mut code_ast, config)
 
+	// $if dump_final ? {
+	// 	eprintln('> cat final ${code_ast.type} AST:')
+	// 	code_ast.dump()
+	// }
+
 	assert c.sanity_checks(code_ast) == true
 
 	$if trace_facts ? {
