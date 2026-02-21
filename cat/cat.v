@@ -581,12 +581,6 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 
 	$if trace_facts ? {
 		eprintln('> facts === PRE COMPILE TIME (${code_ast.type} "${code_ast.scope_id}") ===')
-		if code_ast.type == .program {
-			for mod_id, _ in facts.fn_cache {
-				eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") compiled bytecode "${mod_id}"')
-			}
-		}
-
 		if usages.len > 0 {
 			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") used functions:')
 		}

@@ -56,10 +56,11 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 						// .load results in new AST nodes
 						c.facts.stats.comptime.load_stmt--
 						loaded_ast := c.comptime_load(stmt) or {
-							code_ast.error('(${@FILE_LINE}) ${err.msg()}',
-								pos: stmt.pos
-							)
-							return
+							return error('(${@FILE_LINE}) CompTimeStmt "${stmt.ident}" failed: ${err.msg()}')
+							// code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+							// 	pos: stmt.pos
+							// )
+							// return
 						}
 						new_body << loaded_ast
 					}
@@ -67,20 +68,22 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 						// .import results in a module AST added to internal `facts.modules`
 						c.facts.stats.comptime.import_stmt--
 						c.comptime_import(stmt) or {
-							code_ast.error('(${@FILE_LINE}) ${err.msg()}',
-								pos: stmt.pos
-							)
-							return
+							return error('(${@FILE_LINE}) CompTimeStmt "${stmt.ident}" failed: ${err.msg()}')
+							// code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+							// 	pos: stmt.pos
+							// )
+							// return
 						}
 					}
 					.if {
 						// .if results in new AST nodes (the body of the evaluation)
 						c.facts.stats.comptime.if_stmt--
 						body_ast := c.comptime_if(stmt) or {
-							code_ast.error('(${@FILE_LINE}) ${err.msg()}',
-								pos: stmt.pos
-							)
-							return
+							return error('(${@FILE_LINE}) CompTimeStmt "${stmt.ident}" failed: ${err.msg()}')
+							// code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+							// 	pos: stmt.pos
+							// )
+							// return
 						}
 						if body_ast.len > 0 {
 							new_body << body_ast
@@ -130,10 +133,7 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 						.run {
 							c.facts.stats.comptime.run_expr--
 							val = c.comptime_run_expr(mut code_ast, value) or {
-								code_ast.error('(${@FILE_LINE}) ${err.msg()}',
-									pos: stmt.pos
-								)
-								return
+								return error('(${@FILE_LINE}) CompTimeExpr "${value.ident}" failed: ${err.msg()}')
 							}
 						}
 						.system_library {
@@ -422,7 +422,7 @@ fn (mut c Cat) comptime_load(stmt ast.CompTimeStmt) ![]ast.Stmt {
 	return file_code_ast.body
 }
 
-// comptime_run_expr runs the funtion in the `$run` expression and returns it's value.
+// comptime_run_expr runs the function in the `$run` expression and returns it's value.
 fn (mut c Cat) comptime_run_expr(mut code_ast ast.AST, expr ast.CompTimeExpr) !ast.Expr {
 	$if trace_comptime ? {
 		c.trace('>', @FN)
@@ -433,77 +433,78 @@ fn (mut c Cat) comptime_run_expr(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 	match expr.ident {
 		.run {
 			call_expr := expr.expr as ast.CallExpr
-			callee := call_expr.callee as ast.IdentExpr
+
+			// TODO: determine return type more thoroughly
+			callee := call_expr.callee as ast.IdentExpr // TODO: may someday be module in MemberExpr?
 			fn_ident := callee.value
 			parent_scope_id := call_expr.scope_id
 
-			mut mod_name := parent_scope_id
-			mut fqid := '${mod_name}.${fn_ident}'
-			type_opt, scope := c.facts.find_type(fn_ident, ScopeKey.from_id(parent_scope_id))
-			if type_opt != none {
-				assert type_opt is types.FnType
-				mod_name = scope.name
-				fqid = '${scope.name}.${fn_ident}'
+			fn_type_wrap, _ := c.facts.find_type_or_error(fn_ident, ScopeKey.from_id(parent_scope_id)) or {
+				return error('(${@FILE_LINE}) no type found for compile time \$run function "${fn_ident}": ${err.msg()}')
+			}
+			assert fn_type_wrap is types.FnType
+			fn_type := fn_type_wrap as types.FnType
+
+			// Clone the AST, append the call, compile it, run it, get the value it leaves on the stack
+			// TODO: the compile should probably only handle true const nodes, e.g. not `x := y`
+			// OPTIMIZE: Hard to cache all this, think of something at a later point in time
+			mut nc := vm.Compiler{
+				...c.comptime_compiler
+			}
+			mut code_ast_clone := ast.AST{
+				type:     code_ast.type
+				body:     code_ast.body.clone()
+				scope_id: code_ast.scope_id
+			}
+			code_ast_clone.body << ast.ExprStmt{
+				expr: call_expr
 			}
 
-			mut fun := locate_fn_bytecode(c.facts, mod_name, fn_ident)
-			if fun == none {
-				mut nc := vm.Compiler{
-					...c.comptime_compiler
-				}
-
-				nc.init(.script)
-				nc.compile(code_ast)!
-				num_locals := nc.get_peak_symbol_definitions()
-				chunk := nc.chunk()
-				name := match code_ast.type {
-					.program { w.c_program_fn_ident }
-					.module { w.c_module_fn_ident }
-				}
-				nc.shutdown()
-				func := bc.Fn{
-					arity:      0
-					chunk:      chunk
-					name:       name
-					num_locals: num_locals
-				}
-
-				$if trace_comptime ? {
-					eprintln('> ${@FN} cache "${fqid}" in "${code_ast.scope_id}"')
-				}
-				c.facts.fn_cache[code_ast.scope_id] = func
+			nc.init(.script)
+			nc.compile(code_ast_clone)!
+			num_locals := nc.get_peak_symbol_definitions()
+			chunk := nc.chunk()
+			name := match code_ast.type {
+				.program { w.c_program_fn_ident }
+				.module { w.c_module_fn_ident }
 			}
+			nc.shutdown()
+			func := bc.Fn{
+				arity:      0
+				chunk:      chunk
+				name:       name
+				num_locals: num_locals
+			}
+			closure := bc.Closure{
+				fun: func
+			}
+			mut v := vm.make()
+			v.stack_push(closure)
+			v.call(closure, closure.fun.arity) or {}
+			v.run(closure)
 
-			fun = locate_fn_bytecode(c.facts, mod_name, fn_ident)
-			if fun != none {
-				defer {
-					c.facts.update_usage(parent_scope_id, fqid,
-						ct_calls: -1
-					)
-				}
-				closure := bc.Closure{
-					fun: fun
-				}
-				mut v := vm.make()
-				v.stack_push(closure)
-				// TODO: this might have to be in reverse order, untested
-				for arg_expr in call_expr.args {
-					match arg_expr {
-						ast.IntegerLitExpr {
-							v.stack_push(arg_expr.value.int())
-						}
-						else {}
+			if fn_return_type := fn_type.return_type {
+				return_type := fn_return_type as types.Primitive // TODO: add support for more
+				value := v.stack_last_popped()
+				return match return_type.type {
+					.f64 {
+						ast.Expr(ast.FloatLitExpr{
+							pos:   expr.pos
+							value: value.literal()
+						})
+					}
+					.int {
+						ast.Expr(ast.IntegerLitExpr{
+							pos:   expr.pos
+							value: value.literal()
+						})
+					}
+					else {
+						return error('(${@FILE_LINE}) unsupported compile time \$run function "${fn_ident}" return type "${fn_return_type.ident()}"')
 					}
 				}
-				v.call(closure, closure.fun.arity) or {}
-				v.run(closure)
-				value := v.stack_last_popped()
-				return ast.Expr(ast.IntegerLitExpr{
-					pos:   expr.pos
-					value: value.literal()
-				})
 			} else {
-				return error('(${@FILE_LINE}) could not locate ${fqid} in program')
+				return error('(${@FILE_LINE}) compile time \$run function "${fn_ident}" does not return a value')
 			}
 		}
 		else {
@@ -715,24 +716,24 @@ fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, mut expr ast.Expr) ! {
 	}
 }
 
-fn locate_fn_bytecode(f &Facts, mod_name string, fn_name string) ?bc.Fn {
-	if mod_fn := f.fn_cache[mod_name] {
-		return locate_fn(mod_fn, fn_name)
-	}
-	return none
-}
-
-fn locate_fn(f bc.Fn, fn_name string) ?bc.Fn {
-	if f.name == fn_name {
-		return f
-	}
-	for value in f.chunk.constants {
-		if value is bc.Fn {
-			return locate_fn(value, fn_name)
-		}
-	}
-	return none
-}
+// fn locate_fn_bytecode(f &Facts, mod_name string, fn_name string) ?bc.Fn {
+// 	if mod_fn := f.fn_cache[mod_name] {
+// 		return locate_fn(mod_fn, fn_name)
+// 	}
+// 	return none
+// }
+//
+// fn locate_fn(f bc.Fn, fn_name string) ?bc.Fn {
+// 	if f.name == fn_name {
+// 		return f
+// 	}
+// 	for value in f.chunk.constants {
+// 		if value is bc.Fn {
+// 			return locate_fn(value, fn_name)
+// 		}
+// 	}
+// 	return none
+// }
 
 pub fn comptime_stats(node ast.Node) StatsComptime {
 	mut sc := StatsComptime{}

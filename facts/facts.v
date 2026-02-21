@@ -4,7 +4,7 @@ import w
 import w.ast
 import w.dag
 import w.types
-import w.bytecode as bc
+// import w.bytecode as bc
 
 pub const c_default_key = ScopeKey{
 	s: [w.c_global_ident, w.c_main_fn_ident]
@@ -26,7 +26,7 @@ pub mut:
 	scopes       map[string]&Scope
 	modules      map[string]ast.AST
 	struct_decls map[string]ast.StructDeclStmt // TODO: find a way out of this dependency via some lighter data structure in the types system??
-	fn_cache     map[string]bc.Fn              // [<global.module>] -> Fn
+	// fn_cache     map[string]bc.Fn              // [<global.module>] -> Fn
 	// TODO: used by VM compiler instances... should they live here?
 	vm_struct_method_index map[string]int
 	// DAG
