@@ -242,14 +242,10 @@ pub fn (e Err) ident() string {
 }
 
 pub fn (p Primitive) ident() string {
-	return match p.type {
-		.int, .f64, .f32, .bool {
-			'${p.type}'
-		}
-		else {
-			panic('(${@FILE_LINE}) invalid or unimplemented for "${p.type}"')
-		}
+	if p.type in w.c_primitives {
+		return '${p.type}'
 	}
+	panic('(${@FILE_LINE}) invalid or unimplemented for "${p.type}"')
 }
 
 pub fn (a Array) ident() string {
