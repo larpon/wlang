@@ -69,27 +69,6 @@ pub fn make(config CatConfig) Cat {
 	}
 }
 
-// check_main checks specific things related to the main() function.
-pub fn (mut c Cat) check_main(mut code_ast ast.AST, node ast.FnExpr) {
-	ident := node.ident
-	if c.facts.has_main_fn {
-		code_ast.error('(${@FILE_LINE}) function "${ident}" can only be declared once in a program',
-			pos: node.pos
-		)
-	}
-	if node.captures.len > 0 {
-		code_ast.error('(${@FILE_LINE}) function "${ident}" can not be a closure and may thus not capture variables',
-			pos: node.pos
-		)
-	}
-	if node.params.len > 0 {
-		code_ast.error('(${@FILE_LINE}) function "${ident}" can not take parameters',
-			pos: node.pos
-		)
-	}
-	c.facts.has_main_fn = true
-}
-
 // finalize finalizes `code_ast` by checking various AST constructs and making various transformations
 // to the AST e.g. transformations of `ast.CompTime*` nodes to `ast.*LitExpr`.
 // finalize expects `code_ast` to be a full AST.
@@ -255,6 +234,7 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 	// 	code_ast.error('(${@FILE_LINE}) ${code_ast.type} "${code_ast.scope_id}" can not have sub-modules (YET?), only "${w.c_main_fn_scope}" can')
 	// }
 
+	mut pos_main := w.Pos{}
 	for stmt in code_ast.body {
 		match stmt {
 			ast.DeclStmt {
@@ -266,7 +246,25 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 						)
 					}
 					if fn_expr.scope_id() == w.c_main_fn_scope_id {
-						c.check_main(mut code_ast, fn_expr)
+						node := fn_expr
+						ident := node.ident
+						if c.facts.has_main_fn {
+							code_ast.error('(${@FILE_LINE}) function "${ident}" can only be declared once in a program',
+								pos: pos_main
+							)
+						}
+						if node.captures.len > 0 {
+							code_ast.error('(${@FILE_LINE}) function "${ident}" can not be a closure and may thus not capture variables',
+								pos: node.pos
+							)
+						}
+						if node.params.len > 0 {
+							code_ast.error('(${@FILE_LINE}) function "${ident}" can not take parameters',
+								pos: node.pos
+							)
+						}
+						pos_main = node.pos
+						c.facts.has_main_fn = true
 					}
 				}
 			}
