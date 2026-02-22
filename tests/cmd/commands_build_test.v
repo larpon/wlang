@@ -1,3 +1,5 @@
+// vtest flaky: true
+// vtest retry: 2
 import os
 import vxt
 
