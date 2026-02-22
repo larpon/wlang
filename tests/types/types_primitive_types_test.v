@@ -66,9 +66,12 @@ fn test_basic_types() {
 		'a :bool: true': [
 			asserts.make_var_type_check(scope_search, 'a', scope_defined, types.primitive(.bool)),
 		]
+		'a :char: 0':    [
+			asserts.make_var_type_check(scope_search, 'a', scope_defined, types.primitive(.char)),
+		]
 		// TODO: support for "`"
-		// 'a :char: `a`':  [
-		// 	asserts.make_var_type_check(scope_search, 'a', scope_defined, types.primitive(.char)),
+		// 'a :rune: `a`':  [
+		// 	asserts.make_var_type_check(scope_search, 'a', scope_defined, types.primitive(.rune)),
 		// ]
 		// 'a :rune: `🌎`':  [
 		// 	asserts.make_var_type_check(scope_search, 'a', scope_defined, types.primitive(.rune)),
