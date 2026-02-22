@@ -178,17 +178,8 @@ pub fn (mut v VM) frame_pop() &Frame {
 	return v.frames[v.frames_index]
 }
 
-fn make_w_error(area w.WErrorArea, msg string, error_config ErrorConfig) w.WError {
-	return w.WError{
-		area:    area
-		text:    msg
-		pos:     error_config.pos
-		details: error_config.details
-	}
-}
-
-fn (mut v VM) error(msg string, error_config ErrorConfig) {
-	v.errors << make_w_error(.vm, msg, error_config)
+fn (mut v VM) error(msg string, error_config w.WErrorConfig) {
+	v.errors << w.make_error(.vm, msg, error_config)
 }
 
 // TODO: implement stack traces

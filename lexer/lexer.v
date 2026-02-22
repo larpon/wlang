@@ -37,25 +37,14 @@ pub mut:
 	errors []w.WError
 }
 
-@[params]
-pub struct ErrorConfig {
-	pos     w.Pos
-	details w.Details
-}
-
 pub fn (mut l Lexer) error(msg string, pos w.Pos) {
 	l.errors << l.make_w_error(msg, pos: pos)
 	// TODO: make logic for syncronization of lexer state somehow:
 	// https://craftinginterpreters.com/parsing-expressions.html#synchronizing-a-recursive-descent-parser
 }
 
-pub fn (l &Lexer) make_w_error(msg string, error_config ErrorConfig) w.WError {
-	return w.WError{
-		area:    .lexer
-		text:    msg
-		pos:     error_config.pos
-		details: error_config.details
-	}
+pub fn (l &Lexer) make_w_error(msg string, error_config w.WErrorConfig) w.WError {
+	return w.make_error(.lexer, msg, error_config)
 }
 
 pub fn (l &Lexer) pos() w.Pos {

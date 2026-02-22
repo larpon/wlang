@@ -72,12 +72,6 @@ pub mut:
 	errors []w.WError
 }
 
-@[params]
-pub struct ErrorConfig {
-	pos     w.Pos
-	details w.Details
-}
-
 pub fn (mut c Compiler) init(fn_type bc.FnType) {
 	// NOTE: already done via V's implicit zero fields
 	// c.fun = NULL;
@@ -535,20 +529,20 @@ pub fn (mut c Compiler) declare_help_details() w.Details {
 	return details
 }
 
-pub fn (mut c Compiler) error_stmt(msg string, error_config ErrorConfig) {
+pub fn (mut c Compiler) error_stmt(msg string, error_config w.WErrorConfig) {
 	c.error(msg, error_config)
 }
 
-pub fn (mut c Compiler) error_expr(msg string, error_config ErrorConfig) {
+pub fn (mut c Compiler) error_expr(msg string, error_config w.WErrorConfig) {
 	c.error(msg, error_config)
 }
 
-pub fn (mut c Compiler) error(msg string, error_config ErrorConfig) {
+pub fn (mut c Compiler) error(msg string, error_config w.WErrorConfig) {
 	// $if trace_compiler ? {
 	// 	eprintln('> (${ptr_str(c)}) ${@FN} "${msg}" "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"')
 	// 	defer(fn) { eprintln('< (${ptr_str(c)}) ${@FN} "${c.parser.prev.lexeme}" -> "${c.parser.cur.lexeme}"') }
 	// }
-	c.errors << make_w_error(.bytecode_compiler, msg, error_config)
+	c.errors << w.make_error(.bytecode_compiler, msg, error_config)
 
 	// TODO: make logic for syncronization of parser state somehow:
 	// https://craftinginterpreters.com/parsing-expressions.html#synchronizing-a-recursive-descent-parser

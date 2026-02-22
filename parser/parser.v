@@ -312,13 +312,7 @@ fn (mut p Parser) depth_quirk_workaround() bool {
 	return p.state.depth == 0 || (p.state.depth == 1 && p.cur().kind == .lcbr)
 }
 
-@[params]
-pub struct ErrorConfig {
-	pos     w.Pos
-	details w.Details
-}
-
-pub fn (mut p Parser) error_stmt(msg string, error_config ErrorConfig) ast.ErrorStmt {
+pub fn (mut p Parser) error_stmt(msg string, error_config w.WErrorConfig) ast.ErrorStmt {
 	p.error(msg, error_config)
 	return ast.ErrorStmt{
 		pos:   error_config.pos
@@ -326,7 +320,7 @@ pub fn (mut p Parser) error_stmt(msg string, error_config ErrorConfig) ast.Error
 	}
 }
 
-pub fn (mut p Parser) error_expr(msg string, error_config ErrorConfig) ast.ErrorExpr {
+pub fn (mut p Parser) error_expr(msg string, error_config w.WErrorConfig) ast.ErrorExpr {
 	p.error(msg, error_config)
 	return ast.ErrorExpr{
 		pos:   error_config.pos
@@ -334,7 +328,7 @@ pub fn (mut p Parser) error_expr(msg string, error_config ErrorConfig) ast.Error
 	}
 }
 
-pub fn (mut p Parser) error_type(msg string, error_config ErrorConfig) types.Err {
+pub fn (mut p Parser) error_type(msg string, error_config w.WErrorConfig) types.Err {
 	p.error(msg, error_config)
 	return types.Err{
 		// pos:   error_config.pos
@@ -342,20 +336,15 @@ pub fn (mut p Parser) error_type(msg string, error_config ErrorConfig) types.Err
 	}
 }
 
-pub fn (mut p Parser) error(msg string, error_config ErrorConfig) {
-	p.errors << p.make_w_error(msg, error_config)
+pub fn (mut p Parser) error(msg string, error_config w.WErrorConfig) {
+	p.errors << w.make_error(.parser, msg, error_config)
 	// TODO: make logic for syncronization of parser state somehow:
 	// https://craftinginterpreters.com/parsing-expressions.html#synchronizing-a-recursive-descent-parser
 	p.next() // advance just one token after error for now...
 }
 
-pub fn (p &Parser) make_w_error(msg string, error_config ErrorConfig) w.WError {
-	return w.WError{
-		area:    .parser
-		text:    msg
-		pos:     error_config.pos
-		details: error_config.details
-	}
+pub fn (p &Parser) make_w_error(msg string, error_config w.WErrorConfig) w.WError {
+	return w.make_error(.parser, msg, error_config)
 }
 
 pub fn (p &Parser) last_error() w.WError {

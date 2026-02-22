@@ -193,20 +193,8 @@ pub fn (mut a AST) visit_expr(mut expr Expr, fun FnVisitNode, ctx voidptr) {
 	}
 }
 
-@[params]
-pub struct ErrorConfig {
-pub:
-	pos     w.Pos
-	details w.Details
-}
-
-pub fn (mut a AST) error(msg string, error_config ErrorConfig) {
-	a.errors << w.WError{
-		area:    .ast
-		text:    msg
-		pos:     error_config.pos
-		details: error_config.details
-	}
+pub fn (mut a AST) error(msg string, error_config w.WErrorConfig) {
+	a.errors << w.make_error(.ast, msg, error_config)
 
 	// TODO: make logic for syncronization of parser state somehow:
 	// https://craftinginterpreters.com/parsing-expressions.html#synchronizing-a-recursive-descent-parser
@@ -214,24 +202,20 @@ pub fn (mut a AST) error(msg string, error_config ErrorConfig) {
 
 pub fn error_stmt(hint string) Stmt {
 	return ErrorStmt{
-		value: w.WError{
-			area:    .ast
-			text:    'undefined statement'
+		value: w.make_error(.ast, 'undefined statement',
 			details: w.Details{
 				text: hint
 			}
-		}
+		)
 	}
 }
 
 pub fn error_expr(hint string) Expr {
 	return ErrorExpr{
-		value: w.WError{
-			area:    .ast
-			text:    'undefined statement'
+		value: w.make_error(.ast, 'undefined expression',
 			details: w.Details{
 				text: hint
 			}
-		}
+		)
 	}
 }

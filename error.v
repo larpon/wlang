@@ -24,3 +24,19 @@ pub struct Details {
 pub:
 	text string
 }
+
+@[params]
+pub struct WErrorConfig {
+pub:
+	pos     Pos
+	details Details
+}
+
+pub fn make_error(area WErrorArea, msg string, error_config WErrorConfig) WError {
+	return WError{
+		area:    area
+		text:    msg
+		pos:     error_config.pos
+		details: error_config.details
+	}
+}
