@@ -243,7 +243,7 @@ pub fn (e Err) ident() string {
 
 pub fn (p Primitive) ident() string {
 	return match p.type {
-		.int, .f64, .f32, .bool, .string {
+		.int, .f64, .f32, .bool {
 			'${p.type}'
 		}
 		else {
