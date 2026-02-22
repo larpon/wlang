@@ -87,7 +87,7 @@ pub fn expect_types(tests map[string][]TypeCheck) ! {
 		}
 
 		mut acat := cat.make(facts: facts)
-		acat.finalize(mut code_ast)
+		acat.finalize(mut code_ast)!
 
 		$if dump_program ? {
 			eprintln('> compile final ${code_ast.type} (${@FN}) AST:')

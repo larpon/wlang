@@ -6,6 +6,7 @@ import w.ast
 import w.vm
 import w.facts as _ { Facts, ScopeKey, Usage }
 import w.types
+import w.errors
 
 $if time_cat ? || time_all ? {
 	import time
@@ -93,22 +94,37 @@ pub fn (mut c Cat) check_main(mut code_ast ast.AST, node ast.FnExpr) {
 // to the AST e.g. transformations of `ast.CompTime*` nodes to `ast.*LitExpr`.
 // finalize expects `code_ast` to be a full AST.
 // NOTE: it is strongly adviced that programmers handle any `code_ast.errors` after calling this method
-pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) {
+pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 	assert c.facts != unsafe { nil }
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
-	c.prepare(mut code_ast, config) or { panic(err) }
+	c.prepare(mut code_ast, config)!
+	if code_ast.errors.len > 0 {
+		return
+	}
 
-	c.comptime(mut code_ast) or { panic(err) }
+	c.comptime(mut code_ast)!
+	if code_ast.errors.len > 0 {
+		return
+	}
 
-	c.register_missing_types(code_ast.body) or { panic(err) }
+	c.register_missing_types(code_ast.body)!
+	if code_ast.errors.len > 0 {
+		return
+	}
 
 	c.rewrite(mut code_ast, config)
+	if code_ast.errors.len > 0 {
+		return
+	}
 
 	c.post_comptime(mut code_ast, config)
+	if code_ast.errors.len > 0 {
+		return
+	}
 
 	// $if dump_final ? {
 	// 	eprintln('> cat final ${code_ast.type} AST:')
@@ -256,6 +272,9 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 			}
 			else {}
 		}
+	}
+	if code_ast.errors.len > 0 {
+		return
 	}
 
 	$if trace_facts ? {

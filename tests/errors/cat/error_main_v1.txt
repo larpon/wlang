@@ -1,0 +1,5 @@
+error_main_v1.w:7:1: error: (cat.v:76) function "main" can only be declared once in a program
+
+
+fn main() {}
+~~

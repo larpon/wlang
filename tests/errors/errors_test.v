@@ -4,6 +4,7 @@ import w
 import w.facts as _ { Facts }
 import w.lexer
 import w.parser
+import w.cat
 import w.errors
 
 const c_tests_root_path = os.join_path(os.real_path(@DIR))
@@ -26,7 +27,7 @@ fn run_lexer(file string) ![]w.WError {
 	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8)
 	tokens := l.lex_all()
 	if l.errors.len == 0 {
-		return error('expected errors, but lexing succeeded')
+		return error('expected errors, but lexing succeeded for "${file}"')
 	}
 	mut w_errors := []w.WError{}
 	for error in l.errors {
@@ -69,17 +70,81 @@ fn run_parser(file string) ![]w.WError {
 	)
 
 	// eprintln('parsing "${file}"...')
-	stmt := p.parse()!
+	code_ast := p.parse()!
 	$if dump_ast ? {
 		eprintln('> test parser errors program AST:')
-		stmt.dump()
+		code_ast.dump()
 	}
 	if p.errors.len == 0 {
-		return error('expected errors, but parsing succeeded')
+		return error('expected errors, but lexing and parsing succeeded for "${file}"')
 	}
 
 	mut w_errors := []w.WError{}
 	for error in p.errors {
+		w_errors << w.WError{
+			...error
+			text: errors.pretty(facts, error)
+		}
+	}
+	return w_errors
+}
+
+fn run_cat(file string) ![]w.WError {
+	input := w.Input{
+		source: file
+		type:   .file
+	}
+
+	mut facts := Facts.new()
+	input_id := facts.register_input(input)
+	input_u8 := input.to(.buffer_u8)!
+
+	$if dump_source ? {
+		eprintln('> test cat errors source code:')
+		input.dump()
+	}
+
+	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8)
+	tokens := l.lex_all()
+	if l.errors.len > 0 {
+		mut w_errors := ''
+		for error in l.errors {
+			w_errors += errors.pretty(facts, error) + '\n'
+		}
+		return error(w_errors.trim('\n'))
+	}
+	mut p := parser.make(
+		tokens: tokens
+		buffer: l.buffer
+		facts:  facts
+	)
+
+	// eprintln('parsing "${file}"...')
+	mut code_ast := p.parse()!
+	$if dump_ast ? {
+		eprintln('> test cat errors parsed AST:')
+		stmt.dump()
+	}
+	if p.errors.len > 0 {
+		mut w_errors := ''
+		for error in p.errors {
+			w_errors += errors.pretty(facts, error) + '\n'
+		}
+		return error(w_errors.trim('\n'))
+	}
+
+	mut acat := cat.make(facts: facts)
+	acat.finalize(mut code_ast)!
+
+	$if dump_program ? {
+		eprintln('> test cat errors final ${code_ast.type} AST:')
+		code_ast.dump()
+	}
+	if code_ast.errors.len == 0 {
+		return error('expected errors, but lexing, parsing and cat succeeded for "${file}"')
+	}
+	mut w_errors := []w.WError{}
+	for error in code_ast.errors {
 		w_errors << w.WError{
 			...error
 			text: errors.pretty(facts, error)
@@ -101,7 +166,25 @@ fn test_errors() {
 		expected_error_file := file.all_before_last('.w') + '.txt'
 		relative_path := file.all_after(tests_root_path).trim_left('/')
 		expected_error := os.read_file(expected_error_file)!
-		if relative_path.starts_with('parser') {
+		if relative_path.starts_with('cat') {
+			cat_errors := run_cat(file) or { panic('[ERROR] expected error: ${err.msg()}') }
+			mut error_was_present := false
+			for cat_error in cat_errors {
+				error_text := cat_error.text
+				match_percent := strings.levenshtein_distance_percentage(error_text, expected_error)
+				pass_at := 98 // TODO: make these 100% when done with w.WError/w.Pos file index system
+				if match_percent >= pass_at {
+					eprintln('[PASS] the error in file "${relative_path}" passed at ${match_percent}')
+					error_was_present = true
+					passes++
+					break
+				}
+			}
+			if !error_was_present {
+				list := cat_errors.map(it.text).join('\n---\n')
+				panic('[ERROR] expected cat error in "${relative_path}":\n${expected_error}\n---\nThe above was not found in, or did not match close enough to, any of:\n${list}')
+			}
+		} else if relative_path.starts_with('parser') {
 			parse_errors := run_parser(file) or { panic('[ERROR] expected error: ${err.msg()}') }
 			mut error_was_present := false
 			for parse_error in parse_errors {
@@ -117,7 +200,7 @@ fn test_errors() {
 			}
 			if !error_was_present {
 				list := parse_errors.map(it.text).join('\n---\n')
-				panic('[ERROR] expected parser error:\n${expected_error}\n---\nThe above was not found in, or did not match close enough to, any of:\n${list}')
+				panic('[ERROR] expected parser error in "${relative_path}":\n${expected_error}\n---\nThe above was not found in, or did not match close enough to, any of:\n${list}')
 			}
 		} else if relative_path.starts_with('lexer') {
 			lexer_errors := run_lexer(file) or { panic('[ERROR] expected error: ${err.msg()}') }
@@ -135,7 +218,7 @@ fn test_errors() {
 			}
 			if !error_was_present {
 				list := lexer_errors.map(it.text).join('\n---\n')
-				panic('[ERROR] expected parser error:\n${expected_error}\n---\nThe above was not found in, or did not match close enough to, any of:\n${list}')
+				panic('[ERROR] expected lexer error in "${relative_path}":\n${expected_error}\n---\nThe above was not found in, or did not match close enough to, any of:\n${list}')
 			}
 		} else {
 			panic('[ERROR] expected test path "${relative_path}"')

@@ -1,0 +1,4 @@
+error_main_v2.w:2:1: error: (cat.v:81) function "main" can not be a closure and may thus not capture variables
+1
+fn [a] main() {}
+~~

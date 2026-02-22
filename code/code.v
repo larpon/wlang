@@ -79,7 +79,7 @@ pub fn compile(config Config) !(Closure, &Facts) {
 	}
 
 	mut acat := cat.make(facts: facts)
-	acat.finalize(mut code_ast, config.cat_finalize_config)
+	acat.finalize(mut code_ast, config.cat_finalize_config)!
 
 	$if dump_program ? {
 		eprintln('> compile final ${code_ast.type} AST:')
