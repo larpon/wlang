@@ -233,6 +233,11 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 
 	mut facts := Facts.new()
 	defer { unsafe { free(facts) } }
+	// Copy the parent's registered inputs so that relative $load paths inside the module
+	// (e.g. `$load './pi.w'` in math.w) can resolve their source file.
+	// The module AST positions carry input_ids from the parent facts (because the lexer was
+	// created with an id registered there), so the module facts must be able to look them up.
+	facts.copy_inputs_from(c.facts)
 
 	facts.module_key(module_ident)
 
@@ -255,7 +260,7 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 		}
 		return error(w_errors.trim('\n'))
 	}
-	prev_facts := c.facts
+	c.push_comptime_state()
 	c.facts = facts
 	c.finalize(mut module_ast)
 	if module_ast.errors.len > 0 {
@@ -265,7 +270,7 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 		}
 		return error(w_errors.trim('\n'))
 	}
-	c.facts = prev_facts
+	c.pop_comptime_state()
 
 	c.facts.merge(facts) or {
 		return error('(${@FILE_LINE}) error in \$import "${module_file}" while merging facts: ${err.msg()}')

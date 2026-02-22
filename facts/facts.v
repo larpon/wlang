@@ -121,6 +121,12 @@ pub fn (f &Facts) calls() map[string]Usage {
 	return call_s
 }
 
+// copy_inputs_from copies the input registry from src into f so that input_ids
+// stamped by src's lexer can be resolved by f (e.g. for relative $load paths).
+pub fn (mut f Facts) copy_inputs_from(src &Facts) {
+	f.inputs = src.inputs.clone()
+}
+
 pub fn (mut f Facts) register_input(input w.Input) w.InputId {
 	// NOTE: for files, reuse id if it is already registered
 	if input.type == .file {
