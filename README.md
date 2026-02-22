@@ -34,8 +34,12 @@ struct User {
   name string
 }
 
+fn (u User) change_name(new_name string) string {
+  u.name = new_name
+}
+
 constant :: 40 // "::" assign at *compile time*
-constant_value :: $add(2, constant / 2) // == 22, call "add" function at *compile time* and assign value
+constant_value :: $add(2, constant / 2) // 2 + (40 / 2) == 22, call "add" function at *compile time* and assign value
 
 // TODO: constant_with_explicit_type :u8: 40 // constant of type `u8`
 constant_empty_array :: []int{} // constant empty array of `int`s
@@ -54,7 +58,14 @@ fn main() {
   assert add(constant, variable) == 42 // call "add" function at *run time*
   assert add(constant_value, 2) == 24
 
-  // call "add" at *compile time* resulting in literal "assert 22 == 22" at *run time*
+  // call "add" at *compile time* resulting in literal "assert 24 == 24" at *run time*
   assert $run add(constant_value, 2) == 24
+
+  // instantiate a User struct at *run time*
+  user := User{
+    name: 'Bob'
+  }
+  user.change_name('Amy')
+  assert user.name == 'Amy'
 }
 ```
