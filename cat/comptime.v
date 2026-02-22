@@ -186,7 +186,6 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 	$if trace_comptime ? {
 		c.trace('>', @FN)
 		defer(fn) { c.trace('<', @FN) }
-		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	assert stmt.ident == .import
 	module_ident := ((stmt.stmt as ast.ExprStmt).expr as ast.IdentExpr).value
