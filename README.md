@@ -8,7 +8,7 @@ Jai programming language.
 The name and character letter "W" was chosen because it's both an upside down "M" (for Monkey) and two
 combined "V"'s (for V) - to symbolize the original sources of inspiration.
 
-## Examples
+# Examples
 ```v
 // main.w
 
