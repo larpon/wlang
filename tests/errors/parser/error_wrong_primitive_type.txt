@@ -1,0 +1,3 @@
+error_wrong_primitive_type.w:1:4: error: (types.v:70) primitive type conversion of "wrong" failed.
+c :wrong: 1
+   ~~~~~
