@@ -247,11 +247,11 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 		facts:  facts
 	)
 
-	mut module_ast := p.parse()!
-	module_ast.type = .module
+	mut code_ast := p.parse()!
+	code_ast.type = .module
 	$if dump_ast ? {
 		eprintln('> cat ${@FN} parsed module "${module_ident}" AST:')
-		module_ast.dump()
+		code_ast.dump()
 	}
 	if p.errors.len > 0 {
 		mut w_errors := ''
@@ -262,10 +262,10 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 	}
 	c.push_comptime_state()
 	c.facts = facts
-	c.finalize(mut module_ast)!
-	if module_ast.errors.len > 0 {
+	c.finalize(mut code_ast)!
+	if code_ast.errors.len > 0 {
 		mut w_errors := ''
-		for error in module_ast.errors {
+		for error in code_ast.errors {
 			w_errors += errors.pretty(c.facts, error) + '\n'
 		}
 		return error(w_errors.trim('\n'))
@@ -278,12 +278,12 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 
 	$if dump_module ? {
 		eprintln('> cat ${@FN} final module "${module_ident}" AST:')
-		module_ast.dump()
+		code_ast.dump()
 	}
 
 	c.facts.default_key()
 
-	c.facts.modules[module_ident] = module_ast
+	c.facts.modules[module_ident] = code_ast
 }
 
 // comptime_if evaluates a compile time `$if` condition and returns the AST element from the body of the evaluation.

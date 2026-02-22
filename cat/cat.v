@@ -91,9 +91,9 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 	}
 
 	c.register_missing_types(code_ast.body)!
-	if code_ast.errors.len > 0 {
-		return
-	}
+	// if code_ast.errors.len > 0 {
+	// 	return
+	// }
 
 	c.rewrite(mut code_ast, config)
 	if code_ast.errors.len > 0 {
