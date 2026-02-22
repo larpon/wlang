@@ -9,6 +9,9 @@ import w.bytecode as bc
 
 pub fn (mut c Compiler) expr(expr ast.Expr) {
 	match expr {
+		ast.Nil {
+			c.emit_op(.nil)
+		}
 		ast.PrefixExpr {
 			c.expr(expr.right)
 			if expr.operator.kind == .dash {
