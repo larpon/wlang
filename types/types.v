@@ -4,6 +4,9 @@ import w
 // import w.ast
 
 pub const c_type_void = Type(Void(0))
+pub const c_type_unknown = Type(Primitive{
+	type: .unknown
+})
 
 pub type Type = Err | Void | Primitive | TRef | Array | FnType | Map | String | Struct | FFILib
 
@@ -24,6 +27,13 @@ pub fn (t Type) debug() string {
 			return t.debug()
 		}
 	}
+}
+
+pub fn (t Type) is_unknown() bool {
+	if t is Primitive {
+		return t.type == .unknown
+	}
+	return false
 }
 
 pub fn (t Type) w() w.Type {

@@ -224,7 +224,7 @@ pub mut:
 	expr Expr
 }
 
-// `x := 1`
+// `x :: 1`, `x := 1`, `x :<type>= 1` or `x :<type>: 1`
 pub struct DeclStmt {
 pub mut:
 	pos      w.Pos

@@ -19,8 +19,8 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 		.ident {
 			peek_kind := p.peek(1).kind
 
-			// ident := / ::
-			if peek_kind in [.decl_assign, .colon_colon] {
+			// ident := / :: / :<type>= / :<type>:
+			if peek_kind in [.decl_assign, .colon_colon, .colon] {
 				p.decl_stmt()
 			} else if tok.lexeme in w.print_identifiers {
 				p.print_stmt()
@@ -128,7 +128,7 @@ pub fn (mut p Parser) block_stmt(config BlockStmtConfig) ast.Stmt {
 	return p.error_stmt('(${@FILE_LINE}) could not find end of block statement', pos: start_pos)
 }
 
-// decl_stmt parses `x :: <expr>` or `x := <expr>`
+// decl_stmt parses `x :: <expr>`, `x := <expr>`, `x :<type>: <expr>` or `x :<type>= <expr>`
 pub fn (mut p Parser) decl_stmt() ast.Stmt {
 	$if trace_parser ? {
 		p.trace('>', @FN)
@@ -141,13 +141,28 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 			pos: ident.pos()
 		)
 	}
-	tok_assign := p.cur()
-	p.expect_any(.decl_assign, .colon_colon) or {
+	tok := p.cur()
+	p.expect_any(.decl_assign, .colon_colon, .colon) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse declaration statement ${err.msg()}',
-			pos: tok_assign.pos()
+			pos: tok.pos()
 		)
 	}
-	is_const := tok_assign.kind == .colon_colon
+
+	mut is_const := tok.kind == .colon_colon
+
+	mut type_hint := types.c_type_unknown
+	if tok.kind == .colon {
+		type_hint = p.type()
+		tok_end := p.cur()
+		p.expect_any(.colon, .assign) or {
+			return p.error_stmt('(${@FILE_LINE}) expected ":" or "=" after type hint in declaration statement',
+				pos: tok.pos().extend(tok_end.pos())
+			)
+		}
+		if tok_end.kind == .colon {
+			is_const = true
+		}
+	}
 
 	mut scope := p.facts.cur_scope()
 	scope_id := scope.name
@@ -200,7 +215,7 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 		hints:    decl_data.hints
 	}
 
-	p.register_decl_stmt(decl_stmt) or {
+	p.register_decl_stmt(decl_stmt, type_hint) or {
 		return p.error_stmt('(${@FILE_LINE}) error while registering type of ${decl_stmt.ident}: ${err.msg()}`',
 			pos: ident.pos()
 		)
@@ -687,7 +702,7 @@ pub fn (mut p Parser) fn_decl() ast.Stmt {
 		hints:    decl_data.hints
 	}
 
-	p.register_decl_stmt(decl_stmt) or {
+	p.register_decl_stmt(decl_stmt, types.c_type_unknown) or {
 		return p.error_stmt('(${@FILE_LINE}) error while registering type of ${decl_stmt.ident}: ${err.msg()}`',
 			pos: start_pos
 		)
@@ -824,7 +839,7 @@ pub fn (mut p Parser) comp_time_stmt() ast.Stmt {
 	}
 }
 
-fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt) ! {
+fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Type) ! {
 	mut facts := p.facts
 	mut scope := facts.scope(facts.key)
 
@@ -834,6 +849,18 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt) ! {
 
 	// NOTE: top-level literals, e.g `x :: 42`, can be registered early
 	if p.mode == .types && p.state.types_pass == 1 {
+		// Type hints are hints given by the user via `x :<type>: y` or `x :<type>= y`
+		if !type_hint.is_unknown() {
+			var := types.Var{
+				ident: var_ident
+				type:  type_hint
+			}
+			scope.insert(var_ident, var) or {
+				return error('(${@FILE_LINE}) error inserting type hint "${type_hint.ident()}" for "${var_ident}": ${err.msg()}')
+			}
+			return
+		}
+
 		if var_value.is_literal() {
 			var_obj, var_scope := p.facts.find_var(var_ident, facts.key)
 			if var_obj == none {
