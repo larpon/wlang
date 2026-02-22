@@ -1,0 +1,3 @@
+// struct array {
+//     len int
+// }

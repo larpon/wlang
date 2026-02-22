@@ -204,7 +204,8 @@ pub fn (k &ScopeKey) module_id() string {
 }
 
 pub fn Facts.new() &Facts {
-	f := &Facts{}
+	mut f := &Facts{}
+	f.init_builtin_types()
 	$if trace_facts ? {
 		eprintln('> facts new (${ptr_str(f)})...')
 	}
@@ -610,4 +611,26 @@ pub fn (mut f Facts) merge(src &Facts) ! {
 	// vm_struct_method_index map[string]int
 	// // DAG
 	// solver dag.Solver
+}
+
+pub fn (mut f Facts) init_builtin_types() {
+	// mut global_scope := f.scope(ScopeKey.from_id('global'))
+	// array_struct := types.Struct{
+	// 	ident:  'array'
+	// 	fields: [types.Field{
+	// 		ident: 'len'
+	// 		type:  types.primitive(.int)
+	// 	}]
+	// }
+	// global_scope.insert('array', types.Type(array_struct)) or { panic(err) }
+
+	// mut global_scope := f.scope(ScopeKey.from_id('global'))
+	// string_struct := types.Struct{
+	// 	ident:  'string'
+	// 	fields: [types.Field{
+	// 		ident: 'len'
+	// 		type:  types.primitive(.int)
+	// 	}]
+	// }
+	// global_scope.insert('string', types.Type(string_struct)) or { panic(err)
 }
