@@ -21,7 +21,6 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 	$if trace_comptime ? {
 		c.trace('>', @FN)
 		defer(fn) { c.trace('<', @FN) }
-		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
@@ -47,6 +46,41 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 	c.comptime_if_compiler = nc_2
 
 	// resolve top-level
+	c.comptime_top_level(mut code_ast)!
+	if code_ast.errors.len > 0 {
+		return
+	}
+
+	c.sort_top_level_orders(mut code_ast)!
+	if code_ast.errors.len > 0 {
+		return
+	}
+
+	// Walk non-top-level AST nodes
+	c.comptime_walk(mut code_ast)!
+	if code_ast.errors.len > 0 {
+		return
+	}
+
+	if c.facts.stats.comptime.stmts() > 0 || c.facts.stats.comptime.exprs() > 0 {
+		// if there is still unresolved comptime AST nodes, call recursively
+		c.comptime(mut code_ast)!
+		if code_ast.errors.len > 0 {
+			return
+		}
+	}
+}
+
+pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
+	$if trace_comptime ? {
+		c.trace('>', @FN)
+		defer(fn) { c.trace('<', @FN) }
+	}
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+	}
+
 	mut new_body := []ast.Stmt{}
 	for stmt in code_ast.body {
 		match stmt {
@@ -163,21 +197,6 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 	}
 	code_ast.body.clear()
 	code_ast.body = new_body
-
-	c.sort_top_level_orders(mut code_ast)!
-
-	// Compile AST as-is in this state
-	// mut nc := vm.make_compiler(vm.CompilerConfig{ facts: c.facts })
-	// nc.init(.script)
-	// c.comptime_compiler = nc
-
-	// Walk non-top-level AST nodes
-	c.comptime_walk(mut code_ast)!
-
-	if c.facts.stats.comptime.stmts() > 0 || c.facts.stats.comptime.exprs() > 0 {
-		// if there is still unresolved comptime AST nodes, call recursively
-		c.comptime(mut code_ast)!
-	}
 }
 
 // comptime_import handles a single `$import` statement: loads and finalizes the module,

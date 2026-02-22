@@ -6,7 +6,6 @@ import w.ast
 import w.vm
 import w.facts as _ { Facts, ScopeKey, Usage }
 import w.types
-import w.errors
 
 $if time_cat ? || time_all ? {
 	import time
