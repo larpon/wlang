@@ -36,6 +36,9 @@ pub fn (e Expr) is_literal() bool {
 		BoolLitExpr, FloatLitExpr, IntegerLitExpr {
 			true
 		}
+		StringExpr {
+			e.hints.has(.compile_time_const)
+		}
 		else {
 			false
 		}
