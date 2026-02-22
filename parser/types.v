@@ -50,8 +50,11 @@ pub fn (mut p Parser) type() types.Type {
 	// If the type is a function
 	if p.match(.key_fn) {
 		return p.fn_type() or { return p.error_type('(${@FILE_LINE}) ${err.msg()}', pos: pos) }
+	} else if p.match(.amp) {
+		return types.Pointer{
+			type: p.type()
+		}
 	}
-
 	mut type := w.Type.unknown
 	// Prefix/NUD
 	type_ident := p.cur()
@@ -87,23 +90,15 @@ pub fn (mut p Parser) type() types.Type {
 	}
 }
 
-// pub fn (mut p Parser) register_type(ident string, w_type w.Type) {
-// 	match w_type {
-// 		.struct {
-// 			p.types.register_ident(ident, ast.Type.user(ident, w_type))
-// 		}
-// 		else {
-// 			p.types.register_ident(ident, ast.Type.primitive(w_type))
-// 		}
-// 	}
-// }
-
 pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) types.Type {
 	return match expr {
 		ast.ErrorExpr {
 			types.Err{
 				value: expr.value
 			}
+		}
+		ast.Nil {
+			types.c_type_nil
 		}
 		ast.BoolLitExpr {
 			types.primitive(.bool)

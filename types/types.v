@@ -3,16 +3,28 @@ module types
 import w
 // import w.ast
 
+pub const c_type_nil = Type(Nil(`\0`))
 pub const c_type_void = Type(Void(0))
 pub const c_type_unknown = Type(Primitive{
 	type: .unknown
 })
 
-pub type Type = Err | Void | Primitive | TRef | Array | FnType | Map | String | Struct | FFILib
+pub type Type = Err
+	| TRef
+	| Nil
+	| Void
+	| Primitive
+	| Pointer
+	| Array
+	| FnType
+	| Map
+	| String
+	| Struct
+	| FFILib
 
 pub fn (t Type) ident() string {
 	match t {
-		Primitive, Void, Array, FnType, Map, String, Struct, Err, TRef, FFILib {
+		Primitive, Nil, Void, Pointer, Array, FnType, Map, String, Struct, Err, TRef, FFILib {
 			return t.ident()
 		}
 	}
@@ -20,7 +32,7 @@ pub fn (t Type) ident() string {
 
 pub fn (t Type) debug() string {
 	match t {
-		Primitive, Array, FnType, Map, String, Err, FFILib {
+		Primitive, Nil, Pointer, Array, FnType, Map, String, Err, FFILib {
 			return t.ident()
 		}
 		Void, Struct, TRef {
@@ -36,6 +48,7 @@ pub fn (t Type) is_unknown() bool {
 	return false
 }
 
+// TODO: get rid of this
 pub fn (t Type) w() w.Type {
 	return match t {
 		Primitive {
@@ -69,6 +82,12 @@ pub fn (t Type) w() w.Type {
 		Err {
 			panic('(${@FILE_LINE}) can not get W type of error: "${t.value.text}"')
 		}
+		Nil {
+			panic('(${@FILE_LINE}) can not get W type of Nil: "${t.ident()}"')
+		}
+		Pointer {
+			panic('(${@FILE_LINE}) can not get W type of Pointer: "${t.ident()}"')
+		}
 	}
 }
 
@@ -86,6 +105,11 @@ pub fn (obj &Object) type() Type {
 			obj
 		}
 	}
+}
+
+pub struct Pointer {
+pub:
+	type Type
 }
 
 pub struct TRef {
@@ -238,6 +262,7 @@ pub fn (f FFILib) ident() string {
 
 pub type String = u8
 pub type Void = u8
+pub type Nil = u8
 
 pub fn (tr TRef) ident() string {
 	return tr.ident
@@ -287,6 +312,14 @@ pub fn (m Map) ident() string {
 
 pub fn (s String) ident() string {
 	return 'string'
+}
+
+pub fn (n Nil) ident() string {
+	return 'NIL'
+}
+
+pub fn (p Pointer) ident() string {
+	return '&${p.type.ident()}'
 }
 
 pub fn (v Void) ident() string {

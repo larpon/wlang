@@ -145,6 +145,9 @@ pub fn (mut f Fmt) walk(stmt Stmt) string {
 
 pub fn (mut f Fmt) expr(expr Expr) string {
 	return match expr {
+		Nil {
+			'nil'
+		}
 		BoolLitExpr {
 			'${expr.value}'
 		}

@@ -11,6 +11,7 @@ import w.token
 // type EmptyStmt = u8
 
 pub type Expr = ErrorExpr
+	| Nil
 	| BoolLitExpr // true false
 	| FloatLitExpr // 1.1
 	| IntegerLitExpr // 1
@@ -52,7 +53,7 @@ pub fn (e &Expr) lookup_ident(ident string) ?Expr {
 				return e
 			}
 		}
-		ErrorExpr, BoolLitExpr, FloatLitExpr, IntegerLitExpr, StringExpr {}
+		ErrorExpr, Nil, BoolLitExpr, FloatLitExpr, IntegerLitExpr, StringExpr {}
 		InfixExpr {
 			if expr := e.left.lookup_ident(ident) {
 				return expr
@@ -162,6 +163,9 @@ pub fn (e Expr) scope_string() string {
 	return match e {
 		ErrorExpr {
 			'(${e.value})'
+		}
+		Nil {
+			'nil'
 		}
 		BoolLitExpr {
 			'${e.value}'
@@ -402,6 +406,12 @@ pub mut:
 	is_method   bool // if `true`, the first `FnParameter` will be the receiver (use `FnExpr.receiver()` method)
 	return_type ?types.Type
 	foreign_lib ?string // set to the library identifier when declared with `$foreign <lib_ident>`
+}
+
+// nil
+pub struct Nil {
+pub mut:
+	pos w.Pos
 }
 
 pub fn (fe &FnExpr) scope_type_key() string {

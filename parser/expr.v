@@ -50,6 +50,11 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 		.ident {
 			return p.ident_expr()
 		}
+		.key_nil {
+			return ast.Nil{
+				pos: tok.pos()
+			}
+		}
 		.key_true {
 			return ast.BoolLitExpr{
 				pos:   tok.pos()
