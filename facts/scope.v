@@ -26,7 +26,11 @@ pub fn Scope.new(name string) &Scope {
 pub fn (mut s Scope) merge(src &Scope) ! {
 	for src_obj_id, src_object in src.objects {
 		if _ := s.objects[src_obj_id] {
-			return error('(${@FILE_LINE}) merge failed, entry "${src_obj_id}" already exists')
+			// // TODO: figure out what we do here
+			// if s.name.starts_with('global.builtin') {
+			// 	return
+			// }
+			return error('(${@FILE_LINE}) merge failed, entry "${src_obj_id}" already exists in "${s.name}"')
 		} else {
 			s.objects[src_obj_id] = src_object
 		}
@@ -74,22 +78,27 @@ pub fn (mut s Scope) update(ident string, obj types.Object) ! {
 	if old_obj := s.objects[ident] {
 		assert old_obj.type_name() == obj.type_name() // TODO: should probably be validated much more detailed
 		$if trace_facts ? {
-			extra := if obj is types.Type {
-				': ${obj.debug()}'
-			} else {
-				''
+			extra := match obj {
+				types.Type {
+					': ${obj.debug()}'
+				}
+				types.Var {
+					': ${obj.type.debug()}'
+				}
+				else {
+					''
+				}
 			}
-			eprintln('> facts(scope:update) ${obj.type_name().all_after_last('.')} in "${s.name}" "${ident}" ${obj.type_name().all_after_last('.')}(${obj.type().debug()})${extra} (${ptr_str(s)})')
+			t := obj.type()
+			w_type := match t {
+				types.TRef { '<*${t.debug()}>' }
+				else { t.type_name().all_after_last('.') }
+			}
+
+			eprintln('> facts(scope:update) ${obj.type_name().all_after_last('.')} in "${s.name}" "${ident}" as (${w_type})${extra} (${ptr_str(s)})')
 		}
 		s.objects[ident] = obj
 		return
 	}
 	return error('"${ident}" ${obj.type_name().all_after_last('.')} (${obj.type().debug()}) not registered in scope "${s.name}" (${ptr_str(s)})')
 }
-
-// pub fn (s &Scope) eprint() {
-// 	eprintln('> facts scope ${ptr_str(s)}')
-// 	for ident, obj in s.objects {
-// 		eprintln(' * ${ident}: ${obj.type()}')
-// 	}
-// }
