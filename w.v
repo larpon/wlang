@@ -63,8 +63,8 @@ pub enum Type {
 	// comment
 }
 
-pub const c_primitives = [Type.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize,
-	.f32, .f64, .char, .rune, .bool]
+pub const c_primitives = [Type.void, .i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64,
+	.usize, .f32, .f64, .char, .rune, .bool]
 
 pub enum Keyword as u16 {
 	// as

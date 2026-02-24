@@ -673,7 +673,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	}
 
 	mut return_type := ?types.Type(none)
-	if p.cur().kind in [.ident, .key_fn] {
+	if p.cur().kind in [.ident, .key_fn, .amp] {
 		return_type = p.type()
 	}
 
