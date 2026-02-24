@@ -32,10 +32,10 @@ pub fn (t Type) ident() string {
 
 pub fn (t Type) debug() string {
 	match t {
-		Primitive, Nil, Pointer, Array, FnType, Map, String, Err, FFILib {
+		Primitive, Nil, Pointer, Array, Map, String, Err, FFILib {
 			return t.ident()
 		}
-		Void, Struct, TRef {
+		Void, FnType, Struct, TRef {
 			return t.debug()
 		}
 	}
@@ -261,13 +261,17 @@ pub fn (ft FnType) ident() string {
 	}
 	ident += ') ${return_type_ident}'.trim_space()
 
+	return ident
+}
+
+pub fn (ft FnType) debug() string {
+	mut ident := ft.ident()
 	mut foreign_type_str := ''
 	if foreign_type := ft.foreign_type {
 		ffi_lib := foreign_type as FFILib
 		foreign_type_str = ' (FFI ${ffi_lib.type} -> ${ffi_lib.lib})'
 	}
 	ident += '${foreign_type_str}'.trim_space_right()
-
 	return ident
 }
 
