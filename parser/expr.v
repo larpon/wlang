@@ -837,7 +837,7 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	}
 
 	// TODO: should be CAT check errors
-	// w_return_type := return_type.w()
+	// w_return_type := return_type // TODO: was previously ".w()" .. needs fixing in the below logic
 	// // dump(body)
 	// body_block := body as ast.BlockStmt
 	// if body_block.body.len > 0 {
@@ -848,12 +848,12 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 	// 			// if last_stmt_expr := last_stmt.expr {
 	// 			// TODO: missing functionality for looking up the type of identifiers...
 	// 			// dump(p.infer_type_from_expr(last_stmt_expr))
-	// 			// w_return_expr_type := p.infer_type_from_expr(last_stmt_expr).w()
+	// 			// w_return_expr_type := p.infer_type_from_expr(last_stmt_expr)
 	// 			// if w_return_type != w_return_expr_type {
-	// 			// 	return p.error_expr('(${@FILE_LINE}) function "${ident}" should return "${w_return_type}", not "${w_return_expr_type}"',
+	// 			// 	return p.error_expr('(${@FILE_LINE}) function "${ident}" should return "${w_return_type}", not "${w_return_expr_type.type_name()}"',
 	// 			// 		pos:     last_stmt.pos
 	// 			// 		details: w.Details{
-	// 			// 			text: 'Function "${ident}" has a return type of ${w_return_type}'
+	// 			// 			text: 'Function "${ident}" has a return type of ${w_return_type.type_name()}'
 	// 			// 		}
 	// 			// 	)
 	// 			// }
@@ -1090,7 +1090,7 @@ pub fn (mut p Parser) array_init_expr() ast.Expr {
 	if p.match(.rsbr) {
 		// []<type>{<init>}
 		type = p.type()
-		if type.w() == .unknown {
+		if type.is_unknown() {
 			return p.error_expr('(${@FILE_LINE}) expected a known type for array',
 				pos: p.cur().pos()
 			)
@@ -1142,7 +1142,7 @@ pub fn (mut p Parser) array_init_expr() ast.Expr {
 	if exprs.len > 0 {
 		type = p.infer_type_from_expr(exprs[0])
 	}
-	if type.w() == .unknown {
+	if type.is_unknown() {
 		return p.error_expr('(${@FILE_LINE}) could not infer type for array.',
 			pos: start_pos
 		)

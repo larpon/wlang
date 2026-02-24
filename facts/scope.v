@@ -44,7 +44,7 @@ pub fn (s &Scope) find(ident string) ?types.Object {
 pub fn (mut s Scope) insert(ident string, obj types.Object) ! {
 	assert ident != ''
 	if o := s.objects[ident] {
-		return error('"${ident}" ${o.type_name().all_after_last('.')} (${o.type().w()}) already registered in scope "${s.name}" (${ptr_str(s)})')
+		return error('"${ident}" ${o.type_name().all_after_last('.')} (${o.type().debug()}) already registered in scope "${s.name}" (${ptr_str(s)})')
 	}
 	$if trace_facts ? {
 		extra := match obj {
@@ -61,7 +61,7 @@ pub fn (mut s Scope) insert(ident string, obj types.Object) ! {
 		t := obj.type()
 		w_type := match t {
 			types.TRef { '<*${t.debug()}>' }
-			else { t.w().str() }
+			else { t.type_name().all_after_last('.') }
 		}
 
 		eprintln('> facts(scope:insert) ${obj.type_name().all_after_last('.')} in "${s.name}" "${ident}" as (${w_type})${extra} (${ptr_str(s)})')
@@ -79,12 +79,12 @@ pub fn (mut s Scope) update(ident string, obj types.Object) ! {
 			} else {
 				''
 			}
-			eprintln('> facts(scope:update) ${obj.type_name().all_after_last('.')} in "${s.name}" "${ident}" ${obj.type_name().all_after_last('.')}(${obj.type().w()})${extra} (${ptr_str(s)})')
+			eprintln('> facts(scope:update) ${obj.type_name().all_after_last('.')} in "${s.name}" "${ident}" ${obj.type_name().all_after_last('.')}(${obj.type().debug()})${extra} (${ptr_str(s)})')
 		}
 		s.objects[ident] = obj
 		return
 	}
-	return error('"${ident}" ${obj.type_name().all_after_last('.')} (${obj.type().w()}) not registered in scope "${s.name}" (${ptr_str(s)})')
+	return error('"${ident}" ${obj.type_name().all_after_last('.')} (${obj.type().debug()}) not registered in scope "${s.name}" (${ptr_str(s)})')
 }
 
 // pub fn (s &Scope) eprint() {

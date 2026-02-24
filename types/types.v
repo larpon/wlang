@@ -48,49 +48,6 @@ pub fn (t Type) is_unknown() bool {
 	return false
 }
 
-// TODO: get rid of this
-pub fn (t Type) w() w.Type {
-	return match t {
-		Primitive {
-			t.type
-		}
-		Void {
-			w.Type.void
-		}
-		Array {
-			w.Type.array_dynamic
-		}
-		FnType {
-			w.Type.function
-		}
-		Map {
-			w.Type.map
-		}
-		String {
-			w.Type.string
-		}
-		Struct {
-			w.Type.struct
-		}
-		FFILib {
-			w.Type.ffi_lib // TODO: use w.Type.void ???
-		}
-		TRef {
-			panic('(${@FILE_LINE}) can not get W type of TRef (type reference): "${t.scope_id}.${t.ident}"')
-			// w.Type.voidptr
-		}
-		Err {
-			panic('(${@FILE_LINE}) can not get W type of error: "${t.value.text}"')
-		}
-		Nil {
-			panic('(${@FILE_LINE}) can not get W type of Nil: "${t.ident()}"')
-		}
-		Pointer {
-			panic('(${@FILE_LINE}) can not get W type of Pointer: "${t.ident()}"')
-		}
-	}
-}
-
 pub type Object = Fn | Var | Type
 
 pub fn (obj &Object) type() Type {

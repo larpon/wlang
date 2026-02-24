@@ -23,7 +23,7 @@ pub enum Std {
 pub enum Type {
 	unknown
 	void
-	voidptr
+	// pointer
 	i8
 	i16
 	i32

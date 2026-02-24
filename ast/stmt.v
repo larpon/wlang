@@ -334,26 +334,37 @@ pub fn (sf &StructField) type() types.Field {
 	}
 }
 
-// TODO: remove
+// TODO: (re)move??
 pub fn (sf &StructField) default_value() Expr {
-	return match sf.type.w() {
-		.int {
-			IntegerLitExpr{
-				value: '0'
+	return match sf.type {
+		types.Primitive {
+			type := sf.type.type
+			match type {
+				.int {
+					IntegerLitExpr{
+						value: '0'
+					}
+				}
+				.f64 {
+					FloatLitExpr{
+						value: '0.0'
+					}
+				}
+				else {
+					panic('${@FILE_LINE} TODO for Primitive field type ${type}')
+				}
 			}
 		}
-		.string {
+		types.String {
 			StringExpr{
 				value: ''
 			}
 		}
-		.f64 {
-			FloatLitExpr{
-				value: '0.0'
-			}
+		types.Pointer {
+			Nil{}
 		}
 		else {
-			panic('${@FILE_LINE} TODO for field type ${sf.type.w()}')
+			panic('${@FILE_LINE} TODO for field type "${sf.type.type_name()}" ${sf.type.debug()}')
 		}
 	}
 }
