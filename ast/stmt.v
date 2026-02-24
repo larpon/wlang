@@ -340,14 +340,19 @@ pub fn (sf &StructField) default_value() Expr {
 		types.Primitive {
 			type := sf.type.type
 			match type {
-				.int {
+				.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .char {
 					IntegerLitExpr{
 						value: '0'
 					}
 				}
-				.f64 {
+				.f32, .f64 {
 					FloatLitExpr{
 						value: '0.0'
+					}
+				}
+				.bool {
+					BoolLitExpr{
+						value: false
 					}
 				}
 				else {
