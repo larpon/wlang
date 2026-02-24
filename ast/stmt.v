@@ -361,7 +361,7 @@ pub fn (sf &StructField) default_value() Expr {
 			}
 		}
 		types.Pointer {
-			NilExpr{}
+			NilExpr{} // TODO: in V this requires `unsafe { nil }` ... not sure we want that in W
 		}
 		else {
 			panic('${@FILE_LINE} TODO for field type "${sf.type.type_name()}" ${sf.type.debug()}')
