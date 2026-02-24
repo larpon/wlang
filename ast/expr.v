@@ -11,7 +11,7 @@ import w.token
 // type EmptyStmt = u8
 
 pub type Expr = ErrorExpr
-	| Nil
+	| NilExpr
 	| BoolLitExpr // true false
 	| FloatLitExpr // 1.1
 	| IntegerLitExpr // 1
@@ -53,7 +53,7 @@ pub fn (e &Expr) lookup_ident(ident string) ?Expr {
 				return e
 			}
 		}
-		ErrorExpr, Nil, BoolLitExpr, FloatLitExpr, IntegerLitExpr, StringExpr {}
+		ErrorExpr, NilExpr, BoolLitExpr, FloatLitExpr, IntegerLitExpr, StringExpr {}
 		InfixExpr {
 			if expr := e.left.lookup_ident(ident) {
 				return expr
@@ -164,7 +164,7 @@ pub fn (e Expr) scope_string() string {
 		ErrorExpr {
 			'(${e.value})'
 		}
-		Nil {
+		NilExpr {
 			'nil'
 		}
 		BoolLitExpr {
@@ -409,7 +409,7 @@ pub mut:
 }
 
 // nil
-pub struct Nil {
+pub struct NilExpr {
 pub mut:
 	pos w.Pos
 }

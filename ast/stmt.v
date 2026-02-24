@@ -361,7 +361,7 @@ pub fn (sf &StructField) default_value() Expr {
 			}
 		}
 		types.Pointer {
-			Nil{}
+			NilExpr{}
 		}
 		else {
 			panic('${@FILE_LINE} TODO for field type "${sf.type.type_name()}" ${sf.type.debug()}')

@@ -97,7 +97,7 @@ pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) types.Type {
 				value: expr.value
 			}
 		}
-		ast.Nil {
+		ast.NilExpr {
 			types.c_type_nil
 		}
 		ast.BoolLitExpr {

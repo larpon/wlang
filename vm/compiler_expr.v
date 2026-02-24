@@ -9,7 +9,7 @@ import w.bytecode as bc
 
 pub fn (mut c Compiler) expr(expr ast.Expr) {
 	match expr {
-		ast.Nil {
+		ast.NilExpr {
 			c.emit_op(.nil)
 		}
 		ast.PrefixExpr {
