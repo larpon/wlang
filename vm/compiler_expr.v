@@ -201,7 +201,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 							}
 						}
 					}
-					panic('(${@FILE_LINE}) could not find type of ("${ident_left}" left hand side) of member ${ident}.
+					panic('(${@FILE_LINE}) could not find type of "${ident_left}.${ident}" ("${ident_left}" left hand side) of member ${ident}.
 This can happen if "${ident_left}" is a module, figure out how far we can do comptime replacements in the CAT comptime step
 or how much can be done at run time...')
 				}
