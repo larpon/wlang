@@ -75,7 +75,7 @@ pub mut:
 	comptime StatsComptime
 	usages   map[string]map[string]Usage // map[<global.module>] -> <fqi> -> Usage  TODO: rename to call_graph ??
 	// graph         map[string][]string         // map[<global.module>] -> ['resolved','graph']
-	all_imports []string // including compile time guarded imports
+	all_imports []string // = ['builtin'] // including compile time guarded imports
 }
 
 pub fn (f &Facts) get_usage(parent_scope_id string, ident_scope_id string) Usage {

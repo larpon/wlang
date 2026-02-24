@@ -79,6 +79,11 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
+	c.include_builtin(mut code_ast, config)!
+	if code_ast.errors.len > 0 {
+		return
+	}
+
 	c.prepare(mut code_ast, config)!
 	if code_ast.errors.len > 0 {
 		return
@@ -219,6 +224,29 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 		code_ast.body = new_top_level
 		// dump(top_level_ordered)
 		// dump(code_ast)
+	}
+}
+
+// include_builtin implicitly includes the `builtin` module needed for W's builtin types and data structures.
+fn (mut c Cat) include_builtin(mut code_ast ast.AST, config FinalizeConfig) ! {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+	}
+
+	if code_ast.scope_id != 'global.builtin' {
+		// implicitly `$import builtin`
+		c.facts.stats.comptime.import_stmt++
+		code_ast.body.insert(0, ast.CompTimeStmt{
+			// pos:   w.Pos{}
+			ident: .import
+			stmt:  ast.ExprStmt{
+				expr: ast.IdentExpr{
+					value:    'builtin'
+					scope_id: code_ast.scope_id
+				}
+			}
+		})
 	}
 }
 

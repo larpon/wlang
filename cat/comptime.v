@@ -205,6 +205,7 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 	$if trace_comptime ? {
 		c.trace('>', @FN)
 		defer(fn) { c.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	assert stmt.ident == .import
 	module_ident := ((stmt.stmt as ast.ExprStmt).expr as ast.IdentExpr).value
@@ -256,6 +257,7 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 	// The module AST positions carry input_ids from the parent facts (because the lexer was
 	// created with an id registered there), so the module facts must be able to look them up.
 	facts.copy_inputs_from(c.facts)
+	facts.modules = c.facts.modules.clone() // TODO: this is messy...
 
 	facts.module_key(module_ident)
 
