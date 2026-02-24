@@ -272,7 +272,7 @@ pub fn (s String) ident() string {
 }
 
 pub fn (n Nil) ident() string {
-	return 'NIL'
+	return 'nil'
 }
 
 pub fn (p Pointer) ident() string {

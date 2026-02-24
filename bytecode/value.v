@@ -146,7 +146,7 @@ pub fn (v Value) literal() string {
 			}
 		}
 		Nil {
-			'<NIL>'
+			'nil'
 		}
 		[]Value {
 			'${v.map(it.literal())}'
