@@ -334,44 +334,8 @@ pub fn (sf &StructField) type() types.Field {
 	}
 }
 
-// TODO: (re)move??
 pub fn (sf &StructField) default_value() Expr {
-	return match sf.type {
-		types.Primitive {
-			type := sf.type.type
-			match type {
-				.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .char {
-					IntegerLitExpr{
-						value: '0'
-					}
-				}
-				.f32, .f64 {
-					FloatLitExpr{
-						value: '0.0'
-					}
-				}
-				.bool {
-					BoolLitExpr{
-						value: false
-					}
-				}
-				else {
-					panic('${@FILE_LINE} TODO for Primitive field type ${type}')
-				}
-			}
-		}
-		types.String {
-			StringExpr{
-				value: ''
-			}
-		}
-		types.Pointer {
-			NilExpr{} // TODO: in V this requires `unsafe { nil }` ... not sure we want that in W
-		}
-		else {
-			panic('${@FILE_LINE} TODO for field type "${sf.type.type_name()}" ${sf.type.debug()}')
-		}
-	}
+	return type_default_value_expr(sf.type)
 }
 
 pub struct SemicolonStmt {
