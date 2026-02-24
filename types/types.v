@@ -260,6 +260,14 @@ pub fn (ft FnType) ident() string {
 		return_type_ident = rt.ident()
 	}
 	ident += ') ${return_type_ident}'.trim_space()
+
+	mut foreign_type_str := ''
+	if foreign_type := ft.foreign_type {
+		ffi_lib := foreign_type as FFILib
+		foreign_type_str = ' (FFI ${ffi_lib.type} -> ${ffi_lib.lib})'
+	}
+	ident += '${foreign_type_str}'.trim_space_right()
+
 	return ident
 }
 
