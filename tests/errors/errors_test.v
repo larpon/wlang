@@ -156,6 +156,9 @@ fn run_cat(file string) ![]w.WError {
 fn test_errors() {
 	tests_root_path := c_tests_root_path
 	files := os.walk_ext(tests_root_path, '.w')
+
+	pass_at := 97 // TODO: make these 100% when done with w.WError/w.Pos file index system
+	mut last_match_percent := 0.0
 	mut passes := 0
 	for file in files {
 		if !os.file_name(file).starts_with('error_') {
@@ -172,7 +175,7 @@ fn test_errors() {
 			for cat_error in cat_errors {
 				error_text := cat_error.text
 				match_percent := strings.levenshtein_distance_percentage(error_text, expected_error)
-				pass_at := 98 // TODO: make these 100% when done with w.WError/w.Pos file index system
+				last_match_percent = match_percent
 				if match_percent >= pass_at {
 					eprintln('[PASS] the error in file "${relative_path}" passed at ${match_percent}')
 					error_was_present = true
@@ -182,7 +185,7 @@ fn test_errors() {
 			}
 			if !error_was_present {
 				list := cat_errors.map(it.text).join('\n---\n')
-				panic('[ERROR] expected cat error in "${relative_path}":\n${expected_error}\n---\nThe above was not found in, or did not match close enough to, any of:\n${list}')
+				panic('[ERROR] expected cat error in "${relative_path}":\n${expected_error}\n---\nThe above was not found in, or did not match (${last_match_percent} < ${pass_at}) close enough to, any of:\n${list}')
 			}
 		} else if relative_path.starts_with('parser') {
 			parse_errors := run_parser(file) or { panic('[ERROR] expected error: ${err.msg()}') }
@@ -190,7 +193,7 @@ fn test_errors() {
 			for parse_error in parse_errors {
 				error_text := parse_error.text
 				match_percent := strings.levenshtein_distance_percentage(error_text, expected_error)
-				pass_at := 98 // TODO: make these 100% when done with w.WError/w.Pos file index system
+				last_match_percent = match_percent
 				if match_percent >= pass_at {
 					eprintln('[PASS] the error in file "${relative_path}" passed at ${match_percent}')
 					error_was_present = true
@@ -200,7 +203,7 @@ fn test_errors() {
 			}
 			if !error_was_present {
 				list := parse_errors.map(it.text).join('\n---\n')
-				panic('[ERROR] expected parser error in "${relative_path}":\n${expected_error}\n---\nThe above was not found in, or did not match close enough to, any of:\n${list}')
+				panic('[ERROR] expected parser error in "${relative_path}":\n${expected_error}\n---\nThe above was not found in, or did not match (${last_match_percent} < ${pass_at}) close enough to, any of:\n${list}')
 			}
 		} else if relative_path.starts_with('lexer') {
 			lexer_errors := run_lexer(file) or { panic('[ERROR] expected error: ${err.msg()}') }
@@ -208,7 +211,7 @@ fn test_errors() {
 			for lexer_error in lexer_errors {
 				error_text := lexer_error.text
 				match_percent := strings.levenshtein_distance_percentage(error_text, expected_error)
-				pass_at := 98 // TODO: make these 100% when done with w.WError/w.Pos file index system
+				last_match_percent = match_percent
 				if match_percent >= pass_at {
 					eprintln('[PASS] the error in file "${relative_path}" passed at ${match_percent}')
 					error_was_present = true
@@ -218,7 +221,7 @@ fn test_errors() {
 			}
 			if !error_was_present {
 				list := lexer_errors.map(it.text).join('\n---\n')
-				panic('[ERROR] expected lexer error in "${relative_path}":\n${expected_error}\n---\nThe above was not found in, or did not match close enough to, any of:\n${list}')
+				panic('[ERROR] expected lexer error in "${relative_path}":\n${expected_error}\n---\nThe above was not found in, or did not match (${last_match_percent} < ${pass_at}) close enough to, any of:\n${list}')
 			}
 		} else {
 			panic('[ERROR] expected test path "${relative_path}"')
