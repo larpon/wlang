@@ -55,7 +55,7 @@ pub fn (mut p Parser) type() types.Type {
 			type: p.type()
 		}
 	}
-	mut type := w.Type.unknown
+	mut primitive_type := w.Type.unknown
 	// Prefix/NUD
 	type_ident := p.cur()
 	if p.match(.ident) {
@@ -69,7 +69,7 @@ pub fn (mut p Parser) type() types.Type {
 		} else if type_ident.lexeme == 'string' {
 			return types.Type(types.String(0))
 		} else {
-			type = w.Type.from(type_ident.lexeme) or {
+			primitive_type = w.Type.from(type_ident.lexeme) or {
 				return p.error_type('(${@FILE_LINE}) primitive type conversion of "${type_ident.lexeme}" failed.',
 					pos: pos
 				)
@@ -83,9 +83,9 @@ pub fn (mut p Parser) type() types.Type {
 		)
 	}
 
-	assert type in w.c_primitives
+	assert primitive_type in w.c_primitives
 	return types.Primitive{
-		type: type
+		type: primitive_type
 		// TODO: size
 	}
 }
