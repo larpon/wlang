@@ -158,7 +158,7 @@ pub fn (v Value) literal() string {
 			}
 			// NOTE: methods are separate FnExpr, so no need to include them here.
 			s += '}'
-			s
+			s // BUG: ' <- fixes (TS?) syntax highlighting :(
 		}
 		else {
 			v.str().all_after('(').all_before(')')
