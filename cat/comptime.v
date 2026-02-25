@@ -759,25 +759,6 @@ fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, mut expr ast.Expr) ! {
 	expr = o_expr
 }
 
-// fn locate_fn_bytecode(f &Facts, mod_name string, fn_name string) ?bc.Fn {
-// 	if mod_fn := f.fn_cache[mod_name] {
-// 		return locate_fn(mod_fn, fn_name)
-// 	}
-// 	return none
-// }
-//
-// fn locate_fn(f bc.Fn, fn_name string) ?bc.Fn {
-// 	if f.name == fn_name {
-// 		return f
-// 	}
-// 	for value in f.chunk.constants {
-// 		if value is bc.Fn {
-// 			return locate_fn(value, fn_name)
-// 		}
-// 	}
-// 	return none
-// }
-
 pub fn comptime_stats(node ast.Node) StatsComptime {
 	mut sc := StatsComptime{}
 	match node {
