@@ -400,6 +400,32 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 				for stmt in module_.body {
 					if stmt is ast.DeclStmt {
 						if stmt.ident == callee.ident {
+							if stmt.value is ast.FnExpr {
+								// mod.func(...)
+								fn_expr_val := stmt.value as ast.FnExpr
+								if _ := fn_expr_val.foreign_lib {
+									module_scope_key := ScopeKey.from_id(module_.scope_id)
+									ident_type, _ := c.facts().find_type_or_error(fn_expr_val.ident,
+										module_scope_key) or {
+										callee = stmt.value
+										break
+									}
+									if ident_type is types.FnType {
+										fn_type := ident_type as types.FnType
+										if _ := fn_type.foreign_type {
+											ffi_fn := bc.FFIFn{
+												name: fn_expr_val.ident
+												type: fn_type
+											}
+											for arg_expr in expr.args {
+												c.expr(arg_expr)
+											}
+											c.emit_call_ffi(ffi_fn, arg_count)
+											return
+										}
+									}
+								}
+							}
 							callee = stmt.value
 							break
 						}

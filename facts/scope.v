@@ -30,6 +30,17 @@ pub fn (mut s Scope) merge(src &Scope) ! {
 			// if s.name.starts_with('global.builtin') {
 			// 	return
 			// }
+			// TODO: this does not work:
+			// if obj is types.Var {
+			// 	if obj.type is types.FFILib {
+			// 		$if trace_facts ? {
+			// 			eprintln('> facts(merge) ignoring existing var "${obj.ident}" FFILib "${obj.type.ident()}" (${ptr_str(s)})')
+			// 		}
+			// 		// s.objects[src_obj_id] = src_object
+			// 		// dump(obj)
+			// 		return
+			// 	}
+			// }
 			return error('(${@FILE_LINE}) merge failed, entry "${src_obj_id}" already exists in "${s.name}"')
 		} else {
 			s.objects[src_obj_id] = src_object
