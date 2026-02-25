@@ -35,14 +35,15 @@ fn test_cmd_output() {
 			panic('${os.file_name(w_file)}: failed to read .txt file: ${err.msg()}')
 		}
 
-		res := os.execute('"${w_bin}" "${w_file}"')
+		cmd := '"${w_bin}" "${w_file}"'
+		res := os.execute(cmd)
 		if res.exit_code != 0 {
 			panic('${os.file_name(w_file)}: exit code ${res.exit_code}\n${res.output}')
 		}
 
 		actual := res.output
 		if actual != expected {
-			errs << '${os.file_name(w_file)}:\n  expected: ${expected.trim_space()}\n  actual:   ${actual.trim_space()}'
+			errs << 'command: `${cmd}`:\n${os.file_name(w_file)}:\n  expected: ${expected.trim_space()}\n  actual:   ${actual.trim_space()}'
 			continue
 		}
 		eprintln('[OK] ${os.file_name(w_file)}')
