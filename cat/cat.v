@@ -304,9 +304,9 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 
 	$if trace_facts ? {
 		if c.facts.has_main_fn {
-			eprintln('> facts ${code_ast.type} has main function')
+			eprintln('> facts AST "${code_ast.scope_id}" (${code_ast.type}) has main function')
 		} else {
-			eprintln('> facts ${code_ast.type} has NO main function')
+			eprintln('> facts AST "${code_ast.scope_id}" (${code_ast.type}) has NO main function')
 		}
 	}
 }
