@@ -25,22 +25,13 @@ pub fn Scope.new(name string) &Scope {
 
 pub fn (mut s Scope) merge(src &Scope) ! {
 	for src_obj_id, src_object in src.objects {
-		if _ := s.objects[src_obj_id] {
-			// // TODO: figure out what we do here
-			// if s.name.starts_with('global.builtin') {
-			// 	return
-			// }
-			// TODO: this does not work:
-			// if obj is types.Var {
-			// 	if obj.type is types.FFILib {
-			// 		$if trace_facts ? {
-			// 			eprintln('> facts(merge) ignoring existing var "${obj.ident}" FFILib "${obj.type.ident()}" (${ptr_str(s)})')
-			// 		}
-			// 		// s.objects[src_obj_id] = src_object
-			// 		// dump(obj)
-			// 		return
-			// 	}
-			// }
+		if existing_obj := s.objects[src_obj_id] {
+			// Allow duplicate `$system_library` declarations across `$load`-ed files
+			if existing_obj is types.Var && src_object is types.Var {
+				if existing_obj.type is types.FFILib && src_object.type is types.FFILib {
+					continue
+				}
+			}
 			return error('(${@FILE_LINE}) merge failed, entry "${src_obj_id}" already exists in "${s.name}"')
 		} else {
 			s.objects[src_obj_id] = src_object

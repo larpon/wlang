@@ -444,7 +444,20 @@ fn (mut c Cat) comptime_load(stmt ast.CompTimeStmt) ![]ast.Stmt {
 		file_code_ast.dump()
 	}
 
-	return file_code_ast.body
+	// Filter out $system_library declarations: their facts are already merged above,
+	// and keeping the CompTimeExpr in the body would cause errors in later passes.
+	mut result_stmts := []ast.Stmt{}
+	for loaded_stmt in file_code_ast.body {
+		if loaded_stmt is ast.DeclStmt {
+			if loaded_stmt.value is ast.CompTimeExpr {
+				if (loaded_stmt.value as ast.CompTimeExpr).ident == .system_library {
+					continue
+				}
+			}
+		}
+		result_stmts << loaded_stmt
+	}
+	return result_stmts
 }
 
 // comptime_run_expr runs the function in the `$run` expression and returns it's value.
