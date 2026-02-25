@@ -4,8 +4,8 @@ println(heap_mem) // nil
 heap_mem = builtin.malloc(1024 * 1024 * 1024 * 1024 * 1024)
 println('after malloc heap_mem')
 println(heap_mem) // 0x...
-println('sleep 2 seconds...')
-builtin.sleep(2)
+println('sleep 1 seconds...')
+builtin.sleep(1)
 println('freeing...')
 builtin.free(heap_mem)
 println(heap_mem) // ???
