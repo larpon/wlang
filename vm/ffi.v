@@ -185,7 +185,10 @@ Usually this is because the library could not be found. The following list of lo
 			if fn_rt_type is types.Pointer {
 				mut ffi_result := unsafe { nil }
 				ffi.call(&cif, ff_sym, &ffi_result, ff_values_ptr)
-				return bc.Value(bc.Pointer(u64(ffi_result)))
+				// dump(C.malloc(1024))
+				// dump(ffi_result)
+				// dump(&ffi_result)
+				return bc.Value(bc.Pointer(u64(&ffi_result)))
 			}
 			fn_rt := fn_rt_type as types.Primitive
 			return match fn_rt.type {
@@ -228,14 +231,8 @@ fn gen_ffi_args_offset(ffi_fn bc.FFIFn, args []bc.Value, offset int, mut val_sto
 	arg := args[offset]
 
 	if param.type is types.Pointer {
-		val_store[offset] = match arg {
-			bc.Pointer { u64(arg) }
-			u64 { u64(arg) }
-			bc.Nil { u64(0) }
-			else { u64(0) }
-		}
 		ff_args[0] = ffi.type_pointer_ref
-		ff_values[0] = unsafe { &val_store[offset] }
+		ff_values[0] = voidptr(u64(args[0] as bc.Pointer))
 		return ff_args, ff_values
 	}
 
