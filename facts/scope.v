@@ -1,6 +1,6 @@
 module facts
 
-import types
+import w.types
 
 @[heap]
 pub struct Scope {
