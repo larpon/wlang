@@ -7,7 +7,32 @@ type Nil = u8
 
 pub const c_nil = Nil(`\0`)
 
-pub type Value = Nil | f64 | int | bool | string | Fn | Closure | Struct | []Value | Map | FFIFn
+pub type Value = Nil
+	| i8
+	| i16
+	| i32
+	| int
+	| i64
+	| isize
+	| u8
+	| u16
+	| u32
+	| u64
+	| usize
+	| f32
+	| f64
+	| rune
+	| bool
+	| string
+	| Fn
+	| Closure
+	| Struct
+	| []Value
+	| Map
+	| FFIFn
+	| Pointer
+
+pub type Pointer = u64
 
 pub struct Fn {
 pub mut:
@@ -107,8 +132,10 @@ pub fn (m &Map) len() int {
 
 pub enum Kind as u8 {
 	nil
+	pointer
 	number
 	bool
+	rune
 	string
 	function
 	foreign_function
@@ -122,6 +149,9 @@ pub fn (v Value) string() string {
 	return match v {
 		Fn, Nil, Closure, []Value, Struct {
 			Value(v).literal()
+		}
+		Pointer {
+			'0x${v.hex()}'
 		}
 		else {
 			v.literal().all_after("'").all_before("'")
@@ -168,8 +198,11 @@ pub fn (v Value) literal() string {
 
 pub fn (v Value) kind() Kind {
 	return match v {
-		f64, int {
+		i8, i16, i32, int, i64, isize, u8, u16, u32, u64, usize, f32, f64 {
 			Kind.number
+		}
+		rune {
+			Kind.rune
 		}
 		bool {
 			Kind.bool
@@ -194,6 +227,9 @@ pub fn (v Value) kind() Kind {
 		}
 		Map {
 			Kind.map
+		}
+		Pointer {
+			Kind.pointer
 		}
 		Nil {
 			Kind.nil
@@ -233,13 +269,73 @@ pub fn (v Value) eq(a Value) Value {
 				return v == a
 			}
 		}
+		i8 {
+			if a is i8 {
+				return v == a
+			}
+		}
+		i16 {
+			if a is i16 {
+				return v == a
+			}
+		}
+		i32 {
+			if a is i32 {
+				return v == a
+			}
+		}
 		int {
 			if a is int {
 				return v == a
 			}
 		}
+		i64 {
+			if a is i64 {
+				return v == a
+			}
+		}
+		isize {
+			if a is isize {
+				return v == a
+			}
+		}
+		u8 {
+			if a is u8 {
+				return v == a
+			}
+		}
+		u16 {
+			if a is u16 {
+				return v == a
+			}
+		}
+		u32 {
+			if a is u32 {
+				return v == a
+			}
+		}
+		u64 {
+			if a is u64 {
+				return v == a
+			}
+		}
+		usize {
+			if a is usize {
+				return v == a
+			}
+		}
+		f32 {
+			if a is f32 {
+				return v == a
+			}
+		}
 		f64 {
 			if a is f64 {
+				return v == a
+			}
+		}
+		rune {
+			if a is rune {
 				return v == a
 			}
 		}
@@ -302,6 +398,9 @@ pub fn (v Value) eq(a Value) Value {
 		}
 		FFIFn {
 			panic('FFIFn == FFIFn not implemented')
+		}
+		Pointer {
+			panic('Pointer == Pointer not implemented')
 		}
 		Nil {
 			if a is Nil {
