@@ -107,39 +107,64 @@ Usually this is because the library could not be found. The following list of lo
 	assert ff_nargs == args.len
 
 	ff_rtype := if fn_rt_type := ffi_fn.type.return_type {
-		fn_rt := fn_rt_type as types.Primitive
-		match fn_rt.type {
-			.f64 {
-				ffi.type_f64_ref
-			}
-			.int {
-				// TODO: this is dependent on... stuff
-				ffi.type_i32_ref
-			}
-			else {
-				return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" return type "${fn_rt}" not implemented (or supported)')
+		if fn_rt_type is types.Pointer {
+			ffi.type_pointer_ref
+		} else {
+			fn_rt := fn_rt_type as types.Primitive
+			match fn_rt.type {
+				.f64 {
+					ffi.type_f64_ref
+				}
+				.int {
+					// TODO: this is dependent on... stuff
+					ffi.type_i32_ref
+				}
+				else {
+					return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" return type "${fn_rt}" not implemented (or supported)')
+				}
 			}
 		}
 	} else {
-		ffi.type_void_ref
+		// ffi.type_void_ref has size=0, but libffi's ffi_type_void has size=1
+		// (GCC sizeof(void)=1). size=0 triggers initialize_aggregate which
+		// fails because elements=nil, causing FFI_BAD_TYPEDEF. Use the real
+		// C symbol directly.
+		unsafe { &ffi.Type(voidptr(&C.ffi_type_void)) }
 	}
 
 	// dump(ffi_fn)
 	// dump(args)
+
+	// Declare at function scope so ff_args_ptr/ff_values_ptr remain valid
+	// when ffi.prep_cif and ffi.call are invoked (match-arm locals would be dangling).
+	mut ff_args_1 := unsafe { [1]&ffi.Type{} }
+	mut ff_values_1 := unsafe { [1]voidptr{} }
+	mut ff_args_2 := unsafe { [2]&ffi.Type{} }
+	mut ff_values_2 := unsafe { [2]voidptr{} }
+	// Value storage at function scope: ff_values[i] points here, keeping arg data live.
+	mut ff_val_store := [2]u64{}
 
 	mut ff_args_ptr := unsafe { nil }
 	mut ff_values_ptr := unsafe { nil }
 
 	match ff_nargs {
 		1 {
-			ff_args, ff_values := gen_1_ffi_args(ffi_fn, args)!
-			ff_args_ptr = unsafe { &ff_args }
-			ff_values_ptr = unsafe { &ff_values }
+			mut tmp_args, mut tmp_values := gen_1_ffi_args(ffi_fn, args, mut ff_val_store)!
+			unsafe {
+				ff_args_1 = tmp_args
+				ff_values_1 = tmp_values
+			}
+			ff_args_ptr = unsafe { &ff_args_1 }
+			ff_values_ptr = unsafe { &ff_values_1 }
 		}
 		2 {
-			ff_args, ff_values := gen_2_ffi_args(ffi_fn, args)!
-			ff_args_ptr = unsafe { &ff_args }
-			ff_values_ptr = unsafe { &ff_values }
+			mut tmp_args, mut tmp_values := gen_2_ffi_args(ffi_fn, args, mut ff_val_store)!
+			unsafe {
+				ff_args_2 = tmp_args
+				ff_values_2 = tmp_values
+			}
+			ff_args_ptr = unsafe { &ff_args_2 }
+			ff_values_ptr = unsafe { &ff_values_2 }
 		}
 		else {
 			return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" support for ${ff_nargs} not implemented (or supported)')
@@ -151,6 +176,11 @@ Usually this is because the library could not be found. The following list of lo
 	prep_cif_res := ffi.prep_cif(&cif, ffi.c_default_abi, ff_nargs, ff_rtype, ff_args_ptr)
 	if prep_cif_res == .ok {
 		if fn_rt_type := ffi_fn.type.return_type {
+			if fn_rt_type is types.Pointer {
+				mut ffi_result := unsafe { nil }
+				ffi.call(&cif, ff_sym, &ffi_result, ff_values_ptr)
+				return bc.Value(bc.Pointer(u64(ffi_result)))
+			}
 			fn_rt := fn_rt_type as types.Primitive
 			return match fn_rt.type {
 				.f64 {
@@ -178,56 +208,79 @@ Usually this is because the library could not be found. The following list of lo
 	return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" failed. Debugging is probably needed')
 }
 
-fn gen_ffi_args_offset(ffi_fn bc.FFIFn, args []bc.Value, offset int) !([1]&ffi.Type, [1]voidptr) {
+fn gen_ffi_args_offset(ffi_fn bc.FFIFn, args []bc.Value, offset int, mut val_store [2]u64) !([1]&ffi.Type, [1]voidptr) {
 	mut ff_args := unsafe { [1]&ffi.Type{} }
 	mut ff_values := unsafe { [1]voidptr{} }
 
 	// Initialize the argument info vector(s) (type + value)
 	param := ffi_fn.type.params[offset]
+	arg := args[offset]
+
+	if param.type is types.Pointer {
+		val_store[offset] = match arg {
+			bc.Pointer { u64(arg) }
+			u64 { u64(arg) }
+			bc.Nil { u64(0) }
+			else { u64(0) }
+		}
+		ff_args[0] = ffi.type_pointer_ref
+		ff_values[0] = unsafe { &val_store[offset] }
+		return ff_args, ff_values
+	}
+
 	arg_t := param.type as types.Primitive
-	ffi_type := match arg_t.type {
+	match arg_t.type {
 		.f64 {
-			ffi.type_f64_ref
+			mut ff_arg := match arg {
+				f64 { f64(arg) }
+				int { f64(int(arg)) }
+				else { f64(0) }
+			}
+			// Bit-cast f64 into val_store so libffi reads the correct double via *(double*)ptr
+			val_store[offset] = unsafe { *(&u64(voidptr(&ff_arg))) }
+			ff_args[0] = ffi.type_f64_ref
+			ff_values[0] = unsafe { &val_store[offset] }
+			return ff_args, ff_values
 		}
 		.int {
-			// TODO: this is dependent on... stuff
-			ffi.type_i32_ref
+			val_store[offset] = u64(match arg {
+				int { int(arg) }
+				f64 { int(f64(arg)) }
+				else { int(0) }
+			})
+			ff_args[0] = ffi.type_i32_ref
+			ff_values[0] = unsafe { &val_store[offset] }
+			return ff_args, ff_values
+		}
+		.usize, .u64 {
+			val_store[offset] = match arg {
+				int { u64(int(arg)) }
+				u64 { u64(arg) }
+				usize { u64(usize(arg)) }
+				else { u64(0) }
+			}
+			ff_args[0] = ffi.type_u64_ref
+			ff_values[0] = unsafe { &val_store[offset] }
+			return ff_args, ff_values
 		}
 		else {
 			return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" argument "${param.ident}" type "${arg_t}" not implemented (or supported)')
 		}
 	}
+	return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" argument "${param.ident}" unreachable')
+}
 
-	arg := args[offset]
-
-	ff_arg := match arg {
-		f64 {
-			arg as f64
-		}
-		int {
-			arg as int
-		}
-		else {
-			return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" argument "${param.ident}" type conversion "${arg}" not implemented (or supported)')
-		}
-	}
-
-	ff_args[0] = ffi_type
-	ff_values[0] = &ff_arg
+fn gen_1_ffi_args(ffi_fn bc.FFIFn, args []bc.Value, mut val_store [2]u64) !([1]&ffi.Type, [1]voidptr) {
+	ff_args, ff_values := gen_ffi_args_offset(ffi_fn, args, 0, mut val_store)!
 	return ff_args, ff_values
 }
 
-fn gen_1_ffi_args(ffi_fn bc.FFIFn, args []bc.Value) !([1]&ffi.Type, [1]voidptr) {
-	ff_args, ff_values := gen_ffi_args_offset(ffi_fn, args, 0)!
-	return ff_args, ff_values
-}
-
-fn gen_2_ffi_args(ffi_fn bc.FFIFn, args []bc.Value) !([2]&ffi.Type, [2]voidptr) {
+fn gen_2_ffi_args(ffi_fn bc.FFIFn, args []bc.Value, mut val_store [2]u64) !([2]&ffi.Type, [2]voidptr) {
 	mut ff_args := unsafe { [2]&ffi.Type{} }
 	mut ff_values := unsafe { [2]voidptr{} }
 
-	ff_args_0, ff_values_0 := gen_ffi_args_offset(ffi_fn, args, 0)!
-	ff_args_1, ff_values_1 := gen_ffi_args_offset(ffi_fn, args, 1)!
+	ff_args_0, ff_values_0 := gen_ffi_args_offset(ffi_fn, args, 0, mut val_store)!
+	ff_args_1, ff_values_1 := gen_ffi_args_offset(ffi_fn, args, 1, mut val_store)!
 
 	unsafe {
 		ff_args[0] = ff_args_0[0]

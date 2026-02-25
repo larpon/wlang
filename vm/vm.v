@@ -360,9 +360,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 					v.runtime_error('(${@FILE_LINE}) error calling FFI function "${ffi_fn.name}": ${err.msg()}')
 					return .runtime_error
 				}
-				if _ := ffi_fn.type.return_type {
-					v.stack_push(ffi_value)
-				}
+				v.stack_push(ffi_value)
 			}
 			.jump, .loop {
 				address := frame.read_short()
