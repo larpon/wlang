@@ -119,8 +119,14 @@ Usually this is because the library could not be found. The following list of lo
 					// TODO: this is dependent on... stuff
 					ffi.type_i32_ref
 				}
+				.i32 {
+					ffi.type_i32_ref
+				}
+				.u32 {
+					ffi.type_u32_ref
+				}
 				else {
-					return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" return type "${fn_rt}" not implemented (or supported)')
+					return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" return type "${fn_rt.ident()}" not implemented (or supported)')
 				}
 			}
 		}
@@ -188,8 +194,13 @@ Usually this is because the library could not be found. The following list of lo
 					ffi.call(&cif, ff_sym, &ffi_result, ff_values_ptr)
 					bc.Value(ffi_result)
 				}
-				.int {
+				.int, .i32 {
 					mut ffi_result := int(0)
+					ffi.call(&cif, ff_sym, &ffi_result, ff_values_ptr)
+					bc.Value(ffi_result)
+				}
+				.u32 {
+					mut ffi_result := u32(0)
 					ffi.call(&cif, ff_sym, &ffi_result, ff_values_ptr)
 					bc.Value(ffi_result)
 				}
@@ -252,6 +263,16 @@ fn gen_ffi_args_offset(ffi_fn bc.FFIFn, args []bc.Value, offset int, mut val_sto
 			ff_values[0] = unsafe { &val_store[offset] }
 			return ff_args, ff_values
 		}
+		.u32 {
+			val_store[offset] = u64(match arg {
+				int { u32(arg) }
+				f64 { u32(f64(arg)) }
+				else { u32(0) }
+			})
+			ff_args[0] = ffi.type_u32_ref
+			ff_values[0] = unsafe { &val_store[offset] }
+			return ff_args, ff_values
+		}
 		.usize, .u64 {
 			val_store[offset] = match arg {
 				int { u64(int(arg)) }
@@ -264,7 +285,7 @@ fn gen_ffi_args_offset(ffi_fn bc.FFIFn, args []bc.Value, offset int, mut val_sto
 			return ff_args, ff_values
 		}
 		else {
-			return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" argument "${param.ident}" type "${arg_t}" not implemented (or supported)')
+			return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" argument "${param.ident}" type "${arg_t.ident()}" not implemented (or supported)')
 		}
 	}
 	return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" argument "${param.ident}" unreachable')
