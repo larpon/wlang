@@ -614,6 +614,7 @@ pub fn (mut f Facts) merge(src &Facts) ! {
 }
 
 pub fn (mut f Facts) init_builtin_types() {
+	f.stats.all_imports << 'builtin'
 	// mut global_scope := f.scope(ScopeKey.from_id('global'))
 	// array_struct := types.Struct{
 	// 	ident:  'array'
