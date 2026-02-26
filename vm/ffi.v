@@ -84,62 +84,93 @@ pub fn (mut f FFI) ensure_access(ffi_fn bc.FFIFn) ! {
 	f.system_libs[lib] = dyn_lib
 }
 
-pub fn (mut f FFI) call(ffi_fn bc.FFIFn, args []bc.Value) !bc.Value {
+fn (mut f FFI) resolve_sym(ffi_fn bc.FFIFn) !voidptr {
 	ffi_lib := if foreign_type := ffi_fn.type.foreign_type {
 		foreign_type as types.FFILib
 	} else {
 		return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" type have no foreign type')
 	}
-	lib := ffi_lib.lib
-	mut ffi_dyn_lib := f.system_libs[lib] or {
+	mut ffi_dyn_lib := f.system_libs[ffi_lib.lib] or {
 		return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" not found in dynamic libraries')
 	}
-
-	func := ffi_fn.name
 	mut dl_loader := ffi_dyn_lib.loader
-	ff_sym := dl_loader.get_sym(func) or {
-		return error('(${@FILE_LINE}) FFI loader could not load "${func}" from ${dl_loader.key}: ${err.msg()}.
+	ff_sym := dl_loader.get_sym(ffi_fn.name) or {
+		return error('(${@FILE_LINE}) FFI loader could not load "${ffi_fn.name}" from ${dl_loader.key}: ${err.msg()}.
 Usually this is because the library could not be found. The following list of locations was searched: ${dl_loader.paths}')
 	}
-	assert !isnil(ff_sym), 'The symbol for ${func} was not loaded correctly by the `dl` module...'
+	assert !isnil(ff_sym), 'The symbol for ${ffi_fn.name} was not loaded correctly by the `dl` module...'
+	return ff_sym
+}
 
-	ff_nargs := u32(ffi_fn.type.params.len)
-	assert ff_nargs == args.len
-
-	ff_rtype := if fn_rt_type := ffi_fn.type.return_type {
-		if fn_rt_type is types.Pointer {
-			ffi.type_pointer_ref
-		} else {
-			fn_rt := fn_rt_type as types.Primitive
-			match fn_rt.type {
-				.f64 {
-					ffi.type_f64_ref
-				}
-				.int {
-					// TODO: this is dependent on... stuff
-					ffi.type_i32_ref
-				}
-				.i32 {
-					ffi.type_i32_ref
-				}
-				.u32 {
-					ffi.type_u32_ref
-				}
-				else {
-					return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" return type "${fn_rt.ident()}" not implemented (or supported)')
-				}
-			}
-		}
-	} else {
+fn rtype_for(ffi_fn bc.FFIFn) !&ffi.Type {
+	fn_rt_type := ffi_fn.type.return_type or {
 		// ffi.type_void_ref has size=0, but libffi's ffi_type_void has size=1
 		// (GCC sizeof(void)=1). size=0 triggers initialize_aggregate which
 		// fails because elements=nil, causing FFI_BAD_TYPEDEF. Use the real
 		// C symbol directly.
-		unsafe { &ffi.Type(voidptr(&C.ffi_type_void)) }
+		return unsafe { &ffi.Type(voidptr(&C.ffi_type_void)) }
 	}
 
-	// dump(ffi_fn)
-	// dump(args)
+	if fn_rt_type is types.Pointer {
+		return ffi.type_pointer_ref
+	}
+	fn_rt := fn_rt_type as types.Primitive
+	return match fn_rt.type {
+		.f64 {
+			ffi.type_f64_ref
+		}
+		.int, .i32 {
+			// TODO: this is dependent on... stuff
+			ffi.type_i32_ref
+		}
+		.u32 {
+			ffi.type_u32_ref
+		}
+		else {
+			error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" return type "${fn_rt.ident()}" not implemented (or supported)')
+		}
+	}
+}
+
+fn invoke(ffi_fn bc.FFIFn, cif &ffi.Cif, ff_sym voidptr, ff_values_ptr voidptr) !bc.Value {
+	fn_rt_type := ffi_fn.type.return_type or {
+		ffi.call(cif, ff_sym, unsafe { nil }, ff_values_ptr)
+		return bc.Value(bc.c_nil)
+	}
+
+	if fn_rt_type is types.Pointer {
+		mut result := unsafe { nil }
+		ffi.call(cif, ff_sym, &result, ff_values_ptr)
+		return bc.Value(bc.Pointer(u64(&result)))
+	}
+	fn_rt := fn_rt_type as types.Primitive
+	return match fn_rt.type {
+		.f64 {
+			mut result := f64(0)
+			ffi.call(cif, ff_sym, &result, ff_values_ptr)
+			bc.Value(result)
+		}
+		.int, .i32 {
+			mut result := int(0)
+			ffi.call(cif, ff_sym, &result, ff_values_ptr)
+			bc.Value(result)
+		}
+		.u32 {
+			mut result := u32(0)
+			ffi.call(cif, ff_sym, &result, ff_values_ptr)
+			bc.Value(result)
+		}
+		else {
+			error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" return type "${fn_rt}" not implemented (or supported)')
+		}
+	}
+}
+
+pub fn (mut f FFI) call(ffi_fn bc.FFIFn, args []bc.Value) !bc.Value {
+	ff_sym := f.resolve_sym(ffi_fn)!
+	ff_nargs := u32(ffi_fn.type.params.len)
+	assert ff_nargs == args.len
+	ff_rtype := rtype_for(ffi_fn)!
 
 	// Declare at function scope so ff_args_ptr/ff_values_ptr remain valid
 	// when ffi.prep_cif and ffi.call are invoked (match-arm locals would be dangling).
@@ -178,48 +209,12 @@ Usually this is because the library could not be found. The following list of lo
 	}
 
 	mut cif := ffi.Cif{}
-	// Initialize the cif
 	prep_cif_res := ffi.prep_cif(&cif, ffi.c_default_abi, ff_nargs, ff_rtype, ff_args_ptr)
-	if prep_cif_res == .ok {
-		if fn_rt_type := ffi_fn.type.return_type {
-			if fn_rt_type is types.Pointer {
-				mut ffi_result := unsafe { nil }
-				ffi.call(&cif, ff_sym, &ffi_result, ff_values_ptr)
-				// dump(C.malloc(1024))
-				// dump(ffi_result)
-				// dump(&ffi_result)
-				return bc.Value(bc.Pointer(u64(&ffi_result)))
-			}
-			fn_rt := fn_rt_type as types.Primitive
-			return match fn_rt.type {
-				.f64 {
-					mut ffi_result := f64(0)
-					ffi.call(&cif, ff_sym, &ffi_result, ff_values_ptr)
-					bc.Value(ffi_result)
-				}
-				.int, .i32 {
-					mut ffi_result := int(0)
-					ffi.call(&cif, ff_sym, &ffi_result, ff_values_ptr)
-					bc.Value(ffi_result)
-				}
-				.u32 {
-					mut ffi_result := u32(0)
-					ffi.call(&cif, ff_sym, &ffi_result, ff_values_ptr)
-					bc.Value(ffi_result)
-				}
-				else {
-					error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" return type "${fn_rt}" not implemented (or supported)')
-				}
-			}
-		} else {
-			ffi.call(&cif, ff_sym, unsafe { nil }, ff_values_ptr)
-			return bc.Value(bc.c_nil)
-		}
-	} else {
-		panic('the preparation of the call interface for "${func}" failed at runtime.
+	if prep_cif_res != .ok {
+		panic('the preparation of the call interface for "${ffi_fn.name}" failed at runtime.
 	 This is an unknown state. The `ffi.prep_cif` function returned: ${prep_cif_res}.')
 	}
-	return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" failed. Debugging is probably needed')
+	return invoke(ffi_fn, &cif, ff_sym, ff_values_ptr)!
 }
 
 fn gen_ffi_args_offset(ffi_fn bc.FFIFn, args []bc.Value, offset int, mut val_store [2]u64) !([1]&ffi.Type, [1]voidptr) {
