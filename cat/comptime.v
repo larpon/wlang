@@ -261,6 +261,12 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 
 	facts.module_key(module_ident)
 
+	// Register a placeholder before finalization to break cyclic imports.
+	// Without this, a module imported by builtin (e.g. mem) gets $import builtin
+	// injected by include_builtin, which would re-enter comptime_import("builtin")
+	// before builtin's own entry is registered — causing infinite recursion.
+	facts.modules[module_ident] = ast.AST{}
+
 	mut p := parser.make(
 		tokens: tokens
 		buffer: l.buffer

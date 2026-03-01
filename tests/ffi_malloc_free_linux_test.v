@@ -55,7 +55,8 @@ fn test_ffi_malloc_allocates_and_free_releases_virtual_memory() {
 		// The allocation is intentionally not freed here; it is reclaimed by the OS
 		// when the test process exits.
 		run_w_source_ffi('
-			malloc(${alloc_size})
+			\$import mem
+			mem.malloc(${alloc_size})
 		')!
 
 		vm_after_malloc := get_vm_size_kb()
@@ -65,8 +66,9 @@ fn test_ffi_malloc_allocates_and_free_releases_virtual_memory() {
 		// baseline. If free works: VmSize stays near vm_after_malloc (net zero).
 		// If free fails: VmSize grows by another 256MB.
 		run_w_source_ffi('
-			heap_mem := malloc(${alloc_size})
-			free(heap_mem)
+			\$import mem
+			heap_mem := mem.malloc(${alloc_size})
+			mem.free(heap_mem)
 		')!
 
 		vm_after_free := get_vm_size_kb()
