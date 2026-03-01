@@ -312,7 +312,7 @@ pub mut:
 	pos w.Pos
 }
 
-// `return`
+// `return (<expr>)`
 pub struct ReturnStmt {
 pub mut:
 	pos  w.Pos
