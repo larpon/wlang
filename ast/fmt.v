@@ -73,20 +73,29 @@ pub fn (mut f Fmt) walk(stmt Stmt) string {
 			s += '${indents}println(${expr})\n'
 		}
 		ForStmt {
-			mut init := ''
-			if nit := stmt.init {
-				init = ' ${f.walk(nit).trim('\n ')};'
+			if stmt.style == .for_in_range {
+				if cnd := stmt.cond {
+					if inc := stmt.incr {
+						body := ' ${f.walk(stmt.body).trim(' ')}'
+						s += '${indents}for ${stmt.ident} in ${f.expr(cnd)}..${f.expr(inc)}${body}'
+					}
+				}
+			} else {
+				mut init := ''
+				if nit := stmt.init {
+					init = ' ${f.walk(nit).trim('\n ')};'
+				}
+				mut cond := ''
+				if cnd := stmt.cond {
+					cond = ' ${f.expr(cnd).trim('\n ')};'
+				}
+				mut incr := ''
+				if inc := stmt.incr {
+					incr = ' ${f.expr(inc).trim('\n ')}'
+				}
+				body := ' ${f.walk(stmt.body).trim(' ')}'
+				s += '${indents}for${init}${cond}${incr}${body}'
 			}
-			mut cond := ''
-			if cnd := stmt.cond {
-				cond = ' ${f.expr(cnd).trim('\n ')};'
-			}
-			mut incr := ''
-			if inc := stmt.incr {
-				incr = ' ${f.expr(inc).trim('\n ')}'
-			}
-			body := ' ${f.walk(stmt.body).trim(' ')}'
-			s += '${indents}for${init}${cond}${incr}${body}'
 		}
 		ExprStmt {
 			s += '${indents}${f.expr(stmt.expr)}\n'

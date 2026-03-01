@@ -398,6 +398,38 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 		p.facts.scope_leave($res())
 	}
 
+	// `for <ident> in <start>..<end> { <body> }`
+	if p.cur().kind == .ident && p.peek(1).kind == .key_in {
+		ident_tok := p.cur()
+		p.expect(.ident) or {
+			return p.error_stmt('(${@FILE_LINE}) could not parse for-in range ident: ${err.msg()}',
+				pos: ident_tok.pos()
+			)
+		}
+		p.expect(.key_in) or {
+			return p.error_stmt('(${@FILE_LINE}) expected `in` in for-in range: ${err.msg()}',
+				pos: p.cur().pos()
+			)
+		}
+		start_expr := p.expr(.lowest)
+		range_pos := p.cur().pos()
+		p.expect(.dot_dot) or {
+			return p.error_stmt('(${@FILE_LINE}) expected `..` in for-in range: ${err.msg()}',
+				pos: range_pos
+			)
+		}
+		end_expr := p.expr(.lowest)
+		body_stmt := p.block_stmt(is_scoped: false)
+		return ast.ForStmt{
+			pos:   start_pos
+			cond:  start_expr
+			incr:  end_expr
+			body:  body_stmt
+			style: .for_in_range
+			ident: ident_tok.lexeme
+		}
+	}
+
 	// infinite loop
 	// `for <{block stmt}>`
 	if p.cur().kind == .lcbr {

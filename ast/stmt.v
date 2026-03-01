@@ -26,6 +26,7 @@ pub type Stmt = ErrorStmt
 pub enum LoopStyle {
 	for
 	while
+	for_in_range
 }
 
 pub fn (s &Stmt) lookup_ident(ident string) ?Expr {
@@ -163,11 +164,35 @@ pub fn (s Stmt) scope_string() string {
 			'if (${s.cond.scope_string()}) { ${s.body.scope_string()} } ${elifs}${els}'
 		}
 		ForStmt {
-			// init ?Stmt
-			// cond ?Expr
-			// incr ?Expr
-			// body Stmt
-			'TODO ForStmt'
+			match s.style {
+				.for_in_range {
+					cnd_str := if cnd := s.cond { cnd.scope_string() } else { '?' }
+					inc_str := if inc := s.incr { inc.scope_string() } else { '?' }
+					'for ${s.ident} in ${cnd_str}..${inc_str}'
+				}
+				.while {
+					mut cond := ''
+					if cnd := s.cond {
+						cond = ' ${cnd.scope_string()}'
+					}
+					'for${cond} { ${s.body.scope_string()} }'
+				}
+				.for {
+					mut init := ''
+					if nit := s.init {
+						init = ' ${nit.scope_string()};'
+					}
+					mut cond := ''
+					if cnd := s.cond {
+						cond = ' ${cnd.scope_string()};'
+					}
+					mut incr := ''
+					if inc := s.incr {
+						incr = ' ${inc.scope_string()}'
+					}
+					'for${init}${cond}${incr} { ${s.body.scope_string()} }'
+				}
+			}
 		}
 		BreakStmt {
 			'break'
@@ -262,14 +287,17 @@ pub mut:
 }
 
 // `for (<stmt>); (<expr>); (<expr>) <{block stmt}>`
+// `for <expr> <{block stmt}>`
+// `for <ident> in <expr>..<expr> <{block stmt}>`
 pub struct ForStmt {
 pub mut:
 	pos   w.Pos
 	init  ?Stmt
-	cond  ?Expr
-	incr  ?Expr
+	cond  ?Expr // while, for_in_range: start expr
+	incr  ?Expr // for_in_range: end expr
 	body  Stmt
 	style LoopStyle
+	ident string // for_in_range: loop variable name ('' otherwise)
 }
 
 // `break`

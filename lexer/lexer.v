@@ -342,7 +342,7 @@ pub fn (mut l Lexer) number() token.Token {
 	}
 	l.lexeme += ch_ascii
 	mut ch_peek_1 := l.peek(1)
-	if !is_number(ch_peek_1) {
+	if !is_number(ch_peek_1) || (ch_peek_1 == `.` && l.peek(2) == `.`) {
 		return token.make(.number, l.lexeme, pos)
 	}
 	for !l.done() {
@@ -350,7 +350,7 @@ pub fn (mut l Lexer) number() token.Token {
 		ch_ascii = ch.ascii_str()
 		ch_peek_1 = l.peek(1)
 		l.lexeme += ch_ascii
-		if !is_number(ch_peek_1) {
+		if !is_number(ch_peek_1) || (ch_peek_1 == `.` && l.peek(2) == `.`) {
 			return token.make(.number, l.lexeme, pos)
 		}
 	}

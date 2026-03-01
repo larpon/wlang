@@ -271,45 +271,104 @@ pub fn (mut c Compiler) for_stmt(stmt ast.ForStmt) {
 		// These are typically emitted by `break` statements.
 		c.patch_ends(.loop_end, patch_from)
 	}
+	match stmt.style {
+		.for { c.for_stmt_classic(stmt) }
+		.while { c.for_stmt_while(stmt) }
+		.for_in_range { c.for_stmt_in_range(stmt) }
+	}
+}
 
-	if stmt.style == .while {
-		loop_start_pos := c.code_end()
-
-		mut exit_jump := -1
-		if cond := stmt.cond {
-			c.expr(cond) // initializer or while-condition
-			// if c.is_last_op(.pop) {
-			// 	c.remove_last_op()
-			// }
-			exit_jump = c.emit_jump(.jump_if_false)
-			c.emit_op(.pop) // eat condition result left on the stack.
-		} else {
-			c.error('(${@FILE_LINE}) while-style for loops should always have a condition available',
-				pos: stmt.pos
-			)
-			return
-		}
-		// compile loop body
-		c.stmt(stmt.body)
-
-		if c.continues.len > 0 {
-			// `continue` statements emits jump positions, patch them here
-			continue_from := c.code_end()
-			for continue_pos in c.continues {
-				c.patch_jump(continue_pos, continue_from)
-			}
-		}
-
-		c.emit_loop(loop_start_pos)
-
-		c.patch_jump(exit_jump, c.code_end())
-		c.emit_op(.pop)
-
+fn (mut c Compiler) for_stmt_in_range(stmt ast.ForStmt) {
+	start := stmt.cond or {
+		c.error('(${@FILE_LINE}) for in range missing start expression', pos: stmt.pos)
 		return
 	}
 
-	// if stmt.style == .for {
+	end := stmt.incr or {
+		c.error('(${@FILE_LINE}) for in range missing end expression', pos: stmt.pos)
+		return
+	}
 
+	c.expr(start)
+	symbol := c.define_var(stmt.ident, is_const: false)
+	if symbol.scope == .global {
+		c.emit_op_byte(.set_global, u8(symbol.index))
+	} else {
+		c.emit_op_byte(.set_local, u8(symbol.index))
+	}
+
+	loop_start_pos := c.code_end()
+
+	// condition n < end
+	c.load_symbol(symbol)
+	c.expr(end)
+	c.emit_op(.lt)
+	exit_jump := c.emit_jump(.jump_if_false)
+	c.emit_op(.pop) // eat condition bool
+
+	// Body
+	c.stmt(stmt.body)
+
+	if c.continues.len > 0 {
+		continue_from := c.code_end()
+		for continue_pos in c.continues {
+			c.patch_jump(continue_pos, continue_from)
+		}
+	}
+
+	// increment n = n + 1
+	c.load_symbol(symbol)
+	c.emit_constant(int(1))
+	c.emit_op(.add)
+	if symbol.scope == .global {
+		c.emit_op_byte(.set_global, u8(symbol.index))
+	} else {
+		c.emit_op_byte(.set_local, u8(symbol.index))
+	}
+
+	// Loop back
+	c.emit_loop(loop_start_pos)
+
+	// Patch exit
+	c.patch_jump(exit_jump, c.code_end())
+	c.emit_op(.pop) // eat false condition bool
+}
+
+fn (mut c Compiler) for_stmt_while(stmt ast.ForStmt) {
+	loop_start_pos := c.code_end()
+
+	mut exit_jump := -1
+	if cond := stmt.cond {
+		c.expr(cond) // initializer or while-condition
+		// if c.is_last_op(.pop) {
+		// 	c.remove_last_op()
+		// }
+		exit_jump = c.emit_jump(.jump_if_false)
+		c.emit_op(.pop) // eat condition result left on the stack.
+	} else {
+		c.error('(${@FILE_LINE}) while-style for loops should always have a condition available',
+			pos: stmt.pos
+		)
+		return
+	}
+	// compile loop body
+	c.stmt(stmt.body)
+
+	if c.continues.len > 0 {
+		// `continue` statements emits jump positions, patch them here
+		continue_from := c.code_end()
+		for continue_pos in c.continues {
+			c.patch_jump(continue_pos, continue_from)
+		}
+	}
+
+	c.emit_loop(loop_start_pos)
+
+	c.patch_jump(exit_jump, c.code_end())
+	c.emit_op(.pop)
+}
+
+fn (mut c Compiler) for_stmt_classic(stmt ast.ForStmt) {
 	// initializer
 	if init := stmt.init {
 		c.stmt(init)
