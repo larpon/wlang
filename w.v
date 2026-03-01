@@ -3,6 +3,8 @@ module w
 import os
 
 pub const c_global_ident = 'global'
+pub const c_builtin_ident = 'builtin'
+pub const c_builtin_scope = 'global.builtin'
 pub const c_main_fn_ident = 'main'
 pub const c_main_fn_scope = 'global.main'
 pub const c_main_fn_scope_id = 'global.main.main'

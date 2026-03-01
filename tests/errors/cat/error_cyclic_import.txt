@@ -1,0 +1,7 @@
+error_cyclic_import.w:1:2: error: (comptime.v:105) cycle_a.w:1:2: error: (comptime.v:105) cycle_b.w:1:2: error: (comptime.v:105) (comptime.v:219) cyclic $import: circular dependency detected at: global.cycle_a
+$import cycle_a
+ ~~~~~~
+$import cycle_b
+ ~~~~~~
+$import cycle_a
+ ~~~~~~

@@ -45,6 +45,14 @@ pub fn (mut s Solver) reset() {
 	s.visiting.clear()
 }
 
+// reset_traversal resets only the traversal state, keeping the graph intact.
+// Use before re-running resolve() on an incrementally-built graph.
+pub fn (mut s Solver) reset_traversal() {
+	s.resolved.clear()
+	s.visited.clear()
+	s.visiting.clear()
+}
+
 // resolve calculates the order of ids
 pub fn (mut s Solver) resolve() ![]string {
 	for node, _ in s.graph {

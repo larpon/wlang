@@ -250,8 +250,8 @@ pub:
 
 pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?types.Object, &Scope) {
 	if key.s.len == 0 {
-		if config.builtin_fallback && 'builtin' in f.stats.all_imports {
-			builtin_key := ScopeKey.from_id('global.builtin')
+		if config.builtin_fallback && w.c_builtin_ident in f.stats.all_imports {
+			builtin_key := ScopeKey.from_id(w.c_builtin_scope)
 			return f.find_object(ident, builtin_key, FindConfig{
 				refs:             config.refs
 				var_refs:         config.var_refs
@@ -623,7 +623,7 @@ pub fn (mut f Facts) merge(src &Facts) ! {
 }
 
 pub fn (mut f Facts) init_builtin_types() {
-	f.stats.all_imports << 'builtin'
+	f.stats.all_imports << w.c_builtin_ident
 	// mut global_scope := f.scope(ScopeKey.from_id('global'))
 	// array_struct := types.Struct{
 	// 	ident:  'array'

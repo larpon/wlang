@@ -3,6 +3,7 @@ module cat
 
 import w
 import w.ast
+import w.dag
 import w.vm
 import w.facts as _ { Facts, ScopeKey, Usage }
 import w.types
@@ -43,6 +44,7 @@ mut:
 	comptime_if_compiler vm.Compiler
 	comptime_calls       u16
 	comptime_stack       []ComptimeState
+	module_solver        dag.Solver // accumulates imports for cycle detection. Not saved/restored in ComptimeState intentionally.
 }
 
 fn (mut c Cat) push_comptime_state() {
@@ -234,7 +236,7 @@ fn (mut c Cat) include_builtin(mut code_ast ast.AST, config FinalizeConfig) ! {
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
-	if code_ast.scope_id != 'global.builtin' {
+	if code_ast.scope_id != w.c_builtin_scope {
 		// implicitly `$import builtin`
 		c.facts.stats.comptime.import_stmt++
 		code_ast.body.insert(0, ast.CompTimeStmt{
@@ -242,7 +244,7 @@ fn (mut c Cat) include_builtin(mut code_ast ast.AST, config FinalizeConfig) ! {
 			ident: .import
 			stmt:  ast.ExprStmt{
 				expr: ast.IdentExpr{
-					value:    'builtin'
+					value:    w.c_builtin_ident
 					scope_id: code_ast.scope_id
 				}
 			}

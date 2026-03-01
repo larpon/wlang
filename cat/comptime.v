@@ -102,11 +102,10 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 						// .import results in a module AST added to internal `facts.modules`
 						c.facts.stats.comptime.import_stmt--
 						c.comptime_import(stmt) or {
-							return error('(${@FILE_LINE}) CompTimeStmt "${stmt.ident}" failed: ${err.msg()}')
-							// code_ast.error('(${@FILE_LINE}) ${err.msg()}',
-							// 	pos: stmt.pos
-							// )
-							// return
+							code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+								pos: stmt.pos
+							)
+							return
 						}
 					}
 					.if {
@@ -209,6 +208,17 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 	}
 	assert stmt.ident == .import
 	module_ident := ((stmt.stmt as ast.ExprStmt).expr as ast.IdentExpr).value
+
+	// Detect cyclic $import using the module dependency graph.
+	// 'builtin' is excluded: include_builtin injects $import builtin into every module,
+	// so sub-modules of builtin (e.g. mem) will always reference it — not a user cycle.
+	if module_ident != w.c_builtin_ident {
+		c.module_solver.add_once(c.facts.key.module_id(), ['global.${module_ident}'])
+		c.module_solver.reset_traversal()
+		c.module_solver.resolve() or {
+			return error('(${@FILE_LINE}) cyclic \$import: ${err.msg()}')
+		}
+	}
 
 	// already handled
 	if _ := c.facts.modules[module_ident] {
