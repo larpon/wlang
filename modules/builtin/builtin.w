@@ -13,3 +13,5 @@ fn alloc(size usize) &void {
 fn dealloc(ptr &void) {
 	mem.free(ptr)
 }
+
+fn exit(code i32) $foreign libc

@@ -194,7 +194,7 @@ fn gen_ffi_arg(ffi_fn bc.FFIFn, args []bc.Value, offset int, mut ff_types []&ffi
 			val_store[offset] = f64_to_bits(ff_arg)
 			ff_types[offset] = ffi.type_f64_ref
 		}
-		.int {
+		.int, .i32 {
 			val_store[offset] = u64(match arg {
 				int { int(arg) }
 				f64 { int(f64(arg)) }
