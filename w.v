@@ -69,7 +69,7 @@ pub const c_primitives = [Type.void, .i8, .i16, .i32, .int, .i64, .isize, .u8, .
 	.usize, .f32, .f64, .char, .rune, .bool]
 
 pub enum Keyword as u16 {
-	// as
+	as
 	// asm
 	assert
 	// atomic
@@ -140,8 +140,8 @@ pub enum CompileTimeIdent {
 	load           // $load '<StringExpr>'
 	run            // $run <CallExpr>()
 	if             // $if <expr> { ... } $else $if { ... } $else { ... }
-	system_library // $system_library 'libname' — declares an FFI library binding
-	foreign        // $foreign <lib_ident>       — marks a fn as a foreign C function
+	system_library // $system_library 'libname' declares an FFI library binding
+	foreign        // $foreign <lib_ident> marks a fn as a foreign (C) function
 }
 
 pub enum FFILibType {

@@ -794,18 +794,33 @@ pub fn (mut p Parser) comp_time_stmt() ast.Stmt {
 			}
 		}
 		.import {
+			source_expr := p.expr(.lowest)
+
+			mut alias := ''
+			if source_expr is ast.IdentExpr {
+				alias = (source_expr as ast.IdentExpr).value
+			}
+			if p.match(.key_as) {
+				alias_tok := p.cur()
+				p.expect(.ident) or {
+					return p.error_stmt('expected alias identifier after `as`', pos: alias_tok.pos())
+				}
+				alias = alias_tok.lexeme
+			}
+			if alias == '' {
+				return p.error_stmt('`\$import` with a string path requires `as <alias>`',
+					pos: source_expr.pos
+				)
+			}
 			if p.mode == .normal {
-				peek := p.peek(0)
-				if peek.kind == .ident {
-					if peek.lexeme !in p.facts.stats.all_imports {
-						p.facts.stats.all_imports << peek.lexeme
-					}
+				if alias !in p.facts.stats.all_imports {
+					p.facts.stats.all_imports << alias
 				}
 			}
-			expr := p.expr(.lowest)
-			ast.ExprStmt{
-				pos:  expr.pos
-				expr: expr
+			ast.ImportStmt{
+				pos:    source_expr.pos
+				source: source_expr
+				alias:  alias
 			}
 		}
 		else {

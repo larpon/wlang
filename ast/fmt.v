@@ -136,6 +136,10 @@ pub fn (mut f Fmt) walk(stmt Stmt) string {
 		CompTimeStmt {
 			s += '${indents}\$${stmt.ident} ${f.walk(stmt.stmt)}}\n'
 		}
+		ImportStmt {
+			mut src := f.expr(stmt.source)
+			s += '${indents}\$import ${src} as ${stmt.alias}\n'
+		}
 		// Comment {
 		// 	s += '${stmt.tok.lexeme}\n'
 		// }

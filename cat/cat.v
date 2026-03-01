@@ -242,11 +242,12 @@ fn (mut c Cat) include_builtin(mut code_ast ast.AST, config FinalizeConfig) ! {
 		code_ast.body.insert(0, ast.CompTimeStmt{
 			// pos:   w.Pos{}
 			ident: .import
-			stmt:  ast.ExprStmt{
-				expr: ast.IdentExpr{
+			stmt:  ast.ImportStmt{
+				source: ast.IdentExpr{
 					value:    w.c_builtin_ident
 					scope_id: code_ast.scope_id
 				}
+				alias:  w.c_builtin_ident
 			}
 		})
 	}

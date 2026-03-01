@@ -1,1 +1,1 @@
-$import cycle_a
+$import './cycle_a' as cycle_a

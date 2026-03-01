@@ -17,6 +17,7 @@ pub type Stmt = ErrorStmt
 	| StructDeclStmt
 	| SemicolonStmt
 	| CompTimeStmt
+	| ImportStmt
 
 // | Comment
 
@@ -110,6 +111,9 @@ pub fn (s &Stmt) lookup_ident(ident string) ?Expr {
 		CompTimeStmt {
 			return s.stmt.lookup_ident(ident)
 		}
+		ImportStmt {
+			return none
+		}
 	}
 	return none
 }
@@ -181,6 +185,9 @@ pub fn (s Stmt) scope_string() string {
 		}
 		CompTimeStmt {
 			'\$${s.ident} ${s.stmt.scope_string()}'
+		}
+		ImportStmt {
+			'\$import ${s.source.scope_string()} as ${s.alias}'
 		}
 	}
 }
@@ -350,4 +357,14 @@ pub mut:
 	ident w.CompileTimeIdent
 	stmt  Stmt
 	// scope_id string
+}
+
+// ImportStmt: $import source [as alias]
+// source: IdentExpr (stdlib) or StringExpr (relative path)
+// alias: always non-empty after parsing (defaults to module name for stdlib)
+pub struct ImportStmt {
+pub mut:
+	pos    w.Pos
+	source Expr
+	alias  string
 }

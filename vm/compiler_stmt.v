@@ -51,6 +51,10 @@ pub fn (mut c Compiler) stmt(stmt ast.Stmt) {
 			eprintln('TODO: (${@FILE_LINE}) the compile time statement "${stmt.ident}" should have been handled in the CAT. Maybe the CAT is calling this function, in which case it is maybe ok?')
 			// panic('(${@FILE_LINE}) the compile time statement "${stmt.ident}" should have been handled in the CAT:\n${stmt}')
 		}
+		ast.ImportStmt {
+			// ImportStmt is resolved at compile time (CAT stage) and should never reach the VM compiler
+			eprintln('TODO: (${@FILE_LINE}) ImportStmt should have been handled in the CAT:\n${stmt}')
+		}
 	}
 }
 

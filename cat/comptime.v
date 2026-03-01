@@ -199,7 +199,7 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 }
 
 // comptime_import handles a single `$import` statement: loads and finalizes the module,
-// an `$import` only mutate internal data structures so does not return any "new" AST nodes.
+// an `$import` only mutates internal data structures so does not return any "new" AST nodes.
 fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 	$if trace_comptime ? {
 		c.trace('>', @FN)
@@ -207,31 +207,64 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	assert stmt.ident == .import
-	module_ident := ((stmt.stmt as ast.ExprStmt).expr as ast.IdentExpr).value
+	import_stmt := stmt.stmt as ast.ImportStmt
+	alias := import_stmt.alias
 
 	// Detect cyclic $import using the module dependency graph.
 	// 'builtin' is excluded: include_builtin injects $import builtin into every module,
-	// so sub-modules of builtin (e.g. mem) will always reference it — not a user cycle.
-	if module_ident != w.c_builtin_ident {
-		c.module_solver.add_once(c.facts.key.module_id(), ['global.${module_ident}'])
+	// so sub-modules of builtin (e.g. mem) will always reference it - not a user cycle.
+	if alias != w.c_builtin_ident {
+		c.module_solver.add_once(c.facts.key.module_id(), [
+			'${w.c_global_ident}.${alias}',
+		])
 		c.module_solver.reset_traversal()
 		c.module_solver.resolve() or {
 			return error('(${@FILE_LINE}) cyclic \$import: ${err.msg()}')
 		}
 	}
 
-	// already handled
-	if _ := c.facts.modules[module_ident] {
+	// already handled under this alias
+	if _ := c.facts.modules[alias] {
 		return
 	}
 
-	module_path := os.join_path(@VMODROOT, 'modules', module_ident)
-	module_file := os.join_path(module_path, '${module_ident}.w')
-	if !os.is_dir(module_path) {
-		return error('Expected to find module directory "${module_path}" for module "${module_ident}"')
-	}
-	if !os.is_file(module_file) {
-		return error('Expected to find module file "${module_file}" for module "${module_ident}"')
+	// Resolve the module file path
+	module_file := match import_stmt.source {
+		ast.IdentExpr {
+			// Stdlib: @VMODROOT/modules/<name>/<name>.w
+			module_ident := (import_stmt.source as ast.IdentExpr).value
+			module_path := os.join_path(@VMODROOT, 'modules', module_ident)
+			mf := os.join_path(module_path, '${module_ident}.w')
+			if !os.is_dir(module_path) {
+				return error('Expected to find module directory "${module_path}" for module "${module_ident}"')
+			}
+			if !os.is_file(mf) {
+				return error('Expected to find module file "${mf}" for module "${module_ident}"')
+			}
+			mf
+		}
+		ast.StringExpr {
+			// Relative path: resolve relative to the source file containing the $import
+			rel_path := (import_stmt.source as ast.StringExpr).value
+			input_loaded_from := c.facts.get_input(stmt.pos.input_id) or {
+				return error('(${@FILE_LINE}) failed to resolve relative \$import: could not find source input')
+			}
+			assert input_loaded_from.type == .file
+			source_dir := input_loaded_from.source.all_before_last(os.path_separator)
+			base := os.base(rel_path)
+			resolved_dir := os.real_path(os.join_path(source_dir, rel_path))
+			mf := os.join_path(resolved_dir, '${base}.w')
+			if !os.is_dir(resolved_dir) {
+				return error('Expected to find module directory "${resolved_dir}" for \$import "${rel_path}"')
+			}
+			if !os.is_file(mf) {
+				return error('Expected to find module file "${mf}" for \$import "${rel_path}"')
+			}
+			mf
+		}
+		else {
+			return error('(${@FILE_LINE}) unexpected source type in ImportStmt')
+		}
 	}
 
 	input := w.Input{
@@ -243,7 +276,7 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 	input_u8 := input.to(.buffer_u8)!
 
 	$if dump_source ? {
-		eprintln('> cat ${@FN} compile module "${module_ident}" source code:')
+		eprintln('> cat ${@FN} compile module "${alias}" source code:')
 		input.dump()
 	}
 
@@ -269,13 +302,13 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 	facts.copy_inputs_from(c.facts)
 	facts.modules = c.facts.modules.clone() // TODO: this is messy...
 
-	facts.module_key(module_ident)
+	facts.module_key(alias)
 
 	// Register a placeholder before finalization to break cyclic imports.
 	// Without this, a module imported by builtin (e.g. mem) gets $import builtin
 	// injected by include_builtin, which would re-enter comptime_import("builtin")
-	// before builtin's own entry is registered — causing infinite recursion.
-	facts.modules[module_ident] = ast.AST{}
+	// before builtin's own entry is registered - causing infinite recursion.
+	facts.modules[alias] = ast.AST{}
 
 	mut p := parser.make(
 		tokens: tokens
@@ -286,7 +319,7 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 	mut code_ast := p.parse()!
 	code_ast.type = .module
 	$if dump_ast ? {
-		eprintln('> cat ${@FN} parsed module "${module_ident}" AST:')
+		eprintln('> cat ${@FN} parsed module "${alias}" AST:')
 		code_ast.dump()
 	}
 	if p.errors.len > 0 {
@@ -313,13 +346,13 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 	}
 
 	$if dump_module ? {
-		eprintln('> cat ${@FN} final module "${module_ident}" AST:')
+		eprintln('> cat ${@FN} final module "${alias}" AST:')
 		code_ast.dump()
 	}
 
 	c.facts.default_key()
 
-	c.facts.modules[module_ident] = code_ast
+	c.facts.modules[alias] = code_ast
 }
 
 // comptime_if evaluates a compile time `$if` condition and returns the AST element from the body of the evaluation.
@@ -871,7 +904,7 @@ pub fn comptime_stats_stmt(stmt ast.Stmt) StatsComptime {
 				sc.add(comptime_stats_stmt(els))
 			}
 		}
-		ast.BreakStmt, ast.ContinueStmt, ast.ErrorStmt, ast.SemicolonStmt {}
+		ast.BreakStmt, ast.ContinueStmt, ast.ErrorStmt, ast.SemicolonStmt, ast.ImportStmt {}
 		ast.StructDeclStmt {
 			panic('missing implementation in comptime_stats_stmt')
 			// TODO: ??

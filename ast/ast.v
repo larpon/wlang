@@ -132,7 +132,7 @@ pub fn (mut a AST) visit_stmt(mut stmt Stmt, fun FnVisitNode, ctx voidptr) {
 				stmt.else = els
 			}
 		}
-		BreakStmt, ContinueStmt, ErrorStmt, SemicolonStmt {}
+		BreakStmt, ContinueStmt, ErrorStmt, SemicolonStmt, ImportStmt {}
 		StructDeclStmt {
 			// TODO: ??
 			// for field in stmt.fields {
