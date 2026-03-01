@@ -1,13 +1,13 @@
 heap_mem :&void= nil
 println('initial heap_mem')
 println(heap_mem) // nil
-heap_mem = builtin.malloc(20 * 1024 * 1024)
+heap_mem = malloc(20 * 1024 * 1024)
 println('after malloc heap_mem')
 println(heap_mem) // 0x...
 println('sleep 1 seconds...')
-builtin.sleep(1)
+sleep(1)
 println('freeing...')
-builtin.free(heap_mem)
+free(heap_mem)
 println(heap_mem) // ???
 heap_mem = nil
 println(heap_mem) // nil

@@ -243,12 +243,21 @@ pub fn (mut f Facts) find_scope(key ScopeKey) ?&Scope {
 @[params]
 pub struct FindConfig {
 pub:
-	refs     bool
-	var_refs bool = true
+	refs             bool
+	var_refs         bool = true
+	builtin_fallback bool = true
 }
 
 pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?types.Object, &Scope) {
 	if key.s.len == 0 {
+		if config.builtin_fallback && 'builtin' in f.stats.all_imports {
+			builtin_key := ScopeKey.from_id('global.builtin')
+			return f.find_object(ident, builtin_key, FindConfig{
+				refs:             config.refs
+				var_refs:         config.var_refs
+				builtin_fallback: false
+			})
+		}
 		return none, unsafe { nil }
 	}
 	mut k := key

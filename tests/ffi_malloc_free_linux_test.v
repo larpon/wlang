@@ -42,8 +42,8 @@ fn run_w_source_ffi(source string) ! {
 }
 
 // test_ffi_malloc_allocates_and_free_releases_virtual_memory verifies that:
-// 1. builtin.malloc actually increases process virtual memory (allocation works)
-// 2. builtin.free actually returns that virtual memory to the OS (free works)
+// 1. (builtin) malloc actually increases process virtual memory (allocation works)
+// 2. (builtin) free actually returns that virtual memory to the OS (free works)
 fn test_ffi_malloc_allocates_and_free_releases_virtual_memory() {
 	$if linux {
 		// 256MB — well above glibc's MMAP_THRESHOLD (~128KB) so malloc uses mmap().
@@ -55,21 +55,21 @@ fn test_ffi_malloc_allocates_and_free_releases_virtual_memory() {
 		// The allocation is intentionally not freed here; it is reclaimed by the OS
 		// when the test process exits.
 		run_w_source_ffi('
-			builtin.malloc(${alloc_size})
+			malloc(${alloc_size})
 		')!
 
 		vm_after_malloc := get_vm_size_kb()
-		assert vm_after_malloc > vm_baseline + 200 * 1024, 'builtin.malloc(256MB) did not increase process virtual memory as expected: before=${vm_baseline}KB after=${vm_after_malloc}KB'
+		assert vm_after_malloc > vm_baseline + 200 * 1024, 'malloc(256MB) did not increase process virtual memory as expected: before=${vm_baseline}KB after=${vm_after_malloc}KB'
 
 		// Step 2: malloc then free. The leaked 256MB from step 1 forms the new
 		// baseline. If free works: VmSize stays near vm_after_malloc (net zero).
 		// If free fails: VmSize grows by another 256MB.
 		run_w_source_ffi('
-			heap_mem := builtin.malloc(${alloc_size})
-			builtin.free(heap_mem)
+			heap_mem := malloc(${alloc_size})
+			free(heap_mem)
 		')!
 
 		vm_after_free := get_vm_size_kb()
-		assert vm_after_free < vm_after_malloc + 20 * 1024, 'builtin.free did not return virtual memory to OS: before_free=${vm_after_malloc}KB after_free=${vm_after_free}KB'
+		assert vm_after_free < vm_after_malloc + 20 * 1024, 'free did not return virtual memory to OS: before_free=${vm_after_malloc}KB after_free=${vm_after_free}KB'
 	}
 }
