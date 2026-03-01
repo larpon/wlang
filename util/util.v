@@ -1,3 +1,5 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
 module util
 
 pub fn index(arr []u8, ch u8, offset int, direction i8) int {
