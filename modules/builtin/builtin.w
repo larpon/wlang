@@ -14,4 +14,4 @@ fn dealloc(ptr &void) {
 	mem.free(ptr)
 }
 
-fn exit(code i32) $foreign libc
+fn exit(status int) $foreign libc
