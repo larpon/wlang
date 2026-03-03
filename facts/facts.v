@@ -285,19 +285,20 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 			if t != none {
 				if t is types.Struct {
 					// NOTE: `v -d trace_facts -d dump_source run cmd/w.v 'struct Struct{f1 int = 42}; fn (s Struct) m1() int { return s.f1 }; st :: Struct{}; st.f1; st.m1()'`
-					// TODO: make global.main.Struct *a scope* where types can be looked up in??
 					mut ff := unsafe { f }
-					if t.has_member(ident, .field) {
+					if t.has_field(ident) {
 						$if trace_find_ident ? {
 							eprintln('> facts(find) found "${ident}" in scope "${key.id()}" (member field)')
 						}
-						return types.Object(t.get_type_of_member(ident, .field)), ff.scope(ScopeKey.from_id(id))
+						return types.Object(t.get_field_type(ident)), ff.scope(ScopeKey.from_id(id))
 					}
-					if t.has_member(ident, .method) {
-						$if trace_find_ident ? {
-							eprintln('> facts(find) found "${ident}" in scope "${key.id()}" (member method)')
+					if struct_scope := f.scopes[id] {
+						if m_obj := struct_scope.find(ident) {
+							$if trace_find_ident ? {
+								eprintln('> facts(find) found "${ident}" in scope "${id}" (member method)')
+							}
+							return m_obj, struct_scope
 						}
-						return types.Object(t.get_type_of_member(ident, .method)), ff.scope(ScopeKey.from_id(id))
 					}
 				}
 			}
@@ -472,18 +473,14 @@ pub fn (mut f Facts) mark(node ast.Node, mark Mark) {
 									call_type := node.call_type()
 									eprintln('> facts(mark:${mark}) ${call_type} "${scope_id}"')
 								}
-								// NOTE: if the unused function is a struct method we update it's type here
+								// NOTE: if the unused function is a struct method we remove it from the struct scope
 								mut skey := ScopeKey.from_id(scope_id)
 								skey.pop() // method ident
 								struct_ident := skey.pop()
-
-								type_type, mut scope := f.find_type_or_error(struct_ident,
-									skey) or {
-									panic('(${@FILE_LINE}) no type found for struct "${struct_ident}"... this should not happen')
+								struct_scope_id := '${skey.id()}.${struct_ident}'
+								if mut struct_scope := f.scopes[struct_scope_id] {
+									struct_scope.objects.delete(node.ident)
 								}
-								mut typ := type_type as types.Struct
-								typ.remove_method(node.ident)
-								scope.update(struct_ident, types.Type(typ)) or { panic(err) }
 								f.scopes.delete(scope_id)
 							}
 						}

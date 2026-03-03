@@ -4,7 +4,7 @@ module parser
 
 import w
 import w.ast
-import w.facts as _ { Scope }
+import w.facts as _ { Scope, ScopeKey }
 import w.token
 import w.types
 
@@ -709,18 +709,8 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		}
 		if is_method {
 			receiver := parameters[0]
-			type_type, _ := p.facts.find_type_or_error(receiver.type.ident(), p.facts.key) or {
-				return p.error_expr('(${@FILE_LINE}) unknown receiver type "${receiver.type.ident()}": ${err.msg()}',
-					pos: receiver.pos
-				)
-			}
-			mut st := type_type as types.Struct // TODO: will not work for e.g. alias methods so will have to check for other types here...
-			st.methods << types.Method{
-				ident: ident
-				type:  fn_type
-			}
-			obj := types.Type(st)
-			scope_def.update(receiver.type.ident(), obj) or { panic(err) }
+			mut struct_scope := p.facts.scope(ScopeKey.from_id('${scope_def.name}.${receiver.type.ident()}'))
+			struct_scope.insert(ident, types.Type(fn_type)) or { panic(err) }
 			// register the receiver in the function body scope
 			// dump(receiver.ident)
 			// dump(receiver.type.ident())

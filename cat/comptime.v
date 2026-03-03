@@ -47,6 +47,30 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 	nc_2.init(.script)
 	c.comptime_if_compiler = nc_2
 
+	// TODO: find a smoother solution for these ...
+	// Pre-register all method global indices so that when comptime_top_level
+	// compiles method bodies (in source order), cross-method calls resolve
+	// correctly regardless of declaration order. comptime_if_compiler skips
+	// main, so we count only non-main DeclStmts to predict the global index.
+	{
+		mut virt_idx := 0
+		for stmt in code_ast.body {
+			if stmt is ast.DeclStmt {
+				value := stmt.value
+				if value is ast.FnExpr {
+					if value.ident == w.c_main_fn_ident {
+						// main is skipped by comptime_if_compiler
+						continue
+					}
+					if value.is_method {
+						c.facts.vm_struct_method_index_set(value.scope_id(), virt_idx)
+					}
+				}
+				virt_idx++
+			}
+		}
+	}
+
 	// resolve top-level
 	c.comptime_top_level(mut code_ast)!
 	if code_ast.errors.len > 0 {

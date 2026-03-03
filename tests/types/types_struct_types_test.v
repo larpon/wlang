@@ -26,119 +26,24 @@ fn test_struct_types() {
 			type:  types.primitive(.f64)
 		}]
 	}
+
+	// Methods are now stored in the struct scope (as FnType objects), not in types.Struct.
+	// The struct type itself only carries field information.
 	type_st_with_1_method := types.Struct{
-		ident:   'St1m'
-		methods: [
-			types.Method{
-				ident: 'm1'
-				type:  types.FnType{
-					params: [
-						types.Parameter{
-							ident: 's'
-							type:  types.Struct{
-								ident: 'St1m'
-							}
-						},
-					]
-				}
-			},
-		]
+		ident: 'St1m'
 	}
 	type_st_with_1_method_with_return := types.Struct{
-		ident:   'St1m1r'
-		methods: [
-			types.Method{
-				ident: 'm1r'
-				type:  types.FnType{
-					params:      [
-						types.Parameter{
-							ident: 's'
-							type:  types.Struct{
-								ident: 'St1m1r'
-							}
-						},
-					]
-					return_type: types.primitive(.int)
-				}
-			},
-		]
+		ident: 'St1m1r'
 	}
 	type_st_with_2_methods := types.Struct{
-		ident:   'St2m'
-		methods: [
-			types.Method{
-				ident: 'm1'
-				type:  types.FnType{
-					params: [
-						types.Parameter{
-							ident: 's'
-							type:  types.Struct{
-								ident: 'St2m'
-							}
-						},
-					]
-				}
-			},
-			types.Method{
-				ident: 'm2'
-				type:  types.FnType{
-					params: [
-						types.Parameter{
-							ident: 's'
-							type:  types.Type(types.Struct{
-								ident:   'St2m'
-								fields:  []
-								methods: [
-									types.Method{
-										ident: 'm1'
-										type:  types.FnType{
-											params: [
-												types.Parameter{
-													ident: 's'
-													type:  types.Type(types.Struct{
-														ident:   'St2m'
-														fields:  []
-														methods: []
-													})
-												},
-											]
-										}
-									},
-								]
-							})
-						},
-					]
-				}
-			},
-		]
+		ident: 'St2m'
 	}
 	type_st_with_1_field_1_method := types.Struct{
-		ident:   'St1f1m'
-		fields:  [types.Field{
+		ident:  'St1f1m'
+		fields: [types.Field{
 			ident: 'f1'
 			type:  types.primitive(.f64)
 		}]
-		methods: [
-			types.Method{
-				ident: 'm1'
-				type:  types.FnType{
-					params: [
-						types.Parameter{
-							ident: 's'
-							type:  types.Struct{
-								ident:  'St1f1m'
-								fields: [
-									types.Field{
-										ident: 'f1'
-										type:  types.primitive(.f64)
-									},
-								]
-							}
-						},
-					]
-				}
-			},
-		]
 	}
 
 	code_and_expected := {

@@ -1,4 +1,3 @@
-import w
 import w.bytecode { OpCode, Value }
 import w.asserts
 
@@ -8,7 +7,7 @@ fn test_chunk_state_of_struct_with_one_field_one_method_use() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 42
+	assert acl.fun.chunk.code.len == 29
 
 	// 0000
 	assert acl.fun.chunk.code[0..1] == [u8(OpCode.closure)]
@@ -29,33 +28,21 @@ fn test_chunk_state_of_struct_with_one_field_one_method_use() {
 	// 0017
 	assert acl.fun.chunk.code[17..19] == [u8(OpCode.constant), 4]
 	// 0019
-	assert acl.fun.chunk.code[19..21] == [u8(OpCode.constant), 5]
+	assert acl.fun.chunk.code[19..20] == [u8(OpCode.member_get)]
+	// 0020
+	assert acl.fun.chunk.code[20..21] == [u8(OpCode.pop)]
 	// 0021
-	assert acl.fun.chunk.code[21..23] == [u8(OpCode.member_set), u8(w.MemberType.method)]
+	assert acl.fun.chunk.code[21..23] == [u8(OpCode.get_global), 0]
 	// 0023
 	assert acl.fun.chunk.code[23..25] == [u8(OpCode.get_global), 1]
 	// 0025
-	assert acl.fun.chunk.code[25..27] == [u8(OpCode.constant), 6]
+	assert acl.fun.chunk.code[25..27] == [u8(OpCode.call), 1]
 	// 0027
-	assert acl.fun.chunk.code[27..29] == [u8(OpCode.member_get), u8(w.MemberType.field)]
-	// 0029
-	assert acl.fun.chunk.code[29..30] == [u8(OpCode.pop)]
-	// 0030
-	assert acl.fun.chunk.code[30..32] == [u8(OpCode.get_global), 1]
-	// 0032
-	assert acl.fun.chunk.code[32..34] == [u8(OpCode.constant), 7]
-	// 0034
-	assert acl.fun.chunk.code[34..36] == [u8(OpCode.member_get), u8(w.MemberType.method)]
-	// 0036
-	assert acl.fun.chunk.code[36..38] == [u8(OpCode.get_global), 1]
-	// 0038
-	assert acl.fun.chunk.code[38..40] == [u8(OpCode.call), 1]
-	// 0040
-	assert acl.fun.chunk.code[40..41] == [u8(OpCode.pop)]
-	// 0041
-	assert acl.fun.chunk.code[41..42] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[27..28] == [u8(OpCode.pop)]
+	// 0028
+	assert acl.fun.chunk.code[28..29] == [u8(OpCode.return)]
 
-	assert acl.fun.chunk.constants.len == 8
+	assert acl.fun.chunk.constants.len == 5
 
 	asserts.call_and_run(mut av, acl, facts)!
 

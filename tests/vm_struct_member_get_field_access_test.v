@@ -1,4 +1,3 @@
-import w
 import w.bytecode { OpCode, Value }
 import w.asserts
 
@@ -8,7 +7,7 @@ fn test_chunk_state_of_struct_member_get_access() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 18
+	assert acl.fun.chunk.code.len == 17
 
 	// 0000
 	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
@@ -25,11 +24,11 @@ fn test_chunk_state_of_struct_member_get_access() {
 	// 0012
 	assert acl.fun.chunk.code[12..14] == [u8(OpCode.constant), 3]
 	// 0014
-	assert acl.fun.chunk.code[14..16] == [u8(OpCode.member_get), u8(w.MemberType.field)]
+	assert acl.fun.chunk.code[14..15] == [u8(OpCode.member_get)]
+	// 0015
+	assert acl.fun.chunk.code[15..16] == [u8(OpCode.pop)]
 	// 0016
-	assert acl.fun.chunk.code[16..17] == [u8(OpCode.pop)]
-	// 0017
-	assert acl.fun.chunk.code[17..18] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[16..17] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == 4
 

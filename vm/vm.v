@@ -88,8 +88,7 @@ pub fn (mut v VM) shutdown() {
 
 pub fn (mut v VM) stack_push(value bc.Value) {
 	$if debug_stack ? {
-		eprintln('        | ${@FN} ${v.cur_instruction} : stack << ${value.string().replace('\n',
-			' ')}')
+		eprintln('        | ${@FN} ${v.cur_instruction} : stack << ${value.debug()}')
 	}
 	if v.stack_ip >= c_stack_max {
 		v.error('(${@FILE_LINE}) ${@FN} stack overflow (>= ${c_stack_max}) while pushing "${value}"')
@@ -108,7 +107,7 @@ pub fn (mut v VM) stack_pop() bc.Value {
 	}
 	v.last_pop = v.stack[v.stack_ip]
 	$if debug_stack ? {
-		eprintln('        | ${@FN} ${v.cur_instruction} : stack[${v.stack_ip}] -> ${v.last_pop.string().replace('\n',
+		eprintln('        | ${@FN} ${v.cur_instruction} : stack[${v.stack_ip}] -> ${v.last_pop.debug().replace('\n',
 			' ')}')
 	}
 
@@ -205,7 +204,7 @@ pub fn (mut v VM) call(callee bc.Closure, arg_count int) ! {
 		return error('(${@FILE_LINE}) ${@FN} expected ${callee.fun.arity} arguments but got ${arg_count}')
 	}
 	$if debug_execution ? {
-		v.disassemble(bc.Value(callee).string(), callee.fun.chunk)
+		v.disassemble(bc.Value(callee).debug(), callee.fun.chunk)
 	}
 	frame := v.new_frame(callee, v.stack_ip - arg_count)!
 	v.frame_push(frame)
@@ -221,7 +220,7 @@ pub fn (mut v VM) call_value(callee bc.Value, arg_count int) ! {
 		return
 	}
 	// Non-callable object type.
-	return error('(${@FILE_LINE}) ${@FN} can only call closures got "${callee.string()}"')
+	return error('(${@FILE_LINE}) ${@FN} can only call closures got "${callee.debug()}"')
 }
 
 // TODO: `closure` is mostly unused - find a nicer setup for the API: vm.compile fn -> vm.run fn (without all the push fn to stack before run and the call/call_value BS)
@@ -238,7 +237,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 	mut frame := v.current_frame()
 
 	$if debug_execution ? && debug_frame ? {
-		println('=== (FRAME) ${bc.Value(closure).string()} ===')
+		println('=== (FRAME) ${bc.Value(closure).debug()} ===')
 	}
 	for frame.ip < frame.closure.fun.chunk.code.len {
 		// frame.ip++ // NOTE: this is done in frame.read_X functions
@@ -274,7 +273,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 				arg_count := frame.read_byte()
 				f := v.stack_peek(arg_count)
 				$if debug_execution ? {
-					eprintln('${instruction_header(frame, instruction)} ${f.string()}')
+					eprintln('${instruction_header(frame, instruction)} ${f.debug()}')
 				}
 				v.call_value(f, arg_count) or {
 					v.runtime_error('(${@FILE_LINE}) error calling function: ${err.msg()}')
@@ -305,7 +304,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 				// eprintln('@frame index: ${v.frames_index}')
 				v.stack_ip = frame.bp - 1
 				$if debug_execution ? {
-					eprintln('${instruction_header(frame, instruction)} stack ip = ${frame.bp - 1}, stack << ${return_value.string()}')
+					eprintln('${instruction_header(frame, instruction)} stack ip = ${frame.bp - 1}, stack << ${return_value.debug()}')
 				}
 				v.stack_push(return_value)
 				break
@@ -331,7 +330,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 					free: free_values
 				}
 				$if debug_execution ? {
-					eprintln('${instruction_header(frame, instruction)} stack << ${bc.Value(closure_fn).string()}')
+					eprintln('${instruction_header(frame, instruction)} stack << ${bc.Value(closure_fn).debug()}')
 				}
 				v.stack_push(closure_fn)
 			}
@@ -349,7 +348,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 				}
 
 				$if debug_execution ? {
-					eprintln('${instruction_header(frame, instruction)} ${bc.Value(value).string()} (${args.map(it.string())})')
+					eprintln('${instruction_header(frame, instruction)} ${bc.Value(value).debug()} (${args.map(it.debug())})')
 				}
 
 				ffi_fn := value as bc.FFIFn
@@ -420,7 +419,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 			.assert {
 				value := v.stack_pop()
 				$if debug_execution ? {
-					eprintln('${instruction_header(frame, instruction)} ${value.string()} == true')
+					eprintln('${instruction_header(frame, instruction)} ${value.debug()} == true')
 				}
 				if value is bool {
 					if !value {
@@ -435,7 +434,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 			.print {
 				value := v.stack_pop()
 				$if debug_execution ? {
-					eprintln('${instruction_header(frame, instruction)} ${value.string()}')
+					eprintln('${instruction_header(frame, instruction)} ${value.debug()}')
 				}
 				if v.config.std.has(.out) {
 					println(value.string())
@@ -444,7 +443,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 			.constant {
 				value := frame.read_constant()
 				$if debug_execution ? {
-					eprintln('${instruction_header(frame, instruction)} stack << ${value.string()}')
+					eprintln('${instruction_header(frame, instruction)} stack << ${value.debug()}')
 				}
 				v.stack_push(value)
 			}
@@ -460,7 +459,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 
 				if instruction == .add && a.kind() == .string {
 					$if debug_execution ? {
-						eprintln('${instruction_header(frame, instruction)} stack << ${a.add(b).string()} (${a.string()} + ${b.string()})')
+						eprintln('${instruction_header(frame, instruction)} stack << ${a.add(b).debug()} (${a.debug()} + ${b.debug()})')
 					}
 					v.stack_push(a.add(b))
 				} else {
@@ -480,25 +479,25 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 					match instruction {
 						.add {
 							$if debug_execution ? {
-								eprintln('${instruction_header(frame, instruction)} stack << ${a.add(b).string()} (${a.string()} + ${b.string()})')
+								eprintln('${instruction_header(frame, instruction)} stack << ${a.add(b).debug()} (${a.debug()} + ${b.debug()})')
 							}
 							v.stack_push(a.add(b))
 						}
 						.subtract {
 							$if debug_execution ? {
-								eprintln('${instruction_header(frame, instruction)} stack << ${a.subtract(b).string()} (${a.string()} - ${b.string()})')
+								eprintln('${instruction_header(frame, instruction)} stack << ${a.subtract(b).debug()} (${a.debug()} - ${b.debug()})')
 							}
 							v.stack_push(a.subtract(b))
 						}
 						.multiply {
 							$if debug_execution ? {
-								eprintln('${instruction_header(frame, instruction)} stack << ${a.multiply(b).string()} (${a.string()} * ${b.string()})')
+								eprintln('${instruction_header(frame, instruction)} stack << ${a.multiply(b).debug()} (${a.debug()} * ${b.debug()})')
 							}
 							v.stack_push(a.multiply(b))
 						}
 						.divide {
 							$if debug_execution ? {
-								eprintln('${instruction_header(frame, instruction)} stack << ${a.divide(b).string()} (${a.string()} / ${b.string()})')
+								eprintln('${instruction_header(frame, instruction)} stack << ${a.divide(b).debug()} (${a.debug()} / ${b.debug()})')
 							}
 							v.stack_push(a.divide(b))
 						}
@@ -515,7 +514,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 					return .runtime_error
 				}
 				$if debug_execution ? {
-					eprintln('${instruction_header(frame, instruction)} stack << ${a.not().string()} (!${a.string()})')
+					eprintln('${instruction_header(frame, instruction)} stack << ${a.not().debug()} (!${a.debug()})')
 				}
 				v.stack_push(a.not())
 			}
@@ -525,7 +524,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 					return .runtime_error
 				}
 				$if debug_execution ? {
-					eprintln('${instruction_header(frame, instruction)} stack << ${v.stack_peek(0).negate().string()}')
+					eprintln('${instruction_header(frame, instruction)} stack << ${v.stack_peek(0).negate().debug()}')
 				}
 				v.stack_push(v.stack_pop().negate())
 			}
@@ -545,7 +544,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 				b := v.stack_pop()
 				a := v.stack_pop()
 				$if debug_execution ? {
-					eprintln('${instruction_header(frame, instruction)} stack << ${a.eq(b).string()} (${a.string()} == ${b.string()})')
+					eprintln('${instruction_header(frame, instruction)} stack << ${a.eq(b).debug()} (${a.debug()} == ${b.debug()})')
 				}
 				v.stack_push(a.eq(b))
 			}
@@ -559,7 +558,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 					// v.stack_push(Value(false))
 				} else {
 					$if debug_execution ? {
-						eprintln('${instruction_header(frame, instruction)} stack << ${a.lt(b).string()} (${a.string()} < ${b.string()})')
+						eprintln('${instruction_header(frame, instruction)} stack << ${a.lt(b).debug()} (${a.debug()} < ${b.debug()})')
 					}
 					v.stack_push(a.lt(b))
 				}
@@ -574,14 +573,14 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 					// v.stack_push(Value(false))
 				} else {
 					$if debug_execution ? {
-						eprintln('${instruction_header(frame, instruction)} stack << ${a.gt(b).string()} (${a.string()} > ${b.string()})')
+						eprintln('${instruction_header(frame, instruction)} stack << ${a.gt(b).debug()} (${a.debug()} > ${b.debug()})')
 					}
 					v.stack_push(a.gt(b))
 				}
 			}
 			.pop {
 				$if debug_execution ? {
-					eprintln('${instruction_header(frame, instruction)} stack -> ${v.stack_peek(0).string()}')
+					eprintln('${instruction_header(frame, instruction)} stack -> ${v.stack_peek(0).debug()}')
 				}
 				v.stack_pop()
 			}
@@ -592,7 +591,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 					return .runtime_error
 				}
 				$if debug_execution ? {
-					eprintln('${instruction_header(frame, instruction)} stack << ${value.string()}')
+					eprintln('${instruction_header(frame, instruction)} stack << ${value.debug()}')
 				}
 				v.stack_push(value)
 			}
@@ -609,7 +608,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 					eprint('${instruction_header(frame, instruction)}')
 					for i in 0 .. index + 1 {
 						eprint('[ ${i}: ')
-						eprint(v.globals[i].literal().replace('\n', ' '))
+						eprint(v.globals[i].debug())
 						eprint(' ]')
 					}
 					eprintln('')
@@ -620,7 +619,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 				stack_index := frame.bp + int(slot)
 				local := v.stack[stack_index]
 				$if debug_execution ? {
-					eprintln('${instruction_header(frame, instruction)} stack << ${local.string()} <- stack[${frame.bp}+${slot}=${stack_index}]')
+					eprintln('${instruction_header(frame, instruction)} stack << ${local.debug()} <- stack[${frame.bp}+${slot}=${stack_index}]')
 				}
 				if stack_index >= v.stack_ip {
 					eprintln('WARNING .${instruction} invalid stack access ${stack_index} >= ${v.stack_ip}')
@@ -633,7 +632,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 				local := v.stack_pop()
 				stack_index := frame.bp + int(slot)
 				$if debug_execution ? {
-					eprintln('${instruction_header(frame, instruction)} stack[${frame.bp}+${slot}=${stack_index}] = ${local.string()}')
+					eprintln('${instruction_header(frame, instruction)} stack[${frame.bp}+${slot}=${stack_index}] = ${local.debug()}')
 				}
 				if stack_index > v.stack_ip {
 					eprintln('WARNING .${instruction} invalid stack access ${stack_index} > ${v.stack_ip}')
@@ -655,48 +654,36 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 			.current_closure {
 				current_closure := v.current_frame().closure
 				$if debug_execution ? {
-					eprintln('${instruction_header(frame, instruction)} stack << ${bc.Value(current_closure).string()})')
+					eprintln('${instruction_header(frame, instruction)} stack << ${bc.Value(current_closure).debug()})')
 				}
 				v.stack_push(current_closure)
 			}
 			.member_get {
-				type := unsafe { w.MemberType(frame.read_byte()) }
 				member := v.stack_pop() as string
-				left := v.stack_pop() // as bc.Struct
-				// eprintln('${left.literal()}.${member} (${type}) -> stack')
+				left := v.stack_pop()
 				if left is bc.Struct {
-					value := left.get_member(member, type) or {
-						v.runtime_error('(${@FILE_LINE}) ${instruction} failed getting member value from struct failed: ${err.msg()}')
+					value := left.get_field(member) or {
+						v.runtime_error('(${@FILE_LINE}) ${instruction} failed getting field value from struct: ${err.msg()}')
 						return .runtime_error
 					}
 					$if debug_execution ? {
-						eprintln('${instruction_header(frame, instruction)} stack << ${value.string()} (${left.ident}.${member})')
+						eprintln('${instruction_header(frame, instruction)} stack << ${value.debug()} (${left.ident}.${member})')
 					}
-					match type {
-						.field {
-							v.stack_push(value)
-						}
-						.method {
-							val := v.globals[(value as int)] as bc.Closure
-							v.stack_push(val)
-						}
-					}
+					v.stack_push(value)
 				} else {
 					v.runtime_error('(${@FILE_LINE}) ${instruction} failed: operator not supported for type `${left.kind()}` (${left.type_name()})')
 					return .runtime_error
 				}
 			}
 			.member_set {
-				type := unsafe { w.MemberType(frame.read_byte()) }
 				value := v.stack_pop()
 				member := v.stack_pop() as string
 				mut left := v.stack_pop()
 				if mut left is bc.Struct {
-					// eprintln('${left.ident}.${member} (${type}) = ${value.literal()}')
 					$if debug_execution ? {
-						eprintln('${instruction_header(frame, instruction)} ${left.ident}.${member} = ${value.string()}')
+						eprintln('${instruction_header(frame, instruction)} ${left.ident}.${member} = ${value.debug()}')
 					}
-					left.set_member(member, type, value)
+					left.set_field(member, value)
 				} else {
 					v.runtime_error('(${@FILE_LINE}) ${instruction} failed: operator not supported for type `${left.kind()}` (${left.type_name()})')
 					return .runtime_error
@@ -715,7 +702,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 				st := v.build_struct(v.stack_ip - len, v.stack_ip)
 				v.stack_ip = v.stack_ip - len
 				$if debug_execution ? {
-					eprintln('${instruction_header(frame, instruction)} stack << ${bc.Value(st).string()}')
+					eprintln('${instruction_header(frame, instruction)} stack << ${bc.Value(st).debug()}')
 				}
 				v.stack_push(st)
 			}
@@ -724,7 +711,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 				array := v.build_array(v.stack_ip - len, v.stack_ip)
 				v.stack_ip = v.stack_ip - len
 				$if debug_execution ? {
-					eprintln('${instruction_header(frame, instruction)} stack << ${bc.Value(array).string()}')
+					eprintln('${instruction_header(frame, instruction)} stack << ${bc.Value(array).debug()}')
 				}
 				v.stack_push(array)
 			}
@@ -733,7 +720,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 				hash_map := v.build_map(v.stack_ip - len, v.stack_ip)
 				v.stack_ip = v.stack_ip - len
 				$if debug_execution ? {
-					eprintln('${instruction_header(frame, instruction)} stack << ${bc.Value(hash_map).string()}')
+					eprintln('${instruction_header(frame, instruction)} stack << ${bc.Value(hash_map).debug()}')
 				}
 				v.stack_push(hash_map)
 			}
@@ -943,9 +930,7 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			// return offset + 1 + 1
 		}
 		.member_get, .member_set {
-			member_type := unsafe { w.MemberType(chunk.code[offset + 1]) }
-			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${member_type}')
-			// return offset + 1 + 1
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 		}
 		.get_global, .set_global {
 			index := chunk.code[offset + 1]

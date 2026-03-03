@@ -620,8 +620,6 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 				p.facts.scope(ScopeKey.from_id('${scope.name}.${ident}')) // NOTE: creating a scope for the struct is undecided - for now we have one.
 				scope.insert(ident, types.Type(st)) or { panic(err) }
 			} else {
-				ost := type_obj as types.Struct
-				st.methods = ost.methods
 				scope.update(ident, types.Type(st)) or { panic(err) } // TODO: upsert ??
 			}
 		}
@@ -654,8 +652,6 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 					p.facts.scope(ScopeKey.from_id('${scope.name}.${ident}')) // NOTE: creating a scope for the struct is undecided - for now we have one.
 					scope.insert(ident, types.Type(st)) or { panic(err) }
 				} else {
-					ost := type as types.Struct
-					st.methods = ost.methods
 					scope.update(ident, types.Type(st)) or { panic(err) } // TODO: upsert ??
 				}
 			}

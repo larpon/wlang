@@ -119,6 +119,23 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 			c.expr(node)
 		}
 		ast.AST {
+			// TODO: find a smoother solution for these ...
+			// Pre-register all method global indices before compiling any body.
+			// This ensures cross-method calls resolve correctly regardless of
+			// declaration order (e.g. m2 calling m1 where m1 is declared after m2).
+			mut virt_idx := c.num_defs
+			mut mfacts := c.facts()
+			for stmt in node.body {
+				if stmt is ast.DeclStmt {
+					value := stmt.value
+					if value is ast.FnExpr {
+						if value.is_method {
+							mfacts.vm_struct_method_index_set(value.scope_id(), virt_idx)
+						}
+					}
+					virt_idx++
+				}
+			}
 			for stmt in node.body {
 				c.stmt(stmt)
 			}

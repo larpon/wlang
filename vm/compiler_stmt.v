@@ -2,10 +2,8 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 module vm
 
-import w
 import w.ast
-import w.types
-import w.facts as _ { ScopeKey }
+import w.facts as _
 // import w.token
 
 pub fn (mut c Compiler) stmt(stmt ast.Stmt) {
@@ -204,37 +202,6 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 		if value.is_method {
 			facts.vm_struct_method_index_set(value.scope_id(), symbol.index)
 		}
-	} else if value is ast.StructInitExpr {
-		ident := value.type_ident
-
-		key := ScopeKey.from_id('${stmt.scope_id}.${ident}')
-		type_type, scope := facts.find_type_or_error(ident, key) or {
-			panic('(${@FILE_LINE}) could not find type for ${ident}')
-		}
-		// TODO: implement a types.expect() or { error } ??
-		type := type_type as types.Struct
-		methods := type.methods
-		for method_type in methods {
-			skey := '${scope.name}.${ident}.${method_type.ident}'
-
-			global_index := facts.vm_struct_method_index_get(skey)
-			struct_name_symbol := c.resolve_var(stmt.ident) or {
-				c.error('resolving of "${stmt.ident}" failed: ${err.msg()}', pos: value.pos)
-				return
-			}
-			// the struct instance
-			if facts.has_main_fn { // TODO: figure out using type system or scope instead?
-				c.emit_op_byte(.get_local, u8(symbol.index))
-			} else {
-				c.emit_op_byte(.get_global, u8(struct_name_symbol.index))
-			}
-			c.emit_constant(method_type.ident)
-			c.emit_constant(global_index)
-			c.emit_op_byte(.member_set, u8(w.MemberType.method))
-		}
-
-		// TODO: also make this work (without a main() defined) where struct type is declared *after* use??
-		//   v -d dump_source -d trace_facts run cmd/w.v 'fn (s Struct) m1() int { return 42 }; st :: Struct{}; st.f1; println(st.m1()); struct Struct{f1 int};'
 	}
 }
 

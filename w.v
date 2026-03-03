@@ -125,11 +125,6 @@ pub enum Keyword as u16 {
 	_end_ // NOTE: _end_ is a marker/count, not a keyword...
 }
 
-pub enum MemberType as u8 {
-	field
-	method
-}
-
 pub const print_identifiers = [
 	'println',
 	'eprintln',

@@ -2,7 +2,6 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 module bytecode
 
-import w
 import w.types
 
 type Nil = u8
@@ -69,8 +68,7 @@ pub struct Struct {
 pub:
 	ident string
 pub mut:
-	fields  map[string]Value
-	methods map[string]Value
+	fields map[string]Value
 }
 
 pub fn Struct.create(ident string, values ...Value) Struct {
@@ -79,31 +77,17 @@ pub fn Struct.create(ident string, values ...Value) Struct {
 		ident: ident
 	}
 	for i := 0; i < values.len; i += 2 {
-		s.set_member(values[i] as string, w.MemberType.field, values[i + 1])
+		s.set_field(values[i] as string, values[i + 1])
 	}
 	return s
 }
 
-pub fn (mut s Struct) set_member(ident string, t w.MemberType, value Value) {
-	match t {
-		.field {
-			s.fields[ident] = value
-		}
-		.method {
-			s.methods[ident] = value
-		}
-	}
+pub fn (mut s Struct) set_field(ident string, value Value) {
+	s.fields[ident] = value
 }
 
-pub fn (s &Struct) get_member(ident string, t w.MemberType) !Value {
-	return match t {
-		.field {
-			s.fields[ident] or { error('Struct.get_member(${ident}, ${t}) not found') }
-		}
-		.method {
-			s.methods[ident] or { error('Struct.get_member(${ident}, ${t}) not found') }
-		}
-	}
+pub fn (s &Struct) get_field(ident string) !Value {
+	return s.fields[ident] or { error('Struct.get_field(${ident}) not found') }
 }
 
 pub struct Map {
@@ -145,6 +129,10 @@ pub enum Kind as u8 {
 	struct
 	array
 	map
+}
+
+pub fn (v Value) debug() string {
+	return v.string().replace('\n', ' ').replace('  ', ' ').replace('  ', ' ')
 }
 
 pub fn (v Value) string() string {

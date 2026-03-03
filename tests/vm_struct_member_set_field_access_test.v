@@ -1,4 +1,3 @@
-import w
 import w.bytecode { OpCode, Value }
 import w.asserts
 
@@ -8,7 +7,7 @@ fn test_chunk_state_of_struct_with_one_field_access() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 28
+	assert acl.fun.chunk.code.len == 26
 
 	// 0000
 	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
@@ -27,21 +26,21 @@ fn test_chunk_state_of_struct_with_one_field_access() {
 	// 0014
 	assert acl.fun.chunk.code[14..16] == [u8(OpCode.constant), 4]
 	// 0016
-	assert acl.fun.chunk.code[16..18] == [u8(OpCode.member_set), u8(w.MemberType.field)]
+	assert acl.fun.chunk.code[16..17] == [u8(OpCode.member_set)]
+	// 0017
+	assert acl.fun.chunk.code[17..18] == [u8(OpCode.nil)]
 	// 0018
-	assert acl.fun.chunk.code[18..19] == [u8(OpCode.nil)]
+	assert acl.fun.chunk.code[18..19] == [u8(OpCode.pop)]
 	// 0019
-	assert acl.fun.chunk.code[19..20] == [u8(OpCode.pop)]
-	// 0020
-	assert acl.fun.chunk.code[20..22] == [u8(OpCode.get_global), 0]
-	// 0022
-	assert acl.fun.chunk.code[22..24] == [u8(OpCode.constant), 5]
+	assert acl.fun.chunk.code[19..21] == [u8(OpCode.get_global), 0]
+	// 0021
+	assert acl.fun.chunk.code[21..23] == [u8(OpCode.constant), 5]
+	// 0023
+	assert acl.fun.chunk.code[23..24] == [u8(OpCode.member_get)]
 	// 0024
-	assert acl.fun.chunk.code[24..26] == [u8(OpCode.member_get), u8(w.MemberType.field)]
-	// 0026
-	assert acl.fun.chunk.code[26..27] == [u8(OpCode.pop)]
-	// 0027
-	assert acl.fun.chunk.code[27..28] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[24..25] == [u8(OpCode.pop)]
+	// 0025
+	assert acl.fun.chunk.code[25..26] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == 6
 

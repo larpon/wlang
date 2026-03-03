@@ -103,10 +103,9 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 
 			// handles assign of struct fields `s.field = <expr>`
 			if op_code == .member_get {
-				op_code_arg := unsafe { c.fun.chunk.code[c.i_last_op + 1] }
 				c.remove_last_op()
 				c.expr(expr.right)
-				c.emit_op_byte(.member_set, op_code_arg)
+				c.emit_op(.member_set)
 				// NOTE: this is accounting for the `emit_op(.pop)` when compiling `ExprStmt`...
 				c.emit_op(.nil)
 				return
@@ -176,8 +175,6 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 		}
 		ast.MemberExpr {
 			ident := expr.ident
-			mut member_type := w.MemberType.field
-			// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
 			if expr.left is ast.IdentExpr {
 				ident_left := (expr.left as ast.IdentExpr).value
 				key := ScopeKey.from_id(expr.scope_id)
@@ -185,7 +182,26 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 				if obj_opt != none {
 					obj_type := obj_opt.type()
 					if obj_type is types.Struct {
-						member_type = obj_type.member_type(ident)
+						if obj_type.has_field(ident) {
+							// Field: load the struct instance, push member name, get field
+							c.expr(expr.left)
+							c.emit_constant(ident)
+							c.emit_op(.member_get)
+						} else {
+							// Method: emit get_global with the stored global index directly
+							struct_key := ScopeKey.from_id(expr.scope_id)
+							mut mfacts := c.facts()
+							_, struct_scope := mfacts.find_type_or_error(obj_type.ident,
+								struct_key) or {
+								c.error('(${@FILE_LINE}) could not find struct type "${obj_type.ident}": ${err.msg()}',
+									pos: expr.pos
+								)
+								return
+							}
+							method_key := '${struct_scope.name}.${obj_type.ident}.${ident}'
+							global_index := mfacts.vm_struct_method_index_get(method_key)
+							c.emit_op_byte(.get_global, u8(global_index))
+						}
 					} else {
 						panic('(${@FILE_LINE}) expected struct type for ("${ident_left}" left hand side) of member ${ident} but got "${obj_type.type_name()}"')
 					}
@@ -210,10 +226,6 @@ or how much can be done at run time...')
 			} else {
 				panic('(${@FILE_LINE}) unexpected type "${expr.left.type_name()}" of left hand side of `MemberExpr` of member ${ident}')
 			}
-
-			c.expr(expr.left)
-			c.emit_constant(ident)
-			c.emit_op_byte(.member_get, u8(member_type))
 		}
 		ast.ArrayInitExpr {
 			assert expr.exprs.len <= 255, 'TODO: array length'
