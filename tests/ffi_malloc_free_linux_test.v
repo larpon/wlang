@@ -42,8 +42,8 @@ fn run_w_source_ffi(source string) ! {
 }
 
 // test_ffi_malloc_allocates_and_free_releases_virtual_memory verifies that:
-// 1. (builtin) malloc actually increases process virtual memory (allocation works)
-// 2. (builtin) free actually returns that virtual memory to the OS (free works)
+// 1. malloc actually increases process virtual memory (allocation works)
+// 2. free actually returns that virtual memory to the OS (free works)
 fn test_ffi_malloc_allocates_and_free_releases_virtual_memory() {
 	$if linux {
 		// 256MB should be above glibc's MMAP_THRESHOLD (~128KB) so malloc uses mmap().
@@ -51,7 +51,7 @@ fn test_ffi_malloc_allocates_and_free_releases_virtual_memory() {
 
 		vm_baseline := get_vm_size_kb()
 
-		// Step 1: malloc without free. Proves malloc increases virtual memory.
+		// Use malloc without free. malloc should increase virtual memory.
 		// The allocation is intentionally not freed here; it is reclaimed by the OS
 		// when the test process exits.
 		run_w_source_ffi('
@@ -62,8 +62,8 @@ fn test_ffi_malloc_allocates_and_free_releases_virtual_memory() {
 		vm_after_malloc := get_vm_size_kb()
 		assert vm_after_malloc > vm_baseline + 200 * 1024, 'malloc(256MB) did not increase process virtual memory as expected: before=${vm_baseline}KB after=${vm_after_malloc}KB'
 
-		// Step 2: malloc then free. The leaked 256MB from step 1 forms the new
-		// baseline. If free works: VmSize stays near vm_after_malloc (net zero).
+		// Use malloc then free. The leaked 256MB from step 1 forms the new
+		// baseline. If free works: VmSize stays near vm_after_malloc (net zero, or not quite since V leaks).
 		// If free fails: VmSize grows by another 256MB.
 		run_w_source_ffi('
 			\$import mem
