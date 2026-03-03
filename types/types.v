@@ -96,6 +96,10 @@ pub:
 	size u8
 }
 
+pub fn (p Primitive) as_type() Type {
+	return Type(p)
+}
+
 pub struct Array {
 pub:
 	value_type Type
