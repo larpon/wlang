@@ -247,21 +247,12 @@ pub fn (mut f Facts) find_scope(key ScopeKey) ?&Scope {
 @[params]
 pub struct FindConfig {
 pub:
-	refs             bool
-	var_refs         bool = true
-	builtin_fallback bool = true
+	refs     bool
+	var_refs bool = true
 }
 
 pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?types.Object, &Scope) {
 	if key.s.len == 0 {
-		if config.builtin_fallback && w.c_builtin_ident in f.stats.all_imports {
-			builtin_key := ScopeKey.from_id(w.c_builtin_scope)
-			return f.find_object(ident, builtin_key, FindConfig{
-				refs:             config.refs
-				var_refs:         config.var_refs
-				builtin_fallback: false
-			})
-		}
 		return none, unsafe { nil }
 	}
 	mut k := key
@@ -581,6 +572,18 @@ pub fn (f &Facts) call_expr_fn_name(expr ast.CallExpr) string {
 
 pub fn (mut f Facts) merge(src &Facts) ! {
 	for src_scope_id, src_scope in src.scopes {
+		// Redirect global.builtin top-level objects into global so builtin symbols
+		// (sleep, alloc, exit, …) are found by the normal scope-chain walk.
+		// Sub-scopes (global.builtin.foo function bodies) are skipped entirely —
+		// they are internal to builtin.w and never accessed during user-code compilation.
+		if src_scope_id == w.c_builtin_scope {
+			mut global_scope := f.scope(ScopeKey.from_id(w.c_global_ident))
+			global_scope.merge(src_scope)!
+			continue
+		}
+		if src_scope_id.starts_with(w.c_builtin_scope + '.') {
+			continue
+		}
 		if mut dst_scope := f.scopes[src_scope_id] {
 			$if trace_facts ? {
 				eprintln('> facts(${@FN}) "${dst_scope.name}" into "${src_scope_id}"')
