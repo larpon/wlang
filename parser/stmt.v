@@ -1195,11 +1195,11 @@ This is probably OK if it is something guarded by compile time logic like:
 						type_type, _ := facts.find_type_or_error(ident, facts.key) or { return }
 						fn_type := type_type as types.FnType
 						if fn_rt := fn_type.return_type {
-							var := types.Var{
-								ident: var_ident
-								type:  fn_rt
-							}
 							if scope.find(var_ident) == none {
+								var := types.Var{
+									ident: var_ident
+									type:  fn_rt
+								}
 								scope.insert(var_ident, var) or {
 									return error('(${@FILE_LINE}) error inserting "${var_ident}" (CompTimeExpr) to scope "${scope.name}": ${err.msg()}')
 								}
