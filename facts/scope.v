@@ -2,6 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 module facts
 
+import w
 import w.types
 
 @[heap]
@@ -33,6 +34,10 @@ pub fn (mut s Scope) merge(src &Scope) ! {
 				if existing_obj.type is types.FFILib && src_object.type is types.FFILib {
 					continue
 				}
+			}
+			// Allow duplicate global entries
+			if s.name == w.c_global_ident {
+				continue
 			}
 			return error('(${@FILE_LINE}) merge failed, entry "${src_obj_id}" already exists in "${s.name}"')
 		} else {

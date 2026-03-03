@@ -68,8 +68,8 @@ pub fn (mut p Parser) type() types.Type {
 				)
 			}
 			return type_type
-		} else if type_ident.lexeme == 'string' {
-			return types.Type(types.String(0))
+		} else if type_ident.lexeme == 'string' || p.match(.string) {
+			return types.c_type_string
 		} else {
 			primitive_type = w.Type.from(type_ident.lexeme) or {
 				return p.error_type('(${@FILE_LINE}) primitive type conversion of "${type_ident.lexeme}" failed.',
@@ -77,8 +77,6 @@ pub fn (mut p Parser) type() types.Type {
 				)
 			}
 		}
-	} else if p.match(.string) {
-		return types.Type(types.String(0))
 	} else {
 		return p.error_type('(${@FILE_LINE}) could not parse primitive type from "${p.cur().kind}". Use, for example, `variable int` instead of just `variable`.',
 			pos: pos

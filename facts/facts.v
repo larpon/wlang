@@ -207,7 +207,9 @@ pub fn (k &ScopeKey) module_id() string {
 
 pub fn Facts.new() &Facts {
 	mut f := &Facts{}
-	f.init_builtin_types()
+	f.init_builtin_types() or {
+		panic('(${@FILE_LINE}) init_builtin_types failed that should never happen: ${err.msg()}')
+	}
 	$if trace_facts ? {
 		eprintln('> facts new (${ptr_str(f)})...')
 	}
@@ -621,25 +623,32 @@ pub fn (mut f Facts) merge(src &Facts) ! {
 	// solver dag.Solver
 }
 
-pub fn (mut f Facts) init_builtin_types() {
+pub fn (mut f Facts) init_builtin_types() ! {
 	f.stats.all_imports << w.c_builtin_ident
-	// mut global_scope := f.scope(ScopeKey.from_id('global'))
-	// array_struct := types.Struct{
-	// 	ident:  'array'
-	// 	fields: [types.Field{
-	// 		ident: 'len'
-	// 		type:  types.primitive(.int)
-	// 	}]
-	// }
-	// global_scope.insert('array', types.Type(array_struct)) or { panic(err) }
+	mut global_scope := f.scope(ScopeKey.from_id('global'))
 
-	// mut global_scope := f.scope(ScopeKey.from_id('global'))
-	// string_struct := types.Struct{
-	// 	ident:  'string'
-	// 	fields: [types.Field{
-	// 		ident: 'len'
-	// 		type:  types.primitive(.int)
-	// 	}]
-	// }
-	// global_scope.insert('string', types.Type(string_struct)) or { panic(err)
+	global_scope.insert('bool', types.primitive(.bool).as_type())!
+	global_scope.insert('i8', types.primitive(.i8).as_type())!
+	global_scope.insert('i16', types.primitive(.i16).as_type())!
+	global_scope.insert('i32', types.primitive(.i32).as_type())!
+	global_scope.insert('int', types.primitive(.int).as_type())!
+	global_scope.insert('i64', types.primitive(.i64).as_type())!
+	global_scope.insert('u8', types.primitive(.u8).as_type())!
+	global_scope.insert('u16', types.primitive(.u16).as_type())!
+	global_scope.insert('u32', types.primitive(.u32).as_type())!
+	global_scope.insert('u64', types.primitive(.u64).as_type())!
+	global_scope.insert('f32', types.primitive(.f32).as_type())!
+	global_scope.insert('f64', types.primitive(.f64).as_type())!
+
+	global_scope.insert('string', types.c_type_string)!
+	global_scope.insert('void', types.c_type_void)!
+	global_scope.insert('nil', types.c_type_nil)!
+	// global_scope.insert('none',   types.primitive(_).as_type())!
+	// global_scope.insert('rune',   types.primitive(_).as_type())!
+	// global_scope.insert('isize',  types.primitive(_).as_type())!
+	// global_scope.insert('usize',  types.primitive(_).as_type())!
+	// global_scope.insert('byte',   types.primitive(_).as_type())!
+	// global_scope.insert('char',   types.primitive(_).as_type())!
+	// global_scope.insert('chan',   types.primitive(_).as_type())!
+	// global_scope.insert('thread', types.primitive(_).as_type())!
 }

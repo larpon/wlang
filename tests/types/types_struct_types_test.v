@@ -28,7 +28,7 @@ fn test_struct_types() {
 	}
 
 	// TODO: methods are now stored in the struct scope (as FnType objects), not in types.Struct.
-	// Add checks for existing methods also
+	// Add checks for existing methods also, maybe a new `asserts` helper function is needed?
 	type_st_with_1_method := types.Struct{
 		ident: 'St1m'
 	}

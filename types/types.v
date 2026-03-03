@@ -10,6 +10,7 @@ pub const c_type_void = Type(Void(0))
 pub const c_type_unknown = Type(Primitive{
 	type: .unknown
 })
+pub const c_type_string = Type(String(0))
 
 pub type Type = Err
 	| TRef
