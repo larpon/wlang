@@ -306,6 +306,10 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 		input.dump()
 	}
 
+	$if trace_facts ? {
+		eprintln('> cat ${@FN} importing "${alias}" from entry point "${module_file}"')
+	}
+
 	mut l := lexer.make(
 		input_id: input_id
 		buffer:   input_u8.buffer_u8
@@ -329,6 +333,11 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 	facts.modules = c.facts.modules.clone() // TODO: this is messy...
 
 	facts.module_key(alias)
+	if alias == w.c_builtin_ident {
+		// dump(facts.key)
+		// pop so the facts.key becomes just `global` (builtin types is stored in global)
+		facts.key.pop()
+	}
 
 	// Register a placeholder before finalization to break cyclic imports.
 	// Without this, a module imported by builtin (e.g. mem) gets $import builtin
@@ -337,9 +346,10 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 	facts.modules[alias] = ast.AST{}
 
 	mut p := parser.make(
-		tokens: tokens
-		buffer: l.buffer
-		facts:  facts
+		tokens:    tokens
+		buffer:    l.buffer
+		facts:     facts
+		reset_key: facts.key
 	)
 
 	mut code_ast := p.parse()!
