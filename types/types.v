@@ -249,7 +249,7 @@ pub fn (p Pointer) ident() string {
 }
 
 pub fn (v Void) ident() string {
-	return ''
+	return 'void'
 }
 
 pub fn (v Void) debug() string {

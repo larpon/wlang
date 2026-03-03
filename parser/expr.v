@@ -205,8 +205,18 @@ pub fn (mut p Parser) ident_expr() ast.Expr {
 					fqi := p.facts.key.top_level_id()
 					depqi := '${var_type.scope_id}.${var_type.ident}'
 					p.facts.solver.add_once(fqi, [depqi])
+				} else if var_type is types.Pointer {
+					// Pointer types have no symbol table entry of their own.
+					// If the inner type is a TRef (e.g. &SomeStruct), track the dependency on that named type.
+					inner := var_type.type
+					if inner is types.TRef {
+						fqi := p.facts.key.top_level_id()
+						depqi := '${inner.scope_id}.${inner.ident}'
+						p.facts.solver.add_once(fqi, [depqi])
+					}
+					// For &void, &int, etc.: inner type is built-in, no dependency to track.
 				} else if var_type !is types.Primitive {
-					//   dump(var_type)
+					// dump(var_type)
 					// dump(ident)
 					_, type_scope := p.facts.find_type_or_error(var_type.ident(), p.facts.key) or {
 						eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${var_type.ident()}", that is a sign of incomplete type parsing: ${err.msg()}')

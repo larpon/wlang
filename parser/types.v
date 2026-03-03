@@ -70,6 +70,8 @@ pub fn (mut p Parser) type() types.Type {
 			return type_type
 		} else if type_ident.lexeme == 'string' || p.match(.string) {
 			return types.c_type_string
+		} else if type_ident.lexeme == 'void' {
+			return types.c_type_void
 		} else {
 			primitive_type = w.Type.from(type_ident.lexeme) or {
 				return p.error_type('(${@FILE_LINE}) primitive type conversion of "${type_ident.lexeme}" failed.',
