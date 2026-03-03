@@ -27,8 +27,8 @@ fn test_struct_types() {
 		}]
 	}
 
-	// Methods are now stored in the struct scope (as FnType objects), not in types.Struct.
-	// The struct type itself only carries field information.
+	// TODO: methods are now stored in the struct scope (as FnType objects), not in types.Struct.
+	// Add checks for existing methods also
 	type_st_with_1_method := types.Struct{
 		ident: 'St1m'
 	}
