@@ -704,10 +704,28 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		}
 	}
 
+	// Inject builtin module's non-foreign functions (e.g. alloc/dealloc)
+	// so the runtime compiler sees them as globals.
+	mut builtin_stmts := []ast.Stmt{}
+	if builtin_ast := c.facts.modules[w.c_builtin_ident] {
+		for bi_stmt in builtin_ast.body {
+			if bi_stmt is ast.DeclStmt {
+				if bi_stmt.value is ast.FnExpr {
+					if bi_stmt.value.foreign_lib == none {
+						builtin_stmts << bi_stmt
+					}
+				}
+			}
+		}
+	}
+
 	// TODO: remove unused fn decls for scripts (!facts.has_main_fn)
 	if facts.has_main_fn {
 		// TODO: this sorting should be done *before* `imports` since then all code will be compilable from there?
 		code_ast.body.clear()
+		for bi_stmt in builtin_stmts {
+			code_ast.body << bi_stmt
+		}
 		for stmt in new_program_body {
 			code_ast.body << stmt
 		}
@@ -722,6 +740,23 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 			}
 		})
 		facts.update_usage(w.c_main_fn_scope, w.c_main_fn_scope_id, references: 1, rt_calls: 1)
+	} else if builtin_stmts.len > 0 {
+		// For scripts: only inject builtin functions that are actually called.
+		mut new_body := []ast.Stmt{}
+		for bi_stmt in builtin_stmts {
+			bi_decl := bi_stmt as ast.DeclStmt
+			bi_fn := bi_decl.value as ast.FnExpr
+			ssk := bi_fn.scope_id()
+			if usage := call_s[ssk] {
+				if usage.rt_calls > 0 || usage.references > 0 {
+					new_body << bi_stmt
+				}
+			}
+		}
+		if new_body.len > 0 {
+			new_body << code_ast.body
+			code_ast.body = new_body.clone()
+		}
 	}
 }
 
