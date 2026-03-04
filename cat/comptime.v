@@ -125,11 +125,6 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 						new_body << loaded_ast
 					}
 					.import {
-						// had_builtin_before := if _ := c.facts.modules[w.c_builtin_ident] {
-						// 	true
-						// } else {
-						// 	false
-						// }
 						// .import results in a module AST added to internal `facts.modules`
 						c.facts.stats.comptime.import_stmt--
 						c.comptime_import(stmt) or {
@@ -138,13 +133,6 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 							)
 							return
 						}
-						// if builtin_ast := c.facts.modules[w.c_builtin_ident] {
-						// 	if !had_builtin_before && c.facts.has_main_fn {
-						// 		for bi_stmt in builtin_ast.body.reverse() {
-						// 			new_body.insert(0, bi_stmt)
-						// 		}
-						// 	}
-						// }
 					}
 					.if {
 						// .if results in new AST nodes (the body of the evaluation)
