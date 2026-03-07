@@ -28,7 +28,7 @@ pub mut:
 	scopes       map[string]&Scope
 	modules      map[string]ast.AST
 	struct_decls map[string]ast.StructDeclStmt // TODO: find a way out of this dependency via some lighter data structure in the types system??
-	// fn_cache     map[string]bc.Fn              // [<global.module>] -> Fn
+
 	// TODO: used by VM compiler instances... should they live here?
 	vm_struct_method_index map[string]int
 	// DAG
@@ -574,8 +574,6 @@ pub fn (mut f Facts) merge(src &Facts) ! {
 	for src_scope_id, src_scope in src.scopes {
 		// Redirect global.builtin top-level objects into global so builtin symbols
 		// (sleep, alloc, exit, …) are found by the normal scope-chain walk.
-		// Sub-scopes (global.builtin.foo function bodies) are skipped entirely —
-		// they are internal to builtin.w and never accessed during user-code compilation.
 		if src_scope_id == w.c_builtin_scope {
 			mut global_scope := f.scope(ScopeKey.from_id(w.c_global_ident))
 			global_scope.merge(src_scope)!
@@ -612,18 +610,26 @@ pub fn (mut f Facts) merge(src &Facts) ! {
 			f.modules[src_scope_id] = src_mod
 		}
 	}
+
+	for src_fqi, src_decl in src.struct_decls {
+		if _ := f.struct_decls[src_fqi] {
+		} else {
+			$if trace_facts ? {
+				eprintln('> facts(${@FN}) struct_decl "${src_fqi}"')
+			}
+			f.struct_decls[src_fqi] = src_decl
+		}
+	}
+
+	// TODO: other fields?
 	// inputs []w.Input
 	// key          ScopeKey = c_default_key
 	// has_main_fn  bool
 	// stats        Stats
 	// scopes       map[string]&Scope
 	// modules      map[string]ast.AST
-	// struct_decls map[string]ast.StructDeclStmt
-	// fn_cache     map[string]bc.Fn
 	//
 	// vm_struct_method_index map[string]int
-	// // DAG
-	// solver dag.Solver
 }
 
 pub fn (mut f Facts) init_builtin_types() ! {

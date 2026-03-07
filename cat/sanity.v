@@ -20,6 +20,10 @@ fn (mut c Cat) sanity_checks(code_ast ast.AST) bool {
 		assert c.facts.stats.comptime.stmts() == 0
 	}
 
+	for k, _ in c.facts.scopes {
+		assert !k.contains('builtin'), 'facts.scopes should not contain any trace of "builtin"'
+	}
+
 	// NOTE: currently should not be checked here, it is the responsibility of programmers,
 	// calling "CAT.finalize" to check for AST errors afterwards...
 	// assert code_ast.errors.len == 0
