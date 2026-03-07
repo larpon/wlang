@@ -1042,30 +1042,6 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 		fields: fields
 	}
 
-	if p.mode == .normal {
-		type, scope := p.facts.find_type_or_error(ident.lexeme, p.facts.key) or {
-			panic('(${@FILE_LINE}) could not get type of StructInitExpr ident "${ident.lexeme}", that is a sign of incomplete type parsing: ${err.msg()}')
-		}
-		type_st := type as types.Struct
-		// dump(type_st)
-		fqi := '${scope.name}.${ident.lexeme}'
-		if decl := p.facts.struct_decls[fqi] {
-			for field in type_st.fields {
-				if !struct_init_expr.has_field(field.ident) {
-					decl_field := decl.get_field(field.ident) or {
-						panic('(${@FILE_LINE}) could not get field StructInitExpr ident "${ident.lexeme}": ${err.msg()}')
-					}
-					default := if default_expr := decl_field.default {
-						default_expr
-					} else {
-						decl_field.default_value()
-					}
-					struct_init_expr.add_field(field.ident, fqi, default)
-				}
-			}
-		}
-	}
-
 	return struct_init_expr
 }
 

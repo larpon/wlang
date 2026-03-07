@@ -130,6 +130,8 @@ pub struct Field {
 pub:
 	ident string
 	type  Type
+pub mut:
+	default_literal ?string
 }
 
 pub struct Struct {

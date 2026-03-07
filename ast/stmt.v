@@ -366,8 +366,9 @@ pub mut:
 
 pub fn (sf &StructField) type() types.Field {
 	return types.Field{
-		ident: sf.ident
-		type:  sf.type
+		ident:           sf.ident
+		type:            sf.type
+		default_literal: if d := sf.default { expr_literal_string(d) } else { none }
 	}
 }
 

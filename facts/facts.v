@@ -22,12 +22,11 @@ pub struct Facts {
 mut:
 	inputs []w.Input
 pub mut:
-	key          ScopeKey = c_default_key
-	has_main_fn  bool
-	stats        Stats
-	scopes       map[string]&Scope
-	modules      map[string]ast.AST
-	struct_decls map[string]ast.StructDeclStmt // TODO: find a way out of this dependency via some lighter data structure in the types system??
+	key         ScopeKey = c_default_key
+	has_main_fn bool
+	stats       Stats
+	scopes      map[string]&Scope
+	modules     map[string]ast.AST
 
 	// TODO: used by VM compiler instances... should they live here?
 	vm_struct_method_index map[string]int
@@ -608,16 +607,6 @@ pub fn (mut f Facts) merge(src &Facts) ! {
 				eprintln('> facts(${@FN}) module "${src_scope_id}"')
 			}
 			f.modules[src_scope_id] = src_mod
-		}
-	}
-
-	for src_fqi, src_decl in src.struct_decls {
-		if _ := f.struct_decls[src_fqi] {
-		} else {
-			$if trace_facts ? {
-				eprintln('> facts(${@FN}) struct_decl "${src_fqi}"')
-			}
-			f.struct_decls[src_fqi] = src_decl
 		}
 	}
 

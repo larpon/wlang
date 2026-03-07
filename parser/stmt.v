@@ -611,7 +611,6 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 	}
 
 	mut scope := p.scope()
-	fqi := '${p.facts.cur_scope_id()}.${ident}'
 	// empty bodied struct
 	if p.match(.rcbr) {
 		if p.mode == .types && p.state.types_pass == 1 {
@@ -630,8 +629,6 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 			scope_id: p.facts.cur_scope_id()
 			hints:    hints
 		}
-		// TODO: find a way out of this dependency via some lighter data structure in the types system??
-		p.facts.struct_decls[fqi] = struct_decl_stmt
 
 		return struct_decl_stmt
 	}
@@ -663,8 +660,6 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 				fields:   fields
 				hints:    decl_data.hints
 			}
-			// TODO: find a way out of this dependency via some lighter data structure in the types system??
-			p.facts.struct_decls[fqi] = struct_decl_stmt
 
 			return struct_decl_stmt
 		}

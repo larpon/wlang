@@ -547,6 +547,79 @@ pub mut:
 	// scope_id string
 }
 
+pub fn expr_literal_string(expr Expr) ?string {
+	return match expr {
+		IntegerLitExpr {
+			expr.value
+		}
+		FloatLitExpr {
+			expr.value
+		}
+		BoolLitExpr {
+			if expr.value {
+				'true'
+			} else {
+				'false'
+			}
+		}
+		StringExpr {
+			expr.value
+		}
+		NilExpr {
+			'nil'
+		}
+		else {
+			none
+		}
+	}
+}
+
+pub fn field_default_expr(field types.Field) Expr {
+	if lit := field.default_literal {
+		return literal_expr_from_type(field.type, lit)
+	}
+	return type_default_value_expr(field.type)
+}
+
+fn literal_expr_from_type(type types.Type, lit string) Expr {
+	return match type {
+		types.Primitive {
+			primitive_type := type.type
+			match primitive_type {
+				.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .char {
+					Expr(IntegerLitExpr{
+						value: lit
+					})
+				}
+				.f32, .f64 {
+					Expr(FloatLitExpr{
+						value: lit
+					})
+				}
+				.bool {
+					Expr(BoolLitExpr{
+						value: lit == 'true'
+					})
+				}
+				else {
+					panic('${@FILE_LINE} TODO for Primitive field type ${type}')
+				}
+			}
+		}
+		types.String {
+			Expr(StringExpr{
+				value: lit
+			})
+		}
+		types.Pointer {
+			Expr(NilExpr{})
+		}
+		else {
+			panic('${@FILE_LINE} TODO for field type "${type.type_name()}" ${type.debug()}')
+		}
+	}
+}
+
 pub fn type_default_value_expr(type types.Type) Expr {
 	return match type {
 		types.Primitive {

@@ -738,6 +738,7 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, mut stmt ast.Stmt) ! {
 			for mut field in stmt.fields {
 				if mut def := field.default {
 					c.comptime_walk_expr(mut code_ast, mut def)!
+					field.default = def
 				}
 			}
 		}

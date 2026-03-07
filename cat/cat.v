@@ -92,10 +92,10 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		return
 	}
 
-	c.register_missing_types(code_ast.body)!
-	// if code_ast.errors.len > 0 {
-	// 	return
-	// }
+	c.resolve_types(mut code_ast)!
+	if code_ast.errors.len > 0 {
+		return
+	}
 
 	c.rewrite(mut code_ast, config)
 	if code_ast.errors.len > 0 {
@@ -304,6 +304,11 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 			eprintln('> facts AST "${code_ast.scope_id}" (${code_ast.type}) has NO main function')
 		}
 	}
+}
+
+fn (mut c Cat) resolve_types(mut code_ast ast.AST) ! {
+	c.register_missing_types(code_ast.body)!
+	c.fill_struct_init_defaults(mut code_ast)
 }
 
 // register_missing_types walks the AST after compile time constructs like `$if`, `$import` and `$load`, to register missing types.
@@ -587,6 +592,70 @@ fn usage_collect_cb(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 		}
 	}
 	return ast.FnVisitControl{}
+}
+
+fn fill_struct_init_defaults_cb(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) ast.FnVisitControl {
+	mut facts := unsafe { &Facts(user_ptr) }
+	if mut node is ast.Stmt {
+		if mut node is ast.StructDeclStmt {
+			scope_id := node.scope_id()
+			type_opt, _ := facts.find_type(node.ident, ScopeKey.from_id(node.scope_id))
+			if type_type := type_opt {
+				if type_type is types.Struct {
+					mut st := type_type
+					mut changed := false
+					for i, field in st.fields {
+						if field.default_literal == none {
+							if ast_field := node.get_field(field.ident) {
+								if d := ast_field.default {
+									if lit := ast.expr_literal_string(d) {
+										st.fields[i].default_literal = lit
+										changed = true
+									} else if d is ast.IdentExpr {
+										// const ref: resolve from AST body
+										for body_stmt in code_ast.body {
+											if body_stmt is ast.DeclStmt {
+												if body_stmt.ident == d.value {
+													if body_lit := ast.expr_literal_string(body_stmt.value) {
+														st.fields[i].default_literal = body_lit
+														changed = true
+													}
+													break
+												}
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+					if changed {
+						mut scope := facts.scope(ScopeKey.from_id(scope_id))
+						scope.update(node.ident, types.Type(st)) or {}
+					}
+				}
+			}
+		}
+	} else if mut node is ast.Expr {
+		if mut node is ast.StructInitExpr {
+			type_opt, scope := facts.find_type(node.type_ident, ScopeKey.from_id(code_ast.scope_id))
+			if type_type := type_opt {
+				if type_type is types.Struct {
+					fqi := '${scope.name}.${node.type_ident}'
+					for field in type_type.fields {
+						if !node.has_field(field.ident) {
+							node.add_field(field.ident, fqi, ast.field_default_expr(field))
+						}
+					}
+				}
+			}
+		}
+	}
+	return ast.FnVisitControl{}
+}
+
+fn (mut c Cat) fill_struct_init_defaults(mut code_ast ast.AST) {
+	code_ast.visit_node(mut code_ast, fill_struct_init_defaults_cb, c.facts)
 }
 
 // rewrite rewrites the program AST in various ways that makes the program more reliable.
