@@ -2,7 +2,6 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 module code
 
-// import os
 import w
 import w.vm
 import w.cat
@@ -43,6 +42,10 @@ pub fn compile(config Config) !(Closure, &Facts) {
 	}
 
 	mut facts := Facts.new()
+	mut acat := cat.make(facts: facts)
+
+	acat.include_builtin()!
+
 	input_id := facts.register_input(config.input)
 	input_u8 := config.input.to(.buffer_u8)!
 
@@ -80,7 +83,6 @@ pub fn compile(config Config) !(Closure, &Facts) {
 		return error(w_errors.trim('\n'))
 	}
 
-	mut acat := cat.make(facts: facts)
 	acat.finalize(mut code_ast, config.cat_finalize_config)!
 
 	$if dump_program ? {

@@ -367,7 +367,7 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 	}
 	c.push_comptime_state()
 	c.facts = facts
-	c.part(mut code_ast)!
+	c.finalize(mut code_ast)!
 	if code_ast.errors.len > 0 {
 		mut w_errors := ''
 		for error in code_ast.errors {

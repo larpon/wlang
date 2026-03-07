@@ -82,29 +82,6 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
-
-	c.include_builtin(mut code_ast, config)!
-	if code_ast.errors.len > 0 {
-		return
-	}
-
-	c.part(mut code_ast, config)!
-	if code_ast.errors.len > 0 {
-		return
-	}
-
-	$if trace_facts ? {
-		eprintln('> cat ${@FN} done')
-	}
-}
-
-pub fn (mut c Cat) part(mut code_ast ast.AST, config FinalizeConfig) ! {
-	assert c.facts != unsafe { nil }
-	$if time_cat ? || time_all ? {
-		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
-	}
-
 	c.prepare(mut code_ast, config)!
 	if code_ast.errors.len > 0 {
 		return
@@ -249,25 +226,23 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 }
 
 // include_builtin implicitly includes the `builtin` module needed for W's builtin types and data structures.
-fn (mut c Cat) include_builtin(mut code_ast ast.AST, config FinalizeConfig) ! {
+pub fn (mut c Cat) include_builtin() ! {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
-
 	// implicitly `$import builtin`
-	c.facts.stats.comptime.import_stmt++
-	code_ast.body.insert(0, ast.CompTimeStmt{
+	c.comptime_import(ast.CompTimeStmt{
 		// pos:   w.Pos{}
 		ident: .import
 		stmt:  ast.ImportStmt{
 			source: ast.IdentExpr{
 				value:    w.c_builtin_ident
-				scope_id: code_ast.scope_id
+				scope_id: w.c_builtin_scope
 			}
 			alias:  w.c_builtin_ident
 		}
-	})
+	})!
 }
 
 // prepare prepares the CAT with data needed in later stages
@@ -714,7 +689,11 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 					if bi_stmt.value.foreign_lib == none {
 						builtin_stmts << bi_stmt
 					}
+				} else {
+					builtin_stmts << bi_stmt
 				}
+			} else {
+				builtin_stmts << bi_stmt
 			}
 		}
 	}
@@ -744,13 +723,17 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		// For scripts: only inject builtin functions that are actually called.
 		mut new_body := []ast.Stmt{}
 		for bi_stmt in builtin_stmts {
-			bi_decl := bi_stmt as ast.DeclStmt
-			bi_fn := bi_decl.value as ast.FnExpr
-			ssk := bi_fn.scope_id()
-			if usage := call_s[ssk] {
-				if usage.rt_calls > 0 || usage.references > 0 {
-					new_body << bi_stmt
+			if bi_stmt is ast.DeclStmt {
+				bi_decl := bi_stmt as ast.DeclStmt
+				bi_fn := bi_decl.value as ast.FnExpr
+				ssk := bi_fn.scope_id()
+				if usage := call_s[ssk] {
+					if usage.rt_calls > 0 || usage.references > 0 {
+						new_body << bi_stmt
+					}
 				}
+			} else {
+				new_body << bi_stmt
 			}
 		}
 		if new_body.len > 0 {

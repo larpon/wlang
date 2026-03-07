@@ -15,3 +15,7 @@ fn dealloc(ptr &void) {
 }
 
 fn exit(status int) $foreign libc
+
+struct Pop {
+  gg u8// TODO: = 255
+}

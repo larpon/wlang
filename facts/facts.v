@@ -628,7 +628,7 @@ pub fn (mut f Facts) merge(src &Facts) ! {
 
 pub fn (mut f Facts) init_builtin_types() ! {
 	f.stats.all_imports << w.c_builtin_ident
-	mut global_scope := f.scope(ScopeKey.from_id('global'))
+	mut global_scope := f.scope(ScopeKey.from_id(w.c_global_ident))
 
 	global_scope.insert('bool', types.primitive(.bool).as_type())!
 	global_scope.insert('i8', types.primitive(.i8).as_type())!
