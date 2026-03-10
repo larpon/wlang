@@ -14,9 +14,21 @@ $if time_cat ? || time_all ? {
 	import time
 }
 
+@[flag]
+pub enum Stage {
+	prepare
+	comptime
+	resolve_types
+	rewrite
+	post_comptime
+	sanity_checks
+}
+
 // TODO: unused remove if it stays unused 20260215
 @[params]
-pub struct FinalizeConfig {}
+pub struct FinalizeConfig {
+	stages Stage = ~Stage.zero()
+}
 
 @[params]
 pub struct CatConfig {
@@ -82,29 +94,40 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
-	c.prepare(mut code_ast, config)!
-	if code_ast.errors.len > 0 {
-		return
+
+	if config.stages.has(.prepare) {
+		c.prepare(mut code_ast, config)!
+		if code_ast.errors.len > 0 {
+			return
+		}
 	}
 
-	c.comptime(mut code_ast)!
-	if code_ast.errors.len > 0 {
-		return
+	if config.stages.has(.comptime) {
+		c.comptime(mut code_ast)!
+		if code_ast.errors.len > 0 {
+			return
+		}
 	}
 
-	c.resolve_types(mut code_ast)!
-	if code_ast.errors.len > 0 {
-		return
+	if config.stages.has(.resolve_types) {
+		c.resolve_types(mut code_ast)!
+		if code_ast.errors.len > 0 {
+			return
+		}
 	}
 
-	c.rewrite(mut code_ast, config)
-	if code_ast.errors.len > 0 {
-		return
+	if config.stages.has(.rewrite) {
+		c.rewrite(mut code_ast, config)
+		if code_ast.errors.len > 0 {
+			return
+		}
 	}
 
-	c.post_comptime(mut code_ast, config)
-	if code_ast.errors.len > 0 {
-		return
+	if config.stages.has(.post_comptime) {
+		c.post_comptime(mut code_ast, config)
+		if code_ast.errors.len > 0 {
+			return
+		}
 	}
 
 	// $if dump_final ? {
@@ -112,8 +135,9 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 	// 	code_ast.dump()
 	// }
 
-	assert c.sanity_checks(code_ast) == true
-
+	if config.stages.has(.sanity_checks) {
+		c.sanity_checks(code_ast)!
+	}
 	$if trace_facts ? {
 		eprintln('> cat ${@FN} done')
 	}

@@ -8,7 +8,7 @@ $if time_cat ? || time_all ? {
 	import time
 }
 
-fn (mut c Cat) sanity_checks(code_ast ast.AST) bool {
+fn (mut c Cat) sanity_checks(code_ast ast.AST) ! {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
@@ -27,6 +27,4 @@ fn (mut c Cat) sanity_checks(code_ast ast.AST) bool {
 	// NOTE: currently should not be checked here, it is the responsibility of programmers,
 	// calling "CAT.finalize" to check for AST errors afterwards...
 	// assert code_ast.errors.len == 0
-
-	return true
 }

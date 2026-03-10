@@ -367,7 +367,12 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 	}
 	c.push_comptime_state()
 	c.facts = facts
-	c.finalize(mut code_ast)!
+
+	// run all stages except rewrite, post_comptime and sanity_checks
+	finalize_config := FinalizeConfig{
+		stages: ~Stage.zero() ^ .rewrite ^ .post_comptime ^ .sanity_checks
+	}
+	c.finalize(mut code_ast, finalize_config)!
 	if code_ast.errors.len > 0 {
 		mut w_errors := ''
 		for error in code_ast.errors {
