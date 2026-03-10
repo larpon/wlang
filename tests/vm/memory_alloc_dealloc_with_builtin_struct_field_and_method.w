@@ -11,7 +11,13 @@ println(heap_mem) // nil
 p := Pop{
   gg: 43
 }
-p.gg = p.gg - 2
-p.increase()
+p.gg = p.gg - 2 // = 43 - 2 (41)
+p.increase() // 41 + 1
 println(p.gg)
 assert p.gg == 42
+p.increase() // 42 + 1
+println(p.gg)
+assert p.gg == 43
+p.increase()
+println(p.gg)
+assert p.gg == 44

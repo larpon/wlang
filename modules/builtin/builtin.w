@@ -25,7 +25,6 @@ struct Pop {
   gg u8 = 1
 }
 
-// TODO:
-// fn (p Pop) increase() {
-//   p.gg++
-// }
+fn (p Pop) increase() {
+  p.gg++
+}

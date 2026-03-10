@@ -9,10 +9,7 @@ const program_04 = 'fn (){}()'
 // const program_05 = 'fn a(){}'
 
 fn test_last_popped_values_of_function_calls_with_no_arguments() {
-	test_value_case_1_fn := asserts.compile_code_to_vm_closure(program_01, w.c_program_fn_ident)!
 	// test_value_case_2_fn := asserts.compile_code_to_vm_closure('', 'no_return')!
-	test_value_case_3_fn := asserts.compile_code_to_vm_closure(program_03, w.c_program_fn_ident)!
-	test_value_case_4_fn := asserts.compile_code_to_vm_closure(program_04, w.c_program_fn_ident)!
 
 	mut test_value_case_5_fn := asserts.compile_code_to_vm_closure('println("ok")', 'a')!
 
@@ -27,10 +24,10 @@ fn test_last_popped_values_of_function_calls_with_no_arguments() {
 		// program_05:                                                                                                                       Value(test_value_case_0_fn)
 		'returns_one :: fn() int { return 1 }; returns_one_returner :: fn() fn() int { return returns_one }; returns_one_returner()();':   Value(1)
 		'returns_one :: fn() int { return 1; }; returns_one_returner :: fn() fn() int { return returns_one; }; returns_one_returner()();': Value(1)
-		program_01:                                                                                                                        Value(test_value_case_1_fn)
-		program_02:                                                                                                                        Value(bc.c_nil) // TODO: maybe return VM ".unknown" in this case?
-		program_03:                                                                                                                        Value(test_value_case_3_fn) // NOTE: The anonymous function does not return anything and is correctly popped off the stack in the VM's handling of `.return`
-		program_04:                                                                                                                        Value(test_value_case_4_fn) // TODO: this should... uhm.. probably fail? it's useless... I think?
+		program_01:                                                                                                                        Value(bc.c_nil) // void function call exprs leaves a nil on the stack (like all other exprs)
+		program_02:                                                                                                                        Value(bc.c_nil)
+		program_03:                                                                                                                        Value(bc.c_nil) // void anonymous function returns nil
+		program_04:                                                                                                                        Value(bc.c_nil) // void anonymous function returns nil
 		'fn a() { println("ok") }':                                                                                                        Value(test_value_case_5_fn)
 	}
 	asserts.expect_last_popped_value(code_and_result)!

@@ -1,5 +1,5 @@
 import w.asserts
-import w.bytecode { Fn, OpCode, Value }
+import w.bytecode as bc { Fn, OpCode, Value }
 
 fn test_last_popped_values_of_functions_with_various_arguments() {
 	code_and_result := {
@@ -51,7 +51,10 @@ fn test_chunk_state_one_arg_no_body() {
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(acl)
+	assert av.stack_last_popped() == Value(bc.c_nil) // void function call exprs leaves a nil on the stack (like all other exprs)
+	assert av.stack_ip == 1
+
+	assert av.stack_pop() == Value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -103,7 +106,10 @@ fn test_chunk_state_multiple_args_no_body() {
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(acl)
+	assert av.stack_last_popped() == Value(bc.c_nil) // void function call exprs leaves a nil on the stack (like all other exprs)
+	assert av.stack_ip == 1
+
+	assert av.stack_pop() == Value(acl)
 	assert av.stack_ip == 0
 }
 

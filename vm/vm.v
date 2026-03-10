@@ -282,17 +282,18 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 				frame = v.current_frame()
 			}
 			.return {
-				// eprintln('${frame.closure.fun.name} returned')
+				// eprintln('${frame.closure.fun.name} returning')
 				frame = v.frame_pop()
 				// eprintln('@frame index: ${v.frames_index}')
 				if frame.closure.fun.name == w.c_program_fn_ident
 					&& v.config.leave_stack_on_last_return {
 					// eprintln('NOTE: leaving last stack frame')
 				} else {
-					$if debug_execution ? {
-						eprintln('${instruction_header(frame, instruction)} stack ip = ${frame.bp - 1}')
-					}
 					v.stack_ip = frame.bp - 1
+					v.stack_push(bc.c_nil) // void functions (call_expr) leaves a NIL on the stack like every other expr
+					$if debug_execution ? {
+						eprintln('${instruction_header(frame, instruction)} stack ip = ${frame.bp - 1}, stack << NIL')
+					}
 				}
 				return .ok
 			}

@@ -1,5 +1,5 @@
 import w
-import w.bytecode { Value }
+import w.bytecode as bc { Value }
 import w.asserts
 
 const small_program_0_semicolon = 'sum :: fn(a int, b int) int { c := a + b; return c; }; sum(1, 2);'
@@ -48,14 +48,13 @@ outer :: fn() int {
 outer() + global_num'
 
 fn test_last_popped_values_of_function_declarations() {
-	test_value_program_2 := asserts.compile_code_to_vm_closure(small_program_2, w.c_program_fn_ident)!
 	code_and_result := {
 		small_program_0:           Value(3)
 		small_program_0_semicolon: Value(3)
 		small_program_1:           Value(10)
 		small_program_1_semicolon: Value(10)
-		small_program_2:           Value(test_value_program_2)
-		small_program_2_semicolon: Value(test_value_program_2)
+		small_program_2:           Value(bc.c_nil) // void function call exprs leaves a nil on the stack (like all other exprs)
+		small_program_2_semicolon: Value(bc.c_nil) // void function call exprs leaves a nil on the stack (like all other exprs)
 		small_program_3:           Value(10)
 		small_program_3_semicolon: Value(10)
 		small_program_4:           Value(50)
