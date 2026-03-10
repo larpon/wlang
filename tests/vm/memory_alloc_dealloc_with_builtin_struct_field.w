@@ -13,3 +13,4 @@ p := Pop{
 }
 p.gg = p.gg - 1
 println(p.gg)
+assert p.gg == 42
