@@ -38,10 +38,10 @@ fn (u User) change_name(new_name string) string {
   u.name = new_name
 }
 
-constant :: 40 // "::" assign at *compile time*
-constant_value :: $add(2, constant / 2) // 2 + (40 / 2) == 22, call "add" function at *compile time* and assign value
+constant :: 40 // "::" declare constant at both *compile time* and *run time*
+constant_value :: $add(2, constant / 2) // 2 + (40 / 2) == 22, call "add" function at *compile time* and declare constant with the output as value
 
-constant_with_explicit_type :u8: 40 // constant of type `u8`
+constant_with_explicit_type :u8: 40 // *compile time* and *run time* constant of type `u8`
 constant_empty_array :: []int{} // constant empty array of `int`s
 constant_empty_map :: #[string]int{} // constant empty map of `string` keys to `int` values
 
@@ -54,14 +54,14 @@ variable_with_map_to_map_type := #[string]#[int]u8{}
 // In V this would look like `mut x := map[string]map[int]u8{}`
 
 fn main() {
-  variable := 2 // ":=" assign at *run time*
+  variable := 2 // ":=" declare variable at *run time*
   assert add(constant, variable) == 42 // call "add" function at *run time*
   assert add(constant_value, 2) == 24
 
   // call "add" at *compile time* resulting in literal "assert 24 == 24" at *run time*
   assert $run add(constant_value, 2) == 24
 
-  // instantiate a User struct at *run time*
+  // instantiate a mutable struct of type `User` at *run time*
   user := User{
     name: 'Bob'
   }
