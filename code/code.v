@@ -32,7 +32,7 @@ pub fn interpret(config Config) !(vm.Result, vm.VM, &Facts) {
 	closure, facts := compile(config)!
 	v.stack_push(closure)
 	v.call(closure, 0)!
-	return v.run(closure), v, facts
+	return v.run(closure)!, v, facts
 }
 
 pub fn compile(config Config) !(Closure, &Facts) {

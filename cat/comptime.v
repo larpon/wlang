@@ -368,6 +368,8 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 	c.push_comptime_state()
 	c.facts = facts
 
+	unsafe {} // BUG: fixes (TS?) syntax highlighting :(
+
 	// run all stages except rewrite, post_comptime and sanity_checks
 	finalize_config := FinalizeConfig{
 		stages: ~Stage.zero() ^ .rewrite ^ .post_comptime ^ .sanity_checks
@@ -423,7 +425,7 @@ fn (mut c Cat) comptime_if(stmt ast.CompTimeStmt) ![]ast.Stmt {
 	mut v := vm.make()
 	v.stack_push(closure)
 	v.call(closure, closure.fun.arity) or {}
-	v.run(closure)
+	v.run(closure)!
 	value := v.stack_last_popped()
 	if value !is bool {
 		return error('(${@FILE_LINE}) resulting value of comptime \$if is not a bool, this was not suppossed to happen')
@@ -609,7 +611,7 @@ fn (mut c Cat) comptime_run_expr(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 			mut v := vm.make()
 			v.stack_push(closure)
 			v.call(closure, closure.fun.arity) or {}
-			v.run(closure)
+			v.run(closure)!
 
 			if fn_return_type := fn_type.return_type {
 				return_type := fn_return_type as types.Primitive // TODO: add support for more

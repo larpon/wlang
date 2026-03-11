@@ -132,14 +132,13 @@ pub fn (v &VM) stack_last_popped() bc.Value {
 	// return v.stack[v.stack_ip]
 }
 
-pub fn (mut v VM) stack_peek(n u8) bc.Value {
+pub fn (mut v VM) stack_peek(n u8) !bc.Value {
 	value := v.stack[v.stack_ip - 1 - n] or {
 		mut err_msg := 'VM failed peeking ${n}. Stack:\n'
 		for i in 0 .. v.stack_ip {
 			err_msg += '${i}: ${v.stack[i]}\n'
 		}
-		v.error(err_msg.trim_space_right())
-		bc.Value(false) // TODO: return error value??!
+		return error(err_msg.trim_space_right())
 	}
 	return value
 }
@@ -216,7 +215,7 @@ pub fn (mut v VM) call_value(callee bc.Value, arg_count int) ! {
 
 		frame := v.current_frame()
 		v.stack_ip = frame.bp + callee.fun.num_locals
-		v.run(callee) // TODO: no config and this is... uhm .. mind-fuckery...
+		v.run(callee)! // TODO: no config and this is... uhm .. mind-fuckery...
 		return
 	}
 	// Non-callable object type.
@@ -224,7 +223,7 @@ pub fn (mut v VM) call_value(callee bc.Value, arg_count int) ! {
 }
 
 // TODO: `closure` is mostly unused - find a nicer setup for the API: vm.compile fn -> vm.run fn (without all the push fn to stack before run and the call/call_value BS)
-pub fn (mut v VM) run(closure bc.Closure) Result {
+pub fn (mut v VM) run(closure bc.Closure) !Result {
 	$if time_vm_run ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> vm ${@FN} closure "${closure.fun.name}" took ${sw.elapsed().debug().all_after('ion: ')}') }
@@ -271,7 +270,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 		match instruction {
 			.call {
 				arg_count := frame.read_byte()
-				f := v.stack_peek(arg_count)
+				f := v.stack_peek(arg_count)!
 				$if debug_execution ? {
 					eprintln('${instruction_header(frame, instruction)} ${f.debug()}')
 				}
@@ -373,7 +372,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 			}
 			.jump_if_false, .jump_if_true {
 				index := frame.read_short()
-				a := v.stack_peek(0)
+				a := v.stack_peek(0)!
 				$if debug_execution ? {
 					eprintln('${instruction_header(frame, instruction)} frame.ip = ${index}')
 				}
@@ -394,7 +393,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 			// }
 			// .jump_relative_if_false {
 			// 	offset := frame.read_short()
-			// 	a := v.stack_peek(0)
+			// 	a := v.stack_peek(0)!
 			// 	if a.kind() != .bool {
 			// 		v.runtime_error('(${@FILE_LINE}) expected bool operand, got ${a.type_name()} "${a.literal()}"')
 			// 		return .runtime_error
@@ -520,12 +519,12 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 				v.stack_push(a.not())
 			}
 			.negate {
-				if v.stack_peek(0).kind() != .number {
-					v.runtime_error('(${@FILE_LINE}) operand must be a number got "!${v.stack_peek(0).literal()}"') // location is really the instruction *before* this...
+				if v.stack_peek(0)!.kind() != .number {
+					v.runtime_error('(${@FILE_LINE}) operand must be a number got "!${v.stack_peek(0)!.literal()}"') // location is really the instruction *before* this...
 					return .runtime_error
 				}
 				$if debug_execution ? {
-					eprintln('${instruction_header(frame, instruction)} stack << ${v.stack_peek(0).negate().debug()}')
+					eprintln('${instruction_header(frame, instruction)} stack << ${v.stack_peek(0)!.negate().debug()}')
 				}
 				v.stack_push(v.stack_pop().negate())
 			}
@@ -581,7 +580,7 @@ pub fn (mut v VM) run(closure bc.Closure) Result {
 			}
 			.pop {
 				$if debug_execution ? {
-					eprintln('${instruction_header(frame, instruction)} stack -> ${v.stack_peek(0).debug()}')
+					eprintln('${instruction_header(frame, instruction)} stack -> ${v.stack_peek(0)!.debug()}')
 				}
 				v.stack_pop()
 			}

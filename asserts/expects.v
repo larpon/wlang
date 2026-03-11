@@ -100,7 +100,7 @@ fn compile_code(source_code string, opts CompileCodeOptions) !(vm.VM, bc.Closure
 fn call_and_run(mut v vm.VM, closure bc.Closure, facts &Facts) !vm.Result {
 	v.stack_push(closure)
 	v.call(closure, closure.fun.arity)!
-	res := v.run(closure)
+	res := v.run(closure)!
 	if res != .ok {
 		mut w_errors := ''
 		for error in v.errors {
