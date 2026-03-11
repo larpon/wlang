@@ -27,9 +27,12 @@ pub fn interpret(config Config) !(vm.Result, vm.VM, &Facts) {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> code ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
-	mut v := vm.make(config.vm_config)
-	v.init()
 	closure, facts := compile(config)!
+	mut v := vm.make(vm.Config{
+		...config.vm_config
+		facts: facts
+	})
+	v.init()
 	v.stack_push(closure)
 	v.call(closure, 0)!
 	return v.run(closure)!, v, facts
@@ -98,8 +101,9 @@ pub fn compile(config Config) !(Closure, &Facts) {
 	}
 
 	mut c := vm.make_compiler(vm.CompilerConfig{
-		input: config.input
-		facts: facts
+		input:            config.input
+		facts:            facts
+		enable_backtrace: config.vm_config.enable_backtrace
 	})
 	// mut c := new_compiler(config)
 	c.init(.script) // TODO: can this be removed everywhere in favor of code_ast.type ??

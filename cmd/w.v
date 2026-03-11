@@ -6,21 +6,23 @@ import readline
 import os
 import flag
 import w
-// import w.vm
+import w.vm
 import w.code
 import w.errors
 
 @[params]
 struct RunConfig {
-	dump bool
+	dump      bool
+	backtrace bool
 }
 
 @[params]
 struct Options {
-	dump  bool
-	help  bool     @[short: h]
-	load  []string @[short: l]
-	paths []string @[tail]
+	dump      bool
+	backtrace bool
+	help      bool     @[short: h]
+	load      []string @[short: l]
+	paths     []string @[tail]
 }
 
 fn main() {
@@ -40,7 +42,7 @@ fn main() {
 				source: file_path_or_code
 				type:   .file
 			}
-			run(w_in, dump: opt.dump) or {
+			run(w_in, dump: opt.dump, backtrace: opt.backtrace) or {
 				eprintln('run_file failed:\n${err.msg()}')
 				exit(1)
 			}
@@ -49,7 +51,7 @@ fn main() {
 				source: file_path_or_code
 				type:   .code
 			}
-			run(w_in, dump: opt.dump) or {
+			run(w_in, dump: opt.dump, backtrace: opt.backtrace) or {
 				eprintln('run_code failed:\n${err.msg()}')
 				exit(1)
 			}
@@ -86,7 +88,7 @@ fn run_repl(opt Options) ! {
 			source: lines
 			type:   .code
 		}
-		run(w_in, dump: opt.dump) or {
+		run(w_in, dump: opt.dump, backtrace: opt.backtrace) or {
 			eprintln('run failed:\n${err.msg()}')
 			continue
 		}
@@ -95,7 +97,12 @@ fn run_repl(opt Options) ! {
 }
 
 fn run(input w.Input, config RunConfig) ! {
-	mut r, mut v, facts := code.interpret(input: input)!
+	mut r, mut v, facts := code.interpret(
+		input:     input
+		vm_config: vm.Config{
+			enable_backtrace: config.backtrace
+		}
+	)!
 	if v.errors.len > 0 {
 		mut w_errors := ''
 		for error in v.errors {

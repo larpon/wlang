@@ -2,6 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 module vm
 
+import w
 import w.bytecode as bc
 
 pub struct Frame {
@@ -9,6 +10,10 @@ pub mut:
 	closure bc.Closure
 	ip      int // instruction pointer within this function
 	bp      int // stack offset for local variables
+	// populated lazily by .debug opcodes (via `enable_backtrace` option):
+	cur_line   int
+	cur_col    int
+	cur_source w.InputId
 }
 
 fn (mut f Frame) read_byte() u8 {

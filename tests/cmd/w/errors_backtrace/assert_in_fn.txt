@@ -1,0 +1,7 @@
+run_file failed:
+<memory>:0:0: error: assert failed
+stack trace:
+[line 1] in foo()
+in file assert_in_fn.w:2
+
+

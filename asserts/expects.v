@@ -76,7 +76,8 @@ fn compile_code_to_vm_closure(source_code string, name string) !bc.Closure {
 @[params]
 pub struct CompileCodeOptions {
 pub:
-	fn_name ?string
+	fn_name          ?string
+	enable_backtrace bool
 }
 
 fn compile_code(source_code string, opts CompileCodeOptions) !(vm.VM, bc.Closure, &Facts) {
@@ -85,13 +86,20 @@ fn compile_code(source_code string, opts CompileCodeOptions) !(vm.VM, bc.Closure
 		type:   .code
 	}
 
-	mut closure, facts := code.compile(code.Config{ input: input })!
+	mut closure, facts := code.compile(code.Config{
+		input:     input
+		vm_config: vm.Config{
+			enable_backtrace: opts.enable_backtrace
+		}
+	})!
 	if fn_name := opts.fn_name {
 		closure.fun.name = fn_name
 	}
 	mut v := vm.make(
 		std:                        w.Std.err
 		leave_stack_on_last_return: true
+		enable_backtrace:           opts.enable_backtrace
+		facts:                      facts
 	)
 
 	return v, closure, facts
@@ -101,7 +109,7 @@ fn call_and_run(mut v vm.VM, closure bc.Closure, facts &Facts) !vm.Result {
 	v.stack_push(closure)
 	v.call(closure, closure.fun.arity)!
 	res := v.run(closure)!
-	if res != .ok {
+	if res != .ok || v.errors.len > 0 {
 		mut w_errors := ''
 		for error in v.errors {
 			w_errors += errors.pretty(facts, error) + '\n'

@@ -1,0 +1,6 @@
+run_file failed:
+<memory>:0:0: error: assert failed
+stack trace:
+in file assert_false.w:1
+
+

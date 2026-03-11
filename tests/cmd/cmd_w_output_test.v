@@ -20,7 +20,10 @@ fn build_w() string {
 fn test_cmd_output() {
 	w_bin := build_w()
 
-	w_files := os.walk_ext(c_tests_path, '.w')
+	errors_path := os.join_path(c_tests_path, 'errors')
+	errors_backtrace_path := os.join_path(c_tests_path, 'errors_backtrace')
+	w_files := os.walk_ext(c_tests_path, '.w').filter(!it.starts_with(errors_path)
+		&& !it.starts_with(errors_backtrace_path))
 	assert w_files.len > 0, 'no .w test files found in ${c_tests_path}'
 
 	mut errs := []string{}

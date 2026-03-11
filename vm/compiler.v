@@ -48,8 +48,9 @@ pub const c_return_op_codes = [bc.OpCode.return, .return_value]
 @[params]
 pub struct CompilerConfig {
 pub:
-	input w.Input
-	facts &Facts = unsafe { nil }
+	input            w.Input
+	facts            &Facts = unsafe { nil }
+	enable_backtrace bool
 }
 
 pub struct Compiler {
@@ -68,8 +69,10 @@ mut:
 	max_num_defs int
 	free_symbols []Symbol
 	//
-	exits     []int = []int{cap: 20} // TODO: this can be optimized by using a fixed size and a length int
-	continues []int = []int{cap: 20} // TODO: this can be optimized by using a fixed size and a length int
+	exits      []int = []int{cap: 20} // TODO: this can be optimized by using a fixed size and a length int
+	continues  []int = []int{cap: 20} // TODO: this can be optimized by using a fixed size and a length int
+	cur_line   int
+	cur_source w.InputId
 pub mut:
 	errors []w.WError
 }

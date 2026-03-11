@@ -1,0 +1,8 @@
+run_file failed:
+<memory>:0:0: error: assert failed
+stack trace:
+[line 1] in foo()
+[line 2] in bar()
+in file assert_nested.w:3
+
+

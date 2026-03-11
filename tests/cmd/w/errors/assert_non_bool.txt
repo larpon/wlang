@@ -1,0 +1,3 @@
+run_file failed:
+<memory>:0:0: error: (vm.v:444) can not assert non-bool value int "1"
+

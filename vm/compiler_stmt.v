@@ -7,6 +7,22 @@ import w.facts as _
 // import w.token
 
 pub fn (mut c Compiler) stmt(stmt ast.Stmt) {
+	if c.config.enable_backtrace {
+		line := stmt.pos.line
+		if line != c.cur_line {
+			c.cur_line = line
+			c.emit_op(.debug)
+			c.emit_byte(0) // kind = line
+			c.emit_short(u16(line))
+		}
+		src := stmt.pos.input_id
+		if src != c.cur_source {
+			c.cur_source = src
+			c.emit_op(.debug)
+			c.emit_byte(2) // kind = source
+			c.emit_short(u16(src))
+		}
+	}
 	match stmt {
 		ast.BlockStmt {
 			c.block_stmt(stmt)

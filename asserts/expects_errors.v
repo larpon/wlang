@@ -6,8 +6,9 @@ import strings
 
 pub struct ErrorMatch {
 pub:
-	error   string
-	pass_at f32
+	error            string
+	pass_at          f32
+	enable_backtrace bool
 }
 
 pub fn expect_errors(tests map[string]ErrorMatch) ! {
@@ -23,7 +24,7 @@ pub fn expect_errors(tests map[string]ErrorMatch) ! {
 		}
 		i++
 		last_tested = k
-		mut av, acl, facts := compile_code(k) or {
+		mut av, acl, facts := compile_code(k, enable_backtrace: v.enable_backtrace) or {
 			match_percent := strings.levenshtein_distance_percentage(err.msg(), v.error)
 			if match_percent >= v.pass_at {
 				eprintln('[PASS] the error "${v.error}" passed at ${match_percent}')

@@ -44,6 +44,7 @@ pub enum OpCode as u8 {
 	call
 	call_ffi
 	loop_end
+	debug // operands: kind u8 + value u16 (3 operand bytes = 4 bytes total)
 	code_end
 }
 
@@ -117,6 +118,9 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 		}
 		.loop, .closure, .loop_end, .code_end, .jump, .jump_if_false, .jump_if_true, .call_ffi { //  .jump_relative, .jump_relative_if_false,
 			2
+		}
+		.debug {
+			3
 		}
 		.constant_u32 {
 			4

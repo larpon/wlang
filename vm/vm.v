@@ -2,8 +2,10 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 module vm
 
+import os
 import w
 import w.util
+import w.facts { Facts }
 import w.bytecode as bc
 
 $if time_vm ? || time_vm_run ? || time_all ? {
@@ -18,6 +20,8 @@ pub struct Config {
 pub:
 	std                        w.Std = ~w.Std.zero()
 	leave_stack_on_last_return bool // TODO: jesus.. naming is hard
+	enable_backtrace           bool
+	facts                      &Facts = unsafe { nil }
 }
 
 @[noinit]
@@ -49,7 +53,9 @@ pub enum Result {
 }
 
 pub fn make(config Config) VM {
-	// assert config.facts != unsafe { nil }
+	if config.enable_backtrace {
+		assert config.facts != unsafe { nil }, 'enable_backtrace requires facts to be set'
+	}
 	return VM{
 		config: config
 	}
@@ -182,20 +188,29 @@ fn (mut v VM) error(msg string, error_config w.WErrorConfig) {
 	v.errors << w.make_error(.vm, msg, error_config)
 }
 
-// TODO: implement stack traces
 pub fn (mut v VM) runtime_error(msg string) {
-	v.error(msg)
-	// for i := v.frames_index - 1; i >= 0; i-- {
-	// frame := v.frames[i]
-	// func := frame.fun
-	// instruction := frame->ip - function->chunk.code - 1;
-	// eprintln("[line %d] in ",             function->chunk.lines[instruction]);
-	// if (function->name == NULL) {
-	//   fprintf(stderr, "script\n");
-	// } else {
-	//   fprintf(stderr, "%s()\n", function->name->chars);
-	// }
-	// }
+	if v.config.enable_backtrace {
+		mut trace := '\nstack trace:\n'
+		for i := v.frames_index - 1; i >= 0; i-- {
+			frame := v.frames[i]
+			if frame.closure.fun.name == '' || frame.closure.fun.name == w.c_program_fn_ident {
+				if v.config.facts != unsafe { nil } {
+					if input := v.config.facts.get_input(frame.cur_source) {
+						if input.type == .file {
+							trace += 'in file ${os.file_name(input.source)}:${frame.cur_line}\n'
+							continue
+						}
+					}
+				}
+				trace += '[line ${frame.cur_line}] in script\n'
+			} else {
+				trace += '[line ${frame.cur_line}] in ${frame.closure.fun.name}()\n'
+			}
+		}
+		v.error(msg + trace)
+	} else {
+		v.error(msg)
+	}
 }
 
 pub fn (mut v VM) call(callee bc.Closure, arg_count int) ! {
@@ -423,7 +438,7 @@ pub fn (mut v VM) run(closure bc.Closure) !Result {
 				}
 				if value is bool {
 					if !value {
-						v.runtime_error('(${@FILE_LINE}) assert failed')
+						v.runtime_error('assert failed')
 						return .runtime_error
 					}
 				} else {
@@ -724,6 +739,16 @@ pub fn (mut v VM) run(closure bc.Closure) !Result {
 				}
 				v.stack_push(hash_map)
 			}
+			.debug {
+				kind := frame.read_byte()
+				value := frame.read_short()
+				match kind {
+					0 { frame.cur_line = int(value) }
+					1 { frame.cur_col = int(value) }
+					2 { frame.cur_source = w.InputId(value) }
+					else {}
+				}
+			}
 			else {
 				panic('(${@FILE_LINE}) unimplemented instruction ".${instruction}"')
 			}
@@ -948,6 +973,11 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			constant := constant_value.literal()
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}"')
 			return offset + 1 + 4
+		}
+		.debug {
+			kind := chunk.code[offset + 1]
+			value := u16((u16(chunk.code[offset + 2]) << 8) | chunk.code[offset + 3])
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} kind:${kind} value:${value}')
 		}
 		.nil, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate, .true,
 		.false, .print, .pop, .index, .current_closure {
