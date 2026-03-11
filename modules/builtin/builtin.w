@@ -8,7 +8,8 @@ fn sleep(seconds u32) u32 $foreign libc
 
 fn exit(status int) $foreign libc
 
-// TODO: some of this is only here to test the functionality of `include_builtin`...
+// TODO: some of this is only here to test the functionality of `include_builtin`.
+// At some point these can be removed (and tests adjusted) when builtin evolves
 // Currently we test:
 // * `$import x` works and can be called inside `builtin`
 // * defined `builtin` functions work and can be called without a module prefix
