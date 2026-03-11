@@ -24,7 +24,6 @@ pub enum Stage {
 	sanity_checks
 }
 
-// TODO: unused remove if it stays unused 20260215
 @[params]
 pub struct FinalizeConfig {
 	stages Stage = ~Stage.zero()
