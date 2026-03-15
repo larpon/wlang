@@ -166,13 +166,8 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 	}
 	if c.facts.has_main_fn {
 		mut delete_indicies := []int{cap: code_ast.body.len}
-		mut new_top_level := []ast.Stmt{cap: code_ast.body.len}
-		mut main_decl_stmt := ast.Stmt(ast.ErrorStmt{
-			value: w.WError{
-				area: .cat
-				text: '(${@FILE_LINE}) no main'
-			}
-		})
+		mut new_top_level := []ast.StmtId{cap: code_ast.body.len}
+		mut main_decl_stmt_id := ast.StmtId(ast.c_nothing)
 		for i, fqi in top_level_ordered {
 			fqi_scope_key := ScopeKey.from_id(fqi)
 			module_id := fqi_scope_key.module_id()
@@ -183,17 +178,18 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 			ident := fqi.all_after_last('.')
 			// eprintln('cur i: ${i} fqi: ${fqi}')
 			// tl_stmt := code_ast.tl_remove(fqi) or { panic(err) }
-			for j, tl_stmt in code_ast.body {
+			for j, stmt_id in code_ast.body {
+				tl_stmt := code_ast.stmt(stmt_id)
 				// dump(tl_stmt)
 				if tl_stmt is ast.DeclStmt {
 					if tl_stmt.scope_id == module_id && tl_stmt.ident == ident {
 						if ident == w.c_main_fn_ident {
 							code_ast.body.delete(j)
 							delete_indicies << i
-							main_decl_stmt = ast.Stmt(tl_stmt)
+							main_decl_stmt_id = stmt_id
 							break
 						}
-						value := tl_stmt.value
+						value := code_ast.expr(tl_stmt.value)
 						if value is ast.FnExpr {
 							fn_expr := value
 							if fn_expr.is_method {
@@ -217,7 +213,7 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 						}
 						code_ast.body.delete(j)
 						delete_indicies << i
-						new_top_level << tl_stmt
+						new_top_level << stmt_id
 						break
 					}
 				} else if tl_stmt is ast.StructDeclStmt {
@@ -225,7 +221,7 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 						// dump('found FQI (struct) ${fqi}')
 						code_ast.body.delete(j)
 						delete_indicies << i
-						new_top_level << tl_stmt
+						new_top_level << stmt_id
 						break
 					}
 				}
@@ -240,7 +236,7 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 
 		new_top_level << code_ast.body
 		if code_ast.type == .program {
-			new_top_level << main_decl_stmt
+			new_top_level << main_decl_stmt_id
 		}
 		code_ast.body = new_top_level
 		// dump(top_level_ordered)
@@ -254,17 +250,19 @@ pub fn (mut c Cat) include_builtin() ! {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
-	// implicitly `$import builtin`
-	c.comptime_import(ast.CompTimeStmt{
-		// pos:   w.Pos{}
+	// implicitly `$import builtin` - uses a temporary AST for node allocation
+	mut tmp_ast := ast.AST{}
+	tmp_ast.init_pools()
+	source_id := tmp_ast.alloc_expr(ast.IdentExpr{
+		value: w.c_builtin_ident
+	})
+	import_stmt_id := tmp_ast.alloc_stmt(ast.ImportStmt{
+		source: source_id
+		alias:  w.c_builtin_ident
+	})
+	c.comptime_import(mut tmp_ast, ast.CompTimeStmt{
 		ident: .import
-		stmt:  ast.ImportStmt{
-			source: ast.IdentExpr{
-				value:    w.c_builtin_ident
-				scope_id: w.c_builtin_scope
-			}
-			alias:  w.c_builtin_ident
-		}
+		stmt:  import_stmt_id
 	})!
 }
 
@@ -280,11 +278,13 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 	// }
 
 	mut pos_main := w.Pos{}
-	for stmt in code_ast.body {
+	for stmt_id in code_ast.body {
+		stmt := code_ast.stmt(stmt_id)
 		match stmt {
 			ast.DeclStmt {
-				if stmt.value is ast.FnExpr {
-					fn_expr := stmt.value
+				value := code_ast.expr(stmt.value)
+				if value is ast.FnExpr {
+					fn_expr := value
 					if code_ast.type != .program && fn_expr.ident == w.c_main_fn_ident {
 						code_ast.error('(${@FILE_LINE}) ${code_ast.type} "${code_ast.scope_id}" can not define a main function, only "${w.c_main_fn_scope}" can',
 							pos: fn_expr.pos
@@ -330,19 +330,20 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 }
 
 fn (mut c Cat) resolve_types(mut code_ast ast.AST) ! {
-	c.register_missing_types(code_ast.body)!
+	c.register_missing_types(code_ast, code_ast.body)!
 	c.fill_struct_init_defaults(mut code_ast)
 }
 
 // register_missing_types walks the AST after compile time constructs like `$if`, `$import` and `$load`, to register missing types.
-fn (mut c Cat) register_missing_types(body []ast.Stmt) ! {
-	for stmt in body {
+fn (mut c Cat) register_missing_types(code_ast ast.AST, body []ast.StmtId) ! {
+	for stmt_id in body {
+		stmt := code_ast.stmt(stmt_id)
 		match stmt {
 			ast.DeclStmt {
-				value := stmt.value
+				value := code_ast.expr(stmt.value)
 				match value {
 					ast.CallExpr {
-						callee := value.callee
+						callee := code_ast.expr(value.callee)
 						if callee is ast.IdentExpr {
 							c.try_register_call_decl(stmt.scope_id, stmt.ident, callee.value)!
 						}
@@ -351,8 +352,8 @@ fn (mut c Cat) register_missing_types(body []ast.Stmt) ! {
 						return error('(${@FILE_LINE}) error call CompTimeExpr should be resolved by now. Unresolved:\n${value}')
 					}
 					ast.FnExpr {
-						block := value.body as ast.BlockStmt
-						c.register_missing_types(block.body)!
+						block := code_ast.stmt(value.body) as ast.BlockStmt
+						c.register_missing_types(code_ast, block.body)!
 					}
 					else {}
 				}
@@ -421,7 +422,7 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 
 	// TODO: assert that the stats *BEFORE* a clean run is the same as *AFTER* this will ensure data integrity.
 	facts.stats.usages.clear()
-	code_ast.visit_node(mut code_ast, usage_collect_cb, facts)
+	code_ast.visit_node(usage_collect_cb, facts)
 
 	usages_after := facts.stats.usages.clone()
 	calls_after := facts.calls()
@@ -455,13 +456,43 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 }
 
 // TODO: find a much nicer solution for this.
-fn usage_collect_cb(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) ast.FnVisitControl {
+fn usage_collect_cb(mut code_ast ast.AST, node ast.Node, user_ptr voidptr) ast.FnVisitControl {
 	mut facts := unsafe { &Facts(user_ptr) }
-	if mut node is ast.Expr {
-		if mut node is ast.CompTimeExpr {
-			if node.ident == .run {
-				call_expr := (node.expr as ast.CallExpr)
-				callee := call_expr.callee
+	match node {
+		ast.ExprId {
+			expr := code_ast.expr(node)
+			if expr is ast.CompTimeExpr {
+				if expr.ident == .run {
+					call_expr := (code_ast.expr(expr.expr) as ast.CallExpr)
+					callee := code_ast.expr(call_expr.callee)
+					key := ScopeKey.from_id(call_expr.scope_id)
+					match callee {
+						ast.IdentExpr {
+							ident := callee.value
+							type_opt, scope := facts.find_type(ident, key)
+							if type_opt != none {
+								assert type_opt is types.FnType
+								ident_scope_id := '${scope.name}.${ident}'
+								facts.update_usage(call_expr.scope_id, ident_scope_id,
+									ct_calls: 1
+									// NOTE: this is hack because of how the AST is traversed.
+									// Currently we can only do comptime on ASTs that can actually run. So programs
+									// that have a main function have to have their definition orders resolved/sorted
+									// since W allows e.g. method definitions before definition of the receiver
+									// (but only in programs with a main?). Usage collection is currently used for this ordering,
+									// so for some reason the function is also counted as a runtime call when the tree is traversed.
+									rt_calls: -1
+								)
+							}
+						}
+						else {
+							panic('(${@FILE_LINE}) unsupported CallExpr callee: ${callee.type_name()}')
+						}
+					}
+				}
+			} else if expr is ast.CallExpr {
+				call_expr := expr
+				callee := code_ast.expr(call_expr.callee)
 				key := ScopeKey.from_id(call_expr.scope_id)
 				match callee {
 					ast.IdentExpr {
@@ -471,179 +502,154 @@ fn usage_collect_cb(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) a
 							assert type_opt is types.FnType
 							ident_scope_id := '${scope.name}.${ident}'
 							facts.update_usage(call_expr.scope_id, ident_scope_id,
-								ct_calls: 1
-								// NOTE: this is hack because of how the AST is traversed.
-								// Currently we can only do comptime on ASTs that can actually run. So programs
-								// that have a main function have to have their definition orders resolved/sorted
-								// since W allows e.g. method definitions before definition of the receiver
-								// (but only in programs with a main). Usage collection is currently used for this ordering,
-								// so for some reason the function is also counted as a runtime call when the tree is traversed.
-								rt_calls: -1
+								rt_calls: 1
 							)
 						}
+					}
+					ast.MemberExpr {
+						// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
+						callee_left := code_ast.expr(callee.left)
+						if callee_left is ast.IdentExpr {
+							ident_left := callee_left.value
+
+							if module_ := facts.modules[ident_left] {
+								module_id := module_.scope_id
+								module_scope_key := ScopeKey.from_id(module_id)
+								type_opt, _ := facts.find_type(callee.ident, module_scope_key)
+								if type_opt != none {
+									assert type_opt is types.FnType
+									ident_scope_id := '${module_id}.${callee.ident}'
+									facts.update_usage(call_expr.scope_id, ident_scope_id,
+										rt_calls: 1
+									)
+								}
+							} else {
+								var_opt, _ := facts.find_var(ident_left, key)
+								if var_opt != none {
+									type := var_opt.type
+									if type is types.Struct {
+										type_opt, type_scope := facts.find_type(type.ident,
+											key)
+										if type_opt != none {
+											sident_scope_id := '${type_scope.name}.${type.ident}.${callee.ident}'
+											facts.update_usage(call_expr.scope_id, sident_scope_id,
+												rt_calls: 1
+											)
+										}
+									} else {
+										panic('(${@FILE_LINE}) unhandled type "${type.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
+									}
+								}
+							}
+						} else {
+							panic('(${@FILE_LINE}) unexpected type "${callee_left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
+						}
+					}
+					ast.FnExpr {
+						ident := callee.ident
+						type_opt, scope := facts.find_type(ident, key)
+						if type_opt != none {
+							assert type_opt is types.FnType
+							ident_scope_id := '${scope.name}.${ident}'
+							facts.update_usage(call_expr.scope_id, ident_scope_id,
+								references: 1
+							)
+						}
+					}
+					ast.CallExpr {
+						usage_collect_cb(mut code_ast, ast.Node(call_expr.callee), user_ptr)
 					}
 					else {
 						panic('(${@FILE_LINE}) unsupported CallExpr callee: ${callee.type_name()}')
 					}
 				}
-			}
-		} else if mut node is ast.CallExpr {
-			// dump(node)
-			call_expr := node
-			callee := call_expr.callee
-			key := ScopeKey.from_id(call_expr.scope_id)
-			match callee {
-				ast.IdentExpr {
-					ident := callee.value
-					type_opt, scope := facts.find_type(ident, key)
-					if type_opt != none {
-						assert type_opt is types.FnType
-						ident_scope_id := '${scope.name}.${ident}'
-						facts.update_usage(call_expr.scope_id, ident_scope_id,
-							rt_calls: 1
-						)
-					}
-				}
-				ast.MemberExpr {
-					// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
-					// dump(callee)
-					if callee.left is ast.IdentExpr {
-						ident_left := (callee.left as ast.IdentExpr).value
+			} else if expr is ast.MemberExpr {
+				// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
+				callee := expr
+				key := ScopeKey.from_id(expr.scope_id)
+				callee_left := code_ast.expr(callee.left)
+				if callee_left is ast.IdentExpr {
+					ident_left := callee_left.value
 
-						if module_ := facts.modules[ident_left] {
-							module_id := module_.scope_id
-							module_scope_key := ScopeKey.from_id(module_id)
-							type_opt, _ := facts.find_type(callee.ident, module_scope_key)
-							if type_opt != none {
-								assert type_opt is types.FnType
-								ident_scope_id := '${module_id}.${callee.ident}'
-								facts.update_usage(call_expr.scope_id, ident_scope_id,
-									rt_calls: 1
-								)
-							}
-						} else {
-							var_opt, _ := facts.find_var(ident_left, key)
-							// dump(var_opt)
-							if var_opt != none {
-								type := var_opt.type
-								if type is types.Struct {
-									type_opt, type_scope := facts.find_type(type.ident,
-										key)
-									if type_opt != none {
-										sident_scope_id := '${type_scope.name}.${type.ident}.${callee.ident}'
-										facts.update_usage(call_expr.scope_id, sident_scope_id,
-											rt_calls: 1
-										)
-									}
-								} else {
-									panic('(${@FILE_LINE}) unhandled type "${type.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
-								}
-							}
+					if module_ := facts.modules[ident_left] {
+						module_id := module_.scope_id
+						module_scope_key := ScopeKey.from_id(module_id)
+						type_opt, _ := facts.find_type(callee.ident, module_scope_key)
+						if type_opt != none {
+							assert type_opt is types.FnType
+							ident_scope_id := '${module_id}.${callee.ident}'
+							facts.update_usage(expr.scope_id, ident_scope_id,
+								references: 1
+							)
 						}
 					} else {
-						panic('(${@FILE_LINE}) unexpected type "${callee.left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
-					}
-				}
-				ast.FnExpr {
-					ident := callee.ident
-					type_opt, scope := facts.find_type(ident, key)
-					if type_opt != none {
-						assert type_opt is types.FnType
-						ident_scope_id := '${scope.name}.${ident}'
-						facts.update_usage(call_expr.scope_id, ident_scope_id,
-							references: 1
-						)
-					}
-				}
-				ast.CallExpr {
-					mut n := ast.Expr(callee)
-					usage_collect_cb(mut code_ast, mut n, user_ptr)
-				}
-				else {
-					panic('(${@FILE_LINE}) unsupported CallExpr callee: ${callee.type_name()}')
-				}
-			}
-		} else if mut node is ast.MemberExpr {
-			// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
-			// dump(node)
-			callee := node
-			key := ScopeKey.from_id(node.scope_id)
-			if callee.left is ast.IdentExpr {
-				ident_left := (callee.left as ast.IdentExpr).value
-
-				if module_ := facts.modules[ident_left] {
-					module_id := module_.scope_id
-					module_scope_key := ScopeKey.from_id(module_id)
-					type_opt, _ := facts.find_type(callee.ident, module_scope_key)
-					if type_opt != none {
-						assert type_opt is types.FnType
-						ident_scope_id := '${module_id}.${callee.ident}'
-						facts.update_usage(node.scope_id, ident_scope_id,
-							references: 1
-						)
-					}
-				} else {
-					var_opt, _ := facts.find_var(ident_left, key)
-					// dump(var_opt)
-					if var_opt != none {
-						type := var_opt.type
-						if type is types.Struct {
-							type_opt, type_scope := facts.find_type(type.ident, key)
-							if type_opt != none {
-								sident_scope_id := '${type_scope.name}.${type.ident}.${callee.ident}'
-								facts.update_usage(node.scope_id, sident_scope_id,
-									references: 1
-								)
+						var_opt, _ := facts.find_var(ident_left, key)
+						if var_opt != none {
+							type := var_opt.type
+							if type is types.Struct {
+								type_opt, type_scope := facts.find_type(type.ident, key)
+								if type_opt != none {
+									sident_scope_id := '${type_scope.name}.${type.ident}.${callee.ident}'
+									facts.update_usage(expr.scope_id, sident_scope_id,
+										references: 1
+									)
+								}
+							} else {
+								panic('(${@FILE_LINE}) unhandled type "${type.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
 							}
-						} else {
-							panic('(${@FILE_LINE}) unhandled type "${type.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
 						}
 					}
+				} else {
+					panic('(${@FILE_LINE}) unexpected type "${callee_left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
 				}
-			} else {
-				panic('(${@FILE_LINE}) unexpected type "${callee.left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
-			}
-		} else if mut node is ast.IdentExpr {
-			ident := node.value
-			type_opt, scope := facts.find_type(ident, ScopeKey.from_id(node.scope_id()))
-			if type_opt != none {
-				if type_opt is types.FnType {
-					ident_scope_id := '${scope.name}.${ident}'
-					facts.update_usage(node.scope_id, ident_scope_id, references: 1)
+			} else if expr is ast.IdentExpr {
+				ident := expr.value
+				type_opt, scope := facts.find_type(ident, ScopeKey.from_id(expr.scope_id()))
+				if type_opt != none {
+					if type_opt is types.FnType {
+						ident_scope_id := '${scope.name}.${ident}'
+						facts.update_usage(expr.scope_id, ident_scope_id, references: 1)
+					}
 				}
 			}
 		}
+		else {}
 	}
 	return ast.FnVisitControl{}
 }
 
-fn fill_struct_init_defaults_cb(mut code_ast ast.AST, mut node ast.Node, user_ptr voidptr) ast.FnVisitControl {
+fn fill_struct_init_defaults_cb(mut code_ast ast.AST, node ast.Node, user_ptr voidptr) ast.FnVisitControl {
 	mut facts := unsafe { &Facts(user_ptr) }
-	if mut node is ast.Stmt {
-		if mut node is ast.StructDeclStmt {
-			scope_id := node.scope_id()
-			type_opt, _ := facts.find_type(node.ident, ScopeKey.from_id(node.scope_id))
-			if type_type := type_opt {
-				if type_type is types.Struct {
-					mut st := type_type
-					mut changed := false
-					for i, field in st.fields {
-						if field.default_literal == none {
-							if ast_field := node.get_field(field.ident) {
-								if d := ast_field.default {
-									if lit := ast.expr_literal_string(d) {
-										st.fields[i].default_literal = lit
-										changed = true
-									} else if d is ast.IdentExpr {
-										// const ref: resolve from AST body
-										for body_stmt in code_ast.body {
-											if body_stmt is ast.DeclStmt {
-												if body_stmt.ident == d.value {
-													if body_lit := ast.expr_literal_string(body_stmt.value) {
-														st.fields[i].default_literal = body_lit
-														changed = true
+	match node {
+		ast.StmtId {
+			stmt := code_ast.stmt(node)
+			if stmt is ast.StructDeclStmt {
+				scope_id := stmt.scope_id()
+				type_opt, _ := facts.find_type(stmt.ident, ScopeKey.from_id(stmt.scope_id))
+				if type_type := type_opt {
+					if type_type is types.Struct {
+						mut st := type_type
+						mut changed := false
+						for i, field in st.fields {
+							if field.default_literal == none {
+								if ast_field := stmt.get_field(field.ident) {
+									if ast_field.default != ast.ExprId(ast.c_nothing) {
+										d := code_ast.expr(ast_field.default)
+										if lit := ast.expr_literal_string(d) {
+											st.fields[i].default_literal = lit
+											changed = true
+										} else if d is ast.IdentExpr {
+											// const ref: resolve from AST body
+											for body_stmt_id in code_ast.body {
+												body_stmt := code_ast.stmt(body_stmt_id)
+												if body_stmt is ast.DeclStmt {
+													if body_stmt.ident == d.value {
+														if body_lit := ast.expr_literal_string(code_ast.expr(body_stmt.value)) {
+															st.fields[i].default_literal = body_lit
+															changed = true
+														}
+														break
 													}
-													break
 												}
 											}
 										}
@@ -651,34 +657,41 @@ fn fill_struct_init_defaults_cb(mut code_ast ast.AST, mut node ast.Node, user_pt
 								}
 							}
 						}
-					}
-					if changed {
-						mut scope := facts.scope(ScopeKey.from_id(scope_id))
-						scope.update(node.ident, types.Type(st)) or {}
-					}
-				}
-			}
-		}
-	} else if mut node is ast.Expr {
-		if mut node is ast.StructInitExpr {
-			type_opt, scope := facts.find_type(node.type_ident, ScopeKey.from_id(code_ast.scope_id))
-			if type_type := type_opt {
-				if type_type is types.Struct {
-					fqi := '${scope.name}.${node.type_ident}'
-					for field in type_type.fields {
-						if !node.has_field(field.ident) {
-							node.add_field(field.ident, fqi, ast.field_default_expr(field))
+						if changed {
+							mut scope := facts.scope(ScopeKey.from_id(scope_id))
+							scope.update(stmt.ident, types.Type(st)) or {}
 						}
 					}
 				}
 			}
 		}
+		ast.ExprId {
+			expr := code_ast.expr(node)
+			if expr is ast.StructInitExpr {
+				type_opt, scope := facts.find_type(expr.type_ident, ScopeKey.from_id(code_ast.scope_id))
+				if type_type := type_opt {
+					if type_type is types.Struct {
+						fqi := '${scope.name}.${expr.type_ident}'
+						mut sie := expr
+						for field in type_type.fields {
+							if !sie.has_field(code_ast, field.ident) {
+								sie.add_field(mut code_ast, field.ident, fqi, ast.field_default_expr(mut code_ast,
+									field))
+							}
+						}
+						// Write modified StructInitExpr back to pool
+						code_ast.set_expr(node, sie)
+					}
+				}
+			}
+		}
+		else {}
 	}
 	return ast.FnVisitControl{}
 }
 
 fn (mut c Cat) fill_struct_init_defaults(mut code_ast ast.AST) {
-	code_ast.visit_node(mut code_ast, fill_struct_init_defaults_cb, c.facts)
+	code_ast.visit_node(fill_struct_init_defaults_cb, c.facts)
 }
 
 // rewrite rewrites the program AST in various ways that makes the program more reliable.
@@ -692,7 +705,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	mut fn_decls := []DeclStmtSortInfo{}
 
 	facts.stats.usages.clear()
-	code_ast.visit_node(mut code_ast, usage_collect_cb, facts)
+	code_ast.visit_node(usage_collect_cb, facts)
 
 	// usages := unsafe { &facts.stats.usages }// .clone()
 	usages := facts.stats.usages.clone()
@@ -713,12 +726,13 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	// TODO: `facts.stats.usage` probably is a better fit and metric; find a better way to remove unused stuff from the AST...
 	// The type system can be used to locate functions also... Currently all tests pass since the effects of `new_program_body`
 	// is not tested
-	mut new_program_body := []ast.Stmt{cap: code_ast.body.len}
-	for stmt in code_ast.body {
+	mut new_program_body := []ast.StmtId{cap: code_ast.body.len}
+	for stmt_id in code_ast.body {
+		stmt := code_ast.stmt(stmt_id)
 		if stmt is ast.DeclStmt {
-			fn_expr := stmt.value
-			if fn_expr is ast.FnExpr {
-				ssk := fn_expr.scope_id()
+			fn_expr_resolved := code_ast.expr(stmt.value)
+			if fn_expr_resolved is ast.FnExpr {
+				ssk := fn_expr_resolved.scope_id()
 				for _, calls in usages {
 					if call := calls[ssk] {
 						if call.is_recursive {
@@ -728,15 +742,15 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 				}
 				fn_decls << DeclStmtSortInfo{
 					decl_stmt: stmt
-					fn_expr:   fn_expr
+					fn_expr:   fn_expr_resolved
 					ident:     ssk
 					usage:     call_s[ssk]
 				}
 			} else {
-				new_program_body << stmt
+				new_program_body << stmt_id
 			}
 		} else {
-			new_program_body << stmt
+			new_program_body << stmt_id
 		}
 	}
 
@@ -766,26 +780,30 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		if !include_function {
 			facts.mark(ast.Expr(fn_decl.fn_expr), .unused)
 		} else {
-			new_program_body << fn_decl.decl_stmt
+			new_program_body << code_ast.alloc_stmt(fn_decl.decl_stmt)
 			facts.mark(ast.Expr(fn_decl.fn_expr), .used)
 		}
 	}
 
 	// Inject builtin module's non-foreign functions (e.g. alloc/dealloc)
 	// so the runtime compiler sees them as globals.
-	mut builtin_stmts := []ast.Stmt{}
+	mut builtin_stmts := []ast.StmtId{}
 	if builtin_ast := c.facts.modules[w.c_builtin_ident] {
-		for bi_stmt in builtin_ast.body {
+		// Merge builtin pools into code_ast (properly offsets all IDs)
+		merged_bi_body := code_ast.merge(&builtin_ast)
+		for merged_bi_id in merged_bi_body {
+			bi_stmt := code_ast.stmt(merged_bi_id)
 			if bi_stmt is ast.DeclStmt {
-				if bi_stmt.value is ast.FnExpr {
-					if bi_stmt.value.foreign_lib == none {
-						builtin_stmts << bi_stmt
+				bi_value := code_ast.expr(bi_stmt.value)
+				if bi_value is ast.FnExpr {
+					if bi_value.foreign_lib == none {
+						builtin_stmts << merged_bi_id
 					}
 				} else {
-					builtin_stmts << bi_stmt
+					builtin_stmts << merged_bi_id
 				}
 			} else {
-				builtin_stmts << bi_stmt
+				builtin_stmts << merged_bi_id
 			}
 		}
 	}
@@ -794,38 +812,42 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	if facts.has_main_fn {
 		// TODO: this sorting should be done *before* `imports` since then all code will be compilable from there?
 		code_ast.body.clear()
-		for bi_stmt in builtin_stmts {
-			code_ast.body << bi_stmt
+		for bi_stmt_id in builtin_stmts {
+			code_ast.body << bi_stmt_id
 		}
-		for stmt in new_program_body {
-			code_ast.body << stmt
+		for stmt_id in new_program_body {
+			code_ast.body << stmt_id
 		}
 
-		code_ast.body << ast.Stmt(ast.ExprStmt{
-			expr: ast.CallExpr{
-				callee:   ast.Expr(ast.IdentExpr{
+		code_ast.body << code_ast.alloc_stmt(ast.ExprStmt{
+			expr: code_ast.alloc_expr(ast.CallExpr{
+				callee:   code_ast.alloc_expr(ast.IdentExpr{
 					value:    w.c_main_fn_ident
 					scope_id: w.c_main_fn_scope
 				})
 				scope_id: w.c_main_fn_scope
-			}
+			})
 		})
 		facts.update_usage(w.c_main_fn_scope, w.c_main_fn_scope_id, references: 1, rt_calls: 1)
 	} else if builtin_stmts.len > 0 {
 		// For scripts: only inject builtin functions that are actually called.
-		mut new_body := []ast.Stmt{}
-		for bi_stmt in builtin_stmts {
+		mut new_body := []ast.StmtId{}
+		for bi_stmt_id in builtin_stmts {
+			bi_stmt := code_ast.stmt(bi_stmt_id)
 			if bi_stmt is ast.DeclStmt {
-				bi_decl := bi_stmt as ast.DeclStmt
-				bi_fn := bi_decl.value as ast.FnExpr
-				ssk := bi_fn.scope_id()
-				if usage := call_s[ssk] {
-					if usage.rt_calls > 0 || usage.references > 0 {
-						new_body << bi_stmt
+				bi_fn := code_ast.expr(bi_stmt.value)
+				if bi_fn is ast.FnExpr {
+					ssk := bi_fn.scope_id()
+					if usage := call_s[ssk] {
+						if usage.rt_calls > 0 || usage.references > 0 {
+							new_body << bi_stmt_id
+						}
 					}
+				} else {
+					new_body << bi_stmt_id
 				}
 			} else {
-				new_body << bi_stmt
+				new_body << bi_stmt_id
 			}
 		}
 		if new_body.len > 0 {

@@ -54,9 +54,10 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 	// main, so we count only non-main DeclStmts to predict the global index.
 	{
 		mut virt_idx := 0
-		for stmt in code_ast.body {
+		for stmt_id in code_ast.body {
+			stmt := code_ast.stmt(stmt_id)
 			if stmt is ast.DeclStmt {
-				value := stmt.value
+				value := code_ast.expr(stmt.value)
 				if value is ast.FnExpr {
 					if value.ident == w.c_main_fn_ident {
 						// main is skipped by comptime_if_compiler
@@ -107,27 +108,24 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
-	mut new_body := []ast.Stmt{}
-	for stmt in code_ast.body {
+	mut new_body := []ast.StmtId{}
+	for stmt_id in code_ast.body {
+		stmt := code_ast.stmt(stmt_id)
 		match stmt {
 			ast.CompTimeStmt {
 				match stmt.ident {
 					.load {
 						// .load results in new AST nodes
 						c.facts.stats.comptime.load_stmt--
-						loaded_ast := c.comptime_load(stmt) or {
+						loaded_ids := c.comptime_load(mut code_ast, stmt) or {
 							return error('(${@FILE_LINE}) CompTimeStmt "${stmt.ident}" failed: ${err.msg()}')
-							// code_ast.error('(${@FILE_LINE}) ${err.msg()}',
-							// 	pos: stmt.pos
-							// )
-							// return
 						}
-						new_body << loaded_ast
+						new_body << loaded_ids
 					}
 					.import {
 						// .import results in a module AST added to internal `facts.modules`
 						c.facts.stats.comptime.import_stmt--
-						c.comptime_import(stmt) or {
+						c.comptime_import(mut code_ast, stmt) or {
 							code_ast.error('(${@FILE_LINE}) ${err.msg()}',
 								pos: stmt.pos
 							)
@@ -137,86 +135,67 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 					.if {
 						// .if results in new AST nodes (the body of the evaluation)
 						c.facts.stats.comptime.if_stmt--
-						body_ast := c.comptime_if(stmt) or {
+						body_ids := c.comptime_if(mut code_ast, stmt) or {
 							return error('(${@FILE_LINE}) CompTimeStmt "${stmt.ident}" failed: ${err.msg()}')
-							// code_ast.error('(${@FILE_LINE}) ${err.msg()}',
-							// 	pos: stmt.pos
-							// )
-							// return
 						}
-						if body_ast.len > 0 {
-							new_body << body_ast
+						if body_ids.len > 0 {
+							new_body << body_ids
 						}
 					}
 					// CompTimeExpr can not be top-level, but it can be part of a CompTimeStmt
 					else {
-						new_body << stmt
+						new_body << stmt_id
 					}
 				}
 			}
 			ast.DeclStmt {
 				mut is_main := false
-				if stmt.value is ast.FnExpr {
-					fn_expr := stmt.value
-					if fn_expr.ident == w.c_main_fn_ident {
+				value_expr := code_ast.expr(stmt.value)
+				if value_expr is ast.FnExpr {
+					if value_expr.ident == w.c_main_fn_ident {
 						is_main = true
 					}
 				}
 				if !is_main {
-					c.comptime_if_compiler.stmt(stmt)
+					c.comptime_if_compiler.code_ast = unsafe { &code_ast }
+					c.comptime_if_compiler.stmt(stmt_id)
 				}
 
-				value := stmt.value
 				// TODO: Resolve module.member references
-				// if value is ast.MemberExpr {
-				// 	if value.left is ast.IdentExpr {
-				// 		module_ident := value.left.value
-				// 		if mod := c.facts.modules[module_ident] {
-				// 			for mod_stmt in mod.body {
-				// 				if mod_stmt is ast.DeclStmt {
-				// 					if mod_stmt.ident == value.ident {
-				// 						if mod_stmt.value.is_literal() {
-				// 							value = mod_stmt.value
-				// 							break
-				// 						}
-				// 					}
-				// 				}
-				// 			}
-				// 		}
-				// 	}
-				// }
 
 				mut val := stmt.value
-				if value is ast.CompTimeExpr {
-					match value.ident {
+				if value_expr is ast.CompTimeExpr {
+					match value_expr.ident {
 						.run {
 							c.facts.stats.comptime.run_expr--
-							val = c.comptime_run_expr(mut code_ast, value) or {
-								return error('(${@FILE_LINE}) CompTimeExpr "${value.ident}" failed: ${err.msg()}')
+							val = c.comptime_run_expr(mut code_ast, value_expr) or {
+								return error('(${@FILE_LINE}) CompTimeExpr "${value_expr.ident}" failed: ${err.msg()}')
 							}
 						}
 						.system_library {
 							c.facts.stats.comptime.system_library_expr--
-							// str_expr := (value.expr as ast.StringExpr)
 							_, _ := c.facts.find_var_or_error(stmt.ident, ScopeKey.from_id(stmt.scope_id)) or {
-								return error('(${@FILE_LINE}) CompTimeExpr "${value.ident}" should have a known var type at this point')
+								return error('(${@FILE_LINE}) CompTimeExpr "${value_expr.ident}" should have a known var type at this point')
 							}
 							// it has a type as expected, move on
 							continue
 						}
 						else {
-							return error('(${@FILE_LINE}) unexpected or unimplemented CompTimeExpr "${value.ident}"')
+							return error('(${@FILE_LINE}) unexpected or unimplemented CompTimeExpr "${value_expr.ident}"')
 						}
 					}
 				}
 
-				new_body << ast.Stmt(ast.DeclStmt{
-					...stmt
-					value: val
+				new_body << code_ast.alloc_stmt(ast.DeclStmt{
+					pos:      stmt.pos
+					ident:    stmt.ident
+					scope_id: stmt.scope_id
+					value:    val
+					hints:    stmt.hints
 				})
 			}
 			else {
-				new_body << stmt
+				new_body << stmt_id
 			}
 		}
 	}
@@ -226,14 +205,14 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 
 // comptime_import handles a single `$import` statement: loads and finalizes the module,
 // an `$import` only mutates internal data structures so does not return any "new" AST nodes.
-fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
+fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	$if trace_comptime ? {
 		c.trace('>', @FN)
 		defer(fn) { c.trace('<', @FN) }
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	assert stmt.ident == .import
-	import_stmt := stmt.stmt as ast.ImportStmt
+	import_stmt := code_ast.stmt(stmt.stmt) as ast.ImportStmt
 	alias := import_stmt.alias
 
 	// Detect cyclic $import using the module dependency graph.
@@ -255,10 +234,11 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 	}
 
 	// Resolve the module file path
-	module_file := match import_stmt.source {
+	source_expr := code_ast.expr(import_stmt.source)
+	module_file := match source_expr {
 		ast.IdentExpr {
 			// Stdlib: @VMODROOT/modules/<name>/<name>.w
-			module_ident := (import_stmt.source as ast.IdentExpr).value
+			module_ident := source_expr.value
 			module_path := os.join_path(@VMODROOT, 'modules', module_ident)
 			mf := os.join_path(module_path, '${module_ident}.w')
 			if !os.is_dir(module_path) {
@@ -271,7 +251,7 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 		}
 		ast.StringExpr {
 			// Relative path: resolve relative to the source file containing the $import
-			rel_path := (import_stmt.source as ast.StringExpr).value
+			rel_path := source_expr.value
 			input_loaded_from := c.facts.get_input(stmt.pos.input_id) or {
 				return error('(${@FILE_LINE}) failed to resolve relative \$import: could not find source input')
 			}
@@ -352,11 +332,11 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 		reset_key: facts.key
 	)
 
-	mut code_ast := p.parse()!
-	code_ast.type = .module
+	mut module_ast := p.parse()!
+	module_ast.type = .module
 	$if dump_ast ? {
 		eprintln('> cat ${@FN} parsed module "${alias}" AST:')
-		code_ast.dump()
+		module_ast.dump()
 	}
 	if p.errors.len > 0 {
 		mut w_errors := ''
@@ -374,10 +354,10 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 	finalize_config := FinalizeConfig{
 		stages: ~Stage.zero() ^ .rewrite ^ .post_comptime ^ .sanity_checks
 	}
-	c.finalize(mut code_ast, finalize_config)!
-	if code_ast.errors.len > 0 {
+	c.finalize(mut module_ast, finalize_config)!
+	if module_ast.errors.len > 0 {
 		mut w_errors := ''
-		for error in code_ast.errors {
+		for error in module_ast.errors {
 			w_errors += errors.pretty(c.facts, error) + '\n'
 		}
 		return error(w_errors.trim('\n'))
@@ -390,30 +370,32 @@ fn (mut c Cat) comptime_import(stmt ast.CompTimeStmt) ! {
 
 	$if dump_module ? {
 		eprintln('> cat ${@FN} final module "${alias}" AST:')
-		code_ast.dump()
+		module_ast.dump()
 	}
 
 	c.facts.default_key()
 
-	c.facts.modules[alias] = code_ast
+	c.facts.modules[alias] = module_ast
 }
 
 // comptime_if evaluates a compile time `$if` condition and returns the AST element from the body of the evaluation.
-fn (mut c Cat) comptime_if(stmt ast.CompTimeStmt) ![]ast.Stmt {
+fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.StmtId {
 	$if trace_comptime ? {
 		c.trace('>', @FN)
 		defer(fn) { c.trace('<', @FN) }
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	assert stmt.ident == .if
-	if_stmt := (stmt.stmt as ast.IfStmt)
+	if_stmt := (code_ast.stmt(stmt.stmt) as ast.IfStmt)
 
 	mut c_nc := vm.Compiler{
 		...c.comptime_if_compiler
 	}
-	c_nc.stmt(ast.Stmt(ast.ExprStmt{
+	c_nc.code_ast = unsafe { &code_ast }
+	tmp_expr_stmt_id := code_ast.alloc_stmt(ast.ExprStmt{
 		expr: if_stmt.cond
-	}))
+	})
+	c_nc.stmt(tmp_expr_stmt_id)
 	closure := bc.Closure{
 		fun: bc.Fn{
 			arity:      0
@@ -430,30 +412,30 @@ fn (mut c Cat) comptime_if(stmt ast.CompTimeStmt) ![]ast.Stmt {
 	if value !is bool {
 		return error('(${@FILE_LINE}) resulting value of comptime \$if is not a bool, this was not suppossed to happen')
 	}
-	mut stmts := []ast.Stmt{}
+	mut stmts := []ast.StmtId{}
 	bc_value := value as bool
 	if bc_value {
-		for if_body_stmt in (if_stmt.body as ast.BlockStmt).body {
-			stmts << if_body_stmt
+		body_block := code_ast.stmt(if_stmt.body) as ast.BlockStmt
+		for body_stmt_id in body_block.body {
+			stmts << body_stmt_id
 		}
 	} else {
-		cs := comptime_stats(if_stmt.body)
+		cs := comptime_stats(&code_ast, ast.Node(if_stmt.body))
 		c.facts.stats.comptime.minus(cs)
-		// dump(if_stmt.body)
-		// c.facts.stats.comptime.load_stmt--
 	}
 	return stmts
 }
 
 // comptime_load returns an array of `ast.AST` `ast.Stmt` nodes loaded from the file (`string`) argument of `$load`.
-fn (mut c Cat) comptime_load(stmt ast.CompTimeStmt) ![]ast.Stmt {
+fn (mut c Cat) comptime_load(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.StmtId {
 	$if trace_comptime ? {
 		c.trace('>', @FN)
 		defer(fn) { c.trace('<', @FN) }
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	assert stmt.ident == .load
-	str_expr := ((stmt.stmt as ast.ExprStmt).expr as ast.StringExpr)
+	inner_stmt := code_ast.stmt(stmt.stmt) as ast.ExprStmt
+	str_expr := (code_ast.expr(inner_stmt.expr) as ast.StringExpr)
 	mut code_file_path := str_expr.value
 	if !str_expr.hints.has(.compile_time_const) {
 		return error('(${@FILE_LINE}) "\$load" argument "${code_file_path}" is not a constant string')
@@ -536,24 +518,29 @@ fn (mut c Cat) comptime_load(stmt ast.CompTimeStmt) ![]ast.Stmt {
 		file_code_ast.dump()
 	}
 
+	// Merge the loaded AST pools into code_ast (offsets all IDs properly)
+	merged_body := code_ast.merge(&file_code_ast)
+
 	// Filter out $system_library declarations: their facts are already merged above,
 	// and keeping the CompTimeExpr in the body would cause errors in later passes.
-	mut result_stmts := []ast.Stmt{}
-	for loaded_stmt in file_code_ast.body {
-		if loaded_stmt is ast.DeclStmt {
-			if loaded_stmt.value is ast.CompTimeExpr {
-				if (loaded_stmt.value as ast.CompTimeExpr).ident == .system_library {
+	mut result_stmts := []ast.StmtId{}
+	for merged_stmt_id in merged_body {
+		merged_stmt := code_ast.stmt(merged_stmt_id)
+		if merged_stmt is ast.DeclStmt {
+			merged_value := code_ast.expr(merged_stmt.value)
+			if merged_value is ast.CompTimeExpr {
+				if merged_value.ident == .system_library {
 					continue
 				}
 			}
 		}
-		result_stmts << loaded_stmt
+		result_stmts << merged_stmt_id
 	}
 	return result_stmts
 }
 
 // comptime_run_expr runs the function in the `$run` expression and returns it's value.
-fn (mut c Cat) comptime_run_expr(mut code_ast ast.AST, expr ast.CompTimeExpr) !ast.Expr {
+fn (mut c Cat) comptime_run_expr(mut code_ast ast.AST, expr ast.CompTimeExpr) !ast.ExprId {
 	$if trace_comptime ? {
 		c.trace('>', @FN)
 		defer(fn) { c.trace('<', @FN) }
@@ -562,10 +549,10 @@ fn (mut c Cat) comptime_run_expr(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 	assert expr.ident == .run
 	match expr.ident {
 		.run {
-			call_expr := expr.expr as ast.CallExpr
+			call_expr := code_ast.expr(expr.expr) as ast.CallExpr
 
 			// TODO: determine return type more thoroughly
-			callee := call_expr.callee as ast.IdentExpr // TODO: may someday be module in MemberExpr?
+			callee := code_ast.expr(call_expr.callee) as ast.IdentExpr // TODO: may someday be module in MemberExpr?
 			fn_ident := callee.value
 			parent_scope_id := call_expr.scope_id
 
@@ -585,10 +572,12 @@ fn (mut c Cat) comptime_run_expr(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 				type:     code_ast.type
 				body:     code_ast.body.clone()
 				scope_id: code_ast.scope_id
+				exprs:    code_ast.exprs.clone()
+				stmts:    code_ast.stmts.clone()
 			}
-			code_ast_clone.body << ast.ExprStmt{
-				expr: call_expr
-			}
+			code_ast_clone.body << code_ast_clone.alloc_stmt(ast.ExprStmt{
+				expr: expr.expr // the call expr id
+			})
 
 			nc.init(.script)
 			nc.compile(code_ast_clone)!
@@ -618,13 +607,13 @@ fn (mut c Cat) comptime_run_expr(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 				value := v.stack_last_popped()
 				return match return_type.type {
 					.f64 {
-						ast.Expr(ast.FloatLitExpr{
+						code_ast.alloc_expr(ast.FloatLitExpr{
 							pos:   expr.pos
 							value: value.literal()
 						})
 					}
 					.int {
-						ast.Expr(ast.IntegerLitExpr{
+						code_ast.alloc_expr(ast.IntegerLitExpr{
 							pos:   expr.pos
 							value: value.literal()
 						})
@@ -651,10 +640,10 @@ fn (mut c Cat) comptime_walk(mut code_ast ast.AST) ! {
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	c.facts.reset_key(counts: true)
-	for mut stmt in code_ast.body {
-		c.comptime_walk_stmt(mut code_ast, mut stmt) or {
+	for stmt_id in code_ast.body {
+		c.comptime_walk_stmt(mut code_ast, stmt_id) or {
 			code_ast.error('(${@FILE_LINE}) ${err.msg()}',
-				pos: stmt.pos
+				pos: code_ast.stmt(stmt_id).pos
 			)
 			return
 		}
@@ -662,55 +651,65 @@ fn (mut c Cat) comptime_walk(mut code_ast ast.AST) ! {
 }
 
 // comptime_walk_stmt recursively walks statements to resolve remaining comptime AST nodes.
-fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, mut stmt ast.Stmt) ! {
+fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
+	stmt := code_ast.stmt(stmt_id)
 	c.facts.scope_enter(stmt)
-	defer { c.facts.scope_leave(stmt) }
-	mut o_stmt := stmt
-	match mut stmt {
+	defer { c.facts.scope_leave(code_ast.stmt(stmt_id)) }
+	match stmt {
 		ast.BreakStmt, ast.ContinueStmt, ast.SemicolonStmt {}
 		ast.BlockStmt {
-			for mut stm in stmt.body {
-				c.comptime_walk_stmt(mut code_ast, mut stm)!
+			for child_id in stmt.body {
+				c.comptime_walk_stmt(mut code_ast, child_id)!
 			}
 		}
 		ast.ExprStmt {
-			c.comptime_walk_expr(mut code_ast, mut stmt.expr)!
+			c.comptime_walk_expr(mut code_ast, stmt.expr)!
 		}
 		ast.IfStmt {
-			c.comptime_walk_expr(mut code_ast, mut stmt.cond)!
-			c.comptime_walk_stmt(mut code_ast, mut stmt.body)!
-			for mut elif in stmt.elseif {
-				c.comptime_walk_expr(mut code_ast, mut elif.cond)!
-				c.comptime_walk_stmt(mut code_ast, mut elif.body)!
+			c.comptime_walk_expr(mut code_ast, stmt.cond)!
+			c.comptime_walk_stmt(mut code_ast, stmt.body)!
+			for el in stmt.elseif {
+				c.comptime_walk_expr(mut code_ast, el.cond)!
+				c.comptime_walk_stmt(mut code_ast, el.body)!
 			}
-			if mut el := stmt.else {
-				c.comptime_walk_stmt(mut code_ast, mut el)!
+			if stmt.else != ast.c_nothing {
+				c.comptime_walk_stmt(mut code_ast, stmt.else)!
 			}
 		}
 		ast.ForStmt {
-			if mut init := stmt.init {
-				c.comptime_walk_stmt(mut code_ast, mut init)!
+			if stmt.init != ast.c_nothing {
+				c.comptime_walk_stmt(mut code_ast, stmt.init)!
 			}
-			if mut cond := stmt.cond {
-				c.comptime_walk_expr(mut code_ast, mut cond)!
+			if stmt.cond != ast.c_nothing {
+				c.comptime_walk_expr(mut code_ast, stmt.cond)!
 			}
-			if mut incr := stmt.incr {
-				c.comptime_walk_expr(mut code_ast, mut incr)!
+			if stmt.incr != ast.c_nothing {
+				c.comptime_walk_expr(mut code_ast, stmt.incr)!
 			}
-			c.comptime_walk_stmt(mut code_ast, mut stmt.body)!
+			c.comptime_walk_stmt(mut code_ast, stmt.body)!
 		}
 		ast.DeclStmt {
 			// Resolve module.member references
-			value := stmt.value
+			value := code_ast.expr(stmt.value)
 			if value is ast.MemberExpr {
-				if value.left is ast.IdentExpr {
-					module_ident := value.left.value
+				left := code_ast.expr(value.left)
+				if left is ast.IdentExpr {
+					module_ident := left.value
 					if mod := c.facts.modules[module_ident] {
-						for mod_stmt in mod.body {
+						for mod_stmt_id in mod.body {
+							mod_stmt := mod.stmt(mod_stmt_id)
 							if mod_stmt is ast.DeclStmt {
 								if mod_stmt.ident == value.ident {
-									if mod_stmt.value.is_literal() {
-										stmt.value = mod_stmt.value
+									if mod.expr(mod_stmt.value).is_literal() {
+										// Copy literal from module pool into code_ast pool
+										new_val := code_ast.alloc_expr(mod.expr(mod_stmt.value))
+										code_ast.set_stmt(stmt_id, ast.DeclStmt{
+											pos:      stmt.pos
+											ident:    stmt.ident
+											scope_id: stmt.scope_id
+											value:    new_val
+											hints:    stmt.hints
+										})
 										break
 									}
 								}
@@ -720,97 +719,103 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, mut stmt ast.Stmt) ! {
 				}
 			}
 
-			if value is ast.CompTimeExpr {
-				match value.ident {
-					.run {
-						c.facts.stats.comptime.run_expr--
-						stmt.value = c.comptime_run_expr(mut code_ast, value) or {
-							code_ast.error('(${@FILE_LINE}) ${err.msg()}',
-								pos: stmt.pos
-							)
-							return
+			// Re-read in case modified above
+			cur_stmt := code_ast.stmt(stmt_id)
+			if cur_stmt is ast.DeclStmt {
+				cur_value := code_ast.expr(cur_stmt.value)
+				if cur_value is ast.CompTimeExpr {
+					match cur_value.ident {
+						.run {
+							c.facts.stats.comptime.run_expr--
+							new_val := c.comptime_run_expr(mut code_ast, cur_value) or {
+								code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+									pos: cur_stmt.pos
+								)
+								return
+							}
+							code_ast.set_stmt(stmt_id, ast.DeclStmt{
+								pos:      cur_stmt.pos
+								ident:    cur_stmt.ident
+								scope_id: cur_stmt.scope_id
+								value:    new_val
+								hints:    cur_stmt.hints
+							})
 						}
-						// dump(stmt.value)
-					}
-					else {
-						return error('(${@FILE_LINE}) unexpected or unimplemented CompTimeExpr "${value.ident}"')
+						else {
+							return error('(${@FILE_LINE}) unexpected or unimplemented CompTimeExpr "${cur_value.ident}"')
+						}
 					}
 				}
+				// Walk the value expression
+				final_stmt := code_ast.stmt(stmt_id) as ast.DeclStmt
+				c.comptime_walk_expr(mut code_ast, final_stmt.value)!
 			}
-
-			// NOTE: not needed?
-			c.comptime_walk_expr(mut code_ast, mut stmt.value)!
 		}
 		ast.StructDeclStmt {
-			for mut field in stmt.fields {
-				if mut def := field.default {
-					c.comptime_walk_expr(mut code_ast, mut def)!
-					field.default = def
+			for field in stmt.fields {
+				if field.default != ast.c_nothing {
+					c.comptime_walk_expr(mut code_ast, field.default)!
 				}
 			}
 		}
 		ast.AssertStmt {
-			c.comptime_walk_expr(mut code_ast, mut stmt.expr)!
+			c.comptime_walk_expr(mut code_ast, stmt.expr)!
 		}
 		ast.PrintStmt {
-			c.comptime_walk_expr(mut code_ast, mut stmt.expr)!
+			c.comptime_walk_expr(mut code_ast, stmt.expr)!
 		}
 		ast.ReturnStmt {
-			if mut rv := stmt.expr {
-				c.comptime_walk_expr(mut code_ast, mut rv)!
+			if stmt.expr != ast.c_nothing {
+				c.comptime_walk_expr(mut code_ast, stmt.expr)!
 			}
 		}
 		ast.CompTimeStmt {
 			match stmt.ident {
 				.load {
-					// .load results in new AST nodes
 					c.facts.stats.comptime.load_stmt--
-					loaded_ast := c.comptime_load(stmt) or {
+					loaded_ids := c.comptime_load(mut code_ast, stmt) or {
 						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
 							pos: stmt.pos
 						)
 						return
 					}
-					o_stmt = ast.BlockStmt{
+					code_ast.set_stmt(stmt_id, ast.BlockStmt{
 						pos:       stmt.pos
-						body:      loaded_ast
+						body:      loaded_ids
 						is_scoped: false
-					}
+					})
 				}
 				.import {
-					// .import results in a module AST added to internal `facts.modules`
 					c.facts.stats.comptime.import_stmt--
-					c.comptime_import(stmt) or {
+					c.comptime_import(mut code_ast, stmt) or {
 						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
 							pos: stmt.pos
 						)
 						return
 					}
-					o_stmt = ast.BlockStmt{
+					code_ast.set_stmt(stmt_id, ast.BlockStmt{
 						pos:       stmt.pos
-						body:      []
 						is_scoped: false
-					}
+					})
 				}
 				.if {
-					// .if results in new AST nodes (the body of the evaluation)
 					c.facts.stats.comptime.if_stmt--
-					body_ast := c.comptime_if(stmt) or {
+					body_ids := c.comptime_if(mut code_ast, stmt) or {
 						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
 							pos: stmt.pos
 						)
 						return
 					}
-					if body_ast.len > 0 {
-						o_stmt = ast.BlockStmt{
+					if body_ids.len > 0 {
+						code_ast.set_stmt(stmt_id, ast.BlockStmt{
 							pos:       stmt.pos
-							body:      body_ast
+							body:      body_ids
 							is_scoped: false
-						}
+						})
 					} else {
-						o_stmt = ast.SemicolonStmt{
+						code_ast.set_stmt(stmt_id, ast.SemicolonStmt{
 							pos: stmt.pos
-						}
+						})
 					}
 				}
 				else {}
@@ -820,38 +825,42 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, mut stmt ast.Stmt) ! {
 			panic('(${@FILE_LINE}) unimplemented stmt: ${stmt}')
 		}
 	}
-	stmt = o_stmt
 }
 
 // comptime_walk_expr recursively walks expressions to resolve nested compile-time constructs.
-fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, mut expr ast.Expr) ! {
+fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, expr_id ast.ExprId) ! {
+	if expr_id == ast.c_nothing {
+		return
+	}
+	expr := code_ast.expr(expr_id)
 	c.facts.scope_enter(expr)
-	defer { c.facts.scope_leave(expr) }
-	mut o_expr := expr
-	match mut expr {
+	defer { c.facts.scope_leave(code_ast.expr(expr_id)) }
+	match expr {
 		ast.FnExpr {
-			mut block := expr.body as ast.BlockStmt
-			for mut stmt in block.body {
-				c.comptime_walk_stmt(mut code_ast, mut stmt)!
+			block := code_ast.stmt(expr.body) as ast.BlockStmt
+			for child_id in block.body {
+				c.comptime_walk_stmt(mut code_ast, child_id)!
 			}
 		}
 		ast.InfixExpr {
-			c.comptime_walk_expr(mut code_ast, mut expr.left)!
-			c.comptime_walk_expr(mut code_ast, mut expr.right)!
+			c.comptime_walk_expr(mut code_ast, expr.left)!
+			c.comptime_walk_expr(mut code_ast, expr.right)!
 		}
 		ast.MemberExpr {
-			c.comptime_walk_expr(mut code_ast, mut expr.left)!
+			c.comptime_walk_expr(mut code_ast, expr.left)!
 		}
 		ast.CompTimeExpr {
 			match expr.ident {
 				.run {
 					c.facts.stats.comptime.run_expr--
-					o_expr = c.comptime_run_expr(mut code_ast, expr) or {
+					new_val := c.comptime_run_expr(mut code_ast, expr) or {
 						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
 							pos: expr.pos
 						)
 						return
 					}
+					// Replace the expression in the pool with the result
+					code_ast.set_expr(expr_id, code_ast.expr(new_val))
 				}
 				else {
 					return error('(${@FILE_LINE}) unexpected or unimplemented CompTimeExpr "${expr.ident}"')
@@ -862,105 +871,100 @@ fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, mut expr ast.Expr) ! {
 			// TODO: implement support for more expr types here
 		}
 	}
-	expr = o_expr
 }
 
-pub fn comptime_stats(node ast.Node) StatsComptime {
+pub fn comptime_stats(a &ast.AST, node ast.Node) StatsComptime {
 	mut sc := StatsComptime{}
 	match node {
 		ast.AST {
-			for stmt in node.body {
-				sc.add(comptime_stats(stmt))
+			for stmt_id in node.body {
+				sc.add(comptime_stats_stmt(a, a.stmt(stmt_id)))
 			}
 		}
-		ast.Stmt {
-			sc.add(comptime_stats_stmt(node))
+		ast.StmtId {
+			sc.add(comptime_stats_stmt(a, a.stmt(node)))
 		}
-		ast.Expr {
-			sc.add(comptime_stats_expr(node))
+		ast.ExprId {
+			sc.add(comptime_stats_expr(a, a.expr(node)))
 		}
 	}
 	return sc
 }
 
-pub fn comptime_stats_stmt(stmt ast.Stmt) StatsComptime {
+pub fn comptime_stats_stmt(a &ast.AST, stmt ast.Stmt) StatsComptime {
 	mut sc := StatsComptime{}
 	match stmt {
 		ast.CompTimeStmt {
 			match stmt.ident {
 				.if {
 					sc.if_stmt++
-					sc.add(comptime_stats_stmt(stmt.stmt))
+					sc.add(comptime_stats_stmt(a, a.stmt(stmt.stmt)))
 				}
 				.load {
 					sc.load_stmt++
-					sc.add(comptime_stats(stmt.stmt))
+					sc.add(comptime_stats(a, ast.Node(stmt.stmt)))
 				}
 				.import {
 					sc.import_stmt++
-					sc.add(comptime_stats(stmt.stmt))
+					sc.add(comptime_stats(a, ast.Node(stmt.stmt)))
 				}
 				else {}
 			}
 		}
 		ast.BlockStmt {
-			for st in stmt.body {
-				sc.add(comptime_stats_stmt(st))
+			for st_id in stmt.body {
+				sc.add(comptime_stats_stmt(a, a.stmt(st_id)))
 			}
 		}
 		ast.DeclStmt {
-			sc.add(comptime_stats_expr(stmt.value))
+			sc.add(comptime_stats_expr(a, a.expr(stmt.value)))
 		}
 		ast.AssertStmt {
-			sc.add(comptime_stats_expr(stmt.expr))
+			sc.add(comptime_stats_expr(a, a.expr(stmt.expr)))
 		}
 		ast.PrintStmt {
-			sc.add(comptime_stats_expr(stmt.expr))
+			sc.add(comptime_stats_expr(a, a.expr(stmt.expr)))
 		}
 		ast.ForStmt {
-			if nit := stmt.init {
-				sc.add(comptime_stats_stmt(nit))
+			if stmt.init != ast.c_nothing {
+				sc.add(comptime_stats_stmt(a, a.stmt(stmt.init)))
 			}
-			if cnd := stmt.cond {
-				sc.add(comptime_stats_expr(cnd))
+			if stmt.cond != ast.c_nothing {
+				sc.add(comptime_stats_expr(a, a.expr(stmt.cond)))
 			}
-			if inc := stmt.incr {
-				sc.add(comptime_stats_expr(inc))
+			if stmt.incr != ast.c_nothing {
+				sc.add(comptime_stats_expr(a, a.expr(stmt.incr)))
 			}
-			sc.add(comptime_stats_stmt(stmt.body))
+			sc.add(comptime_stats_stmt(a, a.stmt(stmt.body)))
 		}
 		ast.ExprStmt {
-			sc.add(comptime_stats_expr(stmt.expr))
+			sc.add(comptime_stats_expr(a, a.expr(stmt.expr)))
 		}
 		ast.ReturnStmt {
-			if e := stmt.expr {
-				sc.add(comptime_stats_expr(e))
+			if stmt.expr != ast.c_nothing {
+				sc.add(comptime_stats_expr(a, a.expr(stmt.expr)))
 			}
 		}
 		ast.IfStmt {
-			sc.add(comptime_stats_expr(stmt.cond))
-			sc.add(comptime_stats_stmt(stmt.body))
+			sc.add(comptime_stats_expr(a, a.expr(stmt.cond)))
+			sc.add(comptime_stats_stmt(a, a.stmt(stmt.body)))
 			for el in stmt.elseif {
-				sc.add(comptime_stats_expr(el.cond))
-				sc.add(comptime_stats_stmt(el.body))
+				sc.add(comptime_stats_expr(a, a.expr(el.cond)))
+				sc.add(comptime_stats_stmt(a, a.stmt(el.body)))
 			}
-			if els := stmt.else {
-				sc.add(comptime_stats_stmt(els))
+			if stmt.else != ast.c_nothing {
+				sc.add(comptime_stats_stmt(a, a.stmt(stmt.else)))
 			}
 		}
 		ast.BreakStmt, ast.ContinueStmt, ast.ErrorStmt, ast.SemicolonStmt, ast.ImportStmt {}
 		ast.StructDeclStmt {
 			panic('missing implementation in comptime_stats_stmt')
-			// TODO: ??
-			// for field in stmt.fields {
-			// 	fields += '${indents}${field.ident} ${p.type(field.type)}\n'
-			// }
 		}
 	}
 	return sc
 }
 
-pub fn comptime_stats_expr(expr ast.Expr) StatsComptime {
+pub fn comptime_stats_expr(a &ast.AST, expr ast.Expr) StatsComptime {
 	mut sc := StatsComptime{}
 	match expr {
 		ast.CompTimeExpr {
@@ -978,31 +982,31 @@ pub fn comptime_stats_expr(expr ast.Expr) StatsComptime {
 		ast.IdentExpr {}
 		ast.StructInitExpr {
 			for kv_pairs in expr.fields {
-				comptime_stats_expr(kv_pairs.value)
+				comptime_stats_expr(a, a.expr(kv_pairs.value))
 			}
 		}
 		ast.FnExpr {
-			comptime_stats_stmt(expr.body)
+			comptime_stats_stmt(a, a.stmt(expr.body))
 		}
 		ast.InfixExpr {
-			comptime_stats_expr(expr.left)
-			comptime_stats_expr(expr.right)
+			comptime_stats_expr(a, a.expr(expr.left))
+			comptime_stats_expr(a, a.expr(expr.right))
 		}
 		ast.CallExpr {
-			comptime_stats_expr(expr.callee)
+			comptime_stats_expr(a, a.expr(expr.callee))
 			for arg in expr.args {
-				comptime_stats_expr(arg)
+				comptime_stats_expr(a, a.expr(arg))
 			}
 		}
 		ast.MemberExpr {
-			comptime_stats_expr(expr.left)
+			comptime_stats_expr(a, a.expr(expr.left))
 		}
 		ast.AssignExpr {
-			comptime_stats_expr(expr.left)
-			comptime_stats_expr(expr.right)
+			comptime_stats_expr(a, a.expr(expr.left))
+			comptime_stats_expr(a, a.expr(expr.right))
 		}
 		ast.PrefixExpr {
-			comptime_stats_expr(expr.right)
+			comptime_stats_expr(a, a.expr(expr.right))
 		}
 		else {
 			panic('missing implementation in comptime_stats_expr')

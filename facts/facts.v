@@ -451,7 +451,7 @@ pub fn (mut f Facts) vm_struct_method_index_get(key string) int {
 	}
 }
 
-pub fn (mut f Facts) mark(node ast.Node, mark Mark) {
+pub fn (mut f Facts) mark(node ast.ScopeNode, mark Mark) {
 	match node {
 		ast.Expr {
 			match node {
@@ -489,9 +489,8 @@ pub fn (mut f Facts) mark(node ast.Node, mark Mark) {
 	}
 }
 
-pub fn (mut f Facts) scope_enter(node ast.Node) {
+pub fn (mut f Facts) scope_enter(node ast.ScopeNode) {
 	match node {
-		ast.AST {}
 		ast.Stmt {
 			match node {
 				ast.BlockStmt {
@@ -521,9 +520,8 @@ pub fn (mut f Facts) scope_enter(node ast.Node) {
 	}
 }
 
-pub fn (mut f Facts) scope_leave(node ast.Node) {
+pub fn (mut f Facts) scope_leave(node ast.ScopeNode) {
 	match node {
-		ast.AST {}
 		ast.Stmt {
 			match node {
 				ast.BlockStmt {
@@ -554,8 +552,8 @@ pub fn (mut f Facts) scope_leave(node ast.Node) {
 // TODO: this should maybe return a more "juicy" struct with various info so the caller can choose in more
 // detail what/how to show the various info coming from the type system. E.g. the struct name
 // if MemberExpr left side is a struct etc...
-pub fn (f &Facts) call_expr_fn_name(expr ast.CallExpr) string {
-	callee := expr.callee
+pub fn (f &Facts) call_expr_fn_name(a &ast.AST, expr ast.CallExpr) string {
+	callee := a.expr(expr.callee)
 	return match callee {
 		ast.IdentExpr {
 			callee.value

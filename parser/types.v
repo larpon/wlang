@@ -147,14 +147,14 @@ pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) types.Type {
 				.eq, .ne, .gt, .lt, .ge, .le] {
 				types.Type(types.primitive(.bool))
 			} else {
-				p.infer_type_from_expr(expr.left)
+				p.infer_type_from_expr(p.ast.expr(expr.left))
 			}
 		}
 		ast.PrefixExpr {
 			// !/+/-<right>
 			match expr.operator.kind {
 				.dash, .plus {
-					p.infer_type_from_expr(expr.right)
+					p.infer_type_from_expr(p.ast.expr(expr.right))
 				}
 				else {
 					panic('Unexpected ${expr}')

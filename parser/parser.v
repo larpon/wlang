@@ -82,6 +82,7 @@ mut:
 	//
 	state State
 pub mut:
+	ast    ast.AST
 	facts  &Facts = unsafe { nil }
 	errors []w.WError
 }
@@ -92,6 +93,8 @@ fn (mut p Parser) init() {
 	}
 	p.facts.reset_for_pass(key: p.config.reset_key)
 	p.register_token_lookups()
+	p.ast = ast.AST{}
+	p.ast.init_pools()
 }
 
 // reset resets the parsers internal state
@@ -101,6 +104,8 @@ pub fn (mut p Parser) reset() {
 	p.ignore = c_default_ignored_tokens
 	p.state = State{}
 	p.facts.reset_for_pass(key: p.config.reset_key)
+	p.ast = ast.AST{}
+	p.ast.init_pools()
 	// p.errors.clear()
 }
 
@@ -277,15 +282,13 @@ pub fn (mut p Parser) parse() !ast.AST {
 	}
 	p.reset()
 	p.mode = .normal
-	mut code_ast := ast.AST{
-		scope_id: p.facts.key.id()
-	}
+	p.ast.scope_id = p.facts.key.id()
 	p.next() // first forward
 	for !p.done() {
-		code_ast.body << p.stmt()
+		p.ast.body << p.stmt()
 	}
 
-	return code_ast
+	return p.ast
 }
 
 fn (mut p Parser) skip() bool {
@@ -314,20 +317,20 @@ fn (mut p Parser) depth_quirk_workaround() bool {
 	return p.state.depth == 0 || (p.state.depth == 1 && p.cur().kind == .lcbr)
 }
 
-pub fn (mut p Parser) error_stmt(msg string, error_config w.WErrorConfig) ast.ErrorStmt {
+pub fn (mut p Parser) error_stmt(msg string, error_config w.WErrorConfig) ast.StmtId {
 	p.error(msg, error_config)
-	return ast.ErrorStmt{
+	return p.ast.alloc_stmt(ast.ErrorStmt{
 		pos:   error_config.pos
 		value: p.last_error()
-	}
+	})
 }
 
-pub fn (mut p Parser) error_expr(msg string, error_config w.WErrorConfig) ast.ErrorExpr {
+pub fn (mut p Parser) error_expr(msg string, error_config w.WErrorConfig) ast.ExprId {
 	p.error(msg, error_config)
-	return ast.ErrorExpr{
+	return p.ast.alloc_expr(ast.ErrorExpr{
 		pos:   error_config.pos
 		value: p.last_error()
-	}
+	})
 }
 
 pub fn (mut p Parser) error_type(msg string, error_config w.WErrorConfig) types.Err {

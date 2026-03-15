@@ -29,82 +29,80 @@ pub enum LoopStyle {
 	for_in_range
 }
 
-pub fn (s &Stmt) lookup_ident(ident string) ?Expr {
+pub fn (s &Stmt) lookup_ident(a &AST, ident string) ?Expr {
 	match s {
 		ErrorStmt {
 			return none
 		}
 		AssertStmt {
-			return s.expr.lookup_ident(ident)
+			return a.expr(s.expr).lookup_ident(a, ident)
 		}
 		PrintStmt {
-			return s.expr.lookup_ident(ident)
+			return a.expr(s.expr).lookup_ident(a, ident)
 		}
 		BlockStmt {
-			for stmt in s.body {
-				if expr := stmt.lookup_ident(ident) {
+			for stmt_id in s.body {
+				if expr := a.stmt(stmt_id).lookup_ident(a, ident) {
 					return expr
 				}
 			}
 		}
 		ExprStmt {
-			return s.expr.lookup_ident(ident)
+			return a.expr(s.expr).lookup_ident(a, ident)
 		}
 		DeclStmt {
 			if s.ident == ident {
-				return s.value
+				return a.expr(s.value)
 			}
-			return s.value.lookup_ident(ident)
+			return a.expr(s.value).lookup_ident(a, ident)
 		}
 		IfStmt {
-			if res := s.cond.lookup_ident(ident) {
+			if res := a.expr(s.cond).lookup_ident(a, ident) {
 				return res
 			}
-			if res := s.body.lookup_ident(ident) {
+			if res := a.stmt(s.body).lookup_ident(a, ident) {
 				return res
 			}
 			for elif in s.elseif {
-				if res := elif.cond.lookup_ident(ident) {
+				if res := a.expr(elif.cond).lookup_ident(a, ident) {
 					return res
 				}
-				if res := elif.body.lookup_ident(ident) {
+				if res := a.stmt(elif.body).lookup_ident(a, ident) {
 					return res
 				}
 			}
-			if el := s.else {
-				return el.lookup_ident(ident)
+			if s.else != c_nothing {
+				return a.stmt(s.else).lookup_ident(a, ident)
 			}
 		}
 		ForStmt {
-			if init := s.init {
-				if res := init.lookup_ident(ident) {
+			if s.init != c_nothing {
+				if res := a.stmt(s.init).lookup_ident(a, ident) {
 					return res
 				}
 			}
-			if cond := s.cond {
-				if res := cond.lookup_ident(ident) {
+			if s.cond != c_nothing {
+				if res := a.expr(s.cond).lookup_ident(a, ident) {
 					return res
 				}
 			}
-			if incr := s.incr {
-				if res := incr.lookup_ident(ident) {
+			if s.incr != c_nothing {
+				if res := a.expr(s.incr).lookup_ident(a, ident) {
 					return res
 				}
 			}
-			return s.body.lookup_ident(ident)
+			return a.stmt(s.body).lookup_ident(a, ident)
 		}
 		BreakStmt, ContinueStmt {
 			return none
 		}
 		ReturnStmt {
-			if expr := s.expr {
-				return expr.lookup_ident(ident)
+			if s.expr != c_nothing {
+				return a.expr(s.expr).lookup_ident(a, ident)
 			}
 		}
 		StructDeclStmt {
-			// Usually returns none unless you are looking for the struct name itself
 			if s.ident == ident {
-				// If you have a way to represent the struct as an Expr, return it here
 				return none
 			}
 		}
@@ -112,7 +110,7 @@ pub fn (s &Stmt) lookup_ident(ident string) ?Expr {
 			return none
 		}
 		CompTimeStmt {
-			return s.stmt.lookup_ident(ident)
+			return a.stmt(s.stmt).lookup_ident(a, ident)
 		}
 		ImportStmt {
 			return none
@@ -121,24 +119,24 @@ pub fn (s &Stmt) lookup_ident(ident string) ?Expr {
 	return none
 }
 
-pub fn (s Stmt) scope_string() string {
+pub fn (s Stmt) scope_string(a &AST) string {
 	return match s {
 		ErrorStmt {
 			'(${s.value})'
 		}
 		AssertStmt {
-			'assert ${s.expr.scope_string()}'
+			'assert ${a.expr(s.expr).scope_string(a)}'
 		}
 		PrintStmt {
-			'println(${s.expr.scope_string()})'
+			'println(${a.expr(s.expr).scope_string(a)})'
 		}
 		BlockStmt {
 			mut block := ''
 			if s.is_scoped {
 				block += '{ '
 			}
-			for stmt in s.body {
-				block += '${stmt.scope_string()}'
+			for stmt_id in s.body {
+				block += '${a.stmt(stmt_id).scope_string(a)}'
 			}
 			if s.is_scoped {
 				block += ' }'
@@ -146,51 +144,51 @@ pub fn (s Stmt) scope_string() string {
 			'${block}'
 		}
 		ExprStmt {
-			'${s.expr.scope_string()}'
+			'${a.expr(s.expr).scope_string(a)}'
 		}
 		DeclStmt {
 			op := if s.hints.has(.const) { '::' } else { ':=' }
-			'${s.ident} ${op} ${s.value.scope_string()}'
+			'${s.ident} ${op} ${a.expr(s.value).scope_string(a)}'
 		}
 		IfStmt {
 			mut elifs := ''
 			for elif in s.elseif {
-				elifs += 'else if (elif.cond.scope_string() { ${elif.body.scope_string()} } '
+				elifs += 'else if (${a.expr(elif.cond).scope_string(a)}) { ${a.stmt(elif.body).scope_string(a)} } '
 			}
 			mut els := ''
-			if el := s.else {
-				els = 'else { ${el.scope_string()} }'
+			if s.else != c_nothing {
+				els = 'else { ${a.stmt(s.else).scope_string(a)} }'
 			}
-			'if (${s.cond.scope_string()}) { ${s.body.scope_string()} } ${elifs}${els}'
+			'if (${a.expr(s.cond).scope_string(a)}) { ${a.stmt(s.body).scope_string(a)} } ${elifs}${els}'
 		}
 		ForStmt {
 			match s.style {
 				.for_in_range {
-					cnd_str := if cnd := s.cond { cnd.scope_string() } else { '?' }
-					inc_str := if inc := s.incr { inc.scope_string() } else { '?' }
+					cnd_str := if s.cond != c_nothing { a.expr(s.cond).scope_string(a) } else { '?' }
+					inc_str := if s.incr != c_nothing { a.expr(s.incr).scope_string(a) } else { '?' }
 					'for ${s.ident} in ${cnd_str}..${inc_str}'
 				}
 				.while {
 					mut cond := ''
-					if cnd := s.cond {
-						cond = ' ${cnd.scope_string()}'
+					if s.cond != c_nothing {
+						cond = ' ${a.expr(s.cond).scope_string(a)}'
 					}
-					'for${cond} { ${s.body.scope_string()} }'
+					'for${cond} { ${a.stmt(s.body).scope_string(a)} }'
 				}
 				.for {
 					mut init := ''
-					if nit := s.init {
-						init = ' ${nit.scope_string()};'
+					if s.init != c_nothing {
+						init = ' ${a.stmt(s.init).scope_string(a)};'
 					}
 					mut cond := ''
-					if cnd := s.cond {
-						cond = ' ${cnd.scope_string()};'
+					if s.cond != c_nothing {
+						cond = ' ${a.expr(s.cond).scope_string(a)};'
 					}
 					mut incr := ''
-					if inc := s.incr {
-						incr = ' ${inc.scope_string()}'
+					if s.incr != c_nothing {
+						incr = ' ${a.expr(s.incr).scope_string(a)}'
 					}
-					'for${init}${cond}${incr} { ${s.body.scope_string()} }'
+					'for${init}${cond}${incr} { ${a.stmt(s.body).scope_string(a)} }'
 				}
 			}
 		}
@@ -201,7 +199,7 @@ pub fn (s Stmt) scope_string() string {
 			'continue'
 		}
 		ReturnStmt {
-			// expr ?Expr
+			// expr ExprId (0 = none)
 			'return TODO'
 		}
 		StructDeclStmt {
@@ -211,10 +209,10 @@ pub fn (s Stmt) scope_string() string {
 			''
 		}
 		CompTimeStmt {
-			'\$${s.ident} ${s.stmt.scope_string()}'
+			'\$${s.ident} ${a.stmt(s.stmt).scope_string(a)}'
 		}
 		ImportStmt {
-			'\$import ${s.source.scope_string()} as ${s.alias}'
+			'\$import ${a.expr(s.source).scope_string(a)} as ${s.alias}'
 		}
 	}
 }
@@ -233,29 +231,29 @@ pub struct AssertStmt {
 pub:
 	pos w.Pos
 pub mut:
-	expr Expr // `a == 0`
-	// extra Expr // `'a is zero'`
+	expr ExprId // `a == 0`
+	// extra ExprId // `'a is zero'`
 }
 
 // `println(<expr>)`
 pub struct PrintStmt {
 pub mut:
 	pos  w.Pos
-	expr Expr
+	expr ExprId
 }
 
-// { ... []Stmt }
+// { ... []StmtId }
 pub struct BlockStmt {
 pub mut:
 	pos       w.Pos
-	body      []Stmt
+	body      []StmtId
 	is_scoped bool = true // == false; will act as a collection of statements, useful for reuse
 }
 
 pub struct ExprStmt {
 pub mut:
 	pos  w.Pos
-	expr Expr
+	expr ExprId
 }
 
 // `x :: 1`, `x := 1`, `x :<type>= 1` or `x :<type>: 1`
@@ -264,7 +262,7 @@ pub mut:
 	pos      w.Pos
 	ident    string
 	scope_id string
-	value    Expr
+	value    ExprId
 	hints    Hints = Hints.zero()
 }
 
@@ -272,18 +270,18 @@ pub mut:
 pub struct IfStmt {
 pub mut:
 	pos    w.Pos
-	cond   Expr
-	body   Stmt
+	cond   ExprId
+	body   StmtId
 	elseif []ElseIf
-	else   ?Stmt
+	else   StmtId // 0 = no else
 }
 
 pub struct ElseIf {
 pub:
 	pos w.Pos
 pub mut:
-	cond Expr
-	body Stmt
+	cond ExprId
+	body StmtId
 }
 
 // `for (<stmt>); (<expr>); (<expr>) <{block stmt}>`
@@ -292,10 +290,10 @@ pub mut:
 pub struct ForStmt {
 pub mut:
 	pos   w.Pos
-	init  ?Stmt
-	cond  ?Expr // while, for_in_range: start expr
-	incr  ?Expr // for_in_range: end expr
-	body  Stmt
+	init  StmtId // 0 = none
+	cond  ExprId // 0 = none; while, for_in_range: start expr
+	incr  ExprId // 0 = none; for_in_range: end expr
+	body  StmtId
 	style LoopStyle
 	ident string // for_in_range: loop variable name ('' otherwise)
 }
@@ -316,7 +314,7 @@ pub mut:
 pub struct ReturnStmt {
 pub mut:
 	pos  w.Pos
-	expr ?Expr
+	expr ExprId // 0 = no return value
 }
 
 // `struct St { f1 int ... }`
@@ -361,19 +359,25 @@ pub mut:
 	pos     w.Pos
 	ident   string
 	type    types.Type
-	default ?Expr // = <expr>
+	default ExprId // 0 = no default
 }
 
 pub fn (sf &StructField) type() types.Field {
 	return types.Field{
 		ident:           sf.ident
 		type:            sf.type
-		default_literal: if d := sf.default { expr_literal_string(d) } else { none }
+		default_literal: if sf.default != c_nothing {
+			// Need an AST to resolve, but this method doesn't have one.
+			// TODO: rework this to pass AST when needed
+			none
+		} else {
+			none
+		}
 	}
 }
 
-pub fn (sf &StructField) default_value() Expr {
-	return type_default_value_expr(sf.type)
+pub fn (sf &StructField) default_value(mut a AST) ExprId {
+	return type_default_value_expr(mut a, sf.type)
 }
 
 pub struct SemicolonStmt {
@@ -386,16 +390,16 @@ pub struct CompTimeStmt {
 pub mut:
 	pos   w.Pos
 	ident w.CompileTimeIdent
-	stmt  Stmt
+	stmt  StmtId
 	// scope_id string
 }
 
-// ImportStmt: $import source [as alias]
+// $import source [as alias]
 // source: IdentExpr (stdlib) or StringExpr (relative path)
 // alias: always non-empty after parsing (defaults to module name for stdlib)
 pub struct ImportStmt {
 pub mut:
 	pos    w.Pos
-	source Expr
+	source ExprId
 	alias  string
 }

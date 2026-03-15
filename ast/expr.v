@@ -6,12 +6,6 @@ import w
 import w.types
 import w.token
 
-// pub const empty_expr = Expr(EmptyExpr(0))
-// pub const empty_stmt = Stmt(EmptyStmt(0))
-//
-// type EmptyExpr = u8
-// type EmptyStmt = u8
-
 pub type Expr = ErrorExpr
 	| NilExpr
 	| BoolLitExpr // true false
@@ -48,7 +42,7 @@ pub fn (e Expr) is_literal() bool {
 	}
 }
 
-pub fn (e &Expr) lookup_ident(ident string) ?Expr {
+pub fn (e &Expr) lookup_ident(a &AST, ident string) ?Expr {
 	match e {
 		IdentExpr {
 			if e.value == ident {
@@ -57,111 +51,101 @@ pub fn (e &Expr) lookup_ident(ident string) ?Expr {
 		}
 		ErrorExpr, NilExpr, BoolLitExpr, FloatLitExpr, IntegerLitExpr, StringExpr {}
 		InfixExpr {
-			if expr := e.left.lookup_ident(ident) {
+			if expr := a.expr(e.left).lookup_ident(a, ident) {
 				return expr
 			}
-			return e.right.lookup_ident(ident)
+			return a.expr(e.right).lookup_ident(a, ident)
 		}
 		PrefixExpr {
-			return e.right.lookup_ident(ident)
+			return a.expr(e.right).lookup_ident(a, ident)
 		}
 		AssignExpr {
-			if expr := e.left.lookup_ident(ident) {
+			if expr := a.expr(e.left).lookup_ident(a, ident) {
 				return expr
 			}
-			return e.right.lookup_ident(ident)
+			return a.expr(e.right).lookup_ident(a, ident)
 		}
 		CallExpr {
-			return e.callee.lookup_ident(ident)
+			return a.expr(e.callee).lookup_ident(a, ident)
 		}
 		IndexExpr {
-			if expr := e.left.lookup_ident(ident) {
+			if expr := a.expr(e.left).lookup_ident(a, ident) {
 				return expr
 			}
-			return e.index.lookup_ident(ident)
+			return a.expr(e.index).lookup_ident(a, ident)
 		}
 		MemberExpr {
-			return e.left.lookup_ident(ident)
+			return a.expr(e.left).lookup_ident(a, ident)
 		}
 		GroupExpr {
-			return e.expr.lookup_ident(ident)
+			return a.expr(e.expr).lookup_ident(a, ident)
 		}
 		FnExpr {
 			if e.ident == ident {
 				return e
 			}
-			for stmt in (e.body as BlockStmt).body {
-				if expr := stmt.lookup_ident(ident) {
-					return expr
+			body := a.stmt(e.body)
+			if body is BlockStmt {
+				for stmt_id in body.body {
+					if expr := a.stmt(stmt_id).lookup_ident(a, ident) {
+						return expr
+					}
 				}
 			}
 		}
 		StructInitExpr {
 			for kv_pair in e.fields {
-				// if kv_pair.key.contains_ident(ident) {
-				// 	exprs_has = true
-				// 	break
-				// } else
-				if expr := kv_pair.value.lookup_ident(ident) {
+				if expr := a.expr(kv_pair.value).lookup_ident(a, ident) {
 					return expr
 				}
 			}
 		}
 		ArrayInitExpr {
-			for expr_ in e.exprs {
-				if expr := expr_.lookup_ident(ident) {
+			for expr_id in e.exprs {
+				if expr := a.expr(expr_id).lookup_ident(a, ident) {
 					return expr
 				}
 			}
-
-			if init := e.init {
-				if expr := init.lookup_ident(ident) {
+			if e.init != c_nothing {
+				if expr := a.expr(e.init).lookup_ident(a, ident) {
 					return expr
 				}
 			}
-
-			if cap := e.cap {
-				if expr := cap.lookup_ident(ident) {
+			if e.cap != c_nothing {
+				if expr := a.expr(e.cap).lookup_ident(a, ident) {
 					return expr
 				}
 			}
-
-			return e.len.lookup_ident(ident)
+			return a.expr(e.len).lookup_ident(a, ident)
 		}
 		MapInitExpr {
 			for kv_pair in e.kv_exprs {
-				if expr := kv_pair.key.lookup_ident(ident) {
+				if expr := a.expr(kv_pair.key).lookup_ident(a, ident) {
 					return expr
-				} else if expr := kv_pair.value.lookup_ident(ident) {
-					return expr
-				}
-			}
-
-			if init := e.init {
-				if expr := init.lookup_ident(ident) {
+				} else if expr := a.expr(kv_pair.value).lookup_ident(a, ident) {
 					return expr
 				}
 			}
-
-			if cap := e.cap {
-				if expr := cap.lookup_ident(ident) {
+			if e.init != c_nothing {
+				if expr := a.expr(e.init).lookup_ident(a, ident) {
 					return expr
 				}
 			}
-
-			return e.len.lookup_ident(ident)
+			if e.cap != c_nothing {
+				if expr := a.expr(e.cap).lookup_ident(a, ident) {
+					return expr
+				}
+			}
+			return a.expr(e.len).lookup_ident(a, ident)
 		}
 		CompTimeExpr {
-			return e.expr.lookup_ident(ident)
+			return a.expr(e.expr).lookup_ident(a, ident)
 		}
-		// Comment {
-		// 	// none
-		// }
 	}
 	return none
 }
 
-pub fn (e Expr) scope_string() string {
+pub fn (e Expr) scope_string(a &AST) string {
 	return match e {
 		ErrorExpr {
 			'(${e.value})'
@@ -184,15 +168,15 @@ pub fn (e Expr) scope_string() string {
 		StructInitExpr {
 			mut exprs := ''
 			for kv_pair in e.fields {
-				exprs += '${kv_pair.key.scope_string()}: ${kv_pair.value.scope_string()}, '
+				exprs += '${a.expr(kv_pair.key).scope_string(a)}: ${a.expr(kv_pair.value).scope_string(a)}, '
 			}
 			exprs = exprs.trim_right(', ')
 			'${e.type_ident}{${exprs}}'
 		}
 		ArrayInitExpr {
 			mut exprs := ''
-			for expr in e.exprs {
-				exprs += '${expr.scope_string()}, '
+			for expr_id in e.exprs {
+				exprs += '${a.expr(expr_id).scope_string(a)}, '
 			}
 			exprs = exprs.trim_right(', ')
 			'([${exprs}])'
@@ -200,7 +184,7 @@ pub fn (e Expr) scope_string() string {
 		MapInitExpr {
 			mut exprs := ''
 			for kv_pair in e.kv_exprs {
-				exprs += '${kv_pair.key.scope_string()}: ${kv_pair.value.scope_string()}, '
+				exprs += '${a.expr(kv_pair.key).scope_string(a)}: ${a.expr(kv_pair.value).scope_string(a)}, '
 			}
 			exprs = exprs.trim_right(', ')
 			'(#{${exprs}})'
@@ -209,36 +193,36 @@ pub fn (e Expr) scope_string() string {
 			'${e.value}'
 		}
 		InfixExpr {
-			'(${e.left.scope_string()} ${e.operator.lexeme} ${e.right.scope_string()})'
+			'(${a.expr(e.left).scope_string(a)} ${e.operator.lexeme} ${a.expr(e.right).scope_string(a)})'
 		}
 		PrefixExpr {
-			'(${e.operator.lexeme}${e.right.scope_string()})'
+			'(${e.operator.lexeme}${a.expr(e.right).scope_string(a)})'
 		}
 		AssignExpr {
-			'(${e.left.scope_string()} ${e.operator.lexeme} ${e.right.scope_string()})'
+			'(${a.expr(e.left).scope_string(a)} ${e.operator.lexeme} ${a.expr(e.right).scope_string(a)})'
 		}
 		CallExpr {
 			mut args := ''
-			for arg in e.args {
-				args += '(${arg.scope_string()})'
+			for arg_id in e.args {
+				args += '(${a.expr(arg_id).scope_string(a)})'
 			}
-			'(${e.callee.scope_string()}(${args}))'
+			'(${a.expr(e.callee).scope_string(a)}(${args}))'
 		}
 		IndexExpr {
-			'(${e.left.scope_string()}[${e.index.scope_string()}])'
+			'(${a.expr(e.left).scope_string(a)}[${a.expr(e.index).scope_string(a)}])'
 		}
 		MemberExpr {
-			'(${e.left.scope_string()}.${e.ident})'
+			'(${a.expr(e.left).scope_string(a)}.${e.ident})'
 		}
 		GroupExpr {
-			'(${e.expr.scope_string()})'
+			'(${a.expr(e.expr).scope_string(a)})'
 		}
 		FnExpr {
 			// TODO: implement this
 			'TODO: scope_string for ${e}'
 		}
 		CompTimeExpr {
-			'($${e.ident} ${e.expr.scope_string()})'
+			'($${e.ident} ${a.expr(e.expr).scope_string(a)})'
 		}
 	}
 }
@@ -293,10 +277,11 @@ pub mut:
 	fields     []KeyValueExpr
 }
 
-pub fn (sie &StructInitExpr) has_field(ident string) bool {
+pub fn (sie &StructInitExpr) has_field(a &AST, ident string) bool {
 	for field in sie.fields {
-		if field.key is IdentExpr {
-			if field.key.value == ident {
+		key := a.expr(field.key)
+		if key is IdentExpr {
+			if key.value == ident {
 				return true
 			}
 		}
@@ -304,10 +289,10 @@ pub fn (sie &StructInitExpr) has_field(ident string) bool {
 	return false
 }
 
-pub fn (mut sie StructInitExpr) add_field(ident string, scope_id string, expr Expr) {
+pub fn (mut sie StructInitExpr) add_field(mut a AST, ident string, scope_id string, expr ExprId) {
 	assert ident != ''
-	assert sie.has_field(ident) == false
-	sie.fields << gen_string_key_value_expr(ident, scope_id, expr)
+	assert sie.has_field(a, ident) == false
+	sie.fields << gen_string_key_value_expr(mut a, ident, scope_id, expr)
 }
 
 // [<stuff...>]
@@ -315,10 +300,10 @@ pub struct ArrayInitExpr {
 pub mut:
 	pos   w.Pos
 	type  types.Type
-	exprs []Expr
-	init  ?Expr
-	cap   ?Expr
-	len   Expr
+	exprs []ExprId
+	init  ExprId // 0 = none
+	cap   ExprId // 0 = none
+	len   ExprId
 }
 
 // #[<stuff...>] or #{<stuff...>}
@@ -328,30 +313,31 @@ pub mut:
 	key_type   types.Type
 	value_type types.Type
 	kv_exprs   []KeyValueExpr
-	init       ?Expr
-	cap        ?Expr
-	len        Expr
+	init       ExprId // 0 = none
+	cap        ExprId // 0 = none
+	len        ExprId
 }
 
-pub fn gen_string_key_value_expr(ident string, scope_id string, value Expr) KeyValueExpr {
+pub fn gen_string_key_value_expr(mut a AST, ident string, scope_id string, value ExprId) KeyValueExpr {
 	return KeyValueExpr{
-		key:   IdentExpr{
+		key:   a.alloc_expr(IdentExpr{
 			value:    ident
 			scope_id: scope_id
-		}
+		})
 		value: value
 	}
 }
 
 pub struct KeyValueExpr {
 pub mut:
-	key   Expr
-	value Expr
+	key   ExprId
+	value ExprId
 }
 
-pub fn (kve &KeyValueExpr) key_as_string() string {
-	assert kve.key is IdentExpr
-	return (kve.key as IdentExpr).value
+pub fn (kve &KeyValueExpr) key_as_string(a &AST) string {
+	key := a.expr(kve.key)
+	assert key is IdentExpr
+	return (key as IdentExpr).value
 }
 
 // <value>
@@ -374,9 +360,9 @@ pub fn (ie &IdentExpr) scope_id() string {
 pub struct InfixExpr {
 pub mut:
 	pos      w.Pos
-	left     Expr
+	left     ExprId
 	operator token.Token
-	right    Expr
+	right    ExprId
 }
 
 // <-/!><expr>
@@ -384,16 +370,16 @@ pub struct PrefixExpr {
 pub mut:
 	pos      w.Pos
 	operator token.Token
-	right    Expr
+	right    ExprId
 }
 
 // `a = b + 5`, `a += c + 2` etc.
 pub struct AssignExpr {
 pub mut:
 	pos      w.Pos
-	left     Expr // assigned
+	left     ExprId // assigned
 	operator token.Token
-	right    Expr
+	right    ExprId
 }
 
 // fn<ident>([<captures>])(<params>) <type> <{<body>}>
@@ -401,7 +387,7 @@ pub struct FnExpr {
 pub mut:
 	pos         w.Pos
 	ident       string
-	body        Stmt
+	body        StmtId
 	scope_id    string
 	params      []FnParameter
 	captures    []string
@@ -444,10 +430,6 @@ pub fn (fe &FnExpr) receiver() ?FnParameter {
 	return none
 }
 
-// pub fn (fe &FnExpr) is_compile_time_compatible() bool {
-// 	return fe.captures.len == 0 && !fe.is_method
-// }
-
 @[flag]
 pub enum CallType {
 	function
@@ -483,8 +465,7 @@ pub struct FnParameter {
 pub mut:
 	pos   w.Pos
 	ident string
-	type  types.Type // TODO: is this really needed anymore ??
-	// is_mut bool
+	type  types.Type
 }
 
 pub fn (fps []FnParameter) type() []types.Parameter {
@@ -502,8 +483,8 @@ pub fn (fps []FnParameter) type() []types.Parameter {
 pub struct CallExpr {
 pub mut:
 	pos      w.Pos
-	callee   Expr
-	args     []Expr
+	callee   ExprId
+	args     []ExprId
 	scope_id string // the scope id of the call *itself* e.g. `global.main` (if called in script with no main()) or `global.main.main` (if called inside a function called `main`)
 }
 
@@ -511,31 +492,32 @@ pub mut:
 pub struct IndexExpr {
 pub mut:
 	pos   w.Pos
-	left  Expr
-	index Expr
+	left  ExprId
+	index ExprId
 }
 
 // <left>.<ident>
 pub struct MemberExpr {
 pub mut:
 	pos      w.Pos
-	left     Expr
+	left     ExprId
 	ident    string
 	scope_id string
 }
 
-pub fn (me MemberExpr) left_most() Expr {
-	if me.left is MemberExpr {
-		return me.left.left_most()
+pub fn (me MemberExpr) left_most(a &AST) Expr {
+	left := a.expr(me.left)
+	if left is MemberExpr {
+		return left.left_most(a)
 	}
-	return me.left
+	return left
 }
 
 // (<expr)
 pub struct GroupExpr {
 pub mut:
 	pos  w.Pos
-	expr Expr
+	expr ExprId
 }
 
 // $<ident> <expr>
@@ -543,7 +525,7 @@ pub struct CompTimeExpr {
 pub mut:
 	pos   w.Pos
 	ident w.CompileTimeIdent
-	expr  Expr
+	expr  ExprId
 	// scope_id string
 }
 
@@ -574,30 +556,30 @@ pub fn expr_literal_string(expr Expr) ?string {
 	}
 }
 
-pub fn field_default_expr(field types.Field) Expr {
+pub fn field_default_expr(mut a AST, field types.Field) ExprId {
 	if lit := field.default_literal {
-		return literal_expr_from_type(field.type, lit)
+		return literal_expr_from_type(mut a, field.type, lit)
 	}
-	return type_default_value_expr(field.type)
+	return type_default_value_expr(mut a, field.type)
 }
 
-fn literal_expr_from_type(type types.Type, lit string) Expr {
+fn literal_expr_from_type(mut a AST, type types.Type, lit string) ExprId {
 	return match type {
 		types.Primitive {
 			primitive_type := type.type
 			match primitive_type {
 				.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .char {
-					Expr(IntegerLitExpr{
+					a.alloc_expr(IntegerLitExpr{
 						value: lit
 					})
 				}
 				.f32, .f64 {
-					Expr(FloatLitExpr{
+					a.alloc_expr(FloatLitExpr{
 						value: lit
 					})
 				}
 				.bool {
-					Expr(BoolLitExpr{
+					a.alloc_expr(BoolLitExpr{
 						value: lit == 'true'
 					})
 				}
@@ -607,12 +589,12 @@ fn literal_expr_from_type(type types.Type, lit string) Expr {
 			}
 		}
 		types.String {
-			Expr(StringExpr{
+			a.alloc_expr(StringExpr{
 				value: lit
 			})
 		}
 		types.Pointer {
-			Expr(NilExpr{})
+			a.alloc_expr(NilExpr{})
 		}
 		else {
 			panic('${@FILE_LINE} TODO for field type "${type.type_name()}" ${type.debug()}')
@@ -620,25 +602,25 @@ fn literal_expr_from_type(type types.Type, lit string) Expr {
 	}
 }
 
-pub fn type_default_value_expr(type types.Type) Expr {
+pub fn type_default_value_expr(mut a AST, type types.Type) ExprId {
 	return match type {
 		types.Primitive {
 			primitive_type := type.type
 			match primitive_type {
 				.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .char {
-					IntegerLitExpr{
+					a.alloc_expr(IntegerLitExpr{
 						value: '0'
-					}
+					})
 				}
 				.f32, .f64 {
-					FloatLitExpr{
+					a.alloc_expr(FloatLitExpr{
 						value: '0.0'
-					}
+					})
 				}
 				.bool {
-					BoolLitExpr{
+					a.alloc_expr(BoolLitExpr{
 						value: false
-					}
+					})
 				}
 				else {
 					panic('${@FILE_LINE} TODO for Primitive field type ${type}')
@@ -646,12 +628,12 @@ pub fn type_default_value_expr(type types.Type) Expr {
 			}
 		}
 		types.String {
-			StringExpr{
+			a.alloc_expr(StringExpr{
 				value: ''
-			}
+			})
 		}
 		types.Pointer {
-			NilExpr{} // TODO: in V this requires `unsafe { nil }` ... not sure we want that in W
+			a.alloc_expr(NilExpr{}) // TODO: in V this requires `unsafe { nil }` ... not sure we want that in W
 		}
 		else {
 			panic('${@FILE_LINE} TODO for field type "${type.type_name()}" ${type.debug()}')

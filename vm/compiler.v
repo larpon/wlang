@@ -56,6 +56,9 @@ pub:
 pub struct Compiler {
 pub:
 	config CompilerConfig
+pub mut:
+	code_ast &ast.AST = unsafe { nil }
+	errors   []w.WError
 mut:
 	enclosing &Compiler = unsafe { nil }
 	fun       bc.Fn
@@ -73,8 +76,6 @@ mut:
 	continues  []int = []int{cap: 20} // TODO: this can be optimized by using a fixed size and a length int
 	cur_line   int
 	cur_source w.InputId
-pub mut:
-	errors []w.WError
 }
 
 pub fn (mut c Compiler) init(fn_type bc.FnType) {
@@ -88,7 +89,7 @@ pub fn (mut c Compiler) facts() &Facts {
 	return c.config.facts
 }
 
-// compile compiles the AST `node` into it's VM chunk representation. Call `c.chunk/0` to get the compiled `Chunk`.
+// compile compiles the AST/ExprId/StmtId `node` into it's VM chunk representation. Call `c.chunk/0` to get the compiled `Chunk`.
 pub fn (mut c Compiler) compile(node ast.Node) ! {
 	// $if time_compile_ast ? || time_all ? {
 	// 	wrap_type := match node {
@@ -115,22 +116,24 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 
 	// Compile complete AST node to *this* compiler's function chunk
 	match node {
-		ast.Stmt {
+		ast.StmtId {
 			c.stmt(node)
 		}
-		ast.Expr {
+		ast.ExprId {
 			c.expr(node)
 		}
 		ast.AST {
+			c.code_ast = &node
 			// TODO: find a smoother solution for these ...
 			// Pre-register all method global indices before compiling any body.
 			// This ensures cross-method calls resolve correctly regardless of
 			// declaration order (e.g. m2 calling m1 where m1 is declared after m2).
 			mut virt_idx := c.num_defs
 			mut mfacts := c.facts()
-			for stmt in node.body {
+			for stmt_id in node.body {
+				stmt := node.stmt(stmt_id)
 				if stmt is ast.DeclStmt {
-					value := stmt.value
+					value := node.expr(stmt.value)
 					if value is ast.FnExpr {
 						if value.is_method {
 							mfacts.vm_struct_method_index_set(value.scope_id(), virt_idx)
@@ -139,8 +142,8 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 					virt_idx++
 				}
 			}
-			for stmt in node.body {
-				c.stmt(stmt)
+			for stmt_id in node.body {
+				c.stmt(stmt_id)
 			}
 		}
 	}

@@ -7,9 +7,9 @@ import w.ast
 import w.types
 import w.facts as _ { ScopeKey }
 
-pub fn (mut p Parser) stmt() ast.Stmt {
+pub fn (mut p Parser) stmt() ast.StmtId {
 	if p.skip() {
-		return ast.error_stmt('(${@FILE_LINE}) skip ${@FN}')
+		return p.ast.alloc_stmt(ast.error_stmt('(${@FILE_LINE}) skip ${@FN}'))
 	}
 
 	tok := p.cur()
@@ -27,10 +27,10 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 			} else if tok.lexeme in w.print_identifiers {
 				p.print_stmt()
 			} else {
-				ast.ExprStmt{
+				p.ast.alloc_stmt(ast.ExprStmt{
 					pos:  tok.pos()
 					expr: p.expr(.lowest)
-				}
+				})
 			}
 		}
 		.lcbr {
@@ -66,10 +66,10 @@ pub fn (mut p Parser) stmt() ast.Stmt {
 		// p.import_stmt(token.IMPORT)
 		else {
 			// If nothing found above assume an expression statement
-			ast.ExprStmt{
+			p.ast.alloc_stmt(ast.ExprStmt{
 				pos:  tok.pos()
 				expr: p.expr(.lowest)
-			}
+			})
 		}
 	}
 }
@@ -80,13 +80,13 @@ pub struct BlockStmtConfig {
 }
 
 // block_stmt parses code like `{ ... }`.
-pub fn (mut p Parser) block_stmt(config BlockStmtConfig) ast.Stmt {
+pub fn (mut p Parser) block_stmt(config BlockStmtConfig) ast.StmtId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
 	}
 	if p.skip() {
-		return ast.error_stmt('(${@FILE_LINE}) skip ${@FN}')
+		return p.ast.alloc_stmt(ast.error_stmt('(${@FILE_LINE}) skip ${@FN}'))
 	}
 
 	start_pos := p.cur().pos()
@@ -100,38 +100,38 @@ pub fn (mut p Parser) block_stmt(config BlockStmtConfig) ast.Stmt {
 		is_scoped: config.is_scoped
 	}))
 	defer {
-		p.facts.scope_leave($res())
+		p.facts.scope_leave(p.ast.stmt($res()))
 	}
 
 	// return early on empty body
 	if p.match(.rcbr) {
-		return ast.BlockStmt{
+		return p.ast.alloc_stmt(ast.BlockStmt{
 			pos:       start_pos
 			is_scoped: config.is_scoped
-		}
+		})
 	}
-	mut body := []ast.Stmt{}
+	mut body := []ast.StmtId{}
 	for !p.done() {
 		body << p.stmt()
 		if p.match(.rcbr) {
 			if body.len > 0 {
-				last := body.last()
-				if last is ast.SemicolonStmt {
+				last_stmt := p.ast.stmt(body.last())
+				if last_stmt is ast.SemicolonStmt {
 					body.delete_last()
 				}
 			}
-			return ast.BlockStmt{
+			return p.ast.alloc_stmt(ast.BlockStmt{
 				pos:       start_pos
 				body:      body
 				is_scoped: config.is_scoped
-			}
+			})
 		}
 	}
 	return p.error_stmt('(${@FILE_LINE}) could not find end of block statement', pos: start_pos)
 }
 
 // decl_stmt parses `x :: <expr>`, `x := <expr>`, `x :<type>: <expr>` or `x :<type>= <expr>`
-pub fn (mut p Parser) decl_stmt() ast.Stmt {
+pub fn (mut p Parser) decl_stmt() ast.StmtId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -179,13 +179,11 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 		hints: hints
 	}
 	p.state.decl_stack << decl_data
-	// defer {
-	// 	p.state.decl_stack.pop()
-	// }
 	value := p.expr(.lowest)
 
 	// TODO: move to a CAT check step or via the top level graph solver... ?
-	if e := value.lookup_ident(ident.lexeme) {
+	value_expr := p.ast.expr(value)
+	if e := value_expr.lookup_ident(&p.ast, ident.lexeme) {
 		// a := a
 		if e is ast.IdentExpr {
 			return p.error_stmt('(${@FILE_LINE}) can not declare "${ident.lexeme}" since it contains itself as a value',
@@ -196,14 +194,12 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 
 	decl_data = p.state.decl_stack.pop()
 	if p.mode == .normal {
-		if !value.is_literal() && value !is ast.CompTimeExpr {
-			if value is ast.StringExpr {
-				if !value.hints.has(.compile_time_const) {
-					// eprintln('marking "${decl_data.ident}" as non-compile time because right hand is "${value.type_name()}"')
+		if !value_expr.is_literal() && value_expr !is ast.CompTimeExpr {
+			if value_expr is ast.StringExpr {
+				if !value_expr.hints.has(.compile_time_const) {
 					decl_data.hints.clear(.compile_time_const)
 				}
 			} else {
-				// eprintln('marking "${decl_data.ident}" as non-compile time because right hand is "${value.type_name()}"')
 				decl_data.hints.clear(.compile_time_const)
 			}
 		}
@@ -223,11 +219,11 @@ pub fn (mut p Parser) decl_stmt() ast.Stmt {
 		)
 	}
 
-	return decl_stmt
+	return p.ast.alloc_stmt(decl_stmt)
 }
 
 // assert_stmt parses `assert <expr>, <expr>`
-pub fn (mut p Parser) assert_stmt() ast.Stmt {
+pub fn (mut p Parser) assert_stmt() ast.StmtId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -240,14 +236,14 @@ pub fn (mut p Parser) assert_stmt() ast.Stmt {
 		)
 	}
 	expr := p.expr(.lowest)
-	return ast.AssertStmt{
+	return p.ast.alloc_stmt(ast.AssertStmt{
 		pos:  start_pos
 		expr: expr
-	}
+	})
 }
 
 // print_stmt parses `(e)print(ln)(<expr>)`
-pub fn (mut p Parser) print_stmt() ast.Stmt {
+pub fn (mut p Parser) print_stmt() ast.StmtId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -265,15 +261,16 @@ pub fn (mut p Parser) print_stmt() ast.Stmt {
 			pos: start_pos
 		)
 	}
-	expr := p.grouping() as ast.GroupExpr
-	return ast.PrintStmt{
+	group_id := p.grouping()
+	group_expr := p.ast.expr(group_id) as ast.GroupExpr
+	return p.ast.alloc_stmt(ast.PrintStmt{
 		pos:  start_pos
-		expr: expr.expr
-	}
+		expr: group_expr.expr
+	})
 }
 
 // if_stmt parses `if <expr> <{block stmt}>`
-pub fn (mut p Parser) if_stmt() ast.Stmt {
+pub fn (mut p Parser) if_stmt() ast.StmtId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -313,23 +310,23 @@ pub fn (mut p Parser) if_stmt() ast.Stmt {
 		}
 	}
 
-	mut else_stmt := ?ast.Stmt(none)
+	mut else_stmt := ast.StmtId(ast.c_nothing)
 	if p.match(.key_else) {
 		else_stmt = p.block_stmt()
 	}
 
-	return ast.IfStmt{
+	return p.ast.alloc_stmt(ast.IfStmt{
 		pos:    start_pos
 		cond:   condition
 		body:   body_stmt
 		elseif: elseif
 		else:   else_stmt
-	}
+	})
 }
 
 // comptime_if_stmt parses `<expr> <{block stmt}>`, the `$if` has already been parsed...
 // TODO: consider merging with `p.if_stmt/0` ...
-pub fn (mut p Parser) comptime_if_stmt() ast.Stmt {
+pub fn (mut p Parser) comptime_if_stmt() ast.StmtId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -365,22 +362,22 @@ pub fn (mut p Parser) comptime_if_stmt() ast.Stmt {
 		}
 	}
 
-	mut else_stmt := ?ast.Stmt(none)
+	mut else_stmt := ast.StmtId(ast.c_nothing)
 	if p.match(.key_else) {
 		else_stmt = p.block_stmt()
 	}
 
-	return ast.IfStmt{
+	return p.ast.alloc_stmt(ast.IfStmt{
 		pos:    start_pos
 		cond:   condition
 		body:   body_stmt
 		elseif: elseif
 		else:   else_stmt
-	}
+	})
 }
 
 // for_stmt parses `for (<expr>); (<expr>); (<expr>) <{block stmt}>`
-pub fn (mut p Parser) for_stmt() ast.Stmt {
+pub fn (mut p Parser) for_stmt() ast.StmtId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -395,7 +392,7 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 		pos: start_pos
 	}))
 	defer {
-		p.facts.scope_leave($res())
+		p.facts.scope_leave(p.ast.stmt($res()))
 	}
 
 	// `for <ident> in <start>..<end> { <body> }`
@@ -420,31 +417,30 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 		}
 		end_expr := p.expr(.lowest)
 		body_stmt := p.block_stmt(is_scoped: false)
-		return ast.ForStmt{
+		return p.ast.alloc_stmt(ast.ForStmt{
 			pos:   start_pos
 			cond:  start_expr
 			incr:  end_expr
 			body:  body_stmt
 			style: .for_in_range
 			ident: ident_tok.lexeme
-		}
+		})
 	}
 
 	// infinite loop
 	// `for <{block stmt}>`
 	if p.cur().kind == .lcbr {
 		body_stmt := p.block_stmt(is_scoped: false)
-		return ast.ForStmt{
+		cond_expr := p.ast.alloc_expr(ast.BoolLitExpr{
 			pos:   start_pos
-			init:  none
-			cond:  ast.BoolLitExpr{
-				pos:   start_pos
-				value: true
-			}
-			incr:  none
+			value: true
+		})
+		return p.ast.alloc_stmt(ast.ForStmt{
+			pos:   start_pos
+			cond:  cond_expr
 			body:  body_stmt
 			style: .while
-		}
+		})
 	}
 
 	mut ignored_semi := p.ignore.contains(.semicolon)
@@ -459,7 +455,8 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 	init := p.stmt()
 	pos = p.cur().pos()
 	p.expect(.semicolon) or {
-		if init is ast.ExprStmt {
+		init_stmt := p.ast.stmt(init)
+		if init_stmt is ast.ExprStmt {
 			// `for <expr> <{block stmt}>`
 			if p.cur().kind == .lcbr {
 				if ignored_semi {
@@ -467,14 +464,12 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 					p.ignore << .semicolon
 				}
 				body_stmt := p.block_stmt(is_scoped: false)
-				return ast.ForStmt{
+				return p.ast.alloc_stmt(ast.ForStmt{
 					pos:   start_pos
-					init:  none
-					cond:  init.expr
-					incr:  none
+					cond:  init_stmt.expr
 					body:  body_stmt
 					style: .while
-				}
+				})
 			}
 		}
 		return p.error_stmt('(${@FILE_LINE}) could not parse for statement *initializer* expression ${err.msg()}',
@@ -494,21 +489,20 @@ pub fn (mut p Parser) for_stmt() ast.Stmt {
 	}
 
 	incr := p.expr(.lowest)
-	// pos = p.cur().pos()
 
 	body_stmt := p.block_stmt(is_scoped: false)
 
-	return ast.ForStmt{
+	return p.ast.alloc_stmt(ast.ForStmt{
 		pos:   start_pos
 		init:  init
 		cond:  cond
 		incr:  incr
 		body:  body_stmt
 		style: .for
-	}
+	})
 }
 
-pub fn (mut p Parser) break_stmt() ast.Stmt {
+pub fn (mut p Parser) break_stmt() ast.StmtId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -517,12 +511,12 @@ pub fn (mut p Parser) break_stmt() ast.Stmt {
 	p.expect(.key_break) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse break statement ${err.msg()}', pos: pos)
 	}
-	return ast.BreakStmt{
+	return p.ast.alloc_stmt(ast.BreakStmt{
 		pos: pos
-	}
+	})
 }
 
-pub fn (mut p Parser) continue_stmt() ast.Stmt {
+pub fn (mut p Parser) continue_stmt() ast.StmtId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -533,12 +527,12 @@ pub fn (mut p Parser) continue_stmt() ast.Stmt {
 			pos: pos
 		)
 	}
-	return ast.ContinueStmt{
+	return p.ast.alloc_stmt(ast.ContinueStmt{
 		pos: pos
-	}
+	})
 }
 
-pub fn (mut p Parser) return_stmt() ast.Stmt {
+pub fn (mut p Parser) return_stmt() ast.StmtId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -549,19 +543,19 @@ pub fn (mut p Parser) return_stmt() ast.Stmt {
 			pos: pos
 		)
 	}
-	mut expr := ?ast.Expr(none)
+	mut expr := ast.ExprId(ast.c_nothing)
 	if p.cur().kind != .rcbr {
 		expr = p.expr(.lowest)
 	}
 
-	return ast.ReturnStmt{
+	return p.ast.alloc_stmt(ast.ReturnStmt{
 		pos:  pos
 		expr: expr
-	}
+	})
 }
 
 // struct_decl_stmt parses `struct Name <{fields}>`
-pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
+pub fn (mut p Parser) struct_decl_stmt() ast.StmtId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -587,7 +581,6 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 			fqi := '${p.facts.cur_scope_id()}.${ident}'
 			p.facts.solver.add_once(fqi, [])
 		}
-		// dump(p.facts.solver)
 	}
 
 	mut st := types.Struct{
@@ -616,21 +609,19 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 		if p.mode == .types && p.state.types_pass == 1 {
 			type_obj, _ := p.facts.find_type(ident, p.facts.key)
 			if type_obj == none {
-				p.facts.scope(ScopeKey.from_id('${scope.name}.${ident}')) // NOTE: creating a scope for the struct is undecided - for now we have one.
+				p.facts.scope(ScopeKey.from_id('${scope.name}.${ident}'))
 				scope.insert(ident, types.Type(st)) or { panic(err) }
 			} else {
-				scope.update(ident, types.Type(st)) or { panic(err) } // TODO: upsert ??
+				scope.update(ident, types.Type(st)) or { panic(err) }
 			}
 		}
 
-		struct_decl_stmt := ast.StructDeclStmt{
+		return p.ast.alloc_stmt(ast.StructDeclStmt{
 			pos:      start_pos
 			ident:    ident
 			scope_id: p.facts.cur_scope_id()
 			hints:    hints
-		}
-
-		return struct_decl_stmt
+		})
 	}
 
 	mut fields := []ast.StructField{}
@@ -644,24 +635,22 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 		st.fields << field.type()
 		if p.match(.rcbr) {
 			if p.mode == .types && p.state.types_pass == 1 {
-				type, _ := p.facts.find_type(ident, p.facts.key)
-				if type == none {
-					p.facts.scope(ScopeKey.from_id('${scope.name}.${ident}')) // NOTE: creating a scope for the struct is undecided - for now we have one.
+				type_obj, _ := p.facts.find_type(ident, p.facts.key)
+				if type_obj == none {
+					p.facts.scope(ScopeKey.from_id('${scope.name}.${ident}'))
 					scope.insert(ident, types.Type(st)) or { panic(err) }
 				} else {
-					scope.update(ident, types.Type(st)) or { panic(err) } // TODO: upsert ??
+					scope.update(ident, types.Type(st)) or { panic(err) }
 				}
 			}
 			decl_data := p.state.decl_stack.last()
-			struct_decl_stmt := ast.StructDeclStmt{
+			return p.ast.alloc_stmt(ast.StructDeclStmt{
 				pos:      start_pos
 				ident:    ident
 				scope_id: p.facts.cur_scope_id()
 				fields:   fields
 				hints:    decl_data.hints
-			}
-
-			return struct_decl_stmt
+			})
 		}
 	}
 	return p.error_stmt('(${@FILE_LINE}) could not find end of struct declaration statement body',
@@ -669,7 +658,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.Stmt {
 	)
 }
 
-pub fn (mut p Parser) fn_decl() ast.Stmt {
+pub fn (mut p Parser) fn_decl() ast.StmtId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -694,36 +683,35 @@ pub fn (mut p Parser) fn_decl() ast.Stmt {
 	p.state.decl_stack << decl_data
 	defer { p.state.decl_stack.pop() }
 
-	fn_expr_wrapped := p.fn_expr()
+	fn_expr_id := p.fn_expr()
 
 	decl_data = p.state.decl_stack.last()
 
-	if fn_expr_wrapped !is ast.FnExpr {
-		if fn_expr_wrapped is ast.ErrorExpr {
-			return fn_expr_wrapped.to_stmt()
+	fn_expr_resolved := p.ast.expr(fn_expr_id)
+	if fn_expr_resolved !is ast.FnExpr {
+		if fn_expr_resolved is ast.ErrorExpr {
+			return p.ast.alloc_stmt((fn_expr_resolved as ast.ErrorExpr).to_stmt())
 		}
-		return p.error_stmt('(${@FILE_LINE}) expected `FnExpr` but got `${fn_expr_wrapped.type_name()}`',
+		return p.error_stmt('(${@FILE_LINE}) expected `FnExpr` but got `${fn_expr_resolved.type_name()}`',
 			pos: start_pos
 		)
 	}
 
-	fn_expr := fn_expr_wrapped as ast.FnExpr
+	fn_e := fn_expr_resolved as ast.FnExpr
 
 	// NOTE: special case when called immediately: `fn a() { return 24 }()` <- the tail "(<expr>)" is what we parse here.
-	// We could throw in some heuristics if the () should be a group stmt, e.g. check if there's a new line after the `}`
-	// ... or simply forbid it in W?
 	if p.check(.lpar) {
-		return ast.ExprStmt{
+		return p.ast.alloc_stmt(ast.ExprStmt{
 			pos:  start_pos
-			expr: call_expr(mut p, fn_expr)
-		}
+			expr: call_expr(mut p, fn_expr_id)
+		})
 	}
 
 	decl_stmt := ast.DeclStmt{
 		pos:      start_pos
-		ident:    fn_expr.ident
+		ident:    fn_e.ident
 		scope_id: p.facts.cur_scope_id()
-		value:    fn_expr
+		value:    fn_expr_id
 		hints:    decl_data.hints
 	}
 
@@ -733,7 +721,7 @@ pub fn (mut p Parser) fn_decl() ast.Stmt {
 		)
 	}
 
-	return decl_stmt
+	return p.ast.alloc_stmt(decl_stmt)
 }
 
 pub fn (mut p Parser) struct_field_decl() !ast.StructField {
@@ -748,7 +736,7 @@ pub fn (mut p Parser) struct_field_decl() !ast.StructField {
 	p.expect(.ident) or { return error('(${@FILE_LINE}) ${err.msg()}') }
 	type := p.type()
 
-	mut default_value := ?ast.Expr(none)
+	mut default_value := ast.ExprId(ast.c_nothing)
 	if p.match(.assign) {
 		default_value = p.expr(.lowest)
 	}
@@ -763,7 +751,7 @@ pub fn (mut p Parser) struct_field_decl() !ast.StructField {
 	}
 }
 
-pub fn (mut p Parser) semicolon_stmt() ast.Stmt {
+pub fn (mut p Parser) semicolon_stmt() ast.StmtId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -771,12 +759,12 @@ pub fn (mut p Parser) semicolon_stmt() ast.Stmt {
 	}
 	pos := p.cur().pos()
 	p.expect(.semicolon) or { return p.error_stmt('(${@FILE_LINE}) ${err.msg()}', pos: pos) }
-	return ast.SemicolonStmt{
+	return p.ast.alloc_stmt(ast.SemicolonStmt{
 		pos: pos
-	}
+	})
 }
 
-pub fn (mut p Parser) comp_time_stmt() ast.Stmt {
+pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -811,19 +799,21 @@ pub fn (mut p Parser) comp_time_stmt() ast.Stmt {
 			p.comptime_if_stmt() // TODO: maybe just modify `p.if_stmt/0` ...
 		}
 		.load {
-			expr := p.expr(.lowest)
-			assert expr is ast.StringExpr
-			ast.ExprStmt{
-				pos:  expr.pos
-				expr: expr
-			}
+			expr_id := p.expr(.lowest)
+			expr_resolved := p.ast.expr(expr_id)
+			assert expr_resolved is ast.StringExpr
+			p.ast.alloc_stmt(ast.ExprStmt{
+				pos:  (expr_resolved as ast.StringExpr).pos
+				expr: expr_id
+			})
 		}
 		.import {
-			source_expr := p.expr(.lowest)
+			source_id := p.expr(.lowest)
+			source_resolved := p.ast.expr(source_id)
 
 			mut alias := ''
-			if source_expr is ast.IdentExpr {
-				alias = (source_expr as ast.IdentExpr).value
+			if source_resolved is ast.IdentExpr {
+				alias = (source_resolved as ast.IdentExpr).value
 			}
 			if p.match(.key_as) {
 				alias_tok := p.cur()
@@ -834,7 +824,7 @@ pub fn (mut p Parser) comp_time_stmt() ast.Stmt {
 			}
 			if alias == '' {
 				return p.error_stmt('`\$import` with a string path requires `as <alias>`',
-					pos: source_expr.pos
+					pos: (source_resolved as ast.StringExpr).pos
 				)
 			}
 			if p.mode == .normal {
@@ -842,11 +832,11 @@ pub fn (mut p Parser) comp_time_stmt() ast.Stmt {
 					p.facts.stats.all_imports << alias
 				}
 			}
-			ast.ImportStmt{
-				pos:    source_expr.pos
-				source: source_expr
+			p.ast.alloc_stmt(ast.ImportStmt{
+				pos:    start_pos
+				source: source_id
 				alias:  alias
-			}
+			})
 		}
 		else {
 			return p.error_stmt('(${@FILE_LINE}) unimplemented compile time statement type "${ident}"',
@@ -872,11 +862,11 @@ pub fn (mut p Parser) comp_time_stmt() ast.Stmt {
 		}
 	}
 
-	return ast.CompTimeStmt{
+	return p.ast.alloc_stmt(ast.CompTimeStmt{
 		pos:   start_pos
 		ident: compile_time_ident
 		stmt:  stmt
-	}
+	})
 }
 
 fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Type) ! {
@@ -884,8 +874,8 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 	mut scope := facts.scope(facts.key)
 
 	var_ident := decl_stmt.ident
-	var_value := decl_stmt.value
-	// var_scope_id := decl_stmt.scope_id
+	var_value := decl_stmt.value // ExprId
+	var_value_expr := p.ast.expr(var_value) // resolved Expr
 
 	// NOTE: top-level literals, e.g `x :: 42`, can be registered early
 	if p.mode == .types && p.state.types_pass == 1 {
@@ -901,23 +891,22 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 			return
 		}
 
-		if var_value.is_literal() {
+		if var_value_expr.is_literal() {
 			var_obj, var_scope := p.facts.find_var(var_ident, facts.key)
 			if var_obj == none {
 				scope.insert(var_ident, types.Var{
-					// pos: node.pos
 					ident: var_ident
-					type:  p.infer_type_from_expr(var_value)
+					type:  p.infer_type_from_expr(var_value_expr)
 				}) or { panic(err) }
 			} else {
 				return error('(${@FILE_LINE}) error "${var_ident}" already registered in scope ${var_scope.name}')
 			}
 		} else {
-			match var_value {
+			match var_value_expr {
 				ast.IdentExpr {
 					var_obj, var_scope := p.facts.find_var(var_ident, facts.key)
 					if var_obj == none {
-						ident := var_value.value
+						ident := var_value_expr.value
 						ident_var, ident_scope_def := facts.find_var(ident, facts.key)
 						if ident_var != none {
 							var := types.Var{
@@ -936,29 +925,29 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 					}
 				}
 				ast.InfixExpr {
-					left := var_value.left
-					if left.is_literal() {
+					left := var_value_expr.left // ExprId
+					left_expr := p.ast.expr(left)
+					if left_expr.is_literal() {
 						var_obj, var_scope := p.facts.find_var(var_ident, facts.key)
 						if var_obj == none {
 							scope.insert(var_ident, types.Var{
-								// pos: node.pos
 								ident: var_ident
-								type:  p.infer_type_from_expr(left)
+								type:  p.infer_type_from_expr(left_expr)
 							}) or { panic(err) }
 						} else {
 							return error('(${@FILE_LINE}) error "${var_ident}" (InfixExpr.left) already registered in scope ${var_scope.name}')
 						}
 					} else {
-						match left {
+						match left_expr {
 							ast.PrefixExpr {
-								if left.right.is_literal() {
+								right_expr := p.ast.expr(left_expr.right)
+								if right_expr.is_literal() {
 									var_obj, var_scope := p.facts.find_var(var_ident,
 										facts.key)
 									if var_obj == none {
 										scope.insert(var_ident, types.Var{
-											// pos: node.pos
 											ident: var_ident
-											type:  p.infer_type_from_expr(left.right)
+											type:  p.infer_type_from_expr(right_expr)
 										}) or { panic(err) }
 									} else {
 										return error('(${@FILE_LINE}) error "${var_ident}" (InfixExpr.left.PrefixExpr) already registered in scope ${var_scope.name}')
@@ -970,14 +959,14 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 					}
 				}
 				ast.PrefixExpr {
-					right := var_value.right
-					if right.is_literal() {
+					right := var_value_expr.right // ExprId
+					right_expr := p.ast.expr(right)
+					if right_expr.is_literal() {
 						var_obj, var_scope := p.facts.find_var(var_ident, facts.key)
 						if var_obj == none {
 							scope.insert(var_ident, types.Var{
-								// pos: node.pos
 								ident: var_ident
-								type:  p.infer_type_from_expr(right)
+								type:  p.infer_type_from_expr(right_expr)
 							}) or { panic(err) }
 						} else {
 							return error('(${@FILE_LINE}) error "${var_ident}" (PrefixExpr) already registered in scope ${var_scope.name}')
@@ -985,20 +974,20 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 					}
 				}
 				ast.CompTimeExpr {
-					if var_value.ident == .system_library {
-						str_expr := (var_value.expr as ast.StringExpr)
+					if var_value_expr.ident == .system_library {
+						inner_expr := p.ast.expr(var_value_expr.expr)
+						str_expr := (inner_expr as ast.StringExpr)
 						scope.insert(var_ident, types.Var{
-							// pos: node.pos
 							ident: var_ident
 							type:  types.FFILib{
-								lib:  str_expr.value // TODO: do we even need this?
+								lib:  str_expr.value
 								type: .system
 							}
 						}) or { panic(err) }
 					}
 				}
 				else {
-					// panic('(${@FILE_LINE}) error "${var_ident}" (${var_value.type_name()}) not handled yet in scope ${scope.name}')
+					// panic('(${@FILE_LINE}) error "${var_ident}" (${var_value_expr.type_name()}) not handled yet in scope ${scope.name}')
 				}
 			}
 		}
@@ -1018,16 +1007,14 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 	}
 
 	// x := <type ident>{[key: <expr>]}
-	match var_value {
+	match var_value_expr {
 		ast.StructInitExpr {
-			// dump(var_value)
-			struct_ident := var_value.type_ident
+			struct_ident := var_value_expr.type_ident
 			type_type, scope_def := facts.find_type_or_error(struct_ident, facts.key) or {
 				panic('NOTE: (${@FILE_LINE}) this should never happen - all types should have been resolved at this point, but "${struct_ident}" was not?')
 			}
 			assert type_type is types.Struct
 			var := types.Var{
-				// pos: node.pos
 				ident: var_ident
 				type:  types.TRef{
 					scope_id: scope_def.name
@@ -1039,11 +1026,10 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 			}
 		}
 		ast.FnExpr {
-			if !var_value.is_method {
+			if !var_value_expr.is_method {
 				var := types.Var{
-					// pos: node.pos
 					ident: var_ident
-					type:  var_value.type()
+					type:  var_value_expr.type()
 				}
 				scope.insert(var_ident, var) or {
 					return error('(${@FILE_LINE}) error inserting "${var_ident}" (FnExpr) to scope "${scope.name}": ${err.msg()}')
@@ -1051,12 +1037,10 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 			}
 		}
 		ast.CallExpr {
-			callee := var_value.callee
-			match callee {
+			callee_expr := p.ast.expr(var_value_expr.callee)
+			match callee_expr {
 				ast.IdentExpr {
-					ident := callee.value
-					// dump(ident)
-					// dump(callee)
+					ident := callee_expr.value
 					type_type, _ := facts.find_type_or_error(ident, facts.key) or {
 						eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.
 This is probably OK if it is something guarded by compile time logic like:
@@ -1067,7 +1051,6 @@ This is probably OK if it is something guarded by compile time logic like:
 					fn_type := type_type as types.FnType
 					if fn_rt := fn_type.return_type {
 						var := types.Var{
-							// pos: node.pos
 							ident: var_ident
 							type:  fn_rt
 						}
@@ -1086,15 +1069,15 @@ This is probably OK if it is something guarded by compile time logic like:
 			}
 		}
 		ast.InfixExpr {
-			left := var_value.left
-			match left {
+			left := var_value_expr.left // ExprId
+			left_expr := p.ast.expr(left)
+			match left_expr {
 				ast.IdentExpr {
-					ident := left.value
+					ident := left_expr.value
 					var_type, _ := facts.find_var_or_error(ident, facts.key) or {
 						return error('(${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}')
 					}
 					var := types.Var{
-						// pos: node.pos
 						ident: var_ident
 						type:  var_type.type
 					}
@@ -1106,16 +1089,13 @@ This is probably OK if it is something guarded by compile time logic like:
 			}
 		}
 		ast.MemberExpr {
-			left := var_value.left //_most()
-			if left is ast.IdentExpr {
-				// NOTE: modules is not imported yet
-				ident := left.value
-				// if _ := p.facts.modules[module_ident] {
-				// 	dump(module_ident)
-				// }
+			left := var_value_expr.left // ExprId
+			left_expr := p.ast.expr(left)
+			if left_expr is ast.IdentExpr {
+				ident := left_expr.value
 				if ident in p.facts.stats.all_imports {
-					eprintln('TODO: (${@FILE_LINE}) type of ident "${ident}", is an import and should be dealt with after imports? Variable "${var_ident}" in scope "${var_value.scope_id}"...')
-					// dump(var_value)
+					// NOTE: modules are not imported yet
+					eprintln('TODO: (${@FILE_LINE}) type of ident "${ident}", is an import and should be dealt with after imports? Variable "${var_ident}" in scope "${var_value_expr.scope_id}"...')
 					return
 				} else {
 					var_type, var_scope := facts.find_var_or_error(ident, facts.key) or {
@@ -1124,7 +1104,6 @@ This is probably OK if it is something guarded by compile time logic like:
 
 					if var_type.type is types.Struct {
 						var := types.Var{
-							// pos: node.pos
 							ident: var_ident
 							type:  types.TRef{
 								scope_id: var_scope.name
@@ -1147,7 +1126,6 @@ This is probably OK if it is something guarded by compile time logic like:
 				return
 			}
 			var := types.Var{
-				// pos: node.pos
 				ident: var_ident
 				type:  types.primitive(.int)
 			}
@@ -1160,7 +1138,6 @@ This is probably OK if it is something guarded by compile time logic like:
 				return
 			}
 			var := types.Var{
-				// pos: node.pos
 				ident: var_ident
 				type:  types.primitive(.f64)
 			}
@@ -1173,7 +1150,6 @@ This is probably OK if it is something guarded by compile time logic like:
 				return
 			}
 			var := types.Var{
-				// pos: node.pos
 				ident: var_ident
 				type:  types.primitive(.bool)
 			}
@@ -1182,11 +1158,12 @@ This is probably OK if it is something guarded by compile time logic like:
 			}
 		}
 		ast.CompTimeExpr {
-			if var_value.ident == .run {
-				if var_value.expr is ast.CallExpr {
-					callee := var_value.expr.callee
-					if callee is ast.IdentExpr {
-						ident := callee.value
+			if var_value_expr.ident == .run {
+				inner_expr := p.ast.expr(var_value_expr.expr)
+				if inner_expr is ast.CallExpr {
+					callee_expr := p.ast.expr((inner_expr as ast.CallExpr).callee)
+					if callee_expr is ast.IdentExpr {
+						ident := (callee_expr as ast.IdentExpr).value
 						type_type, _ := facts.find_type_or_error(ident, facts.key) or { return }
 						fn_type := type_type as types.FnType
 						if fn_rt := fn_type.return_type {
@@ -1207,12 +1184,11 @@ This is probably OK if it is something guarded by compile time logic like:
 			}
 		}
 		ast.IdentExpr {
-			ident := var_value.value
+			ident := var_value_expr.value
 			obj, _ := facts.find_object(ident, facts.key, refs: true)
 			if obj != none {
 				if obj is types.Type {
 					var := types.Var{
-						// pos: node.pos
 						ident: var_ident
 						type:  obj
 					}
@@ -1223,7 +1199,7 @@ This is probably OK if it is something guarded by compile time logic like:
 			}
 		}
 		else {
-			// panic('missing handling: ${var_value}')
+			// panic('missing handling: ${var_value_expr}')
 		}
 	}
 }

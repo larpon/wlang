@@ -4,7 +4,32 @@ module ast
 
 import w
 
-pub type Node = Expr | Stmt | AST
+// W uses a "flat" AST approach in contrast to traditional tree-based ASTs.
+
+pub type ExprId = u32 // represents indicies in AST.exprs
+pub type StmtId = u32 // represents indicies in AST.stmts
+
+// Sentinel value for "no child" / absent optional
+pub const c_nothing = u32(0)
+
+// offset returns an offset of `ExprId` by `off` indicies.
+pub fn (id ExprId) offset(off u32) ExprId {
+	if id == c_nothing {
+		return ExprId(c_nothing)
+	}
+	return ExprId(id + off - 1)
+}
+
+// offset returns an offset of `StmtId` by `off` indicies.
+pub fn (id StmtId) offset(off u32) StmtId {
+	if id == c_nothing {
+		return StmtId(c_nothing)
+	}
+	return StmtId(id + off - 1)
+}
+
+pub type Node = AST | ExprId | StmtId
+pub type ScopeNode = Expr | Stmt
 
 pub enum ASTType {
 	program
@@ -19,175 +44,188 @@ pub enum Hints {
 
 pub struct AST {
 pub mut:
-	type ASTType
-	body []Stmt
-	// modules  map[string]AST
+	type     ASTType
+	body     []StmtId
 	errors   []w.WError
 	scope_id string
+	// node "pools" - index 0 is reserved (sentinel)
+	exprs []Expr
+	stmts []Stmt
 }
 
-pub type FnVisitNode = fn (mut AST, mut Node, voidptr) FnVisitControl // TODO: probably not needed, maybe just a bool, maybe nothing ¯\_(ツ)_/¯
+pub fn (mut a AST) init_pools() {
+	a.exprs << Expr(ErrorExpr{})
+	a.stmts << Stmt(ErrorStmt{})
+}
 
-pub struct FnVisitControl {
-pub mut:
-	stop bool
+pub fn (mut a AST) alloc_expr(expr Expr) ExprId {
+	a.exprs << expr
+	return ExprId(u32(a.exprs.len - 1))
+}
+
+pub fn (mut a AST) alloc_stmt(stmt Stmt) StmtId {
+	a.stmts << stmt
+	return StmtId(u32(a.stmts.len - 1))
+}
+
+pub fn (a &AST) expr(id ExprId) Expr {
+	return a.exprs[id]
+}
+
+pub fn (a &AST) stmt(id StmtId) Stmt {
+	return a.stmts[id]
+}
+
+pub fn (mut a AST) set_expr(id ExprId, expr Expr) {
+	a.exprs[id] = expr
+}
+
+pub fn (mut a AST) set_stmt(id StmtId, stmt Stmt) {
+	a.stmts[id] = stmt
 }
 
 pub fn (a &AST) dump() {
 	eprintln('=== AST ${a.scope_id} (${a.type}) ===')
-	// for _, module_ast in a.modules {
-	// 	module_ast.dump()
-	// }
-	for stmt in a.body {
-		eprintln('${stmt}')
+	for id in a.body {
+		eprintln('${a.stmt(id)}')
 	}
 }
 
 pub fn (a &AST) scope_string() string {
 	mut body := ''
-	for stmt in a.body {
-		body += '${stmt.scope_string()}'
+	for id in a.body {
+		body += '${a.stmt(id).scope_string(a)}'
 	}
 	return body
 }
 
 pub fn (a &AST) lookup_ident(ident string) ?Expr {
-	for stmt in a.body {
-		if expr := stmt.lookup_ident(ident) {
+	for id in a.body {
+		if expr := a.stmt(id).lookup_ident(a, ident) {
 			return expr
 		}
 	}
 	return none
 }
 
-pub fn (mut a AST) visit_node(mut node Node, fun FnVisitNode, ctx voidptr) {
-	if fun(mut a, mut node, ctx).stop {
-		return
-	}
-	match mut node {
-		Expr {
-			a.visit_expr(mut node, fun, ctx)
-		}
-		Stmt {
-			a.visit_stmt(mut node, fun, ctx)
-		}
-		AST {
-			for mut stmt in node.body {
-				a.visit_stmt(mut stmt, fun, ctx)
-			}
-		}
+pub type FnVisitNode = fn (mut AST, Node, voidptr) FnVisitControl
+
+pub struct FnVisitControl {
+pub mut:
+	stop bool
+}
+
+pub fn (mut a AST) visit_node(fun FnVisitNode, ctx voidptr) {
+	for id in a.body {
+		a.visit_stmt(id, fun, ctx)
 	}
 }
 
-pub fn (mut a AST) visit_stmt(mut stmt Stmt, fun FnVisitNode, ctx voidptr) {
-	if fun(mut a, mut stmt, ctx).stop {
+pub fn (mut a AST) visit_stmt(id StmtId, fun FnVisitNode, ctx voidptr) {
+	if id == c_nothing {
 		return
 	}
-	match mut stmt {
+	if fun(mut a, Node(id), ctx).stop {
+		return
+	}
+	stmt := a.stmt(id)
+	match stmt {
 		BlockStmt {
-			for mut st in stmt.body {
-				a.visit_stmt(mut st, fun, ctx)
+			for child_id in stmt.body {
+				a.visit_stmt(child_id, fun, ctx)
 			}
 		}
 		DeclStmt {
-			a.visit_expr(mut stmt.value, fun, ctx)
+			a.visit_expr(stmt.value, fun, ctx)
 		}
 		AssertStmt {
-			a.visit_expr(mut stmt.expr, fun, ctx)
+			a.visit_expr(stmt.expr, fun, ctx)
 		}
 		PrintStmt {
-			a.visit_expr(mut stmt.expr, fun, ctx)
+			a.visit_expr(stmt.expr, fun, ctx)
 		}
 		ForStmt {
-			if mut nit := stmt.init {
-				a.visit_stmt(mut nit, fun, ctx)
-				stmt.init = nit
+			if stmt.init != c_nothing {
+				a.visit_stmt(stmt.init, fun, ctx)
 			}
-			if mut cnd := stmt.cond {
-				a.visit_expr(mut cnd, fun, ctx)
-				stmt.cond = cnd
+			if stmt.cond != c_nothing {
+				a.visit_expr(stmt.cond, fun, ctx)
 			}
-			if mut inc := stmt.incr {
-				a.visit_expr(mut inc, fun, ctx)
-				stmt.incr = inc
+			if stmt.incr != c_nothing {
+				a.visit_expr(stmt.incr, fun, ctx)
 			}
-			a.visit_stmt(mut stmt.body, fun, ctx)
+			a.visit_stmt(stmt.body, fun, ctx)
 		}
 		ExprStmt {
-			a.visit_expr(mut stmt.expr, fun, ctx)
+			a.visit_expr(stmt.expr, fun, ctx)
 		}
 		ReturnStmt {
-			if mut e := stmt.expr {
-				a.visit_expr(mut e, fun, ctx)
-				stmt.expr = e
+			if stmt.expr != c_nothing {
+				a.visit_expr(stmt.expr, fun, ctx)
 			}
 		}
 		IfStmt {
-			a.visit_expr(mut stmt.cond, fun, ctx)
-			a.visit_stmt(mut stmt.body, fun, ctx)
-			for mut el in stmt.elseif {
-				a.visit_expr(mut el.cond, fun, ctx)
-				a.visit_stmt(mut el.body, fun, ctx)
+			a.visit_expr(stmt.cond, fun, ctx)
+			a.visit_stmt(stmt.body, fun, ctx)
+			for el in stmt.elseif {
+				a.visit_expr(el.cond, fun, ctx)
+				a.visit_stmt(el.body, fun, ctx)
 			}
-			if mut els := stmt.else {
-				a.visit_stmt(mut els, fun, ctx)
-				stmt.else = els
+			if stmt.else != c_nothing {
+				a.visit_stmt(stmt.else, fun, ctx)
 			}
 		}
 		BreakStmt, ContinueStmt, ErrorStmt, SemicolonStmt, ImportStmt {}
 		StructDeclStmt {
-			// TODO: ??
-			// for field in stmt.fields {
-			// 	fields += '${indents}${field.ident} ${p.type(field.type)}\n'
-			// }
+			// TODO: visit struct field defaults?
 		}
 		CompTimeStmt {
-			a.visit_stmt(mut stmt.stmt, fun, ctx)
+			a.visit_stmt(stmt.stmt, fun, ctx)
 		}
 	}
 }
 
-pub fn (mut a AST) visit_expr(mut expr Expr, fun FnVisitNode, ctx voidptr) {
-	if fun(mut a, mut expr, ctx).stop {
+pub fn (mut a AST) visit_expr(id ExprId, fun FnVisitNode, ctx voidptr) {
+	if id == c_nothing {
 		return
 	}
-	match mut expr {
-		BoolLitExpr {}
-		IntegerLitExpr {}
-		FloatLitExpr {}
-		StringExpr {}
-		IdentExpr {}
+	expr := a.expr(id)
+	if fun(mut a, Node(id), ctx).stop {
+		return
+	}
+	match expr {
+		BoolLitExpr, IntegerLitExpr, FloatLitExpr, StringExpr, IdentExpr {}
 		StructInitExpr {
-			for mut kv_pairs in expr.fields {
-				a.visit_expr(mut kv_pairs.key, fun, ctx)
-				a.visit_expr(mut kv_pairs.value, fun, ctx)
+			for kv_pair in expr.fields {
+				a.visit_expr(kv_pair.key, fun, ctx)
+				a.visit_expr(kv_pair.value, fun, ctx)
 			}
 		}
 		FnExpr {
-			a.visit_stmt(mut expr.body, fun, ctx)
+			a.visit_stmt(expr.body, fun, ctx)
 		}
 		InfixExpr {
-			a.visit_expr(mut expr.left, fun, ctx)
-			a.visit_expr(mut expr.right, fun, ctx)
+			a.visit_expr(expr.left, fun, ctx)
+			a.visit_expr(expr.right, fun, ctx)
 		}
 		CallExpr {
-			a.visit_expr(mut expr.callee, fun, ctx)
-			for mut arg in expr.args {
-				a.visit_expr(mut arg, fun, ctx)
+			a.visit_expr(expr.callee, fun, ctx)
+			for arg in expr.args {
+				a.visit_expr(arg, fun, ctx)
 			}
 		}
 		CompTimeExpr {
-			a.visit_expr(mut expr.expr, fun, ctx)
+			a.visit_expr(expr.expr, fun, ctx)
 		}
 		MemberExpr {
-			a.visit_expr(mut expr.left, fun, ctx)
+			a.visit_expr(expr.left, fun, ctx)
 		}
 		AssignExpr {
-			a.visit_expr(mut expr.left, fun, ctx)
-			a.visit_expr(mut expr.right, fun, ctx)
+			a.visit_expr(expr.left, fun, ctx)
+			a.visit_expr(expr.right, fun, ctx)
 		}
 		PrefixExpr {
-			a.visit_expr(mut expr.right, fun, ctx)
+			a.visit_expr(expr.right, fun, ctx)
 		}
 		else {
 			// panic('missing branch for "${expr.type_name()}"')
@@ -195,11 +233,262 @@ pub fn (mut a AST) visit_expr(mut expr Expr, fun FnVisitNode, ctx voidptr) {
 	}
 }
 
+// merge merges `other` `AST` into this `AST`.
+// merge returns the offset-adjusted body `StmtId`.
+pub fn (mut a AST) merge(other &AST) []StmtId {
+	expr_off := u32(a.exprs.len)
+	stmt_off := u32(a.stmts.len)
+
+	// Append other's pool entries (skip index 0 sentinel in other)
+	for i := 1; i < other.exprs.len; i++ {
+		a.exprs << offset_expr(other.exprs[i], expr_off, stmt_off)
+	}
+	for i := 1; i < other.stmts.len; i++ {
+		a.stmts << offset_stmt(other.stmts[i], expr_off, stmt_off)
+	}
+
+	// Return other's body with offsets applied
+	mut body := []StmtId{cap: other.body.len}
+	for id in other.body {
+		body << id.offset(stmt_off)
+	}
+	return body
+}
+
+fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
+	return match e {
+		StructInitExpr {
+			mut fields := []KeyValueExpr{cap: e.fields.len}
+			for kv in e.fields {
+				fields << KeyValueExpr{
+					key:   kv.key.offset(expr_off)
+					value: kv.value.offset(expr_off)
+				}
+			}
+			Expr(StructInitExpr{
+				pos:        e.pos
+				type_ident: e.type_ident
+				fields:     fields
+			})
+		}
+		ArrayInitExpr {
+			Expr(ArrayInitExpr{
+				pos:   e.pos
+				type:  e.type
+				exprs: e.exprs.map(it.offset(expr_off))
+				init:  e.init.offset(expr_off)
+				cap:   e.cap.offset(expr_off)
+				len:   e.len.offset(expr_off)
+			})
+		}
+		MapInitExpr {
+			mut kv_exprs := []KeyValueExpr{cap: e.kv_exprs.len}
+			for kv in e.kv_exprs {
+				kv_exprs << KeyValueExpr{
+					key:   kv.key.offset(expr_off)
+					value: kv.value.offset(expr_off)
+				}
+			}
+			Expr(MapInitExpr{
+				pos:        e.pos
+				key_type:   e.key_type
+				value_type: e.value_type
+				kv_exprs:   kv_exprs
+				init:       e.init.offset(expr_off)
+				cap:        e.cap.offset(expr_off)
+				len:        e.len.offset(expr_off)
+			})
+		}
+		InfixExpr {
+			Expr(InfixExpr{
+				pos:      e.pos
+				left:     e.left.offset(expr_off)
+				operator: e.operator
+				right:    e.right.offset(expr_off)
+			})
+		}
+		PrefixExpr {
+			Expr(PrefixExpr{
+				pos:      e.pos
+				operator: e.operator
+				right:    e.right.offset(expr_off)
+			})
+		}
+		AssignExpr {
+			Expr(AssignExpr{
+				pos:      e.pos
+				left:     e.left.offset(expr_off)
+				operator: e.operator
+				right:    e.right.offset(expr_off)
+			})
+		}
+		CallExpr {
+			Expr(CallExpr{
+				pos:      e.pos
+				callee:   e.callee.offset(expr_off)
+				args:     e.args.map(it.offset(expr_off))
+				scope_id: e.scope_id
+			})
+		}
+		IndexExpr {
+			Expr(IndexExpr{
+				pos:   e.pos
+				left:  e.left.offset(expr_off)
+				index: e.index.offset(expr_off)
+			})
+		}
+		MemberExpr {
+			Expr(MemberExpr{
+				pos:      e.pos
+				left:     e.left.offset(expr_off)
+				ident:    e.ident
+				scope_id: e.scope_id
+			})
+		}
+		GroupExpr {
+			Expr(GroupExpr{
+				pos:  e.pos
+				expr: e.expr.offset(expr_off)
+			})
+		}
+		FnExpr {
+			Expr(FnExpr{
+				pos:         e.pos
+				ident:       e.ident
+				body:        e.body.offset(stmt_off)
+				scope_id:    e.scope_id
+				params:      e.params
+				captures:    e.captures
+				is_method:   e.is_method
+				return_type: e.return_type
+				foreign_lib: e.foreign_lib
+			})
+		}
+		CompTimeExpr {
+			Expr(CompTimeExpr{
+				pos:   e.pos
+				ident: e.ident
+				expr:  e.expr.offset(expr_off)
+			})
+		}
+		// Leaf nodes - no children to offset
+		else {
+			e
+		}
+	}
+}
+
+fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
+	return match s {
+		AssertStmt {
+			Stmt(AssertStmt{
+				pos:  s.pos
+				expr: s.expr.offset(expr_off)
+			})
+		}
+		PrintStmt {
+			Stmt(PrintStmt{
+				pos:  s.pos
+				expr: s.expr.offset(expr_off)
+			})
+		}
+		BlockStmt {
+			Stmt(BlockStmt{
+				pos:       s.pos
+				body:      s.body.map(it.offset(stmt_off))
+				is_scoped: s.is_scoped
+			})
+		}
+		ExprStmt {
+			Stmt(ExprStmt{
+				pos:  s.pos
+				expr: s.expr.offset(expr_off)
+			})
+		}
+		DeclStmt {
+			Stmt(DeclStmt{
+				pos:      s.pos
+				ident:    s.ident
+				scope_id: s.scope_id
+				value:    s.value.offset(expr_off)
+				hints:    s.hints
+			})
+		}
+		IfStmt {
+			mut elseifs := []ElseIf{cap: s.elseif.len}
+			for el in s.elseif {
+				elseifs << ElseIf{
+					pos:  el.pos
+					cond: el.cond.offset(expr_off)
+					body: el.body.offset(stmt_off)
+				}
+			}
+			Stmt(IfStmt{
+				pos:    s.pos
+				cond:   s.cond.offset(expr_off)
+				body:   s.body.offset(stmt_off)
+				elseif: elseifs
+				else:   s.else.offset(stmt_off)
+			})
+		}
+		ForStmt {
+			Stmt(ForStmt{
+				pos:   s.pos
+				init:  s.init.offset(stmt_off)
+				cond:  s.cond.offset(expr_off)
+				incr:  s.incr.offset(expr_off)
+				body:  s.body.offset(stmt_off)
+				style: s.style
+				ident: s.ident
+			})
+		}
+		ReturnStmt {
+			Stmt(ReturnStmt{
+				pos:  s.pos
+				expr: s.expr.offset(expr_off)
+			})
+		}
+		StructDeclStmt {
+			mut fields := []StructField{cap: s.fields.len}
+			for f in s.fields {
+				fields << StructField{
+					pos:     f.pos
+					ident:   f.ident
+					type:    f.type
+					default: f.default.offset(expr_off)
+				}
+			}
+			Stmt(StructDeclStmt{
+				pos:      s.pos
+				ident:    s.ident
+				scope_id: s.scope_id
+				fields:   fields
+				hints:    s.hints
+			})
+		}
+		CompTimeStmt {
+			Stmt(CompTimeStmt{
+				pos:   s.pos
+				ident: s.ident
+				stmt:  s.stmt.offset(stmt_off)
+			})
+		}
+		ImportStmt {
+			Stmt(ImportStmt{
+				pos:    s.pos
+				source: s.source.offset(expr_off)
+				alias:  s.alias
+			})
+		}
+		// Leaf nodes - no children to offset
+		else {
+			s
+		}
+	}
+}
+
 pub fn (mut a AST) error(msg string, error_config w.WErrorConfig) {
 	a.errors << w.make_error(.ast, msg, error_config)
-
-	// TODO: make logic for syncronization of parser state somehow:
-	// https://craftinginterpreters.com/parsing-expressions.html#synchronizing-a-recursive-descent-parser
 }
 
 pub fn error_stmt(hint string) Stmt {

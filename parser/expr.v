@@ -34,7 +34,7 @@ pub fn number_expr(prefix string, tok token.Token) ast.Expr {
 	return node
 }
 
-pub fn primary_expr(mut p Parser) ast.Expr {
+pub fn primary_expr(mut p Parser) ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -44,7 +44,7 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 	defer { p.next() }
 	match tok.kind {
 		.number {
-			return number_expr('', tok)
+			return p.ast.alloc_expr(number_expr('', tok))
 		}
 		.string {
 			return p.string_expr()
@@ -53,21 +53,21 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 			return p.ident_expr()
 		}
 		.key_nil {
-			return ast.NilExpr{
+			return p.ast.alloc_expr(ast.NilExpr{
 				pos: tok.pos()
-			}
+			})
 		}
 		.key_true {
-			return ast.BoolLitExpr{
+			return p.ast.alloc_expr(ast.BoolLitExpr{
 				pos:   tok.pos()
 				value: true
-			}
+			})
 		}
 		.key_false {
-			return ast.BoolLitExpr{
+			return p.ast.alloc_expr(ast.BoolLitExpr{
 				pos:   tok.pos()
 				value: false
-			}
+			})
 		}
 		.lsbr {
 			return p.array_init_expr()
@@ -86,13 +86,13 @@ pub fn primary_expr(mut p Parser) ast.Expr {
 	}
 }
 
-pub fn (mut p Parser) expr(bp token.Precedence) ast.Expr {
+pub fn (mut p Parser) expr(bp token.Precedence) ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
 	}
 	if p.skip() {
-		return ast.error_expr('(${@FILE_LINE}) skip in ${@FN}')
+		return p.ast.alloc_expr(ast.error_expr('(${@FILE_LINE}) skip in ${@FN}'))
 	}
 
 	mut tok := p.cur()
@@ -119,11 +119,6 @@ pub fn (mut p Parser) expr(bp token.Precedence) ast.Expr {
 	mut left := prefix_fn(mut p)
 	tok = p.cur()
 
-	// $if trace_parser ? {
-	// 	eprintln('>2 ${@FN} bp: ${bp} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-	// 	defer(fn) { eprintln('<2 ${@FN} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
-	// }
-
 	for tok.kind != .eof && int(bp) < int(tok.precedence()) {
 		infix_fn := p.infix_lu[tok.kind] or { return left }
 		left = infix_fn(mut p, left)
@@ -133,12 +128,12 @@ pub fn (mut p Parser) expr(bp token.Precedence) ast.Expr {
 	return left
 }
 
-pub fn (mut p Parser) grouping() ast.Expr {
+pub fn (mut p Parser) grouping() ast.ExprId {
 	return grouping_expr(mut p)
 }
 
 // grouping_expr (Prefix/NUD) parses code like `(<expr>)`.
-pub fn grouping_expr(mut p Parser) ast.Expr {
+pub fn grouping_expr(mut p Parser) ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -150,25 +145,19 @@ pub fn grouping_expr(mut p Parser) ast.Expr {
 			pos: start_pos
 		)
 	}
-	// if p.match(.rpar) {
-	// 	return ast.GroupExpr{
-	// 		pos: start_pos
-	// 		// expr: expr
-	// 	}
-	// }
 	expr := p.expr(.lowest)
 	p.expect(.rpar) or {
 		return p.error_expr('(${@FILE_LINE}) could not parse end in group expression: ${err.msg()}',
 			pos: start_pos
 		)
 	}
-	return ast.GroupExpr{
+	return p.ast.alloc_expr(ast.GroupExpr{
 		pos:  start_pos
 		expr: expr
-	}
+	})
 }
 
-pub fn (mut p Parser) ident_expr() ast.Expr {
+pub fn (mut p Parser) ident_expr() ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -224,7 +213,7 @@ pub fn (mut p Parser) ident_expr() ast.Expr {
 							goto todo_goto
 						}
 						// BUG:
-						return ast.error_expr('TODO: (${@FILE_LINE}) could not get type of ident "${var_type.ident()}", that is a sign of incomplete type parsing: ${err.msg()}')
+						return p.ast.alloc_expr(ast.error_expr('TODO: (${@FILE_LINE}) could not get type of ident "${var_type.ident()}", that is a sign of incomplete type parsing: ${err.msg()}'))
 					}
 					fqi := var_scope.name
 					depqi := '${type_scope.name}.${var_type.ident()}'
@@ -244,10 +233,10 @@ pub fn (mut p Parser) ident_expr() ast.Expr {
 						goto todo_goto
 					}
 					// BUG:
-					return ast.error_expr('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.
+					return p.ast.alloc_expr(ast.error_expr('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.
 This is probably OK if it is something guarded by compile time logic like:
 * if "${ident}" is a module
-* if "${ident}" is not yet loaded via a "\$load \'...\'" statement')
+* if "${ident}" is not yet loaded via a "\$load \'...\'" statement'))
 					// }
 				}
 				fqi := p.facts.key.top_level_id()
@@ -270,30 +259,30 @@ This is probably OK if it is something guarded by compile time logic like:
 	if ident.starts_with_capital() {
 		return p.struct_init_expr()
 	}
-	return ast.IdentExpr{
+	return p.ast.alloc_expr(ast.IdentExpr{
 		pos:      tok.pos()
 		value:    ident
 		scope_id: p.facts.cur_scope_id()
-	}
+	})
 }
 
-pub fn (mut p Parser) string_expr() ast.Expr {
+pub fn (mut p Parser) string_expr() ast.ExprId {
 	tok := p.cur()
 	mut delim := ''
 	if dlm := tok.lexeme[0] {
 		delim = dlm.ascii_str()
 	}
-	return ast.StringExpr{
+	return p.ast.alloc_expr(ast.StringExpr{
 		pos:   tok.pos()
 		delim: delim
 		value: tok.lexeme.trim(delim)
 		hints: .const | .compile_time_const // TODO: in current phase all string expr are const (no interpolation)
-	}
+	})
 }
 
 // infix_expr parses code like `<left expr> <operator> <right expr>`. For example: `a + b`.
 // An "infix expression" is also known as "binary expression" and LED/Left Denotation/led
-pub fn infix_expr(mut p Parser, left ast.Expr) ast.Expr {
+pub fn infix_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -302,17 +291,17 @@ pub fn infix_expr(mut p Parser, left ast.Expr) ast.Expr {
 	tok_operator := p.cur()
 	p.next()
 	right := p.expr(tok_operator.precedence())
-	return ast.InfixExpr{
+	return p.ast.alloc_expr(ast.InfixExpr{
 		pos:      tok_operator.pos()
 		left:     left
 		operator: tok_operator
 		right:    right
-	}
+	})
 }
 
 // prefix_expr parses code like `-<expr>` where `-` is the prefix.
 // An "prefix expression" is also known as NUD/Null Denotation/nud
-pub fn prefix_expr(mut p Parser) ast.Expr {
+pub fn prefix_expr(mut p Parser) ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -321,15 +310,15 @@ pub fn prefix_expr(mut p Parser) ast.Expr {
 	tok_operator := p.cur()
 	p.next()
 	right := p.expr(.prefix)
-	return ast.PrefixExpr{
+	return p.ast.alloc_expr(ast.PrefixExpr{
 		pos:      tok_operator.pos()
 		operator: tok_operator
 		right:    right
-	}
+	})
 }
 
 // assignment_expr (Infix/LED)
-pub fn assignment_expr(mut p Parser, left ast.Expr) ast.Expr {
+pub fn assignment_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -340,72 +329,106 @@ pub fn assignment_expr(mut p Parser, left ast.Expr) ast.Expr {
 	// De-sugar `<left>++` to `<left> = <left> + 1`
 	if tok_operator.kind == .plus_plus {
 		p.next()
-		return ast.AssignExpr{
+		one := p.ast.alloc_expr(number_expr('', token.make(.number, '1', tok_operator.pos())))
+		infix := p.ast.alloc_expr(ast.InfixExpr{
+			pos:      tok_operator.pos()
+			left:     left
+			operator: token.make(.plus, '+', tok_operator.pos())
+			right:    one
+		})
+		return p.ast.alloc_expr(ast.AssignExpr{
 			pos:      tok_operator.pos()
 			left:     left
 			operator: token.make(.assign, '=', tok_operator.pos())
-			right:    ast.InfixExpr{
-				pos:      tok_operator.pos()
-				left:     left
-				operator: token.make(.plus, '+', tok_operator.pos())
-				right:    number_expr('', token.make(.number, '1', tok_operator.pos()))
-			}
-		}
+			right:    infix
+		})
 	} else if tok_operator.kind == .dash_dash {
 		// De-sugar `<left>--` to `<left> = <left> - 1`
 		p.next()
-		return ast.AssignExpr{
+		one := p.ast.alloc_expr(number_expr('', token.make(.number, '1', tok_operator.pos())))
+		infix := p.ast.alloc_expr(ast.InfixExpr{
+			pos:      tok_operator.pos()
+			left:     left
+			operator: token.make(.dash, '-', tok_operator.pos())
+			right:    one
+		})
+		return p.ast.alloc_expr(ast.AssignExpr{
 			pos:      tok_operator.pos()
 			left:     left
 			operator: token.make(.assign, '=', tok_operator.pos())
-			right:    ast.InfixExpr{
-				pos:      tok_operator.pos()
-				left:     left
-				operator: token.make(.dash, '-', tok_operator.pos())
-				right:    number_expr('', token.make(.number, '1', tok_operator.pos()))
-			}
-		}
+			right:    infix
+		})
 	}
 	p.next()
 	right := p.expr(tok_operator.precedence())
 
 	if tok_operator.kind == .plus_assign {
 		// De-sugar `<left> += <right>` to `<left> = <left> + <right>`
-		return ast.AssignExpr{
+		infix := p.ast.alloc_expr(ast.InfixExpr{
+			pos:      tok_operator.pos()
+			left:     left
+			operator: token.make(.plus, '+', tok_operator.pos())
+			right:    right
+		})
+		return p.ast.alloc_expr(ast.AssignExpr{
 			pos:      tok_operator.pos()
 			left:     left
 			operator: token.make(.assign, '=', tok_operator.pos())
-			right:    ast.InfixExpr{
-				pos:      tok_operator.pos()
-				left:     left
-				operator: token.make(.plus, '+', tok_operator.pos())
-				right:    right
-			}
-		}
+			right:    infix
+		})
 	} else if tok_operator.kind == .dash_assign {
 		// De-sugar `<left> -= <right>` to `<left> = <left> - <right>`
-		return ast.AssignExpr{
+		infix := p.ast.alloc_expr(ast.InfixExpr{
+			pos:      tok_operator.pos()
+			left:     left
+			operator: token.make(.dash, '-', tok_operator.pos())
+			right:    right
+		})
+		return p.ast.alloc_expr(ast.AssignExpr{
 			pos:      tok_operator.pos()
 			left:     left
 			operator: token.make(.assign, '=', tok_operator.pos())
-			right:    ast.InfixExpr{
-				pos:      tok_operator.pos()
-				left:     left
-				operator: token.make(.dash, '-', tok_operator.pos())
-				right:    right
-			}
-		}
+			right:    infix
+		})
+	} else if tok_operator.kind == .star_assign {
+		// De-sugar `<left> *= <right>` to `<left> = <left> * <right>`
+		infix := p.ast.alloc_expr(ast.InfixExpr{
+			pos:      tok_operator.pos()
+			left:     left
+			operator: token.make(.star, '*', tok_operator.pos())
+			right:    right
+		})
+		return p.ast.alloc_expr(ast.AssignExpr{
+			pos:      tok_operator.pos()
+			left:     left
+			operator: token.make(.assign, '=', tok_operator.pos())
+			right:    infix
+		})
+	} else if tok_operator.kind == .slash_assign {
+		// De-sugar `<left> /= <right>` to `<left> = <left> / <right>`
+		infix := p.ast.alloc_expr(ast.InfixExpr{
+			pos:      tok_operator.pos()
+			left:     left
+			operator: token.make(.slash, '/', tok_operator.pos())
+			right:    right
+		})
+		return p.ast.alloc_expr(ast.AssignExpr{
+			pos:      tok_operator.pos()
+			left:     left
+			operator: token.make(.assign, '=', tok_operator.pos())
+			right:    infix
+		})
 	}
 
-	return ast.AssignExpr{
+	return p.ast.alloc_expr(ast.AssignExpr{
 		pos:      tok_operator.pos()
 		left:     left
 		operator: tok_operator
 		right:    right
-	}
+	})
 }
 
-pub fn call_expr(mut p Parser, left ast.Expr) ast.Expr {
+pub fn call_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -431,14 +454,14 @@ pub fn call_expr(mut p Parser, left ast.Expr) ast.Expr {
 	return expr
 }
 
-fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
+fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	tok := p.cur()
-	mut arguments := []ast.Expr{}
+	mut arguments := []ast.ExprId{}
 
 	if tok.kind != .rpar {
 		for !p.done() {
@@ -464,35 +487,34 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.Expr) ast.Expr {
 	}
 
 	if p.mode == .normal {
-		// if mut expr is ast.CallExpr {
-		// callee := expr.callee
-		// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
-		if callee is ast.MemberExpr {
-			if callee.left is ast.IdentExpr {
+		callee_expr := p.ast.expr(callee)
+		if callee_expr is ast.MemberExpr {
+			left_expr := p.ast.expr(callee_expr.left)
+			if left_expr is ast.IdentExpr {
 				key := p.facts.key // ScopeKey.from_id(expr.scope_id)
-				ident_left := (callee.left as ast.IdentExpr).value
+				ident_left := left_expr.value
 				var_opt, _ := p.facts.find_var(ident_left, key)
 				if var_opt != none {
 					type := var_opt.type
 					if type is types.Struct {
 						// expr.args << callee.left
-						arguments << callee.left
+						arguments << callee_expr.left
 					}
 				}
 			}
 		}
 	}
 
-	return ast.CallExpr{
+	return p.ast.alloc_expr(ast.CallExpr{
 		pos:      start_pos
 		callee:   callee
 		args:     arguments
 		scope_id: p.facts.cur_scope_id()
-	}
+	})
 }
 
 // index_expr parses code like `<left expr>[<index expr>]`
-pub fn index_expr(mut p Parser, left ast.Expr) ast.Expr {
+pub fn index_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -513,26 +535,26 @@ pub fn index_expr(mut p Parser, left ast.Expr) ast.Expr {
 		)
 	}
 
-	mut index_expr := p.expr(.lowest)
+	mut idx_expr := p.expr(.lowest)
 
 	p.expect(.rsbr) or {
 		return p.error_expr('(${@FILE_LINE}) could not parse end of index access expression: ${err.msg()}',
 			pos: p.cur().pos()
 		)
 	}
-	return ast.IndexExpr{
+	return p.ast.alloc_expr(ast.IndexExpr{
 		left:  left
-		index: index_expr
-	}
+		index: idx_expr
+	})
 }
 
 // fn_expr parses code like `fn <(r Receiver)> <ident>(<parameter,>?) <{block stmt}>`
-pub fn (mut p Parser) fn_expr() ast.Expr {
+pub fn (mut p Parser) fn_expr() ast.ExprId {
 	return fn_expr(mut p)
 }
 
 // fn_expr parses code like `fn <(r Receiver)> <ident>(<parameter,>?) <{block stmt}>`
-pub fn fn_expr(mut p Parser) ast.Expr {
+pub fn fn_expr(mut p Parser) ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -722,9 +744,6 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 			mut struct_scope := p.facts.scope(ScopeKey.from_id('${scope_def.name}.${receiver.type.ident()}'))
 			struct_scope.insert(ident, types.Type(fn_type)) or { panic(err) }
 			// register the receiver in the function body scope
-			// dump(receiver.ident)
-			// dump(receiver.type.ident())
-			// dump(scope_def.name)
 			var := types.Var{
 				// pos: node.pos
 				ident: receiver.ident
@@ -733,7 +752,6 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 					ident:    receiver.type.ident()
 				}
 			}
-			// dump(ident)
 			scope_body.insert(receiver.ident, var) or { panic(err) }
 		} else {
 			obj_opt, _ := p.facts.find_object(ident, p.facts.key)
@@ -814,79 +832,33 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 			fn_scope.update(ident, types.Type(fn_type)) or { panic(err) }
 		}
 
-		return ast.FnExpr{
+		foreign_body := p.ast.alloc_stmt(ast.BlockStmt{
+			pos:       p.cur().pos()
+			is_scoped: false
+		})
+		return p.ast.alloc_expr(ast.FnExpr{
 			pos:         start_pos
 			ident:       ident
 			scope_id:    scope_def_id
 			is_method:   is_method
 			captures:    captures
 			params:      parameters
-			body:        ast.BlockStmt{
-				pos:       p.cur().pos()
-				is_scoped: false
-			}
+			body:        foreign_body
 			return_type: return_type
 			foreign_lib: lib_tok.lexeme
-		}
+		})
 	}
 
 	body := p.block_stmt(is_scoped: false)
-	if body is ast.ErrorStmt {
-		return ast.ErrorExpr{
-			pos:   body.pos
-			value: body.value
-		}
+	body_stmt := p.ast.stmt(body)
+	if body_stmt is ast.ErrorStmt {
+		return p.ast.alloc_expr(ast.ErrorExpr{
+			pos:   body_stmt.pos
+			value: body_stmt.value
+		})
 	}
 
-	// TODO: should be CAT check errors
-	// w_return_type := return_type // TODO: was previously ".w()" .. needs fixing in the below logic
-	// // dump(body)
-	// body_block := body as ast.BlockStmt
-	// if body_block.body.len > 0 {
-	// 	last_stmt := body_block.body.last()
-	// 	if last_stmt is ast.ReturnStmt {
-	// 		// dump(last_stmt)
-	// 		if _ := last_stmt.expr {
-	// 			// if last_stmt_expr := last_stmt.expr {
-	// 			// TODO: missing functionality for looking up the type of identifiers...
-	// 			// dump(p.infer_type_from_expr(last_stmt_expr))
-	// 			// w_return_expr_type := p.infer_type_from_expr(last_stmt_expr)
-	// 			// if w_return_type != w_return_expr_type {
-	// 			// 	return p.error_expr('(${@FILE_LINE}) function "${ident}" should return "${w_return_type}", not "${w_return_expr_type.type_name()}"',
-	// 			// 		pos:     last_stmt.pos
-	// 			// 		details: w.Details{
-	// 			// 			text: 'Function "${ident}" has a return type of ${w_return_type.type_name()}'
-	// 			// 		}
-	// 			// 	)
-	// 			// }
-	// 		} else {
-	// 			if w_return_type != .void {
-	// 				fn_name := if ident != '' { '"' + ident + '" ' } else { '' }
-	// 				return p.error_expr('(${@FILE_LINE}) function ${fn_name}should not return anything',
-	// 					pos: last_stmt.pos
-	// 				)
-	// 			}
-	// 		}
-	// 	} else {
-	// 		// TODO: disabled for now, all this is a mess. Connection with "small_rescursive_program_01" in `tests/vm_recursive_closure_fn_test.v`...
-	// 		// if w_return_type != .void {
-	// 		// 	fn_name := if ident != '' { '"' + ident + '" ' } else { '' }
-	// 		// 	return p.error_expr('(${@FILE_LINE}) function ${fn_name}should return "${w_return_type}"',
-	// 		// 		pos: last_stmt.pos
-	// 		// 	)
-	// 		// }
-	// 	}
-	// } else {
-	// 	// No return statement but return type
-	// 	if w_return_type != .void {
-	// 		fn_name := if ident != '' { '"' + ident + '" ' } else { '' }
-	// 		return p.error_expr('(${@FILE_LINE}) function ${fn_name}does not have a body so it can not return "${w_return_type}"',
-	// 			pos: return_pos
-	// 		)
-	// 	}
-	// }
-
-	return ast.FnExpr{
+	return p.ast.alloc_expr(ast.FnExpr{
 		pos:         start_pos
 		ident:       ident
 		scope_id:    scope_def_id
@@ -895,11 +867,11 @@ pub fn fn_expr(mut p Parser) ast.Expr {
 		params:      parameters
 		body:        body
 		return_type: return_type
-	}
+	})
 }
 
 // member_expr parses code like `<left>.<ident>`.
-pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
+pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -920,7 +892,7 @@ pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
 		)
 	}
 
-	member_expr := ast.MemberExpr{
+	member_result := ast.MemberExpr{
 		pos:      start_pos
 		ident:    ident.lexeme
 		left:     left
@@ -928,8 +900,9 @@ pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
 	}
 
 	if p.mode == .normal {
-		if left is ast.IdentExpr {
-			l_ident := left.value
+		left_expr := p.ast.expr(left)
+		if left_expr is ast.IdentExpr {
+			l_ident := left_expr.value
 			r_ident := ident.lexeme
 
 			// TODO: handle module idents
@@ -939,7 +912,7 @@ pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
 				} else {
 					eprintln('TODO: (${@FILE_LINE}) type of ident "${l_ident}", is an import and should be dealt with after imports?')
 				}
-				return member_expr
+				return p.ast.alloc_expr(member_result)
 			}
 			l_type_obj, l_type_scope := p.facts.find_type_or_error(l_var_obj.type.ident(),
 				p.facts.key) or {
@@ -948,24 +921,22 @@ pub fn member_expr(mut p Parser, left ast.Expr) ast.Expr {
 
 			if l_type_obj is types.Struct {
 				fqi := l_var_scope.name
-				// dump(fqi)
 				dep_fqi := '${l_type_scope.name}.${l_type_obj.ident}.${r_ident}'
-				// dump(dep_fqi)
 				p.facts.solver.add_once(fqi, [dep_fqi])
 			}
 		}
 	}
-	return member_expr
+	return p.ast.alloc_expr(member_result)
 }
 
 // <ident>{ f1: <expr>, f2: ... }
-pub fn (mut p Parser) struct_init_expr() ast.Expr {
+pub fn (mut p Parser) struct_init_expr() ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
 	}
 	if p.skip() {
-		return ast.error_expr('(${@FILE_LINE}) skip ${@FN}')
+		return p.ast.alloc_expr(ast.error_expr('(${@FILE_LINE}) skip ${@FN}'))
 	}
 	mut tok := p.cur()
 	start_pos := tok.pos()
@@ -1002,10 +973,7 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 	if p.match(.lcbr) {
 		tok = p.cur()
 		for !p.done() && tok.kind != .rcbr {
-			// kv_tok_start := p.cur()
 			key_expr := p.expr(.lowest)
-			// if mut key_expr is ast.IdentExpr {
-			// }
 
 			p.expect(.colon) or {
 				return p.error_expr('(${@FILE_LINE}) could not parse struct init field expression: ${err.msg()}',
@@ -1035,17 +1003,14 @@ pub fn (mut p Parser) struct_init_expr() ast.Expr {
 		}
 	}
 
-	mut struct_init_expr := ast.StructInitExpr{
+	return p.ast.alloc_expr(ast.StructInitExpr{
 		pos:        start_pos
 		type_ident: ident.lexeme
-		// type_module
-		fields: fields
-	}
-
-	return struct_init_expr
+		fields:     fields
+	})
 }
 
-pub fn (mut p Parser) array_init_expr() ast.Expr {
+pub fn (mut p Parser) array_init_expr() ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -1084,18 +1049,18 @@ pub fn (mut p Parser) array_init_expr() ast.Expr {
 				pos: start_pos.extend(p.cur().pos())
 			)
 		}
-		return ast.ArrayInitExpr{
+		return p.ast.alloc_expr(ast.ArrayInitExpr{
 			pos:  start_pos
 			type: type
-			len:  ast.Expr(ast.IntegerLitExpr{
+			len:  p.ast.alloc_expr(ast.IntegerLitExpr{
 				pos:   start_pos
 				value: '0'
 			})
-		}
+		})
 	}
 
 	tok = p.cur()
-	mut exprs := []ast.Expr{}
+	mut exprs := []ast.ExprId{}
 	if tok.kind != .rsbr {
 		for !p.done() {
 			exprs << p.expr(.lowest)
@@ -1118,7 +1083,7 @@ pub fn (mut p Parser) array_init_expr() ast.Expr {
 	}
 
 	if exprs.len > 0 {
-		type = p.infer_type_from_expr(exprs[0])
+		type = p.infer_type_from_expr(p.ast.expr(exprs[0]))
 	}
 	if type.is_unknown() {
 		return p.error_expr('(${@FILE_LINE}) could not infer type for array.',
@@ -1126,20 +1091,20 @@ pub fn (mut p Parser) array_init_expr() ast.Expr {
 		)
 	}
 
-	return ast.ArrayInitExpr{
+	return p.ast.alloc_expr(ast.ArrayInitExpr{
 		pos:   start_pos
 		type:  type
 		exprs: exprs
-		// init  Expr
-		// cap   Expr
-		len: ast.Expr(ast.IntegerLitExpr{
+		// init  ExprId
+		// cap   ExprId
+		len: p.ast.alloc_expr(ast.IntegerLitExpr{
 			pos:   start_pos
 			value: '${exprs.len}'
 		})
-	}
+	})
 }
 
-pub fn (mut p Parser) map_init_expr() ast.Expr {
+pub fn (mut p Parser) map_init_expr() ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -1180,8 +1145,8 @@ pub fn (mut p Parser) map_init_expr() ast.Expr {
 
 				value_expr := p.expr(.lowest)
 				if kv_exprs.len == 0 {
-					key_type = p.infer_type_from_expr(key_expr)
-					value_type = p.infer_type_from_expr(value_expr)
+					key_type = p.infer_type_from_expr(p.ast.expr(key_expr))
+					value_type = p.infer_type_from_expr(p.ast.expr(value_expr))
 				}
 				// TODO: limit amount of entries!?
 				kv_exprs << ast.KeyValueExpr{
@@ -1230,21 +1195,21 @@ pub fn (mut p Parser) map_init_expr() ast.Expr {
 		}
 	}
 
-	return ast.MapInitExpr{
+	return p.ast.alloc_expr(ast.MapInitExpr{
 		pos:        start_pos
 		key_type:   key_type
 		value_type: value_type
 		kv_exprs:   kv_exprs
-		// init  Expr
-		// cap   Expr
-		len: ast.Expr(ast.IntegerLitExpr{
+		// init  ExprId
+		// cap   ExprId
+		len: p.ast.alloc_expr(ast.IntegerLitExpr{
 			pos:   start_pos
 			value: '${kv_exprs.len}'
 		})
-	}
+	})
 }
 
-pub fn (mut p Parser) comp_time_expr() ast.Expr {
+pub fn (mut p Parser) comp_time_expr() ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -1301,9 +1266,9 @@ pub fn (mut p Parser) comp_time_expr() ast.Expr {
 		}
 	}
 
-	return ast.CompTimeExpr{
+	return p.ast.alloc_expr(ast.CompTimeExpr{
 		pos:   start_pos
 		ident: compile_time_ident
 		expr:  expr
-	}
+	})
 }

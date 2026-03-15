@@ -6,7 +6,8 @@ import w.ast
 import w.facts as _
 // import w.token
 
-pub fn (mut c Compiler) stmt(stmt ast.Stmt) {
+pub fn (mut c Compiler) stmt(id ast.StmtId) {
+	stmt := c.code_ast.stmt(id)
 	if c.config.enable_backtrace {
 		line := stmt.pos.line
 		if line != c.cur_line {
@@ -106,7 +107,7 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 	}
 
 	has_elseif := stmt.elseif.len > 0
-	has_else := stmt.else != none
+	has_else := stmt.else != ast.c_nothing
 
 	c.exits.clear()
 
@@ -141,7 +142,7 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 		}
 	}
 
-	if stmt_else := stmt.else {
+	if stmt.else != ast.c_nothing {
 		if has_elseif {
 			if elseif_false_jump_pos > -1 {
 				c.patch_jump(elseif_false_jump_pos, c.code_end()) // if last `else if`` expr is `false` it should go here.
@@ -149,7 +150,7 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 		} else {
 			c.patch_jump(if_false_jump_pos, c.code_end()) // if top `if` expr is `false` it should go here.
 		}
-		c.stmt(stmt_else) // "Alternative" -> else { <alternative> }
+		c.stmt(stmt.else) // "Alternative" -> else { <alternative> }
 		// else_returns := c.get_last_op() in [bc.OpCode.return, .return_value]
 		if c.is_last_op(.pop) {
 			c.remove_last_op()
@@ -214,9 +215,10 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 	}
 
 	mut facts := c.facts()
-	if value is ast.FnExpr {
-		if value.is_method {
-			facts.vm_struct_method_index_set(value.scope_id(), symbol.index)
+	value_expr := c.code_ast.expr(value)
+	if value_expr is ast.FnExpr {
+		if value_expr.is_method {
+			facts.vm_struct_method_index_set(value_expr.scope_id(), symbol.index)
 		}
 	}
 }
@@ -239,8 +241,8 @@ pub fn (mut c Compiler) print_stmt(stmt ast.PrintStmt) {
 }
 
 pub fn (mut c Compiler) return_stmt(stmt ast.ReturnStmt) {
-	if expr := stmt.expr {
-		c.expr(expr)
+	if stmt.expr != ast.c_nothing {
+		c.expr(stmt.expr)
 		c.emit_op(.return_value)
 	} else {
 		c.emit_op(.return)
@@ -262,15 +264,17 @@ pub fn (mut c Compiler) for_stmt(stmt ast.ForStmt) {
 }
 
 fn (mut c Compiler) for_stmt_in_range(stmt ast.ForStmt) {
-	start := stmt.cond or {
+	if stmt.cond == ast.c_nothing {
 		c.error('(${@FILE_LINE}) for in range missing start expression', pos: stmt.pos)
 		return
 	}
+	start := stmt.cond
 
-	end := stmt.incr or {
+	if stmt.incr == ast.c_nothing {
 		c.error('(${@FILE_LINE}) for in range missing end expression', pos: stmt.pos)
 		return
 	}
+	end := stmt.incr
 
 	c.expr(start)
 	symbol := c.define_var(stmt.ident, is_const: false)
@@ -321,8 +325,8 @@ fn (mut c Compiler) for_stmt_while(stmt ast.ForStmt) {
 	loop_start_pos := c.code_end()
 
 	mut exit_jump := -1
-	if cond := stmt.cond {
-		c.expr(cond) // initializer or while-condition
+	if stmt.cond != ast.c_nothing {
+		c.expr(stmt.cond) // initializer or while-condition
 		// if c.is_last_op(.pop) {
 		// 	c.remove_last_op()
 		// }
@@ -353,16 +357,16 @@ fn (mut c Compiler) for_stmt_while(stmt ast.ForStmt) {
 
 fn (mut c Compiler) for_stmt_classic(stmt ast.ForStmt) {
 	// initializer
-	if init := stmt.init {
-		c.stmt(init)
+	if stmt.init != ast.c_nothing {
+		c.stmt(stmt.init)
 	}
 
 	loop_start_pos := c.code_end()
 
 	// for exit / condition
 	mut exit_jump := -1
-	if cond := stmt.cond {
-		c.expr(cond)
+	if stmt.cond != ast.c_nothing {
+		c.expr(stmt.cond)
 		// Jump out of the loop if the condition is false.
 		exit_jump = c.emit_jump(.jump_if_false)
 		c.emit_op(.pop) // eat condition result left on the stack.
@@ -379,8 +383,8 @@ fn (mut c Compiler) for_stmt_classic(stmt ast.ForStmt) {
 	}
 
 	// increment
-	if incr := stmt.incr {
-		c.expr(incr)
+	if stmt.incr != ast.c_nothing {
+		c.expr(stmt.incr)
 		c.emit_op(.pop) // eat increment result left on the stack.
 	}
 

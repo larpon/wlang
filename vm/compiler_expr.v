@@ -9,7 +9,8 @@ import w.token { Token }
 import w.types
 import w.bytecode as bc
 
-pub fn (mut c Compiler) expr(expr ast.Expr) {
+pub fn (mut c Compiler) expr(id ast.ExprId) {
+	expr := c.code_ast.expr(id)
 	match expr {
 		ast.NilExpr {
 			c.emit_op(.nil)
@@ -166,7 +167,7 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 			}
 			c.emit_constant(ident)
 			for kv_pair in expr.fields {
-				key_ident := kv_pair.key_as_string()
+				key_ident := kv_pair.key_as_string(c.code_ast)
 				c.emit_constant(key_ident)
 				c.expr(kv_pair.value)
 			}
@@ -175,8 +176,9 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 		}
 		ast.MemberExpr {
 			ident := expr.ident
-			if expr.left is ast.IdentExpr {
-				ident_left := (expr.left as ast.IdentExpr).value
+			left_expr := c.code_ast.expr(expr.left)
+			if left_expr is ast.IdentExpr {
+				ident_left := left_expr.value
 				key := ScopeKey.from_id(expr.scope_id)
 				obj_opt, _ := c.facts().find_object(ident_left, key)
 				if obj_opt != none {
@@ -211,10 +213,21 @@ pub fn (mut c Compiler) expr(expr ast.Expr) {
 						module_scope_key := ScopeKey.from_id(module_id)
 						m_obj_opt, _ := c.facts().find_object(ident, module_scope_key)
 						if m_obj_opt != none {
-							if mod_expr := module_.lookup_ident(ident) {
-								c.expr(mod_expr)
-								return
-							} else {
+							mut found := false
+							for mod_stmt_id in module_.body {
+								mod_stmt := module_.stmt(mod_stmt_id)
+								if mod_stmt is ast.DeclStmt {
+									if mod_stmt.ident == ident {
+										saved_ast := c.code_ast
+										c.code_ast = unsafe { &module_ }
+										c.expr(mod_stmt.value)
+										c.code_ast = saved_ast
+										found = true
+										return
+									}
+								}
+							}
+							if !found {
 								panic('(${@FILE_LINE}) looking up "${ident}" expression in module ${ident_left} failed. Nothing found. This should not happen')
 							}
 						}
@@ -224,7 +237,7 @@ This can happen if "${ident_left}" is a module, figure out how far we can do com
 or how much can be done at run time...')
 				}
 			} else {
-				panic('(${@FILE_LINE}) unexpected type "${expr.left.type_name()}" of left hand side of `MemberExpr` of member ${ident}')
+				panic('(${@FILE_LINE}) unexpected type "${left_expr.type_name()}" of left hand side of `MemberExpr` of member ${ident}')
 			}
 		}
 		ast.ArrayInitExpr {
@@ -329,6 +342,7 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 	mut nc := make_compiler(c.config)
 	// mut nc := new_compiler(c.config)
 	nc.enclosing = unsafe { &c }
+	nc.code_ast = c.code_ast
 	nc.init(.function)
 
 	nc.define_var(expr.ident, scope: .function, is_const: true)
@@ -399,29 +413,35 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 	arg_count := expr.args.len
 
 	if arg_count > 255 {
-		fn_name := c.facts().call_expr_fn_name(expr)
+		fn_name := c.facts().call_expr_fn_name(c.code_ast, expr)
 		c.error('(${@FILE_LINE}) function "${fn_name}" argument list is > 255 (too many)',
 			pos: expr.pos
 		)
 		return
 	}
 
-	mut callee := expr.callee
-	if mut callee is ast.MemberExpr {
-		if callee.left is ast.IdentExpr {
-			ident_left := (callee.left as ast.IdentExpr).value
+	callee := c.code_ast.expr(expr.callee)
+	if callee is ast.MemberExpr {
+		callee_left := c.code_ast.expr(callee.left)
+		if callee_left is ast.IdentExpr {
+			ident_left := callee_left.value
 			if module_ := c.facts().modules[ident_left] {
-				for stmt in module_.body {
+				for stmt_id in module_.body {
+					stmt := module_.stmt(stmt_id)
 					if stmt is ast.DeclStmt {
 						if stmt.ident == callee.ident {
-							if stmt.value is ast.FnExpr {
+							stmt_value := module_.expr(stmt.value)
+							if stmt_value is ast.FnExpr {
 								// mod.func(...)
-								fn_expr_val := stmt.value as ast.FnExpr
+								fn_expr_val := stmt_value
 								if _ := fn_expr_val.foreign_lib {
 									module_scope_key := ScopeKey.from_id(module_.scope_id)
 									ident_type, _ := c.facts().find_type_or_error(fn_expr_val.ident,
 										module_scope_key) or {
-										callee = stmt.value
+										saved_ast := c.code_ast
+										c.code_ast = unsafe { &module_ }
+										c.expr(stmt.value)
+										c.code_ast = saved_ast
 										break
 									}
 									if ident_type is types.FnType {
@@ -440,7 +460,10 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 									}
 								}
 							}
-							callee = stmt.value
+							saved_ast := c.code_ast
+							c.code_ast = unsafe { &module_ }
+							c.expr(stmt.value)
+							c.code_ast = saved_ast
 							break
 						}
 					}
@@ -449,7 +472,7 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 		}
 	}
 
-	if mut callee is ast.IdentExpr {
+	if callee is ast.IdentExpr {
 		ident := callee.value
 		ident_type, _ := c.facts().find_type_or_error(ident, ScopeKey.from_id(callee.scope_id)) or {
 			// TODO: figure out if this logic can stay or if types are too incomplete in some cases:
@@ -482,7 +505,7 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 	}
 
 	todo_goto:
-	c.expr(callee)
+	c.expr(expr.callee)
 	for arg_expr in expr.args {
 		c.expr(arg_expr)
 	}

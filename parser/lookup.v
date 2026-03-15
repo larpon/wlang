@@ -5,9 +5,9 @@ module parser
 import w.ast
 import w.token
 
-type PrefixFn = fn (mut Parser) ast.Expr
+type PrefixFn = fn (mut Parser) ast.ExprId
 
-type InfixFn = fn (mut Parser, ast.Expr) ast.Expr
+type InfixFn = fn (mut Parser, ast.ExprId) ast.ExprId
 
 fn (mut p Parser) register_infix(kind token.Kind, infix_fn InfixFn) {
 	p.infix_lu[kind] = infix_fn
