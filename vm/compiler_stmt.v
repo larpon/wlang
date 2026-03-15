@@ -7,7 +7,7 @@ import w.facts as _
 // import w.token
 
 pub fn (mut c Compiler) stmt(id ast.StmtId) {
-	stmt := c.code_ast.stmt(id)
+	stmt := c.ast.stmt(id)
 	if c.config.enable_backtrace {
 		line := stmt.pos.line
 		if line != c.cur_line {
@@ -215,7 +215,7 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 	}
 
 	mut facts := c.facts()
-	value_expr := c.code_ast.expr(value)
+	value_expr := c.ast.expr(value)
 	if value_expr is ast.FnExpr {
 		if value_expr.is_method {
 			facts.vm_struct_method_index_set(value_expr.scope_id(), symbol.index)

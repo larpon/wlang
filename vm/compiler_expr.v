@@ -10,7 +10,7 @@ import w.types
 import w.bytecode as bc
 
 pub fn (mut c Compiler) expr(id ast.ExprId) {
-	expr := c.code_ast.expr(id)
+	expr := c.ast.expr(id)
 	match expr {
 		ast.NilExpr {
 			c.emit_op(.nil)
@@ -167,7 +167,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 			}
 			c.emit_constant(ident)
 			for kv_pair in expr.fields {
-				key_ident := kv_pair.key_as_string(c.code_ast)
+				key_ident := kv_pair.key_as_string(c.ast)
 				c.emit_constant(key_ident)
 				c.expr(kv_pair.value)
 			}
@@ -176,7 +176,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 		}
 		ast.MemberExpr {
 			ident := expr.ident
-			left_expr := c.code_ast.expr(expr.left)
+			left_expr := c.ast.expr(expr.left)
 			if left_expr is ast.IdentExpr {
 				ident_left := left_expr.value
 				key := ScopeKey.from_id(expr.scope_id)
@@ -218,10 +218,10 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 								mod_stmt := module_.stmt(mod_stmt_id)
 								if mod_stmt is ast.DeclStmt {
 									if mod_stmt.ident == ident {
-										saved_ast := c.code_ast
-										c.code_ast = unsafe { &module_ }
+										saved_ast := c.ast
+										c.ast = unsafe { &module_ }
 										c.expr(mod_stmt.value)
-										c.code_ast = saved_ast
+										c.ast = saved_ast
 										found = true
 										return
 									}
@@ -342,7 +342,7 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 	mut nc := make_compiler(c.config)
 	// mut nc := new_compiler(c.config)
 	nc.enclosing = unsafe { &c }
-	nc.code_ast = c.code_ast
+	nc.ast = c.ast
 	nc.init(.function)
 
 	nc.define_var(expr.ident, scope: .function, is_const: true)
@@ -413,16 +413,16 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 	arg_count := expr.args.len
 
 	if arg_count > 255 {
-		fn_name := c.facts().call_expr_fn_name(c.code_ast, expr)
+		fn_name := c.facts().call_expr_fn_name(c.ast, expr)
 		c.error('(${@FILE_LINE}) function "${fn_name}" argument list is > 255 (too many)',
 			pos: expr.pos
 		)
 		return
 	}
 
-	callee := c.code_ast.expr(expr.callee)
+	callee := c.ast.expr(expr.callee)
 	if callee is ast.MemberExpr {
-		callee_left := c.code_ast.expr(callee.left)
+		callee_left := c.ast.expr(callee.left)
 		if callee_left is ast.IdentExpr {
 			ident_left := callee_left.value
 			if module_ := c.facts().modules[ident_left] {
@@ -438,10 +438,10 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 									module_scope_key := ScopeKey.from_id(module_.scope_id)
 									ident_type, _ := c.facts().find_type_or_error(fn_expr_val.ident,
 										module_scope_key) or {
-										saved_ast := c.code_ast
-										c.code_ast = unsafe { &module_ }
+										saved_ast := c.ast
+										c.ast = unsafe { &module_ }
 										c.expr(stmt.value)
-										c.code_ast = saved_ast
+										c.ast = saved_ast
 										break
 									}
 									if ident_type is types.FnType {
@@ -460,10 +460,10 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 									}
 								}
 							}
-							saved_ast := c.code_ast
-							c.code_ast = unsafe { &module_ }
+							saved_ast := c.ast
+							c.ast = unsafe { &module_ }
 							c.expr(stmt.value)
-							c.code_ast = saved_ast
+							c.ast = saved_ast
 							break
 						}
 					}

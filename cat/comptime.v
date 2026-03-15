@@ -157,7 +157,7 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 					}
 				}
 				if !is_main {
-					c.comptime_if_compiler.code_ast = unsafe { &code_ast }
+					c.comptime_if_compiler.ast = unsafe { &code_ast }
 					c.comptime_if_compiler.stmt(stmt_id)
 				}
 
@@ -391,7 +391,7 @@ fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.S
 	mut c_nc := vm.Compiler{
 		...c.comptime_if_compiler
 	}
-	c_nc.code_ast = unsafe { &code_ast }
+	c_nc.ast = unsafe { &code_ast }
 	tmp_expr_stmt_id := code_ast.alloc_stmt(ast.ExprStmt{
 		expr: if_stmt.cond
 	})

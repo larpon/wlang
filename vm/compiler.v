@@ -57,8 +57,8 @@ pub struct Compiler {
 pub:
 	config CompilerConfig
 pub mut:
-	code_ast &ast.AST = unsafe { nil }
-	errors   []w.WError
+	ast    &ast.AST = unsafe { nil }
+	errors []w.WError
 mut:
 	enclosing &Compiler = unsafe { nil }
 	fun       bc.Fn
@@ -123,7 +123,7 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 			c.expr(node)
 		}
 		ast.AST {
-			c.code_ast = &node
+			c.ast = &node
 			// TODO: find a smoother solution for these ...
 			// Pre-register all method global indices before compiling any body.
 			// This ensures cross-method calls resolve correctly regardless of
