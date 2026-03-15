@@ -254,10 +254,10 @@ pub fn (mut c Cat) include_builtin() ! {
 	// implicitly `$import builtin` - uses a temporary AST for node allocation
 	mut tmp_ast := ast.AST{}
 	tmp_ast.init_pools()
-	source_id := tmp_ast.alloc_expr(ast.IdentExpr{
+	source_id := tmp_ast.make_expr(ast.IdentExpr{
 		value: w.c_builtin_ident
 	})
-	import_stmt_id := tmp_ast.alloc_stmt(ast.ImportStmt{
+	import_stmt_id := tmp_ast.make_stmt(ast.ImportStmt{
 		source: source_id
 		alias:  w.c_builtin_ident
 	})
@@ -800,7 +800,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		if !include_function {
 			facts.mark(ast.Expr(fn_decl.fn_expr), .unused)
 		} else {
-			new_program_body << code_ast.alloc_stmt(fn_decl.decl_stmt)
+			new_program_body << code_ast.make_stmt(fn_decl.decl_stmt)
 			facts.mark(ast.Expr(fn_decl.fn_expr), .used)
 		}
 	}
@@ -844,9 +844,9 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 			code_ast.body << make_context_init_stmt(mut code_ast, code_ast.scope_id)
 		}
 
-		code_ast.body << code_ast.alloc_stmt(ast.ExprStmt{
-			expr: code_ast.alloc_expr(ast.CallExpr{
-				callee:   code_ast.alloc_expr(ast.IdentExpr{
+		code_ast.body << code_ast.make_stmt(ast.ExprStmt{
+			expr: code_ast.make_expr(ast.CallExpr{
+				callee:   code_ast.make_expr(ast.IdentExpr{
 					value:    w.c_main_fn_ident
 					scope_id: w.c_main_fn_scope
 				})
@@ -919,27 +919,27 @@ fn make_context_init_stmt(mut code_ast ast.AST, scope_id string) ast.StmtId {
 	// `Context{user_index: 0, user_data: nil}`
 	fields := [
 		ast.KeyValueExpr{
-			key:   code_ast.alloc_expr(ast.IdentExpr{
+			key:   code_ast.make_expr(ast.IdentExpr{
 				value:    'user_index'
 				scope_id: scope_id
 			})
-			value: code_ast.alloc_expr(ast.IntegerLitExpr{
+			value: code_ast.make_expr(ast.IntegerLitExpr{
 				value: '0'
 			})
 		},
 		ast.KeyValueExpr{
-			key:   code_ast.alloc_expr(ast.IdentExpr{
+			key:   code_ast.make_expr(ast.IdentExpr{
 				value:    'user_data'
 				scope_id: scope_id
 			})
-			value: code_ast.alloc_expr(ast.NilExpr{})
+			value: code_ast.make_expr(ast.NilExpr{})
 		},
 	]
-	return code_ast.alloc_stmt(ast.ExprStmt{
-		expr: code_ast.alloc_expr(ast.AssignExpr{
-			left:     code_ast.alloc_expr(ast.ContextExpr{})
+	return code_ast.make_stmt(ast.ExprStmt{
+		expr: code_ast.make_expr(ast.AssignExpr{
+			left:     code_ast.make_expr(ast.ContextExpr{})
 			operator: token.make(.assign, '=', w.Pos{})
-			right:    code_ast.alloc_expr(ast.StructInitExpr{
+			right:    code_ast.make_expr(ast.StructInitExpr{
 				type_ident: w.c_context_ident
 				fields:     fields
 			})

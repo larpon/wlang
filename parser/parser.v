@@ -319,7 +319,7 @@ fn (mut p Parser) depth_quirk_workaround() bool {
 
 pub fn (mut p Parser) error_stmt(msg string, error_config w.WErrorConfig) ast.StmtId {
 	p.error(msg, error_config)
-	return p.ast.alloc_stmt(ast.ErrorStmt{
+	return p.ast.make_stmt(ast.ErrorStmt{
 		pos:   error_config.pos
 		value: p.last_error()
 	})
@@ -327,7 +327,7 @@ pub fn (mut p Parser) error_stmt(msg string, error_config w.WErrorConfig) ast.St
 
 pub fn (mut p Parser) error_expr(msg string, error_config w.WErrorConfig) ast.ExprId {
 	p.error(msg, error_config)
-	return p.ast.alloc_expr(ast.ErrorExpr{
+	return p.ast.make_expr(ast.ErrorExpr{
 		pos:   error_config.pos
 		value: p.last_error()
 	})

@@ -324,7 +324,7 @@ pub mut:
 
 pub fn gen_string_key_value_expr(mut a AST, ident string, scope_id string, value ExprId) KeyValueExpr {
 	return KeyValueExpr{
-		key:   a.alloc_expr(IdentExpr{
+		key:   a.make_expr(IdentExpr{
 			value:    ident
 			scope_id: scope_id
 		})
@@ -579,17 +579,17 @@ fn literal_expr_from_type(mut a AST, type types.Type, lit string) ExprId {
 			primitive_type := type.type
 			match primitive_type {
 				.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .char {
-					a.alloc_expr(IntegerLitExpr{
+					a.make_expr(IntegerLitExpr{
 						value: lit
 					})
 				}
 				.f32, .f64 {
-					a.alloc_expr(FloatLitExpr{
+					a.make_expr(FloatLitExpr{
 						value: lit
 					})
 				}
 				.bool {
-					a.alloc_expr(BoolLitExpr{
+					a.make_expr(BoolLitExpr{
 						value: lit == 'true'
 					})
 				}
@@ -599,12 +599,12 @@ fn literal_expr_from_type(mut a AST, type types.Type, lit string) ExprId {
 			}
 		}
 		types.String {
-			a.alloc_expr(StringExpr{
+			a.make_expr(StringExpr{
 				value: lit
 			})
 		}
 		types.Pointer {
-			a.alloc_expr(NilExpr{})
+			a.make_expr(NilExpr{})
 		}
 		else {
 			panic('${@FILE_LINE} TODO for field type "${type.type_name()}" ${type.debug()}')
@@ -618,17 +618,17 @@ pub fn type_default_value_expr(mut a AST, type types.Type) ExprId {
 			primitive_type := type.type
 			match primitive_type {
 				.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .char {
-					a.alloc_expr(IntegerLitExpr{
+					a.make_expr(IntegerLitExpr{
 						value: '0'
 					})
 				}
 				.f32, .f64 {
-					a.alloc_expr(FloatLitExpr{
+					a.make_expr(FloatLitExpr{
 						value: '0.0'
 					})
 				}
 				.bool {
-					a.alloc_expr(BoolLitExpr{
+					a.make_expr(BoolLitExpr{
 						value: false
 					})
 				}
@@ -638,12 +638,12 @@ pub fn type_default_value_expr(mut a AST, type types.Type) ExprId {
 			}
 		}
 		types.String {
-			a.alloc_expr(StringExpr{
+			a.make_expr(StringExpr{
 				value: ''
 			})
 		}
 		types.Pointer {
-			a.alloc_expr(NilExpr{}) // TODO: in V this requires `unsafe { nil }` ... not sure we want that in W
+			a.make_expr(NilExpr{}) // TODO: in V this requires `unsafe { nil }` ... not sure we want that in W
 		}
 		else {
 			panic('${@FILE_LINE} TODO for field type "${type.type_name()}" ${type.debug()}')

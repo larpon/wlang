@@ -58,14 +58,12 @@ pub fn (mut a AST) init_pools() {
 	a.stmts << Stmt(ErrorStmt{})
 }
 
-// TODO: rename to make_expr
-pub fn (mut a AST) alloc_expr(expr Expr) ExprId {
+pub fn (mut a AST) make_expr(expr Expr) ExprId {
 	a.exprs << expr
 	return ExprId(u32(a.exprs.len - 1))
 }
 
-// TODO: rename to make_stmt
-pub fn (mut a AST) alloc_stmt(stmt Stmt) StmtId {
+pub fn (mut a AST) make_stmt(stmt Stmt) StmtId {
 	a.stmts << stmt
 	return StmtId(u32(a.stmts.len - 1))
 }

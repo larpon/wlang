@@ -186,7 +186,7 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 					}
 				}
 
-				new_body << code_ast.alloc_stmt(ast.DeclStmt{
+				new_body << code_ast.make_stmt(ast.DeclStmt{
 					pos:      stmt.pos
 					ident:    stmt.ident
 					scope_id: stmt.scope_id
@@ -392,7 +392,7 @@ fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.S
 		...c.comptime_if_compiler
 	}
 	c_nc.ast = unsafe { &code_ast }
-	tmp_expr_stmt_id := code_ast.alloc_stmt(ast.ExprStmt{
+	tmp_expr_stmt_id := code_ast.make_stmt(ast.ExprStmt{
 		expr: if_stmt.cond
 	})
 	c_nc.stmt(tmp_expr_stmt_id)
@@ -575,7 +575,7 @@ fn (mut c Cat) comptime_run_expr(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 				exprs:    code_ast.exprs.clone()
 				stmts:    code_ast.stmts.clone()
 			}
-			code_ast_clone.body << code_ast_clone.alloc_stmt(ast.ExprStmt{
+			code_ast_clone.body << code_ast_clone.make_stmt(ast.ExprStmt{
 				expr: expr.expr // the call expr id
 			})
 
@@ -607,13 +607,13 @@ fn (mut c Cat) comptime_run_expr(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 				value := v.stack_last_popped()
 				return match return_type.type {
 					.f64 {
-						code_ast.alloc_expr(ast.FloatLitExpr{
+						code_ast.make_expr(ast.FloatLitExpr{
 							pos:   expr.pos
 							value: value.literal()
 						})
 					}
 					.int {
-						code_ast.alloc_expr(ast.IntegerLitExpr{
+						code_ast.make_expr(ast.IntegerLitExpr{
 							pos:   expr.pos
 							value: value.literal()
 						})
@@ -702,7 +702,7 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 								if mod_stmt.ident == value.ident {
 									if mod.expr(mod_stmt.value).is_literal() {
 										// Copy literal from module pool into code_ast pool
-										new_val := code_ast.alloc_expr(mod.expr(mod_stmt.value))
+										new_val := code_ast.make_expr(mod.expr(mod_stmt.value))
 										code_ast.set_stmt(stmt_id, ast.DeclStmt{
 											pos:      stmt.pos
 											ident:    stmt.ident

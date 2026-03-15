@@ -44,7 +44,7 @@ pub fn primary_expr(mut p Parser) ast.ExprId {
 	defer { p.next() }
 	match tok.kind {
 		.number {
-			return p.ast.alloc_expr(number_expr('', tok))
+			return p.ast.make_expr(number_expr('', tok))
 		}
 		.string {
 			return p.string_expr()
@@ -53,18 +53,18 @@ pub fn primary_expr(mut p Parser) ast.ExprId {
 			return p.ident_expr()
 		}
 		.key_nil {
-			return p.ast.alloc_expr(ast.NilExpr{
+			return p.ast.make_expr(ast.NilExpr{
 				pos: tok.pos()
 			})
 		}
 		.key_true {
-			return p.ast.alloc_expr(ast.BoolLitExpr{
+			return p.ast.make_expr(ast.BoolLitExpr{
 				pos:   tok.pos()
 				value: true
 			})
 		}
 		.key_false {
-			return p.ast.alloc_expr(ast.BoolLitExpr{
+			return p.ast.make_expr(ast.BoolLitExpr{
 				pos:   tok.pos()
 				value: false
 			})
@@ -92,7 +92,7 @@ pub fn (mut p Parser) expr(bp token.Precedence) ast.ExprId {
 		defer(fn) { p.trace('<', @FN) }
 	}
 	if p.skip() {
-		return p.ast.alloc_expr(ast.error_expr('(${@FILE_LINE}) skip in ${@FN}'))
+		return p.ast.make_expr(ast.error_expr('(${@FILE_LINE}) skip in ${@FN}'))
 	}
 
 	mut tok := p.cur()
@@ -151,7 +151,7 @@ pub fn grouping_expr(mut p Parser) ast.ExprId {
 			pos: start_pos
 		)
 	}
-	return p.ast.alloc_expr(ast.GroupExpr{
+	return p.ast.make_expr(ast.GroupExpr{
 		pos:  start_pos
 		expr: expr
 	})
@@ -165,7 +165,7 @@ pub fn context_expr(mut p Parser) ast.ExprId {
 			pos: start_pos
 		)
 	}
-	return p.ast.alloc_expr(ast.ContextExpr{
+	return p.ast.make_expr(ast.ContextExpr{
 		pos: start_pos
 	})
 }
@@ -226,7 +226,7 @@ pub fn (mut p Parser) ident_expr() ast.ExprId {
 							goto todo_goto
 						}
 						// BUG:
-						return p.ast.alloc_expr(ast.error_expr('TODO: (${@FILE_LINE}) could not get type of ident "${var_type.ident()}", that is a sign of incomplete type parsing: ${err.msg()}'))
+						return p.ast.make_expr(ast.error_expr('TODO: (${@FILE_LINE}) could not get type of ident "${var_type.ident()}", that is a sign of incomplete type parsing: ${err.msg()}'))
 					}
 					fqi := var_scope.name
 					depqi := '${type_scope.name}.${var_type.ident()}'
@@ -246,7 +246,7 @@ pub fn (mut p Parser) ident_expr() ast.ExprId {
 						goto todo_goto
 					}
 					// BUG:
-					return p.ast.alloc_expr(ast.error_expr('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.
+					return p.ast.make_expr(ast.error_expr('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.
 This is probably OK if it is something guarded by compile time logic like:
 * if "${ident}" is a module
 * if "${ident}" is not yet loaded via a "\$load \'...\'" statement'))
@@ -272,7 +272,7 @@ This is probably OK if it is something guarded by compile time logic like:
 	if ident.starts_with_capital() {
 		return p.struct_init_expr()
 	}
-	return p.ast.alloc_expr(ast.IdentExpr{
+	return p.ast.make_expr(ast.IdentExpr{
 		pos:      tok.pos()
 		value:    ident
 		scope_id: p.facts.cur_scope_id()
@@ -285,7 +285,7 @@ pub fn (mut p Parser) string_expr() ast.ExprId {
 	if dlm := tok.lexeme[0] {
 		delim = dlm.ascii_str()
 	}
-	return p.ast.alloc_expr(ast.StringExpr{
+	return p.ast.make_expr(ast.StringExpr{
 		pos:   tok.pos()
 		delim: delim
 		value: tok.lexeme.trim(delim)
@@ -304,7 +304,7 @@ pub fn infix_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 	tok_operator := p.cur()
 	p.next()
 	right := p.expr(tok_operator.precedence())
-	return p.ast.alloc_expr(ast.InfixExpr{
+	return p.ast.make_expr(ast.InfixExpr{
 		pos:      tok_operator.pos()
 		left:     left
 		operator: tok_operator
@@ -323,7 +323,7 @@ pub fn prefix_expr(mut p Parser) ast.ExprId {
 	tok_operator := p.cur()
 	p.next()
 	right := p.expr(.prefix)
-	return p.ast.alloc_expr(ast.PrefixExpr{
+	return p.ast.make_expr(ast.PrefixExpr{
 		pos:      tok_operator.pos()
 		operator: tok_operator
 		right:    right
@@ -342,14 +342,14 @@ pub fn assignment_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 	// De-sugar `<left>++` to `<left> = <left> + 1`
 	if tok_operator.kind == .plus_plus {
 		p.next()
-		one := p.ast.alloc_expr(number_expr('', token.make(.number, '1', tok_operator.pos())))
-		infix := p.ast.alloc_expr(ast.InfixExpr{
+		one := p.ast.make_expr(number_expr('', token.make(.number, '1', tok_operator.pos())))
+		infix := p.ast.make_expr(ast.InfixExpr{
 			pos:      tok_operator.pos()
 			left:     left
 			operator: token.make(.plus, '+', tok_operator.pos())
 			right:    one
 		})
-		return p.ast.alloc_expr(ast.AssignExpr{
+		return p.ast.make_expr(ast.AssignExpr{
 			pos:      tok_operator.pos()
 			left:     left
 			operator: token.make(.assign, '=', tok_operator.pos())
@@ -358,14 +358,14 @@ pub fn assignment_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 	} else if tok_operator.kind == .dash_dash {
 		// De-sugar `<left>--` to `<left> = <left> - 1`
 		p.next()
-		one := p.ast.alloc_expr(number_expr('', token.make(.number, '1', tok_operator.pos())))
-		infix := p.ast.alloc_expr(ast.InfixExpr{
+		one := p.ast.make_expr(number_expr('', token.make(.number, '1', tok_operator.pos())))
+		infix := p.ast.make_expr(ast.InfixExpr{
 			pos:      tok_operator.pos()
 			left:     left
 			operator: token.make(.dash, '-', tok_operator.pos())
 			right:    one
 		})
-		return p.ast.alloc_expr(ast.AssignExpr{
+		return p.ast.make_expr(ast.AssignExpr{
 			pos:      tok_operator.pos()
 			left:     left
 			operator: token.make(.assign, '=', tok_operator.pos())
@@ -377,13 +377,13 @@ pub fn assignment_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 
 	if tok_operator.kind == .plus_assign {
 		// De-sugar `<left> += <right>` to `<left> = <left> + <right>`
-		infix := p.ast.alloc_expr(ast.InfixExpr{
+		infix := p.ast.make_expr(ast.InfixExpr{
 			pos:      tok_operator.pos()
 			left:     left
 			operator: token.make(.plus, '+', tok_operator.pos())
 			right:    right
 		})
-		return p.ast.alloc_expr(ast.AssignExpr{
+		return p.ast.make_expr(ast.AssignExpr{
 			pos:      tok_operator.pos()
 			left:     left
 			operator: token.make(.assign, '=', tok_operator.pos())
@@ -391,13 +391,13 @@ pub fn assignment_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 		})
 	} else if tok_operator.kind == .dash_assign {
 		// De-sugar `<left> -= <right>` to `<left> = <left> - <right>`
-		infix := p.ast.alloc_expr(ast.InfixExpr{
+		infix := p.ast.make_expr(ast.InfixExpr{
 			pos:      tok_operator.pos()
 			left:     left
 			operator: token.make(.dash, '-', tok_operator.pos())
 			right:    right
 		})
-		return p.ast.alloc_expr(ast.AssignExpr{
+		return p.ast.make_expr(ast.AssignExpr{
 			pos:      tok_operator.pos()
 			left:     left
 			operator: token.make(.assign, '=', tok_operator.pos())
@@ -405,13 +405,13 @@ pub fn assignment_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 		})
 	} else if tok_operator.kind == .star_assign {
 		// De-sugar `<left> *= <right>` to `<left> = <left> * <right>`
-		infix := p.ast.alloc_expr(ast.InfixExpr{
+		infix := p.ast.make_expr(ast.InfixExpr{
 			pos:      tok_operator.pos()
 			left:     left
 			operator: token.make(.star, '*', tok_operator.pos())
 			right:    right
 		})
-		return p.ast.alloc_expr(ast.AssignExpr{
+		return p.ast.make_expr(ast.AssignExpr{
 			pos:      tok_operator.pos()
 			left:     left
 			operator: token.make(.assign, '=', tok_operator.pos())
@@ -419,13 +419,13 @@ pub fn assignment_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 		})
 	} else if tok_operator.kind == .slash_assign {
 		// De-sugar `<left> /= <right>` to `<left> = <left> / <right>`
-		infix := p.ast.alloc_expr(ast.InfixExpr{
+		infix := p.ast.make_expr(ast.InfixExpr{
 			pos:      tok_operator.pos()
 			left:     left
 			operator: token.make(.slash, '/', tok_operator.pos())
 			right:    right
 		})
-		return p.ast.alloc_expr(ast.AssignExpr{
+		return p.ast.make_expr(ast.AssignExpr{
 			pos:      tok_operator.pos()
 			left:     left
 			operator: token.make(.assign, '=', tok_operator.pos())
@@ -433,7 +433,7 @@ pub fn assignment_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 		})
 	}
 
-	return p.ast.alloc_expr(ast.AssignExpr{
+	return p.ast.make_expr(ast.AssignExpr{
 		pos:      tok_operator.pos()
 		left:     left
 		operator: tok_operator
@@ -521,7 +521,7 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 		}
 	}
 
-	return p.ast.alloc_expr(ast.CallExpr{
+	return p.ast.make_expr(ast.CallExpr{
 		pos:      start_pos
 		callee:   callee
 		args:     arguments
@@ -558,7 +558,7 @@ pub fn index_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 			pos: p.cur().pos()
 		)
 	}
-	return p.ast.alloc_expr(ast.IndexExpr{
+	return p.ast.make_expr(ast.IndexExpr{
 		left:  left
 		index: idx_expr
 	})
@@ -848,11 +848,11 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 			fn_scope.update(ident, types.Type(fn_type)) or { panic(err) }
 		}
 
-		foreign_body := p.ast.alloc_stmt(ast.BlockStmt{
+		foreign_body := p.ast.make_stmt(ast.BlockStmt{
 			pos:       p.cur().pos()
 			is_scoped: false
 		})
-		return p.ast.alloc_expr(ast.FnExpr{
+		return p.ast.make_expr(ast.FnExpr{
 			pos:         start_pos
 			ident:       ident
 			scope_id:    scope_def_id
@@ -868,13 +868,13 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 	body := p.block_stmt(is_scoped: false)
 	body_stmt := p.ast.stmt(body)
 	if body_stmt is ast.ErrorStmt {
-		return p.ast.alloc_expr(ast.ErrorExpr{
+		return p.ast.make_expr(ast.ErrorExpr{
 			pos:   body_stmt.pos
 			value: body_stmt.value
 		})
 	}
 
-	return p.ast.alloc_expr(ast.FnExpr{
+	return p.ast.make_expr(ast.FnExpr{
 		pos:         start_pos
 		ident:       ident
 		scope_id:    scope_def_id
@@ -928,7 +928,7 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 				} else {
 					eprintln('TODO: (${@FILE_LINE}) type of ident "${l_ident}", is an import and should be dealt with after imports?')
 				}
-				return p.ast.alloc_expr(member_result)
+				return p.ast.make_expr(member_result)
 			}
 			l_type_obj, l_type_scope := p.facts.find_type_or_error(l_var_obj.type.ident(),
 				p.facts.key) or {
@@ -942,7 +942,7 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 			}
 		}
 	}
-	return p.ast.alloc_expr(member_result)
+	return p.ast.make_expr(member_result)
 }
 
 // <ident>{ f1: <expr>, f2: ... }
@@ -952,7 +952,7 @@ pub fn (mut p Parser) struct_init_expr() ast.ExprId {
 		defer(fn) { p.trace('<', @FN) }
 	}
 	if p.skip() {
-		return p.ast.alloc_expr(ast.error_expr('(${@FILE_LINE}) skip ${@FN}'))
+		return p.ast.make_expr(ast.error_expr('(${@FILE_LINE}) skip ${@FN}'))
 	}
 	mut tok := p.cur()
 	start_pos := tok.pos()
@@ -1019,7 +1019,7 @@ pub fn (mut p Parser) struct_init_expr() ast.ExprId {
 		}
 	}
 
-	return p.ast.alloc_expr(ast.StructInitExpr{
+	return p.ast.make_expr(ast.StructInitExpr{
 		pos:        start_pos
 		type_ident: ident.lexeme
 		fields:     fields
@@ -1065,10 +1065,10 @@ pub fn (mut p Parser) array_init_expr() ast.ExprId {
 				pos: start_pos.extend(p.cur().pos())
 			)
 		}
-		return p.ast.alloc_expr(ast.ArrayInitExpr{
+		return p.ast.make_expr(ast.ArrayInitExpr{
 			pos:  start_pos
 			type: type
-			len:  p.ast.alloc_expr(ast.IntegerLitExpr{
+			len:  p.ast.make_expr(ast.IntegerLitExpr{
 				pos:   start_pos
 				value: '0'
 			})
@@ -1107,13 +1107,13 @@ pub fn (mut p Parser) array_init_expr() ast.ExprId {
 		)
 	}
 
-	return p.ast.alloc_expr(ast.ArrayInitExpr{
+	return p.ast.make_expr(ast.ArrayInitExpr{
 		pos:   start_pos
 		type:  type
 		exprs: exprs
 		// init  ExprId
 		// cap   ExprId
-		len: p.ast.alloc_expr(ast.IntegerLitExpr{
+		len: p.ast.make_expr(ast.IntegerLitExpr{
 			pos:   start_pos
 			value: '${exprs.len}'
 		})
@@ -1211,14 +1211,14 @@ pub fn (mut p Parser) map_init_expr() ast.ExprId {
 		}
 	}
 
-	return p.ast.alloc_expr(ast.MapInitExpr{
+	return p.ast.make_expr(ast.MapInitExpr{
 		pos:        start_pos
 		key_type:   key_type
 		value_type: value_type
 		kv_exprs:   kv_exprs
 		// init  ExprId
 		// cap   ExprId
-		len: p.ast.alloc_expr(ast.IntegerLitExpr{
+		len: p.ast.make_expr(ast.IntegerLitExpr{
 			pos:   start_pos
 			value: '${kv_exprs.len}'
 		})
@@ -1282,7 +1282,7 @@ pub fn (mut p Parser) comp_time_expr() ast.ExprId {
 		}
 	}
 
-	return p.ast.alloc_expr(ast.CompTimeExpr{
+	return p.ast.make_expr(ast.CompTimeExpr{
 		pos:   start_pos
 		ident: compile_time_ident
 		expr:  expr

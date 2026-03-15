@@ -12,8 +12,6 @@ Then parse files normally, this ensures all types are known in a normal parse mo
 
 ## TODO semi-important
 
-rename alloc_expr/stmt -> make_expr/stmt
-
 use flat AST run-through, if possible, instead of:
 * usage_collect_cb
 * fill_struct_init_defaults_cb
