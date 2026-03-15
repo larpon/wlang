@@ -25,6 +25,7 @@ pub type Expr = ErrorExpr
 	| GroupExpr // (<expr>)
 	| FnExpr // fn<?ident>(<args>) <type> ?<{body}>
 	| CompTimeExpr // $<ident> <expr>
+	| ContextExpr // context
 
 // | Comment
 
@@ -49,7 +50,7 @@ pub fn (e &Expr) lookup_ident(a &AST, ident string) ?Expr {
 				return e
 			}
 		}
-		ErrorExpr, NilExpr, BoolLitExpr, FloatLitExpr, IntegerLitExpr, StringExpr {}
+		ErrorExpr, NilExpr, BoolLitExpr, FloatLitExpr, IntegerLitExpr, StringExpr, ContextExpr {}
 		InfixExpr {
 			if expr := a.expr(e.left).lookup_ident(a, ident) {
 				return expr
@@ -223,6 +224,9 @@ pub fn (e Expr) scope_string(a &AST) string {
 		}
 		CompTimeExpr {
 			'($${e.ident} ${a.expr(e.expr).scope_string(a)})'
+		}
+		ContextExpr {
+			'context'
 		}
 	}
 }
@@ -527,6 +531,12 @@ pub mut:
 	ident w.CompileTimeIdent
 	expr  ExprId
 	// scope_id string
+}
+
+// context
+pub struct ContextExpr {
+pub:
+	pos w.Pos
 }
 
 pub fn expr_literal_string(expr Expr) ?string {

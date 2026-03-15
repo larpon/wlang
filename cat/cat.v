@@ -6,6 +6,7 @@ module cat
 import w
 import w.ast
 import w.dag
+import w.token
 import w.vm
 import w.facts as _ { Facts, ScopeKey, Usage }
 import w.types
@@ -320,11 +321,18 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 		return
 	}
 
+	c.facts.has_context = ast_uses_context(code_ast)
+
 	$if trace_facts ? {
 		if c.facts.has_main_fn {
 			eprintln('> facts AST "${code_ast.scope_id}" (${code_ast.type}) has main function')
 		} else {
 			eprintln('> facts AST "${code_ast.scope_id}" (${code_ast.type}) has NO main function')
+		}
+		if c.facts.has_context {
+			eprintln('> facts AST "${code_ast.scope_id}" (${code_ast.type}) uses context')
+		} else {
+			eprintln('> facts AST "${code_ast.scope_id}" (${code_ast.type}) does NOT use context')
 		}
 	}
 }
@@ -456,8 +464,8 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 }
 
 // TODO: find a much nicer solution for this.
-fn usage_collect_cb(mut code_ast ast.AST, node ast.Node, user_ptr voidptr) ast.FnVisitControl {
-	mut facts := unsafe { &Facts(user_ptr) }
+fn usage_collect_cb(mut code_ast ast.AST, node ast.Node, user_data voidptr) ast.FnVisitControl {
+	mut facts := unsafe { &Facts(user_data) }
 	match node {
 		ast.ExprId {
 			expr := code_ast.expr(node)
@@ -541,6 +549,16 @@ fn usage_collect_cb(mut code_ast ast.AST, node ast.Node, user_ptr voidptr) ast.F
 									}
 								}
 							}
+						} else if callee_left is ast.ContextExpr {
+							// context.method() - track usage so method is included in scripts
+							type_opt, type_scope := facts.find_type(w.c_context_ident,
+								key)
+							if type_opt != none {
+								sident_scope_id := '${type_scope.name}.${w.c_context_ident}.${callee.ident}'
+								facts.update_usage(call_expr.scope_id, sident_scope_id,
+									rt_calls: 1
+								)
+							}
 						} else {
 							panic('(${@FILE_LINE}) unexpected type "${callee_left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
 						}
@@ -557,7 +575,7 @@ fn usage_collect_cb(mut code_ast ast.AST, node ast.Node, user_ptr voidptr) ast.F
 						}
 					}
 					ast.CallExpr {
-						usage_collect_cb(mut code_ast, ast.Node(call_expr.callee), user_ptr)
+						usage_collect_cb(mut code_ast, ast.Node(call_expr.callee), user_data)
 					}
 					else {
 						panic('(${@FILE_LINE}) unsupported CallExpr callee: ${callee.type_name()}')
@@ -599,6 +617,8 @@ fn usage_collect_cb(mut code_ast ast.AST, node ast.Node, user_ptr voidptr) ast.F
 							}
 						}
 					}
+				} else if callee_left is ast.ContextExpr {
+					// context.field - no usage tracking needed
 				} else {
 					panic('(${@FILE_LINE}) unexpected type "${callee_left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
 				}
@@ -618,8 +638,8 @@ fn usage_collect_cb(mut code_ast ast.AST, node ast.Node, user_ptr voidptr) ast.F
 	return ast.FnVisitControl{}
 }
 
-fn fill_struct_init_defaults_cb(mut code_ast ast.AST, node ast.Node, user_ptr voidptr) ast.FnVisitControl {
-	mut facts := unsafe { &Facts(user_ptr) }
+fn fill_struct_init_defaults_cb(mut code_ast ast.AST, node ast.Node, user_data voidptr) ast.FnVisitControl {
+	mut facts := unsafe { &Facts(user_data) }
 	match node {
 		ast.StmtId {
 			stmt := code_ast.stmt(node)
@@ -819,6 +839,11 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 			code_ast.body << stmt_id
 		}
 
+		// Initialize the implicit context before calling main (only if context is used)
+		if facts.has_context {
+			code_ast.body << make_context_init_stmt(mut code_ast, code_ast.scope_id)
+		}
+
 		code_ast.body << code_ast.alloc_stmt(ast.ExprStmt{
 			expr: code_ast.alloc_expr(ast.CallExpr{
 				callee:   code_ast.alloc_expr(ast.IdentExpr{
@@ -851,10 +876,75 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 			}
 		}
 		if new_body.len > 0 {
+			if facts.has_context {
+				new_body << make_context_init_stmt(mut code_ast, code_ast.scope_id)
+			}
 			new_body << code_ast.body
 			code_ast.body = new_body.clone()
+		} else if facts.has_context {
+			mut new_body2 := []ast.StmtId{}
+			new_body2 << make_context_init_stmt(mut code_ast, code_ast.scope_id)
+			new_body2 << code_ast.body
+			code_ast.body = new_body2.clone()
+		}
+	} else if facts.has_context {
+		mut new_body := []ast.StmtId{}
+		new_body << make_context_init_stmt(mut code_ast, code_ast.scope_id)
+		new_body << code_ast.body
+		code_ast.body = new_body.clone()
+	}
+}
+
+// ast_uses_context returns true if any node in the AST pools is a ContextExpr or ContextPushStmt.
+fn ast_uses_context(a &ast.AST) bool {
+	for expr in a.exprs {
+		if expr is ast.ContextExpr {
+			return true
 		}
 	}
+	for stmt in a.stmts {
+		if stmt is ast.ContextPushStmt {
+			return true
+		}
+	}
+	return false
+}
+
+// TODO: make genralized way for the CAT generate `AST` nodes from code snippets? I.e. spin up a lexer and parser
+// with separate facts? Maybe put in a cat/gen.v file?
+
+// make_context_init_stmt generates `AST` nodes for `context = Context{user_index: 0, user_data: nil}`.
+// This initializes the implicit context at the start of the program/script.
+fn make_context_init_stmt(mut code_ast ast.AST, scope_id string) ast.StmtId {
+	// `Context{user_index: 0, user_data: nil}`
+	fields := [
+		ast.KeyValueExpr{
+			key:   code_ast.alloc_expr(ast.IdentExpr{
+				value:    'user_index'
+				scope_id: scope_id
+			})
+			value: code_ast.alloc_expr(ast.IntegerLitExpr{
+				value: '0'
+			})
+		},
+		ast.KeyValueExpr{
+			key:   code_ast.alloc_expr(ast.IdentExpr{
+				value:    'user_data'
+				scope_id: scope_id
+			})
+			value: code_ast.alloc_expr(ast.NilExpr{})
+		},
+	]
+	return code_ast.alloc_stmt(ast.ExprStmt{
+		expr: code_ast.alloc_expr(ast.AssignExpr{
+			left:     code_ast.alloc_expr(ast.ContextExpr{})
+			operator: token.make(.assign, '=', w.Pos{})
+			right:    code_ast.alloc_expr(ast.StructInitExpr{
+				type_ident: w.c_context_ident
+				fields:     fields
+			})
+		})
+	})
 }
 
 @[params; if trace_parser ?]

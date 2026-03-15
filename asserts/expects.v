@@ -118,3 +118,18 @@ fn call_and_run(mut v vm.VM, closure bc.Closure, facts &Facts) !vm.Result {
 	}
 	return res
 }
+
+// context_init_offset returns the bytecode offset where the context initialization ends
+// (i.e., the first byte of user code). It finds the first `set_context` opcode and
+// skips past its trailing `nil` + `pop`. Returns 0 if no context init is present.
+pub fn context_init_offset(chunk bc.Chunk) int {
+	for i := 0; i < chunk.code.len; i++ {
+		op := bc.OpCode.from(chunk.code[i]) or { continue }
+		if op == .set_context {
+			return i + bc.Chunk.instruction_size(.set_context) + bc.Chunk.instruction_size(.nil) +
+				bc.Chunk.instruction_size(.pop)
+		}
+		i += bc.Chunk.instruction_operands(op)
+	}
+	return 0
+}

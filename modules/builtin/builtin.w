@@ -23,6 +23,15 @@ fn dealloc(ptr &void) {
 	mem.free(ptr)
 }
 
+struct Context {
+  user_index int = 0
+  user_data  &void = nil
+}
+
+fn (c Context) test_method() int {
+  return c.user_index + 1
+}
+
 struct Pop {
   gg u8 = 1
 }

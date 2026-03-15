@@ -24,6 +24,7 @@ mut:
 pub mut:
 	key         ScopeKey = c_default_key
 	has_main_fn bool
+	has_context bool
 	stats       Stats
 	scopes      map[string]&Scope
 	modules     map[string]ast.AST

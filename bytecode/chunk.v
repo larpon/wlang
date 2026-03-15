@@ -43,6 +43,10 @@ pub enum OpCode as u8 {
 	index
 	call
 	call_ffi
+	get_context
+	set_context
+	context_push
+	context_pop
 	loop_end
 	debug // operands: kind u8 + value u16 (3 operand bytes = 4 bytes total)
 	code_end
@@ -109,7 +113,7 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 	return match op_code {
 		.nil, .return, .return_value, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide,
 		.not, .negate, .true, .false, .print, .pop, .index, .current_closure, .member_get,
-		.member_set {
+		.member_set, .get_context, .set_context, .context_push, .context_pop {
 			0
 		}
 		.constant, .struct, .array, .map, .call, .get_local, .set_local, .get_global, .set_global,

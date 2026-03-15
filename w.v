@@ -10,6 +10,7 @@ pub const c_builtin_scope = 'global.builtin'
 pub const c_main_fn_ident = 'main'
 pub const c_main_fn_scope = 'global.main'
 pub const c_main_fn_scope_id = 'global.main.main'
+pub const c_context_ident = 'Context'
 pub const c_program_fn_ident = '<program>'
 pub const c_module_fn_ident = '<module>'
 
@@ -120,6 +121,8 @@ pub enum Keyword as u16 {
 	// pub
 	// static
 	// volatile
+	context
+	push_context
 	unsafe
 	spawn
 	_end_ // NOTE: _end_ is a marker/count, not a keyword...

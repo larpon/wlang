@@ -220,7 +220,20 @@ pub fn (mut v VM) call(callee bc.Closure, arg_count int) ! {
 	$if debug_execution ? {
 		v.disassemble(bc.Value(callee).debug(), callee.fun.chunk)
 	}
-	frame := v.new_frame(callee, v.stack_ip - arg_count)!
+	caller_context := if v.frames_index > 0 {
+		v.current_frame().context
+	} else {
+		bc.Struct{
+			ident: w.c_context_ident
+		}
+	}
+	mut frame := v.new_frame(callee, v.stack_ip - arg_count)!
+	// Propagate context from caller to callee (clone fields for scoped semantics)
+	// TODO: this allows for custom comptime fields, do we want this - and do we want it in the Frame even?
+	frame.context = bc.Struct{
+		ident:  caller_context.ident
+		fields: caller_context.fields.clone()
+	}
 	v.frame_push(frame)
 }
 
@@ -673,6 +686,40 @@ pub fn (mut v VM) run(closure bc.Closure) !Result {
 				}
 				v.stack_push(current_closure)
 			}
+			.get_context {
+				$if debug_execution ? {
+					eprintln('${instruction_header(frame, instruction)} stack << context')
+				}
+				v.stack_push(frame.context)
+			}
+			.set_context {
+				ctx_value := v.stack_pop()
+				if ctx_value is bc.Struct {
+					frame.context = ctx_value
+					$if debug_execution ? {
+						eprintln('${instruction_header(frame, instruction)} context = ${bc.Value(ctx_value).debug()}')
+					}
+				} else {
+					v.runtime_error('(${@FILE_LINE}) set_context expected Struct, got ${ctx_value.type_name()}')
+					return .runtime_error
+				}
+			}
+			.context_push {
+				// Save current context (clone to preserve it), continue with current as active
+				frame.context_stack << bc.Struct{
+					ident:  frame.context.ident
+					fields: frame.context.fields.clone()
+				}
+				$if debug_execution ? {
+					eprintln('${instruction_header(frame, instruction)} saved context (depth: ${frame.context_stack.len})')
+				}
+			}
+			.context_pop {
+				frame.context = frame.context_stack.pop()
+				$if debug_execution ? {
+					eprintln('${instruction_header(frame, instruction)} restored context (depth: ${frame.context_stack.len})')
+				}
+			}
 			.member_get {
 				member := v.stack_pop() as string
 				left := v.stack_pop()
@@ -954,7 +1001,7 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}"')
 			// return offset + 1 + 1
 		}
-		.member_get, .member_set {
+		.member_get, .member_set, .get_context, .set_context, .context_push, .context_pop {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 		}
 		.get_global, .set_global {

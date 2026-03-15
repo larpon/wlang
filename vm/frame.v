@@ -14,6 +14,9 @@ pub mut:
 	cur_line   int
 	cur_col    int
 	cur_source w.InputId
+	// implicit context
+	context       bc.Struct
+	context_stack []bc.Struct // TODO: make it fixed size?? Only used for `push_context { ... }`
 }
 
 fn (mut f Frame) read_byte() u8 {

@@ -74,4 +74,5 @@ fn (mut p Parser) register_token_lookups() {
 	p.register_prefix(.lpar, grouping_expr)
 
 	p.register_prefix(.key_fn, fn_expr)
+	p.register_prefix(.key_context, context_expr)
 }

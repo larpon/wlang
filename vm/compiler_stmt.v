@@ -68,6 +68,9 @@ pub fn (mut c Compiler) stmt(id ast.StmtId) {
 			eprintln('TODO: (${@FILE_LINE}) the compile time statement "${stmt.ident}" should have been handled in the CAT. Maybe the CAT is calling this function, in which case it is maybe ok?')
 			// panic('(${@FILE_LINE}) the compile time statement "${stmt.ident}" should have been handled in the CAT:\n${stmt}')
 		}
+		ast.ContextPushStmt {
+			c.context_push_stmt(stmt)
+		}
 		ast.ImportStmt {
 			// ImportStmt is resolved at compile time (CAT stage) and should never reach the VM compiler
 			eprintln('TODO: (${@FILE_LINE}) ImportStmt should have been handled in the CAT:\n${stmt}')
@@ -228,6 +231,12 @@ pub fn (mut c Compiler) struct_decl_stmt(stmt ast.StructDeclStmt) {
 	for field in stmt.fields {
 		c.define_var(field.ident, scope: .member, is_const: true)
 	}
+}
+
+pub fn (mut c Compiler) context_push_stmt(stmt ast.ContextPushStmt) {
+	c.emit_op(.context_push)
+	c.stmt(stmt.body)
+	c.emit_op(.context_pop)
 }
 
 pub fn (mut c Compiler) assert_stmt(stmt ast.AssertStmt) {

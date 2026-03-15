@@ -956,7 +956,8 @@ pub fn comptime_stats_stmt(a &ast.AST, stmt ast.Stmt) StatsComptime {
 				sc.add(comptime_stats_stmt(a, a.stmt(stmt.else)))
 			}
 		}
-		ast.BreakStmt, ast.ContinueStmt, ast.ErrorStmt, ast.SemicolonStmt, ast.ImportStmt {}
+		ast.BreakStmt, ast.ContinueStmt, ast.ErrorStmt, ast.SemicolonStmt, ast.ImportStmt,
+		ast.ContextPushStmt {}
 		ast.StructDeclStmt {
 			panic('missing implementation in comptime_stats_stmt')
 		}

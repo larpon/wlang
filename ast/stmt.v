@@ -20,6 +20,7 @@ pub type Stmt = ErrorStmt
 	| SemicolonStmt
 	| CompTimeStmt
 	| ImportStmt
+	| ContextPushStmt
 
 // | Comment
 
@@ -114,6 +115,9 @@ pub fn (s &Stmt) lookup_ident(a &AST, ident string) ?Expr {
 		}
 		ImportStmt {
 			return none
+		}
+		ContextPushStmt {
+			return a.stmt(s.body).lookup_ident(a, ident)
 		}
 	}
 	return none
@@ -213,6 +217,9 @@ pub fn (s Stmt) scope_string(a &AST) string {
 		}
 		ImportStmt {
 			'\$import ${a.expr(s.source).scope_string(a)} as ${s.alias}'
+		}
+		ContextPushStmt {
+			'push_context { ${a.stmt(s.body).scope_string(a)} }'
 		}
 	}
 }
@@ -392,6 +399,13 @@ pub mut:
 	ident w.CompileTimeIdent
 	stmt  StmtId
 	// scope_id string
+}
+
+// push_context { <body> }
+pub struct ContextPushStmt {
+pub:
+	pos  w.Pos
+	body StmtId
 }
 
 // $import source [as alias]

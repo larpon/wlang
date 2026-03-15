@@ -12,6 +12,9 @@ import w.bytecode as bc
 pub fn (mut c Compiler) expr(id ast.ExprId) {
 	expr := c.ast.expr(id)
 	match expr {
+		ast.ContextExpr {
+			c.emit_op(.get_context)
+		}
 		ast.NilExpr {
 			c.emit_op(.nil)
 		}
@@ -112,6 +115,16 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				return
 			}
 
+			// handles `context = <expr>` (full context replacement)
+			if op_code == .get_context {
+				// TODO: should only be allowed for internals - probably needs a checker check
+				c.remove_last_op()
+				c.expr(expr.right)
+				c.emit_op(.set_context)
+				c.emit_op(.nil)
+				return
+			}
+
 			assert bc.Chunk.instruction_operands(op_code) == 1
 			if op_code !in [bc.OpCode.get_global, .get_local] {
 				c.error('Unexpected OpCode (op_code == ${op_code})',
@@ -177,7 +190,35 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 		ast.MemberExpr {
 			ident := expr.ident
 			left_expr := c.ast.expr(expr.left)
-			if left_expr is ast.IdentExpr {
+			if left_expr is ast.ContextExpr {
+				// Look up the Context struct type to distinguish fields from methods
+				key := ScopeKey.from_id(expr.scope_id)
+				mut mfacts := c.facts()
+				type_opt, type_scope := mfacts.find_type_or_error(w.c_context_ident, key) or {
+					// Fallback: assume field access
+					c.emit_op(.get_context)
+					c.emit_constant(ident)
+					c.emit_op(.member_get)
+					return
+				}
+				if type_opt is types.Struct {
+					if type_opt.has_field(ident) {
+						// Field: push context, push field name, get field
+						c.emit_op(.get_context)
+						c.emit_constant(ident)
+						c.emit_op(.member_get)
+					} else {
+						// Method: emit get_global with the stored global index
+						method_key := '${type_scope.name}.${w.c_context_ident}.${ident}'
+						global_index := mfacts.vm_struct_method_index_get(method_key)
+						c.emit_op_byte(.get_global, u8(global_index))
+					}
+				} else {
+					c.emit_op(.get_context)
+					c.emit_constant(ident)
+					c.emit_op(.member_get)
+				}
+			} else if left_expr is ast.IdentExpr {
 				ident_left := left_expr.value
 				key := ScopeKey.from_id(expr.scope_id)
 				obj_opt, _ := c.facts().find_object(ident_left, key)

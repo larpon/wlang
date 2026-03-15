@@ -58,11 +58,13 @@ pub fn (mut a AST) init_pools() {
 	a.stmts << Stmt(ErrorStmt{})
 }
 
+// TODO: rename to make_expr
 pub fn (mut a AST) alloc_expr(expr Expr) ExprId {
 	a.exprs << expr
 	return ExprId(u32(a.exprs.len - 1))
 }
 
+// TODO: rename to make_stmt
 pub fn (mut a AST) alloc_stmt(stmt Stmt) StmtId {
 	a.stmts << stmt
 	return StmtId(u32(a.stmts.len - 1))
@@ -174,6 +176,9 @@ pub fn (mut a AST) visit_stmt(id StmtId, fun FnVisitNode, ctx voidptr) {
 			if stmt.else != c_nothing {
 				a.visit_stmt(stmt.else, fun, ctx)
 			}
+		}
+		ContextPushStmt {
+			a.visit_stmt(stmt.body, fun, ctx)
 		}
 		BreakStmt, ContinueStmt, ErrorStmt, SemicolonStmt, ImportStmt {}
 		StructDeclStmt {
@@ -478,6 +483,12 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 				pos:    s.pos
 				source: s.source.offset(expr_off)
 				alias:  s.alias
+			})
+		}
+		ContextPushStmt {
+			Stmt(ContextPushStmt{
+				pos:  s.pos
+				body: s.body.offset(stmt_off)
 			})
 		}
 		// Leaf nodes - no children to offset

@@ -184,6 +184,8 @@ pub enum Kind as u16 {
 	// key_pub
 	// key_static
 	// key_volatile
+	key_context
+	key_push_context
 	key_unsafe
 	key_spawn
 	keywords_end

@@ -60,6 +60,16 @@ pub fn (mut p Parser) stmt() ast.StmtId {
 		.key_return {
 			p.return_stmt()
 		}
+		.key_push_context {
+			p.context_push_stmt()
+		}
+		.key_context {
+			// `context` in statement position is an expression (e.g. `context.field = value`)
+			p.ast.alloc_stmt(ast.ExprStmt{
+				pos:  tok.pos()
+				expr: p.expr(.lowest)
+			})
+		}
 		.dollar {
 			p.comp_time_stmt()
 		}
@@ -551,6 +561,25 @@ pub fn (mut p Parser) return_stmt() ast.StmtId {
 	return p.ast.alloc_stmt(ast.ReturnStmt{
 		pos:  pos
 		expr: expr
+	})
+}
+
+// context_push_stmt parses `push_context { <body> }`
+pub fn (mut p Parser) context_push_stmt() ast.StmtId {
+	$if trace_parser ? {
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+	}
+	pos := p.cur().pos()
+	p.expect(.key_push_context) or {
+		return p.error_stmt('(${@FILE_LINE}) could not parse push_context statement: ${err.msg()}',
+			pos: pos
+		)
+	}
+	body := p.block_stmt()
+	return p.ast.alloc_stmt(ast.ContextPushStmt{
+		pos:  pos
+		body: body
 	})
 }
 

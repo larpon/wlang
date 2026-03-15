@@ -145,6 +145,9 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			mut src := f.expr(a, stmt.source)
 			s += '${indents}\$import ${src} as ${stmt.alias}\n'
 		}
+		ContextPushStmt {
+			s += '${indents}push_context ${f.walk(a, stmt.body)}'
+		}
 	}
 	return s
 }
@@ -260,6 +263,9 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 		}
 		CompTimeExpr {
 			'$${e.ident} ${f.expr(a, e.expr)}'
+		}
+		ContextExpr {
+			'context'
 		}
 	}
 }

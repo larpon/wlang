@@ -157,6 +157,19 @@ pub fn grouping_expr(mut p Parser) ast.ExprId {
 	})
 }
 
+// context_expr (Prefix/NUD) parses the `context` keyword as an expression.
+pub fn context_expr(mut p Parser) ast.ExprId {
+	start_pos := p.cur().pos()
+	p.expect(.key_context) or {
+		return p.error_expr('(${@FILE_LINE}) could not parse context expression: ${err.msg()}',
+			pos: start_pos
+		)
+	}
+	return p.ast.alloc_expr(ast.ContextExpr{
+		pos: start_pos
+	})
+}
+
 pub fn (mut p Parser) ident_expr() ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
@@ -501,6 +514,9 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 						arguments << callee_expr.left
 					}
 				}
+			} else if left_expr is ast.ContextExpr {
+				// context.method() - add context as the receiver argument
+				arguments << callee_expr.left
 			}
 		}
 	}
