@@ -66,6 +66,7 @@ pub mut:
 	anonymous       int
 	decl_stack      []DeclData
 	depth           int
+	depth_limit     u8
 }
 
 pub struct Parser {
@@ -292,7 +293,7 @@ pub fn (mut p Parser) parse() !ast.AST {
 }
 
 fn (mut p Parser) skip() bool {
-	skip := p.mode == .types && p.state.depth > 0
+	skip := p.mode == .types && p.state.depth > p.state.depth_limit
 	if skip {
 		for !p.done() {
 			tok := p.next()

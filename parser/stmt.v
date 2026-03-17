@@ -767,7 +767,15 @@ pub fn (mut p Parser) struct_field_decl() !ast.StructField {
 
 	mut default_value := ast.ExprId(ast.c_nothing)
 	if p.match(.assign) {
-		default_value = p.expr(.lowest)
+		if p.mode == .types {
+			// Raise skip depth limit so p.expr()'s p.skip() doesn't
+			// consume remaining struct fields (skip triggers on depth > limit).
+			p.state.depth_limit++
+			default_value = p.expr(.lowest)
+			p.state.depth_limit--
+		} else {
+			default_value = p.expr(.lowest)
+		}
 	}
 
 	p.match(.semicolon) // Allow trailing semicolons: `struct St { f1 int; f2 int }`
