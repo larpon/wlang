@@ -179,7 +179,11 @@ fn gen_ffi_arg(ffi_fn bc.FFIFn, args []bc.Value, offset int, mut ff_types []&ffi
 
 	if param.type is types.Pointer {
 		ff_types[offset] = ffi.type_pointer_ref
-		val_store[offset] = u64(args[offset] as bc.Pointer)
+		val_store[offset] = if args[offset] is bc.Nil {
+			u64(0)
+		} else {
+			u64(args[offset] as bc.Pointer)
+		}
 		return
 	}
 
