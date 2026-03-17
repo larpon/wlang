@@ -638,38 +638,39 @@ fn usage_collect_cb(mut code_ast ast.AST, node ast.Node, user_data voidptr) ast.
 	return ast.FnVisitControl{}
 }
 
-fn fill_struct_init_defaults_cb(mut code_ast ast.AST, node ast.Node, user_data voidptr) ast.FnVisitControl {
-	mut facts := unsafe { &Facts(user_data) }
-	match node {
-		ast.StmtId {
-			stmt := code_ast.stmt(node)
-			if stmt is ast.StructDeclStmt {
-				scope_id := stmt.scope_id()
-				type_opt, _ := facts.find_type(stmt.ident, ScopeKey.from_id(stmt.scope_id))
-				if type_type := type_opt {
-					if type_type is types.Struct {
-						mut st := type_type
-						mut changed := false
-						for i, field in st.fields {
-							if field.default_literal == none {
-								if ast_field := stmt.get_field(field.ident) {
-									if ast_field.default != ast.ExprId(ast.c_nothing) {
-										d := code_ast.expr(ast_field.default)
-										if lit := ast.expr_literal_string(d) {
-											st.fields[i].default_literal = lit
-											changed = true
-										} else if d is ast.IdentExpr {
-											// const ref: resolve from AST body
-											for body_stmt_id in code_ast.body {
-												body_stmt := code_ast.stmt(body_stmt_id)
-												if body_stmt is ast.DeclStmt {
-													if body_stmt.ident == d.value {
-														if body_lit := ast.expr_literal_string(code_ast.expr(body_stmt.value)) {
-															st.fields[i].default_literal = body_lit
-															changed = true
-														}
-														break
+// fill_struct_init_defaults iterates the AST and fill in struct default values
+fn (mut c Cat) fill_struct_init_defaults(mut code_ast ast.AST) {
+	mut facts := c.facts
+
+	// update default_literal in types for all `StructDeclStmt`
+	for i := 1; i < code_ast.stmts.len; i++ {
+		stmt := code_ast.stmts[i]
+		if stmt is ast.StructDeclStmt {
+			scope_id := stmt.scope_id()
+			type_opt, _ := facts.find_type(stmt.ident, ScopeKey.from_id(stmt.scope_id))
+			if type_type := type_opt {
+				if type_type is types.Struct {
+					mut st := type_type
+					mut changed := false
+					for fi, field in st.fields {
+						if field.default_literal == none {
+							if ast_field := stmt.get_field(field.ident) {
+								if ast_field.default != ast.ExprId(ast.c_nothing) {
+									d := code_ast.expr(ast_field.default)
+									if lit := ast.expr_literal_string(d) {
+										st.fields[fi].default_literal = lit
+										changed = true
+									} else if d is ast.IdentExpr {
+										// const ref: resolve from AST body
+										for body_stmt_id in code_ast.body {
+											body_stmt := code_ast.stmt(body_stmt_id)
+											if body_stmt is ast.DeclStmt {
+												if body_stmt.ident == d.value {
+													if body_lit := ast.expr_literal_string(code_ast.expr(body_stmt.value)) {
+														st.fields[fi].default_literal = body_lit
+														changed = true
 													}
+													break
 												}
 											}
 										}
@@ -677,41 +678,36 @@ fn fill_struct_init_defaults_cb(mut code_ast ast.AST, node ast.Node, user_data v
 								}
 							}
 						}
-						if changed {
-							mut scope := facts.scope(ScopeKey.from_id(scope_id))
-							scope.update(stmt.ident, types.Type(st)) or {}
-						}
+					}
+					if changed {
+						mut scope := facts.scope(ScopeKey.from_id(scope_id))
+						scope.update(stmt.ident, types.Type(st)) or {}
 					}
 				}
 			}
 		}
-		ast.ExprId {
-			expr := code_ast.expr(node)
-			if expr is ast.StructInitExpr {
-				type_opt, scope := facts.find_type(expr.type_ident, ScopeKey.from_id(code_ast.scope_id))
-				if type_type := type_opt {
-					if type_type is types.Struct {
-						fqi := '${scope.name}.${expr.type_ident}'
-						mut sie := expr
-						for field in type_type.fields {
-							if !sie.has_field(code_ast, field.ident) {
-								sie.add_field(mut code_ast, field.ident, fqi, ast.field_default_expr(mut code_ast,
-									field))
-							}
-						}
-						// Write modified StructInitExpr back to pool
-						code_ast.set_expr(node, sie)
-					}
-				}
-			}
-		}
-		else {}
 	}
-	return ast.FnVisitControl{}
-}
 
-fn (mut c Cat) fill_struct_init_defaults(mut code_ast ast.AST) {
-	code_ast.visit_node(fill_struct_init_defaults_cb, c.facts)
+	// fill missing fields with defaults on `StructInitExpr`
+	for i := 1; i < code_ast.exprs.len; i++ {
+		expr := code_ast.exprs[i]
+		if expr is ast.StructInitExpr {
+			type_opt, scope := facts.find_type(expr.type_ident, ScopeKey.from_id(code_ast.scope_id))
+			if type_type := type_opt {
+				if type_type is types.Struct {
+					fqi := '${scope.name}.${expr.type_ident}'
+					mut sie := expr
+					for field in type_type.fields {
+						if !sie.has_field(code_ast, field.ident) {
+							sie.add_field(mut code_ast, field.ident, fqi, ast.field_default_expr(mut code_ast,
+								field))
+						}
+					}
+					code_ast.set_expr(ast.ExprId(u32(i)), sie)
+				}
+			}
+		}
+	}
 }
 
 // rewrite rewrites the program AST in various ways that makes the program more reliable.
