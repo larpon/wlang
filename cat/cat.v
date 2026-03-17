@@ -642,6 +642,9 @@ fn usage_collect_cb(mut code_ast ast.AST, node ast.Node, user_data voidptr) ast.
 fn (mut c Cat) fill_struct_init_defaults(mut code_ast ast.AST) {
 	mut facts := c.facts
 
+	// TODO: the parser has defunct logic that sets `none` no matter what, that should probably be removed since we use
+	// this step anyway...
+
 	// update default_literal in types for all `StructDeclStmt`
 	for i := 1; i < code_ast.stmts.len; i++ {
 		stmt := code_ast.stmts[i]
