@@ -285,9 +285,9 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 	sym := c.symbols[ident] or {
 		if c.enclosing != unsafe { nil } {
 			mut symbol := c.enclosing.resolve_var(ident)!
-			if symbol.scope == .global {
+			if symbol.scope !in [.local, .free] {
 				$if trace_compiler ? {
-					eprintln('< (${ptr_str(c)}) ${@FN} from global enclosing "${symbol.ident}" @${symbol.index} (${symbol.scope})')
+					eprintln('< (${ptr_str(c)}) ${@FN} from enclosing "${symbol.ident}" @${symbol.index} (${symbol.scope})')
 				}
 				return symbol
 			}
