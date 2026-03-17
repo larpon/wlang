@@ -115,6 +115,8 @@ pub mut:
 	stop bool
 }
 
+// TODO: 2026-03-17 visit_node, visit_stmt, and visit_expr are currently unused.
+// Currently everything uses the flat AST pool iteration which is faster.
 pub fn (mut a AST) visit_node(fun FnVisitNode, ctx voidptr) {
 	for id in a.body {
 		a.visit_stmt(id, fun, ctx)

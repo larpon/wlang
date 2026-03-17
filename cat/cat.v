@@ -430,7 +430,7 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 
 	// TODO: assert that the stats *BEFORE* a clean run is the same as *AFTER* this will ensure data integrity.
 	facts.stats.usages.clear()
-	code_ast.visit_node(usage_collect_cb, facts)
+	c.usage_collect(mut code_ast)
 
 	usages_after := facts.stats.usages.clone()
 	calls_after := facts.calls()
@@ -464,42 +464,16 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 }
 
 // TODO: find a much nicer solution for this.
-fn usage_collect_cb(mut code_ast ast.AST, node ast.Node, user_data voidptr) ast.FnVisitControl {
-	mut facts := unsafe { &Facts(user_data) }
-	match node {
-		ast.ExprId {
-			expr := code_ast.expr(node)
-			if expr is ast.CompTimeExpr {
-				if expr.ident == .run {
-					call_expr := (code_ast.expr(expr.expr) as ast.CallExpr)
-					callee := code_ast.expr(call_expr.callee)
-					key := ScopeKey.from_id(call_expr.scope_id)
-					match callee {
-						ast.IdentExpr {
-							ident := callee.value
-							type_opt, scope := facts.find_type(ident, key)
-							if type_opt != none {
-								assert type_opt is types.FnType
-								ident_scope_id := '${scope.name}.${ident}'
-								facts.update_usage(call_expr.scope_id, ident_scope_id,
-									ct_calls: 1
-									// NOTE: this is hack because of how the AST is traversed.
-									// Currently we can only do comptime on ASTs that can actually run. So programs
-									// that have a main function have to have their definition orders resolved/sorted
-									// since W allows e.g. method definitions before definition of the receiver
-									// (but only in programs with a main?). Usage collection is currently used for this ordering,
-									// so for some reason the function is also counted as a runtime call when the tree is traversed.
-									rt_calls: -1
-								)
-							}
-						}
-						else {
-							panic('(${@FILE_LINE}) unsupported CallExpr callee: ${callee.type_name()}')
-						}
-					}
-				}
-			} else if expr is ast.CallExpr {
-				call_expr := expr
+// usage_collect iterates directly over the AST exprs pool to collect usage
+// statistics instead of using the tree-based visit_node walker.
+fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
+	mut facts := c.facts
+
+	for i := 1; i < code_ast.exprs.len; i++ {
+		expr := code_ast.exprs[i]
+		if expr is ast.CompTimeExpr {
+			if expr.ident == .run {
+				call_expr := (code_ast.expr(expr.expr) as ast.CallExpr)
 				callee := code_ast.expr(call_expr.callee)
 				key := ScopeKey.from_id(call_expr.scope_id)
 				match callee {
@@ -510,132 +484,155 @@ fn usage_collect_cb(mut code_ast ast.AST, node ast.Node, user_data voidptr) ast.
 							assert type_opt is types.FnType
 							ident_scope_id := '${scope.name}.${ident}'
 							facts.update_usage(call_expr.scope_id, ident_scope_id,
-								rt_calls: 1
+								ct_calls: 1
+								// NOTE: this is hack because of how the AST is traversed.
+								// Currently we can only do comptime on ASTs that can actually run. So programs
+								// that have a main function have to have their definition orders resolved/sorted
+								// since W allows e.g. method definitions before definition of the receiver
+								// (but only in programs with a main?). Usage collection is currently used for this ordering,
+								// so for some reason the function is also counted as a runtime call when the tree is traversed.
+								rt_calls: -1
 							)
 						}
-					}
-					ast.MemberExpr {
-						// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
-						callee_left := code_ast.expr(callee.left)
-						if callee_left is ast.IdentExpr {
-							ident_left := callee_left.value
-
-							if module_ := facts.modules[ident_left] {
-								module_id := module_.scope_id
-								module_scope_key := ScopeKey.from_id(module_id)
-								type_opt, _ := facts.find_type(callee.ident, module_scope_key)
-								if type_opt != none {
-									assert type_opt is types.FnType
-									ident_scope_id := '${module_id}.${callee.ident}'
-									facts.update_usage(call_expr.scope_id, ident_scope_id,
-										rt_calls: 1
-									)
-								}
-							} else {
-								var_opt, _ := facts.find_var(ident_left, key)
-								if var_opt != none {
-									type := var_opt.type
-									if type is types.Struct {
-										type_opt, type_scope := facts.find_type(type.ident,
-											key)
-										if type_opt != none {
-											sident_scope_id := '${type_scope.name}.${type.ident}.${callee.ident}'
-											facts.update_usage(call_expr.scope_id, sident_scope_id,
-												rt_calls: 1
-											)
-										}
-									} else {
-										panic('(${@FILE_LINE}) unhandled type "${type.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
-									}
-								}
-							}
-						} else if callee_left is ast.ContextExpr {
-							// context.method() - track usage so method is included in scripts
-							type_opt, type_scope := facts.find_type(w.c_context_ident,
-								key)
-							if type_opt != none {
-								sident_scope_id := '${type_scope.name}.${w.c_context_ident}.${callee.ident}'
-								facts.update_usage(call_expr.scope_id, sident_scope_id,
-									rt_calls: 1
-								)
-							}
-						} else {
-							panic('(${@FILE_LINE}) unexpected type "${callee_left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
-						}
-					}
-					ast.FnExpr {
-						ident := callee.ident
-						type_opt, scope := facts.find_type(ident, key)
-						if type_opt != none {
-							assert type_opt is types.FnType
-							ident_scope_id := '${scope.name}.${ident}'
-							facts.update_usage(call_expr.scope_id, ident_scope_id,
-								references: 1
-							)
-						}
-					}
-					ast.CallExpr {
-						usage_collect_cb(mut code_ast, ast.Node(call_expr.callee), user_data)
 					}
 					else {
 						panic('(${@FILE_LINE}) unsupported CallExpr callee: ${callee.type_name()}')
 					}
 				}
-			} else if expr is ast.MemberExpr {
-				// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
-				callee := expr
-				key := ScopeKey.from_id(expr.scope_id)
-				callee_left := code_ast.expr(callee.left)
-				if callee_left is ast.IdentExpr {
-					ident_left := callee_left.value
+			}
+		} else if expr is ast.CallExpr {
+			call_expr := expr
+			callee := code_ast.expr(call_expr.callee)
+			key := ScopeKey.from_id(call_expr.scope_id)
+			match callee {
+				ast.IdentExpr {
+					ident := callee.value
+					type_opt, scope := facts.find_type(ident, key)
+					if type_opt != none {
+						assert type_opt is types.FnType
+						ident_scope_id := '${scope.name}.${ident}'
+						facts.update_usage(call_expr.scope_id, ident_scope_id,
+							rt_calls: 1
+						)
+					}
+				}
+				ast.MemberExpr {
+					// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
+					callee_left := code_ast.expr(callee.left)
+					if callee_left is ast.IdentExpr {
+						ident_left := callee_left.value
 
-					if module_ := facts.modules[ident_left] {
-						module_id := module_.scope_id
-						module_scope_key := ScopeKey.from_id(module_id)
-						type_opt, _ := facts.find_type(callee.ident, module_scope_key)
+						if module_ := facts.modules[ident_left] {
+							module_id := module_.scope_id
+							module_scope_key := ScopeKey.from_id(module_id)
+							type_opt, _ := facts.find_type(callee.ident, module_scope_key)
+							if type_opt != none {
+								assert type_opt is types.FnType
+								ident_scope_id := '${module_id}.${callee.ident}'
+								facts.update_usage(call_expr.scope_id, ident_scope_id,
+									rt_calls: 1
+								)
+							}
+						} else {
+							var_opt, _ := facts.find_var(ident_left, key)
+							if var_opt != none {
+								type := var_opt.type
+								if type is types.Struct {
+									type_opt, type_scope := facts.find_type(type.ident,
+										key)
+									if type_opt != none {
+										sident_scope_id := '${type_scope.name}.${type.ident}.${callee.ident}'
+										facts.update_usage(call_expr.scope_id, sident_scope_id,
+											rt_calls: 1
+										)
+									}
+								} else {
+									panic('(${@FILE_LINE}) unhandled type "${type.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
+								}
+							}
+						}
+					} else if callee_left is ast.ContextExpr {
+						// context.method() - track usage so method is included in scripts
+						type_opt, type_scope := facts.find_type(w.c_context_ident, key)
 						if type_opt != none {
-							assert type_opt is types.FnType
-							ident_scope_id := '${module_id}.${callee.ident}'
-							facts.update_usage(expr.scope_id, ident_scope_id,
-								references: 1
+							sident_scope_id := '${type_scope.name}.${w.c_context_ident}.${callee.ident}'
+							facts.update_usage(call_expr.scope_id, sident_scope_id,
+								rt_calls: 1
 							)
 						}
 					} else {
-						var_opt, _ := facts.find_var(ident_left, key)
-						if var_opt != none {
-							type := var_opt.type
-							if type is types.Struct {
-								type_opt, type_scope := facts.find_type(type.ident, key)
-								if type_opt != none {
-									sident_scope_id := '${type_scope.name}.${type.ident}.${callee.ident}'
-									facts.update_usage(expr.scope_id, sident_scope_id,
-										references: 1
-									)
-								}
-							} else {
-								panic('(${@FILE_LINE}) unhandled type "${type.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
+						panic('(${@FILE_LINE}) unexpected type "${callee_left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
+					}
+				}
+				ast.FnExpr {
+					ident := callee.ident
+					type_opt, scope := facts.find_type(ident, key)
+					if type_opt != none {
+						assert type_opt is types.FnType
+						ident_scope_id := '${scope.name}.${ident}'
+						facts.update_usage(call_expr.scope_id, ident_scope_id,
+							references: 1
+						)
+					}
+				}
+				// NOTE: nested CallExpr callees are handled naturally by the flat iteration
+				ast.CallExpr {}
+				else {
+					panic('(${@FILE_LINE}) unsupported CallExpr callee: ${callee.type_name()}')
+				}
+			}
+		} else if expr is ast.MemberExpr {
+			// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
+			callee := expr
+			key := ScopeKey.from_id(expr.scope_id)
+			callee_left := code_ast.expr(callee.left)
+			if callee_left is ast.IdentExpr {
+				ident_left := callee_left.value
+
+				if module_ := facts.modules[ident_left] {
+					module_id := module_.scope_id
+					module_scope_key := ScopeKey.from_id(module_id)
+					type_opt, _ := facts.find_type(callee.ident, module_scope_key)
+					if type_opt != none {
+						assert type_opt is types.FnType
+						ident_scope_id := '${module_id}.${callee.ident}'
+						facts.update_usage(expr.scope_id, ident_scope_id,
+							references: 1
+						)
+					}
+				} else {
+					var_opt, _ := facts.find_var(ident_left, key)
+					if var_opt != none {
+						type := var_opt.type
+						if type is types.Struct {
+							type_opt, type_scope := facts.find_type(type.ident, key)
+							if type_opt != none {
+								sident_scope_id := '${type_scope.name}.${type.ident}.${callee.ident}'
+								facts.update_usage(expr.scope_id, sident_scope_id,
+									references: 1
+								)
 							}
+						} else {
+							panic('(${@FILE_LINE}) unhandled type "${type.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
 						}
 					}
-				} else if callee_left is ast.ContextExpr {
-					// context.field - no usage tracking needed
-				} else {
-					panic('(${@FILE_LINE}) unexpected type "${callee_left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
 				}
-			} else if expr is ast.IdentExpr {
-				ident := expr.value
-				type_opt, scope := facts.find_type(ident, ScopeKey.from_id(expr.scope_id()))
-				if type_opt != none {
-					if type_opt is types.FnType {
-						ident_scope_id := '${scope.name}.${ident}'
-						facts.update_usage(expr.scope_id, ident_scope_id, references: 1)
-					}
+			} else if callee_left is ast.ContextExpr {
+				// context.field - no usage tracking needed
+			} else {
+				panic('(${@FILE_LINE}) unexpected type "${callee_left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
+			}
+		} else if expr is ast.IdentExpr {
+			ident := expr.value
+			type_opt, scope := facts.find_type(ident, ScopeKey.from_id(expr.scope_id()))
+			if type_opt != none {
+				if type_opt is types.FnType {
+					ident_scope_id := '${scope.name}.${ident}'
+					facts.update_usage(expr.scope_id, ident_scope_id, references: 1)
 				}
 			}
 		}
-		else {}
 	}
-	return ast.FnVisitControl{}
 }
 
 // fill_struct_init_defaults iterates the AST and fill in struct default values
@@ -724,7 +721,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	mut fn_decls := []DeclStmtSortInfo{}
 
 	facts.stats.usages.clear()
-	code_ast.visit_node(usage_collect_cb, facts)
+	c.usage_collect(mut code_ast)
 
 	// usages := unsafe { &facts.stats.usages }// .clone()
 	usages := facts.stats.usages.clone()
