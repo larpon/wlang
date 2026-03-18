@@ -354,6 +354,11 @@ fn (mut c Cat) register_missing_types(code_ast ast.AST, body []ast.StmtId) ! {
 						callee := code_ast.expr(value.callee)
 						if callee is ast.IdentExpr {
 							c.try_register_call_decl(stmt.scope_id, stmt.ident, callee.value)!
+						} else if callee is ast.MemberExpr {
+							left_expr := code_ast.expr(callee.left)
+							if left_expr is ast.IdentExpr {
+								c.try_register_module_call_decl(stmt.scope_id, stmt.ident, left_expr.value, callee.ident)!
+							}
 						}
 					}
 					ast.CompTimeExpr {
@@ -381,6 +386,31 @@ fn (mut c Cat) try_register_call_decl(scope_id string, var_ident string, callee_
 	}
 	sk := ScopeKey.from_id(scope_id)
 	type_opt, _ := c.facts.find_type(callee_ident, sk, var_refs: false)
+	if type_type := type_opt {
+		match type_type {
+			types.FnType {
+				if fn_rt := type_type.return_type {
+					scope.insert(var_ident, types.Var{
+						ident: var_ident
+						type:  fn_rt
+					}) or {
+						return error('(${@FILE_LINE}) error inserting "${var_ident}" to scope "${scope.name}": ${err.msg()}')
+					}
+				}
+			}
+			else {}
+		}
+	}
+}
+
+fn (mut c Cat) try_register_module_call_decl(scope_id string, var_ident string, module_ident string, fn_ident string) ! {
+	mut scope := c.facts.scopes[scope_id] or { return }
+	if scope.find(var_ident) != none {
+		return
+	}
+	module_ := c.facts.modules[module_ident] or { return }
+	sk := ScopeKey.from_id(module_.scope_id)
+	type_opt, _ := c.facts.find_type(fn_ident, sk, var_refs: false)
 	if type_type := type_opt {
 		match type_type {
 			types.FnType {
