@@ -357,7 +357,8 @@ fn (mut c Cat) register_missing_types(code_ast ast.AST, body []ast.StmtId) ! {
 						} else if callee is ast.MemberExpr {
 							left_expr := code_ast.expr(callee.left)
 							if left_expr is ast.IdentExpr {
-								c.try_register_module_call_decl(stmt.scope_id, stmt.ident, left_expr.value, callee.ident)!
+								c.try_register_module_call_decl(stmt.scope_id, stmt.ident,
+									left_expr.value, callee.ident)!
 							}
 						}
 					}
