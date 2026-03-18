@@ -1,0 +1,357 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+module ast
+
+fn istr(depth int) string {
+	return '    '.repeat(depth)
+}
+
+pub fn (a &AST) dump() {
+	eprintln('AST{')
+	eprintln('    scope_id: \'${a.scope_id}\'')
+	eprintln('    type: ${a.type}')
+	eprintln('    body: [')
+	for id in a.body {
+		a.dump_stmt(id, 2, '')
+	}
+	eprintln('    ]')
+	eprintln('}')
+}
+
+// dump_stmt prints stmt `id` at `depth` indentation, with an optional `label` prefix
+// (e.g. 'body: ') so parent nodes can show "    body: BlockStmt{" on one line.
+fn (a &AST) dump_stmt(id StmtId, depth int, label string) {
+	ind := istr(depth)
+	if id == c_nothing {
+		eprintln('${ind}${label}<nothing>')
+		return
+	}
+	stmt := a.stmt(id)
+	match stmt {
+		ErrorStmt {
+			eprintln('${ind}${label}ErrorStmt{')
+			eprintln('${ind}    value: \'${stmt.value.text}\'')
+			eprintln('${ind}}')
+		}
+		AssertStmt {
+			eprintln('${ind}${label}AssertStmt{')
+			a.dump_expr(stmt.expr, depth + 1, 'expr: ')
+			eprintln('${ind}}')
+		}
+		PrintStmt {
+			eprintln('${ind}${label}PrintStmt{')
+			a.dump_expr(stmt.expr, depth + 1, 'expr: ')
+			eprintln('${ind}}')
+		}
+		BlockStmt {
+			eprintln('${ind}${label}BlockStmt{')
+			for child_id in stmt.body {
+				a.dump_stmt(child_id, depth + 1, '')
+			}
+			eprintln('${ind}}')
+		}
+		ExprStmt {
+			eprintln('${ind}${label}ExprStmt{')
+			a.dump_expr(stmt.expr, depth + 1, 'expr: ')
+			eprintln('${ind}}')
+		}
+		DeclStmt {
+			op := if stmt.hints.has(.const) { '::' } else { ':=' }
+			eprintln('${ind}${label}DeclStmt{')
+			eprintln('${ind}    op: \'${op}\'')
+			eprintln('${ind}    ident: \'${stmt.ident}\'')
+			a.dump_expr(stmt.value, depth + 1, 'value: ')
+			eprintln('${ind}}')
+		}
+		IfStmt {
+			eprintln('${ind}${label}IfStmt{')
+			a.dump_expr(stmt.cond, depth + 1, 'cond: ')
+			a.dump_stmt(stmt.body, depth + 1, 'body: ')
+			for i, elif in stmt.elseif {
+				eprintln('${ind}    elseif[${i}]: ElseIf{')
+				a.dump_expr(elif.cond, depth + 2, 'cond: ')
+				a.dump_stmt(elif.body, depth + 2, 'body: ')
+				eprintln('${ind}    }')
+			}
+			if stmt.else != c_nothing {
+				a.dump_stmt(stmt.else, depth + 1, 'else: ')
+			}
+			eprintln('${ind}}')
+		}
+		ForStmt {
+			match stmt.style {
+				.for {
+					eprintln('${ind}${label}ForStmt{')
+					eprintln('${ind}    style: for')
+					if stmt.init != c_nothing {
+						a.dump_stmt(stmt.init, depth + 1, 'init: ')
+					}
+					if stmt.cond != c_nothing {
+						a.dump_expr(stmt.cond, depth + 1, 'cond: ')
+					}
+					if stmt.incr != c_nothing {
+						a.dump_expr(stmt.incr, depth + 1, 'incr: ')
+					}
+				}
+				.while {
+					eprintln('${ind}${label}ForStmt{')
+					eprintln('${ind}    style: while')
+					if stmt.cond != c_nothing {
+						a.dump_expr(stmt.cond, depth + 1, 'cond: ')
+					}
+				}
+				.for_in_range {
+					eprintln('${ind}${label}ForStmt{')
+					eprintln('${ind}    style: for_in_range')
+					eprintln('${ind}    ident: \'${stmt.ident}\'')
+					if stmt.cond != c_nothing {
+						a.dump_expr(stmt.cond, depth + 1, 'start: ')
+					}
+					if stmt.incr != c_nothing {
+						a.dump_expr(stmt.incr, depth + 1, 'end: ')
+					}
+				}
+			}
+			a.dump_stmt(stmt.body, depth + 1, 'body: ')
+			eprintln('${ind}}')
+		}
+		BreakStmt {
+			eprintln('${ind}${label}BreakStmt{}')
+		}
+		ContinueStmt {
+			eprintln('${ind}${label}ContinueStmt{}')
+		}
+		ReturnStmt {
+			eprintln('${ind}${label}ReturnStmt{')
+			if stmt.expr != c_nothing {
+				a.dump_expr(stmt.expr, depth + 1, 'expr: ')
+			}
+			eprintln('${ind}}')
+		}
+		StructDeclStmt {
+			eprintln('${ind}${label}StructDeclStmt{')
+			eprintln('${ind}    ident: \'${stmt.ident}\'')
+			for field in stmt.fields {
+				eprintln('${ind}    StructField{')
+				eprintln('${ind}        ident: \'${field.ident}\'')
+				eprintln('${ind}        type: \'${field.type.ident()}\'')
+				if field.default != c_nothing {
+					a.dump_expr(field.default, depth + 2, 'default: ')
+				}
+				eprintln('${ind}    }')
+			}
+			eprintln('${ind}}')
+		}
+		SemicolonStmt {
+			eprintln('${ind}${label}SemicolonStmt{}')
+		}
+		CompTimeStmt {
+			eprintln('${ind}${label}CompTimeStmt{')
+			eprintln('${ind}    ident: \$${stmt.ident}')
+			a.dump_stmt(stmt.stmt, depth + 1, 'stmt: ')
+			eprintln('${ind}}')
+		}
+		ImportStmt {
+			eprintln('${ind}${label}ImportStmt{')
+			eprintln('${ind}    alias: \'${stmt.alias}\'')
+			a.dump_expr(stmt.source, depth + 1, 'source: ')
+			eprintln('${ind}}')
+		}
+		ContextPushStmt {
+			eprintln('${ind}${label}ContextPushStmt{')
+			a.dump_stmt(stmt.body, depth + 1, 'body: ')
+			eprintln('${ind}}')
+		}
+	}
+}
+
+// dump_expr prints expr `id` at `depth` indentation, with an optional `label` prefix.
+fn (a &AST) dump_expr(id ExprId, depth int, label string) {
+	ind := istr(depth)
+	if id == c_nothing {
+		eprintln('${ind}${label}<nothing>')
+		return
+	}
+	expr := a.expr(id)
+	match expr {
+		ErrorExpr {
+			eprintln('${ind}${label}ErrorExpr{')
+			eprintln('${ind}    value: \'${expr.value.text}\'')
+			eprintln('${ind}}')
+		}
+		NilExpr {
+			eprintln('${ind}${label}NilExpr{}')
+		}
+		BoolLitExpr {
+			eprintln('${ind}${label}BoolLitExpr{')
+			eprintln('${ind}    value: ${expr.value}')
+			eprintln('${ind}}')
+		}
+		IntegerLitExpr {
+			eprintln('${ind}${label}IntegerLitExpr{')
+			eprintln('${ind}    value: ${expr.value}')
+			eprintln('${ind}}')
+		}
+		FloatLitExpr {
+			eprintln('${ind}${label}FloatLitExpr{')
+			eprintln('${ind}    value: ${expr.value}')
+			eprintln('${ind}}')
+		}
+		StringExpr {
+			eprintln('${ind}${label}StringExpr{')
+			eprintln('${ind}    value: ${expr.delim}${expr.value}${expr.delim}')
+			eprintln('${ind}}')
+		}
+		IdentExpr {
+			eprintln('${ind}${label}IdentExpr{')
+			eprintln('${ind}    value: \'${expr.value}\'')
+			eprintln('${ind}}')
+		}
+		ContextExpr {
+			eprintln('${ind}${label}ContextExpr{}')
+		}
+		StructInitExpr {
+			eprintln('${ind}${label}StructInitExpr{')
+			eprintln('${ind}    type_ident: \'${expr.type_ident}\'')
+			if expr.fields.len > 0 {
+				eprintln('${ind}    fields: [')
+				for kv in expr.fields {
+					eprintln('${ind}        KeyValueExpr{')
+					a.dump_expr(kv.key, depth + 3, 'key: ')
+					a.dump_expr(kv.value, depth + 3, 'value: ')
+					eprintln('${ind}        }')
+				}
+				eprintln('${ind}    ]')
+			}
+			eprintln('${ind}}')
+		}
+		ArrayInitExpr {
+			eprintln('${ind}${label}ArrayInitExpr{')
+			if expr.exprs.len > 0 {
+				eprintln('${ind}    exprs: [')
+				for elem_id in expr.exprs {
+					a.dump_expr(elem_id, depth + 2, '')
+				}
+				eprintln('${ind}    ]')
+			}
+			if expr.init != c_nothing {
+				a.dump_expr(expr.init, depth + 1, 'init: ')
+			}
+			if expr.cap != c_nothing {
+				a.dump_expr(expr.cap, depth + 1, 'cap: ')
+			}
+			if expr.len != c_nothing {
+				a.dump_expr(expr.len, depth + 1, 'len: ')
+			}
+			eprintln('${ind}}')
+		}
+		MapInitExpr {
+			eprintln('${ind}${label}MapInitExpr{')
+			if expr.kv_exprs.len > 0 {
+				eprintln('${ind}    entries: [')
+				for kv in expr.kv_exprs {
+					eprintln('${ind}        KeyValueExpr{')
+					a.dump_expr(kv.key, depth + 3, 'key: ')
+					a.dump_expr(kv.value, depth + 3, 'value: ')
+					eprintln('${ind}        }')
+				}
+				eprintln('${ind}    ]')
+			}
+			if expr.init != c_nothing {
+				a.dump_expr(expr.init, depth + 1, 'init: ')
+			}
+			if expr.cap != c_nothing {
+				a.dump_expr(expr.cap, depth + 1, 'cap: ')
+			}
+			if expr.len != c_nothing {
+				a.dump_expr(expr.len, depth + 1, 'len: ')
+			}
+			eprintln('${ind}}')
+		}
+		InfixExpr {
+			eprintln('${ind}${label}InfixExpr{')
+			eprintln('${ind}    operator: \'${expr.operator.lexeme}\'')
+			a.dump_expr(expr.left, depth + 1, 'left: ')
+			a.dump_expr(expr.right, depth + 1, 'right: ')
+			eprintln('${ind}}')
+		}
+		PrefixExpr {
+			eprintln('${ind}${label}PrefixExpr{')
+			eprintln('${ind}    operator: \'${expr.operator.lexeme}\'')
+			a.dump_expr(expr.right, depth + 1, 'right: ')
+			eprintln('${ind}}')
+		}
+		AssignExpr {
+			eprintln('${ind}${label}AssignExpr{')
+			eprintln('${ind}    operator: \'${expr.operator.lexeme}\'')
+			a.dump_expr(expr.left, depth + 1, 'left: ')
+			a.dump_expr(expr.right, depth + 1, 'right: ')
+			eprintln('${ind}}')
+		}
+		CallExpr {
+			eprintln('${ind}${label}CallExpr{')
+			a.dump_expr(expr.callee, depth + 1, 'callee: ')
+			if expr.args.len > 0 {
+				eprintln('${ind}    args: [')
+				for arg_id in expr.args {
+					a.dump_expr(arg_id, depth + 2, '')
+				}
+				eprintln('${ind}    ]')
+			}
+			eprintln('${ind}}')
+		}
+		IndexExpr {
+			eprintln('${ind}${label}IndexExpr{')
+			a.dump_expr(expr.left, depth + 1, 'left: ')
+			a.dump_expr(expr.index, depth + 1, 'index: ')
+			eprintln('${ind}}')
+		}
+		MemberExpr {
+			eprintln('${ind}${label}MemberExpr{')
+			eprintln('${ind}    ident: \'${expr.ident}\'')
+			a.dump_expr(expr.left, depth + 1, 'left: ')
+			eprintln('${ind}}')
+		}
+		GroupExpr {
+			eprintln('${ind}${label}GroupExpr{')
+			a.dump_expr(expr.expr, depth + 1, 'expr: ')
+			eprintln('${ind}}')
+		}
+		FnExpr {
+			eprintln('${ind}${label}FnExpr{')
+			if expr.ident != '' {
+				eprintln('${ind}    ident: \'${expr.ident}\'')
+			}
+			if expr.is_method {
+				eprintln('${ind}    is_method: true')
+			}
+			if expr.params.len > 0 {
+				eprintln('${ind}    params: [')
+				for p in expr.params {
+					eprintln('${ind}        FnParameter{')
+					eprintln('${ind}            ident: \'${p.ident}\'')
+					eprintln('${ind}            type: \'${p.type.ident()}\'')
+					eprintln('${ind}        }')
+				}
+				eprintln('${ind}    ]')
+			}
+			if rt := expr.return_type {
+				eprintln('${ind}    return_type: \'${rt.ident()}\'')
+			}
+			if expr.captures.len > 0 {
+				eprintln('${ind}    captures: [${expr.captures.map("'${it}'").join(', ')}]')
+			}
+			if lib := expr.foreign_lib {
+				eprintln('${ind}    foreign_lib: \'${lib}\'')
+			}
+			a.dump_stmt(expr.body, depth + 1, 'body: ')
+			eprintln('${ind}}')
+		}
+		CompTimeExpr {
+			eprintln('${ind}${label}CompTimeExpr{')
+			eprintln('${ind}    ident: \$${expr.ident}')
+			a.dump_expr(expr.expr, depth + 1, 'expr: ')
+			eprintln('${ind}}')
+		}
+	}
+}

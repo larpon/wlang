@@ -84,13 +84,6 @@ pub fn (mut a AST) set_stmt(id StmtId, stmt Stmt) {
 	a.stmts[id] = stmt
 }
 
-pub fn (a &AST) dump() {
-	eprintln('=== AST ${a.scope_id} (${a.type}) ===')
-	for id in a.body {
-		eprintln('${a.stmt(id)}')
-	}
-}
-
 pub fn (a &AST) scope_string() string {
 	mut body := ''
 	for id in a.body {
