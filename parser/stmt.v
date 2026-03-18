@@ -1079,10 +1079,12 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 				ast.IdentExpr {
 					ident := callee_expr.value
 					type_type, _ := facts.find_type_or_error(ident, facts.key) or {
-						eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.
+						$if todo ? {
+							eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.
 This is probably OK if it is something guarded by compile time logic like:
 * if "${ident}" is a module
 * if "${ident}" is not yet loaded via a "\$load \'...\'" statement')
+						}
 						return
 					}
 					fn_type := type_type as types.FnType

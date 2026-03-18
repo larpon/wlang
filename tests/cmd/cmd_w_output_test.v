@@ -42,15 +42,7 @@ fn test_cmd_output() {
 			panic('${os.file_name(w_file)}: exit code ${res.exit_code}\n${res.output}')
 		}
 
-		// TODO: strip "TODO: " lines from actual output before comparing.
-		// The parser emits eprintln("TODO: ...") messages on stderr (captured here via
-		// os.execute) for known work-in-progress paths, e.g. when a module body calls
-		// a function from another module (as in builtin.alloc/dealloc calling mem.malloc).
-		// Remove this filter once the parser's dependency-solver handles module member
-		// expressions in function bodies properly.
-		actual_lines := res.output.split_into_lines()
-		filtered := actual_lines.filter(!it.starts_with('TODO: ')).join('\n')
-		actual := if res.output.ends_with('\n') { filtered + '\n' } else { filtered }
+		actual := res.output
 		if actual != expected {
 			errs << 'command: `${cmd}`:\n${os.file_name(w_file)}:\n  expected: ${expected.trim_space()}\n  actual:   ${actual.trim_space()}'
 			continue

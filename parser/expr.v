@@ -221,7 +221,9 @@ pub fn (mut p Parser) ident_expr() ast.ExprId {
 					// dump(var_type)
 					// dump(ident)
 					_, type_scope := p.facts.find_type_or_error(var_type.ident(), p.facts.key) or {
-						eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${var_type.ident()}", that is a sign of incomplete type parsing: ${err.msg()}')
+						$if todo ? {
+							eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${var_type.ident()}", that is a sign of incomplete type parsing: ${err.msg()}')
+						}
 						unsafe {
 							goto todo_goto
 						}
@@ -236,11 +238,13 @@ pub fn (mut p Parser) ident_expr() ast.ExprId {
 				mut ident_type := types.Type{}
 				mut type_scope := &Scope(unsafe { nil })
 				ident_type, type_scope = p.facts.find_type_or_error(ident, p.facts.key) or {
-					if ident !in p.facts.stats.all_imports {
-						// TODO: make this a panic and run `v test .` to see what is missing
-						eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.')
-					} else {
-						eprintln('TODO: (${@FILE_LINE}) type of ident "${ident}", is a module')
+					$if todo ? {
+						if ident !in p.facts.stats.all_imports {
+							// TODO: make this a panic and run `v test .` to see what is missing
+							eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.')
+						} else {
+							eprintln('TODO: (${@FILE_LINE}) type of ident "${ident}", is a module')
+						}
 					}
 					unsafe {
 						goto todo_goto
@@ -936,7 +940,9 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 				if l_ident !in p.facts.stats.all_imports {
 					panic('TODO: (${@FILE_LINE}) could not get var of left ident "${l_ident}" in member expr, that is a sign of incomplete type parsing: ${err.msg()}.')
 				} else {
-					eprintln('TODO: (${@FILE_LINE}) type of ident "${l_ident}", is an import and should be dealt with after imports?')
+					$if todo ? {
+						eprintln('TODO: (${@FILE_LINE}) type of ident "${l_ident}", is an import and should be dealt with after imports?')
+					}
 				}
 				return p.ast.make_expr(member_result)
 			}

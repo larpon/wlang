@@ -60,13 +60,7 @@ fn test_cmd_exit_codes() {
 		cmd := '"${w_bin}" "${w_file}"'
 		res := os.execute(cmd)
 
-		actual_lines := res.output.split_into_lines()
-		filtered := actual_lines.filter(!it.starts_with('TODO: ')).join('\n')
-		actual := if filtered != '' && res.output.ends_with('\n') {
-			filtered + '\n'
-		} else {
-			filtered
-		}
+		actual := res.output
 
 		if res.exit_code != t.exit_code {
 			errs << '${t.file}: expected exit code ${t.exit_code}, got ${res.exit_code}\n  output: ${actual.trim_space()}'

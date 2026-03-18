@@ -41,9 +41,7 @@ fn test_cmd_error_output() {
 			panic('${os.file_name(w_file)}: expected non-zero exit code but got 0\n${res.output}')
 		}
 
-		actual_lines := res.output.split_into_lines()
-		filtered := actual_lines.filter(!it.starts_with('TODO: ')).join('\n')
-		actual := if res.output.ends_with('\n') { filtered + '\n' } else { filtered }
+		actual := res.output
 		match_percent := strings.levenshtein_distance_percentage(actual, expected)
 		if match_percent >= pass_at {
 			eprintln('[PASS] ${os.file_name(w_file)} passed at ${match_percent}')
