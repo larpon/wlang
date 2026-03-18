@@ -4,6 +4,7 @@ module vm
 
 import ffi
 import dl.loader
+import os
 
 // import w
 import w.types
@@ -25,7 +26,12 @@ const default_libm_paths = [
 	// 'shell32',
 ]
 
-const supported_system_libs = ['libc', 'libm']
+const default_libsdl_paths = [
+	'/usr/lib/libSDL3.so',
+	'${@VMODROOT}/libSDL3.so',
+]
+
+const supported_system_libs = ['libc', 'libm', 'libsdl']
 
 fn get_default_paths_from_lib_name(lib string) []string {
 	return match lib {
@@ -34,6 +40,13 @@ fn get_default_paths_from_lib_name(lib string) []string {
 		}
 		'libm' {
 			default_libm_paths
+		}
+		'libsdl' {
+			// Also search next to the running executable at runtime
+			exe_dir := os.dir(os.executable())
+			mut paths := [os.join_path(exe_dir, 'libSDL3.so')]
+			paths << default_libsdl_paths
+			paths
 		}
 		else {
 			panic('(${@FILE_LINE}) FFI dynamic system library "${lib}" has no default paths this should not happen')
@@ -128,6 +141,9 @@ fn rtype_for(ffi_fn bc.FFIFn) !&ffi.Type {
 		.u32 {
 			ffi.type_u32_ref
 		}
+		.bool {
+			ffi.type_u8_ref
+		}
 		else {
 			error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" return type "${fn_rt.ident()}" not implemented (or supported)')
 		}
@@ -161,6 +177,11 @@ fn invoke(ffi_fn bc.FFIFn, cif &ffi.Cif, ff_sym voidptr, ff_values_ptr voidptr) 
 			mut result := u32(0)
 			ffi.call(cif, ff_sym, &result, ff_values_ptr)
 			bc.Value(result)
+		}
+		.bool {
+			mut result := u8(0)
+			ffi.call(cif, ff_sym, &result, ff_values_ptr)
+			bc.Value(result != 0)
 		}
 		else {
 			error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" return type "${fn_rt}" not implemented (or supported)')
