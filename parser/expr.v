@@ -269,14 +269,22 @@ This is probably OK if it is something guarded by compile time logic like:
 	}
 
 	todo_goto:
-	if ident.starts_with_capital() {
-		return p.struct_init_expr()
-	}
-	return p.ast.make_expr(ast.IdentExpr{
+	ident_expr := ast.IdentExpr{
 		pos:      tok.pos()
 		value:    ident
 		scope_id: p.facts.cur_scope_id()
-	})
+	}
+
+	if ident.starts_with_capital() {
+		next_kind := p.peek(1).kind
+		// A capital-letter ident followed by `(` is a function call e.g. C FFI functions defined via `$foreign`.
+		// TODO: make sure we check/error that W functions can not be declared with PascalCase, camelCase, kebab-case etc.
+		if next_kind == .lpar {
+			return p.ast.make_expr(ident_expr)
+		}
+		return p.struct_init_expr()
+	}
+	return p.ast.make_expr(ident_expr)
 }
 
 pub fn (mut p Parser) string_expr() ast.ExprId {
@@ -452,7 +460,9 @@ pub fn call_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 
 	// NOTE: no "p.expect(.lpar) or { ... }" here since the caller (primary_expr) does a p.next()...
 	if tok.kind != .lpar {
-		return p.error_expr('(${@FILE_LINE}) could not parse call expression.', pos: start_pos)
+		return p.error_expr('(${@FILE_LINE}) could not parse call expression. Expected "(", but got "${tok.lexeme}"',
+			pos: start_pos
+		)
 	}
 
 	mut expr := left

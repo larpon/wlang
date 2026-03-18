@@ -183,30 +183,20 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 		defer(fn) { eprintln('< (${ptr_str(c)}) ${@FN} "${stmt.ident}"') }
 	}
 	value := stmt.value
+	value_expr := c.ast.expr(value)
+
+	// FFI function declarations `fn X(...) $foreign lib` does not produce a closure;
+	// fn_expr returns early without pushing a value onto the stack so we skip slot allocation and set_* entirely.
+	// FFI calls resolve the function by name via the type system.
+	if value_expr is ast.FnExpr {
+		if _ := value_expr.foreign_lib {
+			return
+		}
+	}
 
 	symbol := c.define_var(stmt.ident, is_const: stmt.hints.has(.const))
 
-	mut handled_value := false
-	// if value is ast.MemberExpr {
-	// 	if value.left is ast.IdentExpr {
-	// 		module_ident := value.left.value
-	// 		if mod := c.facts().modules[module_ident] {
-	// 			for mod_stmt in mod.body {
-	// 				if mod_stmt is ast.DeclStmt {
-	// 					if mod_stmt.ident == value.ident {
-	// 						c.expr(mod_stmt.value)
-	// 						handled_value = true
-	// 						break
-	// 					}
-	// 				}
-	// 			}
-	// 		}
-	// 	}
-	// }
-
-	if !handled_value {
-		c.expr(value)
-	}
+	c.expr(value)
 
 	// :: = const, := = variable
 	if symbol.scope == .global {
@@ -218,7 +208,6 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 	}
 
 	mut facts := c.facts()
-	value_expr := c.ast.expr(value)
 	if value_expr is ast.FnExpr {
 		if value_expr.is_method {
 			facts.vm_struct_method_index_set(value_expr.scope_id(), symbol.index)
