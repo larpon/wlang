@@ -540,11 +540,14 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 					ident := callee.value
 					type_opt, scope := facts.find_type(ident, key)
 					if type_opt != none {
-						assert type_opt is types.FnType
-						ident_scope_id := '${scope.name}.${ident}'
-						facts.update_usage(call_expr.scope_id, ident_scope_id,
-							rt_calls: 1
-						)
+						// type_opt may be a Primitive when the callee is a type-cast
+						// expression like `f32(x)` - skip those, only track fn calls.
+						if type_opt is types.FnType {
+							ident_scope_id := '${scope.name}.${ident}'
+							facts.update_usage(call_expr.scope_id, ident_scope_id,
+								rt_calls: 1
+							)
+						}
 					}
 				}
 				ast.MemberExpr {
