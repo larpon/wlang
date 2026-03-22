@@ -28,6 +28,7 @@ pub type Value = Nil
 	| Fn
 	| Closure
 	| Struct
+	| Enum
 	| []Value
 	| Map
 	| FFIFn
@@ -60,10 +61,6 @@ pub enum FnType {
 	script
 }
 
-// pub fn make_fn() Fn {
-// 	return Fn{}
-// }
-
 pub struct Struct {
 pub:
 	ident string
@@ -88,6 +85,13 @@ pub fn (mut s Struct) set_field(ident string, value Value) {
 
 pub fn (s &Struct) get_field(ident string) !Value {
 	return s.fields[ident] or { error('Struct.get_field(${ident}) not found') }
+}
+
+pub struct Enum {
+pub:
+	ident       string
+	field_ident string
+	value       i64
 }
 
 pub struct Map {
@@ -127,6 +131,7 @@ pub enum Kind as u8 {
 	foreign_function
 	closure
 	struct
+	enum
 	array
 	map
 }
@@ -137,7 +142,7 @@ pub fn (v Value) debug() string {
 
 pub fn (v Value) string() string {
 	return match v {
-		Fn, Nil, Closure, []Value, Struct {
+		Fn, Nil, Closure, []Value, Struct, Enum {
 			Value(v).literal()
 		}
 		Pointer {
@@ -180,6 +185,9 @@ pub fn (v Value) literal() string {
 			s += '}'
 			s // BUG: ' <- fixes (TS?) syntax highlighting :(
 		}
+		Enum {
+			'.${v.field_ident}'
+		}
 		else {
 			v.str().all_after('(').all_before(')')
 		}
@@ -211,6 +219,9 @@ pub fn (v Value) kind() Kind {
 		}
 		Struct {
 			Kind.struct
+		}
+		Enum {
+			Kind.enum
 		}
 		[]Value {
 			Kind.array
@@ -336,6 +347,12 @@ pub fn (v Value) eq(a Value) Value {
 		}
 		Struct {
 			panic('Struct == Struct not implemented')
+		}
+		Enum {
+			if a is Enum {
+				return v.value == a.value
+			}
+			panic('TODO: Enum == ${a.type_name()} not implemented')
 		}
 		[]Value {
 			if a is []Value {

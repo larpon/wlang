@@ -570,18 +570,18 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 						} else {
 							var_opt, _ := facts.find_var(ident_left, key)
 							if var_opt != none {
-								type := var_opt.type
-								if type is types.Struct {
-									type_opt, type_scope := facts.find_type(type.ident,
+								resolved := facts.resolve_type(var_opt.type, key)
+								if resolved is types.Struct || resolved is types.Enum {
+									type_opt, type_scope := facts.find_type(resolved.ident(),
 										key)
 									if type_opt != none {
-										sident_scope_id := '${type_scope.name}.${type.ident}.${callee.ident}'
+										sident_scope_id := '${type_scope.name}.${resolved.ident()}.${callee.ident}'
 										facts.update_usage(call_expr.scope_id, sident_scope_id,
 											rt_calls: 1
 										)
 									}
 								} else {
-									panic('(${@FILE_LINE}) unhandled type "${type.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
+									panic('(${@FILE_LINE}) unhandled type "${var_opt.type.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
 								}
 							}
 						}
@@ -637,17 +637,18 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 				} else {
 					var_opt, _ := facts.find_var(ident_left, key)
 					if var_opt != none {
-						type := var_opt.type
-						if type is types.Struct {
-							type_opt, type_scope := facts.find_type(type.ident, key)
+						resolved := facts.resolve_type(var_opt.type, key)
+						if resolved is types.Struct || resolved is types.Enum {
+							type_opt, type_scope := facts.find_type(resolved.ident(),
+								key)
 							if type_opt != none {
-								sident_scope_id := '${type_scope.name}.${type.ident}.${callee.ident}'
+								sident_scope_id := '${type_scope.name}.${resolved.ident()}.${callee.ident}'
 								facts.update_usage(expr.scope_id, sident_scope_id,
 									references: 1
 								)
 							}
 						} else {
-							panic('(${@FILE_LINE}) unhandled type "${type.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
+							panic('(${@FILE_LINE}) unhandled type "${var_opt.type.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
 						}
 					}
 				}
@@ -744,6 +745,55 @@ fn (mut c Cat) fill_struct_init_defaults(mut code_ast ast.AST) {
 	}
 }
 
+// rewrite_enum_value_exprs rewrites EnumValueExpr → MemberExpr by scanning all enum types for a matching field.
+// TODO: use type inference from surrounding context once type checker exists
+fn (mut c Cat) rewrite_enum_value_exprs(mut code_ast ast.AST) {
+	facts := c.facts
+	// OPTIMIZE: count *all* node types to `stats` so we can avoid looping through all if e.g. no EnumValueExpr exists?
+	// It can be done for other loops as well...
+	for i := 1; i < code_ast.exprs.len; i++ {
+		expr := code_ast.exprs[i]
+		if expr is ast.EnumValueExpr {
+			mut found_enum_ident := ''
+			mut found_count := 0
+			for _, scope in facts.scopes {
+				for _, obj in scope.objects {
+					if obj is types.Type {
+						if obj is types.Enum {
+							if obj.has_field(expr.ident) {
+								found_enum_ident = obj.ident
+								found_count++
+							}
+						}
+					}
+				}
+			}
+			if found_count == 1 {
+				// Create IdentExpr for the enum type name and rewrite to MemberExpr
+				enum_ident_id := code_ast.make_expr(ast.IdentExpr{
+					pos:      expr.pos
+					value:    found_enum_ident
+					scope_id: expr.scope_id
+				})
+				code_ast.set_expr(ast.ExprId(u32(i)), ast.MemberExpr{
+					pos:      expr.pos
+					left:     enum_ident_id
+					ident:    expr.ident
+					scope_id: expr.scope_id
+				})
+			} else if found_count > 1 {
+				code_ast.error('ambiguous enum field ".${expr.ident}": found in ${found_count} enum types; use explicit form',
+					pos: expr.pos
+				)
+			} else {
+				code_ast.error('no enum type with field ".${expr.ident}" found in scope',
+					pos: expr.pos
+				)
+			}
+		}
+	}
+}
+
 // rewrite rewrites the program AST in various ways that makes the program more reliable.
 pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	$if time_cat ? || time_all ? {
@@ -752,6 +802,9 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	}
 
 	mut facts := c.facts
+
+	c.rewrite_enum_value_exprs(mut code_ast)
+
 	mut fn_decls := []DeclStmtSortInfo{}
 
 	facts.stats.usages.clear()

@@ -17,6 +17,7 @@ pub type Stmt = ErrorStmt
 	| ContinueStmt
 	| ReturnStmt
 	| StructDeclStmt
+	| EnumDeclStmt
 	| SemicolonStmt
 	| CompTimeStmt
 	| ImportStmt
@@ -103,6 +104,11 @@ pub fn (s &Stmt) lookup_ident(a &AST, ident string) ?Expr {
 			}
 		}
 		StructDeclStmt {
+			if s.ident == ident {
+				return none
+			}
+		}
+		EnumDeclStmt {
 			if s.ident == ident {
 				return none
 			}
@@ -208,6 +214,9 @@ pub fn (s Stmt) scope_string(a &AST) string {
 		}
 		StructDeclStmt {
 			'TODO StructDeclStmt'
+		}
+		EnumDeclStmt {
+			'TODO EnumDeclStmt'
 		}
 		SemicolonStmt {
 			''
@@ -385,6 +394,28 @@ pub fn (sf &StructField) type() types.Field {
 
 pub fn (sf &StructField) default_value(mut a AST) ExprId {
 	return type_default_value_expr(mut a, sf.type)
+}
+
+// `enum Name [as <type>] { field [= expr] ... }`
+pub struct EnumDeclStmt {
+pub mut:
+	pos      w.Pos
+	ident    string
+	scope_id string
+	as_type  w.Type = .int // default .int; only integer primitives allowed
+	fields   []EnumField
+	hints    Hints = .const
+}
+
+pub fn (eds &EnumDeclStmt) scope_id() string {
+	return '${eds.scope_id}.${eds.ident}'
+}
+
+pub struct EnumField {
+pub mut:
+	pos   w.Pos
+	ident string
+	value ExprId // c_nothing = auto-increment
 }
 
 pub struct SemicolonStmt {

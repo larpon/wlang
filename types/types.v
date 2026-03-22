@@ -23,11 +23,12 @@ pub type Type = Err
 	| Map
 	| String
 	| Struct
+	| Enum
 	| FFILib
 
 pub fn (t Type) ident() string {
 	match t {
-		Primitive, Nil, Void, Pointer, Array, FnType, Map, String, Struct, Err, TRef, FFILib {
+		Primitive, Nil, Void, Pointer, Array, FnType, Map, String, Struct, Enum, Err, TRef, FFILib {
 			return t.ident()
 		}
 	}
@@ -38,7 +39,7 @@ pub fn (t Type) debug() string {
 		Primitive, Nil, Pointer, Array, Map, String, Err, FFILib {
 			return t.ident()
 		}
-		Void, FnType, Struct, TRef {
+		Void, FnType, Struct, Enum, TRef {
 			return t.debug()
 		}
 	}
@@ -270,6 +271,51 @@ pub fn (s Struct) debug() string {
 	ident = ident.trim_right(' ,')
 	ident += ' }'
 	return ident
+}
+
+pub struct EnumField {
+pub:
+	ident string
+	value i64
+}
+
+pub struct Enum {
+pub:
+	ident   string
+	as_type w.Type // default .int; only integer primitives allowed
+pub mut:
+	fields []EnumField
+}
+
+pub fn (e Enum) ident() string {
+	return e.ident
+}
+
+pub fn (e Enum) debug() string {
+	mut s := '${e.ident}{'
+	for field in e.fields {
+		s += ' ${field.ident}=${field.value},'
+	}
+	s = s.trim_right(',')
+	return s + ' }'
+}
+
+pub fn (e Enum) get_field(ident string) ?EnumField {
+	for field in e.fields {
+		if field.ident == ident {
+			return field
+		}
+	}
+	return none
+}
+
+pub fn (e Enum) has_field(ident string) bool {
+	for field in e.fields {
+		if field.ident == ident {
+			return true
+		}
+	}
+	return false
 }
 
 // Objects

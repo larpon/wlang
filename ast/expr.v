@@ -26,6 +26,7 @@ pub type Expr = ErrorExpr
 	| FnExpr // fn<?ident>(<args>) <type> ?<{body}>
 	| CompTimeExpr // $<ident> <expr>
 	| ContextExpr // context
+	| EnumValueExpr // .<ident> (enum field shorthand)
 
 // | Comment
 
@@ -50,7 +51,8 @@ pub fn (e &Expr) lookup_ident(a &AST, ident string) ?Expr {
 				return e
 			}
 		}
-		ErrorExpr, NilExpr, BoolLitExpr, FloatLitExpr, IntegerLitExpr, StringExpr, ContextExpr {}
+		ErrorExpr, NilExpr, BoolLitExpr, FloatLitExpr, IntegerLitExpr, StringExpr, ContextExpr,
+		EnumValueExpr {}
 		InfixExpr {
 			if expr := a.expr(e.left).lookup_ident(a, ident) {
 				return expr
@@ -228,6 +230,9 @@ pub fn (e Expr) scope_string(a &AST) string {
 		}
 		ContextExpr {
 			'context'
+		}
+		EnumValueExpr {
+			'.${e.ident}'
 		}
 	}
 }
@@ -539,6 +544,14 @@ pub mut:
 pub struct ContextExpr {
 pub:
 	pos w.Pos
+}
+
+// .<ident> (enum field shorthand, e.g. `.circle`)
+pub struct EnumValueExpr {
+pub mut:
+	pos      w.Pos
+	ident    string // "circle" (without the leading dot)
+	scope_id string
 }
 
 pub fn expr_literal_string(expr Expr) ?string {

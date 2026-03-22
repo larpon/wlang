@@ -969,6 +969,9 @@ pub fn comptime_stats_stmt(a &ast.AST, stmt ast.Stmt) StatsComptime {
 		ast.StructDeclStmt {
 			panic('missing implementation in comptime_stats_stmt')
 		}
+		ast.EnumDeclStmt {
+			panic('missing implementation in comptime_stats_stmt')
+		}
 	}
 	return sc
 }

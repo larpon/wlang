@@ -48,6 +48,9 @@ pub fn (mut p Parser) stmt() ast.StmtId {
 		.key_struct {
 			p.struct_decl_stmt()
 		}
+		.key_enum {
+			p.enum_decl_stmt()
+		}
 		.key_for {
 			p.for_stmt()
 		}
@@ -788,6 +791,220 @@ pub fn (mut p Parser) struct_field_decl() !ast.StructField {
 	}
 }
 
+// enum_decl_stmt parses `enum Name [as <type>] { field [= expr] ... }`
+pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
+	$if trace_parser ? {
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
+	}
+	start_pos := p.cur().pos()
+	p.expect(.key_enum) or {
+		return p.error_stmt('(${@FILE_LINE}) could not parse enum declaration statement ${err.msg()}',
+			pos: start_pos
+		)
+	}
+	mut ident := '<anon enum>'
+	if p.match(.ident) {
+		ident = p.peek(-1).lexeme
+	} else {
+		return p.error_stmt('(${@FILE_LINE}) anonymous enums are not supported',
+			pos: p.cur().pos()
+		)
+	}
+
+	// Parse optional `as <type>`
+	mut as_type := w.Type.int
+	if p.match(.key_as) {
+		type_pos := p.cur().pos()
+		if p.match(.ident) {
+			as_type = w.Type.from(p.peek(-1).lexeme) or {
+				return p.error_stmt('(${@FILE_LINE}) invalid enum backing type "${p.peek(-1).lexeme}": ${err.msg()}',
+					pos: type_pos
+				)
+			}
+			if as_type !in w.c_primitives {
+				return p.error_stmt('(${@FILE_LINE}) enum backing type must be an integer primitive, got "${as_type}"',
+					pos: type_pos
+				)
+			}
+		} else {
+			return p.error_stmt('(${@FILE_LINE}) expected type after "as" in enum declaration',
+				pos: type_pos
+			)
+		}
+	}
+
+	if p.mode == .normal {
+		if p.state.depth == 0 {
+			fqi := '${p.facts.cur_scope_id()}.${ident}'
+			p.facts.solver.add_once(fqi, [])
+		}
+	}
+
+	p.expect(.lcbr) or {
+		return p.error_stmt('(${@FILE_LINE}) error parsing start of enum declaration statement body ${err.msg()}',
+			pos: p.cur().pos()
+		)
+	}
+
+	mut hints := ast.Hints.zero()
+	hints.set(.const | .compile_time_const)
+	p.state.decl_stack << DeclData{
+		ident: ident
+		hints: hints
+	}
+	defer {
+		p.state.decl_stack.pop()
+	}
+
+	mut scope := p.scope()
+	mut enum_type := types.Enum{
+		ident:   ident
+		as_type: as_type
+	}
+
+	// empty bodied enum
+	if p.match(.rcbr) {
+		if p.mode == .types && p.state.types_pass == 1 {
+			type_obj, _ := p.facts.find_type(ident, p.facts.key)
+			if type_obj == none {
+				p.facts.scope(ScopeKey.from_id('${scope.name}.${ident}'))
+				scope.insert(ident, types.Type(enum_type)) or { panic(err) }
+			} else {
+				scope.update(ident, types.Type(enum_type)) or { panic(err) }
+			}
+		}
+
+		return p.ast.make_stmt(ast.EnumDeclStmt{
+			pos:      start_pos
+			ident:    ident
+			scope_id: p.facts.cur_scope_id()
+			as_type:  as_type
+			hints:    hints
+		})
+	}
+
+	mut fields := []ast.EnumField{}
+	mut running_value := i64(0)
+	mut field_values := map[string]i64{}
+
+	for !p.done() {
+		if p.match(.rcbr) {
+			break
+		}
+
+		field_pos := p.cur().pos()
+		if !p.match(.ident) {
+			return p.error_stmt('(${@FILE_LINE}) expected enum field name',
+				pos: field_pos
+			)
+		}
+		field_ident := p.peek(-1).lexeme
+		mut value_expr := ast.ExprId(ast.c_nothing)
+
+		// Check for `= <value>`
+		if p.match(.assign) {
+			if p.mode == .types && p.state.types_pass == 1 {
+				// During types pass, resolve values directly from tokens without calling p.expr()
+				// since the parser doesn't fully parse expressions in types mode.
+				if p.check(.number) {
+					// Integer literal: `= 1`, `= 500`
+					running_value = p.cur().lexeme.i64()
+					p.next()
+				} else if p.check(.dot) && p.peek(1).kind == .ident {
+					// Shorthand `.field` for own field: `= .three`
+					p.next() // skip dot
+					ref_ident := p.cur().lexeme
+					p.next() // skip ident
+					if ref_ident in field_values {
+						running_value = field_values[ref_ident]
+					} else {
+						return p.error_stmt('(${@FILE_LINE}) unknown enum field ".${ref_ident}" referenced in enum "${ident}"',
+							pos: field_pos
+						)
+					}
+				} else if p.check(.ident) && p.peek(1).kind == .dot && p.peek(2).kind == .ident {
+					// OtherEnum.field: `= OtherEnum.val`
+					other_ident := p.cur().lexeme
+					p.next() // skip ident
+					p.next() // skip dot
+					other_field_ident := p.cur().lexeme
+					p.next() // skip field ident
+					other_type_opt, _ := p.facts.find_type(other_ident, p.facts.key)
+					if other_type := other_type_opt {
+						if other_type is types.Enum {
+							other_field := other_type.get_field(other_field_ident) or {
+								return p.error_stmt('(${@FILE_LINE}) enum "${other_ident}" has no field "${other_field_ident}"',
+									pos: field_pos
+								)
+							}
+							running_value = other_field.value
+						} else {
+							return p.error_stmt('(${@FILE_LINE}) "${other_ident}" is not an enum type',
+								pos: field_pos
+							)
+						}
+					} else {
+						return p.error_stmt('(${@FILE_LINE}) unknown type "${other_ident}" in enum field value',
+							pos: field_pos
+						)
+					}
+				} else if p.check(.ident) {
+					// Reference to own previous field: `= three`
+					ref_ident := p.cur().lexeme
+					p.next()
+					if ref_ident in field_values {
+						running_value = field_values[ref_ident]
+					} else {
+						return p.error_stmt('(${@FILE_LINE}) unknown enum field "${ref_ident}" referenced in enum "${ident}"',
+							pos: field_pos
+						)
+					}
+				} else {
+					panic('TODO: (${@FILE_LINE}) unsupported enum field value expression during types pass')
+				}
+			} else {
+				value_expr = p.expr(.lowest)
+			}
+		}
+
+		field_values[field_ident] = running_value
+		enum_type.fields << types.EnumField{
+			ident: field_ident
+			value: running_value
+		}
+		fields << ast.EnumField{
+			pos:   field_pos
+			ident: field_ident
+			value: value_expr
+		}
+		running_value++
+
+		p.match(.semicolon) // Allow trailing semicolons: `enum E { a; b; c }`
+	}
+
+	if p.mode == .types && p.state.types_pass == 1 {
+		type_obj, _ := p.facts.find_type(ident, p.facts.key)
+		if type_obj == none {
+			p.facts.scope(ScopeKey.from_id('${scope.name}.${ident}'))
+			scope.insert(ident, types.Type(enum_type)) or { panic(err) }
+		} else {
+			scope.update(ident, types.Type(enum_type)) or { panic(err) }
+		}
+	}
+
+	decl_data := p.state.decl_stack.last()
+	return p.ast.make_stmt(ast.EnumDeclStmt{
+		pos:      start_pos
+		ident:    ident
+		scope_id: p.facts.cur_scope_id()
+		as_type:  as_type
+		fields:   fields
+		hints:    decl_data.hints
+	})
+}
+
 pub fn (mut p Parser) semicolon_stmt() ast.StmtId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
@@ -1146,25 +1363,41 @@ This is probably OK if it is something guarded by compile time logic like:
 					// NOTE: modules are not imported yet
 					eprintln('TODO: (${@FILE_LINE}) type of ident "${ident}", is an import and should be dealt with after imports? Variable "${var_ident}" in scope "${var_value_expr.scope_id}"...')
 					return
-				} else {
-					var_type, var_scope := facts.find_var_or_error(ident, facts.key) or {
-						return error('(${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}')
-					}
-
-					if var_type.type is types.Struct {
+				}
+				// Check if ident is an enum type (e.g. `t :: Type.circle`)
+				enum_type_opt, enum_type_scope := facts.find_type(ident, facts.key)
+				if enum_type_obj := enum_type_opt {
+					if enum_type_obj is types.Enum {
 						var := types.Var{
 							ident: var_ident
 							type:  types.TRef{
-								scope_id: var_scope.name
-								ident:    var_type.type.ident
+								scope_id: enum_type_scope.name
+								ident:    enum_type_obj.ident
 							}
 						}
 						scope.insert(var_ident, var) or {
-							return error('(${@FILE_LINE}) error inserting "${var_ident}" (MemberExpr.left) to scope "${scope.name}": ${err.msg()}')
+							return error('(${@FILE_LINE}) error inserting "${var_ident}" (MemberExpr enum) to scope "${scope.name}": ${err.msg()}')
 						}
-					} else {
-						return error('(${@FILE_LINE}) error ... needs more work')
+						return
 					}
+				}
+				var_type, var_scope := facts.find_var_or_error(ident, facts.key) or {
+					return error('(${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}')
+				}
+
+				if var_type.type is types.Struct {
+					var := types.Var{
+						ident: var_ident
+						type:  types.TRef{
+							scope_id: var_scope.name
+							ident:    var_type.type.ident
+						}
+					}
+					scope.insert(var_ident, var) or {
+						return error('(${@FILE_LINE}) error inserting "${var_ident}" (MemberExpr.left) to scope "${scope.name}": ${err.msg()}')
+					}
+				} else {
+					return error('(${@FILE_LINE}) error ... needs more work')
 				}
 			} else {
 				return error('(${@FILE_LINE}) error anything other than MemberExpr.left.IdentExpr needs work')

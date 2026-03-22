@@ -378,6 +378,19 @@ pub fn (f &Facts) find_type(ident string, key ScopeKey, config FindConfig) (?typ
 	return none, unsafe { nil }
 }
 
+// resolve_type resolves a types.Type through TRef indirection.
+// If the type is a TRef, looks up the referenced type; otherwise returns the type as-is.
+pub fn (f &Facts) resolve_type(type types.Type, key ScopeKey) types.Type {
+	if type is types.TRef {
+		tref := type as types.TRef
+		resolved_opt, _ := f.find_type(tref.ident, key)
+		if resolved := resolved_opt {
+			return resolved
+		}
+	}
+	return type
+}
+
 pub fn (f &Facts) find_type_or_error(ident string, key ScopeKey, config FindConfig) !(types.Type, &Scope) {
 	obj_type, scope := f.find_type(ident, key, config)
 	if obj_type == none {

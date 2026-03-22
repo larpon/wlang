@@ -178,6 +178,7 @@ pub enum Scope as u8 {
 	local
 	function
 	struct
+	enum
 	member
 	free
 }
@@ -194,7 +195,7 @@ pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 		eprintln('> (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})')
 		defer(fn) { eprintln('< (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})') }
 	}
-	if symbol.scope !in [Scope.function, .member, .struct] {
+	if symbol.scope !in [Scope.function, .member, .struct, .enum] {
 		assert symbol.index >= 0 && symbol.index <= 255, 'invalid symbol.index ${symbol.index}'
 	}
 	match symbol.scope {
@@ -210,7 +211,7 @@ pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 		.function {
 			c.emit_op(.current_closure)
 		}
-		.struct, .member {}
+		.struct, .enum, .member {}
 	}
 }
 
@@ -249,6 +250,7 @@ pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) Symbol {
 		.function { -1 }
 		.struct { -2 }
 		.member { -3 }
+		.enum { -4 }
 		else { c.num_defs }
 	}
 	// eprintln('compiler (${ptr_str(c)}) symbol.index: ${var_index} ident: "${ident}" scope: "${scope}"')
@@ -261,8 +263,8 @@ pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) Symbol {
 	// eprintln('defining var symbol "${ident}" as ${scope}:')
 	c.symbols[ident] = symbol
 	match scope {
-		.function, .struct, .member {
-			// NOTE: functions and members is only used in the compiler so this is to prevent "<NIL>-holes" in the VM `globals`.
+		.function, .struct, .enum, .member {
+			// NOTE: functions, structs, enums, and members are only used in the compiler so this is to prevent "<NIL>-holes" in the VM `globals`.
 		}
 		else {
 			c.num_defs++

@@ -142,6 +142,20 @@ fn (a &AST) dump_stmt(id StmtId, depth int, label string) {
 			}
 			eprintln('${ind}}')
 		}
+		EnumDeclStmt {
+			eprintln('${ind}${label}EnumDeclStmt{')
+			eprintln('${ind}    ident: \'${stmt.ident}\'')
+			eprintln('${ind}    as_type: \'${stmt.as_type}\'')
+			for field in stmt.fields {
+				eprintln('${ind}    EnumField{')
+				eprintln('${ind}        ident: \'${field.ident}\'')
+				if field.value != c_nothing {
+					a.dump_expr(field.value, depth + 2, 'value: ')
+				}
+				eprintln('${ind}    }')
+			}
+			eprintln('${ind}}')
+		}
 		SemicolonStmt {
 			eprintln('${ind}${label}SemicolonStmt{}')
 		}
@@ -209,6 +223,11 @@ fn (a &AST) dump_expr(id ExprId, depth int, label string) {
 		}
 		ContextExpr {
 			eprintln('${ind}${label}ContextExpr{}')
+		}
+		EnumValueExpr {
+			eprintln('${ind}${label}EnumValueExpr{')
+			eprintln('${ind}    ident: \'${expr.ident}\'')
+			eprintln('${ind}}')
 		}
 		StructInitExpr {
 			eprintln('${ind}${label}StructInitExpr{')

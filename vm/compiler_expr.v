@@ -15,6 +15,10 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 		ast.ContextExpr {
 			c.emit_op(.get_context)
 		}
+		ast.EnumValueExpr {
+			// Should have been rewritten to MemberExpr by the CAT rewrite step
+			panic('(${@FILE_LINE}) EnumValueExpr ".${expr.ident}" should have been rewritten to MemberExpr by the CAT')
+		}
 		ast.NilExpr {
 			c.emit_op(.nil)
 		}
@@ -251,8 +255,70 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 							global_index := mfacts.vm_struct_method_index_get(method_key)
 							c.emit_op_byte(.get_global, u8(global_index))
 						}
+					} else if obj_type is types.Enum {
+						if obj_type.has_field(ident) {
+							// Enum field: emit Enum constant
+							field := obj_type.get_field(ident) or {
+								c.error('enum "${obj_type.ident}" has no field "${ident}"',
+									pos: expr.pos
+								)
+								return
+							}
+							c.emit_constant(bc.Value(bc.Enum{
+								ident:       obj_type.ident
+								field_ident: field.ident
+								value:       field.value
+							}))
+						} else {
+							// Method: same pattern as struct methods
+							enum_key := ScopeKey.from_id(expr.scope_id)
+							mut mfacts := c.facts()
+							_, enum_scope := mfacts.find_type_or_error(obj_type.ident,
+								enum_key) or {
+								c.error('(${@FILE_LINE}) could not find enum type "${obj_type.ident}": ${err.msg()}',
+									pos: expr.pos
+								)
+								return
+							}
+							method_key := '${enum_scope.name}.${obj_type.ident}.${ident}'
+							global_index := mfacts.vm_struct_method_index_get(method_key)
+							c.emit_op_byte(.get_global, u8(global_index))
+						}
+					} else if obj_type is types.TRef {
+						// Variable whose type is a TRef - resolve to actual type
+						mut mfacts := c.facts()
+						resolved_type, resolved_scope := mfacts.find_type_or_error(obj_type.ident,
+							ScopeKey.from_id(expr.scope_id)) or {
+							panic('(${@FILE_LINE}) could not resolve TRef "${obj_type.ident}": ${err.msg()}')
+						}
+						if resolved_type is types.Struct {
+							if resolved_type.has_field(ident) {
+								c.expr(expr.left)
+								c.emit_constant(ident)
+								c.emit_op(.member_get)
+							} else {
+								method_key := '${resolved_scope.name}.${resolved_type.ident}.${ident}'
+								global_index := mfacts.vm_struct_method_index_get(method_key)
+								c.emit_op_byte(.get_global, u8(global_index))
+							}
+						} else if resolved_type is types.Enum {
+							if resolved_type.has_field(ident) {
+								field := resolved_type.get_field(ident) or { panic('unreachable') }
+								c.emit_constant(bc.Value(bc.Enum{
+									ident:       resolved_type.ident
+									field_ident: field.ident
+									value:       field.value
+								}))
+							} else {
+								method_key := '${resolved_scope.name}.${resolved_type.ident}.${ident}'
+								global_index := mfacts.vm_struct_method_index_get(method_key)
+								c.emit_op_byte(.get_global, u8(global_index))
+							}
+						} else {
+							panic('(${@FILE_LINE}) expected struct or enum type for TRef "${obj_type.ident}" but got "${resolved_type.type_name()}"')
+						}
 					} else {
-						panic('(${@FILE_LINE}) expected struct type for ("${ident_left}" left hand side) of member ${ident} but got "${obj_type.type_name()}"')
+						panic('(${@FILE_LINE}) expected struct or enum type for ("${ident_left}" left hand side) of member ${ident} but got "${obj_type.type_name()}"')
 					}
 				} else {
 					if module_ := c.facts().modules[ident_left] {

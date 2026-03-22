@@ -132,6 +132,22 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			indents = f.indents()
 			s += '${indents}struct ${stmt.ident} {\n${fields}}\n'
 		}
+		EnumDeclStmt {
+			mut fields := ''
+			f.indent++
+			indents = f.indents()
+			for field in stmt.fields {
+				if field.value != c_nothing {
+					fields += '${indents}${field.ident} = ${f.expr(a, field.value)}\n'
+				} else {
+					fields += '${indents}${field.ident}\n'
+				}
+			}
+			f.indent--
+			indents = f.indents()
+			as_str := if stmt.as_type != .int { ' as ${stmt.as_type}' } else { '' }
+			s += '${indents}enum ${stmt.ident}${as_str} {\n${fields}}\n'
+		}
 		ErrorStmt {
 			s += '${indents} // Error: ${stmt.value.text.replace('\n', ' ')}\n'
 		}
@@ -267,6 +283,9 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 		}
 		ContextExpr {
 			'context'
+		}
+		EnumValueExpr {
+			'.${e.ident}'
 		}
 	}
 }

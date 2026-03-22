@@ -177,6 +177,7 @@ pub fn (mut a AST) visit_stmt(id StmtId, fun FnVisitNode, ctx voidptr) {
 		StructDeclStmt {
 			// TODO: visit struct field defaults?
 		}
+		EnumDeclStmt {}
 		CompTimeStmt {
 			a.visit_stmt(stmt.stmt, fun, ctx)
 		}
@@ -192,7 +193,7 @@ pub fn (mut a AST) visit_expr(id ExprId, fun FnVisitNode, ctx voidptr) {
 		return
 	}
 	match expr {
-		BoolLitExpr, IntegerLitExpr, FloatLitExpr, StringExpr, IdentExpr {}
+		BoolLitExpr, IntegerLitExpr, FloatLitExpr, StringExpr, IdentExpr, EnumValueExpr {}
 		StructInitExpr {
 			for kv_pair in expr.fields {
 				a.visit_expr(kv_pair.key, fun, ctx)
@@ -482,6 +483,24 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 			Stmt(ContextPushStmt{
 				pos:  s.pos
 				body: s.body.offset(stmt_off)
+			})
+		}
+		EnumDeclStmt {
+			mut fields := []EnumField{cap: s.fields.len}
+			for f in s.fields {
+				fields << EnumField{
+					pos:   f.pos
+					ident: f.ident
+					value: f.value.offset(expr_off)
+				}
+			}
+			Stmt(EnumDeclStmt{
+				pos:      s.pos
+				ident:    s.ident
+				scope_id: s.scope_id
+				as_type:  s.as_type
+				fields:   fields
+				hints:    s.hints
 			})
 		}
 		// Leaf nodes - no children to offset

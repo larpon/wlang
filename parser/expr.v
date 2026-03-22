@@ -170,6 +170,27 @@ pub fn context_expr(mut p Parser) ast.ExprId {
 	})
 }
 
+// enum_value_expr (Prefix/NUD) parses `.<ident>` as an enum field shorthand.
+pub fn enum_value_expr(mut p Parser) ast.ExprId {
+	start_pos := p.cur().pos()
+	p.expect(.dot) or {
+		return p.error_expr('(${@FILE_LINE}) could not parse enum value expression: ${err.msg()}',
+			pos: start_pos
+		)
+	}
+	if !p.match(.ident) {
+		return p.error_expr('(${@FILE_LINE}) expected identifier after "." in enum value expression',
+			pos: p.cur().pos()
+		)
+	}
+	field_ident := p.peek(-1).lexeme
+	return p.ast.make_expr(ast.EnumValueExpr{
+		pos:      start_pos
+		ident:    field_ident
+		scope_id: p.facts.cur_scope_id()
+	})
+}
+
 pub fn (mut p Parser) ident_expr() ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
@@ -291,6 +312,17 @@ This is probably OK if it is something guarded by compile time logic like:
 		// TODO: make sure we check/error that W functions can not be declared with PascalCase, camelCase, kebab-case etc.
 		if next_kind == .lpar {
 			return p.ast.make_expr(ident_expr)
+		}
+		// A capital-letter ident followed by `.` could be an enum field access (e.g. `Type.circle`).
+		// Check if the type is an enum and return a plain IdentExpr so the infix `.` handler
+		// creates a MemberExpr.
+		if next_kind == .dot {
+			type_opt, _ := p.facts.find_type(ident, p.facts.key)
+			if type_obj := type_opt {
+				if type_obj is types.Enum {
+					return p.ast.make_expr(ident_expr)
+				}
+			}
 		}
 		return p.struct_init_expr()
 	}
@@ -543,9 +575,8 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 				ident_left := left_expr.value
 				var_opt, _ := p.facts.find_var(ident_left, key)
 				if var_opt != none {
-					type := var_opt.type
-					if type is types.Struct {
-						// expr.args << callee.left
+					resolved := p.facts.resolve_type(var_opt.type, key)
+					if resolved is types.Struct || resolved is types.Enum {
 						arguments << callee_expr.left
 					}
 				}
@@ -958,6 +989,13 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 
 			// TODO: handle module idents
 			l_var_obj, l_var_scope := p.facts.find_var_or_error(l_ident, p.facts.key) or {
+				// Check if it's a type name (e.g. enum field access: `Type.circle`)
+				type_opt, _ := p.facts.find_type(l_ident, p.facts.key)
+				if type_obj := type_opt {
+					if type_obj is types.Enum {
+						return p.ast.make_expr(member_result)
+					}
+				}
 				if l_ident !in p.facts.stats.all_imports {
 					panic('TODO: (${@FILE_LINE}) could not get var of left ident "${l_ident}" in member expr, that is a sign of incomplete type parsing: ${err.msg()}.')
 				} else {

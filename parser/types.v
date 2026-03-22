@@ -204,6 +204,9 @@ pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) types.Type {
 		ast.ContextExpr {
 			panic('Unexpected ${expr}')
 		}
+		ast.EnumValueExpr {
+			panic('Unexpected ${expr}')
+		}
 		// ast.Comment {
 		// 	ast.Type.primitive(.comment)
 		// }
