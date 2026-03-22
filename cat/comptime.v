@@ -358,9 +358,9 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 
 	unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 
-	// run all stages except rewrite, post_comptime and sanity_checks
+	// run all stages except rewrite, checker, post_comptime and sanity_checks
 	finalize_config := FinalizeConfig{
-		stages: ~Stage.zero() ^ .rewrite ^ .post_comptime ^ .sanity_checks
+		stages: ~Stage.zero() ^ .rewrite ^ .checker ^ .post_comptime ^ .sanity_checks
 	}
 	c.finalize(mut module_ast, finalize_config)!
 	if module_ast.errors.len > 0 {

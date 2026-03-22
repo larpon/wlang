@@ -21,6 +21,7 @@ pub enum Stage {
 	comptime
 	resolve_types
 	rewrite
+	checker
 	post_comptime
 	sanity_checks
 }
@@ -130,6 +131,13 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		}
 	}
 
+	if config.stages.has(.checker) {
+		// TODO:
+		// c.checker(mut code_ast, config)
+		// if code_ast.errors.len > 0 {
+		// 	return
+		// }
+	}
 	// $if dump_final ? {
 	// 	eprintln('> cat final ${code_ast.type} AST:')
 	// 	code_ast.dump()
