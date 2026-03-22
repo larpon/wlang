@@ -4,15 +4,18 @@
 // Opens an SDL3 window, renders a red rectangle, waits 2 seconds, then closes it.
 // Run: v run cmd/w.v examples/sdl_render_rect.w
 // Requires libSDL3.so next to cmd/w (or at project root).
-//
-// Note: SDL3 uses SDL_FRect (4x f32 fields) for render geometry. W's FFI does not yet
-// support f32 parameters, so SDL_RenderFillRect is called with nil, which fills the
-// entire rendering target per SDL3 spec — effectively a full-window red rectangle.
-// SDL3 bindings for W - requires libSDL3.so next to cmd/w or at @VMODROOT/libSDL3.so
 libsdl :: $system_library 'libsdl'
 
 struct SDL_Window {}   // opaque type
 struct SDL_Renderer {} // opaque type
+
+// SDL_FRect: SDL3 floating-point rectangle (x, y, w, h)
+struct SDL_FRect {
+	x f32
+	y f32
+	w f32
+	h f32
+}
 
 // SDL_INIT_VIDEO flag (0x00000020)
 init_video :: 32
@@ -31,8 +34,7 @@ fn SDL_SetRenderDrawColor(renderer &SDL_Renderer, r u32, g u32, b u32, a u32) bo
 
 fn SDL_RenderClear(renderer &SDL_Renderer) bool $foreign libsdl
 
-// rect &void maps to const SDL_FRect*; nil fills the entire rendering target
-fn SDL_RenderFillRect(renderer &SDL_Renderer, rect &void) bool $foreign libsdl
+fn SDL_RenderFillRect(renderer &SDL_Renderer, rect &SDL_FRect) bool $foreign libsdl
 
 fn SDL_RenderPresent(renderer &SDL_Renderer) bool $foreign libsdl
 
@@ -54,9 +56,15 @@ fn main() {
 	// Clear to black background
 	SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255)
 	SDL_RenderClear(renderer)
-	// Draw red rectangle filling the render target (nil = whole window, see note above)
+	// Draw a red rectangle centered in the 640x480 window
 	SDL_SetRenderDrawColor(renderer, 255, 0, 0, 255)
-	SDL_RenderFillRect(renderer, nil)
+	rect := SDL_FRect{
+		x: 160
+		y: 120
+		w: 320
+		h: 240
+	}
+	SDL_RenderFillRect(renderer, rect)
 	SDL_RenderPresent(renderer)
 	SDL_PumpEvents()
 	SDL_Delay(2000)
