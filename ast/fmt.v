@@ -175,7 +175,8 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			if e.value.contains(delim) {
 				delim = '"'
 			}
-			'${delim}${e.value}${delim}'
+			prefix := if e.is_cstr { 'c' } else { '' }
+			'${prefix}${delim}${e.value}${delim}'
 		}
 		StructInitExpr {
 			ident := e.type_ident

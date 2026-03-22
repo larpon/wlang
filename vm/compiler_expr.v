@@ -58,8 +58,14 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 			c.emit_constant(value)
 		}
 		ast.StringExpr {
-			value := expr.value
-			c.emit_constant(value)
+			if expr.is_cstr {
+				// V strings are null-terminated; .str points to the null-terminated bytes.
+				// The string lives in the AST for the duration of VM execution.
+				raw := unsafe { u64(expr.value.str) }
+				c.emit_constant(bc.Pointer(raw))
+			} else {
+				c.emit_constant(expr.value)
+			}
 		}
 		ast.BoolLitExpr {
 			value := expr.value

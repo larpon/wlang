@@ -187,6 +187,12 @@ pub fn (mut p Parser) ident_expr() ast.ExprId {
 
 	ident := tok.lexeme
 
+	// c'...' C string literal
+	if ident == 'c' && p.peek(1).kind == .string {
+		p.next() // consume the `c` ident, advance to the string token
+		return p.cstring_expr()
+	}
+
 	if p.mode == .normal {
 		if p.state.depth == 0 {
 			var_obj, _ := p.facts.find_var(ident, p.facts.key)
@@ -302,6 +308,21 @@ pub fn (mut p Parser) string_expr() ast.ExprId {
 		delim: delim
 		value: tok.lexeme.trim(delim)
 		hints: .const | .compile_time_const // TODO: in current phase all string expr are const (no interpolation)
+	})
+}
+
+pub fn (mut p Parser) cstring_expr() ast.ExprId {
+	tok := p.cur()
+	mut delim := ''
+	if dlm := tok.lexeme[0] {
+		delim = dlm.ascii_str()
+	}
+	return p.ast.make_expr(ast.StringExpr{
+		pos:     tok.pos()
+		delim:   delim
+		value:   tok.lexeme.trim(delim)
+		hints:   .const | .compile_time_const
+		is_cstr: true
 	})
 }
 

@@ -164,7 +164,8 @@ pub fn (e Expr) scope_string(a &AST) string {
 			'${e.value}'
 		}
 		StringExpr {
-			'${e.delim + e.value + e.delim}'
+			prefix := if e.is_cstr { 'c' } else { '' }
+			'${prefix + e.delim + e.value + e.delim}'
 		}
 		StructInitExpr {
 			mut exprs := ''
@@ -267,10 +268,11 @@ pub mut:
 
 pub struct StringExpr {
 pub mut:
-	pos   w.Pos
-	delim string = "'"
-	value string
-	hints Hints = Hints.zero()
+	pos     w.Pos
+	delim   string = "'"
+	value   string
+	hints   Hints = Hints.zero()
+	is_cstr bool // c'...' literal, produces a null-terminated &char pointer
 }
 
 // <type_ident>{...}
