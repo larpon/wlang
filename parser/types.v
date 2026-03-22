@@ -37,7 +37,7 @@ pub fn (mut p Parser) fn_type() !types.FnType {
 	}
 
 	mut return_type := types.c_type_void
-	if p.cur().kind in [.ident, .key_fn] {
+	if p.cur().kind in [.ident, .key_fn, .amp] {
 		return_type = p.type()
 	}
 

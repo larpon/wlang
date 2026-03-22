@@ -30,6 +30,36 @@ fn test_function_types() {
 	asserts.expect_types(code_and_expected)!
 }
 
+fn test_fn_type_expr_pointer_return() {
+	// fn_type() in parser/types.v must handle .amp so that pointer return types
+	// like &void in function type expressions (e.g. callback fn(usize) &void) parse correctly.
+	type_fn_ptr_return := types.FnType{
+		params: [
+			types.Parameter{
+				ident: 'callback'
+				type:  types.FnType{
+					params:      [
+						types.Parameter{
+							ident: '??TODO??'
+							type:  types.primitive(.usize)
+						},
+					]
+					return_type: types.Pointer{
+						type: types.c_type_void
+					}
+				}
+			},
+		]
+	}
+
+	code_and_expected := {
+		'fn f1(callback fn(usize) &void) {}': [
+			asserts.make_type_check(scope_search, 'f1', scope_defined, type_fn_ptr_return),
+		]
+	}
+	asserts.expect_types(code_and_expected)!
+}
+
 fn test_method_types() {
 	type_st_with_1_field := types.Struct{
 		ident:  'St1f'
