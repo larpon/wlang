@@ -24,12 +24,7 @@ const default_libm_paths = [
 	'${@VMODROOT}/libm.so',
 ]
 
-const default_libsdl_paths = [
-	'/usr/lib/libSDL3.so',
-	'${@VMODROOT}/libSDL3.so',
-]
-
-const supported_system_libs = ['libc', 'libm', 'libsdl']
+const supported_system_libs = ['libc', 'libm']
 
 fn get_default_paths_from_lib_name(lib string) []string {
 	return match lib {
@@ -38,13 +33,6 @@ fn get_default_paths_from_lib_name(lib string) []string {
 		}
 		'libm' {
 			default_libm_paths
-		}
-		'libsdl' {
-			// Also search next to the running executable at runtime
-			exe_dir := os.dir(os.executable())
-			mut paths := [os.join_path(exe_dir, 'libSDL3.so')]
-			paths << default_libsdl_paths
-			paths
 		}
 		else {
 			panic('(${@FILE_LINE}) FFI dynamic system library "${lib}" has no default paths this should not happen')
@@ -71,8 +59,8 @@ mut:
 
 pub struct FFI {
 mut:
-	system_libs map[string]FFIDynLib
-	// TODO: user_libs         map[string]FFIDynLib
+	system_libs       map[string]FFIDynLib
+	user_libs         map[string]FFIDynLib
 	struct_type_cache map[string]FFIStructTypeDesc
 }
 
@@ -84,6 +72,9 @@ mut:
 
 pub fn (mut f FFI) shutdown() ! {
 	for _, mut ffi_dyn_lib in f.system_libs {
+		ffi_dyn_lib.loader.unregister()
+	}
+	for _, mut ffi_dyn_lib in f.user_libs {
 		ffi_dyn_lib.loader.unregister()
 	}
 }
@@ -98,6 +89,9 @@ pub fn (mut f FFI) ensure_access(ffi_fn bc.FFIFn) ! {
 	if _ := f.system_libs[lib] {
 		return
 	}
+	if _ := f.user_libs[lib] {
+		return
+	}
 	mut dyn_lib := FFIDynLib{}
 	if ffi_lib.type == .system {
 		if lib !in supported_system_libs {
@@ -108,12 +102,20 @@ pub fn (mut f FFI) ensure_access(ffi_fn bc.FFIFn) ! {
 			// env_path: 'LIB_PATH'
 			paths: get_default_paths_from_lib_name(lib)
 		) or {
-			return error('(${@FILE_LINE}) loading FFI dynmaic library "${lib}" failed: ${err.msg()}')
+			return error('(${@FILE_LINE}) loading FFI dynamic library "${lib}" failed: ${err.msg()}')
 		}
+		f.system_libs[lib] = dyn_lib
 	} else {
-		return error('(${@FILE_LINE}) FFI function type "${ffi_lib.type}" is not implemented yet')
+		// .user: lib holds a relative path (e.g. './libSDL3.so'), resolved against cwd (project root)
+		abs_path := os.abs_path(lib)
+		dyn_lib.loader = loader.get_or_create_dynamic_lib_loader(
+			key:   lib
+			paths: [abs_path]
+		) or {
+			return error('(${@FILE_LINE}) loading FFI user library "${lib}" (resolved: "${abs_path}") failed: ${err.msg()}')
+		}
+		f.user_libs[lib] = dyn_lib
 	}
-	f.system_libs[lib] = dyn_lib
 }
 
 fn (mut f FFI) resolve_sym(ffi_fn bc.FFIFn) !voidptr {
@@ -122,8 +124,14 @@ fn (mut f FFI) resolve_sym(ffi_fn bc.FFIFn) !voidptr {
 	} else {
 		return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" type have no foreign type')
 	}
-	mut ffi_dyn_lib := f.system_libs[ffi_lib.lib] or {
-		return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" not found in dynamic libraries')
+	mut ffi_dyn_lib := if ffi_lib.type == .system {
+		f.system_libs[ffi_lib.lib] or {
+			return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" not found in system dynamic libraries')
+		}
+	} else {
+		f.user_libs[ffi_lib.lib] or {
+			return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" not found in user dynamic libraries')
+		}
 	}
 	mut dl_loader := ffi_dyn_lib.loader
 	ff_sym := dl_loader.get_sym(ffi_fn.name) or {

@@ -3,8 +3,8 @@
 
 // Opens an SDL3 window, renders a red rectangle, waits 2 seconds, then closes it.
 // Run: v run cmd/w.v examples/sdl_render_rect.w
-// Requires libSDL3.so next to cmd/w (or at project root).
-libsdl :: $system_library 'libsdl'
+// Requires libSDL3.so at project root.
+libsdl :: $library './libSDL3.so'
 
 struct SDL_Window {}   // opaque type
 struct SDL_Renderer {} // opaque type

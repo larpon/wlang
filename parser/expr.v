@@ -1288,6 +1288,9 @@ pub fn (mut p Parser) comp_time_expr() ast.ExprId {
 			.system_library {
 				p.facts.stats.comptime.system_library_expr++
 			}
+			.library {
+				p.facts.stats.comptime.library_expr++
+			}
 			.foreign {}
 			.if, .load, .import {}
 		}

@@ -1,4 +1,4 @@
-libsdl :: $system_library 'libsdl'
+libsdl :: $library './libSDL3.so'
 
 struct SDL_Window {} // opaque type
 

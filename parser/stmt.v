@@ -890,7 +890,7 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 			.load { p.facts.stats.comptime.load_stmt++ }
 			.import { p.facts.stats.comptime.import_stmt++ }
 			.foreign {}
-			.run, .system_library {}
+			.run, .system_library, .library {}
 		}
 		if p.state.depth > 0 {
 			mut decl_data := p.state.decl_stack.pop()
@@ -1019,6 +1019,16 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 							type:  types.FFILib{
 								lib:  str_expr.value
 								type: .system
+							}
+						}) or { panic(err) }
+					} else if var_value_expr.ident == .library {
+						inner_expr := p.ast.expr(var_value_expr.expr)
+						str_expr := (inner_expr as ast.StringExpr)
+						scope.insert(var_ident, types.Var{
+							ident: var_ident
+							type:  types.FFILib{
+								lib:  str_expr.value
+								type: .user
 							}
 						}) or { panic(err) }
 					}

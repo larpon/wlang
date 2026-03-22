@@ -42,6 +42,7 @@ pub mut:
 	import_stmt         u16
 	run_expr            u16
 	system_library_expr u16
+	library_expr        u16
 }
 
 pub fn (sc &StatsComptime) stmts() u16 {
@@ -49,7 +50,7 @@ pub fn (sc &StatsComptime) stmts() u16 {
 }
 
 pub fn (sc &StatsComptime) exprs() u16 {
-	return sc.run_expr + sc.system_library_expr
+	return sc.run_expr + sc.system_library_expr + sc.library_expr
 }
 
 pub fn (sc &StatsComptime) total() u16 {
@@ -62,6 +63,7 @@ pub fn (mut sc StatsComptime) add(s StatsComptime) {
 	sc.import_stmt += s.import_stmt
 	sc.run_expr += s.run_expr
 	sc.system_library_expr += s.system_library_expr
+	sc.library_expr += s.library_expr
 }
 
 pub fn (mut sc StatsComptime) minus(s StatsComptime) {
@@ -70,6 +72,7 @@ pub fn (mut sc StatsComptime) minus(s StatsComptime) {
 	sc.import_stmt -= s.import_stmt
 	sc.run_expr -= s.run_expr
 	sc.system_library_expr -= s.system_library_expr
+	sc.library_expr -= s.library_expr
 }
 
 pub struct Stats {

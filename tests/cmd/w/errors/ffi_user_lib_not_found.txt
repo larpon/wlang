@@ -1,0 +1,4 @@
+run_file failed:
+<memory>:0:0: error: (vm.v:389) error calling FFI function "non_existing_fn": (ffi.v:138) FFI loader could not load "non_existing_fn" from ./libNonExisting.so: could not open dynamic library.
+Usually this is because the library could not be found. The following list of locations was searched: ['/home/lmp/Projects/vdev/w/libNonExisting.so']
+

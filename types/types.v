@@ -164,10 +164,10 @@ pub fn (s Struct) has_field(ident string) bool {
 	return false
 }
 
-// FFILib represents an external C library declared via `$system_library 'name'`.
+// FFILib represents an external C library declared via `$system_library 'name'` or `$library './path/to/lib.so'`.
 pub struct FFILib {
 pub:
-	lib  string // the system library name, e.g. 'libm'
+	lib  string // system lib name (e.g. 'libm') or user-supplied path (e.g. './libSDL3.so')
 	type w.FFILibType
 }
 

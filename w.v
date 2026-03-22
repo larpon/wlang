@@ -141,6 +141,7 @@ pub enum CompileTimeIdent {
 	run            // $run <CallExpr>()
 	if             // $if <expr> { ... } $else $if { ... } $else { ... }
 	system_library // $system_library 'libname' declares an FFI library binding
+	library        // $library './path/to/lib.so' declares a user-supplied FFI library by path
 	foreign        // $foreign <lib_ident> marks a fn as a foreign (C) function
 }
 

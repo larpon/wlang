@@ -2,9 +2,8 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 // Opens an SDL3 window, waits 2 seconds, then closes it.
 // Run: cmd/w examples/sdl_window.w
-// Requires libSDL3.so next to cmd/w (or at project root).
+// Requires libSDL3.so at project root.
 $import sdl
-// SDL3 bindings for W currently requires libSDL3.so next to cmd/w or at @VMODROOT/libSDL3.so
 
 init_video :: 32
 

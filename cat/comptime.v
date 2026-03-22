@@ -180,6 +180,14 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 							// it has a type as expected, move on
 							continue
 						}
+						.library {
+							c.facts.stats.comptime.library_expr--
+							_, _ := c.facts.find_var_or_error(stmt.ident, ScopeKey.from_id(stmt.scope_id)) or {
+								return error('(${@FILE_LINE}) CompTimeExpr "${value_expr.ident}" should have a known var type at this point')
+							}
+							// it has a type as expected, move on
+							continue
+						}
 						else {
 							return error('(${@FILE_LINE}) unexpected or unimplemented CompTimeExpr "${value_expr.ident}"')
 						}
@@ -521,7 +529,7 @@ fn (mut c Cat) comptime_load(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast
 	// Merge the loaded AST pools into code_ast (offsets all IDs properly)
 	merged_body := code_ast.merge(&file_code_ast)
 
-	// Filter out $system_library declarations: their facts are already merged above,
+	// Filter out $system_library and $library declarations: their facts are already merged above,
 	// and keeping the CompTimeExpr in the body would cause errors in later passes.
 	mut result_stmts := []ast.StmtId{}
 	for merged_stmt_id in merged_body {
@@ -529,7 +537,7 @@ fn (mut c Cat) comptime_load(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast
 		if merged_stmt is ast.DeclStmt {
 			merged_value := code_ast.expr(merged_stmt.value)
 			if merged_value is ast.CompTimeExpr {
-				if merged_value.ident == .system_library {
+				if merged_value.ident == .system_library || merged_value.ident == .library {
 					continue
 				}
 			}

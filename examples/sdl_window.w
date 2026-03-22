@@ -3,10 +3,9 @@
 
 // Opens an SDL3 window, waits 2 seconds, then closes it.
 // Run: cmd/w examples/sdl_window.w
-// Requires libSDL3.so next to cmd/w (or at project root).
+// Requires libSDL3.so at project root.
 // $import sdl
-// SDL3 bindings for W - requires libSDL3.so next to cmd/w or at @VMODROOT/libSDL3.so
-libsdl :: $system_library 'libsdl'
+libsdl :: $library './libSDL3.so'
 
 // @[noinit; typedef]
 struct SDL_Window {} // opaque type
