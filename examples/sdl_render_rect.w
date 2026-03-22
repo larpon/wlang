@@ -50,7 +50,7 @@ fn SDL_Quit() $foreign libsdl
 
 fn main() {
 	SDL_Init(init_video)
-	win := SDL_CreateWindow(nil, 640, 480, 0)
+	win := SDL_CreateWindow(c'Hello from W via SDL', 640, 480, 0)
 	renderer := SDL_CreateRenderer(win, nil)
 	SDL_ShowWindow(win)
 	// Clear to black background

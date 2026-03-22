@@ -9,7 +9,7 @@ init_video :: 32
 
 fn main() {
 	sdl.SDL_Init(init_video)
-	win := sdl.SDL_CreateWindow(nil, 640, 480, 0)
+	win := sdl.SDL_CreateWindow(c'Hello from W via SDL', 640, 480, 0)
 	sdl.SDL_ShowWindow(win)
 	sdl.SDL_PumpEvents()
 	sdl.SDL_Delay(2000)
