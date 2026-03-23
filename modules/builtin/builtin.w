@@ -10,7 +10,34 @@ fn exit(status int) $foreign libc
 
 // fn puts(s &char) int $foreign libc
 
-// TODO: some of this is only here to test the functionality of `include_builtin`.
+// struct Array {
+//   data      &void = nil
+//   len       int   = 0
+//   cap       int   = 0
+//   elem_size int   = 0
+// }
+//
+// fn __new_array(mylen int, cap int, elem_size int) Array {
+//   return Array{
+//     data:      mem.malloc(cap * elem_size)
+//     len:       mylen
+//     cap:       cap
+//     elem_size: elem_size
+//   }
+// }
+
+struct Context {
+  user_index int = 0
+  user_data  &void = nil
+}
+
+fn (c Context) test_method() int {
+  return c.user_index + 1
+}
+
+// TODO: /start
+// Do not use anything until the /end mark
+// some of this is only here to test the functionality of `include_builtin`.
 // At some point these can be removed (and tests adjusted) when builtin evolves
 // Currently we test:
 // * `$import x` works and can be called inside `builtin`
@@ -25,15 +52,6 @@ fn dealloc(ptr &void) {
 	mem.free(ptr)
 }
 
-struct Context {
-  user_index int = 0
-  user_data  &void = nil
-}
-
-fn (c Context) test_method() int {
-  return c.user_index + 1
-}
-
 struct Pop {
   gg u8 = 1
 }
@@ -41,3 +59,4 @@ struct Pop {
 fn (p Pop) increase() {
   p.gg++
 }
+// TODO: /end
