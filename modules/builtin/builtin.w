@@ -36,7 +36,7 @@ fn (c Context) test_method() int {
 }
 
 // TODO: /start
-// Do not use anything until the /end mark
+// Do not use anything until the "/end" mark below
 // some of this is only here to test the functionality of `include_builtin`.
 // At some point these can be removed (and tests adjusted) when builtin evolves
 // Currently we test:
