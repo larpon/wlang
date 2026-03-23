@@ -753,7 +753,7 @@ fn (mut c Cat) fill_struct_init_defaults(mut code_ast ast.AST) {
 	}
 }
 
-// rewrite_enum_value_exprs rewrites EnumValueExpr → MemberExpr by scanning all enum types for a matching field.
+// rewrite_enum_value_exprs rewrites EnumValueExpr to MemberExpr by scanning all enum types for a matching field.
 // TODO: use type inference from surrounding context once type checker exists
 fn (mut c Cat) rewrite_enum_value_exprs(mut code_ast ast.AST) {
 	facts := c.facts
