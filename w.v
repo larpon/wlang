@@ -107,7 +107,7 @@ pub enum Keyword as u16 {
 	// select
 	// like
 	// ilike
-	sizeof
+	// sizeof
 	// isreftype
 	// likely
 	// unlikely
@@ -143,6 +143,7 @@ pub enum CompileTimeIdent {
 	system_library // $system_library 'libname' declares an FFI library binding
 	library        // $library './path/to/lib.so' declares a user-supplied FFI library by path
 	foreign        // $foreign <lib_ident> marks a fn as a foreign (C) function
+	sizeof         // $sizeof(<TypeIdent>) evaluates to byte size of a type at compile time
 }
 
 pub enum FFILibType {

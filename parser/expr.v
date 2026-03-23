@@ -1330,7 +1330,9 @@ pub fn (mut p Parser) comp_time_expr() ast.ExprId {
 		)
 	}
 
-	expr := p.expr(.ltgt) // TODO: this may not work for all cases, it was adjusted for `assert $run ... == 24` in "tests/vm/compile_time_assert_run_const_in_main.w"
+	// Use higher binding power for $sizeof so that `$sizeof(int) + x` doesn't consume `+ x` as part of sizeof's inner expression.
+	bp := if compile_time_ident == .sizeof { token.Precedence.call } else { token.Precedence.ltgt }
+	expr := p.expr(bp) // TODO: the .ltgt may not work for all cases, it was adjusted for `assert $run ... == 24` in "tests/vm/compile_time_assert_run_const_in_main.w"
 
 	// if p.prev().kind == .rpar {
 	p.index-- // TODO: this is odd. If not here `primary_expr` will do `p.next()` as part of it's loop. Figure out how to do this in a nice way
@@ -1349,6 +1351,9 @@ pub fn (mut p Parser) comp_time_expr() ast.ExprId {
 			}
 			.library {
 				p.facts.stats.comptime.library_expr++
+			}
+			.sizeof {
+				p.facts.stats.comptime.sizeof_expr++
 			}
 			.foreign {}
 			.if, .load, .import {}

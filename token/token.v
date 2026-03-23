@@ -169,7 +169,7 @@ pub enum Kind as u16 {
 	// key_select
 	// key_like
 	// key_ilike
-	key_sizeof
+	// key_sizeof
 	// key_isreftype
 	// key_likely
 	// key_unlikely

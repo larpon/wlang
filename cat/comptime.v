@@ -172,6 +172,16 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 								return error('(${@FILE_LINE}) CompTimeExpr "${value_expr.ident}" failed: ${err.msg()}')
 							}
 						}
+						.sizeof {
+							c.facts.stats.comptime.sizeof_expr--
+							size := c.comptime_sizeof(code_ast, value_expr) or {
+								return error('(${@FILE_LINE}) CompTimeExpr "${value_expr.ident}" failed: ${err.msg()}')
+							}
+							val = code_ast.make_expr(ast.IntegerLitExpr{
+								pos:   value_expr.pos
+								value: '${size}'
+							})
+						}
 						.system_library {
 							c.facts.stats.comptime.system_library_expr--
 							_, _ := c.facts.find_var_or_error(stmt.ident, ScopeKey.from_id(stmt.scope_id)) or {
@@ -641,6 +651,41 @@ fn (mut c Cat) comptime_run_expr(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 	return error('(${@FILE_LINE}) this should not happen for a CompTimeExpr')
 }
 
+fn (c &Cat) comptime_sizeof(code_ast ast.AST, expr ast.CompTimeExpr) !int {
+	assert expr.ident == .sizeof
+	inner := code_ast.expr(expr.expr)
+	type_name := if inner is ast.GroupExpr {
+		e := code_ast.expr(inner.expr)
+		if e is ast.IdentExpr {
+			e.value
+		} else {
+			return error('\$sizeof expects a type identifier, got ${e.type_name()}')
+		}
+	} else if inner is ast.IdentExpr {
+		inner.value
+	} else {
+		return error('\$sizeof expects a type identifier, got ${inner.type_name()}')
+	}
+	return match type_name {
+		'i8' { int(sizeof(i8)) }
+		'i16' { int(sizeof(i16)) }
+		'i32', 'int' { int(sizeof(int)) }
+		'i64' { int(sizeof(i64)) }
+		'isize' { int(sizeof(isize)) }
+		'u8' { int(sizeof(u8)) }
+		'u16' { int(sizeof(u16)) }
+		'u32' { int(sizeof(u32)) }
+		'u64' { int(sizeof(u64)) }
+		'usize' { int(sizeof(usize)) }
+		'f32' { int(sizeof(f32)) }
+		'f64' { int(sizeof(f64)) }
+		'bool' { int(sizeof(bool)) }
+		'char' { int(sizeof(char)) }
+		'voidptr' { int(sizeof(voidptr)) }
+		else { error('\$sizeof: unknown type "${type_name}"') }
+	}
+}
+
 fn (mut c Cat) comptime_walk(mut code_ast ast.AST) ! {
 	$if trace_comptime ? {
 		c.trace('>', @FN)
@@ -741,6 +786,26 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 								)
 								return
 							}
+							code_ast.set_stmt(stmt_id, ast.DeclStmt{
+								pos:      cur_stmt.pos
+								ident:    cur_stmt.ident
+								scope_id: cur_stmt.scope_id
+								value:    new_val
+								hints:    cur_stmt.hints
+							})
+						}
+						.sizeof {
+							c.facts.stats.comptime.sizeof_expr--
+							size := c.comptime_sizeof(code_ast, cur_value) or {
+								code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+									pos: cur_stmt.pos
+								)
+								return
+							}
+							new_val := code_ast.make_expr(ast.IntegerLitExpr{
+								pos:   cur_value.pos
+								value: '${size}'
+							})
 							code_ast.set_stmt(stmt_id, ast.DeclStmt{
 								pos:      cur_stmt.pos
 								ident:    cur_stmt.ident
@@ -857,6 +922,15 @@ fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, expr_id ast.ExprId) ! {
 		ast.MemberExpr {
 			c.comptime_walk_expr(mut code_ast, expr.left)!
 		}
+		ast.CallExpr {
+			c.comptime_walk_expr(mut code_ast, expr.callee)!
+			for arg_id in expr.args {
+				c.comptime_walk_expr(mut code_ast, arg_id)!
+			}
+		}
+		ast.GroupExpr {
+			c.comptime_walk_expr(mut code_ast, expr.expr)!
+		}
 		ast.CompTimeExpr {
 			match expr.ident {
 				.run {
@@ -869,6 +943,19 @@ fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, expr_id ast.ExprId) ! {
 					}
 					// Replace the expression in the pool with the result
 					code_ast.set_expr(expr_id, code_ast.expr(new_val))
+				}
+				.sizeof {
+					c.facts.stats.comptime.sizeof_expr--
+					size := c.comptime_sizeof(code_ast, expr) or {
+						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+							pos: expr.pos
+						)
+						return
+					}
+					code_ast.set_expr(expr_id, ast.IntegerLitExpr{
+						pos:   expr.pos
+						value: '${size}'
+					})
 				}
 				else {
 					return error('(${@FILE_LINE}) unexpected or unimplemented CompTimeExpr "${expr.ident}"')
@@ -983,6 +1070,9 @@ pub fn comptime_stats_expr(a &ast.AST, expr ast.Expr) StatsComptime {
 			match expr.ident {
 				.run {
 					sc.run_expr++
+				}
+				.sizeof {
+					sc.sizeof_expr++
 				}
 				else {}
 			}

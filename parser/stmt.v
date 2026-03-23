@@ -1048,6 +1048,17 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 		)
 	}
 
+	// Expression-level compile-time constructs: back up parser to before `$`
+	// and parse as an ExprStmt wrapping a CompTimeExpr.
+	if compile_time_ident == .sizeof {
+		p.index -= 2 // back to `$`
+		expr := p.expr(.lowest)
+		return p.ast.make_stmt(ast.ExprStmt{
+			pos:  start_pos
+			expr: expr
+		})
+	}
+
 	stmt := match compile_time_ident {
 		.if {
 			p.comptime_if_stmt() // TODO: maybe just modify `p.if_stmt/0` ...
@@ -1107,7 +1118,7 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 			.load { p.facts.stats.comptime.load_stmt++ }
 			.import { p.facts.stats.comptime.import_stmt++ }
 			.foreign {}
-			.run, .system_library, .library {}
+			.run, .system_library, .library, .sizeof {}
 		}
 		if p.state.depth > 0 {
 			mut decl_data := p.state.decl_stack.pop()
