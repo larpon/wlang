@@ -10,21 +10,7 @@ fn exit(status int) $foreign libc
 
 // fn puts(s &char) int $foreign libc
 
-// struct Array {
-//   data      &void = nil
-//   len       int   = 0
-//   cap       int   = 0
-//   elem_size int   = 0
-// }
-//
-// fn __new_array(mylen int, cap int, elem_size int) Array {
-//   return Array{
-//     data:      mem.malloc(cap * elem_size)
-//     len:       mylen
-//     cap:       cap
-//     elem_size: elem_size
-//   }
-// }
+$load './array.w'
 
 struct Context {
   user_index int = 0
