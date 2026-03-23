@@ -346,7 +346,21 @@ pub fn (v Value) eq(a Value) Value {
 			}
 		}
 		Struct {
-			panic('Struct == Struct not implemented')
+			if a is Struct {
+				if v.ident != a.ident {
+					return false
+				}
+				if v.fields.len != a.fields.len {
+					return false
+				}
+				for k, val in v.fields {
+					a_val := a.fields[k] or { return false }
+					if val.eq(a_val) != Value(true) {
+						return false
+					}
+				}
+				return true
+			}
 		}
 		Enum {
 			if a is Enum {
@@ -407,7 +421,9 @@ pub fn (v Value) eq(a Value) Value {
 			panic('FFIFn == FFIFn not implemented')
 		}
 		Pointer {
-			panic('Pointer == Pointer not implemented')
+			if a is Pointer {
+				return u64(v) == u64(a)
+			}
 		}
 		Nil {
 			if a is Nil {
