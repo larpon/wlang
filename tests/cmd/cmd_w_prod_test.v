@@ -23,7 +23,7 @@ fn test_w_v_compiles_with_prod_and_runs_complex_programs() {
 
 	w_source := os.join_path(c_cmd_root_path, 'w.v')
 	w_bin := os.join_path(os.vtmp_dir(), 'w_prod_test')
-	build_res := os.execute('${v_exe} -prod "${w_source}" -o "${w_bin}"')
+	build_res := os.execute('${v_exe} -parallel-cc -prod "${w_source}" -o "${w_bin}"')
 	assert build_res.exit_code == 0, 'failed to build w with -prod:\n${build_res.output}'
 	assert os.is_executable(w_bin), 'w binary not found at ${w_bin}'
 	eprintln('[OK] cmd/w.v compiled with -prod')
