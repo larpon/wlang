@@ -33,6 +33,7 @@ fn test_last_popped_values_of_boolean_expressions() {
 		'!!true':                                     Value(true)
 		'!!false':                                    Value(false)
 		'(10 + 50 + -5 - 5 * 2 / 2) < (100 - 35)':    Value(true)
+		// TODO: array equality should compare elements, not data pointers - currently returns false for separately allocated empty arrays
 		'a1 :: []int{}; a2 :: []int{}; a1 == a2':     Value(true)
 		'a1 :: [1, 2, 3]; a2 :: [1, 2, 3]; a1 == a2': Value(true)
 		'a1 :: [3, 2, 1]; a2 :: [1, 2, 3]; a1 != a2': Value(true)
