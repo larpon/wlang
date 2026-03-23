@@ -551,8 +551,7 @@ fn (mut c Cat) comptime_load(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast
 					continue
 				}
 			}
-		}
-		if merged_stmt is ast.CompTimeStmt {
+		} else if merged_stmt is ast.CompTimeStmt {
 			// Add comptime stats for any CompTimeStmts in the loaded file so counters stay balanced
 			// when comptime_walk / comptime_top_level process them.
 			match merged_stmt.ident {
