@@ -552,8 +552,19 @@ fn (mut c Cat) comptime_load(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast
 				}
 			}
 		}
+		if merged_stmt is ast.CompTimeStmt {
+			// Add comptime stats for any CompTimeStmts in the loaded file so counters stay balanced
+			// when comptime_walk / comptime_top_level process them.
+			match merged_stmt.ident {
+				.import { c.facts.stats.comptime.import_stmt++ }
+				.load { c.facts.stats.comptime.load_stmt++ }
+				.if { c.facts.stats.comptime.if_stmt++ }
+				else {}
+			}
+		}
 		result_stmts << merged_stmt_id
 	}
+
 	return result_stmts
 }
 
