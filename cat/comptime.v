@@ -539,12 +539,12 @@ fn (mut c Cat) comptime_load(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast
 	// Merge the loaded AST pools into code_ast (offsets all IDs properly)
 	merged_body := code_ast.merge(&file_code_ast)
 
-	// Filter out $system_library and $library declarations: their facts are already merged above,
-	// and keeping the CompTimeExpr in the body would cause errors in later passes.
 	mut result_stmts := []ast.StmtId{}
 	for merged_stmt_id in merged_body {
 		merged_stmt := code_ast.stmt(merged_stmt_id)
 		if merged_stmt is ast.DeclStmt {
+			// Filter out $system_library and $library declarations: their facts are already merged above,
+			// and keeping the CompTimeExpr in the body would cause errors in later passes.
 			merged_value := code_ast.expr(merged_stmt.value)
 			if merged_value is ast.CompTimeExpr {
 				if merged_value.ident == .system_library || merged_value.ident == .library {
