@@ -12,7 +12,7 @@ resulting in a list of files for the *initial* compile - these could be processe
 their `facts` merged somehow. Each file could be parsed for *all* top-level types via `p.parse_types`.
 Then parse files normally, this ensures all types are known in a normal parse mode.
 
-### A way to dump types for a program?
+### A way to dump all types found in a program?
 
 ### Checker Remember TO DO
 
@@ -23,3 +23,14 @@ Then parse files normally, this ensures all types are known in a normal parse mo
 
 Current: `-d code_what_time`
 Confusing when debugging code execution ... maybe hint via `RT` and `CT` in debug output if possible
+
+### Next up TODO
+
+`&&` args/type see TODO in "examples/sdl_click_result.w"
+
+### Weird stuff
+
+```bash
+v run cmd/w.v tests/vm/comptime_const_use_in_run_fn_expr.__TODO__w
+```
+
