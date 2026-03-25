@@ -756,6 +756,12 @@ fn (mut c Cat) comptime_run_expr(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 							value: value.literal()
 						})
 					}
+					.bool {
+						code_ast.make_expr(ast.BoolLitExpr{
+							pos:   expr.pos
+							value: value as bool
+						})
+					}
 					else {
 						return error('(${@FILE_LINE}) unsupported compile time \$run function "${fn_ident}" return type "${fn_return_type.ident()}"')
 					}
