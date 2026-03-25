@@ -26,7 +26,10 @@ Confusing when debugging code execution ... maybe hint via `RT` and `CT` in debu
 
 ### Next up TODO
 
-`&&` args/type see TODO in "examples/sdl_click_result.w"
+* `&&` args/type see TODO in "examples/sdl_comptime_click_game.w"
+* Compile time `$error('error message')`
+* Compile time `$println('message')`
+* Support runtime `eprintln()`
 
 ### Weird stuff
 
