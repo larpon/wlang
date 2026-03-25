@@ -26,7 +26,6 @@ Confusing when debugging code execution ... maybe hint via `RT` and `CT` in debu
 
 ### Next up TODO
 
-* `&&` args/type see TODO in "examples/sdl_comptime_click_game.w"
 * Compile time `$error('error message')` for emitting a compile error
 * Compile time `$error_ast('error message')` for emitting an AST error
 * Compile time `$println('message')`

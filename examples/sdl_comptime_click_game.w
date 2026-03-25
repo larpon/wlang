@@ -28,9 +28,7 @@ fn SDL_PumpEvents() $foreign libsdl
 fn SDL_Delay(ms u32) $foreign libsdl
 fn SDL_Quit() $foreign libsdl
 
-fn SDL_CreateWindow(title &char, w int, h int, flags u64) &SDL_Window $foreign libsdl
-fn SDL_CreateRenderer(window &SDL_Window, name &char) &SDL_Renderer $foreign libsdl
-// TODO: fn SDL_CreateWindowAndRenderer(title &char, width int, height int, window_flags u64, window &&SDL_Window, renderer &&SDL_Renderer) bool $foreign libsdl
+fn SDL_CreateWindowAndRenderer(title &char, width int, height int, window_flags u64, window &&SDL_Window, renderer &&SDL_Renderer) bool $foreign libsdl
 
 fn SDL_SetRenderDrawColor(renderer &SDL_Renderer, r u8, g u8, b u8, a u8) bool $foreign libsdl
 fn SDL_RenderClear(renderer &SDL_Renderer) bool $foreign libsdl
@@ -47,15 +45,12 @@ fn SDL_GetMouseState(x &f32, y &f32) int $foreign libsdl
 fn wait_for_click() bool {
 	SDL_Init(init_video)
 
-  win := SDL_CreateWindow(c'Compile Time Execution Example', 480, 120, 0)
-	renderer := SDL_CreateRenderer(win, nil)
-  // TODO: make "&&" SDL_CreateWindowAndRenderer work
-	//  win :&SDL_Window: nil
-	// renderer :&SDL_Renderer: nil
-	//  if !SDL_CreateWindowAndRenderer(c'[Compile Time Execution Example] Click here within 3 seconds!', 480, 120, 0, &win, &renderer) {
-	//    println('SDL_CreateWindowAndRenderer failed')
-	//    exit(1)
-	//  }
+	win :&SDL_Window: nil
+	renderer :&SDL_Renderer: nil
+	if !SDL_CreateWindowAndRenderer(c'Compile Time Execution Example', 480, 120, 0, &win, &renderer) {
+		println('SDL_CreateWindowAndRenderer failed')
+		exit(1)
+	}
 	SDL_ShowWindow(win)
 
 	rect := SDL_FRect{

@@ -238,12 +238,22 @@ pub fn (mut l Lexer) lex() token.Token {
 				return token.make(.lt, ch_ascii, pos)
 			}
 			`&` {
-				if l.match(ch_peek_1, `&`) {
-					if l.match(l.peek(1), `=`) { // &&=
+				if ch_peek_1 == `&` {
+					peek_2 := l.peek(2)
+					if peek_2 == `=` { // &&=
+						l.next() // consume second &
+						l.next() // consume =
 						return token.make(.boolean_and_assign, '&&=', pos)
 					}
-					return token.make(.and, '&&', pos)
-				} else if l.match(ch_peek_1, `=`) { // &=
+					if peek_2 in [` `, `\n`, `\t`, `\r`, `\0`] {
+						// `&& ` - logical AND (whitespace or EOF after second &)
+						l.next() // consume second &
+						return token.make(.and, '&&', pos)
+					}
+					// `&&<non-whitespace>` - pointer deref, emit single &
+					return token.make(.amp, ch_ascii, pos)
+				}
+				if l.match(ch_peek_1, `=`) { // &=
 					return token.make(.and_assign, '&=', pos)
 				}
 				return token.make(.amp, ch_ascii, pos)

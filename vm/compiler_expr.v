@@ -23,13 +23,37 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 			c.emit_op(.nil)
 		}
 		ast.PrefixExpr {
-			c.expr(expr.right)
-			if expr.operator.kind == .dash {
-				c.emit_op(.negate)
-			} else if expr.operator.kind == .not {
-				c.emit_op(.not)
+			if expr.operator.kind == .amp {
+				// address-of: &ident - resolve the variable and emit addr_of with its local slot
+				right_expr := c.ast.expr(expr.right)
+				if right_expr is ast.IdentExpr {
+					symbol := c.resolve_var(right_expr.value) or {
+						c.error('resolving "${right_expr.value}" for address-of failed: ${err.msg()}',
+							pos: expr.operator.pos()
+						)
+						return
+					}
+					if symbol.scope != .local {
+						c.error('address-of "&" currently only supported on local variables',
+							pos: expr.operator.pos()
+						)
+						return
+					}
+					c.emit_op_byte(.addr_of, u8(symbol.index))
+				} else {
+					c.error('address-of "&" only supported on identifiers', pos: expr.operator.pos())
+				}
 			} else {
-				c.error('only "-" and "!" allowed in front of expressions', pos: expr.operator.pos())
+				c.expr(expr.right)
+				if expr.operator.kind == .dash {
+					c.emit_op(.negate)
+				} else if expr.operator.kind == .not {
+					c.emit_op(.not)
+				} else {
+					c.error('only "-", "!" and "&" allowed in front of expressions',
+						pos: expr.operator.pos()
+					)
+				}
 			}
 		}
 		ast.GroupExpr {

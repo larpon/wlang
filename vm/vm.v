@@ -42,7 +42,13 @@ pub mut:
 
 	cur_instruction bc.OpCode
 
-	ffi FFI
+	ffi             FFI
+	writeback_queue []AddrOfEntry
+}
+
+struct AddrOfEntry {
+	slot        voidptr // heap-alloc'd 8-byte buffer holding the pointer value
+	stack_index int     // v.stack index (frame.bp + local_slot) to write back to
 }
 
 pub enum Result {
@@ -390,6 +396,19 @@ pub fn (mut v VM) run(closure bc.Closure) !Result {
 					return .runtime_error
 				}
 				v.stack_push(ffi_value)
+
+				// TODO: currently this is only tested manually via an SDL test "sdl_comptime_click_game.w" that uses
+				// SDL_CreateWindowAndRenderer
+
+				// update locals whose addresses were passed via .addr_of
+				for entry in v.writeback_queue {
+					updated := unsafe { bc.Pointer(*(&u64(entry.slot))) }
+					$if debug_execution ? {
+						eprintln('${instruction_header(frame, instruction)} writeback stack[${entry.stack_index}] = ${u64(updated):016x}')
+					}
+					v.stack[entry.stack_index] = bc.Value(updated)
+				}
+				v.writeback_queue.clear()
 			}
 			.jump, .loop {
 				address := frame.read_short()
@@ -667,6 +686,24 @@ pub fn (mut v VM) run(closure bc.Closure) !Result {
 				}
 				assert stack_index <= v.stack_ip, '.${instruction} invalid stack access ${stack_index} <= ${v.stack_ip}'
 				v.stack[stack_index] = local
+			}
+			.addr_of {
+				slot := frame.read_byte()
+				stack_index := frame.bp + int(slot)
+				current := v.stack[stack_index]
+				ptr_val := if current is bc.Pointer { u64(current as bc.Pointer) } else { u64(0) }
+				heap_slot := unsafe { vcalloc(8) } // TODO: all this is a bit *meh*
+				unsafe {
+					*(&u64(heap_slot)) = ptr_val
+				}
+				v.writeback_queue << AddrOfEntry{
+					slot:        heap_slot
+					stack_index: stack_index
+				}
+				$if debug_execution ? {
+					eprintln('${instruction_header(frame, instruction)} &stack[${frame.bp}+${slot}=${stack_index}] -> heap:${u64(heap_slot):016x} (val=${ptr_val:016x})')
+				}
+				v.stack_push(bc.Value(bc.Pointer(u64(heap_slot))))
 			}
 			.get_free {
 				free_index := frame.read_byte() // code.ReadUint8(ins[ip+1:])
@@ -971,6 +1008,10 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			// printf("%-16s %4d\n", name, slot);
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${slot} ${direction} ${slot_string}')
 			// return offset + 1 + 1
+		}
+		.addr_of {
+			slot := chunk.code[offset + 1]
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${slot} &local[${slot}]')
 		}
 		.get_free {
 			index := chunk.code[offset + 1]

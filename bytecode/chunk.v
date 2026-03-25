@@ -50,6 +50,7 @@ pub enum OpCode as u8 {
 	loop_end
 	debug // operands: kind u8 + value u16 (3 operand bytes = 4 bytes total)
 	code_end
+	addr_of // operand: u8 local slot index; heap-allocs pointer, queues writeback after FFI call
 }
 
 pub struct Chunk {
@@ -117,7 +118,7 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 			0
 		}
 		.constant, .struct, .array, .map, .call, .get_local, .set_local, .get_global, .set_global,
-		.get_free {
+		.get_free, .addr_of {
 			1
 		}
 		.loop, .closure, .loop_end, .code_end, .jump, .jump_if_false, .jump_if_true, .call_ffi { //  .jump_relative, .jump_relative_if_false,
