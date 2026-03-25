@@ -35,6 +35,9 @@ pub fn interpret(config Config) !(vm.Result, vm.VM, &Facts) {
 	})
 	v.init()
 	v.stack_push(closure)
+	$if code_what_time ? {
+		eprintln('--- RUN TIME ---')
+	}
 	v.call(closure, 0)!
 	return v.run(closure)!, v, facts
 }
@@ -44,7 +47,9 @@ pub fn compile(config Config) !(Closure, &Facts) {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> code ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
-
+	$if code_what_time ? {
+		eprintln('--- COMPILE TIME ---')
+	}
 	mut facts := Facts.new()
 	mut acat := cat.make(facts: facts)
 
