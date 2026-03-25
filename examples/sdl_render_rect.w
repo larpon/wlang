@@ -29,8 +29,7 @@ fn SDL_CreateRenderer(window &SDL_Window, name &char) &SDL_Renderer $foreign lib
 
 fn SDL_ShowWindow(window &SDL_Window) $foreign libsdl
 
-// SDL3 uses Uint8 (u8) for color channels; u32 works via ABI zero-extension
-fn SDL_SetRenderDrawColor(renderer &SDL_Renderer, r u32, g u32, b u32, a u32) bool $foreign libsdl
+fn SDL_SetRenderDrawColor(renderer &SDL_Renderer, r u8, g u8, b u8, a u8) bool $foreign libsdl
 
 fn SDL_RenderClear(renderer &SDL_Renderer) bool $foreign libsdl
 

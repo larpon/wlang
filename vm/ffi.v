@@ -433,6 +433,16 @@ fn invoke(ffi_fn bc.FFIFn, cif &ffi.Cif, ff_sym voidptr, ff_values_ptr voidptr, 
 			ffi.call(cif, ff_sym, &result, ff_values_ptr)
 			bc.Value(result)
 		}
+		.i8 {
+			mut result := i8(0)
+			ffi.call(cif, ff_sym, &result, ff_values_ptr)
+			bc.Value(result)
+		}
+		.u8 {
+			mut result := u8(0)
+			ffi.call(cif, ff_sym, &result, ff_values_ptr)
+			bc.Value(result)
+		}
 		.int, .i32 {
 			mut result := int(0)
 			ffi.call(cif, ff_sym, &result, ff_values_ptr)
@@ -527,6 +537,22 @@ fn (mut f FFI) gen_ffi_arg(ffi_fn bc.FFIFn, args []bc.Value, offset int, mut ff_
 			}
 			val_store[offset] = f64_to_bits(ff_arg)
 			ff_types[offset] = ffi.type_f64_ref
+		}
+		.i8 {
+			val_store[offset] = u64(match arg {
+				int { i8(arg) }
+				f64 { i8(f64(arg)) }
+				else { i8(0) }
+			})
+			ff_types[offset] = ffi.type_u8_ref
+		}
+		.u8 {
+			val_store[offset] = u64(match arg {
+				int { u8(arg) }
+				f64 { u8(f64(arg)) }
+				else { u8(0) }
+			})
+			ff_types[offset] = ffi.type_u8_ref
 		}
 		.int, .i32 {
 			val_store[offset] = u64(match arg {
