@@ -52,6 +52,14 @@ struct ComptimeState {
 	calls       u16
 }
 
+pub struct PreParsedFile {
+pub:
+	ast    ast.AST
+	facts  &Facts = unsafe { nil }
+	errors []w.WError
+	err    string // fatal error message (empty = success)
+}
+
 pub struct Cat {
 mut:
 	facts                &Facts
@@ -60,6 +68,7 @@ mut:
 	comptime_calls       u16
 	comptime_stack       []ComptimeState
 	module_solver        dag.Solver // accumulates imports for cycle detection. Not saved/restored in ComptimeState intentionally.
+	pre_parsed           map[string]PreParsedFile
 }
 
 fn (mut c Cat) push_comptime_state() {

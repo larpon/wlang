@@ -20,6 +20,7 @@ pub:
 	input               w.Input
 	vm_config           vm.Config
 	cat_finalize_config cat.FinalizeConfig
+	parallel            bool = true
 }
 
 pub fn interpret(config Config) !(vm.Result, vm.VM, &Facts) {
@@ -84,6 +85,12 @@ pub fn compile(config Config) !(Closure, &Facts) {
 			w_errors += errors.pretty(facts, error) + '\n'
 		}
 		return error(w_errors.trim('\n'))
+	}
+
+	$if !no_parallel ? {
+		if config.parallel {
+			acat.parallel_pre_parse(code_ast, config.input)!
+		}
 	}
 
 	acat.finalize(mut code_ast, config.cat_finalize_config)!

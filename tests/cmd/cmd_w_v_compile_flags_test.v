@@ -15,17 +15,20 @@ const c_non_trivial_programs = [
 	'context_method.w',
 ]
 
-fn test_w_v_compiles_with_prod_and_runs_complex_programs() {
+fn build_w(vflags []string, output string) string {
 	v_exe := vxt.vexe()
 	assert v_exe != '', 'this test requires the `v` compiler to be installed and executable'
 
 	w_source := os.join_path(c_cmd_root_path, 'w.v')
-	w_bin := os.join_path(os.vtmp_dir(), 'w_prod_test')
-	build_res := os.execute('${v_exe} -parallel-cc -prod "${w_source}" -o "${w_bin}"')
-	assert build_res.exit_code == 0, 'failed to build w with -prod:\n${build_res.output}'
-	assert os.is_executable(w_bin), 'w binary not found at ${w_bin}'
-	eprintln('[OK] cmd/w.v compiled with -prod')
+	flags := vflags.join(' ')
+	build_res := os.execute('${v_exe} ${flags} "${w_source}" -o "${output}"')
+	assert build_res.exit_code == 0, 'failed to build w with ${flags}:\n${build_res.output}'
+	assert os.is_executable(output), 'w binary not found at ${output}'
 
+	return output
+}
+
+fn run_programs(w_bin string) {
 	mut errs := []string{}
 	for prog in c_non_trivial_programs {
 		w_file := os.join_path(c_programs_path, prog)
@@ -54,4 +57,16 @@ fn test_w_v_compiles_with_prod_and_runs_complex_programs() {
 		}
 		assert false, '${errs.len} program(s) failed with prod-compiled w'
 	}
+}
+
+fn test_w_v_compiles_with_prod_and_runs_complex_programs() {
+	w_bin := build_w(['-parallel-cc', '-prod'], os.join_path(os.vtmp_dir(), 'w_prod_test'))
+	eprintln('[OK] cmd/w.v compiled with -prod')
+	run_programs(w_bin)
+}
+
+fn test_w_v_compiles_with_no_parallel_and_runs_complex_programs() {
+	w_bin := build_w(['-d', 'no_parallel'], os.join_path(os.vtmp_dir(), 'w_no_parallel_test'))
+	eprintln('[OK] cmd/w.v compiled with -d no_parallel')
+	run_programs(w_bin)
 }

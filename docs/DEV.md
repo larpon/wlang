@@ -13,3 +13,8 @@ their `facts` merged somehow. Each file could be parsed for *all* top-level type
 Then parse files normally, this ensures all types are known in a normal parse mode.
 
 ### A way to dump types for a program?
+
+### Checker Remember TO DO
+
+* Check for programs with only imports or loads (no actual statement)
+* Check for empty files

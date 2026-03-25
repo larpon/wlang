@@ -2,7 +2,6 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 module cat
 
-import os
 import w
 import w.vm
 import w.ast
@@ -221,6 +220,118 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 	code_ast.body = new_body
 }
 
+// comptime_import_cached uses a pre-parsed module AST+Facts instead of lexing+parsing.
+fn (mut c Cat) comptime_import_cached(mut code_ast ast.AST, cached PreParsedFile, alias string, module_file string) ! {
+	if cached.err != '' {
+		return error(cached.err)
+	}
+	if cached.errors.len > 0 {
+		mut w_errors := ''
+		for cached_err in cached.errors {
+			w_errors += errors.pretty(c.facts, cached_err) + '\n'
+		}
+		return error(w_errors.trim('\n'))
+	}
+
+	_ = c.facts.register_input(w.Input{ source: module_file, type: .file })
+
+	mut facts := Facts.new()
+	defer { unsafe { free(facts) } }
+	facts.copy_inputs_from(c.facts)
+	facts.modules = c.facts.modules.clone()
+
+	// Copy pre-parsed scope entries and stats
+	for scope_id, scope in cached.facts.scopes {
+		facts.scopes[scope_id] = scope
+	}
+	facts.key = cached.facts.key
+	facts.stats.comptime.add(cached.facts.stats.comptime)
+	facts.solver.merge(cached.facts.solver) or {}
+
+	facts.modules[alias] = ast.AST{} // placeholder
+
+	mut module_ast := cached.ast
+	module_ast.type = .module
+
+	$if dump_ast ? {
+		eprintln('> cat ${@FN} parsed module "${alias}" AST (pre-parsed):')
+		module_ast.dump()
+	}
+
+	c.push_comptime_state()
+	c.facts = facts
+
+	finalize_config := FinalizeConfig{
+		stages: ~Stage.zero() ^ .rewrite ^ .checker ^ .post_comptime ^ .sanity_checks
+	}
+	c.finalize(mut module_ast, finalize_config)!
+	if module_ast.errors.len > 0 {
+		mut w_errors := ''
+		for module_err in module_ast.errors {
+			w_errors += errors.pretty(c.facts, module_err) + '\n'
+		}
+		return error(w_errors.trim('\n'))
+	}
+	c.pop_comptime_state()
+
+	c.facts.merge(facts) or {
+		return error('(${@FILE_LINE}) error in \$import "${module_file}" while merging facts: ${err.msg()}')
+	}
+
+	c.facts.default_key()
+	c.facts.modules[alias] = module_ast
+}
+
+// comptime_load_cached uses a pre-parsed file AST+Facts instead of lexing+parsing.
+fn (mut c Cat) comptime_load_cached(mut code_ast ast.AST, cached PreParsedFile, code_file_path string) ![]ast.StmtId {
+	if cached.err != '' {
+		return error(cached.err)
+	}
+	if cached.errors.len > 0 {
+		mut w_errors := ''
+		for err_item in cached.errors {
+			w_errors += errors.pretty(c.facts, err_item) + '\n'
+		}
+		return error(w_errors.trim('\n'))
+	}
+
+	_ = c.facts.register_input(w.Input{ source: code_file_path, type: .file })
+
+	c.facts.merge(cached.facts) or {
+		return error('(${@FILE_LINE}) error in \$load "${code_file_path}" while merging facts: ${err.msg()}')
+	}
+
+	$if dump_load ? {
+		eprintln('> cat ${@FN} load file "${code_file_path}" AST (pre-parsed):')
+		cached.ast.dump()
+	}
+
+	mut file_code_ast := cached.ast
+	merged_body := code_ast.merge(&file_code_ast)
+
+	mut result_stmts := []ast.StmtId{}
+	for merged_stmt_id in merged_body {
+		merged_stmt := code_ast.stmt(merged_stmt_id)
+		if merged_stmt is ast.DeclStmt {
+			merged_value := code_ast.expr(merged_stmt.value)
+			if merged_value is ast.CompTimeExpr {
+				if merged_value.ident == .system_library || merged_value.ident == .library {
+					continue
+				}
+			}
+		} else if merged_stmt is ast.CompTimeStmt {
+			match merged_stmt.ident {
+				.import { c.facts.stats.comptime.import_stmt++ }
+				.load { c.facts.stats.comptime.load_stmt++ }
+				.if { c.facts.stats.comptime.if_stmt++ }
+				else {}
+			}
+		}
+		result_stmts << merged_stmt_id
+	}
+	return result_stmts
+}
+
 // comptime_import handles a single `$import` statement: loads and finalizes the module,
 // an `$import` only mutates internal data structures so does not return any "new" AST nodes.
 fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
@@ -252,45 +363,22 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	}
 
 	// Resolve the module file path
-	source_expr := code_ast.expr(import_stmt.source)
-	module_file := match source_expr {
-		ast.IdentExpr {
-			// Stdlib: @VMODROOT/modules/<name>/<name>.w
-			module_ident := source_expr.value
-			module_path := os.join_path(@VMODROOT, 'modules', module_ident)
-			mf := os.join_path(module_path, '${module_ident}.w')
-			if !os.is_dir(module_path) {
-				return error('Expected to find module directory "${module_path}" for module "${module_ident}"')
-			}
-			if !os.is_file(mf) {
-				return error('Expected to find module file "${mf}" for module "${module_ident}"')
-			}
-			mf
-		}
-		ast.StringExpr {
-			// Relative path: resolve relative to the source file containing the $import
-			rel_path := source_expr.value
-			input_loaded_from := c.facts.get_input(stmt.pos.input_id) or {
-				return error('(${@FILE_LINE}) failed to resolve relative \$import: could not find source input')
-			}
-			assert input_loaded_from.type == .file
-			source_dir := input_loaded_from.source.all_before_last(os.path_separator)
-			base := os.base(rel_path)
-			resolved_dir := os.real_path(os.join_path(source_dir, rel_path))
-			mf := os.join_path(resolved_dir, '${base}.w')
-			if !os.is_dir(resolved_dir) {
-				return error('Expected to find module directory "${resolved_dir}" for \$import "${rel_path}"')
-			}
-			if !os.is_file(mf) {
-				return error('Expected to find module file "${mf}" for \$import "${rel_path}"')
-			}
-			mf
-		}
-		else {
-			return error('(${@FILE_LINE}) unexpected source type in ImportStmt')
-		}
+	source_file := if input := c.facts.get_input(stmt.pos.input_id) {
+		if input.type == .file { input.source } else { '' }
+	} else {
+		''
+	}
+	module_file := resolve_import_path(code_ast, import_stmt, source_file) or {
+		return error('(${@FILE_LINE}) could not resolve path for \$import "${alias}"')
 	}
 
+	// Check pre-parse cache
+	if cached := c.pre_parsed[module_file] {
+		c.comptime_import_cached(mut code_ast, cached, alias, module_file)!
+		return
+	}
+
+	// Fallback: lex + parse (not in pre-parse cache)
 	input := w.Input{
 		source: module_file
 		type:   .file
@@ -315,8 +403,8 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	tokens := l.lex_all()
 	if l.errors.len > 0 {
 		mut w_errors := ''
-		for error in l.errors {
-			w_errors += errors.pretty(c.facts, error) + '\n'
+		for lex_err in l.errors {
+			w_errors += errors.pretty(c.facts, lex_err) + '\n'
 		}
 		return error(w_errors.trim('\n'))
 	}
@@ -358,8 +446,8 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	}
 	if p.errors.len > 0 {
 		mut w_errors := ''
-		for error in p.errors {
-			w_errors += errors.pretty(c.facts, error) + '\n'
+		for parse_err in p.errors {
+			w_errors += errors.pretty(c.facts, parse_err) + '\n'
 		}
 		return error(w_errors.trim('\n'))
 	}
@@ -375,8 +463,8 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	c.finalize(mut module_ast, finalize_config)!
 	if module_ast.errors.len > 0 {
 		mut w_errors := ''
-		for error in module_ast.errors {
-			w_errors += errors.pretty(c.facts, error) + '\n'
+		for module_err in module_ast.errors {
+			w_errors += errors.pretty(c.facts, module_err) + '\n'
 		}
 		return error(w_errors.trim('\n'))
 	}
@@ -454,23 +542,24 @@ fn (mut c Cat) comptime_load(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast
 	assert stmt.ident == .load
 	inner_stmt := code_ast.stmt(stmt.stmt) as ast.ExprStmt
 	str_expr := (code_ast.expr(inner_stmt.expr) as ast.StringExpr)
-	mut code_file_path := str_expr.value
 	if !str_expr.hints.has(.compile_time_const) {
-		return error('(${@FILE_LINE}) "\$load" argument "${code_file_path}" is not a constant string')
+		return error('(${@FILE_LINE}) "\$load" argument "${str_expr.value}" is not a constant string')
 	}
-	if code_file_path.starts_with('.${os.path_separator}')
-		|| code_file_path.starts_with('..${os.path_separator}') {
-		input_loaded_from := c.facts.get_input(stmt.pos.input_id) or {
-			return error('(${@FILE_LINE}) failed loading relative file "${code_file_path}": ${err.msg()}')
-		}
-		assert input_loaded_from.type == .file
-		code_file_path = os.real_path(os.join_path(input_loaded_from.source.all_before_last(os.path_separator),
-			code_file_path))
+	source_file := if input := c.facts.get_input(stmt.pos.input_id) {
+		if input.type == .file { input.source } else { '' }
+	} else {
+		''
+	}
+	code_file_path := resolve_load_path(str_expr.value, source_file) or {
+		return error('(${@FILE_LINE}) Expected to find file "${str_expr.value}" for "\$load" statement')
 	}
 
-	if !os.is_file(code_file_path) {
-		return error('(${@FILE_LINE}) Expected to find file "${code_file_path}" for "\$load" statement')
+	// Check pre-parse cache
+	if cached := c.pre_parsed[code_file_path] {
+		return c.comptime_load_cached(mut code_ast, cached, code_file_path)
 	}
+
+	// Fallback: lex + parse (not in pre-parse cache)
 
 	// NOTE: "mut facts := c.facts" does not work for a couple of reasons I can think of:
 	// * "facts.solver" gets reset when parsing starts (because of p.mode(s)) - so loaded code will not get registered in the solver

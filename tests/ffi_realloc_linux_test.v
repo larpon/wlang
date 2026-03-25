@@ -28,6 +28,7 @@ fn run_w_source_ffi(source string) ! {
 			std: w.Std.err
 		}
 		input:     input
+		parallel:  false // parallel spawns OS threads whose glibc per-thread memory arenas retain memory after the threads are joined
 	) or { return error('code interpret failed: ${err.msg()}') }
 	if v.errors.len > 0 {
 		mut w_errors := ''
