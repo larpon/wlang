@@ -18,3 +18,7 @@ Then parse files normally, this ensures all types are known in a normal parse mo
 
 * Check for programs with only imports or loads (no actual statement)
 * Check for empty files
+
+### Find a subtle way to show if code is running at compile time vs. run time...
+
+Confusing when debugging code execution ... maybe hint via `RT` and `CT` in debug output if possible
