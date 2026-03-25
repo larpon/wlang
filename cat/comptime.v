@@ -669,11 +669,29 @@ fn (mut c Cat) comptime_run_expr(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 			call_expr := code_ast.expr(expr.expr) as ast.CallExpr
 
 			// TODO: determine return type more thoroughly
-			callee := code_ast.expr(call_expr.callee) as ast.IdentExpr // TODO: may someday be module in MemberExpr?
-			fn_ident := callee.value
-			parent_scope_id := call_expr.scope_id
+			callee_expr := code_ast.expr(call_expr.callee)
+			mut fn_ident := ''
+			mut type_scope_key := ScopeKey.from_id(call_expr.scope_id)
+			if callee_expr is ast.IdentExpr {
+				fn_ident = callee_expr.value
+			} else if callee_expr is ast.MemberExpr {
+				left := code_ast.expr(callee_expr.left)
+				if left is ast.IdentExpr {
+					module_ident := left.value
+					fn_ident = callee_expr.ident
+					if module_ := c.facts.modules[module_ident] {
+						type_scope_key = ScopeKey.from_id(module_.scope_id)
+					} else {
+						return error('(${@FILE_LINE}) module "${module_ident}" not found for compile time \$run call "${module_ident}.${callee_expr.ident}"')
+					}
+				} else {
+					return error('(${@FILE_LINE}) unsupported compile time \$run callee: left side of MemberExpr is "${left.type_name()}", expected an identifier')
+				}
+			} else {
+				return error('(${@FILE_LINE}) unsupported compile time \$run callee type: "${callee_expr.type_name()}"')
+			}
 
-			fn_type_wrap, _ := c.facts.find_type_or_error(fn_ident, ScopeKey.from_id(parent_scope_id)) or {
+			fn_type_wrap, _ := c.facts.find_type_or_error(fn_ident, type_scope_key) or {
 				return error('(${@FILE_LINE}) no type found for compile time \$run function "${fn_ident}": ${err.msg()}')
 			}
 			assert fn_type_wrap is types.FnType
@@ -685,9 +703,12 @@ fn (mut c Cat) comptime_run_expr(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 			mut nc := vm.Compiler{
 				...c.comptime_compiler
 			}
+			// AssertStmts are runtime-only; skip them in the comptime clone to avoid
+			// evaluating assertions against not-yet-resolved comptime values.
+			mut clone_body := code_ast.body.filter(code_ast.stmt(it) !is ast.AssertStmt)
 			mut code_ast_clone := ast.AST{
 				type:     code_ast.type
-				body:     code_ast.body.clone()
+				body:     clone_body
 				scope_id: code_ast.scope_id
 				exprs:    code_ast.exprs.clone()
 				stmts:    code_ast.stmts.clone()

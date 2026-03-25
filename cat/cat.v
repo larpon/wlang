@@ -543,6 +543,25 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 							)
 						}
 					}
+					ast.MemberExpr {
+						callee_left := code_ast.expr(callee.left)
+						if callee_left is ast.IdentExpr {
+							ident_left := callee_left.value
+							if module_ := facts.modules[ident_left] {
+								module_id := module_.scope_id
+								module_scope_key := ScopeKey.from_id(module_id)
+								type_opt, _ := facts.find_type(callee.ident, module_scope_key)
+								if type_opt != none {
+									assert type_opt is types.FnType
+									ident_scope_id := '${module_id}.${callee.ident}'
+									facts.update_usage(call_expr.scope_id, ident_scope_id,
+										ct_calls: 1
+										rt_calls: -1
+									)
+								}
+							}
+						}
+					}
 					else {
 						panic('(${@FILE_LINE}) unsupported CallExpr callee: ${callee.type_name()}')
 					}
