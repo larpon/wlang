@@ -265,7 +265,7 @@ pub fn (mut l Lexer) lex() token.Token {
 					}
 					return token.make(.or, '||', pos)
 				} else if l.match(ch_peek_1, `=`) { // |=
-					return token.make(.or_assign, '&=', pos)
+					return token.make(.or_assign, '|=', pos)
 				}
 				return token.make(.pipe, ch_ascii, pos)
 			}
