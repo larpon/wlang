@@ -4,6 +4,8 @@ module cat
 
 import w
 import w.ast
+import w.types
+import w.facts as _ { ScopeKey }
 
 $if time_cat ? || time_all ? {
 	import time
@@ -36,13 +38,78 @@ fn (mut c Cat) checker(mut code_ast ast.AST, config CheckerConfig) ! {
 fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 	match stmt {
 		ast.IfStmt {
-			if stmt.is_match() && stmt.else == ast.c_nothing {
-				code_ast.errors << w.make_error(.cat, 'match statement must be exhaustive; add an else branch',
-					pos: stmt.pos
-				)
+			if stmt.is_match() {
+				c.check_match(mut code_ast, stmt)
 			}
 		}
 		else {}
+	}
+}
+
+fn (mut c Cat) check_match(mut code_ast ast.AST, stmt ast.IfStmt) {
+	// If there's an else branch, the match is always exhaustive.
+	if stmt.else != ast.c_nothing {
+		return
+	}
+
+	// Try to resolve the match subject's type to check for enum exhaustiveness.
+	match_expr := code_ast.expr(stmt.match_expr)
+	if match_expr is ast.IdentExpr {
+		key := ScopeKey.from_id(match_expr.scope_id)
+		var_opt, _ := c.facts.find_var(match_expr.value, key)
+		if var_opt != none {
+			if var_opt.type is types.Enum {
+				c.check_enum_match_exhaustiveness(mut code_ast, stmt, var_opt.type)
+				return
+			}
+		}
+	}
+
+	// Non-enum types without else are never exhaustive.
+	code_ast.errors << w.make_error(.cat, 'match statement must be exhaustive; add an else branch',
+		pos: stmt.pos
+	)
+}
+
+fn (c &Cat) match_case_field_ident(code_ast &ast.AST, cond_id ast.ExprId) ?string {
+	cond := code_ast.expr(cond_id)
+	if cond is ast.InfixExpr {
+		right := code_ast.expr(cond.right)
+		if right is ast.MemberExpr {
+			return right.ident
+		}
+		if right is ast.EnumValueExpr {
+			return right.ident
+		}
+	}
+	return none
+}
+
+fn (mut c Cat) check_enum_match_exhaustiveness(mut code_ast ast.AST, stmt ast.IfStmt, enum_type types.Enum) {
+	// Collect all covered variant idents from match cases.
+	mut covered := map[string]bool{}
+
+	if field := c.match_case_field_ident(code_ast, stmt.cond) {
+		covered[field] = true
+	}
+	for el in stmt.elseif {
+		if field := c.match_case_field_ident(code_ast, el.cond) {
+			covered[field] = true
+		}
+	}
+
+	// Find missing variants.
+	mut missing := []string{}
+	for field in enum_type.fields {
+		if field.ident !in covered {
+			missing << '.${field.ident}'
+		}
+	}
+
+	if missing.len > 0 {
+		code_ast.errors << w.make_error(.cat, 'match statement must be exhaustive; missing variants: ${missing.join(', ')}',
+			pos: stmt.pos
+		)
 	}
 }
 
