@@ -27,8 +27,35 @@ pub type Expr = ErrorExpr
 	| CompTimeExpr // $<ident> <expr>
 	| ContextExpr // context
 	| EnumValueExpr // .<ident> (enum field shorthand)
+	| IfExpr // if <expr> { <stmt> } [else if <expr> { <stmt> }]* [else { <stmt> }]
 
 // | Comment
+
+// `if <expr> { <stmt> }`
+// `match <expr> { <case_val> { <stmt> } ... [else { <stmt> }] }`
+// When is_expr == true, used as expression: `x :: if <expr> { <expr> } else { <expr> }`
+pub struct IfExpr {
+pub mut:
+	pos        w.Pos
+	is_expr    bool   // true when used as expression (requires else)
+	match_expr ExprId // original match subject; c_nothing for regular if
+	cond       ExprId
+	body       StmtId
+	elseif     []ElseIf
+	else       StmtId // 0 = no else
+}
+
+pub fn (s IfExpr) is_match() bool {
+	return s.match_expr != c_nothing
+}
+
+pub struct ElseIf {
+pub:
+	pos w.Pos
+pub mut:
+	cond ExprId
+	body StmtId
+}
 
 pub fn (e Expr) is_literal() bool {
 	return match e {
@@ -144,6 +171,25 @@ pub fn (e &Expr) lookup_ident(a &AST, ident string) ?Expr {
 		CompTimeExpr {
 			return a.expr(e.expr).lookup_ident(a, ident)
 		}
+		IfExpr {
+			if res := a.expr(e.cond).lookup_ident(a, ident) {
+				return res
+			}
+			if res := a.stmt(e.body).lookup_ident(a, ident) {
+				return res
+			}
+			for elif in e.elseif {
+				if res := a.expr(elif.cond).lookup_ident(a, ident) {
+					return res
+				}
+				if res := a.stmt(elif.body).lookup_ident(a, ident) {
+					return res
+				}
+			}
+			if e.else != c_nothing {
+				return a.stmt(e.else).lookup_ident(a, ident)
+			}
+		}
 	}
 	return none
 }
@@ -233,6 +279,29 @@ pub fn (e Expr) scope_string(a &AST) string {
 		}
 		EnumValueExpr {
 			'.${e.ident}'
+		}
+		IfExpr {
+			if e.is_match() {
+				mut cases := '${a.expr(e.cond).scope_string(a)} { ${a.stmt(e.body).scope_string(a)} } '
+				for elif in e.elseif {
+					cases += '${a.expr(elif.cond).scope_string(a)} { ${a.stmt(elif.body).scope_string(a)} } '
+				}
+				mut els := ''
+				if e.else != c_nothing {
+					els = 'else { ${a.stmt(e.else).scope_string(a)} }'
+				}
+				'match (${a.expr(e.match_expr).scope_string(a)}) { ${cases}${els}}'
+			} else {
+				mut elifs := ''
+				for elif in e.elseif {
+					elifs += 'else if (${a.expr(elif.cond).scope_string(a)}) { ${a.stmt(elif.body).scope_string(a)} } '
+				}
+				mut els := ''
+				if e.else != c_nothing {
+					els = 'else { ${a.stmt(e.else).scope_string(a)} }'
+				}
+				'if (${a.expr(e.cond).scope_string(a)}) { ${a.stmt(e.body).scope_string(a)} } ${elifs}${els}'
+			}
 		}
 	}
 }

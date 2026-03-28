@@ -104,34 +104,6 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			}
 			s += '${indents}return${expr}\n'
 		}
-		IfStmt {
-			if stmt.is_match() {
-				s += '${indents}match ${f.expr(a, stmt.match_expr)} {\n'
-				f.indent++
-				indents = f.indents()
-				// first case: extract RHS of the == comparison
-				s += '${indents}${f.match_case_value(a, stmt.cond)} ${f.walk(a, stmt.body)}'
-				for el in stmt.elseif {
-					s += '${indents}${f.match_case_value(a, el.cond)} ${f.walk(a, el.body)}'
-				}
-				if stmt.else != c_nothing {
-					s += '${indents}else ${f.walk(a, stmt.else)}'
-				}
-				f.indent--
-				indents = f.indents()
-				s += '${indents}}\n'
-			} else {
-				body := f.walk(a, stmt.body)
-				s += '${indents}if ${f.expr(a, stmt.cond)} ${body}'
-				for el in stmt.elseif {
-					el_body := f.walk(a, el.body)
-					s = s.trim_right('\n') + '${indents} else if ${f.expr(a, el.cond)} ${el_body}'
-				}
-				if stmt.else != c_nothing {
-					s = s.trim_right('\n') + '${indents} else ${f.walk(a, stmt.else)}'
-				}
-			}
-		}
 		BreakStmt {
 			s += '${indents}break\n'
 		}
@@ -311,6 +283,35 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 		}
 		EnumValueExpr {
 			'.${e.ident}'
+		}
+		IfExpr {
+			indents := f.indents()
+			if e.is_match() {
+				mut s := 'match ${f.expr(a, e.match_expr)} {\n'
+				f.indent++
+				inner_indents := f.indents()
+				s += '${inner_indents}${f.match_case_value(a, e.cond)} ${f.walk(a, e.body)}'
+				for el in e.elseif {
+					s += '${inner_indents}${f.match_case_value(a, el.cond)} ${f.walk(a,
+						el.body)}'
+				}
+				if e.else != c_nothing {
+					s += '${inner_indents}else ${f.walk(a, e.else)}'
+				}
+				f.indent--
+				s += '${indents}}'
+				s
+			} else {
+				mut s := 'if ${f.expr(a, e.cond)} ${f.walk(a, e.body)}'
+				for el in e.elseif {
+					el_body := f.walk(a, el.body)
+					s = s.trim_right('\n') + '${indents} else if ${f.expr(a, el.cond)} ${el_body}'
+				}
+				if e.else != c_nothing {
+					s = s.trim_right('\n') + '${indents} else ${f.walk(a, e.else)}'
+				}
+				s
+			}
 		}
 	}
 }

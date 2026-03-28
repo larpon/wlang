@@ -37,16 +37,14 @@ fn (mut c Cat) checker(mut code_ast ast.AST, config CheckerConfig) ! {
 
 fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 	match stmt {
-		ast.IfStmt {
-			if stmt.is_match() {
-				c.check_match(mut code_ast, stmt)
-			}
+		ast.ExprStmt {
+			c.check_expr(mut code_ast, code_ast.expr(stmt.expr))
 		}
 		else {}
 	}
 }
 
-fn (mut c Cat) check_match(mut code_ast ast.AST, stmt ast.IfStmt) {
+fn (mut c Cat) check_match(mut code_ast ast.AST, stmt ast.IfExpr) {
 	// If there's an else branch, the match is always exhaustive.
 	if stmt.else != ast.c_nothing {
 		return
@@ -85,7 +83,7 @@ fn (c &Cat) match_case_field_ident(code_ast &ast.AST, cond_id ast.ExprId) ?strin
 	return none
 }
 
-fn (mut c Cat) check_enum_match_exhaustiveness(mut code_ast ast.AST, stmt ast.IfStmt, enum_type types.Enum) {
+fn (mut c Cat) check_enum_match_exhaustiveness(mut code_ast ast.AST, stmt ast.IfExpr, enum_type types.Enum) {
 	// Collect all covered variant idents from match cases.
 	mut covered := map[string]bool{}
 
@@ -124,6 +122,16 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr ast.Expr) {
 						pos: expr.pos
 					)
 				}
+			}
+		}
+		ast.IfExpr {
+			if expr.is_expr && expr.else == ast.c_nothing {
+				code_ast.errors << w.make_error(.cat, 'if expression must have an else branch',
+					pos: expr.pos
+				)
+			}
+			if expr.is_match() {
+				c.check_match(mut code_ast, expr)
 			}
 		}
 		else {}

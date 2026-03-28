@@ -377,6 +377,16 @@ pub fn infix_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 	})
 }
 
+// if_prefix_expr parses `if` in expression position (e.g. `x :: if cond { 1 } else { 2 }`)
+pub fn if_prefix_expr(mut p Parser) ast.ExprId {
+	return p.if_expr(true)
+}
+
+// match_prefix_expr parses `match` in expression position (e.g. `x :: match v { ... }`)
+pub fn match_prefix_expr(mut p Parser) ast.ExprId {
+	return p.match_expr(true)
+}
+
 // prefix_expr parses code like `-<expr>` where `-` is the prefix.
 // An "prefix expression" is also known as NUD/Null Denotation/nud
 pub fn prefix_expr(mut p Parser) ast.ExprId {

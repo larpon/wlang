@@ -492,7 +492,8 @@ fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.S
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	assert stmt.ident == .if
-	if_stmt := (code_ast.stmt(stmt.stmt) as ast.IfStmt)
+	expr_stmt := (code_ast.stmt(stmt.stmt) as ast.ExprStmt)
+	if_stmt := (code_ast.expr(expr_stmt.expr) as ast.IfExpr)
 
 	mut c_nc := vm.Compiler{
 		...c.comptime_if_compiler
@@ -844,17 +845,6 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 		ast.ExprStmt {
 			c.comptime_walk_expr(mut code_ast, stmt.expr)!
 		}
-		ast.IfStmt {
-			c.comptime_walk_expr(mut code_ast, stmt.cond)!
-			c.comptime_walk_stmt(mut code_ast, stmt.body)!
-			for el in stmt.elseif {
-				c.comptime_walk_expr(mut code_ast, el.cond)!
-				c.comptime_walk_stmt(mut code_ast, el.body)!
-			}
-			if stmt.else != ast.c_nothing {
-				c.comptime_walk_stmt(mut code_ast, stmt.else)!
-			}
-		}
 		ast.ForStmt {
 			if stmt.init != ast.c_nothing {
 				c.comptime_walk_stmt(mut code_ast, stmt.init)!
@@ -1057,6 +1047,17 @@ fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, expr_id ast.ExprId) ! {
 		ast.GroupExpr {
 			c.comptime_walk_expr(mut code_ast, expr.expr)!
 		}
+		ast.IfExpr {
+			c.comptime_walk_expr(mut code_ast, expr.cond)!
+			c.comptime_walk_stmt(mut code_ast, expr.body)!
+			for el in expr.elseif {
+				c.comptime_walk_expr(mut code_ast, el.cond)!
+				c.comptime_walk_stmt(mut code_ast, el.body)!
+			}
+			if expr.else != ast.c_nothing {
+				c.comptime_walk_stmt(mut code_ast, expr.else)!
+			}
+		}
 		ast.CompTimeExpr {
 			match expr.ident {
 				.run {
@@ -1166,17 +1167,6 @@ pub fn comptime_stats_stmt(a &ast.AST, stmt ast.Stmt) StatsComptime {
 				sc.add(comptime_stats_expr(a, a.expr(stmt.expr)))
 			}
 		}
-		ast.IfStmt {
-			sc.add(comptime_stats_expr(a, a.expr(stmt.cond)))
-			sc.add(comptime_stats_stmt(a, a.stmt(stmt.body)))
-			for el in stmt.elseif {
-				sc.add(comptime_stats_expr(a, a.expr(el.cond)))
-				sc.add(comptime_stats_stmt(a, a.stmt(el.body)))
-			}
-			if stmt.else != ast.c_nothing {
-				sc.add(comptime_stats_stmt(a, a.stmt(stmt.else)))
-			}
-		}
 		ast.BreakStmt, ast.ContinueStmt, ast.ErrorStmt, ast.SemicolonStmt, ast.ImportStmt,
 		ast.ContextPushStmt {}
 		ast.StructDeclStmt {
@@ -1235,6 +1225,17 @@ pub fn comptime_stats_expr(a &ast.AST, expr ast.Expr) StatsComptime {
 		}
 		ast.PrefixExpr {
 			comptime_stats_expr(a, a.expr(expr.right))
+		}
+		ast.IfExpr {
+			sc.add(comptime_stats_expr(a, a.expr(expr.cond)))
+			sc.add(comptime_stats_stmt(a, a.stmt(expr.body)))
+			for el in expr.elseif {
+				sc.add(comptime_stats_expr(a, a.expr(el.cond)))
+				sc.add(comptime_stats_stmt(a, a.stmt(el.body)))
+			}
+			if expr.else != ast.c_nothing {
+				sc.add(comptime_stats_stmt(a, a.stmt(expr.else)))
+			}
 		}
 		else {
 			panic('missing implementation in comptime_stats_expr')

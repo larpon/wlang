@@ -63,24 +63,6 @@ fn (a &AST) dump_stmt(id StmtId, depth int, label string) {
 			a.dump_expr(stmt.value, depth + 1, 'value: ')
 			eprintln('${ind}}')
 		}
-		IfStmt {
-			eprintln('${ind}${label}IfStmt{')
-			if stmt.is_match() {
-				a.dump_expr(stmt.match_expr, depth + 1, 'match_expr: ')
-			}
-			a.dump_expr(stmt.cond, depth + 1, 'cond: ')
-			a.dump_stmt(stmt.body, depth + 1, 'body: ')
-			for i, elif in stmt.elseif {
-				eprintln('${ind}    elseif[${i}]: ElseIf{')
-				a.dump_expr(elif.cond, depth + 2, 'cond: ')
-				a.dump_stmt(elif.body, depth + 2, 'body: ')
-				eprintln('${ind}    }')
-			}
-			if stmt.else != c_nothing {
-				a.dump_stmt(stmt.else, depth + 1, 'else: ')
-			}
-			eprintln('${ind}}')
-		}
 		ForStmt {
 			match stmt.style {
 				.for {
@@ -373,6 +355,24 @@ fn (a &AST) dump_expr(id ExprId, depth int, label string) {
 			eprintln('${ind}${label}CompTimeExpr{')
 			eprintln('${ind}    ident: \$${expr.ident}')
 			a.dump_expr(expr.expr, depth + 1, 'expr: ')
+			eprintln('${ind}}')
+		}
+		IfExpr {
+			eprintln('${ind}${label}IfExpr{')
+			if expr.is_match() {
+				a.dump_expr(expr.match_expr, depth + 1, 'match_expr: ')
+			}
+			a.dump_expr(expr.cond, depth + 1, 'cond: ')
+			a.dump_stmt(expr.body, depth + 1, 'body: ')
+			for i, elif in expr.elseif {
+				eprintln('${ind}    elseif[${i}]: ElseIf{')
+				a.dump_expr(elif.cond, depth + 2, 'cond: ')
+				a.dump_stmt(elif.body, depth + 2, 'body: ')
+				eprintln('${ind}    }')
+			}
+			if expr.else != c_nothing {
+				a.dump_stmt(expr.else, depth + 1, 'else: ')
+			}
 			eprintln('${ind}}')
 		}
 	}

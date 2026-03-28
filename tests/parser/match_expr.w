@@ -1,0 +1,5 @@
+x :: match 1 {
+  1 { 'one' }
+  2 { 'two' }
+  else { 'other' }
+}

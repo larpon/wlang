@@ -41,7 +41,10 @@ pub fn (mut p Parser) stmt() ast.StmtId {
 			p.semicolon_stmt()
 		}
 		.key_if {
-			p.if_stmt()
+			p.ast.make_stmt(ast.ExprStmt{
+				pos:  tok.pos()
+				expr: p.if_expr(false)
+			})
 		}
 		.key_fn {
 			p.fn_decl()
@@ -65,7 +68,10 @@ pub fn (mut p Parser) stmt() ast.StmtId {
 			p.return_stmt()
 		}
 		.key_match {
-			p.match_stmt()
+			p.ast.make_stmt(ast.ExprStmt{
+				pos:  tok.pos()
+				expr: p.match_expr(false)
+			})
 		}
 		.key_push_context {
 			p.context_push_stmt()
@@ -286,8 +292,8 @@ pub fn (mut p Parser) print_stmt() ast.StmtId {
 	})
 }
 
-// if_stmt parses `if <expr> <{block stmt}>`
-pub fn (mut p Parser) if_stmt() ast.StmtId {
+// if_expr parses `if <expr> <{block stmt}> [else if <expr> <{block stmt}>]* [else <{block stmt}>]`
+pub fn (mut p Parser) if_expr(is_expr bool) ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -295,7 +301,7 @@ pub fn (mut p Parser) if_stmt() ast.StmtId {
 	}
 	start_pos := p.cur().pos()
 	p.expect(.key_if) or {
-		return p.error_stmt('(${@FILE_LINE}) could not parse if statement ${err.msg()}',
+		return p.error_expr('(${@FILE_LINE}) could not parse if expression ${err.msg()}',
 			pos: start_pos
 		)
 	}
@@ -307,12 +313,12 @@ pub fn (mut p Parser) if_stmt() ast.StmtId {
 	for !p.done() && p.cur().kind == .key_else && p.peek(1).kind == .key_if {
 		elseif_pos := p.cur().pos()
 		p.expect(.key_else) or {
-			return p.error_stmt('(${@FILE_LINE}) could not parse else in else if statement ${err.msg()}',
+			return p.error_expr('(${@FILE_LINE}) could not parse else in else if expression ${err.msg()}',
 				pos: elseif_pos
 			)
 		}
 		p.expect(.key_if) or {
-			return p.error_stmt('(${@FILE_LINE}) could not parse if in else if statement ${err.msg()}',
+			return p.error_expr('(${@FILE_LINE}) could not parse if in else if expression ${err.msg()}',
 				pos: p.cur().pos()
 			)
 		}
@@ -332,18 +338,19 @@ pub fn (mut p Parser) if_stmt() ast.StmtId {
 		else_stmt = p.block_stmt()
 	}
 
-	return p.ast.make_stmt(ast.IfStmt{
-		pos:    start_pos
-		cond:   condition
-		body:   body_stmt
-		elseif: elseif
-		else:   else_stmt
+	return p.ast.make_expr(ast.IfExpr{
+		pos:     start_pos
+		is_expr: is_expr
+		cond:    condition
+		body:    body_stmt
+		elseif:  elseif
+		else:    else_stmt
 	})
 }
 
-// match_stmt parses `match <expr> { <case_expr> { <body> } ... [else { <body> }] }`
-// and desugars to `IfStmt` with match_expr set.
-pub fn (mut p Parser) match_stmt() ast.StmtId {
+// match_expr parses `match <expr> { <case_expr> { <body> } ... [else { <body> }] }`
+// and desugars to `IfExpr` with match_expr set.
+pub fn (mut p Parser) match_expr(is_expr bool) ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -351,7 +358,7 @@ pub fn (mut p Parser) match_stmt() ast.StmtId {
 	}
 	start_pos := p.cur().pos()
 	p.expect(.key_match) or {
-		return p.error_stmt('(${@FILE_LINE}) could not parse match statement ${err.msg()}',
+		return p.error_expr('(${@FILE_LINE}) could not parse match expression ${err.msg()}',
 			pos: start_pos
 		)
 	}
@@ -359,14 +366,14 @@ pub fn (mut p Parser) match_stmt() ast.StmtId {
 	match_expr := p.expr(.lowest)
 
 	p.expect(.lcbr) or {
-		return p.error_stmt('(${@FILE_LINE}) expected "{" after match expression ${err.msg()}',
+		return p.error_expr('(${@FILE_LINE}) expected "{" after match expression ${err.msg()}',
 			pos: p.cur().pos()
 		)
 	}
 
 	// Parse first case
 	if p.cur().kind == .rcbr || p.cur().kind == .key_else {
-		return p.error_stmt('(${@FILE_LINE}) match statement must have at least one case',
+		return p.error_expr('(${@FILE_LINE}) match expression must have at least one case',
 			pos: p.cur().pos()
 		)
 	}
@@ -410,13 +417,14 @@ pub fn (mut p Parser) match_stmt() ast.StmtId {
 	}
 
 	p.expect(.rcbr) or {
-		return p.error_stmt('(${@FILE_LINE}) expected "}" to close match statement ${err.msg()}',
+		return p.error_expr('(${@FILE_LINE}) expected "}" to close match expression ${err.msg()}',
 			pos: p.cur().pos()
 		)
 	}
 
-	return p.ast.make_stmt(ast.IfStmt{
+	return p.ast.make_expr(ast.IfExpr{
 		pos:        start_pos
+		is_expr:    is_expr
 		match_expr: match_expr
 		cond:       first_cond
 		body:       case_expr_body
@@ -468,12 +476,15 @@ pub fn (mut p Parser) comptime_if_stmt() ast.StmtId {
 		else_stmt = p.block_stmt()
 	}
 
-	return p.ast.make_stmt(ast.IfStmt{
-		pos:    start_pos
-		cond:   condition
-		body:   body_stmt
-		elseif: elseif
-		else:   else_stmt
+	return p.ast.make_stmt(ast.ExprStmt{
+		pos:  start_pos
+		expr: p.ast.make_expr(ast.IfExpr{
+			pos:    start_pos
+			cond:   condition
+			body:   body_stmt
+			elseif: elseif
+			else:   else_stmt
+		})
 	})
 }
 

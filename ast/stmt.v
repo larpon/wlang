@@ -11,7 +11,6 @@ pub type Stmt = ErrorStmt
 	| BlockStmt
 	| ExprStmt
 	| DeclStmt
-	| IfStmt
 	| ForStmt
 	| BreakStmt
 	| ContinueStmt
@@ -57,25 +56,6 @@ pub fn (s &Stmt) lookup_ident(a &AST, ident string) ?Expr {
 				return a.expr(s.value)
 			}
 			return a.expr(s.value).lookup_ident(a, ident)
-		}
-		IfStmt {
-			if res := a.expr(s.cond).lookup_ident(a, ident) {
-				return res
-			}
-			if res := a.stmt(s.body).lookup_ident(a, ident) {
-				return res
-			}
-			for elif in s.elseif {
-				if res := a.expr(elif.cond).lookup_ident(a, ident) {
-					return res
-				}
-				if res := a.stmt(elif.body).lookup_ident(a, ident) {
-					return res
-				}
-			}
-			if s.else != c_nothing {
-				return a.stmt(s.else).lookup_ident(a, ident)
-			}
 		}
 		ForStmt {
 			if s.init != c_nothing {
@@ -159,29 +139,6 @@ pub fn (s Stmt) scope_string(a &AST) string {
 		DeclStmt {
 			op := if s.hints.has(.const) { '::' } else { ':=' }
 			'${s.ident} ${op} ${a.expr(s.value).scope_string(a)}'
-		}
-		IfStmt {
-			if s.is_match() {
-				mut cases := '${a.expr(s.cond).scope_string(a)} { ${a.stmt(s.body).scope_string(a)} } '
-				for elif in s.elseif {
-					cases += '${a.expr(elif.cond).scope_string(a)} { ${a.stmt(elif.body).scope_string(a)} } '
-				}
-				mut els := ''
-				if s.else != c_nothing {
-					els = 'else { ${a.stmt(s.else).scope_string(a)} }'
-				}
-				'match (${a.expr(s.match_expr).scope_string(a)}) { ${cases}${els}}'
-			} else {
-				mut elifs := ''
-				for elif in s.elseif {
-					elifs += 'else if (${a.expr(elif.cond).scope_string(a)}) { ${a.stmt(elif.body).scope_string(a)} } '
-				}
-				mut els := ''
-				if s.else != c_nothing {
-					els = 'else { ${a.stmt(s.else).scope_string(a)} }'
-				}
-				'if (${a.expr(s.cond).scope_string(a)}) { ${a.stmt(s.body).scope_string(a)} } ${elifs}${els}'
-			}
 		}
 		ForStmt {
 			match s.style {
@@ -292,30 +249,6 @@ pub mut:
 	scope_id string
 	value    ExprId
 	hints    Hints = Hints.zero()
-}
-
-// `if <expr> { <stmt> }`
-// `match <expr> { <case_val> { <stmt> } ... [else { <stmt> }] }`
-pub struct IfStmt {
-pub mut:
-	pos        w.Pos
-	match_expr ExprId // original match subject; c_nothing for regular if
-	cond       ExprId
-	body       StmtId
-	elseif     []ElseIf
-	else       StmtId // 0 = no else
-}
-
-pub fn (s IfStmt) is_match() bool {
-	return s.match_expr != c_nothing
-}
-
-pub struct ElseIf {
-pub:
-	pos w.Pos
-pub mut:
-	cond ExprId
-	body StmtId
 }
 
 // `for (<stmt>); (<expr>); (<expr>) <{block stmt}>`

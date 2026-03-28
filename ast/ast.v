@@ -159,17 +159,6 @@ pub fn (mut a AST) visit_stmt(id StmtId, fun FnVisitNode, ctx voidptr) {
 				a.visit_expr(stmt.expr, fun, ctx)
 			}
 		}
-		IfStmt {
-			a.visit_expr(stmt.cond, fun, ctx)
-			a.visit_stmt(stmt.body, fun, ctx)
-			for el in stmt.elseif {
-				a.visit_expr(el.cond, fun, ctx)
-				a.visit_stmt(el.body, fun, ctx)
-			}
-			if stmt.else != c_nothing {
-				a.visit_stmt(stmt.else, fun, ctx)
-			}
-		}
 		ContextPushStmt {
 			a.visit_stmt(stmt.body, fun, ctx)
 		}
@@ -225,6 +214,17 @@ pub fn (mut a AST) visit_expr(id ExprId, fun FnVisitNode, ctx voidptr) {
 		}
 		PrefixExpr {
 			a.visit_expr(expr.right, fun, ctx)
+		}
+		IfExpr {
+			a.visit_expr(expr.cond, fun, ctx)
+			a.visit_stmt(expr.body, fun, ctx)
+			for el in expr.elseif {
+				a.visit_expr(el.cond, fun, ctx)
+				a.visit_stmt(el.body, fun, ctx)
+			}
+			if expr.else != c_nothing {
+				a.visit_stmt(expr.else, fun, ctx)
+			}
 		}
 		else {
 			// panic('missing branch for "${expr.type_name()}"')
@@ -370,6 +370,25 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 				expr:  e.expr.offset(expr_off)
 			})
 		}
+		IfExpr {
+			mut elseifs := []ElseIf{cap: e.elseif.len}
+			for el in e.elseif {
+				elseifs << ElseIf{
+					pos:  el.pos
+					cond: el.cond.offset(expr_off)
+					body: el.body.offset(stmt_off)
+				}
+			}
+			Expr(IfExpr{
+				pos:        e.pos
+				is_expr:    e.is_expr
+				match_expr: e.match_expr.offset(expr_off)
+				cond:       e.cond.offset(expr_off)
+				body:       e.body.offset(stmt_off)
+				elseif:     elseifs
+				else:       e.else.offset(stmt_off)
+			})
+		}
 		// Leaf nodes - no children to offset
 		else {
 			e
@@ -411,24 +430,6 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 				scope_id: s.scope_id
 				value:    s.value.offset(expr_off)
 				hints:    s.hints
-			})
-		}
-		IfStmt {
-			mut elseifs := []ElseIf{cap: s.elseif.len}
-			for el in s.elseif {
-				elseifs << ElseIf{
-					pos:  el.pos
-					cond: el.cond.offset(expr_off)
-					body: el.body.offset(stmt_off)
-				}
-			}
-			Stmt(IfStmt{
-				pos:        s.pos
-				match_expr: s.match_expr.offset(expr_off)
-				cond:       s.cond.offset(expr_off)
-				body:       s.body.offset(stmt_off)
-				elseif:     elseifs
-				else:       s.else.offset(stmt_off)
 			})
 		}
 		ForStmt {
