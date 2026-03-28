@@ -151,9 +151,9 @@ pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) types.Type {
 			}
 		}
 		ast.PrefixExpr {
-			// !/+/-<right>
+			// !/+/-/~<right>
 			match expr.operator.kind {
-				.dash, .plus {
+				.dash, .plus, .bit_not {
 					p.infer_type_from_expr(p.ast.expr(expr.right))
 				}
 				else {

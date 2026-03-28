@@ -1362,7 +1362,20 @@ This is probably OK if it is something guarded by compile time logic like:
 						return error('(${@FILE_LINE}) error inserting "${var_ident}" (InfixExpr.left) to scope "${scope.name}": ${err.msg()}')
 					}
 				}
-				else {}
+				else {
+					// e.g. `x := 1 << 5`
+					if left_expr.is_literal() && scope.find(var_ident) == none {
+						inferred := p.infer_type_from_expr(left_expr)
+						if !inferred.is_unknown() {
+							scope.insert(var_ident, types.Var{
+								ident: var_ident
+								type:  inferred
+							}) or {
+								return error('(${@FILE_LINE}) error inserting "${var_ident}" (InfixExpr.left inferred) to scope "${scope.name}": ${err.msg()}')
+							}
+						}
+					}
+				}
 			}
 		}
 		ast.MemberExpr {
