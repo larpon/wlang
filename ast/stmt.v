@@ -161,15 +161,27 @@ pub fn (s Stmt) scope_string(a &AST) string {
 			'${s.ident} ${op} ${a.expr(s.value).scope_string(a)}'
 		}
 		IfStmt {
-			mut elifs := ''
-			for elif in s.elseif {
-				elifs += 'else if (${a.expr(elif.cond).scope_string(a)}) { ${a.stmt(elif.body).scope_string(a)} } '
+			if s.is_match() {
+				mut cases := '${a.expr(s.cond).scope_string(a)} { ${a.stmt(s.body).scope_string(a)} } '
+				for elif in s.elseif {
+					cases += '${a.expr(elif.cond).scope_string(a)} { ${a.stmt(elif.body).scope_string(a)} } '
+				}
+				mut els := ''
+				if s.else != c_nothing {
+					els = 'else { ${a.stmt(s.else).scope_string(a)} }'
+				}
+				'match (${a.expr(s.match_expr).scope_string(a)}) { ${cases}${els}}'
+			} else {
+				mut elifs := ''
+				for elif in s.elseif {
+					elifs += 'else if (${a.expr(elif.cond).scope_string(a)}) { ${a.stmt(elif.body).scope_string(a)} } '
+				}
+				mut els := ''
+				if s.else != c_nothing {
+					els = 'else { ${a.stmt(s.else).scope_string(a)} }'
+				}
+				'if (${a.expr(s.cond).scope_string(a)}) { ${a.stmt(s.body).scope_string(a)} } ${elifs}${els}'
 			}
-			mut els := ''
-			if s.else != c_nothing {
-				els = 'else { ${a.stmt(s.else).scope_string(a)} }'
-			}
-			'if (${a.expr(s.cond).scope_string(a)}) { ${a.stmt(s.body).scope_string(a)} } ${elifs}${els}'
 		}
 		ForStmt {
 			match s.style {
@@ -283,13 +295,19 @@ pub mut:
 }
 
 // `if <expr> { <stmt> }`
+// `match <expr> { <case_val> { <stmt> } ... [else { <stmt> }] }`
 pub struct IfStmt {
 pub mut:
-	pos    w.Pos
-	cond   ExprId
-	body   StmtId
-	elseif []ElseIf
-	else   StmtId // 0 = no else
+	pos        w.Pos
+	match_expr ExprId // original match subject; c_nothing for regular if
+	cond       ExprId
+	body       StmtId
+	elseif     []ElseIf
+	else       StmtId // 0 = no else
+}
+
+pub fn (s IfStmt) is_match() bool {
+	return s.match_expr != c_nothing
 }
 
 pub struct ElseIf {

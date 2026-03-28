@@ -423,11 +423,12 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 				}
 			}
 			Stmt(IfStmt{
-				pos:    s.pos
-				cond:   s.cond.offset(expr_off)
-				body:   s.body.offset(stmt_off)
-				elseif: elseifs
-				else:   s.else.offset(stmt_off)
+				pos:        s.pos
+				match_expr: s.match_expr.offset(expr_off)
+				cond:       s.cond.offset(expr_off)
+				body:       s.body.offset(stmt_off)
+				elseif:     elseifs
+				else:       s.else.offset(stmt_off)
 			})
 		}
 		ForStmt {

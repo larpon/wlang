@@ -24,6 +24,26 @@ fn (mut c Cat) checker(mut code_ast ast.AST, config CheckerConfig) ! {
 		}
 		c.check_expr(mut code_ast, expr)
 	}
+
+	for i, stmt in code_ast.stmts {
+		if i == 0 {
+			continue // skip sentinel
+		}
+		c.check_stmt(mut code_ast, stmt)
+	}
+}
+
+fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
+	match stmt {
+		ast.IfStmt {
+			if stmt.is_match() && stmt.else == ast.c_nothing {
+				code_ast.errors << w.make_error(.cat, 'match statement must be exhaustive; add an else branch',
+					pos: stmt.pos
+				)
+			}
+		}
+		else {}
+	}
 }
 
 fn (mut c Cat) check_expr(mut code_ast ast.AST, expr ast.Expr) {

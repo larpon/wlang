@@ -105,14 +105,31 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			s += '${indents}return${expr}\n'
 		}
 		IfStmt {
-			body := f.walk(a, stmt.body)
-			s += '${indents}if ${f.expr(a, stmt.cond)} ${body}'
-			for el in stmt.elseif {
-				el_body := f.walk(a, el.body)
-				s = s.trim_right('\n') + '${indents} else if ${f.expr(a, el.cond)} ${el_body}'
-			}
-			if stmt.else != c_nothing {
-				s = s.trim_right('\n') + '${indents} else ${f.walk(a, stmt.else)}'
+			if stmt.is_match() {
+				s += '${indents}match ${f.expr(a, stmt.match_expr)} {\n'
+				f.indent++
+				indents = f.indents()
+				// first case: extract RHS of the == comparison
+				s += '${indents}${f.match_case_value(a, stmt.cond)} ${f.walk(a, stmt.body)}'
+				for el in stmt.elseif {
+					s += '${indents}${f.match_case_value(a, el.cond)} ${f.walk(a, el.body)}'
+				}
+				if stmt.else != c_nothing {
+					s += '${indents}else ${f.walk(a, stmt.else)}'
+				}
+				f.indent--
+				indents = f.indents()
+				s += '${indents}}\n'
+			} else {
+				body := f.walk(a, stmt.body)
+				s += '${indents}if ${f.expr(a, stmt.cond)} ${body}'
+				for el in stmt.elseif {
+					el_body := f.walk(a, el.body)
+					s = s.trim_right('\n') + '${indents} else if ${f.expr(a, el.cond)} ${el_body}'
+				}
+				if stmt.else != c_nothing {
+					s = s.trim_right('\n') + '${indents} else ${f.walk(a, stmt.else)}'
+				}
 			}
 		}
 		BreakStmt {
@@ -166,6 +183,14 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 		}
 	}
 	return s
+}
+
+fn (mut f Fmt) match_case_value(a &AST, cond_id ExprId) string {
+	cond := a.expr(cond_id)
+	if cond is InfixExpr {
+		return f.expr(a, cond.right)
+	}
+	return f.expr(a, cond_id)
 }
 
 pub fn (mut f Fmt) expr(a &AST, id ExprId) string {

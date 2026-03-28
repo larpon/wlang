@@ -65,6 +65,9 @@ fn (a &AST) dump_stmt(id StmtId, depth int, label string) {
 		}
 		IfStmt {
 			eprintln('${ind}${label}IfStmt{')
+			if stmt.is_match() {
+				a.dump_expr(stmt.match_expr, depth + 1, 'match_expr: ')
+			}
 			a.dump_expr(stmt.cond, depth + 1, 'cond: ')
 			a.dump_stmt(stmt.body, depth + 1, 'body: ')
 			for i, elif in stmt.elseif {

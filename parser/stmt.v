@@ -4,6 +4,7 @@ module parser
 
 import w
 import w.ast
+import w.token
 import w.types
 import w.facts as _ { ScopeKey }
 
@@ -62,6 +63,9 @@ pub fn (mut p Parser) stmt() ast.StmtId {
 		}
 		.key_return {
 			p.return_stmt()
+		}
+		.key_match {
+			p.match_stmt()
 		}
 		.key_push_context {
 			p.context_push_stmt()
@@ -334,6 +338,90 @@ pub fn (mut p Parser) if_stmt() ast.StmtId {
 		body:   body_stmt
 		elseif: elseif
 		else:   else_stmt
+	})
+}
+
+// match_stmt parses `match <expr> { <case_expr> { <body> } ... [else { <body> }] }`
+// and desugars to `IfStmt` with match_expr set.
+pub fn (mut p Parser) match_stmt() ast.StmtId {
+	$if trace_parser ? {
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
+	}
+	start_pos := p.cur().pos()
+	p.expect(.key_match) or {
+		return p.error_stmt('(${@FILE_LINE}) could not parse match statement ${err.msg()}',
+			pos: start_pos
+		)
+	}
+
+	match_expr := p.expr(.lowest)
+
+	p.expect(.lcbr) or {
+		return p.error_stmt('(${@FILE_LINE}) expected "{" after match expression ${err.msg()}',
+			pos: p.cur().pos()
+		)
+	}
+
+	// Parse first case
+	if p.cur().kind == .rcbr || p.cur().kind == .key_else {
+		return p.error_stmt('(${@FILE_LINE}) match statement must have at least one case',
+			pos: p.cur().pos()
+		)
+	}
+
+	case_expr_pos := p.cur().pos()
+	case_expr := p.expr(.lowest)
+	case_expr_body := p.block_stmt()
+
+	first_cond := p.ast.make_expr(ast.InfixExpr{
+		pos:      case_expr_pos
+		left:     match_expr
+		operator: token.make(.eq, '==', case_expr_pos)
+		right:    case_expr
+	})
+
+	// Parse remaining cases as else-if branches
+	mut elseif := []ast.ElseIf{}
+	for !p.done() && p.cur().kind != .rcbr && p.cur().kind != .key_else {
+		elseif_pos := p.cur().pos()
+		elseif_val := p.expr(.lowest)
+		elseif_body := p.block_stmt()
+
+		elseif_cond := p.ast.make_expr(ast.InfixExpr{
+			pos:      elseif_pos
+			left:     match_expr
+			operator: token.make(.eq, '==', elseif_pos)
+			right:    elseif_val
+		})
+
+		elseif << ast.ElseIf{
+			pos:  elseif_pos
+			cond: elseif_cond
+			body: elseif_body
+		}
+	}
+
+	// Parse optional else branch
+	mut else_stmt := ast.StmtId(ast.c_nothing)
+	if p.match(.key_else) {
+		else_stmt = p.block_stmt()
+	}
+
+	p.expect(.rcbr) or {
+		return p.error_stmt('(${@FILE_LINE}) expected "}" to close match statement ${err.msg()}',
+			pos: p.cur().pos()
+		)
+	}
+
+	return p.ast.make_stmt(ast.IfStmt{
+		pos:        start_pos
+		match_expr: match_expr
+		cond:       first_cond
+		body:       case_expr_body
+		elseif:     elseif
+		else:       else_stmt
 	})
 }
 
