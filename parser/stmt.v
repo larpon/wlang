@@ -1463,6 +1463,18 @@ This is probably OK if it is something guarded by compile time logic like:
 				return error('(${@FILE_LINE}) error inserting "${var_ident}" (BoolLitExpr) to scope "${scope.name}": ${err.msg()}')
 			}
 		}
+		ast.StringExpr {
+			if p.depth_quirk_workaround() {
+				return
+			}
+			var := types.Var{
+				ident: var_ident
+				type:  types.String(0)
+			}
+			scope.insert(var_ident, var) or {
+				return error('(${@FILE_LINE}) error inserting "${var_ident}" (StringExpr) to scope "${scope.name}": ${err.msg()}')
+			}
+		}
 		ast.CompTimeExpr {
 			if var_value_expr.ident == .run {
 				inner_expr := p.ast.expr(var_value_expr.expr)
