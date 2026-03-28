@@ -45,7 +45,15 @@ fn (mut p Parser) register_token_lookups() {
 	p.register_infix(.dash, infix_expr)
 	p.register_infix(.slash, infix_expr)
 	p.register_infix(.star, infix_expr)
-	// led(token.PERCENT, multiplicative, parse_infix_expr)
+	p.register_infix(.mod, infix_expr)
+
+	// Bitwise & Shift
+	p.register_infix(.pipe, infix_expr)
+	p.register_infix(.xor, infix_expr)
+	p.register_infix(.amp, infix_expr)
+	p.register_infix(.left_shift, infix_expr)
+	p.register_infix(.right_shift, infix_expr)
+	p.register_infix(.unsigned_right_shift, infix_expr)
 
 	// Literals & Symbols
 	p.register_prefix(.number, primary_expr)
@@ -63,6 +71,7 @@ fn (mut p Parser) register_token_lookups() {
 	p.register_prefix(.dash, prefix_expr)
 	p.register_prefix(.not, prefix_expr)
 	p.register_prefix(.amp, prefix_expr)
+	p.register_prefix(.bit_not, prefix_expr)
 	// nud(token.OPEN_BRACKET, parse_array_literal_expr)
 	//
 	// Field / access / Computed / Call

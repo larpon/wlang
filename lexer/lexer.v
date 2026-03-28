@@ -279,6 +279,21 @@ pub fn (mut l Lexer) lex() token.Token {
 				}
 				return token.make(.slash, ch_ascii, pos)
 			}
+			`^` {
+				if l.match(ch_peek_1, `=`) {
+					return token.make(.xor_assign, '^=', pos)
+				}
+				return token.make(.xor, ch_ascii, pos)
+			}
+			`~` {
+				return token.make(.bit_not, ch_ascii, pos)
+			}
+			`%` {
+				if l.match(ch_peek_1, `=`) {
+					return token.make(.mod_assign, '%=', pos)
+				}
+				return token.make(.mod, ch_ascii, pos)
+			}
 			else {}
 		}
 

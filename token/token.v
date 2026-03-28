@@ -101,15 +101,15 @@ pub enum Kind as u16 {
 	unsigned_right_shift // >>>
 	// not_in                      // !in
 	// not_is                      // !is
-	assign       // =
-	decl_assign  // :=
-	colon_colon  // ::
-	plus_assign  // +=
-	dash_assign  // -=
-	slash_assign // /=
-	star_assign  // *=
-	// xor_assign                  // ^=
-	// mod_assign                  // %=
+	assign                      // =
+	decl_assign                 // :=
+	colon_colon                 // ::
+	plus_assign                 // +=
+	dash_assign                 // -=
+	slash_assign                // /=
+	star_assign                 // *=
+	xor_assign                  // ^=
+	mod_assign                  // %=
 	or_assign                   // |=
 	and_assign                  // &=
 	right_shift_assign          // >>=
@@ -276,10 +276,9 @@ pub fn (k Kind) precedence() Precedence {
 		}
 		// .arrow { .product }
 		// `+` |  `-` |  `|` | `^`
-		.plus, .dash, .pipe {
+		.plus, .dash, .pipe, .xor {
 			.sum
 		}
-		// .xor { .sum }
 		// `==` | `!=` | `<` | `<=` | `>` | `>=` | `like`
 		.eq, .ne {
 			.eq
@@ -289,10 +288,9 @@ pub fn (k Kind) precedence() Precedence {
 			.ltgt
 		}
 		// `=` | `+=` | ...
-		.assign, .plus_assign, .dash_assign, .star_assign, .slash_assign {
+		.assign, .plus_assign, .dash_assign, .star_assign, .slash_assign, .xor_assign, .mod_assign {
 			.assign
 		}
-		// .mod_assign { .assign }
 		.or_assign, .and_assign {
 			.assign
 		}
@@ -301,7 +299,7 @@ pub fn (k Kind) precedence() Precedence {
 		.boolean_and_assign {
 			.assign
 		}
-		// .mult_assign, .xor_assign { .assign }
+		// .mult_assign { .assign }
 		// .key_in, .not_in, .key_as, .key_is, .not_is { .in_as }
 		.and, .or {
 			.cond

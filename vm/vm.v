@@ -554,6 +554,40 @@ pub fn (mut v VM) run(closure bc.Closure) !Result {
 					}
 				}
 			}
+			.bit_and, .bit_or, .bit_xor, .shl, .shr, .ushr, .mod {
+				b := v.stack_pop()
+				a := v.stack_pop()
+				if a.kind() != .number || b.kind() != .number {
+					v.runtime_error('(${@FILE_LINE}) operands must both be numbers for bitwise/shift/mod operation')
+					return .runtime_error
+				}
+				match instruction {
+					.bit_and { v.stack_push(a.bit_and(b)) }
+					.bit_or { v.stack_push(a.bit_or(b)) }
+					.bit_xor { v.stack_push(a.bit_xor(b)) }
+					.shl { v.stack_push(a.shl(b)) }
+					.shr { v.stack_push(a.shr(b)) }
+					.ushr { v.stack_push(a.ushr(b)) }
+					.mod { v.stack_push(a.remainder(b)) }
+					else { panic('unexpected instruction "${instruction}"') }
+				}
+				$if debug_execution ? {
+					eprintln('${instruction_header(frame, instruction)} stack << ${(v.stack_peek(0) or {
+						bc.c_nil
+					}).debug()} (${a.debug()} .${instruction} ${b.debug()})')
+				}
+			}
+			.bit_not {
+				a := v.stack_pop()
+				if a.kind() != .number {
+					v.runtime_error('(${@FILE_LINE}) operand must be a number for bitwise NOT')
+					return .runtime_error
+				}
+				$if debug_execution ? {
+					eprintln('${instruction_header(frame, instruction)} stack << ${a.bit_not().debug()} (~${a.debug()})')
+				}
+				v.stack_push(a.bit_not())
+			}
 			.not {
 				a := v.stack_pop()
 				if a.kind() != .bool {
@@ -1067,8 +1101,9 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			value := u16((u16(chunk.code[offset + 2]) << 8) | chunk.code[offset + 3])
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} kind:${kind} value:${value}')
 		}
-		.nil, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .not, .negate, .true,
-		.false, .print, .pop, .index, .current_closure {
+		.nil, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .bit_and, .bit_or,
+		.bit_xor, .bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true, .false, .print, .pop,
+		.index, .current_closure {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 			// return offset + 1
 		}

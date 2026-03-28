@@ -49,8 +49,10 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 					c.emit_op(.negate)
 				} else if expr.operator.kind == .not {
 					c.emit_op(.not)
+				} else if expr.operator.kind == .bit_not {
+					c.emit_op(.bit_not)
 				} else {
-					c.error('only "-", "!" and "&" allowed in front of expressions',
+					c.error('only "-", "!", "~" and "&" allowed in front of expressions',
 						pos: expr.operator.pos()
 					)
 				}
@@ -452,6 +454,27 @@ pub fn (mut c Compiler) operator(tok Token) {
 		}
 		.not {
 			c.emit_op(.not)
+		}
+		.amp {
+			c.emit_op(.bit_and)
+		}
+		.pipe {
+			c.emit_op(.bit_or)
+		}
+		.xor {
+			c.emit_op(.bit_xor)
+		}
+		.mod {
+			c.emit_op(.mod)
+		}
+		.left_shift {
+			c.emit_op(.shl)
+		}
+		.right_shift {
+			c.emit_op(.shr)
+		}
+		.unsigned_right_shift {
+			c.emit_op(.ushr)
 		}
 		else {
 			panic('Unexpected operator token kind: "${tok.kind}"')

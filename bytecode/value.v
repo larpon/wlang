@@ -608,3 +608,91 @@ pub fn (l Value) divide(r Value) Value {
 		}
 	}
 }
+
+pub fn (l Value) bit_and(r Value) Value {
+	return match l {
+		int {
+			int(l) & int(r as int)
+		}
+		else {
+			panic('(${@FILE_LINE}) Value.bit_and can not apply (${l.type_name()} & ${r.type_name()}) "${l.literal()}" & "${r.literal()}"')
+		}
+	}
+}
+
+pub fn (l Value) bit_or(r Value) Value {
+	return match l {
+		int {
+			int(l) | int(r as int)
+		}
+		else {
+			panic('(${@FILE_LINE}) Value.bit_or can not apply (${l.type_name()} | ${r.type_name()}) "${l.literal()}" | "${r.literal()}"')
+		}
+	}
+}
+
+pub fn (l Value) bit_xor(r Value) Value {
+	return match l {
+		int {
+			int(l) ^ int(r as int)
+		}
+		else {
+			panic('(${@FILE_LINE}) Value.bit_xor can not apply (${l.type_name()} ^ ${r.type_name()}) "${l.literal()}" ^ "${r.literal()}"')
+		}
+	}
+}
+
+pub fn (v Value) bit_not() Value {
+	return match v {
+		int {
+			~int(v)
+		}
+		else {
+			panic('(${@FILE_LINE}) Value.bit_not can not apply ~"${v.literal()}"')
+		}
+	}
+}
+
+pub fn (l Value) shl(r Value) Value {
+	return match l {
+		int {
+			int(u32(l) << u32(r as int))
+		}
+		else {
+			panic('(${@FILE_LINE}) Value.shl can not apply (${l.type_name()} << ${r.type_name()}) "${l.literal()}" << "${r.literal()}"')
+		}
+	}
+}
+
+pub fn (l Value) shr(r Value) Value {
+	return match l {
+		int {
+			int(l) >> int(r as int)
+		}
+		else {
+			panic('(${@FILE_LINE}) Value.shr can not apply (${l.type_name()} >> ${r.type_name()}) "${l.literal()}" >> "${r.literal()}"')
+		}
+	}
+}
+
+pub fn (l Value) ushr(r Value) Value {
+	return match l {
+		int {
+			int(u32(l) >> u32(r as int))
+		}
+		else {
+			panic('(${@FILE_LINE}) Value.ushr can not apply (${l.type_name()} >>> ${r.type_name()}) "${l.literal()}" >>> "${r.literal()}"')
+		}
+	}
+}
+
+pub fn (l Value) remainder(r Value) Value {
+	return match l {
+		int {
+			int(l) % int(r as int)
+		}
+		else {
+			panic('(${@FILE_LINE}) Value.remainder can not apply (${l.type_name()} % ${r.type_name()}) "${l.literal()}" % "${r.literal()}"')
+		}
+	}
+}
