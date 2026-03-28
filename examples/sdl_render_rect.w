@@ -18,7 +18,7 @@ struct SDL_FRect {
 }
 
 // SDL_INIT_VIDEO flag (0x00000020)
-init_video :: 32
+init_video :: 1 << 5
 
 fn SDL_Init(flags u32) bool $foreign libsdl
 

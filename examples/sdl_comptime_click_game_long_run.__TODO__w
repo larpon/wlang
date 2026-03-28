@@ -18,7 +18,7 @@ struct SDL_FRect {
 	h f32
 }
 
-init_video :: 32
+init_video :: 1 << 5
 // TODO: win_width :: 480 // or win_height, passing at function called at comptime does not work??
 
 fn SDL_Init(flags u32) bool $foreign libsdl

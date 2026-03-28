@@ -5,7 +5,7 @@
 // Requires libSDL3.so at project root.
 $import sdl
 
-init_video :: 32
+init_video :: 1 << 5
 
 fn main() {
 	sdl.SDL_Init(init_video)

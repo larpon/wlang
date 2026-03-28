@@ -1,4 +1,4 @@
-init_video :: 32
+init_video :: 1 << 5
 
 win_width :: 480
 
