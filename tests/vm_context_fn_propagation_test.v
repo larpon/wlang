@@ -17,14 +17,12 @@ fn test_chunk_state_of_context_in_fn() {
 	assert acl.fun.chunk.code[offset + 6] == u8(OpCode.constant)
 	assert acl.fun.chunk.code[offset + 8] == u8(OpCode.constant)
 	assert acl.fun.chunk.code[offset + 10] == u8(OpCode.member_set)
-	assert acl.fun.chunk.code[offset + 11] == u8(OpCode.nil)
-	assert acl.fun.chunk.code[offset + 12] == u8(OpCode.pop)
 
-	assert acl.fun.chunk.code[offset + 13] == u8(OpCode.get_global)
-	assert acl.fun.chunk.code[offset + 15] == u8(OpCode.call)
-	assert acl.fun.chunk.code[offset + 16] == 0 // arg_count = 0
-	assert acl.fun.chunk.code[offset + 17] == u8(OpCode.pop)
-	assert acl.fun.chunk.code[offset + 18] == u8(OpCode.return)
+	assert acl.fun.chunk.code[offset + 11] == u8(OpCode.get_global)
+	assert acl.fun.chunk.code[offset + 13] == u8(OpCode.call)
+	assert acl.fun.chunk.code[offset + 14] == 0 // arg_count = 0
+	assert acl.fun.chunk.code[offset + 15] == u8(OpCode.pop)
+	assert acl.fun.chunk.code[offset + 16] == u8(OpCode.return)
 
 	bf := acl.fun.chunk.constants[4] as Fn
 	{

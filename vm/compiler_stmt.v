@@ -30,7 +30,10 @@ pub fn (mut c Compiler) stmt(id ast.StmtId) {
 		}
 		ast.ExprStmt {
 			c.expr(stmt.expr)
-			c.emit_op(.pop)
+			// Assignments should be stack-neutral (set ops pop their value); skip the pop to avoid leaks.
+			if c.ast.expr(stmt.expr) !is ast.AssignExpr {
+				c.emit_op(.pop)
+			}
 		}
 		ast.IfStmt {
 			c.if_stmt(stmt)
@@ -394,7 +397,10 @@ fn (mut c Compiler) for_stmt_classic(stmt ast.ForStmt) {
 	// increment
 	if stmt.incr != ast.c_nothing {
 		c.expr(stmt.incr)
-		c.emit_op(.pop) // eat increment result left on the stack.
+		// Assignments are stack-neutral; only pop for non-assignment increments.
+		if c.ast.expr(stmt.incr) !is ast.AssignExpr {
+			c.emit_op(.pop) // eat increment result left on the stack.
+		}
 	}
 
 	c.emit_loop(loop_start_pos)

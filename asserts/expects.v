@@ -126,8 +126,7 @@ pub fn context_init_offset(chunk bc.Chunk) int {
 	for i := 0; i < chunk.code.len; i++ {
 		op := bc.OpCode.from(chunk.code[i]) or { continue }
 		if op == .set_context {
-			return i + bc.Chunk.instruction_size(.set_context) + bc.Chunk.instruction_size(.nil) +
-				bc.Chunk.instruction_size(.pop)
+			return i + bc.Chunk.instruction_size(.set_context)
 		}
 		i += bc.Chunk.instruction_operands(op)
 	}

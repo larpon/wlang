@@ -144,8 +144,6 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				c.remove_last_op()
 				c.expr(expr.right)
 				c.emit_op(.member_set)
-				// NOTE: this is accounting for the `emit_op(.pop)` when compiling `ExprStmt`...
-				c.emit_op(.nil)
 				return
 			}
 
@@ -155,7 +153,6 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				c.remove_last_op()
 				c.expr(expr.right)
 				c.emit_op(.set_context)
-				c.emit_op(.nil)
 				return
 			}
 
@@ -188,6 +185,10 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 			// 	}
 			// }
 			// TODO: (/end)
+
+			// Remove the get_global/get_local emitted by c.expr(expr.left) above it is only needed
+			// to determine the variable index, not to push a runtime value.
+			c.remove_last_op()
 
 			// emit operations for the value
 			c.expr(expr.right)
