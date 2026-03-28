@@ -18,7 +18,6 @@ fn test_last_popped_values_of_if_else_stmts() {
 		// 'if false { 10 }':                      bc.c_nil
 		// 'if false { 10 } else if false { 20 }': bc.c_nil
 		// 'if ((if false { 10 })) { 10 } else { 20 }': Value(20) // TODO: odd case, the inner if leaves a nil on the stack and would thus be a runtime error, force an `else` in such cases
-		// TODO: stack overflow: 'n := 0; for i := 0; i < 10000; i++ { if i > 0 { n = n + 1 } }; println(n)'
 	}
 	asserts.expect_popped_value(code_and_result)!
 }
