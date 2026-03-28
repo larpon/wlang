@@ -103,6 +103,7 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 	c.expr(stmt.cond)
 
 	if_false_jump_pos := c.emit_jump(.jump_if_false) // when `if` expr is `false` jump to this position
+	c.emit_op(.pop) // eat condition left on the stack.
 
 	c.stmt(stmt.body) // "Consequence" -> if { <consequence> }
 
@@ -113,7 +114,6 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 	}
 
 	has_elseif := stmt.elseif.len > 0
-	has_else := stmt.else != ast.c_nothing
 
 	c.exits.clear()
 
@@ -125,13 +125,16 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 	mut elseif_false_jump_pos := -1
 	if has_elseif {
 		c.patch_jump(if_false_jump_pos, c.code_end()) // if top `if` expr is `false` it should go here.
+		c.emit_op(.pop) // eat if condition left on the stack.
 		for stmt_elif in stmt.elseif {
 			if elseif_false_jump_pos > -1 {
-				c.patch_jump(elseif_false_jump_pos, c.code_end()) // if top `if`` expr is `false` it should go here.
+				c.patch_jump(elseif_false_jump_pos, c.code_end()) // if prev `elseif` expr is `false` it should go here.
+				c.emit_op(.pop) // eat elseif condition left on the stack.
 			}
 			c.expr(stmt_elif.cond)
 
 			elseif_false_jump_pos = c.emit_jump(.jump_if_false) // if this `elseif` is false it should go here.
+			c.emit_op(.pop) // eat elseif condition left on the stack.
 
 			c.stmt(stmt_elif.body) // "Consequence" -> else if { <consequence> }
 			elseif_returns := c.get_last_op() in c_return_op_codes
@@ -151,33 +154,31 @@ pub fn (mut c Compiler) if_stmt(stmt ast.IfStmt) {
 	if stmt.else != ast.c_nothing {
 		if has_elseif {
 			if elseif_false_jump_pos > -1 {
-				c.patch_jump(elseif_false_jump_pos, c.code_end()) // if last `else if`` expr is `false` it should go here.
+				c.patch_jump(elseif_false_jump_pos, c.code_end()) // if last `else if` expr is `false` it should go here.
+				c.emit_op(.pop) // eat elseif condition left on the stack.
 			}
 		} else {
 			c.patch_jump(if_false_jump_pos, c.code_end()) // if top `if` expr is `false` it should go here.
+			c.emit_op(.pop) // eat if condition left on the stack.
 		}
 		c.stmt(stmt.else) // "Alternative" -> else { <alternative> }
-		// else_returns := c.get_last_op() in [bc.OpCode.return, .return_value]
 		if c.is_last_op(.pop) {
 			c.remove_last_op()
 		}
 	} else {
-		c.emit_op(.nil)
 		if elseif_false_jump_pos > -1 {
-			c.patch_jump(elseif_false_jump_pos, c.code_end()) // if top `if`` expr is `false` it should go here.
+			c.patch_jump(elseif_false_jump_pos, c.code_end())
+		} else if !has_elseif {
+			c.patch_jump(if_false_jump_pos, c.code_end())
 		}
+		c.emit_op(.pop) // eat condition left on the stack.
 	}
 
 	after_else_pos := c.code_end()
 
-	if !has_elseif && !has_else {
-		c.patch_jump(if_false_jump_pos, after_else_pos) // if top `if` expr is `false` it should go here.
-	}
-	// else {
 	for exit_pos in c.exits {
 		c.patch_jump(exit_pos, after_else_pos)
 	}
-	//}
 }
 
 pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
