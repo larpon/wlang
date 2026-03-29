@@ -19,6 +19,8 @@ struct SDL_FRect {
 
 // SDL_INIT_VIDEO flag (0x00000020)
 init_video :: 1 << 5
+win_width :: 640
+win_height :: 480
 
 fn SDL_Init(flags u32) bool $foreign libsdl
 
@@ -49,7 +51,7 @@ fn SDL_Quit() $foreign libsdl
 
 fn main() {
 	SDL_Init(init_video)
-	win := SDL_CreateWindow(c'Hello from W via SDL', 640, 480, 0)
+	win := SDL_CreateWindow(c'Hello from W via SDL', win_width, win_height, 0)
 	renderer := SDL_CreateRenderer(win, nil)
 	SDL_ShowWindow(win)
 	// Clear to black background
@@ -58,10 +60,10 @@ fn main() {
 	// Draw a red rectangle centered in the 640x480 window
 	SDL_SetRenderDrawColor(renderer, 255, 0, 0, 255)
 	rect := SDL_FRect{
-		x: 160
-		y: 120
-		w: 320
-		h: 240
+		x: win_width / 4
+		y: win_height / 4
+		w: win_width / 2
+		h: win_height / 2
 	}
 	SDL_RenderFillRect(renderer, rect)
 	SDL_RenderPresent(renderer)

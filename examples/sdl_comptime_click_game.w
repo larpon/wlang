@@ -19,7 +19,8 @@ struct SDL_FRect {
 }
 
 init_video :: 1 << 5
-// TODO: win_width :: 480 // or win_height, passing at function called at comptime does not work??
+win_width :: 480
+win_height :: 120
 
 fn SDL_Init(flags u32) bool $foreign libsdl
 fn SDL_ShowWindow(window &SDL_Window) $foreign libsdl
@@ -47,16 +48,16 @@ fn wait_for_click() bool {
 
 	win :&SDL_Window: nil
 	renderer :&SDL_Renderer: nil
-	if !SDL_CreateWindowAndRenderer(c'Compile Time Execution Example', 480, 120, 0, &win, &renderer) {
+	if !SDL_CreateWindowAndRenderer(c'Compile Time Execution Example', win_width, win_height, 0, &win, &renderer) {
 		println('SDL_CreateWindowAndRenderer failed')
 		exit(1)
 	}
 	SDL_ShowWindow(win)
 
 	rect := SDL_FRect{
-		x: 480 / 4
+		x: win_width / 4
 		y: 30
-		w: 480 / 2
+		w: win_width / 2
 		h: 60
 	}
 
@@ -83,7 +84,7 @@ fn wait_for_click() bool {
     // Set text color to White
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255)
     // SDL3 built-in debug text (X, Y, Text)
-    SDL_RenderDebugText(renderer, 480 / 4 - 18, 100, c'Click here within 3 seconds to win!')
+    SDL_RenderDebugText(renderer, win_width / 4 - 18, 100, c'Click here within 3 seconds to win!')
 
     SDL_RenderPresent(renderer)
 	}
