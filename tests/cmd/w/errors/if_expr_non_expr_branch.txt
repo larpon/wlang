@@ -1,0 +1,4 @@
+run_file failed:
+if_expr_non_expr_branch.w:1:6: error: if expression branch must end with an expression that produces a value
+x :: if true { println('hi') } else { 2 }
+     ~~

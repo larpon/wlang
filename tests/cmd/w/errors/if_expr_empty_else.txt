@@ -1,0 +1,4 @@
+run_file failed:
+if_expr_empty_else.w:1:6: error: if expression branch must not be empty
+x :: if true { 1 } else { }
+     ~~

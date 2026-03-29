@@ -130,10 +130,41 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr ast.Expr) {
 					pos: expr.pos
 				)
 			}
+			if expr.is_expr {
+				c.check_if_expr_branches(mut code_ast, expr)
+			}
 			if expr.is_match() {
 				c.check_match(mut code_ast, expr)
 			}
 		}
 		else {}
+	}
+}
+
+fn (c &Cat) check_if_expr_branches(mut code_ast ast.AST, expr ast.IfExpr) {
+	c.check_branch_ends_with_expr(mut code_ast, expr.body, expr.pos)
+	for el in expr.elseif {
+		c.check_branch_ends_with_expr(mut code_ast, el.body, el.pos)
+	}
+	if expr.else != ast.c_nothing {
+		c.check_branch_ends_with_expr(mut code_ast, expr.else, expr.pos)
+	}
+}
+
+fn (c &Cat) check_branch_ends_with_expr(mut code_ast ast.AST, body_id ast.StmtId, pos w.Pos) {
+	body := code_ast.stmt(body_id)
+	if body is ast.BlockStmt {
+		if body.body.len == 0 {
+			code_ast.errors << w.make_error(.cat, 'if expression branch must not be empty',
+				pos: pos
+			)
+			return
+		}
+		last := code_ast.stmt(body.body.last())
+		if last !is ast.ExprStmt {
+			code_ast.errors << w.make_error(.cat, 'if expression branch must end with an expression that produces a value',
+				pos: pos
+			)
+		}
 	}
 }
