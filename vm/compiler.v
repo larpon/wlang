@@ -67,10 +67,11 @@ mut:
 	i_last_op int
 	i_prev_op int
 	//
-	symbols      map[string]Symbol
-	num_defs     int
-	max_num_defs int
-	free_symbols []Symbol
+	symbols          map[string]Symbol
+	num_defs         int
+	max_num_defs     int
+	free_symbols     []Symbol
+	compiled_modules map[string]bool
 	//
 	exits      []int = []int{cap: 20} // TODO: this can be optimized by using a fixed size and a length int
 	continues  []int = []int{cap: 20} // TODO: this can be optimized by using a fixed size and a length int
@@ -141,6 +142,10 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 					}
 					virt_idx++
 				}
+			}
+			// TODO: Jesus what a mess. Pre-compile imported module(s) top-level statements
+			for module_name, module_ in mfacts.modules {
+				c.ensure_module_compiled(module_name, &module_)
 			}
 			for stmt_id in node.body {
 				c.stmt(stmt_id)
@@ -316,6 +321,42 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 		eprintln('< (${ptr_str(c)}) ${@FN} "${sym.ident}" @${sym.index} (${sym.scope})')
 	}
 	return sym
+}
+
+// ensure_module_compiled pre-compiles all module top-level statements != fn into the current compiler's global scope.
+// This allows module functions compiled on-demand to resolve module-level identifiers via the enclosing compiler chain.
+// TODO: I am still unsure if this approach is feasible in terms of complexity and speed long-term.
+// Even the book-keeping via c.compiled_modules is stupid...
+fn (mut c Compiler) ensure_module_compiled(module_name string, module_ &ast.AST) {
+	$if trace_compiler ? {
+		eprintln('> (${ptr_str(c)}) ${@FN} "${module_name}"')
+		defer(fn) { eprintln('< (${ptr_str(c)}) ${@FN} "${module_name}"') }
+	}
+	if c.compiled_modules[module_name] {
+		return
+	}
+	saved_ast := c.ast
+	c.ast = unsafe { module_ }
+	for stmt_id in module_.body {
+		stmt := module_.stmt(stmt_id)
+		match stmt {
+			ast.DeclStmt {
+				value_expr := module_.expr(stmt.value)
+				if value_expr !is ast.FnExpr {
+					c.stmt(stmt_id)
+				}
+			}
+			ast.StructDeclStmt {
+				c.stmt(stmt_id)
+			}
+			ast.EnumDeclStmt {
+				c.stmt(stmt_id)
+			}
+			else {}
+		}
+	}
+	c.ast = saved_ast
+	c.compiled_modules[module_name] = true
 }
 
 pub fn (mut c Compiler) emit_op(op_code bc.OpCode) int {
