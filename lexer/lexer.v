@@ -11,6 +11,11 @@ $if time_lexer ? || time_all ? {
 	import time
 }
 
+const c_number_extra_chars = [`x`, `X`, `o`, `O`, `_`, `.`]
+const c_number_base_chars = [`b`, `B`, `x`, `X`, `o`, `O`]
+const c_number_exponent_chars = [`e`, `E`]
+const c_number_sign_chars = [`+`, `-`]
+
 pub fn make(config Config) Lexer {
 	return Lexer{
 		config: config
@@ -298,7 +303,11 @@ pub fn (mut l Lexer) lex() token.Token {
 		}
 
 		if ch.is_digit() {
-			return l.number()
+			tok := l.number()
+			if tok.kind == .number && !l.validate_number(tok.lexeme, tok.pos()) {
+				return token.make(.error, '', tok.pos())
+			}
+			return tok
 		} else if is_alpha(ch) {
 			return l.identifier()
 		} else if is_quote(ch) {
@@ -375,6 +384,11 @@ pub fn (mut l Lexer) number() token.Token {
 		ch_ascii = ch.ascii_str()
 		ch_peek_1 = l.peek(1)
 		l.lexeme += ch_ascii
+		// `e+` or `e-`
+		if ch in c_number_exponent_chars && ch_peek_1 in c_number_sign_chars {
+			l.lexeme += l.next().ascii_str()
+			ch_peek_1 = l.peek(1)
+		}
 		if !is_number(ch_peek_1) || (ch_peek_1 == `.` && l.peek(2) == `.`) {
 			return token.make(.number, l.lexeme, pos)
 		}
@@ -506,7 +520,39 @@ pub fn is_end_of_name_sequence(ch u8) bool {
 }
 
 pub fn is_number(ch u8) bool {
-	return ch.is_digit() || ch in [`e`, `x`, `b`, `o`, `_`, `.`] // TODO: support `-`, `+` for scientific e notation later
+	return ch.is_hex_digit() || ch in c_number_extra_chars
+}
+
+fn (mut l Lexer) validate_number(lexeme string, pos w.Pos) bool {
+	if lexeme.ends_with('_') {
+		l.error('number literal cannot end with "_": "${lexeme}"', pos)
+		return false
+	}
+	for i, ch in lexeme {
+		if ch == `_` && i > 0 {
+			prev := lexeme[i - 1]
+			if prev in c_number_base_chars || prev in c_number_exponent_chars
+				|| prev in c_number_sign_chars {
+				l.error('"_" cannot follow "${prev.ascii_str()}" in number literal: "${lexeme}"',
+					pos)
+				return false
+			}
+		}
+	}
+	// For hex literals (0x/0X), underscores must separate groups with an even number of hex digits
+	if lexeme.len > 2 && lexeme[0] == `0` && lexeme[1] in [`x`, `X`] {
+		hex_part := lexeme[2..]
+		if hex_part.contains('_') {
+			for seg in hex_part.split('_') {
+				if seg.len % 2 != 0 {
+					l.error('hex literal groups separated by "_" must have an even number of digits: "${lexeme}"',
+						pos)
+					return false
+				}
+			}
+		}
+	}
+	return true
 }
 
 pub fn is_quote(ch u8) bool {

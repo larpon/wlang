@@ -8,6 +8,19 @@ import w.facts { ScopeKey }
 import w.token { Token }
 import w.types
 import w.bytecode as bc
+import strconv
+
+fn parse_integer_literal(s string) int {
+	raw := s.replace('_', '')
+	if raw.starts_with('0x') || raw.starts_with('0X') {
+		return int(strconv.parse_uint(raw[2..], 16, 64) or { 0 })
+	} else if raw.starts_with('0b') || raw.starts_with('0B') {
+		return int(strconv.parse_uint(raw[2..], 2, 64) or { 0 })
+	} else if raw.starts_with('0o') || raw.starts_with('0O') {
+		return int(strconv.parse_uint(raw[2..], 8, 64) or { 0 })
+	}
+	return raw.int()
+}
 
 pub fn (mut c Compiler) expr(id ast.ExprId) {
 	expr := c.ast.expr(id)
@@ -80,8 +93,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 			}
 		}
 		ast.IntegerLitExpr {
-			value := expr.value.int()
-			c.emit_constant(value)
+			c.emit_constant(parse_integer_literal(expr.value))
 		}
 		ast.FloatLitExpr {
 			value := expr.value.f64()

@@ -1,0 +1,4 @@
+run_file failed:
+number_underscore_after_e.w:1:6: error: "_" cannot follow "e" in number literal: "1e_6"
+x := 1e_6
+     ~
