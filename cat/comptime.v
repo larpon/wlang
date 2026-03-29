@@ -948,6 +948,13 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 				}
 			}
 		}
+		ast.EnumDeclStmt {
+			for field in stmt.fields {
+				if field.value != ast.c_nothing {
+					c.comptime_walk_expr(mut code_ast, field.value)!
+				}
+			}
+		}
 		ast.AssertStmt {
 			c.comptime_walk_expr(mut code_ast, stmt.expr)!
 		}
