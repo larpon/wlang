@@ -450,69 +450,47 @@ pub fn assignment_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 	p.next()
 	right := p.expr(tok_operator.precedence())
 
-	if tok_operator.kind == .plus_assign {
-		// De-sugar `<left> += <right>` to `<left> = <left> + <right>`
-		infix := p.ast.make_expr(ast.InfixExpr{
-			pos:      tok_operator.pos()
-			left:     left
-			operator: token.make(.plus, '+', tok_operator.pos())
-			right:    right
-		})
+	// Map compound assignment operator to its binary operator for de-sugaring.
+	// `<left> X= <right>` -> `<left> = <left> X <right>`
+	binary_op := match tok_operator.kind {
+		.assign { token.Kind.assign }
+		.plus_assign { token.Kind.plus }
+		.dash_assign { token.Kind.dash }
+		.star_assign { token.Kind.star }
+		.slash_assign { token.Kind.slash }
+		.mod_assign { token.Kind.mod }
+		.and_assign { token.Kind.amp }
+		.or_assign { token.Kind.pipe }
+		.xor_assign { token.Kind.xor }
+		.left_shift_assign { token.Kind.left_shift }
+		.right_shift_assign { token.Kind.right_shift }
+		.unsigned_right_shift_assign { token.Kind.unsigned_right_shift }
+		.boolean_and_assign { token.Kind.and }
+		.boolean_or_assign { token.Kind.or }
+		else { panic('(${@FILE_LINE}) unhandled compound assignment operator: ${tok_operator.kind}') }
+	}
+
+	if binary_op == .assign {
 		return p.ast.make_expr(ast.AssignExpr{
 			pos:      tok_operator.pos()
 			left:     left
-			operator: token.make(.assign, '=', tok_operator.pos())
-			right:    infix
-		})
-	} else if tok_operator.kind == .dash_assign {
-		// De-sugar `<left> -= <right>` to `<left> = <left> - <right>`
-		infix := p.ast.make_expr(ast.InfixExpr{
-			pos:      tok_operator.pos()
-			left:     left
-			operator: token.make(.dash, '-', tok_operator.pos())
+			operator: tok_operator
 			right:    right
-		})
-		return p.ast.make_expr(ast.AssignExpr{
-			pos:      tok_operator.pos()
-			left:     left
-			operator: token.make(.assign, '=', tok_operator.pos())
-			right:    infix
-		})
-	} else if tok_operator.kind == .star_assign {
-		// De-sugar `<left> *= <right>` to `<left> = <left> * <right>`
-		infix := p.ast.make_expr(ast.InfixExpr{
-			pos:      tok_operator.pos()
-			left:     left
-			operator: token.make(.star, '*', tok_operator.pos())
-			right:    right
-		})
-		return p.ast.make_expr(ast.AssignExpr{
-			pos:      tok_operator.pos()
-			left:     left
-			operator: token.make(.assign, '=', tok_operator.pos())
-			right:    infix
-		})
-	} else if tok_operator.kind == .slash_assign {
-		// De-sugar `<left> /= <right>` to `<left> = <left> / <right>`
-		infix := p.ast.make_expr(ast.InfixExpr{
-			pos:      tok_operator.pos()
-			left:     left
-			operator: token.make(.slash, '/', tok_operator.pos())
-			right:    right
-		})
-		return p.ast.make_expr(ast.AssignExpr{
-			pos:      tok_operator.pos()
-			left:     left
-			operator: token.make(.assign, '=', tok_operator.pos())
-			right:    infix
 		})
 	}
 
+	// De-sugar `<left> <op>= <right>` to `<left> = <left> <op> <right>`
+	infix := p.ast.make_expr(ast.InfixExpr{
+		pos:      tok_operator.pos()
+		left:     left
+		operator: token.make(binary_op, tok_operator.lexeme.trim_right('='), tok_operator.pos())
+		right:    right
+	})
 	return p.ast.make_expr(ast.AssignExpr{
 		pos:      tok_operator.pos()
 		left:     left
-		operator: tok_operator
-		right:    right
+		operator: token.make(.assign, '=', tok_operator.pos())
+		right:    infix
 	})
 }
 

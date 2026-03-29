@@ -26,6 +26,15 @@ fn (mut p Parser) register_token_lookups() {
 	p.register_infix(.dash_assign, assignment_expr)
 	p.register_infix(.star_assign, assignment_expr)
 	p.register_infix(.slash_assign, assignment_expr)
+	p.register_infix(.mod_assign, assignment_expr)
+	p.register_infix(.and_assign, assignment_expr)
+	p.register_infix(.or_assign, assignment_expr)
+	p.register_infix(.xor_assign, assignment_expr)
+	p.register_infix(.left_shift_assign, assignment_expr)
+	p.register_infix(.right_shift_assign, assignment_expr)
+	p.register_infix(.unsigned_right_shift_assign, assignment_expr)
+	p.register_infix(.boolean_and_assign, assignment_expr)
+	p.register_infix(.boolean_or_assign, assignment_expr)
 
 	// Logical
 	p.register_infix(.and, infix_expr)
