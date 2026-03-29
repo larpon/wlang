@@ -107,8 +107,11 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
-	mut new_body := []ast.StmtId{}
-	for stmt_id in code_ast.body {
+	// Build resolved body directly in code_ast.body so that each $run resolves to the body
+	// being processed instead of unresolved CompTimeExpr nodes.
+	original_body := code_ast.body.clone()
+	code_ast.body.clear()
+	for stmt_id in original_body {
 		stmt := code_ast.stmt(stmt_id)
 		match stmt {
 			ast.CompTimeStmt {
@@ -119,7 +122,7 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 						loaded_ids := c.comptime_load(mut code_ast, stmt) or {
 							return error('(${@FILE_LINE}) CompTimeStmt "${stmt.ident}" failed: ${err.msg()}')
 						}
-						new_body << loaded_ids
+						code_ast.body << loaded_ids
 					}
 					.import {
 						// .import results in a module AST added to internal `facts.modules`
@@ -138,12 +141,12 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 							return error('(${@FILE_LINE}) CompTimeStmt "${stmt.ident}" failed: ${err.msg()}')
 						}
 						if body_ids.len > 0 {
-							new_body << body_ids
+							code_ast.body << body_ids
 						}
 					}
 					// CompTimeExpr can not be top-level, but it can be part of a CompTimeStmt
 					else {
-						new_body << stmt_id
+						code_ast.body << stmt_id
 					}
 				}
 			}
@@ -203,7 +206,7 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 					}
 				}
 
-				new_body << code_ast.make_stmt(ast.DeclStmt{
+				code_ast.body << code_ast.make_stmt(ast.DeclStmt{
 					pos:      stmt.pos
 					ident:    stmt.ident
 					scope_id: stmt.scope_id
@@ -212,12 +215,10 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 				})
 			}
 			else {
-				new_body << stmt_id
+				code_ast.body << stmt_id
 			}
 		}
 	}
-	code_ast.body.clear()
-	code_ast.body = new_body
 }
 
 // comptime_import_cached uses a pre-parsed module AST+Facts instead of lexing+parsing.
