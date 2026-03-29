@@ -705,28 +705,9 @@ fn (mut c Cat) comptime_run_expr(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 			mut nc := vm.Compiler{
 				...c.comptime_compiler
 			}
-			// Build clone body with constants before functions so that function bodies
-			// can resolve module-level constant references via the enclosing compiler.
-			// AssertStmts are runtime-only and skipped.
-			// TODO: if facts.solver tracked primitive constant deps at depth > 0,
-			// sort_top_level_orders would produce the right order and this partitioning
-			// could be removed.
-			mut clone_body := []ast.StmtId{}
-			mut fn_stmts := []ast.StmtId{}
-			for sid in code_ast.body {
-				s := code_ast.stmt(sid)
-				if s is ast.AssertStmt {
-					continue
-				}
-				if s is ast.DeclStmt {
-					if code_ast.expr(s.value) is ast.FnExpr {
-						fn_stmts << sid
-						continue
-					}
-				}
-				clone_body << sid
-			}
-			clone_body << fn_stmts
+			// AssertStmts are runtime-only; skip them in the comptime clone to avoid
+			// evaluating assertions against not-yet-resolved comptime values.
+			mut clone_body := code_ast.body.filter(code_ast.stmt(it) !is ast.AssertStmt)
 			mut code_ast_clone := ast.AST{
 				type:     code_ast.type
 				body:     clone_body

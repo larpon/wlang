@@ -236,6 +236,14 @@ pub fn (mut p Parser) decl_stmt() ast.StmtId {
 		hints:    decl_data.hints
 	}
 
+	// Register non-function constants in the dependency solver
+	if p.mode == .normal && p.state.depth == 0 {
+		if value_expr !is ast.FnExpr {
+			fqi := '${scope_id}.${ident.lexeme}'
+			p.facts.solver.add_once(fqi, [])
+		}
+	}
+
 	p.register_decl_stmt(decl_stmt, type_hint) or {
 		return p.error_stmt('(${@FILE_LINE}) error while registering type of ${decl_stmt.ident}: ${err.msg()}`',
 			pos: ident.pos()

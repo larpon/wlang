@@ -261,6 +261,12 @@ pub fn (mut p Parser) ident_expr() ast.ExprId {
 					depqi := '${type_scope.name}.${var_type.ident()}'
 					p.facts.solver.add_once(fqi, [depqi])
 				}
+				// TODO: is this ever needed?
+				//     else if var_scope.name == p.facts.key.module_id() {
+				// 	fqi := p.facts.key.top_level_id()
+				// 	depqi := '${var_scope.name}.${ident}'
+				// 	p.facts.solver.add_once(fqi, [depqi])
+				// }
 			} else {
 				mut ident_type := types.Type{}
 				mut type_scope := &Scope(unsafe { nil })
