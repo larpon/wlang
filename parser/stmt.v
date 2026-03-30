@@ -1388,6 +1388,19 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 		return error('(${@FILE_LINE}) variable "${var_ident}" already declared as type "${type_opt.type_name()}"')
 	}
 
+	// Type hints given by the user via `x :<type>: y` or `x :<type>= y`
+	if !type_hint.is_unknown() {
+		if scope.find(var_ident) == none {
+			scope.insert(var_ident, types.Var{
+				ident: var_ident
+				type:  type_hint
+			}) or {
+				return error('(${@FILE_LINE}) error inserting type hint "${type_hint.ident()}" for "${var_ident}": ${err.msg()}')
+			}
+		}
+		return
+	}
+
 	// x := <type ident>{[key: <expr>]}
 	match var_value_expr {
 		ast.StructInitExpr {

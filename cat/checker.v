@@ -40,7 +40,60 @@ fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 		ast.ExprStmt {
 			c.check_expr(mut code_ast, code_ast.expr(stmt.expr))
 		}
+		ast.DeclStmt {
+			c.check_decl_stmt(mut code_ast, stmt)
+		}
 		else {}
+	}
+}
+
+fn (mut c Cat) check_expr(mut code_ast ast.AST, expr ast.Expr) {
+	match expr {
+		ast.PrefixExpr {
+			if expr.operator.kind == .amp {
+				// address-of: & only works on identifiers
+				right := code_ast.expr(expr.right)
+				if right !is ast.IdentExpr {
+					code_ast.errors << w.make_error(.cat, 'address-of operator "&" requires an identifier operand',
+						pos: expr.pos
+					)
+				}
+			}
+		}
+		ast.IfExpr {
+			if expr.is_expr && expr.else == ast.c_nothing {
+				code_ast.errors << w.make_error(.cat, 'if expression must have an else branch',
+					pos: expr.pos
+				)
+			}
+			if expr.is_expr {
+				c.check_if_expr_branches(mut code_ast, expr)
+			}
+			if expr.is_match() {
+				c.check_match(mut code_ast, expr)
+			}
+		}
+		else {}
+	}
+}
+
+fn (mut c Cat) check_decl_stmt(mut code_ast ast.AST, stmt ast.DeclStmt) {
+	val := code_ast.expr(stmt.value)
+	if val is ast.NilExpr {
+		key := ScopeKey.from_id(stmt.scope_id)
+		var_opt, _ := c.facts.find_var(stmt.ident, key)
+		type_unknown := if v := var_opt { v.type.is_unknown() } else { true }
+		if type_unknown {
+			if stmt.hints.has(.const) {
+				code_ast.errors << w.make_error(.cat, "declaring a variable `nil` without a type is not allowed. Use 'var :&<type>: nil' instead",
+					pos: stmt.pos
+				)
+			} else {
+				code_ast.errors << w.make_error(.cat, "declaring a variable `nil` without a type is not allowed. Use 'var :&<type>= nil' instead",
+					pos: stmt.pos
+				)
+			}
+		}
 	}
 }
 
@@ -108,36 +161,6 @@ fn (mut c Cat) check_enum_match_exhaustiveness(mut code_ast ast.AST, stmt ast.If
 		code_ast.errors << w.make_error(.cat, 'match statement must be exhaustive; missing variants: ${missing.join(', ')}',
 			pos: stmt.pos
 		)
-	}
-}
-
-fn (mut c Cat) check_expr(mut code_ast ast.AST, expr ast.Expr) {
-	match expr {
-		ast.PrefixExpr {
-			if expr.operator.kind == .amp {
-				// address-of: & only works on identifiers
-				right := code_ast.expr(expr.right)
-				if right !is ast.IdentExpr {
-					code_ast.errors << w.make_error(.cat, 'address-of operator "&" requires an identifier operand',
-						pos: expr.pos
-					)
-				}
-			}
-		}
-		ast.IfExpr {
-			if expr.is_expr && expr.else == ast.c_nothing {
-				code_ast.errors << w.make_error(.cat, 'if expression must have an else branch',
-					pos: expr.pos
-				)
-			}
-			if expr.is_expr {
-				c.check_if_expr_branches(mut code_ast, expr)
-			}
-			if expr.is_match() {
-				c.check_match(mut code_ast, expr)
-			}
-		}
-		else {}
 	}
 }
 
