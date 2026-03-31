@@ -588,49 +588,57 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 				ast.MemberExpr {
 					// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
 					callee_left := code_ast.expr(callee.left)
-					if callee_left is ast.IdentExpr {
-						ident_left := callee_left.value
+					match callee_left {
+						ast.IdentExpr {
+							ident_left := callee_left.value
 
-						if module_ := facts.modules[ident_left] {
-							module_id := module_.scope_id
-							module_scope_key := ScopeKey.from_id(module_id)
-							type_opt, _ := facts.find_type(callee.ident, module_scope_key)
-							if type_opt != none {
-								assert type_opt is types.FnType
-								ident_scope_id := '${module_id}.${callee.ident}'
-								facts.update_usage(call_expr.scope_id, ident_scope_id,
-									rt_calls: 1
-								)
-							}
-						} else {
-							var_opt, _ := facts.find_var(ident_left, key)
-							if var_opt != none {
-								resolved := facts.resolve_type(var_opt.type, key)
-								if resolved is types.Struct || resolved is types.Enum {
-									type_opt, type_scope := facts.find_type(resolved.ident(),
-										key)
-									if type_opt != none {
-										sident_scope_id := '${type_scope.name}.${resolved.ident()}.${callee.ident}'
-										facts.update_usage(call_expr.scope_id, sident_scope_id,
-											rt_calls: 1
-										)
+							if module_ := facts.modules[ident_left] {
+								module_id := module_.scope_id
+								module_scope_key := ScopeKey.from_id(module_id)
+								type_opt, _ := facts.find_type(callee.ident, module_scope_key)
+								if type_opt != none {
+									assert type_opt is types.FnType
+									ident_scope_id := '${module_id}.${callee.ident}'
+									facts.update_usage(call_expr.scope_id, ident_scope_id,
+										rt_calls: 1
+									)
+								}
+							} else {
+								var_opt, _ := facts.find_var(ident_left, key)
+								if var_opt != none {
+									resolved := facts.resolve_type(var_opt.type, key)
+									if resolved is types.Struct || resolved is types.Enum {
+										type_opt, type_scope := facts.find_type(resolved.ident(),
+											key)
+										if type_opt != none {
+											sident_scope_id := '${type_scope.name}.${resolved.ident()}.${callee.ident}'
+											facts.update_usage(call_expr.scope_id, sident_scope_id,
+												rt_calls: 1
+											)
+										}
+									} else {
+										panic('(${@FILE_LINE}) unhandled type "${var_opt.type.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
 									}
-								} else {
-									panic('(${@FILE_LINE}) unhandled type "${var_opt.type.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
 								}
 							}
 						}
-					} else if callee_left is ast.ContextExpr {
-						// context.method() - track usage so method is included in scripts
-						type_opt, type_scope := facts.find_type(w.c_context_ident, key)
-						if type_opt != none {
-							sident_scope_id := '${type_scope.name}.${w.c_context_ident}.${callee.ident}'
-							facts.update_usage(call_expr.scope_id, sident_scope_id,
-								rt_calls: 1
-							)
+						ast.ContextExpr {
+							// context.method() - track usage so method is included in scripts
+							type_opt, type_scope := facts.find_type(w.c_context_ident,
+								key)
+							if type_opt != none {
+								sident_scope_id := '${type_scope.name}.${w.c_context_ident}.${callee.ident}'
+								facts.update_usage(call_expr.scope_id, sident_scope_id,
+									rt_calls: 1
+								)
+							}
 						}
-					} else {
-						panic('(${@FILE_LINE}) unexpected type "${callee_left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
+						ast.MemberExpr {
+							// Nested member call (e.g., o.inner.method()) is visited separately in flat iteration, no extra tracking needed.
+						}
+						else {
+							panic('(${@FILE_LINE}) unexpected type "${callee_left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
+						}
 					}
 				}
 				ast.FnExpr {
@@ -655,42 +663,49 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 			callee := expr
 			key := ScopeKey.from_id(expr.scope_id)
 			callee_left := code_ast.expr(callee.left)
-			if callee_left is ast.IdentExpr {
-				ident_left := callee_left.value
+			match callee_left {
+				ast.IdentExpr {
+					ident_left := callee_left.value
 
-				if module_ := facts.modules[ident_left] {
-					module_id := module_.scope_id
-					module_scope_key := ScopeKey.from_id(module_id)
-					type_opt, _ := facts.find_type(callee.ident, module_scope_key)
-					if type_opt != none {
-						assert type_opt is types.FnType
-						ident_scope_id := '${module_id}.${callee.ident}'
-						facts.update_usage(expr.scope_id, ident_scope_id,
-							references: 1
-						)
-					}
-				} else {
-					var_opt, _ := facts.find_var(ident_left, key)
-					if var_opt != none {
-						resolved := facts.resolve_type(var_opt.type, key)
-						if resolved is types.Struct || resolved is types.Enum {
-							type_opt, type_scope := facts.find_type(resolved.ident(),
-								key)
-							if type_opt != none {
-								sident_scope_id := '${type_scope.name}.${resolved.ident()}.${callee.ident}'
-								facts.update_usage(expr.scope_id, sident_scope_id,
-									references: 1
-								)
+					if module_ := facts.modules[ident_left] {
+						module_id := module_.scope_id
+						module_scope_key := ScopeKey.from_id(module_id)
+						type_opt, _ := facts.find_type(callee.ident, module_scope_key)
+						if type_opt != none {
+							assert type_opt is types.FnType
+							ident_scope_id := '${module_id}.${callee.ident}'
+							facts.update_usage(expr.scope_id, ident_scope_id,
+								references: 1
+							)
+						}
+					} else {
+						var_opt, _ := facts.find_var(ident_left, key)
+						if var_opt != none {
+							resolved := facts.resolve_type(var_opt.type, key)
+							if resolved is types.Struct || resolved is types.Enum {
+								type_opt, type_scope := facts.find_type(resolved.ident(),
+									key)
+								if type_opt != none {
+									sident_scope_id := '${type_scope.name}.${resolved.ident()}.${callee.ident}'
+									facts.update_usage(expr.scope_id, sident_scope_id,
+										references: 1
+									)
+								}
+							} else {
+								panic('(${@FILE_LINE}) unhandled type "${var_opt.type.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
 							}
-						} else {
-							panic('(${@FILE_LINE}) unhandled type "${var_opt.type.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
 						}
 					}
 				}
-			} else if callee_left is ast.ContextExpr {
-				// context.field - no usage tracking needed
-			} else {
-				panic('(${@FILE_LINE}) unexpected type "${callee_left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
+				ast.ContextExpr {
+					// context.field - no usage tracking needed
+				}
+				ast.MemberExpr {
+					// Nested member access (e.g., o.inner.value) is visited separately in flat iteration, no extra tracking needed.
+				}
+				else {
+					panic('(${@FILE_LINE}) unexpected type "${callee_left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
+				}
 			}
 		} else if expr is ast.IdentExpr {
 			ident := expr.value

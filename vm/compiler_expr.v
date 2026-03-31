@@ -388,6 +388,11 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 This can happen if "${ident_left}" is a module, figure out how far we can do comptime replacements in the CAT comptime step
 or how much can be done at run time...')
 				}
+			} else if left_expr is ast.MemberExpr {
+				// Nested struct member access (e.g., o.inner.value)
+				c.expr(expr.left)
+				c.emit_constant(ident)
+				c.emit_op(.member_get)
 			} else {
 				panic('(${@FILE_LINE}) unexpected type "${left_expr.type_name()}" of left hand side of `MemberExpr` of member ${ident}')
 			}
