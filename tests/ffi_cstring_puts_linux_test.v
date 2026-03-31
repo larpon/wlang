@@ -27,27 +27,23 @@ fn run_w_source(source string) !string {
 	return ''
 }
 
-// test_cstring_literal_lexes_and_parses verifies that c'...' is correctly
-// parsed as a StringExpr{is_cstr: true} without errors.
-fn test_cstring_literal_lexes_and_parses() {
-	$if linux {
-		run_w_source("puts(c'hello')") or { panic(err.msg()) }
-	}
-}
-
 // test_cstring_puts_writes_to_stdout verifies that a c'...' literal produces
 // a valid null-terminated char* that libc's puts() can write to stdout.
 fn test_cstring_puts_writes_to_stdout() {
 	$if linux {
-		run_w_source("puts(c'Hello from W!')") or { panic(err.msg()) }
+		run_w_source("\$import os; os.puts(c'Hello from W!')") or { panic(err.msg()) }
 	}
 }
 
 // test_cstring_in_fn_main verifies c'...' works inside fn main().
 fn test_cstring_in_fn_main() {
 	$if linux {
-		run_w_source("fn main() {
-	puts(c'Hello from W!')
-}") or { panic(err.msg()) }
+		run_w_source("
+\$import os
+fn main() {
+	os.puts(c'Hello from W!')
+}") or {
+			panic(err.msg())
+		}
 	}
 }
