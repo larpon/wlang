@@ -948,6 +948,8 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 
 	// TODO: remove unused fn decls for scripts (!facts.has_main_fn)
 	if facts.has_main_fn {
+		// "program mode"
+
 		// TODO: this sorting should be done *before* `imports` since then all code will be compilable from there?
 		code_ast.body.clear()
 		for bi_stmt_id in builtin_stmts {
@@ -972,8 +974,32 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 			})
 		})
 		facts.update_usage(w.c_main_fn_scope, w.c_main_fn_scope_id, references: 1, rt_calls: 1)
-	} else if builtin_stmts.len > 0 {
-		// For scripts: only inject builtin functions that are actually called.
+	} else {
+		// "script mode"
+
+		// NOTE: remove unused method decls from body whos scopes were deleted.
+		// It is important to preserve original statement order.
+		mut script_body := []ast.StmtId{cap: code_ast.body.len}
+		for stmt_id in code_ast.body {
+			stmt := code_ast.stmt(stmt_id)
+			if stmt is ast.DeclStmt {
+				fn_expr := code_ast.expr(stmt.value)
+				if fn_expr is ast.FnExpr {
+					if fn_expr.is_method {
+						ssk := fn_expr.scope_id()
+						if usage := call_s[ssk] {
+							if usage.rt_calls > 0 || usage.references > 0 {
+								script_body << stmt_id
+							}
+						}
+						continue
+					}
+				}
+			}
+			script_body << stmt_id
+		}
+
+		// Inject used builtin functions that are actually called.
 		mut new_body := []ast.StmtId{}
 		for bi_stmt_id in builtin_stmts {
 			bi_stmt := code_ast.stmt(bi_stmt_id)
@@ -993,23 +1019,15 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 				new_body << bi_stmt_id
 			}
 		}
-		if new_body.len > 0 {
+		if new_body.len > 0 || facts.has_context {
 			if facts.has_context {
 				new_body << make_context_init_stmt(mut code_ast, code_ast.scope_id)
 			}
-			new_body << code_ast.body
+			new_body << script_body
 			code_ast.body = new_body.clone()
-		} else if facts.has_context {
-			mut new_body2 := []ast.StmtId{}
-			new_body2 << make_context_init_stmt(mut code_ast, code_ast.scope_id)
-			new_body2 << code_ast.body
-			code_ast.body = new_body2.clone()
+		} else {
+			code_ast.body = script_body
 		}
-	} else if facts.has_context {
-		mut new_body := []ast.StmtId{}
-		new_body << make_context_init_stmt(mut code_ast, code_ast.scope_id)
-		new_body << code_ast.body
-		code_ast.body = new_body.clone()
 	}
 }
 

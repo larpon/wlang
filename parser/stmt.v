@@ -1379,16 +1379,7 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 		return
 	}
 
-	mut type_opt, _ := facts.find_type(var_ident, facts.key)
-	if type_opt != none {
-		if type_opt is types.FnType {
-			// NOTE: function types are handled in p.fn_expr ...
-			return
-		}
-		return error('(${@FILE_LINE}) variable "${var_ident}" already declared as type "${type_opt.type_name()}"')
-	}
-
-	// Type hints given by the user via `x :<type>: y` or `x :<type>= y`
+	// Prioritize type hints via `x :<type>: y` or `x :<type>= y`
 	if !type_hint.is_unknown() {
 		if scope.find(var_ident) == none {
 			scope.insert(var_ident, types.Var{
@@ -1399,6 +1390,15 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 			}
 		}
 		return
+	}
+
+	mut type_opt, _ := facts.find_type(var_ident, facts.key)
+	if type_opt != none {
+		if type_opt is types.FnType {
+			// NOTE: function types are handled in p.fn_expr ...
+			return
+		}
+		return error('(${@FILE_LINE}) variable "${var_ident}" already declared as type "${type_opt.type_name()}"')
 	}
 
 	// x := <type ident>{[key: <expr>]}

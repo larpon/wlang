@@ -3,5 +3,5 @@ struct Arr {
 }
 
 fn (a Arr) get_cap() {
-	cap :i64= if a.cap > 0 { a.cap } else { 2 }
+	result :i64= if a.cap > 0 { a.cap } else { 2 }
 }
