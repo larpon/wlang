@@ -50,9 +50,8 @@ pub fn (s IfExpr) is_match() bool {
 }
 
 pub struct ElseIf {
-pub:
-	pos w.Pos
 pub mut:
+	pos  w.Pos
 	cond ExprId
 	body StmtId
 }
@@ -302,6 +301,78 @@ pub fn (e Expr) scope_string(a &AST) string {
 				}
 				'if (${a.expr(e.cond).scope_string(a)}) { ${a.stmt(e.body).scope_string(a)} } ${elifs}${els}'
 			}
+		}
+	}
+}
+
+// BUG: workaround for V bug when accessing a sumtype var with a field common to all variants in `if v != Sumtype {}` scopes.
+pub fn (e &Expr) pos_bug() w.Pos {
+	return match e {
+		ErrorExpr {
+			e.pos
+		}
+		NilExpr {
+			e.pos
+		}
+		BoolLitExpr {
+			e.pos
+		}
+		FloatLitExpr {
+			e.pos
+		}
+		IntegerLitExpr {
+			e.pos
+		}
+		StringExpr {
+			e.pos
+		}
+		StructInitExpr {
+			e.pos
+		}
+		ArrayInitExpr {
+			e.pos
+		}
+		MapInitExpr {
+			e.pos
+		}
+		IdentExpr {
+			e.pos
+		}
+		InfixExpr {
+			e.pos
+		}
+		PrefixExpr {
+			e.pos
+		}
+		AssignExpr {
+			e.pos
+		}
+		CallExpr {
+			e.pos
+		}
+		IndexExpr {
+			e.pos
+		}
+		MemberExpr {
+			e.pos
+		}
+		GroupExpr {
+			e.pos
+		}
+		FnExpr {
+			e.pos
+		}
+		CompTimeExpr {
+			e.pos
+		}
+		ContextExpr {
+			e.pos
+		}
+		EnumValueExpr {
+			e.pos
+		}
+		IfExpr {
+			e.pos
 		}
 	}
 }
