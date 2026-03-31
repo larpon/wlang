@@ -648,7 +648,8 @@ pub fn (mut p Parser) continue_stmt() ast.StmtId {
 		)
 	}
 	return p.ast.make_stmt(ast.ContinueStmt{
-		pos: pos
+		pos:      pos
+		scope_id: p.facts.cur_scope_id()
 	})
 }
 

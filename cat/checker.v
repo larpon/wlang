@@ -43,6 +43,14 @@ fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 		ast.DeclStmt {
 			c.check_decl_stmt(mut code_ast, stmt)
 		}
+		ast.ContinueStmt {
+			in_loop := stmt.scope_id.split('.').any(it.starts_with('for#'))
+			if !in_loop {
+				code_ast.errors << w.make_error(.cat, '`continue` statement is not inside a loop',
+					pos: stmt.pos
+				)
+			}
+		}
 		else {}
 	}
 }

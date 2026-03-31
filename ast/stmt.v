@@ -274,7 +274,8 @@ pub mut:
 // `continue`
 pub struct ContinueStmt {
 pub mut:
-	pos w.Pos
+	pos      w.Pos
+	scope_id string
 }
 
 // `return (<expr>)`

@@ -1,0 +1,5 @@
+run_file failed:
+continue_outside_loop.w:1:1: error: `continue` statement is not inside a loop
+continue
+~~~~~~~~
+
