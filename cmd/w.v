@@ -25,6 +25,7 @@ struct Options {
 	load        []string @[short: l]
 	no_parallel bool
 	paths       []string @[tail]
+	interpret   bool     @[only: e]
 }
 
 fn main() {
@@ -39,7 +40,7 @@ fn main() {
 		exit(64)
 	} else if paths.len == 1 {
 		file_path_or_code := paths[0]
-		if os.is_file(file_path_or_code) {
+		if !opt.interpret && os.is_file(file_path_or_code) {
 			w_in := w.Input{
 				source: file_path_or_code
 				type:   .file
@@ -49,6 +50,10 @@ fn main() {
 				exit(1)
 			}
 		} else {
+			if !opt.interpret && file_path_or_code.ends_with('.w') {
+				eprintln('It looks like you are trying to compile a file that does not exist. Use `w -e` to force W into interpreter mode')
+				exit(1)
+			}
 			w_in := w.Input{
 				source: file_path_or_code
 				type:   .code
