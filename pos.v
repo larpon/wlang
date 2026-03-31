@@ -23,12 +23,20 @@ pub fn (p Pos) length(len int) Pos {
 }
 
 pub fn (p Pos) extend(to Pos) Pos {
-	len := to.index - p.index + 1
+	// len := to.index - p.index + 1
+	len := to.index + to.len - p.index
 	return Pos{
 		...p
 		len: len
 	}
 }
+
+// pub fn (p Pos) adjust(amount i16) Pos {
+// 	return Pos{
+// 		...p
+// 		index: p.index + amount
+// 	}
+// }
 
 pub fn (p Pos) flat() string {
 	return '${@MOD}.Pos{ input_id: ${p.input_id}, index: ${p.index}, len: ${p.len}, col: ${p.col}, line: ${p.line} }'

@@ -265,7 +265,7 @@ pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) Symbol {
 		is_const: var_config.is_const
 		index:    var_index
 	}
-	// eprintln('defining var symbol "${ident}" as ${scope}:')
+	// eprintln('defining var symbol "${ident}" as ${scope}: ${symbol}')
 	c.symbols[ident] = symbol
 	match scope {
 		.function, .struct, .enum, .member {

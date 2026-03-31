@@ -20,7 +20,7 @@ pub fn pretty(facts &Facts, werr w.WError) string {
 					make_excerpt(input.source.bytes(), pos)
 			}
 			.file {
-				// TODO: do not be a pig and load the file everytime .... this should be cached somehow, probably in `Facts`
+				// TODO: OPTIMIZE: do not be a pig and load the file everytime .... this should be cached somehow, probably in `Facts`
 				bytes := os.read_bytes(input.source) or {
 					panic('pretty failed reading file "${input.source}"')
 				}
@@ -47,18 +47,17 @@ pub fn pretty(facts &Facts, werr w.WError) string {
 
 fn make_excerpt(source []u8, pos w.Pos) string {
 	if source.len > 0 {
-		// TODO: yuk-sauce but good enough for now
-		// source := p.config.source
-		// pos := error_config.pos
+		index := if pos.index >= source.len { source.len - 1 } else { pos.index }
+		// TODO: yuk-sauce, does not work with unicode but good enough for now
 		// NOTE: pos.index == start of token
-		mut index_of_eol_above := util.index(source, `\n`, pos.index, -1) + 1
+		mut index_of_eol_above := util.index(source, `\n`, index, -1) + 1
 		if index_of_eol_above < 0 {
 			index_of_eol_above = 0
 		}
 		mut index_of_start_above := util.index(source, `\n`, index_of_eol_above, -1) - 1
 		excerpt_before := source#[index_of_start_above..index_of_eol_above].clone()
 
-		mut index_of_eol := util.index(source, `\n`, pos.index, 1)
+		mut index_of_eol := util.index(source, `\n`, index, 1)
 		if index_of_eol < 0 {
 			index_of_eol = source.len
 		}
@@ -71,14 +70,15 @@ fn make_excerpt(source []u8, pos w.Pos) string {
 			excerpt += unsafe { tos_clone(excerpt_before.data) }
 		}
 		if excerpt_mid.len > 0 {
-			excerpt += unsafe { tos_clone(excerpt_mid.data) }
-			excerpt_underline := ' '.repeat(pos.index - index_of_eol_above) + '~'.repeat(pos.len)
+			mid := unsafe { tos_clone(excerpt_mid.data) }
+			excerpt += mid //.replace('')
+			excerpt_underline := ' '.repeat(index - index_of_eol_above) + '~'.repeat(pos.len)
 			excerpt += '\n' + excerpt_underline
 		}
 		if excerpt_after.len > 0 {
 			excerpt += unsafe { tos_clone(excerpt_after.data) }
 		}
-		return excerpt
+		return excerpt.replace('\t', '  ')
 	}
 	return ''
 }

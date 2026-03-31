@@ -54,15 +54,15 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr ast.Expr) {
 				// address-of: & only works on identifiers
 				right := code_ast.expr(expr.right)
 				if right !is ast.IdentExpr {
-					code_ast.errors << w.make_error(.cat, 'address-of operator "&" requires an identifier operand',
-						pos: expr.pos
+					code_ast.errors << w.make_error(.cat, 'address-of operator `&` requires an identifier operand. Use `&var`',
+						pos: expr.pos.extend(right.pos_bug())
 					)
 				}
 			}
 		}
 		ast.IfExpr {
 			if expr.is_expr && expr.else == ast.c_nothing {
-				code_ast.errors << w.make_error(.cat, 'if expression must have an else branch',
+				code_ast.errors << w.make_error(.cat, '`if` expression must have an `else` branch',
 					pos: expr.pos
 				)
 			}
@@ -85,12 +85,12 @@ fn (mut c Cat) check_decl_stmt(mut code_ast ast.AST, stmt ast.DeclStmt) {
 		type_unknown := if v := var_opt { v.type.is_unknown() } else { true }
 		if type_unknown {
 			if stmt.hints.has(.const) {
-				code_ast.errors << w.make_error(.cat, "declaring a variable `nil` without a type is not allowed. Use 'var :&<type>: nil' instead",
-					pos: stmt.pos
+				code_ast.errors << w.make_error(.cat, 'declaring a variable `nil` without a type is not allowed. Use `var :&<type>: nil` instead',
+					pos: stmt.pos.extend(val.pos)
 				)
 			} else {
-				code_ast.errors << w.make_error(.cat, "declaring a variable `nil` without a type is not allowed. Use 'var :&<type>= nil' instead",
-					pos: stmt.pos
+				code_ast.errors << w.make_error(.cat, 'declaring a variable `nil` without a type is not allowed. Use `var :&<type>= nil` instead',
+					pos: stmt.pos.extend(val.pos)
 				)
 			}
 		}
@@ -117,7 +117,7 @@ fn (mut c Cat) check_match(mut code_ast ast.AST, stmt ast.IfExpr) {
 	}
 
 	// Non-enum types without else are never exhaustive.
-	code_ast.errors << w.make_error(.cat, 'match statement must be exhaustive; add an else branch',
+	code_ast.errors << w.make_error(.cat, '`match` statement must be exhaustive; add an `else` branch',
 		pos: stmt.pos
 	)
 }
@@ -158,7 +158,7 @@ fn (mut c Cat) check_enum_match_exhaustiveness(mut code_ast ast.AST, stmt ast.If
 	}
 
 	if missing.len > 0 {
-		code_ast.errors << w.make_error(.cat, 'match statement must be exhaustive; missing variants: ${missing.join(', ')}',
+		code_ast.errors << w.make_error(.cat, '`match` statement must be exhaustive; missing variants: `${missing.join('`, `')}`',
 			pos: stmt.pos
 		)
 	}
@@ -178,14 +178,14 @@ fn (c &Cat) check_branch_ends_with_expr(mut code_ast ast.AST, body_id ast.StmtId
 	body := code_ast.stmt(body_id)
 	if body is ast.BlockStmt {
 		if body.body.len == 0 {
-			code_ast.errors << w.make_error(.cat, 'if expression branch must not be empty',
+			code_ast.errors << w.make_error(.cat, '`if` expression branch must not be empty',
 				pos: pos
 			)
 			return
 		}
 		last := code_ast.stmt(body.body.last())
 		if last !is ast.ExprStmt {
-			code_ast.errors << w.make_error(.cat, 'if expression branch must end with an expression that produces a value',
+			code_ast.errors << w.make_error(.cat, '`if` expression branch must end with an expression that produces a value',
 				pos: pos
 			)
 		}
