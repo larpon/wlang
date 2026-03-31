@@ -3,7 +3,7 @@ a := 1
   b := 2
   {
     c := 3
-    // disallowed (re-declare of outer local):
+    // shadowing is disallowed (re-declare of parent local):
     b := 0 // Should error
     println(a + b + c)
   }
