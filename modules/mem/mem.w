@@ -7,3 +7,10 @@ fn malloc(size usize) &void $foreign libc
 fn realloc(ptr &void, size usize) &void $foreign libc
 
 fn free(ptr &void) $foreign libc
+
+// C: void *memcpy(void dest, const void src, size_t n);
+fn memcpy(dest &void, src &void, n isize) &void $foreign libc
+
+// C: void *memmove(void dest, const void src, size_t n);
+fn memmove(dest &void, src &void, n isize) &void $foreign libc
+
