@@ -174,7 +174,7 @@ pub fn (v Value) literal() string {
 			'nil'
 		}
 		[]Value {
-			'${v.map(it.literal())}'
+			'[${v.map(it.literal()).join(', ')}]'
 		}
 		Struct {
 			mut s := '${v.ident} {\n'
@@ -187,6 +187,12 @@ pub fn (v Value) literal() string {
 		}
 		Enum {
 			'.${v.field_ident}'
+		}
+		i8, i16, i32, int, i64, isize, u8, u16, u32, u64, usize, f32, f64, rune, bool {
+			'${v}'
+		}
+		string {
+			"'${v}'"
 		}
 		else {
 			v.str().all_after('(').all_before(')')
