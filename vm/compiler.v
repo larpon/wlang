@@ -3,6 +3,7 @@
 module vm
 
 import w
+import w.util
 import w.ast
 import w.facts { Facts }
 import w.bytecode as bc
@@ -388,14 +389,13 @@ pub fn (mut c Compiler) emit_op_short(op_code bc.OpCode, b u16) int {
 pub fn (mut c Compiler) emit_constant(value bc.Value) {
 	index := c.fun.chunk.add_constant(value)
 	if index > max_u8 {
-		eprintln('NOTE: Using .constant_u32 ...')
-		panic('TODO: more testing of which values fits best instead of guessing...')
-		// u32b := util.u32_to_fixed(u32(index))
-		// c.write_op(.constant_u32, meta)
-		// for b in u32b {
-		// 	c.write(b, meta)
-		// }
-		// return index // c.constants.len - 1
+		// eprintln('NOTE: Using .constant_u32 ...')
+		u32b := util.u32_to_fixed(u32(index))
+		c.emit_op(.constant_u32)
+		for b in u32b {
+			c.emit_byte(b)
+		}
+		return
 	}
 	assert index >= 0 && index <= max_u8
 	c.emit_op_byte(.constant, u8(index))

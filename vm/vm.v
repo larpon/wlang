@@ -494,12 +494,13 @@ pub fn (mut v VM) run(closure bc.Closure) !Result {
 				}
 				v.stack_push(value)
 			}
-			// .constant_u32 {
-			// 	value := frame.read_constant_u32()
-			// 	v.stack_push(value)
-			// 	// println(value)
-			// 	// break
-			// }
+			.constant_u32 {
+				value := frame.read_constant_u32()
+				$if debug_execution ? {
+					eprintln('${instruction_header(frame, instruction)} stack << ${value.debug()}')
+				}
+				v.stack_push(value)
+			}
 			.add, .subtract, .multiply, .divide {
 				b := v.stack_pop()
 				a := v.stack_pop()
@@ -866,9 +867,6 @@ pub fn (mut v VM) run(closure bc.Closure) !Result {
 					2 { frame.cur_source = w.InputId(value) }
 					else {}
 				}
-			}
-			else {
-				panic('(${@FILE_LINE}) unimplemented instruction ".${instruction}"')
 			}
 		}
 		$if debug_execution ? && debug_stack ? {

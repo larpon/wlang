@@ -65,7 +65,7 @@ pub struct Chunk {
 pub mut:
 	// TODO: could also be just a fixed sized arrays someday...
 	code      []u8    = []u8{cap: 1024}
-	constants []Value = []Value{cap: 256}
+	constants []Value = []Value{cap: 1024}
 }
 
 // TODO: this is currently useless, consider removing when development is further
