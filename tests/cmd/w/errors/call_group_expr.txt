@@ -1,0 +1,4 @@
+run_file failed:
+call_group_expr.w:1:11: error: calling a group is not allowed
+result := (fn(x int) int { return x * 2 })(5)
+          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

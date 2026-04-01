@@ -652,8 +652,12 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 						)
 					}
 				}
-				// NOTE: nested CallExpr callees are handled naturally by the flat iteration
-				ast.CallExpr {}
+				ast.CallExpr {
+					// NOTE: nested CallExpr callees are handled naturally by the flat iteration
+				}
+				ast.GroupExpr {
+					// NOTE: GroupExpr as callee is not supported; caught by checker as an error
+				}
 				else {
 					panic('(${@FILE_LINE}) unsupported CallExpr callee: ${callee.type_name()}')
 				}

@@ -81,6 +81,14 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr ast.Expr) {
 				c.check_match(mut code_ast, expr)
 			}
 		}
+		ast.CallExpr {
+			callee := code_ast.expr(expr.callee)
+			if callee is ast.GroupExpr {
+				code_ast.errors << w.make_error(.cat, 'calling a group is not allowed',
+					pos: callee.pos.extend(expr.pos)
+				)
+			}
+		}
 		else {}
 	}
 }
