@@ -278,7 +278,7 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 	}
 	if k_len > 0 {
 		end := k.s[k_len - 1]
-		if end != ident && end.is_title() {
+		if end != ident && end.len > 0 && end[0].is_capital() {
 			s_id := id.all_before_last('.')
 			t, _ := f.find_type(end, ScopeKey.from_id(s_id), config)
 			if t != none {
