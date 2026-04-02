@@ -55,8 +55,7 @@ fn main() {
 			}
 		}
 	} else {
-		eprintln('TODO fix me error')
-		exit(1)
+		panic('fix me error')
 	}
 }
 
