@@ -1506,7 +1506,9 @@ This is probably OK if it is something guarded by compile time logic like:
 				ident := left_expr.value
 				if ident in p.facts.stats.all_imports {
 					// NOTE: modules are not imported yet
-					eprintln('TODO: (${@FILE_LINE}) type of ident "${ident}", is an import and should be dealt with after imports? Variable "${var_ident}" in scope "${var_value_expr.scope_id}"...')
+					$if todo ? {
+						eprintln('TODO: (${@FILE_LINE}) type of ident "${ident}", is an import and should be dealt with after imports? Variable "${var_ident}" in scope "${var_value_expr.scope_id}"...')
+					}
 					return
 				}
 				// Check if ident is an enum type (e.g. `t :: Type.circle`)
