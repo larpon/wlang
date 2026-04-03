@@ -17,6 +17,8 @@ use V at this commit.
 * Let the parser, parse. Should be type system independent, no types mode and no normal mode - just parse.
 * Leave out map and array to start out with, implement when builtin enums, structs, methods, functions can be
   referenced.
+* "Parse" out `$load`s on token level, replace with "missing-token-ID"-token, send to "open and lex" and merge
+  in token stream, when done - OR open and merge directly?
 
 ## Ideas
 
