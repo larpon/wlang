@@ -747,7 +747,9 @@ fn (mut c Cat) fill_struct_init_defaults(mut code_ast ast.AST) {
 								if ast_field.default != ast.ExprId(ast.c_nothing) {
 									d := code_ast.expr(ast_field.default)
 									if lit := ast.expr_literal_string(d) {
-										st.fields[fi].default_literal = lit
+										unsafe {
+											st.fields[fi].default_literal = lit
+										}
 										changed = true
 									} else if d is ast.IdentExpr {
 										// const ref: resolve from AST body
@@ -756,7 +758,9 @@ fn (mut c Cat) fill_struct_init_defaults(mut code_ast ast.AST) {
 											if body_stmt is ast.DeclStmt {
 												if body_stmt.ident == d.value {
 													if body_lit := ast.expr_literal_string(code_ast.expr(body_stmt.value)) {
-														st.fields[fi].default_literal = body_lit
+														unsafe {
+															st.fields[fi].default_literal = body_lit
+														}
 														changed = true
 													}
 													break
