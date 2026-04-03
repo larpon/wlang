@@ -3,6 +3,13 @@
 ## V version
 V v0.5.0 edd4a7129fa45c0bb5d5923b5b1a64cb5053ce46
 
+V versions surrounding the above commit was the time Alex (maintainer) started heavily breaking the V project with
+massive amounts of AI written code resulting in, among other things, spytheman leaving the project.
+Shortly after Leo stopped support for monitoring speed regressions (#fast / https://fast2.vlang.io/).
+Commits started to contain stray, left-over files (some binary), and the CI broke quite often.
+
+The changes also affected the W language test suite for unknown reasons so for now we use V at this commit.
+
 ## Ideas
 
 ### Parallel parsing
