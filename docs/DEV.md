@@ -9,7 +9,14 @@ massive amounts of AI written code resulting in, among other things, spytheman l
 Shortly after Leo stopped support for monitoring speed regressions (#fast / https://fast2.vlang.io/).
 Commits started to contain stray, left-over files (some binary), and the CI broke quite often.
 
-The changes also affected the W language test suite for unknown reasons so for now we use V at this commit.
+The changes also affected the W language test suite (in both speed and stability) for unknown reasons so for now we
+use V at this commit.
+
+## Rewrite notes
+
+* Let the parser, parse. Should be type system independent, no types mode and no normal mode - just parse.
+* Leave out map and array to start out with, implement when builtin enums, structs, methods, functions can be
+  referenced.
 
 ## Ideas
 
