@@ -47,6 +47,22 @@ fn (mut f Frame) read_short() u16 {
 	return b
 }
 
+fn (mut f Frame) read_u32() u32 {
+	$if debug_frame ? {
+		eprintln('> ${@FN} ip: ${f.ip}')
+	}
+	b0 := u32(f.closure.fun.chunk.code[f.ip])
+	b1 := u32(f.closure.fun.chunk.code[f.ip + 1])
+	b2 := u32(f.closure.fun.chunk.code[f.ip + 2])
+	b3 := u32(f.closure.fun.chunk.code[f.ip + 3])
+	f.ip += 4
+	b := (b0 << 24) | (b1 << 16) | (b2 << 8) | b3
+	$if debug_frame ? {
+		eprintln('< ${@FN} ip: ${f.ip} b: ${b}')
+	}
+	return b
+}
+
 fn (mut f Frame) read_constant() bc.Value {
 	$if debug_frame ? {
 		eprintln('> ${@FN} ip: ${f.ip}')

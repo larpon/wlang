@@ -85,6 +85,14 @@ pub fn (mut c Chunk) write_u16(bytes u16) int {
 	return c.code.len - 2
 }
 
+pub fn (mut c Chunk) write_u32(val u32) int {
+	c.code << u8((val >> 24) & 0xff)
+	c.code << u8((val >> 16) & 0xff)
+	c.code << u8((val >> 8) & 0xff)
+	c.code << u8(val & 0xff)
+	return c.code.len - 4
+}
+
 pub fn (mut c Chunk) write_op(op OpCode) int {
 	c.code << u8(op)
 	return c.code.len - 1
@@ -130,8 +138,11 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 		.get_free, .addr_of {
 			1
 		}
-		.loop, .closure, .loop_end, .code_end, .jump, .jump_if_false, .jump_if_true, .call_ffi { //  .jump_relative, .jump_relative_if_false,
+		.closure, .call_ffi {
 			2
+		}
+		.loop, .loop_end, .code_end, .jump, .jump_if_false, .jump_if_true { //  .jump_relative, .jump_relative_if_false,
+			4
 		}
 		.debug {
 			3

@@ -143,7 +143,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 			// - also track declarations?!
 
 			// Check that c.i_last_op is a valid access also (for undefined/first variables)
-			if c.i_last_op > c.code_end() - 1 {
+			if u32(c.i_last_op) >= c.code_end() {
 				c.error('can not assign to undeclared variable',
 					pos:     expr.operator.pos()
 					details: c.declare_help_details()

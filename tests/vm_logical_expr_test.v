@@ -21,20 +21,20 @@ fn test_chunk_state_of_logical_or_expression_1() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 8
+	assert acl.fun.chunk.code.len == 10
 
 	// 0000
 	assert acl.fun.chunk.code[0..1] == [u8(OpCode.false)]
 	// 0001
 	assert acl.fun.chunk.code[1..2] == [u8(OpCode.jump_if_true)] //, X, X]
 	// 0004
-	assert acl.fun.chunk.code[2 + 2..5] == [u8(OpCode.pop)]
-	// 0005
-	assert acl.fun.chunk.code[5..6] == [u8(OpCode.true)]
-	// 0006
-	assert acl.fun.chunk.code[6..7] == [u8(OpCode.pop)]
+	assert acl.fun.chunk.code[2 + 4..7] == [u8(OpCode.pop)]
 	// 0007
-	assert acl.fun.chunk.code[7..8] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[7..8] == [u8(OpCode.true)]
+	// 0008
+	assert acl.fun.chunk.code[8..9] == [u8(OpCode.pop)]
+	// 0009
+	assert acl.fun.chunk.code[9..10] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == 0
 	asserts.call_and_run(mut av, acl, facts)!
@@ -50,20 +50,20 @@ fn test_chunk_state_of_logical_or_expression_2() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 8
+	assert acl.fun.chunk.code.len == 10
 
 	// 0000
 	assert acl.fun.chunk.code[0..1] == [u8(OpCode.true)]
 	// 0001
 	assert acl.fun.chunk.code[1..2] == [u8(OpCode.jump_if_true)] //, X, X]
 	// 0004
-	assert acl.fun.chunk.code[2 + 2..5] == [u8(OpCode.pop)]
-	// 0005
-	assert acl.fun.chunk.code[5..6] == [u8(OpCode.true)]
-	// 0006
-	assert acl.fun.chunk.code[6..7] == [u8(OpCode.pop)]
+	assert acl.fun.chunk.code[2 + 4..7] == [u8(OpCode.pop)]
 	// 0007
-	assert acl.fun.chunk.code[7..8] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[7..8] == [u8(OpCode.true)]
+	// 0008
+	assert acl.fun.chunk.code[8..9] == [u8(OpCode.pop)]
+	// 0009
+	assert acl.fun.chunk.code[9..10] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == 0
 	asserts.call_and_run(mut av, acl, facts)!
@@ -79,20 +79,20 @@ fn test_chunk_state_of_logical_or_expression_3() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 8
+	assert acl.fun.chunk.code.len == 10
 
 	// 0000
 	assert acl.fun.chunk.code[0..1] == [u8(OpCode.false)]
 	// 0001
 	assert acl.fun.chunk.code[1..2] == [u8(OpCode.jump_if_true)] //, X, X]
 	// 0004
-	assert acl.fun.chunk.code[2 + 2..5] == [u8(OpCode.pop)]
-	// 0005
-	assert acl.fun.chunk.code[5..6] == [u8(OpCode.false)]
-	// 0006
-	assert acl.fun.chunk.code[6..7] == [u8(OpCode.pop)]
+	assert acl.fun.chunk.code[2 + 4..7] == [u8(OpCode.pop)]
 	// 0007
-	assert acl.fun.chunk.code[7..8] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[7..8] == [u8(OpCode.false)]
+	// 0008
+	assert acl.fun.chunk.code[8..9] == [u8(OpCode.pop)]
+	// 0009
+	assert acl.fun.chunk.code[9..10] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == 0
 	asserts.call_and_run(mut av, acl, facts)!
@@ -108,20 +108,20 @@ fn test_chunk_state_of_logical_and_expression_1() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 8
+	assert acl.fun.chunk.code.len == 10
 
 	// 0000
 	assert acl.fun.chunk.code[0..1] == [u8(OpCode.false)]
 	// 0001
 	assert acl.fun.chunk.code[1..2] == [u8(OpCode.jump_if_false)] //, X, X]
 	// 0004
-	assert acl.fun.chunk.code[2 + 2..5] == [u8(OpCode.pop)]
-	// 0005
-	assert acl.fun.chunk.code[5..6] == [u8(OpCode.true)]
-	// 0006
-	assert acl.fun.chunk.code[6..7] == [u8(OpCode.pop)]
+	assert acl.fun.chunk.code[2 + 4..7] == [u8(OpCode.pop)]
 	// 0007
-	assert acl.fun.chunk.code[7..8] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[7..8] == [u8(OpCode.true)]
+	// 0008
+	assert acl.fun.chunk.code[8..9] == [u8(OpCode.pop)]
+	// 0009
+	assert acl.fun.chunk.code[9..10] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == 0
 	asserts.call_and_run(mut av, acl, facts)!
@@ -137,20 +137,20 @@ fn test_chunk_state_of_logical_and_expression_2() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 8
+	assert acl.fun.chunk.code.len == 10
 
 	// 0000
 	assert acl.fun.chunk.code[0..1] == [u8(OpCode.true)]
 	// 0001
 	assert acl.fun.chunk.code[1..2] == [u8(OpCode.jump_if_false)] //, X, X]
 	// 0004
-	assert acl.fun.chunk.code[2 + 2..5] == [u8(OpCode.pop)]
-	// 0005
-	assert acl.fun.chunk.code[5..6] == [u8(OpCode.true)]
-	// 0006
-	assert acl.fun.chunk.code[6..7] == [u8(OpCode.pop)]
+	assert acl.fun.chunk.code[2 + 4..7] == [u8(OpCode.pop)]
 	// 0007
-	assert acl.fun.chunk.code[7..8] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[7..8] == [u8(OpCode.true)]
+	// 0008
+	assert acl.fun.chunk.code[8..9] == [u8(OpCode.pop)]
+	// 0009
+	assert acl.fun.chunk.code[9..10] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == 0
 	asserts.call_and_run(mut av, acl, facts)!
@@ -166,20 +166,20 @@ fn test_chunk_state_of_logical_and_expression_3() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 8
+	assert acl.fun.chunk.code.len == 10
 
 	// 0000
 	assert acl.fun.chunk.code[0..1] == [u8(OpCode.false)]
 	// 0001
 	assert acl.fun.chunk.code[1..2] == [u8(OpCode.jump_if_false)] //, X, X]
 	// 0004
-	assert acl.fun.chunk.code[2 + 2..5] == [u8(OpCode.pop)]
-	// 0005
-	assert acl.fun.chunk.code[5..6] == [u8(OpCode.false)]
-	// 0006
-	assert acl.fun.chunk.code[6..7] == [u8(OpCode.pop)]
+	assert acl.fun.chunk.code[2 + 4..7] == [u8(OpCode.pop)]
 	// 0007
-	assert acl.fun.chunk.code[7..8] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[7..8] == [u8(OpCode.false)]
+	// 0008
+	assert acl.fun.chunk.code[8..9] == [u8(OpCode.pop)]
+	// 0009
+	assert acl.fun.chunk.code[9..10] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == 0
 	asserts.call_and_run(mut av, acl, facts)!

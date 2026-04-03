@@ -411,14 +411,14 @@ pub fn (mut v VM) run(closure bc.Closure) !Result {
 				v.writeback_queue.clear()
 			}
 			.jump, .loop {
-				address := frame.read_short()
+				address := frame.read_u32()
 				$if debug_execution ? {
 					eprintln('${instruction_header(frame, instruction)} frame.ip = ${address:04}')
 				}
-				frame.ip = address
+				frame.ip = int(address)
 			}
 			.jump_if_false, .jump_if_true {
-				index := frame.read_short()
+				index := int(frame.read_u32())
 				a := v.stack_peek(0)!
 				$if debug_execution ? {
 					eprintln('${instruction_header(frame, instruction)} frame.ip = ${index}')
@@ -976,9 +976,11 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 	instruction_size := bc.Chunk.instruction_size(instruction)
 	match instruction {
 		.loop {
-			m1 := chunk.code[offset + 1]
-			m2 := chunk.code[offset + 2]
-			address := u16((u16(m1) << 8) | m2)
+			m1 := u32(chunk.code[offset + 1])
+			m2 := u32(chunk.code[offset + 2])
+			m3 := u32(chunk.code[offset + 3])
+			m4 := u32(chunk.code[offset + 4])
+			address := (m1 << 24) | (m2 << 16) | (m3 << 8) | m4
 
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} ${offset:04} -> ${address:04}')
 			// sign := -1
@@ -1019,9 +1021,11 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 		// 	// return offset + 1 + 2
 		// }
 		.jump, .jump_if_false, .jump_if_true {
-			m1 := chunk.code[offset + 1]
-			m2 := chunk.code[offset + 2]
-			address := u16((u16(m1) << 8) | m2)
+			m1 := u32(chunk.code[offset + 1])
+			m2 := u32(chunk.code[offset + 2])
+			m3 := u32(chunk.code[offset + 3])
+			m4 := u32(chunk.code[offset + 4])
+			address := (m1 << 24) | (m2 << 16) | (m3 << 8) | m4
 
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} ${offset:04} -> ${address:04}')
 			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)

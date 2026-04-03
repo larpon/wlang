@@ -83,7 +83,7 @@ pub fn (mut c Compiler) stmt(id ast.StmtId) {
 		}
 		ast.ImportStmt {
 			// ImportStmt is resolved at compile time (CAT stage) and should never reach the VM compiler
-			eprintln('TODO: (${@FILE_LINE}) ImportStmt should have been handled in the CAT:\n${stmt}')
+			panic('TODO: (${@FILE_LINE}) ImportStmt should have been handled in the CAT:\n${stmt}')
 		}
 	}
 }

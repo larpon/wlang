@@ -37,6 +37,7 @@ const c_local_stack_max = $d('local_stack', 256)
 //
 // pub const min_u16 = u16(0)
 pub const max_u16 = u16(65535)
+pub const max_u32 = u32(4294967295)
 
 // pub const min_u32 = u32(0)
 // pub const max_u32 = u32(4294967295)
@@ -386,6 +387,16 @@ pub fn (mut c Compiler) emit_op_short(op_code bc.OpCode, b u16) int {
 	return code_index
 }
 
+pub fn (mut c Compiler) emit_u32(b u32) int {
+	return c.fun.chunk.write_u32(b)
+}
+
+pub fn (mut c Compiler) emit_op_u32(op_code bc.OpCode, b u32) int {
+	code_index := c.emit_op(op_code)
+	c.fun.chunk.write_u32(b)
+	return code_index
+}
+
 pub fn (mut c Compiler) emit_constant(value bc.Value) {
 	index := c.fun.chunk.add_constant(value)
 	if index > max_u8 {
@@ -469,7 +480,7 @@ pub fn (mut c Compiler) remove_last_op() {
 pub fn (mut c Compiler) emit_jump(op_code bc.OpCode) int {
 	assert op_code in [bc.OpCode.jump, .jump_if_false, .jump_if_true, .loop_end, .code_end]
 	//.jump_relative, .jump_if_false, .jump_relative_if_false, .code_end]
-	ci := c.emit_op_short(op_code, 65535) // 16bit bytes for jumping over <= 65535 bytes of code
+	ci := c.emit_op_u32(op_code, max_u32) // 32bit address placeholder for jumping
 	// eprintln('emitting jump .${op_code} at index ${ci}')
 	// if op_code in [.jump_relative, .jump_relative_if_false] {
 	// 	return c.fun.chunk.code.len - 2 // code index where 1st byte after op_code was inserted
@@ -477,23 +488,17 @@ pub fn (mut c Compiler) emit_jump(op_code bc.OpCode) int {
 	return ci // code index where op_code was inserted
 }
 
-pub fn (mut c Compiler) patch_jump(jump_code_index int, jump_address int) {
-	if jump_address > max_u16 {
-		c.error('can not jump over ${jump_address} bytes of code. Max is ${max_u16}')
-	}
-
+pub fn (mut c Compiler) patch_jump(jump_code_index int, jump_address u32) {
 	// eprintln('patching jump at index ${jump_code_index}/${c.fun.chunk.code.len}...')
 	op_code := unsafe { bc.OpCode(c.fun.chunk.code[jump_code_index]) }
 	assert op_code in [bc.OpCode.jump, .jump_if_false, .jump_if_true] // , c.config.source
 	// eprintln('patching jump .${op_code} at index ${jump_code_index}')
 
-	jump := u16(jump_address)
 	offset := jump_code_index + 1
-	// bytes := util.u16_to_fixed(jump)
-	// c.fun.chunk.code[offset] = bytes[0]
-	// c.fun.chunk.code[offset + 1] = bytes[1]
-	c.fun.chunk.code[offset] = u8((jump >> 8) & 0xff)
-	c.fun.chunk.code[offset + 1] = u8(jump & 0xff)
+	c.fun.chunk.code[offset] = u8((jump_address >> 24) & 0xff)
+	c.fun.chunk.code[offset + 1] = u8((jump_address >> 16) & 0xff)
+	c.fun.chunk.code[offset + 2] = u8((jump_address >> 8) & 0xff)
+	c.fun.chunk.code[offset + 3] = u8(jump_address & 0xff)
 }
 
 //
@@ -532,21 +537,21 @@ pub fn (mut c Compiler) patch_jump(jump_code_index int, jump_address int) {
 // 	c.fun.chunk.code[op_pos + i] = operand
 // }
 
-pub fn (c &Compiler) code_end() int {
-	return c.fun.chunk.code.len
+pub fn (c &Compiler) code_end() u32 {
+	return u32(c.fun.chunk.code.len)
 }
 
-pub fn (mut c Compiler) patch_ends(op_end bc.OpCode, from int) {
+pub fn (mut c Compiler) patch_ends(op_end bc.OpCode, from u32) {
 	assert op_end in [bc.OpCode.code_end, .loop_end]
 	// Find any placeholder instructions (which will be .code_end in the bytecode) and replace them with real jumps to *current* position.
 	mut i := from
 	code_end := c.code_end()
 	for i < code_end {
 		op_code := unsafe { bc.OpCode(c.fun.chunk.code[i]) }
-		op_size := bc.Chunk.instruction_size(op_code)
+		op_size := u32(bc.Chunk.instruction_size(op_code))
 		if op_code == op_end {
 			c.fun.chunk.code[i] = u8(bc.OpCode.jump)
-			c.patch_jump(i, code_end)
+			c.patch_jump(int(i), code_end)
 		} else {
 			// Next instruction and it's operands
 			i += op_size
@@ -554,9 +559,8 @@ pub fn (mut c Compiler) patch_ends(op_end bc.OpCode, from int) {
 	}
 }
 
-pub fn (mut c Compiler) emit_loop(loop_start int) int {
-	assert loop_start >= 0 && loop_start <= max_u16
-	ci := c.emit_op_short(.loop, u16(loop_start))
+pub fn (mut c Compiler) emit_loop(loop_start u32) int {
+	ci := c.emit_op_u32(.loop, loop_start)
 	return ci // code index where '.loop' was inserted
 }
 

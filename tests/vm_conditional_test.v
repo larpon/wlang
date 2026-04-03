@@ -27,25 +27,25 @@ fn test_chunk_state_for_if_tail_expr() {
 
 	// av.disassemble('${@FN}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 15
+	assert acl.fun.chunk.code.len == 19
 	// 0000
 	assert acl.fun.chunk.code[0..1] == [u8(OpCode.true)]
 	// 0001
-	assert acl.fun.chunk.code[1..2] == [u8(OpCode.jump_if_false)] //, X, X]
-	// 0004
-	assert acl.fun.chunk.code[4..5] == [u8(OpCode.pop)]
-	// 0005
-	assert acl.fun.chunk.code[5..7] == [u8(OpCode.constant), 0]
+	assert acl.fun.chunk.code[1..2] == [u8(OpCode.jump_if_false)] //, X, X, X, X]
+	// 0006
+	assert acl.fun.chunk.code[6..7] == [u8(OpCode.pop)]
 	// 0007
-	assert acl.fun.chunk.code[7..8] == [u8(OpCode.jump)] //, X, X]
-	// 0010
-	assert acl.fun.chunk.code[10..11] == [u8(OpCode.pop)]
-	// 0011
-	assert acl.fun.chunk.code[11..13] == [u8(OpCode.constant), 1]
-	// 0013
-	assert acl.fun.chunk.code[13..14] == [u8(OpCode.pop)]
+	assert acl.fun.chunk.code[7..9] == [u8(OpCode.constant), 0]
+	// 0009
+	assert acl.fun.chunk.code[9..10] == [u8(OpCode.jump)] //, X, X, X, X]
 	// 0014
-	assert acl.fun.chunk.code[14..15] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[14..15] == [u8(OpCode.pop)]
+	// 0015
+	assert acl.fun.chunk.code[15..17] == [u8(OpCode.constant), 1]
+	// 0017
+	assert acl.fun.chunk.code[17..18] == [u8(OpCode.pop)]
+	// 0018
+	assert acl.fun.chunk.code[18..19] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == 2
 	assert acl.fun.chunk.constants[0] == Value(10)
@@ -64,28 +64,28 @@ fn test_chunk_state_for_if_else_tail_expr() {
 
 	// av.disassemble('${@FN}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 17
+	assert acl.fun.chunk.code.len == 21
 
 	// 0000
 	assert acl.fun.chunk.code[0..1] == [u8(OpCode.true)]
 	// 0001
-	assert acl.fun.chunk.code[1..2] == [u8(OpCode.jump_if_false)] //, X, X]
-	// 0004
-	assert acl.fun.chunk.code[4..5] == [u8(OpCode.pop)]
-	// 0005
-	assert acl.fun.chunk.code[5..7] == [u8(OpCode.constant), 0]
+	assert acl.fun.chunk.code[1..2] == [u8(OpCode.jump_if_false)] //, X, X, X, X]
+	// 0006
+	assert acl.fun.chunk.code[6..7] == [u8(OpCode.pop)]
 	// 0007
-	assert acl.fun.chunk.code[7..8] == [u8(OpCode.jump)] //, X, X]
-	// 0010
-	assert acl.fun.chunk.code[10..11] == [u8(OpCode.pop)]
-	// 0011
-	assert acl.fun.chunk.code[11..13] == [u8(OpCode.constant), 1]
-	// 0013
-	assert acl.fun.chunk.code[13..15] == [u8(OpCode.constant), 2]
+	assert acl.fun.chunk.code[7..9] == [u8(OpCode.constant), 0]
+	// 0009
+	assert acl.fun.chunk.code[9..10] == [u8(OpCode.jump)] //, X, X, X, X]
+	// 0014
+	assert acl.fun.chunk.code[14..15] == [u8(OpCode.pop)]
 	// 0015
-	assert acl.fun.chunk.code[15..16] == [u8(OpCode.pop)]
-	// 0016
-	assert acl.fun.chunk.code[16..17] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[15..17] == [u8(OpCode.constant), 1]
+	// 0017
+	assert acl.fun.chunk.code[17..19] == [u8(OpCode.constant), 2]
+	// 0019
+	assert acl.fun.chunk.code[19..20] == [u8(OpCode.pop)]
+	// 0020
+	assert acl.fun.chunk.code[20..21] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == 3
 	assert acl.fun.chunk.constants[0] == Value(10)
