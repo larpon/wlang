@@ -293,11 +293,11 @@ This is probably OK if it is something guarded by compile time logic like:
 				mut depqi := '${type_scope.name}.${ident_type.ident()}'
 				if ident_type is types.FnType {
 					depqi = '${type_scope.name}.${ident}'
-					if fqi == depqi {
-						// recursive function
-						unsafe {
-							goto todo_goto
-						}
+				}
+				if fqi == depqi {
+					// self-reference, recursive fn or type used within its own scope
+					unsafe {
+						goto todo_goto
 					}
 				}
 				p.facts.solver.add_once(fqi, [depqi])

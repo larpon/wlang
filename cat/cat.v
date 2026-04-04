@@ -201,7 +201,14 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 						if value is ast.FnExpr {
 							fn_expr := value
 							if fn_expr.is_method {
-								st_ident := (fn_expr.params[0].type as types.Struct).ident
+								receiver_type := fn_expr.params[0].type
+								st_ident := if receiver_type is types.Struct {
+									receiver_type.ident
+								} else if receiver_type is types.Enum {
+									receiver_type.ident
+								} else {
+									receiver_type.ident()
+								}
 								if st_ident == type {
 									// dump('found FQI (method) ${fqi}')
 								}
@@ -227,6 +234,14 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 				} else if tl_stmt is ast.StructDeclStmt {
 					if tl_stmt.scope_id == module_id && tl_stmt.ident == ident {
 						// dump('found FQI (struct) ${fqi}')
+						code_ast.body.delete(j)
+						delete_indicies << i
+						new_top_level << stmt_id
+						break
+					}
+				} else if tl_stmt is ast.EnumDeclStmt {
+					if tl_stmt.scope_id == module_id && tl_stmt.ident == ident {
+						// dump('found FQI (enum) ${fqi}')
 						code_ast.body.delete(j)
 						delete_indicies << i
 						new_top_level << stmt_id
