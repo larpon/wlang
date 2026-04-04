@@ -38,10 +38,6 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 	}
 
 	// Compile AST as-is in this state
-	mut nc := vm.make_compiler(vm.CompilerConfig{ facts: c.facts })
-	nc.init(.script)
-	c.comptime_compiler = nc
-
 	mut nc_2 := vm.make_compiler(vm.CompilerConfig{ facts: c.facts })
 	nc_2.init(.script)
 	c.comptime_if_compiler = nc_2
@@ -702,9 +698,7 @@ fn (mut c Cat) comptime_run_expr(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 			// Clone the AST, append the call, compile it, run it, get the value it leaves on the stack
 			// TODO: the compile should probably only handle true const nodes, e.g. not `x := y`
 			// OPTIMIZE: Hard to cache all this, think of something at a later point in time
-			mut nc := vm.Compiler{
-				...c.comptime_compiler
-			}
+			mut nc := vm.make_compiler(vm.CompilerConfig{ facts: c.facts })
 			// AssertStmts are runtime-only; skip them in the comptime clone to avoid
 			// evaluating assertions against not-yet-resolved comptime values.
 			mut clone_body := code_ast.body.filter(code_ast.stmt(it) !is ast.AssertStmt)

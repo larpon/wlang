@@ -47,7 +47,6 @@ pub mut:
 
 struct ComptimeState {
 	facts       &Facts
-	compiler    vm.Compiler
 	if_compiler vm.Compiler
 	calls       u16
 }
@@ -63,7 +62,6 @@ pub:
 pub struct Cat {
 mut:
 	facts                &Facts
-	comptime_compiler    vm.Compiler
 	comptime_if_compiler vm.Compiler
 	comptime_calls       u16
 	comptime_stack       []ComptimeState
@@ -74,7 +72,6 @@ mut:
 fn (mut c Cat) push_comptime_state() {
 	c.comptime_stack << ComptimeState{
 		facts:       c.facts
-		compiler:    c.comptime_compiler
 		if_compiler: c.comptime_if_compiler
 		calls:       c.comptime_calls
 	}
@@ -83,7 +80,6 @@ fn (mut c Cat) push_comptime_state() {
 fn (mut c Cat) pop_comptime_state() {
 	state := c.comptime_stack.pop()
 	c.facts = state.facts
-	c.comptime_compiler = state.compiler
 	c.comptime_if_compiler = state.if_compiler
 	c.comptime_calls = state.calls
 }
