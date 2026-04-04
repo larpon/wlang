@@ -7,7 +7,6 @@ import w
 import w.ast
 import w.dag
 import w.token
-import w.vm
 import w.facts as _ { Facts, ScopeKey, Usage }
 import w.types
 
@@ -46,9 +45,8 @@ pub mut:
 }
 
 struct ComptimeState {
-	facts       &Facts
-	if_compiler vm.Compiler
-	calls       u16
+	facts &Facts
+	calls u16
 }
 
 pub struct PreParsedFile {
@@ -61,26 +59,23 @@ pub:
 
 pub struct Cat {
 mut:
-	facts                &Facts
-	comptime_if_compiler vm.Compiler
-	comptime_calls       u16
-	comptime_stack       []ComptimeState
-	module_solver        dag.Solver // accumulates imports for cycle detection. Not saved/restored in ComptimeState intentionally.
-	pre_parsed           map[string]PreParsedFile
+	facts          &Facts
+	comptime_calls u16
+	comptime_stack []ComptimeState
+	module_solver  dag.Solver // accumulates imports for cycle detection. Not saved/restored in ComptimeState intentionally.
+	pre_parsed     map[string]PreParsedFile
 }
 
 fn (mut c Cat) push_comptime_state() {
 	c.comptime_stack << ComptimeState{
-		facts:       c.facts
-		if_compiler: c.comptime_if_compiler
-		calls:       c.comptime_calls
+		facts: c.facts
+		calls: c.comptime_calls
 	}
 }
 
 fn (mut c Cat) pop_comptime_state() {
 	state := c.comptime_stack.pop()
 	c.facts = state.facts
-	c.comptime_if_compiler = state.if_compiler
 	c.comptime_calls = state.calls
 }
 

@@ -37,36 +37,6 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 		return error('(${@FILE_LINE}) too much recursion (> 50 calls), that usually means some compile time logic does not resolve as it should. Here is the stats:\n${c.facts.stats.comptime}')
 	}
 
-	// Compile AST as-is in this state
-	mut nc_2 := vm.make_compiler(vm.CompilerConfig{ facts: c.facts })
-	nc_2.init(.script)
-	c.comptime_if_compiler = nc_2
-
-	// TODO: find a smoother solution for these ...
-	// Pre-register all method global indices so that when comptime_top_level
-	// compiles method bodies (in source order), cross-method calls resolve
-	// correctly regardless of declaration order. comptime_if_compiler skips
-	// main, so we count only non-main DeclStmts to predict the global index.
-	{
-		mut virt_idx := 0
-		for stmt_id in code_ast.body {
-			stmt := code_ast.stmt(stmt_id)
-			if stmt is ast.DeclStmt {
-				value := code_ast.expr(stmt.value)
-				if value is ast.FnExpr {
-					if value.ident == w.c_main_fn_ident {
-						// main is skipped by comptime_if_compiler
-						continue
-					}
-					if value.is_method {
-						c.facts.vm_struct_method_index_set(value.scope_id(), virt_idx)
-					}
-				}
-				virt_idx++
-			}
-		}
-	}
-
 	// resolve top-level
 	c.comptime_top_level(mut code_ast)!
 	if code_ast.errors.len > 0 {
@@ -147,18 +117,7 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 				}
 			}
 			ast.DeclStmt {
-				mut is_main := false
 				value_expr := code_ast.expr(stmt.value)
-				if value_expr is ast.FnExpr {
-					if value_expr.ident == w.c_main_fn_ident {
-						is_main = true
-					}
-				}
-				if !is_main {
-					c.comptime_if_compiler.ast = unsafe { &code_ast }
-					c.comptime_if_compiler.stmt(stmt_id)
-				}
-
 				// TODO: Resolve module.member references
 
 				mut val := stmt.value
@@ -492,22 +451,43 @@ fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.S
 	expr_stmt := (code_ast.stmt(stmt.stmt) as ast.ExprStmt)
 	if_stmt := (code_ast.expr(expr_stmt.expr) as ast.IfExpr)
 
-	mut c_nc := vm.Compiler{
-		...c.comptime_if_compiler
+	mut nc := vm.make_compiler(vm.CompilerConfig{ facts: c.facts })
+	// Exclude AssertStmts (runtime-only) and fn main (its body may reference
+	// not-yet-resolved module members that would panic the temporary compiler).
+	mut clone_body := []ast.StmtId{}
+	for stmt_id in code_ast.body {
+		s := code_ast.stmt(stmt_id)
+		if s is ast.AssertStmt {
+			continue
+		}
+		if s is ast.DeclStmt {
+			if s.ident == w.c_main_fn_ident {
+				continue
+			}
+		}
+		clone_body << stmt_id
 	}
-	c_nc.ast = unsafe { &code_ast }
-	tmp_expr_stmt_id := code_ast.make_stmt(ast.ExprStmt{
+	mut code_ast_clone := ast.AST{
+		type:     code_ast.type
+		body:     clone_body
+		scope_id: code_ast.scope_id
+		exprs:    code_ast.exprs.clone()
+		stmts:    code_ast.stmts.clone()
+	}
+	code_ast_clone.body << code_ast_clone.make_stmt(ast.ExprStmt{
 		expr: if_stmt.cond
 	})
-	c_nc.stmt(tmp_expr_stmt_id)
+	nc.init(.script)
+	nc.compile(code_ast_clone)!
 	closure := bc.Closure{
 		fun: bc.Fn{
 			arity:      0
-			chunk:      c_nc.chunk()
+			chunk:      nc.chunk()
 			name:       '<temporary \$if>'
-			num_locals: c_nc.get_peak_symbol_definitions()
+			num_locals: nc.get_peak_symbol_definitions()
 		}
 	}
+	nc.shutdown()
 	mut v := vm.make()
 	v.stack_push(closure)
 	v.call(closure, closure.fun.arity) or {}
