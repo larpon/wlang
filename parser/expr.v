@@ -968,7 +968,7 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 		)
 	}
 
-	member_result := ast.MemberExpr{
+	member_expr := ast.MemberExpr{
 		pos:      start_pos
 		ident:    ident.lexeme
 		left:     left
@@ -976,9 +976,10 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 	}
 
 	if p.mode == .normal {
-		left_expr := p.ast.expr(left)
-		if left_expr is ast.IdentExpr {
-			l_ident := left_expr.value
+		leftmost := member_expr.left_most(p.ast)
+		// left_expr := p.ast.expr(left)
+		if leftmost is ast.IdentExpr {
+			l_ident := leftmost.value
 			r_ident := ident.lexeme
 
 			// TODO: handle module idents
@@ -987,7 +988,7 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 				type_opt, _ := p.facts.find_type(l_ident, p.facts.key)
 				if type_obj := type_opt {
 					if type_obj is types.Enum {
-						return p.ast.make_expr(member_result)
+						return p.ast.make_expr(member_expr)
 					}
 				}
 				if l_ident !in p.facts.stats.all_imports {
@@ -997,7 +998,7 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 						eprintln('TODO: (${@FILE_LINE}) type of ident "${l_ident}", is an import and should be dealt with after imports?')
 					}
 				}
-				return p.ast.make_expr(member_result)
+				return p.ast.make_expr(member_expr)
 			}
 			l_type_obj, l_type_scope := p.facts.find_type_or_error(l_var_obj.type.ident(),
 				p.facts.key) or {
@@ -1009,9 +1010,13 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 				dep_fqi := '${l_type_scope.name}.${l_type_obj.ident}.${r_ident}'
 				p.facts.solver.add_once(fqi, [dep_fqi])
 			}
+		} else if leftmost is ast.CallExpr {
+		} else if leftmost is ast.ContextExpr {
+		} else {
+			panic('(${@FILE_LINE}) left-most of MemberExpr should always be an identifier, a call or context expression, but got "${leftmost.type_name()}"')
 		}
 	}
-	return p.ast.make_expr(member_result)
+	return p.ast.make_expr(member_expr)
 }
 
 // <ident>{ f1: <expr>, f2: ... }
