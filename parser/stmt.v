@@ -1544,10 +1544,17 @@ This is probably OK if it is something guarded by compile time logic like:
 						return error('(${@FILE_LINE}) error inserting "${var_ident}" (MemberExpr.left) to scope "${scope.name}": ${err.msg()}')
 					}
 				} else {
-					return error('(${@FILE_LINE}) error ... needs more work')
+					return error('TODO: (${@FILE_LINE}) error ... needs more work')
 				}
+			} else if left_expr is ast.MemberExpr {
+				// module-qualified value e.g. `mod.Enum.value`
+				leftmost := var_value_expr.left_most(p.ast)
+				if leftmost is ast.IdentExpr && leftmost.value in p.facts.stats.all_imports {
+					return
+				}
+				return error('TODO: (${@FILE_LINE}) error anything other than MemberExpr.left.IdentExpr needs work')
 			} else {
-				return error('(${@FILE_LINE}) error anything other than MemberExpr.left.IdentExpr needs work')
+				return error('TODO: (${@FILE_LINE}) error anything other than MemberExpr.left.IdentExpr needs work')
 			}
 		}
 		ast.IntegerLitExpr {

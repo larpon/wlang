@@ -682,11 +682,14 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 						module_scope_key := ScopeKey.from_id(module_id)
 						type_opt, _ := facts.find_type(callee.ident, module_scope_key)
 						if type_opt != none {
-							assert type_opt is types.FnType
-							ident_scope_id := '${module_id}.${callee.ident}'
-							facts.update_usage(expr.scope_id, ident_scope_id,
-								references: 1
-							)
+							if type_opt is types.FnType {
+								ident_scope_id := '${module_id}.${callee.ident}'
+								facts.update_usage(expr.scope_id, ident_scope_id,
+									references: 1
+								)
+							} else {
+								eprintln('TODO: (${@FILE_LINE}) unhandled type "${type_opt.type_name()}"')
+							}
 						}
 					} else {
 						var_opt, _ := facts.find_var(ident_left, key)

@@ -389,7 +389,30 @@ This can happen if "${ident_left}" is a module, figure out how far we can do com
 or how much can be done at run time...')
 				}
 			} else if left_expr is ast.MemberExpr {
-				// Nested struct member access (e.g., o.inner.value)
+				// Check for mod.Enum.field pattern
+				leftmost := expr.left_most(c.ast)
+				if leftmost is ast.IdentExpr {
+					module_alias := leftmost.value
+					enum_type_name := left_expr.ident
+					if module_ := c.facts().modules[module_alias] {
+						module_scope_key := ScopeKey.from_id(module_.scope_id)
+						type_opt, _ := c.facts().find_type(enum_type_name, module_scope_key)
+						if type_obj := type_opt {
+							if type_obj is types.Enum {
+								if type_obj.has_field(ident) {
+									field := type_obj.get_field(ident) or { panic('unreachable') }
+									c.emit_constant(bc.Value(bc.Enum{
+										ident:       type_obj.ident
+										field_ident: field.ident
+										value:       field.value
+									}))
+									return
+								}
+							}
+						}
+					}
+				}
+				// Fallback of nested struct member access (e.g. `o.inner.value`)
 				c.expr(expr.left)
 				c.emit_constant(ident)
 				c.emit_op(.member_get)
@@ -645,7 +668,11 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 							c.ast = unsafe { &module_ }
 							c.expr(stmt.value)
 							c.ast = saved_ast
-							break
+							for arg_expr in expr.args {
+								c.expr(arg_expr)
+							}
+							c.emit_op_byte(.call, u8(arg_count))
+							return
 						}
 					}
 				}
