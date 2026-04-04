@@ -217,6 +217,7 @@ fn (mut c Cat) comptime_import_cached(mut code_ast ast.AST, cached PreParsedFile
 	c.push_comptime_state()
 	c.facts = facts
 
+	// TODO: why not `.prepare & .comptime & .resolve_types`?
 	finalize_config := FinalizeConfig{
 		stages: ~Stage.zero() ^ .rewrite ^ .checker ^ .post_comptime ^ .sanity_checks
 	}
