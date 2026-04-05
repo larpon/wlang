@@ -39,16 +39,18 @@ pub fn (mut c Cat) pre_parse(tokens []token.Token, config PreParseConfig) ! {
 
 	assert tokens.len > 0
 	// Get input from pos of first token
-	// input_id := tokens[0].pos().input_id
+	input_id := tokens[0].pos().input_id
 
 	if config.include_builtin {
 		c.include_builtin()!
 	}
 
-	// TODO: convert to be based on tokens instead of whole AST
-	// $if !no_parallel ? {
-	// 	if config.parallel {
-	// 		c.parallel_pre_parse(code_ast, config.input)!
-	// 	}
-	// }
+	$if !no_parallel ? {
+		if config.parallel {
+			input := c.facts.get_input(input_id) or {
+				return error('(${@FILE_LINE}) could not locate input from id "${input_id}"')
+			}
+			c.parallel_pre_parse(tokens, input)!
+		}
+	}
 }

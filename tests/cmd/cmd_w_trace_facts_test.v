@@ -82,6 +82,41 @@ println(s)'
 	},
 ]
 
+fn test_trace_facts_pre_parse_cache() {
+	w_bin := build_w_trace_facts()
+
+	main_w := os.join_path(os.real_path(@VMODROOT), 'tests', 'cat', 'parallel_test_1',
+		'main.w')
+	assert os.is_file(main_w), 'test file not found: ${main_w}'
+
+	res := os.execute('"${w_bin}" "${main_w}"')
+	assert res.exit_code == 0, 'exit code ${res.exit_code}\n${res.output}'
+
+	// Files discovered by parallel pre-parse must be served from cache,
+	// never re-parsed by the comptime stage.
+	must_be_cached := ['test_parallel', 'math', 'helper']
+	mut errs := []string{}
+	for alias in must_be_cached {
+		cache_hit := 'using pre-parsed cached file for "${alias}"'
+		fallback := 'importing "${alias}" from entry point'
+		if !res.output.contains(cache_hit) {
+			errs << '"${alias}": cache hit line not found'
+		}
+		if res.output.contains(fallback) {
+			errs << '"${alias}": fallback import line found (should have been cached)'
+		}
+	}
+
+	if errs.len > 0 {
+		for e in errs {
+			eprintln('[ERROR] ${e}')
+		}
+		eprintln('full output:\n${res.output}')
+		assert false, '${errs.len} pre-parse cache check(s) failed'
+	}
+	eprintln('[OK] pre-parse cache used for: ${must_be_cached}')
+}
+
 fn test_trace_facts_output() {
 	w_bin := build_w_trace_facts()
 
