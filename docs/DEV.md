@@ -19,6 +19,8 @@ use V at this commit.
   referenced.
 * "Parse" out `$load`s on token level, replace with "missing-token-ID"-token, send to "open and lex" and merge
   in token stream, when done - OR open and merge directly?
+* Strongly consider requiring a `fn main()` in *all* W programs, aka. no scripting mode (complicates everything).
+
 
 ## Ideas
 
@@ -33,8 +35,8 @@ Then parse files normally, this ensures all types are known in a normal parse mo
 
 ### Checker Remember TO DO
 
-* Check for programs with only imports or loads (no actual statement)
-* Check for empty files
+* Check + error for programs with only imports or loads (no actual statement)
+* Check + error for empty files (whitespace tokens/default ignored parser tokens)
 
 ### Find a subtle way to show if code is running at compile time vs. run time...
 
@@ -47,10 +49,3 @@ Confusing when debugging code execution ... maybe hint via `RT` and `CT` in debu
 * Compile time `$error_ast('error message')` for emitting an AST error
 * Compile time `$println('message')`
 * Support runtime `eprintln()` and compile time `$eprintln()`
-
-### Weird stuff
-
-```bash
-v run cmd/w.v tests/vm/comptime_const_use_in_run_fn_expr.__TODO__w
-```
-
