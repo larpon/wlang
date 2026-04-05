@@ -39,13 +39,12 @@ fn point_sum(x int, y int) int {
   return p.x + p.y
 }
 
-// TODO: these do not work:
-// fn is_loaded_green() bool {
-//   c := LoadedColor.green
-//   return c == LoadedColor.green
-// }
-//
-// fn loaded_point_sum(x int, y int) int {
-//   p := LoadedPoint{x: x, y: y}
-//   return p.x + p.y
-// }
+fn is_loaded_green() bool {
+  c := LoadedColor.green
+  return c == LoadedColor.green
+}
+
+fn loaded_point_sum(x int, y int) int {
+  p := LoadedPoint{x: x, y: y}
+  return p.x + p.y
+}

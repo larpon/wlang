@@ -4,6 +4,7 @@ import vxt
 const c_cmd_root_path = os.join_path(os.real_path(@VMODROOT), 'cmd')
 const c_programs_path = os.join_path(os.real_path(@DIR), 'w', 'programs')
 
+// TODO: include this important parallel/non-parallel test: tests/cat/parallel_test_1/main.w
 const c_non_trivial_programs = [
 	'fibonacci.w',
 	'struct_method.w',

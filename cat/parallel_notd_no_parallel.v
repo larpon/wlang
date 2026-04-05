@@ -4,26 +4,12 @@ module cat
 
 import runtime
 import w
-import w.ast
 import w.token
 import w.facts as _ { Facts, ScopeKey }
 import w.lexer
 import w.parser
 
 const c_num_parse_workers = runtime.nr_cpus()
-
-enum ParseJobType {
-	import
-	load
-}
-
-struct ParseJob {
-	type      ParseJobType
-	file_path string
-	alias     string
-	scope_key ScopeKey
-	input_id  w.InputId
-}
 
 struct ParseJobResult {
 	file_path string
@@ -77,6 +63,10 @@ fn do_parse_job(job ParseJob) ParseJobResult {
 	result_scope_key := if job.type == .import { facts.key } else { job.scope_key }
 	reset_key := result_scope_key
 
+	// Pre-register types from $load directives so the full parse can see them.
+	// OPTIMIZE: do not run this if no `$load` tokens are generated
+	pre_load_types(tokens, job.file_path, mut facts, reset_key)
+
 	mut p := parser.make(
 		tokens:    tokens
 		buffer:    l.buffer
@@ -104,147 +94,6 @@ fn do_parse_job(job ParseJob) ParseJobResult {
 			errors: p.errors
 		}
 	}
-}
-
-// string_token_value returns the string content of a token, stripping its delimiter.
-fn string_token_value(tok token.Token) string {
-	if tok.lexeme.len < 2 {
-		return tok.lexeme
-	}
-	delim := tok.lexeme[0].ascii_str()
-	return tok.lexeme.trim(delim)
-}
-
-// next_meaningful returns the index of the next non-ignored token at or after start.
-fn next_meaningful(tokens []token.Token, start int) int {
-	mut i := start
-	for i < tokens.len && tokens[i].kind in parser.c_default_ignored_tokens {
-		i++
-	}
-	return i
-}
-
-// scan_alias looks for an optional `as <ident>` clause starting after the given index.
-fn scan_alias(tokens []token.Token, after int) ?string {
-	ai := next_meaningful(tokens, after)
-	if ai < tokens.len && tokens[ai].kind == .key_as {
-		li := next_meaningful(tokens, ai + 1)
-		if li < tokens.len && tokens[li].kind == .ident {
-			return tokens[li].lexeme
-		}
-	}
-	return none
-}
-
-// discover_parse_jobs_from_tokens scans a token slice for $import/$load and returns ParseJobs.
-fn discover_parse_jobs_from_tokens(tokens []token.Token, source_file string, parent_scope_key ScopeKey) []ParseJob {
-	mut jobs := []ParseJob{}
-	mut i := 0
-	for i < tokens.len {
-		if tokens[i].kind == .dollar {
-			ni := next_meaningful(tokens, i + 1)
-			if ni < tokens.len && tokens[ni].kind == .ident {
-				match tokens[ni].lexeme {
-					'import' {
-						si := next_meaningful(tokens, ni + 1)
-						if si < tokens.len {
-							src := tokens[si]
-							mut alias := ''
-							mut file_path := ''
-							if src.kind == .ident {
-								alias = scan_alias(tokens, si + 1) or { src.lexeme }
-								file_path = resolve_import_path_from_ident(src.lexeme) or {
-									i++
-									continue
-								}
-							} else if src.kind == .string {
-								alias = scan_alias(tokens, si + 1) or {
-									i++
-									continue
-								}
-								file_path = resolve_import_path_from_string(string_token_value(src),
-									source_file) or {
-									i++
-									continue
-								}
-							}
-							if file_path != '' && alias != '' {
-								jobs << ParseJob{
-									type:      .import
-									file_path: file_path
-									alias:     alias
-								}
-							}
-						}
-						i = ni
-					}
-					'load' {
-						si := next_meaningful(tokens, ni + 1)
-						if si < tokens.len && tokens[si].kind == .string {
-							file_path := resolve_load_path(string_token_value(tokens[si]),
-								source_file) or {
-								i++
-								continue
-							}
-							jobs << ParseJob{
-								type:      .load
-								file_path: file_path
-								scope_key: parent_scope_key
-							}
-						}
-						i = ni
-					}
-					else {}
-				}
-			}
-		}
-		i++
-	}
-	return jobs
-}
-
-// discover_parse_jobs scans a parsed AST for $import/$load statements and returns ParseJobs.
-fn discover_parse_jobs(code_ast ast.AST, source_file string, parent_scope_key ScopeKey) []ParseJob {
-	mut jobs := []ParseJob{}
-	for stmt_id in code_ast.body {
-		stmt := code_ast.stmt(stmt_id)
-		if stmt is ast.CompTimeStmt {
-			match stmt.ident {
-				.import {
-					inner := code_ast.stmt(stmt.stmt)
-					if inner is ast.ImportStmt {
-						alias := inner.alias
-						file_path := resolve_import_path(code_ast, inner, source_file) or {
-							continue
-						}
-						jobs << ParseJob{
-							type:      .import
-							file_path: file_path
-							alias:     alias
-						}
-					}
-				}
-				.load {
-					inner := code_ast.stmt(stmt.stmt)
-					if inner is ast.ExprStmt {
-						str_expr := code_ast.expr(inner.expr)
-						if str_expr is ast.StringExpr {
-							file_path := resolve_load_path(str_expr.value, source_file) or {
-								continue
-							}
-							jobs << ParseJob{
-								type:      .load
-								file_path: file_path
-								scope_key: parent_scope_key
-							}
-						}
-					}
-				}
-				else {}
-			}
-		}
-	}
-	return jobs
 }
 
 // parallel_pre_parse pre-parses all reachable $import/$load files in parallel,

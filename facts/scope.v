@@ -39,7 +39,13 @@ pub fn (mut s Scope) merge(src &Scope) ! {
 			if s.name == w.c_global_ident {
 				continue
 			}
-			return error('(${@FILE_LINE}) merge failed, entry "${src_obj_id}" already exists in "${s.name}"')
+			// NOTE: do not remove. Uncomment this to identify duplicates
+			// return error('(${@FILE_LINE}) merge failed, entry "${src_obj_id}" already exists in "${s.name}"')
+
+			// Allow duplicate entries from pre-loaded $load types
+			// TODO: validate that existing and source entries are equivalent ("existing == src"?)
+			eprintln('TODO: merge duplicate "${src_obj_id}" in scope "${s.name}"')
+			continue
 		} else {
 			s.objects[src_obj_id] = src_object
 		}

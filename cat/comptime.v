@@ -398,6 +398,10 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	// before builtin's own entry is registered - causing infinite recursion.
 	facts.modules[alias] = ast.AST{}
 
+	// Pre-register types from $load directives so the full parse can see them.
+	// OPTIMIZE: do not run this if no `$load` tokens are generated
+	pre_load_types(tokens, module_file, mut facts, facts.key)
+
 	mut p := parser.make(
 		tokens:    tokens
 		buffer:    l.buffer
