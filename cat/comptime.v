@@ -178,6 +178,10 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 
 // comptime_import_cached uses a pre-parsed module AST+Facts instead of lexing+parsing.
 fn (mut c Cat) comptime_import_cached(mut code_ast ast.AST, cached PreParsedFile, alias string, module_file string) ! {
+	$if trace_comptime ? {
+		c.trace('>', @FN)
+		defer(fn) { c.trace('<', @FN) }
+	}
 	if cached.err != '' {
 		return error(cached.err)
 	}
@@ -240,6 +244,10 @@ fn (mut c Cat) comptime_import_cached(mut code_ast ast.AST, cached PreParsedFile
 
 // comptime_load_cached uses a pre-parsed file AST+Facts instead of lexing+parsing.
 fn (mut c Cat) comptime_load_cached(mut code_ast ast.AST, cached PreParsedFile, code_file_path string) ![]ast.StmtId {
+	$if trace_comptime ? {
+		c.trace('>', @FN)
+		defer(fn) { c.trace('<', @FN) }
+	}
 	if cached.err != '' {
 		return error(cached.err)
 	}
@@ -330,6 +338,9 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 
 	// Check pre-parse cache
 	if cached := c.pre_parsed[module_file] {
+		$if trace_facts ? {
+			eprintln('> cat ${@FN} using pre-parsed cached file for "${alias}" from entry point "${module_file}" ...')
+		}
 		c.comptime_import_cached(mut code_ast, cached, alias, module_file)!
 		return
 	}
@@ -533,6 +544,9 @@ fn (mut c Cat) comptime_load(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast
 
 	// Check pre-parse cache
 	if cached := c.pre_parsed[code_file_path] {
+		$if trace_facts ? {
+			eprintln('> cat ${@FN} using pre-parsed cached file from entry point "${code_file_path}" ...')
+		}
 		return c.comptime_load_cached(mut code_ast, cached, code_file_path)
 	}
 

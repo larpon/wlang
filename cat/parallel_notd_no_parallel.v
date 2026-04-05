@@ -152,6 +152,11 @@ fn discover_parse_jobs(code_ast ast.AST, source_file string, parent_scope_key Sc
 // parallel_pre_parse pre-parses all reachable $import/$load files in parallel,
 // populating c.pre_parsed for use by the comptime stage.
 pub fn (mut c Cat) parallel_pre_parse(code_ast ast.AST, main_input w.Input) ! {
+	$if trace_comptime ? {
+		c.trace('>', @FN)
+		defer(fn) { c.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
+	}
 	source_file := if main_input.type == .file { main_input.source } else { '' }
 	initial_jobs := discover_parse_jobs(code_ast, source_file, c.facts.key)
 	if initial_jobs.len == 0 {

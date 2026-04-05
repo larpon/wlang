@@ -53,8 +53,6 @@ pub fn compile(config Config) !(Closure, &Facts) {
 	mut facts := Facts.new()
 	mut acat := cat.make(facts: facts)
 
-	acat.include_builtin()!
-
 	input_id := facts.register_input(config.input)
 	input_u8 := config.input.to(.buffer_u8)!
 
@@ -73,6 +71,8 @@ pub fn compile(config Config) !(Closure, &Facts) {
 		return error(w_errors.trim('\n'))
 	}
 
+	acat.pre_parse(tokens, cat.PreParseConfig{ include_builtin: true, parallel: config.parallel })!
+
 	mut p := parser.make(
 		tokens: tokens
 		buffer: input_u8.buffer_u8
@@ -90,12 +90,6 @@ pub fn compile(config Config) !(Closure, &Facts) {
 			w_errors += errors.pretty(facts, error) + '\n'
 		}
 		return error(w_errors.trim('\n'))
-	}
-
-	$if !no_parallel ? {
-		if config.parallel {
-			acat.parallel_pre_parse(code_ast, config.input)!
-		}
 	}
 
 	acat.finalize(mut code_ast, config.cat_finalize_config)!

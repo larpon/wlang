@@ -15,7 +15,7 @@ $if time_cat ? || time_all ? {
 }
 
 @[flag]
-pub enum Stage {
+pub enum FinalizeStage {
 	prepare
 	comptime
 	resolve_types
@@ -27,7 +27,7 @@ pub enum Stage {
 
 @[params]
 pub struct FinalizeConfig {
-	stages Stage = ~Stage.zero()
+	stages FinalizeStage = ~FinalizeStage.zero()
 }
 
 @[params]
@@ -47,14 +47,6 @@ pub mut:
 struct ComptimeState {
 	facts &Facts
 	calls u16
-}
-
-pub struct PreParsedFile {
-pub:
-	ast    ast.AST
-	facts  &Facts = unsafe { nil }
-	errors []w.WError
-	err    string // fatal error message (empty = success)
 }
 
 pub struct Cat {
@@ -269,6 +261,9 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 
 // include_builtin implicitly includes the `builtin` module needed for W's builtin types and data structures.
 pub fn (mut c Cat) include_builtin() ! {
+	$if trace_facts ? {
+		eprintln('> cat ${@FN} ...')
+	}
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }

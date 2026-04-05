@@ -98,8 +98,6 @@ fn run_cat(file string) ![]w.WError {
 	mut facts := Facts.new()
 	mut acat := cat.make(facts: facts)
 
-	acat.include_builtin()!
-
 	input_id := facts.register_input(input)
 	input_u8 := input.to(.buffer_u8)!
 
@@ -117,6 +115,9 @@ fn run_cat(file string) ![]w.WError {
 		}
 		return error(w_errors.trim('\n'))
 	}
+
+	acat.pre_parse(tokens, cat.PreParseConfig{ include_builtin: true })!
+
 	mut p := parser.make(
 		tokens: tokens
 		buffer: l.buffer
