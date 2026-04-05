@@ -217,9 +217,8 @@ fn (mut c Cat) comptime_import_cached(mut code_ast ast.AST, cached PreParsedFile
 	c.push_comptime_state()
 	c.facts = facts
 
-	// TODO: why not `.prepare & .comptime & .resolve_types`?
 	finalize_config := FinalizeConfig{
-		stages: ~Stage.zero() ^ .rewrite ^ .checker ^ .post_comptime ^ .sanity_checks
+		stages: .prepare | .comptime | .resolve_types
 	}
 	c.finalize(mut module_ast, finalize_config)!
 	if module_ast.errors.len > 0 {
@@ -413,9 +412,8 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 
 	unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 
-	// run all stages except rewrite, checker, post_comptime and sanity_checks
 	finalize_config := FinalizeConfig{
-		stages: ~Stage.zero() ^ .rewrite ^ .checker ^ .post_comptime ^ .sanity_checks
+		stages: .prepare | .comptime | .resolve_types
 	}
 	c.finalize(mut module_ast, finalize_config)!
 	if module_ast.errors.len > 0 {
