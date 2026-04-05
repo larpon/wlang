@@ -30,6 +30,12 @@ pub:
 	buffer   []u8
 }
 
+pub struct Stats {
+pub mut:
+	comptime_load_count   u16
+	comptime_import_count u16
+}
+
 pub struct Lexer {
 mut:
 	index  int = -1
@@ -37,11 +43,16 @@ mut:
 	line   int = 1
 	lexeme string
 	prev   token.Token
+	stats  Stats
 pub:
 	config Config
 	buffer []u8
 pub mut:
 	errors []w.WError
+}
+
+pub fn (l &Lexer) stats() Stats {
+	return l.stats
 }
 
 pub fn (mut l Lexer) error(msg string, pos w.Pos) {
@@ -407,10 +418,16 @@ pub fn (mut l Lexer) identifier() token.Token {
 	}
 	l.lexeme += ch_ascii
 	mut ch_peek_1 := l.peek(1)
+	// TODO: de-dup these nearly identical code sections.
 	if !(is_alpha(ch_peek_1) || ch_peek_1.is_digit()) {
 		// TODO: Optimize looking up keywords instead of using "from"...
 		keyword_or_ident := if l.prev.kind == .dollar {
 			// compile time is always `$<ident>`, even keywords
+			match l.lexeme {
+				'load' { l.stats.comptime_load_count++ }
+				'import' { l.stats.comptime_import_count++ }
+				else {}
+			}
 			token.Kind.ident
 		} else {
 			token.Kind.from('key_' + l.lexeme) or { token.Kind.ident }
@@ -429,6 +446,11 @@ pub fn (mut l Lexer) identifier() token.Token {
 		// TODO: Optimize looking up keywords instead of using "from"...
 		keyword_or_ident := if l.prev.kind == .dollar {
 			// compile time is always `$<ident>`, even keywords
+			match l.lexeme {
+				'load' { l.stats.comptime_load_count++ }
+				'import' { l.stats.comptime_import_count++ }
+				else {}
+			}
 			token.Kind.ident
 		} else {
 			token.Kind.from('key_' + l.lexeme) or { token.Kind.ident }
