@@ -399,8 +399,9 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	facts.modules[alias] = ast.AST{}
 
 	// Pre-register types from $load directives so the full parse can see them.
-	// OPTIMIZE: do not run this if no `$load` tokens are generated
-	pre_load_types(tokens, module_file, mut facts, facts.key)
+	if l.stats().comptime_load_count > 0 {
+		pre_load_types(tokens, module_file, mut facts, facts.key)
+	}
 
 	mut p := parser.make(
 		tokens:    tokens
