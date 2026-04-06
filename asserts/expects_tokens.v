@@ -8,6 +8,47 @@ import w.token
 import w.lexer
 import w.errors
 
+// expect_token_lexeme asserts that each code snippet produces exactly the expected raw lexeme
+// for the first non-ignored token. Useful for verifying that the lexer preserves source text
+// (e.g. escape sequences) without modification.
+pub fn expect_token_lexeme(tests map[string]string, ignore []token.Kind) ! {
+	$if asserts_test_expect_fn_called ? {
+		assert false, '${@FN} was called'
+	}
+	assert tests.len > 0
+	for code_snippet, expected_lexeme in tests {
+		input := w.Input{
+			source: code_snippet
+			type:   .code
+		}
+
+		mut facts := Facts.new()
+		input_id := facts.register_input(input)
+		input_u8 := input.to(.buffer_u8)!
+
+		mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8)
+		tokens := l.lex_all()
+		if l.errors.len > 0 {
+			mut w_errors := ''
+			for error in l.errors {
+				w_errors += errors.pretty(facts, error) + '\n'
+			}
+			return error(w_errors.trim('\n'))
+		}
+
+		mut found := false
+		for tok in tokens {
+			if tok.kind in ignore {
+				continue
+			}
+			assert tok.lexeme == expected_lexeme, 'for `${code_snippet}`: expected lexeme `${expected_lexeme}`, got `${tok.lexeme}`'
+			found = true
+			break
+		}
+		assert found, 'no non-ignored token found for `${code_snippet}`'
+	}
+}
+
 pub fn expect_token_kind(tests map[string][]token.Kind, ignore []token.Kind) ! {
 	$if asserts_test_expect_fn_called ? {
 		assert false, '${@FN} was called'

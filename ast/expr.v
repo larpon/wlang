@@ -417,7 +417,7 @@ pub mut:
 	delim   string = "'"
 	value   string
 	hints   Hints = Hints.zero()
-	is_cstr bool // c'...' literal, produces a null-terminated &char pointer
+	is_cstr bool // c'...' literal, produces a null-terminated &char pointer.
 }
 
 // <type_ident>{...}

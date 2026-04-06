@@ -1,0 +1,14 @@
+s_newline := "hello\nworld"
+s_tab := "col1\tcol2"
+s_backslash := "back\\slash"
+s_double_quote := "say \"hi\""
+s_single_quote := "it\'s here"
+s_null := "null\0byte"
+s_cr := "cr\rreturn"
+sq_newline := 'hello\nworld'
+sq_tab := 'col1\tcol2'
+sq_backslash := 'back\\slash'
+sq_double_quote := 'say \"hi\"'
+sq_single_quote := 'it\'s here'
+sq_null := 'null\0byte'
+sq_cr := 'cr\rreturn'

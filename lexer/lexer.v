@@ -360,7 +360,7 @@ pub fn (mut l Lexer) strings() token.Token {
 			ch_peek_1 := l.peek(1)
 			if is_quote(ch_peek_1) {
 				l.next()
-				ch_ascii = '\\' + ch_ascii
+				ch_ascii = '\\' + ch_peek_1.ascii_str()
 			}
 		}
 

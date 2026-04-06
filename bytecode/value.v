@@ -148,6 +148,9 @@ pub fn (v Value) string() string {
 		Pointer {
 			'0x${v.hex()}'
 		}
+		string {
+			v
+		}
 		else {
 			v.literal().all_after("'").all_before("'")
 		}

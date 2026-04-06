@@ -344,7 +344,7 @@ pub fn (mut p Parser) string_expr() ast.ExprId {
 	return p.ast.make_expr(ast.StringExpr{
 		pos:   tok.pos()
 		delim: delim
-		value: tok.lexeme.trim(delim)
+		value: parse_string_expr_value(tok.lexeme)
 		hints: .const | .compile_time_const // TODO: in current phase all string expr are const (no interpolation)
 	})
 }
@@ -358,7 +358,7 @@ pub fn (mut p Parser) cstring_expr() ast.ExprId {
 	return p.ast.make_expr(ast.StringExpr{
 		pos:     tok.pos()
 		delim:   delim
-		value:   tok.lexeme.trim(delim)
+		value:   parse_string_expr_value(tok.lexeme)
 		hints:   .const | .compile_time_const
 		is_cstr: true
 	})

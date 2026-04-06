@@ -1,0 +1,14 @@
+newline:
+end
+tab:	here
+backslash:\here
+double_quote:"here
+single_quote:'here
+single_quote:'here
+newline:
+end
+tab:	here
+backslash:\here
+double_quote:"here
+double_quote:"here
+single_quote:'here
