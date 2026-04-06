@@ -239,7 +239,7 @@ pub fn (mut p Parser) ident_expr() ast.ExprId {
 					// If the inner type is a TRef (e.g. &SomeStruct), track the dependency on that named type.
 					inner := var_type.type
 					if inner is types.TRef {
-						fqi := p.facts.key.top_level_id()
+						fqi := var_scope.name
 						depqi := '${inner.scope_id}.${inner.ident}'
 						p.facts.solver.add_once(fqi, [depqi])
 					}
@@ -569,7 +569,7 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 				ident_left := left_expr.value
 				var_opt, _ := p.facts.find_var(ident_left, key)
 				if var_opt != none {
-					resolved := p.facts.resolve_type(var_opt.type, key)
+					resolved := p.facts.resolve_type(var_opt.type, key, ptr: false)
 					if resolved is types.Struct || resolved is types.Enum {
 						arguments << callee_expr.left
 					}
@@ -655,8 +655,14 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		}
 	})
 	// NOTE: done like this to solve parsing anon functions looking like this: `fn (a <type>) <type> {}`
-	if p.cur().kind == .lpar && p.peek(1).kind == .ident && p.peek(2).kind == .ident
-		&& p.peek(2).lexeme.starts_with_capital() {
+	t0 := p.cur()
+	t1 := p.peek(1)
+	t2, t2i := p.peek_over(2, p.index + 2)
+	t3, _ := p.peek_over(3, t2i)
+
+	is_value_receiver := t2.kind == .ident && t2.lexeme.starts_with_capital()
+	is_ref_receiver := t2.kind == .amp && t3.kind == .ident && t3.lexeme.starts_with_capital()
+	if t0.kind == .lpar && t1.kind == .ident && (is_value_receiver || is_ref_receiver) {
 		p.expect(.lpar) or {
 			return p.error_expr('(${@FILE_LINE}) error parsing start of receiver for method declaration statement ${err.msg()}',
 				pos: p.cur().pos()
@@ -671,7 +677,6 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 			)
 		}
 		receiver_type = p.type()
-
 		p.expect(.rpar) or {
 			return p.error_expr('(${@FILE_LINE}) no ")" found at end of method declaration statement ${err.msg()}',
 				pos: start_pos.extend(p.cur().pos())
@@ -817,15 +822,24 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		}
 		if is_method {
 			receiver := parameters[0]
-			mut struct_scope := p.facts.scope(ScopeKey.from_id('${scope_def.name}.${receiver.type.ident()}'))
+			receiver_base_ident := receiver.type.ident(ptr: false)
+			mut struct_scope := p.facts.scope(ScopeKey.from_id('${scope_def.name}.${receiver_base_ident}'))
 			struct_scope.insert(ident, types.Type(fn_type)) or { panic(err) }
 			// register the receiver in the function body scope
+			base_tref := types.TRef{
+				scope_id: scope_def.name
+				ident:    receiver_base_ident
+			}
+			// TODO: guard against &&+ptr as receiver
 			var := types.Var{
 				// pos: node.pos
 				ident: receiver.ident
-				type:  types.TRef{
-					scope_id: scope_def.name
-					ident:    receiver.type.ident()
+				type:  if receiver.type is types.Pointer {
+					types.Type(types.Pointer{
+						type: base_tref
+					})
+				} else {
+					types.Type(base_tref)
 				}
 			}
 			scope_body.insert(receiver.ident, var) or { panic(err) }
@@ -862,7 +876,7 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		// NOTE: for methods, the receiver is parameters[0], so the loop covers that case as well
 		for parameter in parameters {
 			if parameter.type !is types.Primitive {
-				fqi := '${scope_def.name}.${parameter.type.ident()}'
+				fqi := '${scope_def.name}.${parameter.type.ident(ptr: false)}'
 				p.facts.solver.add_once('${fqi}.${ident}', [fqi])
 			}
 		}
@@ -1000,13 +1014,17 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 				}
 				return p.ast.make_expr(member_expr)
 			}
-			l_type_obj, l_type_scope := p.facts.find_type_or_error(l_var_obj.type.ident(),
-				p.facts.key) or {
-				panic('(${@FILE_LINE}) could not get type of left ident "${l_var_obj.type.ident()}" in member expr, that is a sign of incomplete type parsing: ${err.msg()}')
+
+			l_var_obj_ident := l_var_obj.type.ident(ptr: false)
+
+			l_type_obj, l_type_scope := p.facts.find_type_or_error(l_var_obj_ident, p.facts.key) or {
+				panic('(${@FILE_LINE}) could not get type of left ident "${l_var_obj_ident}" in member expr, that is a sign of incomplete type parsing: ${err.msg()}')
 			}
 
 			if l_type_obj is types.Struct {
+				// TODO: how to handle `&Struct` ??
 				fqi := l_var_scope.name
+				// l_var_obj.type.ident()
 				dep_fqi := '${l_type_scope.name}.${l_type_obj.ident}.${r_ident}'
 				p.facts.solver.add_once(fqi, [dep_fqi])
 			}

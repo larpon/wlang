@@ -234,6 +234,16 @@ pub fn (mut v VM) call(callee bc.Closure, arg_count int) ! {
 		}
 	}
 	mut frame := v.new_frame(callee, v.stack_ip - arg_count)!
+	// pass-by-value receiver: clone the struct so mutations don't affect the caller's copy
+	if callee.fun.receiver_by_value {
+		receiver := v.stack[frame.bp]
+		if receiver is bc.Struct {
+			v.stack[frame.bp] = bc.Struct{
+				ident:  receiver.ident
+				fields: receiver.fields.clone()
+			}
+		}
+	}
 	// Propagate context from caller to callee (clone fields for scoped semantics)
 	// TODO: this allows for custom comptime fields, do we want this - and do we want it in the Frame even?
 	frame.context = bc.Struct{

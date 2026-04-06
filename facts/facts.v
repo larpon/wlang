@@ -381,17 +381,30 @@ pub fn (f &Facts) find_type(ident string, key ScopeKey, config FindConfig) (?typ
 	return none, unsafe { nil }
 }
 
+@[params]
+pub struct ResolveTypeOptions {
+pub:
+	ptr bool = true
+}
+
 // resolve_type resolves a types.Type through TRef indirection.
 // If the type is a TRef, looks up the referenced type; otherwise returns the type as-is.
-pub fn (f &Facts) resolve_type(type types.Type, key ScopeKey) types.Type {
+// With ptr: false, DO NOT unwrap Pointer types (including when a TRef resolves to a Pointer).
+pub fn (f &Facts) resolve_type(type types.Type, key ScopeKey, opts ResolveTypeOptions) types.Type {
+	mut resolved := type
 	if type is types.TRef {
 		tref := type as types.TRef
 		resolved_opt, _ := f.find_type(tref.ident, key)
-		if resolved := resolved_opt {
-			return resolved
+		if r := resolved_opt {
+			resolved = r
 		}
 	}
-	return type
+	if opts.ptr {
+		if resolved is types.Pointer {
+			return f.resolve_type((resolved as types.Pointer).type, key, opts)
+		}
+	}
+	return resolved
 }
 
 pub fn (f &Facts) find_type_or_error(ident string, key ScopeKey, config FindConfig) !(types.Type, &Scope) {
@@ -530,7 +543,7 @@ pub fn (mut f Facts) scope_enter(node ast.ScopeNode) {
 			match node {
 				ast.FnExpr {
 					if receiver := node.receiver() {
-						f.key.add(receiver.type.ident())
+						f.key.add(receiver.type.ident(ptr: false))
 					}
 					f.key.add(node.ident)
 				}

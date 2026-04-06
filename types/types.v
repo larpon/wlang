@@ -26,7 +26,21 @@ pub type Type = Err
 	| Enum
 	| FFILib
 
-pub fn (t Type) ident() string {
+@[params]
+pub struct IdentOptions {
+pub:
+	ptr bool = true
+}
+
+pub fn (t Type) ident(ido IdentOptions) string {
+	if !ido.ptr {
+		match t {
+			Pointer {
+				return t.type.ident(ido)
+			}
+			else {}
+		}
+	}
 	match t {
 		Primitive, Nil, Void, Pointer, Array, FnType, Map, String, Struct, Enum, Err, TRef, FFILib {
 			return t.ident()

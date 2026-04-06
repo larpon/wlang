@@ -34,7 +34,7 @@ struct User {
   name string
 }
 
-fn (u User) change_name(new_name string) string {
+fn (u &User) change_name(new_name string) string {
   u.name = new_name
 }
 

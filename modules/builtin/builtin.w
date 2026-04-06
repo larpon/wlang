@@ -42,7 +42,7 @@ struct Pop {
   gg u8 = 1
 }
 
-fn (p Pop) increase() {
+fn (p &Pop) increase() {
   p.gg++
 }
 // TODO: /end

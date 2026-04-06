@@ -356,6 +356,50 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						} else {
 							panic('(${@FILE_LINE}) expected struct or enum type for TRef "${obj_type.ident}" but got "${resolved_type.type_name()}"')
 						}
+					} else if obj_type is types.Pointer {
+						// Pointer to a named type (ref receiver): unwrap and resolve the inner type
+						mut mfacts := c.facts()
+						inner_resolved, resolved_scope := mfacts.find_type_or_error(obj_type.type.ident(
+							ptr: false
+						), ScopeKey.from_id(expr.scope_id)) or {
+							panic('(${@FILE_LINE}) could not resolve Pointer inner type "${obj_type.type.ident(
+								ptr: false
+							)}": ${err.msg()}')
+						}
+						match inner_resolved {
+							types.Struct {
+								if inner_resolved.has_field(ident) {
+									c.expr(expr.left)
+									c.emit_constant(ident)
+									c.emit_op(.member_get)
+								} else {
+									method_key := '${resolved_scope.name}.${inner_resolved.ident}.${ident}'
+									global_index := mfacts.vm_struct_method_index_get(method_key)
+									c.emit_op_byte(.get_global, u8(global_index))
+								}
+							}
+							types.Enum {
+								if inner_resolved.has_field(ident) {
+									field := inner_resolved.get_field(ident) or {
+										panic('unreachable')
+									}
+									c.emit_constant(bc.Value(bc.Enum{
+										ident:       inner_resolved.ident
+										field_ident: field.ident
+										value:       field.value
+									}))
+								} else {
+									method_key := '${resolved_scope.name}.${inner_resolved.ident}.${ident}'
+									global_index := mfacts.vm_struct_method_index_get(method_key)
+									c.emit_op_byte(.get_global, u8(global_index))
+								}
+							}
+							else {
+								panic('(${@FILE_LINE}) expected struct or enum inside Pointer for "${obj_type.type.ident(
+									ptr: false
+								)}" but got "${inner_resolved.type_name()}"')
+							}
+						}
 					} else {
 						panic('(${@FILE_LINE}) expected struct or enum type for ("${ident_left}" left hand side) of member ${ident} but got "${obj_type.type_name()}"')
 					}
@@ -601,10 +645,11 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 	nc.shutdown()
 
 	fun := bc.Fn{
-		arity:      arity
-		chunk:      chunk
-		name:       expr.ident
-		num_locals: num_locals
+		arity:             arity
+		chunk:             chunk
+		name:              expr.ident
+		num_locals:        num_locals
+		receiver_by_value: expr.is_method && expr.params[0].type !is types.Pointer
 	}
 	// NOTE: no need to restore "current": current = current->enclosing;
 	// NOTE: not on heap currently

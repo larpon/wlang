@@ -42,6 +42,9 @@ pub mut:
 	chunk      Chunk
 	name       string
 	num_locals int
+	// NOTE: This could arguably have been more clean to do via a dedicated OpCode.clone or similar.
+	// For now this works, and is simpler to track and reason about.
+	receiver_by_value bool // when `true`, the receiver arg is a stack copy, not a reference.
 }
 
 pub struct FFIFn {

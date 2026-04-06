@@ -198,6 +198,26 @@ pub fn (p &Parser) peek(n i8) token.Token {
 	return token.eof()
 }
 
+pub fn (p &Parser) peek_over(n i8, index_limit int) (token.Token, int) {
+	mut i := p.index + n
+	if i <= index_limit {
+		i = index_limit + 1
+	}
+	for {
+		peek := p.tokens[i] or { token.eof() }
+		if peek.kind in p.ignore { //}|| (p.mode == .fmt && peek.kind == .comment) {
+			if n > 0 {
+				i++
+			} else {
+				i--
+			}
+			continue
+		}
+		return peek, i
+	}
+	return token.eof(), -1
+}
+
 // check returns `true` if the current token matches `expected`, `false` otherwise.
 pub fn (mut p Parser) check(expected token.Kind) bool {
 	return p.cur().kind == expected

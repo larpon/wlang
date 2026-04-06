@@ -607,7 +607,7 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 							} else {
 								var_opt, _ := facts.find_var(ident_left, key)
 								if var_opt != none {
-									resolved := facts.resolve_type(var_opt.type, key)
+									resolved := facts.resolve_type(var_opt.type, key, ptr: true)
 									if resolved is types.Struct || resolved is types.Enum {
 										type_opt, type_scope := facts.find_type(resolved.ident(),
 											key)
@@ -689,7 +689,7 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 					} else {
 						var_opt, _ := facts.find_var(ident_left, key)
 						if var_opt != none {
-							resolved := facts.resolve_type(var_opt.type, key)
+							resolved := facts.resolve_type(var_opt.type, key, ptr: true)
 							if resolved is types.Struct || resolved is types.Enum {
 								type_opt, type_scope := facts.find_type(resolved.ident(),
 									key)
