@@ -1,3 +1,3 @@
 fn foo(x int) &int {
-	return x
+	return &x
 }
