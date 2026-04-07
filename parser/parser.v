@@ -257,7 +257,7 @@ pub fn (mut p Parser) match(kind token.Kind) bool {
 pub fn (mut p Parser) parse_types() {
 	$if time_parser ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('${p.config.wtrace.indent('>')} parser ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${p.config.wtrace.indent('*')} parser ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 	$if trace_parser ? {
 		eprintln('${p.config.wtrace.indent('>')} ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
@@ -291,7 +291,7 @@ pub fn (mut p Parser) parse_types() {
 pub fn (mut p Parser) parse() !ast.AST {
 	$if time_parser ? || time_all ? {
 		mut sw_total := time.new_stopwatch()
-		defer(fn) { eprintln('${p.config.wtrace.indent('>')} parser ${@FN} took ${sw_total.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${p.config.wtrace.indent('*')} parser ${@FN} took ${sw_total.elapsed().debug().all_after('ion: ')}') }
 	}
 	p.parse_types()
 	$if trace_parser ? {
@@ -300,7 +300,7 @@ pub fn (mut p Parser) parse() !ast.AST {
 	}
 	$if time_parser ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('${p.config.wtrace.indent('>')} parser ${@FN} AST took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${p.config.wtrace.indent('*')} parser ${@FN} AST took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 	p.reset()
 	p.mode = .normal

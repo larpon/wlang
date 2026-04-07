@@ -25,7 +25,7 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 	}
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('${c.wtrace.indent('>')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
 	if c.facts.stats.comptime.total() == 0 {
@@ -70,7 +70,7 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 	}
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('${c.wtrace.indent('>')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
 	// Build resolved body directly in code_ast.body so that each $run resolves to the body

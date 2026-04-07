@@ -83,7 +83,7 @@ pub fn (l &Lexer) done() bool {
 pub fn (mut l Lexer) lex_all() []token.Token {
 	$if time_lexer ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('${l.config.wtrace.indent('>')} lexer ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${l.config.wtrace.indent('*')} lexer ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 	mut tokens := []token.Token{}
 	for !l.done() {

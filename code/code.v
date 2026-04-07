@@ -26,7 +26,7 @@ pub:
 pub fn interpret(config Config) !(vm.Result, vm.VM, &Facts) {
 	$if time_code ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> code ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('* code ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 	closure, facts := compile(config)!
 	vm_config := vm.Config{
@@ -47,7 +47,7 @@ pub fn interpret(config Config) !(vm.Result, vm.VM, &Facts) {
 pub fn compile(config Config) !(Closure, &Facts) {
 	$if time_code ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> code ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('* code ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 	$if code_what_time ? {
 		eprintln('--- COMPILE TIME ---')

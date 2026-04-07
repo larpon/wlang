@@ -92,7 +92,7 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 	c.wtrace = c.wtrace.bump_level()
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('${c.wtrace.indent('>')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
 	if config.stages.has(.prepare) {
@@ -275,7 +275,7 @@ pub fn (mut c Cat) include_builtin() ! {
 	}
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('${c.wtrace.indent('>')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 	// implicitly `$import builtin` - uses a temporary AST for node allocation
 	mut tmp_ast := ast.AST{}
@@ -297,7 +297,7 @@ pub fn (mut c Cat) include_builtin() ! {
 fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('${c.wtrace.indent('>')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
 	// if code_ast.type == .module && code_ast.modules.len > 0 {
@@ -458,7 +458,7 @@ fn (mut c Cat) try_register_module_call_decl(scope_id string, var_ident string, 
 pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('${c.wtrace.indent('>')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
 	// TODO: does not do what it should yet... The idea is to remove unused functions that where only used at compile time
@@ -869,7 +869,7 @@ fn (mut c Cat) rewrite_enum_value_exprs(mut code_ast ast.AST) {
 pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('${c.wtrace.indent('>')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
 	mut facts := c.facts
