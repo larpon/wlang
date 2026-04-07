@@ -639,6 +639,14 @@ pub mut:
 	scope_id string // the scope id of the call *itself* e.g. `global.main` (if called in script with no main()) or `global.main.main` (if called inside a function called `main`)
 }
 
+// end_pos returns the pos of the last argument if any, otherwise the call's own pos.
+pub fn (c &CallExpr) end_pos(a &AST) w.Pos {
+	if c.args.len > 0 {
+		return a.expr(c.args.last()).pos_bug()
+	}
+	return c.pos
+}
+
 // <left>[<index>]
 pub struct IndexExpr {
 pub mut:
