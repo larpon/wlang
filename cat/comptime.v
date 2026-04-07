@@ -124,6 +124,19 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 				if value_expr is ast.CompTimeExpr {
 					match value_expr.ident {
 						.run {
+							// `var := $run fn()` is invalid; emit error directly
+							if !stmt.hints.has(.const) {
+								inner_expr := code_ast.expr(value_expr.expr)
+								end_pos := if inner_expr is ast.CallExpr {
+									inner_expr.end_pos(&code_ast)
+								} else {
+									inner_expr.pos_bug()
+								}
+								code_ast.errors << w.make_error(.cat, 'can not assign compile time value to runtime variable, use `::` for declaring constants',
+									pos: stmt.pos.extend(end_pos)
+								)
+								continue
+							}
 							c.facts.stats.comptime.run_expr--
 							val = c.comptime_run_expr(mut code_ast, value_expr) or {
 								return error('(${@FILE_LINE}) CompTimeExpr "${value_expr.ident}" failed: ${err.msg()}')
@@ -897,6 +910,19 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 				if cur_value is ast.CompTimeExpr {
 					match cur_value.ident {
 						.run {
+							// `var := $run fn()` is invalid; emit error directly
+							if !cur_stmt.hints.has(.const) {
+								inner_expr := code_ast.expr(cur_value.expr)
+								end_pos := if inner_expr is ast.CallExpr && inner_expr.args.len > 0 {
+									code_ast.expr(inner_expr.args.last()).pos_bug()
+								} else {
+									inner_expr.pos_bug()
+								}
+								code_ast.errors << w.make_error(.cat, 'can not assign compile time value to runtime variable, use `::` for declaring constants',
+									pos: cur_stmt.pos.extend(end_pos)
+								)
+								return
+							}
 							c.facts.stats.comptime.run_expr--
 							new_val := c.comptime_run_expr(mut code_ast, cur_value) or {
 								code_ast.error('(${@FILE_LINE}) ${err.msg()}',

@@ -20,17 +20,12 @@ fn (mut c Cat) checker(mut code_ast ast.AST, config CheckerConfig) ! {
 		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
-	for i, expr in code_ast.exprs {
-		if i == 0 {
-			continue // skip sentinel
-		}
-		c.check_expr(mut code_ast, expr)
-	}
+	c.check_body(mut code_ast, code_ast.body)
+}
 
-	for i, stmt in code_ast.stmts {
-		if i == 0 {
-			continue // skip sentinel
-		}
+fn (mut c Cat) check_body(mut code_ast ast.AST, body []ast.StmtId) {
+	for stmt_id in body {
+		stmt := code_ast.stmt(stmt_id)
 		c.check_stmt(mut code_ast, stmt)
 	}
 }
@@ -42,6 +37,23 @@ fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 		}
 		ast.DeclStmt {
 			c.check_decl_stmt(mut code_ast, stmt)
+		}
+		ast.BlockStmt {
+			c.check_body(mut code_ast, stmt.body)
+		}
+		ast.ForStmt {
+			if stmt.init != ast.c_nothing {
+				c.check_stmt(mut code_ast, code_ast.stmt(stmt.init))
+			}
+			c.check_stmt(mut code_ast, code_ast.stmt(stmt.body))
+		}
+		ast.ContextPushStmt {
+			c.check_stmt(mut code_ast, code_ast.stmt(stmt.body))
+		}
+		ast.CompTimeStmt {
+			code_ast.errors << w.make_error(.cat, 'CompTimeStmt should be resolved by now',
+				pos: stmt.pos
+			)
 		}
 		ast.ContinueStmt {
 			in_loop := stmt.scope_id.split('.').any(it.starts_with('for#'))
@@ -80,6 +92,13 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr ast.Expr) {
 			if expr.is_match() {
 				c.check_match(mut code_ast, expr)
 			}
+			c.check_stmt(mut code_ast, code_ast.stmt(expr.body))
+			for elseif in expr.elseif {
+				c.check_stmt(mut code_ast, code_ast.stmt(elseif.body))
+			}
+			if expr.else != ast.c_nothing {
+				c.check_stmt(mut code_ast, code_ast.stmt(expr.else))
+			}
 		}
 		ast.CallExpr {
 			callee := code_ast.expr(expr.callee)
@@ -95,21 +114,41 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr ast.Expr) {
 
 fn (mut c Cat) check_decl_stmt(mut code_ast ast.AST, stmt ast.DeclStmt) {
 	val := code_ast.expr(stmt.value)
-	if val is ast.NilExpr {
-		key := ScopeKey.from_id(stmt.scope_id)
-		var_opt, _ := c.facts.find_var(stmt.ident, key)
-		type_unknown := if v := var_opt { v.type.is_unknown() } else { true }
-		if type_unknown {
-			if stmt.hints.has(.const) {
-				code_ast.errors << w.make_error(.cat, 'declaring a variable `nil` without a type is not allowed. Use `var :&<type>: nil` instead',
-					pos: stmt.pos.extend(val.pos)
-				)
-			} else {
-				code_ast.errors << w.make_error(.cat, 'declaring a variable `nil` without a type is not allowed. Use `var :&<type>= nil` instead',
+	c.check_expr(mut code_ast, val)
+	match val {
+		ast.CompTimeExpr {
+			if val.ident != .run {
+				// any unresolved non-run CompTimeExpr in a decl value should not reach here
+				// `.run` cases (both valid `::` and invalid `:=`) are handled by comptime
+				code_ast.errors << w.make_error(.cat, 'CompTimeExpr should be resolved by now',
 					pos: stmt.pos.extend(val.pos)
 				)
 			}
 		}
+		ast.FnExpr {
+			block := code_ast.stmt(val.body)
+			if block is ast.BlockStmt {
+				c.check_body(mut code_ast, block.body)
+			}
+		}
+		ast.NilExpr {
+			key := ScopeKey.from_id(stmt.scope_id)
+			var_opt, _ := c.facts.find_var(stmt.ident, key)
+			type_unknown := if v := var_opt { v.type.is_unknown() } else { true }
+			if type_unknown {
+				// `var :(:/=) nil`
+				if stmt.hints.has(.const) {
+					code_ast.errors << w.make_error(.cat, 'declaring a variable `nil` without a type is not allowed. Use `var :&<type>: nil` instead',
+						pos: stmt.pos.extend(val.pos)
+					)
+				} else {
+					code_ast.errors << w.make_error(.cat, 'declaring a variable `nil` without a type is not allowed. Use `var :&<type>= nil` instead',
+						pos: stmt.pos.extend(val.pos)
+					)
+				}
+			}
+		}
+		else {}
 	}
 }
 

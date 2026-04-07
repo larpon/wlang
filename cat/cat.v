@@ -389,7 +389,9 @@ fn (mut c Cat) register_missing_types(code_ast ast.AST, body []ast.StmtId) ! {
 						}
 					}
 					ast.CompTimeExpr {
-						return error('(${@FILE_LINE}) error call CompTimeExpr should be resolved by now. Unresolved:\n${value}')
+						// NOTE: some constructs like `var := $run fn()` leaves an unresolved CompTimeExpr here;
+						// The checker should catch anything invalid going through
+						// return error('(${@FILE_LINE}) error call CompTimeExpr should be resolved by now. Unresolved:\n${value}')
 					}
 					ast.FnExpr {
 						block := code_ast.stmt(value.body) as ast.BlockStmt
@@ -399,7 +401,9 @@ fn (mut c Cat) register_missing_types(code_ast ast.AST, body []ast.StmtId) ! {
 				}
 			}
 			ast.CompTimeStmt {
-				return error('(${@FILE_LINE}) error call CompTimeStmt should be resolved by now')
+				// NOTE: some constructs may leave unresolved CompTimeStmt at the time when this function is called.
+				// The checker should catch anything invalid going through
+				// return error('(${@FILE_LINE}) error call CompTimeStmt should be resolved by now')
 			}
 			else {}
 		}
