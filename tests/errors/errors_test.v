@@ -15,6 +15,7 @@ fn run_lexer(file string) ![]w.WError {
 		type:   .file
 	}
 
+	wtrace := w.make_trace(.run_time, 1)
 	mut facts := Facts.new()
 	input_id := facts.register_input(input)
 	input_u8 := input.to(.buffer_u8)!
@@ -24,7 +25,7 @@ fn run_lexer(file string) ![]w.WError {
 		input.dump()
 	}
 
-	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8)
+	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, wtrace: wtrace)
 	tokens := l.lex_all()
 	if l.errors.len == 0 {
 		return error('expected errors, but lexing succeeded for "${file}"')
@@ -45,6 +46,7 @@ fn run_parser(file string) ![]w.WError {
 		type:   .file
 	}
 
+	wtrace := w.make_trace(.run_time, 1)
 	mut facts := Facts.new()
 	input_id := facts.register_input(input)
 	input_u8 := input.to(.buffer_u8)!
@@ -54,7 +56,7 @@ fn run_parser(file string) ![]w.WError {
 		input.dump()
 	}
 
-	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8)
+	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, wtrace: wtrace)
 	tokens := l.lex_all()
 	if l.errors.len > 0 {
 		mut w_errors := ''
@@ -64,6 +66,7 @@ fn run_parser(file string) ![]w.WError {
 		return error(w_errors.trim('\n'))
 	}
 	mut p := parser.make(
+		wtrace: wtrace
 		tokens: tokens
 		buffer: l.buffer
 		facts:  facts
@@ -95,8 +98,9 @@ fn run_cat(file string) ![]w.WError {
 		type:   .file
 	}
 
+	wtrace := w.make_trace(.run_time, 1)
 	mut facts := Facts.new()
-	mut acat := cat.make(facts: facts)
+	mut acat := cat.make(facts: facts, wtrace: wtrace)
 
 	input_id := facts.register_input(input)
 	input_u8 := input.to(.buffer_u8)!
@@ -106,7 +110,7 @@ fn run_cat(file string) ![]w.WError {
 		input.dump()
 	}
 
-	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8)
+	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, wtrace: wtrace)
 	tokens := l.lex_all()
 	if l.errors.len > 0 {
 		mut w_errors := ''
@@ -119,6 +123,7 @@ fn run_cat(file string) ![]w.WError {
 	acat.pre_parse(tokens, cat.PreParseConfig{ include_builtin: true })!
 
 	mut p := parser.make(
+		wtrace: wtrace
 		tokens: tokens
 		buffer: l.buffer
 		facts:  facts

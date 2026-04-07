@@ -345,6 +345,7 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 		return
 	}
 
+	wtrace := c.config.wtrace.bump_level()
 	// Fallback: lex + parse (not in pre-parse cache)
 	input := w.Input{
 		source: module_file
@@ -364,6 +365,7 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	}
 
 	mut l := lexer.make(
+		wtrace:   wtrace
 		input_id: input_id
 		buffer:   input_u8.buffer_u8
 	)
@@ -400,10 +402,11 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 
 	// Pre-register types from $load directives so the full parse can see them.
 	if l.stats().comptime_load_count > 0 {
-		pre_load_types(tokens, module_file, mut facts, facts.key)
+		pre_load_types(wtrace, tokens, module_file, mut facts, facts.key)
 	}
 
 	mut p := parser.make(
+		wtrace:    wtrace
 		tokens:    tokens
 		buffer:    l.buffer
 		facts:     facts
@@ -466,7 +469,9 @@ fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.S
 	expr_stmt := (code_ast.stmt(stmt.stmt) as ast.ExprStmt)
 	if_stmt := (code_ast.expr(expr_stmt.expr) as ast.IfExpr)
 
-	mut nc := vm.make_compiler(vm.CompilerConfig{ facts: c.facts })
+	wtrace := c.config.wtrace.bump_level()
+
+	mut nc := vm.make_compiler(vm.CompilerConfig{ wtrace: wtrace, facts: c.facts })
 	// Exclude AssertStmts (runtime-only) and fn main (its body may reference
 	// not-yet-resolved module members that would panic the temporary compiler).
 	mut clone_body := []ast.StmtId{}
@@ -503,7 +508,7 @@ fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.S
 		}
 	}
 	nc.shutdown()
-	mut v := vm.make()
+	mut v := vm.make(wtrace: wtrace)
 	v.stack_push(closure)
 	v.call(closure, closure.fun.arity) or {}
 	v.run(closure)!
@@ -563,6 +568,7 @@ fn (mut c Cat) comptime_load(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast
 	//   *after* the CAT finalize stage??
 	// mut facts := c.facts
 
+	wtrace := c.config.wtrace.bump_level()
 	mut facts := Facts.new()
 	defer { unsafe { free(facts) } }
 
@@ -580,6 +586,7 @@ fn (mut c Cat) comptime_load(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast
 	}
 
 	mut l := lexer.make(
+		wtrace:   wtrace
 		input_id: input_id
 		buffer:   input_u8.buffer_u8
 	)
@@ -593,6 +600,7 @@ fn (mut c Cat) comptime_load(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast
 	}
 
 	mut p := parser.make(
+		wtrace:    wtrace
 		tokens:    tokens
 		buffer:    l.buffer
 		facts:     facts
@@ -693,10 +701,11 @@ fn (mut c Cat) comptime_run_expr(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 			assert fn_type_wrap is types.FnType
 			fn_type := fn_type_wrap as types.FnType
 
+			wtrace := c.config.wtrace.bump_level()
 			// Clone the AST, append the call, compile it, run it, get the value it leaves on the stack
 			// TODO: the compile should probably only handle true const nodes, e.g. not `x := y`
 			// OPTIMIZE: Hard to cache all this, think of something at a later point in time
-			mut nc := vm.make_compiler(vm.CompilerConfig{ facts: c.facts })
+			mut nc := vm.make_compiler(vm.CompilerConfig{ wtrace: wtrace, facts: c.facts })
 			// AssertStmts are runtime-only; skip them in the comptime clone to avoid
 			// evaluating assertions against not-yet-resolved comptime values.
 			mut clone_body := code_ast.body.filter(code_ast.stmt(it) !is ast.AssertStmt)
@@ -729,7 +738,7 @@ fn (mut c Cat) comptime_run_expr(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 			closure := bc.Closure{
 				fun: func
 			}
-			mut v := vm.make()
+			mut v := vm.make(wtrace: wtrace)
 			v.stack_push(closure)
 			v.call(closure, closure.fun.arity) or {}
 			v.run(closure)!

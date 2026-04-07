@@ -1357,7 +1357,9 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 								type: .system
 							}
 						}) or {
-							eprintln('TODO: handle duplicate system_library "${var_ident}": ${err.msg()}')
+							$if todo ? {
+								eprintln('TODO: handle duplicate system_library "${var_ident}": ${err.msg()}')
+							}
 						}
 					} else if var_value_expr.ident == .library {
 						inner_expr := p.ast.expr(var_value_expr.expr)
@@ -1369,7 +1371,9 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 								type: .user
 							}
 						}) or {
-							eprintln('TODO: handle duplicate library "${var_ident}": ${err.msg()}')
+							$if todo ? {
+								eprintln('TODO: handle duplicate library "${var_ident}": ${err.msg()}')
+							}
 						}
 					}
 				}

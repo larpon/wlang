@@ -50,6 +50,7 @@ pub const c_return_op_codes = [bc.OpCode.return, .return_value]
 @[params]
 pub struct CompilerConfig {
 pub:
+	wtrace           w.Trace
 	input            w.Input
 	facts            &Facts = unsafe { nil }
 	enable_backtrace bool

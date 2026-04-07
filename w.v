@@ -218,28 +218,53 @@ pub enum InputType {
 	file
 }
 
-pub enum Language {
-	w
-	c
+pub enum Stage as u8 {
+	compile_time
+	run_time
 }
 
-pub fn (l Language) str() string {
-	return match l {
-		.w { 'W' }
-		.c { 'C' }
+pub struct Trace {
+pub:
+	stage Stage
+	level u16
+}
+
+pub fn (wt Trace) bump_level() Trace {
+	return Trace{
+		stage: wt.stage
+		level: wt.level + 1
 	}
 }
 
-pub enum StringLiteralKind {
-	c
-	raw
-	w
-}
-
-pub fn (s StringLiteralKind) str() string {
-	return match s {
-		.c { 'c' }
-		.raw { 'r' }
-		.w { 'w' }
+pub fn make_trace(stage Stage, level u16) Trace {
+	return Trace{
+		stage: stage
+		level: level
 	}
 }
+
+// pub enum Language {
+// 	w
+// 	c
+// }
+//
+// pub fn (l Language) str() string {
+// 	return match l {
+// 		.w { 'W' }
+// 		.c { 'C' }
+// 	}
+// }
+
+// pub enum StringLiteralKind {
+// 	c
+// 	raw
+// 	w
+// }
+//
+// pub fn (s StringLiteralKind) str() string {
+// 	return match s {
+// 		.c { 'c' }
+// 		.raw { 'r' }
+// 		.w { 'w' }
+// 	}
+// }

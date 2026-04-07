@@ -38,8 +38,8 @@ fn do_parse_job(job ParseJob) ParseJobResult {
 			}
 		}
 	}
-
-	mut l := lexer.make(input_id: job.input_id, buffer: input_u8.buffer_u8)
+	wtrace := job.wtrace
+	mut l := lexer.make(input_id: job.input_id, buffer: input_u8.buffer_u8, wtrace: wtrace)
 	tokens := l.lex_all()
 	if l.errors.len > 0 {
 		return ParseJobResult{
@@ -65,10 +65,11 @@ fn do_parse_job(job ParseJob) ParseJobResult {
 
 	// Pre-register types from $load directives so the full parse can see them.
 	if l.stats().comptime_load_count > 0 {
-		pre_load_types(tokens, job.file_path, mut facts, reset_key)
+		pre_load_types(wtrace, tokens, job.file_path, mut facts, reset_key)
 	}
 
 	mut p := parser.make(
+		wtrace:    wtrace
 		tokens:    tokens
 		buffer:    l.buffer
 		facts:     facts
@@ -146,6 +147,7 @@ pub fn (mut c Cat) parallel_pre_parse(tokens []token.Token, main_input w.Input) 
 		seen[job.file_path] = true
 		jobs_ch <- ParseJob{
 			...job
+			wtrace:   c.config.wtrace.bump_level()
 			input_id: input_id
 		}
 		pending++

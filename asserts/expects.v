@@ -22,6 +22,7 @@ pub fn expect_scope_string(tests map[string]string) ! {
 			type:   .code
 		}
 
+		wtrace := w.make_trace(.compile_time, 1)
 		mut facts := Facts.new()
 		input_id := facts.register_input(input)
 		input_u8 := input.to(.buffer_u8)!
@@ -31,7 +32,7 @@ pub fn expect_scope_string(tests map[string]string) ! {
 			input.dump()
 		}
 
-		mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8)
+		mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, wtrace: wtrace)
 		tokens := l.lex_all()
 		if l.errors.len > 0 {
 			mut w_errors := ''
@@ -42,6 +43,7 @@ pub fn expect_scope_string(tests map[string]string) ! {
 		}
 
 		mut p := parser.make(
+			wtrace: wtrace
 			tokens: tokens
 			buffer: l.buffer
 			facts:  facts
@@ -96,6 +98,7 @@ fn compile_code(source_code string, opts CompileCodeOptions) !(vm.VM, bc.Closure
 		closure.fun.name = fn_name
 	}
 	mut v := vm.make(
+		wtrace:                     w.make_trace(.run_time, 1)
 		std:                        w.Std.err
 		leave_stack_on_last_return: true
 		enable_backtrace:           opts.enable_backtrace

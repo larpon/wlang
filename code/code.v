@@ -29,10 +29,12 @@ pub fn interpret(config Config) !(vm.Result, vm.VM, &Facts) {
 		defer(fn) { eprintln('> code ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 	closure, facts := compile(config)!
-	mut v := vm.make(vm.Config{
+	vm_config := vm.Config{
 		...config.vm_config
-		facts: facts
-	})
+		wtrace: w.make_trace(.run_time, 1)
+		facts:  facts
+	}
+	mut v := vm.make(vm_config)
 	v.init()
 	v.stack_push(closure)
 	$if code_what_time ? {
@@ -50,8 +52,9 @@ pub fn compile(config Config) !(Closure, &Facts) {
 	$if code_what_time ? {
 		eprintln('--- COMPILE TIME ---')
 	}
+	wtrace := w.make_trace(.compile_time, 1)
 	mut facts := Facts.new()
-	mut acat := cat.make(facts: facts)
+	mut acat := cat.make(facts: facts, wtrace: wtrace)
 
 	input_id := facts.register_input(config.input)
 	input_u8 := config.input.to(.buffer_u8)!
@@ -61,7 +64,7 @@ pub fn compile(config Config) !(Closure, &Facts) {
 		config.input.dump()
 	}
 
-	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8)
+	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, wtrace: wtrace)
 	tokens := l.lex_all()
 	if l.errors.len > 0 {
 		mut w_errors := ''
@@ -74,6 +77,7 @@ pub fn compile(config Config) !(Closure, &Facts) {
 	acat.pre_parse(tokens, cat.PreParseConfig{ include_builtin: true, parallel: config.parallel })!
 
 	mut p := parser.make(
+		wtrace: wtrace
 		tokens: tokens
 		buffer: input_u8.buffer_u8
 		facts:  facts
@@ -107,6 +111,7 @@ pub fn compile(config Config) !(Closure, &Facts) {
 	}
 
 	mut c := vm.make_compiler(vm.CompilerConfig{
+		wtrace:           wtrace
 		input:            config.input
 		facts:            facts
 		enable_backtrace: config.vm_config.enable_backtrace

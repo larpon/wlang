@@ -22,11 +22,12 @@ pub fn expect_token_lexeme(tests map[string]string, ignore []token.Kind) ! {
 			type:   .code
 		}
 
+		wtrace := w.make_trace(.compile_time, 1)
 		mut facts := Facts.new()
 		input_id := facts.register_input(input)
 		input_u8 := input.to(.buffer_u8)!
 
-		mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8)
+		mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, wtrace: wtrace)
 		tokens := l.lex_all()
 		if l.errors.len > 0 {
 			mut w_errors := ''
@@ -60,6 +61,7 @@ pub fn expect_token_kind(tests map[string][]token.Kind, ignore []token.Kind) ! {
 			type:   .code
 		}
 
+		wtrace := w.make_trace(.compile_time, 1)
 		mut facts := Facts.new()
 		input_id := facts.register_input(input)
 		input_u8 := input.to(.buffer_u8)!
@@ -69,7 +71,7 @@ pub fn expect_token_kind(tests map[string][]token.Kind, ignore []token.Kind) ! {
 			input.dump()
 		}
 
-		mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8)
+		mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, wtrace: wtrace)
 		tokens := l.lex_all()
 		if l.errors.len > 0 {
 			mut w_errors := ''

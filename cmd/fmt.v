@@ -60,6 +60,7 @@ fn main() {
 }
 
 fn run(input w.Input, config RunConfig) ! {
+	wtrace := w.make_trace(.compile_time, 1)
 	mut facts := Facts.new()
 	input_id := facts.register_input(input)
 	input_u8 := input.to(.buffer_u8)!
@@ -69,7 +70,7 @@ fn run(input w.Input, config RunConfig) ! {
 		input.dump()
 	}
 
-	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8)
+	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, wtrace: wtrace)
 	tokens := l.lex_all()
 	if l.errors.len > 0 {
 		mut w_errors := ''
@@ -80,6 +81,7 @@ fn run(input w.Input, config RunConfig) ! {
 	}
 
 	mut p := parser.make(
+		wtrace: wtrace
 		tokens: tokens
 		buffer: l.buffer
 		facts:  facts

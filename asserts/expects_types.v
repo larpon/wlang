@@ -50,6 +50,7 @@ pub fn expect_types(tests map[string][]TypeCheck) ! {
 			type:   .code
 		}
 
+		wtrace := w.make_trace(.compile_time, 1)
 		mut facts := Facts.new()
 		input_id := facts.register_input(input)
 		input_u8 := input.to(.buffer_u8)!
@@ -59,7 +60,7 @@ pub fn expect_types(tests map[string][]TypeCheck) ! {
 		// 	input.dump()
 		// }
 
-		mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8)
+		mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, wtrace: wtrace)
 		tokens := l.lex_all()
 		if l.errors.len > 0 {
 			mut w_errors := ''
@@ -70,6 +71,7 @@ pub fn expect_types(tests map[string][]TypeCheck) ! {
 		}
 
 		mut p := parser.make(
+			wtrace: wtrace
 			tokens: tokens
 			buffer: l.buffer
 			facts:  facts
@@ -88,7 +90,7 @@ pub fn expect_types(tests map[string][]TypeCheck) ! {
 			return error(w_errors.trim('\n'))
 		}
 
-		mut acat := cat.make(facts: facts)
+		mut acat := cat.make(facts: facts, wtrace: wtrace)
 		acat.finalize(mut code_ast)!
 
 		$if dump_program ? {

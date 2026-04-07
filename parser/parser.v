@@ -46,6 +46,7 @@ pub enum Mode as u8 {
 @[params]
 pub struct Config {
 pub:
+	wtrace    w.Trace
 	buffer    []u8
 	tokens    []token.Token
 	facts     &Facts = unsafe { nil }

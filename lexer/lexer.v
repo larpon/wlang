@@ -26,6 +26,7 @@ pub fn make(config Config) Lexer {
 @[params]
 pub struct Config {
 pub:
+	wtrace   w.Trace
 	input_id w.InputId
 	buffer   []u8
 }

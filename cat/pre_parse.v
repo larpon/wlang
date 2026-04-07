@@ -37,6 +37,7 @@ enum ParseJobType {
 }
 
 struct ParseJob {
+	wtrace    w.Trace
 	type      ParseJobType
 	file_path string
 	alias     string
@@ -71,7 +72,7 @@ pub fn (mut c Cat) pre_parse(tokens []token.Token, config PreParseConfig) ! {
 }
 
 // pre_load_types scans tokens for `$load` directives and pre-register their top-level types.
-fn pre_load_types(tokens []token.Token, source_file string, mut facts Facts, reset_key ScopeKey) {
+fn pre_load_types(wtrace w.Trace, tokens []token.Token, source_file string, mut facts Facts, reset_key ScopeKey) {
 	jobs := discover_parse_jobs_from_tokens(tokens, source_file, reset_key)
 	for job in jobs {
 		if job.type != .load {
@@ -85,6 +86,7 @@ fn pre_load_types(tokens []token.Token, source_file string, mut facts Facts, res
 		input_id := facts.register_input(input)
 
 		mut l := lexer.make(
+			wtrace:   wtrace.bump_level()
 			input_id: input_id
 			buffer:   input_u8.buffer_u8
 		)
@@ -94,6 +96,7 @@ fn pre_load_types(tokens []token.Token, source_file string, mut facts Facts, res
 		}
 
 		mut p := parser.make(
+			wtrace:    wtrace.bump_level()
 			tokens:    load_tokens
 			buffer:    l.buffer
 			facts:     facts

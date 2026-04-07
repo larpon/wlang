@@ -33,7 +33,8 @@ pub struct FinalizeConfig {
 @[params]
 pub struct CatConfig {
 pub:
-	facts &Facts
+	wtrace w.Trace
+	facts  &Facts
 }
 
 pub struct DeclStmtSortInfo {
@@ -50,6 +51,7 @@ struct ComptimeState {
 }
 
 pub struct Cat {
+	config CatConfig
 mut:
 	facts          &Facts
 	comptime_calls u16
@@ -73,7 +75,8 @@ fn (mut c Cat) pop_comptime_state() {
 
 pub fn make(config CatConfig) Cat {
 	return Cat{
-		facts: config.facts
+		config: config
+		facts:  config.facts
 	}
 }
 

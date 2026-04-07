@@ -18,6 +18,7 @@ const c_stack_max = $d('stack_max', 1024)
 @[params]
 pub struct Config {
 pub:
+	wtrace                     w.Trace
 	std                        w.Std = ~w.Std.zero()
 	leave_stack_on_last_return bool // TODO: jesus.. naming is hard
 	enable_backtrace           bool
@@ -1123,7 +1124,12 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 	return offset + instruction_size
 }
 
+// TODO: add `wtrace w.Trace` argument
 fn instruction_header(frame Frame, instruction bc.OpCode) string {
 	iss := bc.Chunk.instruction_size(instruction)
+	// comp_or_run_time := match wtrace.stage {
+	// 	.run_time { 'RT' }
+	// 	.compile_time { 'CT' }
+	// }
 	return '${frame.ip - iss:04} RT | ${iss} (${int(instruction):02}).${instruction}'
 }
