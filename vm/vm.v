@@ -271,7 +271,7 @@ pub fn (mut v VM) call_value(callee bc.Value, arg_count int) ! {
 pub fn (mut v VM) run(closure bc.Closure) !Result {
 	$if time_vm_run ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> vm ${@FN} closure "${closure.fun.name}" took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${v.config.wtrace.indent('>')} vm ${@FN} closure "${closure.fun.name}" took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 	// eprintln('${@FN} > called for ${closure.fun.name}')
 	// defer {

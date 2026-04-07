@@ -108,8 +108,8 @@ pub fn (mut c Compiler) block_stmt(stmt ast.BlockStmt) {
 
 pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 	$if trace_compiler ? {
-		eprintln('> (${ptr_str(c)}) ${@FN} "${stmt.ident}"')
-		defer(fn) { eprintln('< (${ptr_str(c)}) ${@FN} "${stmt.ident}"') }
+		eprintln('${c.config.wtrace.indent('>')} (${ptr_str(c)}) ${@FN} "${stmt.ident}"')
+		defer(fn) { eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} "${stmt.ident}"') }
 	}
 	value := stmt.value
 	value_expr := c.ast.expr(value)

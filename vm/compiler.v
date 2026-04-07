@@ -112,8 +112,8 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 	// 	defer(fn) { eprintln('> compiler (${ptr_str(c)}) compiled ${node.type_name()}(${wrap_type})  in ${sw.elapsed().debug().all_after('ion: ')}') }
 	// }
 	$if trace_compiler ? {
-		eprintln('> (${ptr_str(c)}) ${@FN} "${node.type_name()}"')
-		defer(fn) { eprintln('< (${ptr_str(c)}) ${@FN} "${node.type_name()}"') }
+		eprintln('${c.config.wtrace.indent('>')} (${ptr_str(c)}) ${@FN} "${node.type_name()}"')
+		defer(fn) { eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} "${node.type_name()}"') }
 	}
 
 	c.fun.chunk.init()
@@ -200,8 +200,8 @@ pub:
 
 pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 	$if trace_compiler ? || trace_compiler_var ? {
-		eprintln('> (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})')
-		defer(fn) { eprintln('< (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})') }
+		eprintln('${c.config.wtrace.indent('>')} (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})')
+		defer(fn) { eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})') }
 	}
 	if symbol.scope !in [Scope.function, .member, .struct, .enum] {
 		assert symbol.index >= 0 && symbol.index <= 255, 'invalid symbol.index ${symbol.index}'
@@ -241,7 +241,7 @@ fn (mut c Compiler) delete_anon_local_symbols(index_limit int) {
 
 pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) Symbol {
 	$if trace_compiler ? || trace_compiler_var ? {
-		eprintln('> (${ptr_str(c)}) ${@FN} "${ident}"')
+		eprintln('${c.config.wtrace.indent('>')} (${ptr_str(c)}) ${@FN} "${ident}"')
 	}
 
 	mut scope := if c.enclosing == unsafe { nil } { Scope.global } else { Scope.local }
@@ -282,14 +282,14 @@ pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) Symbol {
 		}
 	}
 	$if trace_compiler ? || trace_compiler_var ? {
-		eprintln('< (${ptr_str(c)}) ${@FN} "${ident}" index: ${symbol.index} (${symbol.scope})')
+		eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} "${ident}" index: ${symbol.index} (${symbol.scope})')
 	}
 	return symbol
 }
 
 pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 	$if trace_compiler ? || trace_compiler_var ? {
-		eprintln('> (${ptr_str(c)}) ${@FN} "${ident}"')
+		eprintln('${c.config.wtrace.indent('>')} (${ptr_str(c)}) ${@FN} "${ident}"')
 	}
 
 	sym := c.symbols[ident] or {
@@ -297,7 +297,7 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 			mut symbol := c.enclosing.resolve_var(ident)!
 			if symbol.scope !in [.local, .free] {
 				$if trace_compiler ? {
-					eprintln('< (${ptr_str(c)}) ${@FN} from enclosing "${symbol.ident}" @${symbol.index} (${symbol.scope})')
+					eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} from enclosing "${symbol.ident}" @${symbol.index} (${symbol.scope})')
 				}
 				return symbol
 			}
@@ -305,7 +305,7 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 			// "free" symbol
 			c.free_symbols << symbol
 			$if trace_compiler ? || trace_compiler_var ? {
-				eprintln('+ (${ptr_str(c)}) ${@FN} freeing "${symbol.ident}" @${symbol.index} (${symbol.scope})')
+				eprintln('${c.config.wtrace.indent('+')} (${ptr_str(c)}) ${@FN} freeing "${symbol.ident}" @${symbol.index} (${symbol.scope})')
 			}
 			c.enclosing.symbols[ident] = Symbol{
 				...symbol
@@ -314,14 +314,14 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 			}
 			symbol = c.enclosing.symbols[ident]
 			$if trace_compiler ? || trace_compiler_var ? {
-				eprintln('< (${ptr_str(c)}) ${@FN} freed as "${symbol.ident}" @${symbol.index} (${symbol.scope})')
+				eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} freed as "${symbol.ident}" @${symbol.index} (${symbol.scope})')
 			}
 			return symbol
 		}
 		return error('(${@FILE_LINE}) ${@FN} failed to resolve identifier "${ident}"')
 	}
 	$if trace_compiler ? || trace_compiler_var ? {
-		eprintln('< (${ptr_str(c)}) ${@FN} "${sym.ident}" @${sym.index} (${sym.scope})')
+		eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} "${sym.ident}" @${sym.index} (${sym.scope})')
 	}
 	return sym
 }
@@ -332,8 +332,8 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 // Even the book-keeping via c.compiled_modules is stupid...
 fn (mut c Compiler) ensure_module_compiled(module_name string, module_ &ast.AST) {
 	$if trace_compiler ? {
-		eprintln('> (${ptr_str(c)}) ${@FN} "${module_name}"')
-		defer(fn) { eprintln('< (${ptr_str(c)}) ${@FN} "${module_name}"') }
+		eprintln('${c.config.wtrace.indent('>')} (${ptr_str(c)}) ${@FN} "${module_name}"')
+		defer(fn) { eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} "${module_name}"') }
 	}
 	if c.compiled_modules[module_name] {
 		return
@@ -578,7 +578,7 @@ pub fn make_compiler(config CompilerConfig) Compiler {
 		config: config
 	}
 	$if trace_compiler ? {
-		eprintln('Made (stack) compiler ${ptr_str(c)}')
+		eprintln('${c.config.wtrace.indent('>')} Made (stack) compiler ${ptr_str(c)}')
 	}
 	return c
 }

@@ -66,7 +66,7 @@ fn run(input w.Input, config RunConfig) ! {
 	input_u8 := input.to(.buffer_u8)!
 
 	$if dump_source ? {
-		eprintln('> run source code:')
+		eprintln('${wtrace.indent('>')} run source code:')
 		input.dump()
 	}
 
@@ -90,7 +90,7 @@ fn run(input w.Input, config RunConfig) ! {
 
 	program := p.parse()!
 	$if dump_ast ? {
-		eprintln('> run parsed program AST:')
+		eprintln('${wtrace.indent('>')} run parsed program AST:')
 		program.dump()
 	}
 	if p.errors.len > 0 {

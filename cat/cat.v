@@ -51,9 +51,9 @@ struct ComptimeState {
 }
 
 pub struct Cat {
-	config CatConfig
 mut:
 	facts          &Facts
+	wtrace         w.Trace
 	comptime_calls u16
 	comptime_stack []ComptimeState
 	module_solver  dag.Solver // accumulates imports for cycle detection. Not saved/restored in ComptimeState intentionally.
@@ -75,8 +75,8 @@ fn (mut c Cat) pop_comptime_state() {
 
 pub fn make(config CatConfig) Cat {
 	return Cat{
-		config: config
 		facts:  config.facts
+		wtrace: config.wtrace
 	}
 }
 
@@ -86,9 +86,13 @@ pub fn make(config CatConfig) Cat {
 // NOTE: it is strongly adviced that programmers handle any `code_ast.errors` after calling this method
 pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 	assert c.facts != unsafe { nil }
+	$if trace_facts ? {
+		eprintln('${c.wtrace.indent('>')} cat ${@FN} stages ${config.stages}')
+	}
+	c.wtrace = c.wtrace.bump_level()
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${c.wtrace.indent('>')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
 	if config.stages.has(.prepare) {
@@ -140,8 +144,9 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 	if config.stages.has(.sanity_checks) {
 		c.sanity_checks(code_ast)!
 	}
+	c.wtrace = c.wtrace.unbump_level()
 	$if trace_facts ? {
-		eprintln('> cat ${@FN} done')
+		eprintln('${c.wtrace.indent('>')} cat ${@FN} done stages ${config.stages}')
 	}
 }
 
@@ -265,11 +270,12 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 // include_builtin implicitly includes the `builtin` module needed for W's builtin types and data structures.
 pub fn (mut c Cat) include_builtin() ! {
 	$if trace_facts ? {
-		eprintln('> cat ${@FN} ...')
+		eprintln('${c.wtrace.indent('>')} cat ${@FN}')
+		defer(fn) { eprintln('${c.wtrace.indent('<')} cat ${@FN}') }
 	}
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${c.wtrace.indent('>')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 	// implicitly `$import builtin` - uses a temporary AST for node allocation
 	mut tmp_ast := ast.AST{}
@@ -291,7 +297,7 @@ pub fn (mut c Cat) include_builtin() ! {
 fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${c.wtrace.indent('>')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
 	// if code_ast.type == .module && code_ast.modules.len > 0 {
@@ -452,7 +458,7 @@ fn (mut c Cat) try_register_module_call_decl(scope_id string, var_ident string, 
 pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${c.wtrace.indent('>')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
 	// TODO: does not do what it should yet... The idea is to remove unused functions that where only used at compile time
@@ -863,7 +869,7 @@ fn (mut c Cat) rewrite_enum_value_exprs(mut code_ast ast.AST) {
 pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${c.wtrace.indent('>')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
 	mut facts := c.facts
@@ -1120,6 +1126,7 @@ struct TraceOptions {
 
 @[if trace_comptime ?]
 pub fn (mut c Cat) trace(pre string, fn_name string, opts TraceOptions) {
+	prefix := c.wtrace.indent(pre)
 	custom := if opts.custom != '' { ' ${opts.custom}' } else { '' }
-	eprintln('${pre} ${fn_name}${custom}')
+	eprintln('${prefix} ${fn_name}${custom}')
 }

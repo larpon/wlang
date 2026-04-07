@@ -587,7 +587,7 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 		return
 	}
 
-	mut nc := make_compiler(c.config)
+	mut nc := make_compiler(CompilerConfig{ ...c.config, wtrace: c.config.wtrace.bump_level() })
 	// mut nc := new_compiler(c.config)
 	nc.enclosing = unsafe { &c }
 	nc.ast = c.ast
@@ -767,8 +767,8 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 
 pub fn (mut c Compiler) comp_time_expr(expr ast.CompTimeExpr) {
 	$if trace_compiler ? {
-		eprintln('> (${ptr_str(c)}) ${@FN}')
-		defer(fn) { eprintln('< (${ptr_str(c)}) ${@FN}') }
+		eprintln('${c.config.wtrace.indent('>')} (${ptr_str(c)}) ${@FN}')
+		defer(fn) { eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN}') }
 	}
 	// NOTE: Compile time expressions should have been resolved to AST literals etc. at this point
 	c.error('(${@FILE_LINE}) unexpected compile time expression "${expr.ident}"',

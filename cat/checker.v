@@ -17,7 +17,7 @@ pub struct CheckerConfig {}
 fn (mut c Cat) checker(mut code_ast ast.AST, config CheckerConfig) ! {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${c.wtrace.indent('>')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
 	for i, expr in code_ast.exprs {

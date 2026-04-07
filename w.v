@@ -229,10 +229,21 @@ pub:
 	level u16
 }
 
+pub fn (t Trace) indent(str string) string {
+	return str.repeat(t.level)
+}
+
 pub fn (wt Trace) bump_level() Trace {
 	return Trace{
 		stage: wt.stage
 		level: wt.level + 1
+	}
+}
+
+pub fn (wt Trace) unbump_level() Trace {
+	return Trace{
+		stage: wt.stage
+		level: if wt.level > 0 { wt.level - 1 } else { 0 }
 	}
 }
 

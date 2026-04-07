@@ -25,7 +25,7 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 	}
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${c.wtrace.indent('>')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
 	if c.facts.stats.comptime.total() == 0 {
@@ -70,7 +70,7 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 	}
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${c.wtrace.indent('>')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
 	// Build resolved body directly in code_ast.body so that each $run resolves to the body
@@ -214,7 +214,7 @@ fn (mut c Cat) comptime_import_cached(mut code_ast ast.AST, cached PreParsedFile
 	module_ast.type = .module
 
 	$if dump_ast ? {
-		eprintln('> cat ${@FN} parsed module "${alias}" AST (pre-parsed):')
+		eprintln('${c.wtrace.indent('>')} cat ${@FN} parsed module "${alias}" AST (pre-parsed):')
 		module_ast.dump()
 	}
 
@@ -266,7 +266,7 @@ fn (mut c Cat) comptime_load_cached(mut code_ast ast.AST, cached PreParsedFile, 
 	}
 
 	$if dump_load ? {
-		eprintln('> cat ${@FN} load file "${code_file_path}" AST (pre-parsed):')
+		eprintln('${c.wtrace.indent('>')} cat ${@FN} load file "${code_file_path}" AST (pre-parsed):')
 		cached.ast.dump()
 	}
 
@@ -339,13 +339,13 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	// Check pre-parse cache
 	if cached := c.pre_parsed[module_file] {
 		$if trace_facts ? {
-			eprintln('> cat ${@FN} using pre-parsed cached file for "${alias}" from entry point "${module_file}" ...')
+			eprintln('${c.wtrace.indent('>')} cat ${@FN} using pre-parsed cached file for "${alias}" from entry point "${module_file}" ...')
 		}
 		c.comptime_import_cached(mut code_ast, cached, alias, module_file)!
 		return
 	}
 
-	wtrace := c.config.wtrace.bump_level()
+	wtrace := c.wtrace.bump_level()
 	// Fallback: lex + parse (not in pre-parse cache)
 	input := w.Input{
 		source: module_file
@@ -356,12 +356,12 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	input_u8 := input.to(.buffer_u8)!
 
 	$if dump_source ? {
-		eprintln('> cat ${@FN} compile module "${alias}" source code:')
+		eprintln('${c.wtrace.indent('>')} cat ${@FN} compile module "${alias}" source code:')
 		input.dump()
 	}
 
 	$if trace_facts ? {
-		eprintln('> cat ${@FN} importing "${alias}" from entry point "${module_file}"')
+		eprintln('${c.wtrace.indent('>')} cat ${@FN} importing "${alias}" from entry point "${module_file}"')
 	}
 
 	mut l := lexer.make(
@@ -416,7 +416,7 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	mut module_ast := p.parse()!
 	module_ast.type = .module
 	$if dump_ast ? {
-		eprintln('> cat ${@FN} parsed module "${alias}" AST:')
+		eprintln('${c.wtrace.indent('>')} cat ${@FN} parsed module "${alias}" AST:')
 		module_ast.dump()
 	}
 	if p.errors.len > 0 {
@@ -449,7 +449,7 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	}
 
 	$if dump_module ? {
-		eprintln('> cat ${@FN} final module "${alias}" AST:')
+		eprintln('${c.wtrace.indent('>')} cat ${@FN} final module "${alias}" AST:')
 		module_ast.dump()
 	}
 
@@ -469,7 +469,7 @@ fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.S
 	expr_stmt := (code_ast.stmt(stmt.stmt) as ast.ExprStmt)
 	if_stmt := (code_ast.expr(expr_stmt.expr) as ast.IfExpr)
 
-	wtrace := c.config.wtrace.bump_level()
+	wtrace := c.wtrace.bump_level()
 
 	mut nc := vm.make_compiler(vm.CompilerConfig{ wtrace: wtrace, facts: c.facts })
 	// Exclude AssertStmts (runtime-only) and fn main (its body may reference
@@ -555,7 +555,7 @@ fn (mut c Cat) comptime_load(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast
 	// Check pre-parse cache
 	if cached := c.pre_parsed[code_file_path] {
 		$if trace_facts ? {
-			eprintln('> cat ${@FN} using pre-parsed cached file from entry point "${code_file_path}" ...')
+			eprintln('${c.wtrace.indent('>')} cat ${@FN} using pre-parsed cached file from entry point "${code_file_path}" ...')
 		}
 		return c.comptime_load_cached(mut code_ast, cached, code_file_path)
 	}
@@ -568,7 +568,7 @@ fn (mut c Cat) comptime_load(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast
 	//   *after* the CAT finalize stage??
 	// mut facts := c.facts
 
-	wtrace := c.config.wtrace.bump_level()
+	wtrace := c.wtrace.bump_level()
 	mut facts := Facts.new()
 	defer { unsafe { free(facts) } }
 
@@ -581,7 +581,7 @@ fn (mut c Cat) comptime_load(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast
 	input_u8 := input.to(.buffer_u8)!
 
 	$if dump_source ? {
-		eprintln('> cat ${@FN} load file "${code_file_path}" source code:')
+		eprintln('${c.wtrace.indent('>')} cat ${@FN} load file "${code_file_path}" source code:')
 		input.dump()
 	}
 
@@ -609,7 +609,7 @@ fn (mut c Cat) comptime_load(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast
 
 	mut file_code_ast := p.parse()!
 	$if dump_ast ? {
-		eprintln('> cat ${@FN} load file "${code_file_path}" AST:')
+		eprintln('${c.wtrace.indent('>')} cat ${@FN} load file "${code_file_path}" AST:')
 		file_code_ast.dump()
 	}
 	if p.errors.len > 0 {
@@ -625,7 +625,7 @@ fn (mut c Cat) comptime_load(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast
 	}
 
 	$if dump_load ? {
-		eprintln('> cat ${@FN} load file "${code_file_path}" AST:')
+		eprintln('${c.wtrace.indent('>')} cat ${@FN} load file "${code_file_path}" AST:')
 		file_code_ast.dump()
 	}
 
@@ -701,7 +701,7 @@ fn (mut c Cat) comptime_run_expr(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 			assert fn_type_wrap is types.FnType
 			fn_type := fn_type_wrap as types.FnType
 
-			wtrace := c.config.wtrace.bump_level()
+			wtrace := c.wtrace.bump_level()
 			// Clone the AST, append the call, compile it, run it, get the value it leaves on the stack
 			// TODO: the compile should probably only handle true const nodes, e.g. not `x := y`
 			// OPTIMIZE: Hard to cache all this, think of something at a later point in time

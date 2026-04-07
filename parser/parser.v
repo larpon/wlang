@@ -257,10 +257,10 @@ pub fn (mut p Parser) match(kind token.Kind) bool {
 pub fn (mut p Parser) parse_types() {
 	$if time_parser ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> parser ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${p.config.wtrace.indent('>')} parser ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		eprintln('${p.config.wtrace.indent('>')} ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
 		defer(fn) {
 			eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
 			eprintln('--- TYPES PARSED ---')
@@ -291,16 +291,16 @@ pub fn (mut p Parser) parse_types() {
 pub fn (mut p Parser) parse() !ast.AST {
 	$if time_parser ? || time_all ? {
 		mut sw_total := time.new_stopwatch()
-		defer(fn) { eprintln('> parser ${@FN} took ${sw_total.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${p.config.wtrace.indent('>')} parser ${@FN} took ${sw_total.elapsed().debug().all_after('ion: ')}') }
 	}
 	p.parse_types()
 	$if trace_parser ? {
-		eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+		eprintln('${p.config.wtrace.indent('>')} ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
 		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	$if time_parser ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> parser ${@FN} AST took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${p.config.wtrace.indent('>')} parser ${@FN} AST took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 	p.reset()
 	p.mode = .normal
@@ -319,7 +319,7 @@ fn (mut p Parser) skip() bool {
 		for !p.done() {
 			tok := p.next()
 			$if trace_parser ? {
-				eprintln('> ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
+				eprintln('${p.config.wtrace.indent('>')} ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
 				defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 			}
 			if p.state.depth > 0 {
@@ -385,9 +385,10 @@ struct TraceOptions {
 
 @[if trace_parser ?]
 pub fn (mut p Parser) trace(pre string, fn_name string, opts TraceOptions) {
+	prefix := p.config.wtrace.indent(pre)
 	indent := ' '.repeat(p.state.depth)
 	custom := if opts.custom != '' { ' ${opts.custom}' } else { '' }
-	eprintln('${pre} ${indent}${fn_name}${custom} ${p.mode} (${p.facts.cur_scope_id()}) prev: "${p.prev().lexeme.replace_each([
+	eprintln('${prefix} ${indent}${fn_name}${custom} ${p.mode} (${p.facts.cur_scope_id()}) prev: "${p.prev().lexeme.replace_each([
 		'\n',
 		'\\n',
 		'\t',

@@ -60,7 +60,7 @@ pub fn compile(config Config) !(Closure, &Facts) {
 	input_u8 := config.input.to(.buffer_u8)!
 
 	$if dump_source ? {
-		eprintln('> code compile source code:')
+		eprintln('${wtrace.indent('>')} code compile source code:')
 		config.input.dump()
 	}
 
@@ -85,7 +85,7 @@ pub fn compile(config Config) !(Closure, &Facts) {
 
 	mut code_ast := p.parse()!
 	$if dump_ast ? {
-		eprintln('> code compile parsed ${code_ast.type} AST:')
+		eprintln('${wtrace.indent('>')} code compile parsed ${code_ast.type} AST:')
 		code_ast.dump()
 	}
 	if p.errors.len > 0 {
@@ -99,7 +99,7 @@ pub fn compile(config Config) !(Closure, &Facts) {
 	acat.finalize(mut code_ast, config.cat_finalize_config)!
 
 	$if dump_program ? {
-		eprintln('> compile final ${code_ast.type} AST:')
+		eprintln('${wtrace.indent('>')} compile final ${code_ast.type} AST:')
 		code_ast.dump()
 	}
 	if code_ast.errors.len > 0 {

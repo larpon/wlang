@@ -49,7 +49,7 @@ pub fn (mut c Cat) pre_parse(tokens []token.Token, config PreParseConfig) ! {
 	assert c.facts != unsafe { nil }
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${c.wtrace.indent('>')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 

@@ -11,7 +11,7 @@ $if time_cat ? || time_all ? {
 fn (mut c Cat) sanity_checks(code_ast ast.AST) ! {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('> cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${c.wtrace.indent('>')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
 	// At this point all comptime_stmt/comptime_expr should have been resolved

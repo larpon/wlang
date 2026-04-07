@@ -147,7 +147,7 @@ pub fn (mut c Cat) parallel_pre_parse(tokens []token.Token, main_input w.Input) 
 		seen[job.file_path] = true
 		jobs_ch <- ParseJob{
 			...job
-			wtrace:   c.config.wtrace.bump_level()
+			wtrace:   c.wtrace.bump_level()
 			input_id: input_id
 		}
 		pending++
@@ -185,6 +185,7 @@ pub fn (mut c Cat) parallel_pre_parse(tokens []token.Token, main_input w.Input) 
 				seen[new_job.file_path] = true
 				jobs_ch <- ParseJob{
 					...new_job
+					wtrace:   c.wtrace.bump_level()
 					input_id: input_id
 				}
 				pending++
