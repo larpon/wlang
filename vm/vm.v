@@ -269,7 +269,7 @@ pub fn (mut v VM) call_value(callee bc.Value, arg_count int) ! {
 
 // TODO: `closure` is mostly unused - find a nicer setup for the API: vm.compile fn -> vm.run fn (without all the push fn to stack before run and the call/call_value BS)
 pub fn (mut v VM) run(closure bc.Closure) !Result {
-	$if time_vm_run ? {
+	$if time_vm_run ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('${v.config.wtrace.indent('*')} vm ${@FN} closure "${closure.fun.name}" took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
