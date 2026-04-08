@@ -114,6 +114,10 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 						c.comptime_stmt_println(mut code_ast, stmt)
 						// `$println` nodes are printed and then removed
 					}
+					.error {
+						c.comptime_stmt_error(mut code_ast, stmt)
+						// `$error` nodes emit a compile error and are removed
+					}
 					// CompTimeExpr can not be top-level, but it can be part of a CompTimeStmt
 					else {
 						code_ast.body << stmt_id
@@ -1006,6 +1010,12 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 						pos: stmt.pos
 					})
 				}
+				.error {
+					c.comptime_stmt_error(mut code_ast, stmt)
+					code_ast.set_stmt(stmt_id, ast.SemicolonStmt{
+						pos: stmt.pos
+					})
+				}
 				else {}
 			}
 		}
@@ -1113,6 +1123,33 @@ fn (mut c Cat) comptime_stmt_println(mut code_ast ast.AST, stmt ast.CompTimeStmt
 	}
 }
 
+// comptime_stmt_error executes `$error` statements by emitting a compile error.
+// Callers are responsible for removing/replacing the node in the AST.
+fn (mut c Cat) comptime_stmt_error(mut code_ast ast.AST, stmt ast.CompTimeStmt) {
+	c.facts.stats.comptime.error_stmt--
+	inner_stmt := code_ast.stmt(stmt.stmt)
+	if inner_stmt is ast.ExprStmt {
+		inner_expr := code_ast.expr(inner_stmt.expr)
+		err_expr := if inner_expr is ast.GroupExpr {
+			code_ast.expr(inner_expr.expr)
+		} else {
+			inner_expr
+		}
+		msg := if lit := ast.expr_literal_string(err_expr) {
+			lit
+		} else {
+			err_expr.scope_string(&code_ast)
+		}
+		code_ast.errors << w.make_error(.cat, msg,
+			pos: stmt.pos
+		)
+	} else {
+		code_ast.errors << w.make_error(.cat, 'expected string expression as argument for `\$error`, but got "${inner_stmt.type_name()}"',
+			pos: stmt.pos
+		)
+	}
+}
+
 // comptime_expr_sizeof evaluates a `$sizeof` CompTimeExpr and returns an ExprId for the resulting IntegerLitExpr.
 fn (mut c Cat) comptime_expr_sizeof(mut code_ast ast.AST, expr ast.CompTimeExpr) !ast.ExprId {
 	c.facts.stats.comptime.sizeof_expr--
@@ -1191,6 +1228,9 @@ pub fn comptime_stats_stmt(a &ast.AST, stmt ast.Stmt) StatsComptime {
 				}
 				.println {
 					sc.println_stmt++
+				}
+				.error {
+					sc.error_stmt++
 				}
 				else {}
 			}

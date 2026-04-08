@@ -1218,6 +1218,13 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 				expr: expr_id
 			})
 		}
+		.error {
+			expr_id := p.expr(.lowest)
+			p.ast.make_stmt(ast.ExprStmt{
+				pos:  start_pos
+				expr: expr_id
+			})
+		}
 		else {
 			return p.error_stmt('(${@FILE_LINE}) unimplemented compile time statement type "${ident}"',
 				pos:     start_pos
@@ -1233,6 +1240,7 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 			.load { p.facts.stats.comptime.load_stmt++ }
 			.import { p.facts.stats.comptime.import_stmt++ }
 			.println { p.facts.stats.comptime.println_stmt++ }
+			.error { p.facts.stats.comptime.error_stmt++ }
 			.foreign {}
 			.run, .system_library, .library, .sizeof {}
 		}

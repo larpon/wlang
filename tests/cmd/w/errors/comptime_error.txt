@@ -1,0 +1,6 @@
+run_file failed:
+comptime_error.w:2:3: error: this is a compile error
+{
+  $error('this is a compile error')
+  ~~~~~
+
