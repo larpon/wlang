@@ -35,5 +35,4 @@ use V at this commit.
 
 * Compile time `$error('error message')` for emitting a compile error
 * Compile time `$error_ast('error message')` for emitting an AST error
-* Compile time `$println('message')`
 * Support runtime `eprintln()` and compile time `$eprintln()`

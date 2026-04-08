@@ -110,6 +110,28 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 							code_ast.body << body_ids
 						}
 					}
+					.println {
+						c.facts.stats.comptime.println_stmt--
+						inner_stmt := code_ast.stmt(stmt.stmt)
+						if inner_stmt is ast.ExprStmt {
+							inner_expr := code_ast.expr(inner_stmt.expr)
+							print_expr := if inner_expr is ast.GroupExpr {
+								code_ast.expr(inner_expr.expr)
+							} else {
+								inner_expr
+							}
+							if lit := ast.expr_literal_string(print_expr) {
+								println(lit)
+							} else {
+								println(print_expr.scope_string(&code_ast))
+							}
+						} else {
+							code_ast.errors << w.make_error(.cat, 'expected expression as argument for `${println}`, but got "${inner_stmt.type_name()}"',
+								pos: stmt.pos
+							)
+						}
+						// node removed: do not add to body
+					}
 					// CompTimeExpr can not be top-level, but it can be part of a CompTimeStmt
 					else {
 						code_ast.body << stmt_id
@@ -1042,6 +1064,30 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 						})
 					}
 				}
+				.println {
+					c.facts.stats.comptime.println_stmt--
+					inner_stmt := code_ast.stmt(stmt.stmt)
+					if inner_stmt is ast.ExprStmt {
+						inner_expr := code_ast.expr(inner_stmt.expr)
+						print_expr := if inner_expr is ast.GroupExpr {
+							code_ast.expr(inner_expr.expr)
+						} else {
+							inner_expr
+						}
+						if lit := ast.expr_literal_string(print_expr) {
+							println(lit)
+						} else {
+							println(print_expr.scope_string(&code_ast))
+						}
+					} else {
+						code_ast.errors << w.make_error(.cat, 'expected expression as argument for `${println}`, but got "${inner_stmt.type_name()}"',
+							pos: stmt.pos
+						)
+					}
+					code_ast.set_stmt(stmt_id, ast.SemicolonStmt{
+						pos: stmt.pos
+					})
+				}
 				else {}
 			}
 		}
@@ -1164,6 +1210,9 @@ pub fn comptime_stats_stmt(a &ast.AST, stmt ast.Stmt) StatsComptime {
 				.import {
 					sc.import_stmt++
 					sc.add(comptime_stats(a, ast.Node(stmt.stmt)))
+				}
+				.println {
+					sc.println_stmt++
 				}
 				else {}
 			}

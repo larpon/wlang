@@ -40,6 +40,7 @@ pub mut:
 	if_stmt             u16
 	load_stmt           u16
 	import_stmt         u16
+	println_stmt        u16
 	run_expr            u16
 	system_library_expr u16
 	library_expr        u16
@@ -47,7 +48,7 @@ pub mut:
 }
 
 pub fn (sc &StatsComptime) stmts() u16 {
-	return sc.if_stmt + sc.load_stmt + sc.import_stmt
+	return sc.if_stmt + sc.load_stmt + sc.import_stmt + sc.println_stmt
 }
 
 pub fn (sc &StatsComptime) exprs() u16 {
@@ -62,6 +63,7 @@ pub fn (mut sc StatsComptime) add(s StatsComptime) {
 	sc.if_stmt += s.if_stmt
 	sc.load_stmt += s.load_stmt
 	sc.import_stmt += s.import_stmt
+	sc.println_stmt += s.println_stmt
 	sc.run_expr += s.run_expr
 	sc.system_library_expr += s.system_library_expr
 	sc.library_expr += s.library_expr
@@ -72,6 +74,7 @@ pub fn (mut sc StatsComptime) minus(s StatsComptime) {
 	sc.if_stmt -= s.if_stmt
 	sc.load_stmt -= s.load_stmt
 	sc.import_stmt -= s.import_stmt
+	sc.println_stmt -= s.println_stmt
 	sc.run_expr -= s.run_expr
 	sc.system_library_expr -= s.system_library_expr
 	sc.library_expr -= s.library_expr

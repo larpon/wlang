@@ -1,0 +1,2 @@
+hello from compile time
+hello from runtime

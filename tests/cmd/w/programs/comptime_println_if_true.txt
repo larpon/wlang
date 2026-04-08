@@ -1,0 +1,2 @@
+debug mode is on
+runtime output
