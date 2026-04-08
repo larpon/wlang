@@ -364,7 +364,7 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 }
 
 fn (mut c Cat) resolve_types(mut code_ast ast.AST) ! {
-	c.register_missing_types(code_ast, code_ast.body)!
+	c.register_missing_types(code_ast, code_ast.body)! // TODO: currently (20260404) only a small number of tests fail, if this is commented...
 	c.fill_struct_init_defaults(mut code_ast)
 }
 
