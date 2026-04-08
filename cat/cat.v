@@ -389,8 +389,8 @@ fn (mut c Cat) register_missing_types(code_ast ast.AST, body []ast.StmtId) ! {
 						}
 					}
 					ast.CompTimeExpr {
-						// NOTE: some constructs like `var := $run fn()` leaves an unresolved CompTimeExpr here;
-						// The checker should catch anything invalid going through
+						// NOTE: some illegal constructs like `var := $run fn()` leaves unresolved CompTimeExpr(s)
+						// We "forward" those to the checker which should catch anything invalid falling through.
 						// return error('(${@FILE_LINE}) error call CompTimeExpr should be resolved by now. Unresolved:\n${value}')
 					}
 					ast.FnExpr {
@@ -401,8 +401,8 @@ fn (mut c Cat) register_missing_types(code_ast ast.AST, body []ast.StmtId) ! {
 				}
 			}
 			ast.CompTimeStmt {
-				// NOTE: some constructs may leave unresolved CompTimeStmt at the time when this function is called.
-				// The checker should catch anything invalid going through
+				// NOTE: some illegal constructs may leave CompTimeStmt(s) unresolved.
+				// We "forward" those to the checker which should catch anything rewrite_enum_value_exprsid falling through.
 				// return error('(${@FILE_LINE}) error call CompTimeStmt should be resolved by now')
 			}
 			else {}
