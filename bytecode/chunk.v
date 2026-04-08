@@ -130,12 +130,12 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 	return match op_code {
 		.nil, .return, .return_value, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide,
 		.bit_and, .bit_or, .bit_xor, .bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true,
-		.false, .print, .pop, .index, .current_closure, .member_get, .member_set, .get_context,
+		.false, .pop, .index, .current_closure, .member_get, .member_set, .get_context,
 		.set_context, .context_push, .context_pop {
 			0
 		}
 		.constant, .struct, .array, .map, .call, .get_local, .set_local, .get_global, .set_global,
-		.get_free, .addr_of {
+		.get_free, .addr_of, .print {
 			1
 		}
 		.closure, .call_ffi {

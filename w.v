@@ -145,6 +145,9 @@ pub enum CompileTimeIdent {
 	foreign        // $foreign <lib_ident> marks a fn as a foreign (C) function
 	sizeof         // $sizeof(<TypeIdent>) evaluates to byte size of a type at compile time
 	println        // $println(<expr>) prints expr to stdout at compile time, node is removed
+	print          // $print(<expr>) prints expr to stdout (no newline) at compile time, node is removed
+	eprintln       // $eprintln(<expr>) prints expr to stderr at compile time, node is removed
+	eprint         // $eprint(<expr>) prints expr to stderr (no newline) at compile time, node is removed
 	error          // $error('<message>') emits a compile error, node is removed
 }
 

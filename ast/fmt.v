@@ -68,7 +68,7 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 		}
 		PrintStmt {
 			expr := f.expr(a, stmt.expr)
-			s += '${indents}println(${expr})\n'
+			s += '${indents}${stmt.kind}(${expr})\n'
 		}
 		ForStmt {
 			if stmt.style == .for_in_range {

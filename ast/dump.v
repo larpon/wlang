@@ -40,6 +40,7 @@ fn (a &AST) dump_stmt(id StmtId, depth int, label string) {
 		}
 		PrintStmt {
 			eprintln('${ind}${label}PrintStmt{')
+			eprintln('${ind}  kind: ${stmt.kind}')
 			a.dump_expr(stmt.expr, depth + 1, 'expr: ')
 			eprintln('${ind}}')
 		}

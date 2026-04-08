@@ -171,7 +171,7 @@ pub fn (mut c Compiler) assert_stmt(stmt ast.AssertStmt) {
 
 pub fn (mut c Compiler) print_stmt(stmt ast.PrintStmt) {
 	c.expr(stmt.expr)
-	c.emit_op(.print)
+	c.emit_op_byte(.print, u8(stmt.kind))
 }
 
 pub fn (mut c Compiler) return_stmt(stmt ast.ReturnStmt) {

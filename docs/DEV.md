@@ -33,4 +33,3 @@ use V at this commit.
 
 ### Next up TODO
 
-* Support runtime `eprintln()` and compile time `$eprintln()`

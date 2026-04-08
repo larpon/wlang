@@ -4,6 +4,7 @@ module vm
 
 import os
 import w
+import w.ast
 import w.util
 import w.facts { Facts }
 import w.bytecode as bc
@@ -490,12 +491,18 @@ pub fn (mut v VM) run(closure bc.Closure) !Result {
 				}
 			}
 			.print {
+				kind := ast.PrintKind.from(frame.read_byte()) or { ast.PrintKind.println }
 				value := v.stack_pop()
 				$if debug_execution ? {
 					eprintln('${v.instruction_header(frame, instruction)} ${value.debug()}')
 				}
 				if v.config.std.has(.out) {
-					println(value.string())
+					match kind {
+						.println { println(value.string()) }
+						.print { print(value.string()) }
+						.eprintln { eprintln(value.string()) }
+						.eprint { eprint(value.string()) }
+					}
 				}
 			}
 			.constant {
@@ -1114,9 +1121,13 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			value := u16((u16(chunk.code[offset + 2]) << 8) | chunk.code[offset + 3])
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} kind:${kind} value:${value}')
 		}
+		.print {
+			kind := ast.PrintKind.from(chunk.code[offset + 1]) or { ast.PrintKind.println }
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} kind:${kind}')
+		}
 		.nil, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .bit_and, .bit_or,
-		.bit_xor, .bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true, .false, .print, .pop,
-		.index, .current_closure {
+		.bit_xor, .bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true, .false, .pop, .index,
+		.current_closure {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 			// return offset + 1
 		}

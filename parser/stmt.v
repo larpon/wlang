@@ -287,6 +287,12 @@ pub fn (mut p Parser) print_stmt() ast.StmtId {
 			pos: start_pos
 		)
 	}
+	kind := match tok.lexeme {
+		'println' { ast.PrintKind.println }
+		'print' { ast.PrintKind.print }
+		'eprintln' { ast.PrintKind.eprintln }
+		else { ast.PrintKind.eprint }
+	}
 	p.expect(.ident) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse print statement ${err.msg()}',
 			pos: start_pos
@@ -296,6 +302,7 @@ pub fn (mut p Parser) print_stmt() ast.StmtId {
 	group_expr := p.ast.expr(group_id) as ast.GroupExpr
 	return p.ast.make_stmt(ast.PrintStmt{
 		pos:  start_pos
+		kind: kind
 		expr: group_expr.expr
 	})
 }
@@ -1211,7 +1218,7 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 				alias:  alias
 			})
 		}
-		.println {
+		.println, .print, .eprintln, .eprint {
 			expr_id := p.expr(.lowest)
 			p.ast.make_stmt(ast.ExprStmt{
 				pos:  start_pos
@@ -1239,7 +1246,7 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 			.if { p.facts.stats.comptime.if_stmt++ }
 			.load { p.facts.stats.comptime.load_stmt++ }
 			.import { p.facts.stats.comptime.import_stmt++ }
-			.println { p.facts.stats.comptime.println_stmt++ }
+			.println, .print, .eprintln, .eprint { p.facts.stats.comptime.println_stmt++ }
 			.error { p.facts.stats.comptime.error_stmt++ }
 			.foreign {}
 			.run, .system_library, .library, .sizeof {}

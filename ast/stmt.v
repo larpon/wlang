@@ -118,7 +118,7 @@ pub fn (s Stmt) scope_string(a &AST) string {
 			'assert ${a.expr(s.expr).scope_string(a)}'
 		}
 		PrintStmt {
-			'println(${a.expr(s.expr).scope_string(a)})'
+			'${s.kind}(${a.expr(s.expr).scope_string(a)})'
 		}
 		BlockStmt {
 			mut block := ''
@@ -220,10 +220,18 @@ pub mut:
 	// extra ExprId // `'a is zero'`
 }
 
-// `println(<expr>)`
+pub enum PrintKind {
+	println
+	print
+	eprintln
+	eprint
+}
+
+// `print(ln)|eprint(ln)(<expr>)`
 pub struct PrintStmt {
 pub mut:
 	pos  w.Pos
+	kind PrintKind
 	expr ExprId
 }
 

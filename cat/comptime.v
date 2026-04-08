@@ -110,9 +110,9 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 							code_ast.body << body_ids
 						}
 					}
-					.println {
-						c.comptime_stmt_println(mut code_ast, stmt)
-						// `$println` nodes are printed and then removed
+					.println, .print, .eprintln, .eprint {
+						c.comptime_stmt_print(mut code_ast, stmt, stmt.ident)
+						// `$print(ln)|$eprint(ln)` nodes are printed and then removed
 					}
 					.error {
 						c.comptime_stmt_error(mut code_ast, stmt)
@@ -1004,8 +1004,8 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 						})
 					}
 				}
-				.println {
-					c.comptime_stmt_println(mut code_ast, stmt)
+				.println, .print, .eprintln, .eprint {
+					c.comptime_stmt_print(mut code_ast, stmt, stmt.ident)
 					code_ast.set_stmt(stmt_id, ast.SemicolonStmt{
 						pos: stmt.pos
 					})
@@ -1099,9 +1099,9 @@ fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, expr_id ast.ExprId) ! {
 	}
 }
 
-// comptime_stmt_println executes `$println` statements.
+// comptime_stmt_print executes `$print`, `$println`, `$eprint`, `$eprintln` statements.
 // Callers are responsible for removing/replacing the node in the AST.
-fn (mut c Cat) comptime_stmt_println(mut code_ast ast.AST, stmt ast.CompTimeStmt) {
+fn (mut c Cat) comptime_stmt_print(mut code_ast ast.AST, stmt ast.CompTimeStmt, ident w.CompileTimeIdent) {
 	c.facts.stats.comptime.println_stmt--
 	inner_stmt := code_ast.stmt(stmt.stmt)
 	if inner_stmt is ast.ExprStmt {
@@ -1111,13 +1111,20 @@ fn (mut c Cat) comptime_stmt_println(mut code_ast ast.AST, stmt ast.CompTimeStmt
 		} else {
 			inner_expr
 		}
-		if lit := ast.expr_literal_string(print_expr) {
-			println(lit)
+		text := if lit := ast.expr_literal_string(print_expr) {
+			lit
 		} else {
-			println(print_expr.scope_string(&code_ast))
+			print_expr.scope_string(&code_ast)
+		}
+		match ident {
+			.println { println(text) }
+			.print { print(text) }
+			.eprintln { eprintln(text) }
+			.eprint { eprint(text) }
+			else {}
 		}
 	} else {
-		code_ast.errors << w.make_error(.cat, 'expected expression as argument for `${println}`, but got "${inner_stmt.type_name()}"',
+		code_ast.errors << w.make_error(.cat, 'expected expression as argument for `\$${ident}`, but got "${inner_stmt.type_name()}"',
 			pos: stmt.pos
 		)
 	}
