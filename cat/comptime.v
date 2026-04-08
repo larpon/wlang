@@ -111,26 +111,8 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 						}
 					}
 					.println {
-						c.facts.stats.comptime.println_stmt--
-						inner_stmt := code_ast.stmt(stmt.stmt)
-						if inner_stmt is ast.ExprStmt {
-							inner_expr := code_ast.expr(inner_stmt.expr)
-							print_expr := if inner_expr is ast.GroupExpr {
-								code_ast.expr(inner_expr.expr)
-							} else {
-								inner_expr
-							}
-							if lit := ast.expr_literal_string(print_expr) {
-								println(lit)
-							} else {
-								println(print_expr.scope_string(&code_ast))
-							}
-						} else {
-							code_ast.errors << w.make_error(.cat, 'expected expression as argument for `${println}`, but got "${inner_stmt.type_name()}"',
-								pos: stmt.pos
-							)
-						}
-						// node removed: do not add to body
+						c.comptime_stmt_println(mut code_ast, stmt)
+						// `$println` nodes are printed and then removed
 					}
 					// CompTimeExpr can not be top-level, but it can be part of a CompTimeStmt
 					else {
@@ -159,20 +141,14 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 								)
 								continue
 							}
-							c.facts.stats.comptime.run_expr--
-							val = c.comptime_run_expr(mut code_ast, value_expr) or {
+							val = c.comptime_expr_run(mut code_ast, value_expr) or {
 								return error('(${@FILE_LINE}) CompTimeExpr "${value_expr.ident}" failed: ${err.msg()}')
 							}
 						}
 						.sizeof {
-							c.facts.stats.comptime.sizeof_expr--
-							size := c.comptime_sizeof(code_ast, value_expr) or {
+							val = c.comptime_expr_sizeof(mut code_ast, value_expr) or {
 								return error('(${@FILE_LINE}) CompTimeExpr "${value_expr.ident}" failed: ${err.msg()}')
 							}
-							val = code_ast.make_expr(ast.IntegerLitExpr{
-								pos:   value_expr.pos
-								value: '${size}'
-							})
 						}
 						.system_library {
 							c.facts.stats.comptime.system_library_expr--
@@ -695,13 +671,14 @@ fn (mut c Cat) comptime_load(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast
 	return result_stmts
 }
 
-// comptime_run_expr runs the function in the `$run` expression and returns it's value.
-fn (mut c Cat) comptime_run_expr(mut code_ast ast.AST, expr ast.CompTimeExpr) !ast.ExprId {
+// comptime_expr_run runs the function in the `$run` expression and returns it's value.
+fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !ast.ExprId {
 	$if trace_comptime ? {
 		c.trace('>', @FN)
 		defer(fn) { c.trace('<', @FN) }
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
+	c.facts.stats.comptime.run_expr--
 	assert expr.ident == .run
 	match expr.ident {
 		.run {
@@ -815,41 +792,6 @@ fn (mut c Cat) comptime_run_expr(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 	return error('(${@FILE_LINE}) this should not happen for a CompTimeExpr')
 }
 
-fn (c &Cat) comptime_sizeof(code_ast ast.AST, expr ast.CompTimeExpr) !int {
-	assert expr.ident == .sizeof
-	inner := code_ast.expr(expr.expr)
-	type_name := if inner is ast.GroupExpr {
-		e := code_ast.expr(inner.expr)
-		if e is ast.IdentExpr {
-			e.value
-		} else {
-			return error('\$sizeof expects a type identifier, got ${e.type_name()}')
-		}
-	} else if inner is ast.IdentExpr {
-		inner.value
-	} else {
-		return error('\$sizeof expects a type identifier, got ${inner.type_name()}')
-	}
-	return match type_name {
-		'i8' { int(sizeof(i8)) }
-		'i16' { int(sizeof(i16)) }
-		'i32', 'int' { int(sizeof(int)) }
-		'i64' { int(sizeof(i64)) }
-		'isize' { int(sizeof(isize)) }
-		'u8' { int(sizeof(u8)) }
-		'u16' { int(sizeof(u16)) }
-		'u32' { int(sizeof(u32)) }
-		'u64' { int(sizeof(u64)) }
-		'usize' { int(sizeof(usize)) }
-		'f32' { int(sizeof(f32)) }
-		'f64' { int(sizeof(f64)) }
-		'bool' { int(sizeof(bool)) }
-		'char' { int(sizeof(char)) }
-		'voidptr' { int(sizeof(voidptr)) }
-		else { error('\$sizeof: unknown type "${type_name}"') }
-	}
-}
-
 fn (mut c Cat) comptime_walk(mut code_ast ast.AST) ! {
 	$if trace_comptime ? {
 		c.trace('>', @FN)
@@ -945,8 +887,7 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 								)
 								return
 							}
-							c.facts.stats.comptime.run_expr--
-							new_val := c.comptime_run_expr(mut code_ast, cur_value) or {
+							new_val := c.comptime_expr_run(mut code_ast, cur_value) or {
 								code_ast.error('(${@FILE_LINE}) ${err.msg()}',
 									pos: cur_stmt.pos
 								)
@@ -961,17 +902,12 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 							})
 						}
 						.sizeof {
-							c.facts.stats.comptime.sizeof_expr--
-							size := c.comptime_sizeof(code_ast, cur_value) or {
+							new_val := c.comptime_expr_sizeof(mut code_ast, cur_value) or {
 								code_ast.error('(${@FILE_LINE}) ${err.msg()}',
 									pos: cur_stmt.pos
 								)
 								return
 							}
-							new_val := code_ast.make_expr(ast.IntegerLitExpr{
-								pos:   cur_value.pos
-								value: '${size}'
-							})
 							code_ast.set_stmt(stmt_id, ast.DeclStmt{
 								pos:      cur_stmt.pos
 								ident:    cur_stmt.ident
@@ -1065,25 +1001,7 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 					}
 				}
 				.println {
-					c.facts.stats.comptime.println_stmt--
-					inner_stmt := code_ast.stmt(stmt.stmt)
-					if inner_stmt is ast.ExprStmt {
-						inner_expr := code_ast.expr(inner_stmt.expr)
-						print_expr := if inner_expr is ast.GroupExpr {
-							code_ast.expr(inner_expr.expr)
-						} else {
-							inner_expr
-						}
-						if lit := ast.expr_literal_string(print_expr) {
-							println(lit)
-						} else {
-							println(print_expr.scope_string(&code_ast))
-						}
-					} else {
-						code_ast.errors << w.make_error(.cat, 'expected expression as argument for `${println}`, but got "${inner_stmt.type_name()}"',
-							pos: stmt.pos
-						)
-					}
+					c.comptime_stmt_println(mut code_ast, stmt)
 					code_ast.set_stmt(stmt_id, ast.SemicolonStmt{
 						pos: stmt.pos
 					})
@@ -1142,8 +1060,7 @@ fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, expr_id ast.ExprId) ! {
 		ast.CompTimeExpr {
 			match expr.ident {
 				.run {
-					c.facts.stats.comptime.run_expr--
-					new_val := c.comptime_run_expr(mut code_ast, expr) or {
+					new_val := c.comptime_expr_run(mut code_ast, expr) or {
 						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
 							pos: expr.pos
 						)
@@ -1153,17 +1070,13 @@ fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, expr_id ast.ExprId) ! {
 					code_ast.set_expr(expr_id, code_ast.expr(new_val))
 				}
 				.sizeof {
-					c.facts.stats.comptime.sizeof_expr--
-					size := c.comptime_sizeof(code_ast, expr) or {
+					new_val := c.comptime_expr_sizeof(mut code_ast, expr) or {
 						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
 							pos: expr.pos
 						)
 						return
 					}
-					code_ast.set_expr(expr_id, ast.IntegerLitExpr{
-						pos:   expr.pos
-						value: '${size}'
-					})
+					code_ast.set_expr(expr_id, code_ast.expr(new_val))
 				}
 				else {
 					return error('(${@FILE_LINE}) unexpected or unimplemented CompTimeExpr "${expr.ident}"')
@@ -1174,6 +1087,71 @@ fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, expr_id ast.ExprId) ! {
 			// TODO: implement support for more expr types here
 		}
 	}
+}
+
+// comptime_stmt_println executes `$println` statements.
+// Callers are responsible for removing/replacing the node in the AST.
+fn (mut c Cat) comptime_stmt_println(mut code_ast ast.AST, stmt ast.CompTimeStmt) {
+	c.facts.stats.comptime.println_stmt--
+	inner_stmt := code_ast.stmt(stmt.stmt)
+	if inner_stmt is ast.ExprStmt {
+		inner_expr := code_ast.expr(inner_stmt.expr)
+		print_expr := if inner_expr is ast.GroupExpr {
+			code_ast.expr(inner_expr.expr)
+		} else {
+			inner_expr
+		}
+		if lit := ast.expr_literal_string(print_expr) {
+			println(lit)
+		} else {
+			println(print_expr.scope_string(&code_ast))
+		}
+	} else {
+		code_ast.errors << w.make_error(.cat, 'expected expression as argument for `${println}`, but got "${inner_stmt.type_name()}"',
+			pos: stmt.pos
+		)
+	}
+}
+
+// comptime_expr_sizeof evaluates a `$sizeof` CompTimeExpr and returns an ExprId for the resulting IntegerLitExpr.
+fn (mut c Cat) comptime_expr_sizeof(mut code_ast ast.AST, expr ast.CompTimeExpr) !ast.ExprId {
+	c.facts.stats.comptime.sizeof_expr--
+	assert expr.ident == .sizeof
+	inner := code_ast.expr(expr.expr)
+	type_name := if inner is ast.GroupExpr {
+		e := code_ast.expr(inner.expr)
+		if e is ast.IdentExpr {
+			e.value
+		} else {
+			return error('\$sizeof expects a type identifier, got ${e.type_name()}')
+		}
+	} else if inner is ast.IdentExpr {
+		inner.value
+	} else {
+		return error('\$sizeof expects a type identifier, got ${inner.type_name()}')
+	}
+	size := match type_name {
+		'i8' { int(sizeof(i8)) }
+		'i16' { int(sizeof(i16)) }
+		'i32', 'int' { int(sizeof(int)) }
+		'i64' { int(sizeof(i64)) }
+		'isize' { int(sizeof(isize)) }
+		'u8' { int(sizeof(u8)) }
+		'u16' { int(sizeof(u16)) }
+		'u32' { int(sizeof(u32)) }
+		'u64' { int(sizeof(u64)) }
+		'usize' { int(sizeof(usize)) }
+		'f32' { int(sizeof(f32)) }
+		'f64' { int(sizeof(f64)) }
+		'bool' { int(sizeof(bool)) }
+		'char' { int(sizeof(char)) }
+		'voidptr' { int(sizeof(voidptr)) }
+		else { return error('\$sizeof: unknown type "${type_name}"') }
+	}
+	return code_ast.make_expr(ast.IntegerLitExpr{
+		pos:   expr.pos
+		value: '${size}'
+	})
 }
 
 pub fn comptime_stats(a &ast.AST, node ast.Node) StatsComptime {
