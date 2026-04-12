@@ -83,7 +83,12 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 	// being processed instead of unresolved CompTimeExpr nodes.
 	original_body := code_ast.body.clone()
 	code_ast.body.clear()
-	for stmt_id in original_body {
+	for idx, stmt_id in original_body {
+		if c.facts.stats.comptime.total() == 0 {
+			// No more comptime constructs — bulk-append remaining stmts
+			code_ast.body << original_body[idx..]
+			break
+		}
 		stmt := code_ast.stmt(stmt_id)
 		match stmt {
 			ast.CompTimeStmt {
@@ -558,7 +563,6 @@ fn (mut c Cat) comptime_const_expr(mut code_ast ast.AST) ! {
 	// OPTIMIZE: idea: all these expression array walks could be parallelized?
 	for i, e in code_ast.exprs {
 		if e is ast.CompTimeConstExpr {
-			c.facts.stats.comptime.const_expr--
 			code_ast.exprs[i] = match e.namespace {
 				'os' {
 					mut is_true := false
@@ -636,6 +640,10 @@ fn (mut c Cat) comptime_const_expr(mut code_ast ast.AST) ! {
 					)
 					return
 				}
+			}
+			c.facts.stats.comptime.const_expr--
+			if c.facts.stats.comptime.const_expr == 0 {
+				break
 			}
 		}
 	}
@@ -952,6 +960,9 @@ fn (mut c Cat) comptime_walk(mut code_ast ast.AST) ! {
 	}
 	c.facts.reset_key(counts: true)
 	for stmt_id in code_ast.body {
+		if c.facts.stats.comptime.total() == 0 {
+			break
+		}
 		c.comptime_walk_stmt(mut code_ast, stmt_id) or {
 			code_ast.error('(${@FILE_LINE}) ${err.msg()}',
 				pos: code_ast.stmt(stmt_id).pos
@@ -963,6 +974,9 @@ fn (mut c Cat) comptime_walk(mut code_ast ast.AST) ! {
 
 // comptime_walk_stmt recursively walks statements to resolve remaining comptime AST nodes.
 fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
+	if c.facts.stats.comptime.total() == 0 {
+		return
+	}
 	stmt := code_ast.stmt(stmt_id)
 	c.facts.scope_enter(stmt)
 	defer { c.facts.scope_leave(code_ast.stmt(stmt_id)) }
@@ -1175,7 +1189,7 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 
 // comptime_walk_expr recursively walks expressions to resolve nested compile-time constructs.
 fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, expr_id ast.ExprId) ! {
-	if expr_id == ast.c_nothing {
+	if expr_id == ast.c_nothing || c.facts.stats.comptime.total() == 0 {
 		return
 	}
 	expr := code_ast.expr(expr_id)
