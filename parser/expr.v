@@ -286,7 +286,7 @@ pub fn (mut p Parser) ident_expr() ast.ExprId {
 					return p.ast.make_expr(ast.error_expr('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.
 This is probably OK if it is something guarded by compile time logic like:
 * if "${ident}" is a module
-* if "${ident}" is not yet loaded via a "\$load \'...\'" statement'))
+* if "${ident}" is not yet loaded via a `\$load \'...\'` statement'))
 					// }
 				}
 				fqi := p.facts.key.top_level_id()
@@ -885,18 +885,18 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 	// If `$foreign` no body `{ ... }` follows.
 	if is_foreign {
 		p.expect(.dollar) or {
-			return p.error_expr('(${@FILE_LINE}) error parsing \$foreign declaration: ${err.msg()}',
+			return p.error_expr('(${@FILE_LINE}) error parsing `\$foreign` declaration: ${err.msg()}',
 				pos: p.cur().pos()
 			)
 		}
 		p.expect(.ident) or {
-			return p.error_expr('(${@FILE_LINE}) error parsing \$foreign declaration identifier: ${err.msg()}',
+			return p.error_expr('(${@FILE_LINE}) error parsing `\$foreign` declaration identifier: ${err.msg()}',
 				pos: p.cur().pos()
 			)
 		}
 		lib_tok := p.cur()
 		p.expect(.ident) or {
-			return p.error_expr('(${@FILE_LINE}) expected library identifier after \$foreign: ${err.msg()}',
+			return p.error_expr('(${@FILE_LINE}) expected library identifier after `\$foreign`: ${err.msg()}',
 				pos: p.cur().pos()
 			)
 		}
@@ -905,12 +905,12 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		// modifiy the type of the function
 		if p.mode == .types && p.state.types_pass == 2 {
 			_, mut fn_scope := p.facts.find_type_or_error(ident, p.facts.key) or {
-				return p.error_expr('(${@FILE_LINE}) expected previously defined function type for ${ident} (\$foreign ${foreign_lib}): ${err.msg()}',
+				return p.error_expr('(${@FILE_LINE}) expected previously defined function type for ${ident} (`\$foreign ${foreign_lib}`): ${err.msg()}',
 					pos: start_pos.extend(p.cur().pos())
 				)
 			}
 			foreign_type_var, _ := p.facts.find_var_or_error(foreign_lib, p.facts.key) or {
-				return p.error_expr('(${@FILE_LINE}) type of "${foreign_lib}" (should be \$foreign ${foreign_lib}) should have a known var type at this point: ${err.msg()}',
+				return p.error_expr('(${@FILE_LINE}) type of "${foreign_lib}" (should be `\$foreign ${foreign_lib}`) should have a known var type at this point: ${err.msg()}',
 					pos: start_pos.extend(p.cur().pos())
 				)
 			}

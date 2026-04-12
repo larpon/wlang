@@ -277,7 +277,7 @@ fn (mut c Cat) comptime_load_cached(mut code_ast ast.AST, cached PreParsedFile, 
 	_ = c.facts.register_input(w.Input{ source: code_file_path, type: .file })
 
 	c.facts.merge(cached.facts) or {
-		return error('(${@FILE_LINE}) error in \$load "${code_file_path}" while merging facts: ${err.msg()}')
+		return error('(${@FILE_LINE}) error in `\$load` "${code_file_path}" while merging facts: ${err.msg()}')
 	}
 
 	$if dump_load ? {
@@ -591,7 +591,7 @@ fn (mut c Cat) comptime_eval_bool(mut code_ast ast.AST, cond ast.ExprId) !bool {
 	v.run(closure)!
 	value := v.stack_last_popped()
 	if value !is bool {
-		return error('(${@FILE_LINE}) resulting value of comptime \$if condition is not a bool')
+		return error('(${@FILE_LINE}) resulting value of comptime `\$if` condition is not a bool')
 	}
 	return value as bool
 }
@@ -607,7 +607,7 @@ fn (mut c Cat) comptime_load(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast
 	inner_stmt := code_ast.stmt(stmt.stmt) as ast.ExprStmt
 	str_expr := (code_ast.expr(inner_stmt.expr) as ast.StringExpr)
 	if !str_expr.hints.has(.compile_time_const) {
-		return error('(${@FILE_LINE}) "\$load" argument "${str_expr.value}" is not a constant string')
+		return error('(${@FILE_LINE}) `\$load` argument "${str_expr.value}" is not a constant string')
 	}
 	source_file := if input := c.facts.get_input(stmt.pos.input_id) {
 		if input.type == .file { input.source } else { '' }
@@ -615,7 +615,7 @@ fn (mut c Cat) comptime_load(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast
 		''
 	}
 	code_file_path := resolve_load_path(str_expr.value, source_file) or {
-		return error('(${@FILE_LINE}) Expected to find file "${str_expr.value}" for "\$load" statement')
+		return error('(${@FILE_LINE}) Expected to find file "${str_expr.value}" for `\$load` statement')
 	}
 
 	// Check pre-parse cache
@@ -687,7 +687,7 @@ fn (mut c Cat) comptime_load(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast
 	}
 
 	c.facts.merge(facts) or {
-		return error('(${@FILE_LINE}) error in \$load "${code_file_path}" while merging facts: ${err.msg()}')
+		return error('(${@FILE_LINE}) error in `\$load` "${code_file_path}" while merging facts: ${err.msg()}')
 	}
 
 	$if dump_load ? {
@@ -753,17 +753,17 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 					if module_ := c.facts.modules[module_ident] {
 						type_scope_key = ScopeKey.from_id(module_.scope_id)
 					} else {
-						return error('(${@FILE_LINE}) module "${module_ident}" not found for compile time \$run call "${module_ident}.${callee_expr.ident}"')
+						return error('(${@FILE_LINE}) module "${module_ident}" not found for compile time `\$run` call "${module_ident}.${callee_expr.ident}"')
 					}
 				} else {
-					return error('(${@FILE_LINE}) unsupported compile time \$run callee: left side of MemberExpr is "${left.type_name()}", expected an identifier')
+					return error('(${@FILE_LINE}) unsupported compile time `\$run` callee: left side of MemberExpr is "${left.type_name()}", expected an identifier')
 				}
 			} else {
-				return error('(${@FILE_LINE}) unsupported compile time \$run callee type: "${callee_expr.type_name()}"')
+				return error('(${@FILE_LINE}) unsupported compile time `\$run` callee type: "${callee_expr.type_name()}"')
 			}
 
 			fn_type_wrap, _ := c.facts.find_type_or_error(fn_ident, type_scope_key) or {
-				return error('(${@FILE_LINE}) no type found for compile time \$run function "${fn_ident}": ${err.msg()}')
+				return error('(${@FILE_LINE}) no type found for compile time `\$run` function "${fn_ident}": ${err.msg()}')
 			}
 			assert fn_type_wrap is types.FnType
 			fn_type := fn_type_wrap as types.FnType
@@ -833,11 +833,11 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 						})
 					}
 					else {
-						return error('(${@FILE_LINE}) unsupported compile time \$run function "${fn_ident}" return type "${fn_return_type.ident()}"')
+						return error('(${@FILE_LINE}) unsupported compile time `\$run` function "${fn_ident}" return type "${fn_return_type.ident()}"')
 					}
 				}
 			} else {
-				return error('(${@FILE_LINE}) compile time \$run function "${fn_ident}" does not return a value')
+				return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" does not return a value')
 			}
 		}
 		else {
@@ -1218,12 +1218,12 @@ fn (mut c Cat) comptime_expr_sizeof(mut code_ast ast.AST, expr ast.CompTimeExpr)
 		if e is ast.IdentExpr {
 			e.value
 		} else {
-			return error('\$sizeof expects a type identifier, got ${e.type_name()}')
+			return error('`\$sizeof` expects a type identifier, got ${e.type_name()}')
 		}
 	} else if inner is ast.IdentExpr {
 		inner.value
 	} else {
-		return error('\$sizeof expects a type identifier, got ${inner.type_name()}')
+		return error('`\$sizeof` expects a type identifier, got ${inner.type_name()}')
 	}
 	size := match type_name {
 		'i8' { int(sizeof(i8)) }
@@ -1241,7 +1241,7 @@ fn (mut c Cat) comptime_expr_sizeof(mut code_ast ast.AST, expr ast.CompTimeExpr)
 		'bool' { int(sizeof(bool)) }
 		'char' { int(sizeof(char)) }
 		'voidptr' { int(sizeof(voidptr)) }
-		else { return error('\$sizeof: unknown type "${type_name}"') }
+		else { return error('`\$sizeof`: unknown type "${type_name}"') }
 	}
 	return code_ast.make_expr(ast.IntegerLitExpr{
 		pos:   expr.pos

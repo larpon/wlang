@@ -1,3 +1,3 @@
-error_parse_error_compile_time_ident.w:1:2: error: (stmt.v:751) unsupported compile time statement identifier "non_existent_compile_time_directive"
+error_parse_error_compile_time_ident.w:1:2: error: (stmt.v:1187) unsupported compile time statement $non_existent_compile_time_directive
 $non_existent_compile_time_directive xyz
  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

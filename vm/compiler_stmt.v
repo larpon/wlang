@@ -75,7 +75,7 @@ pub fn (mut c Compiler) stmt(id ast.StmtId) {
 		}
 		ast.CompTimeStmt {
 			// TODO: decide if we just ignore, add a -d xyz, or let the compiler know the CAT is doing comptime now
-			eprintln('TODO: (${@FILE_LINE}) the compile time statement "${stmt.ident}" should have been handled in the CAT. Maybe the CAT is calling this function, in which case it is maybe ok?')
+			eprintln('TODO: (${@FILE_LINE}) the compile time statement `\$${stmt.ident}` should have been handled in the CAT. Maybe the CAT is calling this function, in which case it is maybe ok?')
 			// panic('(${@FILE_LINE}) the compile time statement "${stmt.ident}" should have been handled in the CAT:\n${stmt}')
 		}
 		ast.ContextPushStmt {

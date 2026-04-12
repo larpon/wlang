@@ -716,7 +716,7 @@ pub fn (mut p Parser) context_push_stmt() ast.StmtId {
 	}
 	pos := p.cur().pos()
 	p.expect(.key_push_context) or {
-		return p.error_stmt('(${@FILE_LINE}) could not parse push_context statement: ${err.msg()}',
+		return p.error_stmt('(${@FILE_LINE}) could not parse `push_context` statement: ${err.msg()}',
 			pos: pos
 		)
 	}
@@ -1184,7 +1184,7 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 	// dump(ident)
 	compile_time_ident := w.CompileTimeIdent.from(ident) or {
 		// TODO: add error test
-		return p.error_stmt('(${@FILE_LINE}) unsupported compile time statement identifier "${ident}"',
+		return p.error_stmt('(${@FILE_LINE}) unsupported compile time statement \$${ident}',
 			pos: start_pos
 		)
 	}
@@ -1259,7 +1259,7 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 			})
 		}
 		else {
-			return p.error_stmt('(${@FILE_LINE}) unimplemented compile time statement type "${ident}"',
+			return p.error_stmt('(${@FILE_LINE}) unimplemented compile time statement \$${ident}',
 				pos:     start_pos
 				details: w.Details{
 					text: '"${ident}" may or may not be under development, do not use it for now'
@@ -1499,7 +1499,7 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 							eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.
 This is probably OK if it is something guarded by compile time logic like:
 * if "${ident}" is a module
-* if "${ident}" is not yet loaded via a "\$load \'...\'" statement')
+* if "${ident}" is not yet loaded via a `\$load \'...\'` statement')
 						}
 						return
 					}

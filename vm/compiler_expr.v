@@ -572,13 +572,13 @@ pub fn (mut c Compiler) operator(tok Token) {
 pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 	if foreign_lib := expr.foreign_lib {
 		_, _ := c.facts().find_var_or_error(foreign_lib, ScopeKey.from_id(expr.scope_id)) or {
-			c.error('(${@FILE_LINE}) type of "${foreign_lib}" (should be \$foreign ${foreign_lib}) should have a known var type at this point: ${err.msg()}',
+			c.error('(${@FILE_LINE}) type of "${foreign_lib}" (should be `\$foreign ${foreign_lib}`) should have a known var type at this point: ${err.msg()}',
 				pos: expr.pos
 			)
 			return
 		}
 		_, _ := c.facts().find_type_or_error(expr.ident, ScopeKey.from_id(expr.scope_id)) or {
-			c.error('(${@FILE_LINE}) type of "${expr.ident}" (marked as \$foreign) should have a known type at this point: ${err.msg()}',
+			c.error('(${@FILE_LINE}) type of "${expr.ident}" (marked as `\$foreign`) should have a known type at this point: ${err.msg()}',
 				pos: expr.pos
 			)
 			return
