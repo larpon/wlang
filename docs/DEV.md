@@ -33,3 +33,4 @@ use V at this commit.
 
 ### Next up TODO
 
+Add support for `@d.<flag_name>` via compiler flag passing: `-d <flag_name>` (implicit bool) or `-d <flag_name>=value` (i64, string, f64, bool (if value=true/false))
