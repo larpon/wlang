@@ -1,0 +1,18 @@
+mode :: 2
+
+$if mode == 1 {
+  $load '../parser/loaded.w'
+} $else $if mode == 2 {
+  // no load needed for mode 2
+}
+
+fn main() {
+  $if mode == 1 {
+    c :: loaded()
+    println(c)
+    assert c == 'loaded'
+  } $else $if mode == 2 {
+    println('mode2')
+    assert true
+  }
+}

@@ -1,0 +1,2 @@
+comptime: mode is other
+other
