@@ -54,8 +54,8 @@ pub fn (mut c Compiler) stmt(id ast.StmtId) {
 		ast.DeclStmt {
 			c.decl_stmt(stmt)
 		}
-		ast.StructDeclStmt {
-			c.struct_decl_stmt(stmt)
+		ast.UnionOrStructDeclStmt {
+			c.union_or_struct_decl_stmt(stmt)
 		}
 		ast.EnumDeclStmt {
 			c.enum_decl_stmt(stmt)
@@ -144,7 +144,7 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 	}
 }
 
-pub fn (mut c Compiler) struct_decl_stmt(stmt ast.StructDeclStmt) {
+pub fn (mut c Compiler) union_or_struct_decl_stmt(stmt ast.UnionOrStructDeclStmt) {
 	c.define_var(stmt.ident, scope: .struct, is_const: true)
 	for field in stmt.fields {
 		c.define_var(field.ident, scope: .member, is_const: true)

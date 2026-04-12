@@ -12,7 +12,7 @@ pub type Expr = ErrorExpr
 	| FloatLitExpr // 1.1
 	| IntegerLitExpr // 1
 	| StringExpr // "hello" 'world'
-	| StructInitExpr // <Ident>{<...>}
+	| UnionOrStructInitExpr // <Ident>{<...>}
 	| ArrayInitExpr // [?<<expr>,>]?<type>{<init expr>}
 	| MapInitExpr // #[<key expr>]<value expr>{<init expr>} or #{<<key expr>: <value expr>>,}
 	| IdentExpr // my_var
@@ -123,7 +123,7 @@ pub fn (e &Expr) lookup_ident(a &AST, ident string) ?Expr {
 				}
 			}
 		}
-		StructInitExpr {
+		UnionOrStructInitExpr {
 			for kv_pair in e.fields {
 				if expr := a.expr(kv_pair.value).lookup_ident(a, ident) {
 					return expr
@@ -215,7 +215,7 @@ pub fn (e Expr) scope_string(a &AST) string {
 			prefix := if e.is_cstr { 'c' } else { '' }
 			'${prefix + e.delim + e.value + e.delim}'
 		}
-		StructInitExpr {
+		UnionOrStructInitExpr {
 			mut exprs := ''
 			for kv_pair in e.fields {
 				exprs += '${a.expr(kv_pair.key).scope_string(a)}: ${a.expr(kv_pair.value).scope_string(a)}, '
@@ -330,7 +330,7 @@ pub fn (e &Expr) pos_bug() w.Pos {
 		StringExpr {
 			e.pos
 		}
-		StructInitExpr {
+		UnionOrStructInitExpr {
 			e.pos
 		}
 		ArrayInitExpr {
@@ -428,14 +428,15 @@ pub mut:
 }
 
 // <type_ident>{...}
-pub struct StructInitExpr {
+pub struct UnionOrStructInitExpr {
 pub mut:
 	pos        w.Pos
 	type_ident string
+	is_union   bool
 	fields     []KeyValueExpr
 }
 
-pub fn (sie &StructInitExpr) has_field(a &AST, ident string) bool {
+pub fn (sie &UnionOrStructInitExpr) has_field(a &AST, ident string) bool {
 	for field in sie.fields {
 		key := a.expr(field.key)
 		if key is IdentExpr {
@@ -447,7 +448,7 @@ pub fn (sie &StructInitExpr) has_field(a &AST, ident string) bool {
 	return false
 }
 
-pub fn (mut sie StructInitExpr) add_field(mut a AST, ident string, scope_id string, expr ExprId) {
+pub fn (mut sie UnionOrStructInitExpr) add_field(mut a AST, ident string, scope_id string, expr ExprId) {
 	assert ident != ''
 	assert sie.has_field(a, ident) == false
 	sie.fields << gen_string_key_value_expr(mut a, ident, scope_id, expr)

@@ -114,8 +114,8 @@ fn (a &AST) dump_stmt(id StmtId, depth int, label string) {
 			}
 			eprintln('${ind}}')
 		}
-		StructDeclStmt {
-			eprintln('${ind}${label}StructDeclStmt{')
+		UnionOrStructDeclStmt {
+			eprintln('${ind}${label}UnionOrStructDeclStmt{')
 			eprintln('${ind}    ident: \'${stmt.ident}\'')
 			for field in stmt.fields {
 				eprintln('${ind}    StructField{')
@@ -218,8 +218,8 @@ fn (a &AST) dump_expr(id ExprId, depth int, label string) {
 		CompTimeConstExpr {
 			eprintln('${ind}${label}CompTimeConstExpr{ @${expr.namespace}.${expr.ident} }')
 		}
-		StructInitExpr {
-			eprintln('${ind}${label}StructInitExpr{')
+		UnionOrStructInitExpr {
+			eprintln('${ind}${label}UnionOrStructInitExpr{')
 			eprintln('${ind}    type_ident: \'${expr.type_ident}\'')
 			if expr.fields.len > 0 {
 				eprintln('${ind}    fields: [')

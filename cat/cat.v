@@ -231,7 +231,7 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 						new_top_level << stmt_id
 						break
 					}
-				} else if tl_stmt is ast.StructDeclStmt {
+				} else if tl_stmt is ast.UnionOrStructDeclStmt {
 					if tl_stmt.scope_id == module_id && tl_stmt.ident == ident {
 						// dump('found FQI (struct) ${fqi}')
 						code_ast.body.delete(j)
@@ -365,7 +365,7 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 
 fn (mut c Cat) resolve_types(mut code_ast ast.AST) ! {
 	c.register_missing_types(code_ast, code_ast.body)! // TODO: currently (20260404) only a small number of tests fail, if this is commented...
-	c.fill_struct_init_defaults(mut code_ast)
+	c.fill_union_or_struct_init_defaults(mut code_ast)
 }
 
 // register_missing_types walks the AST after compile time constructs like `$if`, `$import` and `$load`, to register missing types.
@@ -621,7 +621,8 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 								var_opt, _ := facts.find_var(ident_left, key)
 								if var_opt != none {
 									resolved := facts.resolve_type(var_opt.type, key, ptr: true)
-									if resolved is types.Struct || resolved is types.Enum {
+									if resolved is types.Struct || resolved is types.Union
+										|| resolved is types.Enum {
 										type_opt, type_scope := facts.find_type(resolved.ident(),
 											key)
 										if type_opt != none {
@@ -703,7 +704,8 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 						var_opt, _ := facts.find_var(ident_left, key)
 						if var_opt != none {
 							resolved := facts.resolve_type(var_opt.type, key, ptr: true)
-							if resolved is types.Struct || resolved is types.Enum {
+							if resolved is types.Struct || resolved is types.Union
+								|| resolved is types.Enum {
 								type_opt, type_scope := facts.find_type(resolved.ident(),
 									key)
 								if type_opt != none {
@@ -741,17 +743,17 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 	}
 }
 
-// fill_struct_init_defaults iterates the AST and fill in struct default values
-fn (mut c Cat) fill_struct_init_defaults(mut code_ast ast.AST) {
+// fill_union_or_struct_init_defaults iterates the AST and fill in struct/union default values
+fn (mut c Cat) fill_union_or_struct_init_defaults(mut code_ast ast.AST) {
 	mut facts := c.facts
 
 	// TODO: the parser has defunct logic that sets `none` no matter what, that should probably be removed since we use
 	// this step anyway...
 
-	// update default_literal in types for all `StructDeclStmt`
+	// update default_literal in types for all `UnionOrStructDeclStmt` (covers both struct and union)
 	for i := 1; i < code_ast.stmts.len; i++ {
 		stmt := code_ast.stmts[i]
-		if stmt is ast.StructDeclStmt {
+		if stmt is ast.UnionOrStructDeclStmt {
 			scope_id := stmt.scope_id()
 			type_opt, _ := facts.find_type(stmt.ident, ScopeKey.from_id(stmt.scope_id))
 			if type_type := type_opt {
@@ -793,15 +795,52 @@ fn (mut c Cat) fill_struct_init_defaults(mut code_ast ast.AST) {
 						mut scope := facts.scope(ScopeKey.from_id(scope_id))
 						scope.update(stmt.ident, types.Type(st)) or {}
 					}
+				} else if type_type is types.Union {
+					mut ut := type_type
+					mut changed := false
+					for fi, field in ut.fields {
+						if field.default_literal == none {
+							if ast_field := stmt.get_field(field.ident) {
+								if ast_field.default != ast.ExprId(ast.c_nothing) {
+									d := code_ast.expr(ast_field.default)
+									if lit := ast.expr_literal_string(d) {
+										unsafe {
+											ut.fields[fi].default_literal = lit
+										}
+										changed = true
+									} else if d is ast.IdentExpr {
+										for body_stmt_id in code_ast.body {
+											body_stmt := code_ast.stmt(body_stmt_id)
+											if body_stmt is ast.DeclStmt {
+												if body_stmt.ident == d.value {
+													if body_lit := ast.expr_literal_string(code_ast.expr(body_stmt.value)) {
+														unsafe {
+															ut.fields[fi].default_literal = body_lit
+														}
+														changed = true
+													}
+													break
+												}
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+					if changed {
+						mut scope := facts.scope(ScopeKey.from_id(scope_id))
+						scope.update(stmt.ident, types.Type(ut)) or {}
+					}
 				}
 			}
 		}
 	}
 
-	// fill missing fields with defaults on `StructInitExpr`
+	// fill missing fields with defaults on `UnionOrStructInitExpr`
 	for i := 1; i < code_ast.exprs.len; i++ {
 		expr := code_ast.exprs[i]
-		if expr is ast.StructInitExpr {
+		if expr is ast.UnionOrStructInitExpr {
 			type_opt, scope := facts.find_type(expr.type_ident, ScopeKey.from_id(code_ast.scope_id))
 			if type_type := type_opt {
 				if type_type is types.Struct {
@@ -812,6 +851,16 @@ fn (mut c Cat) fill_struct_init_defaults(mut code_ast ast.AST) {
 							sie.add_field(mut code_ast, field.ident, fqi, ast.field_default_expr(mut code_ast,
 								field))
 						}
+					}
+					code_ast.set_expr(ast.ExprId(u32(i)), sie)
+				} else if type_type is types.Union {
+					// For unions, only fill with first field's default if no fields provided
+					mut sie := expr
+					if sie.fields.len == 0 && type_type.fields.len > 0 {
+						fqi := '${scope.name}.${expr.type_ident}'
+						field := type_type.fields[0]
+						sie.add_field(mut code_ast, field.ident, fqi, ast.field_default_expr(mut code_ast,
+							field))
 					}
 					code_ast.set_expr(ast.ExprId(u32(i)), sie)
 				}
@@ -1115,7 +1164,7 @@ fn make_context_init_stmt(mut code_ast ast.AST, scope_id string) ast.StmtId {
 		expr: code_ast.make_expr(ast.AssignExpr{
 			left:     code_ast.make_expr(ast.ContextExpr{})
 			operator: token.make(.assign, '=', w.Pos{})
-			right:    code_ast.make_expr(ast.StructInitExpr{
+			right:    code_ast.make_expr(ast.UnionOrStructInitExpr{
 				type_ident: w.c_context_ident
 				fields:     fields
 			})

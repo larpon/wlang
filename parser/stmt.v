@@ -52,6 +52,9 @@ pub fn (mut p Parser) stmt() ast.StmtId {
 		.key_struct {
 			p.struct_decl_stmt()
 		}
+		.key_union {
+			p.union_decl_stmt()
+		}
 		.key_enum {
 			p.enum_decl_stmt()
 		}
@@ -789,7 +792,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.StmtId {
 			}
 		}
 
-		return p.ast.make_stmt(ast.StructDeclStmt{
+		return p.ast.make_stmt(ast.UnionOrStructDeclStmt{
 			pos:      start_pos
 			ident:    ident
 			scope_id: p.facts.cur_scope_id()
@@ -817,7 +820,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.StmtId {
 				}
 			}
 			decl_data := p.state.decl_stack.last()
-			return p.ast.make_stmt(ast.StructDeclStmt{
+			return p.ast.make_stmt(ast.UnionOrStructDeclStmt{
 				pos:      start_pos
 				ident:    ident
 				scope_id: p.facts.cur_scope_id()
@@ -827,6 +830,112 @@ pub fn (mut p Parser) struct_decl_stmt() ast.StmtId {
 		}
 	}
 	return p.error_stmt('(${@FILE_LINE}) could not find end of struct declaration statement body',
+		pos: start_pos
+	)
+}
+
+// union_decl_stmt parses `union Name <{fields}>`
+pub fn (mut p Parser) union_decl_stmt() ast.StmtId {
+	$if trace_parser ? {
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
+	}
+	start_pos := p.cur().pos()
+	p.expect(.key_union) or {
+		return p.error_stmt('(${@FILE_LINE}) could not parse union declaration statement ${err.msg()}',
+			pos: start_pos
+		)
+	}
+	mut ident := '<anon union>'
+	if p.match(.ident) {
+		ident = p.peek(-1).lexeme
+	} else {
+		return p.error_stmt('(${@FILE_LINE}) anonymous unions are not supported',
+			pos: p.cur().pos()
+		)
+	}
+
+	if p.mode == .normal {
+		if p.state.depth == 0 {
+			fqi := '${p.facts.cur_scope_id()}.${ident}'
+			p.facts.solver.add_once(fqi, [])
+		}
+	}
+
+	mut ut := types.Union{
+		ident: ident
+	}
+
+	p.expect(.lcbr) or {
+		return p.error_stmt('(${@FILE_LINE}) error parsing start of union declaration statement body ${err.msg()}',
+			pos: p.cur().pos()
+		)
+	}
+
+	mut hints := ast.Hints.zero()
+	hints.set(.const | .compile_time_const)
+	p.state.decl_stack << DeclData{
+		ident: ident
+		hints: hints
+	}
+	defer {
+		p.state.decl_stack.pop()
+	}
+
+	mut scope := p.scope()
+	// empty bodied union
+	if p.match(.rcbr) {
+		if p.mode == .types && p.state.types_pass == 1 {
+			type_obj, _ := p.facts.find_type(ident, p.facts.key)
+			if type_obj == none {
+				p.facts.scope(ScopeKey.from_id('${scope.name}.${ident}'))
+				scope.insert(ident, types.Type(ut)) or { panic(err) }
+			} else {
+				scope.update(ident, types.Type(ut)) or { panic(err) }
+			}
+		}
+
+		return p.ast.make_stmt(ast.UnionOrStructDeclStmt{
+			pos:      start_pos
+			ident:    ident
+			scope_id: p.facts.cur_scope_id()
+			is_union: true
+			hints:    hints
+		})
+	}
+
+	mut fields := []ast.StructField{}
+	for !p.done() {
+		field := p.struct_field_decl() or {
+			return p.error_stmt('(${@FILE_LINE}) could not parse union field declaration ${err.msg()}',
+				pos: p.cur().pos()
+			)
+		}
+		fields << field
+		ut.fields << field.type()
+		if p.match(.rcbr) {
+			if p.mode == .types && p.state.types_pass == 1 {
+				type_obj, _ := p.facts.find_type(ident, p.facts.key)
+				if type_obj == none {
+					p.facts.scope(ScopeKey.from_id('${scope.name}.${ident}'))
+					scope.insert(ident, types.Type(ut)) or { panic(err) }
+				} else {
+					scope.update(ident, types.Type(ut)) or { panic(err) }
+				}
+			}
+			decl_data := p.state.decl_stack.last()
+			return p.ast.make_stmt(ast.UnionOrStructDeclStmt{
+				pos:      start_pos
+				ident:    ident
+				scope_id: p.facts.cur_scope_id()
+				is_union: true
+				fields:   fields
+				hints:    decl_data.hints
+			})
+		}
+	}
+	return p.error_stmt('(${@FILE_LINE}) could not find end of union declaration statement body',
 		pos: start_pos
 	)
 }
@@ -1461,12 +1570,12 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 
 	// x := <type ident>{[key: <expr>]}
 	match var_value_expr {
-		ast.StructInitExpr {
+		ast.UnionOrStructInitExpr {
 			struct_ident := var_value_expr.type_ident
 			type_type, scope_def := facts.find_type_or_error(struct_ident, facts.key) or {
 				panic('NOTE: (${@FILE_LINE}) this should never happen - all types should have been resolved at this point, but "${struct_ident}" was not?')
 			}
-			assert type_type is types.Struct
+			assert type_type is types.Struct || type_type is types.Union
 			var := types.Var{
 				ident: var_ident
 				type:  types.TRef{
@@ -1475,7 +1584,7 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 				}
 			}
 			scope.insert(var_ident, var) or {
-				return error('(${@FILE_LINE}) error inserting "${var_ident}" (StructInitExpr) to scope "${scope.name}": ${err.msg()}')
+				return error('(${@FILE_LINE}) error inserting "${var_ident}" (UnionOrStructInitExpr) to scope "${scope.name}": ${err.msg()}')
 			}
 		}
 		ast.FnExpr {

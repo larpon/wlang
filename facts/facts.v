@@ -309,6 +309,22 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 							return m_obj, struct_scope
 						}
 					}
+				} else if t is types.Union {
+					mut ff := unsafe { f }
+					if t.has_field(ident) {
+						$if trace_find_ident ? {
+							eprintln('> facts(find) found "${ident}" in scope "${key.id()}" (union member field)')
+						}
+						return types.Object(t.get_field_type(ident)), ff.scope(ScopeKey.from_id(id))
+					}
+					if union_scope := f.scopes[id] {
+						if m_obj := union_scope.find(ident) {
+							$if trace_find_ident ? {
+								eprintln('> facts(find) found "${ident}" in scope "${id}" (union member method)')
+							}
+							return m_obj, union_scope
+						}
+					}
 				}
 			}
 		}

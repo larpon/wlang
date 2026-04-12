@@ -163,7 +163,7 @@ pub fn (mut a AST) visit_stmt(id StmtId, fun FnVisitNode, ctx voidptr) {
 			a.visit_stmt(stmt.body, fun, ctx)
 		}
 		BreakStmt, ContinueStmt, ErrorStmt, SemicolonStmt, ImportStmt {}
-		StructDeclStmt {
+		UnionOrStructDeclStmt {
 			// TODO: visit struct field defaults?
 		}
 		EnumDeclStmt {}
@@ -184,7 +184,7 @@ pub fn (mut a AST) visit_expr(id ExprId, fun FnVisitNode, ctx voidptr) {
 	match expr {
 		BoolLitExpr, IntegerLitExpr, FloatLitExpr, StringExpr, IdentExpr, EnumValueExpr,
 		CompTimeConstExpr {}
-		StructInitExpr {
+		UnionOrStructInitExpr {
 			for kv_pair in expr.fields {
 				a.visit_expr(kv_pair.key, fun, ctx)
 				a.visit_expr(kv_pair.value, fun, ctx)
@@ -257,7 +257,7 @@ pub fn (mut a AST) merge(other &AST) []StmtId {
 
 fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 	return match e {
-		StructInitExpr {
+		UnionOrStructInitExpr {
 			mut fields := []KeyValueExpr{cap: e.fields.len}
 			for kv in e.fields {
 				fields << KeyValueExpr{
@@ -265,7 +265,7 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 					value: kv.value.offset(expr_off)
 				}
 			}
-			Expr(StructInitExpr{
+			Expr(UnionOrStructInitExpr{
 				pos:        e.pos
 				type_ident: e.type_ident
 				fields:     fields
@@ -450,7 +450,7 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 				expr: s.expr.offset(expr_off)
 			})
 		}
-		StructDeclStmt {
+		UnionOrStructDeclStmt {
 			mut fields := []StructField{cap: s.fields.len}
 			for f in s.fields {
 				fields << StructField{
@@ -460,7 +460,7 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 					default: f.default.offset(expr_off)
 				}
 			}
-			Stmt(StructDeclStmt{
+			Stmt(UnionOrStructDeclStmt{
 				pos:      s.pos
 				ident:    s.ident
 				scope_id: s.scope_id

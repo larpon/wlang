@@ -219,26 +219,37 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				panic('unsupported OpCode ${op_code}')
 			}
 		}
-		ast.StructInitExpr {
+		ast.UnionOrStructInitExpr {
 			// TODO: this should ideally be statically checked in a CAT check step
 			assert expr.fields.len <= w.c_max_struct_fields
 			ident := expr.type_ident
 			// TODO: this should ideally be statically checked in a CAT check step
+			kind_str := if expr.is_union { 'union' } else { 'struct' }
 			_ := c.resolve_var(ident) or {
-				c.error('(${@FILE_LINE}) resolving of struct "${ident}" failed: ${err.msg()}',
+				c.error('(${@FILE_LINE}) resolving of ${kind_str} "${ident}" failed: ${err.msg()}',
 					pos:     expr.pos
 					details: c.declare_help_details()
 				)
 				return
 			}
-			c.emit_constant(ident)
-			for kv_pair in expr.fields {
-				key_ident := kv_pair.key_as_string(c.ast)
-				c.emit_constant(key_ident)
-				c.expr(kv_pair.value)
+			if expr.is_union {
+				c.emit_constant(ident)
+				if expr.fields.len > 0 {
+					c.expr(expr.fields[0].value)
+				} else {
+					c.emit_op(.nil)
+				}
+				c.emit_op_byte(.union, u8(expr.fields.len))
+			} else {
+				c.emit_constant(ident)
+				for kv_pair in expr.fields {
+					key_ident := kv_pair.key_as_string(c.ast)
+					c.emit_constant(key_ident)
+					c.expr(kv_pair.value)
+				}
+				// NOTE: see `Compiler` `decl_stmt` for handling of `expr.methods`
+				c.emit_op_byte(.struct, u8(expr.fields.len))
 			}
-			// NOTE: see `Compiler` `decl_stmt` for handling of `expr.methods`
-			c.emit_op_byte(.struct, u8(expr.fields.len))
 		}
 		ast.MemberExpr {
 			ident := expr.ident
@@ -277,9 +288,17 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				obj_opt, _ := c.facts().find_object(ident_left, key)
 				if obj_opt != none {
 					obj_type := obj_opt.type()
-					if obj_type is types.Struct {
-						if obj_type.has_field(ident) {
-							// Field: load the struct instance, push member name, get field
+					if obj_type is types.Struct || obj_type is types.Union {
+						obj_type_ident := obj_type.ident()
+						has_field := if obj_type is types.Struct {
+							obj_type.has_field(ident)
+						} else if obj_type is types.Union {
+							obj_type.has_field(ident)
+						} else {
+							false
+						}
+						if has_field {
+							// Field: load the struct/union instance, push member name, get field
 							c.expr(expr.left)
 							c.emit_constant(ident)
 							c.emit_op(.member_get)
@@ -287,14 +306,14 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 							// Method: emit get_global with the stored global index directly
 							struct_key := ScopeKey.from_id(expr.scope_id)
 							mut mfacts := c.facts()
-							_, struct_scope := mfacts.find_type_or_error(obj_type.ident,
+							_, struct_scope := mfacts.find_type_or_error(obj_type_ident,
 								struct_key) or {
-								c.error('(${@FILE_LINE}) could not find struct type "${obj_type.ident}": ${err.msg()}',
+								c.error('(${@FILE_LINE}) could not find type "${obj_type_ident}": ${err.msg()}',
 									pos: expr.pos
 								)
 								return
 							}
-							method_key := '${struct_scope.name}.${obj_type.ident}.${ident}'
+							method_key := '${struct_scope.name}.${obj_type_ident}.${ident}'
 							global_index := mfacts.vm_struct_method_index_get(method_key)
 							c.emit_op_byte(.get_global, u8(global_index))
 						}
@@ -334,13 +353,21 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 							ScopeKey.from_id(expr.scope_id)) or {
 							panic('(${@FILE_LINE}) could not resolve TRef "${obj_type.ident}": ${err.msg()}')
 						}
-						if resolved_type is types.Struct {
-							if resolved_type.has_field(ident) {
+						if resolved_type is types.Struct || resolved_type is types.Union {
+							resolved_ident := resolved_type.ident()
+							has_field := if resolved_type is types.Struct {
+								resolved_type.has_field(ident)
+							} else if resolved_type is types.Union {
+								resolved_type.has_field(ident)
+							} else {
+								false
+							}
+							if has_field {
 								c.expr(expr.left)
 								c.emit_constant(ident)
 								c.emit_op(.member_get)
 							} else {
-								method_key := '${resolved_scope.name}.${resolved_type.ident}.${ident}'
+								method_key := '${resolved_scope.name}.${resolved_ident}.${ident}'
 								global_index := mfacts.vm_struct_method_index_get(method_key)
 								c.emit_op_byte(.get_global, u8(global_index))
 							}
@@ -358,7 +385,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 								c.emit_op_byte(.get_global, u8(global_index))
 							}
 						} else {
-							panic('(${@FILE_LINE}) expected struct or enum type for TRef "${obj_type.ident}" but got "${resolved_type.type_name()}"')
+							panic('(${@FILE_LINE}) expected struct, union or enum type for TRef "${obj_type.ident}" but got "${resolved_type.type_name()}"')
 						}
 					} else if obj_type is types.Pointer {
 						// Pointer to a named type (ref receiver): unwrap and resolve the inner type
@@ -372,6 +399,17 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						}
 						match inner_resolved {
 							types.Struct {
+								if inner_resolved.has_field(ident) {
+									c.expr(expr.left)
+									c.emit_constant(ident)
+									c.emit_op(.member_get)
+								} else {
+									method_key := '${resolved_scope.name}.${inner_resolved.ident}.${ident}'
+									global_index := mfacts.vm_struct_method_index_get(method_key)
+									c.emit_op_byte(.get_global, u8(global_index))
+								}
+							}
+							types.Union {
 								if inner_resolved.has_field(ident) {
 									c.expr(expr.left)
 									c.emit_constant(ident)
@@ -399,13 +437,13 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 								}
 							}
 							else {
-								panic('(${@FILE_LINE}) expected struct or enum inside Pointer for "${obj_type.type.ident(
+								panic('(${@FILE_LINE}) expected struct, union or enum inside Pointer for "${obj_type.type.ident(
 									ptr: false
 								)}" but got "${inner_resolved.type_name()}"')
 							}
 						}
 					} else {
-						panic('(${@FILE_LINE}) expected struct or enum type for ("${ident_left}" left hand side) of member ${ident} but got "${obj_type.type_name()}"')
+						panic('(${@FILE_LINE}) expected struct, union or enum type for ("${ident_left}" left hand side) of member ${ident} but got "${obj_type.type_name()}"')
 					}
 				} else {
 					if module_ := c.facts().modules[ident_left] {

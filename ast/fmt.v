@@ -110,7 +110,7 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 		ContinueStmt {
 			s += '${indents}continue\n'
 		}
-		StructDeclStmt {
+		UnionOrStructDeclStmt {
 			mut fields := ''
 			f.indent++
 			indents = f.indents()
@@ -119,7 +119,8 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			}
 			f.indent--
 			indents = f.indents()
-			s += '${indents}struct ${stmt.ident} {\n${fields}}\n'
+			keyword := if stmt.is_union { 'union' } else { 'struct' }
+			s += '${indents}${keyword} ${stmt.ident} {\n${fields}}\n'
 		}
 		EnumDeclStmt {
 			mut fields := ''
@@ -191,7 +192,7 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			prefix := if e.is_cstr { 'c' } else { '' }
 			'${prefix}${delim}${e.value}${delim}'
 		}
-		StructInitExpr {
+		UnionOrStructInitExpr {
 			ident := e.type_ident
 			mut exprs := ''
 			for kv_pairs in e.fields {
@@ -325,6 +326,9 @@ pub fn (mut f Fmt) type(type types.Type) string {
 			f.w_type(type.type)
 		}
 		types.Struct {
+			'${type.ident}'
+		}
+		types.Union {
 			'${type.ident}'
 		}
 		types.FnType {

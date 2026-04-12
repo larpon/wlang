@@ -114,7 +114,7 @@ pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) types.Type {
 		ast.StringExpr {
 			types.String(0)
 		}
-		ast.StructInitExpr {
+		ast.UnionOrStructInitExpr {
 			panic('Unexpected ${expr}')
 			// type_type, _ := p.facts.find_type_or_error(expr.type_ident, p.facts.key) or {
 			// 	return p.error_type('(${@FILE_LINE}) unknown type for ident "${expr.type_ident}": ${err.msg()}',

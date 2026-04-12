@@ -23,6 +23,7 @@ pub type Type = Err
 	| Map
 	| String
 	| Struct
+	| Union
 	| Enum
 	| FFILib
 
@@ -42,7 +43,8 @@ pub fn (t Type) ident(ido IdentOptions) string {
 		}
 	}
 	match t {
-		Primitive, Nil, Void, Pointer, Array, FnType, Map, String, Struct, Enum, Err, TRef, FFILib {
+		Primitive, Nil, Void, Pointer, Array, FnType, Map, String, Struct, Union, Enum, Err, TRef,
+		FFILib {
 			return t.ident()
 		}
 	}
@@ -53,7 +55,7 @@ pub fn (t Type) debug() string {
 		Primitive, Nil, Pointer, Array, Map, String, Err, FFILib {
 			return t.ident()
 		}
-		Void, FnType, Struct, Enum, TRef {
+		Void, FnType, Struct, Union, Enum, TRef {
 			return t.debug()
 		}
 	}
@@ -177,6 +179,50 @@ pub fn (s Struct) has_field(ident string) bool {
 		}
 	}
 	return false
+}
+
+pub struct Union {
+pub:
+	ident string
+pub mut:
+	fields []Field
+}
+
+pub fn (u Union) get_field_type(ident string) Type {
+	for field in u.fields {
+		if field.ident == ident {
+			return field.type
+		}
+	}
+	return Err{
+		value: w.WError{
+			area: .types
+			text: '(${@FILE_LINE}) union field ${u.ident}.${ident} could not be found'
+		}
+	}
+}
+
+pub fn (u Union) has_field(ident string) bool {
+	for field in u.fields {
+		if field.ident == ident {
+			return true
+		}
+	}
+	return false
+}
+
+pub fn (u Union) ident() string {
+	return u.ident
+}
+
+pub fn (u Union) debug() string {
+	mut s := '${u.ident}{'
+	for field in u.fields {
+		s += ' ${field.ident}, '
+	}
+	s = s.trim_right(' ,')
+	s += ' }'
+	return s
 }
 
 // FFILib represents an external C library declared via `$system_library 'name'` or `$library './path/to/lib.so'`.

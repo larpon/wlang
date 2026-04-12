@@ -371,7 +371,7 @@ This is probably OK if it is something guarded by compile time logic like:
 				}
 			}
 		}
-		return p.struct_init_expr()
+		return p.union_or_struct_init_expr()
 	}
 	return p.ast.make_expr(ident_expr)
 }
@@ -611,7 +611,7 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 				var_opt, _ := p.facts.find_var(ident_left, key)
 				if var_opt != none {
 					resolved := p.facts.resolve_type(var_opt.type, key, ptr: false)
-					if resolved is types.Struct || resolved is types.Enum {
+					if resolved is types.Struct || resolved is types.Union || resolved is types.Enum {
 						arguments << callee_expr.left
 					}
 				}
@@ -1062,11 +1062,11 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 				panic('(${@FILE_LINE}) could not get type of left ident "${l_var_obj_ident}" in member expr, that is a sign of incomplete type parsing: ${err.msg()}')
 			}
 
-			if l_type_obj is types.Struct {
+			if l_type_obj is types.Struct || l_type_obj is types.Union {
 				// TODO: how to handle `&Struct` ??
 				fqi := l_var_scope.name
 				// l_var_obj.type.ident()
-				dep_fqi := '${l_type_scope.name}.${l_type_obj.ident}.${r_ident}'
+				dep_fqi := '${l_type_scope.name}.${l_type_obj.ident()}.${r_ident}'
 				p.facts.solver.add_once(fqi, [dep_fqi])
 			}
 		} else if leftmost is ast.CallExpr {
@@ -1079,7 +1079,7 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 }
 
 // <ident>{ f1: <expr>, f2: ... }
-pub fn (mut p Parser) struct_init_expr() ast.ExprId {
+pub fn (mut p Parser) union_or_struct_init_expr() ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -1092,25 +1092,28 @@ pub fn (mut p Parser) struct_init_expr() ast.ExprId {
 	ident := tok
 
 	p.expect(.ident) or {
-		return p.error_expr('(${@FILE_LINE}) could not parse struct init expression: ${err.msg()}',
+		return p.error_expr('(${@FILE_LINE}) could not parse init expression: ${err.msg()}',
 			pos: start_pos
 		)
 	}
 	if !ident.lexeme.starts_with_capital() {
-		return p.error_expr('(${@FILE_LINE}) expected an uppercase letter as struct identifier in struct init expression',
+		return p.error_expr('(${@FILE_LINE}) expected an uppercase letter as type identifier in init expression',
 			pos: start_pos
 		)
 	}
 
+	mut is_union := false
 	if p.mode == .normal {
 		// TODO: should probably be in a CAT check step - not checked in CI/tests currently
 		type_type, _ := p.facts.find_type_or_error(ident.lexeme, p.facts.key) or {
-			return p.error_expr('(${@FILE_LINE}) expected struct type for "${ident.lexeme}" but no type was found: ${err.msg()}',
+			return p.error_expr('(${@FILE_LINE}) expected struct or union type for "${ident.lexeme}" but no type was found: ${err.msg()}',
 				pos: start_pos
 			)
 		}
-		if type_type !is types.Struct {
-			return p.error_expr('(${@FILE_LINE}) expected struct type for "${ident.lexeme}" got "${type_type.type_name()}" instead',
+		if type_type is types.Union {
+			is_union = true
+		} else if type_type !is types.Struct {
+			return p.error_expr('(${@FILE_LINE}) expected struct or union type for "${ident.lexeme}" got "${type_type.type_name()}" instead',
 				pos: start_pos
 			)
 		}
@@ -1125,7 +1128,8 @@ pub fn (mut p Parser) struct_init_expr() ast.ExprId {
 			key_expr := p.expr(.lowest)
 
 			p.expect(.colon) or {
-				return p.error_expr('(${@FILE_LINE}) could not parse struct init field expression: ${err.msg()}',
+				kind_str := if is_union { 'union' } else { 'struct' }
+				return p.error_expr('(${@FILE_LINE}) could not parse ${kind_str} init field expression: ${err.msg()}',
 					pos: p.cur().pos()
 				)
 			}
@@ -1146,15 +1150,17 @@ pub fn (mut p Parser) struct_init_expr() ast.ExprId {
 			tok = p.cur()
 		}
 		if p.cur().kind != .rcbr {
-			return p.error_expr('(${@FILE_LINE}) expected .rcbr ("}") but got "${p.cur().kind}" at end of struct init expression.',
+			kind_str := if is_union { 'union' } else { 'struct' }
+			return p.error_expr('(${@FILE_LINE}) expected .rcbr ("}") but got "${p.cur().kind}" at end of ${kind_str} init expression.',
 				pos: start_pos.extend(p.cur().pos())
 			)
 		}
 	}
 
-	return p.ast.make_expr(ast.StructInitExpr{
+	return p.ast.make_expr(ast.UnionOrStructInitExpr{
 		pos:        start_pos
 		type_ident: ident.lexeme
+		is_union:   is_union
 		fields:     fields
 	})
 }

@@ -349,7 +349,7 @@ fn (mut c Compiler) ensure_module_compiled(module_name string, module_ &ast.AST)
 					c.stmt(stmt_id)
 				}
 			}
-			ast.StructDeclStmt {
+			ast.UnionOrStructDeclStmt {
 				c.stmt(stmt_id)
 			}
 			ast.EnumDeclStmt {

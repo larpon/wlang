@@ -1123,7 +1123,7 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 				c.comptime_walk_expr(mut code_ast, final_stmt.value)!
 			}
 		}
-		ast.StructDeclStmt {
+		ast.UnionOrStructDeclStmt {
 			for field in stmt.fields {
 				if field.default != ast.c_nothing {
 					c.comptime_walk_expr(mut code_ast, field.default)!
@@ -1471,7 +1471,7 @@ pub fn comptime_stats_stmt(a &ast.AST, stmt ast.Stmt) StatsComptime {
 		}
 		ast.BreakStmt, ast.ContinueStmt, ast.ErrorStmt, ast.SemicolonStmt, ast.ImportStmt,
 		ast.ContextPushStmt {}
-		ast.StructDeclStmt {
+		ast.UnionOrStructDeclStmt {
 			panic('missing implementation in comptime_stats_stmt')
 		}
 		ast.EnumDeclStmt {
@@ -1503,7 +1503,7 @@ pub fn comptime_stats_expr(a &ast.AST, expr ast.Expr) StatsComptime {
 		ast.CompTimeConstExpr {
 			sc.const_expr++
 		}
-		ast.StructInitExpr {
+		ast.UnionOrStructInitExpr {
 			for kv_pairs in expr.fields {
 				comptime_stats_expr(a, a.expr(kv_pairs.value))
 			}

@@ -44,6 +44,7 @@ pub enum OpCode as u8 {
 	jump_if_true
 	loop
 	struct
+	union
 	member_get
 	member_set
 	array
@@ -134,8 +135,8 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 		.set_context, .context_push, .context_pop {
 			0
 		}
-		.constant, .struct, .array, .map, .call, .get_local, .set_local, .get_global, .set_global,
-		.get_free, .addr_of, .print {
+		.constant, .struct, .union, .array, .map, .call, .get_local, .set_local, .get_global,
+		.set_global, .get_free, .addr_of, .print {
 			1
 		}
 		.closure, .call_ffi {

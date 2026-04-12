@@ -28,6 +28,7 @@ pub type Value = Nil
 	| Fn
 	| Closure
 	| Struct
+	| Union
 	| Enum
 	| []Value
 	| Map
@@ -90,6 +91,13 @@ pub fn (s &Struct) get_field(ident string) !Value {
 	return s.fields[ident] or { error('Struct.get_field(${ident}) not found') }
 }
 
+pub struct Union {
+pub:
+	ident string
+pub mut:
+	value Value
+}
+
 pub struct Enum {
 pub:
 	ident       string
@@ -134,6 +142,7 @@ pub enum Kind as u8 {
 	foreign_function
 	closure
 	struct
+	union
 	enum
 	array
 	map
@@ -145,7 +154,7 @@ pub fn (v Value) debug() string {
 
 pub fn (v Value) string() string {
 	return match v {
-		Fn, Nil, Closure, []Value, Struct, Enum {
+		Fn, Nil, Closure, []Value, Struct, Union, Enum {
 			Value(v).literal()
 		}
 		Pointer {
@@ -191,6 +200,9 @@ pub fn (v Value) literal() string {
 			s += '}'
 			s // BUG: ' <- fixes (TS?) syntax highlighting :(
 		}
+		Union {
+			'${v.ident} {\n  ${v.value.literal()}\n}'
+		}
 		Enum {
 			'.${v.field_ident}'
 		}
@@ -231,6 +243,9 @@ pub fn (v Value) kind() Kind {
 		}
 		Struct {
 			Kind.struct
+		}
+		Union {
+			Kind.union
 		}
 		Enum {
 			Kind.enum
@@ -372,6 +387,14 @@ pub fn (v Value) eq(a Value) Value {
 					}
 				}
 				return true
+			}
+		}
+		Union {
+			if a is Union {
+				if v.ident != a.ident {
+					return false
+				}
+				return v.value.eq(a.value)
 			}
 		}
 		Enum {

@@ -822,6 +822,12 @@ pub fn (mut v VM) run(closure bc.Closure) !Result {
 						eprintln('${v.instruction_header(frame, instruction)} stack << ${value.debug()} (${left.ident}.${member})')
 					}
 					v.stack_push(value)
+				} else if left is bc.Union {
+					// C union semantics: any field read returns the single stored value
+					$if debug_execution ? {
+						eprintln('${v.instruction_header(frame, instruction)} stack << ${left.value.debug()} (${left.ident}.${member})')
+					}
+					v.stack_push(left.value)
 				} else {
 					v.runtime_error('(${@FILE_LINE}) ${instruction} failed: operator not supported for type `${left.kind()}` (${left.type_name()})')
 					return .runtime_error
@@ -836,6 +842,12 @@ pub fn (mut v VM) run(closure bc.Closure) !Result {
 						eprintln('${v.instruction_header(frame, instruction)} ${left.ident}.${member} = ${value.debug()}')
 					}
 					left.set_field(member, value)
+				} else if mut left is bc.Union {
+					// C union semantics: any field write sets the single value
+					$if debug_execution ? {
+						eprintln('${v.instruction_header(frame, instruction)} ${left.ident}.${member} = ${value.debug()}')
+					}
+					left.value = value
 				} else {
 					v.runtime_error('(${@FILE_LINE}) ${instruction} failed: operator not supported for type `${left.kind()}` (${left.type_name()})')
 					return .runtime_error
@@ -857,6 +869,19 @@ pub fn (mut v VM) run(closure bc.Closure) !Result {
 					eprintln('${v.instruction_header(frame, instruction)} stack << ${bc.Value(st).debug()}')
 				}
 				v.stack_push(st)
+			}
+			.union {
+				_ := int(frame.read_byte()) // consume operand
+				value := v.stack_pop()
+				ident := v.stack_pop() as string
+				u := bc.Union{
+					ident: ident
+					value: value
+				}
+				$if debug_execution ? {
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${bc.Value(u).debug()}')
+				}
+				v.stack_push(u)
 			}
 			.array {
 				len := int(frame.read_byte())
@@ -1074,6 +1099,10 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 		.struct {
 			fields := chunk.code[offset + 1]
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> struct{ fields: ${fields} }')
+		}
+		.union {
+			_ := chunk.code[offset + 1]
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> union{}')
 		}
 		.array {
 			array_len := chunk.code[offset + 1]

@@ -15,7 +15,7 @@ pub type Stmt = ErrorStmt
 	| BreakStmt
 	| ContinueStmt
 	| ReturnStmt
-	| StructDeclStmt
+	| UnionOrStructDeclStmt
 	| EnumDeclStmt
 	| SemicolonStmt
 	| CompTimeStmt
@@ -83,7 +83,7 @@ pub fn (s &Stmt) lookup_ident(a &AST, ident string) ?Expr {
 				return a.expr(s.expr).lookup_ident(a, ident)
 			}
 		}
-		StructDeclStmt {
+		UnionOrStructDeclStmt {
 			if s.ident == ident {
 				return none
 			}
@@ -181,8 +181,9 @@ pub fn (s Stmt) scope_string(a &AST) string {
 			// expr ExprId (0 = none)
 			'return TODO'
 		}
-		StructDeclStmt {
-			'TODO StructDeclStmt'
+		UnionOrStructDeclStmt {
+			keyword := if s.is_union { 'union' } else { 'struct' }
+			'TODO ${keyword} ${s.ident}'
 		}
 		EnumDeclStmt {
 			'TODO EnumDeclStmt'
@@ -293,40 +294,46 @@ pub mut:
 	expr ExprId // 0 = no return value
 }
 
-// `struct St { f1 int ... }`
-pub struct StructDeclStmt {
+// `struct St { f1 int ... }` or `union U { f1 int ... }`
+pub struct UnionOrStructDeclStmt {
 pub mut:
 	pos      w.Pos
 	ident    string
 	scope_id string
+	is_union bool
 	// array is used to be able control/maintain the order
 	fields []StructField
 	hints  Hints = .const
 }
 
-pub fn (sds &StructDeclStmt) scope_id() string {
+pub fn (sds &UnionOrStructDeclStmt) scope_id() string {
 	return '${sds.scope_id}.${sds.ident}'
 }
 
-pub fn (sds &StructDeclStmt) type() types.Struct {
+pub fn (sds &UnionOrStructDeclStmt) type() types.Type {
 	mut fields := []types.Field{cap: sds.fields.len}
 	for field in sds.fields {
 		fields << field.type()
 	}
-	st := types.Struct{
+	if sds.is_union {
+		return types.Type(types.Union{
+			ident:  sds.ident
+			fields: fields
+		})
+	}
+	return types.Type(types.Struct{
 		ident:  sds.ident
 		fields: fields
-	}
-	return st
+	})
 }
 
-pub fn (sds &StructDeclStmt) get_field(ident string) !StructField {
+pub fn (sds &UnionOrStructDeclStmt) get_field(ident string) !StructField {
 	for field in sds.fields {
 		if field.ident == ident {
 			return field
 		}
 	}
-	return error('(@FILE_LINE): field "${ident}" not found on StructDeclStmt "${sds.ident}"')
+	return error('(@FILE_LINE): field "${ident}" not found on UnionOrStructDeclStmt "${sds.ident}"')
 }
 
 // `field <type>`
