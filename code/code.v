@@ -20,6 +20,7 @@ pub:
 	input               w.Input
 	vm_config           vm.Config
 	cat_finalize_config cat.FinalizeConfig
+	defines             map[string]string // `-d` compile-time defines passed to @d.* expressions
 	parallel            bool = true
 }
 
@@ -54,6 +55,7 @@ pub fn compile(config Config) !(Closure, &Facts) {
 	}
 	wtrace := w.make_trace(.compile_time, 1)
 	mut facts := Facts.new()
+	facts.defines = config.defines.clone()
 	mut acat := cat.make(facts: facts, wtrace: wtrace)
 
 	input_id := facts.register_input(config.input)

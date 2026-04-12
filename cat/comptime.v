@@ -11,6 +11,7 @@ import w.facts as _ { Facts, ScopeKey, StatsComptime }
 import w.types
 import w.bytecode as bc
 import w.errors
+import strconv
 
 $if time_cat ? || time_all ? {
 	import time
@@ -563,6 +564,7 @@ fn (mut c Cat) comptime_const_expr(mut code_ast ast.AST) ! {
 	// OPTIMIZE: idea: all these expression array walks could be parallelized?
 	for i, e in code_ast.exprs {
 		if e is ast.CompTimeConstExpr {
+			c.facts.stats.comptime.const_expr--
 			code_ast.exprs[i] = match e.namespace {
 				'os' {
 					mut is_true := false
@@ -634,6 +636,36 @@ fn (mut c Cat) comptime_const_expr(mut code_ast ast.AST) ! {
 						}
 					}
 				}
+				'd' {
+					if val := facts.defines[e.ident] {
+						if val == 'true' || val == 'false' {
+							ast.Expr(ast.BoolLitExpr{
+								pos:   e.pos
+								value: val == 'true'
+							})
+						} else if _ := strconv.parse_int(val, 10, 64) {
+							ast.Expr(ast.IntegerLitExpr{
+								pos:   e.pos
+								value: val
+							})
+						} else if _ := strconv.atof64(val) {
+							ast.Expr(ast.FloatLitExpr{
+								pos:   e.pos
+								value: val
+							})
+						} else {
+							ast.Expr(ast.StringExpr{
+								pos:   e.pos
+								value: val
+							})
+						}
+					} else {
+						code_ast.error('undefined compile-time define `@d.${e.ident}` (pass `-d ${e.ident}` or `-d ${e.ident}=value`)',
+							pos: e.pos
+						)
+						return
+					}
+				}
 				else {
 					code_ast.error('unknown compile-time constant namespace `@${e.namespace}`',
 						pos: e.pos
@@ -641,7 +673,6 @@ fn (mut c Cat) comptime_const_expr(mut code_ast ast.AST) ! {
 					return
 				}
 			}
-			c.facts.stats.comptime.const_expr--
 			if c.facts.stats.comptime.const_expr == 0 {
 				break
 			}

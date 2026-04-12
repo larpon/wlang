@@ -28,6 +28,7 @@ pub mut:
 	stats       Stats
 	scopes      map[string]&Scope
 	modules     map[string]ast.AST
+	defines     map[string]string // `-d flag_name` / `-d flag_name=value` compile-time defines
 
 	// TODO: used by VM compiler instances... should they live here?
 	vm_struct_method_index map[string]int

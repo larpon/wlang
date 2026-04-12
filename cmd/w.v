@@ -15,6 +15,7 @@ struct RunConfig {
 	dump        bool
 	backtrace   bool
 	no_parallel bool
+	defines     map[string]string
 }
 
 @[params]
@@ -23,9 +24,23 @@ struct Options {
 	backtrace   bool
 	help        bool     @[short: h]
 	load        []string @[short: l]
+	define      []string @[short: d]
 	no_parallel bool
 	paths       []string @[tail]
 	interpret   bool     @[only: e]
+}
+
+fn parse_defines(raw []string) map[string]string {
+	mut defines := map[string]string{}
+	for d in raw {
+		eq := d.index_u8(`=`)
+		if eq > 0 {
+			defines[d[..eq]] = d[eq + 1..]
+		} else {
+			defines[d] = 'true'
+		}
+	}
+	return defines
 }
 
 fn main() {
@@ -34,6 +49,7 @@ fn main() {
 		println(flag.to_doc[Options]()!)
 		exit(0)
 	}
+	defines := parse_defines(opt.define)
 	paths := opt.paths
 	if paths.len > 1 {
 		println('Usage: w [source_code_or_file.w]')
@@ -45,7 +61,12 @@ fn main() {
 				source: file_path_or_code
 				type:   .file
 			}
-			run(w_in, dump: opt.dump, backtrace: opt.backtrace, no_parallel: opt.no_parallel) or {
+			run(w_in,
+				dump:        opt.dump
+				backtrace:   opt.backtrace
+				no_parallel: opt.no_parallel
+				defines:     defines
+			) or {
 				eprintln('run_file failed:\n${err.msg()}')
 				exit(1)
 			}
@@ -58,7 +79,12 @@ fn main() {
 				source: file_path_or_code
 				type:   .code
 			}
-			run(w_in, dump: opt.dump, backtrace: opt.backtrace, no_parallel: opt.no_parallel) or {
+			run(w_in,
+				dump:        opt.dump
+				backtrace:   opt.backtrace
+				no_parallel: opt.no_parallel
+				defines:     defines
+			) or {
 				eprintln('run_code failed:\n${err.msg()}')
 				exit(1)
 			}
@@ -69,6 +95,7 @@ fn main() {
 }
 
 fn run_repl(opt Options) ! {
+	defines := parse_defines(opt.define)
 	mut rl := readline.Readline{}
 	mut source := []string{}
 	for file_to_load in opt.load {
@@ -95,7 +122,12 @@ fn run_repl(opt Options) ! {
 			source: lines
 			type:   .code
 		}
-		run(w_in, dump: opt.dump, backtrace: opt.backtrace, no_parallel: opt.no_parallel) or {
+		run(w_in,
+			dump:        opt.dump
+			backtrace:   opt.backtrace
+			no_parallel: opt.no_parallel
+			defines:     defines
+		) or {
 			eprintln('run failed:\n${err.msg()}')
 			continue
 		}
@@ -106,6 +138,7 @@ fn run_repl(opt Options) ! {
 fn run(input w.Input, config RunConfig) ! {
 	mut r, mut v, facts := code.interpret(
 		input:     input
+		defines:   config.defines
 		parallel:  !config.no_parallel
 		vm_config: vm.Config{
 			enable_backtrace: config.backtrace
