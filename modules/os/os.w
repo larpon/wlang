@@ -5,3 +5,6 @@ libc :: $system_library 'libc'
 // puts writes the `string` `s` and a trailing newline to stdout.
 fn puts(s &char) int $foreign libc
 
+// fflush flushes a stream.
+// https://www.man7.org/linux/man-pages/man3/fflush.3.html
+fn fflush(stream &void) int $foreign libc
