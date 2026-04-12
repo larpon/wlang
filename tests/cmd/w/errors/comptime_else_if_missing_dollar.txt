@@ -1,0 +1,6 @@
+run_file failed:
+comptime_else_if_missing_dollar.w:6:11: error: unexpected `if` after `$else`, did you mean `$else $if`?
+)
+  } $else if !debug {
+          ~~
+

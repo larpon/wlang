@@ -1,0 +1,6 @@
+run_file failed:
+comptime_else_missing_dollar.w:6:5: error: unexpected `else` after `$if` body, did you mean `$else`?
+)
+  } else {
+    ~~~~
+

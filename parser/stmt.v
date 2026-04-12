@@ -463,32 +463,58 @@ pub fn (mut p Parser) comptime_if_stmt() ast.StmtId {
 	body_stmt := p.block_stmt()
 
 	mut elseif := []ast.ElseIf{}
-	for !p.done() && p.cur().kind == .key_else && p.peek(1).kind == .key_if {
+	mut else_stmt := ast.StmtId(ast.c_nothing)
+	for !p.done() && p.cur().kind == .dollar && p.peek(1).lexeme == 'else' {
 		elseif_pos := p.cur().pos()
-		p.expect(.key_else) or {
-			return p.error_stmt('(${@FILE_LINE}) could not parse else in else if statement ${err.msg()}',
+		p.expect(.dollar) or {
+			return p.error_stmt('(${@FILE_LINE}) could not parse \$ in `\$else` statement: ${err.msg()}',
 				pos: elseif_pos
 			)
 		}
-		p.expect(.key_if) or {
-			return p.error_stmt('(${@FILE_LINE}) could not parse if in else if statement ${err.msg()}',
-				pos: p.cur().pos()
+		p.expect(.ident) or {
+			return p.error_stmt('(${@FILE_LINE}) could not parse else in `\$else` statement: ${err.msg()}',
+				pos: elseif_pos
 			)
 		}
 
-		elseif_condition := p.expr(.lowest)
-		elseif_body := p.block_stmt()
+		if p.cur().kind == .dollar && p.peek(1).lexeme == 'if' {
+			// `$else $if <cond> { ... }`
+			p.expect(.dollar) or {
+				return p.error_stmt('(${@FILE_LINE}) could not parse \$ in `\$else \$if` statement: ${err.msg()}',
+					pos: p.cur().pos()
+				)
+			}
+			p.expect(.ident) or {
+				return p.error_stmt('(${@FILE_LINE}) could not parse if in `\$else \$if` statement: ${err.msg()}',
+					pos: p.cur().pos()
+				)
+			}
 
-		elseif << ast.ElseIf{
-			pos:  elseif_pos
-			cond: elseif_condition
-			body: elseif_body
+			elseif_condition := p.expr(.lowest)
+			elseif_body := p.block_stmt()
+
+			elseif << ast.ElseIf{
+				pos:  elseif_pos
+				cond: elseif_condition
+				body: elseif_body
+			}
+		} else if p.cur().kind == .key_if {
+			// `$else if` — missing `$` before `if`
+			return p.error_stmt('unexpected `if` after `\$else`, did you mean `\$else \$if`?',
+				pos: p.cur().pos()
+			)
+		} else {
+			// `$else { ... }`
+			else_stmt = p.block_stmt()
+			break
 		}
 	}
 
-	mut else_stmt := ast.StmtId(ast.c_nothing)
-	if p.match(.key_else) {
-		else_stmt = p.block_stmt()
+	// Check for bare `else` without `$` after `$if` body
+	if p.cur().kind == .key_else {
+		return p.error_stmt('unexpected `else` after `\$if` body, did you mean `\$else`?',
+			pos: p.cur().pos()
+		)
 	}
 
 	return p.ast.make_stmt(ast.ExprStmt{

@@ -484,6 +484,68 @@ fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.S
 	expr_stmt := (code_ast.stmt(stmt.stmt) as ast.ExprStmt)
 	if_stmt := (code_ast.expr(expr_stmt.expr) as ast.IfExpr)
 
+	bc_value := c.comptime_eval_bool(mut code_ast, if_stmt.cond)!
+
+	mut stmts := []ast.StmtId{}
+	if bc_value {
+		// $if condition is true — take its body
+		body_block := code_ast.stmt(if_stmt.body) as ast.BlockStmt
+		for body_stmt_id in body_block.body {
+			stmts << body_stmt_id
+		}
+		// subtract stats for untaken $else $if and $else branches
+		for ei in if_stmt.elseif {
+			cs := comptime_stats(&code_ast, ast.Node(ei.body))
+			c.facts.stats.comptime.minus(cs)
+		}
+		if if_stmt.else != ast.c_nothing {
+			cs := comptime_stats(&code_ast, ast.Node(if_stmt.else))
+			c.facts.stats.comptime.minus(cs)
+		}
+	} else {
+		// $if condition is false — subtract its stats
+		cs := comptime_stats(&code_ast, ast.Node(if_stmt.body))
+		c.facts.stats.comptime.minus(cs)
+
+		// try $else $if branches
+		mut found := false
+		for i, ei in if_stmt.elseif {
+			ei_value := c.comptime_eval_bool(mut code_ast, ei.cond)!
+			if ei_value {
+				body_block := code_ast.stmt(ei.body) as ast.BlockStmt
+				for body_stmt_id in body_block.body {
+					stmts << body_stmt_id
+				}
+				// subtract stats for remaining untaken branches
+				for j := i + 1; j < if_stmt.elseif.len; j++ {
+					cs_rem := comptime_stats(&code_ast, ast.Node(if_stmt.elseif[j].body))
+					c.facts.stats.comptime.minus(cs_rem)
+				}
+				if if_stmt.else != ast.c_nothing {
+					cs_rem := comptime_stats(&code_ast, ast.Node(if_stmt.else))
+					c.facts.stats.comptime.minus(cs_rem)
+				}
+				found = true
+				break
+			} else {
+				cs_ei := comptime_stats(&code_ast, ast.Node(ei.body))
+				c.facts.stats.comptime.minus(cs_ei)
+			}
+		}
+
+		// $else branch
+		if !found && if_stmt.else != ast.c_nothing {
+			body_block := code_ast.stmt(if_stmt.else) as ast.BlockStmt
+			for body_stmt_id in body_block.body {
+				stmts << body_stmt_id
+			}
+		}
+	}
+	return stmts
+}
+
+// comptime_eval_bool evaluates a compile-time expression in a temporary VM and returns the boolean result.
+fn (mut c Cat) comptime_eval_bool(mut code_ast ast.AST, cond ast.ExprId) !bool {
 	wtrace := c.wtrace.bump_level()
 
 	mut nc := vm.make_compiler(vm.CompilerConfig{ wtrace: wtrace, facts: c.facts })
@@ -510,7 +572,7 @@ fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.S
 		stmts:    code_ast.stmts.clone()
 	}
 	code_ast_clone.body << code_ast_clone.make_stmt(ast.ExprStmt{
-		expr: if_stmt.cond
+		expr: cond
 	})
 	nc.init(.script)
 	nc.compile(code_ast_clone)!
@@ -529,20 +591,9 @@ fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.S
 	v.run(closure)!
 	value := v.stack_last_popped()
 	if value !is bool {
-		return error('(${@FILE_LINE}) resulting value of comptime \$if is not a bool, this was not suppossed to happen')
+		return error('(${@FILE_LINE}) resulting value of comptime \$if condition is not a bool')
 	}
-	mut stmts := []ast.StmtId{}
-	bc_value := value as bool
-	if bc_value {
-		body_block := code_ast.stmt(if_stmt.body) as ast.BlockStmt
-		for body_stmt_id in body_block.body {
-			stmts << body_stmt_id
-		}
-	} else {
-		cs := comptime_stats(&code_ast, ast.Node(if_stmt.body))
-		c.facts.stats.comptime.minus(cs)
-	}
-	return stmts
+	return value as bool
 }
 
 // comptime_load returns an array of `ast.AST` `ast.Stmt` nodes loaded from the file (`string`) argument of `$load`.
