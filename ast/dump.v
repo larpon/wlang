@@ -215,6 +215,9 @@ fn (a &AST) dump_expr(id ExprId, depth int, label string) {
 			eprintln('${ind}    ident: \'${expr.ident}\'')
 			eprintln('${ind}}')
 		}
+		CompTimeConstExpr {
+			eprintln('${ind}${label}CompTimeConstExpr{ @${expr.namespace}.${expr.ident} }')
+		}
 		StructInitExpr {
 			eprintln('${ind}${label}StructInitExpr{')
 			eprintln('${ind}    type_ident: \'${expr.type_ident}\'')

@@ -28,6 +28,12 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
+	if c.facts.stats.comptime.const_expr > 0 {
+		// compile-time const exprs should always be converted to their literal values ASAP
+		c.comptime_const_expr(mut code_ast)!
+	}
+	assert c.facts.stats.comptime.const_expr == 0
+
 	if c.facts.stats.comptime.total() == 0 {
 		c.sort_top_level_orders(mut code_ast)!
 		return
@@ -488,7 +494,7 @@ fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.S
 
 	mut stmts := []ast.StmtId{}
 	if bc_value {
-		// $if condition is true — take its body
+		// $if condition is true; take its body
 		body_block := code_ast.stmt(if_stmt.body) as ast.BlockStmt
 		for body_stmt_id in body_block.body {
 			stmts << body_stmt_id
@@ -503,7 +509,7 @@ fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.S
 			c.facts.stats.comptime.minus(cs)
 		}
 	} else {
-		// $if condition is false — subtract its stats
+		// $if condition is false subtract its stats
 		cs := comptime_stats(&code_ast, ast.Node(if_stmt.body))
 		c.facts.stats.comptime.minus(cs)
 
@@ -542,6 +548,97 @@ fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.S
 		}
 	}
 	return stmts
+}
+
+// comptime_const_expr converts all `CompTimeConstExpr` nodes (`@namespace.ident`) to their literal values.
+// NOTE: comptime_const_expr should be run before any other comptime processing so that converted literal values
+// are available everywhere in places like top-level `$if` conditions, constants, `$println` args, etc.
+fn (mut c Cat) comptime_const_expr(mut code_ast ast.AST) ! {
+	facts := c.facts
+	// OPTIMIZE: idea: all these expression array walks could be parallelized?
+	for i, e in code_ast.exprs {
+		if e is ast.CompTimeConstExpr {
+			c.facts.stats.comptime.const_expr--
+			code_ast.exprs[i] = match e.namespace {
+				'os' {
+					mut is_true := false
+					$if linux {
+						is_true = e.ident == 'linux'
+					} $else $if windows {
+						is_true = e.ident == 'windows'
+					} $else $if macos {
+						is_true = e.ident == 'macos'
+					} $else $if freebsd {
+						is_true = e.ident == 'freebsd'
+					} $else $if openbsd {
+						is_true = e.ident == 'openbsd'
+					} $else $if android {
+						is_true = e.ident == 'android'
+					} $else {
+						is_true = e.ident == 'unknown'
+					}
+					ast.Expr(ast.BoolLitExpr{
+						pos:   e.pos
+						value: is_true
+					})
+				}
+				'arch' {
+					mut is_true := false
+					$if amd64 {
+						is_true = e.ident == 'amd64'
+					} $else $if arm64 {
+						is_true = e.ident == 'arm64'
+					} $else $if i386 {
+						is_true = e.ident == 'i386'
+					} $else {
+						is_true = e.ident == 'unknown'
+					}
+
+					ast.Expr(ast.BoolLitExpr{
+						pos:   e.pos
+						value: is_true
+					})
+				}
+				'code' {
+					match e.ident {
+						'line' {
+							ast.Expr(ast.IntegerLitExpr{
+								pos:   e.pos
+								value: '${e.pos.line}'
+							})
+						}
+						'column' {
+							ast.Expr(ast.IntegerLitExpr{
+								pos:   e.pos
+								value: '${e.pos.col}'
+							})
+						}
+						'file' {
+							file := if input := facts.get_input(e.pos.input_id) {
+								if input.type == .file { input.source } else { '<memory>' }
+							} else {
+								'<unknown>'
+							}
+							ast.Expr(ast.StringExpr{
+								pos:   e.pos
+								value: file
+							})
+						}
+						else {
+							code_ast.error('unknown `@code` constant "${e.ident}"', pos: e.pos)
+							return
+						}
+					}
+				}
+				else {
+					code_ast.error('unknown compile-time constant namespace `@${e.namespace}`',
+						pos: e.pos
+					)
+					return
+				}
+			}
+		}
+	}
 }
 
 // comptime_eval_bool evaluates a compile-time expression in a temporary VM and returns the boolean result.
@@ -1358,6 +1455,9 @@ pub fn comptime_stats_expr(a &ast.AST, expr ast.Expr) StatsComptime {
 		ast.FloatLitExpr {}
 		ast.StringExpr {}
 		ast.IdentExpr {}
+		ast.CompTimeConstExpr {
+			sc.const_expr++
+		}
 		ast.StructInitExpr {
 			for kv_pairs in expr.fields {
 				comptime_stats_expr(a, a.expr(kv_pairs.value))

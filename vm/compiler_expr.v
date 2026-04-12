@@ -32,6 +32,10 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 			// Should have been rewritten to MemberExpr by the CAT rewrite step
 			panic('(${@FILE_LINE}) EnumValueExpr ".${expr.ident}" should have been rewritten to MemberExpr by the CAT')
 		}
+		ast.CompTimeConstExpr {
+			// Should have been resolved to a literal by the CAT comptime step
+			panic('(${@FILE_LINE}) CompTimeConstExpr "@${expr.namespace}.${expr.ident}" should have been resolved by the CAT')
+		}
 		ast.NilExpr {
 			c.emit_op(.nil)
 		}

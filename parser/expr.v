@@ -191,6 +191,47 @@ pub fn enum_value_expr(mut p Parser) ast.ExprId {
 	})
 }
 
+// comptime_const_expr parses `@<namespace>.<ident>` (e.g., `@os.linux`, `@arch.amd64`, `@code.line`).
+pub fn comptime_const_expr(mut p Parser) ast.ExprId {
+	start_pos := p.cur().pos()
+	p.expect(.at) or {
+		return p.error_expr('(${@FILE_LINE}) could not parse builtin constant: ${err.msg()}',
+			pos: start_pos
+		)
+	}
+	ns_tok := p.cur()
+	p.expect(.ident) or {
+		return p.error_expr('expected namespace after `@` (e.g., `@os`, `@arch`, `@code`)',
+			pos: start_pos
+		)
+	}
+	namespace := ns_tok.lexeme
+
+	p.expect(.dot) or {
+		return p.error_expr('expected `.` after `@${namespace}`',
+			pos: p.cur().pos()
+		)
+	}
+
+	ident_tok := p.cur()
+	p.expect(.ident) or {
+		return p.error_expr('expected identifier after `@${namespace}.`',
+			pos: p.cur().pos()
+		)
+	}
+	ident := ident_tok.lexeme
+
+	if p.mode == .normal {
+		p.facts.stats.comptime.const_expr++
+	}
+
+	return p.ast.make_expr(ast.CompTimeConstExpr{
+		pos:       start_pos.extend(ident_tok.pos())
+		namespace: namespace
+		ident:     ident
+	})
+}
+
 pub fn (mut p Parser) ident_expr() ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)

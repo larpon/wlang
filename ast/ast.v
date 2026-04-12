@@ -182,7 +182,8 @@ pub fn (mut a AST) visit_expr(id ExprId, fun FnVisitNode, ctx voidptr) {
 		return
 	}
 	match expr {
-		BoolLitExpr, IntegerLitExpr, FloatLitExpr, StringExpr, IdentExpr, EnumValueExpr {}
+		BoolLitExpr, IntegerLitExpr, FloatLitExpr, StringExpr, IdentExpr, EnumValueExpr,
+		CompTimeConstExpr {}
 		StructInitExpr {
 			for kv_pair in expr.fields {
 				a.visit_expr(kv_pair.key, fun, ctx)

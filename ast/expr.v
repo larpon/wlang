@@ -27,6 +27,7 @@ pub type Expr = ErrorExpr
 	| CompTimeExpr // $<ident> <expr>
 	| ContextExpr // context
 	| EnumValueExpr // .<ident> (enum field shorthand)
+	| CompTimeConstExpr // @<namespace>.<ident>
 	| IfExpr // if <expr> { <stmt> } [else if <expr> { <stmt> }]* [else { <stmt> }]
 
 // | Comment
@@ -78,7 +79,7 @@ pub fn (e &Expr) lookup_ident(a &AST, ident string) ?Expr {
 			}
 		}
 		ErrorExpr, NilExpr, BoolLitExpr, FloatLitExpr, IntegerLitExpr, StringExpr, ContextExpr,
-		EnumValueExpr {}
+		EnumValueExpr, CompTimeConstExpr {}
 		InfixExpr {
 			if expr := a.expr(e.left).lookup_ident(a, ident) {
 				return expr
@@ -279,6 +280,9 @@ pub fn (e Expr) scope_string(a &AST) string {
 		EnumValueExpr {
 			'.${e.ident}'
 		}
+		CompTimeConstExpr {
+			'@${e.namespace}.${e.ident}'
+		}
 		IfExpr {
 			if e.is_match() {
 				mut cases := '${a.expr(e.cond).scope_string(a)} { ${a.stmt(e.body).scope_string(a)} } '
@@ -369,6 +373,9 @@ pub fn (e &Expr) pos_bug() w.Pos {
 			e.pos
 		}
 		EnumValueExpr {
+			e.pos
+		}
+		CompTimeConstExpr {
 			e.pos
 		}
 		IfExpr {
@@ -700,6 +707,14 @@ pub mut:
 	pos      w.Pos
 	ident    string // "circle" (without the leading dot)
 	scope_id string
+}
+
+// @<namespace>.<ident> (e.g., @os.linux, @arch.amd64, @code.line)
+pub struct CompTimeConstExpr {
+pub:
+	pos       w.Pos
+	namespace string // "os", "arch", "code"
+	ident     string // "linux", "amd64", "line"
 }
 
 pub fn expr_literal_string(expr Expr) ?string {

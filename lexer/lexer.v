@@ -168,6 +168,9 @@ pub fn (mut l Lexer) lex() token.Token {
 			`$` {
 				return token.make(.dollar, ch_ascii, pos)
 			}
+			`@` {
+				return token.make(.at, ch_ascii, pos)
+			}
 			else {}
 		}
 
@@ -422,7 +425,7 @@ pub fn (mut l Lexer) identifier() token.Token {
 	// TODO: de-dup these nearly identical code sections.
 	if !(is_alpha(ch_peek_1) || ch_peek_1.is_digit()) {
 		// TODO: Optimize looking up keywords instead of using "from"...
-		keyword_or_ident := if l.prev.kind == .dollar {
+		keyword_or_ident := if l.prev.kind in [.dollar, .at] {
 			// compile time is always `$<ident>`, even keywords
 			match l.lexeme {
 				'load' { l.stats.comptime_load_count++ }
@@ -445,7 +448,7 @@ pub fn (mut l Lexer) identifier() token.Token {
 			continue
 		}
 		// TODO: Optimize looking up keywords instead of using "from"...
-		keyword_or_ident := if l.prev.kind == .dollar {
+		keyword_or_ident := if l.prev.kind in [.dollar, .at] {
 			// compile time is always `$<ident>`, even keywords
 			match l.lexeme {
 				'load' { l.stats.comptime_load_count++ }

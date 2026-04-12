@@ -46,6 +46,7 @@ pub mut:
 	system_library_expr u16
 	library_expr        u16
 	sizeof_expr         u16
+	const_expr          u16 // @namespace.ident compile-time constants
 }
 
 pub fn (sc &StatsComptime) stmts() u16 {
@@ -70,6 +71,7 @@ pub fn (mut sc StatsComptime) add(s StatsComptime) {
 	sc.system_library_expr += s.system_library_expr
 	sc.library_expr += s.library_expr
 	sc.sizeof_expr += s.sizeof_expr
+	sc.const_expr += s.const_expr
 }
 
 pub fn (mut sc StatsComptime) minus(s StatsComptime) {
@@ -82,6 +84,7 @@ pub fn (mut sc StatsComptime) minus(s StatsComptime) {
 	sc.system_library_expr -= s.system_library_expr
 	sc.library_expr -= s.library_expr
 	sc.sizeof_expr -= s.sizeof_expr
+	sc.const_expr -= s.const_expr
 }
 
 pub struct Stats {

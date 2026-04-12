@@ -499,7 +499,7 @@ pub fn (mut p Parser) comptime_if_stmt() ast.StmtId {
 				body: elseif_body
 			}
 		} else if p.cur().kind == .key_if {
-			// `$else if` — missing `$` before `if`
+			// `$else if` - missing `$` before `if`
 			return p.error_stmt('unexpected `if` after `\$else`, did you mean `\$else \$if`?',
 				pos: p.cur().pos()
 			)

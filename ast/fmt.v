@@ -284,6 +284,9 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 		EnumValueExpr {
 			'.${e.ident}'
 		}
+		CompTimeConstExpr {
+			'@${e.namespace}.${e.ident}'
+		}
 		IfExpr {
 			indents := f.indents()
 			if e.is_match() {

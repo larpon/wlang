@@ -97,4 +97,5 @@ fn (mut p Parser) register_token_lookups() {
 	p.register_prefix(.key_if, if_prefix_expr)
 	p.register_prefix(.key_match, match_prefix_expr)
 	p.register_prefix(.dot, enum_value_expr)
+	p.register_prefix(.at, comptime_const_expr)
 }
