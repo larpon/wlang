@@ -122,6 +122,29 @@ fn call_and_run(mut v vm.VM, closure bc.Closure, facts &Facts) !vm.Result {
 	return res
 }
 
+// interpret_code runs W source code through the full W pipeline and returns the last value popped from the VM stack.
+pub fn interpret_code(source string) !bc.Value {
+	input := w.Input{
+		source: source
+		type:   .code
+	}
+	r, v, facts := code.interpret(
+		vm_config: vm.Config{
+			std: w.Std.err
+		}
+		input:     input
+	) or { return error('code interpret failed: ${err.msg()}') }
+	if v.errors.len > 0 {
+		mut w_errors := ''
+		for error in v.errors {
+			w_errors += errors.pretty(facts, error) + '\n'
+		}
+		return error(w_errors.trim('\n'))
+	}
+	assert r == .ok
+	return v.stack_last_popped()
+}
+
 // context_init_offset returns the bytecode offset where the context initialization ends
 // (i.e., the first byte of user code). It finds the first `set_context` opcode and
 // skips past its trailing `nil` + `pop`. Returns 0 if no context init is present.
