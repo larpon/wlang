@@ -8,7 +8,7 @@ dealloc(heap_mem)
 heap_mem = nil
 println(heap_mem) // nil
 
-p := Pop{
+p := pop{
   gg: 43
 }
 p.gg = p.gg - 1

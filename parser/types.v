@@ -60,8 +60,8 @@ pub fn (mut p Parser) type() types.Type {
 	mut primitive_type := w.Type.unknown
 	// Prefix/NUD
 	type_ident := p.cur()
-	if p.match(.ident) {
-		if type_ident.lexeme.starts_with_capital() {
+	if p.match(.ident) || (w.is_builtin_type(type_ident.lexeme) && p.match(type_ident.kind)) {
+		if w.is_type_ident(type_ident.lexeme) {
 			type_type, _ := p.facts.find_type_or_error(type_ident.lexeme, p.facts.key) or {
 				return p.error_type('(${@FILE_LINE}) unknown type for ident "${type_ident.lexeme}": ${err.msg()}',
 					pos: pos

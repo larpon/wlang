@@ -10,7 +10,14 @@ pub const c_builtin_scope = 'global.builtin'
 pub const c_main_fn_ident = 'main'
 pub const c_main_fn_scope = 'global.main'
 pub const c_main_fn_scope_id = 'global.main.main'
-pub const c_context_ident = 'Context'
+pub const c_context_ident = 'context'
+
+pub const c_builtin_complex_types = [
+	'context',
+	'array',
+	'pop', // TODO: remember to remove when the real builtin types arrive
+]!
+
 pub const c_program_fn_ident = '<program>'
 pub const c_module_fn_ident = '<module>'
 
@@ -284,3 +291,11 @@ pub fn make_trace(stage Stage, level u16) Trace {
 // 		.w { 'w' }
 // 	}
 // }
+
+pub fn is_builtin_type(ident string) bool {
+	return ident in c_builtin_complex_types
+}
+
+pub fn is_type_ident(ident string) bool {
+	return ident.starts_with_capital() || is_builtin_type(ident)
+}

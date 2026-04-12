@@ -3,8 +3,8 @@
 $import mem
 
 // TODO: Private internal structure should only exist as a type in user-space.
-// for `a := []int{}; b := [1,2,3]`, `a` and `b` are instances of `Array`.
-struct Array {
+// for `a := []int{}; b := [1,2,3]`, `a` and `b` are instances of `array`.
+struct array {
   data      &void = nil
   len       int   = 0
   cap       int   = 0
@@ -12,8 +12,8 @@ struct Array {
 }
 
 // TODO: Private function, should never reach user-space
-fn __new_array(len int, cap int, elem_size int) Array {
-  return Array{
+fn __new_array(len int, cap int, elem_size int) array {
+  return array{
     data:      mem.malloc(cap * elem_size)
     len:       len
     cap:       cap

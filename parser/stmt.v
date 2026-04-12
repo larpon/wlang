@@ -744,7 +744,10 @@ pub fn (mut p Parser) struct_decl_stmt() ast.StmtId {
 		)
 	}
 	mut ident := '<anon struct>'
+	cur_tok := p.cur()
 	if p.match(.ident) {
+		ident = p.peek(-1).lexeme
+	} else if w.is_builtin_type(cur_tok.lexeme) && p.match(cur_tok.kind) {
 		ident = p.peek(-1).lexeme
 	} else {
 		return p.error_stmt('(${@FILE_LINE}) anonymous structs are not supported',

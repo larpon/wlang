@@ -353,14 +353,14 @@ This is probably OK if it is something guarded by compile time logic like:
 		scope_id: p.facts.cur_scope_id()
 	}
 
-	if ident.starts_with_capital() {
+	if w.is_type_ident(ident) {
 		next_kind := p.peek(1).kind
-		// A capital-letter ident followed by `(` is a function call e.g. C FFI functions defined via `$foreign`.
+		// A type ident followed by `(` is a function call e.g. C FFI functions defined via `$foreign`.
 		// TODO: make sure we check/error that W functions can not be declared with PascalCase, camelCase, kebab-case etc.
 		if next_kind == .lpar {
 			return p.ast.make_expr(ident_expr)
 		}
-		// A capital-letter ident followed by `.` could be an enum field access (e.g. `Type.circle`).
+		// A type ident followed by `.` could be an enum field access (e.g. `Type.circle`).
 		// Check if the type is an enum and return a plain IdentExpr so the infix `.` handler
 		// creates a MemberExpr.
 		if next_kind == .dot {
@@ -701,8 +701,10 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 	t2, t2i := p.peek_over(2, p.index + 2)
 	t3, _ := p.peek_over(3, t2i)
 
-	is_value_receiver := t2.kind == .ident && t2.lexeme.starts_with_capital()
-	is_ref_receiver := t2.kind == .amp && t3.kind == .ident && t3.lexeme.starts_with_capital()
+	is_value_receiver := w.is_type_ident(t2.lexeme)
+		&& (t2.kind == .ident || w.is_builtin_type(t2.lexeme))
+	is_ref_receiver := t2.kind == .amp && w.is_type_ident(t3.lexeme)
+		&& (t3.kind == .ident || w.is_builtin_type(t3.lexeme))
 	if t0.kind == .lpar && t1.kind == .ident && (is_value_receiver || is_ref_receiver) {
 		p.expect(.lpar) or {
 			return p.error_expr('(${@FILE_LINE}) error parsing start of receiver for method declaration statement ${err.msg()}',
@@ -1096,8 +1098,8 @@ pub fn (mut p Parser) union_or_struct_init_expr() ast.ExprId {
 			pos: start_pos
 		)
 	}
-	if !ident.lexeme.starts_with_capital() {
-		return p.error_expr('(${@FILE_LINE}) expected an uppercase letter as type identifier in init expression',
+	if !w.is_type_ident(ident.lexeme) {
+		return p.error_expr('(${@FILE_LINE}) expected a type identifier in init expression',
 			pos: start_pos
 		)
 	}

@@ -86,7 +86,7 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 	code_ast.body.clear()
 	for idx, stmt_id in original_body {
 		if c.facts.stats.comptime.total() == 0 {
-			// No more comptime constructs — bulk-append remaining stmts
+			// No more comptime constructs - bulk-append remaining stmts
 			code_ast.body << original_body[idx..]
 			break
 		}

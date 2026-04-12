@@ -12,12 +12,12 @@ fn exit(status int) $foreign libc
 
 $load './array.w'
 
-struct Context {
+struct context {
   user_index int = 0
   user_data  &void = nil
 }
 
-fn (c Context) test_method() int {
+fn (c context) test_method() int {
   return c.user_index + 1
 }
 
@@ -38,11 +38,11 @@ fn dealloc(ptr &void) {
 	mem.free(ptr)
 }
 
-struct Pop {
+struct pop {
   gg u8 = 1
 }
 
-fn (p &Pop) increase() {
+fn (p &pop) increase() {
   p.gg++
 }
 // TODO: /end

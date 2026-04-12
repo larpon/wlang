@@ -63,6 +63,12 @@ fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 				)
 			}
 		}
+		ast.UnionOrStructDeclStmt {
+			c.check_type_decl_case(mut code_ast, stmt.ident, stmt.pos)
+		}
+		ast.EnumDeclStmt {
+			c.check_type_decl_case(mut code_ast, stmt.ident, stmt.pos)
+		}
 		else {}
 	}
 }
@@ -245,4 +251,13 @@ fn (c &Cat) check_branch_ends_with_expr(mut code_ast ast.AST, body_id ast.StmtId
 			)
 		}
 	}
+}
+
+fn (c &Cat) check_type_decl_case(mut code_ast ast.AST, ident string, pos w.Pos) {
+	if ident.starts_with_capital() || w.is_builtin_type(ident) {
+		return
+	}
+	code_ast.errors << w.make_error(.cat, 'type `${ident}` must use PascalCase (e.g. `${ident.capitalize()}`)',
+		pos: pos
+	)
 }
