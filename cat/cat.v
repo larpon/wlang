@@ -1056,7 +1056,29 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 								} else {
 									false
 								}
-								if !already_addr_of {
+								if already_addr_of && val_expr is ast.PrefixExpr {
+									inner := code_ast.expr(val_expr.right)
+									if inner is ast.UnionOrStructInitExpr && expr.args.len >= 3 {
+										// `a.insert(i, &Type{})` → `__tmp := &Type{}; a.insert(i, &__tmp)`
+										// Keep the &Type{} so rewrite_heap_struct_inits makes __tmp a pointer
+										tmp_ident := '__arr_insert_${counter}'
+										unsafe {
+											*counter += 1
+										}
+										new_body << ast_decl(mut code_ast, tmp_ident,
+											expr.args[2], scope_id, pos)
+										addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast,
+											tmp_ident, scope_id, pos), pos)
+										call := ast_call(mut code_ast, expr.callee, [
+											expr.args[0],
+											expr.args[1],
+											addr_of,
+										], expr.scope_id, pos)
+										new_body << ast_expr_stmt(mut code_ast, call,
+											stmt.pos)
+										continue
+									}
+								} else if !already_addr_of {
 									tmp_ident := '__arr_insert_${counter}'
 									unsafe {
 										*counter += 1
@@ -1090,9 +1112,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 		}
 	}
 	body.clear()
-	for id in new_body {
-		body << id
-	}
+	body << new_body
 }
 
 // array_ptr_return_elem_type checks if an expression is a method call on an array variable
@@ -1205,6 +1225,89 @@ fn (_ &Cat) make_array_push_stmt(mut code_ast ast.AST, arr_ident string, tmp_ide
 	return ast_expr_stmt(mut code_ast, call, pos)
 }
 
+fn (mut c Cat) rewrite_heap_struct_inits(mut code_ast ast.AST) {
+	mut counter := 0
+	c.rewrite_heap_struct_stmts(mut code_ast, mut code_ast.body, mut &counter)
+}
+
+// rewrite_heap_struct_stmts desugars `p := &Type{...}` into `__heap_N := Type{...}; p := &__heap_N`.
+fn (mut c Cat) rewrite_heap_struct_stmts(mut code_ast ast.AST, mut body []ast.StmtId, mut counter &int) {
+	mut new_body := []ast.StmtId{cap: body.len}
+
+	for stmt_id in body {
+		stmt := code_ast.stmt(stmt_id)
+
+		if stmt is ast.DeclStmt {
+			new_body << c.try_rewrite_heap_decl(mut code_ast, stmt_id, stmt, mut counter)
+			continue
+		}
+		new_body << stmt_id
+	}
+	body.clear()
+	body << new_body
+}
+
+fn (mut c Cat) try_rewrite_heap_decl(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.DeclStmt, mut counter &int) []ast.StmtId {
+	expr := code_ast.expr(stmt.value)
+
+	if expr is ast.FnExpr {
+		if expr.body != ast.c_nothing {
+			fn_body_stmt := code_ast.stmt(expr.body)
+			if fn_body_stmt is ast.BlockStmt {
+				mut fn_body := fn_body_stmt.body.clone()
+				c.rewrite_heap_struct_stmts(mut code_ast, mut fn_body, mut counter)
+				code_ast.set_stmt(expr.body, ast.BlockStmt{
+					pos:       fn_body_stmt.pos
+					body:      fn_body
+					is_scoped: fn_body_stmt.is_scoped
+				})
+			}
+		}
+		return [stmt_id]
+	}
+
+	if expr is ast.PrefixExpr {
+		if expr.operator.kind == .amp {
+			right := code_ast.expr(expr.right)
+			if right is ast.UnionOrStructInitExpr {
+				return c.desugar_heap_init(mut code_ast, stmt_id, stmt, expr, right, mut
+					counter)
+			}
+		}
+	}
+	return [stmt_id]
+}
+
+fn (mut c Cat) desugar_heap_init(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.DeclStmt, expr ast.PrefixExpr, right ast.UnionOrStructInitExpr, mut counter &int) []ast.StmtId {
+	pos := stmt.pos
+	scope_id := stmt.scope_id
+	tmp_ident := '__heap_${counter}'
+	unsafe {
+		*counter += 1
+	}
+	mut result := []ast.StmtId{cap: 2}
+	result << ast_decl(mut code_ast, tmp_ident, expr.right, scope_id, pos)
+
+	struct_ident := right.type_ident
+	if mut scope := c.facts.scopes[scope_id] {
+		_, scope_def := c.facts.find_type_or_error(struct_ident, ScopeKey.from_id(scope_id)) or {
+			return [stmt_id]
+		}
+		scope.objects[tmp_ident] = types.Var{
+			ident: tmp_ident
+			type:  types.TRef{
+				scope_id: scope_def.name
+				ident:    struct_ident
+			}
+		}
+	}
+
+	addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast, tmp_ident, scope_id,
+		pos), pos)
+	result << ast_decl(mut code_ast, stmt.ident, addr_of, scope_id, pos)
+	return result
+}
+
 // rewrite rewrites the program AST in various ways that makes the program more reliable.
 pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	$if time_cat ? || time_all ? {
@@ -1216,6 +1319,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 
 	c.rewrite_enum_value_exprs(mut code_ast)
 	c.rewrite_array_exprs(mut code_ast)
+	c.rewrite_heap_struct_inits(mut code_ast)
 
 	mut fn_decls := []DeclStmtSortInfo{}
 

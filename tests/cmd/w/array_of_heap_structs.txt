@@ -1,0 +1,13 @@
+[&Point {
+  x: 10
+  y: 20
+}, &Point {
+  x: 1
+  y: 2
+}, &Point {
+  x: 3
+  y: 4
+}, &Point {
+  x: 5
+  y: 6
+}]

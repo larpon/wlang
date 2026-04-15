@@ -166,8 +166,23 @@ pub fn (v Value) string() string {
 		i8, i16, i32, int, i64, isize, u8, u16, u32, u64, usize, f32, f64, rune, bool {
 			Value(v).literal()
 		}
-		Fn, Nil, Closure, Union, Enum, Map, FFIFn, Pointer {
+		Fn, Nil, Closure, Union, Enum, Map, FFIFn {
 			Value(v).literal()
+		}
+		Pointer {
+			if v == 0 {
+				'&nil'
+			} else {
+				mut heap_val := Value(c_nil)
+				unsafe { vmemcpy(&heap_val, voidptr(v), c_sizeof_value) }
+				// Only dereference if the heap contains a W-managed value (struct/union/enum).
+				// Raw C pointers (e.g. mem.malloc) won't contain a valid sumtype tag.
+				if heap_val is Struct || heap_val is Union || heap_val is Enum {
+					'&${heap_val.string()}'
+				} else {
+					'0x${v.hex()}'
+				}
+			}
 		}
 		string {
 			v
@@ -191,7 +206,11 @@ pub fn (v Value) string() string {
 							ptr := data_ptr + u64(i) * u64(e_size)
 							mut elem := Value(c_nil)
 							unsafe { vmemcpy(&elem, voidptr(ptr), c_sizeof_value) }
-							elems << elem.literal()
+							if elem.kind() == .string {
+								elems << "'${elem.string()}'"
+							} else {
+								elems << elem.string()
+							}
 						}
 						'[${elems.join(', ')}]'
 					}

@@ -78,8 +78,24 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr ast.Expr) {
 		ast.PrefixExpr {
 			if expr.operator.kind == .amp {
 				right := code_ast.expr(expr.right)
-				// Allow &ident (address-of) and &&ident (dereference) chains
-				if right !is ast.IdentExpr && right !is ast.PrefixExpr {
+				if right is ast.UnionOrStructInitExpr {
+					struct_ident := right.type_ident
+					type_opt, _ := c.facts.find_type(struct_ident, ScopeKey.from_id(code_ast.scope_id))
+					if t := type_opt {
+						if t is types.Enum {
+							code_ast.errors << w.make_error(.cat, 'cannot heap-allocate enum `${struct_ident}` with `&`',
+								pos: expr.pos.extend(right.pos)
+							)
+						}
+					}
+				} else if right is ast.PrefixExpr {
+					inner := c.unwrap_amp_chain(code_ast, right.right)
+					if inner is ast.UnionOrStructInitExpr {
+						code_ast.errors << w.make_error(.cat, 'only a single `&` is allowed before a type literal',
+							pos: expr.pos.extend(inner.pos)
+						)
+					}
+				} else if right !is ast.IdentExpr {
 					code_ast.errors << w.make_error(.cat, 'address-of operator `&` requires an identifier operand. Use `&var`',
 						pos: expr.pos.extend(right.pos_bug())
 					)
@@ -251,6 +267,17 @@ fn (c &Cat) check_branch_ends_with_expr(mut code_ast ast.AST, body_id ast.StmtId
 			)
 		}
 	}
+}
+
+// unwrap_amp_chain follows a chain of `&` PrefixExprs and returns the innermost expression.
+fn (c &Cat) unwrap_amp_chain(code_ast ast.AST, expr_id ast.ExprId) ast.Expr {
+	e := code_ast.expr(expr_id)
+	if e is ast.PrefixExpr {
+		if e.operator.kind == .amp {
+			return c.unwrap_amp_chain(code_ast, e.right)
+		}
+	}
+	return e
 }
 
 fn (c &Cat) check_type_decl_case(mut code_ast ast.AST, ident string, pos w.Pos) {

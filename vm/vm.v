@@ -53,6 +53,18 @@ struct AddrOfEntry {
 	stack_index int = -1 // v.stack index to write back to (-1 = no writeback, e.g. global addr_of)
 }
 
+// dereference_pointer reads a bc.Value from the heap address held by a bc.Pointer.
+fn dereference_pointer(ptr bc.Pointer) bc.Value {
+	mut val := bc.Value(bc.c_nil)
+	unsafe { vmemcpy(&val, voidptr(ptr), bc.c_sizeof_value) }
+	return val
+}
+
+// write_pointer writes a bc.Value to the heap address held by a bc.Pointer.
+fn write_pointer(ptr bc.Pointer, val bc.Value) {
+	unsafe { vmemcpy(voidptr(ptr), &val, bc.c_sizeof_value) }
+}
+
 // free_addr_of_entries frees all heap allocations in the writeback queue.
 // If writeback is true, writes back updated values to their stack slots first (for FFI calls).
 fn (mut v VM) free_addr_of_entries(writeback bool) {
@@ -265,6 +277,14 @@ pub fn (mut v VM) call(callee bc.Closure, arg_count int) ! {
 			v.stack[frame.bp] = bc.Struct{
 				ident:  receiver.ident
 				fields: receiver.fields.clone()
+			}
+		} else if receiver is bc.Pointer {
+			heap_val := dereference_pointer(receiver as bc.Pointer)
+			if heap_val is bc.Struct {
+				v.stack[frame.bp] = bc.Struct{
+					ident:  heap_val.ident
+					fields: heap_val.fields.clone()
+				}
 			}
 		}
 	}
@@ -897,6 +917,21 @@ pub fn (mut v VM) run(closure bc.Closure) !Result {
 						eprintln('${v.instruction_header(frame, instruction)} stack << ${left.value.debug()} (${left.ident}.${member})')
 					}
 					v.stack_push(left.value)
+				} else if left is bc.Pointer {
+					heap_val := dereference_pointer(left as bc.Pointer)
+					if heap_val is bc.Struct {
+						value := heap_val.get_field(member) or {
+							v.runtime_error('(${@FILE_LINE}) ${instruction} failed getting field from heap struct: ${err.msg()}')
+							return .runtime_error
+						}
+						$if debug_execution ? {
+							eprintln('${v.instruction_header(frame, instruction)} stack << ${value.debug()} (*ptr.${heap_val.ident}.${member})')
+						}
+						v.stack_push(value)
+					} else {
+						v.runtime_error('(${@FILE_LINE}) ${instruction} failed: pointer dereference expected struct, got `${heap_val.kind()}`')
+						return .runtime_error
+					}
 				} else {
 					v.runtime_error('(${@FILE_LINE}) ${instruction} failed: operator not supported for type `${left.kind()}` (${left.type_name()})')
 					return .runtime_error
@@ -917,6 +952,20 @@ pub fn (mut v VM) run(closure bc.Closure) !Result {
 						eprintln('${v.instruction_header(frame, instruction)} ${left.ident}.${member} = ${value.debug()}')
 					}
 					left.value = value
+				} else if left is bc.Pointer {
+					ptr := left as bc.Pointer
+					mut heap_val := dereference_pointer(ptr)
+					if mut heap_val is bc.Struct {
+						$if debug_execution ? {
+							eprintln('${v.instruction_header(frame, instruction)} *ptr.${heap_val.ident}.${member} = ${value.debug()}')
+						}
+						heap_val.set_field(member, value)
+						// Re-wrap to bc.Value so the sumtype tag is written back to heap
+						write_pointer(ptr, bc.Value(heap_val))
+					} else {
+						v.runtime_error('(${@FILE_LINE}) ${instruction} failed: pointer dereference expected struct, got `${heap_val.kind()}`')
+						return .runtime_error
+					}
 				} else {
 					v.runtime_error('(${@FILE_LINE}) ${instruction} failed: operator not supported for type `${left.kind()}` (${left.type_name()})')
 					return .runtime_error

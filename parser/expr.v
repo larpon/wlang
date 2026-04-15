@@ -619,6 +619,12 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 							// ends up at the correct stack position regardless of explicit arg count.
 							arguments.insert(0, callee_expr.left)
 						}
+						types.Pointer {
+							inner := p.facts.resolve_type(resolved.type, key, ptr: true)
+							if inner is types.Struct || inner is types.Union || inner is types.Enum {
+								arguments.insert(0, callee_expr.left)
+							}
+						}
 						else {}
 					}
 				}

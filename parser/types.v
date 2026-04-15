@@ -135,12 +135,20 @@ pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) types.Type {
 			// }
 		}
 		ast.IdentExpr {
-			type_type, _ := p.facts.find_type_or_error(expr.value, p.facts.key) or {
-				return p.error_type('(${@FILE_LINE}) unknown type for ident "${expr.value}": ${err.msg()}',
-					pos: expr.pos
-				)
+			type_type, _ := p.facts.find_type(expr.value, p.facts.key)
+			if t := type_type {
+				t
+			} else {
+				// Not a type name — look up as variable and return its declared type
+				var_opt, _ := p.facts.find_var(expr.value, p.facts.key)
+				if var_opt != none {
+					var_opt.type
+				} else {
+					return p.error_type('(${@FILE_LINE}) unknown type for ident "${expr.value}"',
+						pos: expr.pos
+					)
+				}
 			}
-			type_type
 		}
 		ast.InfixExpr {
 			// <left> +/-/>/< <right>
@@ -152,10 +160,15 @@ pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) types.Type {
 			}
 		}
 		ast.PrefixExpr {
-			// !/+/-/~<right>
 			match expr.operator.kind {
 				.dash, .plus, .bit_not {
+					// Handle: !/+/-/~<right>
 					p.infer_type_from_expr(p.ast.expr(expr.right))
+				}
+				.amp {
+					return p.error_type('`&Type{}` is not allowed inside array literals; declare a variable first: `p := &Type{}`, then use `[p, ...]`',
+						pos: expr.pos
+					)
 				}
 				else {
 					panic('Unexpected ${expr}')

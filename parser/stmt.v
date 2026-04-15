@@ -1505,6 +1505,26 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 						} else {
 							return error('(${@FILE_LINE}) error "${var_ident}" (PrefixExpr) already registered in scope ${var_scope.name}')
 						}
+					} else if var_value_expr.operator.kind == .amp {
+						if right_expr is ast.UnionOrStructInitExpr {
+							struct_ident := right_expr.type_ident
+							type_type, scope_def := p.facts.find_type_or_error(struct_ident,
+								facts.key) or { return }
+							if type_type is types.Struct || type_type is types.Union {
+								var_obj, _ := p.facts.find_var(var_ident, facts.key)
+								if var_obj == none {
+									scope.insert(var_ident, types.Var{
+										ident: var_ident
+										type:  types.Pointer{
+											type: types.TRef{
+												scope_id: scope_def.name
+												ident:    struct_ident
+											}
+										}
+									}) or { panic(err) }
+								}
+							}
+						}
 					}
 				}
 				ast.CompTimeExpr {
@@ -1835,6 +1855,32 @@ This is probably OK if it is something guarded by compile time logic like:
 					}
 					scope.insert(var_ident, var) or {
 						return error('(${@FILE_LINE}) error inserting "${var_ident}" (IdentExpr) to scope "${scope.name}": ${err.msg()}')
+					}
+				}
+			}
+		}
+		ast.PrefixExpr {
+			if var_value_expr.operator.kind == .amp {
+				right_expr := p.ast.expr(var_value_expr.right)
+				if right_expr is ast.UnionOrStructInitExpr {
+					// &Type{...} - register as Pointer{TRef{scope, TypeIdent}}
+					struct_ident := right_expr.type_ident
+					type_type, scope_def := facts.find_type_or_error(struct_ident, facts.key) or {
+						return error('(${@FILE_LINE}) could not resolve type "${struct_ident}" for &${struct_ident}{}: ${err.msg()}')
+					}
+					if (type_type is types.Struct || type_type is types.Union)
+						&& scope.find(var_ident) == none {
+						scope.insert(var_ident, types.Var{
+							ident: var_ident
+							type:  types.Pointer{
+								type: types.TRef{
+									scope_id: scope_def.name
+									ident:    struct_ident
+								}
+							}
+						}) or {
+							return error('(${@FILE_LINE}) error inserting "${var_ident}" (&StructInit) to scope "${scope.name}": ${err.msg()}')
+						}
 					}
 				}
 			}
