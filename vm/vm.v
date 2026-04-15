@@ -49,8 +49,28 @@ pub mut:
 }
 
 struct AddrOfEntry {
-	slot        voidptr // heap-alloc'd 8-byte buffer holding the pointer value
-	stack_index int     // v.stack index (frame.bp + local_slot) to write back to
+	ptr         voidptr // heap-alloc'd buffer
+	stack_index int = -1 // v.stack index to write back to (-1 = no writeback, e.g. global addr_of)
+}
+
+// free_addr_of_entries frees all heap allocations in the writeback queue.
+// If writeback is true, writes back updated values to their stack slots first (for FFI calls).
+fn (mut v VM) free_addr_of_entries(writeback bool) {
+	for entry in v.writeback_queue {
+		if writeback && entry.stack_index >= 0 {
+			mut updated := bc.Value(bc.c_nil)
+			unsafe { vmemcpy(&updated, entry.ptr, bc.c_sizeof_value) }
+			$if debug_execution ? {
+				eprintln('  writeback stack[${entry.stack_index}]')
+			}
+			v.stack[entry.stack_index] = updated
+		}
+		$if vm_trace_heap ? {
+			eprintln('  heap free ${u64(entry.ptr):016x}')
+		}
+		unsafe { free(entry.ptr) }
+	}
+	v.writeback_queue.clear()
 }
 
 pub enum Result {
@@ -95,6 +115,7 @@ pub fn (mut v VM) reset() {
 }
 
 pub fn (mut v VM) shutdown() {
+	v.free_addr_of_entries(false)
 	v.init()
 	// NOTE: not on heap currently
 	// unsafe { free(v.current) }
@@ -189,6 +210,7 @@ pub fn (mut v VM) frame_push(frame &Frame) {
 
 pub fn (mut v VM) frame_pop() &Frame {
 	v.frames_index--
+	v.free_addr_of_entries(false)
 	return v.frames[v.frames_index]
 }
 
@@ -232,7 +254,7 @@ pub fn (mut v VM) call(callee bc.Closure, arg_count int) ! {
 		v.current_frame().context
 	} else {
 		bc.Struct{
-			ident: w.c_context_ident
+			ident: w.c_builtin_context_ident
 		}
 	}
 	mut frame := v.new_frame(callee, v.stack_ip - arg_count)!
@@ -413,14 +435,7 @@ pub fn (mut v VM) run(closure bc.Closure) !Result {
 				// SDL_CreateWindowAndRenderer
 
 				// update locals whose addresses were passed via .addr_of
-				for entry in v.writeback_queue {
-					updated := unsafe { bc.Pointer(*(&u64(entry.slot))) }
-					$if debug_execution ? {
-						eprintln('${v.instruction_header(frame, instruction)} writeback stack[${entry.stack_index}] = ${u64(updated):016x}')
-					}
-					v.stack[entry.stack_index] = bc.Value(updated)
-				}
-				v.writeback_queue.clear()
+				v.free_addr_of_entries(true)
 			}
 			.jump, .loop {
 				address := frame.read_u32()
@@ -523,7 +538,19 @@ pub fn (mut v VM) run(closure bc.Closure) !Result {
 				b := v.stack_pop()
 				a := v.stack_pop()
 
-				if instruction == .add && a.kind() == .string {
+				if (instruction == .add || instruction == .subtract)
+					&& (a is bc.Pointer || b is bc.Pointer) {
+					// Pointer arithmetic: Pointer +/- int
+					result := if instruction == .add { a.add(b) } else { a.subtract(b) }
+					$if debug_execution ? {
+						eprintln('${v.instruction_header(frame, instruction)} stack << ${result.debug()} (${a.debug()} ${if instruction == .add {
+							'+'
+						} else {
+							'-'
+						}} ${b.debug()})')
+					}
+					v.stack_push(result)
+				} else if instruction == .add && a.kind() == .string {
 					$if debug_execution ? {
 						eprintln('${v.instruction_header(frame, instruction)} stack << ${a.add(b).debug()} (${a.debug()} + ${b.debug()})')
 					}
@@ -741,22 +768,64 @@ pub fn (mut v VM) run(closure bc.Closure) !Result {
 				v.stack[stack_index] = local
 			}
 			.addr_of {
+				scope_byte := frame.read_byte()
+				scope := Scope.from(scope_byte) or {
+					v.runtime_error('(${@FILE_LINE}) addr_of: invalid scope byte ${scope_byte}')
+					return .runtime_error
+				}
 				slot := frame.read_byte()
-				stack_index := frame.bp + int(slot)
-				current := v.stack[stack_index]
-				ptr_val := if current is bc.Pointer { u64(current as bc.Pointer) } else { u64(0) }
-				heap_slot := unsafe { vcalloc(8) } // TODO: all this is a bit *meh*
-				unsafe {
-					*(&u64(heap_slot)) = ptr_val
+				size := bc.c_sizeof_value
+				heap_slot := unsafe { vcalloc(size) }
+				match scope {
+					.local {
+						stack_index := frame.bp + int(slot)
+						current := v.stack[stack_index]
+						unsafe { vmemcpy(heap_slot, &current, size) }
+						v.writeback_queue << AddrOfEntry{
+							ptr:         heap_slot
+							stack_index: stack_index
+						}
+						$if debug_execution ? {
+							eprintln('${v.instruction_header(frame, instruction)} &local[${slot}] stack[${stack_index}] -> heap:${u64(heap_slot):016x}')
+						}
+					}
+					.global {
+						current := v.globals[int(slot)] or { bc.c_nil }
+						unsafe { vmemcpy(heap_slot, &current, size) }
+						v.writeback_queue << AddrOfEntry{
+							ptr: heap_slot
+						}
+						$if debug_execution ? {
+							eprintln('${v.instruction_header(frame, instruction)} &global[${slot}] -> heap:${u64(heap_slot):016x}')
+						}
+					}
+					else {
+						v.runtime_error('(${@FILE_LINE}) addr_of unsupported scope ${scope}')
+						return .runtime_error
+					}
 				}
-				v.writeback_queue << AddrOfEntry{
-					slot:        heap_slot
-					stack_index: stack_index
+				$if vm_trace_heap ? {
+					eprintln('${v.instruction_header(frame, instruction)} heap alloc ${u64(heap_slot):016x} (${size} bytes)')
 				}
-				$if debug_execution ? {
-					eprintln('${v.instruction_header(frame, instruction)} &stack[${frame.bp}+${slot}=${stack_index}] -> heap:${u64(heap_slot):016x} (val=${ptr_val:016x})')
+				v.stack_push(bc.Pointer.make(u64(heap_slot)))
+			}
+			.deref {
+				ptr := v.stack_pop()
+				if ptr is bc.Pointer {
+					if ptr == 0 {
+						v.runtime_error('(${@FILE_LINE}) can not dereference a null pointer')
+						return .runtime_error
+					}
+					mut value := bc.Value(bc.c_nil)
+					unsafe { vmemcpy(&value, voidptr(ptr), bc.c_sizeof_value) }
+					$if debug_execution ? {
+						eprintln('${v.instruction_header(frame, instruction)} deref ptr:${ptr:016x} -> ${value.debug()}')
+					}
+					v.stack_push(value)
+				} else {
+					v.runtime_error('(${@FILE_LINE}) dereferencing expected a pointer on the stack, got ${ptr.debug()}')
+					return .runtime_error
 				}
-				v.stack_push(bc.Value(bc.Pointer(u64(heap_slot))))
 			}
 			.get_free {
 				free_index := frame.read_byte() // code.ReadUint8(ins[ip+1:])
@@ -883,15 +952,6 @@ pub fn (mut v VM) run(closure bc.Closure) !Result {
 				}
 				v.stack_push(u)
 			}
-			.array {
-				len := int(frame.read_byte())
-				array := v.build_array(v.stack_ip - len, v.stack_ip)
-				v.stack_ip = v.stack_ip - len
-				$if debug_execution ? {
-					eprintln('${v.instruction_header(frame, instruction)} stack << ${bc.Value(array).debug()}')
-				}
-				v.stack_push(array)
-			}
 			.map {
 				len := int(frame.read_byte()) * 2 // * 2, because 1 for key, 1 value
 				hash_map := v.build_map(v.stack_ip - len, v.stack_ip)
@@ -924,15 +984,46 @@ pub fn (mut v VM) run(closure bc.Closure) !Result {
 			eprintln('\n        |')
 		}
 	}
+	v.free_addr_of_entries(false)
 	return .unknown
 }
 
 pub fn (mut v VM) execute_index_expr(left bc.Value, index bc.Value) ! {
 	match left {
-		[]bc.Value {
-			if index is int {
-				v.execute_array_index(left, index)!
-				return
+		bc.Struct {
+			if left.is_builtin_type(.array) {
+				if index is int {
+					data_val := left.fields['data'] or {
+						return error('array struct missing "data" field')
+					}
+					if data_val is bc.Pointer {
+						if data_val == 0 {
+							return error('array index on null data pointer')
+						}
+						elem_size_val := left.fields['elem_size'] or {
+							return error('array struct missing "elem_size" field')
+						}
+						arr_len_val := left.fields['len'] or {
+							return error('array struct missing "len" field')
+						}
+						if elem_size_val is int && arr_len_val is int {
+							idx := index
+							if idx < 0 || idx >= arr_len_val {
+								return error('array index ${idx} out of range 0..${arr_len_val}')
+							}
+							result_ptr := data_val + u64(idx) * u64(elem_size_val)
+							mut value := bc.Value(bc.c_nil)
+							unsafe { vmemcpy(&value, voidptr(result_ptr), bc.c_sizeof_value) }
+							v.stack_push(value)
+							return
+						}
+						return error('array "elem_size" or "len" field is not an integer')
+					}
+					return error('array "data" field is not a pointer')
+				}
+				return error('array index must be an integer')
+			} else {
+				return error('index operator not supported for `struct` type')
 			}
 		}
 		bc.Map {
@@ -942,14 +1033,6 @@ pub fn (mut v VM) execute_index_expr(left bc.Value, index bc.Value) ! {
 		else {}
 	}
 	return error('index operator not supported for type `${left.kind()}`')
-}
-
-fn (mut v VM) execute_array_index(array []bc.Value, index int) ! {
-	max := array.len - 1
-	if index < 0 || index > max {
-		return error('index out of range 0 - ${max}')
-	}
-	v.stack_push(array[index])
 }
 
 fn (mut v VM) execute_hash_index(hash_map bc.Map, index bc.Value) ! {
@@ -969,14 +1052,6 @@ pub fn (v &VM) build_struct(index_start int, index_to int) bc.Struct {
 	assert kv_pairs.len % 2 == 0
 	ident_val := v.stack[index_start] as string
 	return bc.Struct.create(ident_val, ...kv_pairs)
-}
-
-pub fn (v &VM) build_array(index_from int, index_to int) []bc.Value {
-	mut elements := []bc.Value{len: index_to - index_from, init: bc.Value(bc.c_nil)}
-	for i := index_from; i < index_to; i++ {
-		elements[i - index_from] = v.stack[i]
-	}
-	return elements
 }
 
 pub fn (v &VM) build_map(index_from int, index_to int) bc.Map {
@@ -1089,8 +1164,16 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			// return offset + 1 + 1
 		}
 		.addr_of {
-			slot := chunk.code[offset + 1]
-			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${slot} &local[${slot}]')
+			scope := Scope.from(chunk.code[offset + 1]) or {
+				panic('(${@FILE_LINE}) addr_of: invalid scope byte ${chunk.code[offset + 1]}')
+			}
+			slot := chunk.code[offset + 2]
+			scope_str := match scope {
+				.local { 'local' }
+				.global { 'global' }
+				else { panic('(${@FILE_LINE}) addr_of: unsupported scope ${scope}') }
+			}
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${u8(scope)}:${slot} &${scope_str}[${slot}]')
 		}
 		.get_free {
 			index := chunk.code[offset + 1]
@@ -1103,10 +1186,6 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 		.union {
 			_ := chunk.code[offset + 1]
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> union{}')
-		}
-		.array {
-			array_len := chunk.code[offset + 1]
-			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> [${array_len}]')
 		}
 		.map {
 			map_len := chunk.code[offset + 1]
@@ -1125,7 +1204,7 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}"')
 			// return offset + 1 + 1
 		}
-		.member_get, .member_set, .get_context, .set_context, .context_push, .context_pop {
+		.member_get, .member_set, .get_context, .set_context, .context_push, .context_pop, .deref {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 		}
 		.get_global, .set_global {

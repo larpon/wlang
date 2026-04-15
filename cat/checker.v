@@ -77,9 +77,9 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr ast.Expr) {
 	match expr {
 		ast.PrefixExpr {
 			if expr.operator.kind == .amp {
-				// address-of: & only works on identifiers
 				right := code_ast.expr(expr.right)
-				if right !is ast.IdentExpr {
+				// Allow &ident (address-of) and &&ident (dereference) chains
+				if right !is ast.IdentExpr && right !is ast.PrefixExpr {
 					code_ast.errors << w.make_error(.cat, 'address-of operator `&` requires an identifier operand. Use `&var`',
 						pos: expr.pos.extend(right.pos_bug())
 					)

@@ -115,16 +115,17 @@ pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) types.Type {
 			types.String(0)
 		}
 		ast.UnionOrStructInitExpr {
-			panic('Unexpected ${expr}')
-			// type_type, _ := p.facts.find_type_or_error(expr.type_ident, p.facts.key) or {
-			// 	return p.error_type('(${@FILE_LINE}) unknown type for ident "${expr.type_ident}": ${err.msg()}',
-			// 		pos: expr.pos
-			// 	)
-			// }
-			// type_type
+			type_type, _ := p.facts.find_type_or_error(expr.type_ident, p.facts.key) or {
+				return p.error_type('(${@FILE_LINE}) unknown type for struct/union init "${expr.type_ident}": ${err.msg()}',
+					pos: expr.pos
+				)
+			}
+			type_type
 		}
 		ast.ArrayInitExpr {
-			expr.type
+			types.Array{
+				value_type: expr.type
+			}
 		}
 		ast.MapInitExpr {
 			panic('Unexpected ${expr}')

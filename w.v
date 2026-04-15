@@ -10,12 +10,28 @@ pub const c_builtin_scope = 'global.builtin'
 pub const c_main_fn_ident = 'main'
 pub const c_main_fn_scope = 'global.main'
 pub const c_main_fn_scope_id = 'global.main.main'
-pub const c_context_ident = 'context'
+
+pub enum BuiltinType {
+	context
+	array
+	pop // TODO: remember to remove when the real builtin types arrive
+}
+
+pub fn (bt BuiltinType) ident() string {
+	return match bt {
+		.context { 'context' }
+		.array { 'array' }
+		.pop { 'pop' }
+	}
+}
+
+pub const c_builtin_context_ident = BuiltinType.context.ident()
+pub const c_builtin_array_ident = BuiltinType.array.ident()
 
 pub const c_builtin_complex_types = [
-	'context',
-	'array',
-	'pop', // TODO: remember to remove when the real builtin types arrive
+	BuiltinType.context.ident(),
+	BuiltinType.array.ident(),
+	BuiltinType.pop.ident(),
 ]!
 
 pub const c_program_fn_ident = '<program>'
@@ -35,7 +51,6 @@ pub enum Std {
 pub enum Type {
 	unknown
 	void
-	// pointer
 	i8
 	i16
 	i32

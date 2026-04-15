@@ -4,6 +4,12 @@ module asserts
 
 import w.bytecode as bc
 
+// // make_array_value creates a bc.Value representing an array.
+// // Example: `make_array_value('[1, 2, 3]')!`
+// pub fn make_array_value(w_array_literal string) !bc.Value {
+// 	return interpret_code('__arr := ${w_array_literal}; __arr')
+// }
+
 pub fn expect_popped_value(tests map[string]bc.Value) ! {
 	$if asserts_test_expect_fn_called ? {
 		assert false, '${@FN} was called'
@@ -48,11 +54,11 @@ pub fn expect_last_popped_value(tests map[string]bc.Value) ! {
 		}
 
 		last_pop := av.stack_last_popped()
-		if last_pop != v {
+		if last_pop.eq(v) != bc.Value(true) {
 			av.stack_dump()
 			av.disassemble('${k}', acl.fun.chunk)
 			dump(last_pop)
+			assert false, 'expected ${v.literal()} but got ${last_pop.literal()} for "${k}"'
 		}
-		assert last_pop == v
 	}
 }

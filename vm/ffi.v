@@ -54,7 +54,22 @@ struct FFIStructTypeDesc {
 struct FFICallCtx {
 mut:
 	ret_ffi_type   &ffi.Type = unsafe { nil } // return struct descriptor (set by rtype_for)
-	struct_buffers []voidptr // marshaled C-layout data buffers
+	struct_buffers []voidptr  // marshaled C-layout data buffers
+	args           []bc.Value // original W arguments (for tracking allocation sizes)
+}
+
+fn ffi_arg_as_int(args []bc.Value, index int) int {
+	if index >= args.len {
+		return 0
+	}
+	arg := args[index]
+	return match arg {
+		int { arg }
+		u64 { int(arg) }
+		usize { int(arg) }
+		i64 { int(arg) }
+		else { 0 }
+	}
 }
 
 pub struct FFI {
@@ -410,7 +425,7 @@ fn invoke(ffi_fn bc.FFIFn, cif &ffi.Cif, ff_sym voidptr, ff_values_ptr voidptr, 
 	if fn_rt_type is types.Pointer {
 		mut result := unsafe { nil }
 		ffi.call(cif, ff_sym, &result, ff_values_ptr)
-		return bc.Value(bc.Pointer(u64(result)))
+		return bc.Pointer.make(u64(result))
 	}
 	if fn_rt_type is types.Struct {
 		ffi_t := ctx.ret_ffi_type
@@ -520,21 +535,21 @@ fn (mut f FFI) gen_ffi_arg(ffi_fn bc.FFIFn, args []bc.Value, offset int, mut ff_
 	arg_t := param.type as types.Primitive
 	match arg_t.type {
 		.f32 {
-			ff_arg := match arg {
-				f32 { f32(arg) }
-				f64 { f32(f64(arg)) }
-				int { f32(int(arg)) }
-				else { f32(0) }
-			}
+			ff_arg := f32(match arg {
+				f32 { arg }
+				f64 { arg }
+				int { arg }
+				else { 0 }
+			})
 			val_store[offset] = f32_to_bits(ff_arg)
 			ff_types[offset] = ffi.type_f32_ref
 		}
 		.f64 {
-			ff_arg := match arg {
-				f64 { f64(arg) }
-				int { f64(int(arg)) }
-				else { f64(0) }
-			}
+			ff_arg := f64(match arg {
+				f64 { arg }
+				int { arg }
+				else { 0 }
+			})
 			val_store[offset] = f64_to_bits(ff_arg)
 			ff_types[offset] = ffi.type_f64_ref
 		}
@@ -569,6 +584,15 @@ fn (mut f FFI) gen_ffi_arg(ffi_fn bc.FFIFn, args []bc.Value, offset int, mut ff_
 				else { u32(0) }
 			})
 			ff_types[offset] = ffi.type_u32_ref
+		}
+		.isize, .i64 {
+			val_store[offset] = u64(match arg {
+				int { i64(arg) }
+				i64 { i64(arg) }
+				isize { i64(isize(arg)) }
+				else { i64(0) }
+			})
+			ff_types[offset] = ffi.type_i64_ref
 		}
 		.usize, .u64 {
 			val_store[offset] = match arg {

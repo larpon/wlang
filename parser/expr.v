@@ -611,13 +611,19 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 				var_opt, _ := p.facts.find_var(ident_left, key)
 				if var_opt != none {
 					resolved := p.facts.resolve_type(var_opt.type, key, ptr: false)
-					if resolved is types.Struct || resolved is types.Union || resolved is types.Enum {
-						arguments << callee_expr.left
+					match resolved {
+						types.Struct, types.Union, types.Enum, types.Array {
+							// Insert receiver as first argument to match method param order:
+							// params[0] is always the receiver, mapped to local 0 in the compiler.
+							// Using insert(0, ...) instead of append (<<) ensures the receiver
+							// ends up at the correct stack position regardless of explicit arg count.
+							arguments.insert(0, callee_expr.left)
+						}
+						else {}
 					}
 				}
 			} else if left_expr is ast.ContextExpr {
-				// context.method() - add context as the receiver argument
-				arguments << callee_expr.left
+				arguments.insert(0, callee_expr.left)
 			}
 		}
 	}
@@ -918,7 +924,7 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		}
 		// NOTE: for methods, the receiver is parameters[0], so the loop covers that case as well
 		for parameter in parameters {
-			if parameter.type !is types.Primitive {
+			if parameter.type !is types.Primitive && parameter.type !is types.Pointer {
 				fqi := '${scope_def.name}.${parameter.type.ident(ptr: false)}'
 				p.facts.solver.add_once('${fqi}.${ident}', [fqi])
 			}
@@ -1049,7 +1055,9 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 					}
 				}
 				if l_ident !in p.facts.stats.all_imports {
-					panic('TODO: (${@FILE_LINE}) could not get var of left ident "${l_ident}" in member expr, that is a sign of incomplete type parsing: ${err.msg()}.')
+					$if todo ? {
+						eprintln('TODO: (${@FILE_LINE}) could not get var of left ident "${l_ident}" in member expr, that is a sign of incomplete type parsing: ${err.msg()}.')
+					}
 				} else {
 					$if todo ? {
 						eprintln('TODO: (${@FILE_LINE}) type of ident "${l_ident}", is an import and should be dealt with after imports?')
@@ -1058,18 +1066,36 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 				return p.ast.make_expr(member_expr)
 			}
 
-			l_var_obj_ident := l_var_obj.type.ident(ptr: false)
+			resolved_type := p.facts.resolve_type(l_var_obj.type, p.facts.key, ptr: false)
+			if resolved_type is types.Array {
+				// Only track method dependencies, not field access
+				l_type_obj, l_type_scope := p.facts.find_type_or_error(w.c_builtin_array_ident,
+					p.facts.key) or {
+					// Array type may not be loaded yet (e.g. during early types pass)
+					return p.ast.make_expr(member_expr)
+				}
+				if l_type_obj is types.Struct {
+					if !l_type_obj.has_field(r_ident) {
+						fqi := l_var_scope.name
+						dep_fqi := '${l_type_scope.name}.${w.c_builtin_array_ident}.${r_ident}'
+						p.facts.solver.add_once(fqi, [dep_fqi])
+					}
+				}
+			} else {
+				l_var_obj_ident := l_var_obj.type.ident(ptr: false)
 
-			l_type_obj, l_type_scope := p.facts.find_type_or_error(l_var_obj_ident, p.facts.key) or {
-				panic('(${@FILE_LINE}) could not get type of left ident "${l_var_obj_ident}" in member expr, that is a sign of incomplete type parsing: ${err.msg()}')
-			}
+				l_type_obj, l_type_scope := p.facts.find_type_or_error(l_var_obj_ident,
+					p.facts.key) or {
+					panic('(${@FILE_LINE}) could not get type of left ident "${l_var_obj_ident}" in member expr, that is a sign of incomplete type parsing: ${err.msg()}')
+				}
 
-			if l_type_obj is types.Struct || l_type_obj is types.Union {
-				// TODO: how to handle `&Struct` ??
-				fqi := l_var_scope.name
-				// l_var_obj.type.ident()
-				dep_fqi := '${l_type_scope.name}.${l_type_obj.ident()}.${r_ident}'
-				p.facts.solver.add_once(fqi, [dep_fqi])
+				if l_type_obj is types.Struct || l_type_obj is types.Union {
+					// TODO: how to handle `&Struct` ??
+					fqi := l_var_scope.name
+					// l_var_obj.type.ident()
+					dep_fqi := '${l_type_scope.name}.${l_type_obj.ident()}.${r_ident}'
+					p.facts.solver.add_once(fqi, [dep_fqi])
+				}
 			}
 		} else if leftmost is ast.CallExpr {
 		} else if leftmost is ast.ContextExpr {

@@ -182,8 +182,8 @@ pub struct Symbol {
 }
 
 pub enum Scope as u8 {
-	global
 	local
+	global
 	function
 	struct
 	enum

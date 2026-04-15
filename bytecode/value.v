@@ -2,11 +2,13 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 module bytecode
 
+import w
 import w.types
 
 type Nil = u8
 
 pub const c_nil = Nil(`\0`)
+pub const c_sizeof_value = int(sizeof(Value))
 
 pub type Value = Nil
 	| i8
@@ -30,12 +32,16 @@ pub type Value = Nil
 	| Struct
 	| Union
 	| Enum
-	| []Value
 	| Map
 	| FFIFn
 	| Pointer
 
+@[noinit]
 pub type Pointer = u64
+
+pub fn Pointer.make(addr u64) Pointer {
+	return Pointer(addr)
+}
 
 pub struct Fn {
 pub mut:
@@ -70,6 +76,10 @@ pub:
 	ident string
 pub mut:
 	fields map[string]Value
+}
+
+pub fn (s &Struct) is_builtin_type(bt w.BuiltinType) bool {
+	return s.ident == bt.ident()
 }
 
 pub fn Struct.create(ident string, values ...Value) Struct {
@@ -144,7 +154,6 @@ pub enum Kind as u8 {
 	struct
 	union
 	enum
-	array
 	map
 }
 
@@ -154,17 +163,44 @@ pub fn (v Value) debug() string {
 
 pub fn (v Value) string() string {
 	return match v {
-		Fn, Nil, Closure, []Value, Struct, Union, Enum {
+		i8, i16, i32, int, i64, isize, u8, u16, u32, u64, usize, f32, f64, rune, bool {
 			Value(v).literal()
 		}
-		Pointer {
-			'0x${v.hex()}'
+		Fn, Nil, Closure, Union, Enum, Map, FFIFn, Pointer {
+			Value(v).literal()
 		}
 		string {
 			v
 		}
-		else {
-			v.literal().all_after("'").all_before("'")
+		Struct {
+			if v.is_builtin_type(.array) {
+				data_val := v.fields['data'] or { Value(c_nil) }
+				len_val := v.fields['len'] or { Value(c_nil) }
+				elem_size_val := v.fields['elem_size'] or { Value(c_nil) }
+				if data_val is Pointer && len_val is int && elem_size_val is int {
+					arr_len := len_val as int
+					if arr_len == 0 {
+						'[]'
+					} else if (data_val as Pointer) == 0 {
+						panic('(${@FILE_LINE}) array literal: null data pointer with len ${arr_len}')
+					} else {
+						e_size := elem_size_val as int
+						data_ptr := (data_val as Pointer)
+						mut elems := []string{cap: arr_len}
+						for i in 0 .. arr_len {
+							ptr := data_ptr + u64(i) * u64(e_size)
+							mut elem := Value(c_nil)
+							unsafe { vmemcpy(&elem, voidptr(ptr), c_sizeof_value) }
+							elems << elem.literal()
+						}
+						'[${elems.join(', ')}]'
+					}
+				} else {
+					'[]'
+				}
+			} else {
+				Value(v).literal()
+			}
 		}
 	}
 }
@@ -188,9 +224,6 @@ pub fn (v Value) literal() string {
 		Nil {
 			'nil'
 		}
-		[]Value {
-			'[${v.map(it.literal()).join(', ')}]'
-		}
 		Struct {
 			mut s := '${v.ident} {\n'
 			for field, val in v.fields {
@@ -211,6 +244,9 @@ pub fn (v Value) literal() string {
 		}
 		string {
 			"'${v}'"
+		}
+		Pointer {
+			'0x${v.hex()}'
 		}
 		else {
 			v.str().all_after('(').all_before(')')
@@ -249,9 +285,6 @@ pub fn (v Value) kind() Kind {
 		}
 		Enum {
 			Kind.enum
-		}
-		[]Value {
-			Kind.array
 		}
 		Map {
 			Kind.map
@@ -403,30 +436,6 @@ pub fn (v Value) eq(a Value) Value {
 			}
 			panic('TODO: Enum == ${a.type_name()} not implemented')
 		}
-		[]Value {
-			if a is []Value {
-				if v.len != a.len {
-					return false
-				}
-				if v.len > 0 && a.len > 0 {
-					if v[0].kind() != a[0].kind() {
-						return false
-					}
-				}
-				for i, val in v {
-					res_val := val.eq(a[i] or { return false })
-					if res_val !is bool {
-						return false
-					}
-					res := res_val as bool
-					if !res {
-						return false
-					}
-				}
-				return true
-			}
-			return false
-		}
 		Map {
 			if a is Map {
 				if v.len() != a.len() {
@@ -447,18 +456,28 @@ pub fn (v Value) eq(a Value) Value {
 			return false
 		}
 		Fn {
-			panic('Fn == Fn not implemented')
+			if a is Fn {
+				return v.name == a.name && v.arity == a.arity
+			}
+			return false
 		}
 		Closure {
-			panic('Closure == Closure not implemented')
+			if a is Closure {
+				return v.fun.name == a.fun.name && v.fun.arity == a.fun.arity
+			}
+			return false
 		}
 		FFIFn {
-			panic('FFIFn == FFIFn not implemented')
+			if a is FFIFn {
+				return v.name == a.name
+			}
+			return false
 		}
 		Pointer {
 			if a is Pointer {
-				return u64(v) == u64(a)
+				return v == a
 			}
+			return false
 		}
 		Nil {
 			if a is Nil {
@@ -544,9 +563,17 @@ pub fn (l Value) gt(r Value) Value {
 }
 
 pub fn (l Value) add(r Value) Value {
+	if l is Pointer {
+		// Pointer arithmetic: Pointer + int -> Pointer
+		return Value(Pointer.make((l as Pointer) + u64(r as int)))
+	}
 	if l !is string {
 		match r {
 			f64, int, string {}
+			Pointer {
+				// int + Pointer -> Pointer
+				return Value(Pointer.make(u64(l as int) + (r as Pointer)))
+			}
 			else {
 				panic('(${@FILE_LINE}) Value.add can not add (${l.type_name()} + ${r.type_name()}) "${l.literal()}" + "${r.literal()}"')
 			}
@@ -585,6 +612,10 @@ pub fn (l Value) add(r Value) Value {
 }
 
 pub fn (l Value) subtract(r Value) Value {
+	if l is Pointer {
+		// Pointer arithmetic: Pointer - int -> Pointer
+		return Value(Pointer.make((l as Pointer) - u64(r as int)))
+	}
 	match r {
 		f64, int {}
 		else {

@@ -5,6 +5,7 @@ module cat
 
 import w
 import w.ast
+import w.bytecode as bc
 import w.dag
 import w.token
 import w.facts as _ { Facts, ScopeKey, Usage }
@@ -631,6 +632,16 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 												rt_calls: 1
 											)
 										}
+									} else if resolved is types.Array {
+										// Array method call
+										type_opt, type_scope := facts.find_type(w.c_builtin_array_ident,
+											key)
+										if type_opt != none {
+											sident_scope_id := '${type_scope.name}.${w.c_builtin_array_ident}.${callee.ident}'
+											facts.update_usage(call_expr.scope_id, sident_scope_id,
+												rt_calls: 1
+											)
+										}
 									} else {
 										panic('(${@FILE_LINE}) unhandled type "${var_opt.type.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
 									}
@@ -639,10 +650,10 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 						}
 						ast.ContextExpr {
 							// context.method() - track usage so method is included in scripts
-							type_opt, type_scope := facts.find_type(w.c_context_ident,
+							type_opt, type_scope := facts.find_type(w.c_builtin_context_ident,
 								key)
 							if type_opt != none {
-								sident_scope_id := '${type_scope.name}.${w.c_context_ident}.${callee.ident}'
+								sident_scope_id := '${type_scope.name}.${w.c_builtin_context_ident}.${callee.ident}'
 								facts.update_usage(call_expr.scope_id, sident_scope_id,
 									rt_calls: 1
 								)
@@ -710,6 +721,15 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 									key)
 								if type_opt != none {
 									sident_scope_id := '${type_scope.name}.${resolved.ident()}.${callee.ident}'
+									facts.update_usage(expr.scope_id, sident_scope_id,
+										references: 1
+									)
+								}
+							} else if resolved is types.Array {
+								type_opt, type_scope := facts.find_type(w.c_builtin_array_ident,
+									key)
+								if type_opt != none {
+									sident_scope_id := '${type_scope.name}.${w.c_builtin_array_ident}.${callee.ident}'
 									facts.update_usage(expr.scope_id, sident_scope_id,
 										references: 1
 									)
@@ -918,6 +938,273 @@ fn (mut c Cat) rewrite_enum_value_exprs(mut code_ast ast.AST) {
 	}
 }
 
+// rewrite_array_exprs desugars array syntax into AST nodes for builtin array struct operations:
+// `a := []int{}` -> `a := __new_array(0, 0, ELEM_SIZE)`
+// `a := [1, 2, 3]` -> `a := __new_array(0, 3, ELEM_SIZE)` + push calls
+// `a << elem` -> `a.push(&elem)` (when a is array-typed)
+fn (mut c Cat) rewrite_array_exprs(mut code_ast ast.AST) {
+	elem_size := bc.c_sizeof_value
+	mut counter := 0
+
+	c.rewrite_array_stmts(mut code_ast, mut code_ast.body, elem_size, mut &counter)
+}
+
+fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, elem_size int, mut counter &int) {
+	mut new_body := []ast.StmtId{cap: body.len}
+
+	for stmt_id in body {
+		stmt := code_ast.stmt(stmt_id)
+
+		match stmt {
+			ast.DeclStmt {
+				expr := code_ast.expr(stmt.value)
+				if expr is ast.FnExpr {
+					// Recurse into function bodies
+					if expr.body != ast.c_nothing {
+						fn_body_stmt := code_ast.stmt(expr.body)
+						if fn_body_stmt is ast.BlockStmt {
+							mut fn_body := fn_body_stmt.body.clone()
+							c.rewrite_array_stmts(mut code_ast, mut fn_body, elem_size, mut
+								counter)
+							code_ast.set_stmt(expr.body, ast.BlockStmt{
+								pos:       fn_body_stmt.pos
+								body:      fn_body
+								is_scoped: fn_body_stmt.is_scoped
+							})
+						}
+					}
+					new_body << stmt_id
+				} else if expr is ast.ArrayInitExpr {
+					extra_stmts := c.make_array_init_stmts(mut code_ast, stmt.ident, stmt.scope_id,
+						expr.pos, expr, elem_size, mut counter)
+					new_body << extra_stmts
+				} else if elem_type := c.array_ptr_return_elem_type(code_ast, expr) {
+					// Desugar `x := arr.pop()` to `__ptr := arr.pop(); x := &&__ptr`
+					pos := stmt.pos
+					scope_id := stmt.scope_id
+					tmp_ident := '__arr_deref_${counter}'
+					unsafe {
+						*counter += 1
+					}
+					new_body << ast_decl(mut code_ast, tmp_ident, stmt.value, scope_id,
+						pos)
+					deref := ast_deref(mut code_ast, tmp_ident, scope_id, pos)
+					// Register the result variable with the array's element type
+					if mut scope := c.facts.scopes[scope_id] {
+						scope.objects[stmt.ident] = types.Var{
+							ident: stmt.ident
+							type:  elem_type
+						}
+					}
+					new_body << ast_decl(mut code_ast, stmt.ident, deref, scope_id, pos)
+				} else {
+					new_body << stmt_id
+				}
+			}
+			ast.ExprStmt {
+				// Check for ArrayInitExpr anywhere in the expression tree and extract to temp vars
+				new_body << c.extract_array_inits_from_expr(mut code_ast, stmt.expr, code_ast.scope_id,
+					elem_size, mut counter)
+				expr := code_ast.expr(stmt.expr)
+				if expr is ast.InfixExpr {
+					if expr.operator.kind == .left_shift {
+						left := code_ast.expr(expr.left)
+						if left is ast.IdentExpr {
+							key := ScopeKey.from_id(left.scope_id)
+							var_opt, _ := c.facts.find_var(left.value, key)
+							is_array := if var_opt != none {
+								var_opt.type is types.Array
+							} else {
+								false
+							}
+							if is_array {
+								scope_id := left.scope_id
+								pos := expr.operator.pos()
+
+								// Generate `__tmp := right; arr.push(&__tmp)`
+								tmp_ident := '__arr_push_${counter}'
+								unsafe {
+									*counter += 1
+								}
+								new_body << ast_decl(mut code_ast, tmp_ident, expr.right,
+									scope_id, pos)
+								new_body << c.make_array_push_stmt(mut code_ast, left.value,
+									tmp_ident, scope_id, pos)
+								continue
+							}
+						}
+					}
+				} else if expr is ast.CallExpr {
+					callee := code_ast.expr(expr.callee)
+					if callee is ast.MemberExpr && callee.ident == 'insert' {
+						left := code_ast.expr(callee.left)
+						if left is ast.IdentExpr {
+							key := ScopeKey.from_id(left.scope_id)
+							var_opt, _ := c.facts.find_var(left.value, key)
+							is_array := if var_opt != none {
+								var_opt.type is types.Array
+							} else {
+								false
+							}
+							// Desugar `arr.insert(i, val)` to `__tmp := val; arr.insert(i, &__tmp)`
+							if is_array && expr.args.len == 3 {
+								scope_id := left.scope_id
+								pos := callee.pos
+								val_expr := code_ast.expr(expr.args[2])
+								already_addr_of := if val_expr is ast.PrefixExpr {
+									val_expr.operator.kind == .amp
+								} else {
+									false
+								}
+								if !already_addr_of {
+									tmp_ident := '__arr_insert_${counter}'
+									unsafe {
+										*counter += 1
+									}
+									new_body << ast_decl(mut code_ast, tmp_ident, expr.args[2],
+										scope_id, pos)
+									addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast,
+										tmp_ident, scope_id, pos), pos)
+									call := ast_call(mut code_ast, expr.callee, [
+										expr.args[0],
+										expr.args[1],
+										addr_of,
+									], expr.scope_id, pos)
+									new_body << ast_expr_stmt(mut code_ast, call, stmt.pos)
+									continue
+								}
+							}
+						}
+					}
+				}
+				new_body << stmt_id
+			}
+			ast.PrintStmt {
+				new_body << c.extract_array_inits_from_expr(mut code_ast, stmt.expr, code_ast.scope_id,
+					elem_size, mut counter)
+				new_body << stmt_id
+			}
+			else {
+				new_body << stmt_id
+			}
+		}
+	}
+	body.clear()
+	for id in new_body {
+		body << id
+	}
+}
+
+// array_ptr_return_elem_type checks if an expression is a method call on an array variable
+// that returns &void (e.g., pop). Returns the array's element type if so.
+fn (c &Cat) array_ptr_return_elem_type(code_ast ast.AST, expr ast.Expr) ?types.Type {
+	if expr is ast.CallExpr {
+		callee := code_ast.expr(expr.callee)
+		if callee is ast.MemberExpr {
+			if callee.ident == 'pop' {
+				left := code_ast.expr(callee.left)
+				if left is ast.IdentExpr {
+					key := ScopeKey.from_id(left.scope_id)
+					var_opt, _ := c.facts.find_var(left.value, key)
+					if var_opt != none {
+						if var_opt.type is types.Array {
+							return var_opt.type.value_type
+						}
+					}
+				}
+			}
+		}
+	}
+	return none
+}
+
+// extract_array_inits_from_expr walks an expression tree and replaces any ArrayInitExpr
+// nodes in-place with IdentExpr references to generated temp variables.
+// Returns the DeclStmts for those temp arrays (to be inserted before the containing statement).
+fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.ExprId, scope_id string, elem_size int, mut counter &int) []ast.StmtId {
+	mut stmts := []ast.StmtId{}
+	expr := code_ast.expr(expr_id)
+	if expr is ast.ArrayInitExpr {
+		arr_ident := '__arr_expr_${counter}'
+		unsafe {
+			*counter += 1
+		}
+		stmts << c.make_array_init_stmts(mut code_ast, arr_ident, scope_id, expr.pos,
+			expr, elem_size, mut counter)
+		// Replace the ArrayInitExpr in-place with an IdentExpr referencing the temp
+		code_ast.set_expr(expr_id, ast.IdentExpr{
+			value:    arr_ident
+			scope_id: scope_id
+			pos:      expr.pos
+		})
+	} else if expr is ast.IndexExpr {
+		stmts << c.extract_array_inits_from_expr(mut code_ast, expr.left, scope_id, elem_size, mut
+			counter)
+	} else if expr is ast.CallExpr {
+		for arg in expr.args {
+			stmts << c.extract_array_inits_from_expr(mut code_ast, arg, scope_id, elem_size, mut
+				counter)
+		}
+	} else if expr is ast.InfixExpr {
+		stmts << c.extract_array_inits_from_expr(mut code_ast, expr.left, scope_id, elem_size, mut
+			counter)
+		stmts << c.extract_array_inits_from_expr(mut code_ast, expr.right, scope_id, elem_size, mut
+			counter)
+	} else if expr is ast.GroupExpr {
+		stmts << c.extract_array_inits_from_expr(mut code_ast, expr.expr, scope_id, elem_size, mut
+			counter)
+	} else if expr is ast.PrefixExpr {
+		stmts << c.extract_array_inits_from_expr(mut code_ast, expr.right, scope_id, elem_size, mut
+			counter)
+	}
+	return stmts
+}
+
+// make_array_init_stmts generates the DeclStmt + push stmts for an array initialization.
+// Returns a list of StmtIds to insert before the consuming statement.
+fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, scope_id string, pos w.Pos, expr ast.ArrayInitExpr, elem_size int, mut counter &int) []ast.StmtId {
+	mut stmts := []ast.StmtId{cap: 1 + expr.exprs.len * 2}
+
+	// arr := __new_array(0, cap, elem_size)
+	call := ast_fn_call(mut code_ast, '__new_array', [
+		ast_int(mut code_ast, 0, pos),
+		ast_int(mut code_ast, expr.exprs.len, pos),
+		ast_int(mut code_ast, elem_size, pos),
+	], scope_id, pos)
+	stmts << ast_decl(mut code_ast, arr_ident, call, scope_id, pos)
+
+	// Register the array variable in facts so the compiler can resolve .push() etc.
+	if mut scope := c.facts.scopes[scope_id] {
+		scope.objects[arr_ident] = types.Var{
+			ident: arr_ident
+			type:  types.Array{
+				value_type: expr.type
+			}
+		}
+	}
+
+	// For each element, generate: __tmp := elem; arr.push(&__tmp)
+	for elem_expr_id in expr.exprs {
+		tmp_ident := '__arr_init_${counter}'
+		unsafe {
+			*counter += 1
+		}
+		stmts << ast_decl(mut code_ast, tmp_ident, elem_expr_id, scope_id, pos)
+		stmts << c.make_array_push_stmt(mut code_ast, arr_ident, tmp_ident, scope_id,
+			pos)
+	}
+
+	return stmts
+}
+
+// make_array_push_stmt generates `arr.push(&tmp_ident)`
+fn (_ &Cat) make_array_push_stmt(mut code_ast ast.AST, arr_ident string, tmp_ident string, scope_id string, pos w.Pos) ast.StmtId {
+	addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast, tmp_ident, scope_id,
+		pos), pos)
+	call := ast_method_call(mut code_ast, arr_ident, 'push', [addr_of], scope_id, pos)
+	return ast_expr_stmt(mut code_ast, call, pos)
+}
+
 // rewrite rewrites the program AST in various ways that makes the program more reliable.
 pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	$if time_cat ? || time_all ? {
@@ -928,6 +1215,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	mut facts := c.facts
 
 	c.rewrite_enum_value_exprs(mut code_ast)
+	c.rewrite_array_exprs(mut code_ast)
 
 	mut fn_decls := []DeclStmtSortInfo{}
 
@@ -1037,7 +1325,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 
 	// TODO: remove unused fn decls for scripts (!facts.has_main_fn)
 	if facts.has_main_fn {
-		// "program mode"
+		// program mode (has `fn main()`)
 
 		// TODO: this sorting should be done *before* `imports` since then all code will be compilable from there?
 		code_ast.body.clear()
@@ -1064,10 +1352,11 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		})
 		facts.update_usage(w.c_main_fn_scope, w.c_main_fn_scope_id, references: 1, rt_calls: 1)
 	} else {
-		// "script mode"
+		// script mode (has no `fn main()`)
 
-		// NOTE: remove unused method decls from body whos scopes were deleted.
-		// It is important to preserve original statement order.
+		// TODO:script mode special-cases litter the entire code-base. It sucks, but UX will suffer...
+
+		// Remove unused method decls from body. Preserve original statement order.
 		mut script_body := []ast.StmtId{cap: code_ast.body.len}
 		for stmt_id in code_ast.body {
 			stmt := code_ast.stmt(stmt_id)
@@ -1088,39 +1377,83 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 			script_body << stmt_id
 		}
 
-		// Inject used builtin functions that are actually called.
-		mut new_body := []ast.StmtId{}
+		// Determine which builtin functions are used
+		mut needed_bi_idents := map[string]bool{}
+		mut bi_fn_by_ident := map[string]string{} // ident -> scope_id
 		for bi_stmt_id in builtin_stmts {
 			bi_stmt := code_ast.stmt(bi_stmt_id)
 			if bi_stmt is ast.DeclStmt {
 				bi_fn := code_ast.expr(bi_stmt.value)
 				if bi_fn is ast.FnExpr {
 					ssk := bi_fn.scope_id()
+					bi_fn_by_ident[bi_stmt.ident] = ssk
 					if usage := call_s[ssk] {
 						if usage.rt_calls > 0 || usage.references > 0 {
-							new_body << bi_stmt_id
+							needed_bi_idents[bi_stmt.ident] = true
 						}
 					}
-				} else {
-					new_body << bi_stmt_id
 				}
-			} else {
-				new_body << bi_stmt_id
 			}
 		}
-		if new_body.len > 0 || facts.has_context {
-			if facts.has_context {
-				new_body << make_context_init_stmt(mut code_ast, code_ast.scope_id)
+
+		// Scan expressions for references to builtins from included scopes
+		mut included_scopes := []string{}
+		for ident, _ in needed_bi_idents {
+			if ssk := bi_fn_by_ident[ident] {
+				included_scopes << ssk
 			}
-			new_body << script_body
-			code_ast.body = new_body.clone()
-		} else {
-			code_ast.body = script_body
+		}
+		for sb_id in script_body {
+			sb_stmt := code_ast.stmt(sb_id)
+			if sb_stmt is ast.DeclStmt {
+				sb_fn := code_ast.expr(sb_stmt.value)
+				if sb_fn is ast.FnExpr {
+					included_scopes << sb_fn.scope_id()
+				}
+			}
+		}
+		mut scope_prefixes := []string{cap: included_scopes.len}
+		for inc_scope in included_scopes {
+			scope_prefixes << '${inc_scope}.'
+		}
+		for i := 1; i < code_ast.exprs.len; i++ {
+			e := code_ast.exprs[i]
+			if e is ast.IdentExpr {
+				if e.value in bi_fn_by_ident && e.value !in needed_bi_idents {
+					for j, inc_scope in included_scopes {
+						if e.scope_id == inc_scope || e.scope_id.starts_with(scope_prefixes[j]) {
+							needed_bi_idents[e.value] = true
+							break
+						}
+					}
+				}
+			}
+		}
+
+		// Assemble needed builtins, then context init, then script body.
+		code_ast.body.clear()
+		for bi_stmt_id in builtin_stmts {
+			bi_stmt := code_ast.stmt(bi_stmt_id)
+			if bi_stmt is ast.DeclStmt {
+				if code_ast.expr(bi_stmt.value) is ast.FnExpr {
+					if bi_stmt.ident !in needed_bi_idents {
+						continue
+					}
+				}
+			}
+			code_ast.body << bi_stmt_id
+		}
+		if facts.has_context {
+			code_ast.body << make_context_init_stmt(mut code_ast, code_ast.scope_id)
+		}
+		for stmt_id in script_body {
+			code_ast.body << stmt_id
 		}
 	}
 }
 
 // ast_uses_context returns true if any node in the AST pools is a ContextExpr or ContextPushStmt.
+// OPTIMIZE: trace via parser stats instead?
 fn ast_uses_context(a &ast.AST) bool {
 	for expr in a.exprs {
 		if expr is ast.ContextExpr {
@@ -1165,7 +1498,7 @@ fn make_context_init_stmt(mut code_ast ast.AST, scope_id string) ast.StmtId {
 			left:     code_ast.make_expr(ast.ContextExpr{})
 			operator: token.make(.assign, '=', w.Pos{})
 			right:    code_ast.make_expr(ast.UnionOrStructInitExpr{
-				type_ident: w.c_context_ident
+				type_ident: w.c_builtin_context_ident
 				fields:     fields
 			})
 		})

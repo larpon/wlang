@@ -41,24 +41,67 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 		}
 		ast.PrefixExpr {
 			if expr.operator.kind == .amp {
-				// address-of: &ident - resolve the variable and emit addr_of with its local slot
-				right_expr := c.ast.expr(expr.right)
-				if right_expr is ast.IdentExpr {
-					symbol := c.resolve_var(right_expr.value) or {
-						c.error('resolving "${right_expr.value}" for address-of failed: ${err.msg()}',
+				// Count the chain of & prefixes and extract the innermost expression.
+				// &ident (depth 1): addr_of
+				// &&ident (depth 2): load + deref
+				// &&&&ident (depth 4): load + 2 derefs
+				// Odd depth >= 3: error (addr_of on a stack value is not supported)
+				mut depth := 1
+				mut cur := c.ast.expr(expr.right)
+				for {
+					if mut cur is ast.PrefixExpr {
+						if cur.operator.kind == .amp {
+							depth += 1
+							cur = c.ast.expr(cur.right)
+							continue
+						}
+					}
+					break
+				}
+				if mut cur is ast.IdentExpr {
+					ident := cur.value
+					if depth == 1 {
+						// &ident - address-of
+						symbol := c.resolve_var(ident) or {
+							c.error('resolving "${ident}" for address-of failed: ${err.msg()}',
+								pos: expr.operator.pos()
+							)
+							return
+						}
+						if symbol.scope == .local {
+							c.emit_op(.addr_of)
+							c.emit_byte(u8(Scope.local))
+							c.emit_byte(u8(symbol.index))
+						} else if symbol.scope == .global {
+							c.emit_op(.addr_of)
+							c.emit_byte(u8(Scope.global))
+							c.emit_byte(u8(symbol.index))
+						} else {
+							c.error('address-of "&" not supported for ${symbol.scope} variables',
+								pos: expr.operator.pos()
+							)
+							return
+						}
+					} else if depth % 2 == 0 {
+						// &&ident, &&&&ident, ... - load + N derefs
+						symbol := c.resolve_var(ident) or {
+							c.error('resolving "${ident}" for dereference failed: ${err.msg()}',
+								pos: expr.operator.pos()
+							)
+							return
+						}
+						c.load_symbol(symbol)
+						for _ in 0 .. depth / 2 {
+							c.emit_op(.deref)
+						}
+					} else {
+						// &&&ident, &&&&&ident, ... - cannot take address of a dereferenced value
+						c.error('cannot take address of a dereferenced value (odd & depth ${depth})',
 							pos: expr.operator.pos()
 						)
-						return
 					}
-					if symbol.scope != .local {
-						c.error('address-of "&" currently only supported on local variables',
-							pos: expr.operator.pos()
-						)
-						return
-					}
-					c.emit_op_byte(.addr_of, u8(symbol.index))
 				} else {
-					c.error('address-of "&" only supported on identifiers', pos: expr.operator.pos())
+					c.error('"&" only supported on identifiers', pos: expr.operator.pos())
 				}
 			} else {
 				c.expr(expr.right)
@@ -108,7 +151,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				// V strings are null-terminated; .str points to the null-terminated bytes.
 				// The string lives in the AST for the duration of VM execution.
 				raw := unsafe { u64(expr.value.str) }
-				c.emit_constant(bc.Pointer(raw))
+				c.emit_constant(bc.Pointer.make(raw))
 			} else {
 				c.emit_constant(expr.value)
 			}
@@ -258,7 +301,8 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				// Look up the Context struct type to distinguish fields from methods
 				key := ScopeKey.from_id(expr.scope_id)
 				mut mfacts := c.facts()
-				type_opt, type_scope := mfacts.find_type_or_error(w.c_context_ident, key) or {
+				type_opt, type_scope := mfacts.find_type_or_error(w.c_builtin_context_ident,
+					key) or {
 					// Fallback: assume field access
 					c.emit_op(.get_context)
 					c.emit_constant(ident)
@@ -273,7 +317,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						c.emit_op(.member_get)
 					} else {
 						// Method: emit get_global with the stored global index
-						method_key := '${type_scope.name}.${w.c_context_ident}.${ident}'
+						method_key := '${type_scope.name}.${w.c_builtin_context_ident}.${ident}'
 						global_index := mfacts.vm_struct_method_index_get(method_key)
 						c.emit_op_byte(.get_global, u8(global_index))
 					}
@@ -442,8 +486,33 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 								)}" but got "${inner_resolved.type_name()}"')
 							}
 						}
+					} else if obj_type is types.Array {
+						// Array type: resolve fields/methods against the builtin `array` struct
+						mut mfacts := c.facts()
+						array_type_opt, array_scope := mfacts.find_type_or_error(w.c_builtin_array_ident,
+							ScopeKey.from_id(expr.scope_id)) or {
+							c.error('(${@FILE_LINE}) could not find builtin "array" type: ${err.msg()}',
+								pos: expr.pos
+							)
+							return
+						}
+						if array_type_opt is types.Struct {
+							if array_type_opt.has_field(ident) {
+								c.expr(expr.left)
+								c.emit_constant(ident)
+								c.emit_op(.member_get)
+							} else {
+								method_key := '${array_scope.name}.${w.c_builtin_array_ident}.${ident}'
+								global_index := mfacts.vm_struct_method_index_get(method_key)
+								c.emit_op_byte(.get_global, u8(global_index))
+							}
+						} else {
+							c.error('(${@FILE_LINE}) builtin "array" should be a struct type',
+								pos: expr.pos
+							)
+						}
 					} else {
-						panic('(${@FILE_LINE}) expected struct, union or enum type for ("${ident_left}" left hand side) of member ${ident} but got "${obj_type.type_name()}"')
+						panic('(${@FILE_LINE}) expected struct, union, enum or array type for ("${ident_left}" left hand side) of member ${ident} but got "${obj_type.type_name()}"')
 					}
 				} else {
 					if module_ := c.facts().modules[ident_left] {
@@ -507,11 +576,7 @@ or how much can be done at run time...')
 			}
 		}
 		ast.ArrayInitExpr {
-			assert expr.exprs.len <= 255, 'TODO: array length'
-			for e in expr.exprs {
-				c.expr(e)
-			}
-			c.emit_op_byte(.array, u8(expr.exprs.len))
+			panic('(${@FILE_LINE}) ArrayInitExpr should have been desugared by the CAT rewrite step')
 		}
 		ast.MapInitExpr {
 			assert expr.kv_exprs.len <= 255, 'TODO: map length'

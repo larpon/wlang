@@ -47,7 +47,6 @@ pub enum OpCode as u8 {
 	union
 	member_get
 	member_set
-	array
 	map
 	index
 	call
@@ -59,7 +58,8 @@ pub enum OpCode as u8 {
 	loop_end
 	debug // operands: kind u8 + value u16 (3 operand bytes = 4 bytes total)
 	code_end
-	addr_of // operand: u8 local slot index; heap-allocs pointer, queues writeback after FFI call
+	addr_of // operands: u8 scope (0=local, 1=global) + u8 slot/index; heap-allocs pointer
+	deref   // dereference a pointer: reads sizeof(Value) bytes from a pointer address, pushes the Value
 }
 
 pub struct Chunk {
@@ -132,14 +132,14 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 		.nil, .return, .return_value, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide,
 		.bit_and, .bit_or, .bit_xor, .bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true,
 		.false, .pop, .index, .current_closure, .member_get, .member_set, .get_context,
-		.set_context, .context_push, .context_pop {
+		.set_context, .context_push, .context_pop, .deref {
 			0
 		}
-		.constant, .struct, .union, .array, .map, .call, .get_local, .set_local, .get_global,
-		.set_global, .get_free, .addr_of, .print {
+		.constant, .struct, .union, .map, .call, .get_local, .set_local, .get_global, .set_global,
+		.get_free, .print {
 			1
 		}
-		.closure, .call_ffi {
+		.closure, .call_ffi, .addr_of {
 			2
 		}
 		.loop, .loop_end, .code_end, .jump, .jump_if_false, .jump_if_true { //  .jump_relative, .jump_relative_if_false,

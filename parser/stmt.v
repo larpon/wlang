@@ -1538,6 +1538,18 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 						}
 					}
 				}
+				ast.ArrayInitExpr {
+					if scope.find(var_ident) == none {
+						scope.insert(var_ident, types.Var{
+							ident: var_ident
+							type:  types.Array{
+								value_type: var_value_expr.type
+							}
+						}) or {
+							return error('(${@FILE_LINE}) error inserting "${var_ident}" (ArrayInitExpr) to scope "${scope.name}": ${err.msg()}')
+						}
+					}
+				}
 				else {
 					// panic('(${@FILE_LINE}) error "${var_ident}" (${var_value_expr.type_name()}) not handled yet in scope ${scope.name}')
 				}
@@ -1588,6 +1600,18 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 			}
 			scope.insert(var_ident, var) or {
 				return error('(${@FILE_LINE}) error inserting "${var_ident}" (UnionOrStructInitExpr) to scope "${scope.name}": ${err.msg()}')
+			}
+		}
+		ast.ArrayInitExpr {
+			if scope.find(var_ident) == none {
+				scope.insert(var_ident, types.Var{
+					ident: var_ident
+					type:  types.Array{
+						value_type: var_value_expr.type
+					}
+				}) or {
+					return error('(${@FILE_LINE}) error inserting "${var_ident}" (ArrayInitExpr) to scope "${scope.name}": ${err.msg()}')
+				}
 			}
 		}
 		ast.FnExpr {
