@@ -14,6 +14,7 @@ pub const c_main_fn_scope_id = 'global.main.main'
 pub enum BuiltinType {
 	context
 	array
+	string
 	pop // TODO: remember to remove when the real builtin types arrive
 }
 
@@ -21,16 +22,19 @@ pub fn (bt BuiltinType) ident() string {
 	return match bt {
 		.context { 'context' }
 		.array { 'array' }
+		.string { 'string' }
 		.pop { 'pop' }
 	}
 }
 
 pub const c_builtin_context_ident = BuiltinType.context.ident()
 pub const c_builtin_array_ident = BuiltinType.array.ident()
+pub const c_builtin_string_ident = BuiltinType.string.ident()
 
 pub const c_builtin_complex_types = [
 	BuiltinType.context.ident(),
 	BuiltinType.array.ident(),
+	BuiltinType.string.ident(),
 	BuiltinType.pop.ident(),
 ]!
 

@@ -612,7 +612,7 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 				if var_opt != none {
 					resolved := p.facts.resolve_type(var_opt.type, key, ptr: false)
 					match resolved {
-						types.Struct, types.Union, types.Enum, types.Array {
+						types.Struct, types.Union, types.Enum, types.Array, types.String {
 							// Insert receiver as first argument to match method param order:
 							// params[0] is always the receiver, mapped to local 0 in the compiler.
 							// Using insert(0, ...) instead of append (<<) ensures the receiver
@@ -1105,6 +1105,11 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 			}
 		} else if leftmost is ast.CallExpr {
 		} else if leftmost is ast.ContextExpr {
+		} else if leftmost is ast.IndexExpr {
+			// TODO: only disallow for pointers, not for e.g. array of structs: `arr[0].field`
+			return p.error_expr('member access on index expression is not supported; pointer index returns a byte, not a struct',
+				pos: member_expr.pos
+			)
 		} else {
 			panic('(${@FILE_LINE}) left-most of MemberExpr should always be an identifier, a call or context expression, but got "${leftmost.type_name()}"')
 		}

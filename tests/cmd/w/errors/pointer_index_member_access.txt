@@ -1,0 +1,10 @@
+run_file failed:
+pointer_index_member_access.w:6:13: error: member access on index expression is not supported; pointer index returns a byte, not a struct
+5
+  x := ptr[0].something
+            ~
+pointer_index_member_access.w:3:11: error: (stmt.v:156) could not find end of block statement
+
+
+fn main() {
+          ~

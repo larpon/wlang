@@ -148,12 +148,12 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 		}
 		ast.StringExpr {
 			if expr.is_cstr {
-				// V strings are null-terminated; .str points to the null-terminated bytes.
-				// The string lives in the AST for the duration of VM execution.
+				// V and W strings are null-terminated; .str points to the null-terminated bytes.
+				// Beware of life-times. The V strings lives in the AST for the duration of VM execution.
 				raw := unsafe { u64(expr.value.str) }
 				c.emit_constant(bc.Pointer.make(raw))
 			} else {
-				c.emit_constant(expr.value)
+				c.emit_constant(bc.w_string_value(expr.value))
 			}
 		}
 		ast.BoolLitExpr {
@@ -202,6 +202,14 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 
 			// handles assign of struct fields `s.field = <expr>`
 			if op_code == .member_get {
+				c.remove_last_op()
+				c.expr(expr.right)
+				c.emit_op(.member_set)
+				return
+			}
+
+			// handles assign of indexed values `ptr[i] = <expr>`
+			if op_code == .index {
 				c.remove_last_op()
 				c.expr(expr.right)
 				c.emit_op(.member_set)
@@ -276,7 +284,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				return
 			}
 			if expr.is_union {
-				c.emit_constant(ident)
+				c.emit_constant(bc.w_string_value(ident))
 				if expr.fields.len > 0 {
 					c.expr(expr.fields[0].value)
 				} else {
@@ -284,10 +292,10 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				}
 				c.emit_op_byte(.union, u8(expr.fields.len))
 			} else {
-				c.emit_constant(ident)
+				c.emit_constant(bc.w_string_value(ident))
 				for kv_pair in expr.fields {
 					key_ident := kv_pair.key_as_string(c.ast)
-					c.emit_constant(key_ident)
+					c.emit_constant(bc.w_string_value(key_ident))
 					c.expr(kv_pair.value)
 				}
 				// NOTE: see `Compiler` `decl_stmt` for handling of `expr.methods`
@@ -305,7 +313,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 					key) or {
 					// Fallback: assume field access
 					c.emit_op(.get_context)
-					c.emit_constant(ident)
+					c.emit_constant(bc.w_string_value(ident))
 					c.emit_op(.member_get)
 					return
 				}
@@ -313,7 +321,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 					if type_opt.has_field(ident) {
 						// Field: push context, push field name, get field
 						c.emit_op(.get_context)
-						c.emit_constant(ident)
+						c.emit_constant(bc.w_string_value(ident))
 						c.emit_op(.member_get)
 					} else {
 						// Method: emit get_global with the stored global index
@@ -323,7 +331,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 					}
 				} else {
 					c.emit_op(.get_context)
-					c.emit_constant(ident)
+					c.emit_constant(bc.w_string_value(ident))
 					c.emit_op(.member_get)
 				}
 			} else if left_expr is ast.IdentExpr {
@@ -344,7 +352,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						if has_field {
 							// Field: load the struct/union instance, push member name, get field
 							c.expr(expr.left)
-							c.emit_constant(ident)
+							c.emit_constant(bc.w_string_value(ident))
 							c.emit_op(.member_get)
 						} else {
 							// Method: emit get_global with the stored global index directly
@@ -408,7 +416,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 							}
 							if has_field {
 								c.expr(expr.left)
-								c.emit_constant(ident)
+								c.emit_constant(bc.w_string_value(ident))
 								c.emit_op(.member_get)
 							} else {
 								method_key := '${resolved_scope.name}.${resolved_ident}.${ident}'
@@ -445,7 +453,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 							types.Struct {
 								if inner_resolved.has_field(ident) {
 									c.expr(expr.left)
-									c.emit_constant(ident)
+									c.emit_constant(bc.w_string_value(ident))
 									c.emit_op(.member_get)
 								} else {
 									method_key := '${resolved_scope.name}.${inner_resolved.ident}.${ident}'
@@ -456,7 +464,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 							types.Union {
 								if inner_resolved.has_field(ident) {
 									c.expr(expr.left)
-									c.emit_constant(ident)
+									c.emit_constant(bc.w_string_value(ident))
 									c.emit_op(.member_get)
 								} else {
 									method_key := '${resolved_scope.name}.${inner_resolved.ident}.${ident}'
@@ -499,7 +507,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						if array_type_opt is types.Struct {
 							if array_type_opt.has_field(ident) {
 								c.expr(expr.left)
-								c.emit_constant(ident)
+								c.emit_constant(bc.w_string_value(ident))
 								c.emit_op(.member_get)
 							} else {
 								method_key := '${array_scope.name}.${w.c_builtin_array_ident}.${ident}'
@@ -511,8 +519,33 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 								pos: expr.pos
 							)
 						}
+					} else if obj_type is types.String {
+						// String type: resolve fields/methods against the builtin `string` struct
+						mut mfacts := c.facts()
+						string_type_opt, string_scope := mfacts.find_type_or_error(w.c_builtin_string_ident,
+							ScopeKey.from_id(expr.scope_id)) or {
+							c.error('(${@FILE_LINE}) could not find builtin "${w.c_builtin_string_ident}" type: ${err.msg()}',
+								pos: expr.pos
+							)
+							return
+						}
+						if string_type_opt is types.Struct {
+							if string_type_opt.has_field(ident) {
+								c.expr(expr.left)
+								c.emit_constant(bc.w_string_value(ident))
+								c.emit_op(.member_get)
+							} else {
+								method_key := '${string_scope.name}.${w.c_builtin_string_ident}.${ident}'
+								global_index := mfacts.vm_struct_method_index_get(method_key)
+								c.emit_op_byte(.get_global, u8(global_index))
+							}
+						} else {
+							c.error('(${@FILE_LINE}) builtin "${w.c_builtin_string_ident}" should be a struct type',
+								pos: expr.pos
+							)
+						}
 					} else {
-						panic('(${@FILE_LINE}) expected struct, union, enum or array type for ("${ident_left}" left hand side) of member ${ident} but got "${obj_type.type_name()}"')
+						panic('(${@FILE_LINE}) expected struct, union, enum, array or string type for ("${ident_left}" left hand side) of member ${ident} but got "${obj_type.type_name()}"')
 					}
 				} else {
 					if module_ := c.facts().modules[ident_left] {
@@ -569,7 +602,7 @@ or how much can be done at run time...')
 				}
 				// Fallback of nested struct member access (e.g. `o.inner.value`)
 				c.expr(expr.left)
-				c.emit_constant(ident)
+				c.emit_constant(bc.w_string_value(ident))
 				c.emit_op(.member_get)
 			} else {
 				panic('(${@FILE_LINE}) unexpected type "${left_expr.type_name()}" of left hand side of `MemberExpr` of member ${ident}')

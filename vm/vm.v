@@ -900,75 +900,109 @@ pub fn (mut v VM) run(closure bc.Closure) !Result {
 				}
 			}
 			.member_get {
-				member := v.stack_pop() as string
+				member_val := v.stack_pop()
 				left := v.stack_pop()
-				if left is bc.Struct {
-					value := left.get_field(member) or {
-						v.runtime_error('(${@FILE_LINE}) ${instruction} failed getting field value from struct: ${err.msg()}')
+				if left is bc.Pointer && member_val is int {
+					// Pointer index read: ptr[i] -> read u8 at ptr + i
+					if left == 0 {
+						v.runtime_error('(${@FILE_LINE}) ${instruction} index on null pointer')
 						return .runtime_error
 					}
-					$if debug_execution ? {
-						eprintln('${v.instruction_header(frame, instruction)} stack << ${value.debug()} (${left.ident}.${member})')
-					}
-					v.stack_push(value)
-				} else if left is bc.Union {
-					// C union semantics: any field read returns the single stored value
-					$if debug_execution ? {
-						eprintln('${v.instruction_header(frame, instruction)} stack << ${left.value.debug()} (${left.ident}.${member})')
-					}
-					v.stack_push(left.value)
-				} else if left is bc.Pointer {
-					heap_val := dereference_pointer(left as bc.Pointer)
-					if heap_val is bc.Struct {
-						value := heap_val.get_field(member) or {
-							v.runtime_error('(${@FILE_LINE}) ${instruction} failed getting field from heap struct: ${err.msg()}')
+					addr := u64(left) + u64(member_val as int)
+					byte_val := unsafe { *(&u8(voidptr(addr))) }
+					v.stack_push(u8(byte_val))
+				} else {
+					member := member_val.wstring_to_vstring()
+					if left is bc.Struct {
+						value := left.get_field(member) or {
+							v.runtime_error('(${@FILE_LINE}) ${instruction} failed getting field value from struct: ${err.msg()}')
 							return .runtime_error
 						}
 						$if debug_execution ? {
-							eprintln('${v.instruction_header(frame, instruction)} stack << ${value.debug()} (*ptr.${heap_val.ident}.${member})')
+							eprintln('${v.instruction_header(frame, instruction)} stack << ${value.debug()} (${left.ident}.${member})')
 						}
 						v.stack_push(value)
+					} else if left is bc.Union {
+						// C union semantics: any field read returns the single stored value
+						$if debug_execution ? {
+							eprintln('${v.instruction_header(frame, instruction)} stack << ${left.value.debug()} (${left.ident}.${member})')
+						}
+						v.stack_push(left.value)
+					} else if left is bc.Pointer {
+						heap_val := dereference_pointer(left as bc.Pointer)
+						if heap_val is bc.Struct {
+							value := heap_val.get_field(member) or {
+								v.runtime_error('(${@FILE_LINE}) ${instruction} failed getting field from heap struct: ${err.msg()}')
+								return .runtime_error
+							}
+							$if debug_execution ? {
+								eprintln('${v.instruction_header(frame, instruction)} stack << ${value.debug()} (*ptr.${heap_val.ident}.${member})')
+							}
+							v.stack_push(value)
+						} else {
+							v.runtime_error('(${@FILE_LINE}) ${instruction} failed: pointer dereference expected struct, got `${heap_val.kind()}`')
+							return .runtime_error
+						}
 					} else {
-						v.runtime_error('(${@FILE_LINE}) ${instruction} failed: pointer dereference expected struct, got `${heap_val.kind()}`')
+						v.runtime_error('(${@FILE_LINE}) ${instruction} failed: operator not supported for type `${left.kind()}` (${left.type_name()})')
 						return .runtime_error
 					}
-				} else {
-					v.runtime_error('(${@FILE_LINE}) ${instruction} failed: operator not supported for type `${left.kind()}` (${left.type_name()})')
-					return .runtime_error
 				}
 			}
 			.member_set {
 				value := v.stack_pop()
-				member := v.stack_pop() as string
+				member_val := v.stack_pop()
 				mut left := v.stack_pop()
-				if mut left is bc.Struct {
-					$if debug_execution ? {
-						eprintln('${v.instruction_header(frame, instruction)} ${left.ident}.${member} = ${value.debug()}')
-					}
-					left.set_field(member, value)
-				} else if mut left is bc.Union {
-					// C union semantics: any field write sets the single value
-					$if debug_execution ? {
-						eprintln('${v.instruction_header(frame, instruction)} ${left.ident}.${member} = ${value.debug()}')
-					}
-					left.value = value
-				} else if left is bc.Pointer {
+				if left is bc.Pointer && member_val is int {
+					// Pointer index write: ptr[i] = val -> write u8 at ptr + i
 					ptr := left as bc.Pointer
-					mut heap_val := dereference_pointer(ptr)
-					if mut heap_val is bc.Struct {
-						$if debug_execution ? {
-							eprintln('${v.instruction_header(frame, instruction)} *ptr.${heap_val.ident}.${member} = ${value.debug()}')
-						}
-						heap_val.set_field(member, value)
-						// Re-wrap to bc.Value so the sumtype tag is written back to heap
-						write_pointer(ptr, bc.Value(heap_val))
-					} else {
-						v.runtime_error('(${@FILE_LINE}) ${instruction} failed: pointer dereference expected struct, got `${heap_val.kind()}`')
+					if ptr == 0 {
+						v.runtime_error('(${@FILE_LINE}) ${instruction} index_set on null pointer')
 						return .runtime_error
 					}
+					addr := u64(ptr) + u64(member_val as int)
+					byte_val := match value {
+						u8 { u8(value) }
+						int { u8(value) }
+						else { panic('(${@FILE_LINE}) pointer index write: expected u8 or int value, got ${value.type_name()}') }
+					}
+					unsafe {
+						*(&u8(voidptr(addr))) = byte_val
+					}
+					$if debug_execution ? {
+						eprintln('${v.instruction_header(frame, instruction)} ptr[${member_val}] = ${byte_val}')
+					}
 				} else {
-					v.runtime_error('(${@FILE_LINE}) ${instruction} failed: operator not supported for type `${left.kind()}` (${left.type_name()})')
-					return .runtime_error
+					member := member_val.wstring_to_vstring()
+					if mut left is bc.Struct {
+						$if debug_execution ? {
+							eprintln('${v.instruction_header(frame, instruction)} ${left.ident}.${member} = ${value.debug()}')
+						}
+						left.set_field(member, value)
+					} else if mut left is bc.Union {
+						// C union semantics: any field write sets the single value
+						$if debug_execution ? {
+							eprintln('${v.instruction_header(frame, instruction)} ${left.ident}.${member} = ${value.debug()}')
+						}
+						left.value = value
+					} else if left is bc.Pointer {
+						ptr := left as bc.Pointer
+						mut heap_val := dereference_pointer(ptr)
+						if mut heap_val is bc.Struct {
+							$if debug_execution ? {
+								eprintln('${v.instruction_header(frame, instruction)} *ptr.${heap_val.ident}.${member} = ${value.debug()}')
+							}
+							heap_val.set_field(member, value)
+							// Re-wrap to bc.Value so the sumtype tag is written back to heap
+							write_pointer(ptr, bc.Value(heap_val))
+						} else {
+							v.runtime_error('(${@FILE_LINE}) ${instruction} failed: pointer dereference expected struct, got `${heap_val.kind()}`')
+							return .runtime_error
+						}
+					} else {
+						v.runtime_error('(${@FILE_LINE}) ${instruction} failed: operator not supported for type `${left.kind()}` (${left.type_name()})')
+						return .runtime_error
+					}
 				}
 			}
 			.index {
@@ -991,7 +1025,7 @@ pub fn (mut v VM) run(closure bc.Closure) !Result {
 			.union {
 				_ := int(frame.read_byte()) // consume operand
 				value := v.stack_pop()
-				ident := v.stack_pop() as string
+				ident := v.stack_pop().wstring_to_vstring()
 				u := bc.Union{
 					ident: ident
 					value: value
@@ -1079,6 +1113,18 @@ pub fn (mut v VM) execute_index_expr(left bc.Value, index bc.Value) ! {
 			v.execute_hash_index(left, index)!
 			return
 		}
+		bc.Pointer {
+			if left == 0 {
+				return error('index on null pointer')
+			}
+			if index is int {
+				addr := u64(left) + u64(index)
+				value := unsafe { *(&u8(voidptr(addr))) }
+				v.stack_push(u8(value))
+				return
+			}
+			return error('pointer index must be an integer')
+		}
 		else {}
 	}
 	return error('index operator not supported for type `${left.kind()}`')
@@ -1099,7 +1145,7 @@ pub fn (v &VM) build_struct(index_start int, index_to int) bc.Struct {
 		kv_pairs[i - index_from] = v.stack[i]
 	}
 	assert kv_pairs.len % 2 == 0
-	ident_val := v.stack[index_start] as string
+	ident_val := v.stack[index_start].wstring_to_vstring()
 	return bc.Struct.create(ident_val, ...kv_pairs)
 }
 

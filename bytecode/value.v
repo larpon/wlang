@@ -26,7 +26,6 @@ pub type Value = Nil
 	| f64
 	| rune
 	| bool
-	| string
 	| Fn
 	| Closure
 	| Struct
@@ -41,6 +40,38 @@ pub type Pointer = u64
 
 pub fn Pointer.make(addr u64) Pointer {
 	return Pointer(addr)
+}
+
+// w_string returns a W string struct Value from a V string.
+// The str pointer "borrows" the V string data it is thus only valid for the V string's lifetime.
+pub fn w_string_value(s string) Value {
+	return Value(Struct{
+		ident:  w.c_builtin_string_ident
+		fields: {
+			'str': Value(Pointer.make(unsafe { u64(s.str) }))
+			'len': Value(u32(s.len))
+		}
+	})
+}
+
+// wstring_to_vstring returns a V string from a W string struct Value.
+pub fn (v Value) wstring_to_vstring() string {
+	s := v as Struct
+	assert s.ident == w.c_builtin_string_ident
+	return s.wstring_to_vstring()
+}
+
+// wstring_to_vstring returns a V string from a W string Struct.
+pub fn (s &Struct) wstring_to_vstring() string {
+	assert s.ident == w.c_builtin_string_ident
+	ptr_val := s.fields['str'] or { panic('(${@FILE_LINE}) string struct missing "str" field') }
+	len_val := s.fields['len'] or { panic('(${@FILE_LINE}) string struct missing "len" field') }
+	str_len := match len_val {
+		u32 { int(len_val) }
+		int { int(len_val) }
+		else { panic('(${@FILE_LINE}) string struct "len" field has unexpected type ${len_val.type_name()}') }
+	}
+	return unsafe { tos(voidptr(u64(ptr_val as Pointer)), str_len) }
 }
 
 pub struct Fn {
@@ -78,6 +109,13 @@ pub mut:
 	fields map[string]Value
 }
 
+pub fn (a Struct) == (b Struct) bool {
+	if a.is_builtin_type(.string) && b.is_builtin_type(.string) {
+		return a.wstring_to_vstring() == b.wstring_to_vstring()
+	}
+	return a.ident == b.ident && a.fields == b.fields
+}
+
 pub fn (s &Struct) is_builtin_type(bt w.BuiltinType) bool {
 	return s.ident == bt.ident()
 }
@@ -88,7 +126,7 @@ pub fn Struct.create(ident string, values ...Value) Struct {
 		ident: ident
 	}
 	for i := 0; i < values.len; i += 2 {
-		s.set_field(values[i] as string, values[i + 1])
+		s.set_field(values[i].wstring_to_vstring(), values[i + 1])
 	}
 	return s
 }
@@ -184,11 +222,10 @@ pub fn (v Value) string() string {
 				}
 			}
 		}
-		string {
-			v
-		}
 		Struct {
-			if v.is_builtin_type(.array) {
+			if v.is_builtin_type(.string) {
+				v.wstring_to_vstring()
+			} else if v.is_builtin_type(.array) {
 				data_val := v.fields['data'] or { Value(c_nil) }
 				len_val := v.fields['len'] or { Value(c_nil) }
 				elem_size_val := v.fields['elem_size'] or { Value(c_nil) }
@@ -244,6 +281,9 @@ pub fn (v Value) literal() string {
 			'nil'
 		}
 		Struct {
+			if v.is_builtin_type(.string) {
+				return "'${v.wstring_to_vstring()}'"
+			}
 			mut s := '${v.ident} {\n'
 			for field, val in v.fields {
 				s += '  ${field}: ${val.literal()}\n'
@@ -260,9 +300,6 @@ pub fn (v Value) literal() string {
 		}
 		i8, i16, i32, int, i64, isize, u8, u16, u32, u64, usize, f32, f64, rune, bool {
 			'${v}'
-		}
-		string {
-			"'${v}'"
 		}
 		Pointer {
 			'0x${v.hex()}'
@@ -284,9 +321,6 @@ pub fn (v Value) kind() Kind {
 		bool {
 			Kind.bool
 		}
-		string {
-			Kind.string
-		}
 		Fn {
 			Kind.function
 		}
@@ -297,7 +331,11 @@ pub fn (v Value) kind() Kind {
 			Kind.foreign_function
 		}
 		Struct {
-			Kind.struct
+			if v.is_builtin_type(.string) {
+				Kind.string
+			} else {
+				Kind.struct
+			}
 		}
 		Union {
 			Kind.union
@@ -368,6 +406,9 @@ pub fn (v Value) eq(a Value) Value {
 			if a is int {
 				return v == a
 			}
+			if a is u32 {
+				return v == int(a)
+			}
 		}
 		i64 {
 			if a is i64 {
@@ -383,6 +424,9 @@ pub fn (v Value) eq(a Value) Value {
 			if a is u8 {
 				return v == a
 			}
+			if a is int {
+				return int(v) == a
+			}
 		}
 		u16 {
 			if a is u16 {
@@ -392,6 +436,9 @@ pub fn (v Value) eq(a Value) Value {
 		u32 {
 			if a is u32 {
 				return v == a
+			}
+			if a is int {
+				return int(v) == a
 			}
 		}
 		u64 {
@@ -419,12 +466,13 @@ pub fn (v Value) eq(a Value) Value {
 				return v == a
 			}
 		}
-		string {
-			if a is string {
-				return v == a
-			}
-		}
 		Struct {
+			if v.is_builtin_type(.string) {
+				if a is Struct && a.is_builtin_type(.string) {
+					return v.wstring_to_vstring() == a.wstring_to_vstring()
+				}
+				return false
+			}
 			if a is Struct {
 				if v.ident != a.ident {
 					return false
@@ -534,9 +582,6 @@ pub fn (l Value) lt(r Value) Value {
 				return l < r
 			}
 		}
-		string {
-			panic('string < string not decided (str.len < str.len??)')
-		}
 		else {
 			panic('${l.type_name()} < ${l.type_name()} not possible')
 		}
@@ -571,9 +616,6 @@ pub fn (l Value) gt(r Value) Value {
 				return l > r
 			}
 		}
-		string {
-			panic('string > string not decided (str.len > str.len??)')
-		}
 		else {
 			panic('${l.type_name()} > ${l.type_name()} not possible')
 		}
@@ -586,9 +628,9 @@ pub fn (l Value) add(r Value) Value {
 		// Pointer arithmetic: Pointer + int -> Pointer
 		return Value(Pointer.make((l as Pointer) + u64(r as int)))
 	}
-	if l !is string {
+	if !(l is Struct && (l as Struct).is_builtin_type(.string)) {
 		match r {
-			f64, int, string {}
+			f64, int {}
 			Pointer {
 				// int + Pointer -> Pointer
 				return Value(Pointer.make(u64(l as int) + (r as Pointer)))
@@ -605,24 +647,17 @@ pub fn (l Value) add(r Value) Value {
 		f64 {
 			f64(l) + f64(r as f64)
 		}
-		string {
-			match r {
-				string {
-					'${l}${r}'
+		Struct {
+			if l.is_builtin_type(.string) {
+				ls := l.wstring_to_vstring()
+				rs := if r is Struct && r.is_builtin_type(.string) {
+					r.wstring_to_vstring()
+				} else {
+					r.string()
 				}
-				int {
-					'${l}${r}'
-				}
-				f64 {
-					'${l}${r}'
-				}
-				bool {
-					'${l}${r}'
-				}
-				else {
-					panic('(${@FILE_LINE}) string + ${r.type_name()} "${l}" + ${r.literal()} not implemented yet')
-				}
+				return w_string_value('${ls}${rs}')
 			}
+			panic('(${@FILE_LINE}) Value.add can not add struct "${Value(l).literal()}" + "${r.literal()}"')
 		}
 		else {
 			panic('(${@FILE_LINE}) Value.add can not add (${l.type_name()} + ${r.type_name()}) "${l.literal()}" + "${r.literal()}"')

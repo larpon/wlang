@@ -682,6 +682,10 @@ pub fn (mut f Facts) init_builtin_types() ! {
 	f.stats.all_imports << w.c_builtin_ident
 	mut global_scope := f.scope(ScopeKey.from_id(w.c_global_ident))
 
+	// NOTE: builtin complex types like `context`, `array` or `string` is not pre-registered here
+	// they are defined as a builtin structs in modules/builtin/*.
+	// Type annotations are handled by the short-circuit in parser/types.v.
+
 	global_scope.insert('bool', types.primitive(.bool).as_type())!
 	global_scope.insert('i8', types.primitive(.i8).as_type())!
 	global_scope.insert('i16', types.primitive(.i16).as_type())!
@@ -694,16 +698,16 @@ pub fn (mut f Facts) init_builtin_types() ! {
 	global_scope.insert('u64', types.primitive(.u64).as_type())!
 	global_scope.insert('f32', types.primitive(.f32).as_type())!
 	global_scope.insert('f64', types.primitive(.f64).as_type())!
-
-	global_scope.insert('string', types.c_type_string)!
-	global_scope.insert('void', types.c_type_void)!
-	global_scope.insert('nil', types.c_type_nil)!
-	// global_scope.insert('none',   types.primitive(_).as_type())!
-	// global_scope.insert('rune',   types.primitive(_).as_type())!
 	// global_scope.insert('isize',  types.primitive(_).as_type())!
 	// global_scope.insert('usize',  types.primitive(_).as_type())!
-	// global_scope.insert('byte',   types.primitive(_).as_type())!
 	// global_scope.insert('char',   types.primitive(_).as_type())!
+
+	// `void` is special in that it should ONLY occur together with `&` for `&void` void pointers.
+	global_scope.insert('void', types.c_type_void)!
+	global_scope.insert('nil', types.c_type_nil)!
+
+	// global_scope.insert('none',   types.primitive(_).as_type())!
+	// global_scope.insert('rune',   types.primitive(_).as_type())!
 	// global_scope.insert('chan',   types.primitive(_).as_type())!
 	// global_scope.insert('thread', types.primitive(_).as_type())!
 }

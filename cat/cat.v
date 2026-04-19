@@ -642,6 +642,16 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 												rt_calls: 1
 											)
 										}
+									} else if resolved is types.String {
+										// String method call
+										type_opt, type_scope := facts.find_type(w.c_builtin_string_ident,
+											key)
+										if type_opt != none {
+											sident_scope_id := '${type_scope.name}.${w.c_builtin_string_ident}.${callee.ident}'
+											facts.update_usage(call_expr.scope_id, sident_scope_id,
+												rt_calls: 1
+											)
+										}
 									} else {
 										panic('(${@FILE_LINE}) unhandled type "${var_opt.type.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
 									}
@@ -730,6 +740,15 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 									key)
 								if type_opt != none {
 									sident_scope_id := '${type_scope.name}.${w.c_builtin_array_ident}.${callee.ident}'
+									facts.update_usage(expr.scope_id, sident_scope_id,
+										references: 1
+									)
+								}
+							} else if resolved is types.String {
+								type_opt, type_scope := facts.find_type(w.c_builtin_string_ident,
+									key)
+								if type_opt != none {
+									sident_scope_id := '${type_scope.name}.${w.c_builtin_string_ident}.${callee.ident}'
 									facts.update_usage(expr.scope_id, sident_scope_id,
 										references: 1
 									)
@@ -1059,7 +1078,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 								if already_addr_of && val_expr is ast.PrefixExpr {
 									inner := code_ast.expr(val_expr.right)
 									if inner is ast.UnionOrStructInitExpr && expr.args.len >= 3 {
-										// `a.insert(i, &Type{})` → `__tmp := &Type{}; a.insert(i, &__tmp)`
+										// `a.insert(i, &Type{})` -> `__tmp := &Type{}; a.insert(i, &__tmp)`
 										// Keep the &Type{} so rewrite_heap_struct_inits makes __tmp a pointer
 										tmp_ident := '__arr_insert_${counter}'
 										unsafe {
@@ -1333,7 +1352,11 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	// TODO: these are important sanity checks to have, but expensive...
 	for k in call_s.keys() {
 		for mod_name in facts.modules.keys() {
-			assert k.count('${mod_name}.${mod_name}') == 0
+			// Check for doubled module segments like "mod.mod." or "mod.mod" at end of key.
+			// Use ".mod.mod." with surrounding dots to avoid false positives on identifiers
+			// that happen to start with the module name (e.g. "mem.memcpy" matching "mem.mem").
+			doubled := '${mod_name}.${mod_name}'
+			assert !k.contains('.${doubled}.') && !k.ends_with('.${doubled}')
 		}
 
 		// if k.count('main.main') > 0 {

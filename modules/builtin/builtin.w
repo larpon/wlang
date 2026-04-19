@@ -10,6 +10,7 @@ fn exit(status int) $foreign libc
 
 // fn puts(s &char) int $foreign libc
 
+$load './string.w'
 $load './array.w'
 
 struct context {

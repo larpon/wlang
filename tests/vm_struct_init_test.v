@@ -26,7 +26,7 @@ fn test_chunk_state_of_struct_with_one_field() {
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(Struct.create(acl.fun.chunk.constants[0] as string,
+	assert av.stack_last_popped() == Value(Struct.create(acl.fun.chunk.constants[0].wstring_to_vstring(),
 		acl.fun.chunk.constants[1], acl.fun.chunk.constants[2]))
 	assert av.stack_pop() == Value(acl)
 	assert av.stack_ip == 0
@@ -57,7 +57,7 @@ fn test_chunk_state_of_struct_with_one_field_one_init() {
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(Struct.create(acl.fun.chunk.constants[0] as string,
+	assert av.stack_last_popped() == Value(Struct.create(acl.fun.chunk.constants[0].wstring_to_vstring(),
 		acl.fun.chunk.constants[1], acl.fun.chunk.constants[2]))
 	assert av.stack_pop() == Value(acl)
 	assert av.stack_ip == 0
@@ -92,7 +92,7 @@ fn test_chunk_state_of_struct_with_two_fields_one_init() {
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(Struct.create(acl.fun.chunk.constants[0] as string,
+	assert av.stack_last_popped() == Value(Struct.create(acl.fun.chunk.constants[0].wstring_to_vstring(),
 		acl.fun.chunk.constants[1], acl.fun.chunk.constants[2], acl.fun.chunk.constants[3],
 		acl.fun.chunk.constants[4]))
 	assert av.stack_pop() == Value(acl)

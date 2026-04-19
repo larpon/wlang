@@ -61,17 +61,17 @@ pub fn (mut p Parser) type() types.Type {
 	// Prefix/NUD
 	type_ident := p.cur()
 	if p.match(.ident) || (w.is_builtin_type(type_ident.lexeme) && p.match(type_ident.kind)) {
-		if w.is_type_ident(type_ident.lexeme) {
+		if type_ident.lexeme == w.c_builtin_string_ident {
+			return types.c_type_string
+		} else if type_ident.lexeme == 'void' {
+			return types.c_type_void
+		} else if w.is_type_ident(type_ident.lexeme) {
 			type_type, _ := p.facts.find_type_or_error(type_ident.lexeme, p.facts.key) or {
 				return p.error_type('(${@FILE_LINE}) unknown type for ident "${type_ident.lexeme}": ${err.msg()}',
 					pos: pos
 				)
 			}
 			return type_type
-		} else if type_ident.lexeme == 'string' || p.match(.string) {
-			return types.c_type_string
-		} else if type_ident.lexeme == 'void' {
-			return types.c_type_void
 		} else {
 			primitive_type = w.Type.from(type_ident.lexeme) or {
 				return p.error_type('(${@FILE_LINE}) primitive type conversion of "${type_ident.lexeme}" failed.',
@@ -139,7 +139,7 @@ pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) types.Type {
 			if t := type_type {
 				t
 			} else {
-				// Not a type name — look up as variable and return its declared type
+				// Not a type name - look up as variable and return its declared type
 				var_opt, _ := p.facts.find_var(expr.value, p.facts.key)
 				if var_opt != none {
 					var_opt.type
