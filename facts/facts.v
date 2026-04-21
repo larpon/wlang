@@ -171,12 +171,17 @@ pub mut:
 	ct_calls     int
 }
 
+@[noinit]
 pub struct ScopeKey {
 pub mut:
 	s []string // TODO: fixed size for speed at some point??
 	//
 	anon_scopes u32
 	for_scopes  u32
+}
+
+pub fn ScopeKey.default() ScopeKey {
+	return c_default_key
 }
 
 pub fn ScopeKey.from_id(string_with_dots string) ScopeKey {
@@ -271,13 +276,12 @@ pub:
 pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?types.Object, &Scope) {
 	if key.s.len == 0 {
 		if config.module_scopes {
-			// search imported module scopes
-			for _, module_ in f.modules {
-				if module_.scope_id != '' {
-					mod_obj, mod_scope := f.find_object(ident, ScopeKey.from_id(module_.scope_id))
-					if mod_obj != none {
-						return mod_obj, mod_scope
-					}
+			// Search imported module scopes by alias
+			for mod_alias in f.stats.all_imports {
+				mod_obj, mod_scope := f.find_object(ident, ScopeKey.from_id(w.c_global_ident + '.' +
+					mod_alias))
+				if mod_obj != none {
+					return mod_obj, mod_scope
 				}
 			}
 		}

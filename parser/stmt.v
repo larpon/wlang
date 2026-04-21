@@ -1676,6 +1676,33 @@ This is probably OK if it is something guarded by compile time logic like:
 						return error('(${@FILE_LINE}) error function "${ident}" does not return anything and a result can not be assigned to "${var_ident}"')
 					}
 				}
+				ast.MemberExpr {
+					// Identify `s` in `s :: mod.make_summer()` where `make_summer()` returns an `enum` or `struct`
+					left_expr := p.ast.expr(callee_expr.left)
+					if left_expr is ast.IdentExpr {
+						module_ident := left_expr.value
+						fn_ident := callee_expr.ident
+						if module_ident in p.facts.stats.all_imports {
+							module_scope_key := ScopeKey.from_id(w.c_global_ident + '.' +
+								module_ident)
+							mod_fn_type, _ := facts.find_type(fn_ident, module_scope_key)
+							if fn_type_opt := mod_fn_type {
+								if fn_type_opt is types.FnType {
+									if fn_rt := fn_type_opt.return_type {
+										if scope.find(var_ident) == none {
+											scope.insert(var_ident, types.Var{
+												ident: var_ident
+												type:  fn_rt
+											}) or {
+												return error('(${@FILE_LINE}) error inserting "${var_ident}" (CallExpr.MemberExpr) to scope "${scope.name}": ${err.msg()}')
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				}
 				else {}
 			}
 		}

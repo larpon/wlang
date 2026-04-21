@@ -345,7 +345,14 @@ fn (mut c Compiler) ensure_module_compiled(module_name string, module_ &ast.AST)
 		match stmt {
 			ast.DeclStmt {
 				value_expr := module_.expr(stmt.value)
-				if value_expr !is ast.FnExpr {
+				if value_expr is ast.FnExpr {
+					// Compile methods from user-imported modules so they are
+					// registered in vm_struct_method_index.
+					if value_expr.is_method && module_name != w.c_builtin_ident
+						&& module_name in c.facts().stats.all_imports {
+						c.stmt(stmt_id)
+					}
+				} else {
 					c.stmt(stmt_id)
 				}
 			}

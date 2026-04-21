@@ -305,7 +305,6 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 		ast.MemberExpr {
 			ident := expr.ident
 			left_expr := c.ast.expr(expr.left)
-			// left_most := expr.left_most(c.ast)
 			if left_expr is ast.ContextExpr {
 				// Look up the Context struct type to distinguish fields from methods
 				key := ScopeKey.from_id(expr.scope_id)
@@ -360,7 +359,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 							struct_key := ScopeKey.from_id(expr.scope_id)
 							mut mfacts := c.facts()
 							_, struct_scope := mfacts.find_type_or_error(obj_type_ident,
-								struct_key) or {
+								struct_key, module_scopes: true) or {
 								c.error('(${@FILE_LINE}) could not find type "${obj_type_ident}": ${err.msg()}',
 									pos: expr.pos
 								)

@@ -1091,7 +1091,7 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 				l_var_obj_ident := l_var_obj.type.ident(ptr: false)
 
 				l_type_obj, l_type_scope := p.facts.find_type_or_error(l_var_obj_ident,
-					p.facts.key) or {
+					p.facts.key, module_scopes: true) or {
 					panic('(${@FILE_LINE}) could not get type of left ident "${l_var_obj_ident}" in member expr, that is a sign of incomplete type parsing: ${err.msg()}')
 				}
 

@@ -625,7 +625,7 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 									if resolved is types.Struct || resolved is types.Union
 										|| resolved is types.Enum {
 										type_opt, type_scope := facts.find_type(resolved.ident(),
-											key)
+											key, module_scopes: true)
 										if type_opt != none {
 											sident_scope_id := '${type_scope.name}.${resolved.ident()}.${callee.ident}'
 											facts.update_usage(call_expr.scope_id, sident_scope_id,
@@ -944,14 +944,16 @@ fn (mut c Cat) rewrite_enum_value_exprs(mut code_ast ast.AST) {
 					ident:    expr.ident
 					scope_id: expr.scope_id
 				})
-			} else if found_count > 1 {
-				code_ast.error('ambiguous enum field ".${expr.ident}": found in ${found_count} enum types; use explicit form',
-					pos: expr.pos
-				)
 			} else {
-				code_ast.error('no enum type with field ".${expr.ident}" found in scope',
-					pos: expr.pos
-				)
+				if found_count > 1 {
+					code_ast.error('ambiguous enum field ".${expr.ident}": found in ${found_count} enum types; use explicit form',
+						pos: expr.pos
+					)
+				} else {
+					code_ast.error('no enum type with field ".${expr.ident}" found in scope',
+						pos: expr.pos
+					)
+				}
 			}
 		}
 	}
@@ -1570,6 +1572,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 			}
 			code_ast.body << bi_stmt_id
 		}
+
 		if facts.has_context {
 			code_ast.body << make_context_init_stmt(mut code_ast, code_ast.scope_id)
 		}

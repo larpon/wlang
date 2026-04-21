@@ -41,7 +41,7 @@ struct ParseJob {
 	type      ParseJobType
 	file_path string
 	alias     string
-	scope_key ScopeKey
+	scope_key ScopeKey = ScopeKey.default()
 	input_id  w.InputId
 }
 
@@ -70,15 +70,33 @@ pub fn (mut c Cat) pre_parse(tokens []token.Token, config PreParseConfig) ! {
 		}
 	}
 
-	// NOTE: currently not needed:
-	// Pre-register import aliases so they are known before normal parsing.
-	// source_file := c.facts.get_input(input_id) or { w.Input{} }
-	// source_path := if source_file.type == .file { source_file.source } else { '' }
-	// for job in discover_parse_jobs_from_tokens(tokens, source_path, c.facts.key) {
-	// 	if job.type == .import && job.alias !in c.facts.stats.all_imports {
-	// 		c.facts.stats.all_imports << job.alias
-	// 	}
-	// }
+	source_file := c.facts.get_input(input_id) or { w.Input{} }
+	source_path := if source_file.type == .file { source_file.source } else { '' }
+
+	// Pre-register types from $load directives so the main file's parser can see them.
+	pre_load_types(c.wtrace, tokens, source_path, mut c.facts, c.facts.key)
+
+	// TODO: this feels like a dumb hack :( - tokens are iterated twice
+	// Pre-register import aliases and merge module scopes so the parser
+	// can resolve imported types during normal parsing (e.g. for receiver injection).
+	for job in discover_parse_jobs_from_tokens(tokens, source_path, c.facts.key) {
+		if job.type != .import {
+			continue
+		}
+		if job.alias !in c.facts.stats.all_imports {
+			c.facts.stats.all_imports << job.alias
+		}
+		cached := c.pre_parsed[job.file_path] or { continue }
+		if cached.facts == unsafe { nil } || cached.err != '' || cached.errors.len > 0 {
+			continue
+		}
+		module_scope_prefix := w.c_global_ident + '.' + job.alias
+		for scope_id, scope in cached.facts.scopes {
+			if scope_id.starts_with(module_scope_prefix) && scope_id !in c.facts.scopes {
+				c.facts.scopes[scope_id] = scope
+			}
+		}
+	}
 }
 
 // pre_load_types scans tokens for `$load` directives and pre-register their top-level types.

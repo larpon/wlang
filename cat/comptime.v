@@ -259,6 +259,10 @@ fn (mut c Cat) comptime_import_cached(mut code_ast ast.AST, cached PreParsedFile
 		}
 		return error(w_errors.trim('\n'))
 	}
+	// TODO: should rewrite stages be controllable like the major stages?
+	// Rewrite enum value shorthand (.field -> Type.field) without running the
+	// full rewrite stage (... | .rewrite) which filters unused functions.
+	c.rewrite_enum_value_exprs(mut module_ast)
 	c.pop_comptime_state()
 
 	c.facts.merge(facts) or {
