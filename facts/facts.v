@@ -263,12 +263,24 @@ pub fn (mut f Facts) find_scope(key ScopeKey) ?&Scope {
 @[params]
 pub struct FindConfig {
 pub:
-	refs     bool
-	var_refs bool = true
+	refs          bool
+	var_refs      bool = true
+	module_scopes bool
 }
 
 pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?types.Object, &Scope) {
 	if key.s.len == 0 {
+		if config.module_scopes {
+			// search imported module scopes
+			for _, module_ in f.modules {
+				if module_.scope_id != '' {
+					mod_obj, mod_scope := f.find_object(ident, ScopeKey.from_id(module_.scope_id))
+					if mod_obj != none {
+						return mod_obj, mod_scope
+					}
+				}
+			}
+		}
 		return none, unsafe { nil }
 	}
 	mut k := key
@@ -372,7 +384,7 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 			return f.find_object(ident, k, config)
 		}
 	}
-	// eprintln('> facts found "${ident}" in scope "${key.id()}"!')
+	// eprintln('> facts(find) found "${ident}" in scope "${key.id()}"')
 	return obj, scope
 }
 

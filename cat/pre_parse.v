@@ -69,6 +69,16 @@ pub fn (mut c Cat) pre_parse(tokens []token.Token, config PreParseConfig) ! {
 			c.parallel_pre_parse(tokens, input)!
 		}
 	}
+
+	// NOTE: currently not needed:
+	// Pre-register import aliases so they are known before normal parsing.
+	// source_file := c.facts.get_input(input_id) or { w.Input{} }
+	// source_path := if source_file.type == .file { source_file.source } else { '' }
+	// for job in discover_parse_jobs_from_tokens(tokens, source_path, c.facts.key) {
+	// 	if job.type == .import && job.alias !in c.facts.stats.all_imports {
+	// 		c.facts.stats.all_imports << job.alias
+	// 	}
+	// }
 }
 
 // pre_load_types scans tokens for `$load` directives and pre-register their top-level types.
