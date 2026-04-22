@@ -396,13 +396,7 @@ fn unmarshal_struct(buf voidptr, struct_type types.Struct, ffi_t &ffi.Type) !bc.
 }
 
 fn (mut f FFI) rtype_for(ffi_fn bc.FFIFn, mut ctx FFICallCtx) !&ffi.Type {
-	fn_rt_type := ffi_fn.type.return_type or {
-		// ffi.type_void_ref has size=0, but libffi's ffi_type_void has size=1
-		// (GCC sizeof(void)=1). size=0 triggers initialize_aggregate which
-		// fails because elements=nil, causing FFI_BAD_TYPEDEF. Use the real
-		// C symbol directly.
-		return unsafe { &ffi.Type(voidptr(&C.ffi_type_void)) }
-	}
+	fn_rt_type := ffi_fn.type.return_type or { return ffi.type_void_ref }
 
 	if fn_rt_type is types.Pointer {
 		return ffi.type_pointer_ref
