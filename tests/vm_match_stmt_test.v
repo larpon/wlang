@@ -9,5 +9,5 @@ fn test_last_popped_values_of_match_stmts() {
 		"match 'b' { 'a' { 10 } 'b' { 20 } else { 30 } }": Value(20)
 		"match 'z' { 'a' { 10 } 'b' { 20 } else { 30 } }": Value(30)
 	}
-	asserts.expect_popped_value(code_and_result)!
+	asserts.expect_last_popped_value(code_and_result)!
 }

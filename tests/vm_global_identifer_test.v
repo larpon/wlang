@@ -17,7 +17,7 @@ fn test_last_popped_values_of_global_declared_idents() {
 	code_and_result_pop := {
 		'x := 5 * 5; if x > 10 { y := x * 2; y }': Value(50)
 	}
-	asserts.expect_popped_value(code_and_result_pop)!
+	asserts.expect_last_popped_value(code_and_result_pop)!
 }
 
 fn test_chunk_state_of_two_mutable_global_idents() {

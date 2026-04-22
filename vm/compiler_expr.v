@@ -926,7 +926,9 @@ pub fn (mut c Compiler) if_expr(expr ast.IfExpr) {
 
 	if_returns := c.get_last_op() in c_return_op_codes
 
-	if c.is_last_op(.pop) {
+	// For if-expressions: (`var := if <expr> { x } else { y }`), remove trailing pop so branch value is left on the stack.
+	// For if-statements: keep it so e.g. call return values are properly discarded.
+	if expr.is_expr && c.is_last_op(.pop) {
 		c.remove_last_op()
 	}
 
@@ -956,7 +958,7 @@ pub fn (mut c Compiler) if_expr(expr ast.IfExpr) {
 			c.stmt(expr_elif.body) // "Consequence" -> else if { <consequence> }
 			elseif_returns := c.get_last_op() in c_return_op_codes
 
-			if c.is_last_op(.pop) {
+			if expr.is_expr && c.is_last_op(.pop) {
 				c.remove_last_op()
 			}
 
@@ -979,7 +981,7 @@ pub fn (mut c Compiler) if_expr(expr ast.IfExpr) {
 			c.emit_op(.pop) // eat if condition left on the stack.
 		}
 		c.stmt(expr.else) // "Alternative" -> else { <alternative> }
-		if c.is_last_op(.pop) {
+		if expr.is_expr && c.is_last_op(.pop) {
 			c.remove_last_op()
 		}
 	} else {
