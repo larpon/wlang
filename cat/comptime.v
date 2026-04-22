@@ -7,7 +7,7 @@ import w.vm
 import w.ast
 import w.lexer
 import w.parser
-import w.facts as _ { Facts, ScopeKey, StatsComptime }
+import w.facts as _ { Facts, FindConfig, ScopeKey, StatsComptime }
 import w.types
 import w.bytecode as bc
 import w.errors
@@ -664,10 +664,13 @@ fn (mut c Cat) comptime_const_expr(mut code_ast ast.AST) ! {
 							})
 						}
 					} else {
-						code_ast.error('undefined compile-time define `@d.${e.ident}` (pass `-d ${e.ident}` or `-d ${e.ident}=value`)',
-							pos: e.pos
-						)
-						return
+						// Replace with ErrorExpr - if this node survives $if branch
+						// pruning (i.e. it's in a taken branch), the compiler will
+						// report the error. If it's in an untaken branch, it's discarded.
+						ast.Expr(ast.ErrorExpr{
+							pos:   e.pos
+							value: w.make_error(.ast, 'undefined compile-time define `@d.${e.ident}` (pass `-d ${e.ident}` or `-d ${e.ident}=value`)')
+						})
 					}
 				}
 				else {
@@ -686,6 +689,22 @@ fn (mut c Cat) comptime_const_expr(mut code_ast ast.AST) ! {
 
 // comptime_eval_bool evaluates a compile-time expression in a temporary VM and returns the boolean result.
 fn (mut c Cat) comptime_eval_bool(mut code_ast ast.AST, cond ast.ExprId) !bool {
+	// Bare identifiers in $if are compile-time flags:
+	// - Found in `-d` defines: `-d flag` -> `true`, `-d flag=false` -> `false`
+	// - Found as a `::` constant: fall through to VM evaluation
+	// - Neither: flag is not set -> `false` (same as V's $if behavior)
+	cond_expr := code_ast.expr(cond)
+	if cond_expr is ast.IdentExpr {
+		if val := c.facts.defines[cond_expr.value] {
+			return val != 'false'
+		}
+		obj, _ := c.facts.find_object(cond_expr.value, ScopeKey.from_id(code_ast.scope_id),
+			FindConfig{})
+		if obj == none {
+			return false
+		}
+	}
+
 	wtrace := c.wtrace.bump_level()
 
 	mut nc := vm.make_compiler(vm.CompilerConfig{ wtrace: wtrace, facts: c.facts })
@@ -1504,6 +1523,7 @@ pub fn comptime_stats_expr(a &ast.AST, expr ast.Expr) StatsComptime {
 		ast.FloatLitExpr {}
 		ast.StringExpr {}
 		ast.IdentExpr {}
+		ast.ErrorExpr {}
 		ast.CompTimeConstExpr {
 			sc.const_expr++
 		}

@@ -636,8 +636,8 @@ or how much can be done at run time...')
 		ast.IfExpr {
 			c.if_expr(expr)
 		}
-		else {
-			panic('(${@FILE_LINE}) unimplemented expr: ${expr}')
+		ast.ErrorExpr {
+			c.error(expr.value.text, pos: expr.pos, details: expr.value.details)
 		}
 	}
 }
