@@ -122,6 +122,24 @@ fn main() { println(game_timeout) }'
 fn main() { println(game_timeout) }'
 		expected: '5\n'
 	},
+	DefineCase{
+		name:     'else-if chain: first flag set'
+		defines:  ['-d', 'a']
+		code:     r'fn main() { $if a { println("a") } $else $if b { println("b") } $else { println("none") } }'
+		expected: 'a\n'
+	},
+	DefineCase{
+		name:     'else-if chain: second flag set'
+		defines:  ['-d', 'b']
+		code:     r'fn main() { $if a { println("a") } $else $if b { println("b") } $else { println("none") } }'
+		expected: 'b\n'
+	},
+	DefineCase{
+		name:     'else-if chain: no flags set'
+		defines:  []
+		code:     r'fn main() { $if a { println("a") } $else $if b { println("b") } $else { println("none") } }'
+		expected: 'none\n'
+	},
 ]
 
 fn run_cases(w_bin string, cases []DefineCase, use_e_flag bool) {
