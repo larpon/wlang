@@ -86,16 +86,56 @@ const c_define_cases = [
 	},
 ]
 
-fn test_defines() {
-	w_bin := build_w()
+// Cases that use $if/$else with bare identifiers need -e with single-quoted
+// shell args to prevent shell $ expansion.
+const c_define_flag_cases = [
+	DefineCase{
+		name:     'bare -d flag takes true branch'
+		defines:  ['-d', 'myflag']
+		code:     r'fn main() { $if myflag { println("yes") } $else { println("no") } }'
+		expected: 'yes\n'
+	},
+	DefineCase{
+		name:     'bare -d flag=false takes else branch'
+		defines:  ['-d', 'myflag=false']
+		code:     r'fn main() { $if myflag { println("yes") } $else { println("no") } }'
+		expected: 'no\n'
+	},
+	DefineCase{
+		name:     'const false takes else branch'
+		defines:  []
+		code:     r'myflag :: false
+fn main() { $if myflag { println("yes") } $else { println("no") } }'
+		expected: 'no\n'
+	},
+	DefineCase{
+		name:     'undefined @d in untaken branch uses default'
+		defines:  []
+		code:     r'$if timeout { game_timeout :: @d.timeout } $else { game_timeout :: 10 }
+fn main() { println(game_timeout) }'
+		expected: '10\n'
+	},
+	DefineCase{
+		name:     'defined @d in taken branch uses override'
+		defines:  ['-d', 'timeout=5']
+		code:     r'$if timeout { game_timeout :: @d.timeout } $else { game_timeout :: 10 }
+fn main() { println(game_timeout) }'
+		expected: '5\n'
+	},
+]
 
+fn run_cases(w_bin string, cases []DefineCase, use_e_flag bool) {
 	mut errs := []string{}
-	for case in c_define_cases {
+	for case in cases {
 		mut args := ['"${w_bin}"']
 		for d in case.defines {
 			args << '"${d}"'
 		}
-		args << '"${case.code}"'
+		if use_e_flag {
+			args << "-e '${case.code}'"
+		} else {
+			args << '"${case.code}"'
+		}
 		cmd := args.join(' ')
 		res := os.execute(cmd)
 		if res.exit_code != 0 {
@@ -115,6 +155,14 @@ fn test_defines() {
 		}
 		assert false, '${errs.len} define test(s) failed'
 	}
+}
+
+fn test_defines() {
+	run_cases(build_w(), c_define_cases, false)
+}
+
+fn test_comptime_define_flags() {
+	run_cases(build_w(), c_define_flag_cases, true)
 }
 
 fn test_undefined_define_error() {
