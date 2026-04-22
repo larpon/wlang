@@ -31,11 +31,7 @@ fn seconds_to_frames(s f32) int {
 }
 
 // Override with: cmd/w -d timeout=15.0 examples/sdl_compile_time_invaders.w
-$if timeout {
-	game_timeout :: @d.timeout
-} $else {
-	game_timeout :: 10.0
-}
+game_timeout :: $if timeout { @d.timeout } $else { 10.0 }
 game_frames :: $run seconds_to_frames(game_timeout)
 splash_frames :: $run seconds_to_frames(1.5)
 

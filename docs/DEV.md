@@ -33,3 +33,5 @@ use V at this commit.
 
 ### Next up TODO
 
+* comptime_top_level has *a lot* in common with the comptime walk functions they Should share logic somehow
+

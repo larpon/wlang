@@ -451,9 +451,8 @@ pub fn (mut p Parser) match_expr(is_expr bool) ast.ExprId {
 	})
 }
 
-// comptime_if_stmt parses `<expr> <{block stmt}>`, the `$if` has already been parsed...
-// TODO: consider merging with `p.if_stmt/0` ...
-pub fn (mut p Parser) comptime_if_stmt() ast.StmtId {
+// comptime_if_expr parses `<cond> { ... } $else { ... }` after `$if` has been consumed.
+pub fn (mut p Parser) comptime_if_expr(is_expr bool) ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -462,7 +461,6 @@ pub fn (mut p Parser) comptime_if_stmt() ast.StmtId {
 	start_pos := p.cur().pos()
 
 	condition := p.expr(.lowest)
-
 	body_stmt := p.block_stmt()
 
 	mut elseif := []ast.ElseIf{}
@@ -470,65 +468,69 @@ pub fn (mut p Parser) comptime_if_stmt() ast.StmtId {
 	for !p.done() && p.cur().kind == .dollar && p.peek(1).lexeme == 'else' {
 		elseif_pos := p.cur().pos()
 		p.expect(.dollar) or {
-			return p.error_stmt('(${@FILE_LINE}) could not parse \$ in `\$else` statement: ${err.msg()}',
+			return p.error_expr('(${@FILE_LINE}) could not parse \$ in `\$else`: ${err.msg()}',
 				pos: elseif_pos
 			)
 		}
 		p.expect(.ident) or {
-			return p.error_stmt('(${@FILE_LINE}) could not parse else in `\$else` statement: ${err.msg()}',
+			return p.error_expr('(${@FILE_LINE}) could not parse else in `\$else`: ${err.msg()}',
 				pos: elseif_pos
 			)
 		}
 
 		if p.cur().kind == .dollar && p.peek(1).lexeme == 'if' {
-			// `$else $if <cond> { ... }`
 			p.expect(.dollar) or {
-				return p.error_stmt('(${@FILE_LINE}) could not parse \$ in `\$else \$if` statement: ${err.msg()}',
+				return p.error_expr('(${@FILE_LINE}) could not parse \$ in `\$else \$if`: ${err.msg()}',
 					pos: p.cur().pos()
 				)
 			}
 			p.expect(.ident) or {
-				return p.error_stmt('(${@FILE_LINE}) could not parse if in `\$else \$if` statement: ${err.msg()}',
+				return p.error_expr('(${@FILE_LINE}) could not parse if in `\$else \$if`: ${err.msg()}',
 					pos: p.cur().pos()
 				)
 			}
-
-			elseif_condition := p.expr(.lowest)
-			elseif_body := p.block_stmt()
-
 			elseif << ast.ElseIf{
 				pos:  elseif_pos
-				cond: elseif_condition
-				body: elseif_body
+				cond: p.expr(.lowest)
+				body: p.block_stmt()
 			}
 		} else if p.cur().kind == .key_if {
-			// `$else if` - missing `$` before `if`
-			return p.error_stmt('unexpected `if` after `\$else`, did you mean `\$else \$if`?',
+			return p.error_expr('unexpected `if` after `\$else`, did you mean `\$else \$if`?',
 				pos: p.cur().pos()
 			)
 		} else {
-			// `$else { ... }`
 			else_stmt = p.block_stmt()
 			break
 		}
 	}
 
-	// Check for bare `else` without `$` after `$if` body
 	if p.cur().kind == .key_else {
-		return p.error_stmt('unexpected `else` after `\$if` body, did you mean `\$else`?',
+		return p.error_expr('unexpected `else` after `\$if` body, did you mean `\$else`?',
 			pos: p.cur().pos()
 		)
 	}
 
+	return p.ast.make_expr(ast.IfExpr{
+		pos:     start_pos
+		is_expr: is_expr
+		cond:    condition
+		body:    body_stmt
+		elseif:  elseif
+		else:    else_stmt
+	})
+}
+
+// comptime_if_stmt wraps comptime_if_expr as a statement.
+pub fn (mut p Parser) comptime_if_stmt() ast.StmtId {
+	$if trace_parser ? {
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
+	}
+	start_pos := p.cur().pos()
 	return p.ast.make_stmt(ast.ExprStmt{
 		pos:  start_pos
-		expr: p.ast.make_expr(ast.IfExpr{
-			pos:    start_pos
-			cond:   condition
-			body:   body_stmt
-			elseif: elseif
-			else:   else_stmt
-		})
+		expr: p.comptime_if_expr(false)
 	})
 }
 

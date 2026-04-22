@@ -1433,6 +1433,20 @@ pub fn (mut p Parser) comp_time_expr() ast.ExprId {
 		)
 	}
 
+	// $if in expression position: `x :: $if flag { a } $else { b }`
+	if compile_time_ident == .if {
+		inner := p.comptime_if_expr(true)
+		p.index-- // compensate for primary_expr's defer { p.next() }
+		if p.mode == .normal {
+			p.facts.stats.comptime.if_expr++
+		}
+		return p.ast.make_expr(ast.CompTimeExpr{
+			pos:   start_pos
+			ident: compile_time_ident
+			expr:  inner
+		})
+	}
+
 	// Use higher binding power for $sizeof so that `$sizeof(int) + x` doesn't consume `+ x` as part of sizeof's inner expression.
 	bp := if compile_time_ident == .sizeof { token.Precedence.call } else { token.Precedence.ltgt }
 	expr := p.expr(bp) // TODO: the .ltgt may not work for all cases, it was adjusted for `assert $run ... == 24` in "tests/vm/compile_time_assert_run_const_in_main.w"

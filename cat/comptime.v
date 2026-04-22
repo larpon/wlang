@@ -161,6 +161,23 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 								return error('(${@FILE_LINE}) CompTimeExpr "${value_expr.ident}" failed: ${err.msg()}')
 							}
 						}
+						.if {
+							c.facts.stats.comptime.if_expr--
+							if_expr := code_ast.expr(value_expr.expr)
+							if if_expr is ast.IfExpr {
+								bc_value := c.comptime_eval_bool(mut code_ast, if_expr.cond)!
+								branch := if bc_value { if_expr.body } else { if_expr.else }
+								if branch != ast.c_nothing {
+									block := code_ast.stmt(branch) as ast.BlockStmt
+									if block.body.len > 0 {
+										last_stmt := code_ast.stmt(block.body.last())
+										if last_stmt is ast.ExprStmt {
+											val = last_stmt.expr
+										}
+									}
+								}
+							}
+						}
 						.sizeof {
 							val = c.comptime_expr_sizeof(mut code_ast, value_expr) or {
 								return error('(${@FILE_LINE}) CompTimeExpr "${value_expr.ident}" failed: ${err.msg()}')
@@ -1121,6 +1138,31 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 								hints:    cur_stmt.hints
 							})
 						}
+						.if {
+							c.facts.stats.comptime.if_expr--
+							if_expr := code_ast.expr(cur_value.expr)
+							if if_expr is ast.IfExpr {
+								bc_value := c.comptime_eval_bool(mut code_ast, if_expr.cond)!
+								branch := if bc_value { if_expr.body } else { if_expr.else }
+								mut new_val := cur_stmt.value
+								if branch != ast.c_nothing {
+									block := code_ast.stmt(branch) as ast.BlockStmt
+									if block.body.len > 0 {
+										last_stmt := code_ast.stmt(block.body.last())
+										if last_stmt is ast.ExprStmt {
+											new_val = last_stmt.expr
+										}
+									}
+								}
+								code_ast.set_stmt(stmt_id, ast.DeclStmt{
+									pos:      cur_stmt.pos
+									ident:    cur_stmt.ident
+									scope_id: cur_stmt.scope_id
+									value:    new_val
+									hints:    cur_stmt.hints
+								})
+							}
+						}
 						.sizeof {
 							new_val := c.comptime_expr_sizeof(mut code_ast, cur_value) or {
 								code_ast.error('(${@FILE_LINE}) ${err.msg()}',
@@ -1511,6 +1553,9 @@ pub fn comptime_stats_expr(a &ast.AST, expr ast.Expr) StatsComptime {
 			match expr.ident {
 				.run {
 					sc.run_expr++
+				}
+				.if {
+					sc.if_expr++
 				}
 				.sizeof {
 					sc.sizeof_expr++

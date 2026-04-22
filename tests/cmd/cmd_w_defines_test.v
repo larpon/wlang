@@ -140,6 +140,42 @@ fn main() { println(game_timeout) }'
 		code:     r'fn main() { $if a { println("a") } $else $if b { println("b") } $else { println("none") } }'
 		expected: 'none\n'
 	},
+	DefineCase{
+		name:     r'inline $if expr: true branch'
+		defines:  []
+		code:     r'x :: $if true { 10 } $else { 20 }; fn main() { println(x) }'
+		expected: '10\n'
+	},
+	DefineCase{
+		name:     r'inline $if expr: false branch'
+		defines:  []
+		code:     r'x :: $if false { 10 } $else { 20 }; fn main() { println(x) }'
+		expected: '20\n'
+	},
+	DefineCase{
+		name:     r'inline $if expr: -d flag'
+		defines:  ['-d', 'myflag']
+		code:     r'x :: $if myflag { 42 } $else { 0 }; fn main() { println(x) }'
+		expected: '42\n'
+	},
+	DefineCase{
+		name:     r'inline $if expr: const condition'
+		defines:  []
+		code:     r'mode :: 2; x :: $if mode == 1 { 10 } $else { 20 }; fn main() { println(x) }'
+		expected: '20\n'
+	},
+	DefineCase{
+		name:     r'inline $if expr: undefined @d in untaken branch'
+		defines:  []
+		code:     r'x :: $if timeout { @d.timeout } $else { 10 }; fn main() { println(x) }'
+		expected: '10\n'
+	},
+	DefineCase{
+		name:     r'inline $if expr: defined @d in taken branch'
+		defines:  ['-d', 'timeout=5']
+		code:     r'x :: $if timeout { @d.timeout } $else { 10 }; fn main() { println(x) }'
+		expected: '5\n'
+	},
 ]
 
 fn run_cases(w_bin string, cases []DefineCase, use_e_flag bool) {
