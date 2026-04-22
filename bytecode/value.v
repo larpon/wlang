@@ -555,264 +555,298 @@ pub fn (v Value) eq(a Value) Value {
 	return false
 }
 
-pub fn (l Value) lt(r Value) Value {
-	match r {
-		f64, int {}
-		else {
-			panic('(${@FILE_LINE}) Value.lt(r) can not do "${l.literal()}" < "${r.literal()}"')
-		}
-	}
-	match l {
-		bool {
-			panic('(${@FILE_LINE}) Value.lt can not do "bool" < "${r.literal()}"')
-		}
+fn numeric_to_int(v Value) int {
+	return match v {
 		int {
-			if r is int {
-				return l < r
-			}
-			if r is f64 {
-				return l < r
-			}
+			int(v)
+		}
+		i8 {
+			int(v)
+		}
+		i16 {
+			int(v)
+		}
+		i32 {
+			int(v)
+		}
+		i64 {
+			int(v)
+		}
+		isize {
+			int(v)
+		}
+		u8 {
+			int(v)
+		}
+		u16 {
+			int(v)
+		}
+		u32 {
+			int(v)
+		}
+		u64 {
+			int(v)
+		}
+		usize {
+			int(v)
+		}
+		f32 {
+			int(v)
 		}
 		f64 {
-			if r is f64 {
-				return l < r
-			}
-			if r is int {
-				return l < r
-			}
+			int(v)
 		}
 		else {
-			panic('${l.type_name()} < ${l.type_name()} not possible')
+			panic('(${@FILE_LINE}) cannot convert ${v.type_name()} to int')
 		}
 	}
-	return false
+}
+
+fn numeric_to_f64(v Value) f64 {
+	return match v {
+		int {
+			f64(v)
+		}
+		i8 {
+			f64(v)
+		}
+		i16 {
+			f64(v)
+		}
+		i32 {
+			f64(v)
+		}
+		i64 {
+			f64(v)
+		}
+		isize {
+			f64(v)
+		}
+		u8 {
+			f64(v)
+		}
+		u16 {
+			f64(v)
+		}
+		u32 {
+			f64(v)
+		}
+		u64 {
+			f64(v)
+		}
+		usize {
+			f64(v)
+		}
+		f32 {
+			f64(v)
+		}
+		f64 {
+			f64(v)
+		}
+		else {
+			panic('(${@FILE_LINE}) cannot convert ${v.type_name()} to f64')
+		}
+	}
+}
+
+pub fn (v Value) is_float() bool {
+	return v is f32 || v is f64
+}
+
+pub fn (v Value) is_numeric() bool {
+	return match v {
+		int, i8, i16, i32, i64, isize, u8, u16, u32, u64, usize, f32, f64 { true }
+		else { false }
+	}
+}
+
+pub fn (l Value) lt(r Value) Value {
+	if l is int && r is int {
+		return l < r
+	}
+	if l is f64 && r is f64 {
+		return l < r
+	}
+	if !l.is_numeric() || !r.is_numeric() {
+		panic('(${@FILE_LINE}) Value.lt can not do (${l.type_name()} < ${r.type_name()}) "${l.literal()}" < "${r.literal()}"')
+	}
+	if l.is_float() || r.is_float() {
+		return numeric_to_f64(l) < numeric_to_f64(r)
+	}
+	return numeric_to_int(l) < numeric_to_int(r)
 }
 
 pub fn (l Value) gt(r Value) Value {
-	match r {
-		f64, int {}
-		else {
-			panic('(${@FILE_LINE}) Value.lt(r) can not do "${l.literal()}" > "${r.literal()}"')
-		}
+	if l is int && r is int {
+		return l > r
 	}
-	match l {
-		bool {
-			panic('(${@FILE_LINE}) Value.lt can not do "bool" > "${r.literal()}"')
-		}
-		int {
-			if r is int {
-				return l > r
-			}
-			if r is f64 {
-				return l > r
-			}
-		}
-		f64 {
-			if r is f64 {
-				return l > r
-			}
-			if r is int {
-				return l > r
-			}
-		}
-		else {
-			panic('${l.type_name()} > ${l.type_name()} not possible')
-		}
+	if l is f64 && r is f64 {
+		return l > r
 	}
-	return false
+	if !l.is_numeric() || !r.is_numeric() {
+		panic('(${@FILE_LINE}) Value.gt can not do (${l.type_name()} > ${r.type_name()}) "${l.literal()}" > "${r.literal()}"')
+	}
+	if l.is_float() || r.is_float() {
+		return numeric_to_f64(l) > numeric_to_f64(r)
+	}
+	return numeric_to_int(l) > numeric_to_int(r)
 }
 
 pub fn (l Value) add(r Value) Value {
+	if l is int && r is int {
+		return l + r
+	}
 	if l is Pointer {
-		// Pointer arithmetic: Pointer + int -> Pointer
-		return Value(Pointer.make((l as Pointer) + u64(r as int)))
+		return Value(Pointer.make((l as Pointer) + u64(numeric_to_int(r))))
 	}
-	if !(l is Struct && (l as Struct).is_builtin_type(.string)) {
-		match r {
-			f64, int {}
-			Pointer {
-				// int + Pointer -> Pointer
-				return Value(Pointer.make(u64(l as int) + (r as Pointer)))
-			}
-			else {
-				panic('(${@FILE_LINE}) Value.add can not add (${l.type_name()} + ${r.type_name()}) "${l.literal()}" + "${r.literal()}"')
-			}
-		}
+	if r is Pointer {
+		return Value(Pointer.make(u64(numeric_to_int(l)) + (r as Pointer)))
 	}
-	return match l {
-		int {
-			int(l) + int(r as int)
+	if l is Struct && (l as Struct).is_builtin_type(.string) {
+		ls := (l as Struct).wstring_to_vstring()
+		rs := if r is Struct && r.is_builtin_type(.string) {
+			r.wstring_to_vstring()
+		} else {
+			r.string()
 		}
-		f64 {
-			f64(l) + f64(r as f64)
-		}
-		Struct {
-			if l.is_builtin_type(.string) {
-				ls := l.wstring_to_vstring()
-				rs := if r is Struct && r.is_builtin_type(.string) {
-					r.wstring_to_vstring()
-				} else {
-					r.string()
-				}
-				return w_string_value('${ls}${rs}')
-			}
-			panic('(${@FILE_LINE}) Value.add can not add struct "${Value(l).literal()}" + "${r.literal()}"')
-		}
-		else {
-			panic('(${@FILE_LINE}) Value.add can not add (${l.type_name()} + ${r.type_name()}) "${l.literal()}" + "${r.literal()}"')
-		}
+		return w_string_value('${ls}${rs}')
 	}
+	if l is f64 && r is f64 {
+		return l + r
+	}
+	if !l.is_numeric() || !r.is_numeric() {
+		panic('(${@FILE_LINE}) Value.add can not add (${l.type_name()} + ${r.type_name()}) "${l.literal()}" + "${r.literal()}"')
+	}
+	if l.is_float() || r.is_float() {
+		return numeric_to_f64(l) + numeric_to_f64(r)
+	}
+	return numeric_to_int(l) + numeric_to_int(r)
 }
 
 pub fn (l Value) subtract(r Value) Value {
+	if l is int && r is int {
+		return l - r
+	}
 	if l is Pointer {
-		// Pointer arithmetic: Pointer - int -> Pointer
-		return Value(Pointer.make((l as Pointer) - u64(r as int)))
+		return Value(Pointer.make((l as Pointer) - u64(numeric_to_int(r))))
 	}
-	match r {
-		f64, int {}
-		else {
-			panic('(${@FILE_LINE}) Value.subtract(r) can not subtract (${l.type_name()} - ${r.type_name()}) "${l.literal()}" - "${r.literal()}"')
-		}
+	if l is f64 && r is f64 {
+		return l - r
 	}
-	return match l {
-		int {
-			int(l) - int(r as int)
-		}
-		f64 {
-			f64(l) - f64(r as f64)
-		}
-		else {
-			panic('(${@FILE_LINE}) Value.subtract can not subtract (${l.type_name()} - ${r.type_name()}) "${l.literal()}" - "${r.literal()}"')
-		}
+	if !l.is_numeric() || !r.is_numeric() {
+		panic('(${@FILE_LINE}) Value.subtract can not subtract (${l.type_name()} - ${r.type_name()}) "${l.literal()}" - "${r.literal()}"')
 	}
+	if l.is_float() || r.is_float() {
+		return numeric_to_f64(l) - numeric_to_f64(r)
+	}
+	return numeric_to_int(l) - numeric_to_int(r)
 }
 
 pub fn (l Value) multiply(r Value) Value {
-	match r {
-		f64, int {}
-		else {
-			panic('(${@FILE_LINE}) Value.multiply(r) can not multiply (${l.type_name()} * ${r.type_name()}) "${l.literal()}" * "${r.literal()}"')
-		}
+	if l is int && r is int {
+		return l * r
 	}
-	return match l {
-		int {
-			int(l) * int(r as int)
-		}
-		f64 {
-			f64(l) * f64(r as f64)
-		}
-		else {
-			panic('(${@FILE_LINE}) Value.multiply can not multiply (${l.type_name()} * ${r.type_name()}) "${l.literal()}" * "${r.literal()}"')
-		}
+	if l is f64 && r is f64 {
+		return l * r
 	}
+	if !l.is_numeric() || !r.is_numeric() {
+		panic('(${@FILE_LINE}) Value.multiply can not multiply (${l.type_name()} * ${r.type_name()}) "${l.literal()}" * "${r.literal()}"')
+	}
+	if l.is_float() || r.is_float() {
+		return numeric_to_f64(l) * numeric_to_f64(r)
+	}
+	return numeric_to_int(l) * numeric_to_int(r)
 }
 
 pub fn (l Value) divide(r Value) Value {
-	match r {
-		f64, int {}
-		else {
-			panic('(${@FILE_LINE}) Value.divide(r) can not divide (${l.type_name()} / ${r.type_name()}) "${l.literal()}" / "${r.literal()}"')
-		}
+	if l is int && r is int {
+		return l / r
 	}
-	return match l {
-		int {
-			int(l) / int(r as int)
-		}
-		f64 {
-			f64(l) / f64(r as f64)
-		}
-		else {
-			panic('(${@FILE_LINE}) Value.divide can not divide (${l.type_name()} / ${r.type_name()}) "${l.literal()}" / "${r.literal()}"')
-		}
+	if l is f64 && r is f64 {
+		return l / r
 	}
+	if !l.is_numeric() || !r.is_numeric() {
+		panic('(${@FILE_LINE}) Value.divide can not divide (${l.type_name()} / ${r.type_name()}) "${l.literal()}" / "${r.literal()}"')
+	}
+	if l.is_float() || r.is_float() {
+		return numeric_to_f64(l) / numeric_to_f64(r)
+	}
+	return numeric_to_int(l) / numeric_to_int(r)
 }
 
 pub fn (l Value) bit_and(r Value) Value {
-	return match l {
-		int {
-			int(l) & int(r as int)
-		}
-		else {
-			panic('(${@FILE_LINE}) Value.bit_and can not apply (${l.type_name()} & ${r.type_name()}) "${l.literal()}" & "${r.literal()}"')
-		}
+	if l is int && r is int {
+		return l & r
 	}
+	if !l.is_numeric() || !r.is_numeric() {
+		panic('(${@FILE_LINE}) Value.bit_and can not apply (${l.type_name()} & ${r.type_name()}) "${l.literal()}" & "${r.literal()}"')
+	}
+	return numeric_to_int(l) & numeric_to_int(r)
 }
 
 pub fn (l Value) bit_or(r Value) Value {
-	return match l {
-		int {
-			int(l) | int(r as int)
-		}
-		else {
-			panic('(${@FILE_LINE}) Value.bit_or can not apply (${l.type_name()} | ${r.type_name()}) "${l.literal()}" | "${r.literal()}"')
-		}
+	if l is int && r is int {
+		return l | r
 	}
+	if !l.is_numeric() || !r.is_numeric() {
+		panic('(${@FILE_LINE}) Value.bit_or can not apply (${l.type_name()} | ${r.type_name()}) "${l.literal()}" | "${r.literal()}"')
+	}
+	return numeric_to_int(l) | numeric_to_int(r)
 }
 
 pub fn (l Value) bit_xor(r Value) Value {
-	return match l {
-		int {
-			int(l) ^ int(r as int)
-		}
-		else {
-			panic('(${@FILE_LINE}) Value.bit_xor can not apply (${l.type_name()} ^ ${r.type_name()}) "${l.literal()}" ^ "${r.literal()}"')
-		}
+	if l is int && r is int {
+		return l ^ r
 	}
+	if !l.is_numeric() || !r.is_numeric() {
+		panic('(${@FILE_LINE}) Value.bit_xor can not apply (${l.type_name()} ^ ${r.type_name()}) "${l.literal()}" ^ "${r.literal()}"')
+	}
+	return numeric_to_int(l) ^ numeric_to_int(r)
 }
 
 pub fn (v Value) bit_not() Value {
-	return match v {
-		int {
-			~int(v)
-		}
-		else {
-			panic('(${@FILE_LINE}) Value.bit_not can not apply ~"${v.literal()}"')
-		}
+	if !v.is_numeric() {
+		panic('(${@FILE_LINE}) Value.bit_not can not apply ~"${v.literal()}"')
 	}
+	return ~numeric_to_int(v)
 }
 
 pub fn (l Value) shl(r Value) Value {
-	return match l {
-		int {
-			int(u32(l) << u32(r as int))
-		}
-		else {
-			panic('(${@FILE_LINE}) Value.shl can not apply (${l.type_name()} << ${r.type_name()}) "${l.literal()}" << "${r.literal()}"')
-		}
+	if l is int && r is int {
+		return int(u32(l) << u32(r))
 	}
+	if !l.is_numeric() || !r.is_numeric() {
+		panic('(${@FILE_LINE}) Value.shl can not apply (${l.type_name()} << ${r.type_name()}) "${l.literal()}" << "${r.literal()}"')
+	}
+	return int(u32(numeric_to_int(l)) << u32(numeric_to_int(r)))
 }
 
 pub fn (l Value) shr(r Value) Value {
-	return match l {
-		int {
-			int(l) >> int(r as int)
-		}
-		else {
-			panic('(${@FILE_LINE}) Value.shr can not apply (${l.type_name()} >> ${r.type_name()}) "${l.literal()}" >> "${r.literal()}"')
-		}
+	if l is int && r is int {
+		return l >> r
 	}
+	if !l.is_numeric() || !r.is_numeric() {
+		panic('(${@FILE_LINE}) Value.shr can not apply (${l.type_name()} >> ${r.type_name()}) "${l.literal()}" >> "${r.literal()}"')
+	}
+	return numeric_to_int(l) >> numeric_to_int(r)
 }
 
 pub fn (l Value) ushr(r Value) Value {
-	return match l {
-		int {
-			int(u32(l) >> u32(r as int))
-		}
-		else {
-			panic('(${@FILE_LINE}) Value.ushr can not apply (${l.type_name()} >>> ${r.type_name()}) "${l.literal()}" >>> "${r.literal()}"')
-		}
+	if l is int && r is int {
+		return int(u32(l) >> u32(r))
 	}
+	if !l.is_numeric() || !r.is_numeric() {
+		panic('(${@FILE_LINE}) Value.ushr can not apply (${l.type_name()} >>> ${r.type_name()}) "${l.literal()}" >>> "${r.literal()}"')
+	}
+	return int(u32(numeric_to_int(l)) >> u32(numeric_to_int(r)))
 }
 
 pub fn (l Value) remainder(r Value) Value {
-	return match l {
-		int {
-			int(l) % int(r as int)
-		}
-		else {
-			panic('(${@FILE_LINE}) Value.remainder can not apply (${l.type_name()} % ${r.type_name()}) "${l.literal()}" % "${r.literal()}"')
-		}
+	if l is int && r is int {
+		return l % r
 	}
+	if !l.is_numeric() || !r.is_numeric() {
+		panic('(${@FILE_LINE}) Value.remainder can not apply (${l.type_name()} % ${r.type_name()}) "${l.literal()}" % "${r.literal()}"')
+	}
+	return numeric_to_int(l) % numeric_to_int(r)
 }
