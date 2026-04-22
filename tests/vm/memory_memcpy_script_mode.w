@@ -1,8 +1,5 @@
 $import mem
 
-// Regression test: script-mode $import mem with mem.memcpy must not trigger
-// a false positive in the cat sanity check for doubled module scope segments
-// (e.g. "mem.mem" substring matching "mem.memcpy").
 src := mem.malloc(4)
 src[0] = 10
 src[1] = 20
