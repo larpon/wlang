@@ -4,6 +4,7 @@ module parser
 
 import w
 import w.ast
+import w.facts as _ { Facts, ScopeKey }
 import w.types
 
 pub fn (mut p Parser) fn_type() !types.FnType {
@@ -93,6 +94,15 @@ pub fn (mut p Parser) type() types.Type {
 }
 
 pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) types.Type {
+	return infer_type_from_expr(p.facts, p.ast, p.facts.key, expr) or {
+		return p.error_type(err.msg(), pos: expr.pos_bug())
+	}
+}
+
+// infer_type_from_expr returns the type of an expression if it can be:
+// 1. inferred from a literal.
+// 2. if the type system already has it recorded.
+pub fn infer_type_from_expr(facts &Facts, code_ast &ast.AST, key ScopeKey, expr ast.Expr) !types.Type {
 	return match expr {
 		ast.ErrorExpr {
 			types.Err{
@@ -115,10 +125,8 @@ pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) types.Type {
 			types.String(0)
 		}
 		ast.UnionOrStructInitExpr {
-			type_type, _ := p.facts.find_type_or_error(expr.type_ident, p.facts.key) or {
-				return p.error_type('(${@FILE_LINE}) unknown type for struct/union init "${expr.type_ident}": ${err.msg()}',
-					pos: expr.pos
-				)
+			type_type, _ := facts.find_type_or_error(expr.type_ident, key) or {
+				return error('(${@FILE_LINE}) unknown type for struct/union init "${expr.type_ident}": ${err.msg()}')
 			}
 			type_type
 		}
@@ -135,18 +143,17 @@ pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) types.Type {
 			// }
 		}
 		ast.IdentExpr {
-			type_type, _ := p.facts.find_type(expr.value, p.facts.key)
+			ident_key := ScopeKey.from_id(expr.scope_id)
+			type_type, _ := facts.find_type(expr.value, ident_key)
 			if t := type_type {
 				t
 			} else {
-				// Not a type name - look up as variable and return its declared type
-				var_opt, _ := p.facts.find_var(expr.value, p.facts.key)
+				// Not a type name. Look up as variable and return that if found
+				var_opt, _ := facts.find_var(expr.value, ident_key)
 				if var_opt != none {
 					var_opt.type
 				} else {
-					return p.error_type('(${@FILE_LINE}) unknown type for ident "${expr.value}"',
-						pos: expr.pos
-					)
+					return error('(${@FILE_LINE}) unknown type for ident "${expr.value}"')
 				}
 			}
 		}
@@ -156,19 +163,18 @@ pub fn (mut p Parser) infer_type_from_expr(expr ast.Expr) types.Type {
 				.eq, .ne, .gt, .lt, .ge, .le] {
 				types.Type(types.primitive(.bool))
 			} else {
-				p.infer_type_from_expr(p.ast.expr(expr.left))
+				infer_type_from_expr(facts, code_ast, key, code_ast.expr(expr.left))!
 			}
 		}
 		ast.PrefixExpr {
 			match expr.operator.kind {
 				.dash, .plus, .bit_not {
 					// Handle: !/+/-/~<right>
-					p.infer_type_from_expr(p.ast.expr(expr.right))
+					infer_type_from_expr(facts, code_ast, key, code_ast.expr(expr.right))!
 				}
 				.amp {
-					return p.error_type('`&Type{}` is not allowed inside array literals; declare a variable first: `p := &Type{}`, then use `[p, ...]`',
-						pos: expr.pos
-					)
+					// TODO: but `[&ref, ...]` should probably be allowed at some point?
+					return error('`&Type{}` is not allowed inside array literals; declare a variable first: `p := &Type{}`, then use `[p, ...]`')
 				}
 				else {
 					panic('Unexpected ${expr}')

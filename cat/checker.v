@@ -5,6 +5,7 @@ module cat
 import w
 import w.ast
 import w.types
+import w.parser
 import w.facts as _ { ScopeKey }
 
 $if time_cat ? || time_all ? {
@@ -130,7 +131,37 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr ast.Expr) {
 				)
 			}
 		}
+		ast.AssignExpr {
+			c.check_array_index_assign(mut code_ast, expr)
+		}
 		else {}
+	}
+}
+
+// check_array_index_assign checks that `arr[i] = <expr>` has the same type as the array's element type.
+fn (c &Cat) check_array_index_assign(mut code_ast ast.AST, expr ast.AssignExpr) {
+	left := code_ast.expr(expr.left)
+	if left is ast.IndexExpr {
+		target := code_ast.expr(left.left)
+		if target is ast.IdentExpr {
+			var_opt, _ := c.facts.find_var(target.value, ScopeKey.from_id(target.scope_id))
+			if v := var_opt {
+				if v.type is types.Array {
+					expected := v.type.value_type
+					right := code_ast.expr(expr.right)
+					actual := parser.infer_type_from_expr(c.facts, code_ast, ScopeKey.from_id(code_ast.scope_id),
+						right) or {
+						// Give up and let error surface elsewhere
+						return
+					}
+					if actual.ident() != expected.ident() {
+						code_ast.errors << w.make_error(.cat, 'cannot assign value of type `${actual.ident()}` to array element of type `${expected.ident()}`',
+							pos: expr.pos
+						)
+					}
+				}
+			}
+		}
 	}
 }
 

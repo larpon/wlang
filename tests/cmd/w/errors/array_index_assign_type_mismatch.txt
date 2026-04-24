@@ -1,0 +1,5 @@
+run_file failed:
+array_index_assign_type_mismatch.w:3:10: error: cannot assign value of type `string` to array element of type `int`
+]
+  arr[0] = "hello"
+         ~
