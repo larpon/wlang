@@ -1,4 +1,4 @@
-import w.bytecode { OpCode, Value }
+import w.bytecode { OpCode, Value, w_string_value }
 import w.asserts
 
 fn test_last_popped_values_of_various_index_access_expressions() {
@@ -20,6 +20,38 @@ fn test_last_popped_values_of_various_index_access_expressions() {
 		'#{"one": 1, "two": 2, "three": 3}["o" + "ne"]': Value(1)
 	}
 	asserts.expect_last_popped_value(code_and_result)!
+}
+
+fn test_array_index_assignment() {
+	// int element arrays
+	int_cases := {
+		'arr := [1, 2, 3]; arr[1] = 42; arr[1]':                       Value(42)
+		'arr := [1, 2, 3]; arr[0] = 10; arr[2] = 30; arr[0] + arr[2]': Value(40)
+	}
+	asserts.expect_last_popped_value(int_cases)!
+
+	// f64 element arrays (float literals default to f64)
+	f64_cases := {
+		'arr := [1.5, 2.5, 3.5]; arr[1] = 9.5; arr[1]':                          Value(9.5)
+		'arr := [0.0, 0.0, 0.0]; arr[0] = 1.25; arr[2] = 2.75; arr[0] + arr[2]': Value(4.0)
+	}
+	asserts.expect_last_popped_value(f64_cases)!
+
+	// bool element arrays
+	bool_cases := {
+		'arr := [true, false, true]; arr[1] = true; arr[1]': Value(true)
+		'arr := [true, true, true]; arr[0] = false; arr[0]': Value(false)
+	}
+	asserts.expect_last_popped_value(bool_cases)!
+
+	// string element arrays (W strings are Structs; compared via w_string_value helper)
+	string_cases := {
+		'arr := ["a", "b", "c"]; arr[2] = "z"; arr[2]':     w_string_value('z')
+		'arr := ["hi", "there"]; arr[0] = "hello"; arr[0]': w_string_value('hello')
+	}
+	asserts.expect_last_popped_value(string_cases)!
+
+	// TODO: add arrays of i8/i16/i32/i64/isize/u8/u16/u32/u64/usize/f32/char/rune when casts are fixed
 }
 
 // assert_tail checks that the last `expected.len` bytes of `code` match `expected`.

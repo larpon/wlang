@@ -962,7 +962,8 @@ fn (mut c Cat) rewrite_enum_value_exprs(mut code_ast ast.AST) {
 // rewrite_array_exprs desugars array syntax into AST nodes for builtin array struct operations:
 // `a := []int{}` -> `a := __new_array(0, 0, ELEM_SIZE)`
 // `a := [1, 2, 3]` -> `a := __new_array(0, 3, ELEM_SIZE)` + push calls
-// `a << elem` -> `a.push(&elem)` (when a is array-typed)
+// `a << elem` -> `a.push(&elem)` (when `a` is of type `array`)
+// `a[i] = elem` -> `a.set(i, &elem)`
 fn (mut c Cat) rewrite_array_exprs(mut code_ast ast.AST) {
 	elem_size := bc.c_sizeof_value
 	mut counter := 0
@@ -1042,7 +1043,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 								scope_id := left.scope_id
 								pos := expr.operator.pos()
 
-								// Generate `__tmp := right; arr.push(&__tmp)`
+								// Desugar `arr << val` to `__tmp := right; arr.push(&__tmp)`
 								tmp_ident := '__arr_push_${counter}'
 								unsafe {
 									*counter += 1
@@ -1051,6 +1052,42 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 									scope_id, pos)
 								new_body << c.make_array_push_stmt(mut code_ast, left.value,
 									tmp_ident, scope_id, pos)
+								continue
+							}
+						}
+					}
+				} else if expr is ast.AssignExpr {
+					left_expr := code_ast.expr(expr.left)
+					if left_expr is ast.IndexExpr {
+						target := code_ast.expr(left_expr.left)
+						if target is ast.IdentExpr {
+							key := ScopeKey.from_id(target.scope_id)
+							var_opt, _ := c.facts.find_var(target.value, key)
+							is_array := if var_opt != none {
+								var_opt.type is types.Array
+							} else {
+								false
+							}
+							if is_array {
+								// Type-check before desugaring so the error points at the original assignment.
+								pre_errors := code_ast.errors.len
+								c.check_array_index_assign(mut code_ast, expr)
+								if code_ast.errors.len > pre_errors {
+									new_body << stmt_id
+									continue
+								}
+
+								// Desugar `arr[i] = val` to `__tmp := val; arr.set(i, &__tmp)`.
+								scope_id := target.scope_id
+								pos := expr.operator.pos()
+								tmp_ident := '__arr_set_${counter}'
+								unsafe {
+									*counter += 1
+								}
+								new_body << ast_decl(mut code_ast, tmp_ident, expr.right,
+									scope_id, pos)
+								new_body << c.make_array_set_stmt(mut code_ast, target.value,
+									left_expr.index, tmp_ident, scope_id, pos)
 								continue
 							}
 						}
@@ -1243,6 +1280,15 @@ fn (_ &Cat) make_array_push_stmt(mut code_ast ast.AST, arr_ident string, tmp_ide
 	addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast, tmp_ident, scope_id,
 		pos), pos)
 	call := ast_method_call(mut code_ast, arr_ident, 'push', [addr_of], scope_id, pos)
+	return ast_expr_stmt(mut code_ast, call, pos)
+}
+
+// make_array_set_stmt generates `arr.set(i, &tmp_ident)` — desugaring target for `arr[i] = val`.
+fn (_ &Cat) make_array_set_stmt(mut code_ast ast.AST, arr_ident string, index_expr ast.ExprId, tmp_ident string, scope_id string, pos w.Pos) ast.StmtId {
+	addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast, tmp_ident, scope_id,
+		pos), pos)
+	call := ast_method_call(mut code_ast, arr_ident, 'set', [index_expr, addr_of], scope_id,
+		pos)
 	return ast_expr_stmt(mut code_ast, call, pos)
 }
 

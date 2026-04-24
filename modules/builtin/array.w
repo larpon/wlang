@@ -12,6 +12,7 @@ struct array {
 }
 
 // TODO: Private functions prefixed with "__", should never reach user-space
+// NOTE: Used as desugar call in CAT for `arr[i] = val`.
 fn __new_array(mylen int, mycap int, elem_size int) array {
   actual_cap := if mycap < mylen { mylen } else { mycap }
   return array{
@@ -48,10 +49,22 @@ fn __array_ensure_cap(a &array, required int) {
 }
 
 // push appends a value to the end of the array.
+// NOTE: Used as desugar call in CAT for `arr << val`.
 fn (a &array) push(val &void) {
 	__array_ensure_cap(a, a.len + 1)
 	__array_set_unsafe(a, a.len, val)
 	a.len = a.len + 1
+}
+
+// set sets the `array` element at index `i` to `val`.
+// NOTE: Used as desugar call in CAT for `arr[i] = val`.
+// TODO: should not be public
+fn (a &array) set(i int, val &void) {
+	if i < 0 || i >= a.len {
+		println('array.set: index out of range')
+		exit(1)
+	}
+	__array_set_unsafe(a, i, val)
 }
 
 // insert inserts a value in the array at index `i` and increases

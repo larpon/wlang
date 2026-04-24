@@ -139,9 +139,6 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr ast.Expr) {
 				)
 			}
 		}
-		ast.AssignExpr {
-			c.check_array_index_assign(mut code_ast, expr)
-		}
 		else {}
 	}
 }
