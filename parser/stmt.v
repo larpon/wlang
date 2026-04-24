@@ -599,6 +599,7 @@ pub fn (mut p Parser) for_stmt() ast.StmtId {
 				)
 			}
 			end_expr := p.expr(.lowest)
+			p.register_for_in_idents(.for_in_range, val_ident, '', start_expr)
 			body_stmt := p.block_stmt(is_scoped: false)
 			return p.ast.make_stmt(ast.ForStmt{
 				pos:   start_pos
@@ -609,6 +610,7 @@ pub fn (mut p Parser) for_stmt() ast.StmtId {
 				ident: val_ident
 			})
 		}
+		p.register_for_in_idents(.for_in_array, val_ident, key_ident, start_expr)
 		body_stmt := p.block_stmt(is_scoped: false)
 		return p.ast.make_stmt(ast.ForStmt{
 			pos:       start_pos
@@ -693,6 +695,57 @@ pub fn (mut p Parser) for_stmt() ast.StmtId {
 		body:  body_stmt
 		style: .for
 	})
+}
+
+// register_for_in_idents registers value (and optionally key) type(s) in for-in loops.
+// This ensures types are known inside the loop body.
+// NOTE: Done like this since `parse_types` is only top-level.
+fn (mut p Parser) register_for_in_idents(style ast.LoopStyle, val_ident string, key_ident string, iter_expr ast.ExprId) {
+	mut scope := p.facts.scope(p.facts.key)
+	if key_ident != '' && key_ident != w.c_ignore_ident && scope.find(key_ident) == none {
+		scope.insert(key_ident, types.Var{
+			ident: key_ident
+			type:  types.primitive(.int)
+		}) or {}
+	}
+	if val_ident == '' || val_ident == w.c_ignore_ident {
+		return
+	}
+	if scope.find(val_ident) != none {
+		return
+	}
+	val_type := match style {
+		.for_in_range {
+			types.Type(types.primitive(.int))
+		}
+		.for_in_array {
+			expr := p.ast.expr(iter_expr)
+			match expr {
+				ast.ArrayInitExpr {
+					expr.type
+				}
+				ast.IdentExpr {
+					var_opt, _ := p.facts.find_var(expr.value, ScopeKey.from_id(expr.scope_id))
+					if v := var_opt {
+						if v.type is types.Array {
+							v.type.value_type
+						}
+					}
+					return
+				}
+				else {
+					return
+				}
+			}
+		}
+		.for, .while {
+			return
+		}
+	}
+	scope.insert(val_ident, types.Var{
+		ident: val_ident
+		type:  val_type
+	}) or {}
 }
 
 pub fn (mut p Parser) break_stmt() ast.StmtId {
@@ -1911,15 +1964,29 @@ This is probably OK if it is something guarded by compile time logic like:
 		}
 		ast.IdentExpr {
 			ident := var_value_expr.value
-			obj, _ := facts.find_object(ident, facts.key, refs: true)
+			obj, obj_scope := facts.find_object(ident, facts.key)
 			if obj != none {
 				if obj is types.Type {
 					var := types.Var{
 						ident: var_ident
 						type:  obj
 					}
-					scope.insert(var_ident, var) or {
-						return error('(${@FILE_LINE}) error inserting "${var_ident}" (IdentExpr) to scope "${scope.name}": ${err.msg()}')
+					if scope.find(var_ident) == none {
+						scope.insert(var_ident, var) or {
+							return error('(${@FILE_LINE}) error inserting "${var_ident}" (IdentExpr) to scope "${scope.name}": ${err.msg()}')
+						}
+					}
+				} else if obj is types.Var {
+					if scope.find(var_ident) == none {
+						scope.insert(var_ident, types.Var{
+							ident: var_ident
+							type:  types.TRef{
+								ident:    obj.ident
+								scope_id: obj_scope.name
+							}
+						}) or {
+							return error('(${@FILE_LINE}) error inserting "${var_ident}" (IdentExpr->Var) to scope "${scope.name}": ${err.msg()}')
+						}
 					}
 				}
 			}
