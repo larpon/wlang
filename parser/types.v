@@ -57,6 +57,15 @@ pub fn (mut p Parser) type() types.Type {
 		return types.Pointer{
 			type: p.type()
 		}
+	} else if p.match(.lsbr) {
+		p.expect(.rsbr) or {
+			return p.error_type('(${@FILE_LINE}) expected "]" after "[" in array type: ${err.msg()}',
+				pos: pos
+			)
+		}
+		return types.Array{
+			value_type: p.type()
+		}
 	}
 	mut primitive_type := w.Type.unknown
 	// Prefix/NUD

@@ -1176,6 +1176,11 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 				}
 				new_body << stmt_id
 			}
+			ast.AssertStmt {
+				new_body << c.extract_array_inits_from_expr(mut code_ast, stmt.expr, code_ast.scope_id,
+					elem_size, mut counter)
+				new_body << stmt_id
+			}
 			ast.ForStmt {
 				if stmt.style == .for_in_array {
 					new_body << c.make_for_in_array_stmts(mut code_ast, stmt, elem_size, mut
