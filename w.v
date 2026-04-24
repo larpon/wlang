@@ -10,6 +10,7 @@ pub const c_builtin_scope = 'global.builtin'
 pub const c_main_fn_ident = 'main'
 pub const c_main_fn_scope = 'global.main'
 pub const c_main_fn_scope_id = 'global.main.main'
+pub const c_ignore_ident = '_'
 
 pub enum BuiltinType {
 	context

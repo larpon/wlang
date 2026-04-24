@@ -28,6 +28,7 @@ pub enum LoopStyle {
 	for
 	while
 	for_in_range
+	for_in_array
 }
 
 pub fn (s &Stmt) lookup_ident(a &AST, ident string) ?Expr {
@@ -147,6 +148,11 @@ pub fn (s Stmt) scope_string(a &AST) string {
 					inc_str := if s.incr != c_nothing { a.expr(s.incr).scope_string(a) } else { '?' }
 					'for ${s.ident} in ${cnd_str}..${inc_str}'
 				}
+				.for_in_array {
+					cnd_str := if s.cond != c_nothing { a.expr(s.cond).scope_string(a) } else { '?' }
+					idents := if s.key_ident != '' { '${s.key_ident}, ${s.ident}' } else { s.ident }
+					'for ${idents} in ${cnd_str}'
+				}
 				.while {
 					mut cond := ''
 					if s.cond != c_nothing {
@@ -263,15 +269,18 @@ pub mut:
 // `for (<stmt>); (<expr>); (<expr>) <{block stmt}>`
 // `for <expr> <{block stmt}>`
 // `for <ident> in <expr>..<expr> <{block stmt}>`
+// `for <ident> in <expr> <{block stmt}>`
+// `for <ident>, <ident> in <expr> <{block stmt}>`
 pub struct ForStmt {
 pub mut:
-	pos   w.Pos
-	init  StmtId // 0 = none
-	cond  ExprId // 0 = none; while, for_in_range: start expr
-	incr  ExprId // 0 = none; for_in_range: end expr
-	body  StmtId
-	style LoopStyle
-	ident string // for_in_range: loop variable name ('' otherwise)
+	pos       w.Pos
+	init      StmtId // 0 = none
+	cond      ExprId // 0 = none; while, for_in_range: start expr; for_in_array: iterable expr
+	incr      ExprId // 0 = none; for_in_range: end expr
+	body      StmtId
+	style     LoopStyle
+	ident     string // for_in_range, for_in_array: value-var name ('' otherwise)
+	key_ident string // for_in_array: index-var name ('' for plain `for x in arr`)
 }
 
 // `break`

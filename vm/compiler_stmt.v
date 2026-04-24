@@ -191,9 +191,20 @@ pub fn (mut c Compiler) for_stmt(stmt ast.ForStmt) {
 		c.patch_ends(.loop_end, patch_from)
 	}
 	match stmt.style {
-		.for { c.for_stmt_classic(stmt) }
-		.while { c.for_stmt_while(stmt) }
-		.for_in_range { c.for_stmt_in_range(stmt) }
+		.for {
+			c.for_stmt_classic(stmt)
+		}
+		.while {
+			c.for_stmt_while(stmt)
+		}
+		.for_in_range {
+			c.for_stmt_in_range(stmt)
+		}
+		.for_in_array {
+			c.error('(${@FILE_LINE}) ForStmt{.for_in_array} should have been desugared by CAT',
+				pos: stmt.pos
+			)
+		}
 	}
 }
 

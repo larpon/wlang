@@ -1069,7 +1069,8 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 								false
 							}
 							if is_array {
-								// Type-check before desugaring so the error points at the original assignment.
+								// TODO: this is a bit clumsy:
+								// Type-check before desugaring so the error points at the original assignment
 								pre_errors := code_ast.errors.len
 								c.check_array_index_assign(mut code_ast, expr)
 								if code_ast.errors.len > pre_errors {
@@ -1077,7 +1078,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 									continue
 								}
 
-								// Desugar `arr[i] = val` to `__tmp := val; arr.set(i, &__tmp)`.
+								// Desugar `arr[i] = val` to `__tmp := val; arr.set(i, &__tmp)`
 								scope_id := target.scope_id
 								pos := expr.operator.pos()
 								tmp_ident := '__arr_set_${counter}'
@@ -1162,6 +1163,25 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 			ast.PrintStmt {
 				new_body << c.extract_array_inits_from_expr(mut code_ast, stmt.expr, code_ast.scope_id,
 					elem_size, mut counter)
+				new_body << stmt_id
+			}
+			ast.ForStmt {
+				if stmt.style == .for_in_array {
+					new_body << c.make_for_in_array_stmts(mut code_ast, stmt, elem_size, mut
+						counter)
+					continue
+				}
+				// Makes sure nested array syntax, inside the loop body, is rewritten also
+				body_stmt := code_ast.stmt(stmt.body)
+				if body_stmt is ast.BlockStmt {
+					mut nested := body_stmt.body.clone()
+					c.rewrite_array_stmts(mut code_ast, mut nested, elem_size, mut counter)
+					code_ast.set_stmt(stmt.body, ast.BlockStmt{
+						pos:       body_stmt.pos
+						body:      nested
+						is_scoped: body_stmt.is_scoped
+					})
+				}
 				new_body << stmt_id
 			}
 			else {
@@ -1283,13 +1303,126 @@ fn (_ &Cat) make_array_push_stmt(mut code_ast ast.AST, arr_ident string, tmp_ide
 	return ast_expr_stmt(mut code_ast, call, pos)
 }
 
-// make_array_set_stmt generates `arr.set(i, &tmp_ident)` — desugaring target for `arr[i] = val`.
+// make_array_set_stmt generates `arr.set(i, &tmp_ident)`.
 fn (_ &Cat) make_array_set_stmt(mut code_ast ast.AST, arr_ident string, index_expr ast.ExprId, tmp_ident string, scope_id string, pos w.Pos) ast.StmtId {
 	addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast, tmp_ident, scope_id,
 		pos), pos)
 	call := ast_method_call(mut code_ast, arr_ident, 'set', [index_expr, addr_of], scope_id,
 		pos)
 	return ast_expr_stmt(mut code_ast, call, pos)
+}
+
+// make_for_in_array_stmts desugars `for [key,] val in <expr> { body }` into:
+// ```
+//   __for_arr_N := <iterable>
+//   __for_len_N := __for_arr_N.len
+//   for <idx> in 0..__for_len_N { val := __for_arr_N[<idx>]; body }
+// ```
+// where <idx> is the user's key_ident if provided (and not `_`), otherwise a
+// generated name. `_` in either position means "don't bind".
+fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, elem_size int, mut counter &int) []ast.StmtId {
+	mut stmts := []ast.StmtId{cap: 3}
+	scope_id := code_ast.scope_id
+	pos := stmt.pos
+
+	// Handle `for x in [1,2,3]`
+	stmts << c.extract_array_inits_from_expr(mut code_ast, stmt.cond, scope_id, elem_size, mut
+		counter)
+
+	// __for_arr_N := <iterable>
+	arr_tmp := '__for_arr_${counter}'
+	unsafe {
+		*counter += 1
+	}
+	stmts << ast_decl(mut code_ast, arr_tmp, stmt.cond, scope_id, pos)
+
+	// Try to determine the element type for type registering
+	mut elem_type := types.c_type_unknown
+	cond_expr := code_ast.expr(stmt.cond)
+	if cond_expr is ast.IdentExpr {
+		key := ScopeKey.from_id(cond_expr.scope_id)
+		var_opt, _ := c.facts.find_var(cond_expr.value, key)
+		if v := var_opt {
+			if v.type is types.Array {
+				elem_type = v.type.value_type
+			}
+		}
+	}
+	if mut scope := c.facts.scopes[scope_id] {
+		scope.objects[arr_tmp] = types.Var{
+			ident: arr_tmp
+			type:  types.Array{
+				value_type: elem_type
+			}
+		}
+	}
+
+	// __for_len_N := __for_arr_N.len
+	len_tmp := '__for_len_${counter}'
+	unsafe {
+		*counter += 1
+	}
+	arr_ident_for_len := ast_ident(mut code_ast, arr_tmp, scope_id, pos)
+	len_access := ast_member(mut code_ast, arr_ident_for_len, 'len', scope_id, pos)
+	stmts << ast_decl(mut code_ast, len_tmp, len_access, scope_id, pos)
+	if mut scope := c.facts.scopes[scope_id] {
+		scope.objects[len_tmp] = types.Var{
+			ident: len_tmp
+			type:  types.primitive(.int).as_type()
+		}
+	}
+
+	// index ident: `<key>`, unless '' or `_` (ignore)
+	is_generated_idx := stmt.key_ident == '' || stmt.key_ident == w.c_ignore_ident
+	idx_ident := if is_generated_idx {
+		gen := '__for_idx_${counter}'
+		unsafe {
+			*counter += 1
+		}
+		gen
+	} else {
+		stmt.key_ident
+	}
+
+	// new body: prepend `val := __for_arr_N[idx_ident]` unless ignored
+	skip_val := stmt.ident == w.c_ignore_ident
+	mut original_body := []ast.StmtId{}
+	body_stmt := code_ast.stmt(stmt.body)
+	body_scope := if body_stmt is ast.BlockStmt {
+		original_body = body_stmt.body.clone()
+		body_stmt.is_scoped
+	} else {
+		original_body = [stmt.body]
+		false
+	}
+	c.rewrite_array_stmts(mut code_ast, mut original_body, elem_size, mut counter)
+
+	mut new_body_stmts := []ast.StmtId{cap: original_body.len + 1}
+	if !skip_val {
+		val_arr_ident := ast_ident(mut code_ast, arr_tmp, scope_id, pos)
+		val_idx_ident := ast_ident(mut code_ast, idx_ident, scope_id, pos)
+		idx_expr := ast_index(mut code_ast, val_arr_ident, val_idx_ident, pos)
+		new_body_stmts << ast_decl(mut code_ast, stmt.ident, idx_expr, scope_id, pos)
+	}
+	new_body_stmts << original_body
+
+	new_block := code_ast.make_stmt(ast.BlockStmt{
+		pos:       pos
+		body:      new_body_stmts
+		is_scoped: body_scope
+	})
+
+	zero := ast_int(mut code_ast, 0, pos)
+	len_ident := ast_ident(mut code_ast, len_tmp, scope_id, pos)
+	stmts << code_ast.make_stmt(ast.ForStmt{
+		pos:   pos
+		cond:  zero
+		incr:  len_ident
+		body:  new_block
+		style: .for_in_range
+		ident: idx_ident
+	})
+	return stmts
 }
 
 fn (mut c Cat) rewrite_heap_struct_inits(mut code_ast ast.AST) {

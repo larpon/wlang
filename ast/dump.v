@@ -97,6 +97,17 @@ fn (a &AST) dump_stmt(id StmtId, depth int, label string) {
 						a.dump_expr(stmt.incr, depth + 1, 'end: ')
 					}
 				}
+				.for_in_array {
+					eprintln('${ind}${label}ForStmt{')
+					eprintln('${ind}    style: for_in_array')
+					if stmt.key_ident != '' {
+						eprintln('${ind}    key_ident: \'${stmt.key_ident}\'')
+					}
+					eprintln('${ind}    ident: \'${stmt.ident}\'')
+					if stmt.cond != c_nothing {
+						a.dump_expr(stmt.cond, depth + 1, 'iterable: ')
+					}
+				}
 			}
 			a.dump_stmt(stmt.body, depth + 1, 'body: ')
 			eprintln('${ind}}')

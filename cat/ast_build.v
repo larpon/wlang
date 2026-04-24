@@ -44,6 +44,14 @@ fn ast_member(mut a ast.AST, left ast.ExprId, ident string, scope_id string, pos
 	})
 }
 
+fn ast_index(mut a ast.AST, left ast.ExprId, index ast.ExprId, pos w.Pos) ast.ExprId {
+	return a.make_expr(ast.IndexExpr{
+		pos:   pos
+		left:  left
+		index: index
+	})
+}
+
 fn ast_call(mut a ast.AST, callee ast.ExprId, args []ast.ExprId, scope_id string, pos w.Pos) ast.ExprId {
 	return a.make_expr(ast.CallExpr{
 		pos:      pos
