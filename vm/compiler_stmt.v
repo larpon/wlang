@@ -334,34 +334,10 @@ fn (mut c Compiler) for_stmt_classic(stmt ast.ForStmt) {
 }
 
 pub fn (mut c Compiler) break_stmt(stmt ast.BreakStmt) {
-	// TODO: error if break is not inside loop, should be in a CAT check
-	// if c.innermost_loop_start == -1 {
-	// 	c.error_stmt("can not use 'break' outside of a loop", pos: stmt.pos())
-	// 	return
-	// }
-
-	// TODO: is stack sanitization as expected???
-	// // Discard any locals created inside the loop.
-	// for i := c.locals_len - 1; i >= 0 && c.locals[i].depth > c.innermost_loop_scope_depth; i-- {
-	// 	c.emit_op(.pop)
-	// }
-
 	// Jump to end of current innermost loop.
 	c.emit_jump(.loop_end)
 }
 
 pub fn (mut c Compiler) continue_stmt(stmt ast.ContinueStmt) {
-	// TODO: error if continue is not inside loop, should be in a CAT check
-	// if c.innermost_loop_start == -1 {
-	// 	c.error_stmt("can not use 'continue' outside of a loop", pos: stmt.pos())
-	// 	return
-	// }
-
-	// TODO: is stack sanitization as expected???
-	// // Discard any locals created inside the loop.
-	// for i := c.locals_len - 1; i >= 0 && c.locals[i].depth > c.innermost_loop_scope_depth; i-- {
-	// 	c.emit_op(.pop)
-	// }
-
 	c.continues << c.emit_jump(.jump)
 }
