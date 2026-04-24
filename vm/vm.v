@@ -321,28 +321,29 @@ pub fn (mut v VM) call_value(callee bc.Value, arg_count int) ! {
 
 		frame := v.current_frame()
 		v.stack_ip = frame.bp + callee.fun.num_locals
-		v.run(callee)! // TODO: no config and this is... uhm .. mind-fuckery...
+		v.execute()! // This is... uhm .. mind-fuckery...
 		return
 	}
 	// Non-callable object type.
 	return error('(${@FILE_LINE}) ${@FN} can only call closures got "${callee.debug()}"')
 }
 
-// TODO: `closure` is mostly unused - find a nicer setup for the API: vm.compile fn -> vm.run fn (without all the push fn to stack before run and the call/call_value BS)
 pub fn (mut v VM) run(closure bc.Closure) !Result {
-	$if time_vm_run ? || time_all ? {
-		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('${v.config.wtrace.indent('*')} vm ${@FN} closure "${closure.fun.name}" took ${sw.elapsed().debug().all_after('ion: ')}') }
-	}
-	// eprintln('${@FN} > called for ${closure.fun.name}')
-	// defer {
-	// 	eprintln('${@FN} < out for ${closure.fun.name}')
-	// 	v.stack_dump()
-	// }
+	v.stack_push(closure)
+	v.call(closure, closure.fun.arity)!
+	return v.execute()!
+}
+
+pub fn (mut v VM) execute() !Result {
 	mut frame := v.current_frame()
 
+	$if time_vm_run ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) { eprintln('${v.config.wtrace.indent('*')} vm ${@FN} closure "${frame.closure.fun.name}" took ${sw.elapsed().debug().all_after('ion: ')}') }
+	}
+
 	$if debug_execution ? && debug_frame ? {
-		println('=== (FRAME) ${bc.Value(closure).debug()} ===')
+		println('=== (FRAME) ${bc.Value(frame.closure).debug()} ===')
 	}
 	for frame.ip < frame.closure.fun.chunk.code.len {
 		// frame.ip++ // NOTE: this is done in frame.read_X functions

@@ -762,9 +762,9 @@ fn (mut c Cat) comptime_eval_bool(mut code_ast ast.AST, cond ast.ExprId) !bool {
 	}
 	nc.shutdown()
 	mut v := vm.make(wtrace: wtrace)
-	v.stack_push(closure)
-	v.call(closure, closure.fun.arity) or {}
-	v.run(closure)!
+	v.run(closure) or {
+		return error('(${@FILE_LINE}) comptime (`\$if`) execution of "${closure.fun.name}" failed: ${err.msg()}')
+	}
 	value := v.stack_last_popped()
 	if value !is bool {
 		return error('(${@FILE_LINE}) resulting value of comptime `\$if` condition is not a bool')
@@ -982,9 +982,9 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 				fun: func
 			}
 			mut v := vm.make(wtrace: wtrace)
-			v.stack_push(closure)
-			v.call(closure, closure.fun.arity) or {}
-			v.run(closure)!
+			v.run(closure) or {
+				return error('(${@FILE_LINE}) comptime (`\$run`) execution "${closure.fun.name}" failed: ${err.msg()}')
+			}
 
 			if fn_return_type := fn_type.return_type {
 				return_type := fn_return_type as types.Primitive // TODO: add support for more

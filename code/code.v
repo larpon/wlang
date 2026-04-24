@@ -42,7 +42,7 @@ pub fn interpret(config Config) !(vm.Result, vm.VM, &Facts) {
 		eprintln('--- RUN TIME ---')
 	}
 	v.call(closure, 0)!
-	return v.run(closure)!, v, facts
+	return v.execute()!, v, facts
 }
 
 pub fn compile(config Config) !(Closure, &Facts) {
