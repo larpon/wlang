@@ -1020,6 +1020,10 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 					}
 					new_body << ast_decl(mut code_ast, stmt.ident, deref, scope_id, pos)
 				} else {
+					// Catches ArrayInitExprs nested inside non-trivial decl values,
+					// e.g. `a := [[1,1,1]][0][0]` or `x := foo([1,2,3])`.
+					new_body << c.extract_array_inits_from_expr(mut code_ast, stmt.value,
+						stmt.scope_id, elem_size, mut counter)
 					new_body << stmt_id
 				}
 			}
@@ -1165,6 +1169,13 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 					elem_size, mut counter)
 				new_body << stmt_id
 			}
+			ast.ReturnStmt {
+				if stmt.expr != ast.c_nothing {
+					new_body << c.extract_array_inits_from_expr(mut code_ast, stmt.expr,
+						code_ast.scope_id, elem_size, mut counter)
+				}
+				new_body << stmt_id
+			}
 			ast.ForStmt {
 				if stmt.style == .for_in_array {
 					new_body << c.make_for_in_array_stmts(mut code_ast, stmt, elem_size, mut
@@ -1222,38 +1233,47 @@ fn (c &Cat) array_ptr_return_elem_type(code_ast ast.AST, expr ast.Expr) ?types.T
 fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.ExprId, scope_id string, elem_size int, mut counter &int) []ast.StmtId {
 	mut stmts := []ast.StmtId{}
 	expr := code_ast.expr(expr_id)
-	if expr is ast.ArrayInitExpr {
-		arr_ident := '__arr_expr_${counter}'
-		unsafe {
-			*counter += 1
+	match expr {
+		ast.ArrayInitExpr {
+			arr_ident := '__arr_expr_${counter}'
+			unsafe {
+				*counter += 1
+			}
+			stmts << c.make_array_init_stmts(mut code_ast, arr_ident, scope_id, expr.pos,
+				expr, elem_size, mut counter)
+			code_ast.set_expr(expr_id, ast.IdentExpr{
+				value:    arr_ident
+				scope_id: scope_id
+				pos:      expr.pos
+			})
 		}
-		stmts << c.make_array_init_stmts(mut code_ast, arr_ident, scope_id, expr.pos,
-			expr, elem_size, mut counter)
-		// Replace the ArrayInitExpr in-place with an IdentExpr referencing the temp
-		code_ast.set_expr(expr_id, ast.IdentExpr{
-			value:    arr_ident
-			scope_id: scope_id
-			pos:      expr.pos
-		})
-	} else if expr is ast.IndexExpr {
-		stmts << c.extract_array_inits_from_expr(mut code_ast, expr.left, scope_id, elem_size, mut
-			counter)
-	} else if expr is ast.CallExpr {
-		for arg in expr.args {
-			stmts << c.extract_array_inits_from_expr(mut code_ast, arg, scope_id, elem_size, mut
-				counter)
+		ast.IndexExpr {
+			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.left, scope_id,
+				elem_size, mut counter)
+			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.index, scope_id,
+				elem_size, mut counter)
 		}
-	} else if expr is ast.InfixExpr {
-		stmts << c.extract_array_inits_from_expr(mut code_ast, expr.left, scope_id, elem_size, mut
-			counter)
-		stmts << c.extract_array_inits_from_expr(mut code_ast, expr.right, scope_id, elem_size, mut
-			counter)
-	} else if expr is ast.GroupExpr {
-		stmts << c.extract_array_inits_from_expr(mut code_ast, expr.expr, scope_id, elem_size, mut
-			counter)
-	} else if expr is ast.PrefixExpr {
-		stmts << c.extract_array_inits_from_expr(mut code_ast, expr.right, scope_id, elem_size, mut
-			counter)
+		ast.CallExpr {
+			for arg in expr.args {
+				stmts << c.extract_array_inits_from_expr(mut code_ast, arg, scope_id,
+					elem_size, mut counter)
+			}
+		}
+		ast.InfixExpr {
+			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.left, scope_id,
+				elem_size, mut counter)
+			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.right, scope_id,
+				elem_size, mut counter)
+		}
+		ast.GroupExpr {
+			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.expr, scope_id,
+				elem_size, mut counter)
+		}
+		ast.PrefixExpr {
+			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.right, scope_id,
+				elem_size, mut counter)
+		}
+		else {}
 	}
 	return stmts
 }
@@ -1283,6 +1303,8 @@ fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, sco
 
 	// For each element, generate: __tmp := elem; arr.push(&__tmp)
 	for elem_expr_id in expr.exprs {
+		stmts << c.extract_array_inits_from_expr(mut code_ast, elem_expr_id, scope_id,
+			elem_size, mut counter)
 		tmp_ident := '__arr_init_${counter}'
 		unsafe {
 			*counter += 1
