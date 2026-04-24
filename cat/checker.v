@@ -64,6 +64,14 @@ fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 				)
 			}
 		}
+		ast.BreakStmt {
+			in_loop := stmt.scope_id.split('.').any(it.starts_with('for#'))
+			if !in_loop {
+				code_ast.errors << w.make_error(.cat, '`break` statement is not inside a loop',
+					pos: stmt.pos
+				)
+			}
+		}
 		ast.UnionOrStructDeclStmt {
 			c.check_type_decl_case(mut code_ast, stmt.ident, stmt.pos)
 		}

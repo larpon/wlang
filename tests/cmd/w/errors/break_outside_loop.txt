@@ -1,0 +1,5 @@
+run_file failed:
+break_outside_loop.w:1:1: error: `break` statement is not inside a loop
+break
+~~~~~
+

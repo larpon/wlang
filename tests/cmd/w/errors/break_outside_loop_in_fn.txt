@@ -1,0 +1,6 @@
+run_file failed:
+break_outside_loop_in_fn.w:2:2: error: `break` statement is not inside a loop
+{
+  break
+ ~~~~~
+

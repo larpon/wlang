@@ -670,7 +670,8 @@ pub fn (mut p Parser) break_stmt() ast.StmtId {
 		return p.error_stmt('(${@FILE_LINE}) could not parse break statement ${err.msg()}', pos: pos)
 	}
 	return p.ast.make_stmt(ast.BreakStmt{
-		pos: pos
+		pos:      pos
+		scope_id: p.facts.cur_scope_id()
 	})
 }
 

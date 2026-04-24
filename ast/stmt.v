@@ -277,7 +277,8 @@ pub mut:
 // `break`
 pub struct BreakStmt {
 pub mut:
-	pos w.Pos
+	pos      w.Pos
+	scope_id string
 }
 
 // `continue`
