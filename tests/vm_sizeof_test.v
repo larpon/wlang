@@ -1,5 +1,3 @@
-import w
-import w.code
 import w.asserts
 import w.bytecode { Value }
 
@@ -33,47 +31,23 @@ fn test_sizeof_in_expressions() {
 }
 
 fn test_sizeof_in_assert_script() {
-	res, _, _ := code.interpret(code.Config{
-		input: w.Input{
-			source: 'assert \$sizeof(int) == ${sizeof(int)}'
-			type:   .code
-		}
-	})!
-	assert res == .ok
+	asserts.interpret_code('assert \$sizeof(int) == ${sizeof(int)}')!
 }
 
 fn test_sizeof_in_assert_main() {
-	res, _, _ := code.interpret(code.Config{
-		input: w.Input{
-			source: 'fn main() {
+	asserts.interpret_code('fn main() {
   assert \$sizeof(int) == ${sizeof(int)}
-}'
-			type:   .code
-		}
-	})!
-	assert res == .ok
+}')!
 }
 
 fn test_sizeof_in_declaration_script() {
-	res, _, _ := code.interpret(code.Config{
-		input: w.Input{
-			source: 'sz := \$sizeof(f64)
-assert sz == ${sizeof(f64)}'
-			type:   .code
-		}
-	})!
-	assert res == .ok
+	asserts.interpret_code('sz := \$sizeof(f64)
+assert sz == ${sizeof(f64)}')!
 }
 
 fn test_sizeof_in_declaration_main() {
-	res, _, _ := code.interpret(code.Config{
-		input: w.Input{
-			source: 'fn main() {
+	asserts.interpret_code('fn main() {
   sz := \$sizeof(f64)
   assert sz == ${sizeof(f64)}
-}'
-			type:   .code
-		}
-	})!
-	assert res == .ok
+}')!
 }
