@@ -75,9 +75,6 @@ pub fn primary_expr(mut p Parser) ast.ExprId {
 		.hash {
 			return p.map_init_expr()
 		}
-		.dollar {
-			return p.comp_time_expr()
-		}
 		else {
 			return p.error_expr('(${@FILE_LINE}) no match for primary expression for Kind.${tok.kind} (${tok.lexeme}).',
 				pos: tok.pos()
@@ -1270,8 +1267,7 @@ pub fn (mut p Parser) array_init_expr() ast.ExprId {
 		}
 		// TODO: rest of the owl...
 
-		// NOTE: avoid consuming the trailing `}`.
-		// Something calling this probably does `defer { p.next() }` after this method returns...
+		// NOTE: no "p.expect(.rcbr) or { ... }" here since the caller (primary_expr) does a p.next()...
 		if !p.check(.rcbr) {
 			return p.error_expr('(${@FILE_LINE}) could not parse end of array initializer expression: expected "}" got ".${p.cur().kind}"',
 				pos: start_pos.extend(p.cur().pos())
@@ -1416,8 +1412,10 @@ pub fn (mut p Parser) map_init_expr() ast.ExprId {
 			)
 		}
 		// TODO: initializer
-		p.expect(.rcbr) or {
-			return p.error_expr('(${@FILE_LINE}) could not parse end of empty map init expression: ${err.msg()}',
+
+		// NOTE: no "p.expect(.rcbr) or { ... }" here since the caller (primary_expr) does a p.next()...
+		if !p.check(.rcbr) {
+			return p.error_expr('(${@FILE_LINE}) could not parse end of empty map init expression: expected "}" got ".${p.cur().kind}"',
 				pos: start_pos.extend(p.cur().pos())
 			)
 		}
@@ -1437,7 +1435,7 @@ pub fn (mut p Parser) map_init_expr() ast.ExprId {
 	})
 }
 
-pub fn (mut p Parser) comp_time_expr() ast.ExprId {
+pub fn comp_time_expr(mut p Parser) ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -1470,7 +1468,6 @@ pub fn (mut p Parser) comp_time_expr() ast.ExprId {
 	// $if in expression position: `x :: $if flag { a } $else { b }`
 	if compile_time_ident == .if {
 		inner := p.comptime_if_expr(true)
-		p.index-- // compensate for primary_expr's defer { p.next() }
 		if p.mode == .normal {
 			p.facts.stats.comptime.if_expr++
 		}
@@ -1484,13 +1481,6 @@ pub fn (mut p Parser) comp_time_expr() ast.ExprId {
 	// Use higher binding power for $sizeof so that `$sizeof(int) + x` doesn't consume `+ x` as part of sizeof's inner expression.
 	bp := if compile_time_ident == .sizeof { token.Precedence.call } else { token.Precedence.ltgt }
 	expr := p.expr(bp) // TODO: the .ltgt may not work for all cases, it was adjusted for `assert $run ... == 24` in "tests/vm/compile_time_assert_run_const_in_main.w"
-
-	// if p.prev().kind == .rpar {
-	p.index-- // TODO: this is odd. If not here `primary_expr` will do `p.next()` as part of it's loop. Figure out how to do this in a nice way
-	$if trace_parser ? {
-		p.trace('+ TODO HACK +', @FN)
-	}
-	// }
 
 	if p.mode == .normal {
 		match compile_time_ident {
