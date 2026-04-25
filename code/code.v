@@ -17,11 +17,10 @@ $if time_code ? || time_all ? {
 @[params]
 pub struct Config {
 pub:
-	input               w.Input
-	vm_config           vm.Config
-	cat_finalize_config cat.FinalizeConfig
-	defines             map[string]string // `-d` compile-time defines passed to @d.* expressions
-	parallel            bool = true
+	input     w.Input
+	vm_config vm.Config
+	defines   map[string]string // `-d` compile-time defines passed to @d.* expressions
+	parallel  bool = true
 }
 
 pub fn interpret(config Config) !(vm.Result, vm.VM, &Facts) {
@@ -98,7 +97,7 @@ pub fn compile(config Config) !(Closure, &Facts) {
 		return error(w_errors.trim('\n'))
 	}
 
-	acat.finalize(mut code_ast, config.cat_finalize_config)!
+	acat.finalize(mut code_ast)!
 
 	$if dump_program ? {
 		eprintln('${wtrace.indent('>')} compile final ${code_ast.type} AST:')
