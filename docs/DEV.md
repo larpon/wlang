@@ -19,8 +19,12 @@ use V at this commit.
   referenced.
 * "Parse" out `$load`s on token level, replace with "missing-token-ID"-token, send to "open and lex" and merge
   in token stream, when done - OR open and merge directly?
-* Strongly consider requiring a `fn main()` in *all* W programs, aka. no scripting mode (complicates everything).
+* Strongly consider requiring a `fn main()` in *all* W programs, aka. no scripting mode (scripting complicates *everything*).
 
+## Syntax
+
+Use `alias Alias = i32` for.. well... aliases
+Use `type Type = Alias | u8 | &Type` for sum types?
 
 ## Ideas
 
