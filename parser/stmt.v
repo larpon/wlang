@@ -1883,9 +1883,43 @@ This is probably OK if it is something guarded by compile time logic like:
 				if leftmost is ast.IdentExpr && leftmost.value in p.facts.stats.all_imports {
 					return
 				}
-				return error('TODO: (${@FILE_LINE}) error anything other than MemberExpr.left.IdentExpr needs work')
+				return error('TODO: (${@FILE_LINE}) error anything other than MemberExpr.left.IdentExpr needs more work')
+			} else if left_expr is ast.CallExpr {
+				// Handle `x := some_fn(...).field`
+				callee_expr := p.ast.expr(left_expr.callee)
+				if callee_expr is ast.IdentExpr {
+					fn_type_opt, _ := facts.find_type(callee_expr.value, facts.key)
+					if fn_type := fn_type_opt {
+						if fn_type is types.FnType {
+							if ret_type := fn_type.return_type {
+								resolved := facts.resolve_type(ret_type, facts.key, ptr: true)
+								field_ident := var_value_expr.ident
+								if resolved is types.Struct && resolved.has_field(field_ident) {
+									scope.insert(var_ident, types.Var{
+										ident: var_ident
+										type:  resolved.get_field_type(field_ident)
+									}) or {
+										return error('(${@FILE_LINE}) error inserting "${var_ident}" (MemberExpr.CallExpr) to scope "${scope.name}": ${err.msg()}')
+									}
+									return
+								}
+								if resolved is types.Union && resolved.has_field(field_ident) {
+									scope.insert(var_ident, types.Var{
+										ident: var_ident
+										type:  resolved.get_field_type(field_ident)
+									}) or {
+										return error('(${@FILE_LINE}) error inserting "${var_ident}" (MemberExpr.CallExpr) to scope "${scope.name}": ${err.msg()}')
+									}
+									return
+								}
+							}
+						}
+					}
+				}
+				fn_name := p.facts.call_expr_fn_name(p.ast, left_expr)
+				return error('TODO: (${@FILE_LINE}) could not resolve return type for `${fn_name}(...).${var_value_expr.ident}` decl value')
 			} else {
-				return error('TODO: (${@FILE_LINE}) error anything other than MemberExpr.left.IdentExpr needs work')
+				return error('TODO: (${@FILE_LINE}) error anything other than MemberExpr.left.IdentExpr needs more work')
 			}
 		}
 		ast.IntegerLitExpr {

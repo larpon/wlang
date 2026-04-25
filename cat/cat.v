@@ -672,6 +672,34 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 						ast.MemberExpr {
 							// Nested member call (e.g., o.inner.method()) is visited separately in flat iteration, no extra tracking needed.
 						}
+						ast.CallExpr {
+							// Method called on return value `fn_ret_struct(...).method()`.
+							// Resolve the inner call's return type and track method usage.
+							inner_callee := code_ast.expr(callee_left.callee)
+							if inner_callee is ast.IdentExpr {
+								fn_type_opt, _ := facts.find_type(inner_callee.value,
+									key)
+								if fn_type := fn_type_opt {
+									if fn_type is types.FnType {
+										if ret_type := fn_type.return_type {
+											resolved := facts.resolve_type(ret_type, key, ptr: true)
+											if resolved is types.Struct || resolved is types.Union
+												|| resolved is types.Enum {
+												type_opt, type_scope := facts.find_type(resolved.ident(),
+													key, module_scopes: true)
+												if type_opt != none {
+													sident_scope_id := '${type_scope.name}.${resolved.ident()}.${callee.ident}'
+													facts.update_usage(call_expr.scope_id,
+														sident_scope_id,
+														rt_calls: 1
+													)
+												}
+											}
+										}
+									}
+								}
+							}
+						}
 						else {
 							panic('(${@FILE_LINE}) unexpected type "${callee_left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
 						}
@@ -764,6 +792,9 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 				}
 				ast.MemberExpr {
 					// Nested member access (e.g., o.inner.value) is visited separately in flat iteration, no extra tracking needed.
+				}
+				ast.CallExpr, ast.IndexExpr, ast.GroupExpr {
+					// Sub-exprs are handled through flat iteration
 				}
 				else {
 					panic('(${@FILE_LINE}) unexpected type "${callee_left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
@@ -1256,6 +1287,10 @@ fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.E
 			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.left, scope_id,
 				elem_size, mut counter)
 			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.index, scope_id,
+				elem_size, mut counter)
+		}
+		ast.MemberExpr {
+			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.left, scope_id,
 				elem_size, mut counter)
 		}
 		ast.CallExpr {

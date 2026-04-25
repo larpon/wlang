@@ -630,6 +630,36 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 				}
 			} else if left_expr is ast.ContextExpr {
 				arguments.insert(0, callee_expr.left)
+			} else if left_expr is ast.CallExpr {
+				// Method called on a return value, e.g. `fn_ret_struct(...).method()`.
+				key := p.facts.key
+				inner_callee := p.ast.expr(left_expr.callee)
+				if inner_callee is ast.IdentExpr {
+					fn_type_opt, _ := p.facts.find_type(inner_callee.value, key)
+					if fn_type := fn_type_opt {
+						if fn_type is types.FnType {
+							if ret_type := fn_type.return_type {
+								resolved := p.facts.resolve_type(ret_type, key, ptr: true)
+								match resolved {
+									types.Struct, types.Union, types.Enum, types.Array,
+									types.String {
+										arguments.insert(0, callee_expr.left)
+									}
+									types.Pointer {
+										inner := p.facts.resolve_type(resolved.type, key,
+											ptr: true
+										)
+										if inner is types.Struct || inner is types.Union
+											|| inner is types.Enum {
+											arguments.insert(0, callee_expr.left)
+										}
+									}
+									else {}
+								}
+							}
+						}
+					}
+				}
 			}
 		}
 	}

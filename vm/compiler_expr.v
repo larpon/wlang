@@ -101,7 +101,12 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						)
 					}
 				} else {
-					c.error('"&" only supported on identifiers', pos: expr.operator.pos())
+					c.error('"&" only supported on identifiers',
+						pos:     expr.operator.pos()
+						details: w.Details{
+							text: 'Use `instance := &Type{}; func(instance)` instead of `func(&Type{})`'
+						}
+					)
 				}
 			} else {
 				c.expr(expr.right)
@@ -604,6 +609,59 @@ or how much can be done at run time...')
 				c.expr(expr.left)
 				c.emit_constant(bc.w_string_value(ident))
 				c.emit_op(.member_get)
+			} else if left_expr is ast.CallExpr {
+				callee_expr := c.ast.expr(left_expr.callee)
+				if callee_expr is ast.IdentExpr {
+					key := ScopeKey.from_id(expr.scope_id)
+					mut mfacts := c.facts()
+					fn_type_opt, _ := mfacts.find_type(callee_expr.value, key)
+					if fn_type := fn_type_opt {
+						if fn_type is types.FnType {
+							ret_type := fn_type.return_type or {
+								c.error('(${@FILE_LINE}) function "${callee_expr.value}" has no return type, cannot member-access result',
+									pos: expr.pos
+								)
+								return
+							}
+
+							resolved := mfacts.resolve_type(ret_type, key, ptr: true)
+							if resolved is types.Struct || resolved is types.Union {
+								has_field := if resolved is types.Struct {
+									resolved.has_field(ident)
+								} else if resolved is types.Union {
+									resolved.has_field(ident)
+								} else {
+									false
+								}
+								if has_field {
+									c.expr(expr.left)
+									c.emit_constant(bc.w_string_value(ident))
+									c.emit_op(.member_get)
+								} else {
+									_, struct_scope := mfacts.find_type_or_error(resolved.ident(),
+										key, module_scopes: true) or {
+										c.error('(${@FILE_LINE}) could not find type "${resolved.ident()}": ${err.msg()}',
+											pos: expr.pos
+										)
+										return
+									}
+									method_key := '${struct_scope.name}.${resolved.ident()}.${ident}'
+									global_index := mfacts.vm_struct_method_index_get(method_key)
+									c.emit_op_byte(.get_global, u8(global_index))
+								}
+								return
+							}
+							c.error('(${@FILE_LINE}) member access on call returning "${resolved.type_name()}" not yet supported',
+								pos: expr.pos
+							)
+							return
+						}
+					}
+				}
+				fn_name := c.facts().call_expr_fn_name(c.ast, left_expr)
+				c.error('(${@FILE_LINE}) could not resolve return type of call "${fn_name}(...)" for member access on "${ident}"',
+					pos: expr.pos
+				)
 			} else {
 				panic('(${@FILE_LINE}) unexpected type "${left_expr.type_name()}" of left hand side of `MemberExpr` of member ${ident}')
 			}
