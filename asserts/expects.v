@@ -78,7 +78,6 @@ fn compile_code_to_vm_closure(source_code string, name string) !bc.Closure {
 @[params]
 pub struct CompileCodeOptions {
 pub:
-	fn_name          ?string
 	enable_backtrace bool
 }
 
@@ -94,9 +93,6 @@ fn compile_code(source_code string, opts CompileCodeOptions) !(vm.VM, bc.Closure
 			enable_backtrace: opts.enable_backtrace
 		}
 	})!
-	if fn_name := opts.fn_name {
-		closure.fun.name = fn_name
-	}
 	mut v := vm.make(
 		wtrace:                     w.make_trace(.run_time, 1)
 		std:                        w.Std.err
