@@ -17,18 +17,28 @@ pub enum Mark {
 	unused
 }
 
+pub struct Code {
+pub mut:
+	has_fn_main bool
+	has_context bool
+}
+
+pub fn (mut c Code) merge(src Code) {
+	c.has_fn_main = c.has_fn_main || src.has_fn_main
+	c.has_context = c.has_context || src.has_context
+}
+
 @[noinit]
 pub struct Facts {
 mut:
 	inputs []w.Input
 pub mut:
-	key         ScopeKey = c_default_key
-	has_main_fn bool
-	has_context bool
-	stats       Stats
-	scopes      map[string]&Scope
-	modules     map[string]ast.AST
-	defines     map[string]string // `-d flag_name` / `-d flag_name=value` compile-time defines
+	key     ScopeKey = c_default_key
+	code    Code
+	stats   Stats
+	scopes  map[string]&Scope
+	modules map[string]ast.AST
+	defines map[string]string // `-d flag_name` / `-d flag_name=value` compile-time defines
 
 	// TODO: used by VM compiler instances... should they live here?
 	vm_struct_method_index map[string]int
@@ -686,10 +696,11 @@ pub fn (mut f Facts) merge(src &Facts) ! {
 		}
 	}
 
+	f.code.merge(src.code)
+
 	// TODO: other fields?
 	// inputs []w.Input
 	// key          ScopeKey = c_default_key
-	// has_main_fn  bool
 	// stats        Stats
 	// scopes       map[string]&Scope
 	// modules      map[string]ast.AST

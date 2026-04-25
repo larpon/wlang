@@ -152,7 +152,7 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 }
 
 fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
-	if c.facts.has_main_fn {
+	if c.facts.code.has_fn_main {
 		_ := c.facts.scopes[code_ast.scope_id] or {
 			panic('(${@FILE_LINE}) failed looking up scope "${code_ast.scope_id}"')
 		}
@@ -173,7 +173,7 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 			eprintln('> * ${fqi}')
 		}
 	}
-	if c.facts.has_main_fn {
+	if c.facts.code.has_fn_main {
 		mut delete_indicies := []int{cap: code_ast.body.len}
 		mut new_top_level := []ast.StmtId{cap: code_ast.body.len}
 		mut main_decl_stmt_id := ast.StmtId(ast.c_nothing)
@@ -321,7 +321,7 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 					if fn_expr.scope_id() == w.c_main_fn_scope_id {
 						node := fn_expr
 						ident := node.ident
-						if c.facts.has_main_fn {
+						if c.facts.code.has_fn_main {
 							code_ast.error('(${@FILE_LINE}) function "${ident}" can only be declared once in a program',
 								pos: pos_main
 							)
@@ -337,7 +337,7 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 							)
 						}
 						pos_main = node.pos
-						c.facts.has_main_fn = true
+						c.facts.code.has_fn_main = true
 					}
 				}
 			}
@@ -348,15 +348,15 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 		return
 	}
 
-	c.facts.has_context = ast_uses_context(code_ast)
+	c.facts.code.has_context = ast_uses_context(code_ast)
 
 	$if trace_facts ? {
-		if c.facts.has_main_fn {
+		if c.facts.code.has_fn_main {
 			eprintln('> facts AST "${code_ast.scope_id}" (${code_ast.type}) has main function')
 		} else {
 			eprintln('> facts AST "${code_ast.scope_id}" (${code_ast.type}) has NO main function')
 		}
-		if c.facts.has_context {
+		if c.facts.code.has_context {
 			eprintln('> facts AST "${code_ast.scope_id}" (${code_ast.type}) uses context')
 		} else {
 			eprintln('> facts AST "${code_ast.scope_id}" (${code_ast.type}) does NOT use context')
@@ -1693,8 +1693,8 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		}
 	}
 
-	// TODO: remove unused fn decls for scripts (!facts.has_main_fn)
-	if facts.has_main_fn {
+	// TODO: remove unused fn decls for scripts (!facts.code.has_fn_main)
+	if facts.code.has_fn_main {
 		// program mode (has `fn main()`)
 
 		// TODO: this sorting should be done *before* `imports` since then all code will be compilable from there?
@@ -1707,7 +1707,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		}
 
 		// Initialize the implicit context before calling main (only if context is used)
-		if facts.has_context {
+		if facts.code.has_context {
 			code_ast.body << make_context_init_stmt(mut code_ast, code_ast.scope_id)
 		}
 
@@ -1814,7 +1814,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 			code_ast.body << bi_stmt_id
 		}
 
-		if facts.has_context {
+		if facts.code.has_context {
 			code_ast.body << make_context_init_stmt(mut code_ast, code_ast.scope_id)
 		}
 		for stmt_id in script_body {

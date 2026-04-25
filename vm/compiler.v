@@ -601,7 +601,7 @@ pub fn (mut c Compiler) declare_help_details() w.Details {
 	mut details := w.Details{
 		text: 'Use `::` (const) or `:=` (mutable) to declare a variable. For example `my_var := 5` or `my_const :: 5`\nUse `struct St {}` to declare a struct\nUse `fn f() {}` or `f :: fn() {}` to declare a function'
 	}
-	if !c.facts().has_main_fn {
+	if !c.facts().code.has_fn_main {
 		details = w.Details{
 			text: '${details.text}.\nWhen no ${w.c_main_fn_ident} is provided, declaration order of types matter and must be known at compile time'
 		}
