@@ -815,6 +815,7 @@ pub fn (mut p Parser) context_push_stmt() ast.StmtId {
 		)
 	}
 	body := p.block_stmt()
+	p.facts.code.has_context = true
 	return p.ast.make_stmt(ast.ContextPushStmt{
 		pos:  pos
 		body: body

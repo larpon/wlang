@@ -348,8 +348,6 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 		return
 	}
 
-	c.facts.code.has_context = ast_uses_context(code_ast)
-
 	$if trace_facts ? {
 		if c.facts.code.has_fn_main {
 			eprintln('> facts AST "${code_ast.scope_id}" (${code_ast.type}) has main function')
@@ -1821,22 +1819,6 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 			code_ast.body << stmt_id
 		}
 	}
-}
-
-// ast_uses_context returns true if any node in the AST pools is a ContextExpr or ContextPushStmt.
-// OPTIMIZE: trace via parser stats instead?
-fn ast_uses_context(a &ast.AST) bool {
-	for expr in a.exprs {
-		if expr is ast.ContextExpr {
-			return true
-		}
-	}
-	for stmt in a.stmts {
-		if stmt is ast.ContextPushStmt {
-			return true
-		}
-	}
-	return false
 }
 
 // TODO: make genralized way for the CAT generate `AST` nodes from code snippets? I.e. spin up a lexer and parser

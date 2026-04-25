@@ -165,6 +165,7 @@ pub fn context_expr(mut p Parser) ast.ExprId {
 			pos: start_pos
 		)
 	}
+	p.facts.code.has_context = true
 	return p.ast.make_expr(ast.ContextExpr{
 		pos: start_pos
 	})
