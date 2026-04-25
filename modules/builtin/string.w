@@ -8,6 +8,13 @@ struct string {
 }
 
 fn (s string) substr(start int, end int) string {
+  // TODO: make context work in builtin
+  // context.user_index = 5
+  // push_context {
+  //   context.user_index = 50
+  //   assert read_context() == 50
+  // }
+  // assert read_context() == 5
 	slen := end - start
 	new_str := mem.malloc(slen + 1)
 	mem.memcpy(new_str, s.str + start, slen)
