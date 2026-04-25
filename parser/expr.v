@@ -1268,9 +1268,12 @@ pub fn (mut p Parser) array_init_expr() ast.ExprId {
 				pos: start_pos.extend(p.cur().pos())
 			)
 		}
-		// TODO: rest
-		p.expect(.rcbr) or {
-			return p.error_expr('(${@FILE_LINE}) could not parse end of array initializer expression: ${err.msg()}',
+		// TODO: rest of the owl...
+
+		// NOTE: avoid consuming the trailing `}`.
+		// Something calling this probably does `defer { p.next() }` after this method returns...
+		if !p.check(.rcbr) {
+			return p.error_expr('(${@FILE_LINE}) could not parse end of array initializer expression: expected "}" got ".${p.cur().kind}"',
 				pos: start_pos.extend(p.cur().pos())
 			)
 		}

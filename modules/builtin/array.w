@@ -19,6 +19,7 @@ fn __new_array(mylen int, mycap int, elem_size int) array {
     data:      mem.malloc(actual_cap * elem_size)
     len:       mylen
     cap:       actual_cap
+    // NOTE: Should be private:
     elem_size: elem_size
   }
 }

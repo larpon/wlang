@@ -50,3 +50,17 @@ fn test_empty_f64_array_main() {
 	})!
 	assert res == .ok
 }
+
+fn test_1_element_f64_array_main() {
+	res, _, _ := code.interpret(code.Config{
+		input: w.Input{
+			source: 'fn main() {
+  a := []f64{}
+  a << 1.0
+  assert a.len == 1
+}'
+			type:   .code
+		}
+	})!
+	assert res == .ok
+}
