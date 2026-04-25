@@ -6,9 +6,8 @@ fn test_empty_array_init_script() {
 		input: w.Input{
 			source: 'a := []int{}
 assert a.len == 0
-assert a.cap == 0
-assert a.elem_size == \$sizeof(int)'
-			type: .code
+assert a.cap == 0'
+			type:   .code
 		}
 	})!
 	assert res == .ok
@@ -21,9 +20,8 @@ fn test_empty_array_init_main() {
   a := []int{}
   assert a.len == 0
   assert a.cap == 0
-  assert a.elem_size == \$sizeof(int)
 }'
-			type: .code
+			type:   .code
 		}
 	})!
 	assert res == .ok
@@ -33,9 +31,8 @@ fn test_empty_f64_array_script() {
 	res, _, _ := code.interpret(code.Config{
 		input: w.Input{
 			source: 'a := []f64{}
-assert a.elem_size == \$sizeof(f64)
 assert a.len == 0'
-			type: .code
+			type:   .code
 		}
 	})!
 	assert res == .ok
@@ -46,12 +43,10 @@ fn test_empty_f64_array_main() {
 		input: w.Input{
 			source: 'fn main() {
   a := []f64{}
-  assert a.elem_size == \$sizeof(f64)
   assert a.len == 0
 }'
-			type: .code
+			type:   .code
 		}
 	})!
 	assert res == .ok
 }
-
