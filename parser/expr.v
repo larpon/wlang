@@ -610,7 +610,8 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 				if var_opt != none {
 					resolved := p.facts.resolve_type(var_opt.type, key, ptr: false)
 					match resolved {
-						types.Struct, types.Union, types.Enum, types.Array, types.String {
+						types.Struct, types.Union, types.Enum, types.Array, types.String,
+						types.Alias {
 							// Insert receiver as first argument to match method param order:
 							// params[0] is always the receiver, mapped to local 0 in the compiler.
 							// Using insert(0, ...) instead of append (<<) ensures the receiver
@@ -619,7 +620,8 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 						}
 						types.Pointer {
 							inner := p.facts.resolve_type(resolved.type, key, ptr: true)
-							if inner is types.Struct || inner is types.Union || inner is types.Enum {
+							if inner is types.Struct || inner is types.Union || inner is types.Enum
+								|| inner is types.Alias {
 								arguments.insert(0, callee_expr.left)
 							}
 						}
@@ -640,7 +642,7 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 								resolved := p.facts.resolve_type(ret_type, key, ptr: true)
 								match resolved {
 									types.Struct, types.Union, types.Enum, types.Array,
-									types.String {
+									types.String, types.Alias {
 										arguments.insert(0, callee_expr.left)
 									}
 									types.Pointer {
@@ -648,7 +650,7 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 											ptr: true
 										)
 										if inner is types.Struct || inner is types.Union
-											|| inner is types.Enum {
+											|| inner is types.Enum || inner is types.Alias {
 											arguments.insert(0, callee_expr.left)
 										}
 									}

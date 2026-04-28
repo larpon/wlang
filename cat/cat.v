@@ -248,6 +248,13 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 						new_top_level << stmt_id
 						break
 					}
+				} else if tl_stmt is ast.AliasDeclStmt {
+					// if tl_stmt.scope_id == module_id && tl_stmt.ident == ident {
+					// 	code_ast.body.delete(j)
+					// 	delete_indicies << i
+					// 	new_top_level << stmt_id
+					// 	break
+					// }
 				}
 			}
 		}
@@ -621,7 +628,7 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 								if var_opt != none {
 									resolved := facts.resolve_type(var_opt.type, key, ptr: true)
 									if resolved is types.Struct || resolved is types.Union
-										|| resolved is types.Enum {
+										|| resolved is types.Enum || resolved is types.Alias {
 										type_opt, type_scope := facts.find_type(resolved.ident(),
 											key, module_scopes: true)
 										if type_opt != none {
@@ -752,7 +759,7 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 						if var_opt != none {
 							resolved := facts.resolve_type(var_opt.type, key, ptr: true)
 							if resolved is types.Struct || resolved is types.Union
-								|| resolved is types.Enum {
+								|| resolved is types.Enum || resolved is types.Alias {
 								type_opt, type_scope := facts.find_type(resolved.ident(),
 									key)
 								if type_opt != none {

@@ -185,8 +185,10 @@ pub enum Scope as u8 {
 	local
 	global
 	function
-	struct
+	struct // TODO: struct, enum, alias, union are not really used for anything right now. They may come in handy???
+	union
 	enum
+	alias
 	member
 	free
 }
@@ -203,7 +205,7 @@ pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 		eprintln('${c.config.wtrace.indent('>')} (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})')
 		defer(fn) { eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})') }
 	}
-	if symbol.scope !in [Scope.function, .member, .struct, .enum] {
+	if symbol.scope !in [Scope.function, .member, .struct, .union, .enum, .alias] {
 		assert symbol.index >= 0 && symbol.index <= 255, 'invalid symbol.index ${symbol.index}'
 	}
 	match symbol.scope {
@@ -219,7 +221,7 @@ pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 		.function {
 			c.emit_op(.current_closure)
 		}
-		.struct, .enum, .member {}
+		.struct, .union, .enum, .alias, .member {}
 	}
 }
 
@@ -259,6 +261,8 @@ pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) Symbol {
 		.struct { -2 }
 		.member { -3 }
 		.enum { -4 }
+		.union { -5 }
+		.alias { -6 }
 		else { c.num_defs }
 	}
 	// eprintln('compiler (${ptr_str(c)}) symbol.index: ${var_index} ident: "${ident}" scope: "${scope}"')
@@ -271,8 +275,8 @@ pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) Symbol {
 	// eprintln('defining var symbol "${ident}" as ${scope}: ${symbol}')
 	c.symbols[ident] = symbol
 	match scope {
-		.function, .struct, .enum, .member {
-			// NOTE: functions, structs, enums, and members are only used in the compiler so this is to prevent "<NIL>-holes" in the VM `globals`.
+		.function, .struct, .union, .enum, .alias, .member {
+			// NOTE: functions, structs, unions, enums, aliases, and members are only used in the compiler so this is to prevent "<NIL>-holes" in the VM `globals`.
 		}
 		else {
 			c.num_defs++

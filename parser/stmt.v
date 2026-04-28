@@ -58,6 +58,9 @@ pub fn (mut p Parser) stmt() ast.StmtId {
 		.key_enum {
 			p.enum_decl_stmt()
 		}
+		.key_alias {
+			p.alias_decl_stmt()
+		}
 		.key_for {
 			p.for_stmt()
 		}
@@ -1347,6 +1350,71 @@ pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
 		as_type:  as_type
 		fields:   fields
 		hints:    decl_data.hints
+	})
+}
+
+// alias_decl_stmt parses `alias <Name> = <type>`.
+pub fn (mut p Parser) alias_decl_stmt() ast.StmtId {
+	$if trace_parser ? {
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
+	}
+	start_pos := p.cur().pos()
+	p.expect(.key_alias) or {
+		return p.error_stmt('(${@FILE_LINE}) could not parse alias declaration statement ${err.msg()}',
+			pos: start_pos
+		)
+	}
+	mut ident := ''
+	cur_tok := p.cur()
+	if p.match(.ident) {
+		ident = p.peek(-1).lexeme
+	} else if w.is_builtin_type(cur_tok.lexeme) && p.match(cur_tok.kind) {
+		ident = p.peek(-1).lexeme
+	} else {
+		return p.error_stmt('(${@FILE_LINE}) expected identifier after `alias`',
+			pos: p.cur().pos()
+		)
+	}
+
+	p.expect(.assign) or {
+		return p.error_stmt('(${@FILE_LINE}) expected `=` after alias name in alias declaration statement ${err.msg()}',
+			pos: p.cur().pos()
+		)
+	}
+
+	target_type := p.type()
+
+	if p.mode == .normal {
+		if p.state.depth == 0 {
+			fqi := '${p.facts.cur_scope_id()}.${ident}'
+			p.facts.solver.add_once(fqi, [])
+		}
+	}
+
+	mut hints := ast.Hints.zero()
+	hints.set(.const | .compile_time_const)
+
+	mut scope := p.scope()
+	alias_type := types.Alias{
+		ident:       ident
+		target_type: target_type
+	}
+	if p.mode == .types && p.state.types_pass == 1 {
+		type_obj, _ := p.facts.find_type(ident, p.facts.key)
+		if type_obj == none {
+			p.facts.scope(ScopeKey.from_id('${scope.name}.${ident}'))
+			scope.insert(ident, types.Type(alias_type)) or { panic(err) }
+		}
+	}
+
+	return p.ast.make_stmt(ast.AliasDeclStmt{
+		pos:         start_pos
+		ident:       ident
+		scope_id:    p.facts.cur_scope_id()
+		target_type: target_type
+		hints:       hints
 	})
 }
 

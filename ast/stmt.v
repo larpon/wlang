@@ -17,6 +17,7 @@ pub type Stmt = ErrorStmt
 	| ReturnStmt
 	| UnionOrStructDeclStmt
 	| EnumDeclStmt
+	| AliasDeclStmt
 	| SemicolonStmt
 	| CompTimeStmt
 	| ImportStmt
@@ -90,6 +91,11 @@ pub fn (s &Stmt) lookup_ident(a &AST, ident string) ?Expr {
 			}
 		}
 		EnumDeclStmt {
+			if s.ident == ident {
+				return none
+			}
+		}
+		AliasDeclStmt {
 			if s.ident == ident {
 				return none
 			}
@@ -193,6 +199,9 @@ pub fn (s Stmt) scope_string(a &AST) string {
 		}
 		EnumDeclStmt {
 			'TODO EnumDeclStmt'
+		}
+		AliasDeclStmt {
+			'alias ${s.ident} = ${s.target_type.ident()}'
 		}
 		SemicolonStmt {
 			''
@@ -393,6 +402,27 @@ pub mut:
 	pos   w.Pos
 	ident string
 	value ExprId // c_nothing = auto-increment
+}
+
+// `alias Name = <type>`
+pub struct AliasDeclStmt {
+pub mut:
+	pos         w.Pos
+	ident       string
+	scope_id    string
+	target_type types.Type
+	hints       Hints = .const // techincally an `alias` will *always* be a constant
+}
+
+pub fn (ads &AliasDeclStmt) scope_id() string {
+	return '${ads.scope_id}.${ads.ident}'
+}
+
+pub fn (ads &AliasDeclStmt) type() types.Type {
+	return types.Type(types.Alias{
+		ident:       ads.ident
+		target_type: ads.target_type
+	})
 }
 
 pub struct SemicolonStmt {

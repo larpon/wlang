@@ -1537,10 +1537,13 @@ pub fn comptime_stats_stmt(a &ast.AST, stmt ast.Stmt) StatsComptime {
 		ast.BreakStmt, ast.ContinueStmt, ast.ErrorStmt, ast.SemicolonStmt, ast.ImportStmt,
 		ast.ContextPushStmt {}
 		ast.UnionOrStructDeclStmt {
-			panic('missing implementation in comptime_stats_stmt')
+			panic('missing implementation for UnionOrStructDeclStmt in comptime_stats_stmt')
 		}
 		ast.EnumDeclStmt {
-			panic('missing implementation in comptime_stats_stmt')
+			panic('missing implementation for EnumDeclStmt in comptime_stats_stmt')
+		}
+		ast.AliasDeclStmt {
+			panic('missing implementation for AliasDeclStmt in comptime_stats_stmt')
 		}
 	}
 	return sc

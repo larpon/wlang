@@ -25,6 +25,7 @@ pub type Type = Err
 	| Struct
 	| Union
 	| Enum
+	| Alias
 	| FFILib
 
 @[params]
@@ -43,8 +44,8 @@ pub fn (t Type) ident(ido IdentOptions) string {
 		}
 	}
 	match t {
-		Primitive, Nil, Void, Pointer, Array, FnType, Map, String, Struct, Union, Enum, Err, TRef,
-		FFILib {
+		Primitive, Nil, Void, Pointer, Array, FnType, Map, String, Struct, Union, Enum, Alias, Err,
+		TRef, FFILib {
 			return t.ident()
 		}
 	}
@@ -55,7 +56,7 @@ pub fn (t Type) debug() string {
 		Primitive, Nil, Pointer, Array, Map, String, Err, FFILib {
 			return t.ident()
 		}
-		Void, FnType, Struct, Union, Enum, TRef {
+		Void, FnType, Struct, Union, Enum, Alias, TRef {
 			return t.debug()
 		}
 	}
@@ -331,6 +332,21 @@ pub fn (s Struct) debug() string {
 	ident = ident.trim_right(' ,')
 	ident += ' }'
 	return ident
+}
+
+pub struct Alias {
+pub:
+	ident string
+pub mut:
+	target_type Type
+}
+
+pub fn (a Alias) ident() string {
+	return a.ident
+}
+
+pub fn (a Alias) debug() string {
+	return '${a.ident} = ${a.target_type.ident()}'
 }
 
 pub struct EnumField {

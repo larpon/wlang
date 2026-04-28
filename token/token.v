@@ -136,6 +136,7 @@ pub enum Kind as u16 {
 	dot_dot // ..
 	// ellipsis // ...
 	keywords_begin
+	key_alias
 	key_as
 	// key_asm
 	key_assert

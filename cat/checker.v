@@ -73,10 +73,14 @@ fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 			}
 		}
 		ast.UnionOrStructDeclStmt {
-			c.check_type_decl_case(mut code_ast, stmt.ident, stmt.pos)
+			kind := if stmt.is_union { 'union' } else { 'struct' }
+			c.check_type_decl_case(mut code_ast, kind, stmt.ident, stmt.pos)
 		}
 		ast.EnumDeclStmt {
-			c.check_type_decl_case(mut code_ast, stmt.ident, stmt.pos)
+			c.check_type_decl_case(mut code_ast, 'enum', stmt.ident, stmt.pos)
+		}
+		ast.AliasDeclStmt {
+			c.check_type_decl_case(mut code_ast, 'alias', stmt.ident, stmt.pos)
 		}
 		else {}
 	}
@@ -316,11 +320,23 @@ fn (c &Cat) unwrap_amp_chain(code_ast ast.AST, expr_id ast.ExprId) ast.Expr {
 	return e
 }
 
-fn (c &Cat) check_type_decl_case(mut code_ast ast.AST, ident string, pos w.Pos) {
-	if ident.starts_with_capital() || w.is_builtin_type(ident) {
+// check_type_decl_case checks for PascalCase names of complex types (struct, union, enum, alias etc.).
+// lowercase names are accepted if the type stems from W's `builtin` module.
+fn (c &Cat) check_type_decl_case(mut code_ast ast.AST, kind string, ident string, pos w.Pos) {
+	if ident.starts_with_capital() {
 		return
 	}
-	code_ast.errors << w.make_error(.cat, 'type `${ident}` must use PascalCase (e.g. `${ident.capitalize()}`)',
+
+	if w.is_builtin_type(ident) {
+		return
+	}
+	if input := c.facts.get_input(pos.input_id) {
+		// OPTIMIZE: this is a bit clumsy (and slow)
+		if input.type == .file && input.source.contains('/modules/builtin/') {
+			return
+		}
+	}
+	code_ast.errors << w.make_error(.cat, '${kind} `${ident}` must use PascalCase (e.g. `${ident.capitalize()}`)',
 		pos: pos
 	)
 }

@@ -167,6 +167,7 @@ pub fn (mut a AST) visit_stmt(id StmtId, fun FnVisitNode, ctx voidptr) {
 			// TODO: visit struct field defaults?
 		}
 		EnumDeclStmt {}
+		AliasDeclStmt {}
 		CompTimeStmt {
 			a.visit_stmt(stmt.stmt, fun, ctx)
 		}
@@ -504,6 +505,15 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 				as_type:  s.as_type
 				fields:   fields
 				hints:    s.hints
+			})
+		}
+		AliasDeclStmt {
+			Stmt(AliasDeclStmt{
+				pos:         s.pos
+				ident:       s.ident
+				scope_id:    s.scope_id
+				target_type: s.target_type
+				hints:       s.hints
 			})
 		}
 		// Leaf nodes - no children to offset

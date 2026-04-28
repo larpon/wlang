@@ -138,6 +138,9 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			as_str := if stmt.as_type != .int { ' as ${stmt.as_type}' } else { '' }
 			s += '${indents}enum ${stmt.ident}${as_str} {\n${fields}}\n'
 		}
+		AliasDeclStmt {
+			s += '${indents}alias ${stmt.ident} = ${f.type(stmt.target_type)}\n'
+		}
 		ErrorStmt {
 			s += '${indents} // Error: ${stmt.value.text.replace('\n', ' ')}\n'
 		}

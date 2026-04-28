@@ -99,6 +99,7 @@ pub const c_primitives = [Type.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u
 	.f32, .f64, .char, .rune, .bool]
 
 pub enum Keyword as u16 {
+	alias
 	as
 	// asm
 	assert

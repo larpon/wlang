@@ -1,0 +1,4 @@
+error_alias_lowercase.w:1:1: error: alias `urgh` must use PascalCase (e.g. `Urgh`)
+alias urgh = u32
+~~~~~
+

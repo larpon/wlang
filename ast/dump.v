@@ -153,6 +153,12 @@ fn (a &AST) dump_stmt(id StmtId, depth int, label string) {
 			}
 			eprintln('${ind}}')
 		}
+		AliasDeclStmt {
+			eprintln('${ind}${label}AliasDeclStmt{')
+			eprintln('${ind}    ident: \'${stmt.ident}\'')
+			eprintln('${ind}    target_type: \'${stmt.target_type.ident()}\'')
+			eprintln('${ind}}')
+		}
 		SemicolonStmt {
 			eprintln('${ind}${label}SemicolonStmt{}')
 		}

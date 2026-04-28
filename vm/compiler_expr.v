@@ -524,6 +524,20 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 								pos: expr.pos
 							)
 						}
+					} else if obj_type is types.Alias {
+						// Aliases have no fields, only methods.
+						mut mfacts := c.facts()
+						_, alias_scope := mfacts.find_type_or_error(obj_type.ident, ScopeKey.from_id(expr.scope_id),
+							module_scopes: true
+						) or {
+							c.error('(${@FILE_LINE}) could not find alias type "${obj_type.ident}": ${err.msg()}',
+								pos: expr.pos
+							)
+							return
+						}
+						method_key := '${alias_scope.name}.${obj_type.ident}.${ident}'
+						global_index := mfacts.vm_struct_method_index_get(method_key)
+						c.emit_op_byte(.get_global, u8(global_index))
 					} else if obj_type is types.String {
 						// String type: resolve fields/methods against the builtin `string` struct
 						mut mfacts := c.facts()

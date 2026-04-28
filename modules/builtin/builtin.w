@@ -13,6 +13,8 @@ fn exit(status int) $foreign libc
 $load './string.w'
 $load './array.w'
 
+alias rune = u32
+
 struct context {
   user_index int = 0
   user_data  &void = nil

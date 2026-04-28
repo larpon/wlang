@@ -60,6 +60,9 @@ pub fn (mut c Compiler) stmt(id ast.StmtId) {
 		ast.EnumDeclStmt {
 			c.enum_decl_stmt(stmt)
 		}
+		ast.AliasDeclStmt {
+			c.alias_decl_stmt(stmt)
+		}
 		ast.AssertStmt {
 			c.assert_stmt(stmt)
 		}
@@ -145,7 +148,8 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 }
 
 pub fn (mut c Compiler) union_or_struct_decl_stmt(stmt ast.UnionOrStructDeclStmt) {
-	c.define_var(stmt.ident, scope: .struct, is_const: true)
+	scope := if stmt.is_union { Scope.union } else { Scope.struct }
+	c.define_var(stmt.ident, scope: scope, is_const: true)
 	for field in stmt.fields {
 		c.define_var(field.ident, scope: .member, is_const: true)
 	}
@@ -156,6 +160,10 @@ pub fn (mut c Compiler) enum_decl_stmt(stmt ast.EnumDeclStmt) {
 	for field in stmt.fields {
 		c.define_var(field.ident, scope: .member, is_const: true)
 	}
+}
+
+pub fn (mut c Compiler) alias_decl_stmt(stmt ast.AliasDeclStmt) {
+	c.define_var(stmt.ident, scope: .alias, is_const: true)
 }
 
 pub fn (mut c Compiler) context_push_stmt(stmt ast.ContextPushStmt) {
