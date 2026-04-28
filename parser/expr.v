@@ -46,6 +46,13 @@ pub fn primary_expr(mut p Parser) ast.ExprId {
 		.string {
 			return p.string_expr()
 		}
+		.rune {
+			return p.ast.make_expr(ast.BasicLitExpr{
+				pos:   tok.pos()
+				kind:  .rune
+				value: tok.lexeme.all_after('`').all_before_last('`')
+			})
+		}
 		.ident {
 			return p.ident_expr()
 		}

@@ -13,16 +13,18 @@ pub const c_main_fn_scope_id = 'global.main.main'
 pub const c_ignore_ident = '_'
 
 pub enum BuiltinType {
-	context
 	array
+	context
+	rune // `rune` is an `alias` to `u32`
 	string
 	pop // TODO: remember to remove when the real builtin types arrive
 }
 
 pub fn (bt BuiltinType) ident() string {
 	return match bt {
-		.context { 'context' }
 		.array { 'array' }
+		.context { 'context' }
+		.rune { 'rune' }
 		.string { 'string' }
 		.pop { 'pop' }
 	}
@@ -31,10 +33,13 @@ pub fn (bt BuiltinType) ident() string {
 pub const c_builtin_context_ident = BuiltinType.context.ident()
 pub const c_builtin_array_ident = BuiltinType.array.ident()
 pub const c_builtin_string_ident = BuiltinType.string.ident()
+pub const c_builtin_rune_ident = BuiltinType.rune.ident()
+pub const c_builtin_void_ident = 'void'
 
 pub const c_builtin_complex_types = [
-	BuiltinType.context.ident(),
 	BuiltinType.array.ident(),
+	BuiltinType.context.ident(),
+	BuiltinType.rune.ident(),
 	BuiltinType.string.ident(),
 	BuiltinType.pop.ident(),
 ]!
@@ -70,7 +75,6 @@ pub enum Type {
 	f32
 	f64
 	char
-	rune
 	bool
 	// none
 	string
@@ -96,7 +100,7 @@ pub enum Type {
 }
 
 pub const c_primitives = [Type.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize,
-	.f32, .f64, .char, .rune, .bool]
+	.f32, .f64, .char, .bool]
 
 pub enum Keyword as u16 {
 	alias

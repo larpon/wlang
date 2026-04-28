@@ -11,6 +11,7 @@ pub const c_type_unknown = Type(Primitive{
 	type: .unknown
 })
 pub const c_type_string = Type(String(0))
+pub const c_type_rune = Type(Rune(0))
 
 pub type Type = Err
 	| TRef
@@ -22,6 +23,7 @@ pub type Type = Err
 	| FnType
 	| Map
 	| String
+	| Rune
 	| Struct
 	| Union
 	| Enum
@@ -44,8 +46,8 @@ pub fn (t Type) ident(ido IdentOptions) string {
 		}
 	}
 	match t {
-		Primitive, Nil, Void, Pointer, Array, FnType, Map, String, Struct, Union, Enum, Alias, Err,
-		TRef, FFILib {
+		Primitive, Nil, Void, Pointer, Array, FnType, Map, String, Rune, Struct, Union, Enum,
+		Alias, Err, TRef, FFILib {
 			return t.ident()
 		}
 	}
@@ -53,7 +55,7 @@ pub fn (t Type) ident(ido IdentOptions) string {
 
 pub fn (t Type) debug() string {
 	match t {
-		Primitive, Nil, Pointer, Array, Map, String, Err, FFILib {
+		Primitive, Nil, Pointer, Array, Map, String, Rune, Err, FFILib {
 			return t.ident()
 		}
 		Void, FnType, Struct, Union, Enum, Alias, TRef {
@@ -239,6 +241,7 @@ pub fn (f FFILib) ident() string {
 }
 
 pub type String = u8
+pub type Rune = u8
 pub type Void = u8
 pub type Nil = u8
 
@@ -301,7 +304,11 @@ pub fn (m Map) ident() string {
 }
 
 pub fn (s String) ident() string {
-	return 'string'
+	return w.c_builtin_string_ident
+}
+
+pub fn (r Rune) ident() string {
+	return w.c_builtin_rune_ident
 }
 
 pub fn (n Nil) ident() string {
@@ -313,11 +320,11 @@ pub fn (p Pointer) ident() string {
 }
 
 pub fn (v Void) ident() string {
-	return 'void'
+	return w.c_builtin_void_ident
 }
 
 pub fn (v Void) debug() string {
-	return 'void'
+	return w.c_builtin_void_ident
 }
 
 pub fn (s Struct) ident() string {

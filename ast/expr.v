@@ -58,7 +58,7 @@ pub fn (e Expr) is_literal() bool {
 	return match e {
 		BasicLitExpr {
 			match e.kind {
-				.integer, .float, .bool { true }
+				.integer, .float, .bool, .rune { true }
 				.string, .cstring { e.hints.has(.compile_time_const) }
 			}
 		}
@@ -208,6 +208,9 @@ pub fn (e Expr) scope_string(a &AST) string {
 				}
 				.cstring {
 					'c${e.delim + e.value + e.delim}'
+				}
+				.rune {
+					'`${e.value}`'
 				}
 			}
 		}
@@ -393,6 +396,7 @@ pub enum BasicLitKind as u8 {
 	string  // 'hello' / "world"
 	cstring // c'foo' (null-terminated &char pointer)
 	bool    // true / false
+	rune    // `a`, `🌍`, `\n`
 }
 
 // ('/")<literal>('/")
@@ -752,6 +756,12 @@ fn literal_expr_from_type(mut a AST, type types.Type, lit string) ExprId {
 				value: lit
 			})
 		}
+		types.Rune {
+			a.make_expr(BasicLitExpr{
+				kind:  .rune
+				value: lit
+			})
+		}
 		types.Pointer {
 			a.make_expr(NilExpr{})
 		}
@@ -792,6 +802,12 @@ pub fn type_default_value_expr(mut a AST, type types.Type) ExprId {
 		types.String {
 			a.make_expr(BasicLitExpr{
 				kind:  .string
+				value: ''
+			})
+		}
+		types.Rune {
+			a.make_expr(BasicLitExpr{
+				kind:  .rune
 				value: ''
 			})
 		}

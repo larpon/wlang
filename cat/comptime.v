@@ -1459,7 +1459,7 @@ fn (mut c Cat) comptime_expr_sizeof(mut code_ast ast.AST, expr ast.CompTimeExpr)
 		'f64' { int(sizeof(f64)) }
 		'bool' { int(sizeof(bool)) }
 		'char' { int(sizeof(char)) }
-		'voidptr' { int(sizeof(voidptr)) }
+		// TODO: '&void' { int(sizeof(voidptr)) }
 		else { return error('`\$sizeof`: unknown type "${type_name}"') }
 	}
 	return code_ast.make_expr(ast.BasicLitExpr{

@@ -205,6 +205,7 @@ fn (a &AST) dump_expr(id ExprId, depth int, label string) {
 			rendered := match expr.kind {
 				.string { '${expr.delim}${expr.value}${expr.delim}' }
 				.cstring { 'c${expr.delim}${expr.value}${expr.delim}' }
+				.rune { '`${expr.value}`' }
 				else { expr.value }
 			}
 			eprintln('${ind}    value: ${rendered}')

@@ -191,6 +191,9 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 					prefix := if e.kind == .cstring { 'c' } else { '' }
 					'${prefix}${delim}${e.value}${delim}'
 				}
+				.rune {
+					'`${e.value}`'
+				}
 			}
 		}
 		UnionOrStructInitExpr {

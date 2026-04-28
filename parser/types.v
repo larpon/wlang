@@ -73,7 +73,9 @@ pub fn (mut p Parser) type() types.Type {
 	if p.match(.ident) || (w.is_builtin_type(type_ident.lexeme) && p.match(type_ident.kind)) {
 		if type_ident.lexeme == w.c_builtin_string_ident {
 			return types.c_type_string
-		} else if type_ident.lexeme == 'void' {
+		} else if type_ident.lexeme == w.c_builtin_rune_ident {
+			return types.c_type_rune
+		} else if type_ident.lexeme == w.c_builtin_void_ident {
 			return types.c_type_void
 		} else if w.is_type_ident(type_ident.lexeme) {
 			type_type, _ := p.facts.find_type_or_error(type_ident.lexeme, p.facts.key) or {
@@ -127,6 +129,7 @@ pub fn infer_type_from_expr(facts &Facts, code_ast &ast.AST, key ScopeKey, expr 
 				.integer { types.Type(types.primitive(.int)) }
 				.float { types.Type(types.primitive(.f64)) }
 				.string, .cstring { types.Type(types.String(0)) }
+				.rune { types.c_type_rune }
 			}
 		}
 		ast.UnionOrStructInitExpr {

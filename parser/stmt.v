@@ -2003,6 +2003,7 @@ This is probably OK if it is something guarded by compile time logic like:
 				.float { types.Type(types.primitive(.f64)) }
 				.bool { types.Type(types.primitive(.bool)) }
 				.string, .cstring { types.Type(types.String(0)) }
+				.rune { types.c_type_rune }
 			}
 			var := types.Var{
 				ident: var_ident

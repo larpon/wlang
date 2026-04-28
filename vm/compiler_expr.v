@@ -22,6 +22,62 @@ fn parse_integer_literal(s string) int {
 	return raw.int()
 }
 
+// parse_rune_literal parses a rune literal into a single Unicode codepoint (`rune` in V).
+// TODO: collect supported escapes some also used in `parser/utils.v:parse_string_expr_value`, this has `\`` also.
+fn parse_rune_literal(stripped string) rune {
+	if stripped.len == 0 {
+		return rune(0)
+	}
+	mut result := []u8{cap: stripped.len}
+	mut i := 0
+	for i < stripped.len {
+		if stripped[i] == `\\` && i + 1 < stripped.len {
+			next := stripped[i + 1]
+			match next {
+				`n` {
+					result << `\n`
+				}
+				`t` {
+					result << `\t`
+				}
+				`r` {
+					result << `\r`
+				}
+				`\\` {
+					result << `\\`
+				}
+				`0` {
+					result << 0
+				}
+				`"` {
+					result << `"`
+				}
+				`'` {
+					result << `'`
+				}
+				`\`` {
+					result << `\``
+				}
+				else {
+					result << stripped[i]
+					i += 1
+					continue
+				}
+			}
+			i += 2
+		} else {
+			result << stripped[i]
+			i += 1
+		}
+	}
+	decoded := result.bytestr()
+	rs := decoded.runes()
+	if rs.len == 0 {
+		return rune(0)
+	}
+	return rs[0]
+}
+
 pub fn (mut c Compiler) expr(id ast.ExprId) {
 	expr := c.ast.expr(id)
 	match expr {
@@ -167,6 +223,9 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 					} else {
 						c.emit_op(.false)
 					}
+				}
+				.rune {
+					c.emit_constant(parse_rune_literal(expr.value))
 				}
 			}
 		}

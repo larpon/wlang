@@ -733,7 +733,7 @@ pub fn (mut f Facts) init_builtin_types() ! {
 	// global_scope.insert('char',   types.primitive(_).as_type())!
 
 	// `void` is special in that it should ONLY occur together with `&` for `&void` void pointers.
-	global_scope.insert('void', types.c_type_void)!
+	global_scope.insert(w.c_builtin_void_ident, types.c_type_void)!
 	global_scope.insert('nil', types.c_type_nil)!
 
 	// global_scope.insert('none',   types.primitive(_).as_type())!
