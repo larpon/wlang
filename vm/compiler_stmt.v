@@ -330,7 +330,7 @@ fn (mut c Compiler) for_stmt_classic(stmt ast.ForStmt) {
 	// increment
 	if stmt.incr != ast.c_nothing {
 		c.expr(stmt.incr)
-		// Assignments are stack-neutral; only pop for non-assignment increments.
+		// Assignments should be stack neutral
 		if c.ast.expr(stmt.incr) !is ast.AssignExpr {
 			c.emit_op(.pop) // eat increment result left on the stack.
 		}
