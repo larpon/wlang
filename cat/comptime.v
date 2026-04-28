@@ -604,9 +604,10 @@ fn (mut c Cat) comptime_const_expr(mut code_ast ast.AST) ! {
 					} $else {
 						is_true = e.ident == 'unknown'
 					}
-					ast.Expr(ast.BoolLitExpr{
+					ast.Expr(ast.BasicLitExpr{
 						pos:   e.pos
-						value: is_true
+						kind:  .bool
+						value: if is_true { 'true' } else { 'false' }
 					})
 				}
 				'arch' {
@@ -621,22 +622,25 @@ fn (mut c Cat) comptime_const_expr(mut code_ast ast.AST) ! {
 						is_true = e.ident == 'unknown'
 					}
 
-					ast.Expr(ast.BoolLitExpr{
+					ast.Expr(ast.BasicLitExpr{
 						pos:   e.pos
-						value: is_true
+						kind:  .bool
+						value: if is_true { 'true' } else { 'false' }
 					})
 				}
 				'code' {
 					match e.ident {
 						'line' {
-							ast.Expr(ast.IntegerLitExpr{
+							ast.Expr(ast.BasicLitExpr{
 								pos:   e.pos
+								kind:  .integer
 								value: '${e.pos.line}'
 							})
 						}
 						'column' {
-							ast.Expr(ast.IntegerLitExpr{
+							ast.Expr(ast.BasicLitExpr{
 								pos:   e.pos
+								kind:  .integer
 								value: '${e.pos.col}'
 							})
 						}
@@ -646,8 +650,9 @@ fn (mut c Cat) comptime_const_expr(mut code_ast ast.AST) ! {
 							} else {
 								'<unknown>'
 							}
-							ast.Expr(ast.StringExpr{
+							ast.Expr(ast.BasicLitExpr{
 								pos:   e.pos
+								kind:  .string
 								value: file
 							})
 						}
@@ -660,23 +665,27 @@ fn (mut c Cat) comptime_const_expr(mut code_ast ast.AST) ! {
 				'd' {
 					if val := facts.defines[e.ident] {
 						if val == 'true' || val == 'false' {
-							ast.Expr(ast.BoolLitExpr{
+							ast.Expr(ast.BasicLitExpr{
 								pos:   e.pos
-								value: val == 'true'
+								kind:  .bool
+								value: val
 							})
 						} else if _ := strconv.parse_int(val, 10, 64) {
-							ast.Expr(ast.IntegerLitExpr{
+							ast.Expr(ast.BasicLitExpr{
 								pos:   e.pos
+								kind:  .integer
 								value: val
 							})
 						} else if _ := strconv.atof64(val) {
-							ast.Expr(ast.FloatLitExpr{
+							ast.Expr(ast.BasicLitExpr{
 								pos:   e.pos
+								kind:  .float
 								value: val
 							})
 						} else {
-							ast.Expr(ast.StringExpr{
+							ast.Expr(ast.BasicLitExpr{
 								pos:   e.pos
+								kind:  .string
 								value: val
 							})
 						}
@@ -781,7 +790,7 @@ fn (mut c Cat) comptime_load(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast
 	}
 	assert stmt.ident == .load
 	inner_stmt := code_ast.stmt(stmt.stmt) as ast.ExprStmt
-	str_expr := (code_ast.expr(inner_stmt.expr) as ast.StringExpr)
+	str_expr := (code_ast.expr(inner_stmt.expr) as ast.BasicLitExpr)
 	if !str_expr.hints.has(.compile_time_const) {
 		return error('(${@FILE_LINE}) `\$load` argument "${str_expr.value}" is not a constant string')
 	}
@@ -991,21 +1000,24 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 				value := v.stack_last_popped()
 				return match return_type.type {
 					.f64 {
-						code_ast.make_expr(ast.FloatLitExpr{
+						code_ast.make_expr(ast.BasicLitExpr{
 							pos:   expr.pos
+							kind:  .float
 							value: value.literal()
 						})
 					}
 					.int {
-						code_ast.make_expr(ast.IntegerLitExpr{
+						code_ast.make_expr(ast.BasicLitExpr{
 							pos:   expr.pos
+							kind:  .integer
 							value: value.literal()
 						})
 					}
 					.bool {
-						code_ast.make_expr(ast.BoolLitExpr{
+						code_ast.make_expr(ast.BasicLitExpr{
 							pos:   expr.pos
-							value: value as bool
+							kind:  .bool
+							value: (value as bool).str()
 						})
 					}
 					else {
@@ -1450,8 +1462,9 @@ fn (mut c Cat) comptime_expr_sizeof(mut code_ast ast.AST, expr ast.CompTimeExpr)
 		'voidptr' { int(sizeof(voidptr)) }
 		else { return error('`\$sizeof`: unknown type "${type_name}"') }
 	}
-	return code_ast.make_expr(ast.IntegerLitExpr{
+	return code_ast.make_expr(ast.BasicLitExpr{
 		pos:   expr.pos
+		kind:  .integer
 		value: '${size}'
 	})
 }
@@ -1566,10 +1579,7 @@ pub fn comptime_stats_expr(a &ast.AST, expr ast.Expr) StatsComptime {
 				else {}
 			}
 		}
-		ast.BoolLitExpr {}
-		ast.IntegerLitExpr {}
-		ast.FloatLitExpr {}
-		ast.StringExpr {}
+		ast.BasicLitExpr {}
 		ast.IdentExpr {}
 		ast.ErrorExpr {}
 		ast.CompTimeConstExpr {

@@ -9,9 +9,19 @@ import w.ast
 pub fn resolve_import_path(code_ast ast.AST, import_stmt ast.ImportStmt, source_file string) ?string {
 	source_expr := code_ast.expr(import_stmt.source)
 	return match source_expr {
-		ast.IdentExpr { resolve_import_path_from_ident(source_expr.value) }
-		ast.StringExpr { resolve_import_path_from_string(source_expr.value, source_file) }
-		else { none }
+		ast.IdentExpr {
+			resolve_import_path_from_ident(source_expr.value)
+		}
+		ast.BasicLitExpr {
+			if source_expr.kind == .string {
+				resolve_import_path_from_string(source_expr.value, source_file)
+			} else {
+				none
+			}
+		}
+		else {
+			none
+		}
 	}
 }
 

@@ -144,29 +144,30 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				c.operator(expr.operator)
 			}
 		}
-		ast.IntegerLitExpr {
-			c.emit_constant(parse_integer_literal(expr.value))
-		}
-		ast.FloatLitExpr {
-			value := expr.value.f64()
-			c.emit_constant(value)
-		}
-		ast.StringExpr {
-			if expr.is_cstr {
-				// V and W strings are null-terminated; .str points to the null-terminated bytes.
-				// Beware of life-times. The V strings lives in the AST for the duration of VM execution.
-				raw := unsafe { u64(expr.value.str) }
-				c.emit_constant(bc.Pointer.make(raw))
-			} else {
-				c.emit_constant(bc.w_string_value(expr.value))
-			}
-		}
-		ast.BoolLitExpr {
-			value := expr.value
-			if value == true {
-				c.emit_op(.true)
-			} else {
-				c.emit_op(.false)
+		ast.BasicLitExpr {
+			match expr.kind {
+				.integer {
+					c.emit_constant(parse_integer_literal(expr.value))
+				}
+				.float {
+					c.emit_constant(expr.value.f64())
+				}
+				.string {
+					c.emit_constant(bc.w_string_value(expr.value))
+				}
+				.cstring {
+					// V and W strings are null-terminated; .str points to the null-terminated bytes.
+					// Beware of life-times: the V string lives in the AST for the duration of VM execution.
+					raw := unsafe { u64(expr.value.str) }
+					c.emit_constant(bc.Pointer.make(raw))
+				}
+				.bool {
+					if expr.value == 'true' {
+						c.emit_op(.true)
+					} else {
+						c.emit_op(.false)
+					}
+				}
 			}
 		}
 		ast.IdentExpr {

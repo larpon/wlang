@@ -18,8 +18,8 @@ fn ast_ident(mut a ast.AST, name string, scope_id string, pos w.Pos) ast.ExprId 
 	})
 }
 
-fn ast_int(mut a ast.AST, value int, pos w.Pos) ast.ExprId {
-	return a.make_expr(ast.IntegerLitExpr{ pos: pos, value: '${value}' })
+fn ast_literal(mut a ast.AST, kind ast.BasicLitKind, value string, pos w.Pos) ast.ExprId {
+	return a.make_expr(ast.BasicLitExpr{ pos: pos, kind: kind, value: value })
 }
 
 fn ast_addr_of(mut a ast.AST, inner ast.ExprId, pos w.Pos) ast.ExprId {

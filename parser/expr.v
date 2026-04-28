@@ -19,19 +19,16 @@ pub fn number_expr(prefix string, tok token.Token) ast.Expr {
 	}
 	lit := tok.lexeme
 
-	mut node := ast.Expr{}
-	node = if lit.index_any('.eE') >= 0 && lit[..2] !in ['0x', '0X', '0o', '0O', '0b', '0B'] {
-		ast.FloatLitExpr{
-			pos:   tok.pos()
-			value: prefix + lit
-		}
+	kind := if lit.index_any('.eE') >= 0 && lit[..2] !in ['0x', '0X', '0o', '0O', '0b', '0B'] {
+		ast.BasicLitKind.float
 	} else {
-		ast.IntegerLitExpr{
-			pos:   tok.pos()
-			value: prefix + lit
-		}
+		ast.BasicLitKind.integer
 	}
-	return node
+	return ast.BasicLitExpr{
+		pos:   tok.pos()
+		kind:  kind
+		value: prefix + lit
+	}
 }
 
 pub fn primary_expr(mut p Parser) ast.ExprId {
@@ -58,15 +55,17 @@ pub fn primary_expr(mut p Parser) ast.ExprId {
 			})
 		}
 		.key_true {
-			return p.ast.make_expr(ast.BoolLitExpr{
+			return p.ast.make_expr(ast.BasicLitExpr{
 				pos:   tok.pos()
-				value: true
+				kind:  .bool
+				value: 'true'
 			})
 		}
 		.key_false {
-			return p.ast.make_expr(ast.BoolLitExpr{
+			return p.ast.make_expr(ast.BasicLitExpr{
 				pos:   tok.pos()
-				value: false
+				kind:  .bool
+				value: 'false'
 			})
 		}
 		.lsbr {
@@ -380,8 +379,9 @@ pub fn (mut p Parser) string_expr() ast.ExprId {
 	if dlm := tok.lexeme[0] {
 		delim = dlm.ascii_str()
 	}
-	return p.ast.make_expr(ast.StringExpr{
+	return p.ast.make_expr(ast.BasicLitExpr{
 		pos:   tok.pos()
+		kind:  .string
 		delim: delim
 		value: parse_string_expr_value(tok.lexeme)
 		hints: .const | .compile_time_const // TODO: in current phase all string expr are const (no interpolation)
@@ -394,12 +394,12 @@ pub fn (mut p Parser) cstring_expr() ast.ExprId {
 	if dlm := tok.lexeme[0] {
 		delim = dlm.ascii_str()
 	}
-	return p.ast.make_expr(ast.StringExpr{
-		pos:     tok.pos()
-		delim:   delim
-		value:   parse_string_expr_value(tok.lexeme)
-		hints:   .const | .compile_time_const
-		is_cstr: true
+	return p.ast.make_expr(ast.BasicLitExpr{
+		pos:   tok.pos()
+		kind:  .cstring
+		delim: delim
+		value: parse_string_expr_value(tok.lexeme)
+		hints: .const | .compile_time_const
 	})
 }
 
@@ -1278,8 +1278,9 @@ pub fn (mut p Parser) array_init_expr() ast.ExprId {
 		return p.ast.make_expr(ast.ArrayInitExpr{
 			pos:  start_pos
 			type: type
-			len:  p.ast.make_expr(ast.IntegerLitExpr{
+			len:  p.ast.make_expr(ast.BasicLitExpr{
 				pos:   start_pos
+				kind:  .integer
 				value: '0'
 			})
 		})
@@ -1323,8 +1324,9 @@ pub fn (mut p Parser) array_init_expr() ast.ExprId {
 		exprs: exprs
 		// init  ExprId
 		// cap   ExprId
-		len: p.ast.make_expr(ast.IntegerLitExpr{
+		len: p.ast.make_expr(ast.BasicLitExpr{
 			pos:   start_pos
+			kind:  .integer
 			value: '${exprs.len}'
 		})
 	})
@@ -1430,8 +1432,9 @@ pub fn (mut p Parser) map_init_expr() ast.ExprId {
 		kv_exprs:   kv_exprs
 		// init  ExprId
 		// cap   ExprId
-		len: p.ast.make_expr(ast.IntegerLitExpr{
+		len: p.ast.make_expr(ast.BasicLitExpr{
 			pos:   start_pos
+			kind:  .integer
 			value: '${kv_exprs.len}'
 		})
 	})

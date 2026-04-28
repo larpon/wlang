@@ -121,17 +121,13 @@ pub fn infer_type_from_expr(facts &Facts, code_ast &ast.AST, key ScopeKey, expr 
 		ast.NilExpr {
 			types.c_type_nil
 		}
-		ast.BoolLitExpr {
-			types.primitive(.bool)
-		}
-		ast.IntegerLitExpr {
-			types.primitive(.int)
-		}
-		ast.FloatLitExpr {
-			types.primitive(.f64)
-		}
-		ast.StringExpr {
-			types.String(0)
+		ast.BasicLitExpr {
+			match expr.kind {
+				.bool { types.Type(types.primitive(.bool)) }
+				.integer { types.Type(types.primitive(.int)) }
+				.float { types.Type(types.primitive(.f64)) }
+				.string, .cstring { types.Type(types.String(0)) }
+			}
 		}
 		ast.UnionOrStructInitExpr {
 			type_type, _ := facts.find_type_or_error(expr.type_ident, key) or {

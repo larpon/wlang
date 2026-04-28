@@ -8,10 +8,7 @@ import w.token
 
 pub type Expr = ErrorExpr
 	| NilExpr
-	| BoolLitExpr // true false
-	| FloatLitExpr // 1.1
-	| IntegerLitExpr // 1
-	| StringExpr // "hello" 'world'
+	| BasicLitExpr // 1 (int), 1.1 (float), true/false (bool), 'hello' / "world" (string), c'foo' / c"bar" (C string)
 	| UnionOrStructInitExpr // <Ident>{<...>}
 	| ArrayInitExpr // [?<<expr>,>]?<type>{<init expr>}
 	| MapInitExpr // #[<key expr>]<value expr>{<init expr>} or #{<<key expr>: <value expr>>,}
@@ -59,11 +56,11 @@ pub mut:
 
 pub fn (e Expr) is_literal() bool {
 	return match e {
-		BoolLitExpr, FloatLitExpr, IntegerLitExpr {
-			true
-		}
-		StringExpr {
-			e.hints.has(.compile_time_const)
+		BasicLitExpr {
+			match e.kind {
+				.integer, .float, .bool { true }
+				.string, .cstring { e.hints.has(.compile_time_const) }
+			}
 		}
 		else {
 			false
@@ -78,8 +75,7 @@ pub fn (e &Expr) lookup_ident(a &AST, ident string) ?Expr {
 				return e
 			}
 		}
-		ErrorExpr, NilExpr, BoolLitExpr, FloatLitExpr, IntegerLitExpr, StringExpr, ContextExpr,
-		EnumValueExpr, CompTimeConstExpr {}
+		ErrorExpr, NilExpr, BasicLitExpr, ContextExpr, EnumValueExpr, CompTimeConstExpr {}
 		InfixExpr {
 			if expr := a.expr(e.left).lookup_ident(a, ident) {
 				return expr
@@ -202,18 +198,18 @@ pub fn (e Expr) scope_string(a &AST) string {
 		NilExpr {
 			'nil'
 		}
-		BoolLitExpr {
-			'${e.value}'
-		}
-		FloatLitExpr {
-			'${e.value}'
-		}
-		IntegerLitExpr {
-			'${e.value}'
-		}
-		StringExpr {
-			prefix := if e.is_cstr { 'c' } else { '' }
-			'${prefix + e.delim + e.value + e.delim}'
+		BasicLitExpr {
+			match e.kind {
+				.integer, .float, .bool {
+					'${e.value}'
+				}
+				.string {
+					'${e.delim + e.value + e.delim}'
+				}
+				.cstring {
+					'c${e.delim + e.value + e.delim}'
+				}
+			}
 		}
 		UnionOrStructInitExpr {
 			mut exprs := ''
@@ -318,16 +314,7 @@ pub fn (e &Expr) pos_bug() w.Pos {
 		NilExpr {
 			e.pos
 		}
-		BoolLitExpr {
-			e.pos
-		}
-		FloatLitExpr {
-			e.pos
-		}
-		IntegerLitExpr {
-			e.pos
-		}
-		StringExpr {
+		BasicLitExpr {
 			e.pos
 		}
 		UnionOrStructInitExpr {
@@ -400,31 +387,23 @@ pub fn (e ErrorExpr) to_stmt() ErrorStmt {
 	}
 }
 
-pub struct BoolLitExpr {
-pub mut:
-	pos   w.Pos
-	value bool
+pub enum BasicLitKind as u8 {
+	integer // 1, 0xff, 0b1010, 0o755, 1_000
+	float   // 1.0, 1e10
+	string  // 'hello' / "world"
+	cstring // c'foo' (null-terminated &char pointer)
+	bool    // true / false
 }
 
-pub struct FloatLitExpr {
+// ('/")<literal>('/")
+pub struct BasicLitExpr {
 pub mut:
 	pos   w.Pos
+	kind  BasicLitKind
 	value string
-}
-
-pub struct IntegerLitExpr {
-pub mut:
-	pos   w.Pos
-	value string
-}
-
-pub struct StringExpr {
-pub mut:
-	pos     w.Pos
-	delim   string = "'"
-	value   string
-	hints   Hints = Hints.zero()
-	is_cstr bool // c'...' literal, produces a null-terminated &char pointer.
+	// fields for strings and C strings
+	delim string = "'"
+	hints Hints  = Hints.zero()
 }
 
 // <type_ident>{...}
@@ -720,20 +699,7 @@ pub:
 
 pub fn expr_literal_string(expr Expr) ?string {
 	return match expr {
-		IntegerLitExpr {
-			expr.value
-		}
-		FloatLitExpr {
-			expr.value
-		}
-		BoolLitExpr {
-			if expr.value {
-				'true'
-			} else {
-				'false'
-			}
-		}
-		StringExpr {
+		BasicLitExpr {
 			expr.value
 		}
 		NilExpr {
@@ -758,18 +724,21 @@ fn literal_expr_from_type(mut a AST, type types.Type, lit string) ExprId {
 			primitive_type := type.type
 			match primitive_type {
 				.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .char {
-					a.make_expr(IntegerLitExpr{
+					a.make_expr(BasicLitExpr{
+						kind:  .integer
 						value: lit
 					})
 				}
 				.f32, .f64 {
-					a.make_expr(FloatLitExpr{
+					a.make_expr(BasicLitExpr{
+						kind:  .float
 						value: lit
 					})
 				}
 				.bool {
-					a.make_expr(BoolLitExpr{
-						value: lit == 'true'
+					a.make_expr(BasicLitExpr{
+						kind:  .bool
+						value: if lit == 'true' { 'true' } else { 'false' }
 					})
 				}
 				else {
@@ -778,7 +747,8 @@ fn literal_expr_from_type(mut a AST, type types.Type, lit string) ExprId {
 			}
 		}
 		types.String {
-			a.make_expr(StringExpr{
+			a.make_expr(BasicLitExpr{
+				kind:  .string
 				value: lit
 			})
 		}
@@ -797,18 +767,21 @@ pub fn type_default_value_expr(mut a AST, type types.Type) ExprId {
 			primitive_type := type.type
 			match primitive_type {
 				.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .char {
-					a.make_expr(IntegerLitExpr{
+					a.make_expr(BasicLitExpr{
+						kind:  .integer
 						value: '0'
 					})
 				}
 				.f32, .f64 {
-					a.make_expr(FloatLitExpr{
+					a.make_expr(BasicLitExpr{
+						kind:  .float
 						value: '0.0'
 					})
 				}
 				.bool {
-					a.make_expr(BoolLitExpr{
-						value: false
+					a.make_expr(BasicLitExpr{
+						kind:  .bool
+						value: 'false'
 					})
 				}
 				else {
@@ -817,7 +790,8 @@ pub fn type_default_value_expr(mut a AST, type types.Type) ExprId {
 			}
 		}
 		types.String {
-			a.make_expr(StringExpr{
+			a.make_expr(BasicLitExpr{
+				kind:  .string
 				value: ''
 			})
 		}

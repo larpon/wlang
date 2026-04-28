@@ -178,22 +178,20 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 		NilExpr {
 			'nil'
 		}
-		BoolLitExpr {
-			'${e.value}'
-		}
-		IntegerLitExpr {
-			'${e.value}'
-		}
-		FloatLitExpr {
-			'${e.value}'
-		}
-		StringExpr {
-			mut delim := "'"
-			if e.value.contains(delim) {
-				delim = '"'
+		BasicLitExpr {
+			match e.kind {
+				.integer, .float, .bool {
+					'${e.value}'
+				}
+				.string, .cstring {
+					mut delim := "'"
+					if e.value.contains(delim) {
+						delim = '"'
+					}
+					prefix := if e.kind == .cstring { 'c' } else { '' }
+					'${prefix}${delim}${e.value}${delim}'
+				}
 			}
-			prefix := if e.is_cstr { 'c' } else { '' }
-			'${prefix}${delim}${e.value}${delim}'
 		}
 		UnionOrStructInitExpr {
 			ident := e.type_ident

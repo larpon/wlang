@@ -199,24 +199,15 @@ fn (a &AST) dump_expr(id ExprId, depth int, label string) {
 		NilExpr {
 			eprintln('${ind}${label}NilExpr{}')
 		}
-		BoolLitExpr {
-			eprintln('${ind}${label}BoolLitExpr{')
-			eprintln('${ind}    value: ${expr.value}')
-			eprintln('${ind}}')
-		}
-		IntegerLitExpr {
-			eprintln('${ind}${label}IntegerLitExpr{')
-			eprintln('${ind}    value: ${expr.value}')
-			eprintln('${ind}}')
-		}
-		FloatLitExpr {
-			eprintln('${ind}${label}FloatLitExpr{')
-			eprintln('${ind}    value: ${expr.value}')
-			eprintln('${ind}}')
-		}
-		StringExpr {
-			eprintln('${ind}${label}StringExpr{')
-			eprintln('${ind}    value: ${expr.delim}${expr.value}${expr.delim}')
+		BasicLitExpr {
+			eprintln('${ind}${label}BasicLitExpr{')
+			eprintln('${ind}    kind:  ${expr.kind}')
+			rendered := match expr.kind {
+				.string { '${expr.delim}${expr.value}${expr.delim}' }
+				.cstring { 'c${expr.delim}${expr.value}${expr.delim}' }
+				else { expr.value }
+			}
+			eprintln('${ind}    value: ${rendered}')
 			eprintln('${ind}}')
 		}
 		IdentExpr {

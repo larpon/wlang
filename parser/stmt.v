@@ -224,7 +224,8 @@ pub fn (mut p Parser) decl_stmt() ast.StmtId {
 	decl_data = p.state.decl_stack.pop()
 	if p.mode == .normal {
 		if !value_expr.is_literal() && value_expr !is ast.CompTimeExpr {
-			if value_expr is ast.StringExpr {
+			if value_expr is ast.BasicLitExpr
+				&& value_expr.kind in [ast.BasicLitKind.string, .cstring] {
 				if !value_expr.hints.has(.compile_time_const) {
 					decl_data.hints.clear(.compile_time_const)
 				}
@@ -629,9 +630,10 @@ pub fn (mut p Parser) for_stmt() ast.StmtId {
 	// `for <{block stmt}>`
 	if p.cur().kind == .lcbr {
 		body_stmt := p.block_stmt(is_scoped: false)
-		cond_expr := p.ast.make_expr(ast.BoolLitExpr{
+		cond_expr := p.ast.make_expr(ast.BasicLitExpr{
 			pos:   start_pos
-			value: true
+			kind:  .bool
+			value: 'true'
 		})
 		return p.ast.make_stmt(ast.ForStmt{
 			pos:   start_pos
@@ -1479,9 +1481,10 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 		.load {
 			expr_id := p.expr(.lowest)
 			expr_resolved := p.ast.expr(expr_id)
-			assert expr_resolved is ast.StringExpr
+			assert expr_resolved is ast.BasicLitExpr
+				&& (expr_resolved as ast.BasicLitExpr).kind == .string
 			p.ast.make_stmt(ast.ExprStmt{
-				pos:  (expr_resolved as ast.StringExpr).pos
+				pos:  (expr_resolved as ast.BasicLitExpr).pos
 				expr: expr_id
 			})
 		}
@@ -1502,7 +1505,7 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 			}
 			if alias == '' {
 				return p.error_stmt('`\$import` with a string path requires `as <alias>`',
-					pos: (source_resolved as ast.StringExpr).pos
+					pos: (source_resolved as ast.BasicLitExpr).pos
 				)
 			}
 			if p.mode == .normal {
@@ -1690,7 +1693,7 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 				ast.CompTimeExpr {
 					if var_value_expr.ident == .system_library {
 						inner_expr := p.ast.expr(var_value_expr.expr)
-						str_expr := (inner_expr as ast.StringExpr)
+						str_expr := (inner_expr as ast.BasicLitExpr)
 						scope.insert(var_ident, types.Var{
 							ident: var_ident
 							type:  types.FFILib{
@@ -1704,7 +1707,7 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 						}
 					} else if var_value_expr.ident == .library {
 						inner_expr := p.ast.expr(var_value_expr.expr)
-						str_expr := (inner_expr as ast.StringExpr)
+						str_expr := (inner_expr as ast.BasicLitExpr)
 						scope.insert(var_ident, types.Var{
 							ident: var_ident
 							type:  types.FFILib{
@@ -1991,52 +1994,22 @@ This is probably OK if it is something guarded by compile time logic like:
 				return error('TODO: (${@FILE_LINE}) error anything other than MemberExpr.left.IdentExpr needs more work')
 			}
 		}
-		ast.IntegerLitExpr {
+		ast.BasicLitExpr {
 			if p.depth_quirk_workaround() {
 				return
 			}
-			var := types.Var{
-				ident: var_ident
-				type:  types.primitive(.int)
-			}
-			scope.insert(var_ident, var) or {
-				return error('(${@FILE_LINE}) error inserting "${var_ident}" (IntegerLitExpr) to scope "${scope.name}": ${err.msg()}')
-			}
-		}
-		ast.FloatLitExpr {
-			if p.depth_quirk_workaround() {
-				return
+			var_type := match var_value_expr.kind {
+				.integer { types.Type(types.primitive(.int)) }
+				.float { types.Type(types.primitive(.f64)) }
+				.bool { types.Type(types.primitive(.bool)) }
+				.string, .cstring { types.Type(types.String(0)) }
 			}
 			var := types.Var{
 				ident: var_ident
-				type:  types.primitive(.f64)
+				type:  var_type
 			}
 			scope.insert(var_ident, var) or {
-				return error('(${@FILE_LINE}) error inserting "${var_ident}" (FloatLitExpr) to scope "${scope.name}": ${err.msg()}')
-			}
-		}
-		ast.BoolLitExpr {
-			if p.depth_quirk_workaround() {
-				return
-			}
-			var := types.Var{
-				ident: var_ident
-				type:  types.primitive(.bool)
-			}
-			scope.insert(var_ident, var) or {
-				return error('(${@FILE_LINE}) error inserting "${var_ident}" (BoolLitExpr) to scope "${scope.name}": ${err.msg()}')
-			}
-		}
-		ast.StringExpr {
-			if p.depth_quirk_workaround() {
-				return
-			}
-			var := types.Var{
-				ident: var_ident
-				type:  types.String(0)
-			}
-			scope.insert(var_ident, var) or {
-				return error('(${@FILE_LINE}) error inserting "${var_ident}" (StringExpr) to scope "${scope.name}": ${err.msg()}')
+				return error('(${@FILE_LINE}) error inserting "${var_ident}" (BasicLitExpr.${var_value_expr.kind}) to scope "${scope.name}": ${err.msg()}')
 			}
 		}
 		ast.CompTimeExpr {

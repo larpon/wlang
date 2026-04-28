@@ -1330,9 +1330,9 @@ fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, sco
 
 	// arr := __new_array(0, cap, elem_size)
 	call := ast_fn_call(mut code_ast, '__new_array', [
-		ast_int(mut code_ast, 0, pos),
-		ast_int(mut code_ast, expr.exprs.len, pos),
-		ast_int(mut code_ast, elem_size, pos),
+		ast_literal(mut code_ast, .integer, '0', pos),
+		ast_literal(mut code_ast, .integer, '${expr.exprs.len}', pos),
+		ast_literal(mut code_ast, .integer, '${elem_size}', pos),
 	], scope_id, pos)
 	stmts << ast_decl(mut code_ast, arr_ident, call, scope_id, pos)
 
@@ -1479,7 +1479,7 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 		is_scoped: body_scope
 	})
 
-	zero := ast_int(mut code_ast, 0, pos)
+	zero := ast_literal(mut code_ast, .integer, '0', pos)
 	len_ident := ast_ident(mut code_ast, len_tmp, scope_id, pos)
 	stmts << code_ast.make_stmt(ast.ForStmt{
 		pos:   pos
@@ -1841,7 +1841,8 @@ fn make_context_init_stmt(mut code_ast ast.AST, scope_id string) ast.StmtId {
 				value:    'user_index'
 				scope_id: scope_id
 			})
-			value: code_ast.make_expr(ast.IntegerLitExpr{
+			value: code_ast.make_expr(ast.BasicLitExpr{
+				kind:  .integer
 				value: '0'
 			})
 		},
