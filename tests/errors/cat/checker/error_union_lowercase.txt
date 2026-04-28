@@ -1,0 +1,3 @@
+error_union_lowercase.w:1:1: error: union `nope` must use PascalCase (e.g. `Nope`)
+union nope { a int }
+~~~~~

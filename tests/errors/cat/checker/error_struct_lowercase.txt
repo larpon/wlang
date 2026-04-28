@@ -1,0 +1,3 @@
+error_struct_lowercase.w:1:1: error: struct `bork` must use PascalCase (e.g. `Bork`)
+struct bork { a int }
+~~~~~~
