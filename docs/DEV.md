@@ -28,6 +28,8 @@ Use `type Type = Alias | u8 | &Type` for sum types?
 
 ## Ideas
 
+### Better output for "V panic: [ERROR] The above tests failed" output
+
 ### A way to dump all types found in a program?
 
 ### Checker Remember TO DO
