@@ -259,6 +259,11 @@ pub fn (mut p Parser) ident_expr() ast.ExprId {
 		return p.cstring_expr()
 	}
 
+	if w.is_primitive_type_ident(ident) && p.peek(1).kind == .lpar {
+		// Parse primitive type casts like `x :: u32(y)`
+		return p.cast_expr()
+	}
+
 	if p.mode == .normal {
 		if p.state.depth == 0 {
 			var_obj, _ := p.facts.find_var(ident, p.facts.key)
@@ -380,6 +385,34 @@ This is probably OK if it is something guarded by compile time logic like:
 	return p.ast.make_expr(ident_expr)
 }
 
+// cast_expr parses `<Type>(<expr>)` (e.g. `i16(x)`, `&void(s)`).
+pub fn (mut p Parser) cast_expr() ast.ExprId {
+	$if trace_parser ? {
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
+	}
+	type_tok := p.cur()
+	start_pos := type_tok.pos()
+	target_type := p.type()
+	p.expect(.lpar) or {
+		return p.error_expr('(${@FILE_LINE}) expected "(" after type "${type_tok.lexeme}" in cast expression: ${err.msg()}',
+			pos: p.cur().pos()
+		)
+	}
+	inner := p.expr(.lowest)
+	if !p.check(.rpar) {
+		return p.error_expr('(${@FILE_LINE}) expected ")" as end of cast expression, got "${p.cur().kind}"',
+			pos: start_pos.extend(p.cur().pos())
+		)
+	}
+	return p.ast.make_expr(ast.CastExpr{
+		pos:  start_pos.extend(p.cur().pos())
+		type: target_type
+		expr: inner
+	})
+}
+
 pub fn (mut p Parser) string_expr() ast.ExprId {
 	tok := p.cur()
 	mut delim := ''
@@ -440,7 +473,7 @@ pub fn match_prefix_expr(mut p Parser) ast.ExprId {
 }
 
 // prefix_expr parses code like `-<expr>` where `-` is the prefix.
-// An "prefix expression" is also known as NUD/Null Denotation/nud
+// An "prefix expression" is also known as NUD/Null Denotation/nud.
 pub fn prefix_expr(mut p Parser) ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
@@ -448,6 +481,27 @@ pub fn prefix_expr(mut p Parser) ast.ExprId {
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	tok_operator := p.cur()
+
+	if tok_operator.kind == .amp {
+		// NOTE: The special case `&<Type>(<expr>)` (a reference cast, not address-of).
+		mut depth := i8(1)
+		for p.peek(depth).kind == .amp {
+			depth++
+			if depth == 255 {
+				return p.error_expr('(${@FILE_LINE}) too many reference characters `&`. Use fewer `&` in `&&&&&<Type>`',
+					pos: tok_operator.pos().length(depth)
+				)
+			}
+		}
+		type_tok := p.peek(depth)
+		after := p.peek(depth + 1)
+		if after.kind == .lpar && type_tok.kind == .ident
+			&& (w.is_primitive_type_ident(type_tok.lexeme) || w.is_type_ident(type_tok.lexeme)) {
+			result := p.cast_expr()
+			p.next() // eat `)`
+			return result
+		}
+	}
 	p.next()
 	right := p.expr(.prefix)
 	return p.ast.make_expr(ast.PrefixExpr{

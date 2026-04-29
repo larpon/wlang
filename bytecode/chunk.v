@@ -60,6 +60,7 @@ pub enum OpCode as u8 {
 	code_end
 	addr_of // operands: u8 scope (0=local, 1=global) + u8 slot/index; heap-allocs pointer
 	deref   // dereference a pointer: reads sizeof(Value) bytes from a pointer address, pushes the Value
+	cast    // operand: target Type byte; converts the top-of-stack Value to Type
 }
 
 pub struct Chunk {
@@ -136,7 +137,7 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 			0
 		}
 		.constant, .struct, .union, .map, .call, .get_local, .set_local, .get_global, .set_global,
-		.get_free, .print {
+		.get_free, .print, .cast {
 			1
 		}
 		.closure, .call_ffi, .addr_of {

@@ -1622,8 +1622,7 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 					}
 				}
 				ast.InfixExpr {
-					left := var_value_expr.left // ExprId
-					left_expr := p.ast.expr(left)
+					left_expr := var_value_expr.left_most(p.ast)
 					if left_expr.is_literal() {
 						var_obj, var_scope := p.facts.find_var(var_ident, facts.key)
 						if var_obj == none {
@@ -1649,6 +1648,18 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 									} else {
 										return error('(${@FILE_LINE}) error "${var_ident}" (InfixExpr.left.PrefixExpr) already registered in scope ${var_scope.name}')
 									}
+								}
+							}
+							ast.CastExpr {
+								// For example: `x :: i32(666) + 1 - 1 * 1`
+								var_obj, var_scope := p.facts.find_var(var_ident, facts.key)
+								if var_obj == none {
+									scope.insert(var_ident, types.Var{
+										ident: var_ident
+										type:  left_expr.type
+									}) or { panic(err) }
+								} else {
+									return error('(${@FILE_LINE}) error "${var_ident}" (InfixExpr.left.CastExpr) already registered in scope ${var_scope.name}')
 								}
 							}
 							else {}
@@ -1730,6 +1741,16 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 							}
 						}) or {
 							return error('(${@FILE_LINE}) error inserting "${var_ident}" (ArrayInitExpr) to scope "${scope.name}": ${err.msg()}')
+						}
+					}
+				}
+				ast.CastExpr {
+					if scope.find(var_ident) == none {
+						scope.insert(var_ident, types.Var{
+							ident: var_ident
+							type:  var_value_expr.type
+						}) or {
+							return error('(${@FILE_LINE}) error inserting "${var_ident}" (CastExpr) to scope "${scope.name}": ${err.msg()}')
 						}
 					}
 				}

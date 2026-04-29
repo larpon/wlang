@@ -768,6 +768,22 @@ or how much can be done at run time...')
 		ast.IfExpr {
 			c.if_expr(expr)
 		}
+		ast.CastExpr {
+			c.expr(expr.expr)
+			match expr.type {
+				types.Primitive {
+					c.emit_op_byte(.cast, u8(expr.type.type))
+				}
+				types.Pointer {
+					// `&Type(x)` is only a type manoeuvre
+				}
+				else {
+					c.error('(${@FILE_LINE}) cast to type "${expr.type.ident()}" is not supported',
+						pos: expr.pos
+					)
+				}
+			}
+		}
 		ast.ErrorExpr {
 			c.error(expr.value.text, pos: expr.pos, details: expr.value.details)
 		}

@@ -649,6 +649,47 @@ fn numeric_to_f64(v Value) f64 {
 	}
 }
 
+fn numeric_to_i64(v Value) i64 {
+	return match v {
+		int { i64(v) }
+		i8 { i64(v) }
+		i16 { i64(v) }
+		i32 { i64(v) }
+		i64 { i64(v) }
+		isize { i64(v) }
+		u8 { i64(v) }
+		u16 { i64(v) }
+		u32 { i64(v) }
+		u64 { i64(v) }
+		usize { i64(v) }
+		f32 { i64(v) }
+		f64 { i64(v) }
+		rune { i64(u32(v)) }
+		else { panic('(${@FILE_LINE}) cannot convert ${v.type_name()} to i64') }
+	}
+}
+
+// cast_to converts a numeric Value to the given primitive `target` type.
+pub fn (v Value) cast_to(target w.Type) Value {
+	return match target {
+		.i8 { Value(i8(numeric_to_i64(v))) }
+		.i16 { Value(i16(numeric_to_i64(v))) }
+		.i32 { Value(i32(numeric_to_i64(v))) }
+		.int { Value(int(numeric_to_i64(v))) }
+		.i64 { Value(numeric_to_i64(v)) }
+		.isize { Value(isize(numeric_to_i64(v))) }
+		.u8 { Value(u8(numeric_to_i64(v))) }
+		.u16 { Value(u16(numeric_to_i64(v))) }
+		.u32 { Value(u32(numeric_to_i64(v))) }
+		.u64 { Value(u64(numeric_to_i64(v))) }
+		.usize { Value(usize(numeric_to_i64(v))) }
+		.f32 { Value(f32(numeric_to_f64(v))) }
+		.f64 { Value(numeric_to_f64(v)) }
+		.char { Value(u8(numeric_to_i64(v))) }
+		else { panic('(${@FILE_LINE}) cannot cast to non-primitive type "${target}"') }
+	}
+}
+
 pub fn (v Value) is_float() bool {
 	return v is f32 || v is f64
 }

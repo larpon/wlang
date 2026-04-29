@@ -17,6 +17,7 @@ pub enum BuiltinType {
 	context
 	rune // `rune` is an `alias` to `u32`
 	string
+	void
 	pop // TODO: remember to remove when the real builtin types arrive
 }
 
@@ -26,6 +27,7 @@ pub fn (bt BuiltinType) ident() string {
 		.context { 'context' }
 		.rune { 'rune' }
 		.string { 'string' }
+		.void { 'void' }
 		.pop { 'pop' }
 	}
 }
@@ -34,13 +36,14 @@ pub const c_builtin_context_ident = BuiltinType.context.ident()
 pub const c_builtin_array_ident = BuiltinType.array.ident()
 pub const c_builtin_string_ident = BuiltinType.string.ident()
 pub const c_builtin_rune_ident = BuiltinType.rune.ident()
-pub const c_builtin_void_ident = 'void'
+pub const c_builtin_void_ident = BuiltinType.void.ident()
 
 pub const c_builtin_complex_types = [
 	BuiltinType.array.ident(),
 	BuiltinType.context.ident(),
 	BuiltinType.rune.ident(),
 	BuiltinType.string.ident(),
+	BuiltinType.void.ident(),
 	BuiltinType.pop.ident(),
 ]!
 
@@ -101,6 +104,8 @@ pub enum Type {
 
 pub const c_primitives = [Type.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize,
 	.f32, .f64, .char, .bool]
+
+pub const c_primitive_first_bytes = [u8(`i`), `u`, `f`, `b`, `c`]!
 
 pub enum Keyword as u16 {
 	alias
@@ -291,36 +296,19 @@ pub fn make_trace(stage Stage, level u16) Trace {
 	}
 }
 
-// pub enum Language {
-// 	w
-// 	c
-// }
-//
-// pub fn (l Language) str() string {
-// 	return match l {
-// 		.w { 'W' }
-// 		.c { 'C' }
-// 	}
-// }
-
-// pub enum StringLiteralKind {
-// 	c
-// 	raw
-// 	w
-// }
-//
-// pub fn (s StringLiteralKind) str() string {
-// 	return match s {
-// 		.c { 'c' }
-// 		.raw { 'r' }
-// 		.w { 'w' }
-// 	}
-// }
-
 pub fn is_builtin_type(ident string) bool {
 	return ident in c_builtin_complex_types
 }
 
 pub fn is_type_ident(ident string) bool {
 	return ident.starts_with_capital() || is_builtin_type(ident)
+}
+
+pub fn is_primitive_type_ident(ident string) bool {
+	// Optimized read just the first byte of the primitive name (i/u/f/b/c).
+	if ident.len == 0 || ident[0] !in c_primitive_first_bytes {
+		return false
+	}
+	t := Type.from(ident) or { return false }
+	return t in c_primitives
 }

@@ -241,6 +241,9 @@ pub fn infer_type_from_expr(facts &Facts, code_ast &ast.AST, key ScopeKey, expr 
 		ast.IfExpr {
 			panic('Unexpected ${expr}')
 		}
+		ast.CastExpr {
+			expr.type
+		}
 		// ast.Comment {
 		// 	ast.Type.primitive(.comment)
 		// }

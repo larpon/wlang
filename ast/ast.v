@@ -206,6 +206,9 @@ pub fn (mut a AST) visit_expr(id ExprId, fun FnVisitNode, ctx voidptr) {
 		CompTimeExpr {
 			a.visit_expr(expr.expr, fun, ctx)
 		}
+		CastExpr {
+			a.visit_expr(expr.expr, fun, ctx)
+		}
 		MemberExpr {
 			a.visit_expr(expr.left, fun, ctx)
 		}
@@ -369,6 +372,13 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 				pos:   e.pos
 				ident: e.ident
 				expr:  e.expr.offset(expr_off)
+			})
+		}
+		CastExpr {
+			Expr(CastExpr{
+				pos:  e.pos
+				type: e.type
+				expr: e.expr.offset(expr_off)
 			})
 		}
 		IfExpr {

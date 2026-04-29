@@ -292,6 +292,9 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 		CompTimeConstExpr {
 			'@${e.namespace}.${e.ident}'
 		}
+		CastExpr {
+			'${f.type(e.type)}(${f.expr(a, e.expr)})'
+		}
 		IfExpr {
 			indents := f.indents()
 			if e.is_match() {

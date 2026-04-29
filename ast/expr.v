@@ -26,6 +26,7 @@ pub type Expr = ErrorExpr
 	| EnumValueExpr // .<ident> (enum field shorthand)
 	| CompTimeConstExpr // @<namespace>.<ident>
 	| IfExpr // if <expr> { <stmt> } [else if <expr> { <stmt> }]* [else { <stmt> }]
+	| CastExpr // <Type>(<expr>) (type cast)
 
 // | Comment
 
@@ -167,6 +168,9 @@ pub fn (e &Expr) lookup_ident(a &AST, ident string) ?Expr {
 		CompTimeExpr {
 			return a.expr(e.expr).lookup_ident(a, ident)
 		}
+		CastExpr {
+			return a.expr(e.expr).lookup_ident(a, ident)
+		}
 		IfExpr {
 			if res := a.expr(e.cond).lookup_ident(a, ident) {
 				return res
@@ -282,6 +286,9 @@ pub fn (e Expr) scope_string(a &AST) string {
 		CompTimeConstExpr {
 			'@${e.namespace}.${e.ident}'
 		}
+		CastExpr {
+			'${e.type.ident()}(${a.expr(e.expr).scope_string(a)})'
+		}
 		IfExpr {
 			if e.is_match() {
 				mut cases := '${a.expr(e.cond).scope_string(a)} { ${a.stmt(e.body).scope_string(a)} } '
@@ -366,6 +373,9 @@ pub fn (e &Expr) pos_bug() w.Pos {
 			e.pos
 		}
 		CompTimeConstExpr {
+			e.pos
+		}
+		CastExpr {
 			e.pos
 		}
 		IfExpr {
@@ -505,6 +515,14 @@ pub mut:
 	left     ExprId
 	operator token.Token
 	right    ExprId
+}
+
+pub fn (ie InfixExpr) left_most(a &AST) Expr {
+	left := a.expr(ie.left)
+	if left is InfixExpr {
+		return left.left_most(a)
+	}
+	return left
 }
 
 // <-/!><expr>
@@ -691,6 +709,14 @@ pub mut:
 	pos      w.Pos
 	ident    string // "circle" (without the leading dot)
 	scope_id string
+}
+
+// <Type>(<expr>) type cast (`i16(x)`, `u32(42)`, &void(s), &Struct(s)).
+pub struct CastExpr {
+pub mut:
+	pos  w.Pos
+	type types.Type
+	expr ExprId
 }
 
 // @<namespace>.<ident> (e.g., @os.linux, @arch.amd64, @code.line)

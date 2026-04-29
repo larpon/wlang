@@ -86,6 +86,19 @@ fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 	}
 }
 
+fn cast_targets_bool(t types.Type) bool {
+	if t is types.Primitive {
+		return t.type == .bool
+	}
+	if t is types.Pointer {
+		inner := t.type
+		if inner is types.Primitive {
+			return inner.type == .bool
+		}
+	}
+	return false
+}
+
 fn (mut c Cat) check_expr(mut code_ast ast.AST, expr ast.Expr) {
 	match expr {
 		ast.PrefixExpr {
@@ -142,6 +155,15 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr ast.Expr) {
 					pos: callee.pos.extend(expr.pos)
 				)
 			}
+		}
+		ast.CastExpr {
+			// Disallow `bool(x)` and `&bool(x)`
+			if cast_targets_bool(expr.type) {
+				code_ast.errors << w.make_error(.cat, 'cast to `${expr.type.ident()}` is not allowed. Use `x != 0` instead',
+					pos: expr.pos
+				)
+			}
+			c.check_expr(mut code_ast, code_ast.expr(expr.expr))
 		}
 		else {}
 	}

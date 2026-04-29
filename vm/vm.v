@@ -1075,6 +1075,20 @@ pub fn (mut v VM) execute() !Result {
 					else {}
 				}
 			}
+			.cast {
+				target_byte := frame.read_byte()
+				target := unsafe { w.Type(target_byte) }
+				val := v.stack_pop()
+				if !val.is_numeric() && val !is rune {
+					v.runtime_error('(${@FILE_LINE}) cast operand must be numeric, got "${val.type_name()}"')
+					return .runtime_error
+				}
+				casted := val.cast_to(target)
+				$if debug_execution ? {
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${casted.debug()} (${target} from ${val.debug()})')
+				}
+				v.stack_push(casted)
+			}
 		}
 		$if debug_execution ? && debug_stack ? {
 			eprint('        |>')
@@ -1348,6 +1362,10 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 		.print {
 			kind := ast.PrintKind.from(chunk.code[offset + 1]) or { ast.PrintKind.println }
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} kind:${kind}')
+		}
+		.cast {
+			target := unsafe { w.Type(chunk.code[offset + 1]) }
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> ${target}')
 		}
 		.nil, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .bit_and, .bit_or,
 		.bit_xor, .bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true, .false, .pop, .index,

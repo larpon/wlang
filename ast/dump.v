@@ -370,6 +370,12 @@ fn (a &AST) dump_expr(id ExprId, depth int, label string) {
 			a.dump_expr(expr.expr, depth + 1, 'expr: ')
 			eprintln('${ind}}')
 		}
+		CastExpr {
+			eprintln('${ind}${label}CastExpr{')
+			eprintln('${ind}    type: \'${expr.type.ident()}\'')
+			a.dump_expr(expr.expr, depth + 1, 'expr: ')
+			eprintln('${ind}}')
+		}
 		IfExpr {
 			eprintln('${ind}${label}IfExpr{')
 			if expr.is_match() {
