@@ -99,6 +99,71 @@ fn cast_targets_bool(t types.Type) bool {
 	return false
 }
 
+// integer_fits_in_primitive returns `true` if `signed_value` fits into the primitive type `p` value range.
+fn integer_fits_in_primitive(p w.Type, signed_value i64, magnitude u64) bool {
+	if signed_value < 0 {
+		match p {
+			.i8 { return signed_value >= w.c_i8_min }
+			.i16 { return signed_value >= w.c_i16_min }
+			.i32, .int { return signed_value >= w.c_i32_min }
+			.i64, .isize { return true }
+			.f32, .f64 { return true }
+			.u8, .u16, .u32, .u64, .usize, .char, .bool { return false }
+			else { return true }
+		}
+	}
+	match p {
+		.i8 { return magnitude <= u64(w.c_i8_max) }
+		.i16 { return magnitude <= u64(w.c_i16_max) }
+		.i32, .int { return magnitude <= u64(w.c_i32_max) }
+		.i64, .isize { return magnitude <= u64(w.c_i64_max) }
+		.u8, .char { return magnitude <= w.c_u8_max }
+		.u16 { return magnitude <= w.c_u16_max }
+		.u32 { return magnitude <= w.c_u32_max }
+		.u64, .usize { return magnitude <= w.c_u64_max }
+		.f32, .f64 { return true }
+		.bool { return false }
+		else { return true }
+	}
+}
+
+// cast_constant_overflow_check appends a `.cat` error to AST `errors` if the cast value of a constant
+// integer literal falls outside cast target's range.
+fn cast_constant_overflow_check(mut code_ast ast.AST, expr ast.CastExpr, inner ast.Expr) {
+	lit_value := integer_literal_string(code_ast, inner) or { return }
+	target := expr.type.primitive() or { return }
+	signed, magnitude, _ := w.parse_integer_literal(lit_value) or { return }
+	if integer_fits_in_primitive(target, signed, magnitude) {
+		return
+	}
+	code_ast.errors << w.make_error(.cat, 'constant `${lit_value}` overflows `${expr.type.ident()}`',
+		pos: expr.pos
+	)
+}
+
+// integer_literal_string returns an integer literal's text when `expr` is a `BasicLitExpr.integer` or a negative
+// prefixed integer.
+// integer_literal_string returns `none` otherwise.
+fn integer_literal_string(a &ast.AST, expr ast.Expr) ?string {
+	if expr is ast.BasicLitExpr {
+		if expr.kind == .integer {
+			return expr.value
+		}
+		return none
+	}
+	if expr is ast.PrefixExpr {
+		if expr.operator.kind == .dash {
+			right := a.expr(expr.right)
+			if right is ast.BasicLitExpr {
+				if right.kind == .integer {
+					return '-${right.value}'
+				}
+			}
+		}
+	}
+	return none
+}
+
 fn (mut c Cat) check_expr(mut code_ast ast.AST, expr ast.Expr) {
 	match expr {
 		ast.PrefixExpr {
@@ -163,7 +228,9 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr ast.Expr) {
 					pos: expr.pos
 				)
 			}
-			c.check_expr(mut code_ast, code_ast.expr(expr.expr))
+			inner := code_ast.expr(expr.expr)
+			cast_constant_overflow_check(mut code_ast, expr, inner)
+			c.check_expr(mut code_ast, inner)
 		}
 		else {}
 	}
@@ -198,6 +265,14 @@ fn (c &Cat) check_array_index_assign(mut code_ast ast.AST, expr ast.AssignExpr) 
 
 fn (mut c Cat) check_decl_stmt(mut code_ast ast.AST, stmt ast.DeclStmt) {
 	val := code_ast.expr(stmt.value)
+	// Disallow shadowing builtin types.
+	// A variable with the same name as primitive or builting type (`u8`, `f64`, `array`, `string`, ...) is disallowed.
+	is_method := if val is ast.FnExpr { val.is_method } else { false }
+	if !is_method && w.is_builtin_type_ident(stmt.ident) {
+		code_ast.errors << w.make_error(.cat, 'shadowing of built-in types like `${stmt.ident}` is not allowed',
+			pos: stmt.pos
+		)
+	}
 	c.check_expr(mut code_ast, val)
 	match val {
 		ast.CompTimeExpr {
@@ -349,7 +424,7 @@ fn (c &Cat) check_type_decl_case(mut code_ast ast.AST, kind string, ident string
 		return
 	}
 
-	if w.is_builtin_type(ident) {
+	if w.is_complex_type_ident(ident) {
 		return
 	}
 	if input := c.facts.get_input(pos.input_id) {

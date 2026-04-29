@@ -1,0 +1,4 @@
+run_file failed:
+shadow_i64.w:1:1: error: (stmt.v:177) shadowing of built-in types like `i64` is not allowed
+i64 := 5
+~~~

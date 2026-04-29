@@ -1,0 +1,4 @@
+run_file failed:
+cast_overflow_i32_over.w:1:6: error: constant `2147483648` overflows `i32`
+a :: i32(2147483648)
+     ~~~~~~~~~~~~~~~

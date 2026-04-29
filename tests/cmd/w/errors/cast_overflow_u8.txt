@@ -1,4 +1,0 @@
-run_file failed:
-cast_overflow_u8.w:1:6: error: constant `258` overflows `u8`
-b :: u8(258)
-     ~~~~~~

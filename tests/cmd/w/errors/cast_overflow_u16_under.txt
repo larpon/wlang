@@ -1,0 +1,4 @@
+run_file failed:
+cast_overflow_u16_under.w:1:6: error: constant `-1` overflows `u16`
+a :: u16(-1)
+     ~~~~~~~

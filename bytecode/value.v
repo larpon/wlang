@@ -110,13 +110,13 @@ pub mut:
 }
 
 pub fn (a Struct) == (b Struct) bool {
-	if a.is_builtin_type(.string) && b.is_builtin_type(.string) {
+	if a.is_builtin_complex_type(.string) && b.is_builtin_complex_type(.string) {
 		return a.wstring_to_vstring() == b.wstring_to_vstring()
 	}
 	return a.ident == b.ident && a.fields == b.fields
 }
 
-pub fn (s &Struct) is_builtin_type(bt w.BuiltinType) bool {
+pub fn (s &Struct) is_builtin_complex_type(bt w.BuiltinComplexType) bool {
 	return s.ident == bt.ident()
 }
 
@@ -223,9 +223,9 @@ pub fn (v Value) string() string {
 			}
 		}
 		Struct {
-			if v.is_builtin_type(.string) {
+			if v.is_builtin_complex_type(.string) {
 				v.wstring_to_vstring()
-			} else if v.is_builtin_type(.array) {
+			} else if v.is_builtin_complex_type(.array) {
 				data_val := v.fields['data'] or { Value(c_nil) }
 				len_val := v.fields['len'] or { Value(c_nil) }
 				elem_size_val := v.fields['elem_size'] or { Value(c_nil) }
@@ -281,7 +281,7 @@ pub fn (v Value) literal() string {
 			'nil'
 		}
 		Struct {
-			if v.is_builtin_type(.string) {
+			if v.is_builtin_complex_type(.string) {
 				return "'${v.wstring_to_vstring()}'"
 			}
 			mut s := '${v.ident} {\n'
@@ -331,7 +331,7 @@ pub fn (v Value) kind() Kind {
 			Kind.foreign_function
 		}
 		Struct {
-			if v.is_builtin_type(.string) {
+			if v.is_builtin_complex_type(.string) {
 				Kind.string
 			} else {
 				Kind.struct
@@ -368,15 +368,16 @@ pub fn (v Value) not() Value {
 
 pub fn (v Value) negate() Value {
 	return match v {
-		int {
-			-int(v)
-		}
-		f64 {
-			-f64(v)
-		}
-		else {
-			panic('(${@FILE_LINE}) Value.negate can not negate "${v.literal()}"')
-		}
+		i8 { Value(-i8(v)) }
+		i16 { Value(-i16(v)) }
+		i32 { Value(-i32(v)) }
+		int { Value(-int(v)) }
+		i64 { Value(-i64(v)) }
+		isize { Value(-isize(v)) }
+		u8, u16, u32, u64, usize { Value(-i64(v)) }
+		f32 { Value(-f32(v)) }
+		f64 { Value(-f64(v)) }
+		else { panic('(${@FILE_LINE}) Value.negate can not negate "${v.literal()}"') }
 	}
 }
 
@@ -467,8 +468,8 @@ pub fn (v Value) eq(a Value) Value {
 			}
 		}
 		Struct {
-			if v.is_builtin_type(.string) {
-				if a is Struct && a.is_builtin_type(.string) {
+			if v.is_builtin_complex_type(.string) {
+				if a is Struct && a.is_builtin_complex_type(.string) {
 					return v.wstring_to_vstring() == a.wstring_to_vstring()
 				}
 				return false
@@ -556,50 +557,7 @@ pub fn (v Value) eq(a Value) Value {
 }
 
 fn numeric_to_int(v Value) int {
-	return match v {
-		int {
-			int(v)
-		}
-		i8 {
-			int(v)
-		}
-		i16 {
-			int(v)
-		}
-		i32 {
-			int(v)
-		}
-		i64 {
-			int(v)
-		}
-		isize {
-			int(v)
-		}
-		u8 {
-			int(v)
-		}
-		u16 {
-			int(v)
-		}
-		u32 {
-			int(v)
-		}
-		u64 {
-			int(v)
-		}
-		usize {
-			int(v)
-		}
-		f32 {
-			int(v)
-		}
-		f64 {
-			int(v)
-		}
-		else {
-			panic('(${@FILE_LINE}) cannot convert ${v.type_name()} to int')
-		}
-	}
+	return int(numeric_to_i64(v))
 }
 
 fn numeric_to_f64(v Value) f64 {
@@ -734,26 +692,20 @@ pub fn (l Value) gt(r Value) Value {
 }
 
 pub fn (l Value) add(r Value) Value {
-	if l is int && r is int {
-		return l + r
-	}
 	if l is Pointer {
-		return Value(Pointer.make((l as Pointer) + u64(numeric_to_int(r))))
+		return Value(Pointer.make((l as Pointer) + u64(numeric_to_i64(r))))
 	}
 	if r is Pointer {
-		return Value(Pointer.make(u64(numeric_to_int(l)) + (r as Pointer)))
+		return Value(Pointer.make(u64(numeric_to_i64(l)) + (r as Pointer)))
 	}
-	if l is Struct && (l as Struct).is_builtin_type(.string) {
+	if l is Struct && (l as Struct).is_builtin_complex_type(.string) {
 		ls := (l as Struct).wstring_to_vstring()
-		rs := if r is Struct && r.is_builtin_type(.string) {
+		rs := if r is Struct && r.is_builtin_complex_type(.string) {
 			r.wstring_to_vstring()
 		} else {
 			r.string()
 		}
 		return w_string_value('${ls}${rs}')
-	}
-	if l is f64 && r is f64 {
-		return l + r
 	}
 	if !l.is_numeric() || !r.is_numeric() {
 		panic('(${@FILE_LINE}) Value.add can not add (${l.type_name()} + ${r.type_name()}) "${l.literal()}" + "${r.literal()}"')
@@ -761,18 +713,25 @@ pub fn (l Value) add(r Value) Value {
 	if l.is_float() || r.is_float() {
 		return numeric_to_f64(l) + numeric_to_f64(r)
 	}
-	return numeric_to_int(l) + numeric_to_int(r)
+	return match l {
+		i8 { Value(l + i8(numeric_to_i64(r))) }
+		i16 { Value(l + i16(numeric_to_i64(r))) }
+		i32 { Value(l + i32(numeric_to_i64(r))) }
+		int { Value(l + int(numeric_to_i64(r))) }
+		i64 { Value(l + i64(numeric_to_i64(r))) }
+		isize { Value(l + isize(numeric_to_i64(r))) }
+		u8 { Value(l + u8(numeric_to_i64(r))) }
+		u16 { Value(l + u16(numeric_to_i64(r))) }
+		u32 { Value(l + u32(numeric_to_i64(r))) }
+		u64 { Value(l + u64(numeric_to_i64(r))) }
+		usize { Value(l + usize(numeric_to_i64(r))) }
+		else { Value(numeric_to_int(l) + numeric_to_int(r)) }
+	}
 }
 
 pub fn (l Value) subtract(r Value) Value {
-	if l is int && r is int {
-		return l - r
-	}
 	if l is Pointer {
-		return Value(Pointer.make((l as Pointer) - u64(numeric_to_int(r))))
-	}
-	if l is f64 && r is f64 {
-		return l - r
+		return Value(Pointer.make((l as Pointer) - u64(numeric_to_i64(r))))
 	}
 	if !l.is_numeric() || !r.is_numeric() {
 		panic('(${@FILE_LINE}) Value.subtract can not subtract (${l.type_name()} - ${r.type_name()}) "${l.literal()}" - "${r.literal()}"')
@@ -780,39 +739,66 @@ pub fn (l Value) subtract(r Value) Value {
 	if l.is_float() || r.is_float() {
 		return numeric_to_f64(l) - numeric_to_f64(r)
 	}
-	return numeric_to_int(l) - numeric_to_int(r)
+	return match l {
+		i8 { Value(l - i8(numeric_to_i64(r))) }
+		i16 { Value(l - i16(numeric_to_i64(r))) }
+		i32 { Value(l - i32(numeric_to_i64(r))) }
+		int { Value(l - int(numeric_to_i64(r))) }
+		i64 { Value(l - i64(numeric_to_i64(r))) }
+		isize { Value(l - isize(numeric_to_i64(r))) }
+		u8 { Value(l - u8(numeric_to_i64(r))) }
+		u16 { Value(l - u16(numeric_to_i64(r))) }
+		u32 { Value(l - u32(numeric_to_i64(r))) }
+		u64 { Value(l - u64(numeric_to_i64(r))) }
+		usize { Value(l - usize(numeric_to_i64(r))) }
+		else { Value(numeric_to_int(l) - numeric_to_int(r)) }
+	}
 }
 
 pub fn (l Value) multiply(r Value) Value {
-	if l is int && r is int {
-		return l * r
-	}
-	if l is f64 && r is f64 {
-		return l * r
-	}
 	if !l.is_numeric() || !r.is_numeric() {
 		panic('(${@FILE_LINE}) Value.multiply can not multiply (${l.type_name()} * ${r.type_name()}) "${l.literal()}" * "${r.literal()}"')
 	}
 	if l.is_float() || r.is_float() {
 		return numeric_to_f64(l) * numeric_to_f64(r)
 	}
-	return numeric_to_int(l) * numeric_to_int(r)
+	return match l {
+		i8 { Value(l * i8(numeric_to_i64(r))) }
+		i16 { Value(l * i16(numeric_to_i64(r))) }
+		i32 { Value(l * i32(numeric_to_i64(r))) }
+		int { Value(l * int(numeric_to_i64(r))) }
+		i64 { Value(l * i64(numeric_to_i64(r))) }
+		isize { Value(l * isize(numeric_to_i64(r))) }
+		u8 { Value(l * u8(numeric_to_i64(r))) }
+		u16 { Value(l * u16(numeric_to_i64(r))) }
+		u32 { Value(l * u32(numeric_to_i64(r))) }
+		u64 { Value(l * u64(numeric_to_i64(r))) }
+		usize { Value(l * usize(numeric_to_i64(r))) }
+		else { Value(numeric_to_int(l) * numeric_to_int(r)) }
+	}
 }
 
 pub fn (l Value) divide(r Value) Value {
-	if l is int && r is int {
-		return l / r
-	}
-	if l is f64 && r is f64 {
-		return l / r
-	}
 	if !l.is_numeric() || !r.is_numeric() {
 		panic('(${@FILE_LINE}) Value.divide can not divide (${l.type_name()} / ${r.type_name()}) "${l.literal()}" / "${r.literal()}"')
 	}
 	if l.is_float() || r.is_float() {
 		return numeric_to_f64(l) / numeric_to_f64(r)
 	}
-	return numeric_to_int(l) / numeric_to_int(r)
+	return match l {
+		i8 { Value(l / i8(numeric_to_i64(r))) }
+		i16 { Value(l / i16(numeric_to_i64(r))) }
+		i32 { Value(l / i32(numeric_to_i64(r))) }
+		int { Value(l / int(numeric_to_i64(r))) }
+		i64 { Value(l / i64(numeric_to_i64(r))) }
+		isize { Value(l / isize(numeric_to_i64(r))) }
+		u8 { Value(l / u8(numeric_to_i64(r))) }
+		u16 { Value(l / u16(numeric_to_i64(r))) }
+		u32 { Value(l / u32(numeric_to_i64(r))) }
+		u64 { Value(l / u64(numeric_to_i64(r))) }
+		usize { Value(l / usize(numeric_to_i64(r))) }
+		else { Value(numeric_to_int(l) / numeric_to_int(r)) }
+	}
 }
 
 pub fn (l Value) bit_and(r Value) Value {

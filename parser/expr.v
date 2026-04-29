@@ -805,9 +805,9 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 	t3, _ := p.peek_over(3, t2i)
 
 	is_value_receiver := w.is_type_ident(t2.lexeme)
-		&& (t2.kind == .ident || w.is_builtin_type(t2.lexeme))
+		&& (t2.kind == .ident || w.is_complex_type_ident(t2.lexeme))
 	is_ref_receiver := t2.kind == .amp && w.is_type_ident(t3.lexeme)
-		&& (t3.kind == .ident || w.is_builtin_type(t3.lexeme))
+		&& (t3.kind == .ident || w.is_complex_type_ident(t3.lexeme))
 	if t0.kind == .lpar && t1.kind == .ident && (is_value_receiver || is_ref_receiver) {
 		p.expect(.lpar) or {
 			return p.error_expr('(${@FILE_LINE}) error parsing start of receiver for method declaration statement ${err.msg()}',

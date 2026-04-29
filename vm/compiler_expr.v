@@ -8,18 +8,27 @@ import w.facts { ScopeKey }
 import w.token { Token }
 import w.types
 import w.bytecode as bc
-import strconv
 
-fn parse_integer_literal(s string) int {
-	raw := s.replace('_', '')
-	if raw.starts_with('0x') || raw.starts_with('0X') {
-		return int(strconv.parse_uint(raw[2..], 16, 64) or { 0 })
-	} else if raw.starts_with('0b') || raw.starts_with('0B') {
-		return int(strconv.parse_uint(raw[2..], 2, 64) or { 0 })
-	} else if raw.starts_with('0o') || raw.starts_with('0O') {
-		return int(strconv.parse_uint(raw[2..], 8, 64) or { 0 })
+// parse_integer_literal returns the smallest `bc.Value` variant that fits `s`.
+// A leading `-` is accepted for negative values.
+fn parse_integer_literal(s string) bc.Value {
+	_, u, negative := w.parse_integer_literal(s) or { return bc.Value(int(0)) }
+	if negative {
+		if u <= u64(w.c_i32_max) + 1 {
+			return bc.Value(int(-i64(u)))
+		}
+		return bc.Value(-i64(u))
 	}
-	return raw.int()
+	if u <= u64(w.c_i32_max) {
+		return bc.Value(int(u))
+	}
+	if u <= w.c_u32_max {
+		return bc.Value(u32(u))
+	}
+	if u <= u64(w.c_i64_max) {
+		return bc.Value(i64(u))
+	}
+	return bc.Value(u)
 }
 
 // parse_rune_literal parses a rune literal into a single Unicode codepoint (`rune` in V).

@@ -1,0 +1,2 @@
+rune := `x`
+println(rune)

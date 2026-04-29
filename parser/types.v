@@ -70,7 +70,7 @@ pub fn (mut p Parser) type() types.Type {
 	mut primitive_type := w.Type.unknown
 	// Prefix/NUD
 	type_ident := p.cur()
-	if p.match(.ident) || (w.is_builtin_type(type_ident.lexeme) && p.match(type_ident.kind)) {
+	if p.match(.ident) || (w.is_complex_type_ident(type_ident.lexeme) && p.match(type_ident.kind)) {
 		if type_ident.lexeme == w.c_builtin_string_ident {
 			return types.c_type_string
 		} else if type_ident.lexeme == w.c_builtin_rune_ident {

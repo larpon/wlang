@@ -1,0 +1,4 @@
+run_file failed:
+cast_overflow_char_over.w:1:6: error: constant `256` overflows `char`
+a :: char(256)
+     ~~~~~~~~~

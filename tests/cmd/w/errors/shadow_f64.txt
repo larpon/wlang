@@ -1,0 +1,4 @@
+run_file failed:
+shadow_f64.w:1:1: error: (stmt.v:177) shadowing of built-in types like `f64` is not allowed
+f64 := 1.0
+~~~

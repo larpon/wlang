@@ -172,6 +172,12 @@ pub fn (mut p Parser) decl_stmt() ast.StmtId {
 			pos: ident.pos()
 		)
 	}
+	// Disallow shadowing of primitive/builtin type names early.
+	if w.is_builtin_type_ident(ident.lexeme) {
+		return p.error_stmt('(${@FILE_LINE}) shadowing of built-in types like `${ident.lexeme}` is not allowed',
+			pos: ident.pos()
+		)
+	}
 	tok := p.cur()
 	p.expect_any(.decl_assign, .colon_colon, .colon) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse declaration statement ${err.msg()}',
@@ -306,7 +312,12 @@ pub fn (mut p Parser) print_stmt() ast.StmtId {
 		)
 	}
 	group_id := p.grouping()
-	group_expr := p.ast.expr(group_id) as ast.GroupExpr
+	group_resolved := p.ast.expr(group_id)
+	if group_resolved is ast.ErrorExpr {
+		// TODO: "convert" the error by also deleting the ExprId it stems from?
+		return p.ast.make_stmt(group_resolved.to_stmt())
+	}
+	group_expr := group_resolved as ast.GroupExpr
 	return p.ast.make_stmt(ast.PrintStmt{
 		pos:  start_pos
 		kind: kind
@@ -844,7 +855,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.StmtId {
 	cur_tok := p.cur()
 	if p.match(.ident) {
 		ident = p.peek(-1).lexeme
-	} else if w.is_builtin_type(cur_tok.lexeme) && p.match(cur_tok.kind) {
+	} else if w.is_complex_type_ident(cur_tok.lexeme) && p.match(cur_tok.kind) {
 		ident = p.peek(-1).lexeme
 	} else {
 		return p.error_stmt('(${@FILE_LINE}) anonymous structs are not supported',
@@ -1054,6 +1065,13 @@ pub fn (mut p Parser) fn_decl() ast.StmtId {
 	} else {
 		''
 	}
+
+	// NOTE: allow functions and methods to be named after built-in types? Should be fine...
+	// if ident != '' && w.is_builtin_type_ident(ident) {
+	// 	return p.error_stmt('(${@FILE_LINE}) shadowing of built-in types like `${ident}` is not allowed',
+	// 		pos: peek.pos()
+	// 	)
+	// }
 
 	mut hints := ast.Hints.zero()
 	hints.set(.const | .compile_time_const)
@@ -1372,7 +1390,7 @@ pub fn (mut p Parser) alias_decl_stmt() ast.StmtId {
 	cur_tok := p.cur()
 	if p.match(.ident) {
 		ident = p.peek(-1).lexeme
-	} else if w.is_builtin_type(cur_tok.lexeme) && p.match(cur_tok.kind) {
+	} else if w.is_complex_type_ident(cur_tok.lexeme) && p.match(cur_tok.kind) {
 		ident = p.peek(-1).lexeme
 	} else {
 		return p.error_stmt('(${@FILE_LINE}) expected identifier after `alias`',

@@ -1,0 +1,12 @@
+run_file failed:
+shadow_rune.w:1:1: error: (stmt.v:177) shadowing of built-in types like `rune` is not allowed
+rune := `x`
+~~~~
+shadow_rune.w:2:9: error: (expr.v:1246) expected struct or union type for "rune" got "w.types.Alias" instead
+`
+println(rune)
+        ~~~~
+shadow_rune.w:2:8: error: (expr.v:153) could not parse end in group expression: (parser.v:234) expected ".rpar" got ".eof"
+`
+println(rune)
+       ~

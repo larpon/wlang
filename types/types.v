@@ -71,6 +71,13 @@ pub fn (t Type) is_unknown() bool {
 	return false
 }
 
+pub fn (t Type) primitive() ?w.Type {
+	if t is Primitive {
+		return t.type
+	}
+	return none
+}
+
 pub type Object = Fn | Var | Type
 
 pub fn (obj &Object) type() Type {

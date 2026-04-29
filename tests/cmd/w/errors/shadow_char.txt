@@ -1,0 +1,4 @@
+run_file failed:
+shadow_char.w:1:1: error: (stmt.v:177) shadowing of built-in types like `char` is not allowed
+char := 0
+~~~~

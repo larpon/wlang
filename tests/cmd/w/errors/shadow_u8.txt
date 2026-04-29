@@ -1,0 +1,4 @@
+run_file failed:
+shadow_u8.w:1:1: error: (stmt.v:177) shadowing of built-in types like `u8` is not allowed
+u8 := 5
+~~

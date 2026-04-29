@@ -1,0 +1,2 @@
+bool := true
+println(bool)

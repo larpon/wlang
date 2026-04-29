@@ -1,0 +1,4 @@
+run_file failed:
+cast_overflow_i8_under.w:1:6: error: constant `-129` overflows `i8`
+a :: i8(-129)
+     ~~~~~~~~

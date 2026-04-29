@@ -1109,7 +1109,7 @@ pub fn (mut v VM) execute() !Result {
 pub fn (mut v VM) execute_index_expr(left bc.Value, index bc.Value) ! {
 	match left {
 		bc.Struct {
-			if left.is_builtin_type(.array) {
+			if left.is_builtin_complex_type(.array) {
 				if index is int {
 					data_val := left.fields['data'] or {
 						return error('array struct missing "data" field')

@@ -3,6 +3,7 @@
 module w
 
 import os
+import strconv
 
 pub const c_global_ident = 'global'
 pub const c_builtin_ident = 'builtin'
@@ -12,7 +13,7 @@ pub const c_main_fn_scope = 'global.main'
 pub const c_main_fn_scope_id = 'global.main.main'
 pub const c_ignore_ident = '_'
 
-pub enum BuiltinType {
+pub enum BuiltinComplexType {
 	array
 	context
 	rune // `rune` is an `alias` to `u32`
@@ -21,7 +22,7 @@ pub enum BuiltinType {
 	pop // TODO: remember to remove when the real builtin types arrive
 }
 
-pub fn (bt BuiltinType) ident() string {
+pub fn (bt BuiltinComplexType) ident() string {
 	return match bt {
 		.array { 'array' }
 		.context { 'context' }
@@ -32,19 +33,19 @@ pub fn (bt BuiltinType) ident() string {
 	}
 }
 
-pub const c_builtin_context_ident = BuiltinType.context.ident()
-pub const c_builtin_array_ident = BuiltinType.array.ident()
-pub const c_builtin_string_ident = BuiltinType.string.ident()
-pub const c_builtin_rune_ident = BuiltinType.rune.ident()
-pub const c_builtin_void_ident = BuiltinType.void.ident()
+pub const c_builtin_context_ident = BuiltinComplexType.context.ident()
+pub const c_builtin_array_ident = BuiltinComplexType.array.ident()
+pub const c_builtin_string_ident = BuiltinComplexType.string.ident()
+pub const c_builtin_rune_ident = BuiltinComplexType.rune.ident()
+pub const c_builtin_void_ident = BuiltinComplexType.void.ident()
 
 pub const c_builtin_complex_types = [
-	BuiltinType.array.ident(),
-	BuiltinType.context.ident(),
-	BuiltinType.rune.ident(),
-	BuiltinType.string.ident(),
-	BuiltinType.void.ident(),
-	BuiltinType.pop.ident(),
+	BuiltinComplexType.array.ident(),
+	BuiltinComplexType.context.ident(),
+	BuiltinComplexType.rune.ident(),
+	BuiltinComplexType.string.ident(),
+	BuiltinComplexType.void.ident(),
+	BuiltinComplexType.pop.ident(),
 ]!
 
 pub const c_program_fn_ident = '<program>'
@@ -106,6 +107,19 @@ pub const c_primitives = [Type.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u
 	.f32, .f64, .char, .bool]
 
 pub const c_primitive_first_bytes = [u8(`i`), `u`, `f`, `b`, `c`]!
+
+pub const c_i8_min = i64(-128)
+pub const c_i8_max = i64(127)
+pub const c_i16_min = i64(-32768)
+pub const c_i16_max = i64(32767)
+pub const c_i32_min = i64(-2147483648)
+pub const c_i32_max = i64(2147483647)
+pub const c_i64_min = i64(-9223372036854775807 - 1) // V's literal parser caps at i64.max
+pub const c_i64_max = i64(9223372036854775807)
+pub const c_u8_max = u64(255)
+pub const c_u16_max = u64(65535)
+pub const c_u32_max = u64(4294967295)
+pub const c_u64_max = u64(18446744073709551615)
 
 pub enum Keyword as u16 {
 	alias
@@ -296,12 +310,9 @@ pub fn make_trace(stage Stage, level u16) Trace {
 	}
 }
 
-pub fn is_builtin_type(ident string) bool {
-	return ident in c_builtin_complex_types
-}
-
 pub fn is_type_ident(ident string) bool {
-	return ident.starts_with_capital() || is_builtin_type(ident)
+	// TODO: see if it fits to use is_builtin_type_ident here instead, depends on usage
+	return ident.starts_with_capital() || is_complex_type_ident(ident)
 }
 
 pub fn is_primitive_type_ident(ident string) bool {
@@ -311,4 +322,35 @@ pub fn is_primitive_type_ident(ident string) bool {
 	}
 	t := Type.from(ident) or { return false }
 	return t in c_primitives
+}
+
+pub fn is_complex_type_ident(ident string) bool {
+	return ident in c_builtin_complex_types
+}
+
+pub fn is_builtin_type_ident(ident string) bool {
+	return is_primitive_type_ident(ident) || is_complex_type_ident(ident)
+}
+
+// parse_integer_literal parses an integer literal (with `_` separators stripped
+// and any of the `0x` / `0b` / `0o` prefixes plus an optional leading `-`) into
+// a (signed_value, magnitude, negative) triple.
+pub fn parse_integer_literal(s string) ?(i64, u64, bool) {
+	raw := s.replace('_', '')
+	negative := raw.starts_with('-')
+	digits := if negative { raw[1..] } else { raw }
+	mut u := u64(0)
+	if digits.starts_with('0x') || digits.starts_with('0X') {
+		u = strconv.parse_uint(digits[2..], 16, 64) or { return none }
+	} else if digits.starts_with('0b') || digits.starts_with('0B') {
+		u = strconv.parse_uint(digits[2..], 2, 64) or { return none }
+	} else if digits.starts_with('0o') || digits.starts_with('0O') {
+		u = strconv.parse_uint(digits[2..], 8, 64) or { return none }
+	} else {
+		u = strconv.parse_uint(digits, 10, 64) or { return none }
+	}
+	if negative {
+		return -i64(u), u, true
+	}
+	return i64(u), u, false
 }

@@ -1,0 +1,4 @@
+run_file failed:
+shadow_u16.w:1:1: error: (stmt.v:177) shadowing of built-in types like `u16` is not allowed
+u16 := 5
+~~~
