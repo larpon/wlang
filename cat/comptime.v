@@ -733,7 +733,7 @@ fn (mut c Cat) comptime_eval_bool(mut code_ast ast.AST, cond ast.ExprId) !bool {
 
 	wtrace := c.wtrace.bump_level()
 
-	mut nc := vm.make_compiler(vm.CompilerConfig{ wtrace: wtrace, facts: c.facts })
+	mut nc := vm.make_compiler(vm.CompilerConfig{ wtrace: wtrace, facts: c.facts, mode: .comptime })
 	// Exclude AssertStmts (runtime-only) and fn main (its body may reference
 	// not-yet-resolved module members that would panic the temporary compiler).
 	mut clone_body := []ast.StmtId{}
@@ -957,7 +957,11 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 			// Clone the AST, append the call, compile it, run it, get the value it leaves on the stack
 			// TODO: the compile should probably only handle true const nodes, e.g. not `x := y`
 			// OPTIMIZE: Hard to cache all this, think of something at a later point in time
-			mut nc := vm.make_compiler(vm.CompilerConfig{ wtrace: wtrace, facts: c.facts })
+			mut nc := vm.make_compiler(vm.CompilerConfig{
+				wtrace: wtrace
+				facts:  c.facts
+				mode:   .comptime
+			})
 			// AssertStmts are runtime-only; skip them in the comptime clone to avoid
 			// evaluating assertions against not-yet-resolved comptime values.
 			mut clone_body := code_ast.body.filter(code_ast.stmt(it) !is ast.AssertStmt)

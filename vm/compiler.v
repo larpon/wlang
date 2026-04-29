@@ -47,6 +47,11 @@ pub const max_u32 = u32(4294967295)
 
 pub const c_return_op_codes = [bc.OpCode.return, .return_value]
 
+pub enum CompilerMode {
+	runtime
+	comptime
+}
+
 @[params]
 pub struct CompilerConfig {
 pub:
@@ -54,6 +59,7 @@ pub:
 	input            w.Input
 	facts            &Facts = unsafe { nil }
 	enable_backtrace bool
+	mode             CompilerMode
 }
 
 pub struct Compiler {

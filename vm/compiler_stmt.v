@@ -77,16 +77,17 @@ pub fn (mut c Compiler) stmt(id ast.StmtId) {
 			eprintln('(${@FILE_LINE}) unexpected ErrorStmt encountered during bytecode compilation:\n${stmt}')
 		}
 		ast.CompTimeStmt {
-			// TODO: decide if we just ignore, add a -d xyz, or let the compiler know the CAT is doing comptime now
-			eprintln('TODO: (${@FILE_LINE}) the compile time statement `\$${stmt.ident}` should have been handled in the CAT. Maybe the CAT is calling this function, in which case it is maybe ok?')
-			// panic('(${@FILE_LINE}) the compile time statement "${stmt.ident}" should have been handled in the CAT:\n${stmt}')
+			if c.config.mode != .comptime {
+				// All `$if`, `$load`, `$import` ... statements should have been handled at compile time.
+				panic('(${@FILE_LINE}) the compile time statement `\$${stmt.ident}` should have been handled in the CAT:\n${stmt}')
+			}
+		}
+		ast.ImportStmt {
+			// ImportStmt is an internal statement on `CompTimeStmt` they should not reach this point
+			panic('(${@FILE_LINE}) ImportStmt should have been handled in the CAT:\n${stmt}')
 		}
 		ast.ContextPushStmt {
 			c.context_push_stmt(stmt)
-		}
-		ast.ImportStmt {
-			// ImportStmt is resolved at compile time (CAT stage) and should never reach the VM compiler
-			panic('TODO: (${@FILE_LINE}) ImportStmt should have been handled in the CAT:\n${stmt}')
 		}
 	}
 }
