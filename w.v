@@ -96,14 +96,12 @@ pub enum Type {
 	struct
 	// generic_inst
 	// multi_return
-	sum_type
+	// sum_type
 	alias
 	enum
 	function
 	ffi_lib // external C library bound via `$system_library` or `$library`
 	// interface
-	// float_literal
-	// int_literal
 	// aggregate
 	// thread
 	// comment
