@@ -1371,7 +1371,7 @@ pub fn (mut p Parser) array_init_expr() ast.ExprId {
 	}
 
 	if exprs.len > 0 {
-		type = p.infer_type_from_expr(p.ast.expr(exprs[0]))
+		type = p.infer_default_type_from_expr(p.ast.expr(exprs[0]))
 	}
 	if type.is_unknown() {
 		return p.error_expr('(${@FILE_LINE}) could not infer type for array.',
@@ -1434,8 +1434,8 @@ pub fn (mut p Parser) map_init_expr() ast.ExprId {
 
 				value_expr := p.expr(.lowest)
 				if kv_exprs.len == 0 {
-					key_type = p.infer_type_from_expr(p.ast.expr(key_expr))
-					value_type = p.infer_type_from_expr(p.ast.expr(value_expr))
+					key_type = p.infer_default_type_from_expr(p.ast.expr(key_expr))
+					value_type = p.infer_default_type_from_expr(p.ast.expr(value_expr))
 				}
 				// TODO: limit amount of entries!?
 				kv_exprs << ast.KeyValueExpr{

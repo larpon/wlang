@@ -4,7 +4,7 @@ struct Arr {
 
 fn (a Arr) get_cap() int {
 	result :i64= if a.cap > 0 { a.cap } else { 2 }
-	return result
+	return int(result)
 }
 
 fn main() {

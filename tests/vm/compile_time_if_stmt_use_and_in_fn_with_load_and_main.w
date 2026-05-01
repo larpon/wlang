@@ -6,7 +6,7 @@ fn add(a f64, b f64) string {
     $load '../parser/loaded.w'
     return loaded()
   }
-  return 'a+b' + a + b
+  return 'a+b' // + a + b
 }
 
 fn main() {

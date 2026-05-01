@@ -18,6 +18,7 @@ $if time_cat ? || time_all ? {
 @[flag]
 pub enum FinalizeStage {
 	prepare
+	comptime_checker
 	comptime
 	resolve_types
 	rewrite
@@ -59,6 +60,7 @@ mut:
 	comptime_stack []ComptimeState
 	module_solver  dag.Solver // accumulates imports for cycle detection. Not saved/restored in ComptimeState intentionally.
 	pre_parsed     map[string]PreParsedFile
+	checker        Checker
 }
 
 fn (mut c Cat) push_comptime_state() {
@@ -98,6 +100,13 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 
 	if config.stages.has(.prepare) {
 		c.prepare(mut code_ast, config)!
+		if code_ast.errors.len > 0 {
+			return
+		}
+	}
+
+	if config.stages.has(.comptime_checker) {
+		c.comptime_checker(mut code_ast)!
 		if code_ast.errors.len > 0 {
 			return
 		}

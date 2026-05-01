@@ -41,3 +41,5 @@ Use `type Type = Alias | u8 | &Type` for sum types?
 
 * comptime_top_level has *a lot* in common with the comptime walk functions they Should share logic somehow
 
+* add tests that verify W can be built with all `-d ...` variants
+

@@ -124,6 +124,80 @@ pub:
 	size u8
 }
 
+// is_untyped returns `true` if `t` is an untyped primitive.
+// `BasicLitExpr` are all untyped / unconverted literal primitives to start out with.
+// Examples: `x :: 10` <- `x` is an integer, but what *exact* type of integer, is still unknown.
+pub fn (t Type) is_untyped() bool {
+	return t is Primitive && w.is_untyped_kind(t.type)
+}
+
+// untyped_kind returns the untyped primitive kind of `t`, or `none` if `t` is not untyped.
+pub fn (t Type) untyped_kind() ?w.Type {
+	if t is Primitive && w.is_untyped_kind(t.type) {
+		return t.type
+	}
+	return none
+}
+
+// unwrap_alias returns the type an Alias is an alias to.
+pub fn (t Type) unwrap_alias() Type {
+	if t is Alias {
+		// TODO: decide if supporting aliases to aliases should be supported...
+		return t.target_type.unwrap_alias()
+	}
+	return t
+}
+
+// can_be_assigned_to returns `true` if type `actual` can be assigned to type `expected`.
+pub fn (actual Type) can_be_assigned_to(expected Type) bool {
+	// NOTE: TRef is for internal use, Err represents an error and should thus not be able to be assigned to anything.
+	exp := expected.unwrap_alias()
+	act := actual.unwrap_alias()
+	if kind := act.untyped_kind() {
+		return exp.accepts_untyped(kind)
+	}
+	if exp is FnType && act is FnType {
+		return exp.is_compatible_with(act)
+	}
+	exp_id := exp.ident()
+	act_id := act.ident()
+	return exp_id == act_id
+}
+
+// accepts_untyped returns `true` if `expected` can hold an untyped operand of `kind` (i.e. one of the `w.Type.untyped_*` variants).
+pub fn (expected Type) accepts_untyped(kind w.Type) bool {
+	if exp := expected.primitive() {
+		return match kind {
+			.untyped_int { w.is_integer_kind(exp) || w.is_float_kind(exp) }
+			.untyped_float { w.is_float_kind(exp) }
+			.untyped_bool { w.is_bool_kind(exp) }
+			.untyped_rune { w.is_integer_kind(exp) }
+			else { false }
+		}
+	}
+	return match kind {
+		.untyped_string { expected is String }
+		.untyped_rune { expected is Rune }
+		else { false }
+	}
+}
+
+// default_type returns the typed form of, a maybe untyped, `t`.
+// Untyped primitives become their typed default(s).
+pub fn (t Type) default_type() Type {
+	if t is Primitive {
+		return match t.type {
+			.untyped_int { Type(primitive(.int)) }
+			.untyped_float { Type(primitive(.f64)) }
+			.untyped_bool { Type(primitive(.bool)) }
+			.untyped_rune { c_type_rune }
+			.untyped_string { c_type_string }
+			else { t }
+		}
+	}
+	return t
+}
+
 pub fn (p Primitive) as_type() Type {
 	return Type(p)
 }
@@ -265,10 +339,30 @@ pub fn (e Err) ident() string {
 }
 
 pub fn (p Primitive) ident() string {
-	if p.type in w.c_primitives {
-		return '${p.type}'
+	return match p.type {
+		.untyped_bool {
+			'untyped bool'
+		}
+		.untyped_int {
+			'untyped int'
+		}
+		.untyped_rune {
+			'untyped rune'
+		}
+		.untyped_float {
+			'untyped float'
+		}
+		.untyped_string {
+			'untyped string'
+		}
+		.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .f32, .f64, .char,
+		.bool {
+			'${p.type}'
+		}
+		else {
+			panic('(${@FILE_LINE}) invalid or unimplemented for "${p.type}"')
+		}
 	}
-	panic('(${@FILE_LINE}) invalid or unimplemented for "${p.type}"')
 }
 
 pub fn (a Array) ident() string {
@@ -304,6 +398,28 @@ pub fn (ft FnType) debug() string {
 	}
 	ident += '${foreign_type_str}'.trim_space_right()
 	return ident
+}
+
+// is_compatible_with compares two `FnType` signatures.
+// TODO: fix the `??TODO??` output, when reading function types...
+pub fn (a FnType) is_compatible_with(b FnType) bool {
+	if a.params.len != b.params.len {
+		return false
+	}
+	for i, ap in a.params {
+		if !ap.type.can_be_assigned_to(b.params[i].type) {
+			return false
+		}
+	}
+	if a.return_type == none && b.return_type == none {
+		return true
+	}
+	if ar := a.return_type {
+		if br := b.return_type {
+			return ar.can_be_assigned_to(br)
+		}
+	}
+	return false
 }
 
 pub fn (m Map) ident() string {

@@ -1,0 +1,5 @@
+run_file failed:
+return_type_mismatch_f32_to_int.w:2:2: error: cannot return value of type `f32` from function declared to return `int`. Use an explicit cast like `int(<expr>)`
+{
+  return s * 60
+ ~~~~~~

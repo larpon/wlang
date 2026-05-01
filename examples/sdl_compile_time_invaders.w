@@ -27,7 +27,7 @@ win_width :: 480
 win_height :: 400
 
 fn seconds_to_frames(s f32) int {
-	return s * 60
+	return int(s * 60)
 }
 
 // Override with: cmd/w -d timeout=15.0 examples/sdl_compile_time_invaders.w

@@ -12,9 +12,18 @@ $if time_cat ? || time_all ? {
 	import time
 }
 
+// Checker state for `comptime_checker` and `checker`.
+pub struct Checker {
+mut:
+	current_fn_return_type ?types.Type
+}
+
 @[params]
 pub struct CheckerConfig {}
 
+// checker runs CAT checks that can only be done *after* all `comptime` stages.
+// NOTE: there should never be redundant checks run here and in the comptime checker stage.
+// See also: @Cat.comptime_checker
 fn (mut c Cat) checker(mut code_ast ast.AST, config CheckerConfig) ! {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
@@ -236,7 +245,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr ast.Expr) {
 	}
 }
 
-// check_array_index_assign checks that `arr[i] = <expr>` has the same type as the array's element type.
+// check_array_index_assign checks that `arr[i] = <expr>` has a type assignable to the array's element type.
 fn (c &Cat) check_array_index_assign(mut code_ast ast.AST, expr ast.AssignExpr) {
 	left := code_ast.expr(expr.left)
 	if left is ast.IndexExpr {
@@ -247,12 +256,8 @@ fn (c &Cat) check_array_index_assign(mut code_ast ast.AST, expr ast.AssignExpr) 
 				if v.type is types.Array {
 					expected := v.type.value_type
 					right := code_ast.expr(expr.right)
-					actual := parser.infer_type_from_expr(c.facts, code_ast, ScopeKey.from_id(code_ast.scope_id),
-						right) or {
-						// Give up and let error surface elsewhere
-						return
-					}
-					if actual.ident() != expected.ident() {
+					actual := c.infer_type(code_ast, right) or { return }
+					if !actual.can_be_assigned_to(expected) {
 						code_ast.errors << w.make_error(.cat, 'cannot assign value of type `${actual.ident()}` to array element of type `${expected.ident()}`',
 							pos: expr.pos
 						)
@@ -261,6 +266,13 @@ fn (c &Cat) check_array_index_assign(mut code_ast ast.AST, expr ast.AssignExpr) 
 			}
 		}
 	}
+}
+
+// infer_type returns type of `expr`, or `none` if inference fails.
+// TODO: make all these inference wraps over the parser inferring more uniform/predictable
+fn (c &Cat) infer_type(code_ast &ast.AST, expr ast.Expr) ?types.Type {
+	return parser.infer_type_from_expr(c.facts, code_ast, ScopeKey.from_id(code_ast.scope_id),
+		expr) or { return none }
 }
 
 fn (mut c Cat) check_decl_stmt(mut code_ast ast.AST, stmt ast.DeclStmt) {
@@ -285,9 +297,13 @@ fn (mut c Cat) check_decl_stmt(mut code_ast ast.AST, stmt ast.DeclStmt) {
 			}
 		}
 		ast.FnExpr {
-			block := code_ast.stmt(val.body)
-			if block is ast.BlockStmt {
-				c.check_body(mut code_ast, block.body)
+			if _ := val.foreign_lib {
+				// `$foreign` declarations have no body to check.
+			} else {
+				block := code_ast.stmt(val.body)
+				if block is ast.BlockStmt {
+					c.check_body(mut code_ast, block.body)
+				}
 			}
 		}
 		ast.NilExpr {

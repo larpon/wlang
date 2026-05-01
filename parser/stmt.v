@@ -1191,7 +1191,7 @@ pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
 					pos: type_pos
 				)
 			}
-			if as_type !in w.c_primitives {
+			if as_type !in w.c_typed_primitives {
 				return p.error_stmt('(${@FILE_LINE}) enum backing type must be an integer primitive, got "${as_type}"',
 					pos: type_pos
 				)
@@ -1611,7 +1611,7 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 			if var_obj == none {
 				scope.insert(var_ident, types.Var{
 					ident: var_ident
-					type:  p.infer_type_from_expr(var_value_expr)
+					type:  p.infer_default_type_from_expr(var_value_expr)
 				}) or { panic(err) }
 			} else {
 				return error('(${@FILE_LINE}) error "${var_ident}" already registered in scope ${var_scope.name}')
@@ -1646,7 +1646,7 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 						if var_obj == none {
 							scope.insert(var_ident, types.Var{
 								ident: var_ident
-								type:  p.infer_type_from_expr(left_expr)
+								type:  p.infer_default_type_from_expr(left_expr)
 							}) or { panic(err) }
 						} else {
 							return error('(${@FILE_LINE}) error "${var_ident}" (InfixExpr.left) already registered in scope ${var_scope.name}')
@@ -1661,7 +1661,7 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 									if var_obj == none {
 										scope.insert(var_ident, types.Var{
 											ident: var_ident
-											type:  p.infer_type_from_expr(right_expr)
+											type:  p.infer_default_type_from_expr(right_expr)
 										}) or { panic(err) }
 									} else {
 										return error('(${@FILE_LINE}) error "${var_ident}" (InfixExpr.left.PrefixExpr) already registered in scope ${var_scope.name}')
@@ -1692,7 +1692,7 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 						if var_obj == none {
 							scope.insert(var_ident, types.Var{
 								ident: var_ident
-								type:  p.infer_type_from_expr(right_expr)
+								type:  p.infer_default_type_from_expr(right_expr)
 							}) or { panic(err) }
 						} else {
 							return error('(${@FILE_LINE}) error "${var_ident}" (PrefixExpr) already registered in scope ${var_scope.name}')
@@ -1928,7 +1928,7 @@ This is probably OK if it is something guarded by compile time logic like:
 				else {
 					// e.g. `x := 1 << 5`
 					if left_expr.is_literal() && scope.find(var_ident) == none {
-						inferred := p.infer_type_from_expr(left_expr)
+						inferred := p.infer_default_type_from_expr(left_expr)
 						if !inferred.is_unknown() {
 							scope.insert(var_ident, types.Var{
 								ident: var_ident

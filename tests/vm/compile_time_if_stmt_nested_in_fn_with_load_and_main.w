@@ -8,7 +8,7 @@ fn add(a f64, b f64) string {
       return loaded()
     }
   }
-  return 'a+b' + a + b
+  return 'a+b' // + a + b
 }
 
 fn main() {

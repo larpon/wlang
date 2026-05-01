@@ -80,6 +80,13 @@ pub enum Type {
 	f64
 	char
 	bool
+	// NOTE: Untyped variants. A literal (e.g. `60` or `1.5`) has an "untyped" type until it is assigned, returned, passed as arg etc.
+	// NOTE: untyped_* is considered a primitive.
+	untyped_bool
+	untyped_int
+	untyped_rune
+	untyped_float
+	untyped_string
 	// none
 	string
 	array_dynamic
@@ -103,10 +110,52 @@ pub enum Type {
 	// comment
 }
 
+pub const c_typed_primitives = [Type.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64,
+	.usize, .f32, .f64, .char, .bool]
+
+// Untyped kinds (all BasicLitExpr) are internal and resolves from context/usage.
+pub const c_untyped_primitives = [Type.untyped_bool, .untyped_int, .untyped_rune, .untyped_float,
+	.untyped_string]
+
 pub const c_primitives = [Type.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize,
-	.f32, .f64, .char, .bool]
+	.f32, .f64, .char, .bool, .untyped_bool, .untyped_int, .untyped_rune, .untyped_float,
+	.untyped_string]
 
 pub const c_primitive_first_bytes = [u8(`i`), `u`, `f`, `b`, `c`]!
+
+// is_untyped_kind reports whether `t` is one of the untyped primitive kinds.
+pub fn is_untyped_kind(t Type) bool {
+	return match t {
+		.untyped_bool, .untyped_int, .untyped_rune, .untyped_float, .untyped_string { true }
+		else { false }
+	}
+}
+
+// is_integer_kind reports whether `t` is a typed or untyped integer.
+pub fn is_integer_kind(t Type) bool {
+	return match t {
+		.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .char, .untyped_int,
+		.untyped_rune {
+			true
+		}
+		else {
+			false
+		}
+	}
+}
+
+// is_float_kind reports whether `t` is a typed or untyped float.
+pub fn is_float_kind(t Type) bool {
+	return match t {
+		.f32, .f64, .untyped_float { true }
+		else { false }
+	}
+}
+
+// is_bool_kind reports whether `t` is a typed or untyped bool.
+pub fn is_bool_kind(t Type) bool {
+	return t == .bool || t == .untyped_bool
+}
 
 pub const c_i8_min = i64(-128)
 pub const c_i8_max = i64(127)
@@ -321,7 +370,7 @@ pub fn is_primitive_type_ident(ident string) bool {
 		return false
 	}
 	t := Type.from(ident) or { return false }
-	return t in c_primitives
+	return t in c_typed_primitives
 }
 
 pub fn is_complex_type_ident(ident string) bool {

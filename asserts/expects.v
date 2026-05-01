@@ -116,15 +116,22 @@ fn call_and_run(mut v vm.VM, closure bc.Closure, facts &Facts) !vm.Result {
 	return res
 }
 
+@[params]
+pub struct InterpretCodeConfig {
+pub:
+	std w.Std = w.Std.err
+}
+
 // interpret_code runs W source code through the full W pipeline and returns the last value popped from the VM stack.
-pub fn interpret_code(source string) !bc.Value {
+// interpret_code is used primarily for test output so it prints to STDERR per default, to minimize noise in tests.
+pub fn interpret_code(source string, config InterpretCodeConfig) !bc.Value {
 	input := w.Input{
 		source: source
 		type:   .code
 	}
 	r, v, facts := code.interpret(
 		vm_config: vm.Config{
-			std: w.Std.err
+			std: config.std
 		}
 		input:     input
 	) or { return error('code interpret failed: ${err.msg()}') }
