@@ -148,7 +148,7 @@ pub fn infer_type_from_expr(facts &Facts, code_ast &ast.AST, key ScopeKey, expr 
 				.bool { types.Type(types.primitive(.untyped_bool)) }
 				.integer { types.Type(types.primitive(.untyped_int)) }
 				.float { types.Type(types.primitive(.untyped_float)) }
-				.string, .cstring { types.Type(types.primitive(.untyped_string)) }
+				.string, .cstring { types.Type(types.String(0)) }
 				.rune { types.Type(types.primitive(.untyped_rune)) }
 			}
 		}

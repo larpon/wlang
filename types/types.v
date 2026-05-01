@@ -176,7 +176,6 @@ pub fn (expected Type) accepts_untyped(kind w.Type) bool {
 		}
 	}
 	return match kind {
-		.untyped_string { expected is String }
 		.untyped_rune { expected is Rune }
 		else { false }
 	}
@@ -191,7 +190,6 @@ pub fn (t Type) default_type() Type {
 			.untyped_float { Type(primitive(.f64)) }
 			.untyped_bool { Type(primitive(.bool)) }
 			.untyped_rune { c_type_rune }
-			.untyped_string { c_type_string }
 			else { t }
 		}
 	}
@@ -351,9 +349,6 @@ pub fn (p Primitive) ident() string {
 		}
 		.untyped_float {
 			'untyped float'
-		}
-		.untyped_string {
-			'untyped string'
 		}
 		.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .f32, .f64, .char,
 		.bool {
