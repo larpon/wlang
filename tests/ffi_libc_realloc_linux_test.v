@@ -40,10 +40,10 @@ fn run_w_source_ffi(source string) ! {
 	assert r == .ok
 }
 
-// test_ffi_realloc_grows_allocation verifies that realloc can grow an allocation.
+// test_ffi_libc_realloc_grows_allocation verifies that realloc can grow an allocation.
 // After malloc(256MB) + realloc to 512MB, virtual memory should reflect the larger size.
 // The old 256MB allocation is freed by realloc internally.
-fn test_ffi_realloc_grows_allocation() {
+fn test_ffi_libc_realloc_grows_allocation() {
 	$if linux {
 		alloc_size := 256 * 1024 * 1024
 		grow_size := 512 * 1024 * 1024
@@ -65,8 +65,8 @@ fn test_ffi_realloc_grows_allocation() {
 	}
 }
 
-// test_ffi_realloc_null_acts_as_malloc verifies that realloc(nil, size) behaves like malloc.
-fn test_ffi_realloc_null_acts_as_malloc() {
+// test_ffi_libc_realloc_null_acts_as_malloc verifies that realloc(nil, size) behaves like malloc.
+fn test_ffi_libc_realloc_null_acts_as_malloc() {
 	$if linux {
 		alloc_size := 256 * 1024 * 1024
 

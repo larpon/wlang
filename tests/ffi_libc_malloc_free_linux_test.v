@@ -17,10 +17,10 @@ fn get_vm_size_kb() i64 {
 	return 0
 }
 
-// test_ffi_malloc_allocates_and_free_releases_virtual_memory verifies that:
+// test_ffi_libc_malloc_allocates_and_free_releases_virtual_memory verifies that:
 // 1. malloc actually increases process virtual memory (allocation works)
 // 2. free actually returns that virtual memory to the OS (free works)
-fn test_ffi_malloc_allocates_and_free_releases_virtual_memory() {
+fn test_ffi_libc_malloc_allocates_and_free_releases_virtual_memory() {
 	$if linux {
 		// 256MB should be above glibc's MMAP_THRESHOLD (~128KB) so malloc uses mmap().
 		alloc_size := 256 * 1024 * 1024
