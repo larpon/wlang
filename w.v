@@ -118,7 +118,7 @@ pub const c_primitives = [Type.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u
 
 pub const c_primitive_first_bytes = [u8(`i`), `u`, `f`, `b`, `c`]!
 
-// is_untyped_kind reports whether `t` is one of the untyped primitive kinds.
+// is_untyped_kind returns `true` if `t` is one of the untyped primitive kinds.
 pub fn is_untyped_kind(t Type) bool {
 	return match t {
 		.untyped_bool, .untyped_int, .untyped_rune, .untyped_float { true }
@@ -126,7 +126,7 @@ pub fn is_untyped_kind(t Type) bool {
 	}
 }
 
-// is_integer_kind reports whether `t` is a typed or untyped integer.
+// is_integer_kind returns `true` if `t` is a typed or untyped integer.
 pub fn is_integer_kind(t Type) bool {
 	return match t {
 		.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .char, .untyped_int,
@@ -139,7 +139,7 @@ pub fn is_integer_kind(t Type) bool {
 	}
 }
 
-// is_float_kind reports whether `t` is a typed or untyped float.
+// is_float_kind returns `true` if `t` is a typed or untyped float.
 pub fn is_float_kind(t Type) bool {
 	return match t {
 		.f32, .f64, .untyped_float { true }
@@ -147,7 +147,7 @@ pub fn is_float_kind(t Type) bool {
 	}
 }
 
-// is_bool_kind reports whether `t` is a typed or untyped bool.
+// is_bool_kind returns `true` if `t` is a typed or untyped bool.
 pub fn is_bool_kind(t Type) bool {
 	return t == .bool || t == .untyped_bool
 }
