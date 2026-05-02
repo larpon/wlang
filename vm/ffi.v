@@ -5,8 +5,7 @@ module vm
 import ffi
 import dl.loader
 import os
-
-// import w
+import w
 import w.types
 import w.bytecode as bc
 
@@ -53,10 +52,19 @@ struct FFIStructTypeDesc {
 // Stack-allocated in call(); goes out of scope once the FFI call returns.
 struct FFICallCtx {
 mut:
-	ret_ffi_type   &ffi.Type = unsafe { nil } // return struct descriptor (set by rtype_for)
-	struct_buffers []voidptr  // marshaled C-layout data buffers
-	args           []bc.Value // original W arguments (for tracking allocation sizes)
+	ret_ffi_type    &ffi.Type = unsafe { nil } // return struct descriptor (set by rtype_for)
+	struct_buffers  []voidptr     // marshaled C-layout data buffers
+	args            []bc.Value    // original W arguments (for tracking allocation sizes)
+	addr_of_entries []AddrOfEntry // VM addr_of writeback queue, used to identify true `&Prim` out-params
+	// `&Prim`
+	prim_out_bufs  [c_ffi_max_args]u64
+	prim_out_heaps [c_ffi_max_args]bc.Pointer
+	prim_out_kinds [c_ffi_max_args]w.Type
+	prim_out_len   int
 }
+
+// c_ffi_max_args is the number of `&Prim` param slots per FFI call.
+const c_ffi_max_args = 16
 
 fn ffi_arg_as_int(args []bc.Value, index int) int {
 	if index >= args.len {
@@ -157,8 +165,125 @@ Usually this is because the library could not be found. The following list of lo
 	return ff_sym
 }
 
+// primitive_c_size returns the C-ABI byte size for a W primitive kind, or
+// `none`.
+// TODO: implement and use Primitive type's `size` field instead.
+fn primitive_c_size(prim w.Type) ?int {
+	return match prim {
+		.i8, .u8, .bool, .char { 1 }
+		.i16, .u16 { 2 }
+		.i32, .int, .u32, .f32 { 4 }
+		.i64, .u64, .isize, .usize, .f64 { 8 }
+		else { none }
+	}
+}
+
+fn write_primitive_to_c_buf(buf voidptr, prim w.Type, val bc.Value) {
+	unsafe {
+		match prim {
+			.f32 {
+				*(&f32(buf)) = match val {
+					f32 { f32(val) }
+					f64 { f32(f64(val)) }
+					int { f32(int(val)) }
+					else { f32(0) }
+				}
+			}
+			.f64 {
+				*(&f64(buf)) = match val {
+					f64 { f64(val) }
+					f32 { f64(f32(val)) }
+					int { f64(int(val)) }
+					else { f64(0) }
+				}
+			}
+			.int, .i32 {
+				*(&i32(buf)) = match val {
+					int { i32(int(val)) }
+					f64 { i32(f64(val)) }
+					else { i32(0) }
+				}
+			}
+			.u32 {
+				*(&u32(buf)) = match val {
+					int { u32(int(val)) }
+					u32 { u32(val) }
+					f64 { u32(f64(val)) }
+					else { u32(0) }
+				}
+			}
+			.i64, .isize {
+				*(&i64(buf)) = match val {
+					int { i64(int(val)) }
+					i64 { i64(val) }
+					isize { i64(isize(val)) }
+					else { i64(0) }
+				}
+			}
+			.u64, .usize {
+				*(&u64(buf)) = match val {
+					int { u64(int(val)) }
+					u64 { u64(val) }
+					usize { u64(usize(val)) }
+					else { u64(0) }
+				}
+			}
+			.bool {
+				b := if val is bool { bool(val) } else { false }
+				*(&u8(buf)) = if b { u8(1) } else { u8(0) }
+			}
+			.u8, .char {
+				*(&u8(buf)) = match val {
+					int { u8(int(val)) }
+					u8 { u8(val) }
+					else { u8(0) }
+				}
+			}
+			.i8 {
+				*(&i8(buf)) = match val {
+					int { i8(int(val)) }
+					else { i8(0) }
+				}
+			}
+			.u16 {
+				*(&u16(buf)) = match val {
+					int { u16(int(val)) }
+					else { u16(0) }
+				}
+			}
+			.i16 {
+				*(&i16(buf)) = match val {
+					int { i16(int(val)) }
+					else { i16(0) }
+				}
+			}
+			else {}
+		}
+	}
+}
+
+fn read_primitive_from_c_buf(buf voidptr, prim w.Type) bc.Value {
+	return unsafe {
+		match prim {
+			.f32 { bc.Value(*(&f32(buf))) }
+			.f64 { bc.Value(*(&f64(buf))) }
+			.int, .i32 { bc.Value(int(*(&i32(buf)))) }
+			.u32 { bc.Value(*(&u32(buf))) }
+			.i64 { bc.Value(*(&i64(buf))) }
+			.isize { bc.Value(isize(*(&i64(buf)))) }
+			.u64 { bc.Value(*(&u64(buf))) }
+			.usize { bc.Value(usize(*(&u64(buf)))) }
+			.bool { bc.Value(*(&u8(buf)) != 0) }
+			.u8, .char { bc.Value(*(&u8(buf))) }
+			.i8 { bc.Value(*(&i8(buf))) }
+			.u16 { bc.Value(*(&u16(buf))) }
+			.i16 { bc.Value(*(&i16(buf))) }
+			else { bc.Value(bc.c_nil) }
+		}
+	}
+}
+
 // primitive_ffi_type_ref returns the libffi Type pointer for a W primitive.
-// Shared by rtype_for and get_cached_or_make_struct_ffi_type to avoid duplication.
 fn primitive_ffi_type_ref(prim types.Primitive) !&ffi.Type {
 	return match prim.type {
 		.f32 {
@@ -247,94 +372,13 @@ fn marshal_struct(s bc.Struct, struct_type types.Struct, ffi_t &ffi.Type) !voidp
 	}
 	buf := unsafe { vcalloc(int(ffi.type_size(ffi_t))) }
 	for i, field in struct_type.fields {
-		w_val := s.get_field(field.ident) or { bc.Value(bc.c_nil) }
 		prim := (field.type as types.Primitive).type
-		offset := offsets[i]
-		unsafe {
-			ptr := voidptr(usize(buf) + offset)
-			match prim {
-				.f32 {
-					*(&f32(ptr)) = match w_val {
-						f64 { f32(f64(w_val)) }
-						f32 { f32(w_val) }
-						int { f32(int(w_val)) }
-						else { f32(0) }
-					}
-				}
-				.f64 {
-					*(&f64(ptr)) = match w_val {
-						f64 { f64(w_val) }
-						f32 { f64(f32(w_val)) }
-						int { f64(int(w_val)) }
-						else { f64(0) }
-					}
-				}
-				.int, .i32 {
-					*(&i32(ptr)) = match w_val {
-						int { i32(int(w_val)) }
-						f64 { i32(f64(w_val)) }
-						else { i32(0) }
-					}
-				}
-				.u32 {
-					*(&u32(ptr)) = match w_val {
-						int { u32(int(w_val)) }
-						f64 { u32(f64(w_val)) }
-						else { u32(0) }
-					}
-				}
-				.u64, .usize {
-					*(&u64(ptr)) = match w_val {
-						int { u64(int(w_val)) }
-						u64 { u64(w_val) }
-						usize { u64(usize(w_val)) }
-						else { u64(0) }
-					}
-				}
-				.bool {
-					b := match w_val {
-						bool { bool(w_val) }
-						else { false }
-					}
-					*(&u8(ptr)) = if b { u8(1) } else { u8(0) }
-				}
-				.u8, .char {
-					*(&u8(ptr)) = match w_val {
-						int { u8(int(w_val)) }
-						u8 { u8(w_val) }
-						else { u8(0) }
-					}
-				}
-				.i8 {
-					*(&i8(ptr)) = match w_val {
-						int { i8(int(w_val)) }
-						else { i8(0) }
-					}
-				}
-				.u16 {
-					*(&u16(ptr)) = match w_val {
-						int { u16(int(w_val)) }
-						else { u16(0) }
-					}
-				}
-				.i16 {
-					*(&i16(ptr)) = match w_val {
-						int { i16(int(w_val)) }
-						else { i16(0) }
-					}
-				}
-				.i64 {
-					*(&i64(ptr)) = match w_val {
-						int { i64(int(w_val)) }
-						i64 { i64(w_val) }
-						else { i64(0) }
-					}
-				}
-				else {
-					return error('(${@FILE_LINE}) unsupported field type "${prim}" in FFI struct "${struct_type.ident}.${field.ident}"')
-				}
-			}
+		primitive_c_size(prim) or {
+			return error('(${@FILE_LINE}) unsupported field type "${prim}" in FFI struct "${struct_type.ident}.${field.ident}"')
 		}
+		w_val := s.get_field(field.ident) or { bc.Value(bc.c_nil) }
+		ptr := unsafe { voidptr(usize(buf) + offsets[i]) }
+		write_primitive_to_c_buf(ptr, prim, w_val)
 	}
 	return buf
 }
@@ -348,49 +392,11 @@ fn unmarshal_struct(buf voidptr, struct_type types.Struct, ffi_t &ffi.Type) !bc.
 	}
 	for i, field in struct_type.fields {
 		prim := (field.type as types.Primitive).type
-		offset := offsets[i]
-		unsafe {
-			ptr := voidptr(usize(buf) + offset)
-			val := match prim {
-				.f32 {
-					bc.Value(*(&f32(ptr)))
-				}
-				.f64 {
-					bc.Value(*(&f64(ptr)))
-				}
-				.int, .i32 {
-					bc.Value(int(*(&i32(ptr))))
-				}
-				.u32 {
-					bc.Value(*(&u32(ptr)))
-				}
-				.u64, .usize {
-					bc.Value(*(&u64(ptr)))
-				}
-				.bool {
-					bc.Value(*(&u8(ptr)) != 0)
-				}
-				.u8, .char {
-					bc.Value(*(&u8(ptr)))
-				}
-				.i8 {
-					bc.Value(*(&i8(ptr)))
-				}
-				.u16 {
-					bc.Value(*(&u16(ptr)))
-				}
-				.i16 {
-					bc.Value(*(&i16(ptr)))
-				}
-				.i64 {
-					bc.Value(*(&i64(ptr)))
-				}
-				else {
-					return error('(${@FILE_LINE}) unsupported field type "${prim}" in FFI struct "${struct_type.ident}.${field.ident}"')
-				}
-			}
-			s.set_field(field.ident, val)
+		primitive_c_size(prim) or {
+			return error('(${@FILE_LINE}) unsupported field type "${prim}" in FFI struct "${struct_type.ident}.${field.ident}"')
 		}
+		ptr := unsafe { voidptr(usize(buf) + offsets[i]) }
+		s.set_field(field.ident, read_primitive_from_c_buf(ptr, prim))
 	}
 	return bc.Value(s)
 }
@@ -462,6 +468,41 @@ fn invoke(ffi_fn bc.FFIFn, cif &ffi.Cif, ff_sym voidptr, ff_values_ptr voidptr, 
 			ffi.call(cif, ff_sym, &result, ff_values_ptr)
 			bc.Value(result)
 		}
+		.i16 {
+			mut result := i16(0)
+			ffi.call(cif, ff_sym, &result, ff_values_ptr)
+			bc.Value(result)
+		}
+		.u16 {
+			mut result := u16(0)
+			ffi.call(cif, ff_sym, &result, ff_values_ptr)
+			bc.Value(result)
+		}
+		.i64 {
+			mut result := i64(0)
+			ffi.call(cif, ff_sym, &result, ff_values_ptr)
+			bc.Value(result)
+		}
+		.u64 {
+			mut result := u64(0)
+			ffi.call(cif, ff_sym, &result, ff_values_ptr)
+			bc.Value(result)
+		}
+		.isize {
+			mut result := i64(0)
+			ffi.call(cif, ff_sym, &result, ff_values_ptr)
+			bc.Value(isize(result))
+		}
+		.usize {
+			mut result := u64(0)
+			ffi.call(cif, ff_sym, &result, ff_values_ptr)
+			bc.Value(usize(result))
+		}
+		.char {
+			mut result := u8(0)
+			ffi.call(cif, ff_sym, &result, ff_values_ptr)
+			bc.Value(result)
+		}
 		.bool {
 			mut result := u8(0)
 			ffi.call(cif, ff_sym, &result, ff_values_ptr)
@@ -483,6 +524,30 @@ fn f32_to_bits(v f32) u64 {
 	return unsafe { u64(*(&u32(voidptr(&v)))) }
 }
 
+fn try_setup_prim_out_param(mut ctx FFICallCtx, inner types.Type, arg bc.Value, offset int, mut ff_types []&ffi.Type, mut val_store []u64) bool {
+	if inner !is types.Primitive || arg !is bc.Pointer {
+		return false
+	}
+	prim := (inner as types.Primitive).type
+	primitive_c_size(prim) or { return false }
+	ptr_val := arg as bc.Pointer
+	if !ctx.addr_of_entries.any(u64(it.ptr) == u64(ptr_val)) {
+		return false
+	}
+	if ctx.prim_out_len >= c_ffi_max_args {
+		return false
+	}
+	slot := ctx.prim_out_len
+	buf := unsafe { voidptr(&ctx.prim_out_bufs[slot]) }
+	write_primitive_to_c_buf(buf, prim, dereference_pointer(ptr_val))
+	ctx.prim_out_heaps[slot] = ptr_val
+	ctx.prim_out_kinds[slot] = prim
+	ctx.prim_out_len = slot + 1
+	ff_types[offset] = ffi.type_pointer_ref
+	val_store[offset] = u64(buf)
+	return true
+}
+
 fn (mut f FFI) gen_ffi_arg(ffi_fn bc.FFIFn, args []bc.Value, offset int, mut ff_types []&ffi.Type, mut val_store []u64, mut ff_values []voidptr, mut ctx FFICallCtx) ! {
 	param := ffi_fn.type.params[offset]
 	arg := args[offset]
@@ -501,6 +566,9 @@ fn (mut f FFI) gen_ffi_arg(ffi_fn bc.FFIFn, args []bc.Value, offset int, mut ff_
 			ctx.struct_buffers << buf
 			ff_types[offset] = ffi.type_pointer_ref
 			val_store[offset] = u64(buf) // ff_values[offset] set by caller via &val_store
+			return
+		}
+		if try_setup_prim_out_param(mut ctx, inner, arg, offset, mut ff_types, mut val_store) {
 			return
 		}
 		ff_types[offset] = ffi.type_pointer_ref
@@ -603,12 +671,14 @@ fn (mut f FFI) gen_ffi_arg(ffi_fn bc.FFIFn, args []bc.Value, offset int, mut ff_
 	}
 }
 
-pub fn (mut f FFI) call(ffi_fn bc.FFIFn, args []bc.Value) !bc.Value {
+pub fn (mut f FFI) call(ffi_fn bc.FFIFn, args []bc.Value, addr_of_entries []AddrOfEntry) !bc.Value {
 	ff_sym := f.resolve_sym(ffi_fn)!
 	ff_nargs := u32(ffi_fn.type.params.len)
 	assert ff_nargs == args.len
 
-	mut ctx := FFICallCtx{}
+	mut ctx := FFICallCtx{
+		addr_of_entries: addr_of_entries
+	}
 	ff_rtype := f.rtype_for(ffi_fn, mut ctx)!
 
 	// Parallel arrays for libffi: type refs and raw value storage.
@@ -637,5 +707,11 @@ pub fn (mut f FFI) call(ffi_fn bc.FFIFn, args []bc.Value) !bc.Value {
 		panic('the preparation of the call interface for "${ffi_fn.name}" failed at runtime.
 	 This is an unknown state. The `ffi.prep_cif` function returned: ${prep_cif_res}.')
 	}
-	return invoke(ffi_fn, &cif, ff_sym, ff_values.data, mut ctx)!
+	result := invoke(ffi_fn, &cif, ff_sym, ff_values.data, mut ctx)!
+
+	for i in 0 .. ctx.prim_out_len {
+		buf := unsafe { voidptr(&ctx.prim_out_bufs[i]) }
+		write_pointer(ctx.prim_out_heaps[i], read_primitive_from_c_buf(buf, ctx.prim_out_kinds[i]))
+	}
+	return result
 }

@@ -5,7 +5,7 @@
 // A small SDL3 based game to showcase compile time execution via $run.
 // The goal of the game is to shoot at least 1 invader or else the compiler will emit an error.
 //
-// Controls: arrow keys to move, space or click to fire.
+// Controls: arrow keys or mouse to move, space or click to fire.
 //
 // NOTE: requires libSDL3.so at project root.
 // Compile `w` with `-d code_what_time` to see that code runs in compile time section
@@ -57,7 +57,7 @@ key_space :: 44
 key_escape :: 41
 
 title :: 'COMPILE TIME INVADERS'
-hint_controls :: 'ARROWS: move  SPACE/CLICK: fire'
+hint_controls :: 'ARROWS/MOUSE: move  SPACE/CLICK: fire'
 msg_win :: 'INVASION REPELLED!'
 msg_win_sub :: 'Compilation will continue...'
 msg_lose :: 'EARTH HAS FALLEN...'
@@ -115,6 +115,7 @@ fn compile_time_invaders() int {
 	remaining := enemy_count
 	fire_was := false
 	frame := 0
+	prev_mx :f32: -1.0
 
 	keys := SDL_GetKeyboardState(nil)
 
@@ -138,8 +139,15 @@ fn compile_time_invaders() int {
 			player_x = win_width - player_w
 		}
 
+		mx :f32: 0.0
+		my :f32: 0.0
+		btns := SDL_GetMouseState(&mx, &my)
+		if prev_mx >= 0.0 && mx != prev_mx {
+			player_x = int(mx) - player_w / 2
+		}
+		prev_mx = mx
+
 		// Fire on space or click (edge-triggered)
-		btns := SDL_GetMouseState(nil, nil)
 		fire := keys[key_space] > 0 || btns > 0
 		if fire && !fire_was && !bullet_on {
 			bullet_on = true

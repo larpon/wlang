@@ -464,7 +464,7 @@ pub fn (mut v VM) execute() !Result {
 					return .runtime_error
 				}
 
-				ffi_value := v.ffi.call(ffi_fn, args) or {
+				ffi_value := v.ffi.call(ffi_fn, args, v.writeback_queue) or {
 					v.runtime_error('(${@FILE_LINE}) error calling FFI function "${ffi_fn.name}": ${err.msg()}')
 					return .runtime_error
 				}
