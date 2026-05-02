@@ -20,7 +20,7 @@ pub fn (mut p Parser) fn_type() !types.FnType {
 
 		type := p.type()
 		parameters << types.Parameter{
-			ident: '??TODO??'
+			ident: ''
 			type:  type
 		}
 		if p.match(.comma) {

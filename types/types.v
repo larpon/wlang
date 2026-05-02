@@ -139,6 +139,22 @@ pub fn (t Type) untyped_kind() ?w.Type {
 	return none
 }
 
+// is_fn_ptr_field returns `true` if `t` is a Struct or Union containing `ident` field, whose type is a function pointer (FnType).
+// This can be used for distinguishing between a method and a field that is a function pointer.
+pub fn (t Type) is_fn_ptr_field(ident string) bool {
+	resolved := t.unwrap_alias()
+	if resolved is Struct {
+		if resolved.has_field(ident) {
+			return resolved.get_field_type(ident).unwrap_alias() is FnType
+		}
+	} else if resolved is Union {
+		if resolved.has_field(ident) {
+			return resolved.get_field_type(ident).unwrap_alias() is FnType
+		}
+	}
+	return false
+}
+
 // unwrap_alias returns the type an Alias is an alias to.
 pub fn (t Type) unwrap_alias() Type {
 	if t is Alias {
@@ -155,6 +171,9 @@ pub fn (actual Type) can_be_assigned_to(expected Type) bool {
 	act := actual.unwrap_alias()
 	if kind := act.untyped_kind() {
 		return exp.accepts_untyped(kind)
+	}
+	if act is Nil && (exp is FnType || exp is Pointer) {
+		return true
 	}
 	if exp is FnType && act is FnType {
 		return exp.is_compatible_with(act)
@@ -396,7 +415,6 @@ pub fn (ft FnType) debug() string {
 }
 
 // is_compatible_with compares two `FnType` signatures.
-// TODO: fix the `??TODO??` output, when reading function types...
 pub fn (a FnType) is_compatible_with(b FnType) bool {
 	if a.params.len != b.params.len {
 		return false

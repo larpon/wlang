@@ -791,6 +791,12 @@ fn literal_expr_from_type(mut a AST, type types.Type, lit string) ExprId {
 		types.Pointer {
 			a.make_expr(NilExpr{})
 		}
+		types.FnType {
+			a.make_expr(NilExpr{})
+		}
+		types.Alias {
+			literal_expr_from_type(mut a, type.target_type, lit)
+		}
 		else {
 			panic('${@FILE_LINE} TODO for field type "${type.type_name()}" ${type.debug()}')
 		}
@@ -839,6 +845,12 @@ pub fn type_default_value_expr(mut a AST, type types.Type) ExprId {
 		}
 		types.Pointer {
 			a.make_expr(NilExpr{}) // TODO: in V this requires `unsafe { nil }` ... not sure we want that in W
+		}
+		types.FnType {
+			a.make_expr(NilExpr{})
+		}
+		types.Alias {
+			type_default_value_expr(mut a, type.target_type)
 		}
 		else {
 			panic('${@FILE_LINE} TODO for field type "${type.type_name()}" ${type.debug()}')

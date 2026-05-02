@@ -1034,13 +1034,14 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 			}
 			return
 		}
-		if ident_type !is types.FnType {
+		unwrapped_type := ident_type.unwrap_alias()
+		if unwrapped_type !is types.FnType {
 			c.error('(${@FILE_LINE}) expected "${ident}" to be of type "FnType", but got "${ident_type.type_name()}"',
 				pos: callee.pos
 			)
 			return
 		}
-		fn_type := ident_type as types.FnType
+		fn_type := unwrapped_type as types.FnType
 		if _ := fn_type.foreign_type {
 			ffi_fn := bc.FFIFn{
 				name: ident

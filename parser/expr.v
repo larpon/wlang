@@ -677,13 +677,17 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 							// params[0] is always the receiver, mapped to local 0 in the compiler.
 							// Using insert(0, ...) instead of append (<<) ensures the receiver
 							// ends up at the correct stack position regardless of explicit arg count.
-							arguments.insert(0, callee_expr.left)
+							if !types.Type(resolved).is_fn_ptr_field(callee_expr.ident) {
+								arguments.insert(0, callee_expr.left)
+							}
 						}
 						types.Pointer {
 							inner := p.facts.resolve_type(resolved.type, key, ptr: true)
 							if inner is types.Struct || inner is types.Union || inner is types.Enum
 								|| inner is types.Alias {
-								arguments.insert(0, callee_expr.left)
+								if !inner.is_fn_ptr_field(callee_expr.ident) {
+									arguments.insert(0, callee_expr.left)
+								}
 							}
 						}
 						else {}
@@ -704,7 +708,9 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 								match resolved {
 									types.Struct, types.Union, types.Enum, types.Array,
 									types.String, types.Alias {
-										arguments.insert(0, callee_expr.left)
+										if !types.Type(resolved).is_fn_ptr_field(callee_expr.ident) {
+											arguments.insert(0, callee_expr.left)
+										}
 									}
 									types.Pointer {
 										inner := p.facts.resolve_type(resolved.type, key,
@@ -712,7 +718,9 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 										)
 										if inner is types.Struct || inner is types.Union
 											|| inner is types.Enum || inner is types.Alias {
-											arguments.insert(0, callee_expr.left)
+											if !inner.is_fn_ptr_field(callee_expr.ident) {
+												arguments.insert(0, callee_expr.left)
+											}
 										}
 									}
 									else {}

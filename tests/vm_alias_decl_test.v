@@ -16,3 +16,13 @@ fn test_alias_method_dispatch() {
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }
+
+fn test_alias_fn_type() {
+	code_and_result := {
+		'alias F = fn(int) int; fn add1(x int) int { return x + 1 }; cb :F: add1; cb(4)':                             Value(int(5))
+		'alias F = fn(int) int; cb :F: nil; 1':                                                                       Value(int(1))
+		'alias F = fn(int) int; fn add1(x int) int { return x + 1 }; struct St { cb F }; s := St{cb: add1}; s.cb(4)': Value(int(5))
+		'alias F = fn(int) int; struct St { cb F }; s := St{}; 1':                                                    Value(int(1))
+	}
+	asserts.expect_last_popped_value(code_and_result)!
+}
