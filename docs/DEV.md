@@ -23,8 +23,8 @@ use V at this commit.
 
 ## Syntax
 
-Use `alias Alias = i32` for.. well... aliases
-Use `type Type = Alias | u8 | &Type` for sum types?
+Use `alias Alias = i32` for.. well... type aliases
+Use `sumtype Type = Alias | u8 | &Type` for sum types?
 
 ## Ideas
 
@@ -40,6 +40,18 @@ Use `type Type = Alias | u8 | &Type` for sum types?
 ### Next up TODO
 
 * comptime_top_level has *a lot* in common with the comptime walk functions they Should share logic somehow
-
 * add tests that verify W can be built with all `-d ...` variants
-
+* enforce wrapping of `$foreign` functions (e.g. `fn SDL_Init(flags u32) bool $foreign libsdl` -> `error: foreign functions like "SDL_Init" can only be used in the file they are declared. Make a W wrapper of the function to use it outside the file`)
+* support renaming of `$foreign` symbol/function (`fn sdl_init(flags u32) bool $foreign libsdl 'SDL_Init'`)
+* module (`$import`) level "`pub`" modifiers:
+```v
+// mod/mod.v
+fn -private() int {}
+fn public() int {}
+fn (s St) -private() int {}
+fn (s St) public() int {}
+```
+* access context in builtin and e.g. `mem`
+* fixed size array syntax `$[1, 2, 3]` ?
+* formatter
+* docs generator
