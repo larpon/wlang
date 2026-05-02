@@ -1,7 +1,6 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 // Opens an SDL3 window, waits 2 seconds, then closes it.
-// Run: cmd/w examples/sdl_window.w
 // Requires libSDL3.so at project root.
 $import sdl
 
