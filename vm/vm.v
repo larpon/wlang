@@ -470,9 +470,6 @@ pub fn (mut v VM) execute() !Result {
 				}
 				v.stack_push(ffi_value)
 
-				// TODO: currently this is only tested manually via an SDL test "sdl_comptime_click_game.w" that uses
-				// SDL_CreateWindowAndRenderer
-
 				// update locals whose addresses were passed via .addr_of
 				v.free_addr_of_entries(true)
 			}
