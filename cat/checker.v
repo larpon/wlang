@@ -136,9 +136,9 @@ fn integer_fits_in_primitive(p w.Type, signed_value i64, magnitude u64) bool {
 	}
 }
 
-// cast_constant_overflow_check appends a `.cat` error to AST `errors` if the cast value of a constant
+// check_cast_constant_overflow appends a `.cat` error to AST `errors` if the cast value of a constant
 // integer literal falls outside cast target's range.
-fn cast_constant_overflow_check(mut code_ast ast.AST, expr ast.CastExpr, inner ast.Expr) {
+fn check_cast_constant_overflow(mut code_ast ast.AST, expr ast.CastExpr, inner ast.Expr) {
 	lit_value := integer_literal_string(code_ast, inner) or { return }
 	target := expr.type.primitive() or { return }
 	signed, magnitude, _ := w.parse_integer_literal(lit_value) or { return }
@@ -238,7 +238,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr ast.Expr) {
 				)
 			}
 			inner := code_ast.expr(expr.expr)
-			cast_constant_overflow_check(mut code_ast, expr, inner)
+			check_cast_constant_overflow(mut code_ast, expr, inner)
 			c.check_expr(mut code_ast, inner)
 		}
 		else {}
