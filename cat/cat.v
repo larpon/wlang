@@ -541,6 +541,14 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 }
 
 fn (mut c Cat) track_builtin_member_use(resolved types.Type, key ScopeKey, callee_ident string, hit_scope_id string, usage Usage) bool {
+	if resolved is types.Primitive {
+		if resolved.type !in w.c_typed_primitives {
+			return false
+		}
+		c.facts.update_usage(hit_scope_id, '${w.c_global_ident}.${resolved.ident()}.${callee_ident}',
+			usage)
+		return true
+	}
 	builtin_ident := match resolved {
 		types.Array { w.c_builtin_array_ident }
 		types.String { w.c_builtin_string_ident }
@@ -686,11 +694,9 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 							// Nested member call (e.g., o.inner.method()) is visited separately in flat iteration, no extra tracking needed.
 						}
 						ast.BasicLitExpr {
-							lit_type := match callee_left.kind {
-								.rune { types.c_type_rune }
-								.string { types.c_type_string }
-								else { types.c_type_unknown }
-							}
+							lit_type := c.infer_type(code_ast, callee_left) or {
+								panic('(${@FILE_LINE}) could not infer type of `BasicLitExpr`')
+							}.default_type()
 							c.track_builtin_member_use(lit_type, key, callee.ident, call_expr.scope_id,
 								rt_calls: 1
 							)
@@ -802,11 +808,9 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 					// Nested member access (e.g., o.inner.value) is visited separately in flat iteration, no extra tracking needed.
 				}
 				ast.BasicLitExpr {
-					lit_type := match callee_left.kind {
-						.rune { types.c_type_rune }
-						.string { types.c_type_string }
-						else { types.c_type_unknown }
-					}
+					lit_type := c.infer_type(code_ast, callee_left) or {
+						panic('(${@FILE_LINE}) could not infer type of `BasicLitExpr`')
+					}.default_type()
 					c.track_builtin_member_use(lit_type, key, callee.ident, expr.scope_id,
 						references: 1
 					)

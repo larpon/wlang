@@ -37,6 +37,22 @@ pub const c_builtin_string_ident = BuiltinComplexType.string.ident()
 pub const c_builtin_rune_ident = BuiltinComplexType.rune.ident()
 pub const c_builtin_void_ident = BuiltinComplexType.void.ident()
 
+// pub const c_builtin_i8_ident = '${Type.i8}'
+// pub const c_builtin_i16_ident = '${Type.i16}'
+// pub const c_builtin_i32_ident = '${Type.i32}'
+pub const c_builtin_int_ident = '${Type.int}'
+// pub const c_builtin_i64_ident = '${Type.i64}'
+// pub const c_builtin_isize_ident = '${Type.isize}'
+// pub const c_builtin_u8_ident = '${Type.u8}'
+// pub const c_builtin_u16_ident = '${Type.u16}'
+// pub const c_builtin_u32_ident = '${Type.u32}'
+// pub const c_builtin_u64_ident = '${Type.u64}'
+// pub const c_builtin_usize_ident = '${Type.usize}'
+// pub const c_builtin_f32_ident = '${Type.f32}'
+pub const c_builtin_f64_ident = '${Type.f64}'
+// pub const c_builtin_char_ident = '${Type.char}'
+pub const c_builtin_bool_ident = '${Type.bool}'
+
 pub const c_builtin_complex_types = [
 	BuiltinComplexType.array.ident(),
 	BuiltinComplexType.context.ident(),

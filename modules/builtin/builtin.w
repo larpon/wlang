@@ -32,6 +32,13 @@ fn (c rune) length_in_bytes() i8 {
   return -1
 }
 
+fn (b bool) str() string {
+  if b {
+    return 'true'
+  }
+  return 'false'
+}
+
 $load './string.w'
 $load './array.w'
 

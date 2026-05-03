@@ -25,7 +25,7 @@ fn (mut c Cat) comptime_checker(mut code_ast ast.AST, config CheckerConfig) ! {
 	c.check_comptime_body(mut code_ast, code_ast.body)
 }
 
-// check_comptime_body walks every statement in `body` once.
+// check_comptime_body checks every statement in `body` once.
 fn (mut c Cat) check_comptime_body(mut code_ast ast.AST, body []ast.StmtId) {
 	for stmt_id in body {
 		c.check_comptime_stmt(mut code_ast, code_ast.stmt(stmt_id))
@@ -40,6 +40,7 @@ fn (mut c Cat) check_comptime_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 				if val.foreign != none {
 					return
 				}
+				c.check_primitive_receiver(mut code_ast, val)
 				saved := c.checker.current_fn_return_type
 				c.checker.current_fn_return_type = val.return_type
 				block := code_ast.stmt(val.body)
@@ -93,6 +94,40 @@ fn (mut c Cat) check_comptime_expr(mut code_ast ast.AST, expr ast.Expr) {
 	}
 }
 
+// is_input_from_builtin returns `true` if the source at `input_id` stems from the W `builtin` module path.
+// OPTIMIZE: this is probably a shit heuristic, `contains` scan is clumsy, consider caching a per-input flag.
+fn (c &Cat) is_input_from_builtin(input_id int) bool {
+	input := c.facts.get_input(input_id) or { return false }
+	return input.type == .file && input.source.contains('/modules/builtin/')
+}
+
+// check_primitive_receiver checks that methods on a primitive type receiver
+// (e.g. `fn (n int) ...`) are only declared in the W `builtin` module.
+fn (c &Cat) check_primitive_receiver(mut code_ast ast.AST, fn_expr ast.FnExpr) {
+	if !fn_expr.is_method {
+		return
+	}
+	receiver := fn_expr.receiver() or { return }
+	recv_type := if receiver.type is types.Pointer {
+		(receiver.type as types.Pointer).type
+	} else {
+		receiver.type
+	}
+	if recv_type !is types.Primitive {
+		return
+	}
+	if c.is_input_from_builtin(fn_expr.pos.input_id) {
+		return
+	}
+	prim := recv_type as types.Primitive
+	code_ast.errors << w.make_error(.cat, 'methods on primitive type `${prim.ident()}` are only allowed in the `builtin` module',
+		pos:     fn_expr.pos
+		details: w.Details{
+			text: 'A method on an `alias` is an alternative. For example: `alias My${prim.ident().capitalize()} = ${prim.ident()}; fn (n My${prim.ident().capitalize()}) x2() { ... }`'
+		}
+	)
+}
+
 // check_type_decl_case checks for PascalCase names of complex types (struct, union, enum, alias etc.).
 // lowercase names are only accepted if the type is from the W `builtin` module.
 fn (c &Cat) check_type_decl_case(mut code_ast ast.AST, kind string, ident string, pos w.Pos) {
@@ -102,11 +137,8 @@ fn (c &Cat) check_type_decl_case(mut code_ast ast.AST, kind string, ident string
 	if w.is_complex_type_ident(ident) {
 		return
 	}
-	if input := c.facts.get_input(pos.input_id) {
-		// OPTIMIZE: this is a bit clumsy (and slow)
-		if input.type == .file && input.source.contains('/modules/builtin/') {
-			return
-		}
+	if c.is_input_from_builtin(pos.input_id) {
+		return
 	}
 	code_ast.errors << w.make_error(.cat, '${kind} `${ident}` must use PascalCase (e.g. `${ident.capitalize()}`)',
 		pos: pos

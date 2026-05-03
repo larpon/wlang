@@ -681,6 +681,9 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 								arguments.insert(0, callee_expr.left)
 							}
 						}
+						types.Primitive {
+							arguments.insert(0, callee_expr.left)
+						}
 						types.Pointer {
 							inner := p.facts.resolve_type(resolved.type, key, ptr: true)
 							if inner is types.Struct || inner is types.Union || inner is types.Enum
@@ -696,7 +699,7 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 			} else if left_expr is ast.ContextExpr {
 				arguments.insert(0, callee_expr.left)
 			} else if left_expr is ast.BasicLitExpr {
-				if left_expr.kind == .rune || left_expr.kind == .string {
+				if left_expr.kind in [.rune, .string, .bool, .integer, .float] {
 					arguments.insert(0, callee_expr.left)
 				}
 			} else if left_expr is ast.CallExpr {
@@ -715,6 +718,9 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 										if !types.Type(resolved).is_fn_ptr_field(callee_expr.ident) {
 											arguments.insert(0, callee_expr.left)
 										}
+									}
+									types.Primitive {
+										arguments.insert(0, callee_expr.left)
 									}
 									types.Pointer {
 										inner := p.facts.resolve_type(resolved.type, key,
@@ -785,6 +791,35 @@ pub fn (mut p Parser) fn_expr() ast.ExprId {
 	return fn_expr(mut p)
 }
 
+// fn_expr_starts_method_receiver returns `true` if the parser is at the start of a method receiver,
+//
+// NOTE: Disambiguates `fn (a int) ...` (method on int) from anonymous fns like `fn (a int) int { ... }` or `fn (a int) { ... }`
+// a method *must* be followed by `<method_name>(` after ending `)`.
+fn (mut p Parser) fn_expr_starts_method_receiver() bool {
+	if p.cur().kind != .lpar {
+		return false
+	}
+	// `) <ident> (` is unique to a method declaration.
+	recv_ident, ri := p.peek_over(1, p.index)
+	if recv_ident.kind != .ident {
+		return false
+	}
+	mut tok, mut idx := p.peek_over(1, ri)
+	if tok.kind == .amp {
+		tok, idx = p.peek_over(1, idx)
+	}
+	tok, idx = p.peek_over(1, idx)
+	if tok.kind != .rpar {
+		return false
+	}
+	tok, idx = p.peek_over(1, idx)
+	if tok.kind != .ident {
+		return false
+	}
+	tok, _ = p.peek_over(1, idx)
+	return tok.kind == .lpar
+}
+
 // fn_expr parses code like `fn <(r Receiver)> <ident>(<parameter,>?) <{block stmt}>`
 pub fn fn_expr(mut p Parser) ast.ExprId {
 	$if trace_parser ? {
@@ -810,17 +845,7 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 			pos:  start_pos
 		}
 	})
-	// NOTE: done like this to solve parsing anon functions looking like this: `fn (a <type>) <type> {}`
-	t0 := p.cur()
-	t1 := p.peek(1)
-	t2, t2i := p.peek_over(2, p.index + 2)
-	t3, _ := p.peek_over(3, t2i)
-
-	is_value_receiver := w.is_type_ident(t2.lexeme)
-		&& (t2.kind == .ident || w.is_complex_type_ident(t2.lexeme))
-	is_ref_receiver := t2.kind == .amp && w.is_type_ident(t3.lexeme)
-		&& (t3.kind == .ident || w.is_complex_type_ident(t3.lexeme))
-	if t0.kind == .lpar && t1.kind == .ident && (is_value_receiver || is_ref_receiver) {
+	if p.fn_expr_starts_method_receiver() {
 		p.expect(.lpar) or {
 			return p.error_expr('(${@FILE_LINE}) error parsing start of receiver for method declaration statement ${err.msg()}',
 				pos: p.cur().pos()
