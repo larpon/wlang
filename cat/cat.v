@@ -141,6 +141,7 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 	}
 
 	if config.stages.has(.checker) {
+		c.checker = Checker{} // reset the checker state from the comptime run
 		c.checker(mut code_ast)!
 		if code_ast.errors.len > 0 {
 			return
