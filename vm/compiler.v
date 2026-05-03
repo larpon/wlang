@@ -211,7 +211,7 @@ pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 		eprintln('${c.config.wtrace.indent('>')} (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})')
 		defer(fn) { eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})') }
 	}
-	if symbol.scope !in [Scope.function, .member, .struct, .union, .enum, .alias] {
+	if symbol.scope !in [Scope.function, .member, .struct, .union, .enum, .alias]! {
 		assert symbol.index >= 0 && symbol.index <= 255, 'invalid symbol.index ${symbol.index}'
 	}
 	match symbol.scope {
@@ -305,7 +305,7 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 	sym := c.symbols[ident] or {
 		if c.enclosing != unsafe { nil } {
 			mut symbol := c.enclosing.resolve_var(ident)!
-			if symbol.scope !in [.local, .free] {
+			if symbol.scope !in [.local, .free]! {
 				$if trace_compiler ? {
 					eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} from enclosing "${symbol.ident}" @${symbol.index} (${symbol.scope})')
 				}
