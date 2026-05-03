@@ -10,10 +10,10 @@ fn exit(status int) $foreign libc
 
 // fn puts(s &char) int $foreign libc
 
+alias rune = u32
+
 $load './string.w'
 $load './array.w'
-
-alias rune = u32
 
 struct context {
   user_index int = 0
