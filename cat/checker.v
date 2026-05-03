@@ -297,7 +297,7 @@ fn (mut c Cat) check_decl_stmt(mut code_ast ast.AST, stmt ast.DeclStmt) {
 			}
 		}
 		ast.FnExpr {
-			if _ := val.foreign_lib {
+			if val.foreign != none {
 				// `$foreign` declarations have no body to check.
 			} else {
 				block := code_ast.stmt(val.body)

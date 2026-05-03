@@ -1056,6 +1056,24 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		}
 		foreign_lib := lib_tok.lexeme
 
+		mut foreign_symbol := ''
+		if p.cur().kind == .string {
+			// The optional `<symbol>` in `$foreign <lib> '<symbol>'`
+			sym_tok := p.cur()
+			sym_pos := sym_tok.pos()
+			p.expect(.string) or {
+				return p.error_expr('(${@FILE_LINE}) error parsing `\$foreign` symbol literal: ${err.msg()}',
+					pos: p.cur().pos()
+				)
+			}
+			foreign_symbol = parse_string_expr_value(sym_tok.lexeme)
+			if foreign_symbol == ident {
+				return p.error_expr('(${@FILE_LINE}) `\$foreign` symbol "${foreign_symbol}" and function name "${ident}" are the same. Use just `\$foreign ${foreign_lib}`',
+					pos: sym_pos
+				)
+			}
+		}
+
 		// modifiy the type of the function
 		if p.mode == .types && p.state.types_pass == 2 {
 			_, mut fn_scope := p.facts.find_type_or_error(ident, p.facts.key) or {
@@ -1069,9 +1087,12 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 				)
 			}
 			fn_type := types.FnType{
-				params:       parameters.type()
-				return_type:  return_type
-				foreign_type: foreign_type_var.type
+				params:      parameters.type()
+				return_type: return_type
+				foreign:     types.Foreign{
+					type:   foreign_type_var.type
+					symbol: foreign_symbol
+				}
 			}
 			fn_scope.update(ident, types.Type(fn_type)) or { panic(err) }
 		}
@@ -1089,7 +1110,10 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 			params:      parameters
 			body:        foreign_body
 			return_type: return_type
-			foreign_lib: lib_tok.lexeme
+			foreign:     ast.Foreign{
+				lib:    foreign_lib
+				symbol: foreign_symbol
+			}
 		})
 	}
 

@@ -542,6 +542,13 @@ pub mut:
 	right    ExprId
 }
 
+// Foreign represents data from `$foreign <lib> [<symbol>]`.
+pub struct Foreign {
+pub:
+	lib    string // the `<lib>` from `$foreign <lib>`
+	symbol string // the `<symbol>` from `$foreign <lib> [<symbol>]`. empty when the W identifier is used as the symbol
+}
+
 // fn<ident>([<captures>])(<params>) <type> <{<body>}>
 pub struct FnExpr {
 pub mut:
@@ -553,7 +560,7 @@ pub mut:
 	captures    []string
 	is_method   bool // if `true`, the first `FnParameter` will be the receiver (use `FnExpr.receiver()` method)
 	return_type ?types.Type
-	foreign_lib ?string // set to the library identifier when declared with `$foreign <lib_ident>`
+	foreign     ?Foreign
 }
 
 // nil

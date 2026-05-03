@@ -230,12 +230,19 @@ pub:
 	type  Type
 }
 
+// Foreign represents type data from the `$foreign <lib> [<symbol>]` syntax.
+pub struct Foreign {
+pub:
+	type   Type   // FFILib type of the library variable
+	symbol string // if non-empty, this symbol identifier should be used
+}
+
 pub struct FnType {
 pub:
 	params []Parameter
 	// captures    []string
-	return_type  ?Type
-	foreign_type ?Type
+	return_type ?Type
+	foreign     ?Foreign
 }
 
 pub struct Map {
@@ -406,9 +413,10 @@ pub fn (ft FnType) ident() string {
 pub fn (ft FnType) debug() string {
 	mut ident := ft.ident()
 	mut foreign_type_str := ''
-	if foreign_type := ft.foreign_type {
-		ffi_lib := foreign_type as FFILib
-		foreign_type_str = ' (FFI ${ffi_lib.type} -> ${ffi_lib.lib})'
+	if foreign := ft.foreign {
+		ffi_lib := foreign.type as FFILib
+		sym_suffix := if foreign.symbol != '' { ' "${foreign.symbol}"' } else { '' }
+		foreign_type_str = ' (FFI ${ffi_lib.type} -> ${ffi_lib.lib}${sym_suffix})'
 	}
 	ident += '${foreign_type_str}'.trim_space_right()
 	return ident

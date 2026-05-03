@@ -1695,7 +1695,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 			if bi_stmt is ast.DeclStmt {
 				bi_value := code_ast.expr(bi_stmt.value)
 				if bi_value is ast.FnExpr {
-					if bi_value.foreign_lib == none {
+					if bi_value.foreign == none {
 						builtin_stmts << merged_bi_id
 					}
 				} else {

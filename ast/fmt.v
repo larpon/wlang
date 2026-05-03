@@ -247,29 +247,39 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 		FnExpr {
 			mut receiver := ''
 			if recv := e.receiver() {
-				receiver = '(${recv.ident} ${recv.type.ident()}) '
+				receiver = ' (${recv.ident} ${recv.type.ident()})'
 			}
 
-			type_str := if return_type := e.return_type {
-				'${f.type(return_type)}'
-			} else {
-				''
+			ident := if e.ident != '' { ' ${e.ident}' } else { '' }
+
+			mut captures := ''
+			if e.captures.len > 0 {
+				captures = ' ['
+				for c in e.captures {
+					captures += '${c}, '
+				}
+				captures = captures.trim_right(', ') + ']'
 			}
 
-			ident := if e.ident != '' { ' ' + e.ident } else { '' }
-			mut captures := if e.captures.len > 0 { ' [' } else { '' }
-			for c in e.captures {
-				captures += '${c}, '
-			}
-			captures = captures.trim_right(', ')
-			captures += if e.captures.len > 0 { ']' } else { '' }
 			mut params := '('
 			for p in e.params {
 				params += '${p.ident} ${f.type(p.type)}, '
 			}
 			params = params.trim_right(' ,') + ')'
-			body := '${f.walk(a, e.body).trim_right('\n')}'
-			'fn ${receiver}${captures}${ident}${params} ${type_str}${body}'
+
+			type_str := if return_type := e.return_type {
+				' ${f.type(return_type)}'
+			} else {
+				''
+			}
+
+			if foreign := e.foreign {
+				sym_str := if foreign.symbol != '' { " '${foreign.symbol}'" } else { '' }
+				'fn${receiver}${captures}${ident}${params}${type_str} \$foreign ${foreign.lib}${sym_str}'
+			} else {
+				body := '${f.walk(a, e.body).trim_right('\n')}'
+				'fn${receiver}${captures}${ident}${params}${type_str}${body}'
+			}
 		}
 		MemberExpr {
 			'${f.expr(a, e.left)}.${e.ident}'

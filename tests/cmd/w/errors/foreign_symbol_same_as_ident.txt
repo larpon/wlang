@@ -1,0 +1,5 @@
+run_file failed:
+foreign_symbol_same_as_ident.w:2:40: error: (expr.v:1071) `$foreign` symbol "pow" and function name "pow" are the same. Use just `$foreign libm`
+'
+fn pow(x f64, y f64) f64 $foreign libm 'pow'
+                                       ~~~~~

@@ -122,7 +122,7 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 	// fn_expr returns early without pushing a value onto the stack so we skip slot allocation and set_* entirely.
 	// FFI calls resolve the function by name via the type system.
 	if value_expr is ast.FnExpr {
-		if _ := value_expr.foreign_lib {
+		if value_expr.foreign != none {
 			return
 		}
 	}

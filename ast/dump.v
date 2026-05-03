@@ -358,8 +358,11 @@ fn (a &AST) dump_expr(id ExprId, depth int, label string) {
 			if expr.captures.len > 0 {
 				eprintln('${ind}    captures: [${expr.captures.map("'${it}'").join(', ')}]')
 			}
-			if lib := expr.foreign_lib {
-				eprintln('${ind}    foreign_lib: \'${lib}\'')
+			if foreign := expr.foreign {
+				eprintln('${ind}    foreign_lib: \'${foreign.lib}\'')
+				if foreign.symbol != '' {
+					eprintln('${ind}    foreign_symbol: \'${foreign.symbol}\'')
+				}
 			}
 			a.dump_stmt(expr.body, depth + 1, 'body: ')
 			eprintln('${ind}}')

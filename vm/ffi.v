@@ -103,8 +103,8 @@ pub fn (mut f FFI) shutdown() ! {
 }
 
 pub fn (mut f FFI) ensure_access(ffi_fn bc.FFIFn) ! {
-	ffi_lib := if foreign_type := ffi_fn.type.foreign_type {
-		foreign_type as types.FFILib
+	ffi_lib := if foreign := ffi_fn.type.foreign {
+		foreign.type as types.FFILib
 	} else {
 		return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" type have no foreign type')
 	}
@@ -142,8 +142,8 @@ pub fn (mut f FFI) ensure_access(ffi_fn bc.FFIFn) ! {
 }
 
 fn (mut f FFI) resolve_sym(ffi_fn bc.FFIFn) !voidptr {
-	ffi_lib := if foreign_type := ffi_fn.type.foreign_type {
-		foreign_type as types.FFILib
+	ffi_lib := if foreign := ffi_fn.type.foreign {
+		foreign.type as types.FFILib
 	} else {
 		return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" type have no foreign type')
 	}

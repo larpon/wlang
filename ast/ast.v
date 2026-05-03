@@ -364,7 +364,7 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 				captures:    e.captures
 				is_method:   e.is_method
 				return_type: e.return_type
-				foreign_lib: e.foreign_lib
+				foreign:     e.foreign
 			})
 		}
 		CompTimeExpr {

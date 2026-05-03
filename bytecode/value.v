@@ -270,8 +270,8 @@ pub fn (v Value) literal() string {
 			'<closure ${v.fun.name}[${v.free.len}]/${v.fun.arity}>'
 		}
 		FFIFn {
-			if foreign_type := v.type.foreign_type {
-				ffi_lib := foreign_type as types.FFILib
+			if foreign := v.type.foreign {
+				ffi_lib := foreign.type as types.FFILib
 				'<fn ${v.name}/${v.type.params.len} (${ffi_lib.type}:${ffi_lib.lib})>'
 			} else {
 				panic('Value <fn ${v.name}/${v.type.params.len}> should have had a foreign type but it does not')

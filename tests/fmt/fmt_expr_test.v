@@ -68,3 +68,11 @@ fn test_results() {
 	}
 	expect_formatted_string(code_and_result)!
 }
+
+fn test_foreign_decl() {
+	code_and_result := {
+		'libm :: \$system_library "libm"\nfn pow(x f64, y f64) f64 \$foreign libm':           "libm :: \$system_library 'libm'\npow :: fn pow(x f64, y f64) f64 \$foreign libm"
+		'libm :: \$system_library "libm"\nfn power(x f64, y f64) f64 \$foreign libm \'pow\'': "libm :: \$system_library 'libm'\npower :: fn power(x f64, y f64) f64 \$foreign libm 'pow'"
+	}
+	expect_formatted_string(code_and_result)!
+}

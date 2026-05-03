@@ -36,7 +36,7 @@ fn (mut c Cat) check_fn_return_types_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 		ast.DeclStmt {
 			val := code_ast.expr(stmt.value)
 			if val is ast.FnExpr {
-				if _ := val.foreign_lib {
+				if val.foreign != none {
 					return
 				}
 				saved := c.checker.current_fn_return_type

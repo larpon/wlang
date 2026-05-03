@@ -867,7 +867,8 @@ pub fn (mut c Compiler) operator(tok Token) {
 }
 
 pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
-	if foreign_lib := expr.foreign_lib {
+	if foreign := expr.foreign {
+		foreign_lib := foreign.lib
 		_, _ := c.facts().find_var_or_error(foreign_lib, ScopeKey.from_id(expr.scope_id)) or {
 			c.error('(${@FILE_LINE}) type of "${foreign_lib}" (should be `\$foreign ${foreign_lib}`) should have a known var type at this point: ${err.msg()}',
 				pos: expr.pos
@@ -980,7 +981,7 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 							if stmt_value is ast.FnExpr {
 								// mod.func(...)
 								fn_expr_val := stmt_value
-								if _ := fn_expr_val.foreign_lib {
+								if fn_expr_val.foreign != none {
 									module_scope_key := ScopeKey.from_id(module_.scope_id)
 									ident_type, _ := c.facts().find_type_or_error(fn_expr_val.ident,
 										module_scope_key) or {
@@ -992,9 +993,13 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 									}
 									if ident_type is types.FnType {
 										fn_type := ident_type as types.FnType
-										if _ := fn_type.foreign_type {
+										if foreign := fn_type.foreign {
 											ffi_fn := bc.FFIFn{
-												name: fn_expr_val.ident
+												name: if foreign.symbol != '' {
+													foreign.symbol
+												} else {
+													fn_expr_val.ident
+												}
 												type: fn_type
 											}
 											for arg_expr in expr.args {
@@ -1042,9 +1047,13 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 			return
 		}
 		fn_type := unwrapped_type as types.FnType
-		if _ := fn_type.foreign_type {
+		if foreign := fn_type.foreign {
 			ffi_fn := bc.FFIFn{
-				name: ident
+				name: if foreign.symbol != '' {
+					foreign.symbol
+				} else {
+					ident
+				}
 				type: fn_type
 			}
 			for arg_expr in expr.args {
