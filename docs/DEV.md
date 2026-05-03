@@ -39,6 +39,7 @@ Use `sumtype Type = Alias | u8 | &Type` for sum types?
 
 ### Next up TODO
 
+* use fixed size arrays for all shorter `in [...` usage cases
 * comptime_top_level has *a lot* in common with the comptime walk functions they Should share logic somehow
 * add tests that verify W can be built with all `-d ...` variants
 * enforce wrapping of `$foreign` functions (e.g. `fn SDL_Init(flags u32) bool $foreign libsdl` -> `error: foreign functions like "SDL_Init" can only be used in the file they are declared. Make a W wrapper of the function to use it outside the file`)
