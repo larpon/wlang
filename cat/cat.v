@@ -539,6 +539,21 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 	// }
 }
 
+fn (mut c Cat) track_builtin_member_use(resolved types.Type, key ScopeKey, callee_ident string, hit_scope_id string, usage Usage) bool {
+	builtin_ident := match resolved {
+		types.Array { w.c_builtin_array_ident }
+		types.String { w.c_builtin_string_ident }
+		types.Rune { w.c_builtin_rune_ident }
+		else { return false }
+	}
+	type_opt, type_scope := c.facts.find_type(builtin_ident, key)
+	if type_opt != none {
+		c.facts.update_usage(hit_scope_id, '${type_scope.name}.${builtin_ident}.${callee_ident}',
+			usage)
+	}
+	return true
+}
+
 // TODO: find a much nicer solution for this.
 // usage_collect iterates directly over the AST exprs pool to collect usage
 // statistics instead of using the tree-based visit_node walker.
@@ -646,26 +661,9 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 												rt_calls: 1
 											)
 										}
-									} else if resolved is types.Array {
-										// Array method call
-										type_opt, type_scope := facts.find_type(w.c_builtin_array_ident,
-											key)
-										if type_opt != none {
-											sident_scope_id := '${type_scope.name}.${w.c_builtin_array_ident}.${callee.ident}'
-											facts.update_usage(call_expr.scope_id, sident_scope_id,
-												rt_calls: 1
-											)
-										}
-									} else if resolved is types.String {
-										// String method call
-										type_opt, type_scope := facts.find_type(w.c_builtin_string_ident,
-											key)
-										if type_opt != none {
-											sident_scope_id := '${type_scope.name}.${w.c_builtin_string_ident}.${callee.ident}'
-											facts.update_usage(call_expr.scope_id, sident_scope_id,
-												rt_calls: 1
-											)
-										}
+									} else if c.track_builtin_member_use(resolved, key,
+										callee.ident, call_expr.scope_id, rt_calls: 1)
+									{
 									} else {
 										panic('(${@FILE_LINE}) unhandled type "${var_opt.type.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
 									}
@@ -777,24 +775,9 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 										references: 1
 									)
 								}
-							} else if resolved is types.Array {
-								type_opt, type_scope := facts.find_type(w.c_builtin_array_ident,
-									key)
-								if type_opt != none {
-									sident_scope_id := '${type_scope.name}.${w.c_builtin_array_ident}.${callee.ident}'
-									facts.update_usage(expr.scope_id, sident_scope_id,
-										references: 1
-									)
-								}
-							} else if resolved is types.String {
-								type_opt, type_scope := facts.find_type(w.c_builtin_string_ident,
-									key)
-								if type_opt != none {
-									sident_scope_id := '${type_scope.name}.${w.c_builtin_string_ident}.${callee.ident}'
-									facts.update_usage(expr.scope_id, sident_scope_id,
-										references: 1
-									)
-								}
+							} else if c.track_builtin_member_use(resolved, key, callee.ident,
+								expr.scope_id, references: 1)
+							{
 							} else {
 								panic('(${@FILE_LINE}) unhandled type "${var_opt.type.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
 							}
