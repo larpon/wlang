@@ -695,6 +695,10 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 				}
 			} else if left_expr is ast.ContextExpr {
 				arguments.insert(0, callee_expr.left)
+			} else if left_expr is ast.BasicLitExpr {
+				if left_expr.kind == .rune || left_expr.kind == .string {
+					arguments.insert(0, callee_expr.left)
+				}
 			} else if left_expr is ast.CallExpr {
 				// Method called on a return value, e.g. `fn_ret_struct(...).method()`.
 				key := p.facts.key
@@ -1228,6 +1232,7 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 			}
 		} else if leftmost is ast.CallExpr {
 		} else if leftmost is ast.ContextExpr {
+		} else if leftmost is ast.BasicLitExpr {
 		} else if leftmost is ast.IndexExpr {
 			// TODO: only disallow for pointers, not for e.g. array of structs: `arr[0].field`
 			return p.error_expr('member access on index expression is not supported; pointer index returns a byte, not a struct',

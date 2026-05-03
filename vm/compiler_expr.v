@@ -757,6 +757,28 @@ or how much can be done at run time...')
 				c.error('(${@FILE_LINE}) could not resolve return type of call "${fn_name}(...)" for member access on "${ident}"',
 					pos: expr.pos
 				)
+			} else if left_expr is ast.BasicLitExpr {
+				builtin_ident := match left_expr.kind {
+					.rune { w.c_builtin_rune_ident }
+					.string { w.c_builtin_string_ident }
+					else { '' }
+				}
+				if builtin_ident == '' {
+					c.error('(${@FILE_LINE}) member access on literal of kind ${left_expr.kind} is not supported',
+						pos: expr.pos
+					)
+					return
+				}
+				mut mfacts := c.facts()
+				_, scope := mfacts.find_type_or_error(builtin_ident, ScopeKey.from_id(expr.scope_id)) or {
+					c.error('(${@FILE_LINE}) could not find builtin "${builtin_ident}" type: ${err.msg()}',
+						pos: expr.pos
+					)
+					return
+				}
+				method_key := '${scope.name}.${builtin_ident}.${ident}'
+				global_index := mfacts.vm_struct_method_index_get(method_key)
+				c.emit_op_byte(.get_global, u8(global_index))
 			} else {
 				panic('(${@FILE_LINE}) unexpected type "${left_expr.type_name()}" of left hand side of `MemberExpr` of member ${ident}')
 			}

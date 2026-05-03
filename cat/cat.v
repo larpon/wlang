@@ -685,6 +685,16 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 						ast.MemberExpr {
 							// Nested member call (e.g., o.inner.method()) is visited separately in flat iteration, no extra tracking needed.
 						}
+						ast.BasicLitExpr {
+							lit_type := match callee_left.kind {
+								.rune { types.c_type_rune }
+								.string { types.c_type_string }
+								else { types.c_type_unknown }
+							}
+							c.track_builtin_member_use(lit_type, key, callee.ident, call_expr.scope_id,
+								rt_calls: 1
+							)
+						}
 						ast.CallExpr {
 							// Method called on return value `fn_ret_struct(...).method()`.
 							// Resolve the inner call's return type and track method usage.
@@ -790,6 +800,16 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 				}
 				ast.MemberExpr {
 					// Nested member access (e.g., o.inner.value) is visited separately in flat iteration, no extra tracking needed.
+				}
+				ast.BasicLitExpr {
+					lit_type := match callee_left.kind {
+						.rune { types.c_type_rune }
+						.string { types.c_type_string }
+						else { types.c_type_unknown }
+					}
+					c.track_builtin_member_use(lit_type, key, callee.ident, expr.scope_id,
+						references: 1
+					)
 				}
 				ast.CallExpr, ast.IndexExpr, ast.GroupExpr {
 					// Sub-exprs are handled through flat iteration

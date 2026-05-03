@@ -41,3 +41,8 @@ assert ic.length_in_bytes() == 3
 
 id :: `🎉`
 assert id.length_in_bytes() == 4
+
+assert `A`.length_in_bytes() == 1
+assert `é`.length_in_bytes() == 2
+assert `あ`.length_in_bytes() == 3
+assert `🎉`.length_in_bytes() == 4
