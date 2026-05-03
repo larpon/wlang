@@ -1068,7 +1068,7 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 	c.facts.scope_enter(stmt)
 	defer { c.facts.scope_leave(code_ast.stmt(stmt_id)) }
 	match stmt {
-		ast.BreakStmt, ast.ContinueStmt, ast.SemicolonStmt {}
+		ast.BreakStmt, ast.ContinueStmt, ast.SemicolonStmt, ast.AliasDeclStmt {}
 		ast.BlockStmt {
 			for child_id in stmt.body {
 				c.comptime_walk_stmt(mut code_ast, child_id)!
