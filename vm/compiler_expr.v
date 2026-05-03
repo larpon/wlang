@@ -632,6 +632,18 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 								pos: expr.pos
 							)
 						}
+					} else if obj_type is types.Rune {
+						mut mfacts := c.facts()
+						_, rune_scope := mfacts.find_type_or_error(w.c_builtin_rune_ident,
+							ScopeKey.from_id(expr.scope_id)) or {
+							c.error('(${@FILE_LINE}) could not find builtin "${w.c_builtin_rune_ident}" type: ${err.msg()}',
+								pos: expr.pos
+							)
+							return
+						}
+						method_key := '${rune_scope.name}.${w.c_builtin_rune_ident}.${ident}'
+						global_index := mfacts.vm_struct_method_index_get(method_key)
+						c.emit_op_byte(.get_global, u8(global_index))
 					} else {
 						panic('(${@FILE_LINE}) expected struct, union, enum, array or string type for ("${ident_left}" left hand side) of member ${ident} but got "${obj_type.type_name()}"')
 					}

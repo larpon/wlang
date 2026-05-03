@@ -672,7 +672,7 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 					resolved := p.facts.resolve_type(var_opt.type, key, ptr: false)
 					match resolved {
 						types.Struct, types.Union, types.Enum, types.Array, types.String,
-						types.Alias {
+						types.Rune, types.Alias {
 							// Insert receiver as first argument to match method param order:
 							// params[0] is always the receiver, mapped to local 0 in the compiler.
 							// Using insert(0, ...) instead of append (<<) ensures the receiver
@@ -707,7 +707,7 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 								resolved := p.facts.resolve_type(ret_type, key, ptr: true)
 								match resolved {
 									types.Struct, types.Union, types.Enum, types.Array,
-									types.String, types.Alias {
+									types.String, types.Rune, types.Alias {
 										if !types.Type(resolved).is_fn_ptr_field(callee_expr.ident) {
 											arguments.insert(0, callee_expr.left)
 										}
