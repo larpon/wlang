@@ -19,7 +19,6 @@ pub enum BuiltinComplexType {
 	rune // `rune` is an `alias` to `u32`
 	string
 	void
-	pop // TODO: remember to remove when the real builtin types arrive
 }
 
 pub fn (bt BuiltinComplexType) ident() string {
@@ -29,7 +28,6 @@ pub fn (bt BuiltinComplexType) ident() string {
 		.rune { 'rune' }
 		.string { 'string' }
 		.void { 'void' }
-		.pop { 'pop' }
 	}
 }
 
@@ -45,7 +43,6 @@ pub const c_builtin_complex_types = [
 	BuiltinComplexType.rune.ident(),
 	BuiltinComplexType.string.ident(),
 	BuiltinComplexType.void.ident(),
-	BuiltinComplexType.pop.ident(),
 ]!
 
 pub const c_program_fn_ident = '<program>'

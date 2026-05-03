@@ -40,12 +40,4 @@ fn alloc(size usize) &void {
 fn dealloc(ptr &void) {
 	mem.free(ptr)
 }
-
-struct pop {
-  gg u8 = 1
-}
-
-fn (p &pop) increase() {
-  p.gg++
-}
 // TODO: /end
