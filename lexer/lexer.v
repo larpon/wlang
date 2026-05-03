@@ -265,7 +265,7 @@ pub fn (mut l Lexer) lex() token.Token {
 						l.next() // consume =
 						return token.make(.boolean_and_assign, '&&=', pos)
 					}
-					if peek_2 in [` `, `\n`, `\t`, `\r`, `\0`] {
+					if peek_2 in [` `, `\n`, `\t`, `\r`, `\0`]! {
 						// `&& ` - logical AND (whitespace or EOF after second &)
 						l.next() // consume second &
 						return token.make(.and, '&&', pos)
@@ -425,7 +425,7 @@ pub fn (mut l Lexer) identifier() token.Token {
 	// TODO: de-dup these nearly identical code sections.
 	if !(is_alpha(ch_peek_1) || ch_peek_1.is_digit()) {
 		// TODO: Optimize looking up keywords instead of using "from"...
-		keyword_or_ident := if l.prev.kind in [.dollar, .at] {
+		keyword_or_ident := if l.prev.kind in [.dollar, .at]! {
 			// compile time is always `$<ident>`, even keywords
 			match l.lexeme {
 				'load' { l.stats.comptime_load_count++ }
@@ -448,7 +448,7 @@ pub fn (mut l Lexer) identifier() token.Token {
 			continue
 		}
 		// TODO: Optimize looking up keywords instead of using "from"...
-		keyword_or_ident := if l.prev.kind in [.dollar, .at] {
+		keyword_or_ident := if l.prev.kind in [.dollar, .at]! {
 			// compile time is always `$<ident>`, even keywords
 			match l.lexeme {
 				'load' { l.stats.comptime_load_count++ }
@@ -542,7 +542,7 @@ pub fn is_alpha(ch u8) bool {
 }
 
 pub fn is_end_of_name_sequence(ch u8) bool {
-	return ch in [` `, `\n`, `\t`, `\r`, `(`]
+	return ch in [` `, `\n`, `\t`, `\r`, `(`]!
 }
 
 pub fn is_number(ch u8) bool {
@@ -566,7 +566,7 @@ fn (mut l Lexer) validate_number(lexeme string, pos w.Pos) bool {
 		}
 	}
 	// For hex literals (0x/0X), underscores must separate groups with an even number of hex digits
-	if lexeme.len > 2 && lexeme[0] == `0` && lexeme[1] in [`x`, `X`] {
+	if lexeme.len > 2 && lexeme[0] == `0` && lexeme[1] in [`x`, `X`]! {
 		hex_part := lexeme[2..]
 		if hex_part.contains('_') {
 			for seg in hex_part.split('_') {
@@ -582,11 +582,11 @@ fn (mut l Lexer) validate_number(lexeme string, pos w.Pos) bool {
 }
 
 pub fn is_quote(ch u8) bool {
-	return ch in [`'`, `"`, `\``]
+	return ch in [`'`, `"`, `\``]!
 }
 
 pub fn is_string_quote(ch u8) bool {
-	return ch in [`'`, `"`]
+	return ch in [`'`, `"`]!
 }
 
 pub fn is_rune_quote(ch u8) bool {
