@@ -54,4 +54,5 @@ fn (s St) public() int {}
 * access context in builtin and e.g. `mem`
 * fixed size array syntax `$[1, 2, 3]` ?
 * formatter
+* consider `push-context` (kebab if builtin command)
 * docs generator
