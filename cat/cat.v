@@ -1253,6 +1253,29 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 				}
 				new_body << stmt_id
 			}
+			ast.BlockStmt {
+				mut nested := stmt.body.clone()
+				c.rewrite_array_stmts(mut code_ast, mut nested, elem_size, mut counter)
+				code_ast.set_stmt(stmt_id, ast.BlockStmt{
+					pos:       stmt.pos
+					body:      nested
+					is_scoped: stmt.is_scoped
+				})
+				new_body << stmt_id
+			}
+			ast.ContextPushStmt {
+				body_stmt := code_ast.stmt(stmt.body)
+				if body_stmt is ast.BlockStmt {
+					mut nested := body_stmt.body.clone()
+					c.rewrite_array_stmts(mut code_ast, mut nested, elem_size, mut counter)
+					code_ast.set_stmt(stmt.body, ast.BlockStmt{
+						pos:       body_stmt.pos
+						body:      nested
+						is_scoped: body_stmt.is_scoped
+					})
+				}
+				new_body << stmt_id
+			}
 			else {
 				new_body << stmt_id
 			}
