@@ -247,15 +247,9 @@ fn (mut c Compiler) for_stmt_in_range(stmt ast.ForStmt) {
 	exit_jump := c.emit_jump(.jump_if_false)
 	c.emit_op(.pop) // eat condition bool
 
-	// Body
+	continues_from := c.continues.len
 	c.stmt(stmt.body)
-
-	if c.continues.len > 0 {
-		continue_from := c.code_end()
-		for continue_pos in c.continues {
-			c.patch_jump(continue_pos, continue_from)
-		}
-	}
+	c.patch_jumps_to(mut c.continues, continues_from, c.code_end())
 
 	// increment n = n + 1
 	c.load_symbol(symbol)
@@ -292,16 +286,9 @@ fn (mut c Compiler) for_stmt_while(stmt ast.ForStmt) {
 		)
 		return
 	}
-	// compile loop body
+	continues_from := c.continues.len
 	c.stmt(stmt.body)
-
-	if c.continues.len > 0 {
-		// `continue` statements emits jump positions, patch them here
-		continue_from := c.code_end()
-		for continue_pos in c.continues {
-			c.patch_jump(continue_pos, continue_from)
-		}
-	}
+	c.patch_jumps_to(mut c.continues, continues_from, c.code_end())
 
 	c.emit_loop(loop_start_pos)
 
@@ -326,15 +313,9 @@ fn (mut c Compiler) for_stmt_classic(stmt ast.ForStmt) {
 		c.emit_op(.pop) // eat condition result left on the stack.
 	}
 
+	continues_from := c.continues.len
 	c.stmt(stmt.body)
-
-	if c.continues.len > 0 {
-		// `continue` statements emits jump positions, patch them here
-		continue_from := c.code_end()
-		for continue_pos in c.continues {
-			c.patch_jump(continue_pos, continue_from)
-		}
-	}
+	c.patch_jumps_to(mut c.continues, continues_from, c.code_end())
 
 	// increment
 	if stmt.incr != ast.c_nothing {

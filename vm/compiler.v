@@ -559,6 +559,15 @@ pub fn (c &Compiler) code_end() u32 {
 	return u32(c.fun.chunk.code.len)
 }
 
+// patch_jumps_to writes `target_pos` into every jump placeholder in `list[from_index..]` and trims `list` back to `from_index`.
+// This is useful for `continues` and `exits` in nested and/or sub-sequent loops.
+pub fn (mut c Compiler) patch_jumps_to(mut list []int, from_index int, target_pos u32) {
+	for i in from_index .. list.len {
+		c.patch_jump(list[i], target_pos)
+	}
+	list.trim(from_index)
+}
+
 pub fn (mut c Compiler) patch_ends(op_end bc.OpCode, from u32) {
 	assert op_end in [bc.OpCode.code_end, .loop_end]
 	// Find any placeholder instructions (which will be .code_end in the bytecode) and replace them with real jumps to *current* position.

@@ -1130,6 +1130,8 @@ pub fn (mut c Compiler) comp_time_expr(expr ast.CompTimeExpr) {
 }
 
 pub fn (mut c Compiler) if_expr(expr ast.IfExpr) {
+	exits_from := c.exits.len
+
 	c.expr(expr.cond)
 
 	if_false_jump_pos := c.emit_jump(.jump_if_false) // when `if` expr is `false` jump to this position
@@ -1146,8 +1148,6 @@ pub fn (mut c Compiler) if_expr(expr ast.IfExpr) {
 	}
 
 	has_elseif := expr.elseif.len > 0
-
-	c.exits.clear()
 
 	if if_returns {
 		c.emit_jump(.code_end)
@@ -1207,8 +1207,5 @@ pub fn (mut c Compiler) if_expr(expr ast.IfExpr) {
 	}
 
 	after_else_pos := c.code_end()
-
-	for exit_pos in c.exits {
-		c.patch_jump(exit_pos, after_else_pos)
-	}
+	c.patch_jumps_to(mut c.exits, exits_from, after_else_pos)
 }
