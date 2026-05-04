@@ -27,6 +27,7 @@ fn SDL_ShowWindow(window &SDL_Window) $foreign libsdl
 fn SDL_DestroyWindow(window &SDL_Window) $foreign libsdl
 fn SDL_PumpEvents() $foreign libsdl
 fn SDL_Delay(ms u32) $foreign libsdl
+fn SDL_GetTicks() u64 $foreign libsdl
 fn SDL_Quit() $foreign libsdl
 
 fn SDL_CreateWindowAndRenderer(title &char, width int, height int, window_flags u64, window &&SDL_Window, renderer &&SDL_Renderer) bool $foreign libsdl
@@ -41,8 +42,8 @@ fn SDL_RenderDebugText(renderer &SDL_Renderer, x f32, y f32, str &char) bool $fo
 // x and y are optional output pointers; nil skips them.
 fn SDL_GetMouseState(x &f32, y &f32) int $foreign libsdl
 
-// wait_for_click opens a small window and polls for a mouse button press for
-// up to ~3 seconds (187 frames * 16 ~= 3000ms). Returns `true` if clicked in time.
+// wait_for_click opens a small window and polls for a mouse button press
+// for up to 3 seconds. Returns `true` if clicked in time.
 fn wait_for_click() bool {
 	SDL_Init(init_video)
 
@@ -62,31 +63,31 @@ fn wait_for_click() bool {
 	}
 
 	result := false
-	frame := 0
+	start := SDL_GetTicks()
+	deadline :u64: 3000
 
-	for frame < 187 {
+	for SDL_GetTicks() - start < deadline {
 		SDL_PumpEvents()
 		buttons := SDL_GetMouseState(nil, nil)
 		if buttons > 0 {
 			result = true
 			break
 		}
-		frame++
 		SDL_Delay(16)
 
-    // Clear to black background
-    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255)
-    SDL_RenderClear(renderer)
-    // Draw a green rectangle centered in the window
-    SDL_SetRenderDrawColor(renderer, 0, 255, 0, 255)
-    SDL_RenderFillRect(renderer, rect)
+		// Clear to black background
+		SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255)
+		SDL_RenderClear(renderer)
+		// Draw a green rectangle centered in the window
+		SDL_SetRenderDrawColor(renderer, 0, 255, 0, 255)
+		SDL_RenderFillRect(renderer, rect)
 
-    // Set text color to White
-    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255)
-    // SDL3 built-in debug text (X, Y, Text)
-    SDL_RenderDebugText(renderer, win_width / 4 - 18, 100, c'Click here within 3 seconds to win!')
+		// Set text color to White
+		SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255)
+		// SDL3 built-in debug text (X, Y, Text)
+		SDL_RenderDebugText(renderer, win_width / 4 - 18, 100, c'Click here within 3 seconds to win!')
 
-    SDL_RenderPresent(renderer)
+		SDL_RenderPresent(renderer)
 	}
 
 	SDL_DestroyWindow(win)

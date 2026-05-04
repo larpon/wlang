@@ -553,11 +553,16 @@ pub fn (v Value) eq(a Value) Value {
 			}
 		}
 	}
+	if v.is_numeric() && a.is_numeric() {
+		if v.is_float() || a.is_float() {
+			return numeric_to_f64(v) == numeric_to_f64(a)
+		}
+		if v is u64 || a is u64 {
+			return numeric_to_u64(v) == numeric_to_u64(a)
+		}
+		return numeric_to_i64(v) == numeric_to_i64(a)
+	}
 	return false
-}
-
-fn numeric_to_int(v Value) int {
-	return int(numeric_to_i64(v))
 }
 
 fn numeric_to_f64(v Value) f64 {
@@ -604,6 +609,26 @@ fn numeric_to_f64(v Value) f64 {
 		else {
 			panic('(${@FILE_LINE}) cannot convert ${v.type_name()} to f64')
 		}
+	}
+}
+
+fn numeric_to_u64(v Value) u64 {
+	return match v {
+		int { u64(v) }
+		i8 { u64(v) }
+		i16 { u64(v) }
+		i32 { u64(v) }
+		i64 { u64(v) }
+		isize { u64(v) }
+		u8 { u64(v) }
+		u16 { u64(v) }
+		u32 { u64(v) }
+		u64 { v }
+		usize { u64(v) }
+		f32 { u64(v) }
+		f64 { u64(v) }
+		rune { u64(u32(v)) }
+		else { panic('(${@FILE_LINE}) cannot convert ${v.type_name()} to u64') }
 	}
 }
 
@@ -672,7 +697,10 @@ pub fn (l Value) lt(r Value) Value {
 	if l.is_float() || r.is_float() {
 		return numeric_to_f64(l) < numeric_to_f64(r)
 	}
-	return numeric_to_int(l) < numeric_to_int(r)
+	if l is u64 || r is u64 {
+		return numeric_to_u64(l) < numeric_to_u64(r)
+	}
+	return numeric_to_i64(l) < numeric_to_i64(r)
 }
 
 pub fn (l Value) gt(r Value) Value {
@@ -688,7 +716,10 @@ pub fn (l Value) gt(r Value) Value {
 	if l.is_float() || r.is_float() {
 		return numeric_to_f64(l) > numeric_to_f64(r)
 	}
-	return numeric_to_int(l) > numeric_to_int(r)
+	if l is u64 || r is u64 {
+		return numeric_to_u64(l) > numeric_to_u64(r)
+	}
+	return numeric_to_i64(l) > numeric_to_i64(r)
 }
 
 pub fn (l Value) add(r Value) Value {
@@ -725,7 +756,7 @@ pub fn (l Value) add(r Value) Value {
 		u32 { Value(l + u32(numeric_to_i64(r))) }
 		u64 { Value(l + u64(numeric_to_i64(r))) }
 		usize { Value(l + usize(numeric_to_i64(r))) }
-		else { Value(numeric_to_int(l) + numeric_to_int(r)) }
+		else { Value(numeric_to_i64(l) + numeric_to_i64(r)) }
 	}
 }
 
@@ -751,7 +782,7 @@ pub fn (l Value) subtract(r Value) Value {
 		u32 { Value(l - u32(numeric_to_i64(r))) }
 		u64 { Value(l - u64(numeric_to_i64(r))) }
 		usize { Value(l - usize(numeric_to_i64(r))) }
-		else { Value(numeric_to_int(l) - numeric_to_int(r)) }
+		else { Value(numeric_to_i64(l) - numeric_to_i64(r)) }
 	}
 }
 
@@ -774,7 +805,7 @@ pub fn (l Value) multiply(r Value) Value {
 		u32 { Value(l * u32(numeric_to_i64(r))) }
 		u64 { Value(l * u64(numeric_to_i64(r))) }
 		usize { Value(l * usize(numeric_to_i64(r))) }
-		else { Value(numeric_to_int(l) * numeric_to_int(r)) }
+		else { Value(numeric_to_i64(l) * numeric_to_i64(r)) }
 	}
 }
 
@@ -797,7 +828,7 @@ pub fn (l Value) divide(r Value) Value {
 		u32 { Value(l / u32(numeric_to_i64(r))) }
 		u64 { Value(l / u64(numeric_to_i64(r))) }
 		usize { Value(l / usize(numeric_to_i64(r))) }
-		else { Value(numeric_to_int(l) / numeric_to_int(r)) }
+		else { Value(numeric_to_i64(l) / numeric_to_i64(r)) }
 	}
 }
 
@@ -808,7 +839,10 @@ pub fn (l Value) bit_and(r Value) Value {
 	if !l.is_numeric() || !r.is_numeric() {
 		panic('(${@FILE_LINE}) Value.bit_and can not apply (${l.type_name()} & ${r.type_name()}) "${l.literal()}" & "${r.literal()}"')
 	}
-	return numeric_to_int(l) & numeric_to_int(r)
+	if l is u64 || r is u64 {
+		return numeric_to_u64(l) & numeric_to_u64(r)
+	}
+	return numeric_to_i64(l) & numeric_to_i64(r)
 }
 
 pub fn (l Value) bit_or(r Value) Value {
@@ -818,7 +852,10 @@ pub fn (l Value) bit_or(r Value) Value {
 	if !l.is_numeric() || !r.is_numeric() {
 		panic('(${@FILE_LINE}) Value.bit_or can not apply (${l.type_name()} | ${r.type_name()}) "${l.literal()}" | "${r.literal()}"')
 	}
-	return numeric_to_int(l) | numeric_to_int(r)
+	if l is u64 || r is u64 {
+		return numeric_to_u64(l) | numeric_to_u64(r)
+	}
+	return numeric_to_i64(l) | numeric_to_i64(r)
 }
 
 pub fn (l Value) bit_xor(r Value) Value {
@@ -828,14 +865,25 @@ pub fn (l Value) bit_xor(r Value) Value {
 	if !l.is_numeric() || !r.is_numeric() {
 		panic('(${@FILE_LINE}) Value.bit_xor can not apply (${l.type_name()} ^ ${r.type_name()}) "${l.literal()}" ^ "${r.literal()}"')
 	}
-	return numeric_to_int(l) ^ numeric_to_int(r)
+	if l is u64 || r is u64 {
+		return numeric_to_u64(l) ^ numeric_to_u64(r)
+	}
+	return numeric_to_i64(l) ^ numeric_to_i64(r)
 }
 
 pub fn (v Value) bit_not() Value {
 	if !v.is_numeric() {
 		panic('(${@FILE_LINE}) Value.bit_not can not apply ~"${v.literal()}"')
 	}
-	return ~numeric_to_int(v)
+	if v is u64 {
+		return ~numeric_to_u64(v)
+	}
+	// Preserve the `int` variant so callers comparing Value variants (and tests
+	// asserting `Value(-6)` from `~5`) see int back, not a widened i64.
+	if v is int {
+		return ~int(numeric_to_i64(v))
+	}
+	return ~numeric_to_i64(v)
 }
 
 pub fn (l Value) shl(r Value) Value {
@@ -845,7 +893,11 @@ pub fn (l Value) shl(r Value) Value {
 	if !l.is_numeric() || !r.is_numeric() {
 		panic('(${@FILE_LINE}) Value.shl can not apply (${l.type_name()} << ${r.type_name()}) "${l.literal()}" << "${r.literal()}"')
 	}
-	return int(u32(numeric_to_int(l)) << u32(numeric_to_int(r)))
+	n := numeric_to_u64(r)
+	if l is u64 {
+		return l << n
+	}
+	return i64(numeric_to_u64(l) << n)
 }
 
 pub fn (l Value) shr(r Value) Value {
@@ -855,7 +907,11 @@ pub fn (l Value) shr(r Value) Value {
 	if !l.is_numeric() || !r.is_numeric() {
 		panic('(${@FILE_LINE}) Value.shr can not apply (${l.type_name()} >> ${r.type_name()}) "${l.literal()}" >> "${r.literal()}"')
 	}
-	return numeric_to_int(l) >> numeric_to_int(r)
+	n := numeric_to_u64(r)
+	if l is u64 {
+		return l >> n
+	}
+	return numeric_to_i64(l) >> n
 }
 
 pub fn (l Value) ushr(r Value) Value {
@@ -865,7 +921,11 @@ pub fn (l Value) ushr(r Value) Value {
 	if !l.is_numeric() || !r.is_numeric() {
 		panic('(${@FILE_LINE}) Value.ushr can not apply (${l.type_name()} >>> ${r.type_name()}) "${l.literal()}" >>> "${r.literal()}"')
 	}
-	return int(u32(numeric_to_int(l)) >> u32(numeric_to_int(r)))
+	n := numeric_to_u64(r)
+	if l is u64 {
+		return l >> n
+	}
+	return i64(numeric_to_u64(l) >> n)
 }
 
 pub fn (l Value) remainder(r Value) Value {
@@ -875,5 +935,8 @@ pub fn (l Value) remainder(r Value) Value {
 	if !l.is_numeric() || !r.is_numeric() {
 		panic('(${@FILE_LINE}) Value.remainder can not apply (${l.type_name()} % ${r.type_name()}) "${l.literal()}" % "${r.literal()}"')
 	}
-	return numeric_to_int(l) % numeric_to_int(r)
+	if l is u64 || r is u64 {
+		return numeric_to_u64(l) % numeric_to_u64(r)
+	}
+	return numeric_to_i64(l) % numeric_to_i64(r)
 }

@@ -1002,32 +1002,22 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 			if fn_return_type := fn_type.return_type {
 				return_type := fn_return_type as types.Primitive // TODO: add support for more
 				value := v.stack_last_popped()
-				return match return_type.type {
-					.f64 {
-						code_ast.make_expr(ast.BasicLitExpr{
-							pos:   expr.pos
-							kind:  .float
-							value: value.literal()
-						})
-					}
-					.int {
-						code_ast.make_expr(ast.BasicLitExpr{
-							pos:   expr.pos
-							kind:  .integer
-							value: value.literal()
-						})
-					}
-					.bool {
-						code_ast.make_expr(ast.BasicLitExpr{
-							pos:   expr.pos
-							kind:  .bool
-							value: (value as bool).str()
-						})
-					}
-					else {
-						return error('(${@FILE_LINE}) unsupported compile time `\$run` function "${fn_ident}" return type "${fn_return_type.ident()}"')
-					}
+				rt := return_type.type
+				kind := if w.is_float_kind(rt) {
+					ast.BasicLitKind.float
+				} else if w.is_integer_kind(rt) {
+					ast.BasicLitKind.integer
+				} else if w.is_bool_kind(rt) {
+					ast.BasicLitKind.bool
+				} else {
+					return error('(${@FILE_LINE}) unsupported compile time `\$run` function "${fn_ident}" return type "${fn_return_type.ident()}"')
 				}
+				lit_value := if kind == .bool { (value as bool).str() } else { value.literal() }
+				return code_ast.make_expr(ast.BasicLitExpr{
+					pos:   expr.pos
+					kind:  kind
+					value: lit_value
+				})
 			} else {
 				return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" does not return a value')
 			}

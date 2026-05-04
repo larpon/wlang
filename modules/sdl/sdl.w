@@ -14,4 +14,7 @@ fn SDL_PumpEvents() $foreign libsdl
 
 fn SDL_Delay(ms u32) $foreign libsdl
 
+// SDL_GetTicks returns milliseconds elapsed since SDL_Init.
+fn SDL_GetTicks() u64 $foreign libsdl
+
 fn SDL_Quit() $foreign libsdl

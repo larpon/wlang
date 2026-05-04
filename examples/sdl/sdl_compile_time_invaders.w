@@ -26,14 +26,14 @@ init_video :: 1 << 5
 win_width :: 480
 win_height :: 400
 
-fn seconds_to_frames(s f32) int {
-	return int(s * 60)
+fn seconds_to_ms(s f32) u64 {
+	return u64(s * 1000.0)
 }
 
 // Override with: cmd/w -d timeout=15.0 examples/sdl_compile_time_invaders.w
 game_timeout :: $if timeout { @d.timeout } $else { 10.0 }
-game_frames :: $run seconds_to_frames(game_timeout)
-splash_frames :: $run seconds_to_frames(1.5)
+game_ms :: $run seconds_to_ms(game_timeout)
+splash_ms :: $run seconds_to_ms(1.5)
 
 enemy_cols :: 8
 enemy_rows :: 3
@@ -68,6 +68,7 @@ fn SDL_ShowWindow(window &SDL_Window) $foreign libsdl
 fn SDL_DestroyWindow(window &SDL_Window) $foreign libsdl
 fn SDL_PumpEvents() $foreign libsdl
 fn SDL_SetRenderVSync(renderer &SDL_Renderer, vsync int) bool $foreign libsdl
+fn SDL_GetTicks() u64 $foreign libsdl
 fn SDL_Quit() $foreign libsdl
 
 fn SDL_CreateWindowAndRenderer(title &char, width int, height int, window_flags u64, window &&SDL_Window, renderer &&SDL_Renderer) bool $foreign libsdl
@@ -114,12 +115,17 @@ fn compile_time_invaders() int {
 	kills := 0
 	remaining := enemy_count
 	fire_was := false
-	frame := 0
 	prev_mx :f32: -1.0
 
 	keys := SDL_GetKeyboardState(nil)
+	start := SDL_GetTicks()
+	now := start
 
-	for frame < game_frames {
+	for {
+		now = SDL_GetTicks()
+		if now - start >= game_ms {
+			break
+		}
 		SDL_PumpEvents()
 
 		// --- Input ---
@@ -263,8 +269,9 @@ fn compile_time_invaders() int {
 		}
 
 		// Timer bar (shrinks as time runs out)
-		trem := game_frames - frame
-		tw := trem * win_width / game_frames
+		elapsed := now - start
+		trem_ms := game_ms - elapsed
+		tw := int(trem_ms) * win_width / int(game_ms)
 		SDL_SetRenderDrawColor(ren, 40, 40, 160, 255)
 		tb := SDL_FRect{x: 0, y: win_height - 3, w: tw, h: 3}
 		SDL_RenderFillRect(ren, tb)
@@ -274,14 +281,12 @@ fn compile_time_invaders() int {
 		SDL_RenderDebugText(ren, 120, win_height - 16, hint_controls.str)
 
 		SDL_RenderPresent(ren)
-		frame++
-
 	}
 
 	// --- Result splash (~1.5 seconds) ---
 	won := kills > 0
-	n := 0
-	for n < splash_frames {
+	splash_start := SDL_GetTicks()
+	for SDL_GetTicks() - splash_start < splash_ms {
 		SDL_PumpEvents()
 		if won {
 			SDL_SetRenderDrawColor(ren, 0, 30, 0, 255)
@@ -298,7 +303,6 @@ fn compile_time_invaders() int {
 			SDL_RenderDebugText(ren, 144, 210, msg_lose_sub.str)
 		}
 		SDL_RenderPresent(ren)
-		n++
 	}
 
 	free(alive)
