@@ -1,9 +1,8 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 import os
-import vxt
+import w.build
 
-const c_w_source = os.join_path(os.real_path(@VMODROOT), 'cmd', 'w.v')
 const c_invaders_example = os.join_path(os.real_path(@VMODROOT), 'examples', 'sdl', 'sdl_compile_time_invaders.w')
 
 fn test_sdl_invaders_fails_without_input() {
@@ -16,13 +15,7 @@ fn test_sdl_invaders_fails_without_input() {
 			eprintln('[SKIP] test_sdl_invaders_fails_without_input: no DISPLAY / WAYLAND_DISPLAY')
 			return
 		}
-		v_exe := vxt.vexe()
-		assert v_exe != '', 'this test requires the `v` compiler to be installed and executable'
-
-		w_bin := os.join_path(os.vtmp_dir(), 'w_sdl_invaders_test')
-		build_res := os.execute('${v_exe} "${c_w_source}" -o "${w_bin}"')
-		assert build_res.exit_code == 0, 'failed to build w:\n${build_res.output}'
-		assert os.is_executable(w_bin), 'w binary not found at ${w_bin}'
+		w_bin := build.w(name: 'w_sdl_invaders_test') or { panic(err) }
 		defer {
 			os.rm(w_bin) or {}
 		}

@@ -1,7 +1,6 @@
 import os
-import vxt
+import w.build
 
-const c_cmd_root_path = os.join_path(os.real_path(@VMODROOT), 'cmd')
 const c_programs_path = os.join_path(os.real_path(@DIR), 'w', 'programs')
 const c_parallel_test_main = os.join_path(os.real_path(@VMODROOT), 'tests', 'cat', 'parallel_test_1',
 	'main.w')
@@ -16,19 +15,6 @@ const c_non_trivial_programs = [
 	'context_push.w',
 	'context_method.w',
 ]
-
-fn build_w(vflags []string, output string) string {
-	v_exe := vxt.vexe()
-	assert v_exe != '', 'this test requires the `v` compiler to be installed and executable'
-
-	w_source := os.join_path(c_cmd_root_path, 'w.v')
-	flags := vflags.join(' ')
-	build_res := os.execute('${v_exe} ${flags} "${w_source}" -o "${output}"')
-	assert build_res.exit_code == 0, 'failed to build w with ${flags}:\n${build_res.output}'
-	assert os.is_executable(output), 'w binary not found at ${output}'
-
-	return output
-}
 
 fn run_programs(w_bin string) {
 	mut errs := []string{}
@@ -69,14 +55,14 @@ fn run_parallel_test_1(w_bin string) {
 }
 
 fn test_w_v_compiles_with_prod_and_runs_complex_programs() {
-	w_bin := build_w(['-parallel-cc', '-prod'], os.join_path(os.vtmp_dir(), 'w_prod_test'))
+	w_bin := build.w(name: 'w_prod_test', vflags: ['-parallel-cc', '-prod']) or { panic(err) }
 	eprintln('[OK] cmd/w.v compiled with -prod')
 	run_programs(w_bin)
 	run_parallel_test_1(w_bin)
 }
 
 fn test_w_v_compiles_with_no_parallel_and_runs_complex_programs() {
-	w_bin := build_w(['-d', 'no_parallel'], os.join_path(os.vtmp_dir(), 'w_no_parallel_test'))
+	w_bin := build.w(name: 'w_no_parallel_test', vflags: ['-d', 'no_parallel']) or { panic(err) }
 	eprintln('[OK] cmd/w.v compiled with -d no_parallel')
 	run_programs(w_bin)
 	run_parallel_test_1(w_bin)

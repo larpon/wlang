@@ -1,20 +1,5 @@
 import os
-import vxt
-
-const c_cmd_root_path = os.join_path(os.real_path(@VMODROOT), 'cmd')
-
-fn build_w_debug() string {
-	v_exe := vxt.vexe()
-	assert v_exe != '', 'this test requires the `v` compiler to be installed and executable'
-
-	w_source := os.join_path(c_cmd_root_path, 'w.v')
-	w_bin := os.join_path(os.vtmp_dir(), 'w_debug_execution_test')
-	build_res := os.execute('${v_exe} -d debug_execution "${w_source}" -o "${w_bin}"')
-	assert build_res.exit_code == 0, 'failed to build w with -d debug_execution:\n${build_res.output}'
-	assert os.is_executable(w_bin), 'w binary not found at ${w_bin}'
-
-	return w_bin
-}
+import w.build
 
 struct DebugCase {
 	name           string
@@ -61,7 +46,9 @@ const c_debug_cases = [
 ]
 
 fn test_debug_execution_bitwise_output() {
-	w_bin := build_w_debug()
+	w_bin := build.w(name: 'w_debug_execution_test', vflags: ['-d', 'debug_execution']) or {
+		panic(err)
+	}
 
 	mut errs := []string{}
 	for case in c_debug_cases {

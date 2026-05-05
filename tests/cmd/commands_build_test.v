@@ -1,7 +1,7 @@
 // vtest flaky: true
 // vtest retry: 2
 import os
-import vxt
+import w.vxt
 
 const c_cmd_root_path = os.join_path(os.real_path(@VMODROOT), 'cmd')
 

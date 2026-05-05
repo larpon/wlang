@@ -1,24 +1,10 @@
 import os
-import vxt
+import w.build
 
-const c_cmd_root_path = os.join_path(os.real_path(@VMODROOT), 'cmd')
 const c_tests_path = os.join_path(os.real_path(@DIR), 'w')
 
-fn build_w() string {
-	v_exe := vxt.vexe()
-	assert v_exe != '', 'this test requires the `v` compiler to be installed and executable'
-
-	w_source := os.join_path(c_cmd_root_path, 'w.v')
-	w_bin := os.join_path(os.vtmp_dir(), 'w_for_cmd_output_tests')
-	build_res := os.execute_or_panic('${v_exe} "${w_source}" -o "${w_bin}"')
-	assert build_res.exit_code == 0, 'failed to build w: ${build_res.output}'
-	assert os.is_executable(w_bin), 'w binary not found at ${w_bin}'
-
-	return w_bin
-}
-
 fn test_cmd_output() {
-	w_bin := build_w()
+	w_bin := build.w(name: 'w_for_cmd_output_tests') or { panic(err) }
 
 	errors_path := os.join_path(c_tests_path, 'errors')
 	errors_backtrace_path := os.join_path(c_tests_path, 'errors_backtrace')

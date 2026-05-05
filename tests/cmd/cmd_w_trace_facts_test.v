@@ -1,19 +1,8 @@
 import os
-import vxt
-
-const c_cmd_root_path = os.join_path(os.real_path(@VMODROOT), 'cmd')
+import w.build
 
 fn build_w_trace_facts() string {
-	v_exe := vxt.vexe()
-	assert v_exe != '', 'this test requires the `v` compiler to be installed and executable'
-
-	w_source := os.join_path(c_cmd_root_path, 'w.v')
-	w_bin := os.join_path(os.vtmp_dir(), 'w_trace_facts_test')
-	build_res := os.execute('${v_exe} -d trace_facts "${w_source}" -o "${w_bin}"')
-	assert build_res.exit_code == 0, 'failed to build w with -d trace_facts:\n${build_res.output}'
-	assert os.is_executable(w_bin), 'w binary not found at ${w_bin}'
-
-	return w_bin
+	return build.w(name: 'w_trace_facts_test', vflags: ['-d', 'trace_facts']) or { panic(err) }
 }
 
 struct TraceFactsCase {
