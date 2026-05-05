@@ -40,9 +40,13 @@ fn main() {
 	big_a :u64: 5000000000
 	big_b :u64: 3000000000
 	assert big_a + big_b == u64(8000000000)
+	assert big_a + big_b == 8000000000
 	assert big_a - big_b == u64(2000000000)
+	assert big_a - big_b == 2000000000
 	assert big_a / big_b == u64(1)
+	assert big_a / big_b == 1
 	assert big_a % big_b == u64(2000000000)
+	assert big_a % big_b == 2000000000
 
 	bits_a :u64: 0xFFFF
 	bits_b :u64: 0x00FF
