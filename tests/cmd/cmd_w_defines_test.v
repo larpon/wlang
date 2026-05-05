@@ -174,11 +174,7 @@ fn run_cases(w_bin string, cases []DefineCase, use_e_flag bool) {
 		for d in case.defines {
 			args << '"${d}"'
 		}
-		if use_e_flag {
-			args << "-e '${case.code}'"
-		} else {
-			args << '"${case.code}"'
-		}
+		args << if use_e_flag { "-e '${case.code}'" } else { '"${case.code}"' }
 		cmd := args.join(' ')
 		res := os.execute(cmd)
 		if res.exit_code != 0 {
