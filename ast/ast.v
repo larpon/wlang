@@ -441,6 +441,7 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 				scope_id: s.scope_id
 				value:    s.value.offset(expr_off)
 				hints:    s.hints
+				foreign:  s.foreign
 			})
 		}
 		ForStmt {

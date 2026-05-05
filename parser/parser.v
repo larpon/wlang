@@ -182,6 +182,11 @@ pub fn (mut p Parser) next() token.Token {
 	return token.eof()
 }
 
+// at_combined_ident returns `true` if the current token is of `kind` and the next is `.ident` where `<ident>.lexeme == name`.
+pub fn (mut p Parser) at_combined_ident(kind token.Kind, name string) bool {
+	return p.cur().kind == kind && p.peek(1).kind == .ident && p.peek(1).lexeme == name
+}
+
 pub fn (p &Parser) peek(n i8) token.Token {
 	mut i := p.index + n
 	for {

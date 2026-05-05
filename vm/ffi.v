@@ -23,7 +23,14 @@ const default_libm_paths = [
 	'${@VMODROOT}/libm.so',
 ]
 
-const supported_system_libs = ['libc', 'libm']
+// Windows C runtime
+const default_msvcrt_paths = [
+	$d('ffi_msvcrt_path', 'C:\\Windows\\System32\\msvcrt.dll'),
+	'msvcrt.dll',
+	'msvcrt',
+]
+
+const supported_system_libs = ['libc', 'libm', 'msvcrt']
 
 fn get_default_paths_from_lib_name(lib string) []string {
 	return match lib {
@@ -32,6 +39,9 @@ fn get_default_paths_from_lib_name(lib string) []string {
 		}
 		'libm' {
 			default_libm_paths
+		}
+		'msvcrt' {
+			default_msvcrt_paths
 		}
 		else {
 			panic('(${@FILE_LINE}) FFI dynamic system library "${lib}" has no default paths this should not happen')
@@ -102,12 +112,12 @@ pub fn (mut f FFI) shutdown() ! {
 	}
 }
 
-pub fn (mut f FFI) ensure_access(ffi_fn bc.FFIFn) ! {
-	ffi_lib := if foreign := ffi_fn.type.foreign {
-		foreign.type as types.FFILib
-	} else {
-		return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" type have no foreign type')
-	}
+pub fn (mut f FFI) ensure_access(ffi_sym bc.FFISymbol) ! {
+	ffi_lib := ffi_sym.foreign.type as types.FFILib
+	return f.ensure_lib_access(ffi_lib)
+}
+
+fn (mut f FFI) ensure_lib_access(ffi_lib types.FFILib) ! {
 	lib := ffi_lib.lib
 	if _ := f.system_libs[lib] {
 		return
@@ -141,27 +151,27 @@ pub fn (mut f FFI) ensure_access(ffi_fn bc.FFIFn) ! {
 	}
 }
 
-fn (mut f FFI) resolve_sym(ffi_fn bc.FFIFn) !voidptr {
-	ffi_lib := if foreign := ffi_fn.type.foreign {
-		foreign.type as types.FFILib
-	} else {
-		return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" type have no foreign type')
-	}
+fn (mut f FFI) resolve_sym(ffi_sym bc.FFISymbol) !voidptr {
+	ffi_lib := ffi_sym.foreign.type as types.FFILib
+	return f.resolve_lib_sym(ffi_lib, ffi_sym.foreign.symbol)
+}
+
+fn (mut f FFI) resolve_lib_sym(ffi_lib types.FFILib, sym_name string) !voidptr {
 	mut ffi_dyn_lib := if ffi_lib.type == .system {
 		f.system_libs[ffi_lib.lib] or {
-			return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" not found in system dynamic libraries')
+			return error('(${@FILE_LINE}) FFI symbol "${sym_name}" not found in system dynamic libraries')
 		}
 	} else {
 		f.user_libs[ffi_lib.lib] or {
-			return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" not found in user dynamic libraries')
+			return error('(${@FILE_LINE}) FFI symbol "${sym_name}" not found in user dynamic libraries')
 		}
 	}
 	mut dl_loader := ffi_dyn_lib.loader
-	ff_sym := dl_loader.get_sym(ffi_fn.name) or {
-		return error('(${@FILE_LINE}) FFI loader could not load "${ffi_fn.name}" from ${dl_loader.key}: ${err.msg()}.
+	ff_sym := dl_loader.get_sym(sym_name) or {
+		return error('(${@FILE_LINE}) FFI loader could not load "${sym_name}" from ${dl_loader.key}: ${err.msg()}.
 Usually this is because the library could not be found. The following list of locations was searched: ${dl_loader.paths}')
 	}
-	assert !isnil(ff_sym), 'The symbol for ${ffi_fn.name} was not loaded correctly by the `dl` module...'
+	assert !isnil(ff_sym), 'The symbol for "${sym_name}" was not loaded correctly by the `dl` module...'
 	return ff_sym
 }
 
@@ -401,8 +411,9 @@ fn unmarshal_struct(buf voidptr, struct_type types.Struct, ffi_t &ffi.Type) !bc.
 	return bc.Value(s)
 }
 
-fn (mut f FFI) rtype_for(ffi_fn bc.FFIFn, mut ctx FFICallCtx) !&ffi.Type {
-	fn_rt_type := ffi_fn.type.return_type or { return ffi.type_void_ref }
+fn (mut f FFI) rtype_for(ffi_fn bc.FFISymbol, mut ctx FFICallCtx) !&ffi.Type {
+	fn_type := ffi_fn.fn_type()
+	fn_rt_type := fn_type.return_type or { return ffi.type_void_ref }
 
 	if fn_rt_type is types.Pointer {
 		return ffi.type_pointer_ref
@@ -416,8 +427,9 @@ fn (mut f FFI) rtype_for(ffi_fn bc.FFIFn, mut ctx FFICallCtx) !&ffi.Type {
 	return primitive_ffi_type_ref(fn_rt)!
 }
 
-fn invoke(ffi_fn bc.FFIFn, cif &ffi.Cif, ff_sym voidptr, ff_values_ptr voidptr, mut ctx FFICallCtx) !bc.Value {
-	fn_rt_type := ffi_fn.type.return_type or {
+fn invoke(ffi_fn bc.FFISymbol, cif &ffi.Cif, ff_sym voidptr, ff_values_ptr voidptr, mut ctx FFICallCtx) !bc.Value {
+	fn_type := ffi_fn.fn_type()
+	fn_rt_type := fn_type.return_type or {
 		ffi.call(cif, ff_sym, unsafe { nil }, ff_values_ptr)
 		return bc.Value(bc.c_nil)
 	}
@@ -548,8 +560,9 @@ fn try_setup_prim_out_param(mut ctx FFICallCtx, inner types.Type, arg bc.Value, 
 	return true
 }
 
-fn (mut f FFI) gen_ffi_arg(ffi_fn bc.FFIFn, args []bc.Value, offset int, mut ff_types []&ffi.Type, mut val_store []u64, mut ff_values []voidptr, mut ctx FFICallCtx) ! {
-	param := ffi_fn.type.params[offset]
+fn (mut f FFI) gen_ffi_arg(ffi_fn bc.FFISymbol, args []bc.Value, offset int, mut ff_types []&ffi.Type, mut val_store []u64, mut ff_values []voidptr, mut ctx FFICallCtx) ! {
+	fn_type := ffi_fn.fn_type()
+	param := fn_type.params[offset]
 	arg := args[offset]
 
 	if param.type is types.Pointer {
@@ -671,9 +684,45 @@ fn (mut f FFI) gen_ffi_arg(ffi_fn bc.FFIFn, args []bc.Value, offset int, mut ff_
 	}
 }
 
-pub fn (mut f FFI) call(ffi_fn bc.FFIFn, args []bc.Value, addr_of_entries []AddrOfEntry) !bc.Value {
+fn unsupported_ffi_var_type(ffi_sym bc.FFISymbol) IError {
+	return error('(${@FILE_LINE}) FFI variable "${ffi_sym.name}": only pointer and primitive types are supported, got "${ffi_sym.type.ident()}"')
+}
+
+pub fn (mut f FFI) read_var(ffi_sym bc.FFISymbol) !bc.Value {
+	addr := f.resolve_sym(ffi_sym)!
+	if ffi_sym.type is types.Pointer {
+		return bc.Pointer.make(unsafe { *(&u64(addr)) })
+	}
+	if ffi_sym.type is types.Primitive {
+		return read_primitive_from_c_buf(addr, (ffi_sym.type as types.Primitive).type)
+	}
+	return unsupported_ffi_var_type(ffi_sym)
+}
+
+pub fn (mut f FFI) write_var(ffi_sym bc.FFISymbol, val bc.Value) ! {
+	addr := f.resolve_sym(ffi_sym)!
+	if ffi_sym.type is types.Pointer {
+		ptr_val := match val {
+			bc.Pointer { u64(val) }
+			bc.Nil { u64(0) }
+			else { return error('(${@FILE_LINE}) FFI variable "${ffi_sym.name}": expected pointer or nil for write, got ${val.type_name()}') }
+		}
+		unsafe {
+			*(&u64(addr)) = ptr_val
+		}
+		return
+	}
+	if ffi_sym.type is types.Primitive {
+		write_primitive_to_c_buf(addr, (ffi_sym.type as types.Primitive).type, val)
+		return
+	}
+	return unsupported_ffi_var_type(ffi_sym)
+}
+
+pub fn (mut f FFI) call(ffi_fn bc.FFISymbol, args []bc.Value, addr_of_entries []AddrOfEntry) !bc.Value {
 	ff_sym := f.resolve_sym(ffi_fn)!
-	ff_nargs := u32(ffi_fn.type.params.len)
+	fn_type := ffi_fn.fn_type()
+	ff_nargs := u32(fn_type.params.len)
 	assert ff_nargs == args.len
 
 	mut ctx := FFICallCtx{

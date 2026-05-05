@@ -59,7 +59,11 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 		}
 		DeclStmt {
 			assign := if stmt.hints.has(.const) { '::' } else { ':=' }
-			expr := f.expr(a, stmt.value)
+			expr := if foreign := stmt.foreign {
+				'\$foreign ${foreign.lib} \'${foreign.symbol}\''
+			} else {
+				f.expr(a, stmt.value)
+			}
 			s += '${indents}${stmt.ident} ${assign} ${expr}\n'
 		}
 		AssertStmt {

@@ -993,9 +993,7 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 	// scope_body_key := p.facts.cur_scope_id()
 
 	// Check for trailing `$foreign <ident>`.
-	peek_foreign := p.peek(1)
-	is_foreign := p.cur().kind == .dollar && peek_foreign.kind == .ident
-		&& peek_foreign.lexeme == '${w.CompileTimeIdent.foreign}'
+	is_foreign := p.at_combined_ident(.dollar, w.c_comptime_foreign_ident)
 
 	if p.mode == .types && p.state.types_pass == 2 {
 		// TODO: incapsulate this in a "p.register_type" method or something??

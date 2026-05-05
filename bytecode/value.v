@@ -32,7 +32,7 @@ pub type Value = Nil
 	| Union
 	| Enum
 	| Map
-	| FFIFn
+	| FFISymbol
 	| Pointer
 
 @[noinit]
@@ -85,10 +85,55 @@ pub mut:
 	receiver_by_value bool // when `true`, the receiver arg is a stack copy, not a reference.
 }
 
-pub struct FFIFn {
+// FFISymbol holds data about FFI symbols. Symbols are either functions or constants.
+pub struct FFISymbol {
 pub mut:
-	name string
-	type types.FnType
+	name    string
+	type    types.Type
+	foreign types.Foreign
+}
+
+pub fn (f &FFISymbol) is_fn() bool {
+	return f.type is types.FnType
+}
+
+pub fn FFISymbol.make_fn(name string, fn_type types.FnType) FFISymbol {
+	foreign := fn_type.foreign or {
+		panic('(${@FILE_LINE}) FFISymbol.make_fn("${name}"): FnType has no .foreign')
+	}
+
+	return FFISymbol{
+		name:    name
+		type:    fn_type
+		foreign: types.Foreign{
+			type:   foreign.type
+			symbol: if foreign.symbol == '' { name } else { foreign.symbol }
+		}
+	}
+}
+
+pub fn FFISymbol.make_var(name string, type types.Type, foreign types.Foreign) FFISymbol {
+	assert type !is types.FnType, '(${@FILE_LINE}) FFISymbol.make_var("${name}"): type is FnType, use FFISymbol.make_fn instead'
+	return FFISymbol{
+		name:    name
+		type:    type
+		foreign: types.Foreign{
+			type:   foreign.type
+			symbol: if foreign.symbol == '' { name } else { foreign.symbol }
+		}
+	}
+}
+
+pub fn (f &FFISymbol) fn_type() types.FnType {
+	assert f.is_fn(), '(${@FILE_LINE}) FFISymbol "${f.name}" is not a fn (type: ${f.type.ident()})'
+	ft := f.type as types.FnType
+	if existing := ft.foreign {
+		expected_symbol := if existing.symbol == '' { f.name } else { existing.symbol }
+		expected_lib := (existing.type as types.FFILib).lib
+		actual_lib := (f.foreign.type as types.FFILib).lib
+		assert expected_symbol == f.foreign.symbol && expected_lib == actual_lib, '(${@FILE_LINE}) FFISymbol "${f.name}" peer .foreign and FnType.foreign diverged'
+	}
+	return ft
 }
 
 pub struct Closure {
@@ -187,7 +232,7 @@ pub enum Kind as u8 {
 	rune
 	string
 	function
-	foreign_function
+	foreign
 	closure
 	struct
 	union
@@ -204,7 +249,7 @@ pub fn (v Value) string() string {
 		i8, i16, i32, int, i64, isize, u8, u16, u32, u64, usize, f32, f64, rune, bool {
 			Value(v).literal()
 		}
-		Fn, Nil, Closure, Union, Enum, Map, FFIFn {
+		Fn, Nil, Closure, Union, Enum, Map, FFISymbol {
 			Value(v).literal()
 		}
 		Pointer {
@@ -269,12 +314,13 @@ pub fn (v Value) literal() string {
 		Closure {
 			'<closure ${v.fun.name}[${v.free.len}]/${v.fun.arity}>'
 		}
-		FFIFn {
-			if foreign := v.type.foreign {
-				ffi_lib := foreign.type as types.FFILib
-				'<fn ${v.name}/${v.type.params.len} (${ffi_lib.type}:${ffi_lib.lib})>'
+		FFISymbol {
+			ffi_lib := v.foreign.type as types.FFILib
+			if v.is_fn() {
+				ft := v.type as types.FnType
+				'<fn ${v.name}/${ft.params.len} (${ffi_lib.type}:${ffi_lib.lib})>'
 			} else {
-				panic('Value <fn ${v.name}/${v.type.params.len}> should have had a foreign type but it does not')
+				'<extern ${v.name}: ${v.type.ident()} (${ffi_lib.type}:${ffi_lib.lib} sym:${v.foreign.symbol})>'
 			}
 		}
 		Nil {
@@ -327,8 +373,8 @@ pub fn (v Value) kind() Kind {
 		Closure {
 			Kind.closure
 		}
-		FFIFn {
-			Kind.foreign_function
+		FFISymbol {
+			Kind.foreign
 		}
 		Struct {
 			if v.is_builtin_complex_type(.string) {
@@ -535,9 +581,9 @@ pub fn (v Value) eq(a Value) Value {
 			}
 			return false
 		}
-		FFIFn {
-			if a is FFIFn {
-				return v.name == a.name
+		FFISymbol {
+			if a is FFISymbol {
+				return v.name == a.name && v.foreign.symbol == a.foreign.symbol
 			}
 			return false
 		}

@@ -51,6 +51,8 @@ pub enum OpCode as u8 {
 	index
 	call
 	call_ffi
+	read_ffi_var
+	write_ffi_var
 	get_context
 	set_context
 	context_push
@@ -137,7 +139,7 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 			0
 		}
 		.constant, .struct, .union, .map, .call, .get_local, .set_local, .get_global, .set_global,
-		.get_free, .print, .cast {
+		.get_free, .print, .cast, .read_ffi_var, .write_ffi_var {
 			1
 		}
 		.closure, .call_ffi, .addr_of {

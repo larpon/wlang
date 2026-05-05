@@ -430,8 +430,9 @@ pub fn (mut c Compiler) emit_constant(value bc.Value) {
 	c.emit_op_byte(.constant, u8(index))
 }
 
-pub fn (mut c Compiler) emit_call_ffi(value bc.Value, arg_count int) {
-	fn_index := c.fun.chunk.add_constant(value)
+pub fn (mut c Compiler) emit_call_ffi(ffi_fn bc.FFISymbol, arg_count int) {
+	assert ffi_fn.is_fn(), '(${@FILE_LINE}) emit_call_ffi: ${ffi_fn.name} is not a function'
+	fn_index := c.fun.chunk.add_constant(bc.Value(ffi_fn))
 	if fn_index > max_u8 {
 		eprintln('NOTE: Using .constant_u32 ...')
 		panic('TODO: more testing of which values fits best instead of guessing...')
@@ -446,6 +447,16 @@ pub fn (mut c Compiler) emit_call_ffi(value bc.Value, arg_count int) {
 	c.emit_op(.call_ffi)
 	c.emit_byte(u8(fn_index))
 	c.emit_byte(u8(arg_count))
+}
+
+pub fn (mut c Compiler) emit_ffi_var(op_code bc.OpCode, ffi_sym bc.FFISymbol) {
+	assert op_code in [bc.OpCode.read_ffi_var, .write_ffi_var]
+	assert !ffi_sym.is_fn(), '(${@FILE_LINE}) emit_ffi_var: ${ffi_sym.name} is not a constant or variable'
+	const_idx := c.fun.chunk.add_constant(bc.Value(ffi_sym))
+	if const_idx > max_u8 {
+		panic('(${@FILE_LINE}) FFI constant index ${const_idx} > 255 not yet supported')
+	}
+	c.emit_op_byte(op_code, u8(const_idx))
 }
 
 pub fn (mut c Compiler) emit_closure(value bc.Value, amount_free_vars int) {

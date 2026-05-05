@@ -94,7 +94,7 @@ pub enum Type {
 	char
 	bool
 	// NOTE: Untyped variants. A literal (e.g. `60` or `1.5`) has an "untyped" type until it is assigned, returned, passed as arg etc.
-	// NOTE: untyped_* is considered a primitive.
+	// NOTE: untyped_* are considered primitives.
 	untyped_bool
 	untyped_int
 	untyped_rune
@@ -258,6 +258,10 @@ pub enum CompileTimeIdent {
 	eprint         // $eprint(<expr>) prints expr to stderr (no newline) at compile time, node is removed
 	error          // $error('<message>') emits a compile error, node is removed
 }
+
+pub const c_comptime_foreign_ident = '${CompileTimeIdent.foreign}'
+pub const c_keyword_if_ident = '${Keyword.if}'
+pub const c_keyword_else_ident = '${Keyword.else}'
 
 pub enum FFILibType {
 	system

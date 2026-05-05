@@ -205,13 +205,7 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 					}
 				}
 
-				code_ast.body << code_ast.make_stmt(ast.DeclStmt{
-					pos:      stmt.pos
-					ident:    stmt.ident
-					scope_id: stmt.scope_id
-					value:    val
-					hints:    stmt.hints
-				})
+				code_ast.body << code_ast.make_stmt(ast.DeclStmt{ ...stmt, value: val })
 			}
 			else {
 				code_ast.body << stmt_id
@@ -1095,11 +1089,8 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 										// Copy literal from module pool into code_ast pool
 										new_val := code_ast.make_expr(mod.expr(mod_stmt.value))
 										code_ast.set_stmt(stmt_id, ast.DeclStmt{
-											pos:      stmt.pos
-											ident:    stmt.ident
-											scope_id: stmt.scope_id
-											value:    new_val
-											hints:    stmt.hints
+											...stmt
+											value: new_val
 										})
 										break
 									}
@@ -1136,13 +1127,7 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 								)
 								return
 							}
-							code_ast.set_stmt(stmt_id, ast.DeclStmt{
-								pos:      cur_stmt.pos
-								ident:    cur_stmt.ident
-								scope_id: cur_stmt.scope_id
-								value:    new_val
-								hints:    cur_stmt.hints
-							})
+							code_ast.set_stmt(stmt_id, ast.DeclStmt{ ...cur_stmt, value: new_val })
 						}
 						.if {
 							c.facts.stats.comptime.if_expr--
@@ -1160,13 +1145,7 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 										}
 									}
 								}
-								code_ast.set_stmt(stmt_id, ast.DeclStmt{
-									pos:      cur_stmt.pos
-									ident:    cur_stmt.ident
-									scope_id: cur_stmt.scope_id
-									value:    new_val
-									hints:    cur_stmt.hints
-								})
+								code_ast.set_stmt(stmt_id, ast.DeclStmt{ ...cur_stmt, value: new_val })
 							}
 						}
 						.sizeof {
@@ -1176,13 +1155,7 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 								)
 								return
 							}
-							code_ast.set_stmt(stmt_id, ast.DeclStmt{
-								pos:      cur_stmt.pos
-								ident:    cur_stmt.ident
-								scope_id: cur_stmt.scope_id
-								value:    new_val
-								hints:    cur_stmt.hints
-							})
+							code_ast.set_stmt(stmt_id, ast.DeclStmt{ ...cur_stmt, value: new_val })
 						}
 						else {
 							return error('(${@FILE_LINE}) unexpected or unimplemented CompTimeExpr "${cur_value.ident}"')

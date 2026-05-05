@@ -558,5 +558,6 @@ pub:
 	// pos   token.Pos
 	ident string
 pub mut:
-	type Type
+	type    Type
+	foreign ?Foreign // set when the var is bound to an FFI extern symbol via `$foreign <lib> '<sym>'`
 }

@@ -240,6 +240,14 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 		}
 		ast.IdentExpr {
 			var_ident := expr.value
+			mut mfacts := c.facts()
+			if var, _ := mfacts.find_var_or_error(var_ident, ScopeKey.from_id(expr.scope_id)) {
+				if foreign := var.foreign {
+					c.emit_ffi_var(.read_ffi_var, bc.FFISymbol.make_var(var_ident, var.type,
+						foreign))
+					return
+				}
+			}
 			symbol := c.resolve_var(var_ident) or {
 				c.error('resolving of "${var_ident}" failed: ${err.msg()}',
 					pos:     expr.pos
@@ -296,6 +304,15 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				c.remove_last_op()
 				c.expr(expr.right)
 				c.emit_op(.set_context)
+				return
+			}
+
+			// handles assign of FFI variables `<$foreign ident> = <expr>`
+			if op_code == .read_ffi_var {
+				const_idx := c.fun.chunk.code[c.i_last_op + 1]
+				c.remove_last_op()
+				c.expr(expr.right)
+				c.emit_op_byte(.write_ffi_var, const_idx)
 				return
 			}
 
@@ -1039,15 +1056,9 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 									}
 									if ident_type is types.FnType {
 										fn_type := ident_type as types.FnType
-										if foreign := fn_type.foreign {
-											ffi_fn := bc.FFIFn{
-												name: if foreign.symbol != '' {
-													foreign.symbol
-												} else {
-													fn_expr_val.ident
-												}
-												type: fn_type
-											}
+										if _ := fn_type.foreign {
+											ffi_fn := bc.FFISymbol.make_fn(fn_expr_val.ident,
+												fn_type)
 											for arg_expr in expr.args {
 												c.expr(arg_expr)
 											}
@@ -1093,15 +1104,8 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 			return
 		}
 		fn_type := unwrapped_type as types.FnType
-		if foreign := fn_type.foreign {
-			ffi_fn := bc.FFIFn{
-				name: if foreign.symbol != '' {
-					foreign.symbol
-				} else {
-					ident
-				}
-				type: fn_type
-			}
+		if _ := fn_type.foreign {
+			ffi_fn := bc.FFISymbol.make_fn(ident, fn_type)
 			for arg_expr in expr.args {
 				c.expr(arg_expr)
 			}

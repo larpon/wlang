@@ -61,7 +61,11 @@ fn (a &AST) dump_stmt(id StmtId, depth int, label string) {
 			eprintln('${ind}${label}DeclStmt{')
 			eprintln('${ind}    op: \'${op}\'')
 			eprintln('${ind}    ident: \'${stmt.ident}\'')
-			a.dump_expr(stmt.value, depth + 1, 'value: ')
+			if foreign := stmt.foreign {
+				eprintln('${ind}    foreign: \$foreign ${foreign.lib} \'${foreign.symbol}\'')
+			} else {
+				a.dump_expr(stmt.value, depth + 1, 'value: ')
+			}
 			eprintln('${ind}}')
 		}
 		ForStmt {

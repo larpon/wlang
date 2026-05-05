@@ -214,7 +214,56 @@ pub fn (mut p Parser) decl_stmt() ast.StmtId {
 		hints: hints
 	}
 	p.state.decl_stack << decl_data
-	value := p.expr(.lowest)
+
+	// `... $foreign <lib> '<sym>'` parses an, external, FFI symbol (function or constant).
+	mut foreign := ?ast.Foreign(none)
+	if p.at_combined_ident(.dollar, w.c_comptime_foreign_ident) {
+		if type_hint.is_unknown() {
+			return p.error_stmt('(${@FILE_LINE}) `\$foreign` binding requires a type hint',
+				pos: p.cur().pos()
+			)
+		}
+		if !is_const {
+			return p.error_stmt('(${@FILE_LINE}) `\$foreign` binding must use `::` (const), not `:=`',
+				pos: p.cur().pos()
+			)
+		}
+		p.next() // $
+		p.next() // foreign
+		lib_tok := p.cur()
+		p.expect(.ident) or {
+			return p.error_stmt('(${@FILE_LINE}) expected library identifier after `\$foreign`: ${err.msg()}',
+				pos: lib_tok.pos()
+			)
+		}
+		// `'<sym>'` is optional, defaults to the W ident.
+		mut symbol := ident.lexeme
+		if p.cur().kind == .string {
+			sym_tok := p.cur()
+			p.expect(.string) or {
+				return p.error_stmt('(${@FILE_LINE}) error parsing `\$foreign ${lib_tok.lexeme}` symbol literal: ${err.msg()}',
+					pos: sym_tok.pos()
+				)
+			}
+			symbol = parse_string_expr_value(sym_tok.lexeme)
+			if symbol == '' {
+				return p.error_stmt('(${@FILE_LINE}) `\$foreign` symbol must not be empty',
+					pos: sym_tok.pos()
+				)
+			}
+			if symbol == ident.lexeme {
+				return p.error_stmt('(${@FILE_LINE}) `\$foreign` symbol "${symbol}" matches the W identifier name. No need for the symbol (function or constant) name after the library name',
+					pos: sym_tok.pos()
+				)
+			}
+		}
+		foreign = ast.Foreign{
+			lib:    lib_tok.lexeme
+			symbol: symbol
+		}
+	}
+
+	value := if foreign != none { ast.ExprId(ast.c_nothing) } else { p.expr(.lowest) }
 
 	// TODO: move to a CAT check step or via the top level graph solver... ?
 	value_expr := p.ast.expr(value)
@@ -228,7 +277,7 @@ pub fn (mut p Parser) decl_stmt() ast.StmtId {
 	}
 
 	decl_data = p.state.decl_stack.pop()
-	if p.mode == .normal {
+	if p.mode == .normal && foreign == none {
 		if !value_expr.is_literal() && value_expr !is ast.CompTimeExpr {
 			if value_expr is ast.BasicLitExpr
 				&& value_expr.kind in [ast.BasicLitKind.string, .cstring] {
@@ -247,6 +296,7 @@ pub fn (mut p Parser) decl_stmt() ast.StmtId {
 		scope_id: scope_id
 		value:    value
 		hints:    decl_data.hints
+		foreign:  foreign
 	}
 
 	// Register non-function constants in the dependency solver
@@ -480,7 +530,7 @@ pub fn (mut p Parser) comptime_if_expr(is_expr bool) ast.ExprId {
 
 	mut elseif := []ast.ElseIf{}
 	mut else_stmt := ast.StmtId(ast.c_nothing)
-	for !p.done() && p.cur().kind == .dollar && p.peek(1).lexeme == 'else' {
+	for !p.done() && p.at_combined_ident(.dollar, w.c_keyword_else_ident) {
 		elseif_pos := p.cur().pos()
 		p.expect(.dollar) or {
 			return p.error_expr('(${@FILE_LINE}) could not parse \$ in `\$else`: ${err.msg()}',
@@ -493,7 +543,7 @@ pub fn (mut p Parser) comptime_if_expr(is_expr bool) ast.ExprId {
 			)
 		}
 
-		if p.cur().kind == .dollar && p.peek(1).lexeme == 'if' {
+		if p.at_combined_ident(.dollar, w.c_keyword_if_ident) {
 			p.expect(.dollar) or {
 				return p.error_expr('(${@FILE_LINE}) could not parse \$ in `\$else \$if`: ${err.msg()}',
 					pos: p.cur().pos()
@@ -1596,9 +1646,21 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 	if p.mode == .types && p.state.types_pass == 1 {
 		// Type hints are hints given by the user via `x :<type>: y` or `x :<type>= y`
 		if !type_hint.is_unknown() {
-			var := types.Var{
+			mut var := types.Var{
 				ident: var_ident
 				type:  type_hint
+			}
+			if foreign := decl_stmt.foreign {
+				lib_var, _ := p.facts.find_var_or_error(foreign.lib, facts.key) or {
+					return error('(${@FILE_LINE}) `\$foreign ${foreign.lib}` for "${var_ident}": library not declared via `\$system_library` / `\$library`: ${err.msg()}')
+				}
+				if lib_var.type !is types.FFILib {
+					return error('(${@FILE_LINE}) `\$foreign ${foreign.lib}` for "${var_ident}": "${foreign.lib}" is not an FFI library')
+				}
+				var.foreign = types.Foreign{
+					type:   lib_var.type
+					symbol: foreign.symbol
+				}
 			}
 			scope.insert(var_ident, var) or {
 				return error('(${@FILE_LINE}) error inserting type hint "${type_hint.ident()}" for "${var_ident}": ${err.msg()}')

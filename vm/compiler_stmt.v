@@ -118,13 +118,16 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 	value := stmt.value
 	value_expr := c.ast.expr(value)
 
-	// FFI function declarations `fn X(...) $foreign lib` does not produce a closure;
-	// fn_expr returns early without pushing a value onto the stack so we skip slot allocation and set_* entirely.
-	// FFI calls resolve the function by name via the type system.
+	// FFI function declarations `fn X(...) $foreign lib` does not produce a closure
 	if value_expr is ast.FnExpr {
 		if value_expr.foreign != none {
 			return
 		}
+	}
+
+	// FFI variable bindings `x :<type>: $foreign lib` reads/writes through `read_ffi_var` / `write_ffi_var`.
+	if stmt.foreign != none {
+		return
 	}
 
 	symbol := c.define_var(stmt.ident, is_const: stmt.hints.has(.const))

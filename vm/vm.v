@@ -248,6 +248,21 @@ fn (mut v VM) error(msg string, error_config w.WErrorConfig) {
 	v.errors << w.make_error(.vm, msg, error_config)
 }
 
+// read_ffi_sym returns a `FFISymbol` and ensures its library is loaded.
+fn (mut v VM) read_ffi_sym(mut frame Frame) ?bc.FFISymbol {
+	value := frame.read_constant()
+	if value !is bc.FFISymbol {
+		v.runtime_error('(${@FILE_LINE}) expected FFISymbol from constant, got ${value.type_name()} "${value.literal()}"')
+		return none
+	}
+	ffi_sym := value as bc.FFISymbol
+	v.ffi.ensure_access(ffi_sym) or {
+		v.runtime_error('(${@FILE_LINE}) error ensuring access to FFI symbol "${ffi_sym.name}": ${err.msg()}')
+		return none
+	}
+	return ffi_sym
+}
+
 pub fn (mut v VM) runtime_error(msg string) {
 	if v.config.enable_backtrace {
 		mut trace := '\nstack trace:\n'
@@ -442,12 +457,7 @@ pub fn (mut v VM) execute() !Result {
 				v.stack_push(closure_fn)
 			}
 			.call_ffi {
-				value := frame.read_constant()
-				if value !is bc.FFIFn {
-					v.runtime_error('(${@FILE_LINE}) expected FFI function from constant, got ${value.type_name()} "${value.literal()}"')
-					return .runtime_error
-				}
-
+				ffi_fn := v.read_ffi_sym(mut frame) or { return .runtime_error }
 				arg_count := frame.read_byte()
 				mut args := []bc.Value{cap: i32(arg_count)}
 				for _ in 0 .. arg_count {
@@ -455,13 +465,7 @@ pub fn (mut v VM) execute() !Result {
 				}
 
 				$if debug_execution ? {
-					eprintln('${v.instruction_header(frame, instruction)} ${bc.Value(value).debug()} (${args.map(it.debug())})')
-				}
-
-				ffi_fn := value as bc.FFIFn
-				v.ffi.ensure_access(ffi_fn) or {
-					v.runtime_error('(${@FILE_LINE}) error ensuring access to FFI function "${ffi_fn.name}": ${err.msg()}')
-					return .runtime_error
+					eprintln('${v.instruction_header(frame, instruction)} ${bc.Value(ffi_fn).debug()} (${args.map(it.debug())})')
 				}
 
 				ffi_value := v.ffi.call(ffi_fn, args, v.writeback_queue) or {
@@ -472,6 +476,28 @@ pub fn (mut v VM) execute() !Result {
 
 				// update locals whose addresses were passed via .addr_of
 				v.free_addr_of_entries(true)
+			}
+			.read_ffi_var {
+				ffi_sym := v.read_ffi_sym(mut frame) or { return .runtime_error }
+				read := v.ffi.read_var(ffi_sym) or {
+					v.runtime_error('(${@FILE_LINE}) error reading FFI variable "${ffi_sym.name}": ${err.msg()}')
+					return .runtime_error
+				}
+				$if debug_execution ? {
+					eprintln('${v.instruction_header(frame, instruction)} ${bc.Value(ffi_sym).debug()} -> ${read.debug()}')
+				}
+				v.stack_push(read)
+			}
+			.write_ffi_var {
+				ffi_sym := v.read_ffi_sym(mut frame) or { return .runtime_error }
+				val_to_write := v.stack_pop()
+				$if debug_execution ? {
+					eprintln('${v.instruction_header(frame, instruction)} ${bc.Value(ffi_sym).debug()} <- ${val_to_write.debug()}')
+				}
+				v.ffi.write_var(ffi_sym, val_to_write) or {
+					v.runtime_error('(${@FILE_LINE}) error writing FFI variable "${ffi_sym.name}": ${err.msg()}')
+					return .runtime_error
+				}
 			}
 			.jump, .loop {
 				address := frame.read_u32()
@@ -1255,6 +1281,14 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			arg_count := chunk.code[offset + 2]
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}" (${arg_count})')
 			// return offset + 1 + 1
+		}
+		.read_ffi_var, .write_ffi_var {
+			constant_index := chunk.code[offset + 1]
+			constant_value := chunk.constants[constant_index] or {
+				panic('ERROR ${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} no constant at index ${constant_index}')
+			}
+			constant := constant_value.literal()
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}"')
 		}
 		// .jump_relative, .jump_relative_if_false {
 		// 	sign := 1

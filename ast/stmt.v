@@ -265,14 +265,15 @@ pub mut:
 	expr ExprId
 }
 
-// `x :: 1`, `x := 1`, `x :<type>= 1` or `x :<type>: 1`
+// `x :: 1`, `x := 1`, `x :<type>= 1` or `x :<type>: 1` or `x :<type>: $foreign <lib> '<sym>'`.
 pub struct DeclStmt {
 pub mut:
 	pos      w.Pos
 	ident    string
 	scope_id string
-	value    ExprId
+	value    ExprId // w.c_nothing if `$foreign`.
 	hints    Hints = Hints.zero()
+	foreign  ?Foreign
 }
 
 // `for (<stmt>); (<expr>); (<expr>) <{block stmt}>`
