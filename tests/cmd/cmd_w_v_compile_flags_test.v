@@ -3,8 +3,9 @@ import vxt
 
 const c_cmd_root_path = os.join_path(os.real_path(@VMODROOT), 'cmd')
 const c_programs_path = os.join_path(os.real_path(@DIR), 'w', 'programs')
+const c_parallel_test_main = os.join_path(os.real_path(@VMODROOT), 'tests', 'cat', 'parallel_test_1',
+	'main.w')
 
-// TODO: include this important parallel/non-parallel test: tests/cat/parallel_test_1/main.w
 const c_non_trivial_programs = [
 	'fibonacci.w',
 	'struct_method.w',
@@ -60,14 +61,23 @@ fn run_programs(w_bin string) {
 	}
 }
 
+fn run_parallel_test_1(w_bin string) {
+	cmd := '"${w_bin}" "${c_parallel_test_main}"'
+	res := os.execute(cmd)
+	assert res.exit_code == 0, 'parallel_test_1/main.w: exit code ${res.exit_code}\n${res.output}'
+	eprintln('[OK] parallel_test_1/main.w')
+}
+
 fn test_w_v_compiles_with_prod_and_runs_complex_programs() {
 	w_bin := build_w(['-parallel-cc', '-prod'], os.join_path(os.vtmp_dir(), 'w_prod_test'))
 	eprintln('[OK] cmd/w.v compiled with -prod')
 	run_programs(w_bin)
+	run_parallel_test_1(w_bin)
 }
 
 fn test_w_v_compiles_with_no_parallel_and_runs_complex_programs() {
 	w_bin := build_w(['-d', 'no_parallel'], os.join_path(os.vtmp_dir(), 'w_no_parallel_test'))
 	eprintln('[OK] cmd/w.v compiled with -d no_parallel')
 	run_programs(w_bin)
+	run_parallel_test_1(w_bin)
 }
