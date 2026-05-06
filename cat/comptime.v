@@ -7,7 +7,7 @@ import w.vm
 import w.ast
 import w.lexer
 import w.parser
-import w.facts as _ { Facts, FindConfig, ScopeKey, StatsComptime }
+import w.facts as _ { Facts, ScopeKey, StatsComptime }
 import w.types
 import w.bytecode as bc
 import w.errors
@@ -709,19 +709,33 @@ fn (mut c Cat) comptime_const_expr(mut code_ast ast.AST) ! {
 
 // comptime_eval_bool evaluates a compile-time expression in a temporary VM and returns the boolean result.
 fn (mut c Cat) comptime_eval_bool(mut code_ast ast.AST, cond ast.ExprId) !bool {
-	// Bare identifiers in $if are compile-time flags:
-	// - Found in `-d` defines: `-d flag` -> `true`, `-d flag=false` -> `false`
-	// - Found as a `::` constant: fall through to VM evaluation
-	// - Neither: flag is not set -> `false` (same as V's $if behavior)
 	cond_expr := code_ast.expr(cond)
+	// Bare identifiers in `$if` must resolve to a `::` known constant.
 	if cond_expr is ast.IdentExpr {
-		if val := c.facts.defines[cond_expr.value] {
-			return val != 'false'
-		}
-		obj, _ := c.facts.find_object(cond_expr.value, ScopeKey.from_id(code_ast.scope_id),
-			FindConfig{})
+		obj, _ := c.facts.find_object(cond_expr.value, ScopeKey.from_id(code_ast.scope_id))
 		if obj == none {
-			return false
+			if _ := c.facts.defines[cond_expr.value] {
+				// Give a nice error for `$if <ident> { ... }` compiled with `-d <ident>`
+				return error('(${@FILE_LINE}) `\$if ${cond_expr.value} { ... }` is not allowed for `-d ${cond_expr.value}` defines. Use `\$if @d.${cond_expr.value} { ... }` instead')
+			}
+			return error('(${@FILE_LINE}) "${cond_expr.value}" in `\$if ${cond_expr.value} { ... }` is unknown. Declare it as a `::` constant or use `\$if @d.${cond_expr.value} { ... }` for a `-d` define')
+		}
+	}
+
+	// `@d.<ident>` resolves to `ErrorExpr` via `comptime_const_expr` when the define is missing
+	// TODO: make this not rely on ErrorExpr...
+	if cond_expr is ast.ErrorExpr {
+		return false
+	}
+
+	// TODO: this is NOT cool for a strongly types language. Should be fixed ASAP
+	if cond_expr is ast.BasicLitExpr {
+		match cond_expr.kind {
+			.bool { return cond_expr.value == 'true' }
+			.integer { return cond_expr.value != '0' }
+			.float { return cond_expr.value != '0' && cond_expr.value != '0.0' }
+			.string, .cstring { return cond_expr.value.len > 0 }
+			.rune { return true }
 		}
 	}
 

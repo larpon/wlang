@@ -79,15 +79,15 @@ const c_define_cases = [
 // shell args to prevent shell $ expansion.
 const c_define_flag_cases = [
 	DefineCase{
-		name:     'bare -d flag takes true branch'
+		name:     '@d flag takes true branch'
 		defines:  ['-d', 'myflag']
-		code:     r'fn main() { $if myflag { println("yes") } $else { println("no") } }'
+		code:     r'fn main() { $if @d.myflag { println("yes") } $else { println("no") } }'
 		expected: 'yes\n'
 	},
 	DefineCase{
-		name:     'bare -d flag=false takes else branch'
+		name:     '@d flag=false takes else branch'
 		defines:  ['-d', 'myflag=false']
-		code:     r'fn main() { $if myflag { println("yes") } $else { println("no") } }'
+		code:     r'fn main() { $if @d.myflag { println("yes") } $else { println("no") } }'
 		expected: 'no\n'
 	},
 	DefineCase{
@@ -100,33 +100,33 @@ fn main() { $if myflag { println("yes") } $else { println("no") } }'
 	DefineCase{
 		name:     'undefined @d in untaken branch uses default'
 		defines:  []
-		code:     r'$if timeout { game_timeout :: @d.timeout } $else { game_timeout :: 10 }
+		code:     r'$if @d.timeout { game_timeout :: @d.timeout } $else { game_timeout :: 10 }
 fn main() { println(game_timeout) }'
 		expected: '10\n'
 	},
 	DefineCase{
 		name:     'defined @d in taken branch uses override'
 		defines:  ['-d', 'timeout=5']
-		code:     r'$if timeout { game_timeout :: @d.timeout } $else { game_timeout :: 10 }
+		code:     r'$if @d.timeout { game_timeout :: @d.timeout } $else { game_timeout :: 10 }
 fn main() { println(game_timeout) }'
 		expected: '5\n'
 	},
 	DefineCase{
 		name:     'else-if chain: first flag set'
 		defines:  ['-d', 'a']
-		code:     r'fn main() { $if a { println("a") } $else $if b { println("b") } $else { println("none") } }'
+		code:     r'fn main() { $if @d.a { println("a") } $else $if @d.b { println("b") } $else { println("none") } }'
 		expected: 'a\n'
 	},
 	DefineCase{
 		name:     'else-if chain: second flag set'
 		defines:  ['-d', 'b']
-		code:     r'fn main() { $if a { println("a") } $else $if b { println("b") } $else { println("none") } }'
+		code:     r'fn main() { $if @d.a { println("a") } $else $if @d.b { println("b") } $else { println("none") } }'
 		expected: 'b\n'
 	},
 	DefineCase{
 		name:     'else-if chain: no flags set'
 		defines:  []
-		code:     r'fn main() { $if a { println("a") } $else $if b { println("b") } $else { println("none") } }'
+		code:     r'fn main() { $if @d.a { println("a") } $else $if @d.b { println("b") } $else { println("none") } }'
 		expected: 'none\n'
 	},
 	DefineCase{
@@ -144,7 +144,7 @@ fn main() { println(game_timeout) }'
 	DefineCase{
 		name:     r'inline $if expr: -d flag'
 		defines:  ['-d', 'myflag']
-		code:     r'x :: $if myflag { 42 } $else { 0 }; fn main() { println(x) }'
+		code:     r'x :: $if @d.myflag { 42 } $else { 0 }; fn main() { println(x) }'
 		expected: '42\n'
 	},
 	DefineCase{
@@ -156,13 +156,13 @@ fn main() { println(game_timeout) }'
 	DefineCase{
 		name:     r'inline $if expr: undefined @d in untaken branch'
 		defines:  []
-		code:     r'x :: $if timeout { @d.timeout } $else { 10 }; fn main() { println(x) }'
+		code:     r'x :: $if @d.timeout { @d.timeout } $else { 10 }; fn main() { println(x) }'
 		expected: '10\n'
 	},
 	DefineCase{
 		name:     r'inline $if expr: defined @d in taken branch'
 		defines:  ['-d', 'timeout=5']
-		code:     r'x :: $if timeout { @d.timeout } $else { 10 }; fn main() { println(x) }'
+		code:     r'x :: $if @d.timeout { @d.timeout } $else { 10 }; fn main() { println(x) }'
 		expected: '5\n'
 	},
 ]
@@ -211,4 +211,14 @@ fn test_undefined_define_error() {
 	assert res.exit_code != 0, 'expected non-zero exit for undefined define'
 	assert res.output.contains('undefined compile-time define `@d.missing`'), 'expected error message about undefined define, got: ${res.output}'
 	eprintln('[OK] undefined define error')
+}
+
+fn test_bare_if_for_define_errors() {
+	w_bin := build_w()
+
+	// `$if myflag` with `myflag` declared via `-d` is not allowed.
+	res := os.execute('"${w_bin}" "-d" "myflag" -e \'fn main() { \$if myflag { println("yes") } \$else { println("no") } }\'')
+	assert res.exit_code != 0, 'expected non-zero exit for bare \$if with -d flag'
+	assert res.output.contains('`\$if myflag { ... }` is not allowed'), 'expected error message hinting `\$if @d.myflag`, got: ${res.output}'
+	eprintln('[OK] bare \$if with -d flag is rejected')
 }
