@@ -364,21 +364,13 @@ This is probably OK if it is something guarded by compile time logic like:
 
 	if w.is_type_ident(ident) {
 		next_kind := p.peek(1).kind
-		// A type ident followed by `(` is a function call e.g. C FFI functions defined via `$foreign`.
-		// TODO: make sure we check/error that W functions can not be declared with PascalCase, camelCase, kebab-case etc.
 		if next_kind == .lpar {
+			// A type ident followed by `(` is a function call e.g. C FFI functions defined via `$foreign`
+			// TODO: make sure we check/error that W functions can not be declared with PascalCase, camelCase, kebab-case etc.
 			return p.ast.make_expr(ident_expr)
-		}
-		// A type ident followed by `.` could be an enum field access (e.g. `Type.circle`).
-		// Check if the type is an enum and return a plain IdentExpr so the infix `.` handler
-		// creates a MemberExpr.
-		if next_kind == .dot {
-			type_opt, _ := p.facts.find_type(ident, p.facts.key)
-			if type_obj := type_opt {
-				if type_obj is types.Enum {
-					return p.ast.make_expr(ident_expr)
-				}
-			}
+		} else if next_kind == .dot {
+			// A type ident followed by `.` is some kind of member access expression
+			return p.ast.make_expr(ident_expr)
 		}
 		return p.union_or_struct_init_expr()
 	}
@@ -901,10 +893,12 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 	}
 
 	mut decl_data := p.state.decl_stack.pop()
+	mut is_anonymous := false
 	// Guarantees an ident for *all* functions
 	ident := if p.match(.ident) {
 		p.peek(-1).lexeme
 	} else {
+		is_anonymous = true
 		if decl_data.ident == '' || decl_data.ident == scope_def_id.all_after_last('.') {
 			p.state.anonymous++
 			'anon_${p.state.anonymous}'
@@ -1129,15 +1123,16 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 			is_scoped: false
 		})
 		return p.ast.make_expr(ast.FnExpr{
-			pos:         start_pos
-			ident:       ident
-			scope_id:    scope_def_id
-			is_method:   is_method
-			captures:    captures
-			params:      parameters
-			body:        foreign_body
-			return_type: return_type
-			foreign:     ast.Foreign{
+			pos:          start_pos
+			ident:        ident
+			scope_id:     scope_def_id
+			is_method:    is_method
+			is_anonymous: is_anonymous
+			captures:     captures
+			params:       parameters
+			body:         foreign_body
+			return_type:  return_type
+			foreign:      ast.Foreign{
 				lib:    foreign_lib
 				symbol: foreign_symbol
 			}
@@ -1154,14 +1149,15 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 	}
 
 	return p.ast.make_expr(ast.FnExpr{
-		pos:         start_pos
-		ident:       ident
-		scope_id:    scope_def_id
-		is_method:   is_method
-		captures:    captures
-		params:      parameters
-		body:        body
-		return_type: return_type
+		pos:          start_pos
+		ident:        ident
+		scope_id:     scope_def_id
+		is_method:    is_method
+		is_anonymous: is_anonymous
+		captures:     captures
+		params:       parameters
+		body:         body
+		return_type:  return_type
 	})
 }
 
@@ -1294,18 +1290,15 @@ pub fn (mut p Parser) union_or_struct_init_expr() ast.ExprId {
 
 	mut is_union := false
 	if p.mode == .normal {
-		// TODO: should probably be in a CAT check step - not checked in CI/tests currently
-		type_type, _ := p.facts.find_type_or_error(ident.lexeme, p.facts.key) or {
-			return p.error_expr('(${@FILE_LINE}) expected struct or union type for "${ident.lexeme}" but no type was found: ${err.msg()}',
-				pos: start_pos
-			)
-		}
-		if type_type is types.Union {
-			is_union = true
-		} else if type_type !is types.Struct {
-			return p.error_expr('(${@FILE_LINE}) expected struct or union type for "${ident.lexeme}" got "${type_type.type_name()}" instead',
-				pos: start_pos
-			)
+		type_opt, _ := p.facts.find_type(ident.lexeme, p.facts.key)
+		if type_type := type_opt {
+			if type_type is types.Union {
+				is_union = true
+			} else if type_type !is types.Struct {
+				return p.error_expr('(${@FILE_LINE}) expected struct or union type for "${ident.lexeme}" got "${type_type.type_name()}" instead',
+					pos: start_pos
+				)
+			}
 		}
 	}
 

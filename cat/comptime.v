@@ -7,7 +7,7 @@ import w.vm
 import w.ast
 import w.lexer
 import w.parser
-import w.facts as _ { Facts, ScopeKey, StatsComptime }
+import w.facts as _ { Facts, Scope, ScopeKey, StatsComptime }
 import w.types
 import w.bytecode as bc
 import w.errors
@@ -165,16 +165,15 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 							c.facts.stats.comptime.if_expr--
 							if_expr := code_ast.expr(value_expr.expr)
 							if if_expr is ast.IfExpr {
-								bc_value := c.comptime_eval_bool(mut code_ast, if_expr.cond)!
-								branch := if bc_value { if_expr.body } else { if_expr.else }
-								if branch != ast.c_nothing {
-									block := code_ast.stmt(branch) as ast.BlockStmt
-									if block.body.len > 0 {
-										last_stmt := code_ast.stmt(block.body.last())
-										if last_stmt is ast.ExprStmt {
-											val = last_stmt.expr
-										}
+								c.eval = ComptimeEval{}
+								value_expr_id := c.comptime_if_expr(mut code_ast, if_expr)!
+								if value_expr_id != ast.c_nothing {
+									resolved := code_ast.expr(value_expr_id)
+									if resolved is ast.FnExpr && !resolved.is_method {
+										rebind_anon_fn(mut code_ast, value_expr_id, resolved,
+											stmt.ident, stmt.scope_id)
 									}
+									val = value_expr_id
 								}
 							}
 						}
@@ -500,6 +499,79 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	c.facts.modules[alias] = module_ast
 }
 
+// move_block_body relocates `block`'s stmts into the scope at `to_scope_id`.
+fn (mut c Cat) move_block_body(mut code_ast ast.AST, block ast.BlockStmt, to_scope_id string) ! {
+	if block.scope_id == '' {
+		panic('(${@FILE_LINE}) move_block_body: block has empty scope_id')
+	}
+	if block.scope_id == to_scope_id {
+		panic('(${@FILE_LINE}) move_block_body: can not move block into to itself')
+	}
+	mut from_scope := c.facts.scopes[block.scope_id] or { return }
+	mut to_scope := c.facts.scope(ScopeKey.from_id(to_scope_id))
+	for stmt_id in block.body {
+		stmt := code_ast.stmt(stmt_id)
+		match stmt {
+			ast.DeclStmt {
+				value := code_ast.expr(stmt.value)
+				if obj := from_scope.find(stmt.ident) {
+					moved_obj := if value is ast.FnExpr && !value.is_method {
+						types.Object(types.Type(value.type()))
+					} else {
+						obj
+					}
+					c.move_scope_entry(mut from_scope, mut to_scope, stmt.ident, moved_obj)!
+				}
+				code_ast.set_stmt(stmt_id, ast.DeclStmt{
+					...stmt
+					scope_id: to_scope_id
+				})
+				if value is ast.FnExpr {
+					code_ast.set_expr(stmt.value, ast.FnExpr{
+						...value
+						scope_id: to_scope_id
+					})
+				}
+			}
+			ast.UnionOrStructDeclStmt {
+				if obj := from_scope.find(stmt.ident) {
+					c.move_scope_entry(mut from_scope, mut to_scope, stmt.ident, obj)!
+				}
+				code_ast.set_stmt(stmt_id, ast.UnionOrStructDeclStmt{
+					...stmt
+					scope_id: to_scope_id
+				})
+			}
+			ast.EnumDeclStmt {
+				if obj := from_scope.find(stmt.ident) {
+					c.move_scope_entry(mut from_scope, mut to_scope, stmt.ident, obj)!
+				}
+				code_ast.set_stmt(stmt_id, ast.EnumDeclStmt{
+					...stmt
+					scope_id: to_scope_id
+				})
+			}
+			ast.AliasDeclStmt {
+				if obj := from_scope.find(stmt.ident) {
+					c.move_scope_entry(mut from_scope, mut to_scope, stmt.ident, obj)!
+				}
+				code_ast.set_stmt(stmt_id, ast.AliasDeclStmt{
+					...stmt
+					scope_id: to_scope_id
+				})
+			}
+			else {}
+		}
+	}
+}
+
+fn (c &Cat) move_scope_entry(mut from Scope, mut to Scope, ident string, obj types.Object) ! {
+	to.insert(ident, obj) or {
+		return error('(${@FILE_LINE}) moved decl "${ident}" conflicts with existing entry in destination scope "${to.name}": ${err.msg()}')
+	}
+	from.objects.delete(ident)
+}
+
 // comptime_if evaluates a compile time `$if` condition and returns the AST element from the body of the evaluation.
 fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.StmtId {
 	$if trace_comptime ? {
@@ -511,15 +583,11 @@ fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.S
 	expr_stmt := (code_ast.stmt(stmt.stmt) as ast.ExprStmt)
 	if_stmt := (code_ast.expr(expr_stmt.expr) as ast.IfExpr)
 
-	bc_value := c.comptime_eval_bool(mut code_ast, if_stmt.cond)!
+	bc_value := c.comptime_if_eval_condition(mut code_ast, if_stmt.cond)!
 
-	mut stmts := []ast.StmtId{}
+	mut picked := ast.BlockStmt{}
 	if bc_value {
-		// $if condition is true; take its body
-		body_block := code_ast.stmt(if_stmt.body) as ast.BlockStmt
-		for body_stmt_id in body_block.body {
-			stmts << body_stmt_id
-		}
+		picked = code_ast.stmt(if_stmt.body) as ast.BlockStmt
 		// subtract stats for untaken $else $if and $else branches
 		for ei in if_stmt.elseif {
 			cs := comptime_stats(&code_ast, ast.Node(ei.body))
@@ -537,12 +605,9 @@ fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.S
 		// try $else $if branches
 		mut found := false
 		for i, ei in if_stmt.elseif {
-			ei_value := c.comptime_eval_bool(mut code_ast, ei.cond)!
+			ei_value := c.comptime_if_eval_condition(mut code_ast, ei.cond)!
 			if ei_value {
-				body_block := code_ast.stmt(ei.body) as ast.BlockStmt
-				for body_stmt_id in body_block.body {
-					stmts << body_stmt_id
-				}
+				picked = code_ast.stmt(ei.body) as ast.BlockStmt
 				// subtract stats for remaining untaken branches
 				for j := i + 1; j < if_stmt.elseif.len; j++ {
 					cs_rem := comptime_stats(&code_ast, ast.Node(if_stmt.elseif[j].body))
@@ -562,13 +627,128 @@ fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.S
 
 		// $else branch
 		if !found && if_stmt.else != ast.c_nothing {
-			body_block := code_ast.stmt(if_stmt.else) as ast.BlockStmt
-			for body_stmt_id in body_block.body {
-				stmts << body_stmt_id
-			}
+			picked = code_ast.stmt(if_stmt.else) as ast.BlockStmt
 		}
 	}
-	return stmts
+	if picked.scope_id == '' {
+		// No body remaining can happen for bodies with only comptime statement(s) e.g.:
+		// ```w
+		// debug :: true
+		// $if debug {
+		//    $println('debug mode is on')
+		// }
+		// ```
+		return []
+	}
+	c.move_block_body(mut code_ast, picked, stmt.scope_id)!
+	return picked.body
+}
+
+// rebind_anon_fn rewrites an anonymous function `FnExpr`
+fn rebind_anon_fn(mut code_ast ast.AST, expr_id ast.ExprId, fn_expr ast.FnExpr, decl_ident string, decl_scope_id string) {
+	assert fn_expr.is_anonymous, '(${@FILE_LINE}) rebind_anon_fn called on non-anonymous fn `${fn_expr.ident}`'
+	code_ast.set_expr(expr_id, ast.FnExpr{
+		...fn_expr
+		ident:    decl_ident
+		scope_id: decl_scope_id
+	})
+}
+
+// comptime_block_prepare_eval returns the value expression at the end of `stmt_id` (expected to be an ast.BlockStmt).
+// Other statements (everything before the end/tail statement) are pushed onto `c.eval.body` to be prepare for
+// execution of the block itself.
+fn (mut c Cat) comptime_block_prepare_eval(mut code_ast ast.AST, stmt_id ast.StmtId) !ast.ExprId {
+	if stmt_id == ast.c_nothing {
+		panic('(${@FILE_LINE}) expected an ast.BlockStmt as `stmt_id` argument')
+	}
+	stmt := code_ast.stmt(stmt_id)
+	if stmt !is ast.BlockStmt {
+		panic('(${@FILE_LINE}) expected an ast.BlockStmt as `stmt_id` argument')
+	}
+	block := stmt as ast.BlockStmt
+	if block.body.len == 0 {
+		return ast.c_nothing
+	}
+	body_head := block.body[..block.body.len - 1]
+	saved_len := c.eval.body.len
+	c.eval.body << body_head
+	defer {
+		c.eval.body = c.eval.body[..saved_len]
+	}
+
+	last := code_ast.stmt(block.body.last())
+	if last is ast.ExprStmt {
+		if c.eval.body.len == 0 {
+			return last.expr
+		}
+		return c.comptime_eval_block_to_literal(mut code_ast, last.expr)!
+	}
+	if last is ast.DeclStmt {
+		value := code_ast.expr(last.value)
+		if value is ast.FnExpr {
+			// Anonymous fn at branch tail, used for `func :: $if <expr> { <block> + fn() {} } $else { ... fn() {} }`
+			return last.value
+		}
+	}
+	// Nested `$if` *statement* at end/tail is a body's "value" expression.
+	if inner_if := unwrap_if_stmt_as_expr(&code_ast, last) {
+		c.facts.stats.comptime.if_stmt--
+		return c.comptime_if_expr(mut code_ast, inner_if)!
+	}
+	return ast.c_nothing
+}
+
+// unwrap_if_stmt_as_expr returns the `IfExpr` of a `$if`-statement so it can be used
+// where a value-producing expression is expected (i.e. as the tail of a `$if`-expression
+// branch). Returns `none` if `stmt` isn't a `$if` statement.
+fn unwrap_if_stmt_as_expr(code_ast &ast.AST, stmt ast.Stmt) ?ast.IfExpr {
+	if stmt !is ast.CompTimeStmt {
+		panic('(${@FILE_LINE}) expected an ast.CompTimeStmt as `stmt` argument')
+	}
+	cs := stmt as ast.CompTimeStmt
+	if cs.ident != .if {
+		panic('(${@FILE_LINE}) expected an ast.CompTimeStmt `.if` as `stmt` argument')
+	}
+	inner := code_ast.stmt(cs.stmt)
+	if inner !is ast.ExprStmt {
+		panic('(${@FILE_LINE}) malformed ast.CompTimeStmt `.if`')
+	}
+	inner_expr := code_ast.expr((inner as ast.ExprStmt).expr)
+	if inner_expr !is ast.IfExpr {
+		panic('(${@FILE_LINE}) malformed inner ast.CompTimeStmt `.if`')
+	}
+	return inner_expr as ast.IfExpr
+}
+
+// comptime_if_expr evaluates `x :: $if { ... } $else { ... }` and returns the result `ExprId`.
+// comptime_if_expr returns `ast.c_nothing` if no branch result could be achieved.
+// comptime_if_expr also collects branch body statements via `comptime_block_prepare_eval` to prepare for execution of the branch bodies.
+fn (mut c Cat) comptime_if_expr(mut code_ast ast.AST, if_expr ast.IfExpr) !ast.ExprId {
+	bc_value := c.comptime_if_eval_condition(mut code_ast, if_expr.cond)!
+	if bc_value {
+		for ei in if_expr.elseif {
+			c.facts.stats.comptime.minus(comptime_stats(&code_ast, ast.Node(ei.body)))
+		}
+		if if_expr.else != ast.c_nothing {
+			c.facts.stats.comptime.minus(comptime_stats(&code_ast, ast.Node(if_expr.else)))
+		}
+		return c.comptime_block_prepare_eval(mut code_ast, if_expr.body)!
+	}
+	c.facts.stats.comptime.minus(comptime_stats(&code_ast, ast.Node(if_expr.body)))
+	for i, ei in if_expr.elseif {
+		ei_value := c.comptime_if_eval_condition(mut code_ast, ei.cond)!
+		if ei_value {
+			for j := i + 1; j < if_expr.elseif.len; j++ {
+				c.facts.stats.comptime.minus(comptime_stats(&code_ast, ast.Node(if_expr.elseif[j].body)))
+			}
+			if if_expr.else != ast.c_nothing {
+				c.facts.stats.comptime.minus(comptime_stats(&code_ast, ast.Node(if_expr.else)))
+			}
+			return c.comptime_block_prepare_eval(mut code_ast, ei.body)!
+		}
+		c.facts.stats.comptime.minus(comptime_stats(&code_ast, ast.Node(ei.body)))
+	}
+	return c.comptime_block_prepare_eval(mut code_ast, if_expr.else)!
 }
 
 // comptime_const_expr converts all `CompTimeConstExpr` nodes (`@namespace.ident`) to their literal values.
@@ -707,8 +887,9 @@ fn (mut c Cat) comptime_const_expr(mut code_ast ast.AST) ! {
 	}
 }
 
-// comptime_eval_bool evaluates a compile-time expression in a temporary VM and returns the boolean result.
-fn (mut c Cat) comptime_eval_bool(mut code_ast ast.AST, cond ast.ExprId) !bool {
+// comptime_if_eval_condition evaluates a compile-time `$if` expression's condition (in a temporary VM) and returns the (boolean) result.
+// comptime_if_eval_condition use `c.eval.body` for any "local" stmts that should be prepended to the final list of statements executed.
+fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId) !bool {
 	cond_expr := code_ast.expr(cond)
 	// Bare identifiers in `$if` must resolve to a `::` known constant.
 	if cond_expr is ast.IdentExpr {
@@ -763,6 +944,9 @@ fn (mut c Cat) comptime_eval_bool(mut code_ast ast.AST, cond ast.ExprId) !bool {
 		scope_id: code_ast.scope_id
 		exprs:    code_ast.exprs.clone()
 		stmts:    code_ast.stmts.clone()
+	}
+	for body_stmt_id in c.eval.body {
+		code_ast_clone.body << body_stmt_id
 	}
 	code_ast_clone.body << code_ast_clone.make_stmt(ast.ExprStmt{
 		expr: cond
@@ -1009,23 +1193,10 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 
 			if fn_return_type := fn_type.return_type {
 				return_type := fn_return_type as types.Primitive // TODO: add support for more
-				value := v.stack_last_popped()
-				rt := return_type.type
-				kind := if w.is_float_kind(rt) {
-					ast.BasicLitKind.float
-				} else if w.is_integer_kind(rt) {
-					ast.BasicLitKind.integer
-				} else if w.is_bool_kind(rt) {
-					ast.BasicLitKind.bool
-				} else {
-					return error('(${@FILE_LINE}) unsupported compile time `\$run` function "${fn_ident}" return type "${fn_return_type.ident()}"')
+				return bytecode_value_to_basic_lit(mut code_ast, return_type, v.stack_last_popped(),
+					expr.pos) or {
+					return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" return type unsupported: ${err.msg()}')
 				}
-				lit_value := if kind == .bool { (value as bool).str() } else { value.literal() }
-				return code_ast.make_expr(ast.BasicLitExpr{
-					pos:   expr.pos
-					kind:  kind
-					value: lit_value
-				})
 			} else {
 				return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" does not return a value')
 			}
@@ -1035,6 +1206,96 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 		}
 	}
 	return error('(${@FILE_LINE}) this should not happen for a CompTimeExpr')
+}
+
+// comptime_eval_block_to_literal runs `c.eval.body` followed by `result_expr` in a temporary
+// comptime VM and returns a `BasicLitExpr` carrying the last popped VM value.
+fn (mut c Cat) comptime_eval_block_to_literal(mut code_ast ast.AST, result_expr ast.ExprId) !ast.ExprId {
+	result := code_ast.expr(result_expr)
+	result_pos := result.pos_bug()
+	inferred := parser.infer_type_from_expr(c.facts, code_ast, ScopeKey.from_id(code_ast.scope_id),
+		result) or {
+		return error('(${@FILE_LINE}) cannot infer type for `\$if`-expression branch result: ${err.msg()}')
+	}
+	final_type := inferred.default_type()
+	if final_type !is types.Primitive {
+		return error('(${@FILE_LINE}) `\$if` expression branches with intermediate statements must produce a primitive value (got `${final_type.debug()}`); use `\$run` for non-primitive comptime evaluation')
+	}
+	prim := final_type as types.Primitive
+
+	wtrace := c.wtrace.bump_level()
+	mut nc := vm.make_compiler(vm.CompilerConfig{
+		wtrace: wtrace
+		facts:  c.facts
+		mode:   .comptime
+	})
+	mut clone_body := []ast.StmtId{}
+	for stmt_id in code_ast.body {
+		s := code_ast.stmt(stmt_id)
+		if s is ast.AssertStmt {
+			continue
+		}
+		if s is ast.DeclStmt && s.ident == w.c_main_fn_ident {
+			continue
+		}
+		clone_body << stmt_id
+	}
+	mut code_ast_clone := ast.AST{
+		type:     code_ast.type
+		body:     clone_body
+		scope_id: code_ast.scope_id
+		exprs:    code_ast.exprs.clone()
+		stmts:    code_ast.stmts.clone()
+	}
+	for body_stmt_id in c.eval.body {
+		code_ast_clone.body << body_stmt_id
+	}
+	code_ast_clone.body << code_ast_clone.make_stmt(ast.ExprStmt{
+		expr: result_expr
+	})
+
+	nc.init(.script)
+	nc.compile(code_ast_clone)!
+	num_locals := nc.get_peak_symbol_definitions()
+	chunk := nc.chunk()
+	name := match code_ast.type {
+		.program { w.c_program_fn_ident }
+		.module { w.c_module_fn_ident }
+	}
+	nc.shutdown()
+	closure := bc.Closure{
+		fun: bc.Fn{
+			arity:      0
+			chunk:      chunk
+			name:       name
+			num_locals: num_locals
+		}
+	}
+	mut v := vm.make(wtrace: wtrace)
+	v.run(closure) or {
+		return error('(${@FILE_LINE}) comptime evaluation of `\$if`-expression branch failed: ${err.msg()}')
+	}
+	return bytecode_value_to_basic_lit(mut code_ast, prim, v.stack_last_popped(), result_pos)!
+}
+
+// bytecode_value_to_basic_lit converts a `bc.Value` into a `BasicLitExpr` of the kind matching `prim`.
+fn bytecode_value_to_basic_lit(mut code_ast ast.AST, prim types.Primitive, value bc.Value, pos w.Pos) !ast.ExprId {
+	rt := prim.type
+	kind := if w.is_float_kind(rt) {
+		ast.BasicLitKind.float
+	} else if w.is_integer_kind(rt) {
+		ast.BasicLitKind.integer
+	} else if w.is_bool_kind(rt) {
+		ast.BasicLitKind.bool
+	} else {
+		return error('(${@FILE_LINE}) unsupported comptime result type "${prim.ident()}"')
+	}
+	lit_value := if kind == .bool { (value as bool).str() } else { value.literal() }
+	return code_ast.make_expr(ast.BasicLitExpr{
+		pos:   pos
+		kind:  kind
+		value: lit_value
+	})
 }
 
 fn (mut c Cat) comptime_walk(mut code_ast ast.AST) ! {
@@ -1147,17 +1408,16 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 							c.facts.stats.comptime.if_expr--
 							if_expr := code_ast.expr(cur_value.expr)
 							if if_expr is ast.IfExpr {
-								bc_value := c.comptime_eval_bool(mut code_ast, if_expr.cond)!
-								branch := if bc_value { if_expr.body } else { if_expr.else }
 								mut new_val := cur_stmt.value
-								if branch != ast.c_nothing {
-									block := code_ast.stmt(branch) as ast.BlockStmt
-									if block.body.len > 0 {
-										last_stmt := code_ast.stmt(block.body.last())
-										if last_stmt is ast.ExprStmt {
-											new_val = last_stmt.expr
-										}
+								c.eval = ComptimeEval{}
+								value_expr_id := c.comptime_if_expr(mut code_ast, if_expr)!
+								if value_expr_id != ast.c_nothing {
+									resolved := code_ast.expr(value_expr_id)
+									if resolved is ast.FnExpr && !resolved.is_method {
+										rebind_anon_fn(mut code_ast, value_expr_id, resolved,
+											cur_stmt.ident, cur_stmt.scope_id)
 									}
+									new_val = value_expr_id
 								}
 								code_ast.set_stmt(stmt_id, ast.DeclStmt{ ...cur_stmt, value: new_val })
 							}
@@ -1529,15 +1789,8 @@ pub fn comptime_stats_stmt(a &ast.AST, stmt ast.Stmt) StatsComptime {
 			}
 		}
 		ast.BreakStmt, ast.ContinueStmt, ast.ErrorStmt, ast.SemicolonStmt, ast.ImportStmt,
-		ast.ContextPushStmt {}
-		ast.UnionOrStructDeclStmt {
-			panic('missing implementation for UnionOrStructDeclStmt in comptime_stats_stmt')
-		}
-		ast.EnumDeclStmt {
-			panic('missing implementation for EnumDeclStmt in comptime_stats_stmt')
-		}
-		ast.AliasDeclStmt {
-			panic('missing implementation for AliasDeclStmt in comptime_stats_stmt')
+		ast.ContextPushStmt, ast.UnionOrStructDeclStmt, ast.EnumDeclStmt, ast.AliasDeclStmt {
+			// Type declarations and control-flow stmts contain no comptime constructs... yet?
 		}
 	}
 	return sc

@@ -16,6 +16,11 @@ $if time_cat ? || time_all ? {
 pub struct Checker {
 mut:
 	current_fn_return_type ?types.Type
+	fn_depth               int
+}
+
+pub fn (c &Checker) is_top_level() bool {
+	return c.fn_depth == 0
 }
 
 @[params]

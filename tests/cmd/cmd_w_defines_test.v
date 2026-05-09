@@ -98,14 +98,28 @@ fn main() { $if myflag { println("yes") } $else { println("no") } }'
 		expected: 'no\n'
 	},
 	DefineCase{
-		name:     'undefined @d in untaken branch uses default'
+		name:     'undefined @d in untaken branch uses default expression variant'
+		defines:  []
+		code:     r'game_timeout :: $if @d.timeout { @d.timeout } $else { 10 }
+fn main() { println(game_timeout) }'
+		expected: '10\n'
+	},
+	DefineCase{
+		name:     'undefined @d in untaken branch uses default statement variant'
 		defines:  []
 		code:     r'$if @d.timeout { game_timeout :: @d.timeout } $else { game_timeout :: 10 }
 fn main() { println(game_timeout) }'
 		expected: '10\n'
 	},
 	DefineCase{
-		name:     'defined @d in taken branch uses override'
+		name:     'defined @d in taken branch uses override expression variant'
+		defines:  ['-d', 'timeout=5']
+		code:     r'game_timeout :: $if @d.timeout { @d.timeout } $else { 10 }
+fn main() { println(game_timeout) }'
+		expected: '5\n'
+	},
+	DefineCase{
+		name:     'defined @d in taken branch uses override statement variant'
 		defines:  ['-d', 'timeout=5']
 		code:     r'$if @d.timeout { game_timeout :: @d.timeout } $else { game_timeout :: 10 }
 fn main() { println(game_timeout) }'
@@ -211,6 +225,96 @@ fn test_undefined_define_error() {
 	assert res.exit_code != 0, 'expected non-zero exit for undefined define'
 	assert res.output.contains('undefined compile-time define `@d.missing`'), 'expected error message about undefined define, got: ${res.output}'
 	eprintln('[OK] undefined define error')
+}
+
+fn test_compile_time_if_top_level() {
+	w_bin := build_w()
+	test_file := os.real_path('tests/vm/compile_time_if_top_level.w')
+
+	// Each case overrides `@d.mode` and asserts the printed `func(20)` result. For any
+	// `mode != 8` the `func :: $if mode == 8 { ... } $else { fn(n){ n-2 } }` else branch
+	// fires, so `func(20) == 18`. (`mode == 7/8/9` exercise multi-stmt-branch with locals
+	// and nested-`$if`-as-tail paths that aren't yet supported.)
+	cases := [
+		DefineCase{
+			name:     'mode unset (resolves to 0; func else)'
+			defines:  []
+			code:     ''
+			expected: '18\n'
+		},
+		DefineCase{
+			name:     'mode=1 (top-level if-stmt body fires on linux; func else)'
+			defines:  ['-d', 'mode=1']
+			code:     ''
+			expected: '18\n'
+		},
+		DefineCase{
+			name:     'mode=2 (top-level if-stmt cond true; func else)'
+			defines:  ['-d', 'mode=2']
+			code:     ''
+			expected: '18\n'
+		},
+		DefineCase{
+			name:     'mode=3 (top-level if-stmt fires on linux only; func else)'
+			defines:  ['-d', 'mode=3']
+			code:     ''
+			expected: '18\n'
+		},
+		DefineCase{
+			name:     'mode=4 (else-if mode==4 imports math; func else)'
+			defines:  ['-d', 'mode=4']
+			code:     ''
+			expected: '18\n'
+		},
+		DefineCase{
+			name:     'mode=5 (mode>0 loads ../parser/loaded.w; func else)'
+			defines:  ['-d', 'mode=5']
+			code:     ''
+			expected: '18\n'
+		},
+		DefineCase{
+			name:     'mode=7 (level body; func else)'
+			defines:  ['-d', 'mode=7']
+			code:     ''
+			expected: '18\n'
+		},
+		DefineCase{
+			name:     'mode=8 (func body taken; nested if-as-tail picks fn(n){n+10})'
+			defines:  ['-d', 'mode=8']
+			code:     ''
+			expected: '30\n'
+		},
+		DefineCase{
+			name:     'mode=9 (level body taken; func else)'
+			defines:  ['-d', 'mode=9']
+			code:     ''
+			expected: '18\n'
+		},
+	]
+
+	mut errs := []string{}
+	for case in cases {
+		mut args := ['"${w_bin}"']
+		for d in case.defines {
+			args << '"${d}"'
+		}
+		args << '"${test_file}"'
+		res := os.execute(args.join(' '))
+		if res.exit_code != 0 {
+			errs << '${case.name}: exit ${res.exit_code}\n${res.output}'
+			continue
+		}
+		if res.output != case.expected {
+			errs << '${case.name}: expected `${case.expected.trim_space()}`, got `${res.output.trim_space()}`'
+		}
+		eprintln('[OK] ${case.name}')
+	}
+	if errs.len > 0 {
+		for e in errs {
+			eprintln('[ERROR] ${e}')
+		}
+		assert false, '${errs.len} compile_time_if_top_level case(s) failed'
+	}
 }
 
 fn test_bare_if_for_define_errors() {

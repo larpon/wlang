@@ -6,7 +6,7 @@ import w
 import w.ast
 import w.token
 import w.types
-import w.facts as _ { ScopeKey }
+import w.facts as _ { Facts, ScopeKey }
 
 pub fn (mut p Parser) stmt() ast.StmtId {
 	if p.skip() {
@@ -131,12 +131,14 @@ pub fn (mut p Parser) block_stmt(config BlockStmtConfig) ast.StmtId {
 	defer {
 		p.facts.scope_leave(p.ast.stmt($res()))
 	}
+	scope_id := p.facts.cur_scope_id()
 
 	// return early on empty body
 	if p.match(.rcbr) {
 		return p.ast.make_stmt(ast.BlockStmt{
 			pos:       start_pos
 			is_scoped: config.is_scoped
+			scope_id:  scope_id
 		})
 	}
 	mut body := []ast.StmtId{}
@@ -153,6 +155,7 @@ pub fn (mut p Parser) block_stmt(config BlockStmtConfig) ast.StmtId {
 				pos:       start_pos
 				body:      body
 				is_scoped: config.is_scoped
+				scope_id:  scope_id
 			})
 		}
 	}
@@ -1628,9 +1631,10 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 	}
 
 	return p.ast.make_stmt(ast.CompTimeStmt{
-		pos:   start_pos
-		ident: compile_time_ident
-		stmt:  stmt
+		pos:      start_pos
+		ident:    compile_time_ident
+		stmt:     stmt
+		scope_id: p.facts.cur_scope_id()
 	})
 }
 
@@ -1872,7 +1876,10 @@ fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Typ
 		ast.UnionOrStructInitExpr {
 			struct_ident := var_value_expr.type_ident
 			type_type, scope_def := facts.find_type_or_error(struct_ident, facts.key) or {
-				panic('NOTE: (${@FILE_LINE}) this should never happen - all types should have been resolved at this point, but "${struct_ident}" was not?')
+				$if todo ? {
+					eprintln('TODO: (${@FILE_LINE}) this should never happen - all types should have been resolved at this point, but "${struct_ident}" was not? Is it inside a comptime construct?')
+				}
+				return
 			}
 			assert type_type is types.Struct || type_type is types.Union
 			var := types.Var{
@@ -1923,21 +1930,36 @@ This is probably OK if it is something guarded by compile time logic like:
 						}
 						return
 					}
-					fn_type := type_type as types.FnType
-					if fn_rt := fn_type.return_type {
-						var := types.Var{
-							ident: var_ident
-							type:  fn_rt
-						}
-						if scope.find(var_ident) == none {
-							scope.insert(var_ident, var) or {
-								return error('(${@FILE_LINE}) error inserting "${var_ident}" (CallExpr.callee) to scope "${scope.name}": ${err.msg()}')
+					match type_type {
+						types.FnType {
+							if fn_rt := type_type.return_type {
+								var := types.Var{
+									ident: var_ident
+									type:  fn_rt
+								}
+								if scope.find(var_ident) == none {
+									scope.insert(var_ident, var) or {
+										return error('(${@FILE_LINE}) error inserting "${var_ident}" (CallExpr.callee FnType) to scope "${scope.name}": ${err.msg()}')
+									}
+								}
+							} else {
+								return error('(${@FILE_LINE}) error function "${ident}" does not return anything and a result can not be assigned to "${var_ident}"')
 							}
-						} else {
-							// return error('(${@FILE_LINE}) error "${var_ident}" (CallExpr) already registered in scope ${scope.name}')
 						}
-					} else {
-						return error('(${@FILE_LINE}) error function "${ident}" does not return anything and a result can not be assigned to "${var_ident}"')
+						types.Alias {
+							// `MyInt(42)` where `MyInt` is an `alias` cast, not a fn call
+							if scope.find(var_ident) == none {
+								scope.insert(var_ident, types.Var{
+									ident: var_ident
+									type:  type_type
+								}) or {
+									return error('(${@FILE_LINE}) error inserting "${var_ident}" (CallExpr.callee Alias) to scope "${scope.name}": ${err.msg()}')
+								}
+							}
+						}
+						else {
+							return error('(${@FILE_LINE}) error "${ident}" is a ${type_type.type_name().all_after_last('.')}; cannot be called or cast')
+						}
 					}
 				}
 				ast.MemberExpr {
@@ -2032,8 +2054,12 @@ This is probably OK if it is something guarded by compile time logic like:
 						return
 					}
 				}
+
 				var_type, var_scope := facts.find_var_or_error(ident, facts.key) or {
-					return error('(${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}')
+					$if todo ? {
+						eprintln('TODO: (${@FILE_LINE}) this should never happen - all types should have been resolved at this point, but "${ident}" was not? Is it inside a comptime construct?')
+					}
+					return
 				}
 
 				if var_type.type is types.Struct {
@@ -2115,6 +2141,12 @@ This is probably OK if it is something guarded by compile time logic like:
 			}
 		}
 		ast.CompTimeExpr {
+			if var_value_expr.ident == .if {
+				// Infer `x` in `x :: $if <expr> { <stmts> } $else { <stmts> }`
+				p.register_comptime_if_decl(decl_stmt, var_value_expr) or {
+					return error('(${@FILE_LINE}) ${err.msg()}')
+				}
+			}
 			if var_value_expr.ident == .run {
 				inner_expr := p.ast.expr(var_value_expr.expr)
 				if inner_expr is ast.CallExpr {
@@ -2199,4 +2231,106 @@ This is probably OK if it is something guarded by compile time logic like:
 			// panic('missing handling: ${var_value_expr}')
 		}
 	}
+}
+
+// register_comptime_if_decl infers the type of `x` in `x :: $if ... { ... } $else { ... }`.
+fn (mut p Parser) register_comptime_if_decl(decl_stmt ast.DeclStmt, value_expr ast.CompTimeExpr) ! {
+	if_expr := p.ast.expr(value_expr.expr)
+	if if_expr !is ast.IfExpr {
+		return
+	}
+	ie := if_expr as ast.IfExpr
+	mut ref_type := infer_branch_result_type(p.facts, p.ast, p.facts.key, ie.body) or {
+		types.c_type_unknown
+	}
+	if ref_type.is_unknown() {
+		for ei in ie.elseif {
+			if t := infer_branch_result_type(p.facts, p.ast, p.facts.key, ei.body) {
+				ref_type = t
+				break
+			}
+		}
+	}
+	if ref_type.is_unknown() && ie.else != ast.c_nothing {
+		if t := infer_branch_result_type(p.facts, p.ast, p.facts.key, ie.else) {
+			ref_type = t
+		}
+	}
+	if ref_type.is_unknown() {
+		return
+	}
+	mut scope := p.facts.scope(p.facts.key)
+	if scope.find(decl_stmt.ident) != none {
+		return
+	}
+	if ref_type is types.FnType {
+		scope.insert(decl_stmt.ident, types.Type(ref_type)) or {
+			return error('error inserting "${decl_stmt.ident}" (`\$if` expression FnType) to scope "${scope.name}": ${err.msg()}')
+		}
+	} else {
+		scope.insert(decl_stmt.ident, types.Var{
+			ident: decl_stmt.ident
+			type:  ref_type.default_type()
+		}) or {
+			return error('error inserting "${decl_stmt.ident}" (`\$if` expression Var) to scope "${scope.name}": ${err.msg()}')
+		}
+	}
+}
+
+// infer_branch_result_type infers (or `none`) the type produced by a `$if` expression branch.
+pub fn infer_branch_result_type(facts &Facts, code_ast &ast.AST, key ScopeKey, branch_stmt_id ast.StmtId) ?types.Type {
+	if branch_stmt_id == ast.c_nothing {
+		return none
+	}
+	branch_stmt := code_ast.stmt(branch_stmt_id)
+	if branch_stmt !is ast.BlockStmt {
+		return none
+	}
+	block := branch_stmt as ast.BlockStmt
+	if block.body.len == 0 {
+		return none
+	}
+	last := code_ast.stmt(block.body.last())
+	match last {
+		ast.ExprStmt {
+			return infer_type_from_expr(facts, code_ast, key, code_ast.expr(last.expr)) or {
+				return none
+			}
+		}
+		ast.DeclStmt {
+			value := code_ast.expr(last.value)
+			if value is ast.FnExpr {
+				return types.Type(value.type())
+			}
+		}
+		ast.CompTimeStmt {
+			if last.ident != .if {
+				return none
+			}
+			inner_stmt := code_ast.stmt(last.stmt)
+			if inner_stmt !is ast.ExprStmt {
+				return none
+			}
+			inner_expr := code_ast.expr((inner_stmt as ast.ExprStmt).expr)
+			if inner_expr !is ast.IfExpr {
+				return none
+			}
+			ie := inner_expr as ast.IfExpr
+			if t := infer_branch_result_type(facts, code_ast, key, ie.body) {
+				return t
+			}
+			for ei in ie.elseif {
+				if t := infer_branch_result_type(facts, code_ast, key, ei.body) {
+					return t
+				}
+			}
+			if ie.else != ast.c_nothing {
+				if t := infer_branch_result_type(facts, code_ast, key, ie.else) {
+					return t
+				}
+			}
+		}
+		else {}
+	}
+	return none
 }

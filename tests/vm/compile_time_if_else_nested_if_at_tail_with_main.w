@@ -1,0 +1,22 @@
+// All branches of the outer `$if` end with a nested `$if` whose own
+// branches produce anonymous fns. The outer `pick`'s type must be
+// pre-registered at parse time by recursing into the nested `$if`.
+pick :: $if @os.linux {
+  $if @os.linux {
+    fn(n int) int { return n + 1 }
+  } $else {
+    fn(n int) int { return n + 2 }
+  }
+} $else {
+  $if @os.linux {
+    fn(n int) int { return n + 3 }
+  } $else {
+    fn(n int) int { return n + 4 }
+  }
+}
+
+fn main() {
+  v := pick(10)
+  println(v)
+  assert v == 11
+}

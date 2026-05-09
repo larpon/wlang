@@ -52,6 +52,12 @@ struct ComptimeState {
 	calls u16
 }
 
+// ComptimeEval holds data for dynamic evaluation one block of W code.
+pub struct ComptimeEval {
+pub mut:
+	body []ast.StmtId
+}
+
 pub struct Cat {
 mut:
 	facts          &Facts
@@ -61,6 +67,7 @@ mut:
 	module_solver  dag.Solver // accumulates imports for cycle detection. Not saved/restored in ComptimeState intentionally.
 	pre_parsed     map[string]PreParsedFile
 	checker        Checker
+	eval           ComptimeEval
 }
 
 fn (mut c Cat) push_comptime_state() {
@@ -395,13 +402,24 @@ fn (mut c Cat) register_missing_types(code_ast ast.AST, body []ast.StmtId) ! {
 					ast.CallExpr {
 						callee := code_ast.expr(value.callee)
 						if callee is ast.IdentExpr {
-							c.try_register_call_decl(stmt.scope_id, stmt.ident, callee.value)!
+							c.register_missing_call_decl(stmt.scope_id, stmt.ident, callee.value)!
 						} else if callee is ast.MemberExpr {
 							left_expr := code_ast.expr(callee.left)
 							if left_expr is ast.IdentExpr {
-								c.try_register_module_call_decl(stmt.scope_id, stmt.ident,
+								c.register_missing_module_call_decl(stmt.scope_id, stmt.ident,
 									left_expr.value, callee.ident)!
 							}
+						}
+					}
+					ast.UnionOrStructInitExpr {
+						c.register_missing_struct_init_decl(stmt.scope_id, stmt.ident,
+							value.type_ident)!
+					}
+					ast.MemberExpr {
+						left_expr := code_ast.expr(value.left)
+						if left_expr is ast.IdentExpr {
+							c.register_missing_member_decl(stmt.scope_id, stmt.ident,
+								left_expr.value)!
 						}
 					}
 					ast.CompTimeExpr {
@@ -416,6 +434,35 @@ fn (mut c Cat) register_missing_types(code_ast ast.AST, body []ast.StmtId) ! {
 					else {}
 				}
 			}
+			ast.UnionOrStructDeclStmt {
+				c.register_missing_decl_type(stmt.scope_id, stmt.ident, stmt.type())!
+			}
+			ast.EnumDeclStmt {
+				mut fields := []types.EnumField{}
+				mut running := i64(0)
+				for f in stmt.fields {
+					if f.value != ast.c_nothing {
+						v := code_ast.expr(f.value)
+						if v is ast.BasicLitExpr && v.kind == .integer {
+							running = v.value.i64()
+						}
+					}
+					fields << types.EnumField{
+						ident: f.ident
+						value: running
+					}
+					running++
+				}
+				enum_type := types.Type(types.Enum{
+					ident:   stmt.ident
+					as_type: stmt.as_type
+					fields:  fields
+				})
+				c.register_missing_decl_type(stmt.scope_id, stmt.ident, enum_type)!
+			}
+			ast.AliasDeclStmt {
+				c.register_missing_decl_type(stmt.scope_id, stmt.ident, stmt.type())!
+			}
 			ast.CompTimeStmt {
 				// NOTE: some illegal constructs may leave CompTimeStmt(s) unresolved.
 				// We "forward" those to the checker which should catch anything rewrite_enum_value_exprsid falling through.
@@ -426,7 +473,64 @@ fn (mut c Cat) register_missing_types(code_ast ast.AST, body []ast.StmtId) ! {
 	}
 }
 
-fn (mut c Cat) try_register_call_decl(scope_id string, var_ident string, callee_ident string) ! {
+// register_missing_struct_init_decl registers `var_ident` as a `types.Var` of `type_ident`.
+fn (mut c Cat) register_missing_struct_init_decl(scope_id string, var_ident string, type_ident string) ! {
+	mut scope := c.facts.scopes[scope_id] or { return }
+	if scope.find(var_ident) != none {
+		return
+	}
+	sk := ScopeKey.from_id(scope_id)
+	type_opt, scope_def := c.facts.find_type(type_ident, sk)
+	if type_type := type_opt {
+		if type_type is types.Struct || type_type is types.Union {
+			scope.insert(var_ident, types.Var{
+				ident: var_ident
+				type:  types.TRef{
+					scope_id: scope_def.name
+					ident:    type_ident
+				}
+			}) or {
+				return error('(${@FILE_LINE}) error inserting "${var_ident}" (UnionOrStructInitExpr) to scope "${scope.name}": ${err.msg()}')
+			}
+		}
+	}
+}
+
+// register_missing_member_decl registers `var_ident` as a `types.Var` of `type_ident`.
+fn (mut c Cat) register_missing_member_decl(scope_id string, var_ident string, type_ident string) ! {
+	mut scope := c.facts.scopes[scope_id] or { return }
+	if scope.find(var_ident) != none {
+		return
+	}
+	sk := ScopeKey.from_id(scope_id)
+	type_opt, type_scope := c.facts.find_type(type_ident, sk)
+	if type_type := type_opt {
+		if type_type is types.Enum {
+			scope.insert(var_ident, types.Var{
+				ident: var_ident
+				type:  types.TRef{
+					scope_id: type_scope.name
+					ident:    type_type.ident
+				}
+			}) or {
+				return error('(${@FILE_LINE}) error inserting "${var_ident}" (MemberExpr enum) to scope "${scope.name}": ${err.msg()}')
+			}
+		}
+	}
+}
+
+// register_missing_decl_type registers `ident` as `type` in the scope at `scope_id`.
+fn (mut c Cat) register_missing_decl_type(scope_id string, ident string, type types.Type) ! {
+	mut scope := c.facts.scopes[scope_id] or { return }
+	if scope.find(ident) != none {
+		return
+	}
+	scope.insert(ident, type) or {
+		return error('(${@FILE_LINE}) error inserting type "${ident}" to scope "${scope.name}": ${err.msg()}')
+	}
+}
+
+fn (mut c Cat) register_missing_call_decl(scope_id string, var_ident string, callee_ident string) ! {
 	mut scope := c.facts.scopes[scope_id] or { return }
 	if scope.find(var_ident) != none {
 		return
@@ -450,7 +554,7 @@ fn (mut c Cat) try_register_call_decl(scope_id string, var_ident string, callee_
 	}
 }
 
-fn (mut c Cat) try_register_module_call_decl(scope_id string, var_ident string, module_ident string, fn_ident string) ! {
+fn (mut c Cat) register_missing_module_call_decl(scope_id string, var_ident string, module_ident string, fn_ident string) ! {
 	mut scope := c.facts.scopes[scope_id] or { return }
 	if scope.find(var_ident) != none {
 		return
@@ -1007,6 +1111,38 @@ fn (mut c Cat) rewrite_enum_value_exprs(mut code_ast ast.AST) {
 						pos: expr.pos
 					)
 				}
+			}
+		}
+	}
+}
+
+// rewrite_alias_calls rewrites `MyAlias(x)` `CallExpr` into a `CastExpr` if the callee resolves to a `types.Alias`.
+fn (mut c Cat) rewrite_alias_calls(mut code_ast ast.AST) {
+	for i := 1; i < code_ast.exprs.len; i++ {
+		expr := code_ast.exprs[i]
+		if expr !is ast.CallExpr {
+			continue
+		}
+		call := expr as ast.CallExpr
+		callee := code_ast.expr(call.callee)
+		if callee !is ast.IdentExpr {
+			continue
+		}
+		ident := (callee as ast.IdentExpr)
+		type_opt, _ := c.facts.find_type(ident.value, ScopeKey.from_id(ident.scope_id))
+		if t := type_opt {
+			if t is types.Alias {
+				if call.args.len != 1 {
+					code_ast.errors << w.make_error(.cat, 'cast `${ident.value}(...)` must have exactly one argument',
+						pos: call.pos
+					)
+					continue
+				}
+				code_ast.set_expr(ast.ExprId(u32(i)), ast.CastExpr{
+					pos:  call.pos
+					type: t
+					expr: call.args[0]
+				})
 			}
 		}
 	}
@@ -1625,6 +1761,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	mut facts := c.facts
 
 	c.rewrite_enum_value_exprs(mut code_ast)
+	c.rewrite_alias_calls(mut code_ast)
 	c.rewrite_array_exprs(mut code_ast)
 	c.rewrite_heap_struct_inits(mut code_ast)
 

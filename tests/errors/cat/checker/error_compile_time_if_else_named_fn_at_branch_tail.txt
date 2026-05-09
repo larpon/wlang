@@ -1,0 +1,6 @@
+error_compile_time_if_else_named_fn_at_branch_tail.w:2:3: error: `$if` expression branches should end with *anonymous* fn expressions
+{
+  fn pick() int {
+  ~~
+details:
+Use `fn(...) ... { ... }` instead of the named declaration `fn pick(...) ... { ... }` as the last expression

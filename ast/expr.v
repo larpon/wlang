@@ -552,15 +552,16 @@ pub:
 // fn<ident>([<captures>])(<params>) <type> <{<body>}>
 pub struct FnExpr {
 pub mut:
-	pos         w.Pos
-	ident       string
-	body        StmtId
-	scope_id    string
-	params      []FnParameter
-	captures    []string
-	is_method   bool // if `true`, the first `FnParameter` will be the receiver (use `FnExpr.receiver()` method)
-	return_type ?types.Type
-	foreign     ?Foreign
+	pos          w.Pos
+	ident        string
+	body         StmtId
+	scope_id     string
+	params       []FnParameter
+	captures     []string
+	is_method    bool // if `true`, the first `FnParameter` will be the receiver (use `FnExpr.receiver()` method)
+	is_anonymous bool // `true` for `fn() ... { ... }`)
+	return_type  ?types.Type
+	foreign      ?Foreign
 }
 
 // nil

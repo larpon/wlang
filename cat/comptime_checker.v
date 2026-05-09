@@ -4,7 +4,9 @@ module cat
 
 import w
 import w.ast
+import w.parser
 import w.types
+import w.facts as _ { ScopeKey }
 
 $if time_cat ? || time_all ? {
 	import time
@@ -25,7 +27,60 @@ fn (mut c Cat) comptime_checker(mut code_ast ast.AST, config CheckerConfig) ! {
 	c.check_comptime_body(mut code_ast, code_ast.body)
 }
 
-// check_comptime_body checks every statement in `body` once.
+// check_top_level_if_stmt checks every branch of a top-level `$if` statement.
+fn (mut c Cat) check_top_level_if_stmt(mut code_ast ast.AST, stmt ast.CompTimeStmt) {
+	inner := code_ast.stmt(stmt.stmt)
+	if inner !is ast.ExprStmt {
+		return
+	}
+	expr_stmt := inner as ast.ExprStmt
+	if_expr := code_ast.expr(expr_stmt.expr)
+	if if_expr !is ast.IfExpr {
+		return
+	}
+	ie := if_expr as ast.IfExpr
+	c.check_top_level_if_branch(mut code_ast, ie.body)
+	for ei in ie.elseif {
+		c.check_top_level_if_branch(mut code_ast, ei.body)
+	}
+	if ie.else != ast.c_nothing {
+		c.check_top_level_if_branch(mut code_ast, ie.else)
+	}
+}
+
+fn (mut c Cat) check_top_level_if_branch(mut code_ast ast.AST, branch_stmt_id ast.StmtId) {
+	if branch_stmt_id == ast.c_nothing {
+		return
+	}
+	branch_stmt := code_ast.stmt(branch_stmt_id)
+	if branch_stmt !is ast.BlockStmt {
+		return
+	}
+	block := branch_stmt as ast.BlockStmt
+	outer_scope := c.facts.scope(ScopeKey.from_id(code_ast.scope_id))
+	for inner_stmt_id in block.body {
+		inner := code_ast.stmt(inner_stmt_id)
+		match inner {
+			ast.DeclStmt {
+				if existing := outer_scope.find(inner.ident) {
+					code_ast.errors << w.make_error(.cat, '`\$if` branch "${inner.ident}" redeclares an existing ${existing.type_name().all_after_last('.')} in the surrounding scope "${outer_scope.name}"',
+						pos:     inner.pos
+						details: w.Details{
+							text: 'remove the outer "${inner.ident}" declaration, or rename the one inside the `\$if` branch'
+						}
+					)
+				}
+			}
+			ast.CompTimeStmt {
+				if inner.ident == .if {
+					c.check_top_level_if_stmt(mut code_ast, inner)
+				}
+			}
+			else {}
+		}
+	}
+}
+
 fn (mut c Cat) check_comptime_body(mut code_ast ast.AST, body []ast.StmtId) {
 	for stmt_id in body {
 		c.check_comptime_stmt(mut code_ast, code_ast.stmt(stmt_id))
@@ -34,6 +89,11 @@ fn (mut c Cat) check_comptime_body(mut code_ast ast.AST, body []ast.StmtId) {
 
 fn (mut c Cat) check_comptime_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 	match stmt {
+		ast.CompTimeStmt {
+			if stmt.ident == .if && c.checker.is_top_level() && c.facts.stats.comptime.if_stmt > 0 {
+				c.check_top_level_if_stmt(mut code_ast, stmt)
+			}
+		}
 		ast.DeclStmt {
 			val := code_ast.expr(stmt.value)
 			if val is ast.FnExpr {
@@ -43,14 +103,24 @@ fn (mut c Cat) check_comptime_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 				c.check_primitive_receiver(mut code_ast, val)
 				saved := c.checker.current_fn_return_type
 				c.checker.current_fn_return_type = val.return_type
+				c.checker.fn_depth++
 				block := code_ast.stmt(val.body)
 				if block is ast.BlockStmt {
 					c.check_comptime_body(mut code_ast, block.body)
 				}
+				c.checker.fn_depth--
 				c.checker.current_fn_return_type = saved
+			} else if val is ast.CompTimeExpr {
+				if val.ident == .if {
+					inner := code_ast.expr(val.expr)
+					if inner is ast.IfExpr {
+						c.check_comptime_if_branches(mut code_ast, inner)
+					}
+				}
 			}
 		}
 		ast.UnionOrStructDeclStmt {
+			// TODO: use w.* consts instead of stings here
 			kind := if stmt.is_union { 'union' } else { 'struct' }
 			c.check_type_decl_case(mut code_ast, kind, stmt.ident, stmt.pos)
 		}
@@ -143,6 +213,91 @@ fn (c &Cat) check_type_decl_case(mut code_ast ast.AST, kind string, ident string
 	code_ast.errors << w.make_error(.cat, '${kind} `${ident}` must use PascalCase (e.g. `${ident.capitalize()}`)',
 		pos: pos
 	)
+}
+
+// check_comptime_if_branches verifies every branch of a `$if` *expression* has a last
+// expression value compatible with the first inferable branch's type.
+fn (mut c Cat) check_comptime_if_branches(mut code_ast ast.AST, if_expr ast.IfExpr) {
+	c.check_if_else_body_end_stmt(mut code_ast, if_expr.body)
+	for ei in if_expr.elseif {
+		c.check_if_else_body_end_stmt(mut code_ast, ei.body)
+	}
+	if if_expr.else != ast.c_nothing {
+		c.check_if_else_body_end_stmt(mut code_ast, if_expr.else)
+	}
+
+	key := ScopeKey.from_id(code_ast.scope_id)
+	mut ref_type := parser.infer_branch_result_type(c.facts, code_ast, key, if_expr.body) or {
+		types.c_type_unknown
+	}
+	if ref_type.is_unknown() {
+		for ei in if_expr.elseif {
+			if t := parser.infer_branch_result_type(c.facts, code_ast, key, ei.body) {
+				ref_type = t
+				break
+			}
+		}
+	}
+	if ref_type.is_unknown() && if_expr.else != ast.c_nothing {
+		if t := parser.infer_branch_result_type(c.facts, code_ast, key, if_expr.else) {
+			ref_type = t
+		}
+	}
+	if ref_type.is_unknown() {
+		return
+	}
+	for ei in if_expr.elseif {
+		c.check_branch_is_compatible(mut code_ast, key, ref_type, ei.body, ei.pos)
+	}
+	if if_expr.else != ast.c_nothing {
+		else_block := code_ast.stmt(if_expr.else)
+		else_pos := if else_block is ast.BlockStmt { else_block.pos } else { if_expr.pos }
+		c.check_branch_is_compatible(mut code_ast, key, ref_type, if_expr.else, else_pos)
+	}
+}
+
+// check_if_else_body_end_stmt checks if end/tail fn expression is anonymous.
+// TODO: this seems a bit overkill in the unwrapping :/
+fn (mut c Cat) check_if_else_body_end_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) {
+	if stmt_id == ast.c_nothing {
+		panic('(${@FILE_LINE}) expected a branch StmtId, got `c_nothing`')
+	}
+	branch_stmt := code_ast.stmt(stmt_id)
+	if branch_stmt !is ast.BlockStmt {
+		panic('(${@FILE_LINE}) expected an ast.BlockStmt as branch body, got ${branch_stmt.type_name()}')
+	}
+	block := branch_stmt as ast.BlockStmt
+	if block.body.len == 0 {
+		return
+	}
+	last := code_ast.stmt(block.body.last())
+	if last !is ast.DeclStmt {
+		return
+	}
+	decl := last as ast.DeclStmt
+	value := code_ast.expr(decl.value)
+	if value !is ast.FnExpr {
+		return
+	}
+	fn_expr := value as ast.FnExpr
+	if fn_expr.is_anonymous {
+		return
+	}
+	code_ast.errors << w.make_error(.cat, '`\$if` expression branches should end with *anonymous* fn expressions',
+		pos:     fn_expr.pos
+		details: w.Details{
+			text: 'Use `fn(...) ... { ... }` instead of the named declaration `fn ${fn_expr.ident}(...) ... { ... }` as the last expression'
+		}
+	)
+}
+
+fn (mut c Cat) check_branch_is_compatible(mut code_ast ast.AST, key ScopeKey, ref_type types.Type, branch_stmt_id ast.StmtId, pos w.Pos) {
+	other := parser.infer_branch_result_type(c.facts, code_ast, key, branch_stmt_id) or { return }
+	if !other.can_be_assigned_to(ref_type) && !ref_type.can_be_assigned_to(other) {
+		code_ast.errors << w.make_error(.cat, '`\$if` expression branches produce incompatible types: inferred type branch is `${ref_type.debug()}` but other branch is `${other.debug()}`',
+			pos: pos
+		)
+	}
 }
 
 // check_return_stmt checks that a `return <expr>` can be assigned to its enclosing function's declared return type.

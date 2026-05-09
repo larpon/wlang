@@ -842,9 +842,10 @@ or how much can be done at run time...')
 		}
 		ast.CastExpr {
 			c.expr(expr.expr)
-			match expr.type {
+			target := expr.type.unwrap_alias()
+			match target {
 				types.Primitive {
-					c.emit_op_byte(.cast, u8(expr.type.type))
+					c.emit_op_byte(.cast, u8(target.type))
 				}
 				types.Pointer {
 					// `&Type(x)` is only a type manoeuvre

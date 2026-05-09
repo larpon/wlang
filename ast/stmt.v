@@ -256,7 +256,8 @@ pub struct BlockStmt {
 pub mut:
 	pos       w.Pos
 	body      []StmtId
-	is_scoped bool = true // == false; will act as a collection of statements, useful for reuse
+	is_scoped bool = true // == false: a collection of statements, useful for reuse
+	scope_id  string // NOTE: Quirk: own anon scope when `is_scoped == true`, otherwise it's parent's!
 }
 
 pub struct ExprStmt {
@@ -434,10 +435,10 @@ pub mut:
 // $<ident> <expr or stmt>
 pub struct CompTimeStmt {
 pub mut:
-	pos   w.Pos
-	ident w.CompileTimeIdent
-	stmt  StmtId
-	// scope_id string
+	pos      w.Pos
+	ident    w.CompileTimeIdent
+	stmt     StmtId
+	scope_id string
 }
 
 // push_context { <body> }
