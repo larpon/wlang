@@ -7,7 +7,7 @@ import w.ast
 // import w.util
 import w.token
 import w.types
-import w.facts as _ { Facts, Scope, ScopeKey }
+import w.facts as _ { Facts, ScopeKey }
 
 $if time_parser ? || time_all ? {
 	import time
@@ -106,10 +106,6 @@ pub fn (mut p Parser) reset() {
 	p.ast = ast.AST{}
 	p.ast.init_pools()
 	// p.errors.clear()
-}
-
-pub fn (mut p Parser) scope() &Scope {
-	return p.facts.scope(p.facts.key)
 }
 
 pub fn (mut p Parser) done() bool {

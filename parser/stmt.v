@@ -294,14 +294,6 @@ pub fn (mut p Parser) decl_stmt() ast.StmtId {
 		type_hint: type_hint
 	}
 
-	// Register non-function constants in the dependency solver
-	if p.state.depth == 0 {
-		if value_expr !is ast.FnExpr {
-			fqi := '${scope_id}.${ident.lexeme}'
-			p.facts.solver.add_once(fqi, [])
-		}
-	}
-
 	return p.ast.make_stmt(decl_stmt)
 }
 
@@ -849,11 +841,6 @@ pub fn (mut p Parser) struct_decl_stmt() ast.StmtId {
 		)
 	}
 
-	if p.state.depth == 0 {
-		fqi := '${p.facts.cur_scope_id()}.${ident}'
-		p.facts.solver.add_once(fqi, [])
-	}
-
 	p.expect(.lcbr) or {
 		return p.error_stmt('(${@FILE_LINE}) error parsing start of struct declaration statement body ${err.msg()}',
 			pos: p.cur().pos()
@@ -924,11 +911,6 @@ pub fn (mut p Parser) union_decl_stmt() ast.StmtId {
 		return p.error_stmt('(${@FILE_LINE}) anonymous unions are not supported',
 			pos: p.cur().pos()
 		)
-	}
-
-	if p.state.depth == 0 {
-		fqi := '${p.facts.cur_scope_id()}.${ident}'
-		p.facts.solver.add_once(fqi, [])
 	}
 
 	p.expect(.lcbr) or {
@@ -1121,11 +1103,6 @@ pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
 		}
 	}
 
-	if p.state.depth == 0 {
-		fqi := '${p.facts.cur_scope_id()}.${ident}'
-		p.facts.solver.add_once(fqi, [])
-	}
-
 	p.expect(.lcbr) or {
 		return p.error_stmt('(${@FILE_LINE}) error parsing start of enum declaration statement body ${err.msg()}',
 			pos: p.cur().pos()
@@ -1226,11 +1203,6 @@ pub fn (mut p Parser) alias_decl_stmt() ast.StmtId {
 	}
 
 	target_type := p.type()
-
-	if p.state.depth == 0 {
-		fqi := '${p.facts.cur_scope_id()}.${ident}'
-		p.facts.solver.add_once(fqi, [])
-	}
 
 	mut hints := ast.Hints.zero()
 	hints.set(.const | .compile_time_const)

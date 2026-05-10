@@ -646,7 +646,6 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 			pos: start_pos
 		)
 	}
-	mut scope_def := p.scope()
 	scope_def_id := p.facts.cur_scope_id()
 
 	mut captures := []string{}
@@ -805,18 +804,6 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 
 	// Check for trailing `$foreign <ident>`.
 	is_foreign := p.at_combined_ident(.dollar, w.c_comptime_foreign_ident)
-
-	if !is_method {
-		fqi := '${scope_def.name}.${ident}'
-		p.facts.solver.add_once(fqi, [])
-	}
-	// NOTE: for methods, the receiver is parameters[0], so the loop covers that case as well
-	for parameter in parameters {
-		if parameter.type !is types.Primitive && parameter.type !is types.Pointer {
-			fqi := '${scope_def.name}.${parameter.type.ident(ptr: false)}'
-			p.facts.solver.add_once('${fqi}.${ident}', [fqi])
-		}
-	}
 
 	// If `$foreign` no body `{ ... }` follows.
 	if is_foreign {

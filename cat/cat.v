@@ -373,7 +373,31 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 						pos_main = node.pos
 						c.facts.code.has_fn_main = true
 					}
+
+					if !fn_expr.is_method {
+						c.facts.solver.add_once('${stmt.scope_id}.${stmt.ident}', [])
+					}
+
+					for parameter in fn_expr.params {
+						if parameter.type !is types.Primitive && parameter.type !is types.Pointer {
+							type_fqi := '${stmt.scope_id}.${parameter.type.ident(ptr: false)}'
+							c.facts.solver.add_once('${type_fqi}.${stmt.ident}', [
+								type_fqi,
+							])
+						}
+					}
+				} else {
+					c.facts.solver.add_once('${stmt.scope_id}.${stmt.ident}', [])
 				}
+			}
+			ast.UnionOrStructDeclStmt {
+				c.facts.solver.add_once('${stmt.scope_id}.${stmt.ident}', [])
+			}
+			ast.EnumDeclStmt {
+				c.facts.solver.add_once('${stmt.scope_id}.${stmt.ident}', [])
+			}
+			ast.AliasDeclStmt {
+				c.facts.solver.add_once('${stmt.scope_id}.${stmt.ident}', [])
 			}
 			else {}
 		}

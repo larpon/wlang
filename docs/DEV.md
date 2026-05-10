@@ -66,8 +66,6 @@ fn (s St) public() int {}
 pub struct EnumValueExpr
 "
 
-* p.facts.solver.add_once(...) calls scattered across parser, move them to Cat (resolve_types?).
-
 * Add `has_errors` to AST method for: `if code_ast.errors.len > 0 { return }`
 
 * Lots of tests uses `$if @os.linux {` for comptime tests which is not good on future platforms, it should be other
