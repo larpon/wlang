@@ -1,0 +1,312 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+module cat
+
+import w.ast
+import w.facts as _ { ScopeKey }
+import w.types
+
+// combine_arithmetic_types returns the type of an infix (arithmetic / bitwise) expression.
+pub fn combine_arithmetic_types(lt types.Type, rt types.Type) types.Type {
+	lk := lt.untyped_kind() or { return lt }
+	rk := rt.untyped_kind() or { return rt }
+	if lk == .untyped_float || rk == .untyped_float {
+		return types.Type(types.primitive(.untyped_float))
+	}
+	return lt
+}
+
+// infer_type_from_expr returns the type of an expression if it can be:
+// 1. inferred from a literal.
+// 2. if the type system already has it recorded.
+// TODO: make all the wraps over this function more uniform/predictable
+pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.Expr) !types.Type {
+	return match expr {
+		ast.ErrorExpr {
+			types.Err{
+				value: expr.value
+			}
+		}
+		ast.NilExpr {
+			types.c_type_nil
+		}
+		ast.BasicLitExpr {
+			// Literals *always* start untyped, they get a final type when used in context.
+			// For example: `x :: 10` <- `x` could be any type of integer.
+			match expr.kind {
+				.bool { types.Type(types.primitive(.untyped_bool)) }
+				.integer { types.Type(types.primitive(.untyped_int)) }
+				.float { types.Type(types.primitive(.untyped_float)) }
+				.string, .cstring { types.Type(types.String(0)) }
+				.rune { types.Type(types.primitive(.untyped_rune)) }
+			}
+		}
+		ast.UnionOrStructInitExpr {
+			// NOTE: Don't go to facts here let CAT resolve it fully later.
+			// Avoids having to update/sync the type in more places.
+			types.Deferred{
+				scope_id: key.id()
+				ident:    expr.type_ident
+			}
+		}
+		ast.ArrayInitExpr {
+			// Array element type is inferred from the first element
+			elem_type := if expr.exprs.len > 0 {
+				c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.exprs[0]))!
+			} else {
+				expr.type
+			}
+			types.Array{
+				value_type: elem_type
+			}
+		}
+		ast.MapInitExpr {
+			return error('(${@FILE_LINE}) type inference for MapInitExpr is not implemented')
+		}
+		ast.IdentExpr {
+			ident_key := ScopeKey.from_id(expr.scope_id)
+			var_opt, _ := c.facts.find_var(expr.value, ident_key)
+			if v := var_opt {
+				v.type
+			} else {
+				type_opt, _ := c.facts.find_type(expr.value, ident_key)
+				if t := type_opt {
+					t
+				} else {
+					types.Deferred{
+						scope_id: ident_key.id()
+						ident:    expr.value
+					}
+				}
+			}
+		}
+		ast.InfixExpr {
+			// <left> +/-/>/< <right>
+			if expr.operator.kind in [.and, .or, .not, .boolean_or_assign, .boolean_and_assign] {
+				types.Type(types.primitive(.untyped_bool))
+			} else if expr.operator.kind in [.eq, .ne, .gt, .lt, .ge, .le] {
+				// Comparisons of two untyped operands yield an untyped bool. Oherwise typed bool.
+				lt := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.left))!
+				rt := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.right))!
+				if lt.is_untyped() && rt.is_untyped() {
+					types.Type(types.primitive(.untyped_bool))
+				} else {
+					types.Type(types.primitive(.bool))
+				}
+			} else {
+				lt := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.left))!
+				rt := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.right))!
+				combine_arithmetic_types(lt, rt)
+			}
+		}
+		ast.PrefixExpr {
+			match expr.operator.kind {
+				.dash, .plus, .bit_not {
+					// Handle: !/+/-/~<right>
+					c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.right))!
+				}
+				.amp {
+					// `&Struct{}` / `&Union{}` heap-allocate and return a pointer to the type.
+					// Other types (e.g. `&Enum{}`) are forbidden.
+					right := code_ast.expr(expr.right)
+					if right is ast.UnionOrStructInitExpr {
+						type_opt, scope_def := c.facts.find_type_or_error(right.type_ident,
+							key) or {
+							return error('(${@FILE_LINE}) `&${right.type_ident}{}`: ${err.msg()}')
+						}
+						if type_opt is types.Struct || type_opt is types.Union {
+							return types.Type(types.Pointer{
+								type: types.TRef{
+									scope_id: scope_def.name
+									ident:    right.type_ident
+								}
+							})
+						}
+						return error('expected struct or union type for "${right.type_ident}" got "${type_opt.type_name().all_after_last('.')}" instead')
+					}
+					return error('(${@FILE_LINE}) `&` prefix on ${right.type_name()} not supported here')
+				}
+				else {
+					return error('(${@FILE_LINE}) type inference for PrefixExpr operator `${expr.operator.kind}` is not implemented')
+				}
+			}
+		}
+		ast.CastExpr {
+			expr.type
+		}
+		ast.MemberExpr {
+			// `Enum.field`, make a TRef to the enum type.
+			left := code_ast.expr(expr.left)
+			if left is ast.IdentExpr {
+				type_opt, type_scope := c.facts.find_type(left.value, key)
+				if t := type_opt {
+					if t is types.Enum {
+						return types.Type(types.TRef{
+							scope_id: type_scope.name
+							ident:    t.ident
+						})
+					}
+				}
+			}
+			return error('(${@FILE_LINE}) type inference for MemberExpr (non-enum) is not implemented')
+		}
+		ast.CallExpr {
+			callee := code_ast.expr(expr.callee)
+			if callee is ast.IdentExpr {
+				type_opt, _ := c.facts.find_type(callee.value, key, var_refs: false)
+				if t := type_opt {
+					match t {
+						types.FnType {
+							if rt := t.return_type {
+								return c.resolve_type(rt, key)
+							}
+						}
+						else {
+							// TODO: handle specific types here??
+							// There's unconverted EnumValueExpr like "MyInt(x)" coming through here...
+							// panic('(${@FILE_LINE}) unexpected return type of call to "${callee.value}"')
+						}
+					}
+				}
+				return error('(${@FILE_LINE}) cannot infer return type of call to "${callee.value}"')
+			}
+			if callee is ast.MemberExpr {
+				left_expr := code_ast.expr(callee.left)
+				if left_expr is ast.IdentExpr {
+					if module_ := c.facts.modules[left_expr.value] {
+						mod_key := ScopeKey.from_id(module_.scope_id)
+						type_opt, _ := c.facts.find_type(callee.ident, mod_key, var_refs: false)
+						if t := type_opt {
+							if t is types.FnType {
+								if rt := t.return_type {
+									return c.resolve_type(rt, mod_key)
+								}
+							}
+						}
+						return error('(${@FILE_LINE}) cannot infer return type of module call ${left_expr.value}.${callee.ident}')
+					}
+				}
+			}
+			return error('(${@FILE_LINE}) type inference for CallExpr (unhandled callee shape) is not implemented')
+		}
+		ast.CompTimeExpr {
+			match expr.ident {
+				.if {
+					inner := code_ast.expr(expr.expr)
+					if inner is ast.IfExpr {
+						mut t := c.infer_branch_result_type(code_ast, key, inner.body) or {
+							types.c_type_unknown
+						}
+						if t.is_unknown() || t is types.Deferred {
+							for ei in inner.elseif {
+								if et := c.infer_branch_result_type(code_ast, key, ei.body) {
+									if !et.is_unknown() && et !is types.Deferred {
+										t = et
+										break
+									}
+								}
+							}
+						}
+						if (t.is_unknown() || t is types.Deferred) && inner.else != ast.c_nothing {
+							if et := c.infer_branch_result_type(code_ast, key, inner.else) {
+								if !et.is_unknown() && et !is types.Deferred {
+									t = et
+								}
+							}
+						}
+						if t.is_unknown() || t is types.Deferred {
+							return error('(${@FILE_LINE}) cannot infer `\$if` branch result type')
+						}
+						return t
+					}
+					return error('(${@FILE_LINE}) `\$if` inference: inner is not IfExpr')
+				}
+				else {
+					return error('(${@FILE_LINE}) type inference for CompTimeExpr "${expr.ident}" is not implemented')
+				}
+			}
+		}
+		ast.AssignExpr {
+			return error('(${@FILE_LINE}) type inference for AssignExpr is not implemented')
+		}
+		ast.IndexExpr {
+			return error('(${@FILE_LINE}) type inference for IndexExpr is not implemented')
+		}
+		ast.GroupExpr {
+			return error('(${@FILE_LINE}) type inference for GroupExpr is not implemented')
+		}
+		ast.FnExpr {
+			return error('(${@FILE_LINE}) type inference for FnExpr is not implemented')
+		}
+		ast.ContextExpr {
+			return error('(${@FILE_LINE}) type inference for ContextExpr is not implemented')
+		}
+		ast.EnumValueExpr {
+			return error('(${@FILE_LINE}) type inference for EnumValueExpr is not implemented')
+		}
+		ast.CompTimeConstExpr {
+			return error('(${@FILE_LINE}) type inference for CompTimeConstExpr is not implemented')
+		}
+		ast.IfExpr {
+			return error('(${@FILE_LINE}) type inference for IfExpr is not implemented')
+		}
+	}
+}
+
+// infer_branch_result_type infers (or `none`) the type produced by a `$if` expression branch.
+pub fn (c &Cat) infer_branch_result_type(code_ast &ast.AST, key ScopeKey, branch_stmt_id ast.StmtId) ?types.Type {
+	if branch_stmt_id == ast.c_nothing {
+		return none
+	}
+	branch_stmt := code_ast.stmt(branch_stmt_id)
+	if branch_stmt !is ast.BlockStmt {
+		return none
+	}
+	block := branch_stmt as ast.BlockStmt
+	if block.body.len == 0 {
+		return none
+	}
+	last := code_ast.stmt(block.body.last())
+	match last {
+		ast.ExprStmt {
+			return c.infer_type_from_expr(code_ast, key, code_ast.expr(last.expr)) or {
+				return none
+			}
+		}
+		ast.DeclStmt {
+			value := code_ast.expr(last.value)
+			if value is ast.FnExpr {
+				return types.Type(value.type())
+			}
+		}
+		ast.CompTimeStmt {
+			if last.ident != .if {
+				return none
+			}
+			inner_stmt := code_ast.stmt(last.stmt)
+			if inner_stmt !is ast.ExprStmt {
+				panic('(${@FILE_LINE}) malformed CompTimeStmt `\$if`')
+			}
+			inner_expr := code_ast.expr((inner_stmt as ast.ExprStmt).expr)
+			if inner_expr !is ast.IfExpr {
+				panic('(${@FILE_LINE}) malformed CompTimeStmt `\$if` inner')
+			}
+			ie := inner_expr as ast.IfExpr
+			if t := c.infer_branch_result_type(code_ast, key, ie.body) {
+				return t
+			}
+			for ei in ie.elseif {
+				if t := c.infer_branch_result_type(code_ast, key, ei.body) {
+					return t
+				}
+			}
+			if ie.else != ast.c_nothing {
+				if t := c.infer_branch_result_type(code_ast, key, ie.else) {
+					return t
+				}
+			}
+		}
+		else {}
+	}
+	return none
+}

@@ -269,12 +269,13 @@ pub mut:
 // `x :: 1`, `x := 1`, `x :<type>= 1` or `x :<type>: 1` or `x :<type>: $foreign <lib> '<sym>'`.
 pub struct DeclStmt {
 pub mut:
-	pos      w.Pos
-	ident    string
-	scope_id string
-	value    ExprId // w.c_nothing if `$foreign`.
-	hints    Hints = Hints.zero()
-	foreign  ?Foreign
+	pos       w.Pos
+	ident     string
+	scope_id  string
+	value     ExprId // w.c_nothing if `$foreign`.
+	hints     Hints = Hints.zero()
+	foreign   ?Foreign
+	type_hint types.Type = types.c_type_unknown // `x :<type>: ...` annotation, if any
 }
 
 // `for (<stmt>); (<expr>); (<expr>) <{block stmt}>`

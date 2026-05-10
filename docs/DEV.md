@@ -55,3 +55,20 @@ fn (s St) public() int {}
 * formatter
 * consider `push-context` (kebab if builtin command)
 * docs generator
+
+* Make sanity checks for deserted AST nodes (likely happening during CAT comptime/rewrites).
+* Make sanity checks for no Deferred types left in the type system.
+
+* Make sanity checks for this: "
+// .<ident> (enum field shorthand, e.g. `.circle`)
+// NOTE: This expression type is replaced/rewritten to MemberExpr in the CAT when the type has been resolved.
+// So this node should never be present in a fully resolved AST.
+pub struct EnumValueExpr
+"
+
+* p.facts.solver.add_once(...) calls scattered across parser, move them to Cat (resolve_types?).
+
+* Add `has_errors` to AST method for: `if code_ast.errors.len > 0 { return }`
+
+* Lots of tests uses `$if @os.linux {` for comptime tests which is not good on future platforms, it should be other
+  deterministic `-d` flags or done in `_linux.` type files

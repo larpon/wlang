@@ -6,13 +6,8 @@ import w
 import w.ast
 import w.token
 import w.types
-import w.facts as _ { Facts, ScopeKey }
 
 pub fn (mut p Parser) stmt() ast.StmtId {
-	if p.skip() {
-		return p.ast.make_stmt(ast.error_stmt('(${@FILE_LINE}) skip ${@FN}'))
-	}
-
 	tok := p.cur()
 
 	return match tok.kind {
@@ -114,9 +109,6 @@ pub fn (mut p Parser) block_stmt(config BlockStmtConfig) ast.StmtId {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
 	}
-	if p.skip() {
-		return p.ast.make_stmt(ast.error_stmt('(${@FILE_LINE}) skip ${@FN}'))
-	}
 
 	start_pos := p.cur().pos()
 	p.expect(.lcbr) or {
@@ -204,8 +196,7 @@ pub fn (mut p Parser) decl_stmt() ast.StmtId {
 		}
 	}
 
-	mut scope := p.facts.cur_scope()
-	scope_id := scope.name
+	scope_id := p.facts.cur_scope_id()
 
 	mut hints := ast.Hints.zero()
 	if is_const {
@@ -294,26 +285,21 @@ pub fn (mut p Parser) decl_stmt() ast.StmtId {
 	}
 
 	decl_stmt := ast.DeclStmt{
-		pos:      ident.pos()
-		ident:    ident.lexeme
-		scope_id: scope_id
-		value:    value
-		hints:    decl_data.hints
-		foreign:  foreign
+		pos:       ident.pos()
+		ident:     ident.lexeme
+		scope_id:  scope_id
+		value:     value
+		hints:     decl_data.hints
+		foreign:   foreign
+		type_hint: type_hint
 	}
 
 	// Register non-function constants in the dependency solver
-	if p.mode == .normal && p.state.depth == 0 {
+	if p.state.depth == 0 {
 		if value_expr !is ast.FnExpr {
 			fqi := '${scope_id}.${ident.lexeme}'
 			p.facts.solver.add_once(fqi, [])
 		}
-	}
-
-	p.register_decl_stmt(decl_stmt, type_hint) or {
-		return p.error_stmt('(${@FILE_LINE}) error while registering type of ${decl_stmt.ident}: ${err.msg()}`',
-			pos: ident.pos()
-		)
 	}
 
 	return p.ast.make_stmt(decl_stmt)
@@ -667,7 +653,6 @@ pub fn (mut p Parser) for_stmt() ast.StmtId {
 				)
 			}
 			end_expr := p.expr(.lowest)
-			p.register_for_in_idents(.for_in_range, val_ident, '', start_expr)
 			body_stmt := p.block_stmt(is_scoped: false)
 			return p.ast.make_stmt(ast.ForStmt{
 				pos:   start_pos
@@ -678,7 +663,6 @@ pub fn (mut p Parser) for_stmt() ast.StmtId {
 				ident: val_ident
 			})
 		}
-		p.register_for_in_idents(.for_in_array, val_ident, key_ident, start_expr)
 		body_stmt := p.block_stmt(is_scoped: false)
 		return p.ast.make_stmt(ast.ForStmt{
 			pos:       start_pos
@@ -764,57 +748,6 @@ pub fn (mut p Parser) for_stmt() ast.StmtId {
 		body:  body_stmt
 		style: .for
 	})
-}
-
-// register_for_in_idents registers value (and optionally key) type(s) in for-in loops.
-// This ensures types are known inside the loop body.
-// NOTE: Done like this since `parse_types` is only top-level.
-fn (mut p Parser) register_for_in_idents(style ast.LoopStyle, val_ident string, key_ident string, iter_expr ast.ExprId) {
-	mut scope := p.facts.scope(p.facts.key)
-	if key_ident != '' && key_ident != w.c_ignore_ident && scope.find(key_ident) == none {
-		scope.insert(key_ident, types.Var{
-			ident: key_ident
-			type:  types.primitive(.int)
-		}) or {}
-	}
-	if val_ident == '' || val_ident == w.c_ignore_ident {
-		return
-	}
-	if scope.find(val_ident) != none {
-		return
-	}
-	val_type := match style {
-		.for_in_range {
-			types.Type(types.primitive(.int))
-		}
-		.for_in_array {
-			expr := p.ast.expr(iter_expr)
-			match expr {
-				ast.ArrayInitExpr {
-					expr.type
-				}
-				ast.IdentExpr {
-					var_opt, _ := p.facts.find_var(expr.value, ScopeKey.from_id(expr.scope_id))
-					if v := var_opt {
-						if v.type is types.Array {
-							v.type.value_type
-						}
-					}
-					return
-				}
-				else {
-					return
-				}
-			}
-		}
-		.for, .while {
-			return
-		}
-	}
-	scope.insert(val_ident, types.Var{
-		ident: val_ident
-		type:  val_type
-	}) or {}
 }
 
 pub fn (mut p Parser) break_stmt() ast.StmtId {
@@ -916,15 +849,9 @@ pub fn (mut p Parser) struct_decl_stmt() ast.StmtId {
 		)
 	}
 
-	if p.mode == .normal {
-		if p.state.depth == 0 {
-			fqi := '${p.facts.cur_scope_id()}.${ident}'
-			p.facts.solver.add_once(fqi, [])
-		}
-	}
-
-	mut st := types.Struct{
-		ident: ident
+	if p.state.depth == 0 {
+		fqi := '${p.facts.cur_scope_id()}.${ident}'
+		p.facts.solver.add_once(fqi, [])
 	}
 
 	p.expect(.lcbr) or {
@@ -943,19 +870,8 @@ pub fn (mut p Parser) struct_decl_stmt() ast.StmtId {
 		p.state.decl_stack.pop()
 	}
 
-	mut scope := p.scope()
 	// empty bodied struct
 	if p.match(.rcbr) {
-		if p.mode == .types && p.state.types_pass == 1 {
-			type_obj, _ := p.facts.find_type(ident, p.facts.key)
-			if type_obj == none {
-				p.facts.scope(ScopeKey.from_id('${scope.name}.${ident}'))
-				scope.insert(ident, types.Type(st)) or { panic(err) }
-			} else {
-				scope.update(ident, types.Type(st)) or { panic(err) }
-			}
-		}
-
 		return p.ast.make_stmt(ast.UnionOrStructDeclStmt{
 			pos:      start_pos
 			ident:    ident
@@ -972,17 +888,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.StmtId {
 			)
 		}
 		fields << field
-		st.fields << field.type()
 		if p.match(.rcbr) {
-			if p.mode == .types && p.state.types_pass == 1 {
-				type_obj, _ := p.facts.find_type(ident, p.facts.key)
-				if type_obj == none {
-					p.facts.scope(ScopeKey.from_id('${scope.name}.${ident}'))
-					scope.insert(ident, types.Type(st)) or { panic(err) }
-				} else {
-					scope.update(ident, types.Type(st)) or { panic(err) }
-				}
-			}
 			decl_data := p.state.decl_stack.last()
 			return p.ast.make_stmt(ast.UnionOrStructDeclStmt{
 				pos:      start_pos
@@ -1020,15 +926,9 @@ pub fn (mut p Parser) union_decl_stmt() ast.StmtId {
 		)
 	}
 
-	if p.mode == .normal {
-		if p.state.depth == 0 {
-			fqi := '${p.facts.cur_scope_id()}.${ident}'
-			p.facts.solver.add_once(fqi, [])
-		}
-	}
-
-	mut ut := types.Union{
-		ident: ident
+	if p.state.depth == 0 {
+		fqi := '${p.facts.cur_scope_id()}.${ident}'
+		p.facts.solver.add_once(fqi, [])
 	}
 
 	p.expect(.lcbr) or {
@@ -1047,19 +947,8 @@ pub fn (mut p Parser) union_decl_stmt() ast.StmtId {
 		p.state.decl_stack.pop()
 	}
 
-	mut scope := p.scope()
 	// empty bodied union
 	if p.match(.rcbr) {
-		if p.mode == .types && p.state.types_pass == 1 {
-			type_obj, _ := p.facts.find_type(ident, p.facts.key)
-			if type_obj == none {
-				p.facts.scope(ScopeKey.from_id('${scope.name}.${ident}'))
-				scope.insert(ident, types.Type(ut)) or { panic(err) }
-			} else {
-				scope.update(ident, types.Type(ut)) or { panic(err) }
-			}
-		}
-
 		return p.ast.make_stmt(ast.UnionOrStructDeclStmt{
 			pos:      start_pos
 			ident:    ident
@@ -1077,17 +966,7 @@ pub fn (mut p Parser) union_decl_stmt() ast.StmtId {
 			)
 		}
 		fields << field
-		ut.fields << field.type()
 		if p.match(.rcbr) {
-			if p.mode == .types && p.state.types_pass == 1 {
-				type_obj, _ := p.facts.find_type(ident, p.facts.key)
-				if type_obj == none {
-					p.facts.scope(ScopeKey.from_id('${scope.name}.${ident}'))
-					scope.insert(ident, types.Type(ut)) or { panic(err) }
-				} else {
-					scope.update(ident, types.Type(ut)) or { panic(err) }
-				}
-			}
 			decl_data := p.state.decl_stack.last()
 			return p.ast.make_stmt(ast.UnionOrStructDeclStmt{
 				pos:      start_pos
@@ -1168,12 +1047,6 @@ pub fn (mut p Parser) fn_decl() ast.StmtId {
 		hints:    decl_data.hints
 	}
 
-	p.register_decl_stmt(decl_stmt, types.c_type_unknown) or {
-		return p.error_stmt('(${@FILE_LINE}) error while registering type of ${decl_stmt.ident}: ${err.msg()}`',
-			pos: start_pos
-		)
-	}
-
 	return p.ast.make_stmt(decl_stmt)
 }
 
@@ -1191,15 +1064,7 @@ pub fn (mut p Parser) struct_field_decl() !ast.StructField {
 
 	mut default_value := ast.ExprId(ast.c_nothing)
 	if p.match(.assign) {
-		if p.mode == .types {
-			// Raise skip depth limit so p.expr()'s p.skip() doesn't
-			// consume remaining struct fields (skip triggers on depth > limit).
-			p.state.depth_limit++
-			default_value = p.expr(.lowest)
-			p.state.depth_limit--
-		} else {
-			default_value = p.expr(.lowest)
-		}
+		default_value = p.expr(.lowest)
 	}
 
 	p.match(.semicolon) // Allow trailing semicolons: `struct St { f1 int; f2 int }`
@@ -1256,11 +1121,9 @@ pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
 		}
 	}
 
-	if p.mode == .normal {
-		if p.state.depth == 0 {
-			fqi := '${p.facts.cur_scope_id()}.${ident}'
-			p.facts.solver.add_once(fqi, [])
-		}
+	if p.state.depth == 0 {
+		fqi := '${p.facts.cur_scope_id()}.${ident}'
+		p.facts.solver.add_once(fqi, [])
 	}
 
 	p.expect(.lcbr) or {
@@ -1279,24 +1142,8 @@ pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
 		p.state.decl_stack.pop()
 	}
 
-	mut scope := p.scope()
-	mut enum_type := types.Enum{
-		ident:   ident
-		as_type: as_type
-	}
-
 	// empty bodied enum
 	if p.match(.rcbr) {
-		if p.mode == .types && p.state.types_pass == 1 {
-			type_obj, _ := p.facts.find_type(ident, p.facts.key)
-			if type_obj == none {
-				p.facts.scope(ScopeKey.from_id('${scope.name}.${ident}'))
-				scope.insert(ident, types.Type(enum_type)) or { panic(err) }
-			} else {
-				scope.update(ident, types.Type(enum_type)) or { panic(err) }
-			}
-		}
-
 		return p.ast.make_stmt(ast.EnumDeclStmt{
 			pos:      start_pos
 			ident:    ident
@@ -1307,8 +1154,6 @@ pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
 	}
 
 	mut fields := []ast.EnumField{}
-	mut running_value := i64(0)
-	mut field_values := map[string]i64{}
 
 	for !p.done() {
 		if p.match(.rcbr) {
@@ -1326,93 +1171,16 @@ pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
 
 		// Check for `= <value>`
 		if p.match(.assign) {
-			if p.mode == .types && p.state.types_pass == 1 {
-				// During types pass, resolve values directly from tokens without calling p.expr()
-				// since the parser doesn't fully parse expressions in types mode.
-				if p.check(.number) {
-					// Integer literal: `= 1`, `= 500`
-					running_value = p.cur().lexeme.i64()
-					p.next()
-				} else if p.check(.dot) && p.peek(1).kind == .ident {
-					// Shorthand `.field` for own field: `= .three`
-					p.next() // skip dot
-					ref_ident := p.cur().lexeme
-					p.next() // skip ident
-					if ref_ident in field_values {
-						running_value = field_values[ref_ident]
-					} else {
-						return p.error_stmt('(${@FILE_LINE}) unknown enum field ".${ref_ident}" referenced in enum "${ident}"',
-							pos: field_pos
-						)
-					}
-				} else if p.check(.ident) && p.peek(1).kind == .dot && p.peek(2).kind == .ident {
-					// OtherEnum.field: `= OtherEnum.val`
-					other_ident := p.cur().lexeme
-					p.next() // skip ident
-					p.next() // skip dot
-					other_field_ident := p.cur().lexeme
-					p.next() // skip field ident
-					other_type_opt, _ := p.facts.find_type(other_ident, p.facts.key)
-					if other_type := other_type_opt {
-						if other_type is types.Enum {
-							other_field := other_type.get_field(other_field_ident) or {
-								return p.error_stmt('(${@FILE_LINE}) enum "${other_ident}" has no field "${other_field_ident}"',
-									pos: field_pos
-								)
-							}
-							running_value = other_field.value
-						} else {
-							return p.error_stmt('(${@FILE_LINE}) "${other_ident}" is not an enum type',
-								pos: field_pos
-							)
-						}
-					} else {
-						return p.error_stmt('(${@FILE_LINE}) unknown type "${other_ident}" in enum field value',
-							pos: field_pos
-						)
-					}
-				} else if p.check(.ident) {
-					// Reference to own previous field: `= three`
-					ref_ident := p.cur().lexeme
-					p.next()
-					if ref_ident in field_values {
-						running_value = field_values[ref_ident]
-					} else {
-						return p.error_stmt('(${@FILE_LINE}) unknown enum field "${ref_ident}" referenced in enum "${ident}"',
-							pos: field_pos
-						)
-					}
-				} else {
-					panic('TODO: (${@FILE_LINE}) unsupported enum field value expression during types pass')
-				}
-			} else {
-				value_expr = p.expr(.lowest)
-			}
+			value_expr = p.expr(.lowest)
 		}
 
-		field_values[field_ident] = running_value
-		enum_type.fields << types.EnumField{
-			ident: field_ident
-			value: running_value
-		}
 		fields << ast.EnumField{
 			pos:   field_pos
 			ident: field_ident
 			value: value_expr
 		}
-		running_value++
 
 		p.match(.semicolon) // Allow trailing semicolons: `enum E { a; b; c }`
-	}
-
-	if p.mode == .types && p.state.types_pass == 1 {
-		type_obj, _ := p.facts.find_type(ident, p.facts.key)
-		if type_obj == none {
-			p.facts.scope(ScopeKey.from_id('${scope.name}.${ident}'))
-			scope.insert(ident, types.Type(enum_type)) or { panic(err) }
-		} else {
-			scope.update(ident, types.Type(enum_type)) or { panic(err) }
-		}
 	}
 
 	decl_data := p.state.decl_stack.last()
@@ -1459,28 +1227,13 @@ pub fn (mut p Parser) alias_decl_stmt() ast.StmtId {
 
 	target_type := p.type()
 
-	if p.mode == .normal {
-		if p.state.depth == 0 {
-			fqi := '${p.facts.cur_scope_id()}.${ident}'
-			p.facts.solver.add_once(fqi, [])
-		}
+	if p.state.depth == 0 {
+		fqi := '${p.facts.cur_scope_id()}.${ident}'
+		p.facts.solver.add_once(fqi, [])
 	}
 
 	mut hints := ast.Hints.zero()
 	hints.set(.const | .compile_time_const)
-
-	mut scope := p.scope()
-	alias_type := types.Alias{
-		ident:       ident
-		target_type: target_type
-	}
-	if p.mode == .types && p.state.types_pass == 1 {
-		type_obj, _ := p.facts.find_type(ident, p.facts.key)
-		if type_obj == none {
-			p.facts.scope(ScopeKey.from_id('${scope.name}.${ident}'))
-			scope.insert(ident, types.Type(alias_type)) or { panic(err) }
-		}
-	}
 
 	return p.ast.make_stmt(ast.AliasDeclStmt{
 		pos:         start_pos
@@ -1636,701 +1389,4 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 		stmt:     stmt
 		scope_id: p.facts.cur_scope_id()
 	})
-}
-
-fn (mut p Parser) register_decl_stmt(decl_stmt ast.DeclStmt, type_hint types.Type) ! {
-	mut facts := p.facts
-	mut scope := facts.scope(facts.key)
-
-	var_ident := decl_stmt.ident
-	var_value := decl_stmt.value // ExprId
-	var_value_expr := p.ast.expr(var_value) // resolved Expr
-
-	// NOTE: top-level literals, e.g `x :: 42`, can be registered early
-	if p.mode == .types && p.state.types_pass == 1 {
-		// Type hints are hints given by the user via `x :<type>: y` or `x :<type>= y`
-		if !type_hint.is_unknown() {
-			mut var := types.Var{
-				ident: var_ident
-				type:  type_hint
-			}
-			if foreign := decl_stmt.foreign {
-				lib_var, _ := p.facts.find_var_or_error(foreign.lib, facts.key) or {
-					return error('(${@FILE_LINE}) `\$foreign ${foreign.lib}` for "${var_ident}": library not declared via `\$system_library` / `\$library`: ${err.msg()}')
-				}
-				if lib_var.type !is types.FFILib {
-					return error('(${@FILE_LINE}) `\$foreign ${foreign.lib}` for "${var_ident}": "${foreign.lib}" is not an FFI library')
-				}
-				var.foreign = types.Foreign{
-					type:   lib_var.type
-					symbol: foreign.symbol
-				}
-			}
-			scope.insert(var_ident, var) or {
-				return error('(${@FILE_LINE}) error inserting type hint "${type_hint.ident()}" for "${var_ident}": ${err.msg()}')
-			}
-			return
-		}
-
-		if var_value_expr.is_literal() {
-			var_obj, var_scope := p.facts.find_var(var_ident, facts.key)
-			if var_obj == none {
-				scope.insert(var_ident, types.Var{
-					ident: var_ident
-					type:  p.infer_default_type_from_expr(var_value_expr)
-				}) or { panic(err) }
-			} else {
-				return error('(${@FILE_LINE}) error "${var_ident}" already registered in scope ${var_scope.name}')
-			}
-		} else {
-			match var_value_expr {
-				ast.IdentExpr {
-					var_obj, var_scope := p.facts.find_var(var_ident, facts.key)
-					if var_obj == none {
-						ident := var_value_expr.value
-						ident_var, ident_scope_def := facts.find_var(ident, facts.key)
-						if ident_var != none {
-							var := types.Var{
-								ident: var_ident
-								type:  types.TRef{
-									scope_id: ident_scope_def.name
-									ident:    ident_var.ident
-								}
-							}
-							scope.insert(var_ident, var) or {
-								return error('(${@FILE_LINE}) error inserting IdentExpr to scope "${var_ident}": ${err.msg()}')
-							}
-						}
-					} else {
-						return error('(${@FILE_LINE}) error "${var_ident}" (IdentExpr) already registered in scope ${var_scope.name}')
-					}
-				}
-				ast.InfixExpr {
-					left_expr := var_value_expr.left_most(p.ast)
-					if left_expr.is_literal() {
-						var_obj, var_scope := p.facts.find_var(var_ident, facts.key)
-						if var_obj == none {
-							scope.insert(var_ident, types.Var{
-								ident: var_ident
-								type:  p.infer_default_type_from_expr(left_expr)
-							}) or { panic(err) }
-						} else {
-							return error('(${@FILE_LINE}) error "${var_ident}" (InfixExpr.left) already registered in scope ${var_scope.name}')
-						}
-					} else {
-						match left_expr {
-							ast.PrefixExpr {
-								right_expr := p.ast.expr(left_expr.right)
-								if right_expr.is_literal() {
-									var_obj, var_scope := p.facts.find_var(var_ident,
-										facts.key)
-									if var_obj == none {
-										scope.insert(var_ident, types.Var{
-											ident: var_ident
-											type:  p.infer_default_type_from_expr(right_expr)
-										}) or { panic(err) }
-									} else {
-										return error('(${@FILE_LINE}) error "${var_ident}" (InfixExpr.left.PrefixExpr) already registered in scope ${var_scope.name}')
-									}
-								}
-							}
-							ast.CastExpr {
-								// For example: `x :: i32(666) + 1 - 1 * 1`
-								var_obj, var_scope := p.facts.find_var(var_ident, facts.key)
-								if var_obj == none {
-									scope.insert(var_ident, types.Var{
-										ident: var_ident
-										type:  left_expr.type
-									}) or { panic(err) }
-								} else {
-									return error('(${@FILE_LINE}) error "${var_ident}" (InfixExpr.left.CastExpr) already registered in scope ${var_scope.name}')
-								}
-							}
-							else {}
-						}
-					}
-				}
-				ast.PrefixExpr {
-					right := var_value_expr.right // ExprId
-					right_expr := p.ast.expr(right)
-					if right_expr.is_literal() {
-						var_obj, var_scope := p.facts.find_var(var_ident, facts.key)
-						if var_obj == none {
-							scope.insert(var_ident, types.Var{
-								ident: var_ident
-								type:  p.infer_default_type_from_expr(right_expr)
-							}) or { panic(err) }
-						} else {
-							return error('(${@FILE_LINE}) error "${var_ident}" (PrefixExpr) already registered in scope ${var_scope.name}')
-						}
-					} else if var_value_expr.operator.kind == .amp {
-						if right_expr is ast.UnionOrStructInitExpr {
-							struct_ident := right_expr.type_ident
-							type_type, scope_def := p.facts.find_type_or_error(struct_ident,
-								facts.key) or { return }
-							if type_type is types.Struct || type_type is types.Union {
-								var_obj, _ := p.facts.find_var(var_ident, facts.key)
-								if var_obj == none {
-									scope.insert(var_ident, types.Var{
-										ident: var_ident
-										type:  types.Pointer{
-											type: types.TRef{
-												scope_id: scope_def.name
-												ident:    struct_ident
-											}
-										}
-									}) or { panic(err) }
-								}
-							}
-						}
-					}
-				}
-				ast.CompTimeExpr {
-					if var_value_expr.ident == .system_library {
-						inner_expr := p.ast.expr(var_value_expr.expr)
-						str_expr := (inner_expr as ast.BasicLitExpr)
-						scope.insert(var_ident, types.Var{
-							ident: var_ident
-							type:  types.FFILib{
-								lib:  str_expr.value
-								type: .system
-							}
-						}) or {
-							$if todo ? {
-								eprintln('TODO: handle duplicate system_library "${var_ident}": ${err.msg()}')
-							}
-						}
-					} else if var_value_expr.ident == .library {
-						inner_expr := p.ast.expr(var_value_expr.expr)
-						str_expr := (inner_expr as ast.BasicLitExpr)
-						scope.insert(var_ident, types.Var{
-							ident: var_ident
-							type:  types.FFILib{
-								lib:  str_expr.value
-								type: .user
-							}
-						}) or {
-							$if todo ? {
-								eprintln('TODO: handle duplicate library "${var_ident}": ${err.msg()}')
-							}
-						}
-					}
-				}
-				ast.ArrayInitExpr {
-					if scope.find(var_ident) == none {
-						scope.insert(var_ident, types.Var{
-							ident: var_ident
-							type:  types.Array{
-								value_type: var_value_expr.type
-							}
-						}) or {
-							return error('(${@FILE_LINE}) error inserting "${var_ident}" (ArrayInitExpr) to scope "${scope.name}": ${err.msg()}')
-						}
-					}
-				}
-				ast.CastExpr {
-					if scope.find(var_ident) == none {
-						scope.insert(var_ident, types.Var{
-							ident: var_ident
-							type:  var_value_expr.type
-						}) or {
-							return error('(${@FILE_LINE}) error inserting "${var_ident}" (CastExpr) to scope "${scope.name}": ${err.msg()}')
-						}
-					}
-				}
-				else {
-					// panic('(${@FILE_LINE}) error "${var_ident}" (${var_value_expr.type_name()}) not handled yet in scope ${scope.name}')
-				}
-			}
-		}
-	}
-
-	if p.mode != .normal {
-		return
-	}
-
-	// Prioritize type hints via `x :<type>: y` or `x :<type>= y`
-	if !type_hint.is_unknown() {
-		if scope.find(var_ident) == none {
-			scope.insert(var_ident, types.Var{
-				ident: var_ident
-				type:  type_hint
-			}) or {
-				return error('(${@FILE_LINE}) error inserting type hint "${type_hint.ident()}" for "${var_ident}": ${err.msg()}')
-			}
-		}
-		return
-	}
-
-	mut type_opt, _ := facts.find_type(var_ident, facts.key)
-	if type_opt != none {
-		if type_opt is types.FnType {
-			// NOTE: function types are handled in p.fn_expr ...
-			return
-		}
-		return error('(${@FILE_LINE}) variable "${var_ident}" already declared as type "${type_opt.type_name()}"')
-	}
-
-	// x := <type ident>{[key: <expr>]}
-	match var_value_expr {
-		ast.UnionOrStructInitExpr {
-			struct_ident := var_value_expr.type_ident
-			type_type, scope_def := facts.find_type_or_error(struct_ident, facts.key) or {
-				$if todo ? {
-					eprintln('TODO: (${@FILE_LINE}) this should never happen - all types should have been resolved at this point, but "${struct_ident}" was not? Is it inside a comptime construct?')
-				}
-				return
-			}
-			assert type_type is types.Struct || type_type is types.Union
-			var := types.Var{
-				ident: var_ident
-				type:  types.TRef{
-					scope_id: scope_def.name
-					ident:    struct_ident
-				}
-			}
-			scope.insert(var_ident, var) or {
-				return error('(${@FILE_LINE}) error inserting "${var_ident}" (UnionOrStructInitExpr) to scope "${scope.name}": ${err.msg()}')
-			}
-		}
-		ast.ArrayInitExpr {
-			if scope.find(var_ident) == none {
-				scope.insert(var_ident, types.Var{
-					ident: var_ident
-					type:  types.Array{
-						value_type: var_value_expr.type
-					}
-				}) or {
-					return error('(${@FILE_LINE}) error inserting "${var_ident}" (ArrayInitExpr) to scope "${scope.name}": ${err.msg()}')
-				}
-			}
-		}
-		ast.FnExpr {
-			if !var_value_expr.is_method {
-				var := types.Var{
-					ident: var_ident
-					type:  var_value_expr.type()
-				}
-				scope.insert(var_ident, var) or {
-					return error('(${@FILE_LINE}) error inserting "${var_ident}" (FnExpr) to scope "${scope.name}": ${err.msg()}')
-				}
-			}
-		}
-		ast.CallExpr {
-			callee_expr := p.ast.expr(var_value_expr.callee)
-			match callee_expr {
-				ast.IdentExpr {
-					ident := callee_expr.value
-					type_type, _ := facts.find_type_or_error(ident, facts.key) or {
-						$if todo ? {
-							eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.
-This is probably OK if it is something guarded by compile time logic like:
-* if "${ident}" is a module
-* if "${ident}" is not yet loaded via a `\$load \'...\'` statement')
-						}
-						return
-					}
-					match type_type {
-						types.FnType {
-							if fn_rt := type_type.return_type {
-								var := types.Var{
-									ident: var_ident
-									type:  fn_rt
-								}
-								if scope.find(var_ident) == none {
-									scope.insert(var_ident, var) or {
-										return error('(${@FILE_LINE}) error inserting "${var_ident}" (CallExpr.callee FnType) to scope "${scope.name}": ${err.msg()}')
-									}
-								}
-							} else {
-								return error('(${@FILE_LINE}) error function "${ident}" does not return anything and a result can not be assigned to "${var_ident}"')
-							}
-						}
-						types.Alias {
-							// `MyInt(42)` where `MyInt` is an `alias` cast, not a fn call
-							if scope.find(var_ident) == none {
-								scope.insert(var_ident, types.Var{
-									ident: var_ident
-									type:  type_type
-								}) or {
-									return error('(${@FILE_LINE}) error inserting "${var_ident}" (CallExpr.callee Alias) to scope "${scope.name}": ${err.msg()}')
-								}
-							}
-						}
-						else {
-							return error('(${@FILE_LINE}) error "${ident}" is a ${type_type.type_name().all_after_last('.')}; cannot be called or cast')
-						}
-					}
-				}
-				ast.MemberExpr {
-					// Identify `s` in `s :: mod.make_summer()` where `make_summer()` returns an `enum` or `struct`
-					left_expr := p.ast.expr(callee_expr.left)
-					if left_expr is ast.IdentExpr {
-						module_ident := left_expr.value
-						fn_ident := callee_expr.ident
-						if module_ident in p.facts.stats.all_imports {
-							module_scope_key := ScopeKey.from_id(w.c_global_ident + '.' +
-								module_ident)
-							mod_fn_type, _ := facts.find_type(fn_ident, module_scope_key)
-							if fn_type_opt := mod_fn_type {
-								if fn_type_opt is types.FnType {
-									if fn_rt := fn_type_opt.return_type {
-										if scope.find(var_ident) == none {
-											scope.insert(var_ident, types.Var{
-												ident: var_ident
-												type:  fn_rt
-											}) or {
-												return error('(${@FILE_LINE}) error inserting "${var_ident}" (CallExpr.MemberExpr) to scope "${scope.name}": ${err.msg()}')
-											}
-										}
-									}
-								}
-							}
-						}
-					}
-				}
-				else {}
-			}
-		}
-		ast.InfixExpr {
-			left := var_value_expr.left // ExprId
-			left_expr := p.ast.expr(left)
-			match left_expr {
-				ast.IdentExpr {
-					ident := left_expr.value
-					var_type, _ := facts.find_var_or_error(ident, facts.key) or {
-						return error('(${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}')
-					}
-					var := types.Var{
-						ident: var_ident
-						type:  var_type.type
-					}
-					scope.insert(var_ident, var) or {
-						return error('(${@FILE_LINE}) error inserting "${var_ident}" (InfixExpr.left) to scope "${scope.name}": ${err.msg()}')
-					}
-				}
-				else {
-					// e.g. `x := 1 << 5`
-					if left_expr.is_literal() && scope.find(var_ident) == none {
-						inferred := p.infer_default_type_from_expr(left_expr)
-						if !inferred.is_unknown() {
-							scope.insert(var_ident, types.Var{
-								ident: var_ident
-								type:  inferred
-							}) or {
-								return error('(${@FILE_LINE}) error inserting "${var_ident}" (InfixExpr.left inferred) to scope "${scope.name}": ${err.msg()}')
-							}
-						}
-					}
-				}
-			}
-		}
-		ast.MemberExpr {
-			left := var_value_expr.left // ExprId
-			left_expr := p.ast.expr(left)
-			if left_expr is ast.IdentExpr {
-				ident := left_expr.value
-				if ident in p.facts.stats.all_imports {
-					// NOTE: modules are not imported yet
-					$if todo ? {
-						eprintln('TODO: (${@FILE_LINE}) type of ident "${ident}", is an import and should be dealt with after imports? Variable "${var_ident}" in scope "${var_value_expr.scope_id}"...')
-					}
-					return
-				}
-				// Check if ident is an enum type (e.g. `t :: Type.circle`)
-				enum_type_opt, enum_type_scope := facts.find_type(ident, facts.key)
-				if enum_type_obj := enum_type_opt {
-					if enum_type_obj is types.Enum {
-						var := types.Var{
-							ident: var_ident
-							type:  types.TRef{
-								scope_id: enum_type_scope.name
-								ident:    enum_type_obj.ident
-							}
-						}
-						scope.insert(var_ident, var) or {
-							return error('(${@FILE_LINE}) error inserting "${var_ident}" (MemberExpr enum) to scope "${scope.name}": ${err.msg()}')
-						}
-						return
-					}
-				}
-
-				var_type, var_scope := facts.find_var_or_error(ident, facts.key) or {
-					$if todo ? {
-						eprintln('TODO: (${@FILE_LINE}) this should never happen - all types should have been resolved at this point, but "${ident}" was not? Is it inside a comptime construct?')
-					}
-					return
-				}
-
-				if var_type.type is types.Struct {
-					var := types.Var{
-						ident: var_ident
-						type:  types.TRef{
-							scope_id: var_scope.name
-							ident:    var_type.type.ident
-						}
-					}
-					scope.insert(var_ident, var) or {
-						return error('(${@FILE_LINE}) error inserting "${var_ident}" (MemberExpr.left) to scope "${scope.name}": ${err.msg()}')
-					}
-				} else {
-					return error('TODO: (${@FILE_LINE}) error ... needs more work')
-				}
-			} else if left_expr is ast.MemberExpr {
-				// module-qualified value e.g. `mod.Enum.value`
-				leftmost := var_value_expr.left_most(p.ast)
-				if leftmost is ast.IdentExpr && leftmost.value in p.facts.stats.all_imports {
-					return
-				}
-				return error('TODO: (${@FILE_LINE}) error anything other than MemberExpr.left.IdentExpr needs more work')
-			} else if left_expr is ast.CallExpr {
-				// Handle `x := some_fn(...).field`
-				callee_expr := p.ast.expr(left_expr.callee)
-				if callee_expr is ast.IdentExpr {
-					fn_type_opt, _ := facts.find_type(callee_expr.value, facts.key)
-					if fn_type := fn_type_opt {
-						if fn_type is types.FnType {
-							if ret_type := fn_type.return_type {
-								resolved := facts.resolve_type(ret_type, facts.key, ptr: true)
-								field_ident := var_value_expr.ident
-								if resolved is types.Struct && resolved.has_field(field_ident) {
-									scope.insert(var_ident, types.Var{
-										ident: var_ident
-										type:  resolved.get_field_type(field_ident)
-									}) or {
-										return error('(${@FILE_LINE}) error inserting "${var_ident}" (MemberExpr.CallExpr) to scope "${scope.name}": ${err.msg()}')
-									}
-									return
-								}
-								if resolved is types.Union && resolved.has_field(field_ident) {
-									scope.insert(var_ident, types.Var{
-										ident: var_ident
-										type:  resolved.get_field_type(field_ident)
-									}) or {
-										return error('(${@FILE_LINE}) error inserting "${var_ident}" (MemberExpr.CallExpr) to scope "${scope.name}": ${err.msg()}')
-									}
-									return
-								}
-							}
-						}
-					}
-				}
-				fn_name := p.facts.call_expr_fn_name(p.ast, left_expr)
-				return error('TODO: (${@FILE_LINE}) could not resolve return type for `${fn_name}(...).${var_value_expr.ident}` decl value')
-			} else {
-				return error('TODO: (${@FILE_LINE}) error anything other than MemberExpr.left.IdentExpr needs more work')
-			}
-		}
-		ast.BasicLitExpr {
-			if p.depth_quirk_workaround() {
-				return
-			}
-			var_type := match var_value_expr.kind {
-				.integer { types.Type(types.primitive(.int)) }
-				.float { types.Type(types.primitive(.f64)) }
-				.bool { types.Type(types.primitive(.bool)) }
-				.string, .cstring { types.Type(types.String(0)) }
-				.rune { types.c_type_rune }
-			}
-			var := types.Var{
-				ident: var_ident
-				type:  var_type
-			}
-			scope.insert(var_ident, var) or {
-				return error('(${@FILE_LINE}) error inserting "${var_ident}" (BasicLitExpr.${var_value_expr.kind}) to scope "${scope.name}": ${err.msg()}')
-			}
-		}
-		ast.CompTimeExpr {
-			if var_value_expr.ident == .if {
-				// Infer `x` in `x :: $if <expr> { <stmts> } $else { <stmts> }`
-				p.register_comptime_if_decl(decl_stmt, var_value_expr) or {
-					return error('(${@FILE_LINE}) ${err.msg()}')
-				}
-			}
-			if var_value_expr.ident == .run {
-				inner_expr := p.ast.expr(var_value_expr.expr)
-				if inner_expr is ast.CallExpr {
-					callee_expr := p.ast.expr((inner_expr as ast.CallExpr).callee)
-					if callee_expr is ast.IdentExpr {
-						ident := (callee_expr as ast.IdentExpr).value
-						type_type, _ := facts.find_type_or_error(ident, facts.key) or { return }
-						fn_type := type_type as types.FnType
-						if fn_rt := fn_type.return_type {
-							if scope.find(var_ident) == none {
-								var := types.Var{
-									ident: var_ident
-									type:  fn_rt
-								}
-								scope.insert(var_ident, var) or {
-									return error('(${@FILE_LINE}) error inserting "${var_ident}" (CompTimeExpr) to scope "${scope.name}": ${err.msg()}')
-								}
-							}
-						} else {
-							return error('(${@FILE_LINE}) error function "${ident}" does not return anything and a result can not be assigned to "${var_ident}"')
-						}
-					}
-				}
-			}
-		}
-		ast.IdentExpr {
-			ident := var_value_expr.value
-			obj, obj_scope := facts.find_object(ident, facts.key)
-			if obj != none {
-				if obj is types.Type {
-					var := types.Var{
-						ident: var_ident
-						type:  obj
-					}
-					if scope.find(var_ident) == none {
-						scope.insert(var_ident, var) or {
-							return error('(${@FILE_LINE}) error inserting "${var_ident}" (IdentExpr) to scope "${scope.name}": ${err.msg()}')
-						}
-					}
-				} else if obj is types.Var {
-					if scope.find(var_ident) == none {
-						scope.insert(var_ident, types.Var{
-							ident: var_ident
-							type:  types.TRef{
-								ident:    obj.ident
-								scope_id: obj_scope.name
-							}
-						}) or {
-							return error('(${@FILE_LINE}) error inserting "${var_ident}" (IdentExpr->Var) to scope "${scope.name}": ${err.msg()}')
-						}
-					}
-				}
-			}
-		}
-		ast.PrefixExpr {
-			if var_value_expr.operator.kind == .amp {
-				right_expr := p.ast.expr(var_value_expr.right)
-				if right_expr is ast.UnionOrStructInitExpr {
-					// &Type{...} - register as Pointer{TRef{scope, TypeIdent}}
-					struct_ident := right_expr.type_ident
-					type_type, scope_def := facts.find_type_or_error(struct_ident, facts.key) or {
-						return error('(${@FILE_LINE}) could not resolve type "${struct_ident}" for &${struct_ident}{}: ${err.msg()}')
-					}
-					if (type_type is types.Struct || type_type is types.Union)
-						&& scope.find(var_ident) == none {
-						scope.insert(var_ident, types.Var{
-							ident: var_ident
-							type:  types.Pointer{
-								type: types.TRef{
-									scope_id: scope_def.name
-									ident:    struct_ident
-								}
-							}
-						}) or {
-							return error('(${@FILE_LINE}) error inserting "${var_ident}" (&StructInit) to scope "${scope.name}": ${err.msg()}')
-						}
-					}
-				}
-			}
-		}
-		else {
-			// panic('missing handling: ${var_value_expr}')
-		}
-	}
-}
-
-// register_comptime_if_decl infers the type of `x` in `x :: $if ... { ... } $else { ... }`.
-fn (mut p Parser) register_comptime_if_decl(decl_stmt ast.DeclStmt, value_expr ast.CompTimeExpr) ! {
-	if_expr := p.ast.expr(value_expr.expr)
-	if if_expr !is ast.IfExpr {
-		return
-	}
-	ie := if_expr as ast.IfExpr
-	mut ref_type := infer_branch_result_type(p.facts, p.ast, p.facts.key, ie.body) or {
-		types.c_type_unknown
-	}
-	if ref_type.is_unknown() {
-		for ei in ie.elseif {
-			if t := infer_branch_result_type(p.facts, p.ast, p.facts.key, ei.body) {
-				ref_type = t
-				break
-			}
-		}
-	}
-	if ref_type.is_unknown() && ie.else != ast.c_nothing {
-		if t := infer_branch_result_type(p.facts, p.ast, p.facts.key, ie.else) {
-			ref_type = t
-		}
-	}
-	if ref_type.is_unknown() {
-		return
-	}
-	mut scope := p.facts.scope(p.facts.key)
-	if scope.find(decl_stmt.ident) != none {
-		return
-	}
-	if ref_type is types.FnType {
-		scope.insert(decl_stmt.ident, types.Type(ref_type)) or {
-			return error('error inserting "${decl_stmt.ident}" (`\$if` expression FnType) to scope "${scope.name}": ${err.msg()}')
-		}
-	} else {
-		scope.insert(decl_stmt.ident, types.Var{
-			ident: decl_stmt.ident
-			type:  ref_type.default_type()
-		}) or {
-			return error('error inserting "${decl_stmt.ident}" (`\$if` expression Var) to scope "${scope.name}": ${err.msg()}')
-		}
-	}
-}
-
-// infer_branch_result_type infers (or `none`) the type produced by a `$if` expression branch.
-pub fn infer_branch_result_type(facts &Facts, code_ast &ast.AST, key ScopeKey, branch_stmt_id ast.StmtId) ?types.Type {
-	if branch_stmt_id == ast.c_nothing {
-		return none
-	}
-	branch_stmt := code_ast.stmt(branch_stmt_id)
-	if branch_stmt !is ast.BlockStmt {
-		return none
-	}
-	block := branch_stmt as ast.BlockStmt
-	if block.body.len == 0 {
-		return none
-	}
-	last := code_ast.stmt(block.body.last())
-	match last {
-		ast.ExprStmt {
-			return infer_type_from_expr(facts, code_ast, key, code_ast.expr(last.expr)) or {
-				return none
-			}
-		}
-		ast.DeclStmt {
-			value := code_ast.expr(last.value)
-			if value is ast.FnExpr {
-				return types.Type(value.type())
-			}
-		}
-		ast.CompTimeStmt {
-			if last.ident != .if {
-				return none
-			}
-			inner_stmt := code_ast.stmt(last.stmt)
-			if inner_stmt !is ast.ExprStmt {
-				return none
-			}
-			inner_expr := code_ast.expr((inner_stmt as ast.ExprStmt).expr)
-			if inner_expr !is ast.IfExpr {
-				return none
-			}
-			ie := inner_expr as ast.IfExpr
-			if t := infer_branch_result_type(facts, code_ast, key, ie.body) {
-				return t
-			}
-			for ei in ie.elseif {
-				if t := infer_branch_result_type(facts, code_ast, key, ei.body) {
-					return t
-				}
-			}
-			if ie.else != ast.c_nothing {
-				if t := infer_branch_result_type(facts, code_ast, key, ie.else) {
-					return t
-				}
-			}
-		}
-		else {}
-	}
-	return none
 }

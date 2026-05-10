@@ -62,6 +62,14 @@ pub fn (s &Scope) find(ident string) ?types.Object {
 	return none
 }
 
+// insert_var inserts `Var{ident, type}` into `s` (a shortcut helper).
+pub fn (mut s Scope) insert_var(ident string, type types.Type) ! {
+	s.insert(ident, types.Var{
+		ident: ident
+		type:  type
+	})!
+}
+
 pub fn (mut s Scope) insert(ident string, obj types.Object) ! {
 	assert ident != ''
 	if o := s.objects[ident] {

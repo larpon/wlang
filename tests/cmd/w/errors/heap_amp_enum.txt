@@ -1,5 +1,5 @@
 run_file failed:
-heap_amp_enum.w:8:9: error: (expr.v:1150) expected struct or union type for "Color" got "w.types.Enum" instead
+heap_amp_enum.w:8:8: error: (types.v:602) expected struct or union type for "Color" got "Enum" instead
 {
   p := &Color{}
-        ~~~~~
+       ~

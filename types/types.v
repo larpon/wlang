@@ -15,6 +15,7 @@ pub const c_type_rune = Type(Rune(0))
 
 pub type Type = Err
 	| TRef
+	| Deferred
 	| Nil
 	| Void
 	| Primitive
@@ -47,7 +48,7 @@ pub fn (t Type) ident(ido IdentOptions) string {
 	}
 	match t {
 		Primitive, Nil, Void, Pointer, Array, FnType, Map, String, Rune, Struct, Union, Enum,
-		Alias, Err, TRef, FFILib {
+		Alias, Err, TRef, Deferred, FFILib {
 			return t.ident()
 		}
 	}
@@ -58,7 +59,7 @@ pub fn (t Type) debug() string {
 		Primitive, Nil, Pointer, Array, Map, String, Rune, Err, FFILib {
 			return t.ident()
 		}
-		Void, FnType, Struct, Union, Enum, Alias, TRef {
+		Void, FnType, Struct, Union, Enum, Alias, TRef, Deferred {
 			return t.debug()
 		}
 	}
@@ -105,6 +106,13 @@ pub mut:
 	ident    string
 }
 
+// Deferred represents an unknown type that needs to be resolved later.
+pub struct Deferred {
+pub mut:
+	scope_id string
+	ident    string
+}
+
 pub struct Err {
 pub mut:
 	value w.WError
@@ -137,6 +145,37 @@ pub fn (t Type) untyped_kind() ?w.Type {
 		return t.type
 	}
 	return none
+}
+
+// has_deferred returns `true` if `t` has a `Deferred` anywhere in its tree.
+pub fn (t Type) has_deferred() bool {
+	return match t {
+		Deferred {
+			true
+		}
+		Pointer {
+			t.type.has_deferred()
+		}
+		Array {
+			t.value_type.has_deferred()
+		}
+		Alias {
+			t.target_type.has_deferred()
+		}
+		Struct {
+			t.fields.any(it.type.has_deferred())
+		}
+		Union {
+			t.fields.any(it.type.has_deferred())
+		}
+		FnType {
+			rt_has := if rt := t.return_type { rt.has_deferred() } else { false }
+			rt_has || t.params.any(it.type.has_deferred())
+		}
+		else {
+			false
+		}
+	}
 }
 
 // is_fn_ptr_field returns `true` if `t` is a Struct or Union containing `ident` field, whose type is a function pointer (FnType).
@@ -358,6 +397,14 @@ pub fn (tr TRef) debug() string {
 	return '${tr.scope_id}.${tr.ident}'
 }
 
+pub fn (d Deferred) ident() string {
+	return d.ident
+}
+
+pub fn (d Deferred) debug() string {
+	return 'deferred(${d.scope_id}.${d.ident})'
+}
+
 pub fn (e Err) ident() string {
 	return e.value.text
 }
@@ -375,6 +422,9 @@ pub fn (p Primitive) ident() string {
 		}
 		.untyped_float {
 			'untyped float'
+		}
+		.unknown {
+			'unknown'
 		}
 		.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .f32, .f64, .char,
 		.bool {

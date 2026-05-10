@@ -63,11 +63,6 @@ fn do_parse_job(job ParseJob) ParseJobResult {
 	result_scope_key := if job.type == .import { facts.key } else { job.scope_key }
 	reset_key := result_scope_key
 
-	// Pre-register types from $load directives so the full parse can see them.
-	if l.stats().comptime_load_count > 0 {
-		pre_load_types(wtrace, tokens, job.file_path, mut facts, reset_key)
-	}
-
 	mut p := parser.make(
 		wtrace:    wtrace
 		tokens:    tokens

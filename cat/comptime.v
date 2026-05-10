@@ -184,18 +184,16 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 						}
 						.system_library {
 							c.facts.stats.comptime.system_library_expr--
-							_, _ := c.facts.find_var_or_error(stmt.ident, ScopeKey.from_id(stmt.scope_id)) or {
-								return error('(${@FILE_LINE}) CompTimeExpr "${value_expr.ident}" should have a known var type at this point')
+							c.register_ffi_lib_decl(code_ast, stmt, value_expr, .system) or {
+								return error('(${@FILE_LINE}) ${err.msg()}')
 							}
-							// it has a type as expected, move on
 							continue
 						}
 						.library {
 							c.facts.stats.comptime.library_expr--
-							_, _ := c.facts.find_var_or_error(stmt.ident, ScopeKey.from_id(stmt.scope_id)) or {
-								return error('(${@FILE_LINE}) CompTimeExpr "${value_expr.ident}" should have a known var type at this point')
+							c.register_ffi_lib_decl(code_ast, stmt, value_expr, .user) or {
+								return error('(${@FILE_LINE}) ${err.msg()}')
 							}
-							// it has a type as expected, move on
 							continue
 						}
 						else {
@@ -275,11 +273,13 @@ fn (mut c Cat) comptime_import_cached(mut code_ast ast.AST, cached PreParsedFile
 	c.rewrite_enum_value_exprs(mut module_ast)
 	c.pop_comptime_state()
 
-	c.facts.merge(facts) or {
+	c.merge_and_restore_key(facts) or {
 		return error('(${@FILE_LINE}) error in \$import "${module_file}" while merging facts: ${err.msg()}')
 	}
-
-	c.facts.default_key()
+	unsafe {
+		free(facts)
+		facts = nil
+	}
 	c.facts.modules[alias] = module_ast
 }
 
@@ -441,11 +441,6 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	// before builtin's own entry is registered - causing infinite recursion.
 	facts.modules[alias] = ast.AST{}
 
-	// Pre-register types from $load directives so the full parse can see them.
-	if l.stats().comptime_load_count > 0 {
-		pre_load_types(wtrace, tokens, module_file, mut facts, facts.key)
-	}
-
 	mut p := parser.make(
 		wtrace:    wtrace
 		tokens:    tokens
@@ -485,16 +480,17 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	}
 	c.pop_comptime_state()
 
-	c.facts.merge(facts) or {
+	c.merge_and_restore_key(facts) or {
 		return error('(${@FILE_LINE}) error in \$import "${module_file}" while merging facts: ${err.msg()}')
 	}
-
+	unsafe {
+		free(facts)
+		facts = nil
+	}
 	$if dump_module ? {
 		eprintln('${c.wtrace.indent('>')} cat ${@FN} final module "${alias}" AST:')
 		module_ast.dump()
 	}
-
-	c.facts.default_key()
 
 	c.facts.modules[alias] = module_ast
 }
@@ -1213,11 +1209,11 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 fn (mut c Cat) comptime_eval_block_to_literal(mut code_ast ast.AST, result_expr ast.ExprId) !ast.ExprId {
 	result := code_ast.expr(result_expr)
 	result_pos := result.pos_bug()
-	inferred := parser.infer_type_from_expr(c.facts, code_ast, ScopeKey.from_id(code_ast.scope_id),
+	inferred := c.infer_type_from_expr(code_ast, ScopeKey.from_id(code_ast.scope_id),
 		result) or {
 		return error('(${@FILE_LINE}) cannot infer type for `\$if`-expression branch result: ${err.msg()}')
 	}
-	final_type := inferred.default_type()
+	mut final_type := c.resolve_type(inferred, ScopeKey.from_id(code_ast.scope_id)).default_type()
 	if final_type !is types.Primitive {
 		return error('(${@FILE_LINE}) `\$if` expression branches with intermediate statements must produce a primitive value (got `${final_type.debug()}`); use `\$run` for non-primitive comptime evaluation')
 	}

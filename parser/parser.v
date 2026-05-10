@@ -39,7 +39,6 @@ pub fn make(config Config) Parser {
 
 pub enum Mode as u8 {
 	normal // 1 pass
-	types  // 2 sub passes
 	fmt    // 1 pass for formatter only
 }
 
@@ -62,12 +61,10 @@ pub mut:
 
 pub struct State {
 pub mut:
-	types_pass      u8
 	is_inside_scope bool
 	anonymous       int
 	decl_stack      []DeclData
 	depth           int
-	depth_limit     u8
 }
 
 pub struct Parser {
@@ -259,55 +256,15 @@ pub fn (mut p Parser) match(kind token.Kind) bool {
 	return false
 }
 
-pub fn (mut p Parser) parse_types() {
-	$if time_parser ? || time_all ? {
-		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('${p.config.wtrace.indent('*')} parser ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
-	}
-	$if trace_parser ? {
-		eprintln('${p.config.wtrace.indent('>')} ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-		defer(fn) {
-			eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-			eprintln('--- TYPES PARSED ---')
-		}
-	}
-	previous_mode := p.mode
-
-	p.reset()
-	p.mode = .types
-	p.state.types_pass = 1
-	p.next() // first forward
-	for !p.done() {
-		p.stmt()
-	}
-
-	p.reset()
-	p.mode = .types
-	p.state.types_pass = 2
-	p.next() // first forward
-	for !p.done() {
-		p.stmt()
-	}
-
-	p.mode = previous_mode
-	p.errors.clear()
-}
-
 pub fn (mut p Parser) parse() !ast.AST {
 	$if time_parser ? || time_all ? {
 		mut sw_total := time.new_stopwatch()
 		defer(fn) { eprintln('${p.config.wtrace.indent('*')} parser ${@FN} took ${sw_total.elapsed().debug().all_after('ion: ')}') }
 	}
-	p.parse_types()
 	$if trace_parser ? {
 		eprintln('${p.config.wtrace.indent('>')} ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
 		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
-	$if time_parser ? || time_all ? {
-		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('${p.config.wtrace.indent('*')} parser ${@FN} AST took ${sw.elapsed().debug().all_after('ion: ')}') }
-	}
-	p.reset()
 	p.mode = .normal
 	p.ast.scope_id = p.facts.key.id()
 	p.next() // first forward
@@ -316,28 +273,6 @@ pub fn (mut p Parser) parse() !ast.AST {
 	}
 
 	return p.ast
-}
-
-fn (mut p Parser) skip() bool {
-	skip := p.mode == .types && p.state.depth > p.state.depth_limit
-	if skip {
-		for !p.done() {
-			tok := p.next()
-			$if trace_parser ? {
-				eprintln('${p.config.wtrace.indent('>')} ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
-				defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
-			}
-			if p.state.depth > 0 {
-				continue
-			}
-
-			if tok.kind == .rcbr {
-				// p.next()
-				return skip
-			}
-		}
-	}
-	return skip
 }
 
 fn (mut p Parser) depth_quirk_workaround() bool {

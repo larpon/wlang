@@ -712,6 +712,8 @@ pub:
 }
 
 // .<ident> (enum field shorthand, e.g. `.circle`)
+// NOTE: This expression type is replaced/rewritten to MemberExpr in the CAT when the type has been resolved.
+// So this node should never be present in a fully resolved AST.
 pub struct EnumValueExpr {
 pub mut:
 	pos      w.Pos

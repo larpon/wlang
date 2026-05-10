@@ -5,7 +5,6 @@ module cat
 import w
 import w.ast
 import w.types
-import w.parser
 import w.facts as _ { ScopeKey }
 
 $if time_cat ? || time_all ? {
@@ -266,8 +265,9 @@ fn (c &Cat) check_array_index_assign(mut code_ast ast.AST, expr ast.AssignExpr) 
 // infer_type returns type of `expr`, or `none` if inference fails.
 // TODO: make all these inference wraps over the parser inferring more uniform/predictable
 fn (c &Cat) infer_type(code_ast &ast.AST, expr ast.Expr) ?types.Type {
-	return parser.infer_type_from_expr(c.facts, code_ast, ScopeKey.from_id(code_ast.scope_id),
-		expr) or { return none }
+	return c.infer_type_from_expr(code_ast, ScopeKey.from_id(code_ast.scope_id), expr) or {
+		return none
+	}
 }
 
 fn (mut c Cat) check_decl_stmt(mut code_ast ast.AST, stmt ast.DeclStmt) {

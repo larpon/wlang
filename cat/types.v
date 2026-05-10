@@ -1,0 +1,862 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+
+module cat
+
+import w
+import w.ast
+import w.dag
+import w.facts as _ { ScopeKey }
+import w.types
+
+$if time_cat ? || time_all ? {
+	import time
+}
+
+// resolve_types resolve and register types of AST in `code_ast`.
+pub fn (mut c Cat) resolve_types(mut code_ast ast.AST) ! {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+		}
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
+	}
+	c.resolve_types_in(mut code_ast, code_ast.body, ScopeKey.from_id(code_ast.scope_id))!
+	c.inject_method_receivers(mut code_ast, code_ast.body)
+	c.fill_union_or_struct_init_defaults(mut code_ast)
+}
+
+// resolve_types_in registers all types, fns and vars declared in `body`.
+fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_key ScopeKey) ! {
+	// Iterate on top-level to start out with, so these types are known first thing
+	mut local_var_idents := map[string]bool{}
+	for stmt_id in body {
+		stmt := code_ast.stmt(stmt_id)
+		match stmt {
+			ast.UnionOrStructDeclStmt {
+				c.upsert_type(stmt.scope_id, stmt.ident, if stmt.is_union {
+					types.Type(types.Union{
+						ident: stmt.ident
+					})
+				} else {
+					types.Type(types.Struct{
+						ident: stmt.ident
+					})
+				}) or {
+					c.error_type(mut code_ast, err.msg(), stmt.pos)
+					continue
+				}
+			}
+			ast.EnumDeclStmt {
+				c.upsert_type(stmt.scope_id, stmt.ident, types.Type(types.Enum{
+					ident:   stmt.ident
+					as_type: stmt.as_type
+				})) or {
+					c.error_type(mut code_ast, err.msg(), stmt.pos)
+					continue
+				}
+			}
+			ast.AliasDeclStmt {
+				c.upsert_type(stmt.scope_id, stmt.ident, types.Type(types.Alias{
+					ident:       stmt.ident
+					target_type: types.c_type_unknown
+				})) or {
+					c.error_type(mut code_ast, err.msg(), stmt.pos)
+					continue
+				}
+			}
+			ast.DeclStmt {
+				value := code_ast.expr(stmt.value)
+				if value is ast.CompTimeExpr {
+					match value.ident {
+						.system_library {
+							c.register_ffi_lib_decl(code_ast, stmt, value, .system)!
+						}
+						.library {
+							c.register_ffi_lib_decl(code_ast, stmt, value, .user)!
+						}
+						else {}
+					}
+				}
+				if value !is ast.FnExpr {
+					local_var_idents[stmt.ident] = true
+				}
+			}
+			else {}
+		}
+	}
+
+	// Top-level is done, recurse into the rest of the AST
+	mut local_solver := dag.Solver{}
+	mut by_ident := map[string]ast.StmtId{}
+	for stmt_id in body {
+		stmt := code_ast.stmt(stmt_id)
+		match stmt {
+			ast.UnionOrStructDeclStmt {
+				mut fields := []types.Field{cap: stmt.fields.len}
+				for f in stmt.fields {
+					orig := f.type()
+					fields << types.Field{
+						ident:           orig.ident
+						type:            c.resolve_type(orig.type, scope_key)
+						default_literal: orig.default_literal
+					}
+				}
+				built := if stmt.is_union {
+					types.Type(types.Union{
+						ident:  stmt.ident
+						fields: fields
+					})
+				} else {
+					types.Type(types.Struct{
+						ident:  stmt.ident
+						fields: fields
+					})
+				}
+				c.upsert_type(stmt.scope_id, stmt.ident, built) or {
+					c.error_type(mut code_ast, err.msg(), stmt.pos)
+					continue
+				}
+			}
+			ast.EnumDeclStmt {
+				mut fields := []types.EnumField{cap: stmt.fields.len}
+				mut running := i64(0)
+				mut field_values := map[string]i64{}
+				for f in stmt.fields {
+					if f.value != ast.c_nothing {
+						v := code_ast.expr(f.value)
+						match v {
+							ast.BasicLitExpr {
+								if v.kind == .integer {
+									running = v.value.i64()
+								}
+							}
+							ast.IdentExpr {
+								if rv := field_values[v.value] {
+									running = rv
+								}
+							}
+							ast.MemberExpr {
+								left := code_ast.expr(v.left)
+								if left is ast.IdentExpr {
+									other_opt, _ := c.facts.find_type(left.value, scope_key)
+									if other := other_opt {
+										if other is types.Enum {
+											if of := other.get_field(v.ident) {
+												running = of.value
+											}
+										}
+									}
+								}
+							}
+							ast.EnumValueExpr {
+								if rv := field_values[v.ident] {
+									running = rv
+								}
+							}
+							else {}
+						}
+					}
+					field_values[f.ident] = running
+					fields << types.EnumField{
+						ident: f.ident
+						value: running
+					}
+					running++
+				}
+				c.upsert_type(stmt.scope_id, stmt.ident, types.Type(types.Enum{
+					ident:   stmt.ident
+					as_type: stmt.as_type
+					fields:  fields
+				})) or {
+					c.error_type(mut code_ast, err.msg(), stmt.pos)
+					continue
+				}
+			}
+			ast.AliasDeclStmt {
+				c.upsert_type(stmt.scope_id, stmt.ident, types.Type(types.Alias{
+					ident:       stmt.ident
+					target_type: c.resolve_type(stmt.target_type, scope_key)
+				})) or {
+					c.error_type(mut code_ast, err.msg(), stmt.pos)
+					continue
+				}
+			}
+			ast.DeclStmt {
+				value := code_ast.expr(stmt.value)
+				if value is ast.FnExpr {
+					c.register_fn_expr(mut code_ast, stmt, value)!
+					inner := code_ast.stmt(value.body)
+					if inner is ast.BlockStmt {
+						c.resolve_types_in(mut code_ast, inner.body, ScopeKey.from_id(value.scope_id()))!
+					}
+				} else {
+					by_ident[stmt.ident] = stmt_id
+					mut deps := []string{}
+					if local_var_idents.len > 0 {
+						c.collect_local_var_deps(code_ast, stmt.value, local_var_idents, mut
+							deps)
+					}
+					local_solver.add_once(stmt.ident, deps)
+				}
+			}
+			ast.BlockStmt {
+				c.resolve_types_in(mut code_ast, stmt.body, scope_key)!
+			}
+			ast.ForStmt {
+				inner := code_ast.stmt(stmt.body)
+				if inner is ast.BlockStmt {
+					c.resolve_types_in(mut code_ast, inner.body, scope_key)!
+				}
+			}
+			ast.ContextPushStmt {
+				inner := code_ast.stmt(stmt.body)
+				if inner is ast.BlockStmt {
+					c.resolve_types_in(mut code_ast, inner.body, scope_key)!
+				}
+			}
+			ast.ExprStmt {
+				// `if <expr> { ... } else { ... }` lives as an ExprStmt(IfExpr); recurse.
+				inner_expr := code_ast.expr(stmt.expr)
+				if inner_expr is ast.IfExpr {
+					c.resolve_types_in_if_expr(mut code_ast, inner_expr, scope_key)!
+				}
+			}
+			else {}
+		}
+	}
+
+	if by_ident.len == 0 {
+		return
+	}
+	ordered := local_solver.resolve() or {
+		node := err.msg().all_after_last(': ')
+		mut pos := w.Pos{}
+		if stmt_id := by_ident[node] {
+			stmt := code_ast.stmt(stmt_id)
+			if stmt is ast.DeclStmt {
+				pos = stmt.pos
+			}
+		}
+		code_ast.errors << w.make_error(.cat, '(${@FILE_LINE}) circular dependency in "${scope_key.id()}" is not allowed',
+			pos: pos
+		)
+		return
+	}
+	for ident in ordered {
+		stmt_id := by_ident[ident] or { continue }
+		stmt := code_ast.stmt(stmt_id)
+		if stmt is ast.DeclStmt {
+			value := code_ast.expr(stmt.value)
+			// `x :: $if ... { ... } $else { ... }` - register branch contents first
+			// so x's infer can read their result type. Earlier topo-ordered vars are
+			// already registered, so the branch sees what it needs.
+			if value is ast.CompTimeExpr && value.ident == .if {
+				if_inner := code_ast.expr(value.expr)
+				if if_inner is ast.IfExpr {
+					c.resolve_types_in_if_expr(mut code_ast, if_inner, scope_key)!
+				}
+			}
+			c.register_decl_var(mut code_ast, stmt)!
+		}
+	}
+}
+
+// resolve_types_in_if_expr calls resolve_types_in on `if_expr` (the branch bodies of `if`, `else if` and `else`).
+fn (mut c Cat) resolve_types_in_if_expr(mut code_ast ast.AST, if_expr ast.IfExpr, scope_key ScopeKey) ! {
+	for branch_id in [if_expr.body, if_expr.else] {
+		if branch_id != ast.c_nothing {
+			b := code_ast.stmt(branch_id)
+			if b is ast.BlockStmt {
+				c.resolve_types_in(mut code_ast, b.body, scope_key)!
+			}
+		}
+	}
+	for ei in if_expr.elseif {
+		if ei.body != ast.c_nothing {
+			b := code_ast.stmt(ei.body)
+			if b is ast.BlockStmt {
+				c.resolve_types_in(mut code_ast, b.body, scope_key)!
+			}
+		}
+	}
+}
+
+// collect_local_var_deps collects dependencies (`deps`) of `IdentExpr`s found in `locals`.
+// TODO: maybe move all of the collects for sort_top_level_orders here? So it is not done multiple times?
+fn (c &Cat) collect_local_var_deps(code_ast &ast.AST, expr_id ast.ExprId, locals map[string]bool, mut deps []string) {
+	if expr_id == ast.c_nothing {
+		return
+	}
+	expr := code_ast.expr(expr_id)
+	match expr {
+		ast.IdentExpr {
+			if expr.value in locals && expr.value !in deps {
+				deps << expr.value
+			}
+		}
+		ast.CallExpr {
+			c.collect_local_var_deps(code_ast, expr.callee, locals, mut deps)
+			for arg in expr.args {
+				c.collect_local_var_deps(code_ast, arg, locals, mut deps)
+			}
+		}
+		ast.MemberExpr {
+			c.collect_local_var_deps(code_ast, expr.left, locals, mut deps)
+		}
+		ast.InfixExpr {
+			c.collect_local_var_deps(code_ast, expr.left, locals, mut deps)
+			c.collect_local_var_deps(code_ast, expr.right, locals, mut deps)
+		}
+		ast.PrefixExpr {
+			c.collect_local_var_deps(code_ast, expr.right, locals, mut deps)
+		}
+		ast.GroupExpr {
+			c.collect_local_var_deps(code_ast, expr.expr, locals, mut deps)
+		}
+		ast.IndexExpr {
+			c.collect_local_var_deps(code_ast, expr.left, locals, mut deps)
+			c.collect_local_var_deps(code_ast, expr.index, locals, mut deps)
+		}
+		ast.CastExpr {
+			c.collect_local_var_deps(code_ast, expr.expr, locals, mut deps)
+		}
+		ast.UnionOrStructInitExpr {
+			for kv in expr.fields {
+				c.collect_local_var_deps(code_ast, kv.value, locals, mut deps)
+			}
+		}
+		ast.ArrayInitExpr {
+			for e in expr.exprs {
+				c.collect_local_var_deps(code_ast, e, locals, mut deps)
+			}
+		}
+		ast.AssignExpr {
+			c.collect_local_var_deps(code_ast, expr.left, locals, mut deps)
+			c.collect_local_var_deps(code_ast, expr.right, locals, mut deps)
+		}
+		ast.CompTimeExpr {
+			c.collect_local_var_deps(code_ast, expr.expr, locals, mut deps)
+		}
+		else {}
+	}
+}
+
+fn (mut c Cat) error_type(mut code_ast ast.AST, msg string, pos w.Pos) {
+	if !code_ast.errors.any(it.text == msg) {
+		code_ast.errors << w.make_error(.cat, msg, pos: pos)
+	}
+}
+
+// upsert_type inserts or updates the registered type for `ident` in `scope_id`.
+fn (mut c Cat) upsert_type(scope_id string, ident string, type types.Type) ! {
+	mut scope := c.facts.scope(ScopeKey.from_id(scope_id))
+	if existing := scope.find(ident) {
+		if existing is types.Type {
+			if existing.type_name() != type.type_name() {
+				return error('cannot redefine "${ident}" in scope "${scope.name}" as ${type.type_name().all_after_last('.')}; already registered as ${existing.type_name().all_after_last('.')}')
+			}
+		} else {
+			return error('cannot upsert "${ident}" in scope "${scope.name}": existing entry is a ${existing.type_name().all_after_last('.')}, not a Type')
+		}
+		scope.update(ident, type) or {
+			return error('error updating type "${ident}" in scope "${scope.name}": ${err.msg()}')
+		}
+		return
+	}
+	scope.insert(ident, type) or {
+		return error('error inserting type "${ident}" to scope "${scope.name}": ${err.msg()}')
+	}
+}
+
+// resolve_type recursively replaces `types.Deferred` types with their concrete types.
+fn (c Cat) resolve_type(t types.Type, from_key ScopeKey) types.Type {
+	if !t.has_deferred() {
+		return t
+	}
+	return match t {
+		types.Deferred {
+			lookup_key := if t.scope_id != '' { ScopeKey.from_id(t.scope_id) } else { from_key }
+			type_opt, _ := c.facts.find_type(t.ident, lookup_key)
+			if resolved := type_opt {
+				resolved
+			} else {
+				var_opt, _ := c.facts.find_var(t.ident, lookup_key)
+				if v := var_opt {
+					v.type
+				} else {
+					t
+				}
+			}
+		}
+		types.Pointer {
+			types.Type(types.Pointer{
+				type: c.resolve_type(t.type, from_key)
+			})
+		}
+		types.Array {
+			types.Type(types.Array{
+				value_type: c.resolve_type(t.value_type, from_key)
+			})
+		}
+		types.Alias {
+			types.Type(types.Alias{
+				ident:       t.ident
+				target_type: c.resolve_type(t.target_type, from_key)
+			})
+		}
+		types.Struct {
+			mut fields := []types.Field{cap: t.fields.len}
+			for f in t.fields {
+				fields << types.Field{
+					...f
+					type: c.resolve_type(f.type, from_key)
+				}
+			}
+			types.Type(types.Struct{
+				ident:  t.ident
+				fields: fields
+			})
+		}
+		types.Union {
+			mut fields := []types.Field{cap: t.fields.len}
+			for f in t.fields {
+				fields << types.Field{
+					...f
+					type: c.resolve_type(f.type, from_key)
+				}
+			}
+			types.Type(types.Union{
+				ident:  t.ident
+				fields: fields
+			})
+		}
+		types.FnType {
+			mut params := []types.Parameter{cap: t.params.len}
+			for p in t.params {
+				params << types.Parameter{
+					...p
+					type: c.resolve_type(p.type, from_key)
+				}
+			}
+			rt := if rt_inner := t.return_type {
+				?types.Type(c.resolve_type(rt_inner, from_key))
+			} else {
+				?types.Type(none)
+			}
+			types.Type(types.FnType{
+				params:      params
+				return_type: rt
+				foreign:     t.foreign
+			})
+		}
+		else {
+			t
+		}
+	}
+}
+
+// register_ffi_lib_decl inserts a `Var` of type `FFILib` for `x :: $system_library 'libc'`
+// / `$library './path.so'` declarations.
+fn (mut c Cat) register_ffi_lib_decl(code_ast ast.AST, stmt ast.DeclStmt, value_expr ast.CompTimeExpr, ffi_type w.FFILibType) ! {
+	scope_key := ScopeKey.from_id(stmt.scope_id)
+	mut scope := c.facts.scope(scope_key)
+	if scope.find(stmt.ident) != none {
+		return
+	}
+	inner_expr := code_ast.expr(value_expr.expr)
+	if inner_expr !is ast.BasicLitExpr {
+		return error('expected string literal for `\$${value_expr.ident}` library path')
+	}
+	str_expr := inner_expr as ast.BasicLitExpr
+	scope.insert_var(stmt.ident, types.FFILib{
+		lib:  str_expr.value
+		type: ffi_type
+	})!
+}
+
+// register_fn_expr registers a single `fn` (or method) declaration's signature.
+fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr ast.FnExpr) ! {
+	scope_key := ScopeKey.from_id(stmt.scope_id)
+	// Skip registration on successive calls.
+	// the fn type was registered in either the receiver's nested scope (methods) or the parent scope
+	target_scope_key := if fn_expr.is_method {
+		receiver_base_ident := fn_expr.params[0].type.ident(ptr: false)
+		ScopeKey.from_id('${scope_key.id()}.${receiver_base_ident}')
+	} else {
+		scope_key
+	}
+	if c.facts.scope(target_scope_key).find(stmt.ident) != none {
+		return
+	}
+
+	mut ast_params := fn_expr.params.clone()
+	for i, p in ast_params {
+		ast_params[i].type = c.resolve_type(p.type, scope_key)
+	}
+	fn_params := ast_params.type()
+	resolved_return := if rt := fn_expr.return_type {
+		?types.Type(c.resolve_type(rt, scope_key))
+	} else {
+		?types.Type(none)
+	}
+	// Patch AST so c.infer_type / comptime_checker see resolved types directly.
+	mut patched_fn := fn_expr
+	patched_fn.params = ast_params
+	patched_fn.return_type = resolved_return
+	code_ast.set_expr(stmt.value, patched_fn)
+
+	mut fn_foreign := ?types.Foreign(none)
+	if foreign := fn_expr.foreign {
+		lib_var, _ := c.facts.find_var_or_error(foreign.lib, scope_key) or {
+			return error('(${@FILE_LINE}) `\$foreign ${foreign.lib}` for "${stmt.ident}": library not declared via `\$system_library` / `\$library`: ${err.msg()}')
+		}
+		if lib_var.type !is types.FFILib {
+			return error('(${@FILE_LINE}) `\$foreign ${foreign.lib}` for "${stmt.ident}": "${foreign.lib}" is not an FFI library')
+		}
+		fn_foreign = types.Foreign{
+			type:   lib_var.type
+			symbol: foreign.symbol
+		}
+	}
+
+	fn_type := types.FnType{
+		params:      fn_params
+		return_type: resolved_return
+		foreign:     fn_foreign
+	}
+
+	mut target_scope := c.facts.scope(target_scope_key)
+	target_scope.insert(stmt.ident, types.Type(fn_type))!
+
+	mut body_scope := c.facts.scope(ScopeKey.from_id(fn_expr.scope_id()))
+	if fn_expr.is_method {
+		receiver := ast_params[0]
+		base_tref := types.TRef{
+			scope_id: scope_key.id()
+			ident:    receiver.type.ident(ptr: false)
+		}
+		body_scope.insert_var(receiver.ident, if receiver.type is types.Pointer {
+			types.Type(types.Pointer{
+				type: base_tref
+			})
+		} else {
+			types.Type(base_tref)
+		})!
+	}
+	for i, parameter in ast_params {
+		if fn_expr.is_method && i == 0 {
+			continue
+		}
+		body_scope.insert_var(parameter.ident, parameter.type)!
+	}
+}
+
+// register_decl_var inserts a `Var` for a non-function `DeclStmt` based on inferring the AST.
+// Any solvable `Deferred`s are/should be resolved during registering.
+fn (mut c Cat) register_decl_var(mut code_ast ast.AST, stmt ast.DeclStmt) ! {
+	if stmt.value == ast.c_nothing && stmt.foreign == none {
+		panic('(${@FILE_LINE}) unexpected: `register_decl_var` argument state')
+	}
+	scope_key := ScopeKey.from_id(stmt.scope_id)
+	mut scope := c.facts.scope(scope_key)
+	if scope.find(stmt.ident) != none {
+		return
+	}
+
+	if stmt.type_hint is types.Err {
+		code_ast.errors << stmt.type_hint.value
+		return
+	}
+
+	if !stmt.type_hint.is_unknown() {
+		scope.insert(stmt.ident, c.make_var_from_type_hint(stmt)!)!
+		return
+	}
+
+	value_expr := code_ast.expr(stmt.value)
+	if value_expr is ast.FnExpr {
+		// fn / method declarations register via `register_fn_expr`.
+		return
+	}
+
+	// `x :: $if ... { ... }` of an FnExpr type registers as a Type, not a Var.
+	if value_expr is ast.CompTimeExpr && value_expr.ident == .if {
+		if t := c.infer_type_from_expr(code_ast, scope_key, value_expr) {
+			resolved := c.resolve_type(t, scope_key)
+			if resolved is types.FnType {
+				scope.insert(stmt.ident, types.Type(resolved))!
+				return
+			}
+		}
+	}
+
+	inferred := c.infer_type_from_expr(code_ast, scope_key, value_expr) or {
+		// error on `p := &Color{}` where `Color` is an enum
+		if value_expr is ast.PrefixExpr && value_expr.operator.kind == .amp {
+			right := code_ast.expr(value_expr.right)
+			if right is ast.UnionOrStructInitExpr {
+				msg := '(${@FILE_LINE}) ${err.msg()}'
+				if !code_ast.errors.any(it.text == msg) {
+					code_ast.errors << w.make_error(.cat, msg, pos: value_expr.pos)
+				}
+			}
+		}
+		return
+	}
+
+	if inferred is types.Nil {
+		// NOTE: Skip "bare" `nil` values with no type hint
+		// it is a checker 'declaring a variable `nil` without a type is not allowed' error.
+		return
+	}
+
+	final_type := c.deferred_to_ref(inferred, scope_key).default_type()
+	if final_type.has_deferred() {
+		// Still has unresolved types, so we skip it.
+		return
+	}
+	scope.insert_var(stmt.ident, final_type)!
+
+	if value_expr is ast.IdentExpr {
+		c.track_top_level_dep(stmt, value_expr)
+	}
+}
+
+// deferred_to_ref converts `t`, if `t` is `Deferred` (or `Pointer{Deferred}`) into a `TRef` if the `Deferred` ident
+// resolves to a registered Struct/Union/Enum/Alias.
+fn (c &Cat) deferred_to_ref(t types.Type, from_key ScopeKey) types.Type {
+	if t is types.Deferred {
+		lookup_key := if t.scope_id != '' { ScopeKey.from_id(t.scope_id) } else { from_key }
+		type_opt, scope_def := c.facts.find_type(t.ident, lookup_key)
+		if type_opt != none {
+			return types.TRef{
+				scope_id: scope_def.name
+				ident:    t.ident
+			}
+		}
+		return t
+	}
+	if t is types.Pointer {
+		return types.Pointer{
+			type: c.deferred_to_ref(t.type, from_key)
+		}
+	}
+	return t
+}
+
+// make_var_from_type_hint returns `Var{ident, type, ?foreign}` for a `x :T: ...` declaration.
+fn (c &Cat) make_var_from_type_hint(stmt ast.DeclStmt) !types.Var {
+	scope_key := ScopeKey.from_id(stmt.scope_id)
+	mut var := types.Var{
+		ident: stmt.ident
+		type:  c.resolve_type(stmt.type_hint, scope_key)
+	}
+	if foreign := stmt.foreign {
+		lib_var, _ := c.facts.find_var_or_error(foreign.lib, scope_key) or {
+			return error('(${@FILE_LINE}) `\$foreign ${foreign.lib}` for "${stmt.ident}": library not declared via `\$system_library` / `\$library`: ${err.msg()}')
+		}
+		if lib_var.type !is types.FFILib {
+			return error('(${@FILE_LINE}) `\$foreign ${foreign.lib}` for "${stmt.ident}": "${foreign.lib}" is not an FFI library')
+		}
+		var.foreign = types.Foreign{
+			type:   lib_var.type
+			symbol: foreign.symbol
+		}
+	}
+	return var
+}
+
+// track_top_level_dep tracks top level ident dependencies.
+// NOTE: Should only be used for top-level declarations
+fn (mut c Cat) track_top_level_dep(stmt ast.DeclStmt, value_expr ast.IdentExpr) {
+	_, obj_scope := c.facts.find_object(value_expr.value, ScopeKey.from_id(stmt.scope_id))
+	if obj_scope == unsafe { nil } {
+		return
+	}
+	c.facts.solver.add_once('${stmt.scope_id}.${stmt.ident}', [
+		'${obj_scope.name}.${value_expr.value}',
+	])
+}
+
+// infer_array_elem_type returns the element type of an array literal `expr`.
+// Empty arrays use `expr.type` (typically unknown).
+fn (mut c Cat) infer_array_elem_type(mut code_ast ast.AST, expr ast.ArrayInitExpr, scope_key ScopeKey) types.Type {
+	if expr.exprs.len == 0 {
+		return c.resolve_type(expr.type, scope_key)
+	}
+	first := code_ast.expr(expr.exprs[0])
+	if first is ast.PrefixExpr && first.operator.kind == .amp {
+		code_ast.errors << w.make_error(.cat, '`&Type{}` is not allowed inside array literals; declare a variable first: `p := &Type{}`, then use `[p, ...]`',
+			pos: expr.pos
+		)
+		return types.c_type_unknown
+	}
+	inferred := c.infer_type_from_expr(code_ast, scope_key, first) or {
+		code_ast.errors << w.make_error(.cat, err.msg(), pos: expr.pos)
+		return types.c_type_unknown
+	}
+	return c.resolve_type(inferred, scope_key).default_type()
+}
+
+// inject_method_receivers walks the AST and, for `obj.method(args)` calls,
+// inserts `obj` as the first argument.
+// Also normalizes `UnionOrStructInitExpr.is_union` from registered facts.
+pub fn (mut c Cat) inject_method_receivers(mut code_ast ast.AST, body []ast.StmtId) {
+	for stmt_id in body {
+		stmt := code_ast.stmt(stmt_id)
+		match stmt {
+			ast.DeclStmt {
+				value := code_ast.expr(stmt.value)
+				if value is ast.FnExpr {
+					inner := code_ast.stmt(value.body)
+					if inner is ast.BlockStmt {
+						c.inject_method_receivers(mut code_ast, inner.body)
+					}
+				}
+				c.inject_method_receivers_in_expr(mut code_ast, stmt.value)
+			}
+			ast.BlockStmt {
+				c.inject_method_receivers(mut code_ast, stmt.body)
+			}
+			ast.ExprStmt {
+				c.inject_method_receivers_in_expr(mut code_ast, stmt.expr)
+			}
+			ast.ReturnStmt {
+				if stmt.expr != ast.c_nothing {
+					c.inject_method_receivers_in_expr(mut code_ast, stmt.expr)
+				}
+			}
+			ast.AssertStmt {
+				c.inject_method_receivers_in_expr(mut code_ast, stmt.expr)
+			}
+			ast.PrintStmt {
+				c.inject_method_receivers_in_expr(mut code_ast, stmt.expr)
+			}
+			ast.ForStmt {
+				if stmt.cond != ast.c_nothing {
+					c.inject_method_receivers_in_expr(mut code_ast, stmt.cond)
+				}
+				if stmt.incr != ast.c_nothing {
+					c.inject_method_receivers_in_expr(mut code_ast, stmt.incr)
+				}
+				inner := code_ast.stmt(stmt.body)
+				if inner is ast.BlockStmt {
+					c.inject_method_receivers(mut code_ast, inner.body)
+				}
+			}
+			ast.ContextPushStmt {
+				inner := code_ast.stmt(stmt.body)
+				if inner is ast.BlockStmt {
+					c.inject_method_receivers(mut code_ast, inner.body)
+				}
+			}
+			else {}
+		}
+	}
+}
+
+fn (mut c Cat) inject_method_receivers_in_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
+	if expr_id == ast.c_nothing {
+		return
+	}
+	expr := code_ast.expr(expr_id)
+	match expr {
+		ast.CallExpr {
+			for arg_id in expr.args {
+				c.inject_method_receivers_in_expr(mut code_ast, arg_id)
+			}
+			callee := code_ast.expr(expr.callee)
+			if callee is ast.MemberExpr {
+				// Idempotency: skip if the receiver is already in args[0].
+				if expr.args.len > 0 && expr.args[0] == callee.left {
+					return
+				}
+				if c.is_method_call(code_ast, expr.scope_id, callee) {
+					mut new_args := []ast.ExprId{cap: expr.args.len + 1}
+					new_args << callee.left
+					new_args << expr.args
+					code_ast.set_expr(expr_id, ast.CallExpr{
+						pos:      expr.pos
+						callee:   expr.callee
+						args:     new_args
+						scope_id: expr.scope_id
+					})
+				}
+			}
+		}
+		ast.UnionOrStructInitExpr {
+			// Parser can't tell `Foo{...}` apart for struct vs union without facts.
+			if !expr.is_union {
+				key := ScopeKey.from_id(code_ast.scope_id)
+				type_opt, _ := c.facts.find_type(expr.type_ident, key)
+				if t := type_opt {
+					if t is types.Union {
+						mut patched := expr
+						patched.is_union = true
+						code_ast.set_expr(expr_id, patched)
+					}
+				}
+			}
+			for kv in expr.fields {
+				c.inject_method_receivers_in_expr(mut code_ast, kv.value)
+			}
+		}
+		ast.InfixExpr {
+			c.inject_method_receivers_in_expr(mut code_ast, expr.left)
+			c.inject_method_receivers_in_expr(mut code_ast, expr.right)
+		}
+		ast.PrefixExpr {
+			c.inject_method_receivers_in_expr(mut code_ast, expr.right)
+		}
+		ast.AssignExpr {
+			c.inject_method_receivers_in_expr(mut code_ast, expr.left)
+			c.inject_method_receivers_in_expr(mut code_ast, expr.right)
+		}
+		ast.GroupExpr {
+			c.inject_method_receivers_in_expr(mut code_ast, expr.expr)
+		}
+		ast.ArrayInitExpr {
+			for e in expr.exprs {
+				c.inject_method_receivers_in_expr(mut code_ast, e)
+			}
+		}
+		else {}
+	}
+}
+
+// is_method_call returns `true` when `callee.ident` is a method on the type of `callee.left`, otherwise `false`.
+fn (c &Cat) is_method_call(code_ast &ast.AST, scope_id string, callee ast.MemberExpr) bool {
+	left_expr := code_ast.expr(callee.left)
+	key := ScopeKey.from_id(scope_id)
+	if left_expr is ast.IdentExpr {
+		// `mod.fn()` (mod is an imported module alias) is not a method call.
+		if left_expr.value in c.facts.stats.all_imports {
+			return false
+		}
+		// `obj.fnptrfield()` (field is a fn-ptr on a struct/union) is not a method call.
+		if v_opt, _ := c.facts.find_var_or_error(left_expr.value, key) {
+			resolved := c.facts.resolve_type(v_opt.type, key, ptr: true)
+			if resolved.is_fn_ptr_field(callee.ident) {
+				return false
+			}
+		}
+	}
+	// ContextExpr.method() is always a method call on the context type.
+	if left_expr is ast.ContextExpr {
+		return true
+	}
+	receiver_type := c.infer_type_from_expr(code_ast, key, left_expr) or { return false }
+	resolved := c.resolve_type(receiver_type.default_type(), key)
+	if method_scope_id := c.facts.scope_id_of(resolved, key) {
+		ms_key := ScopeKey.from_id(method_scope_id)
+		type_opt, _ := c.facts.find_type(callee.ident, ms_key, var_refs: false)
+		if t := type_opt {
+			if t is types.FnType {
+				return true
+			}
+		}
+	}
+	return false
+}

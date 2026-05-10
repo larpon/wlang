@@ -4,7 +4,6 @@ module parser
 
 import w
 import w.ast
-import w.facts as _ { Scope, ScopeKey }
 import w.token
 import w.types
 
@@ -93,9 +92,6 @@ pub fn (mut p Parser) expr(bp token.Precedence) ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
-	}
-	if p.skip() {
-		return p.ast.make_expr(ast.error_expr('(${@FILE_LINE}) skip in ${@FN}'))
 	}
 
 	mut tok := p.cur()
@@ -264,98 +260,6 @@ pub fn (mut p Parser) ident_expr() ast.ExprId {
 		return p.cast_expr()
 	}
 
-	if p.mode == .normal {
-		if p.state.depth == 0 {
-			var_obj, _ := p.facts.find_var(ident, p.facts.key)
-			if var_obj != none {
-				var_type := var_obj.type
-				if var_type !is types.Primitive {
-				} else {
-					fqi := p.facts.key.top_level_id()
-					depqi := '${p.facts.cur_scope_id()}.${ident}'
-					p.facts.solver.add_once(fqi, [depqi])
-				}
-			}
-		} else {
-			var_obj, var_scope := p.facts.find_var(ident, p.facts.key, var_refs: false)
-			if var_obj != none {
-				var_type := var_obj.type
-				if var_type is types.TRef {
-					fqi := p.facts.key.top_level_id()
-					depqi := '${var_type.scope_id}.${var_type.ident}'
-					p.facts.solver.add_once(fqi, [depqi])
-				} else if var_type is types.Pointer {
-					// Pointer types have no symbol table entry of their own.
-					// If the inner type is a TRef (e.g. &SomeStruct), track the dependency on that named type.
-					inner := var_type.type
-					if inner is types.TRef {
-						fqi := var_scope.name
-						depqi := '${inner.scope_id}.${inner.ident}'
-						p.facts.solver.add_once(fqi, [depqi])
-					}
-					// For &void, &int, etc.: inner type is built-in, no dependency to track.
-				} else if var_type !is types.Primitive {
-					// dump(var_type)
-					// dump(ident)
-					_, type_scope := p.facts.find_type_or_error(var_type.ident(), p.facts.key) or {
-						$if todo ? {
-							eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${var_type.ident()}", that is a sign of incomplete type parsing: ${err.msg()}')
-						}
-						unsafe {
-							goto todo_goto
-						}
-						// BUG:
-						return p.ast.make_expr(ast.error_expr('TODO: (${@FILE_LINE}) could not get type of ident "${var_type.ident()}", that is a sign of incomplete type parsing: ${err.msg()}'))
-					}
-					fqi := var_scope.name
-					depqi := '${type_scope.name}.${var_type.ident()}'
-					p.facts.solver.add_once(fqi, [depqi])
-				}
-				// TODO: is this ever needed?
-				//     else if var_scope.name == p.facts.key.module_id() {
-				// 	fqi := p.facts.key.top_level_id()
-				// 	depqi := '${var_scope.name}.${ident}'
-				// 	p.facts.solver.add_once(fqi, [depqi])
-				// }
-			} else {
-				mut ident_type := types.Type{}
-				mut type_scope := &Scope(unsafe { nil })
-				ident_type, type_scope = p.facts.find_type_or_error(ident, p.facts.key) or {
-					$if todo ? {
-						if ident !in p.facts.stats.all_imports {
-							// TODO: make this a panic and run `v test .` to see what is missing
-							eprintln('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.')
-						} else {
-							eprintln('TODO: (${@FILE_LINE}) type of ident "${ident}", is a module')
-						}
-					}
-					unsafe {
-						goto todo_goto
-					}
-					// BUG:
-					return p.ast.make_expr(ast.error_expr('TODO: (${@FILE_LINE}) could not get type of ident "${ident}", that is a sign of incomplete type parsing: ${err.msg()}.
-This is probably OK if it is something guarded by compile time logic like:
-* if "${ident}" is a module
-* if "${ident}" is not yet loaded via a `\$load \'...\'` statement'))
-					// }
-				}
-				fqi := p.facts.key.top_level_id()
-				mut depqi := '${type_scope.name}.${ident_type.ident()}'
-				if ident_type is types.FnType {
-					depqi = '${type_scope.name}.${ident}'
-				}
-				if fqi == depqi {
-					// self-reference, recursive fn or type used within its own scope
-					unsafe {
-						goto todo_goto
-					}
-				}
-				p.facts.solver.add_once(fqi, [depqi])
-			}
-		}
-	}
-
-	todo_goto:
 	ident_expr := ast.IdentExpr{
 		pos:      tok.pos()
 		value:    ident
@@ -652,89 +556,6 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 		)
 	}
 
-	if p.mode == .normal {
-		callee_expr := p.ast.expr(callee)
-		if callee_expr is ast.MemberExpr {
-			left_expr := p.ast.expr(callee_expr.left)
-			if left_expr is ast.IdentExpr {
-				key := p.facts.key // ScopeKey.from_id(expr.scope_id)
-				ident_left := left_expr.value
-				var_opt, _ := p.facts.find_var(ident_left, key)
-				if var_opt != none {
-					resolved := p.facts.resolve_type(var_opt.type, key, ptr: false)
-					match resolved {
-						types.Struct, types.Union, types.Enum, types.Array, types.String,
-						types.Rune, types.Alias {
-							// Insert receiver as first argument to match method param order:
-							// params[0] is always the receiver, mapped to local 0 in the compiler.
-							// Using insert(0, ...) instead of append (<<) ensures the receiver
-							// ends up at the correct stack position regardless of explicit arg count.
-							if !types.Type(resolved).is_fn_ptr_field(callee_expr.ident) {
-								arguments.insert(0, callee_expr.left)
-							}
-						}
-						types.Primitive {
-							arguments.insert(0, callee_expr.left)
-						}
-						types.Pointer {
-							inner := p.facts.resolve_type(resolved.type, key, ptr: true)
-							if inner is types.Struct || inner is types.Union || inner is types.Enum
-								|| inner is types.Alias {
-								if !inner.is_fn_ptr_field(callee_expr.ident) {
-									arguments.insert(0, callee_expr.left)
-								}
-							}
-						}
-						else {}
-					}
-				}
-			} else if left_expr is ast.ContextExpr {
-				arguments.insert(0, callee_expr.left)
-			} else if left_expr is ast.BasicLitExpr {
-				if left_expr.kind in [.rune, .string, .bool, .integer, .float] {
-					arguments.insert(0, callee_expr.left)
-				}
-			} else if left_expr is ast.CallExpr {
-				// Method called on a return value, e.g. `fn_ret_struct(...).method()`.
-				key := p.facts.key
-				inner_callee := p.ast.expr(left_expr.callee)
-				if inner_callee is ast.IdentExpr {
-					fn_type_opt, _ := p.facts.find_type(inner_callee.value, key)
-					if fn_type := fn_type_opt {
-						if fn_type is types.FnType {
-							if ret_type := fn_type.return_type {
-								resolved := p.facts.resolve_type(ret_type, key, ptr: true)
-								match resolved {
-									types.Struct, types.Union, types.Enum, types.Array,
-									types.String, types.Rune, types.Alias {
-										if !types.Type(resolved).is_fn_ptr_field(callee_expr.ident) {
-											arguments.insert(0, callee_expr.left)
-										}
-									}
-									types.Primitive {
-										arguments.insert(0, callee_expr.left)
-									}
-									types.Pointer {
-										inner := p.facts.resolve_type(resolved.type, key,
-											ptr: true
-										)
-										if inner is types.Struct || inner is types.Union
-											|| inner is types.Enum || inner is types.Alias {
-											if !inner.is_fn_ptr_field(callee_expr.ident) {
-												arguments.insert(0, callee_expr.left)
-											}
-										}
-									}
-									else {}
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-	}
-
 	return p.ast.make_expr(ast.CallExpr{
 		pos:      start_pos
 		callee:   callee
@@ -982,78 +803,18 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		}))
 	}
 
-	// open scope for this function or method
-	mut scope_body := p.scope()
-	// scope_body_key := p.facts.cur_scope_id()
-
 	// Check for trailing `$foreign <ident>`.
 	is_foreign := p.at_combined_ident(.dollar, w.c_comptime_foreign_ident)
 
-	if p.mode == .types && p.state.types_pass == 2 {
-		// TODO: incapsulate this in a "p.register_type" method or something??
-		fn_type := types.FnType{
-			params:      parameters.type()
-			return_type: return_type
-		}
-		if is_method {
-			receiver := parameters[0]
-			receiver_base_ident := receiver.type.ident(ptr: false)
-			mut struct_scope := p.facts.scope(ScopeKey.from_id('${scope_def.name}.${receiver_base_ident}'))
-			struct_scope.insert(ident, types.Type(fn_type)) or { panic(err) }
-			// register the receiver in the function body scope
-			base_tref := types.TRef{
-				scope_id: scope_def.name
-				ident:    receiver_base_ident
-			}
-			// TODO: guard against &&+ptr as receiver
-			var := types.Var{
-				// pos: node.pos
-				ident: receiver.ident
-				type:  if receiver.type is types.Pointer {
-					types.Type(types.Pointer{
-						type: base_tref
-					})
-				} else {
-					types.Type(base_tref)
-				}
-			}
-			scope_body.insert(receiver.ident, var) or { panic(err) }
-		} else {
-			obj_opt, _ := p.facts.find_object(ident, p.facts.key)
-			if obj_opt == none {
-				mut k := p.facts.key
-				k.pop()
-				mut fn_s := p.facts.scope(k)
-				fn_s.insert(ident, types.Type(fn_type)) or { panic(err) }
-			}
-		}
+	if !is_method {
+		fqi := '${scope_def.name}.${ident}'
+		p.facts.solver.add_once(fqi, [])
 	}
-	// Register parameter types
-	for i, parameter in parameters {
-		if is_method && i == 0 {
-			continue
-		}
-		var := types.Var{
-			// pos: node.pos
-			ident: parameter.ident
-			type:  parameter.type
-		}
-		if scope_body.find(parameter.ident) == none {
-			scope_body.insert(parameter.ident, var) or { panic(err) }
-		}
-	}
-
-	if p.mode == .normal {
-		if !is_method {
-			fqi := '${scope_def.name}.${ident}'
-			p.facts.solver.add_once(fqi, [])
-		}
-		// NOTE: for methods, the receiver is parameters[0], so the loop covers that case as well
-		for parameter in parameters {
-			if parameter.type !is types.Primitive && parameter.type !is types.Pointer {
-				fqi := '${scope_def.name}.${parameter.type.ident(ptr: false)}'
-				p.facts.solver.add_once('${fqi}.${ident}', [fqi])
-			}
+	// NOTE: for methods, the receiver is parameters[0], so the loop covers that case as well
+	for parameter in parameters {
+		if parameter.type !is types.Primitive && parameter.type !is types.Pointer {
+			fqi := '${scope_def.name}.${parameter.type.ident(ptr: false)}'
+			p.facts.solver.add_once('${fqi}.${ident}', [fqi])
 		}
 	}
 
@@ -1093,29 +854,6 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 					pos: sym_pos
 				)
 			}
-		}
-
-		// modifiy the type of the function
-		if p.mode == .types && p.state.types_pass == 2 {
-			_, mut fn_scope := p.facts.find_type_or_error(ident, p.facts.key) or {
-				return p.error_expr('(${@FILE_LINE}) expected previously defined function type for ${ident} (`\$foreign ${foreign_lib}`): ${err.msg()}',
-					pos: start_pos.extend(p.cur().pos())
-				)
-			}
-			foreign_type_var, _ := p.facts.find_var_or_error(foreign_lib, p.facts.key) or {
-				return p.error_expr('(${@FILE_LINE}) type of "${foreign_lib}" (should be `\$foreign ${foreign_lib}`) should have a known var type at this point: ${err.msg()}',
-					pos: start_pos.extend(p.cur().pos())
-				)
-			}
-			fn_type := types.FnType{
-				params:      parameters.type()
-				return_type: return_type
-				foreign:     types.Foreign{
-					type:   foreign_type_var.type
-					symbol: foreign_symbol
-				}
-			}
-			fn_scope.update(ident, types.Type(fn_type)) or { panic(err) }
 		}
 
 		foreign_body := p.ast.make_stmt(ast.BlockStmt{
@@ -1192,73 +930,11 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 
 	if p.mode == .normal {
 		leftmost := member_expr.left_most(p.ast)
-		// left_expr := p.ast.expr(left)
-		if leftmost is ast.IdentExpr {
-			l_ident := leftmost.value
-			r_ident := ident.lexeme
-
-			// TODO: handle module idents
-			l_var_obj, l_var_scope := p.facts.find_var_or_error(l_ident, p.facts.key) or {
-				// Check if it's a type name (e.g. enum field access: `Type.circle`)
-				type_opt, _ := p.facts.find_type(l_ident, p.facts.key)
-				if type_obj := type_opt {
-					if type_obj is types.Enum {
-						return p.ast.make_expr(member_expr)
-					}
-				}
-				if l_ident !in p.facts.stats.all_imports {
-					$if todo ? {
-						eprintln('TODO: (${@FILE_LINE}) could not get var of left ident "${l_ident}" in member expr, that is a sign of incomplete type parsing: ${err.msg()}.')
-					}
-				} else {
-					$if todo ? {
-						eprintln('TODO: (${@FILE_LINE}) type of ident "${l_ident}", is an import and should be dealt with after imports?')
-					}
-				}
-				return p.ast.make_expr(member_expr)
-			}
-
-			resolved_type := p.facts.resolve_type(l_var_obj.type, p.facts.key, ptr: false)
-			if resolved_type is types.Array {
-				// Only track method dependencies, not field access
-				l_type_obj, l_type_scope := p.facts.find_type_or_error(w.c_builtin_array_ident,
-					p.facts.key) or {
-					// Array type may not be loaded yet (e.g. during early types pass)
-					return p.ast.make_expr(member_expr)
-				}
-				if l_type_obj is types.Struct {
-					if !l_type_obj.has_field(r_ident) {
-						fqi := l_var_scope.name
-						dep_fqi := '${l_type_scope.name}.${w.c_builtin_array_ident}.${r_ident}'
-						p.facts.solver.add_once(fqi, [dep_fqi])
-					}
-				}
-			} else {
-				l_var_obj_ident := l_var_obj.type.ident(ptr: false)
-
-				l_type_obj, l_type_scope := p.facts.find_type_or_error(l_var_obj_ident,
-					p.facts.key, module_scopes: true) or {
-					panic('(${@FILE_LINE}) could not get type of left ident "${l_var_obj_ident}" in member expr, that is a sign of incomplete type parsing: ${err.msg()}')
-				}
-
-				if l_type_obj is types.Struct || l_type_obj is types.Union {
-					// TODO: how to handle `&Struct` ??
-					fqi := l_var_scope.name
-					// l_var_obj.type.ident()
-					dep_fqi := '${l_type_scope.name}.${l_type_obj.ident()}.${r_ident}'
-					p.facts.solver.add_once(fqi, [dep_fqi])
-				}
-			}
-		} else if leftmost is ast.CallExpr {
-		} else if leftmost is ast.ContextExpr {
-		} else if leftmost is ast.BasicLitExpr {
-		} else if leftmost is ast.IndexExpr {
+		if leftmost is ast.IndexExpr {
 			// TODO: only disallow for pointers, not for e.g. array of structs: `arr[0].field`
 			return p.error_expr('member access on index expression is not supported; pointer index returns a byte, not a struct',
 				pos: member_expr.pos
 			)
-		} else {
-			panic('(${@FILE_LINE}) left-most of MemberExpr should always be an identifier, a call or context expression, but got "${leftmost.type_name()}"')
 		}
 	}
 	return p.ast.make_expr(member_expr)
@@ -1269,9 +945,6 @@ pub fn (mut p Parser) union_or_struct_init_expr() ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
-	}
-	if p.skip() {
-		return p.ast.make_expr(ast.error_expr('(${@FILE_LINE}) skip ${@FN}'))
 	}
 	mut tok := p.cur()
 	start_pos := tok.pos()
@@ -1288,20 +961,6 @@ pub fn (mut p Parser) union_or_struct_init_expr() ast.ExprId {
 		)
 	}
 
-	mut is_union := false
-	if p.mode == .normal {
-		type_opt, _ := p.facts.find_type(ident.lexeme, p.facts.key)
-		if type_type := type_opt {
-			if type_type is types.Union {
-				is_union = true
-			} else if type_type !is types.Struct {
-				return p.error_expr('(${@FILE_LINE}) expected struct or union type for "${ident.lexeme}" got "${type_type.type_name()}" instead',
-					pos: start_pos
-				)
-			}
-		}
-	}
-
 	mut fields := []ast.KeyValueExpr{}
 
 	// {...}
@@ -1311,8 +970,7 @@ pub fn (mut p Parser) union_or_struct_init_expr() ast.ExprId {
 			key_expr := p.expr(.lowest)
 
 			p.expect(.colon) or {
-				kind_str := if is_union { 'union' } else { 'struct' }
-				return p.error_expr('(${@FILE_LINE}) could not parse ${kind_str} init field expression: ${err.msg()}',
+				return p.error_expr('(${@FILE_LINE}) could not parse struct or union init field expression: ${err.msg()}',
 					pos: p.cur().pos()
 				)
 			}
@@ -1333,8 +991,7 @@ pub fn (mut p Parser) union_or_struct_init_expr() ast.ExprId {
 			tok = p.cur()
 		}
 		if p.cur().kind != .rcbr {
-			kind_str := if is_union { 'union' } else { 'struct' }
-			return p.error_expr('(${@FILE_LINE}) expected .rcbr ("}") but got "${p.cur().kind}" at end of ${kind_str} init expression.',
+			return p.error_expr('(${@FILE_LINE}) expected .rcbr ("}") but got "${p.cur().kind}" at end of struct or union init expression.',
 				pos: start_pos.extend(p.cur().pos())
 			)
 		}
@@ -1343,7 +1000,7 @@ pub fn (mut p Parser) union_or_struct_init_expr() ast.ExprId {
 	return p.ast.make_expr(ast.UnionOrStructInitExpr{
 		pos:        start_pos
 		type_ident: ident.lexeme
-		is_union:   is_union
+		is_union:   false
 		fields:     fields
 	})
 }
@@ -1423,18 +1080,10 @@ pub fn (mut p Parser) array_init_expr() ast.ExprId {
 		)
 	}
 
-	if exprs.len > 0 {
-		type = p.infer_default_type_from_expr(p.ast.expr(exprs[0]))
-	}
-	if type.is_unknown() {
-		return p.error_expr('(${@FILE_LINE}) could not infer type for array.',
-			pos: start_pos
-		)
-	}
-
+	// Element type is inferred by cat from `exprs[0]` during `resolve_types`.
 	return p.ast.make_expr(ast.ArrayInitExpr{
 		pos:   start_pos
-		type:  type
+		type:  types.c_type_unknown
 		exprs: exprs
 		// init  ExprId
 		// cap   ExprId
@@ -1460,16 +1109,10 @@ pub fn (mut p Parser) map_init_expr() ast.ExprId {
 		)
 	}
 
-	mut key_type := types.Type(types.Err{
-		value: p.make_w_error('(${@FILE_LINE}) could not resolve key type for map',
-			pos: start_pos
-		)
-	})
-	mut value_type := types.Type(types.Err{
-		value: p.make_w_error('(${@FILE_LINE}) could not resolve value type for map',
-			pos: start_pos
-		)
-	})
+	// Key/value types are inferred by cat from `kv_exprs[0]` during `resolve_types`.
+	// For `#[K]V{}` (empty map) the parser sets them via `p.type()` below.
+	mut key_type := types.c_type_unknown
+	mut value_type := types.c_type_unknown
 	mut kv_exprs := []ast.KeyValueExpr{}
 
 	// #{...}
@@ -1486,10 +1129,6 @@ pub fn (mut p Parser) map_init_expr() ast.ExprId {
 				}
 
 				value_expr := p.expr(.lowest)
-				if kv_exprs.len == 0 {
-					key_type = p.infer_default_type_from_expr(p.ast.expr(key_expr))
-					value_type = p.infer_default_type_from_expr(p.ast.expr(value_expr))
-				}
 				// TODO: limit amount of entries!?
 				kv_exprs << ast.KeyValueExpr{
 					key:   key_expr

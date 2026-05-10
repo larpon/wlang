@@ -83,6 +83,16 @@ fn (mut c Cat) pop_comptime_state() {
 	c.comptime_calls = state.calls
 }
 
+// merge_and_restore_key merges `src` into `c.facts` and resets `c.facts.key`.
+fn (mut c Cat) merge_and_restore_key(src &Facts) ! {
+	saved_outer_key := c.facts.key
+	c.facts.merge(src)!
+	c.facts.default_key()
+	if saved_outer_key.s.len >= 2 {
+		c.facts.key = saved_outer_key
+	}
+}
+
 pub fn make(config CatConfig) Cat {
 	return Cat{
 		facts:  config.facts
@@ -372,6 +382,12 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 		return
 	}
 
+	// Register top-level types, before compile time runs
+	c.resolve_types_in(mut code_ast, code_ast.body, ScopeKey.from_id(code_ast.scope_id))!
+	if code_ast.errors.len > 0 {
+		return
+	}
+
 	$if trace_facts ? {
 		if c.facts.code.has_fn_main {
 			eprintln('> facts AST "${code_ast.scope_id}" (${code_ast.type}) has main function')
@@ -382,199 +398,6 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 			eprintln('> facts AST "${code_ast.scope_id}" (${code_ast.type}) uses context')
 		} else {
 			eprintln('> facts AST "${code_ast.scope_id}" (${code_ast.type}) does NOT use context')
-		}
-	}
-}
-
-fn (mut c Cat) resolve_types(mut code_ast ast.AST) ! {
-	c.register_missing_types(code_ast, code_ast.body)! // TODO: currently (20260404) only a small number of tests fail, if this is commented...
-	c.fill_union_or_struct_init_defaults(mut code_ast)
-}
-
-// register_missing_types walks the AST after compile time constructs like `$if`, `$import` and `$load`, to register missing types.
-fn (mut c Cat) register_missing_types(code_ast ast.AST, body []ast.StmtId) ! {
-	for stmt_id in body {
-		stmt := code_ast.stmt(stmt_id)
-		match stmt {
-			ast.DeclStmt {
-				value := code_ast.expr(stmt.value)
-				match value {
-					ast.CallExpr {
-						callee := code_ast.expr(value.callee)
-						if callee is ast.IdentExpr {
-							c.register_missing_call_decl(stmt.scope_id, stmt.ident, callee.value)!
-						} else if callee is ast.MemberExpr {
-							left_expr := code_ast.expr(callee.left)
-							if left_expr is ast.IdentExpr {
-								c.register_missing_module_call_decl(stmt.scope_id, stmt.ident,
-									left_expr.value, callee.ident)!
-							}
-						}
-					}
-					ast.UnionOrStructInitExpr {
-						c.register_missing_struct_init_decl(stmt.scope_id, stmt.ident,
-							value.type_ident)!
-					}
-					ast.MemberExpr {
-						left_expr := code_ast.expr(value.left)
-						if left_expr is ast.IdentExpr {
-							c.register_missing_member_decl(stmt.scope_id, stmt.ident,
-								left_expr.value)!
-						}
-					}
-					ast.CompTimeExpr {
-						// NOTE: some illegal constructs like `var := $run fn()` leaves unresolved CompTimeExpr(s)
-						// We "forward" those to the checker which should catch anything invalid falling through.
-						// return error('(${@FILE_LINE}) error call CompTimeExpr should be resolved by now. Unresolved:\n${value}')
-					}
-					ast.FnExpr {
-						block := code_ast.stmt(value.body) as ast.BlockStmt
-						c.register_missing_types(code_ast, block.body)!
-					}
-					else {}
-				}
-			}
-			ast.UnionOrStructDeclStmt {
-				c.register_missing_decl_type(stmt.scope_id, stmt.ident, stmt.type())!
-			}
-			ast.EnumDeclStmt {
-				mut fields := []types.EnumField{}
-				mut running := i64(0)
-				for f in stmt.fields {
-					if f.value != ast.c_nothing {
-						v := code_ast.expr(f.value)
-						if v is ast.BasicLitExpr && v.kind == .integer {
-							running = v.value.i64()
-						}
-					}
-					fields << types.EnumField{
-						ident: f.ident
-						value: running
-					}
-					running++
-				}
-				enum_type := types.Type(types.Enum{
-					ident:   stmt.ident
-					as_type: stmt.as_type
-					fields:  fields
-				})
-				c.register_missing_decl_type(stmt.scope_id, stmt.ident, enum_type)!
-			}
-			ast.AliasDeclStmt {
-				c.register_missing_decl_type(stmt.scope_id, stmt.ident, stmt.type())!
-			}
-			ast.CompTimeStmt {
-				// NOTE: some illegal constructs may leave CompTimeStmt(s) unresolved.
-				// We "forward" those to the checker which should catch anything rewrite_enum_value_exprsid falling through.
-				// return error('(${@FILE_LINE}) error call CompTimeStmt should be resolved by now')
-			}
-			else {}
-		}
-	}
-}
-
-// register_missing_struct_init_decl registers `var_ident` as a `types.Var` of `type_ident`.
-fn (mut c Cat) register_missing_struct_init_decl(scope_id string, var_ident string, type_ident string) ! {
-	mut scope := c.facts.scopes[scope_id] or { return }
-	if scope.find(var_ident) != none {
-		return
-	}
-	sk := ScopeKey.from_id(scope_id)
-	type_opt, scope_def := c.facts.find_type(type_ident, sk)
-	if type_type := type_opt {
-		if type_type is types.Struct || type_type is types.Union {
-			scope.insert(var_ident, types.Var{
-				ident: var_ident
-				type:  types.TRef{
-					scope_id: scope_def.name
-					ident:    type_ident
-				}
-			}) or {
-				return error('(${@FILE_LINE}) error inserting "${var_ident}" (UnionOrStructInitExpr) to scope "${scope.name}": ${err.msg()}')
-			}
-		}
-	}
-}
-
-// register_missing_member_decl registers `var_ident` as a `types.Var` of `type_ident`.
-fn (mut c Cat) register_missing_member_decl(scope_id string, var_ident string, type_ident string) ! {
-	mut scope := c.facts.scopes[scope_id] or { return }
-	if scope.find(var_ident) != none {
-		return
-	}
-	sk := ScopeKey.from_id(scope_id)
-	type_opt, type_scope := c.facts.find_type(type_ident, sk)
-	if type_type := type_opt {
-		if type_type is types.Enum {
-			scope.insert(var_ident, types.Var{
-				ident: var_ident
-				type:  types.TRef{
-					scope_id: type_scope.name
-					ident:    type_type.ident
-				}
-			}) or {
-				return error('(${@FILE_LINE}) error inserting "${var_ident}" (MemberExpr enum) to scope "${scope.name}": ${err.msg()}')
-			}
-		}
-	}
-}
-
-// register_missing_decl_type registers `ident` as `type` in the scope at `scope_id`.
-fn (mut c Cat) register_missing_decl_type(scope_id string, ident string, type types.Type) ! {
-	mut scope := c.facts.scopes[scope_id] or { return }
-	if scope.find(ident) != none {
-		return
-	}
-	scope.insert(ident, type) or {
-		return error('(${@FILE_LINE}) error inserting type "${ident}" to scope "${scope.name}": ${err.msg()}')
-	}
-}
-
-fn (mut c Cat) register_missing_call_decl(scope_id string, var_ident string, callee_ident string) ! {
-	mut scope := c.facts.scopes[scope_id] or { return }
-	if scope.find(var_ident) != none {
-		return
-	}
-	sk := ScopeKey.from_id(scope_id)
-	type_opt, _ := c.facts.find_type(callee_ident, sk, var_refs: false)
-	if type_type := type_opt {
-		match type_type {
-			types.FnType {
-				if fn_rt := type_type.return_type {
-					scope.insert(var_ident, types.Var{
-						ident: var_ident
-						type:  fn_rt
-					}) or {
-						return error('(${@FILE_LINE}) error inserting "${var_ident}" to scope "${scope.name}": ${err.msg()}')
-					}
-				}
-			}
-			else {}
-		}
-	}
-}
-
-fn (mut c Cat) register_missing_module_call_decl(scope_id string, var_ident string, module_ident string, fn_ident string) ! {
-	mut scope := c.facts.scopes[scope_id] or { return }
-	if scope.find(var_ident) != none {
-		return
-	}
-	module_ := c.facts.modules[module_ident] or { return }
-	sk := ScopeKey.from_id(module_.scope_id)
-	type_opt, _ := c.facts.find_type(fn_ident, sk, var_refs: false)
-	if type_type := type_opt {
-		match type_type {
-			types.FnType {
-				if fn_rt := type_type.return_type {
-					scope.insert(var_ident, types.Var{
-						ident: var_ident
-						type:  fn_rt
-					}) or {
-						return error('(${@FILE_LINE}) error inserting "${var_ident}" to scope "${scope.name}": ${err.msg()}')
-					}
-				}
-			}
-			else {}
 		}
 	}
 }
@@ -989,7 +812,12 @@ fn (mut c Cat) fill_union_or_struct_init_defaults(mut code_ast ast.AST) {
 					}
 					if changed {
 						mut scope := facts.scope(ScopeKey.from_id(scope_id))
-						scope.update(stmt.ident, types.Type(st)) or {}
+						scope.update(stmt.ident, types.Type(st)) or {
+							if stmt.ident != w.c_builtin_context_ident {
+								// TODO: we should panic and fix these
+								// panic('(${@FILE_LINE}) error updating type "${stmt.ident}" in scope: ${err.msg()}')
+							}
+						}
 					}
 				} else if type_type is types.Union {
 					mut ut := type_type
@@ -1026,7 +854,12 @@ fn (mut c Cat) fill_union_or_struct_init_defaults(mut code_ast ast.AST) {
 					}
 					if changed {
 						mut scope := facts.scope(ScopeKey.from_id(scope_id))
-						scope.update(stmt.ident, types.Type(ut)) or {}
+						scope.update(stmt.ident, types.Type(ut)) or {
+							if stmt.ident != w.c_builtin_context_ident {
+								// TODO: we should panic and fix these
+								// panic('(${@FILE_LINE}) error updating type "${stmt.ident}" in scope: ${err.msg()}')
+							}
+						}
 					}
 				}
 			}
@@ -1065,8 +898,8 @@ fn (mut c Cat) fill_union_or_struct_init_defaults(mut code_ast ast.AST) {
 	}
 }
 
-// rewrite_enum_value_exprs rewrites EnumValueExpr to MemberExpr by scanning all enum types for a matching field.
-// TODO: use type inference from surrounding context once type checker exists
+// rewrite_enum_value_exprs rewrites EnumValueExpr (`.<ident>`, enum field shorthand, e.g. `.circle`) to MemberExpr
+// TODO: use type inference from surrounding context once type checker exists?
 fn (mut c Cat) rewrite_enum_value_exprs(mut code_ast ast.AST) {
 	facts := c.facts
 	// OPTIMIZE: count *all* node types to `stats` so we can avoid looping through all if e.g. no EnumValueExpr exists?
@@ -1513,11 +1346,12 @@ fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, sco
 	stmts << ast_decl(mut code_ast, arr_ident, call, scope_id, pos)
 
 	// Register the array variable in facts so the compiler can resolve .push() etc.
+	elem_type := c.infer_array_elem_type(mut code_ast, expr, ScopeKey.from_id(scope_id))
 	if mut scope := c.facts.scopes[scope_id] {
 		scope.objects[arr_ident] = types.Var{
 			ident: arr_ident
 			type:  types.Array{
-				value_type: expr.type
+				value_type: elem_type
 			}
 		}
 	}

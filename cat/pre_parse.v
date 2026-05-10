@@ -9,7 +9,6 @@ import w.ast
 import w.token
 import w.facts as _ { Facts, ScopeKey }
 // import w.types
-import w.lexer
 import w.parser
 
 $if time_cat ? || time_all ? {
@@ -73,9 +72,6 @@ pub fn (mut c Cat) pre_parse(tokens []token.Token, config PreParseConfig) ! {
 	source_file := c.facts.get_input(input_id) or { w.Input{} }
 	source_path := if source_file.type == .file { source_file.source } else { '' }
 
-	// Pre-register types from $load directives so the main file's parser can see them.
-	pre_load_types(c.wtrace, tokens, source_path, mut c.facts, c.facts.key)
-
 	// TODO: this feels like a dumb hack :( - tokens are iterated twice
 	// Pre-register import aliases and merge module scopes so the parser
 	// can resolve imported types during normal parsing (e.g. for receiver injection).
@@ -96,41 +92,6 @@ pub fn (mut c Cat) pre_parse(tokens []token.Token, config PreParseConfig) ! {
 				c.facts.scopes[scope_id] = scope
 			}
 		}
-	}
-}
-
-// pre_load_types scans tokens for `$load` directives and pre-register their top-level types.
-fn pre_load_types(wtrace w.Trace, tokens []token.Token, source_file string, mut facts Facts, reset_key ScopeKey) {
-	jobs := discover_parse_jobs_from_tokens(tokens, source_file, reset_key)
-	for job in jobs {
-		if job.type != .load {
-			continue
-		}
-		input := w.Input{
-			source: job.file_path
-			type:   .file
-		}
-		input_u8 := input.to(.buffer_u8) or { continue }
-		input_id := facts.register_input(input)
-
-		mut l := lexer.make(
-			wtrace:   wtrace.bump_level()
-			input_id: input_id
-			buffer:   input_u8.buffer_u8
-		)
-		load_tokens := l.lex_all()
-		if l.errors.len > 0 {
-			continue
-		}
-
-		mut p := parser.make(
-			wtrace:    wtrace.bump_level()
-			tokens:    load_tokens
-			buffer:    l.buffer
-			facts:     facts
-			reset_key: reset_key
-		)
-		p.parse_types()
 	}
 }
 

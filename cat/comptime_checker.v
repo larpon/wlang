@@ -4,7 +4,6 @@ module cat
 
 import w
 import w.ast
-import w.parser
 import w.types
 import w.facts as _ { ScopeKey }
 
@@ -227,19 +226,19 @@ fn (mut c Cat) check_comptime_if_branches(mut code_ast ast.AST, if_expr ast.IfEx
 	}
 
 	key := ScopeKey.from_id(code_ast.scope_id)
-	mut ref_type := parser.infer_branch_result_type(c.facts, code_ast, key, if_expr.body) or {
+	mut ref_type := c.infer_branch_result_type(code_ast, key, if_expr.body) or {
 		types.c_type_unknown
 	}
 	if ref_type.is_unknown() {
 		for ei in if_expr.elseif {
-			if t := parser.infer_branch_result_type(c.facts, code_ast, key, ei.body) {
+			if t := c.infer_branch_result_type(code_ast, key, ei.body) {
 				ref_type = t
 				break
 			}
 		}
 	}
 	if ref_type.is_unknown() && if_expr.else != ast.c_nothing {
-		if t := parser.infer_branch_result_type(c.facts, code_ast, key, if_expr.else) {
+		if t := c.infer_branch_result_type(code_ast, key, if_expr.else) {
 			ref_type = t
 		}
 	}
@@ -292,7 +291,7 @@ fn (mut c Cat) check_if_else_body_end_stmt(mut code_ast ast.AST, stmt_id ast.Stm
 }
 
 fn (mut c Cat) check_branch_is_compatible(mut code_ast ast.AST, key ScopeKey, ref_type types.Type, branch_stmt_id ast.StmtId, pos w.Pos) {
-	other := parser.infer_branch_result_type(c.facts, code_ast, key, branch_stmt_id) or { return }
+	other := c.infer_branch_result_type(code_ast, key, branch_stmt_id) or { return }
 	if !other.can_be_assigned_to(ref_type) && !ref_type.can_be_assigned_to(other) {
 		code_ast.errors << w.make_error(.cat, '`\$if` expression branches produce incompatible types: inferred type branch is `${ref_type.debug()}` but other branch is `${other.debug()}`',
 			pos: pos

@@ -471,6 +471,53 @@ pub fn (f &Facts) find_type_or_error(ident string, key ScopeKey, config FindConf
 	}
 }
 
+// scope_id_of returns the scope_id of the nested scope owned by `t` (where e.g. methods live) or `none` `t` has no associated scope.
+pub fn (f &Facts) scope_id_of(t types.Type, from_key ScopeKey) ?string {
+	if t is types.Pointer {
+		return f.scope_id_of(t.type, from_key)
+	}
+	if t is types.TRef {
+		return '${t.scope_id}.${t.ident}'
+	}
+	builtin_ident := match t {
+		types.Array { w.c_builtin_array_ident }
+		types.String { w.c_builtin_string_ident }
+		types.Rune { w.c_builtin_rune_ident }
+		else { '' }
+	}
+	if builtin_ident != '' {
+		_, builtin_scope := f.find_type_or_error(builtin_ident, from_key) or { return none }
+		return '${builtin_scope.name}.${builtin_ident}'
+	}
+	match t {
+		types.Struct, types.Union, types.Enum, types.Alias {
+			ident := t.ident()
+			if _, type_scope := f.find_type_or_error(ident, from_key) {
+				return '${type_scope.name}.${ident}'
+			}
+			// Type isn't directly visible from `from_key` (e.g. imported under an
+			// alias as `mod.Type`). Walk imported module scopes and return the
+			// first match.
+			for mod_alias in f.stats.all_imports {
+				mod_scope_id := '${w.c_global_ident}.${mod_alias}'
+				_, type_scope := f.find_type_or_error(ident, ScopeKey.from_id(mod_scope_id)) or {
+					continue
+				}
+				return '${type_scope.name}.${ident}'
+			}
+			return none
+		}
+		types.Primitive {
+			// Primitive method scopes live under `global.<prim>`. The compiler also
+			// looks them up there (see vm/compiler_expr.v `obj_type is types.Primitive`).
+			return '${w.c_global_ident}.${t.ident()}'
+		}
+		else {
+			return none
+		}
+	}
+}
+
 pub fn (f &Facts) find_var_or_error(ident string, key ScopeKey, config FindConfig) !(types.Var, &Scope) {
 	obj_var, scope := f.find_var(ident, key, config)
 	if obj_var == none {
