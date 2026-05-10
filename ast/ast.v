@@ -101,6 +101,11 @@ pub fn (a &AST) lookup_ident(ident string) ?Expr {
 	return none
 }
 
+// has_errors returns `true` if AST has any errors.
+pub fn (a &AST) has_errors() bool {
+	return a.errors.len > 0
+}
+
 pub type FnVisitNode = fn (mut AST, Node, voidptr) FnVisitControl
 
 pub struct FnVisitControl {

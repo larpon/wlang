@@ -97,7 +97,7 @@ pub fn expect_types(tests map[string][]TypeCheck) ! {
 			eprintln('> compile final ${code_ast.type} (${@FN}) AST:')
 			code_ast.dump()
 		}
-		if code_ast.errors.len > 0 {
+		if code_ast.has_errors() {
 			mut w_errors := ''
 			for error in code_ast.errors {
 				w_errors += errors.pretty(facts, error) + '\n'

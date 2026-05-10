@@ -117,42 +117,42 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 
 	if config.stages.has(.prepare) {
 		c.prepare(mut code_ast, config)!
-		if code_ast.errors.len > 0 {
+		if code_ast.has_errors() {
 			return
 		}
 	}
 
 	if config.stages.has(.comptime_checker) {
 		c.comptime_checker(mut code_ast)!
-		if code_ast.errors.len > 0 {
+		if code_ast.has_errors() {
 			return
 		}
 	}
 
 	if config.stages.has(.comptime) {
 		c.comptime(mut code_ast)!
-		if code_ast.errors.len > 0 {
+		if code_ast.has_errors() {
 			return
 		}
 	}
 
 	if config.stages.has(.resolve_types) {
 		c.resolve_types(mut code_ast)!
-		if code_ast.errors.len > 0 {
+		if code_ast.has_errors() {
 			return
 		}
 	}
 
 	if config.stages.has(.rewrite) {
 		c.rewrite(mut code_ast, config)
-		if code_ast.errors.len > 0 {
+		if code_ast.has_errors() {
 			return
 		}
 	}
 
 	if config.stages.has(.post_comptime) {
 		c.post_comptime(mut code_ast, config)
-		if code_ast.errors.len > 0 {
+		if code_ast.has_errors() {
 			return
 		}
 	}
@@ -160,7 +160,7 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 	if config.stages.has(.checker) {
 		c.checker = Checker{} // reset the checker state from the comptime run
 		c.checker(mut code_ast)!
-		if code_ast.errors.len > 0 {
+		if code_ast.has_errors() {
 			return
 		}
 	}
@@ -402,13 +402,13 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 			else {}
 		}
 	}
-	if code_ast.errors.len > 0 {
+	if code_ast.has_errors() {
 		return
 	}
 
 	// Register top-level types, before compile time runs
 	c.resolve_types_in(mut code_ast, code_ast.body, ScopeKey.from_id(code_ast.scope_id))!
-	if code_ast.errors.len > 0 {
+	if code_ast.has_errors() {
 		return
 	}
 

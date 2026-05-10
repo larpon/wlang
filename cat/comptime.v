@@ -46,25 +46,25 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 
 	// resolve top-level
 	c.comptime_top_level(mut code_ast)!
-	if code_ast.errors.len > 0 {
+	if code_ast.has_errors() {
 		return
 	}
 
 	c.sort_top_level_orders(mut code_ast)!
-	if code_ast.errors.len > 0 {
+	if code_ast.has_errors() {
 		return
 	}
 
 	// Walk non-top-level AST nodes
 	c.comptime_walk(mut code_ast)!
-	if code_ast.errors.len > 0 {
+	if code_ast.has_errors() {
 		return
 	}
 
 	if c.facts.stats.comptime.stmts() > 0 || c.facts.stats.comptime.exprs() > 0 {
 		// if there is still unresolved comptime AST nodes, call recursively
 		c.comptime(mut code_ast)!
-		if code_ast.errors.len > 0 {
+		if code_ast.has_errors() {
 			return
 		}
 	}
@@ -260,7 +260,7 @@ fn (mut c Cat) comptime_import_cached(mut code_ast ast.AST, cached PreParsedFile
 		stages: .prepare | .comptime | .resolve_types
 	}
 	c.finalize(mut module_ast, finalize_config)!
-	if module_ast.errors.len > 0 {
+	if module_ast.has_errors() {
 		mut w_errors := ''
 		for module_err in module_ast.errors {
 			w_errors += errors.pretty(c.facts, module_err) + '\n'
@@ -471,7 +471,7 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 		stages: .prepare | .comptime | .resolve_types
 	}
 	c.finalize(mut module_ast, finalize_config)!
-	if module_ast.errors.len > 0 {
+	if module_ast.has_errors() {
 		mut w_errors := ''
 		for module_err in module_ast.errors {
 			w_errors += errors.pretty(c.facts, module_err) + '\n'

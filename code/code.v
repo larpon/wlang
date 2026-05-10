@@ -103,7 +103,7 @@ pub fn compile(config Config) !(Closure, &Facts) {
 		eprintln('${wtrace.indent('>')} compile final ${code_ast.type} AST:')
 		code_ast.dump()
 	}
-	if code_ast.errors.len > 0 {
+	if code_ast.has_errors() {
 		mut w_errors := ''
 		for error in code_ast.errors {
 			w_errors += errors.pretty(facts, error) + '\n'
