@@ -515,8 +515,7 @@ fn (mut c Cat) track_builtin_member_use(resolved types.Type, key ScopeKey, calle
 }
 
 // TODO: find a much nicer solution for this.
-// usage_collect iterates directly over the AST exprs pool to collect usage
-// statistics instead of using the tree-based visit_node walker.
+// usage_collect iterates directly over the AST exprs pool to collect usage statistics.
 fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 	mut facts := c.facts
 
