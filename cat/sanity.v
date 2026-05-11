@@ -28,4 +28,69 @@ fn (mut c Cat) sanity_checks(code_ast ast.AST) ! {
 	}
 
 	assert code_ast.errors.len == 0
+
+	c.sanity_check_orphaned_nodes(code_ast)
+}
+
+// sanity_check_orphaned_nodes reports nodes (`code_ast.exprs`/`code_ast.stmts`) that the checker walk never touches.
+// Such nodes are typically produced when the CAT replaces a node via `set_expr`/`set_stmt`, or when modules are
+// merged in but only a subset of decls makes it into `code_ast.body`.
+// NOTE: Some `MarkStmt`/`MarkExpr` nodes (e.g. `.deleted`) can be intentionally skipped.
+// TODO: This is a way to see/mark unused nodes???! Let's maybe use that over the clumsy usage_collect some day??!
+fn (mut c Cat) sanity_check_orphaned_nodes(code_ast ast.AST) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
+	}
+	touched_exprs := c.checker.touched_exprs.sorted().map(u32(it))
+	touched_stmts := c.checker.touched_stmts.sorted().map(u32(it))
+	mut orphaned_expr_ids := []u32{}
+	mut orphaned_stmt_ids := []u32{}
+	for id in collect_orphaned(touched_exprs, u32(code_ast.exprs.len)) {
+		if code_ast.exprs[id] is ast.MarkExpr {
+			continue
+		}
+		orphaned_expr_ids << id
+	}
+	for id in collect_orphaned(touched_stmts, u32(code_ast.stmts.len)) {
+		if code_ast.stmts[id] is ast.MarkStmt {
+			continue
+		}
+		orphaned_stmt_ids << id
+	}
+	$if dump_orphaned ? {
+		if orphaned_expr_ids.len > 0 || orphaned_stmt_ids.len > 0 {
+			total_exprs := code_ast.exprs.len - 1
+			total_stmts := code_ast.stmts.len - 1
+			eprintln('${c.wtrace.indent('!')} cat ${@FN} orphaned nodes: ${orphaned_expr_ids.len}/${total_exprs} expr(s), ${orphaned_stmt_ids.len}/${total_stmts} stmt(s)')
+			indent := c.wtrace.indent('!')
+			for id in orphaned_stmt_ids {
+				mut f := ast.Fmt{}
+				src := f.walk(code_ast, ast.StmtId(id)).trim_right('\n')
+				eprintln('${indent}   stmt[${id}] (${code_ast.stmts[id].type_name().all_after_last('.')}): ${src}')
+			}
+			for id in orphaned_expr_ids {
+				mut f := ast.Fmt{}
+				src := f.expr(code_ast, ast.ExprId(id))
+				eprintln('${indent}   expr[${id}] (${code_ast.exprs[id].type_name().all_after_last('.')}): ${src}')
+			}
+		}
+	}
+}
+
+// collect_orphaned returns pool indices that does not appear in `touched` array.
+// NOTE: `touched` may contain duplicates
+fn collect_orphaned(touched []u32, pool_len u32) []u32 {
+	mut orphaned := []u32{}
+	mut j := 0
+	for i := u32(1); i < pool_len; i++ {
+		for j < touched.len && touched[j] < i {
+			j++
+		}
+		if j >= touched.len || touched[j] != i {
+			orphaned << i
+		}
+	}
+	return orphaned
 }

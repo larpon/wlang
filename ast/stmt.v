@@ -22,6 +22,7 @@ pub type Stmt = ErrorStmt
 	| CompTimeStmt
 	| ImportStmt
 	| ContextPushStmt
+	| MarkStmt // see `MarkKind`, e.g. `.deleted`
 
 // | Comment
 
@@ -112,6 +113,7 @@ pub fn (s &Stmt) lookup_ident(a &AST, ident string) ?Expr {
 		ContextPushStmt {
 			return a.stmt(s.body).lookup_ident(a, ident)
 		}
+		MarkStmt {}
 	}
 	return none
 }
@@ -214,6 +216,9 @@ pub fn (s Stmt) scope_string(a &AST) string {
 		}
 		ContextPushStmt {
 			'push_context { ${a.stmt(s.body).scope_string(a)} }'
+		}
+		MarkStmt {
+			'<${s.kind}>'
 		}
 	}
 }

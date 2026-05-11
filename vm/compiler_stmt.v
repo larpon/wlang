@@ -89,6 +89,9 @@ pub fn (mut c Compiler) stmt(id ast.StmtId) {
 		ast.ContextPushStmt {
 			c.context_push_stmt(stmt)
 		}
+		ast.MarkStmt {
+			panic('(${@FILE_LINE}) Unexpected MarkStmt{.${stmt.kind}} reached')
+		}
 	}
 }
 

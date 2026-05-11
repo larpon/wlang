@@ -56,7 +56,7 @@ fn (s St) public() int {}
 * consider `push-context` (kebab if builtin command)
 * docs generator
 
-* Make sanity checks for deserted AST nodes (likely happening during CAT comptime/rewrites).
+* Make sanity checks for orphaned AST nodes (likely happening during CAT comptime/rewrites).
 
 * Make sanity checks for this: "
 // .<ident> (enum field shorthand, e.g. `.circle`)

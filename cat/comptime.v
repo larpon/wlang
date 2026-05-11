@@ -101,6 +101,7 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 							return error('(${@FILE_LINE}) CompTimeStmt "${stmt.ident}" failed: ${err.msg()}')
 						}
 						code_ast.body << loaded_ids
+						code_ast.delete_stmt(stmt_id)
 					}
 					.import {
 						// .import results in a module AST added to internal `facts.modules`
@@ -111,6 +112,7 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 							)
 							return
 						}
+						code_ast.delete_stmt(stmt_id)
 					}
 					.if {
 						// .if results in new AST nodes (the body of the evaluation)
@@ -1472,6 +1474,8 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 						)
 						return
 					}
+					// The rest of `$load`'s AST is no longer referenced after handling
+					code_ast.delete_stmt(stmt.stmt)
 					code_ast.set_stmt(stmt_id, ast.BlockStmt{
 						pos:       stmt.pos
 						body:      loaded_ids
@@ -1486,6 +1490,8 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 						)
 						return
 					}
+					// The rest of `$import`'s AST is no longer referenced after handling
+					code_ast.delete_stmt(stmt.stmt)
 					code_ast.set_stmt(stmt_id, ast.BlockStmt{
 						pos:       stmt.pos
 						is_scoped: false
@@ -1785,7 +1791,8 @@ pub fn comptime_stats_stmt(a &ast.AST, stmt ast.Stmt) StatsComptime {
 			}
 		}
 		ast.BreakStmt, ast.ContinueStmt, ast.ErrorStmt, ast.SemicolonStmt, ast.ImportStmt,
-		ast.ContextPushStmt, ast.UnionOrStructDeclStmt, ast.EnumDeclStmt, ast.AliasDeclStmt {
+		ast.ContextPushStmt, ast.UnionOrStructDeclStmt, ast.EnumDeclStmt, ast.AliasDeclStmt,
+		ast.MarkStmt {
 			// Type declarations and control-flow stmts contain no comptime constructs... yet?
 		}
 	}

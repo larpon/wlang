@@ -161,6 +161,10 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 		ContextPushStmt {
 			s += '${indents}push_context ${f.walk(a, stmt.body)}'
 		}
+		MarkStmt {
+			// s += '${indents}// <${stmt.kind} stmt>\n'
+			panic('Undecided behavior at MarkStmt')
+		}
 	}
 	return s
 }
@@ -281,8 +285,11 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				sym_str := if foreign.symbol != '' { " '${foreign.symbol}'" } else { '' }
 				'fn${receiver}${captures}${ident}${params}${type_str} \$foreign ${foreign.lib}${sym_str}'
 			} else {
-				body := '${f.walk(a, e.body).trim_right('\n')}'
-				'fn${receiver}${captures}${ident}${params}${type_str}${body}'
+				outer_indents := f.indents()
+				f.indent++
+				body := f.walk(a, e.body).trim_right('\n')
+				f.indent--
+				'fn${receiver}${captures}${ident}${params}${type_str} {\n${body}\n${outer_indents}}'
 			}
 		}
 		MemberExpr {
@@ -338,6 +345,10 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				s
 			}
 		}
+		MarkExpr {
+			// '/* <${e.kind} expr> */'
+			panic('Undecided behavior at MarkExpr')
+		}
 	}
 }
 
@@ -346,17 +357,18 @@ pub fn (mut f Fmt) type(type types.Type) string {
 		types.Primitive {
 			f.w_type(type.type)
 		}
-		types.Struct {
-			'${type.ident}'
+		types.Void {
+			''
 		}
-		types.Union {
-			'${type.ident}'
+		types.Struct, types.Union, types.Enum, types.Alias {
+			type.ident
 		}
-		types.FnType {
+		types.TRef, types.Deferred {
+			type.ident
+		}
+		types.Pointer, types.Array, types.Map, types.FnType, types.String, types.Rune, types.Nil,
+		types.Err, types.FFILib {
 			type.ident()
-		}
-		else {
-			'${type} not implemented'
 		}
 	}
 }

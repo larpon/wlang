@@ -183,6 +183,9 @@ fn (a &AST) dump_stmt(id StmtId, depth int, label string) {
 			a.dump_stmt(stmt.body, depth + 1, 'body: ')
 			eprintln('${ind}}')
 		}
+		MarkStmt {
+			eprintln('${ind}${label}MarkStmt{ kind: .${stmt.kind} }')
+		}
 	}
 }
 
@@ -400,6 +403,9 @@ fn (a &AST) dump_expr(id ExprId, depth int, label string) {
 				a.dump_stmt(expr.else, depth + 1, 'else: ')
 			}
 			eprintln('${ind}}')
+		}
+		MarkExpr {
+			eprintln('${ind}${label}MarkExpr{ kind: .${expr.kind} }')
 		}
 	}
 }

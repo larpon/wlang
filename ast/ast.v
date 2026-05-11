@@ -403,6 +403,150 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 	}
 }
 
+pub enum MarkKind {
+	deleted
+}
+
+// MarkStmt is used for various(?) marks in the AST...
+pub struct MarkStmt {
+pub mut:
+	pos  w.Pos
+	kind MarkKind
+}
+
+// MarkExpr is used for various(?) marks in the AST...
+pub struct MarkExpr {
+pub mut:
+	pos  w.Pos
+	kind MarkKind
+}
+
+// delete_expr replaces `exprs` slot `id` (and any children) with `MarkExpr{kind: .deleted}` / `MarkStmt{kind: .deleted}` nodes.
+pub fn (mut a AST) delete_expr(id ExprId) {
+	if id == c_nothing {
+		return
+	}
+	expr := a.expr(id)
+	match expr {
+		ErrorExpr, NilExpr, BasicLitExpr, IdentExpr, ContextExpr, EnumValueExpr, CompTimeConstExpr,
+		MarkExpr {}
+		UnionOrStructInitExpr {
+			for kv in expr.fields {
+				a.delete_expr(kv.key)
+				a.delete_expr(kv.value)
+			}
+		}
+		ArrayInitExpr {
+			for eid in expr.exprs {
+				a.delete_expr(eid)
+			}
+			a.delete_expr(expr.init)
+			a.delete_expr(expr.cap)
+			a.delete_expr(expr.len)
+		}
+		MapInitExpr {
+			for kv in expr.kv_exprs {
+				a.delete_expr(kv.key)
+				a.delete_expr(kv.value)
+			}
+			a.delete_expr(expr.init)
+			a.delete_expr(expr.cap)
+			a.delete_expr(expr.len)
+		}
+		InfixExpr, AssignExpr {
+			a.delete_expr(expr.left)
+			a.delete_expr(expr.right)
+		}
+		PrefixExpr {
+			a.delete_expr(expr.right)
+		}
+		CallExpr {
+			a.delete_expr(expr.callee)
+			for arg_id in expr.args {
+				a.delete_expr(arg_id)
+			}
+		}
+		IndexExpr {
+			a.delete_expr(expr.left)
+			a.delete_expr(expr.index)
+		}
+		MemberExpr {
+			a.delete_expr(expr.left)
+		}
+		GroupExpr, CompTimeExpr, CastExpr {
+			a.delete_expr(expr.expr)
+		}
+		FnExpr {
+			a.delete_stmt(expr.body)
+		}
+		IfExpr {
+			a.delete_expr(expr.match_expr)
+			a.delete_expr(expr.cond)
+			a.delete_stmt(expr.body)
+			for elif in expr.elseif {
+				a.delete_expr(elif.cond)
+				a.delete_stmt(elif.body)
+			}
+			a.delete_stmt(expr.else)
+		}
+	}
+	a.exprs[id] = Expr(MarkExpr{
+		pos:  expr.pos_bug()
+		kind: .deleted
+	})
+}
+
+// delete_stmt replaces `stmts` slot `id` (and any children) with `MarkExpr{kind: .deleted}` / `MarkStmt{kind: .deleted}` nodes.
+pub fn (mut a AST) delete_stmt(id StmtId) {
+	if id == c_nothing {
+		return
+	}
+	stmt := a.stmt(id)
+	match stmt {
+		ErrorStmt, BreakStmt, ContinueStmt, SemicolonStmt, AliasDeclStmt, MarkStmt {}
+		AssertStmt, PrintStmt, ExprStmt, ReturnStmt {
+			a.delete_expr(stmt.expr)
+		}
+		BlockStmt {
+			for child_id in stmt.body {
+				a.delete_stmt(child_id)
+			}
+		}
+		DeclStmt {
+			a.delete_expr(stmt.value)
+		}
+		ForStmt {
+			a.delete_stmt(stmt.init)
+			a.delete_expr(stmt.cond)
+			a.delete_expr(stmt.incr)
+			a.delete_stmt(stmt.body)
+		}
+		UnionOrStructDeclStmt {
+			for field in stmt.fields {
+				a.delete_expr(field.default)
+			}
+		}
+		EnumDeclStmt {
+			for field in stmt.fields {
+				a.delete_expr(field.value)
+			}
+		}
+		CompTimeStmt {
+			a.delete_stmt(stmt.stmt)
+		}
+		ImportStmt {
+			a.delete_expr(stmt.source)
+		}
+		ContextPushStmt {
+			a.delete_stmt(stmt.body)
+		}
+	}
+	a.stmts[id] = Stmt(MarkStmt{
+		pos:  stmt.pos
+		kind: .deleted
+	})
+}
+
 pub fn (mut a AST) error(msg string, error_config w.WErrorConfig) {
 	a.errors << w.make_error(.ast, msg, error_config)
 }

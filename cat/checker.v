@@ -16,6 +16,21 @@ pub struct Checker {
 mut:
 	current_fn_return_type ?types.Type
 	fn_depth               int
+	// Node IDs "touched" (visited) during checks. NOTE: may contain duplicates!
+	touched_exprs []ast.ExprId
+	touched_stmts []ast.StmtId
+}
+
+fn (mut ch Checker) touch_expr(id ast.ExprId) {
+	if id != ast.c_nothing {
+		ch.touched_exprs << id
+	}
+}
+
+fn (mut ch Checker) touch_stmt(id ast.StmtId) {
+	if id != ast.c_nothing {
+		ch.touched_stmts << id
+	}
 }
 
 pub fn (c &Checker) is_top_level() bool {
@@ -39,15 +54,19 @@ fn (mut c Cat) checker(mut code_ast ast.AST, config CheckerConfig) ! {
 
 fn (mut c Cat) check_body(mut code_ast ast.AST, body []ast.StmtId) {
 	for stmt_id in body {
-		stmt := code_ast.stmt(stmt_id)
-		c.check_stmt(mut code_ast, stmt)
+		c.check_stmt(mut code_ast, stmt_id)
 	}
 }
 
-fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
+fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) {
+	if stmt_id == ast.c_nothing {
+		return
+	}
+	c.checker.touch_stmt(stmt_id)
+	stmt := code_ast.stmt(stmt_id)
 	match stmt {
 		ast.ExprStmt {
-			c.check_expr(mut code_ast, code_ast.expr(stmt.expr))
+			c.check_expr(mut code_ast, stmt.expr)
 		}
 		ast.DeclStmt {
 			c.check_decl_stmt(mut code_ast, stmt)
@@ -56,18 +75,19 @@ fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 			c.check_body(mut code_ast, stmt.body)
 		}
 		ast.ForStmt {
-			if stmt.init != ast.c_nothing {
-				c.check_stmt(mut code_ast, code_ast.stmt(stmt.init))
-			}
-			c.check_stmt(mut code_ast, code_ast.stmt(stmt.body))
+			c.check_stmt(mut code_ast, stmt.init)
+			c.check_expr(mut code_ast, stmt.cond)
+			c.check_expr(mut code_ast, stmt.incr)
+			c.check_stmt(mut code_ast, stmt.body)
 		}
 		ast.ContextPushStmt {
-			c.check_stmt(mut code_ast, code_ast.stmt(stmt.body))
+			c.check_stmt(mut code_ast, stmt.body)
 		}
 		ast.CompTimeStmt {
 			code_ast.errors << w.make_error(.cat, 'CompTimeStmt should be resolved by now',
 				pos: stmt.pos
 			)
+			c.check_stmt(mut code_ast, stmt.stmt)
 		}
 		ast.ContinueStmt {
 			in_loop := stmt.scope_id.split('.').any(it.starts_with('for#'))
@@ -85,7 +105,26 @@ fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 				)
 			}
 		}
-		else {}
+		ast.AssertStmt, ast.PrintStmt {
+			c.check_expr(mut code_ast, stmt.expr)
+		}
+		ast.ReturnStmt {
+			c.check_expr(mut code_ast, stmt.expr)
+		}
+		ast.UnionOrStructDeclStmt {
+			for field in stmt.fields {
+				c.check_expr(mut code_ast, field.default)
+			}
+		}
+		ast.EnumDeclStmt {
+			for field in stmt.fields {
+				c.check_expr(mut code_ast, field.value)
+			}
+		}
+		ast.ImportStmt {
+			c.check_expr(mut code_ast, stmt.source)
+		}
+		ast.ErrorStmt, ast.SemicolonStmt, ast.AliasDeclStmt, ast.MarkStmt {}
 	}
 }
 
@@ -103,8 +142,8 @@ fn cast_targets_bool(t types.Type) bool {
 }
 
 // integer_fits_in_primitive returns `true` if `signed_value` fits into the primitive type `p` value range.
-fn integer_fits_in_primitive(p w.Type, signed_value i64, magnitude u64) bool {
-	if signed_value < 0 {
+fn integer_fits_in_primitive(p w.Type, signed_value i64, magnitude u64, negative bool) bool {
+	if negative {
 		match p {
 			.i8 { return signed_value >= w.c_i8_min }
 			.i16 { return signed_value >= w.c_i16_min }
@@ -135,8 +174,8 @@ fn integer_fits_in_primitive(p w.Type, signed_value i64, magnitude u64) bool {
 fn check_cast_constant_overflow(mut code_ast ast.AST, expr ast.CastExpr, inner ast.Expr) {
 	lit_value := integer_literal_string(code_ast, inner) or { return }
 	target := expr.type.primitive() or { return }
-	signed, magnitude, _ := w.parse_integer_literal(lit_value) or { return }
-	if integer_fits_in_primitive(target, signed, magnitude) {
+	signed, magnitude, negative := w.parse_integer_literal(lit_value) or { return }
+	if integer_fits_in_primitive(target, signed, magnitude, negative) {
 		return
 	}
 	code_ast.errors << w.make_error(.cat, 'constant `${lit_value}` overflows `${expr.type.ident()}`',
@@ -167,9 +206,15 @@ fn integer_literal_string(a &ast.AST, expr ast.Expr) ?string {
 	return none
 }
 
-fn (mut c Cat) check_expr(mut code_ast ast.AST, expr ast.Expr) {
+fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
+	if expr_id == ast.c_nothing {
+		return
+	}
+	c.checker.touch_expr(expr_id)
+	expr := code_ast.expr(expr_id)
 	match expr {
 		ast.PrefixExpr {
+			mut skip_recurse := false
 			if expr.operator.kind == .amp {
 				right := code_ast.expr(expr.right)
 				if right is ast.UnionOrStructInitExpr {
@@ -188,12 +233,17 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr ast.Expr) {
 						code_ast.errors << w.make_error(.cat, 'only a single `&` is allowed before a type literal',
 							pos: expr.pos.extend(inner.pos)
 						)
+						// NOTE: Skips recursion since inner .amp(s) re-fires the same error?!
+						skip_recurse = true
 					}
 				} else if right !is ast.IdentExpr {
 					code_ast.errors << w.make_error(.cat, 'address-of operator `&` requires an identifier operand. Use `&var`',
 						pos: expr.pos.extend(right.pos_bug())
 					)
 				}
+			}
+			if !skip_recurse {
+				c.check_expr(mut code_ast, expr.right)
 			}
 		}
 		ast.IfExpr {
@@ -208,13 +258,14 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr ast.Expr) {
 			if expr.is_match() {
 				c.check_match(mut code_ast, expr)
 			}
-			c.check_stmt(mut code_ast, code_ast.stmt(expr.body))
+			c.check_expr(mut code_ast, expr.match_expr)
+			c.check_expr(mut code_ast, expr.cond)
+			c.check_stmt(mut code_ast, expr.body)
 			for elseif in expr.elseif {
-				c.check_stmt(mut code_ast, code_ast.stmt(elseif.body))
+				c.check_expr(mut code_ast, elseif.cond)
+				c.check_stmt(mut code_ast, elseif.body)
 			}
-			if expr.else != ast.c_nothing {
-				c.check_stmt(mut code_ast, code_ast.stmt(expr.else))
-			}
+			c.check_stmt(mut code_ast, expr.else)
 		}
 		ast.CallExpr {
 			callee := code_ast.expr(expr.callee)
@@ -222,6 +273,10 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr ast.Expr) {
 				code_ast.errors << w.make_error(.cat, 'calling a group is not allowed',
 					pos: callee.pos.extend(expr.pos)
 				)
+			}
+			c.check_expr(mut code_ast, expr.callee)
+			for arg_id in expr.args {
+				c.check_expr(mut code_ast, arg_id)
 			}
 		}
 		ast.CastExpr {
@@ -233,9 +288,53 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr ast.Expr) {
 			}
 			inner := code_ast.expr(expr.expr)
 			check_cast_constant_overflow(mut code_ast, expr, inner)
-			c.check_expr(mut code_ast, inner)
+			c.check_expr(mut code_ast, expr.expr)
 		}
-		else {}
+		ast.InfixExpr, ast.AssignExpr {
+			c.check_expr(mut code_ast, expr.left)
+			c.check_expr(mut code_ast, expr.right)
+		}
+		ast.IndexExpr {
+			c.check_expr(mut code_ast, expr.left)
+			c.check_expr(mut code_ast, expr.index)
+		}
+		ast.MemberExpr {
+			c.check_expr(mut code_ast, expr.left)
+		}
+		ast.GroupExpr {
+			c.check_expr(mut code_ast, expr.expr)
+		}
+		ast.UnionOrStructInitExpr {
+			for kv in expr.fields {
+				c.check_expr(mut code_ast, kv.key)
+				c.check_expr(mut code_ast, kv.value)
+			}
+		}
+		ast.ArrayInitExpr {
+			for eid in expr.exprs {
+				c.check_expr(mut code_ast, eid)
+			}
+			c.check_expr(mut code_ast, expr.init)
+			c.check_expr(mut code_ast, expr.cap)
+			c.check_expr(mut code_ast, expr.len)
+		}
+		ast.MapInitExpr {
+			for kv in expr.kv_exprs {
+				c.check_expr(mut code_ast, kv.key)
+				c.check_expr(mut code_ast, kv.value)
+			}
+			c.check_expr(mut code_ast, expr.init)
+			c.check_expr(mut code_ast, expr.cap)
+			c.check_expr(mut code_ast, expr.len)
+		}
+		ast.FnExpr {
+			c.check_stmt(mut code_ast, expr.body)
+		}
+		ast.CompTimeExpr {
+			c.check_expr(mut code_ast, expr.expr)
+		}
+		ast.ErrorExpr, ast.NilExpr, ast.BasicLitExpr, ast.IdentExpr, ast.ContextExpr,
+		ast.EnumValueExpr, ast.CompTimeConstExpr, ast.MarkExpr {}
 	}
 }
 
@@ -280,7 +379,7 @@ fn (mut c Cat) check_decl_stmt(mut code_ast ast.AST, stmt ast.DeclStmt) {
 			pos: stmt.pos
 		)
 	}
-	c.check_expr(mut code_ast, val)
+	c.check_expr(mut code_ast, stmt.value)
 	match val {
 		ast.CompTimeExpr {
 			if val.ident != .run {
@@ -292,14 +391,7 @@ fn (mut c Cat) check_decl_stmt(mut code_ast ast.AST, stmt ast.DeclStmt) {
 			}
 		}
 		ast.FnExpr {
-			if val.foreign != none {
-				// `$foreign` declarations have no body to check.
-			} else {
-				block := code_ast.stmt(val.body)
-				if block is ast.BlockStmt {
-					c.check_body(mut code_ast, block.body)
-				}
-			}
+			// FnExpr body already traversed by `check_expr` above.
 		}
 		ast.NilExpr {
 			key := ScopeKey.from_id(stmt.scope_id)

@@ -250,6 +250,9 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 		ast.IfExpr {
 			return error('(${@FILE_LINE}) type inference for IfExpr is not implemented')
 		}
+		ast.MarkExpr {
+			return error('(${@FILE_LINE}) cannot infer type of MarkExpr{.${expr.kind}}: a deleted slot is still being referenced')
+		}
 	}
 }
 

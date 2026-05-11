@@ -860,6 +860,9 @@ or how much can be done at run time...')
 		ast.ErrorExpr {
 			c.error(expr.value.text, pos: expr.pos, details: expr.value.details)
 		}
+		ast.MarkExpr {
+			panic('(${@FILE_LINE}) Unexpected MarkExpr{.${expr.kind}} reached')
+		}
 	}
 }
 

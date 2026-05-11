@@ -27,6 +27,7 @@ pub type Expr = ErrorExpr
 	| CompTimeConstExpr // @<namespace>.<ident>
 	| IfExpr // if <expr> { <stmt> } [else if <expr> { <stmt> }]* [else { <stmt> }]
 	| CastExpr // <Type>(<expr>) (type cast)
+	| MarkExpr // See `MarkKind`, e.g. `.deleted`
 
 // | Comment
 
@@ -190,6 +191,7 @@ pub fn (e &Expr) lookup_ident(a &AST, ident string) ?Expr {
 				return a.stmt(e.else).lookup_ident(a, ident)
 			}
 		}
+		MarkExpr {}
 	}
 	return none
 }
@@ -312,6 +314,9 @@ pub fn (e Expr) scope_string(a &AST) string {
 				'if (${a.expr(e.cond).scope_string(a)}) { ${a.stmt(e.body).scope_string(a)} } ${elifs}${els}'
 			}
 		}
+		MarkExpr {
+			'<${e.kind}>'
+		}
 	}
 }
 
@@ -379,6 +384,9 @@ pub fn (e &Expr) pos_bug() w.Pos {
 			e.pos
 		}
 		IfExpr {
+			e.pos
+		}
+		MarkExpr {
 			e.pos
 		}
 	}
