@@ -159,6 +159,9 @@ pub fn (t Type) has_deferred() bool {
 		Array {
 			t.value_type.has_deferred()
 		}
+		Map {
+			t.key_type.has_deferred() || t.value_type.has_deferred()
+		}
 		Alias {
 			t.target_type.has_deferred()
 		}

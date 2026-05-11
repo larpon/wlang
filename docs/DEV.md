@@ -57,7 +57,6 @@ fn (s St) public() int {}
 * docs generator
 
 * Make sanity checks for deserted AST nodes (likely happening during CAT comptime/rewrites).
-* Make sanity checks for no Deferred types left in the type system.
 
 * Make sanity checks for this: "
 // .<ident> (enum field shorthand, e.g. `.circle`)

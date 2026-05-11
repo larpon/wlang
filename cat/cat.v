@@ -1370,11 +1370,14 @@ fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, sco
 
 	// Register the array variable in facts so the compiler can resolve .push() etc.
 	elem_type := c.infer_array_elem_type(mut code_ast, expr, ScopeKey.from_id(scope_id))
-	if mut scope := c.facts.scopes[scope_id] {
-		scope.objects[arr_ident] = types.Var{
-			ident: arr_ident
-			type:  types.Array{
-				value_type: elem_type
+	arr_type := types.Type(types.Array{
+		value_type: elem_type
+	})
+	if !arr_type.has_deferred() {
+		if mut scope := c.facts.scopes[scope_id] {
+			scope.objects[arr_ident] = types.Var{
+				ident: arr_ident
+				type:  arr_type
 			}
 		}
 	}

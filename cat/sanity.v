@@ -3,7 +3,6 @@
 module cat
 
 import w.ast
-import w.types
 
 $if time_cat ? || time_all ? {
 	import time
@@ -22,11 +21,9 @@ fn (mut c Cat) sanity_checks(code_ast ast.AST) ! {
 
 	for k, v in c.facts.scopes {
 		assert !k.contains('builtin'), 'facts.scopes should not contain any trace of "builtin"'
-		for _, object in v.objects {
+		for ident, object in v.objects {
 			// Assert no Deferred types left in the type system.
-			if object is types.Type {
-				assert !object.has_deferred()
-			}
+			assert !object.type().has_deferred(), 'scope "${k}" object "${ident}" (${object.type_name()}) has unresolved Deferred type: ${object.type().debug()}'
 		}
 	}
 
