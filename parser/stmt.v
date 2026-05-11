@@ -342,17 +342,25 @@ pub fn (mut p Parser) print_stmt() ast.StmtId {
 			pos: start_pos
 		)
 	}
-	group_id := p.grouping()
-	group_resolved := p.ast.expr(group_id)
-	if group_resolved is ast.ErrorExpr {
-		// TODO: "convert" the error by also deleting the ExprId it stems from?
-		return p.ast.make_stmt(group_resolved.to_stmt())
+	p.expect(.lpar) or {
+		return p.error_stmt('(${@FILE_LINE}) could not parse print statement ${err.msg()}',
+			pos: start_pos
+		)
 	}
-	group_expr := group_resolved as ast.GroupExpr
+	expr_id := p.expr(.lowest)
+	expr_resolved := p.ast.expr(expr_id)
+	if expr_resolved is ast.ErrorExpr {
+		return p.ast.make_stmt(expr_resolved.to_stmt())
+	}
+	p.expect(.rpar) or {
+		return p.error_stmt('(${@FILE_LINE}) could not parse print statement ${err.msg()}',
+			pos: start_pos
+		)
+	}
 	return p.ast.make_stmt(ast.PrintStmt{
 		pos:  start_pos
 		kind: kind
-		expr: group_expr.expr
+		expr: expr_id
 	})
 }
 

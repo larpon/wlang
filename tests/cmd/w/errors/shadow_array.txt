@@ -1,8 +1,8 @@
 run_file failed:
-shadow_array.w:1:1: error: (stmt.v:177) shadowing of built-in types like `array` is not allowed
+shadow_array.w:1:1: error: (stmt.v:172) shadowing of built-in types like `array` is not allowed
 array := [1, 2, 3]
 ~~~~~
-shadow_array.w:2:8: error: (expr.v:153) could not parse end in group expression: (parser.v:234) expected ".rpar" got ".eof"
+shadow_array.w:2:1: error: (stmt.v:356) could not parse print statement (parser.v:232) expected ".rpar" got ".eof"
 ]
 println(array)
-       ~
+~~~~~~~
