@@ -1641,6 +1641,7 @@ fn (mut c Cat) comptime_stmt_print(mut code_ast ast.AST, stmt ast.CompTimeStmt, 
 			pos: stmt.pos
 		)
 	}
+	code_ast.delete_stmt(stmt.stmt)
 }
 
 // comptime_stmt_error executes `$error` statements by emitting a compile error.
@@ -1668,6 +1669,7 @@ fn (mut c Cat) comptime_stmt_error(mut code_ast ast.AST, stmt ast.CompTimeStmt) 
 			pos: stmt.pos
 		)
 	}
+	code_ast.delete_stmt(stmt.stmt)
 }
 
 // comptime_expr_sizeof evaluates a `$sizeof` CompTimeExpr and returns an ExprId for the resulting IntegerLitExpr.
