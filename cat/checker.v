@@ -385,7 +385,6 @@ fn (c &Cat) check_array_index_assign(mut code_ast ast.AST, expr ast.AssignExpr) 
 }
 
 // infer_type returns type of `expr`, or `none` if inference fails.
-// TODO: make all these inference wraps over the parser inferring more uniform/predictable
 fn (c &Cat) infer_type(code_ast &ast.AST, expr ast.Expr) ?types.Type {
 	return c.infer_type_from_expr(code_ast, ScopeKey.from_id(code_ast.scope_id), expr) or {
 		return none
