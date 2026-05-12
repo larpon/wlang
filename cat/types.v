@@ -13,6 +13,13 @@ $if time_cat ? || time_all ? {
 	import time
 }
 
+// infer_type returns type of `expr`, or `none` if inference fails.
+fn (c &Cat) infer_type(code_ast &ast.AST, expr ast.Expr) ?types.Type {
+	return c.infer_type_from_expr(code_ast, ScopeKey.from_id(code_ast.scope_id), expr) or {
+		return none
+	}
+}
+
 // resolve_types resolve and register types of AST in `code_ast`.
 pub fn (mut c Cat) resolve_types(mut code_ast ast.AST) ! {
 	$if time_cat ? || time_all ? {
