@@ -103,7 +103,8 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 			match expr.operator.kind {
 				.dash, .plus, .bit_not {
 					// Handle: !/+/-/~<right>
-					c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.right))!
+					inner := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.right))!
+					return inner
 				}
 				.amp {
 					// `&Struct{}` / `&Union{}` heap-allocate and return a pointer to the type.
