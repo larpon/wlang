@@ -46,6 +46,10 @@ pub mut:
 
 	ffi             FFI
 	writeback_queue []AddrOfEntry
+
+	// captured variable "slots" for closures. See `free_*` related fields on `bytecode.Closure`
+	// TODO: leaks AF on long running programs...
+	free_pool []bc.FreeSlot = []bc.FreeSlot{cap: 64}
 }
 
 struct AddrOfEntry {
@@ -142,6 +146,7 @@ pub fn (mut v VM) reset() {
 		}
 	}
 	v.frames_index = 0
+	v.free_pool.clear()
 }
 
 pub fn (mut v VM) shutdown() {
@@ -441,17 +446,34 @@ pub fn (mut v VM) execute() !Result {
 					return .runtime_error
 				}
 
-				// TODO: this could be a fixed size array on the stack and just a length sat on Closure...
-				mut free_values := []bc.Value{}
-				for i := 0; i < num_free; i++ {
-					si := v.stack_ip - num_free + i
-					free_values << v.stack[si]
-				}
-				v.stack_ip = v.stack_ip - num_free
-
-				closure_fn := bc.Closure{
-					fun:  func as bc.Fn
-					free: free_values
+				// NOTE: so, yeah - closures are not really fun, even in software implementations.
+				// This solution stores the captured values in the VM, which means that captured Values (and their indicies etc.)
+				// needs to be maintained if the Closure ever leave the VM, after it is shutdown. Right now I can not see a reason
+				// why it should be at all possible to "export" a closure - maybe streaming of programs over network? For now we use the VM...
+				closure_fn := if num_free == 0 {
+					// No captured variables
+					bc.Closure{
+						fun: func as bc.Fn
+					}
+				} else {
+					// Has captured variables
+					if num_free > bc.c_closure_max_free {
+						v.runtime_error('(${@FILE_LINE}) closure captures ${num_free} free variables, exceeds compile-time max ${bc.c_closure_max_free}. Bump `bc.c_closure_max_free`.')
+						return .runtime_error
+					}
+					mut slot := bc.FreeSlot{}
+					for i := 0; i < num_free; i++ {
+						si := v.stack_ip - int(num_free) + i
+						slot.values[i] = v.stack[si]
+					}
+					idx := i32(v.free_pool.len)
+					v.free_pool << slot
+					v.stack_ip = v.stack_ip - int(num_free)
+					bc.Closure{
+						fun:        func as bc.Fn
+						free_index: idx
+						free_count: num_free
+					}
 				}
 				$if debug_execution ? {
 					eprintln('${v.instruction_header(frame, instruction)} stack << ${bc.Value(closure_fn).debug()}')
@@ -894,15 +916,16 @@ pub fn (mut v VM) execute() !Result {
 				}
 			}
 			.get_free {
-				free_index := frame.read_byte() // code.ReadUint8(ins[ip+1:])
-				$if debug_execution ? {
-					eprintln('${v.instruction_header(frame, instruction)} stack << ${frame.closure.free[free_index] or {
-						bc.Value(bc.c_nil)
-					}}')
+				free_index := frame.read_byte()
+				cl := frame.closure
+				if free_index >= cl.free_count || cl.free_index < 0 {
+					panic('could not get free value at index ${free_index} (count: ${cl.free_count})')
 				}
-				v.stack_push(frame.closure.free[free_index] or {
-					panic('could not get free value at index ${free_index}')
-				})
+				val := v.free_pool[cl.free_index].values[free_index]
+				$if debug_execution ? {
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${val}')
+				}
+				v.stack_push(val)
 			}
 			.current_closure {
 				current_closure := v.current_frame().closure

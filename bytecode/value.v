@@ -10,6 +10,15 @@ type Nil = u8
 pub const c_nil = Nil(`\0`)
 pub const c_sizeof_value = int(sizeof(Value))
 
+// c_closure_max_free is the maximum number of captured (aka. "free") variables a single closure can hold.
+pub const c_closure_max_free = 8
+
+// FreeSlot hold the captured ("free") variables for *one* closure
+pub struct FreeSlot {
+pub mut:
+	values [c_closure_max_free]Value
+}
+
 pub type Value = Nil
 	| i8
 	| i16
@@ -138,8 +147,10 @@ pub fn (f &FFISymbol) fn_type() types.FnType {
 
 pub struct Closure {
 pub mut:
-	fun  Fn
-	free []Value
+	fun Fn
+
+	free_index i32 = -1 // position in `VM.free_pool` of this closure's `FreeSlot`
+	free_count u8 // NOTE: Not strictly needed but nice to guard against bugs
 }
 
 pub enum FnType {
@@ -312,7 +323,7 @@ pub fn (v Value) literal() string {
 			'<fn ${v.name}/${v.arity}>'
 		}
 		Closure {
-			'<closure ${v.fun.name}[${v.free.len}]/${v.fun.arity}>'
+			'<closure ${v.fun.name}[${v.free_count}]/${v.fun.arity}>'
 		}
 		FFISymbol {
 			ffi_lib := v.foreign.type as types.FFILib
