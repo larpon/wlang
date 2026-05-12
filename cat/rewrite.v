@@ -693,14 +693,67 @@ fn (mut c Cat) rewrite_heap_struct_stmts(mut code_ast ast.AST, mut body []ast.St
 	for stmt_id in body {
 		stmt := code_ast.stmt(stmt_id)
 
-		if stmt is ast.DeclStmt {
-			new_body << c.try_rewrite_heap_decl(mut code_ast, stmt_id, stmt, mut counter)
-			continue
+		match stmt {
+			ast.DeclStmt {
+				new_body << c.try_rewrite_heap_decl(mut code_ast, stmt_id, stmt, mut counter)
+			}
+			ast.ForStmt {
+				c.rewrite_heap_in_branch(mut code_ast, stmt.body, mut counter)
+				new_body << stmt_id
+			}
+			ast.BlockStmt {
+				mut nested := stmt.body.clone()
+				c.rewrite_heap_struct_stmts(mut code_ast, mut nested, mut counter)
+				code_ast.set_stmt(stmt_id, ast.BlockStmt{
+					pos:       stmt.pos
+					body:      nested
+					is_scoped: stmt.is_scoped
+				})
+				new_body << stmt_id
+			}
+			ast.ContextPushStmt {
+				c.rewrite_heap_in_branch(mut code_ast, stmt.body, mut counter)
+				new_body << stmt_id
+			}
+			ast.ExprStmt {
+				expr := code_ast.expr(stmt.expr)
+				if expr is ast.IfExpr {
+					c.rewrite_heap_in_if_expr(mut code_ast, expr, mut counter)
+				}
+				new_body << stmt_id
+			}
+			else {
+				new_body << stmt_id
+			}
 		}
-		new_body << stmt_id
 	}
 	body.clear()
 	body << new_body
+}
+
+fn (mut c Cat) rewrite_heap_in_branch(mut code_ast ast.AST, branch_stmt_id ast.StmtId, mut counter &int) {
+	if branch_stmt_id == ast.c_nothing {
+		return
+	}
+	mut single := [branch_stmt_id]
+	c.rewrite_heap_struct_stmts(mut code_ast, mut single, mut counter)
+}
+
+// rewrite_heap_in_if_expr recurses into the branches of an `if/else if/else` expression.
+fn (mut c Cat) rewrite_heap_in_if_expr(mut code_ast ast.AST, expr ast.IfExpr, mut counter &int) {
+	mut branches := []ast.StmtId{cap: 1 + expr.elseif.len + 1}
+	if expr.body != ast.c_nothing {
+		branches << expr.body
+	}
+	for ei in expr.elseif {
+		if ei.body != ast.c_nothing {
+			branches << ei.body
+		}
+	}
+	if expr.else != ast.c_nothing {
+		branches << expr.else
+	}
+	c.rewrite_heap_struct_stmts(mut code_ast, mut branches, mut counter)
 }
 
 fn (mut c Cat) try_rewrite_heap_decl(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.DeclStmt, mut counter &int) []ast.StmtId {
