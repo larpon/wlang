@@ -687,6 +687,140 @@ fn (mut c Cat) track_top_level_dep(stmt ast.DeclStmt, value_expr ast.IdentExpr) 
 	])
 }
 
+fn (mut c Cat) collect_decl_deps_stmt(code_ast &ast.AST, stmt_id ast.StmtId, caller_fqi string, decl_scope string, ident_deps bool) {
+	if stmt_id == ast.c_nothing {
+		return
+	}
+	stmt := code_ast.stmt(stmt_id)
+	match stmt {
+		ast.BlockStmt {
+			for s in stmt.body {
+				c.collect_decl_deps_stmt(code_ast, s, caller_fqi, decl_scope, ident_deps)
+			}
+		}
+		ast.ExprStmt {
+			c.collect_decl_deps_expr(code_ast, stmt.expr, caller_fqi, decl_scope, ident_deps)
+		}
+		ast.DeclStmt {
+			c.collect_decl_deps_expr(code_ast, stmt.value, caller_fqi, decl_scope, ident_deps)
+		}
+		ast.AssertStmt {
+			c.collect_decl_deps_expr(code_ast, stmt.expr, caller_fqi, decl_scope, ident_deps)
+		}
+		ast.PrintStmt {
+			c.collect_decl_deps_expr(code_ast, stmt.expr, caller_fqi, decl_scope, ident_deps)
+		}
+		ast.ForStmt {
+			c.collect_decl_deps_stmt(code_ast, stmt.init, caller_fqi, decl_scope, ident_deps)
+			c.collect_decl_deps_expr(code_ast, stmt.cond, caller_fqi, decl_scope, ident_deps)
+			c.collect_decl_deps_expr(code_ast, stmt.incr, caller_fqi, decl_scope, ident_deps)
+			c.collect_decl_deps_stmt(code_ast, stmt.body, caller_fqi, decl_scope, ident_deps)
+		}
+		ast.ReturnStmt {
+			c.collect_decl_deps_expr(code_ast, stmt.expr, caller_fqi, decl_scope, ident_deps)
+		}
+		ast.ContextPushStmt {
+			c.collect_decl_deps_stmt(code_ast, stmt.body, caller_fqi, decl_scope, ident_deps)
+		}
+		ast.CompTimeStmt {
+			c.collect_decl_deps_stmt(code_ast, stmt.stmt, caller_fqi, decl_scope, ident_deps)
+		}
+		else {}
+	}
+}
+
+fn (mut c Cat) collect_decl_deps_expr(code_ast &ast.AST, expr_id ast.ExprId, caller_fqi string, decl_scope string, ident_deps bool) {
+	if expr_id == ast.c_nothing {
+		return
+	}
+	expr := code_ast.expr(expr_id)
+	match expr {
+		ast.IdentExpr {
+			if !ident_deps {
+				return
+			}
+			callee_fqi := '${decl_scope}.${expr.value}'
+			if callee_fqi != caller_fqi {
+				c.facts.solver.add_once(caller_fqi, [callee_fqi])
+			}
+		}
+		ast.CallExpr {
+			callee := code_ast.expr(expr.callee)
+			if callee is ast.IdentExpr {
+				callee_fqi := '${decl_scope}.${callee.value}'
+				if callee_fqi != caller_fqi {
+					c.facts.solver.add_once(caller_fqi, [callee_fqi])
+				}
+			} else {
+				c.collect_decl_deps_expr(code_ast, expr.callee, caller_fqi, decl_scope,
+					ident_deps)
+			}
+			for arg in expr.args {
+				c.collect_decl_deps_expr(code_ast, arg, caller_fqi, decl_scope, ident_deps)
+			}
+		}
+		ast.InfixExpr {
+			c.collect_decl_deps_expr(code_ast, expr.left, caller_fqi, decl_scope, ident_deps)
+			c.collect_decl_deps_expr(code_ast, expr.right, caller_fqi, decl_scope, ident_deps)
+		}
+		ast.PrefixExpr {
+			c.collect_decl_deps_expr(code_ast, expr.right, caller_fqi, decl_scope, ident_deps)
+		}
+		ast.AssignExpr {
+			c.collect_decl_deps_expr(code_ast, expr.left, caller_fqi, decl_scope, ident_deps)
+			c.collect_decl_deps_expr(code_ast, expr.right, caller_fqi, decl_scope, ident_deps)
+		}
+		ast.GroupExpr {
+			c.collect_decl_deps_expr(code_ast, expr.expr, caller_fqi, decl_scope, ident_deps)
+		}
+		ast.IndexExpr {
+			c.collect_decl_deps_expr(code_ast, expr.left, caller_fqi, decl_scope, ident_deps)
+			c.collect_decl_deps_expr(code_ast, expr.index, caller_fqi, decl_scope, ident_deps)
+		}
+		ast.MemberExpr {
+			c.collect_decl_deps_expr(code_ast, expr.left, caller_fqi, decl_scope, ident_deps)
+		}
+		ast.CastExpr {
+			c.collect_decl_deps_expr(code_ast, expr.expr, caller_fqi, decl_scope, ident_deps)
+		}
+		ast.UnionOrStructInitExpr {
+			for kv in expr.fields {
+				c.collect_decl_deps_expr(code_ast, kv.value, caller_fqi, decl_scope, ident_deps)
+			}
+		}
+		ast.ArrayInitExpr {
+			for e in expr.exprs {
+				c.collect_decl_deps_expr(code_ast, e, caller_fqi, decl_scope, ident_deps)
+			}
+			c.collect_decl_deps_expr(code_ast, expr.init, caller_fqi, decl_scope, ident_deps)
+			c.collect_decl_deps_expr(code_ast, expr.cap, caller_fqi, decl_scope, ident_deps)
+			c.collect_decl_deps_expr(code_ast, expr.len, caller_fqi, decl_scope, ident_deps)
+		}
+		ast.MapInitExpr {
+			for kv in expr.kv_exprs {
+				c.collect_decl_deps_expr(code_ast, kv.key, caller_fqi, decl_scope, ident_deps)
+				c.collect_decl_deps_expr(code_ast, kv.value, caller_fqi, decl_scope, ident_deps)
+			}
+		}
+		ast.IfExpr {
+			c.collect_decl_deps_expr(code_ast, expr.cond, caller_fqi, decl_scope, ident_deps)
+			c.collect_decl_deps_stmt(code_ast, expr.body, caller_fqi, decl_scope, ident_deps)
+			for ei in expr.elseif {
+				c.collect_decl_deps_expr(code_ast, ei.cond, caller_fqi, decl_scope, ident_deps)
+				c.collect_decl_deps_stmt(code_ast, ei.body, caller_fqi, decl_scope, ident_deps)
+			}
+			c.collect_decl_deps_stmt(code_ast, expr.else, caller_fqi, decl_scope, ident_deps)
+		}
+		ast.CompTimeExpr {
+			c.collect_decl_deps_expr(code_ast, expr.expr, caller_fqi, decl_scope, ident_deps)
+		}
+		ast.FnExpr {
+			c.collect_decl_deps_stmt(code_ast, expr.body, caller_fqi, decl_scope, false)
+		}
+		else {}
+	}
+}
+
 // infer_array_elem_type returns the element type of an array literal `expr`.
 // Empty arrays use `expr.type` (typically unknown).
 fn (mut c Cat) infer_array_elem_type(mut code_ast ast.AST, expr ast.ArrayInitExpr, scope_key ScopeKey) types.Type {

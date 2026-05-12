@@ -35,8 +35,11 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 	}
 	assert c.facts.stats.comptime.const_expr == 0
 
+	c.sort_top_level_orders(mut code_ast)!
+	if code_ast.has_errors() {
+		return
+	}
 	if c.facts.stats.comptime.total() == 0 {
-		c.sort_top_level_orders(mut code_ast)!
 		return
 	}
 

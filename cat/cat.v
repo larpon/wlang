@@ -375,7 +375,10 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 					}
 
 					if !fn_expr.is_method {
-						c.facts.solver.add_once('${stmt.scope_id}.${stmt.ident}', [])
+						caller_fqi := '${stmt.scope_id}.${stmt.ident}'
+						c.facts.solver.add_once(caller_fqi, [])
+						c.collect_decl_deps_stmt(code_ast, fn_expr.body, caller_fqi, stmt.scope_id,
+							false)
 					}
 
 					for parameter in fn_expr.params {
@@ -387,14 +390,27 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 						}
 					}
 				} else {
-					c.facts.solver.add_once('${stmt.scope_id}.${stmt.ident}', [])
+					caller_fqi := '${stmt.scope_id}.${stmt.ident}'
+					c.facts.solver.add_once(caller_fqi, [])
+					c.collect_decl_deps_expr(code_ast, stmt.value, caller_fqi, stmt.scope_id,
+						true)
 				}
 			}
 			ast.UnionOrStructDeclStmt {
-				c.facts.solver.add_once('${stmt.scope_id}.${stmt.ident}', [])
+				caller_fqi := '${stmt.scope_id}.${stmt.ident}'
+				c.facts.solver.add_once(caller_fqi, [])
+				for field in stmt.fields {
+					c.collect_decl_deps_expr(code_ast, field.default, caller_fqi, stmt.scope_id,
+						true)
+				}
 			}
 			ast.EnumDeclStmt {
-				c.facts.solver.add_once('${stmt.scope_id}.${stmt.ident}', [])
+				caller_fqi := '${stmt.scope_id}.${stmt.ident}'
+				c.facts.solver.add_once(caller_fqi, [])
+				for field in stmt.fields {
+					c.collect_decl_deps_expr(code_ast, field.value, caller_fqi, stmt.scope_id,
+						true)
+				}
 			}
 			ast.AliasDeclStmt {
 				c.facts.solver.add_once('${stmt.scope_id}.${stmt.ident}', [])
