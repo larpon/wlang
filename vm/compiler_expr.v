@@ -808,6 +808,11 @@ or how much can be done at run time...')
 				}
 				global_index := mfacts.vm_struct_method_index_get(method_key)
 				c.emit_op_byte(.get_global, u8(global_index))
+			} else if left_expr is ast.IndexExpr {
+				// `arr[i].field`
+				c.expr(expr.left)
+				c.emit_constant(bc.w_string_value(ident))
+				c.emit_op(.member_get)
 			} else {
 				panic('(${@FILE_LINE}) unexpected type "${left_expr.type_name()}" of left hand side of `MemberExpr` of member ${ident}')
 			}

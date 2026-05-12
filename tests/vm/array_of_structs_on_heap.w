@@ -11,9 +11,16 @@ fn main() {
   a := [p1, p2]
   assert a.len == 2
 
+  // Direct member access on indexed (heap allocated) element
+  assert a[0].x == 1
+  assert a[0].y == 2
+  assert a[1].x == 3
+  assert a[1].y == 4
+
   // Push via <<
   a << &Point{x: 5, y: 6}
   assert a.len == 3
+  assert a[2].x == 5
 
   // Pop returns the element value directly
   popped := a.pop()

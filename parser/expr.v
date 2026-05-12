@@ -914,16 +914,6 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 		left:     left
 		scope_id: p.facts.cur_scope_id()
 	}
-
-	if p.mode == .normal {
-		leftmost := member_expr.left_most(p.ast)
-		if leftmost is ast.IndexExpr {
-			// TODO: only disallow for pointers, not for e.g. array of structs: `arr[0].field`
-			return p.error_expr('member access on index expression is not supported; pointer index returns a byte, not a struct',
-				pos: member_expr.pos
-			)
-		}
-	}
 	return p.ast.make_expr(member_expr)
 }
 

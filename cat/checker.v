@@ -299,6 +299,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 			c.check_expr(mut code_ast, expr.index)
 		}
 		ast.MemberExpr {
+			c.check_member_expr(mut code_ast, expr)
 			c.check_expr(mut code_ast, expr.left)
 		}
 		ast.GroupExpr {
@@ -335,6 +336,28 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 		}
 		ast.ErrorExpr, ast.NilExpr, ast.BasicLitExpr, ast.IdentExpr, ast.ContextExpr,
 		ast.EnumValueExpr, ast.CompTimeConstExpr, ast.MarkExpr {}
+	}
+}
+
+fn (c &Cat) check_member_expr(mut code_ast ast.AST, expr ast.MemberExpr) {
+	left := code_ast.expr(expr.left)
+	if left is ast.IndexExpr {
+		indexed := code_ast.expr(left.left)
+		if indexed is ast.IdentExpr {
+			key := ScopeKey.from_id(expr.scope_id)
+			var_opt, _ := c.facts.find_var(indexed.value, key)
+			if var_obj := var_opt {
+				resolved := c.facts.resolve_type(var_obj.type, key, ptr: false)
+				if resolved is types.Pointer {
+					inner := resolved.type.unwrap_alias()
+					if inner !is types.Struct && inner !is types.Union {
+						code_ast.errors << w.make_error(.cat, 'member access on pointer index is not supported; `${indexed.value}[i]` returns a byte, not a struct',
+							pos: expr.pos
+						)
+					}
+				}
+			}
+		}
 	}
 }
 
