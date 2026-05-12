@@ -719,8 +719,13 @@ fn (mut c Cat) rewrite_heap_struct_stmts(mut code_ast ast.AST, mut body []ast.St
 				expr := code_ast.expr(stmt.expr)
 				if expr is ast.IfExpr {
 					c.rewrite_heap_in_if_expr(mut code_ast, expr, mut counter)
+					new_body << stmt_id
+				} else if expr is ast.AssignExpr {
+					new_body << c.try_rewrite_heap_assign(mut code_ast, stmt_id, stmt,
+						expr, mut counter)
+				} else {
+					new_body << stmt_id
 				}
-				new_body << stmt_id
 			}
 			else {
 				new_body << stmt_id
@@ -785,6 +790,65 @@ fn (mut c Cat) try_rewrite_heap_decl(mut code_ast ast.AST, stmt_id ast.StmtId, s
 		}
 	}
 	return [stmt_id]
+}
+
+// try_rewrite_heap_assign desugars `var = &Type{...}`
+fn (mut c Cat) try_rewrite_heap_assign(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.ExprStmt, expr ast.AssignExpr, mut counter &int) []ast.StmtId {
+	if expr.operator.kind != .assign {
+		return [stmt_id]
+	}
+	right_expr := code_ast.expr(expr.right)
+	if right_expr !is ast.PrefixExpr {
+		return [stmt_id]
+	}
+	prefix := right_expr as ast.PrefixExpr
+	if prefix.operator.kind != .amp {
+		return [stmt_id]
+	}
+	inner := code_ast.expr(prefix.right)
+	if inner !is ast.UnionOrStructInitExpr {
+		return [stmt_id]
+	}
+	init := inner as ast.UnionOrStructInitExpr
+	left_expr := code_ast.expr(expr.left)
+	if left_expr !is ast.IdentExpr {
+		return [stmt_id]
+	}
+	left_ident := left_expr as ast.IdentExpr
+
+	pos := stmt.pos
+	scope_id := left_ident.scope_id
+	tmp_ident := '__heap_${counter}'
+	unsafe {
+		*counter += 1
+	}
+	mut result := []ast.StmtId{cap: 2}
+	result << ast_decl(mut code_ast, tmp_ident, prefix.right, scope_id, pos)
+
+	struct_ident := init.type_ident
+	if mut scope := c.facts.scopes[scope_id] {
+		_, scope_def := c.facts.find_type_or_error(struct_ident, ScopeKey.from_id(scope_id)) or {
+			return [stmt_id]
+		}
+		scope.objects[tmp_ident] = types.Var{
+			ident: tmp_ident
+			type:  types.TRef{
+				scope_id: scope_def.name
+				ident:    struct_ident
+			}
+		}
+	}
+
+	addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast, tmp_ident, scope_id,
+		pos), pos)
+	new_assign := code_ast.make_expr(ast.AssignExpr{
+		pos:      expr.pos
+		left:     expr.left
+		operator: expr.operator
+		right:    addr_of
+	})
+	result << ast_expr_stmt(mut code_ast, new_assign, pos)
+	return result
 }
 
 fn (mut c Cat) desugar_heap_init(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.DeclStmt, expr ast.PrefixExpr, right ast.UnionOrStructInitExpr, mut counter &int) []ast.StmtId {
