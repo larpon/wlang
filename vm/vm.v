@@ -295,13 +295,6 @@ pub fn (mut v VM) call(callee bc.Closure, arg_count int) ! {
 	$if debug_execution ? {
 		v.disassemble(bc.Value(callee).debug(), callee.fun.chunk)
 	}
-	caller_context := if v.frames_index > 0 {
-		v.current_frame().context
-	} else {
-		bc.Struct{
-			ident: w.c_builtin_context_ident
-		}
-	}
 	mut frame := v.new_frame(callee, v.stack_ip - arg_count)!
 	// pass-by-value receiver: clone the struct so mutations don't affect the caller's copy
 	if callee.fun.receiver_by_value {
@@ -323,9 +316,18 @@ pub fn (mut v VM) call(callee bc.Closure, arg_count int) ! {
 	}
 	// Propagate context from caller to callee (clone fields for scoped semantics)
 	// TODO: this allows for custom comptime fields, do we want this - and do we want it in the Frame even?
-	frame.context = bc.Struct{
-		ident:  caller_context.ident
-		fields: caller_context.fields.clone()
+	if v.config.facts != unsafe { nil } && v.config.facts.code.has_context {
+		caller_context := if v.frames_index > 0 {
+			v.current_frame().context
+		} else {
+			bc.Struct{
+				ident: w.c_builtin_context_ident
+			}
+		}
+		frame.context = bc.Struct{
+			ident:  caller_context.ident
+			fields: caller_context.fields.clone()
+		}
 	}
 	v.frame_push(frame)
 }
