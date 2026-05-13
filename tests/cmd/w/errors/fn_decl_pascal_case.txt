@@ -1,0 +1,4 @@
+run_file failed:
+fn_decl_pascal_case.w:1:1: error: function `DoStuff` must use snake_case (e.g. `do_stuff`)
+fn DoStuff() int {
+~~

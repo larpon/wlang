@@ -1,0 +1,4 @@
+run_file failed:
+const_decl_pascal_case.w:1:1: error: declaration `Kool` must use snake_case (e.g. `kool`)
+Kool :: 5
+~~~~

@@ -1,4 +1,4 @@
-struct P {
+struct Particle {
 	x        f32
 	y        f32
 	vx       f32
@@ -11,7 +11,7 @@ struct P {
 	cb       u8
 }
 
-fn check(arr []P) {
+fn check(arr []Particle) {
 	for i := 0; i < arr.len; i++ {
 		assert arr[i].life == 0.0
 		assert arr[i].max_life == 0.0
@@ -23,16 +23,16 @@ fn check(arr []P) {
 }
 
 fn main() {
-  arr := []P{}
+  arr := []Particle{}
   // TODO: this is a quite slow test for the VM:
   // for i := 0; i < 256; i++ {
-  // 	arr << P{}
+  // 	arr << Particle{}
   // }
   // for f := 0; f < 2000; f++ {
   // 	check(arr)
   // }
   for i := 0; i < 128; i++ {
-  	arr << P{}
+  	arr << Particle{}
   }
   for f := 0; f < 800; f++ {
   	check(arr)

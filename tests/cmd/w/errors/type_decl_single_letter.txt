@@ -1,0 +1,4 @@
+run_file failed:
+type_decl_single_letter.w:1:1: error: struct `P` must be at least two characters (single letters are not allowed)
+struct P {
+~~~~~~

@@ -200,17 +200,50 @@ fn (c &Cat) check_primitive_receiver(mut code_ast ast.AST, fn_expr ast.FnExpr) {
 // check_type_decl_case checks for PascalCase names of complex types (struct, union, enum, alias etc.).
 // lowercase names are only accepted if the type is from the W `builtin` module.
 fn (c &Cat) check_type_decl_case(mut code_ast ast.AST, kind string, ident string, pos w.Pos) {
-	if ident.starts_with_capital() {
+	if c.is_input_from_builtin(pos.input_id) {
 		return
 	}
 	if w.is_complex_type_ident(ident) {
 		return
 	}
-	if c.is_input_from_builtin(pos.input_id) {
+	if !ident.starts_with_capital() {
+		code_ast.errors << w.make_error(.cat, '${kind} `${ident}` must use PascalCase (e.g. `${ident.capitalize()}`)',
+			pos: pos
+		)
 		return
 	}
-	code_ast.errors << w.make_error(.cat, '${kind} `${ident}` must use PascalCase (e.g. `${ident.capitalize()}`)',
-		pos: pos
+	if ident.len == 1 {
+		code_ast.errors << w.make_error(.cat, '${kind} `${ident}` must be at least two characters (single letters are not allowed)',
+			pos: pos
+		)
+	}
+}
+
+// check_decl_case checks that variable, constant, function and method names are not PascalCase.
+// `$foreign` symbols are allowed to match the original symbol name.
+fn (c &Cat) check_decl_case(mut code_ast ast.AST, stmt ast.DeclStmt) {
+	if stmt.foreign != none {
+		return
+	}
+	if c.is_input_from_builtin(stmt.pos.input_id) {
+		return
+	}
+	val := code_ast.expr(stmt.value)
+	if val is ast.FnExpr {
+		if val.foreign != none || val.is_anonymous {
+			return
+		}
+	}
+	if !stmt.ident.starts_with_capital() {
+		return
+	}
+	kind := if val is ast.FnExpr {
+		if val.is_method { 'method' } else { 'function' }
+	} else {
+		'declaration'
+	}
+	code_ast.errors << w.make_error(.cat, '${kind} `${stmt.ident}` must use snake_case (e.g. `${stmt.ident.camel_to_snake()}`)',
+		pos: stmt.pos
 	)
 }
 

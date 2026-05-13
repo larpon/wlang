@@ -394,6 +394,7 @@ fn (mut c Cat) check_decl_stmt(mut code_ast ast.AST, stmt ast.DeclStmt) {
 			pos: stmt.pos
 		)
 	}
+	c.check_decl_case(mut code_ast, stmt)
 	c.check_expr(mut code_ast, stmt.value)
 	match val {
 		ast.CompTimeExpr {
