@@ -50,11 +50,10 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 			}
 		}
 		ast.ArrayInitExpr {
-			// Array element type is inferred from the first element
-			elem_type := if expr.exprs.len > 0 {
-				c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.exprs[0]))!
-			} else {
-				expr.type
+			// Array element type is inferred from the first element.
+			mut elem_type := expr.type
+			if expr.exprs.len > 0 {
+				elem_type = c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.exprs[0]))!
 			}
 			types.Array{
 				value_type: elem_type
@@ -231,7 +230,7 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 			return error('(${@FILE_LINE}) type inference for AssignExpr is not implemented')
 		}
 		ast.IndexExpr {
-			return error('(${@FILE_LINE}) type inference for IndexExpr is not implemented')
+			c.infer_index_expr(code_ast, key, expr)!
 		}
 		ast.GroupExpr {
 			return error('(${@FILE_LINE}) type inference for GroupExpr is not implemented')
@@ -313,4 +312,19 @@ pub fn (c &Cat) infer_branch_result_type(code_ast &ast.AST, key ScopeKey, branch
 		else {}
 	}
 	return none
+}
+
+// infer_index_expr returns the element type of an `<expr>[i]` expression.
+fn (c &Cat) infer_index_expr(code_ast &ast.AST, key ScopeKey, expr ast.IndexExpr) !types.Type {
+	left := code_ast.expr(expr.left)
+	left_type := c.infer_type_from_expr(code_ast, key, left)!
+	resolved := c.resolve_type(left_type, key)
+	if resolved is types.Array {
+		return resolved.value_type
+	}
+	if resolved is types.Pointer || resolved is types.String {
+		// `ptr[i]` / `str[i]` reads a single byte.
+		return types.Type(types.primitive(.u8))
+	}
+	panic('(${@FILE_LINE}) IndexExpr left has unsupported type `${resolved.type_name()}`')
 }

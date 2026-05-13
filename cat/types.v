@@ -212,6 +212,35 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 				c.resolve_types_in(mut code_ast, stmt.body, scope_key)!
 			}
 			ast.ForStmt {
+				// Register for-in loop vars for the body scope.
+				if stmt.style == .for_in_array || stmt.style == .for_in_range {
+					body_inner := code_ast.stmt(stmt.body)
+					if body_inner is ast.BlockStmt {
+						mut body_scope := c.facts.scope(ScopeKey.from_id(body_inner.scope_id))
+						if stmt.style == .for_in_array {
+							iter_expr := code_ast.expr(stmt.cond)
+							if iter_type := c.infer_type_from_expr(code_ast, scope_key,
+								iter_expr)
+							{
+								resolved := c.resolve_type(iter_type, scope_key)
+								if resolved is types.Array {
+									if stmt.ident != w.c_ignore_ident {
+										body_scope.insert_var(stmt.ident, resolved.value_type) or {}
+									}
+									// `key_ident` is blank in the no-index form `for x in arr`.
+									if stmt.key_ident != '' && stmt.key_ident != w.c_ignore_ident {
+										body_scope.insert_var(stmt.key_ident, types.Type(types.primitive(.int))) or {}
+									}
+								}
+							}
+						} else {
+							// .for_in_range: loop var is always int.
+							if stmt.ident != w.c_ignore_ident {
+								body_scope.insert_var(stmt.ident, types.Type(types.primitive(.int))) or {}
+							}
+						}
+					}
+				}
 				inner := code_ast.stmt(stmt.body)
 				if inner is ast.BlockStmt {
 					c.resolve_types_in(mut code_ast, inner.body, scope_key)!
@@ -631,8 +660,7 @@ fn (mut c Cat) register_decl_var(mut code_ast ast.AST, stmt ast.DeclStmt) ! {
 	}
 }
 
-// deferred_to_ref converts `t`, if `t` is `Deferred` (or `Pointer{Deferred}`) into a `TRef` if the `Deferred` ident
-// resolves to a registered Struct/Union/Enum/Alias.
+// deferred_to_ref converts `t`, if `t` is `Deferred` into a `TRef`.
 fn (c &Cat) deferred_to_ref(t types.Type, from_key ScopeKey) types.Type {
 	if t is types.Deferred {
 		lookup_key := if t.scope_id != '' { ScopeKey.from_id(t.scope_id) } else { from_key }
@@ -648,6 +676,11 @@ fn (c &Cat) deferred_to_ref(t types.Type, from_key ScopeKey) types.Type {
 	if t is types.Pointer {
 		return types.Pointer{
 			type: c.deferred_to_ref(t.type, from_key)
+		}
+	}
+	if t is types.Array {
+		return types.Array{
+			value_type: c.deferred_to_ref(t.value_type, from_key)
 		}
 	}
 	return t
