@@ -211,8 +211,51 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 			ast.BlockStmt {
 				c.resolve_types_in(mut code_ast, stmt.body, scope_key)!
 			}
+			ast.ForStmt, ast.ContextPushStmt, ast.ExprStmt {
+				// Defer recursion into bodies until after this scope's own local vars have been registered
+			}
+			else {}
+		}
+	}
+
+	if by_ident.len > 0 {
+		ordered := local_solver.resolve() or {
+			node := err.msg().all_after_last(': ')
+			mut pos := w.Pos{}
+			if stmt_id := by_ident[node] {
+				stmt := code_ast.stmt(stmt_id)
+				if stmt is ast.DeclStmt {
+					pos = stmt.pos
+				}
+			}
+			code_ast.errors << w.make_error(.cat, '(${@FILE_LINE}) circular dependency in "${scope_key.id()}" is not allowed',
+				pos: pos
+			)
+			return
+		}
+		for ident in ordered {
+			stmt_id := by_ident[ident] or { continue }
+			stmt := code_ast.stmt(stmt_id)
+			if stmt is ast.DeclStmt {
+				value := code_ast.expr(stmt.value)
+				// `x :: $if ... { ... } $else { ... }` - register branch contents first so x's infer can read their result type
+				if value is ast.CompTimeExpr && value.ident == .if {
+					if_inner := code_ast.expr(value.expr)
+					if if_inner is ast.IfExpr {
+						c.resolve_types_in_if_expr(mut code_ast, if_inner, scope_key)!
+					}
+				}
+				c.register_decl_var(mut code_ast, stmt)!
+			}
+		}
+	}
+
+	// Types outside the body should be resolved at this point, do bodies next
+	for stmt_id in body {
+		stmt := code_ast.stmt(stmt_id)
+		match stmt {
 			ast.ForStmt {
-				// Register for-in loop vars for the body scope.
+				// Register for-in loop vars for the body scope
 				if stmt.style == .for_in_array || stmt.style == .for_in_range {
 					body_inner := code_ast.stmt(stmt.body)
 					if body_inner is ast.BlockStmt {
@@ -253,48 +296,12 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 				}
 			}
 			ast.ExprStmt {
-				// `if <expr> { ... } else { ... }` lives as an ExprStmt(IfExpr); recurse.
 				inner_expr := code_ast.expr(stmt.expr)
 				if inner_expr is ast.IfExpr {
 					c.resolve_types_in_if_expr(mut code_ast, inner_expr, scope_key)!
 				}
 			}
 			else {}
-		}
-	}
-
-	if by_ident.len == 0 {
-		return
-	}
-	ordered := local_solver.resolve() or {
-		node := err.msg().all_after_last(': ')
-		mut pos := w.Pos{}
-		if stmt_id := by_ident[node] {
-			stmt := code_ast.stmt(stmt_id)
-			if stmt is ast.DeclStmt {
-				pos = stmt.pos
-			}
-		}
-		code_ast.errors << w.make_error(.cat, '(${@FILE_LINE}) circular dependency in "${scope_key.id()}" is not allowed',
-			pos: pos
-		)
-		return
-	}
-	for ident in ordered {
-		stmt_id := by_ident[ident] or { continue }
-		stmt := code_ast.stmt(stmt_id)
-		if stmt is ast.DeclStmt {
-			value := code_ast.expr(stmt.value)
-			// `x :: $if ... { ... } $else { ... }` - register branch contents first
-			// so x's infer can read their result type. Earlier topo-ordered vars are
-			// already registered, so the branch sees what it needs.
-			if value is ast.CompTimeExpr && value.ident == .if {
-				if_inner := code_ast.expr(value.expr)
-				if if_inner is ast.IfExpr {
-					c.resolve_types_in_if_expr(mut code_ast, if_inner, scope_key)!
-				}
-			}
-			c.register_decl_var(mut code_ast, stmt)!
 		}
 	}
 }
