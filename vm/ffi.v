@@ -178,80 +178,38 @@ fn write_primitive_to_c_buf(buf voidptr, prim w.Type, val bc.Value) {
 	unsafe {
 		match prim {
 			.f32 {
-				*(&f32(buf)) = match val {
-					f32 { f32(val) }
-					f64 { f32(f64(val)) }
-					int { f32(int(val)) }
-					else { f32(0) }
-				}
+				*(&f32(buf)) = f32(bc.numeric_to_f64(val))
 			}
 			.f64 {
-				*(&f64(buf)) = match val {
-					f64 { f64(val) }
-					f32 { f64(f32(val)) }
-					int { f64(int(val)) }
-					else { f64(0) }
-				}
+				*(&f64(buf)) = bc.numeric_to_f64(val)
+			}
+			.i8 {
+				*(&i8(buf)) = i8(bc.numeric_to_i64(val))
+			}
+			.u8, .char {
+				*(&u8(buf)) = u8(bc.numeric_to_u64(val))
+			}
+			.i16 {
+				*(&i16(buf)) = i16(bc.numeric_to_i64(val))
+			}
+			.u16 {
+				*(&u16(buf)) = u16(bc.numeric_to_u64(val))
 			}
 			.int, .i32 {
-				*(&i32(buf)) = match val {
-					int { i32(int(val)) }
-					f64 { i32(f64(val)) }
-					else { i32(0) }
-				}
+				*(&i32(buf)) = i32(bc.numeric_to_i64(val))
 			}
 			.u32 {
-				*(&u32(buf)) = match val {
-					int { u32(int(val)) }
-					u32 { u32(val) }
-					f64 { u32(f64(val)) }
-					else { u32(0) }
-				}
+				*(&u32(buf)) = u32(bc.numeric_to_u64(val))
 			}
 			.i64, .isize {
-				*(&i64(buf)) = match val {
-					int { i64(int(val)) }
-					i64 { i64(val) }
-					isize { i64(isize(val)) }
-					else { i64(0) }
-				}
+				*(&i64(buf)) = bc.numeric_to_i64(val)
 			}
 			.u64, .usize {
-				*(&u64(buf)) = match val {
-					int { u64(int(val)) }
-					u64 { u64(val) }
-					usize { u64(usize(val)) }
-					else { u64(0) }
-				}
+				*(&u64(buf)) = bc.numeric_to_u64(val)
 			}
 			.bool {
 				b := if val is bool { bool(val) } else { false }
 				*(&u8(buf)) = if b { u8(1) } else { u8(0) }
-			}
-			.u8, .char {
-				*(&u8(buf)) = match val {
-					int { u8(int(val)) }
-					u8 { u8(val) }
-					else { u8(0) }
-				}
-			}
-			.i8 {
-				*(&i8(buf)) = match val {
-					int { i8(int(val)) }
-					else { i8(0) }
-				}
-			}
-			.u16 {
-				*(&u16(buf)) = match val {
-					int { u16(int(val)) }
-					else { u16(0) }
-				}
-			}
-			.i16 {
-				*(&i16(buf)) = match val {
-					int { i16(int(val)) }
-					else { i16(0) }
-				}
 			}
 			else {}
 		}
@@ -594,74 +552,46 @@ fn (mut f FFI) gen_ffi_arg(ffi_fn bc.FFISymbol, args []bc.Value, offset int, mut
 	}
 
 	arg_t := param.type as types.Primitive
+
 	match arg_t.type {
 		.f32 {
-			ff_arg := f32(match arg {
-				f32 { arg }
-				f64 { arg }
-				int { arg }
-				else { 0 }
-			})
-			val_store[offset] = f32_to_bits(ff_arg)
+			val_store[offset] = f32_to_bits(f32(bc.numeric_to_f64(arg)))
 			ff_types[offset] = ffi.type_f32_ref
 		}
 		.f64 {
-			ff_arg := f64(match arg {
-				f64 { arg }
-				int { arg }
-				else { 0 }
-			})
-			val_store[offset] = f64_to_bits(ff_arg)
+			val_store[offset] = f64_to_bits(bc.numeric_to_f64(arg))
 			ff_types[offset] = ffi.type_f64_ref
 		}
 		.i8 {
-			val_store[offset] = u64(match arg {
-				int { i8(arg) }
-				f64 { i8(f64(arg)) }
-				else { i8(0) }
-			})
-			ff_types[offset] = ffi.type_u8_ref
+			val_store[offset] = u64(i8(bc.numeric_to_i64(arg)))
+			ff_types[offset] = ffi.type_i8_ref
 		}
 		.u8 {
-			val_store[offset] = u64(match arg {
-				int { u8(arg) }
-				f64 { u8(f64(arg)) }
-				else { u8(0) }
-			})
+			val_store[offset] = u64(u8(bc.numeric_to_u64(arg)))
 			ff_types[offset] = ffi.type_u8_ref
 		}
+		.i16 {
+			val_store[offset] = u64(i16(bc.numeric_to_i64(arg)))
+			ff_types[offset] = ffi.type_i16_ref
+		}
+		.u16 {
+			val_store[offset] = u64(u16(bc.numeric_to_u64(arg)))
+			ff_types[offset] = ffi.type_u16_ref
+		}
 		.int, .i32 {
-			val_store[offset] = u64(match arg {
-				int { int(arg) }
-				f64 { int(f64(arg)) }
-				else { int(0) }
-			})
+			val_store[offset] = u64(i32(bc.numeric_to_i64(arg)))
 			ff_types[offset] = ffi.type_i32_ref
 		}
 		.u32 {
-			val_store[offset] = u64(match arg {
-				int { u32(arg) }
-				f64 { u32(f64(arg)) }
-				else { u32(0) }
-			})
+			val_store[offset] = u64(u32(bc.numeric_to_u64(arg)))
 			ff_types[offset] = ffi.type_u32_ref
 		}
 		.isize, .i64 {
-			val_store[offset] = u64(match arg {
-				int { i64(arg) }
-				i64 { i64(arg) }
-				isize { i64(isize(arg)) }
-				else { i64(0) }
-			})
+			val_store[offset] = u64(bc.numeric_to_i64(arg))
 			ff_types[offset] = ffi.type_i64_ref
 		}
 		.usize, .u64 {
-			val_store[offset] = match arg {
-				int { u64(int(arg)) }
-				u64 { u64(arg) }
-				usize { u64(usize(arg)) }
-				else { u64(0) }
-			}
+			val_store[offset] = bc.numeric_to_u64(arg)
 			ff_types[offset] = ffi.type_u64_ref
 		}
 		else {

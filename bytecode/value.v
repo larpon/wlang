@@ -622,7 +622,7 @@ pub fn (v Value) eq(a Value) Value {
 	return false
 }
 
-fn numeric_to_f64(v Value) f64 {
+pub fn numeric_to_f64(v Value) f64 {
 	return match v {
 		int {
 			f64(v)
@@ -669,7 +669,7 @@ fn numeric_to_f64(v Value) f64 {
 	}
 }
 
-fn numeric_to_u64(v Value) u64 {
+pub fn numeric_to_u64(v Value) u64 {
 	return match v {
 		int { u64(v) }
 		i8 { u64(v) }
@@ -689,7 +689,7 @@ fn numeric_to_u64(v Value) u64 {
 	}
 }
 
-fn numeric_to_i64(v Value) i64 {
+pub fn numeric_to_i64(v Value) i64 {
 	return match v {
 		int { i64(v) }
 		i8 { i64(v) }
