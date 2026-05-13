@@ -772,6 +772,26 @@ or how much can be done at run time...')
 								}
 								return
 							}
+							if resolved is types.String {
+								string_type_opt, string_scope := mfacts.find_type_or_error(w.c_builtin_string_ident,
+									key) or {
+									c.error('(${@FILE_LINE}) could not find builtin "${w.c_builtin_string_ident}" type: ${err.msg()}',
+										pos: expr.pos
+									)
+									return
+								}
+								if string_type_opt is types.Struct
+									&& string_type_opt.has_field(ident) {
+									c.expr(expr.left)
+									c.emit_constant(bc.w_string_value(ident))
+									c.emit_op(.member_get)
+								} else {
+									method_key := '${string_scope.name}.${w.c_builtin_string_ident}.${ident}'
+									global_index := mfacts.vm_struct_method_index_get(method_key)
+									c.emit_op_byte(.get_global, u8(global_index))
+								}
+								return
+							}
 							c.error('(${@FILE_LINE}) member access on call returning "${resolved.type_name()}" not yet supported',
 								pos: expr.pos
 							)
