@@ -44,8 +44,9 @@ pub mut:
 
 	cur_instruction bc.OpCode
 
-	ffi             FFI
-	writeback_queue []AddrOfEntry
+	ffi              FFI
+	writeback_queue  []AddrOfEntry
+	writeback_cursor int
 
 	// captured variable "slots" for closures. See `free_*` related fields on `bytecode.Closure`
 	// TODO: leaks AF on long running programs...
@@ -72,10 +73,11 @@ fn write_pointer(ptr bc.Pointer, val bc.Value) {
 }
 
 fn (mut v VM) writeback_addr_of_entries() {
-	if v.writeback_queue.len == 0 {
+	if v.writeback_cursor >= v.writeback_queue.len {
 		return
 	}
-	for entry in v.writeback_queue {
+	for i := v.writeback_cursor; i < v.writeback_queue.len; i++ {
+		entry := v.writeback_queue[i]
 		if entry.stack_index < 0 {
 			continue
 		}
@@ -93,6 +95,7 @@ fn (mut v VM) writeback_addr_of_entries() {
 			v.stack[entry.stack_index] = updated
 		}
 	}
+	v.writeback_cursor = v.writeback_queue.len
 }
 
 fn (mut v VM) free_addr_of_entries() {
@@ -106,24 +109,27 @@ fn (mut v VM) free_addr_of_entries() {
 		unsafe { free(entry.ptr) }
 	}
 	v.writeback_queue.clear()
+	v.writeback_cursor = 0
 }
 
 fn (mut v VM) free_addr_of_entries_at_or_above(frame_depth int) {
 	if v.writeback_queue.len == 0 {
 		return
 	}
-	mut keep := []AddrOfEntry{cap: v.writeback_queue.len}
-	for entry in v.writeback_queue {
-		if entry.frame_index >= frame_depth {
-			$if vm_trace_heap ? {
-				eprintln('  heap free ${u64(entry.ptr):016x} (frame ${entry.frame_index})')
-			}
-			unsafe { free(entry.ptr) }
-		} else {
-			keep << entry
-		}
+	mut cut := v.writeback_queue.len
+	for cut > 0 && v.writeback_queue[cut - 1].frame_index >= frame_depth {
+		cut--
 	}
-	v.writeback_queue = keep
+	for i := cut; i < v.writeback_queue.len; i++ {
+		$if vm_trace_heap ? {
+			eprintln('  heap free ${u64(v.writeback_queue[i].ptr):016x} (frame ${v.writeback_queue[i].frame_index})')
+		}
+		unsafe { free(v.writeback_queue[i].ptr) }
+	}
+	v.writeback_queue.trim(cut)
+	if v.writeback_cursor > v.writeback_queue.len {
+		v.writeback_cursor = v.writeback_queue.len
+	}
 }
 
 pub enum Result {
