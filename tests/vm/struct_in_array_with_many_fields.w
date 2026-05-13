@@ -1,0 +1,33 @@
+struct P {
+	x        f32
+	y        f32
+	vx       f32
+	vy       f32
+	life     f32
+	max_life f32
+	size     f32
+	cr       u8
+	cg       u8
+	cb       u8
+}
+
+fn check(arr []P) {
+	for i := 0; i < arr.len; i++ {
+		assert arr[i].life == 0.0
+		assert arr[i].max_life == 0.0
+		assert arr[i].size == 0.0
+		assert arr[i].cr == u8(0)
+		assert arr[i].cg == u8(0)
+		assert arr[i].cb == u8(0)
+	}
+}
+
+fn main() {
+	arr := []P{}
+	for i := 0; i < 256; i++ {
+		arr << P{}
+	}
+	for f := 0; f < 2000; f++ {
+		check(arr)
+	}
+}

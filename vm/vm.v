@@ -56,6 +56,7 @@ struct AddrOfEntry {
 	ptr         voidptr // heap-alloc'd sizeof(Value) buffer
 	stack_index int = -1 // v.stack index to write back to (-1 = no writeback)
 	raw_pointer bool // `true` if original value was a Pointer/Nil (used for e.g. C function "**" arguments).
+	frame_index int  // VM frame depth at allocation time; entry is freed when that frame is popped
 }
 
 // dereference_pointer reads a bc.Value from the heap address held by a bc.Pointer.
@@ -70,41 +71,59 @@ fn write_pointer(ptr bc.Pointer, val bc.Value) {
 	unsafe { vmemcpy(voidptr(ptr), &val, bc.c_sizeof_value) }
 }
 
-// free_addr_of_entries frees all heap allocations in the writeback queue.
-// If writeback is true, writes back updated values to their stack slots first (for FFI calls).
-fn (mut v VM) free_addr_of_entries(writeback bool) {
+fn (mut v VM) writeback_addr_of_entries() {
 	if v.writeback_queue.len == 0 {
 		return
 	}
 	for entry in v.writeback_queue {
-		if writeback && entry.stack_index >= 0 {
-			if entry.raw_pointer {
-				updated := bc.Pointer.make(unsafe { *(&u64(entry.ptr)) })
-				// Alternative (keep for future reference):
-				// The C callee overwrites V's sum-type header with a native void*,
-				// so we reconstruct the bc.Pointer from the raw u64 at offset 0.
-				// mut raw_ptr := u64(0)
-				// unsafe { vmemcpy(&raw_ptr, entry.ptr, sizeof(u64)) }
-				// updated := bc.Pointer.make(raw_ptr)
-
-				$if debug_execution ? {
-					eprintln('  writeback stack[${entry.stack_index}] = ${u64(updated):016x}')
-				}
-				v.stack[entry.stack_index] = bc.Value(updated)
-			} else {
-				updated := dereference_pointer(bc.Pointer.make(u64(entry.ptr)))
-				$if debug_execution ? {
-					eprintln('  writeback stack[${entry.stack_index}]')
-				}
-				v.stack[entry.stack_index] = updated
-			}
+		if entry.stack_index < 0 {
+			continue
 		}
+		if entry.raw_pointer {
+			updated := bc.Pointer.make(unsafe { *(&u64(entry.ptr)) })
+			$if debug_execution ? {
+				eprintln('  writeback stack[${entry.stack_index}] = ${u64(updated):016x}')
+			}
+			v.stack[entry.stack_index] = bc.Value(updated)
+		} else {
+			updated := dereference_pointer(bc.Pointer.make(u64(entry.ptr)))
+			$if debug_execution ? {
+				eprintln('  writeback stack[${entry.stack_index}]')
+			}
+			v.stack[entry.stack_index] = updated
+		}
+	}
+}
+
+fn (mut v VM) free_addr_of_entries() {
+	if v.writeback_queue.len == 0 {
+		return
+	}
+	for entry in v.writeback_queue {
 		$if vm_trace_heap ? {
 			eprintln('  heap free ${u64(entry.ptr):016x}')
 		}
 		unsafe { free(entry.ptr) }
 	}
 	v.writeback_queue.clear()
+}
+
+fn (mut v VM) free_addr_of_entries_at_or_above(frame_depth int) {
+	if v.writeback_queue.len == 0 {
+		return
+	}
+	mut keep := []AddrOfEntry{cap: v.writeback_queue.len}
+	for entry in v.writeback_queue {
+		if entry.frame_index >= frame_depth {
+			$if vm_trace_heap ? {
+				eprintln('  heap free ${u64(entry.ptr):016x} (frame ${entry.frame_index})')
+			}
+			unsafe { free(entry.ptr) }
+		} else {
+			keep << entry
+		}
+	}
+	v.writeback_queue = keep
 }
 
 pub enum Result {
@@ -150,7 +169,7 @@ pub fn (mut v VM) reset() {
 }
 
 pub fn (mut v VM) shutdown() {
-	v.free_addr_of_entries(false)
+	v.free_addr_of_entries()
 	v.init()
 	// NOTE: not on heap currently
 	// unsafe { free(v.current) }
@@ -245,7 +264,7 @@ pub fn (mut v VM) frame_push(frame &Frame) {
 
 pub fn (mut v VM) frame_pop() &Frame {
 	v.frames_index--
-	v.free_addr_of_entries(false)
+	v.free_addr_of_entries_at_or_above(v.frames_index)
 	return v.frames[v.frames_index]
 }
 
@@ -498,8 +517,7 @@ pub fn (mut v VM) execute() !Result {
 				}
 				v.stack_push(ffi_value)
 
-				// update locals whose addresses were passed via .addr_of
-				v.free_addr_of_entries(true)
+				v.writeback_addr_of_entries()
 			}
 			.read_ffi_var {
 				ffi_sym := v.read_ffi_sym(mut frame) or { return .runtime_error }
@@ -871,6 +889,7 @@ pub fn (mut v VM) execute() !Result {
 							ptr:         heap_slot
 							stack_index: stack_index
 							raw_pointer: current is bc.Pointer || current is bc.Nil
+							frame_index: v.frames_index - 1
 						}
 						$if debug_execution ? {
 							eprintln('${v.instruction_header(frame, instruction)} &local[${slot}] stack[${stack_index}] -> heap:${u64(heap_slot):016x}')
@@ -882,6 +901,7 @@ pub fn (mut v VM) execute() !Result {
 						v.writeback_queue << AddrOfEntry{
 							ptr:         heap_slot
 							raw_pointer: current is bc.Pointer || current is bc.Nil
+							frame_index: v.frames_index - 1
 						}
 						$if debug_execution ? {
 							eprintln('${v.instruction_header(frame, instruction)} &global[${slot}] -> heap:${u64(heap_slot):016x}')
@@ -1150,7 +1170,7 @@ pub fn (mut v VM) execute() !Result {
 			eprintln('\n        |')
 		}
 	}
-	v.free_addr_of_entries(false)
+	v.free_addr_of_entries()
 	return .unknown
 }
 
