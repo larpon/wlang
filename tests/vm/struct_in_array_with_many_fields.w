@@ -23,6 +23,7 @@ fn check(arr []P) {
 }
 
 fn main() {
+  // TODO: this is a quite slow test for the VM...
 	arr := []P{}
 	for i := 0; i < 256; i++ {
 		arr << P{}
