@@ -5,7 +5,6 @@ module vm
 import os
 import w
 import w.ast
-import w.util
 import w.facts { Facts }
 import w.bytecode as bc
 
@@ -632,13 +631,6 @@ pub fn (mut v VM) execute() !Result {
 			}
 			.constant {
 				value := frame.read_constant()
-				$if debug_execution ? {
-					eprintln('${v.instruction_header(frame, instruction)} stack << ${value.debug()}')
-				}
-				v.stack_push(value)
-			}
-			.constant_u32 {
-				value := frame.read_constant_u32()
 				$if debug_execution ? {
 					eprintln('${v.instruction_header(frame, instruction)} stack << ${value.debug()}')
 				}
@@ -1314,27 +1306,37 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			// return offset + 1 + 2
 		}
 		.closure {
-			constant_index := chunk.code[offset + 1]
+			b0 := u32(chunk.code[offset + 1])
+			b1 := u32(chunk.code[offset + 2])
+			b2 := u32(chunk.code[offset + 3])
+			b3 := u32(chunk.code[offset + 4])
+			constant_index := int((b0 << 24) | (b1 << 16) | (b2 << 8) | b3)
 			constant_value := chunk.constants[constant_index] or {
 				panic('ERROR ${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} no constant at index ${constant_index}')
 			}
 			constant := constant_value.literal()
-			free_variable_index := chunk.code[offset + 2]
+			free_variable_index := chunk.code[offset + 5]
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}" [${free_variable_index}]')
-			// return offset + 1 + 2
 		}
 		.call_ffi {
-			constant_index := chunk.code[offset + 1]
+			b0 := u32(chunk.code[offset + 1])
+			b1 := u32(chunk.code[offset + 2])
+			b2 := u32(chunk.code[offset + 3])
+			b3 := u32(chunk.code[offset + 4])
+			constant_index := int((b0 << 24) | (b1 << 16) | (b2 << 8) | b3)
 			constant_value := chunk.constants[constant_index] or {
 				panic('ERROR ${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} no constant at index ${constant_index}')
 			}
 			constant := constant_value.literal()
-			arg_count := chunk.code[offset + 2]
+			arg_count := chunk.code[offset + 5]
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}" (${arg_count})')
-			// return offset + 1 + 1
 		}
 		.read_ffi_var, .write_ffi_var {
-			constant_index := chunk.code[offset + 1]
+			b0 := u32(chunk.code[offset + 1])
+			b1 := u32(chunk.code[offset + 2])
+			b2 := u32(chunk.code[offset + 3])
+			b3 := u32(chunk.code[offset + 4])
+			constant_index := int((b0 << 24) | (b1 << 16) | (b2 << 8) | b3)
 			constant_value := chunk.constants[constant_index] or {
 				panic('ERROR ${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} no constant at index ${constant_index}')
 			}
@@ -1408,13 +1410,16 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}(num args: ${constant_index})')
 		}
 		.constant {
-			constant_index := chunk.code[offset + 1]
+			b0 := u32(chunk.code[offset + 1])
+			b1 := u32(chunk.code[offset + 2])
+			b2 := u32(chunk.code[offset + 3])
+			b3 := u32(chunk.code[offset + 4])
+			constant_index := int((b0 << 24) | (b1 << 16) | (b2 << 8) | b3)
 			constant_value := chunk.constants[constant_index] or {
 				panic('ERROR ${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} no constant at index ${constant_index}')
 			}
 			constant := constant_value.literal()
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}"')
-			// return offset + 1 + 1
 		}
 		.member_get, .member_set, .get_context, .set_context, .context_push, .context_pop, .deref {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
@@ -1423,18 +1428,6 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			index := chunk.code[offset + 1]
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:globals[${index}]')
 			// return offset + 1 + 1
-		}
-		.constant_u32 {
-			mut b32 := [util.c_u32_size]u8{}
-			b32[0] = chunk.code[offset + 1]
-			b32[1] = chunk.code[offset + 2]
-			b32[2] = chunk.code[offset + 3]
-			b32[3] = chunk.code[offset + 4]
-			constant_index := util.fixed_to_u32(b32)
-			constant_value := chunk.constants[constant_index]
-			constant := constant_value.literal()
-			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}"')
-			return offset + 1 + 4
 		}
 		.debug {
 			kind := chunk.code[offset + 1]

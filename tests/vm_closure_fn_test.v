@@ -133,29 +133,29 @@ fn test_chunk_state_for_2_anonymous_closures() ! {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 6
+	assert acl.fun.chunk.code.len == 9
 
 	// 0000
-	assert acl.fun.chunk.code[0..3] == [u8(OpCode.closure), 0, 0]
-	// 0003
-	assert acl.fun.chunk.code[3..5] == [u8(OpCode.set_global), 0]
-	// 0005
-	assert acl.fun.chunk.code[5..6] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[0..6] == [u8(OpCode.closure), 0, 0, 0, 0, 0]
+	// 0006
+	assert acl.fun.chunk.code[6..8] == [u8(OpCode.set_global), 0]
+	// 0008
+	assert acl.fun.chunk.code[8..9] == [u8(OpCode.return)]
 
 	bf := acl.fun.chunk.constants[0] as Fn
 	{
 		// av.disassemble('${@FN} ==\n== fn[a](b int) int { return a + b }', bf.chunk)
 
-		assert bf.chunk.code.len == 8
+		assert bf.chunk.code.len == 11
 
 		// 0000
 		assert bf.chunk.code[0..2] == [u8(OpCode.get_local), 0]
 		// 0002
-		assert bf.chunk.code[2..5] == [u8(OpCode.closure), 0, 1]
-		// 0005
-		assert bf.chunk.code[5..7] == [u8(OpCode.set_local), 1]
-		// 0007
-		assert bf.chunk.code[7..8] == [u8(OpCode.return)]
+		assert bf.chunk.code[2..8] == [u8(OpCode.closure), 0, 0, 0, 0, 1]
+		// 0008
+		assert bf.chunk.code[8..10] == [u8(OpCode.set_local), 1]
+		// 0010
+		assert bf.chunk.code[10..11] == [u8(OpCode.return)]
 
 		cf := bf.chunk.constants[0] as Fn
 		{
@@ -200,46 +200,46 @@ fn test_chunk_state_3_anonymous_closures() {
 
 	// av.disassemble('${@FN} ==\n== code ==\n${code}\n== /code', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 6
+	assert acl.fun.chunk.code.len == 9
 
 	// 0000
-	assert acl.fun.chunk.code[0..3] == [u8(OpCode.closure), 0, 0]
-	// 0003
-	assert acl.fun.chunk.code[3..5] == [u8(OpCode.set_global), 0]
-	// 0005
-	assert acl.fun.chunk.code[5..6] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[0..6] == [u8(OpCode.closure), 0, 0, 0, 0, 0]
+	// 0006
+	assert acl.fun.chunk.code[6..8] == [u8(OpCode.set_global), 0]
+	// 0008
+	assert acl.fun.chunk.code[8..9] == [u8(OpCode.return)]
 
 	bf := acl.fun.chunk.constants[0] as Fn
 	{
 		// av.disassemble('${@FN} ==\n== fn[a](b int) int { fn[a,b](c int) int { return a + b + c } }', bf.chunk)
 
-		assert bf.chunk.code.len == 8
+		assert bf.chunk.code.len == 11
 
 		// 0000
 		assert bf.chunk.code[0..2] == [u8(OpCode.get_local), 0]
 		// 0002
-		assert bf.chunk.code[2..5] == [u8(OpCode.closure), 0, 1]
-		// 0005
-		assert bf.chunk.code[5..7] == [u8(OpCode.set_local), 1]
-		// 0007
-		assert bf.chunk.code[7..8] == [u8(OpCode.return)]
+		assert bf.chunk.code[2..8] == [u8(OpCode.closure), 0, 0, 0, 0, 1]
+		// 0008
+		assert bf.chunk.code[8..10] == [u8(OpCode.set_local), 1]
+		// 0010
+		assert bf.chunk.code[10..11] == [u8(OpCode.return)]
 
 		cf := bf.chunk.constants[0] as Fn
 		{
 			// av.disassemble('${@FN} ==\n== fn[a,b](c int) int { return a + b + c }', cf.chunk)
 
-			assert cf.chunk.code.len == 10
+			assert cf.chunk.code.len == 13
 
 			// 0000
 			assert cf.chunk.code[0..2] == [u8(OpCode.get_free), 0]
 			// 0002
 			assert cf.chunk.code[2..4] == [u8(OpCode.get_local), 0]
 			// 0004
-			assert cf.chunk.code[4..7] == [u8(OpCode.closure), 0, 2]
-			// 0007
-			assert cf.chunk.code[7..9] == [u8(OpCode.set_local), 1]
-			// 0009
-			assert cf.chunk.code[9..10] == [u8(OpCode.return)]
+			assert cf.chunk.code[4..10] == [u8(OpCode.closure), 0, 0, 0, 0, 2]
+			// 0010
+			assert cf.chunk.code[10..12] == [u8(OpCode.set_local), 1]
+			// 0012
+			assert cf.chunk.code[12..13] == [u8(OpCode.return)]
 
 			df := cf.chunk.constants[0] as Fn
 			{
@@ -295,85 +295,85 @@ fn() {
 
 	// av.disassemble('${@FN} ==\n== code ==\n${code}\n== /code', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 10
+	assert acl.fun.chunk.code.len == 16
 
 	// 0000
-	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
-	// 0002
-	assert acl.fun.chunk.code[2..4] == [u8(OpCode.set_global), 0]
-	// 0004
-	assert acl.fun.chunk.code[4..7] == [u8(OpCode.closure), 1, 0]
+	assert acl.fun.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 0]
+	// 0005
+	assert acl.fun.chunk.code[5..7] == [u8(OpCode.set_global), 0]
 	// 0007
-	assert acl.fun.chunk.code[7..9] == [u8(OpCode.set_global), 1]
-	// 0009
-	assert acl.fun.chunk.code[9..10] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[7..13] == [u8(OpCode.closure), 0, 0, 0, 1, 0]
+	// 0013
+	assert acl.fun.chunk.code[13..15] == [u8(OpCode.set_global), 1]
+	// 0015
+	assert acl.fun.chunk.code[15..16] == [u8(OpCode.return)]
 
 	bf := acl.fun.chunk.constants[1] as Fn
 	{
 		// av.disassemble('${@FN} ==\n== fn() { a :: 66; fn[a]() { b :: 88; fn[a,b]() int { c :: 88; return glbl + a + b + c } }', bf.chunk)
 
-		assert bf.chunk.code.len == 12
+		assert bf.chunk.code.len == 18
 
 		// 0000
-		assert bf.chunk.code[0..2] == [u8(OpCode.constant), 0]
-		// 0002
-		assert bf.chunk.code[2..4] == [u8(OpCode.set_local), 0]
-		// 0004
-		assert bf.chunk.code[4..6] == [u8(OpCode.get_local), 0]
-		// 0006
-		assert bf.chunk.code[6..9] == [u8(OpCode.closure), 1, 1]
+		assert bf.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 0]
+		// 0005
+		assert bf.chunk.code[5..7] == [u8(OpCode.set_local), 0]
+		// 0007
+		assert bf.chunk.code[7..9] == [u8(OpCode.get_local), 0]
 		// 0009
-		assert bf.chunk.code[9..11] == [u8(OpCode.set_local), 1]
-		// 0011
-		assert bf.chunk.code[11..12] == [u8(OpCode.return)]
+		assert bf.chunk.code[9..15] == [u8(OpCode.closure), 0, 0, 0, 1, 1]
+		// 0015
+		assert bf.chunk.code[15..17] == [u8(OpCode.set_local), 1]
+		// 0017
+		assert bf.chunk.code[17..18] == [u8(OpCode.return)]
 
 		cf := bf.chunk.constants[1] as Fn
 		{
 			// av.disassemble('${@FN} ==\n== fn[a]() { b :: 88; fn[a,b]() int { c :: 88; return glbl + a + b + c } }', cf.chunk)
 
-			assert cf.chunk.code.len == 14
+			assert cf.chunk.code.len == 20
 
 			// 0000
-			assert cf.chunk.code[0..2] == [u8(OpCode.constant), 0]
-			// 0002
-			assert cf.chunk.code[2..4] == [u8(OpCode.set_local), 0]
-			// 0004
-			assert cf.chunk.code[4..6] == [u8(OpCode.get_free), 0]
-			// 0006
-			assert cf.chunk.code[6..8] == [u8(OpCode.get_local), 0]
-			// 0008
-			assert cf.chunk.code[8..11] == [u8(OpCode.closure), 1, 2]
+			assert cf.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 0]
+			// 0005
+			assert cf.chunk.code[5..7] == [u8(OpCode.set_local), 0]
+			// 0007
+			assert cf.chunk.code[7..9] == [u8(OpCode.get_free), 0]
+			// 0009
+			assert cf.chunk.code[9..11] == [u8(OpCode.get_local), 0]
 			// 0011
-			assert cf.chunk.code[11..13] == [u8(OpCode.set_local), 1]
-			// 0013
-			assert cf.chunk.code[13..14] == [u8(OpCode.return)]
+			assert cf.chunk.code[11..17] == [u8(OpCode.closure), 0, 0, 0, 1, 2]
+			// 0017
+			assert cf.chunk.code[17..19] == [u8(OpCode.set_local), 1]
+			// 0019
+			assert cf.chunk.code[19..20] == [u8(OpCode.return)]
 
 			df := cf.chunk.constants[1] as Fn
 			{
 				// av.disassemble('${@FN} ==\n== fn[a,b]() int { c :: 88; return glbl + a + b + c } }', df.chunk)
 
-				assert cf.chunk.code.len == 14
+				assert cf.chunk.code.len == 20
 
 				// 0000
-				assert df.chunk.code[0..2] == [u8(OpCode.constant), 0]
-				// 0002
-				assert df.chunk.code[2..4] == [u8(OpCode.set_local), 0]
-				// 0004
-				assert df.chunk.code[4..6] == [u8(OpCode.get_global), 0]
-				// 0006
-				assert df.chunk.code[6..8] == [u8(OpCode.get_free), 0]
-				// 0008
-				assert df.chunk.code[8..9] == [u8(OpCode.add)]
+				assert df.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 0]
+				// 0005
+				assert df.chunk.code[5..7] == [u8(OpCode.set_local), 0]
+				// 0007
+				assert df.chunk.code[7..9] == [u8(OpCode.get_global), 0]
 				// 0009
-				assert df.chunk.code[9..11] == [u8(OpCode.get_free), 1]
+				assert df.chunk.code[9..11] == [u8(OpCode.get_free), 0]
 				// 0011
 				assert df.chunk.code[11..12] == [u8(OpCode.add)]
 				// 0012
-				assert df.chunk.code[12..14] == [u8(OpCode.get_local), 0]
+				assert df.chunk.code[12..14] == [u8(OpCode.get_free), 1]
 				// 0014
 				assert df.chunk.code[14..15] == [u8(OpCode.add)]
 				// 0015
-				assert df.chunk.code[15..16] == [u8(OpCode.return_value)]
+				assert df.chunk.code[15..17] == [u8(OpCode.get_local), 0]
+				// 0017
+				assert df.chunk.code[17..18] == [u8(OpCode.add)]
+				// 0018
+				assert df.chunk.code[18..19] == [u8(OpCode.return_value)]
 
 				assert df.chunk.constants.len == 1
 			}

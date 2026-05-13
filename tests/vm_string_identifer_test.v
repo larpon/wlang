@@ -17,14 +17,14 @@ fn test_chunk_state_of_string_literal_expressions() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 4
+	assert acl.fun.chunk.code.len == 7
 
 	// 0000
-	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
-	// 0002
-	assert acl.fun.chunk.code[2..3] == [u8(OpCode.pop)]
-	// 0003
-	assert acl.fun.chunk.code[3..4] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 0]
+	// 0005
+	assert acl.fun.chunk.code[5..6] == [u8(OpCode.pop)]
+	// 0006
+	assert acl.fun.chunk.code[6..7] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == 1
 	assert acl.fun.chunk.constants[0] == w_string_value('monkey')
@@ -41,18 +41,18 @@ fn test_chunk_state_of_concat_via_addition_string_literal_expressions() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 7
+	assert acl.fun.chunk.code.len == 13
 
 	// 0000
-	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
-	// 0002
-	assert acl.fun.chunk.code[2..4] == [u8(OpCode.constant), 1]
-	// 0004
-	assert acl.fun.chunk.code[4..5] == [u8(OpCode.add)]
+	assert acl.fun.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 0]
 	// 0005
-	assert acl.fun.chunk.code[5..6] == [u8(OpCode.pop)]
-	// 0006
-	assert acl.fun.chunk.code[6..7] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[5..10] == [u8(OpCode.constant), 0, 0, 0, 1]
+	// 0010
+	assert acl.fun.chunk.code[10..11] == [u8(OpCode.add)]
+	// 0011
+	assert acl.fun.chunk.code[11..12] == [u8(OpCode.pop)]
+	// 0012
+	assert acl.fun.chunk.code[12..13] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == 2
 	assert acl.fun.chunk.constants[0] == w_string_value('mon')

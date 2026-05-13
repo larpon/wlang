@@ -309,10 +309,14 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 
 			// handles assign of FFI variables `<$foreign ident> = <expr>`
 			if op_code == .read_ffi_var {
-				const_idx := c.fun.chunk.code[c.i_last_op + 1]
+				b0 := u32(c.fun.chunk.code[c.i_last_op + 1])
+				b1 := u32(c.fun.chunk.code[c.i_last_op + 2])
+				b2 := u32(c.fun.chunk.code[c.i_last_op + 3])
+				b3 := u32(c.fun.chunk.code[c.i_last_op + 4])
+				const_idx := (b0 << 24) | (b1 << 16) | (b2 << 8) | b3
 				c.remove_last_op()
 				c.expr(expr.right)
-				c.emit_op_byte(.write_ffi_var, const_idx)
+				c.emit_op_u32(.write_ffi_var, const_idx)
 				return
 			}
 

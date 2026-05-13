@@ -7,20 +7,20 @@ fn test_chunk_state_of_struct_with_one_field() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 11
+	assert acl.fun.chunk.code.len == 20
 
 	// 0000
-	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
-	// 0002
-	assert acl.fun.chunk.code[2..4] == [u8(OpCode.constant), 1]
-	// 0004
-	assert acl.fun.chunk.code[4..6] == [u8(OpCode.constant), 2]
-	// 0006
-	assert acl.fun.chunk.code[6..8] == [u8(OpCode.struct), 1]
-	// 0008
-	assert acl.fun.chunk.code[8..10] == [u8(OpCode.set_global), 0]
+	assert acl.fun.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 0]
+	// 0005
+	assert acl.fun.chunk.code[5..10] == [u8(OpCode.constant), 0, 0, 0, 1]
 	// 0010
-	assert acl.fun.chunk.code[10..11] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[10..15] == [u8(OpCode.constant), 0, 0, 0, 2]
+	// 0015
+	assert acl.fun.chunk.code[15..17] == [u8(OpCode.struct), 1]
+	// 0017
+	assert acl.fun.chunk.code[17..19] == [u8(OpCode.set_global), 0]
+	// 0019
+	assert acl.fun.chunk.code[19..20] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == 3
 
@@ -38,20 +38,20 @@ fn test_chunk_state_of_struct_with_one_field_one_init() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 11
+	assert acl.fun.chunk.code.len == 20
 
 	// 0000
-	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
-	// 0002
-	assert acl.fun.chunk.code[2..4] == [u8(OpCode.constant), 1]
-	// 0004
-	assert acl.fun.chunk.code[4..6] == [u8(OpCode.constant), 2]
-	// 0006
-	assert acl.fun.chunk.code[6..8] == [u8(OpCode.struct), 1]
-	// 0008
-	assert acl.fun.chunk.code[8..10] == [u8(OpCode.set_global), 0]
+	assert acl.fun.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 0]
+	// 0005
+	assert acl.fun.chunk.code[5..10] == [u8(OpCode.constant), 0, 0, 0, 1]
 	// 0010
-	assert acl.fun.chunk.code[10..11] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[10..15] == [u8(OpCode.constant), 0, 0, 0, 2]
+	// 0015
+	assert acl.fun.chunk.code[15..17] == [u8(OpCode.struct), 1]
+	// 0017
+	assert acl.fun.chunk.code[17..19] == [u8(OpCode.set_global), 0]
+	// 0019
+	assert acl.fun.chunk.code[19..20] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == 3
 
@@ -69,24 +69,24 @@ fn test_chunk_state_of_struct_with_two_fields_one_init() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 15
+	assert acl.fun.chunk.code.len == 30
 
 	// 0000
-	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
-	// 0002
-	assert acl.fun.chunk.code[2..4] == [u8(OpCode.constant), 1]
-	// 0004
-	assert acl.fun.chunk.code[4..6] == [u8(OpCode.constant), 2]
-	// 0006
-	assert acl.fun.chunk.code[6..8] == [u8(OpCode.constant), 3]
-	// 0008
-	assert acl.fun.chunk.code[8..10] == [u8(OpCode.constant), 4]
+	assert acl.fun.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 0]
+	// 0005
+	assert acl.fun.chunk.code[5..10] == [u8(OpCode.constant), 0, 0, 0, 1]
 	// 0010
-	assert acl.fun.chunk.code[10..12] == [u8(OpCode.struct), 2]
-	// 0012
-	assert acl.fun.chunk.code[12..14] == [u8(OpCode.set_global), 0]
-	// 0014
-	assert acl.fun.chunk.code[14..15] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[10..15] == [u8(OpCode.constant), 0, 0, 0, 2]
+	// 0015
+	assert acl.fun.chunk.code[15..20] == [u8(OpCode.constant), 0, 0, 0, 3]
+	// 0020
+	assert acl.fun.chunk.code[20..25] == [u8(OpCode.constant), 0, 0, 0, 4]
+	// 0025
+	assert acl.fun.chunk.code[25..27] == [u8(OpCode.struct), 2]
+	// 0027
+	assert acl.fun.chunk.code[27..29] == [u8(OpCode.set_global), 0]
+	// 0029
+	assert acl.fun.chunk.code[29..30] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == 5
 

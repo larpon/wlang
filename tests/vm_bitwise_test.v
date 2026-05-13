@@ -31,12 +31,12 @@ fn test_last_popped_values_of_bitwise_expressions() {
 
 fn test_chunk_state_of_bitwise_and_expression() {
 	mut av, acl, facts := asserts.compile_code('5 & 3')!
-	assert acl.fun.chunk.code.len == 7
-	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
-	assert acl.fun.chunk.code[2..4] == [u8(OpCode.constant), 1]
-	assert acl.fun.chunk.code[4..5] == [u8(OpCode.bit_and)]
-	assert acl.fun.chunk.code[5..6] == [u8(OpCode.pop)]
-	assert acl.fun.chunk.code[6..7] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code.len == 13
+	assert acl.fun.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 0]
+	assert acl.fun.chunk.code[5..10] == [u8(OpCode.constant), 0, 0, 0, 1]
+	assert acl.fun.chunk.code[10..11] == [u8(OpCode.bit_and)]
+	assert acl.fun.chunk.code[11..12] == [u8(OpCode.pop)]
+	assert acl.fun.chunk.code[12..13] == [u8(OpCode.return)]
 	assert acl.fun.chunk.constants[0] == Value(5)
 	assert acl.fun.chunk.constants[1] == Value(3)
 
@@ -46,11 +46,11 @@ fn test_chunk_state_of_bitwise_and_expression() {
 
 fn test_chunk_state_of_bitwise_not_expression() {
 	mut av, acl, facts := asserts.compile_code('~5')!
-	assert acl.fun.chunk.code.len == 5
-	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
-	assert acl.fun.chunk.code[2..3] == [u8(OpCode.bit_not)]
-	assert acl.fun.chunk.code[3..4] == [u8(OpCode.pop)]
-	assert acl.fun.chunk.code[4..5] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code.len == 8
+	assert acl.fun.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 0]
+	assert acl.fun.chunk.code[5..6] == [u8(OpCode.bit_not)]
+	assert acl.fun.chunk.code[6..7] == [u8(OpCode.pop)]
+	assert acl.fun.chunk.code[7..8] == [u8(OpCode.return)]
 	assert acl.fun.chunk.constants[0] == Value(5)
 
 	asserts.call_and_run(mut av, acl, facts)!
@@ -59,12 +59,12 @@ fn test_chunk_state_of_bitwise_not_expression() {
 
 fn test_chunk_state_of_mod_expression() {
 	mut av, acl, facts := asserts.compile_code('10 % 3')!
-	assert acl.fun.chunk.code.len == 7
-	assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 0]
-	assert acl.fun.chunk.code[2..4] == [u8(OpCode.constant), 1]
-	assert acl.fun.chunk.code[4..5] == [u8(OpCode.mod)]
-	assert acl.fun.chunk.code[5..6] == [u8(OpCode.pop)]
-	assert acl.fun.chunk.code[6..7] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code.len == 13
+	assert acl.fun.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 0]
+	assert acl.fun.chunk.code[5..10] == [u8(OpCode.constant), 0, 0, 0, 1]
+	assert acl.fun.chunk.code[10..11] == [u8(OpCode.mod)]
+	assert acl.fun.chunk.code[11..12] == [u8(OpCode.pop)]
+	assert acl.fun.chunk.code[12..13] == [u8(OpCode.return)]
 	assert acl.fun.chunk.constants[0] == Value(10)
 	assert acl.fun.chunk.constants[1] == Value(3)
 

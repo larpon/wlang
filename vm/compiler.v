@@ -3,7 +3,6 @@
 module vm
 
 import w
-import w.util
 import w.ast
 import w.facts { Facts }
 import w.bytecode as bc
@@ -417,35 +416,15 @@ pub fn (mut c Compiler) emit_op_u32(op_code bc.OpCode, b u32) int {
 
 pub fn (mut c Compiler) emit_constant(value bc.Value) {
 	index := c.fun.chunk.add_constant(value)
-	if index > max_u8 {
-		// eprintln('NOTE: Using .constant_u32 ...')
-		u32b := util.u32_to_fixed(u32(index))
-		c.emit_op(.constant_u32)
-		for b in u32b {
-			c.emit_byte(b)
-		}
-		return
-	}
-	assert index >= 0 && index <= max_u8
-	c.emit_op_byte(.constant, u8(index))
+	assert index >= 0 && u32(index) <= max_u32
+	c.emit_op_u32(.constant, u32(index))
 }
 
 pub fn (mut c Compiler) emit_call_ffi(ffi_fn bc.FFISymbol, arg_count int) {
 	assert ffi_fn.is_fn(), '(${@FILE_LINE}) emit_call_ffi: ${ffi_fn.name} is not a function'
 	fn_index := c.fun.chunk.add_constant(bc.Value(ffi_fn))
-	if fn_index > max_u8 {
-		eprintln('NOTE: Using .constant_u32 ...')
-		panic('TODO: more testing of which values fits best instead of guessing...')
-		// u32b := util.u32_to_fixed(u32(index))
-		// c.write_op(.constant_u32, meta)
-		// for b in u32b {
-		// 	c.write(b, meta)
-		// }
-		// return index // c.constants.len - 1
-	}
-	assert fn_index >= 0 && fn_index <= max_u8
-	c.emit_op(.call_ffi)
-	c.emit_byte(u8(fn_index))
+	assert fn_index >= 0 && u32(fn_index) <= max_u32
+	c.emit_op_u32(.call_ffi, u32(fn_index))
 	c.emit_byte(u8(arg_count))
 }
 
@@ -453,27 +432,14 @@ pub fn (mut c Compiler) emit_ffi_var(op_code bc.OpCode, ffi_sym bc.FFISymbol) {
 	assert op_code in [bc.OpCode.read_ffi_var, .write_ffi_var]
 	assert !ffi_sym.is_fn(), '(${@FILE_LINE}) emit_ffi_var: ${ffi_sym.name} is not a constant or variable'
 	const_idx := c.fun.chunk.add_constant(bc.Value(ffi_sym))
-	if const_idx > max_u8 {
-		panic('(${@FILE_LINE}) FFI constant index ${const_idx} > 255 not yet supported')
-	}
-	c.emit_op_byte(op_code, u8(const_idx))
+	assert const_idx >= 0 && u32(const_idx) <= max_u32
+	c.emit_op_u32(op_code, u32(const_idx))
 }
 
 pub fn (mut c Compiler) emit_closure(value bc.Value, amount_free_vars int) {
 	fn_index := c.fun.chunk.add_constant(value)
-	if fn_index > max_u8 {
-		eprintln('NOTE: Using .constant_u32 ...')
-		panic('TODO: more testing of which values fits best instead of guessing...')
-		// u32b := util.u32_to_fixed(u32(index))
-		// c.write_op(.constant_u32, meta)
-		// for b in u32b {
-		// 	c.write(b, meta)
-		// }
-		// return index // c.constants.len - 1
-	}
-	assert fn_index >= 0 && fn_index <= max_u8
-	c.emit_op(.closure)
-	c.emit_byte(u8(fn_index))
+	assert fn_index >= 0 && u32(fn_index) <= max_u32
+	c.emit_op_u32(.closure, u32(fn_index))
 	c.emit_byte(u8(amount_free_vars))
 }
 

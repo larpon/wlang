@@ -4,7 +4,6 @@ module vm
 
 import w
 import w.bytecode as bc
-import w.util
 
 pub struct Frame {
 pub mut:
@@ -67,27 +66,13 @@ fn (mut f Frame) read_constant() bc.Value {
 	$if debug_frame ? {
 		eprintln('> ${@FN} ip: ${f.ip}')
 	}
-	constant_index := int(f.read_byte())
+	constant_index := int(f.read_u32())
 	constant_value := f.closure.fun.chunk.constants[constant_index] or {
 		eprintln('frame failed getting constant at index ${constant_index} in function "${f.closure.fun.name}"')
 		return bc.Value(bc.c_nil)
 	}
 	$if debug_frame ? {
 		eprintln('< ${@FN} ip: ${f.ip} constant_index: ${constant_index} constant_value "${constant_value.string()}"')
-	}
-	return constant_value
-}
-
-fn (mut f Frame) read_constant_u32() bc.Value {
-	mut b32 := [util.c_u32_size]u8{}
-	b32[0] = f.read_byte()
-	b32[1] = f.read_byte()
-	b32[2] = f.read_byte()
-	b32[3] = f.read_byte()
-	constant_index := int(util.fixed_to_u32(b32))
-	constant_value := f.closure.fun.chunk.constants[constant_index] or {
-		eprintln('frame failed getting constant at index ${constant_index} in function "${f.closure.fun.name}"')
-		return bc.Value(bc.c_nil)
 	}
 	return constant_value
 }

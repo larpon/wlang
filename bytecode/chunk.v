@@ -10,7 +10,6 @@ pub enum OpCode as u8 {
 	closure
 	current_closure
 	constant
-	constant_u32
 	not
 	negate
 	print
@@ -138,21 +137,22 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 		.set_context, .context_push, .context_pop, .deref {
 			0
 		}
-		.constant, .struct, .union, .map, .call, .get_local, .set_local, .get_global, .set_global,
-		.get_free, .print, .cast, .read_ffi_var, .write_ffi_var {
+		.struct, .union, .map, .call, .get_local, .set_local, .get_global, .set_global, .get_free,
+		.print, .cast {
 			1
 		}
-		.closure, .call_ffi, .addr_of {
+		.addr_of {
 			2
-		}
-		.loop, .loop_end, .code_end, .jump, .jump_if_false, .jump_if_true { //  .jump_relative, .jump_relative_if_false,
-			4
 		}
 		.debug {
 			3
 		}
-		.constant_u32 {
+		.loop, .loop_end, .code_end, .jump, .jump_if_false, .jump_if_true, .constant,
+		.read_ffi_var, .write_ffi_var {
 			4
+		}
+		.closure, .call_ffi {
+			5
 		}
 	}
 }

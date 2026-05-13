@@ -11,14 +11,14 @@ fn test_chunk_state_ffi_var_read_emits_read_ffi_var() {
 
 		// av.disassemble('${@FN}', acl.fun.chunk)
 
-		assert acl.fun.chunk.code.len == 4
+		assert acl.fun.chunk.code.len == 7
 
 		// 0000
-		assert acl.fun.chunk.code[0..2] == [u8(OpCode.read_ffi_var), 0]
-		// 0002
-		assert acl.fun.chunk.code[2..3] == [u8(OpCode.pop)]
-		// 0003
-		assert acl.fun.chunk.code[3..4] == [u8(OpCode.return)]
+		assert acl.fun.chunk.code[0..5] == [u8(OpCode.read_ffi_var), 0, 0, 0, 0]
+		// 0005
+		assert acl.fun.chunk.code[5..6] == [u8(OpCode.pop)]
+		// 0006
+		assert acl.fun.chunk.code[6..7] == [u8(OpCode.return)]
 
 		assert acl.fun.chunk.constants.len == 1
 		sym := acl.fun.chunk.constants[0] as FFISymbol
@@ -38,14 +38,14 @@ fn test_chunk_state_ffi_var_write_emits_write_ffi_var() {
 
 		// av.disassemble('${@FN}', acl.fun.chunk)
 
-		assert acl.fun.chunk.code.len == 5
+		assert acl.fun.chunk.code.len == 11
 
 		// 0000
-		assert acl.fun.chunk.code[0..2] == [u8(OpCode.constant), 1]
-		// 0002
-		assert acl.fun.chunk.code[2..4] == [u8(OpCode.write_ffi_var), 0]
-		// 0004
-		assert acl.fun.chunk.code[4..5] == [u8(OpCode.return)]
+		assert acl.fun.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 1]
+		// 0005
+		assert acl.fun.chunk.code[5..10] == [u8(OpCode.write_ffi_var), 0, 0, 0, 0]
+		// 0010
+		assert acl.fun.chunk.code[10..11] == [u8(OpCode.return)]
 
 		assert acl.fun.chunk.constants.len == 2
 		sym := acl.fun.chunk.constants[0] as FFISymbol
@@ -63,18 +63,18 @@ fn test_chunk_state_ffi_var_read_then_write() {
 
 		// av.disassemble('${@FN}', acl.fun.chunk)
 
-		assert acl.fun.chunk.code.len == 8
+		assert acl.fun.chunk.code.len == 17
 
 		// 0000
-		assert acl.fun.chunk.code[0..2] == [u8(OpCode.read_ffi_var), 1]
-		// 0002
-		assert acl.fun.chunk.code[2..4] == [u8(OpCode.constant), 2]
-		// 0004
-		assert acl.fun.chunk.code[4..5] == [u8(OpCode.add)]
+		assert acl.fun.chunk.code[0..5] == [u8(OpCode.read_ffi_var), 0, 0, 0, 1]
 		// 0005
-		assert acl.fun.chunk.code[5..7] == [u8(OpCode.write_ffi_var), 0]
-		// 0007
-		assert acl.fun.chunk.code[7..8] == [u8(OpCode.return)]
+		assert acl.fun.chunk.code[5..10] == [u8(OpCode.constant), 0, 0, 0, 2]
+		// 0010
+		assert acl.fun.chunk.code[10..11] == [u8(OpCode.add)]
+		// 0011
+		assert acl.fun.chunk.code[11..16] == [u8(OpCode.write_ffi_var), 0, 0, 0, 0]
+		// 0016
+		assert acl.fun.chunk.code[16..17] == [u8(OpCode.return)]
 
 		assert acl.fun.chunk.constants.len == 3
 		write_sym := acl.fun.chunk.constants[0] as FFISymbol

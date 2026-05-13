@@ -15,22 +15,22 @@ fn test_chunk_state_one_arg_no_body() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 13
+	assert acl.fun.chunk.code.len == 19
 
 	// 0000
-	assert acl.fun.chunk.code[0..3] == [u8(OpCode.closure), 0, 0]
-	// 0003
-	assert acl.fun.chunk.code[3..5] == [u8(OpCode.set_global), 0]
-	// 0005
-	assert acl.fun.chunk.code[5..7] == [u8(OpCode.get_global), 0]
-	// 0007
-	assert acl.fun.chunk.code[7..9] == [u8(OpCode.constant), 1]
-	// 0009
-	assert acl.fun.chunk.code[9..11] == [u8(OpCode.call), 1]
-	// 0011
-	assert acl.fun.chunk.code[11..12] == [u8(OpCode.pop)]
-	// 0012
-	assert acl.fun.chunk.code[12..13] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[0..6] == [u8(OpCode.closure), 0, 0, 0, 0, 0]
+	// 0006
+	assert acl.fun.chunk.code[6..8] == [u8(OpCode.set_global), 0]
+	// 0008
+	assert acl.fun.chunk.code[8..10] == [u8(OpCode.get_global), 0]
+	// 0010
+	assert acl.fun.chunk.code[10..15] == [u8(OpCode.constant), 0, 0, 0, 1]
+	// 0015
+	assert acl.fun.chunk.code[15..17] == [u8(OpCode.call), 1]
+	// 0017
+	assert acl.fun.chunk.code[17..18] == [u8(OpCode.pop)]
+	// 0018
+	assert acl.fun.chunk.code[18..19] == [u8(OpCode.return)]
 
 	bf := acl.fun.chunk.constants[0] as Fn
 	{
@@ -64,26 +64,26 @@ fn test_chunk_state_multiple_args_no_body() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 17
+	assert acl.fun.chunk.code.len == 29
 
 	// 0000
-	assert acl.fun.chunk.code[0..3] == [u8(OpCode.closure), 0, 0]
-	// 0003
-	assert acl.fun.chunk.code[3..5] == [u8(OpCode.set_global), 0]
-	// 0005
-	assert acl.fun.chunk.code[5..7] == [u8(OpCode.get_global), 0]
-	// 0007
-	assert acl.fun.chunk.code[7..9] == [u8(OpCode.constant), 1]
-	// 0009
-	assert acl.fun.chunk.code[9..11] == [u8(OpCode.constant), 2]
-	// 0011
-	assert acl.fun.chunk.code[11..13] == [u8(OpCode.constant), 3]
-	// 0013
-	assert acl.fun.chunk.code[13..15] == [u8(OpCode.call), 3]
+	assert acl.fun.chunk.code[0..6] == [u8(OpCode.closure), 0, 0, 0, 0, 0]
+	// 0006
+	assert acl.fun.chunk.code[6..8] == [u8(OpCode.set_global), 0]
+	// 0008
+	assert acl.fun.chunk.code[8..10] == [u8(OpCode.get_global), 0]
+	// 0010
+	assert acl.fun.chunk.code[10..15] == [u8(OpCode.constant), 0, 0, 0, 1]
 	// 0015
-	assert acl.fun.chunk.code[15..16] == [u8(OpCode.pop)]
-	// 0016
-	assert acl.fun.chunk.code[16..17] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[15..20] == [u8(OpCode.constant), 0, 0, 0, 2]
+	// 0020
+	assert acl.fun.chunk.code[20..25] == [u8(OpCode.constant), 0, 0, 0, 3]
+	// 0025
+	assert acl.fun.chunk.code[25..27] == [u8(OpCode.call), 3]
+	// 0027
+	assert acl.fun.chunk.code[27..28] == [u8(OpCode.pop)]
+	// 0028
+	assert acl.fun.chunk.code[28..29] == [u8(OpCode.return)]
 
 	bf := acl.fun.chunk.constants[0] as Fn
 	{
@@ -119,22 +119,22 @@ fn test_chunk_state_one_arg_with_body() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 13
+	assert acl.fun.chunk.code.len == 19
 
 	// 0000
-	assert acl.fun.chunk.code[0..3] == [u8(OpCode.closure), 0, 0]
-	// 0003
-	assert acl.fun.chunk.code[3..5] == [u8(OpCode.set_global), 0]
-	// 0005
-	assert acl.fun.chunk.code[5..7] == [u8(OpCode.get_global), 0]
-	// 0007
-	assert acl.fun.chunk.code[7..9] == [u8(OpCode.constant), 1]
-	// 0009
-	assert acl.fun.chunk.code[9..11] == [u8(OpCode.call), 1]
-	// 0011
-	assert acl.fun.chunk.code[11..12] == [u8(OpCode.pop)]
-	// 0012
-	assert acl.fun.chunk.code[12..13] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[0..6] == [u8(OpCode.closure), 0, 0, 0, 0, 0]
+	// 0006
+	assert acl.fun.chunk.code[6..8] == [u8(OpCode.set_global), 0]
+	// 0008
+	assert acl.fun.chunk.code[8..10] == [u8(OpCode.get_global), 0]
+	// 0010
+	assert acl.fun.chunk.code[10..15] == [u8(OpCode.constant), 0, 0, 0, 1]
+	// 0015
+	assert acl.fun.chunk.code[15..17] == [u8(OpCode.call), 1]
+	// 0017
+	assert acl.fun.chunk.code[17..18] == [u8(OpCode.pop)]
+	// 0018
+	assert acl.fun.chunk.code[18..19] == [u8(OpCode.return)]
 
 	bf := acl.fun.chunk.constants[0] as Fn
 	{
@@ -169,26 +169,26 @@ fn test_chunk_state_multiple_args_with_body() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 17
+	assert acl.fun.chunk.code.len == 29
 
 	// 0000
-	assert acl.fun.chunk.code[0..3] == [u8(OpCode.closure), 0, 0]
-	// 0003
-	assert acl.fun.chunk.code[3..5] == [u8(OpCode.set_global), 0]
-	// 0005
-	assert acl.fun.chunk.code[5..7] == [u8(OpCode.get_global), 0]
-	// 0007
-	assert acl.fun.chunk.code[7..9] == [u8(OpCode.constant), 1]
-	// 0009
-	assert acl.fun.chunk.code[9..11] == [u8(OpCode.constant), 2]
-	// 0011
-	assert acl.fun.chunk.code[11..13] == [u8(OpCode.constant), 3]
-	// 0013
-	assert acl.fun.chunk.code[13..15] == [u8(OpCode.call), 3]
+	assert acl.fun.chunk.code[0..6] == [u8(OpCode.closure), 0, 0, 0, 0, 0]
+	// 0006
+	assert acl.fun.chunk.code[6..8] == [u8(OpCode.set_global), 0]
+	// 0008
+	assert acl.fun.chunk.code[8..10] == [u8(OpCode.get_global), 0]
+	// 0010
+	assert acl.fun.chunk.code[10..15] == [u8(OpCode.constant), 0, 0, 0, 1]
 	// 0015
-	assert acl.fun.chunk.code[15..16] == [u8(OpCode.pop)]
-	// 0016
-	assert acl.fun.chunk.code[16..17] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[15..20] == [u8(OpCode.constant), 0, 0, 0, 2]
+	// 0020
+	assert acl.fun.chunk.code[20..25] == [u8(OpCode.constant), 0, 0, 0, 3]
+	// 0025
+	assert acl.fun.chunk.code[25..27] == [u8(OpCode.call), 3]
+	// 0027
+	assert acl.fun.chunk.code[27..28] == [u8(OpCode.pop)]
+	// 0028
+	assert acl.fun.chunk.code[28..29] == [u8(OpCode.return)]
 
 	bf := acl.fun.chunk.constants[0] as Fn
 	{

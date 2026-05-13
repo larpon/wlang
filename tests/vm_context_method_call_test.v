@@ -12,18 +12,18 @@ fn test_chunk_state_of_context_method_call() {
 
 	assert acl.fun.chunk.code[offset] == u8(OpCode.get_context)
 	assert acl.fun.chunk.code[offset + 1] == u8(OpCode.constant)
-	assert acl.fun.chunk.code[offset + 3] == u8(OpCode.constant)
-	assert acl.fun.chunk.code[offset + 5] == u8(OpCode.member_set)
+	assert acl.fun.chunk.code[offset + 6] == u8(OpCode.constant)
+	assert acl.fun.chunk.code[offset + 11] == u8(OpCode.member_set)
 
-	assert acl.fun.chunk.code[offset + 6] == u8(OpCode.get_global)
-	assert acl.fun.chunk.code[offset + 8] == u8(OpCode.get_context)
-	assert acl.fun.chunk.code[offset + 9] == u8(OpCode.call)
-	assert acl.fun.chunk.code[offset + 10] == 1 // arg_count = 1 (receiver)
+	assert acl.fun.chunk.code[offset + 12] == u8(OpCode.get_global)
+	assert acl.fun.chunk.code[offset + 14] == u8(OpCode.get_context)
+	assert acl.fun.chunk.code[offset + 15] == u8(OpCode.call)
+	assert acl.fun.chunk.code[offset + 16] == 1 // arg_count = 1 (receiver)
 
-	assert acl.fun.chunk.code[offset + 11] == u8(OpCode.pop)
-	assert acl.fun.chunk.code[offset + 12] == u8(OpCode.return)
+	assert acl.fun.chunk.code[offset + 17] == u8(OpCode.pop)
+	assert acl.fun.chunk.code[offset + 18] == u8(OpCode.return)
 
-	assert acl.fun.chunk.code.len == offset + 13
+	assert acl.fun.chunk.code.len == offset + 19
 
 	asserts.call_and_run(mut av, acl, facts)!
 
