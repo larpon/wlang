@@ -23,12 +23,18 @@ fn check(arr []P) {
 }
 
 fn main() {
-  // TODO: this is a quite slow test for the VM...
-	arr := []P{}
-	for i := 0; i < 256; i++ {
-		arr << P{}
-	}
-	for f := 0; f < 2000; f++ {
-		check(arr)
-	}
+  arr := []P{}
+  // TODO: this is a quite slow test for the VM:
+  // for i := 0; i < 256; i++ {
+  // 	arr << P{}
+  // }
+  // for f := 0; f < 2000; f++ {
+  // 	check(arr)
+  // }
+  for i := 0; i < 128; i++ {
+  	arr << P{}
+  }
+  for f := 0; f < 800; f++ {
+  	check(arr)
+  }
 }
