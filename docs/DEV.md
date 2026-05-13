@@ -65,5 +65,7 @@ fn (s St) public() int {}
 pub struct EnumValueExpr
 "
 
+* Forbid single letter uppercase idents like: `struct P {}`
+
 * Lots of tests uses `$if @os.linux {` for comptime tests which is not good on future platforms, it should be other
   deterministic `-d` flags or done in `_linux.` type files
