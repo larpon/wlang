@@ -132,37 +132,10 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 				mut field_values := map[string]i64{}
 				for f in stmt.fields {
 					if f.value != ast.c_nothing {
-						v := code_ast.expr(f.value)
-						match v {
-							ast.BasicLitExpr {
-								if v.kind == .integer {
-									running = v.value.i64()
-								}
-							}
-							ast.IdentExpr {
-								if rv := field_values[v.value] {
-									running = rv
-								}
-							}
-							ast.MemberExpr {
-								left := code_ast.expr(v.left)
-								if left is ast.IdentExpr {
-									other_opt, _ := c.facts.find_type(left.value, scope_key)
-									if other := other_opt {
-										if other is types.Enum {
-											if of := other.get_field(v.ident) {
-												running = of.value
-											}
-										}
-									}
-								}
-							}
-							ast.EnumValueExpr {
-								if rv := field_values[v.ident] {
-									running = rv
-								}
-							}
-							else {}
+						if rv := c.eval_enum_field_int(code_ast, body, scope_key, field_values,
+							f.value)
+						{
+							running = rv
 						}
 					}
 					field_values[f.ident] = running
@@ -390,6 +363,76 @@ fn (mut c Cat) error_type(mut code_ast ast.AST, msg string, pos w.Pos) {
 	if !code_ast.errors.any(it.text == msg) {
 		code_ast.errors << w.make_error(.cat, msg, pos: pos)
 	}
+}
+
+// eval_enum_field_int returns an `i64` for the enum-field value expression.
+// eval_enum_field_int returns `none` if the expression can not be statically reduced.
+fn (c &Cat) eval_enum_field_int(code_ast &ast.AST, body []ast.StmtId, scope_key ScopeKey, field_values map[string]i64, expr_id ast.ExprId) ?i64 {
+	v := code_ast.expr(expr_id)
+	match v {
+		ast.BasicLitExpr {
+			if v.kind == .integer {
+				return v.value.i64()
+			}
+		}
+		ast.IdentExpr {
+			if rv := field_values[v.value] {
+				return rv
+			}
+			for sid in body {
+				s := code_ast.stmt(sid)
+				if s is ast.DeclStmt && s.ident == v.value && s.value != ast.c_nothing {
+					return c.eval_enum_field_int(code_ast, body, scope_key, field_values,
+						s.value)
+				}
+			}
+		}
+		ast.MemberExpr {
+			left := code_ast.expr(v.left)
+			if left is ast.IdentExpr {
+				other_opt, _ := c.facts.find_type(left.value, scope_key)
+				other := other_opt or { return none }
+				if other is types.Enum {
+					of := other.get_field(v.ident) or { return none }
+					return of.value
+				}
+			}
+		}
+		ast.EnumValueExpr {
+			if rv := field_values[v.ident] {
+				return rv
+			}
+		}
+		ast.InfixExpr {
+			l := c.eval_enum_field_int(code_ast, body, scope_key, field_values, v.left) or {
+				return none
+			}
+			r := c.eval_enum_field_int(code_ast, body, scope_key, field_values, v.right) or {
+				return none
+			}
+			match v.operator.kind {
+				.plus { return l + r }
+				.dash { return l - r }
+				.star { return l * r }
+				else {}
+			}
+		}
+		ast.PrefixExpr {
+			r := c.eval_enum_field_int(code_ast, body, scope_key, field_values, v.right) or {
+				return none
+			}
+			match v.operator.kind {
+				.dash { return -r }
+				.bit_not { return ~r }
+				else {}
+			}
+		}
+		ast.GroupExpr {
+			return c.eval_enum_field_int(code_ast, body, scope_key, field_values, v.expr)
+		}
+		else {}
+	}
+	return none
 }
 
 // upsert_type inserts or updates the registered type for `ident` in `scope_id`.

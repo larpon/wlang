@@ -1144,7 +1144,8 @@ pub fn (mut v VM) execute() !Result {
 			.cast {
 				target_byte := frame.read_byte()
 				target := unsafe { w.Type(target_byte) }
-				val := v.stack_pop()
+				raw := v.stack_pop()
+				val := if raw is bc.Enum { bc.Value(raw.value) } else { raw }
 				if !val.is_numeric() && val !is rune {
 					v.runtime_error('(${@FILE_LINE}) cast operand must be numeric, got "${val.type_name()}"')
 					return .runtime_error
