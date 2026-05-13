@@ -22,7 +22,9 @@ fn test_import_module_call_return_type() {
 
 	code_and_expected := {
 		'${test_code_1}': [
-			asserts.make_var_type_check(scope_search, 'win', scope_defined, type_win),
+			asserts.make_var_type_check(scope_search, 'win', scope_defined, type_win,
+				hints: w.Hints.zero()
+			),
 		]
 	}
 	asserts.expect_types(code_and_expected)!

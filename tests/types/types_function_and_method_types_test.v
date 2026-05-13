@@ -20,11 +20,15 @@ fn test_function_types() {
 	code_and_expected := {
 		'fn f1() {}; s := f1':      [
 			asserts.make_type_check(scope_search, 'f1', scope_defined, type_fn),
-			asserts.make_var_type_check(scope_search, 's', scope_defined, type_fn),
+			asserts.make_var_type_check(scope_search, 's', scope_defined, type_fn,
+				hints: w.Hints.zero()
+			),
 		]
 		'fn f1(a f64) {}; s := f1': [
 			asserts.make_type_check(scope_search, 'f1', scope_defined, type_fn_1_params),
-			asserts.make_var_type_check(scope_search, 's', scope_defined, type_fn_1_params),
+			asserts.make_var_type_check(scope_search, 's', scope_defined, type_fn_1_params,
+				hints: w.Hints.zero()
+			),
 		]
 	}
 	asserts.expect_types(code_and_expected)!
@@ -92,7 +96,9 @@ fn test_fn_type_alias() {
 		]
 		'alias FnCbType = fn(&int) f32; cb :FnCbType: nil':         [
 			asserts.make_type_check(scope_search, 'FnCbType', scope_defined, expected_alias),
-			asserts.make_var_type_check(scope_search, 'cb', scope_defined, expected_alias),
+			asserts.make_var_type_check(scope_search, 'cb', scope_defined, expected_alias,
+				hints: .const
+			),
 		]
 		'alias FnCbType = fn(&int) f32; struct St { cb FnCbType }': [
 			asserts.make_type_check(scope_search, 'FnCbType', scope_defined, expected_alias),
@@ -255,7 +261,9 @@ fn test_method_types() {
 	code_and_expected := {
 		'struct St1f{ f1 int }; fn f1(a f64) St1f { return St1f{} }; s := f1()': [
 			asserts.make_type_check(scope_search, 'f1', scope_defined, type_fn_1_params_1_return_struct),
-			asserts.make_var_type_check(scope_search, 's', scope_defined, type_st_with_1_field),
+			asserts.make_var_type_check(scope_search, 's', scope_defined, type_st_with_1_field,
+				hints: w.Hints.zero()
+			),
 		]
 	}
 	asserts.expect_types(code_and_expected)!

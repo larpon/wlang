@@ -198,7 +198,7 @@ pub fn (mut p Parser) decl_stmt() ast.StmtId {
 
 	scope_id := p.facts.cur_scope_id()
 
-	mut hints := ast.Hints.zero()
+	mut hints := w.Hints.zero()
 	if is_const {
 		hints.set(.const)
 	}
@@ -272,15 +272,8 @@ pub fn (mut p Parser) decl_stmt() ast.StmtId {
 
 	decl_data = p.state.decl_stack.pop()
 	if p.mode == .normal && foreign == none {
-		if !value_expr.is_literal() && value_expr !is ast.CompTimeExpr {
-			if value_expr is ast.BasicLitExpr
-				&& value_expr.kind in [ast.BasicLitKind.string, .cstring] {
-				if !value_expr.hints.has(.compile_time_const) {
-					decl_data.hints.clear(.compile_time_const)
-				}
-			} else {
-				decl_data.hints.clear(.compile_time_const)
-			}
+		if !p.ast.can_be_used_at_compile_time(value_expr) {
+			decl_data.hints.clear(.compile_time_const)
 		}
 	}
 
@@ -855,7 +848,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.StmtId {
 		)
 	}
 
-	mut hints := ast.Hints.zero()
+	mut hints := w.Hints.zero()
 	hints.set(.const | .compile_time_const)
 	p.state.decl_stack << DeclData{
 		ident: ident
@@ -927,7 +920,7 @@ pub fn (mut p Parser) union_decl_stmt() ast.StmtId {
 		)
 	}
 
-	mut hints := ast.Hints.zero()
+	mut hints := w.Hints.zero()
 	hints.set(.const | .compile_time_const)
 	p.state.decl_stack << DeclData{
 		ident: ident
@@ -995,7 +988,7 @@ pub fn (mut p Parser) fn_decl() ast.StmtId {
 	// 	)
 	// }
 
-	mut hints := ast.Hints.zero()
+	mut hints := w.Hints.zero()
 	hints.set(.const | .compile_time_const)
 
 	mut decl_data := DeclData{
@@ -1117,7 +1110,7 @@ pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
 		)
 	}
 
-	mut hints := ast.Hints.zero()
+	mut hints := w.Hints.zero()
 	hints.set(.const | .compile_time_const)
 	p.state.decl_stack << DeclData{
 		ident: ident
@@ -1212,7 +1205,7 @@ pub fn (mut p Parser) alias_decl_stmt() ast.StmtId {
 
 	target_type := p.type()
 
-	mut hints := ast.Hints.zero()
+	mut hints := w.Hints.zero()
 	hints.set(.const | .compile_time_const)
 
 	return p.ast.make_stmt(ast.AliasDeclStmt{

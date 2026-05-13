@@ -36,12 +36,6 @@ pub enum ASTType {
 	module
 }
 
-@[flag]
-pub enum Hints {
-	const
-	compile_time_const
-}
-
 pub struct AST {
 pub mut:
 	type     ASTType

@@ -19,8 +19,12 @@ fn test_top_level_reverse_order_var_ref_chain_resolves_all() {
 
 	code_and_expected := {
 		'${test_code_chain}': [
-			asserts.make_var_type_check(scope_top_level, 'tl_a', scope_top_level, int_type),
-			asserts.make_var_type_check(scope_top_level, 'tl_b', scope_top_level, int_type),
+			asserts.make_var_type_check(scope_top_level, 'tl_a', scope_top_level, int_type,
+				hints: .const
+			),
+			asserts.make_var_type_check(scope_top_level, 'tl_b', scope_top_level, int_type,
+				hints: .const
+			),
 			asserts.make_var_type_check(scope_top_level, 'tl_c', scope_top_level, int_type),
 		]
 	}

@@ -55,15 +55,21 @@ fn test_cast_expr_with_variable_arg() {
 	code_and_expected := {
 		'a :u8: 12; b :: i16(a)': [
 			asserts.make_var_type_check(scope_search, 'a', scope_defined, types.primitive(.u8)),
-			asserts.make_var_type_check(scope_search, 'b', scope_defined, types.primitive(.i16)),
+			asserts.make_var_type_check(scope_search, 'b', scope_defined, types.primitive(.i16),
+				hints: .const
+			),
 		]
 		'a :i32: 5; b :: u32(a)': [
 			asserts.make_var_type_check(scope_search, 'a', scope_defined, types.primitive(.i32)),
-			asserts.make_var_type_check(scope_search, 'b', scope_defined, types.primitive(.u32)),
+			asserts.make_var_type_check(scope_search, 'b', scope_defined, types.primitive(.u32),
+				hints: .const
+			),
 		]
 		'a :u32: 7; b :: f64(a)': [
 			asserts.make_var_type_check(scope_search, 'a', scope_defined, types.primitive(.u32)),
-			asserts.make_var_type_check(scope_search, 'b', scope_defined, types.primitive(.f64)),
+			asserts.make_var_type_check(scope_search, 'b', scope_defined, types.primitive(.f64),
+				hints: .const
+			),
 		]
 	}
 	asserts.expect_types(code_and_expected)!

@@ -18,13 +18,27 @@ pub struct TypeCheck {
 	refs              bool
 }
 
-pub fn make_var_type_check(scope_id string, ident string, expected_scope_id string, expected types.Type) TypeCheck {
+@[params]
+pub struct VarTypeCheckConfig {
+pub:
+	hints w.Hints = ~w.Hints.zero()
+}
+
+pub fn make_var_type_check(scope_id string, ident string, expected_scope_id string, expected types.Type, config VarTypeCheckConfig) TypeCheck {
+	// TODO: V BUG? why did we need this juggling?
+	mut hints := config.hints
+	if hints == ~w.Hints.zero() {
+		hints = w.Hints.zero()
+		hints.set(.const)
+		hints.set(.compile_time_const)
+	}
 	return TypeCheck{
 		scope_id:          scope_id
 		ident:             ident
 		type_object:       types.Var{
 			ident: ident
 			type:  expected
+			hints: hints
 		}
 		expected_scope_id: expected_scope_id
 	}

@@ -278,7 +278,7 @@ pub mut:
 	ident     string
 	scope_id  string
 	value     ExprId // w.c_nothing if `$foreign`.
-	hints     Hints = Hints.zero()
+	hints     w.Hints = w.Hints.zero()
 	foreign   ?Foreign
 	type_hint types.Type = types.c_type_unknown // `x :<type>: ...` annotation, if any
 }
@@ -330,7 +330,7 @@ pub mut:
 	is_union bool
 	// array is used to be able control/maintain the order
 	fields []StructField
-	hints  Hints = .const
+	hints  w.Hints = .const
 }
 
 pub fn (sds &UnionOrStructDeclStmt) scope_id() string {
@@ -398,7 +398,7 @@ pub mut:
 	scope_id string
 	as_type  w.Type = .int // default .int; only integer primitives allowed
 	fields   []EnumField
-	hints    Hints = .const
+	hints    w.Hints = .const
 }
 
 pub fn (eds &EnumDeclStmt) scope_id() string {
@@ -419,7 +419,7 @@ pub mut:
 	ident       string
 	scope_id    string
 	target_type types.Type
-	hints       Hints = .const // techincally an `alias` will *always* be a constant
+	hints       w.Hints = .const // techincally an `alias` will *always* be a constant
 }
 
 pub fn (ads &AliasDeclStmt) scope_id() string {

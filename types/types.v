@@ -610,6 +610,7 @@ pub struct Var {
 pub:
 	// pos   token.Pos
 	ident string
+	hints w.Hints
 pub mut:
 	type    Type
 	foreign ?Foreign // set when the var is bound to an FFI extern symbol via `$foreign <lib> '<sym>'`

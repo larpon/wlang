@@ -75,6 +75,12 @@ pub enum Std {
 	err
 }
 
+@[flag]
+pub enum Hints {
+	const
+	compile_time_const
+}
+
 pub enum Type {
 	unknown
 	void

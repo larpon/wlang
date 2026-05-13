@@ -91,11 +91,15 @@ fn test_alias_ref_to_primitive_var_keeps_alias_identity() {
 	code_and_expected := {
 		'alias RefU8 = &u8; w :RefU8: nil':    [
 			asserts.make_type_check(scope_search, 'RefU8', scope_defined, alias_ref_u8),
-			asserts.make_var_type_check(scope_search, 'w', scope_defined, alias_ref_u8),
+			asserts.make_var_type_check(scope_search, 'w', scope_defined, alias_ref_u8,
+				hints: .const
+			),
 		]
 		'alias RefInt = &int; p :RefInt: nil': [
 			asserts.make_type_check(scope_search, 'RefInt', scope_defined, alias_ref_int),
-			asserts.make_var_type_check(scope_search, 'p', scope_defined, alias_ref_int),
+			asserts.make_var_type_check(scope_search, 'p', scope_defined, alias_ref_int,
+				hints: .const
+			),
 		]
 	}
 	asserts.expect_types(code_and_expected)!

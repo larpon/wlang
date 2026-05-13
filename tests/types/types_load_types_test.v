@@ -53,24 +53,24 @@ fn test_load_types() {
 			asserts.make_type_check(scope_search_main, 'loaded', scope_defined_in_main,
 				type_fn),
 			asserts.make_var_type_check(scope_search_main, 'msg', scope_defined_inside_main,
-				type_string),
+				type_string, hints: .const),
 		]
 		'${test_code_2}': [
 			asserts.make_type_check(scope_search_main, 'loaded', scope_defined_inside_main,
 				type_fn),
 			asserts.make_var_type_check(scope_search_main, 'msg', scope_defined_inside_main,
-				type_string),
+				type_string, hints: .const),
 		]
 		'${test_code_3}': [
 			asserts.make_type_check(scope_search_main, 'loaded', scope_defined_in_main,
 				type_fn),
 			asserts.make_var_type_check(scope_search_main, 'msg', scope_defined_in_main,
-				type_string),
+				type_string, hints: .const),
 		]
 		'${test_code_4}': [
 			asserts.make_type_check(scope_search_woo, 'loaded', scope_search_woo, type_fn),
 			asserts.make_var_type_check(scope_search_main, 'msg', scope_defined_inside_main,
-				type_string),
+				type_string, hints: .const),
 		]
 	}
 	asserts.expect_types(code_and_expected)!

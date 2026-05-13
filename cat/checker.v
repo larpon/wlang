@@ -290,7 +290,12 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 			check_cast_constant_overflow(mut code_ast, expr, inner)
 			c.check_expr(mut code_ast, expr.expr)
 		}
-		ast.InfixExpr, ast.AssignExpr {
+		ast.InfixExpr {
+			c.check_expr(mut code_ast, expr.left)
+			c.check_expr(mut code_ast, expr.right)
+		}
+		ast.AssignExpr {
+			c.check_assign_to_const(mut code_ast, expr)
 			c.check_expr(mut code_ast, expr.left)
 			c.check_expr(mut code_ast, expr.right)
 		}
@@ -358,6 +363,21 @@ fn (c &Cat) check_member_expr(mut code_ast ast.AST, expr ast.MemberExpr) {
 				}
 			}
 		}
+	}
+}
+
+// check_assign_to_const checks if the assignment is not done to a constant like: `x :: 1; x = 2`.
+fn (c &Cat) check_assign_to_const(mut code_ast ast.AST, expr ast.AssignExpr) {
+	left := code_ast.expr(expr.left)
+	if left is ast.IdentExpr {
+		var_opt, _ := c.facts.find_var(left.value, ScopeKey.from_id(left.scope_id))
+		v := var_opt or { return }
+		if !v.hints.has(.const) || v.foreign != none {
+			return
+		}
+		code_ast.errors << w.make_error(.cat, 'cannot assign to constant `${left.value}` (declared with `::`)',
+			pos: expr.pos
+		)
 	}
 }
 

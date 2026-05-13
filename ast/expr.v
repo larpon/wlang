@@ -70,6 +70,36 @@ pub fn (e Expr) is_literal() bool {
 	}
 }
 
+// can_be_used_at_compile_time returns `true` if `e` can (should be able to) be reduced to a constant value at compile time.
+pub fn (a &AST) can_be_used_at_compile_time(e Expr) bool {
+	match e {
+		BasicLitExpr {
+			return match e.kind {
+				.integer, .float, .bool, .rune { true }
+				.string, .cstring { e.hints.has(.compile_time_const) }
+			}
+		}
+		CompTimeExpr {
+			return true
+		}
+		GroupExpr {
+			return a.can_be_used_at_compile_time(a.expr(e.expr))
+		}
+		CastExpr {
+			return a.can_be_used_at_compile_time(a.expr(e.expr))
+		}
+		PrefixExpr {
+			return a.can_be_used_at_compile_time(a.expr(e.right))
+		}
+		InfixExpr {
+			return a.can_be_used_at_compile_time(a.expr(e.left))
+				&& a.can_be_used_at_compile_time(a.expr(e.right))
+		}
+		else {}
+	}
+	return false
+}
+
 pub fn (e &Expr) lookup_ident(a &AST, ident string) ?Expr {
 	match e {
 		IdentExpr {
@@ -424,8 +454,8 @@ pub mut:
 	kind  BasicLitKind
 	value string
 	// fields for strings and C strings
-	delim string = "'"
-	hints Hints  = Hints.zero()
+	delim string  = "'"
+	hints w.Hints = w.Hints.zero()
 }
 
 // <type_ident>{...}

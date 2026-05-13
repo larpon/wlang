@@ -703,7 +703,11 @@ fn (mut c Cat) register_decl_var(mut code_ast ast.AST, stmt ast.DeclStmt) ! {
 		// Still has unresolved types, so we skip it.
 		return
 	}
-	scope.insert_var(stmt.ident, final_type)!
+	scope.insert(stmt.ident, types.Var{
+		ident: stmt.ident
+		type:  final_type
+		hints: stmt.hints
+	})!
 
 	if value_expr is ast.IdentExpr {
 		c.track_top_level_dep(stmt, value_expr)
@@ -742,6 +746,7 @@ fn (c &Cat) make_var_from_type_hint(stmt ast.DeclStmt) !types.Var {
 	mut var := types.Var{
 		ident: stmt.ident
 		type:  c.resolve_type(stmt.type_hint, scope_key)
+		hints: stmt.hints
 	}
 	if foreign := stmt.foreign {
 		lib_var, _ := c.facts.find_var_or_error(foreign.lib, scope_key) or {

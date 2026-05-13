@@ -56,7 +56,7 @@ pub:
 pub struct DeclData {
 pub mut:
 	ident string
-	hints ast.Hints = ast.Hints.zero()
+	hints w.Hints = w.Hints.zero()
 }
 
 pub struct State {
