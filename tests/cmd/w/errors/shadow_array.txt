@@ -2,7 +2,3 @@ run_file failed:
 shadow_array.w:1:1: error: (stmt.v:172) shadowing of built-in types like `array` is not allowed
 array := [1, 2, 3]
 ~~~~~
-shadow_array.w:2:1: error: (stmt.v:356) could not parse print statement (parser.v:232) expected ".rpar" got ".eof"
-]
-println(array)
-~~~~~~~

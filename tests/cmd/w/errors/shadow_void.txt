@@ -2,7 +2,3 @@ run_file failed:
 shadow_void.w:1:1: error: (stmt.v:172) shadowing of built-in types like `void` is not allowed
 void := 0
 ~~~~
-shadow_void.w:2:1: error: (stmt.v:356) could not parse print statement (parser.v:232) expected ".rpar" got ".eof"
-0
-println(void)
-~~~~~~~

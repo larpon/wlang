@@ -2,7 +2,3 @@ run_file failed:
 shadow_string.w:1:1: error: (stmt.v:172) shadowing of built-in types like `string` is not allowed
 string := 'x'
 ~~~~~~
-shadow_string.w:2:1: error: (stmt.v:356) could not parse print statement (parser.v:232) expected ".rpar" got ".eof"
-'
-println(string)
-~~~~~~~

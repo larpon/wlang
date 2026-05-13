@@ -266,16 +266,7 @@ pub fn (mut p Parser) ident_expr() ast.ExprId {
 		scope_id: p.facts.cur_scope_id()
 	}
 
-	if w.is_type_ident(ident) {
-		next_kind := p.peek(1).kind
-		if next_kind == .lpar {
-			// A type ident followed by `(` is a function call e.g. C FFI functions defined via `$foreign`
-			// TODO: make sure we check/error that W functions can not be declared with PascalCase, camelCase, kebab-case etc.
-			return p.ast.make_expr(ident_expr)
-		} else if next_kind == .dot {
-			// A type ident followed by `.` is some kind of member access expression
-			return p.ast.make_expr(ident_expr)
-		}
+	if w.is_type_ident(ident) && p.peek(1).kind == .lcbr {
 		return p.union_or_struct_init_expr()
 	}
 	return p.ast.make_expr(ident_expr)
