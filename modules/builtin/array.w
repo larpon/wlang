@@ -16,7 +16,7 @@ struct array {
 fn __new_array(mylen int, mycap int, elem_size int) array {
   actual_cap := if mycap < mylen { mylen } else { mycap }
   return array{
-    data:      mem.malloc(actual_cap * elem_size)
+    data:      mem.gc_malloc(actual_cap * elem_size)
     len:       mylen
     cap:       actual_cap
     // NOTE: Should be private:
@@ -40,10 +40,10 @@ fn __array_ensure_cap(a &array, required int) {
 	for required > new_cap {
 		new_cap = new_cap * 2
 	}
-	new_data := mem.malloc(new_cap * a.elem_size)
+	new_data := mem.gc_malloc(new_cap * a.elem_size)
 	if a.data != nil {
 		mem.memcpy(new_data, a.data, a.len * a.elem_size)
-		mem.free(a.data)
+		mem.gc_free(a.data)
 	}
 	a.data = new_data
 	a.cap = new_cap

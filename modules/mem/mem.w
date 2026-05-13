@@ -26,3 +26,12 @@ fn memset(dest &void, c int, n isize) &void $foreign libc
 // memcmp returns <0, 0, or >0 if `a` is less than, equal to, or greater than `b`.
 fn memcmp(a &void, b &void, n isize) int $foreign libc
 
+// TODO: encapsulate this under two `alloc`/`dealloc` functions, malloc et. al. should be private to `mem`.
+// gc_malloc / gc_calloc / gc_realloc / gc_free are GC-aware allocator stubs used in FFI.
+fn gc_malloc(size usize) &void $foreign libc '__w_gc_malloc'
+
+fn gc_calloc(num usize, size usize) &void $foreign libc '__w_gc_calloc'
+
+fn gc_realloc(ptr &void, size usize) &void $foreign libc '__w_gc_realloc'
+
+fn gc_free(ptr &void) $foreign libc '__w_gc_free'

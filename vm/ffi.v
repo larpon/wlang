@@ -76,20 +76,6 @@ mut:
 // c_ffi_max_args is the number of `&Prim` param slots per FFI call.
 const c_ffi_max_args = 16
 
-fn ffi_arg_as_int(args []bc.Value, index int) int {
-	if index >= args.len {
-		return 0
-	}
-	arg := args[index]
-	return match arg {
-		int { arg }
-		u64 { int(arg) }
-		usize { int(arg) }
-		i64 { int(arg) }
-		else { 0 }
-	}
-}
-
 pub struct FFI {
 mut:
 	system_libs       map[string]FFIDynLib
@@ -720,6 +706,9 @@ pub fn (mut f FFI) write_var(ffi_sym bc.FFISymbol, val bc.Value) ! {
 }
 
 pub fn (mut f FFI) call(ffi_fn bc.FFISymbol, args []bc.Value, addr_of_entries []AddrOfEntry) !bc.Value {
+	if intercepted := f.intercept_libc_mem(ffi_fn, args) {
+		return intercepted
+	}
 	ff_sym := f.resolve_sym(ffi_fn)!
 	fn_type := ffi_fn.fn_type()
 	ff_nargs := u32(fn_type.params.len)
@@ -763,4 +752,59 @@ pub fn (mut f FFI) call(ffi_fn bc.FFISymbol, args []bc.Value, addr_of_entries []
 		write_pointer(ctx.prim_out_heaps[i], read_primitive_from_c_buf(buf, ctx.prim_out_kinds[i]))
 	}
 	return result
+}
+
+// TODO: this is a quick hack to "connect" V's garbage collector to W's memory allocations.
+// This is needed since W's FFI loads libc dynamically and W can then allocate memory via e.g. `malloc` which the GC
+// then has no knowledge about it, this is problem for memory allocations done in W's builtin functionality, like
+// the `array` type - W's VM needs to pass pointers back and forth which complicates memory handling.
+// The goal is to have W be completely manually memory managed language.
+//
+// intercept_libc_mem connect W GC-aware allocator stubs (`__w_gc_*`) through V's `malloc`/`realloc_data` so V's GC know about them.
+fn (mut f FFI) intercept_libc_mem(ffi_fn bc.FFISymbol, args []bc.Value) ?bc.Value {
+	ffi_lib := ffi_fn.foreign.type as types.FFILib
+	if ffi_lib.lib != 'libc' {
+		return none
+	}
+	sym := ffi_fn.foreign.symbol
+	match sym {
+		'__w_gc_malloc' {
+			n := args.arg_as_isize(0)
+			if n <= 0 {
+				return bc.Value(bc.Pointer.make(0))
+			}
+			buf := unsafe { malloc(n) }
+			return bc.Value(bc.Pointer.make(u64(buf)))
+		}
+		'__w_gc_calloc' {
+			num := args.arg_as_isize(0)
+			size := args.arg_as_isize(1)
+			total := num * size
+			if total <= 0 {
+				return bc.Value(bc.Pointer.make(0))
+			}
+			buf := unsafe { malloc(total) }
+			return bc.Value(bc.Pointer.make(u64(buf)))
+		}
+		'__w_gc_realloc' {
+			ptr := args.arg_as_ptr(0)
+			n := args.arg_as_isize(1)
+			new_buf := unsafe { realloc_data(&u8(voidptr(ptr)), 0, int(n)) }
+			return bc.Value(bc.Pointer.make(u64(new_buf)))
+		}
+		'__w_gc_free' {
+			$if gcboehm ? {
+				// TODO: probably unneeded
+			} $else {
+				ptr := args.arg_as_ptr(0)
+				if ptr != 0 {
+					unsafe { free(voidptr(ptr)) }
+				}
+			}
+			return bc.Value(bc.c_nil)
+		}
+		else {
+			return none
+		}
+	}
 }

@@ -997,3 +997,51 @@ pub fn (l Value) remainder(r Value) Value {
 	}
 	return numeric_to_i64(l) % numeric_to_i64(r)
 }
+
+// arg_as_int returns the element at `index` cast to `int`.
+pub fn (args []Value) arg_as_int(index int) int {
+	if index >= args.len {
+		return 0
+	}
+	arg := args[index]
+	return match arg {
+		int { arg }
+		u64 { int(arg) }
+		usize { int(arg) }
+		i64 { int(arg) }
+		else { 0 }
+	}
+}
+
+// arg_as_isize returns the element at `index` cast to `isize`.
+pub fn (args []Value) arg_as_isize(index int) isize {
+	if index >= args.len {
+		return 0
+	}
+	arg := args[index]
+	return match arg {
+		int { isize(int(arg)) }
+		i32 { isize(i32(arg)) }
+		i64 { isize(i64(arg)) }
+		isize { isize(arg) }
+		u8 { isize(u8(arg)) }
+		u16 { isize(u16(arg)) }
+		u32 { isize(u32(arg)) }
+		u64 { isize(u64(arg)) }
+		usize { isize(usize(arg)) }
+		else { 0 }
+	}
+}
+
+// arg_as_ptr returns element `index` as a raw `u64` address from a `Pointer` or `Nil`.
+pub fn (args []Value) arg_as_ptr(index int) u64 {
+	if index >= args.len {
+		return 0
+	}
+	arg := args[index]
+	return match arg {
+		Pointer { u64(arg) }
+		Nil { u64(0) }
+		else { panic('(${@FILE_LINE}) invalid arguments type for arg_as_ptr') }
+	}
+}
