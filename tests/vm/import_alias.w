@@ -1,4 +1,4 @@
-$import math as m
+$import math as mt
 
-assert m.pi > 3.14
-println(m.pi)
+assert mt.pi > 3.14
+println(mt.pi)
