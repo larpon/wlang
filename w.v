@@ -37,6 +37,10 @@ pub const c_builtin_string_ident = BuiltinComplexType.string.ident()
 pub const c_builtin_rune_ident = BuiltinComplexType.rune.ident()
 pub const c_builtin_void_ident = BuiltinComplexType.void.ident()
 
+pub const c_builtin_array_method_push = 'push'
+pub const c_builtin_array_method_set = 'set'
+pub const c_builtin_array_method_pop = 'pop'
+
 // pub const c_builtin_i8_ident = '${Type.i8}'
 // pub const c_builtin_i16_ident = '${Type.i16}'
 // pub const c_builtin_i32_ident = '${Type.i32}'

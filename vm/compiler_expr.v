@@ -590,29 +590,31 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 							}
 						}
 					} else if obj_type is types.Array {
-						// Array type: resolve fields/methods against the builtin `array` struct
+						// Look up user methods on `[]T` first (registered at `<scope>.[]T.<m>`), then try builtin `array` struct's fields/methods
 						mut mfacts := c.facts()
-						array_type_opt, array_scope := mfacts.find_type_or_error(w.c_builtin_array_ident,
-							ScopeKey.from_id(expr.scope_id)) or {
-							c.error('(${@FILE_LINE}) could not find builtin "array" type: ${err.msg()}',
-								pos: expr.pos
-							)
-							return
-						}
-						if array_type_opt is types.Struct {
-							if array_type_opt.has_field(ident) {
-								c.expr(expr.left)
-								c.emit_constant(bc.w_string_value(ident))
-								c.emit_op(.member_get)
-							} else {
-								method_key := '${array_scope.name}.${w.c_builtin_array_ident}.${ident}'
-								global_index := mfacts.vm_struct_method_index_get(method_key)
-								c.emit_op_byte(.get_global, u8(global_index))
-							}
+						if global_index := mfacts.find_user_array_method_global_index(ScopeKey.from_id(expr.scope_id),
+							obj_type.ident(), ident)
+						{
+							c.emit_op_byte(.get_global, u8(global_index))
 						} else {
-							c.error('(${@FILE_LINE}) builtin "array" should be a struct type',
-								pos: expr.pos
-							)
+							array_type_opt, array_scope := mfacts.find_type_or_error(w.c_builtin_array_ident,
+								ScopeKey.from_id(expr.scope_id)) or {
+								panic('(${@FILE_LINE}) could not find builtin "array" type: ${err.msg()}')
+								// return
+							}
+							if array_type_opt is types.Struct {
+								if array_type_opt.has_field(ident) {
+									c.expr(expr.left)
+									c.emit_constant(bc.w_string_value(ident))
+									c.emit_op(.member_get)
+								} else {
+									method_key := '${array_scope.name}.${w.c_builtin_array_ident}.${ident}'
+									global_index := mfacts.vm_struct_method_index_get(method_key)
+									c.emit_op_byte(.get_global, u8(global_index))
+								}
+							} else {
+								panic('(${@FILE_LINE}) builtin "array" should be a struct type')
+							}
 						}
 					} else if obj_type is types.Alias {
 						// Aliases have no fields, only methods.

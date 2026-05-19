@@ -1,0 +1,5 @@
+error_method_receiver_array_builtin_field.w:5:1: error: method "len" on `[]Item` shadowing of builtin field `array.len` is not allowed
+fn (items []Item) len() int {
+~~
+details:
+`array.len`

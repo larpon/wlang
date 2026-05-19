@@ -506,6 +506,14 @@ fn (mut c Cat) track_builtin_member_use(resolved types.Type, key ScopeKey, calle
 			usage)
 		return true
 	}
+	if resolved is types.Array {
+		if method_scope_id := c.facts.scope_id_of_user_array_method(key, resolved.ident(),
+			callee_ident)
+		{
+			c.facts.update_usage(hit_scope_id, method_scope_id, usage)
+			return true
+		}
+	}
 	builtin_ident := match resolved {
 		types.Array { w.c_builtin_array_ident }
 		types.String { w.c_builtin_string_ident }

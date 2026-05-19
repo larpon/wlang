@@ -1,0 +1,5 @@
+error_method_receiver_array_builtin_pop.w:5:1: error: method "pop" on `[]Item` shadowing of builtin method `array.pop` is not allowed
+fn (items []Item) pop() Item {
+~~
+details:
+`array.pop` is used for resolving return types for the array element type

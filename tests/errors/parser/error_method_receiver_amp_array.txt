@@ -1,0 +1,3 @@
+error_method_receiver_amp_array.w:5:11: error: method receiver cannot be `&[]T`. Arrays are always passed by reference, use `[]T` instead
+fn (items &[]Item) count() int {
+          ~

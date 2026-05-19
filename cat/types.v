@@ -51,7 +51,7 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 						ident: stmt.ident
 					})
 				}) or {
-					c.error_type(mut code_ast, err.msg(), stmt.pos)
+					c.error_type(mut code_ast, err.msg(), pos: stmt.pos)
 					continue
 				}
 			}
@@ -60,7 +60,7 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 					ident:   stmt.ident
 					as_type: stmt.as_type
 				})) or {
-					c.error_type(mut code_ast, err.msg(), stmt.pos)
+					c.error_type(mut code_ast, err.msg(), pos: stmt.pos)
 					continue
 				}
 			}
@@ -69,7 +69,7 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 					ident:       stmt.ident
 					target_type: types.c_type_unknown
 				})) or {
-					c.error_type(mut code_ast, err.msg(), stmt.pos)
+					c.error_type(mut code_ast, err.msg(), pos: stmt.pos)
 					continue
 				}
 			}
@@ -122,7 +122,7 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 					})
 				}
 				c.upsert_type(stmt.scope_id, stmt.ident, built) or {
-					c.error_type(mut code_ast, err.msg(), stmt.pos)
+					c.error_type(mut code_ast, err.msg(), pos: stmt.pos)
 					continue
 				}
 			}
@@ -150,7 +150,7 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 					as_type: stmt.as_type
 					fields:  fields
 				})) or {
-					c.error_type(mut code_ast, err.msg(), stmt.pos)
+					c.error_type(mut code_ast, err.msg(), pos: stmt.pos)
 					continue
 				}
 			}
@@ -159,7 +159,7 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 					ident:       stmt.ident
 					target_type: c.resolve_type(stmt.target_type, scope_key)
 				})) or {
-					c.error_type(mut code_ast, err.msg(), stmt.pos)
+					c.error_type(mut code_ast, err.msg(), pos: stmt.pos)
 					continue
 				}
 			}
@@ -359,10 +359,31 @@ fn (c &Cat) collect_local_var_deps(code_ast &ast.AST, expr_id ast.ExprId, locals
 	}
 }
 
-fn (mut c Cat) error_type(mut code_ast ast.AST, msg string, pos w.Pos) {
+fn (mut c Cat) error_type(mut code_ast ast.AST, msg string, error_config w.WErrorConfig) {
 	if !code_ast.errors.any(it.text == msg) {
-		code_ast.errors << w.make_error(.cat, msg, pos: pos)
+		code_ast.errors << w.make_error(.cat, msg, error_config)
 	}
+}
+
+// TODO: this method is no doubt a bit stupid for what it is currently used for (20260519)
+fn (c &Cat) builtin_array_member_kind(name string, from_key ScopeKey) ?string {
+	array_type_opt, array_scope := c.facts.find_type(w.c_builtin_array_ident, from_key)
+	if t := array_type_opt {
+		if t is types.Struct {
+			if t.has_field(name) {
+				return 'field'
+			}
+		}
+	}
+	if array_scope != unsafe { nil } {
+		method_scope_id := '${array_scope.name}.${w.c_builtin_array_ident}'
+		if scope := c.facts.scopes[method_scope_id] {
+			if scope.find(name) != none {
+				return 'method'
+			}
+		}
+	}
+	return none
 }
 
 // eval_enum_field_int returns an `i64` for the enum-field value expression.
@@ -567,9 +588,35 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 	scope_key := ScopeKey.from_id(stmt.scope_id)
 	// Skip registration on successive calls.
 	// the fn type was registered in either the receiver's nested scope (methods) or the parent scope
+	receiver_base_ident := if fn_expr.is_method {
+		fn_expr.params[0].type.ident(ptr: false)
+	} else {
+		''
+	}
+	// NOTE: User methods live at `<scope>.[]T`. builtin `array` struct methods live at `<scope>.array`.
+	if fn_expr.is_method && receiver_base_ident.starts_with('[]') {
+		if member_kind := c.builtin_array_member_kind(stmt.ident, scope_key) {
+			detail := match stmt.ident {
+				w.c_builtin_array_method_push { 'is used internally for the `arr << val` operator' }
+				w.c_builtin_array_method_set { 'is used internally for `arr[i] = val`' }
+				w.c_builtin_array_method_pop { 'is used for resolving return types for the array element type' }
+				else { '' }
+			}
+			c.error_type(mut code_ast, 'method "${stmt.ident}" on `${receiver_base_ident}` shadowing of builtin ${member_kind} `array.${stmt.ident}` is not allowed',
+				pos:     stmt.pos
+				details: w.Details{
+					text: '`array.${stmt.ident}` ${detail}'
+				}
+			)
+			return
+		}
+	}
 	target_scope_key := if fn_expr.is_method {
-		receiver_base_ident := fn_expr.params[0].type.ident(ptr: false)
-		ScopeKey.from_id('${scope_key.id()}.${receiver_base_ident}')
+		if receiver_base_ident == '' {
+			scope_key
+		} else {
+			ScopeKey.from_id('${scope_key.id()}.${receiver_base_ident}')
+		}
 	} else {
 		scope_key
 	}
@@ -627,6 +674,8 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 			types.Type(types.Pointer{
 				type: base_tref
 			})
+		} else if receiver.type is types.Array {
+			types.Type(receiver.type)
 		} else {
 			types.Type(base_tref)
 		})!
@@ -1078,6 +1127,12 @@ fn (c &Cat) is_method_call(code_ast &ast.AST, scope_id string, callee ast.Member
 	}
 	receiver_type := c.infer_type_from_expr(code_ast, key, left_expr) or { return false }
 	resolved := c.resolve_type(receiver_type.default_type(), key)
+	// NOTE: User methods live at `<scope>.[]T`. builtin `array` struct methods live at `<scope>.array`.
+	if resolved is types.Array {
+		if _ := c.facts.scope_id_of_user_array_method(key, resolved.ident(), callee.ident) {
+			return true
+		}
+	}
 	if method_scope_id := c.facts.scope_id_of(resolved, key) {
 		ms_key := ScopeKey.from_id(method_scope_id)
 		type_opt, _ := c.facts.find_type(callee.ident, ms_key, var_refs: false)

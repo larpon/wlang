@@ -403,7 +403,7 @@ fn (c &Cat) array_ptr_return_elem_type(code_ast ast.AST, expr ast.Expr) ?types.T
 	if expr is ast.CallExpr {
 		callee := code_ast.expr(expr.callee)
 		if callee is ast.MemberExpr {
-			if callee.ident == 'pop' {
+			if callee.ident == w.c_builtin_array_method_pop {
 				left := code_ast.expr(callee.left)
 				if left is ast.IdentExpr {
 					key := ScopeKey.from_id(left.scope_id)
@@ -555,7 +555,9 @@ fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, sco
 fn (_ &Cat) make_array_push_stmt(mut code_ast ast.AST, arr_ident string, tmp_ident string, scope_id string, pos w.Pos) ast.StmtId {
 	addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast, tmp_ident, scope_id,
 		pos), pos)
-	call := ast_method_call(mut code_ast, arr_ident, 'push', [addr_of], scope_id, pos)
+	call := ast_method_call(mut code_ast, arr_ident, w.c_builtin_array_method_push, [
+		addr_of,
+	], scope_id, pos)
 	return ast_expr_stmt(mut code_ast, call, pos)
 }
 
@@ -563,8 +565,10 @@ fn (_ &Cat) make_array_push_stmt(mut code_ast ast.AST, arr_ident string, tmp_ide
 fn (_ &Cat) make_array_set_stmt(mut code_ast ast.AST, arr_ident string, index_expr ast.ExprId, tmp_ident string, scope_id string, pos w.Pos) ast.StmtId {
 	addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast, tmp_ident, scope_id,
 		pos), pos)
-	call := ast_method_call(mut code_ast, arr_ident, 'set', [index_expr, addr_of], scope_id,
-		pos)
+	call := ast_method_call(mut code_ast, arr_ident, w.c_builtin_array_method_set, [
+		index_expr,
+		addr_of,
+	], scope_id, pos)
 	return ast_expr_stmt(mut code_ast, call, pos)
 }
 

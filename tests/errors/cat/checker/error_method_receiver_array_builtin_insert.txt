@@ -1,0 +1,5 @@
+error_method_receiver_array_builtin_insert.w:5:1: error: method "insert" on `[]Item` shadowing of builtin method `array.insert` is not allowed
+fn (items []Item) insert(i int, item Item) {
+~~
+details:
+`array.insert`

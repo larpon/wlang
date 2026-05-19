@@ -612,6 +612,17 @@ fn (mut p Parser) fn_expr_starts_method_receiver() bool {
 	if tok.kind == .amp {
 		tok, idx = p.peek_over(1, idx)
 	}
+	if tok.kind == .lsbr {
+		tok, idx = p.peek_over(1, idx)
+		if tok.kind != .rsbr {
+			return false
+		}
+		tok, idx = p.peek_over(1, idx)
+		// `[]&T` element-pointer form
+		if tok.kind == .amp {
+			tok, idx = p.peek_over(1, idx)
+		}
+	}
 	tok, idx = p.peek_over(1, idx)
 	if tok.kind != .rpar {
 		return false
@@ -662,7 +673,16 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 				pos: p.cur().pos()
 			)
 		}
+		receiver_type_start := p.cur().pos()
 		receiver_type = p.type()
+		if receiver_type is types.Pointer {
+			ptr_inner := (receiver_type as types.Pointer).type
+			if ptr_inner is types.Array {
+				return p.error_expr('method receiver cannot be `&[]T`. Arrays are always passed by reference, use `[]T` instead',
+					pos: receiver_type_start
+				)
+			}
+		}
 		p.expect(.rpar) or {
 			return p.error_expr('(${@FILE_LINE}) no ")" found at end of method declaration statement ${err.msg()}',
 				pos: start_pos.extend(p.cur().pos())
