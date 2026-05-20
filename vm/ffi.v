@@ -279,9 +279,22 @@ fn primitive_ffi_type_ref(prim types.Primitive) !&ffi.Type {
 	}
 }
 
-// get_cached_or_make_struct_ffi_type builds (or retrieves from cache) the libffi aggregate
-// type descriptor for a W struct.
-// TODO: Only structs with primitive fields are supported; nested structs return an error.
+fn field_primitive_type(t types.Type) ?w.Type {
+	return match t {
+		types.Primitive {
+			t.type
+		}
+		types.Enum {
+			t.as_type
+		}
+		else {
+			none
+		}
+	}
+}
+
+// get_cached_or_make_struct_ffi_type builds (or retrieves from cache) the libffi `Type` for a W struct.
+// TODO: nested struct fields are not yet supported.
 fn (mut f FFI) get_cached_or_make_struct_ffi_type(struct_type types.Struct) !&ffi.Type {
 	if cached := f.struct_type_cache[struct_type.ident] {
 		return cached.ffi_type
@@ -290,15 +303,13 @@ fn (mut f FFI) get_cached_or_make_struct_ffi_type(struct_type types.Struct) !&ff
 	// Build a NULL-terminated elements array (one pointer per field + terminator).
 	mut elements := []voidptr{len: struct_type.fields.len + 1, init: unsafe { nil }}
 	for i, field in struct_type.fields {
-		if field.type !is types.Primitive {
-			return error('(${@FILE_LINE}) FFI struct "${struct_type.ident}" field "${field.ident}": only primitive fields are supported (nested structs not yet implemented)')
+		prim := field_primitive_type(field.type) or {
+			panic('(${@FILE_LINE}) FFI struct "${struct_type.ident}" field "${field.ident}": only primitive and enum fields are supported (nested structs not yet implemented)')
 		}
-		prim := field.type as types.Primitive
-		elements[i] = voidptr(primitive_ffi_type_ref(prim)!)
+		elements[i] = voidptr(primitive_ffi_type_ref(types.Primitive{ type: prim })!)
 	}
 	elements[struct_type.fields.len] = unsafe { nil }
 
-	// Heap-allocate the C.ffi_type descriptor; must outlive all uses.
 	ffi_t := ffi.make_struct_type(elements.data)
 
 	f.struct_type_cache[struct_type.ident] = FFIStructTypeDesc{
@@ -317,22 +328,33 @@ fn (mut f FFI) get_cached_or_make_struct_ffi_type(struct_type types.Struct) !&ff
 }
 
 // marshal_struct converts a W Struct value into a newly allocated C-ABI buffer.
-// The caller must keep the returned pointer alive through ffi.call.
+// NOTE: The caller must keep the returned pointer alive through the ffi.call.
 fn marshal_struct(s bc.Struct, struct_type types.Struct, ffi_t &ffi.Type) !voidptr {
 	mut offsets := []usize{len: struct_type.fields.len}
 	status := ffi.get_struct_offsets(ffi.c_default_abi, ffi_t, offsets.data)
 	if status != .ok {
-		return error('(${@FILE_LINE}) ffi.get_struct_offsets for "${struct_type.ident}" returned ${status}')
+		panic('(${@FILE_LINE}) ffi.get_struct_offsets for "${struct_type.ident}" returned ${status}')
 	}
 	buf := unsafe { vcalloc(int(ffi.type_size(ffi_t))) }
 	for i, field in struct_type.fields {
-		prim := (field.type as types.Primitive).type
+		prim := field_primitive_type(field.type) or {
+			panic('(${@FILE_LINE}) unsupported field type in FFI struct "${struct_type.ident}.${field.ident}"')
+		}
 		primitive_c_size(prim) or {
-			return error('(${@FILE_LINE}) unsupported field type "${prim}" in FFI struct "${struct_type.ident}.${field.ident}"')
+			panic('(${@FILE_LINE}) unsupported field type "${prim}" in FFI struct "${struct_type.ident}.${field.ident}"')
 		}
 		w_val := s.get_field(field.ident) or { bc.Value(bc.c_nil) }
+
+		field_val := match w_val {
+			bc.Enum {
+				bc.Value(w_val.value)
+			}
+			else {
+				w_val
+			}
+		}
 		ptr := unsafe { voidptr(usize(buf) + offsets[i]) }
-		write_primitive_to_c_buf(ptr, prim, w_val)
+		write_primitive_to_c_buf(ptr, prim, field_val)
 	}
 	return buf
 }
@@ -345,12 +367,32 @@ fn unmarshal_struct(buf voidptr, struct_type types.Struct, ffi_t &ffi.Type) !bc.
 		ident: struct_type.ident
 	}
 	for i, field in struct_type.fields {
-		prim := (field.type as types.Primitive).type
+		prim := field_primitive_type(field.type) or {
+			panic('(${@FILE_LINE}) unsupported field type in FFI struct "${struct_type.ident}.${field.ident}"')
+		}
 		primitive_c_size(prim) or {
-			return error('(${@FILE_LINE}) unsupported field type "${prim}" in FFI struct "${struct_type.ident}.${field.ident}"')
+			panic('(${@FILE_LINE}) unsupported field type "${prim}" in FFI struct "${struct_type.ident}.${field.ident}"')
 		}
 		ptr := unsafe { voidptr(usize(buf) + offsets[i]) }
-		s.set_field(field.ident, read_primitive_from_c_buf(ptr, prim))
+		raw := read_primitive_from_c_buf(ptr, prim)
+		field_val := if field.type is types.Enum {
+			iv := bc.numeric_to_i64(raw)
+			mut fi := ''
+			for ef in field.type.fields {
+				if ef.value == iv {
+					fi = ef.ident
+					break
+				}
+			}
+			bc.Value(bc.Enum{
+				ident:       field.type.ident
+				field_ident: fi
+				value:       iv
+			})
+		} else {
+			raw
+		}
+		s.set_field(field.ident, field_val)
 	}
 	return bc.Value(s)
 }
