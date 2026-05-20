@@ -95,7 +95,7 @@ pub struct EnumValueExpr
   // ---
 
   // with W's type-hint syntax
-  fa :[5]int: [1, 2, 3, 4, 5] // NOTE: only place `[<expr>, ...]` is allowed for fixed size arrays
+  fa :[5]int: [1, 2, 3, 4, 5]
   assert fa.len == 5
   assert fa[0] == 1
   assert fa[1] == 2
@@ -161,8 +161,8 @@ pub struct EnumValueExpr
   // ---
 
   // type itself in aliases / nested arrays
-  alias Row :: [8]u8
-  alias RowCol :: [8]Row
+  alias Row = [8]u8
+  alias RowCol = [8]Row
   grid1 := RowCol{}
   assert grid1[1][1] == 0
   grid2 := [4][4]int{}
