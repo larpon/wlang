@@ -534,6 +534,9 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						} else {
 							panic('(${@FILE_LINE}) expected struct, union or enum type for TRef "${obj_type.ident}" but got "${resolved_type.type_name()}"')
 						}
+					} else if obj_type is types.Pointer && obj_type.type is types.FixedArray {
+						c.emit_fixed_array_member(obj_type.type as types.FixedArray, true,
+							expr, ident)
 					} else if obj_type is types.Pointer {
 						// Pointer to a named type (ref receiver): unwrap and resolve the inner type
 						mut mfacts := c.facts()
@@ -589,8 +592,10 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 								)}" but got "${inner_resolved.type_name()}"')
 							}
 						}
+					} else if obj_type is types.FixedArray {
+						c.emit_fixed_array_member(obj_type, false, expr, ident)
 					} else if obj_type is types.Array {
-						// Look up user methods on `[]T` first (registered at `<scope>.[]T.<m>`), then try builtin `array` struct's fields/methods
+						// Look up user methods on `[]Type` first (registered at `<scope>.[]Type.<m>`), then try builtin `array` struct's fields/methods
 						mut mfacts := c.facts()
 						if global_index := mfacts.find_user_array_method_global_index(ScopeKey.from_id(expr.scope_id),
 							obj_type.ident(), ident)
@@ -617,6 +622,11 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 							}
 						}
 					} else if obj_type is types.Alias {
+						unwrapped := types.Type(obj_type).unwrap_alias()
+						if unwrapped is types.FixedArray {
+							c.emit_fixed_array_member(unwrapped, false, expr, ident)
+							return
+						}
 						// Aliases have no fields, only methods.
 						mut mfacts := c.facts()
 						_, alias_scope := mfacts.find_type_or_error(obj_type.ident, ScopeKey.from_id(expr.scope_id),
@@ -700,7 +710,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 							}
 						}
 					}
-					panic('(${@FILE_LINE}) could not find type of "${ident_left}.${ident}" ("${ident_left}" left hand side) of member ${ident}.
+					panic('(${@FILE_LINE}) could not find type of "${ident_left}.${ident}" ("${ident_left}" left hand side) of member ${ident} at ${expr.scope_id}.
 This can happen if "${ident_left}" is a module, figure out how far we can do comptime replacements in the CAT comptime step
 or how much can be done at run time...')
 				}
@@ -844,7 +854,11 @@ or how much can be done at run time...')
 			}
 		}
 		ast.ArrayInitExpr {
-			panic('(${@FILE_LINE}) ArrayInitExpr should have been desugared by the CAT rewrite step')
+			if expr.is_fixed {
+				c.fixed_array_init_expr(expr, expr.type as types.FixedArray)
+			} else {
+				panic('(${@FILE_LINE}) ArrayInitExpr should have been desugared by the CAT rewrite step')
+			}
 		}
 		ast.MapInitExpr {
 			assert expr.kv_exprs.len <= 255, 'TODO: map length'
@@ -962,6 +976,56 @@ pub fn (mut c Compiler) operator(tok Token) {
 			panic('Unexpected operator token kind: "${tok.kind}"')
 		}
 	}
+}
+
+// emit_fixed_array_member emits `.len` or routes a method call for a `[<length expr>]<Type>` (or `&[<length expr>]<Type>`) receiver.
+fn (mut c Compiler) emit_fixed_array_member(fa types.FixedArray, via_pointer bool, expr ast.MemberExpr, ident string) {
+	if ident == w.c_array_len_field {
+		c.expr(expr.left)
+		if via_pointer {
+			c.emit_op(.deref)
+		}
+		c.emit_constant(bc.w_string_value(ident))
+		c.emit_op(.member_get)
+		return
+	}
+	mut mfacts := c.facts()
+	global_index := mfacts.find_user_array_method_global_index(ScopeKey.from_id(expr.scope_id),
+		fa.ident(), ident) or {
+		recv_disp := if via_pointer { '`&${fa.ident()}`' } else { '`${fa.ident()}`' }
+		c.error('(${@FILE_LINE}) no method "${ident}" on ${recv_disp}',
+			pos: expr.pos
+		)
+		return
+	}
+	c.emit_op_byte(.get_global, u8(global_index))
+}
+
+// fixed_array_init_expr emits a `[<length expr>]<Type>{...}` literal as a `.fixed_array` OpCode.
+pub fn (mut c Compiler) fixed_array_init_expr(expr ast.ArrayInitExpr, fa types.FixedArray) {
+	if fa.len < 0 {
+		c.error('(${@FILE_LINE}) fixed-size array size "${fa.ident()}" could not be resolved at compile time',
+			pos: expr.pos
+		)
+		return
+	}
+	assert fa.len <= int(max_u16), 'fixed-size array exceeds 65535 elements'
+	if expr.init != ast.c_nothing {
+		c.expr(expr.init)
+		c.emit_op(.fixed_array)
+		c.emit_byte(u8(bc.FixedArrayInitKind.fill))
+		c.emit_short(u16(fa.len))
+		return
+	}
+	// NOTE: Cat pad (please keep comments in sync):
+	// `resolve_fixed_array_sizes` is responsible for padding the value list with type defaults.
+	assert expr.exprs.len == fa.len, '(${@FILE_LINE}) fixed-size array initializer has ${expr.exprs.len} values but type `${fa.ident()}` expects ${fa.len}; CAT should have padded.'
+	for elem_id in expr.exprs {
+		c.expr(elem_id)
+	}
+	c.emit_op(.fixed_array)
+	c.emit_byte(u8(bc.FixedArrayInitKind.values))
+	c.emit_short(u16(fa.len))
 }
 
 pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {

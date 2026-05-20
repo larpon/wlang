@@ -585,6 +585,7 @@ pub fn index_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 		)
 	}
 	return p.ast.make_expr(ast.IndexExpr{
+		pos:   start_pos
 		left:  left
 		index: idx_expr
 	})
@@ -613,12 +614,20 @@ fn (mut p Parser) fn_expr_starts_method_receiver() bool {
 		tok, idx = p.peek_over(1, idx)
 	}
 	if tok.kind == .lsbr {
-		tok, idx = p.peek_over(1, idx)
-		if tok.kind != .rsbr {
-			return false
+		// NOTE: this is a workaround for fixed-size array receivers:
+		// Scan to the matching `]` (skip any length expression, support nested brackets).
+		mut depth := 1
+		for depth > 0 {
+			tok, idx = p.peek_over(1, idx)
+			match tok.kind {
+				.lsbr { depth++ }
+				.rsbr { depth-- }
+				.eof { return false }
+				else {}
+			}
 		}
 		tok, idx = p.peek_over(1, idx)
-		// `[]&T` element-pointer form
+		// `[]&T` element-pointer form (dynamic only)
 		if tok.kind == .amp {
 			tok, idx = p.peek_over(1, idx)
 		}
@@ -678,7 +687,7 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		if receiver_type is types.Pointer {
 			ptr_inner := (receiver_type as types.Pointer).type
 			if ptr_inner is types.Array {
-				return p.error_expr('method receiver cannot be `&[]T`. Arrays are always passed by reference, use `[]T` instead',
+				return p.error_expr('method receiver cannot be `&[]Type`. Arrays are always passed by reference, use `[]Type` instead',
 					pos: receiver_type_start
 				)
 			}
@@ -796,7 +805,7 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 	}
 
 	mut return_type := ?types.Type(none)
-	if p.cur().kind in [.ident, .key_fn, .amp] {
+	if p.cur().kind in [.ident, .key_fn, .amp, .lsbr] {
 		return_type = p.type()
 	}
 
@@ -1047,6 +1056,7 @@ pub fn (mut p Parser) array_init_expr() ast.ExprId {
 
 	tok = p.cur()
 	mut exprs := []ast.ExprId{}
+	mut fixed_size_expr := ast.ExprId(0)
 	if tok.kind != .rsbr {
 		for !p.done() {
 			exprs << p.expr(.lowest)
@@ -1058,6 +1068,11 @@ pub fn (mut p Parser) array_init_expr() ast.ExprId {
 				}
 				continue
 			}
+			// After single expr + `]` + a fixed-array `<type>{`, fixed-size `[<length expr>]<Type>{...}`
+			if exprs.len == 1 && p.check(.rsbr) && p.fixed_array_lookahead_matches(p.index) {
+				fixed_size_expr = exprs[0]
+				exprs = []
+			}
 			break
 		}
 	}
@@ -1066,6 +1081,10 @@ pub fn (mut p Parser) array_init_expr() ast.ExprId {
 		return p.error_expr('(${@FILE_LINE}) unexpected token "${tok.kind}" after array init expression.',
 			pos: start_pos.extend(p.cur().pos())
 		)
+	}
+
+	if fixed_size_expr != 0 {
+		return p.finish_fixed_array_init_expr(start_pos, fixed_size_expr)
 	}
 
 	// Element type is inferred by cat from `exprs[0]` during `resolve_types`.
@@ -1080,6 +1099,103 @@ pub fn (mut p Parser) array_init_expr() ast.ExprId {
 			kind:  .integer
 			value: '${exprs.len}'
 		})
+	})
+}
+
+// fixed_array_lookahead_matches returns `true` when the tokens after `[<expr>]` form a fixed-size array type followed
+// by `{` (e.g. `[<length expr>]<Type>{`, `[N][M]<Type>{`).
+// fixed_array_lookahead_matches returns `false` for cases like `[[1,2,3]][0]`.
+// `start_idx` is the index of the `]` we just looked past.
+fn (p &Parser) fixed_array_lookahead_matches(start_idx int) bool {
+	mut tok, mut idx := p.peek_over(1, start_idx)
+	// Skip leading `&` of `&T`.
+	if tok.kind == .amp {
+		tok, idx = p.peek_over(1, idx)
+	}
+	// Walk through any chain of `[<expr>]` brackets so `[N][M]<Type>{` is recognized.
+	for tok.kind == .lsbr {
+		mut depth := 1
+		for depth > 0 {
+			tok, idx = p.peek_over(1, idx)
+			match tok.kind {
+				.lsbr { depth++ }
+				.rsbr { depth-- }
+				.eof { return false }
+				else {}
+			}
+		}
+		tok, idx = p.peek_over(1, idx)
+		if tok.kind == .amp {
+			tok, idx = p.peek_over(1, idx)
+		}
+	}
+	is_type_token := tok.kind == .ident || tok.kind == .key_fn
+		|| w.is_complex_type_ident(tok.lexeme)
+	if !is_type_token {
+		return false
+	}
+	tok, _ = p.peek_over(1, idx)
+	return tok.kind == .lcbr
+}
+
+// finish_fixed_array_init_expr parses the trailing `<type>{<exprs|init:>}` part of `[<length expr>]<Type>{...}`.
+fn (mut p Parser) finish_fixed_array_init_expr(start_pos w.Pos, size_expr ast.ExprId) ast.ExprId {
+	p.expect(.rsbr) or {
+		return p.error_expr('(${@FILE_LINE}) expected "]" closing fixed-size array type: ${err.msg()}',
+			pos: start_pos.extend(p.cur().pos())
+		)
+	}
+	value_type := p.type()
+	if value_type.is_unknown() {
+		return p.error_expr('(${@FILE_LINE}) expected a known element type for fixed-size array',
+			pos: p.cur().pos()
+		)
+	}
+	p.expect(.lcbr) or {
+		return p.error_expr('(${@FILE_LINE}) could not parse fixed-size array initializer: ${err.msg()}',
+			pos: start_pos.extend(p.cur().pos())
+		)
+	}
+	mut exprs := []ast.ExprId{}
+	mut init_expr := ast.ExprId(0)
+	if !p.check(.rcbr) {
+		// `[<length expr>]<Type>{<key>: <expr>}` only accepts `init:`; any other key is an error.
+		if p.cur().kind == .ident && p.peek(1).kind == .colon {
+			key_tok := p.cur()
+			p.next() // ident
+			p.next() // colon
+			init_expr = p.expr(.lowest)
+			if key_tok.lexeme != w.c_array_init_key {
+				p.ast.errors << w.make_error(.cat, 'fixed-size array initializer does not accept `${key_tok.lexeme}:` key',
+					pos: start_pos.extend(key_tok.pos())
+				)
+			}
+		} else {
+			for !p.done() {
+				exprs << p.expr(.lowest)
+				if p.match(.comma) {
+					if p.check(.rcbr) {
+						break
+					}
+					continue
+				}
+				break
+			}
+		}
+	}
+	if !p.check(.rcbr) {
+		return p.error_expr('(${@FILE_LINE}) expected "}" closing fixed-size array initializer, got "${p.cur().kind}"',
+			pos: start_pos.extend(p.cur().pos())
+		)
+	}
+	type := p.make_fixed_array_type(size_expr, value_type)
+	return p.ast.make_expr(ast.ArrayInitExpr{
+		pos:      start_pos
+		type:     type
+		exprs:    exprs
+		init:     init_expr
+		len:      size_expr
+		is_fixed: true
 	})
 }
 

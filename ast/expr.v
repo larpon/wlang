@@ -485,15 +485,17 @@ pub fn (mut sie UnionOrStructInitExpr) add_field(mut a AST, ident string, scope_
 	sie.fields << gen_string_key_value_expr(mut a, ident, scope_id, expr)
 }
 
-// [<stuff...>]
+// []<Type>{...}
+// [<length expr>]<Type>{...} (<expr> for fixed-size arrays)
 pub struct ArrayInitExpr {
 pub mut:
-	pos   w.Pos
-	type  types.Type
-	exprs []ExprId
-	init  ExprId // 0 = none
-	cap   ExprId // 0 = none
-	len   ExprId
+	pos      w.Pos
+	type     types.Type
+	exprs    []ExprId
+	init     ExprId // 0 = none
+	cap      ExprId // 0 = none
+	len      ExprId
+	is_fixed bool // `true` for `[<length expr>]<Type>{...}`, `false` for `[]<Type>{...}` or short-literal `[1, 2]`
 }
 
 // #[<stuff...>] or #{<stuff...>}
@@ -790,65 +792,10 @@ pub fn expr_literal_string(expr Expr) ?string {
 }
 
 pub fn field_default_expr(mut a AST, field types.Field) ExprId {
-	if lit := field.default_literal {
-		return literal_expr_from_type(mut a, field.type, lit)
+	if field.default_expr != 0 {
+		return ExprId(field.default_expr)
 	}
 	return type_default_value_expr(mut a, field.type)
-}
-
-fn literal_expr_from_type(mut a AST, type types.Type, lit string) ExprId {
-	return match type {
-		types.Primitive {
-			primitive_type := type.type
-			match primitive_type {
-				.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .char {
-					a.make_expr(BasicLitExpr{
-						kind:  .integer
-						value: lit
-					})
-				}
-				.f32, .f64 {
-					a.make_expr(BasicLitExpr{
-						kind:  .float
-						value: lit
-					})
-				}
-				.bool {
-					a.make_expr(BasicLitExpr{
-						kind:  .bool
-						value: if lit == 'true' { 'true' } else { 'false' }
-					})
-				}
-				else {
-					panic('${@FILE_LINE} TODO for Primitive field type ${type}')
-				}
-			}
-		}
-		types.String {
-			a.make_expr(BasicLitExpr{
-				kind:  .string
-				value: lit
-			})
-		}
-		types.Rune {
-			a.make_expr(BasicLitExpr{
-				kind:  .rune
-				value: lit
-			})
-		}
-		types.Pointer {
-			a.make_expr(NilExpr{})
-		}
-		types.FnType {
-			a.make_expr(NilExpr{})
-		}
-		types.Alias {
-			literal_expr_from_type(mut a, type.target_type, lit)
-		}
-		else {
-			panic('${@FILE_LINE} TODO for field type "${type.type_name()}" ${type.debug()}')
-		}
-	}
 }
 
 pub fn type_default_value_expr(mut a AST, type types.Type) ExprId {
@@ -899,6 +846,28 @@ pub fn type_default_value_expr(mut a AST, type types.Type) ExprId {
 		}
 		types.Alias {
 			type_default_value_expr(mut a, type.target_type)
+		}
+		types.FixedArray {
+			mut elems := []ExprId{cap: type.len}
+			for _ in 0 .. type.len {
+				elems << type_default_value_expr(mut a, type.value_type)
+			}
+			a.make_expr(ArrayInitExpr{
+				type:     type
+				is_fixed: true
+				exprs:    elems
+				len:      a.make_expr(BasicLitExpr{
+					kind:  .integer
+					value: '${type.len}'
+				})
+			})
+		}
+		types.Struct, types.Union {
+			// NOTE: CAT's `fill_union_or_struct_init_defaults` should handle the empty body.
+			a.make_expr(UnionOrStructInitExpr{
+				type_ident: type.ident
+				is_union:   type is types.Union
+			})
 		}
 		else {
 			panic('${@FILE_LINE} TODO for field type "${type.type_name()}" ${type.debug()}')

@@ -50,13 +50,17 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 			}
 		}
 		ast.ArrayInitExpr {
-			// Array element type is inferred from the first element.
-			mut elem_type := expr.type
-			if expr.exprs.len > 0 {
-				elem_type = c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.exprs[0]))!
-			}
-			types.Array{
-				value_type: elem_type
+			if expr.is_fixed {
+				expr.type
+			} else {
+				// Array element type is inferred from the first element.
+				mut elem_type := expr.type
+				if expr.exprs.len > 0 {
+					elem_type = c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.exprs[0]))!
+				}
+				types.Array{
+					value_type: elem_type
+				}
 			}
 		}
 		ast.MapInitExpr {
@@ -124,6 +128,19 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 						}
 						return error('expected struct or union type for "${right.type_ident}" got "${type_opt.type_name().all_after_last('.')}" instead')
 					}
+					if right is ast.IdentExpr {
+						var_opt, _ := c.facts.find_var(right.value, key)
+						if v := var_opt {
+							return types.Type(types.Pointer{
+								type: v.type
+							})
+						}
+					}
+					if right is ast.ArrayInitExpr && right.is_fixed {
+						return types.Type(types.Pointer{
+							type: right.type
+						})
+					}
 					return error('(${@FILE_LINE}) `&` prefix on ${right.type_name()} not supported here')
 				}
 				else {
@@ -184,6 +201,28 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 							}
 						}
 						return error('(${@FILE_LINE}) cannot infer return type of module call ${left_expr.value}.${callee.ident}')
+					}
+					// Method call on a variable `obj.method()`. Resolve via the receiver's type scope.
+					var_opt, _ := c.facts.find_var(left_expr.value, key)
+					if v := var_opt {
+						recv_type := c.resolve_type(v.type, key)
+						if recv_type is types.FixedArray || recv_type is types.Array {
+							if mid := c.facts.scope_id_of_user_array_method(key, recv_type.ident(),
+								callee.ident)
+							{
+								mid_key := ScopeKey.from_id(mid.all_before_last('.'))
+								mt_opt, _ := c.facts.find_type(callee.ident, mid_key,
+									var_refs: false
+								)
+								if mt := mt_opt {
+									if mt is types.FnType {
+										if rt := mt.return_type {
+											return c.resolve_type(rt, key)
+										}
+									}
+								}
+							}
+						}
 					}
 				}
 			}
@@ -318,12 +357,22 @@ pub fn (c &Cat) infer_branch_result_type(code_ast &ast.AST, key ScopeKey, branch
 fn (c &Cat) infer_index_expr(code_ast &ast.AST, key ScopeKey, expr ast.IndexExpr) !types.Type {
 	left := code_ast.expr(expr.left)
 	left_type := c.infer_type_from_expr(code_ast, key, left)!
-	resolved := c.resolve_type(left_type, key)
+	resolved := c.resolve_type(left_type, key).unwrap_alias()
 	if resolved is types.Array {
 		return resolved.value_type
 	}
-	if resolved is types.Pointer || resolved is types.String {
-		// `ptr[i]` / `str[i]` reads a single byte.
+	if resolved is types.FixedArray {
+		return resolved.value_type
+	}
+	if resolved is types.Pointer {
+		inner := resolved.type.unwrap_alias()
+		if inner is types.FixedArray {
+			return inner.value_type
+		}
+		return types.Type(types.primitive(.u8))
+	}
+	if resolved is types.String {
+		// `str[i]` reads a single byte.
 		return types.Type(types.primitive(.u8))
 	}
 	panic('(${@FILE_LINE}) IndexExpr left has unsupported type `${resolved.type_name()}`')

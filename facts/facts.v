@@ -519,7 +519,7 @@ pub fn (f &Facts) scope_id_of(t types.Type, from_key ScopeKey) ?string {
 }
 
 // scope_id_of_user_array_method returns the scope id of where `method` is declared, `none` otherwise.
-// NOTE: User methods live at `<scope>.[]T`. builtin `array` struct methods live at `<scope>.array`.
+// NOTE: User methods live at `<scope>.[]Type`. builtin `array` struct methods live at `<scope>.array`.
 pub fn (f &Facts) scope_id_of_user_array_method(call_key ScopeKey, arr_ident string, method string) ?string {
 	suffix := '.${arr_ident}'
 	mut k := call_key

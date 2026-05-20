@@ -179,6 +179,13 @@ fn main() { println(game_timeout) }'
 		code:     r'x :: $if @d.timeout { @d.timeout } $else { 10 }; fn main() { println(x) }'
 		expected: '5\n'
 	},
+	DefineCase{
+		name:     r'fixed-size array sized by integer @d define'
+		defines:  ['-d', 'fixed_size_array=3']
+		code:     r'fn (fs [@d.fixed_size_array]int) sum() int { s := 0; for i in 0 .. @d.fixed_size_array { s += fs[i] } return s }
+fn main() { a := [@d.fixed_size_array]int{init: 1}; println(a.len); println(a.sum()) }'
+		expected: '3\n3\n'
+	},
 ]
 
 fn run_cases(w_bin string, cases []DefineCase, use_e_flag bool) {

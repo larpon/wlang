@@ -41,8 +41,14 @@ pub type Value = Nil
 	| Union
 	| Enum
 	| Map
+	| FixedArray
 	| FFISymbol
 	| Pointer
+
+pub struct FixedArray {
+pub mut:
+	elements []Value
+}
 
 @[noinit]
 pub type Pointer = u64
@@ -249,6 +255,7 @@ pub enum Kind as u8 {
 	union
 	enum
 	map
+	fixed_array
 }
 
 pub fn (v Value) debug() string {
@@ -262,6 +269,13 @@ pub fn (v Value) string() string {
 		}
 		Fn, Nil, Closure, Union, Enum, Map, FFISymbol {
 			Value(v).literal()
+		}
+		FixedArray {
+			mut elems := []string{cap: v.elements.len}
+			for e in v.elements {
+				elems << e.string()
+			}
+			'[${elems.join(', ')}]'
 		}
 		Pointer {
 			if v == 0 {
@@ -402,6 +416,9 @@ pub fn (v Value) kind() Kind {
 		}
 		Map {
 			Kind.map
+		}
+		FixedArray {
+			Kind.fixed_array
 		}
 		Pointer {
 			Kind.pointer
@@ -608,6 +625,21 @@ pub fn (v Value) eq(a Value) Value {
 			if a is Nil {
 				return true
 			}
+		}
+		FixedArray {
+			if a is FixedArray {
+				if v.elements.len != a.elements.len {
+					return false
+				}
+				for i, e in v.elements {
+					eq_val := e.eq(a.elements[i])
+					if eq_val !is bool || !(eq_val as bool) {
+						return false
+					}
+				}
+				return true
+			}
+			return false
 		}
 	}
 	if v.is_numeric() && a.is_numeric() {

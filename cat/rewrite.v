@@ -142,9 +142,15 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 					}
 					new_body << stmt_id
 				} else if expr is ast.ArrayInitExpr {
-					extra_stmts := c.make_array_init_stmts(mut code_ast, stmt.ident, stmt.scope_id,
-						expr.pos, expr, elem_size, mut counter)
-					new_body << extra_stmts
+					if expr.is_fixed {
+						// NOTE: Fixed-size arrays should be stack-allocated (but W's VM uses the heap for all `Value`s).
+						c.register_fixed_array_var(stmt.ident, stmt.scope_id, expr.type)
+						new_body << stmt_id
+					} else {
+						extra_stmts := c.make_array_init_stmts(mut code_ast, stmt.ident,
+							stmt.scope_id, expr.pos, expr, elem_size, mut counter)
+						new_body << extra_stmts
+					}
 				} else if elem_type := c.array_ptr_return_elem_type(code_ast, expr) {
 					// Desugar `x := arr.pop()` to `__ptr := arr.pop(); x := &&__ptr`
 					pos := stmt.pos
@@ -461,17 +467,21 @@ fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.E
 	expr := code_ast.expr(expr_id)
 	match expr {
 		ast.ArrayInitExpr {
-			arr_ident := '__arr_expr_${counter}'
-			unsafe {
-				*counter += 1
+			if expr.is_fixed {
+				// NOTE: Fixed-size arrays should be stack-allocated (but W's VM uses the heap for all `Value`s).
+			} else {
+				arr_ident := '__arr_expr_${counter}'
+				unsafe {
+					*counter += 1
+				}
+				stmts << c.make_array_init_stmts(mut code_ast, arr_ident, scope_id, expr.pos,
+					expr, elem_size, mut counter)
+				code_ast.set_expr(expr_id, ast.IdentExpr{
+					value:    arr_ident
+					scope_id: scope_id
+					pos:      expr.pos
+				})
 			}
-			stmts << c.make_array_init_stmts(mut code_ast, arr_ident, scope_id, expr.pos,
-				expr, elem_size, mut counter)
-			code_ast.set_expr(expr_id, ast.IdentExpr{
-				value:    arr_ident
-				scope_id: scope_id
-				pos:      expr.pos
-			})
 		}
 		ast.IndexExpr {
 			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.left, scope_id,
@@ -506,6 +516,12 @@ fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.E
 		else {}
 	}
 	return stmts
+}
+
+// register_fixed_array_var stores a variable with a `FixedArray` type in the scope.
+fn (mut c Cat) register_fixed_array_var(ident string, scope_id string, type types.Type) {
+	mut scope := c.facts.scope(ScopeKey.from_id(scope_id))
+	scope.insert_var(ident, type) or {}
 }
 
 // make_array_init_stmts generates the DeclStmt + push stmts for an array initialization.
@@ -791,9 +807,30 @@ fn (mut c Cat) try_rewrite_heap_decl(mut code_ast ast.AST, stmt_id ast.StmtId, s
 				return c.desugar_heap_init(mut code_ast, stmt_id, stmt, expr, right, mut
 					counter)
 			}
+			if right is ast.ArrayInitExpr && right.is_fixed {
+				return c.desugar_heap_fixed_array_init(mut code_ast, stmt_id, stmt, expr,
+					right, mut counter)
+			}
 		}
 	}
 	return [stmt_id]
+}
+
+// desugar_heap_fixed_array_init turns `p := &[<length expr>]<Type>{...}` into `__heap_N := [<length expr>]<Type>{...}; p := &__heap_N`.
+fn (mut c Cat) desugar_heap_fixed_array_init(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.DeclStmt, expr ast.PrefixExpr, right ast.ArrayInitExpr, mut counter &int) []ast.StmtId {
+	pos := stmt.pos
+	scope_id := stmt.scope_id
+	tmp_ident := '__heap_${counter}'
+	unsafe {
+		*counter += 1
+	}
+	mut result := []ast.StmtId{cap: 2}
+	result << ast_decl(mut code_ast, tmp_ident, expr.right, scope_id, pos)
+	c.register_fixed_array_var(tmp_ident, scope_id, right.type)
+	addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast, tmp_ident, scope_id,
+		pos), pos)
+	result << ast_decl(mut code_ast, stmt.ident, addr_of, scope_id, pos)
+	return result
 }
 
 // try_rewrite_heap_assign desugars `var = &Type{...}`

@@ -325,13 +325,17 @@ pub fn (mut v VM) call(callee bc.Closure, arg_count int) ! {
 		v.disassemble(bc.Value(callee).debug(), callee.fun.chunk)
 	}
 	mut frame := v.new_frame(callee, v.stack_ip - arg_count)!
-	// pass-by-value receiver: clone the struct so mutations don't affect the caller's copy
+	// pass-by-value receiver: clone the receiver so mutations don't affect the caller's copy
 	if callee.fun.receiver_by_value {
 		receiver := v.stack[frame.bp]
 		if receiver is bc.Struct {
 			v.stack[frame.bp] = bc.Struct{
 				ident:  receiver.ident
 				fields: receiver.fields.clone()
+			}
+		} else if receiver is bc.FixedArray {
+			v.stack[frame.bp] = bc.FixedArray{
+				elements: receiver.elements.clone()
 			}
 		} else if receiver is bc.Pointer {
 			heap_val := dereference_pointer(receiver as bc.Pointer)
@@ -998,6 +1002,13 @@ pub fn (mut v VM) execute() !Result {
 					addr := u64(left) + u64(member_val as int)
 					byte_val := unsafe { *(&u8(voidptr(addr))) }
 					v.stack_push(u8(byte_val))
+				} else if left is bc.FixedArray {
+					member := member_val.wstring_to_vstring()
+					if member != w.c_array_len_field {
+						v.runtime_error('(${@FILE_LINE}) ${instruction} fixed-size array has no field "${member}"')
+						return .runtime_error
+					}
+					v.stack_push(int(left.elements.len))
 				} else {
 					member := member_val.wstring_to_vstring()
 					if left is bc.Struct {
@@ -1040,24 +1051,47 @@ pub fn (mut v VM) execute() !Result {
 				value := v.stack_pop()
 				member_val := v.stack_pop()
 				mut left := v.stack_pop()
-				if left is bc.Pointer && member_val is int {
-					// Pointer index write: ptr[i] = val -> write u8 at ptr + i
+				if mut left is bc.FixedArray && member_val is int {
+					idx := member_val as int
+					if idx < 0 || idx >= left.elements.len {
+						v.runtime_error('(${@FILE_LINE}) ${instruction} fixed-size array index ${idx} out of range 0..${left.elements.len}')
+						return .runtime_error
+					}
+					left.elements[idx] = value
+					$if debug_execution ? {
+						eprintln('${v.instruction_header(frame, instruction)} fa[${idx}] = ${value.debug()}')
+					}
+				} else if left is bc.Pointer && member_val is int {
 					ptr := left as bc.Pointer
 					if ptr == 0 {
 						v.runtime_error('(${@FILE_LINE}) ${instruction} index_set on null pointer')
 						return .runtime_error
 					}
-					addr := u64(ptr) + u64(member_val as int)
-					byte_val := match value {
-						u8 { u8(value) }
-						int { u8(value) }
-						else { panic('(${@FILE_LINE}) pointer index write: expected u8 or int value, got ${value.type_name()}') }
-					}
-					unsafe {
-						*(&u8(voidptr(addr))) = byte_val
-					}
-					$if debug_execution ? {
-						eprintln('${v.instruction_header(frame, instruction)} ptr[${member_val}] = ${byte_val}')
+					mut heap_val := dereference_pointer(ptr)
+					if mut heap_val is bc.FixedArray {
+						idx := member_val as int
+						if idx < 0 || idx >= heap_val.elements.len {
+							v.runtime_error('(${@FILE_LINE}) ${instruction} fixed-size array index ${idx} out of range 0..${heap_val.elements.len}')
+							return .runtime_error
+						}
+						heap_val.elements[idx] = value
+						write_pointer(ptr, bc.Value(heap_val))
+						$if debug_execution ? {
+							eprintln('${v.instruction_header(frame, instruction)} (*${ptr}.[${idx}]) = ${value.debug()}')
+						}
+					} else {
+						addr := u64(ptr) + u64(member_val as int)
+						byte_val := match value {
+							u8 { u8(value) }
+							int { u8(value) }
+							else { panic('(${@FILE_LINE}) pointer index write: expected u8 or int value, got ${value.type_name()}') }
+						}
+						unsafe {
+							*(&u8(voidptr(addr))) = byte_val
+						}
+						$if debug_execution ? {
+							eprintln('${v.instruction_header(frame, instruction)} ptr[${member_val}] = ${byte_val}')
+						}
 					}
 				} else {
 					member := member_val.wstring_to_vstring()
@@ -1156,6 +1190,34 @@ pub fn (mut v VM) execute() !Result {
 				}
 				v.stack_push(casted)
 			}
+			.fixed_array {
+				kind := bc.FixedArrayInitKind.from(frame.read_byte()) or {
+					panic('(${@FILE_LINE}) .fixed_array unknown kind operand: ${err.msg()}')
+				}
+				len := int(frame.read_short())
+				mut elements := []bc.Value{cap: len}
+				match kind {
+					.values {
+						for i in 0 .. len {
+							elements << v.stack[v.stack_ip - len + i]
+						}
+						v.stack_ip -= len
+					}
+					.fill {
+						fill := v.stack_pop()
+						for _ in 0 .. len {
+							elements << fill
+						}
+					}
+				}
+				fa := bc.FixedArray{
+					elements: elements
+				}
+				$if debug_execution ? {
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${bc.Value(fa).debug()}')
+				}
+				v.stack_push(fa)
+			}
 		}
 		$if debug_execution ? && debug_stack ? {
 			eprint('        |>')
@@ -1175,6 +1237,17 @@ pub fn (mut v VM) execute() !Result {
 
 pub fn (mut v VM) execute_index_expr(left bc.Value, index bc.Value) ! {
 	match left {
+		bc.FixedArray {
+			if index !is int {
+				return error('fixed-size array index must be an integer')
+			}
+			idx := index as int
+			if idx < 0 || idx >= left.elements.len {
+				return error('fixed-size array index ${idx} out of range 0..${left.elements.len}')
+			}
+			v.stack_push(left.elements[idx])
+			return
+		}
 		bc.Struct {
 			if left.is_builtin_complex_type(.array) {
 				if index is int {
@@ -1220,6 +1293,15 @@ pub fn (mut v VM) execute_index_expr(left bc.Value, index bc.Value) ! {
 				return error('index on null pointer')
 			}
 			if index is int {
+				heap_val := dereference_pointer(left)
+				if heap_val is bc.FixedArray {
+					idx := index as int
+					if idx < 0 || idx >= heap_val.elements.len {
+						return error('fixed-size array index ${idx} out of range 0..${heap_val.elements.len}')
+					}
+					v.stack_push(heap_val.elements[idx])
+					return
+				}
 				addr := u64(left) + u64(index)
 				value := unsafe { *(&u8(voidptr(addr))) }
 				v.stack_push(u8(value))
@@ -1380,13 +1462,13 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 		}
 		.addr_of {
 			scope := Scope.from(chunk.code[offset + 1]) or {
-				panic('(${@FILE_LINE}) addr_of: invalid scope byte ${chunk.code[offset + 1]}')
+				panic('(${@FILE_LINE}) ${@FN}: invalid scope byte ${chunk.code[offset + 1]}')
 			}
 			slot := chunk.code[offset + 2]
 			scope_str := match scope {
 				.local { 'local' }
 				.global { 'global' }
-				else { panic('(${@FILE_LINE}) addr_of: unsupported scope ${scope}') }
+				else { panic('(${@FILE_LINE}) ${@FN}: unsupported scope ${scope}') }
 			}
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${u8(scope)}:${slot} &${scope_str}[${slot}]')
 		}
@@ -1442,6 +1524,13 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 		.cast {
 			target := unsafe { w.Type(chunk.code[offset + 1]) }
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> ${target}')
+		}
+		.fixed_array {
+			kind := bc.FixedArrayInitKind.from(chunk.code[offset + 1]) or {
+				panic('(${@FILE_LINE}) .fixed_array unknown kind operand: ${err.msg()}')
+			}
+			len := u16(u16(chunk.code[offset + 2]) << 8) | chunk.code[offset + 3]
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} kind:${kind} len:${len}')
 		}
 		.nil, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .bit_and, .bit_or,
 		.bit_xor, .bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true, .false, .pop, .index,

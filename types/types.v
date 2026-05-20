@@ -21,6 +21,7 @@ pub type Type = Err
 	| Primitive
 	| Pointer
 	| Array
+	| FixedArray
 	| FnType
 	| Map
 	| String
@@ -47,8 +48,8 @@ pub fn (t Type) ident(ido IdentOptions) string {
 		}
 	}
 	match t {
-		Primitive, Nil, Void, Pointer, Array, FnType, Map, String, Rune, Struct, Union, Enum,
-		Alias, Err, TRef, Deferred, FFILib {
+		Primitive, Nil, Void, Pointer, Array, FixedArray, FnType, Map, String, Rune, Struct, Union,
+		Enum, Alias, Err, TRef, Deferred, FFILib {
 			return t.ident()
 		}
 	}
@@ -56,7 +57,7 @@ pub fn (t Type) ident(ido IdentOptions) string {
 
 pub fn (t Type) debug() string {
 	match t {
-		Primitive, Nil, Pointer, Array, Map, String, Rune, Err, FFILib {
+		Primitive, Nil, Pointer, Array, FixedArray, Map, String, Rune, Err, FFILib {
 			return t.ident()
 		}
 		Void, FnType, Struct, Union, Enum, Alias, TRef, Deferred {
@@ -147,33 +148,42 @@ pub fn (t Type) untyped_kind() ?w.Type {
 	return none
 }
 
+@[params]
+pub struct HasDeferredConfig {
+pub:
+	fixed_array_only bool // `true` = only report unresolved `FixedArray` sizes (ignores `Deferred`).
+}
+
 // has_deferred returns `true` if `t` has a `Deferred` anywhere in its tree.
-pub fn (t Type) has_deferred() bool {
+pub fn (t Type) has_deferred(config HasDeferredConfig) bool {
 	return match t {
 		Deferred {
-			true
+			!config.fixed_array_only
 		}
 		Pointer {
-			t.type.has_deferred()
+			t.type.has_deferred(config)
 		}
 		Array {
-			t.value_type.has_deferred()
+			t.value_type.has_deferred(config)
+		}
+		FixedArray {
+			t.len < 0 || t.value_type.has_deferred(config)
 		}
 		Map {
-			t.key_type.has_deferred() || t.value_type.has_deferred()
+			t.key_type.has_deferred(config) || t.value_type.has_deferred(config)
 		}
 		Alias {
-			t.target_type.has_deferred()
+			t.target_type.has_deferred(config)
 		}
 		Struct {
-			t.fields.any(it.type.has_deferred())
+			t.fields.any(it.type.has_deferred(config))
 		}
 		Union {
-			t.fields.any(it.type.has_deferred())
+			t.fields.any(it.type.has_deferred(config))
 		}
 		FnType {
-			rt_has := if rt := t.return_type { rt.has_deferred() } else { false }
-			rt_has || t.params.any(it.type.has_deferred())
+			rt_has := if rt := t.return_type { rt.has_deferred(config) } else { false }
+			rt_has || t.params.any(it.type.has_deferred(config))
 		}
 		else {
 			false
@@ -266,6 +276,15 @@ pub:
 	value_type Type
 }
 
+// FixedArray represents a stack-allocated `[<length expr>]<Type>` value type with compile-time known length.
+// `len_expr` is the raw `ast.ExprId` of the length expression. `len < 0` means unresolved.
+pub struct FixedArray {
+pub mut:
+	value_type Type
+	len        int = -1
+	len_expr   u32 // ast.ExprId of the length expression
+}
+
 pub struct Parameter {
 pub:
 	ident string
@@ -298,7 +317,7 @@ pub:
 	ident string
 	type  Type
 pub mut:
-	default_literal ?string
+	default_expr u32 // ast.ExprId of the field default; 0 if no default declared.
 }
 
 pub struct Struct {
@@ -441,6 +460,10 @@ pub fn (p Primitive) ident() string {
 
 pub fn (a Array) ident() string {
 	return '[]${a.value_type.ident()}'
+}
+
+pub fn (fa FixedArray) ident() string {
+	return '[${fa.len}]${fa.value_type.ident()}'
 }
 
 pub fn (ft FnType) ident() string {

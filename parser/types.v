@@ -3,7 +3,24 @@
 module parser
 
 import w
+import w.ast
 import w.types
+
+// make_fixed_array_type builds a `FixedArray` type.
+fn (mut p Parser) make_fixed_array_type(size_expr ast.ExprId, value_type types.Type) types.Type {
+	expr := p.ast.expr(size_expr)
+	if expr is ast.BasicLitExpr && expr.kind == .integer {
+		return types.FixedArray{
+			value_type: value_type
+			len:        expr.value.int()
+		}
+	}
+	return types.FixedArray{
+		value_type: value_type
+		len:        -1
+		len_expr:   u32(size_expr)
+	}
+}
 
 pub fn (mut p Parser) fn_type() !types.FnType {
 	// Prefix/NUD
@@ -56,14 +73,19 @@ pub fn (mut p Parser) type() types.Type {
 			type: p.type()
 		}
 	} else if p.match(.lsbr) {
+		// `[]Type` -> dynamic array. `[<expr>]Type` -> fixed-size array.
+		if p.match(.rsbr) {
+			return types.Array{
+				value_type: p.type()
+			}
+		}
+		size_expr := p.expr(.lowest)
 		p.expect(.rsbr) or {
-			return p.error_type('(${@FILE_LINE}) expected "]" after "[" in array type: ${err.msg()}',
+			return p.error_type('(${@FILE_LINE}) expected "]" after length expression in fixed-size array type: ${err.msg()}',
 				pos: pos
 			)
 		}
-		return types.Array{
-			value_type: p.type()
-		}
+		return p.make_fixed_array_type(size_expr, p.type())
 	}
 	mut primitive_type := w.Type.unknown
 	// Prefix/NUD

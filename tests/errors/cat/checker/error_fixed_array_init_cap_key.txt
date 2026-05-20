@@ -1,0 +1,4 @@
+error_fixed_array_init_cap_key.w:3:8: error: fixed-size array initializer does not accept `cap:` key
+{
+  fa := [5]int{cap: 5}
+       ~~~~~~~~~~

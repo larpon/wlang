@@ -59,9 +59,16 @@ pub enum OpCode as u8 {
 	loop_end
 	debug // operands: kind u8 + value u16 (3 operand bytes = 4 bytes total)
 	code_end
-	addr_of // operands: u8 scope (0=local, 1=global) + u8 slot/index; heap-allocs pointer
-	deref   // dereference a pointer: reads sizeof(Value) bytes from a pointer address, pushes the Value
-	cast    // operand: target Type byte; converts the top-of-stack Value to Type
+	addr_of     // operands: u8 scope (0=local, 1=global) + u8 slot/index; heap-allocs pointer
+	deref       // dereference a pointer: reads sizeof(Value) bytes from a pointer address, pushes the Value
+	cast        // operand: target Type byte; converts the top-of-stack Value to Type
+	fixed_array // operands: u8 FixedArrayInitKind + u16 len, builds a stack FixedArray (NOTE: in W's VM (in V) it is not *really* on the stack...)
+}
+
+// FixedArrayInitKind selects how `.fixed_array` consumes its top-of-stack operand(s).
+pub enum FixedArrayInitKind as u8 {
+	values // pops `len` values into the new array, in order.
+	fill   // pops one value and fills the new array of `len` copies.
 }
 
 pub struct Chunk {
@@ -144,7 +151,7 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 		.addr_of {
 			2
 		}
-		.debug {
+		.debug, .fixed_array {
 			3
 		}
 		.loop, .loop_end, .code_end, .jump, .jump_if_false, .jump_if_true, .constant,

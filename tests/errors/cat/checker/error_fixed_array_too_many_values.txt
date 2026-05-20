@@ -1,0 +1,4 @@
+error_fixed_array_too_many_values.w:9:9: error: fixed-size array initializer has 3 values but type `[2]int` expects at most 2
+{
+  return [ne]int{1, 2, 3}
+        ~

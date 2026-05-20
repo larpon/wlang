@@ -1,0 +1,4 @@
+error_fixed_array_oob_const_index_read.w:9:11: error: fixed-size array index 12 out of bounds for `[5]int`
+}
+  assert fa[12] == 60
+          ~

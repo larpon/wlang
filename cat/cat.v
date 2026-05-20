@@ -127,6 +127,7 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 	}
 
 	if config.stages.has(.resolve_types) {
+		c.resolve_fixed_array_sizes(mut code_ast)
 		c.resolve_types(mut code_ast)!
 		if code_ast.has_errors() {
 			return
@@ -514,6 +515,14 @@ fn (mut c Cat) track_builtin_member_use(resolved types.Type, key ScopeKey, calle
 			return true
 		}
 	}
+	if resolved is types.FixedArray {
+		if method_scope_id := c.facts.scope_id_of_user_array_method(key, resolved.ident(),
+			callee_ident)
+		{
+			c.facts.update_usage(hit_scope_id, method_scope_id, usage)
+		}
+		return true
+	}
 	builtin_ident := match resolved {
 		types.Array { w.c_builtin_array_ident }
 		types.String { w.c_builtin_string_ident }
@@ -745,7 +754,13 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 					} else {
 						var_opt, _ := facts.find_var(ident_left, key)
 						if var_opt != none {
-							resolved := facts.resolve_type(var_opt.type, key, ptr: true)
+							raw := facts.resolve_type(var_opt.type, key, ptr: true)
+							resolved := if raw is types.Alias
+								&& types.Type(raw).unwrap_alias() is types.FixedArray {
+								types.Type(raw).unwrap_alias()
+							} else {
+								raw
+							}
 							if resolved is types.Struct || resolved is types.Union
 								|| resolved is types.Enum || resolved is types.Alias {
 								type_opt, type_scope := facts.find_type(resolved.ident(),
@@ -799,111 +814,10 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 	}
 }
 
-// fill_union_or_struct_init_defaults iterates the AST and fill in struct/union default values
+// fill_union_or_struct_init_defaults walks every `UnionOrStructInitExpr` and adds any missing fields, using each
+// `types.Field.default_expr` or when no default is declared the type's zero value.
 fn (mut c Cat) fill_union_or_struct_init_defaults(mut code_ast ast.AST) {
 	mut facts := c.facts
-
-	// TODO: the parser has defunct logic that sets `none` no matter what, that should probably be removed since we use
-	// this step anyway...
-
-	// update default_literal in types for all `UnionOrStructDeclStmt` (covers both struct and union)
-	for i := 1; i < code_ast.stmts.len; i++ {
-		stmt := code_ast.stmts[i]
-		if stmt is ast.UnionOrStructDeclStmt {
-			scope_id := stmt.scope_id()
-			type_opt, _ := facts.find_type(stmt.ident, ScopeKey.from_id(stmt.scope_id))
-			if type_type := type_opt {
-				if type_type is types.Struct {
-					mut st := type_type
-					mut changed := false
-					for fi, field in st.fields {
-						if field.default_literal == none {
-							if ast_field := stmt.get_field(field.ident) {
-								if ast_field.default != ast.ExprId(ast.c_nothing) {
-									d := code_ast.expr(ast_field.default)
-									if lit := ast.expr_literal_string(d) {
-										unsafe {
-											st.fields[fi].default_literal = lit
-										}
-										changed = true
-									} else if d is ast.IdentExpr {
-										// const ref: resolve from AST body
-										for body_stmt_id in code_ast.body {
-											body_stmt := code_ast.stmt(body_stmt_id)
-											if body_stmt is ast.DeclStmt {
-												if body_stmt.ident == d.value {
-													if body_lit := ast.expr_literal_string(code_ast.expr(body_stmt.value)) {
-														unsafe {
-															st.fields[fi].default_literal = body_lit
-														}
-														changed = true
-													}
-													break
-												}
-											}
-										}
-									}
-								}
-							}
-						}
-					}
-					if changed {
-						mut scope := facts.scope(ScopeKey.from_id(scope_id))
-						scope.update(stmt.ident, types.Type(st)) or {
-							if stmt.ident != w.c_builtin_context_ident {
-								// TODO: we should panic and fix these
-								// panic('(${@FILE_LINE}) error updating type "${stmt.ident}" in scope: ${err.msg()}')
-							}
-						}
-					}
-				} else if type_type is types.Union {
-					mut ut := type_type
-					mut changed := false
-					for fi, field in ut.fields {
-						if field.default_literal == none {
-							if ast_field := stmt.get_field(field.ident) {
-								if ast_field.default != ast.ExprId(ast.c_nothing) {
-									d := code_ast.expr(ast_field.default)
-									if lit := ast.expr_literal_string(d) {
-										unsafe {
-											ut.fields[fi].default_literal = lit
-										}
-										changed = true
-									} else if d is ast.IdentExpr {
-										for body_stmt_id in code_ast.body {
-											body_stmt := code_ast.stmt(body_stmt_id)
-											if body_stmt is ast.DeclStmt {
-												if body_stmt.ident == d.value {
-													if body_lit := ast.expr_literal_string(code_ast.expr(body_stmt.value)) {
-														unsafe {
-															ut.fields[fi].default_literal = body_lit
-														}
-														changed = true
-													}
-													break
-												}
-											}
-										}
-									}
-								}
-							}
-						}
-					}
-					if changed {
-						mut scope := facts.scope(ScopeKey.from_id(scope_id))
-						scope.update(stmt.ident, types.Type(ut)) or {
-							if stmt.ident != w.c_builtin_context_ident {
-								// TODO: we should panic and fix these
-								// panic('(${@FILE_LINE}) error updating type "${stmt.ident}" in scope: ${err.msg()}')
-							}
-						}
-					}
-				}
-			}
-		}
-	}
-
-	// fill missing fields with defaults on `UnionOrStructInitExpr`
 	for i := 1; i < code_ast.exprs.len; i++ {
 		expr := code_ast.exprs[i]
 		if expr is ast.UnionOrStructInitExpr {

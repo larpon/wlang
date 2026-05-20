@@ -374,15 +374,9 @@ pub mut:
 
 pub fn (sf &StructField) type() types.Field {
 	return types.Field{
-		ident:           sf.ident
-		type:            sf.type
-		default_literal: if sf.default != c_nothing {
-			// Need an AST to resolve, but this method doesn't have one.
-			// TODO: rework this to pass AST when needed
-			none
-		} else {
-			none
-		}
+		ident:        sf.ident
+		type:         sf.type
+		default_expr: u32(sf.default)
 	}
 }
 

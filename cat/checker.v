@@ -236,6 +236,8 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 						// NOTE: Skips recursion since inner .amp(s) re-fires the same error?!
 						skip_recurse = true
 					}
+				} else if right is ast.ArrayInitExpr && right.is_fixed {
+					// `&[<length expr>]<Type>{...}` heap-allocates a fixed-size array literal.
 				} else if right !is ast.IdentExpr {
 					code_ast.errors << w.make_error(.cat, 'address-of operator `&` requires an identifier operand. Use `&var`',
 						pos: expr.pos.extend(right.pos_bug())
@@ -300,6 +302,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 			c.check_expr(mut code_ast, expr.right)
 		}
 		ast.IndexExpr {
+			c.check_fixed_array_index_bounds(mut code_ast, expr)
 			c.check_expr(mut code_ast, expr.left)
 			c.check_expr(mut code_ast, expr.index)
 		}

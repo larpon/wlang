@@ -105,9 +105,9 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 				for f in stmt.fields {
 					orig := f.type()
 					fields << types.Field{
-						ident:           orig.ident
-						type:            c.resolve_type(orig.type, scope_key)
-						default_literal: orig.default_literal
+						ident:        orig.ident
+						type:         c.resolve_type(orig.type, scope_key)
+						default_expr: orig.default_expr
 					}
 				}
 				built := if stmt.is_union {
@@ -483,6 +483,13 @@ fn (c Cat) resolve_type(t types.Type, from_key ScopeKey) types.Type {
 		return t
 	}
 	return match t {
+		types.FixedArray {
+			types.Type(types.FixedArray{
+				value_type: c.resolve_type(t.value_type, from_key)
+				len:        t.len
+				len_expr:   t.len_expr
+			})
+		}
 		types.Deferred {
 			lookup_key := if t.scope_id != '' { ScopeKey.from_id(t.scope_id) } else { from_key }
 			type_opt, _ := c.facts.find_type(t.ident, lookup_key)
@@ -564,8 +571,7 @@ fn (c Cat) resolve_type(t types.Type, from_key ScopeKey) types.Type {
 	}
 }
 
-// register_ffi_lib_decl inserts a `Var` of type `FFILib` for `x :: $system_library 'libc'`
-// / `$library './path.so'` declarations.
+// register_ffi_lib_decl inserts a `Var` of type `FFILib` for `x :: $system_library 'libc'` / `$library './path.so'` declarations.
 fn (mut c Cat) register_ffi_lib_decl(code_ast ast.AST, stmt ast.DeclStmt, value_expr ast.CompTimeExpr, ffi_type w.FFILibType) ! {
 	scope_key := ScopeKey.from_id(stmt.scope_id)
 	mut scope := c.facts.scope(scope_key)
@@ -586,6 +592,10 @@ fn (mut c Cat) register_ffi_lib_decl(code_ast ast.AST, stmt ast.DeclStmt, value_
 // register_fn_expr registers a single `fn` (or method) declaration's signature.
 fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr ast.FnExpr) ! {
 	scope_key := ScopeKey.from_id(stmt.scope_id)
+	// NOTE: Defer registration when the receiver carries an unresolved FixedArray size
+	if fn_expr.is_method && fn_expr.params[0].type.has_deferred(fixed_array_only: true) {
+		return
+	}
 	// Skip registration on successive calls.
 	// the fn type was registered in either the receiver's nested scope (methods) or the parent scope
 	receiver_base_ident := if fn_expr.is_method {
@@ -593,7 +603,7 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 	} else {
 		''
 	}
-	// NOTE: User methods live at `<scope>.[]T`. builtin `array` struct methods live at `<scope>.array`.
+	// NOTE: User methods live at `<scope>.[]Type`. builtin `array` struct methods live at `<scope>.array`.
 	if fn_expr.is_method && receiver_base_ident.starts_with('[]') {
 		if member_kind := c.builtin_array_member_kind(stmt.ident, scope_key) {
 			detail := match stmt.ident {
@@ -674,7 +684,7 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 			types.Type(types.Pointer{
 				type: base_tref
 			})
-		} else if receiver.type is types.Array {
+		} else if receiver.type is types.Array || receiver.type is types.FixedArray {
 			types.Type(receiver.type)
 		} else {
 			types.Type(base_tref)
@@ -1127,8 +1137,8 @@ fn (c &Cat) is_method_call(code_ast &ast.AST, scope_id string, callee ast.Member
 	}
 	receiver_type := c.infer_type_from_expr(code_ast, key, left_expr) or { return false }
 	resolved := c.resolve_type(receiver_type.default_type(), key)
-	// NOTE: User methods live at `<scope>.[]T`. builtin `array` struct methods live at `<scope>.array`.
-	if resolved is types.Array {
+	// NOTE: User methods live at `<scope>.[]Type` / `<scope>.[<length expr>]<Type>`.
+	if resolved is types.Array || resolved is types.FixedArray {
 		if _ := c.facts.scope_id_of_user_array_method(key, resolved.ident(), callee.ident) {
 			return true
 		}

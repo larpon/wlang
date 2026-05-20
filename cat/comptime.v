@@ -503,10 +503,10 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 // move_block_body relocates `block`'s stmts into the scope at `to_scope_id`.
 fn (mut c Cat) move_block_body(mut code_ast ast.AST, block ast.BlockStmt, to_scope_id string) ! {
 	if block.scope_id == '' {
-		panic('(${@FILE_LINE}) move_block_body: block has empty scope_id')
+		panic('(${@FILE_LINE}) ${@FN}: block has empty scope_id')
 	}
 	if block.scope_id == to_scope_id {
-		panic('(${@FILE_LINE}) move_block_body: can not move block into to itself')
+		panic('(${@FILE_LINE}) ${@FN}: can not move block into to itself')
 	}
 	mut from_scope := c.facts.scopes[block.scope_id] or { return }
 	mut to_scope := c.facts.scope(ScopeKey.from_id(to_scope_id))
