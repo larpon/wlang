@@ -194,6 +194,47 @@ fn (c &Cat) resolve_fixed_array_sizes_in_type(code_ast &ast.AST, t types.Type, k
 	}
 }
 
+// resolve_fixed_array_lens_in_type recursively resolves any unresolved `FixedArray.len` in `t` while leaving every `Deferred` type intact.
+fn (c &Cat) resolve_fixed_array_lens_in_type(code_ast &ast.AST, t types.Type, key ScopeKey) types.Type {
+	return match t {
+		types.FixedArray {
+			value_type := c.resolve_fixed_array_lens_in_type(code_ast, t.value_type, key)
+			mut len := t.len
+			if len < 0 && t.len_expr != 0 {
+				if v := c.eval_const_int(code_ast, ast.ExprId(t.len_expr), key) {
+					len = int(v)
+				}
+			}
+			types.Type(types.FixedArray{
+				value_type: value_type
+				len:        len
+				len_expr:   t.len_expr
+			})
+		}
+		types.Pointer {
+			types.Type(types.Pointer{
+				type: c.resolve_fixed_array_lens_in_type(code_ast, t.type, key)
+			})
+		}
+		types.Array {
+			types.Type(types.Array{
+				value_type: c.resolve_fixed_array_lens_in_type(code_ast, t.value_type,
+					key)
+			})
+		}
+		types.Alias {
+			types.Type(types.Alias{
+				ident:       t.ident
+				target_type: c.resolve_fixed_array_lens_in_type(code_ast, t.target_type,
+					key)
+			})
+		}
+		else {
+			t
+		}
+	}
+}
+
 // check_fixed_array_index_bounds reports a CAT error for constant out-of-bounds access.
 pub fn (c &Cat) check_fixed_array_index_bounds(mut code_ast ast.AST, expr ast.IndexExpr) {
 	left_expr := code_ast.expr(expr.left)

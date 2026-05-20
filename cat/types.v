@@ -757,7 +757,8 @@ fn (mut c Cat) register_decl_var(mut code_ast ast.AST, stmt ast.DeclStmt) ! {
 		return
 	}
 
-	final_type := c.deferred_to_ref(inferred, scope_key).default_type()
+	resolved_inferred := c.resolve_fixed_array_lens_in_type(code_ast, inferred, scope_key)
+	final_type := c.deferred_to_ref(resolved_inferred, scope_key).default_type()
 	if final_type.has_deferred() {
 		// Still has unresolved types, so we skip it.
 		return
