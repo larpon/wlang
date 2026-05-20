@@ -73,59 +73,64 @@ pub struct EnumValueExpr
 * Everything related to fixed size arrays should be known or be able to be evaluated at compile time.
 * Fixed size array should be pure stack based (no heap allocation involved whatsoever).
 * Fixed size arrays should always end up as fully resolved AST nodes.
+* Fixed size arrays have their own type in the type system with the element type and `len`.
+* Fixed sized array can be a Deferred type that resolves fully in the Cat.
+* Constant element access in fixed size arrays (`fa[0]`) should be rewritten in Cat to result in an AST constant.
+* Runtime element access in fixed size arrays (`fa[<runtime var>]`) should be handled dynamically.
 * `[]<Type>{}` -> `[]` is ALWAYS dynamic, `[<expr>]<Type>` -> `[<expr>]` is ALWAYS fixed size.
-* NOTE: Maps are/will be `#[<Type>]<Type>{}`
+* NOTE: Maps are/will be `#[<Type>]<Type>{}`.
 
 ```w
   // declaration / initialization
-  a := [5]int{}              // zero-initialized
-  a := [5]int{init: -1}      // all elements = -1, NOTE: parser should look for an explicit "init" token.
-  a := [5]int{1, 2, 3, 4, 5} // explicit values
+  fa := [5]int{}              // zero-initialized
+  fa := [5]int{init: -1}      // all elements = -1, NOTE: parser should look for an explicit "init" token.
+  fa := [5]int{1, 2, 3, 4, 5} // explicit values
   gg :: 3
-  b := [5]int{1 + 1, 2 - 1, 0 + 3, 4 + gg, 5} // const compile-time expressions
-  assert b[0] == 2
-  assert b[3] == 7
-  // a := [5]int{cap: 5} // <-- compile error
-  // a := [5]int{len: 5} // <-- compile error
+  fab :: [5]int{1 + 1, 2 - 1, 0 + 3, 4 + gg, 5} // const compile-time expressions
+  assert fab[0] == 2
+  assert fab[3] == 7
+  // fa := [5]int{cap: 5} // <-- compile error
+  // fa := [5]int{len: 5} // <-- compile error
 
   // ---
 
   // with W's type-hint syntax
-  a :[5]int: [1, 2, 3, 4, 5]
-  assert a.len == 5
-  assert a[0] == 1
-  assert a[1] == 2
-  assert a[2] == 3
-  assert a[3] == 4
-  assert a[4] == 5
-  // a[5] == 6 // <-- compile-time error
+  fa :[5]int: [1, 2, 3, 4, 5] // NOTE: only place `[<expr>, ...]` is allowed for fixed size arrays
+  assert fa.len == 5
+  assert fa[0] == 1
+  assert fa[1] == 2
+  assert fa[2] == 3
+  assert fa[3] == 4
+  assert fa[4] == 5
+  // fa[5] == 6 // <-- compile-time error
 
   // ---
 
   // compile-time size from a constant
   ne :: 5
-  a := [ne]int{}
-  assert a.len == 5
+  fa := [ne]int{}
+  assert fa.len == 5
 
   // ---
 
   // compile-time size from a constant expression
   ne :: 5
-  a := [ne + 1]int{}
-  assert a.len == 6
+  fa := [ne + 1]int{}
+  assert fa.len == 6
 
   // ---
 
   // compile-time size from a comptime run constant expression
   fn elements() u8 { return 4 }
   ne :: $run elements()
-  a := [ne + 1]int{}
-  assert a.len == 5
-  // a[10] == 60 // <-- compile-time error
+  fa := [ne + 1]int{}
+  assert fa.len == 5
+  // fa[10] = 60 // <-- compile-time error
+  // fa[12] == 60 // <-- compile-time error
 
   // ---
 
-  // function signatures
+  // function signatures / return types
   fn sum(xs [5]int) int { ... }
   fn make() [5]int { return [5]int{} }
 
@@ -159,12 +164,15 @@ pub struct EnumValueExpr
   alias Row :: [8]u8
   alias RowCol :: [8]Row
   grid1 := RowCol{}
+  assert grid1[1][1] == 0
   grid2 := [4][4]int{}
 
   // ---
 
   // dynamic array of fixed size arrays
-  arr := [][4]f32{init: [1, 2, 3, 4]}
+  arr := [][4]f32{}
+  arr << [4]f32{} // 0.0, 0.0, 0.0, 0.0
+  arr << [4]f32{1.0, 2.0, 3.0, 4.0}
 
   // ---
 
@@ -184,7 +192,7 @@ pub struct EnumValueExpr
 
   // typed from compile time constants from command line `-d` (only `@d.X` integer types allowed, error otherwise)
   fn (fs [@d.fixed_size_array]int) sum() int { for i in 0..@d.fixed_size_array { ... } ... }
-  
+
 ```
 
 Key properties to lock down:
