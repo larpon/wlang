@@ -304,7 +304,7 @@ fn (mut f FFI) get_cached_or_make_struct_ffi_type(struct_type types.Struct) !&ff
 	mut elements := []voidptr{len: struct_type.fields.len + 1, init: unsafe { nil }}
 	for i, field in struct_type.fields {
 		prim := field_primitive_type(field.type) or {
-			panic('(${@FILE_LINE}) FFI struct "${struct_type.ident}" field "${field.ident}": only primitive and enum fields are supported (nested structs not yet implemented)')
+			panic('TODO: (${@FILE_LINE}) FFI struct "${struct_type.ident}" field "${field.ident}": only primitive and enum fields are supported')
 		}
 		elements[i] = voidptr(primitive_ffi_type_ref(types.Primitive{ type: prim })!)
 	}
