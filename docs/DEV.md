@@ -67,3 +67,128 @@ pub struct EnumValueExpr
 
 * Lots of tests uses `$if @os.linux {` for comptime tests which is not good on future platforms, it should be other
   deterministic `-d` flags or done in `_linux.` type files
+
+### Fixed sized arrays
+
+* Everything related to fixed size arrays should be known or be able to be evaluated at compile time.
+* Fixed size array should be pure stack based (no heap allocation involved whatsoever).
+* Fixed size arrays should always end up as fully resolved AST nodes.
+* `[]<Type>{}` -> `[]` is ALWAYS dynamic, `[<expr>]<Type>` -> `[<expr>]` is ALWAYS fixed size.
+* NOTE: Maps are/will be `#[<Type>]<Type>{}`
+
+```w
+  // declaration / initialization
+  a := [5]int{}              // zero-initialized
+  a := [5]int{init: -1}      // all elements = -1, NOTE: parser should look for an explicit "init" token.
+  a := [5]int{1, 2, 3, 4, 5} // explicit values
+  gg :: 3
+  b := [5]int{1 + 1, 2 - 1, 0 + 3, 4 + gg, 5} // const compile-time expressions
+  assert b[0] == 2
+  assert b[3] == 7
+  // a := [5]int{cap: 5} // <-- compile error
+  // a := [5]int{len: 5} // <-- compile error
+
+  // ---
+
+  // with W's type-hint syntax
+  a :[5]int: [1, 2, 3, 4, 5]
+  assert a.len == 5
+  assert a[0] == 1
+  assert a[1] == 2
+  assert a[2] == 3
+  assert a[3] == 4
+  assert a[4] == 5
+  // a[5] == 6 // <-- compile-time error
+
+  // ---
+
+  // compile-time size from a constant
+  ne :: 5
+  a := [ne]int{}
+  assert a.len == 5
+
+  // ---
+
+  // compile-time size from a constant expression
+  ne :: 5
+  a := [ne + 1]int{}
+  assert a.len == 6
+
+  // ---
+
+  // compile-time size from a comptime run constant expression
+  fn elements() u8 { return 4 }
+  ne :: $run elements()
+  a := [ne + 1]int{}
+  assert a.len == 5
+  // a[10] == 60 // <-- compile-time error
+
+  // ---
+
+  // function signatures
+  fn sum(xs [5]int) int { ... }
+  fn make() [5]int { return [5]int{} }
+
+  // ---
+
+  // user method signatures
+  fn (fs [5]int) sum() int { ... }
+  fn (fs [5]int) make() [5]int { return [5]int{} }
+
+  // ---
+
+  // pointer to a fixed array (avoids copying)
+  p := &[5]int{1, 2, 3, 4, 5}
+  fn fill(p &[5]int) { ... }
+
+  // ---
+
+  // typed in struct fields
+  fn determine_moons() u8 { return 2 }
+  moons :: $run determine_moons()
+
+  struct Planet {
+    in_solar_system bool
+    moons_1 [moons]f64 // zero/default value initialized
+    moons_2 [moons]f64 = [moons]f64{init: -1.0} // initialized via `init:`
+  }
+
+  // ---
+
+  // type itself in aliases / nested arrays
+  alias Row :: [8]u8
+  alias RowCol :: [8]Row
+  grid1 := RowCol{}
+  grid2 := [4][4]int{}
+
+  // ---
+
+  // dynamic array of fixed size arrays
+  arr := [][4]f32{init: [1, 2, 3, 4]}
+
+  // ---
+
+  // typed at compile-time (via Deferred)
+  fn elements() u8 { return 2 }
+  ne :: $run elements()
+  fn (fs [ne]int) make() [ne]int { return [ne]int{} }
+  // fn (fs [ne]int) make() [ne]int { return [ne]int{1, 2, 3} } // <-- comptime error only if the amount of values exceeds `ne`
+
+  // ---
+
+  // typed from compile time `@`
+  ne :: $if @os.linux { 2 } $else { 3 }
+  fn (fs [ne]int) make() [ne]int { return [ne]int{} }
+
+  // ---
+
+  // typed from compile time constants from command line `-d` (only `@d.X` integer types allowed, error otherwise)
+  fn (fs [@d.fixed_size_array]int) sum() int { for i in 0..@d.fixed_size_array { ... } ... }
+  
+```
+
+Key properties to lock down:
+  - .len is a compile-time constant
+  - Out-of-bounds with a const index is a compile error; with a runtime index it traps (matching dynamic arrays)
+  - Fixed arrays are value types - assignment/parameter passing copies; use &[N]T for reference semantics
+  - No push/pop/insert/delete methods (those stay on dynamic array)
