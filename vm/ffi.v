@@ -512,12 +512,12 @@ fn invoke(ffi_fn bc.FFISymbol, cif &ffi.Cif, ff_sym voidptr, ff_values_ptr voidp
 	}
 }
 
-// Bit-cast f64 to u64, preserving the raw double bits for libffi.
+// f64_to_bits "bit-cast" f64 to u64.
 fn f64_to_bits(v f64) u64 {
 	return unsafe { *(&u64(voidptr(&v))) }
 }
 
-// Bit-cast f32 to the lower 32 bits of u64 for libffi (little-endian safe?).
+// f32_to_bits "bit-casts" f32 to the lower 32 bits of u64 for libffi (little-endian safe?).
 fn f32_to_bits(v f32) u64 {
 	return unsafe { u64(*(&u32(voidptr(&v)))) }
 }
