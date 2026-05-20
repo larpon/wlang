@@ -1,7 +1,7 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 
-// A standalone 8-bit-style synth demo: opens an SDL3 audio device, plays a short lead+bass melody for ~5 seconds, then exits.
+// A standalone 8-bit-style synth demo that opens a SDL3 audio device and plays a (short) melody, then exits.
 
 libsdl :: $library './libSDL3.so'
 libc :: $system_library 'libc'
@@ -10,8 +10,20 @@ libc :: $system_library 'libc'
 
 struct SDL_AudioStream {}
 
+enum SDL_AudioFormat {
+	unknown = 0x0000 // Unspecified audio format
+	u8      = 0x0008 // Unsigned 8-bit samples
+	s8      = 0x8008 // Signed 8-bit samples
+	s16le   = 0x8010 // Signed 16-bit samples, little-endian
+	s16be   = 0x9010 // Signed 16-bit samples, big-endian
+	s32le   = 0x8020 // 32-bit integer samples, little-endian
+	s32be   = 0x9020 // 32-bit integer samples, big-endian
+	f32le   = 0x8120 // 32-bit float samples, little-endian
+	f32be   = 0x9120 // 32-bit float samples, big-endian
+}
+
 struct SDL_AudioSpec {
-	format   int
+	format   SDL_AudioFormat
 	channels int
 	freq     int
 }
@@ -38,7 +50,6 @@ audio_buf_samples :: 4096
 audio_buf_bytes :: audio_buf_samples * 2
 max_voices :: 6
 
-sdl_audio_s16le :: 0x8010
 sdl_audio_device_default_playback :: u32(0xFFFFFFFF)
 
 wave_pulse :: 0
@@ -68,7 +79,7 @@ fn fsigned() f32 {
 
 fn audio_open() &SDL_AudioStream {
 	spec := SDL_AudioSpec{
-		format:   sdl_audio_s16le
+		format:   .s16le
 		channels: 1
 		freq:     sample_rate
 	}
