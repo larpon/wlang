@@ -44,10 +44,6 @@ pub fn (mut p Parser) fn_type() !types.FnType {
 		break
 	}
 
-	if parameters.len > w.c_max_fn_parameters {
-		return error('(${@FILE_LINE}) parameter list is longer than the allowed ${w.c_max_fn_parameters}')
-	}
-
 	p.expect(.rpar) or {
 		return error('(${@FILE_LINE}) could not parse end of function type expression ${err.msg()}')
 	}

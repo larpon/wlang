@@ -339,6 +339,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 			c.check_expr(mut code_ast, expr.len)
 		}
 		ast.FnExpr {
+			c.check_fn_params_count(mut code_ast, expr)
 			c.check_stmt(mut code_ast, expr.body)
 		}
 		ast.CompTimeExpr {
@@ -369,6 +370,20 @@ fn (c &Cat) check_member_expr(mut code_ast ast.AST, expr ast.MemberExpr) {
 			}
 		}
 	}
+}
+
+// check_fn_params_count checks that the number of parameters in `FnExpr` does not exceed `w.c_max_fn_parameters`.
+fn (c &Cat) check_fn_params_count(mut code_ast ast.AST, expr ast.FnExpr) {
+	user_params := if expr.is_method { expr.params.len - 1 } else { expr.params.len }
+	if user_params <= w.c_max_fn_parameters {
+		return
+	}
+	code_ast.errors << w.make_error(.cat, 'function `${expr.ident}` declares ${user_params} parameters; the maximum is ${w.c_max_fn_parameters}',
+		pos:     expr.pos
+		details: w.Details{
+			text: 'group related parameters into a struct and pass that instead'
+		}
+	)
 }
 
 // check_decl_shadowing checks that a variable declaration does not shadow an identifier already

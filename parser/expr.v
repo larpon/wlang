@@ -792,12 +792,6 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		break
 	}
 
-	if parameters.len > w.c_max_fn_parameters {
-		return p.error_expr('(${@FILE_LINE}) parameter list of "${ident}" is longer than the allowed ${w.c_max_fn_parameters}',
-			pos: start_pos.extend(p.cur().pos())
-		)
-	}
-
 	p.expect(.rpar) or {
 		return p.error_expr('(${@FILE_LINE}) could not parse end of "${ident}" call expression ${err.msg()}',
 			pos: p.cur().pos()
