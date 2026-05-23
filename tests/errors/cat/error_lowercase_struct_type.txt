@@ -1,0 +1,3 @@
+error_lowercase_struct_type.w:1:1: error: struct `mytype` must use PascalCase (e.g. `Mytype`)
+struct mytype {
+~~~~~~

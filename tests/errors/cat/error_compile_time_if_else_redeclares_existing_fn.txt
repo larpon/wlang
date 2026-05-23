@@ -1,0 +1,6 @@
+error_compile_time_if_else_redeclares_existing_fn.w:7:3: error: `$if` branch "x" redeclares an existing Type in the surrounding scope "global.main"
+{
+  x :: 100
+  ~
+details:
+remove the outer "x" declaration, or rename the one inside the `$if` branch

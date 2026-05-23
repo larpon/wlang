@@ -56,21 +56,3 @@ fn test_vm() {
 	}
 	assert true
 }
-
-fn test_vm_errors() {
-	tests_root_path := c_tests_root_path
-	files := os.walk_ext(tests_root_path, '.w')
-	for file in files {
-		if !os.file_name(file).starts_with('error_') {
-			// eprintln('[SKIP] "${file}"...')
-			continue
-		}
-		run(file) or {
-			eprintln('[OK] Correctly errored "${err.msg()}"')
-			continue
-		}
-		eprintln('[ERROR] ${file}')
-		panic('[ERROR] The above test failed')
-	}
-	assert files.len > 0
-}

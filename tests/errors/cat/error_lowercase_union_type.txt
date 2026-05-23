@@ -1,0 +1,3 @@
+error_lowercase_union_type.w:1:1: error: union `myunion` must use PascalCase (e.g. `Myunion`)
+union myunion {
+~~~~~

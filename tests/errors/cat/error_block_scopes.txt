@@ -1,0 +1,4 @@
+error_block_scopes.w:7:5: error: shadowing of existing identifier `b` is not allowed
+:
+    b := 0 // Should error
+    ~

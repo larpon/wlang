@@ -1,0 +1,3 @@
+error_lowercase_enum_type.w:1:1: error: enum `color` must use PascalCase (e.g. `Color`)
+enum color {
+~~~~

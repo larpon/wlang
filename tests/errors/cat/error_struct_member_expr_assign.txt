@@ -1,0 +1,5 @@
+error_struct_member_expr_assign.w:11:10: error: left side of `=` can not be assigned to
+
+
+a + s.f1 = 3 // Should error
+         ~

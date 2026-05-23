@@ -1,0 +1,3 @@
+error_if_expr_no_else.w:1:6: error: `if` expression must have an `else` branch
+x :: if true { 1 }
+     ~~
