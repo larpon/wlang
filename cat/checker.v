@@ -314,6 +314,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 			c.check_expr(mut code_ast, expr.expr)
 		}
 		ast.UnionOrStructInitExpr {
+			c.check_union_or_struct_init_fields(mut code_ast, expr)
 			for kv in expr.fields {
 				c.check_expr(mut code_ast, kv.key)
 				c.check_expr(mut code_ast, kv.value)
@@ -544,6 +545,36 @@ fn (c &Cat) check_branch_ends_with_expr(mut code_ast ast.AST, body_id ast.StmtId
 			code_ast.errors << w.make_error(.cat, '`if` expression branch must end with an expression that produces a value',
 				pos: pos
 			)
+		}
+	}
+}
+
+// check_union_or_struct_init_fields checks that every field supplied in a `<Type>{...}` literal exists on the target struct or union.
+fn (c &Cat) check_union_or_struct_init_fields(mut code_ast ast.AST, expr ast.UnionOrStructInitExpr) {
+	type_opt, _ := c.facts.find_type(expr.type_ident, ScopeKey.from_id(code_ast.scope_id))
+	type_type := type_opt or { return }
+	for kv in expr.fields {
+		key := code_ast.expr(kv.key)
+		if key !is ast.IdentExpr {
+			continue
+		}
+		ident := (key as ast.IdentExpr).value
+		match type_type {
+			types.Struct {
+				if !type_type.has_field(ident) {
+					code_ast.errors << w.make_error(.cat, 'unknown field `${ident}` in struct literal of type `${expr.type_ident}`',
+						pos: (key as ast.IdentExpr).pos
+					)
+				}
+			}
+			types.Union {
+				if !type_type.has_field(ident) {
+					code_ast.errors << w.make_error(.cat, 'unknown field `${ident}` in union literal of type `${expr.type_ident}`',
+						pos: (key as ast.IdentExpr).pos
+					)
+				}
+			}
+			else {}
 		}
 	}
 }
