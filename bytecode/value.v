@@ -95,9 +95,6 @@ pub mut:
 	chunk      Chunk
 	name       string
 	num_locals int
-	// NOTE: This could arguably have been more clean to do via a dedicated OpCode.clone or similar.
-	// For now this works, and is simpler to track and reason about.
-	receiver_by_value bool // when `true`, the receiver arg is a stack copy, not a reference.
 }
 
 // FFISymbol holds data about FFI symbols. Symbols are either functions or constants.
@@ -377,6 +374,49 @@ pub fn (v Value) literal() string {
 		}
 		else {
 			v.str().all_after('(').all_before(')')
+		}
+	}
+}
+
+// deep_copy returns an independent copy of `v`.
+pub fn (v Value) deep_copy() Value {
+	return match v {
+		Struct {
+			mut new_fields := map[string]Value{}
+			for k, val in v.fields {
+				new_fields[k] = val.deep_copy()
+			}
+			Value(Struct{
+				ident:  v.ident
+				fields: new_fields
+			})
+		}
+		FixedArray {
+			mut new_elements := []Value{cap: v.elements.len}
+			for el in v.elements {
+				new_elements << el.deep_copy()
+			}
+			Value(FixedArray{
+				elements: new_elements
+			})
+		}
+		Union {
+			Value(Union{
+				ident: v.ident
+				value: v.value.deep_copy()
+			})
+		}
+		Map {
+			mut new_m := map[string]Value{}
+			for k, val in v.m {
+				new_m[k] = val.deep_copy()
+			}
+			Value(Map{
+				m: new_m
+			})
+		}
+		else {
+			v
 		}
 	}
 }

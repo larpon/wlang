@@ -377,15 +377,16 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 		if !config.refs {
 			if mut obj is types.Var {
 				if mut obj.type is types.TRef {
+					tref_refs := obj.type.refs
 					t, _ := f.find_object_or_error(obj.type.ident, ScopeKey.from_id(obj.type.scope_id),
 						config) or {
 						panic('(${@FILE_LINE}) unknown find_object TRef: ${err.msg()}')
 					}
 					if t is types.Type {
-						obj.type = t
+						obj.type = t.with_refs(t.refs() + tref_refs)
 					} else if t is types.Var {
 						if config.var_refs {
-							obj.type = t.type
+							obj.type = t.type.with_refs(t.type.refs() + tref_refs)
 						}
 					}
 				}
@@ -451,12 +452,12 @@ pub fn (f &Facts) resolve_type(type types.Type, key ScopeKey, opts ResolveTypeOp
 		tref := type as types.TRef
 		resolved_opt, _ := f.find_type(tref.ident, key)
 		if r := resolved_opt {
-			resolved = r
+			resolved = r.with_refs(r.refs() + tref.refs)
 		}
 	}
 	if opts.ptr {
-		if resolved is types.Pointer {
-			return f.resolve_type((resolved as types.Pointer).type, key, opts)
+		if resolved.is_ref() {
+			return f.resolve_type(resolved.with_refs(0), key, opts)
 		}
 	}
 	return resolved
@@ -473,8 +474,8 @@ pub fn (f &Facts) find_type_or_error(ident string, key ScopeKey, config FindConf
 
 // scope_id_of returns the scope_id of the nested scope owned by `t` (where e.g. methods live) or `none` `t` has no associated scope.
 pub fn (f &Facts) scope_id_of(t types.Type, from_key ScopeKey) ?string {
-	if t is types.Pointer {
-		return f.scope_id_of(t.type, from_key)
+	if t.is_ref() {
+		return f.scope_id_of(t.with_refs(0), from_key)
 	}
 	if t is types.TRef {
 		return '${t.scope_id}.${t.ident}'

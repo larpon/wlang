@@ -14,10 +14,9 @@ fn main() {
 '
 
 fn test_import_module_call_return_type() {
-	type_win := types.Pointer{
-		type: types.Struct{
-			ident: 'SDL_Window'
-		}
+	type_win := types.Struct{
+		ident: 'SDL_Window'
+		refs:  1
 	}
 
 	code_and_expected := {

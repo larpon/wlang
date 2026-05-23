@@ -75,6 +75,15 @@ fn ast_method_call(mut a ast.AST, receiver_name string, method_name string, args
 	return ast_call(mut a, member, all_args, scope_id, pos)
 }
 
+fn ast_assign(mut a ast.AST, left ast.ExprId, right ast.ExprId, pos w.Pos) ast.ExprId {
+	return a.make_expr(ast.AssignExpr{
+		pos:      pos
+		left:     left
+		operator: token.make(.assign, '=', pos)
+		right:    right
+	})
+}
+
 // Statements
 
 fn ast_decl(mut a ast.AST, ident string, value ast.ExprId, scope_id string, pos w.Pos) ast.StmtId {

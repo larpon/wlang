@@ -366,8 +366,8 @@ pub fn (mut f Fmt) type(type types.Type) string {
 		types.TRef, types.Deferred {
 			type.ident
 		}
-		types.Pointer, types.Array, types.FixedArray, types.Map, types.FnType, types.String,
-		types.Rune, types.Nil, types.Err, types.FFILib {
+		types.Array, types.FixedArray, types.Map, types.FnType, types.String, types.Rune,
+		types.Nil, types.Err, types.FFILib {
 			type.ident()
 		}
 	}

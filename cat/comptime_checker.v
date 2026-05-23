@@ -180,8 +180,8 @@ fn (c &Cat) check_primitive_receiver(mut code_ast ast.AST, fn_expr ast.FnExpr) {
 		return
 	}
 	receiver := fn_expr.receiver() or { return }
-	recv_type := if receiver.type is types.Pointer {
-		(receiver.type as types.Pointer).type
+	recv_type := if receiver.type.is_ref() {
+		receiver.type.with_refs(0)
 	} else {
 		receiver.type
 	}

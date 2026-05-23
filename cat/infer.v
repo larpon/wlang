@@ -37,7 +37,7 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 				.bool { types.Type(types.primitive(.untyped_bool)) }
 				.integer { types.Type(types.primitive(.untyped_int)) }
 				.float { types.Type(types.primitive(.untyped_float)) }
-				.string, .cstring { types.Type(types.String(0)) }
+				.string, .cstring { types.c_type_string }
 				.rune { types.Type(types.primitive(.untyped_rune)) }
 			}
 		}
@@ -119,11 +119,10 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 							return error('(${@FILE_LINE}) `&${right.type_ident}{}`: ${err.msg()}')
 						}
 						if type_opt is types.Struct || type_opt is types.Union {
-							return types.Type(types.Pointer{
-								type: types.TRef{
-									scope_id: scope_def.name
-									ident:    right.type_ident
-								}
+							return types.Type(types.TRef{
+								scope_id: scope_def.name
+								ident:    right.type_ident
+								refs:     1
 							})
 						}
 						return error('expected struct or union type for "${right.type_ident}" got "${type_opt.type_name().all_after_last('.')}" instead')
@@ -131,15 +130,11 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 					if right is ast.IdentExpr {
 						var_opt, _ := c.facts.find_var(right.value, key)
 						if v := var_opt {
-							return types.Type(types.Pointer{
-								type: v.type
-							})
+							return v.type.with_refs(v.type.refs() + 1)
 						}
 					}
 					if right is ast.ArrayInitExpr && right.is_fixed {
-						return types.Type(types.Pointer{
-							type: right.type
-						})
+						return right.type.with_refs(right.type.refs() + 1)
 					}
 					return error('(${@FILE_LINE}) `&` prefix on ${right.type_name()} not supported here')
 				}
@@ -165,7 +160,22 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 					}
 				}
 			}
-			return error('(${@FILE_LINE}) type inference for MemberExpr (non-enum) is not implemented')
+			// `<expr>.<field>` expression field access
+			left_type := c.infer_type_from_expr(code_ast, key, left) or {
+				return error('(${@FILE_LINE}) MemberExpr: could not infer type of left side: ${err.msg()}')
+			}
+			resolved := c.facts.resolve_type(left_type, key, ptr: true).unwrap_alias()
+			if resolved is types.Struct {
+				if resolved.has_field(expr.ident) {
+					return resolved.get_field_type(expr.ident)
+				}
+			}
+			if resolved is types.Union {
+				if resolved.has_field(expr.ident) {
+					return resolved.get_field_type(expr.ident)
+				}
+			}
+			return error('(${@FILE_LINE}) type inference for MemberExpr on ${resolved.type_name()} not implemented')
 		}
 		ast.CallExpr {
 			callee := code_ast.expr(expr.callee)
@@ -364,8 +374,8 @@ fn (c &Cat) infer_index_expr(code_ast &ast.AST, key ScopeKey, expr ast.IndexExpr
 	if resolved is types.FixedArray {
 		return resolved.value_type
 	}
-	if resolved is types.Pointer {
-		inner := resolved.type.unwrap_alias()
+	if resolved.is_ref() {
+		inner := resolved.with_refs(0).unwrap_alias()
 		if inner is types.FixedArray {
 			return inner.value_type
 		}

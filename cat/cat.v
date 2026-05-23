@@ -373,7 +373,7 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 					}
 
 					for parameter in fn_expr.params {
-						if parameter.type !is types.Primitive && parameter.type !is types.Pointer {
+						if parameter.type !is types.Primitive && parameter.type.refs() == 0 {
 							type_fqi := '${stmt.scope_id}.${parameter.type.ident(ptr: false)}'
 							c.facts.solver.add_once('${type_fqi}.${stmt.ident}', [
 								type_fqi,
@@ -663,9 +663,6 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 								)
 							}
 						}
-						ast.MemberExpr {
-							// Nested member call (e.g., o.inner.method()) is visited separately in flat iteration, no extra tracking needed.
-						}
 						ast.BasicLitExpr {
 							lit_type := c.infer_type(code_ast, callee_left) or {
 								panic('(${@FILE_LINE}) could not infer type of `BasicLitExpr`')
@@ -700,6 +697,26 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 										}
 									}
 								}
+							}
+						}
+						ast.MemberExpr, ast.IndexExpr, ast.GroupExpr {
+							recv_type := c.infer_type_from_expr(code_ast, key, callee_left) or {
+								continue
+							}
+							resolved := facts.resolve_type(recv_type, key, ptr: true)
+							if resolved is types.Struct || resolved is types.Union
+								|| resolved is types.Enum || resolved is types.Alias {
+								type_opt, type_scope := facts.find_type(resolved.ident(),
+									key, module_scopes: true)
+								if type_opt != none {
+									sident_scope_id := '${type_scope.name}.${resolved.ident()}.${callee.ident}'
+									facts.update_usage(call_expr.scope_id, sident_scope_id,
+										rt_calls: 1
+									)
+								}
+							} else {
+								c.track_builtin_member_use(resolved, key, callee.ident,
+									call_expr.scope_id, rt_calls: 1)
 							}
 						}
 						else {

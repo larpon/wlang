@@ -325,27 +325,10 @@ pub fn (mut v VM) call(callee bc.Closure, arg_count int) ! {
 		v.disassemble(bc.Value(callee).debug(), callee.fun.chunk)
 	}
 	mut frame := v.new_frame(callee, v.stack_ip - arg_count)!
-	// pass-by-value receiver: clone the receiver so mutations don't affect the caller's copy
-	if callee.fun.receiver_by_value {
-		receiver := v.stack[frame.bp]
-		if receiver is bc.Struct {
-			v.stack[frame.bp] = bc.Struct{
-				ident:  receiver.ident
-				fields: receiver.fields.clone()
-			}
-		} else if receiver is bc.FixedArray {
-			v.stack[frame.bp] = bc.FixedArray{
-				elements: receiver.elements.clone()
-			}
-		} else if receiver is bc.Pointer {
-			heap_val := dereference_pointer(receiver as bc.Pointer)
-			if heap_val is bc.Struct {
-				v.stack[frame.bp] = bc.Struct{
-					ident:  heap_val.ident
-					fields: heap_val.fields.clone()
-				}
-			}
-		}
+	// Default is pass-by-value (copy) except for references/pointers
+	for i in 0 .. arg_count {
+		si := frame.bp + i
+		v.stack[si] = v.stack[si].deep_copy()
 	}
 	// Propagate context from caller to callee (clone fields for scoped semantics)
 	// TODO: this allows for custom comptime fields, do we want this - and do we want it in the Frame even?
@@ -835,7 +818,7 @@ pub fn (mut v VM) execute() !Result {
 				// 	v.runtime_error('(${@FILE_LINE}) ${instruction} redefinition of variable "${ident}" = "${already_defined.literal()}"')
 				// 	return .runtime_error
 				// }
-				value := v.stack_pop()
+				value := v.stack_pop().deep_copy()
 				v.globals[index] = value
 				$if debug_execution ? {
 					eprint('${v.instruction_header(frame, instruction)}')
@@ -862,7 +845,7 @@ pub fn (mut v VM) execute() !Result {
 			}
 			.set_local {
 				slot := frame.read_byte()
-				local := v.stack_pop()
+				local := v.stack_pop().deep_copy()
 				stack_index := frame.bp + int(slot)
 				$if debug_execution ? {
 					eprintln('${v.instruction_header(frame, instruction)} stack[${frame.bp}+${slot}=${stack_index}] = ${local.debug()}')
@@ -1048,7 +1031,7 @@ pub fn (mut v VM) execute() !Result {
 				}
 			}
 			.member_set {
-				value := v.stack_pop()
+				value := v.stack_pop().deep_copy()
 				member_val := v.stack_pop()
 				mut left := v.stack_pop()
 				if mut left is bc.FixedArray && member_val is int {

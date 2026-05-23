@@ -65,9 +65,8 @@ pub fn (mut p Parser) type() types.Type {
 	if p.match(.key_fn) {
 		return p.fn_type() or { return p.error_type('(${@FILE_LINE}) ${err.msg()}', pos: pos) }
 	} else if p.match(.amp) {
-		return types.Pointer{
-			type: p.type()
-		}
+		inner := p.type()
+		return inner.with_refs(inner.refs() + 1)
 	} else if p.match(.lsbr) {
 		// `[]Type` -> dynamic array. `[<expr>]Type` -> fixed-size array.
 		if p.match(.rsbr) {

@@ -79,19 +79,13 @@ fn test_cast_to_reference_types() {
 	// `&Type(<expr>)` casts produce a `Pointer<...>` type for the variable
 	code_and_expected := {
 		'a :: &void(0)': [
-			asserts.make_var_type_check(scope_search, 'a', scope_defined, types.Pointer{
-				type: types.c_type_void
-			}),
+			asserts.make_var_type_check(scope_search, 'a', scope_defined, types.c_type_void.ref()),
 		]
 		'a :: &u8(0)':   [
-			asserts.make_var_type_check(scope_search, 'a', scope_defined, types.Pointer{
-				type: types.primitive(.u8)
-			}),
+			asserts.make_var_type_check(scope_search, 'a', scope_defined, types.Type(types.primitive(.u8)).ref()),
 		]
 		'a :: &i32(0)':  [
-			asserts.make_var_type_check(scope_search, 'a', scope_defined, types.Pointer{
-				type: types.primitive(.i32)
-			}),
+			asserts.make_var_type_check(scope_search, 'a', scope_defined, types.Type(types.primitive(.i32)).ref()),
 		]
 	}
 	asserts.expect_types(code_and_expected)!

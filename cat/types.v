@@ -488,36 +488,34 @@ fn (c Cat) resolve_type(t types.Type, from_key ScopeKey) types.Type {
 				value_type: c.resolve_type(t.value_type, from_key)
 				len:        t.len
 				len_expr:   t.len_expr
+				refs:       t.refs
 			})
 		}
 		types.Deferred {
 			lookup_key := if t.scope_id != '' { ScopeKey.from_id(t.scope_id) } else { from_key }
 			type_opt, _ := c.facts.find_type(t.ident, lookup_key)
 			if resolved := type_opt {
-				resolved
+				resolved.with_refs(resolved.refs() + t.refs)
 			} else {
 				var_opt, _ := c.facts.find_var(t.ident, lookup_key)
 				if v := var_opt {
-					v.type
+					v.type.with_refs(v.type.refs() + t.refs)
 				} else {
 					t
 				}
 			}
 		}
-		types.Pointer {
-			types.Type(types.Pointer{
-				type: c.resolve_type(t.type, from_key)
-			})
-		}
 		types.Array {
 			types.Type(types.Array{
 				value_type: c.resolve_type(t.value_type, from_key)
+				refs:       t.refs
 			})
 		}
 		types.Alias {
 			types.Type(types.Alias{
 				ident:       t.ident
 				target_type: c.resolve_type(t.target_type, from_key)
+				refs:        t.refs
 			})
 		}
 		types.Struct {
@@ -531,6 +529,7 @@ fn (c Cat) resolve_type(t types.Type, from_key ScopeKey) types.Type {
 			types.Type(types.Struct{
 				ident:  t.ident
 				fields: fields
+				refs:   t.refs
 			})
 		}
 		types.Union {
@@ -544,6 +543,7 @@ fn (c Cat) resolve_type(t types.Type, from_key ScopeKey) types.Type {
 			types.Type(types.Union{
 				ident:  t.ident
 				fields: fields
+				refs:   t.refs
 			})
 		}
 		types.FnType {
@@ -563,6 +563,7 @@ fn (c Cat) resolve_type(t types.Type, from_key ScopeKey) types.Type {
 				params:      params
 				return_type: rt
 				foreign:     t.foreign
+				refs:        t.refs
 			})
 		}
 		else {
@@ -680,14 +681,11 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 			scope_id: scope_key.id()
 			ident:    receiver.type.ident(ptr: false)
 		}
-		body_scope.insert_var(receiver.ident, if receiver.type is types.Pointer {
-			types.Type(types.Pointer{
-				type: base_tref
-			})
-		} else if receiver.type is types.Array || receiver.type is types.FixedArray {
+		body_scope.insert_var(receiver.ident, if receiver.type is types.Array
+			|| receiver.type is types.FixedArray {
 			types.Type(receiver.type)
 		} else {
-			types.Type(base_tref)
+			types.Type(base_tref).with_refs(receiver.type.refs())
 		})!
 	}
 	for i, parameter in ast_params {
@@ -783,18 +781,15 @@ fn (c &Cat) deferred_to_ref(t types.Type, from_key ScopeKey) types.Type {
 			return types.TRef{
 				scope_id: scope_def.name
 				ident:    t.ident
+				refs:     t.refs
 			}
 		}
 		return t
 	}
-	if t is types.Pointer {
-		return types.Pointer{
-			type: c.deferred_to_ref(t.type, from_key)
-		}
-	}
 	if t is types.Array {
 		return types.Array{
 			value_type: c.deferred_to_ref(t.value_type, from_key)
+			refs:       t.refs
 		}
 	}
 	return t
@@ -1115,43 +1110,51 @@ fn (mut c Cat) inject_method_receivers_in_expr(mut code_ast ast.AST, expr_id ast
 	}
 }
 
-// is_method_call returns `true` when `callee.ident` is a method on the type of `callee.left`, otherwise `false`.
+// is_method_call returns `true` when `callee.ident` is a method on the type of `callee.left`.
 fn (c &Cat) is_method_call(code_ast &ast.AST, scope_id string, callee ast.MemberExpr) bool {
+	if code_ast.expr(callee.left) is ast.ContextExpr {
+		return true
+	}
+	c.resolve_method_fn_type(code_ast, scope_id, callee) or { return false }
+	return true
+}
+
+// resolve_method_fn_type returns the `FnType` of the method referenced by `callee` or `none`.
+fn (c &Cat) resolve_method_fn_type(code_ast &ast.AST, scope_id string, callee ast.MemberExpr) ?types.FnType {
 	left_expr := code_ast.expr(callee.left)
 	key := ScopeKey.from_id(scope_id)
 	if left_expr is ast.IdentExpr {
-		// `mod.fn()` (mod is an imported module alias) is not a method call.
 		if left_expr.value in c.facts.stats.all_imports {
-			return false
+			return none
 		}
-		// `obj.fnptrfield()` (field is a fn-ptr on a struct/union) is not a method call.
 		if v_opt, _ := c.facts.find_var_or_error(left_expr.value, key) {
 			resolved := c.facts.resolve_type(v_opt.type, key, ptr: true)
 			if resolved.is_fn_ptr_field(callee.ident) {
-				return false
+				return none
 			}
 		}
 	}
-	// ContextExpr.method() is always a method call on the context type.
-	if left_expr is ast.ContextExpr {
-		return true
-	}
-	receiver_type := c.infer_type_from_expr(code_ast, key, left_expr) or { return false }
+	receiver_type := c.infer_type_from_expr(code_ast, key, left_expr) or { return none }
 	resolved := c.resolve_type(receiver_type.default_type(), key)
-	// NOTE: User methods live at `<scope>.[]Type` / `<scope>.[<length expr>]<Type>`.
 	if resolved is types.Array || resolved is types.FixedArray {
-		if _ := c.facts.scope_id_of_user_array_method(key, resolved.ident(), callee.ident) {
-			return true
+		if mid := c.facts.scope_id_of_user_array_method(key, resolved.ident(), callee.ident) {
+			ms_key := ScopeKey.from_id(mid.all_before_last('.'))
+			if t_opt, _ := c.facts.find_type_or_error(callee.ident, ms_key, var_refs: false) {
+				ft := t_opt.unwrap_alias()
+				if ft is types.FnType {
+					return ft
+				}
+			}
 		}
 	}
 	if method_scope_id := c.facts.scope_id_of(resolved, key) {
 		ms_key := ScopeKey.from_id(method_scope_id)
-		type_opt, _ := c.facts.find_type(callee.ident, ms_key, var_refs: false)
-		if t := type_opt {
-			if t is types.FnType {
-				return true
+		if t_opt, _ := c.facts.find_type_or_error(callee.ident, ms_key, var_refs: false) {
+			ft := t_opt.unwrap_alias()
+			if ft is types.FnType {
+				return ft
 			}
 		}
 	}
-	return false
+	return none
 }

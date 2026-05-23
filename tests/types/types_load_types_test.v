@@ -42,7 +42,7 @@ fn main() {
 }'
 
 fn test_load_types() {
-	type_string := types.String(0)
+	type_string := types.String{}
 
 	type_fn := types.FnType{
 		return_type: type_string

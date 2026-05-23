@@ -48,9 +48,7 @@ fn test_fn_type_expr_pointer_return() {
 							type:  types.primitive(.usize)
 						},
 					]
-					return_type: types.Pointer{
-						type: types.c_type_void
-					}
+					return_type: types.c_type_void.ref()
 				}
 			},
 		]
@@ -69,9 +67,7 @@ fn test_fn_type_alias() {
 		params:      [
 			types.Parameter{
 				ident: ''
-				type:  types.Pointer{
-					type: types.primitive(.int)
-				}
+				type:  types.Type(types.primitive(.int)).ref()
 			},
 		]
 		return_type: types.primitive(.f32)
@@ -175,7 +171,7 @@ fn test_fn_type_alias_signatures() {
 	alias_fn_ptrint_r_f32 := types.Alias{
 		ident:       'FnPtrIntRF32'
 		target_type: types.FnType{
-			params:      [mk_param(types.Pointer{ type: types.primitive(.int) })]
+			params:      [mk_param(types.Type(types.primitive(.int)).ref())]
 			return_type: types.primitive(.f32)
 		}
 	}
@@ -184,12 +180,10 @@ fn test_fn_type_alias_signatures() {
 		ident:       'FnPtrIntPtrF64RPtrVoid'
 		target_type: types.FnType{
 			params:      [
-				mk_param(types.Pointer{ type: types.primitive(.int) }),
-				mk_param(types.Pointer{ type: types.primitive(.f64) }),
+				mk_param(types.Type(types.primitive(.int)).ref()),
+				mk_param(types.Type(types.primitive(.f64)).ref()),
 			]
-			return_type: types.Pointer{
-				type: types.c_type_void
-			}
+			return_type: types.c_type_void.ref()
 		}
 	}
 
@@ -197,9 +191,7 @@ fn test_fn_type_alias_signatures() {
 		ident:       'FnIntRPtrInt'
 		target_type: types.FnType{
 			params:      [mk_param(types.primitive(.int))]
-			return_type: types.Pointer{
-				type: types.primitive(.int)
-			}
+			return_type: types.Type(types.primitive(.int)).ref()
 		}
 	}
 

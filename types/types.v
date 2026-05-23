@@ -5,13 +5,13 @@ module types
 import w
 // import w.ast
 
-pub const c_type_nil = Type(Nil(`\0`))
-pub const c_type_void = Type(Void(0))
+pub const c_type_nil = Type(Nil{})
+pub const c_type_void = Type(Void{})
 pub const c_type_unknown = Type(Primitive{
 	type: .unknown
 })
-pub const c_type_string = Type(String(0))
-pub const c_type_rune = Type(Rune(0))
+pub const c_type_string = Type(String{})
+pub const c_type_rune = Type(Rune{})
 
 pub type Type = Err
 	| TRef
@@ -19,7 +19,6 @@ pub type Type = Err
 	| Nil
 	| Void
 	| Primitive
-	| Pointer
 	| Array
 	| FixedArray
 	| FnType
@@ -32,6 +31,140 @@ pub type Type = Err
 	| Alias
 	| FFILib
 
+// refs returns the `&` (reference) depth of `t` - `T` is `0`, `&T` is `1`, `&&T` is `2`, etc.
+pub fn (t Type) refs() u8 {
+	return match t {
+		Err, TRef, Deferred, Nil, Void, Primitive, Array, FixedArray, FnType, Map, String, Rune,
+		Struct, Union, Enum, Alias, FFILib {
+			t.refs
+		}
+	}
+}
+
+// is_ref returns `true` when `t` is a reference type (`&T`, `&&T`, ...).
+pub fn (t Type) is_ref() bool {
+	return t.refs() > 0
+}
+
+// with_refs returns a copy of `t` with its reference depth set to `n`.
+pub fn (t Type) with_refs(n u8) Type {
+	return match t {
+		Err {
+			Type(Err{
+				...t
+				refs: n
+			})
+		}
+		TRef {
+			Type(TRef{
+				...t
+				refs: n
+			})
+		}
+		Deferred {
+			Type(Deferred{
+				...t
+				refs: n
+			})
+		}
+		Nil {
+			Type(Nil{
+				refs: n
+			})
+		}
+		Void {
+			Type(Void{
+				refs: n
+			})
+		}
+		Primitive {
+			Type(Primitive{
+				...t
+				refs: n
+			})
+		}
+		Array {
+			Type(Array{
+				...t
+				refs: n
+			})
+		}
+		FixedArray {
+			Type(FixedArray{
+				...t
+				refs: n
+			})
+		}
+		FnType {
+			Type(FnType{
+				...t
+				refs: n
+			})
+		}
+		Map {
+			Type(Map{
+				...t
+				refs: n
+			})
+		}
+		String {
+			Type(String{
+				refs: n
+			})
+		}
+		Rune {
+			Type(Rune{
+				refs: n
+			})
+		}
+		Struct {
+			Type(Struct{
+				...t
+				refs: n
+			})
+		}
+		Union {
+			Type(Union{
+				...t
+				refs: n
+			})
+		}
+		Enum {
+			Type(Enum{
+				...t
+				refs: n
+			})
+		}
+		Alias {
+			Type(Alias{
+				...t
+				refs: n
+			})
+		}
+		FFILib {
+			Type(FFILib{
+				...t
+				refs: n
+			})
+		}
+	}
+}
+
+// unref returns `t` with its reference depth decremented by one (saturating at `0`).
+// Equivalent to "dereference one level" at the type level.
+pub fn (t Type) unref() Type {
+	r := t.refs()
+	if r == 0 {
+		return t
+	}
+	return t.with_refs(r - 1)
+}
+
+// ref returns `t` with its reference depth incremented by one - equivalent to applying one `&`.
+pub fn (t Type) ref() Type {
+	return t.with_refs(t.refs() + 1)
+}
+
 @[params]
 pub struct IdentOptions {
 pub:
@@ -39,31 +172,44 @@ pub:
 }
 
 pub fn (t Type) ident(ido IdentOptions) string {
+	bare := match t {
+		Primitive, Nil, Void, Array, FixedArray, FnType, Map, String, Rune, Struct, Union, Enum,
+		Alias, Err, TRef, Deferred, FFILib {
+			t.ident()
+		}
+	}
 	if !ido.ptr {
-		match t {
-			Pointer {
-				return t.type.ident(ido)
-			}
-			else {}
-		}
+		return bare
 	}
-	match t {
-		Primitive, Nil, Void, Pointer, Array, FixedArray, FnType, Map, String, Rune, Struct, Union,
-		Enum, Alias, Err, TRef, Deferred, FFILib {
-			return t.ident()
-		}
+	r := t.refs()
+	if r == 0 {
+		return bare
 	}
+	mut out := ''
+	for _ in 0 .. r {
+		out += '&'
+	}
+	return out + bare
 }
 
 pub fn (t Type) debug() string {
-	match t {
-		Primitive, Nil, Pointer, Array, FixedArray, Map, String, Rune, Err, FFILib {
-			return t.ident()
+	bare := match t {
+		Primitive, Nil, Array, FixedArray, Map, String, Rune, Err, FFILib {
+			t.ident()
 		}
 		Void, FnType, Struct, Union, Enum, Alias, TRef, Deferred {
-			return t.debug()
+			t.debug()
 		}
 	}
+	r := t.refs()
+	if r == 0 {
+		return bare
+	}
+	mut out := ''
+	for _ in 0 .. r {
+		out += '&'
+	}
+	return out + bare
 }
 
 pub fn (t Type) is_unknown() bool {
@@ -96,15 +242,11 @@ pub fn (obj &Object) type() Type {
 	}
 }
 
-pub struct Pointer {
-pub:
-	type Type
-}
-
 pub struct TRef {
 pub mut:
 	scope_id string
 	ident    string
+	refs     u8
 }
 
 // Deferred represents an unknown type that needs to be resolved later.
@@ -112,11 +254,13 @@ pub struct Deferred {
 pub mut:
 	scope_id string
 	ident    string
+	refs     u8
 }
 
 pub struct Err {
 pub mut:
 	value w.WError
+	refs  u8
 }
 
 pub fn primitive(t w.Type) Primitive {
@@ -131,6 +275,8 @@ pub struct Primitive {
 pub:
 	type w.Type
 	size u8
+pub mut:
+	refs u8
 }
 
 // is_untyped returns `true` if `t` is an untyped primitive.
@@ -159,9 +305,6 @@ pub fn (t Type) has_deferred(config HasDeferredConfig) bool {
 	return match t {
 		Deferred {
 			!config.fixed_array_only
-		}
-		Pointer {
-			t.type.has_deferred(config)
 		}
 		Array {
 			t.value_type.has_deferred(config)
@@ -224,7 +367,8 @@ pub fn (actual Type) can_be_assigned_to(expected Type) bool {
 	if kind := act.untyped_kind() {
 		return exp.accepts_untyped(kind)
 	}
-	if act is Nil && (exp is FnType || exp is Pointer) {
+	// `nil` is assignable to any reference-typed slot (any `&T`) and to any function type.
+	if act is Nil && (exp is FnType || exp.is_ref()) {
 		return true
 	}
 	if exp is FnType && act is FnType {
@@ -274,6 +418,8 @@ pub fn (p Primitive) as_type() Type {
 pub struct Array {
 pub:
 	value_type Type
+pub mut:
+	refs u8
 }
 
 // FixedArray represents a stack-allocated `[<length expr>]<Type>` value type with compile-time known length.
@@ -283,6 +429,7 @@ pub mut:
 	value_type Type
 	len        int = -1
 	len_expr   u32 // ast.ExprId of the length expression
+	refs       u8
 }
 
 pub struct Parameter {
@@ -304,12 +451,16 @@ pub:
 	// captures    []string
 	return_type ?Type
 	foreign     ?Foreign
+pub mut:
+	refs u8
 }
 
 pub struct Map {
 pub:
 	key_type   Type
 	value_type Type
+pub mut:
+	refs u8
 }
 
 pub struct Field {
@@ -325,6 +476,7 @@ pub:
 	ident string
 pub mut:
 	fields []Field
+	refs   u8
 }
 
 pub fn (s Struct) get_field_type(ident string) Type {
@@ -355,6 +507,7 @@ pub:
 	ident string
 pub mut:
 	fields []Field
+	refs   u8
 }
 
 pub fn (u Union) get_field_type(ident string) Type {
@@ -399,6 +552,8 @@ pub struct FFILib {
 pub:
 	lib  string // system lib name (e.g. 'libm') or user-supplied path (e.g. './libSDL3.so')
 	type w.FFILibType
+pub mut:
+	refs u8
 }
 
 pub fn (f FFILib) ident() string {
@@ -406,10 +561,25 @@ pub fn (f FFILib) ident() string {
 	return 'ffi_lib(${f.lib})'
 }
 
-pub type String = u8
-pub type Rune = u8
-pub type Void = u8
-pub type Nil = u8
+pub struct String {
+pub mut:
+	refs u8
+}
+
+pub struct Rune {
+pub mut:
+	refs u8
+}
+
+pub struct Void {
+pub mut:
+	refs u8
+}
+
+pub struct Nil {
+pub mut:
+	refs u8
+}
 
 pub fn (tr TRef) ident() string {
 	return tr.ident
@@ -535,10 +705,6 @@ pub fn (n Nil) ident() string {
 	return 'nil'
 }
 
-pub fn (p Pointer) ident() string {
-	return '&${p.type.ident()}'
-}
-
 pub fn (v Void) ident() string {
 	return w.c_builtin_void_ident
 }
@@ -566,6 +732,7 @@ pub:
 	ident string
 pub mut:
 	target_type Type
+	refs        u8
 }
 
 pub fn (a Alias) ident() string {
@@ -588,6 +755,7 @@ pub:
 	as_type w.Type // default .int; only integer primitives allowed
 pub mut:
 	fields []EnumField
+	refs   u8
 }
 
 pub fn (e Enum) ident() string {

@@ -132,8 +132,8 @@ fn cast_targets_bool(t types.Type) bool {
 	if t is types.Primitive {
 		return t.type == .bool
 	}
-	if t is types.Pointer {
-		inner := t.type
+	if t.is_ref() {
+		inner := t.with_refs(0)
 		if inner is types.Primitive {
 			return inner.type == .bool
 		}
@@ -359,8 +359,8 @@ fn (c &Cat) check_member_expr(mut code_ast ast.AST, expr ast.MemberExpr) {
 			var_opt, _ := c.facts.find_var(indexed.value, key)
 			if var_obj := var_opt {
 				resolved := c.facts.resolve_type(var_obj.type, key, ptr: false)
-				if resolved is types.Pointer {
-					inner := resolved.type.unwrap_alias()
+				if resolved.is_ref() {
+					inner := resolved.with_refs(0).unwrap_alias()
 					if inner !is types.Struct && inner !is types.Union {
 						code_ast.errors << w.make_error(.cat, 'member access on pointer index is not supported; `${indexed.value}[i]` returns a byte, not a struct',
 							pos: expr.pos

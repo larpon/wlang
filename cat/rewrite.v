@@ -13,6 +13,18 @@ $if time_cat ? || time_all ? {
 	import time
 }
 
+const c_tmp_arr_deref_prefix = '__arr_deref_'
+const c_tmp_arr_expr_prefix = '__arr_expr_'
+const c_tmp_arr_init_prefix = '__arr_init_'
+const c_tmp_arr_insert_prefix = '__arr_insert_'
+const c_tmp_arr_push_prefix = '__arr_push_'
+const c_tmp_arr_set_prefix = '__arr_set_'
+const c_tmp_for_arr_prefix = '__for_arr_'
+const c_tmp_for_idx_prefix = '__for_idx_'
+const c_tmp_for_len_prefix = '__for_len_'
+const c_tmp_heap_prefix = '__heap_'
+const c_tmp_method_recv_prefix = '__method_recv_'
+
 pub struct DeclStmtSortInfo {
 pub mut:
 	decl_stmt ast.DeclStmt
@@ -155,7 +167,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 					// Desugar `x := arr.pop()` to `__ptr := arr.pop(); x := &&__ptr`
 					pos := stmt.pos
 					scope_id := stmt.scope_id
-					tmp_ident := '__arr_deref_${counter}'
+					tmp_ident := '${c_tmp_arr_deref_prefix}${counter}'
 					unsafe {
 						*counter += 1
 					}
@@ -202,7 +214,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 								pos := expr.operator.pos()
 
 								// Desugar `arr << val` to `__tmp := right; arr.push(&__tmp)`
-								tmp_ident := '__arr_push_${counter}'
+								tmp_ident := '${c_tmp_arr_push_prefix}${counter}'
 								unsafe {
 									*counter += 1
 								}
@@ -239,7 +251,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 								// Desugar `arr[i] = val` to `__tmp := val; arr.set(i, &__tmp)`
 								scope_id := target.scope_id
 								pos := expr.operator.pos()
-								tmp_ident := '__arr_set_${counter}'
+								tmp_ident := '${c_tmp_arr_set_prefix}${counter}'
 								unsafe {
 									*counter += 1
 								}
@@ -278,7 +290,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 									if inner is ast.UnionOrStructInitExpr && expr.args.len >= 3 {
 										// `a.insert(i, &Type{})` -> `__tmp := &Type{}; a.insert(i, &__tmp)`
 										// Keep the &Type{} so rewrite_heap_struct_inits makes __tmp a pointer
-										tmp_ident := '__arr_insert_${counter}'
+										tmp_ident := '${c_tmp_arr_insert_prefix}${counter}'
 										unsafe {
 											*counter += 1
 										}
@@ -296,7 +308,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 										continue
 									}
 								} else if !already_addr_of {
-									tmp_ident := '__arr_insert_${counter}'
+									tmp_ident := '${c_tmp_arr_insert_prefix}${counter}'
 									unsafe {
 										*counter += 1
 									}
@@ -470,7 +482,7 @@ fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.E
 			if expr.is_fixed {
 				// NOTE: Fixed-size arrays should be stack-allocated (but W's VM uses the heap for all `Value`s).
 			} else {
-				arr_ident := '__arr_expr_${counter}'
+				arr_ident := '${c_tmp_arr_expr_prefix}${counter}'
 				unsafe {
 					*counter += 1
 				}
@@ -555,7 +567,7 @@ fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, sco
 	for elem_expr_id in expr.exprs {
 		stmts << c.extract_array_inits_from_expr(mut code_ast, elem_expr_id, scope_id,
 			elem_size, mut counter)
-		tmp_ident := '__arr_init_${counter}'
+		tmp_ident := '${c_tmp_arr_init_prefix}${counter}'
 		unsafe {
 			*counter += 1
 		}
@@ -606,7 +618,7 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 		counter)
 
 	// __for_arr_N := <iterable>
-	arr_tmp := '__for_arr_${counter}'
+	arr_tmp := '${c_tmp_for_arr_prefix}${counter}'
 	unsafe {
 		*counter += 1
 	}
@@ -634,7 +646,7 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 	}
 
 	// __for_len_N := __for_arr_N.len
-	len_tmp := '__for_len_${counter}'
+	len_tmp := '${c_tmp_for_len_prefix}${counter}'
 	unsafe {
 		*counter += 1
 	}
@@ -651,7 +663,7 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 	// index ident: `<key>`, unless '' or `_` (ignore)
 	is_generated_idx := stmt.key_ident == '' || stmt.key_ident == w.c_ignore_ident
 	idx_ident := if is_generated_idx {
-		gen := '__for_idx_${counter}'
+		gen := '${c_tmp_for_idx_prefix}${counter}'
 		unsafe {
 			*counter += 1
 		}
@@ -820,7 +832,7 @@ fn (mut c Cat) try_rewrite_heap_decl(mut code_ast ast.AST, stmt_id ast.StmtId, s
 fn (mut c Cat) desugar_heap_fixed_array_init(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.DeclStmt, expr ast.PrefixExpr, right ast.ArrayInitExpr, mut counter &int) []ast.StmtId {
 	pos := stmt.pos
 	scope_id := stmt.scope_id
-	tmp_ident := '__heap_${counter}'
+	tmp_ident := '${c_tmp_heap_prefix}${counter}'
 	unsafe {
 		*counter += 1
 	}
@@ -859,7 +871,7 @@ fn (mut c Cat) try_rewrite_heap_assign(mut code_ast ast.AST, stmt_id ast.StmtId,
 
 	pos := stmt.pos
 	scope_id := left_ident.scope_id
-	tmp_ident := '__heap_${counter}'
+	tmp_ident := '${c_tmp_heap_prefix}${counter}'
 	unsafe {
 		*counter += 1
 	}
@@ -895,7 +907,7 @@ fn (mut c Cat) try_rewrite_heap_assign(mut code_ast ast.AST, stmt_id ast.StmtId,
 fn (mut c Cat) desugar_heap_init(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.DeclStmt, expr ast.PrefixExpr, right ast.UnionOrStructInitExpr, mut counter &int) []ast.StmtId {
 	pos := stmt.pos
 	scope_id := stmt.scope_id
-	tmp_ident := '__heap_${counter}'
+	tmp_ident := '${c_tmp_heap_prefix}${counter}'
 	unsafe {
 		*counter += 1
 	}
@@ -935,6 +947,8 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	c.rewrite_alias_calls(mut code_ast)
 	c.rewrite_array_exprs(mut code_ast)
 	c.rewrite_heap_struct_inits(mut code_ast)
+	mut method_recv_counter := 0
+	code_ast.body = c.rewrite_method_receivers(mut code_ast, code_ast.body, mut &method_recv_counter)
 
 	mut fn_decls := []DeclStmtSortInfo{}
 
@@ -1212,4 +1226,268 @@ fn make_context_init_stmt(mut code_ast ast.AST, scope_id string) ast.StmtId {
 			})
 		})
 	})
+}
+
+// rewrite_method_receivers rewrites each method call receiver to match first param.
+pub fn (mut c Cat) rewrite_method_receivers(mut code_ast ast.AST, body []ast.StmtId, mut counter &int) []ast.StmtId {
+	mut new_body := []ast.StmtId{cap: body.len}
+	for stmt_id in body {
+		stmt := code_ast.stmt(stmt_id)
+		match stmt {
+			ast.DeclStmt {
+				value := code_ast.expr(stmt.value)
+				if value is ast.FnExpr && value.body != ast.c_nothing {
+					c.rewrite_method_receivers_nested_body(mut code_ast, value.body, mut
+						counter)
+				}
+				pre, post := c.rewrite_method_receivers_in_expr(mut code_ast, stmt.value,
+					stmt.scope_id, stmt.pos, mut counter)
+				new_body << pre
+				new_body << stmt_id
+				new_body << post
+			}
+			ast.ExprStmt {
+				pre, post := c.rewrite_method_receivers_in_expr(mut code_ast, stmt.expr,
+					code_ast.scope_id, stmt.pos, mut counter)
+				new_body << pre
+				new_body << stmt_id
+				new_body << post
+			}
+			ast.AssertStmt {
+				pre, post := c.rewrite_method_receivers_in_expr(mut code_ast, stmt.expr,
+					code_ast.scope_id, stmt.pos, mut counter)
+				new_body << pre
+				new_body << stmt_id
+				new_body << post
+			}
+			ast.PrintStmt {
+				pre, post := c.rewrite_method_receivers_in_expr(mut code_ast, stmt.expr,
+					code_ast.scope_id, stmt.pos, mut counter)
+				new_body << pre
+				new_body << stmt_id
+				new_body << post
+			}
+			ast.ReturnStmt {
+				if stmt.expr != ast.c_nothing {
+					pre, post := c.rewrite_method_receivers_in_expr(mut code_ast, stmt.expr,
+						code_ast.scope_id, stmt.pos, mut counter)
+					new_body << pre
+					new_body << stmt_id
+					new_body << post
+				} else {
+					new_body << stmt_id
+				}
+			}
+			ast.BlockStmt {
+				new_inner := c.rewrite_method_receivers(mut code_ast, stmt.body, mut counter)
+				code_ast.set_stmt(stmt_id, ast.BlockStmt{
+					...stmt
+					body: new_inner
+				})
+				new_body << stmt_id
+			}
+			ast.ForStmt {
+				c.rewrite_method_receivers_nested_body(mut code_ast, stmt.body, mut counter)
+				new_body << stmt_id
+			}
+			ast.ContextPushStmt {
+				c.rewrite_method_receivers_nested_body(mut code_ast, stmt.body, mut counter)
+				new_body << stmt_id
+			}
+			else {
+				new_body << stmt_id
+			}
+		}
+	}
+	return new_body
+}
+
+fn (mut c Cat) rewrite_method_receivers_nested_body(mut code_ast ast.AST, body_stmt_id ast.StmtId, mut counter &int) {
+	inner := code_ast.stmt(body_stmt_id)
+	if inner is ast.BlockStmt {
+		new_inner := c.rewrite_method_receivers(mut code_ast, inner.body, mut counter)
+		code_ast.set_stmt(body_stmt_id, ast.BlockStmt{
+			...inner
+			body: new_inner
+		})
+	}
+}
+
+fn (mut c Cat) rewrite_method_receivers_in_expr(mut code_ast ast.AST, expr_id ast.ExprId, scope_id string, pos w.Pos, mut counter &int) ([]ast.StmtId, []ast.StmtId) {
+	mut pre := []ast.StmtId{}
+	mut post := []ast.StmtId{}
+	c.rewrite_method_receivers_expr_rec(mut code_ast, expr_id, scope_id, pos, mut counter, mut
+		pre, mut post)
+	return pre, post
+}
+
+fn (mut c Cat) rewrite_method_receivers_expr_rec(mut code_ast ast.AST, expr_id ast.ExprId, scope_id string, pos w.Pos, mut counter &int, mut pre []ast.StmtId, mut post []ast.StmtId) {
+	if expr_id == ast.c_nothing {
+		return
+	}
+	expr := code_ast.expr(expr_id)
+	match expr {
+		ast.CallExpr {
+			for arg_id in expr.args {
+				c.rewrite_method_receivers_expr_rec(mut code_ast, arg_id, scope_id, pos, mut
+					counter, mut pre, mut post)
+			}
+			callee := code_ast.expr(expr.callee)
+			if callee is ast.MemberExpr && expr.args.len > 0 {
+				c.rewrite_method_call(mut code_ast, expr_id, expr, callee, scope_id, pos, mut
+					counter, mut pre, mut post)
+			}
+		}
+		ast.PrefixExpr {
+			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.right, scope_id, pos, mut
+				counter, mut pre, mut post)
+		}
+		ast.InfixExpr {
+			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.left, scope_id, pos, mut
+				counter, mut pre, mut post)
+			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.right, scope_id, pos, mut
+				counter, mut pre, mut post)
+		}
+		ast.AssignExpr {
+			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.left, scope_id, pos, mut
+				counter, mut pre, mut post)
+			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.right, scope_id, pos, mut
+				counter, mut pre, mut post)
+		}
+		ast.GroupExpr {
+			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.expr, scope_id, pos, mut
+				counter, mut pre, mut post)
+		}
+		ast.ArrayInitExpr {
+			for e in expr.exprs {
+				c.rewrite_method_receivers_expr_rec(mut code_ast, e, scope_id, pos, mut
+					counter, mut pre, mut post)
+			}
+		}
+		ast.UnionOrStructInitExpr {
+			for kv in expr.fields {
+				c.rewrite_method_receivers_expr_rec(mut code_ast, kv.value, scope_id,
+					pos, mut counter, mut pre, mut post)
+			}
+		}
+		ast.IndexExpr {
+			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.left, scope_id, pos, mut
+				counter, mut pre, mut post)
+			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.index, scope_id, pos, mut
+				counter, mut pre, mut post)
+		}
+		ast.MemberExpr {
+			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.left, scope_id, pos, mut
+				counter, mut pre, mut post)
+		}
+		else {}
+	}
+}
+
+// rewrite_method_call rewrites a single method call receiver to match the first-param `refs()`.
+// See also: `rewrite_method_receivers`
+fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, expr ast.CallExpr, callee ast.MemberExpr, stmt_scope_id string, stmt_pos w.Pos, mut counter &int, mut pre []ast.StmtId, mut post []ast.StmtId) {
+	arg0_id := expr.args[0]
+	arg0 := code_ast.expr(arg0_id)
+	if arg0 is ast.ContextExpr {
+		return
+	}
+	if arg0 is ast.PrefixExpr && arg0.operator.kind == .amp {
+		return
+	}
+	ft := c.resolve_method_fn_type(code_ast, expr.scope_id, callee) or { return }
+	if ft.params.len == 0 {
+		return
+	}
+	param_refs := ft.params[0].type.refs()
+	key := ScopeKey.from_id(expr.scope_id)
+
+	mut working_arg0_id := arg0_id
+	mut working_recv_refs := u8(0)
+	mut writeback_target := ast.ExprId(ast.c_nothing)
+	mut recv_tmp_ident := ''
+	if arg0 is ast.MemberExpr || arg0 is ast.IndexExpr {
+		recv_type := c.infer_type_from_expr(code_ast, key, arg0) or { return }
+		recv_refs := recv_type.refs()
+		if recv_refs == param_refs {
+			return
+		}
+		tmp_ident := '${c_tmp_method_recv_prefix}${counter}'
+		unsafe {
+			*counter += 1
+		}
+		recv_tmp_ident = tmp_ident
+		pre << ast_decl(mut code_ast, tmp_ident, arg0_id, stmt_scope_id, stmt_pos)
+		if mut scope := c.facts.scopes[stmt_scope_id] {
+			scope.objects[tmp_ident] = types.Var{
+				ident: tmp_ident
+				type:  recv_type
+			}
+		}
+		new_ident_id := ast_ident(mut code_ast, tmp_ident, stmt_scope_id, stmt_pos)
+
+		code_ast.set_expr(expr.callee, ast.MemberExpr{
+			pos:      callee.pos
+			left:     ast_ident(mut code_ast, tmp_ident, stmt_scope_id, stmt_pos)
+			ident:    callee.ident
+			scope_id: callee.scope_id
+		})
+		mut new_args := []ast.ExprId{cap: expr.args.len}
+		new_args << new_ident_id
+		for i in 1 .. expr.args.len {
+			new_args << expr.args[i]
+		}
+		code_ast.set_expr(expr_id, ast.CallExpr{
+			pos:      expr.pos
+			callee:   expr.callee
+			args:     new_args
+			scope_id: expr.scope_id
+		})
+		working_arg0_id = new_ident_id
+		working_recv_refs = recv_refs
+		if param_refs > recv_refs {
+			writeback_target = arg0_id
+		}
+	} else if arg0 is ast.IdentExpr {
+		v_opt, _ := c.facts.find_var_or_error(arg0.value, key) or { return }
+		working_recv_refs = v_opt.type.refs()
+		if working_recv_refs == param_refs {
+			return
+		}
+	} else {
+		return
+	}
+
+	mut wrapped := working_arg0_id
+	working_pos := stmt_pos
+	if working_recv_refs < param_refs {
+		for _ in 0 .. (param_refs - working_recv_refs) {
+			wrapped = ast_addr_of(mut code_ast, wrapped, working_pos)
+		}
+	} else {
+		for _ in 0 .. (working_recv_refs - param_refs) {
+			wrapped = ast_addr_of(mut code_ast, ast_addr_of(mut code_ast, wrapped, working_pos),
+				working_pos)
+		}
+	}
+	updated_expr := code_ast.expr(expr_id)
+	if updated_expr is ast.CallExpr {
+		mut new_args := []ast.ExprId{cap: updated_expr.args.len}
+		new_args << wrapped
+		for i in 1 .. updated_expr.args.len {
+			new_args << updated_expr.args[i]
+		}
+		code_ast.set_expr(expr_id, ast.CallExpr{
+			pos:      updated_expr.pos
+			callee:   updated_expr.callee
+			args:     new_args
+			scope_id: updated_expr.scope_id
+		})
+	}
+
+	if writeback_target != ast.c_nothing {
+		ident_for_assign := ast_ident(mut code_ast, recv_tmp_ident, stmt_scope_id, stmt_pos)
+		post << ast_expr_stmt(mut code_ast, ast_assign(mut code_ast, writeback_target,
+			ident_for_assign, stmt_pos), stmt_pos)
+	}
 }

@@ -8,46 +8,32 @@ const scope_defined = w.c_global_ident + '.' + w.c_main_fn_ident
 fn test_alias_ref_to_primitive_target_types() {
 	alias_ref_int := types.Alias{
 		ident:       'RefInt'
-		target_type: types.Pointer{
-			type: types.primitive(.int)
-		}
+		target_type: types.Type(types.primitive(.int)).ref()
 	}
 
 	alias_ref_u8 := types.Alias{
 		ident:       'RefU8'
-		target_type: types.Pointer{
-			type: types.primitive(.u8)
-		}
+		target_type: types.Type(types.primitive(.u8)).ref()
 	}
 
 	alias_ref_char := types.Alias{
 		ident:       'RefChar'
-		target_type: types.Pointer{
-			type: types.primitive(.char)
-		}
+		target_type: types.Type(types.primitive(.char)).ref()
 	}
 
 	alias_ref_f64 := types.Alias{
 		ident:       'RefF64'
-		target_type: types.Pointer{
-			type: types.primitive(.f64)
-		}
+		target_type: types.Type(types.primitive(.f64)).ref()
 	}
 
 	alias_ref_void := types.Alias{
 		ident:       'RefVoid'
-		target_type: types.Pointer{
-			type: types.c_type_void
-		}
+		target_type: types.c_type_void.ref()
 	}
 
 	alias_ref_ref_int := types.Alias{
 		ident:       'RefRefInt'
-		target_type: types.Pointer{
-			type: types.Pointer{
-				type: types.primitive(.int)
-			}
-		}
+		target_type: types.Type(types.primitive(.int)).with_refs(2)
 	}
 
 	code_and_expected := {
@@ -76,16 +62,12 @@ fn test_alias_ref_to_primitive_target_types() {
 fn test_alias_ref_to_primitive_var_keeps_alias_identity() {
 	alias_ref_u8 := types.Alias{
 		ident:       'RefU8'
-		target_type: types.Pointer{
-			type: types.primitive(.u8)
-		}
+		target_type: types.Type(types.primitive(.u8)).ref()
 	}
 
 	alias_ref_int := types.Alias{
 		ident:       'RefInt'
-		target_type: types.Pointer{
-			type: types.primitive(.int)
-		}
+		target_type: types.Type(types.primitive(.int)).ref()
 	}
 
 	code_and_expected := {
@@ -108,9 +90,7 @@ fn test_alias_ref_to_primitive_var_keeps_alias_identity() {
 fn test_alias_ref_to_primitive_as_fn_param_and_return() {
 	alias_ref_int := types.Alias{
 		ident:       'RefInt'
-		target_type: types.Pointer{
-			type: types.primitive(.int)
-		}
+		target_type: types.Type(types.primitive(.int)).ref()
 	}
 
 	fn_takes_alias := types.FnType{
@@ -148,9 +128,7 @@ fn test_alias_ref_to_primitive_as_fn_param_and_return() {
 fn test_alias_ref_to_primitive_as_struct_field() {
 	alias_ref_int := types.Alias{
 		ident:       'RefInt'
-		target_type: types.Pointer{
-			type: types.primitive(.int)
-		}
+		target_type: types.Type(types.primitive(.int)).ref()
 	}
 
 	expected_struct := types.Struct{

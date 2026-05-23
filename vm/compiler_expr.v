@@ -435,7 +435,64 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				obj_opt, _ := c.facts().find_object(ident_left, key)
 				if obj_opt != none {
 					obj_type := obj_opt.type()
-					if obj_type is types.Struct || obj_type is types.Union {
+					if obj_type.is_ref() && obj_type.with_refs(0) is types.FixedArray {
+						c.emit_fixed_array_member(obj_type.with_refs(0) as types.FixedArray,
+							true, expr, ident)
+					} else if obj_type.is_ref() {
+						mut mfacts := c.facts()
+						inner_resolved, resolved_scope := mfacts.find_type_or_error(obj_type.ident(
+							ptr: false
+						), ScopeKey.from_id(expr.scope_id)) or {
+							panic('(${@FILE_LINE}) could not resolve referenced inner type "${obj_type.ident(
+								ptr: false
+							)}": ${err.msg()}')
+						}
+						match inner_resolved {
+							types.Struct {
+								if inner_resolved.has_field(ident) {
+									c.expr(expr.left)
+									c.emit_constant(bc.w_string_value(ident))
+									c.emit_op(.member_get)
+								} else {
+									method_key := '${resolved_scope.name}.${inner_resolved.ident}.${ident}'
+									global_index := mfacts.vm_struct_method_index_get(method_key)
+									c.emit_op_byte(.get_global, u8(global_index))
+								}
+							}
+							types.Union {
+								if inner_resolved.has_field(ident) {
+									c.expr(expr.left)
+									c.emit_constant(bc.w_string_value(ident))
+									c.emit_op(.member_get)
+								} else {
+									method_key := '${resolved_scope.name}.${inner_resolved.ident}.${ident}'
+									global_index := mfacts.vm_struct_method_index_get(method_key)
+									c.emit_op_byte(.get_global, u8(global_index))
+								}
+							}
+							types.Enum {
+								if inner_resolved.has_field(ident) {
+									field := inner_resolved.get_field(ident) or {
+										panic('unreachable')
+									}
+									c.emit_constant(bc.Value(bc.Enum{
+										ident:       inner_resolved.ident
+										field_ident: field.ident
+										value:       field.value
+									}))
+								} else {
+									method_key := '${resolved_scope.name}.${inner_resolved.ident}.${ident}'
+									global_index := mfacts.vm_struct_method_index_get(method_key)
+									c.emit_op_byte(.get_global, u8(global_index))
+								}
+							}
+							else {
+								panic('(${@FILE_LINE}) expected struct, union or enum inside reference for "${obj_type.ident(
+									ptr: false
+								)}" but got "${inner_resolved.type_name()}"')
+							}
+						}
+					} else if obj_type is types.Struct || obj_type is types.Union {
 						obj_type_ident := obj_type.ident()
 						has_field := if obj_type is types.Struct {
 							obj_type.has_field(ident)
@@ -533,64 +590,6 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 							}
 						} else {
 							panic('(${@FILE_LINE}) expected struct, union or enum type for TRef "${obj_type.ident}" but got "${resolved_type.type_name()}"')
-						}
-					} else if obj_type is types.Pointer && obj_type.type is types.FixedArray {
-						c.emit_fixed_array_member(obj_type.type as types.FixedArray, true,
-							expr, ident)
-					} else if obj_type is types.Pointer {
-						// Pointer to a named type (ref receiver): unwrap and resolve the inner type
-						mut mfacts := c.facts()
-						inner_resolved, resolved_scope := mfacts.find_type_or_error(obj_type.type.ident(
-							ptr: false
-						), ScopeKey.from_id(expr.scope_id)) or {
-							panic('(${@FILE_LINE}) could not resolve Pointer inner type "${obj_type.type.ident(
-								ptr: false
-							)}": ${err.msg()}')
-						}
-						match inner_resolved {
-							types.Struct {
-								if inner_resolved.has_field(ident) {
-									c.expr(expr.left)
-									c.emit_constant(bc.w_string_value(ident))
-									c.emit_op(.member_get)
-								} else {
-									method_key := '${resolved_scope.name}.${inner_resolved.ident}.${ident}'
-									global_index := mfacts.vm_struct_method_index_get(method_key)
-									c.emit_op_byte(.get_global, u8(global_index))
-								}
-							}
-							types.Union {
-								if inner_resolved.has_field(ident) {
-									c.expr(expr.left)
-									c.emit_constant(bc.w_string_value(ident))
-									c.emit_op(.member_get)
-								} else {
-									method_key := '${resolved_scope.name}.${inner_resolved.ident}.${ident}'
-									global_index := mfacts.vm_struct_method_index_get(method_key)
-									c.emit_op_byte(.get_global, u8(global_index))
-								}
-							}
-							types.Enum {
-								if inner_resolved.has_field(ident) {
-									field := inner_resolved.get_field(ident) or {
-										panic('unreachable')
-									}
-									c.emit_constant(bc.Value(bc.Enum{
-										ident:       inner_resolved.ident
-										field_ident: field.ident
-										value:       field.value
-									}))
-								} else {
-									method_key := '${resolved_scope.name}.${inner_resolved.ident}.${ident}'
-									global_index := mfacts.vm_struct_method_index_get(method_key)
-									c.emit_op_byte(.get_global, u8(global_index))
-								}
-							}
-							else {
-								panic('(${@FILE_LINE}) expected struct, union or enum inside Pointer for "${obj_type.type.ident(
-									ptr: false
-								)}" but got "${inner_resolved.type_name()}"')
-							}
 						}
 					} else if obj_type is types.FixedArray {
 						c.emit_fixed_array_member(obj_type, false, expr, ident)
@@ -888,18 +887,14 @@ or how much can be done at run time...')
 		ast.CastExpr {
 			c.expr(expr.expr)
 			target := expr.type.unwrap_alias()
-			match target {
-				types.Primitive {
-					c.emit_op_byte(.cast, u8(target.type))
-				}
-				types.Pointer {
-					// `&Type(x)` is only a type manoeuvre
-				}
-				else {
-					c.error('(${@FILE_LINE}) cast to type "${expr.type.ident()}" is not supported',
-						pos: expr.pos
-					)
-				}
+			if target.is_ref() {
+				// `&Type(x)`
+			} else if target is types.Primitive {
+				c.emit_op_byte(.cast, u8(target.type))
+			} else {
+				c.error('(${@FILE_LINE}) cast to type "${expr.type.ident()}" is not supported',
+					pos: expr.pos
+				)
 			}
 		}
 		ast.ErrorExpr {
@@ -1105,11 +1100,10 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 	nc.shutdown()
 
 	fun := bc.Fn{
-		arity:             arity
-		chunk:             chunk
-		name:              expr.ident
-		num_locals:        num_locals
-		receiver_by_value: expr.is_method && expr.params[0].type !is types.Pointer
+		arity:      arity
+		chunk:      chunk
+		name:       expr.ident
+		num_locals: num_locals
 	}
 	// NOTE: no need to restore "current": current = current->enclosing;
 	// NOTE: not on heap currently

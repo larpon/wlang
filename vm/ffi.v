@@ -401,7 +401,7 @@ fn (mut f FFI) rtype_for(ffi_fn bc.FFISymbol, mut ctx FFICallCtx) !&ffi.Type {
 	fn_type := ffi_fn.fn_type()
 	fn_rt_type := fn_type.return_type or { return ffi.type_void_ref }
 
-	if fn_rt_type is types.Pointer {
+	if fn_rt_type.is_ref() {
 		return ffi.type_pointer_ref
 	}
 	if fn_rt_type is types.Struct {
@@ -420,7 +420,7 @@ fn invoke(ffi_fn bc.FFISymbol, cif &ffi.Cif, ff_sym voidptr, ff_values_ptr voidp
 		return bc.Value(bc.c_nil)
 	}
 
-	if fn_rt_type is types.Pointer {
+	if fn_rt_type.is_ref() {
 		mut result := unsafe { nil }
 		ffi.call(cif, ff_sym, &result, ff_values_ptr)
 		return bc.Pointer.make(u64(result))
@@ -551,8 +551,8 @@ fn (mut f FFI) gen_ffi_arg(ffi_fn bc.FFISymbol, args []bc.Value, offset int, mut
 	param := fn_type.params[offset]
 	arg := args[offset]
 
-	if param.type is types.Pointer {
-		inner := (param.type as types.Pointer).type
+	if param.type.is_ref() {
+		inner := param.type.with_refs(0)
 		// Pointer-to-struct: a W Struct is passed where &StructType is expected.
 		// Marshal it to a C-layout buffer and pass the buffer address as the pointer.
 		if arg is bc.Struct {
@@ -648,7 +648,7 @@ fn unsupported_ffi_var_type(ffi_sym bc.FFISymbol) IError {
 
 pub fn (mut f FFI) read_var(ffi_sym bc.FFISymbol) !bc.Value {
 	addr := f.resolve_sym(ffi_sym)!
-	if ffi_sym.type is types.Pointer {
+	if ffi_sym.type.is_ref() {
 		return bc.Pointer.make(unsafe { *(&u64(addr)) })
 	}
 	if ffi_sym.type is types.Primitive {
@@ -659,7 +659,7 @@ pub fn (mut f FFI) read_var(ffi_sym bc.FFISymbol) !bc.Value {
 
 pub fn (mut f FFI) write_var(ffi_sym bc.FFISymbol, val bc.Value) ! {
 	addr := f.resolve_sym(ffi_sym)!
-	if ffi_sym.type is types.Pointer {
+	if ffi_sym.type.is_ref() {
 		ptr_val := match val {
 			bc.Pointer { u64(val) }
 			bc.Nil { u64(0) }

@@ -684,13 +684,10 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		}
 		receiver_type_start := p.cur().pos()
 		receiver_type = p.type()
-		if receiver_type is types.Pointer {
-			ptr_inner := (receiver_type as types.Pointer).type
-			if ptr_inner is types.Array {
-				return p.error_expr('method receiver cannot be `&[]Type`. Arrays are always passed by reference, use `[]Type` instead',
-					pos: receiver_type_start
-				)
-			}
+		if receiver_type.is_ref() && receiver_type is types.Array {
+			return p.error_expr('method receiver cannot be `&[]Type`. Arrays are always passed by reference, use `[]Type` instead',
+				pos: receiver_type_start
+			)
 		}
 		p.expect(.rpar) or {
 			return p.error_expr('(${@FILE_LINE}) no ")" found at end of method declaration statement ${err.msg()}',

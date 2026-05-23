@@ -799,6 +799,9 @@ pub fn field_default_expr(mut a AST, field types.Field) ExprId {
 }
 
 pub fn type_default_value_expr(mut a AST, type types.Type) ExprId {
+	if type.is_ref() {
+		return a.make_expr(NilExpr{}) // TODO: in V this requires `unsafe { nil }` ... not sure we want that in W
+	}
 	return match type {
 		types.Primitive {
 			primitive_type := type.type
@@ -837,9 +840,6 @@ pub fn type_default_value_expr(mut a AST, type types.Type) ExprId {
 				kind:  .rune
 				value: ''
 			})
-		}
-		types.Pointer {
-			a.make_expr(NilExpr{}) // TODO: in V this requires `unsafe { nil }` ... not sure we want that in W
 		}
 		types.FnType {
 			a.make_expr(NilExpr{})

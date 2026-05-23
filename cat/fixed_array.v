@@ -159,17 +159,14 @@ fn (c &Cat) resolve_fixed_array_sizes_in_type(code_ast &ast.AST, t types.Type, k
 				value_type: value_type
 				len:        len
 				len_expr:   t.len_expr
-			})
-		}
-		types.Pointer {
-			types.Type(types.Pointer{
-				type: c.resolve_fixed_array_sizes_in_type(code_ast, t.type, key)
+				refs:       t.refs
 			})
 		}
 		types.Array {
 			types.Type(types.Array{
 				value_type: c.resolve_fixed_array_sizes_in_type(code_ast, t.value_type,
 					key)
+				refs:       t.refs
 			})
 		}
 		types.Alias {
@@ -177,13 +174,14 @@ fn (c &Cat) resolve_fixed_array_sizes_in_type(code_ast &ast.AST, t types.Type, k
 				ident:       t.ident
 				target_type: c.resolve_fixed_array_sizes_in_type(code_ast, t.target_type,
 					key)
+				refs:        t.refs
 			})
 		}
 		types.Deferred {
 			lookup_key := if t.scope_id != '' { ScopeKey.from_id(t.scope_id) } else { key }
 			type_opt, _ := c.facts.find_type(t.ident, lookup_key)
 			if r := type_opt {
-				r
+				r.with_refs(r.refs() + t.refs)
 			} else {
 				t
 			}
@@ -209,17 +207,14 @@ fn (c &Cat) resolve_fixed_array_lens_in_type(code_ast &ast.AST, t types.Type, ke
 				value_type: value_type
 				len:        len
 				len_expr:   t.len_expr
-			})
-		}
-		types.Pointer {
-			types.Type(types.Pointer{
-				type: c.resolve_fixed_array_lens_in_type(code_ast, t.type, key)
+				refs:       t.refs
 			})
 		}
 		types.Array {
 			types.Type(types.Array{
 				value_type: c.resolve_fixed_array_lens_in_type(code_ast, t.value_type,
 					key)
+				refs:       t.refs
 			})
 		}
 		types.Alias {
@@ -227,6 +222,7 @@ fn (c &Cat) resolve_fixed_array_lens_in_type(code_ast &ast.AST, t types.Type, ke
 				ident:       t.ident
 				target_type: c.resolve_fixed_array_lens_in_type(code_ast, t.target_type,
 					key)
+				refs:        t.refs
 			})
 		}
 		else {
@@ -247,8 +243,13 @@ pub fn (c &Cat) check_fixed_array_index_bounds(mut code_ast ast.AST, expr ast.In
 	resolved := c.resolve_type(left_type, key).unwrap_alias()
 	fa := if resolved is types.FixedArray {
 		resolved
-	} else if resolved is types.Pointer && resolved.type is types.FixedArray {
-		resolved.type as types.FixedArray
+	} else if resolved.is_ref() {
+		inner := resolved.with_refs(0)
+		if inner is types.FixedArray {
+			inner
+		} else {
+			return
+		}
 	} else {
 		return
 	}
