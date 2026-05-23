@@ -521,9 +521,6 @@ pub fn (v Value) eq(a Value) Value {
 			if a is int {
 				return v == a
 			}
-			if a is u32 {
-				return v == int(a)
-			}
 		}
 		i64 {
 			if a is i64 {
@@ -539,9 +536,6 @@ pub fn (v Value) eq(a Value) Value {
 			if a is u8 {
 				return v == a
 			}
-			if a is int {
-				return int(v) == a
-			}
 		}
 		u16 {
 			if a is u16 {
@@ -551,9 +545,6 @@ pub fn (v Value) eq(a Value) Value {
 		u32 {
 			if a is u32 {
 				return v == a
-			}
-			if a is int {
-				return int(v) == a
 			}
 		}
 		u64 {
@@ -683,13 +674,7 @@ pub fn (v Value) eq(a Value) Value {
 		}
 	}
 	if v.is_numeric() && a.is_numeric() {
-		if v.is_float() || a.is_float() {
-			return numeric_to_f64(v) == numeric_to_f64(a)
-		}
-		if v is u64 || a is u64 {
-			return numeric_to_u64(v) == numeric_to_u64(a)
-		}
-		return numeric_to_i64(v) == numeric_to_i64(a)
+		return numeric_cmp(v, a) == 0
 	}
 	return false
 }
@@ -813,42 +798,77 @@ pub fn (v Value) is_numeric() bool {
 	}
 }
 
+// is_signed_negative returns true when `v` is a signed integer value strictly less than zero.
+pub fn (v Value) is_signed_negative() bool {
+	return match v {
+		i8 { v < 0 }
+		i16 { v < 0 }
+		i32 { v < 0 }
+		int { v < 0 }
+		i64 { v < 0 }
+		isize { v < 0 }
+		else { false }
+	}
+}
+
+// numeric_cmp compares `l` and `r` by mathematical value.
+pub fn numeric_cmp(l Value, r Value) int {
+	assert l.is_numeric(), '(${@FILE_LINE}) numeric_cmp: left operand is not numeric, got "${l.type_name()}"'
+	assert r.is_numeric(), '(${@FILE_LINE}) numeric_cmp: right operand is not numeric, got "${r.type_name()}"'
+	if l.is_float() || r.is_float() {
+		a := numeric_to_f64(l)
+		b := numeric_to_f64(r)
+		return if a < b {
+			-1
+		} else if a > b {
+			1
+		} else {
+			0
+		}
+	}
+	l_neg := l.is_signed_negative()
+	r_neg := r.is_signed_negative()
+	if l_neg && !r_neg {
+		return -1
+	}
+	if !l_neg && r_neg {
+		return 1
+	}
+	if l is u64 || r is u64 {
+		// Both operands are non-negative here (l_neg == r_neg == false).
+		a := numeric_to_u64(l)
+		b := numeric_to_u64(r)
+		return if a < b {
+			-1
+		} else if a > b {
+			1
+		} else {
+			0
+		}
+	}
+	a := numeric_to_i64(l)
+	b := numeric_to_i64(r)
+	return if a < b {
+		-1
+	} else if a > b {
+		1
+	} else {
+		0
+	}
+}
+
 pub fn (l Value) lt(r Value) Value {
-	if l is int && r is int {
-		return l < r
-	}
-	if l is f64 && r is f64 {
-		return l < r
-	}
 	if !l.is_numeric() || !r.is_numeric() {
 		panic('(${@FILE_LINE}) Value.lt can not do (${l.type_name()} < ${r.type_name()}) "${l.literal()}" < "${r.literal()}"')
 	}
-	if l.is_float() || r.is_float() {
-		return numeric_to_f64(l) < numeric_to_f64(r)
-	}
-	if l is u64 || r is u64 {
-		return numeric_to_u64(l) < numeric_to_u64(r)
-	}
-	return numeric_to_i64(l) < numeric_to_i64(r)
+	return Value(numeric_cmp(l, r) < 0)
 }
 
 pub fn (l Value) gt(r Value) Value {
-	if l is int && r is int {
-		return l > r
-	}
-	if l is f64 && r is f64 {
-		return l > r
-	}
 	if !l.is_numeric() || !r.is_numeric() {
 		panic('(${@FILE_LINE}) Value.gt can not do (${l.type_name()} > ${r.type_name()}) "${l.literal()}" > "${r.literal()}"')
 	}
-	if l.is_float() || r.is_float() {
-		return numeric_to_f64(l) > numeric_to_f64(r)
-	}
-	if l is u64 || r is u64 {
-		return numeric_to_u64(l) > numeric_to_u64(r)
-	}
-	return numeric_to_i64(l) > numeric_to_i64(r)
+	return Value(numeric_cmp(l, r) > 0)
 }
 
 pub fn (l Value) add(r Value) Value {
