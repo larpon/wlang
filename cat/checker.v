@@ -371,6 +371,27 @@ fn (c &Cat) check_member_expr(mut code_ast ast.AST, expr ast.MemberExpr) {
 	}
 }
 
+// check_decl_shadowing checks that a variable declaration does not shadow an identifier already
+// visible in an enclosing scope (parent block, function, or module level).
+fn (c &Cat) check_decl_shadowing(mut code_ast ast.AST, stmt ast.DeclStmt, val ast.Expr) {
+	// Function/method declarations are registered as types, not vars; skip.
+	if val is ast.FnExpr {
+		return
+	}
+	mut parent_key := ScopeKey.from_id(stmt.scope_id)
+	if parent_key.len() <= 1 {
+		return
+	}
+	parent_key.pop()
+	existing_opt, _ := c.facts.find_var(stmt.ident, parent_key)
+	if existing_opt == none {
+		return
+	}
+	code_ast.errors << w.make_error(.cat, 'shadowing of existing identifier `${stmt.ident}` is not allowed',
+		pos: stmt.pos
+	)
+}
+
 // check_assign_lvalue checks that the left side of an assignment is a target that can be assigned to.
 fn (c &Cat) check_assign_lvalue(mut code_ast ast.AST, expr ast.AssignExpr) {
 	left := code_ast.expr(expr.left)
@@ -432,6 +453,7 @@ fn (mut c Cat) check_decl_stmt(mut code_ast ast.AST, stmt ast.DeclStmt) {
 			pos: stmt.pos
 		)
 	}
+	c.check_decl_shadowing(mut code_ast, stmt, val)
 	c.check_decl_case(mut code_ast, stmt)
 	c.check_expr(mut code_ast, stmt.value)
 	match val {
