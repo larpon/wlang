@@ -70,8 +70,13 @@ pub fn (mut p Parser) type() types.Type {
 	} else if p.match(.lsbr) {
 		// `[]Type` -> dynamic array. `[<expr>]Type` -> fixed-size array.
 		if p.match(.rsbr) {
+			value_pos := p.cur().pos()
+			value_type := p.type()
+			if err := p.check_array_value_type(value_type, value_pos) {
+				return err
+			}
 			return types.Array{
-				value_type: p.type()
+				value_type: value_type
 			}
 		}
 		size_expr := p.expr(.lowest)
@@ -80,7 +85,12 @@ pub fn (mut p Parser) type() types.Type {
 				pos: pos
 			)
 		}
-		return p.make_fixed_array_type(size_expr, p.type())
+		value_pos := p.cur().pos()
+		value_type := p.type()
+		if err := p.check_array_value_type(value_type, value_pos) {
+			return err
+		}
+		return p.make_fixed_array_type(size_expr, value_type)
 	}
 	mut primitive_type := w.Type.unknown
 	// Prefix/NUD
@@ -116,4 +126,15 @@ pub fn (mut p Parser) type() types.Type {
 		type: primitive_type
 		// TODO: size
 	}
+}
+
+// check_array_value_type returns a `types.Err` if `value_type` is not a valid array element type
+// (e.g. a multi-`&` reference like `&&Type`). Returns `none` when the type is acceptable.
+pub fn (mut p Parser) check_array_value_type(value_type types.Type, pos w.Pos) ?types.Err {
+	if value_type.refs() > 1 {
+		return p.error_type('(${@FILE_LINE}) array element type cannot be a multi-level reference (`${value_type.ident()}`), use a single `&` reference instead.',
+			pos: pos
+		)
+	}
+	return none
 }

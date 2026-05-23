@@ -610,7 +610,7 @@ fn (mut p Parser) fn_expr_starts_method_receiver() bool {
 		return false
 	}
 	mut tok, mut idx := p.peek_over(1, ri)
-	if tok.kind == .amp {
+	for tok.kind == .amp {
 		tok, idx = p.peek_over(1, idx)
 	}
 	if tok.kind == .lsbr {
@@ -627,8 +627,8 @@ fn (mut p Parser) fn_expr_starts_method_receiver() bool {
 			}
 		}
 		tok, idx = p.peek_over(1, idx)
-		// `[]&T` element-pointer form (dynamic only)
-		if tok.kind == .amp {
+		// `[]&T` / `[]&&T` / ...
+		for tok.kind == .amp {
 			tok, idx = p.peek_over(1, idx)
 		}
 	}
@@ -1015,11 +1015,18 @@ pub fn (mut p Parser) array_init_expr() ast.ExprId {
 	})
 	if p.match(.rsbr) {
 		// []<type>{<init>}
+		value_pos := p.cur().pos()
 		type = p.type()
 		if type.is_unknown() {
 			return p.error_expr('(${@FILE_LINE}) expected a known type for array',
 				pos: p.cur().pos()
 			)
+		}
+		if err := p.check_array_value_type(type, value_pos) {
+			return p.ast.make_expr(ast.ErrorExpr{
+				pos:   value_pos
+				value: err.value
+			})
 		}
 		p.expect(.lcbr) or {
 			return p.error_expr('(${@FILE_LINE}) could not parse array initializer expression: ${err.msg()}',
@@ -1099,8 +1106,8 @@ pub fn (mut p Parser) array_init_expr() ast.ExprId {
 // `start_idx` is the index of the `]` we just looked past.
 fn (p &Parser) fixed_array_lookahead_matches(start_idx int) bool {
 	mut tok, mut idx := p.peek_over(1, start_idx)
-	// Skip leading `&` of `&T`.
-	if tok.kind == .amp {
+	// Skip any leading `&` chain of `&T`, `&&T`, ...
+	for tok.kind == .amp {
 		tok, idx = p.peek_over(1, idx)
 	}
 	// Walk through any chain of `[<expr>]` brackets so `[N][M]<Type>{` is recognized.
@@ -1116,7 +1123,7 @@ fn (p &Parser) fixed_array_lookahead_matches(start_idx int) bool {
 			}
 		}
 		tok, idx = p.peek_over(1, idx)
-		if tok.kind == .amp {
+		for tok.kind == .amp {
 			tok, idx = p.peek_over(1, idx)
 		}
 	}
@@ -1136,11 +1143,18 @@ fn (mut p Parser) finish_fixed_array_init_expr(start_pos w.Pos, size_expr ast.Ex
 			pos: start_pos.extend(p.cur().pos())
 		)
 	}
+	value_pos := p.cur().pos()
 	value_type := p.type()
 	if value_type.is_unknown() {
 		return p.error_expr('(${@FILE_LINE}) expected a known element type for fixed-size array',
 			pos: p.cur().pos()
 		)
+	}
+	if err := p.check_array_value_type(value_type, value_pos) {
+		return p.ast.make_expr(ast.ErrorExpr{
+			pos:   value_pos
+			value: err.value
+		})
 	}
 	p.expect(.lcbr) or {
 		return p.error_expr('(${@FILE_LINE}) could not parse fixed-size array initializer: ${err.msg()}',

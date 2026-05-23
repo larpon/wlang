@@ -1,0 +1,4 @@
+error_array_quad_amp_value_type.w:2:9: error: (types.v:135) array element type cannot be a multi-level reference (`&&&&int`), use a single `&` reference instead.
+{
+  a := []&&&&int{}
+        ~

@@ -1,0 +1,4 @@
+error_fixed_array_double_amp_value_type.w:2:10: error: (types.v:135) array element type cannot be a multi-level reference (`&&int`), use a single `&` reference instead.
+{
+  a := [3]&&int{}
+         ~

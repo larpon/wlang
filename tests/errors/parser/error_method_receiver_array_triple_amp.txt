@@ -1,0 +1,3 @@
+error_method_receiver_array_triple_amp.w:1:9: error: (types.v:135) array element type cannot be a multi-level reference (`&&&int`), use a single `&` reference instead.
+fn (r []&&&int) count() int {
+        ~
