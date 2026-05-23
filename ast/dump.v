@@ -183,6 +183,12 @@ fn (a &AST) dump_stmt(id StmtId, depth int, label string) {
 			a.dump_stmt(stmt.body, depth + 1, 'body: ')
 			eprintln('${ind}}')
 		}
+		DeferStmt {
+			eprintln('${ind}${label}DeferStmt{')
+			eprintln('${ind}    mode: .${stmt.mode}')
+			a.dump_stmt(stmt.body, depth + 1, 'body: ')
+			eprintln('${ind}}')
+		}
 		MarkStmt {
 			eprintln('${ind}${label}MarkStmt{ kind: .${stmt.kind} }')
 		}

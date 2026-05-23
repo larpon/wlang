@@ -1,0 +1,6 @@
+fn start
+end of if-block
+scoped defer (block exit)
+after if-block
+fn defer (function exit)
+after run()

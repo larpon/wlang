@@ -534,6 +534,9 @@ pub fn (mut a AST) delete_stmt(id StmtId) {
 		ContextPushStmt {
 			a.delete_stmt(stmt.body)
 		}
+		DeferStmt {
+			a.delete_stmt(stmt.body)
+		}
 	}
 	a.stmts[id] = Stmt(MarkStmt{
 		pos:  stmt.pos

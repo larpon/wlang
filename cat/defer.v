@@ -1,0 +1,288 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+
+module cat
+
+import w
+import w.ast
+import w.facts as _ { ScopeKey }
+import w.types
+
+$if time_cat ? || time_all ? {
+	import time
+}
+
+const c_defer_flag_prefix = '__w_defer_'
+const c_defer_ret_prefix = '__w_defer_ret_'
+
+struct DeferEntry {
+mut:
+	flag string
+	body ast.StmtId
+}
+
+struct DeferWalker {
+mut:
+	cat         &Cat
+	fn_scope_id string
+
+	frames      [][]DeferEntry
+	fn_preamble []ast.StmtId
+	seq         int
+	ret_seq     int
+}
+
+// rewrite_defer_stmts rewrites (desugars) `defer { ... }` / `defer(fn) { ... }` statements.
+fn (mut c Cat) rewrite_defer_stmts(mut code_ast ast.AST) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+	}
+	if c.facts.stats.defer.defer_stmt == 0 {
+		return
+	}
+
+	mut top_walker := DeferWalker{
+		cat:         unsafe { &c }
+		fn_scope_id: code_ast.scope_id
+	}
+	top_walker.push_frame()
+	mut top_body := top_walker.rewrite_body(mut code_ast, code_ast.body)
+	top_walker.close_function_frame(mut code_ast, mut &top_body, w.Pos{})
+	code_ast.body = top_walker.prepend_preamble(top_body)
+
+	for i := 1; i < code_ast.stmts.len; i++ {
+		stmt := code_ast.stmts[i]
+		if stmt is ast.DeclStmt {
+			value := code_ast.expr(stmt.value)
+			if value is ast.FnExpr && value.foreign == none && value.body != ast.c_nothing {
+				c.rewrite_fn_body(mut code_ast, value.body)
+			}
+		}
+	}
+}
+
+fn (mut c Cat) rewrite_fn_body(mut code_ast ast.AST, body_stmt_id ast.StmtId) {
+	body_stmt := code_ast.stmt(body_stmt_id)
+	if body_stmt !is ast.BlockStmt {
+		return
+	}
+	block := body_stmt as ast.BlockStmt
+
+	mut walker := DeferWalker{
+		cat:         unsafe { &c }
+		fn_scope_id: block.scope_id
+	}
+	walker.push_frame()
+	mut new_body := walker.rewrite_body(mut code_ast, block.body)
+	walker.close_function_frame(mut code_ast, mut &new_body, block.pos)
+	new_body = walker.prepend_preamble(new_body)
+
+	code_ast.set_stmt(body_stmt_id, ast.BlockStmt{
+		pos:       block.pos
+		body:      new_body
+		is_scoped: block.is_scoped
+		scope_id:  block.scope_id
+	})
+}
+
+fn (mut dw DeferWalker) push_frame() {
+	dw.frames << []DeferEntry{}
+}
+
+fn (mut dw DeferWalker) pop_frame() []DeferEntry {
+	return dw.frames.pop()
+}
+
+fn (mut dw DeferWalker) rewrite_body(mut code_ast ast.AST, body []ast.StmtId) []ast.StmtId {
+	mut out := []ast.StmtId{cap: body.len}
+	for stmt_id in body {
+		stmt := code_ast.stmt(stmt_id)
+		match stmt {
+			ast.DeferStmt {
+				dw.register_defer(mut code_ast, stmt, mut out)
+			}
+			ast.ReturnStmt {
+				out << dw.expand_return(mut code_ast, stmt)
+			}
+			ast.BlockStmt {
+				dw.rewrite_scoped_block(mut code_ast, stmt_id, stmt)
+				out << stmt_id
+			}
+			ast.ForStmt {
+				dw.rewrite_branch(mut code_ast, stmt.body)
+				out << stmt_id
+			}
+			ast.ContextPushStmt {
+				dw.rewrite_branch(mut code_ast, stmt.body)
+				out << stmt_id
+			}
+			ast.ExprStmt {
+				inner := code_ast.expr(stmt.expr)
+				if inner is ast.IfExpr {
+					dw.rewrite_if_expr(mut code_ast, inner)
+				}
+				out << stmt_id
+			}
+			else {
+				out << stmt_id
+			}
+		}
+	}
+	return out
+}
+
+fn (mut dw DeferWalker) register_defer(mut code_ast ast.AST, stmt ast.DeferStmt, mut out []ast.StmtId) {
+	flag_ident := '${c_defer_flag_prefix}${dw.seq}'
+
+	dw.seq++
+	dw.cat.facts.stats.defer.defer_stmt--
+	dw.register_bool_var(flag_ident)
+
+	if stmt.mode == .function {
+		dw.frames[0] << DeferEntry{
+			flag: flag_ident
+			body: stmt.body
+		}
+		dw.fn_preamble << dw.make_flag_decl(mut code_ast, flag_ident, stmt.pos)
+	} else {
+		dw.frames[dw.frames.len - 1] << DeferEntry{
+			flag: flag_ident
+			body: stmt.body
+		}
+		out << dw.make_flag_decl(mut code_ast, flag_ident, stmt.pos)
+	}
+	out << dw.make_flag_set_true(mut code_ast, flag_ident, stmt.pos)
+}
+
+fn (mut dw DeferWalker) expand_return(mut code_ast ast.AST, stmt ast.ReturnStmt) ast.StmtId {
+	mut total := 0
+	for f in dw.frames {
+		total += f.len
+	}
+	if total == 0 {
+		return code_ast.make_stmt(stmt)
+	}
+
+	mut block_body := []ast.StmtId{cap: 4}
+	mut return_expr := stmt.expr
+	if stmt.expr != ast.c_nothing {
+		tmp_ident := '${c_defer_ret_prefix}${dw.ret_seq}'
+		dw.ret_seq++
+		dw.register_unknown_var(tmp_ident)
+		block_body << ast_decl(mut code_ast, tmp_ident, stmt.expr, dw.fn_scope_id, stmt.pos)
+		return_expr = ast_ident(mut code_ast, tmp_ident, dw.fn_scope_id, stmt.pos)
+	}
+
+	for fi := dw.frames.len - 1; fi >= 0; fi-- {
+		for ei := dw.frames[fi].len - 1; ei >= 0; ei-- {
+			entry := dw.frames[fi][ei]
+			block_body << dw.make_cleanup_if(mut code_ast, entry.flag, entry.body, stmt.pos)
+		}
+	}
+
+	block_body << code_ast.make_stmt(ast.ReturnStmt{
+		pos:  stmt.pos
+		expr: return_expr
+	})
+
+	return code_ast.make_stmt(ast.BlockStmt{
+		pos:       stmt.pos
+		body:      block_body
+		is_scoped: false
+		scope_id:  dw.fn_scope_id
+	})
+}
+
+fn (mut dw DeferWalker) rewrite_scoped_block(mut code_ast ast.AST, stmt_id ast.StmtId, block ast.BlockStmt) {
+	dw.push_frame()
+	mut inner := dw.rewrite_body(mut code_ast, block.body)
+	entries := dw.pop_frame()
+	dw.append_cleanups(mut code_ast, mut &inner, entries, block.pos)
+	code_ast.set_stmt(stmt_id, ast.BlockStmt{
+		pos:       block.pos
+		body:      inner
+		is_scoped: block.is_scoped
+		scope_id:  block.scope_id
+	})
+}
+
+fn (mut dw DeferWalker) rewrite_branch(mut code_ast ast.AST, branch_stmt_id ast.StmtId) {
+	if branch_stmt_id == ast.c_nothing {
+		return
+	}
+	branch_stmt := code_ast.stmt(branch_stmt_id)
+	if branch_stmt !is ast.BlockStmt {
+		return
+	}
+	dw.rewrite_scoped_block(mut code_ast, branch_stmt_id, branch_stmt as ast.BlockStmt)
+}
+
+fn (mut dw DeferWalker) rewrite_if_expr(mut code_ast ast.AST, expr ast.IfExpr) {
+	dw.rewrite_branch(mut code_ast, expr.body)
+	for elseif in expr.elseif {
+		dw.rewrite_branch(mut code_ast, elseif.body)
+	}
+	if expr.else != ast.c_nothing {
+		dw.rewrite_branch(mut code_ast, expr.else)
+	}
+}
+
+fn (mut dw DeferWalker) append_cleanups(mut code_ast ast.AST, mut body []ast.StmtId, entries []DeferEntry, pos w.Pos) {
+	for i := entries.len - 1; i >= 0; i-- {
+		entry := entries[i]
+		body << dw.make_cleanup_if(mut code_ast, entry.flag, entry.body, pos)
+	}
+}
+
+fn (mut dw DeferWalker) close_function_frame(mut code_ast ast.AST, mut body []ast.StmtId, pos w.Pos) {
+	entries := dw.pop_frame()
+	dw.append_cleanups(mut code_ast, mut body, entries, pos)
+}
+
+fn (mut dw DeferWalker) prepend_preamble(body []ast.StmtId) []ast.StmtId {
+	if dw.fn_preamble.len == 0 {
+		return body
+	}
+	mut combined := []ast.StmtId{cap: dw.fn_preamble.len + body.len}
+	combined << dw.fn_preamble
+	combined << body
+	return combined
+}
+
+fn (mut dw DeferWalker) make_flag_decl(mut code_ast ast.AST, ident string, pos w.Pos) ast.StmtId {
+	value := ast_literal(mut code_ast, .bool, 'false', pos)
+	return ast_decl(mut code_ast, ident, value, dw.fn_scope_id, pos)
+}
+
+fn (mut dw DeferWalker) make_flag_set_true(mut code_ast ast.AST, ident string, pos w.Pos) ast.StmtId {
+	left := ast_ident(mut code_ast, ident, dw.fn_scope_id, pos)
+	right := ast_literal(mut code_ast, .bool, 'true', pos)
+	return ast_expr_stmt(mut code_ast, ast_assign(mut code_ast, left, right, pos), pos)
+}
+
+fn (mut dw DeferWalker) make_cleanup_if(mut code_ast ast.AST, flag_ident string, body_stmt_id ast.StmtId, pos w.Pos) ast.StmtId {
+	cond := ast_ident(mut code_ast, flag_ident, dw.fn_scope_id, pos)
+	if_expr := code_ast.make_expr(ast.IfExpr{
+		pos:        pos
+		is_expr:    false
+		match_expr: ast.c_nothing
+		cond:       cond
+		body:       body_stmt_id
+		else:       ast.c_nothing
+	})
+	return code_ast.make_stmt(ast.ExprStmt{
+		pos:  pos
+		expr: if_expr
+	})
+}
+
+fn (mut dw DeferWalker) register_bool_var(ident string) {
+	mut scope := dw.cat.facts.scope(ScopeKey.from_id(dw.fn_scope_id))
+	scope.insert_var(ident, types.Type(types.primitive(.bool))) or {}
+}
+
+fn (mut dw DeferWalker) register_unknown_var(ident string) {
+	mut scope := dw.cat.facts.scope(ScopeKey.from_id(dw.fn_scope_id))
+	scope.insert_var(ident, types.c_type_unknown) or {}
+}

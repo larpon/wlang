@@ -22,6 +22,7 @@ pub type Stmt = ErrorStmt
 	| CompTimeStmt
 	| ImportStmt
 	| ContextPushStmt
+	| DeferStmt
 	| MarkStmt // see `MarkKind`, e.g. `.deleted`
 
 // | Comment
@@ -111,6 +112,9 @@ pub fn (s &Stmt) lookup_ident(a &AST, ident string) ?Expr {
 			return none
 		}
 		ContextPushStmt {
+			return a.stmt(s.body).lookup_ident(a, ident)
+		}
+		DeferStmt {
 			return a.stmt(s.body).lookup_ident(a, ident)
 		}
 		MarkStmt {}
@@ -216,6 +220,10 @@ pub fn (s Stmt) scope_string(a &AST) string {
 		}
 		ContextPushStmt {
 			'push_context { ${a.stmt(s.body).scope_string(a)} }'
+		}
+		DeferStmt {
+			mode_suffix := if s.mode == .function { '(fn)' } else { '' }
+			'defer${mode_suffix} { ${a.stmt(s.body).scope_string(a)} }'
 		}
 		MarkStmt {
 			'<${s.kind}>'
@@ -445,6 +453,19 @@ pub mut:
 pub struct ContextPushStmt {
 pub:
 	pos  w.Pos
+	body StmtId
+}
+
+pub enum DeferMode {
+	scoped   // `defer { ... }`
+	function // `defer(fn) { ... }`
+}
+
+// `defer { ... }` and `defer(fn) { ... }`
+pub struct DeferStmt {
+pub:
+	pos  w.Pos
+	mode DeferMode
 	body StmtId
 }
 

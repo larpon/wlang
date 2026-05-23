@@ -77,6 +77,9 @@ pub fn (mut p Parser) stmt() ast.StmtId {
 		.key_push_context {
 			p.context_push_stmt()
 		}
+		.key_defer {
+			p.defer_stmt()
+		}
 		.key_context {
 			// `context` in statement position is an expression (e.g. `context.field = value`)
 			p.ast.make_stmt(ast.ExprStmt{
@@ -802,6 +805,7 @@ pub fn (mut p Parser) context_push_stmt() ast.StmtId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	pos := p.cur().pos()
 	p.expect(.key_push_context) or {
@@ -813,6 +817,47 @@ pub fn (mut p Parser) context_push_stmt() ast.StmtId {
 	p.facts.code.has_context = true
 	return p.ast.make_stmt(ast.ContextPushStmt{
 		pos:  pos
+		body: body
+	})
+}
+
+// defer_stmt parses `defer { <body> }` and `defer(fn) { <body> }`.
+pub fn (mut p Parser) defer_stmt() ast.StmtId {
+	$if trace_parser ? {
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
+	}
+	pos := p.cur().pos()
+	p.expect(.key_defer) or {
+		return p.error_stmt('(${@FILE_LINE}) could not parse `defer` statement: ${err.msg()}',
+			pos: pos
+		)
+	}
+	mut mode := ast.DeferMode.scoped
+	if p.match(.lpar) {
+		mode_tok := p.cur()
+		mode_lexeme := mode_tok.lexeme
+		// Accept either `key_fn` keyword or a bare ident equal to "fn"
+		if mode_tok.kind == .key_fn || (mode_tok.kind == .ident && mode_lexeme == 'fn') {
+			p.next()
+			mode = .function
+		} else {
+			return p.error_stmt('(${@FILE_LINE}) unknown `defer` mode: `${mode_lexeme}`, only `defer(fn)` is allowed',
+				pos: mode_tok.pos()
+			)
+		}
+		p.expect(.rpar) or {
+			return p.error_stmt('(${@FILE_LINE}) expected ")" after `defer(fn`: ${err.msg()}',
+				pos: p.cur().pos()
+			)
+		}
+	}
+	body := p.block_stmt()
+	p.facts.stats.defer.defer_stmt++
+	return p.ast.make_stmt(ast.DeferStmt{
+		pos:  pos
+		mode: mode
 		body: body
 	})
 }

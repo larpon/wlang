@@ -19,6 +19,9 @@ fn (mut c Cat) sanity_checks(code_ast ast.AST) ! {
 	assert c.facts.stats.comptime.exprs() == 0
 	assert c.facts.stats.comptime.stmts() == 0
 
+	// All defer stmts should have been rewritten by now
+	assert c.facts.stats.defer.stmts() == 0
+
 	for k, v in c.facts.scopes {
 		assert !k.contains('builtin'), 'facts.scopes should not contain any trace of "builtin"'
 		for ident, object in v.objects {

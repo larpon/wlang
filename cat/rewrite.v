@@ -389,6 +389,19 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 				}
 				new_body << stmt_id
 			}
+			ast.DeferStmt {
+				body_stmt := code_ast.stmt(stmt.body)
+				if body_stmt is ast.BlockStmt {
+					mut nested := body_stmt.body.clone()
+					c.rewrite_array_stmts(mut code_ast, mut nested, elem_size, mut counter)
+					code_ast.set_stmt(stmt.body, ast.BlockStmt{
+						pos:       body_stmt.pos
+						body:      nested
+						is_scoped: body_stmt.is_scoped
+					})
+				}
+				new_body << stmt_id
+			}
 			else {
 				new_body << stmt_id
 			}
@@ -747,6 +760,10 @@ fn (mut c Cat) rewrite_heap_struct_stmts(mut code_ast ast.AST, mut body []ast.St
 				c.rewrite_heap_in_branch(mut code_ast, stmt.body, mut counter)
 				new_body << stmt_id
 			}
+			ast.DeferStmt {
+				c.rewrite_heap_in_branch(mut code_ast, stmt.body, mut counter)
+				new_body << stmt_id
+			}
 			ast.ExprStmt {
 				expr := code_ast.expr(stmt.expr)
 				if expr is ast.IfExpr {
@@ -945,6 +962,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 
 	c.rewrite_enum_value_exprs(mut code_ast)
 	c.rewrite_alias_calls(mut code_ast)
+	c.rewrite_defer_stmts(mut code_ast)
 	c.rewrite_array_exprs(mut code_ast)
 	c.rewrite_heap_struct_inits(mut code_ast)
 	mut method_recv_counter := 0
@@ -1294,6 +1312,10 @@ pub fn (mut c Cat) rewrite_method_receivers(mut code_ast ast.AST, body []ast.Stm
 				c.rewrite_method_receivers_nested_body(mut code_ast, stmt.body, mut counter)
 				new_body << stmt_id
 			}
+			ast.DeferStmt {
+				c.rewrite_method_receivers_nested_body(mut code_ast, stmt.body, mut counter)
+				new_body << stmt_id
+			}
 			else {
 				new_body << stmt_id
 			}
@@ -1379,6 +1401,20 @@ fn (mut c Cat) rewrite_method_receivers_expr_rec(mut code_ast ast.AST, expr_id a
 		ast.MemberExpr {
 			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.left, scope_id, pos, mut
 				counter, mut pre, mut post)
+		}
+		ast.IfExpr {
+			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.cond, scope_id, pos, mut
+				counter, mut pre, mut post)
+			c.rewrite_method_receivers_nested_body(mut code_ast, expr.body, mut counter)
+			for elseif in expr.elseif {
+				c.rewrite_method_receivers_expr_rec(mut code_ast, elseif.cond, scope_id,
+					pos, mut counter, mut pre, mut post)
+				c.rewrite_method_receivers_nested_body(mut code_ast, elseif.body, mut
+					counter)
+			}
+			if expr.else != ast.c_nothing {
+				c.rewrite_method_receivers_nested_body(mut code_ast, expr.else, mut counter)
+			}
 		}
 		else {}
 	}

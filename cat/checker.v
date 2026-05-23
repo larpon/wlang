@@ -83,6 +83,9 @@ fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) {
 		ast.ContextPushStmt {
 			c.check_stmt(mut code_ast, stmt.body)
 		}
+		ast.DeferStmt {
+			c.check_stmt(mut code_ast, stmt.body)
+		}
 		ast.CompTimeStmt {
 			code_ast.errors << w.make_error(.cat, 'CompTimeStmt should be resolved by now',
 				pos: stmt.pos

@@ -101,9 +101,27 @@ pub fn (mut sc StatsComptime) minus(s StatsComptime) {
 	sc.const_expr -= s.const_expr
 }
 
+pub struct StatsDefer {
+pub mut:
+	defer_stmt u16
+}
+
+pub fn (sd &StatsDefer) stmts() u16 {
+	return sd.defer_stmt
+}
+
+pub fn (mut sd StatsDefer) add(s StatsDefer) {
+	sd.defer_stmt += s.defer_stmt
+}
+
+pub fn (mut sd StatsDefer) minus(s StatsDefer) {
+	sd.defer_stmt -= s.defer_stmt
+}
+
 pub struct Stats {
 pub mut:
 	comptime StatsComptime
+	defer    StatsDefer
 	usages   map[string]map[string]Usage // map[<global.module>] -> <fqi> -> Usage  TODO: rename to call_graph ??
 	// graph         map[string][]string         // map[<global.module>] -> ['resolved','graph']
 	all_imports []string // = ['builtin'] // including compile time guarded imports

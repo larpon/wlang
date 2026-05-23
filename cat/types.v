@@ -184,7 +184,7 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 			ast.BlockStmt {
 				c.resolve_types_in(mut code_ast, stmt.body, scope_key)!
 			}
-			ast.ForStmt, ast.ContextPushStmt, ast.ExprStmt {
+			ast.ForStmt, ast.ContextPushStmt, ast.DeferStmt, ast.ExprStmt {
 				// Defer recursion into bodies until after this scope's own local vars have been registered
 			}
 			else {}
@@ -263,6 +263,12 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 				}
 			}
 			ast.ContextPushStmt {
+				inner := code_ast.stmt(stmt.body)
+				if inner is ast.BlockStmt {
+					c.resolve_types_in(mut code_ast, inner.body, scope_key)!
+				}
+			}
+			ast.DeferStmt {
 				inner := code_ast.stmt(stmt.body)
 				if inner is ast.BlockStmt {
 					c.resolve_types_in(mut code_ast, inner.body, scope_key)!
@@ -865,6 +871,9 @@ fn (mut c Cat) collect_decl_deps_stmt(code_ast &ast.AST, stmt_id ast.StmtId, cal
 		ast.ContextPushStmt {
 			c.collect_decl_deps_stmt(code_ast, stmt.body, caller_fqi, decl_scope, ident_deps)
 		}
+		ast.DeferStmt {
+			c.collect_decl_deps_stmt(code_ast, stmt.body, caller_fqi, decl_scope, ident_deps)
+		}
 		ast.CompTimeStmt {
 			c.collect_decl_deps_stmt(code_ast, stmt.stmt, caller_fqi, decl_scope, ident_deps)
 		}
@@ -1031,6 +1040,12 @@ pub fn (mut c Cat) inject_method_receivers(mut code_ast ast.AST, body []ast.Stmt
 				}
 			}
 			ast.ContextPushStmt {
+				inner := code_ast.stmt(stmt.body)
+				if inner is ast.BlockStmt {
+					c.inject_method_receivers(mut code_ast, inner.body)
+				}
+			}
+			ast.DeferStmt {
 				inner := code_ast.stmt(stmt.body)
 				if inner is ast.BlockStmt {
 					c.inject_method_receivers(mut code_ast, inner.body)

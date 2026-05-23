@@ -1,0 +1,9 @@
+--- cond=true ---
+before if
+inside if (before defer)
+inside if (after defer)
+inside if (defer)
+after if
+--- cond=false ---
+before if
+after if

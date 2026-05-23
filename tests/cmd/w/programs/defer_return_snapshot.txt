@@ -1,0 +1,3 @@
+return statement reached, ret == 10
+defer fired, mutating ret to 20
+caller got: 10

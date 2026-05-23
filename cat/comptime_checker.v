@@ -141,6 +141,9 @@ fn (mut c Cat) check_comptime_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 		ast.ContextPushStmt {
 			c.check_comptime_stmt(mut code_ast, code_ast.stmt(stmt.body))
 		}
+		ast.DeferStmt {
+			c.check_comptime_stmt(mut code_ast, code_ast.stmt(stmt.body))
+		}
 		ast.ExprStmt {
 			c.check_comptime_expr(mut code_ast, code_ast.expr(stmt.expr))
 		}

@@ -1,0 +1,3 @@
+before defer: len = 2
+defer: len after push = 3
+done

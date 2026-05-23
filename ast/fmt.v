@@ -161,6 +161,10 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 		ContextPushStmt {
 			s += '${indents}push_context ${f.walk(a, stmt.body)}'
 		}
+		DeferStmt {
+			mode_suffix := if stmt.mode == .function { '(fn)' } else { '' }
+			s += '${indents}defer${mode_suffix} ${f.walk(a, stmt.body)}'
+		}
 		MarkStmt {
 			// s += '${indents}// <${stmt.kind} stmt>\n'
 			panic('Undecided behavior at MarkStmt')

@@ -1,0 +1,10 @@
+case early:
+early return path
+inner defer
+outer defer
+1
+case fall:
+fall-through path
+inner defer
+outer defer
+2

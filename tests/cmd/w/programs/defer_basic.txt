@@ -1,0 +1,6 @@
+start
+end
+foo()
+defer2
+defer
+foo
