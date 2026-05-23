@@ -297,6 +297,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 			c.check_expr(mut code_ast, expr.right)
 		}
 		ast.AssignExpr {
+			c.check_assign_lvalue(mut code_ast, expr)
 			c.check_assign_to_const(mut code_ast, expr)
 			c.check_expr(mut code_ast, expr.left)
 			c.check_expr(mut code_ast, expr.right)
@@ -366,6 +367,19 @@ fn (c &Cat) check_member_expr(mut code_ast ast.AST, expr ast.MemberExpr) {
 					}
 				}
 			}
+		}
+	}
+}
+
+// check_assign_lvalue checks that the left side of an assignment is a target that can be assigned to.
+fn (c &Cat) check_assign_lvalue(mut code_ast ast.AST, expr ast.AssignExpr) {
+	left := code_ast.expr(expr.left)
+	match left {
+		ast.IdentExpr, ast.MemberExpr, ast.IndexExpr, ast.ContextExpr {}
+		else {
+			code_ast.errors << w.make_error(.cat, 'left side of `=` can not be assigned to',
+				pos: expr.pos
+			)
 		}
 	}
 }
