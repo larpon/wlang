@@ -39,17 +39,31 @@ fn (b bool) str() string {
   return 'false'
 }
 
-$load './string.w'
-$load './array.w'
+// enum AllocatorMode {
+//   alloc
+//   free
+//   resize
+// }
+//
+// alias AllocatorFn = fn (user_data &void, mode AllocatorMode, size u64, ptr &void) &void
+//
+// struct Allocator {
+//   on_alloc AllocatorFn
+//   user_data &void
+// }
 
 struct context {
   user_index int = 0
   user_data  &void = nil
+  // allocator Allocator
 }
 
 fn (c context) test_method() int {
   return c.user_index + 1
 }
+
+$load './string.w'
+$load './array.w'
 
 // TODO: /start
 // Do not use anything until the "/end" mark below
