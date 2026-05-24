@@ -1,0 +1,4 @@
+error_break_in_defer_fn.w:4:4: error: `break` statement is not allowed in `defer` statements
+{
+      break
+   ~~~~~

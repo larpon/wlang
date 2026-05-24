@@ -104,7 +104,9 @@ fn (mut c Cat) check_comptime_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 				}
 				c.check_primitive_receiver(mut code_ast, val)
 				saved := c.checker.current_fn_return_type
+				saved_inside_defer := c.checker.inside_defer
 				c.checker.current_fn_return_type = val.return_type
+				c.checker.inside_defer = false
 				c.checker.fn_depth++
 				block := code_ast.stmt(val.body)
 				if block is ast.BlockStmt {
@@ -112,6 +114,7 @@ fn (mut c Cat) check_comptime_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 				}
 				c.checker.fn_depth--
 				c.checker.current_fn_return_type = saved
+				c.checker.inside_defer = saved_inside_defer
 			} else if val is ast.CompTimeExpr {
 				if val.ident == .if {
 					inner := code_ast.expr(val.expr)
@@ -142,13 +145,30 @@ fn (mut c Cat) check_comptime_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 			c.check_comptime_stmt(mut code_ast, code_ast.stmt(stmt.body))
 		}
 		ast.DeferStmt {
+			saved_inside_defer := c.checker.inside_defer
+			c.checker.inside_defer = true
 			c.check_comptime_stmt(mut code_ast, code_ast.stmt(stmt.body))
+			c.checker.inside_defer = saved_inside_defer
 		}
 		ast.ExprStmt {
 			c.check_comptime_expr(mut code_ast, code_ast.expr(stmt.expr))
 		}
 		ast.ReturnStmt {
 			c.check_return_stmt(mut code_ast, stmt)
+		}
+		ast.BreakStmt {
+			if c.checker.inside_defer {
+				code_ast.errors << w.make_error(.cat, '`break` statement is not allowed in `defer` statements',
+					pos: stmt.pos
+				)
+			}
+		}
+		ast.ContinueStmt {
+			if c.checker.inside_defer {
+				code_ast.errors << w.make_error(.cat, '`continue` statement is not allowed in `defer` statements',
+					pos: stmt.pos
+				)
+			}
 		}
 		else {}
 	}

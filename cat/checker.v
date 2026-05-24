@@ -16,6 +16,7 @@ pub struct Checker {
 mut:
 	current_fn_return_type ?types.Type
 	fn_depth               int
+	inside_defer           bool
 	// Node IDs "touched" (visited) during checks. NOTE: may contain duplicates!
 	touched_exprs []ast.ExprId
 	touched_stmts []ast.StmtId
