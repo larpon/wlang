@@ -585,8 +585,9 @@ pub mut:
 // Foreign represents data from `$foreign <lib> [<symbol>]`.
 pub struct Foreign {
 pub:
-	lib    string // the `<lib>` from `$foreign <lib>`
-	symbol string // the `<symbol>` from `$foreign <lib> [<symbol>]`. empty when the W identifier is used as the symbol
+	lib       string // the `<lib>` from `$foreign <lib>`
+	symbol    string // the `<symbol>` from `$foreign <lib> [<symbol>]`. empty when the W identifier is used as the symbol
+	is_getter bool   // `true` if declared as `$foreign <lib> fn '<getter>'` // TODO: a keeper? Nice for certain C interop (like errno) :/
 }
 
 // fn<ident>([<captures>])(<params>) <type> <{<body>}>

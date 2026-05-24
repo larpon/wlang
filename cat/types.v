@@ -666,8 +666,9 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 			return error('(${@FILE_LINE}) `\$foreign ${foreign.lib}` for "${stmt.ident}": "${foreign.lib}" is not an FFI library')
 		}
 		fn_foreign = types.Foreign{
-			type:   lib_var.type
-			symbol: foreign.symbol
+			type:      lib_var.type
+			symbol:    foreign.symbol
+			is_getter: foreign.is_getter
 		}
 	}
 
@@ -816,9 +817,18 @@ fn (c &Cat) make_var_from_type_hint(stmt ast.DeclStmt) !types.Var {
 		if lib_var.type !is types.FFILib {
 			return error('(${@FILE_LINE}) `\$foreign ${foreign.lib}` for "${stmt.ident}": "${foreign.lib}" is not an FFI library')
 		}
+		if foreign.is_getter {
+			if var.type.is_ref() {
+				return error('(${@FILE_LINE}) `\$foreign ${foreign.lib} fn \'${foreign.symbol}\'` for "${stmt.ident}": getter vars must be a non-reference primitive type, got "${var.type.ident()}"')
+			}
+			if var.type !is types.Primitive {
+				return error('(${@FILE_LINE}) `\$foreign ${foreign.lib} fn \'${foreign.symbol}\'` for "${stmt.ident}": getter vars must be a primitive type (int, u32, f64, ...), got "${var.type.ident()}"')
+			}
+		}
 		var.foreign = types.Foreign{
-			type:   lib_var.type
-			symbol: foreign.symbol
+			type:      lib_var.type
+			symbol:    foreign.symbol
+			is_getter: foreign.is_getter
 		}
 	}
 	return var

@@ -441,8 +441,9 @@ pub:
 // Foreign represents type data from the `$foreign <lib> [<symbol>]` syntax.
 pub struct Foreign {
 pub:
-	type   Type   // FFILib type of the library variable
-	symbol string // if non-empty, this symbol identifier should be used
+	type      Type   // FFILib type of the library variable
+	symbol    string // if non-empty, this symbol identifier should be used
+	is_getter bool   // `true` if declared as `$foreign <lib> fn '<getter>'` // TODO: a keeper? Nice for certain C interop (like errno) :/
 }
 
 pub struct FnType {

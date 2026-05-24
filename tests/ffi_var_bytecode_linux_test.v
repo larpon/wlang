@@ -1,6 +1,6 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
-import w.asserts
+import w.asserts { ErrorMatch }
 import w.bytecode { FFISymbol, OpCode, Value }
 import w.types
 
@@ -97,4 +97,75 @@ fn test_chunk_state_ffi_var_explicit_symbol() {
 		assert sym.foreign.symbol == '__stdoutp'
 		assert !sym.is_fn()
 	}
+}
+
+fn test_chunk_state_ffi_var_getter_form() {
+	$if linux {
+		code := "libc :: \$system_library 'libc'\nerrno :int: \$foreign libc fn '__errno_location'\nerrno"
+		_, acl, _ := asserts.compile_code(code)!
+
+		assert acl.fun.chunk.constants.len == 1
+		sym := acl.fun.chunk.constants[0] as FFISymbol
+		assert sym.name == 'errno'
+		assert sym.foreign.symbol == '__errno_location'
+		assert sym.foreign.is_getter
+		assert sym.type is types.Primitive
+		assert (sym.type as types.Primitive).type == .int
+		assert !sym.is_fn()
+	}
+}
+
+fn test_chunk_state_ffi_var_getter_form_requires_symbol() {
+	$if linux {
+		code := "libc :: \$system_library 'libc'\nerrno :int: \$foreign libc fn\n"
+		_, _, _ := asserts.compile_code(code) or {
+			assert err.msg().contains('requires an explicit symbol naming')
+			return
+		}
+		assert false, '${@FN}: expected `\$foreign libc fn` with no symbol to fail to compile'
+	}
+}
+
+fn test_ffi_var_getter_rejects_ref_type() {
+	$if linux {
+		asserts.expect_errors({
+			"libc :: \$system_library 'libc'\nerrno :&int: \$foreign libc fn '__errno_location'\nerrno": ErrorMatch{
+				error:   '(types.v:822) `\$foreign libc fn \'__errno_location\'` for "errno": getter vars must be a non-reference primitive type, got "&int"'
+				pass_at: 90
+			}
+		})!
+	}
+}
+
+fn test_ffi_var_getter_rejects_struct_type() {
+	$if linux {
+		asserts.expect_errors({
+			"libc :: \$system_library 'libc'\nstruct Point { x int; y int }\np :Point: \$foreign libc fn 'get_point'\np": ErrorMatch{
+				error:   '(types.v:825) `\$foreign libc fn \'get_point\'` for "p": getter vars must be a primitive type (int, u32, f64, ...), got "Point"'
+				pass_at: 90
+			}
+		})!
+	}
+}
+
+fn test_ffi_var_getter_equality_distinguishes_getter_from_direct() {
+	direct := FFISymbol.make_var('x', types.Primitive{ type: .int }, types.Foreign{
+		type:      types.FFILib{
+			lib:  'libc'
+			type: .system
+		}
+		symbol:    'x'
+		is_getter: false
+	})
+	getter := FFISymbol.make_var('x', types.Primitive{ type: .int }, types.Foreign{
+		type:      types.FFILib{
+			lib:  'libc'
+			type: .system
+		}
+		symbol:    'x'
+		is_getter: true
+	})
+	assert Value(direct).eq(Value(direct)) == Value(true)
+	assert Value(getter).eq(Value(getter)) == Value(true)
+	assert Value(direct).eq(Value(getter)) == Value(false), 'getter and direct FFISymbols must not compare equal'
 }

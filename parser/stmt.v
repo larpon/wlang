@@ -233,6 +233,12 @@ pub fn (mut p Parser) decl_stmt() ast.StmtId {
 				pos: lib_tok.pos()
 			)
 		}
+		// The `fn`` in `$foreign <lib> fn '<getter>'`
+		mut is_getter := false
+		if p.cur().kind == .key_fn && p.cur().pos().line == lib_tok.pos().line {
+			is_getter = true
+			p.next() // fn
+		}
 		// `'<sym>'` is optional, defaults to the W ident.
 		mut symbol := ident.lexeme
 		if p.cur().kind == .string {
@@ -248,15 +254,20 @@ pub fn (mut p Parser) decl_stmt() ast.StmtId {
 					pos: sym_tok.pos()
 				)
 			}
-			if symbol == ident.lexeme {
+			if !is_getter && symbol == ident.lexeme {
 				return p.error_stmt('(${@FILE_LINE}) `\$foreign` symbol "${symbol}" matches the W identifier name. No need for the symbol (function or constant) name after the library name',
 					pos: sym_tok.pos()
 				)
 			}
+		} else if is_getter {
+			return p.error_stmt('(${@FILE_LINE}) `\$foreign ${lib_tok.lexeme} fn` requires an explicit symbol naming the accessor function',
+				pos: p.cur().pos()
+			)
 		}
 		foreign = ast.Foreign{
-			lib:    lib_tok.lexeme
-			symbol: symbol
+			lib:       lib_tok.lexeme
+			symbol:    symbol
+			is_getter: is_getter
 		}
 	}
 

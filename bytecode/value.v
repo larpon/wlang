@@ -118,8 +118,9 @@ pub fn FFISymbol.make_fn(name string, fn_type types.FnType) FFISymbol {
 		name:    name
 		type:    fn_type
 		foreign: types.Foreign{
-			type:   foreign.type
-			symbol: if foreign.symbol == '' { name } else { foreign.symbol }
+			type:      foreign.type
+			symbol:    if foreign.symbol == '' { name } else { foreign.symbol }
+			is_getter: foreign.is_getter
 		}
 	}
 }
@@ -130,8 +131,9 @@ pub fn FFISymbol.make_var(name string, type types.Type, foreign types.Foreign) F
 		name:    name
 		type:    type
 		foreign: types.Foreign{
-			type:   foreign.type
-			symbol: if foreign.symbol == '' { name } else { foreign.symbol }
+			type:      foreign.type
+			symbol:    if foreign.symbol == '' { name } else { foreign.symbol }
+			is_getter: foreign.is_getter
 		}
 	}
 }
@@ -342,7 +344,8 @@ pub fn (v Value) literal() string {
 				ft := v.type as types.FnType
 				'<fn ${v.name}/${ft.params.len} (${ffi_lib.type}:${ffi_lib.lib})>'
 			} else {
-				'<extern ${v.name}: ${v.type.ident()} (${ffi_lib.type}:${ffi_lib.lib} sym:${v.foreign.symbol})>'
+				getter_marker := if v.foreign.is_getter { ' getter' } else { '' }
+				'<extern ${v.name}: ${v.type.ident()} (${ffi_lib.type}:${ffi_lib.lib} sym:${v.foreign.symbol}${getter_marker})>'
 			}
 		}
 		Nil {
@@ -643,6 +646,7 @@ pub fn (v Value) eq(a Value) Value {
 		FFISymbol {
 			if a is FFISymbol {
 				return v.name == a.name && v.foreign.symbol == a.foreign.symbol
+					&& v.foreign.is_getter == a.foreign.is_getter
 			}
 			return false
 		}

@@ -1,0 +1,21 @@
+// errno.w demo the `$foreign <lib> fn '<getter>'` syntax.
+libc :: $system_library 'libc'
+
+$if @os.linux {
+	errno :int: $foreign libc fn '__errno_location'
+} $else $if @os.macos {
+	errno :int: $foreign libc fn '__error'
+} $else $if @os.windows {
+	errno :int: $foreign libc fn '_errno'
+}
+
+fn open(path &char, flags int) int $foreign libc
+
+errno = 0
+println(errno) // 0
+fd := open(c'/no/such/path/please/xyzzy', 0)
+println(fd)    // -1 (failure)
+println(errno) // 2 (ENOENT) on linux/macos
+
+errno = 0
+println(errno) // 0

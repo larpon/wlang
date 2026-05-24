@@ -60,7 +60,8 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 		DeclStmt {
 			assign := if stmt.hints.has(.const) { '::' } else { ':=' }
 			expr := if foreign := stmt.foreign {
-				'\$foreign ${foreign.lib} \'${foreign.symbol}\''
+				fn_marker := if foreign.is_getter { 'fn ' } else { '' }
+				'\$foreign ${foreign.lib} ${fn_marker}\'${foreign.symbol}\''
 			} else {
 				f.expr(a, stmt.value)
 			}

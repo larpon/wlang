@@ -646,7 +646,31 @@ fn unsupported_ffi_var_type(ffi_sym bc.FFISymbol) IError {
 	return error('(${@FILE_LINE}) FFI variable "${ffi_sym.name}": only pointer and primitive types are supported, got "${ffi_sym.type.ident()}"')
 }
 
+// NOTE: never cache the returned pointer for thread-local accessors it differs per thread.
+// TODO: should there be W syntax to mark them?
+fn (mut f FFI) resolve_getter_addr(ffi_sym bc.FFISymbol) !voidptr {
+	ff_sym := f.resolve_sym(ffi_sym)!
+	mut cif := ffi.Cif{}
+	prep := ffi.prep_cif(&cif, ffi.c_default_abi, 0, ffi.type_pointer_ref, unsafe { nil })
+	if prep != .ok {
+		return error('(${@FILE_LINE}) FFI getter "${ffi_sym.name}" (\$foreign ${(ffi_sym.foreign.type as types.FFILib).lib} fn \'${ffi_sym.foreign.symbol}\'): prep_cif returned ${prep}')
+	}
+	mut result := voidptr(unsafe { nil })
+	ffi.call(&cif, ff_sym, &result, unsafe { nil })
+	if isnil(result) {
+		return error('(${@FILE_LINE}) FFI getter "${ffi_sym.name}" returned a nil pointer')
+	}
+	return result
+}
+
 pub fn (mut f FFI) read_var(ffi_sym bc.FFISymbol) !bc.Value {
+	if ffi_sym.foreign.is_getter {
+		addr := f.resolve_getter_addr(ffi_sym)!
+		if ffi_sym.type is types.Primitive {
+			return read_primitive_from_c_buf(addr, (ffi_sym.type as types.Primitive).type)
+		}
+		return error('(${@FILE_LINE}) FFI getter variable "${ffi_sym.name}": only primitive value types are supported, got "${ffi_sym.type.ident()}"')
+	}
 	addr := f.resolve_sym(ffi_sym)!
 	if ffi_sym.type.is_ref() {
 		return bc.Pointer.make(unsafe { *(&u64(addr)) })
@@ -658,6 +682,14 @@ pub fn (mut f FFI) read_var(ffi_sym bc.FFISymbol) !bc.Value {
 }
 
 pub fn (mut f FFI) write_var(ffi_sym bc.FFISymbol, val bc.Value) ! {
+	if ffi_sym.foreign.is_getter {
+		addr := f.resolve_getter_addr(ffi_sym)!
+		if ffi_sym.type is types.Primitive {
+			write_primitive_to_c_buf(addr, (ffi_sym.type as types.Primitive).type, val)
+			return
+		}
+		return error('(${@FILE_LINE}) FFI getter variable "${ffi_sym.name}": only primitive value types are supported, got "${ffi_sym.type.ident()}"')
+	}
 	addr := f.resolve_sym(ffi_sym)!
 	if ffi_sym.type.is_ref() {
 		ptr_val := match val {
@@ -728,7 +760,7 @@ pub fn (mut f FFI) call(ffi_fn bc.FFISymbol, args []bc.Value, addr_of_entries []
 
 // TODO: this is a quick hack to "connect" V's garbage collector to W's memory allocations.
 // This is needed since W's FFI loads libc dynamically and W can then allocate memory via e.g. `malloc` which the GC
-// then has no knowledge about it, this is problem for memory allocations done in W's builtin functionality, like
+// then has no knowledge about. This is problem for memory allocations done in W's builtin functionality, like
 // the `array` type - W's VM needs to pass pointers back and forth which complicates memory handling.
 // The goal is to have W be completely manually memory managed language.
 //
