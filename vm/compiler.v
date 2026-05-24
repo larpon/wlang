@@ -133,12 +133,15 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 		}
 		ast.AST {
 			c.ast = &node
+			mut mfacts := c.facts()
+			// TODO: Jesus what a mess. Pre-compile imported module(s) top-level statements.
+			for module_name, module_ in mfacts.modules {
+				c.ensure_module_compiled(module_name, &module_)
+			}
 			// TODO: find a smoother solution for these ...
 			// Pre-register all method global indices before compiling any body.
-			// This ensures cross-method calls resolve correctly regardless of
-			// declaration order (e.g. m2 calling m1 where m1 is declared after m2).
+			// This ensures calls resolve correctly regardless of declaration order
 			mut virt_idx := c.num_defs
-			mut mfacts := c.facts()
 			for stmt_id in node.body {
 				stmt := node.stmt(stmt_id)
 				if stmt is ast.DeclStmt {
@@ -150,10 +153,6 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 					}
 					virt_idx++
 				}
-			}
-			// TODO: Jesus what a mess. Pre-compile imported module(s) top-level statements
-			for module_name, module_ in mfacts.modules {
-				c.ensure_module_compiled(module_name, &module_)
 			}
 			for stmt_id in node.body {
 				c.stmt(stmt_id)
