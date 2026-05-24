@@ -249,6 +249,22 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				}
 			}
 			symbol := c.resolve_var(var_ident) or {
+				for stmt_id in c.ast.body {
+					stmt := c.ast.stmt(stmt_id)
+					if stmt is ast.DeclStmt {
+						if stmt.ident == var_ident {
+							value_expr := c.ast.expr(stmt.value)
+							if value_expr is ast.FnExpr {
+								if value_expr.foreign == none {
+									// The ident refers to a top level fn decl in the AST - compile it...
+									c.expr(stmt.value)
+									return
+								}
+							}
+							break
+						}
+					}
+				}
 				c.error('resolving of "${var_ident}" failed: ${err.msg()}',
 					pos:     expr.pos
 					details: c.declare_help_details()
