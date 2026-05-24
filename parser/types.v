@@ -29,13 +29,17 @@ pub fn (mut p Parser) fn_type() !types.FnType {
 	}
 	mut parameters := []types.Parameter{}
 	for p.cur().kind != .rpar {
-		if p.peek(1).kind == .ident {
-			p.match(.ident) // Ignore identifiers
+		// Detect `<ident> <type>`. <ident> is allowed for users to communicate intend. For example:
+		// `alias Fn = fn (user_data &void, ptr &void)` which would otherwise be: `alias Fn = fn (&void, &void)`
+		mut param_ident := ''
+		if p.cur().kind == .ident && p.peek(1).kind in [.ident, .amp, .lsbr, .key_fn] {
+			param_ident = p.cur().lexeme
+			p.match(.ident)
 		}
 
 		type := p.type()
 		parameters << types.Parameter{
-			ident: ''
+			ident: param_ident
 			type:  type
 		}
 		if p.match(.comma) {
