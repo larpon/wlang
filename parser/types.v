@@ -112,6 +112,16 @@ pub fn (mut p Parser) type() types.Type {
 				scope_id: p.facts.cur_scope_id()
 				ident:    type_ident.lexeme
 			}
+		} else if type_ident.lexeme in p.facts.stats.all_imports && p.cur().kind == .dot
+			&& p.peek(1).kind == .ident && w.is_type_ident(p.peek(1).lexeme) {
+			// `<module>.<Type>`, e.g. `mem.Allocator`
+			p.match(.dot)
+			module_id := p.cur()
+			p.match(.ident)
+			return types.Deferred{
+				scope_id: '${w.c_global_ident}.${type_ident.lexeme}'
+				ident:    module_id.lexeme
+			}
 		} else {
 			primitive_type = w.Type.from(type_ident.lexeme) or {
 				return p.error_type('(${@FILE_LINE}) primitive type conversion of "${type_ident.lexeme}" failed.',

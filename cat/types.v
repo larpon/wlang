@@ -651,6 +651,15 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 	} else {
 		?types.Type(none)
 	}
+
+	if fn_params.any(it.type.has_deferred()) {
+		return
+	}
+	if rt := resolved_return {
+		if rt.has_deferred() {
+			return
+		}
+	}
 	// Patch AST so c.infer_type / comptime_checker see resolved types directly.
 	mut patched_fn := fn_expr
 	patched_fn.params = ast_params

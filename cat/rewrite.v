@@ -1093,7 +1093,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 
 		// Initialize the implicit context before calling main (only if context is used)
 		if facts.code.has_context {
-			code_ast.body << make_context_init_stmt(mut code_ast, code_ast.scope_id)
+			code_ast.body << c.make_context_init_stmt(mut code_ast, code_ast.scope_id)
 		}
 
 		code_ast.body << code_ast.make_stmt(ast.ExprStmt{
@@ -1200,7 +1200,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		}
 
 		if facts.code.has_context {
-			code_ast.body << make_context_init_stmt(mut code_ast, code_ast.scope_id)
+			code_ast.body << c.make_context_init_stmt(mut code_ast, code_ast.scope_id)
 		}
 		for stmt_id in script_body {
 			code_ast.body << stmt_id
@@ -1211,29 +1211,26 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 // TODO: make genralized way for the CAT generate `AST` nodes from code snippets? I.e. spin up a lexer and parser
 // with separate facts? Maybe put in a cat/gen.v file?
 
-// make_context_init_stmt generates `AST` nodes for `context = Context{user_index: 0, user_data: nil}`.
-// This initializes the implicit context at the start of the program/script.
-fn make_context_init_stmt(mut code_ast ast.AST, scope_id string) ast.StmtId {
-	// `Context{user_index: 0, user_data: nil}`
-	fields := [
-		ast.KeyValueExpr{
-			key:   code_ast.make_expr(ast.IdentExpr{
-				value:    'user_index'
-				scope_id: scope_id
-			})
-			value: code_ast.make_expr(ast.BasicLitExpr{
-				kind:  .integer
-				value: '0'
-			})
-		},
-		ast.KeyValueExpr{
-			key:   code_ast.make_expr(ast.IdentExpr{
-				value:    'user_data'
-				scope_id: scope_id
-			})
-			value: code_ast.make_expr(ast.NilExpr{})
-		},
-	]
+// make_context_init_stmt generates `context = context{...}` with every field of `struct context` populated.
+fn (c &Cat) make_context_init_stmt(mut code_ast ast.AST, scope_id string) ast.StmtId {
+	scope_key := ScopeKey.from_id(scope_id)
+	type_opt, _ := c.facts.find_type(w.c_builtin_context_ident, scope_key)
+	mut fields := []ast.KeyValueExpr{}
+	if t := type_opt {
+		ctx_struct := t.unwrap_alias()
+		if ctx_struct is types.Struct {
+			for field in ctx_struct.fields {
+				value_id := c.make_field_default_expr(mut code_ast, field, scope_id)
+				fields << ast.KeyValueExpr{
+					key:   code_ast.make_expr(ast.IdentExpr{
+						value:    field.ident
+						scope_id: scope_id
+					})
+					value: value_id
+				}
+			}
+		}
+	}
 	return code_ast.make_stmt(ast.ExprStmt{
 		expr: code_ast.make_expr(ast.AssignExpr{
 			left:     code_ast.make_expr(ast.ContextExpr{})
@@ -1244,6 +1241,54 @@ fn make_context_init_stmt(mut code_ast ast.AST, scope_id string) ast.StmtId {
 			})
 		})
 	})
+}
+
+// make_field_default_expr returns a default value expression for `field` in `code_ast`.
+fn (c &Cat) make_field_default_expr(mut code_ast ast.AST, field types.Field, scope_id string) ast.ExprId {
+	return c.make_type_default_expr(mut code_ast, field.type, scope_id)
+}
+
+// make_type_default_expr returns a default value expression for `t` in `code_ast`.
+fn (c &Cat) make_type_default_expr(mut code_ast ast.AST, t types.Type, scope_id string) ast.ExprId {
+	if t.is_ref() {
+		return code_ast.make_expr(ast.NilExpr{})
+	}
+	resolved := t.unwrap_alias()
+	if resolved is types.Struct {
+		mut fields := []ast.KeyValueExpr{cap: resolved.fields.len}
+		for field in resolved.fields {
+			fields << ast.KeyValueExpr{
+				key:   code_ast.make_expr(ast.IdentExpr{
+					value:    field.ident
+					scope_id: scope_id
+				})
+				value: c.make_field_default_expr(mut code_ast, field, scope_id)
+			}
+		}
+		return code_ast.make_expr(ast.UnionOrStructInitExpr{
+			type_ident: resolved.ident
+			fields:     fields
+		})
+	}
+	if resolved is types.Union {
+		mut fields := []ast.KeyValueExpr{}
+		if resolved.fields.len > 0 {
+			field := resolved.fields[0]
+			fields << ast.KeyValueExpr{
+				key:   code_ast.make_expr(ast.IdentExpr{
+					value:    field.ident
+					scope_id: scope_id
+				})
+				value: c.make_field_default_expr(mut code_ast, field, scope_id)
+			}
+		}
+		return code_ast.make_expr(ast.UnionOrStructInitExpr{
+			type_ident: resolved.ident
+			is_union:   true
+			fields:     fields
+		})
+	}
+	return ast.type_default_value_expr(mut code_ast, t)
 }
 
 // rewrite_method_receivers rewrites each method call receiver to match first param.

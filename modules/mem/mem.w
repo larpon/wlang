@@ -35,3 +35,16 @@ fn gc_calloc(num usize, size usize) &void $foreign libc '__w_gc_calloc'
 fn gc_realloc(ptr &void, size usize) &void $foreign libc '__w_gc_realloc'
 
 fn gc_free(ptr &void) $foreign libc '__w_gc_free'
+
+enum AllocatorMode {
+  alloc
+  free
+  resize
+}
+
+alias AllocatorFn = fn (user_data &void, mode AllocatorMode, size u64, ptr &void) &void
+
+struct Allocator {
+  on_alloc AllocatorFn
+  user_data &void
+}

@@ -24,7 +24,15 @@ fn test_chunk_state_of_context_in_fn() {
 	assert acl.fun.chunk.code[offset + 24] == u8(OpCode.pop)
 	assert acl.fun.chunk.code[offset + 25] == u8(OpCode.return)
 
-	bf := acl.fun.chunk.constants[4] as Fn
+	// NOTE: `foo`'s index in the constants pool depends on `struct context`'s field count which is currently dynamic...
+	mut bf := Fn{}
+	for c in acl.fun.chunk.constants {
+		if c is Fn {
+			bf = c
+			break
+		}
+	}
+	assert bf.name == 'foo'
 	{
 		// av.disassemble('${@FN} ==\n== return context.user_index', bf.chunk)
 
