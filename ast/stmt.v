@@ -388,8 +388,8 @@ pub fn (sf &StructField) type() types.Field {
 	}
 }
 
-pub fn (sf &StructField) default_value(mut a AST) ExprId {
-	return type_default_value_expr(mut a, sf.type)
+pub fn (sf &StructField) default_value(mut a AST, origin_scope_id string) ExprId {
+	return type_default_value_expr(mut a, sf.type, origin_scope_id)
 }
 
 // `enum Name [as <type>] { field [= expr] ... }`

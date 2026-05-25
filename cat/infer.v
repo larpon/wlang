@@ -42,14 +42,9 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 			}
 		}
 		ast.UnionOrStructInitExpr {
-			// NOTE: Use `mod.Ident{ ... }` or current scope if empty
-			mut def_scope := expr.origin_scope_id
-			if def_scope == '' {
-				def_scope = key.id()
-			}
 			// NOTE: Don't go to facts here let CAT resolve it fully later
 			types.Deferred{
-				scope_id: def_scope
+				scope_id: expr.origin_scope_id
 				ident:    expr.type_ident
 			}
 		}

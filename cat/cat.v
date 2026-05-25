@@ -846,11 +846,7 @@ fn (mut c Cat) fill_union_or_struct_init_defaults(mut code_ast ast.AST) {
 	for i := 1; i < code_ast.exprs.len; i++ {
 		expr := code_ast.exprs[i]
 		if expr is ast.UnionOrStructInitExpr {
-			mut lookup_scope_id := expr.origin_scope_id
-			if lookup_scope_id == '' {
-				lookup_scope_id = code_ast.scope_id
-			}
-			type_opt, scope := facts.find_type(expr.type_ident, ScopeKey.from_id(lookup_scope_id))
+			type_opt, scope := facts.find_type(expr.type_ident, ScopeKey.from_id(expr.origin_scope_id))
 			if type_type := type_opt {
 				if type_type is types.Struct {
 					fqi := '${scope.name}.${expr.type_ident}'
@@ -858,7 +854,7 @@ fn (mut c Cat) fill_union_or_struct_init_defaults(mut code_ast ast.AST) {
 					for field in type_type.fields {
 						if !sie.has_field(code_ast, field.ident) {
 							sie.add_field(mut code_ast, field.ident, fqi, ast.field_default_expr(mut code_ast,
-								field))
+								field, scope.name))
 						}
 					}
 					code_ast.set_expr(ast.ExprId(u32(i)), sie)
@@ -869,7 +865,7 @@ fn (mut c Cat) fill_union_or_struct_init_defaults(mut code_ast ast.AST) {
 						fqi := '${scope.name}.${expr.type_ident}'
 						field := type_type.fields[0]
 						sie.add_field(mut code_ast, field.ident, fqi, ast.field_default_expr(mut code_ast,
-							field))
+							field, scope.name))
 					}
 					code_ast.set_expr(ast.ExprId(u32(i)), sie)
 				}

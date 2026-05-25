@@ -28,7 +28,8 @@ pub fn (mut c Cat) resolve_fixed_array_sizes(mut code_ast ast.AST) {
 					elem_type := c.resolve_type(fa.value_type, key)
 					mut elems := []ast.ExprId{cap: fa.len}
 					for _ in 0 .. fa.len {
-						elems << ast.type_default_value_expr(mut code_ast, elem_type)
+						elems << ast.type_default_value_expr(mut code_ast, elem_type,
+							expr.origin_scope_id)
 					}
 					code_ast.exprs[i] = ast.ArrayInitExpr{
 						pos:      expr.pos
@@ -54,7 +55,8 @@ pub fn (mut c Cat) resolve_fixed_array_sizes(mut code_ast ast.AST) {
 				// pad values so bytecode compiler `fixed_array_init_expr` can emit in proper order
 				if fa.len > 0 && expr.exprs.len < fa.len && expr.init == ast.c_nothing {
 					for _ in expr.exprs.len .. fa.len {
-						expr.exprs << ast.type_default_value_expr(mut code_ast, fa.value_type)
+						expr.exprs << ast.type_default_value_expr(mut code_ast, fa.value_type,
+							key.id())
 					}
 				}
 			}

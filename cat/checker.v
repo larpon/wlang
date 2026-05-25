@@ -628,12 +628,7 @@ fn (c &Cat) check_branch_ends_with_expr(mut code_ast ast.AST, body_id ast.StmtId
 
 // check_union_or_struct_init_fields checks that every field supplied in a `<Type>{...}` literal exists on the target struct or union.
 fn (c &Cat) check_union_or_struct_init_fields(mut code_ast ast.AST, expr ast.UnionOrStructInitExpr) {
-	lookup_key := if expr.origin_scope_id != '' {
-		ScopeKey.from_id(expr.origin_scope_id)
-	} else {
-		ScopeKey.from_id(code_ast.scope_id)
-	}
-	type_opt, _ := c.facts.find_type(expr.type_ident, lookup_key)
+	type_opt, _ := c.facts.find_type(expr.type_ident, ScopeKey.from_id(expr.origin_scope_id))
 	type_type := type_opt or { return }
 	for kv in expr.fields {
 		key := code_ast.expr(kv.key)

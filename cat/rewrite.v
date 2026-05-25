@@ -1214,13 +1214,14 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 // make_context_init_stmt generates `context = context{...}` with every field of `struct context` populated.
 fn (c &Cat) make_context_init_stmt(mut code_ast ast.AST, scope_id string) ast.StmtId {
 	scope_key := ScopeKey.from_id(scope_id)
-	type_opt, _ := c.facts.find_type(w.c_builtin_context_ident, scope_key)
+	type_opt, type_scope := c.facts.find_type(w.c_builtin_context_ident, scope_key)
 	mut fields := []ast.KeyValueExpr{}
+	ctx_origin_scope_id := if type_opt != none { type_scope.name } else { scope_id }
 	if t := type_opt {
 		ctx_struct := t.unwrap_alias()
 		if ctx_struct is types.Struct {
 			for field in ctx_struct.fields {
-				value_id := c.make_field_default_expr(mut code_ast, field, scope_id)
+				value_id := c.make_field_default_expr(mut code_ast, field, ctx_origin_scope_id)
 				fields << ast.KeyValueExpr{
 					key:   code_ast.make_expr(ast.IdentExpr{
 						value:    field.ident
@@ -1236,8 +1237,9 @@ fn (c &Cat) make_context_init_stmt(mut code_ast ast.AST, scope_id string) ast.St
 			left:     code_ast.make_expr(ast.ContextExpr{})
 			operator: token.make(.assign, '=', w.Pos{})
 			right:    code_ast.make_expr(ast.UnionOrStructInitExpr{
-				type_ident: w.c_builtin_context_ident
-				fields:     fields
+				type_ident:      w.c_builtin_context_ident
+				fields:          fields
+				origin_scope_id: ctx_origin_scope_id
 			})
 		})
 	})
@@ -1254,6 +1256,26 @@ fn (c &Cat) make_type_default_expr(mut code_ast ast.AST, t types.Type, scope_id 
 		return code_ast.make_expr(ast.NilExpr{})
 	}
 	resolved := t.unwrap_alias()
+	mut origin_scope_id := scope_id
+	if t is types.TRef {
+		origin_scope_id = t.scope_id
+	} else if resolved is types.Struct || resolved is types.Union || resolved is types.Enum {
+		ident := resolved.ident()
+		_, type_scope := c.facts.find_type(ident, ScopeKey.from_id(scope_id), module_scopes: true)
+		if type_scope != unsafe { nil } {
+			origin_scope_id = type_scope.name
+		} else {
+			for _, mod_ast in c.facts.modules {
+				mod_scope := c.facts.scopes[mod_ast.scope_id] or { continue }
+				if found := mod_scope.find(ident) {
+					if found is types.Type {
+						origin_scope_id = mod_ast.scope_id
+						break
+					}
+				}
+			}
+		}
+	}
 	if resolved is types.Struct {
 		mut fields := []ast.KeyValueExpr{cap: resolved.fields.len}
 		for field in resolved.fields {
@@ -1262,12 +1284,13 @@ fn (c &Cat) make_type_default_expr(mut code_ast ast.AST, t types.Type, scope_id 
 					value:    field.ident
 					scope_id: scope_id
 				})
-				value: c.make_field_default_expr(mut code_ast, field, scope_id)
+				value: c.make_field_default_expr(mut code_ast, field, origin_scope_id)
 			}
 		}
 		return code_ast.make_expr(ast.UnionOrStructInitExpr{
-			type_ident: resolved.ident
-			fields:     fields
+			type_ident:      resolved.ident
+			fields:          fields
+			origin_scope_id: origin_scope_id
 		})
 	}
 	if resolved is types.Union {
@@ -1279,16 +1302,17 @@ fn (c &Cat) make_type_default_expr(mut code_ast ast.AST, t types.Type, scope_id 
 					value:    field.ident
 					scope_id: scope_id
 				})
-				value: c.make_field_default_expr(mut code_ast, field, scope_id)
+				value: c.make_field_default_expr(mut code_ast, field, origin_scope_id)
 			}
 		}
 		return code_ast.make_expr(ast.UnionOrStructInitExpr{
-			type_ident: resolved.ident
-			is_union:   true
-			fields:     fields
+			type_ident:      resolved.ident
+			is_union:        true
+			fields:          fields
+			origin_scope_id: origin_scope_id
 		})
 	}
-	return ast.type_default_value_expr(mut code_ast, t)
+	return ast.type_default_value_expr(mut code_ast, t, origin_scope_id)
 }
 
 // rewrite_method_receivers rewrites each method call receiver to match first param.

@@ -397,23 +397,13 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 			ident := expr.type_ident
 			// TODO: this should ideally be statically checked in a CAT check step
 			kind_str := if expr.is_union { 'union' } else { 'struct' }
-			if expr.origin_scope_id != '' {
-				mut mfacts := c.facts()
-				_, _ := mfacts.find_type_or_error(ident, ScopeKey.from_id(expr.origin_scope_id)) or {
-					c.error('(${@FILE_LINE}) resolving of ${kind_str} "${ident}" in scope "${expr.origin_scope_id}" failed: ${err.msg()}',
-						pos:     expr.pos
-						details: c.declare_help_details()
-					)
-					return
-				}
-			} else {
-				_ := c.resolve_var(ident) or {
-					c.error('(${@FILE_LINE}) resolving of ${kind_str} "${ident}" failed: ${err.msg()}',
-						pos:     expr.pos
-						details: c.declare_help_details()
-					)
-					return
-				}
+			mut mfacts := c.facts()
+			_, _ := mfacts.find_type_or_error(ident, ScopeKey.from_id(expr.origin_scope_id)) or {
+				c.error('(${@FILE_LINE}) resolving of ${kind_str} "${ident}" in scope "${expr.origin_scope_id}" failed: ${err.msg()}',
+					pos:     expr.pos
+					details: c.declare_help_details()
+				)
+				return
 			}
 			if expr.is_union {
 				c.emit_constant(bc.w_string_value(ident))

@@ -271,18 +271,12 @@ pub fn (mut p Parser) ident_expr() ast.ExprId {
 	}
 
 	if w.is_type_ident(ident) && p.peek(1).kind == .lcbr {
-		return p.union_or_struct_init_expr('')
+		return p.union_or_struct_init_expr()
 	}
 	// NOTE: `<mod>.<Type>{...}` module struct init
 	if ident in p.facts.stats.all_imports && p.peek(1).kind == .dot && p.peek(2).kind == .ident
 		&& w.is_type_ident(p.peek(2).lexeme) && p.peek(3).kind == .lcbr {
-		mut mod_scope_id := '${w.c_global_ident}.${ident}'
-		if module_ := p.facts.modules[ident] {
-			mod_scope_id = module_.scope_id
-		}
-		p.next() // consume `<mod>`
-		p.next() // consume `.`
-		return p.union_or_struct_init_expr(mod_scope_id)
+		return p.union_or_struct_init_expr()
 	}
 	return p.ast.make_expr(ident_expr)
 }
@@ -943,14 +937,27 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 	return p.ast.make_expr(member_expr)
 }
 
-// <ident>{ f1: <expr>, f2: ... }
-pub fn (mut p Parser) union_or_struct_init_expr(scope_id string) ast.ExprId {
+// union_or_struct_init_expr parses `<ident>{ f1: <expr>, f2: ... }` or `<mod>.<ident>{ ... }`.
+pub fn (mut p Parser) union_or_struct_init_expr() ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
 	}
 	mut tok := p.cur()
 	start_pos := tok.pos()
+
+	mut origin_scope_id := p.facts.cur_scope_id()
+	if tok.kind == .ident && tok.lexeme in p.facts.stats.all_imports && p.peek(1).kind == .dot
+		&& p.peek(2).kind == .ident && w.is_type_ident(p.peek(2).lexeme) {
+		mod_ident := tok.lexeme
+		origin_scope_id = '${w.c_global_ident}.${mod_ident}'
+		if module_ := p.facts.modules[mod_ident] {
+			origin_scope_id = module_.scope_id
+		}
+		p.next() // consume `<mod>`
+		p.next() // consume `.`
+		tok = p.cur()
+	}
 	ident := tok
 
 	p.expect(.ident) or {
@@ -1000,12 +1007,13 @@ pub fn (mut p Parser) union_or_struct_init_expr(scope_id string) ast.ExprId {
 		}
 	}
 
+	assert origin_scope_id != ''
 	return p.ast.make_expr(ast.UnionOrStructInitExpr{
 		pos:             start_pos
 		type_ident:      ident.lexeme
 		is_union:        false
 		fields:          fields
-		origin_scope_id: scope_id
+		origin_scope_id: origin_scope_id
 	})
 }
 

@@ -793,14 +793,16 @@ pub fn expr_literal_string(expr Expr) ?string {
 	}
 }
 
-pub fn field_default_expr(mut a AST, field types.Field) ExprId {
+pub fn field_default_expr(mut a AST, field types.Field, origin_scope_id string) ExprId {
+	assert origin_scope_id != ''
 	if field.default_expr != 0 {
 		return ExprId(field.default_expr)
 	}
-	return type_default_value_expr(mut a, field.type)
+	return type_default_value_expr(mut a, field.type, origin_scope_id)
 }
 
-pub fn type_default_value_expr(mut a AST, type types.Type) ExprId {
+pub fn type_default_value_expr(mut a AST, type types.Type, origin_scope_id string) ExprId {
+	assert origin_scope_id != ''
 	if type.is_ref() {
 		return a.make_expr(NilExpr{}) // TODO: in V this requires `unsafe { nil }` ... not sure we want that in W
 	}
@@ -847,12 +849,12 @@ pub fn type_default_value_expr(mut a AST, type types.Type) ExprId {
 			a.make_expr(NilExpr{})
 		}
 		types.Alias {
-			type_default_value_expr(mut a, type.target_type)
+			type_default_value_expr(mut a, type.target_type, origin_scope_id)
 		}
 		types.FixedArray {
 			mut elems := []ExprId{cap: type.len}
 			for _ in 0 .. type.len {
-				elems << type_default_value_expr(mut a, type.value_type)
+				elems << type_default_value_expr(mut a, type.value_type, origin_scope_id)
 			}
 			a.make_expr(ArrayInitExpr{
 				type:     type
@@ -867,8 +869,9 @@ pub fn type_default_value_expr(mut a AST, type types.Type) ExprId {
 		types.Struct, types.Union {
 			// NOTE: CAT's `fill_union_or_struct_init_defaults` should handle the empty body.
 			a.make_expr(UnionOrStructInitExpr{
-				type_ident: type.ident
-				is_union:   type is types.Union
+				type_ident:      type.ident
+				is_union:        type is types.Union
+				origin_scope_id: origin_scope_id
 			})
 		}
 		else {
