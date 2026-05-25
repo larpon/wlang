@@ -42,7 +42,7 @@ fn (b bool) str() string {
 struct context {
   user_index int = 0
   user_data  &void = nil
-  allocator mem.Allocator
+  allocator mem.Allocator = mem.default_allocator()
 }
 
 fn (c context) test_method() int {
@@ -62,7 +62,7 @@ $load './array.w'
 // * structs defined in `builtin` works
 // * struct methods can be called in- and outside `builtin`
 fn alloc(size usize) &void {
-	return mem.malloc(size)
+	return mem.c_malloc(size)
 }
 
 fn dealloc(ptr &void) {

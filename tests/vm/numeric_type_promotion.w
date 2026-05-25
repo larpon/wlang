@@ -2,7 +2,7 @@ $import mem
 
 fn main() {
   // TODO: some of these are not necessarily correct, and should maybe error, fix/check when cast work
-	ptr := mem.malloc(4)
+	ptr := mem.c_malloc(4)
 	ptr[0] = 10
 	ptr[1] = 20
 	ptr[2] = 5
@@ -31,5 +31,5 @@ fn main() {
 	diff2 := 100 - ptr[0]
 	assert diff2 == 90
 
-	mem.free(ptr)
+	mem.c_free(ptr)
 }

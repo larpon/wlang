@@ -24,10 +24,11 @@ fn test_chunk_state_of_context_in_fn() {
 	assert acl.fun.chunk.code[offset + 24] == u8(OpCode.pop)
 	assert acl.fun.chunk.code[offset + 25] == u8(OpCode.return)
 
-	// NOTE: `foo`'s index in the constants pool depends on `struct context`'s field count which is currently dynamic...
+	// NOTE: `foo`'s index in the constants pool depends on `struct context`'s field count
+	// and on other Fn constants (e.g. `mem.default_allocator`) that the context init pulls in.
 	mut bf := Fn{}
 	for c in acl.fun.chunk.constants {
-		if c is Fn {
+		if c is Fn && c.name == 'foo' {
 			bf = c
 			break
 		}

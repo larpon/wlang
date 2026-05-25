@@ -50,26 +50,31 @@ fn test_chunk_state_for_recursive_closure() ! {
 	code := 'count_down :: fn(x int) int { return count_down(x - 1) }; count_down(1)'
 	mut av, acl, facts := asserts.compile_code(code)!
 
+	offset := asserts.context_init_offset(acl.fun.chunk)
+	const_offset := asserts.context_init_constants_count(acl.fun.chunk)
+
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 19
+	assert acl.fun.chunk.code.len == offset + 19
 
 	// 0000
-	assert acl.fun.chunk.code[0..6] == [u8(OpCode.closure), 0, 0, 0, 0, 0]
+	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
+		u8(const_offset + 0), 0]
 	// 0006
-	assert acl.fun.chunk.code[6..8] == [u8(OpCode.set_global), 0]
+	assert acl.fun.chunk.code[offset + 6..offset + 8] == [u8(OpCode.set_global), 0]
 	// 0008
-	assert acl.fun.chunk.code[8..10] == [u8(OpCode.get_global), 0]
+	assert acl.fun.chunk.code[offset + 8..offset + 10] == [u8(OpCode.get_global), 0]
 	// 0010
-	assert acl.fun.chunk.code[10..15] == [u8(OpCode.constant), 0, 0, 0, 1]
+	assert acl.fun.chunk.code[offset + 10..offset + 15] == [u8(OpCode.constant), 0, 0, 0,
+		u8(const_offset + 1)]
 	// 0015
-	assert acl.fun.chunk.code[15..17] == [u8(OpCode.call), 1]
+	assert acl.fun.chunk.code[offset + 15..offset + 17] == [u8(OpCode.call), 1]
 	// 0017
-	assert acl.fun.chunk.code[17..18] == [u8(OpCode.pop)]
+	assert acl.fun.chunk.code[offset + 17..offset + 18] == [u8(OpCode.pop)]
 	// 0018
-	assert acl.fun.chunk.code[18..19] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[offset + 18..offset + 19] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[0] as Fn
+	bf := acl.fun.chunk.constants[const_offset + 0] as Fn
 	{
 		// av.disassemble('${@FN} ==\n== return count_down(x - 1)', bf.chunk)
 
@@ -91,10 +96,10 @@ fn test_chunk_state_for_recursive_closure() ! {
 		assert bf.chunk.constants.len == 1
 	}
 
-	assert acl.fun.chunk.constants.len == 2
+	assert acl.fun.chunk.constants.len == const_offset + 2
 
-	assert acl.fun.chunk.constants[0] as Fn == bf
-	assert acl.fun.chunk.constants[1] == Value(1)
+	assert acl.fun.chunk.constants[const_offset + 0] as Fn == bf
+	assert acl.fun.chunk.constants[const_offset + 1] == Value(1)
 
 	// NOTE: Program is an infinite loop so we do not run it:
 	// asserts.call_and_run(mut av, acl, facts)!
@@ -111,24 +116,28 @@ wrapper :: fn() int {
 wrapper()'
 	mut av, acl, facts := asserts.compile_code(code)!
 
+	offset := asserts.context_init_offset(acl.fun.chunk)
+	const_offset := asserts.context_init_constants_count(acl.fun.chunk)
+
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 14
+	assert acl.fun.chunk.code.len == offset + 14
 
 	// 0000
-	assert acl.fun.chunk.code[0..6] == [u8(OpCode.closure), 0, 0, 0, 0, 0]
+	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
+		u8(const_offset + 0), 0]
 	// 0006
-	assert acl.fun.chunk.code[6..8] == [u8(OpCode.set_global), 0]
+	assert acl.fun.chunk.code[offset + 6..offset + 8] == [u8(OpCode.set_global), 0]
 	// 0008
-	assert acl.fun.chunk.code[8..10] == [u8(OpCode.get_global), 0]
+	assert acl.fun.chunk.code[offset + 8..offset + 10] == [u8(OpCode.get_global), 0]
 	// 0010
-	assert acl.fun.chunk.code[10..12] == [u8(OpCode.call), 0]
+	assert acl.fun.chunk.code[offset + 10..offset + 12] == [u8(OpCode.call), 0]
 	// 0012
-	assert acl.fun.chunk.code[12..13] == [u8(OpCode.pop)]
+	assert acl.fun.chunk.code[offset + 12..offset + 13] == [u8(OpCode.pop)]
 	// 0013
-	assert acl.fun.chunk.code[13..14] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[offset + 13..offset + 14] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[0] as Fn
+	bf := acl.fun.chunk.constants[const_offset + 0] as Fn
 	{
 		// av.disassemble('${@FN} ==\n==\ncount_down :: fn(x int) int {\n  return count_down(x - 1)\n}\ncount_down(1)',
 		// 	bf.chunk)
@@ -173,9 +182,9 @@ wrapper()'
 		assert bf.chunk.constants.len == 2
 	}
 
-	assert acl.fun.chunk.constants.len == 1
+	assert acl.fun.chunk.constants.len == const_offset + 1
 
-	assert acl.fun.chunk.constants[0] as Fn == bf
+	assert acl.fun.chunk.constants[const_offset + 0] as Fn == bf
 
 	// NOTE: Program is an infinite loop so we do not run it:
 	// asserts.call_and_run(mut av, acl, facts)!

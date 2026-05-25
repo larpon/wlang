@@ -2,22 +2,28 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import mem
 
+// string is the internal W string implementation.
+// Strings in W are immutable and have no grow/free path, thus no allocator needed.
 struct string {
 	str &u8
 	len u32
 }
 
 fn (s string) substr(start int, end int) string {
-  // TODO: make context work in builtin
-  // context.user_index = 5
-  // push_context {
-  //   context.user_index = 50
-  //   assert read_context() == 50
-  // }
-  // assert read_context() == 5
+	s_len := int(s.len)
+	if start < 0 || start > s_len {
+		// TODO: hide behind no-bounds-check
+		println('string.substr: start index out of range')
+		exit(1)
+	}
+	if end < start || end > s_len {
+		// TODO: hide behind no-bounds-check
+		println('string.substr: end index out of range')
+		exit(1)
+	}
 	slen := end - start
-	new_str := mem.malloc(slen + 1)
-	mem.memcpy(new_str, s.str + start, slen)
+	new_str := mem.alloc(u64(slen + 1))
+	mem.c_memcpy(new_str, s.str + start, slen)
 	new_str[slen] = 0
 	return string{str: new_str, len: slen}
 }

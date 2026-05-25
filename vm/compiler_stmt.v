@@ -93,7 +93,14 @@ pub fn (mut c Compiler) stmt(id ast.StmtId) {
 			panic('(${@FILE_LINE}) DeferStmt should have been rewritten by CAT:\n${stmt}')
 		}
 		ast.MarkStmt {
-			panic('(${@FILE_LINE}) Unexpected MarkStmt{.${stmt.kind}} reached')
+			match stmt.kind {
+				.context_init_end {
+					c.emit_op(.context_init_end)
+				}
+				.deleted {
+					panic('(${@FILE_LINE}) Unexpected MarkStmt{.${stmt.kind}} reached')
+				}
+			}
 		}
 	}
 }

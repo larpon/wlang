@@ -146,16 +146,40 @@ pub fn interpret_code(source string, config InterpretCodeConfig) !bc.Value {
 	return v.stack_last_popped()
 }
 
-// context_init_offset returns the bytecode offset where the context initialization ends
-// (i.e., the first byte of user code). It finds the first `set_context` opcode and
-// skips past its trailing `nil` + `pop`. Returns 0 if no context init is present.
+// context_init_offset returns the byte index after `OpCode.context_init_end` if found. 0 otherwise.
+// NOTE: The index returned should be the first byte of user code.
 pub fn context_init_offset(chunk bc.Chunk) int {
 	for i := 0; i < chunk.code.len; i++ {
 		op := bc.OpCode.from(chunk.code[i]) or { continue }
-		if op == .set_context {
-			return i + bc.Chunk.instruction_size(.set_context)
+		if op == .context_init_end {
+			return i + bc.Chunk.instruction_size(.context_init_end)
 		}
 		i += bc.Chunk.instruction_operands(op)
 	}
 	return 0
+}
+
+// context_init_constants_count returns the byte index at where constants start if found. 0 otherwise.
+pub fn context_init_constants_count(chunk bc.Chunk) int {
+	end := context_init_offset(chunk)
+	if end == 0 {
+		return 0
+	}
+	mut max_idx := -1
+	for i := 0; i < end; i++ {
+		op := bc.OpCode.from(chunk.code[i]) or { continue }
+		// Both `constant` and `closure` carry a u32 constant-pool index at offset+1.
+		if op in [.constant, .closure] {
+			b0 := u32(chunk.code[i + 1])
+			b1 := u32(chunk.code[i + 2])
+			b2 := u32(chunk.code[i + 3])
+			b3 := u32(chunk.code[i + 4])
+			idx := int((b0 << 24) | (b1 << 16) | (b2 << 8) | b3)
+			if idx > max_idx {
+				max_idx = idx
+			}
+		}
+		i += bc.Chunk.instruction_operands(op)
+	}
+	return max_idx + 1
 }

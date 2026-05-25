@@ -37,20 +37,24 @@ fn test_chunk_state_of_calling_function_directly_after_short_declaration() {
 	code := 'fn a() { return 24 }()'
 	mut av, acl, facts := asserts.compile_code(code)!
 
+	offset := asserts.context_init_offset(acl.fun.chunk)
+	const_offset := asserts.context_init_constants_count(acl.fun.chunk)
+
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 10
+	assert acl.fun.chunk.code.len == offset + 10
 
 	// 0000
-	assert acl.fun.chunk.code[0..6] == [u8(OpCode.closure), 0, 0, 0, 0, 0]
+	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
+		u8(const_offset + 0), 0]
 	// 0006
-	assert acl.fun.chunk.code[6..7] == [u8(OpCode.call)]
+	assert acl.fun.chunk.code[offset + 6..offset + 7] == [u8(OpCode.call)]
 	// 0008
-	assert acl.fun.chunk.code[8..9] == [u8(OpCode.pop)]
+	assert acl.fun.chunk.code[offset + 8..offset + 9] == [u8(OpCode.pop)]
 	// 0009
-	assert acl.fun.chunk.code[9..10] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[offset + 9..offset + 10] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[0] as Fn
+	bf := acl.fun.chunk.constants[const_offset + 0] as Fn
 	{
 		// av.disassemble('${@FN} ==\n== return 24', bf.chunk)
 
@@ -65,8 +69,8 @@ fn test_chunk_state_of_calling_function_directly_after_short_declaration() {
 		assert bf.chunk.constants[0] == Value(24)
 	}
 
-	assert acl.fun.chunk.constants.len == 1
-	assert acl.fun.chunk.constants[0] as Fn == bf
+	assert acl.fun.chunk.constants.len == const_offset + 1
+	assert acl.fun.chunk.constants[const_offset + 0] as Fn == bf
 
 	asserts.call_and_run(mut av, acl, facts)!
 
@@ -79,24 +83,28 @@ fn test_chunk_state_of_calling_no_arg_function_after_declaration() {
 	code := 'no_arg :: fn () { return 24 }; no_arg()'
 	mut av, acl, facts := asserts.compile_code(code)!
 
+	offset := asserts.context_init_offset(acl.fun.chunk)
+	const_offset := asserts.context_init_constants_count(acl.fun.chunk)
+
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 14
+	assert acl.fun.chunk.code.len == offset + 14
 
 	// 0000
-	assert acl.fun.chunk.code[0..6] == [u8(OpCode.closure), 0, 0, 0, 0, 0]
+	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
+		u8(const_offset + 0), 0]
 	// 0006
-	assert acl.fun.chunk.code[6..8] == [u8(OpCode.set_global), 0]
+	assert acl.fun.chunk.code[offset + 6..offset + 8] == [u8(OpCode.set_global), 0]
 	// 0008
-	assert acl.fun.chunk.code[8..10] == [u8(OpCode.get_global), 0]
+	assert acl.fun.chunk.code[offset + 8..offset + 10] == [u8(OpCode.get_global), 0]
 	// 0010
-	assert acl.fun.chunk.code[10..11] == [u8(OpCode.call)]
+	assert acl.fun.chunk.code[offset + 10..offset + 11] == [u8(OpCode.call)]
 	// 0012
-	assert acl.fun.chunk.code[12..13] == [u8(OpCode.pop)]
+	assert acl.fun.chunk.code[offset + 12..offset + 13] == [u8(OpCode.pop)]
 	// 0013
-	assert acl.fun.chunk.code[13..14] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[offset + 13..offset + 14] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[0] as Fn
+	bf := acl.fun.chunk.constants[const_offset + 0] as Fn
 	{
 		// av.disassemble('${@FN} ==\n== return 24', bf.chunk)
 
@@ -111,8 +119,8 @@ fn test_chunk_state_of_calling_no_arg_function_after_declaration() {
 		assert bf.chunk.constants[0] == Value(24)
 	}
 
-	assert acl.fun.chunk.constants.len == 1
-	assert acl.fun.chunk.constants[0] as Fn == bf
+	assert acl.fun.chunk.constants.len == const_offset + 1
+	assert acl.fun.chunk.constants[const_offset + 0] as Fn == bf
 
 	asserts.call_and_run(mut av, acl, facts)!
 
@@ -125,20 +133,24 @@ fn test_chunk_state_of_calling_anonymous_function_directly_after_short_declarati
 	code := 'fn () { return 24 }()'
 	mut av, acl, facts := asserts.compile_code(code)!
 
+	offset := asserts.context_init_offset(acl.fun.chunk)
+	const_offset := asserts.context_init_constants_count(acl.fun.chunk)
+
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 10
+	assert acl.fun.chunk.code.len == offset + 10
 
 	// 0000
-	assert acl.fun.chunk.code[0..6] == [u8(OpCode.closure), 0, 0, 0, 0, 0]
+	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
+		u8(const_offset + 0), 0]
 	// 0006
-	assert acl.fun.chunk.code[6..7] == [u8(OpCode.call)]
+	assert acl.fun.chunk.code[offset + 6..offset + 7] == [u8(OpCode.call)]
 	// 0008
-	assert acl.fun.chunk.code[8..9] == [u8(OpCode.pop)]
+	assert acl.fun.chunk.code[offset + 8..offset + 9] == [u8(OpCode.pop)]
 	// 0009
-	assert acl.fun.chunk.code[9..10] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[offset + 9..offset + 10] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[0] as Fn
+	bf := acl.fun.chunk.constants[const_offset + 0] as Fn
 	{
 		// av.disassemble('${@FN} ==\n== return 24', bf.chunk)
 
@@ -153,8 +165,8 @@ fn test_chunk_state_of_calling_anonymous_function_directly_after_short_declarati
 		assert bf.chunk.constants[0] == Value(24)
 	}
 
-	assert acl.fun.chunk.constants.len == 1
-	assert acl.fun.chunk.constants[0] as Fn == bf
+	assert acl.fun.chunk.constants.len == const_offset + 1
+	assert acl.fun.chunk.constants[const_offset + 0] as Fn == bf
 
 	asserts.call_and_run(mut av, acl, facts)!
 

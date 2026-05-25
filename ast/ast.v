@@ -401,6 +401,7 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 
 pub enum MarkKind {
 	deleted
+	context_init_end // NOTE: NO-OP used to mark the end of the implicit `context`, used for easier testing of byte code
 }
 
 // MarkStmt is used for various(?) marks in the AST...

@@ -1094,6 +1094,9 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		// Initialize the implicit context before calling main (only if context is used)
 		if facts.code.has_context {
 			code_ast.body << c.make_context_init_stmt(mut code_ast, code_ast.scope_id)
+			code_ast.body << code_ast.make_stmt(ast.MarkStmt{
+				kind: .context_init_end
+			})
 		}
 
 		code_ast.body << code_ast.make_stmt(ast.ExprStmt{
@@ -1201,6 +1204,9 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 
 		if facts.code.has_context {
 			code_ast.body << c.make_context_init_stmt(mut code_ast, code_ast.scope_id)
+			code_ast.body << code_ast.make_stmt(ast.MarkStmt{
+				kind: .context_init_end
+			})
 		}
 		for stmt_id in script_body {
 			code_ast.body << stmt_id
@@ -1215,13 +1221,30 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 fn (c &Cat) make_context_init_stmt(mut code_ast ast.AST, scope_id string) ast.StmtId {
 	scope_key := ScopeKey.from_id(scope_id)
 	type_opt, type_scope := c.facts.find_type(w.c_builtin_context_ident, scope_key)
+	mut ctx_decl_fields := map[string]ast.ExprId{}
+	for stmt_id in code_ast.body {
+		stmt := code_ast.stmt(stmt_id)
+		if stmt is ast.UnionOrStructDeclStmt {
+			if stmt.ident == w.c_builtin_context_ident {
+				for sf in stmt.fields {
+					ctx_decl_fields[sf.ident] = sf.default
+				}
+				break
+			}
+		}
+	}
 	mut fields := []ast.KeyValueExpr{}
 	ctx_origin_scope_id := if type_opt != none { type_scope.name } else { scope_id }
 	if t := type_opt {
 		ctx_struct := t.unwrap_alias()
 		if ctx_struct is types.Struct {
 			for field in ctx_struct.fields {
-				value_id := c.make_field_default_expr(mut code_ast, field, ctx_origin_scope_id)
+				default_id := ctx_decl_fields[field.ident] or { ast.ExprId(ast.c_nothing) }
+				value_id := if default_id != ast.c_nothing {
+					default_id
+				} else {
+					c.make_field_default_expr(mut code_ast, field, ctx_origin_scope_id)
+				}
 				fields << ast.KeyValueExpr{
 					key:   code_ast.make_expr(ast.IdentExpr{
 						value:    field.ident

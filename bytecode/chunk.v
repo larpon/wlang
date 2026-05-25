@@ -56,6 +56,7 @@ pub enum OpCode as u8 {
 	set_context
 	context_push
 	context_pop
+	context_init_end // NOTE: NO-OP used to mark the end of the implicit `context`, used for easier testing of byte code
 	loop_end
 	debug // operands: kind u8 + value u16 (3 operand bytes = 4 bytes total)
 	code_end
@@ -142,7 +143,7 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 		.nil, .return, .return_value, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide,
 		.bit_and, .bit_or, .bit_xor, .bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true,
 		.false, .pop, .index, .current_closure, .member_get, .member_set, .get_context,
-		.set_context, .context_push, .context_pop, .deref, .write_deref {
+		.set_context, .context_push, .context_pop, .context_init_end, .deref, .write_deref {
 			0
 		}
 		.struct, .union, .map, .call, .get_local, .set_local, .get_global, .set_global, .get_free,

@@ -3,24 +3,27 @@
 $import mem
 
 // TODO: Private internal structure should only exist as a type in user-space.
-// for `a := []int{}; b := [1,2,3]`, `a` and `b` are instances of `array`.
+// For `a := []int{}; b := [1,2,3]`, `a` and `b` are instances of `array`.
 struct array {
   data      &void // = nil
   len       int   // = 0
   cap       int   // = 0
   elem_size int   // = 0
+  allocator mem.Allocator // sat by `__new_array`
 }
 
 // TODO: Private functions prefixed with "__", should never reach user-space
 // NOTE: Used as desugar call in CAT for `arr[i] = val`.
 fn __new_array(mylen int, mycap int, elem_size int) array {
   actual_cap := if mycap < mylen { mylen } else { mycap }
+  alloc_at_create :: context.allocator
   return array{
-    data:      mem.gc_malloc(actual_cap * elem_size)
+    data:      mem.alloc_with(alloc_at_create, u64(actual_cap) * u64(elem_size))
     len:       mylen
     cap:       actual_cap
     // NOTE: Should be private:
     elem_size: elem_size
+    allocator: alloc_at_create
   }
 }
 
@@ -29,7 +32,7 @@ fn __array_get_unsafe(a &array, i int) &void {
 }
 
 fn __array_set_unsafe(a &array, i int, val &void) {
-	mem.memcpy(a.data + a.elem_size * i, val, a.elem_size)
+	mem.c_memcpy(a.data + a.elem_size * i, val, isize(a.elem_size))
 }
 
 fn __array_ensure_cap(a &array, required int) {
@@ -40,10 +43,11 @@ fn __array_ensure_cap(a &array, required int) {
 	for required > new_cap {
 		new_cap = new_cap * 2
 	}
-	new_data := mem.gc_malloc(new_cap * a.elem_size)
+	// Grow using the allocator that produced `a.data`.
+	new_data := mem.alloc_with(a.allocator, u64(new_cap) * u64(a.elem_size))
 	if a.data != nil {
-		mem.memcpy(new_data, a.data, a.len * a.elem_size)
-		mem.gc_free(a.data)
+		mem.c_memcpy(new_data, a.data, isize(a.len) * isize(a.elem_size))
+		mem.free_with(a.allocator, a.data)
 	}
 	a.data = new_data
 	a.cap = new_cap
@@ -62,6 +66,7 @@ fn (a &array) push(val &void) {
 // TODO: should not be public
 fn (a &array) set(i int, val &void) {
 	if i < 0 || i >= a.len {
+	  // TODO: hide behind no-bounds-check
 		println('array.set: index out of range')
 		exit(1)
 	}
@@ -72,12 +77,13 @@ fn (a &array) set(i int, val &void) {
 // the index of subsequent elements by 1.
 fn (a &array) insert(i int, val &void) {
 	if i < 0 || i > a.len {
+	  // TODO: hide behind no-bounds-check
 		println('array.insert: index out of range')
 		exit(1)
 	}
 	__array_ensure_cap(a, a.len + 1)
 	if i < a.len {
-		mem.memmove(__array_get_unsafe(a, i + 1), __array_get_unsafe(a, i), (a.len - i) * a.elem_size)
+		mem.c_memmove(__array_get_unsafe(a, i + 1), __array_get_unsafe(a, i), isize(a.len - i) * isize(a.elem_size))
 	}
 	__array_set_unsafe(a, i, val)
 	a.len = a.len + 1
@@ -86,11 +92,12 @@ fn (a &array) insert(i int, val &void) {
 // delete removes the element at index `i` and shifts subsequent elements left.
 fn (a &array) delete(i int) {
 	if i < 0 || i >= a.len {
+	  // TODO: hide behind no-bounds-check
 		println('array.delete: index out of range')
 		exit(1)
 	}
 	if i < a.len - 1 {
-		mem.memmove(__array_get_unsafe(a, i), __array_get_unsafe(a, i + 1), (a.len - i - 1) * a.elem_size)
+		mem.c_memmove(__array_get_unsafe(a, i), __array_get_unsafe(a, i + 1), isize(a.len - i - 1) * isize(a.elem_size))
 	}
 	a.len = a.len - 1
 }
@@ -98,6 +105,7 @@ fn (a &array) delete(i int) {
 // pop removes and returns the last element of the array.
 fn (a &array) pop() &void {
 	if a.len == 0 {
+	  // TODO: hide behind no-bounds-check
 		println('array.pop: array is empty')
 		exit(1)
 	}

@@ -990,6 +990,9 @@ pub fn (mut v VM) execute() !Result {
 					eprintln('${v.instruction_header(frame, instruction)} restored context (depth: ${frame.context_stack.len})')
 				}
 			}
+			.context_init_end {
+				// No-op marker; only used by `asserts.context_init_offset` to find init end.
+			}
 			.member_get {
 				member_val := v.stack_pop()
 				left := v.stack_pop()
@@ -1114,7 +1117,6 @@ pub fn (mut v VM) execute() !Result {
 								eprintln('${v.instruction_header(frame, instruction)} *ptr.${heap_val.ident}.${member} = ${value.debug()}')
 							}
 							heap_val.set_field(member, value)
-							// Re-wrap to bc.Value so the sumtype tag is written back to heap
 							write_pointer(ptr, bc.Value(heap_val))
 						} else {
 							v.runtime_error('(${@FILE_LINE}) ${instruction} failed: pointer dereference expected struct, got `${heap_val.kind()}`')
@@ -1504,8 +1506,8 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			constant := constant_value.literal()
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}"')
 		}
-		.member_get, .member_set, .get_context, .set_context, .context_push, .context_pop, .deref,
-		.write_deref {
+		.member_get, .member_set, .get_context, .set_context, .context_push, .context_pop,
+		.context_init_end, .deref, .write_deref {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 		}
 		.get_global, .set_global {

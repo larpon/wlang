@@ -9,19 +9,23 @@ fn test_chunk_state_ffi_var_read_emits_read_ffi_var() {
 		code := "libc :: \$system_library 'libc'\noptind :int: \$foreign libc\noptind"
 		_, acl, _ := asserts.compile_code(code)!
 
+		offset := asserts.context_init_offset(acl.fun.chunk)
+		const_offset := asserts.context_init_constants_count(acl.fun.chunk)
+
 		// av.disassemble('${@FN}', acl.fun.chunk)
 
-		assert acl.fun.chunk.code.len == 7
+		assert acl.fun.chunk.code.len == offset + 7
 
 		// 0000
-		assert acl.fun.chunk.code[0..5] == [u8(OpCode.read_ffi_var), 0, 0, 0, 0]
+		assert acl.fun.chunk.code[offset + 0..offset + 5] == [u8(OpCode.read_ffi_var), 0, 0, 0,
+			u8(const_offset + 0)]
 		// 0005
-		assert acl.fun.chunk.code[5..6] == [u8(OpCode.pop)]
+		assert acl.fun.chunk.code[offset + 5..offset + 6] == [u8(OpCode.pop)]
 		// 0006
-		assert acl.fun.chunk.code[6..7] == [u8(OpCode.return)]
+		assert acl.fun.chunk.code[offset + 6..offset + 7] == [u8(OpCode.return)]
 
-		assert acl.fun.chunk.constants.len == 1
-		sym := acl.fun.chunk.constants[0] as FFISymbol
+		assert acl.fun.chunk.constants.len == const_offset + 1
+		sym := acl.fun.chunk.constants[const_offset + 0] as FFISymbol
 		assert sym.name == 'optind'
 		assert sym.foreign.symbol == 'optind'
 		assert sym.type is types.Primitive
@@ -36,23 +40,33 @@ fn test_chunk_state_ffi_var_write_emits_write_ffi_var() {
 		code := "libc :: \$system_library 'libc'\noptind :int: \$foreign libc\noptind = 7"
 		_, acl, _ := asserts.compile_code(code)!
 
+		offset := asserts.context_init_offset(acl.fun.chunk)
+		const_offset := asserts.context_init_constants_count(acl.fun.chunk)
+
 		// av.disassemble('${@FN}', acl.fun.chunk)
 
-		assert acl.fun.chunk.code.len == 11
+		assert acl.fun.chunk.code.len == offset + 11
 
 		// 0000
-		assert acl.fun.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 1]
+		assert acl.fun.chunk.code[offset + 0..offset + 5] == [u8(OpCode.constant), 0, 0, 0,
+			u8(const_offset + 1)]
 		// 0005
-		assert acl.fun.chunk.code[5..10] == [u8(OpCode.write_ffi_var), 0, 0, 0, 0]
+		assert acl.fun.chunk.code[offset + 5..offset + 10] == [
+			u8(OpCode.write_ffi_var),
+			0,
+			0,
+			0,
+			u8(const_offset + 0),
+		]
 		// 0010
-		assert acl.fun.chunk.code[10..11] == [u8(OpCode.return)]
+		assert acl.fun.chunk.code[offset + 10..offset + 11] == [u8(OpCode.return)]
 
-		assert acl.fun.chunk.constants.len == 2
-		sym := acl.fun.chunk.constants[0] as FFISymbol
+		assert acl.fun.chunk.constants.len == const_offset + 2
+		sym := acl.fun.chunk.constants[const_offset + 0] as FFISymbol
 		assert sym.name == 'optind'
 		assert sym.foreign.symbol == 'optind'
 		assert !sym.is_fn()
-		assert acl.fun.chunk.constants[1] == Value(7)
+		assert acl.fun.chunk.constants[const_offset + 1] == Value(7)
 	}
 }
 
@@ -61,28 +75,39 @@ fn test_chunk_state_ffi_var_read_then_write() {
 		code := "libc :: \$system_library 'libc'\noptind :int: \$foreign libc\noptind = optind + 1"
 		_, acl, _ := asserts.compile_code(code)!
 
+		offset := asserts.context_init_offset(acl.fun.chunk)
+		const_offset := asserts.context_init_constants_count(acl.fun.chunk)
+
 		// av.disassemble('${@FN}', acl.fun.chunk)
 
-		assert acl.fun.chunk.code.len == 17
+		assert acl.fun.chunk.code.len == offset + 17
 
 		// 0000
-		assert acl.fun.chunk.code[0..5] == [u8(OpCode.read_ffi_var), 0, 0, 0, 1]
+		assert acl.fun.chunk.code[offset + 0..offset + 5] == [u8(OpCode.read_ffi_var), 0, 0, 0,
+			u8(const_offset + 1)]
 		// 0005
-		assert acl.fun.chunk.code[5..10] == [u8(OpCode.constant), 0, 0, 0, 2]
+		assert acl.fun.chunk.code[offset + 5..offset + 10] == [u8(OpCode.constant), 0, 0, 0,
+			u8(const_offset + 2)]
 		// 0010
-		assert acl.fun.chunk.code[10..11] == [u8(OpCode.add)]
+		assert acl.fun.chunk.code[offset + 10..offset + 11] == [u8(OpCode.add)]
 		// 0011
-		assert acl.fun.chunk.code[11..16] == [u8(OpCode.write_ffi_var), 0, 0, 0, 0]
+		assert acl.fun.chunk.code[offset + 11..offset + 16] == [
+			u8(OpCode.write_ffi_var),
+			0,
+			0,
+			0,
+			u8(const_offset + 0),
+		]
 		// 0016
-		assert acl.fun.chunk.code[16..17] == [u8(OpCode.return)]
+		assert acl.fun.chunk.code[offset + 16..offset + 17] == [u8(OpCode.return)]
 
-		assert acl.fun.chunk.constants.len == 3
-		write_sym := acl.fun.chunk.constants[0] as FFISymbol
-		read_sym := acl.fun.chunk.constants[1] as FFISymbol
+		assert acl.fun.chunk.constants.len == const_offset + 3
+		write_sym := acl.fun.chunk.constants[const_offset + 0] as FFISymbol
+		read_sym := acl.fun.chunk.constants[const_offset + 1] as FFISymbol
 		assert write_sym.name == 'optind'
 		assert read_sym.name == 'optind'
 		assert write_sym.foreign.symbol == read_sym.foreign.symbol
-		assert acl.fun.chunk.constants[2] == Value(1)
+		assert acl.fun.chunk.constants[const_offset + 2] == Value(1)
 	}
 }
 
@@ -91,8 +116,11 @@ fn test_chunk_state_ffi_var_explicit_symbol() {
 		code := "libc :: \$system_library 'libc'\nstdout :&void: \$foreign libc '__stdoutp'\nstdout"
 		_, acl, _ := asserts.compile_code(code)!
 
-		assert acl.fun.chunk.constants.len == 1
-		sym := acl.fun.chunk.constants[0] as FFISymbol
+		offset := asserts.context_init_offset(acl.fun.chunk)
+		const_offset := asserts.context_init_constants_count(acl.fun.chunk)
+
+		assert acl.fun.chunk.constants.len == const_offset + 1
+		sym := acl.fun.chunk.constants[const_offset + 0] as FFISymbol
 		assert sym.name == 'stdout'
 		assert sym.foreign.symbol == '__stdoutp'
 		assert !sym.is_fn()
@@ -104,8 +132,11 @@ fn test_chunk_state_ffi_var_getter_form() {
 		code := "libc :: \$system_library 'libc'\nerrno :int: \$foreign libc fn '__errno_location'\nerrno"
 		_, acl, _ := asserts.compile_code(code)!
 
-		assert acl.fun.chunk.constants.len == 1
-		sym := acl.fun.chunk.constants[0] as FFISymbol
+		offset := asserts.context_init_offset(acl.fun.chunk)
+		const_offset := asserts.context_init_constants_count(acl.fun.chunk)
+
+		assert acl.fun.chunk.constants.len == const_offset + 1
+		sym := acl.fun.chunk.constants[const_offset + 0] as FFISymbol
 		assert sym.name == 'errno'
 		assert sym.foreign.symbol == '__errno_location'
 		assert sym.foreign.is_getter

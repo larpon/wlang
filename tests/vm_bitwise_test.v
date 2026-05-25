@@ -31,14 +31,19 @@ fn test_last_popped_values_of_bitwise_expressions() {
 
 fn test_chunk_state_of_bitwise_and_expression() {
 	mut av, acl, facts := asserts.compile_code('5 & 3')!
-	assert acl.fun.chunk.code.len == 13
-	assert acl.fun.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 0]
-	assert acl.fun.chunk.code[5..10] == [u8(OpCode.constant), 0, 0, 0, 1]
-	assert acl.fun.chunk.code[10..11] == [u8(OpCode.bit_and)]
-	assert acl.fun.chunk.code[11..12] == [u8(OpCode.pop)]
-	assert acl.fun.chunk.code[12..13] == [u8(OpCode.return)]
-	assert acl.fun.chunk.constants[0] == Value(5)
-	assert acl.fun.chunk.constants[1] == Value(3)
+
+	offset := asserts.context_init_offset(acl.fun.chunk)
+	const_offset := asserts.context_init_constants_count(acl.fun.chunk)
+	assert acl.fun.chunk.code.len == offset + 13
+	assert acl.fun.chunk.code[offset + 0..offset + 5] == [u8(OpCode.constant), 0, 0, 0,
+		u8(const_offset + 0)]
+	assert acl.fun.chunk.code[offset + 5..offset + 10] == [u8(OpCode.constant), 0, 0, 0,
+		u8(const_offset + 1)]
+	assert acl.fun.chunk.code[offset + 10..offset + 11] == [u8(OpCode.bit_and)]
+	assert acl.fun.chunk.code[offset + 11..offset + 12] == [u8(OpCode.pop)]
+	assert acl.fun.chunk.code[offset + 12..offset + 13] == [u8(OpCode.return)]
+	assert acl.fun.chunk.constants[const_offset + 0] == Value(5)
+	assert acl.fun.chunk.constants[const_offset + 1] == Value(3)
 
 	asserts.call_and_run(mut av, acl, facts)!
 	assert av.stack_last_popped() == Value(1)
@@ -46,12 +51,16 @@ fn test_chunk_state_of_bitwise_and_expression() {
 
 fn test_chunk_state_of_bitwise_not_expression() {
 	mut av, acl, facts := asserts.compile_code('~5')!
-	assert acl.fun.chunk.code.len == 8
-	assert acl.fun.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 0]
-	assert acl.fun.chunk.code[5..6] == [u8(OpCode.bit_not)]
-	assert acl.fun.chunk.code[6..7] == [u8(OpCode.pop)]
-	assert acl.fun.chunk.code[7..8] == [u8(OpCode.return)]
-	assert acl.fun.chunk.constants[0] == Value(5)
+
+	offset := asserts.context_init_offset(acl.fun.chunk)
+	const_offset := asserts.context_init_constants_count(acl.fun.chunk)
+	assert acl.fun.chunk.code.len == offset + 8
+	assert acl.fun.chunk.code[offset + 0..offset + 5] == [u8(OpCode.constant), 0, 0, 0,
+		u8(const_offset + 0)]
+	assert acl.fun.chunk.code[offset + 5..offset + 6] == [u8(OpCode.bit_not)]
+	assert acl.fun.chunk.code[offset + 6..offset + 7] == [u8(OpCode.pop)]
+	assert acl.fun.chunk.code[offset + 7..offset + 8] == [u8(OpCode.return)]
+	assert acl.fun.chunk.constants[const_offset + 0] == Value(5)
 
 	asserts.call_and_run(mut av, acl, facts)!
 	assert av.stack_last_popped() == Value(-6)
@@ -59,14 +68,19 @@ fn test_chunk_state_of_bitwise_not_expression() {
 
 fn test_chunk_state_of_mod_expression() {
 	mut av, acl, facts := asserts.compile_code('10 % 3')!
-	assert acl.fun.chunk.code.len == 13
-	assert acl.fun.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 0]
-	assert acl.fun.chunk.code[5..10] == [u8(OpCode.constant), 0, 0, 0, 1]
-	assert acl.fun.chunk.code[10..11] == [u8(OpCode.mod)]
-	assert acl.fun.chunk.code[11..12] == [u8(OpCode.pop)]
-	assert acl.fun.chunk.code[12..13] == [u8(OpCode.return)]
-	assert acl.fun.chunk.constants[0] == Value(10)
-	assert acl.fun.chunk.constants[1] == Value(3)
+
+	offset := asserts.context_init_offset(acl.fun.chunk)
+	const_offset := asserts.context_init_constants_count(acl.fun.chunk)
+	assert acl.fun.chunk.code.len == offset + 13
+	assert acl.fun.chunk.code[offset + 0..offset + 5] == [u8(OpCode.constant), 0, 0, 0,
+		u8(const_offset + 0)]
+	assert acl.fun.chunk.code[offset + 5..offset + 10] == [u8(OpCode.constant), 0, 0, 0,
+		u8(const_offset + 1)]
+	assert acl.fun.chunk.code[offset + 10..offset + 11] == [u8(OpCode.mod)]
+	assert acl.fun.chunk.code[offset + 11..offset + 12] == [u8(OpCode.pop)]
+	assert acl.fun.chunk.code[offset + 12..offset + 13] == [u8(OpCode.return)]
+	assert acl.fun.chunk.constants[const_offset + 0] == Value(10)
+	assert acl.fun.chunk.constants[const_offset + 1] == Value(3)
 
 	asserts.call_and_run(mut av, acl, facts)!
 	assert av.stack_last_popped() == Value(1)

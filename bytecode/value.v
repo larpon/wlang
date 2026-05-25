@@ -283,7 +283,7 @@ pub fn (v Value) string() string {
 				mut heap_val := Value(c_nil)
 				unsafe { vmemcpy(&heap_val, voidptr(v), c_sizeof_value) }
 				// Only dereference if the heap contains a W-managed value (struct/union/enum).
-				// Raw C pointers (e.g. mem.malloc) won't contain a valid sumtype tag.
+				// Raw C pointers (e.g. mem.c_malloc) won't contain a valid sumtype
 				if heap_val is Struct || heap_val is Union {
 					'&${heap_val.string()}'
 				} else {

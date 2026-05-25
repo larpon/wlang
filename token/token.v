@@ -160,7 +160,6 @@ pub enum Kind as u16 {
 	// key_is
 	key_match
 	// key_module
-	key_mut
 	key_nil
 	// key_shared
 	// key_lock

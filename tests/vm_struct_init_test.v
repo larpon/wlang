@@ -5,29 +5,35 @@ fn test_chunk_state_of_struct_with_one_field() {
 	code := 'struct Struct{f1 int}; s :: Struct{}'
 	mut av, acl, facts := asserts.compile_code(code)!
 
+	offset := asserts.context_init_offset(acl.fun.chunk)
+	const_offset := asserts.context_init_constants_count(acl.fun.chunk)
+
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 20
+	assert acl.fun.chunk.code.len == offset + 20
 
 	// 0000
-	assert acl.fun.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 0]
+	assert acl.fun.chunk.code[offset + 0..offset + 5] == [u8(OpCode.constant), 0, 0, 0,
+		u8(const_offset + 0)]
 	// 0005
-	assert acl.fun.chunk.code[5..10] == [u8(OpCode.constant), 0, 0, 0, 1]
+	assert acl.fun.chunk.code[offset + 5..offset + 10] == [u8(OpCode.constant), 0, 0, 0,
+		u8(const_offset + 1)]
 	// 0010
-	assert acl.fun.chunk.code[10..15] == [u8(OpCode.constant), 0, 0, 0, 2]
+	assert acl.fun.chunk.code[offset + 10..offset + 15] == [u8(OpCode.constant), 0, 0, 0,
+		u8(const_offset + 2)]
 	// 0015
-	assert acl.fun.chunk.code[15..17] == [u8(OpCode.struct), 1]
+	assert acl.fun.chunk.code[offset + 15..offset + 17] == [u8(OpCode.struct), 1]
 	// 0017
-	assert acl.fun.chunk.code[17..19] == [u8(OpCode.set_global), 0]
+	assert acl.fun.chunk.code[offset + 17..offset + 19] == [u8(OpCode.set_global), 0]
 	// 0019
-	assert acl.fun.chunk.code[19..20] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[offset + 19..offset + 20] == [u8(OpCode.return)]
 
-	assert acl.fun.chunk.constants.len == 3
+	assert acl.fun.chunk.constants.len == const_offset + 3
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(Struct.create(acl.fun.chunk.constants[0].wstring_to_vstring(),
-		acl.fun.chunk.constants[1], acl.fun.chunk.constants[2]))
+	assert av.stack_last_popped() == Value(Struct.create(acl.fun.chunk.constants[const_offset + 0].wstring_to_vstring(),
+		acl.fun.chunk.constants[const_offset + 1], acl.fun.chunk.constants[const_offset + 2]))
 	assert av.stack_pop() == Value(acl)
 	assert av.stack_ip == 0
 }
@@ -36,29 +42,35 @@ fn test_chunk_state_of_struct_with_one_field_one_init() {
 	code := 'struct Struct{f1 int}; s :: Struct{f1: 1}'
 	mut av, acl, facts := asserts.compile_code(code)!
 
+	offset := asserts.context_init_offset(acl.fun.chunk)
+	const_offset := asserts.context_init_constants_count(acl.fun.chunk)
+
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 20
+	assert acl.fun.chunk.code.len == offset + 20
 
 	// 0000
-	assert acl.fun.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 0]
+	assert acl.fun.chunk.code[offset + 0..offset + 5] == [u8(OpCode.constant), 0, 0, 0,
+		u8(const_offset + 0)]
 	// 0005
-	assert acl.fun.chunk.code[5..10] == [u8(OpCode.constant), 0, 0, 0, 1]
+	assert acl.fun.chunk.code[offset + 5..offset + 10] == [u8(OpCode.constant), 0, 0, 0,
+		u8(const_offset + 1)]
 	// 0010
-	assert acl.fun.chunk.code[10..15] == [u8(OpCode.constant), 0, 0, 0, 2]
+	assert acl.fun.chunk.code[offset + 10..offset + 15] == [u8(OpCode.constant), 0, 0, 0,
+		u8(const_offset + 2)]
 	// 0015
-	assert acl.fun.chunk.code[15..17] == [u8(OpCode.struct), 1]
+	assert acl.fun.chunk.code[offset + 15..offset + 17] == [u8(OpCode.struct), 1]
 	// 0017
-	assert acl.fun.chunk.code[17..19] == [u8(OpCode.set_global), 0]
+	assert acl.fun.chunk.code[offset + 17..offset + 19] == [u8(OpCode.set_global), 0]
 	// 0019
-	assert acl.fun.chunk.code[19..20] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[offset + 19..offset + 20] == [u8(OpCode.return)]
 
-	assert acl.fun.chunk.constants.len == 3
+	assert acl.fun.chunk.constants.len == const_offset + 3
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(Struct.create(acl.fun.chunk.constants[0].wstring_to_vstring(),
-		acl.fun.chunk.constants[1], acl.fun.chunk.constants[2]))
+	assert av.stack_last_popped() == Value(Struct.create(acl.fun.chunk.constants[const_offset + 0].wstring_to_vstring(),
+		acl.fun.chunk.constants[const_offset + 1], acl.fun.chunk.constants[const_offset + 2]))
 	assert av.stack_pop() == Value(acl)
 	assert av.stack_ip == 0
 }
@@ -67,34 +79,42 @@ fn test_chunk_state_of_struct_with_two_fields_one_init() {
 	code := 'struct Struct{f1 int f2 string}; s :: Struct{f1: 1}'
 	mut av, acl, facts := asserts.compile_code(code)!
 
+	offset := asserts.context_init_offset(acl.fun.chunk)
+	const_offset := asserts.context_init_constants_count(acl.fun.chunk)
+
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == 30
+	assert acl.fun.chunk.code.len == offset + 30
 
 	// 0000
-	assert acl.fun.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 0]
+	assert acl.fun.chunk.code[offset + 0..offset + 5] == [u8(OpCode.constant), 0, 0, 0,
+		u8(const_offset + 0)]
 	// 0005
-	assert acl.fun.chunk.code[5..10] == [u8(OpCode.constant), 0, 0, 0, 1]
+	assert acl.fun.chunk.code[offset + 5..offset + 10] == [u8(OpCode.constant), 0, 0, 0,
+		u8(const_offset + 1)]
 	// 0010
-	assert acl.fun.chunk.code[10..15] == [u8(OpCode.constant), 0, 0, 0, 2]
+	assert acl.fun.chunk.code[offset + 10..offset + 15] == [u8(OpCode.constant), 0, 0, 0,
+		u8(const_offset + 2)]
 	// 0015
-	assert acl.fun.chunk.code[15..20] == [u8(OpCode.constant), 0, 0, 0, 3]
+	assert acl.fun.chunk.code[offset + 15..offset + 20] == [u8(OpCode.constant), 0, 0, 0,
+		u8(const_offset + 3)]
 	// 0020
-	assert acl.fun.chunk.code[20..25] == [u8(OpCode.constant), 0, 0, 0, 4]
+	assert acl.fun.chunk.code[offset + 20..offset + 25] == [u8(OpCode.constant), 0, 0, 0,
+		u8(const_offset + 4)]
 	// 0025
-	assert acl.fun.chunk.code[25..27] == [u8(OpCode.struct), 2]
+	assert acl.fun.chunk.code[offset + 25..offset + 27] == [u8(OpCode.struct), 2]
 	// 0027
-	assert acl.fun.chunk.code[27..29] == [u8(OpCode.set_global), 0]
+	assert acl.fun.chunk.code[offset + 27..offset + 29] == [u8(OpCode.set_global), 0]
 	// 0029
-	assert acl.fun.chunk.code[29..30] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[offset + 29..offset + 30] == [u8(OpCode.return)]
 
-	assert acl.fun.chunk.constants.len == 5
+	assert acl.fun.chunk.constants.len == const_offset + 5
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(Struct.create(acl.fun.chunk.constants[0].wstring_to_vstring(),
-		acl.fun.chunk.constants[1], acl.fun.chunk.constants[2], acl.fun.chunk.constants[3],
-		acl.fun.chunk.constants[4]))
+	assert av.stack_last_popped() == Value(Struct.create(acl.fun.chunk.constants[const_offset + 0].wstring_to_vstring(),
+		acl.fun.chunk.constants[const_offset + 1], acl.fun.chunk.constants[const_offset + 2],
+		acl.fun.chunk.constants[const_offset + 3], acl.fun.chunk.constants[const_offset + 4]))
 	assert av.stack_pop() == Value(acl)
 	assert av.stack_ip == 0
 }
