@@ -61,6 +61,7 @@ pub enum OpCode as u8 {
 	code_end
 	addr_of     // operands: u8 scope (0=local, 1=global) + u8 slot/index; heap-allocs pointer
 	deref       // dereference a pointer: reads sizeof(Value) bytes from a pointer address, pushes the Value
+	write_deref // write to the pointed-to address (inverse of `deref`): `*ptr = ...`
 	cast        // operand: target Type byte; converts the top-of-stack Value to Type
 	fixed_array // operands: u8 FixedArrayInitKind + u16 len, builds a stack FixedArray (NOTE: in W's VM (in V) it is not *really* on the stack...)
 }
@@ -141,7 +142,7 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 		.nil, .return, .return_value, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide,
 		.bit_and, .bit_or, .bit_xor, .bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true,
 		.false, .pop, .index, .current_closure, .member_get, .member_set, .get_context,
-		.set_context, .context_push, .context_pop, .deref {
+		.set_context, .context_push, .context_pop, .deref, .write_deref {
 			0
 		}
 		.struct, .union, .map, .call, .get_local, .set_local, .get_global, .set_global, .get_free,

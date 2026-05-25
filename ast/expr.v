@@ -461,10 +461,11 @@ pub mut:
 // <type_ident>{...}
 pub struct UnionOrStructInitExpr {
 pub mut:
-	pos        w.Pos
-	type_ident string
-	is_union   bool
-	fields     []KeyValueExpr
+	pos             w.Pos
+	type_ident      string
+	is_union        bool
+	fields          []KeyValueExpr
+	origin_scope_id string // NOTE: only has value != '' when it is from a module e.g.: `mod.<type_ident>{...}`
 }
 
 pub fn (sie &UnionOrStructInitExpr) has_field(a &AST, ident string) bool {

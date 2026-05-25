@@ -416,6 +416,14 @@ fn (c &Cat) check_assign_lvalue(mut code_ast ast.AST, expr ast.AssignExpr) {
 	left := code_ast.expr(expr.left)
 	match left {
 		ast.IdentExpr, ast.MemberExpr, ast.IndexExpr, ast.ContextExpr {}
+		ast.PrefixExpr {
+			// `*<expr> = ...` (assign to a dereferenced pointer)
+			if left.operator.kind != .star {
+				code_ast.errors << w.make_error(.cat, 'left side of `=` can not be assigned to',
+					pos: expr.pos
+				)
+			}
+		}
 		else {
 			code_ast.errors << w.make_error(.cat, 'left side of `=` can not be assigned to',
 				pos: expr.pos
@@ -436,6 +444,20 @@ fn (c &Cat) check_assign_to_const(mut code_ast ast.AST, expr ast.AssignExpr) {
 		code_ast.errors << w.make_error(.cat, 'cannot assign to constant `${left.value}` (declared with `::`)',
 			pos: expr.pos
 		)
+		return
+	}
+	if left is ast.PrefixExpr && left.operator.kind == .star {
+		inner := code_ast.expr(left.right)
+		if inner is ast.IdentExpr {
+			var_opt, _ := c.facts.find_var(inner.value, ScopeKey.from_id(inner.scope_id))
+			v := var_opt or { return }
+			if !v.hints.has(.const) || v.foreign != none {
+				return
+			}
+			code_ast.errors << w.make_error(.cat, 'cannot write through `*${inner.value}`: `${inner.value}` is a constant pointer (declared with `::`)',
+				pos: expr.pos
+			)
+		}
 	}
 }
 
@@ -606,7 +628,12 @@ fn (c &Cat) check_branch_ends_with_expr(mut code_ast ast.AST, body_id ast.StmtId
 
 // check_union_or_struct_init_fields checks that every field supplied in a `<Type>{...}` literal exists on the target struct or union.
 fn (c &Cat) check_union_or_struct_init_fields(mut code_ast ast.AST, expr ast.UnionOrStructInitExpr) {
-	type_opt, _ := c.facts.find_type(expr.type_ident, ScopeKey.from_id(code_ast.scope_id))
+	lookup_key := if expr.origin_scope_id != '' {
+		ScopeKey.from_id(expr.origin_scope_id)
+	} else {
+		ScopeKey.from_id(code_ast.scope_id)
+	}
+	type_opt, _ := c.facts.find_type(expr.type_ident, lookup_key)
 	type_type := type_opt or { return }
 	for kv in expr.fields {
 		key := code_ast.expr(kv.key)

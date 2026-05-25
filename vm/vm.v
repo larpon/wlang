@@ -920,6 +920,23 @@ pub fn (mut v VM) execute() !Result {
 					return .runtime_error
 				}
 			}
+			.write_deref {
+				value := v.stack_pop().deep_copy()
+				ptr := v.stack_pop()
+				if ptr is bc.Pointer {
+					if ptr == 0 {
+						v.runtime_error('(${@FILE_LINE}) can not write to a null pointer')
+						return .runtime_error
+					}
+					write_pointer(ptr, value)
+					$if debug_execution ? {
+						eprintln('${v.instruction_header(frame, instruction)} write_deref ptr:${ptr:016x} = ${value.debug()}')
+					}
+				} else {
+					v.runtime_error('(${@FILE_LINE}) write_deref expected a pointer on the stack, got ${ptr.debug()}')
+					return .runtime_error
+				}
+			}
 			.get_free {
 				free_index := frame.read_byte()
 				cl := frame.closure
@@ -1487,7 +1504,8 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			constant := constant_value.literal()
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}"')
 		}
-		.member_get, .member_set, .get_context, .set_context, .context_push, .context_pop, .deref {
+		.member_get, .member_set, .get_context, .set_context, .context_push, .context_pop, .deref,
+		.write_deref {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 		}
 		.get_global, .set_global {

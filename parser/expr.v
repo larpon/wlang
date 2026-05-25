@@ -119,6 +119,10 @@ pub fn (mut p Parser) expr(bp token.Precedence) ast.ExprId {
 	tok = p.cur()
 
 	for tok.kind != .eof && int(bp) < int(tok.precedence()) {
+		// HACK: for e.g. `assert x == 100\n *ptr = ...`. Same approach V uses :/
+		if tok.kind in [.star, .dash, .amp] && tok.pos().line != p.prev().pos().line {
+			return left
+		}
 		infix_fn := p.infix_lu[tok.kind] or { return left }
 		left = infix_fn(mut p, left)
 		tok = p.cur()
@@ -267,7 +271,18 @@ pub fn (mut p Parser) ident_expr() ast.ExprId {
 	}
 
 	if w.is_type_ident(ident) && p.peek(1).kind == .lcbr {
-		return p.union_or_struct_init_expr()
+		return p.union_or_struct_init_expr('')
+	}
+	// NOTE: `<mod>.<Type>{...}` module struct init
+	if ident in p.facts.stats.all_imports && p.peek(1).kind == .dot && p.peek(2).kind == .ident
+		&& w.is_type_ident(p.peek(2).lexeme) && p.peek(3).kind == .lcbr {
+		mut mod_scope_id := '${w.c_global_ident}.${ident}'
+		if module_ := p.facts.modules[ident] {
+			mod_scope_id = module_.scope_id
+		}
+		p.next() // consume `<mod>`
+		p.next() // consume `.`
+		return p.union_or_struct_init_expr(mod_scope_id)
 	}
 	return p.ast.make_expr(ident_expr)
 }
@@ -929,7 +944,7 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 }
 
 // <ident>{ f1: <expr>, f2: ... }
-pub fn (mut p Parser) union_or_struct_init_expr() ast.ExprId {
+pub fn (mut p Parser) union_or_struct_init_expr(scope_id string) ast.ExprId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
@@ -986,10 +1001,11 @@ pub fn (mut p Parser) union_or_struct_init_expr() ast.ExprId {
 	}
 
 	return p.ast.make_expr(ast.UnionOrStructInitExpr{
-		pos:        start_pos
-		type_ident: ident.lexeme
-		is_union:   false
-		fields:     fields
+		pos:             start_pos
+		type_ident:      ident.lexeme
+		is_union:        false
+		fields:          fields
+		origin_scope_id: scope_id
 	})
 }
 

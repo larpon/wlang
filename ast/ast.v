@@ -133,9 +133,11 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 				}
 			}
 			Expr(UnionOrStructInitExpr{
-				pos:        e.pos
-				type_ident: e.type_ident
-				fields:     fields
+				pos:             e.pos
+				type_ident:      e.type_ident
+				is_union:        e.is_union
+				fields:          fields
+				origin_scope_id: e.origin_scope_id
 			})
 		}
 		ArrayInitExpr {

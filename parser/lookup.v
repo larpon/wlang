@@ -81,6 +81,7 @@ fn (mut p Parser) register_token_lookups() {
 	p.register_prefix(.dash, prefix_expr)
 	p.register_prefix(.not, prefix_expr)
 	p.register_prefix(.amp, prefix_expr)
+	p.register_prefix(.star, prefix_expr) // `*ptr` pointer dereference
 	p.register_prefix(.bit_not, prefix_expr)
 	// nud(token.OPEN_BRACKET, parse_array_literal_expr)
 	//

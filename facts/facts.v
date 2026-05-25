@@ -393,18 +393,26 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 
 	if mut obj != none {
 		if !config.refs {
-			if mut obj is types.Var {
-				if mut obj.type is types.TRef {
-					tref_refs := obj.type.refs
-					t, _ := f.find_object_or_error(obj.type.ident, ScopeKey.from_id(obj.type.scope_id),
+			if obj is types.Var {
+				var_obj := obj as types.Var
+				if var_obj.type is types.TRef {
+					tref := var_obj.type as types.TRef
+					tref_refs := tref.refs
+					t, _ := f.find_object_or_error(tref.ident, ScopeKey.from_id(tref.scope_id),
 						config) or {
 						panic('(${@FILE_LINE}) unknown find_object TRef: ${err.msg()}')
 					}
 					if t is types.Type {
-						obj.type = t.with_refs(t.refs() + tref_refs)
+						obj = types.Var{
+							...var_obj
+							type: t.with_refs(t.refs() + tref_refs)
+						}
 					} else if t is types.Var {
 						if config.var_refs {
-							obj.type = t.type.with_refs(t.type.refs() + tref_refs)
+							obj = types.Var{
+								...var_obj
+								type: t.type.with_refs(t.type.refs() + tref_refs)
+							}
 						}
 					}
 				}
@@ -468,7 +476,9 @@ pub fn (f &Facts) resolve_type(type types.Type, key ScopeKey, opts ResolveTypeOp
 	mut resolved := type
 	if type is types.TRef {
 		tref := type as types.TRef
-		resolved_opt, _ := f.find_type(tref.ident, key)
+		// Resolve from the TRef's scope_id
+		lookup_key := if tref.scope_id != '' { ScopeKey.from_id(tref.scope_id) } else { key }
+		resolved_opt, _ := f.find_type(tref.ident, lookup_key)
 		if r := resolved_opt {
 			resolved = r.with_refs(r.refs() + tref.refs)
 		}

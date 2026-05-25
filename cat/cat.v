@@ -635,8 +635,12 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 									resolved := facts.resolve_type(var_opt.type, key, ptr: true)
 									if resolved is types.Struct || resolved is types.Union
 										|| resolved is types.Enum || resolved is types.Alias {
+										mut type_lookup_key := key
+										if var_opt.type is types.TRef {
+											type_lookup_key = ScopeKey.from_id(var_opt.type.scope_id)
+										}
 										type_opt, type_scope := facts.find_type(resolved.ident(),
-											key, module_scopes: true)
+											type_lookup_key, module_scopes: true)
 										if type_opt != none {
 											sident_scope_id := '${type_scope.name}.${resolved.ident()}.${callee.ident}'
 											facts.update_usage(call_expr.scope_id, sident_scope_id,
@@ -769,7 +773,7 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 							}
 						}
 					} else {
-						var_opt, _ := facts.find_var(ident_left, key)
+						var_opt, _ := facts.find_var(ident_left, key, refs: true)
 						if var_opt != none {
 							raw := facts.resolve_type(var_opt.type, key, ptr: true)
 							resolved := if raw is types.Alias
@@ -780,8 +784,12 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 							}
 							if resolved is types.Struct || resolved is types.Union
 								|| resolved is types.Enum || resolved is types.Alias {
+								mut type_lookup_key := key
+								if var_opt.type is types.TRef {
+									type_lookup_key = ScopeKey.from_id(var_opt.type.scope_id)
+								}
 								type_opt, type_scope := facts.find_type(resolved.ident(),
-									key)
+									type_lookup_key)
 								if type_opt != none {
 									sident_scope_id := '${type_scope.name}.${resolved.ident()}.${callee.ident}'
 									facts.update_usage(expr.scope_id, sident_scope_id,
@@ -838,7 +846,11 @@ fn (mut c Cat) fill_union_or_struct_init_defaults(mut code_ast ast.AST) {
 	for i := 1; i < code_ast.exprs.len; i++ {
 		expr := code_ast.exprs[i]
 		if expr is ast.UnionOrStructInitExpr {
-			type_opt, scope := facts.find_type(expr.type_ident, ScopeKey.from_id(code_ast.scope_id))
+			mut lookup_scope_id := expr.origin_scope_id
+			if lookup_scope_id == '' {
+				lookup_scope_id = code_ast.scope_id
+			}
+			type_opt, scope := facts.find_type(expr.type_ident, ScopeKey.from_id(lookup_scope_id))
 			if type_type := type_opt {
 				if type_type is types.Struct {
 					fqi := '${scope.name}.${expr.type_ident}'
