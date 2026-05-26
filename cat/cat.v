@@ -763,7 +763,9 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 						module_scope_key := ScopeKey.from_id(module_id)
 						type_opt, _ := facts.find_type(callee.ident, module_scope_key)
 						if type_opt != none {
-							if type_opt is types.FnType {
+							if type_opt is types.FnType || type_opt is types.Struct
+								|| type_opt is types.Union || type_opt is types.Enum
+								|| type_opt is types.Alias {
 								ident_scope_id := '${module_id}.${callee.ident}'
 								facts.update_usage(expr.scope_id, ident_scope_id,
 									references: 1
