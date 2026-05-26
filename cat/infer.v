@@ -230,6 +230,22 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 						}
 					}
 				}
+				// Infer left hand side of method call `<expr>.method()` and look up `method`
+				recv_type_raw := c.infer_type_from_expr(code_ast, key, left_expr) or {
+					return error('(${@FILE_LINE}) cannot infer receiver type for method ".${callee.ident}": ${err.msg()}')
+				}
+				recv_type := c.resolve_type(recv_type_raw, key)
+				if recv_scope_id := c.facts.scope_id_of(recv_type, key) {
+					recv_key := ScopeKey.from_id(recv_scope_id)
+					mt_opt, _ := c.facts.find_type(callee.ident, recv_key, var_refs: false)
+					if mt := mt_opt {
+						if mt is types.FnType {
+							if rt := mt.return_type {
+								return c.resolve_type(rt, key)
+							}
+						}
+					}
+				}
 			}
 			return error('(${@FILE_LINE}) type inference for CallExpr (unhandled callee shape) is not implemented')
 		}
