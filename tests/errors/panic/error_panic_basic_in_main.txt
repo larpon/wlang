@@ -1,0 +1,2 @@
+--- W panic ---
+test panic message

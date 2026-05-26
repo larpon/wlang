@@ -1,6 +1,7 @@
 import os
 import strings
 import w
+import w.build
 import w.facts as _ { Facts }
 import w.lexer
 import w.parser
@@ -162,9 +163,25 @@ fn run_cat(file string) ![]w.WError {
 	return w_errors
 }
 
+fn run_panic(w_bin string, file string) ![]w.WError {
+	res := os.execute('"${w_bin}" "${file}"')
+	if res.exit_code == 0 {
+		return error('expected `panic` for "${file}", but program exited with code 0')
+	}
+	if res.output.contains('V panic:') {
+		return error('expected W panic for "${file}", but program produced a V panic:\n${res.output}')
+	}
+	return [w.WError{
+		area: .vm
+		text: res.output
+	}]
+}
+
 fn test_errors() {
 	tests_root_path := c_tests_root_path
 	files := os.walk_ext(tests_root_path, '.w')
+
+	w_bin_for_testing_w_panics := build.w(name: 'w_for_errors_panic_tests') or { panic(err) }
 
 	pass_at := 95 // TODO: make these 100% when done with w.WError/w.Pos file index system
 	mut last_match_percent := 0.0
@@ -178,7 +195,27 @@ fn test_errors() {
 		expected_error_file := file.all_before_last('.w') + '.txt'
 		relative_path := file.all_after(tests_root_path).trim_left('/')
 		expected_error := os.read_file(expected_error_file)!
-		if relative_path.starts_with('cat') {
+		if relative_path.starts_with('panic') {
+			panic_errors := run_panic(w_bin_for_testing_w_panics, file) or {
+				panic('[ERROR] expected panic: ${err.msg()}')
+			}
+			mut error_was_present := false
+			for panic_error in panic_errors {
+				error_text := panic_error.text
+				match_percent := strings.levenshtein_distance_percentage(error_text, expected_error)
+				last_match_percent = match_percent
+				if match_percent >= pass_at {
+					eprintln('[PASS] the panic in file "${relative_path}" passed at ${match_percent}')
+					error_was_present = true
+					passes++
+					break
+				}
+			}
+			if !error_was_present {
+				list := panic_errors.map(it.text).join('\n---\n')
+				panic('[ERROR] expected panic output in "${relative_path}":\n${expected_error}\n---\nThe above was not found in, or did not match (${last_match_percent} < ${pass_at}) close enough to, any of:\n${list}')
+			}
+		} else if relative_path.starts_with('cat') {
 			cat_errors := run_cat(file) or { panic('[ERROR] expected error: ${err.msg()}') }
 			mut error_was_present := false
 			for cat_error in cat_errors {

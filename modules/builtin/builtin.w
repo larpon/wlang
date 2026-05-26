@@ -25,6 +25,18 @@ $load './rune.w'
 $load './string.w'
 $load './array.w'
 
+// TODO: implement to replace PrintStmt
+// fn print(msg string) {}
+// fn println(msg string) {}
+// fn eprint(msg string) {}
+// fn eprintln(msg string) {}
+
+fn panic(msg string) {
+  eprintln('--- W panic ---')
+  eprintln(msg)
+  exit(1)
+}
+
 // TODO: /start
 // Do not use anything until the "/end" mark below
 // some of this is only here to test the functionality of `include_builtin`.

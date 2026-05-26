@@ -13,13 +13,11 @@ fn (s string) substr(start int, end int) string {
 	s_len := int(s.len)
 	if start < 0 || start > s_len {
 		// TODO: hide behind no-bounds-check
-		println('string.substr: start index out of range')
-		exit(1)
+		panic('string.substr: start index out of range')
 	}
 	if end < start || end > s_len {
 		// TODO: hide behind no-bounds-check
-		println('string.substr: end index out of range')
-		exit(1)
+		panic('string.substr: end index out of range')
 	}
 	slen := end - start
 	new_str := mem.alloc(u64(slen + 1))

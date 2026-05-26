@@ -91,8 +91,7 @@ fn compile_time_invaders() int {
 	win :&SDL_Window: nil
 	ren :&SDL_Renderer: nil
 	if !SDL_CreateWindowAndRenderer(title.str, win_width, win_height, 0, &win, &ren) {
-		println('SDL_CreateWindowAndRenderer failed')
-		exit(1)
+		panic('SDL_CreateWindowAndRenderer failed')
 	}
 	SDL_ShowWindow(win)
 	SDL_SetRenderVSync(ren, 1)

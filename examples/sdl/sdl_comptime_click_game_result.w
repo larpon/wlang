@@ -50,8 +50,7 @@ fn wait_for_click() bool {
 	win :&SDL_Window: nil
 	renderer :&SDL_Renderer: nil
 	if !SDL_CreateWindowAndRenderer(c'Compile Time Execution Example', win_width, win_height, 0, &win, &renderer) {
-		println('SDL_CreateWindowAndRenderer failed')
-		exit(1)
+		panic('SDL_CreateWindowAndRenderer failed')
 	}
 	SDL_ShowWindow(win)
 

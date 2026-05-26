@@ -67,8 +67,7 @@ fn (a &array) push(val &void) {
 fn (a &array) set(i int, val &void) {
 	if i < 0 || i >= a.len {
 	  // TODO: hide behind no-bounds-check
-		println('array.set: index out of range')
-		exit(1)
+		panic('array.set: index out of range')
 	}
 	__array_set_unsafe(a, i, val)
 }
@@ -78,8 +77,7 @@ fn (a &array) set(i int, val &void) {
 fn (a &array) insert(i int, val &void) {
 	if i < 0 || i > a.len {
 	  // TODO: hide behind no-bounds-check
-		println('array.insert: index out of range')
-		exit(1)
+		panic('array.insert: index out of range')
 	}
 	__array_ensure_cap(a, a.len + 1)
 	if i < a.len {
@@ -93,8 +91,7 @@ fn (a &array) insert(i int, val &void) {
 fn (a &array) delete(i int) {
 	if i < 0 || i >= a.len {
 	  // TODO: hide behind no-bounds-check
-		println('array.delete: index out of range')
-		exit(1)
+		panic('array.delete: index out of range')
 	}
 	if i < a.len - 1 {
 		mem.c_memmove(__array_get_unsafe(a, i), __array_get_unsafe(a, i + 1), isize(a.len - i - 1) * isize(a.elem_size))
@@ -106,8 +103,7 @@ fn (a &array) delete(i int) {
 fn (a &array) pop() &void {
 	if a.len == 0 {
 	  // TODO: hide behind no-bounds-check
-		println('array.pop: array is empty')
-		exit(1)
+		panic('array.pop: array is empty')
 	}
 	a.len = a.len - 1
 	return __array_get_unsafe(a, a.len)
