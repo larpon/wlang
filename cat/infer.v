@@ -146,37 +146,15 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 			expr.type
 		}
 		ast.MemberExpr {
-			// `Enum.field`, make a TRef to the enum type
-			left := code_ast.expr(expr.left)
-			if left is ast.IdentExpr {
-				type_opt, type_scope := c.facts.find_type(left.value, key)
-				if t := type_opt {
-					if t is types.Enum {
-						return types.Type(types.TRef{
-							scope_id: type_scope.name
-							ident:    t.ident
-						})
-					}
-				}
-			} else if left is ast.MemberExpr {
-				// `module.Enum.field`, make a TRef to the enum type defined in the module's scope
-				inner_left := code_ast.expr(left.left)
-				if inner_left is ast.IdentExpr {
-					if module_ := c.facts.modules[inner_left.value] {
-						mod_key := ScopeKey.from_id(module_.scope_id)
-						type_opt, type_scope := c.facts.find_type(left.ident, mod_key)
-						if t := type_opt {
-							if t is types.Enum {
-								return types.Type(types.TRef{
-									scope_id: type_scope.name
-									ident:    t.ident
-								})
-							}
-						}
-					}
-				}
+			// `Enum.field` / `module.Enum.field`: make a TRef to the enum type.
+			if access := c.resolve_enum_member_access(code_ast, expr, key) {
+				return types.Type(types.TRef{
+					scope_id: access.defined_scope_id
+					ident:    access.enum_type.ident
+				})
 			}
 			// `<expr>.<field>` expression field access
+			left := code_ast.expr(expr.left)
 			left_type := c.infer_type_from_expr(code_ast, key, left) or {
 				return error('(${@FILE_LINE}) MemberExpr: could not infer type of left side: ${err.msg()}')
 			}

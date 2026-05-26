@@ -380,39 +380,13 @@ fn (c &Cat) check_member_expr(mut code_ast ast.AST, expr ast.MemberExpr) {
 // check_enum_field_access errors when member `expr` accesses a field on an enum type and that field is not declared on the enum.
 // NOTE: Handles `EnumName.field` and `module.EnumName.field`.
 fn (c &Cat) check_enum_field_access(mut code_ast ast.AST, expr ast.MemberExpr) {
-	left := code_ast.expr(expr.left)
-	key := ScopeKey.from_id(expr.scope_id)
-	mut enum_type := ?types.Enum(none)
-	mut enum_label := ''
-	if left is ast.IdentExpr {
-		type_opt, _ := c.facts.find_type(left.value, key)
-		if t := type_opt {
-			if t is types.Enum {
-				enum_type = t
-				enum_label = left.value
-			}
-		}
-	} else if left is ast.MemberExpr {
-		inner_left := code_ast.expr(left.left)
-		if inner_left is ast.IdentExpr {
-			if module_ := c.facts.modules[inner_left.value] {
-				mod_key := ScopeKey.from_id(module_.scope_id)
-				type_opt, _ := c.facts.find_type(left.ident, mod_key)
-				if t := type_opt {
-					if t is types.Enum {
-						enum_type = t
-						enum_label = '${inner_left.value}.${left.ident}'
-					}
-				}
-			}
-		}
+	access := c.resolve_enum_member_access(code_ast, expr, ScopeKey.from_id(expr.scope_id)) or {
+		return
 	}
-	if e := enum_type {
-		if !e.has_field(expr.ident) {
-			code_ast.errors << w.make_error(.cat, 'enum `${enum_label}` has no field `.${expr.ident}`',
-				pos: expr.pos
-			)
-		}
+	if !access.enum_type.has_field(expr.ident) {
+		code_ast.errors << w.make_error(.cat, 'enum `${access.label}` has no field `.${expr.ident}`',
+			pos: expr.pos
+		)
 	}
 }
 

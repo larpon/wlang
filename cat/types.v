@@ -415,14 +415,9 @@ fn (c &Cat) eval_enum_field_int(code_ast &ast.AST, body []ast.StmtId, scope_key 
 			}
 		}
 		ast.MemberExpr {
-			left := code_ast.expr(v.left)
-			if left is ast.IdentExpr {
-				other_opt, _ := c.facts.find_type(left.value, scope_key)
-				other := other_opt or { return none }
-				if other is types.Enum {
-					of := other.get_field(v.ident) or { return none }
-					return of.value
-				}
+			if access := c.resolve_enum_member_access(code_ast, v, scope_key) {
+				of := access.enum_type.get_field(v.ident) or { return none }
+				return of.value
 			}
 		}
 		ast.EnumValueExpr {
@@ -1187,6 +1182,49 @@ fn (c &Cat) resolve_method_fn_type(code_ast &ast.AST, scope_id string, callee as
 			ft := t_opt.unwrap_alias()
 			if ft is types.FnType {
 				return ft
+			}
+		}
+	}
+	return none
+}
+
+// ResolvedEnumAccess describes an enum type `<EnumName>.<field>` or `<module>.<EnumName>.<field>` MemberExpr access.
+pub struct ResolvedEnumAccess {
+pub:
+	enum_type        types.Enum
+	defined_scope_id string
+	label            string // name of the enum, e.g. `Shape` or `mem.AllocatorMode`
+}
+
+// resolve_enum_member_access returns the enum type referenced by `expr` or `none` if the type is not an enum.
+pub fn (c &Cat) resolve_enum_member_access(code_ast &ast.AST, expr ast.MemberExpr, scope_key ScopeKey) ?ResolvedEnumAccess {
+	left := code_ast.expr(expr.left)
+	if left is ast.IdentExpr {
+		type_opt, type_scope := c.facts.find_type(left.value, scope_key)
+		if t := type_opt {
+			if t is types.Enum {
+				return ResolvedEnumAccess{
+					enum_type:        t
+					defined_scope_id: type_scope.name
+					label:            left.value
+				}
+			}
+		}
+	} else if left is ast.MemberExpr {
+		inner_left := code_ast.expr(left.left)
+		if inner_left is ast.IdentExpr {
+			if module_ := c.facts.modules[inner_left.value] {
+				mod_key := ScopeKey.from_id(module_.scope_id)
+				type_opt, type_scope := c.facts.find_type(left.ident, mod_key)
+				if t := type_opt {
+					if t is types.Enum {
+						return ResolvedEnumAccess{
+							enum_type:        t
+							defined_scope_id: type_scope.name
+							label:            '${inner_left.value}.${left.ident}'
+						}
+					}
+				}
 			}
 		}
 	}

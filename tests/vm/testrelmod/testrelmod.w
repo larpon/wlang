@@ -6,3 +6,13 @@ fn answer() int {
 struct Allocator {
   tag int
 }
+
+enum Mode {
+  one
+  two
+  three
+}
+
+fn mode_value(m Mode) int {
+  return int(m)
+}

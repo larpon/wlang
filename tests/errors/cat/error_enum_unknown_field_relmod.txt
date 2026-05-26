@@ -1,0 +1,4 @@
+error_enum_unknown_field_relmod.w:4:19: error: enum `relmod.Mode` has no field `.four`
+{
+  m :: relmod.Mode.four
+                  ~
