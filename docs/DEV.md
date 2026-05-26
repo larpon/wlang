@@ -27,6 +27,16 @@ Use `sumtype Type = Alias | u8 | &Type` for sum types?
 
 ## Ideas
 
+* fixed size array syntax `$[1, 2, 3]` ?
+* module (`$import`) level "`pub`" modifiers:
+```v
+// mod/mod.v
+fn -private() int {}
+fn public() int {}
+fn (s St) -private() int {}
+fn (s St) public() int {}
+```
+
 ### Better output for "V panic: [ERROR] The above tests failed" output
 
 ### A way to dump all types found in a program?
@@ -42,18 +52,8 @@ Use `sumtype Type = Alias | u8 | &Type` for sum types?
 * comptime_top_level has *a lot* in common with the comptime walk functions they Should share logic somehow
 * add tests that verify W can be built with all `-d ...` variants
 * enforce wrapping of `$foreign` functions (e.g. `fn SDL_Init(flags u32) bool $foreign libsdl` -> `error: foreign functions like "SDL_Init" can only be used in the file they are declared. Make a W wrapper of the function to use it outside the file`)
-* module (`$import`) level "`pub`" modifiers:
-```v
-// mod/mod.v
-fn -private() int {}
-fn public() int {}
-fn (s St) -private() int {}
-fn (s St) public() int {}
-```
-* access context in builtin and e.g. `mem`
-* fixed size array syntax `$[1, 2, 3]` ?
 * formatter
-* consider `push-context` (kebab if builtin command)
+* consider `push-context` (kebab if multi word builtin command)
 * docs generator
 
 * Make sanity checks for orphaned AST nodes (likely happening during CAT comptime/rewrites).
