@@ -916,6 +916,10 @@ or how much can be done at run time...')
 			target := expr.type.unwrap_alias()
 			if target.is_ref() {
 				// `&Type(x)`
+				pointee := target.with_refs(target.refs() - 1)
+				if pointee is types.Primitive && pointee.type in w.c_typed_primitives {
+					c.emit_op_byte(.cast, u8(pointee.type))
+				}
 			} else if target is types.Primitive {
 				c.emit_op_byte(.cast, u8(target.type))
 			} else {

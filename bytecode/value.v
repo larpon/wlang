@@ -51,10 +51,23 @@ pub mut:
 }
 
 @[noinit]
-pub type Pointer = u64
+pub struct Pointer {
+pub:
+	addr u64
+	type w.Type = .void
+}
 
-pub fn Pointer.make(addr u64) Pointer {
-	return Pointer(addr)
+@[params]
+pub struct PointerConfig {
+pub:
+	type w.Type = .void
+}
+
+pub fn Pointer.make(addr u64, config PointerConfig) Pointer {
+	return Pointer{
+		addr: addr
+		type: config.type
+	}
 }
 
 // w_string returns a W string struct Value from a V string.
@@ -86,7 +99,7 @@ pub fn (s &Struct) wstring_to_vstring() string {
 		int { int(len_val) }
 		else { panic('(${@FILE_LINE}) string struct "len" field has unexpected type ${len_val.type_name()}') }
 	}
-	return unsafe { tos(voidptr(u64(ptr_val as Pointer)), str_len) }
+	return unsafe { tos(voidptr((ptr_val as Pointer).addr), str_len) }
 }
 
 pub struct Fn {
@@ -277,17 +290,17 @@ pub fn (v Value) string() string {
 			'[${elems.join(', ')}]'
 		}
 		Pointer {
-			if v == 0 {
+			if v.addr == 0 {
 				'&nil'
 			} else {
 				mut heap_val := Value(c_nil)
-				unsafe { vmemcpy(&heap_val, voidptr(v), c_sizeof_value) }
+				unsafe { vmemcpy(&heap_val, voidptr(v.addr), c_sizeof_value) }
 				// Only dereference if the heap contains a W-managed value (struct/union/enum).
 				// Raw C pointers (e.g. mem.c_malloc) won't contain a valid sumtype
 				if heap_val is Struct || heap_val is Union {
 					'&${heap_val.string()}'
 				} else {
-					'0x${v.hex()}'
+					'0x${v.addr.hex()}'
 				}
 			}
 		}
@@ -302,11 +315,11 @@ pub fn (v Value) string() string {
 					arr_len := len_val as int
 					if arr_len == 0 {
 						'[]'
-					} else if (data_val as Pointer) == 0 {
+					} else if (data_val as Pointer).addr == 0 {
 						panic('(${@FILE_LINE}) array literal: null data pointer with len ${arr_len}')
 					} else {
 						e_size := elem_size_val as int
-						data_ptr := (data_val as Pointer)
+						data_ptr := (data_val as Pointer).addr
 						mut elems := []string{cap: arr_len}
 						for i in 0 .. arr_len {
 							ptr := data_ptr + u64(i) * u64(e_size)
@@ -373,7 +386,7 @@ pub fn (v Value) literal() string {
 			'${v}'
 		}
 		Pointer {
-			'0x${v.hex()}'
+			'0x${v.addr.hex()}'
 		}
 		else {
 			v.str().all_after('(').all_before(')')
@@ -652,7 +665,7 @@ pub fn (v Value) eq(a Value) Value {
 		}
 		Pointer {
 			if a is Pointer {
-				return v == a
+				return v.addr == a.addr
 			}
 			return false
 		}
@@ -877,10 +890,12 @@ pub fn (l Value) gt(r Value) Value {
 
 pub fn (l Value) add(r Value) Value {
 	if l is Pointer {
-		return Value(Pointer.make((l as Pointer) + u64(numeric_to_i64(r))))
+		lp := l as Pointer
+		return Value(Pointer.make(lp.addr + u64(numeric_to_i64(r)), type: lp.type))
 	}
 	if r is Pointer {
-		return Value(Pointer.make(u64(numeric_to_i64(l)) + (r as Pointer)))
+		rp := r as Pointer
+		return Value(Pointer.make(u64(numeric_to_i64(l)) + rp.addr, type: rp.type))
 	}
 	if l is Struct && (l as Struct).is_builtin_complex_type(.string) {
 		ls := (l as Struct).wstring_to_vstring()
@@ -915,7 +930,8 @@ pub fn (l Value) add(r Value) Value {
 
 pub fn (l Value) subtract(r Value) Value {
 	if l is Pointer {
-		return Value(Pointer.make((l as Pointer) - u64(numeric_to_i64(r))))
+		lp := l as Pointer
+		return Value(Pointer.make(lp.addr - u64(numeric_to_i64(r)), type: lp.type))
 	}
 	if !l.is_numeric() || !r.is_numeric() {
 		panic('(${@FILE_LINE}) Value.subtract can not subtract (${l.type_name()} - ${r.type_name()}) "${l.literal()}" - "${r.literal()}"')
@@ -1136,7 +1152,7 @@ pub fn (args []Value) arg_as_ptr(index int) u64 {
 	}
 	arg := args[index]
 	return match arg {
-		Pointer { u64(arg) }
+		Pointer { arg.addr }
 		Nil { u64(0) }
 		else { panic('(${@FILE_LINE}) invalid arguments type for arg_as_ptr') }
 	}

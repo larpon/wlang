@@ -62,13 +62,13 @@ struct AddrOfEntry {
 // dereference_pointer reads a bc.Value from the heap address held by a bc.Pointer.
 fn dereference_pointer(ptr bc.Pointer) bc.Value {
 	mut val := bc.Value(bc.c_nil)
-	unsafe { vmemcpy(&val, voidptr(ptr), bc.c_sizeof_value) }
+	unsafe { vmemcpy(&val, voidptr(ptr.addr), bc.c_sizeof_value) }
 	return val
 }
 
 // write_pointer writes a bc.Value to the heap address held by a bc.Pointer.
 fn write_pointer(ptr bc.Pointer, val bc.Value) {
-	unsafe { vmemcpy(voidptr(ptr), &val, bc.c_sizeof_value) }
+	unsafe { vmemcpy(voidptr(ptr.addr), &val, bc.c_sizeof_value) }
 }
 
 fn (mut v VM) writeback_addr_of_entries() {
@@ -83,7 +83,7 @@ fn (mut v VM) writeback_addr_of_entries() {
 		if entry.raw_pointer {
 			updated := bc.Pointer.make(unsafe { *(&u64(entry.ptr)) })
 			$if debug_execution ? {
-				eprintln('  writeback stack[${entry.stack_index}] = ${u64(updated):016x}')
+				eprintln('  writeback stack[${entry.stack_index}] = ${updated.addr:016x}')
 			}
 			v.stack[entry.stack_index] = bc.Value(updated)
 		} else {
@@ -905,14 +905,19 @@ pub fn (mut v VM) execute() !Result {
 			.deref {
 				ptr := v.stack_pop()
 				if ptr is bc.Pointer {
-					if ptr == 0 {
+					if ptr.addr == 0 {
 						v.runtime_error('(${@FILE_LINE}) can not dereference a null pointer')
 						return .runtime_error
 					}
-					mut value := bc.Value(bc.c_nil)
-					unsafe { vmemcpy(&value, voidptr(ptr), bc.c_sizeof_value) }
+					value := if ptr.type in w.c_typed_primitives {
+						read_primitive_from_c_buf(voidptr(ptr.addr), ptr.type)
+					} else {
+						mut blob := bc.Value(bc.c_nil)
+						unsafe { vmemcpy(&blob, voidptr(ptr.addr), bc.c_sizeof_value) }
+						blob
+					}
 					$if debug_execution ? {
-						eprintln('${v.instruction_header(frame, instruction)} deref ptr:${ptr:016x} -> ${value.debug()}')
+						eprintln('${v.instruction_header(frame, instruction)} deref ptr:${ptr.addr:016x} -> ${value.debug()}')
 					}
 					v.stack_push(value)
 				} else {
@@ -924,13 +929,17 @@ pub fn (mut v VM) execute() !Result {
 				value := v.stack_pop().deep_copy()
 				ptr := v.stack_pop()
 				if ptr is bc.Pointer {
-					if ptr == 0 {
+					if ptr.addr == 0 {
 						v.runtime_error('(${@FILE_LINE}) can not write to a null pointer')
 						return .runtime_error
 					}
-					write_pointer(ptr, value)
+					if ptr.type in w.c_typed_primitives {
+						write_primitive_to_c_buf(voidptr(ptr.addr), ptr.type, value)
+					} else {
+						write_pointer(ptr, value)
+					}
 					$if debug_execution ? {
-						eprintln('${v.instruction_header(frame, instruction)} write_deref ptr:${ptr:016x} = ${value.debug()}')
+						eprintln('${v.instruction_header(frame, instruction)} write_deref ptr:${ptr.addr:016x} = ${value.debug()}')
 					}
 				} else {
 					v.runtime_error('(${@FILE_LINE}) write_deref expected a pointer on the stack, got ${ptr.debug()}')
@@ -998,11 +1007,11 @@ pub fn (mut v VM) execute() !Result {
 				left := v.stack_pop()
 				if left is bc.Pointer && member_val is int {
 					// Pointer index read: ptr[i] -> read u8 at ptr + i
-					if left == 0 {
+					if left.addr == 0 {
 						v.runtime_error('(${@FILE_LINE}) ${instruction} index on null pointer')
 						return .runtime_error
 					}
-					addr := u64(left) + u64(member_val as int)
+					addr := left.addr + u64(member_val as int)
 					byte_val := unsafe { *(&u8(voidptr(addr))) }
 					v.stack_push(u8(byte_val))
 				} else if left is bc.FixedArray {
@@ -1024,7 +1033,7 @@ pub fn (mut v VM) execute() !Result {
 						}
 						v.stack_push(value)
 					} else if left is bc.Union {
-						// C union semantics: any field read returns the single stored value
+						// Behave like a C union
 						$if debug_execution ? {
 							eprintln('${v.instruction_header(frame, instruction)} stack << ${left.value.debug()} (${left.ident}.${member})')
 						}
@@ -1040,8 +1049,14 @@ pub fn (mut v VM) execute() !Result {
 								eprintln('${v.instruction_header(frame, instruction)} stack << ${value.debug()} (*ptr.${heap_val.ident}.${member})')
 							}
 							v.stack_push(value)
+						} else if heap_val is bc.Union {
+							// Behave like a C union
+							$if debug_execution ? {
+								eprintln('${v.instruction_header(frame, instruction)} stack << ${heap_val.value.debug()} (*ptr.${heap_val.ident}.${member})')
+							}
+							v.stack_push(heap_val.value)
 						} else {
-							v.runtime_error('(${@FILE_LINE}) ${instruction} failed: pointer dereference expected struct, got `${heap_val.kind()}`')
+							v.runtime_error('(${@FILE_LINE}) ${instruction} failed: pointer dereference expected struct or union, got `${heap_val.kind()}`')
 							return .runtime_error
 						}
 					} else {
@@ -1066,7 +1081,7 @@ pub fn (mut v VM) execute() !Result {
 					}
 				} else if left is bc.Pointer && member_val is int {
 					ptr := left as bc.Pointer
-					if ptr == 0 {
+					if ptr.addr == 0 {
 						v.runtime_error('(${@FILE_LINE}) ${instruction} index_set on null pointer')
 						return .runtime_error
 					}
@@ -1080,10 +1095,10 @@ pub fn (mut v VM) execute() !Result {
 						heap_val.elements[idx] = value
 						write_pointer(ptr, bc.Value(heap_val))
 						$if debug_execution ? {
-							eprintln('${v.instruction_header(frame, instruction)} (*${ptr}.[${idx}]) = ${value.debug()}')
+							eprintln('${v.instruction_header(frame, instruction)} (*${ptr.addr:016x}.[${idx}]) = ${value.debug()}')
 						}
 					} else {
-						addr := u64(ptr) + u64(member_val as int)
+						addr := ptr.addr + u64(member_val as int)
 						byte_val := match value {
 							u8 { u8(value) }
 							int { u8(value) }
@@ -1118,8 +1133,15 @@ pub fn (mut v VM) execute() !Result {
 							}
 							heap_val.set_field(member, value)
 							write_pointer(ptr, bc.Value(heap_val))
+						} else if mut heap_val is bc.Union {
+							// Behave like a C union
+							$if debug_execution ? {
+								eprintln('${v.instruction_header(frame, instruction)} *ptr.${heap_val.ident}.${member} = ${value.debug()}')
+							}
+							heap_val.value = value
+							write_pointer(ptr, bc.Value(heap_val))
 						} else {
-							v.runtime_error('(${@FILE_LINE}) ${instruction} failed: pointer dereference expected struct, got `${heap_val.kind()}`')
+							v.runtime_error('(${@FILE_LINE}) ${instruction} failed: pointer dereference expected struct or union, got `${heap_val.kind()}`')
 							return .runtime_error
 						}
 					} else {
@@ -1181,6 +1203,14 @@ pub fn (mut v VM) execute() !Result {
 				target_byte := frame.read_byte()
 				target := unsafe { w.Type(target_byte) }
 				raw := v.stack_pop()
+				if raw is bc.Pointer {
+					retagged := bc.Pointer.make(raw.addr, type: target)
+					$if debug_execution ? {
+						eprintln('${v.instruction_header(frame, instruction)} stack << ${bc.Value(retagged).debug()} (&${target} retag from &${raw.type})')
+					}
+					v.stack_push(retagged)
+					continue
+				}
 				val := if raw is bc.Enum { bc.Value(raw.value) } else { raw }
 				if !val.is_numeric() && val !is rune {
 					v.runtime_error('(${@FILE_LINE}) cast operand must be numeric, got "${val.type_name()}"')
@@ -1257,7 +1287,7 @@ pub fn (mut v VM) execute_index_expr(left bc.Value, index bc.Value) ! {
 						return error('array struct missing "data" field')
 					}
 					if data_val is bc.Pointer {
-						if data_val == 0 {
+						if data_val.addr == 0 {
 							return error('array index on null data pointer')
 						}
 						elem_size_val := left.fields['elem_size'] or {
@@ -1271,7 +1301,7 @@ pub fn (mut v VM) execute_index_expr(left bc.Value, index bc.Value) ! {
 							if idx < 0 || idx >= arr_len_val {
 								return error('array index ${idx} out of range 0..${arr_len_val}')
 							}
-							result_ptr := data_val + u64(idx) * u64(elem_size_val)
+							result_ptr := data_val.addr + u64(idx) * u64(elem_size_val)
 							mut value := bc.Value(bc.c_nil)
 							unsafe { vmemcpy(&value, voidptr(result_ptr), bc.c_sizeof_value) }
 							v.stack_push(value)
@@ -1291,7 +1321,7 @@ pub fn (mut v VM) execute_index_expr(left bc.Value, index bc.Value) ! {
 			return
 		}
 		bc.Pointer {
-			if left == 0 {
+			if left.addr == 0 {
 				return error('index on null pointer')
 			}
 			if index is int {
@@ -1304,7 +1334,7 @@ pub fn (mut v VM) execute_index_expr(left bc.Value, index bc.Value) ! {
 					v.stack_push(heap_val.elements[idx])
 					return
 				}
-				addr := u64(left) + u64(index)
+				addr := left.addr + u64(index)
 				value := unsafe { *(&u8(voidptr(addr))) }
 				v.stack_push(u8(value))
 				return

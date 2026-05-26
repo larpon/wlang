@@ -529,7 +529,7 @@ fn try_setup_prim_out_param(mut ctx FFICallCtx, inner types.Type, arg bc.Value, 
 	prim := (inner as types.Primitive).type
 	primitive_c_size(prim) or { return false }
 	ptr_val := arg as bc.Pointer
-	if !ctx.addr_of_entries.any(u64(it.ptr) == u64(ptr_val)) {
+	if !ctx.addr_of_entries.any(u64(it.ptr) == ptr_val.addr) {
 		return false
 	}
 	if ctx.prim_out_len >= c_ffi_max_args {
@@ -574,7 +574,7 @@ fn (mut f FFI) gen_ffi_arg(ffi_fn bc.FFISymbol, args []bc.Value, offset int, mut
 		val_store[offset] = if arg is bc.Nil {
 			u64(0)
 		} else {
-			u64(arg as bc.Pointer)
+			(arg as bc.Pointer).addr
 		}
 		return
 	}
@@ -693,7 +693,7 @@ pub fn (mut f FFI) write_var(ffi_sym bc.FFISymbol, val bc.Value) ! {
 	addr := f.resolve_sym(ffi_sym)!
 	if ffi_sym.type.is_ref() {
 		ptr_val := match val {
-			bc.Pointer { u64(val) }
+			bc.Pointer { val.addr }
 			bc.Nil { u64(0) }
 			else { return error('(${@FILE_LINE}) FFI variable "${ffi_sym.name}": expected pointer or nil for write, got ${val.type_name()}') }
 		}
