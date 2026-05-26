@@ -105,7 +105,11 @@ fn (mut v VM) free_addr_of_entries() {
 		$if vm_trace_heap ? {
 			eprintln('  heap free ${u64(entry.ptr):016x}')
 		}
-		unsafe { free(entry.ptr) }
+		$if gcboehm ? {
+			// TODO: free W from the GC hell
+			// NOTE: using free with GC enabled is a no-op in V currently, it does nothing...
+			unsafe { free(entry.ptr) }
+		}
 	}
 	v.writeback_queue.clear()
 	v.writeback_cursor = 0
@@ -123,7 +127,11 @@ fn (mut v VM) free_addr_of_entries_at_or_above(frame_depth int) {
 		$if vm_trace_heap ? {
 			eprintln('  heap free ${u64(v.writeback_queue[i].ptr):016x} (frame ${v.writeback_queue[i].frame_index})')
 		}
-		unsafe { free(v.writeback_queue[i].ptr) }
+		$if gcboehm ? {
+			// TODO: free W from the GC hell
+			// NOTE: using free with GC enabled is a no-op in V currently, it does nothing...
+			unsafe { free(v.writeback_queue[i].ptr) }
+		}
 	}
 	v.writeback_queue.trim(cut)
 	if v.writeback_cursor > v.writeback_queue.len {

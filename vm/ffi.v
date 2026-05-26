@@ -798,8 +798,8 @@ fn (mut f FFI) intercept_libc_mem(ffi_fn bc.FFISymbol, args []bc.Value) ?bc.Valu
 		}
 		'__w_gc_free' {
 			$if gcboehm ? {
-				// TODO: probably unneeded
-			} $else {
+				// TODO: free W from the GC hell
+				// NOTE: using free with GC enabled is a no-op in V currently, it does nothing...
 				ptr := args.arg_as_ptr(0)
 				if ptr != 0 {
 					unsafe { free(voidptr(ptr)) }
