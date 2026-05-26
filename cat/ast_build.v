@@ -44,6 +44,21 @@ fn ast_member(mut a ast.AST, left ast.ExprId, ident string, scope_id string, pos
 	})
 }
 
+// ast_scoped_ident builds an expression referencing `ident` defined at `target_scope` from `usage_scope_id`.
+fn ast_scoped_ident(mut a ast.AST, ident string, target_scope string, usage_scope_id string, pos w.Pos) ast.ExprId {
+	is_reachable := target_scope == w.c_global_ident || usage_scope_id == target_scope
+		|| usage_scope_id.starts_with(target_scope + '.')
+	if is_reachable {
+		return ast_ident(mut a, ident, usage_scope_id, pos)
+	}
+	parts := target_scope.trim_string_left('${w.c_global_ident}.').split('.')
+	mut current := ast_ident(mut a, parts[0], usage_scope_id, pos)
+	for j := 1; j < parts.len; j++ {
+		current = ast_member(mut a, current, parts[j], usage_scope_id, pos)
+	}
+	return ast_member(mut a, current, ident, usage_scope_id, pos)
+}
+
 fn ast_index(mut a ast.AST, left ast.ExprId, index ast.ExprId, pos w.Pos) ast.ExprId {
 	return a.make_expr(ast.IndexExpr{
 		pos:   pos

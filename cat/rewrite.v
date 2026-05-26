@@ -33,36 +33,50 @@ pub mut:
 	usage     Usage
 }
 
-// rewrite_enum_value_exprs rewrites EnumValueExpr (`.<ident>`, enum field shorthand, e.g. `.circle`) to MemberExpr
-// TODO: use type inference from surrounding context once type checker exists?
+// rewrite_enum_value_exprs rewrites EnumValueExpr (`.<ident>`, enum field shorthand, e.g. `.circle`) to MemberExpr.
 fn (mut c Cat) rewrite_enum_value_exprs(mut code_ast ast.AST) {
 	facts := c.facts
-	// OPTIMIZE: count *all* node types to `stats` so we can avoid looping through all if e.g. no EnumValueExpr exists?
-	// It can be done for other loops as well...
+	mut hints := map[u32]types.Enum{}
+	// TODO: this is a waste of CPU cycles - can we not collect these things earlier?
+	c.collect_enum_value_hints(code_ast, mut hints)
+
 	for i := 1; i < code_ast.exprs.len; i++ {
 		expr := code_ast.exprs[i]
 		if expr is ast.EnumValueExpr {
 			mut found_enum_ident := ''
+			mut found_scope_name := ''
 			mut found_count := 0
-			for _, scope in facts.scopes {
-				for _, obj in scope.objects {
-					if obj is types.Type {
-						if obj is types.Enum {
-							if obj.has_field(expr.ident) {
-								found_enum_ident = obj.ident
-								found_count++
+
+			if hint_enum := hints[u32(i)] {
+				_, enum_scope := facts.find_type(hint_enum.ident, ScopeKey.from_id(expr.scope_id),
+					module_scopes: true
+				)
+				if !isnil(enum_scope) {
+					found_enum_ident = hint_enum.ident
+					found_scope_name = enum_scope.name
+					found_count = 1
+				}
+			}
+
+			if found_count == 0 {
+				for _, scope in facts.scopes {
+					for _, obj in scope.objects {
+						if obj is types.Type {
+							if obj is types.Enum {
+								if obj.has_field(expr.ident) {
+									found_enum_ident = obj.ident
+									found_scope_name = scope.name
+									found_count++
+								}
 							}
 						}
 					}
 				}
 			}
+
 			if found_count == 1 {
-				// Create IdentExpr for the enum type name and rewrite to MemberExpr
-				enum_ident_id := code_ast.make_expr(ast.IdentExpr{
-					pos:      expr.pos
-					value:    found_enum_ident
-					scope_id: expr.scope_id
-				})
+				enum_ident_id := ast_scoped_ident(mut code_ast, found_enum_ident, found_scope_name,
+					expr.scope_id, expr.pos)
 				code_ast.set_expr(ast.ExprId(u32(i)), ast.MemberExpr{
 					pos:      expr.pos
 					left:     enum_ident_id
@@ -82,6 +96,63 @@ fn (mut c Cat) rewrite_enum_value_exprs(mut code_ast ast.AST) {
 			}
 		}
 	}
+}
+
+fn (c &Cat) collect_enum_value_hints(code_ast &ast.AST, mut hints map[u32]types.Enum) {
+	for i := 1; i < code_ast.exprs.len; i++ {
+		expr := code_ast.exprs[i]
+		match expr {
+			ast.InfixExpr {
+				left := code_ast.expr(expr.left)
+				right := code_ast.expr(expr.right)
+				if left is ast.EnumValueExpr && right !is ast.EnumValueExpr {
+					if e := c.try_resolve_enum_type(code_ast, right, left.scope_id) {
+						hints[u32(expr.left)] = e
+					}
+				} else if right is ast.EnumValueExpr && left !is ast.EnumValueExpr {
+					if e := c.try_resolve_enum_type(code_ast, left, right.scope_id) {
+						hints[u32(expr.right)] = e
+					}
+				}
+			}
+			ast.CallExpr {
+				callee := code_ast.expr(expr.callee)
+				if callee is ast.IdentExpr {
+					key := ScopeKey.from_id(callee.scope_id)
+					fn_type_opt, _ := c.facts.find_type(callee.value, key)
+					if fn_type := fn_type_opt {
+						if fn_type is types.FnType {
+							for arg_idx, arg_id in expr.args {
+								if arg_idx >= fn_type.params.len {
+									break
+								}
+								arg_expr := code_ast.expr(arg_id)
+								if arg_expr is ast.EnumValueExpr {
+									param_type := c.facts.resolve_type(fn_type.params[arg_idx].type,
+										key, ptr: true)
+									if param_type is types.Enum {
+										hints[u32(arg_id)] = param_type
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+			else {}
+		}
+	}
+}
+
+// try_resolve_enum_type returns the Enum type of `expr` if its type resolves to an enum.
+fn (c &Cat) try_resolve_enum_type(code_ast &ast.AST, expr ast.Expr, scope_id string) ?types.Enum {
+	key := ScopeKey.from_id(scope_id)
+	t := c.infer_type_from_expr(code_ast, key, expr) or { return none }
+	resolved := c.facts.resolve_type(t, key, ptr: true)
+	if resolved is types.Enum {
+		return resolved
+	}
+	return none
 }
 
 // rewrite_alias_calls rewrites `MyAlias(x)` `CallExpr` into a `CastExpr` if the callee resolves to a `types.Alias`.

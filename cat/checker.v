@@ -253,7 +253,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 			}
 		}
 		ast.IfExpr {
-			if expr.is_expr && expr.else == ast.c_nothing {
+			if expr.is_expr && expr.else == ast.c_nothing && !expr.is_match() {
 				code_ast.errors << w.make_error(.cat, '`if` expression must have an `else` branch',
 					pos: expr.pos
 				)
