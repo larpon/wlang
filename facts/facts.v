@@ -615,7 +615,7 @@ pub:
 }
 
 pub fn (mut f Facts) reset_key(reset_options ScopeKeyResetOptions) {
-	assert f.key.s.len >= 2
+	assert f.key.s.len >= 1
 	if f.key.s.len > 2 {
 		f.key.s.trim(2)
 	}

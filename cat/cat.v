@@ -78,7 +78,7 @@ fn (mut c Cat) merge_and_restore_key(src &Facts) ! {
 	saved_outer_key := c.facts.key
 	c.facts.merge(src)!
 	c.facts.default_key()
-	if saved_outer_key.s.len >= 2 {
+	if saved_outer_key.s.len >= 1 {
 		c.facts.key = saved_outer_key
 	}
 }

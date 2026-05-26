@@ -10,13 +10,6 @@ fn exit(status int) $foreign libc
 
 // fn puts(s &char) int $foreign libc
 
-fn (b bool) str() string {
-  if b {
-    return 'true'
-  }
-  return 'false'
-}
-
 struct context {
   user_index int = 0
   user_data  &void = nil
@@ -27,6 +20,7 @@ fn (c context) test_method() int {
   return c.user_index + 1
 }
 
+$load './bool.w'
 $load './rune.w'
 $load './string.w'
 $load './array.w'

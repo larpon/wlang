@@ -262,7 +262,7 @@ pub fn (mut p Parser) parse() !ast.AST {
 		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
 	p.mode = .normal
-	p.ast.scope_id = p.facts.key.id()
+	p.ast.scope_id = p.facts.cur_scope_id()
 	p.next() // first forward
 	for !p.done() {
 		p.ast.body << p.stmt()
