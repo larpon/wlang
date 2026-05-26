@@ -146,7 +146,7 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 			expr.type
 		}
 		ast.MemberExpr {
-			// `Enum.field`, make a TRef to the enum type.
+			// `Enum.field`, make a TRef to the enum type
 			left := code_ast.expr(expr.left)
 			if left is ast.IdentExpr {
 				type_opt, type_scope := c.facts.find_type(left.value, key)
@@ -156,6 +156,23 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 							scope_id: type_scope.name
 							ident:    t.ident
 						})
+					}
+				}
+			} else if left is ast.MemberExpr {
+				// `module.Enum.field`, make a TRef to the enum type defined in the module's scope
+				inner_left := code_ast.expr(left.left)
+				if inner_left is ast.IdentExpr {
+					if module_ := c.facts.modules[inner_left.value] {
+						mod_key := ScopeKey.from_id(module_.scope_id)
+						type_opt, type_scope := c.facts.find_type(left.ident, mod_key)
+						if t := type_opt {
+							if t is types.Enum {
+								return types.Type(types.TRef{
+									scope_id: type_scope.name
+									ident:    t.ident
+								})
+							}
+						}
 					}
 				}
 			}

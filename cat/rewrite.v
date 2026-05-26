@@ -38,7 +38,7 @@ fn (mut c Cat) rewrite_enum_value_exprs(mut code_ast ast.AST) {
 	facts := c.facts
 	mut hints := map[u32]types.Enum{}
 	// TODO: this is a waste of CPU cycles - can we not collect these things earlier?
-	c.collect_enum_value_hints(code_ast, mut hints)
+	c.collect_enum_value_hints(mut code_ast, mut hints)
 
 	for i := 1; i < code_ast.exprs.len; i++ {
 		expr := code_ast.exprs[i]
@@ -98,48 +98,96 @@ fn (mut c Cat) rewrite_enum_value_exprs(mut code_ast ast.AST) {
 	}
 }
 
-fn (c &Cat) collect_enum_value_hints(code_ast &ast.AST, mut hints map[u32]types.Enum) {
+fn (mut c Cat) collect_enum_value_hints(mut code_ast ast.AST, mut hints map[u32]types.Enum) {
 	for i := 1; i < code_ast.exprs.len; i++ {
 		expr := code_ast.exprs[i]
 		match expr {
 			ast.InfixExpr {
 				left := code_ast.expr(expr.left)
 				right := code_ast.expr(expr.right)
-				if left is ast.EnumValueExpr && right !is ast.EnumValueExpr {
+				if left is ast.EnumValueExpr && right is ast.EnumValueExpr {
+					code_ast.error('enum field shorthand `.${left.ident}` requires type context. At least one operand must be a fully qualified enum value',
+						pos: expr.pos
+					)
+				} else if left is ast.EnumValueExpr {
 					if e := c.try_resolve_enum_type(code_ast, right, left.scope_id) {
 						hints[u32(expr.left)] = e
 					}
-				} else if right is ast.EnumValueExpr && left !is ast.EnumValueExpr {
+				} else if right is ast.EnumValueExpr {
 					if e := c.try_resolve_enum_type(code_ast, left, right.scope_id) {
 						hints[u32(expr.right)] = e
 					}
 				}
 			}
 			ast.CallExpr {
-				callee := code_ast.expr(expr.callee)
-				if callee is ast.IdentExpr {
-					key := ScopeKey.from_id(callee.scope_id)
-					fn_type_opt, _ := c.facts.find_type(callee.value, key)
-					if fn_type := fn_type_opt {
-						if fn_type is types.FnType {
-							for arg_idx, arg_id in expr.args {
-								if arg_idx >= fn_type.params.len {
-									break
-								}
-								arg_expr := code_ast.expr(arg_id)
-								if arg_expr is ast.EnumValueExpr {
-									param_type := c.facts.resolve_type(fn_type.params[arg_idx].type,
-										key, ptr: true)
-									if param_type is types.Enum {
-										hints[u32(arg_id)] = param_type
-									}
-								}
+				c.collect_enum_value_hints_call_args(code_ast, expr, mut hints)
+			}
+			else {
+				// TODO: maybe be exhaustive?
+				// panic('(${@FILE_LINE}) unexpected or unhandled enum value hint branch "${expr.type_name()}"')
+			}
+		}
+	}
+}
+
+// collect_enum_value_hints_call_args collects enum types from function/method parameter list.
+fn (c &Cat) collect_enum_value_hints_call_args(code_ast &ast.AST, expr ast.CallExpr, mut hints map[u32]types.Enum) {
+	callee := code_ast.expr(expr.callee)
+	mut fn_type_opt := ?types.Type(none)
+	mut lookup_key := ScopeKey.from_id(expr.scope_id)
+	match callee {
+		ast.IdentExpr {
+			lookup_key = ScopeKey.from_id(callee.scope_id)
+			fn_type_opt, _ = c.facts.find_type(callee.value, lookup_key)
+		}
+		ast.MemberExpr {
+			left := code_ast.expr(callee.left)
+			if left is ast.IdentExpr {
+				// `mod.fn(...)` look up `fn` in the module scope.
+				if module_ := c.facts.modules[left.value] {
+					lookup_key = ScopeKey.from_id(module_.scope_id)
+					fn_type_opt, _ = c.facts.find_type(callee.ident, lookup_key)
+				} else {
+					// `obj.method(...)` look up `method` in the receiver type's scope.
+					recv_key := ScopeKey.from_id(left.scope_id)
+					var_opt, _ := c.facts.find_var(left.value, recv_key)
+					if v := var_opt {
+						recv_type := c.facts.resolve_type(v.type, recv_key, ptr: true)
+						if recv_type is types.Struct || recv_type is types.Union {
+							_, type_scope := c.facts.find_type(recv_type.ident(), recv_key,
+								module_scopes: true
+							)
+							if !isnil(type_scope) {
+								lookup_key = ScopeKey.from_id('${type_scope.name}.${recv_type.ident()}')
+								fn_type_opt, _ = c.facts.find_type(callee.ident, lookup_key)
 							}
 						}
 					}
 				}
 			}
-			else {}
+		}
+		else {
+			// TODO: maybe be exhaustive?
+			// panic('(${@FILE_LINE}) unexpected or unhandled enum call argument value hint branch "${callee.type_name()}"')
+		}
+	}
+	fn_type := fn_type_opt or { return }
+	if fn_type !is types.FnType {
+		return
+	}
+	fn_t := fn_type as types.FnType
+	for arg_idx, arg_id in expr.args {
+		if arg_idx >= fn_t.params.len {
+			break
+		}
+		arg_expr := code_ast.expr(arg_id)
+		if arg_expr is ast.EnumValueExpr {
+			param_type := c.facts.resolve_type(fn_t.params[arg_idx].type, lookup_key, ptr: true)
+			if param_type is types.Enum {
+				hints[u32(arg_id)] = param_type
+			} else {
+				panic('(${@FILE_LINE}) unexpected type for EnumValueExpr: "${param_type.debug()}"')
+			}
 		}
 	}
 }
@@ -615,7 +663,10 @@ fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.E
 			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.right, scope_id,
 				elem_size, mut counter)
 		}
-		else {}
+		else {
+			// TODO: maybe be exhaustive?
+			// panic('(${@FILE_LINE}) unexpected or unhandled array init branch "${expr.type_name()}"')
+		}
 	}
 	return stmts
 }

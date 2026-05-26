@@ -1,0 +1,4 @@
+error_enum_unknown_field_qualified.w:7:13: error: enum `Shape` has no field `.triangle`
+{
+  s :: Shape.triangle
+            ~

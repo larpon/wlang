@@ -374,6 +374,46 @@ fn (c &Cat) check_member_expr(mut code_ast ast.AST, expr ast.MemberExpr) {
 			}
 		}
 	}
+	c.check_enum_field_access(mut code_ast, expr)
+}
+
+// check_enum_field_access errors when member `expr` accesses a field on an enum type and that field is not declared on the enum.
+// NOTE: Handles `EnumName.field` and `module.EnumName.field`.
+fn (c &Cat) check_enum_field_access(mut code_ast ast.AST, expr ast.MemberExpr) {
+	left := code_ast.expr(expr.left)
+	key := ScopeKey.from_id(expr.scope_id)
+	mut enum_type := ?types.Enum(none)
+	mut enum_label := ''
+	if left is ast.IdentExpr {
+		type_opt, _ := c.facts.find_type(left.value, key)
+		if t := type_opt {
+			if t is types.Enum {
+				enum_type = t
+				enum_label = left.value
+			}
+		}
+	} else if left is ast.MemberExpr {
+		inner_left := code_ast.expr(left.left)
+		if inner_left is ast.IdentExpr {
+			if module_ := c.facts.modules[inner_left.value] {
+				mod_key := ScopeKey.from_id(module_.scope_id)
+				type_opt, _ := c.facts.find_type(left.ident, mod_key)
+				if t := type_opt {
+					if t is types.Enum {
+						enum_type = t
+						enum_label = '${inner_left.value}.${left.ident}'
+					}
+				}
+			}
+		}
+	}
+	if e := enum_type {
+		if !e.has_field(expr.ident) {
+			code_ast.errors << w.make_error(.cat, 'enum `${enum_label}` has no field `.${expr.ident}`',
+				pos: expr.pos
+			)
+		}
+	}
 }
 
 // check_fn_params_count checks that the number of parameters in `FnExpr` does not exceed `w.c_max_fn_parameters`.
@@ -532,25 +572,28 @@ fn (mut c Cat) check_decl_stmt(mut code_ast ast.AST, stmt ast.DeclStmt) {
 }
 
 fn (mut c Cat) check_match(mut code_ast ast.AST, stmt ast.IfExpr) {
-	// If there's an else branch, the match is always exhaustive.
+	// If there's an else branch, the match is always exhaustive
 	if stmt.else != ast.c_nothing {
 		return
 	}
 
-	// Try to resolve the match subject's type to check for enum exhaustiveness.
+	// Resolve the type of the match argument to check for enum exhaustiveness
 	match_expr := code_ast.expr(stmt.match_expr)
-	if match_expr is ast.IdentExpr {
-		key := ScopeKey.from_id(match_expr.scope_id)
-		var_opt, _ := c.facts.find_var(match_expr.value, key)
-		if var_opt != none {
-			if var_opt.type is types.Enum {
-				c.check_enum_match_exhaustiveness(mut code_ast, stmt, var_opt.type)
-				return
-			}
+	subject_scope_id := if match_expr is ast.IdentExpr {
+		match_expr.scope_id
+	} else {
+		code_ast.scope_id
+	}
+	key := ScopeKey.from_id(subject_scope_id)
+	if t := c.infer_type_from_expr(code_ast, key, match_expr) {
+		resolved := c.facts.resolve_type(t, key, ptr: true)
+		if resolved is types.Enum {
+			c.check_enum_match_exhaustiveness(mut code_ast, stmt, resolved)
+			return
 		}
 	}
 
-	// Non-enum types without else are never exhaustive.
+	// Non-enum types without else are never exhaustive
 	code_ast.errors << w.make_error(.cat, '`match` statement must be exhaustive; add an `else` branch',
 		pos: stmt.pos
 	)
