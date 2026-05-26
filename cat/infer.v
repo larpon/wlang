@@ -2,6 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 module cat
 
+import w
 import w.ast
 import w.facts as _ { ScopeKey }
 import w.types
@@ -282,7 +283,11 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 			return error('(${@FILE_LINE}) type inference for FnExpr is not implemented')
 		}
 		ast.ContextExpr {
-			return error('(${@FILE_LINE}) type inference for ContextExpr is not implemented')
+			ctx_opt, _ := c.facts.find_type(w.c_builtin_context_ident, ScopeKey.from_id(w.c_global_ident))
+			if t := ctx_opt {
+				return t
+			}
+			return error('(${@FILE_LINE}) ContextExpr: builtin "${w.c_builtin_context_ident}" type not found in global scope')
 		}
 		ast.EnumValueExpr {
 			return error('(${@FILE_LINE}) type inference for EnumValueExpr is not implemented')
