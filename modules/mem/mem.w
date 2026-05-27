@@ -31,15 +31,25 @@ fn c_memset(dest &void, c int, n isize) &void $foreign libc 'memset'
 // C signature: `int memcmp(const void *a, const void *b, size_t n);`
 fn c_memcmp(a &void, b &void, n isize) int $foreign libc 'memcmp'
 
-// TODO: encapsulate this under two `alloc`/`dealloc` functions, malloc et. al. should be private to `mem`.
-// gc_malloc / gc_calloc / gc_realloc / gc_free are GC-aware allocator stubs used in FFI.
-fn gc_malloc(size usize) &void $foreign libc '__w_gc_malloc'
+$if !@d.no_v_gc_shim {
+  // TODO: encapsulate this under two `alloc`/`dealloc` functions, malloc et. al. should be private to `mem`.
+  // gc_malloc / gc_calloc / gc_realloc / gc_free are GC-aware allocator stubs used in FFI.
+  fn gc_malloc(size usize) &void $foreign libc '__w_gc_malloc'
 
-fn gc_calloc(num usize, size usize) &void $foreign libc '__w_gc_calloc'
+  fn gc_calloc(num usize, size usize) &void $foreign libc '__w_gc_calloc'
 
-fn gc_realloc(ptr &void, size usize) &void $foreign libc '__w_gc_realloc'
+  fn gc_realloc(ptr &void, size usize) &void $foreign libc '__w_gc_realloc'
 
-fn gc_free(ptr &void) $foreign libc '__w_gc_free'
+  fn gc_free(ptr &void) $foreign libc '__w_gc_free'
+} $else {
+  fn gc_malloc(size usize) &void $foreign libc 'malloc'
+
+  fn gc_calloc(num usize, size usize) &void $foreign libc 'calloc'
+
+  fn gc_realloc(ptr &void, size usize) &void $foreign libc 'realloc'
+
+  fn gc_free(ptr &void) $foreign libc 'free'
+}
 
 enum AllocatorMode {
   alloc

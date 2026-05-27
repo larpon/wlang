@@ -242,7 +242,8 @@ fn (mut c Cat) comptime_import_cached(mut code_ast ast.AST, cached PreParsedFile
 	mut facts := Facts.new()
 	defer { unsafe { free(facts) } }
 	facts.copy_inputs_from(c.facts)
-	facts.modules = c.facts.modules.clone()
+	facts.modules = c.facts.modules.clone() // TODO: this is messy...
+	facts.defines = c.facts.defines.clone() // TODO: this is messy...
 
 	// Copy pre-parsed scope entries and stats
 	for scope_id, scope in cached.facts.scopes {
@@ -436,6 +437,7 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	// created with an id registered there), so the module facts must be able to look them up.
 	facts.copy_inputs_from(c.facts)
 	facts.modules = c.facts.modules.clone() // TODO: this is messy...
+	facts.defines = c.facts.defines.clone() // TODO: this is messy...
 
 	facts.module_key(alias)
 	if alias == w.c_builtin_ident {

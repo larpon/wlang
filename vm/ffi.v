@@ -770,45 +770,47 @@ fn (mut f FFI) intercept_libc_mem(ffi_fn bc.FFISymbol, args []bc.Value) ?bc.Valu
 	if ffi_lib.lib != 'libc' {
 		return none
 	}
-	sym := ffi_fn.foreign.symbol
-	match sym {
-		'__w_gc_malloc' {
-			n := args.arg_as_isize(0)
-			if n <= 0 {
-				return bc.Value(bc.Pointer.make(0))
+	$if gcboehm ? {
+		sym := ffi_fn.foreign.symbol
+		match sym {
+			'__w_gc_malloc' {
+				n := args.arg_as_isize(0)
+				if n <= 0 {
+					return bc.Value(bc.Pointer.make(0))
+				}
+				buf := unsafe { malloc(n) }
+				return bc.Value(bc.Pointer.make(u64(buf)))
 			}
-			buf := unsafe { malloc(n) }
-			return bc.Value(bc.Pointer.make(u64(buf)))
-		}
-		'__w_gc_calloc' {
-			num := args.arg_as_isize(0)
-			size := args.arg_as_isize(1)
-			total := num * size
-			if total <= 0 {
-				return bc.Value(bc.Pointer.make(0))
+			'__w_gc_calloc' {
+				num := args.arg_as_isize(0)
+				size := args.arg_as_isize(1)
+				total := num * size
+				if total <= 0 {
+					return bc.Value(bc.Pointer.make(0))
+				}
+				buf := unsafe { malloc(total) }
+				return bc.Value(bc.Pointer.make(u64(buf)))
 			}
-			buf := unsafe { malloc(total) }
-			return bc.Value(bc.Pointer.make(u64(buf)))
-		}
-		'__w_gc_realloc' {
-			ptr := args.arg_as_ptr(0)
-			n := args.arg_as_isize(1)
-			new_buf := unsafe { realloc_data(&u8(voidptr(ptr)), 0, int(n)) }
-			return bc.Value(bc.Pointer.make(u64(new_buf)))
-		}
-		'__w_gc_free' {
-			$if gcboehm ? {
+			'__w_gc_realloc' {
+				ptr := args.arg_as_ptr(0)
+				n := args.arg_as_isize(1)
+				new_buf := unsafe { realloc_data(&u8(voidptr(ptr)), 0, int(n)) }
+				return bc.Value(bc.Pointer.make(u64(new_buf)))
+			}
+			'__w_gc_free' {
 				// TODO: free W from the GC hell
 				// NOTE: using free with GC enabled is a no-op in V currently, it does nothing...
 				ptr := args.arg_as_ptr(0)
 				if ptr != 0 {
 					unsafe { free(voidptr(ptr)) }
 				}
+				return bc.Value(bc.c_nil)
 			}
-			return bc.Value(bc.c_nil)
+			else {
+				return none
+			}
 		}
-		else {
-			return none
-		}
+	} $else {
+		return none
 	}
 }
