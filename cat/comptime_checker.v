@@ -185,7 +185,28 @@ fn (mut c Cat) check_comptime_expr(mut code_ast ast.AST, expr ast.Expr) {
 				c.check_comptime_stmt(mut code_ast, code_ast.stmt(expr.else))
 			}
 		}
+		ast.CallExpr {
+			c.check_no_user_array_push(mut code_ast, expr)
+		}
 		else {}
+	}
+}
+
+// check_no_user_array_push errors checks for `arr.push(x)` in user code.
+fn (mut c Cat) check_no_user_array_push(mut code_ast ast.AST, call ast.CallExpr) {
+	callee := code_ast.expr(call.callee)
+	if callee is ast.MemberExpr && callee.ident == w.c_builtin_array_method_push {
+		receiver := code_ast.expr(callee.left)
+		if receiver is ast.IdentExpr {
+			var_opt, _ := c.facts.find_var(receiver.value, ScopeKey.from_id(receiver.scope_id))
+			if v := var_opt {
+				if v.type is types.Array {
+					code_ast.errors << w.make_error(.cat, '`${receiver.value}.push(x)` is not allowed. Use `${receiver.value} << x` instead',
+						pos: callee.pos
+					)
+				}
+			}
+		}
 	}
 }
 
