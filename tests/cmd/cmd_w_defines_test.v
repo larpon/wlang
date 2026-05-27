@@ -251,23 +251,23 @@ fn test_comptime_define_flags() {
 
 fn test_wflags_env() {
 	w_bin := build_w()
-	probe := r'fn main() { $if @d.no_v_gc_shim { println("off") } $else { println("on") } println(@d.mode) }'
+	probe := r'fn main() { $if @d.wf_probe { println("yes") } $else { println("no") } println(@d.mode) }'
 
 	mut errs := []string{}
 	// `WFLAGS` tokens parse like CLI flags. E.g. sets the define and a key=value
-	r1 := os.execute('WFLAGS="-d no_v_gc_shim -d mode=5" "${w_bin}" -e \'${probe}\'')
-	if r1.output != 'off\n5\n' {
+	r1 := os.execute('WFLAGS="-d wf_probe -d mode=5" "${w_bin}" -e \'${probe}\'')
+	if r1.output != 'yes\n5\n' {
 		errs << 'WFLAGS define+value: got `${r1.output.trim_space()}` (exit ${r1.exit_code})'
 	}
 	// Explicit CLI `-d` overrides a `WFLAGS` define
 	r2 := os.execute('WFLAGS="-d mode=5" "${w_bin}" -d mode=9 -e \'${probe}\'')
-	if r2.output != 'on\n9\n' {
+	if r2.output != 'no\n9\n' {
 		errs << 'CLI overrides WFLAGS: got `${r2.output.trim_space()}` (exit ${r2.exit_code})'
 	}
 	// Empty `WFLAGS` behaves like no flag
-	shim_probe := r'fn main() { $if @d.no_v_gc_shim { println("off") } $else { println("on") } }'
-	r3 := os.execute('WFLAGS="" "${w_bin}" -e \'${shim_probe}\'')
-	if r3.output != 'on\n' {
+	neutral_probe := r'fn main() { $if @d.wf_probe { println("yes") } $else { println("no") } }'
+	r3 := os.execute('WFLAGS="" "${w_bin}" -e \'${neutral_probe}\'')
+	if r3.output != 'no\n' {
 		errs << 'empty WFLAGS: got `${r3.output.trim_space()}` (exit ${r3.exit_code})'
 	}
 
