@@ -30,6 +30,18 @@ struct Options {
 	interpret   bool     @[only: e]
 }
 
+fn args_with_wflags() []string {
+	args := arguments()
+	wflags := os.getenv('WFLAGS').fields()
+	if wflags.len == 0 {
+		return args
+	}
+	mut out := [args[0]]
+	out << wflags
+	out << args[1..]
+	return out
+}
+
 fn parse_defines(raw []string) map[string]string {
 	mut defines := map[string]string{}
 	for d in raw {
@@ -44,7 +56,7 @@ fn parse_defines(raw []string) map[string]string {
 }
 
 fn main() {
-	opt, _ := flag.to_struct[Options](arguments(), skip: 1)!
+	opt, _ := flag.to_struct[Options](args_with_wflags(), skip: 1)!
 	if opt.help {
 		println(flag.to_doc[Options]()!)
 		exit(0)
