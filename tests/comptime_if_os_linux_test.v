@@ -1,5 +1,5 @@
 import w.asserts
-import w.bytecode
+import w.bytecode as bc
 
 fn test_comptime_if_os_linux_is_true() {
 	value := asserts.interpret_code('
@@ -11,7 +11,7 @@ fn test_comptime_if_os_linux_is_true() {
 	') or {
 		panic(err)
 	}
-	assert value is bytecode.Struct
+	assert value is bc.Struct
 	assert value.wstring_to_vstring() == 'linux', 'expected "linux", got "${value}"'
 }
 
@@ -27,7 +27,7 @@ fn test_comptime_if_os_linux_else_not_taken() {
 	') or {
 		panic(err)
 	}
-	assert value is bytecode.Struct
+	assert value is bc.Struct
 	assert value.wstring_to_vstring() == 'linux', 'expected "linux", got "${value}"'
 }
 
@@ -43,7 +43,7 @@ fn test_comptime_if_os_windows_is_false_on_linux() {
 	') or {
 		panic(err)
 	}
-	assert value is bytecode.Struct
+	assert value is bc.Struct
 	assert value.wstring_to_vstring() == 'not windows', 'expected "not windows", got "${value}"'
 }
 
@@ -54,7 +54,7 @@ fn test_comptime_if_os_linux_is_true_expr() {
 	') or {
 		panic(err)
 	}
-	assert value is bytecode.Struct
+	assert value is bc.Struct
 	assert value.wstring_to_vstring() == 'linux', 'expected "linux", got "${value}"'
 }
 
@@ -65,7 +65,7 @@ fn test_comptime_if_os_linux_else_not_taken_expr() {
 	') or {
 		panic(err)
 	}
-	assert value is bytecode.Struct
+	assert value is bc.Struct
 	assert value.wstring_to_vstring() == 'linux', 'expected "linux", got "${value}"'
 }
 
@@ -76,6 +76,6 @@ fn test_comptime_if_os_windows_is_false_on_linux_expr() {
 	') or {
 		panic(err)
 	}
-	assert value is bytecode.Struct
+	assert value is bc.Struct
 	assert value.wstring_to_vstring() == 'not windows', 'expected "not windows", got "${value}"'
 }
