@@ -17,6 +17,10 @@ $if time_cat ? || time_all ? {
 	import time
 }
 
+// TODO: hack for passing information around for missing `-d ...` logic.
+// TODO: make this not rely on ErrorExpr...
+const c_missing_define_error_origin = 'cat.comptime.missing_define'
+
 // comptime resolves all compile-time constructs in the AST.
 pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 	c.comptime_calls++
@@ -868,9 +872,14 @@ fn (mut c Cat) comptime_const_expr(mut code_ast ast.AST) ! {
 						// Replace with ErrorExpr - if this node survives $if branch
 						// pruning (i.e. it's in a taken branch), the compiler will
 						// report the error. If it's in an untaken branch, it's discarded.
+						// TODO: make this not rely on ErrorExpr...
 						ast.Expr(ast.ErrorExpr{
 							pos:   e.pos
-							value: w.make_error(.ast, 'undefined compile-time define `@d.${e.ident}` (pass `-d ${e.ident}` or `-d ${e.ident}=value`)')
+							value: w.WError{
+								area:   .ast
+								origin: c_missing_define_error_origin
+								text:   'undefined compile-time define `@d.${e.ident}` (pass `-d ${e.ident}` or `-d ${e.ident}=value`)'
+							}
 						})
 					}
 				}
@@ -888,9 +897,34 @@ fn (mut c Cat) comptime_const_expr(mut code_ast ast.AST) ! {
 	}
 }
 
+fn (mut c Cat) comptime_neutralize_missing_defines(mut code_ast ast.AST, expr_id ast.ExprId) {
+	if expr_id == ast.c_nothing {
+		return
+	}
+	expr := code_ast.expr(expr_id)
+	// TODO: make this not rely on ErrorExpr...
+	if expr is ast.ErrorExpr && expr.value.origin == c_missing_define_error_origin {
+		code_ast.set_expr(expr_id, ast.BasicLitExpr{
+			pos:   expr.pos
+			kind:  .bool
+			value: 'false'
+		})
+	} else if expr is ast.PrefixExpr {
+		c.comptime_neutralize_missing_defines(mut code_ast, expr.right)
+	} else if expr is ast.InfixExpr {
+		c.comptime_neutralize_missing_defines(mut code_ast, expr.left)
+		c.comptime_neutralize_missing_defines(mut code_ast, expr.right)
+	} else if expr is ast.GroupExpr {
+		c.comptime_neutralize_missing_defines(mut code_ast, expr.expr)
+	}
+}
+
 // comptime_if_eval_condition evaluates a compile-time `$if` expression's condition (in a temporary VM) and returns the (boolean) result.
 // comptime_if_eval_condition use `c.eval.body` for any "local" stmts that should be prepended to the final list of statements executed.
 fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId) !bool {
+	// TODO: make this not rely on ErrorExpr...
+	c.comptime_neutralize_missing_defines(mut code_ast, cond)
+
 	cond_expr := code_ast.expr(cond)
 	// Bare identifiers in `$if` must resolve to a `::` known constant.
 	if cond_expr is ast.IdentExpr {
@@ -902,12 +936,6 @@ fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId)
 			}
 			return error('(${@FILE_LINE}) "${cond_expr.value}" in `\$if ${cond_expr.value} { ... }` is unknown. Declare it as a `::` constant or use `\$if @d.${cond_expr.value} { ... }` for a `-d` define')
 		}
-	}
-
-	// `@d.<ident>` resolves to `ErrorExpr` via `comptime_const_expr` when the define is missing
-	// TODO: make this not rely on ErrorExpr...
-	if cond_expr is ast.ErrorExpr {
-		return false
 	}
 
 	// TODO: this is NOT cool for a strongly types language. Should be fixed ASAP

@@ -91,6 +91,30 @@ const c_define_flag_cases = [
 		expected: 'no\n'
 	},
 	DefineCase{
+		name:     'negated undefined @d flag takes if branch'
+		defines:  []
+		code:     r'fn main() { $if !@d.myflag { println("yes") } $else { println("no") } }'
+		expected: 'yes\n'
+	},
+	DefineCase{
+		name:     'negated defined @d flag takes else branch'
+		defines:  ['-d', 'myflag']
+		code:     r'fn main() { $if !@d.myflag { println("yes") } $else { println("no") } }'
+		expected: 'no\n'
+	},
+	DefineCase{
+		name:     'undefined @d flags OR-ed take else branch'
+		defines:  []
+		code:     r'fn main() { $if @d.a || @d.b { println("yes") } $else { println("no") } }'
+		expected: 'no\n'
+	},
+	DefineCase{
+		name:     'defined @d flag AND negated undefined @d flag take if branch'
+		defines:  ['-d', 'a']
+		code:     r'fn main() { $if @d.a && !@d.b { println("yes") } $else { println("no") } }'
+		expected: 'yes\n'
+	},
+	DefineCase{
 		name:     'const false takes else branch'
 		defines:  []
 		code:     r'myflag :: false
