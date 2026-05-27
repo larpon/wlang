@@ -31,6 +31,8 @@ fn c_memset(dest &void, c int, n isize) &void $foreign libc 'memset'
 // C signature: `int memcmp(const void *a, const void *b, size_t n);`
 fn c_memcmp(a &void, b &void, n isize) int $foreign libc 'memcmp'
 
+// NOTE: no_v_gc_shim is sat either via user `-d ...` OR implicitly if V is compiled with `-gc none` ...
+// TODO: Part of the ongoing process to get out of GC hell...
 $if !@d.no_v_gc_shim {
   // TODO: encapsulate this under two `alloc`/`dealloc` functions, malloc et. al. should be private to `mem`.
   // gc_malloc / gc_calloc / gc_realloc / gc_free are GC-aware allocator stubs used in FFI.

@@ -55,6 +55,10 @@ pub fn compile(config Config) !(Closure, &Facts) {
 	wtrace := w.make_trace(.compile_time, 1)
 	mut facts := Facts.new()
 	facts.defines = config.defines.clone()
+	$if !gcboehm ? {
+		// TODO: Part of the ongoing process to get out of GC hell...
+		facts.defines['no_v_gc_shim'] = 'true'
+	}
 	mut acat := cat.make(facts: facts, wtrace: wtrace)
 
 	input_id := facts.register_input(config.input)

@@ -240,7 +240,6 @@ fn (mut c Cat) comptime_import_cached(mut code_ast ast.AST, cached PreParsedFile
 	_ = c.facts.register_input(w.Input{ source: module_file, type: .file })
 
 	mut facts := Facts.new()
-	defer { unsafe { free(facts) } }
 	facts.copy_inputs_from(c.facts)
 	facts.modules = c.facts.modules.clone() // TODO: this is messy...
 	facts.defines = c.facts.defines.clone() // TODO: this is messy...
