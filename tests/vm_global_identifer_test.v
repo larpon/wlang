@@ -1,13 +1,16 @@
-import w.bytecode { OpCode, Value }
+import w.bytecode { OpCode }
 import w.asserts
+import w.vm
+
+const m = &vm.Memory{}
 
 fn test_last_popped_values_of_global_declared_idents() {
 	code_and_result_last_pop := {
-		'one := 1; one':                         Value(1)
-		'one := 1; two := 2; one + two':         Value(3)
-		'one := 1; two := one + one; one + two': Value(3)
-		'x :: 33; y :: 66; z := x + y; z':       Value(99)
-		'x :: 3; y := 7; y = x; y':              Value(3)
+		'one := 1; one':                         m.make_value(1)
+		'one := 1; two := 2; one + two':         m.make_value(3)
+		'one := 1; two := one + one; one + two': m.make_value(3)
+		'x :: 33; y :: 66; z := x + y; z':       m.make_value(99)
+		'x :: 3; y := 7; y = x; y':              m.make_value(3)
 		// TODO: verify that a correct error is given:
 		// 'x :: 3; y :: 7; y = x; y': <error: can not assign to const value "y". Use `:=` to declare a variable mutable>
 		// 'x = 33; y :: 66; z := x + y; z': <error: can not assign to undeclared variable. Use `:=` (mutable) or `::` (const) to declare a variable>
@@ -15,7 +18,7 @@ fn test_last_popped_values_of_global_declared_idents() {
 	asserts.expect_last_popped_value(code_and_result_last_pop)!
 
 	code_and_result_pop := {
-		'x := 5 * 5; if x > 10 { y := x * 2; y }': Value(50)
+		'x := 5 * 5; if x > 10 { y := x * 2; y }': m.make_value(50)
 	}
 	asserts.expect_last_popped_value(code_and_result_pop)!
 }
@@ -45,13 +48,13 @@ fn test_chunk_state_of_two_mutable_global_idents() {
 	assert acl.fun.chunk.code[offset + 14..offset + 15] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == const_offset + 2
-	assert acl.fun.chunk.constants[const_offset + 0] == Value(1)
-	assert acl.fun.chunk.constants[const_offset + 1] == Value(2)
+	assert acl.fun.chunk.constants[const_offset + 0] == m.make_value(1)
+	assert acl.fun.chunk.constants[const_offset + 1] == m.make_value(2)
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(2)
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == m.make_value(2)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -79,12 +82,12 @@ fn test_chunk_state_of_mutable_global_ident() {
 	assert acl.fun.chunk.code[offset + 10..offset + 11] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == const_offset + 1
-	assert acl.fun.chunk.constants[const_offset + 0] == Value(1)
+	assert acl.fun.chunk.constants[const_offset + 0] == m.make_value(1)
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(1)
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == m.make_value(1)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -116,12 +119,12 @@ fn test_chunk_state_of_two_mutable_global_idents_with_tail_literal_expression() 
 	assert acl.fun.chunk.code[offset + 14..offset + 15] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == const_offset + 1
-	assert acl.fun.chunk.constants[const_offset + 0] == Value(1)
+	assert acl.fun.chunk.constants[const_offset + 0] == m.make_value(1)
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(1)
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == m.make_value(1)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -157,11 +160,11 @@ fn test_chunk_state_of_two_mutable_global_idents_with_tail_expression() {
 	assert acl.fun.chunk.code[offset + 17..offset + 18] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == const_offset + 1
-	assert acl.fun.chunk.constants[const_offset + 0] == Value(21)
+	assert acl.fun.chunk.constants[const_offset + 0] == m.make_value(21)
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(42)
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == m.make_value(42)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }

@@ -1,7 +1,9 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 import w.asserts
-import w.bytecode as bc
+import w.vm
+
+const m = &vm.Memory{}
 
 const errno_decl = "
 libc :: \$system_library 'libc'
@@ -19,7 +21,7 @@ fd := open(c'/no/such/path/please/xyzzy', 0)
 fd == -1 && errno == 2
 "
 		asserts.expect_last_popped_value({
-			code: bc.Value(true)
+			code: m.make_value(true)
 		})!
 	}
 }
@@ -32,7 +34,7 @@ errno = 0
 errno
 "
 		asserts.expect_last_popped_value({
-			code: bc.Value(0)
+			code: m.make_value(0)
 		})!
 	}
 }

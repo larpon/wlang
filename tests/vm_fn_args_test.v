@@ -1,10 +1,13 @@
 import w.asserts
-import w.bytecode as bc { Fn, OpCode, Value }
+import w.bytecode as bc { OpCode }
+import w.vm
+
+const m = &vm.Memory{}
 
 fn test_last_popped_values_of_functions_with_various_arguments() {
 	code_and_result := {
-		'one_arg :: fn(a int) { return a }; one_arg(24)':     Value(24)
-		'one_arg :: fn(a int) { return a + 1 }; one_arg(24)': Value(25)
+		'one_arg :: fn(a int) { return a }; one_arg(24)':     m.make_value(24)
+		'one_arg :: fn(a int) { return a + 1 }; one_arg(24)': m.make_value(25)
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }
@@ -37,7 +40,7 @@ fn test_chunk_state_one_arg_no_body() {
 	// 0018
 	assert acl.fun.chunk.code[offset + 18..offset + 19] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[const_offset + 0] as Fn
+	bf := acl.fun.chunk.constants[const_offset + 0].as_fn()
 	{
 		// av.disassemble('${@FN} ==\n== <empty body>', bf.chunk)
 
@@ -51,15 +54,15 @@ fn test_chunk_state_one_arg_no_body() {
 
 	assert acl.fun.chunk.constants.len == const_offset + 2
 
-	assert acl.fun.chunk.constants[const_offset + 0] as Fn == bf
-	assert acl.fun.chunk.constants[const_offset + 1] == Value(24)
+	assert acl.fun.chunk.constants[const_offset + 0].as_fn() == bf
+	assert acl.fun.chunk.constants[const_offset + 1] == m.make_value(24)
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(bc.c_nil) // void function call exprs leaves a nil on the stack (like all other exprs)
+	assert av.stack_last_popped() == m.make_value(bc.c_nil) // void function call exprs leaves a nil on the stack (like all other exprs)
 	assert av.stack_ip == 1
 
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -97,7 +100,7 @@ fn test_chunk_state_multiple_args_no_body() {
 	// 0028
 	assert acl.fun.chunk.code[offset + 28..offset + 29] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[const_offset + 0] as Fn
+	bf := acl.fun.chunk.constants[const_offset + 0].as_fn()
 	{
 		// av.disassemble('${@FN} ==\n== <empty body>', bf.chunk)
 
@@ -111,17 +114,17 @@ fn test_chunk_state_multiple_args_no_body() {
 
 	assert acl.fun.chunk.constants.len == const_offset + 4
 
-	assert acl.fun.chunk.constants[const_offset + 0] as Fn == bf
-	assert acl.fun.chunk.constants[const_offset + 1] == Value(24)
-	assert acl.fun.chunk.constants[const_offset + 2] == Value(25)
-	assert acl.fun.chunk.constants[const_offset + 3] == Value(26)
+	assert acl.fun.chunk.constants[const_offset + 0].as_fn() == bf
+	assert acl.fun.chunk.constants[const_offset + 1] == m.make_value(24)
+	assert acl.fun.chunk.constants[const_offset + 2] == m.make_value(25)
+	assert acl.fun.chunk.constants[const_offset + 3] == m.make_value(26)
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(bc.c_nil) // void function call exprs leaves a nil on the stack (like all other exprs)
+	assert av.stack_last_popped() == m.make_value(bc.c_nil) // void function call exprs leaves a nil on the stack (like all other exprs)
 	assert av.stack_ip == 1
 
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -153,7 +156,7 @@ fn test_chunk_state_one_arg_with_body() {
 	// 0018
 	assert acl.fun.chunk.code[offset + 18..offset + 19] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[const_offset + 0] as Fn
+	bf := acl.fun.chunk.constants[const_offset + 0].as_fn()
 	{
 		// av.disassemble('${@FN} ==\n== return a', bf.chunk)
 
@@ -169,14 +172,14 @@ fn test_chunk_state_one_arg_with_body() {
 
 	assert acl.fun.chunk.constants.len == const_offset + 2
 
-	assert acl.fun.chunk.constants[const_offset + 0] as Fn == bf
-	assert acl.fun.chunk.constants[const_offset + 1] == Value(24)
+	assert acl.fun.chunk.constants[const_offset + 0].as_fn() == bf
+	assert acl.fun.chunk.constants[const_offset + 1] == m.make_value(24)
 
 	asserts.call_and_run(mut av, acl, facts)!
 
 	av.stack_dump()
-	assert av.stack_last_popped() == Value(24)
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == m.make_value(24)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -214,7 +217,7 @@ fn test_chunk_state_multiple_args_with_body() {
 	// 0028
 	assert acl.fun.chunk.code[offset + 28..offset + 29] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[const_offset + 0] as Fn
+	bf := acl.fun.chunk.constants[const_offset + 0].as_fn()
 	{
 		// av.disassemble('${@FN} ==\n== return a', bf.chunk)
 
@@ -238,15 +241,15 @@ fn test_chunk_state_multiple_args_with_body() {
 
 	assert acl.fun.chunk.constants.len == const_offset + 4
 
-	assert acl.fun.chunk.constants[const_offset + 0] as Fn == bf
-	assert acl.fun.chunk.constants[const_offset + 1] == Value(24)
-	assert acl.fun.chunk.constants[const_offset + 2] == Value(25)
-	assert acl.fun.chunk.constants[const_offset + 3] == Value(26)
+	assert acl.fun.chunk.constants[const_offset + 0].as_fn() == bf
+	assert acl.fun.chunk.constants[const_offset + 1] == m.make_value(24)
+	assert acl.fun.chunk.constants[const_offset + 2] == m.make_value(25)
+	assert acl.fun.chunk.constants[const_offset + 3] == m.make_value(26)
 
 	asserts.call_and_run(mut av, acl, facts)!
 
 	av.stack_dump()
-	assert av.stack_last_popped() == Value(26)
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == m.make_value(26)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }

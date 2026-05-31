@@ -15,8 +15,8 @@ pub mut:
 	cur_col    int
 	cur_source w.InputId
 	// implicit context
-	context       bc.Struct
-	context_stack []bc.Struct // TODO: make it fixed size?? Only used for `push_context { ... }`
+	context       bc.Value   // type=.struct when initialised, .nil before
+	context_stack []bc.Value // TODO: make it fixed size?? Only used for `push_context { ... }`
 }
 
 fn (mut f Frame) read_byte() u8 {
@@ -69,7 +69,7 @@ fn (mut f Frame) read_constant() bc.Value {
 	constant_index := int(f.read_u32())
 	constant_value := f.closure.fun.chunk.constants[constant_index] or {
 		eprintln('frame failed getting constant at index ${constant_index} in function "${f.closure.fun.name}"')
-		return bc.Value(bc.c_nil)
+		return bc.c_nil_value
 	}
 	$if debug_frame ? {
 		eprintln('< ${@FN} ip: ${f.ip} constant_index: ${constant_index} constant_value "${constant_value.string()}"')

@@ -1,20 +1,23 @@
-import w.bytecode { Map, OpCode, Value }
+import w.bytecode { Map, OpCode }
+import w.vm
 import w.asserts
+
+const m = &vm.Memory{}
 
 fn test_last_popped_values_of_map_init_expressions() {
 	code_and_result := {
 		// TODO: '{}': Should error
 		// TODO: '#{}': Should error
-		'#{1: 2, 3: 4, 5: 6}':           Value(Map.create(Value(1), Value(2), Value(3),
-			Value(4), Value(5), Value(6)))
-		'#{1: 2 + 3, 4: 5 * 6}':         Value(Map.create(Value(1), Value(5), Value(4),
-			Value(30)))
-		'#[string]string{}':             Value(Map{})
-		'#{1: 2, 2: 3}':                 Value(Map.create(Value(1), Value(2), Value(2),
-			Value(3)))
-		'#{1 + 1: 2 * 2, 3 + 3: 4 * 4}': Value(Map.create(Value(2), Value(4), Value(6),
-			Value(16)))
-		// TODO: correctly gives an error, but it is not checked anywhere ... '{1 + 1: 2 * 2, 3 + 3: 4 * 4}': Value(Map.create(Value(2), Value(4), Value(6), Value(16)))
+		'#{1: 2, 3: 4, 5: 6}':           m.make_value(Map.create(m.make_value(1), m.make_value(2),
+			m.make_value(3), m.make_value(4), m.make_value(5), m.make_value(6)))
+		'#{1: 2 + 3, 4: 5 * 6}':         m.make_value(Map.create(m.make_value(1), m.make_value(5),
+			m.make_value(4), m.make_value(30)))
+		'#[string]string{}':             m.make_value(Map{})
+		'#{1: 2, 2: 3}':                 m.make_value(Map.create(m.make_value(1), m.make_value(2),
+			m.make_value(2), m.make_value(3)))
+		'#{1 + 1: 2 * 2, 3 + 3: 4 * 4}': m.make_value(Map.create(m.make_value(2), m.make_value(4),
+			m.make_value(6), m.make_value(16)))
+		// TODO: correctly gives an error, but it is not checked anywhere ... '{1 + 1: 2 * 2, 3 + 3: 4 * 4}': m.make_value(Map.create(m.make_value(2), m.make_value(4), m.make_value(6), m.make_value(16)))
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }
@@ -41,8 +44,8 @@ fn test_chunk_state_of_empty_map() {
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(Map{})
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == av.make_value(Map{})
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -83,17 +86,17 @@ fn test_chunk_state_of_map_init_expression() {
 	assert acl.fun.chunk.code[offset + 33..offset + 34] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == const_offset + 6
-	assert acl.fun.chunk.constants[const_offset + 0] == Value(1)
-	assert acl.fun.chunk.constants[const_offset + 1] == Value(2)
-	assert acl.fun.chunk.constants[const_offset + 2] == Value(3)
-	assert acl.fun.chunk.constants[const_offset + 3] == Value(4)
-	assert acl.fun.chunk.constants[const_offset + 4] == Value(5)
-	assert acl.fun.chunk.constants[const_offset + 5] == Value(6)
+	assert acl.fun.chunk.constants[const_offset + 0] == m.make_value(1)
+	assert acl.fun.chunk.constants[const_offset + 1] == m.make_value(2)
+	assert acl.fun.chunk.constants[const_offset + 2] == m.make_value(3)
+	assert acl.fun.chunk.constants[const_offset + 3] == m.make_value(4)
+	assert acl.fun.chunk.constants[const_offset + 4] == m.make_value(5)
+	assert acl.fun.chunk.constants[const_offset + 5] == m.make_value(6)
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(Map.create(Value(1), Value(2), Value(3), Value(4),
-		Value(5), Value(6)))
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == av.make_value(Map.create(m.make_value(1), m.make_value(2),
+		m.make_value(3), m.make_value(4), m.make_value(5), m.make_value(6)))
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }

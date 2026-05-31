@@ -1,6 +1,9 @@
 import w
-import w.bytecode as bc { Value }
+import w.bytecode as bc
 import w.asserts
+import w.vm
+
+const m = &vm.Memory{}
 
 const small_program_0_semicolon = 'sum :: fn(a int, b int) int { c := a + b; return c; }; sum(1, 2);'
 const small_program_0 = 'sum :: fn(a int, b int) int {
@@ -49,16 +52,16 @@ outer() + global_num'
 
 fn test_last_popped_values_of_function_declarations() {
 	code_and_result := {
-		small_program_0:           Value(3)
-		small_program_0_semicolon: Value(3)
-		small_program_1:           Value(10)
-		small_program_1_semicolon: Value(10)
-		small_program_2:           Value(bc.c_nil) // void function call exprs leaves a nil on the stack (like all other exprs)
-		small_program_2_semicolon: Value(bc.c_nil) // void function call exprs leaves a nil on the stack (like all other exprs)
-		small_program_3:           Value(10)
-		small_program_3_semicolon: Value(10)
-		small_program_4:           Value(50)
-		small_program_4_semicolon: Value(50)
+		small_program_0:           m.make_value(3)
+		small_program_0_semicolon: m.make_value(3)
+		small_program_1:           m.make_value(10)
+		small_program_1_semicolon: m.make_value(10)
+		small_program_2:           m.make_value(bc.c_nil) // void function call exprs leaves a nil on the stack (like all other exprs)
+		small_program_2_semicolon: m.make_value(bc.c_nil) // void function call exprs leaves a nil on the stack (like all other exprs)
+		small_program_3:           m.make_value(10)
+		small_program_3_semicolon: m.make_value(10)
+		small_program_4:           m.make_value(50)
+		small_program_4_semicolon: m.make_value(50)
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }

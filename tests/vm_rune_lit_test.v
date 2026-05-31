@@ -1,17 +1,20 @@
 import w.asserts
-import w.bytecode { Value }
+import w.bytecode
+import w.vm
+
+const m = &vm.Memory{}
 
 fn test_rune_literal_values() {
 	code_and_result := {
-		'` `':             Value(rune(` `))
-		'`a`':             Value(rune(97))
-		'`b`':             Value(rune(98))
-		'`Z`':             Value(rune(90))
-		'`🌍`':            Value(rune(0x1F30D))
-		'`\\n`':           Value(rune(10))
-		'`\\\``':          Value(rune(`\``))
-		'r :: `a`; r':     Value(rune(97))
-		'r :rune= `a`; r': Value(rune(97))
+		'` `':             m.make_value(rune(` `))
+		'`a`':             m.make_value(rune(97))
+		'`b`':             m.make_value(rune(98))
+		'`Z`':             m.make_value(rune(90))
+		'`🌍`':            m.make_value(rune(0x1F30D))
+		'`\\n`':           m.make_value(rune(10))
+		'`\\\``':          m.make_value(rune(`\``))
+		'r :: `a`; r':     m.make_value(rune(97))
+		'r :rune= `a`; r': m.make_value(rune(97))
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }

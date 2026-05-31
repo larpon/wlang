@@ -1,5 +1,8 @@
-import w.bytecode { Value }
+import w.bytecode
 import w.asserts
+import w.vm
+
+const m = &vm.Memory{}
 
 const program_01 = '
 fibonacci :: fn(x int) int {
@@ -86,14 +89,14 @@ println(fib(35))'
 
 fn test_last_popped_values_of_small_programs() {
 	code_and_result := {
-		program_01: Value(610)
-		program_02: Value(610)
-		program_03: Value(610)
-		program_04: Value(610)
-		program_05: Value(0)
-		program_06: Value(196418)
-		program_07: Value(196418)
-		// program_08: Value(9227465) // TODO: runs correctly but is very slow (~27s) compared to e.g. V (C)
+		program_01: m.make_value(610)
+		program_02: m.make_value(610)
+		program_03: m.make_value(610)
+		program_04: m.make_value(610)
+		program_05: m.make_value(0)
+		program_06: m.make_value(196418)
+		program_07: m.make_value(196418)
+		// program_08: m.make_value(9227465) // TODO: runs correctly but is very slow (~27s) compared to e.g. V (C)
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }

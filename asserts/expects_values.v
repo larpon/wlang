@@ -54,7 +54,7 @@ pub fn expect_last_popped_value(tests map[string]bc.Value) ! {
 		}
 
 		last_pop := av.stack_last_popped()
-		if last_pop.eq(v) != bc.Value(true) {
+		if !last_pop.eq(v).as_bool() {
 			av.stack_dump()
 			av.disassemble('${k}', acl.fun.chunk)
 			dump(last_pop)

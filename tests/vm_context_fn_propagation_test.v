@@ -1,5 +1,8 @@
-import w.bytecode { Fn, OpCode, Value }
+import w.bytecode { Fn, OpCode }
 import w.asserts
+import w.vm
+
+const m = &vm.Memory{}
 
 fn test_chunk_state_of_context_in_fn() {
 	code := 'fn foo() int { return context.user_index }; context.user_index = 7; foo()'
@@ -28,8 +31,8 @@ fn test_chunk_state_of_context_in_fn() {
 	// and on other Fn constants (e.g. `mem.default_allocator`) that the context init pulls in.
 	mut bf := Fn{}
 	for c in acl.fun.chunk.constants {
-		if c is Fn && c.name == 'foo' {
-			bf = c
+		if c.type == .fn && c.as_fn().name == 'foo' {
+			bf = c.as_fn()
 			break
 		}
 	}
@@ -45,7 +48,7 @@ fn test_chunk_state_of_context_in_fn() {
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(7)
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == m.make_value(7)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }

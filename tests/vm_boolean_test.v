@@ -1,45 +1,48 @@
 import w.asserts
-import w.bytecode { OpCode, Value }
+import w.bytecode { OpCode }
+import w.vm
+
+const m = &vm.Memory{}
 
 fn test_last_popped_values_of_boolean_expressions() {
 	code_and_result := {
-		'true':                                    Value(true)
-		'!true':                                   Value(false)
-		'false':                                   Value(false)
-		'true == false':                           Value(false)
-		'false == false':                          Value(true)
-		'true != false':                           Value(true)
-		'1 > 2':                                   Value(false)
-		'11 < 12':                                 Value(true)
-		'3 >= 2':                                  Value(true)
-		'4 <= 3':                                  Value(false)
-		'14 != 30':                                Value(true)
-		'140 == 300':                              Value(false)
-		'42 == 42':                                Value(true)
-		'1 < 2':                                   Value(true)
-		'1 < 1':                                   Value(false)
-		'1 > 1':                                   Value(false)
-		'1 == 1':                                  Value(true)
-		'1 != 1':                                  Value(false)
-		'1 == 2':                                  Value(false)
-		'1 != 2':                                  Value(true)
-		'true == true':                            Value(true)
-		'false != true':                           Value(true)
-		'(1 < 2) == true':                         Value(true)
-		'(1 < 2) == false':                        Value(false)
-		'(1 > 2) == true':                         Value(false)
-		'(1 > 2) == false':                        Value(true)
-		'!false':                                  Value(true)
-		'!!true':                                  Value(true)
-		'!!false':                                 Value(false)
-		'(10 + 50 + -5 - 5 * 2 / 2) < (100 - 35)': Value(true)
-		'true && true':                            Value(true)
-		'true || true':                            Value(true)
-		// '!(if false { 5 })':                       Value(true) // TODO: the inner if expr correctly leaves a Nil on the stack, force an `else` in such cases?
-		// 'a1 :: []f64{}; a2 :: []int{}; a1 == a2':     Value(false) // TODO: should be a CAT check error, types does not match
-		// '!!5':              Value(true)  //TODO:should be a type mismatch error, currently Value = 0
-		// '-(1 > 2) == true':                         Value(false) //TODO:should be a type mismatch error, currently Value = 0
-		// '!5':               Value(false) //TODO:should be a type mismatch error, currently Value = 0
+		'true':                                    m.make_value(true)
+		'!true':                                   m.make_value(false)
+		'false':                                   m.make_value(false)
+		'true == false':                           m.make_value(false)
+		'false == false':                          m.make_value(true)
+		'true != false':                           m.make_value(true)
+		'1 > 2':                                   m.make_value(false)
+		'11 < 12':                                 m.make_value(true)
+		'3 >= 2':                                  m.make_value(true)
+		'4 <= 3':                                  m.make_value(false)
+		'14 != 30':                                m.make_value(true)
+		'140 == 300':                              m.make_value(false)
+		'42 == 42':                                m.make_value(true)
+		'1 < 2':                                   m.make_value(true)
+		'1 < 1':                                   m.make_value(false)
+		'1 > 1':                                   m.make_value(false)
+		'1 == 1':                                  m.make_value(true)
+		'1 != 1':                                  m.make_value(false)
+		'1 == 2':                                  m.make_value(false)
+		'1 != 2':                                  m.make_value(true)
+		'true == true':                            m.make_value(true)
+		'false != true':                           m.make_value(true)
+		'(1 < 2) == true':                         m.make_value(true)
+		'(1 < 2) == false':                        m.make_value(false)
+		'(1 > 2) == true':                         m.make_value(false)
+		'(1 > 2) == false':                        m.make_value(true)
+		'!false':                                  m.make_value(true)
+		'!!true':                                  m.make_value(true)
+		'!!false':                                 m.make_value(false)
+		'(10 + 50 + -5 - 5 * 2 / 2) < (100 - 35)': m.make_value(true)
+		'true && true':                            m.make_value(true)
+		'true || true':                            m.make_value(true)
+		// '!(if false { 5 })':                       m.make_value(true) // TODO: the inner if expr correctly leaves a Nil on the stack, force an `else` in such cases?
+		// 'a1 :: []f64{}; a2 :: []int{}; a1 == a2':     m.make_value(false) // TODO: should be a CAT check error, types does not match
+		// '!!5':              m.make_value(true)  //TODO:should be a type mismatch error, currently Value = 0
+		// '-(1 > 2) == true':                         m.make_value(false) //TODO:should be a type mismatch error, currently Value = 0
+		// '!5':               m.make_value(false) //TODO:should be a type mismatch error, currently Value = 0
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }
@@ -58,14 +61,14 @@ fn test_chunk_state_of_greater_than_expression() {
 	assert acl.fun.chunk.code[offset + 11..offset + 12] == [u8(OpCode.pop)]
 	assert acl.fun.chunk.code[offset + 12..offset + 13] == [u8(OpCode.return)]
 	assert acl.fun.chunk.constants.len == const_offset + 2
-	assert acl.fun.chunk.constants[const_offset + 0] == Value(1)
-	assert acl.fun.chunk.constants[const_offset + 1] == Value(2)
+	assert acl.fun.chunk.constants[const_offset + 0] == m.make_value(1)
+	assert acl.fun.chunk.constants[const_offset + 1] == m.make_value(2)
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(false)
+	assert av.stack_last_popped() == m.make_value(false)
 	assert av.stack_ip == 1
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -83,14 +86,14 @@ fn test_chunk_state_of_greater_than_equal_expression() {
 	assert acl.fun.chunk.code[offset + 12..offset + 13] == [u8(OpCode.pop)]
 	assert acl.fun.chunk.code[offset + 13..offset + 14] == [u8(OpCode.return)]
 	assert acl.fun.chunk.constants.len == const_offset + 2
-	assert acl.fun.chunk.constants[const_offset + 0] == Value(3)
-	assert acl.fun.chunk.constants[const_offset + 1] == Value(2)
+	assert acl.fun.chunk.constants[const_offset + 0] == m.make_value(3)
+	assert acl.fun.chunk.constants[const_offset + 1] == m.make_value(2)
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(true)
+	assert av.stack_last_popped() == m.make_value(true)
 	assert av.stack_ip == 1
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -108,14 +111,14 @@ fn test_chunk_state_of_less_than_equal_expression() {
 	assert acl.fun.chunk.code[offset + 12..offset + 13] == [u8(OpCode.pop)]
 	assert acl.fun.chunk.code[offset + 13..offset + 14] == [u8(OpCode.return)]
 	assert acl.fun.chunk.constants.len == const_offset + 2
-	assert acl.fun.chunk.constants[const_offset + 0] == Value(4)
-	assert acl.fun.chunk.constants[const_offset + 1] == Value(3)
+	assert acl.fun.chunk.constants[const_offset + 0] == m.make_value(4)
+	assert acl.fun.chunk.constants[const_offset + 1] == m.make_value(3)
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(false)
+	assert av.stack_last_popped() == m.make_value(false)
 	assert av.stack_ip == 1
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -133,14 +136,14 @@ fn test_chunk_state_of_not_equal_expression() {
 	assert acl.fun.chunk.code[offset + 12..offset + 13] == [u8(OpCode.pop)]
 	assert acl.fun.chunk.code[offset + 13..offset + 14] == [u8(OpCode.return)]
 	assert acl.fun.chunk.constants.len == const_offset + 2
-	assert acl.fun.chunk.constants[const_offset + 0] == Value(14)
-	assert acl.fun.chunk.constants[const_offset + 1] == Value(30)
+	assert acl.fun.chunk.constants[const_offset + 0] == m.make_value(14)
+	assert acl.fun.chunk.constants[const_offset + 1] == m.make_value(30)
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(true)
+	assert av.stack_last_popped() == m.make_value(true)
 	assert av.stack_ip == 1
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -158,14 +161,14 @@ fn test_chunk_state_of_equal_expression() {
 	assert acl.fun.chunk.code[offset + 11..offset + 12] == [u8(OpCode.pop)]
 	assert acl.fun.chunk.code[offset + 12..offset + 13] == [u8(OpCode.return)]
 	assert acl.fun.chunk.constants.len == const_offset + 2
-	assert acl.fun.chunk.constants[const_offset + 0] == Value(140)
-	assert acl.fun.chunk.constants[const_offset + 1] == Value(300)
+	assert acl.fun.chunk.constants[const_offset + 0] == m.make_value(140)
+	assert acl.fun.chunk.constants[const_offset + 1] == m.make_value(300)
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(false)
+	assert av.stack_last_popped() == m.make_value(false)
 	assert av.stack_ip == 1
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -184,9 +187,9 @@ fn test_chunk_state_of_not_true() {
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(false)
+	assert av.stack_last_popped() == m.make_value(false)
 	assert av.stack_ip == 1
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -220,15 +223,15 @@ fn test_chunk_state_of_complex_boolean_expression() {
 	assert acl.fun.chunk.code[offset + 29..offset + 30] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == const_offset + 4
-	assert acl.fun.chunk.constants[const_offset + 0] == Value(5)
-	assert acl.fun.chunk.constants[const_offset + 1] == Value(4)
-	assert acl.fun.chunk.constants[const_offset + 2] == Value(3)
-	assert acl.fun.chunk.constants[const_offset + 3] == Value(2)
+	assert acl.fun.chunk.constants[const_offset + 0] == m.make_value(5)
+	assert acl.fun.chunk.constants[const_offset + 1] == m.make_value(4)
+	assert acl.fun.chunk.constants[const_offset + 2] == m.make_value(3)
+	assert acl.fun.chunk.constants[const_offset + 3] == m.make_value(2)
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(true)
+	assert av.stack_last_popped() == m.make_value(true)
 	assert av.stack_ip == 1
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }

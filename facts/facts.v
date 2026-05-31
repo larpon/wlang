@@ -6,7 +6,6 @@ import w
 import w.ast
 import w.dag
 import w.types
-// import w.bytecode as bc
 
 pub const c_default_key = ScopeKey{
 	s: [w.c_global_ident, w.c_main_fn_ident]
@@ -799,8 +798,7 @@ pub fn (mut f Facts) merge(src &Facts) ! {
 	f.solver.merge(src.solver)!
 
 	for src_scope_id, src_mod in src.modules {
-		if _ := f.modules[src_scope_id] {
-		} else {
+		if src_scope_id !in f.modules {
 			$if trace_facts ? {
 				eprintln('> facts(${@FN}) module "${src_scope_id}"')
 			}

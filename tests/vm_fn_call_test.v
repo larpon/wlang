@@ -1,6 +1,9 @@
 import w
-import w.bytecode as bc { Fn, OpCode, Value }
+import w.bytecode as bc { OpCode }
+import w.vm
 import w.asserts
+
+const m = &vm.Memory{}
 
 const program_01 = 'no_return :: fn() {}; no_return();'
 const program_02 = 'no_return :: fn() {}; no_return_two :: fn() { no_return(); }; no_return(); no_return_two();'
@@ -15,20 +18,20 @@ fn test_last_popped_values_of_function_calls_with_no_arguments() {
 
 	// test_value_case_0_fn := asserts.compile_code_to_vm_closure(program_05, 'main')!
 	code_and_result := {
-		'five_plus_ten :: fn() int { return 5 + 10 }; five_plus_ten()':                                                                    Value(15)
-		'one :: fn() int { return 1 }; two :: fn() int { return 2 }; one() + two()':                                                       Value(3)
-		'a :: fn() int { return 1 }; b :: fn() int { return a() + 1 }; c :: fn() int { return b() + 1 }; c();':                            Value(3)
-		'one :: fn() int { return 5 }; two :: fn() int { return one() }; three :: fn() int { return two() }; three()':                     Value(5)
-		'fn one() int { return 5 }; fn two() int { return one() }; fn three() int { return two() }; three()':                              Value(5)
+		'five_plus_ten :: fn() int { return 5 + 10 }; five_plus_ten()':                                                                    m.make_value(15)
+		'one :: fn() int { return 1 }; two :: fn() int { return 2 }; one() + two()':                                                       m.make_value(3)
+		'a :: fn() int { return 1 }; b :: fn() int { return a() + 1 }; c :: fn() int { return b() + 1 }; c();':                            m.make_value(3)
+		'one :: fn() int { return 5 }; two :: fn() int { return one() }; three :: fn() int { return two() }; three()':                     m.make_value(5)
+		'fn one() int { return 5 }; fn two() int { return one() }; fn three() int { return two() }; three()':                              m.make_value(5)
 		// TODO: tough to produce a correct test value: forbid empty bodied functions
-		// program_05:                                                                                                                       Value(test_value_case_0_fn)
-		'returns_one :: fn() int { return 1 }; returns_one_returner :: fn() fn() int { return returns_one }; returns_one_returner()();':   Value(1)
-		'returns_one :: fn() int { return 1; }; returns_one_returner :: fn() fn() int { return returns_one; }; returns_one_returner()();': Value(1)
-		program_01:                                                                                                                        Value(bc.c_nil) // void function call exprs leaves a nil on the stack (like all other exprs)
-		program_02:                                                                                                                        Value(bc.c_nil)
-		program_03:                                                                                                                        Value(bc.c_nil) // void anonymous function returns nil
-		program_04:                                                                                                                        Value(bc.c_nil) // void anonymous function returns nil
-		'fn a() { println("ok") }':                                                                                                        Value(test_value_case_5_fn)
+		// program_05:                                                                                                                       av.make_value(test_value_case_0_fn)
+		'returns_one :: fn() int { return 1 }; returns_one_returner :: fn() fn() int { return returns_one }; returns_one_returner()();':   m.make_value(1)
+		'returns_one :: fn() int { return 1; }; returns_one_returner :: fn() fn() int { return returns_one; }; returns_one_returner()();': m.make_value(1)
+		program_01:                                                                                                                        m.make_value(bc.c_nil) // void function call exprs leaves a nil on the stack (like all other exprs)
+		program_02:                                                                                                                        m.make_value(bc.c_nil)
+		program_03:                                                                                                                        m.make_value(bc.c_nil) // void anonymous function returns nil
+		program_04:                                                                                                                        m.make_value(bc.c_nil) // void anonymous function returns nil
+		'fn a() { println("ok") }':                                                                                                        m.make_value(test_value_case_5_fn)
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }
@@ -54,7 +57,7 @@ fn test_chunk_state_of_calling_function_directly_after_short_declaration() {
 	// 0009
 	assert acl.fun.chunk.code[offset + 9..offset + 10] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[const_offset + 0] as Fn
+	bf := acl.fun.chunk.constants[const_offset + 0].as_fn()
 	{
 		// av.disassemble('${@FN} ==\n== return 24', bf.chunk)
 
@@ -66,16 +69,16 @@ fn test_chunk_state_of_calling_function_directly_after_short_declaration() {
 		assert bf.chunk.code[5..6] == [u8(OpCode.return_value)]
 
 		assert bf.chunk.constants.len == 1
-		assert bf.chunk.constants[0] == Value(24)
+		assert bf.chunk.constants[0] == m.make_value(24)
 	}
 
 	assert acl.fun.chunk.constants.len == const_offset + 1
-	assert acl.fun.chunk.constants[const_offset + 0] as Fn == bf
+	assert acl.fun.chunk.constants[const_offset + 0].as_fn() == bf
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(24)
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == m.make_value(24)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -104,7 +107,7 @@ fn test_chunk_state_of_calling_no_arg_function_after_declaration() {
 	// 0013
 	assert acl.fun.chunk.code[offset + 13..offset + 14] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[const_offset + 0] as Fn
+	bf := acl.fun.chunk.constants[const_offset + 0].as_fn()
 	{
 		// av.disassemble('${@FN} ==\n== return 24', bf.chunk)
 
@@ -116,16 +119,16 @@ fn test_chunk_state_of_calling_no_arg_function_after_declaration() {
 		assert bf.chunk.code[5..6] == [u8(OpCode.return_value)]
 
 		assert bf.chunk.constants.len == 1
-		assert bf.chunk.constants[0] == Value(24)
+		assert bf.chunk.constants[0] == m.make_value(24)
 	}
 
 	assert acl.fun.chunk.constants.len == const_offset + 1
-	assert acl.fun.chunk.constants[const_offset + 0] as Fn == bf
+	assert acl.fun.chunk.constants[const_offset + 0].as_fn() == bf
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(24)
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == m.make_value(24)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -150,7 +153,7 @@ fn test_chunk_state_of_calling_anonymous_function_directly_after_short_declarati
 	// 0009
 	assert acl.fun.chunk.code[offset + 9..offset + 10] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[const_offset + 0] as Fn
+	bf := acl.fun.chunk.constants[const_offset + 0].as_fn()
 	{
 		// av.disassemble('${@FN} ==\n== return 24', bf.chunk)
 
@@ -162,15 +165,15 @@ fn test_chunk_state_of_calling_anonymous_function_directly_after_short_declarati
 		assert bf.chunk.code[5..6] == [u8(OpCode.return_value)]
 
 		assert bf.chunk.constants.len == 1
-		assert bf.chunk.constants[0] == Value(24)
+		assert bf.chunk.constants[0] == m.make_value(24)
 	}
 
 	assert acl.fun.chunk.constants.len == const_offset + 1
-	assert acl.fun.chunk.constants[const_offset + 0] as Fn == bf
+	assert acl.fun.chunk.constants[const_offset + 0].as_fn() == bf
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(24)
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == m.make_value(24)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }

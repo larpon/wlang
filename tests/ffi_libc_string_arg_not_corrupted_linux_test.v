@@ -11,7 +11,7 @@ fn test_ffi_libc_strlen_of_w_string() {
 			}
 			run()
 		")!
-		got := v as usize
+		got := v.as_usize()
 		assert got == 10, 'expected strlen("abcdefghij") = 10, but got ${got}'
 	}
 }
@@ -28,7 +28,7 @@ fn test_ffi_libc_string_buffer_unchanged_after_call() {
 			}
 			run()
 		")!
-		got := v as usize
+		got := v.as_usize()
 		assert got == 10, 'expected second strlen("abcdefghij") = 10, but got ${got}'
 	}
 }
@@ -44,7 +44,7 @@ fn test_ffi_libc_pointer_to_char_in_atoi() {
 			}
 			run()
 		")!
-		got := v as int
+		got := v.as_int()
 		assert got == 98765, 'expected atoi("98765") = 98765, but got ${got}'
 	}
 }

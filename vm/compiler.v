@@ -56,7 +56,8 @@ pub struct CompilerConfig {
 pub:
 	wtrace           w.Trace
 	input            w.Input
-	facts            &Facts = unsafe { nil }
+	facts            &Facts  = unsafe { nil }
+	memory           &Memory = unsafe { nil } // NOTE: required chunk constants are allocated in this and shared with the VM that runs the chunks. It unfortunately binds compiler, byte code and VM tightly :(
 	enable_backtrace bool
 	mode             CompilerMode
 }
@@ -96,6 +97,11 @@ pub fn (mut c Compiler) init(fn_type bc.FnType) {
 pub fn (mut c Compiler) facts() &Facts {
 	assert c.config.facts != unsafe { nil }
 	return c.config.facts
+}
+
+@[inline]
+pub fn (c &Compiler) memory() &Memory {
+	return c.config.memory
 }
 
 // compile compiles the AST/ExprId/StmtId `node` into it's VM chunk representation. Call `c.chunk/0` to get the compiled `Chunk`.
@@ -413,7 +419,8 @@ pub fn (mut c Compiler) emit_op_u32(op_code bc.OpCode, b u32) int {
 	return code_index
 }
 
-pub fn (mut c Compiler) emit_constant(value bc.Value) {
+pub fn (mut c Compiler) emit_constant[T](raw T) {
+	value := c.memory().make_value(raw)
 	index := c.fun.chunk.add_constant(value)
 	assert index >= 0 && u32(index) <= max_u32
 	c.emit_op_u32(.constant, u32(index))
@@ -421,7 +428,7 @@ pub fn (mut c Compiler) emit_constant(value bc.Value) {
 
 pub fn (mut c Compiler) emit_call_ffi(ffi_fn bc.FFISymbol, arg_count int) {
 	assert ffi_fn.is_fn(), '(${@FILE_LINE}) emit_call_ffi: ${ffi_fn.name} is not a function'
-	fn_index := c.fun.chunk.add_constant(bc.Value(ffi_fn))
+	fn_index := c.fun.chunk.add_constant(c.memory().make_value(ffi_fn))
 	assert fn_index >= 0 && u32(fn_index) <= max_u32
 	c.emit_op_u32(.call_ffi, u32(fn_index))
 	c.emit_byte(u8(arg_count))
@@ -430,12 +437,13 @@ pub fn (mut c Compiler) emit_call_ffi(ffi_fn bc.FFISymbol, arg_count int) {
 pub fn (mut c Compiler) emit_ffi_var(op_code bc.OpCode, ffi_sym bc.FFISymbol) {
 	assert op_code in [bc.OpCode.read_ffi_var, .write_ffi_var]
 	assert !ffi_sym.is_fn(), '(${@FILE_LINE}) emit_ffi_var: ${ffi_sym.name} is not a constant or variable'
-	const_idx := c.fun.chunk.add_constant(bc.Value(ffi_sym))
+	const_idx := c.fun.chunk.add_constant(c.memory().make_value(ffi_sym))
 	assert const_idx >= 0 && u32(const_idx) <= max_u32
 	c.emit_op_u32(op_code, u32(const_idx))
 }
 
-pub fn (mut c Compiler) emit_closure(value bc.Value, amount_free_vars int) {
+pub fn (mut c Compiler) emit_closure[T](raw T, amount_free_vars int) {
+	value := c.memory().make_value(raw)
 	fn_index := c.fun.chunk.add_constant(value)
 	assert fn_index >= 0 && u32(fn_index) <= max_u32
 	c.emit_op_u32(.closure, u32(fn_index))
@@ -473,12 +481,8 @@ pub fn (mut c Compiler) remove_last_op() {
 
 pub fn (mut c Compiler) emit_jump(op_code bc.OpCode) int {
 	assert op_code in [bc.OpCode.jump, .jump_if_false, .jump_if_true, .loop_end, .code_end]
-	//.jump_relative, .jump_if_false, .jump_relative_if_false, .code_end]
 	ci := c.emit_op_u32(op_code, max_u32) // 32bit address placeholder for jumping
 	// eprintln('emitting jump .${op_code} at index ${ci}')
-	// if op_code in [.jump_relative, .jump_relative_if_false] {
-	// 	return c.fun.chunk.code.len - 2 // code index where 1st byte after op_code was inserted
-	// }
 	return ci // code index where op_code was inserted
 }
 
@@ -494,42 +498,6 @@ pub fn (mut c Compiler) patch_jump(jump_code_index int, jump_address u32) {
 	c.fun.chunk.code[offset + 2] = u8((jump_address >> 8) & 0xff)
 	c.fun.chunk.code[offset + 3] = u8(jump_address & 0xff)
 }
-
-//
-// OFFSET (relative) BASED JUMP (WORKING)
-//
-
-// pub fn (mut c Compiler) patch_relative_jump(offset int) {
-// 	// -2 to adjust for the bytecode for the jump offset itself.
-// 	// currentChunk()->count - offset - 2;
-// 	jump := c.fun.chunk.code.len - offset - 2
-//
-// 	if jump > max_u16 {
-// 		c.error('can not jump over ${jump} bytes of code. Max is ${max_u16}')
-// 	}
-// 	// currentChunk()->code[offset] = (jump >> 8) & 0xff;
-// 	// currentChunk()->code[offset + 1] = jump & 0xff;
-// 	c.fun.chunk.code[offset] = u8((jump >> 8) & 0xff)
-// 	c.fun.chunk.code[offset + 1] = u8(jump & 0xff)
-// }
-
-// pub fn (mut c Compiler) replace_instruction(pos int, new_instruction [4]byte, new_instruction_len u8) {
-//   assert new_instruction_len <= 4
-//   assert c.fun.chunk.byte_operands(pos) == new_instruction_len
-// 	for i := 0; i < new_instruction_len; i++ {
-// 		c.fun.chunk.code[pos+i] = new_instruction[i]
-// 	}
-// }
-
-// pub fn (mut c Compiler) change_u8_operand(op_pos int, operand u8) {
-// 	assert c.fun.chunk.byte_operands(op_pos) == 1
-// 	c.fun.chunk.code[op_pos + i] = operand
-// }
-//
-// pub fn (mut c Compiler) change_u16_operand(op_pos int, operand u16) {
-// 	assert c.fun.chunk.byte_operands(op_pos) == 2
-// 	c.fun.chunk.code[op_pos + i] = operand
-// }
 
 pub fn (c &Compiler) code_end() u32 {
 	return u32(c.fun.chunk.code.len)
@@ -567,15 +535,8 @@ pub fn (mut c Compiler) emit_loop(loop_start u32) int {
 	return ci // code index where '.loop' was inserted
 }
 
-// pub fn new_compiler(config Config) &Compiler {
-// 	c := &Compiler{
-// 		config: config
-// 	}
-// 	eprintln('New (heap) compiler ${ptr_str(c)}')
-// 	return c
-// }
-
 pub fn make_compiler(config CompilerConfig) Compiler {
+	assert config.memory != unsafe { nil }, 'CompilerConfig.memory is required'
 	c := Compiler{
 		config: config
 	}

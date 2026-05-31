@@ -1,5 +1,8 @@
-import w.bytecode { Fn, OpCode, Value }
+import w.bytecode { OpCode }
 import w.asserts
+import w.vm
+
+const m = &vm.Memory{}
 
 const small_rescursive_program_01 = '
 count_down :: fn(x int) int {
@@ -39,9 +42,9 @@ wrapper()'
 
 fn test_last_popped_values_of_small_programs() {
 	code_and_result := {
-		small_rescursive_program_01: Value(0)
-		small_rescursive_program_02: Value(0)
-		small_rescursive_program_03: Value(0)
+		small_rescursive_program_01: m.make_value(0)
+		small_rescursive_program_02: m.make_value(0)
+		small_rescursive_program_03: m.make_value(0)
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }
@@ -74,7 +77,7 @@ fn test_chunk_state_for_recursive_closure() ! {
 	// 0018
 	assert acl.fun.chunk.code[offset + 18..offset + 19] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[const_offset + 0] as Fn
+	bf := acl.fun.chunk.constants[const_offset + 0].as_fn()
 	{
 		// av.disassemble('${@FN} ==\n== return count_down(x - 1)', bf.chunk)
 
@@ -98,8 +101,8 @@ fn test_chunk_state_for_recursive_closure() ! {
 
 	assert acl.fun.chunk.constants.len == const_offset + 2
 
-	assert acl.fun.chunk.constants[const_offset + 0] as Fn == bf
-	assert acl.fun.chunk.constants[const_offset + 1] == Value(1)
+	assert acl.fun.chunk.constants[const_offset + 0].as_fn() == bf
+	assert acl.fun.chunk.constants[const_offset + 1] == m.make_value(1)
 
 	// NOTE: Program is an infinite loop so we do not run it:
 	// asserts.call_and_run(mut av, acl, facts)!
@@ -137,7 +140,7 @@ wrapper()'
 	// 0013
 	assert acl.fun.chunk.code[offset + 13..offset + 14] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[const_offset + 0] as Fn
+	bf := acl.fun.chunk.constants[const_offset + 0].as_fn()
 	{
 		// av.disassemble('${@FN} ==\n==\ncount_down :: fn(x int) int {\n  return count_down(x - 1)\n}\ncount_down(1)',
 		// 	bf.chunk)
@@ -157,7 +160,7 @@ wrapper()'
 		// 0017
 		assert bf.chunk.code[17..18] == [u8(OpCode.return_value)]
 
-		cf := bf.chunk.constants[0] as Fn
+		cf := bf.chunk.constants[0].as_fn()
 		{
 			// av.disassemble('${@FN} ==\n== return count_down(x - 1)', cf.chunk)
 
@@ -184,7 +187,7 @@ wrapper()'
 
 	assert acl.fun.chunk.constants.len == const_offset + 1
 
-	assert acl.fun.chunk.constants[const_offset + 0] as Fn == bf
+	assert acl.fun.chunk.constants[const_offset + 0].as_fn() == bf
 
 	// NOTE: Program is an infinite loop so we do not run it:
 	// asserts.call_and_run(mut av, acl, facts)!

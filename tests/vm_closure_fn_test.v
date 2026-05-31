@@ -1,5 +1,8 @@
 import w.asserts
-import w.bytecode { Fn, OpCode, Value }
+import w.bytecode { OpCode }
+import w.vm
+
+const m = &vm.Memory{}
 
 const small_program_01 = '// GOAL 1
 new_adder :: fn(a int) fn(int) int {
@@ -112,17 +115,17 @@ closure()'
 
 fn test_last_popped_values_of_small_programs() {
 	code_and_result := {
-		small_program_01: Value(5)
-		small_program_02: Value(3)
-		small_program_03: Value(99)
-		small_program_04: Value(11)
-		small_program_05: Value(6)
-		small_program_06: Value(14)
-		small_program_07: Value(21)
-		small_program_08: Value(11)
-		small_program_09: Value(14)
-		small_program_10: Value(14)
-		small_program_11: Value(99)
+		small_program_01: m.make_value(5)
+		small_program_02: m.make_value(3)
+		small_program_03: m.make_value(99)
+		small_program_04: m.make_value(11)
+		small_program_05: m.make_value(6)
+		small_program_06: m.make_value(14)
+		small_program_07: m.make_value(21)
+		small_program_08: m.make_value(11)
+		small_program_09: m.make_value(14)
+		small_program_10: m.make_value(14)
+		small_program_11: m.make_value(99)
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }
@@ -146,7 +149,7 @@ fn test_chunk_state_for_2_anonymous_closures() ! {
 	// 0008
 	assert acl.fun.chunk.code[offset + 8..offset + 9] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[const_offset + 0] as Fn
+	bf := acl.fun.chunk.constants[const_offset + 0].as_fn()
 	{
 		// av.disassemble('${@FN} ==\n== fn[a](b int) int { return a + b }', bf.chunk)
 
@@ -161,7 +164,7 @@ fn test_chunk_state_for_2_anonymous_closures() ! {
 		// 0010
 		assert bf.chunk.code[10..11] == [u8(OpCode.return)]
 
-		cf := bf.chunk.constants[0] as Fn
+		cf := bf.chunk.constants[0].as_fn()
 		{
 			// av.disassemble('${@FN} ==\n== return a + b', cf.chunk)
 
@@ -184,11 +187,11 @@ fn test_chunk_state_for_2_anonymous_closures() ! {
 
 	assert acl.fun.chunk.constants.len == const_offset + 1
 
-	assert acl.fun.chunk.constants[const_offset + 0] as Fn == bf
+	assert acl.fun.chunk.constants[const_offset + 0].as_fn() == bf
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -217,7 +220,7 @@ fn test_chunk_state_3_anonymous_closures() {
 	// 0008
 	assert acl.fun.chunk.code[offset + 8..offset + 9] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[const_offset + 0] as Fn
+	bf := acl.fun.chunk.constants[const_offset + 0].as_fn()
 	{
 		// av.disassemble('${@FN} ==\n== fn[a](b int) int { fn[a,b](c int) int { return a + b + c } }', bf.chunk)
 
@@ -232,7 +235,7 @@ fn test_chunk_state_3_anonymous_closures() {
 		// 0010
 		assert bf.chunk.code[10..11] == [u8(OpCode.return)]
 
-		cf := bf.chunk.constants[0] as Fn
+		cf := bf.chunk.constants[0].as_fn()
 		{
 			// av.disassemble('${@FN} ==\n== fn[a,b](c int) int { return a + b + c }', cf.chunk)
 
@@ -249,7 +252,7 @@ fn test_chunk_state_3_anonymous_closures() {
 			// 0012
 			assert cf.chunk.code[12..13] == [u8(OpCode.return)]
 
-			df := cf.chunk.constants[0] as Fn
+			df := cf.chunk.constants[0].as_fn()
 			{
 				// av.disassemble('${@FN} ==\n== return a + b + c', df.chunk)
 
@@ -279,11 +282,11 @@ fn test_chunk_state_3_anonymous_closures() {
 
 	assert acl.fun.chunk.constants.len == const_offset + 1
 
-	assert acl.fun.chunk.constants[const_offset + 0] as Fn == bf
+	assert acl.fun.chunk.constants[const_offset + 0].as_fn() == bf
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -321,7 +324,7 @@ fn() {
 	// 0015
 	assert acl.fun.chunk.code[offset + 15..offset + 16] == [u8(OpCode.return)]
 
-	bf := acl.fun.chunk.constants[const_offset + 1] as Fn
+	bf := acl.fun.chunk.constants[const_offset + 1].as_fn()
 	{
 		// av.disassemble('${@FN} ==\n== fn() { a :: 66; fn[a]() { b :: 88; fn[a,b]() int { c :: 88; return glbl + a + b + c } }', bf.chunk)
 
@@ -340,7 +343,7 @@ fn() {
 		// 0017
 		assert bf.chunk.code[17..18] == [u8(OpCode.return)]
 
-		cf := bf.chunk.constants[1] as Fn
+		cf := bf.chunk.constants[1].as_fn()
 		{
 			// av.disassemble('${@FN} ==\n== fn[a]() { b :: 88; fn[a,b]() int { c :: 88; return glbl + a + b + c } }', cf.chunk)
 
@@ -361,7 +364,7 @@ fn() {
 			// 0019
 			assert cf.chunk.code[19..20] == [u8(OpCode.return)]
 
-			df := cf.chunk.constants[1] as Fn
+			df := cf.chunk.constants[1].as_fn()
 			{
 				// av.disassemble('${@FN} ==\n== fn[a,b]() int { c :: 88; return glbl + a + b + c } }', df.chunk)
 
@@ -398,11 +401,11 @@ fn() {
 	}
 	assert acl.fun.chunk.constants.len == const_offset + 2
 
-	assert acl.fun.chunk.constants[const_offset + 0] == Value(55)
-	assert acl.fun.chunk.constants[const_offset + 1] as Fn == bf
+	assert acl.fun.chunk.constants[const_offset + 0] == m.make_value(55)
+	assert acl.fun.chunk.constants[const_offset + 1].as_fn() == bf
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }

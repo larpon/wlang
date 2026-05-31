@@ -1,5 +1,8 @@
 import w.asserts
-import w.bytecode { OpCode, Value }
+import w.bytecode { OpCode }
+import w.vm
+
+const m = &vm.Memory{}
 
 fn expect_failed_assert(car []string) ! {
 	for code in car {
@@ -9,7 +12,7 @@ fn expect_failed_assert(car []string) ! {
 
 		asserts.call_and_run(mut av, acl, facts) or {
 			assert err.msg().contains('assert failed')
-			assert av.stack_last_popped() == Value(false)
+			assert av.stack_last_popped() == m.make_value(false)
 			continue
 		}
 
@@ -30,7 +33,7 @@ fn expect_pass_assert(car []string) ! {
 			dump(acl.fun.chunk.code)
 			return err
 		}
-		assert av.stack_last_popped() == Value(true)
+		assert av.stack_last_popped() == m.make_value(true)
 	}
 }
 
@@ -84,13 +87,13 @@ fn test_chunk_state_of_assert_with_less_than() {
 	assert acl.fun.chunk.code[offset + 12..offset + 13] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == const_offset + 2
-	assert acl.fun.chunk.constants[const_offset + 0] == Value(1)
-	assert acl.fun.chunk.constants[const_offset + 1] == Value(2)
+	assert acl.fun.chunk.constants[const_offset + 0] == m.make_value(1)
+	assert acl.fun.chunk.constants[const_offset + 1] == m.make_value(2)
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(true)
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == m.make_value(true)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -119,13 +122,13 @@ fn test_chunk_state_of_assert_with_greater_than() {
 	assert acl.fun.chunk.code[offset + 12..offset + 13] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == const_offset + 2
-	assert acl.fun.chunk.constants[const_offset + 0] == Value(1)
-	assert acl.fun.chunk.constants[const_offset + 1] == Value(2)
+	assert acl.fun.chunk.constants[const_offset + 0] == m.make_value(1)
+	assert acl.fun.chunk.constants[const_offset + 1] == m.make_value(2)
 
 	asserts.call_and_run(mut av, acl, facts) or {
 		assert err.msg().contains('assert failed')
-		assert av.stack_last_popped() == Value(false)
-		assert av.stack_pop() == Value(acl)
+		assert av.stack_last_popped() == m.make_value(false)
+		assert av.stack_pop() == av.make_value(acl)
 		assert av.stack_ip == 0
 		return
 	}

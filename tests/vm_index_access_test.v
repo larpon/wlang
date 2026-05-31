@@ -1,23 +1,26 @@
-import w.bytecode { OpCode, Value, w_string_value }
+import w.bytecode { OpCode }
+import w.vm
 import w.asserts
+
+const m = &vm.Memory{}
 
 fn test_last_popped_values_of_various_index_access_expressions() {
 	code_and_result := {
-		'[1, 2, 3][0]':                                  Value(1)
-		'[1 + 2, 3 * 4, 5 + 6][2]':                      Value(11)
-		'[1, 2, 3][1]':                                  Value(2)
-		'[1, 2, 3][0 + 2]':                              Value(3)
-		// TODO: does not work yet: '[[1, 1, 1]][0][0]': Value(1)
+		'[1, 2, 3][0]':                                  m.make_value(1)
+		'[1 + 2, 3 * 4, 5 + 6][2]':                      m.make_value(11)
+		'[1, 2, 3][1]':                                  m.make_value(2)
+		'[1, 2, 3][0 + 2]':                              m.make_value(3)
+		// TODO: does not work yet: '[[1, 1, 1]][0][0]': m.make_value(1)
 		// TODO: should be checked as errors
-		// '[][0]':                                         Value(Null)
-		// '[1, 2, 3][99]':                                 Value(Null)
-		// '[1][-1]':                                       Value(Null)
-		'#{1: 1, 2: 2}[1]':                              Value(1)
-		'#{1: 1, 2: 2}[2]':                              Value(2)
+		// '[][0]':                                         m.make_value(Null)
+		// '[1, 2, 3][99]':                                 m.make_value(Null)
+		// '[1][-1]':                                       m.make_value(Null)
+		'#{1: 1, 2: 2}[1]':                              m.make_value(1)
+		'#{1: 1, 2: 2}[2]':                              m.make_value(2)
 		// TODO: should be checked as errors
-		// '#{1: 1}[0]':                                    Value(Null)
-		// '#{}[0]':                                        Value(Null)
-		'#{"one": 1, "two": 2, "three": 3}["o" + "ne"]': Value(1)
+		// '#{1: 1}[0]':                                    m.make_value(Null)
+		// '#{}[0]':                                        m.make_value(Null)
+		'#{"one": 1, "two": 2, "three": 3}["o" + "ne"]': m.make_value(1)
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }
@@ -25,29 +28,29 @@ fn test_last_popped_values_of_various_index_access_expressions() {
 fn test_array_index_assignment() {
 	// int element arrays
 	int_cases := {
-		'arr := [1, 2, 3]; arr[1] = 42; arr[1]':                       Value(42)
-		'arr := [1, 2, 3]; arr[0] = 10; arr[2] = 30; arr[0] + arr[2]': Value(40)
+		'arr := [1, 2, 3]; arr[1] = 42; arr[1]':                       m.make_value(42)
+		'arr := [1, 2, 3]; arr[0] = 10; arr[2] = 30; arr[0] + arr[2]': m.make_value(40)
 	}
 	asserts.expect_last_popped_value(int_cases)!
 
 	// f64 element arrays (float literals default to f64)
 	f64_cases := {
-		'arr := [1.5, 2.5, 3.5]; arr[1] = 9.5; arr[1]':                          Value(9.5)
-		'arr := [0.0, 0.0, 0.0]; arr[0] = 1.25; arr[2] = 2.75; arr[0] + arr[2]': Value(4.0)
+		'arr := [1.5, 2.5, 3.5]; arr[1] = 9.5; arr[1]':                          m.make_value(9.5)
+		'arr := [0.0, 0.0, 0.0]; arr[0] = 1.25; arr[2] = 2.75; arr[0] + arr[2]': m.make_value(4.0)
 	}
 	asserts.expect_last_popped_value(f64_cases)!
 
 	// bool element arrays
 	bool_cases := {
-		'arr := [true, false, true]; arr[1] = true; arr[1]': Value(true)
-		'arr := [true, true, true]; arr[0] = false; arr[0]': Value(false)
+		'arr := [true, false, true]; arr[1] = true; arr[1]': m.make_value(true)
+		'arr := [true, true, true]; arr[0] = false; arr[0]': m.make_value(false)
 	}
 	asserts.expect_last_popped_value(bool_cases)!
 
-	// string element arrays (W strings are Structs; compared via w_string_value helper)
+	// string element arrays (W strings are Structs; compared via vm.w_string_value helper)
 	string_cases := {
-		'arr := ["a", "b", "c"]; arr[2] = "z"; arr[2]':     w_string_value('z')
-		'arr := ["hi", "there"]; arr[0] = "hello"; arr[0]': w_string_value('hello')
+		'arr := ["a", "b", "c"]; arr[2] = "z"; arr[2]':     m.w_string_value('z')
+		'arr := ["hi", "there"]; arr[0] = "hello"; arr[0]': m.w_string_value('hello')
 	}
 	asserts.expect_last_popped_value(string_cases)!
 
@@ -152,16 +155,16 @@ fn test_chunk_state_of_index_expression_on_array_init() ! {
 	// 0090
 	assert chunk.code[offset + 90..offset + 91] == [u8(OpCode.return)]
 
-	assert chunk.constants[const_offset + 3] == Value(1)
-	assert chunk.constants[const_offset + 4] == Value(2)
-	assert chunk.constants[const_offset + 5] == Value(3)
-	assert chunk.constants[const_offset + 6] == Value(1)
-	assert chunk.constants[const_offset + 7] == Value(1)
+	assert chunk.constants[const_offset + 3] == m.make_value(1)
+	assert chunk.constants[const_offset + 4] == m.make_value(2)
+	assert chunk.constants[const_offset + 5] == m.make_value(3)
+	assert chunk.constants[const_offset + 6] == m.make_value(1)
+	assert chunk.constants[const_offset + 7] == m.make_value(1)
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(3)
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == m.make_value(3)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -200,14 +203,14 @@ fn test_chunk_state_of_index_expression_on_map_init() {
 	assert acl.fun.chunk.code[offset + 25..offset + 26] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == const_offset + 4
-	assert acl.fun.chunk.constants[const_offset + 0] == Value(1)
-	assert acl.fun.chunk.constants[const_offset + 1] == Value(2)
-	assert acl.fun.chunk.constants[const_offset + 2] == Value(2)
-	assert acl.fun.chunk.constants[const_offset + 3] == Value(1)
+	assert acl.fun.chunk.constants[const_offset + 0] == m.make_value(1)
+	assert acl.fun.chunk.constants[const_offset + 1] == m.make_value(2)
+	assert acl.fun.chunk.constants[const_offset + 2] == m.make_value(2)
+	assert acl.fun.chunk.constants[const_offset + 3] == m.make_value(1)
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(2)
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == m.make_value(2)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }

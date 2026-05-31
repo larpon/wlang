@@ -51,24 +51,27 @@ fn get_default_paths_from_lib_name(lib string) []string {
 
 // FFIStructTypeDesc holds a cached libffi aggregate type descriptor and its
 // NULL-terminated elements array. Both must outlive any ffi.prep_cif / ffi.call
-// that uses this type. Caching on FFI avoids repeated heap allocations in hot
-// paths such as render loops.
+// that uses this type.
 struct FFIStructTypeDesc {
 	ffi_type &ffi.Type = unsafe { nil } // pointer into a heap-alloc'd C.ffi_type
 	elements []voidptr // NULL-terminated array of field ffi_type pointers
+mut:
+	offsets []usize // libffi field offsets
 }
 
 // FFICallCtx holds per-call state that must survive ffi.prep_cif and ffi.call.
 // Stack-allocated in call(); goes out of scope once the FFI call returns.
 struct FFICallCtx {
+	memory &Memory = unsafe { nil }
 mut:
 	ret_ffi_type    &ffi.Type = unsafe { nil } // return struct descriptor (set by rtype_for)
+	ret_offsets     []usize       // cached libffi field offsets for the return-struct, if any
 	struct_buffers  []voidptr     // marshaled C-layout data buffers
 	args            []bc.Value    // original W arguments (for tracking allocation sizes)
 	addr_of_entries []AddrOfEntry // VM addr_of writeback queue, used to identify true `&Prim` out-params
 	// `&Prim`
 	prim_out_bufs  [c_ffi_max_args]u64
-	prim_out_heaps [c_ffi_max_args]bc.Pointer
+	prim_out_ptrs  [c_ffi_max_args]bc.Pointer
 	prim_out_kinds [c_ffi_max_args]w.Type
 	prim_out_len   int
 }
@@ -81,6 +84,9 @@ mut:
 	system_libs       map[string]FFIDynLib
 	user_libs         map[string]FFIDynLib
 	struct_type_cache map[string]FFIStructTypeDesc
+	scratch_ff_types  [c_ffi_max_args]&ffi.Type
+	scratch_val_store [c_ffi_max_args]u64
+	scratch_ff_values [c_ffi_max_args]voidptr
 }
 
 pub struct FFIDynLib {
@@ -105,10 +111,10 @@ pub fn (mut f FFI) ensure_access(ffi_sym bc.FFISymbol) ! {
 
 fn (mut f FFI) ensure_lib_access(ffi_lib types.FFILib) ! {
 	lib := ffi_lib.lib
-	if _ := f.system_libs[lib] {
+	if lib in f.system_libs {
 		return
 	}
-	if _ := f.user_libs[lib] {
+	if lib in f.user_libs {
 		return
 	}
 	mut dyn_lib := FFIDynLib{}
@@ -208,7 +214,7 @@ fn write_primitive_to_c_buf(buf voidptr, prim w.Type, val bc.Value) {
 				*(&u64(buf)) = bc.numeric_to_u64(val)
 			}
 			.bool {
-				b := if val is bool { bool(val) } else { false }
+				b := if val.type == .bool { val.as_bool() } else { false }
 				*(&u8(buf)) = if b { u8(1) } else { u8(0) }
 			}
 			else {}
@@ -216,23 +222,23 @@ fn write_primitive_to_c_buf(buf voidptr, prim w.Type, val bc.Value) {
 	}
 }
 
-fn read_primitive_from_c_buf(buf voidptr, prim w.Type) bc.Value {
+fn read_primitive_from_c_buf(m &Memory, buf voidptr, prim w.Type) bc.Value {
 	return unsafe {
 		match prim {
-			.f32 { bc.Value(*(&f32(buf))) }
-			.f64 { bc.Value(*(&f64(buf))) }
-			.int, .i32 { bc.Value(int(*(&i32(buf)))) }
-			.u32 { bc.Value(*(&u32(buf))) }
-			.i64 { bc.Value(*(&i64(buf))) }
-			.isize { bc.Value(isize(*(&i64(buf)))) }
-			.u64 { bc.Value(*(&u64(buf))) }
-			.usize { bc.Value(usize(*(&u64(buf)))) }
-			.bool { bc.Value(*(&u8(buf)) != 0) }
-			.u8, .char { bc.Value(*(&u8(buf))) }
-			.i8 { bc.Value(*(&i8(buf))) }
-			.u16 { bc.Value(*(&u16(buf))) }
-			.i16 { bc.Value(*(&i16(buf))) }
-			else { bc.Value(bc.c_nil) }
+			.f32 { m.make_value(*(&f32(buf))) }
+			.f64 { m.make_value(*(&f64(buf))) }
+			.int, .i32 { m.make_value(int(*(&i32(buf)))) }
+			.u32 { m.make_value(*(&u32(buf))) }
+			.i64 { m.make_value(*(&i64(buf))) }
+			.isize { m.make_value(isize(*(&i64(buf)))) }
+			.u64 { m.make_value(*(&u64(buf))) }
+			.usize { m.make_value(usize(*(&u64(buf)))) }
+			.bool { m.make_value(*(&u8(buf)) != 0) }
+			.u8, .char { m.make_value(*(&u8(buf))) }
+			.i8 { m.make_value(*(&i8(buf))) }
+			.u16 { m.make_value(*(&u16(buf))) }
+			.i16 { m.make_value(*(&i16(buf))) }
+			else { bc.c_nil_value }
 		}
 	}
 }
@@ -312,16 +318,17 @@ fn (mut f FFI) get_cached_or_make_struct_ffi_type(struct_type types.Struct) !&ff
 
 	ffi_t := ffi.make_struct_type(elements.data)
 
+	mut offsets := []usize{len: struct_type.fields.len}
+	status := ffi.get_struct_offsets(ffi.c_default_abi, unsafe { &ffi.Type(voidptr(ffi_t)) },
+		offsets.data)
+	if status != .ok {
+		return error('(${@FILE_LINE}) ffi.get_struct_offsets for "${struct_type.ident}" returned ${status}')
+	}
+
 	f.struct_type_cache[struct_type.ident] = FFIStructTypeDesc{
 		ffi_type: unsafe { &ffi.Type(voidptr(ffi_t)) }
 		elements: elements
-	}
-
-	mut dummy := []usize{len: struct_type.fields.len}
-	status := ffi.get_struct_offsets(ffi.c_default_abi, unsafe { &ffi.Type(voidptr(ffi_t)) },
-		dummy.data)
-	if status != .ok {
-		return error('(${@FILE_LINE}) ffi.get_struct_offsets for "${struct_type.ident}" returned ${status}')
+		offsets:  offsets
 	}
 
 	return unsafe { f.struct_type_cache[struct_type.ident].ffi_type }
@@ -329,12 +336,7 @@ fn (mut f FFI) get_cached_or_make_struct_ffi_type(struct_type types.Struct) !&ff
 
 // marshal_struct converts a W Struct value into a newly allocated C-ABI buffer.
 // NOTE: The caller must keep the returned pointer alive through the ffi.call.
-fn marshal_struct(s bc.Struct, struct_type types.Struct, ffi_t &ffi.Type) !voidptr {
-	mut offsets := []usize{len: struct_type.fields.len}
-	status := ffi.get_struct_offsets(ffi.c_default_abi, ffi_t, offsets.data)
-	if status != .ok {
-		panic('(${@FILE_LINE}) ffi.get_struct_offsets for "${struct_type.ident}" returned ${status}')
-	}
+fn marshal_struct(m &Memory, s bc.Struct, struct_type types.Struct, ffi_t &ffi.Type, offsets []usize) !voidptr {
 	buf := unsafe { vcalloc(int(ffi.type_size(ffi_t))) }
 	for i, field in struct_type.fields {
 		prim := field_primitive_type(field.type) or {
@@ -343,11 +345,11 @@ fn marshal_struct(s bc.Struct, struct_type types.Struct, ffi_t &ffi.Type) !voidp
 		primitive_c_size(prim) or {
 			panic('(${@FILE_LINE}) unsupported field type "${prim}" in FFI struct "${struct_type.ident}.${field.ident}"')
 		}
-		w_val := s.get_field(field.ident) or { bc.Value(bc.c_nil) }
+		w_val := s.get_field(field.ident) or { bc.c_nil_value }
 
-		field_val := match w_val {
-			bc.Enum {
-				bc.Value(w_val.value)
+		field_val := match w_val.type {
+			.enum {
+				m.make_value(w_val.as_enum().value)
 			}
 			else {
 				w_val
@@ -360,9 +362,7 @@ fn marshal_struct(s bc.Struct, struct_type types.Struct, ffi_t &ffi.Type) !voidp
 }
 
 // unmarshal_struct reads a C-ABI buffer and returns a W Struct value.
-fn unmarshal_struct(buf voidptr, struct_type types.Struct, ffi_t &ffi.Type) !bc.Value {
-	mut offsets := []usize{len: struct_type.fields.len}
-	ffi.get_struct_offsets(ffi.c_default_abi, ffi_t, offsets.data)
+fn unmarshal_struct(m &Memory, buf voidptr, struct_type types.Struct, ffi_t &ffi.Type, offsets []usize) !bc.Value {
 	mut s := bc.Struct{
 		ident: struct_type.ident
 	}
@@ -374,7 +374,7 @@ fn unmarshal_struct(buf voidptr, struct_type types.Struct, ffi_t &ffi.Type) !bc.
 			panic('(${@FILE_LINE}) unsupported field type "${prim}" in FFI struct "${struct_type.ident}.${field.ident}"')
 		}
 		ptr := unsafe { voidptr(usize(buf) + offsets[i]) }
-		raw := read_primitive_from_c_buf(ptr, prim)
+		raw := read_primitive_from_c_buf(m, ptr, prim)
 		field_val := if field.type is types.Enum {
 			iv := bc.numeric_to_i64(raw)
 			mut fi := ''
@@ -384,7 +384,7 @@ fn unmarshal_struct(buf voidptr, struct_type types.Struct, ffi_t &ffi.Type) !bc.
 					break
 				}
 			}
-			bc.Value(bc.Enum{
+			m.make_value(bc.Enum{
 				ident:       field.type.ident
 				field_ident: fi
 				value:       iv
@@ -394,7 +394,7 @@ fn unmarshal_struct(buf voidptr, struct_type types.Struct, ffi_t &ffi.Type) !bc.
 		}
 		s.set_field(field.ident, field_val)
 	}
-	return bc.Value(s)
+	return m.make_value(s)
 }
 
 fn (mut f FFI) rtype_for(ffi_fn bc.FFISymbol, mut ctx FFICallCtx) !&ffi.Type {
@@ -405,8 +405,12 @@ fn (mut f FFI) rtype_for(ffi_fn bc.FFISymbol, mut ctx FFICallCtx) !&ffi.Type {
 		return ffi.type_pointer_ref
 	}
 	if fn_rt_type is types.Struct {
-		ffi_t := f.get_cached_or_make_struct_ffi_type(fn_rt_type as types.Struct)!
+		st := fn_rt_type as types.Struct
+		ffi_t := f.get_cached_or_make_struct_ffi_type(st)!
 		ctx.ret_ffi_type = ffi_t
+		if cached := f.struct_type_cache[st.ident] {
+			ctx.ret_offsets = cached.offsets
+		}
 		return ffi_t
 	}
 	fn_rt := fn_rt_type as types.Primitive
@@ -417,94 +421,98 @@ fn invoke(ffi_fn bc.FFISymbol, cif &ffi.Cif, ff_sym voidptr, ff_values_ptr voidp
 	fn_type := ffi_fn.fn_type()
 	fn_rt_type := fn_type.return_type or {
 		ffi.call(cif, ff_sym, unsafe { nil }, ff_values_ptr)
-		return bc.Value(bc.c_nil)
+		return bc.c_nil_value
 	}
 
 	if fn_rt_type.is_ref() {
 		mut result := unsafe { nil }
 		ffi.call(cif, ff_sym, &result, ff_values_ptr)
-		return bc.Pointer.make(u64(result))
+		return ctx.memory.make_value(bc.Pointer.make(u64(result)))
 	}
 	if fn_rt_type is types.Struct {
 		ffi_t := ctx.ret_ffi_type
 		if isnil(ffi_t) {
 			return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}": struct return type descriptor not set in ctx - this is a bug')
 		}
+		st := fn_rt_type as types.Struct
+		offsets := ctx.ret_offsets
 		buf := unsafe { vcalloc(int(ffi.type_size(ffi_t))) }
 		ffi.call(cif, ff_sym, buf, ff_values_ptr)
-		return unmarshal_struct(buf, fn_rt_type as types.Struct, ffi_t)!
+		res := unmarshal_struct(ctx.memory, buf, st, ffi_t, offsets)!
+		unsafe { free(buf) }
+		return res
 	}
 	fn_rt := fn_rt_type as types.Primitive
 	return match fn_rt.type {
 		.f32 {
 			mut result := f32(0)
 			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			bc.Value(result)
+			ctx.memory.make_value(result)
 		}
 		.f64 {
 			mut result := f64(0)
 			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			bc.Value(result)
+			ctx.memory.make_value(result)
 		}
 		.i8 {
 			mut result := i8(0)
 			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			bc.Value(result)
+			ctx.memory.make_value(result)
 		}
 		.u8 {
 			mut result := u8(0)
 			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			bc.Value(result)
+			ctx.memory.make_value(result)
 		}
 		.int, .i32 {
 			mut result := int(0)
 			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			bc.Value(result)
+			ctx.memory.make_value(result)
 		}
 		.u32 {
 			mut result := u32(0)
 			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			bc.Value(result)
+			ctx.memory.make_value(result)
 		}
 		.i16 {
 			mut result := i16(0)
 			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			bc.Value(result)
+			ctx.memory.make_value(result)
 		}
 		.u16 {
 			mut result := u16(0)
 			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			bc.Value(result)
+			ctx.memory.make_value(result)
 		}
 		.i64 {
 			mut result := i64(0)
 			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			bc.Value(result)
+			ctx.memory.make_value(result)
 		}
 		.u64 {
 			mut result := u64(0)
 			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			bc.Value(result)
+			ctx.memory.make_value(result)
 		}
 		.isize {
 			mut result := i64(0)
 			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			bc.Value(isize(result))
+			ctx.memory.make_value(isize(result))
 		}
 		.usize {
 			mut result := u64(0)
 			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			bc.Value(usize(result))
+			ctx.memory.make_value(usize(result))
 		}
 		.char {
 			mut result := u8(0)
 			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			bc.Value(result)
+			ctx.memory.make_value(result)
 		}
 		.bool {
 			mut result := u8(0)
 			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			bc.Value(result != 0)
+			ctx.memory.make_value(result != 0)
 		}
 		else {
 			error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" return type "${fn_rt}" not implemented (or supported)')
@@ -522,13 +530,13 @@ fn f32_to_bits(v f32) u64 {
 	return unsafe { u64(*(&u32(voidptr(&v)))) }
 }
 
-fn try_setup_prim_out_param(mut ctx FFICallCtx, inner types.Type, arg bc.Value, offset int, mut ff_types []&ffi.Type, mut val_store []u64) bool {
-	if inner !is types.Primitive || arg !is bc.Pointer {
+fn try_setup_prim_out_param_raw(mut ctx FFICallCtx, inner types.Type, arg bc.Value, offset int, ff_types &&ffi.Type, val_store &u64) bool {
+	if inner !is types.Primitive || arg.type != .pointer {
 		return false
 	}
 	prim := (inner as types.Primitive).type
 	primitive_c_size(prim) or { return false }
-	ptr_val := arg as bc.Pointer
+	ptr_val := arg.as_pointer()
 	if !ctx.addr_of_entries.any(u64(it.ptr) == ptr_val.addr) {
 		return false
 	}
@@ -538,106 +546,117 @@ fn try_setup_prim_out_param(mut ctx FFICallCtx, inner types.Type, arg bc.Value, 
 	slot := ctx.prim_out_len
 	buf := unsafe { voidptr(&ctx.prim_out_bufs[slot]) }
 	write_primitive_to_c_buf(buf, prim, dereference_pointer(ptr_val))
-	ctx.prim_out_heaps[slot] = ptr_val
+	ctx.prim_out_ptrs[slot] = ptr_val
 	ctx.prim_out_kinds[slot] = prim
 	ctx.prim_out_len = slot + 1
-	ff_types[offset] = ffi.type_pointer_ref
-	val_store[offset] = u64(buf)
+	unsafe {
+		ff_types[offset] = ffi.type_pointer_ref
+		val_store[offset] = u64(buf)
+	}
 	return true
 }
 
-fn (mut f FFI) gen_ffi_arg(ffi_fn bc.FFISymbol, args []bc.Value, offset int, mut ff_types []&ffi.Type, mut val_store []u64, mut ff_values []voidptr, mut ctx FFICallCtx) ! {
+fn (mut f FFI) gen_ffi_arg_raw(ffi_fn bc.FFISymbol, args []bc.Value, offset int, ff_types &&ffi.Type, val_store &u64, ff_values &voidptr, mut ctx FFICallCtx) ! {
 	fn_type := ffi_fn.fn_type()
 	param := fn_type.params[offset]
 	arg := args[offset]
 
 	if param.type.is_ref() {
-		inner := param.type.with_refs(0)
-		// Pointer-to-struct: a W Struct is passed where &StructType is expected.
-		// Marshal it to a C-layout buffer and pass the buffer address as the pointer.
-		if arg is bc.Struct {
-			if inner !is types.Struct {
-				return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" arg "${param.ident}": W Struct passed for pointer type "${inner.ident()}" - expected pointer-to-struct declaration')
+		if arg.type == .struct {
+			if param.type !is types.Struct {
+				return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" arg "${param.ident}": W Struct passed for pointer type "${param.type.ident()}" - expected pointer-to-struct declaration')
 			}
-			struct_type := inner as types.Struct
+			struct_type := param.type as types.Struct
 			ffi_t := f.get_cached_or_make_struct_ffi_type(struct_type)!
-			buf := marshal_struct(arg as bc.Struct, struct_type, ffi_t)!
+			cached := f.struct_type_cache[struct_type.ident] or {
+				return error('(${@FILE_LINE}) FFI struct cache miss for "${struct_type.ident}"')
+			}
+			buf := marshal_struct(ctx.memory, arg.as_struct(), struct_type, ffi_t, cached.offsets)!
 			ctx.struct_buffers << buf
+			unsafe {
+				ff_types[offset] = ffi.type_pointer_ref
+				val_store[offset] = u64(buf)
+			}
+			return
+		}
+		if try_setup_prim_out_param_raw(mut ctx, param.type, arg, offset, ff_types, val_store) {
+			return
+		}
+		unsafe {
 			ff_types[offset] = ffi.type_pointer_ref
-			val_store[offset] = u64(buf) // ff_values[offset] set by caller via &val_store
-			return
-		}
-		if try_setup_prim_out_param(mut ctx, inner, arg, offset, mut ff_types, mut val_store) {
-			return
-		}
-		ff_types[offset] = ffi.type_pointer_ref
-		val_store[offset] = if arg is bc.Nil {
-			u64(0)
-		} else {
-			(arg as bc.Pointer).addr
+			val_store[offset] = if arg.type == .nil {
+				u64(0)
+			} else {
+				arg.as_pointer().addr
+			}
 		}
 		return
 	}
 
-	// Struct by value: marshal to C-layout buffer; set ff_values[i] directly.
 	if param.type is types.Struct {
-		if arg !is bc.Struct {
+		if arg.type != .struct {
 			return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" arg "${param.ident}": expected a W Struct value for struct-by-value parameter')
 		}
 		struct_type := param.type as types.Struct
 		ffi_t := f.get_cached_or_make_struct_ffi_type(struct_type)!
-		buf := marshal_struct(arg as bc.Struct, struct_type, ffi_t)!
+		cached := f.struct_type_cache[struct_type.ident] or {
+			return error('(${@FILE_LINE}) FFI struct cache miss for "${struct_type.ident}"')
+		}
+		buf := marshal_struct(ctx.memory, arg.as_struct(), struct_type, ffi_t, cached.offsets)!
 		ctx.struct_buffers << buf
-		ff_types[offset] = ffi_t
-		ff_values[offset] = buf // bypass val_store; libffi reads struct bytes directly
+		unsafe {
+			ff_types[offset] = ffi_t
+			ff_values[offset] = buf
+		}
 		return
 	}
 
 	arg_t := param.type as types.Primitive
-
-	match arg_t.type {
-		.f32 {
-			val_store[offset] = f32_to_bits(f32(bc.numeric_to_f64(arg)))
-			ff_types[offset] = ffi.type_f32_ref
-		}
-		.f64 {
-			val_store[offset] = f64_to_bits(bc.numeric_to_f64(arg))
-			ff_types[offset] = ffi.type_f64_ref
-		}
-		.i8 {
-			val_store[offset] = u64(i8(bc.numeric_to_i64(arg)))
-			ff_types[offset] = ffi.type_i8_ref
-		}
-		.u8 {
-			val_store[offset] = u64(u8(bc.numeric_to_u64(arg)))
-			ff_types[offset] = ffi.type_u8_ref
-		}
-		.i16 {
-			val_store[offset] = u64(i16(bc.numeric_to_i64(arg)))
-			ff_types[offset] = ffi.type_i16_ref
-		}
-		.u16 {
-			val_store[offset] = u64(u16(bc.numeric_to_u64(arg)))
-			ff_types[offset] = ffi.type_u16_ref
-		}
-		.int, .i32 {
-			val_store[offset] = u64(i32(bc.numeric_to_i64(arg)))
-			ff_types[offset] = ffi.type_i32_ref
-		}
-		.u32 {
-			val_store[offset] = u64(u32(bc.numeric_to_u64(arg)))
-			ff_types[offset] = ffi.type_u32_ref
-		}
-		.isize, .i64 {
-			val_store[offset] = u64(bc.numeric_to_i64(arg))
-			ff_types[offset] = ffi.type_i64_ref
-		}
-		.usize, .u64 {
-			val_store[offset] = bc.numeric_to_u64(arg)
-			ff_types[offset] = ffi.type_u64_ref
-		}
-		else {
-			return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" argument "${param.ident}" type "${arg_t.ident()}" not implemented (or supported)')
+	unsafe {
+		match arg_t.type {
+			.f32 {
+				val_store[offset] = f32_to_bits(f32(bc.numeric_to_f64(arg)))
+				ff_types[offset] = ffi.type_f32_ref
+			}
+			.f64 {
+				val_store[offset] = f64_to_bits(bc.numeric_to_f64(arg))
+				ff_types[offset] = ffi.type_f64_ref
+			}
+			.i8 {
+				val_store[offset] = u64(i8(bc.numeric_to_i64(arg)))
+				ff_types[offset] = ffi.type_i8_ref
+			}
+			.u8 {
+				val_store[offset] = u64(u8(bc.numeric_to_u64(arg)))
+				ff_types[offset] = ffi.type_u8_ref
+			}
+			.i16 {
+				val_store[offset] = u64(i16(bc.numeric_to_i64(arg)))
+				ff_types[offset] = ffi.type_i16_ref
+			}
+			.u16 {
+				val_store[offset] = u64(u16(bc.numeric_to_u64(arg)))
+				ff_types[offset] = ffi.type_u16_ref
+			}
+			.int, .i32 {
+				val_store[offset] = u64(i32(bc.numeric_to_i64(arg)))
+				ff_types[offset] = ffi.type_i32_ref
+			}
+			.u32 {
+				val_store[offset] = u64(u32(bc.numeric_to_u64(arg)))
+				ff_types[offset] = ffi.type_u32_ref
+			}
+			.isize, .i64 {
+				val_store[offset] = u64(bc.numeric_to_i64(arg))
+				ff_types[offset] = ffi.type_i64_ref
+			}
+			.usize, .u64 {
+				val_store[offset] = bc.numeric_to_u64(arg)
+				ff_types[offset] = ffi.type_u64_ref
+			}
+			else {
+				return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" argument "${param.ident}" type "${arg_t.ident()}" not implemented (or supported)')
+			}
 		}
 	}
 }
@@ -663,20 +682,20 @@ fn (mut f FFI) resolve_getter_addr(ffi_sym bc.FFISymbol) !voidptr {
 	return result
 }
 
-pub fn (mut f FFI) read_var(ffi_sym bc.FFISymbol) !bc.Value {
+pub fn (mut f FFI) read_var(m &Memory, ffi_sym bc.FFISymbol) !bc.Value {
 	if ffi_sym.foreign.is_getter {
 		addr := f.resolve_getter_addr(ffi_sym)!
 		if ffi_sym.type is types.Primitive {
-			return read_primitive_from_c_buf(addr, (ffi_sym.type as types.Primitive).type)
+			return read_primitive_from_c_buf(m, addr, (ffi_sym.type as types.Primitive).type)
 		}
 		return error('(${@FILE_LINE}) FFI getter variable "${ffi_sym.name}": only primitive value types are supported, got "${ffi_sym.type.ident()}"')
 	}
 	addr := f.resolve_sym(ffi_sym)!
 	if ffi_sym.type.is_ref() {
-		return bc.Pointer.make(unsafe { *(&u64(addr)) })
+		return m.make_value(bc.Pointer.make(unsafe { *(&u64(addr)) }))
 	}
 	if ffi_sym.type is types.Primitive {
-		return read_primitive_from_c_buf(addr, (ffi_sym.type as types.Primitive).type)
+		return read_primitive_from_c_buf(m, addr, (ffi_sym.type as types.Primitive).type)
 	}
 	return unsupported_ffi_var_type(ffi_sym)
 }
@@ -692,9 +711,9 @@ pub fn (mut f FFI) write_var(ffi_sym bc.FFISymbol, val bc.Value) ! {
 	}
 	addr := f.resolve_sym(ffi_sym)!
 	if ffi_sym.type.is_ref() {
-		ptr_val := match val {
-			bc.Pointer { val.addr }
-			bc.Nil { u64(0) }
+		ptr_val := match val.type {
+			.pointer { val.as_pointer().addr }
+			.nil { u64(0) }
 			else { return error('(${@FILE_LINE}) FFI variable "${ffi_sym.name}": expected pointer or nil for write, got ${val.type_name()}') }
 		}
 		unsafe {
@@ -709,8 +728,8 @@ pub fn (mut f FFI) write_var(ffi_sym bc.FFISymbol, val bc.Value) ! {
 	return unsupported_ffi_var_type(ffi_sym)
 }
 
-pub fn (mut f FFI) call(ffi_fn bc.FFISymbol, args []bc.Value, addr_of_entries []AddrOfEntry) !bc.Value {
-	if intercepted := f.intercept_libc_mem(ffi_fn, args) {
+pub fn (mut f FFI) call(memory &Memory, ffi_fn bc.FFISymbol, args []bc.Value, addr_of_entries []AddrOfEntry) !bc.Value {
+	if intercepted := f.intercept_libc_mem(memory, ffi_fn, args) {
 		return intercepted
 	}
 	ff_sym := f.resolve_sym(ffi_fn)!
@@ -719,41 +738,57 @@ pub fn (mut f FFI) call(ffi_fn bc.FFISymbol, args []bc.Value, addr_of_entries []
 	assert ff_nargs == args.len
 
 	mut ctx := FFICallCtx{
+		memory:          memory
 		addr_of_entries: addr_of_entries
 	}
 	ff_rtype := f.rtype_for(ffi_fn, mut ctx)!
 
-	// Parallel arrays for libffi: type refs and raw value storage.
-	// val_store is heap-backed so &val_store[i] pointers stay stable through ffi.prep_cif and ffi.call.
-	mut ff_types := []&ffi.Type{len: int(ff_nargs), init: unsafe { nil }}
-	mut val_store := []u64{len: int(ff_nargs)}
-	// Pre-allocated; gen_ffi_arg sets ff_values[i] directly for struct-by-value args.
-	mut ff_values := []voidptr{len: int(ff_nargs), init: unsafe { nil }}
-
-	for i in 0 .. int(ff_nargs) {
-		f.gen_ffi_arg(ffi_fn, args, i, mut ff_types, mut val_store, mut ff_values, mut
-			ctx)!
+	if ff_nargs > u32(c_ffi_max_args) {
+		return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" has ${ff_nargs} arguments which exceeds the compile-time max ${c_ffi_max_args}. Bump `c_ffi_max_args`.')
 	}
 
-	// For args not set by gen_ffi_arg (primitives and pointer args including
-	// pointer-to-struct), point ff_values[i] into val_store[i].
+	mut ff_types := unsafe { &f.scratch_ff_types[0] }
+	mut val_store := unsafe { &f.scratch_val_store[0] }
+	mut ff_values := unsafe { &f.scratch_ff_values[0] }
 	for i in 0 .. int(ff_nargs) {
-		if isnil(ff_values[i]) {
-			ff_values[i] = unsafe { &val_store[i] }
+		unsafe {
+			ff_types[i] = nil
+			val_store[i] = 0
+			ff_values[i] = nil
+		}
+	}
+	for i in 0 .. int(ff_nargs) {
+		f.gen_ffi_arg_raw(ffi_fn, args, i, ff_types, val_store, ff_values, mut ctx)!
+	}
+
+	for i in 0 .. int(ff_nargs) {
+		unsafe {
+			if isnil(ff_values[i]) {
+				ff_values[i] = &val_store[i]
+			}
 		}
 	}
 
 	mut cif := ffi.Cif{}
-	prep_cif_res := ffi.prep_cif(&cif, ffi.c_default_abi, ff_nargs, ff_rtype, ff_types.data)
+	prep_cif_res := ffi.prep_cif(&cif, ffi.c_default_abi, ff_nargs, ff_rtype, unsafe { ff_types })
 	if prep_cif_res != .ok {
 		panic('the preparation of the call interface for "${ffi_fn.name}" failed at runtime.
 	 This is an unknown state. The `ffi.prep_cif` function returned: ${prep_cif_res}.')
 	}
-	result := invoke(ffi_fn, &cif, ff_sym, ff_values.data, mut ctx)!
+	result := invoke(ffi_fn, &cif, ff_sym, unsafe { ff_values }, mut ctx)!
 
 	for i in 0 .. ctx.prim_out_len {
 		buf := unsafe { voidptr(&ctx.prim_out_bufs[i]) }
-		write_pointer(ctx.prim_out_heaps[i], read_primitive_from_c_buf(buf, ctx.prim_out_kinds[i]))
+		write_pointer(ctx.prim_out_ptrs[i], read_primitive_from_c_buf(memory, buf, ctx.prim_out_kinds[i]))
+	}
+
+	unsafe {
+		for buf in ctx.struct_buffers {
+			free(buf)
+		}
+		if ctx.struct_buffers.cap > 0 {
+			free(ctx.struct_buffers.data)
+		}
 	}
 	return result
 }
@@ -765,7 +800,7 @@ pub fn (mut f FFI) call(ffi_fn bc.FFISymbol, args []bc.Value, addr_of_entries []
 // The goal is to have W be completely manually memory managed language.
 //
 // intercept_libc_mem connect W GC-aware allocator stubs (`__w_gc_*`) through V's `malloc`/`realloc_data` so V's GC know about them.
-fn (mut f FFI) intercept_libc_mem(ffi_fn bc.FFISymbol, args []bc.Value) ?bc.Value {
+fn (mut f FFI) intercept_libc_mem(m &Memory, ffi_fn bc.FFISymbol, args []bc.Value) ?bc.Value {
 	ffi_lib := ffi_fn.foreign.type as types.FFILib
 	if ffi_lib.lib != 'libc' {
 		return none
@@ -776,26 +811,26 @@ fn (mut f FFI) intercept_libc_mem(ffi_fn bc.FFISymbol, args []bc.Value) ?bc.Valu
 			'__w_gc_malloc' {
 				n := args.arg_as_isize(0)
 				if n <= 0 {
-					return bc.Value(bc.Pointer.make(0))
+					return m.make_value(bc.Pointer.make(0))
 				}
 				buf := unsafe { malloc(n) }
-				return bc.Value(bc.Pointer.make(u64(buf)))
+				return m.make_value(bc.Pointer.make(u64(buf)))
 			}
 			'__w_gc_calloc' {
 				num := args.arg_as_isize(0)
 				size := args.arg_as_isize(1)
 				total := num * size
 				if total <= 0 {
-					return bc.Value(bc.Pointer.make(0))
+					return m.make_value(bc.Pointer.make(0))
 				}
 				buf := unsafe { malloc(total) }
-				return bc.Value(bc.Pointer.make(u64(buf)))
+				return m.make_value(bc.Pointer.make(u64(buf)))
 			}
 			'__w_gc_realloc' {
 				ptr := args.arg_as_ptr(0)
 				n := args.arg_as_isize(1)
 				new_buf := unsafe { realloc_data(&u8(voidptr(ptr)), 0, int(n)) }
-				return bc.Value(bc.Pointer.make(u64(new_buf)))
+				return m.make_value(bc.Pointer.make(u64(new_buf)))
 			}
 			'__w_gc_free' {
 				// TODO: free W from the GC hell
@@ -804,7 +839,7 @@ fn (mut f FFI) intercept_libc_mem(ffi_fn bc.FFISymbol, args []bc.Value) ?bc.Valu
 				if ptr != 0 {
 					unsafe { free(voidptr(ptr)) }
 				}
-				return bc.Value(bc.c_nil)
+				return bc.c_nil_value
 			}
 			else {
 				return none

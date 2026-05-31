@@ -1,9 +1,12 @@
-import w.bytecode { OpCode, Value }
+import w.bytecode { OpCode }
 import w.asserts
+import w.vm
+
+const m = &vm.Memory{}
 
 // fn test_last_popped_values_of_logical_expressions() {
 // 	code_and_result_last_pop := {
-// 		'true && true':   Value(true)
+// 		'true && true':   m.make_value(true)
 // 	}
 // 	asserts.expect_last_popped_value(code_and_result_last_pop)!
 // }
@@ -61,13 +64,13 @@ fn test_chunk_state_of_for_while_style_loop() {
 	assert acl.fun.chunk.code[offset + 46..offset + 47] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == const_offset + 4
-	assert acl.fun.chunk.constants[const_offset + 0] == Value(0)
-	assert acl.fun.chunk.constants[const_offset + 1] == Value(10)
-	assert acl.fun.chunk.constants[const_offset + 2] == Value(10)
-	assert acl.fun.chunk.constants[const_offset + 3] == Value(1)
+	assert acl.fun.chunk.constants[const_offset + 0] == m.make_value(0)
+	assert acl.fun.chunk.constants[const_offset + 1] == m.make_value(10)
+	assert acl.fun.chunk.constants[const_offset + 2] == m.make_value(10)
+	assert acl.fun.chunk.constants[const_offset + 3] == m.make_value(1)
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(false)
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == m.make_value(false)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }

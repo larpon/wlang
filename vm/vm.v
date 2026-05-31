@@ -22,22 +22,23 @@ pub:
 	std                        w.Std = ~w.Std.zero()
 	leave_stack_on_last_return bool // TODO: jesus.. naming is hard
 	enable_backtrace           bool
-	facts                      &Facts = unsafe { nil }
+	facts                      &Facts  = unsafe { nil }
+	memory                     &Memory = unsafe { nil } // NOTE: VM allocates one if nil...
 }
 
 @[noinit]
 pub struct VM {
 pub mut:
-	config  Config
-	globals []bc.Value = []bc.Value{len: 65536, cap: 65536, init: bc.c_nil}
+	config     Config
+	memory_ptr &Memory    = unsafe { nil } // backs `v.memory()`; set in `make`
+	globals    []bc.Value = []bc.Value{len: 65536, cap: 65536, init: bc.c_nil_value}
 
 	stack    [$d('stack_max', 1024)]bc.Value
 	stack_ip int // always point to *next free* element
 
 	frames       [$d('frames_max', 64)]&Frame
 	frames_index int
-	// pub mut:
-	errors []w.WError
+	errors       []w.WError
 
 	last_pop bc.Value
 
@@ -47,26 +48,29 @@ pub mut:
 	writeback_queue  []AddrOfEntry
 	writeback_cursor int
 
+	// Reused arg list to avoid `[]bc.Value{cap: arg_count}` every call...
+	ffi_args       [16]bc.Value
+	ffi_args_slice []bc.Value = []bc.Value{cap: 16}
+
 	// captured variable "slots" for closures. See `free_*` related fields on `bytecode.Closure`
-	// TODO: leaks AF on long running programs...
 	free_pool []bc.FreeSlot = []bc.FreeSlot{cap: 64}
 }
 
 struct AddrOfEntry {
-	ptr         voidptr // heap-alloc'd sizeof(Value) buffer
+	ptr         voidptr // sizeof(Value) buffer, owned by `VM.memory_ptr`
 	stack_index int = -1 // v.stack index to write back to (-1 = no writeback)
-	raw_pointer bool // `true` if original value was a Pointer/Nil (used for e.g. C function "**" arguments).
-	frame_index int  // VM frame depth at allocation time; entry is freed when that frame is popped
+	raw_pointer bool // `true` if original value was a Pointer/Nil
+	frame_index int  // VM frame depth at allocation time
 }
 
-// dereference_pointer reads a bc.Value from the heap address held by a bc.Pointer.
+// dereference_pointer reads a bc.Value from the address held by a bc.Pointer.
 fn dereference_pointer(ptr bc.Pointer) bc.Value {
-	mut val := bc.Value(bc.c_nil)
+	mut val := bc.c_nil_value
 	unsafe { vmemcpy(&val, voidptr(ptr.addr), bc.c_sizeof_value) }
 	return val
 }
 
-// write_pointer writes a bc.Value to the heap address held by a bc.Pointer.
+// write_pointer writes a bc.Value to the address held by a bc.Pointer.
 fn write_pointer(ptr bc.Pointer, val bc.Value) {
 	unsafe { vmemcpy(voidptr(ptr.addr), &val, bc.c_sizeof_value) }
 }
@@ -82,35 +86,15 @@ fn (mut v VM) writeback_addr_of_entries() {
 		}
 		if entry.raw_pointer {
 			updated := bc.Pointer.make(unsafe { *(&u64(entry.ptr)) })
-			$if debug_execution ? {
-				eprintln('  writeback stack[${entry.stack_index}] = ${updated.addr:016x}')
-			}
-			v.stack[entry.stack_index] = bc.Value(updated)
+			v.stack[entry.stack_index] = v.memory().make_value(updated)
 		} else {
-			updated := dereference_pointer(bc.Pointer.make(u64(entry.ptr)))
-			$if debug_execution ? {
-				eprintln('  writeback stack[${entry.stack_index}]')
-			}
-			v.stack[entry.stack_index] = updated
+			v.stack[entry.stack_index] = dereference_pointer(bc.Pointer.make(u64(entry.ptr)))
 		}
 	}
 	v.writeback_cursor = v.writeback_queue.len
 }
 
 fn (mut v VM) free_addr_of_entries() {
-	if v.writeback_queue.len == 0 {
-		return
-	}
-	for entry in v.writeback_queue {
-		$if vm_trace_heap ? {
-			eprintln('  heap free ${u64(entry.ptr):016x}')
-		}
-		$if gcboehm ? {
-			// TODO: free W from the GC hell
-			// NOTE: using free with GC enabled is a no-op in V currently, it does nothing...
-			unsafe { free(entry.ptr) }
-		}
-	}
 	v.writeback_queue.clear()
 	v.writeback_cursor = 0
 }
@@ -122,16 +106,6 @@ fn (mut v VM) free_addr_of_entries_at_or_above(frame_depth int) {
 	mut cut := v.writeback_queue.len
 	for cut > 0 && v.writeback_queue[cut - 1].frame_index >= frame_depth {
 		cut--
-	}
-	for i := cut; i < v.writeback_queue.len; i++ {
-		$if vm_trace_heap ? {
-			eprintln('  heap free ${u64(v.writeback_queue[i].ptr):016x} (frame ${v.writeback_queue[i].frame_index})')
-		}
-		$if gcboehm ? {
-			// TODO: free W from the GC hell
-			// NOTE: using free with GC enabled is a no-op in V currently, it does nothing...
-			unsafe { free(v.writeback_queue[i].ptr) }
-		}
 	}
 	v.writeback_queue.trim(cut)
 	if v.writeback_cursor > v.writeback_queue.len {
@@ -150,16 +124,16 @@ pub fn make(config Config) VM {
 	if config.enable_backtrace {
 		assert config.facts != unsafe { nil }, 'enable_backtrace requires facts to be set'
 	}
+	memory_ptr := if config.memory != unsafe { nil } {
+		config.memory
+	} else {
+		&Memory{}
+	}
 	return VM{
-		config: config
+		config:     config
+		memory_ptr: memory_ptr
 	}
 }
-
-// pub fn new(config Config) &VM {
-// 	return &VM{
-// 	config Config
-// 	}
-// }
 
 pub fn (mut v VM) init() {
 	v.errors.clear()
@@ -179,16 +153,58 @@ pub fn (mut v VM) reset() {
 	}
 	v.frames_index = 0
 	v.free_pool.clear()
+	v.last_pop = bc.c_nil_value
 }
 
 pub fn (mut v VM) shutdown() {
 	v.free_addr_of_entries()
 	v.init()
-	// NOTE: not on heap currently
-	// unsafe { free(v.current) }
+	v.memory_ptr.shutdown()
 }
 
-pub fn (mut v VM) stack_push(value bc.Value) {
+pub fn (mut v VM) gc_pass() {
+	mut m := v.memory_ptr
+	m.gc_begin()
+	for g in v.globals {
+		m.gc_mark(g)
+	}
+	for i := 0; i < v.stack_ip; i++ {
+		m.gc_mark(v.stack[i])
+	}
+	m.gc_mark(v.last_pop)
+	for i := 0; i < v.frames_index; i++ {
+		frame := v.frames[i]
+		m.gc_mark(frame.context)
+		for cv in frame.context_stack {
+			m.gc_mark(cv)
+		}
+		for cv in frame.closure.fun.chunk.constants {
+			m.gc_mark(cv)
+		}
+	}
+	for slot in v.free_pool {
+		for j := 0; j < slot.values.len; j++ {
+			m.gc_mark(slot.values[j])
+		}
+	}
+	for entry in v.writeback_queue {
+		addr := u64(entry.ptr)
+		if addr in m.blocks && addr !in m.marked {
+			m.marked[addr] = true
+			inner := unsafe { *(&bc.Value(entry.ptr)) }
+			m.gc_mark(inner)
+		}
+	}
+	m.gc_end()
+}
+
+@[inline]
+pub fn (v &VM) memory() &Memory {
+	return v.memory_ptr
+}
+
+pub fn (mut v VM) stack_push[T](raw T) {
+	value := v.memory().make_value(raw)
 	$if debug_stack ? {
 		eprintln('        | ${@FN} ${v.cur_instruction} : stack << ${value.debug()}')
 	}
@@ -204,23 +220,21 @@ pub fn (mut v VM) stack_pop() bc.Value {
 	v.stack_ip--
 	if v.stack_ip < 0 {
 		eprintln('stack pop out of range, returning Nil')
-		v.last_pop = bc.c_nil
-		return bc.c_nil
+		v.last_pop = bc.c_nil_value
+		return bc.c_nil_value
 	}
 	v.last_pop = v.stack[v.stack_ip]
 	$if debug_stack ? {
 		eprintln('        | ${@FN} ${v.cur_instruction} : stack[${v.stack_ip}] -> ${v.last_pop.debug().replace('\n',
 			' ')}')
 	}
-
 	return v.last_pop
-	// return v.stack[v.stack_ip]
 }
 
 pub fn (mut v VM) stack_top() bc.Value {
 	if v.stack_ip <= 0 {
 		eprintln('stack is empty returning nil')
-		return bc.c_nil
+		return bc.c_nil_value
 	}
 	return v.stack[v.stack_ip - 1]
 }
@@ -229,7 +243,7 @@ pub fn (v &VM) stack_last_popped() bc.Value {
 	return v.last_pop
 	// if v.stack_ip < 0 {
 	// 	eprintln('stack is empty returning nil')
-	// 	return bc.c_nil
+	// 	return bc.c_nil_value
 	// }
 	// return v.stack[v.stack_ip]
 }
@@ -245,7 +259,7 @@ pub fn (mut v VM) stack_peek(n u8) !bc.Value {
 	return value
 }
 
-pub fn (mut v VM) new_frame(closure bc.Closure, base_pointer int) !&Frame {
+pub fn (mut v VM) new_frame(closure &bc.Closure, base_pointer int) !&Frame {
 	if v.frames_index == c_frames_max {
 		return error('(${@FILE_LINE}) ${@FN} stack overflow before "${closure.fun.name}". Index ${v.frames_index} of ${c_frames_max}. Too much recursion')
 	}
@@ -256,10 +270,13 @@ pub fn (mut v VM) new_frame(closure bc.Closure, base_pointer int) !&Frame {
 		}
 		frame = &Frame{}
 	}
-	// Bind arguments to parameters
-	frame.closure = closure
+	// NOTE: workaround to skip `frame.closure = *closure` that makes V auto clone `Fn.chunk.code/constants` each call
+	unsafe { vmemcpy(&frame.closure, closure, int(sizeof(bc.Closure))) }
 	frame.ip = 0
 	frame.bp = base_pointer
+
+	frame.context = bc.c_nil_value
+	frame.context_stack.clear()
 	return frame
 }
 
@@ -288,11 +305,11 @@ fn (mut v VM) error(msg string, error_config w.WErrorConfig) {
 // read_ffi_sym returns a `FFISymbol` and ensures its library is loaded.
 fn (mut v VM) read_ffi_sym(mut frame Frame) ?bc.FFISymbol {
 	value := frame.read_constant()
-	if value !is bc.FFISymbol {
+	if value.type != .ffi_symbol {
 		v.runtime_error('(${@FILE_LINE}) expected FFISymbol from constant, got ${value.type_name()} "${value.literal()}"')
 		return none
 	}
-	ffi_sym := value as bc.FFISymbol
+	ffi_sym := value.as_ffi_symbol()
 	v.ffi.ensure_access(ffi_sym) or {
 		v.runtime_error('(${@FILE_LINE}) error ensuring access to FFI symbol "${ffi_sym.name}": ${err.msg()}')
 		return none
@@ -325,43 +342,51 @@ pub fn (mut v VM) runtime_error(msg string) {
 	}
 }
 
-pub fn (mut v VM) call(callee bc.Closure, arg_count int) ! {
+pub fn (mut v VM) call(callee &bc.Closure, arg_count int) ! {
 	if arg_count != callee.fun.arity {
 		return error('(${@FILE_LINE}) ${@FN} expected ${callee.fun.arity} arguments but got ${arg_count}')
 	}
 	$if debug_execution ? {
-		v.disassemble(bc.Value(callee).debug(), callee.fun.chunk)
+		v.disassemble(v.memory().make_value(*callee).debug(), callee.fun.chunk)
 	}
 	mut frame := v.new_frame(callee, v.stack_ip - arg_count)!
 	// Default is pass-by-value (copy) except for references/pointers
 	for i in 0 .. arg_count {
 		si := frame.bp + i
-		v.stack[si] = v.stack[si].deep_copy()
+		v.stack[si] = v.memory().deep_copy(v.stack[si])
 	}
-	// Propagate context from caller to callee (clone fields for scoped semantics)
-	// TODO: this allows for custom comptime fields, do we want this - and do we want it in the Frame even?
+	// Propagate context (copy) from caller to callee
 	if v.config.facts != unsafe { nil } && v.config.facts.code.has_context {
 		caller_context := if v.frames_index > 0 {
-			v.current_frame().context
+			v.current_frame().context.as_struct()
 		} else {
 			bc.Struct{
 				ident: w.c_builtin_context_ident
 			}
 		}
-		frame.context = bc.Struct{
+		frame.context = v.memory().make_value(bc.Struct{
 			ident:  caller_context.ident
 			fields: caller_context.fields.clone()
-		}
+		})
+	} else {
+		frame.context = bc.c_nil_value
 	}
 	v.frame_push(frame)
 }
 
 pub fn (mut v VM) call_value(callee bc.Value, arg_count int) ! {
-	if callee is bc.Closure {
-		v.call(callee, arg_count)!
+	if callee.type == .closure {
+		// `as_closure_ref()` to skip V's auto cloning of `fun.chunk.code/constants`
+		closure_ref := callee.as_closure_ref()
+		v.call(closure_ref, arg_count)!
 
 		frame := v.current_frame()
-		v.stack_ip = frame.bp + callee.fun.num_locals
+		num_locals := closure_ref.fun.num_locals
+
+		for si := frame.bp + arg_count; si < frame.bp + num_locals; si++ {
+			v.stack[si] = bc.c_nil_value
+		}
+		v.stack_ip = frame.bp + num_locals
 		v.execute()! // This is... uhm .. mind-fuckery...
 		return
 	}
@@ -371,7 +396,11 @@ pub fn (mut v VM) call_value(callee bc.Value, arg_count int) ! {
 
 pub fn (mut v VM) run(closure bc.Closure) !Result {
 	v.stack_push(closure)
-	v.call(closure, closure.fun.arity)!
+	v.call(&closure, closure.fun.arity)!
+	frame := v.current_frame()
+	for si := frame.bp + closure.fun.arity; si < frame.bp + closure.fun.num_locals; si++ {
+		v.stack[si] = bc.c_nil_value
+	}
 	return v.execute()!
 }
 
@@ -384,10 +413,13 @@ pub fn (mut v VM) execute() !Result {
 	}
 
 	$if debug_execution ? && debug_frame ? {
-		println('=== (FRAME) ${bc.Value(frame.closure).debug()} ===')
+		println('=== (FRAME) ${v.memory().make_value(frame.closure).debug()} ===')
 	}
 	for frame.ip < frame.closure.fun.chunk.code.len {
 		// frame.ip++ // NOTE: this is done in frame.read_X functions
+		if v.memory_ptr.should_gc() {
+			v.gc_pass()
+		}
 		$if debug_execution ? && debug_stack ? {
 			eprint('        |<')
 			for i in 0 .. v.stack_ip {
@@ -429,15 +461,13 @@ pub fn (mut v VM) execute() !Result {
 				frame = v.current_frame()
 			}
 			.return {
-				// eprintln('${frame.closure.fun.name} returning')
 				frame = v.frame_pop()
-				// eprintln('@frame index: ${v.frames_index}')
 				if frame.closure.fun.name == w.c_program_fn_ident
 					&& v.config.leave_stack_on_last_return {
-					// eprintln('NOTE: leaving last stack frame')
+					// leaving last stack frame
 				} else {
 					v.stack_ip = frame.bp - 1
-					v.stack_push(bc.c_nil) // void functions (call_expr) leaves a NIL on the stack like every other expr
+					v.stack_push(bc.c_nil_value) // void functions (call_expr) leaves a NIL on the stack like every other expr
 					$if debug_execution ? {
 						eprintln('${v.instruction_header(frame, instruction)} stack ip = ${frame.bp - 1}, stack << NIL')
 					}
@@ -446,10 +476,7 @@ pub fn (mut v VM) execute() !Result {
 			}
 			.return_value {
 				return_value := v.stack_pop()
-				// eprintln('${frame.closure.fun.name} returned (with value ${return_value})')
-				// v.stack_dump()
 				frame = v.frame_pop()
-				// eprintln('@frame index: ${v.frames_index}')
 				v.stack_ip = frame.bp - 1
 				$if debug_execution ? {
 					eprintln('${v.instruction_header(frame, instruction)} stack ip = ${frame.bp - 1}, stack << ${return_value.debug()}')
@@ -460,7 +487,7 @@ pub fn (mut v VM) execute() !Result {
 			.closure {
 				func := frame.read_constant()
 				num_free := frame.read_byte()
-				if func !is bc.Fn {
+				if func.type != .fn {
 					v.runtime_error('(${@FILE_LINE}) expected function constant, got ${func.type_name()} "${func.literal()}"')
 					return .runtime_error
 				}
@@ -472,7 +499,7 @@ pub fn (mut v VM) execute() !Result {
 				closure_fn := if num_free == 0 {
 					// No captured variables
 					bc.Closure{
-						fun: func as bc.Fn
+						fun: func.as_fn()
 					}
 				} else {
 					// Has captured variables
@@ -489,29 +516,40 @@ pub fn (mut v VM) execute() !Result {
 					v.free_pool << slot
 					v.stack_ip = v.stack_ip - int(num_free)
 					bc.Closure{
-						fun:        func as bc.Fn
+						fun:        func.as_fn()
 						free_index: idx
 						free_count: num_free
 					}
 				}
 				$if debug_execution ? {
-					eprintln('${v.instruction_header(frame, instruction)} stack << ${bc.Value(closure_fn).debug()}')
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${v.memory().make_value(closure_fn).debug()}')
 				}
 				v.stack_push(closure_fn)
 			}
 			.call_ffi {
 				ffi_fn := v.read_ffi_sym(mut frame) or { return .runtime_error }
 				arg_count := frame.read_byte()
-				mut args := []bc.Value{cap: i32(arg_count)}
-				for _ in 0 .. arg_count {
-					args.insert(0, v.stack_pop())
+				if int(arg_count) > v.ffi_args.len {
+					v.runtime_error('(${@FILE_LINE}) FFI call has ${arg_count} arguments which exceeds the compile-time max ${v.ffi_args.len}. Bump `VM.ffi_args` size.')
+					return .runtime_error
 				}
-
+				// TODO: this is a bit of a mess to avoid V leaks...
+				// restore original order (top of stack = last arg).
+				for i := int(arg_count) - 1; i >= 0; i-- {
+					v.ffi_args[i] = v.stack_pop()
+				}
+				unsafe {
+					v.ffi_args_slice.data = &v.ffi_args[0]
+					v.ffi_args_slice.len = int(arg_count)
+					v.ffi_args_slice.cap = int(arg_count)
+					v.ffi_args_slice.element_size = bc.c_sizeof_value
+				}
+				args := v.ffi_args_slice
 				$if debug_execution ? {
-					eprintln('${v.instruction_header(frame, instruction)} ${bc.Value(ffi_fn).debug()} (${args.map(it.debug())})')
+					eprintln('${v.instruction_header(frame, instruction)} ${v.memory().make_value(ffi_fn).debug()} (${args.map(it.debug())})')
 				}
 
-				ffi_value := v.ffi.call(ffi_fn, args, v.writeback_queue) or {
+				ffi_value := v.ffi.call(v.memory(), ffi_fn, args, v.writeback_queue) or {
 					v.runtime_error('(${@FILE_LINE}) error calling FFI function "${ffi_fn.name}": ${err.msg()}')
 					return .runtime_error
 				}
@@ -521,12 +559,12 @@ pub fn (mut v VM) execute() !Result {
 			}
 			.read_ffi_var {
 				ffi_sym := v.read_ffi_sym(mut frame) or { return .runtime_error }
-				read := v.ffi.read_var(ffi_sym) or {
+				read := v.ffi.read_var(v.memory(), ffi_sym) or {
 					v.runtime_error('(${@FILE_LINE}) error reading FFI variable "${ffi_sym.name}": ${err.msg()}')
 					return .runtime_error
 				}
 				$if debug_execution ? {
-					eprintln('${v.instruction_header(frame, instruction)} ${bc.Value(ffi_sym).debug()} -> ${read.debug()}')
+					eprintln('${v.instruction_header(frame, instruction)} ${v.memory().make_value(ffi_sym).debug()} -> ${read.debug()}')
 				}
 				v.stack_push(read)
 			}
@@ -534,7 +572,7 @@ pub fn (mut v VM) execute() !Result {
 				ffi_sym := v.read_ffi_sym(mut frame) or { return .runtime_error }
 				val_to_write := v.stack_pop()
 				$if debug_execution ? {
-					eprintln('${v.instruction_header(frame, instruction)} ${bc.Value(ffi_sym).debug()} <- ${val_to_write.debug()}')
+					eprintln('${v.instruction_header(frame, instruction)} ${v.memory().make_value(ffi_sym).debug()} <- ${val_to_write.debug()}')
 				}
 				v.ffi.write_var(ffi_sym, val_to_write) or {
 					v.runtime_error('(${@FILE_LINE}) error writing FFI variable "${ffi_sym.name}": ${err.msg()}')
@@ -558,29 +596,13 @@ pub fn (mut v VM) execute() !Result {
 					v.runtime_error('(${@FILE_LINE}) expected bool operand, got ${a.type_name()} "${a.literal()}"')
 					return .runtime_error
 				}
-				b := a as bool
+				b := a.as_bool()
 				if instruction == .jump_if_false && !b {
 					frame.ip = index
 				} else if instruction == .jump_if_true && b {
 					frame.ip = index
 				}
 			}
-			// .jump_relative {
-			// 	offset := frame.read_short()
-			// 	frame.ip += offset
-			// }
-			// .jump_relative_if_false {
-			// 	offset := frame.read_short()
-			// 	a := v.stack_peek(0)!
-			// 	if a.kind() != .bool {
-			// 		v.runtime_error('(${@FILE_LINE}) expected bool operand, got ${a.type_name()} "${a.literal()}"')
-			// 		return .runtime_error
-			// 	}
-			// 	b := a as bool
-			// 	if !b {
-			// 		frame.ip += offset
-			// 	}
-			// }
 			.code_end, .loop_end {
 				$if debug_execution ? {
 					eprintln('${v.instruction_header(frame, instruction)}')
@@ -592,15 +614,15 @@ pub fn (mut v VM) execute() !Result {
 				$if debug_execution ? {
 					eprintln('${v.instruction_header(frame, instruction)} stack << NIL')
 				}
-				v.stack_push(bc.c_nil)
+				v.stack_push(bc.c_nil_value)
 			}
 			.assert {
 				value := v.stack_pop()
 				$if debug_execution ? {
 					eprintln('${v.instruction_header(frame, instruction)} ${value.debug()} == true')
 				}
-				if value is bool {
-					if !value {
+				if value.type == .bool {
+					if !value.as_bool() {
 						v.runtime_error('assert failed')
 						return .runtime_error
 					}
@@ -636,9 +658,13 @@ pub fn (mut v VM) execute() !Result {
 				a := v.stack_pop()
 
 				if (instruction == .add || instruction == .subtract)
-					&& (a is bc.Pointer || b is bc.Pointer) {
+					&& (a.type == .pointer || b.type == .pointer) {
 					// Pointer arithmetic: Pointer +/- int
-					result := if instruction == .add { a.add(b) } else { a.subtract(b) }
+					result := if instruction == .add {
+						v.memory().value_add(a, b)
+					} else {
+						a.subtract(b)
+					}
 					$if debug_execution ? {
 						eprintln('${v.instruction_header(frame, instruction)} stack << ${result.debug()} (${a.debug()} ${if instruction == .add {
 							'+'
@@ -649,9 +675,10 @@ pub fn (mut v VM) execute() !Result {
 					v.stack_push(result)
 				} else if instruction == .add && a.kind() == .string {
 					$if debug_execution ? {
-						eprintln('${v.instruction_header(frame, instruction)} stack << ${a.add(b).debug()} (${a.debug()} + ${b.debug()})')
+						eprintln('${v.instruction_header(frame, instruction)} stack << ${v.memory().value_add(a,
+							b).debug()} (${a.debug()} + ${b.debug()})')
 					}
-					v.stack_push(a.add(b))
+					v.stack_push(v.memory().value_add(a, b))
 				} else {
 					if (a.kind() == .number || a.kind() == .string)
 						&& (b.kind() == .number || b.kind() == .string) {
@@ -669,9 +696,10 @@ pub fn (mut v VM) execute() !Result {
 					match instruction {
 						.add {
 							$if debug_execution ? {
-								eprintln('${v.instruction_header(frame, instruction)} stack << ${a.add(b).debug()} (${a.debug()} + ${b.debug()})')
+								eprintln('${v.instruction_header(frame, instruction)} stack << ${v.memory().value_add(a,
+									b).debug()} (${a.debug()} + ${b.debug()})')
 							}
-							v.stack_push(a.add(b))
+							v.stack_push(v.memory().value_add(a, b))
 						}
 						.subtract {
 							$if debug_execution ? {
@@ -716,7 +744,7 @@ pub fn (mut v VM) execute() !Result {
 				}
 				$if debug_execution ? {
 					eprintln('${v.instruction_header(frame, instruction)} stack << ${(v.stack_peek(0) or {
-						bc.c_nil
+						bc.c_nil_value
 					}).debug()} (${a.debug()} .${instruction} ${b.debug()})')
 				}
 			}
@@ -821,12 +849,7 @@ pub fn (mut v VM) execute() !Result {
 			}
 			.set_global {
 				index := int(frame.read_byte())
-				// TODO: CAT check step
-				// if already_defined := v.globals[ident] {
-				// 	v.runtime_error('(${@FILE_LINE}) ${instruction} redefinition of variable "${ident}" = "${already_defined.literal()}"')
-				// 	return .runtime_error
-				// }
-				value := v.stack_pop().deep_copy()
+				value := v.memory().deep_copy(v.stack_pop())
 				v.globals[index] = value
 				$if debug_execution ? {
 					eprint('${v.instruction_header(frame, instruction)}')
@@ -853,7 +876,7 @@ pub fn (mut v VM) execute() !Result {
 			}
 			.set_local {
 				slot := frame.read_byte()
-				local := v.stack_pop().deep_copy()
+				local := v.memory().deep_copy(v.stack_pop())
 				stack_index := frame.bp + int(slot)
 				$if debug_execution ? {
 					eprintln('${v.instruction_header(frame, instruction)} stack[${frame.bp}+${slot}=${stack_index}] = ${local.debug()}')
@@ -872,32 +895,32 @@ pub fn (mut v VM) execute() !Result {
 				}
 				slot := frame.read_byte()
 				size := bc.c_sizeof_value
-				heap_slot := unsafe { vcalloc(size) }
+				block := v.memory().alloc(size, c_addr_of_kind)
 				match scope {
 					.local {
 						stack_index := frame.bp + int(slot)
 						current := v.stack[stack_index]
-						unsafe { vmemcpy(heap_slot, &current, size) }
+						unsafe { vmemcpy(block, &current, size) }
 						v.writeback_queue << AddrOfEntry{
-							ptr:         heap_slot
+							ptr:         block
 							stack_index: stack_index
-							raw_pointer: current is bc.Pointer || current is bc.Nil
+							raw_pointer: current.type == .pointer || current.type == .nil
 							frame_index: v.frames_index - 1
 						}
 						$if debug_execution ? {
-							eprintln('${v.instruction_header(frame, instruction)} &local[${slot}] stack[${stack_index}] -> heap:${u64(heap_slot):016x}')
+							eprintln('${v.instruction_header(frame, instruction)} &local[${slot}] stack[${stack_index}] -> mem:${u64(block):016x}')
 						}
 					}
 					.global {
-						current := v.globals[int(slot)] or { bc.c_nil }
-						unsafe { vmemcpy(heap_slot, &current, size) }
+						current := v.globals[int(slot)] or { bc.c_nil_value }
+						unsafe { vmemcpy(block, &current, size) }
 						v.writeback_queue << AddrOfEntry{
-							ptr:         heap_slot
-							raw_pointer: current is bc.Pointer || current is bc.Nil
+							ptr:         block
+							raw_pointer: current.type == .pointer || current.type == .nil
 							frame_index: v.frames_index - 1
 						}
 						$if debug_execution ? {
-							eprintln('${v.instruction_header(frame, instruction)} &global[${slot}] -> heap:${u64(heap_slot):016x}')
+							eprintln('${v.instruction_header(frame, instruction)} &global[${slot}] -> mem:${u64(block):016x}')
 						}
 					}
 					else {
@@ -906,26 +929,27 @@ pub fn (mut v VM) execute() !Result {
 					}
 				}
 				$if vm_trace_heap ? {
-					eprintln('${v.instruction_header(frame, instruction)} heap alloc ${u64(heap_slot):016x} (${size} bytes)')
+					eprintln('${v.instruction_header(frame, instruction)} mem alloc ${u64(block):016x} (${size} bytes)')
 				}
-				v.stack_push(bc.Pointer.make(u64(heap_slot)))
+				v.stack_push(bc.Pointer.make(u64(block)))
 			}
 			.deref {
 				ptr := v.stack_pop()
-				if ptr is bc.Pointer {
-					if ptr.addr == 0 {
+				if ptr.type == .pointer {
+					p := ptr.as_pointer()
+					if p.addr == 0 {
 						v.runtime_error('(${@FILE_LINE}) can not dereference a null pointer')
 						return .runtime_error
 					}
-					value := if ptr.type in w.c_typed_primitives {
-						read_primitive_from_c_buf(voidptr(ptr.addr), ptr.type)
+					value := if p.type in w.c_typed_primitives {
+						read_primitive_from_c_buf(v.memory(), voidptr(p.addr), p.type)
 					} else {
-						mut blob := bc.Value(bc.c_nil)
-						unsafe { vmemcpy(&blob, voidptr(ptr.addr), bc.c_sizeof_value) }
+						mut blob := bc.c_nil_value
+						unsafe { vmemcpy(&blob, voidptr(p.addr), bc.c_sizeof_value) }
 						blob
 					}
 					$if debug_execution ? {
-						eprintln('${v.instruction_header(frame, instruction)} deref ptr:${ptr.addr:016x} -> ${value.debug()}')
+						eprintln('${v.instruction_header(frame, instruction)} deref ptr:${p.addr:016x} -> ${value.debug()}')
 					}
 					v.stack_push(value)
 				} else {
@@ -934,20 +958,21 @@ pub fn (mut v VM) execute() !Result {
 				}
 			}
 			.write_deref {
-				value := v.stack_pop().deep_copy()
+				value := v.memory().deep_copy(v.stack_pop())
 				ptr := v.stack_pop()
-				if ptr is bc.Pointer {
-					if ptr.addr == 0 {
+				if ptr.type == .pointer {
+					p := ptr.as_pointer()
+					if p.addr == 0 {
 						v.runtime_error('(${@FILE_LINE}) can not write to a null pointer')
 						return .runtime_error
 					}
-					if ptr.type in w.c_typed_primitives {
-						write_primitive_to_c_buf(voidptr(ptr.addr), ptr.type, value)
+					if p.type in w.c_typed_primitives {
+						write_primitive_to_c_buf(voidptr(p.addr), p.type, value)
 					} else {
-						write_pointer(ptr, value)
+						write_pointer(p, value)
 					}
 					$if debug_execution ? {
-						eprintln('${v.instruction_header(frame, instruction)} write_deref ptr:${ptr.addr:016x} = ${value.debug()}')
+						eprintln('${v.instruction_header(frame, instruction)} write_deref ptr:${p.addr:016x} = ${value.debug()}')
 					}
 				} else {
 					v.runtime_error('(${@FILE_LINE}) write_deref expected a pointer on the stack, got ${ptr.debug()}')
@@ -969,7 +994,7 @@ pub fn (mut v VM) execute() !Result {
 			.current_closure {
 				current_closure := v.current_frame().closure
 				$if debug_execution ? {
-					eprintln('${v.instruction_header(frame, instruction)} stack << ${bc.Value(current_closure).debug()})')
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${v.memory().make_value(current_closure).debug()})')
 				}
 				v.stack_push(current_closure)
 			}
@@ -981,10 +1006,10 @@ pub fn (mut v VM) execute() !Result {
 			}
 			.set_context {
 				ctx_value := v.stack_pop()
-				if ctx_value is bc.Struct {
+				if ctx_value.type == .struct {
 					frame.context = ctx_value
 					$if debug_execution ? {
-						eprintln('${v.instruction_header(frame, instruction)} context = ${bc.Value(ctx_value).debug()}')
+						eprintln('${v.instruction_header(frame, instruction)} context = ${ctx_value.debug()}')
 					}
 				} else {
 					v.runtime_error('(${@FILE_LINE}) set_context expected Struct, got ${ctx_value.type_name()}')
@@ -992,11 +1017,12 @@ pub fn (mut v VM) execute() !Result {
 				}
 			}
 			.context_push {
-				// Save current context (clone to preserve it), continue with current as active
-				frame.context_stack << bc.Struct{
-					ident:  frame.context.ident
-					fields: frame.context.fields.clone()
-				}
+				cur := frame.context.as_struct()
+				snapshot := v.memory().make_value(bc.Struct{
+					ident:  cur.ident
+					fields: cur.fields.clone()
+				})
+				frame.context_stack << snapshot
 				$if debug_execution ? {
 					eprintln('${v.instruction_header(frame, instruction)} saved context (depth: ${frame.context_stack.len})')
 				}
@@ -1008,61 +1034,64 @@ pub fn (mut v VM) execute() !Result {
 				}
 			}
 			.context_init_end {
-				// No-op marker; only used by `asserts.context_init_offset` to find init end.
+				// No-op marker. Only used by `asserts.context_init_offset` to find init end.
 			}
 			.member_get {
 				member_val := v.stack_pop()
 				left := v.stack_pop()
-				if left is bc.Pointer && member_val is int {
+				if left.type == .pointer && member_val.type == .int {
 					// Pointer index read: ptr[i] -> read u8 at ptr + i
-					if left.addr == 0 {
+					lp := left.as_pointer()
+					if lp.addr == 0 {
 						v.runtime_error('(${@FILE_LINE}) ${instruction} index on null pointer')
 						return .runtime_error
 					}
-					addr := left.addr + u64(member_val as int)
+					addr := lp.addr + u64(member_val.as_int())
 					byte_val := unsafe { *(&u8(voidptr(addr))) }
 					v.stack_push(u8(byte_val))
-				} else if left is bc.FixedArray {
+				} else if left.type == .fixed_array {
 					member := member_val.wstring_to_vstring()
 					if member != w.c_array_len_field {
 						v.runtime_error('(${@FILE_LINE}) ${instruction} fixed-size array has no field "${member}"')
 						return .runtime_error
 					}
-					v.stack_push(int(left.elements.len))
+					v.stack_push(int(left.as_fixed_array().elements.len))
 				} else {
 					member := member_val.wstring_to_vstring()
-					if left is bc.Struct {
-						value := left.get_field(member) or {
+					if left.type == .struct {
+						value := left.as_struct().get_field(member) or {
 							v.runtime_error('(${@FILE_LINE}) ${instruction} failed getting field value from struct: ${err.msg()}')
 							return .runtime_error
 						}
 						$if debug_execution ? {
-							eprintln('${v.instruction_header(frame, instruction)} stack << ${value.debug()} (${left.ident}.${member})')
+							eprintln('${v.instruction_header(frame, instruction)} stack << ${value.debug()} (${left.as_struct().ident}.${member})')
 						}
 						v.stack_push(value)
-					} else if left is bc.Union {
+					} else if left.type == .union {
 						// Behave like a C union
+						lu := left.as_union()
 						$if debug_execution ? {
-							eprintln('${v.instruction_header(frame, instruction)} stack << ${left.value.debug()} (${left.ident}.${member})')
+							eprintln('${v.instruction_header(frame, instruction)} stack << ${lu.value.debug()} (${lu.ident}.${member})')
 						}
-						v.stack_push(left.value)
-					} else if left is bc.Pointer {
-						heap_val := dereference_pointer(left as bc.Pointer)
-						if heap_val is bc.Struct {
-							value := heap_val.get_field(member) or {
+						v.stack_push(lu.value)
+					} else if left.type == .pointer {
+						heap_val := dereference_pointer(left.as_pointer())
+						if heap_val.type == .struct {
+							value := heap_val.as_struct().get_field(member) or {
 								v.runtime_error('(${@FILE_LINE}) ${instruction} failed getting field from heap struct: ${err.msg()}')
 								return .runtime_error
 							}
 							$if debug_execution ? {
-								eprintln('${v.instruction_header(frame, instruction)} stack << ${value.debug()} (*ptr.${heap_val.ident}.${member})')
+								eprintln('${v.instruction_header(frame, instruction)} stack << ${value.debug()} (*ptr.${heap_val.as_struct().ident}.${member})')
 							}
 							v.stack_push(value)
-						} else if heap_val is bc.Union {
+						} else if heap_val.type == .union {
 							// Behave like a C union
+							hu := heap_val.as_union()
 							$if debug_execution ? {
-								eprintln('${v.instruction_header(frame, instruction)} stack << ${heap_val.value.debug()} (*ptr.${heap_val.ident}.${member})')
+								eprintln('${v.instruction_header(frame, instruction)} stack << ${hu.value.debug()} (*ptr.${hu.ident}.${member})')
 							}
-							v.stack_push(heap_val.value)
+							v.stack_push(hu.value)
 						} else {
 							v.runtime_error('(${@FILE_LINE}) ${instruction} failed: pointer dereference expected struct or union, got `${heap_val.kind()}`')
 							return .runtime_error
@@ -1074,42 +1103,43 @@ pub fn (mut v VM) execute() !Result {
 				}
 			}
 			.member_set {
-				value := v.stack_pop().deep_copy()
+				value := v.memory().deep_copy(v.stack_pop())
 				member_val := v.stack_pop()
-				mut left := v.stack_pop()
-				if mut left is bc.FixedArray && member_val is int {
-					idx := member_val as int
-					if idx < 0 || idx >= left.elements.len {
-						v.runtime_error('(${@FILE_LINE}) ${instruction} fixed-size array index ${idx} out of range 0..${left.elements.len}')
+				left := v.stack_pop()
+				if left.type == .fixed_array && member_val.type == .int {
+					mut fa := left.as_fixed_array()
+					idx := member_val.as_int()
+					if idx < 0 || idx >= fa.elements.len {
+						v.runtime_error('(${@FILE_LINE}) ${instruction} fixed-size array index ${idx} out of range 0..${fa.elements.len}')
 						return .runtime_error
 					}
-					left.elements[idx] = value
+					fa.elements[idx] = value
 					$if debug_execution ? {
 						eprintln('${v.instruction_header(frame, instruction)} fa[${idx}] = ${value.debug()}')
 					}
-				} else if left is bc.Pointer && member_val is int {
-					ptr := left as bc.Pointer
+				} else if left.type == .pointer && member_val.type == .int {
+					ptr := left.as_pointer()
 					if ptr.addr == 0 {
 						v.runtime_error('(${@FILE_LINE}) ${instruction} index_set on null pointer')
 						return .runtime_error
 					}
 					mut heap_val := dereference_pointer(ptr)
-					if mut heap_val is bc.FixedArray {
-						idx := member_val as int
-						if idx < 0 || idx >= heap_val.elements.len {
-							v.runtime_error('(${@FILE_LINE}) ${instruction} fixed-size array index ${idx} out of range 0..${heap_val.elements.len}')
+					if heap_val.type == .fixed_array {
+						mut fa := heap_val.as_fixed_array()
+						idx := member_val.as_int()
+						if idx < 0 || idx >= fa.elements.len {
+							v.runtime_error('(${@FILE_LINE}) ${instruction} fixed-size array index ${idx} out of range 0..${fa.elements.len}')
 							return .runtime_error
 						}
-						heap_val.elements[idx] = value
-						write_pointer(ptr, bc.Value(heap_val))
+						fa.elements[idx] = value
 						$if debug_execution ? {
 							eprintln('${v.instruction_header(frame, instruction)} (*${ptr.addr:016x}.[${idx}]) = ${value.debug()}')
 						}
 					} else {
-						addr := ptr.addr + u64(member_val as int)
-						byte_val := match value {
-							u8 { u8(value) }
-							int { u8(value) }
+						addr := ptr.addr + u64(member_val.as_int())
+						byte_val := match value.type {
+							.u8 { value.as_u8() }
+							.int { u8(value.as_int()) }
 							else { panic('(${@FILE_LINE}) pointer index write: expected u8 or int value, got ${value.type_name()}') }
 						}
 						unsafe {
@@ -1121,33 +1151,40 @@ pub fn (mut v VM) execute() !Result {
 					}
 				} else {
 					member := member_val.wstring_to_vstring()
-					if mut left is bc.Struct {
+					if left.type == .struct {
+						mut st := left.as_struct()
 						$if debug_execution ? {
-							eprintln('${v.instruction_header(frame, instruction)} ${left.ident}.${member} = ${value.debug()}')
+							eprintln('${v.instruction_header(frame, instruction)} ${st.ident}.${member} = ${value.debug()}')
 						}
-						left.set_field(member, value)
-					} else if mut left is bc.Union {
-						// C union semantics: any field write sets the single value
+						st.set_field(member, value)
+					} else if left.type == .union {
+						// C union semantics: any field write sets the single value.
+						mut lu := left.as_union_ref()
 						$if debug_execution ? {
-							eprintln('${v.instruction_header(frame, instruction)} ${left.ident}.${member} = ${value.debug()}')
+							eprintln('${v.instruction_header(frame, instruction)} ${lu.ident}.${member} = ${value.debug()}')
 						}
-						left.value = value
-					} else if left is bc.Pointer {
-						ptr := left as bc.Pointer
+						lu.value = value
+					} else if left.type == .pointer {
+						ptr := left.as_pointer()
 						mut heap_val := dereference_pointer(ptr)
-						if mut heap_val is bc.Struct {
+						if heap_val.type == .struct {
+							mut st := heap_val.as_struct()
 							$if debug_execution ? {
-								eprintln('${v.instruction_header(frame, instruction)} *ptr.${heap_val.ident}.${member} = ${value.debug()}')
+								eprintln('${v.instruction_header(frame, instruction)} *ptr.${st.ident}.${member} = ${value.debug()}')
 							}
-							heap_val.set_field(member, value)
-							write_pointer(ptr, bc.Value(heap_val))
-						} else if mut heap_val is bc.Union {
-							// Behave like a C union
+							pre_data := st.fields.data
+							st.set_field(member, value)
+							if voidptr(st.fields.data) != pre_data {
+								mut box := unsafe { &bc.Struct(voidptr(heap_val.value.ref)) }
+								box.fields = st.fields
+							}
+						} else if heap_val.type == .union {
+							// Behave like a C union: write the inner Value through the box.
+							mut box := unsafe { &bc.Union(voidptr(heap_val.value.ref)) }
+							box.value = value
 							$if debug_execution ? {
-								eprintln('${v.instruction_header(frame, instruction)} *ptr.${heap_val.ident}.${member} = ${value.debug()}')
+								eprintln('${v.instruction_header(frame, instruction)} *ptr.${heap_val.as_union().ident}.${member} = ${value.debug()}')
 							}
-							heap_val.value = value
-							write_pointer(ptr, bc.Value(heap_val))
 						} else {
 							v.runtime_error('(${@FILE_LINE}) ${instruction} failed: pointer dereference expected struct or union, got `${heap_val.kind()}`')
 							return .runtime_error
@@ -1171,7 +1208,7 @@ pub fn (mut v VM) execute() !Result {
 				st := v.build_struct(v.stack_ip - len, v.stack_ip)
 				v.stack_ip = v.stack_ip - len
 				$if debug_execution ? {
-					eprintln('${v.instruction_header(frame, instruction)} stack << ${bc.Value(st).debug()}')
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${v.memory().make_value(st).debug()}')
 				}
 				v.stack_push(st)
 			}
@@ -1184,7 +1221,7 @@ pub fn (mut v VM) execute() !Result {
 					value: value
 				}
 				$if debug_execution ? {
-					eprintln('${v.instruction_header(frame, instruction)} stack << ${bc.Value(u).debug()}')
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${v.memory().make_value(u).debug()}')
 				}
 				v.stack_push(u)
 			}
@@ -1193,7 +1230,7 @@ pub fn (mut v VM) execute() !Result {
 				hash_map := v.build_map(v.stack_ip - len, v.stack_ip)
 				v.stack_ip = v.stack_ip - len
 				$if debug_execution ? {
-					eprintln('${v.instruction_header(frame, instruction)} stack << ${bc.Value(hash_map).debug()}')
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${v.memory().make_value(hash_map).debug()}')
 				}
 				v.stack_push(hash_map)
 			}
@@ -1211,16 +1248,21 @@ pub fn (mut v VM) execute() !Result {
 				target_byte := frame.read_byte()
 				target := unsafe { w.Type(target_byte) }
 				raw := v.stack_pop()
-				if raw is bc.Pointer {
-					retagged := bc.Pointer.make(raw.addr, type: target)
+				if raw.type == .pointer {
+					rp := raw.as_pointer()
+					retagged := bc.Pointer.make(rp.addr, type: target)
 					$if debug_execution ? {
-						eprintln('${v.instruction_header(frame, instruction)} stack << ${bc.Value(retagged).debug()} (&${target} retag from &${raw.type})')
+						eprintln('${v.instruction_header(frame, instruction)} stack << ${v.memory().make_value(retagged).debug()} (&${target} retag from &${rp.type})')
 					}
 					v.stack_push(retagged)
 					continue
 				}
-				val := if raw is bc.Enum { bc.Value(raw.value) } else { raw }
-				if !val.is_numeric() && val !is rune {
+				val := if raw.type == .enum {
+					v.memory().make_value(raw.as_enum().value)
+				} else {
+					raw
+				}
+				if !val.is_numeric() && val.type != .rune {
 					v.runtime_error('(${@FILE_LINE}) cast operand must be numeric, got "${val.type_name()}"')
 					return .runtime_error
 				}
@@ -1254,7 +1296,7 @@ pub fn (mut v VM) execute() !Result {
 					elements: elements
 				}
 				$if debug_execution ? {
-					eprintln('${v.instruction_header(frame, instruction)} stack << ${bc.Value(fa).debug()}')
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${v.memory().make_value(fa).debug()}')
 				}
 				v.stack_push(fa)
 			}
@@ -1276,41 +1318,44 @@ pub fn (mut v VM) execute() !Result {
 }
 
 pub fn (mut v VM) execute_index_expr(left bc.Value, index bc.Value) ! {
-	match left {
-		bc.FixedArray {
-			if index !is int {
+	match left.type {
+		.fixed_array {
+			if index.type != .int {
 				return error('fixed-size array index must be an integer')
 			}
-			idx := index as int
-			if idx < 0 || idx >= left.elements.len {
-				return error('fixed-size array index ${idx} out of range 0..${left.elements.len}')
+			fa := left.as_fixed_array()
+			idx := index.as_int()
+			if idx < 0 || idx >= fa.elements.len {
+				return error('fixed-size array index ${idx} out of range 0..${fa.elements.len}')
 			}
-			v.stack_push(left.elements[idx])
+			v.stack_push(fa.elements[idx])
 			return
 		}
-		bc.Struct {
-			if left.is_builtin_complex_type(.array) {
-				if index is int {
-					data_val := left.fields['data'] or {
+		.struct {
+			st := left.as_struct()
+			if st.is_builtin_complex_type(.array) {
+				if index.type == .int {
+					data_val := st.get_field('data') or {
 						return error('array struct missing "data" field')
 					}
-					if data_val is bc.Pointer {
-						if data_val.addr == 0 {
+					if data_val.type == .pointer {
+						dp := data_val.as_pointer()
+						if dp.addr == 0 {
 							return error('array index on null data pointer')
 						}
-						elem_size_val := left.fields['elem_size'] or {
+						elem_size_val := st.get_field('elem_size') or {
 							return error('array struct missing "elem_size" field')
 						}
-						arr_len_val := left.fields['len'] or {
+						arr_len_val := st.get_field('len') or {
 							return error('array struct missing "len" field')
 						}
-						if elem_size_val is int && arr_len_val is int {
-							idx := index
-							if idx < 0 || idx >= arr_len_val {
-								return error('array index ${idx} out of range 0..${arr_len_val}')
+						if elem_size_val.type == .int && arr_len_val.type == .int {
+							idx := index.as_int()
+							if idx < 0 || idx >= arr_len_val.as_int() {
+								return error('array index ${idx} out of range 0..${arr_len_val.as_int()}')
 							}
-							result_ptr := data_val.addr + u64(idx) * u64(elem_size_val)
-							mut value := bc.Value(bc.c_nil)
+							result_ptr := dp.addr + u64(idx) * u64(elem_size_val.as_int())
+							mut value := bc.c_nil_value
 							unsafe { vmemcpy(&value, voidptr(result_ptr), bc.c_sizeof_value) }
 							v.stack_push(value)
 							return
@@ -1324,25 +1369,27 @@ pub fn (mut v VM) execute_index_expr(left bc.Value, index bc.Value) ! {
 				return error('index operator not supported for `struct` type')
 			}
 		}
-		bc.Map {
-			v.execute_hash_index(left, index)!
+		.map {
+			v.execute_hash_index(left.as_map(), index)!
 			return
 		}
-		bc.Pointer {
-			if left.addr == 0 {
+		.pointer {
+			lp := left.as_pointer()
+			if lp.addr == 0 {
 				return error('index on null pointer')
 			}
-			if index is int {
-				heap_val := dereference_pointer(left)
-				if heap_val is bc.FixedArray {
-					idx := index as int
-					if idx < 0 || idx >= heap_val.elements.len {
-						return error('fixed-size array index ${idx} out of range 0..${heap_val.elements.len}')
+			if index.type == .int {
+				heap_val := dereference_pointer(lp)
+				if heap_val.type == .fixed_array {
+					hfa := heap_val.as_fixed_array()
+					idx := index.as_int()
+					if idx < 0 || idx >= hfa.elements.len {
+						return error('fixed-size array index ${idx} out of range 0..${hfa.elements.len}')
 					}
-					v.stack_push(heap_val.elements[idx])
+					v.stack_push(hfa.elements[idx])
 					return
 				}
-				addr := left.addr + u64(index)
+				addr := lp.addr + u64(index.as_int())
 				value := unsafe { *(&u8(voidptr(addr))) }
 				v.stack_push(u8(value))
 				return
@@ -1362,24 +1409,27 @@ fn (mut v VM) execute_hash_index(hash_map bc.Map, index bc.Value) ! {
 }
 
 pub fn (v &VM) build_struct(index_start int, index_to int) bc.Struct {
-	len := index_to - index_start - 1
-	index_from := index_start + 1
-	mut kv_pairs := []bc.Value{len: len, init: bc.Value(bc.c_nil)}
-	for i := index_from; i < index_to; i++ {
-		kv_pairs[i - index_from] = v.stack[i]
-	}
-	assert kv_pairs.len % 2 == 0
 	ident_val := v.stack[index_start].wstring_to_vstring()
-	return bc.Struct.create(ident_val, ...kv_pairs)
+	n_fields := (index_to - index_start - 1) / 2
+	assert (index_to - index_start - 1) % 2 == 0
+	mut s := bc.Struct{
+		ident:  ident_val
+		fields: []bc.StructField{cap: n_fields}
+	}
+	for i := index_start + 1; i < index_to; i += 2 {
+		name := v.stack[i].wstring_to_vstring()
+		s.set_field(name, v.stack[i + 1])
+	}
+	return s
 }
 
 pub fn (v &VM) build_map(index_from int, index_to int) bc.Map {
-	mut kv_pairs := []bc.Value{len: index_to - index_from, init: bc.Value(bc.c_nil)}
-	for i := index_from; i < index_to; i++ {
-		kv_pairs[i - index_from] = v.stack[i]
+	assert (index_to - index_from) % 2 == 0
+	mut m := bc.Map{}
+	for i := index_from; i < index_to; i += 2 {
+		m.set(v.stack[i], v.stack[i + 1])
 	}
-	assert kv_pairs.len % 2 == 0
-	return bc.Map.create(...kv_pairs)
+	return m
 }
 
 pub fn (v &VM) stack_dump() {
@@ -1466,15 +1516,6 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			constant := constant_value.literal()
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}"')
 		}
-		// .jump_relative, .jump_relative_if_false {
-		// 	sign := 1
-		// 	mut jump := u16(u16(chunk.code[offset + 1]) << 8)
-		// 	jump |= chunk.code[offset + 2]
-		// 	address := offset + 3 + sign * jump
-		// 	eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} ${offset} -> ${address:04}')
-		// 	// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
-		// 	// return offset + 1 + 2
-		// }
 		.jump, .jump_if_false, .jump_if_true {
 			m1 := u32(chunk.code[offset + 1])
 			m2 := u32(chunk.code[offset + 2])

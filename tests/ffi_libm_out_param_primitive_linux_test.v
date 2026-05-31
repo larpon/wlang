@@ -13,7 +13,7 @@ fn test_ffi_libm_out_param_int_via_frexp() {
 			}
 			run()
 		")!
-		assert v as int == 4, 'expected e=4 after frexp(8.0, &e), but got ${v}'
+		assert v.as_int() == 4, 'expected e=4 after frexp(8.0, &e), but got ${v}'
 	}
 }
 
@@ -29,7 +29,7 @@ fn test_ffi_libm_out_param_f32_via_modff() {
 			}
 			run()
 		")!
-		got := v as f32
+		got := v.as_f32()
 		assert got > 2.99 && got < 3.01, 'expected iptr ~3.0 after modff(3.75, &ip), but got ${got}'
 	}
 }

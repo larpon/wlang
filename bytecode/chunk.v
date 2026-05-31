@@ -36,8 +36,6 @@ pub enum OpCode as u8 {
 	get_local
 	set_local
 	get_free
-	// jump_relative
-	// jump_relative_if_false
 	jump
 	jump_if_false
 	jump_if_true

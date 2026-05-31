@@ -28,11 +28,12 @@ pub fn interpret(config Config) !(vm.Result, vm.VM, &Facts) {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('* code ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
-	closure, facts := compile(config)!
+	closure, facts, memory := compile(config)!
 	vm_config := vm.Config{
 		...config.vm_config
 		wtrace: w.make_trace(.run_time, 1)
 		facts:  facts
+		memory: memory
 	}
 	mut v := vm.make(vm_config)
 	v.init()
@@ -44,7 +45,7 @@ pub fn interpret(config Config) !(vm.Result, vm.VM, &Facts) {
 	return v.execute()!, v, facts
 }
 
-pub fn compile(config Config) !(Closure, &Facts) {
+pub fn compile(config Config) !(Closure, &Facts, &vm.Memory) {
 	$if time_code ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('* code ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
@@ -115,10 +116,12 @@ pub fn compile(config Config) !(Closure, &Facts) {
 		return error(w_errors.trim('\n'))
 	}
 
+	memory := &vm.Memory{}
 	mut c := vm.make_compiler(vm.CompilerConfig{
 		wtrace:           wtrace
 		input:            config.input
 		facts:            facts
+		memory:           memory
 		enable_backtrace: config.vm_config.enable_backtrace
 	})
 	// mut c := new_compiler(config)
@@ -142,5 +145,5 @@ pub fn compile(config Config) !(Closure, &Facts) {
 			name:       w.c_program_fn_ident
 			num_locals: num_locals
 		}
-	}, facts
+	}, facts, memory
 }

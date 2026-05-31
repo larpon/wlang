@@ -1,5 +1,8 @@
 import w.asserts
-import w.bytecode { OpCode, Value }
+import w.bytecode { OpCode }
+import w.vm
+
+const m = &vm.Memory{}
 
 fn test_last_popped_values_of_array_init_expressions() ! {
 	// TODO:figure out how pointer comparison should work in W.
@@ -91,17 +94,17 @@ fn test_chunk_state_of_array_init_expression() ! {
 	// 0078
 	assert chunk.code[offset + 78..offset + 79] == [u8(OpCode.return)]
 
-	assert chunk.constants[const_offset + 0] == Value(0)
-	assert chunk.constants[const_offset + 1] == Value(3)
-	assert chunk.constants[const_offset + 3] == Value(1)
-	assert chunk.constants[const_offset + 4] == Value(2)
-	assert chunk.constants[const_offset + 5] == Value(3)
+	assert chunk.constants[const_offset + 0] == m.make_value(0)
+	assert chunk.constants[const_offset + 1] == m.make_value(3)
+	assert chunk.constants[const_offset + 3] == m.make_value(1)
+	assert chunk.constants[const_offset + 4] == m.make_value(2)
+	assert chunk.constants[const_offset + 5] == m.make_value(3)
 
 	asserts.call_and_run(mut av, acl, facts)!
 
 	// TODO:figure out how pointer comparison should work in W.
-	// assert av.stack_last_popped().eq(asserts.make_array_value('[1, 2, 3]')!) == Value(true)
-	assert av.stack_pop() == Value(acl)
+	// assert av.stack_last_popped().eq(asserts.make_array_value('[1, 2, 3]')!) == m.make_value(true)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -205,18 +208,18 @@ fn test_chunk_state_of_expressions_in_array_init_expression() ! {
 	// 0096
 	assert chunk.code[offset + 96..offset + 97] == [u8(OpCode.return)]
 
-	assert chunk.constants[const_offset + 3] == Value(1)
-	assert chunk.constants[const_offset + 4] == Value(2)
-	assert chunk.constants[const_offset + 5] == Value(3)
-	assert chunk.constants[const_offset + 6] == Value(4)
-	assert chunk.constants[const_offset + 7] == Value(5)
-	assert chunk.constants[const_offset + 8] == Value(6)
+	assert chunk.constants[const_offset + 3] == m.make_value(1)
+	assert chunk.constants[const_offset + 4] == m.make_value(2)
+	assert chunk.constants[const_offset + 5] == m.make_value(3)
+	assert chunk.constants[const_offset + 6] == m.make_value(4)
+	assert chunk.constants[const_offset + 7] == m.make_value(5)
+	assert chunk.constants[const_offset + 8] == m.make_value(6)
 
 	asserts.call_and_run(mut av, acl, facts)!
 
 	// TODO:figure out how pointer comparison should work in W.
-	// assert av.stack_last_popped().eq(asserts.make_array_value('[3, -1, 30]')!) == Value(true)
-	assert av.stack_pop() == Value(acl)
+	// assert av.stack_last_popped().eq(asserts.make_array_value('[3, -1, 30]')!) == m.make_value(true)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -260,14 +263,14 @@ fn test_chunk_state_of_empty_array_init_expression() ! {
 	// 0024
 	assert chunk.code[offset + 24..offset + 25] == [u8(OpCode.return)]
 
-	assert chunk.constants[const_offset + 0] == Value(0) // len
-	assert chunk.constants[const_offset + 1] == Value(0) // cap
+	assert chunk.constants[const_offset + 0] == m.make_value(0) // len
+	assert chunk.constants[const_offset + 1] == m.make_value(0) // cap
 
 	asserts.call_and_run(mut av, acl, facts)!
 
 	// TODO:figure out how pointer comparison should work in W.
-	// assert av.stack_last_popped().eq(asserts.make_array_value('[]int{}')!) == Value(true)
-	assert av.stack_pop() == Value(acl)
+	// assert av.stack_last_popped().eq(asserts.make_array_value('[]int{}')!) == m.make_value(true)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -281,9 +284,9 @@ fn test_array_init_empty_in_program() {
 
 fn test_array_init_script_mode_len() {
 	code_and_result := {
-		'a := []int{}; a.len':               Value(0)
-		'a := [1, 2, 3]; a.len':             Value(3)
-		'a := [1 + 2, 3 * 4, 5 + 6]; a.len': Value(3)
+		'a := []int{}; a.len':               m.make_value(0)
+		'a := [1, 2, 3]; a.len':             m.make_value(3)
+		'a := [1 + 2, 3 * 4, 5 + 6]; a.len': m.make_value(3)
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }

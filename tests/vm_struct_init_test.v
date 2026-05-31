@@ -1,5 +1,8 @@
-import w.bytecode { OpCode, Struct, Value }
+import w.bytecode { OpCode, Struct }
 import w.asserts
+import w.vm
+
+const m = &vm.Memory{}
 
 fn test_chunk_state_of_struct_with_one_field() {
 	code := 'struct Struct{f1 int}; s :: Struct{}'
@@ -32,9 +35,10 @@ fn test_chunk_state_of_struct_with_one_field() {
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(Struct.create(acl.fun.chunk.constants[const_offset + 0].wstring_to_vstring(),
-		acl.fun.chunk.constants[const_offset + 1], acl.fun.chunk.constants[const_offset + 2]))
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == av.make_value(Struct.create(acl.fun.chunk.constants[
+		const_offset + 0].wstring_to_vstring(), acl.fun.chunk.constants[const_offset + 1],
+		acl.fun.chunk.constants[const_offset + 2]))
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -69,9 +73,10 @@ fn test_chunk_state_of_struct_with_one_field_one_init() {
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(Struct.create(acl.fun.chunk.constants[const_offset + 0].wstring_to_vstring(),
-		acl.fun.chunk.constants[const_offset + 1], acl.fun.chunk.constants[const_offset + 2]))
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == av.make_value(Struct.create(acl.fun.chunk.constants[
+		const_offset + 0].wstring_to_vstring(), acl.fun.chunk.constants[const_offset + 1],
+		acl.fun.chunk.constants[const_offset + 2]))
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -112,9 +117,10 @@ fn test_chunk_state_of_struct_with_two_fields_one_init() {
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(Struct.create(acl.fun.chunk.constants[const_offset + 0].wstring_to_vstring(),
-		acl.fun.chunk.constants[const_offset + 1], acl.fun.chunk.constants[const_offset + 2],
-		acl.fun.chunk.constants[const_offset + 3], acl.fun.chunk.constants[const_offset + 4]))
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == av.make_value(Struct.create(acl.fun.chunk.constants[
+		const_offset + 0].wstring_to_vstring(), acl.fun.chunk.constants[const_offset + 1],
+		acl.fun.chunk.constants[const_offset + 2], acl.fun.chunk.constants[const_offset + 3],
+		acl.fun.chunk.constants[const_offset + 4]))
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }

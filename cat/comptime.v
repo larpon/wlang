@@ -372,7 +372,7 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	}
 
 	// already handled under this alias
-	if _ := c.facts.modules[alias] {
+	if alias in c.facts.modules {
 		return
 	}
 
@@ -931,7 +931,7 @@ fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId)
 	if cond_expr is ast.IdentExpr {
 		obj, _ := c.facts.find_object(cond_expr.value, ScopeKey.from_id(code_ast.scope_id))
 		if obj == none {
-			if _ := c.facts.defines[cond_expr.value] {
+			if cond_expr.value in c.facts.defines {
 				// Give a nice error for `$if <ident> { ... }` compiled with `-d <ident>`
 				return error('(${@FILE_LINE}) `\$if ${cond_expr.value} { ... }` is not allowed for `-d ${cond_expr.value}` defines. Use `\$if @d.${cond_expr.value} { ... }` instead')
 			}
@@ -952,7 +952,13 @@ fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId)
 
 	wtrace := c.wtrace.bump_level()
 
-	mut nc := vm.make_compiler(vm.CompilerConfig{ wtrace: wtrace, facts: c.facts, mode: .comptime })
+	memory := &vm.Memory{}
+	mut nc := vm.make_compiler(vm.CompilerConfig{
+		wtrace: wtrace
+		facts:  c.facts
+		memory: memory
+		mode:   .comptime
+	})
 	// Exclude AssertStmts (runtime-only) and fn main (its body may reference
 	// not-yet-resolved module members that would panic the temporary compiler).
 	mut clone_body := []ast.StmtId{}
@@ -992,15 +998,18 @@ fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId)
 		}
 	}
 	nc.shutdown()
-	mut v := vm.make(wtrace: wtrace)
+	mut v := vm.make(wtrace: wtrace, facts: c.facts, memory: memory)
+	defer {
+		v.shutdown()
+	}
 	v.run(closure) or {
 		return error('(${@FILE_LINE}) comptime (`\$if`) execution of "${closure.fun.name}" failed: ${err.msg()}')
 	}
 	value := v.stack_last_popped()
-	if value !is bool {
+	if value.type != .bool {
 		return error('(${@FILE_LINE}) resulting value of comptime `\$if` condition is not a bool')
 	}
-	return value as bool
+	return value.as_bool()
 }
 
 // comptime_load returns an array of `ast.AST` `ast.Stmt` nodes loaded from the file (`string`) argument of `$load`.
@@ -1179,9 +1188,11 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 			// Clone the AST, append the call, compile it, run it, get the value it leaves on the stack
 			// TODO: the compile should probably only handle true const nodes, e.g. not `x := y`
 			// OPTIMIZE: Hard to cache all this, think of something at a later point in time
+			memory := &vm.Memory{}
 			mut nc := vm.make_compiler(vm.CompilerConfig{
 				wtrace: wtrace
 				facts:  c.facts
+				memory: memory
 				mode:   .comptime
 			})
 			// AssertStmts are runtime-only; skip them in the comptime clone to avoid
@@ -1216,7 +1227,10 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 			closure := bc.Closure{
 				fun: func
 			}
-			mut v := vm.make(wtrace: wtrace)
+			mut v := vm.make(wtrace: wtrace, facts: c.facts, memory: memory)
+			defer {
+				v.shutdown()
+			}
 			v.run(closure) or {
 				return error('(${@FILE_LINE}) comptime (`\$run`) execution "${closure.fun.name}" failed: ${err.msg()}')
 			}
@@ -1254,9 +1268,11 @@ fn (mut c Cat) comptime_eval_block_to_literal(mut code_ast ast.AST, result_expr 
 	prim := final_type as types.Primitive
 
 	wtrace := c.wtrace.bump_level()
+	memory := &vm.Memory{}
 	mut nc := vm.make_compiler(vm.CompilerConfig{
 		wtrace: wtrace
 		facts:  c.facts
+		memory: memory
 		mode:   .comptime
 	})
 	mut clone_body := []ast.StmtId{}
@@ -1301,7 +1317,10 @@ fn (mut c Cat) comptime_eval_block_to_literal(mut code_ast ast.AST, result_expr 
 			num_locals: num_locals
 		}
 	}
-	mut v := vm.make(wtrace: wtrace)
+	mut v := vm.make(wtrace: wtrace, facts: c.facts, memory: memory)
+	defer {
+		v.shutdown()
+	}
 	v.run(closure) or {
 		return error('(${@FILE_LINE}) comptime evaluation of `\$if`-expression branch failed: ${err.msg()}')
 	}
@@ -1320,7 +1339,7 @@ fn bytecode_value_to_basic_lit(mut code_ast ast.AST, prim types.Primitive, value
 	} else {
 		return error('(${@FILE_LINE}) unsupported comptime result type "${prim.ident()}"')
 	}
-	lit_value := if kind == .bool { (value as bool).str() } else { value.literal() }
+	lit_value := if kind == .bool { value.as_bool().str() } else { value.literal() }
 	return code_ast.make_expr(ast.BasicLitExpr{
 		pos:   pos
 		kind:  kind

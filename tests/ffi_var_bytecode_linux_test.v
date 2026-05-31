@@ -1,8 +1,11 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 import w.asserts { ErrorMatch }
-import w.bytecode { FFISymbol, OpCode, Value }
+import w.bytecode { FFISymbol, OpCode }
+import w.vm
 import w.types
+
+const m = &vm.Memory{}
 
 fn test_chunk_state_ffi_var_read_emits_read_ffi_var() {
 	$if linux {
@@ -25,7 +28,7 @@ fn test_chunk_state_ffi_var_read_emits_read_ffi_var() {
 		assert acl.fun.chunk.code[offset + 6..offset + 7] == [u8(OpCode.return)]
 
 		assert acl.fun.chunk.constants.len == const_offset + 1
-		sym := acl.fun.chunk.constants[const_offset + 0] as FFISymbol
+		sym := acl.fun.chunk.constants[const_offset + 0].as_ffi_symbol()
 		assert sym.name == 'optind'
 		assert sym.foreign.symbol == 'optind'
 		assert sym.type is types.Primitive
@@ -62,11 +65,11 @@ fn test_chunk_state_ffi_var_write_emits_write_ffi_var() {
 		assert acl.fun.chunk.code[offset + 10..offset + 11] == [u8(OpCode.return)]
 
 		assert acl.fun.chunk.constants.len == const_offset + 2
-		sym := acl.fun.chunk.constants[const_offset + 0] as FFISymbol
+		sym := acl.fun.chunk.constants[const_offset + 0].as_ffi_symbol()
 		assert sym.name == 'optind'
 		assert sym.foreign.symbol == 'optind'
 		assert !sym.is_fn()
-		assert acl.fun.chunk.constants[const_offset + 1] == Value(7)
+		assert acl.fun.chunk.constants[const_offset + 1] == m.make_value(7)
 	}
 }
 
@@ -102,12 +105,12 @@ fn test_chunk_state_ffi_var_read_then_write() {
 		assert acl.fun.chunk.code[offset + 16..offset + 17] == [u8(OpCode.return)]
 
 		assert acl.fun.chunk.constants.len == const_offset + 3
-		write_sym := acl.fun.chunk.constants[const_offset + 0] as FFISymbol
-		read_sym := acl.fun.chunk.constants[const_offset + 1] as FFISymbol
+		write_sym := acl.fun.chunk.constants[const_offset + 0].as_ffi_symbol()
+		read_sym := acl.fun.chunk.constants[const_offset + 1].as_ffi_symbol()
 		assert write_sym.name == 'optind'
 		assert read_sym.name == 'optind'
 		assert write_sym.foreign.symbol == read_sym.foreign.symbol
-		assert acl.fun.chunk.constants[const_offset + 2] == Value(1)
+		assert acl.fun.chunk.constants[const_offset + 2] == m.make_value(1)
 	}
 }
 
@@ -120,7 +123,7 @@ fn test_chunk_state_ffi_var_explicit_symbol() {
 		const_offset := asserts.context_init_constants_count(acl.fun.chunk)
 
 		assert acl.fun.chunk.constants.len == const_offset + 1
-		sym := acl.fun.chunk.constants[const_offset + 0] as FFISymbol
+		sym := acl.fun.chunk.constants[const_offset + 0].as_ffi_symbol()
 		assert sym.name == 'stdout'
 		assert sym.foreign.symbol == '__stdoutp'
 		assert !sym.is_fn()
@@ -136,7 +139,7 @@ fn test_chunk_state_ffi_var_getter_form() {
 		const_offset := asserts.context_init_constants_count(acl.fun.chunk)
 
 		assert acl.fun.chunk.constants.len == const_offset + 1
-		sym := acl.fun.chunk.constants[const_offset + 0] as FFISymbol
+		sym := acl.fun.chunk.constants[const_offset + 0].as_ffi_symbol()
 		assert sym.name == 'errno'
 		assert sym.foreign.symbol == '__errno_location'
 		assert sym.foreign.is_getter
@@ -196,7 +199,7 @@ fn test_ffi_var_getter_equality_distinguishes_getter_from_direct() {
 		symbol:    'x'
 		is_getter: true
 	})
-	assert Value(direct).eq(Value(direct)) == Value(true)
-	assert Value(getter).eq(Value(getter)) == Value(true)
-	assert Value(direct).eq(Value(getter)) == Value(false), 'getter and direct FFISymbols must not compare equal'
+	assert m.make_value(direct).eq(m.make_value(direct)) == m.make_value(true)
+	assert m.make_value(getter).eq(m.make_value(getter)) == m.make_value(true)
+	assert m.make_value(direct).eq(m.make_value(getter)) == m.make_value(false), 'getter and direct FFISymbols must not compare equal'
 }

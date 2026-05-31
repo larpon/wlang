@@ -1,5 +1,8 @@
 import w.bytecode { OpCode }
 import w.asserts
+import w.vm
+
+const m = &vm.Memory{}
 
 fn test_chunk_state_of_for_loop_with_continue() {
 	code := 'for { continue }'
@@ -32,7 +35,7 @@ fn test_chunk_state_of_for_loop_with_continue() {
 	// Infinite loop, so we do not run the code
 	// asserts.call_and_run(mut av, acl, facts)!
 	//
-	// assert av.stack_last_popped() == Value(true) // the de-sugared `true` in `for true {`
-	// assert av.stack_pop() == Value(acl)
+	// assert av.stack_last_popped() == m.make_value(true) // the de-sugared `true` in `for true {`
+	// assert av.stack_pop() == av.make_value(acl)
 	// assert av.stack_ip == 0
 }

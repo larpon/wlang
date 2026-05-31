@@ -1,5 +1,8 @@
-import w.bytecode { OpCode, Value }
+import w.bytecode { OpCode }
 import w.asserts
+import w.vm
+
+const m = &vm.Memory{}
 
 fn test_chunk_state_of_struct_with_one_field_one_method_no_receiver_use() {
 	code := 'struct Struct{f1 int}; fn (s Struct) m1() int { return 42 }; st :: Struct{}; st.f1; st.m1()'
@@ -53,7 +56,7 @@ fn test_chunk_state_of_struct_with_one_field_one_method_no_receiver_use() {
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(42)
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == m.make_value(42)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }

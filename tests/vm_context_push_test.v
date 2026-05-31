@@ -1,5 +1,8 @@
-import w.bytecode { OpCode, Value }
+import w.bytecode { OpCode }
 import w.asserts
+import w.vm
+
+const m = &vm.Memory{}
 
 fn test_chunk_state_of_context_push() {
 	code := 'push_context { context.user_index = 1 }; context.user_index'
@@ -29,7 +32,7 @@ fn test_chunk_state_of_context_push() {
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(0)
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == m.make_value(0)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }

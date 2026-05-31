@@ -1,5 +1,8 @@
-import w.bytecode { OpCode, Value }
+import w.bytecode { OpCode }
 import w.asserts
+import w.vm
+
+const m = &vm.Memory{}
 
 fn test_chunk_state_of_struct_with_one_field_access() {
 	code := 'struct Struct{f1 int}; s :: Struct{}; s.f1 = 1; s.f1'
@@ -51,7 +54,7 @@ fn test_chunk_state_of_struct_with_one_field_access() {
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(1)
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == m.make_value(1)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }

@@ -1,5 +1,8 @@
-import w.bytecode { OpCode, Value }
+import w.bytecode { OpCode }
 import w.asserts
+import w.vm
+
+const m = &vm.Memory{}
 
 fn test_chunk_state_of_context_method_call() {
 	code := 'context.user_index = 5; context.test_method()'
@@ -27,7 +30,7 @@ fn test_chunk_state_of_context_method_call() {
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(6)
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == m.make_value(6)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }

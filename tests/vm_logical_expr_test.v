@@ -1,16 +1,19 @@
-import w.bytecode { OpCode, Value }
+import w.bytecode { OpCode }
 import w.asserts
+import w.vm
+
+const m = &vm.Memory{}
 
 fn test_last_popped_values_of_logical_expressions() {
 	code_and_result_last_pop := {
-		'false || true':  Value(true)
-		'true || false':  Value(true)
-		'false || false': Value(false)
-		'true || true':   Value(true)
-		'false && true':  Value(false)
-		'true && false':  Value(false)
-		'false && false': Value(false)
-		'true && true':   Value(true)
+		'false || true':  m.make_value(true)
+		'true || false':  m.make_value(true)
+		'false || false': m.make_value(false)
+		'true || true':   m.make_value(true)
+		'false && true':  m.make_value(false)
+		'true && false':  m.make_value(false)
+		'false && false': m.make_value(false)
+		'true && true':   m.make_value(true)
 	}
 	asserts.expect_last_popped_value(code_and_result_last_pop)!
 }
@@ -42,8 +45,8 @@ fn test_chunk_state_of_logical_or_expression_1() {
 	assert acl.fun.chunk.constants.len == const_offset + 0
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(true)
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == m.make_value(true)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -74,8 +77,8 @@ fn test_chunk_state_of_logical_or_expression_2() {
 	assert acl.fun.chunk.constants.len == const_offset + 0
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(true)
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == m.make_value(true)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -106,8 +109,8 @@ fn test_chunk_state_of_logical_or_expression_3() {
 	assert acl.fun.chunk.constants.len == const_offset + 0
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(false)
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == m.make_value(false)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -138,8 +141,8 @@ fn test_chunk_state_of_logical_and_expression_1() {
 	assert acl.fun.chunk.constants.len == const_offset + 0
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(false)
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == m.make_value(false)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -170,8 +173,8 @@ fn test_chunk_state_of_logical_and_expression_2() {
 	assert acl.fun.chunk.constants.len == const_offset + 0
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(true)
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == m.make_value(true)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
@@ -202,7 +205,7 @@ fn test_chunk_state_of_logical_and_expression_3() {
 	assert acl.fun.chunk.constants.len == const_offset + 0
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == Value(false)
-	assert av.stack_pop() == Value(acl)
+	assert av.stack_last_popped() == m.make_value(false)
+	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }

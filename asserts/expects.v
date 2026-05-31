@@ -70,7 +70,7 @@ fn compile_code_to_vm_closure(source_code string, name string) !bc.Closure {
 		source: source_code
 		type:   .code
 	}
-	mut closure, _ := code.compile(code.Config{ input: input })!
+	mut closure, _, _ := code.compile(code.Config{ input: input })!
 	closure.fun.name = name
 	return closure
 }
@@ -87,7 +87,7 @@ fn compile_code(source_code string, opts CompileCodeOptions) !(vm.VM, bc.Closure
 		type:   .code
 	}
 
-	mut closure, facts := code.compile(code.Config{
+	mut closure, facts, memory := code.compile(code.Config{
 		input:     input
 		vm_config: vm.Config{
 			enable_backtrace: opts.enable_backtrace
@@ -99,6 +99,7 @@ fn compile_code(source_code string, opts CompileCodeOptions) !(vm.VM, bc.Closure
 		leave_stack_on_last_return: true
 		enable_backtrace:           opts.enable_backtrace
 		facts:                      facts
+		memory:                     memory
 	)
 
 	return v, closure, facts
