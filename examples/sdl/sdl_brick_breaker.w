@@ -9,6 +9,12 @@
 //   P              : pause toggle
 //   R              : restart from title at any time
 //   ESC            : quit
+//
+// Power-ups:
+//   E (green)  : Expand paddle for a few seconds
+//   S (cyan)   : Slow the ball(s) for a few seconds
+//   L (red)    : +1 life
+//   M (yellow) : Multiple balls
 
 libsdl :: $library './libSDL3.so'
 libc :: $system_library 'libc'
@@ -198,8 +204,11 @@ field_top :: 70
 
 paddle_y :: 555
 paddle_h :: 12
+base_paddle_w :: f32(100)
+expand_paddle_w :: f32(160)
 
 ball_size :: 12
+max_balls :: 8
 
 start_lives :: 3
 
@@ -219,29 +228,105 @@ state_pause :: 2
 state_gameover :: 3
 state_clear :: 4
 
-struct Ball {
-	x     f32
-	y     f32
-	vx    f32
-	vy    f32
-	speed f32
-	stuck bool
+struct GameState {
+	score        int = 0
+	level        int = 1
+	lives        int = start_lives
+	combo        int = 1
+	best_combo   int = 1
+	state        int = state_title
+	shake        f32 = 0.0
+	flash        f32 = 0.0
+	expand_timer f32 = 0.0
+	slow_timer   f32 = 0.0
+	paddle_x     f32 = f32(win_w / 2 - 50)
+	paddle_w     f32 = base_paddle_w
 }
 
-fn make_ball(paddle_x f32, paddle_w f32, speed f32) &Ball {
-	b := &Ball{
-		x:     paddle_x + paddle_w * 0.5
-		y:     f32(paddle_y) - f32(ball_size)
-		vx:    0.0
-		vy:    0.0
-		speed: speed
-		stuck: true
+struct Ball {
+	x      f32
+	y      f32
+	vx     f32
+	vy     f32
+	speed  f32
+	stuck  bool
+	active bool
+}
+
+fn reset_balls(balls []Ball, paddle_x f32, paddle_w f32, speed f32) {
+	for i := 0; i < balls.len; i++ {
+		balls[i].active = false
+		balls[i].stuck = false
 	}
-	return b
+	balls[0].x = paddle_x + paddle_w * 0.5
+	balls[0].y = f32(paddle_y) - f32(ball_size)
+	balls[0].vx = 0.0
+	balls[0].vy = 0.0
+	balls[0].speed = speed
+	balls[0].stuck = true
+	balls[0].active = true
+}
+
+fn count_active_balls(balls []Ball) int {
+	n := 0
+	for i := 0; i < balls.len; i++ {
+		if balls[i].active {
+			n = n + 1
+		}
+	}
+	return n
+}
+
+fn first_active_ball(balls []Ball) int {
+	idx := -1
+	for i := 0; i < balls.len; i++ {
+		if balls[i].active {
+			idx = i
+			break
+		}
+	}
+	return idx
+}
+
+fn spawn_extras(balls []Ball, src int, want int) {
+	added := 0
+	s := balls[src].speed
+	for i := 0; i < balls.len; i++ {
+		if added >= want {
+			break
+		}
+		if balls[i].active {
+			continue
+		}
+		ang := fsigned() * 0.9
+		balls[i].active = true
+		balls[i].stuck = false
+		balls[i].x = balls[src].x
+		balls[i].y = balls[src].y
+		balls[i].speed = s
+		balls[i].vx = s * sinf_approx(ang)
+		balls[i].vy = -s * cosf_approx(ang)
+
+		if balls[i].vy > -s * 0.4 {
+			balls[i].vy = -s * 0.4
+		}
+		added = added + 1
+	}
+}
+
+fn scale_ball_speeds(balls []Ball, factor f32) {
+	for i := 0; i < balls.len; i++ {
+		if balls[i].active {
+			balls[i].vx = balls[i].vx * factor
+			balls[i].vy = balls[i].vy * factor
+			balls[i].speed = balls[i].speed * factor
+		}
+	}
 }
 
 max_particles :: 240
 max_stars :: 80
+max_powerups :: 16
 
 struct Particle {
 	x        f32
@@ -262,6 +347,124 @@ struct Star {
 	speed f32
 	phase f32
 	base  u8
+}
+
+// ---------------- Power-ups ----------------
+
+pup_expand :: 0
+pup_slow :: 1
+pup_life :: 2
+pup_multi :: 3
+pup_kinds :: 4
+
+pup_w :: f32(28)
+pup_h :: f32(14)
+pup_fall :: f32(140)
+pup_drop_pct :: 18
+
+expand_dur :: f32(9.0)
+slow_dur :: f32(8.0)
+slow_factor :: f32(0.6)
+
+struct Powerup {
+	x      f32
+	y      f32
+	kind   int
+	active bool
+}
+
+pup_letters :: [pup_kinds]string{'E', 'S', 'L', 'M'}
+
+fn pup_color(kind int, channel int) u8 {
+	if kind == pup_expand {
+		if channel == 0 {
+			return 80
+		}
+		if channel == 1 {
+			return 220
+		}
+		return 90
+	}
+	if kind == pup_slow {
+		if channel == 0 {
+			return 80
+		}
+		if channel == 1 {
+			return 200
+		}
+		return 240
+	}
+	if kind == pup_life {
+		if channel == 0 {
+			return 240
+		}
+		if channel == 1 {
+			return 90
+		}
+		return 110
+	}
+	// pup_multi
+	if channel == 0 {
+		return 245
+	}
+	if channel == 1 {
+		return 220
+	}
+	return 90
+}
+
+fn try_spawn_powerup(powerups []Powerup, x f32, y f32) {
+	if iabs(rand()) % 100 >= pup_drop_pct {
+		return
+	}
+	for i := 0; i < powerups.len; i++ {
+		if !powerups[i].active {
+			powerups[i].active = true
+			powerups[i].x = x - pup_w * 0.5
+			powerups[i].y = y - pup_h * 0.5
+			powerups[i].kind = iabs(rand()) % pup_kinds
+			return
+		}
+	}
+}
+
+fn update_powerups(powerups []Powerup, dt f32) {
+	for i := 0; i < powerups.len; i++ {
+		if powerups[i].active {
+			powerups[i].y = powerups[i].y + pup_fall * dt
+			if powerups[i].y > f32(win_h) {
+				powerups[i].active = false
+			}
+		}
+	}
+}
+
+fn reset_powerups(powerups []Powerup) {
+	for i := 0; i < powerups.len; i++ {
+		powerups[i].active = false
+	}
+}
+
+fn catch_powerup(powerups []Powerup, paddle_x f32, paddle_w f32) int {
+	for i := 0; i < powerups.len; i++ {
+		if !powerups[i].active {
+			continue
+		}
+		py := powerups[i].y
+		if py + pup_h < f32(paddle_y) {
+			continue
+		}
+		if py > f32(paddle_y) + f32(paddle_h) {
+			continue
+		}
+		px := powerups[i].x
+		if px + pup_w >= paddle_x && px <= paddle_x + paddle_w {
+			kind := powerups[i].kind
+			powerups[i].active = false
+			return kind
+		}
+	}
+	return -1
 }
 
 // ---------------- Drawing primitives ----------------
@@ -359,6 +562,27 @@ fn draw_hud(ren &SDL_Renderer, score int, level int, lives int, combo int, best_
 	}
 }
 
+fn draw_powerup_status(ren &SDL_Renderer, expand_timer f32, slow_timer f32) {
+	x := f32(420)
+	if expand_timer > 0.0 {
+		draw_solid(ren, x, 10.0, 18.0, 18.0, 80, 220, 90, 255)
+		SDL_SetRenderDrawColor(ren, 20, 20, 30, 255)
+		SDL_RenderDebugText(ren, x + 6.0, 14.0, c'E')
+		SDL_SetRenderDrawColor(ren, 255, 255, 255, 255)
+		t := int_to_str(int(expand_timer + 0.5), 2)
+		SDL_RenderDebugText(ren, x + 22.0, 14.0, t.str)
+		x = x + 60.0
+	}
+	if slow_timer > 0.0 {
+		draw_solid(ren, x, 10.0, 18.0, 18.0, 80, 200, 240, 255)
+		SDL_SetRenderDrawColor(ren, 20, 20, 30, 255)
+		SDL_RenderDebugText(ren, x + 6.0, 14.0, c'S')
+		SDL_SetRenderDrawColor(ren, 255, 255, 255, 255)
+		t := int_to_str(int(slow_timer + 0.5), 2)
+		SDL_RenderDebugText(ren, x + 22.0, 14.0, t.str)
+	}
+}
+
 fn draw_paddle(ren &SDL_Renderer, paddle_x f32, paddle_w f32, ox f32, oy f32) {
 	draw_solid(ren, paddle_x + ox, f32(paddle_y) + oy, paddle_w, f32(paddle_h), 230, 230, 250, 255)
 	draw_solid(ren, paddle_x + 2.0 + ox, f32(paddle_y) + 2.0 + oy, paddle_w - 4.0, 3.0, 120, 180, 255, 255)
@@ -367,9 +591,7 @@ fn draw_paddle(ren &SDL_Renderer, paddle_x f32, paddle_w f32, ox f32, oy f32) {
 // 12x12 pixel ball silhouette
 ball_row_widths :: [ball_size]int{4, 8, 10, 10, 12, 12, 12, 12, 10, 10, 8, 4}
 
-fn draw_ball(ren &SDL_Renderer, ball &Ball, ox f32, oy f32) {
-	bx := ball.x + ox
-	by := ball.y + oy
+fn draw_ball_at(ren &SDL_Renderer, bx f32, by f32) {
 	for r := 0; r < ball_row_widths.len; r++ {
 		w := f32(ball_row_widths[r])
 		xo := (f32(ball_size) - w) * 0.5
@@ -377,6 +599,36 @@ fn draw_ball(ren &SDL_Renderer, ball &Ball, ox f32, oy f32) {
 	}
 	// Specular highlight
 	draw_solid(ren, bx + 3.0, by + 2.0, 2.0, 2.0, 255, 255, 255, 255)
+}
+
+fn draw_balls(ren &SDL_Renderer, balls []Ball, ox f32, oy f32) {
+	for i := 0; i < balls.len; i++ {
+		if balls[i].active {
+			draw_ball_at(ren, balls[i].x + ox, balls[i].y + oy)
+		}
+	}
+}
+
+fn draw_powerups(ren &SDL_Renderer, powerups []Powerup, ox f32, oy f32) {
+	for i := 0; i < powerups.len; i++ {
+		if !powerups[i].active {
+			continue
+		}
+		kind := powerups[i].kind
+		cr := pup_color(kind, 0)
+		cg := pup_color(kind, 1)
+		cb := pup_color(kind, 2)
+		px := powerups[i].x + ox
+		py := powerups[i].y + oy
+		draw_solid(ren, px, py, pup_w, pup_h, cr, cg, cb, 255)
+		draw_solid(ren, px, py, pup_w, 2.0,
+			u8_clamp(int(cr) + 50), u8_clamp(int(cg) + 50), u8_clamp(int(cb) + 50), 255)
+		draw_solid(ren, px, py + pup_h - 2.0, pup_w, 2.0,
+			u8_clamp(int(cr) - 40), u8_clamp(int(cg) - 40), u8_clamp(int(cb) - 40), 255)
+		SDL_SetRenderDrawColor(ren, 20, 20, 30, 255)
+		SDL_RenderDebugText(ren, px + pup_w * 0.5 - 3.0, py + pup_h * 0.5 - 4.0,
+			pup_letters[kind].str)
+	}
 }
 
 fn draw_title_screen(ren &SDL_Renderer) {
@@ -491,12 +743,10 @@ fn spawn_death_particles(particles []Particle, x f32, y f32) {
 	}
 }
 
-fn spawn_ball_trail(particles []Particle, ball &Ball) {
-	cx := ball.x + f32(ball_size) * 0.5
-	cy := ball.y + f32(ball_size) * 0.5
+fn spawn_ball_trail(particles []Particle, cx f32, cy f32, vx f32, vy f32) {
 	jx := fsigned() * 0.6
 	jy := fsigned() * 0.6
-	spawn_particle(particles, cx + jx, cy + jy, ball.vx * -0.05, ball.vy * -0.05,
+	spawn_particle(particles, cx + jx, cy + jy, vx * -0.05, vy * -0.05,
 		0.22, 3.0, 255, 240, 120)
 }
 
@@ -506,6 +756,17 @@ fn spawn_brick_flash(particles []Particle, x f32, y f32) {
 		jy := fsigned() * 4.0
 		spawn_particle(particles, x + jx, y + jy, 0.0, 0.0, 0.18, 6.0, 255, 255,
 			220)
+	}
+}
+
+fn spawn_powerup_sparks(particles []Particle, x f32, y f32, cr u8, cg u8, cb u8) {
+	for i := 0; i < 10; i++ {
+		ang := fsigned() * pi
+		spd := 60.0 + frand() * 140.0
+		vx := sinf_approx(ang) * spd
+		vy := cosf_approx(ang) * spd - 80.0
+		life := 0.35 + frand() * 0.4
+		spawn_particle(particles, x, y, vx, vy, life, 3.0, cr, cg, cb)
 	}
 }
 
@@ -601,28 +862,29 @@ fn count_alive(alive []int) int {
 
 // ---------------- Composite frame renderer ----------------
 
-fn render_frame(ren &SDL_Renderer, alive []int, stars []Star, particles []Particle,
-	paddle_x f32, paddle_w f32, ball &Ball,
-	score int, level int, lives int, combo int, best_combo int, state int, shake f32, flash f32) {
+fn render_frame(ren &SDL_Renderer, gs &GameState, alive []int, stars []Star,
+	particles []Particle, powerups []Powerup, balls []Ball) {
 
 	SDL_SetRenderDrawColor(ren, 0, 0, 0, 255)
 	SDL_RenderClear(ren)
 
-	ox := fsigned() * shake
-	oy := fsigned() * shake
+	ox := fsigned() * gs.shake
+	oy := fsigned() * gs.shake
 
 	draw_background(ren, ox, oy)
 	draw_stars(ren, stars, ox, oy)
-	draw_hud(ren, score, level, lives, combo, best_combo)
+	draw_hud(ren, gs.score, gs.level, gs.lives, gs.combo, gs.best_combo)
+	draw_powerup_status(ren, gs.expand_timer, gs.slow_timer)
 
 	draw_solid(ren, 0.0 + ox, f32(play_top) + oy, f32(win_w), 2.0, 70, 80, 130, 255)
 
 	draw_bricks(ren, alive, ox, oy)
-	draw_paddle(ren, paddle_x, paddle_w, ox, oy)
-	draw_ball(ren, ball, ox, oy)
+	draw_paddle(ren, gs.paddle_x, gs.paddle_w, ox, oy)
+	draw_balls(ren, balls, ox, oy)
+	draw_powerups(ren, powerups, ox, oy)
 	draw_particles(ren, particles, ox, oy)
-	draw_state_overlay(ren, state)
-	draw_flash(ren, flash)
+	draw_state_overlay(ren, gs.state)
+	draw_flash(ren, gs.flash)
 
 	SDL_RenderPresent(ren)
 }
@@ -720,6 +982,11 @@ fn sfx_death(voices []Voice) {
 
 fn sfx_clear(voices []Voice) {
 	voices.play(wave_pulse, 660.0, 400.0, 0.8, 6.0, 0.45, 0.25)
+}
+
+fn sfx_powerup(voices []Voice) {
+	voices.play(wave_triangle, 440.0, 900.0, 0.7, 8.0, 0.25, 0.5)
+	voices.play(wave_pulse, 660.0, 0.0, 0.4, 12.0, 0.18, 0.25)
 }
 
 fn audio_tick(stream &SDL_AudioStream, buf &void, mix_buf []f32, voices []Voice, dt f32) {
@@ -859,6 +1126,11 @@ fn main() {
 	}
 	init_stars(stars)
 
+	powerups := []Powerup{}
+	for i := 0; i < max_powerups; i++ {
+		powerups << Powerup{}
+	}
+
   // TODO: fix this:
 	// SDL_Event buffer for window-close polling.
   // SDL3 `SDL_Event` is a X-byte union but we only read the leading 32-bit `type` field
@@ -878,23 +1150,20 @@ fn main() {
 
 	keys := SDL_GetKeyboardState(nil)
 
-	state := state_title
-	score := 0
-	level := 1
-	lives := start_lives
-	combo := 1
-	best_combo := 1
+	gs := &GameState{}
 
-	paddle_x := f32(win_w / 2 - 50)
-	paddle_w := f32(100)
+	balls := []Ball{}
+	for i := 0; i < max_balls; i++ {
+		balls << Ball{}
+	}
 
-	ball := make_ball(paddle_x, paddle_w, 360.0)
+	base_speed := f32(360)
+	reset_balls(balls, gs.paddle_x, gs.paddle_w, base_speed)
 
-	reset_field(alive, level)
+	reset_field(alive, gs.level)
 	bricks_alive := count_alive(alive)
 
-	shake := f32(0)
-	flash := f32(0)
+	slow_active := false
 
 	prev_mx := f32(-1)
 	prev_space := false
@@ -941,15 +1210,20 @@ fn main() {
 		prev_r = r_now
 
 		if r_pressed {
-			state = state_title
-			score = 0
-			level = 1
-			lives = start_lives
-			combo = 1
-			best_combo = 1
-			paddle_w = 100.0
-			ball = make_ball(paddle_x, paddle_w, 360.0)
-			reset_field(alive, level)
+			gs.state = state_title
+			gs.score = 0
+			gs.level = 1
+			gs.lives = start_lives
+			gs.combo = 1
+			gs.best_combo = 1
+			gs.paddle_w = base_paddle_w
+			base_speed = 360.0
+			gs.expand_timer = 0.0
+			gs.slow_timer = 0.0
+			slow_active = false
+			reset_powerups(powerups)
+			reset_balls(balls, gs.paddle_x, gs.paddle_w, base_speed)
+			reset_field(alive, gs.level)
 			bricks_alive = count_alive(alive)
 		}
 
@@ -966,7 +1240,7 @@ fn main() {
 			space_pressed = true
 		}
 
-		if state == state_play {
+		if gs.state == state_play {
 			move := f32(0)
 			if keys[key_left] > 0 || keys[key_a] > 0 {
 				move = move - 1.0
@@ -975,116 +1249,202 @@ fn main() {
 				move = move + 1.0
 			}
 			if move != 0.0 {
-				paddle_x = paddle_x + move * 520.0 * dt
+				gs.paddle_x = gs.paddle_x + move * 520.0 * dt
 			}
 			if mouse_moved {
-				paddle_x = mx - paddle_w * 0.5
+				gs.paddle_x = mx - gs.paddle_w * 0.5
 			}
-			if paddle_x < 0.0 {
-				paddle_x = 0.0
+			if gs.paddle_x < 0.0 {
+				gs.paddle_x = 0.0
 			}
-			if paddle_x > f32(win_w) - paddle_w {
-				paddle_x = f32(win_w) - paddle_w
+			if gs.paddle_x > f32(win_w) - gs.paddle_w {
+				gs.paddle_x = f32(win_w) - gs.paddle_w
 			}
 		}
 
-		if state == state_title && space_pressed {
-			state = state_play
-			ball.stuck = true
-			ball.x = paddle_x + paddle_w * 0.5
-			ball.y = f32(paddle_y) - f32(ball_size)
-		} else if state == state_play && p_pressed {
-			state = state_pause
-		} else if state == state_pause && p_pressed {
-			state = state_play
-		} else if state == state_gameover && space_pressed {
-			state = state_title
-			score = 0
-			level = 1
-			lives = start_lives
-			combo = 1
-			best_combo = 1
-			paddle_w = 100.0
-			ball = make_ball(paddle_x, paddle_w, 360.0)
-			reset_field(alive, level)
+		if gs.state == state_title && space_pressed {
+			gs.state = state_play
+		} else if gs.state == state_play && p_pressed {
+			gs.state = state_pause
+		} else if gs.state == state_pause && p_pressed {
+			gs.state = state_play
+		} else if gs.state == state_gameover && space_pressed {
+			gs.state = state_title
+			gs.score = 0
+			gs.level = 1
+			gs.lives = start_lives
+			gs.combo = 1
+			gs.best_combo = 1
+			gs.paddle_w = base_paddle_w
+			base_speed = 360.0
+			gs.expand_timer = 0.0
+			gs.slow_timer = 0.0
+			slow_active = false
+			reset_powerups(powerups)
+			reset_balls(balls, gs.paddle_x, gs.paddle_w, base_speed)
+			reset_field(alive, gs.level)
 			bricks_alive = count_alive(alive)
-		} else if state == state_clear && space_pressed {
-			state = state_play
-			level = level + 1
-			ball.speed = ball.speed + 35.0
-			if ball.speed > 720.0 {
-				ball.speed = 720.0
+		} else if gs.state == state_clear && space_pressed {
+			gs.state = state_play
+			gs.level = gs.level + 1
+			base_speed = base_speed + 35.0
+			if base_speed > 720.0 {
+				base_speed = 720.0
 			}
-			ball.stuck = true
-			ball.x = paddle_x + paddle_w * 0.5
-			ball.y = f32(paddle_y) - f32(ball_size)
-			combo = 1
-			reset_field(alive, level)
+			gs.paddle_w = base_paddle_w
+			gs.expand_timer = 0.0
+			gs.slow_timer = 0.0
+			slow_active = false
+			reset_powerups(powerups)
+			reset_balls(balls, gs.paddle_x, gs.paddle_w, base_speed)
+			gs.combo = 1
+			reset_field(alive, gs.level)
 			bricks_alive = count_alive(alive)
 		}
 
-		if state == state_play {
-			if ball.stuck {
-				ball.x = paddle_x + paddle_w * 0.5
-				ball.y = f32(paddle_y) - f32(ball_size)
-				if space_pressed {
-					ball.stuck = false
-					ball.vx = ball.speed * 0.45
-					ball.vy = -ball.speed * 0.9
-					if frand() < 0.5 {
-						ball.vx = -ball.vx
+		if gs.state == state_play {
+			// Power-up timer decay
+			if gs.expand_timer > 0.0 {
+				gs.expand_timer = gs.expand_timer - dt
+				if gs.expand_timer <= 0.0 {
+					gs.expand_timer = 0.0
+					gs.paddle_w = base_paddle_w
+					if gs.paddle_x > f32(win_w) - gs.paddle_w {
+						gs.paddle_x = f32(win_w) - gs.paddle_w
 					}
-					sfx_launch(voices)
 				}
-			} else {
-				ball.x = ball.x + ball.vx * dt
-				ball.y = ball.y + ball.vy * dt
+			}
+			if gs.slow_timer > 0.0 {
+				gs.slow_timer = gs.slow_timer - dt
+				if gs.slow_timer <= 0.0 {
+					gs.slow_timer = 0.0
+					if slow_active {
+						scale_ball_speeds(balls, 1.0 / slow_factor)
+						slow_active = false
+					}
+				}
+			}
 
-				spawn_ball_trail(particles, ball)
+			update_powerups(powerups, dt)
+
+			// Catch falling power-ups (loop in case of multiple overlaps).
+			caught := catch_powerup(powerups, gs.paddle_x, gs.paddle_w)
+			for caught >= 0 {
+				if caught == pup_expand {
+					if gs.expand_timer <= 0.0 {
+						gs.paddle_w = expand_paddle_w
+						if gs.paddle_x > f32(win_w) - gs.paddle_w {
+							gs.paddle_x = f32(win_w) - gs.paddle_w
+						}
+					}
+					gs.expand_timer = expand_dur
+				} else if caught == pup_slow {
+					if !slow_active {
+						scale_ball_speeds(balls, slow_factor)
+						slow_active = true
+					}
+					gs.slow_timer = slow_dur
+				} else if caught == pup_life {
+					gs.lives = gs.lives + 1
+					if gs.lives > 9 {
+						gs.lives = 9
+					}
+				} else if caught == pup_multi {
+					src := first_active_ball(balls)
+					if src >= 0 {
+						if balls[src].stuck {
+							balls[src].stuck = false
+							s := balls[src].speed
+							balls[src].vx = s * 0.45
+							balls[src].vy = -s * 0.9
+							if frand() < 0.5 {
+								balls[src].vx = -balls[src].vx
+							}
+						}
+						spawn_extras(balls, src, 2)
+					}
+				}
+				cr := pup_color(caught, 0)
+				cg := pup_color(caught, 1)
+				cb := pup_color(caught, 2)
+				spawn_powerup_sparks(particles, gs.paddle_x + gs.paddle_w * 0.5,
+					f32(paddle_y), cr, cg, cb)
+				sfx_powerup(voices)
+				caught = catch_powerup(powerups, gs.paddle_x, gs.paddle_w)
+			}
+
+			// Per-ball physics
+			for bi := 0; bi < balls.len; bi++ {
+				if !balls[bi].active {
+					continue
+				}
+
+				if balls[bi].stuck {
+					balls[bi].x = gs.paddle_x + gs.paddle_w * 0.5
+					balls[bi].y = f32(paddle_y) - f32(ball_size)
+					if space_pressed {
+						balls[bi].stuck = false
+						s := balls[bi].speed
+						balls[bi].vx = s * 0.45
+						balls[bi].vy = -s * 0.9
+						if frand() < 0.5 {
+							balls[bi].vx = -balls[bi].vx
+						}
+						sfx_launch(voices)
+					}
+					continue
+				}
+
+				balls[bi].x = balls[bi].x + balls[bi].vx * dt
+				balls[bi].y = balls[bi].y + balls[bi].vy * dt
+
+				bx_cache := balls[bi].x
+				by_cache := balls[bi].y
+				vx_cache := balls[bi].vx
+				vy_cache := balls[bi].vy
+
+				spawn_ball_trail(particles, bx_cache + f32(ball_size) * 0.5,
+					by_cache + f32(ball_size) * 0.5, vx_cache, vy_cache)
 
 				// Walls
-				if ball.x < 0.0 {
-					ball.x = 0.0
-					ball.vx = -ball.vx
-					shake = shake + 2.0
-					spawn_wall_particles(particles, ball.x, ball.y + f32(ball_size) * 0.5)
+				if balls[bi].x < 0.0 {
+					balls[bi].x = 0.0
+					balls[bi].vx = -balls[bi].vx
+					gs.shake = gs.shake + 2.0
+					spawn_wall_particles(particles, balls[bi].x, balls[bi].y + f32(ball_size) * 0.5)
 					sfx_wall(voices)
 				}
-				if ball.x + f32(ball_size) > f32(win_w) {
-					ball.x = f32(win_w) - f32(ball_size)
-					ball.vx = -ball.vx
-					shake = shake + 2.0
-					spawn_wall_particles(particles, ball.x + f32(ball_size), ball.y + f32(ball_size) * 0.5)
+				if balls[bi].x + f32(ball_size) > f32(win_w) {
+					balls[bi].x = f32(win_w) - f32(ball_size)
+					balls[bi].vx = -balls[bi].vx
+					gs.shake = gs.shake + 2.0
+					spawn_wall_particles(particles, balls[bi].x + f32(ball_size),
+						balls[bi].y + f32(ball_size) * 0.5)
 					sfx_wall(voices)
 				}
-				if ball.y < f32(play_top) {
-					ball.y = f32(play_top)
-					ball.vy = -ball.vy
-					shake = shake + 2.0
-					spawn_wall_particles(particles, ball.x + f32(ball_size) * 0.5, ball.y)
+				if balls[bi].y < f32(play_top) {
+					balls[bi].y = f32(play_top)
+					balls[bi].vy = -balls[bi].vy
+					gs.shake = gs.shake + 2.0
+					spawn_wall_particles(particles, balls[bi].x + f32(ball_size) * 0.5, balls[bi].y)
 					sfx_wall(voices)
 				}
 
-				// Losing condition (ball goes below paddle)
-				if ball.y > f32(win_h) {
-					lives = lives - 1
-					combo = 1
-					shake = shake + 14.0
-					flash = 0.35
-					spawn_death_particles(particles, ball.x + f32(ball_size) * 0.5, f32(paddle_y))
-					sfx_death(voices)
-					if lives <= 0 {
-						state = state_gameover
-					} else {
-						ball = make_ball(paddle_x, paddle_w, ball.speed)
-					}
+				// Ball lost (deactivate; group-level loss handled after the loop)
+				if balls[bi].y > f32(win_h) {
+					spawn_death_particles(particles, balls[bi].x + f32(ball_size) * 0.5, f32(paddle_y))
+					balls[bi].active = false
+					continue
 				}
 
 				// Paddle hit
-				if ball.vy > 0.0 && ball.y + f32(ball_size) >= f32(paddle_y) && ball.y < f32(paddle_y) + f32(paddle_h) {
-					ball_cx := ball.x + f32(ball_size) * 0.5
-					if ball_cx >= paddle_x && ball_cx <= paddle_x + paddle_w {
-						rel := (ball_cx - (paddle_x + paddle_w * 0.5)) / (paddle_w * 0.5)
+				vy_now := balls[bi].vy
+				by_now := balls[bi].y
+				if vy_now > 0.0 && by_now + f32(ball_size) >= f32(paddle_y)
+					&& by_now < f32(paddle_y) + f32(paddle_h) {
+					ball_cx := balls[bi].x + f32(ball_size) * 0.5
+					if ball_cx >= gs.paddle_x && ball_cx <= gs.paddle_x + gs.paddle_w {
+						rel := (ball_cx - (gs.paddle_x + gs.paddle_w * 0.5)) / (gs.paddle_w * 0.5)
 						if rel < -1.0 {
 							rel = -1.0
 						}
@@ -1092,18 +1452,18 @@ fn main() {
 							rel = 1.0
 						}
 						ang := rel * 1.05
-						speed := ball.speed
-						ball.vx = speed * sinf_approx(ang)
-						ball.vy = -speed * cosf_approx(ang)
-						ball.y = f32(paddle_y) - f32(ball_size) - 1.0
-						combo = 1
-						shake = shake + 1.0
+						speed := balls[bi].speed
+						balls[bi].vx = speed * sinf_approx(ang)
+						balls[bi].vy = -speed * cosf_approx(ang)
+						balls[bi].y = f32(paddle_y) - f32(ball_size) - 1.0
+						gs.combo = 1
+						gs.shake = gs.shake + 1.0
 						spawn_paddle_particles(particles, ball_cx, f32(paddle_y))
 						sfx_paddle(voices)
 					}
 				}
 
-				// Brick collision
+				// Brick collision (one brick per ball per frame)
 				hit_row := -1
 				hit_col := -1
 				for r := 0; r < brick_rows; r++ {
@@ -1117,7 +1477,10 @@ fn main() {
 							by := brick_y(r)
 							bw := f32(brick_w)
 							bh := f32(brick_h)
-							if ball.x + f32(ball_size) > bx && ball.x < bx + bw && ball.y + f32(ball_size) > by && ball.y < by + bh {
+							ballx := balls[bi].x
+							bally := balls[bi].y
+							if ballx + f32(ball_size) > bx && ballx < bx + bw
+								&& bally + f32(ball_size) > by && bally < by + bh {
 								hit_row = r
 								hit_col = c
 								break
@@ -1127,8 +1490,8 @@ fn main() {
 				}
 				if hit_row >= 0 {
 					idx := hit_row * brick_cols + hit_col
-					ball_cx := ball.x + f32(ball_size) * 0.5
-					ball_cy := ball.y + f32(ball_size) * 0.5
+					ball_cx := balls[bi].x + f32(ball_size) * 0.5
+					ball_cy := balls[bi].y + f32(ball_size) * 0.5
 					bx := brick_x(hit_col)
 					by := brick_y(hit_row)
 					bw := f32(brick_w)
@@ -1146,58 +1509,79 @@ fn main() {
 						ay = -ay
 					}
 					if ax / bw > ay / bh {
-						ball.vx = -ball.vx
+						balls[bi].vx = -balls[bi].vx
 					} else {
-						ball.vy = -ball.vy
+						balls[bi].vy = -balls[bi].vy
 					}
-					gained := row_score(hit_row) * combo
+					gained := row_score(hit_row) * gs.combo
 					alive[idx] = 0
 					bricks_alive = bricks_alive - 1
-					score = score + gained
-					combo = combo + 1
-					if combo > best_combo {
-						best_combo = combo
+					gs.score = gs.score + gained
+					gs.combo = gs.combo + 1
+					if gs.combo > gs.best_combo {
+						gs.best_combo = gs.combo
 					}
-					shake = shake + 3.5
+					gs.shake = gs.shake + 3.5
 					br_cr := brick_rgb(hit_row, 0)
 					br_cg := brick_rgb(hit_row, 1)
 					br_cb := brick_rgb(hit_row, 2)
 					spawn_brick_particles(particles, bcx, bcy, br_cr, br_cg, br_cb)
 					spawn_brick_flash(particles, bcx, bcy)
 					sfx_brick(voices, hit_row)
+					try_spawn_powerup(powerups, bcx, bcy)
 				}
+			}
 
-				if bricks_alive <= 0 {
-					state = state_clear
-					flash = 0.5
-					sfx_clear(voices)
+			// Resolve group-level outcomes after stepping every ball.
+			if bricks_alive <= 0 {
+				gs.state = state_clear
+				gs.flash = 0.5
+				sfx_clear(voices)
+			} else if count_active_balls(balls) == 0 {
+				gs.lives = gs.lives - 1
+				gs.combo = 1
+				gs.shake = gs.shake + 14.0
+				gs.flash = 0.35
+				sfx_death(voices)
+				if gs.lives <= 0 {
+					gs.state = state_gameover
+				} else {
+					// Drop any active timed effects between attempts.
+					gs.paddle_w = base_paddle_w
+					if gs.paddle_x > f32(win_w) - gs.paddle_w {
+						gs.paddle_x = f32(win_w) - gs.paddle_w
+					}
+					gs.expand_timer = 0.0
+					gs.slow_timer = 0.0
+					slow_active = false
+					reset_powerups(powerups)
+					reset_balls(balls, gs.paddle_x, gs.paddle_w, base_speed)
 				}
 			}
 		}
 
 		// Damping
-		if shake > 0.0 {
-			shake = shake - dt * 28.0
-			if shake < 0.0 {
-				shake = 0.0
+		if gs.shake > 0.0 {
+			gs.shake = gs.shake - dt * 28.0
+			if gs.shake < 0.0 {
+				gs.shake = 0.0
 			}
 		}
-		if flash > 0.0 {
-			flash = flash - dt * 1.8
-			if flash < 0.0 {
-				flash = 0.0
+		if gs.flash > 0.0 {
+			gs.flash = gs.flash - dt * 1.8
+			if gs.flash < 0.0 {
+				gs.flash = 0.0
 			}
 		}
 
 		update_stars(stars, dt)
-		if state == state_play {
+		if gs.state == state_play {
 			update_particles(particles, dt)
 		}
 
 		audio_tick(audio_stream, audio_buf, mix_buf, voices, dt)
 
-		render_frame(ren, alive, stars, particles, paddle_x, paddle_w, ball,
-			score, level, lives, combo, best_combo, state, shake, flash)
+		render_frame(ren, gs, alive, stars, particles, powerups, balls)
 	}
 
 	if audio_stream != nil {
