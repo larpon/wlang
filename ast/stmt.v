@@ -469,7 +469,7 @@ pub:
 	body StmtId
 }
 
-// $import source [as alias]
+// `$import source [as <alias>]`
 // source: IdentExpr (stdlib) or StringExpr (relative path)
 // alias: always non-empty after parsing (defaults to module name for stdlib)
 pub struct ImportStmt {
@@ -477,4 +477,20 @@ pub mut:
 	pos    w.Pos
 	source ExprId
 	alias  string
+}
+
+// `@[<ident>(: <expr>)]`
+pub struct Attribute {
+pub:
+	ident string
+	value ExprId = c_nothing
+}
+
+pub fn (a []Attribute) has(ident string) bool {
+	for attribute in a {
+		if attribute.ident == ident {
+			return true
+		}
+	}
+	return false
 }
