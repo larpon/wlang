@@ -70,6 +70,7 @@ enum AllocatorMode {
 // (Will cause a stack overflow). Use the raw libc shims `mem.c_malloc/c_free/c_realloc`
 alias AllocatorFn = fn (user_data &void, mode AllocatorMode, size u64, ptr &void) &void
 
+@[params]
 struct Allocator {
   on_alloc AllocatorFn
   user_data &void
