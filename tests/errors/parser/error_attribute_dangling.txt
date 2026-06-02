@@ -1,0 +1,3 @@
+error_attribute_dangling.w:1:1: error: (stmt.v:25) attribute(s) "params" can currently only precede `struct` or `union` declarations, got `.eof`
+@[params]
+~

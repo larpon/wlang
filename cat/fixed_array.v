@@ -15,6 +15,10 @@ pub fn (mut c Cat) resolve_fixed_array_sizes(mut code_ast ast.AST) {
 	for i in 1 .. code_ast.exprs.len {
 		mut expr := code_ast.exprs[i]
 		if mut expr is ast.UnionOrStructInitExpr {
+			// NOTE: is this needed?
+			// if expr.type_ident == w.c_deferred_struct_type_ident {
+			// 	continue
+			// }
 			type_opt, _ := c.facts.find_type(expr.type_ident, key)
 			if t := type_opt {
 				resolved := t.unwrap_alias()

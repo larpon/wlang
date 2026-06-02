@@ -1,0 +1,6 @@
+error_attribute_params_omit_struct.w:10:9: error: expected 1 argument, but got 0
+{
+  _ := f()
+        ~
+details:
+Adding a `@[params]` attribute to `Conf` will allow the struct to be omitted (default struct values are then passed)

@@ -125,7 +125,22 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			f.indent--
 			indents = f.indents()
 			keyword := if stmt.is_union { 'union' } else { 'struct' }
-			s += '${indents}${keyword} ${stmt.ident} {\n${fields}}\n'
+			mut attr := ''
+			if !stmt.attributes.is_empty() {
+				mut parts := []string{}
+				for attribute in stmt.attributes {
+					if attribute.ident == '' {
+						continue
+					}
+					if attribute.value != c_nothing {
+						parts << '${attribute.ident}: ${f.expr(a, attribute.value)}'
+					} else {
+						parts << attribute.ident
+					}
+				}
+				attr = '${indents}@[${parts.join('; ')}]\n'
+			}
+			s += '${attr}${indents}${keyword} ${stmt.ident} {\n${fields}}\n'
 		}
 		EnumDeclStmt {
 			mut fields := ''

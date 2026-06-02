@@ -65,6 +65,7 @@ pub mut:
 	anonymous       int
 	decl_stack      []DeclData
 	depth           int
+	attributes      [4]ast.Attribute
 }
 
 pub struct Parser {
@@ -266,6 +267,13 @@ pub fn (mut p Parser) parse() !ast.AST {
 	p.next() // first forward
 	for !p.done() {
 		p.ast.body << p.stmt()
+	}
+
+	if !p.state.attributes.is_empty() {
+		idents := p.state.attributes.collect_idents().join(', ')
+		p.error('(${@FILE_LINE}) dangling attribute(s) "${idents}" at end of input is not allowed. Attributes must precede declarations',
+			pos: p.cur().pos()
+		)
 	}
 
 	return p.ast

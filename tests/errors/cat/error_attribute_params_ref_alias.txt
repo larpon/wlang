@@ -1,0 +1,7 @@
+error_attribute_params_ref_alias.w:8:6: error: `@[params]` struct `Conf` must not be passed by reference
+
+
+fn f(c ConfRef) int {
+     ~
+details:
+use `c Conf` instead of `c ConfRef`

@@ -532,15 +532,63 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 	}
 	tok := p.cur()
 	mut arguments := []ast.ExprId{}
+	mut kv_fields := []ast.KeyValueExpr{}
+	mut kv_mode := false
+	mut kv_start_pos := tok.pos()
 
 	if tok.kind != .rpar {
 		for !p.done() {
-			arguments << p.expr(.lowest)
+			cur := p.cur()
+			// Trailing struct params ("named arguments") syntax: `x(<ident>: <expr>, ...)`
+			if cur.kind == .ident && p.peek(1).kind == .colon {
+				if !kv_mode {
+					kv_start_pos = cur.pos()
+					kv_mode = true
+				}
+				key_tok := cur
+				key_expr := p.ast.make_expr(ast.IdentExpr{
+					pos:      key_tok.pos()
+					value:    key_tok.lexeme
+					scope_id: p.facts.cur_scope_id()
+				})
+				p.next() // consume ident
+				p.expect(.colon) or {
+					return p.error_expr('(${@FILE_LINE}) expected ":" after named argument key: ${err.msg()}',
+						pos: p.cur().pos()
+					)
+				}
+				value_expr := p.expr(.lowest)
+				kv_fields << ast.KeyValueExpr{
+					key:   key_expr
+					value: value_expr
+				}
+			} else {
+				if kv_mode {
+					return p.error_expr('(${@FILE_LINE}) positional argument(s) after named argument(s) is not allowed',
+						pos: cur.pos()
+					)
+				}
+				arguments << p.expr(.lowest)
+			}
 			if p.match(.comma) {
 				continue
 			}
 			break
 		}
+	}
+
+	if kv_mode {
+		if kv_fields.len > w.c_max_fn_parameters {
+			return p.error_expr('(${@FILE_LINE}) named argument list of call is longer than the allowed ${w.c_max_fn_parameters}',
+				pos: start_pos.extend(p.cur().pos())
+			)
+		}
+		arguments << p.ast.make_expr(ast.UnionOrStructInitExpr{
+			pos:             kv_start_pos
+			type_ident:      w.c_deferred_struct_type_ident
+			fields:          kv_fields
+			origin_scope_id: p.facts.cur_scope_id()
+		})
 	}
 
 	if arguments.len > w.c_max_fn_parameters {

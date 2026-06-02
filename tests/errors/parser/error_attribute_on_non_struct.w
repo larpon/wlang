@@ -1,0 +1,3 @@
+@[params]
+fn foo() {
+}

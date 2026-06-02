@@ -8,7 +8,31 @@ import w.token
 import w.types
 
 pub fn (mut p Parser) stmt() ast.StmtId {
-	tok := p.cur()
+	mut tok := p.cur()
+
+	// Attribute `@[<ident>(: <expr>;)]` checks
+	if tok.kind == .at && p.peek(1).kind == .lsbr {
+		attr_start_pos := tok.pos()
+		for tok.kind == .at && p.peek(1).kind == .lsbr {
+			p.attributes() or {
+				return p.error_stmt('(${@FILE_LINE}) ${err.msg()}', pos: attr_start_pos)
+			}
+			tok = p.cur()
+		}
+		if tok.kind !in [.key_struct, .key_union] {
+			idents := p.state.attributes.collect_idents().join(', ')
+			p.state.attributes.clear()
+			return p.error_stmt('(${@FILE_LINE}) attribute(s) "${idents}" can currently only precede `struct` or `union` declarations, got `.${tok.kind}`',
+				pos: attr_start_pos
+			)
+		}
+		if tok.kind == .key_union && p.state.attributes.has('params') {
+			p.state.attributes.clear()
+			return p.error_stmt('(${@FILE_LINE}) `@[params]` is only valid on `struct` declarations, not `union`',
+				pos: attr_start_pos
+			)
+		}
+	}
 
 	return match tok.kind {
 		.key_assert {
@@ -99,6 +123,46 @@ pub fn (mut p Parser) stmt() ast.StmtId {
 			})
 		}
 	}
+}
+
+// attributes parses trailing struct params ("named arguments") like: `@[<ident>(: <expr>)(; <ident>(: <expr>))*]`.
+fn (mut p Parser) attributes() ! {
+	p.expect(.at)!
+	p.expect(.lsbr)!
+	for !p.done() {
+		ident_tok := p.cur()
+		p.expect(.ident) or { return error('expected attribute identifier: ${err.msg()}') }
+		mut value_expr := ast.ExprId(ast.c_nothing)
+		if p.match(.colon) {
+			value_expr = p.expr(.lowest)
+		}
+		mut slot := -1
+		for i, a in p.state.attributes {
+			if a.ident == '' {
+				slot = i
+				break
+			}
+		}
+		if slot == -1 {
+			return error('too many attributes. Use max ${p.state.attributes.len} per declaration')
+		}
+		p.state.attributes[slot] = ast.Attribute{
+			ident: ident_tok.lexeme
+			value: value_expr
+		}
+		if p.match(.semicolon) {
+			continue
+		}
+		break
+	}
+	p.expect(.rsbr) or { return error('expected "]" at end of attribute block: ${err.msg()}') }
+}
+
+// take_attributes returns and clears `p.state.attributes`.
+fn (mut p Parser) take_attributes() [4]ast.Attribute {
+	out := p.state.attributes
+	p.state.attributes.clear()
+	return out
 }
 
 @[params]
@@ -917,10 +981,11 @@ pub fn (mut p Parser) struct_decl_stmt() ast.StmtId {
 	// empty bodied struct
 	if p.match(.rcbr) {
 		return p.ast.make_stmt(ast.UnionOrStructDeclStmt{
-			pos:      start_pos
-			ident:    ident
-			scope_id: p.facts.cur_scope_id()
-			hints:    hints
+			pos:        start_pos
+			ident:      ident
+			scope_id:   p.facts.cur_scope_id()
+			hints:      hints
+			attributes: p.take_attributes()
 		})
 	}
 
@@ -935,11 +1000,12 @@ pub fn (mut p Parser) struct_decl_stmt() ast.StmtId {
 		if p.match(.rcbr) {
 			decl_data := p.state.decl_stack.last()
 			return p.ast.make_stmt(ast.UnionOrStructDeclStmt{
-				pos:      start_pos
-				ident:    ident
-				scope_id: p.facts.cur_scope_id()
-				fields:   fields
-				hints:    decl_data.hints
+				pos:        start_pos
+				ident:      ident
+				scope_id:   p.facts.cur_scope_id()
+				fields:     fields
+				hints:      decl_data.hints
+				attributes: p.take_attributes()
 			})
 		}
 	}
@@ -989,11 +1055,12 @@ pub fn (mut p Parser) union_decl_stmt() ast.StmtId {
 	// empty bodied union
 	if p.match(.rcbr) {
 		return p.ast.make_stmt(ast.UnionOrStructDeclStmt{
-			pos:      start_pos
-			ident:    ident
-			scope_id: p.facts.cur_scope_id()
-			is_union: true
-			hints:    hints
+			pos:        start_pos
+			ident:      ident
+			scope_id:   p.facts.cur_scope_id()
+			is_union:   true
+			hints:      hints
+			attributes: p.take_attributes()
 		})
 	}
 
@@ -1008,12 +1075,13 @@ pub fn (mut p Parser) union_decl_stmt() ast.StmtId {
 		if p.match(.rcbr) {
 			decl_data := p.state.decl_stack.last()
 			return p.ast.make_stmt(ast.UnionOrStructDeclStmt{
-				pos:      start_pos
-				ident:    ident
-				scope_id: p.facts.cur_scope_id()
-				is_union: true
-				fields:   fields
-				hints:    decl_data.hints
+				pos:        start_pos
+				ident:      ident
+				scope_id:   p.facts.cur_scope_id()
+				is_union:   true
+				fields:     fields
+				hints:      decl_data.hints
+				attributes: p.take_attributes()
 			})
 		}
 	}

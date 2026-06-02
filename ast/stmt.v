@@ -337,8 +337,9 @@ pub mut:
 	scope_id string
 	is_union bool
 	// array is used to be able control/maintain the order
-	fields []StructField
-	hints  w.Hints = .const
+	fields     []StructField
+	attributes [4]Attribute
+	hints      w.Hints = .const
 }
 
 pub fn (sds &UnionOrStructDeclStmt) scope_id() string {
@@ -486,11 +487,38 @@ pub:
 	value ExprId = c_nothing
 }
 
-pub fn (a []Attribute) has(ident string) bool {
+// has returns `true` if the attribute array contains `ident`.
+pub fn (a [4]Attribute) has(ident string) bool {
+	if ident == '' {
+		panic('${@FILE_LINE} ${@FN} was passed an empty ident. This is highly likely a bug - no empty idents should ever be present')
+	}
 	for attribute in a {
 		if attribute.ident == ident {
 			return true
 		}
 	}
 	return false
+}
+
+// collect_idents returns the non-empty attribute idents in slot order.
+pub fn (a [4]Attribute) collect_idents() []string {
+	mut out := []string{}
+	for attribute in a {
+		if attribute.ident != '' {
+			out << attribute.ident
+		}
+	}
+	return out
+}
+
+// is_empty returns `true` if the attribute array is empty.
+pub fn (a [4]Attribute) is_empty() bool {
+	return a[0].ident == ''
+}
+
+// clear clears the attribute array.
+pub fn (mut a [4]Attribute) clear() {
+	for i in 0 .. a.len {
+		a[i] = Attribute{}
+	}
 }

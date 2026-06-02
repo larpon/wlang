@@ -2,6 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 module cat
 
+import w
 import w.ast
 
 $if time_cat ? || time_all ? {
@@ -27,6 +28,14 @@ fn (mut c Cat) sanity_checks(code_ast ast.AST) ! {
 		for ident, object in v.objects {
 			// Assert no Deferred types left in the type system.
 			assert !object.type().has_deferred(), 'scope "${k}" object "${ident}" (${object.type_name()}) has unresolved Deferred type: ${object.type().debug()}'
+		}
+	}
+
+	// Check that all trailing struct `<deferred>` markers have been resolved
+	for i in 1 .. code_ast.exprs.len {
+		expr := code_ast.exprs[i]
+		if expr is ast.UnionOrStructInitExpr {
+			assert expr.type_ident != w.c_deferred_struct_type_ident, 'unresolved `${w.c_deferred_struct_type_ident}` in struct init at expr[${i}]'
 		}
 	}
 

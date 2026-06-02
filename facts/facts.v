@@ -769,7 +769,7 @@ pub fn (f &Facts) call_expr_fn_name(a &ast.AST, expr ast.CallExpr) string {
 pub fn (mut f Facts) merge(src &Facts) ! {
 	for src_scope_id, src_scope in src.scopes {
 		// Redirect global.builtin top-level objects into global so builtin symbols
-		// (sleep, alloc, exit, …) are found by the normal scope-chain walk.
+		// (sleep, alloc, exit, ...) are found by the normal scope-chain walk.
 		if src_scope_id == w.c_builtin_scope {
 			mut global_scope := f.scope(ScopeKey.from_id(w.c_global_ident))
 			global_scope.merge(src_scope)!

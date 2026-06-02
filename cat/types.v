@@ -655,6 +655,27 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 			return
 		}
 	}
+	// Check for passing of a struct with `@[params]` attributes as a reference
+	for parameter in ast_params {
+		unwrapped := parameter.type.unwrap_alias()
+		if !unwrapped.is_ref() {
+			continue
+		}
+		base := unwrapped.with_refs(0)
+		if base !is types.Struct {
+			continue
+		}
+		struct_type := base as types.Struct
+		decl := c.find_struct_decl(code_ast, struct_type, scope_key) or { continue }
+		if decl.attributes.has('params') {
+			c.error_type(mut code_ast, '`@[params]` struct `${struct_type.ident}` must not be passed by reference',
+				pos:     parameter.pos
+				details: w.Details{
+					text: 'use `${parameter.ident} ${struct_type.ident}` instead of `${parameter.ident} ${parameter.type.ident()}`'
+				}
+			)
+		}
+	}
 	// Patch AST so c.infer_type / comptime_checker see resolved types directly.
 	mut patched_fn := fn_expr
 	patched_fn.params = ast_params
@@ -731,11 +752,11 @@ fn (mut c Cat) register_decl_var(mut code_ast ast.AST, stmt ast.DeclStmt) ! {
 
 	value_expr := code_ast.expr(stmt.value)
 	if value_expr is ast.FnExpr {
-		// fn / method declarations register via `register_fn_expr`.
+		// fn / method declarations register via `register_fn_expr`
 		return
 	}
 
-	// `x :: $if ... { ... }` of an FnExpr type registers as a Type, not a Var.
+	// `x :: $if ... { ... }` of an FnExpr type registers as a Type, not a Var
 	if value_expr is ast.CompTimeExpr && value_expr.ident == .if {
 		if t := c.infer_type_from_expr(code_ast, scope_key, value_expr) {
 			resolved := c.resolve_type(t, scope_key)
@@ -769,7 +790,7 @@ fn (mut c Cat) register_decl_var(mut code_ast ast.AST, stmt ast.DeclStmt) ! {
 	resolved_inferred := c.resolve_fixed_array_lens_in_type(code_ast, inferred, scope_key)
 	final_type := c.deferred_to_ref(resolved_inferred, scope_key).default_type()
 	if final_type.has_deferred() {
-		// Still has unresolved types, so we skip it.
+		// Still has unresolved types, so we skip it
 		return
 	}
 	scope.insert(stmt.ident, types.Var{
@@ -1082,11 +1103,9 @@ fn (mut c Cat) inject_method_receivers_in_expr(mut code_ast ast.AST, expr_id ast
 			}
 			callee := code_ast.expr(expr.callee)
 			if callee is ast.MemberExpr {
-				// Idempotency: skip if the receiver is already in args[0].
 				if expr.args.len > 0 && expr.args[0] == callee.left {
-					return
-				}
-				if c.is_method_call(code_ast, expr.scope_id, callee) {
+					// Idempotency. Skip if the receiver is already in args[0]
+				} else if c.is_method_call(code_ast, expr.scope_id, callee) {
 					mut new_args := []ast.ExprId{cap: expr.args.len + 1}
 					new_args << callee.left
 					new_args << expr.args
@@ -1098,8 +1117,16 @@ fn (mut c Cat) inject_method_receivers_in_expr(mut code_ast ast.AST, expr_id ast
 					})
 				}
 			}
+			c.desugar_trailing_struct_syntax(mut code_ast, expr_id)
 		}
 		ast.UnionOrStructInitExpr {
+			if expr.type_ident == w.c_deferred_struct_type_ident {
+				// Handle deferred trailing struct params (resolved by `desugar_trailing_struct_syntax`)
+				for kv in expr.fields {
+					c.inject_method_receivers_in_expr(mut code_ast, kv.value)
+				}
+				return
+			}
 			// Parser can't tell `Foo{...}` apart for struct vs union without facts.
 			if !expr.is_union {
 				key := ScopeKey.from_id(code_ast.scope_id)
@@ -1137,6 +1164,165 @@ fn (mut c Cat) inject_method_receivers_in_expr(mut code_ast ast.AST, expr_id ast
 		}
 		else {}
 	}
+}
+
+// find_struct_decl returns the `UnionOrStructDeclStmt` declaring `s`.
+fn (c &Cat) find_struct_decl(code_ast &ast.AST, s types.Struct, from_key ScopeKey) ?ast.UnionOrStructDeclStmt {
+	defining := c.facts.scope_id_of(s, from_key) or { return none }
+	scope_id := defining.all_before_last('.')
+	for stmt_id in code_ast.body {
+		stmt := code_ast.stmt(stmt_id)
+		if stmt is ast.UnionOrStructDeclStmt && stmt.ident == s.ident && stmt.scope_id == scope_id {
+			return stmt
+		}
+	}
+	for _, mod_ast in c.facts.modules {
+		for stmt_id in mod_ast.body {
+			stmt := mod_ast.stmt(stmt_id)
+			if stmt is ast.UnionOrStructDeclStmt && stmt.ident == s.ident
+				&& stmt.scope_id == scope_id {
+				return stmt
+			}
+		}
+	}
+	return none
+}
+
+// resolve_call_fn_type returns the resolved `FnType` of `call`'s callee or `none`.
+fn (c &Cat) resolve_call_fn_type(code_ast &ast.AST, call ast.CallExpr) ?types.FnType {
+	callee := code_ast.expr(call.callee)
+	key := ScopeKey.from_id(call.scope_id)
+	match callee {
+		ast.IdentExpr {
+			t_opt, _ := c.facts.find_type(callee.value, key)
+			if t := t_opt {
+				ft := t.unwrap_alias()
+				if ft is types.FnType {
+					return ft
+				}
+			}
+			return none
+		}
+		ast.MemberExpr {
+			left := code_ast.expr(callee.left)
+			if left is ast.IdentExpr && left.value in c.facts.stats.all_imports {
+				mut mod_scope_id := '${w.c_global_ident}.${left.value}'
+				if module_ := c.facts.modules[left.value] {
+					mod_scope_id = module_.scope_id
+				}
+				t_opt, _ := c.facts.find_type(callee.ident, ScopeKey.from_id(mod_scope_id))
+				if t := t_opt {
+					ft := t.unwrap_alias()
+					if ft is types.FnType {
+						return ft
+					}
+				}
+				return none
+			}
+			return c.resolve_method_fn_type(code_ast, call.scope_id, callee)
+		}
+		else {
+			return none
+		}
+	}
+}
+
+// desugar_trailing_struct_syntax desugars `f(positional, key: v)` and `f()` when the *last* fn param is a `struct`.
+fn (mut c Cat) desugar_trailing_struct_syntax(mut code_ast ast.AST, expr_id ast.ExprId) {
+	call_expr := code_ast.expr(expr_id)
+	if call_expr !is ast.CallExpr {
+		return
+	}
+	call := call_expr as ast.CallExpr
+	mut user_named := false
+	if call.args.len > 0 {
+		last := code_ast.expr(call.args.last())
+		if last is ast.UnionOrStructInitExpr && last.type_ident == w.c_deferred_struct_type_ident {
+			user_named = true
+		}
+	}
+	fn_type := c.resolve_call_fn_type(code_ast, call) or {
+		if user_named {
+			c.make_named_args_error(mut code_ast, call.pos, 'callee is not a resolvable function')
+		}
+		return
+	}
+	if fn_type.params.len == 0 {
+		if user_named {
+			c.make_named_args_error(mut code_ast, call.pos, 'function takes no arguments')
+		}
+		return
+	}
+	call_key := ScopeKey.from_id(call.scope_id)
+	last_param_resolved := c.resolve_type(fn_type.params.last().type, call_key).default_type().unwrap_alias()
+	if last_param_resolved !is types.Struct {
+		if user_named {
+			c.make_named_args_error(mut code_ast, call.pos, 'the last parameter must be a `struct` (got `${last_param_resolved.ident()}`)')
+		}
+		return
+	}
+	struct_type := last_param_resolved as types.Struct
+	type_scope_id := c.facts.scope_id_of(struct_type, call_key) or {
+		if user_named {
+			c.make_named_args_error(mut code_ast, call.pos, 'could not resolve struct `${struct_type.ident}`')
+		}
+		return
+	}
+	origin_scope_id := type_scope_id.all_before_last('.')
+	if call.args.len + 1 == fn_type.params.len {
+		if user_named {
+			c.error_type(mut code_ast, 'named argument(s) fill the trailing `struct`, but positional argument(s) before it are missing',
+				pos: call.pos
+			)
+			return
+		}
+		decl := c.find_struct_decl(code_ast, struct_type, call_key) or {
+			c.error_type(mut code_ast, 'expected ${fn_type.params.len} argument, but got ${call.args.len}',
+				pos: call.pos
+			)
+			return
+		}
+		if !decl.attributes.has('params') {
+			c.error_type(mut code_ast, 'expected ${fn_type.params.len} argument, but got ${call.args.len}',
+				pos:     call.pos
+				details: w.Details{
+					text: 'Adding a `@[params]` attribute to `${struct_type.ident}` will allow the struct to be omitted (default struct values are then passed)'
+				}
+			)
+			return
+		}
+		deferred := code_ast.make_expr(ast.UnionOrStructInitExpr{
+			pos:             call.pos
+			type_ident:      struct_type.ident
+			origin_scope_id: origin_scope_id
+		})
+		mut new_args := call.args.clone()
+		new_args << deferred
+		code_ast.set_expr(expr_id, ast.CallExpr{
+			pos:      call.pos
+			callee:   call.callee
+			args:     new_args
+			scope_id: call.scope_id
+		})
+		return
+	}
+	if call.args.len == fn_type.params.len {
+		last_arg := code_ast.expr(call.args.last())
+		if last_arg is ast.UnionOrStructInitExpr {
+			if last_arg.type_ident == w.c_deferred_struct_type_ident {
+				mut patched := last_arg
+				patched.type_ident = struct_type.ident
+				patched.origin_scope_id = origin_scope_id
+				code_ast.set_expr(call.args.last(), patched)
+			}
+		}
+	}
+}
+
+fn (mut c Cat) make_named_args_error(mut code_ast ast.AST, pos w.Pos, reason string) {
+	c.error_type(mut code_ast, 'named arguments are not allowed here: ${reason}',
+		pos: pos
+	)
 }
 
 // is_method_call returns `true` when `callee.ident` is a method on the type of `callee.left`.

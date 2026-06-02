@@ -848,6 +848,10 @@ fn (mut c Cat) fill_union_or_struct_init_defaults(mut code_ast ast.AST) {
 	for i := 1; i < code_ast.exprs.len; i++ {
 		expr := code_ast.exprs[i]
 		if expr is ast.UnionOrStructInitExpr {
+			// NOTE: is this needed?
+			// if expr.type_ident == w.c_deferred_struct_type_ident {
+			// 	continue
+			// }
 			type_opt, scope := facts.find_type(expr.type_ident, ScopeKey.from_id(expr.origin_scope_id))
 			if type_type := type_opt {
 				if type_type is types.Struct {

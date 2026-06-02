@@ -76,3 +76,13 @@ fn test_foreign_decl() {
 	}
 	expect_formatted_string(code_and_result)!
 }
+
+fn test_attributes_struct_decl() {
+	code_and_result := {
+		'@[params]\nstruct A { x int }':            '@[params]\nstruct A {\nx int\n}'
+		'@[a]\n@[b: 5]\nstruct B { y int }':        '@[a; b: 5]\nstruct B {\ny int\n}'
+		"@[a; b: 'x'; c]\nstruct C { z int }":      "@[a; b: 'x'; c]\nstruct C {\nz int\n}"
+		'@[unused]\nunion U2 { i int\n s string }': '@[unused]\nunion U2 {\ni int\ns string\n}'
+	}
+	expect_formatted_string(code_and_result)!
+}
