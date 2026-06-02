@@ -778,9 +778,23 @@ fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
 						var_opt, _ := facts.find_var(ident_left, key, refs: true)
 						if var_opt != none {
 							raw := facts.resolve_type(var_opt.type, key, ptr: true)
-							resolved := if raw is types.Alias
-								&& types.Type(raw).unwrap_alias() is types.FixedArray {
-								types.Type(raw).unwrap_alias()
+							// If `raw` is an alias to a struct/union/enum and the right side names a field, the field must live on the underlying type
+							resolved := if raw is types.Alias {
+								unwrapped := types.Type(raw).unwrap_alias()
+								if unwrapped is types.FixedArray {
+									types.Type(unwrapped)
+								} else {
+									is_field := match unwrapped {
+										types.Struct { unwrapped.has_field(callee.ident) }
+										types.Union { unwrapped.has_field(callee.ident) }
+										else { false }
+									}
+									if is_field {
+										unwrapped
+									} else {
+										types.Type(raw)
+									}
+								}
 							} else {
 								raw
 							}

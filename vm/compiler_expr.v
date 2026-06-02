@@ -653,8 +653,35 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 							c.emit_fixed_array_member(unwrapped, false, expr, ident)
 							return
 						}
-						// Aliases have no fields, only methods.
+						// Resolve alias fields on struct/union/enum
+						// NOTE: Methods on the alias are on alias ident
+						// NOTE: Methods on the underlying type are on the underlying ident
 						mut mfacts := c.facts()
+						if unwrapped is types.Struct || unwrapped is types.Union {
+							has_field := if unwrapped is types.Struct {
+								unwrapped.has_field(ident)
+							} else if unwrapped is types.Union {
+								unwrapped.has_field(ident)
+							} else {
+								false
+							}
+							if has_field {
+								c.expr(expr.left)
+								c.emit_constant(c.memory().w_string_value(ident))
+								c.emit_op(.member_get)
+								return
+							}
+						} else if unwrapped is types.Enum {
+							if unwrapped.has_field(ident) {
+								field := unwrapped.get_field(ident) or { panic('unreachable') }
+								c.emit_constant(c.memory().make_value(bc.Enum{
+									ident:       unwrapped.ident
+									field_ident: field.ident
+									value:       field.value
+								}))
+								return
+							}
+						}
 						_, alias_scope := mfacts.find_type_or_error(obj_type.ident, ScopeKey.from_id(expr.scope_id),
 							module_scopes: true
 						) or {
@@ -663,8 +690,27 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 							)
 							return
 						}
-						method_key := '${alias_scope.name}.${obj_type.ident}.${ident}'
-						global_index := mfacts.vm_struct_method_index_get(method_key)
+						alias_method_key := '${alias_scope.name}.${obj_type.ident}.${ident}'
+						if alias_index := mfacts.vm_struct_method_index_get_opt(alias_method_key) {
+							c.emit_op_byte(.get_global, u8(alias_index))
+							return
+						}
+						if unwrapped is types.Struct || unwrapped is types.Union
+							|| unwrapped is types.Enum {
+							underlying_ident := unwrapped.ident()
+							_, underlying_scope := mfacts.find_type_or_error(underlying_ident,
+								ScopeKey.from_id(expr.scope_id), module_scopes: true) or {
+								c.error('(${@FILE_LINE}) could not find type "${underlying_ident}": ${err.msg()}',
+									pos: expr.pos
+								)
+								return
+							}
+							method_key := '${underlying_scope.name}.${underlying_ident}.${ident}'
+							global_index := mfacts.vm_struct_method_index_get(method_key)
+							c.emit_op_byte(.get_global, u8(global_index))
+							return
+						}
+						global_index := mfacts.vm_struct_method_index_get(alias_method_key)
 						c.emit_op_byte(.get_global, u8(global_index))
 					} else if obj_type is types.String {
 						// String type: resolve fields/methods against the builtin `string` struct

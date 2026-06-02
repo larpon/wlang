@@ -650,6 +650,11 @@ pub fn (mut f Facts) vm_struct_method_index_get(key string) int {
 	}
 }
 
+// vm_struct_method_index_get_opt returns the stored method index for `key`, or `none` if it is not registered.
+pub fn (f &Facts) vm_struct_method_index_get_opt(key string) ?int {
+	return f.vm_struct_method_index[key] or { return none }
+}
+
 pub fn (mut f Facts) mark(node ast.ScopeNode, mark Mark) {
 	match node {
 		ast.Expr {
