@@ -553,7 +553,7 @@ pub fn (mut c Compiler) shutdown() {
 // pub fn (c &Compiler) last_error() w.WError {
 // 	return c.errors[c.errors.len - 1]
 // }
-pub fn (mut c Compiler) declare_help_details() w.Details {
+pub fn (mut c Compiler) make_declare_help_details() w.Details {
 	mut details := w.Details{
 		text: 'Use `::` (const) or `:=` (mutable) to declare a variable. For example `my_var := 5` or `my_const :: 5`\nUse `struct St {}` to declare a struct\nUse `fn f() {}` or `f :: fn() {}` to declare a function'
 	}

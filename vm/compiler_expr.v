@@ -269,7 +269,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				}
 				c.error('resolving of "${var_ident}" failed: ${err.msg()}',
 					pos:     expr.pos
-					details: c.declare_help_details()
+					details: c.make_declare_help_details()
 				)
 				return
 			}
@@ -293,7 +293,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 			if u32(c.i_last_op) >= c.code_end() {
 				c.error('can not assign to undeclared variable',
 					pos:     expr.operator.pos()
-					details: c.declare_help_details()
+					details: c.make_declare_help_details()
 				)
 				return
 			}
@@ -350,7 +350,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 			if op_code !in [bc.OpCode.get_global, .get_local] {
 				c.error('Unexpected OpCode (op_code == ${op_code})',
 					pos:     expr.operator.pos()
-					details: c.declare_help_details()
+					details: c.make_declare_help_details()
 				)
 				return
 			}
@@ -401,7 +401,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 			_, _ := mfacts.find_type_or_error(ident, ScopeKey.from_id(expr.origin_scope_id)) or {
 				c.error('(${@FILE_LINE}) resolving of ${kind_str} "${ident}" in scope "${expr.origin_scope_id}" failed: ${err.msg()}',
 					pos:     expr.pos
-					details: c.declare_help_details()
+					details: c.make_declare_help_details()
 				)
 				return
 			}

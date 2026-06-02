@@ -432,7 +432,7 @@ fn invoke(ffi_fn bc.FFISymbol, cif &ffi.Cif, ff_sym voidptr, ff_values_ptr voidp
 	if fn_rt_type is types.Struct {
 		ffi_t := ctx.ret_ffi_type
 		if isnil(ffi_t) {
-			return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}": struct return type descriptor not set in ctx - this is a bug')
+			panic('(${@FILE_LINE}) FFI function "${ffi_fn.name}": struct return type descriptor not set in ctx - this is a bug')
 		}
 		st := fn_rt_type as types.Struct
 		offsets := ctx.ret_offsets
