@@ -46,6 +46,13 @@ fn (s St) public() int {}
 * Check + error for programs with only imports or loads (no actual statement)
 * Check + error for empty files (whitespace tokens/default ignored parser tokens)
 
+### Strings
+
+1. any function that allocates memory, like string.substr must take an Allocator as trailing struct `..., allocator: x`
+2. those (e.g. substr) must then use `allocator` if provided, or fall back to context.allocator ?
+3. ???
+4. Profit
+
 ### Next up TODO
 
 * use fixed size arrays for all shorter `in [...` usage cases
