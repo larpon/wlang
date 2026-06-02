@@ -1212,6 +1212,9 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 						if stmt.ident == callee.ident {
 							stmt_value := module_.expr(stmt.value)
 							if stmt_value is ast.FnExpr {
+								if stmt_value.is_method {
+									continue
+								}
 								// mod.func(...)
 								fn_expr_val := stmt_value
 								if fn_expr_val.foreign != none {
