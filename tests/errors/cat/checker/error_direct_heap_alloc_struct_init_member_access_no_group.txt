@@ -1,0 +1,4 @@
+error_direct_heap_alloc_struct_init_member_access_no_group.w:6:7: error: address-of operator `&` requires an identifier operand. Use `&var`
+{
+  x := &Box{v: 42}.v
+      ~~~~~~~~~~~~

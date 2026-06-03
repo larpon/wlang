@@ -356,6 +356,22 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 
 fn (c &Cat) check_member_expr(mut code_ast ast.AST, expr ast.MemberExpr) {
 	left := code_ast.expr(expr.left)
+	mut ungrouped := left
+	for ungrouped is ast.GroupExpr {
+		ungrouped = code_ast.expr((ungrouped as ast.GroupExpr).expr)
+	}
+	if ungrouped is ast.PrefixExpr && (ungrouped as ast.PrefixExpr).operator.kind == .amp {
+		amp := ungrouped as ast.PrefixExpr
+		amp_right := code_ast.expr(amp.right)
+		if amp_right is ast.UnionOrStructInitExpr {
+			code_ast.errors << w.make_error(.cat, 'Heap allocated types `&Type` requires an identifier operand',
+				pos:     amp.pos.extend(amp_right.pos)
+				details: w.Details{
+					text: 'Use an intermediate variable instead: `x :: &Type{w: 42}; x.w`'
+				}
+			)
+		}
+	}
 	if left is ast.IndexExpr {
 		indexed := code_ast.expr(left.left)
 		if indexed is ast.IdentExpr {
