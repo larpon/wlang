@@ -558,14 +558,6 @@ pub mut:
 	right    ExprId
 }
 
-pub fn (ie InfixExpr) left_most(a &AST) Expr {
-	left := a.expr(ie.left)
-	if left is InfixExpr {
-		return left.left_most(a)
-	}
-	return left
-}
-
 // <-/!><expr>
 pub struct PrefixExpr {
 pub mut:
@@ -723,12 +715,17 @@ pub mut:
 	scope_id string
 }
 
-pub fn (me MemberExpr) left_most(a &AST) Expr {
-	left := a.expr(me.left)
-	if left is MemberExpr {
-		return left.left_most(a)
+// left_most returns the expression "to the left most of" `id`.
+// left_most is used for walking e.g. MemberExpr (`<ident>.field.field.method()`) backwards.
+pub fn (a &AST) left_most(id ExprId) Expr {
+	e := a.expr(id)
+	if e is GroupExpr {
+		return a.left_most(e.expr)
 	}
-	return left
+	if e is MemberExpr {
+		return a.left_most(e.left)
+	}
+	return e
 }
 
 // (<expr)

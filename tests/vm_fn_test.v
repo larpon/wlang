@@ -28,7 +28,7 @@ fn test_chunk_state_of_short_decl_function_with_body_with_return() {
 	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
 		u8(const_offset + 0), 0]
 	// 0006
-	assert acl.fun.chunk.code[offset + 6..offset + 8] == [u8(OpCode.set_global), 0]
+	assert acl.fun.chunk.code[offset + 6..offset + 8] == [u8(OpCode.set_global), asserts.c_user_globals_base]
 	// 0008
 	assert acl.fun.chunk.code[offset + 8..offset + 9] == [u8(OpCode.return)]
 
@@ -79,7 +79,7 @@ fn test_chunk_state_of_short_decl_function_with_body() {
 	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
 		u8(const_offset + 0), 0]
 	// 0006
-	assert acl.fun.chunk.code[offset + 6..offset + 8] == [u8(OpCode.set_global), 0]
+	assert acl.fun.chunk.code[offset + 6..offset + 8] == [u8(OpCode.set_global), asserts.c_user_globals_base]
 	// 0008
 	assert acl.fun.chunk.code[offset + 8..offset + 9] == [u8(OpCode.return)]
 
@@ -132,7 +132,7 @@ fn test_chunk_state_of_short_decl_function_with_multi_stmt_body() {
 	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
 		u8(const_offset + 0), 0]
 	// 0006
-	assert acl.fun.chunk.code[offset + 6..offset + 8] == [u8(OpCode.set_global), 0]
+	assert acl.fun.chunk.code[offset + 6..offset + 8] == [u8(OpCode.set_global), asserts.c_user_globals_base]
 	// 0008
 	assert acl.fun.chunk.code[offset + 8..offset + 9] == [u8(OpCode.return)]
 
@@ -185,7 +185,7 @@ fn test_chunk_state_of_short_decl_function_with_empty_body() {
 	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
 		u8(const_offset + 0), 0]
 	// 0006
-	assert acl.fun.chunk.code[offset + 6..offset + 8] == [u8(OpCode.set_global), 0]
+	assert acl.fun.chunk.code[offset + 6..offset + 8] == [u8(OpCode.set_global), asserts.c_user_globals_base]
 	// 0008
 	assert acl.fun.chunk.code[offset + 8..offset + 9] == [u8(OpCode.return)]
 

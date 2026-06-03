@@ -18,7 +18,7 @@ fn test_chunk_state_of_struct_with_one_field_one_method_use() {
 	// 0000
 	assert acl.fun.chunk.code[offset + 0..offset + 1] == [u8(OpCode.closure)]
 	// 0006
-	assert acl.fun.chunk.code[offset + 6..offset + 8] == [u8(OpCode.set_global), 0]
+	assert acl.fun.chunk.code[offset + 6..offset + 8] == [u8(OpCode.set_global), asserts.c_user_globals_base]
 	// 0008
 	assert acl.fun.chunk.code[offset + 8..offset + 13] == [u8(OpCode.constant), 0, 0, 0,
 		u8(const_offset + 1)]
@@ -31,9 +31,11 @@ fn test_chunk_state_of_struct_with_one_field_one_method_use() {
 	// 0023
 	assert acl.fun.chunk.code[offset + 23..offset + 25] == [u8(OpCode.struct), 1]
 	// 0025
-	assert acl.fun.chunk.code[offset + 25..offset + 27] == [u8(OpCode.set_global), 1]
+	assert acl.fun.chunk.code[offset + 25..offset + 27] == [u8(OpCode.set_global),
+		asserts.c_user_globals_base + 1]
 	// 0027
-	assert acl.fun.chunk.code[offset + 27..offset + 29] == [u8(OpCode.get_global), 1]
+	assert acl.fun.chunk.code[offset + 27..offset + 29] == [u8(OpCode.get_global),
+		asserts.c_user_globals_base + 1]
 	// 0029
 	assert acl.fun.chunk.code[offset + 29..offset + 34] == [u8(OpCode.constant), 0, 0, 0,
 		u8(const_offset + 4)]
@@ -42,9 +44,11 @@ fn test_chunk_state_of_struct_with_one_field_one_method_use() {
 	// 0035
 	assert acl.fun.chunk.code[offset + 35..offset + 36] == [u8(OpCode.pop)]
 	// 0036
-	assert acl.fun.chunk.code[offset + 36..offset + 38] == [u8(OpCode.get_global), 0]
+	assert acl.fun.chunk.code[offset + 36..offset + 38] == [u8(OpCode.get_global),
+		asserts.c_user_globals_base]
 	// 0038
-	assert acl.fun.chunk.code[offset + 38..offset + 40] == [u8(OpCode.get_global), 1]
+	assert acl.fun.chunk.code[offset + 38..offset + 40] == [u8(OpCode.get_global),
+		asserts.c_user_globals_base + 1]
 	// 0040
 	assert acl.fun.chunk.code[offset + 40..offset + 42] == [u8(OpCode.call), 1]
 	// 0042

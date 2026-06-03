@@ -18,7 +18,7 @@ fn __new_array(mylen int, mycap int, elem_size int) array {
   actual_cap := if mycap < mylen { mylen } else { mycap }
   alloc_at_create :: context.allocator
   return array{
-    data:      mem.alloc_with(alloc_at_create, u64(actual_cap) * u64(elem_size))
+    data:      alloc_at_create.alloc(u64(actual_cap) * u64(elem_size))
     len:       mylen
     cap:       actual_cap
     // NOTE: Should be private:
@@ -44,10 +44,10 @@ fn __array_ensure_cap(a &array, required int) {
 		new_cap = new_cap * 2
 	}
 	// Grow using the allocator that produced `a.data`.
-	new_data := mem.alloc_with(a.allocator, u64(new_cap) * u64(a.elem_size))
+	new_data := a.allocator.alloc(u64(new_cap) * u64(a.elem_size))
 	if a.data != nil {
 		mem.c_memcpy(new_data, a.data, isize(a.len) * isize(a.elem_size))
-		mem.free_with(a.allocator, a.data)
+		a.allocator.free(a.data)
 	}
 	a.data = new_data
 	a.cap = new_cap

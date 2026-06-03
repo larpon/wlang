@@ -6,7 +6,7 @@ module cat
 import w
 import w.ast
 import w.dag
-import w.facts as _ { Facts, ScopeKey, Usage }
+import w.facts as _ { AccessTable, Facts, ScopeKey }
 import w.types
 
 $if time_cat ? || time_all ? {
@@ -442,13 +442,10 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 	// TODO: does not do what it should yet... The idea is to remove unused functions that where only used at compile time
 	mut facts := c.facts
 
-	usages := facts.stats.usages.clone()
-	calls := facts.calls()
-
 	$if trace_facts ? {
 		eprintln('> facts === POST COMPILE TIME *BEFORE* (${code_ast.type} "${code_ast.scope_id}") ===')
-
-		if usages.len > 0 {
+		calls := facts.calls()
+		if calls.len > 0 {
 			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") used functions:')
 		}
 		for ident, usage in calls {
@@ -463,19 +460,16 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 		}
 	}
 
-	// TODO: assert that the stats *BEFORE* a clean run is the same as *AFTER* this will ensure data integrity.
-	facts.stats.usages.clear()
-	c.usage_collect(mut code_ast)
-
-	usages_after := facts.stats.usages.clone()
-	calls_after := facts.calls()
-
-	// assert usages_after == usages
-	// assert calls_after == calls
+	// Some nodes e.g. `$run` is rewritten during comptime, and the `rewrite` stage adds/removes various things e.g. `main()`.
+	// So the access_table will inherently in many cases be different at this point.
+	// TODO: at least assert that *some* access numbers *BEFORE* a clean run is the same as *AFTER* this will ensure data integrity.
+	facts.access_table = AccessTable{}
+	c.resolve_access(mut code_ast)
 
 	$if trace_facts ? {
 		eprintln('> facts === POST COMPILE TIME *AFTER* (${code_ast.type} "${code_ast.scope_id}") ===')
-		if usages_after.len > 0 {
+		calls_after := facts.calls()
+		if calls_after.len > 0 {
 			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") used functions:')
 		}
 		for ident, usage in calls_after {
@@ -484,379 +478,8 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 				usage.rt_calls} (${usage.ct_calls} comptime / ${usage.rt_calls} runtime)')
 		}
 	}
-
-	// dump(facts.scopes)
-	// for fn_decl in fn_decls {
-	// 	include_function := fn_decl.usage.rt_calls > 0 || fn_decl.usage.references > 0
-	// 		|| fn_decl.ident == w.c_main_fn_scope_id
-	// 	if !include_function {
-	// 		facts.mark(ast.Expr(fn_decl.fn_expr), .unused)
-	// 	} else {
-	// 		new_program_body << fn_decl.decl_stmt
-	// 		facts.mark(ast.Expr(fn_decl.fn_expr), .used)
-	// 	}
-	// }
 }
 
-fn (mut c Cat) track_builtin_member_use(resolved types.Type, key ScopeKey, callee_ident string, hit_scope_id string, usage Usage) bool {
-	if resolved is types.Primitive {
-		if resolved.type !in w.c_typed_primitives {
-			return false
-		}
-		c.facts.update_usage(hit_scope_id, '${w.c_global_ident}.${resolved.ident()}.${callee_ident}',
-			usage)
-		return true
-	}
-	if resolved is types.Array {
-		if method_scope_id := c.facts.scope_id_of_user_array_method(key, resolved.ident(),
-			callee_ident)
-		{
-			c.facts.update_usage(hit_scope_id, method_scope_id, usage)
-			return true
-		}
-	}
-	if resolved is types.FixedArray {
-		if method_scope_id := c.facts.scope_id_of_user_array_method(key, resolved.ident(),
-			callee_ident)
-		{
-			c.facts.update_usage(hit_scope_id, method_scope_id, usage)
-		}
-		return true
-	}
-	builtin_ident := match resolved {
-		types.Array { w.c_builtin_array_ident }
-		types.String { w.c_builtin_string_ident }
-		types.Rune { w.c_builtin_rune_ident }
-		else { return false }
-	}
-	type_opt, type_scope := c.facts.find_type(builtin_ident, key)
-	if type_opt != none {
-		c.facts.update_usage(hit_scope_id, '${type_scope.name}.${builtin_ident}.${callee_ident}',
-			usage)
-	}
-	return true
-}
-
-// TODO: find a much nicer solution for this.
-// usage_collect iterates directly over the AST exprs pool to collect usage statistics.
-fn (mut c Cat) usage_collect(mut code_ast ast.AST) {
-	mut facts := c.facts
-
-	for i := 1; i < code_ast.exprs.len; i++ {
-		expr := code_ast.exprs[i]
-		if expr is ast.CompTimeExpr {
-			if expr.ident == .run {
-				call_expr := (code_ast.expr(expr.expr) as ast.CallExpr)
-				callee := code_ast.expr(call_expr.callee)
-				key := ScopeKey.from_id(call_expr.scope_id)
-				match callee {
-					ast.IdentExpr {
-						ident := callee.value
-						type_opt, scope := facts.find_type(ident, key)
-						if type_opt != none {
-							assert type_opt is types.FnType
-							ident_scope_id := '${scope.name}.${ident}'
-							facts.update_usage(call_expr.scope_id, ident_scope_id,
-								ct_calls: 1
-								// NOTE: this is hack because of how the AST is traversed.
-								// Currently we can only do comptime on ASTs that can actually run. So programs
-								// that have a main function have to have their definition orders resolved/sorted
-								// since W allows e.g. method definitions before definition of the receiver
-								// (but only in programs with a main?). Usage collection is currently used for this ordering,
-								// so for some reason the function is also counted as a runtime call when the tree is traversed.
-								rt_calls: -1
-							)
-						}
-					}
-					ast.MemberExpr {
-						callee_left := code_ast.expr(callee.left)
-						if callee_left is ast.IdentExpr {
-							ident_left := callee_left.value
-							if module_ := facts.modules[ident_left] {
-								module_id := module_.scope_id
-								module_scope_key := ScopeKey.from_id(module_id)
-								type_opt, _ := facts.find_type(callee.ident, module_scope_key)
-								if type_opt != none {
-									assert type_opt is types.FnType
-									ident_scope_id := '${module_id}.${callee.ident}'
-									facts.update_usage(call_expr.scope_id, ident_scope_id,
-										ct_calls: 1
-										rt_calls: -1
-									)
-								}
-							}
-						}
-					}
-					else {
-						panic('(${@FILE_LINE}) unsupported CallExpr callee: ${callee.type_name()}')
-					}
-				}
-			}
-		} else if expr is ast.CallExpr {
-			call_expr := expr
-			callee := code_ast.expr(call_expr.callee)
-			key := ScopeKey.from_id(call_expr.scope_id)
-			match callee {
-				ast.IdentExpr {
-					ident := callee.value
-					type_opt, scope := facts.find_type(ident, key)
-					if type_opt != none {
-						// type_opt may be a Primitive when the callee is a type-cast
-						// expression like `f32(x)` - skip those, only track fn calls.
-						if type_opt is types.FnType {
-							ident_scope_id := '${scope.name}.${ident}'
-							facts.update_usage(call_expr.scope_id, ident_scope_id,
-								rt_calls: 1
-							)
-						}
-					}
-				}
-				ast.MemberExpr {
-					// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
-					callee_left := code_ast.expr(callee.left)
-					match callee_left {
-						ast.IdentExpr {
-							ident_left := callee_left.value
-
-							if module_ := facts.modules[ident_left] {
-								module_id := module_.scope_id
-								module_scope_key := ScopeKey.from_id(module_id)
-								type_opt, _ := facts.find_type(callee.ident, module_scope_key)
-								if type_opt != none {
-									assert type_opt is types.FnType
-									ident_scope_id := '${module_id}.${callee.ident}'
-									facts.update_usage(call_expr.scope_id, ident_scope_id,
-										rt_calls: 1
-									)
-								}
-							} else {
-								var_opt, _ := facts.find_var(ident_left, key)
-								if var_opt != none {
-									resolved := facts.resolve_type(var_opt.type, key, ptr: true)
-									if resolved is types.Struct || resolved is types.Union
-										|| resolved is types.Enum || resolved is types.Alias {
-										mut type_lookup_key := key
-										if var_opt.type is types.TRef {
-											type_lookup_key = ScopeKey.from_id(var_opt.type.scope_id)
-										}
-										type_opt, type_scope := facts.find_type(resolved.ident(),
-											type_lookup_key, module_scopes: true)
-										if type_opt != none {
-											sident_scope_id := '${type_scope.name}.${resolved.ident()}.${callee.ident}'
-											facts.update_usage(call_expr.scope_id, sident_scope_id,
-												rt_calls: 1
-											)
-										}
-									} else if c.track_builtin_member_use(resolved, key,
-										callee.ident, call_expr.scope_id, rt_calls: 1)
-									{
-									} else {
-										panic('(${@FILE_LINE}) unhandled type "${var_opt.type.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
-									}
-								}
-							}
-						}
-						ast.ContextExpr {
-							// context.method() - track usage so method is included in scripts
-							type_opt, type_scope := facts.find_type(w.c_builtin_context_ident,
-								key)
-							if type_opt != none {
-								sident_scope_id := '${type_scope.name}.${w.c_builtin_context_ident}.${callee.ident}'
-								facts.update_usage(call_expr.scope_id, sident_scope_id,
-									rt_calls: 1
-								)
-							}
-						}
-						ast.BasicLitExpr {
-							lit_type := c.infer_type(code_ast, callee_left) or {
-								panic('(${@FILE_LINE}) could not infer type of `BasicLitExpr`')
-							}.default_type()
-							c.track_builtin_member_use(lit_type, key, callee.ident, call_expr.scope_id,
-								rt_calls: 1
-							)
-						}
-						ast.CallExpr {
-							// Method called on return value `fn_ret_struct(...).method()`.
-							// Resolve the inner call's return type and track method usage.
-							inner_callee := code_ast.expr(callee_left.callee)
-							if inner_callee is ast.IdentExpr {
-								fn_type_opt, _ := facts.find_type(inner_callee.value,
-									key)
-								if fn_type := fn_type_opt {
-									if fn_type is types.FnType {
-										if ret_type := fn_type.return_type {
-											resolved := facts.resolve_type(ret_type, key, ptr: true)
-											if resolved is types.Struct || resolved is types.Union
-												|| resolved is types.Enum {
-												type_opt, type_scope := facts.find_type(resolved.ident(),
-													key, module_scopes: true)
-												if type_opt != none {
-													sident_scope_id := '${type_scope.name}.${resolved.ident()}.${callee.ident}'
-													facts.update_usage(call_expr.scope_id,
-														sident_scope_id,
-														rt_calls: 1
-													)
-												}
-											}
-										}
-									}
-								}
-							}
-						}
-						ast.MemberExpr, ast.IndexExpr, ast.GroupExpr {
-							recv_type := c.infer_type_from_expr(code_ast, key, callee_left) or {
-								continue
-							}
-							resolved := facts.resolve_type(recv_type, key, ptr: true)
-							if resolved is types.Struct || resolved is types.Union
-								|| resolved is types.Enum || resolved is types.Alias {
-								type_opt, type_scope := facts.find_type(resolved.ident(),
-									key, module_scopes: true)
-								if type_opt != none {
-									sident_scope_id := '${type_scope.name}.${resolved.ident()}.${callee.ident}'
-									facts.update_usage(call_expr.scope_id, sident_scope_id,
-										rt_calls: 1
-									)
-								}
-							} else {
-								c.track_builtin_member_use(resolved, key, callee.ident,
-									call_expr.scope_id, rt_calls: 1)
-							}
-						}
-						else {
-							panic('(${@FILE_LINE}) unexpected type "${callee_left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
-						}
-					}
-				}
-				ast.FnExpr {
-					ident := callee.ident
-					type_opt, scope := facts.find_type(ident, key)
-					if type_opt != none {
-						assert type_opt is types.FnType
-						ident_scope_id := '${scope.name}.${ident}'
-						facts.update_usage(call_expr.scope_id, ident_scope_id,
-							references: 1
-						)
-					}
-				}
-				ast.CallExpr {
-					// NOTE: nested CallExpr callees are handled naturally by the flat iteration
-				}
-				ast.GroupExpr {
-					// NOTE: GroupExpr as callee is not supported; caught by checker as an error
-				}
-				else {
-					panic('(${@FILE_LINE}) unsupported CallExpr callee: ${callee.type_name()}')
-				}
-			}
-		} else if expr is ast.MemberExpr {
-			// TODO: methodize or functionize this remember there's several of these, maybe make it callback based?
-			callee := expr
-			key := ScopeKey.from_id(expr.scope_id)
-			callee_left := code_ast.expr(callee.left)
-			match callee_left {
-				ast.IdentExpr {
-					ident_left := callee_left.value
-
-					if module_ := facts.modules[ident_left] {
-						module_id := module_.scope_id
-						module_scope_key := ScopeKey.from_id(module_id)
-						type_opt, _ := facts.find_type(callee.ident, module_scope_key)
-						if type_opt != none {
-							if type_opt is types.FnType || type_opt is types.Struct
-								|| type_opt is types.Union || type_opt is types.Enum
-								|| type_opt is types.Alias {
-								ident_scope_id := '${module_id}.${callee.ident}'
-								facts.update_usage(expr.scope_id, ident_scope_id,
-									references: 1
-								)
-							} else {
-								eprintln('TODO: (${@FILE_LINE}) unhandled type "${type_opt.type_name()}"')
-							}
-						}
-					} else {
-						var_opt, _ := facts.find_var(ident_left, key, refs: true)
-						if var_opt != none {
-							raw := facts.resolve_type(var_opt.type, key, ptr: true)
-							// If `raw` is an alias to a struct/union/enum and the right side names a field, the field must live on the underlying type
-							resolved := if raw is types.Alias {
-								unwrapped := types.Type(raw).unwrap_alias()
-								if unwrapped is types.FixedArray {
-									types.Type(unwrapped)
-								} else {
-									is_field := match unwrapped {
-										types.Struct { unwrapped.has_field(callee.ident) }
-										types.Union { unwrapped.has_field(callee.ident) }
-										else { false }
-									}
-									if is_field {
-										unwrapped
-									} else {
-										types.Type(raw)
-									}
-								}
-							} else {
-								raw
-							}
-							if resolved is types.Struct || resolved is types.Union
-								|| resolved is types.Enum || resolved is types.Alias {
-								mut type_lookup_key := key
-								if var_opt.type is types.TRef {
-									type_lookup_key = ScopeKey.from_id(var_opt.type.scope_id)
-								}
-								type_opt, type_scope := facts.find_type(resolved.ident(),
-									type_lookup_key)
-								if type_opt != none {
-									sident_scope_id := '${type_scope.name}.${resolved.ident()}.${callee.ident}'
-									facts.update_usage(expr.scope_id, sident_scope_id,
-										references: 1
-									)
-								}
-							} else if c.track_builtin_member_use(resolved, key, callee.ident,
-								expr.scope_id, references: 1)
-							{
-							} else {
-								panic('(${@FILE_LINE}) unhandled type "${var_opt.type.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
-							}
-						}
-					}
-				}
-				ast.ContextExpr {
-					// context.field - no usage tracking needed
-				}
-				ast.MemberExpr {
-					// Nested member access (e.g., o.inner.value) is visited separately in flat iteration, no extra tracking needed.
-				}
-				ast.BasicLitExpr {
-					lit_type := c.infer_type(code_ast, callee_left) or {
-						panic('(${@FILE_LINE}) could not infer type of `BasicLitExpr`')
-					}.default_type()
-					c.track_builtin_member_use(lit_type, key, callee.ident, expr.scope_id,
-						references: 1
-					)
-				}
-				ast.CallExpr, ast.IndexExpr, ast.GroupExpr {
-					// Sub-exprs are handled through flat iteration
-				}
-				else {
-					panic('(${@FILE_LINE}) unexpected type "${callee_left.type_name()}" of left hand side of `MemberExpr` of member ${callee.ident}')
-				}
-			}
-		} else if expr is ast.IdentExpr {
-			ident := expr.value
-			type_opt, scope := facts.find_type(ident, ScopeKey.from_id(expr.scope_id()))
-			if type_opt != none {
-				if type_opt is types.FnType {
-					ident_scope_id := '${scope.name}.${ident}'
-					facts.update_usage(expr.scope_id, ident_scope_id, references: 1)
-				}
-			}
-		}
-	}
-}
-
-// fill_union_or_struct_init_defaults walks every `UnionOrStructInitExpr` and adds any missing fields, using each
-// `types.Field.default_expr` or when no default is declared the type's zero value.
 fn (mut c Cat) fill_union_or_struct_init_defaults(mut code_ast ast.AST) {
 	mut facts := c.facts
 	for i := 1; i < code_ast.exprs.len; i++ {

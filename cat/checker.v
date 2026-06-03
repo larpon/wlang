@@ -416,13 +416,20 @@ fn (c &Cat) check_decl_shadowing(mut code_ast ast.AST, stmt ast.DeclStmt, val as
 		return
 	}
 	parent_key.pop()
-	existing_opt, _ := c.facts.find_var(stmt.ident, parent_key)
-	if existing_opt == none {
+	existing_var, _ := c.facts.find_var(stmt.ident, parent_key)
+	if existing_var != none {
+		code_ast.errors << w.make_error(.cat, 'shadowing of existing identifier `${stmt.ident}` is not allowed',
+			pos: stmt.pos
+		)
 		return
 	}
-	code_ast.errors << w.make_error(.cat, 'shadowing of existing identifier `${stmt.ident}` is not allowed',
-		pos: stmt.pos
-	)
+	// NOTE: this is for e.g.: `MyEnum := x` - the variable ident name is pseudo-valid W (C function names)
+	existing_type, _ := c.facts.find_type(stmt.ident, parent_key)
+	if existing_type != none {
+		code_ast.errors << w.make_error(.cat, 'shadowing of existing type `${stmt.ident}` is not allowed',
+			pos: stmt.pos
+		)
+	}
 }
 
 // check_assign_lvalue checks that the left side of an assignment is a target that can be assigned to.

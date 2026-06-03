@@ -27,9 +27,11 @@ fn test_chunk_state_of_struct_member_get_access() {
 	// 0015
 	assert acl.fun.chunk.code[offset + 15..offset + 17] == [u8(OpCode.struct), 1]
 	// 0017
-	assert acl.fun.chunk.code[offset + 17..offset + 19] == [u8(OpCode.set_global), 0]
+	assert acl.fun.chunk.code[offset + 17..offset + 19] == [u8(OpCode.set_global),
+		asserts.c_user_globals_base]
 	// 0019
-	assert acl.fun.chunk.code[offset + 19..offset + 21] == [u8(OpCode.get_global), 0]
+	assert acl.fun.chunk.code[offset + 19..offset + 21] == [u8(OpCode.get_global),
+		asserts.c_user_globals_base]
 	// 0021
 	assert acl.fun.chunk.code[offset + 21..offset + 26] == [u8(OpCode.constant), 0, 0, 0,
 		u8(const_offset + 3)]

@@ -84,12 +84,13 @@ fn test_chunk_state_local_variable_scope_1() {
 	assert acl.fun.chunk.code[offset + 0..offset + 5] == [u8(OpCode.constant), 0, 0, 0,
 		u8(const_offset + 0)]
 	// 0005
-	assert acl.fun.chunk.code[offset + 5..offset + 7] == [u8(OpCode.set_global), 0]
+	assert acl.fun.chunk.code[offset + 5..offset + 7] == [u8(OpCode.set_global), asserts.c_user_globals_base]
 	// 0007
 	assert acl.fun.chunk.code[offset + 7..offset + 13] == [u8(OpCode.closure), 0, 0, 0,
 		u8(const_offset + 1), 0]
 	// 0013
-	assert acl.fun.chunk.code[offset + 13..offset + 15] == [u8(OpCode.set_global), 1]
+	assert acl.fun.chunk.code[offset + 13..offset + 15] == [u8(OpCode.set_global),
+		asserts.c_user_globals_base + 1]
 	// 0015
 	assert acl.fun.chunk.code[offset + 15..offset + 16] == [u8(OpCode.return)]
 
@@ -100,7 +101,7 @@ fn test_chunk_state_local_variable_scope_1() {
 		assert bf.chunk.code.len == 4
 
 		// 0000
-		assert bf.chunk.code[0..2] == [u8(OpCode.get_global), 0]
+		assert bf.chunk.code[0..2] == [u8(OpCode.get_global), asserts.c_user_globals_base]
 		// 0002
 		assert bf.chunk.code[2..3] == [u8(OpCode.pop)]
 		// 0003
@@ -137,7 +138,7 @@ fn test_chunk_state_local_variable_scope_2() {
 	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
 		u8(const_offset + 0), 0]
 	// 0006
-	assert acl.fun.chunk.code[offset + 6..offset + 8] == [u8(OpCode.set_global), 0]
+	assert acl.fun.chunk.code[offset + 6..offset + 8] == [u8(OpCode.set_global), asserts.c_user_globals_base]
 	// 0008
 	assert acl.fun.chunk.code[offset + 8..offset + 9] == [u8(OpCode.return)]
 
@@ -189,7 +190,7 @@ fn test_chunk_state_local_variable_scope_3() {
 	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
 		u8(const_offset + 0), 0]
 	// 0006
-	assert acl.fun.chunk.code[offset + 6..offset + 8] == [u8(OpCode.set_global), 0]
+	assert acl.fun.chunk.code[offset + 6..offset + 8] == [u8(OpCode.set_global), asserts.c_user_globals_base]
 	// 0008
 	assert acl.fun.chunk.code[offset + 8..offset + 9] == [u8(OpCode.return)]
 

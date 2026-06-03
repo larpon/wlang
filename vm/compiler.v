@@ -360,11 +360,11 @@ fn (mut c Compiler) ensure_module_compiled(module_name string, module_ &ast.AST)
 			ast.DeclStmt {
 				value_expr := module_.expr(stmt.value)
 				if value_expr is ast.FnExpr {
-					// Compile methods from user-imported modules so they are
-					// registered in vm_struct_method_index.
-					if value_expr.is_method && module_name != w.c_builtin_ident
-						&& module_name in c.facts().stats.all_imports {
-						c.stmt(stmt_id)
+					if value_expr.is_method && module_name != w.c_builtin_ident {
+						if module_name in c.facts().stats.all_imports
+							|| c.facts().access_table.is_method_needed(value_expr.scope_id()) {
+							c.stmt(stmt_id)
+						}
 					}
 				} else {
 					c.stmt(stmt_id)
@@ -397,6 +397,24 @@ pub fn (mut c Compiler) emit_op_byte(op_code bc.OpCode, b1 u8) int {
 	code_index := c.emit_op(op_code)
 	c.fun.chunk.write(b1)
 	return code_index
+}
+
+const c_max_globals = 255
+
+pub fn (mut c Compiler) emit_get_global(slot int, pos w.Pos) int {
+	if slot < 0 || slot > c_max_globals {
+		// OPTIMIZE: hide behind a flag?
+		panic('(${@FILE_LINE}) too many globals: slot ${slot} exceeds the get_global u8 limit (${c_max_globals}) at ${pos}')
+	}
+	return c.emit_op_byte(.get_global, u8(slot))
+}
+
+pub fn (mut c Compiler) emit_set_global(slot int, pos w.Pos) int {
+	if slot < 0 || slot > c_max_globals {
+		// OPTIMIZE: hide behind a flag?
+		panic('(${@FILE_LINE}) too many globals: slot ${slot} exceeds the set_global u8 limit (${c_max_globals}) at ${pos}')
+	}
+	return c.emit_op_byte(.set_global, u8(slot))
 }
 
 pub fn (mut c Compiler) emit_short(b u16) int {

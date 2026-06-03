@@ -1,0 +1,5 @@
+run_file failed:
+method_typo.w:11:9: error: type `Point` has no field or method `aera`
+}
+  z := p.aera()
+        ~

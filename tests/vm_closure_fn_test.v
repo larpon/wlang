@@ -145,7 +145,7 @@ fn test_chunk_state_for_2_anonymous_closures() ! {
 	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
 		u8(const_offset + 0), 0]
 	// 0006
-	assert acl.fun.chunk.code[offset + 6..offset + 8] == [u8(OpCode.set_global), 0]
+	assert acl.fun.chunk.code[offset + 6..offset + 8] == [u8(OpCode.set_global), asserts.c_user_globals_base]
 	// 0008
 	assert acl.fun.chunk.code[offset + 8..offset + 9] == [u8(OpCode.return)]
 
@@ -216,7 +216,7 @@ fn test_chunk_state_3_anonymous_closures() {
 	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
 		u8(const_offset + 0), 0]
 	// 0006
-	assert acl.fun.chunk.code[offset + 6..offset + 8] == [u8(OpCode.set_global), 0]
+	assert acl.fun.chunk.code[offset + 6..offset + 8] == [u8(OpCode.set_global), asserts.c_user_globals_base]
 	// 0008
 	assert acl.fun.chunk.code[offset + 8..offset + 9] == [u8(OpCode.return)]
 
@@ -315,12 +315,13 @@ fn() {
 	assert acl.fun.chunk.code[offset + 0..offset + 5] == [u8(OpCode.constant), 0, 0, 0,
 		u8(const_offset + 0)]
 	// 0005
-	assert acl.fun.chunk.code[offset + 5..offset + 7] == [u8(OpCode.set_global), 0]
+	assert acl.fun.chunk.code[offset + 5..offset + 7] == [u8(OpCode.set_global), asserts.c_user_globals_base]
 	// 0007
 	assert acl.fun.chunk.code[offset + 7..offset + 13] == [u8(OpCode.closure), 0, 0, 0,
 		u8(const_offset + 1), 0]
 	// 0013
-	assert acl.fun.chunk.code[offset + 13..offset + 15] == [u8(OpCode.set_global), 1]
+	assert acl.fun.chunk.code[offset + 13..offset + 15] == [u8(OpCode.set_global),
+		asserts.c_user_globals_base + 1]
 	// 0015
 	assert acl.fun.chunk.code[offset + 15..offset + 16] == [u8(OpCode.return)]
 
@@ -375,7 +376,7 @@ fn() {
 				// 0005
 				assert df.chunk.code[5..7] == [u8(OpCode.set_local), 0]
 				// 0007
-				assert df.chunk.code[7..9] == [u8(OpCode.get_global), 0]
+				assert df.chunk.code[7..9] == [u8(OpCode.get_global), asserts.c_user_globals_base]
 				// 0009
 				assert df.chunk.code[9..11] == [u8(OpCode.get_free), 0]
 				// 0011

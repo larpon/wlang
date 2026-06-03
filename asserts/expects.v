@@ -11,6 +11,8 @@ import w.parser
 import w.bytecode as bc
 import w.errors
 
+pub const c_user_globals_base = u8(2)
+
 pub fn expect_scope_string(tests map[string]string) ! {
 	$if asserts_test_expect_fn_called ? {
 		assert false, '${@FN} was called'

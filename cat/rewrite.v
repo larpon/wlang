@@ -6,7 +6,7 @@ import w
 import w.ast
 import w.bytecode as bc
 import w.token
-import w.facts as _ { ScopeKey, Usage }
+import w.facts as _ { AccessTable, ScopeKey, Usage }
 import w.types
 
 $if time_cat ? || time_all ? {
@@ -1098,11 +1098,10 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 
 	mut fn_decls := []DeclStmtSortInfo{}
 
-	facts.stats.usages.clear()
-	c.usage_collect(mut code_ast)
+	facts.access_table = AccessTable{}
+	facts.vm_struct_method_index = map[string]int{}
+	c.resolve_access(mut code_ast)
 
-	// usages := unsafe { &facts.stats.usages }// .clone()
-	usages := facts.stats.usages.clone()
 	call_s := facts.calls()
 
 	// TODO: these are important sanity checks to have, but expensive...
@@ -1131,13 +1130,6 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 			fn_expr_resolved := code_ast.expr(stmt.value)
 			if fn_expr_resolved is ast.FnExpr {
 				ssk := fn_expr_resolved.scope_id()
-				for _, calls in usages {
-					if call := calls[ssk] {
-						if call.is_recursive {
-							continue
-						}
-					}
-				}
 				fn_decls << DeclStmtSortInfo{
 					decl_stmt: stmt
 					fn_expr:   fn_expr_resolved
@@ -1154,7 +1146,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 
 	$if trace_facts ? {
 		eprintln('> facts === PRE COMPILE TIME (${code_ast.type} "${code_ast.scope_id}") ===')
-		if usages.len > 0 {
+		if call_s.len > 0 {
 			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") used functions:')
 		}
 		for ident, usage in call_s {
@@ -1177,6 +1169,9 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 			|| fn_decl.ident == w.c_main_fn_scope_id
 		if !include_function {
 			facts.mark(ast.Expr(fn_decl.fn_expr), .unused)
+			if facts.code.has_fn_main {
+				code_ast.delete_stmt(fn_decl.fn_expr.body)
+			}
 		} else {
 			new_program_body << code_ast.make_stmt(fn_decl.decl_stmt)
 			facts.mark(ast.Expr(fn_decl.fn_expr), .used)
@@ -1254,8 +1249,10 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 						if usage := call_s[ssk] {
 							if usage.rt_calls > 0 || usage.references > 0 {
 								script_body << stmt_id
+								continue
 							}
 						}
+						code_ast.delete_stmt(fn_expr.body)
 						continue
 					}
 				}

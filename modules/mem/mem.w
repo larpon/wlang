@@ -105,32 +105,29 @@ fn make_allocator(proc AllocatorFn, user_data &void) Allocator {
   }
 }
 
-// alloc_with allocates `size` bytes via an explicit `allocator` value.
-fn alloc_with(allocator Allocator, size u64) &void {
-  if allocator.on_alloc == nil {
-    // TODO: should be an error?
+// alloc allocates `size` bytes via `a`.
+fn (a Allocator) alloc(size u64) &void {
+  if a.on_alloc == nil {
     return gc_malloc(usize(size))
   }
-  return allocator.on_alloc(allocator.user_data, AllocatorMode.alloc, size, nil)
+  return a.on_alloc(a.user_data, AllocatorMode.alloc, size, nil)
 }
 
-// free_with releases `ptr` via an explicit `allocator` value.
-fn free_with(allocator Allocator, ptr &void) {
-  if allocator.on_alloc == nil {
-    // TODO: should be an error?
+// free releases `ptr` via `a`.
+fn (a Allocator) free(ptr &void) {
+  if a.on_alloc == nil {
     gc_free(ptr)
     return
   }
-  allocator.on_alloc(allocator.user_data, AllocatorMode.free, 0, ptr)
+  a.on_alloc(a.user_data, AllocatorMode.free, 0, ptr)
 }
 
-// resize_with resizes `ptr` to `size` bytes via an explicit `allocator` value.
-fn resize_with(allocator Allocator, ptr &void, size u64) &void {
-  if allocator.on_alloc == nil {
-    // TODO: should be an error?
+// resize re-sizes `ptr` to `size` bytes via `a`.
+fn (a Allocator) resize(ptr &void, size u64) &void {
+  if a.on_alloc == nil {
     return gc_realloc(ptr, usize(size))
   }
-  return allocator.on_alloc(allocator.user_data, AllocatorMode.resize, size, ptr)
+  return a.on_alloc(a.user_data, AllocatorMode.resize, size, ptr)
 }
 
 // alloc allocates `size` bytes via `context.allocator`.

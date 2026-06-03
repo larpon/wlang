@@ -1,0 +1,67 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+module facts
+
+import w.ast
+
+pub enum AccessKind {
+	unresolved // TODO: sanity check none of these exists?
+	field
+	enum_value
+	method
+	fn_ref
+	fn_call
+}
+
+pub struct Access {
+pub mut:
+	kind            AccessKind
+	parent_scope_id string // origin scope of the access
+	target_scope_id string // e.g. `<scope>.<ident>`, `<type_scope>.<TypeIdent>.<method>`
+	contrib         Usage
+	// MemberExpr extras used by the VM compiler
+	type_scope_id   string
+	method_scope_id string
+	// kind == .enum_value
+	enum_ident string
+	enum_field string
+	enum_value i64
+}
+
+pub struct AccessTable {
+pub mut:
+	access    map[ast.ExprId]Access
+	synthetic []Access
+}
+
+// access_of returns who is accessing `id`, or `none`.
+pub fn (t &AccessTable) access_of(id ast.ExprId) ?Access {
+	a := t.access[id] or { return none }
+	if a.kind == .unresolved {
+		return none
+	}
+	return a
+}
+
+// set_access sets `Access` information `a` for `id`.
+pub fn (mut t AccessTable) set_access(id ast.ExprId, a Access) {
+	assert id !in t.access.keys(), 'Access already registered for ${id}'
+	t.access[id] = a
+}
+
+// add_synthetic adds an `Access` that has no `ExprId`
+// (e.g. the artificial `main()` call the rewrite phase injects)
+pub fn (mut t AccessTable) add_synthetic(a Access) {
+	t.synthetic << a
+}
+
+// is_method_needed returns `true` when at least one method is referenced/called in `method_scope_id`.
+// NOTE: This is used to avoid `ensure_module_compiled` compiling unused methods (they take up global slots).
+pub fn (t &AccessTable) is_method_needed(method_scope_id string) bool {
+	for _, a in t.access {
+		if a.kind == .method && a.method_scope_id == method_scope_id {
+			return true
+		}
+	}
+	return false
+}

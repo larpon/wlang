@@ -591,6 +591,58 @@ fn (mut c Cat) register_ffi_lib_decl(code_ast ast.AST, stmt ast.DeclStmt, value_
 	})!
 }
 
+// check_alias_method_shadow returns `true` (and emits an AST error) when registering a method on `receiver_ident` that
+// already exists on the target.
+// Examples:
+//  - receiver is an `alias` and the wrapped type already has the method.
+//  - receiver is a concrete type and some `alias` to it already has the method.
+fn (mut c Cat) check_alias_method_shadow(mut code_ast ast.AST, stmt ast.DeclStmt, scope_key ScopeKey, receiver_ident string) bool {
+	type_opt, _ := c.facts.find_type(receiver_ident, scope_key)
+	receiver_type := type_opt or { return false }
+	if receiver_type is types.Alias {
+		unwrapped := types.Type(receiver_type).unwrap_alias()
+		wrapped_ident := unwrapped.ident()
+		if wrapped_ident == '' {
+			return false
+		}
+		wrapped_scope_id := c.facts.scope_id_of(unwrapped, scope_key) or { return false }
+		wrapped_scope := c.facts.find_scope(ScopeKey.from_id(wrapped_scope_id)) or { return false }
+		if _ := wrapped_scope.find(stmt.ident) {
+			code_ast.errors << w.make_error(.cat, 'method `${stmt.ident}` on alias `${receiver_ident}` shadows method `${wrapped_ident}.${stmt.ident}`. Shadowing is not allowed',
+				pos: stmt.pos
+			)
+			return true
+		}
+		return false
+	}
+	for _, scope in c.facts.scopes {
+		for _, obj in scope.objects {
+			if obj !is types.Type {
+				continue
+			}
+			t := obj as types.Type
+			if t !is types.Alias {
+				continue
+			}
+			alias_t := t as types.Alias
+			if types.Type(alias_t).unwrap_alias().ident() != receiver_ident {
+				continue
+			}
+			alias_method_scope_id := '${scope.name}.${alias_t.ident}'
+			alias_method_scope := c.facts.find_scope(ScopeKey.from_id(alias_method_scope_id)) or {
+				continue
+			}
+			if _ := alias_method_scope.find(stmt.ident) {
+				code_ast.errors << w.make_error(.cat, 'method `${stmt.ident}` on alias `${alias_t.ident}` shadows method `${receiver_ident}.${stmt.ident}`. Shadowing is not allowed',
+					pos: stmt.pos
+				)
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // register_fn_expr registers a single `fn` (or method) declaration's signature.
 fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr ast.FnExpr) ! {
 	scope_key := ScopeKey.from_id(stmt.scope_id)
@@ -634,6 +686,11 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 	}
 	if c.facts.scope(target_scope_key).find(stmt.ident) != none {
 		return
+	}
+	if fn_expr.is_method {
+		if c.check_alias_method_shadow(mut code_ast, stmt, scope_key, receiver_base_ident) {
+			return
+		}
 	}
 
 	mut ast_params := fn_expr.params.clone()
@@ -1160,6 +1217,29 @@ fn (mut c Cat) inject_method_receivers_in_expr(mut code_ast ast.AST, expr_id ast
 		ast.ArrayInitExpr {
 			for e in expr.exprs {
 				c.inject_method_receivers_in_expr(mut code_ast, e)
+			}
+		}
+		ast.IfExpr {
+			if expr.match_expr != ast.c_nothing {
+				c.inject_method_receivers_in_expr(mut code_ast, expr.match_expr)
+			}
+			c.inject_method_receivers_in_expr(mut code_ast, expr.cond)
+			body_stmt := code_ast.stmt(expr.body)
+			if body_stmt is ast.BlockStmt {
+				c.inject_method_receivers(mut code_ast, body_stmt.body)
+			}
+			for ei in expr.elseif {
+				c.inject_method_receivers_in_expr(mut code_ast, ei.cond)
+				ei_body := code_ast.stmt(ei.body)
+				if ei_body is ast.BlockStmt {
+					c.inject_method_receivers(mut code_ast, ei_body.body)
+				}
+			}
+			if expr.else != ast.c_nothing {
+				else_body := code_ast.stmt(expr.else)
+				if else_body is ast.BlockStmt {
+					c.inject_method_receivers(mut code_ast, else_body.body)
+				}
 			}
 		}
 		else {}

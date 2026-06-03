@@ -40,7 +40,9 @@ pub mut:
 	defines map[string]string // `-d flag_name` / `-d flag_name=value` compile-time defines
 
 	// TODO: used by VM compiler instances... should they live here?
+	access_table           AccessTable
 	vm_struct_method_index map[string]int
+
 	// DAG
 	solver dag.Solver
 }
@@ -119,54 +121,52 @@ pub fn (mut sd StatsDefer) minus(s StatsDefer) {
 
 pub struct Stats {
 pub mut:
-	comptime StatsComptime
-	defer    StatsDefer
-	usages   map[string]map[string]Usage // map[<global.module>] -> <fqi> -> Usage  TODO: rename to call_graph ??
-	// graph         map[string][]string         // map[<global.module>] -> ['resolved','graph']
+	comptime    StatsComptime
+	defer       StatsDefer
 	all_imports []string // = ['builtin'] // including compile time guarded imports
 }
 
-pub fn (f &Facts) get_usage(parent_scope_id string, ident_scope_id string) Usage {
-	return f.stats.usages[parent_scope_id][ident_scope_id] or { Usage{} }
-}
-
-pub fn (mut f Facts) set_usage(parent_scope_id string, ident_scope_id string, call_usage Usage) {
-	f.stats.usages[parent_scope_id][ident_scope_id] = call_usage
-}
-
 pub fn (mut f Facts) update_usage(parent_scope_id string, ident_scope_id string, call_usage Usage) {
-	mut cu := f.get_usage(parent_scope_id, ident_scope_id)
-	cu.references += call_usage.references
-	cu.ct_calls += call_usage.ct_calls
-	cu.rt_calls += call_usage.rt_calls
-	f.set_usage(parent_scope_id, ident_scope_id, cu)
+	f.access_table.add_synthetic(Access{
+		kind:            .fn_call
+		parent_scope_id: parent_scope_id
+		target_scope_id: ident_scope_id
+		contrib:         call_usage
+	})
 }
 
 pub fn (f &Facts) calls() map[string]Usage {
 	mut call_s := map[string]Usage{}
-	for psid, parent_scopes in f.stats.usages {
-		for isid, used_ident in parent_scopes {
-			// eprintln('calls: ${isid} ${isid.all_after_last('.')}')
-			ident_type, _ := f.find_type_or_error(isid.all_after_last('.'), ScopeKey.from_id(isid)) or {
-				// NOTE: good way to check for missing types
-				panic('(${@FILE_LINE}) unknown type: ${err.msg()}')
-				// eprintln('(${@FILE_LINE}) unknown find type: ${err.msg()}')
-				// dump(f.scopes)
-				// continue
-			}
-			if ident_type !is types.FnType {
-				// eprintln('(${@FILE_LINE}) unknown ident_type: ${ident_type.type_name()}')
-				continue
-			}
-			if call_s[isid].is_recursive == false && psid == isid {
-				call_s[isid].is_recursive = true
-			}
-			call_s[isid].references += used_ident.references
-			call_s[isid].rt_calls += used_ident.rt_calls
-			call_s[isid].ct_calls += used_ident.ct_calls
-		}
+	for _, a in f.access_table.access {
+		f.merge_access_into(mut call_s, a)
+	}
+	for a in f.access_table.synthetic {
+		f.merge_access_into(mut call_s, a)
 	}
 	return call_s
+}
+
+fn (f &Facts) merge_access_into(mut call_s map[string]Usage, a Access) {
+	if a.target_scope_id == '' {
+		return
+	}
+	if a.contrib.references == 0 && a.contrib.rt_calls == 0 && a.contrib.ct_calls == 0 {
+		// E.g. `.field` currently have no usage tracking
+		return
+	}
+	ident_type, _ := f.find_type_or_error(a.target_scope_id.all_after_last('.'), ScopeKey.from_id(a.target_scope_id)) or {
+		// NOTE: good way to check for missing types
+		panic('(${@FILE_LINE}) unknown type: ${err.msg()}')
+	}
+	if ident_type !is types.FnType {
+		return
+	}
+	if call_s[a.target_scope_id].is_recursive == false && a.parent_scope_id == a.target_scope_id {
+		call_s[a.target_scope_id].is_recursive = true
+	}
+	call_s[a.target_scope_id].references += a.contrib.references
+	call_s[a.target_scope_id].rt_calls += a.contrib.rt_calls
+	call_s[a.target_scope_id].ct_calls += a.contrib.ct_calls
 }
 
 // copy_inputs_from copies the input registry from src into f so that input_ids
@@ -524,9 +524,8 @@ pub fn (f &Facts) scope_id_of(t types.Type, from_key ScopeKey) ?string {
 				return '${type_scope.name}.${ident}'
 			}
 			// Type isn't directly visible from `from_key` (e.g. imported under an
-			// alias as `mod.Type`). Walk imported module scopes and return the
-			// first match.
-			for mod_alias in f.stats.all_imports {
+			// alias as `mod.Type`). Walk imported module scopes and return the first match.
+			for mod_alias, _ in f.modules {
 				mod_scope_id := '${w.c_global_ident}.${mod_alias}'
 				_, type_scope := f.find_type_or_error(ident, ScopeKey.from_id(mod_scope_id)) or {
 					continue
@@ -571,8 +570,8 @@ pub fn (f &Facts) find_user_array_method_global_index(call_key ScopeKey, arr_ide
 	mut k := call_key
 	for {
 		candidate := '${k.id()}${suffix}'
-		if candidate in f.vm_struct_method_index {
-			return f.vm_struct_method_index[candidate]
+		if slot := f.vm_struct_method_index[candidate] {
+			return slot
 		}
 		if k.s.len <= 1 {
 			break
@@ -637,20 +636,21 @@ pub fn (mut f Facts) reset_for_pass(reset_options PassResetOptions) {
 		f.reset_key(counts: true)
 	}
 	f.solver.reset()
-	// f.stats = Stats{}
+	f.access_table = AccessTable{}
+	f.vm_struct_method_index = map[string]int{}
 }
 
 pub fn (mut f Facts) vm_struct_method_index_set(key string, index int) {
 	f.vm_struct_method_index[key] = index
 }
 
-pub fn (mut f Facts) vm_struct_method_index_get(key string) int {
+pub fn (f &Facts) vm_struct_method_index_get(key string) int {
 	return f.vm_struct_method_index[key] or {
-		panic('(${@FILE_LINE}) could not find struct method index for "${key}"')
+		panic('(${@FILE_LINE}) vm_struct_method_index: no slot for "${key}"')
 	}
 }
 
-// vm_struct_method_index_get_opt returns the stored method index for `key`, or `none` if it is not registered.
+// NOTE: ONLY meant to be used in tests!
 pub fn (f &Facts) vm_struct_method_index_get_opt(key string) ?int {
 	return f.vm_struct_method_index[key] or { return none }
 }

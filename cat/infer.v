@@ -293,7 +293,7 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 			c.infer_index_expr(code_ast, key, expr)!
 		}
 		ast.GroupExpr {
-			return error('(${@FILE_LINE}) type inference for GroupExpr is not implemented')
+			c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.expr))!
 		}
 		ast.FnExpr {
 			return error('(${@FILE_LINE}) type inference for FnExpr is not implemented')

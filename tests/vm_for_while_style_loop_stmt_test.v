@@ -26,9 +26,9 @@ fn test_chunk_state_of_for_while_style_loop() {
 	assert acl.fun.chunk.code[offset + 0..offset + 5] == [u8(OpCode.constant), 0, 0, 0,
 		u8(const_offset + 0)]
 	// 0005
-	assert acl.fun.chunk.code[offset + 5..offset + 7] == [u8(OpCode.set_global), 0]
+	assert acl.fun.chunk.code[offset + 5..offset + 7] == [u8(OpCode.set_global), asserts.c_user_globals_base]
 	// 0007
-	assert acl.fun.chunk.code[offset + 7..offset + 9] == [u8(OpCode.get_global), 0]
+	assert acl.fun.chunk.code[offset + 7..offset + 9] == [u8(OpCode.get_global), asserts.c_user_globals_base]
 	// 0009
 	assert acl.fun.chunk.code[offset + 9..offset + 14] == [u8(OpCode.constant), 0, 0, 0,
 		u8(const_offset + 1)]
@@ -39,7 +39,8 @@ fn test_chunk_state_of_for_while_style_loop() {
 	// 0020
 	assert acl.fun.chunk.code[offset + 20..offset + 21] == [u8(OpCode.pop)]
 	// 0021
-	assert acl.fun.chunk.code[offset + 21..offset + 23] == [u8(OpCode.get_global), 0]
+	assert acl.fun.chunk.code[offset + 21..offset + 23] == [u8(OpCode.get_global),
+		asserts.c_user_globals_base]
 	// 0023
 	assert acl.fun.chunk.code[offset + 23..offset + 28] == [u8(OpCode.constant), 0, 0, 0,
 		u8(const_offset + 2)]
@@ -48,14 +49,16 @@ fn test_chunk_state_of_for_while_style_loop() {
 	// 0029
 	assert acl.fun.chunk.code[offset + 29..offset + 30] == [u8(OpCode.assert)]
 	// 0030
-	assert acl.fun.chunk.code[offset + 30..offset + 32] == [u8(OpCode.get_global), 0]
+	assert acl.fun.chunk.code[offset + 30..offset + 32] == [u8(OpCode.get_global),
+		asserts.c_user_globals_base]
 	// 0032
 	assert acl.fun.chunk.code[offset + 32..offset + 37] == [u8(OpCode.constant), 0, 0, 0,
 		u8(const_offset + 3)]
 	// 0037
 	assert acl.fun.chunk.code[offset + 37..offset + 38] == [u8(OpCode.add)]
 	// 0038
-	assert acl.fun.chunk.code[offset + 38..offset + 40] == [u8(OpCode.set_global), 0]
+	assert acl.fun.chunk.code[offset + 38..offset + 40] == [u8(OpCode.set_global),
+		asserts.c_user_globals_base]
 	// 0040
 	assert acl.fun.chunk.code[offset + 40..offset + 41] == [u8(OpCode.loop)] //, X, X, X, X]
 	// 0045

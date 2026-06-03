@@ -426,6 +426,35 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 		}
 		ast.MemberExpr {
 			ident := expr.ident
+			if c.ast.type == .program {
+				if access := c.facts().access_table.access_of(id) {
+					$if trace_access_table ? {
+						eprintln('${@FN} fast id=${id} ident=${ident} kind=${access.kind} method_scope_id="${access.method_scope_id}"')
+					}
+					match access.kind {
+						.field {
+							c.expr(expr.left)
+							c.emit_constant(c.memory().w_string_value(ident))
+							c.emit_op(.member_get)
+							return
+						}
+						.method {
+							global_index := c.facts().vm_struct_method_index_get(access.method_scope_id)
+							c.emit_get_global(global_index, expr.pos)
+							return
+						}
+						.enum_value {
+							c.emit_constant(c.memory().make_value(bc.Enum{
+								ident:       access.enum_ident
+								field_ident: access.enum_field
+								value:       access.enum_value
+							}))
+							return
+						}
+						else {}
+					}
+				}
+			}
 			left_expr := c.ast.expr(expr.left)
 			if left_expr is ast.ContextExpr {
 				// Look up the Context struct type to distinguish fields from methods
@@ -447,9 +476,9 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						c.emit_op(.member_get)
 					} else {
 						// Method: emit get_global with the stored global index
-						method_key := '${type_scope.name}.${w.c_builtin_context_ident}.${ident}'
-						global_index := mfacts.vm_struct_method_index_get(method_key)
-						c.emit_op_byte(.get_global, u8(global_index))
+						method_scope_id := '${type_scope.name}.${w.c_builtin_context_ident}.${ident}'
+						global_index := mfacts.vm_struct_method_index_get(method_scope_id)
+						c.emit_get_global(global_index, expr.pos)
 					}
 				} else {
 					c.emit_op(.get_context)
@@ -481,9 +510,9 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 									c.emit_constant(c.memory().w_string_value(ident))
 									c.emit_op(.member_get)
 								} else {
-									method_key := '${resolved_scope.name}.${inner_resolved.ident}.${ident}'
-									global_index := mfacts.vm_struct_method_index_get(method_key)
-									c.emit_op_byte(.get_global, u8(global_index))
+									method_scope_id := '${resolved_scope.name}.${inner_resolved.ident}.${ident}'
+									global_index := mfacts.vm_struct_method_index_get(method_scope_id)
+									c.emit_get_global(global_index, expr.pos)
 								}
 							}
 							types.Union {
@@ -492,9 +521,9 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 									c.emit_constant(c.memory().w_string_value(ident))
 									c.emit_op(.member_get)
 								} else {
-									method_key := '${resolved_scope.name}.${inner_resolved.ident}.${ident}'
-									global_index := mfacts.vm_struct_method_index_get(method_key)
-									c.emit_op_byte(.get_global, u8(global_index))
+									method_scope_id := '${resolved_scope.name}.${inner_resolved.ident}.${ident}'
+									global_index := mfacts.vm_struct_method_index_get(method_scope_id)
+									c.emit_get_global(global_index, expr.pos)
 								}
 							}
 							types.Enum {
@@ -508,9 +537,9 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 										value:       field.value
 									}))
 								} else {
-									method_key := '${resolved_scope.name}.${inner_resolved.ident}.${ident}'
-									global_index := mfacts.vm_struct_method_index_get(method_key)
-									c.emit_op_byte(.get_global, u8(global_index))
+									method_scope_id := '${resolved_scope.name}.${inner_resolved.ident}.${ident}'
+									global_index := mfacts.vm_struct_method_index_get(method_scope_id)
+									c.emit_get_global(global_index, expr.pos)
 								}
 							}
 							else {
@@ -544,9 +573,9 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 								)
 								return
 							}
-							method_key := '${struct_scope.name}.${obj_type_ident}.${ident}'
-							global_index := mfacts.vm_struct_method_index_get(method_key)
-							c.emit_op_byte(.get_global, u8(global_index))
+							method_scope_id := '${struct_scope.name}.${obj_type_ident}.${ident}'
+							global_index := mfacts.vm_struct_method_index_get(method_scope_id)
+							c.emit_get_global(global_index, expr.pos)
 						}
 					} else if obj_type is types.Enum {
 						if obj_type.has_field(ident) {
@@ -573,9 +602,9 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 								)
 								return
 							}
-							method_key := '${enum_scope.name}.${obj_type.ident}.${ident}'
-							global_index := mfacts.vm_struct_method_index_get(method_key)
-							c.emit_op_byte(.get_global, u8(global_index))
+							method_scope_id := '${enum_scope.name}.${obj_type.ident}.${ident}'
+							global_index := mfacts.vm_struct_method_index_get(method_scope_id)
+							c.emit_get_global(global_index, expr.pos)
 						}
 					} else if obj_type is types.TRef {
 						// Variable whose type is a TRef - resolve to actual type
@@ -598,9 +627,9 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 								c.emit_constant(c.memory().w_string_value(ident))
 								c.emit_op(.member_get)
 							} else {
-								method_key := '${resolved_scope.name}.${resolved_ident}.${ident}'
-								global_index := mfacts.vm_struct_method_index_get(method_key)
-								c.emit_op_byte(.get_global, u8(global_index))
+								method_scope_id := '${resolved_scope.name}.${resolved_ident}.${ident}'
+								global_index := mfacts.vm_struct_method_index_get(method_scope_id)
+								c.emit_get_global(global_index, expr.pos)
 							}
 						} else if resolved_type is types.Enum {
 							if resolved_type.has_field(ident) {
@@ -611,9 +640,9 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 									value:       field.value
 								}))
 							} else {
-								method_key := '${resolved_scope.name}.${resolved_type.ident}.${ident}'
-								global_index := mfacts.vm_struct_method_index_get(method_key)
-								c.emit_op_byte(.get_global, u8(global_index))
+								method_scope_id := '${resolved_scope.name}.${resolved_type.ident}.${ident}'
+								global_index := mfacts.vm_struct_method_index_get(method_scope_id)
+								c.emit_get_global(global_index, expr.pos)
 							}
 						} else {
 							panic('(${@FILE_LINE}) expected struct, union or enum type for TRef "${obj_type.ident}" but got "${resolved_type.type_name()}"')
@@ -626,7 +655,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						if global_index := mfacts.find_user_array_method_global_index(ScopeKey.from_id(expr.scope_id),
 							obj_type.ident(), ident)
 						{
-							c.emit_op_byte(.get_global, u8(global_index))
+							c.emit_get_global(global_index, expr.pos)
 						} else {
 							array_type_opt, array_scope := mfacts.find_type_or_error(w.c_builtin_array_ident,
 								ScopeKey.from_id(expr.scope_id)) or {
@@ -639,9 +668,9 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 									c.emit_constant(c.memory().w_string_value(ident))
 									c.emit_op(.member_get)
 								} else {
-									method_key := '${array_scope.name}.${w.c_builtin_array_ident}.${ident}'
-									global_index := mfacts.vm_struct_method_index_get(method_key)
-									c.emit_op_byte(.get_global, u8(global_index))
+									method_scope_id := '${array_scope.name}.${w.c_builtin_array_ident}.${ident}'
+									global_index := mfacts.vm_struct_method_index_get(method_scope_id)
+									c.emit_get_global(global_index, expr.pos)
 								}
 							} else {
 								panic('(${@FILE_LINE}) builtin "array" should be a struct type')
@@ -655,7 +684,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						}
 						// Resolve alias fields on struct/union/enum
 						// NOTE: Methods on the alias are on alias ident
-						// NOTE: Methods on the underlying type are on the underlying ident
+						// NOTE: Methods on the wrapped type are on the wrapped ident
 						mut mfacts := c.facts()
 						if unwrapped is types.Struct || unwrapped is types.Union {
 							has_field := if unwrapped is types.Struct {
@@ -690,28 +719,28 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 							)
 							return
 						}
-						alias_method_key := '${alias_scope.name}.${obj_type.ident}.${ident}'
-						if alias_index := mfacts.vm_struct_method_index_get_opt(alias_method_key) {
-							c.emit_op_byte(.get_global, u8(alias_index))
+						alias_method_scope_id := '${alias_scope.name}.${obj_type.ident}.${ident}'
+						if alias_index := mfacts.vm_struct_method_index_get_opt(alias_method_scope_id) {
+							c.emit_get_global(alias_index, expr.pos)
 							return
 						}
 						if unwrapped is types.Struct || unwrapped is types.Union
 							|| unwrapped is types.Enum {
-							underlying_ident := unwrapped.ident()
-							_, underlying_scope := mfacts.find_type_or_error(underlying_ident,
+							wrapped_ident := unwrapped.ident()
+							_, wrapped_scope := mfacts.find_type_or_error(wrapped_ident,
 								ScopeKey.from_id(expr.scope_id), module_scopes: true) or {
-								c.error('(${@FILE_LINE}) could not find type "${underlying_ident}": ${err.msg()}',
+								c.error('(${@FILE_LINE}) could not find type "${wrapped_ident}": ${err.msg()}',
 									pos: expr.pos
 								)
 								return
 							}
-							method_key := '${underlying_scope.name}.${underlying_ident}.${ident}'
-							global_index := mfacts.vm_struct_method_index_get(method_key)
-							c.emit_op_byte(.get_global, u8(global_index))
+							method_scope_id := '${wrapped_scope.name}.${wrapped_ident}.${ident}'
+							global_index := mfacts.vm_struct_method_index_get(method_scope_id)
+							c.emit_get_global(global_index, expr.pos)
 							return
 						}
-						global_index := mfacts.vm_struct_method_index_get(alias_method_key)
-						c.emit_op_byte(.get_global, u8(global_index))
+						global_index := mfacts.vm_struct_method_index_get(alias_method_scope_id)
+						c.emit_get_global(global_index, expr.pos)
 					} else if obj_type is types.String {
 						// String type: resolve fields/methods against the builtin `string` struct
 						mut mfacts := c.facts()
@@ -728,9 +757,9 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 								c.emit_constant(c.memory().w_string_value(ident))
 								c.emit_op(.member_get)
 							} else {
-								method_key := '${string_scope.name}.${w.c_builtin_string_ident}.${ident}'
-								global_index := mfacts.vm_struct_method_index_get(method_key)
-								c.emit_op_byte(.get_global, u8(global_index))
+								method_scope_id := '${string_scope.name}.${w.c_builtin_string_ident}.${ident}'
+								global_index := mfacts.vm_struct_method_index_get(method_scope_id)
+								c.emit_get_global(global_index, expr.pos)
 							}
 						} else {
 							c.error('(${@FILE_LINE}) builtin "${w.c_builtin_string_ident}" should be a struct type',
@@ -746,14 +775,14 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 							)
 							return
 						}
-						method_key := '${rune_scope.name}.${w.c_builtin_rune_ident}.${ident}'
-						global_index := mfacts.vm_struct_method_index_get(method_key)
-						c.emit_op_byte(.get_global, u8(global_index))
+						method_scope_id := '${rune_scope.name}.${w.c_builtin_rune_ident}.${ident}'
+						global_index := mfacts.vm_struct_method_index_get(method_scope_id)
+						c.emit_get_global(global_index, expr.pos)
 					} else if obj_type is types.Primitive {
 						mut mfacts := c.facts()
-						method_key := '${w.c_global_ident}.${obj_type.ident()}.${ident}'
-						global_index := mfacts.vm_struct_method_index_get(method_key)
-						c.emit_op_byte(.get_global, u8(global_index))
+						method_scope_id := '${w.c_global_ident}.${obj_type.ident()}.${ident}'
+						global_index := mfacts.vm_struct_method_index_get(method_scope_id)
+						c.emit_get_global(global_index, expr.pos)
 					} else {
 						panic('(${@FILE_LINE}) expected struct, union, enum, array or string type for ("${ident_left}" left hand side) of member ${ident} but got "${obj_type.type_name()}"')
 					}
@@ -788,7 +817,7 @@ or how much can be done at run time...')
 				}
 			} else if left_expr is ast.MemberExpr {
 				// Check for mod.Enum.field pattern
-				leftmost := expr.left_most(c.ast)
+				leftmost := c.ast.left_most(expr.left)
 				if leftmost is ast.IdentExpr {
 					module_alias := leftmost.value
 					enum_type_name := left_expr.ident
@@ -850,9 +879,9 @@ or how much can be done at run time...')
 										)
 										return
 									}
-									method_key := '${struct_scope.name}.${resolved.ident()}.${ident}'
-									global_index := mfacts.vm_struct_method_index_get(method_key)
-									c.emit_op_byte(.get_global, u8(global_index))
+									method_scope_id := '${struct_scope.name}.${resolved.ident()}.${ident}'
+									global_index := mfacts.vm_struct_method_index_get(method_scope_id)
+									c.emit_get_global(global_index, expr.pos)
 								}
 								return
 							}
@@ -870,9 +899,9 @@ or how much can be done at run time...')
 									c.emit_constant(c.memory().w_string_value(ident))
 									c.emit_op(.member_get)
 								} else {
-									method_key := '${string_scope.name}.${w.c_builtin_string_ident}.${ident}'
-									global_index := mfacts.vm_struct_method_index_get(method_key)
-									c.emit_op_byte(.get_global, u8(global_index))
+									method_scope_id := '${string_scope.name}.${w.c_builtin_string_ident}.${ident}'
+									global_index := mfacts.vm_struct_method_index_get(method_scope_id)
+									c.emit_get_global(global_index, expr.pos)
 								}
 								return
 							}
@@ -903,7 +932,7 @@ or how much can be done at run time...')
 					return
 				}
 				mut mfacts := c.facts()
-				method_key := if left_expr.kind == .rune || left_expr.kind == .string {
+				method_scope_id := if left_expr.kind == .rune || left_expr.kind == .string {
 					_, scope := mfacts.find_type_or_error(prim_ident, ScopeKey.from_id(expr.scope_id)) or {
 						c.error('(${@FILE_LINE}) could not find builtin "${prim_ident}" type: ${err.msg()}',
 							pos: expr.pos
@@ -914,8 +943,8 @@ or how much can be done at run time...')
 				} else {
 					'${w.c_global_ident}.${prim_ident}.${ident}'
 				}
-				global_index := mfacts.vm_struct_method_index_get(method_key)
-				c.emit_op_byte(.get_global, u8(global_index))
+				global_index := mfacts.vm_struct_method_index_get(method_scope_id)
+				c.emit_get_global(global_index, expr.pos)
 			} else if left_expr is ast.IndexExpr {
 				// `arr[i].field`
 				c.expr(expr.left)
@@ -1070,7 +1099,7 @@ fn (mut c Compiler) emit_fixed_array_member(fa types.FixedArray, via_pointer boo
 		)
 		return
 	}
-	c.emit_op_byte(.get_global, u8(global_index))
+	c.emit_get_global(global_index, expr.pos)
 }
 
 // fixed_array_init_expr emits a `[<length expr>]<Type>{...}` literal as a `.fixed_array` OpCode.
