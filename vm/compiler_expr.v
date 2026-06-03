@@ -963,6 +963,31 @@ or how much can be done at run time...')
 				c.expr(expr.left)
 				c.emit_constant(c.memory().w_string_value(ident))
 				c.emit_op(.member_get)
+			} else if left_expr is ast.UnionOrStructInitExpr {
+				// `Struct{...}.field` / `Struct{...}.method`
+				key := ScopeKey.from_id(expr.scope_id)
+				mut mfacts := c.facts()
+				type_opt, type_scope := mfacts.find_type_or_error(left_expr.type_ident,
+					key, module_scopes: true) or {
+					c.error('(${@FILE_LINE}) could not find type "${left_expr.type_ident}": ${err.msg()}',
+						pos: expr.pos
+					)
+					return
+				}
+				has_field := match type_opt {
+					types.Struct { type_opt.has_field(ident) }
+					types.Union { type_opt.has_field(ident) }
+					else { false }
+				}
+				if has_field {
+					c.expr(expr.left)
+					c.emit_constant(c.memory().w_string_value(ident))
+					c.emit_op(.member_get)
+				} else {
+					method_scope_id := '${type_scope.name}.${left_expr.type_ident}.${ident}'
+					global_index := mfacts.vm_struct_method_index_get(method_scope_id)
+					c.emit_get_global(global_index, expr.pos)
+				}
 			} else {
 				panic('(${@FILE_LINE}) unexpected type "${left_expr.type_name()}" of left hand side of `MemberExpr` of member ${ident}')
 			}

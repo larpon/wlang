@@ -85,7 +85,8 @@ fn (mut c Cat) resolve_one_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 	}
 
 	left_type := c.infer_type_from_expr(code_ast, key, left_expr) or { return }
-	resolved := c.facts.resolve_type(left_type, key, ptr: true)
+	left_type_resolved := c.resolve_type(left_type, key)
+	resolved := c.facts.resolve_type(left_type_resolved, key, ptr: true)
 	if resolved is types.Alias {
 		if c.record_alias_method(id, resolved, expr.ident, expr.scope_id, key) {
 			return
