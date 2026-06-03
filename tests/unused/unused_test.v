@@ -148,11 +148,11 @@ fn run_group(group string, cases []UnusedTestCase) ! {
 					assert false, 'compile failed for ${path}: ${err.msg()}'
 					return
 				}
+				actual := count_nodes(r)
+				$if dump_unused_counts ? {
+					eprintln('${entry}: ${actual}')
+				}
 				// TODO: counts are still very high figure out a system to test this. Maybe ExpectBelow ExpectAbove or .below/.above enums etc.
-				// actual := count_nodes(r)
-				// $if dump_unused_counts ? {
-				// 	eprintln('${entry}: ${actual}')
-				// }
 				// assert actual == case.expect, '${group}/${entry}: node counts mismatch\n  expected: ${case.expect}\n  actual:   ${actual}'
 				case.asserts(r)
 				seen[entry] = true
