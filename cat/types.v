@@ -192,7 +192,8 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 	}
 
 	// TODO: Urgh... why is this really needed for just *some* cases like `member_chain_forward_decl_struct_field.w`?
-	for stmt_id in body {
+	for i := body.len - 1; i >= 0; i-- {
+		stmt_id := body[i]
 		stmt := code_ast.stmt(stmt_id)
 		if stmt is ast.UnionOrStructDeclStmt {
 			mut fields := []types.Field{cap: stmt.fields.len}
