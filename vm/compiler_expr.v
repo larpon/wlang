@@ -455,7 +455,16 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 					}
 				}
 			}
-			left_expr := c.ast.expr(expr.left)
+			mut ungrouped_left := expr.left
+			for {
+				ungrouped_expr := c.ast.expr(ungrouped_left)
+				if ungrouped_expr is ast.GroupExpr {
+					ungrouped_left = ungrouped_expr.expr
+				} else {
+					break
+				}
+			}
+			left_expr := c.ast.expr(ungrouped_left)
 			if left_expr is ast.ContextExpr {
 				// Look up the Context struct type to distinguish fields from methods
 				key := ScopeKey.from_id(expr.scope_id)

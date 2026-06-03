@@ -10,4 +10,10 @@ fn main() {
   b :: Box{v: 7}
   assert (b).doubled() == 14
   assert (b).v == 7
+
+  arr :: [1, 2, 3]
+  assert (arr).len == 3
+  assert ((arr)).len == 3
+  s :: 'hi'
+  assert (s).len == 2
 }
