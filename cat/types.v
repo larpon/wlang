@@ -1219,6 +1219,7 @@ fn (mut c Cat) inject_method_receivers_in_expr(mut code_ast ast.AST, expr_id ast
 	expr := code_ast.expr(expr_id)
 	match expr {
 		ast.CallExpr {
+			c.inject_method_receivers_in_expr(mut code_ast, expr.callee)
 			for arg_id in expr.args {
 				c.inject_method_receivers_in_expr(mut code_ast, arg_id)
 			}
@@ -1239,6 +1240,13 @@ fn (mut c Cat) inject_method_receivers_in_expr(mut code_ast ast.AST, expr_id ast
 				}
 			}
 			c.desugar_trailing_struct_syntax(mut code_ast, expr_id)
+		}
+		ast.MemberExpr {
+			c.inject_method_receivers_in_expr(mut code_ast, expr.left)
+		}
+		ast.IndexExpr {
+			c.inject_method_receivers_in_expr(mut code_ast, expr.left)
+			c.inject_method_receivers_in_expr(mut code_ast, expr.index)
 		}
 		ast.UnionOrStructInitExpr {
 			if expr.type_ident == w.c_deferred_struct_type_ident {
