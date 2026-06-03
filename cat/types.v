@@ -191,6 +191,37 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 		}
 	}
 
+	// TODO: Urgh... why is this really needed for just *some* cases like `member_chain_forward_decl_struct_field.w`?
+	for stmt_id in body {
+		stmt := code_ast.stmt(stmt_id)
+		if stmt is ast.UnionOrStructDeclStmt {
+			mut fields := []types.Field{cap: stmt.fields.len}
+			for f in stmt.fields {
+				orig := f.type()
+				fields << types.Field{
+					ident:        orig.ident
+					type:         c.resolve_type(orig.type, scope_key)
+					default_expr: orig.default_expr
+				}
+			}
+			built := if stmt.is_union {
+				types.Type(types.Union{
+					ident:  stmt.ident
+					fields: fields
+				})
+			} else {
+				types.Type(types.Struct{
+					ident:  stmt.ident
+					fields: fields
+				})
+			}
+			c.upsert_type(stmt.scope_id, stmt.ident, built) or {
+				c.error_type(mut code_ast, err.msg(), pos: stmt.pos)
+				continue
+			}
+		}
+	}
+
 	if by_ident.len > 0 {
 		ordered := local_solver.resolve() or {
 			node := err.msg().all_after_last(': ')
