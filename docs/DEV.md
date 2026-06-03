@@ -55,6 +55,7 @@ fn (s St) public() int {}
 
 ### Next up TODO
 
+* delete_indicies is unused??
 * use fixed size arrays for all shorter `in [...` usage cases
 * comptime_top_level has *a lot* in common with the comptime walk functions they Should share logic somehow
 * add tests that verify W can be built with all `-d ...` variants
