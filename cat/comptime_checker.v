@@ -424,15 +424,18 @@ fn (mut c Cat) check_branch_is_compatible(mut code_ast ast.AST, key ScopeKey, re
 
 // check_return_stmt checks that a `return <expr>` can be assigned to its enclosing function's declared return type.
 fn (c &Cat) check_return_stmt(mut code_ast ast.AST, stmt ast.ReturnStmt) {
-	expected := c.checker.current_fn_return_type or { return }
+	expected_raw := c.checker.current_fn_return_type or { return }
 	if stmt.expr == ast.c_nothing {
 		return
 	}
-	if expected is types.Void {
+	if expected_raw is types.Void {
 		return
 	}
 	expr := code_ast.expr(stmt.expr)
-	actual := c.infer_type(code_ast, expr) or { return }
+	actual_raw := c.infer_type(code_ast, expr) or { return }
+	key := ScopeKey.from_id(code_ast.scope_id)
+	expected := c.facts.resolve_type(expected_raw, key, ptr: false, alias: true)
+	actual := c.facts.resolve_type(actual_raw, key, ptr: false, alias: true)
 	if !actual.can_be_assigned_to(expected) {
 		code_ast.errors << w.make_error(.cat, 'cannot return value of type `${actual.ident()}` from function declared to return `${expected.ident()}`. Use an explicit cast like `${expected.ident()}(<expr>)`',
 			pos: stmt.pos

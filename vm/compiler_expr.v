@@ -686,7 +686,12 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 							}
 						}
 					} else if obj_type is types.Alias {
-						unwrapped := types.Type(obj_type).unwrap_alias()
+						mut mfacts := c.facts()
+						// Alias target may be a `TRef`
+						unwrapped := mfacts.resolve_type(types.Type(obj_type), ScopeKey.from_id(expr.scope_id),
+							ptr:   false
+							alias: true
+						)
 						if unwrapped is types.FixedArray {
 							c.emit_fixed_array_member(unwrapped, false, expr, ident)
 							return
@@ -694,7 +699,6 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						// Resolve alias fields on struct/union/enum
 						// NOTE: Methods on the alias are on alias ident
 						// NOTE: Methods on the wrapped type are on the wrapped ident
-						mut mfacts := c.facts()
 						if unwrapped is types.Struct || unwrapped is types.Union {
 							has_field := if unwrapped is types.Struct {
 								unwrapped.has_field(ident)
@@ -1268,8 +1272,14 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 									if ident_type is types.FnType {
 										fn_type := ident_type as types.FnType
 										if _ := fn_type.foreign {
+											resolved_fn := c.facts().resolve_type(types.Type(fn_type),
+												ScopeKey.from_id(expr.scope_id),
+												ptr:    false
+												alias:  true
+												nested: true
+											) as types.FnType
 											ffi_fn := bc.FFISymbol.make_fn(fn_expr_val.ident,
-												fn_type)
+												resolved_fn)
 											for arg_expr in expr.args {
 												c.expr(arg_expr)
 											}
@@ -1316,7 +1326,12 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 		}
 		fn_type := unwrapped_type as types.FnType
 		if _ := fn_type.foreign {
-			ffi_fn := bc.FFISymbol.make_fn(ident, fn_type)
+			resolved_fn := c.facts().resolve_type(types.Type(fn_type), ScopeKey.from_id(expr.scope_id),
+				ptr:    false
+				alias:  true
+				nested: true
+			) as types.FnType
+			ffi_fn := bc.FFISymbol.make_fn(ident, resolved_fn)
 			for arg_expr in expr.args {
 				c.expr(arg_expr)
 			}

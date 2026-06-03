@@ -80,10 +80,15 @@ fn test_fn_type_alias() {
 
 	expected_struct := types.Struct{
 		ident:  'St'
-		fields: [types.Field{
-			ident: 'cb'
-			type:  expected_alias
-		}]
+		fields: [
+			types.Field{
+				ident: 'cb'
+				type:  types.Type(types.TRef{
+					scope_id: 'global.main'
+					ident:    'FnCbType'
+				})
+			},
+		]
 	}
 
 	code_and_expected := {
@@ -240,6 +245,11 @@ fn test_method_types() {
 		}]
 	}
 
+	tref_st1f := types.Type(types.TRef{
+		scope_id: 'global.main'
+		ident:    'St1f'
+	})
+
 	type_fn_1_params_1_return_struct := types.FnType{
 		params:      [
 			types.Parameter{
@@ -247,7 +257,7 @@ fn test_method_types() {
 				type:  types.primitive(.f64)
 			},
 		]
-		return_type: type_st_with_1_field
+		return_type: tref_st1f
 	}
 
 	code_and_expected := {

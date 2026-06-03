@@ -496,8 +496,16 @@ fn (mut c Cat) fill_union_or_struct_init_defaults(mut code_ast ast.AST) {
 					mut sie := expr
 					for field in type_type.fields {
 						if !sie.has_field(code_ast, field.ident) {
+							resolved_field := types.Field{
+								ident:        field.ident
+								type:         facts.resolve_type(field.type, ScopeKey.from_id(scope.name),
+									ptr:   false
+									alias: true
+								)
+								default_expr: field.default_expr
+							}
 							sie.add_field(mut code_ast, field.ident, fqi, ast.field_default_expr(mut code_ast,
-								field, scope.name))
+								resolved_field, scope.name))
 						}
 					}
 					code_ast.set_expr(ast.ExprId(u32(i)), sie)
@@ -507,8 +515,16 @@ fn (mut c Cat) fill_union_or_struct_init_defaults(mut code_ast ast.AST) {
 					if sie.fields.len == 0 && type_type.fields.len > 0 {
 						fqi := '${scope.name}.${expr.type_ident}'
 						field := type_type.fields[0]
+						resolved_field := types.Field{
+							ident:        field.ident
+							type:         facts.resolve_type(field.type, ScopeKey.from_id(scope.name),
+								ptr:   false
+								alias: true
+							)
+							default_expr: field.default_expr
+						}
 						sie.add_field(mut code_ast, field.ident, fqi, ast.field_default_expr(mut code_ast,
-							field, scope.name))
+							resolved_field, scope.name))
 					}
 					code_ast.set_expr(ast.ExprId(u32(i)), sie)
 				}

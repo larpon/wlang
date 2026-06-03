@@ -29,7 +29,9 @@ struct ExpectedCount {
 struct UnusedTestCase {
 	file    string
 	expect  ExpectedCount
-	asserts fn (CompileResult)
+	asserts fn (CompileResult) = fn (r CompileResult) {
+		panic('${@FILE_LINE} unsat CompileResult function')
+	}
 }
 
 fn compile_w_source(src string) !CompileResult {

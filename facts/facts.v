@@ -465,29 +465,115 @@ pub fn (f &Facts) find_type(ident string, key ScopeKey, config FindConfig) (?typ
 @[params]
 pub struct ResolveTypeOptions {
 pub:
-	ptr bool = true
+	ptr    bool = true // unwrap Pointer types (`refs > 0` any leading `&<Type>`)
+	alias  bool // follow `Alias.target_type` chains
+	nested bool // recurse into types than can contain return types, fields and/or methods
 }
 
-// resolve_type resolves a types.Type through TRef indirection.
-// If the type is a TRef, looks up the referenced type; otherwise returns the type as-is.
-// With ptr: false, DO NOT unwrap Pointer types (including when a TRef resolves to a Pointer).
+// resolve_type returns the `types.Type` of `type`.
 pub fn (f &Facts) resolve_type(type types.Type, key ScopeKey, opts ResolveTypeOptions) types.Type {
-	mut resolved := type
-	if type is types.TRef {
-		tref := type as types.TRef
-		// Resolve from the TRef's scope_id
-		lookup_key := if tref.scope_id != '' { ScopeKey.from_id(tref.scope_id) } else { key }
-		resolved_opt, _ := f.find_type(tref.ident, lookup_key)
-		if r := resolved_opt {
-			resolved = r.with_refs(r.refs() + tref.refs)
-		}
+	resolved := f.resolve_tref(type, key)
+	if opts.alias && resolved is types.Alias {
+		return f.resolve_type(resolved.target_type, key, opts)
 	}
-	if opts.ptr {
-		if resolved.is_ref() {
-			return f.resolve_type(resolved.with_refs(0), key, opts)
-		}
+	if opts.ptr && resolved.is_ref() {
+		return f.resolve_type(resolved.with_refs(0), key, opts)
+	}
+	if opts.nested {
+		return f.resolve_nested(resolved, key, opts)
 	}
 	return resolved
+}
+
+// NOTE: keep private - all type resolving should go through `resolve_type`.
+fn (f &Facts) resolve_tref(type types.Type, key ScopeKey) types.Type {
+	if type is types.TRef {
+		lookup_key := if type.scope_id != '' { ScopeKey.from_id(type.scope_id) } else { key }
+		if r_opt, _ := f.find_type_or_error(type.ident, lookup_key) {
+			return r_opt.with_refs(r_opt.refs() + type.refs)
+		}
+	}
+	return type
+}
+
+// NOTE: keep private - all type resolving should go through `resolve_type`.
+fn (f &Facts) resolve_nested(t types.Type, key ScopeKey, opts ResolveTypeOptions) types.Type {
+	match t {
+		types.Struct {
+			mut fields := []types.Field{cap: t.fields.len}
+			for fld in t.fields {
+				fields << types.Field{
+					ident:        fld.ident
+					type:         f.resolve_type(fld.type, key, opts)
+					default_expr: fld.default_expr
+				}
+			}
+			return types.Type(types.Struct{
+				ident:  t.ident
+				fields: fields
+				refs:   t.refs
+			})
+		}
+		types.Union {
+			mut fields := []types.Field{cap: t.fields.len}
+			for fld in t.fields {
+				fields << types.Field{
+					ident:        fld.ident
+					type:         f.resolve_type(fld.type, key, opts)
+					default_expr: fld.default_expr
+				}
+			}
+			return types.Type(types.Union{
+				ident:  t.ident
+				fields: fields
+				refs:   t.refs
+			})
+		}
+		types.FnType {
+			mut params := []types.Parameter{cap: t.params.len}
+			for p in t.params {
+				params << types.Parameter{
+					ident: p.ident
+					type:  f.resolve_type(p.type, key, opts)
+				}
+			}
+			rt := if rt_inner := t.return_type {
+				?types.Type(f.resolve_type(rt_inner, key, opts))
+			} else {
+				?types.Type(none)
+			}
+			return types.Type(types.FnType{
+				params:      params
+				return_type: rt
+				foreign:     t.foreign
+				refs:        t.refs
+			})
+		}
+		types.Array {
+			return types.Type(types.Array{
+				value_type: f.resolve_type(t.value_type, key, opts)
+				refs:       t.refs
+			})
+		}
+		types.FixedArray {
+			return types.Type(types.FixedArray{
+				value_type: f.resolve_type(t.value_type, key, opts)
+				len:        t.len
+				len_expr:   t.len_expr
+				refs:       t.refs
+			})
+		}
+		types.Map {
+			return types.Type(types.Map{
+				key_type:   f.resolve_type(t.key_type, key, opts)
+				value_type: f.resolve_type(t.value_type, key, opts)
+				refs:       t.refs
+			})
+		}
+		else {
+			return t
+		}
+	}
 }
 
 pub fn (f &Facts) find_type_or_error(ident string, key ScopeKey, config FindConfig) !(types.Type, &Scope) {

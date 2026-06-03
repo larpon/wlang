@@ -871,6 +871,9 @@ pub fn type_default_value_expr(mut a AST, type types.Type, origin_scope_id strin
 				origin_scope_id: origin_scope_id
 			})
 		}
+		types.TRef {
+			panic('${@FILE_LINE} Field type "TRef" must be resolved (e.g. via `Facts.resolve_type(t, key, alias: true)`) before reaching here. ${type.debug()}')
+		}
 		else {
 			panic('${@FILE_LINE} TODO for field type "${type.type_name()}" ${type.debug()}')
 		}

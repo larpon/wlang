@@ -1,0 +1,5 @@
+error_recursive_struct_self.w:1:1: error: invalid recursive struct `Node`
+struct Node {
+~~~~~~
+details:
+Use `&Node` as an alternative

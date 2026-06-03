@@ -1403,7 +1403,10 @@ fn (c &Cat) make_type_default_expr(mut code_ast ast.AST, t types.Type, scope_id 
 	if t.is_ref() {
 		return code_ast.make_expr(ast.NilExpr{})
 	}
-	resolved := t.unwrap_alias()
+	resolved := c.facts.resolve_type(t, ScopeKey.from_id(scope_id),
+		ptr:   false
+		alias: true
+	)
 	mut origin_scope_id := scope_id
 	if t is types.TRef {
 		origin_scope_id = t.scope_id
@@ -1460,7 +1463,7 @@ fn (c &Cat) make_type_default_expr(mut code_ast ast.AST, t types.Type, scope_id 
 			origin_scope_id: origin_scope_id
 		})
 	}
-	return ast.type_default_value_expr(mut code_ast, t, origin_scope_id)
+	return ast.type_default_value_expr(mut code_ast, resolved, origin_scope_id)
 }
 
 // rewrite_method_receivers rewrites each method call receiver to match first param.

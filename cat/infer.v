@@ -159,7 +159,7 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 			left_type := c.infer_type_from_expr(code_ast, key, left) or {
 				return error('(${@FILE_LINE}) MemberExpr: could not infer type of left side: ${err.msg()}')
 			}
-			resolved := c.facts.resolve_type(left_type, key, ptr: true).unwrap_alias()
+			resolved := c.facts.resolve_type(left_type, key, ptr: true, alias: true)
 			if resolved is types.Struct {
 				if resolved.has_field(expr.ident) {
 					return resolved.get_field_type(expr.ident)
@@ -382,7 +382,7 @@ pub fn (c &Cat) infer_branch_result_type(code_ast &ast.AST, key ScopeKey, branch
 fn (c &Cat) infer_index_expr(code_ast &ast.AST, key ScopeKey, expr ast.IndexExpr) !types.Type {
 	left := code_ast.expr(expr.left)
 	left_type := c.infer_type_from_expr(code_ast, key, left)!
-	resolved := c.resolve_type(left_type, key).unwrap_alias()
+	resolved := c.facts.resolve_type(left_type, key, ptr: false, alias: true)
 	if resolved is types.Array {
 		return resolved.value_type
 	}

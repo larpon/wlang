@@ -93,11 +93,16 @@ fn test_alias_ref_to_primitive_as_fn_param_and_return() {
 		target_type: types.Type(types.primitive(.int)).ref()
 	}
 
+	tref_ref_int := types.Type(types.TRef{
+		scope_id: 'global.main'
+		ident:    'RefInt'
+	})
+
 	fn_takes_alias := types.FnType{
 		params: [
 			types.Parameter{
 				ident: 'p'
-				type:  alias_ref_int
+				type:  tref_ref_int
 			},
 		]
 	}
@@ -106,10 +111,10 @@ fn test_alias_ref_to_primitive_as_fn_param_and_return() {
 		params:      [
 			types.Parameter{
 				ident: 'p'
-				type:  alias_ref_int
+				type:  tref_ref_int
 			},
 		]
-		return_type: alias_ref_int
+		return_type: tref_ref_int
 	}
 
 	code_and_expected := {
@@ -133,10 +138,15 @@ fn test_alias_ref_to_primitive_as_struct_field() {
 
 	expected_struct := types.Struct{
 		ident:  'Holder'
-		fields: [types.Field{
-			ident: 'p'
-			type:  alias_ref_int
-		}]
+		fields: [
+			types.Field{
+				ident: 'p'
+				type:  types.Type(types.TRef{
+					scope_id: 'global.main'
+					ident:    'RefInt'
+				})
+			},
+		]
 	}
 
 	code_and_expected := {

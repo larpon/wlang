@@ -30,6 +30,9 @@ pub fn (mut c Cat) resolve_types(mut code_ast ast.AST) ! {
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	c.resolve_types_in(mut code_ast, code_ast.body, ScopeKey.from_id(code_ast.scope_id))!
+	if code_ast.has_errors() {
+		return
+	}
 	c.inject_method_receivers(mut code_ast, code_ast.body)
 	c.fill_union_or_struct_init_defaults(mut code_ast)
 }
@@ -191,34 +194,51 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 		}
 	}
 
-	// TODO: Urgh... why is this really needed for just *some* cases like `member_chain_forward_decl_struct_field.w`?
-	for i := body.len - 1; i >= 0; i-- {
-		stmt_id := body[i]
+	// Struct/union infinite cycles (e.g. `struct A { b B }; struct B { a A }`)
+	mut struct_dag := dag.Solver{}
+	mut struct_decl_by_ident := map[string]ast.StmtId{}
+	for stmt_id in body {
 		stmt := code_ast.stmt(stmt_id)
 		if stmt is ast.UnionOrStructDeclStmt {
-			mut fields := []types.Field{cap: stmt.fields.len}
-			for f in stmt.fields {
-				orig := f.type()
-				fields << types.Field{
-					ident:        orig.ident
-					type:         c.resolve_type(orig.type, scope_key)
-					default_expr: orig.default_expr
+			mut deps := []string{}
+			type_opt, _ := c.facts.find_type(stmt.ident, scope_key)
+			if t := type_opt {
+				value_fields := match t {
+					types.Struct { t.fields }
+					types.Union { t.fields }
+					else { []types.Field{} }
+				}
+				for field in value_fields {
+					ft := field.type.unwrap_alias()
+					if ft.is_ref() {
+						continue
+					}
+					nested := match ft {
+						types.Struct { ft.ident }
+						types.Union { ft.ident }
+						types.TRef { ft.ident }
+						else { '' }
+					}
+					if nested != '' && nested !in deps {
+						deps << nested
+					}
 				}
 			}
-			built := if stmt.is_union {
-				types.Type(types.Union{
-					ident:  stmt.ident
-					fields: fields
-				})
-			} else {
-				types.Type(types.Struct{
-					ident:  stmt.ident
-					fields: fields
-				})
-			}
-			c.upsert_type(stmt.scope_id, stmt.ident, built) or {
-				c.error_type(mut code_ast, err.msg(), pos: stmt.pos)
-				continue
+			struct_dag.add_once(stmt.ident, deps)
+			struct_decl_by_ident[stmt.ident] = stmt_id
+		}
+	}
+	struct_dag.resolve() or {
+		node := err.msg().all_after_last(': ')
+		if dup_id := struct_decl_by_ident[node] {
+			dup := code_ast.stmt(dup_id)
+			if dup is ast.UnionOrStructDeclStmt {
+				c.error_type(mut code_ast, 'invalid recursive struct `${node}`',
+					pos:     dup.pos
+					details: w.Details{
+						text: 'Use `&${node}` as an alternative'
+					}
+				)
 			}
 		}
 	}
@@ -526,9 +546,21 @@ fn (c Cat) resolve_type(t types.Type, from_key ScopeKey) types.Type {
 		}
 		types.Deferred {
 			lookup_key := if t.scope_id != '' { ScopeKey.from_id(t.scope_id) } else { from_key }
-			type_opt, _ := c.facts.find_type(t.ident, lookup_key)
+			type_opt, scope_def := c.facts.find_type(t.ident, lookup_key)
 			if resolved := type_opt {
-				resolved.with_refs(resolved.refs() + t.refs)
+				match resolved {
+					// NOTE: For types that can have fields and methods we use TRef (so they can be updated)
+					types.Struct, types.Union, types.Enum, types.Alias {
+						types.Type(types.TRef{
+							scope_id: scope_def.name
+							ident:    t.ident
+							refs:     t.refs
+						})
+					}
+					else {
+						resolved.with_refs(resolved.refs() + t.refs)
+					}
+				}
 			} else {
 				var_opt, _ := c.facts.find_var(t.ident, lookup_key)
 				if v := var_opt {
@@ -746,11 +778,11 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 	}
 	// Check for passing of a struct with `@[params]` attributes as a reference
 	for parameter in ast_params {
-		unwrapped := parameter.type.unwrap_alias()
+		unwrapped := c.facts.resolve_type(parameter.type, scope_key, ptr: false, alias: true)
 		if !unwrapped.is_ref() {
 			continue
 		}
-		base := unwrapped.with_refs(0)
+		base := c.facts.resolve_type(unwrapped.with_refs(0), scope_key, ptr: false, alias: true)
 		if base !is types.Struct {
 			continue
 		}
@@ -1366,7 +1398,10 @@ fn (mut c Cat) desugar_trailing_struct_syntax(mut code_ast ast.AST, expr_id ast.
 		return
 	}
 	call_key := ScopeKey.from_id(call.scope_id)
-	last_param_resolved := c.resolve_type(fn_type.params.last().type, call_key).default_type().unwrap_alias()
+	last_param_resolved := c.facts.resolve_type(fn_type.params.last().type, call_key,
+		ptr:   false
+		alias: true
+	).default_type()
 	if last_param_resolved !is types.Struct {
 		if user_named {
 			c.make_named_args_error(mut code_ast, call.pos, 'the last parameter must be a `struct` (got `${last_param_resolved.ident()}`)')

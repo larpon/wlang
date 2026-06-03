@@ -29,7 +29,11 @@ pub fn (mut c Cat) resolve_fixed_array_sizes(mut code_ast ast.AST) {
 						kind:  .integer
 						value: '${fa.len}'
 					})
-					elem_type := c.resolve_type(fa.value_type, key)
+					elem_type := c.facts.resolve_type(c.resolve_type(fa.value_type, key),
+						key,
+						ptr:   false
+						alias: true
+					)
 					mut elems := []ast.ExprId{cap: fa.len}
 					for _ in 0 .. fa.len {
 						elems << ast.type_default_value_expr(mut code_ast, elem_type,
@@ -58,8 +62,12 @@ pub fn (mut c Cat) resolve_fixed_array_sizes(mut code_ast ast.AST) {
 				// NOTE: Cat pad (please keep comments in sync):
 				// pad values so bytecode compiler `fixed_array_init_expr` can emit in proper order
 				if fa.len > 0 && expr.exprs.len < fa.len && expr.init == ast.c_nothing {
+					elem_type := c.facts.resolve_type(fa.value_type, key,
+						ptr:   false
+						alias: true
+					)
 					for _ in expr.exprs.len .. fa.len {
-						expr.exprs << ast.type_default_value_expr(mut code_ast, fa.value_type,
+						expr.exprs << ast.type_default_value_expr(mut code_ast, elem_type,
 							key.id())
 					}
 				}
@@ -246,7 +254,7 @@ pub fn (c &Cat) check_fixed_array_index_bounds(mut code_ast ast.AST, expr ast.In
 		ScopeKey.from_id(code_ast.scope_id)
 	}
 	left_type := c.infer_type_from_expr(code_ast, key, left_expr) or { return }
-	resolved := c.resolve_type(left_type, key).unwrap_alias()
+	resolved := c.facts.resolve_type(left_type, key, ptr: false, alias: true)
 	fa := if resolved is types.FixedArray {
 		resolved
 	} else if resolved.is_ref() {
