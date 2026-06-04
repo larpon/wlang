@@ -75,3 +75,46 @@ pub struct EnumValueExpr
 
 * Lots of tests uses `$if @os.linux {` for comptime tests which is not good on future platforms, it should be other
   deterministic `-d` flags or done in `_linux.` type files
+
+## Bugs
+
+Running 2 full test-suites in parallel (2 terminal sessions):
+Terminal/tab 1: `VFLAGS="-gc none" v test .`
+Terminal/tab 2: `v test .`
+
+Can yield:
+```
+FAIL  [45/99] C:  2222.5 ms, R:   316.277 ms /home/user/Projects/vdev/w/tests/vm/vm_test.v
+[INFO] running /home/user/Projects/vdev/w/tests/vm/pointer_index_read_script_mode.w
+...
+[INFO] running /home/user/Projects/vdev/w/tests/vm/if_expr_nested_in_branches.w
+0x7fb0f1f8b252: at ???: RUNTIME ERROR: invalid memory access
+/dev/shm/tsession_7fba4c58b740_01KT9HN407KAA3CC5W4X31CWD2/vm_test.01KT9HNE1XK00Z092PS8BGP7VP.tmp.c:14411: by builtin__array_ensure_cap
+/dev/shm/tsession_7fba4c58b740_01KT9HN407KAA3CC5W4X31CWD2/vm_test.01KT9HNE1XK00Z092PS8BGP7VP.tmp.c:14666: by builtin__array_push
+/dev/shm/tsession_7fba4c58b740_01KT9HN407KAA3CC5W4X31CWD2/vm_test.01KT9HNE1XK00Z092PS8BGP7VP.tmp.c:52156: by main__NormalTestRunner_assert_pass
+/dev/shm/tsession_7fba4c58b740_01KT9HN407KAA3CC5W4X31CWD2/vm_test.01KT9HNE1XK00Z092PS8BGP7VP.tmp.c:28498: by w__facts__ScopeKey_pop
+/dev/shm/tsession_7fba4c58b740_01KT9HN407KAA3CC5W4X31CWD2/vm_test.01KT9HNE1XK00Z092PS8BGP7VP.tmp.c:29298: by w__facts__Facts_scope_leave
+/dev/shm/tsession_7fba4c58b740_01KT9HN407KAA3CC5W4X31CWD2/vm_test.01KT9HNE1XK00Z092PS8BGP7VP.tmp.c:40214: by w__parser__Parser_block_stmt
+/dev/shm/tsession_7fba4c58b740_01KT9HN407KAA3CC5W4X31CWD2/vm_test.01KT9HNE1XK00Z092PS8BGP7VP.tmp.c:40398: by w__parser__Parser_if_expr
+/dev/shm/tsession_7fba4c58b740_01KT9HN407KAA3CC5W4X31CWD2/vm_test.01KT9HNE1XK00Z092PS8BGP7VP.tmp.c:38491: by w__parser__if_prefix_expr
+/dev/shm/tsession_7fba4c58b740_01KT9HN407KAA3CC5W4X31CWD2/vm_test.01KT9HNE1XK00Z092PS8BGP7VP.tmp.c:38316: by w__parser__Parser_expr
+/dev/shm/tsession_7fba4c58b740_01KT9HN407KAA3CC5W4X31CWD2/vm_test.01KT9HNE1XK00Z092PS8BGP7VP.tmp.c:40315: by w__parser__Parser_decl_stmt
+/dev/shm/tsession_7fba4c58b740_01KT9HN407KAA3CC5W4X31CWD2/vm_test.01KT9HNE1XK00Z092PS8BGP7VP.tmp.c:39958: by w__parser__Parser_stmt
+/dev/shm/tsession_7fba4c58b740_01KT9HN407KAA3CC5W4X31CWD2/vm_test.01KT9HNE1XK00Z092PS8BGP7VP.tmp.c:40204: by w__parser__Parser_block_stmt
+/dev/shm/tsession_7fba4c58b740_01KT9HN407KAA3CC5W4X31CWD2/vm_test.01KT9HNE1XK00Z092PS8BGP7VP.tmp.c:39130: by w__parser__fn_expr
+/dev/shm/tsession_7fba4c58b740_01KT9HN407KAA3CC5W4X31CWD2/vm_test.01KT9HNE1XK00Z092PS8BGP7VP.tmp.c:38788: by w__parser__Parser_fn_expr
+/dev/shm/tsession_7fba4c58b740_01KT9HN407KAA3CC5W4X31CWD2/vm_test.01KT9HNE1XK00Z092PS8BGP7VP.tmp.c:41014: by w__parser__Parser_fn_decl
+/dev/shm/tsession_7fba4c58b740_01KT9HN407KAA3CC5W4X31CWD2/vm_test.01KT9HNE1XK00Z092PS8BGP7VP.tmp.c:39974: by w__parser__Parser_stmt
+/dev/shm/tsession_7fba4c58b740_01KT9HN407KAA3CC5W4X31CWD2/vm_test.01KT9HNE1XK00Z092PS8BGP7VP.tmp.c:39894: by w__parser__Parser_parse
+/dev/shm/tsession_7fba4c58b740_01KT9HN407KAA3CC5W4X31CWD2/vm_test.01KT9HNE1XK00Z092PS8BGP7VP.tmp.c:51987: by w__code__compile
+/dev/shm/tsession_7fba4c58b740_01KT9HN407KAA3CC5W4X31CWD2/vm_test.01KT9HNE1XK00Z092PS8BGP7VP.tmp.c:51908: by w__code__interpret
+/dev/shm/tsession_7fba4c58b740_01KT9HN407KAA3CC5W4X31CWD2/vm_test.01KT9HNE1XK00Z092PS8BGP7VP.tmp.c:52217: by main__run
+/dev/shm/tsession_7fba4c58b740_01KT9HN407KAA3CC5W4X31CWD2/vm_test.01KT9HNE1XK00Z092PS8BGP7VP.tmp.c:52260: by main__run_cb
+/dev/shm/tsession_7fba4c58b740_01KT9HN407KAA3CC5W4X31CWD2/vm_test.01KT9HNE1XK00Z092PS8BGP7VP.tmp.c:38063: by w__util__sync_run
+/dev/shm/tsession_7fba4c58b740_01KT9HN407KAA3CC5W4X31CWD2/vm_test.01KT9HNE1XK00Z092PS8BGP7VP.tmp.c:38036: by w__util__async_run
+/dev/shm/tsession_7fba4c58b740_01KT9HN407KAA3CC5W4X31CWD2/vm_test.01KT9HNE1XK00Z092PS8BGP7VP.tmp.c:29853: by sync__pool__process_in_thread
+ OK    [46/99] C:  3275.2 ms, R:    20.456 ms /home/user/Projects/vdev/w/tests/types/types_top_level_reverse_order_var_ref_chain_test.v
+ OK    [47/99] C:  1701.2 ms, R:     7.847 ms /home/user/Projects/vdev/w/tests/vm_boolean_array_eq_test.v
+ OK    [48/99] C:  2252.0 ms, R:   208.727 ms /home/user/Projects/vdev/w/tests/vm_array_primitive_test.v
+
+```
