@@ -1,10 +1,18 @@
+// vtest vflags: -d exit_after_panic_message
 import os
 import w
 import w.vm
 import w.code
 import w.errors
+import w.util
 
 const c_tests_root_path = os.join_path(os.real_path(@DIR))
+
+struct VMTestJob {
+mut:
+	file string
+	err  string
+}
 
 fn run(file string) ! {
 	eprintln('[INFO] running ${file}')
@@ -31,13 +39,37 @@ fn run(file string) ! {
 	assert r == .ok
 }
 
+fn run_cb(user_data voidptr) ! {
+	mut job := unsafe { &VMTestJob(user_data) }
+	run(job.file) or {
+		job.err = err.msg()
+		return
+	}
+	eprintln('[OK] ${job.file}')
+}
+
 fn test_vm() {
-	tests_root_path := c_tests_root_path
-	files := os.walk_ext(tests_root_path, '.w')
-	mut errs := []string{}
+	files := os.walk_ext(c_tests_root_path, '.w')
+	mut test_jobs := []VMTestJob{cap: files.len}
 	for file in files {
-		run(file) or { errs << '[ERROR] ${file}:\n${err.msg()}' }
-		eprintln('[OK] ${file}')
+		test_jobs << VMTestJob{
+			file: file
+		}
+	}
+	mut jobs := []util.ShellJob{cap: test_jobs.len}
+	for i in 0 .. test_jobs.len {
+		jobs << util.ShellJob{
+			callback:  run_cb
+			user_data: unsafe { &test_jobs[i] }
+		}
+	}
+	util.run_jobs(jobs) or { panic(err.msg()) }
+
+	mut errs := []string{}
+	for tj in test_jobs {
+		if tj.err != '' {
+			errs << '[ERROR] ${tj.file}:\n${tj.err}'
+		}
 	}
 	assert files.len > 0
 	if errs.len > 0 {
