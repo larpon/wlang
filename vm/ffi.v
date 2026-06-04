@@ -3,11 +3,14 @@
 module vm
 
 import ffi
+import dl
 import dl.loader
 import os
 import w
 import w.types
 import w.bytecode as bc
+
+fn C.gettid() int
 
 // Load a library from a list of paths
 const default_libc_paths = [
@@ -122,22 +125,21 @@ fn (mut f FFI) ensure_lib_access(ffi_lib types.FFILib) ! {
 		if lib !in supported_system_libs {
 			return error('(${@FILE_LINE}) FFI dynamic system library "${lib}" is not supported')
 		}
-		dyn_lib.loader = loader.get_or_create_dynamic_lib_loader(
-			key: lib // e.g. 'libc'
-			// env_path: 'LIB_PATH'
+		// NOTE: each VM owns a private DynamicLibLoader rather than going through
+		// `loader.get_or_create_dynamic_lib_loader`. The shared registry's
+		// `handle`/`sym_map` are not thread-safe and races there were tripping
+		// the nil-symbol panic when VMs ran on parallel worker threads.
+		dyn_lib.loader = &loader.DynamicLibLoader{
+			key:   lib // e.g. 'libc'
 			paths: get_default_paths_from_lib_name(lib)
-		) or {
-			return error('(${@FILE_LINE}) loading FFI dynamic library "${lib}" failed: ${err.msg()}')
 		}
 		f.system_libs[lib] = dyn_lib
 	} else {
 		// .user: lib holds a relative path (e.g. './libSDL3.so'), resolved against cwd (project root)
 		abs_path := os.abs_path(lib)
-		dyn_lib.loader = loader.get_or_create_dynamic_lib_loader(
+		dyn_lib.loader = &loader.DynamicLibLoader{
 			key:   lib
 			paths: [abs_path]
-		) or {
-			return error('(${@FILE_LINE}) loading FFI user library "${lib}" (resolved: "${abs_path}") failed: ${err.msg()}')
 		}
 		f.user_libs[lib] = dyn_lib
 	}
@@ -146,6 +148,48 @@ fn (mut f FFI) ensure_lib_access(ffi_lib types.FFILib) ! {
 fn (mut f FFI) resolve_sym(ffi_sym bc.FFISymbol) !voidptr {
 	ffi_lib := ffi_sym.foreign.type as types.FFILib
 	return f.resolve_lib_sym(ffi_lib, ffi_sym.foreign.symbol)
+}
+
+fn ffi_lib_debug_info(loader_key string, paths []string, sym_name string) string {
+	mut lines := []string{}
+	lines << 'lib key: "${loader_key}"  symbol: "${sym_name}"  pid: ${os.getpid()}'
+	$if linux {
+		lines << 'tid: ${C.gettid()}'
+	}
+	last_dl_err := dl.dlerror()
+	if last_dl_err != '' {
+		lines << 'dl.dlerror(): "${last_dl_err}"'
+	} else {
+		lines << 'dl.dlerror(): <empty>'
+	}
+	lines << 'configured paths (${paths.len}):'
+	for p in paths {
+		if !os.exists(p) {
+			lines << '  - "${p}" (missing)'
+			continue
+		}
+		size := os.file_size(p)
+		real := os.real_path(p)
+		lines << '  - "${p}" (size=${size}, real="${real}")'
+	}
+	$if linux {
+		if content := os.read_file('/proc/self/maps') {
+			mut matched := []string{}
+			for line in content.split_into_lines() {
+				if line.contains(loader_key) || line.contains('libc.so') || line.contains('libm.so') {
+					matched << '  ${line}'
+					if matched.len >= 12 {
+						break
+					}
+				}
+			}
+			if matched.len > 0 {
+				lines << '/proc/self/maps (filtered, max 12 lines):'
+				lines << matched
+			}
+		}
+	}
+	return lines.join('\n')
 }
 
 fn (mut f FFI) resolve_lib_sym(ffi_lib types.FFILib, sym_name string) !voidptr {
@@ -159,11 +203,25 @@ fn (mut f FFI) resolve_lib_sym(ffi_lib types.FFILib, sym_name string) !voidptr {
 		}
 	}
 	mut dl_loader := ffi_dyn_lib.loader
-	ff_sym := dl_loader.get_sym(sym_name) or {
+
+	dl_loader.open() or {
 		return error('(${@FILE_LINE}) FFI loader could not load "${sym_name}" from ${dl_loader.key}: ${err.msg()}.
 Usually this is because the library could not be found. The following list of locations was searched: ${dl_loader.paths}')
 	}
-	assert !isnil(ff_sym), 'The symbol for "${sym_name}" was not loaded correctly by the `dl` module...'
+	ff_sym := dl_loader.get_sym(sym_name) or {
+		diag := ffi_lib_debug_info(dl_loader.key, dl_loader.paths, sym_name)
+		return error('(${@FILE_LINE}) FFI loader could not resolve symbol "${sym_name}" from ${dl_loader.key}: ${err.msg()}.
+The library opened, but the symbol was not exported or could not be resolved.
+--- DEBUG diagnostics ---
+${diag}')
+	}
+	if isnil(ff_sym) {
+		diag := ffi_lib_debug_info(dl_loader.key, dl_loader.paths, sym_name)
+		panic('(${@FILE_LINE}) FFI loader returned a nil symbol for "${sym_name}" without any errors.
+This should not happen. If you see this, either dl.loader has regressed or maybe the DynamicLibLoader is being shared across threads?
+--- DEBUG diagnostics ---
+${diag}')
+	}
 	return ff_sym
 }
 
