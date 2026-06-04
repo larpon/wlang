@@ -23,6 +23,7 @@ pub:
 	parallel bool = true
 	debug    bool
 	std      Std = Std.zero()
+	collect  bool
 }
 
 pub type ShellJobCallback = fn (user_data voidptr) !
@@ -42,38 +43,33 @@ pub:
 	result os.Result
 }
 
-// run_jobs runs all `jobs` jobs either in `parallel` or one after another.
-pub fn run_jobs(jobs []ShellJob, opts ShellJobOptions) ! {
+// run_jobs runs all `jobs` either in `parallel` or one after another and returns every result.
+// When `opts.collect` is `false` (the default) it returns the first exit code != 0 as an error.
+// Otherwise it always returns the full result set.
+pub fn run_jobs(jobs []ShellJob, opts ShellJobOptions) ![]ShellJobResult {
+	mut results := []ShellJobResult{cap: jobs.len}
 	if opts.parallel {
 		mut pp := pool.new_pool_processor(callback: async_run)
 		pp.work_on_items(jobs)
-		for job_res in pp.get_results[ShellJobResult]() {
-			print_cmd(job_res.job.cmd, opts)
-			if job_res.result.exit_code != 0 {
-				label := if job_res.job.cmd.len > 0 { job_res.job.cmd[0] } else { 'callback' }
-				return error('${label} failed with return code ${job_res.result.exit_code}:\n${job_res.result.output}')
-			}
-			if opts.std.has(.out) {
-				println('${job_res.result.output}')
-			} else if opts.std.has(.err) {
-				eprintln('${job_res.result.output}')
-			}
-		}
+		results = pp.get_results[ShellJobResult]()
 	} else {
 		for job in jobs {
-			print_cmd(job.cmd, opts)
-			job_res := sync_run(job)
-			if job_res.result.exit_code != 0 {
-				label := if job_res.job.cmd.len > 0 { job_res.job.cmd[0] } else { 'callback' }
-				return error('${label} failed with return code ${job_res.result.exit_code}:\n${job_res.result.output}')
-			}
-			if opts.std.has(.out) {
-				println('${job_res.result.output}')
-			} else if opts.std.has(.err) {
-				eprintln('${job_res.result.output}')
-			}
+			results << sync_run(job)
 		}
 	}
+	for job_res in results {
+		print_cmd(job_res.job.cmd, opts)
+		if !opts.collect && job_res.result.exit_code != 0 {
+			label := if job_res.job.cmd.len > 0 { job_res.job.cmd[0] } else { 'callback' }
+			return error('${label} failed with return code ${job_res.result.exit_code}:\n${job_res.result.output}')
+		}
+		if opts.std.has(.out) {
+			println('${job_res.result.output}')
+		} else if opts.std.has(.err) {
+			eprintln('${job_res.result.output}')
+		}
+	}
+	return results
 }
 
 // async_run runs all the ShellJobs in `pp` asynchronously.

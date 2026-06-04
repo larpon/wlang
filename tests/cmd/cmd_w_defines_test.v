@@ -1,5 +1,6 @@
 import os
 import w.build
+import w.util
 
 fn build_w() string {
 	return build.w(name: 'w_defines_test') or { panic(err) }
@@ -213,21 +214,28 @@ fn main() { a := [@d.fixed_size_array]int{init: 1}; println(a.len); println(a.su
 ]
 
 fn run_cases(w_bin string, cases []DefineCase, use_e_flag bool) {
-	mut errs := []string{}
+	mut jobs := []util.ShellJob{cap: cases.len}
 	for case in cases {
 		mut args := ['"${w_bin}"']
 		for d in case.defines {
 			args << '"${d}"'
 		}
 		args << if use_e_flag { "-e '${case.code}'" } else { '"${case.code}"' }
-		cmd := args.join(' ')
-		res := os.execute(cmd)
-		if res.exit_code != 0 {
-			errs << '${case.name}: exit code ${res.exit_code}\n${res.output}'
+		jobs << util.ShellJob{
+			cmd: args
+		}
+	}
+	results := util.run_jobs(jobs, collect: true) or { panic(err.msg()) }
+
+	mut errs := []string{}
+	for i, job_res in results {
+		case := cases[i]
+		if job_res.result.exit_code != 0 {
+			errs << '${case.name}: exit code ${job_res.result.exit_code}\n${job_res.result.output}'
 			continue
 		}
-		if res.output != case.expected {
-			errs << '${case.name}:\n  expected: ${case.expected.trim_space()}\n  actual:   ${res.output.trim_space()}'
+		if job_res.result.output != case.expected {
+			errs << '${case.name}:\n  expected: ${case.expected.trim_space()}\n  actual:   ${job_res.result.output.trim_space()}'
 			continue
 		}
 		eprintln('[OK] ${case.name}')
@@ -354,20 +362,28 @@ fn test_compile_time_if_top_level() {
 		},
 	]
 
-	mut errs := []string{}
+	mut jobs := []util.ShellJob{cap: cases.len}
 	for case in cases {
 		mut args := ['"${w_bin}"']
 		for d in case.defines {
 			args << '"${d}"'
 		}
 		args << '"${test_file}"'
-		res := os.execute(args.join(' '))
-		if res.exit_code != 0 {
-			errs << '${case.name}: exit ${res.exit_code}\n${res.output}'
+		jobs << util.ShellJob{
+			cmd: args
+		}
+	}
+	results := util.run_jobs(jobs, collect: true) or { panic(err.msg()) }
+
+	mut errs := []string{}
+	for i, job_res in results {
+		case := cases[i]
+		if job_res.result.exit_code != 0 {
+			errs << '${case.name}: exit ${job_res.result.exit_code}\n${job_res.result.output}'
 			continue
 		}
-		if res.output != case.expected {
-			errs << '${case.name}: expected `${case.expected.trim_space()}`, got `${res.output.trim_space()}`'
+		if job_res.result.output != case.expected {
+			errs << '${case.name}: expected `${case.expected.trim_space()}`, got `${job_res.result.output.trim_space()}`'
 		}
 		eprintln('[OK] ${case.name}')
 	}
