@@ -2,9 +2,14 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 module util
 
-import w
 import os
 import sync.pool
+
+@[flag]
+pub enum Std {
+	out
+	err
+}
 
 pub struct ShellJobOutput {
 pub:
@@ -17,7 +22,7 @@ pub struct ShellJobOptions {
 pub:
 	parallel bool = true
 	debug    bool
-	std      w.Std = w.Std.zero()
+	std      Std = Std.zero()
 }
 
 pub type ShellJobCallback = fn (user_data voidptr) !
