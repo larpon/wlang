@@ -82,6 +82,8 @@ Running 2 full test-suites in parallel (2 terminal sessions):
 Terminal/tab 1: `VFLAGS="-gc none" v test .`
 Terminal/tab 2: `v test .`
 
+NOTE: they have only occurred in the `-gc none` runs so far
+
 Can yield:
 ```
 FAIL  [45/99] C:  2222.5 ms, R:   316.277 ms /home/user/Projects/vdev/w/tests/vm/vm_test.v
@@ -116,5 +118,29 @@ FAIL  [45/99] C:  2222.5 ms, R:   316.277 ms /home/user/Projects/vdev/w/tests/vm
  OK    [46/99] C:  3275.2 ms, R:    20.456 ms /home/user/Projects/vdev/w/tests/types/types_top_level_reverse_order_var_ref_chain_test.v
  OK    [47/99] C:  1701.2 ms, R:     7.847 ms /home/user/Projects/vdev/w/tests/vm_boolean_array_eq_test.v
  OK    [48/99] C:  2252.0 ms, R:   208.727 ms /home/user/Projects/vdev/w/tests/vm_array_primitive_test.v
+```
 
+Another:
+
+```
+[INFO] running /home/user/Projects/vdev/w/tests/vm/for_in_array_nested_array_literal_fn.w
+0x7f0ad7d8b286: at ???: RUNTIME ERROR: invalid memory access
+/dev/shm/tsession_7f98c9445740_01KT9J9X7PGAM47WSTTD3MWP7V/vm_test.01KT9JA54Z0G5RJN2R8PZ06SKY.tmp.c:14411: by builtin__array_ensure_cap
+/dev/shm/tsession_7f98c9445740_01KT9J9X7PGAM47WSTTD3MWP7V/vm_test.01KT9JA54Z0G5RJN2R8PZ06SKY.tmp.c:14666: by builtin__array_push
+/dev/shm/tsession_7f98c9445740_01KT9J9X7PGAM47WSTTD3MWP7V/vm_test.01KT9JA54Z0G5RJN2R8PZ06SKY.tmp.c:52156: by main__NormalTestRunner_assert_pass
+/dev/shm/tsession_7f98c9445740_01KT9J9X7PGAM47WSTTD3MWP7V/vm_test.01KT9JA54Z0G5RJN2R8PZ06SKY.tmp.c:29693: by w__facts__Scope_insert
+/dev/shm/tsession_7f98c9445740_01KT9J9X7PGAM47WSTTD3MWP7V/vm_test.01KT9JA54Z0G5RJN2R8PZ06SKY.tmp.c:51062: by w__cat__Cat_register_fn_expr
+/dev/shm/tsession_7f98c9445740_01KT9J9X7PGAM47WSTTD3MWP7V/vm_test.01KT9JA54Z0G5RJN2R8PZ06SKY.tmp.c:50148: by w__cat__Cat_resolve_types_in
+/dev/shm/tsession_7f98c9445740_01KT9J9X7PGAM47WSTTD3MWP7V/vm_test.01KT9JA54Z0G5RJN2R8PZ06SKY.tmp.c:42518: by w__cat__Cat_prepare
+/dev/shm/tsession_7f98c9445740_01KT9J9X7PGAM47WSTTD3MWP7V/vm_test.01KT9JA54Z0G5RJN2R8PZ06SKY.tmp.c:42214: by w__cat__Cat_finalize
+/dev/shm/tsession_7f98c9445740_01KT9J9X7PGAM47WSTTD3MWP7V/vm_test.01KT9JA54Z0G5RJN2R8PZ06SKY.tmp.c:52004: by w__code__compile
+/dev/shm/tsession_7f98c9445740_01KT9J9X7PGAM47WSTTD3MWP7V/vm_test.01KT9JA54Z0G5RJN2R8PZ06SKY.tmp.c:51908: by w__code__interpret
+/dev/shm/tsession_7f98c9445740_01KT9J9X7PGAM47WSTTD3MWP7V/vm_test.01KT9JA54Z0G5RJN2R8PZ06SKY.tmp.c:52217: by main__run
+/dev/shm/tsession_7f98c9445740_01KT9J9X7PGAM47WSTTD3MWP7V/vm_test.01KT9JA54Z0G5RJN2R8PZ06SKY.tmp.c:52260: by main__run_cb
+/dev/shm/tsession_7f98c9445740_01KT9J9X7PGAM47WSTTD3MWP7V/vm_test.01KT9JA54Z0G5RJN2R8PZ06SKY.tmp.c:38063: by w__util__sync_run
+/dev/shm/tsession_7f98c9445740_01KT9J9X7PGAM47WSTTD3MWP7V/vm_test.01KT9JA54Z0G5RJN2R8PZ06SKY.tmp.c:38036: by w__util__async_run
+/dev/shm/tsession_7f98c9445740_01KT9J9X7PGAM47WSTTD3MWP7V/vm_test.01KT9JA54Z0G5RJN2R8PZ06SKY.tmp.c:29853: by sync__pool__process_in_thread
+/dev/shm/tsession_7f98c9445740_01KT9J9X7PGAM47WSTTD3MWP7V/vm_test.01KT9JA54Z0G5RJN2R8PZ06SKY.tmp.c:11422: by sync__pool__process_in_thread_thread_wrapper
+0x7f0ad7c981b9: by ???
+0x7f0ad7d1d21c: by ???
 ```
