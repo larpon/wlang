@@ -1,5 +1,6 @@
 import os
 import w.build
+import w.util
 
 const c_programs_path = os.join_path(os.real_path(@DIR), 'w', 'programs')
 const c_parallel_test_main = os.join_path(os.real_path(@VMODROOT), 'tests', 'cat', 'parallel_test_1',
@@ -17,23 +18,30 @@ const c_non_trivial_programs = [
 ]
 
 fn run_programs(w_bin string) {
-	mut errs := []string{}
+	mut jobs := []util.ShellJob{cap: c_non_trivial_programs.len}
+	mut expecteds := []string{cap: c_non_trivial_programs.len}
 	for prog in c_non_trivial_programs {
 		w_file := os.join_path(c_programs_path, prog)
 		expected_file := w_file.trim_right('.w') + '.txt'
-		expected := os.read_file(expected_file) or {
+		expecteds << os.read_file(expected_file) or {
 			panic('${prog}: failed to read .txt file: ${err.msg()}')
 		}
+		jobs << util.ShellJob{
+			cmd: ['"${w_bin}"', '"${w_file}"']
+		}
+	}
+	results := util.run_jobs(jobs, collect: true) or { panic(err.msg()) }
 
-		cmd := '"${w_bin}" "${w_file}"'
-		res := os.execute(cmd)
-		if res.exit_code != 0 {
-			errs << '${prog}: exit code ${res.exit_code}\n${res.output}'
+	mut errs := []string{}
+	for i, job_res in results {
+		prog := c_non_trivial_programs[i]
+		expected := expecteds[i]
+		if job_res.result.exit_code != 0 {
+			errs << '${prog}: exit code ${job_res.result.exit_code}\n${job_res.result.output}'
 			continue
 		}
-
-		if res.output != expected {
-			errs << '${prog}:\n  expected: ${expected.trim_space()}\n  actual:   ${res.output.trim_space()}'
+		if job_res.result.output != expected {
+			errs << '${prog}:\n  expected: ${expected.trim_space()}\n  actual:   ${job_res.result.output.trim_space()}'
 			continue
 		}
 		eprintln('[OK] ${prog}')
