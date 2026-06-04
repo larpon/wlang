@@ -16,7 +16,7 @@ fn run(file string) ! {
 
 	r, v, facts := code.interpret(
 		vm_config: vm.Config{
-			std: w.Std.err
+			std: w.Std.err // Avoids noisy W `println` output
 		}
 		input:     input
 	) or { return error('code interpret failed: ${err.msg()}') }
@@ -36,16 +36,13 @@ fn test_vm() {
 	files := os.walk_ext(tests_root_path, '.w')
 	mut errs := []string{}
 	for file in files {
-		run(file) or {
-			eprintln('[ERROR] ${file}:\n${err.msg()}')
-			errs << err.msg()
-		}
+		run(file) or { errs << '[ERROR] ${file}:\n${err.msg()}' }
 		eprintln('[OK] ${file}')
 	}
 	assert files.len > 0
 	if errs.len > 0 {
 		for e in errs {
-			eprintln('[ERROR] ${e}')
+			eprintln(e)
 		}
 		panic('[ERROR] The above tests failed')
 		// assert false
