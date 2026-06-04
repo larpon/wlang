@@ -36,10 +36,6 @@ fn test_vm() {
 	files := os.walk_ext(tests_root_path, '.w')
 	mut errs := []string{}
 	for file in files {
-		if os.file_name(file).starts_with('error_') {
-			// eprintln('[SKIP] "${file}"...')
-			continue
-		}
 		run(file) or {
 			eprintln('[ERROR] ${file}:\n${err.msg()}')
 			errs << err.msg()
