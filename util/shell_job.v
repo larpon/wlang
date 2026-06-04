@@ -20,11 +20,15 @@ pub:
 	std      w.Std = w.Std.zero()
 }
 
+pub type ShellJobCallback = fn (user_data voidptr) !
+
 pub struct ShellJob {
 pub:
-	output ShellJobOutput
-	cmd    []string
-	env    map[string]string
+	output    ShellJobOutput
+	cmd       []string
+	env       map[string]string
+	callback  ?ShellJobCallback
+	user_data voidptr
 }
 
 pub struct ShellJobResult {
@@ -41,7 +45,8 @@ pub fn run_jobs(jobs []ShellJob, opts ShellJobOptions) ! {
 		for job_res in pp.get_results[ShellJobResult]() {
 			print_cmd(job_res.job.cmd, opts)
 			if job_res.result.exit_code != 0 {
-				return error('${job_res.job.cmd[0]} failed with return code ${job_res.result.exit_code}:\n${job_res.result.output}')
+				label := if job_res.job.cmd.len > 0 { job_res.job.cmd[0] } else { 'callback' }
+				return error('${label} failed with return code ${job_res.result.exit_code}:\n${job_res.result.output}')
 			}
 			if opts.std.has(.out) {
 				println('${job_res.result.output}')
@@ -54,7 +59,8 @@ pub fn run_jobs(jobs []ShellJob, opts ShellJobOptions) ! {
 			print_cmd(job.cmd, opts)
 			job_res := sync_run(job)
 			if job_res.result.exit_code != 0 {
-				return error('${job_res.job.cmd[0]} failed with return code ${job_res.result.exit_code}:\n${job_res.result.output}')
+				label := if job_res.job.cmd.len > 0 { job_res.job.cmd[0] } else { 'callback' }
+				return error('${label} failed with return code ${job_res.result.exit_code}:\n${job_res.result.output}')
 			}
 			if opts.std.has(.out) {
 				println('${job_res.result.output}')
@@ -72,6 +78,7 @@ fn async_run(mut pp pool.PoolProcessor, idx int, wid int) &ShellJobResult {
 }
 
 // sync_run runs the `job` ShellJob.
+// `callback` is called if set on `job`, otherwise `cmd` is executed via `os.execute`.
 fn sync_run(job ShellJob) &ShellJobResult {
 	for key, value in job.env {
 		os.setenv(key, value, true)
@@ -81,6 +88,20 @@ fn sync_run(job ShellJob) &ShellJobResult {
 	}
 	if job.output.std_err != '' {
 		eprintln(job.output.std_err)
+	}
+	if cb := job.callback {
+		cb(job.user_data) or {
+			return &ShellJobResult{
+				job:    job
+				result: os.Result{
+					exit_code: 1
+					output:    err.msg()
+				}
+			}
+		}
+		return &ShellJobResult{
+			job: job
+		}
 	}
 	res := run(job.cmd)
 	return &ShellJobResult{
