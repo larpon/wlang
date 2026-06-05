@@ -192,10 +192,9 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 		}
 	}
 	if c.facts.code.has_fn_main {
-		mut delete_indicies := []int{cap: code_ast.body.len}
 		mut new_top_level := []ast.StmtId{cap: code_ast.body.len}
 		mut main_decl_stmt_id := ast.StmtId(ast.c_nothing)
-		for i, fqi in top_level_ordered {
+		for _, fqi in top_level_ordered {
 			fqi_scope_key := ScopeKey.from_id(fqi)
 			module_id := fqi_scope_key.module_id()
 			mut type := fqi.all_before_last('.').all_after_last('.')
@@ -203,93 +202,40 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 				type = ''
 			}
 			ident := fqi.all_after_last('.')
-			// eprintln('cur i: ${i} fqi: ${fqi}')
-			// tl_stmt := code_ast.tl_remove(fqi) or { panic(err) }
 			for j, stmt_id in code_ast.body {
 				tl_stmt := code_ast.stmt(stmt_id)
-				// dump(tl_stmt)
 				if tl_stmt is ast.DeclStmt {
 					if tl_stmt.scope_id == module_id && tl_stmt.ident == ident {
 						if ident == w.c_main_fn_ident {
 							code_ast.body.delete(j)
-							delete_indicies << i
 							main_decl_stmt_id = stmt_id
 							break
 						}
-						value := code_ast.expr(tl_stmt.value)
-						if value is ast.FnExpr {
-							fn_expr := value
-							if fn_expr.is_method {
-								receiver_type := fn_expr.params[0].type
-								st_ident := if receiver_type is types.Struct {
-									receiver_type.ident
-								} else if receiver_type is types.Enum {
-									receiver_type.ident
-								} else {
-									receiver_type.ident()
-								}
-								if st_ident == type {
-									// dump('found FQI (method) ${fqi}')
-								}
-							} else {
-								if type == '' {
-									// dump('found FQI (fn) ${fqi}')
-								} else {
-									// TODO: fix this in when calling facts.solver.add_once ... somewhere
-									// dump('found FQI (field?) ${fqi}')
-									continue
-								}
-							}
-						} else if value is ast.IdentExpr {
-							// dump('found FQI (ident) ${fqi}')
-						} else if value.is_literal() {
-							// dump('found FQI (literal) ${fqi}')
-						}
 						code_ast.body.delete(j)
-						delete_indicies << i
 						new_top_level << stmt_id
 						break
 					}
 				} else if tl_stmt is ast.UnionOrStructDeclStmt {
 					if tl_stmt.scope_id == module_id && tl_stmt.ident == ident {
-						// dump('found FQI (struct) ${fqi}')
 						code_ast.body.delete(j)
-						delete_indicies << i
 						new_top_level << stmt_id
 						break
 					}
 				} else if tl_stmt is ast.EnumDeclStmt {
 					if tl_stmt.scope_id == module_id && tl_stmt.ident == ident {
-						// dump('found FQI (enum) ${fqi}')
 						code_ast.body.delete(j)
-						delete_indicies << i
 						new_top_level << stmt_id
 						break
 					}
-				} else if tl_stmt is ast.AliasDeclStmt {
-					// if tl_stmt.scope_id == module_id && tl_stmt.ident == ident {
-					// 	code_ast.body.delete(j)
-					// 	delete_indicies << i
-					// 	new_top_level << stmt_id
-					// 	break
-					// }
 				}
 			}
 		}
-
-		// for i, fqi in top_level_ordered {
-		// 	if i !in delete_indicies {
-		// 		dump('Ordering did not handle: ${fqi}')
-		// 	}
-		// }
 
 		new_top_level << code_ast.body
 		if code_ast.type == .program {
 			new_top_level << main_decl_stmt_id
 		}
 		code_ast.body = new_top_level
-		// dump(top_level_ordered)
-		// dump(code_ast)
 	}
 }
 

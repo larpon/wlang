@@ -57,11 +57,6 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 		return
 	}
 
-	c.sort_top_level_orders(mut code_ast)!
-	if code_ast.has_errors() {
-		return
-	}
-
 	// Walk non-top-level AST nodes
 	c.comptime_walk(mut code_ast)!
 	if code_ast.has_errors() {
