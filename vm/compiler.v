@@ -231,7 +231,9 @@ pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 		.function {
 			c.emit_op(.current_closure)
 		}
-		.struct, .union, .enum, .alias, .member {}
+		.struct, .union, .enum, .alias, .member {
+			panic('(${@FILE_LINE}) load_symbol called with unexpected scope ${symbol.scope} for "${symbol.ident}"')
+		}
 	}
 }
 
