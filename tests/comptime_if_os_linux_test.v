@@ -1,5 +1,4 @@
 import w.asserts
-import w.bytecode as bc
 
 fn test_comptime_if_os_linux_is_true() {
 	value := asserts.interpret_code('
