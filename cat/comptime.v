@@ -710,7 +710,7 @@ fn (mut c Cat) comptime_block_prepare_eval(mut code_ast ast.AST, stmt_id ast.Stm
 }
 
 // unwrap_if_stmt_as_expr returns the `IfExpr` of a `$if`-statement so it can be used
-// where a value-producing expression is expected (i.e. as the tail of a `$if`-expression
+// where an expression is expected (i.e. as the tail of a `$if`-expression)
 // branch). Returns `none` if `stmt` isn't a `$if` statement.
 fn unwrap_if_stmt_as_expr(code_ast &ast.AST, stmt ast.Stmt) ?ast.IfExpr {
 	if stmt !is ast.CompTimeStmt {

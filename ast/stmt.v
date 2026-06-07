@@ -304,8 +304,8 @@ pub mut:
 	incr      ExprId // 0 = none; for_in_range: end expr
 	body      StmtId
 	style     LoopStyle
-	ident     string // for_in_range, for_in_array: value-var name ('' otherwise)
-	key_ident string // for_in_array: index-var name ('' for plain `for x in arr`)
+	ident     string // for_in_range, for_in_array: value variable name ('' otherwise)
+	key_ident string // for_in_array: index variable name ('' for plain `for x in arr`)
 }
 
 // `break`

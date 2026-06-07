@@ -590,7 +590,7 @@ fn (mut c Cat) check_match(mut code_ast ast.AST, stmt ast.IfExpr) {
 		}
 	}
 
-	// Non-enum types without else are never exhaustive
+	// types != enum without `else` does not need to be exhaustive
 	code_ast.errors << w.make_error(.cat, '`match` statement must be exhaustive; add an `else` branch',
 		pos: stmt.pos
 	)
