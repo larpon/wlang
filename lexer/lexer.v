@@ -198,6 +198,19 @@ pub fn (mut l Lexer) lex() token.Token {
 				if l.match(ch_peek_1, `=`) {
 					return token.make(.star_assign, '*=', pos)
 				}
+				// reject `**` and `* *`
+				mut n := i8(1)
+				for l.peek(n) in [` `, `\t`] {
+					n++
+				}
+				if l.peek(n) == `*` {
+					l.errors << l.make_w_error('`**` is not a "power of" operator in W',
+						pos:     pos.length(int(n) + 1)
+						details: w.Details{
+							text: 'For "power of" use `math.pow(base, exponent)` from the `math` module.\nTo dereference a pointer next to a multiplication, use parentheses: `a * (*p)`'
+						}
+					)
+				}
 				return token.make(.star, ch_ascii, pos)
 			}
 			`.` {
