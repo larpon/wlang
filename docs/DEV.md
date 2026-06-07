@@ -72,7 +72,7 @@ fn (s St) public() int {}
 // So this node should never be present in a fully resolved AST.
 pub struct EnumValueExpr
 "
-
+* String interpolation via `'${var}'`, forbid `'mon' + 'key'`
 * Lots of tests uses `$if @os.linux {` for comptime tests which is not good on future platforms, it should be other
   deterministic `-d` flags or done in `_linux.` type files
 
