@@ -146,7 +146,11 @@ pub fn interpret_code(source string, config InterpretCodeConfig) !bc.Value {
 		return error(w_errors.trim('\n'))
 	}
 	assert r == .ok
-	return v.stack_last_popped()
+	// TODO: make config param options for setting when we explicitly want a clone:
+	// `wstring_to_vstring` returns a V string, that currently piggy-backs on the W strings struct's memory owned by the
+	// VM's Memory (for speed reasons) which is freed on `VM.shutdown()` if compiled with (`-gc none`).
+	// The cloning should only occur for shit cases like this...
+	return v.stack_last_popped() // TODO: .clone() - is it even an issue here?!?
 }
 
 // context_init_offset returns the byte index after `OpCode.context_init_end` if found. 0 otherwise.
