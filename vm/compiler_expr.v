@@ -223,10 +223,8 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 					c.emit_constant(c.memory().w_string_value(expr.value))
 				}
 				.cstring {
-					// V and W strings are null-terminated; .str points to the null-terminated bytes.
-					// Beware of life-times: the V string lives in the AST for the duration of VM execution.
-					raw := unsafe { u64(expr.value.str) }
-					c.emit_constant(bc.Pointer.make(raw))
+					ptr := c.memory().alloc_cstring(expr.value)
+					c.emit_constant(ptr)
 				}
 				.bool {
 					if expr.value == 'true' {

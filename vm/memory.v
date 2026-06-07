@@ -24,6 +24,8 @@ mut:
 	allocs_since_gc  int
 	gc_threshold     int = c_gc_threshold_min
 	sweep_alive_data map[u64]bool
+pub mut:
+	cstrings map[u64]string
 }
 
 fn (m &Memory) alloc(size int, kind bc.ValueType) voidptr {
@@ -392,6 +394,43 @@ pub fn (m &Memory) w_string_value(s string) bc.Value {
 			},
 		]
 	})
+}
+
+// w_string_value_owned returns a W string struct Value owned by this `Memory`.
+pub fn (m &Memory) w_string_value_owned(bytes []u8) bc.Value {
+	buf := unsafe { &u8(m.alloc(bytes.len + 1, c_bytes_kind)) }
+	if bytes.len > 0 {
+		unsafe { vmemcpy(buf, bytes.data, bytes.len) }
+	}
+	unsafe {
+		buf[bytes.len] = 0
+	}
+	return m.make_value(bc.Struct{
+		ident:  w.c_builtin_string_ident
+		fields: [
+			bc.StructField{
+				name:  'str'
+				value: m.make_value(bc.Pointer.make(u64(buf)))
+			},
+			bc.StructField{
+				name:  'len'
+				value: m.make_value(u32(bytes.len))
+			},
+		]
+	})
+}
+
+pub fn (m &Memory) alloc_cstring(bytes string) bc.Pointer {
+	buf := unsafe { &u8(m.alloc(bytes.len + 1, c_bytes_kind)) }
+	if bytes.len > 0 {
+		unsafe { vmemcpy(buf, bytes.str, bytes.len) }
+	}
+	unsafe {
+		buf[bytes.len] = 0
+	}
+	mut memory := unsafe { m }
+	memory.cstrings[u64(buf)] = bytes
+	return bc.Pointer.make(u64(buf))
 }
 
 // concat_w_strings builds a W string with the bytes are owned by `Memory`.

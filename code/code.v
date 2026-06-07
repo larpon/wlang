@@ -10,6 +10,8 @@ import w.lexer
 import w.parser
 import w.bytecode { Closure, Fn }
 import w.errors
+import w.wbc { WByteCode }
+import w.iostream
 
 $if time_code ? || time_all ? {
 	import time
@@ -146,4 +148,69 @@ pub fn compile(config Config) !(Closure, &Facts, &vm.Memory) {
 			num_locals: num_locals
 		}
 	}, facts, memory
+}
+
+// save compiles `config.input` and returns the program serialized as `.wbc` bytes.
+pub fn save(config Config) !WByteCode {
+	closure, facts, memory := compile(config)!
+	return wbc.save(closure, facts.code.has_context, memory)!
+}
+
+// load loads a `.wbc` byte buffer and returns a VM ready to run.
+// NOTE: The Memory used by the loaded constants is owned by the returned VM.
+pub fn load(buf WByteCode, vm_config vm.Config) !(vm.VM, Closure) {
+	mut memory := &vm.Memory{}
+	loaded := wbc.load(buf, mut memory)!
+	mut facts := Facts.new()
+	facts.code.has_context = loaded.has_context
+	cfg := vm.Config{
+		...vm_config
+		wtrace: w.make_trace(.run_time, 1)
+		facts:  facts
+		memory: memory
+	}
+	mut v := vm.make(cfg)
+	v.init()
+	return v, loaded.closure
+}
+
+// run_loaded executes the `.wbc` byte buffer `buf`.
+pub fn run_loaded(buf WByteCode, vm_config vm.Config) !(vm.Result, vm.VM) {
+	mut v, closure := load(buf, vm_config)!
+	v.stack_push(closure)
+	v.call(closure, 0)!
+	res := v.execute()!
+	return res, v
+}
+
+// save_to_stream compiles `config.input` and writes the resulting `.wbc` bytes to `s`.
+pub fn save_to_stream(config Config, mut s iostream.IOStream) ! {
+	closure, facts, memory := compile(config)!
+	wbc.save_stream(closure, facts.code.has_context, memory, mut s)!
+}
+
+// load_from_stream load a `.wbc` byte stream from `s` and returns a VM and a Closure ready to execute.
+pub fn load_from_stream(mut s iostream.IOStream, vm_config vm.Config) !(vm.VM, Closure) {
+	mut memory := &vm.Memory{}
+	loaded := wbc.load_stream(mut s, mut memory)!
+	mut facts := Facts.new()
+	facts.code.has_context = loaded.has_context
+	cfg := vm.Config{
+		...vm_config
+		wtrace: w.make_trace(.run_time, 1)
+		facts:  facts
+		memory: memory
+	}
+	mut v := vm.make(cfg)
+	v.init()
+	return v, loaded.closure
+}
+
+// run_from_stream loads + executes `.wbc` bytecode from `s`.
+pub fn run_from_stream(mut s iostream.IOStream, vm_config vm.Config) !(vm.Result, vm.VM) {
+	mut v, closure := load_from_stream(mut s, vm_config)!
+	v.stack_push(closure)
+	v.call(closure, 0)!
+	res := v.execute()!
+	return res, v
 }

@@ -9,6 +9,7 @@ import w
 import w.vm
 import w.code
 import w.errors
+import w.iostream
 
 @[params]
 struct RunConfig {
@@ -28,6 +29,8 @@ struct Options {
 	no_parallel bool
 	paths       []string @[tail]
 	interpret   bool     @[only: e]
+	save_bc     string
+	load_bc     string
 }
 
 fn args_with_wflags() []string {
@@ -61,17 +64,49 @@ fn main() {
 		println(flag.to_doc[Options]()!)
 		exit(0)
 	}
+	if opt.save_bc != '' && opt.load_bc != '' {
+		eprintln('--save-bc and --load-bc are mutually exclusive')
+		exit(64) // "Command-line usage error"
+	}
 	defines := parse_defines(opt.define)
+	if opt.load_bc != '' {
+		if opt.paths.len > 0 {
+			eprintln('--load-bc does not accept a source path (got: ${opt.paths.join(', ')})')
+			exit(64) // "Command-line usage error"
+		}
+		load_bc(opt.load_bc,
+			dump:        opt.dump
+			backtrace:   opt.backtrace
+			no_parallel: opt.no_parallel
+			defines:     defines
+		) or {
+			eprintln('load-bc failed:\n${err.msg()}')
+			exit(1)
+		}
+		return
+	}
 	paths := opt.paths
 	if paths.len > 1 {
 		println('Usage: w [source_code_or_file.w]')
-		exit(64)
+		exit(64) // "Command-line usage error"
 	} else if paths.len == 1 {
 		file_path_or_code := paths[0]
 		if !opt.interpret && os.is_file(file_path_or_code) {
 			w_in := w.Input{
 				source: file_path_or_code
 				type:   .file
+			}
+			if opt.save_bc != '' {
+				save_bc(w_in, opt.save_bc,
+					dump:        opt.dump
+					backtrace:   opt.backtrace
+					no_parallel: opt.no_parallel
+					defines:     defines
+				) or {
+					eprintln('save-bc failed:\n${err.msg()}')
+					exit(1)
+				}
+				return
 			}
 			run(w_in,
 				dump:        opt.dump
@@ -90,6 +125,18 @@ fn main() {
 			w_in := w.Input{
 				source: file_path_or_code
 				type:   .code
+			}
+			if opt.save_bc != '' {
+				save_bc(w_in, opt.save_bc,
+					dump:        opt.dump
+					backtrace:   opt.backtrace
+					no_parallel: opt.no_parallel
+					defines:     defines
+				) or {
+					eprintln('save-bc failed:\n${err.msg()}')
+					exit(1)
+				}
+				return
 			}
 			run(w_in,
 				dump:        opt.dump
@@ -166,4 +213,68 @@ fn run(input w.Input, config RunConfig) ! {
 		eprintln('[${r}] ' + v.stack_last_popped().string())
 	}
 	v.shutdown()
+}
+
+// open_out opens a *writable* / output `Stream` from `uri` and returns it on success, errors otherwise.
+//
+// Accepted `uri`s:
+//  `-`             - stdout
+//  anything else   - file path
+//
+// TODO: Add TCP and unix sockets support here someday :)
+fn open_out(uri string) !&iostream.IOStream {
+	if uri == '-' {
+		return iostream.new_from_stdout()
+	}
+	return iostream.open_file_write(uri)!
+}
+
+// open_in opens a *readable* / input `Stream` from `uri` and returns it on success, errors otherwise.
+// See also: open_out
+fn open_in(uri string) !&iostream.IOStream {
+	if uri == '-' {
+		return iostream.new_from_stdin()
+	}
+	return iostream.open_file_read(uri)!
+}
+
+// save_bc compiles the input and writes the .wbc bytes to the output stream at `out_uri`.
+fn save_bc(input w.Input, out_uri string, config RunConfig) ! {
+	mut outs := open_out(out_uri)!
+	defer {
+		outs.close()
+	}
+	cfg := code.Config{
+		input:     input
+		defines:   config.defines
+		parallel:  !config.no_parallel
+		vm_config: vm.Config{
+			enable_backtrace: config.backtrace
+		}
+	}
+	code.save_to_stream(cfg, mut outs)!
+}
+
+// load_bc reads a .wbc byte stream from `in_uri` and runs it.
+fn load_bc(in_uri string, config RunConfig) ! {
+	mut src := open_in(in_uri)!
+	defer {
+		src.close()
+	}
+	mut r, mut v := code.run_from_stream(mut src, vm.Config{
+		enable_backtrace: config.backtrace
+	})!
+	defer {
+		v.shutdown()
+	}
+	if v.errors.len > 0 {
+		mut emsg := ''
+		for e in v.errors {
+			emsg += e.text + '\n'
+		}
+		return error(emsg)
+	}
+	if config.dump {
+		eprintln('[${r}] ${v.stack_last_popped().string()}')
+	}
 }
