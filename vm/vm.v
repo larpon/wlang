@@ -390,7 +390,6 @@ pub fn (mut v VM) call_value(callee bc.Value, arg_count int) ! {
 		v.execute()! // This is... uhm .. mind-fuckery...
 		return
 	}
-	// Non-callable object type.
 	return error('(${@FILE_LINE}) ${@FN} can only call closures got "${callee.debug()}"')
 }
 
