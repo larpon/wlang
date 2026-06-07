@@ -263,12 +263,17 @@ fn (mut c Cat) comptime_import_cached(mut code_ast ast.AST, cached PreParsedFile
 	finalize_config := FinalizeConfig{
 		stages: .prepare | .comptime | .resolve_types
 	}
-	c.finalize(mut module_ast, finalize_config)!
+	// NOTE: `c.pop_comptime_state()` must run on every return between here and the intended pop below.
+	c.finalize(mut module_ast, finalize_config) or {
+		c.pop_comptime_state()
+		return err
+	}
 	if module_ast.has_errors() {
 		mut w_errors := ''
 		for module_err in module_ast.errors {
 			w_errors += errors.pretty(c.facts, module_err) + '\n'
 		}
+		c.pop_comptime_state()
 		return error(w_errors.trim('\n'))
 	}
 	// TODO: should rewrite stages be controllable like the major stages?
@@ -475,12 +480,17 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	finalize_config := FinalizeConfig{
 		stages: .prepare | .comptime | .resolve_types
 	}
-	c.finalize(mut module_ast, finalize_config)!
+	// NOTE: `c.pop_comptime_state()` must run on every return between here and the intended pop below.
+	c.finalize(mut module_ast, finalize_config) or {
+		c.pop_comptime_state()
+		return err
+	}
 	if module_ast.has_errors() {
 		mut w_errors := ''
 		for module_err in module_ast.errors {
 			w_errors += errors.pretty(c.facts, module_err) + '\n'
 		}
+		c.pop_comptime_state()
 		return error(w_errors.trim('\n'))
 	}
 	c.pop_comptime_state()
