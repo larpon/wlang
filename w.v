@@ -133,6 +133,7 @@ pub enum Type {
 	// aggregate
 	// thread
 	// comment
+	_end_ // NOTE: _end_ is a marker/count
 }
 
 pub const c_typed_primitives = [Type.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64,
@@ -281,6 +282,7 @@ pub const c_keyword_else_ident = '${Keyword.else}'
 pub enum FFILibType {
 	system
 	user
+	_end_ // NOTE: _end_ is a marker/count
 }
 
 pub type InputId = u16
