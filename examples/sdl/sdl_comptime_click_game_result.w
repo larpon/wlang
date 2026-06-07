@@ -22,6 +22,14 @@ init_video :: 1 << 5
 win_width :: 480
 win_height :: 120
 
+fn seconds_to_ms(s f32) u64 {
+	return u64(s * 1000.0)
+}
+
+// Override with: cmd/w -d deadline=5.0 examples/sdl/sdl_comptime_click_game_result.w
+deadline :: $if @d.deadline { @d.deadline } $else { 3.0 }
+deadline_ms :: $run seconds_to_ms(deadline)
+
 fn SDL_Init(flags u32) bool $foreign libsdl
 fn SDL_ShowWindow(window &SDL_Window) $foreign libsdl
 fn SDL_DestroyWindow(window &SDL_Window) $foreign libsdl
@@ -63,9 +71,8 @@ fn wait_for_click() bool {
 
 	result := false
 	start := SDL_GetTicks()
-	deadline :u64: 3000
 
-	for SDL_GetTicks() - start < deadline {
+	for SDL_GetTicks() - start < deadline_ms {
 		SDL_PumpEvents()
 		buttons := SDL_GetMouseState(nil, nil)
 		if buttons > 0 {
@@ -84,7 +91,7 @@ fn wait_for_click() bool {
 		// Set text color to White
 		SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255)
 		// SDL3 built-in debug text (X, Y, Text)
-		SDL_RenderDebugText(renderer, win_width / 4 - 18, 100, c'Click here within 3 seconds to win!')
+		SDL_RenderDebugText(renderer, win_width / 4 - 18, 100, c'Click here in time to win!')
 
 		SDL_RenderPresent(renderer)
 	}
