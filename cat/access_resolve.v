@@ -268,6 +268,12 @@ fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 							return
 						}
 					}
+					unwrapped := c.facts.resolve_type(resolved, key, alias: true)
+					if unwrapped is types.FixedArray {
+						c.record_call_builtin(code_ast.scope_id, id, expr.scope_id, unwrapped,
+							key, callee.ident, contrib)
+						return
+					}
 					panic('${@FILE_LINE} unexpected code path for alias')
 				}
 				c.record_call_builtin(code_ast.scope_id, id, expr.scope_id, resolved,

@@ -239,8 +239,10 @@ fn (mut c Cat) rewrite_alias_calls(mut code_ast ast.AST) {
 	}
 }
 
-// rewrite_array_alias_init replaces a single `<Alias>{}` `UnionOrStructInitExpr` with an empty `[]<Type>{}`
-// (`ArrayInitExpr`) when the `alias` is an `Array`.
+// rewrite_array_alias_init replaces a `<Alias>{}` `UnionOrStructInitExpr` with an `ArrayInitExpr`
+// when `Alias` is one of:
+//  `Array` (`[]Type{}`)
+//  `FixedArray` (`[N]Type{...}`).
 fn (mut c Cat) rewrite_array_alias_init(mut code_ast ast.AST, id ast.ExprId, init ast.UnionOrStructInitExpr) {
 	lookup_key := if init.origin_scope_id != '' {
 		ScopeKey.from_id(init.origin_scope_id)
@@ -253,19 +255,47 @@ fn (mut c Cat) rewrite_array_alias_init(mut code_ast ast.AST, id ast.ExprId, ini
 		return
 	}
 	target := (t as types.Alias).target_type
-	if target !is types.Array {
-		return
+	match target {
+		types.Array {
+			code_ast.set_expr(id, ast.ArrayInitExpr{
+				pos:   init.pos
+				type:  target
+				exprs: []ast.ExprId{}
+				len:   code_ast.make_expr(ast.BasicLitExpr{
+					pos:   init.pos
+					kind:  .integer
+					value: '0'
+				})
+			})
+			return
+		}
+		types.FixedArray {
+			fa := c.resolve_fixed_array_sizes_in_type(code_ast, target, lookup_key) as types.FixedArray
+			elem_type := c.facts.resolve_type(c.resolve_type(fa.value_type, lookup_key),
+				lookup_key,
+				ptr:   false
+				alias: true
+			)
+			mut elems := []ast.ExprId{cap: fa.len}
+			for _ in 0 .. fa.len {
+				elems << ast.type_default_value_expr(mut code_ast, elem_type, init.origin_scope_id)
+			}
+			code_ast.set_expr(id, ast.ArrayInitExpr{
+				pos:      init.pos
+				type:     types.Type(fa)
+				exprs:    elems
+				len:      code_ast.make_expr(ast.BasicLitExpr{
+					pos:   init.pos
+					kind:  .integer
+					value: '${fa.len}'
+				})
+				is_fixed: true
+			})
+		}
+		else {
+			// panic('(${@FILE_LINE}) unexpected rewrite type "${target.debug()}" for alias "${init.type_ident}"')
+		}
 	}
-	code_ast.set_expr(id, ast.ArrayInitExpr{
-		pos:   init.pos
-		type:  target
-		exprs: []ast.ExprId{}
-		len:   code_ast.make_expr(ast.BasicLitExpr{
-			pos:   init.pos
-			kind:  .integer
-			value: '0'
-		})
-	})
 }
 
 // rewrite_array_exprs desugars array syntax into AST nodes for builtin array struct operations:

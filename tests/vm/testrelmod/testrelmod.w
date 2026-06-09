@@ -45,3 +45,9 @@ alias Points = []Point
 fn (p Points) head_x() int {
   return p[0].x
 }
+
+alias Triple = [3]int
+
+fn (t Triple) first() int {
+  return t[0]
+}

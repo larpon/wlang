@@ -19,3 +19,9 @@ pts << relmod.Point{x: 7, y: 8}
 assert pts.head_x() == 5
 assert pts.len == 2
 println(pts.head_x())
+
+t :: relmod.Triple{}
+assert t[0] == 0
+assert t.len == 3
+assert t.first() == 0
+println(t.first())

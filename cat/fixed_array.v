@@ -13,42 +13,7 @@ pub fn (mut c Cat) resolve_fixed_array_sizes(mut code_ast ast.AST) {
 	key := ScopeKey.from_id(code_ast.scope_id)
 	for i in 1 .. code_ast.exprs.len {
 		mut expr := code_ast.exprs[i]
-		if mut expr is ast.UnionOrStructInitExpr {
-			// NOTE: is this needed?
-			// if expr.type_ident == w.c_deferred_struct_type_ident {
-			// 	continue
-			// }
-			type_opt, _ := c.facts.find_type(expr.type_ident, key)
-			if t := type_opt {
-				resolved := t.unwrap_alias()
-				if resolved is types.FixedArray {
-					fa := c.resolve_fixed_array_sizes_in_type(code_ast, resolved, key) as types.FixedArray
-					len_expr := code_ast.make_expr(ast.BasicLitExpr{
-						pos:   expr.pos
-						kind:  .integer
-						value: '${fa.len}'
-					})
-					elem_type := c.facts.resolve_type(c.resolve_type(fa.value_type, key),
-						key,
-						ptr:   false
-						alias: true
-					)
-					mut elems := []ast.ExprId{cap: fa.len}
-					for _ in 0 .. fa.len {
-						elems << ast.type_default_value_expr(mut code_ast, elem_type,
-							expr.origin_scope_id)
-					}
-					code_ast.exprs[i] = ast.ArrayInitExpr{
-						pos:      expr.pos
-						type:     types.Type(fa)
-						exprs:    elems
-						len:      len_expr
-						is_fixed: true
-					}
-					continue
-				}
-			}
-		}
+		// NOTE: rewriting of `Alias{}` (where `Alias` targets a `FixedArray`) is done in `rewrite_array_alias_init`
 		if mut expr is ast.ArrayInitExpr {
 			expr.type = c.resolve_fixed_array_sizes_in_type(code_ast, expr.type, key)
 			if expr.is_fixed {
@@ -116,19 +81,35 @@ pub fn (mut c Cat) resolve_fixed_array_sizes(mut code_ast ast.AST) {
 				}
 			}
 			// TODO: this could probably be done much smarter?:
-			// Coerce `x :[<length expr>]<Type>: [...]` so the value carries the FixedArray type for downstream stages.
-			if stmt.type_hint is types.FixedArray && stmt.value != ast.c_nothing {
-				value_expr := code_ast.expr(stmt.value)
-				if value_expr is ast.ArrayInitExpr && !value_expr.is_fixed {
-					mut coerced := value_expr
-					coerced.type = stmt.type_hint
-					coerced.is_fixed = true
-					coerced.len = code_ast.make_expr(ast.BasicLitExpr{
-						pos:   value_expr.pos
-						kind:  .integer
-						value: '${(stmt.type_hint as types.FixedArray).len}'
-					})
-					code_ast.set_expr(stmt.value, coerced)
+			// Coerce `x :[<length expr>]<Type>: [...]` so the value has the FixedArray type for stages after this
+			// Also handles `x :Alias: [...]` where `Alias` resolves to a `FixedArray`
+			if stmt.value != ast.c_nothing {
+				mut fa_hint := ?types.FixedArray(none)
+				if stmt.type_hint is types.FixedArray {
+					fa_hint = stmt.type_hint as types.FixedArray
+				} else if !stmt.type_hint.is_unknown() {
+					resolved := c.facts.resolve_type(c.resolve_type(stmt.type_hint, key),
+						key,
+						ptr:   false
+						alias: true
+					)
+					if resolved is types.FixedArray {
+						fa_hint = resolved
+					}
+				}
+				if fa := fa_hint {
+					value_expr := code_ast.expr(stmt.value)
+					if value_expr is ast.ArrayInitExpr && !value_expr.is_fixed {
+						mut adjusted_value_expr := value_expr
+						adjusted_value_expr.type = types.Type(fa)
+						adjusted_value_expr.is_fixed = true
+						adjusted_value_expr.len = code_ast.make_expr(ast.BasicLitExpr{
+							pos:   value_expr.pos
+							kind:  .integer
+							value: '${fa.len}'
+						})
+						code_ast.set_expr(stmt.value, adjusted_value_expr)
+					}
 				}
 			}
 		} else if mut stmt is ast.UnionOrStructDeclStmt {
