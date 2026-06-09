@@ -261,7 +261,21 @@ fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 			}
 			var_opt, _ := c.facts.find_var(ident_left, key)
 			if v := var_opt {
-				resolved := c.facts.resolve_type(v.type, key, ptr: true)
+				resolved := c.facts.resolve_type(v.type, key)
+				if resolved is types.Alias {
+					if info := c.facts.resolve_member(resolved, callee.ident, key) {
+						if info.kind == .method {
+							c.facts.access_table.set_access(id, Access{
+								kind:            .fn_call
+								parent_scope_id: expr.scope_id
+								target_scope_id: info.method_scope_id
+								contrib:         contrib
+							})
+							return
+						}
+					}
+					panic('${@FILE_LINE} unexpected code path for alias')
+				}
 				c.record_call_builtin(id, expr.scope_id, resolved, key, callee.ident,
 					contrib)
 			}

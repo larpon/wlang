@@ -1,0 +1,7 @@
+run_file failed:
+alias_of_alias.w:2:1: error: alias `Bytes` is an alias for `Buf`. Aliases of aliases is not allowed
+8
+alias Bytes = Buf
+~~~~~
+details:
+aliases are max one level in W. Use the aliased type `Buf` directly instead

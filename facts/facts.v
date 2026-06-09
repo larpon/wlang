@@ -631,6 +631,102 @@ pub fn (f &Facts) scope_id_of(t types.Type, from_key ScopeKey) ?string {
 	}
 }
 
+pub struct MemberInfo {
+pub:
+	kind            AccessKind
+	type_scope_id   string
+	method_scope_id string
+	via_alias       bool
+}
+
+// resolve_member resolves `member` on `recv`.
+// Lookups is done so the receiver's own scope is checked first, then if it is an alias check the alias' scope.
+pub fn (f &Facts) resolve_member(recv types.Type, member string, key ScopeKey) ?MemberInfo {
+	// Receiver scope
+	if info := f.try_resolve_member_at(recv, member, key, false) {
+		return info
+	}
+	// Alias scope
+	unwrapped := f.resolve_type(recv, key, alias: true)
+	if recv.ident() != unwrapped.ident() {
+		if info := f.try_resolve_member_at(unwrapped, member, key, true) {
+			return info
+		}
+	}
+	return none
+}
+
+// try_resolve_member_at tries to resolve `member` directly in `t`'s own scope
+fn (f &Facts) try_resolve_member_at(t types.Type, member string, key ScopeKey, via_alias bool) ?MemberInfo {
+	if t is types.Array || t is types.FixedArray {
+		array_t, scope := f.find_type(w.c_builtin_array_ident, key)
+		if scope != unsafe { nil } {
+			builtin_scope_id := '${scope.name}.${w.c_builtin_array_ident}'
+			if at := array_t {
+				if at is types.Struct && at.has_field(member) {
+					return MemberInfo{
+						kind:          .field
+						type_scope_id: builtin_scope_id
+						via_alias:     via_alias
+					}
+				}
+			}
+			if method_scope := f.scopes[builtin_scope_id] {
+				if method_scope.find(member) != none {
+					return MemberInfo{
+						kind:            .method
+						type_scope_id:   builtin_scope_id
+						method_scope_id: '${builtin_scope_id}.${member}'
+						via_alias:       via_alias
+					}
+				}
+			}
+		}
+		return none
+	}
+	type_scope_id := f.scope_id_of(t, key) or { return none }
+	match t {
+		types.Struct {
+			if t.has_field(member) {
+				return MemberInfo{
+					kind:          .field
+					type_scope_id: type_scope_id
+					via_alias:     via_alias
+				}
+			}
+		}
+		types.Union {
+			if t.has_field(member) {
+				return MemberInfo{
+					kind:          .field
+					type_scope_id: type_scope_id
+					via_alias:     via_alias
+				}
+			}
+		}
+		types.Alias {}
+		else {
+			// NOTE: keep to make sure it is only types that can have methods/fields that come through here
+			panic('(${@FILE_LINE}) unexpected type in match for "${t.debug()}')
+		}
+	}
+	scope := f.scopes[type_scope_id] or { return none }
+	obj := scope.find(member) or { return none }
+	if obj.type() is types.FnType {
+		return MemberInfo{
+			kind:            .method
+			type_scope_id:   type_scope_id
+			method_scope_id: '${type_scope_id}.${member}'
+			via_alias:       via_alias
+		}
+	}
+	return MemberInfo{
+		kind:          .field
+		type_scope_id: type_scope_id
+		via_alias:     via_alias
+	}
+}
+
 // scope_id_of_user_array_method returns the scope id of where `method` is declared, `none` otherwise.
 // NOTE: User methods live at `<scope>.[]Type`. builtin `array` struct methods live at `<scope>.array`.
 pub fn (f &Facts) scope_id_of_user_array_method(call_key ScopeKey, arr_ident string, method string) ?string {

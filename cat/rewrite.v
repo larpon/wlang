@@ -324,7 +324,10 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 							key := ScopeKey.from_id(left.scope_id)
 							var_opt, _ := c.facts.find_var(left.value, key)
 							is_array := if var_opt != none {
-								var_opt.type is types.Array
+								t := c.facts.resolve_type(var_opt.type, key,
+									alias: true
+								)
+								t is types.Array
 							} else {
 								false
 							}
@@ -353,7 +356,10 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 							key := ScopeKey.from_id(target.scope_id)
 							var_opt, _ := c.facts.find_var(target.value, key)
 							is_array := if var_opt != none {
-								var_opt.type is types.Array
+								t := c.facts.resolve_type(var_opt.type, key,
+									alias: true
+								)
+								t is types.Array
 							} else {
 								false
 							}
@@ -697,9 +703,18 @@ fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, sco
 	})
 	if !arr_type.has_deferred() {
 		if mut scope := c.facts.scopes[scope_id] {
-			scope.objects[arr_ident] = types.Var{
-				ident: arr_ident
-				type:  arr_type
+			// NOTE: keep existing Alias and TRef types / Vars (for e.g. `sb :Builder: []u8{}`)
+			keep := if existing := scope.objects[arr_ident] {
+				existing is types.Var
+					&& (existing.type is types.TRef || existing.type is types.Alias)
+			} else {
+				false
+			}
+			if !keep {
+				scope.objects[arr_ident] = types.Var{
+					ident: arr_ident
+					type:  arr_type
+				}
 			}
 		}
 	}

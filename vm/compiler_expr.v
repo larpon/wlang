@@ -549,8 +549,11 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 									c.emit_get_global(global_index, expr.pos)
 								}
 							}
+							types.Alias {
+								c.emit_alias_member(inner_resolved, expr, ident)
+							}
 							else {
-								panic('(${@FILE_LINE}) expected struct, union or enum inside reference for "${obj_type.ident(
+								panic('(${@FILE_LINE}) expected struct, union, alias or enum inside reference for "${obj_type.ident(
 									ptr: false
 								)}" but got "${inner_resolved.type_name()}"')
 							}
@@ -620,6 +623,10 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 							ScopeKey.from_id(expr.scope_id)) or {
 							panic('(${@FILE_LINE}) could not resolve TRef "${obj_type.ident}": ${err.msg()}')
 						}
+						if resolved_type is types.Alias {
+							c.emit_alias_member(resolved_type, expr, ident)
+							return
+						}
 						if resolved_type is types.Struct || resolved_type is types.Union {
 							resolved_ident := resolved_type.ident()
 							has_field := if resolved_type is types.Struct {
@@ -684,74 +691,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 							}
 						}
 					} else if obj_type is types.Alias {
-						mut mfacts := c.facts()
-						// Alias target may be a `TRef`
-						unwrapped := mfacts.resolve_type(types.Type(obj_type), ScopeKey.from_id(expr.scope_id),
-							ptr:   false
-							alias: true
-						)
-						if unwrapped is types.FixedArray {
-							c.emit_fixed_array_member(unwrapped, false, expr, ident)
-							return
-						}
-						// Resolve alias fields on struct/union/enum
-						// NOTE: Methods on the alias are on alias ident
-						// NOTE: Methods on the wrapped type are on the wrapped ident
-						if unwrapped is types.Struct || unwrapped is types.Union {
-							has_field := if unwrapped is types.Struct {
-								unwrapped.has_field(ident)
-							} else if unwrapped is types.Union {
-								unwrapped.has_field(ident)
-							} else {
-								false
-							}
-							if has_field {
-								c.expr(expr.left)
-								c.emit_constant(c.memory().w_string_value(ident))
-								c.emit_op(.member_get)
-								return
-							}
-						} else if unwrapped is types.Enum {
-							if unwrapped.has_field(ident) {
-								field := unwrapped.get_field(ident) or { panic('unreachable') }
-								c.emit_constant(c.memory().make_value(bc.Enum{
-									ident:       unwrapped.ident
-									field_ident: field.ident
-									value:       field.value
-								}))
-								return
-							}
-						}
-						_, alias_scope := mfacts.find_type_or_error(obj_type.ident, ScopeKey.from_id(expr.scope_id),
-							module_scopes: true
-						) or {
-							c.error('(${@FILE_LINE}) could not find alias type "${obj_type.ident}": ${err.msg()}',
-								pos: expr.pos
-							)
-							return
-						}
-						alias_method_scope_id := '${alias_scope.name}.${obj_type.ident}.${ident}'
-						if alias_index := mfacts.vm_struct_method_index_get_opt(alias_method_scope_id) {
-							c.emit_get_global(alias_index, expr.pos)
-							return
-						}
-						if unwrapped is types.Struct || unwrapped is types.Union
-							|| unwrapped is types.Enum {
-							wrapped_ident := unwrapped.ident()
-							_, wrapped_scope := mfacts.find_type_or_error(wrapped_ident,
-								ScopeKey.from_id(expr.scope_id), module_scopes: true) or {
-								c.error('(${@FILE_LINE}) could not find type "${wrapped_ident}": ${err.msg()}',
-									pos: expr.pos
-								)
-								return
-							}
-							method_scope_id := '${wrapped_scope.name}.${wrapped_ident}.${ident}'
-							global_index := mfacts.vm_struct_method_index_get(method_scope_id)
-							c.emit_get_global(global_index, expr.pos)
-							return
-						}
-						global_index := mfacts.vm_struct_method_index_get(alias_method_scope_id)
-						c.emit_get_global(global_index, expr.pos)
+						c.emit_alias_member(obj_type, expr, ident)
 					} else if obj_type is types.String {
 						// String type: resolve fields/methods against the builtin `string` struct
 						mut mfacts := c.facts()
@@ -1115,7 +1055,43 @@ pub fn (mut c Compiler) operator(tok Token) {
 	}
 }
 
-// emit_fixed_array_member emits `.len` or routes a method call for a `[<length expr>]<Type>` (or `&[<length expr>]<Type>`) receiver.
+// emit_alias_member compiles `<alias>.member`.
+fn (mut c Compiler) emit_alias_member(alias_t types.Alias, expr ast.MemberExpr, ident string) {
+	mut mfacts := c.facts()
+	key := ScopeKey.from_id(expr.scope_id)
+	unwrapped := mfacts.resolve_type(types.Type(alias_t), key, ptr: false, alias: true)
+	if unwrapped is types.FixedArray {
+		c.emit_fixed_array_member(unwrapped, false, expr, ident)
+		return
+	}
+	if unwrapped is types.Enum {
+		if unwrapped.has_field(ident) {
+			field := unwrapped.get_field(ident) or { panic('unreachable') }
+			c.emit_constant(c.memory().make_value(bc.Enum{
+				ident:       unwrapped.ident
+				field_ident: field.ident
+				value:       field.value
+			}))
+			return
+		}
+	}
+	info := mfacts.resolve_member(types.Type(alias_t), ident, key) or {
+		c.error('(${@FILE_LINE}) alias `${alias_t.ident}` has no field or method `${ident}`',
+			pos: expr.pos
+		)
+		return
+	}
+	if info.kind == .field {
+		c.expr(expr.left)
+		c.emit_constant(c.memory().w_string_value(ident))
+		c.emit_op(.member_get)
+		return
+	}
+	global_index := mfacts.vm_struct_method_index_get(info.method_scope_id)
+	c.emit_get_global(global_index, expr.pos)
+}
+
+// emit_fixed_array_member emits `.len` or resolves a method call for a `[<length expr>]<Type>` (or `&[<length expr>]<Type>`) receiver.
 fn (mut c Compiler) emit_fixed_array_member(fa types.FixedArray, via_pointer bool, expr ast.MemberExpr, ident string) {
 	if ident == w.c_array_len_field {
 		c.expr(expr.left)

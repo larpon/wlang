@@ -158,9 +158,23 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 				}
 			}
 			ast.AliasDeclStmt {
+				resolved_target := c.resolve_type(stmt.target_type, scope_key)
+				// Error on `alias B = A` where `A` is itself an alias. Not allowed in W
+				peeked := c.facts.resolve_type(resolved_target, scope_key,
+					ptr: false
+				)
+				if peeked is types.Alias {
+					c.error_type(mut code_ast, 'alias `${stmt.ident}` is an alias for `${peeked.ident}`. Aliases of aliases is not allowed',
+						pos:     stmt.pos
+						details: w.Details{
+							text: 'aliases are max one level in W. Use the aliased type `${peeked.ident}` directly instead'
+						}
+					)
+					continue
+				}
 				c.upsert_type(stmt.scope_id, stmt.ident, types.Type(types.Alias{
 					ident:       stmt.ident
-					target_type: c.resolve_type(stmt.target_type, scope_key)
+					target_type: resolved_target
 				})) or {
 					c.error_type(mut code_ast, err.msg(), pos: stmt.pos)
 					continue
@@ -1523,6 +1537,18 @@ fn (c &Cat) resolve_method_fn_type(code_ast &ast.AST, scope_id string, callee as
 			ft := t_opt.unwrap_alias()
 			if ft is types.FnType {
 				return ft
+			}
+		}
+	}
+	if resolved is types.Alias {
+		unwrapped := c.facts.resolve_type(resolved, key, alias: true)
+		if method_scope_id := c.facts.scope_id_of(unwrapped, key) {
+			ms_key := ScopeKey.from_id(method_scope_id)
+			if t_opt, _ := c.facts.find_type_or_error(callee.ident, ms_key, var_refs: false) {
+				ft := t_opt.unwrap_alias()
+				if ft is types.FnType {
+					return ft
+				}
 			}
 		}
 	}
