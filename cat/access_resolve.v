@@ -8,10 +8,6 @@ import w.facts as _ { Access, ScopeKey, Usage }
 import w.types
 
 pub fn (mut c Cat) resolve_access(mut code_ast ast.AST) {
-	if code_ast.type == .module {
-		return
-	}
-
 	// Locate every `$run <CallExpr>` to avoid doing `-1` rt_calls later
 	mut comptime_call_ids := map[ast.ExprId]bool{}
 	for _, expr in code_ast.exprs {
@@ -49,7 +45,7 @@ pub fn (mut c Cat) resolve_access(mut code_ast ast.AST) {
 				c.record_call(mut code_ast, id, expr, contrib)
 			}
 			ast.IdentExpr {
-				c.record_ref_ident(id, expr)
+				c.record_ref_ident(code_ast.scope_id, id, expr)
 			}
 			else {}
 		}
@@ -75,7 +71,7 @@ fn (mut c Cat) resolve_one_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 	}
 
 	if access := c.resolve_enum_member_access(code_ast, expr, key) {
-		c.facts.access_table.set_access(id, Access{
+		c.facts.access_table.set_access(code_ast.scope_id, id, Access{
 			kind:       .enum_value
 			enum_ident: access.enum_type.ident
 			enum_field: expr.ident
@@ -88,7 +84,9 @@ fn (mut c Cat) resolve_one_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 	left_type_resolved := c.resolve_type(left_type, key)
 	resolved := c.facts.resolve_type(left_type_resolved, key)
 	if resolved is types.Alias {
-		if c.record_alias_method(id, resolved, expr.ident, expr.scope_id, key) {
+		if c.record_alias_method(code_ast.scope_id, id, resolved, expr.ident, expr.scope_id,
+			key)
+		{
 			return
 		}
 	}
@@ -96,7 +94,7 @@ fn (mut c Cat) resolve_one_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 }
 
 // record_alias_method records a `.method` access on an `alias`
-fn (mut c Cat) record_alias_method(id ast.ExprId, alias_type types.Type, ident string, parent_scope_id string, key ScopeKey) bool {
+fn (mut c Cat) record_alias_method(ast_scope_id string, id ast.ExprId, alias_type types.Type, ident string, parent_scope_id string, key ScopeKey) bool {
 	alias_scope_id := c.facts.scope_id_of(alias_type, key) or { return false }
 	alias_scope := c.facts.find_scope(ScopeKey.from_id(alias_scope_id)) or { return false }
 	obj := alias_scope.find(ident) or { return false }
@@ -104,7 +102,7 @@ fn (mut c Cat) record_alias_method(id ast.ExprId, alias_type types.Type, ident s
 		return false
 	}
 	method_scope_id := '${alias_scope_id}.${ident}'
-	c.facts.access_table.set_access(id, Access{
+	c.facts.access_table.set_access(ast_scope_id, id, Access{
 		kind:            .method
 		parent_scope_id: parent_scope_id
 		target_scope_id: method_scope_id
@@ -145,7 +143,7 @@ fn (mut c Cat) record_field(mut code_ast ast.AST, id ast.ExprId, resolved types.
 	scope_id := c.facts.scope_id_of(resolved, key) or {
 		panic('(${@FILE_LINE}) cannot locate defining scope of type `${resolved.ident()}` for field `${expr.ident}`')
 	}
-	c.facts.access_table.set_access(id, Access{
+	c.facts.access_table.set_access(code_ast.scope_id, id, Access{
 		kind:            .field
 		parent_scope_id: expr.scope_id
 		type_scope_id:   scope_id
@@ -160,7 +158,7 @@ fn (mut c Cat) record_method(mut code_ast ast.AST, id ast.ExprId, resolved types
 	if method_scope := c.facts.find_scope(ScopeKey.from_id(scope_id)) {
 		if _ := method_scope.find(expr.ident) {
 			method_scope_id := '${scope_id}.${expr.ident}'
-			c.facts.access_table.set_access(id, Access{
+			c.facts.access_table.set_access(code_ast.scope_id, id, Access{
 				kind:            .method
 				parent_scope_id: expr.scope_id
 				target_scope_id: method_scope_id
@@ -188,7 +186,7 @@ fn (mut c Cat) record_call(mut code_ast ast.AST, id ast.ExprId, expr ast.CallExp
 			if t := type_opt {
 				if t is types.FnType {
 					target := '${scope.name}.${callee.value}'
-					c.facts.access_table.set_access(id, Access{
+					c.facts.access_table.set_access(code_ast.scope_id, id, Access{
 						kind:            .fn_call
 						parent_scope_id: expr.scope_id
 						target_scope_id: target
@@ -205,7 +203,7 @@ fn (mut c Cat) record_call(mut code_ast ast.AST, id ast.ExprId, expr ast.CallExp
 			if t := type_opt {
 				if t is types.FnType {
 					target := '${scope.name}.${callee.ident}'
-					c.facts.access_table.set_access(id, Access{
+					c.facts.access_table.set_access(code_ast.scope_id, id, Access{
 						kind:            .fn_call
 						parent_scope_id: expr.scope_id
 						target_scope_id: target
@@ -226,9 +224,9 @@ fn (mut c Cat) record_call(mut code_ast ast.AST, id ast.ExprId, expr ast.CallExp
 }
 
 fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.CallExpr, callee ast.MemberExpr, key ScopeKey, contrib Usage) {
-	if mem_access := c.facts.access_table.access_of(expr.callee) {
+	if mem_access := c.facts.access_table.access_of(code_ast.scope_id, expr.callee) {
 		if mem_access.kind == .method {
-			c.facts.access_table.set_access(id, Access{
+			c.facts.access_table.set_access(code_ast.scope_id, id, Access{
 				kind:            .fn_call
 				parent_scope_id: expr.scope_id
 				target_scope_id: mem_access.method_scope_id
@@ -249,7 +247,7 @@ fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 				if t := type_opt {
 					if t is types.FnType {
 						target := '${module_id}.${callee.ident}'
-						c.facts.access_table.set_access(id, Access{
+						c.facts.access_table.set_access(code_ast.scope_id, id, Access{
 							kind:            .fn_call
 							parent_scope_id: expr.scope_id
 							target_scope_id: target
@@ -265,7 +263,7 @@ fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 				if resolved is types.Alias {
 					if info := c.facts.resolve_member(resolved, callee.ident, key) {
 						if info.kind == .method {
-							c.facts.access_table.set_access(id, Access{
+							c.facts.access_table.set_access(code_ast.scope_id, id, Access{
 								kind:            .fn_call
 								parent_scope_id: expr.scope_id
 								target_scope_id: info.method_scope_id
@@ -276,8 +274,8 @@ fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 					}
 					panic('${@FILE_LINE} unexpected code path for alias')
 				}
-				c.record_call_builtin(id, expr.scope_id, resolved, key, callee.ident,
-					contrib)
+				c.record_call_builtin(code_ast.scope_id, id, expr.scope_id, resolved,
+					key, callee.ident, contrib)
 			}
 		}
 		ast.ContextExpr {
@@ -285,7 +283,7 @@ fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 			type_opt, type_scope := c.facts.find_type(w.c_builtin_context_ident, key)
 			if type_opt != none {
 				target := '${type_scope.name}.${w.c_builtin_context_ident}.${callee.ident}'
-				c.facts.access_table.set_access(id, Access{
+				c.facts.access_table.set_access(code_ast.scope_id, id, Access{
 					kind:            .fn_call
 					parent_scope_id: expr.scope_id
 					target_scope_id: target
@@ -295,7 +293,8 @@ fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 		}
 		ast.BasicLitExpr {
 			lit_type := c.infer_type(code_ast, callee_left) or { return }.default_type()
-			c.record_call_builtin(id, expr.scope_id, lit_type, key, callee.ident, contrib)
+			c.record_call_builtin(code_ast.scope_id, id, expr.scope_id, lit_type, key,
+				callee.ident, contrib)
 		}
 		ast.CallExpr {
 			// Method on a fn return value `fn_ret_struct(...).method()`.
@@ -312,7 +311,8 @@ fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 									key, module_scopes: true)
 								if type_opt != none {
 									target := '${type_scope.name}.${resolved.ident()}.${callee.ident}'
-									c.facts.access_table.set_access(id, Access{
+									c.facts.access_table.set_access(code_ast.scope_id,
+										id, Access{
 										kind:            .fn_call
 										parent_scope_id: expr.scope_id
 										target_scope_id: target
@@ -335,7 +335,7 @@ fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 				)
 				if type_opt != none {
 					target := '${type_scope.name}.${resolved.ident()}.${callee.ident}'
-					c.facts.access_table.set_access(id, Access{
+					c.facts.access_table.set_access(code_ast.scope_id, id, Access{
 						kind:            .fn_call
 						parent_scope_id: expr.scope_id
 						target_scope_id: target
@@ -343,8 +343,8 @@ fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 					})
 				}
 			} else {
-				c.record_call_builtin(id, expr.scope_id, resolved, key, callee.ident,
-					contrib)
+				c.record_call_builtin(code_ast.scope_id, id, expr.scope_id, resolved,
+					key, callee.ident, contrib)
 			}
 		}
 		else {}
@@ -352,13 +352,13 @@ fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 }
 
 // record_call_builtin handles method calls whose receiver is a builtin type.
-fn (mut c Cat) record_call_builtin(id ast.ExprId, parent_scope_id string, resolved types.Type, key ScopeKey, callee_ident string, contrib Usage) {
+fn (mut c Cat) record_call_builtin(ast_scope_id string, id ast.ExprId, parent_scope_id string, resolved types.Type, key ScopeKey, callee_ident string, contrib Usage) {
 	if resolved is types.Primitive {
 		if resolved.type !in w.c_typed_primitives {
 			return
 		}
 		target := '${w.c_global_ident}.${resolved.ident()}.${callee_ident}'
-		c.facts.access_table.set_access(id, Access{
+		c.facts.access_table.set_access(ast_scope_id, id, Access{
 			kind:            .fn_call
 			parent_scope_id: parent_scope_id
 			target_scope_id: target
@@ -370,7 +370,7 @@ fn (mut c Cat) record_call_builtin(id ast.ExprId, parent_scope_id string, resolv
 		if method_scope_id := c.facts.scope_id_of_user_array_method(key, resolved.ident(),
 			callee_ident)
 		{
-			c.facts.access_table.set_access(id, Access{
+			c.facts.access_table.set_access(ast_scope_id, id, Access{
 				kind:            .fn_call
 				parent_scope_id: parent_scope_id
 				target_scope_id: method_scope_id
@@ -391,7 +391,7 @@ fn (mut c Cat) record_call_builtin(id ast.ExprId, parent_scope_id string, resolv
 	type_opt, type_scope := c.facts.find_type(builtin_ident, key)
 	if type_opt != none {
 		target := '${type_scope.name}.${builtin_ident}.${callee_ident}'
-		c.facts.access_table.set_access(id, Access{
+		c.facts.access_table.set_access(ast_scope_id, id, Access{
 			kind:            .fn_call
 			parent_scope_id: parent_scope_id
 			target_scope_id: target
@@ -401,12 +401,12 @@ fn (mut c Cat) record_call_builtin(id ast.ExprId, parent_scope_id string, resolv
 }
 
 // record_ref_ident records a `references: 1` any `IdentExpr` that is a `FnType`.
-fn (mut c Cat) record_ref_ident(id ast.ExprId, expr ast.IdentExpr) {
+fn (mut c Cat) record_ref_ident(ast_scope_id string, id ast.ExprId, expr ast.IdentExpr) {
 	type_opt, scope := c.facts.find_type(expr.value, ScopeKey.from_id(expr.scope_id()))
 	if t := type_opt {
 		if t is types.FnType {
 			target := '${scope.name}.${expr.value}'
-			c.facts.access_table.set_access(id, Access{
+			c.facts.access_table.set_access(ast_scope_id, id, Access{
 				kind:            .fn_ref
 				parent_scope_id: expr.scope_id
 				target_scope_id: target

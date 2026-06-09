@@ -409,8 +409,20 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 	// Some nodes e.g. `$run` is rewritten during comptime, and the `rewrite` stage adds/removes various things e.g. `main()`.
 	// So the access_table will inherently in many cases be different at this point.
 	// TODO: at least assert that *some* access numbers *BEFORE* a clean run is the same as *AFTER* this will ensure data integrity.
-	facts.access_table = AccessTable{}
+	facts.access_table = map[string]AccessTable{}
 	c.resolve_access(mut code_ast)
+	// TODO: does this need to be done for each AST passing through here? Probably not? Try moving it to it's own configurable rewrite step
+	for mod_alias, _ in facts.modules {
+		if mod_alias == w.c_builtin_ident {
+			continue
+		}
+		mut mod_ast := facts.modules[mod_alias]
+		if mod_ast.body.len == 0 {
+			continue
+		}
+		c.resolve_access(mut mod_ast)
+		facts.modules[mod_alias] = mod_ast
+	}
 
 	$if trace_facts ? {
 		eprintln('> facts === POST COMPILE TIME *AFTER* (${code_ast.type} "${code_ast.scope_id}") ===')

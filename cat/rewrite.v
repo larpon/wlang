@@ -207,6 +207,10 @@ fn (c &Cat) try_resolve_enum_type(code_ast &ast.AST, expr ast.Expr, scope_id str
 fn (mut c Cat) rewrite_alias_calls(mut code_ast ast.AST) {
 	for i := 1; i < code_ast.exprs.len; i++ {
 		expr := code_ast.exprs[i]
+		if expr is ast.UnionOrStructInitExpr {
+			c.rewrite_array_alias_init(mut code_ast, ast.ExprId(u32(i)), expr)
+			continue
+		}
 		if expr !is ast.CallExpr {
 			continue
 		}
@@ -233,6 +237,35 @@ fn (mut c Cat) rewrite_alias_calls(mut code_ast ast.AST) {
 			}
 		}
 	}
+}
+
+// rewrite_array_alias_init replaces a single `<Alias>{}` `UnionOrStructInitExpr` with an empty `[]<Type>{}`
+// (`ArrayInitExpr`) when the `alias` is an `Array`.
+fn (mut c Cat) rewrite_array_alias_init(mut code_ast ast.AST, id ast.ExprId, init ast.UnionOrStructInitExpr) {
+	lookup_key := if init.origin_scope_id != '' {
+		ScopeKey.from_id(init.origin_scope_id)
+	} else {
+		ScopeKey.from_id(code_ast.scope_id)
+	}
+	t_opt, _ := c.facts.find_type(init.type_ident, lookup_key)
+	t := t_opt or { return }
+	if t !is types.Alias {
+		return
+	}
+	target := (t as types.Alias).target_type
+	if target !is types.Array {
+		return
+	}
+	code_ast.set_expr(id, ast.ArrayInitExpr{
+		pos:   init.pos
+		type:  target
+		exprs: []ast.ExprId{}
+		len:   code_ast.make_expr(ast.BasicLitExpr{
+			pos:   init.pos
+			kind:  .integer
+			value: '0'
+		})
+	})
 }
 
 // rewrite_array_exprs desugars array syntax into AST nodes for builtin array struct operations:
@@ -1103,6 +1136,15 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 
 	mut facts := c.facts
 
+	// TODO: does this need to be done for each AST passing through here? Probably not? Try moving it to it's own configurable rewrite step
+	for mod_alias, _ in c.facts.modules {
+		mut mod_ast := c.facts.modules[mod_alias]
+		if mod_ast.body.len == 0 {
+			continue
+		}
+		c.inject_method_receivers(mut mod_ast, mod_ast.body)
+		c.facts.modules[mod_alias] = mod_ast
+	}
 	c.rewrite_enum_value_exprs(mut code_ast)
 	c.rewrite_alias_calls(mut code_ast)
 	c.rewrite_defer_stmts(mut code_ast)
@@ -1113,9 +1155,22 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 
 	mut fn_decls := []DeclStmtSortInfo{}
 
-	facts.access_table = AccessTable{}
+	facts.access_table = map[string]AccessTable{}
 	facts.vm_struct_method_index = map[string]int{}
 	c.resolve_access(mut code_ast)
+
+	// TODO: Again... does this need to be done for each AST passing through here? Probably not? Try moving it to it's own configurable rewrite step
+	for mod_alias, _ in facts.modules {
+		if mod_alias == w.c_builtin_ident {
+			continue
+		}
+		mut mod_ast := facts.modules[mod_alias]
+		if mod_ast.body.len == 0 {
+			continue
+		}
+		c.resolve_access(mut mod_ast)
+		facts.modules[mod_alias] = mod_ast
+	}
 
 	call_s := facts.calls()
 

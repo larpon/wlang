@@ -40,7 +40,7 @@ pub mut:
 	defines map[string]string // `-d flag_name` / `-d flag_name=value` compile-time defines
 
 	// TODO: used by VM compiler instances... should they live here?
-	access_table           AccessTable
+	access_table           map[string]AccessTable // key = AST.scope_id
 	vm_struct_method_index map[string]int
 
 	// DAG
@@ -127,7 +127,7 @@ pub mut:
 }
 
 pub fn (mut f Facts) update_usage(parent_scope_id string, ident_scope_id string, call_usage Usage) {
-	f.access_table.add_synthetic(Access{
+	f.access_table.add_synthetic(w.c_main_fn_scope_id, Access{
 		kind:            .fn_call
 		parent_scope_id: parent_scope_id
 		target_scope_id: ident_scope_id
@@ -137,11 +137,13 @@ pub fn (mut f Facts) update_usage(parent_scope_id string, ident_scope_id string,
 
 pub fn (f &Facts) calls() map[string]Usage {
 	mut call_s := map[string]Usage{}
-	for _, a in f.access_table.access {
-		f.merge_access_into(mut call_s, a)
-	}
-	for a in f.access_table.synthetic {
-		f.merge_access_into(mut call_s, a)
+	for _, t in f.access_table {
+		for _, a in t.access {
+			f.merge_access_into(mut call_s, a)
+		}
+		for a in t.synthetic {
+			f.merge_access_into(mut call_s, a)
+		}
 	}
 	return call_s
 }
@@ -818,7 +820,7 @@ pub fn (mut f Facts) reset_for_pass(reset_options PassResetOptions) {
 		f.reset_key(counts: true)
 	}
 	f.solver.reset()
-	f.access_table = AccessTable{}
+	f.access_table = map[string]AccessTable{}
 	f.vm_struct_method_index = map[string]int{}
 }
 

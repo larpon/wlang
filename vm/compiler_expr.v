@@ -424,32 +424,32 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 		}
 		ast.MemberExpr {
 			ident := expr.ident
-			if c.ast.type == .program {
-				if access := c.facts().access_table.access_of(id) {
-					$if trace_access_table ? {
-						eprintln('${@FN} fast id=${id} ident=${ident} kind=${access.kind} method_scope_id="${access.method_scope_id}"')
+			if access := c.facts().access_table.access_of(c.ast.scope_id, id) {
+				$if trace_access_table ? {
+					eprintln('${@FN} fast id=${id} ident=${ident} kind=${access.kind} method_scope_id="${access.method_scope_id}"')
+				}
+				match access.kind {
+					.field {
+						c.expr(expr.left)
+						c.emit_constant(c.memory().w_string_value(ident))
+						c.emit_op(.member_get)
+						return
 					}
-					match access.kind {
-						.field {
-							c.expr(expr.left)
-							c.emit_constant(c.memory().w_string_value(ident))
-							c.emit_op(.member_get)
-							return
-						}
-						.method {
-							global_index := c.facts().vm_struct_method_index_get(access.method_scope_id)
-							c.emit_get_global(global_index, expr.pos)
-							return
-						}
-						.enum_value {
-							c.emit_constant(c.memory().make_value(bc.Enum{
-								ident:       access.enum_ident
-								field_ident: access.enum_field
-								value:       access.enum_value
-							}))
-							return
-						}
-						else {}
+					.method {
+						global_index := c.facts().vm_struct_method_index_get(access.method_scope_id)
+						c.emit_get_global(global_index, expr.pos)
+						return
+					}
+					.enum_value {
+						c.emit_constant(c.memory().make_value(bc.Enum{
+							ident:       access.enum_ident
+							field_ident: access.enum_field
+							value:       access.enum_value
+						}))
+						return
+					}
+					else {
+						panic('(${@FILE_LINE}) unexpected access.kind ${access.kind} at "${ident}"')
 					}
 				}
 			}

@@ -170,6 +170,15 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 					return resolved.get_field_type(expr.ident)
 				}
 			}
+			if resolved is types.Array {
+				// Builtin array struct fields (`len`, `cap`, `data`, `allocator`, etc.)
+				array_t, _ := c.facts.find_type(w.c_builtin_array_ident, key)
+				if at := array_t {
+					if at is types.Struct && at.has_field(expr.ident) {
+						return at.get_field_type(expr.ident)
+					}
+				}
+			}
 			return error('(${@FILE_LINE}) type inference for MemberExpr on ${resolved.type_name()} not implemented')
 		}
 		ast.CallExpr {

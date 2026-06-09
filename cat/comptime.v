@@ -1425,6 +1425,7 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 			c.comptime_walk_stmt(mut code_ast, stmt.body)!
 		}
 		ast.DeclStmt {
+			// TODO: can this be different at this stage of developement?
 			// Resolve module.member references
 			value := code_ast.expr(stmt.value)
 			if value is ast.MemberExpr {
