@@ -13,7 +13,7 @@ fn test_alias_value_is_primitive() {
 	asserts.expect_last_popped_value(code_and_result)!
 }
 
-fn test_alias_method_dispatch() {
+fn test_alias_method_call() {
 	code_and_result := {
 		'alias UInt32 = u32; fn (x UInt32) doubled() u32 { return x + x }; v :UInt32= 5; v.doubled()': m.make_value(u32(10))
 	}

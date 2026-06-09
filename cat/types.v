@@ -284,6 +284,7 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 						c.resolve_types_in_if_expr(mut code_ast, if_inner, scope_key)!
 					}
 				}
+				c.refresh_deferred_var(stmt)!
 				c.register_decl_var(mut code_ast, stmt)!
 			}
 		}
@@ -860,6 +861,31 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 			continue
 		}
 		body_scope.insert_var(parameter.ident, parameter.type)!
+	}
+}
+
+// refresh_deferred_var refreshes a `Var` that was previously registered as `Deferred`.
+// NOTE: An earlier pass may have registered the var *before* an `$import`ed module's types existed
+// (e.g. `x :mod.Alias: ...` registered before `mod` is compile time imported)
+fn (mut c Cat) refresh_deferred_var(stmt ast.DeclStmt) ! {
+	if stmt.type_hint.is_unknown() {
+		return
+	}
+	scope_key := ScopeKey.from_id(stmt.scope_id)
+	mut scope := c.facts.scope(scope_key)
+	existing := scope.find(stmt.ident) or { return }
+	if existing !is types.Var {
+		return
+	}
+	if (existing as types.Var).type !is types.Deferred {
+		return
+	}
+	var := c.make_var_from_type_hint(stmt)!
+	if var.type is types.Deferred {
+		return
+	}
+	scope.update(stmt.ident, var) or {
+		return error('(${@FILE_LINE}) ${@FN} errored while updating type "${stmt.ident}" in scope "${scope.name}": ${err.msg()}')
 	}
 }
 
@@ -1569,9 +1595,17 @@ pub fn (c &Cat) resolve_enum_member_access(code_ast &ast.AST, expr ast.MemberExp
 	if left is ast.IdentExpr {
 		type_opt, type_scope := c.facts.find_type(left.value, scope_key)
 		if t := type_opt {
-			if t is types.Enum {
+			unwrapped := c.facts.resolve_type(t, ScopeKey.from_id(type_scope.name),
+				alias: true
+			)
+			if unwrapped is types.Enum {
+				enum_with_ident := types.Enum{
+					ident:   left.value
+					as_type: unwrapped.as_type
+					fields:  unwrapped.fields
+				}
 				return ResolvedEnumAccess{
-					enum_type:        t
+					enum_type:        enum_with_ident
 					defined_scope_id: type_scope.name
 					label:            left.value
 				}
@@ -1584,9 +1618,15 @@ pub fn (c &Cat) resolve_enum_member_access(code_ast &ast.AST, expr ast.MemberExp
 				mod_key := ScopeKey.from_id(module_.scope_id)
 				type_opt, type_scope := c.facts.find_type(left.ident, mod_key)
 				if t := type_opt {
-					if t is types.Enum {
+					unwrapped := c.facts.resolve_type(t, mod_key, alias: true)
+					if unwrapped is types.Enum {
+						enum_with_ident := types.Enum{
+							ident:   left.ident
+							as_type: unwrapped.as_type
+							fields:  unwrapped.fields
+						}
 						return ResolvedEnumAccess{
-							enum_type:        t
+							enum_type:        enum_with_ident
 							defined_scope_id: type_scope.name
 							label:            '${inner_left.value}.${left.ident}'
 						}

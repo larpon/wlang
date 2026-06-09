@@ -59,13 +59,9 @@ fn (mut c Cat) resolve_one_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 	key := ScopeKey.from_id(expr.scope_id)
 	left_expr := code_ast.expr(expr.left)
 
-	// Skip module alias chain(s) like:
-	//  `<mod>.<ident>`
-	//  `<mod>.<EnumType>.<field>`
-	//  `<mod>.<Type>.<method>.<...>`
-	leftmost := code_ast.left_most(expr.left)
-	if leftmost is ast.IdentExpr {
-		if _ := c.facts.modules[leftmost.value] {
+	// Skip single level module access `<mod>.<ident>`
+	if left_expr is ast.IdentExpr {
+		if _ := c.facts.modules[left_expr.value] {
 			return
 		}
 	}

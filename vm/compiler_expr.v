@@ -767,7 +767,7 @@ This can happen if "${ident_left}" is a module, figure out how far we can do com
 or how much can be done at run time...')
 				}
 			} else if left_expr is ast.MemberExpr {
-				// Check for mod.Enum.field pattern
+				// Check for mod.Enum.field pattern (also `alias` to `enum` `mod.AliasToEnum.field`)
 				leftmost := c.ast.left_most(expr.left)
 				if leftmost is ast.IdentExpr {
 					module_alias := leftmost.value
@@ -776,11 +776,14 @@ or how much can be done at run time...')
 						module_scope_key := ScopeKey.from_id(module_.scope_id)
 						type_opt, _ := c.facts().find_type(enum_type_name, module_scope_key)
 						if type_obj := type_opt {
-							if type_obj is types.Enum {
-								if type_obj.has_field(ident) {
-									field := type_obj.get_field(ident) or { panic('unreachable') }
+							resolved := c.facts().resolve_type(type_obj, module_scope_key,
+								alias: true
+							)
+							if resolved is types.Enum {
+								if resolved.has_field(ident) {
+									field := resolved.get_field(ident) or { panic('unreachable') }
 									c.emit_constant(c.memory().make_value(bc.Enum{
-										ident:       type_obj.ident
+										ident:       enum_type_name
 										field_ident: field.ident
 										value:       field.value
 									}))
