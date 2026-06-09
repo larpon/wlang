@@ -292,8 +292,12 @@ fn (mut c Cat) rewrite_array_alias_init(mut code_ast ast.AST, id ast.ExprId, ini
 				is_fixed: true
 			})
 		}
+		types.TRef, types.Struct, types.Union {
+			// `<AliasToStruct>{...}` / `<AliasToUnion>{...}` should already be a `UnionOrStructInitExpr` init
+			// `TRef` is an internal pointer to a type, so it should be ignored
+		}
 		else {
-			// panic('(${@FILE_LINE}) unexpected rewrite type "${target.debug()}" for alias "${init.type_ident}"')
+			panic('(${@FILE_LINE}) unexpected rewrite type "${target.debug()}" for alias "${init.type_ident}"')
 		}
 	}
 }
