@@ -2,6 +2,8 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 libc :: $system_library 'libc'
 
+// TODO: make all these C funcs private (expose as W wrappers):
+
 // c_malloc is the raw libc `malloc`.
 fn c_malloc(size usize) &void $foreign libc 'malloc'
 
@@ -19,9 +21,17 @@ fn c_free(ptr &void) $foreign libc 'free'
 // C signature: `void *memcpy(void dest, const void src, size_t n);`
 fn c_memcpy(dest &void, src &void, n isize) &void $foreign libc 'memcpy'
 
+fn memcpy(dest &void, src &void, n isize) &void {
+  return c_memcpy(dest, src, n)
+}
+
 // c_memmove is the raw libc `memmove`.
 // C signature: `void *memmove(void dest, const void src, size_t n);`
 fn c_memmove(dest &void, src &void, n isize) &void $foreign libc 'memmove'
+
+fn memmove(dest &void, src &void, n isize) &void {
+  return c_memmove(dest, src, n)
+}
 
 // c_memset fills the first `n` bytes of `dest` with the byte value `c` (libc `memset`).
 // C signature: `void *memset(void *dest, int c, size_t n);`

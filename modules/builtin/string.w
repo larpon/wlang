@@ -21,7 +21,7 @@ fn (s string) substr(start int, end int) string {
 	}
 	slen := end - start
 	new_str := mem.alloc(u64(slen + 1))
-	mem.c_memcpy(new_str, s.str + start, slen)
+	mem.memcpy(new_str, s.str + start, slen)
 	new_str[slen] = 0
 	return string{str: new_str, len: slen}
 }

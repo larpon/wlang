@@ -32,7 +32,7 @@ fn __array_get_unsafe(a &array, i int) &void {
 }
 
 fn __array_set_unsafe(a &array, i int, val &void) {
-	mem.c_memcpy(a.data + a.elem_size * i, val, isize(a.elem_size))
+	mem.memcpy(a.data + a.elem_size * i, val, isize(a.elem_size))
 }
 
 fn __array_ensure_cap(a &array, required int) {
@@ -46,7 +46,7 @@ fn __array_ensure_cap(a &array, required int) {
 	// Grow using the allocator that produced `a.data`.
 	new_data := a.allocator.alloc(u64(new_cap) * u64(a.elem_size))
 	if a.data != nil {
-		mem.c_memcpy(new_data, a.data, isize(a.len) * isize(a.elem_size))
+		mem.memcpy(new_data, a.data, isize(a.len) * isize(a.elem_size))
 		a.allocator.free(a.data)
 	}
 	a.data = new_data
@@ -81,7 +81,7 @@ fn (a &array) insert(i int, val &void) {
 	}
 	__array_ensure_cap(a, a.len + 1)
 	if i < a.len {
-		mem.c_memmove(__array_get_unsafe(a, i + 1), __array_get_unsafe(a, i), isize(a.len - i) * isize(a.elem_size))
+		mem.memmove(__array_get_unsafe(a, i + 1), __array_get_unsafe(a, i), isize(a.len - i) * isize(a.elem_size))
 	}
 	__array_set_unsafe(a, i, val)
 	a.len = a.len + 1
@@ -94,7 +94,7 @@ fn (a &array) delete(i int) {
 		panic('array.delete: index out of range')
 	}
 	if i < a.len - 1 {
-		mem.c_memmove(__array_get_unsafe(a, i), __array_get_unsafe(a, i + 1), isize(a.len - i - 1) * isize(a.elem_size))
+		mem.memmove(__array_get_unsafe(a, i), __array_get_unsafe(a, i + 1), isize(a.len - i - 1) * isize(a.elem_size))
 	}
 	a.len = a.len - 1
 }

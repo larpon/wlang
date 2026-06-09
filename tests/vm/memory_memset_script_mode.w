@@ -1,5 +1,7 @@
 $import mem
 
+// TODO: avoid these to-be internal C calls...
+
 buf := mem.c_malloc(4)
 mem.c_memset(buf, 0xab, 4)
 

@@ -1,5 +1,7 @@
 $import mem
 
+// TODO: avoid these to-be internal C calls...
+
 a := mem.c_malloc(4)
 a[0] = 1
 a[1] = 2
