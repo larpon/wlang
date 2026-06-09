@@ -869,7 +869,7 @@ or how much can be done at run time...')
 								return
 							}
 
-							resolved := mfacts.resolve_type(ret_type, key, ptr: true)
+							resolved := mfacts.resolve_type(ret_type, key)
 							if resolved is types.Struct || resolved is types.Union {
 								has_field := if resolved is types.Struct {
 									resolved.has_field(ident)

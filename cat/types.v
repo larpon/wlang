@@ -1498,7 +1498,7 @@ fn (c &Cat) resolve_method_fn_type(code_ast &ast.AST, scope_id string, callee as
 			return none
 		}
 		if v_opt, _ := c.facts.find_var_or_error(left_expr.value, key) {
-			resolved := c.facts.resolve_type(v_opt.type, key, ptr: true)
+			resolved := c.facts.resolve_type(v_opt.type, key)
 			if resolved.is_fn_ptr_field(callee.ident) {
 				return none
 			}

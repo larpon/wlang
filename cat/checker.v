@@ -583,7 +583,7 @@ fn (mut c Cat) check_match(mut code_ast ast.AST, stmt ast.IfExpr) {
 	}
 	key := ScopeKey.from_id(subject_scope_id)
 	if t := c.infer_type_from_expr(code_ast, key, match_expr) {
-		resolved := c.facts.resolve_type(t, key, ptr: true)
+		resolved := c.facts.resolve_type(t, key)
 		if resolved is types.Enum {
 			c.check_enum_match_exhaustiveness(mut code_ast, stmt, resolved)
 			return

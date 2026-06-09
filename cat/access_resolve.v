@@ -86,7 +86,7 @@ fn (mut c Cat) resolve_one_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 
 	left_type := c.infer_type_from_expr(code_ast, key, left_expr) or { return }
 	left_type_resolved := c.resolve_type(left_type, key)
-	resolved := c.facts.resolve_type(left_type_resolved, key, ptr: true)
+	resolved := c.facts.resolve_type(left_type_resolved, key)
 	if resolved is types.Alias {
 		if c.record_alias_method(id, resolved, expr.ident, expr.scope_id, key) {
 			return
@@ -291,7 +291,7 @@ fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 				if fn_type := fn_type_opt {
 					if fn_type is types.FnType {
 						if ret_type := fn_type.return_type {
-							resolved := c.facts.resolve_type(ret_type, key, ptr: true)
+							resolved := c.facts.resolve_type(ret_type, key)
 							if resolved is types.Struct || resolved is types.Union
 								|| resolved is types.Enum {
 								type_opt, type_scope := c.facts.find_type(resolved.ident(),
@@ -313,7 +313,7 @@ fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 		}
 		ast.MemberExpr, ast.IndexExpr, ast.GroupExpr {
 			recv_type := c.infer_type_from_expr(code_ast, key, callee_left) or { return }
-			resolved := c.facts.resolve_type(recv_type, key, ptr: true)
+			resolved := c.facts.resolve_type(recv_type, key)
 			if resolved is types.Struct || resolved is types.Union || resolved is types.Enum
 				|| resolved is types.Alias {
 				type_opt, type_scope := c.facts.find_type(resolved.ident(), key,

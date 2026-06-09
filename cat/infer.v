@@ -159,7 +159,7 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 			left_type := c.infer_type_from_expr(code_ast, key, left) or {
 				return error('(${@FILE_LINE}) MemberExpr: could not infer type of left side: ${err.msg()}')
 			}
-			resolved := c.facts.resolve_type(left_type, key, ptr: true, alias: true)
+			resolved := c.facts.resolve_type(left_type, key, alias: true)
 			if resolved is types.Struct {
 				if resolved.has_field(expr.ident) {
 					return resolved.get_field_type(expr.ident)

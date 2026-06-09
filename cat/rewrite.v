@@ -152,7 +152,7 @@ fn (c &Cat) collect_enum_value_hints_call_args(code_ast &ast.AST, expr ast.CallE
 					recv_key := ScopeKey.from_id(left.scope_id)
 					var_opt, _ := c.facts.find_var(left.value, recv_key)
 					if v := var_opt {
-						recv_type := c.facts.resolve_type(v.type, recv_key, ptr: true)
+						recv_type := c.facts.resolve_type(v.type, recv_key)
 						if recv_type is types.Struct || recv_type is types.Union {
 							_, type_scope := c.facts.find_type(recv_type.ident(), recv_key,
 								module_scopes: true
@@ -182,7 +182,7 @@ fn (c &Cat) collect_enum_value_hints_call_args(code_ast &ast.AST, expr ast.CallE
 		}
 		arg_expr := code_ast.expr(arg_id)
 		if arg_expr is ast.EnumValueExpr {
-			param_type := c.facts.resolve_type(fn_t.params[arg_idx].type, lookup_key, ptr: true)
+			param_type := c.facts.resolve_type(fn_t.params[arg_idx].type, lookup_key)
 			if param_type is types.Enum {
 				hints[u32(arg_id)] = param_type
 			} else {
@@ -196,7 +196,7 @@ fn (c &Cat) collect_enum_value_hints_call_args(code_ast &ast.AST, expr ast.CallE
 fn (c &Cat) try_resolve_enum_type(code_ast &ast.AST, expr ast.Expr, scope_id string) ?types.Enum {
 	key := ScopeKey.from_id(scope_id)
 	t := c.infer_type_from_expr(code_ast, key, expr) or { return none }
-	resolved := c.facts.resolve_type(t, key, ptr: true)
+	resolved := c.facts.resolve_type(t, key)
 	if resolved is types.Enum {
 		return resolved
 	}
