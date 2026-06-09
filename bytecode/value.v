@@ -1368,8 +1368,6 @@ pub fn (v Value) bit_not() Value {
 	if v.type == .u64 {
 		return make_value(~numeric_to_u64(v))
 	}
-	// Preserve the `int` variant so callers comparing Value variants (and tests
-	// asserting `Value(-6)` from `~5`) see int back, not a widened i64.
 	if v.type == .int {
 		return make_value(~int(numeric_to_i64(v)))
 	}
