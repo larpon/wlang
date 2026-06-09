@@ -241,8 +241,8 @@ fn (mut c Cat) rewrite_alias_calls(mut code_ast ast.AST) {
 
 // rewrite_array_alias_init replaces a `<Alias>{}` `UnionOrStructInitExpr` with an `ArrayInitExpr`
 // when `Alias` is one of:
-//  `Array` (`[]Type{}`)
-//  `FixedArray` (`[N]Type{...}`).
+// * `Array` (`[]Type{}`)
+// * `FixedArray` (`[N]Type{...}`).
 fn (mut c Cat) rewrite_array_alias_init(mut code_ast ast.AST, id ast.ExprId, init ast.UnionOrStructInitExpr) {
 	lookup_key := if init.origin_scope_id != '' {
 		ScopeKey.from_id(init.origin_scope_id)
@@ -294,7 +294,7 @@ fn (mut c Cat) rewrite_array_alias_init(mut code_ast ast.AST, id ast.ExprId, ini
 		}
 		types.TRef, types.Struct, types.Union {
 			// `<AliasToStruct>{...}` / `<AliasToUnion>{...}` should already be a `UnionOrStructInitExpr` init
-			// `TRef` is an internal pointer to a type, so it should be ignored
+			// `TRef` is an internal "pointer" to a type, so it should be ignored
 		}
 		else {
 			panic('(${@FILE_LINE}) unexpected rewrite type "${target.debug()}" for alias "${init.type_ident}"')
