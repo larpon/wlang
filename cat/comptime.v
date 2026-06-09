@@ -239,6 +239,17 @@ fn (mut c Cat) comptime_import_cached(mut code_ast ast.AST, cached PreParsedFile
 	facts.modules = c.facts.modules.clone() // TODO: this is messy...
 	facts.defines = c.facts.defines.clone() // TODO: this is messy...
 
+	// TODO: this is also messy... we should unite with `comptime_import` at some point to avoid all this duplicated functionality...
+	// Transfer module scope entries of already imported modules
+	for mod_alias, _ in c.facts.modules {
+		mod_scope_prefix := '${w.c_global_ident}.${mod_alias}'
+		for scope_id, scope in c.facts.scopes {
+			if scope_id == mod_scope_prefix || scope_id.starts_with('${mod_scope_prefix}.') {
+				facts.scopes[scope_id] = scope
+			}
+		}
+	}
+
 	// Copy pre-parsed scope entries and stats
 	for scope_id, scope in cached.facts.scopes {
 		facts.scopes[scope_id] = scope
@@ -437,6 +448,17 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	facts.copy_inputs_from(c.facts)
 	facts.modules = c.facts.modules.clone() // TODO: this is messy...
 	facts.defines = c.facts.defines.clone() // TODO: this is messy...
+
+	// TODO: this is also messy... we should unite with `comptime_import_cached` at some point to avoid all this duplicated functionality...
+	// Transfer module scope entries of already imported modules
+	for mod_alias, _ in c.facts.modules {
+		mod_scope_prefix := '${w.c_global_ident}.${mod_alias}'
+		for scope_id, scope in c.facts.scopes {
+			if scope_id == mod_scope_prefix || scope_id.starts_with('${mod_scope_prefix}.') {
+				facts.scopes[scope_id] = scope
+			}
+		}
+	}
 
 	facts.module_key(alias)
 	if alias == w.c_builtin_ident {

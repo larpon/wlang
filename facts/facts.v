@@ -123,7 +123,7 @@ pub struct Stats {
 pub mut:
 	comptime    StatsComptime
 	defer       StatsDefer
-	all_imports []string // = ['builtin'] // including compile time guarded imports
+	all_imports []string // TODO: seems like facts.modules is starting to be more reliable source of truth? Remove this ...
 }
 
 pub fn (mut f Facts) update_usage(parent_scope_id string, ident_scope_id string, call_usage Usage) {
@@ -306,8 +306,8 @@ pub:
 pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?types.Object, &Scope) {
 	if key.s.len == 0 {
 		if config.module_scopes {
-			// Search imported module scopes by alias
-			for mod_alias in f.stats.all_imports {
+			// Search imported module scopes
+			for mod_alias, _ in f.modules {
 				mod_obj, mod_scope := f.find_object(ident, ScopeKey.from_id(w.c_global_ident + '.' +
 					mod_alias))
 				if mod_obj != none {
@@ -1006,7 +1006,9 @@ pub fn (mut f Facts) merge(src &Facts) ! {
 }
 
 pub fn (mut f Facts) init_builtin_types() ! {
-	f.stats.all_imports << w.c_builtin_ident
+	if w.c_builtin_ident !in f.stats.all_imports {
+		f.stats.all_imports << w.c_builtin_ident
+	}
 	mut global_scope := f.scope(ScopeKey.from_id(w.c_global_ident))
 
 	// NOTE: builtin complex types like `context`, `array` or `string` is not pre-registered here
