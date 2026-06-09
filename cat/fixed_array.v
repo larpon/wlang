@@ -7,8 +7,7 @@ import w.ast
 import w.types
 import w.facts { ScopeKey }
 
-// resolve_fixed_array_sizes walks `code_ast` and replaces every `types.FixedArray.len_expr`
-// with a concrete `len` by evaluating the length expression in the current scope.
+// resolve_fixed_array_sizes walks `code_ast` and replaces every `types.FixedArray.len_expr` with a known `len`.
 // NOTE: also rewrites `Alias{}` literals into `[<length expr>]<Type>{}` if alias is for an FixedArray.
 pub fn (mut c Cat) resolve_fixed_array_sizes(mut code_ast ast.AST) {
 	key := ScopeKey.from_id(code_ast.scope_id)
