@@ -658,7 +658,7 @@ pub fn (f &Facts) resolve_member(recv types.Type, member string, key ScopeKey) ?
 
 // try_resolve_member_at tries to resolve `member` directly in `t`'s own scope
 fn (f &Facts) try_resolve_member_at(t types.Type, member string, key ScopeKey, via_alias bool) ?MemberInfo {
-	if t is types.Array || t is types.FixedArray {
+	if t is types.Array {
 		array_t, scope := f.find_type(w.c_builtin_array_ident, key)
 		if scope != unsafe { nil } {
 			builtin_scope_id := '${scope.name}.${w.c_builtin_array_ident}'
