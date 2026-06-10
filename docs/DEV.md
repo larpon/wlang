@@ -37,8 +37,6 @@ fn (s St) -private() int {}
 fn (s St) public() int {}
 ```
 
-### Better output for "V panic: [ERROR] The above tests failed" output
-
 ### A way to dump all types found in a program?
 
 ### Checker Remember TO DO
