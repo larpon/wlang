@@ -9,7 +9,8 @@ struct array {
   len       int   // = 0
   cap       int   // = 0
   elem_size int   // = 0
-  allocator mem.Allocator // sat by `__new_array`
+  // TODO: should not be able to be changed after init...
+  allocator mem.Allocator // sat by `__new_array` / `__new_array_init_alloc`
 }
 
 // TODO: Private functions prefixed with "__", should never reach user-space
