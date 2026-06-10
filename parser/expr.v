@@ -1105,7 +1105,45 @@ pub fn (mut p Parser) array_init_expr() ast.ExprId {
 				pos: start_pos.extend(p.cur().pos())
 			)
 		}
-		// TODO: rest of the owl...
+		// `[]<Type>{len: .., cap: .., init: .., allocator: ..}` (all optional)
+		mut len_expr := ast.ExprId(0)
+		mut cap_expr := ast.ExprId(0)
+		mut init_expr := ast.ExprId(0)
+		mut alloc_expr := ast.ExprId(0)
+		for !p.check(.rcbr) && !p.done() {
+			if p.cur().kind != .ident || p.peek(1).kind != .colon {
+				return p.error_expr('(${@FILE_LINE}) array initializer expects `key: value` entries (len, cap, init, allocator)',
+					pos: start_pos.extend(p.cur().pos())
+				)
+			}
+			key_tok := p.cur()
+			p.next() // ident
+			p.next() // colon
+			value := p.expr(.lowest)
+			match key_tok.lexeme {
+				w.c_array_len_field {
+					len_expr = value
+				}
+				w.c_array_cap_field {
+					cap_expr = value
+				}
+				w.c_array_init_key {
+					init_expr = value
+				}
+				w.c_array_allocator_field {
+					alloc_expr = value
+				}
+				else {
+					p.ast.errors << w.make_error(.parser, 'array initializer does not accept `${key_tok.lexeme}:` key, use `len`, `cap`, `init` or `allocator`',
+						pos: start_pos.extend(key_tok.pos())
+					)
+				}
+			}
+			if p.match(.comma) {
+				continue
+			}
+			break
+		}
 
 		// NOTE: no "p.expect(.rcbr) or { ... }" here since the caller (primary_expr) does a p.next()...
 		if !p.check(.rcbr) {
@@ -1114,13 +1152,12 @@ pub fn (mut p Parser) array_init_expr() ast.ExprId {
 			)
 		}
 		return p.ast.make_expr(ast.ArrayInitExpr{
-			pos:  start_pos
-			type: type
-			len:  p.ast.make_expr(ast.BasicLitExpr{
-				pos:   start_pos
-				kind:  .integer
-				value: '0'
-			})
+			pos:       start_pos
+			type:      type
+			init:      init_expr
+			cap:       cap_expr
+			len:       len_expr
+			allocator: alloc_expr
 		})
 	}
 

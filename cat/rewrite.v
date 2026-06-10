@@ -754,8 +754,17 @@ fn (mut c Cat) register_fixed_array_var(ident string, scope_id string, type type
 fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, scope_id string, pos w.Pos, expr ast.ArrayInitExpr, elem_size int, mut counter &int) []ast.StmtId {
 	mut stmts := []ast.StmtId{cap: 1 + expr.exprs.len * 2}
 
+	has_named_field := expr.len != ast.c_nothing || expr.cap != ast.c_nothing
+		|| expr.init != ast.c_nothing || expr.allocator != ast.c_nothing
+	if expr.exprs.len == 0 && has_named_field {
+		// `[]Type{len:, cap:, init:, allocator:}` form (no short elements `[1, 2]`).
+		stmts << c.make_array_field_init_stmts(mut code_ast, arr_ident, scope_id, pos,
+			expr, elem_size, mut counter)
+		return stmts
+	}
+
 	// arr := __new_array(0, cap, elem_size)
-	call := ast_fn_call(mut code_ast, '__new_array', [
+	call := ast_fn_call(mut code_ast, w.c_builtin_array_new_fn, [
 		ast_literal(mut code_ast, .integer, '0', pos),
 		ast_literal(mut code_ast, .integer, '${expr.exprs.len}', pos),
 		ast_literal(mut code_ast, .integer, '${elem_size}', pos),
@@ -764,26 +773,7 @@ fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, sco
 
 	// Register the array variable in facts so the compiler can resolve .push() etc.
 	elem_type := c.infer_array_elem_type(mut code_ast, expr, ScopeKey.from_id(scope_id))
-	arr_type := types.Type(types.Array{
-		value_type: elem_type
-	})
-	if !arr_type.has_deferred() {
-		if mut scope := c.facts.scopes[scope_id] {
-			// NOTE: keep existing Alias and TRef types / Vars (for e.g. `sb :Builder: []u8{}`)
-			keep := if existing := scope.objects[arr_ident] {
-				existing is types.Var
-					&& (existing.type is types.TRef || existing.type is types.Alias)
-			} else {
-				false
-			}
-			if !keep {
-				scope.objects[arr_ident] = types.Var{
-					ident: arr_ident
-					type:  arr_type
-				}
-			}
-		}
-	}
+	c.register_array_var(arr_ident, scope_id, elem_type)
 
 	// For each element, generate: __tmp := elem; arr.push(&__tmp)
 	for elem_expr_id in expr.exprs {
@@ -798,6 +788,96 @@ fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, sco
 			pos)
 	}
 
+	return stmts
+}
+
+// register_array_var stores `arr_ident` as an `array` of `elem_type` so later stages can resolve `.push()` etc.
+fn (mut c Cat) register_array_var(arr_ident string, scope_id string, elem_type types.Type) {
+	arr_type := types.Type(types.Array{
+		value_type: elem_type
+	})
+	if arr_type.has_deferred() {
+		return
+	}
+	if mut scope := c.facts.scopes[scope_id] {
+		// NOTE: this keeps existing Alias and TRef types / Vars (for e.g. `sb :Builder: []u8{}`)
+		keep := if existing := scope.objects[arr_ident] {
+			existing is types.Var && (existing.type is types.TRef || existing.type is types.Alias)
+		} else {
+			false
+		}
+		if !keep {
+			scope.objects[arr_ident] = types.Var{
+				ident: arr_ident
+				type:  arr_type
+			}
+		}
+	}
+}
+
+// make_array_field_init_stmts desugars initializers `[]Type{len:, cap:, init:, allocator:}` into a
+// `__new_array_init`/`__new_array_init_alloc` call.
+// `len` elements are filled with `init` (or `Type`'s default value when `init` is absent).
+fn (mut c Cat) make_array_field_init_stmts(mut code_ast ast.AST, arr_ident string, scope_id string, pos w.Pos, expr ast.ArrayInitExpr, elem_size int, mut counter &int) []ast.StmtId {
+	mut stmts := []ast.StmtId{cap: 3}
+
+	elem_type := c.infer_array_elem_type(mut code_ast, expr, ScopeKey.from_id(scope_id))
+
+	len_arg := if expr.len != ast.c_nothing {
+		expr.len
+	} else {
+		ast_literal(mut code_ast, .integer, '0', pos)
+	}
+	cap_arg := if expr.cap != ast.c_nothing {
+		expr.cap
+	} else {
+		ast_literal(mut code_ast, .integer, '0', pos)
+	}
+	size_arg := ast_literal(mut code_ast, .integer, '${elem_size}', pos)
+
+	// `__init := <init or Type-default>; ... &__init` is the init value passed by pointer
+	init_value := if expr.init != ast.c_nothing {
+		expr.init
+	} else {
+		c.make_type_default_expr(mut code_ast, elem_type, scope_id)
+	}
+	// Desugar any array literals nested in the fill value (e.g. `[][]int{...}` or struct array fields)
+	stmts << c.extract_array_inits_from_expr(mut code_ast, init_value, scope_id, elem_size, mut
+		counter)
+	init_tmp := '${c_tmp_arr_init_prefix}${counter}'
+	unsafe {
+		*counter += 1
+	}
+	// Type hints the temp so ref element defaults (`nil`) get a type (`__init :&T: nil`)
+	stmts << code_ast.make_stmt(ast.DeclStmt{
+		pos:       pos
+		ident:     init_tmp
+		scope_id:  scope_id
+		value:     init_value
+		type_hint: elem_type
+	})
+	if !elem_type.has_deferred() {
+		if mut scope := c.facts.scopes[scope_id] {
+			scope.objects[init_tmp] = types.Var{
+				ident: init_tmp
+				type:  elem_type
+			}
+		}
+	}
+	init_ptr := ast_addr_of(mut code_ast, ast_ident(mut code_ast, init_tmp, scope_id,
+		pos), pos)
+
+	mut call_args := [len_arg, cap_arg, size_arg, init_ptr]
+	fn_name := if expr.allocator != ast.c_nothing {
+		call_args << expr.allocator
+		w.c_builtin_array_new_init_alloc_fn
+	} else {
+		w.c_builtin_array_new_init_fn
+	}
+	call := ast_fn_call(mut code_ast, fn_name, call_args, scope_id, pos)
+	stmts << ast_decl(mut code_ast, arr_ident, call, scope_id, pos)
+
+	c.register_array_var(arr_ident, scope_id, elem_type)
 	return stmts
 }
 
@@ -1638,6 +1718,15 @@ fn (c &Cat) make_type_default_expr(mut code_ast ast.AST, t types.Type, scope_id 
 			fields:          fields
 			origin_scope_id: origin_scope_id
 		})
+	}
+	if resolved is types.Enum {
+		// Default enum value is the first declared field, as `Enum.first_field`.
+		if resolved.fields.len > 0 {
+			enum_ident_id := ast_scoped_ident(mut code_ast, resolved.ident, origin_scope_id,
+				scope_id, w.Pos{})
+			return ast_member(mut code_ast, enum_ident_id, resolved.fields[0].ident, scope_id,
+				w.Pos{})
+		}
 	}
 	return ast.type_default_value_expr(mut code_ast, resolved, origin_scope_id)
 }

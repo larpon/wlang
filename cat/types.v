@@ -1143,6 +1143,8 @@ fn (mut c Cat) collect_decl_deps_expr(code_ast &ast.AST, expr_id ast.ExprId, cal
 			c.collect_decl_deps_expr(code_ast, expr.init, caller_fqi, decl_scope, ident_deps)
 			c.collect_decl_deps_expr(code_ast, expr.cap, caller_fqi, decl_scope, ident_deps)
 			c.collect_decl_deps_expr(code_ast, expr.len, caller_fqi, decl_scope, ident_deps)
+			c.collect_decl_deps_expr(code_ast, expr.allocator, caller_fqi, decl_scope,
+				ident_deps)
 		}
 		ast.MapInitExpr {
 			for kv in expr.kv_exprs {
@@ -1329,6 +1331,18 @@ fn (mut c Cat) inject_method_receivers_in_expr(mut code_ast ast.AST, expr_id ast
 		ast.ArrayInitExpr {
 			for e in expr.exprs {
 				c.inject_method_receivers_in_expr(mut code_ast, e)
+			}
+			if expr.init != ast.c_nothing {
+				c.inject_method_receivers_in_expr(mut code_ast, expr.init)
+			}
+			if expr.cap != ast.c_nothing {
+				c.inject_method_receivers_in_expr(mut code_ast, expr.cap)
+			}
+			if expr.len != ast.c_nothing {
+				c.inject_method_receivers_in_expr(mut code_ast, expr.len)
+			}
+			if expr.allocator != ast.c_nothing {
+				c.inject_method_receivers_in_expr(mut code_ast, expr.allocator)
 			}
 		}
 		ast.IfExpr {

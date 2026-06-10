@@ -174,7 +174,15 @@ pub fn (e &Expr) lookup_ident(a &AST, ident string) ?Expr {
 					return expr
 				}
 			}
-			return a.expr(e.len).lookup_ident(a, ident)
+			if e.allocator != c_nothing {
+				if expr := a.expr(e.allocator).lookup_ident(a, ident) {
+					return expr
+				}
+			}
+			if e.len != c_nothing {
+				return a.expr(e.len).lookup_ident(a, ident)
+			}
+			return none
 		}
 		MapInitExpr {
 			for kv_pair in e.kv_exprs {
@@ -490,13 +498,14 @@ pub fn (mut sie UnionOrStructInitExpr) add_field(mut a AST, ident string, scope_
 // [<length expr>]<Type>{...} (<expr> for fixed-size arrays)
 pub struct ArrayInitExpr {
 pub mut:
-	pos      w.Pos
-	type     types.Type
-	exprs    []ExprId
-	init     ExprId // 0 = none
-	cap      ExprId // 0 = none
-	len      ExprId
-	is_fixed bool // `true` for `[<length expr>]<Type>{...}`, `false` for `[]<Type>{...}` or short-literal `[1, 2]`
+	pos       w.Pos
+	type      types.Type
+	exprs     []ExprId
+	init      ExprId // 0 = none
+	cap       ExprId // 0 = none
+	len       ExprId
+	allocator ExprId // 0 = none, the `allocator:` field for `[]<Type>{...}`
+	is_fixed  bool   // `true` for `[<length expr>]<Type>{...}`, `false` for `[]<Type>{...}` or short `[1, 2]`
 }
 
 // #[<stuff...>] or #{<stuff...>}
@@ -864,13 +873,10 @@ pub fn type_default_value_expr(mut a AST, type types.Type, origin_scope_id strin
 			})
 		}
 		types.Array {
+			// NOTE: `len` is left unset (`c_nothing`) so CAT desugars this as an empty `[]<Type>{}`
 			a.make_expr(ArrayInitExpr{
 				type:     type
 				is_fixed: false
-				len:      a.make_expr(BasicLitExpr{
-					kind:  .integer
-					value: '0'
-				})
 			})
 		}
 		types.Struct, types.Union {
