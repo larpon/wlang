@@ -1,12 +1,13 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 import os
-import time
-import rand
+import runtime
 import w
 import w.code
 import w.vm
 import w.wbc
+
+const c_num_workers = runtime.nr_cpus()
 
 const cases = [
 	'1',
@@ -45,8 +46,8 @@ u :: UU{i: 42}
 println(u)',
 ]
 
-fn run_direct(src string) !(vm.Result, string) {
-	tmpfile := os.temp_dir() + '/wbc_test_${unique_id()}_direct.w'
+fn run_direct(id string, src string) !(vm.Result, string) {
+	tmpfile := os.temp_dir() + '/wbc_test_${id}_direct.w'
 	os.write_file(tmpfile, src)!
 	defer { os.rm(tmpfile) or {} }
 	w_in := w.Input{
@@ -63,8 +64,8 @@ fn run_direct(src string) !(vm.Result, string) {
 	return r, last
 }
 
-fn run_via_wbc(src string) !(vm.Result, string) {
-	tmpfile := os.temp_dir() + '/wbc_test_${unique_id()}_via.w'
+fn run_via_wbc(id string, src string) !(vm.Result, string) {
+	tmpfile := os.temp_dir() + '/wbc_test_${id}_via.w'
 	os.write_file(tmpfile, src)!
 	defer { os.rm(tmpfile) or {} }
 	w_in := w.Input{
@@ -82,20 +83,61 @@ fn run_via_wbc(src string) !(vm.Result, string) {
 	return r, last
 }
 
-fn unique_id() string {
-	return '${time.now().unix_nano()}_${rand.intn(1000000) or { 0 }}'
+struct CaseResult {
+	idx int
+	err string
+}
+
+fn case_worker(jobs_ch chan int, results_ch chan CaseResult) {
+	for {
+		idx := <-jobs_ch or { break }
+		src := cases[idx]
+		direct_r, direct_top := run_direct('case${idx}', src) or {
+			results_ch <- CaseResult{idx, 'case ${idx} direct failed: ${err.msg()}\nsrc: ${src}'}
+			continue
+		}
+		via_r, via_top := run_via_wbc('case${idx}', src) or {
+			results_ch <- CaseResult{idx, 'case ${idx} via_wbc failed: ${err.msg()}\nsrc: ${src}'}
+			continue
+		}
+		e := if direct_r != via_r {
+			'case ${idx} result differs: ${direct_r} vs ${via_r}'
+		} else if direct_top != via_top {
+			'case ${idx} top-of-stack differs:\nDIRECT: ${direct_top}\nLOADED: ${via_top}'
+		} else {
+			''
+		}
+		results_ch <- CaseResult{idx, e}
+	}
 }
 
 fn test_save_and_load_all_cases() {
-	for i, src in cases {
-		direct_r, direct_top := run_direct(src) or {
-			panic('case ${i} direct failed: ${err.msg()}\nsrc: ${src}')
+	jobs_ch := chan int{cap: cases.len}
+	results_ch := chan CaseResult{cap: cases.len}
+	num_workers := if cases.len < c_num_workers { cases.len } else { c_num_workers }
+	mut threads := []thread{}
+	for _ in 0 .. num_workers {
+		threads << spawn case_worker(jobs_ch, results_ch)
+	}
+	for i in 0 .. cases.len {
+		jobs_ch <- i
+	}
+	jobs_ch.close()
+
+	mut failures := []string{}
+	for _ in 0 .. cases.len {
+		res := <-results_ch
+		if res.err != '' {
+			failures << res.err
 		}
-		via_r, via_top := run_via_wbc(src) or {
-			panic('case ${i} via_wbc failed: ${err.msg()}\nsrc: ${src}')
+	}
+	threads.wait()
+
+	if failures.len > 0 {
+		for f in failures {
+			eprintln(f)
 		}
-		assert direct_r == via_r, 'case ${i} result differs: ${direct_r} vs ${via_r}'
-		assert direct_top == via_top, 'case ${i} top-of-stack differs:\nDIRECT: ${direct_top}\nLOADED: ${via_top}'
+		assert false, '${failures.len} case(s) failed'
 	}
 }
 
@@ -159,6 +201,116 @@ const wbc_compile_defines = {
 	}
 }
 
+// These initialize an SDL/OpenGL graphics context one way or another and crashes if run in
+// parallel/worker threads/other than main thread...
+const wbc_serial_only = [
+	'examples/sdl/sdl_compile_time_invaders.w',
+	'examples/sdl/sdl_comptime_click_game_result.w',
+]
+
+struct FileJob {
+	rel  string
+	file string
+}
+
+struct FileResult {
+	rel                     string
+	save_failure            string
+	load_failure            string
+	run_failure             string
+	unexpected_compile_pass bool
+	skipped_compile         bool
+	skipped_run             bool
+	expected_compile_fail   bool
+	tested_save             bool
+	tested_run              bool
+}
+
+fn wbc_file_worker(jobs_ch chan FileJob, results_ch chan FileResult) {
+	for {
+		job := <-jobs_ch or { break }
+		results_ch <- process_wbc_file(job)
+	}
+}
+
+fn process_wbc_file(job FileJob) FileResult {
+	rel := job.rel
+	w_in := w.Input{
+		source: job.file
+		type:   .file
+	}
+	$if trace_wbc_walker ? {
+		eprintln('[wbc walker] ${rel}')
+	}
+	defines := if rel in wbc_compile_defines {
+		wbc_compile_defines[rel].clone()
+	} else {
+		map[string]string{}
+	}
+	expects_compile_fail := rel in wbc_compile_fail_expected
+	closure, facts, memory := code.compile(
+		input:     w_in
+		parallel:  false
+		defines:   defines
+		vm_config: vm.Config{
+			std: w.Std.err
+		}
+	) or {
+		if expects_compile_fail {
+			return FileResult{
+				rel:                   rel
+				expected_compile_fail: true
+			}
+		}
+		return FileResult{
+			rel:             rel
+			skipped_compile: true
+		}
+	}
+	if expects_compile_fail {
+		return FileResult{
+			rel:                     rel
+			unexpected_compile_pass: true
+		}
+	}
+	bytes := wbc.save(closure, facts.code.has_context, memory) or {
+		return FileResult{
+			rel:          rel
+			save_failure: '${rel}\n    ${err.msg()}'
+		}
+	}
+	mut load_mem := &vm.Memory{}
+	_ := wbc.load(bytes, mut load_mem) or {
+		return FileResult{
+			rel:          rel
+			load_failure: '${rel}\n    ${err.msg()}'
+		}
+	}
+
+	if rel in wbc_run_ignore {
+		return FileResult{
+			rel:         rel
+			tested_save: true
+			skipped_run: true
+		}
+	}
+	_, mut v := code.run_loaded(bytes, vm.Config{
+		std: w.Std.err
+	}) or {
+		return FileResult{
+			rel:         rel
+			tested_save: true
+			run_failure: '${rel}\n    ${err.msg()}'
+		}
+	}
+	v.shutdown()
+	return FileResult{
+		rel:         rel
+		tested_save: true
+		tested_run:  true
+	}
+}
+
 fn test_wbc_save_and_load_all_w_files() {
 	mut files := []string{}
 	for dir in c_walker_dirs {
@@ -166,18 +318,10 @@ fn test_wbc_save_and_load_all_w_files() {
 	}
 	assert files.len > 0
 
-	mut save_failures := []string{}
-	mut load_failures := []string{}
-	mut run_failures := []string{}
-	mut unexpected_compile_passes := []string{}
-	mut skipped_compile := 0
 	mut skipped_filename := 0
 	mut skipped_ignore := 0
-	mut skipped_run := 0
-	mut expected_compile_fails := 0
-	mut tested_save := 0
-	mut tested_run := 0
-
+	mut jobs := []FileJob{}
+	mut serial_jobs := []FileJob{}
 	for file in files {
 		rel := file[c_project_root.len + 1..]
 		base := os.base(file)
@@ -189,62 +333,77 @@ fn test_wbc_save_and_load_all_w_files() {
 			skipped_ignore++
 			continue
 		}
-
-		w_in := w.Input{
-			source: file
-			type:   .file
+		job := FileJob{
+			rel:  rel
+			file: file
 		}
-		$if trace_wbc_walker ? {
-			eprintln('[wbc walker] ${rel}')
-		}
-		defines := if rel in wbc_compile_defines {
-			wbc_compile_defines[rel].clone()
+		if rel in wbc_serial_only {
+			serial_jobs << job
 		} else {
-			map[string]string{}
+			jobs << job
 		}
-		expects_compile_fail := rel in wbc_compile_fail_expected
-		closure, facts, memory := code.compile(
-			input:     w_in
-			parallel:  false
-			defines:   defines
-			vm_config: vm.Config{
-				std: w.Std.err
-			}
-		) or {
-			if expects_compile_fail {
-				expected_compile_fails++
-			} else {
-				skipped_compile++
-			}
-			continue
-		}
-		if expects_compile_fail {
-			unexpected_compile_passes << rel
-			continue
-		}
-		bytes := wbc.save(closure, facts.code.has_context, memory) or {
-			save_failures << '${rel}\n    ${err.msg()}'
-			continue
-		}
-		mut load_mem := &vm.Memory{}
-		_ := wbc.load(bytes, mut load_mem) or {
-			load_failures << '${rel}\n    ${err.msg()}'
-			continue
-		}
-		tested_save++
+	}
 
-		if rel in wbc_run_ignore {
+	jobs_ch := chan FileJob{cap: jobs.len + 1}
+	results_ch := chan FileResult{cap: jobs.len + 1}
+	num_workers := if jobs.len < c_num_workers { jobs.len } else { c_num_workers }
+	mut threads := []thread{}
+	for _ in 0 .. num_workers {
+		threads << spawn wbc_file_worker(jobs_ch, results_ch)
+	}
+	for job in jobs {
+		jobs_ch <- job
+	}
+	jobs_ch.close()
+
+	mut save_failures := []string{}
+	mut load_failures := []string{}
+	mut run_failures := []string{}
+	mut unexpected_compile_passes := []string{}
+	mut skipped_compile := 0
+	mut skipped_run := 0
+	mut expected_compile_fails := 0
+	mut tested_save := 0
+	mut tested_run := 0
+
+	mut results := []FileResult{}
+	for _ in 0 .. jobs.len {
+		results << <-results_ch
+	}
+	threads.wait()
+
+	for job in serial_jobs {
+		results << process_wbc_file(job)
+	}
+
+	for res in results {
+		if res.save_failure != '' {
+			save_failures << res.save_failure
+		}
+		if res.load_failure != '' {
+			load_failures << res.load_failure
+		}
+		if res.run_failure != '' {
+			run_failures << res.run_failure
+		}
+		if res.unexpected_compile_pass {
+			unexpected_compile_passes << res.rel
+		}
+		if res.skipped_compile {
+			skipped_compile++
+		}
+		if res.skipped_run {
 			skipped_run++
-			continue
 		}
-		_, mut v := code.run_loaded(bytes, vm.Config{
-			std: w.Std.err
-		}) or {
-			run_failures << '${rel}\n    ${err.msg()}'
-			continue
+		if res.expected_compile_fail {
+			expected_compile_fails++
 		}
-		v.shutdown()
-		tested_run++
+		if res.tested_save {
+			tested_save++
+		}
+		if res.tested_run {
+			tested_run++
+		}
 	}
 
 	eprintln('[wbc save_and_load] tested_save=${tested_save}, tested_run=${tested_run}, skipped_compile=${skipped_compile}, skipped_filename=${skipped_filename}, ignored=${skipped_ignore}, skipped_run=${skipped_run}, expected_compile_fails=${expected_compile_fails}, save_failures=${save_failures.len}, load_failures=${load_failures.len}, run_failures=${run_failures.len}, unexpected_compile_passes=${unexpected_compile_passes.len}')
