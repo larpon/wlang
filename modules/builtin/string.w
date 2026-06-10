@@ -9,7 +9,7 @@ struct string {
 	len u32
 }
 
-fn (s string) substr(start int, end int) string {
+fn (s string) substr(start int, end int, a mem.Allocator) string {
 	s_len := int(s.len)
 	if start < 0 || start > s_len {
 		// TODO: hide behind no-bounds-check
@@ -20,7 +20,8 @@ fn (s string) substr(start int, end int) string {
 		panic('string.substr: end index out of range')
 	}
 	slen := end - start
-	new_str := mem.alloc(u64(slen + 1))
+	alloc :: __pick_allocator(a, context.allocator)
+	new_str := alloc.alloc(u64(slen + 1))
 	mem.memcpy(new_str, s.str + start, slen)
 	new_str[slen] = 0
 	return string{str: new_str, len: slen}
