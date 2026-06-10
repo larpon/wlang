@@ -1329,6 +1329,8 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 			continue
 		}
 		c.inject_method_receivers(mut mod_ast, mod_ast.body)
+		c.rewrite_array_exprs(mut mod_ast)
+		c.rewrite_heap_struct_inits(mut mod_ast)
 		c.facts.modules[mod_alias] = mod_ast
 	}
 	c.rewrite_enum_value_exprs(mut code_ast)

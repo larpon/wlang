@@ -6,11 +6,9 @@ $import mem
 alias Builder = []u8
 
 // new_builder returns an empty `Builder`.
-// TODO: 1. `cap` is currently ignored it should be handed to `__new_array` when the W parser can do `[]u8{cap: ...}`)
-// TODO: 2. As static method `Builder.new(...)`
-// TODO: 3. Pass allocator
+// TODO: as static method `Builder.new(...)`
 fn new_builder(cap int, allocator mem.Allocator) Builder {
-  out :Builder: []u8{/*allocator: allocator*/}
+  out :Builder: []u8{cap: cap, allocator: allocator}
   return out
 }
 
