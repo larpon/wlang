@@ -16,14 +16,17 @@ const c_frames_max = $d('frames_max', 64)
 const c_stack_max = $d('stack_max', 1024)
 
 @[params]
+pub type FFIUserLibResolver = fn (lib_key string) !string
+
 pub struct Config {
 pub:
 	wtrace                     w.Trace
 	std                        w.Std = ~w.Std.zero()
 	leave_stack_on_last_return bool // TODO: jesus.. naming is hard
 	enable_backtrace           bool
-	facts                      &Facts  = unsafe { nil }
-	memory                     &Memory = unsafe { nil } // NOTE: VM allocates one if nil...
+	facts                      &Facts             = unsafe { nil }
+	memory                     &Memory            = unsafe { nil } // NOTE: VM allocates one if nil...
+	ffi_user_lib_resolver      FFIUserLibResolver = unsafe { nil } // Resolve a dynamic library through this, if all else fails
 }
 
 @[noinit]
@@ -132,6 +135,9 @@ pub fn make(config Config) VM {
 	return VM{
 		config:     config
 		memory_ptr: memory_ptr
+		ffi:        FFI{
+			user_lib_resolver: config.ffi_user_lib_resolver
+		}
 	}
 }
 

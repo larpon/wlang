@@ -90,6 +90,7 @@ mut:
 	scratch_ff_types  [c_ffi_max_args]&ffi.Type
 	scratch_val_store [c_ffi_max_args]u64
 	scratch_ff_values [c_ffi_max_args]voidptr
+	user_lib_resolver FFIUserLibResolver = unsafe { nil } // Resolve a dynamic library through this, if all else fails
 }
 
 pub struct FFIDynLib {
@@ -192,6 +193,34 @@ fn ffi_lib_debug_info(loader_key string, paths []string, sym_name string) string
 	return lines.join('\n')
 }
 
+fn (mut f FFI) open_user_lib_via_resolver(ffi_lib types.FFILib, sym_name string, original_paths []string, open_err string) ! {
+	if isnil(f.user_lib_resolver) {
+		return error('(${@FILE_LINE}) FFI loader could not load "${sym_name}" from ${ffi_lib.lib}: ${open_err}.
+Usually this is because the library could not be found. The following list of locations was searched: ${original_paths}')
+	}
+	alt := f.user_lib_resolver(ffi_lib.lib) or {
+		return error('(${@FILE_LINE}) FFI loader could not load "${sym_name}" from ${ffi_lib.lib}: ${open_err}.
+The user-supplied resolver also failed: ${err.msg()}')
+	}
+	if alt == '' {
+		return error('(${@FILE_LINE}) FFI loader could not load "${sym_name}" from ${ffi_lib.lib}: ${open_err}.
+Usually this is because the library could not be found. The following list of locations was searched: ${original_paths}')
+	}
+	mut new_paths := original_paths.clone()
+	new_paths << alt
+	mut new_loader := &loader.DynamicLibLoader{
+		key:   ffi_lib.lib
+		paths: new_paths
+	}
+	new_loader.open() or {
+		return error('(${@FILE_LINE}) FFI loader could not load "${sym_name}" from ${ffi_lib.lib}: ${err.msg()}.
+Usually this is because the library could not be found. The following list of locations was searched: ${new_paths}')
+	}
+	f.user_libs[ffi_lib.lib] = FFIDynLib{
+		loader: new_loader
+	}
+}
+
 fn (mut f FFI) resolve_lib_sym(ffi_lib types.FFILib, sym_name string) !voidptr {
 	mut ffi_dyn_lib := if ffi_lib.type == .system {
 		f.system_libs[ffi_lib.lib] or {
@@ -205,8 +234,15 @@ fn (mut f FFI) resolve_lib_sym(ffi_lib types.FFILib, sym_name string) !voidptr {
 	mut dl_loader := ffi_dyn_lib.loader
 
 	dl_loader.open() or {
-		return error('(${@FILE_LINE}) FFI loader could not load "${sym_name}" from ${dl_loader.key}: ${err.msg()}.
+		if ffi_lib.type != .user {
+			return error('(${@FILE_LINE}) FFI loader could not load "${sym_name}" from ${dl_loader.key}: ${err.msg()}.
 Usually this is because the library could not be found. The following list of locations was searched: ${dl_loader.paths}')
+		}
+		f.open_user_lib_via_resolver(ffi_lib, sym_name, dl_loader.paths, err.msg())!
+		new_entry := f.user_libs[ffi_lib.lib] or {
+			return error('(${@FILE_LINE}) FFI resolver: user lib "${ffi_lib.lib}" missing after retry')
+		}
+		dl_loader = new_entry.loader
 	}
 	ff_sym := dl_loader.get_sym(sym_name) or {
 		diag := ffi_lib_debug_info(dl_loader.key, dl_loader.paths, sym_name)
