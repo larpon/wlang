@@ -140,25 +140,25 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 		ast.AST {
 			c.ast = &node
 			mut mfacts := c.facts()
-			// TODO: Jesus what a mess. Pre-compile imported module(s) top-level statements.
+			// TODO: Urgh. This is a bit yuk-sauce. We are doing fortune telling. Declare, then define kind if stuff.
+			mut slot := c.num_defs
+			for module_name, module_ in mfacts.modules {
+				for stmt_id in module_.body {
+					if c.stmt_allocates_global(module_name, &module_, stmt_id) {
+						c.preregister_method_slot(&module_, stmt_id, slot)
+						slot++
+					}
+				}
+			}
+			for stmt_id in node.body {
+				if c.stmt_allocates_global('', &node, stmt_id) {
+					c.preregister_method_slot(&node, stmt_id, slot)
+					slot++
+				}
+			}
+			// Compile module top-level declarations, then the program body.
 			for module_name, module_ in mfacts.modules {
 				c.ensure_module_compiled(module_name, &module_)
-			}
-			// TODO: find a smoother solution for these ...
-			// Pre-register all method global indices before compiling any body.
-			// This ensures calls resolve correctly regardless of declaration order
-			mut virt_idx := c.num_defs
-			for stmt_id in node.body {
-				stmt := node.stmt(stmt_id)
-				if stmt is ast.DeclStmt {
-					value := node.expr(stmt.value)
-					if value is ast.FnExpr {
-						if value.is_method {
-							mfacts.vm_struct_method_index_set(value.scope_id(), virt_idx)
-						}
-					}
-					virt_idx++
-				}
 			}
 			for stmt_id in node.body {
 				c.stmt(stmt_id)
@@ -347,10 +347,47 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 	return error('(${@FILE_LINE}) ${@FN} failed to resolve identifier "${ident}"')
 }
 
-// ensure_module_compiled pre-compiles all module top-level statements != fn into the current compiler's global scope.
-// This allows module functions compiled on-demand to resolve module-level identifiers via the enclosing compiler chain.
+fn (mut c Compiler) stmt_allocates_global(module_name string, ast_ &ast.AST, stmt_id ast.StmtId) bool {
+	stmt := ast_.stmt(stmt_id)
+	if stmt !is ast.DeclStmt {
+		return false
+	}
+	decl := stmt as ast.DeclStmt
+	if decl.foreign != none {
+		return false
+	}
+	value := ast_.expr(decl.value)
+	if value is ast.FnExpr {
+		if value.foreign != none {
+			return false
+		}
+		if module_name == '' {
+			return true
+		}
+		if value.is_method && module_name != w.c_builtin_ident {
+			return module_name in c.facts().stats.all_imports
+				|| c.facts().access_table.is_method_needed(value.scope_id())
+		}
+		return false
+	}
+	return true
+}
+
+fn (mut c Compiler) preregister_method_slot(ast_ &ast.AST, stmt_id ast.StmtId, slot int) {
+	decl := ast_.stmt(stmt_id) as ast.DeclStmt
+	value := ast_.expr(decl.value)
+	if value is ast.FnExpr {
+		if value.is_method {
+			mut mfacts := c.facts()
+			mfacts.vm_struct_method_index_set(value.scope_id(), slot)
+		}
+	}
+}
+
+// ensure_module_compiled compiles a module's top level declarations into the current compiler's global scope.
+// This allows module functions compiled on demand to resolve module identifiers via the enclosing compiler chain.
 // TODO: I am still unsure if this approach is feasible in terms of complexity and speed long-term.
-// Even the book-keeping via c.compiled_modules is stupid...
+// Even the book keeping via c.compiled_modules is stupid...
 fn (mut c Compiler) ensure_module_compiled(module_name string, module_ &ast.AST) {
 	$if trace_compiler ? {
 		eprintln('${c.config.wtrace.indent('>')} (${ptr_str(c)}) ${@FN} "${module_name}"')
@@ -363,27 +400,10 @@ fn (mut c Compiler) ensure_module_compiled(module_name string, module_ &ast.AST)
 	c.ast = unsafe { module_ }
 	for stmt_id in module_.body {
 		stmt := module_.stmt(stmt_id)
-		match stmt {
-			ast.DeclStmt {
-				value_expr := module_.expr(stmt.value)
-				if value_expr is ast.FnExpr {
-					if value_expr.is_method && module_name != w.c_builtin_ident {
-						if module_name in c.facts().stats.all_imports
-							|| c.facts().access_table.is_method_needed(value_expr.scope_id()) {
-							c.stmt(stmt_id)
-						}
-					}
-				} else {
-					c.stmt(stmt_id)
-				}
-			}
-			ast.UnionOrStructDeclStmt {
-				c.stmt(stmt_id)
-			}
-			ast.EnumDeclStmt {
-				c.stmt(stmt_id)
-			}
-			else {}
+		if c.stmt_allocates_global(module_name, module_, stmt_id) {
+			c.stmt(stmt_id)
+		} else if stmt is ast.UnionOrStructDeclStmt || stmt is ast.EnumDeclStmt {
+			c.stmt(stmt_id)
 		}
 	}
 	c.ast = saved_ast
