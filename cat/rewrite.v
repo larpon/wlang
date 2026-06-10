@@ -18,6 +18,7 @@ const c_tmp_arr_expr_prefix = '__arr_expr_'
 const c_tmp_arr_init_prefix = '__arr_init_'
 const c_tmp_arr_insert_prefix = '__arr_insert_'
 const c_tmp_arr_push_prefix = '__arr_push_'
+const c_tmp_arr_recv_prefix = '__arr_recv_'
 const c_tmp_arr_set_prefix = '__arr_set_'
 const c_tmp_for_arr_prefix = '__for_arr_'
 const c_tmp_for_idx_prefix = '__for_idx_'
@@ -450,6 +451,42 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 								new_body << ast_decl(mut code_ast, tmp_ident, expr.right,
 									scope_id, pos)
 								new_body << c.make_array_set_stmt(mut code_ast, target.value,
+									left_expr.index, tmp_ident, scope_id, pos)
+								continue
+							}
+						} else if target is ast.IndexExpr {
+							// Desugar nested index assignment like `a[i][j] = val` to:
+							// `__recv := a[i]; __tmp := val; __recv.set(j, &__tmp)`
+							scope_id := code_ast.scope_id
+							key := ScopeKey.from_id(scope_id)
+							recv_type := c.infer_type_from_expr(code_ast, key, target) or {
+								new_body << stmt_id
+								continue
+							}
+							resolved := c.facts.resolve_type(recv_type, key, alias: true)
+							if resolved is types.Array {
+								pos := expr.operator.pos()
+
+								recv_ident := '${c_tmp_arr_recv_prefix}${counter}'
+								unsafe {
+									*counter += 1
+								}
+								new_body << ast_decl(mut code_ast, recv_ident, left_expr.left,
+									scope_id, pos)
+								if mut scope := c.facts.scopes[scope_id] {
+									scope.objects[recv_ident] = types.Var{
+										ident: recv_ident
+										type:  resolved
+									}
+								}
+
+								tmp_ident := '${c_tmp_arr_set_prefix}${counter}'
+								unsafe {
+									*counter += 1
+								}
+								new_body << ast_decl(mut code_ast, tmp_ident, expr.right,
+									scope_id, pos)
+								new_body << c.make_array_set_stmt(mut code_ast, recv_ident,
 									left_expr.index, tmp_ident, scope_id, pos)
 								continue
 							}
