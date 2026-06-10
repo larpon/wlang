@@ -1,5 +1,5 @@
 cmd/w
 cmd/fmt
-libSDL*.so
-libSDL*.dll
+libSDL*.so*
+libSDL*.dll*
 *bytehound*
