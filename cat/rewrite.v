@@ -417,56 +417,17 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 									tmp_ident, scope_id, pos)
 								continue
 							}
-						}
-					}
-				} else if expr is ast.AssignExpr {
-					left_expr := code_ast.expr(expr.left)
-					if left_expr is ast.IndexExpr {
-						target := code_ast.expr(left_expr.left)
-						if target is ast.IdentExpr {
-							key := ScopeKey.from_id(target.scope_id)
-							var_opt, _ := c.facts.find_var(target.value, key)
-							is_array := if var_opt != none {
-								t := c.facts.resolve_type(var_opt.type, key,
-									alias: true
-								)
-								t is types.Array
-							} else {
-								false
-							}
-							if is_array {
-								// TODO: this is a bit clumsy:
-								// Type-check before desugaring so the error points at the original assignment
-								pre_errors := code_ast.errors.len
-								c.check_array_index_assign(mut code_ast, expr)
-								if code_ast.errors.len > pre_errors {
-									new_body << stmt_id
-									continue
-								}
-
-								// Desugar `arr[i] = val` to `__tmp := val; arr.set(i, &__tmp)`
-								scope_id := target.scope_id
-								pos := expr.operator.pos()
-								tmp_ident := '${c_tmp_arr_set_prefix}${counter}'
-								unsafe {
-									*counter += 1
-								}
-								new_body << ast_decl(mut code_ast, tmp_ident, expr.right,
-									scope_id, pos)
-								new_body << c.make_array_set_stmt(mut code_ast, target.value,
-									left_expr.index, tmp_ident, scope_id, pos)
-								continue
-							}
-						} else if target is ast.IndexExpr {
-							// Desugar nested index assignment like `a[i][j] = val` to:
-							// `__recv := a[i]; __tmp := val; __recv.set(j, &__tmp)`
+						} else if left is ast.IndexExpr {
+							// `lhs[i] << val`, `lhs[i]` must be a dynamic array.
+							// NOTE: the dynamic array must be written back into `lhs[i]` since push modifies the array.
+							// `__recv := lhs[i]; __tmp := val; __recv.push(&__tmp); lhs[i] = __recv`
 							scope_id := code_ast.scope_id
 							key := ScopeKey.from_id(scope_id)
-							recv_type := c.infer_type_from_expr(code_ast, key, target) or {
+							elem_type := c.infer_type_from_expr(code_ast, key, left) or {
 								new_body << stmt_id
 								continue
 							}
-							resolved := c.facts.resolve_type(recv_type, key, alias: true)
+							resolved := c.facts.resolve_type(elem_type, key, alias: true)
 							if resolved is types.Array {
 								pos := expr.operator.pos()
 
@@ -474,7 +435,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 								unsafe {
 									*counter += 1
 								}
-								new_body << ast_decl(mut code_ast, recv_ident, left_expr.left,
+								new_body << ast_decl(mut code_ast, recv_ident, expr.left,
 									scope_id, pos)
 								if mut scope := c.facts.scopes[scope_id] {
 									scope.objects[recv_ident] = types.Var{
@@ -483,17 +444,38 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 									}
 								}
 
-								tmp_ident := '${c_tmp_arr_set_prefix}${counter}'
+								tmp_ident := '${c_tmp_arr_push_prefix}${counter}'
 								unsafe {
 									*counter += 1
 								}
 								new_body << ast_decl(mut code_ast, tmp_ident, expr.right,
 									scope_id, pos)
-								new_body << c.make_array_set_stmt(mut code_ast, recv_ident,
-									left_expr.index, tmp_ident, scope_id, pos)
+								new_body << c.make_array_push_stmt(mut code_ast, recv_ident,
+									tmp_ident, scope_id, pos)
+
+								// array back into `lhs[i]`...
+								recv_ref := ast_ident(mut code_ast, recv_ident, scope_id,
+									pos)
+								wb_id := ast_assign(mut code_ast, expr.left, recv_ref,
+									pos)
+								wb_assign := code_ast.expr(wb_id) as ast.AssignExpr
+								if wb_stmts := c.desugar_array_index_assign(mut code_ast,
+									wb_assign, mut counter)
+								{
+									new_body << wb_stmts
+								} else {
+									new_body << ast_expr_stmt(mut code_ast, wb_id, pos)
+								}
 								continue
 							}
 						}
+					}
+				} else if expr is ast.AssignExpr {
+					if set_stmts := c.desugar_array_index_assign(mut code_ast, expr, mut
+						counter)
+					{
+						new_body << set_stmts
+						continue
 					}
 				} else if expr is ast.CallExpr {
 					callee := code_ast.expr(expr.callee)
@@ -855,6 +837,79 @@ fn (_ &Cat) make_array_push_stmt(mut code_ast ast.AST, arr_ident string, tmp_ide
 		addr_of,
 	], scope_id, pos)
 	return ast_expr_stmt(mut code_ast, call, pos)
+}
+
+// desugar_array_index_assign desugars `arr[i] = val`, `a[i][j] = val` into `array.set` calls.
+// desugar_array_index_assign returns `none` if the target is not a dynamic array.
+fn (mut c Cat) desugar_array_index_assign(mut code_ast ast.AST, expr ast.AssignExpr, mut counter &int) ?[]ast.StmtId {
+	left_expr := code_ast.expr(expr.left)
+	if left_expr !is ast.IndexExpr {
+		return none
+	}
+	idx := left_expr as ast.IndexExpr
+	target := code_ast.expr(idx.left)
+	if target is ast.IdentExpr {
+		key := ScopeKey.from_id(target.scope_id)
+		var_opt, _ := c.facts.find_var(target.value, key)
+		is_array := if var_opt != none {
+			t := c.facts.resolve_type(var_opt.type, key, alias: true)
+			t is types.Array
+		} else {
+			false
+		}
+		if !is_array {
+			return none
+		}
+		// TODO: Not sure this is needed, are we future proofing???
+		// Type check it before desugar to make sure the error points at the original assignment
+		pre_errors := code_ast.errors.len
+		c.check_array_index_assign(mut code_ast, expr)
+		if code_ast.errors.len > pre_errors {
+			return none
+		}
+		scope_id := target.scope_id
+		pos := expr.operator.pos()
+		mut stmts := []ast.StmtId{cap: 2}
+		tmp_ident := '${c_tmp_arr_set_prefix}${counter}'
+		unsafe {
+			*counter += 1
+		}
+		stmts << ast_decl(mut code_ast, tmp_ident, expr.right, scope_id, pos)
+		stmts << c.make_array_set_stmt(mut code_ast, target.value, idx.index, tmp_ident,
+			scope_id, pos)
+		return stmts
+	} else if target is ast.IndexExpr {
+		// Nested index assignment like `a[i][j] = val`
+		scope_id := code_ast.scope_id
+		key := ScopeKey.from_id(scope_id)
+		recv_type := c.infer_type_from_expr(code_ast, key, target) or { return none }
+		resolved := c.facts.resolve_type(recv_type, key, alias: true)
+		if resolved !is types.Array {
+			return none
+		}
+		pos := expr.operator.pos()
+		mut stmts := []ast.StmtId{cap: 3}
+		recv_ident := '${c_tmp_arr_recv_prefix}${counter}'
+		unsafe {
+			*counter += 1
+		}
+		stmts << ast_decl(mut code_ast, recv_ident, idx.left, scope_id, pos)
+		if mut scope := c.facts.scopes[scope_id] {
+			scope.objects[recv_ident] = types.Var{
+				ident: recv_ident
+				type:  resolved
+			}
+		}
+		tmp_ident := '${c_tmp_arr_set_prefix}${counter}'
+		unsafe {
+			*counter += 1
+		}
+		stmts << ast_decl(mut code_ast, tmp_ident, expr.right, scope_id, pos)
+		stmts << c.make_array_set_stmt(mut code_ast, recv_ident, idx.index, tmp_ident,
+			scope_id, pos)
+		return stmts
+	}
+	return none
 }
 
 // make_array_set_stmt generates `arr.set(i, &tmp_ident)`.
