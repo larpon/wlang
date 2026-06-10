@@ -20,6 +20,10 @@ fn (c context) test_method() int {
   return c.user_index + 1
 }
 
+fn __pick_allocator(a mem.Allocator, b mem.Allocator) mem.Allocator {
+  return if a.on_alloc != nil { a } else { b }
+}
+
 $load './bool.w'
 $load './rune.w'
 $load './string.w'
