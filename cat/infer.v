@@ -321,7 +321,20 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 			return error('(${@FILE_LINE}) type inference for CompTimeConstExpr is not implemented')
 		}
 		ast.IfExpr {
-			return error('(${@FILE_LINE}) type inference for IfExpr is not implemented')
+			if t := c.infer_branch_result_type(code_ast, key, expr.body) {
+				return t
+			}
+			for ei in expr.elseif {
+				if t := c.infer_branch_result_type(code_ast, key, ei.body) {
+					return t
+				}
+			}
+			if expr.else != ast.c_nothing {
+				if t := c.infer_branch_result_type(code_ast, key, expr.else) {
+					return t
+				}
+			}
+			return error('(${@FILE_LINE}) could not infer type from any `if` expression branch')
 		}
 		ast.MarkExpr {
 			return error('(${@FILE_LINE}) cannot infer type of MarkExpr{.${expr.kind}}: a deleted slot is still being referenced')
