@@ -666,41 +666,7 @@ fn (c &Cat) array_ptr_return_elem_type(code_ast ast.AST, expr ast.Expr) ?types.T
 }
 
 // extract_array_inits_from_expr walks `expr_id` and rewrites every `[...]` array literal.
-//
-// Example for single literal as a call argument:
-// ```
-// // before:
-// x := foo([10, 20, 30])
-//
-// // after:
-// __arr_expr_0 := __new_array(0, 3, c_sizeof_value)
-// __arr_init_1 := 10
-// __arr_expr_0.push(&__arr_init_1)
-// __arr_init_2 := 20
-// __arr_expr_0.push(&__arr_init_2)
-// __arr_init_3 := 30
-// __arr_expr_0.push(&__arr_init_3)
-// x := foo(__arr_expr_0)
-// ```
-//
-// Example for a nested literal:
-// ```
-// // before:
-// a := [[1, 1, 1]][0][0]
-//
-// // after:
-// __arr_expr_1 := __new_array(0, 3, c_sizeof_value)
-// __arr_init_2 := 1
-// __arr_expr_1.push(&__arr_init_2)
-// __arr_init_3 := 1
-// __arr_expr_1.push(&__arr_init_3)
-// __arr_init_4 := 1
-// __arr_expr_1.push(&__arr_init_4)
-// __arr_expr_0 := __new_array(0, 1, c_sizeof_value)
-// __arr_init_5 := __arr_expr_1
-// __arr_expr_0.push(&__arr_init_5)
-// a := __arr_expr_0[0][0]
-// ```
+// TODO: make it easier to visualize the rewritten AST stages more easily...
 fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.ExprId, scope_id string, elem_size int, mut counter &int) []ast.StmtId {
 	mut stmts := []ast.StmtId{}
 	expr := code_ast.expr(expr_id)
