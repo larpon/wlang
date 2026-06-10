@@ -1434,7 +1434,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		}
 	}
 
-	// Inject builtin module's non-foreign functions (e.g. alloc/dealloc)
+	// Inject builtin module's non-foreign functions (e.g. panic)
 	// so the runtime compiler sees them as globals.
 	mut builtin_stmts := []ast.StmtId{}
 	if builtin_ast := c.facts.modules[w.c_builtin_ident] {

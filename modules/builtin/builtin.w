@@ -36,21 +36,3 @@ fn panic(msg string) {
   eprintln(msg)
   exit(1)
 }
-
-// TODO: /start
-// Do not use anything until the "/end" mark below
-// some of this is only here to test the functionality of `include_builtin`.
-// At some point these can be removed (and tests adjusted) when builtin evolves
-// Currently we test:
-// * `$import x` works and can be called inside `builtin`
-// * defined `builtin` functions work and can be called without a module prefix
-// * structs defined in `builtin` works
-// * struct methods can be called in- and outside `builtin`
-fn alloc(size usize) &void {
-	return mem.c_malloc(size)
-}
-
-fn dealloc(ptr &void) {
-	mem.free(ptr)
-}
-// TODO: /end
