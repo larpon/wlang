@@ -44,7 +44,7 @@ fn c_memcmp(a &void, b &void, n isize) int $foreign libc 'memcmp'
 // NOTE: no_v_gc_shim is sat either via user `-d ...` OR implicitly if V is compiled with `-gc none` ...
 // TODO: Part of the ongoing process to get out of GC hell...
 $if !@d.no_v_gc_shim {
-  // TODO: encapsulate this under two `alloc`/`dealloc` functions, malloc et. al. should be private to `mem`.
+  // TODO: figure out all this memory/allocator mess, (c_)malloc et. al. should be private to `mem`.
   // gc_malloc / gc_calloc / gc_realloc / gc_free are GC-aware allocator stubs used in FFI.
   fn gc_malloc(size usize) &void $foreign libc '__w_gc_malloc'
 
@@ -76,37 +76,58 @@ enum AllocatorMode {
 // `ptr`   pointer being freed/resized. Ignored for .alloc
 // `user_data` is the (optional) `&void` supplied via `mem.make_allocator(...)`
 //
-// TODO: FIX THIS. IMPORTANT: an AllocatorFn must NOT call `mem.alloc/free/resize` inside its own body.
+// TODO: FIX THIS. IMPORTANT: an AllocatorFn must NOT call `context.allocator.alloc/free/resize` inside its own body.
 // (Will cause a stack overflow). Use the raw libc shims `mem.c_malloc/c_free/c_realloc`
 alias AllocatorFn = fn (user_data &void, mode AllocatorMode, size u64, ptr &void) &void
 
-@[params]
-struct Allocator {
-  on_alloc AllocatorFn
-  user_data &void
+$if @d.trace_allocators {
+  @[params]
+  struct Allocator {
+    tag string = 'unknown'
+    on_alloc AllocatorFn
+    user_data &void
+  }
+} $else {
+  @[params]
+  struct Allocator {
+    on_alloc AllocatorFn
+    user_data &void
+  }
 }
 
-// default_allocator_proc is `AllocatorFn` for the default allocator callback.
-fn default_allocator_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &void {
-  // TODO: fix and use match here:
-  if mode == AllocatorMode.alloc {
-    return gc_malloc(usize(size))
-  } else if mode == AllocatorMode.resize {
-    return gc_realloc(ptr, usize(size))
+// __default_allocator_proc is `AllocatorFn` for the default allocator callback.
+fn __default_allocator_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &void {
+  return match mode {
+    .alloc {
+      gc_malloc(usize(size))
+    }
+    .resize {
+      gc_realloc(ptr, usize(size))
+    }
+    .free {
+      gc_free(ptr)
+      nil
+    }
   }
-  // .free
-  gc_free(ptr)
-  return nil
 }
 
 // default_allocator returns the default `Allocator`.
 fn default_allocator() Allocator {
-  return Allocator{
-    on_alloc:  default_allocator_proc
-    user_data: nil
+  $if @d.trace_allocators {
+    return Allocator{
+      tag: 'default'
+      on_alloc:  __default_allocator_proc
+      user_data: nil
+    }
+  } $else {
+    return Allocator{
+      on_alloc:  __default_allocator_proc
+      user_data: nil
+    }
   }
 }
 
+// TODO: make it Allocator.make() instead ...
 // make_allocator constructs an Allocator from a `proc` and `user_data`.
 fn make_allocator(proc AllocatorFn, user_data &void) Allocator {
   return Allocator{
@@ -118,7 +139,15 @@ fn make_allocator(proc AllocatorFn, user_data &void) Allocator {
 // alloc allocates `size` bytes via `a`.
 fn (a Allocator) alloc(size u64) &void {
   if a.on_alloc == nil {
+    $if @d.trace_allocators {
+      eprint(a.tag)
+      eprintln(' alloc use default')
+    }
     return gc_malloc(usize(size))
+  }
+  $if @d.trace_allocators {
+    eprint(a.tag)
+    eprintln(' alloc use on_alloc')
   }
   return a.on_alloc(a.user_data, AllocatorMode.alloc, size, nil)
 }
@@ -126,8 +155,16 @@ fn (a Allocator) alloc(size u64) &void {
 // free releases `ptr` via `a`.
 fn (a Allocator) free(ptr &void) {
   if a.on_alloc == nil {
+    $if @d.trace_allocators {
+      eprint(a.tag)
+      eprintln(' free use default')
+    }
     gc_free(ptr)
     return
+  }
+  $if @d.trace_allocators {
+    eprint(a.tag)
+    eprintln(' free use on_alloc')
   }
   a.on_alloc(a.user_data, AllocatorMode.free, 0, ptr)
 }
@@ -135,35 +172,15 @@ fn (a Allocator) free(ptr &void) {
 // resize re-sizes `ptr` to `size` bytes via `a`.
 fn (a Allocator) resize(ptr &void, size u64) &void {
   if a.on_alloc == nil {
+    $if @d.trace_allocators {
+      eprint(a.tag)
+      eprintln(' resize use default')
+    }
     return gc_realloc(ptr, usize(size))
+  }
+  $if @d.trace_allocators {
+    eprint(a.tag)
+    eprintln(' resize use on_alloc')
   }
   return a.on_alloc(a.user_data, AllocatorMode.resize, size, ptr)
-}
-
-// alloc allocates `size` bytes via `context.allocator`.
-fn alloc(size u64) &void {
-  if context.allocator.on_alloc == nil {
-    // TODO: should be an error?
-    return gc_malloc(usize(size))
-  }
-  return context.allocator.on_alloc(context.allocator.user_data, AllocatorMode.alloc, size, nil)
-}
-
-// free releases `ptr` via `context.allocator`.
-fn free(ptr &void) {
-  if context.allocator.on_alloc == nil {
-    // TODO: should be an error?
-    gc_free(ptr)
-    return
-  }
-  context.allocator.on_alloc(context.allocator.user_data, AllocatorMode.free, 0, ptr)
-}
-
-// resize re-sizes `ptr` to `size` bytes via `context.allocator`.
-fn resize(ptr &void, size u64) &void {
-  if context.allocator.on_alloc == nil {
-    // TODO: should be an error?
-    return gc_realloc(ptr, usize(size))
-  }
-  return context.allocator.on_alloc(context.allocator.user_data, AllocatorMode.resize, size, ptr)
 }
