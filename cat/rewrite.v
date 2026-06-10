@@ -417,10 +417,10 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 									tmp_ident, scope_id, pos)
 								continue
 							}
-						} else if left is ast.IndexExpr {
-							// `lhs[i] << val`, `lhs[i]` must be a dynamic array.
-							// NOTE: the dynamic array must be written back into `lhs[i]` since push modifies the array.
-							// `__recv := lhs[i]; __tmp := val; __recv.push(&__tmp); lhs[i] = __recv`
+						} else if left is ast.IndexExpr || left is ast.MemberExpr {
+							// `lhs[i] << val` / `obj.field << val`, where `lhs` should be a dynamic array.
+							// NOTE: the dynamic array must be written back into `lhs` since push modifies the array.
+							// `__recv := lhs; __tmp := val; __recv.push(&__tmp); lhs = __recv`
 							scope_id := code_ast.scope_id
 							key := ScopeKey.from_id(scope_id)
 							elem_type := c.infer_type_from_expr(code_ast, key, left) or {
@@ -729,6 +729,12 @@ fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.E
 			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.right, scope_id,
 				elem_size, mut counter)
 		}
+		ast.UnionOrStructInitExpr {
+			for field in expr.fields {
+				stmts << c.extract_array_inits_from_expr(mut code_ast, field.value, scope_id,
+					elem_size, mut counter)
+			}
+		}
 		else {
 			// TODO: maybe be exhaustive?
 			// panic('(${@FILE_LINE}) unexpected or unhandled array init branch "${expr.type_name()}"')
@@ -844,8 +850,8 @@ fn (mut c Cat) desugar_array_index_assign(mut code_ast ast.AST, expr ast.AssignE
 		stmts << c.make_array_set_stmt(mut code_ast, target.value, idx.index, tmp_ident,
 			scope_id, pos)
 		return stmts
-	} else if target is ast.IndexExpr {
-		// Nested index assignment like `a[i][j] = val`
+	} else if target is ast.IndexExpr || target is ast.MemberExpr {
+		// Index assignment like `a[i][j] = val` or `obj.field[i] = val`
 		scope_id := code_ast.scope_id
 		key := ScopeKey.from_id(scope_id)
 		recv_type := c.infer_type_from_expr(code_ast, key, target) or { return none }
