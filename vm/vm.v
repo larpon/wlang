@@ -1039,7 +1039,10 @@ pub fn (mut v VM) execute() !Result {
 				}
 			}
 			.context_init_end {
-				// No-op marker. Only used by `asserts.context_init_offset` to find init end.
+				// No-op marker. Only used by `asserts.context_init_offset` to find init end
+			}
+			.builtin_end {
+				// No-op marker. Only used by `asserts.builtin_end_offset` to find the end of builtin
 			}
 			.member_get {
 				member_val := v.stack_pop()
@@ -1591,7 +1594,7 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}"')
 		}
 		.member_get, .member_set, .get_context, .set_context, .context_push, .context_pop,
-		.context_init_end, .deref, .write_deref {
+		.context_init_end, .builtin_end, .deref, .write_deref {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 		}
 		.get_global, .set_global {

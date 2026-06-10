@@ -49,22 +49,11 @@ fn test_chunk_state_of_array_init_expression() ! {
 	assert chunk.code.len == offset + 79
 	assert chunk.constants.len == const_offset + 6
 
-	// 0000
-	assert chunk.code[0..6] == [u8(OpCode.closure), 0, 0, 0, 0, 0]
-	// 0006
-	assert chunk.code[6..8] == [u8(OpCode.set_global), 0]
-	// 0008
-	assert chunk.code[8..14] == [u8(OpCode.closure), 0, 0, 0, 1, 0]
-	// 0014
-	assert chunk.code[14..16] == [u8(OpCode.set_global), 1]
-	// 0016
-	assert chunk.code[16..22] == [u8(OpCode.closure), 0, 0, 0, 2, 0]
-	// 0022
-	assert chunk.code[22..24] == [u8(OpCode.set_global), 2]
-	// 0024
-	assert chunk.code[24..30] == [u8(OpCode.closure), 0, 0, 0, 3, 0]
-	// 0030
-	assert chunk.code[30..32] == [u8(OpCode.set_global), 3]
+	// Injected builtin/module declarations occupy [0, builtin_end).
+	// The exact layout is an implementation detail (varies with which builtins/consts are included).
+	// assert only that the marker exists and precedes the user code.
+	assert asserts.builtin_end_offset(chunk) > 0
+	assert asserts.builtin_end_offset(chunk) <= offset
 
 	// 0000
 	assert chunk.code[offset + 0..offset + 2] == [u8(OpCode.get_global), asserts.c_user_globals_base]
@@ -145,22 +134,11 @@ fn test_chunk_state_of_expressions_in_array_init_expression() ! {
 	assert chunk.code.len == offset + 97
 	assert chunk.constants.len == const_offset + 9
 
-	// 0000
-	assert chunk.code[0..6] == [u8(OpCode.closure), 0, 0, 0, 0, 0]
-	// 0006
-	assert chunk.code[6..8] == [u8(OpCode.set_global), 0]
-	// 0008
-	assert chunk.code[8..14] == [u8(OpCode.closure), 0, 0, 0, 1, 0]
-	// 0014
-	assert chunk.code[14..16] == [u8(OpCode.set_global), 1]
-	// 0016
-	assert chunk.code[16..22] == [u8(OpCode.closure), 0, 0, 0, 2, 0]
-	// 0022
-	assert chunk.code[22..24] == [u8(OpCode.set_global), 2]
-	// 0024
-	assert chunk.code[24..30] == [u8(OpCode.closure), 0, 0, 0, 3, 0]
-	// 0030
-	assert chunk.code[30..32] == [u8(OpCode.set_global), 3]
+	// Injected builtin/module declarations occupy [0, builtin_end).
+	// The exact layout is an implementation detail (varies with which builtins/consts are included).
+	// assert only that the marker exists and precedes the user code.
+	assert asserts.builtin_end_offset(chunk) > 0
+	assert asserts.builtin_end_offset(chunk) <= offset
 
 	// 0000
 	assert chunk.code[offset + 0..offset + 2] == [u8(OpCode.get_global), asserts.c_user_globals_base]

@@ -1328,6 +1328,9 @@ fn (mut c Cat) inject_method_receivers_in_expr(mut code_ast ast.AST, expr_id ast
 		ast.GroupExpr {
 			c.inject_method_receivers_in_expr(mut code_ast, expr.expr)
 		}
+		ast.CastExpr {
+			c.inject_method_receivers_in_expr(mut code_ast, expr.expr)
+		}
 		ast.ArrayInitExpr {
 			for e in expr.exprs {
 				c.inject_method_receivers_in_expr(mut code_ast, e)

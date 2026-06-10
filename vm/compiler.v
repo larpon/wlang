@@ -203,6 +203,9 @@ pub enum Scope as u8 {
 	free
 }
 
+// Certain scopes (type names, fields) are not loadable values (see `load_symbol`).
+const c_non_value_scopes = [Scope.member, .struct, .enum, .union, .alias]!
+
 @[params]
 pub struct VarConfig {
 pub:
@@ -308,38 +311,40 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 		eprintln('${c.config.wtrace.indent('>')} (${ptr_str(c)}) ${@FN} "${ident}"')
 	}
 
-	sym := c.symbols[ident] or {
-		if c.enclosing != unsafe { nil } {
-			mut symbol := c.enclosing.resolve_var(ident)!
-			if symbol.scope !in [.local, .free]! {
-				$if trace_compiler ? {
-					eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} from enclosing "${symbol.ident}" @${symbol.index} (${symbol.scope})')
-				}
-				return symbol
-			}
-
-			// "free" symbol
-			c.free_symbols << symbol
+	if sym := c.symbols[ident] {
+		if sym.scope !in c_non_value_scopes {
 			$if trace_compiler ? || trace_compiler_var ? {
-				eprintln('${c.config.wtrace.indent('+')} (${ptr_str(c)}) ${@FN} freeing "${symbol.ident}" @${symbol.index} (${symbol.scope})')
+				eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} "${sym.ident}" @${sym.index} (${sym.scope})')
 			}
-			c.enclosing.symbols[ident] = Symbol{
-				...symbol
-				index: c.free_symbols.len - 1
-				scope: .free
-			}
-			symbol = c.enclosing.symbols[ident]
-			$if trace_compiler ? || trace_compiler_var ? {
-				eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} freed as "${symbol.ident}" @${symbol.index} (${symbol.scope})')
+			return sym
+		}
+	}
+	if c.enclosing != unsafe { nil } {
+		mut symbol := c.enclosing.resolve_var(ident)!
+		if symbol.scope !in [.local, .free]! {
+			$if trace_compiler ? {
+				eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} from enclosing "${symbol.ident}" @${symbol.index} (${symbol.scope})')
 			}
 			return symbol
 		}
-		return error('(${@FILE_LINE}) ${@FN} failed to resolve identifier "${ident}"')
+
+		// "free" symbol
+		c.free_symbols << symbol
+		$if trace_compiler ? || trace_compiler_var ? {
+			eprintln('${c.config.wtrace.indent('+')} (${ptr_str(c)}) ${@FN} freeing "${symbol.ident}" @${symbol.index} (${symbol.scope})')
+		}
+		c.enclosing.symbols[ident] = Symbol{
+			...symbol
+			index: c.free_symbols.len - 1
+			scope: .free
+		}
+		symbol = c.enclosing.symbols[ident]
+		$if trace_compiler ? || trace_compiler_var ? {
+			eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} freed as "${symbol.ident}" @${symbol.index} (${symbol.scope})')
+		}
+		return symbol
 	}
-	$if trace_compiler ? || trace_compiler_var ? {
-		eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} "${sym.ident}" @${sym.index} (${sym.scope})')
-	}
-	return sym
+	return error('(${@FILE_LINE}) ${@FN} failed to resolve identifier "${ident}"')
 }
 
 // ensure_module_compiled pre-compiles all module top-level statements != fn into the current compiler's global scope.

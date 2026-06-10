@@ -288,6 +288,64 @@ fn test_wflags_env() {
 	eprintln('[OK] WFLAGS env var')
 }
 
+struct DefineOutputCase {
+	file    string   // `.w` file under tests/cmd/w/defines/ (paired with a `.txt`)
+	defines []string // e.g. ['-d', 'trace_allocators']
+}
+
+const c_define_output_cases = [
+	DefineOutputCase{
+		file:    'trace_allocators_tags.w'
+		defines: ['-d', 'trace_allocators']
+	},
+]
+
+fn test_defines_output() {
+	w_bin := build_w()
+	defines_dir := os.join_path(os.real_path(@DIR), 'w', 'defines')
+
+	cased_files := c_define_output_cases.map(it.file)
+	w_files := os.walk_ext(defines_dir, '.w')
+	assert w_files.len > 0, 'no .w test files found in ${defines_dir}'
+	mut uncased := []string{}
+	for w_file in w_files {
+		if os.file_name(w_file) !in cased_files {
+			uncased << os.file_name(w_file)
+		}
+	}
+	assert uncased.len == 0, 'defines/ .w file(s) without a DefineOutputCase: ${uncased.join(', ')}'
+
+	mut errs := []string{}
+	for case in c_define_output_cases {
+		w_file := os.join_path(defines_dir, case.file)
+		expected := os.read_file(w_file.trim_right('.w') + '.txt') or {
+			panic('${case.file}: failed to read .txt file: ${err.msg()}')
+		}
+		mut args := ['"${w_bin}"']
+		for d in case.defines {
+			args << '"${d}"'
+		}
+		args << '"${w_file}"'
+		res := os.execute(args.join(' '))
+		if res.exit_code != 0 {
+			errs << '${case.file}: exit code ${res.exit_code}\n${res.output}'
+			continue
+		}
+		if res.output != expected {
+			errs << '${case.file}:\n  expected: ${expected.trim_space()}\n  actual:   ${res.output.trim_space()}'
+			continue
+		}
+		eprintln('[OK] defines output: ${case.file}')
+	}
+
+	if errs.len > 0 {
+		for e in errs {
+			eprintln('[ERROR] ${e}')
+		}
+		assert false, '${errs.len} defines output test(s) failed'
+	}
+}
+
 fn test_undefined_define_error() {
 	w_bin := build_w()
 
@@ -301,10 +359,6 @@ fn test_compile_time_if_top_level() {
 	w_bin := build_w()
 	test_file := os.real_path('tests/vm/compile_time_if_top_level.w')
 
-	// Each case overrides `@d.mode` and asserts the printed `func(20)` result. For any
-	// `mode != 8` the `func :: $if mode == 8 { ... } $else { fn(n){ n-2 } }` else branch
-	// fires, so `func(20) == 18`. (`mode == 7/8/9` exercise multi-stmt-branch with locals
-	// and nested-`$if`-as-tail paths that aren't yet supported.)
 	cases := [
 		DefineCase{
 			name:     'mode unset (resolves to 0; func else)'

@@ -11,7 +11,26 @@ import w.parser
 import w.bytecode as bc
 import w.errors
 
-pub const c_user_globals_base = u8(2)
+pub const c_user_globals_base = compute_user_globals_base()
+
+fn compute_user_globals_base() u8 {
+	mut closure := compile_code_to_vm_closure('one := 1', 'user_globals_base_probe') or {
+		panic('(${@FILE_LINE}) ${@FN} probe compile failed: ${err.msg()}')
+	}
+	chunk := closure.fun.chunk
+	mut i := builtin_end_offset(chunk)
+	for i < chunk.code.len {
+		op := bc.OpCode.from(chunk.code[i]) or {
+			i++
+			continue
+		}
+		if op == .set_global {
+			return chunk.code[i + 1]
+		}
+		i += 1 + bc.Chunk.instruction_operands(op)
+	}
+	panic('(${@FILE_LINE}) ${@FN} found no `set_global` after .builtin_end in probe')
+}
 
 pub fn expect_scope_string(tests map[string]string) ! {
 	$if asserts_test_expect_fn_called ? {
@@ -151,6 +170,19 @@ pub fn interpret_code(source string, config InterpretCodeConfig) !bc.Value {
 	// VM's Memory (for speed reasons) which is freed on `VM.shutdown()` if compiled with (`-gc none`).
 	// The cloning should only occur for shit cases like this...
 	return v.stack_last_popped() // TODO: .clone() - is it even an issue here?!?
+}
+
+// builtin_end_offset returns the byte index right after `OpCode.builtin_end` if found, 0 otherwise.
+// NOTE: The returned index should be the first byte *after* the injected builtin/module code
+pub fn builtin_end_offset(chunk bc.Chunk) int {
+	for i := 0; i < chunk.code.len; i++ {
+		op := bc.OpCode.from(chunk.code[i]) or { continue }
+		if op == .builtin_end {
+			return i + bc.Chunk.instruction_size(.builtin_end)
+		}
+		i += bc.Chunk.instruction_operands(op)
+	}
+	return 0
 }
 
 // context_init_offset returns the byte index after `OpCode.context_init_end` if found. 0 otherwise.

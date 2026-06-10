@@ -1,0 +1,4 @@
+default alloc use on_alloc
+default free use on_alloc
+pool alloc use on_alloc
+pool alloc use on_alloc

@@ -1466,6 +1466,9 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		for bi_stmt_id in builtin_stmts {
 			code_ast.body << bi_stmt_id
 		}
+		code_ast.body << code_ast.make_stmt(ast.MarkStmt{
+			kind: .builtin_end
+		})
 		for stmt_id in new_program_body {
 			code_ast.body << stmt_id
 		}
@@ -1582,6 +1585,10 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 			}
 			code_ast.body << bi_stmt_id
 		}
+
+		code_ast.body << code_ast.make_stmt(ast.MarkStmt{
+			kind: .builtin_end
+		})
 
 		if facts.code.has_context {
 			code_ast.body << c.make_context_init_stmt(mut code_ast, code_ast.scope_id)
@@ -1862,6 +1869,10 @@ fn (mut c Cat) rewrite_method_receivers_expr_rec(mut code_ast ast.AST, expr_id a
 				counter, mut pre, mut post)
 		}
 		ast.GroupExpr {
+			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.expr, scope_id, pos, mut
+				counter, mut pre, mut post)
+		}
+		ast.CastExpr {
 			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.expr, scope_id, pos, mut
 				counter, mut pre, mut post)
 		}

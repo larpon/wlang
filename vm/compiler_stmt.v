@@ -97,6 +97,9 @@ pub fn (mut c Compiler) stmt(id ast.StmtId) {
 				.context_init_end {
 					c.emit_op(.context_init_end)
 				}
+				.builtin_end {
+					c.emit_op(.builtin_end)
+				}
 				.deleted {
 					panic('(${@FILE_LINE}) Unexpected MarkStmt{.${stmt.kind}} reached')
 				}

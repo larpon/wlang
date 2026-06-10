@@ -184,3 +184,99 @@ fn (a Allocator) resize(ptr &void, size u64) &void {
   }
   return a.on_alloc(a.user_data, AllocatorMode.resize, size, ptr)
 }
+
+c_arena_alignment :u64: 16
+
+struct Arena {
+  base     &void
+  offset   u64
+  cap      u64
+  last_off u64
+  last_ptr &void
+}
+
+fn __align_up(n u64, a u64) u64 {
+  return (n + a - 1) & ~(a - 1)
+}
+
+fn __arena_alloc(ar &Arena, size u64) &void {
+  aligned :: __align_up(size, c_arena_alignment)
+  if ar.offset + aligned > ar.cap {
+    return nil
+  }
+  p :: ar.base + isize(ar.offset)
+  ar.last_off = ar.offset
+  ar.last_ptr = p
+  ar.offset = ar.offset + aligned
+  return p
+}
+
+// NOTE: contents are preserved only when `ptr` is the most recent allocation
+fn __arena_resize(ar &Arena, ptr &void, size u64) &void {
+  aligned :: __align_up(size, c_arena_alignment)
+  if ptr != nil && ptr == ar.last_ptr {
+    if ar.last_off + aligned > ar.cap {
+      return nil
+    }
+    ar.offset = ar.last_off + aligned
+    return ptr
+  }
+  return __arena_alloc(ar, size)
+}
+
+fn __arena_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &void {
+  ar :: &Arena(user_data)
+  return match mode {
+    .alloc {
+      __arena_alloc(ar, size)
+    }
+    .resize {
+      __arena_resize(ar, ptr, size)
+    }
+    .free {
+      // Individual frees are no-ops. Reclaim via `reset` or `free`
+      nil
+    }
+  }
+}
+
+fn make_arena(cap u64) Arena {
+  buf := c_malloc(usize(cap))
+  return Arena{
+    base:     buf
+    offset:   0
+    cap:      cap
+    last_off: 0
+    last_ptr: nil
+  }
+}
+
+fn (ar &Arena) allocator() Allocator {
+  $if @d.trace_allocators {
+    return Allocator{
+      tag:       'arena'
+      on_alloc:  __arena_proc
+      user_data: ar
+    }
+  } $else {
+    return Allocator{
+      on_alloc:  __arena_proc
+      user_data: ar
+    }
+  }
+}
+
+fn (ar &Arena) reset() {
+  ar.offset = 0
+  ar.last_off = 0
+  ar.last_ptr = nil
+}
+
+fn (ar &Arena) free() {
+  c_free(ar.base)
+  ar.base = nil
+  ar.offset = 0
+  ar.cap = 0
+  ar.last_off = 0
+  ar.last_ptr = nil
+}
