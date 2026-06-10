@@ -12,44 +12,21 @@ import w.bytecode as bc
 
 fn C.gettid() int
 
-// Load a library from a list of paths
-const default_libc_paths = [
-	$d('ffi_libc_path', '/usr/lib/libc.so.6'),
-	'${@VMODROOT}/libc.so',
-	// 'C:\\Windows\\System32\\shell32.dll',
-	// 'shell32',
-]
-
-const default_libm_paths = [
-	$d('ffi_libm_path', '/usr/lib/libm.so'),
-	'/usr/lib/libm.so.6',
-	'${@VMODROOT}/libm.so',
-]
-
-// Windows C runtime
-const default_msvcrt_paths = [
-	$d('ffi_msvcrt_path', 'C:\\Windows\\System32\\msvcrt.dll'),
-	'msvcrt.dll',
-	'msvcrt',
-]
-
-const supported_system_libs = ['libc', 'libm', 'msvcrt']
-
-fn get_default_paths_from_lib_name(lib string) []string {
-	return match lib {
-		'libc' {
-			default_libc_paths
-		}
-		'libm' {
-			default_libm_paths
-		}
-		'msvcrt' {
-			default_msvcrt_paths
-		}
-		else {
-			panic('(${@FILE_LINE}) FFI dynamic system library "${lib}" has no default paths this should not happen')
-		}
-	}
+const default_system_lib_paths = {
+	'libc':   [
+		$d('ffi_libc_path', '/usr/lib/libc.so.6'),
+		'${@VMODROOT}/libc.so',
+	]
+	'libm':   [
+		$d('ffi_libm_path', '/usr/lib/libm.so'),
+		'/usr/lib/libm.so.6',
+		'${@VMODROOT}/libm.so',
+	]
+	'msvcrt': [
+		$d('ffi_msvcrt_path', 'C:\\Windows\\System32\\msvcrt.dll'),
+		'msvcrt.dll',
+		'msvcrt',
+	]
 }
 
 // FFIStructTypeDesc holds a cached libffi aggregate type descriptor and its
@@ -123,7 +100,7 @@ fn (mut f FFI) ensure_lib_access(ffi_lib types.FFILib) ! {
 	}
 	mut dyn_lib := FFIDynLib{}
 	if ffi_lib.type == .system {
-		if lib !in supported_system_libs {
+		paths := default_system_lib_paths[lib] or {
 			return error('(${@FILE_LINE}) FFI dynamic system library "${lib}" is not supported')
 		}
 		// NOTE: each VM owns a private DynamicLibLoader rather than going through
@@ -132,7 +109,7 @@ fn (mut f FFI) ensure_lib_access(ffi_lib types.FFILib) ! {
 		// the nil-symbol panic when VMs ran on parallel worker threads.
 		dyn_lib.loader = &loader.DynamicLibLoader{
 			key:   lib // e.g. 'libc'
-			paths: get_default_paths_from_lib_name(lib)
+			paths: paths
 		}
 		f.system_libs[lib] = dyn_lib
 	} else {
@@ -367,7 +344,7 @@ fn primitive_ffi_type_ref(prim types.Primitive) !&ffi.Type {
 		.i16 {
 			ffi.type_i16_ref
 		}
-		.i64 {
+		.i64, .isize {
 			ffi.type_i64_ref
 		}
 		.char {
@@ -393,14 +370,14 @@ fn field_primitive_type(t types.Type) ?w.Type {
 	}
 }
 
-// get_cached_or_make_struct_ffi_type builds (or retrieves from cache) the libffi `Type` for a W struct.
+// struct_ffi_desc builds (or retrieves from cache) the libffi `FFIStructTypeDesc` for a W struct.
 // TODO: nested struct fields are not yet supported.
-fn (mut f FFI) get_cached_or_make_struct_ffi_type(struct_type types.Struct) !&ffi.Type {
+fn (mut f FFI) struct_ffi_desc(struct_type types.Struct) !FFIStructTypeDesc {
 	if cached := f.struct_type_cache[struct_type.ident] {
-		return cached.ffi_type
+		return cached
 	}
 
-	// Build a NULL-terminated elements array (one pointer per field + terminator).
+	// Build a NULL-terminated elements array (one pointer per field + terminating NULL).
 	mut elements := []voidptr{len: struct_type.fields.len + 1, init: unsafe { nil }}
 	for i, field in struct_type.fields {
 		prim := field_primitive_type(field.type) or {
@@ -408,24 +385,21 @@ fn (mut f FFI) get_cached_or_make_struct_ffi_type(struct_type types.Struct) !&ff
 		}
 		elements[i] = voidptr(primitive_ffi_type_ref(types.Primitive{ type: prim })!)
 	}
-	elements[struct_type.fields.len] = unsafe { nil }
 
-	ffi_t := ffi.make_struct_type(elements.data)
-
+	ffi_t := unsafe { &ffi.Type(voidptr(ffi.make_struct_type(elements.data))) }
 	mut offsets := []usize{len: struct_type.fields.len}
-	status := ffi.get_struct_offsets(ffi.c_default_abi, unsafe { &ffi.Type(voidptr(ffi_t)) },
-		offsets.data)
+	status := ffi.get_struct_offsets(ffi.c_default_abi, ffi_t, offsets.data)
 	if status != .ok {
 		return error('(${@FILE_LINE}) ffi.get_struct_offsets for "${struct_type.ident}" returned ${status}')
 	}
 
-	f.struct_type_cache[struct_type.ident] = FFIStructTypeDesc{
-		ffi_type: unsafe { &ffi.Type(voidptr(ffi_t)) }
+	desc := FFIStructTypeDesc{
+		ffi_type: ffi_t
 		elements: elements
 		offsets:  offsets
 	}
-
-	return unsafe { f.struct_type_cache[struct_type.ident].ffi_type }
+	f.struct_type_cache[struct_type.ident] = desc
+	return desc
 }
 
 // marshal_struct converts a W Struct value into a newly allocated C-ABI buffer.
@@ -492,28 +466,22 @@ fn unmarshal_struct(m &Memory, buf voidptr, struct_type types.Struct, ffi_t &ffi
 }
 
 fn (mut f FFI) rtype_for(ffi_fn bc.FFISymbol, mut ctx FFICallCtx) !&ffi.Type {
-	fn_type := ffi_fn.fn_type()
-	fn_rt_type := fn_type.return_type or { return ffi.type_void_ref }
+	fn_rt_type := ffi_fn.fn_type().return_type or { return ffi.type_void_ref }
 
 	if fn_rt_type.is_ref() {
 		return ffi.type_pointer_ref
 	}
 	if fn_rt_type is types.Struct {
-		st := fn_rt_type as types.Struct
-		ffi_t := f.get_cached_or_make_struct_ffi_type(st)!
-		ctx.ret_ffi_type = ffi_t
-		if cached := f.struct_type_cache[st.ident] {
-			ctx.ret_offsets = cached.offsets
-		}
-		return ffi_t
+		desc := f.struct_ffi_desc(fn_rt_type)!
+		ctx.ret_ffi_type = desc.ffi_type
+		ctx.ret_offsets = desc.offsets
+		return desc.ffi_type
 	}
-	fn_rt := fn_rt_type as types.Primitive
-	return primitive_ffi_type_ref(fn_rt)!
+	return primitive_ffi_type_ref(fn_rt_type as types.Primitive)!
 }
 
 fn invoke(ffi_fn bc.FFISymbol, cif &ffi.Cif, ff_sym voidptr, ff_values_ptr voidptr, mut ctx FFICallCtx) !bc.Value {
-	fn_type := ffi_fn.fn_type()
-	fn_rt_type := fn_type.return_type or {
+	fn_rt_type := ffi_fn.fn_type().return_type or {
 		ffi.call(cif, ff_sym, unsafe { nil }, ff_values_ptr)
 		return bc.c_nil_value
 	}
@@ -528,103 +496,24 @@ fn invoke(ffi_fn bc.FFISymbol, cif &ffi.Cif, ff_sym voidptr, ff_values_ptr voidp
 		if isnil(ffi_t) {
 			panic('(${@FILE_LINE}) FFI function "${ffi_fn.name}": struct return type descriptor not set in ctx - this is a bug')
 		}
-		st := fn_rt_type as types.Struct
-		offsets := ctx.ret_offsets
 		buf := unsafe { vcalloc(int(ffi.type_size(ffi_t))) }
 		ffi.call(cif, ff_sym, buf, ff_values_ptr)
-		res := unmarshal_struct(ctx.memory, buf, st, ffi_t, offsets)!
+		res := unmarshal_struct(ctx.memory, buf, fn_rt_type as types.Struct, ffi_t, ctx.ret_offsets)!
 		unsafe { free(buf) }
 		return res
 	}
+
+	// libffi (integer/bool/?) returns are always a full (u64) register.
 	fn_rt := fn_rt_type as types.Primitive
-	return match fn_rt.type {
-		.f32 {
-			mut result := f32(0)
-			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			ctx.memory.make_value(result)
-		}
-		.f64 {
-			mut result := f64(0)
-			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			ctx.memory.make_value(result)
-		}
-		.i8 {
-			mut result := i8(0)
-			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			ctx.memory.make_value(result)
-		}
-		.u8 {
-			mut result := u8(0)
-			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			ctx.memory.make_value(result)
-		}
-		.int, .i32 {
-			mut result := int(0)
-			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			ctx.memory.make_value(result)
-		}
-		.u32 {
-			mut result := u32(0)
-			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			ctx.memory.make_value(result)
-		}
-		.i16 {
-			mut result := i16(0)
-			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			ctx.memory.make_value(result)
-		}
-		.u16 {
-			mut result := u16(0)
-			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			ctx.memory.make_value(result)
-		}
-		.i64 {
-			mut result := i64(0)
-			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			ctx.memory.make_value(result)
-		}
-		.u64 {
-			mut result := u64(0)
-			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			ctx.memory.make_value(result)
-		}
-		.isize {
-			mut result := i64(0)
-			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			ctx.memory.make_value(isize(result))
-		}
-		.usize {
-			mut result := u64(0)
-			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			ctx.memory.make_value(usize(result))
-		}
-		.char {
-			mut result := u8(0)
-			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			ctx.memory.make_value(result)
-		}
-		.bool {
-			mut result := u8(0)
-			ffi.call(cif, ff_sym, &result, ff_values_ptr)
-			ctx.memory.make_value(result != 0)
-		}
-		else {
-			error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" return type "${fn_rt}" not implemented (or supported)')
-		}
+	primitive_c_size(fn_rt.type) or {
+		return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" return type "${fn_rt}" not implemented (or supported): ${err.msg()}')
 	}
+	mut result := u64(0)
+	ffi.call(cif, ff_sym, &result, ff_values_ptr)
+	return read_primitive_from_c_buf(ctx.memory, &result, fn_rt.type)
 }
 
-// f64_to_bits "bit-cast" f64 to u64.
-fn f64_to_bits(v f64) u64 {
-	return unsafe { *(&u64(voidptr(&v))) }
-}
-
-// f32_to_bits "bit-casts" f32 to the lower 32 bits of u64 for libffi (little-endian safe?).
-fn f32_to_bits(v f32) u64 {
-	return unsafe { u64(*(&u32(voidptr(&v)))) }
-}
-
-fn try_setup_prim_out_param_raw(mut ctx FFICallCtx, inner types.Type, arg bc.Value, offset int, ff_types &&ffi.Type, val_store &u64) bool {
+fn setup_prim_out_param(mut ctx FFICallCtx, inner types.Type, arg bc.Value, offset int, ff_types &&ffi.Type, val_store &u64) bool {
 	if inner !is types.Primitive || arg.type != .pointer {
 		return false
 	}
@@ -650,9 +539,8 @@ fn try_setup_prim_out_param_raw(mut ctx FFICallCtx, inner types.Type, arg bc.Val
 	return true
 }
 
-fn (mut f FFI) gen_ffi_arg_raw(ffi_fn bc.FFISymbol, args []bc.Value, offset int, ff_types &&ffi.Type, val_store &u64, ff_values &voidptr, mut ctx FFICallCtx) ! {
-	fn_type := ffi_fn.fn_type()
-	param := fn_type.params[offset]
+fn (mut f FFI) gen_ffi_arg(ffi_fn bc.FFISymbol, args []bc.Value, offset int, ff_types &&ffi.Type, val_store &u64, ff_values &voidptr, mut ctx FFICallCtx) ! {
+	param := ffi_fn.fn_type().params[offset]
 	arg := args[offset]
 
 	if param.type.is_ref() {
@@ -661,11 +549,9 @@ fn (mut f FFI) gen_ffi_arg_raw(ffi_fn bc.FFISymbol, args []bc.Value, offset int,
 				return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" arg "${param.ident}": W Struct passed for pointer type "${param.type.ident()}" - expected pointer-to-struct declaration')
 			}
 			struct_type := param.type as types.Struct
-			ffi_t := f.get_cached_or_make_struct_ffi_type(struct_type)!
-			cached := f.struct_type_cache[struct_type.ident] or {
-				return error('(${@FILE_LINE}) FFI struct cache miss for "${struct_type.ident}"')
-			}
-			buf := marshal_struct(ctx.memory, arg.as_struct(), struct_type, ffi_t, cached.offsets)!
+			desc := f.struct_ffi_desc(struct_type)!
+			buf := marshal_struct(ctx.memory, arg.as_struct(), struct_type, desc.ffi_type,
+				desc.offsets)!
 			ctx.struct_buffers << buf
 			unsafe {
 				ff_types[offset] = ffi.type_pointer_ref
@@ -673,16 +559,12 @@ fn (mut f FFI) gen_ffi_arg_raw(ffi_fn bc.FFISymbol, args []bc.Value, offset int,
 			}
 			return
 		}
-		if try_setup_prim_out_param_raw(mut ctx, param.type, arg, offset, ff_types, val_store) {
+		if setup_prim_out_param(mut ctx, param.type, arg, offset, ff_types, val_store) {
 			return
 		}
 		unsafe {
 			ff_types[offset] = ffi.type_pointer_ref
-			val_store[offset] = if arg.type == .nil {
-				u64(0)
-			} else {
-				arg.as_pointer().addr
-			}
+			val_store[offset] = if arg.type == .nil { u64(0) } else { arg.as_pointer().addr }
 		}
 		return
 	}
@@ -691,67 +573,24 @@ fn (mut f FFI) gen_ffi_arg_raw(ffi_fn bc.FFISymbol, args []bc.Value, offset int,
 		if arg.type != .struct {
 			return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" arg "${param.ident}": expected a W Struct value for struct-by-value parameter')
 		}
-		struct_type := param.type as types.Struct
-		ffi_t := f.get_cached_or_make_struct_ffi_type(struct_type)!
-		cached := f.struct_type_cache[struct_type.ident] or {
-			return error('(${@FILE_LINE}) FFI struct cache miss for "${struct_type.ident}"')
-		}
-		buf := marshal_struct(ctx.memory, arg.as_struct(), struct_type, ffi_t, cached.offsets)!
+		desc := f.struct_ffi_desc(param.type)!
+		buf := marshal_struct(ctx.memory, arg.as_struct(), param.type, desc.ffi_type,
+			desc.offsets)!
 		ctx.struct_buffers << buf
 		unsafe {
-			ff_types[offset] = ffi_t
+			ff_types[offset] = desc.ffi_type
 			ff_values[offset] = buf
 		}
 		return
 	}
 
 	arg_t := param.type as types.Primitive
+	primitive_c_size(arg_t.type) or {
+		return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" argument "${param.ident}" type "${arg_t.ident()}" not implemented (or supported): ${err.msg()}')
+	}
 	unsafe {
-		match arg_t.type {
-			.f32 {
-				val_store[offset] = f32_to_bits(f32(bc.numeric_to_f64(arg)))
-				ff_types[offset] = ffi.type_f32_ref
-			}
-			.f64 {
-				val_store[offset] = f64_to_bits(bc.numeric_to_f64(arg))
-				ff_types[offset] = ffi.type_f64_ref
-			}
-			.i8 {
-				val_store[offset] = u64(i8(bc.numeric_to_i64(arg)))
-				ff_types[offset] = ffi.type_i8_ref
-			}
-			.u8 {
-				val_store[offset] = u64(u8(bc.numeric_to_u64(arg)))
-				ff_types[offset] = ffi.type_u8_ref
-			}
-			.i16 {
-				val_store[offset] = u64(i16(bc.numeric_to_i64(arg)))
-				ff_types[offset] = ffi.type_i16_ref
-			}
-			.u16 {
-				val_store[offset] = u64(u16(bc.numeric_to_u64(arg)))
-				ff_types[offset] = ffi.type_u16_ref
-			}
-			.int, .i32 {
-				val_store[offset] = u64(i32(bc.numeric_to_i64(arg)))
-				ff_types[offset] = ffi.type_i32_ref
-			}
-			.u32 {
-				val_store[offset] = u64(u32(bc.numeric_to_u64(arg)))
-				ff_types[offset] = ffi.type_u32_ref
-			}
-			.isize, .i64 {
-				val_store[offset] = u64(bc.numeric_to_i64(arg))
-				ff_types[offset] = ffi.type_i64_ref
-			}
-			.usize, .u64 {
-				val_store[offset] = bc.numeric_to_u64(arg)
-				ff_types[offset] = ffi.type_u64_ref
-			}
-			else {
-				return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" argument "${param.ident}" type "${arg_t.ident()}" not implemented (or supported)')
-			}
-		}
+		write_primitive_to_c_buf(&val_store[offset], arg_t.type, arg)
+		ff_types[offset] = primitive_ffi_type_ref(arg_t)!
 	}
 }
 
@@ -850,12 +689,7 @@ pub fn (mut f FFI) call(memory &Memory, ffi_fn bc.FFISymbol, args []bc.Value, ad
 			val_store[i] = 0
 			ff_values[i] = nil
 		}
-	}
-	for i in 0 .. int(ff_nargs) {
-		f.gen_ffi_arg_raw(ffi_fn, args, i, ff_types, val_store, ff_values, mut ctx)!
-	}
-
-	for i in 0 .. int(ff_nargs) {
+		f.gen_ffi_arg(ffi_fn, args, i, ff_types, val_store, ff_values, mut ctx)!
 		unsafe {
 			if isnil(ff_values[i]) {
 				ff_values[i] = &val_store[i]
@@ -888,9 +722,10 @@ pub fn (mut f FFI) call(memory &Memory, ffi_fn bc.FFISymbol, args []bc.Value, ad
 }
 
 // TODO: this is a quick hack to "connect" V's garbage collector to W's memory allocations.
-// This is needed since W's FFI loads libc dynamically and W can then allocate memory via e.g. `malloc` which the GC
-// then has no knowledge about. This is problem for memory allocations done in W's builtin functionality, like
-// the `array` type - W's VM needs to pass pointers back and forth which complicates memory handling.
+// This is needed for V when compiling with (default) GC since W's FFI loads libc dynamically and W can then allocate
+// memory via e.g. C's `malloc` (through a dynamically loaded libc) which the GC then has no knowledge about.
+// This is problem for memory allocations done in W's builtin functionality, like the `array` type - W's VM needs to
+// pass pointers back and forth which complicates memory handling.
 // The goal is to have W be completely manually memory managed language.
 //
 // intercept_libc_mem connect W GC-aware allocator stubs (`__w_gc_*`) through V's `malloc`/`realloc_data` so V's GC know about them.
