@@ -863,6 +863,16 @@ pub fn type_default_value_expr(mut a AST, type types.Type, origin_scope_id strin
 				})
 			})
 		}
+		types.Array {
+			a.make_expr(ArrayInitExpr{
+				type:     type
+				is_fixed: false
+				len:      a.make_expr(BasicLitExpr{
+					kind:  .integer
+					value: '0'
+				})
+			})
+		}
 		types.Struct, types.Union {
 			// NOTE: CAT's `fill_union_or_struct_init_defaults` should handle the empty body.
 			a.make_expr(UnionOrStructInitExpr{

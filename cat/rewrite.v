@@ -343,6 +343,9 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 				} else if expr is ast.ArrayInitExpr {
 					if expr.is_fixed {
 						// NOTE: Fixed-size arrays should be stack-allocated (but W's VM uses the heap for all `Value`s).
+						// Extract any dynamic array elements (`f := [N][]T{...}`) into temps first...
+						new_body << c.extract_array_inits_from_expr(mut code_ast, stmt.value,
+							stmt.scope_id, elem_size, mut counter)
 						c.register_fixed_array_var(stmt.ident, stmt.scope_id, expr.type)
 						new_body << stmt_id
 					} else {
@@ -723,6 +726,11 @@ fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.E
 		ast.ArrayInitExpr {
 			if expr.is_fixed {
 				// NOTE: Fixed-size arrays should be stack-allocated (but W's VM uses the heap for all `Value`s).
+				// Extract any dynamic array elements (`f := [N][]T{...}`) into temps first...
+				for elem_id in expr.exprs {
+					stmts << c.extract_array_inits_from_expr(mut code_ast, elem_id, scope_id,
+						elem_size, mut counter)
+				}
 			} else {
 				arr_ident := '${c_tmp_arr_expr_prefix}${counter}'
 				unsafe {
