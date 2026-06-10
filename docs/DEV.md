@@ -46,10 +46,16 @@ fn (s St) public() int {}
 
 ### Strings
 
-1. any function that allocates memory, like string.substr must take an Allocator as trailing struct `..., allocator: x`
-2. those (e.g. substr) must then use `allocator` if provided, or fall back to context.allocator ?
-3. ???
-4. Profit
+Add the `str()` methods they probably will all need an mem.Allocator config struct
+
+Port V's string interpolation syntax 1:1 to W via StringInterLiteral and StringInter and StringInterFormat.
+Also make `'mon' + 'key'` syntax a checker error, some tests will have to be ported to the new syntax.
+
+Interpolation of all const strings (that does all const captures) (e.g. `a :: 'mon'; b :: 'key'; c :: '${a}${b}'; c == 'monkey'`) should result in a BasicLit `string` node at compile time,
+otherwise it is a runtime operation. Fix (if not already) TODO 1. and TODO 3. in strings module they should work now?
+There's some existing string inter tests that also should pass. use "StringInterLitExpr"
+runtime string interpolation should not be done in the VM. add a CAT rewrite/desugar solution (is it problematic?, memory/leaks or other concerns?)
+
 
 ### Next up TODO
 
@@ -61,6 +67,8 @@ fn (s St) public() int {}
 * formatter
 * consider `push-context` (kebab if multi word builtin command)
 * docs generator
+
+* Struct spread/copy: `In{ ...x; change: <expr> }`
 
 * Make sanity checks for orphaned AST nodes (likely happening during CAT comptime/rewrites).
 
