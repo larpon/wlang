@@ -1897,9 +1897,7 @@ pub fn comptime_stats_expr(a &ast.AST, expr ast.Expr) StatsComptime {
 				else {}
 			}
 		}
-		ast.BasicLitExpr {}
-		ast.IdentExpr {}
-		ast.ErrorExpr {}
+		ast.BasicLitExpr, ast.IdentExpr, ast.ErrorExpr, ast.NilExpr {}
 		ast.CompTimeConstExpr {
 			sc.const_expr++
 		}
