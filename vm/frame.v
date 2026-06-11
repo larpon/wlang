@@ -19,6 +19,7 @@ pub mut:
 	context_stack []bc.Value // TODO: make it fixed size?? Only used for `push_context { ... }`
 }
 
+@[direct_array_access]
 fn (mut f Frame) read_byte() u8 {
 	$if debug_frame ? {
 		eprintln('> ${@FN} ip: ${f.ip}')
@@ -31,6 +32,7 @@ fn (mut f Frame) read_byte() u8 {
 	return b
 }
 
+@[direct_array_access]
 fn (mut f Frame) read_short() u16 {
 	$if debug_frame ? {
 		eprintln('> ${@FN} ip: ${f.ip}')
@@ -46,6 +48,7 @@ fn (mut f Frame) read_short() u16 {
 	return b
 }
 
+@[direct_array_access]
 fn (mut f Frame) read_u32() u32 {
 	$if debug_frame ? {
 		eprintln('> ${@FN} ip: ${f.ip}')

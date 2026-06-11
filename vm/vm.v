@@ -209,6 +209,7 @@ pub fn (v &VM) memory() &Memory {
 	return v.memory_ptr
 }
 
+@[direct_array_access]
 pub fn (mut v VM) stack_push[T](raw T) {
 	value := v.memory().make_value(raw)
 	$if debug_stack ? {
@@ -222,6 +223,7 @@ pub fn (mut v VM) stack_push[T](raw T) {
 	v.stack_ip++
 }
 
+@[direct_array_access]
 pub fn (mut v VM) stack_pop() bc.Value {
 	v.stack_ip--
 	if v.stack_ip < 0 {
@@ -237,6 +239,7 @@ pub fn (mut v VM) stack_pop() bc.Value {
 	return v.last_pop
 }
 
+@[direct_array_access]
 pub fn (mut v VM) stack_top() bc.Value {
 	if v.stack_ip <= 0 {
 		eprintln('stack is empty returning nil')
@@ -409,6 +412,7 @@ pub fn (mut v VM) run(closure bc.Closure) !Result {
 	return v.execute()!
 }
 
+@[direct_array_access]
 pub fn (mut v VM) execute() !Result {
 	mut frame := v.current_frame()
 
