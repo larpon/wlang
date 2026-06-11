@@ -426,9 +426,8 @@ pub fn (mut v VM) execute() !Result {
 	}
 	for frame.ip < frame.closure.fun.chunk.code.len {
 		// frame.ip++ // NOTE: this is done in frame.read_X functions
-		if v.memory_ptr.should_gc() {
-			v.gc_pass()
-		}
+
+		// NOTE: VM GC is triggered only at `.call` and `.loop`/`.jump` (not every instruction)
 		$if debug_execution ? && debug_stack ? {
 			eprint('        |<')
 			for i in 0 .. v.stack_ip {
@@ -443,10 +442,8 @@ pub fn (mut v VM) execute() !Result {
 			disassemble_instruction(frame.closure.fun.chunk, frame.ip)
 		}
 
-		instruction := bc.OpCode.from(frame.read_byte()) or {
-			v.runtime_error('(${@FILE_LINE}) error converting OpCode from byte ${err.msg()}')
-			return .runtime_error
-		}
+		// NOTE: the unsafe to avoid ` or { ... }` in this hot path. We trust the compiler emits valid opcode bytes...
+		instruction := unsafe { bc.OpCode(frame.read_byte()) }
 		$if debug_stack ? {
 			v.cur_instruction = instruction
 		}
@@ -458,6 +455,9 @@ pub fn (mut v VM) execute() !Result {
 		// }
 		match instruction {
 			.call {
+				if v.memory_ptr.should_gc() {
+					v.gc_pass()
+				}
 				arg_count := frame.read_byte()
 				f := v.stack_peek(arg_count)!
 				$if debug_execution ? {
@@ -589,6 +589,9 @@ pub fn (mut v VM) execute() !Result {
 				}
 			}
 			.jump, .loop {
+				if v.memory_ptr.should_gc() {
+					v.gc_pass()
+				}
 				address := frame.read_u32()
 				$if debug_execution ? {
 					eprintln('${v.instruction_header(frame, instruction)} frame.ip = ${address:04}')
