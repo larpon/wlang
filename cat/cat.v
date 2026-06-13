@@ -8,6 +8,7 @@ import w.ast
 import w.dag
 import w.facts as _ { AccessTable, Facts, ScopeKey }
 import w.types
+import w.target
 
 $if time_cat ? || time_all ? {
 	import time
@@ -35,6 +36,7 @@ pub struct CatConfig {
 pub:
 	wtrace w.Trace
 	facts  &Facts
+	layout target.DataLayout = target.host_64
 }
 
 struct ComptimeState {
@@ -58,6 +60,7 @@ mut:
 	pre_parsed     map[string]PreParsedFile
 	checker        Checker
 	eval           ComptimeEval
+	layout         target.DataLayout
 }
 
 fn (mut c Cat) push_comptime_state() {
@@ -87,6 +90,7 @@ pub fn make(config CatConfig) Cat {
 	return Cat{
 		facts:  config.facts
 		wtrace: config.wtrace
+		layout: config.layout
 	}
 }
 

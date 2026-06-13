@@ -397,8 +397,12 @@ pub fn (v Value) wstring_to_vstring() string {
 // wstring_to_vstring returns a V string from a W string Struct.
 pub fn (s &Struct) wstring_to_vstring() string {
 	assert s.ident == w.c_builtin_string_ident
-	ptr_val := s.get_field('str') or { panic('(${@FILE_LINE}) string struct missing "str" field') }
-	len_val := s.get_field('len') or { panic('(${@FILE_LINE}) string struct missing "len" field') }
+	ptr_val := s.get_field(w.c_string_str_field) or {
+		panic('(${@FILE_LINE}) string struct missing "${w.c_string_str_field}" field')
+	}
+	len_val := s.get_field(w.c_string_len_field) or {
+		panic('(${@FILE_LINE}) string struct missing "${w.c_string_len_field}" field')
+	}
 	str_len := match len_val.type {
 		.u32 { int(len_val.as_u32()) }
 		.int { len_val.as_int() }
@@ -608,6 +612,69 @@ pub fn (v Value) debug() string {
 	return v.string().replace('\n', ' ').replace('  ', ' ').replace('  ', ' ')
 }
 
+// encode_wtype_int_value encodes a `w.Type` as its integer enum value.
+pub fn encode_wtype_int_value(t w.Type) int {
+	return int(t)
+}
+
+// decode_wtype_int_value decodes an integer `Value` back to its `w.Type` enum value.
+pub fn decode_wtype_int_value(v Value) w.Type {
+	if v.type == .int {
+		return unsafe { w.Type(u8(v.as_int())) }
+	}
+	panic('(${@FILE_LINE}) decode_wtype_int_value expects an int Value, got ${v.type}')
+}
+
+// read_native_primitive returns the scalar primitive of kind `t` at `ptr` (C-ABI layout) as a `Value`.
+pub fn read_native_primitive(ptr voidptr, t w.Type) Value {
+	return unsafe {
+		match t {
+			.i8 {
+				make_value(*(&i8(ptr)))
+			}
+			.i16 {
+				make_value(*(&i16(ptr)))
+			}
+			.i32, .int {
+				make_value(int(*(&i32(ptr))))
+			}
+			.u8, .char {
+				make_value(*(&u8(ptr)))
+			}
+			.u16 {
+				make_value(*(&u16(ptr)))
+			}
+			.u32 {
+				make_value(*(&u32(ptr)))
+			}
+			.i64 {
+				make_value(*(&i64(ptr)))
+			}
+			.isize {
+				make_value(isize(*(&i64(ptr))))
+			}
+			.u64 {
+				make_value(*(&u64(ptr)))
+			}
+			.usize {
+				make_value(usize(*(&u64(ptr))))
+			}
+			.f32 {
+				make_value(*(&f32(ptr)))
+			}
+			.f64 {
+				make_value(*(&f64(ptr)))
+			}
+			.bool {
+				make_value(*(&u8(ptr)) != 0)
+			}
+			else {
+				panic('(${@FILE_LINE}) unexpected "${t}" type in read_native_primitive')
+			}
+		}
+	}
+}
+
 pub fn (v Value) string() string {
 	return match v.type {
 		.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .f32, .f64, .rune,
@@ -629,11 +696,13 @@ pub fn (v Value) string() string {
 			p := v.as_pointer()
 			if p.addr == 0 {
 				'&nil'
+			} else if p.type in w.c_native_scalar_primitives {
+				// Pointer to (C-ABI) memory for a scalar primitive.
+				'&${read_native_primitive(voidptr(p.addr), p.type).string()}'
 			} else {
 				mut heap_val := make_value(c_nil)
 				unsafe { vmemcpy(&heap_val, voidptr(p.addr), c_sizeof_value) }
-				// Only dereference if the heap contains a W-managed value (struct/union/enum).
-				// Raw C pointers (e.g. mem.c_malloc) won't contain a valid value
+				// Only dereference if the heap contains a W (managed (complex?)) value (e.g. struct/union/enum).
 				if heap_val.type == .struct || heap_val.type == .union {
 					'&${heap_val.string()}'
 				} else {
@@ -646,9 +715,18 @@ pub fn (v Value) string() string {
 			if s.is_builtin_complex_type(.string) {
 				v.wstring_to_vstring()
 			} else if s.is_builtin_complex_type(.array) {
-				data_val := s.get_field('data') or { make_value(c_nil) }
-				len_val := s.get_field('len') or { make_value(c_nil) }
-				elem_size_val := s.get_field('elem_size') or { make_value(c_nil) }
+				data_val := s.get_field(w.c_array_data_field) or {
+					panic('(${@FILE_LINE}) unexpected at `${w.c_array_data_field}`')
+				}
+				len_val := s.get_field(w.c_array_len_field) or {
+					panic('(${@FILE_LINE}) unexpected at `${w.c_array_len_field}`')
+				}
+				elem_size_val := s.get_field(w.c_array_elem_size_field) or {
+					panic('(${@FILE_LINE}) unexpected at `${w.c_array_elem_size_field}`')
+				}
+				elem_type_val := s.get_field(w.c_array_elem_type_field) or {
+					panic('(${@FILE_LINE}) unexpected at `${w.c_array_elem_type_field}`')
+				}
 				if data_val.type == .pointer && len_val.type == .int && elem_size_val.type == .int {
 					arr_len := len_val.as_int()
 					if arr_len == 0 {
@@ -657,12 +735,18 @@ pub fn (v Value) string() string {
 						panic('(${@FILE_LINE}) array literal: null data pointer with len ${arr_len}')
 					} else {
 						e_size := elem_size_val.as_int()
+						etype := decode_wtype_int_value(elem_type_val)
 						data_ptr := data_val.as_pointer().addr
 						mut elems := []string{cap: arr_len}
 						for i in 0 .. arr_len {
 							ptr := data_ptr + u64(i) * u64(e_size)
-							mut elem := make_value(c_nil)
-							unsafe { vmemcpy(&elem, voidptr(ptr), c_sizeof_value) }
+							elem := if etype in w.c_native_scalar_primitives {
+								read_native_primitive(voidptr(ptr), etype)
+							} else {
+								mut blob := make_value(c_nil)
+								unsafe { vmemcpy(&blob, voidptr(ptr), c_sizeof_value) }
+								blob
+							}
 							if elem.kind() == .string {
 								elems << "'${elem.string()}'"
 							} else {

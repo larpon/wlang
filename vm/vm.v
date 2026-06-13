@@ -60,14 +60,22 @@ pub mut:
 }
 
 struct AddrOfEntry {
-	ptr         voidptr // sizeof(Value) buffer, owned by `VM.memory_ptr`
-	stack_index int = -1 // v.stack index to write back to (-1 = no writeback)
-	raw_pointer bool // `true` if original value was a Pointer/Nil
-	frame_index int  // VM frame depth at allocation time
+	ptr          voidptr // backing buffer (native primitive bytes), owned by `VM.memory_ptr`
+	stack_index  int = -1 // v.stack index to write back to (-1 = no writeback)
+	raw_pointer  bool   // `true` if original value was a Pointer/Nil
+	native_wtype w.Type // primitive kind when `ptr` holds a native (C-ABI) primitive
+	frame_index  int    // VM frame depth at allocation time
+}
+
+fn (e AddrOfEntry) is_native() bool {
+	return e.native_wtype != .unknown
 }
 
 // dereference_pointer reads a bc.Value from the address held by a bc.Pointer.
 fn dereference_pointer(ptr bc.Pointer) bc.Value {
+	if ptr.type in w.c_typed_primitives {
+		return bc.read_native_primitive(voidptr(ptr.addr), ptr.type)
+	}
 	mut val := bc.c_nil_value
 	unsafe { vmemcpy(&val, voidptr(ptr.addr), bc.c_sizeof_value) }
 	return val
@@ -75,7 +83,36 @@ fn dereference_pointer(ptr bc.Pointer) bc.Value {
 
 // write_pointer writes a bc.Value to the address held by a bc.Pointer.
 fn write_pointer(ptr bc.Pointer, val bc.Value) {
+	if ptr.type in w.c_typed_primitives {
+		write_primitive_to_c_buf(voidptr(ptr.addr), ptr.type, val)
+		return
+	}
 	unsafe { vmemcpy(voidptr(ptr.addr), &val, bc.c_sizeof_value) }
+}
+
+fn (mut v VM) store_addr_of(value bc.Value, static_wtype w.Type, stack_index int) bc.Pointer {
+	// NOTE: Native layout should alwaus be the compilers STATIC type, never the runtime `ValueType`
+	if static_wtype in w.c_native_scalar_primitives {
+		psize := primitive_c_size(static_wtype) or { bc.c_sizeof_value }
+		block := v.memory().alloc(psize, c_addr_of_kind)
+		write_primitive_to_c_buf(block, static_wtype, value)
+		v.writeback_queue << AddrOfEntry{
+			ptr:          block
+			stack_index:  stack_index
+			native_wtype: static_wtype
+			frame_index:  v.frames_index - 1
+		}
+		return bc.Pointer.make(u64(block), type: static_wtype)
+	}
+	block := v.memory().alloc(bc.c_sizeof_value, c_addr_of_kind)
+	unsafe { vmemcpy(block, &value, bc.c_sizeof_value) }
+	v.writeback_queue << AddrOfEntry{
+		ptr:         block
+		stack_index: stack_index
+		raw_pointer: value.type == .pointer || value.type == .nil
+		frame_index: v.frames_index - 1
+	}
+	return bc.Pointer.make(u64(block))
 }
 
 fn (mut v VM) writeback_addr_of_entries() {
@@ -87,7 +124,10 @@ fn (mut v VM) writeback_addr_of_entries() {
 		if entry.stack_index < 0 {
 			continue
 		}
-		if entry.raw_pointer {
+		if entry.is_native() {
+			v.stack[entry.stack_index] = read_primitive_from_c_buf(v.memory(), entry.ptr,
+				entry.native_wtype)
+		} else if entry.raw_pointer {
 			updated := bc.Pointer.make(unsafe { *(&u64(entry.ptr)) })
 			v.stack[entry.stack_index] = v.memory().make_value(updated)
 		} else {
@@ -906,44 +946,27 @@ pub fn (mut v VM) execute() !Result {
 					return .runtime_error
 				}
 				slot := frame.read_byte()
-				size := bc.c_sizeof_value
-				block := v.memory().alloc(size, c_addr_of_kind)
-				match scope {
-					.local {
-						stack_index := frame.bp + int(slot)
-						current := v.stack[stack_index]
-						unsafe { vmemcpy(block, &current, size) }
-						v.writeback_queue << AddrOfEntry{
-							ptr:         block
-							stack_index: stack_index
-							raw_pointer: current.type == .pointer || current.type == .nil
-							frame_index: v.frames_index - 1
-						}
-						$if debug_execution ? {
-							eprintln('${v.instruction_header(frame, instruction)} &local[${slot}] stack[${stack_index}] -> mem:${u64(block):016x}')
-						}
-					}
-					.global {
-						current := v.globals[int(slot)] or { bc.c_nil_value }
-						unsafe { vmemcpy(block, &current, size) }
-						v.writeback_queue << AddrOfEntry{
-							ptr:         block
-							raw_pointer: current.type == .pointer || current.type == .nil
-							frame_index: v.frames_index - 1
-						}
-						$if debug_execution ? {
-							eprintln('${v.instruction_header(frame, instruction)} &global[${slot}] -> mem:${u64(block):016x}')
-						}
-					}
-					else {
-						v.runtime_error('(${@FILE_LINE}) addr_of unsupported scope ${scope}')
-						return .runtime_error
-					}
+				static_wtype := unsafe { w.Type(frame.read_byte()) }
+				mut current := bc.c_nil_value
+				mut stack_index := -1
+				if scope == .local {
+					stack_index = frame.bp + int(slot)
+					current = v.stack[stack_index]
+				} else if scope == .global {
+					// NOTE: `&global` gets no stack writeback
+					current = v.globals[int(slot)] or { bc.c_nil_value }
+				} else {
+					v.runtime_error('(${@FILE_LINE}) addr_of unsupported scope ${scope}')
+					return .runtime_error
+				}
+				ptr := v.store_addr_of(current, static_wtype, stack_index)
+				$if debug_execution ? {
+					eprintln('${v.instruction_header(frame, instruction)} &${scope}[${slot}] -> mem:${ptr.addr:016x}')
 				}
 				$if vm_trace_heap ? {
-					eprintln('${v.instruction_header(frame, instruction)} mem alloc ${u64(block):016x} (${size} bytes)')
+					eprintln('${v.instruction_header(frame, instruction)} mem alloc ${ptr.addr:016x}')
 				}
-				v.stack_push(bc.Pointer.make(u64(block)))
+				v.stack_push(ptr)
 			}
 			.deref {
 				ptr := v.stack_pop()
@@ -1350,19 +1373,22 @@ pub fn (mut v VM) execute_index_expr(left bc.Value, index bc.Value) ! {
 			st := left.as_struct()
 			if st.is_builtin_complex_type(.array) {
 				if index.type == .int {
-					data_val := st.get_field('data') or {
-						return error('array struct missing "data" field')
+					data_val := st.get_field(w.c_array_data_field) or {
+						return error('array struct missing "${w.c_array_data_field}" field')
 					}
 					if data_val.type == .pointer {
 						dp := data_val.as_pointer()
 						if dp.addr == 0 {
 							return error('array index on null data pointer')
 						}
-						elem_size_val := st.get_field('elem_size') or {
-							return error('array struct missing "elem_size" field')
+						elem_size_val := st.get_field(w.c_array_elem_size_field) or {
+							return error('array struct missing "${w.c_array_elem_size_field}" field')
 						}
-						arr_len_val := st.get_field('len') or {
-							return error('array struct missing "len" field')
+						elem_type_val := st.get_field(w.c_array_elem_type_field) or {
+							return error('array struct missing "${w.c_array_elem_type_field}" field')
+						}
+						arr_len_val := st.get_field(w.c_array_len_field) or {
+							return error('array struct missing "${w.c_array_len_field}" field')
 						}
 						if elem_size_val.type == .int && arr_len_val.type == .int {
 							idx := index.as_int()
@@ -1370,8 +1396,17 @@ pub fn (mut v VM) execute_index_expr(left bc.Value, index bc.Value) ! {
 								return error('array index ${idx} out of range 0..${arr_len_val.as_int()}')
 							}
 							result_ptr := dp.addr + u64(idx) * u64(elem_size_val.as_int())
-							mut value := bc.c_nil_value
-							unsafe { vmemcpy(&value, voidptr(result_ptr), bc.c_sizeof_value) }
+							etype := bc.decode_wtype_int_value(elem_type_val)
+							value := if etype in w.c_native_scalar_primitives {
+								// native (C-ABI) layout
+								read_primitive_from_c_buf(v.memory(), voidptr(result_ptr),
+									etype)
+							} else {
+								// `Value` element.
+								mut blob := bc.c_nil_value
+								unsafe { vmemcpy(&blob, voidptr(result_ptr), bc.c_sizeof_value) }
+								blob
+							}
 							v.stack_push(value)
 							return
 						}

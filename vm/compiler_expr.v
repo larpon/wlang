@@ -133,14 +133,17 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 							)
 							return
 						}
+						native_wt := c.addr_of_native_wtype(cur.value, cur.scope_id)
 						if symbol.scope == .local {
 							c.emit_op(.addr_of)
 							c.emit_byte(u8(Scope.local))
 							c.emit_byte(u8(symbol.index))
+							c.emit_byte(u8(native_wt))
 						} else if symbol.scope == .global {
 							c.emit_op(.addr_of)
 							c.emit_byte(u8(Scope.global))
 							c.emit_byte(u8(symbol.index))
+							c.emit_byte(u8(native_wt))
 						} else {
 							c.error('address-of "&" not supported for ${symbol.scope} variables',
 								pos: expr.operator.pos()

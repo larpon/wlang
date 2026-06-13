@@ -1,0 +1,186 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+module target
+
+import w
+import w.types
+
+// DataLayout describes the ABI (native sizes/alignment/offsets) of a compilation target.
+//
+// It is the single source of truth for how W values are laid out *in memory*
+// (e.g array element buffers, struct fields, etc. basically anything reached through a raw pointer).
+// NOTE: it does NOT describe the bytecode VM's `Value` representation
+pub struct DataLayout {
+pub:
+	pointer_size  u8 = 8
+	pointer_align u8 = 8
+}
+
+// host_64 is the default for a 64-bit host (LP64-ish: pointer/isize/usize/i64 = 8 bytes, `int`/`i32` = 4, natural alignment).
+// It matches, or should match the V/C layout `cmd/w` is built against.
+// Others are:
+// - ILP32 (32-bit Unix/Windows?)
+// - LP64  (64-bit Unix/macOS) <- host_64 is this
+// - LLP64 (64-bit Windows)
+pub const host_64 = DataLayout{}
+
+// prim_size returns the native byte size of primitive kind `t` for this `DataLayout`.
+// Untyped kinds resolve to their default typed kind (e.g. `untyped_int` -> `int`).
+pub fn (dl DataLayout) prim_size(t w.Type) int {
+	return match t {
+		.i8, .u8, .bool, .char, .untyped_bool { 1 }
+		.i16, .u16 { 2 }
+		.i32, .int, .u32, .f32, .untyped_int, .untyped_rune { 4 }
+		.i64, .u64, .f64 { 8 }
+		.isize, .usize { int(dl.pointer_size) }
+		.untyped_float { 8 }
+		else { panic('(${@FILE_LINE}) unexpected "${t}" in prim_size') }
+	}
+}
+
+// size_of returns the native (C-ABI) byte size of type `t` for this `DataLayout`.
+// A reference (`&T`, `&&T`, ...) is always one pointer.
+pub fn (dl DataLayout) size_of(t types.Type) int {
+	if t.is_ref() {
+		return int(dl.pointer_size)
+	}
+	base := t.unwrap_alias()
+	if base.is_ref() {
+		return int(dl.pointer_size)
+	}
+	return match base {
+		types.Primitive {
+			dl.prim_size(base.type)
+		}
+		types.Rune {
+			4
+		}
+		types.Enum {
+			dl.prim_size(base.as_type)
+		}
+		types.String {
+			// `struct string { str &u8; len u32 }`
+			dl.struct_size([types.Type(types.Primitive{ type: .u8, refs: 1 }),
+				types.Type(types.Primitive{
+					type: .u32
+				})])
+		}
+		types.FixedArray {
+			if base.len <= 0 {
+				0
+			} else {
+				stride := round_up(dl.size_of(base.value_type), dl.align_of(base.value_type))
+				stride * base.len
+			}
+		}
+		types.Struct {
+			dl.struct_size(base.fields.map(it.type))
+		}
+		types.Union {
+			mut max := 0
+			for f in base.fields {
+				s := dl.size_of(f.type)
+				if s > max {
+					max = s
+				}
+			}
+			round_up(max, dl.align_of(base))
+		}
+		else {
+			// Array, Map, FnType, Void, Nil, Deferred, TRef, Err: reference/boxed or other
+			// TODO: inline dynamic array/map ??
+			int(dl.pointer_size)
+		}
+	}
+}
+
+// align_of returns the native alignment requirement of type `t` for this `DataLayout`.
+pub fn (dl DataLayout) align_of(t types.Type) int {
+	if t.is_ref() {
+		return int(dl.pointer_align)
+	}
+	base := t.unwrap_alias()
+	if base.is_ref() {
+		return int(dl.pointer_align)
+	}
+	return match base {
+		types.Primitive {
+			a := dl.prim_size(base.type)
+			if a < 1 {
+				1
+			} else {
+				a
+			}
+		}
+		types.Rune {
+			4
+		}
+		types.Enum {
+			dl.prim_size(base.as_type)
+		}
+		types.String {
+			int(dl.pointer_align)
+		}
+		types.FixedArray {
+			dl.align_of(base.value_type)
+		}
+		types.Struct {
+			mut max := 1
+			for f in base.fields {
+				a := dl.align_of(f.type)
+				if a > max {
+					max = a
+				}
+			}
+			max
+		}
+		types.Union {
+			mut max := 1
+			for f in base.fields {
+				a := dl.align_of(f.type)
+				if a > max {
+					max = a
+				}
+			}
+			max
+		}
+		else {
+			int(dl.pointer_align)
+		}
+	}
+}
+
+pub fn (dl DataLayout) field_offsets(fields []types.Type) []int {
+	mut offsets := []int{cap: fields.len}
+	mut offset := 0
+	for ft in fields {
+		a := dl.align_of(ft)
+		offset = round_up(offset, a)
+		offsets << offset
+		offset += dl.size_of(ft)
+	}
+	return offsets
+}
+
+// struct_size returns the native size of a struct made of `fields`, including padding.
+pub fn (dl DataLayout) struct_size(fields []types.Type) int {
+	mut offset := 0
+	mut max_align := 1
+	for ft in fields {
+		a := dl.align_of(ft)
+		if a > max_align {
+			max_align = a
+		}
+		offset = round_up(offset, a)
+		offset += dl.size_of(ft)
+	}
+	return round_up(offset, max_align)
+}
+
+// round_up rounds `n` up to the nearest multiple of `align` (`align` must be >= 1).
+fn round_up(n int, align int) int {
+	if align <= 1 {
+		return n
+	}
+	return (n + align - 1) / align * align
+}

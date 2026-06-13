@@ -8,14 +8,17 @@ struct array {
   data      &void // = nil
   len       int   // = 0
   cap       int   // = 0
-  elem_size int   // = 0
+  elem_size int   // = 0  native (C-ABI) byte size of one element
+  // TODO: `elem_type` should be private AND is currently only makes things easier for the VM it should probably be
+  // `$if`ed to only be included when compiled/running on the VM? (memory layout related)
+  elem_type int   // elem_type is the `w.Type` enum value (used for primitive element sizing). `0` = `w.Type.unknown`
   // TODO: should not be able to be changed after init...
   allocator mem.Allocator // sat by `__new_array` / `__new_array_init_alloc`
 }
 
 // TODO: Private functions prefixed with "__", should never reach user-space
 // NOTE: Used as desugar call in CAT for `arr[i] = val`.
-fn __new_array(mylen int, mycap int, elem_size int) array {
+fn __new_array(mylen int, mycap int, elem_size int, elem_type int) array {
   actual_cap := if mycap < mylen { mylen } else { mycap }
   alloc_at_create :: context.allocator
   return array{
@@ -24,6 +27,7 @@ fn __new_array(mylen int, mycap int, elem_size int) array {
     cap:       actual_cap
     // NOTE: Should be private:
     elem_size: elem_size
+    elem_type: elem_type
     allocator: alloc_at_create
   }
 }
@@ -31,8 +35,8 @@ fn __new_array(mylen int, mycap int, elem_size int) array {
 // __new_array_init allocates an array of `mycap` elements (at least `mylen`) via `context.allocator`
 // and fills the first `mylen` slots with the value pointed to by `init`.
 // NOTE: Used as desugar call in CAT for `[]Type{len:, cap:, init:}`.
-fn __new_array_init(mylen int, mycap int, elem_size int, init &void) array {
-  a := __new_array(mylen, mycap, elem_size)
+fn __new_array_init(mylen int, mycap int, elem_size int, elem_type int, init &void) array {
+  a := __new_array(mylen, mycap, elem_size, elem_type)
   i := 0
   for i < mylen {
     __array_set_unsafe(&a, i, init)
@@ -43,13 +47,14 @@ fn __new_array_init(mylen int, mycap int, elem_size int, init &void) array {
 
 // __new_array_init_alloc is `__new_array_init` but allocates via `allocator` instead of `context.allocator`.
 // NOTE: Used as desugar call in CAT for `[]Type{len:, cap:, init:, allocator:}`.
-fn __new_array_init_alloc(mylen int, mycap int, elem_size int, init &void, allocator mem.Allocator) array {
+fn __new_array_init_alloc(mylen int, mycap int, elem_size int, elem_type int, init &void, allocator mem.Allocator) array {
   actual_cap := if mycap < mylen { mylen } else { mycap }
   a := array{
     data:      allocator.alloc(u64(actual_cap) * u64(elem_size))
     len:       mylen
     cap:       actual_cap
     elem_size: elem_size
+    elem_type: elem_type
     allocator: allocator
   }
   i := 0

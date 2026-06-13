@@ -545,6 +545,23 @@ fn (mut c Cat) upsert_type(scope_id string, ident string, type types.Type) ! {
 	}
 }
 
+// upsert_var inserts or updates the registered variable `ident` (a `types.Var`) in `scope_id`.
+fn (mut c Cat) upsert_var(scope_id string, ident string, type types.Type) ! {
+	mut scope := c.facts.scope(ScopeKey.from_id(scope_id))
+	if existing := scope.find(ident) {
+		if existing !is types.Var {
+			return error('cannot upsert var "${ident}" in scope "${scope.name}": existing entry is a ${existing.type_name().all_after_last('.')}, not a Var')
+		}
+		scope.update(ident, types.Var{ ident: ident, type: type }) or {
+			return error('error updating var "${ident}" in scope "${scope.name}": ${err.msg()}')
+		}
+		return
+	}
+	scope.insert_var(ident, type) or {
+		return error('error inserting var "${ident}" to scope "${scope.name}": ${err.msg()}')
+	}
+}
+
 // resolve_type recursively replaces `types.Deferred` types with their concrete types.
 fn (c Cat) resolve_type(t types.Type, from_key ScopeKey) types.Type {
 	if !t.has_deferred() {

@@ -4,7 +4,7 @@ module vm
 
 import w
 import w.ast
-import w.facts { Facts }
+import w.facts { Facts, ScopeKey }
 import w.bytecode as bc
 
 // $if time_compile_ast ? || time_all ? {
@@ -304,6 +304,19 @@ pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) Symbol {
 		eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} "${ident}" index: ${symbol.index} (${symbol.scope})')
 	}
 	return symbol
+}
+
+// addr_of_native_wtype returns the `w.Type` to tag an `&ident` pointer with when `ident`'s *static* type is a primitive stored in native (C-ABI) layout.
+fn (mut c Compiler) addr_of_native_wtype(ident string, scope_id string) w.Type {
+	key := ScopeKey.from_id(scope_id)
+	var_opt, _ := c.facts().find_var(ident, key)
+	if v := var_opt {
+		resolved := c.facts().resolve_type(v.type, key, alias: true)
+		if wt := resolved.native_scalar_wtype() {
+			return wt
+		}
+	}
+	return w.Type.unknown
 }
 
 pub fn (mut c Compiler) resolve_var(ident string) !Symbol {

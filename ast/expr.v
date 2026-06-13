@@ -873,9 +873,9 @@ pub fn type_default_value_expr(mut a AST, type types.Type, origin_scope_id strin
 			})
 		}
 		types.Array {
-			// NOTE: `len` is left unset (`c_nothing`) so CAT desugars this as an empty `[]<Type>{}`
+			// NOTE: `len` is left unset (`c_nothing`) CAT should desugar as an empty `[]<Type>{}`. `type` is the array element/value type
 			a.make_expr(ArrayInitExpr{
-				type:     type
+				type:     type.value_type
 				is_fixed: false
 			})
 		}

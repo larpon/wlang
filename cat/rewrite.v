@@ -361,15 +361,17 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 					unsafe {
 						*counter += 1
 					}
-					new_body << ast_decl(mut code_ast, tmp_ident, stmt.value, scope_id,
+					mut pop_value := stmt.value
+					if wt := elem_type.native_scalar_wtype() {
+						pop_value = ast_cast(mut code_ast, types.Type(types.primitive(wt)).with_refs(1),
+							stmt.value, pos)
+					}
+					new_body << ast_decl(mut code_ast, tmp_ident, pop_value, scope_id,
 						pos)
 					deref := ast_deref(mut code_ast, tmp_ident, scope_id, pos)
-					// Register the result variable with the array's element type
-					if mut scope := c.facts.scopes[scope_id] {
-						scope.objects[stmt.ident] = types.Var{
-							ident: stmt.ident
-							type:  elem_type
-						}
+					// Register the result variable with the array's element type.
+					c.upsert_var(scope_id, stmt.ident, elem_type) or {
+						c.error_type(mut code_ast, err.msg(), pos: pos)
 					}
 					new_body << ast_decl(mut code_ast, stmt.ident, deref, scope_id, pos)
 				} else {
@@ -437,11 +439,8 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 								}
 								new_body << ast_decl(mut code_ast, recv_ident, expr.left,
 									scope_id, pos)
-								if mut scope := c.facts.scopes[scope_id] {
-									scope.objects[recv_ident] = types.Var{
-										ident: recv_ident
-										type:  resolved
-									}
+								c.upsert_var(scope_id, recv_ident, resolved) or {
+									c.error_type(mut code_ast, err.msg(), pos: pos)
 								}
 
 								tmp_ident := '${c_tmp_arr_push_prefix}${counter}'
@@ -528,6 +527,8 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 									}
 									new_body << ast_decl(mut code_ast, tmp_ident, expr.args[2],
 										scope_id, pos)
+									c.register_array_elem_temp(tmp_ident, left.value,
+										scope_id)
 									addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast,
 										tmp_ident, scope_id, pos), pos)
 									call := ast_call(mut code_ast, expr.callee, [
@@ -749,6 +750,13 @@ fn (mut c Cat) register_fixed_array_var(ident string, scope_id string, type type
 	scope.insert_var(ident, type) or {}
 }
 
+fn (c &Cat) array_elem_layout(elem_type types.Type) (int, int) {
+	if wt := elem_type.native_scalar_wtype() {
+		return c.layout.size_of(types.primitive(wt)), bc.encode_wtype_int_value(wt)
+	}
+	return bc.c_sizeof_value, bc.encode_wtype_int_value(w.Type.unknown)
+}
+
 // make_array_init_stmts generates the DeclStmt + push stmts for an array initialization.
 // Returns a list of StmtIds to insert before the consuming statement.
 fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, scope_id string, pos w.Pos, expr ast.ArrayInitExpr, elem_size int, mut counter &int) []ast.StmtId {
@@ -763,17 +771,22 @@ fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, sco
 		return stmts
 	}
 
-	// arr := __new_array(0, cap, elem_size)
+	elem_type := c.infer_array_elem_type(mut code_ast, expr, ScopeKey.from_id(scope_id))
+	native_size, native_elem_type := c.array_elem_layout(elem_type)
+
+	// arr := __new_array(0, cap, elem_size, elem_type)
 	call := ast_fn_call(mut code_ast, w.c_builtin_array_new_fn, [
 		ast_literal(mut code_ast, .integer, '0', pos),
 		ast_literal(mut code_ast, .integer, '${expr.exprs.len}', pos),
-		ast_literal(mut code_ast, .integer, '${elem_size}', pos),
+		ast_literal(mut code_ast, .integer, '${native_size}', pos),
+		ast_literal(mut code_ast, .integer, '${native_elem_type}', pos),
 	], scope_id, pos)
 	stmts << ast_decl(mut code_ast, arr_ident, call, scope_id, pos)
 
 	// Register the array variable in facts so the compiler can resolve .push() etc.
-	elem_type := c.infer_array_elem_type(mut code_ast, expr, ScopeKey.from_id(scope_id))
-	c.register_array_var(arr_ident, scope_id, elem_type)
+	c.register_array_var(arr_ident, scope_id, elem_type) or {
+		c.error_type(mut code_ast, err.msg(), pos: pos)
+	}
 
 	// For each element, generate: __tmp := elem; arr.push(&__tmp)
 	for elem_expr_id in expr.exprs {
@@ -784,6 +797,12 @@ fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, sco
 			*counter += 1
 		}
 		stmts << ast_decl(mut code_ast, tmp_ident, elem_expr_id, scope_id, pos)
+
+		if !elem_type.has_deferred() {
+			c.upsert_var(scope_id, tmp_ident, elem_type) or {
+				c.error_type(mut code_ast, err.msg(), pos: pos)
+			}
+		}
 		stmts << c.make_array_push_stmt(mut code_ast, arr_ident, tmp_ident, scope_id,
 			pos)
 	}
@@ -792,27 +811,20 @@ fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, sco
 }
 
 // register_array_var stores `arr_ident` as an `array` of `elem_type` so later stages can resolve `.push()` etc.
-fn (mut c Cat) register_array_var(arr_ident string, scope_id string, elem_type types.Type) {
+fn (mut c Cat) register_array_var(arr_ident string, scope_id string, elem_type types.Type) ! {
 	arr_type := types.Type(types.Array{
 		value_type: elem_type
 	})
 	if arr_type.has_deferred() {
 		return
 	}
-	if mut scope := c.facts.scopes[scope_id] {
-		// NOTE: this keeps existing Alias and TRef types / Vars (for e.g. `sb :Builder: []u8{}`)
-		keep := if existing := scope.objects[arr_ident] {
-			existing is types.Var && (existing.type is types.TRef || existing.type is types.Alias)
-		} else {
-			false
-		}
-		if !keep {
-			scope.objects[arr_ident] = types.Var{
-				ident: arr_ident
-				type:  arr_type
-			}
+	// NOTE: keep existing Alias/TRef Vars (e.g. `sb :Builder: []u8{}`)
+	if existing := c.facts.scope(ScopeKey.from_id(scope_id)).find(arr_ident) {
+		if existing is types.Var && (existing.type is types.TRef || existing.type is types.Alias) {
+			return
 		}
 	}
+	c.upsert_var(scope_id, arr_ident, arr_type)!
 }
 
 // make_array_field_init_stmts desugars initializers `[]Type{len:, cap:, init:, allocator:}` into a
@@ -833,7 +845,9 @@ fn (mut c Cat) make_array_field_init_stmts(mut code_ast ast.AST, arr_ident strin
 	} else {
 		ast_literal(mut code_ast, .integer, '0', pos)
 	}
-	size_arg := ast_literal(mut code_ast, .integer, '${elem_size}', pos)
+	native_size, native_elem_type := c.array_elem_layout(elem_type)
+	size_arg := ast_literal(mut code_ast, .integer, '${native_size}', pos)
+	etype_arg := ast_literal(mut code_ast, .integer, '${native_elem_type}', pos)
 
 	// `__init := <init or Type-default>; ... &__init` is the init value passed by pointer
 	init_value := if expr.init != ast.c_nothing {
@@ -857,17 +871,14 @@ fn (mut c Cat) make_array_field_init_stmts(mut code_ast ast.AST, arr_ident strin
 		type_hint: elem_type
 	})
 	if !elem_type.has_deferred() {
-		if mut scope := c.facts.scopes[scope_id] {
-			scope.objects[init_tmp] = types.Var{
-				ident: init_tmp
-				type:  elem_type
-			}
+		c.upsert_var(scope_id, init_tmp, elem_type) or {
+			c.error_type(mut code_ast, err.msg(), pos: pos)
 		}
 	}
 	init_ptr := ast_addr_of(mut code_ast, ast_ident(mut code_ast, init_tmp, scope_id,
 		pos), pos)
 
-	mut call_args := [len_arg, cap_arg, size_arg, init_ptr]
+	mut call_args := [len_arg, cap_arg, size_arg, etype_arg, init_ptr]
 	fn_name := if expr.allocator != ast.c_nothing {
 		call_args << expr.allocator
 		w.c_builtin_array_new_init_alloc_fn
@@ -877,12 +888,29 @@ fn (mut c Cat) make_array_field_init_stmts(mut code_ast ast.AST, arr_ident strin
 	call := ast_fn_call(mut code_ast, fn_name, call_args, scope_id, pos)
 	stmts << ast_decl(mut code_ast, arr_ident, call, scope_id, pos)
 
-	c.register_array_var(arr_ident, scope_id, elem_type)
+	c.register_array_var(arr_ident, scope_id, elem_type) or {
+		c.error_type(mut code_ast, err.msg(), pos: pos)
+	}
 	return stmts
 }
 
+// register_array_elem_temp registers an (array element) temp `tmp_ident` with the element type of the array `arr_ident` (resolved from facts).
+fn (mut c Cat) register_array_elem_temp(tmp_ident string, arr_ident string, scope_id string) {
+	key := ScopeKey.from_id(scope_id)
+	var_opt, _ := c.facts.find_var(arr_ident, key)
+	if v := var_opt {
+		t := c.facts.resolve_type(v.type, key, alias: true)
+		if t is types.Array && !t.value_type.has_deferred() {
+			c.upsert_var(scope_id, tmp_ident, t.value_type) or {
+				panic('(${@FILE_LINE}) ${err.msg()}')
+			}
+		}
+	}
+}
+
 // make_array_push_stmt generates `arr.push(&tmp_ident)`
-fn (_ &Cat) make_array_push_stmt(mut code_ast ast.AST, arr_ident string, tmp_ident string, scope_id string, pos w.Pos) ast.StmtId {
+fn (mut c Cat) make_array_push_stmt(mut code_ast ast.AST, arr_ident string, tmp_ident string, scope_id string, pos w.Pos) ast.StmtId {
+	c.register_array_elem_temp(tmp_ident, arr_ident, scope_id)
 	addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast, tmp_ident, scope_id,
 		pos), pos)
 	call := ast_method_call(mut code_ast, arr_ident, w.c_builtin_array_method_push, [
@@ -946,11 +974,8 @@ fn (mut c Cat) desugar_array_index_assign(mut code_ast ast.AST, expr ast.AssignE
 			*counter += 1
 		}
 		stmts << ast_decl(mut code_ast, recv_ident, idx.left, scope_id, pos)
-		if mut scope := c.facts.scopes[scope_id] {
-			scope.objects[recv_ident] = types.Var{
-				ident: recv_ident
-				type:  resolved
-			}
+		c.upsert_var(scope_id, recv_ident, resolved) or {
+			c.error_type(mut code_ast, err.msg(), pos: pos)
 		}
 		tmp_ident := '${c_tmp_arr_set_prefix}${counter}'
 		unsafe {
@@ -965,7 +990,8 @@ fn (mut c Cat) desugar_array_index_assign(mut code_ast ast.AST, expr ast.AssignE
 }
 
 // make_array_set_stmt generates `arr.set(i, &tmp_ident)`.
-fn (_ &Cat) make_array_set_stmt(mut code_ast ast.AST, arr_ident string, index_expr ast.ExprId, tmp_ident string, scope_id string, pos w.Pos) ast.StmtId {
+fn (mut c Cat) make_array_set_stmt(mut code_ast ast.AST, arr_ident string, index_expr ast.ExprId, tmp_ident string, scope_id string, pos w.Pos) ast.StmtId {
+	c.register_array_elem_temp(tmp_ident, arr_ident, scope_id)
 	addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast, tmp_ident, scope_id,
 		pos), pos)
 	call := ast_method_call(mut code_ast, arr_ident, w.c_builtin_array_method_set, [
@@ -1011,13 +1037,8 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 			}
 		}
 	}
-	if mut scope := c.facts.scopes[scope_id] {
-		scope.objects[arr_tmp] = types.Var{
-			ident: arr_tmp
-			type:  types.Array{
-				value_type: elem_type
-			}
-		}
+	c.upsert_var(scope_id, arr_tmp, types.Array{ value_type: elem_type }) or {
+		c.error_type(mut code_ast, err.msg(), pos: pos)
 	}
 
 	// __for_len_N := __for_arr_N.len
@@ -1028,11 +1049,8 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 	arr_ident_for_len := ast_ident(mut code_ast, arr_tmp, scope_id, pos)
 	len_access := ast_member(mut code_ast, arr_ident_for_len, 'len', scope_id, pos)
 	stmts << ast_decl(mut code_ast, len_tmp, len_access, scope_id, pos)
-	if mut scope := c.facts.scopes[scope_id] {
-		scope.objects[len_tmp] = types.Var{
-			ident: len_tmp
-			type:  types.primitive(.int).as_type()
-		}
+	c.upsert_var(scope_id, len_tmp, types.primitive(.int).as_type()) or {
+		c.error_type(mut code_ast, err.msg(), pos: pos)
 	}
 
 	// index ident: `<key>`, unless '' or `_` (ignore)
@@ -1258,18 +1276,13 @@ fn (mut c Cat) try_rewrite_heap_assign(mut code_ast ast.AST, stmt_id ast.StmtId,
 	result << ast_decl(mut code_ast, tmp_ident, prefix.right, scope_id, pos)
 
 	struct_ident := init.type_ident
-	if mut scope := c.facts.scopes[scope_id] {
-		_, scope_def := c.facts.find_type_or_error(struct_ident, ScopeKey.from_id(scope_id)) or {
-			return [stmt_id]
-		}
-		scope.objects[tmp_ident] = types.Var{
-			ident: tmp_ident
-			type:  types.TRef{
-				scope_id: scope_def.name
-				ident:    struct_ident
-			}
-		}
+	_, scope_def := c.facts.find_type_or_error(struct_ident, ScopeKey.from_id(scope_id)) or {
+		return [stmt_id]
 	}
+	c.upsert_var(scope_id, tmp_ident, types.TRef{
+		scope_id: scope_def.name
+		ident:    struct_ident
+	}) or { c.error_type(mut code_ast, err.msg(), pos: pos) }
 
 	addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast, tmp_ident, scope_id,
 		pos), pos)
@@ -1294,18 +1307,13 @@ fn (mut c Cat) desugar_heap_init(mut code_ast ast.AST, stmt_id ast.StmtId, stmt 
 	result << ast_decl(mut code_ast, tmp_ident, expr.right, scope_id, pos)
 
 	struct_ident := right.type_ident
-	if mut scope := c.facts.scopes[scope_id] {
-		_, scope_def := c.facts.find_type_or_error(struct_ident, ScopeKey.from_id(scope_id)) or {
-			return [stmt_id]
-		}
-		scope.objects[tmp_ident] = types.Var{
-			ident: tmp_ident
-			type:  types.TRef{
-				scope_id: scope_def.name
-				ident:    struct_ident
-			}
-		}
+	_, scope_def := c.facts.find_type_or_error(struct_ident, ScopeKey.from_id(scope_id)) or {
+		return [stmt_id]
 	}
+	c.upsert_var(scope_id, tmp_ident, types.TRef{
+		scope_id: scope_def.name
+		ident:    struct_ident
+	}) or { c.error_type(mut code_ast, err.msg(), pos: pos) }
 
 	addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast, tmp_ident, scope_id,
 		pos), pos)
@@ -1952,11 +1960,8 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 		}
 		recv_tmp_ident = tmp_ident
 		pre << ast_decl(mut code_ast, tmp_ident, arg0_id, stmt_scope_id, stmt_pos)
-		if mut scope := c.facts.scopes[stmt_scope_id] {
-			scope.objects[tmp_ident] = types.Var{
-				ident: tmp_ident
-				type:  recv_type
-			}
+		c.upsert_var(stmt_scope_id, tmp_ident, recv_type) or {
+			c.error_type(mut code_ast, err.msg(), pos: stmt_pos)
 		}
 		new_ident_id := ast_ident(mut code_ast, tmp_ident, stmt_scope_id, stmt_pos)
 

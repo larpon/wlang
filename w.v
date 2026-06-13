@@ -50,6 +50,13 @@ pub const c_array_init_key = 'init'
 pub const c_array_cap_field = 'cap'
 pub const c_array_len_field = 'len'
 pub const c_array_allocator_field = 'allocator'
+pub const c_array_data_field = 'data'
+pub const c_array_elem_size_field = 'elem_size'
+pub const c_array_elem_type_field = 'elem_type'
+
+// `struct string` field names (see "builtin/string.w")
+pub const c_string_str_field = 'str'
+pub const c_string_len_field = 'len'
 
 // pub const c_builtin_i8_ident = '${Type.i8}'
 // pub const c_builtin_i16_ident = '${Type.i16}'
@@ -143,6 +150,14 @@ pub enum Type {
 
 pub const c_typed_primitives = [Type.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64,
 	.usize, .f32, .f64, .char, .bool]!
+
+// c_native_scalar_primitives are the primitive kinds stored in native (C-ABI) layout. Helps with correct byte V/C interop.
+// NOTE: the only difference from `c_typed_primitives` and this list is `char`.
+// This is due to W's support for:
+// * "c :char: `C`" (a `rune` in the type system)
+// * Handling of C-ABI layouts/sizes
+pub const c_native_scalar_primitives = [Type.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32,
+	.u64, .usize, .f32, .f64, .bool]!
 
 // Untyped kinds (all BasicLitExpr) are internal and resolves from context/usage.
 pub const c_untyped_primitives = [Type.untyped_bool, .untyped_int, .untyped_rune, .untyped_float]!

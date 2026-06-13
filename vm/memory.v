@@ -57,7 +57,7 @@ pub fn (mut m Memory) gc_mark(v bc.Value) {
 		addr := v.as_pointer().addr
 		if addr != 0 && addr in m.blocks && addr !in m.marked {
 			m.marked[addr] = true
-			if m.blocks[addr] == c_addr_of_kind {
+			if m.blocks[addr] == c_addr_of_kind && v.as_pointer().type !in w.c_typed_primitives {
 				inner := unsafe { *(&bc.Value(voidptr(addr))) }
 				m.gc_mark(inner)
 			}
@@ -78,17 +78,24 @@ pub fn (mut m Memory) gc_mark(v bc.Value) {
 			for f in s.fields {
 				m.gc_mark(f.value)
 			}
-			// NOTE: W's builtin `array` stores its elements as 16-byte `bc.Value`s in a raw malloc buffer
-			// (managed by W's allocator, not Memory)
 			if s.ident == w.c_builtin_array_ident {
-				data_v := s.get_field('data') or { bc.c_nil_value }
-				len_v := s.get_field('len') or { bc.c_nil_value }
-				if data_v.type == .pointer && len_v.type == .int {
+				data_v := s.get_field(w.c_array_data_field) or { bc.c_nil_value }
+				len_v := s.get_field(w.c_array_len_field) or { bc.c_nil_value }
+				elem_size_v := s.get_field(w.c_array_elem_size_field) or { bc.c_nil_value }
+				elem_type_v := s.get_field(w.c_array_elem_type_field) or { bc.c_nil_value }
+				etype := bc.decode_wtype_int_value(elem_type_v)
+				if data_v.type == .pointer && len_v.type == .int
+					&& etype !in w.c_native_scalar_primitives {
 					data_addr := data_v.as_pointer().addr
 					arr_len := len_v.as_int()
+					esize := if elem_size_v.type == .int {
+						elem_size_v.as_int()
+					} else {
+						bc.c_sizeof_value
+					}
 					if data_addr != 0 && arr_len > 0 {
 						for i := 0; i < arr_len; i++ {
-							p := voidptr(data_addr + u64(i) * u64(bc.c_sizeof_value))
+							p := voidptr(data_addr + u64(i) * u64(esize))
 							el := unsafe { *(&bc.Value(p)) }
 							m.gc_mark(el)
 						}
@@ -524,6 +531,7 @@ pub fn (m &Memory) value_add(l bc.Value, r bc.Value) bc.Value {
 			return m.concat_w_strings(ls, r.as_struct().wstring_to_vstring())
 		}
 		rs := r.string()
+		// TODO: 'mon' + 'key' will/should be invalid W ASAP
 		result := m.concat_w_strings(ls, rs)
 		unsafe { rs.free() }
 		return result

@@ -7,6 +7,7 @@ module cat
 import w
 import w.ast
 import w.token
+import w.types
 
 // Expressions
 
@@ -33,6 +34,10 @@ fn ast_addr_of(mut a ast.AST, inner ast.ExprId, pos w.Pos) ast.ExprId {
 fn ast_deref(mut a ast.AST, ident_name string, scope_id string, pos w.Pos) ast.ExprId {
 	inner := ast_ident(mut a, ident_name, scope_id, pos)
 	return ast_addr_of(mut a, ast_addr_of(mut a, inner, pos), pos)
+}
+
+fn ast_cast(mut a ast.AST, type types.Type, inner ast.ExprId, pos w.Pos) ast.ExprId {
+	return a.make_expr(ast.CastExpr{ pos: pos, type: type, expr: inner })
 }
 
 fn ast_member(mut a ast.AST, left ast.ExprId, ident string, scope_id string, pos w.Pos) ast.ExprId {

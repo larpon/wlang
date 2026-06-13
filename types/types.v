@@ -267,14 +267,12 @@ pub fn primitive(t w.Type) Primitive {
 	assert t in w.c_primitives
 	return Primitive{
 		type: t
-		// TODO: size: ?
 	}
 }
 
 pub struct Primitive {
 pub:
 	type w.Type
-	size u8
 pub mut:
 	refs u8
 }
@@ -357,6 +355,15 @@ pub fn (t Type) unwrap_alias() Type {
 		return t.target_type.unwrap_alias()
 	}
 	return t
+}
+
+// native_scalar_wtype returns the primitive kind of `t` when it is a scalar primitive stored in native (C-ABI) layout. `none` otherwise.
+pub fn (t Type) native_scalar_wtype() ?w.Type {
+	base := t.unwrap_alias().default_type()
+	if !base.is_ref() && base is Primitive && base.type in w.c_native_scalar_primitives {
+		return base.type
+	}
+	return none
 }
 
 // can_be_assigned_to returns `true` if type `actual` can be assigned to type `expected`.
