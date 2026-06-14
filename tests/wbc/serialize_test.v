@@ -248,7 +248,7 @@ fn process_wbc_file(job FileJob) FileResult {
 		map[string]string{}
 	}
 	expects_compile_fail := rel in wbc_compile_fail_expected
-	closure, facts, memory := code.compile(
+	closure, mut facts, mut memory := code.compile(
 		input:     w_in
 		parallel:  false
 		defines:   defines
@@ -274,18 +274,24 @@ fn process_wbc_file(job FileJob) FileResult {
 		}
 	}
 	bytes := wbc.save(closure, facts.code.has_context, memory) or {
+		memory.shutdown()
+		facts.free()
 		return FileResult{
 			rel:          rel
 			save_failure: '${rel}\n    ${err.msg()}'
 		}
 	}
+	memory.shutdown()
+	facts.free()
 	mut load_mem := &vm.Memory{}
 	_ := wbc.load(bytes, mut load_mem) or {
+		load_mem.shutdown()
 		return FileResult{
 			rel:          rel
 			load_failure: '${rel}\n    ${err.msg()}'
 		}
 	}
+	load_mem.shutdown()
 
 	if rel in wbc_run_ignore {
 		return FileResult{

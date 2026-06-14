@@ -1020,6 +1020,9 @@ fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId)
 	code_ast_clone.body << code_ast_clone.make_stmt(ast.ExprStmt{
 		expr: cond
 	})
+	defer {
+		code_ast_clone.free()
+	}
 	nc.init(.script)
 	nc.compile(code_ast_clone)!
 	closure := bc.Closure{
@@ -1241,6 +1244,9 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 			code_ast_clone.body << code_ast_clone.make_stmt(ast.ExprStmt{
 				expr: expr.expr // the call expr id
 			})
+			defer {
+				code_ast_clone.free()
+			}
 
 			nc.init(.script)
 			nc.compile(code_ast_clone)!
@@ -1332,6 +1338,9 @@ fn (mut c Cat) comptime_eval_block_to_literal(mut code_ast ast.AST, result_expr 
 	code_ast_clone.body << code_ast_clone.make_stmt(ast.ExprStmt{
 		expr: result_expr
 	})
+	defer {
+		code_ast_clone.free()
+	}
 
 	nc.init(.script)
 	nc.compile(code_ast_clone)!

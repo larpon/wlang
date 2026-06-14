@@ -146,6 +146,7 @@ pub fn compile(config Config) !(Closure, &Facts, &vm.Memory) {
 		return error(w_errors.trim('\n'))
 	}
 	c.shutdown()
+	code_ast.free()
 
 	return Closure{
 		fun: Fn{
@@ -159,8 +160,10 @@ pub fn compile(config Config) !(Closure, &Facts, &vm.Memory) {
 
 // save compiles `config.input` and returns the program serialized as `.wbc` bytes.
 pub fn save(config Config) !WByteCode {
-	closure, facts, memory := compile(config)!
-	return wbc.save(closure, facts.code.has_context, memory)!
+	closure, facts, mut memory := compile(config)!
+	bytes := wbc.save(closure, facts.code.has_context, memory)!
+	memory.shutdown()
+	return bytes
 }
 
 // load loads a `.wbc` byte buffer and returns a VM ready to run.

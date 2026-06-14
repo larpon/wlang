@@ -206,6 +206,11 @@ pub fn (mut v VM) shutdown() {
 	v.free_addr_of_entries()
 	v.init()
 	v.memory_ptr.shutdown()
+	unsafe {
+		v.globals.free()
+		v.writeback_queue.free()
+		v.free_pool.free()
+	}
 }
 
 pub fn (mut v VM) gc_pass() {

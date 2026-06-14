@@ -22,12 +22,18 @@ fn run(file string) ! {
 		type:   .file
 	}
 
-	r, v, facts := code.interpret(
+	r, mut v, mut facts := code.interpret(
 		vm_config: vm.Config{
 			std: w.Std.err // Avoids noisy W `println` output
 		}
 		input:     input
 	) or { return error('code interpret failed: ${err.msg()}') }
+	defer {
+		facts.free()
+	}
+	defer {
+		v.shutdown()
+	}
 	if v.errors.len > 0 {
 		mut w_errors := ''
 		for error in v.errors {

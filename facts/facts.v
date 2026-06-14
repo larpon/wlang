@@ -269,6 +269,26 @@ pub fn Facts.new() &Facts {
 	return f
 }
 
+pub fn (mut f Facts) free() {
+	unsafe {
+		for _, s in f.scopes {
+			mut sc := s
+			sc.objects.free()
+			free(sc)
+		}
+		f.scopes.free()
+		for _, mut m in f.modules {
+			m.free()
+		}
+		f.modules.free()
+		f.defines.free()
+		f.access_table.free()
+		f.vm_struct_method_index.free()
+		f.inputs.free()
+		free(f)
+	}
+}
+
 pub fn (mut f Facts) scope(key ScopeKey) &Scope {
 	k := key.id()
 	return f.scopes[k] or {

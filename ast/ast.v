@@ -52,6 +52,15 @@ pub fn (mut a AST) init_pools() {
 	a.stmts << Stmt(ErrorStmt{})
 }
 
+pub fn (mut a AST) free() {
+	unsafe {
+		a.exprs.free()
+		a.stmts.free()
+		a.body.free()
+		a.errors.free()
+	}
+}
+
 pub fn (mut a AST) make_expr(expr Expr) ExprId {
 	a.exprs << expr
 	return ExprId(u32(a.exprs.len - 1))
