@@ -62,11 +62,9 @@ runtime string interpolation should not be done in the VM. add a CAT rewrite/des
 
 * rename `fn (a &array) push(val &void)` to `__push` ..
 * rename `cmd/w.v` / `cmd/w` to `cmd/wlang`
-* memory leaks are high with some of these tests:
+* memory usage/leaks are extremely high with these tests:
 ```
- OK    [ 97/101] C:   271.0 ms, R:  6059.618 ms /home/lmp/Projects/vdev/w/tests/vm_gc_none_leak_1_test.v
  OK    [ 98/101] C:   740.6 ms, R: 12043.241 ms /home/lmp/Projects/vdev/w/tests/vm/vm_test.v
- OK    [ 99/101] C:   246.3 ms, R:  9046.669 ms /home/lmp/Projects/vdev/w/tests/vm_gc_none_leak_2_test.v
  OK    [101/101] C:   818.2 ms, R: 12542.033 ms /home/lmp/Projects/vdev/w/tests/wbc/serialize_test.v
 ```
 * delete_indicies is unused??
