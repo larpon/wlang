@@ -37,9 +37,17 @@ fn memmove(dest &void, src &void, n isize) &void {
 // C signature: `void *memset(void *dest, int c, size_t n);`
 fn c_memset(dest &void, c int, n isize) &void $foreign libc 'memset'
 
+fn memset(dest &void, c int, n isize) &void {
+  return c_memset(dest, c, n)
+}
+
 // c_memcmp returns <0, 0, or >0 depending on byte-wise compare of `a` vs `b` (libc `memcmp`).
 // C signature: `int memcmp(const void *a, const void *b, size_t n);`
 fn c_memcmp(a &void, b &void, n isize) int $foreign libc 'memcmp'
+
+fn memcmp(a &void, b &void, n isize) int {
+  return c_memcmp(a, b, n)
+}
 
 // NOTE: no_v_gc_shim is sat either via user `-d ...` OR implicitly if V is compiled with `-gc none` ...
 // TODO: Part of the ongoing process to get out of GC hell...
