@@ -432,6 +432,7 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 		buffer:   input_u8.buffer_u8
 	)
 	tokens := l.lex_all()
+	defer { unsafe { tokens.free() } }
 	if l.errors.len > 0 {
 		mut w_errors := ''
 		for lex_err in l.errors {
@@ -1109,6 +1110,7 @@ fn (mut c Cat) comptime_load(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast
 		buffer:   input_u8.buffer_u8
 	)
 	tokens := l.lex_all()
+	defer { unsafe { tokens.free() } }
 	if l.errors.len > 0 {
 		mut w_errors := ''
 		for err_item in l.errors {

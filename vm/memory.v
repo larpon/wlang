@@ -37,9 +37,13 @@ fn (m &Memory) alloc(size int, kind bc.ValueType) voidptr {
 }
 
 pub fn (mut m Memory) shutdown() {
-	m.marked.clear()
-	m.reclaim_unmarked()
-	m.blocks.clear()
+	unsafe {
+		m.marked.clear()
+		m.reclaim_unmarked()
+		m.marked.free()
+		m.blocks.free()
+	}
+	// m.blocks.clear()
 }
 
 @[inline]

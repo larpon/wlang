@@ -81,6 +81,7 @@ pub fn compile(config Config) !(Closure, &Facts, &vm.Memory) {
 
 	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, wtrace: wtrace)
 	tokens := l.lex_all()
+	// NOTE: do not do `defer { unsafe { tokens.free() } }` here, it makes running `VFLAGS="-gc none" v test .` flaky...
 	if l.errors.len > 0 {
 		mut w_errors := ''
 		for error in l.errors {
