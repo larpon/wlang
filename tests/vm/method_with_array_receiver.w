@@ -14,6 +14,10 @@ fn (items []Item) total_weight() f32 {
 	return total
 }
 
+fn (items []Item) add_one(w f32) {
+	items << Item{weight: w}
+}
+
 fn main() {
 	items := []Item{}
 	items << Item{weight: 0.5}
@@ -24,4 +28,8 @@ fn main() {
 
 	diff := items.total_weight() - 0.75
 	assert diff > -0.0001 && diff < 0.0001
+
+	items.add_one(1.0)
+	assert items.len == 3
+	assert items[2].weight == 1.0
 }

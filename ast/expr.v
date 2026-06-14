@@ -182,7 +182,6 @@ pub fn (e &Expr) lookup_ident(a &AST, ident string) ?Expr {
 			if e.len != c_nothing {
 				return a.expr(e.len).lookup_ident(a, ident)
 			}
-			return none
 		}
 		MapInitExpr {
 			for kv_pair in e.kv_exprs {
@@ -192,17 +191,9 @@ pub fn (e &Expr) lookup_ident(a &AST, ident string) ?Expr {
 					return expr
 				}
 			}
-			if e.init != c_nothing {
-				if expr := a.expr(e.init).lookup_ident(a, ident) {
-					return expr
-				}
+			if e.allocator != c_nothing {
+				return a.expr(e.allocator).lookup_ident(a, ident)
 			}
-			if e.cap != c_nothing {
-				if expr := a.expr(e.cap).lookup_ident(a, ident) {
-					return expr
-				}
-			}
-			return a.expr(e.len).lookup_ident(a, ident)
 		}
 		CompTimeExpr {
 			return a.expr(e.expr).lookup_ident(a, ident)
@@ -515,9 +506,7 @@ pub mut:
 	key_type   types.Type
 	value_type types.Type
 	kv_exprs   []KeyValueExpr
-	init       ExprId // 0 = none
-	cap        ExprId // 0 = none
-	len        ExprId
+	allocator  ExprId
 }
 
 pub fn gen_string_key_value_expr(mut a AST, ident string, scope_id string, value ExprId) KeyValueExpr {
@@ -877,6 +866,13 @@ pub fn type_default_value_expr(mut a AST, type types.Type, origin_scope_id strin
 			a.make_expr(ArrayInitExpr{
 				type:     type.value_type
 				is_fixed: false
+			})
+		}
+		types.Map {
+			// NOTE: empty map `#[K]V{}`. CAT should desugar it to `__new_map(...)`
+			a.make_expr(MapInitExpr{
+				key_type:   type.key_type
+				value_type: type.value_type
 			})
 		}
 		types.Struct, types.Union {

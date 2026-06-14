@@ -64,7 +64,17 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 			}
 		}
 		ast.MapInitExpr {
-			return error('(${@FILE_LINE}) type inference for MapInitExpr is not implemented')
+			mut key_type := expr.key_type
+			mut value_type := expr.value_type
+			if expr.kv_exprs.len > 0 {
+				kv := expr.kv_exprs[0]
+				key_type = c.infer_type_from_expr(code_ast, key, code_ast.expr(kv.key))!
+				value_type = c.infer_type_from_expr(code_ast, key, code_ast.expr(kv.value))!
+			}
+			return types.Type(types.Map{
+				key_type:   key_type
+				value_type: value_type
+			})
 		}
 		ast.IdentExpr {
 			ident_key := ScopeKey.from_id(expr.scope_id)
@@ -221,8 +231,25 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 					if v := var_opt {
 						recv_type := c.resolve_type(v.type, key)
 						if recv_type is types.FixedArray || recv_type is types.Array {
-							if mid := c.facts.scope_id_of_user_array_method(key, recv_type.ident(),
-								callee.ident)
+							if mid := c.facts.scope_id_of_user_array_method(key, c.concrete_container_ident(recv_type,
+								key), callee.ident)
+							{
+								mid_key := ScopeKey.from_id(mid.all_before_last('.'))
+								mt_opt, _ := c.facts.find_type(callee.ident, mid_key,
+									var_refs: false
+								)
+								if mt := mt_opt {
+									if mt is types.FnType {
+										if rt := mt.return_type {
+											return c.resolve_type(rt, key)
+										}
+									}
+								}
+							}
+						}
+						if recv_type is types.Map {
+							if mid := c.facts.scope_id_of_user_map_method(key, c.concrete_container_ident(recv_type,
+								key), callee.ident)
 							{
 								mid_key := ScopeKey.from_id(mid.all_before_last('.'))
 								mt_opt, _ := c.facts.find_type(callee.ident, mid_key,
@@ -409,6 +436,9 @@ fn (c &Cat) infer_index_expr(code_ast &ast.AST, key ScopeKey, expr ast.IndexExpr
 		return resolved.value_type
 	}
 	if resolved is types.FixedArray {
+		return resolved.value_type
+	}
+	if resolved is types.Map {
 		return resolved.value_type
 	}
 	if resolved.is_ref() {

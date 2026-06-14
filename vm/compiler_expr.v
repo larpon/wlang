@@ -693,6 +693,33 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 								panic('(${@FILE_LINE}) builtin "array" should be a struct type')
 							}
 						}
+					} else if obj_type is types.Map {
+						// Look up user methods on `#[K]V` first (registered at `<scope>.#[K]V.<m>`),
+						// then fall back to the builtin `map` struct's fields/methods.
+						mut mfacts := c.facts()
+						if global_index := mfacts.find_user_map_method_global_index(ScopeKey.from_id(expr.scope_id),
+							obj_type.ident(), ident)
+						{
+							c.emit_get_global(global_index, expr.pos)
+						} else {
+							map_type_opt, map_scope := mfacts.find_type_or_error(w.c_builtin_map_ident,
+								ScopeKey.from_id(expr.scope_id)) or {
+								panic('(${@FILE_LINE}) could not find builtin "map" type: ${err.msg()}')
+							}
+							if map_type_opt is types.Struct {
+								if map_type_opt.has_field(ident) {
+									c.expr(expr.left)
+									c.emit_constant(c.memory().w_string_value(ident))
+									c.emit_op(.member_get)
+								} else {
+									method_scope_id := '${map_scope.name}.${w.c_builtin_map_ident}.${ident}'
+									global_index := mfacts.vm_struct_method_index_get(method_scope_id)
+									c.emit_get_global(global_index, expr.pos)
+								}
+							} else {
+								panic('(${@FILE_LINE}) builtin "map" should be a struct type')
+							}
+						}
 					} else if obj_type is types.Alias {
 						c.emit_alias_member(obj_type, expr, ident)
 					} else if obj_type is types.String {
@@ -944,12 +971,7 @@ or how much can be done at run time...')
 			}
 		}
 		ast.MapInitExpr {
-			assert expr.kv_exprs.len <= 255, 'TODO: map length'
-			for kv_pair in expr.kv_exprs {
-				c.expr(kv_pair.key)
-				c.expr(kv_pair.value)
-			}
-			c.emit_op_byte(.map, u8(expr.kv_exprs.len))
+			panic('(${@FILE_LINE}) MapInitExpr should have been desugared by `rewrite_map_exprs`')
 		}
 		ast.IndexExpr {
 			c.expr(expr.left)

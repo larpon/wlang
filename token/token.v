@@ -99,7 +99,7 @@ pub enum Kind as u16 {
 	left_shift           // <<
 	right_shift          // >>
 	unsigned_right_shift // >>>
-	// not_in                      // !in
+	not_in               // !in
 	// not_is                      // !is
 	assign                      // =
 	decl_assign                 // :=
@@ -234,7 +234,7 @@ fn init() {
 // Representation of highest and lowest precedence
 pub enum Precedence {
 	lowest
-	// in_as
+	in_as   // in !in
 	assign  // = += -= *= /=
 	cond    // || &&
 	eq      // == !=
@@ -300,7 +300,10 @@ pub fn (k Kind) precedence() Precedence {
 			.assign
 		}
 		// .mult_assign { .assign }
-		// .key_in, .not_in, .key_as, .key_is, .not_is { .in_as }
+		.key_in, .not_in {
+			.in_as
+		}
+		// .key_as, .key_is, .not_is { .in_as }
 		.and, .or {
 			.cond
 		}

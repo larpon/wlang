@@ -287,14 +287,8 @@ fn (a &AST) dump_expr(id ExprId, depth int, label string) {
 				}
 				eprintln('${ind}    ]')
 			}
-			if expr.init != c_nothing {
-				a.dump_expr(expr.init, depth + 1, 'init: ')
-			}
-			if expr.cap != c_nothing {
-				a.dump_expr(expr.cap, depth + 1, 'cap: ')
-			}
-			if expr.len != c_nothing {
-				a.dump_expr(expr.len, depth + 1, 'len: ')
+			if expr.allocator != c_nothing {
+				a.dump_expr(expr.allocator, depth + 1, 'allocator: ')
 			}
 			eprintln('${ind}}')
 		}

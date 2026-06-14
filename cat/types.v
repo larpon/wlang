@@ -439,12 +439,12 @@ fn (mut c Cat) error_type(mut code_ast ast.AST, msg string, error_config w.WErro
 }
 
 // TODO: this method is no doubt a bit stupid for what it is currently used for (20260519)
-fn (c &Cat) builtin_array_member_kind(name string, from_key ScopeKey) ?string {
+fn (c &Cat) builtin_array_member_kind(name string, from_key ScopeKey) ?w.MemberKind {
 	array_type_opt, array_scope := c.facts.find_type(w.c_builtin_array_ident, from_key)
 	if t := array_type_opt {
 		if t is types.Struct {
 			if t.has_field(name) {
-				return 'field'
+				return .field
 			}
 		}
 	}
@@ -452,7 +452,28 @@ fn (c &Cat) builtin_array_member_kind(name string, from_key ScopeKey) ?string {
 		method_scope_id := '${array_scope.name}.${w.c_builtin_array_ident}'
 		if scope := c.facts.scopes[method_scope_id] {
 			if scope.find(name) != none {
-				return 'method'
+				return .method
+			}
+		}
+	}
+	return none
+}
+
+// builtin_map_member_kind returns `.field`/`.method` if `name` is a builtin `map` member, `none` otherwise
+fn (c &Cat) builtin_map_member_kind(name string, from_key ScopeKey) ?w.MemberKind {
+	map_type_opt, map_scope := c.facts.find_type(w.c_builtin_map_ident, from_key)
+	if t := map_type_opt {
+		if t is types.Struct {
+			if t.has_field(name) {
+				return .field
+			}
+		}
+	}
+	if map_scope != unsafe { nil } {
+		method_scope_id := '${map_scope.name}.${w.c_builtin_map_ident}'
+		if scope := c.facts.scopes[method_scope_id] {
+			if scope.find(name) != none {
+				return .method
 			}
 		}
 	}
@@ -771,6 +792,15 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 			return
 		}
 	}
+	// NOTE: User methods live at `<scope>.#[K]V`. builtin `map` struct methods live at `<scope>.map`.
+	if fn_expr.is_method && receiver_base_ident.starts_with('#[') {
+		if member_kind := c.builtin_map_member_kind(stmt.ident, scope_key) {
+			c.error_type(mut code_ast, 'method "${stmt.ident}" on `${receiver_base_ident}` shadowing of builtin ${member_kind} `map.${stmt.ident}` is not allowed',
+				pos: stmt.pos
+			)
+			return
+		}
+	}
 	target_scope_key := if fn_expr.is_method {
 		if receiver_base_ident == '' {
 			scope_key
@@ -867,7 +897,7 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 			ident:    receiver.type.ident(ptr: false)
 		}
 		body_scope.insert_var(receiver.ident, if receiver.type is types.Array
-			|| receiver.type is types.FixedArray {
+			|| receiver.type is types.FixedArray || receiver.type is types.Map {
 			types.Type(receiver.type)
 		} else {
 			types.Type(base_tref).with_refs(receiver.type.refs())
@@ -1168,6 +1198,8 @@ fn (mut c Cat) collect_decl_deps_expr(code_ast &ast.AST, expr_id ast.ExprId, cal
 				c.collect_decl_deps_expr(code_ast, kv.key, caller_fqi, decl_scope, ident_deps)
 				c.collect_decl_deps_expr(code_ast, kv.value, caller_fqi, decl_scope, ident_deps)
 			}
+			c.collect_decl_deps_expr(code_ast, expr.allocator, caller_fqi, decl_scope,
+				ident_deps)
 		}
 		ast.IfExpr {
 			c.collect_decl_deps_expr(code_ast, expr.cond, caller_fqi, decl_scope, ident_deps)
@@ -1360,6 +1392,15 @@ fn (mut c Cat) inject_method_receivers_in_expr(mut code_ast ast.AST, expr_id ast
 			}
 			if expr.len != ast.c_nothing {
 				c.inject_method_receivers_in_expr(mut code_ast, expr.len)
+			}
+			if expr.allocator != ast.c_nothing {
+				c.inject_method_receivers_in_expr(mut code_ast, expr.allocator)
+			}
+		}
+		ast.MapInitExpr {
+			for kv in expr.kv_exprs {
+				c.inject_method_receivers_in_expr(mut code_ast, kv.key)
+				c.inject_method_receivers_in_expr(mut code_ast, kv.value)
 			}
 			if expr.allocator != ast.c_nothing {
 				c.inject_method_receivers_in_expr(mut code_ast, expr.allocator)
@@ -1581,7 +1622,22 @@ fn (c &Cat) resolve_method_fn_type(code_ast &ast.AST, scope_id string, callee as
 	receiver_type := c.infer_type_from_expr(code_ast, key, left_expr) or { return none }
 	resolved := c.resolve_type(receiver_type.default_type(), key)
 	if resolved is types.Array || resolved is types.FixedArray {
-		if mid := c.facts.scope_id_of_user_array_method(key, resolved.ident(), callee.ident) {
+		if mid := c.facts.scope_id_of_user_array_method(key, c.concrete_container_ident(resolved,
+			key), callee.ident)
+		{
+			ms_key := ScopeKey.from_id(mid.all_before_last('.'))
+			if t_opt, _ := c.facts.find_type_or_error(callee.ident, ms_key, var_refs: false) {
+				ft := t_opt.unwrap_alias()
+				if ft is types.FnType {
+					return ft
+				}
+			}
+		}
+	}
+	if resolved is types.Map {
+		if mid := c.facts.scope_id_of_user_map_method(key, c.concrete_container_ident(resolved,
+			key), callee.ident)
+		{
 			ms_key := ScopeKey.from_id(mid.all_before_last('.'))
 			if t_opt, _ := c.facts.find_type_or_error(callee.ident, ms_key, var_refs: false) {
 				ft := t_opt.unwrap_alias()

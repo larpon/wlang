@@ -310,9 +310,10 @@ fn (mut c Cat) rewrite_array_alias_init(mut code_ast ast.AST, id ast.ExprId, ini
 // `a[i] = elem` -> `a.set(i, &elem)`
 fn (mut c Cat) rewrite_array_exprs(mut code_ast ast.AST) {
 	elem_size := bc.c_sizeof_value
-	mut counter := 0
 
+	mut counter := c.desugar_counter
 	c.rewrite_array_stmts(mut code_ast, mut code_ast.body, elem_size, mut &counter)
+	c.desugar_counter = counter
 }
 
 fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, elem_size int, mut counter &int) {
@@ -733,6 +734,14 @@ fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.E
 		ast.UnionOrStructInitExpr {
 			for field in expr.fields {
 				stmts << c.extract_array_inits_from_expr(mut code_ast, field.value, scope_id,
+					elem_size, mut counter)
+			}
+		}
+		ast.MapInitExpr {
+			for kv in expr.kv_exprs {
+				stmts << c.extract_array_inits_from_expr(mut code_ast, kv.key, scope_id,
+					elem_size, mut counter)
+				stmts << c.extract_array_inits_from_expr(mut code_ast, kv.value, scope_id,
 					elem_size, mut counter)
 			}
 		}
@@ -1338,6 +1347,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		}
 		c.inject_method_receivers(mut mod_ast, mod_ast.body)
 		c.rewrite_array_exprs(mut mod_ast)
+		c.rewrite_map_exprs(mut mod_ast)
 		c.rewrite_heap_struct_inits(mut mod_ast)
 		c.facts.modules[mod_alias] = mod_ast
 	}
@@ -1345,6 +1355,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	c.rewrite_alias_calls(mut code_ast)
 	c.rewrite_defer_stmts(mut code_ast)
 	c.rewrite_array_exprs(mut code_ast)
+	c.rewrite_map_exprs(mut code_ast)
 	c.rewrite_heap_struct_inits(mut code_ast)
 	mut method_recv_counter := 0
 	code_ast.body = c.rewrite_method_receivers(mut code_ast, code_ast.body, mut &method_recv_counter)
@@ -1549,36 +1560,43 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		}
 
 		// Scan expressions for references to builtins from included scopes
-		mut included_scopes := []string{}
-		for ident, _ in needed_bi_idents {
-			if ssk := bi_fn_by_ident[ident] {
-				included_scopes << ssk
-			}
-		}
-		for sb_id in script_body {
-			sb_stmt := code_ast.stmt(sb_id)
-			if sb_stmt is ast.DeclStmt {
-				sb_fn := code_ast.expr(sb_stmt.value)
-				if sb_fn is ast.FnExpr {
-					included_scopes << sb_fn.scope_id()
+		for {
+			mut included_scopes := []string{}
+			for ident, _ in needed_bi_idents {
+				if ssk := bi_fn_by_ident[ident] {
+					included_scopes << ssk
 				}
 			}
-		}
-		mut scope_prefixes := []string{cap: included_scopes.len}
-		for inc_scope in included_scopes {
-			scope_prefixes << '${inc_scope}.'
-		}
-		for i := 1; i < code_ast.exprs.len; i++ {
-			e := code_ast.exprs[i]
-			if e is ast.IdentExpr {
-				if e.value in bi_fn_by_ident && e.value !in needed_bi_idents {
-					for j, inc_scope in included_scopes {
-						if e.scope_id == inc_scope || e.scope_id.starts_with(scope_prefixes[j]) {
-							needed_bi_idents[e.value] = true
-							break
+			for sb_id in script_body {
+				sb_stmt := code_ast.stmt(sb_id)
+				if sb_stmt is ast.DeclStmt {
+					sb_fn := code_ast.expr(sb_stmt.value)
+					if sb_fn is ast.FnExpr {
+						included_scopes << sb_fn.scope_id()
+					}
+				}
+			}
+			mut scope_prefixes := []string{cap: included_scopes.len}
+			for inc_scope in included_scopes {
+				scope_prefixes << '${inc_scope}.'
+			}
+			mut added := false
+			for i := 1; i < code_ast.exprs.len; i++ {
+				e := code_ast.exprs[i]
+				if e is ast.IdentExpr {
+					if e.value in bi_fn_by_ident && e.value !in needed_bi_idents {
+						for j, inc_scope in included_scopes {
+							if e.scope_id == inc_scope || e.scope_id.starts_with(scope_prefixes[j]) {
+								needed_bi_idents[e.value] = true
+								added = true
+								break
+							}
 						}
 					}
 				}
+			}
+			if !added {
+				break
 			}
 		}
 

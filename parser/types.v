@@ -95,6 +95,23 @@ pub fn (mut p Parser) type() types.Type {
 			return err
 		}
 		return p.make_fixed_array_type(size_expr, value_type)
+	} else if p.match(.hash) {
+		p.expect(.lsbr) or {
+			return p.error_type('(${@FILE_LINE}) expected "[" after "#" in map type: ${err.msg()}',
+				pos: pos
+			)
+		}
+		key_type := p.type()
+		p.expect(.rsbr) or {
+			return p.error_type('(${@FILE_LINE}) expected "]" after map key type: ${err.msg()}',
+				pos: pos
+			)
+		}
+		value_type := p.type()
+		return types.Map{
+			key_type:   key_type
+			value_type: value_type
+		}
 	}
 	mut primitive_type := w.Type.unknown
 	// Prefix/NUD

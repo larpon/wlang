@@ -41,6 +41,10 @@ fn (mut p Parser) register_token_lookups() {
 	p.register_infix(.or, infix_expr)
 	// p.register_infix(.dot_dot, .logical, range_expr)
 
+	// Membership (`k in m` / `k !in m`)
+	p.register_infix(.key_in, infix_expr)
+	p.register_infix(.not_in, infix_expr)
+
 	// Relational
 	p.register_infix(.lt, infix_expr)
 	p.register_infix(.le, infix_expr)

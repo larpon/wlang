@@ -670,7 +670,29 @@ fn (mut p Parser) fn_expr_starts_method_receiver() bool {
 	for tok.kind == .amp {
 		tok, idx = p.peek_over(1, idx)
 	}
-	if tok.kind == .lsbr {
+	if tok.kind == .hash {
+		// Map receiver `#[K]V`: skip `#`, scan the `[K]` bracket group (supports nested
+		// brackets), then land on the (single-token) value type, mirroring the array case below.
+		tok, idx = p.peek_over(1, idx) // `#` -> `[`
+		if tok.kind != .lsbr {
+			return false
+		}
+		mut depth := 1
+		for depth > 0 {
+			tok, idx = p.peek_over(1, idx)
+			match tok.kind {
+				.lsbr { depth++ }
+				.rsbr { depth-- }
+				.eof { return false }
+				else {}
+			}
+		}
+		tok, idx = p.peek_over(1, idx)
+		// `#[K]&V` / `#[K]&&V` / ...
+		for tok.kind == .amp {
+			tok, idx = p.peek_over(1, idx)
+		}
+	} else if tok.kind == .lsbr {
 		// NOTE: this is a workaround for fixed-size array receivers:
 		// Scan to the matching `]` (skip any length expression, support nested brackets).
 		mut depth := 1
@@ -743,6 +765,11 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		receiver_type = p.type()
 		if receiver_type.is_ref() && receiver_type is types.Array {
 			return p.error_expr('method receiver cannot be `&[]Type`. Arrays are always passed by reference, use `[]Type` instead',
+				pos: receiver_type_start
+			)
+		}
+		if receiver_type.is_ref() && receiver_type is types.Map {
+			return p.error_expr('method receiver cannot be `&#[K]V`. Maps are always passed by reference, use `#[K]V` instead',
 				pos: receiver_type_start
 			)
 		}
@@ -1332,6 +1359,7 @@ pub fn (mut p Parser) map_init_expr() ast.ExprId {
 	mut key_type := types.c_type_unknown
 	mut value_type := types.c_type_unknown
 	mut kv_exprs := []ast.KeyValueExpr{}
+	mut alloc_expr := ast.ExprId(0)
 
 	// #{...}
 	if p.match(.lcbr) {
@@ -1386,11 +1414,32 @@ pub fn (mut p Parser) map_init_expr() ast.ExprId {
 				pos: start_pos.extend(p.cur().pos())
 			)
 		}
-		// TODO: initializer
-
+		// `#[K]V{allocator: <expr>}` - only `allocator:` is accepted
+		for !p.check(.rcbr) && !p.done() {
+			if p.cur().kind != .ident || p.peek(1).kind != .colon {
+				return p.error_expr('(${@FILE_LINE}) explicit "#[K]V{}" map init expects `allocator: <expr>` or an empty `{}`; got ".${p.cur().kind}"',
+					pos: start_pos.extend(p.cur().pos())
+				)
+			}
+			key_tok := p.cur()
+			p.next() // ident
+			p.next() // colon
+			value := p.expr(.lowest)
+			if key_tok.lexeme == w.c_map_allocator_field {
+				alloc_expr = value
+			} else {
+				p.ast.errors << w.make_error(.parser, 'explicit "#[K]V{}" map init only accepts `allocator:` (not `${key_tok.lexeme}:`); V supports no map init parameters',
+					pos: start_pos.extend(key_tok.pos())
+				)
+			}
+			if p.match(.comma) {
+				continue
+			}
+			break
+		}
 		// NOTE: no "p.expect(.rcbr) or { ... }" here since the caller (primary_expr) does a p.next()...
 		if !p.check(.rcbr) {
-			return p.error_expr('(${@FILE_LINE}) could not parse end of empty map init expression: expected "}" got ".${p.cur().kind}"',
+			return p.error_expr('(${@FILE_LINE}) could not parse end of map init expression: expected "}" got ".${p.cur().kind}"',
 				pos: start_pos.extend(p.cur().pos())
 			)
 		}
@@ -1401,13 +1450,7 @@ pub fn (mut p Parser) map_init_expr() ast.ExprId {
 		key_type:   key_type
 		value_type: value_type
 		kv_exprs:   kv_exprs
-		// init  ExprId
-		// cap   ExprId
-		len: p.ast.make_expr(ast.BasicLitExpr{
-			pos:   start_pos
-			kind:  .integer
-			value: '${kv_exprs.len}'
-		})
+		allocator:  alloc_expr
 	})
 }
 

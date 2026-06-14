@@ -163,9 +163,7 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 				key_type:   e.key_type
 				value_type: e.value_type
 				kv_exprs:   kv_exprs
-				init:       e.init.offset(expr_off)
-				cap:        e.cap.offset(expr_off)
-				len:        e.len.offset(expr_off)
+				allocator:  e.allocator.offset(expr_off)
 			})
 		}
 		InfixExpr {
@@ -438,18 +436,13 @@ pub fn (mut a AST) delete_expr(id ExprId) {
 			for eid in expr.exprs {
 				a.delete_expr(eid)
 			}
-			a.delete_expr(expr.init)
-			a.delete_expr(expr.cap)
-			a.delete_expr(expr.len)
 		}
 		MapInitExpr {
 			for kv in expr.kv_exprs {
 				a.delete_expr(kv.key)
 				a.delete_expr(kv.value)
 			}
-			a.delete_expr(expr.init)
-			a.delete_expr(expr.cap)
-			a.delete_expr(expr.len)
+			a.delete_expr(expr.allocator)
 		}
 		InfixExpr, AssignExpr {
 			a.delete_expr(expr.left)

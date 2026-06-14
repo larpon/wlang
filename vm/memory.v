@@ -103,11 +103,6 @@ pub fn (mut m Memory) gc_mark(v bc.Value) {
 				}
 			}
 		}
-		.map {
-			for _, vv in v.as_map().m {
-				m.gc_mark(vv)
-			}
-		}
 		.fixed_array {
 			for el in v.as_fixed_array().elements {
 				m.gc_mark(el)
@@ -351,13 +346,6 @@ pub fn (m &Memory) make_value[T](x T) bc.Value {
 				ref: memory_box(m, x, .enum)
 			}
 		}
-	} $else $if T is bc.Map {
-		return bc.Value{
-			type:  .map
-			value: bc.ValueValue{
-				ref: memory_box(m, x, .map)
-			}
-		}
 	} $else $if T is bc.FixedArray {
 		return bc.Value{
 			type:  .fixed_array
@@ -457,6 +445,9 @@ pub fn (m &Memory) deep_copy(v bc.Value) bc.Value {
 	return match v.type {
 		.struct {
 			s := v.as_struct()
+			if s.is_builtin_that_should_be_passed_as_reference() {
+				return v
+			}
 			mut new_fields := []bc.StructField{cap: s.fields.len}
 			for f in s.fields {
 				new_fields << bc.StructField{
@@ -484,16 +475,6 @@ pub fn (m &Memory) deep_copy(v bc.Value) bc.Value {
 			m.make_value(bc.Union{
 				ident: u.ident
 				value: m.deep_copy(u.value)
-			})
-		}
-		.map {
-			hm := v.as_map()
-			mut new_m := map[string]bc.Value{}
-			for k, val in hm.m {
-				new_m[k] = m.deep_copy(val)
-			}
-			m.make_value(bc.Map{
-				m: new_m
 			})
 		}
 		.fn {

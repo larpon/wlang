@@ -40,6 +40,24 @@ fn ast_cast(mut a ast.AST, type types.Type, inner ast.ExprId, pos w.Pos) ast.Exp
 	return a.make_expr(ast.CastExpr{ pos: pos, type: type, expr: inner })
 }
 
+// ast_value_deref builds `*inner` (value dereference of a pointer expression).
+fn ast_value_deref(mut a ast.AST, inner ast.ExprId, pos w.Pos) ast.ExprId {
+	return a.make_expr(ast.PrefixExpr{
+		pos:      pos
+		operator: token.make(.star, '*', pos)
+		right:    inner
+	})
+}
+
+// ast_not builds `!inner` (boolean negation).
+fn ast_not(mut a ast.AST, inner ast.ExprId, pos w.Pos) ast.ExprId {
+	return a.make_expr(ast.PrefixExpr{
+		pos:      pos
+		operator: token.make(.not, '!', pos)
+		right:    inner
+	})
+}
+
 fn ast_member(mut a ast.AST, left ast.ExprId, ident string, scope_id string, pos w.Pos) ast.ExprId {
 	return a.make_expr(ast.MemberExpr{
 		pos:      pos

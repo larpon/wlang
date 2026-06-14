@@ -53,7 +53,6 @@ pub enum ValueType {
 	struct
 	union
 	enum
-	map
 	fixed_array
 	ffi_symbol
 	pointer
@@ -92,7 +91,7 @@ pub mut:
 @[inline]
 pub fn (t ValueType) is_boxed() bool {
 	return match t {
-		.fn, .closure, .struct, .union, .enum, .map, .fixed_array, .ffi_symbol { true }
+		.fn, .closure, .struct, .union, .enum, .fixed_array, .ffi_symbol { true }
 		else { false }
 	}
 }
@@ -339,11 +338,6 @@ pub fn (v Value) as_enum() Enum {
 }
 
 @[inline]
-pub fn (v Value) as_map() Map {
-	return unsafe { *(&Map(v.value.ref)) }
-}
-
-@[inline]
 pub fn (v Value) as_fixed_array() FixedArray {
 	return unsafe { *(&FixedArray(v.value.ref)) }
 }
@@ -518,6 +512,11 @@ pub fn (s &Struct) is_builtin_complex_type(bt w.BuiltinComplexType) bool {
 	return s.ident == bt.ident()
 }
 
+// is_builtin_that_should_be_passed_as_reference returns `true` if `s` is a builtin type that should be passed as reference (i.e. NOT copied).
+pub fn (s &Struct) is_builtin_that_should_be_passed_as_reference() bool {
+	return s.is_builtin_complex_type(.array) || s.is_builtin_complex_type(.map)
+}
+
 pub fn Struct.create(ident string, values ...Value) Struct {
 	assert values.len % 2 == 0
 	mut s := Struct{
@@ -565,32 +564,6 @@ pub:
 	value       i64
 }
 
-pub struct Map {
-pub mut:
-	m map[string]Value
-}
-
-pub fn Map.create(values ...Value) Map {
-	assert values.len % 2 == 0
-	mut m := Map{}
-	for i := 0; i < values.len; i += 2 {
-		m.set(values[i], values[i + 1])
-	}
-	return m
-}
-
-pub fn (mut m Map) set(key Value, value Value) {
-	m.m[key.string()] = value
-}
-
-pub fn (m &Map) get(key Value) !Value {
-	return m.m[key.string()] or { return error('Map.get(${key.string()}) not found') }
-}
-
-pub fn (m &Map) len() int {
-	return m.m.len
-}
-
 pub enum Kind as u8 {
 	nil
 	pointer
@@ -604,7 +577,6 @@ pub enum Kind as u8 {
 	struct
 	union
 	enum
-	map
 	fixed_array
 }
 
@@ -681,7 +653,7 @@ pub fn (v Value) string() string {
 		.bool {
 			v.literal()
 		}
-		.fn, .nil, .closure, .union, .enum, .map, .ffi_symbol {
+		.fn, .nil, .closure, .union, .enum, .ffi_symbol {
 			v.literal()
 		}
 		.fixed_array {
@@ -858,14 +830,6 @@ pub fn (v Value) literal() string {
 		.pointer {
 			'0x${v.as_pointer().addr.hex()}'
 		}
-		.map {
-			m := v.as_map()
-			mut entries := []string{cap: m.m.len}
-			for k, val in m.m {
-				entries << '${k}: ${val.literal()}'
-			}
-			'{${entries.join(', ')}}'
-		}
 		.fixed_array {
 			v.string()
 		}
@@ -904,9 +868,6 @@ pub fn (v Value) kind() Kind {
 		}
 		.enum {
 			Kind.enum
-		}
-		.map {
-			Kind.map
 		}
 		.fixed_array {
 			Kind.fixed_array
@@ -994,26 +955,6 @@ pub fn (v Value) eq(a Value) Value {
 				return make_value(v.as_enum().value == a.as_enum().value)
 			}
 			panic('TODO: Enum == ${a.type_name()} not implemented')
-		}
-		.map {
-			if a.type == .map {
-				vm := v.as_map()
-				am := a.as_map()
-				if vm.len() != am.len() {
-					return make_value(false)
-				}
-				for key, value in vm.m {
-					res_val := (am.m[key] or { return make_value(false) }).eq(value)
-					if res_val.type != .bool {
-						return make_value(false)
-					}
-					if !res_val.as_bool() {
-						return make_value(false)
-					}
-				}
-				return make_value(true)
-			}
-			return make_value(false)
 		}
 		.fn {
 			if a.type == .fn {
@@ -1137,9 +1078,6 @@ pub fn (a Value) == (b Value) bool {
 		}
 		.enum {
 			a.as_enum() == b.as_enum()
-		}
-		.map {
-			a.as_map().m == b.as_map().m
 		}
 		.fixed_array {
 			a.as_fixed_array().elements == b.as_fixed_array().elements

@@ -369,8 +369,8 @@ fn (mut c Cat) record_call_builtin(ast_scope_id string, id ast.ExprId, parent_sc
 		return
 	}
 	if resolved is types.Array || resolved is types.FixedArray {
-		if method_scope_id := c.facts.scope_id_of_user_array_method(key, resolved.ident(),
-			callee_ident)
+		if method_scope_id := c.facts.scope_id_of_user_array_method(key, c.concrete_container_ident(resolved,
+			key), callee_ident)
 		{
 			c.facts.access_table.set_access(ast_scope_id, id, Access{
 				kind:            .fn_call
@@ -381,6 +381,19 @@ fn (mut c Cat) record_call_builtin(ast_scope_id string, id ast.ExprId, parent_sc
 			return
 		}
 		if resolved is types.FixedArray {
+			return
+		}
+	}
+	if resolved is types.Map {
+		if method_scope_id := c.facts.scope_id_of_user_map_method(key, c.concrete_container_ident(resolved,
+			key), callee_ident)
+		{
+			c.facts.access_table.set_access(ast_scope_id, id, Access{
+				kind:            .fn_call
+				parent_scope_id: parent_scope_id
+				target_scope_id: method_scope_id
+				contrib:         contrib
+			})
 			return
 		}
 	}

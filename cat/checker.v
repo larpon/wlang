@@ -297,6 +297,11 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 			c.check_expr(mut code_ast, expr.expr)
 		}
 		ast.InfixExpr {
+			if expr.operator.kind in [.key_in, .not_in] {
+				code_ast.errors << w.make_error(.cat, 'the `${expr.operator.lexeme}` operator is only supported for map membership tests (`<key> ${expr.operator.lexeme} <map>`), and not inside `if`/`for` conditions',
+					pos: expr.pos
+				)
+			}
 			c.check_expr(mut code_ast, expr.left)
 			c.check_expr(mut code_ast, expr.right)
 		}
@@ -338,9 +343,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 				c.check_expr(mut code_ast, kv.key)
 				c.check_expr(mut code_ast, kv.value)
 			}
-			c.check_expr(mut code_ast, expr.init)
-			c.check_expr(mut code_ast, expr.cap)
-			c.check_expr(mut code_ast, expr.len)
+			c.check_expr(mut code_ast, expr.allocator)
 		}
 		ast.FnExpr {
 			c.check_fn_params_count(mut code_ast, expr)

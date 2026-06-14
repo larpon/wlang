@@ -28,6 +28,7 @@ $load './bool.w'
 $load './rune.w'
 $load './string.w'
 $load './array.w'
+$load './map.w'
 
 // TODO: implement to replace PrintStmt
 // fn print(msg string) {}

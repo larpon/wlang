@@ -52,15 +52,16 @@ pub mut:
 
 pub struct Cat {
 mut:
-	facts          &Facts
-	wtrace         w.Trace
-	comptime_calls u16
-	comptime_stack []ComptimeState
-	module_solver  dag.Solver // accumulates imports for cycle detection. Not saved/restored in ComptimeState intentionally.
-	pre_parsed     map[string]PreParsedFile
-	checker        Checker
-	eval           ComptimeEval
-	layout         target.DataLayout
+	facts           &Facts
+	wtrace          w.Trace
+	comptime_calls  u16
+	comptime_stack  []ComptimeState
+	module_solver   dag.Solver // accumulates imports for cycle detection. Not saved/restored in ComptimeState intentionally.
+	pre_parsed      map[string]PreParsedFile
+	checker         Checker
+	eval            ComptimeEval
+	layout          target.DataLayout
+	desugar_counter int // counter to avoid collisions with e.g. temp vars written in array and map desugaring
 }
 
 fn (mut c Cat) push_comptime_state() {

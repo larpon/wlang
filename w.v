@@ -17,6 +17,7 @@ pub const c_deferred_struct_type_ident = '<deferred>' // `UnionOrStructInitExpr.
 pub enum BuiltinComplexType {
 	array
 	context
+	map
 	rune // `rune` is an `alias` to `u32`
 	string
 	void
@@ -26,10 +27,16 @@ pub fn (bt BuiltinComplexType) ident() string {
 	return match bt {
 		.array { 'array' }
 		.context { 'context' }
+		.map { 'map' }
 		.rune { 'rune' }
 		.string { 'string' }
 		.void { 'void' }
 	}
+}
+
+pub enum MemberKind {
+	field
+	method
 }
 
 pub const c_builtin_context_ident = BuiltinComplexType.context.ident()
@@ -54,6 +61,21 @@ pub const c_array_data_field = 'data'
 pub const c_array_elem_size_field = 'elem_size'
 pub const c_array_elem_type_field = 'elem_type'
 
+// `struct map` (see "builtin/map.w") functions the CAT desugars (`cat/rewrite_map.v`)
+pub const c_builtin_map_ident = BuiltinComplexType.map.ident()
+pub const c_builtin_map_new_fn = '__new_map'
+pub const c_builtin_map_new_alloc_fn = '__new_map_alloc'
+pub const c_builtin_map_set_fn = '__map_set'
+pub const c_builtin_map_get_fn = '__map_get'
+pub const c_builtin_map_exists_fn = '__map_exists' // `k in m`
+pub const c_builtin_map_delete_fn = '__map_delete' // `m.delete(k)`
+pub const c_map_method_delete = 'delete' // `m.delete(<key>)` in user space
+
+pub const c_map_allocator_field = 'allocator'
+// `key_kind` tag values passed to `__new_map` (see "builtin/map.w").
+pub const c_map_key_kind_int = 0
+pub const c_map_key_kind_string = 1
+
 // `struct string` field names (see "builtin/string.w")
 pub const c_string_str_field = 'str'
 pub const c_string_len_field = 'len'
@@ -77,6 +99,7 @@ pub const c_builtin_bool_ident = '${Type.bool}'
 pub const c_builtin_complex_types = [
 	BuiltinComplexType.array.ident(),
 	BuiltinComplexType.context.ident(),
+	BuiltinComplexType.map.ident(),
 	BuiltinComplexType.rune.ident(),
 	BuiltinComplexType.string.ident(),
 	BuiltinComplexType.void.ident(),

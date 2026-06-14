@@ -171,49 +171,8 @@ fn test_chunk_state_of_index_expression_on_array_init() ! {
 	assert av.stack_ip == 0
 }
 
-fn test_chunk_state_of_index_expression_on_map_init() {
-	code := '#{1: 2}[2 - 1]'
-	mut av, acl, facts := asserts.compile_code(code)!
-
-	offset := asserts.context_init_offset(acl.fun.chunk)
-	const_offset := asserts.context_init_constants_count(acl.fun.chunk)
-
-	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
-
-	assert acl.fun.chunk.code.len == offset + 26
-
-	// 0000
-	assert acl.fun.chunk.code[offset + 0..offset + 5] == [u8(OpCode.constant), 0, 0, 0,
-		u8(const_offset + 0)]
-	// 0005
-	assert acl.fun.chunk.code[offset + 5..offset + 10] == [u8(OpCode.constant), 0, 0, 0,
-		u8(const_offset + 1)]
-	// 0010
-	assert acl.fun.chunk.code[offset + 10..offset + 12] == [u8(OpCode.map), 1]
-	// 0012
-	assert acl.fun.chunk.code[offset + 12..offset + 17] == [u8(OpCode.constant), 0, 0, 0,
-		u8(const_offset + 2)]
-	// 0017
-	assert acl.fun.chunk.code[offset + 17..offset + 22] == [u8(OpCode.constant), 0, 0, 0,
-		u8(const_offset + 3)]
-	// 0022
-	assert acl.fun.chunk.code[offset + 22..offset + 23] == [u8(OpCode.subtract)]
-	// 0023
-	assert acl.fun.chunk.code[offset + 23..offset + 24] == [u8(OpCode.index)]
-	// 0024
-	assert acl.fun.chunk.code[offset + 24..offset + 25] == [u8(OpCode.pop)]
-	// 0025
-	assert acl.fun.chunk.code[offset + 25..offset + 26] == [u8(OpCode.return)]
-
-	assert acl.fun.chunk.constants.len == const_offset + 4
-	assert acl.fun.chunk.constants[const_offset + 0] == m.make_value(1)
-	assert acl.fun.chunk.constants[const_offset + 1] == m.make_value(2)
-	assert acl.fun.chunk.constants[const_offset + 2] == m.make_value(2)
-	assert acl.fun.chunk.constants[const_offset + 3] == m.make_value(1)
-
+fn test_index_expression_on_map_init() {
+	mut av, acl, facts := asserts.compile_code('#{1: 2}[2 - 1]')!
 	asserts.call_and_run(mut av, acl, facts)!
-
 	assert av.stack_last_popped() == m.make_value(2)
-	assert av.stack_pop() == av.make_value(acl)
-	assert av.stack_ip == 0
 }

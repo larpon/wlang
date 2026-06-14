@@ -597,6 +597,7 @@ pub fn (f &Facts) scope_id_of(t types.Type, from_key ScopeKey) ?string {
 	}
 	builtin_ident := match t {
 		types.Array { w.c_builtin_array_ident }
+		types.Map { w.c_builtin_map_ident }
 		types.String { w.c_builtin_string_ident }
 		types.Rune { w.c_builtin_rune_ident }
 		else { '' }
@@ -635,7 +636,7 @@ pub fn (f &Facts) scope_id_of(t types.Type, from_key ScopeKey) ?string {
 
 pub struct MemberInfo {
 pub:
-	kind            AccessKind
+	kind            w.MemberKind
 	type_scope_id   string
 	method_scope_id string
 	via_alias       bool
@@ -751,6 +752,42 @@ pub fn (f &Facts) scope_id_of_user_array_method(call_key ScopeKey, arr_ident str
 
 pub fn (f &Facts) find_user_array_method_global_index(call_key ScopeKey, arr_ident string, method string) ?int {
 	suffix := '.${arr_ident}.${method}'
+	mut k := call_key
+	for {
+		candidate := '${k.id()}${suffix}'
+		if slot := f.vm_struct_method_index[candidate] {
+			return slot
+		}
+		if k.s.len <= 1 {
+			break
+		}
+		k.pop()
+	}
+	return none
+}
+
+// scope_id_of_user_map_method returns the scope id of where `method` is declared, `none` otherwise.
+// NOTE: User methods live at `<scope>.#[K]V`. builtin `map` struct methods live at `<scope>.map`.
+pub fn (f &Facts) scope_id_of_user_map_method(call_key ScopeKey, map_ident string, method string) ?string {
+	suffix := '.${map_ident}'
+	mut k := call_key
+	for {
+		candidate := '${k.id()}${suffix}'
+		if scope := f.scopes[candidate] {
+			if scope.find(method) != none {
+				return '${candidate}.${method}'
+			}
+		}
+		if k.s.len <= 1 {
+			break
+		}
+		k.pop()
+	}
+	return none
+}
+
+pub fn (f &Facts) find_user_map_method_global_index(call_key ScopeKey, map_ident string, method string) ?int {
+	suffix := '.${map_ident}.${method}'
 	mut k := call_key
 	for {
 		candidate := '${k.id()}${suffix}'

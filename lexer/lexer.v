@@ -232,6 +232,13 @@ pub fn (mut l Lexer) lex() token.Token {
 				if l.match(ch_peek_1, `=`) {
 					return token.make(.ne, '!=', pos)
 				}
+				// `!in` (negated membership) - `!` immediately followed by the `in` keyword.
+				if ch_peek_1 == `i` && l.peek(2) == `n` && !is_alpha(l.peek(3))
+					&& !l.peek(3).is_digit() {
+					l.next() // consume `i`
+					l.next() // consume `n`
+					return token.make(.not_in, '!in', pos)
+				}
 				return token.make(.not, ch_ascii, pos)
 			}
 			`:` {

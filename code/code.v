@@ -43,8 +43,15 @@ pub fn interpret(config Config) !(vm.Result, vm.VM, &Facts) {
 	$if code_what_time ? {
 		eprintln('--- RUN TIME ---')
 	}
-	v.call(closure, 0)!
-	return v.execute()!, v, facts
+	v.call(closure, 0) or {
+		v.shutdown()
+		return err
+	}
+	res := v.execute() or {
+		v.shutdown()
+		return err
+	}
+	return res, v, facts
 }
 
 pub fn compile(config Config) !(Closure, &Facts, &vm.Memory) {
@@ -178,8 +185,14 @@ pub fn load(buf WByteCode, vm_config vm.Config) !(vm.VM, Closure) {
 pub fn run_loaded(buf WByteCode, vm_config vm.Config) !(vm.Result, vm.VM) {
 	mut v, closure := load(buf, vm_config)!
 	v.stack_push(closure)
-	v.call(closure, 0)!
-	res := v.execute()!
+	v.call(closure, 0) or {
+		v.shutdown()
+		return err
+	}
+	res := v.execute() or {
+		v.shutdown()
+		return err
+	}
 	return res, v
 }
 
@@ -210,7 +223,13 @@ pub fn load_from_stream(mut s iostream.IOStream, vm_config vm.Config) !(vm.VM, C
 pub fn run_from_stream(mut s iostream.IOStream, vm_config vm.Config) !(vm.Result, vm.VM) {
 	mut v, closure := load_from_stream(mut s, vm_config)!
 	v.stack_push(closure)
-	v.call(closure, 0)!
-	res := v.execute()!
+	v.call(closure, 0) or {
+		v.shutdown()
+		return err
+	}
+	res := v.execute() or {
+		v.shutdown()
+		return err
+	}
 	return res, v
 }

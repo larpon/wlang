@@ -1,0 +1,576 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+module cat
+
+import w
+import w.ast
+import w.types
+import w.bytecode as bc
+import w.facts as _ { ScopeKey }
+
+// rewrite_map_exprs desugars map syntax into builtin `map` struct operations:
+//  `m := #{k: v, ...}` / `#[K]V{}` -> `m := __new_map(kb, vb, kk)` + `__map_mset(&k, &v)` calls
+//  `m[k] = v`                      -> `__k := k; __v := v; __map_mset(&__k, &__v)`
+//  `x := m[k]`                     -> `__k := k; __z := V{}; __r := __map_mget(&__k, &__z); x := *(&V(__r))`
+fn (mut c Cat) rewrite_map_exprs(mut code_ast ast.AST) {
+	mut counter := c.desugar_counter
+	c.rewrite_map_stmts(mut code_ast, mut code_ast.body, mut &counter)
+	c.desugar_counter = counter
+}
+
+fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId, mut counter &int) {
+	mut new_body := []ast.StmtId{cap: body.len}
+
+	for stmt_id in body {
+		stmt := code_ast.stmt(stmt_id)
+		match stmt {
+			ast.DeclStmt {
+				expr := code_ast.expr(stmt.value)
+				if expr is ast.FnExpr {
+					if expr.body != ast.c_nothing {
+						fn_body_stmt := code_ast.stmt(expr.body)
+						if fn_body_stmt is ast.BlockStmt {
+							mut fn_body := fn_body_stmt.body.clone()
+							c.rewrite_map_stmts(mut code_ast, mut fn_body, mut counter)
+							code_ast.set_stmt(expr.body, ast.BlockStmt{
+								pos:       fn_body_stmt.pos
+								body:      fn_body
+								is_scoped: fn_body_stmt.is_scoped
+							})
+						}
+					}
+					new_body << stmt_id
+				} else if expr is ast.MapInitExpr {
+					new_body << c.make_map_init_stmts(mut code_ast, stmt.ident, stmt.scope_id,
+						expr.pos, expr, mut counter)
+				} else if expr is ast.IndexExpr && c.map_type_of(code_ast, expr.left) != none {
+					mtype := c.map_type_of(code_ast, expr.left) or { types.Map{} }
+					new_body << c.make_map_get_stmts(mut code_ast, stmt.ident, expr, mtype, mut
+						counter)
+				} else {
+					new_body << c.extract_map_reads(mut code_ast, stmt.value, stmt.scope_id, mut
+						counter)
+					new_body << stmt_id
+				}
+			}
+			ast.ExprStmt {
+				expr := code_ast.expr(stmt.expr)
+				if expr is ast.AssignExpr {
+					left := code_ast.expr(expr.left)
+					if left is ast.IndexExpr {
+						mut pre := c.extract_map_reads(mut code_ast, left.left, code_ast.scope_id, mut
+							counter)
+						idx_norm := c.normalize_map_index_base(mut code_ast, mut pre,
+							expr.left, code_ast.scope_id, mut counter)
+						if mtype := c.map_type_of(code_ast, idx_norm.left) {
+							new_body << pre
+							new_body << c.extract_map_reads(mut code_ast, expr.right,
+								code_ast.scope_id, mut counter)
+							assign2 := code_ast.expr(stmt.expr) as ast.AssignExpr
+							left2 := code_ast.expr(assign2.left) as ast.IndexExpr
+							new_body << c.make_map_set_stmts(mut code_ast, left2, assign2.right,
+								mtype, mut counter)
+							continue
+						}
+					}
+				} else if expr is ast.CallExpr {
+					// `m.delete(k)` -> `__k := k; __map_delete(&m, &__k)`
+					callee := code_ast.expr(expr.callee)
+					if callee is ast.MemberExpr && callee.ident == w.c_map_method_delete {
+						if mtype := c.map_type_of(code_ast, callee.left) {
+							new_body << c.make_map_delete_stmts(mut code_ast, expr, callee,
+								mtype, mut counter)
+							continue
+						}
+					}
+				}
+				new_body << c.extract_map_reads(mut code_ast, stmt.expr, code_ast.scope_id, mut
+					counter)
+				new_body << stmt_id
+			}
+			ast.ReturnStmt {
+				if stmt.expr != ast.c_nothing {
+					new_body << c.extract_map_reads(mut code_ast, stmt.expr, code_ast.scope_id, mut
+						counter)
+				}
+				new_body << stmt_id
+			}
+			ast.PrintStmt {
+				new_body << c.extract_map_reads(mut code_ast, stmt.expr, code_ast.scope_id, mut
+					counter)
+				new_body << stmt_id
+			}
+			ast.AssertStmt {
+				new_body << c.extract_map_reads(mut code_ast, stmt.expr, code_ast.scope_id, mut
+					counter)
+				new_body << stmt_id
+			}
+			ast.ForStmt {
+				c.rewrite_map_block(mut code_ast, stmt.body, mut counter)
+				new_body << stmt_id
+			}
+			ast.BlockStmt {
+				mut nested := stmt.body.clone()
+				c.rewrite_map_stmts(mut code_ast, mut nested, mut counter)
+				code_ast.set_stmt(stmt_id, ast.BlockStmt{
+					pos:       stmt.pos
+					body:      nested
+					is_scoped: stmt.is_scoped
+				})
+				new_body << stmt_id
+			}
+			ast.ContextPushStmt {
+				c.rewrite_map_block(mut code_ast, stmt.body, mut counter)
+				new_body << stmt_id
+			}
+			ast.DeferStmt {
+				c.rewrite_map_block(mut code_ast, stmt.body, mut counter)
+				new_body << stmt_id
+			}
+			else {
+				new_body << stmt_id
+			}
+		}
+	}
+
+	body.clear()
+	body << new_body
+}
+
+fn (mut c Cat) extract_map_reads(mut code_ast ast.AST, expr_id ast.ExprId, scope_id string, mut counter &int) []ast.StmtId {
+	mut stmts := []ast.StmtId{}
+	if expr_id == ast.c_nothing {
+		return stmts
+	}
+	expr := code_ast.expr(expr_id)
+	match expr {
+		ast.MapInitExpr {
+			tmp := '__mlit_${counter}'
+			unsafe {
+				*counter += 1
+			}
+			stmts << c.make_map_init_stmts(mut code_ast, tmp, scope_id, expr.pos, expr, mut
+				counter)
+			code_ast.set_expr(expr_id, ast.IdentExpr{
+				value:    tmp
+				scope_id: scope_id
+				pos:      expr.pos
+			})
+		}
+		ast.IndexExpr {
+			stmts << c.extract_map_reads(mut code_ast, expr.index, scope_id, mut counter)
+			stmts << c.extract_map_reads(mut code_ast, expr.left, scope_id, mut counter)
+			idx := c.normalize_map_index_base(mut code_ast, mut stmts, expr_id, scope_id, mut
+				counter)
+			if mtype := c.map_type_of(code_ast, idx.left) {
+				target := code_ast.expr(idx.left)
+				if target is ast.IdentExpr {
+					tmp := '__mrd_${counter}'
+					unsafe {
+						*counter += 1
+					}
+					stmts << c.make_map_get_stmts(mut code_ast, tmp, idx, mtype, mut counter)
+					code_ast.set_expr(expr_id, ast.IdentExpr{
+						value:    tmp
+						scope_id: target.scope_id
+						pos:      expr.pos
+					})
+				}
+			}
+		}
+		ast.InfixExpr {
+			// `k in m` / `k !in m` -> `__map_exists(&m, &__k)` (negated for `!in`).
+			if expr.operator.kind in [.key_in, .not_in] {
+				if mtype := c.map_type_of(code_ast, expr.right) {
+					stmts << c.make_map_exists_expr(mut code_ast, expr_id, expr, mtype, mut
+						counter)
+					return stmts
+				}
+			}
+			stmts << c.extract_map_reads(mut code_ast, expr.left, scope_id, mut counter)
+			stmts << c.extract_map_reads(mut code_ast, expr.right, scope_id, mut counter)
+		}
+		ast.PrefixExpr {
+			stmts << c.extract_map_reads(mut code_ast, expr.right, scope_id, mut counter)
+		}
+		ast.CastExpr {
+			stmts << c.extract_map_reads(mut code_ast, expr.expr, scope_id, mut counter)
+		}
+		ast.AssignExpr {
+			stmts << c.extract_map_reads(mut code_ast, expr.right, scope_id, mut counter)
+		}
+		ast.CallExpr {
+			for a in expr.args {
+				stmts << c.extract_map_reads(mut code_ast, a, scope_id, mut counter)
+			}
+		}
+		else {}
+	}
+	return stmts
+}
+
+fn (mut c Cat) rewrite_map_block(mut code_ast ast.AST, block_id ast.StmtId, mut counter &int) {
+	block := code_ast.stmt(block_id)
+	if block is ast.BlockStmt {
+		mut nested := block.body.clone()
+		c.rewrite_map_stmts(mut code_ast, mut nested, mut counter)
+		code_ast.set_stmt(block_id, ast.BlockStmt{
+			pos:       block.pos
+			body:      nested
+			is_scoped: block.is_scoped
+		})
+	}
+}
+
+// map_type_of returns the `types.Map` of the variable referenced by `left_id`, or `none`.
+fn (c &Cat) map_type_of(code_ast &ast.AST, left_id ast.ExprId) ?types.Map {
+	left := code_ast.expr(left_id)
+	if left is ast.IdentExpr {
+		key := ScopeKey.from_id(left.scope_id)
+		var_opt, _ := c.facts.find_var(left.value, key)
+		if var_opt != none {
+			t := c.facts.resolve_type(var_opt.type, key, alias: true)
+			if t is types.Map {
+				return t
+			}
+		}
+	}
+	return none
+}
+
+fn (mut c Cat) normalize_map_index_base(mut code_ast ast.AST, mut stmts []ast.StmtId, expr_id ast.ExprId, scope_id string, mut counter &int) ast.IndexExpr {
+	idx := code_ast.expr(expr_id) as ast.IndexExpr
+	base := code_ast.expr(idx.left)
+	if base is ast.IdentExpr {
+		return idx
+	}
+	key := ScopeKey.from_id(scope_id)
+	base_type := c.infer_type_from_expr(code_ast, key, base) or { return idx }
+	rt := c.facts.resolve_type(base_type, key, alias: true)
+	if rt !is types.Map {
+		return idx
+	}
+	mtype := rt as types.Map
+	tmp := '__mbase_${counter}'
+	unsafe {
+		*counter += 1
+	}
+	stmts << ast_decl(mut code_ast, tmp, idx.left, scope_id, idx.pos)
+	c.upsert_var(scope_id, tmp, types.Type(types.Map{
+		key_type:   c.map_concrete(mtype.key_type, key)
+		value_type: c.map_concrete(mtype.value_type, key)
+	})) or { c.error_type(mut code_ast, err.msg(), pos: idx.pos) }
+	new_idx := ast.IndexExpr{
+		pos:   idx.pos
+		left:  ast_ident(mut code_ast, tmp, scope_id, idx.pos)
+		index: idx.index
+	}
+	code_ast.set_expr(expr_id, new_idx)
+	return new_idx
+}
+
+// map_concrete resolves `t` (aliases) and lowers untyped primitives to their default concrete type.
+fn (c &Cat) map_concrete(t types.Type, key ScopeKey) types.Type {
+	rt := c.facts.resolve_type(t, key, alias: true, ptr: false)
+	if rt is types.Primitive {
+		return match rt.type {
+			.untyped_int { types.Type(types.primitive(.int)) }
+			.untyped_float { types.Type(types.primitive(.f64)) }
+			.untyped_bool { types.Type(types.primitive(.bool)) }
+			.untyped_rune { types.Type(types.primitive(.u32)) }
+			else { rt }
+		}
+	}
+	return rt
+}
+
+// concrete_container_ident returns `resolved`'s `.ident()`.
+// Untyped element/key/value primitives gets their concrete defaults:
+// - `[]untyped int` -> `[]int`
+// - `#[untyped int]untyped int` -> `#[int]int`
+fn (c &Cat) concrete_container_ident(resolved types.Type, key ScopeKey) string {
+	if resolved is types.Map {
+		return types.Map{
+			key_type:   c.map_concrete(resolved.key_type, key)
+			value_type: c.map_concrete(resolved.value_type, key)
+		}.ident()
+	}
+	if resolved is types.Array {
+		return types.Array{
+			value_type: c.map_concrete(resolved.value_type, key)
+		}.ident()
+	}
+	return resolved.ident()
+}
+
+// map_field_bytes returns the native byte size used to store a key/value of (resolved) type `rt`.
+fn (c &Cat) map_field_bytes(rt types.Type) int {
+	if rt is types.String {
+		return c.layout.size_of(rt)
+	}
+	if wt := rt.native_scalar_wtype() {
+		return c.layout.size_of(types.primitive(wt))
+	}
+	return bc.c_sizeof_value
+}
+
+// map_key_kind returns the `key_kind` tag for `__new_map` given the (resolved) key type.
+fn (c &Cat) map_key_kind(rt types.Type) int {
+	if rt is types.String {
+		return w.c_map_key_kind_string
+	}
+	return w.c_map_key_kind_int
+}
+
+fn (mut c Cat) check_map_kv_types(mut code_ast ast.AST, key_c types.Type, val_c types.Type, pos w.Pos) bool {
+	if key_c.is_ref() {
+		c.error_type(mut code_ast, '(${@FILE_LINE}) map keys of reference type ("${key_c.ident()}") are not supported',
+			pos: pos
+		)
+		return false
+	}
+	if val_c.is_ref() {
+		c.error_type(mut code_ast, '(${@FILE_LINE}) map values of reference type ("${val_c.ident()}") are not supported',
+			pos: pos
+		)
+		return false
+	}
+	return true
+}
+
+// make_map_init_stmts desugars a `MapInitExpr` decl into a `__new_map` call + `.set` calls.
+fn (mut c Cat) make_map_init_stmts(mut code_ast ast.AST, map_ident string, scope_id string, pos w.Pos, expr ast.MapInitExpr, mut counter &int) []ast.StmtId {
+	key := ScopeKey.from_id(scope_id)
+	mut key_type := expr.key_type
+	mut value_type := expr.value_type
+	if expr.kv_exprs.len > 0 {
+		kv := expr.kv_exprs[0]
+		if kt := c.infer_type_from_expr(code_ast, key, code_ast.expr(kv.key)) {
+			key_type = kt
+		}
+		if vt := c.infer_type_from_expr(code_ast, key, code_ast.expr(kv.value)) {
+			value_type = vt
+		}
+	}
+	key_c := c.map_concrete(key_type, key)
+	val_c := c.map_concrete(value_type, key)
+	c.check_map_kv_types(mut code_ast, key_c, val_c, pos)
+	kb := c.map_field_bytes(key_c)
+	vb := c.map_field_bytes(val_c)
+	kk := c.map_key_kind(key_c)
+
+	mut stmts := []ast.StmtId{cap: 1 + expr.kv_exprs.len * 3}
+
+	mut new_args := [
+		ast_literal(mut code_ast, .integer, '${kb}', pos),
+		ast_literal(mut code_ast, .integer, '${vb}', pos),
+		ast_literal(mut code_ast, .integer, '${kk}', pos),
+	]
+	new_fn := if expr.allocator != ast.c_nothing {
+		new_args << expr.allocator
+		w.c_builtin_map_new_alloc_fn
+	} else {
+		w.c_builtin_map_new_fn
+	}
+	call := ast_fn_call(mut code_ast, new_fn, new_args, scope_id, pos)
+	stmts << ast_decl(mut code_ast, map_ident, call, scope_id, pos)
+
+	c.upsert_var(scope_id, map_ident, types.Type(types.Map{
+		key_type:   key_c
+		value_type: val_c
+	})) or { c.error_type(mut code_ast, err.msg(), pos: pos) }
+
+	for kv in expr.kv_exprs {
+		stmts << c.make_map_set_pair(mut code_ast, map_ident, kv.key, kv.value, key_c,
+			val_c, scope_id, pos, mut counter)
+	}
+	return stmts
+}
+
+// make_map_set_stmts desugars `m[k] = v` into temp decls + `__map_mset(&k, &v)`.
+fn (mut c Cat) make_map_set_stmts(mut code_ast ast.AST, idx ast.IndexExpr, value_expr ast.ExprId, mtype types.Map, mut counter &int) []ast.StmtId {
+	target := code_ast.expr(idx.left)
+	if target is ast.IdentExpr {
+		scope_id := target.scope_id
+		key := ScopeKey.from_id(scope_id)
+		key_c := c.map_concrete(mtype.key_type, key)
+		val_c := c.map_concrete(mtype.value_type, key)
+		c.check_map_kv_types(mut code_ast, key_c, val_c, idx.pos)
+		return c.make_map_set_pair(mut code_ast, target.value, idx.index, value_expr,
+			key_c, val_c, scope_id, idx.pos, mut counter)
+	}
+	return []ast.StmtId{}
+}
+
+// make_map_set_pair generates `__k := key; __v := value; __map_mset(&__k, &__v)`.
+fn (mut c Cat) make_map_set_pair(mut code_ast ast.AST, map_ident string, key_expr ast.ExprId, value_expr ast.ExprId, key_type types.Type, value_type types.Type, scope_id string, pos w.Pos, mut counter &int) []ast.StmtId {
+	mut stmts := []ast.StmtId{cap: 3}
+
+	stmts << c.extract_map_reads(mut code_ast, key_expr, scope_id, mut counter)
+	k_ident := '__mset_k_${counter}'
+	unsafe {
+		*counter += 1
+	}
+	stmts << ast_decl(mut code_ast, k_ident, key_expr, scope_id, pos)
+	c.upsert_var(scope_id, k_ident, key_type) or { c.error_type(mut code_ast, err.msg(), pos: pos) }
+
+	stmts << c.extract_map_reads(mut code_ast, value_expr, scope_id, mut counter)
+	v_ident := '__mset_v_${counter}'
+	unsafe {
+		*counter += 1
+	}
+	stmts << ast_decl(mut code_ast, v_ident, value_expr, scope_id, pos)
+	c.upsert_var(scope_id, v_ident, value_type) or {
+		c.error_type(mut code_ast, err.msg(), pos: pos)
+	}
+
+	addr_m := ast_addr_of(mut code_ast, ast_ident(mut code_ast, map_ident, scope_id, pos),
+		pos)
+	addr_k := ast_addr_of(mut code_ast, ast_ident(mut code_ast, k_ident, scope_id, pos),
+		pos)
+	addr_v := ast_addr_of(mut code_ast, ast_ident(mut code_ast, v_ident, scope_id, pos),
+		pos)
+	call := ast_fn_call(mut code_ast, w.c_builtin_map_set_fn, [addr_m, addr_k, addr_v],
+		scope_id, pos)
+	stmts << ast_expr_stmt(mut code_ast, call, pos)
+	return stmts
+}
+
+// make_map_get_stmts desugars `x := m[k]` into:
+//   `__k := k; __z := V{}; __r := __map_mget(&__k, &__z); x := *(&V(__r))`
+fn (mut c Cat) make_map_get_stmts(mut code_ast ast.AST, x_ident string, idx ast.IndexExpr, mtype types.Map, mut counter &int) []ast.StmtId {
+	target := code_ast.expr(idx.left)
+	if target is ast.IdentExpr {
+		map_ident := target.value
+		scope_id := target.scope_id
+		pos := idx.pos
+		key := ScopeKey.from_id(scope_id)
+		key_c := c.map_concrete(mtype.key_type, key)
+		val_c := c.map_concrete(mtype.value_type, key)
+		c.check_map_kv_types(mut code_ast, key_c, val_c, pos)
+
+		mut stmts := []ast.StmtId{cap: 4}
+
+		k_ident := '__mget_k_${counter}'
+		unsafe {
+			*counter += 1
+		}
+		stmts << ast_decl(mut code_ast, k_ident, idx.index, scope_id, pos)
+		c.upsert_var(scope_id, k_ident, key_c) or {
+			c.error_type(mut code_ast, err.msg(), pos: pos)
+		}
+
+		z_ident := '__mget_z_${counter}'
+		unsafe {
+			*counter += 1
+		}
+		zexpr := c.make_type_default_expr(mut code_ast, val_c, scope_id)
+		stmts << c.extract_array_inits_from_expr(mut code_ast, zexpr, scope_id, bc.c_sizeof_value, mut
+			counter)
+		stmts << c.extract_map_reads(mut code_ast, zexpr, scope_id, mut counter)
+		stmts << ast_decl(mut code_ast, z_ident, zexpr, scope_id, pos)
+		c.upsert_var(scope_id, z_ident, val_c) or {
+			c.error_type(mut code_ast, err.msg(), pos: pos)
+		}
+
+		r_ident := '__mget_r_${counter}'
+		unsafe {
+			*counter += 1
+		}
+		addr_m := ast_addr_of(mut code_ast, ast_ident(mut code_ast, map_ident, scope_id,
+			pos), pos)
+		addr_k := ast_addr_of(mut code_ast, ast_ident(mut code_ast, k_ident, scope_id,
+			pos), pos)
+		addr_z := ast_addr_of(mut code_ast, ast_ident(mut code_ast, z_ident, scope_id,
+			pos), pos)
+		get_call := ast_fn_call(mut code_ast, w.c_builtin_map_get_fn, [addr_m, addr_k, addr_z],
+			scope_id, pos)
+		stmts << ast_decl(mut code_ast, r_ident, get_call, scope_id, pos)
+		c.upsert_var(scope_id, r_ident, types.c_type_void.with_refs(1)) or {
+			c.error_type(mut code_ast, err.msg(), pos: pos)
+		}
+
+		casted := ast_cast(mut code_ast, val_c.with_refs(1), ast_ident(mut code_ast, r_ident,
+			scope_id, pos), pos)
+		deref := ast_value_deref(mut code_ast, casted, pos)
+		stmts << ast_decl(mut code_ast, x_ident, deref, scope_id, pos)
+		c.upsert_var(scope_id, x_ident, val_c) or {
+			c.error_type(mut code_ast, err.msg(), pos: pos)
+		}
+
+		return stmts
+	}
+	return []ast.StmtId{}
+}
+
+// make_map_delete_stmts desugars `m.delete(k)` into `__k := k; __map_delete(&m, &__k)`.
+fn (mut c Cat) make_map_delete_stmts(mut code_ast ast.AST, call ast.CallExpr, callee ast.MemberExpr, mtype types.Map, mut counter &int) []ast.StmtId {
+	target := code_ast.expr(callee.left)
+	if target is ast.IdentExpr && call.args.len > 0 {
+		map_ident := target.value
+		scope_id := target.scope_id
+		pos := call.pos
+		key := ScopeKey.from_id(scope_id)
+		key_c := c.map_concrete(mtype.key_type, key)
+
+		mut stmts := []ast.StmtId{cap: 2}
+		key_expr := call.args.last()
+		stmts << c.extract_map_reads(mut code_ast, key_expr, scope_id, mut counter)
+		k_ident := '__mdel_k_${counter}'
+		unsafe {
+			*counter += 1
+		}
+		stmts << ast_decl(mut code_ast, k_ident, key_expr, scope_id, pos)
+		c.upsert_var(scope_id, k_ident, key_c) or {
+			c.error_type(mut code_ast, err.msg(), pos: pos)
+		}
+
+		addr_m := ast_addr_of(mut code_ast, ast_ident(mut code_ast, map_ident, scope_id,
+			pos), pos)
+		addr_k := ast_addr_of(mut code_ast, ast_ident(mut code_ast, k_ident, scope_id,
+			pos), pos)
+		del_call := ast_fn_call(mut code_ast, w.c_builtin_map_delete_fn, [addr_m, addr_k],
+			scope_id, pos)
+		stmts << ast_expr_stmt(mut code_ast, del_call, pos)
+		return stmts
+	}
+	return []ast.StmtId{}
+}
+
+// make_map_exists_expr desugars a `k in m` / `k !in m` infix (at `expr_id`)
+fn (mut c Cat) make_map_exists_expr(mut code_ast ast.AST, expr_id ast.ExprId, infix ast.InfixExpr, mtype types.Map, mut counter &int) []ast.StmtId {
+	mut stmts := []ast.StmtId{}
+	map_target := code_ast.expr(infix.right)
+	if map_target is ast.IdentExpr {
+		map_ident := map_target.value
+		map_scope := map_target.scope_id
+		pos := infix.pos
+		key := ScopeKey.from_id(map_scope)
+		key_c := c.map_concrete(mtype.key_type, key)
+
+		stmts << c.extract_map_reads(mut code_ast, infix.left, map_scope, mut counter)
+		k_ident := '__mhas_k_${counter}'
+		unsafe {
+			*counter += 1
+		}
+		stmts << ast_decl(mut code_ast, k_ident, infix.left, map_scope, pos)
+		c.upsert_var(map_scope, k_ident, key_c) or {
+			c.error_type(mut code_ast, err.msg(), pos: pos)
+		}
+
+		addr_m := ast_addr_of(mut code_ast, ast_ident(mut code_ast, map_ident, map_scope,
+			pos), pos)
+		addr_k := ast_addr_of(mut code_ast, ast_ident(mut code_ast, k_ident, map_scope,
+			pos), pos)
+		call := ast_fn_call(mut code_ast, w.c_builtin_map_exists_fn, [addr_m, addr_k],
+			map_scope, pos)
+		final := if infix.operator.kind == .not_in {
+			ast_not(mut code_ast, call, pos)
+		} else {
+			call
+		}
+		code_ast.delete_expr(infix.right)
+		code_ast.set_expr(expr_id, code_ast.expr(final))
+	}
+	return stmts
+}

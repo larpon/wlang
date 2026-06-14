@@ -33,7 +33,7 @@ pub:
 pub struct VM {
 pub mut:
 	config     Config
-	memory_ptr &Memory    = unsafe { nil } // backs `v.memory()`; set in `make`
+	memory_ptr &Memory    = unsafe { nil } // for `v.memory()`
 	globals    []bc.Value = []bc.Value{len: 65536, cap: 65536, init: bc.c_nil_value}
 
 	stack    [$d('stack_max', 1024)]bc.Value
@@ -399,10 +399,10 @@ pub fn (mut v VM) call(callee &bc.Closure, arg_count int) ! {
 		v.disassemble(v.memory().make_value(*callee).debug(), callee.fun.chunk)
 	}
 	mut frame := v.new_frame(callee, v.stack_ip - arg_count)!
-	// Default is pass-by-value (copy) except for references/pointers
 	for i in 0 .. arg_count {
 		si := frame.bp + i
-		v.stack[si] = v.memory().deep_copy(v.stack[si])
+		val := v.stack[si]
+		v.stack[si] = v.memory().deep_copy(val)
 	}
 	// Propagate context (copy) from caller to callee
 	if v.config.facts != unsafe { nil } && v.config.facts.code.has_context {
@@ -1263,15 +1263,6 @@ pub fn (mut v VM) execute() !Result {
 				}
 				v.stack_push(u)
 			}
-			.map {
-				len := int(frame.read_byte()) * 2 // * 2, because 1 for key, 1 value
-				hash_map := v.build_map(v.stack_ip - len, v.stack_ip)
-				v.stack_ip = v.stack_ip - len
-				$if debug_execution ? {
-					eprintln('${v.instruction_header(frame, instruction)} stack << ${v.memory().make_value(hash_map).debug()}')
-				}
-				v.stack_push(hash_map)
-			}
 			.debug {
 				kind := frame.read_byte()
 				value := frame.read_short()
@@ -1419,10 +1410,6 @@ pub fn (mut v VM) execute_index_expr(left bc.Value, index bc.Value) ! {
 				return error('index operator not supported for `struct` type')
 			}
 		}
-		.map {
-			v.execute_hash_index(left.as_map(), index)!
-			return
-		}
 		.pointer {
 			lp := left.as_pointer()
 			if lp.addr == 0 {
@@ -1451,13 +1438,6 @@ pub fn (mut v VM) execute_index_expr(left bc.Value, index bc.Value) ! {
 	return error('index operator not supported for type `${left.kind()}`')
 }
 
-fn (mut v VM) execute_hash_index(hash_map bc.Map, index bc.Value) ! {
-	value := hash_map.get(index) or {
-		return error('getting value from hash map failed: ${err.msg()}')
-	}
-	v.stack_push(value)
-}
-
 pub fn (v &VM) build_struct(index_start int, index_to int) bc.Struct {
 	ident_val := v.stack[index_start].wstring_to_vstring()
 	n_fields := (index_to - index_start - 1) / 2
@@ -1471,15 +1451,6 @@ pub fn (v &VM) build_struct(index_start int, index_to int) bc.Struct {
 		s.set_field(name, v.stack[i + 1])
 	}
 	return s
-}
-
-pub fn (v &VM) build_map(index_from int, index_to int) bc.Map {
-	assert (index_to - index_from) % 2 == 0
-	mut m := bc.Map{}
-	for i := index_from; i < index_to; i += 2 {
-		m.set(v.stack[i], v.stack[i + 1])
-	}
-	return m
 }
 
 pub fn (v &VM) stack_dump() {
@@ -1614,10 +1585,6 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 		.union {
 			_ := chunk.code[offset + 1]
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> union{}')
-		}
-		.map {
-			map_len := chunk.code[offset + 1]
-			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> #{${map_len}}')
 		}
 		.call {
 			constant_index := chunk.code[offset + 1]

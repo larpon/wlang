@@ -165,7 +165,7 @@ fn Type.from_bc_value(v bc.Value, mem &vm.Memory) !Type {
 		.closure {
 			return error('(${@FILE_LINE}) closures cannot be serialized as constants')
 		}
-		.union, .map, .fixed_array {
+		.union, .fixed_array {
 			return error('(${@FILE_LINE}) cannot serialize "${v.type_name()}" constant')
 		}
 	}
@@ -549,7 +549,7 @@ fn (mut ctx SaveCtx) prewalk_value(v bc.Value) ! {
 		}
 		// NOTE: please keep this exhaustive so adding a new `bc.ValueType` variants will get noticed
 		.nil, .bool, .i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .f32,
-		.f64, .rune, .closure, .union, .map, .fixed_array, .pointer {}
+		.f64, .rune, .closure, .union, .fixed_array, .pointer {}
 	}
 }
 

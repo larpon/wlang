@@ -44,7 +44,6 @@ pub enum OpCode as u8 {
 	union
 	member_get
 	member_set
-	map
 	index
 	call
 	call_ffi
@@ -146,7 +145,7 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 		.write_deref {
 			0
 		}
-		.struct, .union, .map, .call, .get_local, .set_local, .get_global, .set_global, .get_free,
+		.struct, .union, .call, .get_local, .set_local, .get_global, .set_global, .get_free,
 		.print, .cast {
 			1
 		}
