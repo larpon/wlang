@@ -45,6 +45,8 @@ fn __pick_allocator(a mem.Allocator, b mem.Allocator) mem.Allocator {
 }
 
 $load './bool.w'
+$load './int.w'
+
 $load './rune.w'
 $load './string.w'
 $load './array.w'

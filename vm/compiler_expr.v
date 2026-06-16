@@ -959,6 +959,17 @@ or how much can be done at run time...')
 					global_index := mfacts.vm_struct_method_index_get(method_scope_id)
 					c.emit_get_global(global_index, expr.pos)
 				}
+			} else if left_expr is ast.CastExpr {
+				// `int(expr).method()`
+				target := left_expr.type.unwrap_alias()
+				if target is types.Primitive {
+					mut mfacts := c.facts()
+					method_scope_id := '${w.c_global_ident}.${target.ident()}.${ident}'
+					global_index := mfacts.vm_struct_method_index_get(method_scope_id)
+					c.emit_get_global(global_index, expr.pos)
+				} else {
+					panic('(${@FILE_LINE}) member access on cast to "${left_expr.type.ident()}" is not supported')
+				}
 			} else {
 				panic('(${@FILE_LINE}) unexpected type "${left_expr.type_name()}" of left hand side of `MemberExpr` of member ${ident}')
 			}

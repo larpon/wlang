@@ -327,7 +327,7 @@ fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 				}
 			}
 		}
-		ast.MemberExpr, ast.IndexExpr, ast.GroupExpr {
+		ast.MemberExpr, ast.IndexExpr, ast.GroupExpr, ast.CastExpr {
 			recv_type := c.infer_type_from_expr(code_ast, key, callee_left) or { return }
 			resolved := c.facts.resolve_type(recv_type, key)
 			if resolved is types.Struct || resolved is types.Union || resolved is types.Enum

@@ -1086,9 +1086,9 @@ pub fn (mut f Facts) init_builtin_types() ! {
 	global_scope.insert('u64', types.primitive(.u64).as_type())!
 	global_scope.insert('f32', types.primitive(.f32).as_type())!
 	global_scope.insert('f64', types.primitive(.f64).as_type())!
-	// global_scope.insert('isize',  types.primitive(_).as_type())!
-	// global_scope.insert('usize',  types.primitive(_).as_type())!
-	// global_scope.insert('char',   types.primitive(_).as_type())!
+	global_scope.insert('isize', types.primitive(.isize).as_type())!
+	global_scope.insert('usize', types.primitive(.usize).as_type())!
+	global_scope.insert('char', types.primitive(.char).as_type())!
 
 	// `void` is special in that it should ONLY occur together with `&` for `&void` void pointers.
 	global_scope.insert(w.c_builtin_void_ident, types.c_type_void)!

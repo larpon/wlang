@@ -1535,14 +1535,15 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 
 		// Determine which builtin functions are used
 		mut needed_bi_idents := map[string]bool{}
-		mut bi_fn_by_ident := map[string]string{} // ident -> scope_id
+
+		mut bi_fn_by_ident := map[string][]string{}
 		for bi_stmt_id in builtin_stmts {
 			bi_stmt := code_ast.stmt(bi_stmt_id)
 			if bi_stmt is ast.DeclStmt {
 				bi_fn := code_ast.expr(bi_stmt.value)
 				if bi_fn is ast.FnExpr {
 					ssk := bi_fn.scope_id()
-					bi_fn_by_ident[bi_stmt.ident] = ssk
+					bi_fn_by_ident[bi_stmt.ident] << ssk
 					if usage := call_s[ssk] {
 						if usage.rt_calls > 0 || usage.references > 0 {
 							needed_bi_idents[bi_stmt.ident] = true
@@ -1556,7 +1557,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		for {
 			mut included_scopes := []string{}
 			for ident, _ in needed_bi_idents {
-				if ssk := bi_fn_by_ident[ident] {
+				for ssk in bi_fn_by_ident[ident] {
 					included_scopes << ssk
 				}
 			}
