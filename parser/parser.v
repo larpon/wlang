@@ -15,6 +15,8 @@ $if time_parser ? || time_all ? {
 
 pub const c_default_ignored_tokens = [token.Kind.whitespace, .nl, .comment]
 
+pub const c_value_type_start_kinds = [token.Kind.ident, .key_fn, .amp, .lsbr, .hash]!
+
 pub fn make(config Config) Parser {
 	assert config.facts != unsafe { nil }
 	mut ignore := c_default_ignored_tokens.clone()

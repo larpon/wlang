@@ -86,10 +86,10 @@ pub enum Kind as u16 {
 	or                   // ||
 	not                  // !
 	bit_not              // ~
-	// question   // ?
-	comma     // ,
-	semicolon // ;
-	colon     // :
+	question             // ?
+	comma                // ,
+	semicolon            // ;
+	colon                // :
 	// arrow      // <-
 	amp    // &
 	hash   // #

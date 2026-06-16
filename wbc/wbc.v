@@ -405,6 +405,12 @@ fn (mut buf WByteCode) encode_type(t types.Type, mut ctx SaveCtx) ! {
 			lib_idx := ctx.intern_lib(t)
 			buf.write_varint(u64(lib_idx))
 		}
+		types.OptionType {
+			buf.encode_type(t.value_type, mut ctx)!
+		}
+		types.ResultType {
+			buf.encode_type(t.value_type, mut ctx)!
+		}
 		types.Err, types.TRef, types.Deferred {
 			return error('(${@FILE_LINE}) encode_type: unsupported type "${t.ident()}" (${t})')
 		}
@@ -608,6 +614,12 @@ fn (mut ctx SaveCtx) prewalk_type(t types.Type) {
 		}
 		types.FFILib {
 			ctx.intern_lib(t)
+		}
+		types.OptionType {
+			ctx.prewalk_type(t.value_type)
+		}
+		types.ResultType {
+			ctx.prewalk_type(t.value_type)
 		}
 	}
 }

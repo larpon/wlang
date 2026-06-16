@@ -1,0 +1,6 @@
+error_option_result_unhandled_option_call.w:4:13: error: the option (`?`) returned by this call must be handled
+{
+  r := maybe()
+            ~
+details:
+handle it with `or { }`, unwrap it with `if x := <call> { }`, or propagate it with `!`

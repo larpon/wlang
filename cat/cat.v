@@ -21,6 +21,7 @@ pub enum FinalizeStage {
 	comptime
 	resolve_types
 	rewrite
+	option_result
 	checker
 	post_comptime
 	sanity_checks
@@ -153,6 +154,13 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		}
 	}
 
+	if config.stages.has(.option_result) {
+		c.check_option_result(mut code_ast)
+		if code_ast.has_errors() {
+			return
+		}
+	}
+
 	if config.stages.has(.checker) {
 		c.checker = Checker{} // reset the checker state from the comptime run
 		c.checker(mut code_ast)!
@@ -160,6 +168,15 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 			return
 		}
 	}
+
+	if config.stages.has(.option_result) {
+		// NOTE: after checker so types in `or { }` should be inferred at this point
+		c.check_or_block_values(mut code_ast)
+		if code_ast.has_errors() {
+			return
+		}
+	}
+
 	// $if dump_final ? {
 	// 	eprintln('> cat final ${code_ast.type} AST:')
 	// 	code_ast.dump()

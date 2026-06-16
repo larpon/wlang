@@ -199,7 +199,8 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 					match t {
 						types.FnType {
 							if rt := t.return_type {
-								return c.resolve_type(rt, key)
+								// A call to a `?`/`!` function should be its *unwrapped* value type
+								return c.resolve_type(rt, key).unwrap_option_result()
 							}
 						}
 						else {

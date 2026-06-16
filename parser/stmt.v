@@ -448,6 +448,13 @@ pub fn (mut p Parser) if_expr(is_expr bool) ast.ExprId {
 			pos: start_pos
 		)
 	}
+	// Option/result unwrap: `if x := f() { /* x is the unwrapped value */ }`
+	mut unwrap_ident := ''
+	if p.cur().kind == .ident && p.peek(1).kind == .decl_assign {
+		unwrap_ident = p.cur().lexeme
+		p.next() // consume the unwrap identifier
+		p.next() // consume `:=`
+	}
 	condition := p.expr(.lowest)
 
 	body_stmt := p.block_stmt()
@@ -482,12 +489,13 @@ pub fn (mut p Parser) if_expr(is_expr bool) ast.ExprId {
 	}
 
 	return p.ast.make_expr(ast.IfExpr{
-		pos:     start_pos
-		is_expr: is_expr
-		cond:    condition
-		body:    body_stmt
-		elseif:  elseif
-		else:    else_stmt
+		pos:          start_pos
+		is_expr:      is_expr
+		cond:         condition
+		body:         body_stmt
+		elseif:       elseif
+		else:         else_stmt
+		unwrap_ident: unwrap_ident
 	})
 }
 

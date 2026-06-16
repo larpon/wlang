@@ -1,0 +1,4 @@
+error_option_result_if_unwrap_on_plain_call.w:3:3: error: `if x := <expr> { }` requires a call returning an option (`?`)
+{
+  if x := plain() {
+  ~~

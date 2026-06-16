@@ -1,0 +1,6 @@
+error_option_result_or_block_wrong_type_last_stmt.w:4:38: error: expected the last statement of this `or { }` block to be `St`, but got `Other`
+}
+fn main() { s := f() or { println(0) Other{z: 9} } assert s.v == 1 }
+                                     ~~~~~
+details:
+end the block with a value of type `St`, a `return`, or `panic(...)`

@@ -60,6 +60,12 @@ pub fn primary_expr(mut p Parser) ast.ExprId {
 				pos: tok.pos()
 			})
 		}
+		.key_none {
+			return p.ast.make_expr(ast.NilExpr{
+				pos:     tok.pos()
+				is_none: true
+			})
+		}
 		.key_true {
 			return p.ast.make_expr(ast.BasicLitExpr{
 				pos:   tok.pos()
@@ -604,11 +610,24 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 		)
 	}
 
+	// `or { }` block
+	mut or_block := ast.StmtId(ast.c_nothing)
+	mut propagate := false
+	if p.cur().kind == .key_or {
+		p.next() // consume `or`
+		or_block = p.block_stmt()
+	} else if p.cur().kind in [.not, .question] {
+		p.next() // consume `!` / `?`
+		propagate = true
+	}
+
 	return p.ast.make_expr(ast.CallExpr{
-		pos:      start_pos
-		callee:   callee
-		args:     arguments
-		scope_id: p.facts.cur_scope_id()
+		pos:       start_pos
+		callee:    callee
+		args:      arguments
+		scope_id:  p.facts.cur_scope_id()
+		or_block:  or_block
+		propagate: propagate
 	})
 }
 
@@ -880,7 +899,29 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 	}
 
 	mut return_type := ?types.Type(none)
-	if p.cur().kind in [.ident, .key_fn, .amp, .lsbr] {
+	if p.cur().kind == .not {
+		// `!T` result return type (or `!` when no value type follows).
+		p.next()
+		inner := if p.cur().kind in c_value_type_start_kinds {
+			p.type()
+		} else {
+			types.c_type_void
+		}
+		return_type = types.Type(types.ResultType{
+			value_type: inner
+		})
+	} else if p.cur().kind == .question {
+		// `?T` option return type (or `?` when no value type follows).
+		p.next()
+		inner := if p.cur().kind in c_value_type_start_kinds {
+			p.type()
+		} else {
+			types.c_type_void
+		}
+		return_type = types.Type(types.OptionType{
+			value_type: inner
+		})
+	} else if p.cur().kind in [.ident, .key_fn, .amp, .lsbr] {
 		return_type = p.type()
 	}
 

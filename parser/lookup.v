@@ -74,6 +74,7 @@ fn (mut p Parser) register_token_lookups() {
 	p.register_prefix(.rune, primary_expr)
 	p.register_prefix(.ident, primary_expr)
 	p.register_prefix(.key_nil, primary_expr)
+	p.register_prefix(.key_none, primary_expr)
 	p.register_prefix(.key_true, primary_expr)
 	p.register_prefix(.key_false, primary_expr)
 	p.register_prefix(.lsbr, primary_expr) // Arrays

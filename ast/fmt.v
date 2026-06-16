@@ -204,7 +204,11 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 	e := a.expr(id)
 	return match e {
 		NilExpr {
-			'nil'
+			if e.is_none {
+				'none'
+			} else {
+				'nil'
+			}
 		}
 		BasicLitExpr {
 			match e.kind {
@@ -267,7 +271,14 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				args += '${f.expr(a, arg_id)}, '
 			}
 			args = args.trim_right(', ') + ')'
-			'${f.expr(a, e.callee)}${args}'
+			or_str := if e.or_block != c_nothing {
+				' or ${f.walk(a, e.or_block).trim_left(' \t').trim_right('\n')}'
+			} else if e.propagate {
+				'!'
+			} else {
+				''
+			}
+			'${f.expr(a, e.callee)}${args}${or_str}'
 		}
 		IndexExpr {
 			'${f.expr(a, e.left)}[${f.expr(a, e.index)}]'
@@ -354,7 +365,12 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				s += '${indents}}'
 				s
 			} else {
-				mut s := 'if ${f.expr(a, e.cond)} ${f.walk(a, e.body)}'
+				cond_str := if e.unwrap_ident != '' {
+					'${e.unwrap_ident} := ${f.expr(a, e.cond)}'
+				} else {
+					f.expr(a, e.cond)
+				}
+				mut s := 'if ${cond_str} ${f.walk(a, e.body)}'
 				for el in e.elseif {
 					el_body := f.walk(a, el.body)
 					s = s.trim_right('\n') + '${indents} else if ${f.expr(a, el.cond)} ${el_body}'
@@ -389,6 +405,12 @@ pub fn (mut f Fmt) type(type types.Type) string {
 		types.Array, types.FixedArray, types.Map, types.FnType, types.String, types.Rune,
 		types.Nil, types.Err, types.FFILib {
 			type.ident()
+		}
+		types.OptionType {
+			'?' + f.type(type.value_type)
+		}
+		types.ResultType {
+			'!' + f.type(type.value_type)
 		}
 	}
 }

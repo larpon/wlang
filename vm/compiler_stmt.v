@@ -4,6 +4,7 @@ module vm
 
 import w.ast
 import w.facts as _
+import w.types
 // import w.token
 
 pub fn (mut c Compiler) stmt(id ast.StmtId) {
@@ -203,12 +204,32 @@ pub fn (mut c Compiler) print_stmt(stmt ast.PrintStmt) {
 }
 
 pub fn (mut c Compiler) return_stmt(stmt ast.ReturnStmt) {
-	if stmt.expr != ast.c_nothing {
-		c.expr(stmt.expr)
-		c.emit_op(.return_value)
-	} else {
+	if stmt.expr == ast.c_nothing {
 		c.emit_op(.return)
+		return
 	}
+	ret_type := c.cur_return_type or { types.Type(types.c_type_void) }
+	expr := c.ast.expr(stmt.expr)
+
+	if expr.is_none() {
+		c.emit_op(.return_none)
+		return
+	}
+
+	if ret_type is types.ResultType && expr.is_error_call(c.ast) {
+		c.expr(stmt.expr)
+		c.emit_op(.return_err)
+		return
+	}
+
+	if (ret_type is types.OptionType || ret_type is types.ResultType)
+		&& c.call_returns_option_result(expr) {
+		c.expr(stmt.expr)
+		c.emit_op(.return_propagate)
+		return
+	}
+	c.expr(stmt.expr)
+	c.emit_op(.return_value)
 }
 
 pub fn (mut c Compiler) for_stmt(stmt ast.ForStmt) {

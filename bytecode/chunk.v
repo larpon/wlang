@@ -6,6 +6,11 @@ pub enum OpCode as u8 {
 	nil
 	return
 	return_value
+	return_err
+	return_none
+	return_propagate
+	clear_opt_res
+	jump_if_no_opt_res
 	assert
 	closure
 	current_closure
@@ -138,11 +143,11 @@ pub fn Chunk.instruction_size(op_code OpCode) int {
 @[inline]
 pub fn Chunk.instruction_operands(op_code OpCode) int {
 	return match op_code {
-		.nil, .return, .return_value, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide,
-		.bit_and, .bit_or, .bit_xor, .bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true,
-		.false, .pop, .index, .current_closure, .member_get, .member_set, .get_context,
-		.set_context, .context_push, .context_pop, .context_init_end, .builtin_end, .deref,
-		.write_deref {
+		.nil, .return, .return_value, .return_err, .return_none, .return_propagate, .clear_opt_res,
+		.assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .bit_and, .bit_or, .bit_xor,
+		.bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true, .false, .pop, .index,
+		.current_closure, .member_get, .member_set, .get_context, .set_context, .context_push,
+		.context_pop, .context_init_end, .builtin_end, .deref, .write_deref {
 			0
 		}
 		.struct, .union, .call, .get_local, .set_local, .get_global, .set_global, .get_free,
@@ -156,8 +161,8 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 		.debug, .fixed_array {
 			3
 		}
-		.loop, .loop_end, .code_end, .jump, .jump_if_false, .jump_if_true, .constant,
-		.read_ffi_var, .write_ffi_var {
+		.loop, .loop_end, .code_end, .jump, .jump_if_false, .jump_if_true, .jump_if_no_opt_res,
+		.constant, .read_ffi_var, .write_ffi_var {
 			4
 		}
 		.closure, .call_ffi {

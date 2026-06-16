@@ -1,0 +1,6 @@
+error_option_result_unhandled_result_call.w:3:17: error: the result (`!`) returned by this call must be handled
+{
+  x := can_error()
+                ~
+details:
+handle it with `or { }` or propagate it with `!`

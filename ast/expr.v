@@ -31,18 +31,42 @@ pub type Expr = ErrorExpr
 
 // | Comment
 
+// is_none returns `true` when `e` is a `none` literal.
+pub fn (e &Expr) is_none() bool {
+	return e is NilExpr && e.is_none
+}
+
+// is_error_call returns `true` when `e` is a call to the builtin `error(...)`.
+pub fn (e &Expr) is_error_call(a &AST) bool {
+	if e is CallExpr {
+		callee := a.expr(e.callee)
+		return callee is IdentExpr && callee.value == w.c_builtin_error_ident
+	}
+	return false
+}
+
+// is_no_return_call returns `true` when `e` is a call to `panic(...)` or `exit(...)`.
+pub fn (e &Expr) is_no_return_call(a &AST) bool {
+	if e is CallExpr {
+		callee := a.expr(e.callee)
+		return callee is IdentExpr && callee.value in ['panic', 'exit']
+	}
+	return false
+}
+
 // `if <expr> { <stmt> }`
 // `match <expr> { <case_val> { <stmt> } ... [else { <stmt> }] }`
 // When is_expr == true, used as expression: `x :: if <expr> { <expr> } else { <expr> }`
 pub struct IfExpr {
 pub mut:
-	pos        w.Pos
-	is_expr    bool   // true when used as expression (requires else)
-	match_expr ExprId // original match subject; c_nothing for regular if
-	cond       ExprId
-	body       StmtId
-	elseif     []ElseIf
-	else       StmtId // 0 = no else
+	pos          w.Pos
+	is_expr      bool   // true when used as expression (requires else)
+	match_expr   ExprId // original match subject or `c_nothing` for regular if
+	cond         ExprId
+	body         StmtId
+	elseif       []ElseIf
+	else         StmtId // 0 = no else
+	unwrap_ident string // `x` in `if x := f() {`, empty if `none`
 }
 
 pub fn (s IfExpr) is_match() bool {
@@ -596,10 +620,11 @@ pub mut:
 	foreign      ?Foreign
 }
 
-// nil
+// `nil` / `none`
 pub struct NilExpr {
 pub mut:
-	pos w.Pos
+	pos     w.Pos
+	is_none bool // `true` == this a `none` literal
 }
 
 pub fn (fe &FnExpr) scope_type_key() string {
@@ -682,10 +707,12 @@ pub fn (fps []FnParameter) type() []types.Parameter {
 // <callee>(<args>)
 pub struct CallExpr {
 pub mut:
-	pos      w.Pos
-	callee   ExprId
-	args     []ExprId
-	scope_id string // the scope id of the call *itself* e.g. `global.main` (if called in script with no main()) or `global.main.main` (if called inside a function called `main`)
+	pos       w.Pos
+	callee    ExprId
+	args      []ExprId
+	scope_id  string // the scope id of the call *itself* e.g. `global.main` (if called in script with no main()) or `global.main.main` (if called inside a function called `main`)
+	or_block  StmtId = c_nothing // `or { ... }`
+	propagate bool // `f()!` / `f()?` bubble error/none up
 }
 
 // end_pos returns the pos of the last argument if any, otherwise the call's own pos.

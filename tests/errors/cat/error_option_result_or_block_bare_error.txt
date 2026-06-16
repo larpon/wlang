@@ -1,0 +1,6 @@
+error_option_result_or_block_bare_error.w:2:27: error: a bare `error(...)` does not handle the failure of this `or { }`
+}
+fn main() { n := f() or { error('boom', code: 1) } assert n == 1 }
+                          ~~~~~
+details:
+use `return error(...)` to propagate it, or end the `or { }` block with a value of type `int` or `panic(...)` / `exit(...)`

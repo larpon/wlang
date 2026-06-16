@@ -33,6 +33,7 @@ pub fn (mut c Cat) resolve_types(mut code_ast ast.AST) ! {
 	if code_ast.has_errors() {
 		return
 	}
+	c.setup_option_result_scopes(mut code_ast)
 	c.inject_method_receivers(mut code_ast, code_ast.body)
 	c.fill_union_or_struct_init_defaults(mut code_ast)
 }
@@ -684,6 +685,18 @@ fn (c Cat) resolve_type(t types.Type, from_key ScopeKey) types.Type {
 				refs:        t.refs
 			})
 		}
+		types.OptionType {
+			types.Type(types.OptionType{
+				value_type: c.resolve_type(t.value_type, from_key)
+				refs:       t.refs
+			})
+		}
+		types.ResultType {
+			types.Type(types.ResultType{
+				value_type: c.resolve_type(t.value_type, from_key)
+				refs:       t.refs
+			})
+		}
 		else {
 			t
 		}
@@ -1314,6 +1327,12 @@ fn (mut c Cat) inject_method_receivers_in_expr(mut code_ast ast.AST, expr_id ast
 			for arg_id in expr.args {
 				c.inject_method_receivers_in_expr(mut code_ast, arg_id)
 			}
+			if expr.or_block != ast.c_nothing {
+				or_body := code_ast.stmt(expr.or_block)
+				if or_body is ast.BlockStmt {
+					c.inject_method_receivers(mut code_ast, or_body.body)
+				}
+			}
 			callee := code_ast.expr(expr.callee)
 			if callee is ast.MemberExpr {
 				if expr.args.len > 0 && expr.args[0] == callee.left {
@@ -1323,10 +1342,12 @@ fn (mut c Cat) inject_method_receivers_in_expr(mut code_ast ast.AST, expr_id ast
 					new_args << callee.left
 					new_args << expr.args
 					code_ast.set_expr(expr_id, ast.CallExpr{
-						pos:      expr.pos
-						callee:   expr.callee
-						args:     new_args
-						scope_id: expr.scope_id
+						pos:       expr.pos
+						callee:    expr.callee
+						args:      new_args
+						scope_id:  expr.scope_id
+						or_block:  expr.or_block
+						propagate: expr.propagate
 					})
 				}
 			}

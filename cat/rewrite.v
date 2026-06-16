@@ -334,9 +334,8 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 							c.rewrite_array_stmts(mut code_ast, mut fn_body, elem_size, mut
 								counter)
 							code_ast.set_stmt(expr.body, ast.BlockStmt{
-								pos:       fn_body_stmt.pos
-								body:      fn_body
-								is_scoped: fn_body_stmt.is_scoped
+								...fn_body_stmt
+								body: fn_body
 							})
 						}
 					}
@@ -575,9 +574,8 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 					mut nested := body_stmt.body.clone()
 					c.rewrite_array_stmts(mut code_ast, mut nested, elem_size, mut counter)
 					code_ast.set_stmt(stmt.body, ast.BlockStmt{
-						pos:       body_stmt.pos
-						body:      nested
-						is_scoped: body_stmt.is_scoped
+						...body_stmt
+						body: nested
 					})
 				}
 				new_body << stmt_id
@@ -586,9 +584,8 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 				mut nested := stmt.body.clone()
 				c.rewrite_array_stmts(mut code_ast, mut nested, elem_size, mut counter)
 				code_ast.set_stmt(stmt_id, ast.BlockStmt{
-					pos:       stmt.pos
-					body:      nested
-					is_scoped: stmt.is_scoped
+					...stmt
+					body: nested
 				})
 				new_body << stmt_id
 			}
@@ -598,9 +595,8 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 					mut nested := body_stmt.body.clone()
 					c.rewrite_array_stmts(mut code_ast, mut nested, elem_size, mut counter)
 					code_ast.set_stmt(stmt.body, ast.BlockStmt{
-						pos:       body_stmt.pos
-						body:      nested
-						is_scoped: body_stmt.is_scoped
+						...body_stmt
+						body: nested
 					})
 				}
 				new_body << stmt_id
@@ -611,9 +607,8 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 					mut nested := body_stmt.body.clone()
 					c.rewrite_array_stmts(mut code_ast, mut nested, elem_size, mut counter)
 					code_ast.set_stmt(stmt.body, ast.BlockStmt{
-						pos:       body_stmt.pos
-						body:      nested
-						is_scoped: body_stmt.is_scoped
+						...body_stmt
+						body: nested
 					})
 				}
 				new_body << stmt_id
@@ -1139,9 +1134,8 @@ fn (mut c Cat) rewrite_heap_struct_stmts(mut code_ast ast.AST, mut body []ast.St
 				mut nested := stmt.body.clone()
 				c.rewrite_heap_struct_stmts(mut code_ast, mut nested, mut counter)
 				code_ast.set_stmt(stmt_id, ast.BlockStmt{
-					pos:       stmt.pos
-					body:      nested
-					is_scoped: stmt.is_scoped
+					...stmt
+					body: nested
 				})
 				new_body << stmt_id
 			}
@@ -1209,9 +1203,8 @@ fn (mut c Cat) try_rewrite_heap_decl(mut code_ast ast.AST, stmt_id ast.StmtId, s
 				mut fn_body := fn_body_stmt.body.clone()
 				c.rewrite_heap_struct_stmts(mut code_ast, mut fn_body, mut counter)
 				code_ast.set_stmt(expr.body, ast.BlockStmt{
-					pos:       fn_body_stmt.pos
-					body:      fn_body
-					is_scoped: fn_body_stmt.is_scoped
+					...fn_body_stmt
+					body: fn_body
 				})
 			}
 		}

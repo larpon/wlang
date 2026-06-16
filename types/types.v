@@ -30,12 +30,14 @@ pub type Type = Err
 	| Enum
 	| Alias
 	| FFILib
+	| OptionType
+	| ResultType
 
 // refs returns the `&` (reference) depth of `t` - `T` is `0`, `&T` is `1`, `&&T` is `2`, etc.
 pub fn (t Type) refs() u8 {
 	return match t {
 		Err, TRef, Deferred, Nil, Void, Primitive, Array, FixedArray, FnType, Map, String, Rune,
-		Struct, Union, Enum, Alias, FFILib {
+		Struct, Union, Enum, Alias, FFILib, OptionType, ResultType {
 			t.refs
 		}
 	}
@@ -147,6 +149,18 @@ pub fn (t Type) with_refs(n u8) Type {
 				refs: n
 			})
 		}
+		OptionType {
+			Type(OptionType{
+				...t
+				refs: n
+			})
+		}
+		ResultType {
+			Type(ResultType{
+				...t
+				refs: n
+			})
+		}
 	}
 }
 
@@ -174,7 +188,7 @@ pub:
 pub fn (t Type) ident(ido IdentOptions) string {
 	bare := match t {
 		Primitive, Nil, Void, Array, FixedArray, FnType, Map, String, Rune, Struct, Union, Enum,
-		Alias, Err, TRef, Deferred, FFILib {
+		Alias, Err, TRef, Deferred, FFILib, OptionType, ResultType {
 			t.ident()
 		}
 	}
@@ -189,7 +203,7 @@ pub fn (t Type) ident(ido IdentOptions) string {
 	for _ in 0 .. r {
 		out += '&'
 	}
-	return out + bare
+	return '${out}${bare}'
 }
 
 pub fn (t Type) debug() string {
@@ -197,7 +211,7 @@ pub fn (t Type) debug() string {
 		Primitive, Nil, Array, FixedArray, Map, String, Rune, Err, FFILib {
 			t.ident()
 		}
-		Void, FnType, Struct, Union, Enum, Alias, TRef, Deferred {
+		Void, FnType, Struct, Union, Enum, Alias, TRef, Deferred, OptionType, ResultType {
 			t.debug()
 		}
 	}
@@ -209,7 +223,7 @@ pub fn (t Type) debug() string {
 	for _ in 0 .. r {
 		out += '&'
 	}
-	return out + bare
+	return '${out}${bare}'
 }
 
 pub fn (t Type) is_unknown() bool {
@@ -326,6 +340,12 @@ pub fn (t Type) has_deferred(config HasDeferredConfig) bool {
 			rt_has := if rt := t.return_type { rt.has_deferred(config) } else { false }
 			rt_has || t.params.any(it.type.has_deferred(config))
 		}
+		OptionType {
+			t.value_type.has_deferred(config)
+		}
+		ResultType {
+			t.value_type.has_deferred(config)
+		}
 		else {
 			false
 		}
@@ -355,6 +375,15 @@ pub fn (t Type) unwrap_alias() Type {
 		return t.target_type.unwrap_alias()
 	}
 	return t
+}
+
+// unwrap_option_result returns the inner `value_type` of an `OptionType`/`ResultType`, or `t`.
+pub fn (t Type) unwrap_option_result() Type {
+	return match t {
+		OptionType { t.value_type }
+		ResultType { t.value_type }
+		else { t }
+	}
 }
 
 // native_scalar_wtype returns the primitive kind of `t` when it is a scalar primitive stored in native (C-ABI) layout. `none` otherwise.
@@ -469,6 +498,50 @@ pub:
 	value_type Type
 pub mut:
 	refs u8
+}
+
+// `?<Type>`
+pub struct OptionType {
+pub:
+	value_type Type
+pub mut:
+	refs u8
+}
+
+pub fn (o OptionType) ident() string {
+	if o.value_type is Void {
+		return '?'
+	}
+	return '?' + o.value_type.ident()
+}
+
+pub fn (o OptionType) debug() string {
+	if o.value_type is Void {
+		return '?'
+	}
+	return '?' + o.value_type.debug()
+}
+
+// `!<Type>`
+pub struct ResultType {
+pub:
+	value_type Type
+pub mut:
+	refs u8
+}
+
+pub fn (r ResultType) ident() string {
+	if r.value_type is Void {
+		return '!'
+	}
+	return '!' + r.value_type.ident()
+}
+
+pub fn (r ResultType) debug() string {
+	if r.value_type is Void {
+		return '!'
+	}
+	return '!' + r.value_type.debug()
 }
 
 pub struct Field {

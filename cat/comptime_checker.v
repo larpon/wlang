@@ -432,11 +432,30 @@ fn (c &Cat) check_return_stmt(mut code_ast ast.AST, stmt ast.ReturnStmt) {
 		return
 	}
 	expr := code_ast.expr(stmt.expr)
+	// `return none` / `return error(...)`
+	if expr.is_none() {
+		return
+	}
+	if expr.is_error_call(code_ast) {
+		return
+	}
 	actual_raw := c.infer_type(code_ast, expr) or { return }
 	key := ScopeKey.from_id(code_ast.scope_id)
 	expected := c.facts.resolve_type(expected_raw, key, ptr: false, alias: true)
 	actual := c.facts.resolve_type(actual_raw, key, ptr: false, alias: true)
-	if !actual.can_be_assigned_to(expected) {
+	// `?T`/`!T` (option/result) function accepts a returned value of its inner type `T`
+	target := match expected {
+		types.OptionType {
+			c.facts.resolve_type(expected.value_type, key, ptr: false, alias: true)
+		}
+		types.ResultType {
+			c.facts.resolve_type(expected.value_type, key, ptr: false, alias: true)
+		}
+		else {
+			expected
+		}
+	}
+	if !actual.can_be_assigned_to(target) {
 		code_ast.errors << w.make_error(.cat, 'cannot return value of type `${actual.ident()}` from function declared to return `${expected.ident()}`. Use an explicit cast like `${expected.ident()}(<expr>)`',
 			pos: stmt.pos
 		)

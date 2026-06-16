@@ -1,0 +1,6 @@
+error_option_result_if_unwrap_on_result_call.w:3:3: error: `if x := <call> { }` can only be used with an option (`?`)
+{
+  if x := can_error() {
+  ~~
+details:
+a result (`!`) must be handled with `or { }` or propagated with `!`

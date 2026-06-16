@@ -20,6 +20,26 @@ fn (c context) test_method() int {
   return c.user_index + 1
 }
 
+// IError builtin error value `err` inside an `or { }`
+struct IError {
+  code    int
+  message string
+}
+
+fn (e IError) msg() string {
+  return e.message
+}
+
+@[params]
+struct IErrorExtra {
+  code int
+}
+
+// error builds an `IError` for, for example: `or { return error('boom') }` or `or { return error('oops', code: 3) }`.
+fn error(message string, e IErrorExtra) IError {
+  return IError{code: e.code, message: message}
+}
+
 fn __pick_allocator(a mem.Allocator, b mem.Allocator) mem.Allocator {
   return if a.on_alloc != nil { a } else { b }
 }

@@ -1,0 +1,6 @@
+error_option_result_error_propagation_requires_option_or_result.w:2:28: error: cannot propagate this result (`!`) with `!`: the enclosing function does not return a result (`!T`)
+}
+fn f() int { x := can_error()! }
+                           ~
+details:
+handle the call with `or { }`, or declare the enclosing function to return `!T`

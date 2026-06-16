@@ -1,0 +1,447 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+module cat
+
+import w
+import w.ast
+import w.facts as _ { ScopeKey }
+import w.types
+
+// call_option_result returns the `Option`/`Result` return type of `call`'s callee, `none` otherwise.
+fn (c &Cat) call_option_result(code_ast &ast.AST, call ast.CallExpr) ?types.Type {
+	callee := code_ast.expr(call.callee)
+	if callee !is ast.IdentExpr {
+		return none
+	}
+	if call.scope_id == '' {
+		return none
+	}
+	ident := (callee as ast.IdentExpr).value
+	key := ScopeKey.from_id(call.scope_id)
+	mut fn_type := ?types.FnType(none)
+	type_opt, _ := c.facts.find_type(ident, key, var_refs: false)
+	if t := type_opt {
+		resolved := c.facts.resolve_type(t, key, ptr: false)
+		if resolved is types.FnType {
+			fn_type = resolved
+		}
+	} else {
+		var_opt, _ := c.facts.find_var(ident, key)
+		if v := var_opt {
+			resolved := c.facts.resolve_type(v.type, key, ptr: false)
+			if resolved is types.FnType {
+				fn_type = resolved
+			}
+		}
+	}
+	ft := fn_type or { return none }
+	rt := ft.return_type or { return none }
+	if rt is types.OptionType || rt is types.ResultType {
+		return rt
+	}
+	return none
+}
+
+fn (mut c Cat) setup_option_result_scopes(mut code_ast ast.AST) {
+	total := code_ast.exprs.len
+	for i := 1; i < total; i++ {
+		expr := code_ast.exprs[i]
+		match expr {
+			ast.CallExpr {
+				if expr.or_block != ast.c_nothing {
+					c.bind_or_block_err(mut code_ast, expr.or_block)
+				}
+			}
+			ast.IfExpr {
+				if expr.unwrap_ident != '' {
+					c.bind_if_unwrap(mut code_ast, expr)
+				}
+			}
+			else {}
+		}
+	}
+}
+
+fn (mut c Cat) bind_or_block_err(mut code_ast ast.AST, or_block_id ast.StmtId) {
+	block := code_ast.stmt(or_block_id)
+	if block !is ast.BlockStmt {
+		return
+	}
+	bs := block as ast.BlockStmt
+	if bs.scope_id == '' {
+		panic('${@FILE_LINE} or block scope_id is empty')
+	}
+	scope_key := ScopeKey.from_id(bs.scope_id)
+	// TODO: prove this is needed
+	// mut existing := c.facts.scope(scope_key)
+	// if w.c_or_err_ident in existing.objects {
+	// 	return
+	// }
+	err_type_opt, def_scope := c.facts.find_type(w.c_builtin_ierror_ident, scope_key)
+	if err_type_opt == none {
+		return
+	}
+	err_ref := types.TRef{
+		scope_id: def_scope.name
+		ident:    w.c_builtin_ierror_ident
+	}
+	mut scope := c.facts.scope(scope_key)
+	scope.insert_var(w.c_or_err_ident, err_ref) or {
+		code_ast.errors << w.make_error(.cat, 'could not bind the implicit `${w.c_or_err_ident}` value of this `or { }` block: ${err.msg()}',
+			pos:     bs.pos
+			details: w.Details{
+				text: '`${w.c_or_err_ident}` is reserved inside an `or { }` block. Use another name for the declaration'
+			}
+		)
+	}
+}
+
+fn (mut c Cat) bind_if_unwrap(mut code_ast ast.AST, if_expr ast.IfExpr) {
+	if if_expr.unwrap_ident == '' || if_expr.unwrap_ident == w.c_ignore_ident {
+		return
+	}
+	body := code_ast.stmt(if_expr.body)
+	if body !is ast.BlockStmt {
+		return
+	}
+	cond := code_ast.expr(if_expr.cond)
+	if cond !is ast.CallExpr {
+		return
+	}
+	body_scope_id := (body as ast.BlockStmt).scope_id
+	if body_scope_id == '' {
+		return
+	}
+	ort := c.call_option_result(code_ast, cond as ast.CallExpr) or { return }
+	value_type := ort.unwrap_option_result()
+	mut body_scope := c.facts.scope(ScopeKey.from_id(body_scope_id))
+	// TODO: prove this is needed
+	// if if_expr.unwrap_ident in body_scope.objects {
+	// 	return
+	// }
+	body_scope.insert_var(if_expr.unwrap_ident, value_type) or {
+		code_ast.errors << w.make_error(.cat, 'could not bind unwrap variable `${if_expr.unwrap_ident}`: ${err.msg()}',
+			pos:     if_expr.pos
+			details: w.Details{
+				text: '`${if_expr.unwrap_ident}` is already declared in this `if` block'
+			}
+		)
+	}
+}
+
+// check_option_result checks that every option/result return value is handled.
+fn (mut c Cat) check_option_result(mut code_ast ast.AST) {
+	mut handled := map[u32]bool{}
+	total := code_ast.exprs.len
+
+	for i := 1; i < total; i++ {
+		expr := code_ast.exprs[i]
+		match expr {
+			ast.CallExpr {
+				if expr.propagate {
+					handled[u32(i)] = true
+				} else if expr.or_block != ast.c_nothing {
+					if c.call_option_result(code_ast, expr) != none {
+						handled[u32(i)] = true
+					} else {
+						code_ast.errors << w.make_error(.cat, '`or { }` can only be used on a call returning an option (`?`) or result (`!`)',
+							pos: expr.pos
+						)
+					}
+				}
+			}
+			ast.IfExpr {
+				if expr.unwrap_ident != '' {
+					cond := code_ast.expr(expr.cond)
+					mut needs_option_error := true
+					if cond is ast.CallExpr {
+						if ort := c.call_option_result(code_ast, cond) {
+							handled[u32(expr.cond)] = true
+							needs_option_error = false
+							// `if x := <call> { }` unwraps an option (`?`) only, results/errors must always be handled explicitly in W
+							if ort !is types.OptionType {
+								code_ast.errors << w.make_error(.cat, '`if ${expr.unwrap_ident} := <call> { }` can only be used with an option (`?`)',
+									pos:     expr.pos
+									details: w.Details{
+										text: 'a result (`!`) must be handled with `or { }` or propagated with `!`'
+									}
+								)
+							}
+						}
+					}
+					if needs_option_error {
+						code_ast.errors << w.make_error(.cat, '`if ${expr.unwrap_ident} := <expr> { }` requires a call returning an option (`?`)',
+							pos: expr.pos
+						)
+					}
+				}
+			}
+			else {}
+		}
+	}
+
+	c.check_option_result_bodies(mut code_ast, code_ast.body, none, mut handled)
+
+	// Any remaining option/result valued call is unhandled that is an error
+	for i := 1; i < total; i++ {
+		expr := code_ast.exprs[i]
+		if expr is ast.CallExpr {
+			if handled[u32(i)] {
+				continue
+			}
+			if ort := c.call_option_result(code_ast, expr) {
+				if ort is types.OptionType {
+					code_ast.errors << w.make_error(.cat, 'the option (`?`) returned by this call must be handled',
+						pos:     expr.pos
+						details: w.Details{
+							text: 'handle it with `or { }`, unwrap it with `if x := <call> { }`, or propagate it with `!`'
+						}
+					)
+				} else {
+					code_ast.errors << w.make_error(.cat, 'the result (`!`) returned by this call must be handled',
+						pos:     expr.pos
+						details: w.Details{
+							text: 'handle it with `or { }` or propagate it with `!`'
+						}
+					)
+				}
+			}
+		}
+	}
+}
+
+// check_or_block_values checks that the last statement in `or { }` fit the return type.
+fn (mut c Cat) check_or_block_values(mut code_ast ast.AST) {
+	total := code_ast.exprs.len
+	for i := 1; i < total; i++ {
+		expr := code_ast.exprs[i]
+		if expr is ast.CallExpr && expr.or_block != ast.c_nothing {
+			if ort := c.call_option_result(code_ast, expr) {
+				c.check_or_block_value(mut code_ast, expr.or_block, ort.unwrap_option_result())
+			}
+		}
+	}
+}
+
+// check_or_block_value checks that an `or { }` block end with one of:
+//  - an expression of the call's value type `T`
+//  - a `return` / `break` / `continue`
+//  - a `panic(...)` / `exit(...)`
+//  - an `error()` is returned and not just declared/called
+fn (mut c Cat) check_or_block_value(mut code_ast ast.AST, or_block_id ast.StmtId, value_type types.Type) {
+	block := code_ast.stmt(or_block_id)
+	if block !is ast.BlockStmt {
+		return
+	}
+	bs := block as ast.BlockStmt
+
+	if value_type is types.Void {
+		return
+	}
+	key := ScopeKey.from_id(bs.scope_id)
+	expected := c.facts.resolve_type(value_type, key, ptr: false, alias: true)
+	if bs.body.len == 0 {
+		code_ast.errors << w.make_error(.cat, 'this `or { }` block must end with a value of type `${expected.ident()}`, a `return`, or `panic(...)`',
+			pos: bs.pos
+		)
+		return
+	}
+	last := code_ast.stmt(bs.body.last())
+	match last {
+		ast.ReturnStmt, ast.BreakStmt, ast.ContinueStmt {
+			// Control flow leaves the or block body
+		}
+		ast.ExprStmt {
+			expr := code_ast.expr(last.expr)
+			if expr.is_no_return_call(code_ast) {
+				return
+			}
+			if expr.is_error_call(code_ast) {
+				code_ast.errors << w.make_error(.cat, 'a bare `error(...)` does not handle the failure of this `or { }`',
+					pos:     last.pos
+					details: w.Details{
+						text: 'use `return error(...)` to propagate it, or end the `or { }` block with a value of type `${expected.ident()}` or `panic(...)` / `exit(...)`'
+					}
+				)
+				return
+			}
+			actual := c.infer_type_from_expr(code_ast, key, expr) or { return }
+			mut actual_r := c.facts.resolve_type(actual, key, ptr: false, alias: true)
+			if actual_r is types.Deferred {
+				d := actual_r as types.Deferred
+				type_opt, _ := c.facts.find_type(d.ident, ScopeKey.from_id(d.scope_id))
+				resolved := type_opt or {
+					// Unresolvable
+					return
+				}
+
+				actual_r = c.facts.resolve_type(resolved, key, ptr: false, alias: true)
+			}
+			if actual_r is types.TRef || actual_r is types.Err || actual_r.is_unknown() {
+				return
+			}
+			if !actual_r.can_be_assigned_to(expected) {
+				code_ast.errors << w.make_error(.cat, 'expected the last statement of this `or { }` block to be `${expected.ident()}`, but got `${actual_r.ident()}`',
+					pos:     last.pos
+					details: w.Details{
+						text: 'end the block with a value of type `${expected.ident()}`, a `return`, or `panic(...)`'
+					}
+				)
+			}
+		}
+		else {
+			code_ast.errors << w.make_error(.cat, 'this `or { }` block must end with a value of type `${expected.ident()}`, a `return`, or `panic(...)`',
+				pos: bs.pos
+			)
+		}
+	}
+}
+
+// check_option_result_bodies checks `body` to make sure that option/result match the enclosing return type.
+fn (mut c Cat) check_option_result_bodies(mut code_ast ast.AST, body []ast.StmtId, ret_type ?types.Type, mut handled map[u32]bool) {
+	for sid in body {
+		c.check_option_result_stmt(mut code_ast, sid, ret_type, mut handled)
+	}
+}
+
+fn (mut c Cat) check_option_result_stmt(mut code_ast ast.AST, sid ast.StmtId, ret_type ?types.Type, mut handled map[u32]bool) {
+	if sid == ast.c_nothing {
+		return
+	}
+	stmt := code_ast.stmt(sid)
+	match stmt {
+		ast.ReturnStmt {
+			c.check_return_expr(mut code_ast, stmt.expr, ret_type, mut handled)
+		}
+		ast.BlockStmt {
+			c.check_option_result_bodies(mut code_ast, stmt.body, ret_type, mut handled)
+		}
+		ast.ForStmt {
+			c.check_option_result_stmt(mut code_ast, stmt.init, ret_type, mut handled)
+			c.check_option_result_stmt(mut code_ast, stmt.body, ret_type, mut handled)
+			c.check_option_result_expr(mut code_ast, stmt.cond, ret_type, mut handled)
+			c.check_option_result_expr(mut code_ast, stmt.incr, ret_type, mut handled)
+		}
+		ast.DeferStmt {
+			c.check_option_result_stmt(mut code_ast, stmt.body, ret_type, mut handled)
+		}
+		ast.ContextPushStmt {
+			c.check_option_result_stmt(mut code_ast, stmt.body, ret_type, mut handled)
+		}
+		ast.ExprStmt {
+			c.check_option_result_expr(mut code_ast, stmt.expr, ret_type, mut handled)
+		}
+		ast.AssertStmt, ast.PrintStmt {
+			c.check_option_result_expr(mut code_ast, stmt.expr, ret_type, mut handled)
+		}
+		ast.DeclStmt {
+			c.check_option_result_expr(mut code_ast, stmt.value, ret_type, mut handled)
+		}
+		else {}
+	}
+}
+
+fn (mut c Cat) check_option_result_expr(mut code_ast ast.AST, eid ast.ExprId, ret_type ?types.Type, mut handled map[u32]bool) {
+	if eid == ast.c_nothing {
+		return
+	}
+	expr := code_ast.expr(eid)
+	match expr {
+		ast.CallExpr {
+			if expr.propagate {
+				c.check_option_result_propagation(mut code_ast, expr, ret_type)
+			}
+			for arg in expr.args {
+				c.check_option_result_expr(mut code_ast, arg, ret_type, mut handled)
+			}
+		}
+		ast.FnExpr {
+			c.check_option_result_stmt(mut code_ast, expr.body, expr.return_type, mut
+				handled)
+		}
+		ast.IfExpr {
+			c.check_option_result_expr(mut code_ast, expr.cond, ret_type, mut handled)
+			c.check_option_result_stmt(mut code_ast, expr.body, ret_type, mut handled)
+			for el in expr.elseif {
+				c.check_option_result_stmt(mut code_ast, el.body, ret_type, mut handled)
+			}
+			c.check_option_result_stmt(mut code_ast, expr.else, ret_type, mut handled)
+		}
+		ast.InfixExpr {
+			c.check_option_result_expr(mut code_ast, expr.left, ret_type, mut handled)
+			c.check_option_result_expr(mut code_ast, expr.right, ret_type, mut handled)
+		}
+		ast.PrefixExpr {
+			c.check_option_result_expr(mut code_ast, expr.right, ret_type, mut handled)
+		}
+		else {}
+	}
+}
+
+// check_return_expr checks and marks `return <expr>` against the enclosing `ret_type`.
+fn (mut c Cat) check_return_expr(mut code_ast ast.AST, eid ast.ExprId, ret_type ?types.Type, mut handled map[u32]bool) {
+	if eid == ast.c_nothing {
+		return
+	}
+	expr := code_ast.expr(eid)
+	if expr.is_none() {
+		is_option := if rt := ret_type { rt is types.OptionType } else { false }
+		if !is_option {
+			code_ast.errors << w.make_error(.cat, 'returning `none` requires the enclosing function to return an option (`?T`)',
+				pos: expr.pos_bug()
+			)
+		}
+		return
+	}
+	if expr.is_error_call(code_ast) {
+		is_result := if rt := ret_type { rt is types.ResultType } else { false }
+		if !is_result {
+			code_ast.errors << w.make_error(.cat, 'returning `error(...)` requires the enclosing function to return a result (`!T`)',
+				pos: expr.pos_bug()
+			)
+		}
+		return
+	}
+	if expr is ast.CallExpr {
+		if expr.propagate {
+			c.check_option_result_propagation(mut code_ast, expr, ret_type)
+			return
+		}
+	}
+	c.check_option_result_expr(mut code_ast, eid, ret_type, mut handled)
+}
+
+fn (mut c Cat) check_option_result_propagation(mut code_ast ast.AST, call ast.CallExpr, ret_type ?types.Type) {
+	is_opt_res := if rt := ret_type {
+		rt is types.OptionType || rt is types.ResultType
+	} else {
+		false
+	}
+	if is_opt_res {
+		return
+	}
+	if ort := c.call_option_result(code_ast, call) {
+		if ort is types.OptionType {
+			code_ast.errors << w.make_error(.cat, 'cannot propagate this option (`?`) with `!`: the enclosing function does not return an option (`?T`)',
+				pos:     call.pos
+				details: w.Details{
+					text: 'handle the call with `or { }`, or declare the enclosing function to return `?T`'
+				}
+			)
+		} else {
+			code_ast.errors << w.make_error(.cat, 'cannot propagate this result (`!`) with `!`: the enclosing function does not return a result (`!T`)',
+				pos:     call.pos
+				details: w.Details{
+					text: 'handle the call with `or { }`, or declare the enclosing function to return `!T`'
+				}
+			)
+		}
+		return
+	}
+	code_ast.errors << w.make_error(.cat, 'cannot propagate with `!`: the enclosing function does not return an option (`?T`) or result (`!T`)',
+		pos:     call.pos
+		details: w.Details{
+			text: 'handle the call with `or { }`, or declare the enclosing function to return `?T`/`!T`'
+		}
+	)
+}

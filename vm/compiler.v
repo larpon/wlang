@@ -5,6 +5,7 @@ module vm
 import w
 import w.ast
 import w.facts { Facts, ScopeKey }
+import w.types
 import w.bytecode as bc
 
 // $if time_compile_ast ? || time_all ? {
@@ -44,7 +45,8 @@ pub const max_u32 = u32(4294967295)
 // pub const min_u64 = u64(0)
 // pub const max_u64 = u64(18446744073709551615)
 
-pub const c_return_op_codes = [bc.OpCode.return, .return_value]
+pub const c_return_op_codes = [bc.OpCode.return, .return_value, .return_err, .return_none,
+	.return_propagate]
 
 pub enum CompilerMode {
 	runtime
@@ -72,6 +74,8 @@ mut:
 	enclosing &Compiler = unsafe { nil }
 	fun       bc.Fn
 	fun_type  bc.FnType
+
+	cur_return_type ?types.Type // return type of currently compiled function/method
 	//
 	i_last_op int
 	i_prev_op int
@@ -240,6 +244,31 @@ pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 	}
 }
 
+// call_returns_option_result returns `true` when `expr` is a call whose callee is a function declared with a
+// return type that is either of:
+//  * option (`?T`)
+//  * result (`!T`)
+fn (mut c Compiler) call_returns_option_result(expr ast.Expr) bool {
+	if expr !is ast.CallExpr {
+		return false
+	}
+	call := expr as ast.CallExpr
+	callee := c.ast.expr(call.callee)
+	if callee !is ast.IdentExpr || call.scope_id == '' {
+		return false
+	}
+	ident := (callee as ast.IdentExpr).value
+	key := ScopeKey.from_id(call.scope_id)
+	type_opt, _ := c.facts().find_type(ident, key, var_refs: false)
+	t := type_opt or { return false }
+	resolved := c.facts().resolve_type(t, key, ptr: false)
+	if resolved !is types.FnType {
+		return false
+	}
+	rt := (resolved as types.FnType).return_type or { return false }
+	return rt is types.OptionType || rt is types.ResultType
+}
+
 pub fn (c &Compiler) get_peak_symbol_definitions() int {
 	// Use peak num_defs + 1 (+1 = the function symbol) to ensure
 	// enough stack slots are pre-allocated even when block scopes reuse local indices.
@@ -251,7 +280,7 @@ pub fn (c &Compiler) get_peak_symbol_definitions() int {
 fn (mut c Compiler) delete_anon_local_symbols(index_limit int) {
 	for key, sym in c.symbols {
 		if sym.scope == .local && sym.index >= index_limit {
-			c.symbols.delete(key)
+			c.undefine_var(key)
 		}
 	}
 }
@@ -304,6 +333,10 @@ pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) Symbol {
 		eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} "${ident}" index: ${symbol.index} (${symbol.scope})')
 	}
 	return symbol
+}
+
+pub fn (mut c Compiler) undefine_var(ident string) {
+	c.symbols.delete(ident)
 }
 
 // addr_of_native_wtype returns the `w.Type` to tag an `&ident` pointer with when `ident`'s *static* type is a primitive stored in native (C-ABI) layout.
@@ -538,7 +571,8 @@ pub fn (mut c Compiler) remove_last_op() {
 }
 
 pub fn (mut c Compiler) emit_jump(op_code bc.OpCode) int {
-	assert op_code in [bc.OpCode.jump, .jump_if_false, .jump_if_true, .loop_end, .code_end]
+	assert op_code in [bc.OpCode.jump, .jump_if_false, .jump_if_true, .jump_if_no_opt_res, .loop_end,
+		.code_end]
 	ci := c.emit_op_u32(op_code, max_u32) // 32bit address placeholder for jumping
 	// eprintln('emitting jump .${op_code} at index ${ci}')
 	return ci // code index where op_code was inserted
@@ -547,7 +581,7 @@ pub fn (mut c Compiler) emit_jump(op_code bc.OpCode) int {
 pub fn (mut c Compiler) patch_jump(jump_code_index int, jump_address u32) {
 	// eprintln('patching jump at index ${jump_code_index}/${c.fun.chunk.code.len}...')
 	op_code := unsafe { bc.OpCode(c.fun.chunk.code[jump_code_index]) }
-	assert op_code in [bc.OpCode.jump, .jump_if_false, .jump_if_true] // , c.config.source
+	assert op_code in [bc.OpCode.jump, .jump_if_false, .jump_if_true, .jump_if_no_opt_res] // , c.config.source
 	// eprintln('patching jump .${op_code} at index ${jump_code_index}')
 
 	offset := jump_code_index + 1

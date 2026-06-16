@@ -31,11 +31,17 @@ fn (mut c Cat) sanity_checks(code_ast ast.AST) ! {
 		}
 	}
 
-	// Check that all trailing struct `<deferred>` markers have been resolved
 	for i in 1 .. code_ast.exprs.len {
 		expr := code_ast.exprs[i]
 		if expr is ast.UnionOrStructInitExpr {
+			// Check that all trailing struct `<deferred>` markers have been resolved
 			assert expr.type_ident != w.c_deferred_struct_type_ident, 'unresolved `${w.c_deferred_struct_type_ident}` in struct init at expr[${i}]'
+		}
+		if expr is ast.CallExpr && expr.or_block != ast.c_nothing {
+			block := code_ast.stmt(expr.or_block)
+			if block is ast.BlockStmt {
+				assert block.scope_id != '', 'expr[${i}] has empty scope_id. Did a rewrite pass mishandle something?'
+			}
 		}
 	}
 

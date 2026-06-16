@@ -45,6 +45,8 @@ pub mut:
 
 	last_pop bc.Value
 
+	opt_res_active bool // `true` if most recent option/result call returned `none`/`error(...)`
+
 	cur_instruction bc.OpCode
 
 	ffi              FFI
@@ -515,6 +517,7 @@ pub fn (mut v VM) execute() !Result {
 				frame = v.current_frame()
 			}
 			.return {
+				v.opt_res_active = false
 				frame = v.frame_pop()
 				if frame.closure.fun.name == w.c_program_fn_ident
 					&& v.config.leave_stack_on_last_return {
@@ -529,6 +532,7 @@ pub fn (mut v VM) execute() !Result {
 				return .ok
 			}
 			.return_value {
+				v.opt_res_active = false
 				return_value := v.stack_pop()
 				frame = v.frame_pop()
 				v.stack_ip = frame.bp - 1
@@ -537,6 +541,52 @@ pub fn (mut v VM) execute() !Result {
 				}
 				v.stack_push(return_value)
 				break
+			}
+			.return_err {
+				v.opt_res_active = true
+				return_value := v.stack_pop()
+				frame = v.frame_pop()
+				v.stack_ip = frame.bp - 1
+				$if debug_execution ? {
+					eprintln('${v.instruction_header(frame, instruction)} (option/result) stack ip = ${frame.bp - 1}, stack << ${return_value.debug()}')
+				}
+				v.stack_push(return_value)
+				break
+			}
+			.return_none {
+				v.opt_res_active = true
+				frame = v.frame_pop()
+				v.stack_ip = frame.bp - 1
+				$if debug_execution ? {
+					eprintln('${v.instruction_header(frame, instruction)} (none) stack ip = ${frame.bp - 1}, stack << NIL')
+				}
+				v.stack_push(bc.c_nil_value)
+				break
+			}
+			.return_propagate {
+				return_value := v.stack_pop()
+				frame = v.frame_pop()
+				v.stack_ip = frame.bp - 1
+				$if debug_execution ? {
+					eprintln('${v.instruction_header(frame, instruction)} (propagate option/result=${v.opt_res_active}) stack ip = ${frame.bp - 1}, stack << ${return_value.debug()}')
+				}
+				v.stack_push(return_value)
+				break
+			}
+			.clear_opt_res {
+				v.opt_res_active = false
+				$if debug_execution ? {
+					eprintln('${v.instruction_header(frame, instruction)} option/result cleared')
+				}
+			}
+			.jump_if_no_opt_res {
+				address := frame.read_u32()
+				$if debug_execution ? {
+					eprintln('${v.instruction_header(frame, instruction)} option/result=${v.opt_res_active} -> ${address:04}')
+				}
+				if !v.opt_res_active {
+					frame.ip = int(address)
+				}
 			}
 			.closure {
 				func := frame.read_constant()
@@ -1542,7 +1592,7 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			constant := constant_value.literal()
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${constant_index} -> "${constant}"')
 		}
-		.jump, .jump_if_false, .jump_if_true {
+		.jump, .jump_if_false, .jump_if_true, .jump_if_no_opt_res {
 			m1 := u32(chunk.code[offset + 1])
 			m2 := u32(chunk.code[offset + 2])
 			m3 := u32(chunk.code[offset + 3])
@@ -1553,7 +1603,8 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
 			// return offset + 1 + 2
 		}
-		.return, .return_value, .loop_end, .code_end {
+		.return, .return_value, .return_err, .return_none, .return_propagate, .clear_opt_res,
+		.loop_end, .code_end {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 			// return offset + 1
 		}

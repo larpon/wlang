@@ -334,6 +334,9 @@ pub fn (mut l Lexer) lex() token.Token {
 				}
 				return token.make(.mod, ch_ascii, pos)
 			}
+			`?` {
+				return token.make(.question, ch_ascii, pos)
+			}
 			else {}
 		}
 

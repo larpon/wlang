@@ -284,6 +284,9 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 			for arg_id in expr.args {
 				c.check_expr(mut code_ast, arg_id)
 			}
+			if expr.or_block != ast.c_nothing {
+				c.check_stmt(mut code_ast, expr.or_block)
+			}
 		}
 		ast.CastExpr {
 			// Disallow `bool(x)` and `&bool(x)`

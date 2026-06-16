@@ -33,9 +33,8 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId, mu
 							mut fn_body := fn_body_stmt.body.clone()
 							c.rewrite_map_stmts(mut code_ast, mut fn_body, mut counter)
 							code_ast.set_stmt(expr.body, ast.BlockStmt{
-								pos:       fn_body_stmt.pos
-								body:      fn_body
-								is_scoped: fn_body_stmt.is_scoped
+								...fn_body_stmt
+								body: fn_body
 							})
 						}
 					}
@@ -113,9 +112,8 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId, mu
 				mut nested := stmt.body.clone()
 				c.rewrite_map_stmts(mut code_ast, mut nested, mut counter)
 				code_ast.set_stmt(stmt_id, ast.BlockStmt{
-					pos:       stmt.pos
-					body:      nested
-					is_scoped: stmt.is_scoped
+					...stmt
+					body: nested
 				})
 				new_body << stmt_id
 			}
@@ -215,9 +213,8 @@ fn (mut c Cat) rewrite_map_block(mut code_ast ast.AST, block_id ast.StmtId, mut 
 		mut nested := block.body.clone()
 		c.rewrite_map_stmts(mut code_ast, mut nested, mut counter)
 		code_ast.set_stmt(block_id, ast.BlockStmt{
-			pos:       block.pos
-			body:      nested
-			is_scoped: block.is_scoped
+			...block
+			body: nested
 		})
 	}
 }

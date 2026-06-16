@@ -53,7 +53,27 @@ pub fn (mut p Parser) fn_type() !types.FnType {
 	}
 
 	mut return_type := types.c_type_void
-	if p.cur().kind in [.ident, .key_fn, .amp] {
+	if p.cur().kind == .not {
+		p.next()
+		inner := if p.cur().kind in c_value_type_start_kinds {
+			p.type()
+		} else {
+			types.c_type_void
+		}
+		return_type = types.Type(types.ResultType{
+			value_type: inner
+		})
+	} else if p.cur().kind == .question {
+		p.next()
+		inner := if p.cur().kind in c_value_type_start_kinds {
+			p.type()
+		} else {
+			types.c_type_void
+		}
+		return_type = types.Type(types.OptionType{
+			value_type: inner
+		})
+	} else if p.cur().kind in [.ident, .key_fn, .amp] {
 		return_type = p.type()
 	}
 

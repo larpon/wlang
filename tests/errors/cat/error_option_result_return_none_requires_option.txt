@@ -1,0 +1,3 @@
+error_option_result_return_none_requires_option.w:1:21: error: returning `none` requires the enclosing function to return an option (`?T`)
+fn f() int { return none }
+                    ~~~~
