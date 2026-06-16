@@ -26,3 +26,118 @@ fn (s string) substr(start int, end int, a mem.Allocator) string {
 	new_str[slen] = 0
 	return string{str: new_str, len: slen}
 }
+
+// is_empty returns `true` if `s` has no characters.
+fn (s string) is_empty() bool {
+	return s.len == 0
+}
+
+// at returns the byte at index `i`.
+fn (s string) at(i int) u8 {
+	if i < 0 || i >= int(s.len) {
+		panic('string.at: index out of range')
+	}
+	return s.str[i]
+}
+
+// index_u8 returns the index of the first `c` in `s`, or `-1` if absent.
+fn (s string) index_u8(c u8) int {
+	for i := 0; i < int(s.len); i++ {
+		if s.str[i] == c {
+			return i
+		}
+	}
+	return -1
+}
+
+// contains_u8 returns `true` if `s` holds the byte `c`.
+fn (s string) contains_u8(c u8) bool {
+	return s.index_u8(c) >= 0
+}
+
+// starts_with returns `true` if `s` begins with `prefix`.
+fn (s string) starts_with(prefix string) bool {
+	if prefix.len > s.len {
+		return false
+	}
+	for i := 0; i < int(prefix.len); i++ {
+		if s.str[i] != prefix.str[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// ends_with returns `true` if `s` ends with `suffix`.
+fn (s string) ends_with(suffix string) bool {
+	if suffix.len > s.len {
+		return false
+	}
+	offset := int(s.len) - int(suffix.len)
+	for i := 0; i < int(suffix.len); i++ {
+		if s.str[offset + i] != suffix.str[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// clone returns a heap copy of `s`.
+fn (s string) clone(a mem.Allocator) string {
+	n := int(s.len)
+	alloc :: __pick_allocator(a, context.allocator)
+	new_str := alloc.alloc(u64(n + 1))
+	mem.memcpy(new_str, s.str, n)
+	new_str[n] = 0
+	return string{str: new_str, len: n}
+}
+
+// to_upper returns a heap copy of `s` with ASCII lowercase letters uppercased.
+fn (s string) to_upper(a mem.Allocator) string {
+	n := int(s.len)
+	alloc :: __pick_allocator(a, context.allocator)
+	new_str := alloc.alloc(u64(n + 1))
+	for i := 0; i < n; i++ {
+		c := s.str[i]
+		if c >= u8(97) && c <= u8(122) {
+			new_str[i] = c - u8(32)
+		} else {
+			new_str[i] = c
+		}
+	}
+	new_str[n] = 0
+	return string{str: new_str, len: n}
+}
+
+// to_lower returns a heap copy of `s` with ASCII uppercase letters lowercased.
+fn (s string) to_lower(a mem.Allocator) string {
+	n := int(s.len)
+	alloc :: __pick_allocator(a, context.allocator)
+	new_str := alloc.alloc(u64(n + 1))
+	for i := 0; i < n; i++ {
+		c := s.str[i]
+		if c >= u8(65) && c <= u8(90) {
+			new_str[i] = c + u8(32)
+		} else {
+			new_str[i] = c
+		}
+	}
+	new_str[n] = 0
+	return string{str: new_str, len: n}
+}
+
+// repeat returns a heap string of `s` concatenated `count` times.
+fn (s string) repeat(count int, a mem.Allocator) string {
+	n := int(s.len)
+	total := n * count
+	if total < 0 {
+		total = 0
+	}
+	alloc :: __pick_allocator(a, context.allocator)
+	new_str := alloc.alloc(u64(total + 1))
+	for i := 0; i < count; i++ {
+		mem.memcpy(new_str + i * n, s.str, n)
+	}
+	new_str[total] = 0
+	return string{str: new_str, len: total}
+}
