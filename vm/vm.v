@@ -209,6 +209,7 @@ pub fn (mut v VM) shutdown() {
 	v.init()
 	v.memory_ptr.shutdown()
 	unsafe {
+		free(v.memory_ptr)
 		v.globals.free()
 		v.writeback_queue.free()
 		v.free_pool.free()
