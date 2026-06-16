@@ -1957,9 +1957,36 @@ pub fn comptime_stats_expr(a &ast.AST, expr ast.Expr) StatsComptime {
 				sc.add(comptime_stats_stmt(a, a.stmt(expr.else)))
 			}
 		}
-		else {
-			panic('missing implementation in comptime_stats_expr')
+		ast.ArrayInitExpr {
+			for e in expr.exprs {
+				sc.add(comptime_stats_expr(a, a.expr(e)))
+			}
+			for child in [expr.init, expr.cap, expr.len, expr.allocator] {
+				if child != ast.c_nothing {
+					sc.add(comptime_stats_expr(a, a.expr(child)))
+				}
+			}
 		}
+		ast.MapInitExpr {
+			for kv in expr.kv_exprs {
+				sc.add(comptime_stats_expr(a, a.expr(kv.key)))
+				sc.add(comptime_stats_expr(a, a.expr(kv.value)))
+			}
+			if expr.allocator != ast.c_nothing {
+				sc.add(comptime_stats_expr(a, a.expr(expr.allocator)))
+			}
+		}
+		ast.IndexExpr {
+			sc.add(comptime_stats_expr(a, a.expr(expr.left)))
+			sc.add(comptime_stats_expr(a, a.expr(expr.index)))
+		}
+		ast.GroupExpr {
+			sc.add(comptime_stats_expr(a, a.expr(expr.expr)))
+		}
+		ast.CastExpr {
+			sc.add(comptime_stats_expr(a, a.expr(expr.expr)))
+		}
+		ast.ContextExpr, ast.EnumValueExpr, ast.MarkExpr {}
 	}
 	return sc
 }

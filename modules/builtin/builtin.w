@@ -63,3 +63,22 @@ fn panic(msg string) {
   eprintln(msg)
   exit(1)
 }
+
+// arguments returns the command-line arguments passed to the program.
+fn arguments() []string {
+  res := []string{}
+  $if @d.__w_args {
+    raw :string: @d.__w_args
+    start := 0
+    i := 0
+    for i < int(raw.len) {
+      if raw.str[i] == u8(10) {
+        res << raw.substr(start, i)
+        start = i + 1
+      }
+      i = i + 1
+    }
+    res << raw.substr(start, i)
+  }
+  return res
+}

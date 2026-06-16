@@ -68,7 +68,7 @@ fn main() {
 		eprintln('--save-bc and --load-bc are mutually exclusive')
 		exit(64) // "Command-line usage error"
 	}
-	defines := parse_defines(opt.define)
+	mut defines := parse_defines(opt.define)
 	if opt.load_bc != '' {
 		if opt.paths.len > 0 {
 			eprintln('--load-bc does not accept a source path (got: ${opt.paths.join(', ')})')
@@ -86,12 +86,14 @@ fn main() {
 		return
 	}
 	paths := opt.paths
-	if paths.len > 1 {
-		println('Usage: w [source_code_or_file.w]')
-		exit(64) // "Command-line usage error"
-	} else if paths.len == 1 {
+	if paths.len >= 1 {
 		file_path_or_code := paths[0]
+		program_args := paths[1..]
 		if !opt.interpret && os.is_file(file_path_or_code) {
+			// TODO: add w run input_file.w <args>, so we can support "real" args...
+			mut arg_list := [file_path_or_code]
+			arg_list << program_args
+			defines['__w_args'] = arg_list.join('\n')
 			w_in := w.Input{
 				source: file_path_or_code
 				type:   .file
@@ -122,6 +124,10 @@ fn main() {
 				eprintln('It looks like you are trying to compile a file that does not exist. Use `w -e` to force W into interpreter mode')
 				exit(1)
 			}
+			// TODO: add w run input_file.w <args>, so we can support "real" args...
+			mut arg_list := ['w']
+			arg_list << program_args
+			defines['__w_args'] = arg_list.join('\n')
 			w_in := w.Input{
 				source: file_path_or_code
 				type:   .code
