@@ -233,55 +233,25 @@ bpm :: 132
 
 // 0=C3 1=E3 2=F3 3=G3 4=A2 10=A4 11=C5 12=D5 13=E5 14=F5 15=G5 16=A5 17=B5 18=C6 19=D6 20=E6
 fn note_freq(id int) f32 {
-	if id == 0 {
-		return 130.81
+	return match id {
+		0 { 130.81 }
+		1 { 164.81 }
+		2 { 174.61 }
+		3 { 196.00 }
+		4 { 110.00 }
+		10 { 440.00 }
+		11 { 523.25 }
+		12 { 587.33 }
+		13 { 659.25 }
+		14 { 698.46 }
+		15 { 783.99 }
+		16 { 880.00 }
+		17 { 987.77 }
+		18 { 1046.50 }
+		19 { 1174.66 }
+		20 { 1318.51 }
+		else { 0.0 }
 	}
-	if id == 1 {
-		return 164.81
-	}
-	if id == 2 {
-		return 174.61
-	}
-	if id == 3 {
-		return 196.00
-	}
-	if id == 4 {
-		return 110.00
-	}
-	if id == 10 {
-		return 440.00
-	}
-	if id == 11 {
-		return 523.25
-	}
-	if id == 12 {
-		return 587.33
-	}
-	if id == 13 {
-		return 659.25
-	}
-	if id == 14 {
-		return 698.46
-	}
-	if id == 15 {
-		return 783.99
-	}
-	if id == 16 {
-		return 880.00
-	}
-	if id == 17 {
-		return 987.77
-	}
-	if id == 18 {
-		return 1046.50
-	}
-	if id == 19 {
-		return 1174.66
-	}
-	if id == 20 {
-		return 1318.51
-	}
-	return 0.0
 }
 
 fn trigger_lead(voices []Voice, freq f32, eighths int, eighth_sec f32) {
@@ -330,15 +300,15 @@ fn main() {
 	}
 	SDL_PutAudioStreamData(stream, audio_buf, prime_bytes)
 
-	lead_notes := [11, 13, 15, 18, 17, 15, 13, 11,
+	lead_notes :: [22]int{11, 13, 15, 18, 17, 15, 13, 11,
 		10, 11, 13, 16, 15, 13, 11, 13,
-		14, 16, 18, 20, 19, 18]
-	lead_durs := [1, 1, 1, 1, 1, 1, 1, 1,
+		14, 16, 18, 20, 19, 18}
+	lead_durs :: [22]int{1, 1, 1, 1, 1, 1, 1, 1,
 		1, 1, 1, 1, 1, 1, 1, 1,
-		1, 1, 1, 1, 2, 4]
+		1, 1, 1, 1, 2, 4}
 
-	bass_notes := [0, 3, 4, 1, 2, 3]
-	bass_durs := [4, 4, 4, 4, 4, 4]
+	bass_notes :: [6]int{0, 3, 4, 1, 2, 3}
+	bass_durs :: [6]int{4, 4, 4, 4, 4, 4}
 
 	eighth_sec := f32(60.0) / f32(bpm) / 2.0
 	song_end := f32(0)
