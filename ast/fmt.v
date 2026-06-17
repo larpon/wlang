@@ -179,7 +179,7 @@ fn (f &Fmt) stmt_end_line(a &AST, id StmtId) int {
 	mut end := stmt.pos.index + stmt.pos.len
 	if stmt is DeclStmt {
 		value := a.expr(stmt.value)
-		if value is FnExpr {
+		if value is FnExpr && value.foreign == none {
 			body := a.stmt(value.body)
 			if body is BlockStmt {
 				end = body.pos.index + body.pos.len
@@ -427,7 +427,9 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 				}
 				attr = '${indents}@[${parts.join('; ')}]\n'
 			}
-			sb.write_string('${attr}${indents}${keyword} ${stmt.ident} {\n${fields.str()}}\n')
+			body := fields.str()
+			open_close := if body == '' { '{}' } else { '{\n${body}}' }
+			sb.write_string('${attr}${indents}${keyword} ${stmt.ident} ${open_close}\n')
 		}
 		EnumDeclStmt {
 			mut fields := strings.new_builder(128)
@@ -733,22 +735,31 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 }
 
 pub fn (mut f Fmt) type(type types.Type) string {
+	refs := '&'.repeat(type.refs())
 	return match type {
 		types.Primitive {
-			f.w_type(type.type)
+			if type.type == .void && refs != '' {
+				refs + 'void'
+			} else {
+				refs + f.w_type(type.type)
+			}
 		}
 		types.Void {
-			''
+			if refs != '' {
+				refs + 'void'
+			} else {
+				''
+			}
 		}
 		types.Struct, types.Union, types.Enum, types.Alias {
-			type.ident
+			refs + type.ident
 		}
 		types.TRef, types.Deferred {
-			type.ident
+			refs + type.ident
 		}
 		types.Array, types.FixedArray, types.Map, types.FnType, types.String, types.Rune,
 		types.Nil, types.Err, types.FFILib {
-			type.ident()
+			refs + type.ident()
 		}
 		types.OptionType {
 			'?' + f.type(type.value_type)
