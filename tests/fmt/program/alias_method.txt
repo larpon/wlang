@@ -9,8 +9,6 @@ fn (i Inner) tag() int {
 alias MyAlias = Inner
 
 fn main() {
-	a := MyAlias{
-		v: 0
-	}
+	a := MyAlias{v: 0}
 	println(a.tag())
 }

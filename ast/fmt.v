@@ -12,6 +12,8 @@ pub const c_wfmt_on = 'w:fmt on'
 
 pub const c_indent = '\t'
 
+pub const c_max_line_width = 120
+
 pub struct Comment {
 pub mut:
 	pos      w.Pos
@@ -34,6 +36,8 @@ mut:
 	wfmt_until_index  int // byte index
 	last_emitted_line int // source line num
 	last_was_alias    bool
+	col               int  // chars already on the current line before the expr being formatted
+	force_inline      bool
 }
 
 // comment_text returns the printable text of `c`.
@@ -239,6 +243,46 @@ fn (f &Fmt) block_end(a &AST, block StmtId, fallback int) int {
 		return body.pos.index + body.pos.len
 	}
 	return fallback
+}
+
+fn (f &Fmt) is_init_single_source_line(start int) bool {
+	if start < 0 || start >= f.source.len {
+		return false
+	}
+	mut i := start
+	for i < f.source.len && f.source[i] != `{` {
+		if f.source[i] == `\n` {
+			return false
+		}
+		i++
+	}
+	mut depth := 0
+	for i < f.source.len {
+		match f.source[i] {
+			`{` {
+				depth++
+			}
+			`}` {
+				depth--
+				if depth == 0 {
+					return true
+				}
+			}
+			`\n` {
+				return false
+			}
+			else {}
+		}
+		i++
+	}
+	return false
+}
+
+fn (f &Fmt) init_inline(start int, inline string) bool {
+	if f.force_inline {
+		return true
+	}
+	return f.is_init_single_source_line(start) && f.col + inline.len <= c_max_line_width
 }
 
 // for_header returns the `for ...` part (without the body block) for a `ForStmt`.
@@ -474,16 +518,19 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 					fn_marker := if foreign.is_getter { 'fn ' } else { '' }
 					'\$foreign ${foreign.lib} ${fn_marker}\'${foreign.symbol}\''
 				} else {
+					f.col = indents.len + head.len + 1
 					f.expr(a, stmt.value)
 				}
 				sb.write_string('${indents}${head} ${expr}${f.trailing(stmt.pos.line)}\n')
 			}
 		}
 		AssertStmt {
+			f.col = indents.len + 'assert '.len
 			expr := f.expr(a, stmt.expr)
 			sb.write_string('${indents}assert ${expr}${f.trailing(stmt.pos.line)}\n')
 		}
 		PrintStmt {
+			f.col = indents.len + '${stmt.kind}'.len + 1
 			expr := f.expr(a, stmt.expr)
 			sb.write_string('${indents}${stmt.kind}(${expr})${f.trailing(stmt.pos.line)}\n')
 		}
@@ -492,11 +539,13 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			sb.write_string('${indents}${header} ${f.braced_body(a, stmt.body, indents)}\n')
 		}
 		ExprStmt {
+			f.col = indents.len
 			sb.write_string('${indents}${f.expr(a, stmt.expr)}${f.trailing(stmt.pos.line)}\n')
 		}
 		ReturnStmt {
 			mut expr := ''
 			if stmt.expr != c_nothing {
+				f.col = indents.len + 'return '.len
 				expr = ' ' + f.expr(a, stmt.expr)
 			}
 			sb.write_string('${indents}return${expr}${f.trailing(stmt.pos.line)}\n')
@@ -649,24 +698,41 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			if e.fields.len == 0 {
 				'${ident}{}'
 			} else {
-				field_indent := c_indent.repeat(f.indent + 1)
+				col := f.col
 				mut keys := []string{cap: e.fields.len}
-				mut max_key := 0
 				for kv_pairs in e.fields {
-					key := f.expr(a, kv_pairs.key)
-					keys << key
-					if key.len > max_key {
-						max_key = key.len
-					}
+					keys << f.expr(a, kv_pairs.key)
 				}
-				mut sb := strings.new_builder(64)
-				sb.write_string('${ident}{\n')
+
+				prev_inline := f.force_inline
+				f.force_inline = true
+				mut pairs := []string{cap: e.fields.len}
 				for i, kv_pairs in e.fields {
-					pad := ' '.repeat(max_key - keys[i].len + 1)
-					sb.write_string('${field_indent}${keys[i]}:${pad}${f.expr(a, kv_pairs.value)}\n')
+					pairs << '${keys[i]}: ${f.expr(a, kv_pairs.value)}'
 				}
-				sb.write_string('${f.indents()}}')
-				sb.str()
+				f.force_inline = prev_inline
+				inline := '${ident}{${pairs.join(', ')}}'
+				if f.init_inline(e.pos.index, inline) {
+					inline
+				} else {
+					field_indent := c_indent.repeat(f.indent + 1)
+					mut max_key := 0
+					for key in keys {
+						if key.len > max_key {
+							max_key = key.len
+						}
+					}
+					mut sb := strings.new_builder(64)
+					sb.write_string('${ident}{\n')
+					for i, kv_pairs in e.fields {
+						pad := ' '.repeat(max_key - keys[i].len + 1)
+						f.col = field_indent.len + keys[i].len + 1 + pad.len
+						sb.write_string('${field_indent}${keys[i]}:${pad}${f.expr(a, kv_pairs.value)}\n')
+					}
+					sb.write_string('${f.indents()}}')
+					f.col = col
+					sb.str()
+				}
 			}
 		}
 		ArrayInitExpr {
@@ -677,12 +743,32 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				} else {
 					f.type(e.type)
 				}
+				col := f.col
+				prefix := '[${f.expr(a, e.len)}]${elem}{'
+				prev_inline := f.force_inline
+				f.force_inline = true
 				inner := if e.init != c_nothing {
 					'init: ${f.expr(a, e.init)}'
 				} else {
 					f.expr_list(a, e.exprs)
 				}
-				'[${f.expr(a, e.len)}]${elem}{${inner}}'
+				f.force_inline = prev_inline
+				inline := '${prefix}${inner}}'
+
+				if e.init != c_nothing || f.init_inline(e.pos.index, inline) {
+					inline
+				} else {
+					elem_indent := c_indent.repeat(f.indent + 1)
+					mut sb := strings.new_builder(64)
+					sb.write_string('${prefix}\n')
+					for ex in e.exprs {
+						f.col = elem_indent.len
+						sb.write_string('${elem_indent}${f.expr(a, ex)}\n')
+					}
+					sb.write_string('${f.indents()}}')
+					f.col = col
+					sb.str()
+				}
 			} else if !e.type.is_unknown() {
 				// `[]<elem>{len: .., cap: .., init: .., allocator: ..}`
 				mut parts := []string{}
