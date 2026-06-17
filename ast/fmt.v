@@ -180,13 +180,31 @@ fn (f &Fmt) stmt_end_line(a &AST, id StmtId) int {
 	if stmt is DeclStmt {
 		value := a.expr(stmt.value)
 		if value is FnExpr && value.foreign == none {
-			body := a.stmt(value.body)
-			if body is BlockStmt {
-				end = body.pos.index + body.pos.len
+			end = f.block_end(a, value.body, end)
+		}
+	} else if stmt is ForStmt {
+		end = f.block_end(a, stmt.body, end)
+	} else if stmt is ExprStmt {
+		expr := a.expr(stmt.expr)
+		if expr is IfExpr {
+			mut block := expr.body
+			if expr.else != c_nothing {
+				block = expr.else
+			} else if expr.elseif.len > 0 {
+				block = expr.elseif.last().body
 			}
+			end = f.block_end(a, block, end)
 		}
 	}
 	return f.line_at(end)
+}
+
+fn (f &Fmt) block_end(a &AST, block StmtId, fallback int) int {
+	body := a.stmt(block)
+	if body is BlockStmt {
+		return body.pos.index + body.pos.len
+	}
+	return fallback
 }
 
 fn is_ident_continue(c u8) bool {
@@ -566,7 +584,7 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			'${f.expr(a, e.left)} ${e.operator.lexeme} ${f.expr(a, e.right)}'
 		}
 		PrefixExpr {
-			'${e.operator.lexeme} ${f.expr(a, e.right)}'
+			'${e.operator.lexeme}${f.expr(a, e.right)}'
 		}
 		AssignExpr {
 			'${f.expr(a, e.left)} ${e.operator.lexeme} ${f.expr(a, e.right)}'
@@ -706,23 +724,13 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				} else {
 					f.expr(a, e.cond)
 				}
-				// each branch body ends with a newline; join so `} else` shares a line,
-				// keeping only the final branch's trailing newline
-				mut segs := []string{}
-				segs << 'if ${cond_str} ${f.walk(a, e.body)}'
+				mut sb := strings.new_builder(128)
+				sb.write_string('if ${cond_str} ${f.walk(a, e.body).trim_left(' \t').trim_right('\n')}')
 				for el in e.elseif {
-					segs << '${indents} else if ${f.expr(a, el.cond)} ${f.walk(a, el.body)}'
+					sb.write_string(' else if ${f.expr(a, el.cond)} ${f.walk(a, el.body).trim_left(' \t').trim_right('\n')}')
 				}
 				if e.else != c_nothing {
-					segs << '${indents} else ${f.walk(a, e.else)}'
-				}
-				mut sb := strings.new_builder(128)
-				for i, seg in segs {
-					if i < segs.len - 1 {
-						sb.write_string(seg.trim_right('\n'))
-					} else {
-						sb.write_string(seg)
-					}
+					sb.write_string(' else ${f.walk(a, e.else).trim_left(' \t').trim_right('\n')}')
 				}
 				sb.str()
 			}

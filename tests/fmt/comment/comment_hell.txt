@@ -23,7 +23,7 @@ add_to_f1_method(41)
 assert ins.f1 == 42
 add_to_f1_method_2 := ins.add_to_f1
 s = 6
-add_to_f1_method_2(- 2)
+add_to_f1_method_2(-2)
 assert ins.f1 == 40
 assert f1 == 1
 add_to_f1_method_2(4)
@@ -35,7 +35,7 @@ add_to_f1_method = add_to_f1_method_2
 add_to_f1_method(1)
 assert ins.f1 == 45
 
-ins.f1 = - 40
+ins.f1 = -40
 add_to_f1_method(82)
 assert ins.f1 == 42
 
