@@ -284,6 +284,27 @@ fn (f &Fmt) init_inline(start int, inline string) bool {
 	return f.is_init_single_source_line(start) && f.col + inline.len <= c_max_line_width
 }
 
+fn (mut f Fmt) inline_block(a &AST, block StmtId) ?string {
+	body := a.stmt(block)
+	if body is BlockStmt && body.body.len == 1 && f.is_init_single_source_line(body.pos.index)
+		&& !f.has_comment_in(body.pos.index, body.pos.index + body.pos.len) {
+		inner := a.stmt(body.body[0])
+		if inner is ExprStmt {
+			return '{ ${f.expr(a, inner.expr)} }'
+		}
+	}
+	return none
+}
+
+fn (mut f Fmt) if_branch_body(a &AST, block StmtId, is_expr bool) string {
+	if is_expr {
+		if inline := f.inline_block(a, block) {
+			return inline
+		}
+	}
+	return f.walk(a, block).trim_left(' \t').trim_right('\n')
+}
+
 // gcd returns the Greatest Common Divisor of `a` and `b` (`gcd(0, n) == n`).
 fn gcd(a int, b int) int {
 	return if b == 0 { a } else { gcd(b, a % b) }
@@ -887,7 +908,11 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			argsb.write_string(')')
 			args := argsb.str()
 			or_str := if e.or_block != c_nothing {
-				' or ${f.walk(a, e.or_block).trim_left(' \t').trim_right('\n')}'
+				if inline := f.inline_block(a, e.or_block) {
+					' or ${inline}'
+				} else {
+					' or ${f.walk(a, e.or_block).trim_left(' \t').trim_right('\n')}'
+				}
 			} else if e.propagate {
 				'!'
 			} else {
@@ -1011,12 +1036,13 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 					f.expr(a, e.cond)
 				}
 				mut sb := strings.new_builder(128)
-				sb.write_string('if ${cond_str} ${f.walk(a, e.body).trim_left(' \t').trim_right('\n')}')
+				sb.write_string('if ${cond_str} ${f.if_branch_body(a, e.body, e.is_expr)}')
 				for el in e.elseif {
-					sb.write_string(' else if ${f.expr(a, el.cond)} ${f.walk(a, el.body).trim_left(' \t').trim_right('\n')}')
+					sb.write_string(' else if ${f.expr(a, el.cond)} ${f.if_branch_body(a,
+						el.body, e.is_expr)}')
 				}
 				if e.else != c_nothing {
-					sb.write_string(' else ${f.walk(a, e.else).trim_left(' \t').trim_right('\n')}')
+					sb.write_string(' else ${f.if_branch_body(a, e.else, e.is_expr)}')
 				}
 				sb.str()
 			}
