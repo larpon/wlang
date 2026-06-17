@@ -284,6 +284,78 @@ fn (f &Fmt) init_inline(start int, inline string) bool {
 	return f.is_init_single_source_line(start) && f.col + inline.len <= c_max_line_width
 }
 
+// gcd returns the Greatest Common Divisor of `a` and `b` (`gcd(0, n) == n`).
+fn gcd(a int, b int) int {
+	return if b == 0 { a } else { gcd(b, a % b) }
+}
+
+// array_line_counts returns the number of `exprs` on each distinct source line.
+fn (f &Fmt) array_line_counts(a &AST, exprs []ExprId) []int {
+	mut counts := []int{}
+	mut cur_line := -1
+	for ex in exprs {
+		line := f.line_at(a.expr(ex).pos_bug().index)
+		if line != cur_line {
+			counts << 0
+			cur_line = line
+		}
+		counts[counts.len - 1]++
+	}
+	return counts
+}
+
+// array_fit returns how many of the widest element in `els` fit on one grid row at 120 cols.
+fn (f &Fmt) array_fit(els []string) int {
+	mut max_w := 1
+	for s in els {
+		if s.len > max_w {
+			max_w = s.len
+		}
+	}
+	avail := c_max_line_width - (f.indent + 1) // grid rows are one level deeper
+	fit := avail / (max_w + 2) // `, ` between elements
+	return if fit < 1 { 1 } else { fit }
+}
+
+// array_pick_cols picks the grid column count.
+fn (f &Fmt) array_pick_cols(counts []int, els []string) int {
+	if counts.len > 1 {
+		mut g := 0
+		for c in counts {
+			g = gcd(g, c)
+		}
+		return if g < 1 { 1 } else { g }
+	}
+	fit := f.array_fit(els)
+	mut cols := 1
+	for d := 1; d <= fit && d <= els.len; d++ {
+		if els.len % d == 0 {
+			cols = d
+		}
+	}
+	return cols
+}
+
+// array_grid layout `els` as `cols` (wide) rows.
+fn (f &Fmt) array_grid(els []string, cols int, open string, close string) string {
+	elem_indent := c_indent.repeat(f.indent + 1)
+	mut sb := strings.new_builder(128)
+	sb.write_string('${open}\n')
+	for i, s in els {
+		if i % cols == 0 {
+			sb.write_string(elem_indent)
+		}
+		sb.write_string('${s},')
+		if (i + 1) % cols == 0 || i == els.len - 1 {
+			sb.write_string('\n')
+		} else {
+			sb.write_string(' ')
+		}
+	}
+	sb.write_string('${c_indent.repeat(f.indent)}${close}')
+	return sb.str()
+}
+
 // for_header returns the `for ...` part (without the body block) for a `ForStmt`.
 fn (mut f Fmt) for_header(a &AST, stmt ForStmt) string {
 	match stmt.style {
@@ -330,15 +402,6 @@ fn (mut f Fmt) for_incr(a &AST, incr ExprId) string {
 		}
 	}
 	return f.expr(a, incr)
-}
-
-// expr_list returns `exprs` formatted and joined with `, `.
-fn (mut f Fmt) expr_list(a &AST, exprs []ExprId) string {
-	mut parts := []string{cap: exprs.len}
-	for expr_id in exprs {
-		parts << f.expr(a, expr_id)
-	}
-	return parts.join(', ')
 }
 
 // braced_body returns a `for` loop body (`BlockStmt` without scope) wrapped in `{ ... }`.
@@ -735,41 +798,8 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			}
 		}
 		ArrayInitExpr {
-			if e.is_fixed {
-				// `[<len>]<elem>{<exprs>}` or `[<len>]<elem>{init: <expr>}`
-				elem := if e.type is types.FixedArray {
-					f.type(e.type.value_type)
-				} else {
-					f.type(e.type)
-				}
-				col := f.col
-				prefix := '[${f.expr(a, e.len)}]${elem}{'
-				prev_inline := f.force_inline
-				f.force_inline = true
-				inner := if e.init != c_nothing {
-					'init: ${f.expr(a, e.init)}'
-				} else {
-					f.expr_list(a, e.exprs)
-				}
-				f.force_inline = prev_inline
-				inline := '${prefix}${inner}}'
-
-				if e.init != c_nothing || f.init_inline(e.pos.index, inline) {
-					inline
-				} else {
-					elem_indent := c_indent.repeat(f.indent + 1)
-					mut sb := strings.new_builder(64)
-					sb.write_string('${prefix}\n')
-					for ex in e.exprs {
-						f.col = elem_indent.len
-						sb.write_string('${elem_indent}${f.expr(a, ex)}\n')
-					}
-					sb.write_string('${f.indents()}}')
-					f.col = col
-					sb.str()
-				}
-			} else if !e.type.is_unknown() {
-				// `[]<elem>{len: .., cap: .., init: .., allocator: ..}`
+			if !e.is_fixed && !e.type.is_unknown() {
+				// `[]<elem>{len: .., cap: .., init: .., allocator: ..}` (no element list)
 				mut parts := []string{}
 				if e.len != c_nothing {
 					parts << 'len: ${f.expr(a, e.len)}'
@@ -785,8 +815,40 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				}
 				'[]${f.type(e.type)}{${parts.join(', ')}}'
 			} else {
-				// short literal `[e1, e2, ...]`
-				'[${f.expr_list(a, e.exprs)}]'
+				// short `[e1, e2]` or fixed `[<len>]<elem>{e1, e2}` / `{init: <expr>}`
+				mut open := '['
+				mut close := ']'
+				if e.is_fixed {
+					elem := if e.type is types.FixedArray {
+						f.type(e.type.value_type)
+					} else {
+						f.type(e.type)
+					}
+					open = '[${f.expr(a, e.len)}]${elem}{'
+					close = '}'
+				}
+				if e.is_fixed && e.init != c_nothing {
+					'${open}init: ${f.expr(a, e.init)}${close}'
+				} else if e.exprs.len == 0 {
+					'${open}${close}'
+				} else {
+					col := f.col
+					prev_inline := f.force_inline
+					f.force_inline = true
+					mut els := []string{cap: e.exprs.len}
+					for ex in e.exprs {
+						els << f.expr(a, ex)
+					}
+					f.force_inline = prev_inline
+					inline := '${open}${els.join(', ')}${close}'
+					counts := f.array_line_counts(a, e.exprs)
+					single_line := counts.len <= 1
+					if f.force_inline || (single_line && col + inline.len <= c_max_line_width) {
+						inline
+					} else {
+						f.array_grid(els, f.array_pick_cols(counts, els), open, close)
+					}
+				}
 			}
 		}
 		MapInitExpr {
