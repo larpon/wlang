@@ -10,6 +10,10 @@ import w.vm
 import w.code
 import w.errors
 import w.iostream
+import w.ast
+import w.lexer
+import w.parser
+import w.facts as _ { Facts }
 
 @[params]
 struct RunConfig {
@@ -59,6 +63,14 @@ fn parse_defines(raw []string) map[string]string {
 }
 
 fn main() {
+	raw_args := arguments()
+	if raw_args.len >= 2 && raw_args[1] == 'fmt' {
+		fmt_cmd(raw_args[2..]) or {
+			eprintln('fmt failed:\n${err.msg()}')
+			exit(1)
+		}
+		return
+	}
 	opt, _ := flag.to_struct[Options](args_with_wflags(), skip: 1)!
 	if opt.help {
 		println(flag.to_doc[Options]()!)
@@ -282,5 +294,101 @@ fn load_bc(in_uri string, config RunConfig) ! {
 	}
 	if config.dump {
 		eprintln('[${r}] ${v.stack_last_popped().string()}')
+	}
+}
+
+// fmt_cmd implements `w fmt [-w] <file.w | dir | . | ..> ...`.
+fn fmt_cmd(args []string) ! {
+	mut write := false
+	mut paths := []string{}
+	for arg in args {
+		match arg {
+			'-w' {
+				write = true
+			}
+			'-h', '--help' {
+				println('Usage: w fmt [-w] <file.w | dir | . | ..> ...')
+				return
+			}
+			else {
+				paths << arg
+			}
+		}
+	}
+	if paths.len == 0 {
+		return error('no input paths given. Usage: w fmt [-w] <file.w | dir | . | ..> ...')
+	}
+	mut files := []string{}
+	for path in paths {
+		if os.is_dir(path) {
+			files << os.walk_ext(path, '.w')
+		} else if os.is_file(path) {
+			files << path
+		} else {
+			return error('"${path}" is not a file or directory')
+		}
+	}
+	if files.len == 0 {
+		return error('no `.w` files found in the given path(s)')
+	}
+	for file in files {
+		formatted := format_w_file(file)!
+		if write {
+			write_formatted(file, formatted)!
+			eprintln('formatted ${file}')
+		} else {
+			print(formatted)
+		}
+	}
+}
+
+// format_w_file lexes and parses `path` in formatter mode and returns its formatted source.
+fn format_w_file(path string) !string {
+	mut facts := Facts.new()
+	input := w.Input{
+		source: path
+		type:   .file
+	}
+	input_id := facts.register_input(input)
+	input_u8 := input.to(.buffer_u8)!
+
+	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8)
+	tokens := l.lex_all()
+	if l.errors.len > 0 {
+		mut w_errors := ''
+		for error in l.errors {
+			w_errors += errors.pretty(facts, error) + '\n'
+		}
+		return error(w_errors.trim('\n'))
+	}
+
+	mut p := parser.make(
+		tokens: tokens
+		buffer: l.buffer
+		facts:  facts
+		mode:   .fmt
+	)
+	program := p.parse()!
+	if p.errors.len > 0 {
+		mut w_errors := ''
+		for error in p.errors {
+			w_errors += errors.pretty(facts, error) + '\n'
+		}
+		return error(w_errors.trim('\n'))
+	}
+
+	mut fmt := ast.Fmt{}
+	return fmt.format(program) + '\n'
+}
+
+// write_formatted rewrites `file` in place via a temporary file, keeping the original as `<file>.bak`.
+fn write_formatted(file string, formatted string) ! {
+	tmp := file + '.tmp'
+	os.write_file(tmp, formatted)!
+	os.mv(file, file + '.bak')!
+	os.mv(tmp, file) or {
+		// restore the original on failure so we never leave the input missing
+		os.mv(file + '.bak', file) or { return err }
+		return err
 	}
 }

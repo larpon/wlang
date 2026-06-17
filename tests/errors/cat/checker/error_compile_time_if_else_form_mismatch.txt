@@ -1,3 +1,3 @@
-error_compile_time_if_else_form_mismatch.w:1:34: error: `$if` expression branches produce incompatible types: inferred type branch is `untyped int` but other branch is `fn () int`
+error_compile_time_if_else_form_mismatch.w:1:27: error: `$if` expression branches produce incompatible types: inferred type branch is `untyped int` but other branch is `fn () int`
 x :: $if @os.linux { 100 } $else { fn() int { return 1 } }
-                                 ~
+                          ~~~~~~~

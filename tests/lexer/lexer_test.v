@@ -32,6 +32,38 @@ fn run(file string) ! {
 	}
 }
 
+fn test_inline_comment_at_eof() {
+	input := w.Input{
+		source: 'x := 1 // tail comment'
+		type:   .code
+	}
+	mut facts := Facts.new()
+	input_id := facts.register_input(input)
+	input_u8 := input.to(.buffer_u8)!
+	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8)
+	tokens := l.lex_all()
+	assert l.errors.len == 0, 'unexpected lexer errors: ${l.errors}'
+	comments := tokens.filter(it.kind == .comment)
+	assert comments.len == 1
+	assert comments[0].lexeme == '// tail comment'
+}
+
+fn test_block_comment_at_eof() {
+	input := w.Input{
+		source: 'x := 1 /* tail block comment */'
+		type:   .code
+	}
+	mut facts := Facts.new()
+	input_id := facts.register_input(input)
+	input_u8 := input.to(.buffer_u8)!
+	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8)
+	tokens := l.lex_all()
+	assert l.errors.len == 0, 'unexpected lexer errors: ${l.errors}'
+	comments := tokens.filter(it.kind == .comment)
+	assert comments.len == 1
+	assert comments[0].lexeme == '/* tail block comment */'
+}
+
 fn test_lexer() {
 	tests_root_path := c_tests_root_path
 	files := os.walk_ext(tests_root_path, '.w')

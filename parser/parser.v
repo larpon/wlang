@@ -141,20 +141,18 @@ pub fn (mut p Parser) prev() token.Token {
 
 pub fn (mut p Parser) comment() {
 	if p.mode == .fmt {
+		// Skip over, but collect, comments
 		mut t := p.tokens[p.index] or { token.eof() }
-		for t.kind == .comment {
-			// TODO: record comment by position or use some token index anchor?
+		for t.kind == .comment || t.kind in p.ignore {
+			if t.kind == .comment {
+				p.ast.comments << ast.Comment{
+					pos:      t.pos()
+					text:     t.lexeme
+					is_block: t.lexeme.starts_with('/*')
+				}
+			}
 			p.index++
 			t = p.tokens[p.index] or { token.eof() }
-			// if t.kind == .lcbr {
-			// 	p.state.depth++
-			// } else if t.kind == .rcbr {
-			// 	p.state.depth--
-			// }
-			if t.kind in p.ignore {
-				p.index++
-				continue
-			}
 		}
 	}
 }
@@ -187,7 +185,7 @@ pub fn (p &Parser) peek(n i8) token.Token {
 	mut i := p.index + n
 	for {
 		peek := p.tokens[i] or { token.eof() }
-		if peek.kind in p.ignore { //}|| (p.mode == .fmt && peek.kind == .comment) {
+		if peek.kind in p.ignore || (p.mode == .fmt && peek.kind == .comment) {
 			if n > 0 {
 				i++
 			} else {
@@ -207,7 +205,7 @@ pub fn (p &Parser) peek_over(n i8, index_limit int) (token.Token, int) {
 	}
 	for {
 		peek := p.tokens[i] or { token.eof() }
-		if peek.kind in p.ignore { //}|| (p.mode == .fmt && peek.kind == .comment) {
+		if peek.kind in p.ignore || (p.mode == .fmt && peek.kind == .comment) {
 			if n > 0 {
 				i++
 			} else {
@@ -264,7 +262,9 @@ pub fn (mut p Parser) parse() !ast.AST {
 		eprintln('${p.config.wtrace.indent('>')} ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
 		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
-	p.mode = .normal
+	if p.mode != .fmt {
+		p.mode = .normal // NOTE: this will likely FUP if new modes are added or a mode gets "sub modes" (like the old 2 step type parsing)
+	}
 	p.ast.scope_id = p.facts.cur_scope_id()
 	p.next() // first forward
 	for !p.done() {

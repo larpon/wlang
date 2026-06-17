@@ -3,19 +3,49 @@
 module ast
 
 import w
-import w.token
 import w.types
 
 pub struct Comment {
 pub mut:
-	pos w.Pos
-	tok token.Token
+	pos      w.Pos
+	text     string // raw lexeme including `//` / `/* */`
+	is_block bool   // `true` for `/* ... */`, `false` for `// ...`
 }
 
 pub struct Fmt {
 mut:
-	indent     int    = -1
-	indent_str string = ' '.repeat(2)
+	indent      int    = -1
+	indent_str  string = ' '.repeat(2)
+	comments    []Comment // collected from `AST.comments`, anchored by source position while walking
+	comment_idx int       // cursor into `comments`; advances in source order as nodes are emitted
+}
+
+// comment_text returns the printable text of `c` (trailing whitespace trimmed for line comments).
+fn (f &Fmt) comment_text(c Comment) string {
+	if c.is_block {
+		return c.text
+	}
+	return c.text.trim_right(' \t')
+}
+
+// leading writes any "pending" comments positioned before source `index`, one per line at `indents`.
+fn (mut f Fmt) leading(index int, indents string) string {
+	mut s := ''
+	for f.comment_idx < f.comments.len && f.comments[f.comment_idx].pos.index < index {
+		s += '${indents}${f.comment_text(f.comments[f.comment_idx])}\n'
+		f.comment_idx++
+	}
+	return s
+}
+
+// trailing returns any trailing comment(s) (` // ...` / ` /* ... */`) for source `line`.
+fn (mut f Fmt) trailing(line int) string {
+	mut s := ''
+	for f.comment_idx < f.comments.len && f.comments[f.comment_idx].pos.line == line {
+		s += ' ${f.comment_text(f.comments[f.comment_idx])}'
+		f.comment_idx++
+	}
+	return s
 }
 
 pub fn Fmt.format(code_ast &AST) string {
@@ -24,9 +54,16 @@ pub fn Fmt.format(code_ast &AST) string {
 }
 
 pub fn (mut f Fmt) format(code_ast &AST) string {
+	f.comments = code_ast.comments
+	f.comment_idx = 0
 	mut s := ''
 	for id in code_ast.body {
 		s += f.walk(code_ast, id)
+	}
+	// dangling comments after last statement (e.g. trailing comments at EOF)
+	for f.comment_idx < f.comments.len {
+		s += '${f.comment_text(f.comments[f.comment_idx])}\n'
+		f.comment_idx++
 	}
 	return s.trim_right('\n')
 }
@@ -38,6 +75,8 @@ pub fn (mut f Fmt) indents() string {
 pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 	stmt := a.stmt(id)
 	mut indents := f.indents()
+
+	lead := f.leading(stmt.pos.index, indents)
 	mut s := ''
 	match stmt {
 		BlockStmt {
@@ -48,7 +87,10 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			for st_id in stmt.body {
 				s += f.walk(a, st_id)
 			}
-			if stmt.body.len == 0 {
+			// dangling comment(s) inside block *before* any closing `}`
+			dangling := f.leading(stmt.pos.index + stmt.pos.len, f.indents())
+			s += dangling
+			if stmt.body.len == 0 && dangling == '' {
 				s = s.trim_right('\n')
 			}
 			f.indent--
@@ -65,15 +107,15 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			} else {
 				f.expr(a, stmt.value)
 			}
-			s += '${indents}${stmt.ident} ${assign} ${expr}\n'
+			s += '${indents}${stmt.ident} ${assign} ${expr}${f.trailing(stmt.pos.line)}\n'
 		}
 		AssertStmt {
 			expr := f.expr(a, stmt.expr)
-			s += '${indents}assert ${expr}\n'
+			s += '${indents}assert ${expr}${f.trailing(stmt.pos.line)}\n'
 		}
 		PrintStmt {
 			expr := f.expr(a, stmt.expr)
-			s += '${indents}${stmt.kind}(${expr})\n'
+			s += '${indents}${stmt.kind}(${expr})${f.trailing(stmt.pos.line)}\n'
 		}
 		ForStmt {
 			if stmt.style == .for_in_range {
@@ -100,27 +142,28 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			}
 		}
 		ExprStmt {
-			s += '${indents}${f.expr(a, stmt.expr)}\n'
+			s += '${indents}${f.expr(a, stmt.expr)}${f.trailing(stmt.pos.line)}\n'
 		}
 		ReturnStmt {
 			mut expr := ''
 			if stmt.expr != c_nothing {
 				expr = ' ' + f.expr(a, stmt.expr)
 			}
-			s += '${indents}return${expr}\n'
+			s += '${indents}return${expr}${f.trailing(stmt.pos.line)}\n'
 		}
 		BreakStmt {
-			s += '${indents}break\n'
+			s += '${indents}break${f.trailing(stmt.pos.line)}\n'
 		}
 		ContinueStmt {
-			s += '${indents}continue\n'
+			s += '${indents}continue${f.trailing(stmt.pos.line)}\n'
 		}
 		UnionOrStructDeclStmt {
 			mut fields := ''
 			f.indent++
 			indents = f.indents()
 			for field in stmt.fields {
-				fields += '${indents}${field.ident} ${f.type(field.type)}\n'
+				fields += f.leading(field.pos.index, indents)
+				fields += '${indents}${field.ident} ${f.type(field.type)}${f.trailing(field.pos.line)}\n'
 			}
 			f.indent--
 			indents = f.indents()
@@ -147,10 +190,11 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			f.indent++
 			indents = f.indents()
 			for field in stmt.fields {
+				fields += f.leading(field.pos.index, indents)
 				if field.value != c_nothing {
-					fields += '${indents}${field.ident} = ${f.expr(a, field.value)}\n'
+					fields += '${indents}${field.ident} = ${f.expr(a, field.value)}${f.trailing(field.pos.line)}\n'
 				} else {
-					fields += '${indents}${field.ident}\n'
+					fields += '${indents}${field.ident}${f.trailing(field.pos.line)}\n'
 				}
 			}
 			f.indent--
@@ -165,7 +209,8 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			s += '${indents} // Error: ${stmt.value.text.replace('\n', ' ')}\n'
 		}
 		SemicolonStmt {
-			s += ';'
+			// NOTE: For now we just omit printing `;`.
+			// wfmt should put each statement on its own line, this may or may not change at some point
 		}
 		CompTimeStmt {
 			s += '${indents}\$${stmt.ident} ${f.walk(a, stmt.stmt)}}\n'
@@ -186,7 +231,7 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			panic('Undecided behavior at MarkStmt')
 		}
 	}
-	return s
+	return lead + s
 }
 
 fn (mut f Fmt) match_case_value(a &AST, cond_id ExprId) string {

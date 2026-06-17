@@ -504,10 +504,10 @@ pub fn (mut l Lexer) inline_comment() token.Token {
 		ch := l.next()
 		ch_ascii = ch.ascii_str()
 		l.lexeme += ch_ascii
-		if l.peek(1) != `\n` {
-			continue
+		// terminate before the next newline, or at end of input (which may be a comment)
+		if l.peek(1) == `\n` || l.index + 1 >= l.buffer.len {
+			return token.make(.comment, l.lexeme, pos)
 		}
-		return token.make(.comment, l.lexeme, pos)
 	}
 	l.error('${@FILE_LINE} unknown inline comment "${l.lexeme}"', pos)
 	return token.make(.error, '', l.pos())

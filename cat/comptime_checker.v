@@ -372,9 +372,31 @@ fn (mut c Cat) check_comptime_if_branches(mut code_ast ast.AST, if_expr ast.IfEx
 		c.check_branch_is_compatible(mut code_ast, key, ref_type, ei.body, ei.pos)
 	}
 	if if_expr.else != ast.c_nothing {
-		else_block := code_ast.stmt(if_expr.else)
-		else_pos := if else_block is ast.BlockStmt { else_block.pos } else { if_expr.pos }
-		c.check_branch_is_compatible(mut code_ast, key, ref_type, if_expr.else, else_pos)
+		c.check_branch_is_compatible(mut code_ast, key, ref_type, if_expr.else, pos_calc_else_keyword(code_ast,
+			if_expr))
+	}
+}
+
+// pos_calc_else_keyword returns the position of the `($)else` keyword.
+fn pos_calc_else_keyword(code_ast &ast.AST, if_expr ast.IfExpr) w.Pos {
+	prev_id := if if_expr.elseif.len > 0 { if_expr.elseif.last().body } else { if_expr.body }
+	prev_block := code_ast.stmt(prev_id)
+	else_block := code_ast.stmt(if_expr.else)
+	if prev_block !is ast.BlockStmt || else_block !is ast.BlockStmt {
+		return if_expr.pos
+	}
+	prev_end := prev_block.pos.index + prev_block.pos.len
+	gap_len := else_block.pos.index - prev_end
+	// on the same line as the else block's ??
+	if gap_len <= 0 || else_block.pos.col <= gap_len {
+		return else_block.pos
+	}
+	return w.Pos{
+		input_id: else_block.pos.input_id
+		index:    prev_end
+		len:      gap_len
+		col:      else_block.pos.col - gap_len
+		line:     else_block.pos.line
 	}
 }
 

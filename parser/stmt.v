@@ -193,9 +193,10 @@ pub fn (mut p Parser) block_stmt(config BlockStmtConfig) ast.StmtId {
 	scope_id := p.facts.cur_scope_id()
 
 	// return early on empty body
+	rcbr_pos := p.cur().pos()
 	if p.match(.rcbr) {
 		return p.ast.make_stmt(ast.BlockStmt{
-			pos:       start_pos
+			pos:       start_pos.extend(rcbr_pos)
 			is_scoped: config.is_scoped
 			scope_id:  scope_id
 		})
@@ -203,6 +204,7 @@ pub fn (mut p Parser) block_stmt(config BlockStmtConfig) ast.StmtId {
 	mut body := []ast.StmtId{}
 	for !p.done() {
 		body << p.stmt()
+		end_pos := p.cur().pos()
 		if p.match(.rcbr) {
 			if body.len > 0 {
 				last_stmt := p.ast.stmt(body.last())
@@ -211,7 +213,7 @@ pub fn (mut p Parser) block_stmt(config BlockStmtConfig) ast.StmtId {
 				}
 			}
 			return p.ast.make_stmt(ast.BlockStmt{
-				pos:       start_pos
+				pos:       start_pos.extend(end_pos)
 				body:      body
 				is_scoped: config.is_scoped
 				scope_id:  scope_id

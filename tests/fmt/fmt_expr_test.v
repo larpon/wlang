@@ -54,6 +54,65 @@ fn expect_formatted_string(tests map[string]string) ! {
 	}
 }
 
+// expect_formatted_fmt_mode parses each input in formatter mode (so comments are kept and
+// anchored) and asserts the formatted output matches.
+fn expect_formatted_fmt_mode(tests map[string]string) ! {
+	for code, v in tests {
+		input := w.Input{
+			source: code
+			type:   .code
+		}
+
+		mut facts := Facts.new()
+		input_id := facts.register_input(input)
+		input_u8 := input.to(.buffer_u8)!
+
+		mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8)
+		tokens := l.lex_all()
+		if l.errors.len > 0 {
+			mut w_errors := ''
+			for error in l.errors {
+				w_errors += errors.pretty(facts, error) + '\n'
+			}
+			return error(w_errors.trim('\n'))
+		}
+
+		mut p := parser.make(
+			tokens: tokens
+			buffer: l.buffer
+			facts:  facts
+			mode:   .fmt
+		)
+
+		program := p.parse()!
+		if p.errors.len > 0 {
+			mut w_errors := ''
+			for error in p.errors {
+				w_errors += errors.pretty(facts, error) + '\n'
+			}
+			return error(w_errors.trim('\n'))
+		}
+		assert ast.Fmt.format(program) == v, 'for `${code}`'
+	}
+}
+
+fn test_comments() {
+	code_and_result := {
+		// trailing line comment on a declaration
+		'x := 5 // hi\ny := 6':                 'x := 5 // hi\ny := 6'
+		// standalone comment on its own line between statements
+		'x := 1\n// standalone\ny := 2':        'x := 1\n// standalone\ny := 2'
+		// leading doc comment
+		'// doc\nx := 1':                       '// doc\nx := 1'
+		// trailing line + dangling comment inside a block
+		'fn f() {\na := 1 // inner\n// end\n}': 'f :: fn f() {\n  a := 1 // inner\n  // end\n}'
+		// trailing line and block comments on struct fields
+		'struct P {\nx int // ex\ny int\n}':    'struct P {\nx int // ex\ny int\n}'
+		'struct P {\nx int /* b */\n}':         'struct P {\nx int /* b */\n}'
+	}
+	expect_formatted_fmt_mode(code_and_result)!
+}
+
 fn test_results() {
 	code_and_result := {
 		'[1,2,3]':                          '[1, 2, 3]'

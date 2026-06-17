@@ -45,6 +45,8 @@ pub mut:
 	// node "pools" - index 0 is reserved (sentinel)
 	exprs []Expr
 	stmts []Stmt
+
+	comments []Comment // In source order
 }
 
 pub fn (mut a AST) init_pools() {
