@@ -513,10 +513,8 @@ fn draw_background(ren &SDL_Renderer, ox f32, oy f32) {
 
 fn draw_brick_at(ren &SDL_Renderer, x f32, y f32, w f32, h f32, r u8, g u8, b u8) {
 	draw_solid(ren, x, y, w, h, r, g, b, 255)
-	draw_solid(ren, x, y, w, 3.0,
-		u8_clamp(int(r) + 60), u8_clamp(int(g) + 60), u8_clamp(int(b) + 60), 255)
-	draw_solid(ren, x, y + h - 3.0, w, 3.0,
-		u8_clamp(int(r) - 50), u8_clamp(int(g) - 50), u8_clamp(int(b) - 50), 255)
+	draw_solid(ren, x, y, w, 3.0, u8_clamp(int(r) + 60), u8_clamp(int(g) + 60), u8_clamp(int(b) + 60), 255)
+	draw_solid(ren, x, y + h - 3.0, w, 3.0, u8_clamp(int(r) - 50), u8_clamp(int(g) - 50), u8_clamp(int(b) - 50), 255)
 }
 
 fn draw_bricks(ren &SDL_Renderer, alive []int, ox f32, oy f32) {
@@ -621,13 +619,10 @@ fn draw_powerups(ren &SDL_Renderer, powerups []Powerup, ox f32, oy f32) {
 		px := powerups[i].x + ox
 		py := powerups[i].y + oy
 		draw_solid(ren, px, py, pup_w, pup_h, cr, cg, cb, 255)
-		draw_solid(ren, px, py, pup_w, 2.0,
-			u8_clamp(int(cr) + 50), u8_clamp(int(cg) + 50), u8_clamp(int(cb) + 50), 255)
-		draw_solid(ren, px, py + pup_h - 2.0, pup_w, 2.0,
-			u8_clamp(int(cr) - 40), u8_clamp(int(cg) - 40), u8_clamp(int(cb) - 40), 255)
+		draw_solid(ren, px, py, pup_w, 2.0, u8_clamp(int(cr) + 50), u8_clamp(int(cg) + 50), u8_clamp(int(cb) + 50), 255)
+		draw_solid(ren, px, py + pup_h - 2.0, pup_w, 2.0, u8_clamp(int(cr) - 40), u8_clamp(int(cg) - 40), u8_clamp(int(cb) - 40), 255)
 		SDL_SetRenderDrawColor(ren, 20, 20, 30, 255)
-		SDL_RenderDebugText(ren, px + pup_w * 0.5 - 3.0, py + pup_h * 0.5 - 4.0,
-			pup_letters[kind].str)
+		SDL_RenderDebugText(ren, px + pup_w * 0.5 - 3.0, py + pup_h * 0.5 - 4.0, pup_letters[kind].str)
 	}
 }
 
@@ -746,16 +741,14 @@ fn spawn_death_particles(particles []Particle, x f32, y f32) {
 fn spawn_ball_trail(particles []Particle, cx f32, cy f32, vx f32, vy f32) {
 	jx := fsigned() * 0.6
 	jy := fsigned() * 0.6
-	spawn_particle(particles, cx + jx, cy + jy, vx * -0.05, vy * -0.05,
-		0.22, 3.0, 255, 240, 120)
+	spawn_particle(particles, cx + jx, cy + jy, vx * -0.05, vy * -0.05, 0.22, 3.0, 255, 240, 120)
 }
 
 fn spawn_brick_flash(particles []Particle, x f32, y f32) {
 	for i := 0; i < 4; i++ {
 		jx := fsigned() * 8.0
 		jy := fsigned() * 4.0
-		spawn_particle(particles, x + jx, y + jy, 0.0, 0.0, 0.18, 6.0, 255, 255,
-			220)
+		spawn_particle(particles, x + jx, y + jy, 0.0, 0.0, 0.18, 6.0, 255, 255, 220)
 	}
 }
 
@@ -786,9 +779,7 @@ fn draw_particles(ren &SDL_Renderer, particles []Particle, ox f32, oy f32) {
 		if particles[i].life > 0.0 {
 			t := particles[i].life / particles[i].max_life
 			a := u8(t * 255.0)
-			draw_solid(ren, particles[i].x + ox, particles[i].y + oy,
-				particles[i].size, particles[i].size,
-				particles[i].cr, particles[i].cg, particles[i].cb, a)
+			draw_solid(ren, particles[i].x + ox, particles[i].y + oy, particles[i].size, particles[i].size, particles[i].cr, particles[i].cg, particles[i].cb, a)
 		}
 	}
 }
@@ -862,9 +853,7 @@ fn count_alive(alive []int) int {
 
 // ---------------- Composite frame renderer ----------------
 
-fn render_frame(ren &SDL_Renderer, gs &GameState, alive []int, stars []Star,
-	particles []Particle, powerups []Powerup, balls []Ball) {
-
+fn render_frame(ren &SDL_Renderer, gs &GameState, alive []int, stars []Star, particles []Particle, powerups []Powerup, balls []Ball) {
 	SDL_SetRenderDrawColor(ren, 0, 0, 0, 255)
 	SDL_RenderClear(ren)
 
@@ -923,7 +912,7 @@ fn audio_open() &SDL_AudioStream {
 	}
 	stream := SDL_OpenAudioDeviceStream(sdl_audio_device_default_playback, spec, nil, nil)
 	if stream == nil {
-    eprintln('Audio stream failed to open')
+		eprintln('Audio stream failed to open')
 		return nil
 	}
 	SDL_ResumeAudioStreamDevice(stream)
@@ -1131,9 +1120,9 @@ fn main() {
 		powerups << Powerup{}
 	}
 
-  // TODO: fix this:
+	// TODO: fix this:
 	// SDL_Event buffer for window-close polling.
-  // SDL3 `SDL_Event` is a X-byte union but we only read the leading 32-bit `type` field
+	// SDL3 `SDL_Event` is a X-byte union but we only read the leading 32-bit `type` field
 	event_buf := malloc(256)
 	should_quit := false
 
@@ -1188,7 +1177,7 @@ fn main() {
 		SDL_PumpEvents()
 
 		for SDL_PollEvent(event_buf) {
-      // TODO: fix this unsafe mess
+			// TODO: fix this unsafe mess
 			if event_buf[0] == event_quit_b0 && event_buf[1] == event_quit_b1 {
 				should_quit = true
 			}
@@ -1367,8 +1356,7 @@ fn main() {
 				cr := pup_color(caught, 0)
 				cg := pup_color(caught, 1)
 				cb := pup_color(caught, 2)
-				spawn_powerup_sparks(particles, gs.paddle_x + gs.paddle_w * 0.5,
-					f32(paddle_y), cr, cg, cb)
+				spawn_powerup_sparks(particles, gs.paddle_x + gs.paddle_w * 0.5, f32(paddle_y), cr, cg, cb)
 				sfx_powerup(voices)
 				caught = catch_powerup(powerups, gs.paddle_x, gs.paddle_w)
 			}
@@ -1403,8 +1391,7 @@ fn main() {
 				vx_cache := balls[bi].vx
 				vy_cache := balls[bi].vy
 
-				spawn_ball_trail(particles, bx_cache + f32(ball_size) * 0.5,
-					by_cache + f32(ball_size) * 0.5, vx_cache, vy_cache)
+				spawn_ball_trail(particles, bx_cache + f32(ball_size) * 0.5, by_cache + f32(ball_size) * 0.5, vx_cache, vy_cache)
 
 				// Walls
 				if balls[bi].x < 0.0 {
@@ -1418,8 +1405,7 @@ fn main() {
 					balls[bi].x = f32(win_w) - f32(ball_size)
 					balls[bi].vx = -balls[bi].vx
 					gs.shake = gs.shake + 2.0
-					spawn_wall_particles(particles, balls[bi].x + f32(ball_size),
-						balls[bi].y + f32(ball_size) * 0.5)
+					spawn_wall_particles(particles, balls[bi].x + f32(ball_size), balls[bi].y + f32(ball_size) * 0.5)
 					sfx_wall(voices)
 				}
 				if balls[bi].y < f32(play_top) {
@@ -1440,8 +1426,7 @@ fn main() {
 				// Paddle hit
 				vy_now := balls[bi].vy
 				by_now := balls[bi].y
-				if vy_now > 0.0 && by_now + f32(ball_size) >= f32(paddle_y)
-					&& by_now < f32(paddle_y) + f32(paddle_h) {
+				if vy_now > 0.0 && by_now + f32(ball_size) >= f32(paddle_y) && by_now < f32(paddle_y) + f32(paddle_h) {
 					ball_cx := balls[bi].x + f32(ball_size) * 0.5
 					if ball_cx >= gs.paddle_x && ball_cx <= gs.paddle_x + gs.paddle_w {
 						rel := (ball_cx - (gs.paddle_x + gs.paddle_w * 0.5)) / (gs.paddle_w * 0.5)
@@ -1479,8 +1464,7 @@ fn main() {
 							bh := f32(brick_h)
 							ballx := balls[bi].x
 							bally := balls[bi].y
-							if ballx + f32(ball_size) > bx && ballx < bx + bw
-								&& bally + f32(ball_size) > by && bally < by + bh {
+							if ballx + f32(ball_size) > bx && ballx < bx + bw && bally + f32(ball_size) > by && bally < by + bh {
 								hit_row = r
 								hit_col = c
 								break
