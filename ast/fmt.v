@@ -2,6 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 module ast
 
+import strings
 import w
 import w.types
 
@@ -45,15 +46,15 @@ fn (f &Fmt) comment_text(c Comment) string {
 
 // leading writes any "pending" comments positioned before source `index`, one per line at `indents`.
 fn (mut f Fmt) leading(index int, indents string) string {
-	mut s := ''
+	mut sb := strings.new_builder(64)
 	for f.comment_idx < f.comments.len && f.comments[f.comment_idx].pos.index < index {
 		c := f.comments[f.comment_idx]
 		if span := f.wfmt_span_for(c.pos.index) {
 			if span.start >= f.wfmt_until_index {
 				if f.last_emitted_line > 0 && f.line_at(span.start) - f.last_emitted_line >= 2 {
-					s += '\n'
+					sb.write_string('\n')
 				}
-				s += f.as_is(span)
+				sb.write_string(f.as_is(span))
 				f.wfmt_until_index = span.end
 				f.last_emitted_line = f.line_at(span.end)
 			}
@@ -61,13 +62,13 @@ fn (mut f Fmt) leading(index int, indents string) string {
 			continue
 		}
 		if f.last_emitted_line > 0 && c.pos.line - f.last_emitted_line >= 2 {
-			s += '\n'
+			sb.write_string('\n')
 		}
-		s += '${indents}${f.comment_text(c)}\n'
+		sb.write_string('${indents}${f.comment_text(c)}\n')
 		f.last_emitted_line = f.line_at(c.pos.index + c.text.len)
 		f.comment_idx++
 	}
-	return s
+	return sb.str()
 }
 
 // wfmt_span_for returns the `w:fmt off` region containing source `index`, if any.
@@ -245,12 +246,12 @@ fn (mut f Fmt) line_as_is(start int, indents string) string {
 
 // trailing returns any trailing comment(s) (` // ...` / ` /* ... */`) for source `line`.
 fn (mut f Fmt) trailing(line int) string {
-	mut s := ''
+	mut sb := strings.new_builder(32)
 	for f.comment_idx < f.comments.len && f.comments[f.comment_idx].pos.line == line {
-		s += ' ${f.comment_text(f.comments[f.comment_idx])}'
+		sb.write_string(' ${f.comment_text(f.comments[f.comment_idx])}')
 		f.comment_idx++
 	}
-	return s
+	return sb.str()
 }
 
 // Fmt.format formats `code_ast`. `source` is the source code / buffer the AST was parsed from.
@@ -264,13 +265,13 @@ pub fn (mut f Fmt) format(code_ast &AST, source []u8) string {
 	f.comment_idx = 0
 	f.source = source
 	f.build_wfmt_spans()
-	mut s := ''
+	mut sb := strings.new_builder(source.len + 64)
 	for id in code_ast.body {
-		s += f.walk_seq(code_ast, id)
+		sb.write_string(f.walk_seq(code_ast, id))
 	}
 	// dangling comments after last statement (e.g. trailing comments at EOF)
-	s += f.leading(f.source.len + 1, '')
-	return s.trim_right('\n')
+	sb.write_string(f.leading(f.source.len + 1, ''))
+	return sb.str().trim_right('\n')
 }
 
 pub fn (mut f Fmt) indents() string {
@@ -280,21 +281,22 @@ pub fn (mut f Fmt) indents() string {
 fn (mut f Fmt) walk_seq(a &AST, id StmtId) string {
 	stmt := a.stmt(id)
 	indents := f.indents()
-	mut s := f.leading(stmt.pos.index, indents)
+	mut sb := strings.new_builder(128)
+	sb.write_string(f.leading(stmt.pos.index, indents))
 	if stmt.pos.index < f.wfmt_until_index {
-		return s
+		return sb.str()
 	}
 	gap_blank := f.last_emitted_line > 0 && f.stmt_start_line(a, id) - f.last_emitted_line >= 2
 	prev_was_alias := f.last_was_alias
 	f.last_was_alias = stmt is AliasDeclStmt
 	if gap_blank {
-		s += '\n'
+		sb.write_string('\n')
 	} else if prev_was_alias && stmt !is AliasDeclStmt && f.last_emitted_line > 0 {
-		s += '\n'
+		sb.write_string('\n')
 	}
-	s += f.walk(a, id)
+	sb.write_string(f.walk(a, id))
 	f.last_emitted_line = f.stmt_end_line(a, id)
-	return s
+	return sb.str()
 }
 
 pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
@@ -310,34 +312,36 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 		return f.line_as_is(stmt.pos.index, indents)
 	}
 
-	mut s := ''
+	mut sb := strings.new_builder(128)
 	match stmt {
 		BlockStmt {
 			f.indent++
-			if f.indent > 0 && stmt.is_scoped {
-				s += '${indents}{\n'
-			}
-
 			f.last_emitted_line = f.line_at(stmt.pos.index)
+			mut body := strings.new_builder(128)
 			for st_id in stmt.body {
-				s += f.walk_seq(a, st_id)
+				body.write_string(f.walk_seq(a, st_id))
 			}
 			// dangling comment(s) inside block *before* any closing `}`
 			dangling := f.leading(stmt.pos.index + stmt.pos.len, f.indents())
-			s += dangling
-			if stmt.body.len == 0 && dangling == '' {
-				s = s.trim_right('\n')
-			}
+			body.write_string(dangling)
 			f.indent--
 			indents = f.indents()
-			if f.indent >= 0 && stmt.is_scoped {
-				s += '${indents}}\n'
+			if stmt.is_scoped {
+				if stmt.body.len == 0 && dangling == '' {
+					sb.write_string('${indents}{${indents}}\n')
+				} else {
+					sb.write_string('${indents}{\n')
+					sb.write_string(body.str())
+					sb.write_string('${indents}}\n')
+				}
+			} else {
+				sb.write_string(body.str())
 			}
 		}
 		DeclStmt {
 			// keep `fn name()` and `name :: fn name()` user style
 			if a.expr(stmt.value) is FnExpr && f.is_fn_keyword_at(stmt.pos.index) {
-				s += '${indents}${f.expr(a, stmt.value)}${f.trailing(stmt.pos.line)}\n'
+				sb.write_string('${indents}${f.expr(a, stmt.value)}${f.trailing(stmt.pos.line)}\n')
 			} else {
 				assign := if stmt.hints.has(.const) { '::' } else { ':=' }
 				expr := if foreign := stmt.foreign {
@@ -346,23 +350,23 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 				} else {
 					f.expr(a, stmt.value)
 				}
-				s += '${indents}${stmt.ident} ${assign} ${expr}${f.trailing(stmt.pos.line)}\n'
+				sb.write_string('${indents}${stmt.ident} ${assign} ${expr}${f.trailing(stmt.pos.line)}\n')
 			}
 		}
 		AssertStmt {
 			expr := f.expr(a, stmt.expr)
-			s += '${indents}assert ${expr}${f.trailing(stmt.pos.line)}\n'
+			sb.write_string('${indents}assert ${expr}${f.trailing(stmt.pos.line)}\n')
 		}
 		PrintStmt {
 			expr := f.expr(a, stmt.expr)
-			s += '${indents}${stmt.kind}(${expr})${f.trailing(stmt.pos.line)}\n'
+			sb.write_string('${indents}${stmt.kind}(${expr})${f.trailing(stmt.pos.line)}\n')
 		}
 		ForStmt {
 			if stmt.style == .for_in_range {
 				if stmt.cond != c_nothing && stmt.incr != c_nothing {
 					body := ' ${f.walk(a, stmt.body).trim(' ')}'
-					s += '${indents}for ${stmt.ident} in ${f.expr(a, stmt.cond)}..${f.expr(a,
-						stmt.incr)}${body}'
+					sb.write_string('${indents}for ${stmt.ident} in ${f.expr(a, stmt.cond)}..${f.expr(a,
+						stmt.incr)}${body}')
 				}
 			} else {
 				mut init := ''
@@ -378,32 +382,32 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 					incr = ' ${f.expr(a, stmt.incr).trim('\n ')}'
 				}
 				body := ' ${f.walk(a, stmt.body).trim(' ')}'
-				s += '${indents}for${init}${cond}${incr}${body}'
+				sb.write_string('${indents}for${init}${cond}${incr}${body}')
 			}
 		}
 		ExprStmt {
-			s += '${indents}${f.expr(a, stmt.expr)}${f.trailing(stmt.pos.line)}\n'
+			sb.write_string('${indents}${f.expr(a, stmt.expr)}${f.trailing(stmt.pos.line)}\n')
 		}
 		ReturnStmt {
 			mut expr := ''
 			if stmt.expr != c_nothing {
 				expr = ' ' + f.expr(a, stmt.expr)
 			}
-			s += '${indents}return${expr}${f.trailing(stmt.pos.line)}\n'
+			sb.write_string('${indents}return${expr}${f.trailing(stmt.pos.line)}\n')
 		}
 		BreakStmt {
-			s += '${indents}break${f.trailing(stmt.pos.line)}\n'
+			sb.write_string('${indents}break${f.trailing(stmt.pos.line)}\n')
 		}
 		ContinueStmt {
-			s += '${indents}continue${f.trailing(stmt.pos.line)}\n'
+			sb.write_string('${indents}continue${f.trailing(stmt.pos.line)}\n')
 		}
 		UnionOrStructDeclStmt {
-			mut fields := ''
+			mut fields := strings.new_builder(128)
 			f.indent++
 			indents = f.indents()
 			for field in stmt.fields {
-				fields += f.leading(field.pos.index, indents)
-				fields += '${indents}${field.ident} ${f.type(field.type)}${f.trailing(field.pos.line)}\n'
+				fields.write_string(f.leading(field.pos.index, indents))
+				fields.write_string('${indents}${field.ident} ${f.type(field.type)}${f.trailing(field.pos.line)}\n')
 			}
 			f.indent--
 			indents = f.indents()
@@ -423,55 +427,55 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 				}
 				attr = '${indents}@[${parts.join('; ')}]\n'
 			}
-			s += '${attr}${indents}${keyword} ${stmt.ident} {\n${fields}}\n'
+			sb.write_string('${attr}${indents}${keyword} ${stmt.ident} {\n${fields.str()}}\n')
 		}
 		EnumDeclStmt {
-			mut fields := ''
+			mut fields := strings.new_builder(128)
 			f.indent++
 			indents = f.indents()
 			for field in stmt.fields {
-				fields += f.leading(field.pos.index, indents)
+				fields.write_string(f.leading(field.pos.index, indents))
 				if field.value != c_nothing {
-					fields += '${indents}${field.ident} = ${f.expr(a, field.value)}${f.trailing(field.pos.line)}\n'
+					fields.write_string('${indents}${field.ident} = ${f.expr(a, field.value)}${f.trailing(field.pos.line)}\n')
 				} else {
-					fields += '${indents}${field.ident}${f.trailing(field.pos.line)}\n'
+					fields.write_string('${indents}${field.ident}${f.trailing(field.pos.line)}\n')
 				}
 			}
 			f.indent--
 			indents = f.indents()
 			as_str := if stmt.as_type != .int { ' as ${stmt.as_type}' } else { '' }
-			s += '${indents}${w.c_keyword_enum_ident} ${stmt.ident}${as_str} {\n${fields}}\n'
+			sb.write_string('${indents}${w.c_keyword_enum_ident} ${stmt.ident}${as_str} {\n${fields.str()}}\n')
 		}
 		AliasDeclStmt {
-			s += '${indents}${w.c_keyword_alias_ident} ${stmt.ident} = ${f.type(stmt.target_type)}\n'
+			sb.write_string('${indents}${w.c_keyword_alias_ident} ${stmt.ident} = ${f.type(stmt.target_type)}\n')
 		}
 		ErrorStmt {
-			s += '${indents} // Error: ${stmt.value.text.replace('\n', ' ')}\n'
+			sb.write_string('${indents} // Error: ${stmt.value.text.replace('\n', ' ')}\n')
 		}
 		SemicolonStmt {
 			// NOTE: For now we just omit printing `;`.
 			// wfmt should put each statement on its own line, this may or may not change at some point
 		}
 		CompTimeStmt {
-			s += '${indents}\$${stmt.ident} ${f.walk(a, stmt.stmt)}}\n'
+			sb.write_string('${indents}\$${stmt.ident} ${f.walk(a, stmt.stmt)}}\n')
 		}
 		ImportStmt {
-			mut src := f.expr(a, stmt.source)
-			s += '${indents}\$import ${src} as ${stmt.alias}\n'
+			src := f.expr(a, stmt.source)
+			sb.write_string('${indents}\$import ${src} as ${stmt.alias}\n')
 		}
 		ContextPushStmt {
-			s += '${indents}push_context ${f.walk(a, stmt.body)}'
+			sb.write_string('${indents}push_context ${f.walk(a, stmt.body)}')
 		}
 		DeferStmt {
 			mode_suffix := if stmt.mode == .function { '(fn)' } else { '' }
-			s += '${indents}defer${mode_suffix} ${f.walk(a, stmt.body)}'
+			sb.write_string('${indents}defer${mode_suffix} ${f.walk(a, stmt.body)}')
 		}
 		MarkStmt {
-			// s += '${indents}// <${stmt.kind} stmt>\n'
+			// sb.write_string('${indents}// <${stmt.kind} stmt>\n')
 			panic('Undecided behavior at MarkStmt')
 		}
 	}
-	return s
+	return sb.str()
 }
 
 fn (mut f Fmt) match_case_value(a &AST, cond_id ExprId) string {
@@ -519,28 +523,39 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				'${ident}{}'
 			} else {
 				field_indent := c_indent.repeat(f.indent + 1)
-				mut exprs := ''
+				mut sb := strings.new_builder(64)
+				sb.write_string('${ident}{\n')
 				for kv_pairs in e.fields {
-					exprs += '${field_indent}${f.expr(a, kv_pairs.key)}: ${f.expr(a, kv_pairs.value)}\n'
+					sb.write_string('${field_indent}${f.expr(a, kv_pairs.key)}: ${f.expr(a,
+						kv_pairs.value)}\n')
 				}
-				'${ident}{\n${exprs}${f.indents()}}'
+				sb.write_string('${f.indents()}}')
+				sb.str()
 			}
 		}
 		ArrayInitExpr {
-			mut exprs := ''
-			for expr_id in e.exprs {
-				exprs += '${f.expr(a, expr_id)}, '
+			mut sb := strings.new_builder(64)
+			sb.write_string('[')
+			for i, expr_id in e.exprs {
+				if i > 0 {
+					sb.write_string(', ')
+				}
+				sb.write_string(f.expr(a, expr_id))
 			}
-			exprs = exprs.trim_right(', ')
-			'[${exprs}]'
+			sb.write_string(']')
+			sb.str()
 		}
 		MapInitExpr {
-			mut exprs := ''
-			for kv_pairs in e.kv_exprs {
-				exprs += '${f.expr(a, kv_pairs.key)}: ${f.expr(a, kv_pairs.value)}\n'
+			mut sb := strings.new_builder(64)
+			sb.write_string('#{')
+			for i, kv_pairs in e.kv_exprs {
+				if i > 0 {
+					sb.write_string('\n')
+				}
+				sb.write_string('${f.expr(a, kv_pairs.key)}: ${f.expr(a, kv_pairs.value)}')
 			}
-			exprs = exprs.trim_right('\n')
-			'#{${exprs}}'
+			sb.write_string('}')
+			sb.str()
 		}
 		IdentExpr {
 			'${e.value}'
@@ -555,11 +570,16 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			'${f.expr(a, e.left)} ${e.operator.lexeme} ${f.expr(a, e.right)}'
 		}
 		CallExpr {
-			mut args := '('
-			for arg_id in e.args {
-				args += '${f.expr(a, arg_id)}, '
+			mut argsb := strings.new_builder(64)
+			argsb.write_string('(')
+			for i, arg_id in e.args {
+				if i > 0 {
+					argsb.write_string(', ')
+				}
+				argsb.write_string(f.expr(a, arg_id))
 			}
-			args = args.trim_right(', ') + ')'
+			argsb.write_string(')')
+			args := argsb.str()
 			or_str := if e.or_block != c_nothing {
 				' or ${f.walk(a, e.or_block).trim_left(' \t').trim_right('\n')}'
 			} else if e.propagate {
@@ -582,21 +602,33 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 
 			mut captures := ''
 			if e.captures.len > 0 {
-				captures = ' ['
-				for c in e.captures {
-					captures += '${c}, '
+				mut cb := strings.new_builder(32)
+				cb.write_string(' [')
+				for i, c in e.captures {
+					if i > 0 {
+						cb.write_string(', ')
+					}
+					cb.write_string(c)
 				}
-				captures = captures.trim_right(', ') + ']'
+				cb.write_string(']')
+				captures = cb.str()
 			}
 
-			mut params := '('
+			mut pb := strings.new_builder(64)
+			pb.write_string('(')
+			mut first := true
 			for i, p in e.params {
 				if e.is_method && i == 0 {
 					continue
 				}
-				params += '${p.ident} ${f.type(p.type)}, '
+				if !first {
+					pb.write_string(', ')
+				}
+				first = false
+				pb.write_string('${p.ident} ${f.type(p.type)}')
 			}
-			params = params.trim_right(' ,') + ')'
+			pb.write_string(')')
+			params := pb.str()
 
 			type_str := if return_type := e.return_type {
 				' ${f.type(return_type)}'
@@ -650,35 +682,47 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 		IfExpr {
 			indents := f.indents()
 			if e.is_match() {
-				mut s := 'match ${f.expr(a, e.match_expr)} {\n'
+				mut sb := strings.new_builder(128)
+				sb.write_string('match ${f.expr(a, e.match_expr)} {\n')
 				f.indent++
 				inner_indents := f.indents()
-				s += '${inner_indents}${f.match_case_value(a, e.cond)} ${f.walk(a, e.body)}'
+				sb.write_string('${inner_indents}${f.match_case_value(a, e.cond)} ${f.walk(a,
+					e.body)}')
 				for el in e.elseif {
-					s += '${inner_indents}${f.match_case_value(a, el.cond)} ${f.walk(a,
-						el.body)}'
+					sb.write_string('${inner_indents}${f.match_case_value(a, el.cond)} ${f.walk(a,
+						el.body)}')
 				}
 				if e.else != c_nothing {
-					s += '${inner_indents}else ${f.walk(a, e.else)}'
+					sb.write_string('${inner_indents}else ${f.walk(a, e.else)}')
 				}
 				f.indent--
-				s += '${indents}}'
-				s
+				sb.write_string('${indents}}')
+				sb.str()
 			} else {
 				cond_str := if e.unwrap_ident != '' {
 					'${e.unwrap_ident} := ${f.expr(a, e.cond)}'
 				} else {
 					f.expr(a, e.cond)
 				}
-				mut s := 'if ${cond_str} ${f.walk(a, e.body)}'
+				// each branch body ends with a newline; join so `} else` shares a line,
+				// keeping only the final branch's trailing newline
+				mut segs := []string{}
+				segs << 'if ${cond_str} ${f.walk(a, e.body)}'
 				for el in e.elseif {
-					el_body := f.walk(a, el.body)
-					s = s.trim_right('\n') + '${indents} else if ${f.expr(a, el.cond)} ${el_body}'
+					segs << '${indents} else if ${f.expr(a, el.cond)} ${f.walk(a, el.body)}'
 				}
 				if e.else != c_nothing {
-					s = s.trim_right('\n') + '${indents} else ${f.walk(a, e.else)}'
+					segs << '${indents} else ${f.walk(a, e.else)}'
 				}
-				s
+				mut sb := strings.new_builder(128)
+				for i, seg in segs {
+					if i < segs.len - 1 {
+						sb.write_string(seg.trim_right('\n'))
+					} else {
+						sb.write_string(seg)
+					}
+				}
+				sb.str()
 			}
 		}
 		MarkExpr {
