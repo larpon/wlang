@@ -158,6 +158,40 @@ fn (f &Fmt) is_fn_keyword_at(index int) bool {
 	return !is_ident_continue(after)
 }
 
+// is_source_blank_before returns `true` when the source has a blank line directly above the
+// statement at `index`
+fn (f &Fmt) is_source_blank_before(index int) bool {
+	if index <= 0 || index > f.source.len {
+		return false
+	}
+	mut ls := f.line_start(index)
+	// inline with its block opener (e.g. `{ return a }`): no blank-line concept applies.
+	if f.source[ls..index].bytestr().trim_space() != '' {
+		return false
+	}
+	mut blanks := 0
+	for ls > 0 {
+		prev_end := ls - 1 // the `\n` ending the previous line
+		prev_start := f.line_start(prev_end)
+		line := f.source[prev_start..prev_end].bytestr().trim_space()
+		if line == '' {
+			blanks++
+			ls = prev_start
+			continue
+		}
+		if blanks == 0 {
+			return false
+		}
+		// a leading comment above keeps an intentional blank below it.
+		if line.starts_with('//') {
+			return true
+		}
+		// first item in a block: the opener line ends with `{`.
+		return !line.ends_with('{')
+	}
+	return false
+}
+
 fn (f &Fmt) stmt_start_line(a &AST, id StmtId) int {
 	stmt := a.stmt(id)
 	mut ls := f.line_start(stmt.pos.index)
@@ -205,6 +239,72 @@ fn (f &Fmt) block_end(a &AST, block StmtId, fallback int) int {
 		return body.pos.index + body.pos.len
 	}
 	return fallback
+}
+
+// for_header returns the `for ...` part (without the body block) for a `ForStmt`.
+fn (mut f Fmt) for_header(a &AST, stmt ForStmt) string {
+	match stmt.style {
+		.for_in_range {
+			return 'for ${stmt.ident} in ${f.expr(a, stmt.cond)}..${f.expr(a, stmt.incr)}'
+		}
+		.for_in_array {
+			idents := if stmt.key_ident != '' {
+				'${stmt.key_ident}, ${stmt.ident}'
+			} else {
+				stmt.ident
+			}
+			return 'for ${idents} in ${f.expr(a, stmt.cond)}'
+		}
+		.while {
+			cond := a.expr(stmt.cond)
+			// the infinite loop `for {}` stores a synthetic `true` condition.
+			if cond is BasicLitExpr && cond.value == 'true' {
+				return 'for'
+			}
+			return 'for ${f.expr(a, stmt.cond)}'
+		}
+		.for {
+			init := if stmt.init != c_nothing { f.walk(a, stmt.init).trim('\n\t ') } else { '' }
+			cond := if stmt.cond != c_nothing { f.expr(a, stmt.cond) } else { '' }
+			incr := if stmt.incr != c_nothing { f.for_incr(a, stmt.incr) } else { '' }
+			return 'for ${init}; ${cond}; ${incr}'
+		}
+	}
+}
+
+// for_incr returns the loop increment, re-sugaring `i = i + 1` / `i = i - 1` to `i++` / `i--`.
+fn (mut f Fmt) for_incr(a &AST, incr ExprId) string {
+	expr := a.expr(incr)
+	if expr is AssignExpr && expr.operator.kind == .assign {
+		right := a.expr(expr.right)
+		if right is InfixExpr && right.operator.kind in [.plus, .dash] {
+			one := a.expr(right.right)
+			if one is BasicLitExpr && one.value == '1'
+				&& f.expr(a, expr.left) == f.expr(a, right.left) {
+				op := if right.operator.kind == .plus { '++' } else { '--' }
+				return '${f.expr(a, expr.left)}${op}'
+			}
+		}
+	}
+	return f.expr(a, incr)
+}
+
+// expr_list returns `exprs` formatted and joined with `, `.
+fn (mut f Fmt) expr_list(a &AST, exprs []ExprId) string {
+	mut parts := []string{cap: exprs.len}
+	for expr_id in exprs {
+		parts << f.expr(a, expr_id)
+	}
+	return parts.join(', ')
+}
+
+// braced_body returns a `for` loop body (`BlockStmt` without scope) wrapped in `{ ... }`.
+fn (mut f Fmt) braced_body(a &AST, body StmtId, indents string) string {
+	inner := f.walk(a, body)
+	if inner.trim_space() == '' {
+		return '{}'
+	}
+	return '{\n${inner}${indents}}'
 }
 
 fn is_ident_continue(c u8) bool {
@@ -304,7 +404,7 @@ fn (mut f Fmt) walk_seq(a &AST, id StmtId) string {
 	if stmt.pos.index < f.wfmt_until_index {
 		return sb.str()
 	}
-	gap_blank := f.last_emitted_line > 0 && f.stmt_start_line(a, id) - f.last_emitted_line >= 2
+	gap_blank := f.is_source_blank_before(stmt.pos.index)
 	prev_was_alias := f.last_was_alias
 	f.last_was_alias = stmt is AliasDeclStmt
 	if gap_blank {
@@ -361,14 +461,22 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			if a.expr(stmt.value) is FnExpr && f.is_fn_keyword_at(stmt.pos.index) {
 				sb.write_string('${indents}${f.expr(a, stmt.value)}${f.trailing(stmt.pos.line)}\n')
 			} else {
-				assign := if stmt.hints.has(.const) { '::' } else { ':=' }
+				is_const := stmt.hints.has(.const)
+				head := if !stmt.type_hint.is_unknown() {
+					// `x :<type>: ..` (const) or `x :<type>= ..` (mutable)
+					sep := if is_const { ':' } else { '=' }
+					'${stmt.ident} :${f.type(stmt.type_hint)}${sep}'
+				} else {
+					assign := if is_const { '::' } else { ':=' }
+					'${stmt.ident} ${assign}'
+				}
 				expr := if foreign := stmt.foreign {
 					fn_marker := if foreign.is_getter { 'fn ' } else { '' }
 					'\$foreign ${foreign.lib} ${fn_marker}\'${foreign.symbol}\''
 				} else {
 					f.expr(a, stmt.value)
 				}
-				sb.write_string('${indents}${stmt.ident} ${assign} ${expr}${f.trailing(stmt.pos.line)}\n')
+				sb.write_string('${indents}${head} ${expr}${f.trailing(stmt.pos.line)}\n')
 			}
 		}
 		AssertStmt {
@@ -380,28 +488,8 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			sb.write_string('${indents}${stmt.kind}(${expr})${f.trailing(stmt.pos.line)}\n')
 		}
 		ForStmt {
-			if stmt.style == .for_in_range {
-				if stmt.cond != c_nothing && stmt.incr != c_nothing {
-					body := ' ${f.walk(a, stmt.body).trim(' ')}'
-					sb.write_string('${indents}for ${stmt.ident} in ${f.expr(a, stmt.cond)}..${f.expr(a,
-						stmt.incr)}${body}')
-				}
-			} else {
-				mut init := ''
-				if stmt.init != c_nothing {
-					init = ' ${f.walk(a, stmt.init).trim('\n ')};'
-				}
-				mut cond := ''
-				if stmt.cond != c_nothing {
-					cond = ' ${f.expr(a, stmt.cond).trim('\n ')};'
-				}
-				mut incr := ''
-				if stmt.incr != c_nothing {
-					incr = ' ${f.expr(a, stmt.incr).trim('\n ')}'
-				}
-				body := ' ${f.walk(a, stmt.body).trim(' ')}'
-				sb.write_string('${indents}for${init}${cond}${incr}${body}')
-			}
+			header := f.for_header(a, stmt)
+			sb.write_string('${indents}${header} ${f.braced_body(a, stmt.body, indents)}\n')
 		}
 		ExprStmt {
 			sb.write_string('${indents}${f.expr(a, stmt.expr)}${f.trailing(stmt.pos.line)}\n')
@@ -423,9 +511,21 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			mut fields := strings.new_builder(128)
 			f.indent++
 			indents = f.indents()
+			mut max_ident := 0
+			for field in stmt.fields {
+				if field.ident.len > max_ident {
+					max_ident = field.ident.len
+				}
+			}
 			for field in stmt.fields {
 				fields.write_string(f.leading(field.pos.index, indents))
-				fields.write_string('${indents}${field.ident} ${f.type(field.type)}${f.trailing(field.pos.line)}\n')
+				pad := ' '.repeat(max_ident - field.ident.len + 1)
+				default := if field.default != c_nothing {
+					' = ${f.expr(a, field.default)}'
+				} else {
+					''
+				}
+				fields.write_string('${indents}${field.ident}${pad}${f.type(field.type)}${default}${f.trailing(field.pos.line)}\n')
 			}
 			f.indent--
 			indents = f.indents()
@@ -453,10 +553,17 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			mut fields := strings.new_builder(128)
 			f.indent++
 			indents = f.indents()
+			mut max_enum_ident := 0
+			for field in stmt.fields {
+				if field.value != c_nothing && field.ident.len > max_enum_ident {
+					max_enum_ident = field.ident.len
+				}
+			}
 			for field in stmt.fields {
 				fields.write_string(f.leading(field.pos.index, indents))
 				if field.value != c_nothing {
-					fields.write_string('${indents}${field.ident} = ${f.expr(a, field.value)}${f.trailing(field.pos.line)}\n')
+					pad := ' '.repeat(max_enum_ident - field.ident.len + 1)
+					fields.write_string('${indents}${field.ident}${pad}= ${f.expr(a, field.value)}${f.trailing(field.pos.line)}\n')
 				} else {
 					fields.write_string('${indents}${field.ident}${f.trailing(field.pos.line)}\n')
 				}
@@ -543,27 +650,59 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				'${ident}{}'
 			} else {
 				field_indent := c_indent.repeat(f.indent + 1)
+				mut keys := []string{cap: e.fields.len}
+				mut max_key := 0
+				for kv_pairs in e.fields {
+					key := f.expr(a, kv_pairs.key)
+					keys << key
+					if key.len > max_key {
+						max_key = key.len
+					}
+				}
 				mut sb := strings.new_builder(64)
 				sb.write_string('${ident}{\n')
-				for kv_pairs in e.fields {
-					sb.write_string('${field_indent}${f.expr(a, kv_pairs.key)}: ${f.expr(a,
-						kv_pairs.value)}\n')
+				for i, kv_pairs in e.fields {
+					pad := ' '.repeat(max_key - keys[i].len + 1)
+					sb.write_string('${field_indent}${keys[i]}:${pad}${f.expr(a, kv_pairs.value)}\n')
 				}
 				sb.write_string('${f.indents()}}')
 				sb.str()
 			}
 		}
 		ArrayInitExpr {
-			mut sb := strings.new_builder(64)
-			sb.write_string('[')
-			for i, expr_id in e.exprs {
-				if i > 0 {
-					sb.write_string(', ')
+			if e.is_fixed {
+				// `[<len>]<elem>{<exprs>}` or `[<len>]<elem>{init: <expr>}`
+				elem := if e.type is types.FixedArray {
+					f.type(e.type.value_type)
+				} else {
+					f.type(e.type)
 				}
-				sb.write_string(f.expr(a, expr_id))
+				inner := if e.init != c_nothing {
+					'init: ${f.expr(a, e.init)}'
+				} else {
+					f.expr_list(a, e.exprs)
+				}
+				'[${f.expr(a, e.len)}]${elem}{${inner}}'
+			} else if !e.type.is_unknown() {
+				// `[]<elem>{len: .., cap: .., init: .., allocator: ..}`
+				mut parts := []string{}
+				if e.len != c_nothing {
+					parts << 'len: ${f.expr(a, e.len)}'
+				}
+				if e.cap != c_nothing {
+					parts << 'cap: ${f.expr(a, e.cap)}'
+				}
+				if e.init != c_nothing {
+					parts << 'init: ${f.expr(a, e.init)}'
+				}
+				if e.allocator != c_nothing {
+					parts << 'allocator: ${f.expr(a, e.allocator)}'
+				}
+				'[]${f.type(e.type)}{${parts.join(', ')}}'
+			} else {
+				// short literal `[e1, e2, ...]`
+				'[${f.expr_list(a, e.exprs)}]'
 			}
-			sb.write_string(']')
-			sb.str()
 		}
 		MapInitExpr {
 			mut sb := strings.new_builder(64)
