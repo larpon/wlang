@@ -32,6 +32,7 @@ mut:
 	wfmt_spans        []WfmtSpan
 	wfmt_until_index  int // byte index
 	last_emitted_line int // source line num
+	last_was_alias    bool
 }
 
 // comment_text returns the printable text of `c`.
@@ -283,7 +284,12 @@ fn (mut f Fmt) walk_seq(a &AST, id StmtId) string {
 	if stmt.pos.index < f.wfmt_until_index {
 		return s
 	}
-	if f.last_emitted_line > 0 && f.stmt_start_line(a, id) - f.last_emitted_line >= 2 {
+	gap_blank := f.last_emitted_line > 0 && f.stmt_start_line(a, id) - f.last_emitted_line >= 2
+	prev_was_alias := f.last_was_alias
+	f.last_was_alias = stmt is AliasDeclStmt
+	if gap_blank {
+		s += '\n'
+	} else if prev_was_alias && stmt !is AliasDeclStmt && f.last_emitted_line > 0 {
 		s += '\n'
 	}
 	s += f.walk(a, id)
@@ -509,12 +515,16 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 		}
 		UnionOrStructInitExpr {
 			ident := e.type_ident
-			mut exprs := ''
-			for kv_pairs in e.fields {
-				exprs += '${f.expr(a, kv_pairs.key)}: ${f.expr(a, kv_pairs.value)}\n'
+			if e.fields.len == 0 {
+				'${ident}{}'
+			} else {
+				field_indent := c_indent.repeat(f.indent + 1)
+				mut exprs := ''
+				for kv_pairs in e.fields {
+					exprs += '${field_indent}${f.expr(a, kv_pairs.key)}: ${f.expr(a, kv_pairs.value)}\n'
+				}
+				'${ident}{\n${exprs}${f.indents()}}'
 			}
-			exprs = exprs.trim_right('\n')
-			'${ident}{${exprs}}'
 		}
 		ArrayInitExpr {
 			mut exprs := ''
