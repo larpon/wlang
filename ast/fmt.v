@@ -36,7 +36,7 @@ mut:
 	wfmt_until_index  int // byte index
 	last_emitted_line int // source line num
 	last_was_alias    bool
-	col               int  // chars already on the current line before the expr being formatted
+	col               int // chars already on the current line before the expr being formatted
 	force_inline      bool
 }
 
@@ -162,8 +162,7 @@ fn (f &Fmt) is_fn_keyword_at(index int) bool {
 	return !is_ident_continue(after)
 }
 
-// is_source_blank_before returns `true` when the source has a blank line directly above the
-// statement at `index`
+// is_source_blank_before returns `true` when the source has a blank line directly above the statement at `index`
 fn (f &Fmt) is_source_blank_before(index int) bool {
 	if index <= 0 || index > f.source.len {
 		return false
