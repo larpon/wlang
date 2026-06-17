@@ -15,7 +15,8 @@ pub fn (p Pos) str() string {
 	return p.flat()
 }
 
-pub fn (p Pos) length(len int) Pos {
+// with_len returns a copy of `p` with length adjusted to `len`.
+pub fn (p Pos) with_len(len int) Pos {
 	return Pos{
 		...p
 		len: len

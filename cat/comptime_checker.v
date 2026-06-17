@@ -125,15 +125,15 @@ fn (mut c Cat) check_comptime_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 			}
 		}
 		ast.UnionOrStructDeclStmt {
-			// TODO: use w.* consts instead of stings here
-			kind := if stmt.is_union { 'union' } else { 'struct' }
+			kind := if stmt.is_union { w.c_keyword_union_ident } else { w.c_keyword_struct_ident }
 			c.check_type_decl_case(mut code_ast, kind, stmt.ident, stmt.pos)
 		}
 		ast.EnumDeclStmt {
-			c.check_type_decl_case(mut code_ast, 'enum', stmt.ident, stmt.pos)
+			c.check_type_decl_case(mut code_ast, w.c_keyword_enum_ident, stmt.ident, stmt.pos)
 		}
 		ast.AliasDeclStmt {
-			c.check_type_decl_case(mut code_ast, 'alias', stmt.ident, stmt.pos)
+			c.check_type_decl_case(mut code_ast, w.c_keyword_alias_ident, stmt.ident,
+				stmt.pos)
 		}
 		ast.BlockStmt {
 			c.check_comptime_body(mut code_ast, stmt.body)
@@ -296,15 +296,17 @@ fn (c &Cat) check_type_decl_case(mut code_ast ast.AST, kind string, ident string
 	if w.is_complex_type_ident(ident) {
 		return
 	}
+
+	kw_pos := pos.with_len(kind.len)
 	if !ident.starts_with_capital() {
 		code_ast.errors << w.make_error(.cat, '${kind} `${ident}` must use PascalCase (e.g. `${ident.capitalize()}`)',
-			pos: pos
+			pos: kw_pos
 		)
 		return
 	}
 	if ident.len == 1 {
 		code_ast.errors << w.make_error(.cat, '${kind} `${ident}` must be at least two characters (single letters are not allowed)',
-			pos: pos
+			pos: kw_pos
 		)
 	}
 }

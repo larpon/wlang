@@ -205,7 +205,7 @@ pub fn (mut l Lexer) lex() token.Token {
 				}
 				if l.peek(n) == `*` {
 					l.errors << l.make_w_error('`**` is not a "power of" operator in W',
-						pos:     pos.length(int(n) + 1)
+						pos:     pos.with_len(int(n) + 1)
 						details: w.Details{
 							text: 'For "power of" use `math.pow(base, exponent)` from the `math` module.\nTo dereference a pointer next to a multiplication, use parentheses: `a * (*p)`'
 						}

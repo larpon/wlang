@@ -989,9 +989,10 @@ pub fn (mut p Parser) struct_decl_stmt() ast.StmtId {
 	}
 
 	// empty bodied struct
+	empty_rcbr := p.cur().pos()
 	if p.match(.rcbr) {
 		return p.ast.make_stmt(ast.UnionOrStructDeclStmt{
-			pos:        start_pos
+			pos:        start_pos.extend(empty_rcbr)
 			ident:      ident
 			scope_id:   p.facts.cur_scope_id()
 			hints:      hints
@@ -1007,10 +1008,11 @@ pub fn (mut p Parser) struct_decl_stmt() ast.StmtId {
 			)
 		}
 		fields << field
+		rcbr := p.cur().pos()
 		if p.match(.rcbr) {
 			decl_data := p.state.decl_stack.last()
 			return p.ast.make_stmt(ast.UnionOrStructDeclStmt{
-				pos:        start_pos
+				pos:        start_pos.extend(rcbr)
 				ident:      ident
 				scope_id:   p.facts.cur_scope_id()
 				fields:     fields
@@ -1063,9 +1065,10 @@ pub fn (mut p Parser) union_decl_stmt() ast.StmtId {
 	}
 
 	// empty bodied union
+	empty_rcbr := p.cur().pos()
 	if p.match(.rcbr) {
 		return p.ast.make_stmt(ast.UnionOrStructDeclStmt{
-			pos:        start_pos
+			pos:        start_pos.extend(empty_rcbr)
 			ident:      ident
 			scope_id:   p.facts.cur_scope_id()
 			is_union:   true
@@ -1082,10 +1085,11 @@ pub fn (mut p Parser) union_decl_stmt() ast.StmtId {
 			)
 		}
 		fields << field
+		rcbr := p.cur().pos()
 		if p.match(.rcbr) {
 			decl_data := p.state.decl_stack.last()
 			return p.ast.make_stmt(ast.UnionOrStructDeclStmt{
-				pos:        start_pos
+				pos:        start_pos.extend(rcbr)
 				ident:      ident
 				scope_id:   p.facts.cur_scope_id()
 				is_union:   true
@@ -1255,9 +1259,10 @@ pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
 	}
 
 	// empty bodied enum
+	empty_rcbr := p.cur().pos()
 	if p.match(.rcbr) {
 		return p.ast.make_stmt(ast.EnumDeclStmt{
-			pos:      start_pos
+			pos:      start_pos.extend(empty_rcbr)
 			ident:    ident
 			scope_id: p.facts.cur_scope_id()
 			as_type:  as_type
@@ -1267,7 +1272,9 @@ pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
 
 	mut fields := []ast.EnumField{}
 
+	mut rcbr := empty_rcbr
 	for !p.done() {
+		rcbr = p.cur().pos()
 		if p.match(.rcbr) {
 			break
 		}
@@ -1297,7 +1304,7 @@ pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
 
 	decl_data := p.state.decl_stack.last()
 	return p.ast.make_stmt(ast.EnumDeclStmt{
-		pos:      start_pos
+		pos:      start_pos.extend(rcbr)
 		ident:    ident
 		scope_id: p.facts.cur_scope_id()
 		as_type:  as_type

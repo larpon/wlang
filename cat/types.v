@@ -38,6 +38,24 @@ pub fn (mut c Cat) resolve_types(mut code_ast ast.AST) ! {
 	c.fill_union_or_struct_init_defaults(mut code_ast)
 }
 
+fn pos_calc_type_decl_keyword(stmt ast.Stmt) w.Pos {
+	kw_len := match stmt {
+		ast.UnionOrStructDeclStmt {
+			if stmt.is_union { w.c_keyword_union_ident.len } else { w.c_keyword_struct_ident.len }
+		}
+		ast.EnumDeclStmt {
+			w.c_keyword_enum_ident.len
+		}
+		ast.AliasDeclStmt {
+			w.c_keyword_alias_ident.len
+		}
+		else {
+			stmt.pos.len
+		}
+	}
+	return stmt.pos.with_len(kw_len)
+}
+
 // resolve_types_in registers all types, fns and vars declared in `body`.
 fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_key ScopeKey) ! {
 	// Iterate on top-level to start out with, so these types are known first thing
@@ -55,7 +73,7 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 						ident: stmt.ident
 					})
 				}) or {
-					c.error_type(mut code_ast, err.msg(), pos: stmt.pos)
+					c.error_type(mut code_ast, err.msg(), pos: pos_calc_type_decl_keyword(stmt))
 					continue
 				}
 			}
@@ -64,7 +82,7 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 					ident:   stmt.ident
 					as_type: stmt.as_type
 				})) or {
-					c.error_type(mut code_ast, err.msg(), pos: stmt.pos)
+					c.error_type(mut code_ast, err.msg(), pos: pos_calc_type_decl_keyword(stmt))
 					continue
 				}
 			}
@@ -73,7 +91,7 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 					ident:       stmt.ident
 					target_type: types.c_type_unknown
 				})) or {
-					c.error_type(mut code_ast, err.msg(), pos: stmt.pos)
+					c.error_type(mut code_ast, err.msg(), pos: pos_calc_type_decl_keyword(stmt))
 					continue
 				}
 			}
@@ -126,7 +144,7 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 					})
 				}
 				c.upsert_type(stmt.scope_id, stmt.ident, built) or {
-					c.error_type(mut code_ast, err.msg(), pos: stmt.pos)
+					c.error_type(mut code_ast, err.msg(), pos: pos_calc_type_decl_keyword(stmt))
 					continue
 				}
 			}
@@ -154,7 +172,7 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 					as_type: stmt.as_type
 					fields:  fields
 				})) or {
-					c.error_type(mut code_ast, err.msg(), pos: stmt.pos)
+					c.error_type(mut code_ast, err.msg(), pos: pos_calc_type_decl_keyword(stmt))
 					continue
 				}
 			}
@@ -166,7 +184,7 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 				)
 				if peeked is types.Alias {
 					c.error_type(mut code_ast, 'alias `${stmt.ident}` is an alias for `${peeked.ident}`. Aliases of aliases is not allowed',
-						pos:     stmt.pos
+						pos:     pos_calc_type_decl_keyword(stmt)
 						details: w.Details{
 							text: 'aliases are max one level in W. Use the aliased type `${peeked.ident}` directly instead'
 						}
@@ -177,7 +195,7 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 					ident:       stmt.ident
 					target_type: resolved_target
 				})) or {
-					c.error_type(mut code_ast, err.msg(), pos: stmt.pos)
+					c.error_type(mut code_ast, err.msg(), pos: pos_calc_type_decl_keyword(stmt))
 					continue
 				}
 			}
@@ -248,8 +266,13 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 		if dup_id := struct_decl_by_ident[node] {
 			dup := code_ast.stmt(dup_id)
 			if dup is ast.UnionOrStructDeclStmt {
+				keyword := if dup.is_union {
+					w.c_keyword_union_ident
+				} else {
+					w.c_keyword_struct_ident
+				}
 				c.error_type(mut code_ast, 'invalid recursive struct `${node}`',
-					pos:     dup.pos
+					pos:     dup.pos.with_len(keyword.len)
 					details: w.Details{
 						text: 'Use `&${node}` as an alternative'
 					}

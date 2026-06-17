@@ -324,6 +324,10 @@ pub enum CompileTimeIdent {
 pub const c_comptime_foreign_ident = '${CompileTimeIdent.foreign}'
 pub const c_keyword_if_ident = '${Keyword.if}'
 pub const c_keyword_else_ident = '${Keyword.else}'
+pub const c_keyword_struct_ident = '${Keyword.struct}'
+pub const c_keyword_union_ident = '${Keyword.union}'
+pub const c_keyword_enum_ident = '${Keyword.enum}'
+pub const c_keyword_alias_ident = '${Keyword.alias}'
 
 pub enum FFILibType {
 	system

@@ -200,7 +200,7 @@ pub fn (s Stmt) scope_string(a &AST) string {
 			'return TODO'
 		}
 		UnionOrStructDeclStmt {
-			keyword := if s.is_union { 'union' } else { 'struct' }
+			keyword := if s.is_union { w.c_keyword_union_ident } else { w.c_keyword_struct_ident }
 			'TODO ${keyword} ${s.ident}'
 		}
 		EnumDeclStmt {

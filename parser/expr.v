@@ -391,7 +391,7 @@ pub fn prefix_expr(mut p Parser) ast.ExprId {
 			depth++
 			if depth == 255 {
 				return p.error_expr('(${@FILE_LINE}) too many reference characters `&`. Use fewer `&` in `&&&&&<Type>`',
-					pos: tok_operator.pos().length(depth)
+					pos: tok_operator.pos().with_len(depth)
 				)
 			}
 		}

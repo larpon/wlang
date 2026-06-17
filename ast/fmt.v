@@ -9,6 +9,8 @@ import w.types
 pub const c_wfmt_off = 'w:fmt off'
 pub const c_wfmt_on = 'w:fmt on'
 
+pub const c_indent = '\t'
+
 pub struct Comment {
 pub mut:
 	pos      w.Pos
@@ -23,16 +25,16 @@ struct WfmtSpan {
 
 pub struct Fmt {
 mut:
-	indent      int    = -1
-	indent_str  string = ' '.repeat(2)
-	comments    []Comment // collected from `AST.comments`
-	comment_idx int       // cursor into `comments`
-	source      []u8      // raw source buffer
-	wfmt_spans  []WfmtSpan
-	wfmt_until  int // byte index
+	indent            int
+	comments          []Comment // collected from `AST.comments`
+	comment_idx       int       // cursor into `comments`
+	source            []u8      // raw source buffer
+	wfmt_spans        []WfmtSpan
+	wfmt_until_index  int // byte index
+	last_emitted_line int // source line num
 }
 
-// comment_text returns the printable text of `c` (trailing whitespace trimmed for line comments).
+// comment_text returns the printable text of `c`.
 fn (f &Fmt) comment_text(c Comment) string {
 	if c.is_block {
 		return c.text
@@ -46,14 +48,22 @@ fn (mut f Fmt) leading(index int, indents string) string {
 	for f.comment_idx < f.comments.len && f.comments[f.comment_idx].pos.index < index {
 		c := f.comments[f.comment_idx]
 		if span := f.wfmt_span_for(c.pos.index) {
-			if span.start >= f.wfmt_until {
+			if span.start >= f.wfmt_until_index {
+				if f.last_emitted_line > 0 && f.line_at(span.start) - f.last_emitted_line >= 2 {
+					s += '\n'
+				}
 				s += f.as_is(span)
-				f.wfmt_until = span.end
+				f.wfmt_until_index = span.end
+				f.last_emitted_line = f.line_at(span.end)
 			}
 			f.comment_idx++
 			continue
 		}
+		if f.last_emitted_line > 0 && c.pos.line - f.last_emitted_line >= 2 {
+			s += '\n'
+		}
 		s += '${indents}${f.comment_text(c)}\n'
+		f.last_emitted_line = f.line_at(c.pos.index + c.text.len)
 		f.comment_idx++
 	}
 	return s
@@ -104,8 +114,10 @@ fn (mut f Fmt) build_wfmt_spans() {
 }
 
 // line_start returns the byte index of the first character on the line containing `index`.
+// `index` is clamped to the source length so callers without a source buffer (e.g. the CAT's
+// orphaned-node debug dump) degrade gracefully instead of indexing out of range.
 fn (f &Fmt) line_start(index int) int {
-	mut i := index
+	mut i := if index > f.source.len { f.source.len } else { index }
 	for i > 0 && f.source[i - 1] != `\n` {
 		i--
 	}
@@ -119,6 +131,115 @@ fn (f &Fmt) line_end(index int) int {
 		i++
 	}
 	return i
+}
+
+fn (f &Fmt) line_at(index int) int {
+	mut line := 1
+	end := if index > f.source.len { f.source.len } else { index }
+	for i in 0 .. end {
+		if f.source[i] == `\n` {
+			line++
+		}
+	}
+	return line
+}
+
+// is_fn_keyword_at returns `true` if the source at `index` is the `fn` keyword
+fn (f &Fmt) is_fn_keyword_at(index int) bool {
+	if index < 0 || index + 1 >= f.source.len {
+		return false
+	}
+	if f.source[index] != `f` || f.source[index + 1] != `n` {
+		return false
+	}
+	after := f.source[index + 2] or { ` ` }
+	return !is_ident_continue(after)
+}
+
+fn (f &Fmt) stmt_start_line(a &AST, id StmtId) int {
+	stmt := a.stmt(id)
+	mut ls := f.line_start(stmt.pos.index)
+	if stmt is UnionOrStructDeclStmt && !stmt.attributes.is_empty() {
+		for ls > 0 {
+			prev_start := f.line_start(ls - 1)
+			if f.source[prev_start..ls - 1].bytestr().trim_space().starts_with('@[') {
+				ls = prev_start
+			} else {
+				break
+			}
+		}
+	}
+	return f.line_at(ls)
+}
+
+fn (f &Fmt) stmt_end_line(a &AST, id StmtId) int {
+	stmt := a.stmt(id)
+	mut end := stmt.pos.index + stmt.pos.len
+	if stmt is DeclStmt {
+		value := a.expr(stmt.value)
+		if value is FnExpr {
+			body := a.stmt(value.body)
+			if body is BlockStmt {
+				end = body.pos.index + body.pos.len
+			}
+		}
+	}
+	return f.line_at(end)
+}
+
+fn is_ident_continue(c u8) bool {
+	return c == `_` || (c >= `a` && c <= `z`) || (c >= `A` && c <= `Z`) || (c >= `0` && c <= `9`)
+}
+
+fn (mut f Fmt) consume_comments_until(index int) {
+	for f.comment_idx < f.comments.len && f.comments[f.comment_idx].pos.index < index {
+		f.comment_idx++
+	}
+}
+
+fn (f &Fmt) has_comment_in(lo int, hi int) bool {
+	for c in f.comments {
+		if c.pos.index >= lo && c.pos.index < hi {
+			return true
+		}
+	}
+	return false
+}
+
+fn (f &Fmt) line_has_interior_comment(start int) bool {
+	end := f.line_end(start)
+	mut i := start
+	mut comment_seen := false
+	for i < end {
+		c := f.source[i]
+		if c == ` ` || c == `\t` {
+			i++
+			continue
+		}
+		if c == `/` && i + 1 < end && f.source[i + 1] == `/` {
+			break // EOL `//` line comment
+		}
+		if c == `/` && i + 1 < end && f.source[i + 1] == `*` {
+			comment_seen = true
+			i += 2
+			for i + 1 < end && !(f.source[i] == `*` && f.source[i + 1] == `/`) {
+				i++
+			}
+			i += 2
+			continue
+		}
+		if comment_seen {
+			return true
+		}
+		i++
+	}
+	return false
+}
+
+fn (mut f Fmt) line_as_is(start int, indents string) string {
+	end := f.line_end(start)
+	f.consume_comments_until(end)
+	return '${indents}${f.source[start..end].bytestr()}\n'
 }
 
 // trailing returns any trailing comment(s) (` // ...` / ` /* ... */`) for source `line`.
@@ -144,7 +265,7 @@ pub fn (mut f Fmt) format(code_ast &AST, source []u8) string {
 	f.build_wfmt_spans()
 	mut s := ''
 	for id in code_ast.body {
-		s += f.walk(code_ast, id)
+		s += f.walk_seq(code_ast, id)
 	}
 	// dangling comments after last statement (e.g. trailing comments at EOF)
 	s += f.leading(f.source.len + 1, '')
@@ -152,18 +273,37 @@ pub fn (mut f Fmt) format(code_ast &AST, source []u8) string {
 }
 
 pub fn (mut f Fmt) indents() string {
-	return f.indent_str.repeat(f.indent)
+	return c_indent.repeat(f.indent)
+}
+
+fn (mut f Fmt) walk_seq(a &AST, id StmtId) string {
+	stmt := a.stmt(id)
+	indents := f.indents()
+	mut s := f.leading(stmt.pos.index, indents)
+	if stmt.pos.index < f.wfmt_until_index {
+		return s
+	}
+	if f.last_emitted_line > 0 && f.stmt_start_line(a, id) - f.last_emitted_line >= 2 {
+		s += '\n'
+	}
+	s += f.walk(a, id)
+	f.last_emitted_line = f.stmt_end_line(a, id)
+	return s
 }
 
 pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 	stmt := a.stmt(id)
 	mut indents := f.indents()
 
-	lead := f.leading(stmt.pos.index, indents)
-
-	if stmt.pos.index < f.wfmt_until {
-		return lead
+	is_simple := match stmt {
+		ExprStmt, AssertStmt, PrintStmt, ReturnStmt, BreakStmt, ContinueStmt { true }
+		DeclStmt { a.expr(stmt.value) !is FnExpr }
+		else { false }
 	}
+	if is_simple && f.line_has_interior_comment(stmt.pos.index) {
+		return f.line_as_is(stmt.pos.index, indents)
+	}
+
 	mut s := ''
 	match stmt {
 		BlockStmt {
@@ -171,8 +311,10 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			if f.indent > 0 && stmt.is_scoped {
 				s += '${indents}{\n'
 			}
+
+			f.last_emitted_line = f.line_at(stmt.pos.index)
 			for st_id in stmt.body {
-				s += f.walk(a, st_id)
+				s += f.walk_seq(a, st_id)
 			}
 			// dangling comment(s) inside block *before* any closing `}`
 			dangling := f.leading(stmt.pos.index + stmt.pos.len, f.indents())
@@ -187,14 +329,19 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			}
 		}
 		DeclStmt {
-			assign := if stmt.hints.has(.const) { '::' } else { ':=' }
-			expr := if foreign := stmt.foreign {
-				fn_marker := if foreign.is_getter { 'fn ' } else { '' }
-				'\$foreign ${foreign.lib} ${fn_marker}\'${foreign.symbol}\''
+			// keep `fn name()` and `name :: fn name()` user style
+			if a.expr(stmt.value) is FnExpr && f.is_fn_keyword_at(stmt.pos.index) {
+				s += '${indents}${f.expr(a, stmt.value)}${f.trailing(stmt.pos.line)}\n'
 			} else {
-				f.expr(a, stmt.value)
+				assign := if stmt.hints.has(.const) { '::' } else { ':=' }
+				expr := if foreign := stmt.foreign {
+					fn_marker := if foreign.is_getter { 'fn ' } else { '' }
+					'\$foreign ${foreign.lib} ${fn_marker}\'${foreign.symbol}\''
+				} else {
+					f.expr(a, stmt.value)
+				}
+				s += '${indents}${stmt.ident} ${assign} ${expr}${f.trailing(stmt.pos.line)}\n'
 			}
-			s += '${indents}${stmt.ident} ${assign} ${expr}${f.trailing(stmt.pos.line)}\n'
 		}
 		AssertStmt {
 			expr := f.expr(a, stmt.expr)
@@ -254,7 +401,7 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			}
 			f.indent--
 			indents = f.indents()
-			keyword := if stmt.is_union { 'union' } else { 'struct' }
+			keyword := if stmt.is_union { w.c_keyword_union_ident } else { w.c_keyword_struct_ident }
 			mut attr := ''
 			if !stmt.attributes.is_empty() {
 				mut parts := []string{}
@@ -287,10 +434,10 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			f.indent--
 			indents = f.indents()
 			as_str := if stmt.as_type != .int { ' as ${stmt.as_type}' } else { '' }
-			s += '${indents}enum ${stmt.ident}${as_str} {\n${fields}}\n'
+			s += '${indents}${w.c_keyword_enum_ident} ${stmt.ident}${as_str} {\n${fields}}\n'
 		}
 		AliasDeclStmt {
-			s += '${indents}alias ${stmt.ident} = ${f.type(stmt.target_type)}\n'
+			s += '${indents}${w.c_keyword_alias_ident} ${stmt.ident} = ${f.type(stmt.target_type)}\n'
 		}
 		ErrorStmt {
 			s += '${indents} // Error: ${stmt.value.text.replace('\n', ' ')}\n'
@@ -318,7 +465,7 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			panic('Undecided behavior at MarkStmt')
 		}
 	}
-	return lead + s
+	return s
 }
 
 fn (mut f Fmt) match_case_value(a &AST, cond_id ExprId) string {
@@ -421,7 +568,7 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				receiver = ' (${recv.ident} ${recv.type.ident()})'
 			}
 
-			ident := if e.ident != '' { ' ${e.ident}' } else { '' }
+			ident := if e.ident != '' && !e.is_anonymous { ' ${e.ident}' } else { '' }
 
 			mut captures := ''
 			if e.captures.len > 0 {
@@ -433,7 +580,10 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			}
 
 			mut params := '('
-			for p in e.params {
+			for i, p in e.params {
+				if e.is_method && i == 0 {
+					continue
+				}
 				params += '${p.ident} ${f.type(p.type)}, '
 			}
 			params = params.trim_right(' ,') + ')'
@@ -449,10 +599,18 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				'fn${receiver}${captures}${ident}${params}${type_str} \$foreign ${foreign.lib}${sym_str}'
 			} else {
 				outer_indents := f.indents()
-				f.indent++
-				body := f.walk(a, e.body).trim_right('\n')
-				f.indent--
-				'fn${receiver}${captures}${ident}${params}${type_str} {\n${body}\n${outer_indents}}'
+				body_stmt := a.stmt(e.body)
+				body_open := if body_stmt is BlockStmt { body_stmt.pos.index } else { e.pos.index }
+
+				if f.has_comment_in(e.pos.index, body_open) {
+					sig := f.source[e.pos.index..body_open].bytestr()
+					f.consume_comments_until(body_open)
+					body := f.walk(a, e.body).trim_right('\n')
+					'${sig}{\n${body}\n${outer_indents}}'
+				} else {
+					body := f.walk(a, e.body).trim_right('\n')
+					'fn${receiver}${captures}${ident}${params}${type_str} {\n${body}\n${outer_indents}}'
+				}
 			}
 		}
 		MemberExpr {
