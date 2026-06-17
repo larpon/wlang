@@ -48,7 +48,13 @@ pub fn format_w(code string) !string {
 	return ast.Fmt.format(program, l.buffer)
 }
 
-pub fn expect_formatted(tests map[string]string) ! {
+@[params]
+pub struct ExpectFormattedConfig {
+pub:
+	idempotent_checks u8 = 2 // extra format passes (to check for idempotent behavior)
+}
+
+pub fn expect_formatted(tests map[string]string, config ExpectFormattedConfig) ! {
 	$if asserts_test_expect_fn_called ? {
 		assert false, '${@FN} was called'
 	}
@@ -56,5 +62,12 @@ pub fn expect_formatted(tests map[string]string) ! {
 	for code, expected in tests {
 		actual := format_w(code)!
 		assert actual == expected, 'for `${code}`:\n  expected: `${expected}`\n  actual:   `${actual}`'
+
+		mut prev := actual
+		for i in 0 .. config.idempotent_checks {
+			reformatted := format_w(prev)!
+			assert reformatted == prev, 'for `${code}`: not idempotent at pass ${i + 2}:\n  before: `${prev}`\n  after:  `${reformatted}`'
+			prev = reformatted
+		}
 	}
 }

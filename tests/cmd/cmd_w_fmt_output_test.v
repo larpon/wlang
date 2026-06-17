@@ -7,6 +7,8 @@ const c_fmt_tests_path = os.join_path(os.dir(os.real_path(@DIR)), 'fmt')
 // `'// ' + ast.c_wfmt_off`
 const c_wfmt_off_header = '// w:fmt off'
 
+const c_idempotent_checks = u8(2)
+
 fn strip_wfmt_header_comment(content string) string {
 	nl := content.index('\n') or { return content }
 	if content[..nl].trim_space() == c_wfmt_off_header {
@@ -54,6 +56,31 @@ fn test_cmd_w_fmt_output() {
 		}
 		if res.output != expected {
 			errs << '${os.file_name(w_file)}:\n  expected:\n${expected}\n  actual:\n${res.output}'
+			continue
+		}
+
+		tmp2 := os.join_path(os.temp_dir(), 'w_fmt2_${os.file_name(w_file)}')
+		defer {
+			os.rm(tmp2) or {}
+		}
+		mut prev := res.output
+		mut idempotent := true
+		for i in 0 .. c_idempotent_checks {
+			os.write_file(tmp2, prev) or { panic('${tmp2}: ${err.msg()}') }
+			res2 := os.execute('"${w_bin}" fmt "${tmp2}"')
+			if res2.exit_code != 0 {
+				errs << '${os.file_name(w_file)}: reformat run exit ${res2.exit_code}\n${res2.output}'
+				idempotent = false
+				break
+			}
+			if res2.output != prev {
+				errs << '${os.file_name(w_file)}: not idempotent at pass ${i + 2}:\n  before:\n${prev}\n  after:\n${res2.output}'
+				idempotent = false
+				break
+			}
+			prev = res2.output
+		}
+		if !idempotent {
 			continue
 		}
 		eprintln('[OK] ${os.file_name(w_file)}')

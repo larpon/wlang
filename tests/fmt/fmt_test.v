@@ -6,6 +6,8 @@ const c_tests_path = os.real_path(@DIR)
 
 const c_wfmt_off_header = '// ' + ast.c_wfmt_off
 
+const c_idempotent_checks = u8(2)
+
 fn strip_wfmt_header_comment(content string) string {
 	nl := content.index('\n') or { return content }
 	if content[..nl].trim_space() == c_wfmt_off_header {
@@ -42,6 +44,25 @@ fn test_fmt_files() {
 		}
 		if actual != expected {
 			errs << '${os.file_name(w_file)}:\n  expected:\n${expected}\n  actual:\n${actual}'
+			continue
+		}
+
+		mut prev := actual
+		mut idempotent := true
+		for i in 0 .. c_idempotent_checks {
+			reformatted := asserts.format_w(prev) or {
+				errs << '${os.file_name(w_file)}: reformat error:\n${err.msg()}'
+				idempotent = false
+				break
+			}
+			if reformatted != prev {
+				errs << '${os.file_name(w_file)}: not idempotent at pass ${i + 2}:\n  before:\n${prev}\n  after:\n${reformatted}'
+				idempotent = false
+				break
+			}
+			prev = reformatted
+		}
+		if !idempotent {
 			continue
 		}
 		eprintln('[OK] ${os.file_name(w_file)}')
