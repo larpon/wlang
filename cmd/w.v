@@ -378,7 +378,7 @@ fn format_w_file(path string) !string {
 	}
 
 	mut fmt := ast.Fmt{}
-	return fmt.format(program) + '\n'
+	return fmt.format(program, l.buffer) + '\n'
 }
 
 // write_formatted rewrites `file` in place via a temporary file, keeping the original as `<file>.bak`.

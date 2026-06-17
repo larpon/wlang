@@ -1,0 +1,60 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+module asserts
+
+import w
+import w.ast
+import w.facts as _ { Facts }
+import w.lexer
+import w.parser
+import w.errors
+
+pub fn format_w(code string) !string {
+	input := w.Input{
+		source: code
+		type:   .code
+	}
+
+	mut facts := Facts.new()
+	input_id := facts.register_input(input)
+	input_u8 := input.to(.buffer_u8)!
+
+	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8)
+	tokens := l.lex_all()
+	if l.errors.len > 0 {
+		mut w_errors := ''
+		for error in l.errors {
+			w_errors += errors.pretty(facts, error) + '\n'
+		}
+		return error(w_errors.trim('\n'))
+	}
+
+	mut p := parser.make(
+		tokens: tokens
+		buffer: l.buffer
+		facts:  facts
+		mode:   .fmt
+	)
+
+	program := p.parse()!
+	if p.errors.len > 0 {
+		mut w_errors := ''
+		for error in p.errors {
+			w_errors += errors.pretty(facts, error) + '\n'
+		}
+		return error(w_errors.trim('\n'))
+	}
+
+	return ast.Fmt.format(program, l.buffer)
+}
+
+pub fn expect_formatted(tests map[string]string) ! {
+	$if asserts_test_expect_fn_called ? {
+		assert false, '${@FN} was called'
+	}
+	assert tests.len > 0
+	for code, expected in tests {
+		actual := format_w(code)!
+		assert actual == expected, 'for `${code}`:\n  expected: `${expected}`\n  actual:   `${actual}`'
+	}
+}

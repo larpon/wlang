@@ -5,6 +5,10 @@ module ast
 import w
 import w.types
 
+// `// w:fmt off` disables formatting; `// w:fmt on` re-enables it.
+pub const c_wfmt_off = 'w:fmt off'
+pub const c_wfmt_on = 'w:fmt on'
+
 pub struct Comment {
 pub mut:
 	pos      w.Pos
@@ -12,12 +16,20 @@ pub mut:
 	is_block bool   // `true` for `/* ... */`, `false` for `// ...`
 }
 
+struct WfmtSpan {
+	start int
+	end   int
+}
+
 pub struct Fmt {
 mut:
 	indent      int    = -1
 	indent_str  string = ' '.repeat(2)
-	comments    []Comment // collected from `AST.comments`, anchored by source position while walking
-	comment_idx int       // cursor into `comments`; advances in source order as nodes are emitted
+	comments    []Comment // collected from `AST.comments`
+	comment_idx int       // cursor into `comments`
+	source      []u8      // raw source buffer
+	wfmt_spans  []WfmtSpan
+	wfmt_until  int // byte index
 }
 
 // comment_text returns the printable text of `c` (trailing whitespace trimmed for line comments).
@@ -32,10 +44,81 @@ fn (f &Fmt) comment_text(c Comment) string {
 fn (mut f Fmt) leading(index int, indents string) string {
 	mut s := ''
 	for f.comment_idx < f.comments.len && f.comments[f.comment_idx].pos.index < index {
-		s += '${indents}${f.comment_text(f.comments[f.comment_idx])}\n'
+		c := f.comments[f.comment_idx]
+		if span := f.wfmt_span_for(c.pos.index) {
+			if span.start >= f.wfmt_until {
+				s += f.as_is(span)
+				f.wfmt_until = span.end
+			}
+			f.comment_idx++
+			continue
+		}
+		s += '${indents}${f.comment_text(c)}\n'
 		f.comment_idx++
 	}
 	return s
+}
+
+// wfmt_span_for returns the `w:fmt off` region containing source `index`, if any.
+fn (f &Fmt) wfmt_span_for(index int) ?WfmtSpan {
+	for span in f.wfmt_spans {
+		if index >= span.start && index < span.end {
+			return span
+		}
+	}
+	return none
+}
+
+// as_is returns the raw source in the span discribed by `span`.
+fn (f &Fmt) as_is(span WfmtSpan) string {
+	return f.source[span.start..span.end].bytestr().trim_right('\n') + '\n'
+}
+
+fn (mut f Fmt) build_wfmt_spans() {
+	mut off := -1
+	for c in f.comments {
+		if c.is_block {
+			continue
+		}
+		directive := c.text.trim_string_left('//').trim_space()
+		if directive == c_wfmt_off {
+			if off < 0 {
+				off = f.line_start(c.pos.index)
+			}
+		} else if directive == c_wfmt_on {
+			if off >= 0 {
+				f.wfmt_spans << WfmtSpan{
+					start: off
+					end:   f.line_end(c.pos.index)
+				}
+				off = -1
+			}
+		}
+	}
+	if off >= 0 { // `w:fmt off` with no matching `w:fmt on`
+		f.wfmt_spans << WfmtSpan{
+			start: off
+			end:   f.source.len
+		}
+	}
+}
+
+// line_start returns the byte index of the first character on the line containing `index`.
+fn (f &Fmt) line_start(index int) int {
+	mut i := index
+	for i > 0 && f.source[i - 1] != `\n` {
+		i--
+	}
+	return i
+}
+
+// line_end returns the byte index of the newline ending the line containing `index` (or source end).
+fn (f &Fmt) line_end(index int) int {
+	mut i := index
+	for i < f.source.len && f.source[i] != `\n` {
+		i++
+	}
+	return i
 }
 
 // trailing returns any trailing comment(s) (` // ...` / ` /* ... */`) for source `line`.
@@ -48,23 +131,23 @@ fn (mut f Fmt) trailing(line int) string {
 	return s
 }
 
-pub fn Fmt.format(code_ast &AST) string {
+// Fmt.format formats `code_ast`. `source` is the source code / buffer the AST was parsed from.
+pub fn Fmt.format(code_ast &AST, source []u8) string {
 	mut f := Fmt{}
-	return f.format(code_ast)
+	return f.format(code_ast, source)
 }
 
-pub fn (mut f Fmt) format(code_ast &AST) string {
+pub fn (mut f Fmt) format(code_ast &AST, source []u8) string {
 	f.comments = code_ast.comments
 	f.comment_idx = 0
+	f.source = source
+	f.build_wfmt_spans()
 	mut s := ''
 	for id in code_ast.body {
 		s += f.walk(code_ast, id)
 	}
 	// dangling comments after last statement (e.g. trailing comments at EOF)
-	for f.comment_idx < f.comments.len {
-		s += '${f.comment_text(f.comments[f.comment_idx])}\n'
-		f.comment_idx++
-	}
+	s += f.leading(f.source.len + 1, '')
 	return s.trim_right('\n')
 }
 
@@ -77,6 +160,10 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 	mut indents := f.indents()
 
 	lead := f.leading(stmt.pos.index, indents)
+
+	if stmt.pos.index < f.wfmt_until {
+		return lead
+	}
 	mut s := ''
 	match stmt {
 		BlockStmt {

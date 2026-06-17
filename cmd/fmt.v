@@ -102,6 +102,6 @@ fn run(input w.Input, config RunConfig) ! {
 	}
 
 	mut fmt := ast.Fmt{}
-	code := fmt.format(program)
+	code := fmt.format(program, l.buffer)
 	println(code)
 }
