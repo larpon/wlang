@@ -296,8 +296,8 @@ fn (mut f Fmt) inline_block(a &AST, block StmtId) ?string {
 	return none
 }
 
-fn (mut f Fmt) if_branch_body(a &AST, block StmtId, is_expr bool) string {
-	if is_expr {
+fn (mut f Fmt) branch_body(a &AST, block StmtId, allow_inline bool) string {
+	if allow_inline {
 		if inline := f.inline_block(a, block) {
 			return inline
 		}
@@ -1017,14 +1017,14 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				sb.write_string('match ${f.expr(a, e.match_expr)} {\n')
 				f.indent++
 				inner_indents := f.indents()
-				sb.write_string('${inner_indents}${f.match_case_value(a, e.cond)} ${f.walk(a,
-					e.body)}')
+				sb.write_string('${inner_indents}${f.match_case_value(a, e.cond)} ${f.branch_body(a,
+					e.body, true)}\n')
 				for el in e.elseif {
-					sb.write_string('${inner_indents}${f.match_case_value(a, el.cond)} ${f.walk(a,
-						el.body)}')
+					sb.write_string('${inner_indents}${f.match_case_value(a, el.cond)} ${f.branch_body(a,
+						el.body, true)}\n')
 				}
 				if e.else != c_nothing {
-					sb.write_string('${inner_indents}else ${f.walk(a, e.else)}')
+					sb.write_string('${inner_indents}else ${f.branch_body(a, e.else, true)}\n')
 				}
 				f.indent--
 				sb.write_string('${indents}}')
@@ -1036,13 +1036,13 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 					f.expr(a, e.cond)
 				}
 				mut sb := strings.new_builder(128)
-				sb.write_string('if ${cond_str} ${f.if_branch_body(a, e.body, e.is_expr)}')
+				sb.write_string('if ${cond_str} ${f.branch_body(a, e.body, e.is_expr)}')
 				for el in e.elseif {
-					sb.write_string(' else if ${f.expr(a, el.cond)} ${f.if_branch_body(a,
+					sb.write_string(' else if ${f.expr(a, el.cond)} ${f.branch_body(a,
 						el.body, e.is_expr)}')
 				}
 				if e.else != c_nothing {
-					sb.write_string(' else ${f.if_branch_body(a, e.else, e.is_expr)}')
+					sb.write_string(' else ${f.branch_body(a, e.else, e.is_expr)}')
 				}
 				sb.str()
 			}
