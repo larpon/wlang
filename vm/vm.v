@@ -56,6 +56,8 @@ pub mut:
 	writeback_queue  []AddrOfEntry
 	writeback_cursor int
 
+	addr_of_globals map[int]AddrCell // See also `Frame.addr_of_locals`
+
 	// Reused arg list to avoid `[]bc.Value{cap: arg_count}` every call...
 	ffi_args       [16]bc.Value
 	ffi_args_slice []bc.Value = []bc.Value{cap: 16}
@@ -215,6 +217,7 @@ pub fn (mut v VM) shutdown() {
 		free(v.memory_ptr)
 		v.globals.free()
 		v.writeback_queue.free()
+		v.addr_of_globals.free()
 		v.free_pool.free()
 	}
 }
@@ -956,9 +959,14 @@ pub fn (mut v VM) execute() !Result {
 			}
 			.get_global {
 				index := int(frame.read_byte())
-				value := v.globals[index] or {
+				mut value := v.globals[index] or {
 					v.runtime_error('(${@FILE_LINE}) .${instruction} undefined global at index "${index}"')
 					return .runtime_error
+				}
+				if v.addr_of_globals.len > 0 {
+					if cell := v.addr_of_globals[index] {
+						value = read_primitive_from_c_buf(v.memory(), cell.ptr, cell.wtype)
+					}
 				}
 				$if debug_execution ? {
 					eprintln('${v.instruction_header(frame, instruction)} stack << ${value.debug()}')
@@ -968,7 +976,21 @@ pub fn (mut v VM) execute() !Result {
 			.set_global {
 				index := int(frame.read_byte())
 				value := v.memory().deep_copy(v.stack_pop())
-				v.globals[index] = value
+				mut handled := false
+				if v.addr_of_globals.len > 0 {
+					if cell := v.addr_of_globals[index] {
+						if value.type in c_native_writable_value_types {
+							write_primitive_to_c_buf(cell.ptr, cell.wtype, value)
+						} else {
+							v.addr_of_globals.delete(index)
+							v.globals[index] = value
+						}
+						handled = true
+					}
+				}
+				if !handled {
+					v.globals[index] = value
+				}
 				$if debug_execution ? {
 					eprint('${v.instruction_header(frame, instruction)}')
 					for i in 0 .. index + 1 {
@@ -982,7 +1004,13 @@ pub fn (mut v VM) execute() !Result {
 			.get_local {
 				slot := frame.read_byte()
 				stack_index := frame.bp + int(slot)
-				local := v.stack[stack_index]
+				mut local := v.stack[stack_index]
+
+				if frame.addr_of_locals.len > 0 {
+					if cell := frame.addr_of_locals[int(slot)] {
+						local = read_primitive_from_c_buf(v.memory(), cell.ptr, cell.wtype)
+					}
+				}
 				$if debug_execution ? {
 					eprintln('${v.instruction_header(frame, instruction)} stack << ${local.debug()} <- stack[${frame.bp}+${slot}=${stack_index}]')
 				}
@@ -1003,7 +1031,6 @@ pub fn (mut v VM) execute() !Result {
 					eprintln('WARNING .${instruction} invalid stack access ${stack_index} > ${v.stack_ip}')
 				}
 				assert stack_index <= v.stack_ip, '.${instruction} invalid stack access ${stack_index} <= ${v.stack_ip}'
-				v.stack[stack_index] = local
 
 				if frame.addr_of_locals.len > 0 {
 					if cell := frame.addr_of_locals[int(slot)] {
@@ -1011,9 +1038,12 @@ pub fn (mut v VM) execute() !Result {
 							write_primitive_to_c_buf(cell.ptr, cell.wtype, local)
 						} else {
 							frame.addr_of_locals.delete(int(slot))
+							v.stack[stack_index] = local
 						}
+						continue
 					}
 				}
+				v.stack[stack_index] = local
 			}
 			.addr_of {
 				scope_byte := frame.read_byte()
@@ -1023,6 +1053,54 @@ pub fn (mut v VM) execute() !Result {
 				}
 				slot := frame.read_byte()
 				static_wtype := unsafe { w.Type(frame.read_byte()) }
+
+				if scope == .local && static_wtype in w.c_native_scalar_primitives {
+					stack_index := frame.bp + int(slot)
+					mut cell_ptr := unsafe { nil }
+					if existing := frame.addr_of_locals[int(slot)] {
+						cell_ptr = existing.ptr
+					} else {
+						current := v.stack[stack_index]
+						psize := primitive_c_size(static_wtype) or { bc.c_sizeof_value }
+						cell_ptr = v.memory().alloc(psize, c_addr_of_kind)
+						write_primitive_to_c_buf(cell_ptr, static_wtype, current)
+						v.stack[stack_index] = v.memory().make_value(bc.Pointer.make(u64(cell_ptr),
+							type: static_wtype
+						))
+						frame.addr_of_locals[int(slot)] = AddrCell{
+							ptr:   cell_ptr
+							wtype: static_wtype
+						}
+					}
+					ptr := bc.Pointer.make(u64(cell_ptr), type: static_wtype)
+					$if debug_execution ? {
+						eprintln('${v.instruction_header(frame, instruction)} &local[${slot}] -> cell:${u64(cell_ptr):016x}')
+					}
+					v.stack_push(ptr)
+					continue
+				} else if scope == .global && static_wtype in w.c_native_scalar_primitives {
+					// Same single-cell promotion as native locals, but the global slot holds the Pointer.
+					index := int(slot)
+					mut cell_ptr := unsafe { nil }
+					if existing := v.addr_of_globals[index] {
+						cell_ptr = existing.ptr
+					} else {
+						current := v.globals[index] or { bc.c_nil_value }
+						psize := primitive_c_size(static_wtype) or { bc.c_sizeof_value }
+						cell_ptr = v.memory().alloc(psize, c_addr_of_kind)
+						write_primitive_to_c_buf(cell_ptr, static_wtype, current)
+						v.globals[index] = v.memory().make_value(bc.Pointer.make(u64(cell_ptr),
+							type: static_wtype
+						))
+						v.addr_of_globals[index] = AddrCell{
+							ptr:   cell_ptr
+							wtype: static_wtype
+						}
+					}
+					ptr := bc.Pointer.make(u64(cell_ptr), type: static_wtype)
+					v.stack_push(ptr)
+					continue
+				}
 				mut current := bc.c_nil_value
 				mut stack_index := -1
 				if scope == .local {
@@ -1036,13 +1114,6 @@ pub fn (mut v VM) execute() !Result {
 					return .runtime_error
 				}
 				ptr := v.store_addr_of(current, static_wtype, stack_index)
-
-				if scope == .local && static_wtype in w.c_native_scalar_primitives {
-					frame.addr_of_locals[int(slot)] = AddrCell{
-						ptr:   voidptr(ptr.addr)
-						wtype: static_wtype
-					}
-				}
 				$if debug_execution ? {
 					eprintln('${v.instruction_header(frame, instruction)} &${scope}[${slot}] -> mem:${ptr.addr:016x}')
 				}
