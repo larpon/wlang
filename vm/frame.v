@@ -17,6 +17,13 @@ pub mut:
 	// implicit context
 	context       bc.Value   // type=.struct when initialised, .nil before
 	context_stack []bc.Value // TODO: make it fixed size?? Only used for `push_context { ... }`
+
+	addr_of_locals map[int]AddrCell
+}
+
+struct AddrCell {
+	ptr   voidptr
+	wtype w.Type
 }
 
 @[direct_array_access]

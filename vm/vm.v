@@ -15,6 +15,9 @@ $if time_vm ? || time_vm_run ? || time_all ? {
 const c_frames_max = $d('frames_max', 64)
 const c_stack_max = $d('stack_max', 1024)
 
+const c_native_writable_value_types = [bc.ValueType.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16,
+	.u32, .u64, .usize, .f32, .f64, .bool, .rune]!
+
 @[params]
 pub type FFIUserLibResolver = fn (lib_key string) !string
 
@@ -334,6 +337,9 @@ pub fn (mut v VM) new_frame(closure &bc.Closure, base_pointer int) !&Frame {
 
 	frame.context = bc.c_nil_value
 	frame.context_stack.clear()
+	if frame.addr_of_locals.len > 0 {
+		frame.addr_of_locals.clear()
+	}
 	return frame
 }
 
@@ -352,7 +358,11 @@ pub fn (mut v VM) frame_push(frame &Frame) {
 pub fn (mut v VM) frame_pop() &Frame {
 	v.frames_index--
 	v.free_addr_of_entries_at_or_above(v.frames_index)
-	return v.frames[v.frames_index]
+	mut f := v.frames[v.frames_index]
+	if f.addr_of_locals.len > 0 {
+		f.addr_of_locals.clear()
+	}
+	return f
 }
 
 fn (mut v VM) error(msg string, error_config w.WErrorConfig) {
@@ -994,6 +1004,16 @@ pub fn (mut v VM) execute() !Result {
 				}
 				assert stack_index <= v.stack_ip, '.${instruction} invalid stack access ${stack_index} <= ${v.stack_ip}'
 				v.stack[stack_index] = local
+
+				if frame.addr_of_locals.len > 0 {
+					if cell := frame.addr_of_locals[int(slot)] {
+						if local.type in c_native_writable_value_types {
+							write_primitive_to_c_buf(cell.ptr, cell.wtype, local)
+						} else {
+							frame.addr_of_locals.delete(int(slot))
+						}
+					}
+				}
 			}
 			.addr_of {
 				scope_byte := frame.read_byte()
@@ -1016,6 +1036,13 @@ pub fn (mut v VM) execute() !Result {
 					return .runtime_error
 				}
 				ptr := v.store_addr_of(current, static_wtype, stack_index)
+
+				if scope == .local && static_wtype in w.c_native_scalar_primitives {
+					frame.addr_of_locals[int(slot)] = AddrCell{
+						ptr:   voidptr(ptr.addr)
+						wtype: static_wtype
+					}
+				}
 				$if debug_execution ? {
 					eprintln('${v.instruction_header(frame, instruction)} &${scope}[${slot}] -> mem:${ptr.addr:016x}')
 				}
