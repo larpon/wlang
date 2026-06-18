@@ -20,7 +20,7 @@ fn test_sdl_invaders_fails_without_input() {
 			os.rm(w_bin) or {}
 		}
 
-		res := os.execute('"${w_bin}" -d timeout=0.5 "${c_invaders_example}"')
+		res := os.execute('"${w_bin}" -d timeout=0.5 -d result_splash=0.1 "${c_invaders_example}"')
 		assert res.exit_code != 0, 'expected non-zero exit from `\$error` after 0 kills, but got exit 0:\n${res.output}'
 		assert res.output.contains('MISSION FAILED'), 'expected "MISSION FAILED" in output, but got:\n${res.output}'
 		eprintln('[OK] sdl invaders compile-time example failed as expected with 0 kills')

@@ -248,7 +248,8 @@ const wbc_run_error_expected = [
 const wbc_compile_defines = {
 	// Exit faster:
 	'examples/sdl/sdl_compile_time_invaders.w':      {
-		'timeout': '0.5'
+		'timeout':       '0.5'
+		'result_splash': '0.1'
 	}
 	'examples/sdl/sdl_comptime_click_game_result.w': {
 		'deadline': '0.5'
