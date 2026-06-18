@@ -1429,15 +1429,24 @@ pub fn (mut v VM) execute() !Result {
 			}
 			.cast {
 				target_byte := frame.read_byte()
+				is_ref := frame.read_byte() != 0
 				target := unsafe { w.Type(target_byte) }
 				raw := v.stack_pop()
 				if raw.type == .pointer {
 					rp := raw.as_pointer()
-					retagged := bc.Pointer.make(rp.addr, type: target)
-					$if debug_execution ? {
-						eprintln('${v.instruction_header(frame, instruction)} stack << ${v.memory().make_value(retagged).debug()} (&${target} retag from &${rp.type})')
+					if is_ref {
+						retagged := bc.Pointer.make(rp.addr, type: target)
+						$if debug_execution ? {
+							eprintln('${v.instruction_header(frame, instruction)} stack << ${v.memory().make_value(retagged).debug()} (&${target} retag from &${rp.type})')
+						}
+						v.stack_push(retagged)
+						continue
 					}
-					v.stack_push(retagged)
+					addr_val := v.make_value(rp.addr).cast_to(target)
+					$if debug_execution ? {
+						eprintln('${v.instruction_header(frame, instruction)} stack << ${addr_val.debug()} (${target} from address of &${rp.type})')
+					}
+					v.stack_push(addr_val)
 					continue
 				}
 				val := if raw.type == .enum {
@@ -1777,7 +1786,8 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 		}
 		.cast {
 			target := unsafe { w.Type(chunk.code[offset + 1]) }
-			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> ${target}')
+			is_ref := chunk.code[offset + 2] != 0
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> ${target} is_ref:${is_ref}')
 		}
 		.fixed_array {
 			kind := bc.FixedArrayInitKind.from(chunk.code[offset + 1]) or {

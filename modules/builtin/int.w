@@ -91,6 +91,25 @@ fn __u64_to_hex_no_leading_zeros(nn u64, len int, a mem.Allocator) string {
   return string{str: buf, len: u32(res_len)}
 }
 
+fn ptr_str(p &void, a mem.Allocator) string {
+  return __u64_to_hex_no_leading_zeros(u64(p), 16, a)
+}
+
+// str returns the hex string of the address held in `p`.
+fn (p &void) str(a mem.Allocator) string {
+  return __u64_to_hex_no_leading_zeros(u64(p), 16, a)
+}
+
+// str returns the hex string of the address held in `p`.
+fn (p &u8) str(a mem.Allocator) string {
+  return __u64_to_hex_no_leading_zeros(u64(p), 16, a)
+}
+
+// str returns the hex string of the address held in `p`.
+fn (p &char) str(a mem.Allocator) string {
+  return __u64_to_hex_no_leading_zeros(u64(p), 16, a)
+}
+
 // str returns `int` as `string`.
 fn (n int) str(a mem.Allocator) string {
   return __i64_to_str(i64(n), a)

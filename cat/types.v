@@ -806,7 +806,7 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 	// Skip registration on successive calls.
 	// the fn type was registered in either the receiver's nested scope (methods) or the parent scope
 	receiver_base_ident := if fn_expr.is_method {
-		fn_expr.params[0].type.ident(ptr: false)
+		fn_expr.params[0].type.method_receiver_ident()
 	} else {
 		''
 	}
@@ -1664,6 +1664,22 @@ fn (c &Cat) resolve_method_fn_type(code_ast &ast.AST, scope_id string, callee as
 		}
 	}
 	receiver_type := c.infer_type_from_expr(code_ast, key, left_expr) or { return none }
+	ref_resolved := c.facts.resolve_type(receiver_type, key, ptr: false)
+	if ref_resolved.is_ref() {
+		base := ref_resolved.with_refs(0)
+		if base is types.Primitive || base is types.Void {
+			if msid := c.facts.scope_id_of(ref_resolved, key) {
+				ms_key := ScopeKey.from_id(msid)
+				if t_opt, _ := c.facts.find_type_or_error(callee.ident, ms_key, var_refs: false) {
+					ft := t_opt.unwrap_alias()
+					if ft is types.FnType {
+						return ft
+					}
+				}
+			}
+			return none
+		}
+	}
 	resolved := c.resolve_type(receiver_type.default_type(), key)
 	if resolved is types.Array || resolved is types.FixedArray {
 		if mid := c.facts.scope_id_of_user_array_method(key, c.concrete_container_ident(resolved,

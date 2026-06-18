@@ -556,9 +556,15 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 								c.emit_alias_member(inner_resolved, expr, ident)
 							}
 							else {
-								panic('(${@FILE_LINE}) expected struct, union, alias or enum inside reference for "${obj_type.ident(
-									ptr: false
-								)}" but got "${inner_resolved.type_name()}"')
+								method_scope_id := '${w.c_global_ident}.${obj_type.method_receiver_ident()}.${ident}'
+								if global_index := mfacts.vm_struct_method_index_get_opt(method_scope_id) {
+									c.emit_get_global(global_index, expr.pos)
+								} else {
+									pointee := obj_type.ident(ptr: false)
+									c.error('member access `.${ident}` on a pointer to `${pointee}` is not supported',
+										pos: expr.pos
+									)
+								}
 							}
 						}
 					} else if obj_type is types.Struct || obj_type is types.Union {
@@ -1009,9 +1015,11 @@ or how much can be done at run time...')
 				pointee := target.with_refs(target.refs() - 1)
 				if pointee is types.Primitive && pointee.type in w.c_typed_primitives {
 					c.emit_op_byte(.cast, u8(pointee.type))
+					c.emit_byte(1)
 				}
 			} else if target is types.Primitive {
 				c.emit_op_byte(.cast, u8(target.type))
+				c.emit_byte(0)
 			} else {
 				c.error('(${@FILE_LINE}) cast to type "${expr.type.ident()}" is not supported',
 					pos: expr.pos

@@ -610,6 +610,10 @@ pub fn (f &Facts) find_type_or_error(ident string, key ScopeKey, config FindConf
 // scope_id_of returns the scope_id of the nested scope owned by `t` (where e.g. methods live) or `none` `t` has no associated scope.
 pub fn (f &Facts) scope_id_of(t types.Type, from_key ScopeKey) ?string {
 	if t.is_ref() {
+		base := t.with_refs(0)
+		if base is types.Primitive || base is types.Void {
+			return '${w.c_global_ident}.${t.ident(ptr: true)}'
+		}
 		return f.scope_id_of(t.with_refs(0), from_key)
 	}
 	if t is types.TRef {

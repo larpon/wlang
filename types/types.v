@@ -233,6 +233,16 @@ pub fn (t Type) is_unknown() bool {
 	return false
 }
 
+pub fn (t Type) method_receiver_ident() string {
+	if t.is_ref() {
+		base := t.with_refs(0)
+		if base is Primitive || base is Void {
+			return t.ident(ptr: true)
+		}
+	}
+	return t.ident(ptr: false)
+}
+
 pub fn (t Type) primitive() ?w.Type {
 	if t is Primitive {
 		return t.type

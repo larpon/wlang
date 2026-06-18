@@ -388,9 +388,21 @@ fn (c &Cat) check_member_expr(mut code_ast ast.AST, expr ast.MemberExpr) {
 				if resolved.is_ref() {
 					inner := resolved.with_refs(0).unwrap_alias()
 					if inner !is types.Struct && inner !is types.Union {
-						code_ast.errors << w.make_error(.cat, 'member access on pointer index is not supported; `${indexed.value}[i]` returns a byte, not a struct',
-							pos: expr.pos
-						)
+						// Allows methods for pointer types (e.g. `raw[i].str()`)
+						byte_type := types.Type(types.primitive(.u8))
+						mut has_method := false
+						if scope_id := c.facts.scope_id_of(byte_type, key) {
+							if sc := c.facts.scopes[scope_id] {
+								if obj := sc.find(expr.ident) {
+									has_method = obj.type() is types.FnType
+								}
+							}
+						}
+						if !has_method {
+							code_ast.errors << w.make_error(.cat, 'member access on pointer index is not supported; `${indexed.value}[i]` returns a byte, not a struct',
+								pos: expr.pos
+							)
+						}
 					}
 				}
 			}

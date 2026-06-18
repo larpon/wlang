@@ -66,7 +66,7 @@ pub enum OpCode as u8 {
 	addr_of     // operands: u8 scope (0=local, 1=global) + u8 slot/index + u8 (<w.Type enum value> 0=boxed Value). NOTE: always heap allocates
 	deref       // dereference a pointer
 	write_deref // write to the pointed to address (inverse of `deref`): `*ptr = ...`
-	cast        // operand: target Type byte; converts the top-of-stack Value to Type
+	cast        // operands: target Type byte + is_ref byte
 	fixed_array // operands: u8 FixedArrayInitKind + u16 len, builds a stack FixedArray (NOTE: in W's VM (in V) it is not *really* on the stack...)
 }
 
@@ -151,8 +151,11 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 			0
 		}
 		.struct, .union, .call, .get_local, .set_local, .get_global, .set_global, .get_free,
-		.print, .cast {
+		.print {
 			1
+		}
+		.cast {
+			2
 		}
 		.addr_of {
 			// scope, slot, <w.Type enum value> (0 = boxed Value)

@@ -629,7 +629,7 @@ pub mut:
 
 pub fn (fe &FnExpr) scope_type_key() string {
 	if receiver := fe.receiver() {
-		return '${fe.scope_id}.${receiver.type.ident(ptr: false)}'
+		return '${fe.scope_id}.${receiver.type.method_receiver_ident()}'
 	}
 	return '${fe.scope_id}.${fe.ident}'
 }
