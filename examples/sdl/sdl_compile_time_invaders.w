@@ -33,7 +33,9 @@ fn seconds_to_ms(s f32) u64 {
 // Override with: cmd/w -d timeout=15.0 examples/sdl_compile_time_invaders.w
 game_timeout :: $if @d.timeout { @d.timeout } $else { 10.0 }
 game_ms :: $run seconds_to_ms(game_timeout)
-splash_ms :: $run seconds_to_ms(1.5)
+// Override the result splash duration with: cmd/w -d result_splash=0.2 examples/sdl_compile_time_invaders.w
+result_splash :: $if @d.result_splash { @d.result_splash } $else { 1.5 }
+splash_ms :: $run seconds_to_ms(result_splash)
 
 enemy_cols :: 8
 enemy_rows :: 3
