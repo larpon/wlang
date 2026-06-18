@@ -1,9 +1,11 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 import os
+import json
 import runtime
 import w
 import w.code
+import w.util
 import w.vm
 import w.wbc
 
@@ -112,26 +114,43 @@ fn case_worker(jobs_ch chan int, results_ch chan CaseResult) {
 }
 
 fn test_save_and_load_all_cases() {
-	jobs_ch := chan int{cap: cases.len}
-	results_ch := chan CaseResult{cap: cases.len}
-	num_workers := if cases.len < c_num_workers { cases.len } else { c_num_workers }
-	mut threads := []thread{}
-	for _ in 0 .. num_workers {
-		threads << spawn case_worker(jobs_ch, results_ch)
-	}
-	for i in 0 .. cases.len {
-		jobs_ch <- i
-	}
-	jobs_ch.close()
-
 	mut failures := []string{}
-	for _ in 0 .. cases.len {
-		res := <-results_ch
-		if res.err != '' {
-			failures << res.err
+	$if gcboehm ? {
+		jobs_ch := chan int{cap: cases.len}
+		results_ch := chan CaseResult{cap: cases.len}
+		num_workers := if cases.len < c_num_workers { cases.len } else { c_num_workers }
+		mut threads := []thread{}
+		for _ in 0 .. num_workers {
+			threads << spawn case_worker(jobs_ch, results_ch)
+		}
+		for i in 0 .. cases.len {
+			jobs_ch <- i
+		}
+		jobs_ch.close()
+
+		for _ in 0 .. cases.len {
+			res := <-results_ch
+			if res.err != '' {
+				failures << res.err
+			}
+		}
+		threads.wait()
+	} $else {
+		// NOTE: `-gc none` run each case in it's own forked process so the OS reclaims memory.
+		// Currently (20260618) the V implementation of the compile/VM pipeline leaks enough memory with `-gc none` to make
+		// running tests in parallel in the same process not feasible
+		results := util.fork_jobs(cases.len, c_num_workers, 'wbc_case', fn (i int) string {
+			res := run_case(i)
+			return if res.err == '' { 'OK' } else { res.err }
+		})
+		for i, r in results {
+			if r == '' {
+				failures << 'case ${i} produced no result (child crashed?)'
+			} else if r != 'OK' {
+				failures << r
+			}
 		}
 	}
-	threads.wait()
 
 	if failures.len > 0 {
 		for f in failures {
@@ -139,6 +158,24 @@ fn test_save_and_load_all_cases() {
 		}
 		assert false, '${failures.len} case(s) failed'
 	}
+}
+
+fn run_case(idx int) CaseResult {
+	src := cases[idx]
+	direct_r, direct_top := run_direct('case${idx}', src) or {
+		return CaseResult{idx, 'case ${idx} direct failed: ${err.msg()}\nsrc: ${src}'}
+	}
+	via_r, via_top := run_via_wbc('case${idx}', src) or {
+		return CaseResult{idx, 'case ${idx} via_wbc failed: ${err.msg()}\nsrc: ${src}'}
+	}
+	e := if direct_r != via_r {
+		'case ${idx} result differs: ${direct_r} vs ${via_r}'
+	} else if direct_top != via_top {
+		'case ${idx} top-of-stack differs:\nDIRECT: ${direct_top}\nLOADED: ${via_top}'
+	} else {
+		''
+	}
+	return CaseResult{idx, e}
 }
 
 fn test_magic_mismatch() {
@@ -191,6 +228,23 @@ const wbc_compile_fail_expected = [
 	'examples/sdl/sdl_compile_time_invaders.w', // The comptime `$run` emits `$error('MISSION FAILED...')`...
 ]
 
+const wbc_run_error_expected = [
+	// Intentional runtime-error output tests:
+	'tests/cmd/w/errors/assert_comparison.w',
+	'tests/cmd/w/errors/assert_false.w',
+	'tests/cmd/w/errors/assert_non_bool.w',
+	'tests/cmd/w/errors/ffi_user_lib_not_found.w',
+	'tests/cmd/w/errors_backtrace/assert_nested.w',
+	'tests/cmd/w/errors_backtrace/assert_in_fn.w',
+	'tests/cmd/w/errors_backtrace/assert_false.w',
+	// Parser that exercise invalid W constructs
+	'tests/parser/struct_instance_method_call.w',
+	'tests/parser/struct_instance_direct_method_call.w',
+	'tests/parser/struct_instance_method_call_as_var.w',
+	// Formatter that exercise invalid W constructs
+	'tests/fmt/comment/comment_hell.w',
+]
+
 const wbc_compile_defines = {
 	// Exit faster:
 	'examples/sdl/sdl_compile_time_invaders.w':      {
@@ -219,9 +273,11 @@ struct FileResult {
 	load_failure            string
 	run_failure             string
 	unexpected_compile_pass bool
+	unexpected_run_pass     bool
 	skipped_compile         bool
 	skipped_run             bool
 	expected_compile_fail   bool
+	expected_run_error      bool
 	tested_save             bool
 	tested_run              bool
 }
@@ -300,21 +356,78 @@ fn process_wbc_file(job FileJob) FileResult {
 			skipped_run: true
 		}
 	}
-	_, mut v := code.run_loaded(bytes, vm.Config{
+	expects_run_error := rel in wbc_run_error_expected
+	res, mut v := code.run_loaded(bytes, vm.Config{
 		std: w.Std.err
 	}) or {
+		// run_loaded itself errored (host-level: load/top-level call failure).
+		if expects_run_error {
+			return FileResult{
+				rel:                rel
+				tested_save:        true
+				expected_run_error: true
+			}
+		}
 		return FileResult{
 			rel:         rel
 			tested_save: true
 			run_failure: '${rel}\n    ${err.msg()}'
 		}
 	}
+	run_errs := v.errors.map(it.text).join('\n    ')
 	v.shutdown()
+	errored := res != .ok || run_errs != ''
+	if expects_run_error {
+		if errored {
+			return FileResult{
+				rel:                rel
+				tested_save:        true
+				expected_run_error: true
+			}
+		}
+		return FileResult{
+			rel:                 rel
+			tested_save:         true
+			unexpected_run_pass: true
+		}
+	}
+	if errored {
+		return FileResult{
+			rel:         rel
+			tested_save: true
+			run_failure: '${rel}\n    run ended with ${res}: ${run_errs}'
+		}
+	}
 	return FileResult{
 		rel:         rel
 		tested_save: true
 		tested_run:  true
 	}
+}
+
+// forked_file_results runs each job's process_wbc_file in its own forked child (max `parallel`
+// concurrent) and decodes the JSON results back; a crashed child becomes a run failure.
+fn forked_file_results(jobs []FileJob, tag string, parallel int) []FileResult {
+	outs := util.fork_jobs(jobs.len, parallel, tag, fn [jobs] (i int) string {
+		return json.encode(process_wbc_file(jobs[i]))
+	})
+	mut results := []FileResult{cap: jobs.len}
+	for i, s in outs {
+		if s == '' {
+			results << FileResult{
+				rel:         jobs[i].rel
+				run_failure: '${jobs[i].rel}\n    child produced no result (crashed?)'
+			}
+			continue
+		}
+		results << json.decode(FileResult, s) or {
+			FileResult{
+				rel:         jobs[i].rel
+				run_failure: '${jobs[i].rel}\n    bad result: ${err.msg()}'
+			}
+		}
+	}
+	return results
 }
 
 fn test_wbc_save_and_load_all_w_files() {
@@ -350,36 +463,45 @@ fn test_wbc_save_and_load_all_w_files() {
 		}
 	}
 
-	jobs_ch := chan FileJob{cap: jobs.len + 1}
-	results_ch := chan FileResult{cap: jobs.len + 1}
-	num_workers := if jobs.len < c_num_workers { jobs.len } else { c_num_workers }
-	mut threads := []thread{}
-	for _ in 0 .. num_workers {
-		threads << spawn wbc_file_worker(jobs_ch, results_ch)
-	}
-	for job in jobs {
-		jobs_ch <- job
-	}
-	jobs_ch.close()
-
 	mut save_failures := []string{}
 	mut load_failures := []string{}
 	mut run_failures := []string{}
 	mut unexpected_compile_passes := []string{}
+	mut unexpected_run_passes := []string{}
 	mut skipped_compile := 0
 	mut skipped_run := 0
 	mut expected_compile_fails := 0
+	mut expected_run_errors := 0
 	mut tested_save := 0
 	mut tested_run := 0
 
 	mut results := []FileResult{}
-	for _ in 0 .. jobs.len {
-		results << <-results_ch
-	}
-	threads.wait()
+	$if gcboehm ? {
+		jobs_ch := chan FileJob{cap: jobs.len + 1}
+		results_ch := chan FileResult{cap: jobs.len + 1}
+		num_workers := if jobs.len < c_num_workers { jobs.len } else { c_num_workers }
+		mut threads := []thread{}
+		for _ in 0 .. num_workers {
+			threads << spawn wbc_file_worker(jobs_ch, results_ch)
+		}
+		for job in jobs {
+			jobs_ch <- job
+		}
+		jobs_ch.close()
 
-	for job in serial_jobs {
-		results << process_wbc_file(job)
+		for _ in 0 .. jobs.len {
+			results << <-results_ch
+		}
+		threads.wait()
+
+		for job in serial_jobs {
+			results << process_wbc_file(job)
+		}
+	} $else {
+		// `-gc none`: run each file in its own forked process so the OS reclaims its memory.
+		// Serial-only (SDL/GL) files run one process at a time.
+		results << forked_file_results(jobs, 'wbc_file', c_num_workers)
+		results << forked_file_results(serial_jobs, 'wbc_serial', 1)
 	}
 
 	for res in results {
@@ -395,6 +517,9 @@ fn test_wbc_save_and_load_all_w_files() {
 		if res.unexpected_compile_pass {
 			unexpected_compile_passes << res.rel
 		}
+		if res.unexpected_run_pass {
+			unexpected_run_passes << res.rel
+		}
 		if res.skipped_compile {
 			skipped_compile++
 		}
@@ -404,6 +529,9 @@ fn test_wbc_save_and_load_all_w_files() {
 		if res.expected_compile_fail {
 			expected_compile_fails++
 		}
+		if res.expected_run_error {
+			expected_run_errors++
+		}
 		if res.tested_save {
 			tested_save++
 		}
@@ -412,7 +540,7 @@ fn test_wbc_save_and_load_all_w_files() {
 		}
 	}
 
-	eprintln('[wbc save_and_load] tested_save=${tested_save}, tested_run=${tested_run}, skipped_compile=${skipped_compile}, skipped_filename=${skipped_filename}, ignored=${skipped_ignore}, skipped_run=${skipped_run}, expected_compile_fails=${expected_compile_fails}, save_failures=${save_failures.len}, load_failures=${load_failures.len}, run_failures=${run_failures.len}, unexpected_compile_passes=${unexpected_compile_passes.len}')
+	eprintln('[wbc save_and_load] tested_save=${tested_save}, tested_run=${tested_run}, skipped_compile=${skipped_compile}, skipped_filename=${skipped_filename}, ignored=${skipped_ignore}, skipped_run=${skipped_run}, expected_compile_fails=${expected_compile_fails}, expected_run_errors=${expected_run_errors}, save_failures=${save_failures.len}, load_failures=${load_failures.len}, run_failures=${run_failures.len}, unexpected_compile_passes=${unexpected_compile_passes.len}, unexpected_run_passes=${unexpected_run_passes.len}')
 
 	if save_failures.len > 0 {
 		eprintln('--- wbc SAVE failures ---')
@@ -438,10 +566,18 @@ fn test_wbc_save_and_load_all_w_files() {
 			eprintln('  ${f}')
 		}
 	}
+	if unexpected_run_passes.len > 0 {
+		eprintln('--- UNEXPECTED clean run (remove from wbc_run_error_expected):')
+		for f in unexpected_run_passes {
+			eprintln('  ${f}')
+		}
+	}
 
 	assert save_failures.len == 0, 'wbc save failed on ${save_failures.len} files (see above)'
 	assert load_failures.len == 0, 'wbc load failed on ${load_failures.len} files (see above)'
 	assert run_failures.len == 0, 'wbc run failed on ${run_failures.len} files (see above)'
 	assert unexpected_compile_passes.len == 0, '${unexpected_compile_passes.len} file(s) in wbc_compile_fail_expected compiled cleanly (see above)'
+	assert unexpected_run_passes.len == 0, '${unexpected_run_passes.len} file(s) in wbc_run_error_expected ran cleanly (see above)'
 	assert expected_compile_fails == wbc_compile_fail_expected.len, 'expected ${wbc_compile_fail_expected.len} compile fails but observed ${expected_compile_fails}. Did the walker miss a file?'
+	assert expected_run_errors == wbc_run_error_expected.len, 'expected ${wbc_run_error_expected.len} run errors but observed ${expected_run_errors}. Did the walker miss a file?'
 }
