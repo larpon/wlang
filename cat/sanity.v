@@ -24,6 +24,7 @@ fn (mut c Cat) sanity_checks(code_ast ast.AST) ! {
 	assert c.facts.stats.defer.stmts() == 0
 
 	for k, v in c.facts.scopes {
+		assert !k.contains(w.c_unused_scope_id)
 		assert !k.contains('builtin'), 'facts.scopes should not contain any trace of "builtin"'
 		for ident, object in v.objects {
 			// Assert no Deferred types left in the type system.
@@ -43,6 +44,7 @@ fn (mut c Cat) sanity_checks(code_ast ast.AST) ! {
 				assert block.scope_id != '', 'expr[${i}] has empty scope_id. Did a rewrite pass mishandle something?'
 			}
 		}
+		// TODO: for all node types that have `scope_id` both expr AND stmt, check that they contain no `w.c_unused_scope_id`...
 	}
 
 	assert code_ast.errors.len == 0

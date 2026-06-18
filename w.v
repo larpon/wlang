@@ -110,7 +110,7 @@ pub const c_builtin_complex_types = [
 
 pub const c_program_fn_ident = '<program>'
 pub const c_module_fn_ident = '<module>'
-
+pub const c_unused_scope_id = '<:unused:>'
 pub const c_max_fn_parameters = 256 - 2 // context, receiver
 pub const c_max_closure_captures = 127
 pub const c_max_struct_fields = 1023

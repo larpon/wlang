@@ -625,7 +625,9 @@ fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.S
 
 	bc_value := c.comptime_if_eval_condition(mut code_ast, if_stmt.cond)!
 
-	mut picked := ast.BlockStmt{}
+	mut picked := ast.BlockStmt{
+		scope_id: '${w.c_unused_scope_id} (comptime_if)'
+	}
 	if bc_value {
 		picked = code_ast.stmt(if_stmt.body) as ast.BlockStmt
 		// subtract stats for untaken $else $if and $else branches
@@ -1576,6 +1578,7 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 						pos:       stmt.pos
 						body:      loaded_ids
 						is_scoped: false
+						scope_id:  '${w.c_unused_scope_id} (.load comptime_walk_stmt)'
 					})
 				}
 				.import {
@@ -1591,6 +1594,7 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 					code_ast.set_stmt(stmt_id, ast.BlockStmt{
 						pos:       stmt.pos
 						is_scoped: false
+						scope_id:  '${w.c_unused_scope_id} (.import comptime_walk_stmt)'
 					})
 				}
 				.if {
@@ -1606,6 +1610,7 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 							pos:       stmt.pos
 							body:      body_ids
 							is_scoped: false
+							scope_id:  '${w.c_unused_scope_id} (.if comptime_walk_stmt)'
 						})
 					} else {
 						code_ast.set_stmt(stmt_id, ast.SemicolonStmt{

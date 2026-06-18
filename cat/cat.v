@@ -282,8 +282,9 @@ pub fn (mut c Cat) include_builtin() ! {
 		alias:  w.c_builtin_ident
 	})
 	c.comptime_import(mut tmp_ast, ast.CompTimeStmt{
-		ident: .import
-		stmt:  import_stmt_id
+		ident:    .import
+		stmt:     import_stmt_id
+		scope_id: '${w.c_unused_scope_id} (include_builtin)'
 	})!
 }
 

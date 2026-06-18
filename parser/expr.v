@@ -982,6 +982,7 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		foreign_body := p.ast.make_stmt(ast.BlockStmt{
 			pos:       p.cur().pos()
 			is_scoped: false
+			scope_id:  '${w.c_unused_scope_id} (foreign body)'
 		})
 		return p.ast.make_expr(ast.FnExpr{
 			pos:          start_pos

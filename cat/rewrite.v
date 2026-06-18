@@ -1095,6 +1095,7 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 		pos:       pos
 		body:      new_body_stmts
 		is_scoped: body_scope
+		scope_id:  scope_id // ?? '${w.c_unused_scope_id} (.if make_for_in_array_stmts)'
 	})
 
 	zero := ast_literal(mut code_ast, .integer, '0', pos)

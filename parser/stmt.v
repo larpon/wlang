@@ -175,6 +175,7 @@ pub fn (mut p Parser) block_stmt(config BlockStmtConfig) ast.StmtId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 
 	start_pos := p.cur().pos()
@@ -186,6 +187,7 @@ pub fn (mut p Parser) block_stmt(config BlockStmtConfig) ast.StmtId {
 	p.facts.scope_enter(ast.Stmt(ast.BlockStmt{
 		pos:       start_pos
 		is_scoped: config.is_scoped
+		scope_id:  '${w.c_unused_scope_id} (parser block_stmt)'
 	}))
 	defer {
 		p.facts.scope_leave(p.ast.stmt($res()))

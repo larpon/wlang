@@ -270,7 +270,7 @@ pub mut:
 	pos       w.Pos
 	body      []StmtId
 	is_scoped bool = true // == false: a collection of statements, useful for reuse
-	scope_id  string // NOTE: Quirk: own anon scope when `is_scoped == true`, otherwise it's parent's!
+	scope_id  string @[required] // NOTE: Quirk: own anon scope when `is_scoped == true`, otherwise it's parent's!
 }
 
 pub struct ExprStmt {
@@ -284,7 +284,7 @@ pub struct DeclStmt {
 pub mut:
 	pos       w.Pos
 	ident     string
-	scope_id  string
+	scope_id  string @[required]
 	value     ExprId // w.c_nothing if `$foreign`.
 	hints     w.Hints = w.Hints.zero()
 	foreign   ?Foreign
@@ -312,14 +312,14 @@ pub mut:
 pub struct BreakStmt {
 pub mut:
 	pos      w.Pos
-	scope_id string
+	scope_id string @[required]
 }
 
 // `continue`
 pub struct ContinueStmt {
 pub mut:
 	pos      w.Pos
-	scope_id string
+	scope_id string @[required]
 }
 
 // `return (<expr>)`
@@ -334,7 +334,7 @@ pub struct UnionOrStructDeclStmt {
 pub mut:
 	pos      w.Pos
 	ident    string
-	scope_id string
+	scope_id string @[required]
 	is_union bool
 	// array is used to be able control/maintain the order
 	fields     []StructField
@@ -398,7 +398,7 @@ pub struct EnumDeclStmt {
 pub mut:
 	pos      w.Pos
 	ident    string
-	scope_id string
+	scope_id string @[required]
 	as_type  w.Type = .int // default .int; only integer primitives allowed
 	fields   []EnumField
 	hints    w.Hints = .const
@@ -420,7 +420,7 @@ pub struct AliasDeclStmt {
 pub mut:
 	pos         w.Pos
 	ident       string
-	scope_id    string
+	scope_id    string @[required]
 	target_type types.Type
 	hints       w.Hints = .const // techincally an `alias` will *always* be a constant
 }
@@ -447,7 +447,7 @@ pub mut:
 	pos      w.Pos
 	ident    w.CompileTimeIdent
 	stmt     StmtId
-	scope_id string
+	scope_id string @[required]
 }
 
 // push_context { <body> }
