@@ -344,7 +344,8 @@ fn (mut c Compiler) addr_of_native_wtype(ident string, scope_id string) w.Type {
 	key := ScopeKey.from_id(scope_id)
 	var_opt, _ := c.facts().find_var(ident, key)
 	if v := var_opt {
-		resolved := c.facts().resolve_type(v.type, key, alias: true)
+		// NOTE: here we use `ptr: false` so vars that are *themselves* references (`&int`) works
+		resolved := c.facts().resolve_type(v.type, key, ptr: false, alias: true)
 		if wt := resolved.native_scalar_wtype() {
 			return wt
 		}
