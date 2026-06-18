@@ -1,6 +1,7 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import mem
+$import strconv
 
 // string is the internal W string implementation.
 // Strings in W are immutable and have no grow/free path, thus no allocator needed.
@@ -38,6 +39,13 @@ fn (s string) at(i int) u8 {
 		panic('string.at: index out of range')
 	}
 	return s.str[i]
+}
+
+// int returns the value of the string as an integer.
+// Example: `'1'.int() == 1`
+// NOTE: Base is implied by the prefix (`0x`, `0o`, `0b`, leading `0`)
+fn (s string) int() int {
+	return int(strconv.common_parse_int(s, 0, 32, false, false))
 }
 
 // index_u8 returns the index of the first `c` in `s`, or `-1` if absent.

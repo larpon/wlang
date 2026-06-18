@@ -86,7 +86,15 @@ fn (mut c Cat) resolve_one_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 			return
 		}
 	}
-	c.classify_member(mut code_ast, id, expr, resolved.unwrap_alias(), key)
+
+	mut member_type := resolved.unwrap_alias().default_type()
+
+	if member_type is types.String {
+		if string_type, _ := c.facts.find_type_or_error(w.c_builtin_string_ident, key) {
+			member_type = string_type
+		}
+	}
+	c.classify_member(mut code_ast, id, expr, member_type, key)
 }
 
 // record_alias_method records a `.method` access on an `alias`
@@ -130,6 +138,10 @@ fn (mut c Cat) classify_member(mut code_ast ast.AST, id ast.ExprId, expr ast.Mem
 		types.Enum {
 			c.record_method(mut code_ast, id, resolved, expr, key)
 		}
+		types.Primitive {
+			// primitives have no fields but member access could be a builtin method (e.g. `b.to_lower()`).
+			c.try_record_method(mut code_ast, id, resolved, expr, key)
+		}
 		else {}
 	}
 }
@@ -148,9 +160,17 @@ fn (mut c Cat) record_field(mut code_ast ast.AST, id ast.ExprId, resolved types.
 
 // record_method records a `.method` access for `expr.ident` on `resolved`.
 fn (mut c Cat) record_method(mut code_ast ast.AST, id ast.ExprId, resolved types.Type, expr ast.MemberExpr, key ScopeKey) {
-	scope_id := c.facts.scope_id_of(resolved, key) or {
-		panic('(${@FILE_LINE}) cannot locate defining scope of type `${resolved.ident()}` for method `${expr.ident}`')
+	if c.try_record_method(mut code_ast, id, resolved, expr, key) {
+		return
 	}
+	code_ast.errors << w.make_error(.cat, 'type `${resolved.ident()}` has no field or method `${expr.ident}`',
+		pos: expr.pos
+	)
+}
+
+// try_record_method records a `.method` access and returns `true` on success, `false` otherwise.
+fn (mut c Cat) try_record_method(mut code_ast ast.AST, id ast.ExprId, resolved types.Type, expr ast.MemberExpr, key ScopeKey) bool {
+	scope_id := c.facts.scope_id_of(resolved, key) or { return false }
 	if method_scope := c.facts.find_scope(ScopeKey.from_id(scope_id)) {
 		if _ := method_scope.find(expr.ident) {
 			method_scope_id := '${scope_id}.${expr.ident}'
@@ -164,12 +184,10 @@ fn (mut c Cat) record_method(mut code_ast ast.AST, id ast.ExprId, resolved types
 				type_scope_id:   scope_id
 				method_scope_id: method_scope_id
 			})
-			return
+			return true
 		}
 	}
-	code_ast.errors << w.make_error(.cat, 'type `${resolved.ident()}` has no field or method `${expr.ident}`',
-		pos: expr.pos
-	)
+	return false
 }
 
 // record_call records a `CallExpr`.

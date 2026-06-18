@@ -911,7 +911,7 @@ pub fn (mut v VM) execute() !Result {
 			.lt {
 				b := v.stack_pop()
 				a := v.stack_pop()
-				if a.kind() != .number || b.kind() != .number {
+				if !a.is_comparable_number() || !b.is_comparable_number() {
 					// TODO: figure out if we should allow different types?
 					v.runtime_error('(${@FILE_LINE}) operands must both be numbers, got "${a.type_name()} < ${b.type_name()}"')
 					return .runtime_error
@@ -926,7 +926,7 @@ pub fn (mut v VM) execute() !Result {
 			.gt {
 				b := v.stack_pop()
 				a := v.stack_pop()
-				if a.kind() != .number || b.kind() != .number {
+				if !a.is_comparable_number() || !b.is_comparable_number() {
 					// TODO: figure out if we should allow different types?
 					v.runtime_error('(${@FILE_LINE}) operands must both be numbers, got "${a.type_name()} > ${b.type_name()}"')
 					return .runtime_error

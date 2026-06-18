@@ -170,26 +170,44 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 				return error('(${@FILE_LINE}) MemberExpr: could not infer type of left side: ${err.msg()}')
 			}
 			resolved := c.facts.resolve_type(left_type, key, alias: true)
-			if resolved is types.Struct {
-				if resolved.has_field(expr.ident) {
-					return resolved.get_field_type(expr.ident)
-				}
-			}
-			if resolved is types.Union {
-				if resolved.has_field(expr.ident) {
-					return resolved.get_field_type(expr.ident)
-				}
-			}
-			if resolved is types.Array {
-				// Builtin array struct fields (`len`, `cap`, `data`, `allocator`, etc.)
-				array_t, _ := c.facts.find_type(w.c_builtin_array_ident, key)
-				if at := array_t {
-					if at is types.Struct && at.has_field(expr.ident) {
-						return at.get_field_type(expr.ident)
+			match resolved {
+				types.Struct {
+					if resolved.has_field(expr.ident) {
+						return resolved.get_field_type(expr.ident)
 					}
 				}
+				types.Union {
+					if resolved.has_field(expr.ident) {
+						return resolved.get_field_type(expr.ident)
+					}
+				}
+				types.Array {
+					// Builtin array struct fields (`len`, `cap`, `data`, `allocator`, etc.)
+					if t := c.builtin_field_type(w.c_builtin_array_ident, expr.ident,
+						key)
+					{
+						return t
+					}
+				}
+				types.String {
+					// Builtin string struct fields (`str`, `len`).
+					if t := c.builtin_field_type(w.c_builtin_string_ident, expr.ident,
+						key)
+					{
+						return t
+					}
+				}
+				types.Map {
+					// Builtin map struct fields.
+					if t := c.builtin_field_type(w.c_builtin_map_ident, expr.ident, key) {
+						return t
+					}
+				}
+				else {
+					return error('(${@FILE_LINE}) cannot infer field `.${expr.ident}` on `${resolved.type_name()}`')
+				}
 			}
-			return error('(${@FILE_LINE}) type inference for MemberExpr on ${resolved.type_name()} not implemented')
+			return error('(${@FILE_LINE}) type `${resolved.type_name()}` has no field `${expr.ident}`')
 		}
 		ast.CallExpr {
 			callee := code_ast.expr(expr.callee)
@@ -424,6 +442,16 @@ pub fn (c &Cat) infer_branch_result_type(code_ast &ast.AST, key ScopeKey, branch
 			}
 		}
 		else {}
+	}
+	return none
+}
+
+fn (c &Cat) builtin_field_type(type_ident string, ident string, key ScopeKey) ?types.Type {
+	t, _ := c.facts.find_type(type_ident, key)
+	if bt := t {
+		if bt is types.Struct && bt.has_field(ident) {
+			return bt.get_field_type(ident)
+		}
 	}
 	return none
 }

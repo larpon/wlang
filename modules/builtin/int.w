@@ -154,6 +154,12 @@ fn (n u8) hex(a mem.Allocator) string {
   return __u64_to_hex(u64(n), 2, a)
 }
 
+// to_lower lowercases an ASCII letter byte (e.g. `B`.to_lower() == `b`).
+// NOTE: a u8 value *outside* the lowercase ASCII range is undefined behavior
+fn (c u8) to_lower() u8 {
+  return c | 32
+}
+
 // hex returns `i8` as `string`.
 fn (n i8) hex(a mem.Allocator) string {
   if n == 0 {

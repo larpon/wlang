@@ -1011,7 +1011,7 @@ pub fn (v Value) eq(a Value) Value {
 		}
 		else {}
 	}
-	if v.is_numeric() && a.is_numeric() {
+	if v.is_comparable_number() && a.is_comparable_number() {
 		return make_value(numeric_cmp(v, a) == 0)
 	}
 	return make_value(false)
@@ -1198,6 +1198,11 @@ pub fn (v Value) is_numeric() bool {
 	}
 }
 
+// is_comparable_number returns `true` if `v` is numeric or `rune`.
+pub fn (v Value) is_comparable_number() bool {
+	return v.is_numeric() || v.type == .rune
+}
+
 // is_signed_negative returns true when `v` is a signed integer value strictly less than zero.
 pub fn (v Value) is_signed_negative() bool {
 	return match v.type {
@@ -1213,8 +1218,8 @@ pub fn (v Value) is_signed_negative() bool {
 
 // numeric_cmp compares `l` and `r` by mathematical value.
 pub fn numeric_cmp(l Value, r Value) int {
-	assert l.is_numeric(), '(${@FILE_LINE}) numeric_cmp: left operand is not numeric, got "${l.type_name()}"'
-	assert r.is_numeric(), '(${@FILE_LINE}) numeric_cmp: right operand is not numeric, got "${r.type_name()}"'
+	assert l.is_comparable_number(), '(${@FILE_LINE}) numeric_cmp: left operand is not comparable, got "${l.type_name()}"'
+	assert r.is_comparable_number(), '(${@FILE_LINE}) numeric_cmp: right operand is not comparable, got "${r.type_name()}"'
 	if l.is_float() || r.is_float() {
 		a := numeric_to_f64(l)
 		b := numeric_to_f64(r)
@@ -1258,14 +1263,14 @@ pub fn numeric_cmp(l Value, r Value) int {
 }
 
 pub fn (l Value) lt(r Value) Value {
-	if !l.is_numeric() || !r.is_numeric() {
+	if !l.is_comparable_number() || !r.is_comparable_number() {
 		panic('(${@FILE_LINE}) Value.lt can not do (${l.type_name()} < ${r.type_name()}) "${l.literal()}" < "${r.literal()}"')
 	}
 	return make_value(numeric_cmp(l, r) < 0)
 }
 
 pub fn (l Value) gt(r Value) Value {
-	if !l.is_numeric() || !r.is_numeric() {
+	if !l.is_comparable_number() || !r.is_comparable_number() {
 		panic('(${@FILE_LINE}) Value.gt can not do (${l.type_name()} > ${r.type_name()}) "${l.literal()}" > "${r.literal()}"')
 	}
 	return make_value(numeric_cmp(l, r) > 0)

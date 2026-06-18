@@ -301,6 +301,7 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 				pos:       s.pos
 				body:      s.body.map(it.offset(stmt_off))
 				is_scoped: s.is_scoped
+				scope_id:  s.scope_id
 			})
 		}
 		ExprStmt {
@@ -356,9 +357,10 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 		}
 		CompTimeStmt {
 			Stmt(CompTimeStmt{
-				pos:   s.pos
-				ident: s.ident
-				stmt:  s.stmt.offset(stmt_off)
+				pos:      s.pos
+				ident:    s.ident
+				stmt:     s.stmt.offset(stmt_off)
+				scope_id: s.scope_id
 			})
 		}
 		ImportStmt {
