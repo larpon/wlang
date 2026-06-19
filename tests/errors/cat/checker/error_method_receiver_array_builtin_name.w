@@ -2,8 +2,8 @@ struct Item {
 	name string
 }
 
-fn (a []Item) push(item Item) {
-	println('user push called')
+fn (a []Item) __push(item Item) {
+	println('user __push called')
 }
 
 fn main() {

@@ -234,7 +234,7 @@ fn test_unused_simple() {
 				decl_stmt: 38
 			}
 			asserts: fn (r CompileResult) {
-				assert body_has_decl(r, 'global.array.push', .method)
+				assert body_has_decl(r, 'global.array.__push', .method)
 				assert !body_has_decl(r, 'global.array.pop', .method)
 				assert !body_has_decl(r, 'global.array.insert', .method)
 				assert !body_has_decl(r, 'global.array.delete', .method)
@@ -251,7 +251,7 @@ fn test_unused_simple() {
 			asserts: fn (r CompileResult) {
 				assert body_has_decl(r, 'global.array.pop', .method)
 				assert body_has_decl(r, 'global.array.delete', .method)
-				assert body_has_decl(r, 'global.array.push', .method)
+				assert body_has_decl(r, 'global.array.__push', .method)
 				assert !body_has_decl(r, 'global.array.insert', .method)
 			}
 		},
@@ -264,7 +264,7 @@ fn test_unused_simple() {
 				decl_stmt: 34
 			}
 			asserts: fn (r CompileResult) {
-				for method in ['push', 'pop', 'insert', 'delete', 'set'] {
+				for method in ['__push', 'pop', 'insert', 'delete', 'set'] {
 					assert !body_has_decl(r, 'global.array.${method}', .method)
 				}
 			}

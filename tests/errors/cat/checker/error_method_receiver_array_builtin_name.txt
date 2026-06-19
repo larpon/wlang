@@ -1,5 +1,5 @@
-error_method_receiver_array_builtin_name.w:5:1: error: method "push" on `[]Item` shadowing of builtin method `array.push` is not allowed
-fn (a []Item) push(item Item) {
+error_method_receiver_array_builtin_name.w:5:1: error: method "__push" on `[]Item` shadowing of builtin method `array.__push` is not allowed
+fn (a []Item) __push(item Item) {
 ~~
 details:
-`array.push` is used internally for the `arr << val` operator
+`array.__push` is used internally for the `arr << val` operator

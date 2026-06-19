@@ -91,9 +91,9 @@ fn __array_ensure_cap(a &array, required int) {
 	a.cap = new_cap
 }
 
-// push appends a value to the end of the array.
+// __push appends a value to the end of the array.
 // NOTE: Used as desugar call in CAT for `arr << val`.
-fn (a &array) push(val &void) {
+fn (a &array) __push(val &void) {
 	__array_ensure_cap(a, a.len + 1)
 	__array_set_unsafe(a, a.len, val)
 	a.len = a.len + 1
