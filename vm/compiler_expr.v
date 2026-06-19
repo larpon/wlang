@@ -137,12 +137,12 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						if symbol.scope == .local {
 							c.emit_op(.addr_of)
 							c.emit_byte(u8(Scope.local))
-							c.emit_byte(u8(symbol.index))
+							c.emit_short(u16(symbol.index))
 							c.emit_byte(u8(native_wt))
 						} else if symbol.scope == .global {
 							c.emit_op(.addr_of)
 							c.emit_byte(u8(Scope.global))
-							c.emit_byte(u8(symbol.index))
+							c.emit_short(u16(symbol.index))
 							c.emit_byte(u8(native_wt))
 						} else {
 							c.error('address-of "&" not supported for ${symbol.scope} variables',
@@ -347,7 +347,6 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				return
 			}
 
-			assert bc.Chunk.instruction_operands(op_code) == 1
 			if op_code !in [bc.OpCode.get_global, .get_local] {
 				c.error('Unexpected OpCode (op_code == ${op_code})',
 					pos:     expr.operator.pos()
@@ -355,9 +354,10 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				)
 				return
 			}
+			assert bc.Chunk.instruction_operands(op_code) == 2
 
 			// Retrieve the global index sat by the emitted `get_global/get_local` OpCode
-			global_index := c.fun.chunk.code[c.i_last_op + 1]
+			global_index := c.fun.chunk.read_u16_from(c.i_last_op + 1)
 			// ident := c.fun.chunk.constants[global_index] as string
 			// if sym := c.lookup_var(ident) {
 			//      if sym.is_const {
@@ -385,9 +385,9 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 			c.expr(expr.right)
 			//
 			if op_code == .get_global {
-				c.emit_op_byte(.set_global, global_index)
+				c.emit_op_short(.set_global, global_index)
 			} else if op_code == .get_local {
-				c.emit_op_byte(.set_local, global_index)
+				c.emit_op_short(.set_local, global_index)
 			} else {
 				panic('unsupported OpCode ${op_code}')
 			}
@@ -1413,7 +1413,7 @@ fn (mut c Compiler) emit_call_option_result_handling(expr ast.CallExpr) {
 	// emit / create a local `IError`, or nil for `none`
 	prev_num_defs := c.num_defs
 	err_sym := c.define_var(w.c_or_err_ident)
-	c.emit_op_byte(.set_local, u8(err_sym.index))
+	c.emit_op_short(.set_local, u16(err_sym.index))
 	c.or_block_value(expr.or_block) // run the handler, leaving its result value on the stack
 	c.undefine_var(w.c_or_err_ident)
 	c.num_defs = prev_num_defs
@@ -1437,7 +1437,7 @@ fn (mut c Compiler) if_unwrap_expr(expr ast.IfExpr) {
 	c.expr(expr.cond)
 	prev_num_defs := c.num_defs
 	x_sym := c.define_var(expr.unwrap_ident)
-	c.emit_op_byte(.set_local, u8(x_sym.index))
+	c.emit_op_short(.set_local, u16(x_sym.index))
 	to_body := c.emit_jump(.jump_if_no_opt_res)
 	// none/error path
 	c.emit_op(.clear_opt_res)

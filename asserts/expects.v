@@ -25,7 +25,7 @@ fn compute_user_globals_base() u8 {
 			continue
 		}
 		if op == .set_global {
-			return chunk.code[i + 1]
+			return chunk.code[i + 2]
 		}
 		i += 1 + bc.Chunk.instruction_operands(op)
 	}

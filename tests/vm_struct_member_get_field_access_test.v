@@ -13,7 +13,7 @@ fn test_chunk_state_of_struct_member_get_access() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == offset + 29
+	assert acl.fun.chunk.code.len == offset + 31
 
 	// 0000
 	assert acl.fun.chunk.code[offset + 0..offset + 5] == [u8(OpCode.constant), 0, 0, 0,
@@ -27,20 +27,20 @@ fn test_chunk_state_of_struct_member_get_access() {
 	// 0015
 	assert acl.fun.chunk.code[offset + 15..offset + 17] == [u8(OpCode.struct), 1]
 	// 0017
-	assert acl.fun.chunk.code[offset + 17..offset + 19] == [u8(OpCode.set_global),
+	assert acl.fun.chunk.code[offset + 17..offset + 20] == [u8(OpCode.set_global), 0,
 		asserts.c_user_globals_base]
-	// 0019
-	assert acl.fun.chunk.code[offset + 19..offset + 21] == [u8(OpCode.get_global),
+	// 0020
+	assert acl.fun.chunk.code[offset + 20..offset + 23] == [u8(OpCode.get_global), 0,
 		asserts.c_user_globals_base]
-	// 0021
-	assert acl.fun.chunk.code[offset + 21..offset + 26] == [u8(OpCode.constant), 0, 0, 0,
+	// 0023
+	assert acl.fun.chunk.code[offset + 23..offset + 28] == [u8(OpCode.constant), 0, 0, 0,
 		u8(const_offset + 3)]
-	// 0026
-	assert acl.fun.chunk.code[offset + 26..offset + 27] == [u8(OpCode.member_get)]
-	// 0027
-	assert acl.fun.chunk.code[offset + 27..offset + 28] == [u8(OpCode.pop)]
 	// 0028
-	assert acl.fun.chunk.code[offset + 28..offset + 29] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[offset + 28..offset + 29] == [u8(OpCode.member_get)]
+	// 0029
+	assert acl.fun.chunk.code[offset + 29..offset + 30] == [u8(OpCode.pop)]
+	// 0030
+	assert acl.fun.chunk.code[offset + 30..offset + 31] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == const_offset + 4
 

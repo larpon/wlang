@@ -222,15 +222,17 @@ pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 		eprintln('${c.config.wtrace.indent('>')} (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})')
 		defer(fn) { eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} "${symbol.ident}" @${symbol.index} (${symbol.scope})') }
 	}
-	if symbol.scope !in [Scope.function, .member, .struct, .union, .enum, .alias]! {
-		assert symbol.index >= 0 && symbol.index <= 255, 'invalid symbol.index ${symbol.index}'
+	if symbol.scope == .free {
+		assert symbol.index >= 0 && symbol.index <= 255, 'invalid free symbol.index ${symbol.index}'
+	} else if symbol.scope !in [Scope.function, .member, .struct, .union, .enum, .alias]! {
+		assert symbol.index >= 0 && symbol.index <= 65535, 'invalid symbol.index ${symbol.index}'
 	}
 	match symbol.scope {
 		.global {
-			c.emit_op_byte(.get_global, u8(symbol.index))
+			c.emit_op_short(.get_global, u16(symbol.index))
 		}
 		.local {
-			c.emit_op_byte(.get_local, u8(symbol.index))
+			c.emit_op_short(.get_local, u16(symbol.index))
 		}
 		.free {
 			c.emit_op_byte(.get_free, u8(symbol.index))
@@ -473,22 +475,22 @@ pub fn (mut c Compiler) emit_op_byte(op_code bc.OpCode, b1 u8) int {
 	return code_index
 }
 
-const c_max_globals = 255
+const c_max_globals = 65535
 
 pub fn (mut c Compiler) emit_get_global(slot int, pos w.Pos) int {
 	if slot < 0 || slot > c_max_globals {
 		// OPTIMIZE: hide behind a flag?
-		panic('(${@FILE_LINE}) too many globals: slot ${slot} exceeds the get_global u8 limit (${c_max_globals}) at ${pos}')
+		panic('(${@FILE_LINE}) too many globals: slot ${slot} exceeds the get_global u16 limit (${c_max_globals}) at ${pos}')
 	}
-	return c.emit_op_byte(.get_global, u8(slot))
+	return c.emit_op_short(.get_global, u16(slot))
 }
 
 pub fn (mut c Compiler) emit_set_global(slot int, pos w.Pos) int {
 	if slot < 0 || slot > c_max_globals {
 		// OPTIMIZE: hide behind a flag?
-		panic('(${@FILE_LINE}) too many globals: slot ${slot} exceeds the set_global u8 limit (${c_max_globals}) at ${pos}')
+		panic('(${@FILE_LINE}) too many globals: slot ${slot} exceeds the set_global u16 limit (${c_max_globals}) at ${pos}')
 	}
-	return c.emit_op_byte(.set_global, u8(slot))
+	return c.emit_op_short(.set_global, u16(slot))
 }
 
 pub fn (mut c Compiler) emit_short(b u16) int {

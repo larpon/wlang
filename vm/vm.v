@@ -958,7 +958,7 @@ pub fn (mut v VM) execute() !Result {
 				v.stack_pop()
 			}
 			.get_global {
-				index := int(frame.read_byte())
+				index := int(frame.read_short())
 				mut value := v.globals[index] or {
 					v.runtime_error('(${@FILE_LINE}) .${instruction} undefined global at index "${index}"')
 					return .runtime_error
@@ -974,7 +974,7 @@ pub fn (mut v VM) execute() !Result {
 				v.stack_push(value)
 			}
 			.set_global {
-				index := int(frame.read_byte())
+				index := int(frame.read_short())
 				value := v.memory().deep_copy(v.stack_pop())
 				mut handled := false
 				if v.addr_of_globals.len > 0 {
@@ -1002,7 +1002,7 @@ pub fn (mut v VM) execute() !Result {
 				}
 			}
 			.get_local {
-				slot := frame.read_byte()
+				slot := frame.read_short()
 				stack_index := frame.bp + int(slot)
 				mut local := v.stack[stack_index]
 
@@ -1021,7 +1021,7 @@ pub fn (mut v VM) execute() !Result {
 				v.stack_push(local)
 			}
 			.set_local {
-				slot := frame.read_byte()
+				slot := frame.read_short()
 				local := v.memory().deep_copy(v.stack_pop())
 				stack_index := frame.bp + int(slot)
 				$if debug_execution ? {
@@ -1051,7 +1051,7 @@ pub fn (mut v VM) execute() !Result {
 					v.runtime_error('(${@FILE_LINE}) addr_of: invalid scope byte ${scope_byte}')
 					return .runtime_error
 				}
-				slot := frame.read_byte()
+				slot := frame.read_short()
 				static_wtype := unsafe { w.Type(frame.read_byte()) }
 
 				if scope == .local && static_wtype in w.c_native_scalar_primitives {
@@ -1718,7 +1718,7 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 		}
 		.get_local, .set_local {
 			direction := if instruction == .get_local { '<-' } else { '->' }
-			slot := chunk.code[offset + 1]
+			slot := chunk.read_u16_from(offset + 1)
 
 			slot_string := 'index:${slot}'
 
@@ -1730,7 +1730,7 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			scope := Scope.from(chunk.code[offset + 1]) or {
 				panic('(${@FILE_LINE}) ${@FN}: invalid scope byte ${chunk.code[offset + 1]}')
 			}
-			slot := chunk.code[offset + 2]
+			slot := chunk.read_u16_from(offset + 2)
 			scope_str := match scope {
 				.local { 'local' }
 				.global { 'global' }
@@ -1771,7 +1771,7 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 		}
 		.get_global, .set_global {
-			index := chunk.code[offset + 1]
+			index := chunk.read_u16_from(offset + 1)
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:globals[${index}]')
 			// return offset + 1 + 1
 		}

@@ -16,16 +16,16 @@ fn test_chunk_state_of_context_in_fn() {
 	assert acl.fun.chunk.code[offset] == u8(OpCode.closure)
 	assert acl.fun.chunk.code[offset + 6] == u8(OpCode.set_global)
 
-	assert acl.fun.chunk.code[offset + 8] == u8(OpCode.get_context)
-	assert acl.fun.chunk.code[offset + 9] == u8(OpCode.constant)
-	assert acl.fun.chunk.code[offset + 14] == u8(OpCode.constant)
-	assert acl.fun.chunk.code[offset + 19] == u8(OpCode.member_set)
+	assert acl.fun.chunk.code[offset + 9] == u8(OpCode.get_context)
+	assert acl.fun.chunk.code[offset + 10] == u8(OpCode.constant)
+	assert acl.fun.chunk.code[offset + 15] == u8(OpCode.constant)
+	assert acl.fun.chunk.code[offset + 20] == u8(OpCode.member_set)
 
-	assert acl.fun.chunk.code[offset + 20] == u8(OpCode.get_global)
-	assert acl.fun.chunk.code[offset + 22] == u8(OpCode.call)
-	assert acl.fun.chunk.code[offset + 23] == 0 // arg_count = 0
-	assert acl.fun.chunk.code[offset + 24] == u8(OpCode.pop)
-	assert acl.fun.chunk.code[offset + 25] == u8(OpCode.return)
+	assert acl.fun.chunk.code[offset + 21] == u8(OpCode.get_global)
+	assert acl.fun.chunk.code[offset + 24] == u8(OpCode.call)
+	assert acl.fun.chunk.code[offset + 25] == 0 // arg_count = 0
+	assert acl.fun.chunk.code[offset + 26] == u8(OpCode.pop)
+	assert acl.fun.chunk.code[offset + 27] == u8(OpCode.return)
 
 	// NOTE: `foo`'s index in the constants pool depends on `struct context`'s field count
 	// and on other Fn constants (e.g. `mem.default_allocator`) that the context init pulls in.

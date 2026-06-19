@@ -74,20 +74,24 @@ fn assert_array_push_pattern(code []u8, offset int, elem_ci u8, temp_gi u8, push
 	assert code[offset + 3] == 0
 	assert code[offset + 4] == elem_ci
 	assert code[offset + 5] == u8(OpCode.set_global)
-	assert code[offset + 6] == temp_gi
-	assert code[offset + 7] == u8(OpCode.get_global)
-	assert code[offset + 8] == push_gi
-	assert code[offset + 9] == u8(OpCode.addr_of)
-	assert code[offset + 10] == 1 // scope: global
-	assert code[offset + 11] == arr_gi
-	assert code[offset + 12] == u8(w.Type.unknown) // (array struct)
-	assert code[offset + 13] == u8(OpCode.addr_of)
-	assert code[offset + 14] == 1 // scope: global
-	assert code[offset + 15] == temp_gi
-	assert code[offset + 16] == u8(w.Type.int) // `int` element
-	assert code[offset + 17] == u8(OpCode.call)
-	assert code[offset + 18] == 2
-	assert code[offset + 19] == u8(OpCode.pop)
+	assert code[offset + 6] == 0 // high byte of u16 slot
+	assert code[offset + 7] == temp_gi
+	assert code[offset + 8] == u8(OpCode.get_global)
+	assert code[offset + 9] == 0 // high byte of u16 slot
+	assert code[offset + 10] == push_gi
+	assert code[offset + 11] == u8(OpCode.addr_of)
+	assert code[offset + 12] == 1 // scope: global
+	assert code[offset + 13] == 0 // high byte of u16 slot
+	assert code[offset + 14] == arr_gi
+	assert code[offset + 15] == u8(w.Type.unknown) // (array struct)
+	assert code[offset + 16] == u8(OpCode.addr_of)
+	assert code[offset + 17] == 1 // scope: global
+	assert code[offset + 18] == 0 // high byte of u16 slot
+	assert code[offset + 19] == temp_gi
+	assert code[offset + 20] == u8(w.Type.int) // `int` element
+	assert code[offset + 21] == u8(OpCode.call)
+	assert code[offset + 22] == 2
+	assert code[offset + 23] == u8(OpCode.pop)
 }
 
 fn test_chunk_state_of_index_expression_on_array_init() ! {
@@ -100,7 +104,7 @@ fn test_chunk_state_of_index_expression_on_array_init() ! {
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
 	chunk := acl.fun.chunk
-	assert chunk.code.len == offset + 102
+	assert chunk.code.len == offset + 117
 	assert chunk.constants.len == const_offset + 9
 
 	// Injected builtin/module declarations occupy [0, builtin_end).
@@ -110,53 +114,53 @@ fn test_chunk_state_of_index_expression_on_array_init() ! {
 	assert asserts.builtin_end_offset(chunk) <= offset
 
 	// 0000
-	assert chunk.code[offset + 0..offset + 2] == [u8(OpCode.get_global), asserts.c_user_globals_base]
-	// 0002
-	assert chunk.code[offset + 2..offset + 7] == [u8(OpCode.constant), 0, 0, 0, u8(const_offset + 0)]
-	// 0007
-	assert chunk.code[offset + 7..offset + 12] == [u8(OpCode.constant), 0, 0, 0, u8(const_offset + 1)]
-	// 0012
-	assert chunk.code[offset + 12..offset + 17] == [u8(OpCode.constant), 0, 0, 0,
+	assert chunk.code[offset + 0..offset + 3] == [u8(OpCode.get_global), 0, asserts.c_user_globals_base]
+	// 0003
+	assert chunk.code[offset + 3..offset + 8] == [u8(OpCode.constant), 0, 0, 0, u8(const_offset + 0)]
+	// 0008
+	assert chunk.code[offset + 8..offset + 13] == [u8(OpCode.constant), 0, 0, 0, u8(const_offset + 1)]
+	// 0013
+	assert chunk.code[offset + 13..offset + 18] == [u8(OpCode.constant), 0, 0, 0,
 		u8(const_offset + 2)]
-	// 0017 (elem_type arg to __new_array)
-	assert chunk.code[offset + 17..offset + 22] == [u8(OpCode.constant), 0, 0, 0,
+	// 0018 (elem_type arg to __new_array)
+	assert chunk.code[offset + 18..offset + 23] == [u8(OpCode.constant), 0, 0, 0,
 		u8(const_offset + 3)]
-	// 0022
-	assert chunk.code[offset + 22..offset + 24] == [u8(OpCode.call), 4]
-	// 0024
-	assert chunk.code[offset + 24..offset + 26] == [u8(OpCode.set_global), 
+	// 0023
+	assert chunk.code[offset + 23..offset + 25] == [u8(OpCode.call), 4]
+	// 0025
+	assert chunk.code[offset + 25..offset + 28] == [u8(OpCode.set_global), 0, 
 		asserts.c_user_globals_base + 4]
 
-	// 0026
-	assert_array_push_pattern(chunk.code, offset + 26, u8(const_offset + 4),
+	// 0028
+	assert_array_push_pattern(chunk.code, offset + 28, u8(const_offset + 4),
 		asserts.c_user_globals_base + 5, asserts.c_user_globals_base + 3,
 		asserts.c_user_globals_base + 4)
-	// 0046
-	assert_array_push_pattern(chunk.code, offset + 46, u8(const_offset + 5),
+	// 0052
+	assert_array_push_pattern(chunk.code, offset + 52, u8(const_offset + 5),
 		asserts.c_user_globals_base + 6, asserts.c_user_globals_base + 3,
 		asserts.c_user_globals_base + 4)
-	// 0066
-	assert_array_push_pattern(chunk.code, offset + 66, u8(const_offset + 6),
+	// 0076
+	assert_array_push_pattern(chunk.code, offset + 76, u8(const_offset + 6),
 		asserts.c_user_globals_base + 7, asserts.c_user_globals_base + 3,
 		asserts.c_user_globals_base + 4)
 
-	// 0086
-	assert chunk.code[offset + 86..offset + 88] == [u8(OpCode.get_global), 
-		asserts.c_user_globals_base + 4]
-	// 0088
-	assert chunk.code[offset + 88..offset + 93] == [u8(OpCode.constant), 0, 0, 0,
-		u8(const_offset + 7)]
-	// 0093
-	assert chunk.code[offset + 93..offset + 98] == [u8(OpCode.constant), 0, 0, 0,
-		u8(const_offset + 8)]
-	// 0098
-	assert chunk.code[offset + 98..offset + 99] == [u8(OpCode.add)]
-	// 0099
-	assert chunk.code[offset + 99..offset + 100] == [u8(OpCode.index)]
 	// 0100
-	assert chunk.code[offset + 100..offset + 101] == [u8(OpCode.pop)]
-	// 0101
-	assert chunk.code[offset + 101..offset + 102] == [u8(OpCode.return)]
+	assert chunk.code[offset + 100..offset + 103] == [u8(OpCode.get_global), 0,
+		asserts.c_user_globals_base + 4]
+	// 0103
+	assert chunk.code[offset + 103..offset + 108] == [u8(OpCode.constant), 0, 0, 0,
+		u8(const_offset + 7)]
+	// 0108
+	assert chunk.code[offset + 108..offset + 113] == [u8(OpCode.constant), 0, 0, 0,
+		u8(const_offset + 8)]
+	// 0113
+	assert chunk.code[offset + 113..offset + 114] == [u8(OpCode.add)]
+	// 0114
+	assert chunk.code[offset + 114..offset + 115] == [u8(OpCode.index)]
+	// 0115
+	assert chunk.code[offset + 115..offset + 116] == [u8(OpCode.pop)]
+	// 0116
+	assert chunk.code[offset + 116..offset + 117] == [u8(OpCode.return)]
 
 	assert chunk.constants[const_offset + 4] == m.make_value(1)
 	assert chunk.constants[const_offset + 5] == m.make_value(2)

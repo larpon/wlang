@@ -63,7 +63,7 @@ pub enum OpCode as u8 {
 	loop_end
 	debug // operands: kind u8 + value u16 (3 operand bytes = 4 bytes total)
 	code_end
-	addr_of     // operands: u8 scope (0=local, 1=global) + u8 slot/index + u8 (<w.Type enum value> 0=boxed Value). NOTE: always heap allocates
+	addr_of     // operands: u8 scope (0=local, 1=global) + u16 slot/index + u8 (<w.Type enum value> 0=boxed Value). NOTE: always heap allocates
 	deref       // dereference a pointer
 	write_deref // write to the pointed to address (inverse of `deref`): `*ptr = ...`
 	cast        // operands: target Type byte + is_ref byte
@@ -108,6 +108,11 @@ pub fn (mut c Chunk) write_u32(val u32) int {
 	return c.code.len - 4
 }
 
+@[inline]
+pub fn (c &Chunk) read_u16_from(i int) u16 {
+	return u16((u16(c.code[i]) << 8) | c.code[i + 1])
+}
+
 pub fn (mut c Chunk) write_op(op OpCode) int {
 	c.code << u8(op)
 	return c.code.len - 1
@@ -150,16 +155,15 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 		.context_pop, .context_init_end, .builtin_end, .deref, .write_deref {
 			0
 		}
-		.struct, .union, .call, .get_local, .set_local, .get_global, .set_global, .get_free,
-		.print {
+		.struct, .union, .call, .get_free, .print {
 			1
 		}
-		.cast {
+		.cast, .get_local, .set_local, .get_global, .set_global {
 			2
 		}
 		.addr_of {
-			// scope, slot, <w.Type enum value> (0 = boxed Value)
-			3
+			// scope u8, slot u16, <w.Type enum value> u8 (0 = boxed Value)
+			4
 		}
 		.debug, .fixed_array {
 			3

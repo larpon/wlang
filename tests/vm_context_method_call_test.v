@@ -19,14 +19,14 @@ fn test_chunk_state_of_context_method_call() {
 	assert acl.fun.chunk.code[offset + 11] == u8(OpCode.member_set)
 
 	assert acl.fun.chunk.code[offset + 12] == u8(OpCode.get_global)
-	assert acl.fun.chunk.code[offset + 14] == u8(OpCode.get_context)
-	assert acl.fun.chunk.code[offset + 15] == u8(OpCode.call)
-	assert acl.fun.chunk.code[offset + 16] == 1 // arg_count = 1 (receiver)
+	assert acl.fun.chunk.code[offset + 15] == u8(OpCode.get_context)
+	assert acl.fun.chunk.code[offset + 16] == u8(OpCode.call)
+	assert acl.fun.chunk.code[offset + 17] == 1 // arg_count = 1 (receiver)
 
-	assert acl.fun.chunk.code[offset + 17] == u8(OpCode.pop)
-	assert acl.fun.chunk.code[offset + 18] == u8(OpCode.return)
+	assert acl.fun.chunk.code[offset + 18] == u8(OpCode.pop)
+	assert acl.fun.chunk.code[offset + 19] == u8(OpCode.return)
 
-	assert acl.fun.chunk.code.len == offset + 19
+	assert acl.fun.chunk.code.len == offset + 20
 
 	asserts.call_and_run(mut av, acl, facts)!
 

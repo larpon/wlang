@@ -153,9 +153,9 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 
 	// :: = const, := = variable
 	if symbol.scope == .global {
-		c.emit_op_byte(.set_global, u8(symbol.index))
+		c.emit_op_short(.set_global, u16(symbol.index))
 	} else if symbol.scope == .local {
-		c.emit_op_byte(.set_local, u8(symbol.index))
+		c.emit_op_short(.set_local, u16(symbol.index))
 	} else {
 		panic('(${@FILE_LINE}) unsupported scope ${symbol.scope}')
 	}
@@ -273,9 +273,9 @@ fn (mut c Compiler) for_stmt_in_range(stmt ast.ForStmt) {
 	c.expr(start)
 	symbol := c.define_var(stmt.ident, is_const: false)
 	if symbol.scope == .global {
-		c.emit_op_byte(.set_global, u8(symbol.index))
+		c.emit_op_short(.set_global, u16(symbol.index))
 	} else {
-		c.emit_op_byte(.set_local, u8(symbol.index))
+		c.emit_op_short(.set_local, u16(symbol.index))
 	}
 
 	loop_start_pos := c.code_end()
@@ -296,9 +296,9 @@ fn (mut c Compiler) for_stmt_in_range(stmt ast.ForStmt) {
 	c.emit_constant(int(1))
 	c.emit_op(.add)
 	if symbol.scope == .global {
-		c.emit_op_byte(.set_global, u8(symbol.index))
+		c.emit_op_short(.set_global, u16(symbol.index))
 	} else {
-		c.emit_op_byte(.set_local, u8(symbol.index))
+		c.emit_op_short(.set_local, u16(symbol.index))
 	}
 
 	// Loop back
