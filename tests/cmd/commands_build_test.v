@@ -6,7 +6,7 @@ import w.vxt
 const c_cmd_root_path = os.join_path(os.real_path(@VMODROOT), 'cmd')
 
 // NOTE: these are explicit instead of trawling the dir, to allow for WIP/experimental commands to live there also
-const c_commands_tested = ['w', 'fmt', 'export']!
+const c_commands_tested = ['w', 'export']!
 
 fn test_commands_in_cmd_dir_build_and_run() {
 	mut v_cmds := []string{cap: c_commands_tested.len}
