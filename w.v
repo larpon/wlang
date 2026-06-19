@@ -49,7 +49,7 @@ pub const c_builtin_rune_ident = BuiltinComplexType.rune.ident()
 pub const c_builtin_void_ident = BuiltinComplexType.void.ident()
 
 pub const c_builtin_array_method_push = '__push'
-pub const c_builtin_array_method_set = 'set'
+pub const c_builtin_array_method_set = '__set'
 pub const c_builtin_array_method_pop = 'pop'
 
 pub const c_builtin_array_new_fn = '__new_array'

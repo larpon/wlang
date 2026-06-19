@@ -99,13 +99,13 @@ fn (a &array) __push(val &void) {
 	a.len = a.len + 1
 }
 
-// set sets the `array` element at index `i` to `val`.
+// __set sets the `array` element at index `i` to `val`.
 // NOTE: Used as desugar call in CAT for `arr[i] = val`.
 // TODO: should not be public
-fn (a &array) set(i int, val &void) {
+fn (a &array) __set(i int, val &void) {
 	if i < 0 || i >= a.len {
 	  // TODO: hide behind no-bounds-check
-		panic('array.set: index out of range')
+		panic('array.__set: index out of range')
 	}
 	__array_set_unsafe(a, i, val)
 }

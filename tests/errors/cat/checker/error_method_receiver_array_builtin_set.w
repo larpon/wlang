@@ -2,8 +2,8 @@ struct Item {
 	name string
 }
 
-fn (items []Item) set(i int, item Item) {
-	println('user set called')
+fn (items []Item) __set(i int, item Item) {
+	println('user __set called')
 }
 
 fn main() {

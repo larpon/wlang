@@ -305,9 +305,9 @@ fn (mut c Cat) rewrite_array_alias_init(mut code_ast ast.AST, id ast.ExprId, ini
 
 // rewrite_array_exprs desugars array syntax into AST nodes for builtin array struct operations:
 // `a := []int{}` -> `a := __new_array(0, 0, ELEM_SIZE)`
-// `a := [1, 2, 3]` -> `a := __new_array(0, 3, ELEM_SIZE)` + push calls
-// `a << elem` -> `a.push(&elem)` (when `a` is of type `array`)
-// `a[i] = elem` -> `a.set(i, &elem)`
+// `a := [1, 2, 3]` -> `a := __new_array(0, 3, ELEM_SIZE)` + __push calls
+// `a << elem` -> `a.__push(&elem)` (when `a` is of type `array`)
+// `a[i] = elem` -> `a.__set(i, &elem)`
 fn (mut c Cat) rewrite_array_exprs(mut code_ast ast.AST) {
 	elem_size := bc.c_sizeof_value
 
@@ -408,7 +408,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 								scope_id := left.scope_id
 								pos := expr.operator.pos()
 
-								// Desugar `arr << val` to `__tmp := right; arr.push(&__tmp)`
+								// Desugar `arr << val` to `__tmp := right; arr.__push(&__tmp)`
 								tmp_ident := '${c_tmp_arr_push_prefix}${counter}'
 								unsafe {
 									*counter += 1
@@ -421,8 +421,8 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 							}
 						} else if left is ast.IndexExpr || left is ast.MemberExpr {
 							// `lhs[i] << val` / `obj.field << val`, where `lhs` should be a dynamic array.
-							// NOTE: the dynamic array must be written back into `lhs` since push modifies the array.
-							// `__recv := lhs; __tmp := val; __recv.push(&__tmp); lhs = __recv`
+							// NOTE: the dynamic array must be written back into `lhs` since __push modifies the array.
+							// `__recv := lhs; __tmp := val; __recv.__push(&__tmp); lhs = __recv`
 							scope_id := code_ast.scope_id
 							key := ScopeKey.from_id(scope_id)
 							elem_type := c.infer_type_from_expr(code_ast, key, left) or {
@@ -768,7 +768,7 @@ fn (c &Cat) array_elem_layout(elem_type types.Type) (int, int) {
 	}
 }
 
-// make_array_init_stmts generates the DeclStmt + push stmts for an array initialization.
+// make_array_init_stmts generates the DeclStmt + __push stmts for an array initialization.
 // Returns a list of StmtIds to insert before the consuming statement.
 fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, scope_id string, pos w.Pos, expr ast.ArrayInitExpr, elem_size int, mut counter &int) []ast.StmtId {
 	mut stmts := []ast.StmtId{cap: 1 + expr.exprs.len * 2}
@@ -794,12 +794,12 @@ fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, sco
 	], scope_id, pos)
 	stmts << ast_decl(mut code_ast, arr_ident, call, scope_id, pos)
 
-	// Register the array variable in facts so the compiler can resolve .push() etc.
+	// Register the array variable in facts so the compiler can resolve .__push() etc.
 	c.register_array_var(arr_ident, scope_id, elem_type) or {
 		c.error_type(mut code_ast, err.msg(), pos: pos)
 	}
 
-	// For each element, generate: __tmp := elem; arr.push(&__tmp)
+	// For each element, generate: __tmp := elem; arr.__push(&__tmp)
 	for elem_expr_id in expr.exprs {
 		stmts << c.extract_array_inits_from_expr(mut code_ast, elem_expr_id, scope_id,
 			elem_size, mut counter)
@@ -821,7 +821,7 @@ fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, sco
 	return stmts
 }
 
-// register_array_var stores `arr_ident` as an `array` of `elem_type` so later stages can resolve `.push()` etc.
+// register_array_var stores `arr_ident` as an `array` of `elem_type` so later stages can resolve `.__push()` etc.
 fn (mut c Cat) register_array_var(arr_ident string, scope_id string, elem_type types.Type) ! {
 	arr_type := types.Type(types.Array{
 		value_type: elem_type
@@ -919,7 +919,7 @@ fn (mut c Cat) register_array_elem_temp(tmp_ident string, arr_ident string, scop
 	}
 }
 
-// make_array_push_stmt generates `arr.push(&tmp_ident)`
+// make_array_push_stmt generates `arr.__push(&tmp_ident)`
 fn (mut c Cat) make_array_push_stmt(mut code_ast ast.AST, arr_ident string, tmp_ident string, scope_id string, pos w.Pos) ast.StmtId {
 	c.register_array_elem_temp(tmp_ident, arr_ident, scope_id)
 	addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast, tmp_ident, scope_id,
@@ -930,7 +930,7 @@ fn (mut c Cat) make_array_push_stmt(mut code_ast ast.AST, arr_ident string, tmp_
 	return ast_expr_stmt(mut code_ast, call, pos)
 }
 
-// desugar_array_index_assign desugars `arr[i] = val`, `a[i][j] = val` into `array.set` calls.
+// desugar_array_index_assign desugars `arr[i] = val`, `a[i][j] = val` into `array.__set` calls.
 // desugar_array_index_assign returns `none` if the target is not a dynamic array.
 fn (mut c Cat) desugar_array_index_assign(mut code_ast ast.AST, expr ast.AssignExpr, mut counter &int) ?[]ast.StmtId {
 	left_expr := code_ast.expr(expr.left)
@@ -1000,7 +1000,7 @@ fn (mut c Cat) desugar_array_index_assign(mut code_ast ast.AST, expr ast.AssignE
 	return none
 }
 
-// make_array_set_stmt generates `arr.set(i, &tmp_ident)`.
+// make_array_set_stmt generates `arr.__set(i, &tmp_ident)`.
 fn (mut c Cat) make_array_set_stmt(mut code_ast ast.AST, arr_ident string, index_expr ast.ExprId, tmp_ident string, scope_id string, pos w.Pos) ast.StmtId {
 	c.register_array_elem_temp(tmp_ident, arr_ident, scope_id)
 	addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast, tmp_ident, scope_id,

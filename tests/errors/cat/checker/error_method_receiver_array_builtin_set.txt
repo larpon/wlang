@@ -1,5 +1,5 @@
-error_method_receiver_array_builtin_set.w:5:1: error: method "set" on `[]Item` shadowing of builtin method `array.set` is not allowed
-fn (items []Item) set(i int, item Item) {
+error_method_receiver_array_builtin_set.w:5:1: error: method "__set" on `[]Item` shadowing of builtin method `array.__set` is not allowed
+fn (items []Item) __set(i int, item Item) {
 ~~
 details:
-`array.set` is used internally for `arr[i] = val`
+`array.__set` is used internally for `arr[i] = val`

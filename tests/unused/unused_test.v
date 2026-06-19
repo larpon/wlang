@@ -264,7 +264,7 @@ fn test_unused_simple() {
 				decl_stmt: 34
 			}
 			asserts: fn (r CompileResult) {
-				for method in ['__push', 'pop', 'insert', 'delete', 'set'] {
+				for method in ['__push', 'pop', 'insert', 'delete', '__set'] {
 					assert !body_has_decl(r, 'global.array.${method}', .method)
 				}
 			}
