@@ -86,8 +86,11 @@ pub fn (dl DataLayout) size_of(t types.Type) int {
 			}
 			round_up(max, dl.align_of(base))
 		}
+		types.Deferred, types.TRef {
+			panic('(${@FILE_LINE}) size_of of unresolved type "${base.debug()}" it should have been resolved before hitting this notice')
+		}
 		else {
-			// Array, Map, FnType, Void, Nil, Deferred, TRef, Err: reference/boxed or other
+			// Array, Map, FnType, Void, Nil, Err: reference/boxed or other
 			// TODO: inline dynamic array/map ??
 			int(dl.pointer_size)
 		}
@@ -143,6 +146,9 @@ pub fn (dl DataLayout) align_of(t types.Type) int {
 				}
 			}
 			max
+		}
+		types.Deferred, types.TRef {
+			panic('(${@FILE_LINE}) align_of of unresolved type "${base.debug()}" it should have been resolved before hitting this notice')
 		}
 		else {
 			int(dl.pointer_align)

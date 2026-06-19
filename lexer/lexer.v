@@ -45,6 +45,8 @@ mut:
 	lexeme string
 	prev   token.Token
 	stats  Stats
+	// TODO: make a scope syntax for these instead: $c libsdl { #include ...; #ldflag ...; #define ... }
+	pending_flag_line bool
 pub:
 	config Config
 	buffer []u8
@@ -123,6 +125,10 @@ pub fn (mut l Lexer) lex() token.Token {
 		l.prev = $res()
 	}
 	l.lexeme = ''
+	if l.pending_flag_line {
+		l.pending_flag_line = false
+		return l.flag_line()
+	}
 	for !l.done() {
 		ch := l.next()
 		pos := l.pos()
@@ -453,6 +459,7 @@ pub fn (mut l Lexer) identifier() token.Token {
 			match l.lexeme {
 				'load' { l.stats.comptime_load_count++ }
 				'import' { l.stats.comptime_import_count++ }
+				'flag' { l.pending_flag_line = l.prev.kind == .dollar }
 				else {}
 			}
 			token.Kind.ident
@@ -476,6 +483,7 @@ pub fn (mut l Lexer) identifier() token.Token {
 			match l.lexeme {
 				'load' { l.stats.comptime_load_count++ }
 				'import' { l.stats.comptime_import_count++ }
+				'flag' { l.pending_flag_line = l.prev.kind == .dollar }
 				else {}
 			}
 			token.Kind.ident
@@ -486,6 +494,22 @@ pub fn (mut l Lexer) identifier() token.Token {
 	}
 	l.error('${@FILE_LINE} unknown identifier "${l.lexeme}"', pos)
 	return token.make(.error, '', l.pos())
+}
+
+// TODO: make a scope syntax for these instead: $c libsdl { #include ...; #ldflag ...; #define ... }
+pub fn (mut l Lexer) flag_line() token.Token {
+	pos := l.pos()
+	mut s := ''
+	for !l.done() {
+		ch := l.next()
+		if ch == `\n` {
+			l.col = 0
+			l.line++
+			break
+		}
+		s += ch.ascii_str()
+	}
+	return token.make(.string, s.trim_space(), pos)
 }
 
 pub fn (mut l Lexer) inline_comment() token.Token {

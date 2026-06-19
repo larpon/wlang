@@ -319,6 +319,8 @@ pub enum CompileTimeIdent {
 	eprintln       // $eprintln(<expr>) prints expr to stderr at compile time, node is removed
 	eprint         // $eprint(<expr>) prints expr to stderr (no newline) at compile time, node is removed
 	error          // $error('<message>') emits a compile error, node is removed
+	// TODO: make a scope syntax for these instead: $c libsdl { #include ...; #ldflag ...; #define ... }
+	flag // $flag .c|.c-ld <lib> <text> records C/linker flags for an FFI library
 }
 
 pub const c_comptime_foreign_ident = '${CompileTimeIdent.foreign}'
@@ -333,6 +335,11 @@ pub enum FFILibType {
 	system
 	user
 	_end_ // NOTE: _end_ is a marker/count
+}
+
+pub enum Backend {
+	vm // software bytecode VM (default)
+	c  // C99 transpiler (cgen)
 }
 
 pub type InputId = u16

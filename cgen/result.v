@@ -1,0 +1,131 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+module cgen
+
+import strings
+import w.ast
+import w.types
+
+fn is_opt_res(t types.Type) bool {
+	return t is types.OptionType || t is types.ResultType
+}
+
+fn (mut g Gen) result_type_name(inner_in types.Type) string {
+	inner := g.resolve_type(inner_in)
+	id := if inner is types.Void { 'void' } else { mangle('', g.c_type(inner)) }
+	name := 'w_res_${id}'
+	if !g.emitted[name] {
+		g.emitted[name] = true
+		if inner !is types.Void {
+			g.ensure_type_emitted(inner)
+		}
+		mut sb := strings.new_builder(128)
+		sb.writeln('typedef struct ${name} {')
+		sb.writeln('\tuint8_t __state;')
+		sb.writeln('\tw_IError __err;')
+		if inner !is types.Void {
+			sb.writeln('\t${g.c_decl(inner, '__val')};')
+		}
+		sb.writeln('} ${name};')
+		g.types_b.writeln(sb.str())
+	}
+	return name
+}
+
+fn (mut g Gen) cur_result_name() ?string {
+	rt := g.cur_ret or { return none }
+	if rt is types.OptionType {
+		return g.result_type_name(rt.value_type)
+	}
+	if rt is types.ResultType {
+		return g.result_type_name(rt.value_type)
+	}
+	return none
+}
+
+fn (mut g Gen) gen_result_return(mut b strings.Builder, stmt ast.ReturnStmt, rt types.Type) {
+	name := g.result_type_name(rt.unwrap_option_result())
+	if stmt.expr == ast.c_nothing {
+		g.line(mut b, 'return (${name}){ .__state = 2 };')
+		return
+	}
+	expr := g.a.expr(stmt.expr)
+	if expr.is_none() {
+		g.line(mut b, 'return (${name}){ .__state = 2 };')
+		return
+	}
+	if expr.is_error_call(g.a) {
+		g.line(mut b, 'return (${name}){ .__state = 1, .__err = ${g.gen_expr(stmt.expr)} };')
+		return
+	}
+
+	if expr is ast.CallExpr {
+		if crt := g.call_return_type(expr) {
+			if is_opt_res(crt) {
+				g.line(mut b, 'return ${g.gen_call_raw(expr)};')
+				return
+			}
+		}
+	}
+	g.line(mut b, 'return (${name}){ .__state = 0, .__val = ${g.gen_expr(stmt.expr)} };')
+}
+
+fn (mut g Gen) try_unwrap_decl(mut b strings.Builder, s ast.DeclStmt) bool {
+	if s.value == ast.c_nothing {
+		return false
+	}
+	val := g.a.expr(s.value)
+	if val !is ast.CallExpr {
+		return false
+	}
+	call := val as ast.CallExpr
+	if !call.propagate && call.or_block == ast.c_nothing {
+		return false
+	}
+	crt := g.call_return_type(call) or { return false }
+	if !is_opt_res(crt) {
+		return false
+	}
+	inner := crt.unwrap_option_result()
+	res_name := g.result_type_name(inner)
+	tmp := g.new_tmp()
+	g.line(mut b, '${res_name} ${tmp} = ${g.gen_call_raw(call)};')
+	mut name := mangle(c_prefix_var, s.ident)
+	is_ignore := s.ident == '_'
+	if !is_ignore {
+		g.line(mut b, '${g.c_decl(inner, name)};')
+	} else {
+		name = '(void)0'
+	}
+	if call.propagate {
+		g.emit_propagate(mut b, tmp)
+		if !is_ignore {
+			g.line(mut b, '${name} = ${tmp}.__val;')
+		}
+		return true
+	}
+	// `or { ... }` block.
+	g.line(mut b, 'if (${tmp}.__state != 0) {')
+	g.indent++
+	g.line(mut b, 'w_IError wv_err = ${tmp}.__err;')
+	assign := if is_ignore { '' } else { name }
+	g.gen_branch_body(mut b, call.or_block, assign)
+	g.indent--
+	g.line(mut b, '} else {')
+	g.indent++
+	if !is_ignore {
+		g.line(mut b, '${name} = ${tmp}.__val;')
+	}
+	g.indent--
+	g.line(mut b, '}')
+	return true
+}
+
+fn (mut g Gen) emit_propagate(mut b strings.Builder, tmp string) {
+	if cur := g.cur_result_name() {
+		g.line(mut b, 'if (${tmp}.__state != 0) return (${cur}){ .__state = ${tmp}.__state, .__err = ${tmp}.__err };')
+	} else {
+		// TODO: native W printing...
+		g.line(mut b, 'if (${tmp}.__state != 0) { fprintf(stderr, "%.*s\\n", (int)${tmp}.__err.message.len, ${tmp}.__err.message.str); exit(1); }')
+	}
+}

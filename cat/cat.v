@@ -35,9 +35,10 @@ pub struct FinalizeConfig {
 @[params]
 pub struct CatConfig {
 pub:
-	wtrace w.Trace
-	facts  &Facts
-	layout target.DataLayout = target.host_64
+	wtrace  w.Trace
+	facts   &Facts
+	layout  target.DataLayout = target.host_64
+	backend w.Backend
 }
 
 struct ComptimeState {
@@ -62,6 +63,7 @@ mut:
 	checker         Checker
 	eval            ComptimeEval
 	layout          target.DataLayout
+	backend         w.Backend
 	desugar_counter int // counter to avoid collisions with e.g. temp vars written in array and map desugaring
 }
 
@@ -90,9 +92,10 @@ fn (mut c Cat) merge_and_restore_key(src &Facts) ! {
 
 pub fn make(config CatConfig) Cat {
 	return Cat{
-		facts:  config.facts
-		wtrace: config.wtrace
-		layout: config.layout
+		facts:   config.facts
+		wtrace:  config.wtrace
+		layout:  config.layout
+		backend: config.backend
 	}
 }
 

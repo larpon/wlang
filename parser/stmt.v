@@ -1403,6 +1403,22 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 		)
 	}
 
+	if compile_time_ident == .flag {
+		// TODO: make a scope syntax for these instead: $c libsdl { #include ...; #ldflag ...; #define ... }
+		line_tok := p.cur()
+		p.expect(.string) or {
+			return p.error_stmt('(${@FILE_LINE}) `\$flag` expects `<.c|.c-ld> <lib> <text>`',
+				pos: start_pos
+			)
+		}
+		if p.mode == .normal {
+			p.record_flag_directive(line_tok.lexeme, start_pos)
+		}
+		return p.ast.make_stmt(ast.SemicolonStmt{
+			pos: start_pos
+		})
+	}
+
 	// Expression-level compile-time constructs: back up parser to before `$`
 	// and parse as an ExprStmt wrapping a CompTimeExpr.
 	if compile_time_ident == .sizeof {
@@ -1490,7 +1506,7 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 			.println, .print, .eprintln, .eprint { p.facts.stats.comptime.println_stmt++ }
 			.error { p.facts.stats.comptime.error_stmt++ }
 			.foreign {}
-			.run, .system_library, .library, .sizeof {}
+			.run, .system_library, .library, .sizeof, .flag {}
 		}
 		if p.state.depth > 0 && p.state.decl_stack.len > 0 {
 			mut decl_data := p.state.decl_stack.pop()
@@ -1505,4 +1521,28 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 		stmt:     stmt
 		scope_id: p.facts.cur_scope_id()
 	})
+}
+
+fn (mut p Parser) record_flag_directive(line string, pos w.Pos) {
+	// TODO: make a scope syntax for these instead: $c libsdl { #include ...; #ldflag ...; #define ... }
+	rest := line.trim_space()
+	sp1 := rest.index(' ') or {
+		p.error('(${@FILE_LINE}) `\$flag` expects `<.c|.c-ld> <lib> <text>`', pos: pos)
+		return
+	}
+	category := rest[..sp1].trim_left('.')
+	if category !in ['c', 'c-ld'] {
+		p.error('(${@FILE_LINE}) `\$flag` category must be `.c` or `.c-ld`, got `${rest[..sp1]}`',
+			pos: pos
+		)
+		return
+	}
+	after_cat := rest[sp1 + 1..].trim_left(' ')
+	sp2 := after_cat.index(' ') or {
+		p.error('(${@FILE_LINE}) `\$flag ${rest[..sp1]}` expects `<lib> <text>`', pos: pos)
+		return
+	}
+	lib := after_cat[..sp2]
+	text := after_cat[sp2 + 1..].trim_space()
+	p.facts.record_c_flag(category, lib, text)
 }

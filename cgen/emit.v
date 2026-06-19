@@ -1,0 +1,569 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+module cgen
+
+import strings
+import w
+import w.ast
+import w.types
+import w.cat
+import w.facts as _ { ScopeKey }
+
+fn (mut g Gen) line(mut b strings.Builder, s string) {
+	for _ in 0 .. g.indent {
+		b.write_string('\t')
+	}
+	b.writeln(s)
+}
+
+fn (mut g Gen) new_tmp() string {
+	g.tmp++
+	return '__t${g.tmp}'
+}
+
+fn (mut g Gen) infer(id ast.ExprId) types.Type {
+	e := g.a.expr(id)
+	match e {
+		ast.IdentExpr {
+			if lt := g.local_types[e.value] {
+				return g.resolve_type(lt)
+			}
+			if gt := g.global_types[e.value] {
+				return g.resolve_type(gt)
+			}
+		}
+		ast.BasicLitExpr {
+			// A C string literal `c'...'` is a `&char`, not a `string`.
+			if e.kind == .cstring {
+				return types.Type(types.Primitive{
+					type: .char
+					refs: 1
+				})
+			}
+		}
+		ast.ArrayInitExpr {
+			if e.is_fixed {
+				return types.Type(g.fixed_array_type(e))
+			}
+		}
+		ast.GroupExpr {
+			return g.infer(e.expr)
+		}
+		ast.CastExpr {
+			return g.resolve_type(e.type)
+		}
+		ast.PrefixExpr {
+			match e.operator.lexeme {
+				'*' { return g.infer(e.right).unref() }
+				'&' { return g.infer(e.right).ref() }
+				'!' { return types.Type(types.primitive(.bool)) }
+				else { return g.infer(e.right) }
+			}
+		}
+		ast.InfixExpr {
+			if e.operator.kind in [.eq, .ne, .gt, .lt, .ge, .le, .and, .or] {
+				return types.Type(types.primitive(.bool))
+			}
+			lt := g.infer(e.left)
+			if !lt.is_unknown() {
+				return cat.combine_arithmetic_types(lt, g.infer(e.right))
+			}
+		}
+		ast.IndexExpr {
+			lt := g.infer(e.left).unwrap_alias()
+			base := lt.with_refs(0)
+			if base is types.Array {
+				return g.resolve_type(base.value_type)
+			}
+			if base is types.FixedArray {
+				return g.resolve_type(base.value_type)
+			}
+			if base is types.Map {
+				return g.resolve_type(base.value_type)
+			}
+			if lt.is_ref() {
+				return lt.unref()
+			}
+		}
+		ast.MemberExpr {
+			lt := g.infer(e.left).unwrap_alias().with_refs(0)
+			if lt is types.Struct {
+				if lt.has_field(e.ident) {
+					return g.resolve_type(lt.get_field_type(e.ident))
+				}
+			} else if lt is types.Union {
+				if lt.has_field(e.ident) {
+					return g.resolve_type(lt.get_field_type(e.ident))
+				}
+			}
+		}
+		ast.CallExpr {
+			if rt := g.call_return_type(e) {
+				return g.resolve_type(rt)
+			}
+		}
+		else {}
+	}
+	mut t := g.cat.infer_type_from_expr(g.a, ScopeKey.from_id(g.cur_scope), e) or {
+		types.c_type_unknown
+	}
+	return g.resolve_type(t.default_type())
+}
+
+fn (mut g Gen) call_return_type(e ast.CallExpr) ?types.Type {
+	callee := g.a.expr(e.callee)
+	mut key := ''
+	if callee is ast.IdentExpr {
+		key = g.resolve_fn_key(callee.value, callee.scope_id) or { return none }
+	} else if callee is ast.MemberExpr {
+		left_t := g.infer(callee.left).unwrap_alias()
+		if k := g.method_key_for(left_t, callee.ident) {
+			key = k
+		}
+		if key == '' {
+			left := g.a.expr(callee.left)
+			if left is ast.IdentExpr {
+				mod_cand := 'global.${left.value}.${callee.ident}'
+				if g.fn_keys[mod_cand] {
+					key = mod_cand
+				}
+			}
+		}
+		if key == '' {
+			return none
+		}
+	} else {
+		return none
+	}
+	fe := g.find_fn(key) or { return none }
+	return fe.return_type
+}
+
+fn (g &Gen) effective_param_type(fe ast.FnExpr, i int) types.Type {
+	pt := fe.params[i].type
+	if i == 0 && fe.is_method {
+		rt := g.resolve_type(pt)
+		base := rt.unwrap_alias()
+		if !rt.is_ref() && (base is types.Map || base is types.Array) {
+			return rt.ref()
+		}
+	}
+	return pt
+}
+
+fn (g &Gen) resolve_fn_key(ident string, scope_id string) ?string {
+	parts := scope_id.split('.')
+	for i := parts.len; i >= 1; i-- {
+		cand := '${parts[..i].join('.')}.${ident}'
+		if g.fn_keys[cand] {
+			return cand
+		}
+	}
+	return none
+}
+
+fn (g &Gen) foreign_lib_has_include(lib string) bool {
+	// TODO: make a scope syntax for these instead: $c libsdl { #include ...; #ldflag ...; #define ... }
+	for f in g.facts.c_flags {
+		if f.category == 'c' && (f.lib == lib || f.lib == 'self')
+			&& f.text.trim_space().starts_with('#include') {
+			return true
+		}
+	}
+	return false
+}
+
+fn (g &Gen) foreign_lib_is_user(lib string, scope_id string) bool {
+	v, _ := g.facts.find_var(lib, ScopeKey.from_id(scope_id))
+	if vv := v {
+		t := vv.type
+		if t is types.FFILib {
+			return t.type == .user
+		}
+	}
+	return false
+}
+
+fn (mut g Gen) emit_global_decl(s ast.DeclStmt) {
+	g.local_types = map[string]types.Type{}
+	g.ref_params = map[string]bool{}
+	if s.ident == w.c_ignore_ident {
+		return
+	}
+
+	if foreign := s.foreign {
+		sym := if foreign.symbol != '' { foreign.symbol } else { s.ident }
+		mut ct := if s.type_hint.is_unknown() { c_ty_i32 } else { g.c_type(s.type_hint) }
+		if g.foreign_vars[s.ident].symbol == '' {
+			g.foreign_vars[s.ident] = ForeignVar{
+				symbol:    sym
+				is_getter: foreign.is_getter
+				ctype:     ct
+			}
+			if foreign.is_getter {
+				g.protos.writeln('extern ${ct}* ${sym}(void);')
+			} else {
+				g.protos.writeln('extern ${ct} ${sym};')
+			}
+		}
+		return
+	}
+	t := g.decl_type(s)
+	if t is types.FFILib {
+		return
+	}
+	name := mangle(c_prefix_var, s.ident)
+	if g.emitted['G:${name}'] {
+		return
+	}
+	g.emitted['G:${name}'] = true
+	if !t.is_unknown() {
+		g.global_types[s.ident] = t
+	}
+	g.globals.writeln('${g.c_decl(t, name)};')
+	// Initialise in the program body (should preserve W evaluation order).
+	if s.value != ast.c_nothing {
+		g.cur_scope = s.scope_id
+		g.indent = 1
+		g.line(mut g.init_b, '${name} = ${g.gen_expr(s.value)};')
+		g.indent = 0
+	}
+}
+
+fn (mut g Gen) emit_fn(ident string, fe ast.FnExpr) {
+	key := fe.scope_id()
+	cname := mangle(c_prefix_fn, key)
+	if foreign := fe.foreign {
+		if g.foreign_lib_is_user(foreign.lib, fe.scope_id)
+			&& !g.foreign_lib_has_include(foreign.lib) {
+			sym := if foreign.symbol != '' { foreign.symbol } else { fe.ident }
+			if !g.emitted['F:${sym}'] {
+				g.emitted['F:${sym}'] = true
+				ret := if rt := fe.return_type { g.c_type(rt) } else { c_ty_void }
+				mut ps := []string{}
+				for p in fe.params {
+					ps << g.c_type(p.type)
+				}
+				pstr := if ps.len == 0 { c_ty_void } else { ps.join(', ') }
+				g.protos.writeln('extern ${ret} ${sym}(${pstr});')
+			}
+		}
+		return
+	}
+	if g.emitted[cname] {
+		return
+	}
+	g.emitted[cname] = true
+	g.local_types = map[string]types.Type{}
+	g.ref_params = map[string]bool{}
+	ret := if rt := fe.return_type {
+		if is_opt_res(rt) { g.result_type_name(rt.unwrap_option_result()) } else { g.c_type(rt) }
+	} else {
+		c_ty_void
+	}
+	mut params := []string{}
+	for i, p in fe.params {
+		pt := g.effective_param_type(fe, i)
+		params << g.c_decl(pt, mangle(c_prefix_var, p.ident))
+		g.local_types[p.ident] = g.resolve_type(pt)
+
+		if pt.is_ref() && !p.type.is_ref() {
+			g.ref_params[p.ident] = true
+		}
+	}
+	pstr := if params.len == 0 { c_ty_void } else { params.join(', ') }
+	sig := '${ret} ${cname}(${pstr})'
+	g.protos.writeln('${sig};')
+	g.fns.writeln('${sig} {')
+	saved_ret := g.cur_ret
+	saved_scope := g.cur_scope
+	g.cur_ret = fe.return_type
+	g.cur_scope = key
+	g.indent = 1
+	body := g.a.stmt(fe.body)
+	if body is ast.BlockStmt {
+		for sid in body.body {
+			g.gen_stmt(mut g.fns, sid)
+		}
+	}
+	g.indent = 0
+	g.cur_ret = saved_ret
+	g.cur_scope = saved_scope
+	g.fns.writeln('}')
+}
+
+fn (mut g Gen) gen_stmt(mut b strings.Builder, id ast.StmtId) {
+	stmt := g.a.stmt(id)
+	match stmt {
+		ast.BlockStmt {
+			if stmt.is_scoped {
+				g.line(mut b, '{')
+				g.indent++
+			}
+			for sid in stmt.body {
+				g.gen_stmt(mut b, sid)
+			}
+			if stmt.is_scoped {
+				g.indent--
+				g.line(mut b, '}')
+			}
+		}
+		ast.DeclStmt {
+			g.gen_decl_stmt(mut b, stmt)
+		}
+		ast.ExprStmt {
+			e := g.a.expr(stmt.expr)
+			if e is ast.IfExpr {
+				g.gen_if(mut b, e, '')
+			} else {
+				g.line(mut b, '${g.gen_expr(stmt.expr)};')
+			}
+		}
+		ast.ReturnStmt {
+			if rt := g.cur_ret {
+				if is_opt_res(rt) {
+					g.gen_result_return(mut b, stmt, rt)
+					return
+				}
+			}
+			if stmt.expr == ast.c_nothing {
+				g.line(mut b, 'return;')
+			} else {
+				g.line(mut b, 'return ${g.gen_expr(stmt.expr)};')
+			}
+		}
+		ast.PrintStmt {
+			g.gen_print(mut b, stmt)
+		}
+		ast.ForStmt {
+			g.gen_for(mut b, stmt)
+		}
+		ast.BreakStmt {
+			g.line(mut b, 'break;')
+		}
+		ast.ContinueStmt {
+			g.line(mut b, 'continue;')
+		}
+		ast.AssertStmt {
+			g.line(mut b, 'if (!(${g.gen_expr(stmt.expr)})) { fprintf(stderr, "W assert failed\\n"); exit(1); }')
+		}
+		ast.ContextPushStmt {
+			g.line(mut b, '{ ${c_ty_context} __saved_ctx = ${c_ctx_global};')
+			g.indent++
+			g.gen_stmt(mut b, stmt.body)
+			g.indent--
+			g.line(mut b, '${c_ctx_global} = __saved_ctx; }')
+		}
+		ast.DeferStmt {
+			// TODO: proper scoped/function defer ordering. emit inline for now
+			g.gen_stmt(mut b, stmt.body)
+		}
+		ast.SemicolonStmt, ast.MarkStmt, ast.ErrorStmt {}
+		else {
+			g.line(mut b, '/* TODO stmt: ${stmt.type_name()} */')
+		}
+	}
+}
+
+fn (mut g Gen) decl_type(s ast.DeclStmt) types.Type {
+	if !s.type_hint.is_unknown() {
+		return g.resolve_type(s.type_hint)
+	}
+	ti := g.infer(s.value)
+
+	if !ti.is_unknown() && !g.is_bare_collection_struct(ti) {
+		return ti
+	}
+	var_opt, _ := g.facts.find_var(s.ident, ScopeKey.from_id(s.scope_id))
+	if v := var_opt {
+		rt := g.resolve_type(v.type)
+		if !rt.is_unknown() && rt !is types.Deferred {
+			return rt
+		}
+	}
+	return ti
+}
+
+fn (g &Gen) is_bare_collection_struct(t types.Type) bool {
+	base := t.unwrap_alias().with_refs(0)
+	if base is types.Struct {
+		return base.ident in [w.c_builtin_array_ident, w.c_builtin_map_ident]
+	}
+	return false
+}
+
+fn (mut g Gen) gen_decl_stmt(mut b strings.Builder, s ast.DeclStmt) {
+	if s.foreign != none {
+		return
+	}
+	if g.try_unwrap_decl(mut b, s) {
+		return
+	}
+	t := g.decl_type(s)
+	if s.ident == w.c_ignore_ident {
+		if s.value != ast.c_nothing {
+			g.line(mut b, '(void)(${g.gen_expr(s.value)});')
+		}
+		return
+	}
+	name := mangle(c_prefix_var, s.ident)
+	if !t.is_unknown() {
+		g.local_types[s.ident] = t
+	}
+	if s.value == ast.c_nothing {
+		g.line(mut b, '${g.c_decl(t, name)};')
+		return
+	}
+	g.line(mut b, '${g.c_decl(t, name)} = ${g.gen_expr(s.value)};')
+}
+
+fn (mut g Gen) gen_if(mut b strings.Builder, e ast.IfExpr, assign_to string) {
+	// `if x := opt_or_result() { ... } else { ... }` (option/result unwrap).
+	if e.unwrap_ident != '' {
+		g.gen_if_unwrap(mut b, e, assign_to)
+		return
+	}
+	// NOTE: `match` is lowered by CAT to full boolean `cond`s (like the VM)
+	g.line(mut b, 'if (${g.gen_expr(e.cond)}) {')
+	g.indent++
+	g.gen_branch_body(mut b, e.body, assign_to)
+	g.indent--
+	for elif in e.elseif {
+		g.line(mut b, '} else if (${g.gen_expr(elif.cond)}) {')
+		g.indent++
+		g.gen_branch_body(mut b, elif.body, assign_to)
+		g.indent--
+	}
+	if e.else != ast.c_nothing {
+		g.line(mut b, '} else {')
+		g.indent++
+		g.gen_branch_body(mut b, e.else, assign_to)
+		g.indent--
+	}
+	g.line(mut b, '}')
+}
+
+// gen_branch_body emits a branch block. When `assign_to` is set, the branch's trailing
+// expression value is assigned to it (if-expression form).
+fn (mut g Gen) gen_branch_body(mut b strings.Builder, body_id ast.StmtId, assign_to string) {
+	body := g.a.stmt(body_id)
+	if assign_to == '' {
+		g.gen_stmt(mut b, body_id)
+		return
+	}
+	if body is ast.BlockStmt {
+		for i, sid in body.body {
+			last := i == body.body.len - 1
+			st := g.a.stmt(sid)
+			if last && st is ast.ExprStmt {
+				g.line(mut b, '${assign_to} = ${g.gen_expr(st.expr)};')
+			} else {
+				g.gen_stmt(mut b, sid)
+			}
+		}
+	}
+}
+
+// gen_if_unwrap emits `if x := opt() { body } else { else }`.
+fn (mut g Gen) gen_if_unwrap(mut b strings.Builder, e ast.IfExpr, assign_to string) {
+	cond := g.a.expr(e.cond)
+	inner := if cond is ast.CallExpr {
+		crt := g.call_return_type(cond) or { types.c_type_unknown }
+		crt.unwrap_option_result()
+	} else {
+		g.infer(e.cond).unwrap_option_result()
+	}
+	res := g.result_type_name(inner)
+	tmp := g.new_tmp()
+	cond_c := if cond is ast.CallExpr { g.gen_call_raw(cond) } else { g.gen_expr(e.cond) }
+	g.line(mut b, '${res} ${tmp} = ${cond_c};')
+	g.line(mut b, 'if (${tmp}.__state == 0) {')
+	g.indent++
+	if e.unwrap_ident != '_' {
+		g.line(mut b, '${g.c_decl(inner, mangle(c_prefix_var, e.unwrap_ident))} = ${tmp}.__val;')
+	}
+	g.gen_branch_body(mut b, e.body, assign_to)
+	g.indent--
+	if e.else != ast.c_nothing {
+		g.line(mut b, '} else {')
+		g.indent++
+		g.gen_branch_body(mut b, e.else, assign_to)
+		g.indent--
+	}
+	g.line(mut b, '}')
+}
+
+// inline_stmt writes a `for` init statement (decl/expr) without a trailing `;` or newline.
+fn (mut g Gen) inline_stmt(id ast.StmtId) string {
+	st := g.a.stmt(id)
+	match st {
+		ast.DeclStmt {
+			t := g.decl_type(st)
+			if !t.is_unknown() {
+				g.local_types[st.ident] = t
+			}
+			name := mangle(c_prefix_var, st.ident)
+			if st.value == ast.c_nothing {
+				return g.c_decl(t, name)
+			}
+			return '${g.c_decl(t, name)} = ${g.gen_expr(st.value)}'
+		}
+		ast.ExprStmt {
+			return g.gen_expr(st.expr)
+		}
+		else {
+			return ''
+		}
+	}
+}
+
+fn (mut g Gen) gen_for(mut b strings.Builder, s ast.ForStmt) {
+	match s.style {
+		.while {
+			cond := if s.cond == ast.c_nothing { 'true' } else { g.gen_expr(s.cond) }
+			g.line(mut b, 'while (${cond}) {')
+			g.indent++
+			g.gen_for_body(mut b, s.body)
+			g.indent--
+			g.line(mut b, '}')
+		}
+		.for {
+			init_s := if s.init == ast.c_nothing { '' } else { g.inline_stmt(s.init) }
+			cond_s := if s.cond == ast.c_nothing { '' } else { g.gen_expr(s.cond) }
+			incr_s := if s.incr == ast.c_nothing { '' } else { g.gen_expr(s.incr) }
+			g.line(mut b, 'for (${init_s}; ${cond_s}; ${incr_s}) {')
+			g.indent++
+			g.gen_for_body(mut b, s.body)
+			g.indent--
+			g.line(mut b, '}')
+		}
+		.for_in_range {
+			ident := if s.ident == w.c_ignore_ident {
+				g.new_tmp()
+			} else {
+				mangle(c_prefix_var, s.ident)
+			}
+			start_t := g.infer(s.cond)
+			ct := g.c_type(start_t)
+			g.line(mut b, 'for (${ct} ${ident} = ${g.gen_expr(s.cond)}; ${ident} < ${g.gen_expr(s.incr)}; ${ident}++) {')
+			g.indent++
+			g.gen_for_body(mut b, s.body)
+			g.indent--
+			g.line(mut b, '}')
+		}
+		.for_in_array {
+			g.line(mut b, '/* TODO for_in_array (should be desugared) */')
+		}
+	}
+}
+
+fn (mut g Gen) gen_for_body(mut b strings.Builder, body_id ast.StmtId) {
+	body := g.a.stmt(body_id)
+	if body is ast.BlockStmt {
+		for sid in body.body {
+			g.gen_stmt(mut b, sid)
+		}
+	} else {
+		g.gen_stmt(mut b, body_id)
+	}
+}

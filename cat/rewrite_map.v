@@ -308,7 +308,32 @@ fn (c &Cat) map_field_bytes(rt types.Type) int {
 	if wt := rt.native_scalar_wtype() {
 		return c.layout.size_of(types.primitive(wt))
 	}
-	return bc.c_sizeof_value
+	return match c.backend {
+		.c {
+			c.c_inline_size(rt)
+		}
+		.vm {
+			bc.c_sizeof_value
+		}
+	}
+}
+
+fn (c &Cat) c_inline_size(rt types.Type) int {
+	gkey := ScopeKey.from_id(w.c_global_ident)
+	mut t := rt
+	if rt is types.Map {
+		st, _ := c.facts.find_type(w.c_builtin_map_ident, gkey)
+		if s := st {
+			t = s
+		}
+	} else if rt is types.Array {
+		st, _ := c.facts.find_type(w.c_builtin_array_ident, gkey)
+		if s := st {
+			t = s
+		}
+	}
+	resolved := c.facts.resolve_type(t, gkey, nested: true, alias: true, ptr: false)
+	return c.layout.size_of(resolved)
 }
 
 // map_key_kind returns the `key_kind` tag for `__new_map` given the (resolved) key type.

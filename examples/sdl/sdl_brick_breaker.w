@@ -19,12 +19,20 @@
 libsdl :: $library './libSDL3.so'
 libc :: $system_library 'libc'
 
+// TODO: make a scope syntax for these instead: $c libsdl { #include ...; #ldflag ...; #define ... }
+$flag .c libsdl #include <SDL3/SDL.h>
+$flag .c-ld libsdl #flag -lSDL3
+
 // ---------------- SDL bindings ----------------
 
+@[foreign: libsdl]
 struct SDL_Window {}
+@[foreign: libsdl]
 struct SDL_Renderer {}
+@[foreign: libsdl]
 struct SDL_AudioStream {}
 
+@[foreign: libsdl]
 struct SDL_FRect {
 	x f32
 	y f32
@@ -44,6 +52,7 @@ enum SDL_AudioFormat {
 	f32be   = 0x9120 // 32-bit float samples, big-endian
 }
 
+@[foreign: libsdl]
 struct SDL_AudioSpec {
 	format   SDL_AudioFormat
 	channels int

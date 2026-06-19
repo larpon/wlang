@@ -60,6 +60,8 @@ runtime string interpolation should not be done in the VM. add a CAT rewrite/des
 
 ### Next up TODO
 
+* default memory Allocator should be a "temp" arena Allocator, just like in Jai...
+* Let CAT rewrites always pass array and map by-reference to avoid duplicate work in VM / C transpiler?
 * A faster scope / scope_id system ...
 * rename `fn (a &array) push(val &void)` to `__push` ..
 * rename `cmd/w.v` / `cmd/w` to `cmd/wlang`

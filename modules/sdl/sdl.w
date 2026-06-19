@@ -1,5 +1,10 @@
 libsdl :: $library './libSDL3.so'
 
+// TODO: make a scope syntax for these instead: $c libsdl { #include ...; #ldflag ...; #define ... }
+$flag .c libsdl #include <SDL3/SDL.h>
+$flag .c-ld libsdl #flag -lSDL3
+
+@[foreign: libsdl]
 struct SDL_Window {} // opaque type
 
 fn SDL_Init(flags u32) bool $foreign libsdl

@@ -758,7 +758,14 @@ fn (c &Cat) array_elem_layout(elem_type types.Type) (int, int) {
 	if wt := elem_type.native_scalar_wtype() {
 		return c.layout.size_of(types.primitive(wt)), bc.encode_wtype_int_value(wt)
 	}
-	return bc.c_sizeof_value, bc.encode_wtype_int_value(w.Type.unknown)
+	return match c.backend {
+		.c {
+			c.c_inline_size(elem_type), bc.encode_wtype_int_value(w.Type.unknown)
+		}
+		.vm {
+			bc.c_sizeof_value, bc.encode_wtype_int_value(w.Type.unknown)
+		}
+	}
 }
 
 // make_array_init_stmts generates the DeclStmt + push stmts for an array initialization.

@@ -1,0 +1,338 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+module cgen
+
+import w
+import w.ast
+import w.types
+import w.facts as _ { ScopeKey }
+
+// resolve_type resolves `Deferred`/`TRef` placeholders to their concrete type via facts.
+fn (g &Gen) resolve_type(t types.Type) types.Type {
+	match t {
+		types.Deferred {
+			// TODO: this should NOT be needed:
+			// panic('${@FILE_LINE} all types should be fully resolved at this point FIX ME')
+			to, _ := g.facts.find_type(t.ident, ScopeKey.from_id(t.scope_id))
+			if rt := to {
+				return g.resolve_type(rt.with_refs(t.refs))
+			}
+			return t
+		}
+		types.TRef {
+			to, _ := g.facts.find_type(t.ident, ScopeKey.from_id(t.scope_id))
+			if rt := to {
+				return g.resolve_type(rt.with_refs(t.refs))
+			}
+			return t
+		}
+		else {
+			return t
+		}
+	}
+}
+
+fn (mut g Gen) fixed_array_name(fa types.FixedArray) string {
+	elem := g.resolve_type(fa.value_type)
+	n := if fa.len < 0 { 0 } else { fa.len }
+	name := 'w_fa_${mangle('', g.c_type(elem))}_${n}'
+	if !g.emitted[name] {
+		g.emitted[name] = true
+		g.ensure_type_emitted(elem)
+		g.types_b.writeln('typedef struct ${name} { ${g.c_type(elem)} data[${n}]; } ${name};')
+	}
+	return name
+}
+
+fn (g &Gen) type_c_name(ident string) string {
+	if g.foreign_types[ident] {
+		return ident
+	}
+	return mangle(c_prefix_type, ident)
+}
+
+fn mangle(prefix string, s string) string {
+	mut out := []u8{cap: s.len + prefix.len}
+	for c in prefix {
+		out << c
+	}
+	for c in s {
+		if (c >= `a` && c <= `z`) || (c >= `A` && c <= `Z`) || (c >= `0` && c <= `9`) || c == `_` {
+			out << c
+		} else {
+			out << `_`
+		}
+	}
+	return out.bytestr()
+}
+
+fn c_prim(t w.Type) string {
+	return match t {
+		.void { c_ty_void }
+		.bool, .untyped_bool { c_ty_bool }
+		.char { c_ty_char }
+		.i8 { c_ty_i8 }
+		.i16 { c_ty_i16 }
+		.i32, .int, .untyped_int { c_ty_i32 }
+		.i64 { c_ty_i64 }
+		.isize { c_ty_isize }
+		.u8 { c_ty_u8 }
+		.u16 { c_ty_u16 }
+		.u32 { c_ty_u32 }
+		.u64 { c_ty_u64 }
+		.usize { c_ty_usize }
+		.f32 { c_ty_f32 }
+		.f64, .untyped_float { c_ty_f64 }
+		.untyped_rune { c_ty_u32 }
+		else { panic('(${@FILE_LINE}) no C type for primitive "${t}"') }
+	}
+}
+
+fn (mut g Gen) c_type(t_in types.Type) string {
+	t := g.resolve_type(t_in)
+	refs := t.refs()
+	mut stars := ''
+	for _ in 0 .. refs {
+		stars += '*'
+	}
+	base := t.with_refs(0)
+	bare := match base {
+		types.Primitive {
+			c_prim(base.type)
+		}
+		types.Void {
+			c_ty_void
+		}
+		types.Nil {
+			c_ty_void
+		}
+		types.String {
+			c_ty_string
+		}
+		types.Rune {
+			c_ty_u32
+		}
+		types.Struct {
+			g.type_c_name(base.ident)
+		}
+		types.Union {
+			g.type_c_name(base.ident)
+		}
+		types.Enum {
+			g.type_c_name(base.ident)
+		}
+		types.Alias {
+			mangle(c_prefix_type, base.ident)
+		}
+		types.Array {
+			c_ty_array
+		}
+		types.Map {
+			c_ty_map
+		}
+		types.FnType {
+			// A bare function pointer type; callers needing a named declarator use c_fnptr.
+			g.fnptr_type(base, '')
+		}
+		types.FFILib {
+			c_ty_void
+		}
+		types.OptionType, types.ResultType {
+			g.c_type(base.value_type)
+		}
+		types.FixedArray {
+			g.fixed_array_name(base)
+		}
+		else {
+			panic('(${@FILE_LINE}) no C type for "${base.type_name()}" ${base.debug()}')
+		}
+	}
+	if base is types.FnType {
+		return bare
+	}
+	return bare + stars
+}
+
+fn (mut g Gen) fnptr_type(ft types.FnType, name string) string {
+	ret := if rt := ft.return_type { g.c_type(rt) } else { c_ty_void }
+	mut params := []string{}
+	for p in ft.params {
+		params << g.c_type(p.type)
+	}
+	pstr := if params.len == 0 { c_ty_void } else { params.join(', ') }
+	return '${ret} (*${name})(${pstr})'
+}
+
+fn (mut g Gen) c_decl(t_in types.Type, name string) string {
+	t := g.resolve_type(t_in)
+	base := t.unwrap_alias()
+	if !t.is_ref() && base is types.FnType {
+		return g.fnptr_type(base, name)
+	}
+	return '${g.c_type(t)} ${name}'
+}
+
+fn (mut g Gen) emit_alias(s ast.AliasDeclStmt) {
+	name := mangle(c_prefix_type, s.ident)
+	if g.emitted[name] {
+		return
+	}
+	g.emitted[name] = true
+	tt := s.target_type
+	g.ensure_type_emitted(tt)
+	base := tt.unwrap_alias()
+	if !tt.is_ref() && base is types.FnType {
+		g.types_b.writeln('typedef ${g.fnptr_type(base, name)};')
+		return
+	}
+	g.types_b.writeln('typedef ${g.c_type(tt)} ${name};')
+}
+
+fn (mut g Gen) emit_enum(s ast.EnumDeclStmt) {
+	name := mangle(c_prefix_type, s.ident)
+	if g.emitted[name] {
+		return
+	}
+	g.emitted[name] = true
+	g.types_b.writeln('typedef ${c_prim(s.as_type)} ${name};')
+	mut next := i64(0)
+	for f in s.fields {
+		mut val := next
+		if f.value != ast.c_nothing {
+			ve := g.a.expr(f.value)
+			if ve is ast.BasicLitExpr && ve.kind == .integer {
+				val = ve.value.i64()
+			}
+		}
+		g.types_b.writeln('#define ${mangle(c_prefix_type, s.ident)}_${f.ident} ((${name})${val})')
+		next = val + 1
+	}
+}
+
+fn (mut g Gen) emit_record(s ast.UnionOrStructDeclStmt) {
+	if g.foreign_types[s.ident] {
+		return
+	}
+	name := mangle(c_prefix_type, s.ident)
+	if g.emitted[name] {
+		return
+	}
+	g.emitted[name] = true
+	for f in s.fields {
+		g.ensure_type_emitted(f.type)
+	}
+	keyword := if s.is_union { 'union' } else { 'struct' }
+	g.types_b.writeln('typedef ${keyword} ${name} {')
+	if s.fields.len == 0 {
+		g.types_b.writeln('\tchar __empty;') // C forbids empty structs
+	}
+	for f in s.fields {
+		g.types_b.writeln('\t${g.c_decl(f.type, f.ident)};')
+	}
+	g.types_b.writeln('} ${name};')
+}
+
+fn (mut g Gen) ensure_type_emitted(t_in types.Type) {
+	t := g.resolve_type(t_in)
+	if t.is_ref() {
+		return
+	}
+	base := t.with_refs(0)
+	match base {
+		types.Struct {
+			g.emit_record_by_ident(base.ident)
+		}
+		types.Union {
+			g.emit_record_by_ident(base.ident)
+		}
+		types.Enum {
+			g.emit_enum_by_ident(base.ident)
+		}
+		types.Alias {
+			g.ensure_type_emitted(base.target_type)
+			g.emit_alias_by_ident(base.ident)
+		}
+		types.FnType {
+			if rt := base.return_type {
+				g.ensure_type_emitted(rt)
+			}
+			for p in base.params {
+				g.ensure_type_emitted(p.type)
+			}
+		}
+		types.Array {
+			g.ensure_type_emitted(base.value_type)
+			g.emit_record_by_ident(w.c_builtin_array_ident)
+		}
+		types.Map {
+			g.ensure_type_emitted(base.key_type)
+			g.ensure_type_emitted(base.value_type)
+			g.emit_record_by_ident(w.c_builtin_map_ident)
+		}
+		types.FixedArray {
+			g.ensure_type_emitted(base.value_type)
+			g.fixed_array_name(base)
+		}
+		types.String {
+			g.emit_record_by_ident(w.c_builtin_string_ident)
+		}
+		else {}
+	}
+}
+
+fn (mut g Gen) emit_record_by_ident(ident string) {
+	for i, ai in g.all_asts {
+		for sid in ai.body {
+			stmt := ai.stmt(sid)
+			if stmt is ast.UnionOrStructDeclStmt && stmt.ident == ident {
+				saved := g.a
+				unsafe {
+					g.a = g.all_asts[i]
+				}
+				g.emit_record(stmt)
+				unsafe {
+					g.a = saved
+				}
+				return
+			}
+		}
+	}
+}
+
+fn (mut g Gen) emit_enum_by_ident(ident string) {
+	for i, ai in g.all_asts {
+		for sid in ai.body {
+			stmt := ai.stmt(sid)
+			if stmt is ast.EnumDeclStmt && stmt.ident == ident {
+				saved := g.a
+				unsafe {
+					g.a = g.all_asts[i]
+				}
+				g.emit_enum(stmt)
+				unsafe {
+					g.a = saved
+				}
+				return
+			}
+		}
+	}
+}
+
+fn (mut g Gen) emit_alias_by_ident(ident string) {
+	for i, ai in g.all_asts {
+		for sid in ai.body {
+			stmt := ai.stmt(sid)
+			if stmt is ast.AliasDeclStmt && stmt.ident == ident {
+				saved := g.a
+				unsafe {
+					g.a = g.all_asts[i]
+				}
+				g.emit_alias(stmt)
+				unsafe {
+					g.a = saved
+				}
+				return
+			}
+		}
+	}
+}

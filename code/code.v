@@ -12,6 +12,7 @@ import w.bytecode { Closure, Fn }
 import w.errors
 import w.wbc { WByteCode }
 import w.iostream
+import w.cgen
 
 $if time_code ? || time_all ? {
 	import time
@@ -157,6 +158,54 @@ pub fn compile(config Config) !(Closure, &Facts, &vm.Memory) {
 			num_locals: num_locals
 		}
 	}, facts, memory
+}
+
+// transpile_c transpiles the W input via lex -> parse -> CAT finalize -> AST -> C gen / emit C99.
+pub fn transpile_c(config Config) !cgen.CResult {
+	wtrace := w.make_trace(.compile_time, 1)
+	mut facts := Facts.new()
+	facts.defines = config.defines.clone()
+	// The C backend links against libs directly and never use the V GC shim symbols.
+	facts.defines['no_v_gc_shim'] = 'true'
+	mut acat := cat.make(facts: facts, wtrace: wtrace, backend: .c)
+
+	input_id := facts.register_input(config.input)
+	input_u8 := config.input.to(.buffer_u8)!
+
+	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, wtrace: wtrace)
+	tokens := l.lex_all()
+	if l.errors.len > 0 {
+		mut w_errors := ''
+		for error in l.errors {
+			w_errors += errors.pretty(facts, error) + '\n'
+		}
+		return error(w_errors.trim('\n'))
+	}
+
+	// TODO: fix the below to allow for parallel:
+	// NOTE: not parallel so module `$flag` directives are recorded into the main facts.
+	acat.pre_parse(tokens, cat.PreParseConfig{ include_builtin: true, parallel: false })!
+
+	mut p := parser.make(wtrace: wtrace, tokens: tokens, buffer: input_u8.buffer_u8, facts: facts)
+	mut code_ast := p.parse()!
+	if p.errors.len > 0 {
+		mut w_errors := ''
+		for error in p.errors {
+			w_errors += errors.pretty(facts, error) + '\n'
+		}
+		return error(w_errors.trim('\n'))
+	}
+
+	acat.finalize(mut code_ast)!
+	if code_ast.has_errors() {
+		mut w_errors := ''
+		for error in code_ast.errors {
+			w_errors += errors.pretty(facts, error) + '\n'
+		}
+		return error(w_errors.trim('\n'))
+	}
+
+	return cgen.transpile(mut code_ast, facts, mut acat)
 }
 
 // save compiles `config.input` and returns the program serialized as `.wbc` bytes.

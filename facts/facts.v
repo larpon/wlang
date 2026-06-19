@@ -2,6 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 module facts
 
+import os
 import w
 import w.ast
 import w.dag
@@ -27,6 +28,14 @@ pub fn (mut c Code) merge(src Code) {
 	c.has_context = c.has_context || src.has_context
 }
 
+// TODO: make a scope syntax for these instead: $c libsdl { #include ...; #ldflag ...; #define ... }
+pub struct CFlag {
+pub:
+	category string // 'c' or 'c-ld'
+	lib      string // the FFI library identifier the flag applies to
+	text     string // raw text, e.g. '#include <SDL.h>' or '#flag -lSDL3'
+}
+
 @[noinit]
 pub struct Facts {
 mut:
@@ -38,6 +47,7 @@ pub mut:
 	scopes  map[string]&Scope
 	modules map[string]ast.AST
 	defines map[string]string // `-d flag_name` / `-d flag_name=value` compile-time defines
+	c_flags []CFlag           // flags passed to the C backend
 
 	// TODO: used by VM compiler instances... should they live here?
 	access_table           map[string]AccessTable // key = AST.scope_id
@@ -192,6 +202,27 @@ pub fn (mut f Facts) register_input(input w.Input) w.InputId {
 
 pub fn (f &Facts) get_input(id w.InputId) ?w.Input {
 	return f.inputs[int(id) - 1] or { none }
+}
+
+// code_root returns the absolute directory of the "main" input file (same as `@code.root`).
+pub fn (f &Facts) code_root() string {
+	if input := f.get_input(w.InputId(1)) {
+		if input.type == .file {
+			return os.dir(os.real_path(input.source))
+		}
+	}
+	return os.getwd() // NOTE: CWD for e.g. string input programs
+}
+
+// TODO: make a scope syntax for these instead: $c libsdl { #include ...; #ldflag ...; #define ... }
+// record_c_flag stores a `$flag <category> <lib> <text>` directive, resolving any `@code.root`.
+pub fn (mut f Facts) record_c_flag(category string, lib string, text string) {
+	resolved := text.replace('@code.root', f.code_root())
+	f.c_flags << CFlag{
+		category: category
+		lib:      lib
+		text:     resolved
+	}
 }
 
 @[params]
@@ -1057,6 +1088,12 @@ pub fn (mut f Facts) merge(src &Facts) ! {
 	}
 
 	f.code.merge(src.code)
+
+	for cf in src.c_flags {
+		if cf !in f.c_flags {
+			f.c_flags << cf
+		}
+	}
 
 	// TODO: other fields?
 	// inputs []w.Input

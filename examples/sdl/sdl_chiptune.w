@@ -6,8 +6,13 @@
 libsdl :: $library './libSDL3.so'
 libc :: $system_library 'libc'
 
+// C backend (`-t c`): use the real SDL3 declarations + link the system SDL3.
+$flag .c libsdl #include <SDL3/SDL.h>
+$flag .c-ld libsdl #flag -lSDL3
+
 // ---------------- SDL bindings ----------------
 
+@[foreign: libsdl]
 struct SDL_AudioStream {}
 
 enum SDL_AudioFormat {
@@ -22,6 +27,7 @@ enum SDL_AudioFormat {
 	f32be   = 0x9120 // 32-bit float samples, big-endian
 }
 
+@[foreign: libsdl]
 struct SDL_AudioSpec {
 	format   SDL_AudioFormat
 	channels int

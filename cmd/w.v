@@ -35,6 +35,7 @@ struct Options {
 	interpret   bool     @[only: e]
 	save_bc     string
 	load_bc     string
+	target      string = 'vm' @[short: t]      // '' = bytecode VM (default), 'c'/'C' = transpile to C99
 }
 
 fn args_with_wflags() []string {
@@ -146,6 +147,20 @@ fn main() {
 			source: file_path_or_code
 			type:   .file
 		}
+		backend := w.Backend.from(opt.target) or {
+			eprintln('unknown target "${opt.target}" (use `vm` or `c`)')
+			exit(64) // "Command-line usage error"
+		}
+		match backend {
+			.c {
+				run_c(w_in, backend, program_args, defines, opt.backtrace) or {
+					eprintln('target ${opt.target} failed:\n${err.msg()}')
+					exit(1)
+				}
+				return
+			}
+			.vm {} // fall through to the bytecode VM below
+		}
 		if opt.save_bc != '' {
 			save_bc(w_in, opt.save_bc,
 				dump:        opt.dump
@@ -178,6 +193,20 @@ fn main() {
 		w_in := w.Input{
 			source: file_path_or_code
 			type:   .code
+		}
+		backend := w.Backend.from(opt.target) or {
+			eprintln('unknown target "${opt.target}" (use `vm` or `c`)')
+			exit(64) // "Command-line usage error"
+		}
+		match backend {
+			.c {
+				run_c(w_in, backend, program_args, defines, opt.backtrace) or {
+					eprintln('target ${opt.target} failed:\n${err.msg()}')
+					exit(1)
+				}
+				return
+			}
+			.vm {} // fall through to the bytecode VM below
 		}
 		if opt.save_bc != '' {
 			save_bc(w_in, opt.save_bc,
@@ -263,6 +292,63 @@ fn run(input w.Input, config RunConfig) ! {
 		eprintln('[${r}] ' + v.stack_last_popped().string())
 	}
 	v.shutdown()
+}
+
+// build_c transpiles `input` to C99 and compiles it and returns the path to the compiled binary.
+fn build_c(input w.Input, backend w.Backend, program_args []string, defines map[string]string, backtrace bool) !string {
+	match backend {
+		.c {}
+		.vm {
+			return error('unsupported target backend "${backend}" (only `.c` is supported here)')
+		}
+	}
+	mut defs := defines.clone()
+	prog_name := if input.type == .file { input.source } else { 'w' }
+	mut arg_list := [prog_name]
+	arg_list << program_args
+	defs['__w_args'] = arg_list.join('\n')
+	res := code.transpile_c(
+		input:     input
+		defines:   defs
+		parallel:  true
+		vm_config: vm.Config{
+			enable_backtrace: backtrace
+		}
+	)!
+	base := if input.type == .file {
+		os.file_name(input.source).all_before_last('.')
+	} else {
+		'w_program'
+	}
+	work := os.join_path(os.temp_dir(), 'w-cgen')
+	os.mkdir_all(work) or {}
+	c_path := os.join_path(work, base + '.c')
+	bin_path := os.join_path(work, base)
+	os.write_file(c_path, res.source)!
+	cc := os.find_abs_path_of_executable('tcc') or {
+		os.find_abs_path_of_executable('cc') or {
+			return error('no C compiler found (looked for tcc, cc)')
+		}
+	}
+	mut cmd := [cc, c_path, '-o', bin_path]
+	cmd << res.cflags
+	cmd << res.ldflags
+	comp := os.execute(cmd.join(' '))
+	if comp.exit_code != 0 {
+		return error('C compilation failed:\n${comp.output}\n--- command ---\n${cmd.join(' ')}')
+	}
+	return bin_path
+}
+
+// run_c builds `input` to a C binary and runs it and exits with the exit code from the run program.
+fn run_c(input w.Input, backend w.Backend, program_args []string, defines map[string]string, backtrace bool) ! {
+	bin_path := build_c(input, backend, program_args, defines, backtrace)!
+	mut run_argv := [bin_path]
+	run_argv << program_args
+	code_ret := os.system(run_argv.join(' '))
+	if code_ret != 0 {
+		exit(code_ret)
+	}
 }
 
 // open_out opens a *writable* / output `Stream` from `uri` and returns it on success, errors otherwise.

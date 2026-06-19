@@ -92,6 +92,11 @@ pub fn (mut c Cat) pre_parse(tokens []token.Token, config PreParseConfig) ! {
 				c.facts.scopes[scope_id] = scope
 			}
 		}
+		for cf in cached.facts.c_flags {
+			if cf !in c.facts.c_flags {
+				c.facts.c_flags << cf
+			}
+		}
 	}
 }
 
