@@ -64,19 +64,16 @@ runtime string interpolation should not be done in the VM. add a CAT rewrite/des
 * default memory Allocator should be a "temp" arena Allocator, just like in Jai...
 * Let CAT rewrites always pass array and map by-reference to avoid duplicate work in VM / C transpiler?
 * A faster scope / scope_id system ...
-* rename `fn (a &array) push(val &void)` to `__push` ..
 * rename `cmd/w.v` / `cmd/w` to `cmd/wlang`
 * memory usage/leaks are extremely high with these tests:
 ```
  OK    [ 98/101] C:   740.6 ms, R: 12043.241 ms /home/lmp/Projects/vdev/w/tests/vm/vm_test.v
  OK    [101/101] C:   818.2 ms, R: 12542.033 ms /home/lmp/Projects/vdev/w/tests/wbc/serialize_test.v
 ```
-* delete_indicies is unused??
 * use fixed size arrays for all shorter `in [...` usage cases
 * comptime_top_level has *a lot* in common with the comptime walk functions they Should share logic somehow
 * add tests that verify W can be built with all `-d ...` variants
 * enforce wrapping of `$foreign` functions (e.g. `fn SDL_Init(flags u32) bool $foreign libsdl` -> `error: foreign functions like "SDL_Init" can only be used in the file they are declared. Make a W wrapper of the function to use it outside the file`)
-* formatter
 * consider `push-context` (kebab if multi word builtin command)
 * docs generator
 
