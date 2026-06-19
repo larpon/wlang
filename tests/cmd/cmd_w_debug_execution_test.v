@@ -52,7 +52,7 @@ fn test_debug_execution_bitwise_output() {
 
 	mut errs := []string{}
 	for case in c_debug_cases {
-		res := os.execute('"${w_bin}" \'${case.code}\'')
+		res := os.execute('"${w_bin}" run \'${case.code}\'')
 		if res.exit_code != 0 {
 			errs << '${case.name}: exit code ${res.exit_code}\n${res.output}'
 			continue

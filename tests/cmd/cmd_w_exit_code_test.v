@@ -39,7 +39,7 @@ fn test_cmd_exit_codes() {
 	mut errs := []string{}
 	for t in tests {
 		w_file := os.join_path(c_exit_tests_path, t.file)
-		cmd := '"${w_bin}" "${w_file}"'
+		cmd := '"${w_bin}" run "${w_file}"'
 		res := os.execute(cmd)
 
 		actual := res.output

@@ -49,6 +49,16 @@ fn args_with_wflags() []string {
 	return out
 }
 
+// run_arg_index returns the index of the first `run` token in `raw`, or -1 if absent.
+fn run_arg_index(raw []string) int {
+	for i in 1 .. raw.len {
+		if raw[i] == 'run' {
+			return i
+		}
+	}
+	return -1
+}
+
 fn parse_defines(raw []string) map[string]string {
 	mut defines := map[string]string{}
 	for d in raw {
@@ -71,7 +81,12 @@ fn main() {
 		}
 		return
 	}
-	opt, _ := flag.to_struct[Options](args_with_wflags(), skip: 1)!
+	raw := args_with_wflags()
+	ri := run_arg_index(raw)
+	is_run := ri >= 0
+	// w flags are parsed only from the args *before* `run`. Everything after `run` is the program input and its arguments / flags
+	flag_args := if is_run { raw[..ri] } else { raw }
+	opt, _ := flag.to_struct[Options](flag_args, skip: 1)!
 	if opt.help {
 		println(flag.to_doc[Options]()!)
 		exit(0)
@@ -97,77 +112,94 @@ fn main() {
 		}
 		return
 	}
-	paths := opt.paths
-	if paths.len >= 1 {
-		file_path_or_code := paths[0]
-		program_args := paths[1..]
-		if !opt.interpret && os.is_file(file_path_or_code) {
-			// TODO: add w run input_file.w <args>, so we can support "real" args...
-			mut arg_list := [file_path_or_code]
-			arg_list << program_args
-			defines['__w_args'] = arg_list.join('\n')
-			w_in := w.Input{
-				source: file_path_or_code
-				type:   .file
-			}
-			if opt.save_bc != '' {
-				save_bc(w_in, opt.save_bc,
-					dump:        opt.dump
-					backtrace:   opt.backtrace
-					no_parallel: opt.no_parallel
-					defines:     defines
-				) or {
-					eprintln('save-bc failed:\n${err.msg()}')
-					exit(1)
-				}
-				return
-			}
-			run(w_in,
+	mut file_path_or_code := ''
+	mut program_args := []string{}
+	if is_run {
+		// The input (file or code string) is the arg right after `run` and can not, currently, start with `-`.
+		if ri + 1 >= raw.len {
+			eprintln('`w run` requires a file or code argument. Usage: w <flags> run <file.w> [args]')
+			exit(64) // "Command-line usage error"
+		}
+		file_path_or_code = raw[ri + 1]
+		if file_path_or_code.starts_with('-') {
+			eprintln('flags must appear before `run`; found `${file_path_or_code}` after `run`. Usage: w <flags> run <file.w> [args]')
+			exit(64) // "Command-line usage error"
+		}
+		program_args = raw[ri + 2..].clone()
+	} else {
+		if opt.paths.len == 0 {
+			run_repl(opt)!
+			return
+		}
+		if !opt.interpret {
+			eprintln('use `w run <file.w>` to build and run W programs')
+			exit(64) // "Command-line usage error"
+		}
+		file_path_or_code = opt.paths[0]
+		program_args = opt.paths[1..].clone()
+	}
+	if !opt.interpret && os.is_file(file_path_or_code) {
+		mut arg_list := [file_path_or_code]
+		arg_list << program_args
+		defines['__w_args'] = arg_list.join('\n')
+		w_in := w.Input{
+			source: file_path_or_code
+			type:   .file
+		}
+		if opt.save_bc != '' {
+			save_bc(w_in, opt.save_bc,
 				dump:        opt.dump
 				backtrace:   opt.backtrace
 				no_parallel: opt.no_parallel
 				defines:     defines
 			) or {
-				eprintln('run_file failed:\n${err.msg()}')
+				eprintln('save-bc failed:\n${err.msg()}')
 				exit(1)
 			}
-		} else {
-			if !opt.interpret && file_path_or_code.ends_with('.w') {
-				eprintln('It looks like you are trying to compile a file that does not exist. Use `w -e` to force W into interpreter mode')
-				exit(1)
-			}
-			// TODO: add w run input_file.w <args>, so we can support "real" args...
-			mut arg_list := ['w']
-			arg_list << program_args
-			defines['__w_args'] = arg_list.join('\n')
-			w_in := w.Input{
-				source: file_path_or_code
-				type:   .code
-			}
-			if opt.save_bc != '' {
-				save_bc(w_in, opt.save_bc,
-					dump:        opt.dump
-					backtrace:   opt.backtrace
-					no_parallel: opt.no_parallel
-					defines:     defines
-				) or {
-					eprintln('save-bc failed:\n${err.msg()}')
-					exit(1)
-				}
-				return
-			}
-			run(w_in,
-				dump:        opt.dump
-				backtrace:   opt.backtrace
-				no_parallel: opt.no_parallel
-				defines:     defines
-			) or {
-				eprintln('run_code failed:\n${err.msg()}')
-				exit(1)
-			}
+			return
+		}
+		run(w_in,
+			dump:        opt.dump
+			backtrace:   opt.backtrace
+			no_parallel: opt.no_parallel
+			defines:     defines
+		) or {
+			eprintln('run_file failed:\n${err.msg()}')
+			exit(1)
 		}
 	} else {
-		run_repl(opt)!
+		if !opt.interpret && file_path_or_code.ends_with('.w') {
+			eprintln('It looks like you are trying to compile a file that does not exist. Use `w -e` to force W into interpreter mode')
+			exit(1)
+		}
+		mut arg_list := ['w']
+		arg_list << program_args
+		defines['__w_args'] = arg_list.join('\n')
+		w_in := w.Input{
+			source: file_path_or_code
+			type:   .code
+		}
+		if opt.save_bc != '' {
+			save_bc(w_in, opt.save_bc,
+				dump:        opt.dump
+				backtrace:   opt.backtrace
+				no_parallel: opt.no_parallel
+				defines:     defines
+			) or {
+				eprintln('save-bc failed:\n${err.msg()}')
+				exit(1)
+			}
+			return
+		}
+		run(w_in,
+			dump:        opt.dump
+			backtrace:   opt.backtrace
+			no_parallel: opt.no_parallel
+			defines:     defines
+		) or {
+			eprintln('run_code failed:\n${err.msg()}')
+			exit(1)
+		}
 	}
 }
 

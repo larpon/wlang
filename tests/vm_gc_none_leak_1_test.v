@@ -86,7 +86,7 @@ fn peak_vm_rss_kb(pid int) int {
 fn run_and_measure(w_bin string, w_file string) int {
 	target := os.real_path(w_bin)
 	mut p := os.new_process(w_bin)
-	p.set_args([w_file])
+	p.set_args(['run', w_file])
 	p.set_redirect_stdio()
 	p.run()
 	mut peak := 0

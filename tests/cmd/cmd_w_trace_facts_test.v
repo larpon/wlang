@@ -78,7 +78,7 @@ fn test_trace_facts_pre_parse_cache() {
 		'main.w')
 	assert os.is_file(main_w), 'test file not found: ${main_w}'
 
-	res := os.execute('"${w_bin}" "${main_w}"')
+	res := os.execute('"${w_bin}" run "${main_w}"')
 	assert res.exit_code == 0, 'exit code ${res.exit_code}\n${res.output}'
 
 	// Files discovered by parallel pre-parse must be served from cache,
@@ -111,7 +111,7 @@ fn test_trace_facts_output() {
 
 	mut errs := []string{}
 	for case in c_trace_facts_cases {
-		res := os.execute('"${w_bin}" \'${case.code}\'')
+		res := os.execute('"${w_bin}" run \'${case.code}\'')
 		if res.exit_code != 0 {
 			errs << '${case.name}: exit code ${res.exit_code}\n${res.output}'
 			continue

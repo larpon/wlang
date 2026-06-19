@@ -164,7 +164,7 @@ fn run_cat(file string) ![]w.WError {
 }
 
 fn run_panic(w_bin string, file string) ![]w.WError {
-	res := os.execute('"${w_bin}" "${file}"')
+	res := os.execute('"${w_bin}" run "${file}"')
 	if res.exit_code == 0 {
 		return error('expected `panic` for "${file}", but program exited with code 0')
 	}

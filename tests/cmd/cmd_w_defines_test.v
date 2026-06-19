@@ -220,7 +220,7 @@ fn run_cases(w_bin string, cases []DefineCase, use_e_flag bool) {
 		for d in case.defines {
 			args << '"${d}"'
 		}
-		args << if use_e_flag { "-e '${case.code}'" } else { '"${case.code}"' }
+		args << if use_e_flag { "-e '${case.code}'" } else { 'run "${case.code}"' }
 		jobs << util.ShellJob{
 			cmd: args
 		}
@@ -325,6 +325,7 @@ fn test_defines_output() {
 		for d in case.defines {
 			args << '"${d}"'
 		}
+		args << 'run'
 		args << '"${w_file}"'
 		res := os.execute(args.join(' '))
 		if res.exit_code != 0 {
@@ -349,7 +350,7 @@ fn test_defines_output() {
 fn test_undefined_define_error() {
 	w_bin := build_w()
 
-	res := os.execute('"${w_bin}" "println(@d.missing)"')
+	res := os.execute('"${w_bin}" run "println(@d.missing)"')
 	assert res.exit_code != 0, 'expected non-zero exit for undefined define'
 	assert res.output.contains('undefined compile-time define `@d.missing`'), 'expected error message about undefined define, got: ${res.output}'
 	eprintln('[OK] undefined define error')
@@ -422,6 +423,7 @@ fn test_compile_time_if_top_level() {
 		for d in case.defines {
 			args << '"${d}"'
 		}
+		args << 'run'
 		args << '"${test_file}"'
 		jobs << util.ShellJob{
 			cmd: args

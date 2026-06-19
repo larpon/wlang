@@ -27,7 +27,7 @@ fn run_programs(w_bin string) {
 			panic('${prog}: failed to read .txt file: ${err.msg()}')
 		}
 		jobs << util.ShellJob{
-			cmd: ['"${w_bin}"', '"${w_file}"']
+			cmd: ['"${w_bin}"', 'run', '"${w_file}"']
 		}
 	}
 	results := util.run_jobs(jobs, collect: true) or { panic(err.msg()) }
@@ -56,7 +56,7 @@ fn run_programs(w_bin string) {
 }
 
 fn run_parallel_test_1(w_bin string) {
-	cmd := '"${w_bin}" "${c_parallel_test_main}"'
+	cmd := '"${w_bin}" run "${c_parallel_test_main}"'
 	res := os.execute(cmd)
 	assert res.exit_code == 0, 'parallel_test_1/main.w: exit code ${res.exit_code}\n${res.output}'
 	eprintln('[OK] parallel_test_1/main.w')
