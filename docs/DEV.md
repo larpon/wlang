@@ -76,6 +76,7 @@ runtime string interpolation should not be done in the VM. add a CAT rewrite/des
 * enforce wrapping of `$foreign` functions (e.g. `fn SDL_Init(flags u32) bool $foreign libsdl` -> `error: foreign functions like "SDL_Init" can only be used in the file they are declared. Make a W wrapper of the function to use it outside the file`)
 * consider `push-context` (kebab if multi word builtin command)
 * docs generator
+* make Cat remove unused consts from the AST, should work reliably enough so cgen's `reach` can be deleted
 
 * Struct spread/copy: `In{ ...x; change: <expr> }`
 
