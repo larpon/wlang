@@ -12,6 +12,7 @@ import w.types
 import w.bytecode as bc
 import w.errors
 import strconv
+import os
 
 $if time_cat ? || time_all ? {
 	import time
@@ -870,6 +871,23 @@ fn (mut c Cat) comptime_const_expr(mut code_ast ast.AST) ! {
 								pos:   e.pos
 								kind:  .string
 								value: file
+							})
+						}
+						'root' {
+							// `@code.root` is the absolute directory of the "main" input file
+							root := if input := facts.get_input(w.InputId(1)) {
+								if input.type == .file {
+									os.dir(os.real_path(input.source))
+								} else {
+									os.getwd()
+								}
+							} else {
+								os.getwd()
+							}
+							ast.Expr(ast.BasicLitExpr{
+								pos:   e.pos
+								kind:  .string
+								value: root
 							})
 						}
 						else {
