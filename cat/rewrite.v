@@ -1353,8 +1353,10 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	mut method_recv_counter := 0
 	code_ast.body = c.rewrite_method_receivers(mut code_ast, code_ast.body, mut &method_recv_counter)
 
+	facts.access_table.free_deep()
 	facts.access_table = map[string]AccessTable{}
 	facts.vm_struct_method_index = map[string]int{}
+	c.const_keys = map[string]bool{}
 	c.resolve_access(mut code_ast)
 
 	// TODO: Again... does this need to be done for each AST passing through here? Probably not? Try moving it to it's own configurable rewrite step
@@ -1372,7 +1374,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 
 	call_s := facts.calls()
 
-	// TODO: these are important sanity checks to have, but expensive...
+	// TODO: these are important sanity checks to have, but expensive... DO NOT REMOVE
 	for k in call_s.keys() {
 		for mod_name in facts.modules.keys() {
 			// Check for doubled module segments like "mod.mod." or "mod.mod" at end of key.
@@ -1381,35 +1383,6 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 			doubled := '${mod_name}.${mod_name}'
 			assert !k.contains('.${doubled}.') && !k.ends_with('.${doubled}')
 		}
-
-		// if k.count('main.main') > 0 {
-		// 	dump(k)
-		// }
-		// assert k.count('main.main') == 0
-	}
-
-	// Build the program body keeping declaration order (`sort_top_level_orders`)
-	mut new_program_body := []ast.StmtId{cap: code_ast.body.len}
-	for stmt_id in code_ast.body {
-		stmt := code_ast.stmt(stmt_id)
-		if stmt is ast.DeclStmt {
-			value := code_ast.expr(stmt.value)
-			if value is ast.FnExpr {
-				ssk := value.scope_id()
-				usage := call_s[ssk]
-				include_function := usage.rt_calls > 0 || usage.references > 0
-					|| ssk == w.c_main_fn_scope_id
-				if !include_function {
-					facts.mark(ast.Expr(value), .unused)
-					if facts.code.has_fn_main {
-						code_ast.delete_stmt(value.body)
-					}
-					continue
-				}
-				facts.mark(ast.Expr(value), .used)
-			}
-		}
-		new_program_body << stmt_id
 	}
 
 	$if trace_facts ? {
@@ -1450,17 +1423,21 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	if facts.code.has_fn_main {
 		// program mode (has `fn main()`)
 
-		// TODO: this sorting should be done *before* `imports` since then all code will be compilable from there?
-		code_ast.body.clear()
+		// Rebuild the body as:
+		// 1. builtin decls
+		// 2. program decls (sorted by `sort_top_level_orders`)
+		mut program_stmts := unsafe { code_ast.body }
+		code_ast.body = []ast.StmtId{cap: builtin_stmts.len + program_stmts.len + 4}
 		for bi_stmt_id in builtin_stmts {
 			code_ast.body << bi_stmt_id
 		}
 		code_ast.body << code_ast.make_stmt(ast.MarkStmt{
 			kind: .builtin_end
 		})
-		for stmt_id in new_program_body {
+		for stmt_id in program_stmts {
 			code_ast.body << stmt_id
 		}
+		unsafe { program_stmts.free() }
 
 		// Initialize the implicit context before calling main (only if context is used)
 		if facts.code.has_context {

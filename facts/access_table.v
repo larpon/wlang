@@ -11,6 +11,8 @@ pub enum AccessKind {
 	method
 	fn_ref
 	fn_call
+	const_ref
+	type_ref
 }
 
 pub struct Access {
@@ -45,8 +47,15 @@ fn (t &AccessTable) access_of(id ast.ExprId) ?Access {
 
 // set_access sets `Access` information `a` for `id`.
 fn (mut t AccessTable) set_access(id ast.ExprId, a Access) {
-	assert id !in t.access.keys(), 'Access already registered for ${id}'
+	assert id !in t.access, 'Access already registered for ${id}'
 	t.access[id] = a
+}
+
+fn (mut t AccessTable) free() {
+	unsafe {
+		t.access.free()
+		t.synthetic.free()
+	}
 }
 
 // add_synthetic adds an `Access` that has no `ExprId`
@@ -94,4 +103,17 @@ pub fn (mat map[string]AccessTable) is_method_needed(method_scope_id string) boo
 		}
 	}
 	return false
+}
+
+pub fn (mut mat map[string]AccessTable) free_deep() {
+	for _, mut t in mat {
+		t.free()
+	}
+	unsafe { mat.free() }
+}
+
+pub fn (mut mat map[string]AccessTable) free_scope(scope_id string) {
+	mut t := mat[scope_id] or { return }
+	t.free()
+	mat.delete(scope_id)
 }

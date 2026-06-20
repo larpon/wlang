@@ -112,6 +112,20 @@ fn body_has_decl(r CompileResult, fqn string, kind DeclKind) bool {
 	return in_body
 }
 
+fn module_has_struct(r CompileResult, ident string) bool {
+	for _, mod_ast in r.facts.modules {
+		for stmt_id in mod_ast.body {
+			stmt := mod_ast.stmt(stmt_id)
+			if stmt is ast.UnionOrStructDeclStmt {
+				if stmt.ident == ident {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 fn count_nodes(r CompileResult) ExpectedCount {
 	mut fn_expr := u32(0)
 	mut decl_stmt := u32(0)
@@ -238,6 +252,7 @@ fn test_unused_simple() {
 				assert !body_has_decl(r, 'global.array.pop', .method)
 				assert !body_has_decl(r, 'global.array.insert', .method)
 				assert !body_has_decl(r, 'global.array.delete', .method)
+				assert !module_has_struct(r, 'Arena') // TODO: <- this will change when default/temp allocator will be used
 			}
 		},
 		UnusedTestCase{

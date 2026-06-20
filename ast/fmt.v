@@ -730,8 +730,9 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			sb.write_string('${indents}defer${mode_suffix} ${f.walk(a, stmt.body)}')
 		}
 		MarkStmt {
-			// sb.write_string('${indents}// <${stmt.kind} stmt>\n')
-			panic('Undecided behavior at MarkStmt')
+			if stmt.kind != .deleted {
+				panic('Undecided behavior at MarkStmt ${stmt.kind}')
+			}
 		}
 	}
 	return sb.str()
@@ -1048,8 +1049,10 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			}
 		}
 		MarkExpr {
-			// '/* <${e.kind} expr> */'
-			panic('Undecided behavior at MarkExpr')
+			if e.kind != .deleted {
+				panic('Undecided behavior at MarkExpr ${e.kind}')
+			}
+			''
 		}
 	}
 }

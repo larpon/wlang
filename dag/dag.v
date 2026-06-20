@@ -47,6 +47,19 @@ pub fn (mut s Solver) reset() {
 	s.visiting.clear()
 }
 
+// free releases the graph and traversal storage.
+pub fn (mut s Solver) free() {
+	unsafe {
+		for _, deps in s.graph {
+			deps.free()
+		}
+		s.graph.free()
+		s.resolved.free()
+		s.visiting.free()
+		s.visited.free()
+	}
+}
+
 // reset_traversal resets only the traversal state, keeping the graph intact.
 // Use before re-running resolve() on an incrementally-built graph.
 pub fn (mut s Solver) reset_traversal() {

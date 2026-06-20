@@ -145,6 +145,7 @@ pub fn (mut f Facts) update_usage(parent_scope_id string, ident_scope_id string,
 	})
 }
 
+// TODO: this is currently only used for some last stage sanity checks
 pub fn (f &Facts) calls() map[string]Usage {
 	mut call_s := map[string]Usage{}
 	for _, t in f.access_table {
@@ -160,6 +161,10 @@ pub fn (f &Facts) calls() map[string]Usage {
 
 fn (f &Facts) merge_access_into(mut call_s map[string]Usage, a Access) {
 	if a.target_scope_id == '' {
+		return
+	}
+	if a.kind == .const_ref || a.kind == .type_ref {
+		// currently only const / type references are tracked for reachability
 		return
 	}
 	if a.contrib.references == 0 && a.contrib.rt_calls == 0 && a.contrib.ct_calls == 0 {
@@ -313,7 +318,7 @@ pub fn (mut f Facts) free() {
 		}
 		f.modules.free()
 		f.defines.free()
-		f.access_table.free()
+		f.access_table.free_deep()
 		f.vm_struct_method_index.free()
 		f.inputs.free()
 		free(f)
@@ -912,6 +917,7 @@ pub fn (mut f Facts) reset_for_pass(reset_options PassResetOptions) {
 		f.reset_key(counts: true)
 	}
 	f.solver.reset()
+	f.access_table.free_deep()
 	f.access_table = map[string]AccessTable{}
 	f.vm_struct_method_index = map[string]int{}
 }

@@ -20,10 +20,11 @@ $if time_code ? || time_all ? {
 @[params]
 pub struct Config {
 pub:
-	input     w.Input
-	vm_config vm.Config
-	defines   map[string]string // `-d` compile-time defines passed to @d.* expressions
-	parallel  bool = true
+	input          w.Input
+	vm_config      vm.Config
+	defines        map[string]string // `-d` compile-time defines passed to @d.* expressions
+	parallel       bool = true
+	keep_dead_code bool // `true` = disable CAT removal of unreachable declarations
 }
 
 pub fn interpret(config Config) !(vm.Result, vm.VM, &Facts) {
@@ -70,7 +71,10 @@ pub fn compile(config Config) !(Closure, &Facts, &vm.Memory) {
 		// TODO: Part of the ongoing process to get out of GC hell...
 		facts.defines['no_v_gc_shim'] = 'true'
 	}
-	mut acat := cat.make(facts: facts, wtrace: wtrace)
+	mut acat := cat.make(facts: facts, wtrace: wtrace, keep_dead_code: config.keep_dead_code)
+	defer {
+		acat.free()
+	}
 
 	input_id := facts.register_input(config.input)
 	input_u8 := config.input.to(.buffer_u8)!
@@ -168,6 +172,9 @@ pub fn transpile_c(config Config) !cgen.CResult {
 	// The C backend links against libs directly and never use the V GC shim symbols.
 	facts.defines['no_v_gc_shim'] = 'true'
 	mut acat := cat.make(facts: facts, wtrace: wtrace, backend: .c)
+	defer {
+		acat.free()
+	}
 
 	input_id := facts.register_input(config.input)
 	input_u8 := config.input.to(.buffer_u8)!

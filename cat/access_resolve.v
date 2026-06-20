@@ -8,6 +8,11 @@ import w.facts as _ { Access, ScopeKey, Usage }
 import w.types
 
 pub fn (mut c Cat) resolve_access(mut code_ast ast.AST) {
+	c.collect_const_keys(code_ast)
+	for _, mod_ast in c.facts.modules {
+		c.collect_const_keys(mod_ast)
+	}
+
 	// Locate every `$run <CallExpr>` to avoid doing `-1` rt_calls later
 	mut comptime_call_ids := map[ast.ExprId]bool{}
 	for _, expr in code_ast.exprs {
@@ -47,7 +52,373 @@ pub fn (mut c Cat) resolve_access(mut code_ast ast.AST) {
 			ast.IdentExpr {
 				c.record_ref_ident(code_ast.scope_id, id, expr)
 			}
+			ast.InfixExpr {
+				if expr.operator.lexeme == '+' {
+					// String concatenation calls `str()` on a != string (e.g. `10.str()`)
+					if scope_id := c.expr_scope_id(code_ast, id) {
+						c.record_concat_str(code_ast, scope_id, expr.left)
+						c.record_concat_str(code_ast, scope_id, expr.right)
+					}
+				}
+			}
 			else {}
+		}
+	}
+}
+
+fn (c &Cat) expr_scope_id(code_ast &ast.AST, id ast.ExprId) ?string {
+	if id == ast.c_nothing {
+		return none
+	}
+	e := code_ast.expr(id)
+	return match e {
+		ast.IdentExpr, ast.CallExpr, ast.MemberExpr { e.scope_id }
+		ast.InfixExpr { c.expr_scope_id(code_ast, e.left) or { c.expr_scope_id(code_ast, e.right)? } }
+		ast.PrefixExpr { c.expr_scope_id(code_ast, e.right)? }
+		ast.GroupExpr, ast.CastExpr { c.expr_scope_id(code_ast, e.expr)? }
+		ast.IndexExpr { c.expr_scope_id(code_ast, e.left)? }
+		else { none }
+	}
+}
+
+// TODO: remove when string concat 'mon' + 'key' is disallowed
+fn (mut c Cat) record_concat_str(code_ast &ast.AST, scope_id string, operand_id ast.ExprId) {
+	if operand_id == ast.c_nothing {
+		return
+	}
+	key := ScopeKey.from_id(scope_id)
+	operand := code_ast.expr(operand_id)
+	otype := c.infer_type_from_expr(code_ast, key, operand) or { return }
+	resolved := c.facts.resolve_type(otype, key)
+	if resolved.unwrap_alias().default_type() is types.String {
+		return
+	}
+	target := c.str_method_target(resolved, key) or { return }
+	c.facts.access_table.add_synthetic(code_ast.scope_id, Access{
+		kind:            .fn_call
+		parent_scope_id: scope_id
+		target_scope_id: target
+		contrib:         Usage{
+			rt_calls: 1
+		}
+	})
+}
+
+fn (mut c Cat) str_method_target(resolved types.Type, key ScopeKey) ?string {
+	base := resolved.with_refs(0)
+	if resolved is types.Primitive {
+		return c.verify_str_method('${w.c_global_ident}.${resolved.ident()}')
+	}
+	if resolved.is_ref() && (base is types.Primitive || base is types.Void) {
+		return c.verify_str_method('${w.c_global_ident}.${resolved.method_receiver_ident()}')
+	}
+	type_scope_id := c.facts.scope_id_of(resolved, key) or { return none }
+	return c.verify_str_method(type_scope_id)
+}
+
+fn (mut c Cat) verify_str_method(type_scope_id string) ?string {
+	scope := c.facts.find_scope(ScopeKey.from_id(type_scope_id)) or { return none }
+	obj := scope.find('str') or { return none }
+	if obj.type() !is types.FnType {
+		return none
+	}
+	return '${type_scope_id}.str'
+}
+
+// compute_reachable rebuilds `c.reachable`.
+pub fn (mut c Cat) compute_reachable(code_ast &ast.AST) {
+	mut fn_keys := map[string]bool{}
+	c.collect_fn_keys(code_ast, mut fn_keys)
+	for _, mod_ast in c.facts.modules {
+		c.collect_fn_keys(mod_ast, mut fn_keys)
+	}
+
+	for k, _ in c.const_keys {
+		fn_keys[k] = true
+	}
+	mut roots := []string{}
+	if c.facts.code.has_fn_main {
+		roots << w.c_main_fn_scope_id
+	}
+	unsafe { c.reachable.free() }
+	c.reachable = c.facts.reachable_decls(fn_keys, roots)
+	unsafe {
+		fn_keys.free()
+		roots.free()
+	}
+}
+
+// remove_unreachable_decls drops dead declarations so all backends emit only live code
+pub fn (mut c Cat) remove_unreachable_decls(mut code_ast ast.AST) {
+	// TODO: const/var removal is currently not done in modules ASTs
+	c.prune_unreachable_decls(mut code_ast, true)
+	for mod_alias, _ in c.facts.modules {
+		mut mod_ast := c.facts.modules[mod_alias]
+		if mod_ast.body.len == 0 {
+			continue
+		}
+		c.prune_unreachable_decls(mut mod_ast, false)
+		c.facts.modules[mod_alias] = mod_ast
+	}
+	c.remove_unreachable_structs(mut code_ast)
+}
+
+// TODO: remove enums and aliases somehow?
+fn (mut c Cat) remove_unreachable_structs(mut code_ast ast.AST) {
+	mut struct_keys := map[string]bool{}
+	c.collect_struct_keys(code_ast, mut struct_keys)
+	for _, mod_ast in c.facts.modules {
+		c.collect_struct_keys(mod_ast, mut struct_keys)
+	}
+	if struct_keys.len == 0 {
+		return
+	}
+	mod_aliases := c.facts.modules.keys()
+	for {
+		mut referenced := map[string]bool{}
+		c.collect_ast_type_refs(code_ast, mut referenced)
+		for alias in mod_aliases {
+			mod_ast := c.facts.modules[alias] or { continue }
+			c.collect_ast_type_refs(mod_ast, mut referenced)
+		}
+		mut removed := c.prune_structs(mut code_ast, mut struct_keys, referenced)
+		for alias in mod_aliases {
+			mut mod_ast := c.facts.modules[alias] or { continue }
+			if c.prune_structs(mut mod_ast, mut struct_keys, referenced) {
+				c.facts.modules[alias] = mod_ast
+				removed = true
+			}
+		}
+		if !removed {
+			break
+		}
+	}
+}
+
+fn (c &Cat) collect_struct_keys(code_ast &ast.AST, mut struct_keys map[string]bool) {
+	for sid in code_ast.body {
+		st := code_ast.stmt(sid)
+		if st is ast.UnionOrStructDeclStmt {
+			struct_keys[st.scope_id()] = true
+		}
+	}
+}
+
+fn (mut c Cat) collect_ast_type_refs(code_ast &ast.AST, mut referenced map[string]bool) {
+	key := ScopeKey.from_id(code_ast.scope_id)
+	for sid in code_ast.body {
+		c.collect_type_refs_stmt(code_ast, sid, key, mut referenced)
+	}
+}
+
+fn (mut c Cat) prune_structs(mut code_ast ast.AST, mut struct_keys map[string]bool, referenced map[string]bool) bool {
+	mut kept := []ast.StmtId{cap: code_ast.body.len}
+	mut removed := false
+	for sid in code_ast.body {
+		st := code_ast.stmt(sid)
+		if st is ast.UnionOrStructDeclStmt {
+			k := st.scope_id()
+			if k in struct_keys && k !in referenced {
+				struct_keys.delete(k)
+				removed = true
+				continue
+			}
+		}
+		kept << sid
+	}
+	if removed {
+		unsafe { code_ast.body.free() }
+		code_ast.body = kept
+	}
+	return removed
+}
+
+fn (mut c Cat) add_type_ref(unresolved types.Type, key ScopeKey, mut referenced map[string]bool) {
+	t := c.resolve_type(unresolved, key)
+	base := t.with_refs(0)
+	match base {
+		types.Array {
+			c.add_type_ref(base.value_type, key, mut referenced)
+			return
+		}
+		types.FixedArray {
+			c.add_type_ref(base.value_type, key, mut referenced)
+			return
+		}
+		types.Map {
+			c.add_type_ref(base.key_type, key, mut referenced)
+			c.add_type_ref(base.value_type, key, mut referenced)
+			return
+		}
+		else {}
+	}
+	if sid := c.facts.scope_id_of(t, key) {
+		referenced[sid] = true
+	}
+}
+
+fn (mut c Cat) collect_type_refs_stmt(code_ast &ast.AST, id ast.StmtId, key ScopeKey, mut referenced map[string]bool) {
+	if id == ast.c_nothing {
+		return
+	}
+	st := code_ast.stmt(id)
+	match st {
+		ast.DeclStmt {
+			if st.type_hint != types.c_type_unknown {
+				c.add_type_ref(st.type_hint, key, mut referenced)
+			}
+			value := code_ast.expr(st.value)
+			if value is ast.FnExpr {
+				for p in value.params {
+					c.add_type_ref(p.type, key, mut referenced)
+				}
+				if rt := value.return_type {
+					c.add_type_ref(rt, key, mut referenced)
+				}
+				c.collect_type_refs_stmt(code_ast, value.body, key, mut referenced)
+			} else {
+				c.collect_type_refs_expr(code_ast, st.value, key, mut referenced)
+			}
+		}
+		ast.UnionOrStructDeclStmt {
+			for f in st.fields {
+				c.add_type_ref(f.type, key, mut referenced)
+				c.collect_type_refs_expr(code_ast, f.default, key, mut referenced)
+			}
+		}
+		ast.AliasDeclStmt {
+			c.add_type_ref(st.target_type, key, mut referenced)
+		}
+		ast.BlockStmt {
+			for sid in st.body {
+				c.collect_type_refs_stmt(code_ast, sid, key, mut referenced)
+			}
+		}
+		ast.ExprStmt, ast.AssertStmt, ast.PrintStmt, ast.ReturnStmt {
+			c.collect_type_refs_expr(code_ast, st.expr, key, mut referenced)
+		}
+		ast.ForStmt {
+			c.collect_type_refs_stmt(code_ast, st.init, key, mut referenced)
+			c.collect_type_refs_expr(code_ast, st.cond, key, mut referenced)
+			c.collect_type_refs_expr(code_ast, st.incr, key, mut referenced)
+			c.collect_type_refs_stmt(code_ast, st.body, key, mut referenced)
+		}
+		ast.ContextPushStmt, ast.DeferStmt {
+			c.collect_type_refs_stmt(code_ast, st.body, key, mut referenced)
+		}
+		else {}
+	}
+}
+
+fn (mut c Cat) collect_type_refs_expr(code_ast &ast.AST, id ast.ExprId, key ScopeKey, mut referenced map[string]bool) {
+	if id == ast.c_nothing {
+		return
+	}
+	e := code_ast.expr(id)
+	match e {
+		ast.UnionOrStructInitExpr {
+			lookup_key := if e.origin_scope_id != '' {
+				ScopeKey.from_id(e.origin_scope_id)
+			} else {
+				key
+			}
+			type_opt, scope := c.facts.find_type(e.type_ident, lookup_key)
+			if type_opt != none {
+				referenced['${scope.name}.${e.type_ident}'] = true
+			}
+			for kv in e.fields {
+				c.collect_type_refs_expr(code_ast, kv.value, key, mut referenced)
+			}
+		}
+		ast.CastExpr {
+			c.add_type_ref(e.type, key, mut referenced)
+			c.collect_type_refs_expr(code_ast, e.expr, key, mut referenced)
+		}
+		ast.InfixExpr {
+			c.collect_type_refs_expr(code_ast, e.left, key, mut referenced)
+			c.collect_type_refs_expr(code_ast, e.right, key, mut referenced)
+		}
+		ast.PrefixExpr {
+			c.collect_type_refs_expr(code_ast, e.right, key, mut referenced)
+		}
+		ast.GroupExpr, ast.CompTimeExpr {
+			c.collect_type_refs_expr(code_ast, e.expr, key, mut referenced)
+		}
+		ast.AssignExpr {
+			c.collect_type_refs_expr(code_ast, e.left, key, mut referenced)
+			c.collect_type_refs_expr(code_ast, e.right, key, mut referenced)
+		}
+		ast.MemberExpr {
+			c.collect_type_refs_expr(code_ast, e.left, key, mut referenced)
+		}
+		ast.IndexExpr {
+			c.collect_type_refs_expr(code_ast, e.left, key, mut referenced)
+			c.collect_type_refs_expr(code_ast, e.index, key, mut referenced)
+		}
+		ast.CallExpr {
+			c.collect_type_refs_expr(code_ast, e.callee, key, mut referenced)
+			for arg in e.args {
+				c.collect_type_refs_expr(code_ast, arg, key, mut referenced)
+			}
+			c.collect_type_refs_stmt(code_ast, e.or_block, key, mut referenced)
+		}
+		ast.ArrayInitExpr {
+			c.add_type_ref(e.type, key, mut referenced)
+			for ex in e.exprs {
+				c.collect_type_refs_expr(code_ast, ex, key, mut referenced)
+			}
+			c.collect_type_refs_expr(code_ast, e.init, key, mut referenced)
+			c.collect_type_refs_expr(code_ast, e.cap, key, mut referenced)
+			c.collect_type_refs_expr(code_ast, e.len, key, mut referenced)
+		}
+		ast.IfExpr {
+			c.collect_type_refs_expr(code_ast, e.match_expr, key, mut referenced)
+			c.collect_type_refs_expr(code_ast, e.cond, key, mut referenced)
+			c.collect_type_refs_stmt(code_ast, e.body, key, mut referenced)
+			for elif in e.elseif {
+				c.collect_type_refs_expr(code_ast, elif.cond, key, mut referenced)
+				c.collect_type_refs_stmt(code_ast, elif.body, key, mut referenced)
+			}
+			c.collect_type_refs_stmt(code_ast, e.else, key, mut referenced)
+		}
+		else {}
+	}
+}
+
+fn (mut c Cat) prune_unreachable_decls(mut code_ast ast.AST, prune_consts bool) {
+	mut kept := []ast.StmtId{cap: code_ast.body.len}
+	for stmt_id in code_ast.body {
+		stmt := code_ast.stmt(stmt_id)
+		if stmt is ast.DeclStmt {
+			value := code_ast.expr(stmt.value)
+			if value is ast.FnExpr {
+				if value.scope_id() !in c.reachable {
+					c.facts.mark(ast.Expr(value), .unused)
+					code_ast.delete_stmt(stmt_id)
+					continue
+				}
+			} else if prune_consts {
+				// Top-level const/var: drop when never referenced.
+				key := '${stmt.scope_id}.${stmt.ident}'
+				if key in c.const_keys && key !in c.reachable {
+					continue
+				}
+			}
+		}
+		kept << stmt_id
+	}
+	unsafe { code_ast.body.free() }
+	code_ast.body = kept
+}
+
+fn (c &Cat) collect_fn_keys(code_ast &ast.AST, mut keys map[string]bool) {
+	for stmt_id in code_ast.body {
+		stmt := code_ast.stmt(stmt_id)
+		if stmt is ast.DeclStmt {
+			value := code_ast.expr(stmt.value)
+			if value is ast.FnExpr {
+				keys[value.scope_id()] = true
+			}
 		}
 	}
 }
@@ -280,7 +651,14 @@ fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 			}
 			var_opt, _ := c.facts.find_var(ident_left, key)
 			if v := var_opt {
-				resolved := c.facts.resolve_type(v.type, key)
+				mut resolved := c.facts.resolve_type(v.type, key)
+				ref_kept := c.facts.resolve_type(v.type, key, ptr: false)
+				if ref_kept.is_ref() {
+					base := ref_kept.with_refs(0)
+					if base is types.Primitive || base is types.Void {
+						resolved = ref_kept
+					}
+				}
 				if resolved is types.Alias {
 					if info := c.facts.resolve_member(resolved, callee.ident, key) {
 						if info.kind == .method {
@@ -453,9 +831,9 @@ fn (mut c Cat) record_call_builtin(ast_scope_id string, id ast.ExprId, parent_sc
 	}
 }
 
-// record_ref_ident records a `references: 1` any `IdentExpr` that is a `FnType`.
 fn (mut c Cat) record_ref_ident(ast_scope_id string, id ast.ExprId, expr ast.IdentExpr) {
-	type_opt, scope := c.facts.find_type(expr.value, ScopeKey.from_id(expr.scope_id()))
+	key := ScopeKey.from_id(expr.scope_id())
+	type_opt, scope := c.facts.find_type(expr.value, key)
 	if t := type_opt {
 		if t is types.FnType {
 			target := '${scope.name}.${expr.value}'
@@ -467,6 +845,32 @@ fn (mut c Cat) record_ref_ident(ast_scope_id string, id ast.ExprId, expr ast.Ide
 					references: 1
 				}
 			})
+			return
+		}
+	}
+	var_opt, var_scope := c.facts.find_var(expr.value, key)
+	if _ := var_opt {
+		target := '${var_scope.name}.${expr.value}'
+		if target in c.const_keys {
+			c.facts.access_table.set_access(ast_scope_id, id, Access{
+				kind:            .const_ref
+				parent_scope_id: expr.scope_id
+				target_scope_id: target
+				contrib:         Usage{
+					references: 1
+				}
+			})
+		}
+	}
+}
+
+fn (mut c Cat) collect_const_keys(ast_ &ast.AST) {
+	for stmt_id in ast_.body {
+		stmt := ast_.stmt(stmt_id)
+		if stmt is ast.DeclStmt {
+			if ast_.expr(stmt.value) is ast.BasicLitExpr {
+				c.const_keys['${stmt.scope_id}.${stmt.ident}'] = true
+			}
 		}
 	}
 }

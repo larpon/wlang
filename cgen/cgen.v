@@ -41,7 +41,6 @@ mut:
 	all_asts     []&ast.AST // main AST + every module AST
 
 	fn_defs       map[string]FnDef      // fn key -> definition (which AST + the FnExpr)
-	reachable     map[string]bool       // fn keys reachable from the program entry
 	foreign_vars  map[string]ForeignVar // W ident -> extern C symbol info
 	foreign_types map[string]bool       // type idents marked `@[foreign: <lib>]` (use the real C name, no typedef)
 	local_types   map[string]types.Type // ident -> type for locals/params in the current function (CAT does not always type desugared temps)
@@ -119,9 +118,6 @@ fn (mut g Gen) run() CResult {
 		}
 	}
 
-	// TODO: this should be done in CAT "mark used"-kind-of logic
-	g.compute_reachable(main_ast)
-
 	for ai in g.all_asts {
 		unsafe {
 			g.a = ai
@@ -152,9 +148,7 @@ fn (mut g Gen) run() CResult {
 				ast.DeclStmt {
 					val := ai.expr(stmt.value)
 					if val is ast.FnExpr {
-						if g.reachable[val.scope_id()] {
-							g.emit_fn(stmt.ident, val)
-						}
+						g.emit_fn(stmt.ident, val)
 					} else {
 						g.emit_global_decl(stmt)
 					}

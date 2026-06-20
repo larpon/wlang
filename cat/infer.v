@@ -481,5 +481,10 @@ fn (c &Cat) infer_index_expr(code_ast &ast.AST, key ScopeKey, expr ast.IndexExpr
 		// `str[i]` reads a single byte.
 		return types.Type(types.primitive(.u8))
 	}
+	if resolved is types.Deferred {
+		// TODO: this should be fixed or handled for specific cases. Some `@d` seems to mess with this:
+		// panic('(${@FILE_LINE}) IndexExpr left has unresolved (Deferred) type')
+		return error('IndexExpr left has unresolved (Deferred) type')
+	}
 	panic('(${@FILE_LINE}) IndexExpr left has unsupported type `${resolved.type_name()}`')
 }
