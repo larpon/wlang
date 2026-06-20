@@ -6,7 +6,7 @@ import w
 import w.ast
 import w.bytecode as bc
 import w.token
-import w.facts as _ { AccessTable, ScopeKey, Usage }
+import w.facts as _ { AccessTable, ScopeKey }
 import w.types
 
 $if time_cat ? || time_all ? {
@@ -25,14 +25,6 @@ const c_tmp_for_idx_prefix = '__for_idx_'
 const c_tmp_for_len_prefix = '__for_len_'
 const c_tmp_heap_prefix = '__heap_'
 const c_tmp_method_recv_prefix = '__method_recv_'
-
-pub struct DeclStmtSortInfo {
-pub mut:
-	decl_stmt ast.DeclStmt
-	fn_expr   ast.FnExpr
-	ident     string
-	usage     Usage
-}
 
 // rewrite_enum_value_exprs rewrites EnumValueExpr (`.<ident>`, enum field shorthand, e.g. `.circle`) to MemberExpr.
 fn (mut c Cat) rewrite_enum_value_exprs(mut code_ast ast.AST) {
@@ -1361,8 +1353,6 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	mut method_recv_counter := 0
 	code_ast.body = c.rewrite_method_receivers(mut code_ast, code_ast.body, mut &method_recv_counter)
 
-	mut fn_decls := []DeclStmtSortInfo{}
-
 	facts.access_table = map[string]AccessTable{}
 	facts.vm_struct_method_index = map[string]int{}
 	c.resolve_access(mut code_ast)
@@ -1398,28 +1388,28 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		// assert k.count('main.main') == 0
 	}
 
-	// TODO: `facts.stats.usage` probably is a better fit and metric; find a better way to remove unused stuff from the AST...
-	// The type system can be used to locate functions also... Currently all tests pass since the effects of `new_program_body`
-	// is not tested
+	// Build the program body keeping declaration order (`sort_top_level_orders`)
 	mut new_program_body := []ast.StmtId{cap: code_ast.body.len}
 	for stmt_id in code_ast.body {
 		stmt := code_ast.stmt(stmt_id)
 		if stmt is ast.DeclStmt {
-			fn_expr_resolved := code_ast.expr(stmt.value)
-			if fn_expr_resolved is ast.FnExpr {
-				ssk := fn_expr_resolved.scope_id()
-				fn_decls << DeclStmtSortInfo{
-					decl_stmt: stmt
-					fn_expr:   fn_expr_resolved
-					ident:     ssk
-					usage:     call_s[ssk]
+			value := code_ast.expr(stmt.value)
+			if value is ast.FnExpr {
+				ssk := value.scope_id()
+				usage := call_s[ssk]
+				include_function := usage.rt_calls > 0 || usage.references > 0
+					|| ssk == w.c_main_fn_scope_id
+				if !include_function {
+					facts.mark(ast.Expr(value), .unused)
+					if facts.code.has_fn_main {
+						code_ast.delete_stmt(value.body)
+					}
+					continue
 				}
-			} else {
-				new_program_body << stmt_id
+				facts.mark(ast.Expr(value), .used)
 			}
-		} else {
-			new_program_body << stmt_id
 		}
+		new_program_body << stmt_id
 	}
 
 	$if trace_facts ? {
@@ -1430,29 +1420,6 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		for ident, usage in call_s {
 			eprintln('>  * ${ident} references: ${usage.references} calls: ${usage.ct_calls +
 				usage.rt_calls} (${usage.ct_calls} comptime / ${usage.rt_calls} runtime)')
-		}
-		if fn_decls.len > 0 {
-			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") functions heat:')
-		} else {
-			eprintln('> facts (${code_ast.type} "${code_ast.scope_id}") functions heat (no fn declarations)')
-		}
-		for fn_decl in fn_decls {
-			eprintln('>  * ${fn_decl.ident} references: ${fn_decl.usage.references} calls: ${
-				fn_decl.usage.ct_calls + fn_decl.usage.rt_calls} (${fn_decl.usage.ct_calls} comptime / ${fn_decl.usage.rt_calls} runtime)')
-		}
-	}
-
-	for fn_decl in fn_decls {
-		include_function := fn_decl.usage.rt_calls > 0 || fn_decl.usage.references > 0
-			|| fn_decl.ident == w.c_main_fn_scope_id
-		if !include_function {
-			facts.mark(ast.Expr(fn_decl.fn_expr), .unused)
-			if facts.code.has_fn_main {
-				code_ast.delete_stmt(fn_decl.fn_expr.body)
-			}
-		} else {
-			new_program_body << code_ast.make_stmt(fn_decl.decl_stmt)
-			facts.mark(ast.Expr(fn_decl.fn_expr), .used)
 		}
 	}
 

@@ -64,6 +64,7 @@ mut:
 	eval            ComptimeEval
 	layout          target.DataLayout
 	backend         w.Backend
+	dep_locals      map[string]bool
 	desugar_counter int // counter to avoid collisions with e.g. temp vars written in array and map desugaring
 }
 
@@ -305,6 +306,8 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 	mut pos_main := w.Pos{}
 	for stmt_id in code_ast.body {
 		stmt := code_ast.stmt(stmt_id)
+		// Reset the local/param skip set for each top-level declaration
+		c.dep_locals = map[string]bool{}
 		match stmt {
 			ast.DeclStmt {
 				value := code_ast.expr(stmt.value)
@@ -340,8 +343,10 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 					if !fn_expr.is_method {
 						caller_fqi := '${stmt.scope_id}.${stmt.ident}'
 						c.facts.solver.add_once(caller_fqi, [])
-						c.collect_decl_deps_stmt(code_ast, fn_expr.body, caller_fqi, stmt.scope_id,
-							false)
+						for parameter in fn_expr.params {
+							c.dep_locals[parameter.ident] = true
+						}
+						c.collect_decl_deps_stmt(code_ast, fn_expr.body, caller_fqi, stmt.scope_id)
 					}
 
 					for parameter in fn_expr.params {
@@ -355,24 +360,21 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 				} else {
 					caller_fqi := '${stmt.scope_id}.${stmt.ident}'
 					c.facts.solver.add_once(caller_fqi, [])
-					c.collect_decl_deps_expr(code_ast, stmt.value, caller_fqi, stmt.scope_id,
-						true)
+					c.collect_decl_deps_expr(code_ast, stmt.value, caller_fqi, stmt.scope_id)
 				}
 			}
 			ast.UnionOrStructDeclStmt {
 				caller_fqi := '${stmt.scope_id}.${stmt.ident}'
 				c.facts.solver.add_once(caller_fqi, [])
 				for field in stmt.fields {
-					c.collect_decl_deps_expr(code_ast, field.default, caller_fqi, stmt.scope_id,
-						true)
+					c.collect_decl_deps_expr(code_ast, field.default, caller_fqi, stmt.scope_id)
 				}
 			}
 			ast.EnumDeclStmt {
 				caller_fqi := '${stmt.scope_id}.${stmt.ident}'
 				c.facts.solver.add_once(caller_fqi, [])
 				for field in stmt.fields {
-					c.collect_decl_deps_expr(code_ast, field.value, caller_fqi, stmt.scope_id,
-						true)
+					c.collect_decl_deps_expr(code_ast, field.value, caller_fqi, stmt.scope_id)
 				}
 			}
 			ast.AliasDeclStmt {
