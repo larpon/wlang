@@ -60,23 +60,20 @@ runtime string interpolation should not be done in the VM. add a CAT rewrite/des
 
 ### Next up TODO
 
+* `bool.str()` should take `mem.Allocator` ..
+* Make cmd/w -t/--target -> -b/--backend instead
+* add more cat.free() / acat.free() after compiles...
 * C backend get c_known_diff list down
 * default memory Allocator should be a "temp" arena Allocator, just like in Jai...
 * Let CAT rewrites always pass array and map by-reference to avoid duplicate work in VM / C transpiler?
-* A faster scope / scope_id system ...
+* A faster ("less string based") scope / scope_id system ...
 * rename `cmd/w.v` / `cmd/w` to `cmd/wlang`
-* memory usage/leaks are extremely high with these tests:
-```
- OK    [ 98/101] C:   740.6 ms, R: 12043.241 ms /home/lmp/Projects/vdev/w/tests/vm/vm_test.v
- OK    [101/101] C:   818.2 ms, R: 12542.033 ms /home/lmp/Projects/vdev/w/tests/wbc/serialize_test.v
-```
 * use fixed size arrays for all shorter `in [...` usage cases
 * comptime_top_level has *a lot* in common with the comptime walk functions they Should share logic somehow
 * add tests that verify W can be built with all `-d ...` variants
 * enforce wrapping of `$foreign` functions (e.g. `fn SDL_Init(flags u32) bool $foreign libsdl` -> `error: foreign functions like "SDL_Init" can only be used in the file they are declared. Make a W wrapper of the function to use it outside the file`)
 * consider `push-context` (kebab if multi word builtin command)
 * docs generator
-* make Cat remove unused consts from the AST, should work reliably enough so cgen's `reach` can be deleted
 
 * Struct spread/copy: `In{ ...x; change: <expr> }`
 
