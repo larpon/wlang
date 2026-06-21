@@ -477,7 +477,11 @@ fn (g &Gen) single_block_expr(body_id ast.StmtId) ?ast.ExprId {
 
 fn (mut g Gen) infer_if_result(e ast.IfExpr) types.Type {
 	if ex := g.single_block_expr(e.body) {
-		return g.infer(ex)
+		t := g.infer(ex)
+		if t is types.Nil {
+			return types.c_type_void.with_refs(1)
+		}
+		return t
 	}
 	return types.c_type_unknown
 }

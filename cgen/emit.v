@@ -96,6 +96,9 @@ fn (mut g Gen) infer(id ast.ExprId) types.Type {
 			if base is types.Map {
 				return g.resolve_type(base.value_type)
 			}
+			if lt.is_ref() && base is types.Void {
+				return types.Type(types.primitive(.u8))
+			}
 			if lt.is_ref() {
 				return lt.unref()
 			}
