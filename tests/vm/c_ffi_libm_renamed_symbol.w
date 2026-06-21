@@ -1,4 +1,5 @@
 libm :: $system_library 'libm'
+$flag .c-ld libm #flag -lm
 
 // Test symbol renaming:
 // * `power` is the W identifier
