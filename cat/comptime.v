@@ -1003,12 +1003,11 @@ fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId)
 		memory: memory
 		mode:   .comptime
 	})
-	// Exclude AssertStmts (runtime-only) and fn main (its body may reference
-	// not-yet-resolved module members that would panic the temporary compiler).
+
 	mut clone_body := []ast.StmtId{}
 	for stmt_id in code_ast.body {
 		s := code_ast.stmt(stmt_id)
-		if s is ast.AssertStmt {
+		if is_runtime_only_stmt(code_ast, stmt_id) {
 			continue
 		}
 		if s is ast.DeclStmt {
@@ -1243,9 +1242,8 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 				memory: memory
 				mode:   .comptime
 			})
-			// AssertStmts are runtime-only; skip them in the comptime clone to avoid
-			// evaluating assertions against not-yet-resolved comptime values.
-			mut clone_body := code_ast.body.filter(code_ast.stmt(it) !is ast.AssertStmt)
+
+			mut clone_body := code_ast.body.filter(!is_runtime_only_stmt(code_ast, it))
 			mut code_ast_clone := ast.AST{
 				type:     code_ast.type
 				body:     clone_body
@@ -1745,6 +1743,10 @@ fn (mut c Cat) comptime_stmt_print(mut code_ast ast.AST, stmt ast.CompTimeStmt, 
 			.eprint { eprint(text) }
 			else {}
 		}
+
+		// TODO: for `print` and `eprint` this is not desired
+		flush_stdout()
+		flush_stderr()
 	} else {
 		code_ast.errors << w.make_error(.cat, 'expected expression as argument for `\$${ident}`, but got "${inner_stmt.type_name()}"',
 			pos: stmt.pos

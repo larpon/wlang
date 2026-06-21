@@ -70,6 +70,7 @@ mut:
 	const_keys      map[string]bool // for reference tracking
 	dep_locals      map[string]bool // for reference tracking
 	desugar_counter int             // counter to avoid collisions with e.g. temp vars written in array and map desugaring
+	user_str_idents map[string]bool // magic `str` method defined in user code for type
 }
 
 fn (mut c Cat) push_comptime_state() {
@@ -113,6 +114,7 @@ pub fn (mut c Cat) free() {
 		c.eval.body.free()
 		c.checker.touched_exprs.free()
 		c.checker.touched_stmts.free()
+		c.user_str_idents.free()
 	}
 	c.module_solver.free()
 }
@@ -154,6 +156,9 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 	}
 
 	if config.stages.has(.resolve_types) {
+		c.generate_str_methods(mut code_ast) or {
+			panic('(${@FILE_LINE}) generating `str()` methods failed: ${err.msg()}')
+		}
 		c.resolve_fixed_array_sizes(mut code_ast)
 		c.resolve_types(mut code_ast)!
 		if code_ast.has_errors() {

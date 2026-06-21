@@ -26,7 +26,7 @@ pub fn (mut p Parser) stmt() ast.StmtId {
 				pos: attr_start_pos
 			)
 		}
-		if tok.kind == .key_union && p.state.attributes.has('params') {
+		if tok.kind == .key_union && p.state.attributes.has(w.c_attr_params) {
 			p.state.attributes.clear()
 			return p.error_stmt('(${@FILE_LINE}) `@[params]` is only valid on `struct` declarations, not `union`',
 				pos: attr_start_pos
@@ -44,8 +44,6 @@ pub fn (mut p Parser) stmt() ast.StmtId {
 			// ident := / :: / :<type>= / :<type>:
 			if peek_kind in [.decl_assign, .colon_colon, .colon] {
 				p.decl_stmt()
-			} else if tok.lexeme in w.print_identifiers {
-				p.print_stmt()
 			} else {
 				p.ast.make_stmt(ast.ExprStmt{
 					pos:  tok.pos()

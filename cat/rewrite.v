@@ -1353,6 +1353,16 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	mut method_recv_counter := 0
 	code_ast.body = c.rewrite_method_receivers(mut code_ast, code_ast.body, mut &method_recv_counter)
 
+	for mod_alias, _ in c.facts.modules {
+		mut mod_ast := c.facts.modules[mod_alias]
+		if mod_ast.body.len == 0 {
+			continue
+		}
+		c.rewrite_print_calls(mut mod_ast)
+		c.facts.modules[mod_alias] = mod_ast
+	}
+	c.rewrite_print_calls(mut code_ast)
+
 	facts.access_table.free_deep()
 	facts.access_table = map[string]AccessTable{}
 	facts.vm_struct_method_index = map[string]int{}

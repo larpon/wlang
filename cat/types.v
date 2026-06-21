@@ -886,7 +886,7 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 		}
 		struct_type := base as types.Struct
 		decl := c.find_struct_decl(code_ast, struct_type, scope_key) or { continue }
-		if decl.attributes.has('params') {
+		if decl.attributes.has(w.c_attr_params) {
 			c.error_type(mut code_ast, '`@[params]` struct `${struct_type.ident}` must not be passed by reference',
 				pos:     parameter.pos
 				details: w.Details{
@@ -1599,7 +1599,7 @@ fn (mut c Cat) desugar_trailing_struct_syntax(mut code_ast ast.AST, expr_id ast.
 			)
 			return
 		}
-		if !decl.attributes.has('params') {
+		if !decl.attributes.has(w.c_attr_params) {
 			c.error_type(mut code_ast, 'expected ${fn_type.params.len} argument, but got ${call.args.len}',
 				pos:     call.pos
 				details: w.Details{

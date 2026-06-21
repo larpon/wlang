@@ -26,10 +26,25 @@ fn (mut g Gen) infer(id ast.ExprId) types.Type {
 	match e {
 		ast.IdentExpr {
 			if lt := g.local_types[e.value] {
-				return g.resolve_type(lt)
+				if !lt.is_unknown() {
+					return g.resolve_type(lt)
+				}
 			}
 			if gt := g.global_types[e.value] {
-				return g.resolve_type(gt)
+				if !gt.is_unknown() {
+					return g.resolve_type(gt)
+				}
+			}
+
+			// TODO: is this needed anymore?
+			lookup_scope := if e.scope_id != '' { e.scope_id } else { g.cur_scope }
+			if lookup_scope != '' {
+				v_opt, _ := g.facts.find_var(e.value, ScopeKey.from_id(lookup_scope))
+				if v := v_opt {
+					if !v.type.is_unknown() {
+						return g.resolve_type(v.type)
+					}
+				}
 			}
 		}
 		ast.BasicLitExpr {

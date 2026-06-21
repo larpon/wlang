@@ -95,18 +95,42 @@ fn ptr_str(p &void, a mem.Allocator) string {
   return __u64_to_hex_no_leading_zeros(u64(p), 16, a)
 }
 
-// str returns the hex string of the address held in `p`.
+// str returns `f64` as `string`
+fn (n f64) str(a mem.Allocator) string {
+	// TODO: native W float-to-string port
+  alloc :: __pick_allocator(a, context.allocator)
+  buf := alloc.alloc(u64(32)) // &u8
+  fmt :: '%g'
+  len :: snprintf(buf, usize(32), fmt.str, n)
+  return string{str: buf, len: u32(len)}
+}
+
+// str returns `f32` as `string`.
+fn (n f32) str(a mem.Allocator) string {
+  return f64(n).str(a)
+}
+
+// str returns the hex string of the address held in `p`
 fn (p &void) str(a mem.Allocator) string {
+  if p == nil {
+    return 'nil'
+  }
   return __u64_to_hex_no_leading_zeros(u64(p), 16, a)
 }
 
-// str returns the hex string of the address held in `p`.
+// str returns the hex string of the address held in `p`
 fn (p &u8) str(a mem.Allocator) string {
+  if p == nil {
+    return 'nil'
+  }
   return __u64_to_hex_no_leading_zeros(u64(p), 16, a)
 }
 
-// str returns the hex string of the address held in `p`.
+// str returns the hex string of the address held in `p`
 fn (p &char) str(a mem.Allocator) string {
+  if p == nil {
+    return 'nil'
+  }
   return __u64_to_hex_no_leading_zeros(u64(p), 16, a)
 }
 

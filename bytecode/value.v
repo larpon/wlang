@@ -1142,6 +1142,8 @@ pub fn numeric_to_u64(v Value) u64 {
 		.f32 { u64(v.as_f32()) }
 		.f64 { u64(v.as_f64()) }
 		.rune { u64(u32(v.as_rune())) }
+		.pointer { v.as_pointer().addr }
+		.nil { u64(0) }
 		else { panic('(${@FILE_LINE}) cannot convert ${v.type_name()} to u64') }
 	}
 }
@@ -1162,6 +1164,8 @@ pub fn numeric_to_i64(v Value) i64 {
 		.f32 { i64(v.as_f32()) }
 		.f64 { i64(v.as_f64()) }
 		.rune { i64(u32(v.as_rune())) }
+		.pointer { i64(v.as_pointer().addr) }
+		.nil { i64(0) }
 		else { panic('(${@FILE_LINE}) cannot convert ${v.type_name()} to i64') }
 	}
 }

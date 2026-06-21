@@ -66,7 +66,7 @@ const program_06 = 'fn fib(n int) int {
   if n < 2 { return n }
   return fib(n - 2) + fib(n - 1)
 }
-println(fib(27))'
+fib(27)'
 
 const program_07 = 'fn fib(n int) int {
   if n < 2 {
@@ -79,7 +79,7 @@ const program_07 = 'fn fib(n int) int {
   }
   return fib(n - 2) + fib(n - 1)
 }
-println(fib(27))'
+fib(27)'
 
 const program_08 = 'fn fib(n int) int {
   if n < 2 { return n }

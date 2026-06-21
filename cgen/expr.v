@@ -153,14 +153,14 @@ fn (mut g Gen) str_method_key(id ast.ExprId) ?string {
 	if !t.is_ref() && t is types.String {
 		return none
 	}
-	return g.method_key_for(t, 'str')
+	return g.method_key_for(t, w.c_str_method)
 }
 
 // stringify returns C producing a `w_string` for `id` (identity for strings, else its `str()` method).
 fn (mut g Gen) stringify(id ast.ExprId) string {
 	if key := g.str_method_key(id) {
 		if fe := g.find_fn(key) {
-			recv := g.coerce_arg(id, fe.params[0].type)
+			recv := g.coerce_arg(id, g.effective_param_type(fe, 0))
 			return '${mangle(c_prefix_fn, key)}(${recv}, ${c_ctx_global}.allocator)'
 		}
 	}

@@ -52,6 +52,10 @@ pub const c_builtin_array_method_push = '__push'
 pub const c_builtin_array_method_set = '__set'
 pub const c_builtin_array_method_pop = 'pop'
 
+pub const c_str_method = 'str' // the magic (`x.str(...)`)
+
+pub const c_attr_params = 'params' // `@[params]` attribute on struct/union declarations
+
 pub const c_builtin_array_new_fn = '__new_array'
 pub const c_builtin_array_new_init_fn = '__new_array_init'
 pub const c_builtin_array_new_init_alloc_fn = '__new_array_init_alloc'

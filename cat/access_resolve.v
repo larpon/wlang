@@ -112,17 +112,22 @@ fn (mut c Cat) str_method_target(resolved types.Type, key ScopeKey) ?string {
 	if resolved.is_ref() && (base is types.Primitive || base is types.Void) {
 		return c.verify_str_method('${w.c_global_ident}.${resolved.method_receiver_ident()}')
 	}
+
+	if base is types.Array || base is types.FixedArray {
+		return c.facts.scope_id_of_user_array_method(key, c.concrete_container_ident(resolved,
+			key), w.c_str_method)
+	}
 	type_scope_id := c.facts.scope_id_of(resolved, key) or { return none }
 	return c.verify_str_method(type_scope_id)
 }
 
 fn (mut c Cat) verify_str_method(type_scope_id string) ?string {
 	scope := c.facts.find_scope(ScopeKey.from_id(type_scope_id)) or { return none }
-	obj := scope.find('str') or { return none }
+	obj := scope.find(w.c_str_method) or { return none }
 	if obj.type() !is types.FnType {
 		return none
 	}
-	return '${type_scope_id}.str'
+	return '${type_scope_id}.${w.c_str_method}'
 }
 
 // compute_reachable rebuilds `c.reachable`.

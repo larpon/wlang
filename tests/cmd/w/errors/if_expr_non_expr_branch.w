@@ -1,1 +1,1 @@
-x :: if true { println('hi') } else { 2 }
+x :: if true { y := 1 } else { 2 }

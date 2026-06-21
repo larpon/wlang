@@ -52,11 +52,33 @@ $load './string.w'
 $load './array.w'
 $load './map.w'
 
-// TODO: implement to replace PrintStmt
-// fn print(msg string) {}
-// fn println(msg string) {}
-// fn eprint(msg string) {}
-// fn eprintln(msg string) {}
+fn write(fd int, buf &void, count usize) isize $foreign libc
+
+fn snprintf(buf &void, size usize, format &u8, val f64) int $foreign libc
+
+// print writes `s` to stdout (fd 1).
+fn print(s string) {
+  write(1, s.str, usize(s.len))
+}
+
+// println writes `s` plus a newline to stdout (fd 1).
+fn println(s string) {
+  write(1, s.str, usize(s.len))
+  nl := '\n'
+  write(1, nl.str, usize(1))
+}
+
+// eprint writes `s` to stderr (fd 2).
+fn eprint(s string) {
+  write(2, s.str, usize(s.len))
+}
+
+// eprintln writes `s` plus a newline to stderr (fd 2).
+fn eprintln(s string) {
+  write(2, s.str, usize(s.len))
+  nl := '\n'
+  write(2, nl.str, usize(1))
+}
 
 fn panic(msg string) {
   eprintln('--- W panic ---')

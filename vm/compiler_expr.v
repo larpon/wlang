@@ -268,6 +268,12 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						}
 					}
 				}
+				// TODO: is this optimal?
+				// A module function may reference a builtin free function (e.g. `eprint`) and builtin fns are injected into the
+				// program AST, not the module's ...
+				if c.compile_module_fn_ref(var_ident) {
+					return
+				}
 				c.error('resolving of "${var_ident}" failed: ${err.msg()}',
 					pos:     expr.pos
 					details: c.make_declare_help_details()
@@ -1136,6 +1142,26 @@ fn (mut c Compiler) emit_alias_member(alias_t types.Alias, expr ast.MemberExpr, 
 	}
 	global_index := mfacts.vm_struct_method_index_get(info.method_scope_id)
 	c.emit_get_global(global_index, expr.pos)
+}
+
+fn (mut c Compiler) compile_module_fn_ref(ident string) bool {
+	mut mfacts := c.facts()
+	for _, module_ in mfacts.modules {
+		for stmt_id in module_.body {
+			stmt := module_.stmt(stmt_id)
+			if stmt is ast.DeclStmt && stmt.ident == ident {
+				value_expr := module_.expr(stmt.value)
+				if value_expr is ast.FnExpr && !value_expr.is_method && value_expr.foreign == none {
+					saved_ast := c.ast
+					c.ast = unsafe { &module_ }
+					c.expr(stmt.value)
+					c.ast = saved_ast
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // emit_fixed_array_member emits `.len` or resolves a method call for a `[<length expr>]<Type>` (or `&[<length expr>]<Type>`) receiver.

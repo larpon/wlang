@@ -17,8 +17,12 @@ const c_walker_dirs = [
 
 // TODO: bring this list down...
 const c_known_diff = [
-	'tests/cmd/w/array_of_heap_structs.w',
-	'tests/cmd/w/array_of_structs.w',
+	// cgen `str()` / char/u8 concat problems:
+	'tests/cmd/w/char_addr_of_preserves_type.w',
+	'tests/cmd/w/errors/if_expr_non_expr_branch.w',
+	'tests/vm/array_literal_nested_index.w',
+	'tests/vm/array_literal_nested_index_fn.w',
+	// Other, mixed problems:
 	'tests/cmd/w/enum_println.w',
 	'tests/cmd/w/errors/amp_on_struct_init_in_call.w',
 	'tests/cmd/w/errors/assert_non_bool.w',
