@@ -60,12 +60,12 @@ fn c_integer_literal(value string) string {
 	v := value.replace('_', '')
 	signed, magnitude, _ := w.parse_integer_literal(v) or { return v }
 	if magnitude > u64(9223372036854775807) {
-		return '${v}ULL' // exceeds i64 range
+		return '${magnitude}ULL' // exceeds i64 range
 	}
 	if signed > w.c_i32_max || signed < w.c_i32_min {
-		return '${v}LL' // exceeds i32 range
+		return '${signed}LL' // exceeds i32 range
 	}
-	return v
+	return signed.str()
 }
 
 fn c_string_literal(value string) (string, int) {

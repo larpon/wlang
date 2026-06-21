@@ -213,15 +213,23 @@ fn (mut g Gen) emit_global_decl(s ast.DeclStmt) {
 		sym := if foreign.symbol != '' { foreign.symbol } else { s.ident }
 		mut ct := if s.type_hint.is_unknown() { c_ty_i32 } else { g.c_type(s.type_hint) }
 		if g.foreign_vars[s.ident].symbol == '' {
-			g.foreign_vars[s.ident] = ForeignVar{
-				symbol:    sym
-				is_getter: foreign.is_getter
-				ctype:     ct
-			}
 			if foreign.is_getter {
+				g.foreign_vars[s.ident] = ForeignVar{
+					symbol:    sym
+					is_getter: true
+					ctype:     ct
+				}
 				g.protos.writeln('extern ${ct}* ${sym}(void);')
 			} else {
-				g.protos.writeln('extern ${ct} ${sym};')
+				// NOTE: Bind symbol as private C name aliased to the real symbol
+				// This is to avoid `extern` never clashes with a system header declaration (e.g. `stdout`, declared `FILE*` in <stdio.h>)
+				cname := mangle(c_prefix_var, s.ident)
+				g.foreign_vars[s.ident] = ForeignVar{
+					symbol:    cname
+					is_getter: false
+					ctype:     ct
+				}
+				g.protos.writeln('extern ${ct} ${cname} __asm__("${sym}");')
 			}
 		}
 		return
