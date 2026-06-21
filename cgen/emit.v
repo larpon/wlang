@@ -114,11 +114,31 @@ fn (mut g Gen) infer(id ast.ExprId) types.Type {
 					return g.resolve_type(lt.get_field_type(e.ident))
 				}
 			}
+			if key := g.method_key_for(g.infer(e.left).unwrap_alias(), e.ident) {
+				if fe := g.find_fn(key) {
+					return types.Type(fe.type())
+				}
+			}
+			left := g.a.expr(e.left)
+			if left is ast.IdentExpr {
+				if module_ := g.facts.modules[left.value] {
+					obj, _ := g.facts.find_object(e.ident, ScopeKey.from_id(module_.scope_id))
+					if o := obj {
+						ot := g.resolve_type(o.type())
+						if !ot.is_unknown() {
+							return ot
+						}
+					}
+				}
+			}
 		}
 		ast.CallExpr {
 			if rt := g.call_return_type(e) {
 				return g.resolve_type(rt)
 			}
+		}
+		ast.FnExpr {
+			return types.Type(e.type())
 		}
 		else {}
 	}
@@ -129,6 +149,13 @@ fn (mut g Gen) infer(id ast.ExprId) types.Type {
 }
 
 fn (mut g Gen) call_return_type(e ast.CallExpr) ?types.Type {
+	ct := g.infer(e.callee).unwrap_alias()
+	if ct is types.FnType {
+		if rt := ct.return_type {
+			return g.resolve_type(rt)
+		}
+		return none
+	}
 	callee := g.a.expr(e.callee)
 	mut key := ''
 	if callee is ast.IdentExpr {
@@ -298,7 +325,13 @@ fn (mut g Gen) emit_fn(ident string, fe ast.FnExpr) {
 		}
 	}
 	pstr := if params.len == 0 { c_ty_void } else { params.join(', ') }
-	sig := '${ret} ${cname}(${pstr})'
+	mut sig := '${ret} ${cname}(${pstr})'
+	if rt := fe.return_type {
+		rtr := g.resolve_type(rt).unwrap_alias()
+		if !rtr.is_ref() && rtr is types.FnType {
+			sig = g.fnptr_type(rtr, '${cname}(${pstr})')
+		}
+	}
 	g.protos.writeln('${sig};')
 	g.fns.writeln('${sig} {')
 	saved_ret := g.cur_ret

@@ -59,6 +59,9 @@ fn (mut g Gen) gen_expr(id ast.ExprId) string {
 		ast.ArrayInitExpr {
 			g.gen_fixed_array_init(e)
 		}
+		ast.FnExpr {
+			mangle(c_prefix_fn, e.scope_id())
+		}
 		else {
 			'/* TODO expr: ${e.type_name()} */ 0'
 		}
@@ -229,6 +232,14 @@ fn (mut g Gen) gen_member(e ast.MemberExpr) string {
 	if e.ident == 'len' && base is types.FixedArray {
 		n := if base.len < 0 { 0 } else { base.len }
 		return '${n}'
+	}
+	// A method used as a value (e.g. `x := recv.method`)
+	is_field := (base is types.Struct && base.has_field(e.ident))
+		|| (base is types.Union && base.has_field(e.ident))
+	if !is_field {
+		if key := g.method_key_for(left_t.unwrap_alias(), e.ident) {
+			return mangle(c_prefix_fn, key)
+		}
 	}
 	arrow := if left_t.is_ref() { '->' } else { '.' }
 	return '(${g.gen_expr(e.left)})${arrow}${e.ident}'

@@ -121,9 +121,37 @@ fn (mut g Gen) run() CResult {
 		}
 	}
 
-	for idx, ai in g.all_asts {
-		for sid in ai.body {
-			g.collect_nested_fns(idx, ai, sid)
+	for idx in 0 .. g.all_asts.len {
+		mut m := g.all_asts[idx]
+		for eid in 1 .. m.exprs.len {
+			e := m.expr(ast.ExprId(u32(eid)))
+			if e !is ast.FnExpr {
+				continue
+			}
+			mut fe := e as ast.FnExpr
+			if fe.is_method {
+				continue
+			}
+			if fe.is_anonymous && fe.ident == '' {
+				fe = ast.FnExpr{
+					...fe
+					ident: '_anon_${eid}'
+				}
+				m.set_expr(ast.ExprId(u32(eid)), fe)
+			}
+			key := fe.scope_id()
+			if key in g.fn_keys {
+				continue
+			}
+			g.fn_keys[key] = true
+			g.fn_defs[key] = FnDef{
+				ai: idx
+				fe: fe
+			}
+			g.nested_fns << FnDef{
+				ai: idx
+				fe: fe
+			}
 		}
 	}
 
@@ -236,68 +264,6 @@ fn (mut g Gen) run() CResult {
 		cflags:  cflags
 		ldflags: ldflags
 	}
-}
-
-fn (mut g Gen) collect_nested_fns(idx int, ai &ast.AST, sid ast.StmtId) {
-	if sid == ast.c_nothing {
-		return
-	}
-	stmt := ai.stmt(sid)
-	match stmt {
-		ast.DeclStmt {
-			val := ai.expr(stmt.value)
-			if val is ast.FnExpr && !val.is_anonymous && !val.is_method {
-				key := val.scope_id()
-				if key !in g.fn_keys {
-					g.fn_keys[key] = true
-					g.fn_defs[key] = FnDef{
-						ai: idx
-						fe: val
-					}
-					g.nested_fns << FnDef{
-						ai: idx
-						fe: val
-					}
-				}
-				g.collect_nested_fns(idx, ai, val.body) // doubly-nested functions
-			}
-		}
-		ast.BlockStmt {
-			for s in stmt.body {
-				g.collect_nested_fns(idx, ai, s)
-			}
-		}
-		ast.ForStmt {
-			g.collect_nested_fns(idx, ai, stmt.body)
-		}
-		ast.ContextPushStmt {
-			g.collect_nested_fns(idx, ai, stmt.body)
-		}
-		ast.DeferStmt {
-			g.collect_nested_fns(idx, ai, stmt.body)
-		}
-		ast.ExprStmt {
-			e := ai.expr(stmt.expr)
-			if e is ast.IfExpr {
-				g.collect_nested_if(idx, ai, e)
-			}
-		}
-		ast.ReturnStmt {
-			e := ai.expr(stmt.expr)
-			if e is ast.IfExpr {
-				g.collect_nested_if(idx, ai, e)
-			}
-		}
-		else {}
-	}
-}
-
-fn (mut g Gen) collect_nested_if(idx int, ai &ast.AST, e ast.IfExpr) {
-	g.collect_nested_fns(idx, ai, e.body)
-	for elif in e.elseif {
-		g.collect_nested_fns(idx, ai, elif.body)
-	}
-	g.collect_nested_fns(idx, ai, e.else)
 }
 
 fn (mut g Gen) collect_flags() ([]string, []string) {
