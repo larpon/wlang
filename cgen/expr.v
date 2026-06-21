@@ -604,6 +604,9 @@ fn (g &Gen) method_key(type_ident string, method string) ?string {
 
 fn (g &Gen) type_scope_ident(t types.Type) ?(string, string) {
 	base := t.with_refs(0)
+	if t.is_ref() && (base is types.Primitive || base is types.Void) {
+		return w.c_global_ident, t.method_receiver_ident()
+	}
 	match base {
 		types.Primitive { return w.c_global_ident, base.ident() }
 		types.String { return w.c_global_ident, w.c_builtin_string_ident }

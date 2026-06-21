@@ -122,6 +122,25 @@ fn (mut g Gen) run() CResult {
 
 	g.collect_clashing_type_names()
 
+	mut fwd := map[string]bool{}
+	for ai in g.all_asts {
+		for sid in ai.body {
+			stmt := ai.stmt(sid)
+			if stmt is ast.UnionOrStructDeclStmt {
+				if g.foreign_types[stmt.ident] {
+					continue
+				}
+				name := g.clash_safe_c_name(stmt.ident, stmt.type())
+				if fwd[name] {
+					continue
+				}
+				fwd[name] = true
+				keyword := if stmt.is_union { c_kw_union } else { c_kw_struct }
+				g.types_b.writeln('typedef ${keyword} ${name} ${name};')
+			}
+		}
+	}
+
 	for ai in g.all_asts {
 		unsafe {
 			g.a = ai

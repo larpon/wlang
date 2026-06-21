@@ -306,15 +306,15 @@ fn (mut g Gen) emit_record(s ast.UnionOrStructDeclStmt) {
 	for f in s.fields {
 		g.ensure_type_emitted(f.type)
 	}
-	keyword := if s.is_union { 'union' } else { 'struct' }
-	g.types_b.writeln('typedef ${keyword} ${name} {')
+	keyword := if s.is_union { c_kw_union } else { c_kw_struct }
+	g.types_b.writeln('${keyword} ${name} {')
 	if s.fields.len == 0 {
 		g.types_b.writeln('\tchar __empty;') // C forbids empty structs
 	}
 	for f in s.fields {
 		g.types_b.writeln('\t${g.c_decl(f.type, f.ident)};')
 	}
-	g.types_b.writeln('} ${name};')
+	g.types_b.writeln('};')
 }
 
 fn (mut g Gen) ensure_type_emitted(t_in types.Type) {

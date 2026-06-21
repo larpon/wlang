@@ -18,6 +18,9 @@ const c_ty_usize = 'uintptr_t'
 const c_ty_f32 = 'float'
 const c_ty_f64 = 'double'
 
+const c_kw_struct = 'struct'
+const c_kw_union = 'union'
+
 const c_ty_string = 'w_string'
 const c_ty_array = 'w_array'
 const c_ty_map = 'w_map'
