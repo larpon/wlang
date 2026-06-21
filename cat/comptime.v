@@ -63,7 +63,7 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 		return
 	}
 
-	if c.facts.stats.comptime.stmts() > 0 || c.facts.stats.comptime.exprs() > 0 {
+	if c.facts.stats.comptime.pending() > 0 {
 		// if there is still unresolved comptime AST nodes, call recursively
 		c.comptime(mut code_ast)!
 		if code_ast.has_errors() {
@@ -342,7 +342,15 @@ fn (mut c Cat) comptime_load_code_cached(mut code_ast ast.AST, cached PreParsedF
 	}
 
 	mut file_code_ast := cached.ast
+	old_exprs_len := code_ast.exprs.len
 	merged_body := code_ast.merge(&file_code_ast)
+
+	// Count again `@namespace.ident` exprs in the merged AST so comptime recursion will pickup e.g. `@code.root` inside `$load`/`$code`.
+	for i in old_exprs_len .. code_ast.exprs.len {
+		if code_ast.expr(ast.ExprId(u32(i))) is ast.CompTimeConstExpr {
+			c.facts.stats.comptime.const_expr++
+		}
+	}
 
 	mut result_stmts := []ast.StmtId{}
 	for merged_stmt_id in merged_body {
@@ -446,7 +454,16 @@ fn (mut c Cat) lex_parse_and_merge(mut code_ast ast.AST, input w.Input, opts Lex
 		gen_ast.dump()
 	}
 
+	old_exprs_len := code_ast.exprs.len
 	merged_body := code_ast.merge(&gen_ast)
+	if opts.filter_comptime {
+		// Count again `@namespace.ident` exprs in the merged AST so comptime recursion will pickup e.g. `@code.root` inside `$load`/`$code`.
+		for i in old_exprs_len .. code_ast.exprs.len {
+			if code_ast.expr(ast.ExprId(u32(i))) is ast.CompTimeConstExpr {
+				c.facts.stats.comptime.const_expr++
+			}
+		}
+	}
 	mut result := []ast.StmtId{}
 	for sid in merged_body {
 		if opts.filter_comptime {

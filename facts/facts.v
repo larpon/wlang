@@ -86,6 +86,10 @@ pub fn (sc &StatsComptime) total() u16 {
 	return sc.stmts() + sc.exprs()
 }
 
+pub fn (sc &StatsComptime) pending() u16 {
+	return sc.total() + sc.const_expr
+}
+
 pub fn (mut sc StatsComptime) add(s StatsComptime) {
 	sc.if_stmt += s.if_stmt
 	sc.load_stmt += s.load_stmt

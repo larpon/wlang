@@ -19,6 +19,8 @@ fn (mut c Cat) sanity_checks(code_ast ast.AST) ! {
 	// At this point all comptime_stmt/comptime_expr should have been resolved
 	assert c.facts.stats.comptime.exprs() == 0
 	assert c.facts.stats.comptime.stmts() == 0
+	assert c.facts.stats.comptime.const_expr == 0
+	assert c.facts.stats.comptime.pending() == 0
 
 	// All defer stmts should have been rewritten by now
 	assert c.facts.stats.defer.stmts() == 0
