@@ -61,7 +61,6 @@ runtime string interpolation should not be done in the VM. add a CAT rewrite/des
 ### Next up TODO
 
 * fix rune(c).length_in_bytes() fail (method on a cast) - many workarounds has been inlined as: `if c <= u32(0x7F) { 1 } else if c <= u32(0x7FF) { 2 } else if c <= u32(0xFFFF) { 3 } else { 4 }`
-* `bool.str()` should take `mem.Allocator` ..
 * add more cat.free() / acat.free() after compiles...
 * C backend get c_known_diff list down
 * default memory Allocator should be a "temp" arena Allocator, just like in Jai...
