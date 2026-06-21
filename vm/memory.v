@@ -384,11 +384,11 @@ pub fn (m &Memory) w_string_value(s string) bc.Value {
 		ident:  w.c_builtin_string_ident
 		fields: [
 			bc.StructField{
-				name:  'str'
+				name:  w.c_string_str_field
 				value: m.make_value(bc.Pointer.make(unsafe { u64(s.str) }))
 			},
 			bc.StructField{
-				name:  'len'
+				name:  w.c_string_len_field
 				value: m.make_value(u32(s.len))
 			},
 		]
