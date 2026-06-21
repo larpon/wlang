@@ -41,6 +41,7 @@ mut:
 	all_asts     []&ast.AST // main AST + every module AST
 
 	fn_defs             map[string]FnDef      // fn key -> definition (which AST + the FnExpr)
+	nested_fns          []FnDef               // named fns nested in bodies ($load/$code/local fns), in file scope
 	foreign_vars        map[string]ForeignVar // W ident -> extern C symbol info
 	foreign_types       map[string]bool       // type idents marked `@[foreign: <lib>]` (use the real C name, no typedef)
 	clashing_type_names map[string]bool       // struct/union type names declared in more than one scope (same name, different module)
@@ -120,6 +121,12 @@ fn (mut g Gen) run() CResult {
 		}
 	}
 
+	for idx, ai in g.all_asts {
+		for sid in ai.body {
+			g.collect_nested_fns(idx, ai, sid)
+		}
+	}
+
 	g.collect_clashing_type_names()
 
 	mut fwd := map[string]bool{}
@@ -189,6 +196,13 @@ fn (mut g Gen) run() CResult {
 			}
 		}
 	}
+
+	for nf in g.nested_fns {
+		unsafe {
+			g.a = g.all_asts[nf.ai]
+		}
+		g.emit_fn(nf.fe.ident, nf.fe)
+	}
 	g.a = main_ast
 
 	// The implicit context global.
@@ -222,6 +236,68 @@ fn (mut g Gen) run() CResult {
 		cflags:  cflags
 		ldflags: ldflags
 	}
+}
+
+fn (mut g Gen) collect_nested_fns(idx int, ai &ast.AST, sid ast.StmtId) {
+	if sid == ast.c_nothing {
+		return
+	}
+	stmt := ai.stmt(sid)
+	match stmt {
+		ast.DeclStmt {
+			val := ai.expr(stmt.value)
+			if val is ast.FnExpr && !val.is_anonymous && !val.is_method {
+				key := val.scope_id()
+				if key !in g.fn_keys {
+					g.fn_keys[key] = true
+					g.fn_defs[key] = FnDef{
+						ai: idx
+						fe: val
+					}
+					g.nested_fns << FnDef{
+						ai: idx
+						fe: val
+					}
+				}
+				g.collect_nested_fns(idx, ai, val.body) // doubly-nested functions
+			}
+		}
+		ast.BlockStmt {
+			for s in stmt.body {
+				g.collect_nested_fns(idx, ai, s)
+			}
+		}
+		ast.ForStmt {
+			g.collect_nested_fns(idx, ai, stmt.body)
+		}
+		ast.ContextPushStmt {
+			g.collect_nested_fns(idx, ai, stmt.body)
+		}
+		ast.DeferStmt {
+			g.collect_nested_fns(idx, ai, stmt.body)
+		}
+		ast.ExprStmt {
+			e := ai.expr(stmt.expr)
+			if e is ast.IfExpr {
+				g.collect_nested_if(idx, ai, e)
+			}
+		}
+		ast.ReturnStmt {
+			e := ai.expr(stmt.expr)
+			if e is ast.IfExpr {
+				g.collect_nested_if(idx, ai, e)
+			}
+		}
+		else {}
+	}
+}
+
+fn (mut g Gen) collect_nested_if(idx int, ai &ast.AST, e ast.IfExpr) {
+	g.collect_nested_fns(idx, ai, e.body)
+	for elif in e.elseif {
+		g.collect_nested_fns(idx, ai, elif.body)
+	}
+	g.collect_nested_fns(idx, ai, e.else)
 }
 
 fn (mut g Gen) collect_flags() ([]string, []string) {

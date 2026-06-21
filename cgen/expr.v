@@ -645,18 +645,8 @@ fn (g &Gen) find_type_scope(ident string) string {
 }
 
 fn (g &Gen) find_fn(key string) ?ast.FnExpr {
-	for ai in g.all_asts {
-		for sid in ai.body {
-			stmt := ai.stmt(sid)
-			if stmt is ast.DeclStmt {
-				val := ai.expr(stmt.value)
-				if val is ast.FnExpr {
-					if val.scope_id() == key {
-						return val
-					}
-				}
-			}
-		}
+	if fd := g.fn_defs[key] {
+		return fd.fe
 	}
 	return none
 }

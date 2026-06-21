@@ -422,6 +422,11 @@ fn (mut g Gen) gen_decl_stmt(mut b strings.Builder, s ast.DeclStmt) {
 	if s.foreign != none {
 		return
 	}
+
+	val := g.a.expr(s.value)
+	if val is ast.FnExpr && !val.is_anonymous {
+		return
+	}
 	if g.try_unwrap_decl(mut b, s) {
 		return
 	}
