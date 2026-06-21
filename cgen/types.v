@@ -51,6 +51,91 @@ fn (g &Gen) type_c_name(ident string) string {
 	return mangle(c_prefix_type, ident)
 }
 
+fn (mut g Gen) collect_clashing_type_names() {
+	mut scopes := map[string]map[string]bool{}
+	for ai in g.all_asts {
+		for sid in ai.body {
+			stmt := ai.stmt(sid)
+			if stmt is ast.UnionOrStructDeclStmt {
+				ident := stmt.ident
+				if w.is_builtin_type_ident(ident) || g.foreign_types[ident] {
+					continue
+				}
+				scopes[ident][stmt.scope_id] = true
+			}
+		}
+	}
+	for ident, scope_set in scopes {
+		if scope_set.len > 1 {
+			g.clashing_type_names[ident] = true
+		}
+	}
+
+	for ai in g.all_asts {
+		for sid in ai.body {
+			stmt := ai.stmt(sid)
+			if stmt is ast.UnionOrStructDeclStmt {
+				if !g.clashing_type_names[stmt.ident] {
+					continue
+				}
+				key := '${stmt.ident}#${g.struct_sig(stmt.type())}'
+				if key !in g.clash_c_names {
+					g.clash_c_names[key] = mangle(c_prefix_type, '${stmt.scope_id}.${stmt.ident}')
+				}
+			}
+		}
+	}
+}
+
+fn (mut g Gen) clash_safe_c_name(ident string, t types.Type) string {
+	if g.foreign_types[ident] {
+		return ident
+	}
+	if !g.clashing_type_names[ident] {
+		return mangle(c_prefix_type, ident)
+	}
+	key := '${ident}#${g.struct_sig(t)}'
+	return g.clash_c_names[key] or { mangle(c_prefix_type, ident) }
+}
+
+fn (g &Gen) struct_sig(t_in types.Type) string {
+	return sig_hex(g.struct_repr(t_in))
+}
+
+fn (g &Gen) struct_repr(t_in types.Type) string {
+	t := g.resolve_type(t_in).with_refs(0)
+	mut repr := ''
+	match t {
+		types.Struct, types.Union {
+			for f in t.fields {
+				ft := g.resolve_type(f.type)
+				base := ft.with_refs(0)
+				if !ft.is_ref() && (base is types.Struct || base is types.Union) {
+					repr += '${f.ident}:{${g.struct_repr(base)}};'
+				} else {
+					repr += '${f.ident}:${ft.ident(ptr: true)};'
+				}
+			}
+		}
+		types.Enum {
+			for f in t.fields {
+				repr += '${f.ident};'
+			}
+		}
+		else {}
+	}
+	return repr
+}
+
+fn sig_hex(repr string) string {
+	mut sig := u64(1469598103934665603) // FNV-1a offset
+	for c in repr {
+		sig ^= u64(c)
+		sig *= u64(1099511628211)
+	}
+	return sig.hex()
+}
+
 fn mangle(prefix string, s string) string {
 	mut out := []u8{cap: s.len + prefix.len}
 	for c in prefix {
@@ -113,13 +198,13 @@ fn (mut g Gen) c_type(t_in types.Type) string {
 			c_ty_u32
 		}
 		types.Struct {
-			g.type_c_name(base.ident)
+			g.clash_safe_c_name(base.ident, base)
 		}
 		types.Union {
-			g.type_c_name(base.ident)
+			g.clash_safe_c_name(base.ident, base)
 		}
 		types.Enum {
-			g.type_c_name(base.ident)
+			g.clash_safe_c_name(base.ident, base)
 		}
 		types.Alias {
 			mangle(c_prefix_type, base.ident)
@@ -213,7 +298,7 @@ fn (mut g Gen) emit_record(s ast.UnionOrStructDeclStmt) {
 	if g.foreign_types[s.ident] {
 		return
 	}
-	name := mangle(c_prefix_type, s.ident)
+	name := g.clash_safe_c_name(s.ident, s.type())
 	if g.emitted[name] {
 		return
 	}

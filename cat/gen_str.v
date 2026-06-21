@@ -360,11 +360,25 @@ fn (mut c Cat) gen_decls_str(mut sb strings.Builder, body []ast.StmtId, decl_ast
 fn (mut c Cat) struct_body_expr(recv string, ident string, fields []ast.StructField, amp string, scope_key ScopeKey) string {
 	mut s := "'${amp}${ident} {"
 	for f in fields {
-		resolved := c.facts.resolve_type(f.type, scope_key).unwrap_alias()
+		resolved0 := c.facts.resolve_type(f.type, scope_key).unwrap_alias()
+
+		resolved := if resolved0 is types.Deferred {
+			type_opt, _ := c.facts.find_type(resolved0.ident, ScopeKey.from_id(resolved0.scope_id))
+			if rt := type_opt {
+				c.facts.resolve_type(rt, scope_key).unwrap_alias()
+			} else {
+				types.Type(resolved0)
+			}
+		} else {
+			resolved0
+		}
+		// TODO: fix this mess...
 		field := if resolved is types.String {
 			'\'\\\'\' + ${recv}.${f.ident} + \'\\\'\''
 		} else if resolved is types.FnType {
 			"'<fn>'"
+		} else if f.type.is_ref() || resolved is types.Void {
+			"'<ptr>'"
 		} else {
 			'${recv}.${f.ident}'
 		}

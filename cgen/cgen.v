@@ -12,7 +12,7 @@ import w.facts as _ { Facts }
 // CResult is the output of transpiling a W program to C99.
 pub struct CResult {
 pub:
-	source  string // the full C source
+	source  string // the full C source // TODO: not viable longterm...
 	cflags  []string
 	ldflags []string
 }
@@ -40,12 +40,14 @@ mut:
 	module_store []ast.AST  // owns the module ASTs copied out of facts.modules
 	all_asts     []&ast.AST // main AST + every module AST
 
-	fn_defs       map[string]FnDef      // fn key -> definition (which AST + the FnExpr)
-	foreign_vars  map[string]ForeignVar // W ident -> extern C symbol info
-	foreign_types map[string]bool       // type idents marked `@[foreign: <lib>]` (use the real C name, no typedef)
-	local_types   map[string]types.Type // ident -> type for locals/params in the current function (CAT does not always type desugared temps)
-	global_types  map[string]types.Type // ident -> type for top-level globals (persists across functions)
-	ref_params    map[string]bool       // params declared as value map/array but passed as a C pointer (W reference types)
+	fn_defs             map[string]FnDef      // fn key -> definition (which AST + the FnExpr)
+	foreign_vars        map[string]ForeignVar // W ident -> extern C symbol info
+	foreign_types       map[string]bool       // type idents marked `@[foreign: <lib>]` (use the real C name, no typedef)
+	clashing_type_names map[string]bool       // struct/union type names declared in more than one scope (same name, different module)
+	clash_c_names       map[string]string     // "<name>#<layout-sig>" -> scope C name (e.g. w_global_mem_Allocator)
+	local_types         map[string]types.Type // ident -> type for locals/params in the current function (CAT does not always type desugared temps)
+	global_types        map[string]types.Type // ident -> type for top-level globals (persists across functions)
+	ref_params          map[string]bool       // params declared as value map/array but passed as a C pointer (W reference types)
 }
 
 // ForeignVar is an `x :T: $foreign <lib> [fn] '<sym>'` extern binding.
@@ -117,6 +119,8 @@ fn (mut g Gen) run() CResult {
 			}
 		}
 	}
+
+	g.collect_clashing_type_names()
 
 	for ai in g.all_asts {
 		unsafe {

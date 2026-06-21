@@ -6,6 +6,7 @@ import strings
 import w
 import w.ast
 import w.types
+import w.facts as _ { ScopeKey }
 
 fn (mut g Gen) gen_expr(id ast.ExprId) string {
 	if id == ast.c_nothing {
@@ -301,7 +302,7 @@ fn (mut g Gen) gen_type_default(t_in types.Type) string {
 			return '((w_string){0})'
 		}
 		types.Struct, types.Union {
-			if ai, decl := g.find_record(base.ident) {
+			if ai, decl := g.find_record(base.ident, base) {
 				saved := g.a
 				unsafe {
 					g.a = g.all_asts[ai]
@@ -319,11 +320,11 @@ fn (mut g Gen) gen_type_default(t_in types.Type) string {
 					g.a = saved
 				}
 				if parts.len == 0 {
-					return '((${g.type_c_name(base.ident)}){0})'
+					return '((${g.clash_safe_c_name(base.ident, base)}){0})'
 				}
-				return '((${g.type_c_name(base.ident)}){ ${parts.join(', ')} })'
+				return '((${g.clash_safe_c_name(base.ident, base)}){ ${parts.join(', ')} })'
 			}
-			return '((${g.type_c_name(base.ident)}){0})'
+			return '((${g.clash_safe_c_name(base.ident, base)}){0})'
 		}
 		else {
 			return '((${g.c_type(base)}){0})'
@@ -331,11 +332,16 @@ fn (mut g Gen) gen_type_default(t_in types.Type) string {
 	}
 }
 
-fn (g &Gen) find_record(ident string) ?(int, ast.UnionOrStructDeclStmt) {
+fn (g &Gen) find_record(ident string, t types.Type) ?(int, ast.UnionOrStructDeclStmt) {
+	name_clashes := g.clashing_type_names[ident]
+	want_sig := if name_clashes { g.struct_sig(t) } else { '' }
 	for i, ai in g.all_asts {
 		for sid in ai.body {
 			stmt := ai.stmt(sid)
 			if stmt is ast.UnionOrStructDeclStmt && stmt.ident == ident {
+				if name_clashes && g.struct_sig(stmt.type()) != want_sig {
+					continue
+				}
 				return i, stmt
 			}
 		}
@@ -343,8 +349,19 @@ fn (g &Gen) find_record(ident string) ?(int, ast.UnionOrStructDeclStmt) {
 	return none
 }
 
+fn (mut g Gen) init_c_name(e ast.UnionOrStructInitExpr) string {
+	if g.clashing_type_names[e.type_ident] {
+		scope_id := if e.origin_scope_id != '' { e.origin_scope_id } else { g.cur_scope }
+		type_opt, _ := g.facts.find_type(e.type_ident, ScopeKey.from_id(scope_id))
+		if t := type_opt {
+			return g.clash_safe_c_name(e.type_ident, t)
+		}
+	}
+	return g.type_c_name(e.type_ident)
+}
+
 fn (mut g Gen) gen_struct_init(e ast.UnionOrStructInitExpr) string {
-	ct := g.type_c_name(e.type_ident)
+	ct := g.init_c_name(e)
 	mut parts := []string{}
 	for kv in e.fields {
 		key := g.a.expr(kv.key)
@@ -421,7 +438,7 @@ fn (mut g Gen) gen_call_raw(e ast.CallExpr) string {
 			return g.emit_resolved_call(key, e.args)
 		}
 	} else if callee is ast.MemberExpr {
-		if key := g.member_call_key(callee) {
+		if key := g.member_call_key(e.callee, callee) {
 			return g.emit_resolved_call(key, e.args)
 		}
 	}
@@ -470,7 +487,12 @@ fn (g &Gen) foreign_symbol(ident string, scope_id string) ?string {
 	return if foreign.symbol != '' { foreign.symbol } else { fe.ident }
 }
 
-fn (mut g Gen) member_call_key(e ast.MemberExpr) ?string {
+fn (mut g Gen) member_call_key(id ast.ExprId, e ast.MemberExpr) ?string {
+	if access := g.facts.access_table.access_of(g.a.scope_id, id) {
+		if access.method_scope_id != '' && g.fn_keys[access.method_scope_id] {
+			return access.method_scope_id
+		}
+	}
 	// Method on a typed receiver.
 	left_t := g.infer(e.left).unwrap_alias()
 	if key := g.method_key_for(left_t, e.ident) {
