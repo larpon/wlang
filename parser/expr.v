@@ -1558,7 +1558,7 @@ pub fn comp_time_expr(mut p Parser) ast.ExprId {
 				p.facts.stats.comptime.sizeof_expr++
 			}
 			.foreign {}
-			.if, .load, .import, .println, .print, .eprintln, .eprint, .error, .flag {}
+			.if, .load, .code, .import, .println, .print, .eprintln, .eprint, .error, .flag {}
 		}
 		if p.state.depth > 0 {
 			mut decl_data := p.state.decl_stack.pop()

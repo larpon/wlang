@@ -311,7 +311,8 @@ pub const print_identifiers = [
 
 pub enum CompileTimeIdent {
 	import         // $import <IdentExpr>
-	load           // $load '<StringExpr>'
+	load           // $load '<StringExpr>' loads + merges a W source file at compile time
+	code           // $code '<StringExpr>' parses + merges a W source string at compile time
 	run            // $run <CallExpr>()
 	if             // $if <expr> { ... } $else $if { ... } $else { ... }
 	system_library // $system_library 'libname' declares an FFI library binding

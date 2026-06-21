@@ -34,6 +34,7 @@ pub:
 pub struct Stats {
 pub mut:
 	comptime_load_count   u16
+	comptime_code_count   u16
 	comptime_import_count u16
 }
 
@@ -458,6 +459,7 @@ pub fn (mut l Lexer) identifier() token.Token {
 			// compile time is always `$<ident>`, even keywords
 			match l.lexeme {
 				'load' { l.stats.comptime_load_count++ }
+				'code' { l.stats.comptime_code_count++ }
 				'import' { l.stats.comptime_import_count++ }
 				'flag' { l.pending_flag_line = l.prev.kind == .dollar }
 				else {}
@@ -482,6 +484,7 @@ pub fn (mut l Lexer) identifier() token.Token {
 			// compile time is always `$<ident>`, even keywords
 			match l.lexeme {
 				'load' { l.stats.comptime_load_count++ }
+				'code' { l.stats.comptime_code_count++ }
 				'import' { l.stats.comptime_import_count++ }
 				'flag' { l.pending_flag_line = l.prev.kind == .dollar }
 				else {}

@@ -83,6 +83,7 @@ const c_known_diff = [
 	'tests/vm/compile_time_if_stmt_use_and_in_fn_with_load_and_main.w',
 	'tests/vm/compile_time_if_stmt_with_main.w',
 	'tests/vm/compound_assign_bitwise.w',
+	'tests/vm/comptime_code_in_fn_call_in_main.w',
 	'tests/vm/comptime_import_const_expr.w',
 	'tests/vm/comptime_import_run_expr.w',
 	'tests/vm/comptime_run_return_types.w',

@@ -96,10 +96,19 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 		match stmt {
 			ast.CompTimeStmt {
 				match stmt.ident {
-					.load {
-						// .load results in new AST nodes
-						c.facts.stats.comptime.load_stmt--
-						loaded_ids := c.comptime_load(mut code_ast, stmt) or {
+					.load, .code {
+						// .load / .code result in new AST nodes
+						if stmt.ident == .load {
+							c.facts.stats.comptime.load_stmt--
+						} else {
+							c.facts.stats.comptime.code_stmt--
+						}
+						variant := if stmt.ident == .load {
+							LoadOrCode.load
+						} else {
+							LoadOrCode.code
+						}
+						loaded_ids := c.comptime_load_code(mut code_ast, stmt, variant) or {
 							return error('(${@FILE_LINE}) CompTimeStmt "${stmt.ident}" failed: ${err.msg()}')
 						}
 						code_ast.body << loaded_ids
@@ -304,8 +313,8 @@ fn (mut c Cat) comptime_import_cached(mut code_ast ast.AST, cached PreParsedFile
 	c.facts.modules[alias] = module_ast
 }
 
-// comptime_load_cached uses a pre-parsed file AST+Facts instead of lexing+parsing.
-fn (mut c Cat) comptime_load_cached(mut code_ast ast.AST, cached PreParsedFile, code_file_path string) ![]ast.StmtId {
+// comptime_load_code_cached uses a pre-parsed file AST+Facts instead of lexing+parsing.
+fn (mut c Cat) comptime_load_code_cached(mut code_ast ast.AST, cached PreParsedFile, code_file_path string) ![]ast.StmtId {
 	$if trace_comptime ? {
 		c.trace('>', @FN)
 		defer(fn) { c.trace('<', @FN) }
@@ -349,6 +358,7 @@ fn (mut c Cat) comptime_load_cached(mut code_ast ast.AST, cached PreParsedFile, 
 			match merged_stmt.ident {
 				.import { c.facts.stats.comptime.import_stmt++ }
 				.load { c.facts.stats.comptime.load_stmt++ }
+				.code { c.facts.stats.comptime.code_stmt++ }
 				.if { c.facts.stats.comptime.if_stmt++ }
 				else {}
 			}
@@ -356,6 +366,115 @@ fn (mut c Cat) comptime_load_cached(mut code_ast ast.AST, cached PreParsedFile, 
 		result_stmts << merged_stmt_id
 	}
 	return result_stmts
+}
+
+@[params]
+struct LexParseMergeOpts {
+	reset_key ScopeKey @[required]
+	label     string   @[required] // used in e.g. error messages
+
+	copy_facts      bool
+	filter_comptime bool
+}
+
+// lex_parse_and_merge lexes + parses the W source in `input` and merges the resulting statements into `code_ast`.
+// lex_parse_and_merge returns the merged statement ids.
+// Used by: `$load`, `$code` and also, currently, the logic for `str()` methods.
+fn (mut c Cat) lex_parse_and_merge(mut code_ast ast.AST, input w.Input, opts LexParseMergeOpts) ![]ast.StmtId {
+	// NOTE: a fresh `Facts` is used instead of `c.facts` because the parser resets `facts.solver` (via `p.mode`),
+	// which would drop loaded code from the solver, and parsing as a program can leave an `ErrorStmt` that panics
+	// during bytecode compilation after the CAT finalize stage.
+	wtrace := c.wtrace.bump_level()
+	mut facts := Facts.new()
+	defer { unsafe { free(facts) } }
+
+	if opts.copy_facts {
+		facts.copy_inputs_from(c.facts)
+		facts.modules = c.facts.modules.clone()
+		facts.defines = c.facts.defines.clone()
+		facts.stats.all_imports = c.facts.modules.keys()
+		for scope_id, scope in c.facts.scopes {
+			facts.scopes[scope_id] = scope
+		}
+	}
+
+	input_id := c.facts.register_input(input)
+	input_u8 := input.to(.buffer_u8)!
+
+	$if dump_source ? {
+		eprintln('${c.wtrace.indent('>')} cat ${@FN} ${opts.label} source code:')
+		input.dump()
+	}
+
+	mut l := lexer.make(
+		wtrace:   wtrace
+		input_id: input_id
+		buffer:   input_u8.buffer_u8
+	)
+	tokens := l.lex_all()
+	defer { unsafe { tokens.free() } }
+	if l.errors.len > 0 {
+		mut e := ''
+		for it in l.errors {
+			e += errors.pretty(c.facts, it) + '\n'
+		}
+		return error('(${@FILE_LINE}) ${opts.label}: ${e.trim('\n')}')
+	}
+
+	mut p := parser.make(
+		wtrace:    wtrace
+		tokens:    tokens
+		buffer:    l.buffer
+		facts:     facts
+		reset_key: opts.reset_key
+	)
+	mut gen_ast := p.parse()!
+	if p.errors.len > 0 {
+		mut e := ''
+		for it in p.errors {
+			e += errors.pretty(c.facts, it) + '\n'
+		}
+		return error('(${@FILE_LINE}) ${opts.label}: ${e.trim('\n')}')
+	}
+
+	c.facts.merge(facts) or {
+		return error('(${@FILE_LINE}) ${opts.label}: merging facts failed: ${err.msg()}')
+	}
+
+	$if dump_load ? {
+		eprintln('${c.wtrace.indent('>')} cat ${@FN} ${opts.label} AST:')
+		gen_ast.dump()
+	}
+
+	merged_body := code_ast.merge(&gen_ast)
+	mut result := []ast.StmtId{}
+	for sid in merged_body {
+		if opts.filter_comptime {
+			merged_stmt := code_ast.stmt(sid)
+			if merged_stmt is ast.DeclStmt {
+				// Filter out $system_library and $library declarations: their facts are already merged above,
+				// and keeping the CompTimeExpr in the body would cause errors in later passes.
+				merged_value := code_ast.expr(merged_stmt.value)
+				if merged_value is ast.CompTimeExpr {
+					if merged_value.ident == .system_library || merged_value.ident == .library {
+						continue
+					}
+				}
+			} else if merged_stmt is ast.CompTimeStmt {
+				// Add comptime stats for any CompTimeStmts in the merged source so counters stay balanced
+				// when comptime_walk / comptime_top_level process them.
+				match merged_stmt.ident {
+					.import { c.facts.stats.comptime.import_stmt++ }
+					.load { c.facts.stats.comptime.load_stmt++ }
+					.code { c.facts.stats.comptime.code_stmt++ }
+					.if { c.facts.stats.comptime.if_stmt++ }
+					else {}
+				}
+			}
+		}
+		result << sid
+	}
+	return result
 }
 
 // comptime_import handles a single `$import` statement: loads and finalizes the module,
@@ -1058,19 +1177,39 @@ fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId)
 	return value.as_bool()
 }
 
-// comptime_load returns an array of `ast.AST` `ast.Stmt` nodes loaded from the file (`string`) argument of `$load`.
-fn (mut c Cat) comptime_load(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.StmtId {
+enum LoadOrCode {
+	load // $load '<file path>'
+	code // $code '<source string>'
+}
+
+// comptime_load_code returns the `ast.Stmt` nodes parsed from a `$load` file or a `$code` source string.
+fn (mut c Cat) comptime_load_code(mut code_ast ast.AST, stmt ast.CompTimeStmt, variant LoadOrCode) ![]ast.StmtId {
 	$if trace_comptime ? {
 		c.trace('>', @FN)
 		defer(fn) { c.trace('<', @FN) }
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
-	assert stmt.ident == .load
+	assert (variant == .load && stmt.ident == .load) || (variant == .code && stmt.ident == .code)
 	inner_stmt := code_ast.stmt(stmt.stmt) as ast.ExprStmt
 	str_expr := (code_ast.expr(inner_stmt.expr) as ast.BasicLitExpr)
 	if !str_expr.hints.has(.compile_time_const) {
-		return error('(${@FILE_LINE}) `\$load` argument "${str_expr.value}" is not a constant string')
+		directive := if variant == .load { '\$load' } else { '\$code' }
+		return error('(${@FILE_LINE}) `${directive}` argument "${str_expr.value}" is not a constant string')
 	}
+
+	// $code <...>
+	if variant == .code {
+		return c.lex_parse_and_merge(mut code_ast, w.Input{
+			source: str_expr.value
+			type:   .code
+		},
+			reset_key:       c.facts.key
+			label:           '`\$code`'
+			filter_comptime: true
+		)
+	}
+
+	// $load <...>
 	source_file := if input := c.facts.get_input(stmt.pos.input_id) {
 		if input.type == .file { input.source } else { '' }
 	} else {
@@ -1085,108 +1224,18 @@ fn (mut c Cat) comptime_load(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast
 		$if trace_facts ? {
 			eprintln('${c.wtrace.indent('>')} cat ${@FN} using pre-parsed cached file from entry point "${code_file_path}" ...')
 		}
-		return c.comptime_load_cached(mut code_ast, cached, code_file_path)
+		return c.comptime_load_code_cached(mut code_ast, cached, code_file_path)
 	}
 
 	// Fallback: lex + parse (not in pre-parse cache)
-
-	// NOTE: "mut facts := c.facts" does not work for a couple of reasons I can think of:
-	// * "facts.solver" gets reset when parsing starts (because of p.mode(s)) - so loaded code will not get registered in the solver
-	// * if parsed as program something errors with "V panic: (compiler_stmt.v) unexpected ErrorStmt encountered during bytecode compilation"
-	//   *after* the CAT finalize stage??
-	// mut facts := c.facts
-
-	wtrace := c.wtrace.bump_level()
-	mut facts := Facts.new()
-	defer { unsafe { free(facts) } }
-
-	input := w.Input{
+	return c.lex_parse_and_merge(mut code_ast, w.Input{
 		source: code_file_path
 		type:   .file
-	}
-
-	input_id := c.facts.register_input(input)
-	input_u8 := input.to(.buffer_u8)!
-
-	$if dump_source ? {
-		eprintln('${c.wtrace.indent('>')} cat ${@FN} load file "${code_file_path}" source code:')
-		input.dump()
-	}
-
-	mut l := lexer.make(
-		wtrace:   wtrace
-		input_id: input_id
-		buffer:   input_u8.buffer_u8
+	},
+		reset_key:       c.facts.key
+		label:           '`\$load` "${code_file_path}"'
+		filter_comptime: true
 	)
-	tokens := l.lex_all()
-	defer { unsafe { tokens.free() } }
-	if l.errors.len > 0 {
-		mut w_errors := ''
-		for err_item in l.errors {
-			w_errors += errors.pretty(c.facts, err_item) + '\n'
-		}
-		return error(w_errors.trim('\n'))
-	}
-
-	mut p := parser.make(
-		wtrace:    wtrace
-		tokens:    tokens
-		buffer:    l.buffer
-		facts:     facts
-		reset_key: c.facts.key
-	)
-
-	mut file_code_ast := p.parse()!
-	$if dump_ast ? {
-		eprintln('${c.wtrace.indent('>')} cat ${@FN} load file "${code_file_path}" AST:')
-		file_code_ast.dump()
-	}
-	if p.errors.len > 0 {
-		mut w_errors := ''
-		for err_item in p.errors {
-			w_errors += errors.pretty(c.facts, err_item) + '\n'
-		}
-		return error(w_errors.trim('\n'))
-	}
-
-	c.facts.merge(facts) or {
-		return error('(${@FILE_LINE}) error in `\$load` "${code_file_path}" while merging facts: ${err.msg()}')
-	}
-
-	$if dump_load ? {
-		eprintln('${c.wtrace.indent('>')} cat ${@FN} load file "${code_file_path}" AST:')
-		file_code_ast.dump()
-	}
-
-	// Merge the loaded AST pools into code_ast (offsets all IDs properly)
-	merged_body := code_ast.merge(&file_code_ast)
-
-	mut result_stmts := []ast.StmtId{}
-	for merged_stmt_id in merged_body {
-		merged_stmt := code_ast.stmt(merged_stmt_id)
-		if merged_stmt is ast.DeclStmt {
-			// Filter out $system_library and $library declarations: their facts are already merged above,
-			// and keeping the CompTimeExpr in the body would cause errors in later passes.
-			merged_value := code_ast.expr(merged_stmt.value)
-			if merged_value is ast.CompTimeExpr {
-				if merged_value.ident == .system_library || merged_value.ident == .library {
-					continue
-				}
-			}
-		} else if merged_stmt is ast.CompTimeStmt {
-			// Add comptime stats for any CompTimeStmts in the loaded file so counters stay balanced
-			// when comptime_walk / comptime_top_level process them.
-			match merged_stmt.ident {
-				.import { c.facts.stats.comptime.import_stmt++ }
-				.load { c.facts.stats.comptime.load_stmt++ }
-				.if { c.facts.stats.comptime.if_stmt++ }
-				else {}
-			}
-		}
-		result_stmts << merged_stmt_id
-	}
-
-	return result_stmts
 }
 
 // comptime_expr_run runs the function in the `$run` expression and returns it's value.
@@ -1570,21 +1619,30 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 		}
 		ast.CompTimeStmt {
 			match stmt.ident {
-				.load {
-					c.facts.stats.comptime.load_stmt--
-					loaded_ids := c.comptime_load(mut code_ast, stmt) or {
+				.load, .code {
+					if stmt.ident == .load {
+						c.facts.stats.comptime.load_stmt--
+					} else {
+						c.facts.stats.comptime.code_stmt--
+					}
+					variant := if stmt.ident == .load {
+						LoadOrCode.load
+					} else {
+						LoadOrCode.code
+					}
+					loaded_ids := c.comptime_load_code(mut code_ast, stmt, variant) or {
 						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
 							pos: stmt.pos
 						)
 						return
 					}
-					// The rest of `$load`'s AST is no longer referenced after handling
+					// The rest of `$load` / `$code`'s AST is no longer referenced after handling
 					code_ast.delete_stmt(stmt.stmt)
 					code_ast.set_stmt(stmt_id, ast.BlockStmt{
 						pos:       stmt.pos
 						body:      loaded_ids
 						is_scoped: false
-						scope_id:  '${w.c_unused_scope_id} (.load comptime_walk_stmt)'
+						scope_id:  '${w.c_unused_scope_id} (.load/.code comptime_walk_stmt)'
 					})
 				}
 				.import {
@@ -1854,6 +1912,10 @@ pub fn comptime_stats_stmt(a &ast.AST, stmt ast.Stmt) StatsComptime {
 				}
 				.load {
 					sc.load_stmt++
+					sc.add(comptime_stats(a, ast.Node(stmt.stmt)))
+				}
+				.code {
+					sc.code_stmt++
 					sc.add(comptime_stats(a, ast.Node(stmt.stmt)))
 				}
 				.import {

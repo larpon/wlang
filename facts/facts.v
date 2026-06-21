@@ -61,6 +61,7 @@ pub struct StatsComptime {
 pub mut:
 	if_stmt             u16
 	load_stmt           u16
+	code_stmt           u16
 	import_stmt         u16
 	println_stmt        u16
 	error_stmt          u16
@@ -73,7 +74,8 @@ pub mut:
 }
 
 pub fn (sc &StatsComptime) stmts() u16 {
-	return sc.if_stmt + sc.load_stmt + sc.import_stmt + sc.println_stmt + sc.error_stmt
+	return sc.if_stmt + sc.load_stmt + sc.code_stmt + sc.import_stmt + sc.println_stmt +
+		sc.error_stmt
 }
 
 pub fn (sc &StatsComptime) exprs() u16 {
@@ -87,6 +89,7 @@ pub fn (sc &StatsComptime) total() u16 {
 pub fn (mut sc StatsComptime) add(s StatsComptime) {
 	sc.if_stmt += s.if_stmt
 	sc.load_stmt += s.load_stmt
+	sc.code_stmt += s.code_stmt
 	sc.import_stmt += s.import_stmt
 	sc.println_stmt += s.println_stmt
 	sc.error_stmt += s.error_stmt
@@ -101,6 +104,7 @@ pub fn (mut sc StatsComptime) add(s StatsComptime) {
 pub fn (mut sc StatsComptime) minus(s StatsComptime) {
 	sc.if_stmt -= s.if_stmt
 	sc.load_stmt -= s.load_stmt
+	sc.code_stmt -= s.code_stmt
 	sc.import_stmt -= s.import_stmt
 	sc.println_stmt -= s.println_stmt
 	sc.error_stmt -= s.error_stmt

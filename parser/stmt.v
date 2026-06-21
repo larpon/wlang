@@ -1432,7 +1432,7 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 		.if {
 			p.comptime_if_stmt() // TODO: maybe just modify `p.if_stmt/0` ...
 		}
-		.load {
+		.load, .code {
 			expr_id := p.expr(.lowest)
 			expr_resolved := p.ast.expr(expr_id)
 			assert expr_resolved is ast.BasicLitExpr
@@ -1500,6 +1500,7 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 		match compile_time_ident {
 			.if { p.facts.stats.comptime.if_stmt++ }
 			.load { p.facts.stats.comptime.load_stmt++ }
+			.code { p.facts.stats.comptime.code_stmt++ }
 			.import { p.facts.stats.comptime.import_stmt++ }
 			.println, .print, .eprintln, .eprint { p.facts.stats.comptime.println_stmt++ }
 			.error { p.facts.stats.comptime.error_stmt++ }
