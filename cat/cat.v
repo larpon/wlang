@@ -24,22 +24,23 @@ pub enum FinalizeStage {
 	option_result
 	checker
 	post_comptime
+	remove_dead_code
 	sanity_checks
 }
 
 @[params]
 pub struct FinalizeConfig {
+pub:
 	stages FinalizeStage = ~FinalizeStage.zero()
 }
 
 @[params]
 pub struct CatConfig {
 pub:
-	wtrace         w.Trace
-	facts          &Facts
-	layout         target.DataLayout = target.host_64
-	backend        w.Backend
-	keep_dead_code bool
+	wtrace  w.Trace
+	facts   &Facts
+	layout  target.DataLayout = target.host_64
+	backend w.Backend
 }
 
 struct ComptimeState {
@@ -65,7 +66,6 @@ mut:
 	eval            ComptimeEval
 	layout          target.DataLayout
 	backend         w.Backend
-	keep_dead_code  bool            // `true` = disable CAT removal of unreachable declarations
 	reachable       map[string]bool // for reference tracking
 	const_keys      map[string]bool // for reference tracking
 	dep_locals      map[string]bool // for reference tracking
@@ -97,11 +97,10 @@ fn (mut c Cat) merge_and_restore_key(src &Facts) ! {
 
 pub fn make(config CatConfig) Cat {
 	return Cat{
-		facts:          config.facts
-		wtrace:         config.wtrace
-		layout:         config.layout
-		backend:        config.backend
-		keep_dead_code: config.keep_dead_code
+		facts:   config.facts
+		wtrace:  config.wtrace
+		layout:  config.layout
+		backend: config.backend
 	}
 }
 
@@ -199,14 +198,11 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		}
 	}
 
-	if config.stages.has(.checker) {
-		if !c.keep_dead_code {
-			// TODO: make a separate `.remove_dead_code` step (instead of keep_dead_code bool??)
-			c.compute_reachable(code_ast)
-			c.remove_unreachable_decls(mut code_ast)
-			unsafe { c.reachable.free() }
-			c.reachable = map[string]bool{}
-		}
+	if config.stages.has(.remove_dead_code) {
+		c.compute_reachable(code_ast)
+		c.remove_unreachable_decls(mut code_ast)
+		unsafe { c.reachable.free() }
+		c.reachable = map[string]bool{}
 	}
 
 	// $if dump_final ? {

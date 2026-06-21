@@ -27,6 +27,17 @@ pub:
 	keep_dead_code bool // `true` = disable CAT removal of unreachable declarations
 }
 
+// to_finalize_config returns a CAT finalize config mapped from fields on `config`.
+fn (config Config) to_finalize_config() cat.FinalizeConfig {
+	mut stages := ~cat.FinalizeStage.zero()
+	if config.keep_dead_code {
+		stages.clear(.remove_dead_code)
+	}
+	return cat.FinalizeConfig{
+		stages: stages
+	}
+}
+
 pub fn interpret(config Config) !(vm.Result, vm.VM, &Facts) {
 	$if time_code ? || time_all ? {
 		mut sw := time.new_stopwatch()
@@ -71,7 +82,7 @@ pub fn compile(config Config) !(Closure, &Facts, &vm.Memory) {
 		// TODO: Part of the ongoing process to get out of GC hell...
 		facts.defines['no_v_gc_shim'] = 'true'
 	}
-	mut acat := cat.make(facts: facts, wtrace: wtrace, keep_dead_code: config.keep_dead_code)
+	mut acat := cat.make(facts: facts, wtrace: wtrace)
 	defer {
 		acat.free()
 	}
@@ -117,7 +128,7 @@ pub fn compile(config Config) !(Closure, &Facts, &vm.Memory) {
 		return error(w_errors.trim('\n'))
 	}
 
-	acat.finalize(mut code_ast)!
+	acat.finalize(mut code_ast, config.to_finalize_config())!
 
 	$if dump_program ? {
 		eprintln('${wtrace.indent('>')} compile final ${code_ast.type} AST:')
@@ -203,7 +214,7 @@ pub fn transpile_c(config Config) !cgen.CResult {
 		return error(w_errors.trim('\n'))
 	}
 
-	acat.finalize(mut code_ast)!
+	acat.finalize(mut code_ast, config.to_finalize_config())!
 	if code_ast.has_errors() {
 		mut w_errors := ''
 		for error in code_ast.errors {
