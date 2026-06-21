@@ -146,7 +146,24 @@ fn (mut g Gen) gen_infix(e ast.InfixExpr) string {
 		ltype := g.c_type(lt)
 		return '((${ltype})((${c_ty_u8}*)(${left}) ${op} (${right})))'
 	}
+	if e.operator.lexeme == '>>>' {
+		return '((${g.unsigned_c_type(lt)})(${left}) >> (${right}))'
+	}
 	return '(${left} ${op} ${right})'
+}
+
+fn (mut g Gen) unsigned_c_type(t types.Type) string {
+	base := g.resolve_type(t).unwrap_alias().with_refs(0)
+	if base is types.Primitive {
+		return match base.type {
+			.i8, .u8 { c_ty_u8 }
+			.i16, .u16 { c_ty_u16 }
+			.i64, .u64 { c_ty_u64 }
+			.isize, .usize { c_ty_usize }
+			else { c_ty_u32 }
+		}
+	}
+	return c_ty_u32
 }
 
 fn (mut g Gen) str_method_key(id ast.ExprId) ?string {
