@@ -204,9 +204,6 @@ const wbc_save_and_load_ignore = [
 	'tests/vm/enum/import_enum_inline_call_arg.w',
 	'tests/vm/enum/import_enum_qualified_value.w',
 	'tests/vm/enum/import_enum_method_caller.w',
-	// Printing structs with identical names across modules (a local `Allocator` plus `mem.Allocator`):
-	// generated `str()` maps wrongly between the structs (also skipped in `tests/vm/vm_test.v`).
-	'tests/vm/imported_module_struct_init_disambiguation.w',
 ]
 
 const wbc_run_ignore = [

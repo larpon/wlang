@@ -17,6 +17,8 @@ const c_walker_dirs = [
 
 // TODO: bring this list down...
 const c_known_diff = [
+	// cgen mangles names for identically named structs from different modules:
+	'tests/vm/imported_module_struct_init_disambiguation.w',
 	// cgen `str()` / char/u8 concat problems:
 	'tests/cmd/w/char_addr_of_preserves_type.w',
 	'tests/cmd/w/errors/if_expr_non_expr_branch.w',
@@ -108,7 +110,6 @@ const c_known_diff = [
 	'tests/vm/import_relative_aliases_inferred.w',
 	'tests/vm/imported_module_enum_type.w',
 	'tests/vm/imported_module_enum_type_shorthand.w',
-	'tests/vm/imported_module_struct_init_disambiguation.w',
 	'tests/vm/imports.w',
 	'tests/vm/int_cmp.w',
 	'tests/vm/integer_literals_bases.w',

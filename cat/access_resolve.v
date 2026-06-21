@@ -477,7 +477,19 @@ fn (mut c Cat) resolve_one_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 			member_type = string_type
 		}
 	}
-	c.classify_member(mut code_ast, id, expr, member_type, key)
+
+	def_type := c.member_def_type(code_ast, left_expr, key) or { member_type }
+	c.classify_member(mut code_ast, id, expr, member_type, def_type, key)
+}
+
+fn (c &Cat) member_def_type(code_ast &ast.AST, left_expr ast.Expr, key ScopeKey) ?types.Type {
+	if left_expr is ast.IdentExpr {
+		var_opt, _ := c.facts.find_var(left_expr.value, key, refs: true)
+		if v := var_opt {
+			return v.type
+		}
+	}
+	return none
 }
 
 // record_alias_method records a `.method` access on an `alias`
@@ -502,37 +514,38 @@ fn (mut c Cat) record_alias_method(ast_scope_id string, id ast.ExprId, alias_typ
 	return true
 }
 
-fn (mut c Cat) classify_member(mut code_ast ast.AST, id ast.ExprId, expr ast.MemberExpr, resolved types.Type, key ScopeKey) {
+// classify_member records the access for `expr.ident` on `resolved`.
+fn (mut c Cat) classify_member(mut code_ast ast.AST, id ast.ExprId, expr ast.MemberExpr, resolved types.Type, def_type types.Type, key ScopeKey) {
 	match resolved {
 		types.Struct {
 			if resolved.has_field(expr.ident) {
-				c.record_field(mut code_ast, id, resolved, expr, key)
+				c.record_field(mut code_ast, id, def_type, expr, key)
 				return
 			}
-			c.record_method(mut code_ast, id, resolved, expr, key)
+			c.record_method(mut code_ast, id, resolved, def_type, expr, key)
 		}
 		types.Union {
 			if resolved.has_field(expr.ident) {
-				c.record_field(mut code_ast, id, resolved, expr, key)
+				c.record_field(mut code_ast, id, def_type, expr, key)
 				return
 			}
-			c.record_method(mut code_ast, id, resolved, expr, key)
+			c.record_method(mut code_ast, id, resolved, def_type, expr, key)
 		}
 		types.Enum {
-			c.record_method(mut code_ast, id, resolved, expr, key)
+			c.record_method(mut code_ast, id, resolved, def_type, expr, key)
 		}
 		types.Primitive {
 			// primitives have no fields but member access could be a builtin method (e.g. `b.to_lower()`).
-			c.try_record_method(mut code_ast, id, resolved, expr, key)
+			c.try_record_method(mut code_ast, id, resolved, def_type, expr, key)
 		}
 		else {}
 	}
 }
 
 // record_field records a `.field` access.
-fn (mut c Cat) record_field(mut code_ast ast.AST, id ast.ExprId, resolved types.Type, expr ast.MemberExpr, key ScopeKey) {
-	scope_id := c.facts.scope_id_of(resolved, key) or {
-		panic('(${@FILE_LINE}) cannot locate defining scope of type `${resolved.ident()}` for field `${expr.ident}`')
+fn (mut c Cat) record_field(mut code_ast ast.AST, id ast.ExprId, def_type types.Type, expr ast.MemberExpr, key ScopeKey) {
+	scope_id := c.facts.scope_id_of(def_type, key) or {
+		panic('(${@FILE_LINE}) cannot locate defining scope of type `${def_type.ident()}` for field `${expr.ident}`')
 	}
 	c.facts.access_table.set_access(code_ast.scope_id, id, Access{
 		kind:            .field
@@ -542,8 +555,8 @@ fn (mut c Cat) record_field(mut code_ast ast.AST, id ast.ExprId, resolved types.
 }
 
 // record_method records a `.method` access for `expr.ident` on `resolved`.
-fn (mut c Cat) record_method(mut code_ast ast.AST, id ast.ExprId, resolved types.Type, expr ast.MemberExpr, key ScopeKey) {
-	if c.try_record_method(mut code_ast, id, resolved, expr, key) {
+fn (mut c Cat) record_method(mut code_ast ast.AST, id ast.ExprId, resolved types.Type, def_type types.Type, expr ast.MemberExpr, key ScopeKey) {
+	if c.try_record_method(mut code_ast, id, resolved, def_type, expr, key) {
 		return
 	}
 	code_ast.errors << w.make_error(.cat, 'type `${resolved.ident()}` has no field or method `${expr.ident}`',
@@ -552,8 +565,8 @@ fn (mut c Cat) record_method(mut code_ast ast.AST, id ast.ExprId, resolved types
 }
 
 // try_record_method records a `.method` access and returns `true` on success, `false` otherwise.
-fn (mut c Cat) try_record_method(mut code_ast ast.AST, id ast.ExprId, resolved types.Type, expr ast.MemberExpr, key ScopeKey) bool {
-	scope_id := c.facts.scope_id_of(resolved, key) or { return false }
+fn (mut c Cat) try_record_method(mut code_ast ast.AST, id ast.ExprId, resolved types.Type, def_type types.Type, expr ast.MemberExpr, key ScopeKey) bool {
+	scope_id := c.facts.scope_id_of(def_type, key) or { return false }
 	if method_scope := c.facts.find_scope(ScopeKey.from_id(scope_id)) {
 		if _ := method_scope.find(expr.ident) {
 			method_scope_id := '${scope_id}.${expr.ident}'
