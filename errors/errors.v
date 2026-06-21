@@ -67,16 +67,16 @@ fn make_excerpt(source []u8, pos w.Pos) string {
 		excerpt_after := source#[index_of_eol..index_of_eol_below].clone()
 		mut excerpt := ''
 		if excerpt_before.len > 0 {
-			excerpt += unsafe { tos_clone(excerpt_before.data) }
+			excerpt += excerpt_before.bytestr()
 		}
 		if excerpt_mid.len > 0 {
-			mid := unsafe { tos_clone(excerpt_mid.data) }
+			mid := excerpt_mid.bytestr()
 			excerpt += mid //.replace('')
 			excerpt_underline := ' '.repeat(index - index_of_eol_above) + '~'.repeat(pos.len)
 			excerpt += '\n' + excerpt_underline
 		}
 		if excerpt_after.len > 0 {
-			excerpt += unsafe { tos_clone(excerpt_after.data) }
+			excerpt += excerpt_after.bytestr()
 		}
 		return excerpt.replace('\t', '  ')
 	}
