@@ -196,6 +196,16 @@ fn (mut g Gen) gen_member(e ast.MemberExpr) string {
 	if left is ast.IdentExpr && g.is_enum_type(left.value) {
 		return '${mangle(c_prefix_type, left.value)}_${e.ident}'
 	}
+	// `module.Enum.field` (e.g. `mem.AllocatorMode.alloc`)
+	if name := g.module_enum_field(e) {
+		return name
+	}
+	// `module.const` (e.g. `math.pi`)
+	if left is ast.IdentExpr {
+		if name := g.module_member(left.value, e.ident) {
+			return name
+		}
+	}
 	left_t := g.infer(e.left)
 	base := left_t.unwrap_alias().with_refs(0)
 	// `.len` on a fixed array is known at compile time
@@ -205,6 +215,43 @@ fn (mut g Gen) gen_member(e ast.MemberExpr) string {
 	}
 	arrow := if left_t.is_ref() { '->' } else { '.' }
 	return '(${g.gen_expr(e.left)})${arrow}${e.ident}'
+}
+
+fn (g &Gen) module_member(mod_alias string, ident string) ?string {
+	module_ := g.facts.modules[mod_alias] or { return none }
+	key := ScopeKey.from_id(module_.scope_id)
+	obj, _ := g.facts.find_object(ident, key)
+	if obj == none {
+		return none
+	}
+	for sid in module_.body {
+		stmt := module_.stmt(sid)
+		if stmt is ast.DeclStmt && stmt.ident == ident {
+			if module_.expr(stmt.value) is ast.FnExpr {
+				return none
+			}
+			return mangle(c_prefix_var, ident)
+		}
+	}
+	return none
+}
+
+fn (g &Gen) module_enum_field(e ast.MemberExpr) ?string {
+	leftmost := g.a.left_most(e.left)
+	left := g.a.expr(e.left)
+	if leftmost is ast.IdentExpr && left is ast.MemberExpr {
+		module_ := g.facts.modules[leftmost.value] or { return none }
+		key := ScopeKey.from_id(module_.scope_id)
+		enum_type_name := left.ident
+		type_opt, _ := g.facts.find_type(enum_type_name, key)
+		if type_obj := type_opt {
+			resolved := g.facts.resolve_type(type_obj, key, alias: true)
+			if resolved is types.Enum && resolved.has_field(e.ident) {
+				return '${mangle(c_prefix_type, enum_type_name)}_${e.ident}'
+			}
+		}
+	}
+	return none
 }
 
 fn (g &Gen) is_enum_type(ident string) bool {
