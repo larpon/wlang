@@ -35,7 +35,7 @@ struct Options {
 	interpret   bool     @[only: e]
 	save_bc     string
 	load_bc     string
-	target      string = 'vm' @[short: t]      // '' = bytecode VM (default), 'c'/'C' = transpile to C99
+	backend     string = 'vm' @[short: b]      // 'vm' = bytecode VM (default), 'c'/'C' = transpile to C99
 }
 
 fn args_with_wflags() []string {
@@ -147,14 +147,14 @@ fn main() {
 			source: file_path_or_code
 			type:   .file
 		}
-		backend := w.Backend.from(opt.target) or {
-			eprintln('unknown target "${opt.target}" (use `vm` or `c`)')
+		backend := w.Backend.from(opt.backend) or {
+			eprintln('unknown backend "${opt.backend}" (use `vm` or `c`)')
 			exit(64) // "Command-line usage error"
 		}
 		match backend {
 			.c {
 				run_c(w_in, backend, program_args, defines, opt.backtrace) or {
-					eprintln('target ${opt.target} failed:\n${err.msg()}')
+					eprintln('backend ${opt.backend} failed:\n${err.msg()}')
 					exit(1)
 				}
 				return
@@ -194,14 +194,14 @@ fn main() {
 			source: file_path_or_code
 			type:   .code
 		}
-		backend := w.Backend.from(opt.target) or {
-			eprintln('unknown target "${opt.target}" (use `vm` or `c`)')
+		backend := w.Backend.from(opt.backend) or {
+			eprintln('unknown backend "${opt.backend}" (use `vm` or `c`)')
 			exit(64) // "Command-line usage error"
 		}
 		match backend {
 			.c {
 				run_c(w_in, backend, program_args, defines, opt.backtrace) or {
-					eprintln('target ${opt.target} failed:\n${err.msg()}')
+					eprintln('backend ${opt.backend} failed:\n${err.msg()}')
 					exit(1)
 				}
 				return

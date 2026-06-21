@@ -171,7 +171,7 @@ struct FileResult {
 
 fn run_file(job FileJob) FileResult {
 	vm := os.execute('${job.wbin} run ${job.file} 2>/dev/null')
-	c := os.execute('${job.wbin} -t c run ${job.file} 2>/dev/null')
+	c := os.execute('${job.wbin} -b c run ${job.file} 2>/dev/null')
 
 	safe := job.rel.replace('/', '_')
 	os.write_file(os.join_path(c_tmp, '${safe}.vm.out'), vm.output) or {}

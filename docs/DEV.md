@@ -61,7 +61,6 @@ runtime string interpolation should not be done in the VM. add a CAT rewrite/des
 ### Next up TODO
 
 * `bool.str()` should take `mem.Allocator` ..
-* Make cmd/w -t/--target -> -b/--backend instead
 * add more cat.free() / acat.free() after compiles...
 * C backend get c_known_diff list down
 * default memory Allocator should be a "temp" arena Allocator, just like in Jai...
