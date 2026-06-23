@@ -105,6 +105,9 @@ pub fn expect_types(tests map[string][]TypeCheck) ! {
 		}
 
 		mut acat := cat.make(facts: facts, wtrace: wtrace)
+		defer {
+			acat.free()
+		}
 		acat.finalize(mut code_ast)!
 
 		$if dump_program ? {
