@@ -1328,17 +1328,28 @@ pub fn (mut v VM) execute() !Result {
 							eprintln('${v.instruction_header(frame, instruction)} (*${ptr.addr:016x}.[${idx}]) = ${value.debug()}')
 						}
 					} else {
-						addr := ptr.addr + u64(member_val.as_int())
-						byte_val := match value.type {
-							.u8 { value.as_u8() }
-							.int { u8(value.as_int()) }
-							else { panic('(${@FILE_LINE}) pointer index write: expected u8 or int value, got ${value.type_name()}') }
-						}
-						unsafe {
-							*(&u8(voidptr(addr))) = byte_val
-						}
-						$if debug_execution ? {
-							eprintln('${v.instruction_header(frame, instruction)} ptr[${member_val}] = ${byte_val}')
+						idx := member_val.as_int()
+						// Typed pointers (`&u16`, `&int`, ...) index by element size, like V/C
+						// Untyped `&void` (`primitive_c_size` returns `none`) use byte access
+						if esize := primitive_c_size(ptr.type) {
+							addr := ptr.addr + u64(idx) * u64(esize)
+							write_primitive_to_c_buf(voidptr(addr), ptr.type, value)
+							$if debug_execution ? {
+								eprintln('${v.instruction_header(frame, instruction)} ptr[${idx}] = ${value.debug()} (&${ptr.type})')
+							}
+						} else {
+							addr := ptr.addr + u64(idx)
+							byte_val := match value.type {
+								.u8 { value.as_u8() }
+								.int { u8(value.as_int()) }
+								else { panic('(${@FILE_LINE}) pointer index write: expected u8 or int value, got ${value.type_name()}') }
+							}
+							unsafe {
+								*(&u8(voidptr(addr))) = byte_val
+							}
+							$if debug_execution ? {
+								eprintln('${v.instruction_header(frame, instruction)} ptr[${idx}] = ${byte_val}')
+							}
 						}
 					}
 				} else {
@@ -1589,7 +1600,16 @@ pub fn (mut v VM) execute_index_expr(left bc.Value, index bc.Value) ! {
 					v.stack_push(hfa.elements[idx])
 					return
 				}
-				addr := lp.addr + u64(index.as_int())
+				idx := index.as_int()
+				// Typed pointers (`&u16`, `&int`, ...) index by element size, like V/C
+				// Untyped `&void` (`primitive_c_size` returns `none`) use byte access
+				if esize := primitive_c_size(lp.type) {
+					addr := lp.addr + u64(idx) * u64(esize)
+					v.stack_push(read_primitive_from_c_buf(v.memory(), voidptr(addr),
+						lp.type))
+					return
+				}
+				addr := lp.addr + u64(idx)
 				value := unsafe { *(&u8(voidptr(addr))) }
 				v.stack_push(u8(value))
 				return
