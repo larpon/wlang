@@ -144,21 +144,18 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 				}
 			}
 			Expr(UnionOrStructInitExpr{
-				pos:             e.pos
-				type_ident:      e.type_ident
-				is_union:        e.is_union
-				fields:          fields
-				origin_scope_id: e.origin_scope_id
+				...e
+				fields: fields
 			})
 		}
 		ArrayInitExpr {
 			Expr(ArrayInitExpr{
-				pos:   e.pos
-				type:  e.type
-				exprs: e.exprs.map(it.offset(expr_off))
-				init:  e.init.offset(expr_off)
-				cap:   e.cap.offset(expr_off)
-				len:   e.len.offset(expr_off)
+				...e
+				exprs:     e.exprs.map(it.offset(expr_off))
+				init:      e.init.offset(expr_off)
+				cap:       e.cap.offset(expr_off)
+				len:       e.len.offset(expr_off)
+				allocator: e.allocator.offset(expr_off)
 			})
 		}
 		MapInitExpr {
@@ -170,89 +167,73 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 				}
 			}
 			Expr(MapInitExpr{
-				pos:        e.pos
-				key_type:   e.key_type
-				value_type: e.value_type
-				kv_exprs:   kv_exprs
-				allocator:  e.allocator.offset(expr_off)
+				...e
+				kv_exprs:  kv_exprs
+				allocator: e.allocator.offset(expr_off)
 			})
 		}
 		InfixExpr {
 			Expr(InfixExpr{
-				pos:      e.pos
-				left:     e.left.offset(expr_off)
-				operator: e.operator
-				right:    e.right.offset(expr_off)
+				...e
+				left:  e.left.offset(expr_off)
+				right: e.right.offset(expr_off)
 			})
 		}
 		PrefixExpr {
 			Expr(PrefixExpr{
-				pos:      e.pos
-				operator: e.operator
-				right:    e.right.offset(expr_off)
+				...e
+				right: e.right.offset(expr_off)
 			})
 		}
 		AssignExpr {
 			Expr(AssignExpr{
-				pos:      e.pos
-				left:     e.left.offset(expr_off)
-				operator: e.operator
-				right:    e.right.offset(expr_off)
+				...e
+				left:  e.left.offset(expr_off)
+				right: e.right.offset(expr_off)
 			})
 		}
 		CallExpr {
 			Expr(CallExpr{
-				pos:      e.pos
+				...e
 				callee:   e.callee.offset(expr_off)
 				args:     e.args.map(it.offset(expr_off))
-				scope_id: e.scope_id
+				or_block: e.or_block.offset(stmt_off)
 			})
 		}
 		IndexExpr {
 			Expr(IndexExpr{
-				pos:   e.pos
+				...e
 				left:  e.left.offset(expr_off)
 				index: e.index.offset(expr_off)
 			})
 		}
 		MemberExpr {
 			Expr(MemberExpr{
-				pos:      e.pos
-				left:     e.left.offset(expr_off)
-				ident:    e.ident
-				scope_id: e.scope_id
+				...e
+				left: e.left.offset(expr_off)
 			})
 		}
 		GroupExpr {
 			Expr(GroupExpr{
-				pos:  e.pos
+				...e
 				expr: e.expr.offset(expr_off)
 			})
 		}
 		FnExpr {
 			Expr(FnExpr{
-				pos:         e.pos
-				ident:       e.ident
-				body:        e.body.offset(stmt_off)
-				scope_id:    e.scope_id
-				params:      e.params
-				captures:    e.captures
-				is_method:   e.is_method
-				return_type: e.return_type
-				foreign:     e.foreign
+				...e
+				body: e.body.offset(stmt_off)
 			})
 		}
 		CompTimeExpr {
 			Expr(CompTimeExpr{
-				pos:   e.pos
-				ident: e.ident
-				expr:  e.expr.offset(expr_off)
+				...e
+				expr: e.expr.offset(expr_off)
 			})
 		}
 		CastExpr {
 			Expr(CastExpr{
-				pos:  e.pos
-				type: e.type
+				...e
 				expr: e.expr.offset(expr_off)
 			})
 		}
@@ -260,14 +241,13 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 			mut elseifs := []ElseIf{cap: e.elseif.len}
 			for el in e.elseif {
 				elseifs << ElseIf{
-					pos:  el.pos
+					...el
 					cond: el.cond.offset(expr_off)
 					body: el.body.offset(stmt_off)
 				}
 			}
 			Expr(IfExpr{
-				pos:        e.pos
-				is_expr:    e.is_expr
+				...e
 				match_expr: e.match_expr.offset(expr_off)
 				cond:       e.cond.offset(expr_off)
 				body:       e.body.offset(stmt_off)
@@ -275,8 +255,9 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 				else:       e.else.offset(stmt_off)
 			})
 		}
-		// Leaf nodes - no children to offset
-		else {
+		// NOTE: keep exhaustive
+		ErrorExpr, NilExpr, BasicLitExpr, IdentExpr, ContextExpr, EnumValueExpr, CompTimeConstExpr,
+		MarkExpr {
 			e
 		}
 	}
@@ -286,54 +267,46 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 	return match s {
 		AssertStmt {
 			Stmt(AssertStmt{
-				pos:  s.pos
+				...s
 				expr: s.expr.offset(expr_off)
 			})
 		}
 		PrintStmt {
 			Stmt(PrintStmt{
-				pos:  s.pos
+				...s
 				expr: s.expr.offset(expr_off)
 			})
 		}
 		BlockStmt {
 			Stmt(BlockStmt{
-				pos:       s.pos
-				body:      s.body.map(it.offset(stmt_off))
-				is_scoped: s.is_scoped
-				scope_id:  s.scope_id
+				...s
+				body: s.body.map(it.offset(stmt_off))
 			})
 		}
 		ExprStmt {
 			Stmt(ExprStmt{
-				pos:  s.pos
+				...s
 				expr: s.expr.offset(expr_off)
 			})
 		}
 		DeclStmt {
 			Stmt(DeclStmt{
-				pos:      s.pos
-				ident:    s.ident
-				scope_id: s.scope_id
-				value:    s.value.offset(expr_off)
-				hints:    s.hints
-				foreign:  s.foreign
+				...s
+				value: s.value.offset(expr_off)
 			})
 		}
 		ForStmt {
 			Stmt(ForStmt{
-				pos:   s.pos
-				init:  s.init.offset(stmt_off)
-				cond:  s.cond.offset(expr_off)
-				incr:  s.incr.offset(expr_off)
-				body:  s.body.offset(stmt_off)
-				style: s.style
-				ident: s.ident
+				...s
+				init: s.init.offset(stmt_off)
+				cond: s.cond.offset(expr_off)
+				incr: s.incr.offset(expr_off)
+				body: s.body.offset(stmt_off)
 			})
 		}
 		ReturnStmt {
 			Stmt(ReturnStmt{
-				pos:  s.pos
+				...s
 				expr: s.expr.offset(expr_off)
 			})
 		}
@@ -341,38 +314,36 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 			mut fields := []StructField{cap: s.fields.len}
 			for f in s.fields {
 				fields << StructField{
-					pos:     f.pos
-					ident:   f.ident
-					type:    f.type
+					...f
 					default: f.default.offset(expr_off)
 				}
 			}
 			Stmt(UnionOrStructDeclStmt{
-				pos:      s.pos
-				ident:    s.ident
-				scope_id: s.scope_id
-				fields:   fields
-				hints:    s.hints
+				...s
+				fields: fields
 			})
 		}
 		CompTimeStmt {
 			Stmt(CompTimeStmt{
-				pos:      s.pos
-				ident:    s.ident
-				stmt:     s.stmt.offset(stmt_off)
-				scope_id: s.scope_id
+				...s
+				stmt: s.stmt.offset(stmt_off)
 			})
 		}
 		ImportStmt {
 			Stmt(ImportStmt{
-				pos:    s.pos
+				...s
 				source: s.source.offset(expr_off)
-				alias:  s.alias
 			})
 		}
 		ContextPushStmt {
 			Stmt(ContextPushStmt{
-				pos:  s.pos
+				...s
+				body: s.body.offset(stmt_off)
+			})
+		}
+		DeferStmt {
+			Stmt(DeferStmt{
+				...s
 				body: s.body.offset(stmt_off)
 			})
 		}
@@ -380,31 +351,17 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 			mut fields := []EnumField{cap: s.fields.len}
 			for f in s.fields {
 				fields << EnumField{
-					pos:   f.pos
-					ident: f.ident
+					...f
 					value: f.value.offset(expr_off)
 				}
 			}
 			Stmt(EnumDeclStmt{
-				pos:      s.pos
-				ident:    s.ident
-				scope_id: s.scope_id
-				as_type:  s.as_type
-				fields:   fields
-				hints:    s.hints
+				...s
+				fields: fields
 			})
 		}
-		AliasDeclStmt {
-			Stmt(AliasDeclStmt{
-				pos:         s.pos
-				ident:       s.ident
-				scope_id:    s.scope_id
-				target_type: s.target_type
-				hints:       s.hints
-			})
-		}
-		// Leaf nodes - no children to offset
-		else {
+		// NOTE: keep exhaustive
+		ErrorStmt, BreakStmt, ContinueStmt, AliasDeclStmt, SemicolonStmt, MarkStmt {
 			s
 		}
 	}
