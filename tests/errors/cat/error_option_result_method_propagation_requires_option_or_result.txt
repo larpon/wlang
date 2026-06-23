@@ -1,6 +1,6 @@
-error_option_result_method_propagation_requires_option_or_result.w:5:15: error: cannot propagate with `!`: the enclosing function does not return an option (`?T`) or result (`!T`)
+error_option_result_method_propagation_requires_option_or_result.w:5:15: error: cannot propagate this result (`!`) with `!`: the enclosing function does not return a result (`!T`)
 }
   x := s.maybe()!
               ~
 details:
-handle the call with `or { }`, or declare the enclosing function to return `?T`/`!T`
+handle the call with `or { }`, or declare the enclosing function to return `!T`

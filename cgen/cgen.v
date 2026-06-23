@@ -29,6 +29,7 @@ mut:
 	globals  strings.Builder = strings.new_builder(1024) // global variable declarations
 	fns      strings.Builder = strings.new_builder(4096) // function bodies
 	init_b   strings.Builder = strings.new_builder(1024) // program body (runs in main)
+	pending  strings.Builder = strings.new_builder(256) // C statements to emit before the statement currently being built (e.g. an `or { }` / `!` unwrap)
 
 	indent    int
 	tmp       int

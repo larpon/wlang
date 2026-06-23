@@ -16,16 +16,22 @@ fn _wputenv(s &u16) int $foreign crt
 // getenv returns the `string` value of the environment variable named by `key`.
 // If the variable is not set, it returns an empty string `''`.
 fn getenv(key string, a mem.Allocator) string {
+  return getenv_opt(key, a) or { '' }
+}
+
+// getenv_opt returns the value of the environment variable named by `key`,
+// or `none` if the variable is not set.
+fn getenv_opt(key string, a mem.Allocator) ?string {
   $if @os.windows {
     s :: _wgetenv(key.to_wide())
     if s == nil {
-      return ''
+      return none
     }
     return string_from_wide(s, a)
   } $else {
     s :: c_getenv(&char(key.str))
     if s == nil {
-      return ''
+      return none
     }
     // Note: libc `getenv` requires the result be copied.
     return cstring_to_wstring(&u8(s), a)

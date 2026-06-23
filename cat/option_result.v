@@ -9,32 +9,10 @@ import w.types
 
 // call_option_result returns the `Option`/`Result` return type of `call`'s callee, `none` otherwise.
 fn (c &Cat) call_option_result(code_ast &ast.AST, call ast.CallExpr) ?types.Type {
-	callee := code_ast.expr(call.callee)
-	if callee !is ast.IdentExpr {
-		return none
-	}
 	if call.scope_id == '' {
 		return none
 	}
-	ident := (callee as ast.IdentExpr).value
-	key := ScopeKey.from_id(call.scope_id)
-	mut fn_type := ?types.FnType(none)
-	type_opt, _ := c.facts.find_type(ident, key, var_refs: false)
-	if t := type_opt {
-		resolved := c.facts.resolve_type(t, key, ptr: false)
-		if resolved is types.FnType {
-			fn_type = resolved
-		}
-	} else {
-		var_opt, _ := c.facts.find_var(ident, key)
-		if v := var_opt {
-			resolved := c.facts.resolve_type(v.type, key, ptr: false)
-			if resolved is types.FnType {
-				fn_type = resolved
-			}
-		}
-	}
-	ft := fn_type or { return none }
+	ft := c.resolve_call_fn_type(code_ast, call) or { return none }
 	rt := ft.return_type or { return none }
 	if rt is types.OptionType || rt is types.ResultType {
 		return rt

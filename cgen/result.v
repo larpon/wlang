@@ -121,6 +121,41 @@ fn (mut g Gen) try_unwrap_decl(mut b strings.Builder, s ast.DeclStmt) bool {
 	return true
 }
 
+fn (mut g Gen) flush_pending(mut b strings.Builder) {
+	if g.pending.len == 0 {
+		return
+	}
+	b.write_string(g.pending.str())
+	g.pending = strings.new_builder(256)
+}
+
+fn (mut g Gen) unwrap_call_into_temp(call ast.CallExpr, crt types.Type) string {
+	inner := crt.unwrap_option_result()
+	res_name := g.result_type_name(inner)
+	tmp := g.new_tmp()
+	val := g.new_tmp()
+	mut pb := strings.new_builder(128)
+	g.line(mut pb, '${res_name} ${tmp} = ${g.gen_call_raw(call)};')
+	g.line(mut pb, '${g.c_decl(inner, val)};')
+	if call.propagate {
+		g.emit_propagate(mut pb, tmp)
+		g.line(mut pb, '${val} = ${tmp}.__val;')
+	} else {
+		g.line(mut pb, 'if (${tmp}.__state != 0) {')
+		g.indent++
+		g.line(mut pb, 'w_IError wv_err = ${tmp}.__err;')
+		g.gen_branch_body(mut pb, call.or_block, val)
+		g.indent--
+		g.line(mut pb, '} else {')
+		g.indent++
+		g.line(mut pb, '${val} = ${tmp}.__val;')
+		g.indent--
+		g.line(mut pb, '}')
+	}
+	g.pending.write_string(pb.str())
+	return val
+}
+
 fn (mut g Gen) emit_propagate(mut b strings.Builder, tmp string) {
 	if cur := g.cur_result_name() {
 		g.line(mut b, 'if (${tmp}.__state != 0) return (${cur}){ .__state = ${tmp}.__state, .__err = ${tmp}.__err };')

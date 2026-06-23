@@ -1423,6 +1423,17 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 	c.emit_call_option_result_handling(expr)
 }
 
+// emit_set_var emits `.set_global` or `.set_local` (based on `symbol`'s scope) as a way to store the value on the top of the stack.
+fn (mut c Compiler) emit_set_var(symbol Symbol) {
+	if symbol.scope == .global {
+		c.emit_op_short(.set_global, u16(symbol.index))
+	} else if symbol.scope == .local {
+		c.emit_op_short(.set_local, u16(symbol.index))
+	} else {
+		panic('(${@FILE_LINE}) unsupported scope ${symbol.scope} for variable assignment')
+	}
+}
+
 // emit_call_option_result_handling emit byte code for option/result call's `or { }` or `!`/`?` propagation.
 fn (mut c Compiler) emit_call_option_result_handling(expr ast.CallExpr) {
 	if expr.propagate {
@@ -1439,7 +1450,7 @@ fn (mut c Compiler) emit_call_option_result_handling(expr ast.CallExpr) {
 	// emit / create a local `IError`, or nil for `none`
 	prev_num_defs := c.num_defs
 	err_sym := c.define_var(w.c_or_err_ident)
-	c.emit_op_short(.set_local, u16(err_sym.index))
+	c.emit_set_var(err_sym)
 	c.or_block_value(expr.or_block) // run the handler, leaving its result value on the stack
 	c.undefine_var(w.c_or_err_ident)
 	c.num_defs = prev_num_defs
@@ -1463,7 +1474,7 @@ fn (mut c Compiler) if_unwrap_expr(expr ast.IfExpr) {
 	c.expr(expr.cond)
 	prev_num_defs := c.num_defs
 	x_sym := c.define_var(expr.unwrap_ident)
-	c.emit_op_short(.set_local, u16(x_sym.index))
+	c.emit_set_var(x_sym)
 	to_body := c.emit_jump(.jump_if_no_opt_res)
 	// none/error path
 	c.emit_op(.clear_opt_res)

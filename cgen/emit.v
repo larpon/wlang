@@ -279,7 +279,9 @@ fn (mut g Gen) emit_global_decl(s ast.DeclStmt) {
 	if s.value != ast.c_nothing {
 		g.cur_scope = s.scope_id
 		g.indent = 1
-		g.line(mut g.init_b, '${name} = ${g.gen_expr(s.value)};')
+		val_s := g.gen_expr(s.value)
+		g.flush_pending(mut g.init_b)
+		g.line(mut g.init_b, '${name} = ${val_s};')
 		g.indent = 0
 	}
 }
@@ -376,7 +378,9 @@ fn (mut g Gen) gen_stmt(mut b strings.Builder, id ast.StmtId) {
 			if e is ast.IfExpr {
 				g.gen_if(mut b, e, '')
 			} else {
-				g.line(mut b, '${g.gen_expr(stmt.expr)};')
+				s := g.gen_expr(stmt.expr)
+				g.flush_pending(mut b)
+				g.line(mut b, '${s};')
 			}
 		}
 		ast.ReturnStmt {
@@ -389,7 +393,9 @@ fn (mut g Gen) gen_stmt(mut b strings.Builder, id ast.StmtId) {
 			if stmt.expr == ast.c_nothing {
 				g.line(mut b, 'return;')
 			} else {
-				g.line(mut b, 'return ${g.gen_expr(stmt.expr)};')
+				s := g.gen_expr(stmt.expr)
+				g.flush_pending(mut b)
+				g.line(mut b, 'return ${s};')
 			}
 		}
 		ast.PrintStmt {
@@ -405,7 +411,9 @@ fn (mut g Gen) gen_stmt(mut b strings.Builder, id ast.StmtId) {
 			g.line(mut b, 'continue;')
 		}
 		ast.AssertStmt {
-			g.line(mut b, 'if (!(${g.gen_expr(stmt.expr)})) { fprintf(stderr, "W assert failed\\n"); exit(1); }')
+			s := g.gen_expr(stmt.expr)
+			g.flush_pending(mut b)
+			g.line(mut b, 'if (!(${s})) { fprintf(stderr, "W assert failed\\n"); exit(1); }')
 		}
 		ast.ContextPushStmt {
 			g.line(mut b, '{ ${c_ty_context} __saved_ctx = ${c_ctx_global};')
@@ -467,7 +475,9 @@ fn (mut g Gen) gen_decl_stmt(mut b strings.Builder, s ast.DeclStmt) {
 	t := g.decl_type(s)
 	if s.ident == w.c_ignore_ident {
 		if s.value != ast.c_nothing {
-			g.line(mut b, '(void)(${g.gen_expr(s.value)});')
+			val_s := g.gen_expr(s.value)
+			g.flush_pending(mut b)
+			g.line(mut b, '(void)(${val_s});')
 		}
 		return
 	}
@@ -479,7 +489,9 @@ fn (mut g Gen) gen_decl_stmt(mut b strings.Builder, s ast.DeclStmt) {
 		g.line(mut b, '${g.c_decl(t, name)};')
 		return
 	}
-	g.line(mut b, '${g.c_decl(t, name)} = ${g.gen_expr(s.value)};')
+	val_s := g.gen_expr(s.value)
+	g.flush_pending(mut b)
+	g.line(mut b, '${g.c_decl(t, name)} = ${val_s};')
 }
 
 fn (mut g Gen) gen_if(mut b strings.Builder, e ast.IfExpr, assign_to string) {
@@ -488,8 +500,9 @@ fn (mut g Gen) gen_if(mut b strings.Builder, e ast.IfExpr, assign_to string) {
 		g.gen_if_unwrap(mut b, e, assign_to)
 		return
 	}
-	// NOTE: `match` is lowered by CAT to full boolean `cond`s (like the VM)
-	g.line(mut b, 'if (${g.gen_expr(e.cond)}) {')
+	cond_s := g.gen_expr(e.cond)
+	g.flush_pending(mut b)
+	g.line(mut b, 'if (${cond_s}) {')
 	g.indent++
 	g.gen_branch_body(mut b, e.body, assign_to)
 	g.indent--
