@@ -16,11 +16,21 @@ import w.parser
 import w.facts as _ { Facts }
 
 @[params]
-struct RunConfig {
+struct VMConfig {
 	dump        bool
 	backtrace   bool
 	no_parallel bool
 	defines     map[string]string
+}
+
+@[params]
+struct CConfig {
+	backend      w.Backend
+	program_args []string
+	defines      map[string]string
+	backtrace    bool
+	no_parallel  bool
+	cc           string // for explicitly setting the used C compiler
 }
 
 @[params]
@@ -36,6 +46,7 @@ struct Options {
 	save_bc     string
 	load_bc     string
 	backend     string = 'vm' @[short: b]      // 'vm' = bytecode VM (default), 'c'/'C' = transpile to C99
+	cc          string // `--cc=gcc` or `--cc="zig cc"`
 }
 
 fn args_with_wflags() []string {
@@ -153,7 +164,14 @@ fn main() {
 		}
 		match backend {
 			.c {
-				run_c(w_in, backend, program_args, defines, opt.backtrace) or {
+				run_c(w_in,
+					backend:      backend
+					program_args: program_args
+					defines:      defines
+					backtrace:    opt.backtrace
+					no_parallel:  opt.no_parallel
+					cc:           opt.cc
+				) or {
 					eprintln('backend ${opt.backend} failed:\n${err.msg()}')
 					exit(1)
 				}
@@ -200,7 +218,14 @@ fn main() {
 		}
 		match backend {
 			.c {
-				run_c(w_in, backend, program_args, defines, opt.backtrace) or {
+				run_c(w_in,
+					backend:      backend
+					program_args: program_args
+					defines:      defines
+					backtrace:    opt.backtrace
+					no_parallel:  opt.no_parallel
+					cc:           opt.cc
+				) or {
 					eprintln('backend ${opt.backend} failed:\n${err.msg()}')
 					exit(1)
 				}
@@ -273,7 +298,7 @@ fn run_repl(opt Options) ! {
 	}
 }
 
-fn run(input w.Input, config RunConfig) ! {
+fn run(input w.Input, config VMConfig) ! {
 	mut r, mut v, facts := code.interpret(
 		input:     input
 		defines:   config.defines
@@ -295,24 +320,24 @@ fn run(input w.Input, config RunConfig) ! {
 }
 
 // build_c transpiles `input` to C99 and compiles it and returns the path to the compiled binary.
-fn build_c(input w.Input, backend w.Backend, program_args []string, defines map[string]string, backtrace bool) !string {
-	match backend {
+fn build_c(input w.Input, config CConfig) !string {
+	match config.backend {
 		.c {}
 		.vm {
-			return error('unsupported target backend "${backend}" (only `.c` is supported here)')
+			return error('unsupported target backend "${config.backend}" (only `.c` is supported here)')
 		}
 	}
-	mut defs := defines.clone()
+	mut defs := config.defines.clone()
 	prog_name := if input.type == .file { input.source } else { 'w' }
 	mut arg_list := [prog_name]
-	arg_list << program_args
+	arg_list << config.program_args
 	defs['__w_args'] = arg_list.join('\n')
 	res := code.transpile_c(
 		input:     input
 		defines:   defs
-		parallel:  true
+		parallel:  !config.no_parallel
 		vm_config: vm.Config{
-			enable_backtrace: backtrace
+			enable_backtrace: config.backtrace
 		}
 	)!
 	base := if input.type == .file {
@@ -325,12 +350,24 @@ fn build_c(input w.Input, backend w.Backend, program_args []string, defines map[
 	c_path := os.join_path(work, base + '.c')
 	bin_path := os.join_path(work, base)
 	os.write_file(c_path, res.source)!
-	cc := os.find_abs_path_of_executable('tcc') or {
-		os.find_abs_path_of_executable('cc') or {
-			return error('no C compiler found (looked for tcc, cc)')
+	mut cmd := []string{}
+	if config.cc != '' {
+		// NOTE: `cc` may be `zig cc`
+		fields := config.cc.fields()
+		exe := os.find_abs_path_of_executable(fields[0]) or {
+			return error('C compiler "${fields[0]}" not found (from --cc="${config.cc}")')
 		}
+		cmd << exe
+		cmd << fields[1..]
+	} else {
+		exe := os.find_abs_path_of_executable('tcc') or {
+			os.find_abs_path_of_executable('cc') or {
+				return error('no C compiler found (looked for tcc, cc)')
+			}
+		}
+		cmd << exe
 	}
-	mut cmd := [cc, c_path, '-o', bin_path]
+	cmd << [c_path, '-o', bin_path]
 	cmd << res.cflags
 	cmd << res.ldflags
 	comp := os.execute(cmd.join(' '))
@@ -341,10 +378,10 @@ fn build_c(input w.Input, backend w.Backend, program_args []string, defines map[
 }
 
 // run_c builds `input` to a C binary and runs it and exits with the exit code from the run program.
-fn run_c(input w.Input, backend w.Backend, program_args []string, defines map[string]string, backtrace bool) ! {
-	bin_path := build_c(input, backend, program_args, defines, backtrace)!
+fn run_c(input w.Input, config CConfig) ! {
+	bin_path := build_c(input, config)!
 	mut run_argv := [bin_path]
-	run_argv << program_args
+	run_argv << config.program_args
 	code_ret := os.system(run_argv.join(' '))
 	if code_ret != 0 {
 		exit(code_ret)
@@ -375,7 +412,7 @@ fn open_in(uri string) !&iostream.IOStream {
 }
 
 // save_bc compiles the input and writes the .wbc bytes to the output stream at `out_uri`.
-fn save_bc(input w.Input, out_uri string, config RunConfig) ! {
+fn save_bc(input w.Input, out_uri string, config VMConfig) ! {
 	mut outs := open_out(out_uri)!
 	defer {
 		outs.close()
@@ -392,7 +429,7 @@ fn save_bc(input w.Input, out_uri string, config RunConfig) ! {
 }
 
 // load_bc reads a .wbc byte stream from `in_uri` and runs it.
-fn load_bc(in_uri string, config RunConfig) ! {
+fn load_bc(in_uri string, config VMConfig) ! {
 	mut src := open_in(in_uri)!
 	defer {
 		src.close()
