@@ -98,7 +98,12 @@ fn main() {
 	is_run := ri >= 0
 	// w flags are parsed only from the args *before* `run`. Everything after `run` is the program input and its arguments / flags
 	flag_args := if is_run { raw[..ri] } else { raw }
-	opt, _ := flag.to_struct[Options](flag_args, skip: 1)!
+	opt, no_matches := flag.to_struct[Options](flag_args, skip: 1)!
+	unknown_flags := no_matches.filter(it.starts_with('-'))
+	if unknown_flags.len > 0 {
+		eprintln('unknown flag(s): ${unknown_flags.join(', ')}')
+		exit(64) // "Command-line usage error"
+	}
 	if opt.help {
 		println(flag.to_doc[Options]()!)
 		exit(0)
