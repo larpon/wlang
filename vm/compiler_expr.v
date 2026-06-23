@@ -1438,7 +1438,7 @@ fn (mut c Compiler) emit_set_var(symbol Symbol) {
 fn (mut c Compiler) emit_call_option_result_handling(expr ast.CallExpr) {
 	if expr.propagate {
 		no_opt_res := c.emit_jump(.jump_if_no_opt_res) // ok: skip the bubble, value stays on the stack
-		c.emit_op(.return_propagate) // error/none: bubble the sentinel up to the enclosing function
+		c.emit_op(.return_propagate) // error/none: bubble the error up to the enclosing function
 		c.patch_jump(no_opt_res, c.code_end())
 		return
 	}
