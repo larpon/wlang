@@ -1,5 +1,7 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
+$import mem
+
 libc :: $system_library 'libc'
 
 crt :: $system_library 'msvcrt'
@@ -46,3 +48,6 @@ fn puts(s &char) int $foreign libc
 // https://www.man7.org/linux/man-pages/man3/fflush.3.html
 // ```w os.fflush(os.stderr())```
 fn fflush(stream &void) int $foreign libc
+
+// `getenv`, `setenv`, `unsetenv`
+$load './env.w'

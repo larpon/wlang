@@ -504,8 +504,9 @@ fn (mut c Cat) fill_union_or_struct_init_defaults(mut code_ast ast.AST) {
 								)
 								default_expr: field.default_expr
 							}
-							sie.add_field(mut code_ast, field.ident, fqi, ast.field_default_expr(mut code_ast,
-								resolved_field, scope.name))
+							default_id := c.struct_field_default_value(mut code_ast, expr.type_ident,
+								scope.name, resolved_field)
+							sie.add_field(mut code_ast, field.ident, fqi, default_id)
 						}
 					}
 					code_ast.set_expr(ast.ExprId(u32(i)), sie)
@@ -523,14 +524,42 @@ fn (mut c Cat) fill_union_or_struct_init_defaults(mut code_ast ast.AST) {
 							)
 							default_expr: field.default_expr
 						}
-						sie.add_field(mut code_ast, field.ident, fqi, ast.field_default_expr(mut code_ast,
-							resolved_field, scope.name))
+						default_id := c.struct_field_default_value(mut code_ast, expr.type_ident,
+							scope.name, resolved_field)
+						sie.add_field(mut code_ast, field.ident, fqi, default_id)
 					}
 					code_ast.set_expr(ast.ExprId(u32(i)), sie)
 				}
 			}
 		}
 	}
+}
+
+fn (mut c Cat) struct_field_default_value(mut code_ast ast.AST, struct_ident string, struct_scope string, field types.Field) ast.ExprId {
+	if field.default_expr == 0 {
+		return ast.field_default_expr(mut code_ast, field, struct_scope)
+	}
+	mut src_ast := ast.AST{}
+	mut found := false
+	for alias in c.facts.modules.keys() {
+		m := c.facts.modules[alias] or { continue }
+		for sid in m.body {
+			s := m.stmt(sid)
+			if s is ast.UnionOrStructDeclStmt && s.ident == struct_ident
+				&& s.scope_id == struct_scope {
+				src_ast = m
+				found = true
+				break
+			}
+		}
+		if found {
+			break
+		}
+	}
+	if found && src_ast.scope_id != code_ast.scope_id {
+		return code_ast.copy_expr_from(&src_ast, ast.ExprId(field.default_expr))
+	}
+	return ast.ExprId(field.default_expr)
 }
 
 @[params; if trace_parser ?]

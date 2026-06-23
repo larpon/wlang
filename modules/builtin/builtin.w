@@ -49,6 +49,7 @@ $load './int.w'
 
 $load './rune.w'
 $load './string.w'
+$load './utf8.w'
 $load './array.w'
 $load './map.w'
 

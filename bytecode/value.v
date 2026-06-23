@@ -985,11 +985,17 @@ pub fn (v Value) eq(a Value) Value {
 			if a.type == .pointer {
 				return make_value(v.as_pointer().addr == a.as_pointer().addr)
 			}
+			if a.type == .nil {
+				return make_value(v.as_pointer().addr == 0)
+			}
 			return make_value(false)
 		}
 		.nil {
 			if a.type == .nil {
 				return make_value(true)
+			}
+			if a.type == .pointer {
+				return make_value(a.as_pointer().addr == 0)
 			}
 		}
 		.fixed_array {

@@ -33,6 +33,19 @@ fn (s string) is_empty() bool {
 	return s.len == 0
 }
 
+// cstring_to_wstring copies a NULL terminated C string `p` into a W `string`.
+fn cstring_to_wstring(p &u8, a mem.Allocator) string {
+	n := 0
+	for p[n] != u8(0) {
+		n = n + 1
+	}
+	alloc :: __pick_allocator(a, context.allocator)
+	new_str := alloc.alloc(u64(n + 1))
+	mem.memcpy(new_str, p, isize(n))
+	new_str[n] = 0
+	return string{str: new_str, len: n}
+}
+
 // at returns the byte at index `i`.
 fn (s string) at(i int) u8 {
 	if i < 0 || i >= int(s.len) {

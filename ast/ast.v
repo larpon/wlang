@@ -577,3 +577,251 @@ pub fn error_expr(hint string) Expr {
 		)
 	}
 }
+
+// copy_expr_from copies expr (+ children) from `src_id` in `src` into `a`.
+pub fn (mut a AST) copy_expr_from(src &AST, src_id ExprId) ExprId {
+	if src_id == c_nothing {
+		return c_nothing
+	}
+	expr := src.expr(src_id)
+	return match expr {
+		ErrorExpr, NilExpr, BasicLitExpr, IdentExpr, ContextExpr, EnumValueExpr, CompTimeConstExpr,
+		MarkExpr {
+			a.make_expr(expr)
+		}
+		UnionOrStructInitExpr {
+			mut fields := []KeyValueExpr{cap: expr.fields.len}
+			for kv in expr.fields {
+				fields << KeyValueExpr{
+					key:   a.copy_expr_from(src, kv.key)
+					value: a.copy_expr_from(src, kv.value)
+				}
+			}
+			a.make_expr(UnionOrStructInitExpr{
+				...expr
+				fields: fields
+			})
+		}
+		ArrayInitExpr {
+			mut exprs := []ExprId{cap: expr.exprs.len}
+			for eid in expr.exprs {
+				exprs << a.copy_expr_from(src, eid)
+			}
+			a.make_expr(ArrayInitExpr{
+				...expr
+				exprs:     exprs
+				init:      a.copy_expr_from(src, expr.init)
+				cap:       a.copy_expr_from(src, expr.cap)
+				len:       a.copy_expr_from(src, expr.len)
+				allocator: a.copy_expr_from(src, expr.allocator)
+			})
+		}
+		MapInitExpr {
+			mut kvs := []KeyValueExpr{cap: expr.kv_exprs.len}
+			for kv in expr.kv_exprs {
+				kvs << KeyValueExpr{
+					key:   a.copy_expr_from(src, kv.key)
+					value: a.copy_expr_from(src, kv.value)
+				}
+			}
+			a.make_expr(MapInitExpr{
+				...expr
+				kv_exprs:  kvs
+				allocator: a.copy_expr_from(src, expr.allocator)
+			})
+		}
+		InfixExpr {
+			a.make_expr(InfixExpr{
+				...expr
+				left:  a.copy_expr_from(src, expr.left)
+				right: a.copy_expr_from(src, expr.right)
+			})
+		}
+		AssignExpr {
+			a.make_expr(AssignExpr{
+				...expr
+				left:  a.copy_expr_from(src, expr.left)
+				right: a.copy_expr_from(src, expr.right)
+			})
+		}
+		PrefixExpr {
+			a.make_expr(PrefixExpr{
+				...expr
+				right: a.copy_expr_from(src, expr.right)
+			})
+		}
+		CallExpr {
+			mut args := []ExprId{cap: expr.args.len}
+			for arg_id in expr.args {
+				args << a.copy_expr_from(src, arg_id)
+			}
+			a.make_expr(CallExpr{
+				...expr
+				callee:   a.copy_expr_from(src, expr.callee)
+				args:     args
+				or_block: a.copy_stmt_from(src, expr.or_block)
+			})
+		}
+		IndexExpr {
+			a.make_expr(IndexExpr{
+				...expr
+				left:  a.copy_expr_from(src, expr.left)
+				index: a.copy_expr_from(src, expr.index)
+			})
+		}
+		MemberExpr {
+			a.make_expr(MemberExpr{
+				...expr
+				left: a.copy_expr_from(src, expr.left)
+			})
+		}
+		GroupExpr {
+			a.make_expr(GroupExpr{
+				...expr
+				expr: a.copy_expr_from(src, expr.expr)
+			})
+		}
+		CompTimeExpr {
+			a.make_expr(CompTimeExpr{
+				...expr
+				expr: a.copy_expr_from(src, expr.expr)
+			})
+		}
+		CastExpr {
+			a.make_expr(CastExpr{
+				...expr
+				expr: a.copy_expr_from(src, expr.expr)
+			})
+		}
+		FnExpr {
+			a.make_expr(FnExpr{
+				...expr
+				body: a.copy_stmt_from(src, expr.body)
+			})
+		}
+		IfExpr {
+			mut elifs := []ElseIf{cap: expr.elseif.len}
+			for elif in expr.elseif {
+				elifs << ElseIf{
+					...elif
+					cond: a.copy_expr_from(src, elif.cond)
+					body: a.copy_stmt_from(src, elif.body)
+				}
+			}
+			a.make_expr(IfExpr{
+				...expr
+				match_expr: a.copy_expr_from(src, expr.match_expr)
+				cond:       a.copy_expr_from(src, expr.cond)
+				body:       a.copy_stmt_from(src, expr.body)
+				elseif:     elifs
+				else:       a.copy_stmt_from(src, expr.else)
+			})
+		}
+	}
+}
+
+// copy_stmt_from copies stmt (+ children) from `src_id` in `src` into `a`.
+pub fn (mut a AST) copy_stmt_from(src &AST, src_id StmtId) StmtId {
+	if src_id == c_nothing {
+		return c_nothing
+	}
+	stmt := src.stmt(src_id)
+	return match stmt {
+		ErrorStmt, BreakStmt, ContinueStmt, SemicolonStmt, AliasDeclStmt, MarkStmt {
+			a.make_stmt(stmt)
+		}
+		AssertStmt {
+			a.make_stmt(AssertStmt{
+				...stmt
+				expr: a.copy_expr_from(src, stmt.expr)
+			})
+		}
+		PrintStmt {
+			a.make_stmt(PrintStmt{
+				...stmt
+				expr: a.copy_expr_from(src, stmt.expr)
+			})
+		}
+		ExprStmt {
+			a.make_stmt(ExprStmt{
+				...stmt
+				expr: a.copy_expr_from(src, stmt.expr)
+			})
+		}
+		ReturnStmt {
+			a.make_stmt(ReturnStmt{
+				...stmt
+				expr: a.copy_expr_from(src, stmt.expr)
+			})
+		}
+		BlockStmt {
+			mut body := []StmtId{cap: stmt.body.len}
+			for child_id in stmt.body {
+				body << a.copy_stmt_from(src, child_id)
+			}
+			a.make_stmt(BlockStmt{
+				...stmt
+				body: body
+			})
+		}
+		DeclStmt {
+			a.make_stmt(DeclStmt{
+				...stmt
+				value: a.copy_expr_from(src, stmt.value)
+			})
+		}
+		ForStmt {
+			a.make_stmt(ForStmt{
+				...stmt
+				init: a.copy_stmt_from(src, stmt.init)
+				cond: a.copy_expr_from(src, stmt.cond)
+				incr: a.copy_expr_from(src, stmt.incr)
+				body: a.copy_stmt_from(src, stmt.body)
+			})
+		}
+		UnionOrStructDeclStmt {
+			mut fields := stmt.fields.clone()
+			for idx in 0 .. fields.len {
+				fields[idx].default = a.copy_expr_from(src, fields[idx].default)
+			}
+			a.make_stmt(UnionOrStructDeclStmt{
+				...stmt
+				fields: fields
+			})
+		}
+		EnumDeclStmt {
+			mut fields := stmt.fields.clone()
+			for idx in 0 .. fields.len {
+				fields[idx].value = a.copy_expr_from(src, fields[idx].value)
+			}
+			a.make_stmt(EnumDeclStmt{
+				...stmt
+				fields: fields
+			})
+		}
+		CompTimeStmt {
+			a.make_stmt(CompTimeStmt{
+				...stmt
+				stmt: a.copy_stmt_from(src, stmt.stmt)
+			})
+		}
+		ImportStmt {
+			a.make_stmt(ImportStmt{
+				...stmt
+				source: a.copy_expr_from(src, stmt.source)
+			})
+		}
+		ContextPushStmt {
+			a.make_stmt(ContextPushStmt{
+				...stmt
+				body: a.copy_stmt_from(src, stmt.body)
+			})
+		}
+		DeferStmt {
+			a.make_stmt(DeferStmt{
+				...stmt
+				body: a.copy_stmt_from(src, stmt.body)
+			})
+		}
+	}
+}

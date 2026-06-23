@@ -261,6 +261,7 @@ fn (mut g Gen) emit_global_decl(s ast.DeclStmt) {
 		}
 		return
 	}
+
 	t := g.decl_type(s)
 	if t is types.FFILib {
 		return

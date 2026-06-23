@@ -341,14 +341,28 @@ fn (mut c Cat) comptime_load_code_cached(mut code_ast ast.AST, cached PreParsedF
 		cached.ast.dump()
 	}
 
+	// TODO: shared with `lex_parse_and_merge`
 	mut file_code_ast := cached.ast
 	old_exprs_len := code_ast.exprs.len
+	old_stmts_len := code_ast.stmts.len
 	merged_body := code_ast.merge(&file_code_ast)
 
-	// Count again `@namespace.ident` exprs in the merged AST so comptime recursion will pickup e.g. `@code.root` inside `$load`/`$code`.
+	// TODO: `facts.merge` does not copy stats?! Should/could it?? Should it be part of code_ast.merge(...) via options?
 	for i in old_exprs_len .. code_ast.exprs.len {
 		if code_ast.expr(ast.ExprId(u32(i))) is ast.CompTimeConstExpr {
 			c.facts.stats.comptime.const_expr++
+		}
+	}
+	for i in old_stmts_len .. code_ast.stmts.len {
+		s := code_ast.stmt(ast.StmtId(u32(i)))
+		if s is ast.CompTimeStmt {
+			match s.ident {
+				.import { c.facts.stats.comptime.import_stmt++ }
+				.load { c.facts.stats.comptime.load_stmt++ }
+				.code { c.facts.stats.comptime.code_stmt++ }
+				.if { c.facts.stats.comptime.if_stmt++ }
+				else {}
+			}
 		}
 	}
 
@@ -358,17 +372,17 @@ fn (mut c Cat) comptime_load_code_cached(mut code_ast ast.AST, cached PreParsedF
 		if merged_stmt is ast.DeclStmt {
 			merged_value := code_ast.expr(merged_stmt.value)
 			if merged_value is ast.CompTimeExpr {
-				if merged_value.ident == .system_library || merged_value.ident == .library {
+				if merged_value.ident == .system_library {
+					c.register_ffi_lib_decl(code_ast, merged_stmt, merged_value, .system) or {
+						return error('(${@FILE_LINE}) `\$load` "${code_file_path}": ${err.msg()}')
+					}
+					continue
+				} else if merged_value.ident == .library {
+					c.register_ffi_lib_decl(code_ast, merged_stmt, merged_value, .user) or {
+						return error('(${@FILE_LINE}) `\$load` "${code_file_path}": ${err.msg()}')
+					}
 					continue
 				}
-			}
-		} else if merged_stmt is ast.CompTimeStmt {
-			match merged_stmt.ident {
-				.import { c.facts.stats.comptime.import_stmt++ }
-				.load { c.facts.stats.comptime.load_stmt++ }
-				.code { c.facts.stats.comptime.code_stmt++ }
-				.if { c.facts.stats.comptime.if_stmt++ }
-				else {}
 			}
 		}
 		result_stmts << merged_stmt_id
@@ -454,13 +468,27 @@ fn (mut c Cat) lex_parse_and_merge(mut code_ast ast.AST, input w.Input, opts Lex
 		gen_ast.dump()
 	}
 
+	// TODO: shared with `comptime_load_code_cached`
 	old_exprs_len := code_ast.exprs.len
+	old_stmts_len := code_ast.stmts.len
 	merged_body := code_ast.merge(&gen_ast)
 	if opts.filter_comptime {
-		// Count again `@namespace.ident` exprs in the merged AST so comptime recursion will pickup e.g. `@code.root` inside `$load`/`$code`.
+		// TODO: `facts.merge` does not copy stats?! Should/could it?? Should it be part of code_ast.merge(...) via options?
 		for i in old_exprs_len .. code_ast.exprs.len {
 			if code_ast.expr(ast.ExprId(u32(i))) is ast.CompTimeConstExpr {
 				c.facts.stats.comptime.const_expr++
+			}
+		}
+		for i in old_stmts_len .. code_ast.stmts.len {
+			s := code_ast.stmt(ast.StmtId(u32(i)))
+			if s is ast.CompTimeStmt {
+				match s.ident {
+					.import { c.facts.stats.comptime.import_stmt++ }
+					.load { c.facts.stats.comptime.load_stmt++ }
+					.code { c.facts.stats.comptime.code_stmt++ }
+					.if { c.facts.stats.comptime.if_stmt++ }
+					else {}
+				}
 			}
 		}
 	}
@@ -469,23 +497,19 @@ fn (mut c Cat) lex_parse_and_merge(mut code_ast ast.AST, input w.Input, opts Lex
 		if opts.filter_comptime {
 			merged_stmt := code_ast.stmt(sid)
 			if merged_stmt is ast.DeclStmt {
-				// Filter out $system_library and $library declarations: their facts are already merged above,
-				// and keeping the CompTimeExpr in the body would cause errors in later passes.
 				merged_value := code_ast.expr(merged_stmt.value)
 				if merged_value is ast.CompTimeExpr {
-					if merged_value.ident == .system_library || merged_value.ident == .library {
+					if merged_value.ident == .system_library {
+						c.register_ffi_lib_decl(code_ast, merged_stmt, merged_value, .system) or {
+							return error('(${@FILE_LINE}) ${opts.label}: ${err.msg()}')
+						}
+						continue
+					} else if merged_value.ident == .library {
+						c.register_ffi_lib_decl(code_ast, merged_stmt, merged_value, .user) or {
+							return error('(${@FILE_LINE}) ${opts.label}: ${err.msg()}')
+						}
 						continue
 					}
-				}
-			} else if merged_stmt is ast.CompTimeStmt {
-				// Add comptime stats for any CompTimeStmts in the merged source so counters stay balanced
-				// when comptime_walk / comptime_top_level process them.
-				match merged_stmt.ident {
-					.import { c.facts.stats.comptime.import_stmt++ }
-					.load { c.facts.stats.comptime.load_stmt++ }
-					.code { c.facts.stats.comptime.code_stmt++ }
-					.if { c.facts.stats.comptime.if_stmt++ }
-					else {}
 				}
 			}
 		}
@@ -933,148 +957,173 @@ fn (mut c Cat) comptime_if_expr(mut code_ast ast.AST, if_expr ast.IfExpr) !ast.E
 // NOTE: comptime_const_expr should be run before any other comptime processing so that converted literal values
 // are available everywhere in places like top-level `$if` conditions, constants, `$println` args, etc.
 fn (mut c Cat) comptime_const_expr(mut code_ast ast.AST) ! {
-	facts := c.facts
 	// OPTIMIZE: idea: all these expression array walks could be parallelized?
 	for i, e in code_ast.exprs {
 		if e is ast.CompTimeConstExpr {
 			c.facts.stats.comptime.const_expr--
-			code_ast.exprs[i] = match e.namespace {
-				'os' {
-					mut is_true := false
-					$if linux {
-						is_true = e.ident == 'linux'
-					} $else $if windows {
-						is_true = e.ident == 'windows'
-					} $else $if macos {
-						is_true = e.ident == 'macos'
-					} $else $if freebsd {
-						is_true = e.ident == 'freebsd'
-					} $else $if openbsd {
-						is_true = e.ident == 'openbsd'
-					} $else $if android {
-						is_true = e.ident == 'android'
-					} $else {
-						is_true = e.ident == 'unknown'
-					}
-					ast.Expr(ast.BasicLitExpr{
-						pos:   e.pos
-						kind:  .bool
-						value: if is_true { 'true' } else { 'false' }
-					})
-				}
-				'arch' {
-					mut is_true := false
-					$if amd64 {
-						is_true = e.ident == 'amd64'
-					} $else $if arm64 {
-						is_true = e.ident == 'arm64'
-					} $else $if i386 {
-						is_true = e.ident == 'i386'
-					} $else {
-						is_true = e.ident == 'unknown'
-					}
-
-					ast.Expr(ast.BasicLitExpr{
-						pos:   e.pos
-						kind:  .bool
-						value: if is_true { 'true' } else { 'false' }
-					})
-				}
-				'code' {
-					match e.ident {
-						'line' {
-							ast.Expr(ast.BasicLitExpr{
-								pos:   e.pos
-								kind:  .integer
-								value: '${e.pos.line}'
-							})
-						}
-						'column' {
-							ast.Expr(ast.BasicLitExpr{
-								pos:   e.pos
-								kind:  .integer
-								value: '${e.pos.col}'
-							})
-						}
-						'file' {
-							file := if input := facts.get_input(e.pos.input_id) {
-								if input.type == .file { input.source } else { '<memory>' }
-							} else {
-								'<unknown>'
-							}
-							ast.Expr(ast.BasicLitExpr{
-								pos:   e.pos
-								kind:  .string
-								value: file
-							})
-						}
-						'root' {
-							// `@code.root` is the absolute directory of the "main" input file
-							ast.Expr(ast.BasicLitExpr{
-								pos:   e.pos
-								kind:  .string
-								value: facts.code_root()
-							})
-						}
-						else {
-							code_ast.error('unknown `@code` constant "${e.ident}"', pos: e.pos)
-							return
-						}
-					}
-				}
-				'd' {
-					if val := facts.defines[e.ident] {
-						if val == 'true' || val == 'false' {
-							ast.Expr(ast.BasicLitExpr{
-								pos:   e.pos
-								kind:  .bool
-								value: val
-							})
-						} else if _ := strconv.parse_int(val, 10, 64) {
-							ast.Expr(ast.BasicLitExpr{
-								pos:   e.pos
-								kind:  .integer
-								value: val
-							})
-						} else if _ := strconv.atof64(val) {
-							ast.Expr(ast.BasicLitExpr{
-								pos:   e.pos
-								kind:  .float
-								value: val
-							})
-						} else {
-							ast.Expr(ast.BasicLitExpr{
-								pos:   e.pos
-								kind:  .string
-								value: val
-							})
-						}
-					} else {
-						// Replace with ErrorExpr - if this node survives $if branch
-						// pruning (i.e. it's in a taken branch), the compiler will
-						// report the error. If it's in an untaken branch, it's discarded.
-						// TODO: make this not rely on ErrorExpr...
-						ast.Expr(ast.ErrorExpr{
-							pos:   e.pos
-							value: w.WError{
-								area:   .ast
-								origin: c_missing_define_error_origin
-								text:   'undefined compile-time define `@d.${e.ident}` (pass `-d ${e.ident}` or `-d ${e.ident}=value`)'
-							}
-						})
-					}
-				}
-				else {
-					code_ast.error('unknown compile-time constant namespace `@${e.namespace}`',
-						pos: e.pos
-					)
-					return
-				}
-			}
+			code_ast.exprs[i] = c.comptime_const_expr_at(mut code_ast, e) or { return }
 			if c.facts.stats.comptime.const_expr == 0 {
 				break
 			}
 		}
+	}
+}
+
+// comptime_const_expr_at resolves a `@namespace.ident` compile time constant to its literal expression.
+// comptime_const_expr_at returns `none` for `@unknown` (and writes an AST error).
+fn (mut c Cat) comptime_const_expr_at(mut code_ast ast.AST, e ast.CompTimeConstExpr) ?ast.Expr {
+	facts := c.facts
+	// TODO: make all these namespace string values consts in w.v ...
+	folded := match e.namespace {
+		'os' {
+			mut is_true := false
+			$if linux {
+				is_true = e.ident == 'linux'
+			} $else $if windows {
+				is_true = e.ident == 'windows'
+			} $else $if macos {
+				is_true = e.ident == 'macos'
+			} $else $if freebsd {
+				is_true = e.ident == 'freebsd'
+			} $else $if openbsd {
+				is_true = e.ident == 'openbsd'
+			} $else $if android {
+				is_true = e.ident == 'android'
+			} $else {
+				is_true = e.ident == 'unknown'
+			}
+			ast.Expr(ast.BasicLitExpr{
+				pos:   e.pos
+				kind:  .bool
+				value: if is_true { 'true' } else { 'false' }
+			})
+		}
+		'arch' {
+			mut is_true := false
+			$if amd64 {
+				is_true = e.ident == 'amd64'
+			} $else $if arm64 {
+				is_true = e.ident == 'arm64'
+			} $else $if i386 {
+				is_true = e.ident == 'i386'
+			} $else {
+				is_true = e.ident == 'unknown'
+			}
+
+			ast.Expr(ast.BasicLitExpr{
+				pos:   e.pos
+				kind:  .bool
+				value: if is_true { 'true' } else { 'false' }
+			})
+		}
+		'code' {
+			match e.ident {
+				'line' {
+					ast.Expr(ast.BasicLitExpr{
+						pos:   e.pos
+						kind:  .integer
+						value: '${e.pos.line}'
+					})
+				}
+				'column' {
+					ast.Expr(ast.BasicLitExpr{
+						pos:   e.pos
+						kind:  .integer
+						value: '${e.pos.col}'
+					})
+				}
+				'file' {
+					file := if input := facts.get_input(e.pos.input_id) {
+						if input.type == .file { input.source } else { '<memory>' }
+					} else {
+						'<unknown>'
+					}
+					ast.Expr(ast.BasicLitExpr{
+						pos:   e.pos
+						kind:  .string
+						value: file
+					})
+				}
+				'root' {
+					// `@code.root` is the absolute directory of the "main" input file
+					ast.Expr(ast.BasicLitExpr{
+						pos:   e.pos
+						kind:  .string
+						value: facts.code_root()
+					})
+				}
+				else {
+					code_ast.error('unknown `@code` constant "${e.ident}"', pos: e.pos)
+					return none
+				}
+			}
+		}
+		'd' {
+			if val := facts.defines[e.ident] {
+				if val == 'true' || val == 'false' {
+					ast.Expr(ast.BasicLitExpr{
+						pos:   e.pos
+						kind:  .bool
+						value: val
+					})
+				} else if _ := strconv.parse_int(val, 10, 64) {
+					ast.Expr(ast.BasicLitExpr{
+						pos:   e.pos
+						kind:  .integer
+						value: val
+					})
+				} else if _ := strconv.atof64(val) {
+					ast.Expr(ast.BasicLitExpr{
+						pos:   e.pos
+						kind:  .float
+						value: val
+					})
+				} else {
+					ast.Expr(ast.BasicLitExpr{
+						pos:   e.pos
+						kind:  .string
+						value: val
+					})
+				}
+			} else {
+				// TODO: make this not rely on ErrorExpr...
+				ast.Expr(ast.ErrorExpr{
+					pos:   e.pos
+					value: w.WError{
+						area:   .ast
+						origin: c_missing_define_error_origin
+						text:   'undefined compile-time define `@d.${e.ident}` (pass `-d ${e.ident}` or `-d ${e.ident}=value`)'
+					}
+				})
+			}
+		}
+		else {
+			code_ast.error('unknown compile-time constant namespace `@${e.namespace}`',
+				pos: e.pos
+			)
+			return none
+		}
+	}
+	return folded
+}
+
+fn (mut c Cat) comptime_resolve_const_expr_at(mut code_ast ast.AST, expr_id ast.ExprId) {
+	if expr_id == ast.c_nothing {
+		return
+	}
+	expr := code_ast.expr(expr_id)
+	if expr is ast.CompTimeConstExpr {
+		if folded := c.comptime_const_expr_at(mut code_ast, expr) {
+			c.facts.stats.comptime.const_expr--
+			code_ast.set_expr(expr_id, folded)
+		}
+	} else if expr is ast.PrefixExpr {
+		c.comptime_resolve_const_expr_at(mut code_ast, expr.right)
+	} else if expr is ast.InfixExpr {
+		c.comptime_resolve_const_expr_at(mut code_ast, expr.left)
+		c.comptime_resolve_const_expr_at(mut code_ast, expr.right)
+	} else if expr is ast.GroupExpr {
+		c.comptime_resolve_const_expr_at(mut code_ast, expr.expr)
 	}
 }
 
@@ -1103,6 +1152,10 @@ fn (mut c Cat) comptime_neutralize_missing_defines(mut code_ast ast.AST, expr_id
 // comptime_if_eval_condition evaluates a compile-time `$if` expression's condition (in a temporary VM) and returns the (boolean) result.
 // comptime_if_eval_condition use `c.eval.body` for any "local" stmts that should be prepended to the final list of statements executed.
 fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId) !bool {
+	// Resolve `@os.*`, `@arch.*`, `@d.*`, `@code.*`, etc. in the condition so simple `$if`s avoid building a temporary VM
+	// over the whole (possibly not even rewritten) body.
+	// FIXME: A missing `@d.*` define currently rely on a hack `ErrorExpr` that the "neutralize" pass below turns into `false`...
+	c.comptime_resolve_const_expr_at(mut code_ast, cond)
 	// TODO: make this not rely on ErrorExpr...
 	c.comptime_neutralize_missing_defines(mut code_ast, cond)
 
