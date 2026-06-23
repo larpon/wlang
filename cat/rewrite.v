@@ -1339,6 +1339,8 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 			continue
 		}
 		c.inject_method_receivers(mut mod_ast, mod_ast.body)
+		// c.rewrite_enum_value_exprs(mut mod_ast)
+		c.rewrite_alias_calls(mut mod_ast)
 		c.rewrite_array_exprs(mut mod_ast)
 		c.rewrite_map_exprs(mut mod_ast)
 		c.rewrite_heap_struct_inits(mut mod_ast)
@@ -1539,14 +1541,19 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 			mut added := false
 			for i := 1; i < code_ast.exprs.len; i++ {
 				e := code_ast.exprs[i]
-				if e is ast.IdentExpr {
-					if e.value in bi_fn_by_ident && e.value !in needed_bi_idents {
-						for j, inc_scope in included_scopes {
-							if e.scope_id == inc_scope || e.scope_id.starts_with(scope_prefixes[j]) {
-								needed_bi_idents[e.value] = true
-								added = true
-								break
-							}
+				ref_ident, ref_scope := if e is ast.IdentExpr {
+					e.value, e.scope_id
+				} else if e is ast.MemberExpr {
+					e.ident, e.scope_id
+				} else {
+					continue
+				}
+				if ref_ident in bi_fn_by_ident && ref_ident !in needed_bi_idents {
+					for j, inc_scope in included_scopes {
+						if ref_scope == inc_scope || ref_scope.starts_with(scope_prefixes[j]) {
+							needed_bi_idents[ref_ident] = true
+							added = true
+							break
 						}
 					}
 				}

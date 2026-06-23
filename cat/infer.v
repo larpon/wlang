@@ -222,9 +222,7 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 							}
 						}
 						else {
-							// TODO: handle specific types here??
-							// There's unconverted EnumValueExpr like "MyInt(x)" coming through here...
-							// panic('(${@FILE_LINE}) unexpected return type of call to "${callee.value}"')
+							return t
 						}
 					}
 				}
