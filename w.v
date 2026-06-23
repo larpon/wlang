@@ -54,6 +54,8 @@ pub const c_builtin_array_method_pop = 'pop'
 
 pub const c_str_method = 'str' // the magic (`x.str(...)`)
 
+pub const c_rune_str_fn = '__rune_str' // builtin for converting `rune`/`char` to UTF-8 `string`
+
 pub const c_attr_params = 'params' // `@[params]` attribute on struct/union declarations
 
 pub const c_builtin_array_new_fn = '__new_array'

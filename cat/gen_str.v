@@ -60,16 +60,18 @@ fn (mut c Cat) rewrite_print_calls(mut code_ast ast.AST) {
 				continue // already a string
 			}
 			is_char := if base is types.Primitive { base.type == .char } else { false }
-			if !resolved.is_ref() && (base is types.Rune || is_char) {
-				// A `rune` / `char` prints as its UTF-8 character.
-				// `rune` aliases `u32` so it can't have its own `str()` (shadows `u32.str()`)
+			is_rune := if base is types.Primitive { base.type == .untyped_rune } else { false }
+			if !resolved.is_ref() && (base is types.Rune || is_char || is_rune) {
+				// `__rune_str` takes a `u32` as first argument cast argument as `u32` value (not a `rune`/`char`)
+				u32_arg := ast_cast(mut code_ast, types.Type(types.primitive(.u32)), arg_id,
+					call.pos)
 				new_arg = code_ast.make_expr(ast.CallExpr{
 					pos:      call.pos
 					callee:   code_ast.make_expr(ast.IdentExpr{
-						value:    '__rune_str'
+						value:    w.c_rune_str_fn
 						scope_id: arg_scope
 					})
-					args:     [arg_id, c.ctx_allocator_expr(mut code_ast, arg_scope, call.pos)]
+					args:     [u32_arg, c.ctx_allocator_expr(mut code_ast, arg_scope, call.pos)]
 					scope_id: arg_scope
 				})
 			} else if resolved.is_ref() && base is types.Struct {

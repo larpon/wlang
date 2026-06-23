@@ -582,8 +582,11 @@ fn (mut g Gen) member_call_key(id ast.ExprId, e ast.MemberExpr) ?string {
 		}
 	}
 	// Method on a typed receiver.
-	left_t := g.infer(e.left).unwrap_alias()
+	left_t := g.infer(e.left)
 	if key := g.method_key_for(left_t, e.ident) {
+		return key
+	}
+	if key := g.method_key_for(left_t.unwrap_alias(), e.ident) {
 		return key
 	}
 	// Module level function: `mod.fn(...)`.
