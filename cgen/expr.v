@@ -532,8 +532,17 @@ fn (mut g Gen) gen_call_raw(e ast.CallExpr) string {
 fn (mut g Gen) emit_resolved_call(key string, arg_ids []ast.ExprId) string {
 	fe := g.find_fn(key) or { return '0 /* unresolved fn ${key} */' }
 	mut name := mangle(c_prefix_fn, key)
+	mut cast := ''
 	if foreign := fe.foreign {
 		name = if foreign.symbol != '' { foreign.symbol } else { fe.ident }
+		if g.foreign_lib_has_include(foreign.lib) {
+			if rt := fe.return_type {
+				ct := g.c_type(rt)
+				if ct != c_ty_void {
+					cast = '(${ct})'
+				}
+			}
+		}
 	}
 	mut args := []string{}
 	for i, arg in arg_ids {
@@ -543,7 +552,7 @@ fn (mut g Gen) emit_resolved_call(key string, arg_ids []ast.ExprId) string {
 			args << g.gen_expr(arg)
 		}
 	}
-	return '${name}(${args.join(', ')})'
+	return '${cast}${name}(${args.join(', ')})'
 }
 
 fn (mut g Gen) coerce_arg(arg ast.ExprId, ptype types.Type) string {
