@@ -13,19 +13,24 @@ import w.bytecode as bc
 fn C.gettid() int
 
 const default_system_lib_paths = {
-	'libc':   [
+	'libc':     [
 		$d('ffi_libc_path', '/usr/lib/libc.so.6'),
 		'${@VMODROOT}/libc.so',
 	]
-	'libm':   [
+	'libm':     [
 		$d('ffi_libm_path', '/usr/lib/libm.so'),
 		'/usr/lib/libm.so.6',
 		'${@VMODROOT}/libm.so',
 	]
-	'msvcrt': [
+	'msvcrt':   [
 		$d('ffi_msvcrt_path', 'C:\\Windows\\System32\\msvcrt.dll'),
 		'msvcrt.dll',
 		'msvcrt',
+	]
+	'kernel32': [
+		$d('ffi_kernel32_path', 'C:\\Windows\\System32\\kernel32.dll'),
+		'kernel32.dll',
+		'kernel32',
 	]
 }
 
