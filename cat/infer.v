@@ -237,7 +237,8 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 						if t := type_opt {
 							if t is types.FnType {
 								if rt := t.return_type {
-									return c.resolve_type(rt, mod_key)
+									// A call to a `?`/`!` function should be its *unwrapped* value type
+									return c.resolve_type(rt, mod_key).unwrap_option_result()
 								}
 							}
 						}
@@ -258,7 +259,7 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 								if mt := mt_opt {
 									if mt is types.FnType {
 										if rt := mt.return_type {
-											return c.resolve_type(rt, key)
+											return c.resolve_type(rt, key).unwrap_option_result()
 										}
 									}
 								}
@@ -275,7 +276,7 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 								if mt := mt_opt {
 									if mt is types.FnType {
 										if rt := mt.return_type {
-											return c.resolve_type(rt, key)
+											return c.resolve_type(rt, key).unwrap_option_result()
 										}
 									}
 								}
@@ -294,7 +295,7 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 					if mt := mt_opt {
 						if mt is types.FnType {
 							if rt := mt.return_type {
-								return c.resolve_type(rt, key)
+								return c.resolve_type(rt, key).unwrap_option_result()
 							}
 						}
 					}
