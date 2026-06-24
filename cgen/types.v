@@ -280,6 +280,17 @@ fn (mut g Gen) emit_enum(s ast.EnumDeclStmt) {
 	}
 	g.emitted[name] = true
 	g.types_b.writeln('typedef ${c_prim(s.as_type)} ${name};')
+
+	type_opt, _ := g.facts.find_type(s.ident, ScopeKey.from_id(s.scope_id))
+	if type_obj := type_opt {
+		resolved := g.facts.resolve_type(type_obj, ScopeKey.from_id(s.scope_id), alias: true)
+		if resolved is types.Enum {
+			for f in resolved.fields {
+				g.types_b.writeln('#define ${mangle(c_prefix_type, s.ident)}_${f.ident} ((${name})${f.value})')
+			}
+			return
+		}
+	}
 	mut next := i64(0)
 	for f in s.fields {
 		mut val := next
