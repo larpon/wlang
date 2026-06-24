@@ -6,7 +6,7 @@
 // Requires libSDL3.so at project root.
 libsdl :: $library './libSDL3.so'
 
-// C backend (`-t c`): use the real SDL3 declarations + link the system SDL3.
+// C backend (`-b c`): use the real SDL3 declarations + link the system SDL3.
 $c libsdl {
 	#include <SDL3/SDL.h>
 	$flag .ld -lSDL3
