@@ -375,3 +375,548 @@ mm := #{1: #{2: 3}}
 println(mm[1][2].str()) // 3
 ```
 
+## Module imports
+
+Other modules are pulled in with the compile time `$import` syntax. You can `alias` the name or
+import by relative path:
+
+```w
+$import mem
+$import math as mt
+$import './mymod' as mymod
+
+fn main() {
+  println(mt.sqrt(16.0).str())
+}
+```
+
+After importing, reach into a module with `module.name`.
+
+W has no `module` or `package` support. Modules are defined on the filesystem as:
+`module_name/module_name.w`
+
+## Statements and expressions
+
+### if
+
+`if` / `else if` / `else` work as you would expect:
+
+```w
+if x > 10 {
+  println('big')
+} else if x > 0 {
+  println('small')
+} else {
+  println('minus')
+}
+```
+
+`if` is also an expression: the last value in the chosen block becomes its result.
+
+```w
+label := if x > 0 { 'positive' } else { 'other' }
+```
+
+### match
+
+`match` chooses a branch by value. It works as a statement and as an expression, and it can have an
+`else` branch. For enums you can use the short `.variant` form.
+
+```w
+n := match s {
+  'one' { 1 }
+  'two' { 2 }
+  else  { 0 }
+}
+
+kind := match shape {
+  .circle    { 'round' }
+  .rectangle { 'boxy' }
+  else       { 'other' }
+}
+```
+
+### for
+
+`for` is the only loop keyword. It has several forms:
+
+```w
+// condition loop (like a while)
+for x < 100 {
+  x = x + 1
+}
+
+// C-style
+for i := 0; i < 10; i = i + 1 {
+  println(i.str())
+}
+
+// range (0,1,...,9), end is not inclusive:
+for n in 0..10 {
+  sum = sum + n
+}
+
+// iterate over an array (value, or index+value)
+for v in arr { ... }
+for i, v in arr { ... }
+for _, v in arr { ... }
+
+// infinite loop
+for {
+  if done { break }
+}
+```
+
+`break` and `continue` work inside any loop. The `++` increment and compound assignments (`+=`,
+`-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=`, `>>=`) are available.
+
+### defer
+
+A `defer` block runs when the surrounding function exits, including on early `return`. Multiple
+`defer`s run in reverse order (last registered runs first).
+
+```w
+fn work() {
+  defer { println('cleanup runs last') }
+  defer { println('cleanup runs first') }
+  println('body')
+}
+```
+
+## Structs
+
+A struct is a group of named fields. Fields can have default values.
+
+```w
+struct Point {
+  x int
+  y int = 10  // default value
+}
+
+a := Point{x: 1}      // y defaults to 10
+b := Point{x: 1, y: 2}
+println(a.y.str())    // field access
+a.x = 5               // field mutation (a must be a variable)
+```
+
+A struct put on the heap uses the `&` prefix, which returns a pointer:
+
+```w
+p := &Point{x: 5, y: 6}
+p.x = 7 // mutates through the pointer
+```
+
+Structs can refer to themselves through a reference field, which is how you build linked structures:
+
+```w
+struct Node {
+  v    int
+  next &Node
+}
+
+b := &Node{v: 2, next: nil}
+a := &Node{v: 1, next: b}
+println(a.next.v.str()) // 2
+```
+
+### Attributes
+
+A struct marked `@[params]` can be passed to a function as loose named arguments, without writing
+the struct braces:
+
+```w
+@[params]
+struct Opts {
+  width  int
+  height int
+}
+
+fn make(o Opts) { ... }
+
+make(width: 800, height: 600) // no Opts{...} needed
+```
+
+## Unions
+
+A `union` looks like a struct but all of its fields share the same memory. Writing one field changes
+the bytes the other fields read.
+
+```w
+union Number {
+  i int
+  f f32
+  b u8
+}
+
+u := Number{i: 42}
+u.f = 99   // overwrites the shared bytes
+```
+
+Unions can have methods, just like structs.
+
+## Enums
+
+An `enum` is a fixed set of named values. You can set explicit numbers. Unset ones count up from the
+previous value.
+
+```w
+enum Size {
+  small = 1
+  medium    // 2
+  big = 500
+}
+
+s := Size.small
+if s == .small { println('small') } // .variant shorthand
+
+n := int(s) // cast to its integer value
+```
+
+Enums can have methods:
+
+```w
+fn (c Color) is_warm() bool {
+  return c == .red
+}
+```
+
+## References
+
+`&Type` is a pointer to a value of that type. `&` takes the address of something. `*` reads through
+a pointer (dereference). `nil` is the empty pointer value.
+
+```w
+p := &Point{x: 1, y: 2}
+q := &p.x        // pointer to a field
+*c = Cell{v: 42} // overwrite the whole struct through a pointer
+```
+
+`&void` is an untyped pointer, used mostly with C functions and the allocator. You can cast it to a
+typed pointer when you know what it points to: `&u8(p)`, `&Point(p)`.
+
+## Constants
+
+A constant is declared with `::`. Its value must be computable at compile time.
+
+```w
+max :: 100
+name :: 'W'
+area :: 3.14 * 10.0 * 10.0
+```
+
+Because constants are compile time values, you cannot initialise one from a *runtime* call. Instead
+`constant :: $run func()` can be used or use `:=` (a variable) or a local `::` inside a function for that.
+
+## Type aliases
+
+`alias` gives an existing type a new name:
+
+```w
+alias rune = u32
+alias Builder = []u8
+alias Callback = fn (x int) int
+```
+
+## Builtin functions
+
+These are always available, with no import:
+
+```w
+print(s)      // write s to stdout
+println(s)    // write s + newline to stdout
+eprint(s)     // write s to stderr
+eprintln(s)   // write s + newline to stderr
+panic(msg)    // print msg to stderr and exit with code 1
+exit(code)    // exit the program
+arguments()   // []string of command-line arguments
+error(msg)            // build an error value (see below)
+error(msg, code: 3)   // with a code
+```
+
+## Option and Result
+
+W has two ways to express "this might fail".
+
+- An **option** type `?T` means "a `T`, or nothing (`none`)".
+- A **result** type `!T` means "a `T`, or an error".
+
+Return `none` for a missing option, or `error('message')` for a failed result.
+
+```w
+struct User { name string }
+
+fn find_user(present bool) ?User {
+  if present { return User{name: 'Amy'} }
+  return none
+}
+
+fn parse_count(ok bool) !int {
+  if ok { return 42 }
+  return error('bad count', code: 1)
+}
+```
+
+You handle these at the call site. The `or { ... }` block runs when the value is missing or an
+error. Inside it, `err` is the error and the block's last value is used as a fallback:
+
+```w
+n := parse_count(false) or {
+  eprintln(err.msg()) // err.msg() and err.code are available
+  err.code
+}
+```
+
+`!` after a call propagates the error to the current function (which must itself return `!T`):
+
+```w
+fn wrap() !int {
+  n := parse_count(true)! // returns early if parse_count failed
+  return n + 1
+}
+```
+
+An option can be unwrapped with `if`:
+
+```w
+if u := find_user(true) {
+  println(u.name)
+} else {
+  println('no user')
+}
+```
+
+## The context system
+
+Every function can use the keyword `context`, an implicit struct that is passed by-value through calls.
+By default it carries an allocator and some (user +) other fields.
+
+```w
+context.user_index = 1
+println(context.user_index.str())
+p := context.allocator.alloc(64)
+context.allocator.free(p)
+```
+
+When a function calls another, the callee gets a *copy* of the context, so changes a callee makes do
+not leak back to the caller.
+
+`push_context { ... }` saves the current context, gives the block a fresh copy to modify, and
+restores the original when the block ends:
+
+```w
+context.user_index = 1
+push_context {
+  context.user_index = 2 // only visible inside this block
+}
+// context.user_index is 1 again here
+```
+
+## Memory management
+
+W is manually memory managed. Memory that you allocate is yours to free.
+
+The standard way to get memory is through an allocator. The implicit and default
+`context.allocator` is always available:
+
+```w
+p := context.allocator.alloc(64) // 64 bytes
+context.allocator.free(p)
+q := context.allocator.resize(p, 128)
+```
+
+### The allocator convention
+
+Any builtin W function or method that allocates memory takes a `mem.Allocator` as its **last** argument.
+If you do not pass one, the function falls back to `context.allocator`.
+This is why many string methods end in an allocator parameter:
+
+```w
+upper := name.to_upper(my_allocator)
+```
+
+### The `mem` module
+
+`$import mem` gives you:
+
+- `mem.Allocator` - the allocator struct (`@[params]`, so it can be passed as named args or left
+  out).
+- `mem.default_allocator()` - the default allocator.
+- `mem.make_allocator(proc, user_data)` - build a custom allocator.
+- `mem.memcpy`, `mem.memmove`, `mem.memset`, `mem.memcmp` - raw memory ops.
+- `mem.Arena` - a bump allocator. `mem.make_arena(cap)` reserves a block, `arena.allocator()` gives
+  an `Allocator` view, `arena.reset()` reuses it and `arena.free()` frees it.
+
+```w
+$import mem
+
+fn main() {
+  arena := mem.make_arena(4096)
+  a := arena.allocator()
+  s := 'hi'.repeat(3, a)
+  println(s)
+  arena.free()
+}
+```
+
+## Standard library
+
+A growing list of modules ship with W. Import them with `$import`.
+
+- **mem** - allocators, the `Arena`, and raw memory functions.
+- **os** - `os.puts`, `os.fflush`, `os.stdout()`, `os.stderr()`, and in `env.w`: `os.getenv`,
+  `os.getenv_opt`, `os.setenv`, `os.unsetenv`.
+- **math** - `abs`, `pow`, `sqrt`, `log`, `sin`, `cos`, `floor`, `ceil`, and `pi`.
+- **strings** - a `Builder` for assembling strings: `strings.new_builder(cap, allocator)`, then
+  `.write_string`, `.write_byte`, `.write_rune`, and `.copy(allocator)` to get the finished string.
+- **strconv** - integer parsing helpers (`common_parse_int`, `common_parse_uint`).
+- **sdl** - a small FFI binding to SDL3 (window, events, timing).
+
+## Compile-time features
+
+W can call W functions, while it compiles. Compile-time syntax start with `$` and pseudo
+compile time syntax starts with `@`.
+
+### Conditional compilation
+
+`$if` / `$else $if` / `$else` choose code at compile time, often by operating system or arch:
+
+```w
+$if @os.linux {
+  println('on linux')
+} $else $if @os.windows {
+  println('on windows')
+} $else {
+  println('other')
+}
+```
+
+`$if` can also be an expression:
+
+```w
+mode :: $if @d.mode { @d.mode } $else { 0 }
+```
+
+### Compile-time constants
+
+These built-in values are filled in at compile time:
+
+- `@os.linux`, `@os.windows`, `@os.macos`, ... - which OS (boolean).
+- `@arch.amd64`, `@arch.arm64`, ... - which CPU architecture (boolean).
+- `@code.line` - the current source line number.
+- `@code.root` - the directory of the main input file.
+- `@d.<key>` - a value you passed on the command line (see below).
+
+### Including code at compile time
+
+```w
+$load './helpers.w'                 // load AST from another file, to here
+$code 'fn coded() string { return "x" }' // merge an AST from a source string, to here
+c :: $run add(40, 2)                // run a function at compile time, keep its result
+```
+
+### Printing and errors at compile time
+
+```w
+$println('built at compile time')
+$print('no newline')
+$eprintln('to stderr')
+$error('stop the build with this message')
+```
+
+These only run/execute during compilation and are removed from the final program.
+
+### Command-line defines
+
+Pass values into a build with `-d`:
+
+```bash
+cmd/w -d debug run file.w          # @d.debug is "true"
+cmd/w -d level=3 run file.w        # @d.level is "3"
+```
+
+Read them with `@d.debug`, `@d.level`, and so on.
+
+You can also set flags through the `WFLAGS` environment variable:
+
+```bash
+WFLAGS="-d debug" cmd/w run file.w
+```
+
+## Calling C functions (FFI)
+
+W can call functions in C libraries:
+
+- `$system_library 'name'` - declare a system library (e.g. libc).
+- `$library './path/to/lib.so'` - declare a library by path.
+- `$foreign <lib>` - mark a function (or variable) as coming from that library.
+
+```w
+libc :: $system_library 'libc'
+
+fn puts(s &char) int $foreign libc
+fn power(x f64, y f64) f64 $foreign libm 'pow' // W name -> C symbol
+```
+
+A foreign function has no body. The declaration is the whole definition. If you do not give an
+explicit C symbol name, the W function name is used.
+
+External C variables use the `name :type:` form:
+
+```w
+optind :int: $foreign libc                 // symbol defaults to the name
+stdout :&void: $foreign libc '__stdoutp'   // explicit symbol
+errno  :int: $foreign libc fn '__errno_location' // value via an accessor fn
+```
+
+### `$c <lib> { ... }` blocks
+
+C compiler and linker flags, plus raw C lines (`#include`, `#define` etc.), go in a `$c` block for
+the matching library. This is used by the C backend.
+
+```w
+libsdl :: $library './libSDL3.so'
+$c libsdl {
+  #include <SDL3/SDL.h>     // raw C line
+  $flag .c -I/opt/sdl/include // C compiler flag
+  $flag .ld -lSDL3            // linker flag
+}
+```
+
+## Testing and assertions
+
+`assert` checks that a condition is `true` at runtime and aborts if it is not.
+
+```w
+assert 1 + 1 == 2
+assert 'ab'.len == 2
+```
+
+## What W does not have
+
+To set expectations, some things common in other languages are not in W:
+
+- Generics / Polymorphic types
+- Multiple return values / tuples
+
+## Appendix: keywords
+
+```
+fn      struct   union    enum    alias
+return  if       else     match   for
+break   continue defer    context push_context
+or      none     nil      true    false
+assert  in
+```
+
+## Appendix: operators
+
+| Group       | Operators |
+|-------------|-----------|
+| Arithmetic  | `+  -  *  /  %` |
+| Bitwise     | `&  \|  ^  ~  <<  >>  >>>` |
+| Comparison  | `==  !=  <  >  <=  >=` |
+| Logical     | `&&  \|\|  !` |
+| Assignment  | `=  :=  ::  +=  -=  *=  /=  %=  &=  \|=  ^=  <<=  >>=  ++` |
+| Pointers    | `&` (address-of) `*` (dereference) |
+| Array / map | `<<` (push) `in` `!in` |
+| Range       | `..` (half-open range, in `for`) |
