@@ -22,5 +22,5 @@ fn add(a f64, b f64) string {
 fn main() {
   c :: add(40, 2)
   println(c)
-  assert c == 'a+b 42'
+  assert c == 'a+b 42.0'
 }

@@ -17,18 +17,18 @@ const c_walker_dirs = [
 
 // TODO: bring this list down...
 const c_known_diff = [
-	// TODO: VM does not coerce untyped int literals to `f64`/`f32` params/consts (e.g. `add(40, 2)` with `f64` params:
+	// TODO: C and VM print whole-valued floats differently (VM `42.0` vs C `42`).
 	'tests/vm/compile_time_if_else_stmt_no_main.w',
 	'tests/vm/compile_time_if_else_stmt_with_main.w',
 	'tests/vm/compile_time_if_stmt_call_fn_with_main.w',
 	'tests/vm/comptime_import_call_expr.w',
-	'tests/vm/numeric_type_promotion_non_pointer.w',
 	// cgen `str()` / char/u8 concat problems:
 	'tests/cmd/w/char_addr_of_preserves_type.w',
 	'tests/vm/array_literal_nested_index.w',
 	'tests/vm/array_literal_nested_index_fn.w',
-	// TODO: ftoa.w: blocked by massive test index shifts and leaks with `-gc none`...
+	// TODO: C backend fails a mixed numeric-promotion assert here (exits 1; VM exits 0).
 	'tests/vm/numeric_type_promotion_non_pointer.w',
+	// TODO: ftoa.w: blocked by massive test index shifts and leaks with `-gc none`...
 	'tests/vm/pointer_prefix_deref_union.w',
 	'tests/vm/string_various_concat_values.w',
 	'tests/vm/union_field_types_f32.w',

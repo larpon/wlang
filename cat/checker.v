@@ -281,6 +281,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 				)
 			}
 			c.check_expr(mut code_ast, expr.callee)
+			c.promote_float_call_args(mut code_ast, expr)
 			for arg_id in expr.args {
 				c.check_expr(mut code_ast, arg_id)
 			}
@@ -328,6 +329,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 		}
 		ast.UnionOrStructInitExpr {
 			c.check_union_or_struct_init_fields(mut code_ast, expr)
+			c.promote_float_init_fields(mut code_ast, expr)
 			for kv in expr.fields {
 				c.check_expr(mut code_ast, kv.key)
 				c.check_expr(mut code_ast, kv.value)
@@ -552,6 +554,13 @@ fn (mut c Cat) check_decl_stmt(mut code_ast ast.AST, stmt ast.DeclStmt) {
 	c.check_decl_shadowing(mut code_ast, stmt, val)
 	c.check_decl_case(mut code_ast, stmt)
 	c.check_expr(mut code_ast, stmt.value)
+
+	decl_key := ScopeKey.from_id(stmt.scope_id)
+	decl_var_opt, _ := c.facts.find_var(stmt.ident, decl_key)
+	if decl_var := decl_var_opt {
+		c.promote_untyped_int_to_float(mut code_ast, stmt.value, c.facts.resolve_type(decl_var.type,
+			decl_key))
+	}
 	match val {
 		ast.CompTimeExpr {
 			if val.ident != .run {
