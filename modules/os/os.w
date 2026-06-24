@@ -3,8 +3,10 @@
 $import mem
 
 libc :: $system_library 'libc'
+$flag .c-ld libc #flag -lc
 
 crt :: $system_library 'msvcrt'
+$flag .c-ld crt #flag -lmsvcrt
 
 // Get stdout, stderr constants, dynamically
 __stdout_glibc :&void: $foreign libc 'stdout'

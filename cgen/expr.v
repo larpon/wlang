@@ -110,6 +110,9 @@ fn (mut g Gen) gen_ident(e ast.IdentExpr) string {
 	}
 	if fv := g.foreign_vars[e.value] {
 		if fv.symbol != '' {
+			if fv.lib != '' {
+				g.used_foreign_libs[fv.lib] = true
+			}
 			if fv.is_getter {
 				return '(*${fv.symbol}())'
 			}
@@ -564,6 +567,7 @@ fn (mut g Gen) emit_resolved_call(key string, arg_ids []ast.ExprId) string {
 	mut name := mangle(c_prefix_fn, key)
 	mut cast := ''
 	if foreign := fe.foreign {
+		g.used_foreign_libs[foreign.lib] = true
 		name = if foreign.symbol != '' { foreign.symbol } else { fe.ident }
 		if g.foreign_lib_has_include(foreign.lib) {
 			if rt := fe.return_type {

@@ -217,6 +217,7 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 
 	if config.stages.has(.sanity_checks) {
 		c.sanity_checks(code_ast)!
+		c.sanity_check_c_ffi_flags(mut code_ast)
 	}
 	c.wtrace = c.wtrace.unbump_level()
 	$if trace_facts ? {

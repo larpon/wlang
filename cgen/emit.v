@@ -266,6 +266,7 @@ fn (mut g Gen) emit_global_decl(s ast.DeclStmt) {
 					symbol:    sym
 					is_getter: true
 					ctype:     ct
+					lib:       foreign.lib
 				}
 				g.protos.writeln('extern ${ct}* ${sym}(void);')
 			} else {
@@ -276,6 +277,7 @@ fn (mut g Gen) emit_global_decl(s ast.DeclStmt) {
 					symbol:    cname
 					is_getter: false
 					ctype:     ct
+					lib:       foreign.lib
 				}
 				g.protos.writeln('extern ${ct} ${cname} __asm__("${sym}");')
 			}

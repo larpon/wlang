@@ -9,6 +9,56 @@ $if time_cat ? || time_all ? {
 	import time
 }
 
+fn (mut c Cat) sanity_check_c_ffi_flags(mut code_ast ast.AST) {
+	if c.backend != .c {
+		return
+	}
+	mut flagged := map[string]bool{}
+	for f in c.facts.c_flags {
+		flagged[f.lib] = true
+	}
+	mut used := map[string]w.Pos{}
+	collect_foreign_libs(code_ast, mut used)
+	for _, mod in c.facts.modules {
+		collect_foreign_libs(mod, mut used)
+	}
+	mut libs := used.keys()
+	libs.sort()
+	for lib in libs {
+		if lib in flagged {
+			continue
+		}
+		c.error_type(mut code_ast, 'C target: `\$foreign` library `${lib}` is used but no C `\$flag` is set for it',
+			pos:     used[lib]
+			details: w.Details{
+				text: 'add a flag for `${lib}`, e.g. `\$flag .c-ld ${lib} #flag -l<name>` (link) or `\$flag .c ${lib} #include <...>`'
+			}
+		)
+	}
+}
+
+fn collect_foreign_libs(a &ast.AST, mut used map[string]w.Pos) {
+	for sid in a.body {
+		stmt := a.stmt(sid)
+		if stmt is ast.DeclStmt {
+			if foreign := stmt.foreign {
+				if foreign.lib !in used {
+					used[foreign.lib] = stmt.pos
+				}
+				continue
+			}
+			value := a.expr(stmt.value)
+			if value is ast.FnExpr {
+				if foreign := value.foreign {
+					if foreign.lib !in used {
+						used[foreign.lib] = stmt.pos
+					}
+				}
+			}
+		}
+	}
+}
+
 fn (mut c Cat) sanity_checks(code_ast ast.AST) ! {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()

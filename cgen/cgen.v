@@ -51,6 +51,7 @@ mut:
 	local_types         map[string]types.Type // ident -> type for locals/params in the current function (CAT does not always type desugared temps)
 	global_types        map[string]types.Type // ident -> type for top-level globals (persists across functions)
 	ref_params          map[string]bool       // params declared as value map/array but passed as a C pointer (W reference types)
+	used_foreign_libs   map[string]bool       // FFI libraries whose `$foreign` symbols are actually emitted
 }
 
 // ForeignVar is an `x :T: $foreign <lib> [fn] '<sym>'` extern binding.
@@ -58,6 +59,7 @@ struct ForeignVar {
 	symbol    string
 	is_getter bool
 	ctype     string
+	lib       string
 }
 
 // FnDef records where a function is defined.
@@ -89,7 +91,6 @@ fn (mut g Gen) run() CResult {
 	g.prologue.writeln('#include <unistd.h>')
 	g.prologue.writeln('#include <fcntl.h>')
 	g.prologue.writeln('#include <math.h>')
-	cflags, ldflags := g.collect_flags()
 
 	main_ast := g.a
 	for _, mod in g.facts.modules {
@@ -240,6 +241,8 @@ fn (mut g Gen) run() CResult {
 		g.globals.writeln('static ${c_ty_context} ${c_ctx_global};')
 	}
 
+	cflags, ldflags := g.collect_flags()
+
 	mut out := strings.new_builder(16384)
 	out.write_string(g.prologue.str())
 	out.writeln('')
@@ -272,6 +275,10 @@ fn (mut g Gen) collect_flags() ([]string, []string) {
 	mut cflags := []string{}
 	mut ldflags := []string{}
 	for f in g.facts.c_flags {
+		// Skip link flag for a library whose symbols are never emitted
+		if f.category == 'c-ld' && f.lib != 'self' && f.lib !in g.used_foreign_libs {
+			continue
+		}
 		text := f.text.trim_space()
 		if text.starts_with('#flag ') {
 			toks := text[6..].split(' ').filter(it.trim_space() != '')
