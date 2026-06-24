@@ -122,6 +122,10 @@ fn (mut g Gen) infer(id ast.ExprId) types.Type {
 		}
 		ast.MemberExpr {
 			lt := g.infer(e.left).unwrap_alias().with_refs(0)
+			// `.len` on a fixed array is known at compile time
+			if e.ident == 'len' && lt is types.FixedArray {
+				return types.Type(types.primitive(.int))
+			}
 			if lt is types.Struct {
 				if lt.has_field(e.ident) {
 					return g.resolve_type(lt.get_field_type(e.ident))
