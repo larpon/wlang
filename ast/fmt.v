@@ -715,6 +715,13 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			// NOTE: For now we just omit printing `;`.
 			// wfmt should put each statement on its own line, this may or may not change at some point
 		}
+		CBlockStmt {
+			sb.write_string('${indents}\$c ${stmt.lib} {\n')
+			for line in stmt.lines {
+				sb.write_string('${indents}\t${line}\n')
+			}
+			sb.write_string('${indents}}\n')
+		}
 		CompTimeStmt {
 			sb.write_string('${indents}\$${stmt.ident} ${f.walk(a, stmt.stmt)}}\n')
 		}

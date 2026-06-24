@@ -28,12 +28,17 @@ pub fn (mut c Code) merge(src Code) {
 	c.has_context = c.has_context || src.has_context
 }
 
-// TODO: make a scope syntax for these instead: $c libsdl { #include ...; #ldflag ...; #define ... }
+pub enum CFlagKind {
+	line   // raw C "#<...>" line e.g. `#include <SDL.h>` or `#define FOO 1`
+	cflag  // C compiler flag (`$flag .c <text>`)
+	ldflag // linker flag (`$flag .ld <text>`)
+}
+
 pub struct CFlag {
 pub:
-	category string // 'c' or 'c-ld'
-	lib      string // the FFI library identifier the flag applies to
-	text     string // raw text, e.g. '#include <SDL.h>' or '#flag -lSDL3'
+	kind CFlagKind
+	lib  string // the FFI library identifier the flag is supposed to be tied to
+	text string // raw text, e.g. '#include <SDL.h>' or '-lSDL3'
 }
 
 @[noinit]
@@ -227,14 +232,16 @@ pub fn (f &Facts) code_root() string {
 	return os.getwd() // NOTE: CWD for e.g. string input programs
 }
 
-// TODO: make a scope syntax for these instead: $c libsdl { #include ...; #ldflag ...; #define ... }
-// record_c_flag stores a `$flag <category> <lib> <text>` directive, resolving any `@code.root`.
-pub fn (mut f Facts) record_c_flag(category string, lib string, text string) {
+// record_c_flag records a single entry of a `$c <lib> { ... }` block.
+pub fn (mut f Facts) record_c_flag(kind CFlagKind, lib string, text string) {
+	if kind == .line && !text.starts_with('#') {
+		panic('(${@FILE_LINE}) a `\$c` raw C line must start with `#`, got `${text}`')
+	}
 	resolved := text.replace('@code.root', f.code_root())
 	f.c_flags << CFlag{
-		category: category
-		lib:      lib
-		text:     resolved
+		kind: kind
+		lib:  lib
+		text: resolved
 	}
 }
 

@@ -1,7 +1,7 @@
 $import mem
 
 fn main() {
-	// Write then read back - round-trip
+	// Write then read back
 	ptr := mem.c_malloc(4)
 	ptr[0] = 10
 	ptr[1] = 20

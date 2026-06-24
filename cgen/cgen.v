@@ -276,22 +276,14 @@ fn (mut g Gen) collect_flags() ([]string, []string) {
 	mut ldflags := []string{}
 	for f in g.facts.c_flags {
 		// Skip link flag for a library whose symbols are never emitted
-		if f.category == 'c-ld' && f.lib != 'self' && f.lib !in g.used_foreign_libs {
+		if f.kind == .ldflag && f.lib !in g.used_foreign_libs {
 			continue
 		}
 		text := f.text.trim_space()
-		if text.starts_with('#flag ') {
-			toks := text[6..].split(' ').filter(it.trim_space() != '')
-			if f.category == 'c-ld' {
-				ldflags << toks
-			} else {
-				cflags << toks
-			}
-		} else if f.category == 'c-ld' {
-			ldflags << text
-		} else {
-			// #include / #define / raw C prologue line
-			g.prologue.writeln(text)
+		match f.kind {
+			.cflag { cflags << text.split(' ').filter(it.trim_space() != '') }
+			.ldflag { ldflags << text.split(' ').filter(it.trim_space() != '') }
+			.line { g.prologue.writeln(text) } // #include / #define / raw C line
 		}
 	}
 	return cflags, ldflags

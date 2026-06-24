@@ -19,9 +19,10 @@
 libsdl :: $library './libSDL3.so'
 libc :: $system_library 'libc'
 
-// TODO: make a scope syntax for these instead: $c libsdl { #include ...; #ldflag ...; #define ... }
-$flag .c libsdl #include <SDL3/SDL.h>
-$flag .c-ld libsdl #flag -lSDL3
+$c libsdl {
+	#include <SDL3/SDL.h>
+	$flag .ld -lSDL3
+}
 
 // ---------------- SDL bindings ----------------
 

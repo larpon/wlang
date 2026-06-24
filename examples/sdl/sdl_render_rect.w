@@ -7,8 +7,10 @@
 libsdl :: $library './libSDL3.so'
 
 // C backend (`-t c`): use the real SDL3 declarations + link the system SDL3.
-$flag .c libsdl #include <SDL3/SDL.h>
-$flag .c-ld libsdl #flag -lSDL3
+$c libsdl {
+	#include <SDL3/SDL.h>
+	$flag .ld -lSDL3
+}
 
 @[foreign: libsdl]
 struct SDL_Window {} // opaque type

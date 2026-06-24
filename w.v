@@ -326,11 +326,16 @@ pub enum CompileTimeIdent {
 	eprintln       // $eprintln(<expr>) prints expr to stderr at compile time, node is removed
 	eprint         // $eprint(<expr>) prints expr to stderr (no newline) at compile time, node is removed
 	error          // $error('<message>') emits a compile error, node is removed
-	// TODO: make a scope syntax for these instead: $c libsdl { #include ...; #ldflag ...; #define ... }
-	flag // $flag .c|.c-ld <lib> <text> records C/linker flags for an FFI library
+	c              // $c <lib> { #include ...; $flag .c ...; $flag .ld ... } C backend scope
+	flag           // $flag (only valid inside a `$c <lib> { ... }` block)
 }
 
 pub const c_comptime_foreign_ident = '${CompileTimeIdent.foreign}'
+
+// `$flag .<tag>` inside a `$c <lib> { ... }` block
+pub const c_cflag_tag = 'c' // `$flag .c <text>`
+pub const c_ldflag_tag = 'ld' // `$flag .ld <text>`
+
 pub const c_keyword_if_ident = '${Keyword.if}'
 pub const c_keyword_else_ident = '${Keyword.else}'
 pub const c_keyword_struct_ident = '${Keyword.struct}'

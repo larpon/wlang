@@ -229,10 +229,8 @@ fn (g &Gen) resolve_fn_key(ident string, scope_id string) ?string {
 }
 
 fn (g &Gen) foreign_lib_has_include(lib string) bool {
-	// TODO: make a scope syntax for these instead: $c libsdl { #include ...; #ldflag ...; #define ... }
 	for f in g.facts.c_flags {
-		if f.category == 'c' && (f.lib == lib || f.lib == 'self')
-			&& f.text.trim_space().starts_with('#include') {
+		if f.kind == .line && f.lib == lib && f.text.trim_space().starts_with('#include') {
 			return true
 		}
 	}

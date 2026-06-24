@@ -1,7 +1,9 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 libc :: $system_library 'libc'
-$flag .c-ld libc #flag -lc
+$c libc {
+	$flag .ld -lc
+}
 
 // TODO: make all these C funcs private (expose as W wrappers):
 

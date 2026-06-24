@@ -166,6 +166,9 @@ fn (a &AST) dump_stmt(id StmtId, depth int, label string) {
 		SemicolonStmt {
 			eprintln('${ind}${label}SemicolonStmt{}')
 		}
+		CBlockStmt {
+			eprintln('${ind}${label}CBlockStmt{ lib: \'${stmt.lib}\', lines: ${stmt.lines} }')
+		}
 		CompTimeStmt {
 			eprintln('${ind}${label}CompTimeStmt{')
 			eprintln('${ind}    ident: \$${stmt.ident}')

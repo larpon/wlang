@@ -361,7 +361,7 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 			})
 		}
 		// NOTE: keep exhaustive
-		ErrorStmt, BreakStmt, ContinueStmt, AliasDeclStmt, SemicolonStmt, MarkStmt {
+		ErrorStmt, BreakStmt, ContinueStmt, AliasDeclStmt, SemicolonStmt, CBlockStmt, MarkStmt {
 			s
 		}
 	}
@@ -464,7 +464,7 @@ pub fn (mut a AST) delete_stmt(id StmtId) {
 	}
 	stmt := a.stmt(id)
 	match stmt {
-		ErrorStmt, BreakStmt, ContinueStmt, SemicolonStmt, AliasDeclStmt, MarkStmt {}
+		ErrorStmt, BreakStmt, ContinueStmt, SemicolonStmt, AliasDeclStmt, CBlockStmt, MarkStmt {}
 		AssertStmt, PrintStmt, ExprStmt, ReturnStmt {
 			a.delete_expr(stmt.expr)
 		}
@@ -684,7 +684,7 @@ pub fn (mut a AST) copy_stmt_from(src &AST, src_id StmtId) StmtId {
 	}
 	stmt := src.stmt(src_id)
 	return match stmt {
-		ErrorStmt, BreakStmt, ContinueStmt, SemicolonStmt, AliasDeclStmt, MarkStmt {
+		ErrorStmt, BreakStmt, ContinueStmt, SemicolonStmt, AliasDeclStmt, CBlockStmt, MarkStmt {
 			a.make_stmt(stmt)
 		}
 		AssertStmt {

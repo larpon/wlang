@@ -46,8 +46,9 @@ mut:
 	lexeme string
 	prev   token.Token
 	stats  Stats
-	// TODO: make a scope syntax for these instead: $c libsdl { #include ...; #ldflag ...; #define ... }
-	pending_flag_line bool
+	// `$c <lib> { ... }` block // TODO: this is a bit *meh*. Should probably be real language syntax...
+	in_c_directive  bool
+	pending_c_block bool
 pub:
 	config Config
 	buffer []u8
@@ -126,9 +127,9 @@ pub fn (mut l Lexer) lex() token.Token {
 		l.prev = $res()
 	}
 	l.lexeme = ''
-	if l.pending_flag_line {
-		l.pending_flag_line = false
-		return l.flag_line()
+	if l.pending_c_block {
+		l.pending_c_block = false
+		return l.c_block()
 	}
 	for !l.done() {
 		ch := l.next()
@@ -152,6 +153,10 @@ pub fn (mut l Lexer) lex() token.Token {
 				return token.make(.rpar, ch_ascii, pos)
 			}
 			`{` {
+				if l.in_c_directive {
+					l.in_c_directive = false
+					l.pending_c_block = true
+				}
 				return token.make(.lcbr, ch_ascii, pos)
 			}
 			`}` {
@@ -461,7 +466,7 @@ pub fn (mut l Lexer) identifier() token.Token {
 				'load' { l.stats.comptime_load_count++ }
 				'code' { l.stats.comptime_code_count++ }
 				'import' { l.stats.comptime_import_count++ }
-				'flag' { l.pending_flag_line = l.prev.kind == .dollar }
+				'c' { l.in_c_directive = l.prev.kind == .dollar }
 				else {}
 			}
 			token.Kind.ident
@@ -486,7 +491,7 @@ pub fn (mut l Lexer) identifier() token.Token {
 				'load' { l.stats.comptime_load_count++ }
 				'code' { l.stats.comptime_code_count++ }
 				'import' { l.stats.comptime_import_count++ }
-				'flag' { l.pending_flag_line = l.prev.kind == .dollar }
+				'c' { l.in_c_directive = l.prev.kind == .dollar }
 				else {}
 			}
 			token.Kind.ident
@@ -499,20 +504,31 @@ pub fn (mut l Lexer) identifier() token.Token {
 	return token.make(.error, '', l.pos())
 }
 
-// TODO: make a scope syntax for these instead: $c libsdl { #include ...; #ldflag ...; #define ... }
-pub fn (mut l Lexer) flag_line() token.Token {
+// c_block "parse" the body of a `$c <lib> { ... }` block including the closing `}`.
+// TODO: this is a bit *meh* - but aids C gen development, it could/should probably be real language syntax...
+pub fn (mut l Lexer) c_block() token.Token {
 	pos := l.pos()
+	mut lines := []string{}
 	mut s := ''
 	for !l.done() {
 		ch := l.next()
 		if ch == `\n` {
 			l.col = 0
 			l.line++
-			break
+			trimmed := s.trim_space()
+			if trimmed == '}' {
+				return token.make(.string, lines.join('\n'), pos)
+			}
+			if trimmed != '' {
+				lines << trimmed
+			}
+			s = ''
+			continue
 		}
 		s += ch.ascii_str()
 	}
-	return token.make(.string, s.trim_space(), pos)
+
+	return token.make(.string, lines.join('\n'), pos)
 }
 
 pub fn (mut l Lexer) inline_comment() token.Token {

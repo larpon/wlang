@@ -71,6 +71,7 @@ pub fn (mut c Compiler) stmt(id ast.StmtId) {
 			c.print_stmt(stmt)
 		}
 		ast.SemicolonStmt {}
+		ast.CBlockStmt {}
 		ast.ReturnStmt {
 			c.return_stmt(stmt)
 		}

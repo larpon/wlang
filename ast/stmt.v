@@ -20,6 +20,7 @@ pub type Stmt = ErrorStmt
 	| AliasDeclStmt
 	| SemicolonStmt
 	| CompTimeStmt
+	| CBlockStmt
 	| ImportStmt
 	| ContextPushStmt
 	| DeferStmt
@@ -103,6 +104,9 @@ pub fn (s &Stmt) lookup_ident(a &AST, ident string) ?Expr {
 			}
 		}
 		SemicolonStmt {
+			return none
+		}
+		CBlockStmt {
 			return none
 		}
 		CompTimeStmt {
@@ -211,6 +215,9 @@ pub fn (s Stmt) scope_string(a &AST) string {
 		}
 		SemicolonStmt {
 			''
+		}
+		CBlockStmt {
+			'\$c ${s.lib} { ${s.lines.join('; ')} }'
 		}
 		CompTimeStmt {
 			'\$${s.ident} ${a.stmt(s.stmt).scope_string(a)}'
@@ -439,6 +446,14 @@ pub fn (ads &AliasDeclStmt) type() types.Type {
 pub struct SemicolonStmt {
 pub mut:
 	pos w.Pos
+}
+
+// C backend information block: `$c <lib> { #include ...; $flag .c ...; $flag .ld ... }`
+pub struct CBlockStmt {
+pub mut:
+	pos   w.Pos
+	lib   string
+	lines []string // e.g. ['#include <SDL.h>', '$flag .ld -lSDL3'] // TODO: a bit wild west at the moment, could be formal syntax??
 }
 
 // $<ident> <expr or stmt>

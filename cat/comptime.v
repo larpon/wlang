@@ -2035,9 +2035,9 @@ pub fn comptime_stats_stmt(a &ast.AST, stmt ast.Stmt) StatsComptime {
 				sc.add(comptime_stats_expr(a, a.expr(stmt.expr)))
 			}
 		}
-		ast.BreakStmt, ast.ContinueStmt, ast.ErrorStmt, ast.SemicolonStmt, ast.ImportStmt,
-		ast.ContextPushStmt, ast.DeferStmt, ast.UnionOrStructDeclStmt, ast.EnumDeclStmt,
-		ast.AliasDeclStmt, ast.MarkStmt {
+		ast.BreakStmt, ast.ContinueStmt, ast.ErrorStmt, ast.SemicolonStmt, ast.CBlockStmt,
+		ast.ImportStmt, ast.ContextPushStmt, ast.DeferStmt, ast.UnionOrStructDeclStmt,
+		ast.EnumDeclStmt, ast.AliasDeclStmt, ast.MarkStmt {
 			// Type declarations and control-flow stmts contain no comptime constructs... yet?
 		}
 	}

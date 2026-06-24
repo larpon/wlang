@@ -1,5 +1,7 @@
 libm :: $system_library 'libm' // TODO: could also be: `libm :: 'libm' @[system_library]` e.g. a tag??
-$flag .c-ld libm #flag -lm
+$c libm {
+	$flag .ld -lm
+}
 
 // TODO: could also be: `@[foreign libm] fn pow(x f64, y f64) f64` e.g. a tag??
 

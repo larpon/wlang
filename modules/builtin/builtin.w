@@ -3,7 +3,9 @@
 $import mem
 
 libc :: $system_library 'libc'
-$flag .c-ld libc #flag -lc
+$c libc {
+	$flag .ld -lc
+}
 
 fn sleep(seconds u32) u32 $foreign libc
 

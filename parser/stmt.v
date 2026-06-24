@@ -1401,20 +1401,17 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 		)
 	}
 
+	if compile_time_ident == .c {
+		return p.c_block_stmt(start_pos)
+	}
+
 	if compile_time_ident == .flag {
-		// TODO: make a scope syntax for these instead: $c libsdl { #include ...; #ldflag ...; #define ... }
-		line_tok := p.cur()
-		p.expect(.string) or {
-			return p.error_stmt('(${@FILE_LINE}) `\$flag` expects `<.c|.c-ld> <lib> <text>`',
-				pos: start_pos
-			)
-		}
-		if p.mode == .normal {
-			p.record_flag_directive(line_tok.lexeme, start_pos)
-		}
-		return p.ast.make_stmt(ast.SemicolonStmt{
-			pos: start_pos
-		})
+		return p.error_stmt('(${@FILE_LINE}) `\$flag` is only valid inside a `\$c <lib> { ... }` block',
+			pos:     start_pos
+			details: w.Details{
+				text: 'use `\$c <lib> { \$flag .c <text>; \$flag .ld <text>; #include <...> }` instead'
+			}
+		)
 	}
 
 	// Expression-level compile-time constructs: back up parser to before `$`
@@ -1505,7 +1502,7 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 			.println, .print, .eprintln, .eprint { p.facts.stats.comptime.println_stmt++ }
 			.error { p.facts.stats.comptime.error_stmt++ }
 			.foreign {}
-			.run, .system_library, .library, .sizeof, .flag {}
+			.run, .system_library, .library, .sizeof, .flag, .c {}
 		}
 		if p.state.depth > 0 && p.state.decl_stack.len > 0 {
 			mut decl_data := p.state.decl_stack.pop()
@@ -1522,26 +1519,84 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 	})
 }
 
-fn (mut p Parser) record_flag_directive(line string, pos w.Pos) {
-	// TODO: make a scope syntax for these instead: $c libsdl { #include ...; #ldflag ...; #define ... }
-	rest := line.trim_space()
-	sp1 := rest.index(' ') or {
-		p.error('(${@FILE_LINE}) `\$flag` expects `<.c|.c-ld> <lib> <text>`', pos: pos)
-		return
+// c_block_stmt parses a `$c <lib> { ... }` block.
+// TODO: a bit messy since it is not real W syntax ...
+fn (mut p Parser) c_block_stmt(start_pos w.Pos) ast.StmtId {
+	lib_tok := p.cur()
+	p.expect(.ident) or {
+		return p.error_stmt('(${@FILE_LINE}) `\$c` expects `\$c <lib> { ... }`', pos: start_pos)
 	}
-	category := rest[..sp1].trim_left('.')
-	if category !in ['c', 'c-ld'] {
-		p.error('(${@FILE_LINE}) `\$flag` category must be `.c` or `.c-ld`, got `${rest[..sp1]}`',
-			pos: pos
+	lib := lib_tok.lexeme
+	p.expect(.lcbr) or {
+		return p.error_stmt('(${@FILE_LINE}) `\$c ${lib}` expects a `{ ... }` block', pos: start_pos)
+	}
+	body_tok := p.cur()
+	p.expect(.string) or {
+		return p.error_stmt('(${@FILE_LINE}) `\$c ${lib}` block is missing its closing `}`',
+			pos: start_pos
 		)
-		return
 	}
-	after_cat := rest[sp1 + 1..].trim_left(' ')
-	sp2 := after_cat.index(' ') or {
-		p.error('(${@FILE_LINE}) `\$flag ${rest[..sp1]}` expects `<lib> <text>`', pos: pos)
-		return
+	if p.mode == .fmt {
+		mut lines := []string{}
+		for raw in body_tok.lexeme.split('\n') {
+			line := raw.trim_space()
+			if line != '' {
+				lines << line
+			}
+		}
+		return p.ast.make_stmt(ast.CBlockStmt{
+			pos:   start_pos
+			lib:   lib
+			lines: lines
+		})
 	}
-	lib := after_cat[..sp2]
-	text := after_cat[sp2 + 1..].trim_space()
-	p.facts.record_c_flag(category, lib, text)
+	p.c_block(lib, body_tok.lexeme, start_pos)
+	return p.ast.make_stmt(ast.SemicolonStmt{
+		pos: start_pos
+	})
+}
+
+// c_block "parse" each line of a `$c <lib> { ... }` body as a `facts.CFlag`.
+fn (mut p Parser) c_block(lib string, body string, pos w.Pos) {
+	for raw in body.split('\n') {
+		line := raw.trim_space()
+		if line == '' || line.starts_with('//') {
+			continue
+		}
+		if line.starts_with('\$flag') {
+			rest := line[5..].trim_space()
+			sp := rest.index(' ') or {
+				p.error('(${@FILE_LINE}) `\$flag` in `\$c ${lib}` expects `.c` or `.ld` followed by text',
+					pos: pos
+				)
+				continue
+			}
+			tag := rest[..sp].trim_left('.')
+			text := rest[sp + 1..].trim_space()
+			match tag {
+				w.c_cflag_tag {
+					p.facts.record_c_flag(.cflag, lib, text)
+				}
+				w.c_ldflag_tag {
+					p.facts.record_c_flag(.ldflag, lib, text)
+				}
+				else {
+					p.error('(${@FILE_LINE}) `\$flag` in `\$c ${lib}` must be `.c` or `.ld`, got `${rest[..sp]}`',
+						pos: pos
+					)
+				}
+			}
+			continue
+		}
+		if line.starts_with('#') {
+			p.facts.record_c_flag(.line, lib, line)
+			continue
+		}
+		p.error('(${@FILE_LINE}) unexpected directive in `\$c ${lib}` block: `${line}`',
+			pos:     pos
+			details: w.Details{
+				text: 'a `\$c` block accepts only `#include`/`#define`/... lines and `\$flag .c`/`\$flag .ld`'
+			}
+		)
+	}
 }

@@ -128,7 +128,7 @@ fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) {
 		ast.ImportStmt {
 			c.check_expr(mut code_ast, stmt.source)
 		}
-		ast.ErrorStmt, ast.SemicolonStmt, ast.AliasDeclStmt, ast.MarkStmt {}
+		ast.ErrorStmt, ast.SemicolonStmt, ast.CBlockStmt, ast.AliasDeclStmt, ast.MarkStmt {}
 	}
 }
 
