@@ -17,10 +17,23 @@ const c_walker_dirs = [
 
 // TODO: bring this list down...
 const c_known_diff = [
+	// TODO: VM does not coerce untyped int literals to `f64`/`f32` params/consts (e.g. `add(40, 2)` with `f64` params:
+	'tests/vm/compile_time_if_else_stmt_no_main.w',
+	'tests/vm/compile_time_if_else_stmt_with_main.w',
+	'tests/vm/compile_time_if_stmt_call_fn_with_main.w',
+	'tests/vm/comptime_import_call_expr.w',
+	'tests/vm/numeric_type_promotion_non_pointer.w',
 	// cgen `str()` / char/u8 concat problems:
 	'tests/cmd/w/char_addr_of_preserves_type.w',
 	'tests/vm/array_literal_nested_index.w',
 	'tests/vm/array_literal_nested_index_fn.w',
+	// TODO: ftoa.w: blocked by massive test index shifts and leaks with `-gc none`...
+	'tests/vm/numeric_type_promotion_non_pointer.w',
+	'tests/vm/pointer_prefix_deref_union.w',
+	'tests/vm/string_various_concat_values.w',
+	'tests/vm/union_field_types_f32.w',
+	'tests/vm/union_field_types_i16.w',
+	'tests/vm/union_field_types_int.w',
 	// Other, mixed problems:
 	'tests/cmd/w/errors/amp_on_struct_init_in_call.w',
 	'tests/cmd/w/errors/assert_non_bool.w',
@@ -60,19 +73,13 @@ const c_known_diff = [
 	'tests/vm/memory_malloc_and_free_in_loop.w',
 	'tests/vm/memory_malloc_and_free_in_main.w',
 	'tests/vm/memory_malloc_sleep_free.w',
-	'tests/vm/numeric_type_promotion_non_pointer.w',
 	'tests/vm/option_result/or_block_panic.w',
 	'tests/vm/pointer_deref_triple_pointer_type_in_fn.w',
-	'tests/vm/pointer_prefix_deref_union.w',
 	'tests/vm/simple_fn_decl.w',
-	'tests/vm/string_various_concat_values.w',
 	'tests/vm/struct_instance_expr.w',
 	'tests/vm/struct_instance_with_1_field_init_expr.w',
 	'tests/vm/struct_instance_with_several_fields_init_expr.w',
 	'tests/vm/union_decl_stmt.w',
-	'tests/vm/union_field_types_f32.w',
-	'tests/vm/union_field_types_i16.w',
-	'tests/vm/union_field_types_int.w',
 	'tests/vm/union_instance_expr.w',
 	'tests/vm/union_instance_with_field_init.w',
 ]

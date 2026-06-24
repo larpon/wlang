@@ -54,11 +54,10 @@ pub fn (mut c Cat) resolve_access(mut code_ast ast.AST) {
 			}
 			ast.InfixExpr {
 				if expr.operator.lexeme == '+' {
-					// String concatenation calls `str()` on a != string (e.g. `10.str()`)
-					if scope_id := c.expr_scope_id(code_ast, id) {
-						c.record_concat_str(code_ast, scope_id, expr.left)
-						c.record_concat_str(code_ast, scope_id, expr.right)
-					}
+					// String concatenation calls `str()` on a != string (e.g. `10.str()`).
+					scope_id := c.expr_scope_id(code_ast, id) or { code_ast.scope_id }
+					c.record_concat_str(code_ast, scope_id, expr.left)
+					c.record_concat_str(code_ast, scope_id, expr.right)
 				}
 			}
 			else {}
@@ -107,7 +106,15 @@ fn (mut c Cat) record_concat_str(code_ast &ast.AST, scope_id string, operand_id 
 fn (mut c Cat) str_method_target(resolved types.Type, key ScopeKey) ?string {
 	base := resolved.with_refs(0)
 	if resolved is types.Primitive {
-		return c.verify_str_method('${w.c_global_ident}.${resolved.ident()}')
+		// Untyped literals (`untyped_float`, `untyped_int`, ...)
+		concrete_ident := match resolved.type {
+			.untyped_int { w.c_builtin_int_ident }
+			.untyped_float { w.c_builtin_f64_ident }
+			.untyped_bool { w.c_builtin_bool_ident }
+			.untyped_rune { w.c_builtin_rune_ident }
+			else { resolved.ident() }
+		}
+		return c.verify_str_method('${w.c_global_ident}.${concrete_ident}')
 	}
 	if resolved.is_ref() && (base is types.Primitive || base is types.Void) {
 		return c.verify_str_method('${w.c_global_ident}.${resolved.method_receiver_ident()}')
