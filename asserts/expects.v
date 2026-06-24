@@ -11,13 +11,7 @@ import w.parser
 import w.bytecode as bc
 import w.errors
 
-pub const c_user_globals_base = compute_user_globals_base()
-
-fn compute_user_globals_base() u8 {
-	mut closure := compile_code_to_vm_closure('one := 1', 'user_globals_base_probe') or {
-		panic('(${@FILE_LINE}) ${@FN} probe compile failed: ${err.msg()}')
-	}
-	chunk := closure.fun.chunk
+pub fn user_globals_offset(chunk bc.Chunk) u8 {
 	mut i := builtin_end_offset(chunk)
 	for i < chunk.code.len {
 		op := bc.OpCode.from(chunk.code[i]) or {
@@ -29,7 +23,7 @@ fn compute_user_globals_base() u8 {
 		}
 		i += 1 + bc.Chunk.instruction_operands(op)
 	}
-	panic('(${@FILE_LINE}) ${@FN} found no `set_global` after .builtin_end in probe')
+	panic('(${@FILE_LINE}) ${@FN} found no `set_global` after .builtin_end')
 }
 
 pub fn expect_scope_string(tests map[string]string) ! {
@@ -91,7 +85,7 @@ fn compile_code_to_vm_closure(source_code string, name string) !bc.Closure {
 		source: source_code
 		type:   .code
 	}
-	mut closure, _, _ := code.compile(code.Config{ input: input, keep_dead_code: true })!
+	mut closure, _, _ := code.compile(code.Config{ input: input })!
 	closure.fun.name = name
 	return closure
 }
@@ -109,9 +103,8 @@ fn compile_code(source_code string, opts CompileCodeOptions) !(vm.VM, bc.Closure
 	}
 
 	mut closure, facts, memory := code.compile(code.Config{
-		input:          input
-		keep_dead_code: true // TODO: should be removed/tests fixed at some point to simplify many cases of "offset-hell"...
-		vm_config:      vm.Config{
+		input:     input
+		vm_config: vm.Config{
 			enable_backtrace: opts.enable_backtrace
 		}
 	})!

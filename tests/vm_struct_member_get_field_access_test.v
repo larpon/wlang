@@ -10,6 +10,7 @@ fn test_chunk_state_of_struct_member_get_access() {
 
 	offset := asserts.context_init_offset(acl.fun.chunk)
 	const_offset := asserts.context_init_constants_count(acl.fun.chunk)
+	base := asserts.user_globals_offset(acl.fun.chunk)
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -27,11 +28,9 @@ fn test_chunk_state_of_struct_member_get_access() {
 	// 0015
 	assert acl.fun.chunk.code[offset + 15..offset + 17] == [u8(OpCode.struct), 1]
 	// 0017
-	assert acl.fun.chunk.code[offset + 17..offset + 20] == [u8(OpCode.set_global), 0,
-		asserts.c_user_globals_base]
+	assert acl.fun.chunk.code[offset + 17..offset + 20] == [u8(OpCode.set_global), 0, base]
 	// 0020
-	assert acl.fun.chunk.code[offset + 20..offset + 23] == [u8(OpCode.get_global), 0,
-		asserts.c_user_globals_base]
+	assert acl.fun.chunk.code[offset + 20..offset + 23] == [u8(OpCode.get_global), 0, base]
 	// 0023
 	assert acl.fun.chunk.code[offset + 23..offset + 28] == [u8(OpCode.constant), 0, 0, 0,
 		u8(const_offset + 3)]

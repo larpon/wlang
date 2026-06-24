@@ -642,7 +642,13 @@ pub fn make_compiler(config CompilerConfig) Compiler {
 }
 
 pub fn (mut c Compiler) shutdown() {
-	unsafe { c.symbols.free() }
+	unsafe {
+		c.symbols.free()
+		c.free_symbols.free()
+		c.compiled_modules.free()
+		c.exits.free()
+		c.continues.free()
+	}
 }
 
 // pub fn (c &Compiler) last_error() w.WError {

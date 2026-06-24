@@ -68,48 +68,48 @@ union Uf64 {
   u u64
 }
 
-fn bool_to_u32(b bool) u32 {
+fn __bool_to_u32(b bool) u32 {
   if b {
     return u32(1)
   }
   return u32(0)
 }
 
-fn bool_to_u64(b bool) u64 {
+fn __bool_to_u64(b bool) u64 {
   if b {
     return u64(1)
   }
   return u64(0)
 }
 
-// f64_bits returns the IEEE-754 bit pattern of `f`.
-fn f64_bits(f f64) u64 {
+// __f64_bits returns the IEEE-754 bit pattern of `f`.
+fn __f64_bits(f f64) u64 {
   x :: Uf64{f: f}
   return x.u
 }
 
-// f32_bits returns the IEEE-754 bit pattern of `f`.
-fn f32_bits(f f32) u32 {
+// __f32_bits returns the IEEE-754 bit pattern of `f`.
+fn __f32_bits(f f32) u32 {
   x :: Uf32{f: f}
   return x.u
 }
 
-fn f64_abs(x f64) f64 {
+fn __f64_abs(x f64) f64 {
   if x < 0.0 {
     return -x
   }
   return x
 }
 
-fn f32_abs(x f32) f32 {
+fn __f32_abs(x f32) f32 {
   if x < f32(0.0) {
     return -x
   }
   return x
 }
 
-// mul_64 returns the full 128-bit product of `a * b`.
-fn mul_64(a u64, b u64) Mul64 {
+// __mul_64 returns the full 128-bit product of `a * b`.
+fn __mul_64(a u64, b u64) Mul64 {
   mask :: u64(0xFFFFFFFF)
   x0 :: a & mask
   x1 :: a >> u64(32)
@@ -123,36 +123,36 @@ fn mul_64(a u64, b u64) Mul64 {
   return Mul64{hi: hi, lo: lo}
 }
 
-fn shift_right_128(v Uint128, shift int) u64 {
+fn __shift_right_128(v Uint128, shift int) u64 {
   return (v.hi << u64(64 - shift)) | (v.lo >> u64(shift))
 }
 
-fn mul_shift_64(m u64, mul Uint128, shift int) u64 {
-  r1 :: mul_64(m, mul.hi)
-  r2 :: mul_64(m, mul.lo)
+fn __mul_shift_64(m u64, mul Uint128, shift int) u64 {
+  r1 :: __mul_64(m, mul.hi)
+  r2 :: __mul_64(m, mul.lo)
   sum_lo := r2.hi + r1.lo
   sum_hi := r1.hi
   if sum_lo < r2.hi {
     sum_hi = sum_hi + u64(1) // overflow
   }
-  return shift_right_128(Uint128{lo: sum_lo, hi: sum_hi}, shift - 64)
+  return __shift_right_128(Uint128{lo: sum_lo, hi: sum_hi}, shift - 64)
 }
 
-fn mul_shift_32(m u32, mul u64, ishift int) u32 {
-  r :: mul_64(u64(m), mul)
+fn __mul_shift_32(m u32, mul u64, ishift int) u32 {
+  r :: __mul_64(u64(m), mul)
   shifted_sum :: (r.lo >> u64(ishift)) + (r.hi << u64(64 - ishift))
   return u32(shifted_sum)
 }
 
-fn mul_pow5_invdiv_pow2(m u32, q u32, j int) u32 {
-  return mul_shift_32(m, pow5_inv_split_32[q], j)
+fn __mul_pow5_invdiv_pow2(m u32, q u32, j int) u32 {
+  return __mul_shift_32(m, pow5_inv_split_32[q], j)
 }
 
-fn mul_pow5_div_pow2(m u32, i u32, j int) u32 {
-  return mul_shift_32(m, pow5_split_32[i], j)
+fn __mul_pow5_div_pow2(m u32, i u32, j int) u32 {
+  return __mul_shift_32(m, pow5_split_32[i], j)
 }
 
-fn pow5_factor_32(i_v u32) u32 {
+fn __pow5_factor_32(i_v u32) u32 {
   v := i_v
   n := u32(0)
   for {
@@ -167,12 +167,12 @@ fn pow5_factor_32(i_v u32) u32 {
   return n
 }
 
-// multiple_of_power_of_five_32 returns `true` if v is divisible by 5^p.
-fn multiple_of_power_of_five_32(v u32, p u32) bool {
-  return pow5_factor_32(v) >= p
+// __multiple_of_power_of_five_32 returns `true` if v is divisible by 5^p.
+fn __multiple_of_power_of_five_32(v u32, p u32) bool {
+  return __pow5_factor_32(v) >= p
 }
 
-fn trailing_zeros_32(x u32) u32 {
+fn __trailing_zeros_32(x u32) u32 {
   if x == 0 {
     return u32(32)
   }
@@ -185,27 +185,27 @@ fn trailing_zeros_32(x u32) u32 {
   return n
 }
 
-// multiple_of_power_of_two_32 returns `true` if v is divisible by 2^p.
-fn multiple_of_power_of_two_32(v u32, p u32) bool {
-  return trailing_zeros_32(v) >= p
+// __multiple_of_power_of_two_32 returns `true` if v is divisible by 2^p.
+fn __multiple_of_power_of_two_32(v u32, p u32) bool {
+  return __trailing_zeros_32(v) >= p
 }
 
-// log10_pow2 returns floor(log_10(2^e)).
-fn log10_pow2(e int) u32 {
+// __log10_pow2 returns floor(log_10(2^e)).
+fn __log10_pow2(e int) u32 {
   return (u32(e) * u32(78913)) >> u32(18)
 }
 
-// log10_pow5 returns floor(log_10(5^e)).
-fn log10_pow5(e int) u32 {
+// __log10_pow5 returns floor(log_10(5^e)).
+fn __log10_pow5(e int) u32 {
   return (u32(e) * u32(732923)) >> u32(20)
 }
 
-// pow5_bits returns ceil(log_2(5^e)), or 1 if e==0.
-fn pow5_bits(e int) int {
+// __pow5_bits returns ceil(log_2(5^e)), or 1 if e==0.
+fn __pow5_bits(e int) int {
   return int(((u32(e) * u32(1217359)) >> u32(19)) + u32(1))
 }
 
-fn pow5_factor_64(v_i u64) u32 {
+fn __pow5_factor_64(v_i u64) u32 {
   v := v_i
   n := u32(0)
   for {
@@ -220,11 +220,11 @@ fn pow5_factor_64(v_i u64) u32 {
   return u32(0)
 }
 
-fn multiple_of_power_of_five_64(v u64, p u32) bool {
-  return pow5_factor_64(v) >= p
+fn __multiple_of_power_of_five_64(v u64, p u32) bool {
+  return __pow5_factor_64(v) >= p
 }
 
-fn trailing_zeros_64(x u64) u32 {
+fn __trailing_zeros_64(x u64) u32 {
   if x == 0 {
     return u32(64)
   }
@@ -237,8 +237,8 @@ fn trailing_zeros_64(x u64) u32 {
   return n
 }
 
-fn multiple_of_power_of_two_64(v u64, p u32) bool {
-  return trailing_zeros_64(v) >= p
+fn __multiple_of_power_of_two_64(v u64, p u32) bool {
+  return __trailing_zeros_64(v) >= p
 }
 
 // dec_digits returns the number of decimal digits of an u64.
@@ -320,7 +320,7 @@ fn dec_digits(n u64) int {
   }
 }
 
-fn get_string_special(neg bool, exp_zero bool, mant_zero bool) string {
+fn __get_string_special(neg bool, exp_zero bool, mant_zero bool) string {
   if !mant_zero {
     return 'nan'
   }
@@ -337,7 +337,7 @@ fn get_string_special(neg bool, exp_zero bool, mant_zero bool) string {
   return '0e+00'
 }
 
-fn (d Dec64) get_string_64(neg bool, i_n_digit int, i_pad_digit int, a mem.Allocator) string {
+fn (d Dec64) __get_string_64(neg bool, i_n_digit int, i_pad_digit int, a mem.Allocator) string {
   n_digit := if i_n_digit < 1 { 1 } else { i_n_digit + 1 }
   pad_digit :: i_pad_digit + 1
   out := d.m
@@ -518,7 +518,7 @@ fn (d Dec32) get_string_32(neg bool, i_n_digit int, i_pad_digit int, a mem.Alloc
   return string{str: buf, len: u32(i)}
 }
 
-fn f64_to_decimal_exact_int(i_mant u64, exp u64) Dec64Res {
+fn __f64_to_decimal_exact_int(i_mant u64, exp u64) Dec64Res {
   d := Dec64{}
   e :: exp - u64(bias64)
   if e > u64(mantbits64) {
@@ -537,7 +537,7 @@ fn f64_to_decimal_exact_int(i_mant u64, exp u64) Dec64Res {
   return Dec64Res{d: d, ok: true}
 }
 
-fn f64_to_decimal(mant u64, exp u64) Dec64 {
+fn __f64_to_decimal(mant u64, exp u64) Dec64 {
   e2 := 0
   m2 := u64(0)
   if exp == 0 {
@@ -552,7 +552,7 @@ fn f64_to_decimal(mant u64, exp u64) Dec64 {
 
   // Step 2: Determine the interval of valid decimal representations.
   mv :: u64(4) * m2
-  mm_shift :: bool_to_u64(mant != 0 || exp <= 1)
+  mm_shift :: __bool_to_u64(mant != 0 || exp <= 1)
 
   // Step 3: Convert to a decimal power base using 128-bit arithmetic.
   vr := u64(0)
@@ -563,34 +563,34 @@ fn f64_to_decimal(mant u64, exp u64) Dec64 {
   vr_is_trailing_zeros := false
 
   if e2 >= 0 {
-    q :: log10_pow2(e2) - bool_to_u32(e2 > 3)
+    q :: __log10_pow2(e2) - __bool_to_u32(e2 > 3)
     e10 = int(q)
-    k :: pow5_inv_num_bits_64 + pow5_bits(int(q)) - 1
+    k :: pow5_inv_num_bits_64 + __pow5_bits(int(q)) - 1
     i :: -e2 + int(q) + k
 
     mul :: Uint128{lo: pow5_inv_split_64_x[q * u32(2)], hi: pow5_inv_split_64_x[q * u32(2) + u32(1)]}
-    vr = mul_shift_64(u64(4) * m2, mul, i)
-    vp = mul_shift_64(u64(4) * m2 + u64(2), mul, i)
-    vm = mul_shift_64(u64(4) * m2 - u64(1) - mm_shift, mul, i)
+    vr = __mul_shift_64(u64(4) * m2, mul, i)
+    vp = __mul_shift_64(u64(4) * m2 + u64(2), mul, i)
+    vm = __mul_shift_64(u64(4) * m2 - u64(1) - mm_shift, mul, i)
     if q <= u32(21) {
       if mv % u64(5) == 0 {
-        vr_is_trailing_zeros = multiple_of_power_of_five_64(mv, q)
+        vr_is_trailing_zeros = __multiple_of_power_of_five_64(mv, q)
       } else if accept_bounds {
-        vm_is_trailing_zeros = multiple_of_power_of_five_64(mv - 1 - mm_shift, q)
-      } else if multiple_of_power_of_five_64(mv + 2, q) {
+        vm_is_trailing_zeros = __multiple_of_power_of_five_64(mv - 1 - mm_shift, q)
+      } else if __multiple_of_power_of_five_64(mv + 2, q) {
         vp--
       }
     }
   } else {
-    q :: log10_pow5(-e2) - bool_to_u32(-e2 > 1)
+    q :: __log10_pow5(-e2) - __bool_to_u32(-e2 > 1)
     e10 = int(q) + e2
     i :: -e2 - int(q)
-    k :: pow5_bits(i) - pow5_num_bits_64
+    k :: __pow5_bits(i) - pow5_num_bits_64
     j :: int(q) - k
     mul :: Uint128{lo: pow5_split_64_x[i * 2], hi: pow5_split_64_x[i * 2 + 1]}
-    vr = mul_shift_64(u64(4) * m2, mul, j)
-    vp = mul_shift_64(u64(4) * m2 + u64(2), mul, j)
-    vm = mul_shift_64(u64(4) * m2 - u64(1) - mm_shift, mul, j)
+    vr = __mul_shift_64(u64(4) * m2, mul, j)
+    vp = __mul_shift_64(u64(4) * m2 + u64(2), mul, j)
+    vm = __mul_shift_64(u64(4) * m2 - u64(1) - mm_shift, mul, j)
     if q <= u32(1) {
       vr_is_trailing_zeros = true
       if accept_bounds {
@@ -599,7 +599,7 @@ fn f64_to_decimal(mant u64, exp u64) Dec64 {
         vp--
       }
     } else if q < u32(63) {
-      vr_is_trailing_zeros = multiple_of_power_of_two_64(mv, q - 1)
+      vr_is_trailing_zeros = __multiple_of_power_of_two_64(mv, q - 1)
     }
   }
 
@@ -669,7 +669,7 @@ fn f64_to_decimal(mant u64, exp u64) Dec64 {
       vm /= u64(10)
       removed++
     }
-    out = vr + bool_to_u64(vr == vm || round_up)
+    out = vr + __bool_to_u64(vr == vm || round_up)
   }
 
   return Dec64{
@@ -678,7 +678,7 @@ fn f64_to_decimal(mant u64, exp u64) Dec64 {
   }
 }
 
-fn f32_to_decimal_exact_int(i_mant u32, exp u32) Dec32Res {
+fn __f32_to_decimal_exact_int(i_mant u32, exp u32) Dec32Res {
   d := Dec32{}
   e :: exp - u32(bias32)
   if e > mantbits32 {
@@ -697,7 +697,7 @@ fn f32_to_decimal_exact_int(i_mant u32, exp u32) Dec32Res {
   return Dec32Res{d: d, ok: true}
 }
 
-fn f32_to_decimal(mant u32, exp u32) Dec32 {
+fn __f32_to_decimal(mant u32, exp u32) Dec32 {
   e2 := 0
   m2 := u32(0)
   if exp == 0 {
@@ -713,7 +713,7 @@ fn f32_to_decimal(mant u32, exp u32) Dec32 {
   // Step 2: Determine the interval of valid decimal representations.
   mv :: u32(4) * m2
   mp :: u32(4) * m2 + u32(2)
-  mm_shift :: bool_to_u32(mant != 0 || exp <= 1)
+  mm_shift :: __bool_to_u32(mant != 0 || exp <= 1)
   mm :: u32(4) * m2 - u32(1) - mm_shift
 
   vr := u32(0)
@@ -725,39 +725,39 @@ fn f32_to_decimal(mant u32, exp u32) Dec32 {
   last_removed_digit := u8(0)
 
   if e2 >= 0 {
-    q :: log10_pow2(e2)
+    q :: __log10_pow2(e2)
     e10 = int(q)
-    k :: pow5_inv_num_bits_32 + pow5_bits(int(q)) - 1
+    k :: pow5_inv_num_bits_32 + __pow5_bits(int(q)) - 1
     i :: -e2 + int(q) + k
 
-    vr = mul_pow5_invdiv_pow2(mv, q, i)
-    vp = mul_pow5_invdiv_pow2(mp, q, i)
-    vm = mul_pow5_invdiv_pow2(mm, q, i)
+    vr = __mul_pow5_invdiv_pow2(mv, q, i)
+    vp = __mul_pow5_invdiv_pow2(mp, q, i)
+    vm = __mul_pow5_invdiv_pow2(mm, q, i)
     if q != 0 && (vp - u32(1)) / u32(10) <= vm / u32(10) {
-      l :: pow5_inv_num_bits_32 + pow5_bits(int(q - u32(1))) - 1
-      last_removed_digit = u8(mul_pow5_invdiv_pow2(mv, q - u32(1), -e2 + int(q - u32(1)) + l) % u32(10))
+      l :: pow5_inv_num_bits_32 + __pow5_bits(int(q - u32(1))) - 1
+      last_removed_digit = u8(__mul_pow5_invdiv_pow2(mv, q - u32(1), -e2 + int(q - u32(1)) + l) % u32(10))
     }
     if q <= u32(9) {
       if mv % u32(5) == 0 {
-        vr_is_trailing_zeros = multiple_of_power_of_five_32(mv, q)
+        vr_is_trailing_zeros = __multiple_of_power_of_five_32(mv, q)
       } else if accept_bounds {
-        vm_is_trailing_zeros = multiple_of_power_of_five_32(mm, q)
-      } else if multiple_of_power_of_five_32(mp, q) {
+        vm_is_trailing_zeros = __multiple_of_power_of_five_32(mm, q)
+      } else if __multiple_of_power_of_five_32(mp, q) {
         vp--
       }
     }
   } else {
-    q :: log10_pow5(-e2)
+    q :: __log10_pow5(-e2)
     e10 = int(q) + e2
     i :: -e2 - int(q)
-    k :: pow5_bits(i) - pow5_num_bits_32
+    k :: __pow5_bits(i) - pow5_num_bits_32
     j := int(q) - k
-    vr = mul_pow5_div_pow2(mv, u32(i), j)
-    vp = mul_pow5_div_pow2(mp, u32(i), j)
-    vm = mul_pow5_div_pow2(mm, u32(i), j)
+    vr = __mul_pow5_div_pow2(mv, u32(i), j)
+    vp = __mul_pow5_div_pow2(mp, u32(i), j)
+    vm = __mul_pow5_div_pow2(mm, u32(i), j)
     if q != 0 && ((vp - u32(1)) / u32(10)) <= vm / u32(10) {
-      j = int(q) - 1 - (pow5_bits(i + 1) - pow5_num_bits_32)
-      last_removed_digit = u8(mul_pow5_div_pow2(mv, u32(i + 1), j) % u32(10))
+      j = int(q) - 1 - (__pow5_bits(i + 1) - pow5_num_bits_32)
+      last_removed_digit = u8(__mul_pow5_div_pow2(mv, u32(i + 1), j) % u32(10))
     }
     if q <= u32(1) {
       vr_is_trailing_zeros = true
@@ -767,7 +767,7 @@ fn f32_to_decimal(mant u32, exp u32) Dec32 {
         vp--
       }
     } else if q < u32(31) {
-      vr_is_trailing_zeros = multiple_of_power_of_two_32(mv, q - 1)
+      vr_is_trailing_zeros = __multiple_of_power_of_two_32(mv, q - 1)
     }
   }
 
@@ -812,7 +812,7 @@ fn f32_to_decimal(mant u32, exp u32) Dec32 {
       vm /= u32(10)
       removed++
     }
-    out = vr + bool_to_u32(vr == vm || last_removed_digit >= 5)
+    out = vr + __bool_to_u32(vr == vm || last_removed_digit >= 5)
   }
 
   return Dec32{
@@ -823,7 +823,7 @@ fn f32_to_decimal(mant u32, exp u32) Dec32 {
 
 // f64_to_str returns `f` as a `string` in scientific notation with max `n_digit` after the dot.
 fn f64_to_str(f f64, n_digit int, a mem.Allocator) string {
-  u :: f64_bits(f)
+  u :: __f64_bits(f)
 
   neg :: (u >> (mantbits64 + expbits64)) != 0
   mant :: u & ((u64(1) << mantbits64) - u64(1))
@@ -831,20 +831,20 @@ fn f64_to_str(f f64, n_digit int, a mem.Allocator) string {
 
   // Exit early for easy cases.
   if exp == u64(maxexp64) || (exp == 0 && mant == 0) {
-    return get_string_special(neg, exp == 0, mant == 0)
+    return __get_string_special(neg, exp == 0, mant == 0)
   }
 
-  res :: f64_to_decimal_exact_int(mant, exp)
+  res :: __f64_to_decimal_exact_int(mant, exp)
   d := res.d
   if !res.ok {
-    d = f64_to_decimal(mant, exp)
+    d = __f64_to_decimal(mant, exp)
   }
-  return d.get_string_64(neg, n_digit, 0, a)
+  return d.__get_string_64(neg, n_digit, 0, a)
 }
 
 // f32_to_str returns a `string` in scientific notation with max `n_digit` after the dot.
 fn f32_to_str(f f32, n_digit int, a mem.Allocator) string {
-  u :: f32_bits(f)
+  u :: __f32_bits(f)
 
   neg :: (u >> (mantbits32 + expbits32)) != 0
   mant :: u & ((u32(1) << mantbits32) - u32(1))
@@ -852,13 +852,13 @@ fn f32_to_str(f f32, n_digit int, a mem.Allocator) string {
 
   // Exit early for easy cases.
   if exp == u32(maxexp32) || (exp == 0 && mant == 0) {
-    return get_string_special(neg, exp == 0, mant == 0)
+    return __get_string_special(neg, exp == 0, mant == 0)
   }
 
-  res :: f32_to_decimal_exact_int(mant, exp)
+  res :: __f32_to_decimal_exact_int(mant, exp)
   d := res.d
   if !res.ok {
-    d = f32_to_decimal(mant, exp)
+    d = __f32_to_decimal(mant, exp)
   }
   return d.get_string_32(neg, n_digit, 0, a)
 }

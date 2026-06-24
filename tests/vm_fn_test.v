@@ -14,7 +14,9 @@ fn test_last_popped_values_of_function_declarations() {
 }
 
 fn test_chunk_state_of_short_decl_function_with_body_with_return() {
-	code := 'fn a() int { return 5 + 10 }'
+	// `b := a` references `a` so dead-code removal keeps it; it appends a
+	// get_global+set_global pair after the inspected closure/set_global.
+	code := 'fn a() int { return 5 + 10 }\nb := a'
 	mut av, acl, facts := asserts.compile_code(code)!
 
 	offset := asserts.context_init_offset(acl.fun.chunk)
@@ -22,7 +24,7 @@ fn test_chunk_state_of_short_decl_function_with_body_with_return() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == offset + 10
+	assert acl.fun.chunk.code.len == offset + 16
 
 	// 0000
 	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
@@ -30,8 +32,14 @@ fn test_chunk_state_of_short_decl_function_with_body_with_return() {
 	// 0006
 	glob_slot_lo := acl.fun.chunk.code[offset + 8]
 	assert acl.fun.chunk.code[offset + 6..offset + 9] == [u8(OpCode.set_global), 0, glob_slot_lo]
-	// 0009
-	assert acl.fun.chunk.code[offset + 9..offset + 10] == [u8(OpCode.return)]
+	// 0009 (b := a): read `a`, then store into `b`
+	ref_slot_lo := acl.fun.chunk.code[offset + 11]
+	assert acl.fun.chunk.code[offset + 9..offset + 12] == [u8(OpCode.get_global), 0, ref_slot_lo]
+	// 0012
+	b_slot_lo := acl.fun.chunk.code[offset + 14]
+	assert acl.fun.chunk.code[offset + 12..offset + 15] == [u8(OpCode.set_global), 0, b_slot_lo]
+	// 0015
+	assert acl.fun.chunk.code[offset + 15..offset + 16] == [u8(OpCode.return)]
 
 	bf := acl.fun.chunk.constants[const_offset + 0].as_fn()
 	{
@@ -66,7 +74,9 @@ fn test_chunk_state_of_short_decl_function_with_body_with_return() {
 }
 
 fn test_chunk_state_of_short_decl_function_with_body() {
-	code := 'fn a() { 5 + 10 }'
+	// `b := a` references `a` so dead-code removal keeps it; it appends a
+	// get_global+set_global pair after the inspected closure/set_global.
+	code := 'fn a() { 5 + 10 }\nb := a'
 	mut av, acl, facts := asserts.compile_code(code)!
 
 	offset := asserts.context_init_offset(acl.fun.chunk)
@@ -74,7 +84,7 @@ fn test_chunk_state_of_short_decl_function_with_body() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == offset + 10
+	assert acl.fun.chunk.code.len == offset + 16
 
 	// 0000
 	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
@@ -82,8 +92,14 @@ fn test_chunk_state_of_short_decl_function_with_body() {
 	// 0006
 	glob_slot_lo := acl.fun.chunk.code[offset + 8]
 	assert acl.fun.chunk.code[offset + 6..offset + 9] == [u8(OpCode.set_global), 0, glob_slot_lo]
-	// 0009
-	assert acl.fun.chunk.code[offset + 9..offset + 10] == [u8(OpCode.return)]
+	// 0009 (b := a): read `a`, then store into `b`
+	ref_slot_lo := acl.fun.chunk.code[offset + 11]
+	assert acl.fun.chunk.code[offset + 9..offset + 12] == [u8(OpCode.get_global), 0, ref_slot_lo]
+	// 0012
+	b_slot_lo := acl.fun.chunk.code[offset + 14]
+	assert acl.fun.chunk.code[offset + 12..offset + 15] == [u8(OpCode.set_global), 0, b_slot_lo]
+	// 0015
+	assert acl.fun.chunk.code[offset + 15..offset + 16] == [u8(OpCode.return)]
 
 	bf := acl.fun.chunk.constants[const_offset + 0].as_fn()
 	{
@@ -120,7 +136,9 @@ fn test_chunk_state_of_short_decl_function_with_body() {
 }
 
 fn test_chunk_state_of_short_decl_function_with_multi_stmt_body() {
-	code := 'fn a() { 1; 2 }'
+	// `b := a` references `a` so dead-code removal keeps it; it appends a
+	// get_global+set_global pair after the inspected closure/set_global.
+	code := 'fn a() { 1; 2 }\nb := a'
 	mut av, acl, facts := asserts.compile_code(code)!
 
 	offset := asserts.context_init_offset(acl.fun.chunk)
@@ -128,7 +146,7 @@ fn test_chunk_state_of_short_decl_function_with_multi_stmt_body() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == offset + 10
+	assert acl.fun.chunk.code.len == offset + 16
 
 	// 0000
 	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
@@ -136,8 +154,14 @@ fn test_chunk_state_of_short_decl_function_with_multi_stmt_body() {
 	// 0006
 	glob_slot_lo := acl.fun.chunk.code[offset + 8]
 	assert acl.fun.chunk.code[offset + 6..offset + 9] == [u8(OpCode.set_global), 0, glob_slot_lo]
-	// 0009
-	assert acl.fun.chunk.code[offset + 9..offset + 10] == [u8(OpCode.return)]
+	// 0009 (b := a): read `a`, then store into `b`
+	ref_slot_lo := acl.fun.chunk.code[offset + 11]
+	assert acl.fun.chunk.code[offset + 9..offset + 12] == [u8(OpCode.get_global), 0, ref_slot_lo]
+	// 0012
+	b_slot_lo := acl.fun.chunk.code[offset + 14]
+	assert acl.fun.chunk.code[offset + 12..offset + 15] == [u8(OpCode.set_global), 0, b_slot_lo]
+	// 0015
+	assert acl.fun.chunk.code[offset + 15..offset + 16] == [u8(OpCode.return)]
 
 	bf := acl.fun.chunk.constants[const_offset + 0].as_fn()
 	{
@@ -174,7 +198,9 @@ fn test_chunk_state_of_short_decl_function_with_multi_stmt_body() {
 }
 
 fn test_chunk_state_of_short_decl_function_with_empty_body() {
-	code := 'fn a() {}'
+	// `b := a` references `a` so dead-code removal keeps it; it appends a
+	// get_global+set_global pair after the inspected closure/set_global.
+	code := 'fn a() {}\nb := a'
 	mut av, acl, facts := asserts.compile_code(code)!
 
 	offset := asserts.context_init_offset(acl.fun.chunk)
@@ -182,7 +208,7 @@ fn test_chunk_state_of_short_decl_function_with_empty_body() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == offset + 10
+	assert acl.fun.chunk.code.len == offset + 16
 
 	// 0000
 	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
@@ -190,8 +216,14 @@ fn test_chunk_state_of_short_decl_function_with_empty_body() {
 	// 0006
 	glob_slot_lo := acl.fun.chunk.code[offset + 8]
 	assert acl.fun.chunk.code[offset + 6..offset + 9] == [u8(OpCode.set_global), 0, glob_slot_lo]
-	// 0009
-	assert acl.fun.chunk.code[offset + 9..offset + 10] == [u8(OpCode.return)]
+	// 0009 (b := a): read `a`, then store into `b`
+	ref_slot_lo := acl.fun.chunk.code[offset + 11]
+	assert acl.fun.chunk.code[offset + 9..offset + 12] == [u8(OpCode.get_global), 0, ref_slot_lo]
+	// 0012
+	b_slot_lo := acl.fun.chunk.code[offset + 14]
+	assert acl.fun.chunk.code[offset + 12..offset + 15] == [u8(OpCode.set_global), 0, b_slot_lo]
+	// 0015
+	assert acl.fun.chunk.code[offset + 15..offset + 16] == [u8(OpCode.return)]
 
 	bf := acl.fun.chunk.constants[const_offset + 0].as_fn()
 	{

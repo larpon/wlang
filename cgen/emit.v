@@ -255,6 +255,8 @@ fn (mut g Gen) emit_global_decl(s ast.DeclStmt) {
 		return
 	}
 
+	g.cur_scope = s.scope_id
+
 	if foreign := s.foreign {
 		sym := if foreign.symbol != '' { foreign.symbol } else { s.ident }
 		mut ct := if s.type_hint.is_unknown() { c_ty_i32 } else { g.c_type(s.type_hint) }

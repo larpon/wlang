@@ -1,4 +1,4 @@
-import w.bytecode { Closure, OpCode }
+import w.bytecode { OpCode }
 import w.asserts
 import w.vm
 
@@ -70,30 +70,36 @@ first_foobar() + second_foobar()'
 }
 
 fn test_chunk_state_local_variable_scope_1() {
-	code := 'num :: 55; fn n() { num }'
+	code := 'num :: 55; fn n() { num }
+n()'
 	mut av, acl, facts := asserts.compile_code(code)!
 
 	offset := asserts.context_init_offset(acl.fun.chunk)
 	const_offset := asserts.context_init_constants_count(acl.fun.chunk)
+	base := asserts.user_globals_offset(acl.fun.chunk)
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == offset + 18
+	assert acl.fun.chunk.code.len == offset + 24
 
 	// 0000
 	assert acl.fun.chunk.code[offset + 0..offset + 5] == [u8(OpCode.constant), 0, 0, 0,
 		u8(const_offset + 0)]
 	// 0005
-	assert acl.fun.chunk.code[offset + 5..offset + 8] == [u8(OpCode.set_global), 0,
-		asserts.c_user_globals_base]
+	assert acl.fun.chunk.code[offset + 5..offset + 8] == [u8(OpCode.set_global), 0, base]
 	// 0008
 	assert acl.fun.chunk.code[offset + 8..offset + 14] == [u8(OpCode.closure), 0, 0, 0,
 		u8(const_offset + 1), 0]
 	// 0014
-	assert acl.fun.chunk.code[offset + 14..offset + 17] == [u8(OpCode.set_global), 0,
-		asserts.c_user_globals_base + 1]
+	assert acl.fun.chunk.code[offset + 14..offset + 17] == [u8(OpCode.set_global), 0, base + 1]
 	// 0017
-	assert acl.fun.chunk.code[offset + 17..offset + 18] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[offset + 17..offset + 20] == [u8(OpCode.get_global), 0, base + 1]
+	// 0020
+	assert acl.fun.chunk.code[offset + 20..offset + 22] == [u8(OpCode.call), 0]
+	// 0022
+	assert acl.fun.chunk.code[offset + 22..offset + 23] == [u8(OpCode.pop)]
+	// 0023
+	assert acl.fun.chunk.code[offset + 23..offset + 24] == [u8(OpCode.return)]
 
 	bf := acl.fun.chunk.constants[const_offset + 1].as_fn()
 	{
@@ -102,7 +108,7 @@ fn test_chunk_state_local_variable_scope_1() {
 		assert bf.chunk.code.len == 5
 
 		// 0000
-		assert bf.chunk.code[0..3] == [u8(OpCode.get_global), 0, asserts.c_user_globals_base]
+		assert bf.chunk.code[0..3] == [u8(OpCode.get_global), 0, base]
 		// 0003
 		assert bf.chunk.code[3..4] == [u8(OpCode.pop)]
 		// 0004
@@ -117,32 +123,38 @@ fn test_chunk_state_local_variable_scope_1() {
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == av.make_value(Closure{
-		fun: bf
-	})
+	// `n()` returns nil, so the last popped value is nil
+	assert av.stack_last_popped() == bytecode.c_nil_value
 	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
 fn test_chunk_state_local_variable_scope_2() {
-	code := 'fn n() { num := 55; num }'
+	code := 'fn n() { num := 55; num }
+n()'
 	mut av, acl, facts := asserts.compile_code(code)!
 
 	offset := asserts.context_init_offset(acl.fun.chunk)
 	const_offset := asserts.context_init_constants_count(acl.fun.chunk)
+	base := asserts.user_globals_offset(acl.fun.chunk)
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == offset + 10
+	assert acl.fun.chunk.code.len == offset + 16
 
 	// 0000
 	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
 		u8(const_offset + 0), 0]
 	// 0006
-	assert acl.fun.chunk.code[offset + 6..offset + 9] == [u8(OpCode.set_global), 0,
-		asserts.c_user_globals_base]
+	assert acl.fun.chunk.code[offset + 6..offset + 9] == [u8(OpCode.set_global), 0, base]
 	// 0009
-	assert acl.fun.chunk.code[offset + 9..offset + 10] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[offset + 9..offset + 12] == [u8(OpCode.get_global), 0, base]
+	// 0012
+	assert acl.fun.chunk.code[offset + 12..offset + 14] == [u8(OpCode.call), 0]
+	// 0014
+	assert acl.fun.chunk.code[offset + 14..offset + 15] == [u8(OpCode.pop)]
+	// 0015
+	assert acl.fun.chunk.code[offset + 15..offset + 16] == [u8(OpCode.return)]
 
 	bf := acl.fun.chunk.constants[const_offset + 0].as_fn()
 	{
@@ -170,32 +182,38 @@ fn test_chunk_state_local_variable_scope_2() {
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == av.make_value(Closure{
-		fun: bf
-	})
+	// `n()` returns nil, so the last popped value is nil
+	assert av.stack_last_popped() == bytecode.c_nil_value
 	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
 
 fn test_chunk_state_local_variable_scope_3() {
-	code := 'fn n() { a := 55; b := 77; a + b }'
+	code := 'fn n() { a := 55; b := 77; a + b }
+n()'
 	mut av, acl, facts := asserts.compile_code(code)!
 
 	offset := asserts.context_init_offset(acl.fun.chunk)
 	const_offset := asserts.context_init_constants_count(acl.fun.chunk)
+	base := asserts.user_globals_offset(acl.fun.chunk)
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == offset + 10
+	assert acl.fun.chunk.code.len == offset + 16
 
 	// 0000
 	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
 		u8(const_offset + 0), 0]
 	// 0006
-	assert acl.fun.chunk.code[offset + 6..offset + 9] == [u8(OpCode.set_global), 0,
-		asserts.c_user_globals_base]
+	assert acl.fun.chunk.code[offset + 6..offset + 9] == [u8(OpCode.set_global), 0, base]
 	// 0009
-	assert acl.fun.chunk.code[offset + 9..offset + 10] == [u8(OpCode.return)]
+	assert acl.fun.chunk.code[offset + 9..offset + 12] == [u8(OpCode.get_global), 0, base]
+	// 0012
+	assert acl.fun.chunk.code[offset + 12..offset + 14] == [u8(OpCode.call), 0]
+	// 0014
+	assert acl.fun.chunk.code[offset + 14..offset + 15] == [u8(OpCode.pop)]
+	// 0015
+	assert acl.fun.chunk.code[offset + 15..offset + 16] == [u8(OpCode.return)]
 
 	bf := acl.fun.chunk.constants[const_offset + 0].as_fn()
 	{
@@ -232,9 +250,8 @@ fn test_chunk_state_local_variable_scope_3() {
 
 	asserts.call_and_run(mut av, acl, facts)!
 
-	assert av.stack_last_popped() == av.make_value(Closure{
-		fun: bf
-	})
+	// `n()` returns nil, so the last popped value is nil
+	assert av.stack_last_popped() == bytecode.c_nil_value
 	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }

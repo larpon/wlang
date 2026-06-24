@@ -55,6 +55,7 @@ fn test_chunk_state_for_recursive_closure() ! {
 
 	offset := asserts.context_init_offset(acl.fun.chunk)
 	const_offset := asserts.context_init_constants_count(acl.fun.chunk)
+	base := asserts.user_globals_offset(acl.fun.chunk)
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -64,11 +65,9 @@ fn test_chunk_state_for_recursive_closure() ! {
 	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
 		u8(const_offset + 0), 0]
 	// 0006
-	assert acl.fun.chunk.code[offset + 6..offset + 9] == [u8(OpCode.set_global), 0,
-		asserts.c_user_globals_base]
+	assert acl.fun.chunk.code[offset + 6..offset + 9] == [u8(OpCode.set_global), 0, base]
 	// 0009
-	assert acl.fun.chunk.code[offset + 9..offset + 12] == [u8(OpCode.get_global), 0,
-		asserts.c_user_globals_base]
+	assert acl.fun.chunk.code[offset + 9..offset + 12] == [u8(OpCode.get_global), 0, base]
 	// 0012
 	assert acl.fun.chunk.code[offset + 12..offset + 17] == [u8(OpCode.constant), 0, 0, 0,
 		u8(const_offset + 1)]
@@ -123,6 +122,7 @@ wrapper()'
 
 	offset := asserts.context_init_offset(acl.fun.chunk)
 	const_offset := asserts.context_init_constants_count(acl.fun.chunk)
+	base := asserts.user_globals_offset(acl.fun.chunk)
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
@@ -132,11 +132,9 @@ wrapper()'
 	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
 		u8(const_offset + 0), 0]
 	// 0006
-	assert acl.fun.chunk.code[offset + 6..offset + 9] == [u8(OpCode.set_global), 0,
-		asserts.c_user_globals_base]
+	assert acl.fun.chunk.code[offset + 6..offset + 9] == [u8(OpCode.set_global), 0, base]
 	// 0009
-	assert acl.fun.chunk.code[offset + 9..offset + 12] == [u8(OpCode.get_global), 0,
-		asserts.c_user_globals_base]
+	assert acl.fun.chunk.code[offset + 9..offset + 12] == [u8(OpCode.get_global), 0, base]
 	// 0012
 	assert acl.fun.chunk.code[offset + 12..offset + 14] == [u8(OpCode.call), 0]
 	// 0014
