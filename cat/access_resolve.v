@@ -162,14 +162,13 @@ pub fn (mut c Cat) compute_reachable(code_ast &ast.AST) {
 
 // remove_unreachable_decls drops dead declarations so all backends emit only live code
 pub fn (mut c Cat) remove_unreachable_decls(mut code_ast ast.AST) {
-	// TODO: const/var removal is currently not done in modules ASTs
-	c.prune_unreachable_decls(mut code_ast, true)
+	c.prune_unreachable_decls(mut code_ast)
 	for mod_alias, _ in c.facts.modules {
 		mut mod_ast := c.facts.modules[mod_alias]
 		if mod_ast.body.len == 0 {
 			continue
 		}
-		c.prune_unreachable_decls(mut mod_ast, false)
+		c.prune_unreachable_decls(mut mod_ast)
 		c.facts.modules[mod_alias] = mod_ast
 	}
 	c.remove_unreachable_structs(mut code_ast)
@@ -397,7 +396,7 @@ fn (mut c Cat) collect_type_refs_expr(code_ast &ast.AST, id ast.ExprId, key Scop
 	}
 }
 
-fn (mut c Cat) prune_unreachable_decls(mut code_ast ast.AST, prune_consts bool) {
+fn (mut c Cat) prune_unreachable_decls(mut code_ast ast.AST) {
 	mut kept := []ast.StmtId{cap: code_ast.body.len}
 	for stmt_id in code_ast.body {
 		stmt := code_ast.stmt(stmt_id)
@@ -409,7 +408,7 @@ fn (mut c Cat) prune_unreachable_decls(mut code_ast ast.AST, prune_consts bool) 
 					code_ast.delete_stmt(stmt_id)
 					continue
 				}
-			} else if prune_consts {
+			} else {
 				// Top-level const/var: drop when never referenced.
 				key := '${stmt.scope_id}.${stmt.ident}'
 				if key in c.const_keys && key !in c.reachable {
@@ -442,9 +441,9 @@ fn (mut c Cat) resolve_one_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 	key := ScopeKey.from_id(expr.scope_id)
 	left_expr := code_ast.expr(expr.left)
 
-	// Skip single level module access `<mod>.<ident>`
 	if left_expr is ast.IdentExpr {
-		if _ := c.facts.modules[left_expr.value] {
+		if module_ := c.facts.modules[left_expr.value] {
+			c.record_module_const_ref(code_ast, expr, module_.scope_id)
 			return
 		}
 	}
@@ -497,6 +496,21 @@ fn (c &Cat) member_def_type(code_ast &ast.AST, left_expr ast.Expr, key ScopeKey)
 		}
 	}
 	return none
+}
+
+fn (mut c Cat) record_module_const_ref(code_ast &ast.AST, expr ast.MemberExpr, module_scope_id string) {
+	target := '${module_scope_id}.${expr.ident}'
+	if target !in c.const_keys {
+		return
+	}
+	c.facts.access_table.add_synthetic(code_ast.scope_id, Access{
+		kind:            .const_ref
+		parent_scope_id: expr.scope_id
+		target_scope_id: target
+		contrib:         Usage{
+			references: 1
+		}
+	})
 }
 
 // record_alias_method records a `.method` access on an `alias`
