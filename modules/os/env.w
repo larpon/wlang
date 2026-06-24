@@ -33,7 +33,7 @@ fn getenv_opt(key string, a mem.Allocator) ?string {
     if s == nil {
       return none
     }
-    // Note: libc `getenv` requires the result be copied.
+    // NOTE: libc `getenv` requires the result be copied.
     return cstring_to_wstring(&u8(s), a)
   }
 }
