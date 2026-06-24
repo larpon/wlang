@@ -2,6 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 module facts
 
+import w
 import w.ast
 
 pub enum AccessKind {
@@ -22,8 +23,9 @@ pub mut:
 	target_scope_id string // e.g. `<scope>.<ident>`, `<type_scope>.<TypeIdent>.<method>`
 	contrib         Usage
 	// MemberExpr extras used by the VM compiler
-	type_scope_id   string
-	method_scope_id string
+	type_scope_id    string
+	method_scope_id  string
+	reinterpret_type w.Type = .unknown
 	// kind == .enum_value
 	enum_ident string
 	enum_field string

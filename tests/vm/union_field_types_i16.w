@@ -1,15 +1,12 @@
 union Union {
-  a i16
-  b u8
-  c int
+  i i16
+  u u16
 }
 
 fn main() {
-  u :: Union{ a: -1234 }
-  assert u.a == -1234
-  assert u.b == -1234
-  assert u.c == -1234
-  u.c = 32000
-  assert u.a == 32000
-  assert u.b == 32000
+  a :: Union{ i: -1 }
+  assert a.u == u16(65535) // 0xFFFF
+
+  b :: Union{ u: 32000 }
+  assert b.i == i16(32000)
 }

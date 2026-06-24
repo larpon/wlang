@@ -67,6 +67,7 @@ pub enum OpCode as u8 {
 	deref       // dereference a pointer
 	write_deref // write to the pointed to address (inverse of `deref`): `*ptr = ...`
 	cast        // operands: target Type byte + is_ref byte
+	reinterpret // operands: target Type byte. For bit identical C union fields
 	fixed_array // operands: u8 FixedArrayInitKind + u16 len, builds a stack FixedArray (NOTE: in W's VM (in V) it is not *really* on the stack...)
 }
 
@@ -155,7 +156,7 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 		.context_pop, .context_init_end, .builtin_end, .deref, .write_deref {
 			0
 		}
-		.struct, .union, .call, .get_free, .print {
+		.struct, .union, .call, .get_free, .print, .reinterpret {
 			1
 		}
 		.cast, .get_local, .set_local, .get_global, .set_global {

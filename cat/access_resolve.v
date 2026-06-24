@@ -519,14 +519,16 @@ fn (mut c Cat) classify_member(mut code_ast ast.AST, id ast.ExprId, expr ast.Mem
 	match resolved {
 		types.Struct {
 			if resolved.has_field(expr.ident) {
-				c.record_field(mut code_ast, id, def_type, expr, key)
+				c.record_field(mut code_ast, id, def_type, expr, key, w.Type.unknown)
 				return
 			}
 			c.record_method(mut code_ast, id, resolved, def_type, expr, key)
 		}
 		types.Union {
 			if resolved.has_field(expr.ident) {
-				c.record_field(mut code_ast, id, def_type, expr, key)
+				ft := resolved.get_field_type(expr.ident).unwrap_alias()
+				reinterpret_type := if ft is types.Primitive { ft.type } else { w.Type.unknown }
+				c.record_field(mut code_ast, id, def_type, expr, key, reinterpret_type)
 				return
 			}
 			c.record_method(mut code_ast, id, resolved, def_type, expr, key)
@@ -543,14 +545,16 @@ fn (mut c Cat) classify_member(mut code_ast ast.AST, id ast.ExprId, expr ast.Mem
 }
 
 // record_field records a `.field` access.
-fn (mut c Cat) record_field(mut code_ast ast.AST, id ast.ExprId, def_type types.Type, expr ast.MemberExpr, key ScopeKey) {
+// `reinterpret_type` is used to have identical bits with C
+fn (mut c Cat) record_field(mut code_ast ast.AST, id ast.ExprId, def_type types.Type, expr ast.MemberExpr, key ScopeKey, reinterpret_type w.Type) {
 	scope_id := c.facts.scope_id_of(def_type, key) or {
 		panic('(${@FILE_LINE}) cannot locate defining scope of type `${def_type.ident()}` for field `${expr.ident}`')
 	}
 	c.facts.access_table.set_access(code_ast.scope_id, id, Access{
-		kind:            .field
-		parent_scope_id: expr.scope_id
-		type_scope_id:   scope_id
+		kind:             .field
+		parent_scope_id:  expr.scope_id
+		type_scope_id:    scope_id
+		reinterpret_type: reinterpret_type
 	})
 }
 

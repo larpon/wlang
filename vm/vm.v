@@ -1446,11 +1446,11 @@ pub fn (mut v VM) execute() !Result {
 				if raw.type == .pointer {
 					rp := raw.as_pointer()
 					if is_ref {
-						retagged := bc.Pointer.make(rp.addr, type: target)
+						ptr := bc.Pointer.make(rp.addr, type: target)
 						$if debug_execution ? {
-							eprintln('${v.instruction_header(frame, instruction)} stack << ${v.memory().make_value(retagged).debug()} (&${target} retag from &${rp.type})')
+							eprintln('${v.instruction_header(frame, instruction)} stack << ${v.memory().make_value(ptr).debug()} (&${target} retag from &${rp.type})')
 						}
-						v.stack_push(retagged)
+						v.stack_push(ptr)
 						continue
 					}
 					addr_val := v.make_value(rp.addr).cast_to(target)
@@ -1474,6 +1474,15 @@ pub fn (mut v VM) execute() !Result {
 					eprintln('${v.instruction_header(frame, instruction)} stack << ${casted.debug()} (${target} from ${val.debug()})')
 				}
 				v.stack_push(casted)
+			}
+			.reinterpret {
+				target := unsafe { w.Type(frame.read_byte()) }
+				raw := v.stack_pop()
+				reintp_ptr := raw.reinterpret_to(target)
+				$if debug_execution ? {
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${reintp_ptr.debug()} (${target} reinterpret from ${raw.type})')
+				}
+				v.stack_push(reintp_ptr)
 			}
 			.fixed_array {
 				kind := bc.FixedArrayInitKind.from(frame.read_byte()) or {
@@ -1808,6 +1817,10 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			target := unsafe { w.Type(chunk.code[offset + 1]) }
 			is_ref := chunk.code[offset + 2] != 0
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> ${target} is_ref:${is_ref}')
+		}
+		.reinterpret {
+			target := unsafe { w.Type(chunk.code[offset + 1]) }
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> ${target}')
 		}
 		.fixed_array {
 			kind := bc.FixedArrayInitKind.from(chunk.code[offset + 1]) or {

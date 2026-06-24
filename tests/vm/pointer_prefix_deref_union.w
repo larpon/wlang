@@ -6,7 +6,6 @@ union Mix {
 fn main() {
   u := &Mix{i: 7}
   assert u.i == 7
-  assert u.f == 7
 
   u.i = 42
   assert u.i == 42

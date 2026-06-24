@@ -1,15 +1,12 @@
 union Union {
-  a int
-  b f32
-  c u8
+  i int
+  u u32
 }
 
 fn main() {
-  u :: Union{ a: 42 }
-  assert u.a == 42
-  assert u.b == 42
-  assert u.c == 42
-  u.b = 99
-  assert u.a == 99
-  assert u.c == 99
+  a :: Union{ i: -1 }
+  assert a.u == u32(4294967295) // 0xFFFFFFFF
+
+  b :: Union{ u: 42 }
+  assert b.i == 42
 }

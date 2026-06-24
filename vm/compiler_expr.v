@@ -305,12 +305,24 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				return
 			}
 
-			op_code := unsafe { bc.OpCode(c.fun.chunk.code[c.i_last_op]) }
+			mut op_code := unsafe { bc.OpCode(c.fun.chunk.code[c.i_last_op]) }
+
+			mut union_field_type := w.Type.unknown
+			if op_code == .reinterpret {
+				union_field_type = unsafe { w.Type(c.fun.chunk.code[c.i_last_op + 1]) }
+				c.remove_last_op()
+				c.i_last_op = c.i_prev_op
+				op_code = unsafe { bc.OpCode(c.fun.chunk.code[c.i_last_op]) }
+			}
 
 			// handles assign of struct fields `s.field = <expr>`
 			if op_code == .member_get {
 				c.remove_last_op()
 				c.expr(expr.right)
+				if union_field_type != .unknown {
+					c.emit_op_byte(.cast, u8(union_field_type))
+					c.emit_byte(0)
+				}
 				c.emit_op(.member_set)
 				return
 			}
@@ -405,7 +417,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 			// TODO: this should ideally be statically checked in a CAT check step
 			kind_str := if expr.is_union { 'union' } else { 'struct' }
 			mut mfacts := c.facts()
-			_, _ := mfacts.find_type_or_error(ident, ScopeKey.from_id(expr.origin_scope_id)) or {
+			init_type, _ := mfacts.find_type_or_error(ident, ScopeKey.from_id(expr.origin_scope_id)) or {
 				c.error('(${@FILE_LINE}) resolving of ${kind_str} "${ident}" in scope "${expr.origin_scope_id}" failed: ${err.msg()}',
 					pos:     expr.pos
 					details: c.make_declare_help_details()
@@ -416,6 +428,17 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				c.emit_constant(c.memory().w_string_value(ident))
 				if expr.fields.len > 0 {
 					c.expr(expr.fields[0].value)
+					resolved_init := mfacts.resolve_type(init_type, ScopeKey.from_id(expr.origin_scope_id),
+						ptr: false
+					)
+					if resolved_init is types.Union {
+						field_name := expr.fields[0].key_as_string(c.ast)
+						ft := resolved_init.get_field_type(field_name).unwrap_alias()
+						if ft is types.Primitive {
+							c.emit_op_byte(.cast, u8(ft.type))
+							c.emit_byte(0)
+						}
+					}
 				} else {
 					c.emit_op(.nil)
 				}
@@ -442,6 +465,9 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						c.expr(expr.left)
 						c.emit_constant(c.memory().w_string_value(ident))
 						c.emit_op(.member_get)
+						if access.reinterpret_type != .unknown {
+							c.emit_op_byte(.reinterpret, u8(access.reinterpret_type))
+						}
 						return
 					}
 					.method {

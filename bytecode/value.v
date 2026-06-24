@@ -1197,6 +1197,31 @@ pub fn (v Value) cast_to(target w.Type) Value {
 	}
 }
 
+// reinterpret_to reinterprets `v` as `target` type to preserve bits compatibility with C (union fields).
+pub fn (v Value) reinterpret_to(target w.Type) Value {
+	t := match target {
+		.i8 { ValueType.i8 }
+		.i16 { ValueType.i16 }
+		.i32 { ValueType.i32 }
+		.int { ValueType.int }
+		.i64 { ValueType.i64 }
+		.isize { ValueType.isize }
+		.u8, .char { ValueType.u8 }
+		.u16 { ValueType.u16 }
+		.u32 { ValueType.u32 }
+		.u64 { ValueType.u64 }
+		.usize { ValueType.usize }
+		.f32 { ValueType.f32 }
+		.f64 { ValueType.f64 }
+		.bool { ValueType.bool }
+		else { panic('(${@FILE_LINE}) cannot reinterpret to type "${target}" (not a primitive?)') }
+	}
+	return Value{
+		type:  t
+		value: v.value
+	}
+}
+
 pub fn (v Value) is_float() bool {
 	return v.type == .f32 || v.type == .f64
 }
