@@ -13,15 +13,9 @@ fn _wgetenv(name &u16) &u16 $foreign crt
 
 fn _wputenv(s &u16) int $foreign crt
 
-// getenv returns the `string` value of the environment variable named by `key`.
-// If the variable is not set, it returns an empty string `''`.
-fn getenv(key string, a mem.Allocator) string {
-  return getenv_opt(key, a) or { '' }
-}
-
-// getenv_opt returns the value of the environment variable named by `key`,
+// getenv returns the value of the environment variable named by `key`,
 // or `none` if the variable is not set.
-fn getenv_opt(key string, a mem.Allocator) ?string {
+fn getenv(key string, a mem.Allocator) ?string {
   $if @os.windows {
     s :: _wgetenv(key.to_wide())
     if s == nil {
@@ -38,6 +32,15 @@ fn getenv_opt(key string, a mem.Allocator) ?string {
   }
 }
 
+// issetenv returns `true` if the environment variable named `key` is set, `false` otherwise.
+fn issetenv(key string) bool {
+  $if @os.windows {
+    return _wgetenv(key.to_wide()) != nil
+  } $else {
+    return c_getenv(&char(key.str)) != nil
+  }
+}
+
 // setenv sets the environment variable `name` to `value`.
 // If `overwrite` is `false`, any existing `name` variable is left *unchanged*.
 fn setenv(name string, value string, overwrite bool) int {
@@ -46,7 +49,7 @@ fn setenv(name string, value string, overwrite bool) int {
     if overwrite {
       return _wputenv(format)
     }
-    if getenv(name, context.allocator).len == 0 {
+    if !issetenv(name) {
       return _wputenv(format)
     }
     return -1
