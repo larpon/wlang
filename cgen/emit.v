@@ -350,28 +350,61 @@ fn (mut g Gen) emit_fn(ident string, fe ast.FnExpr) {
 	}
 	pstr := if params.len == 0 { c_ty_void } else { params.join(', ') }
 	mut sig := '${ret} ${cname}(${pstr})'
+	mut ret_is_fnptr := false
 	if rt := fe.return_type {
 		rtr := g.resolve_type(rt).unwrap_alias()
 		if !rtr.is_ref() && rtr is types.FnType {
 			sig = g.fnptr_type(rtr, '${cname}(${pstr})')
+			ret_is_fnptr = true
 		}
 	}
 	g.protos.writeln('${sig};')
-	g.fns.writeln('${sig} {')
+
+	// `context` support
 	saved_ret := g.cur_ret
 	saved_scope := g.cur_scope
+	saved_uses_ctx := g.fn_uses_ctx
 	g.cur_ret = fe.return_type
 	g.cur_scope = key
+	g.fn_uses_ctx = false
 	g.indent = 1
+	mut body_b := strings.new_builder(256)
 	body := g.a.stmt(fe.body)
 	if body is ast.BlockStmt {
 		for sid in body.body {
-			g.gen_stmt(mut g.fns, sid)
+			g.gen_stmt(mut body_b, sid)
 		}
 	}
 	g.indent = 0
+	uses_ctx := g.fn_uses_ctx
 	g.cur_ret = saved_ret
 	g.cur_scope = saved_scope
+	g.fn_uses_ctx = saved_uses_ctx
+
+	if !uses_ctx || ret_is_fnptr {
+		g.fns.writeln('${sig} {')
+		g.fns.write_string(body_b.str())
+		g.fns.writeln('}')
+		return
+	}
+	body_name := '${cname}__ctx_body'
+	g.fns.writeln('static ${ret} ${body_name}(${pstr}) {')
+	g.fns.write_string(body_b.str())
+	g.fns.writeln('}')
+	mut call_args := []string{}
+	for p in fe.params {
+		call_args << mangle(c_prefix_var, p.ident)
+	}
+	g.fns.writeln('${sig} {')
+	g.fns.writeln('\t${c_ty_context} __fn_saved_ctx = ${c_ctx_global};')
+	if ret == c_ty_void {
+		g.fns.writeln('\t${body_name}(${call_args.join(', ')});')
+		g.fns.writeln('\t${c_ctx_global} = __fn_saved_ctx;')
+	} else {
+		g.fns.writeln('\t${ret} __fn_ret = ${body_name}(${call_args.join(', ')});')
+		g.fns.writeln('\t${c_ctx_global} = __fn_saved_ctx;')
+		g.fns.writeln('\treturn __fn_ret;')
+	}
 	g.fns.writeln('}')
 }
 
@@ -437,6 +470,7 @@ fn (mut g Gen) gen_stmt(mut b strings.Builder, id ast.StmtId) {
 			g.line(mut b, 'if (!(${s})) { fprintf(stderr, "W assert failed\\n"); exit(1); }')
 		}
 		ast.ContextPushStmt {
+			g.fn_uses_ctx = true
 			g.line(mut b, '{ ${c_ty_context} __saved_ctx = ${c_ctx_global};')
 			g.indent++
 			g.gen_stmt(mut b, stmt.body)

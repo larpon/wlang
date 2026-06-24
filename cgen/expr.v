@@ -24,6 +24,7 @@ fn (mut g Gen) gen_expr(id ast.ExprId) string {
 			g.gen_ident(e)
 		}
 		ast.ContextExpr {
+			g.fn_uses_ctx = true
 			c_ctx_global
 		}
 		ast.GroupExpr {

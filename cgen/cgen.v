@@ -31,12 +31,13 @@ mut:
 	init_b   strings.Builder = strings.new_builder(1024) // program body (runs in main)
 	pending  strings.Builder = strings.new_builder(256) // C statements to emit before the statement currently being built (e.g. an `or { }` / `!` unwrap)
 
-	indent    int
-	tmp       int
-	fn_keys   map[string]bool // set of all function scope_id() keys
-	emitted   map[string]bool // structs/enums already emitted
-	cur_ret   ?types.Type     // return type of the function currently being emitted
-	cur_scope string          // current scope id
+	indent      int
+	tmp         int
+	fn_keys     map[string]bool // set of all function scope_id() keys
+	emitted     map[string]bool // structs/enums already emitted
+	cur_ret     ?types.Type     // return type of the function currently being emitted
+	cur_scope   string          // current scope id
+	fn_uses_ctx bool            // set while emitting a function body that touches `context`
 
 	module_store []ast.AST  // owns the module ASTs copied out of facts.modules
 	all_asts     []&ast.AST // main AST + every module AST
