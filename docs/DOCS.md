@@ -80,3 +80,110 @@ cmd/w -d flag run path/to/file.w
 cmd/w -d key=value run path/to/file.w
 ```
 
+## Comments
+
+W has both line and block comments:
+
+```w
+// This is a comment.
+x := 1 // It can sit after code too.
+/* This is also a comment /* nested blocks are supported also */ */
+```
+
+## Functions
+
+A function is declared with `fn`, a name, a parameter list and an optional return type. A parameter
+is written as `<name> <type>`. If there is no return type, the function returns nothing ("void").
+
+```w
+fn add(a int, b int) int {
+  return a + b
+}
+
+fn greet(name string) {
+  println('Hello, ' + name)
+}
+```
+
+A function with no `return` value just runs to its end.
+
+W functions return a single value.
+
+### Methods
+
+A method is a function with a receiver written in parentheses before the name. A value receiver gets
+a copy. A reference receiver (`&Type`) gets a pointer, so changes through it affect the original.
+
+```w
+struct Point {
+  x int
+  y int
+}
+
+// pass-by-value receiver. Works on a copy
+fn (p Point) sum() int {
+  return p.x + p.y
+}
+
+// pass-by-reference receiver. Mutates the original
+fn (p &Point) set_x(x int) {
+  p.x = x
+}
+```
+
+There is usually very few cases where you should pass a receiver by-value...
+
+When you call a method with dot syntax, the receiver is passed for you:
+
+```w
+p := &Point{x: 1, y: 2}
+p.set_x(10)
+println(p.sum().str()) // 12
+```
+
+### Functions as values
+
+Functions are (constant) values. You can store one in a variable or pass it to another function.
+
+```w
+twice :: fn(f fn() int) int {
+  return f() * 2
+}
+
+five :: fn() int { return 5 }
+println(twice(five).str()) // 10
+```
+
+## Variables
+
+W has two simple declaration forms:
+
+- `:=` declares a *mutable* variable you can reassign later.
+- `::` declares an *immutable* constant. Its value is fixed and known at compile time.
+
+```w
+x := 10   // variable
+x = 20    // reassign with =
+
+pi :: 3.14 // constant, cannot be reassigned
+// pi = 2.21 // ERROR
+```
+
+You can give an explicit type by putting it between two colons:
+
+```w
+count :u8: 1
+ptr   :&Point: nil
+flag  :bool: true
+```
+
+... or via casts:
+
+```w
+count :: u8(1)
+```
+
+
+This `name :type: value` form is how you tell W what type a literal or variable is when W cannot guess it, for example when
+assigning `nil` to a pointer.
+
