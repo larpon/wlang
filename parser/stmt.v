@@ -1592,7 +1592,7 @@ fn (mut p Parser) c_block(lib string, body string, pos w.Pos) {
 			p.facts.record_c_flag(.line, lib, line)
 			continue
 		}
-		p.error('(${@FILE_LINE}) unexpected directive in `\$c ${lib}` block: `${line}`',
+		p.error('(${@FILE_LINE}) unexpected entry in `\$c ${lib}` block: `${line}`',
 			pos:     pos
 			details: w.Details{
 				text: 'a `\$c` block accepts only `#include`/`#define`/... lines and `\$flag .c`/`\$flag .ld`'
