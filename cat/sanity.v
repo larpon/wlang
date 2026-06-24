@@ -31,7 +31,7 @@ fn (mut c Cat) sanity_check_c_ffi_flags(mut code_ast ast.AST) {
 		c.error_type(mut code_ast, 'C target: `\$foreign` library `${lib}` is used but no C `\$flag` is set for it',
 			pos:     used[lib]
 			details: w.Details{
-				text: 'add a flag for `${lib}`, e.g. `\$flag .c-ld ${lib} #flag -l<name>` (link) or `\$flag .c ${lib} #include <...>`'
+				text: 'add a `\$c ${lib} { ... }` block, e.g. `\$c ${lib} { \$flag .ld -l<name> }` (link) or `\$c ${lib} { #include <...> }`'
 			}
 		)
 	}

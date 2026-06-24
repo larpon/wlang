@@ -60,7 +60,6 @@ runtime string interpolation should not be done in the VM. add a CAT rewrite/des
 
 ### Next up TODO
 
-* implement struct spread via `...`
 * add tests for os.get/(un)setenv ...
 * port os.getenv_opt and make it getenv (no need for the _opt)
 * C backend get c_known_diff list down
@@ -74,7 +73,6 @@ runtime string interpolation should not be done in the VM. add a CAT rewrite/des
 * enforce wrapping of `$foreign` functions (e.g. `fn SDL_Init(flags u32) bool $foreign libsdl` -> `error: foreign functions like "SDL_Init" can only be used in the file they are declared. Make a W wrapper of the function to use it outside the file`)
 * consider `push-context` (kebab if multi word builtin command)
 * docs generator
-
 * Struct spread/copy: `In{ ...x; change: <expr> }`
 
 * Make sanity checks for orphaned AST nodes (likely happening during CAT comptime/rewrites).
