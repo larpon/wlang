@@ -52,6 +52,36 @@ mut:
 	global_types        map[string]types.Type // ident -> type for top-level globals (persists across functions)
 	ref_params          map[string]bool       // params declared as value map/array but passed as a C pointer (W reference types)
 	used_foreign_libs   map[string]bool       // FFI libraries whose `$foreign` symbols are actually emitted
+	declared_scopes     []map[string]bool     // C var names declared per open C scope
+}
+
+// push_scope opens a new C variable scope (entering a `{ }` block).
+fn (mut g Gen) push_scope() {
+	g.declared_scopes << map[string]bool{}
+}
+
+// pop_scope closes the innermost C variable scope.
+fn (mut g Gen) pop_scope() {
+	if g.declared_scopes.len > 0 {
+		g.declared_scopes.delete_last()
+	}
+}
+
+// is_declared returns whether `name` is already declared in any open C scope.
+fn (g &Gen) is_declared(name string) bool {
+	for sc in g.declared_scopes {
+		if name in sc {
+			return true
+		}
+	}
+	return false
+}
+
+fn (mut g Gen) mark_declared(name string) {
+	if g.declared_scopes.len == 0 {
+		g.declared_scopes << map[string]bool{}
+	}
+	g.declared_scopes[g.declared_scopes.len - 1][name] = true
 }
 
 // ForeignVar is an `x :T: $foreign <lib> [fn] '<sym>'` extern binding.
@@ -196,6 +226,7 @@ fn (mut g Gen) run() CResult {
 
 	// Modules first so their globals init before main, then:
 	// Functions, globals and program body etc.
+	g.declared_scopes = [map[string]bool{}] // script/main top-level scope (`emit_fn` saves/restores its own)
 	for ai in g.all_asts {
 		unsafe {
 			g.a = ai

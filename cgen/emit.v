@@ -368,6 +368,11 @@ fn (mut g Gen) emit_fn(ident string, fe ast.FnExpr) {
 	g.cur_scope = key
 	g.fn_uses_ctx = false
 	g.indent = 1
+	saved_scopes := g.declared_scopes
+	g.declared_scopes = [map[string]bool{}]
+	for p in fe.params {
+		g.mark_declared(mangle(c_prefix_var, p.ident))
+	}
 	mut body_b := strings.new_builder(256)
 	body := g.a.stmt(fe.body)
 	if body is ast.BlockStmt {
@@ -375,6 +380,7 @@ fn (mut g Gen) emit_fn(ident string, fe ast.FnExpr) {
 			g.gen_stmt(mut body_b, sid)
 		}
 	}
+	g.declared_scopes = saved_scopes
 	g.indent = 0
 	uses_ctx := g.fn_uses_ctx
 	g.cur_ret = saved_ret
@@ -415,11 +421,13 @@ fn (mut g Gen) gen_stmt(mut b strings.Builder, id ast.StmtId) {
 			if stmt.is_scoped {
 				g.line(mut b, '{')
 				g.indent++
+				g.push_scope()
 			}
 			for sid in stmt.body {
 				g.gen_stmt(mut b, sid)
 			}
 			if stmt.is_scoped {
+				g.pop_scope()
 				g.indent--
 				g.line(mut b, '}')
 			}
@@ -540,13 +548,23 @@ fn (mut g Gen) gen_decl_stmt(mut b strings.Builder, s ast.DeclStmt) {
 	if !t.is_unknown() {
 		g.local_types[s.ident] = t
 	}
+	// TODO: fix this, or add error W allows re`:=` of a name in the same scope. Should NOT reuse the existing C variable
+	already := g.is_declared(name)
 	if s.value == ast.c_nothing {
-		g.line(mut b, '${g.c_decl(t, name)};')
+		if !already {
+			g.mark_declared(name)
+			g.line(mut b, '${g.c_decl(t, name)};')
+		}
 		return
 	}
 	val_s := g.gen_expr(s.value)
 	g.flush_pending(mut b)
-	g.line(mut b, '${g.c_decl(t, name)} = ${val_s};')
+	if already {
+		g.line(mut b, '${name} = ${val_s};')
+	} else {
+		g.mark_declared(name)
+		g.line(mut b, '${g.c_decl(t, name)} = ${val_s};')
+	}
 }
 
 fn (mut g Gen) gen_if(mut b strings.Builder, e ast.IfExpr, assign_to string) {
@@ -579,6 +597,10 @@ fn (mut g Gen) gen_if(mut b strings.Builder, e ast.IfExpr, assign_to string) {
 // gen_branch_body emits a branch block. When `assign_to` is set, the branch's trailing
 // expression value is assigned to it (if-expression form).
 fn (mut g Gen) gen_branch_body(mut b strings.Builder, body_id ast.StmtId, assign_to string) {
+	g.push_scope()
+	defer {
+		g.pop_scope()
+	}
 	body := g.a.stmt(body_id)
 	if assign_to == '' {
 		g.gen_stmt(mut b, body_id)
@@ -691,6 +713,10 @@ fn (mut g Gen) gen_for(mut b strings.Builder, s ast.ForStmt) {
 }
 
 fn (mut g Gen) gen_for_body(mut b strings.Builder, body_id ast.StmtId) {
+	g.push_scope()
+	defer {
+		g.pop_scope()
+	}
 	body := g.a.stmt(body_id)
 	if body is ast.BlockStmt {
 		for sid in body.body {

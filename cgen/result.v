@@ -93,6 +93,7 @@ fn (mut g Gen) try_unwrap_decl(mut b strings.Builder, s ast.DeclStmt) bool {
 	mut name := mangle(c_prefix_var, s.ident)
 	is_ignore := s.ident == '_'
 	if !is_ignore {
+		g.mark_declared(name)
 		g.line(mut b, '${g.c_decl(inner, name)};')
 	} else {
 		name = '(void)0'

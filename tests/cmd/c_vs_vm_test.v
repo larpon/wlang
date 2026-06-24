@@ -24,7 +24,6 @@ const c_known_diff = [
 	// Other, mixed problems:
 	'tests/cmd/w/errors/amp_on_struct_init_in_call.w',
 	'tests/cmd/w/errors/assert_non_bool.w',
-	'tests/cmd/w/map_pure.w',
 	'tests/cmd/w/programs/array_print.w',
 	'tests/cmd/w/programs/if_expr.w',
 	'tests/cmd/w/scripts/alias_ref_to_primitive_nil.w',
