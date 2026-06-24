@@ -188,12 +188,34 @@ fn (mut g Gen) stringify(id ast.ExprId) string {
 	return g.gen_expr(id)
 }
 
+fn (g &Gen) amp_depth(e ast.PrefixExpr) (int, ast.ExprId) {
+	mut depth := 1
+	mut cur_id := e.right
+	for {
+		ce := g.a.expr(cur_id)
+		if ce is ast.PrefixExpr && ce.operator.lexeme == '&' {
+			depth += 1
+			cur_id = ce.right
+			continue
+		}
+		break
+	}
+	return depth, cur_id
+}
+
 fn (mut g Gen) gen_prefix(e ast.PrefixExpr) string {
 	op := match e.operator.lexeme {
 		'not' { '!' }
 		else { e.operator.lexeme }
 	}
 	right := g.a.expr(e.right)
+	// `&&ident`, `&&&&ident`, ... N derefs (even depth 2N)
+	if e.operator.lexeme == '&' {
+		depth, inner_id := g.amp_depth(e)
+		if depth % 2 == 0 && g.a.expr(inner_id) is ast.IdentExpr {
+			return '(${'*'.repeat(depth / 2)}${g.gen_expr(inner_id)})'
+		}
+	}
 	// `&p` where p is a value map/array param we forced to a C pointer: the pointer IS the "address of the map/array"
 	// the desugar wants, so emit `p` (not `&p`).
 	if e.operator.lexeme == '&' && right is ast.IdentExpr && g.ref_params[right.value] {

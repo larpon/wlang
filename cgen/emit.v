@@ -69,10 +69,27 @@ fn (mut g Gen) infer(id ast.ExprId) types.Type {
 		}
 		ast.PrefixExpr {
 			match e.operator.lexeme {
-				'*' { return g.infer(e.right).unref() }
-				'&' { return g.infer(e.right).ref() }
-				'!' { return types.Type(types.primitive(.bool)) }
-				else { return g.infer(e.right) }
+				'*' {
+					return g.infer(e.right).unref()
+				}
+				'&' {
+					// `&&ident`, `&&&&ident`, ... N derefs (even depth 2N)
+					depth, inner_id := g.amp_depth(e)
+					if depth % 2 == 0 {
+						mut t := g.infer(inner_id)
+						for _ in 0 .. depth / 2 {
+							t = t.unref()
+						}
+						return t
+					}
+					return g.infer(e.right).ref()
+				}
+				'!' {
+					return types.Type(types.primitive(.bool))
+				}
+				else {
+					return g.infer(e.right)
+				}
 			}
 		}
 		ast.InfixExpr {
