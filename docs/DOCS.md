@@ -187,3 +187,191 @@ count :: u8(1)
 This `name :type: value` form is how you tell W what type a literal or variable is when W cannot guess it, for example when
 assigning `nil` to a pointer.
 
+## Types
+
+### Primitive types
+
+```
+bool
+
+string  rune
+
+i8  i16  i32  i64  int  isize
+u8  u16  u32  u64  usize  char
+
+f32  f64
+```
+
+`int` is the default integer type. `char` is an unsigned 8-bit byte type used mostly with C
+functions. `isize`/`usize` are pointer sized integers.
+
+You convert between types with a function style cast, `Type(value)`:
+
+```w
+a := 65
+b := u8(a)
+c := f64(a)
+d := i16(-1)
+```
+
+Casting a float to an integer truncates toward zero.
+
+### Numbers
+
+Integer literals can use different bases and underscores for readability:
+
+```w
+dec := 1_000_000
+hex := 0xff_ff // or 0xFFFF
+oct := 0o17
+bin := 0b1010
+```
+
+Floats support scientific notation:
+
+```w
+a := 1e6
+b := 1.5e2
+c := 2.5E+4
+d := 1e-3
+```
+
+### Strings
+
+A string is a sequence of bytes. String literals use single or double quotes. Both support escape
+sequences (`\n`, `\t`, `\r`, `\\`, `\"`, `\'`, `\0`).
+
+```w
+a := 'hello'
+b := "world"
+c := 'line one\nline two'
+```
+
+Strings are immutable. `s.len` gives the length (a `u32`), and `s.str` is the raw (C style,
+NULL terminated) byte pointer.
+
+W has no `${}` interpolation yet (WIP). Build strings with `+`. The `+` operator turns non-string operands
+into their string form automatically:
+
+```w
+n := 42
+println('the answer is ' + n) // the answer is 42
+```
+
+Common string methods (some take a trailing allocator, see
+[Memory management](#memory-management)):
+
+```w
+s := 'Hello'
+s.len            // length in bytes (u32)
+s.is_empty()     // true if empty
+s.at(0)          // byte at index 0
+s.int()          // parse to int ('0x1A'.int() == 26)
+s.index_u8(`l`)  // index of a byte, or -1
+s.contains_u8(`l`)
+s.starts_with('He')
+s.ends_with('lo')
+s.substr(0, 3, alloc)
+s.clone(alloc)
+s.to_upper(alloc)
+s.to_lower(alloc)
+s.repeat(3, alloc)
+```
+
+For C interop there is a C string literal with a `c` prefix:
+
+```w
+p := c'/some/path'
+```
+
+### Runes
+
+A `rune` is a Unicode code point. It is an alias for `u32`. Rune literals use backticks:
+
+```w
+r := `A`
+e := `🎉`
+r.length_in_bytes() // number of UTF-8 bytes
+```
+
+### `.str()` on values
+
+Most builtin types have a `.str()` method that returns their string form, and integers also have
+`.hex()`:
+
+```w
+(42).str()      // '42'
+true.str()      // 'true'
+u8(255).hex()   // 'ff'
+```
+
+### Arrays
+
+A dynamic array is written `[]Type{}`, or as a literal `[1, 2, 3]`:
+
+```w
+a := []int{}
+a << 1          // push with <<
+a << 2
+println(a.len.str())  // 2
+println(a[0].str())   // 1
+```
+
+The `[]Type{...}` form accepts optional keys `len`, `cap`, `init` and `allocator`:
+
+```w
+b := []int{len: 10, cap: 100, init: 42}
+```
+
+This reserves `cap`, sets the length to `len`, and fills the first `len` slots with `init` (or the
+type's default value when `init` is left out).
+
+Array methods:
+
+```w
+a << x          // push value to a
+a.insert(0, x)  // insert at index, shift the rest right
+a.delete(0)     // remove at index, shift the rest left
+last := a.pop() // remove and return the last element
+a.len
+a.cap
+```
+
+Fixed-size arrays are written `[N]Type{}` or `[1, 2, 3]` (if type hinted):
+
+```w
+fa := [5]int{init: -1}
+fae :[4]int= [1, 2, 3, 4]
+```
+
+Arrays can nest:
+
+```w
+m := [[1, 2], [3, 4]]
+m[0] << 99
+```
+
+### Maps
+
+A map literal is `#{key: value}` and a map type is `#[Key]Value`:
+
+```w
+m := #{1: 10, 2: 20}
+m[3] = 30           // insert / assign
+println(m[1].str()) // 10
+println(m.len.str())
+m.delete(2)        // remove a key
+
+assert 1 in m      // key test
+assert 5 !in m
+```
+
+`in` and `!in` are map key tests. They are used as a standalone expression (as above).
+
+Keys are typically integers or strings. Maps can nest:
+
+```w
+mm := #{1: #{2: 3}}
+println(mm[1][2].str()) // 3
+```
+
