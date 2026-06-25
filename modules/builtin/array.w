@@ -146,3 +146,12 @@ fn (a &array) pop() &void {
 	a.len = a.len - 1
 	return __array_get_unsafe(a, a.len)
 }
+
+fn (a &array) free() {
+	if a.data != nil {
+		a.allocator.free(a.data)
+		a.data = nil
+	}
+	a.len = 0
+	a.cap = 0
+}
