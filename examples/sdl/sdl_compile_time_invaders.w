@@ -11,6 +11,11 @@
 // Compile `w` with `-d code_what_time` to see that code runs in compile time section
 
 libsdl :: $library './libSDL3.so'
+$c libsdl {
+	#include <SDL3/SDL.h>
+	$flag .ld -lSDL3
+}
+
 libc :: $system_library 'libc'
 
 struct SDL_Window {}
@@ -116,7 +121,7 @@ fn compile_time_invaders() int {
 	kills := 0
 	remaining := enemy_count
 	fire_was := false
-	prev_mx :f32: -1.0
+	prev_mx :f32= -1.0
 
 	keys := SDL_GetKeyboardState(nil)
 	start := SDL_GetTicks()
@@ -312,9 +317,9 @@ fn compile_time_invaders() int {
 	return kills
 }
 
-kills :: $run compile_time_invaders()
+amount_killed :: $run compile_time_invaders()
 
-$if kills == 0 {
+$if amount_killed == 0 {
 	$error('MISSION FAILED: The invaders win. Destroy all invaders or survive until time runs out to compile this program.')
 }
 
