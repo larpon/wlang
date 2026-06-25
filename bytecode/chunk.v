@@ -90,6 +90,13 @@ pub fn (mut c Chunk) init() {
 	c.constants.clear()
 }
 
+pub fn (mut c Chunk) free() {
+	unsafe {
+		c.code.free()
+		c.constants.free()
+	}
+}
+
 pub fn (mut c Chunk) write(code u8) int {
 	c.code << code
 	return c.code.len - 1
