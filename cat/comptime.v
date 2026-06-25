@@ -1022,6 +1022,17 @@ fn (mut c Cat) comptime_const_expr_at(mut code_ast ast.AST, e ast.CompTimeConstE
 				value: if is_true { 'true' } else { 'false' }
 			})
 		}
+		'backend' {
+			is_true := match c.backend {
+				.vm { e.ident == 'vm' }
+				.c { e.ident == 'c' }
+			}
+			ast.Expr(ast.BasicLitExpr{
+				pos:   e.pos
+				kind:  .bool
+				value: if is_true { 'true' } else { 'false' }
+			})
+		}
 		'code' {
 			match e.ident {
 				'line' {
