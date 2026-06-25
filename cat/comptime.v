@@ -1193,7 +1193,9 @@ fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId)
 		mode:   .comptime
 	})
 
-	mut clone_body := []ast.StmtId{}
+	orig_body := code_ast.body
+	orig_stmts_len := code_ast.stmts.len
+	mut run_body := []ast.StmtId{}
 	for stmt_id in code_ast.body {
 		s := code_ast.stmt(stmt_id)
 		if is_runtime_only_stmt(code_ast, stmt_id) {
@@ -1204,26 +1206,24 @@ fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId)
 				continue
 			}
 		}
-		clone_body << stmt_id
-	}
-	mut code_ast_clone := ast.AST{
-		type:     code_ast.type
-		body:     clone_body
-		scope_id: code_ast.scope_id
-		exprs:    code_ast.exprs.clone()
-		stmts:    code_ast.stmts.clone()
+		run_body << stmt_id
 	}
 	for body_stmt_id in c.eval.body {
-		code_ast_clone.body << body_stmt_id
+		run_body << body_stmt_id
 	}
-	code_ast_clone.body << code_ast_clone.make_stmt(ast.ExprStmt{
+	run_body << code_ast.make_stmt(ast.ExprStmt{
 		expr: cond
 	})
+	code_ast.body = run_body
 	defer {
-		code_ast_clone.free()
+		code_ast.body = orig_body
+		unsafe {
+			run_body.free()
+			code_ast.stmts.trim(orig_stmts_len)
+		}
 	}
 	nc.init(.script)
-	nc.compile(code_ast_clone)!
+	nc.compile(code_ast)!
 	closure := bc.Closure{
 		fun: bc.Fn{
 			arity:      0
@@ -1362,36 +1362,35 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 				mode:   .comptime
 			})
 
-			mut clone_body := code_ast.body.filter(!is_runtime_only_stmt(code_ast, it))
-			mut code_ast_clone := ast.AST{
-				type:     code_ast.type
-				body:     clone_body
-				scope_id: code_ast.scope_id
-				exprs:    code_ast.exprs.clone()
-				stmts:    code_ast.stmts.clone()
-			}
-			code_ast_clone.body << code_ast_clone.make_stmt(ast.ExprStmt{
+			orig_body := code_ast.body
+			orig_stmts_len := code_ast.stmts.len
+			mut run_body := code_ast.body.filter(!is_runtime_only_stmt(code_ast, it))
+			run_body << code_ast.make_stmt(ast.ExprStmt{
 				expr: expr.expr // the call expr id
 			})
+			code_ast.body = run_body
 			defer {
-				code_ast_clone.free()
+				code_ast.body = orig_body
+				unsafe {
+					run_body.free()
+					code_ast.stmts.trim(orig_stmts_len)
+				}
 			}
 
 			nc.init(.script)
-			nc.compile(code_ast_clone)!
+			nc.compile(code_ast)!
 			num_locals := nc.get_peak_symbol_definitions()
-			chunk := nc.chunk()
 			name := match code_ast.type {
 				.program { w.c_program_fn_ident }
 				.module { w.c_module_fn_ident }
 			}
-			nc.shutdown()
 			func := bc.Fn{
 				arity:      0
-				chunk:      chunk
+				chunk:      nc.chunk()
 				name:       name
 				num_locals: num_locals
 			}
+			nc.shutdown()
 			closure := bc.Closure{
 				fun: func
 			}
@@ -1443,7 +1442,9 @@ fn (mut c Cat) comptime_eval_block_to_literal(mut code_ast ast.AST, result_expr 
 		memory: memory
 		mode:   .comptime
 	})
-	mut clone_body := []ast.StmtId{}
+	orig_body := code_ast.body
+	orig_stmts_len := code_ast.stmts.len
+	mut run_body := []ast.StmtId{}
 	for stmt_id in code_ast.body {
 		s := code_ast.stmt(stmt_id)
 		if s is ast.AssertStmt {
@@ -1452,42 +1453,38 @@ fn (mut c Cat) comptime_eval_block_to_literal(mut code_ast ast.AST, result_expr 
 		if s is ast.DeclStmt && s.ident == w.c_main_fn_ident {
 			continue
 		}
-		clone_body << stmt_id
-	}
-	mut code_ast_clone := ast.AST{
-		type:     code_ast.type
-		body:     clone_body
-		scope_id: code_ast.scope_id
-		exprs:    code_ast.exprs.clone()
-		stmts:    code_ast.stmts.clone()
+		run_body << stmt_id
 	}
 	for body_stmt_id in c.eval.body {
-		code_ast_clone.body << body_stmt_id
+		run_body << body_stmt_id
 	}
-	code_ast_clone.body << code_ast_clone.make_stmt(ast.ExprStmt{
+	run_body << code_ast.make_stmt(ast.ExprStmt{
 		expr: result_expr
 	})
+	code_ast.body = run_body
 	defer {
-		code_ast_clone.free()
+		code_ast.body = orig_body
+		unsafe {
+			run_body.free()
+			code_ast.stmts.trim(orig_stmts_len)
+		}
 	}
 
 	nc.init(.script)
-	nc.compile(code_ast_clone)!
+	nc.compile(code_ast)!
 	num_locals := nc.get_peak_symbol_definitions()
-	chunk := nc.chunk()
-	name := match code_ast.type {
-		.program { w.c_program_fn_ident }
-		.module { w.c_module_fn_ident }
-	}
-	nc.shutdown()
 	closure := bc.Closure{
 		fun: bc.Fn{
 			arity:      0
-			chunk:      chunk
-			name:       name
+			chunk:      nc.chunk()
+			name:       match code_ast.type {
+				.program { w.c_program_fn_ident }
+				.module { w.c_module_fn_ident }
+			}
 			num_locals: num_locals
 		}
 	}
+	nc.shutdown()
 	mut v := vm.make(wtrace: wtrace, facts: c.facts, memory: memory)
 	defer {
 		v.shutdown()
