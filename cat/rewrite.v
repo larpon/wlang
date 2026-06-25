@@ -1365,7 +1365,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	}
 	c.rewrite_print_calls(mut code_ast)
 
-	facts.access_table.free_deep()
+	facts.access_table.free()
 	facts.access_table = map[string]AccessTable{}
 	facts.vm_struct_method_index = map[string]int{}
 	c.const_keys = map[string]bool{}

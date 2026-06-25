@@ -107,7 +107,7 @@ pub fn (mat map[string]AccessTable) is_method_needed(method_scope_id string) boo
 	return false
 }
 
-pub fn (mut mat map[string]AccessTable) free_deep() {
+pub fn (mut mat map[string]AccessTable) free() {
 	for _, mut t in mat {
 		t.free()
 	}

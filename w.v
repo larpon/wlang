@@ -363,6 +363,13 @@ pub:
 	type      InputType
 }
 
+pub fn (mut i Input) free() {
+	unsafe {
+		// i.source.free()
+		i.buffer_u8.free()
+	}
+}
+
 pub fn (i &Input) to(input_type InputType) !Input {
 	match input_type {
 		.buffer_u8 {

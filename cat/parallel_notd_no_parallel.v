@@ -41,6 +41,7 @@ fn do_parse_job(job ParseJob) ParseJobResult {
 	wtrace := job.wtrace
 	mut l := lexer.make(input_id: job.input_id, buffer: input_u8.buffer_u8, wtrace: wtrace)
 	tokens := l.lex_all()
+	defer { unsafe { tokens.free() } }
 	if l.errors.len > 0 {
 		return ParseJobResult{
 			file_path: job.file_path

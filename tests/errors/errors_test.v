@@ -18,6 +18,7 @@ fn run_lexer(file string) ![]w.WError {
 
 	wtrace := w.make_trace(.run_time, 1)
 	mut facts := Facts.new()
+	defer { unsafe { facts.free() } }
 	input_id := facts.register_input(input)
 	input_u8 := input.to(.buffer_u8)!
 
@@ -28,6 +29,7 @@ fn run_lexer(file string) ![]w.WError {
 
 	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, wtrace: wtrace)
 	tokens := l.lex_all()
+	defer { unsafe { tokens.free() } }
 	if l.errors.len == 0 {
 		return error('expected errors, but lexing succeeded for "${file}"')
 	}
@@ -49,6 +51,7 @@ fn run_parser(file string) ![]w.WError {
 
 	wtrace := w.make_trace(.run_time, 1)
 	mut facts := Facts.new()
+	defer { unsafe { facts.free() } }
 	input_id := facts.register_input(input)
 	input_u8 := input.to(.buffer_u8)!
 
@@ -59,6 +62,7 @@ fn run_parser(file string) ![]w.WError {
 
 	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, wtrace: wtrace)
 	tokens := l.lex_all()
+	defer { unsafe { tokens.free() } }
 	if l.errors.len > 0 {
 		mut w_errors := ''
 		for error in l.errors {
@@ -101,7 +105,9 @@ fn run_cat(file string) ![]w.WError {
 
 	wtrace := w.make_trace(.run_time, 1)
 	mut facts := Facts.new()
+	defer { unsafe { facts.free() } }
 	mut acat := cat.make(facts: facts, wtrace: wtrace)
+	defer { unsafe { acat.free() } }
 
 	input_id := facts.register_input(input)
 	input_u8 := input.to(.buffer_u8)!
@@ -113,6 +119,7 @@ fn run_cat(file string) ![]w.WError {
 
 	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, wtrace: wtrace)
 	tokens := l.lex_all()
+	defer { unsafe { tokens.free() } }
 	if l.errors.len > 0 {
 		mut w_errors := ''
 		for error in l.errors {

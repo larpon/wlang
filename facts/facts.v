@@ -333,7 +333,7 @@ pub fn (mut f Facts) free() {
 		}
 		f.modules.free()
 		f.defines.free()
-		f.access_table.free_deep()
+		f.access_table.free()
 		f.vm_struct_method_index.free()
 		f.inputs.free()
 		free(f)
@@ -932,7 +932,7 @@ pub fn (mut f Facts) reset_for_pass(reset_options PassResetOptions) {
 		f.reset_key(counts: true)
 	}
 	f.solver.reset()
-	f.access_table.free_deep()
+	f.access_table.free()
 	f.access_table = map[string]AccessTable{}
 	f.vm_struct_method_index = map[string]int{}
 }

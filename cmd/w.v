@@ -514,6 +514,7 @@ fn format_w_file(path string) !string {
 
 	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8)
 	tokens := l.lex_all()
+	defer { unsafe { tokens.free() } }
 	if l.errors.len > 0 {
 		mut w_errors := ''
 		for error in l.errors {
@@ -528,7 +529,9 @@ fn format_w_file(path string) !string {
 		facts:  facts
 		mode:   .fmt
 	)
-	program := p.parse()!
+	// defer { unsafe { p.free() } }
+	program_ast := p.parse()!
+	defer { unsafe { program_ast.free() } }
 	if p.errors.len > 0 {
 		mut w_errors := ''
 		for error in p.errors {
@@ -538,7 +541,7 @@ fn format_w_file(path string) !string {
 	}
 
 	mut fmt := ast.Fmt{}
-	return fmt.format(program, l.buffer) + '\n'
+	return fmt.format(program_ast, l.buffer) + '\n'
 }
 
 // write_formatted rewrites `file` in place via a temporary file, keeping the original as `<file>.bak`.

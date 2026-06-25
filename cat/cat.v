@@ -57,6 +57,7 @@ pub mut:
 pub struct Cat {
 mut:
 	facts           &Facts
+	dead_facts      []&Facts
 	wtrace          w.Trace
 	comptime_calls  u16
 	comptime_stack  []ComptimeState
@@ -115,6 +116,12 @@ pub fn (mut c Cat) free() {
 		c.checker.touched_exprs.free()
 		c.checker.touched_stmts.free()
 		c.user_str_idents.free()
+		// TODO: does not work either:
+		// for df in c.dead_facts {
+		// 	// if df == c.facts { continue }
+		// 	df.free()
+		// 	free(df)
+		// }
 	}
 	c.module_solver.free()
 }

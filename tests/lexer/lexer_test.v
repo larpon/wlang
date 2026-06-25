@@ -11,8 +11,10 @@ fn run(file string) ! {
 		source: file
 		type:   .file
 	}
+	defer { unsafe { input.free() } }
 
 	mut facts := Facts.new()
+	defer { unsafe { facts.free() } }
 	input_id := facts.register_input(input)
 	input_u8 := input.to(.buffer_u8)!
 
@@ -23,6 +25,7 @@ fn run(file string) ! {
 
 	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8)
 	tokens := l.lex_all()
+	defer { unsafe { tokens.free() } }
 	if l.errors.len > 0 {
 		mut w_errors := ''
 		for error in l.errors {
@@ -37,11 +40,14 @@ fn test_inline_comment_at_eof() {
 		source: 'x := 1 // tail comment'
 		type:   .code
 	}
+	defer { unsafe { input.free() } }
 	mut facts := Facts.new()
+	defer { unsafe { facts.free() } }
 	input_id := facts.register_input(input)
 	input_u8 := input.to(.buffer_u8)!
 	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8)
 	tokens := l.lex_all()
+	defer { unsafe { tokens.free() } }
 	assert l.errors.len == 0, 'unexpected lexer errors: ${l.errors}'
 	comments := tokens.filter(it.kind == .comment)
 	assert comments.len == 1
@@ -53,11 +59,14 @@ fn test_block_comment_at_eof() {
 		source: 'x := 1 /* tail block comment */'
 		type:   .code
 	}
+	defer { unsafe { input.free() } }
 	mut facts := Facts.new()
+	defer { unsafe { facts.free() } }
 	input_id := facts.register_input(input)
 	input_u8 := input.to(.buffer_u8)!
 	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8)
 	tokens := l.lex_all()
+	defer { unsafe { tokens.free() } }
 	assert l.errors.len == 0, 'unexpected lexer errors: ${l.errors}'
 	comments := tokens.filter(it.kind == .comment)
 	assert comments.len == 1

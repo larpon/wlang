@@ -21,6 +21,7 @@ pub fn format_w(code string) !string {
 
 	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8)
 	tokens := l.lex_all()
+	defer { unsafe { tokens.free() } }
 	if l.errors.len > 0 {
 		mut w_errors := ''
 		for error in l.errors {
@@ -36,7 +37,8 @@ pub fn format_w(code string) !string {
 		mode:   .fmt
 	)
 
-	program := p.parse()!
+	program_ast := p.parse()!
+	defer { unsafe { program_ast.free() } }
 	if p.errors.len > 0 {
 		mut w_errors := ''
 		for error in p.errors {
@@ -45,7 +47,7 @@ pub fn format_w(code string) !string {
 		return error(w_errors.trim('\n'))
 	}
 
-	return ast.Fmt.format(program, l.buffer)
+	return ast.Fmt.format(program_ast, l.buffer)
 }
 
 @[params]

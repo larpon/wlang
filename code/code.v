@@ -89,6 +89,13 @@ pub fn compile(config Config) !(Closure, &Facts, &vm.Memory) {
 
 	input_id := facts.register_input(config.input)
 	input_u8 := config.input.to(.buffer_u8)!
+	// TODO: maybe add to Config option for *what* to free?
+	defer {
+		unsafe {
+			mut input := config.input
+			input.free()
+		}
+	}
 
 	$if dump_source ? {
 		eprintln('${wtrace.indent('>')} code compile source code:')
@@ -179,6 +186,7 @@ pub fn compile(config Config) !(Closure, &Facts, &vm.Memory) {
 pub fn transpile_c(config Config) !cgen.CResult {
 	wtrace := w.make_trace(.compile_time, 1)
 	mut facts := Facts.new()
+	defer { unsafe { facts.free() } }
 	facts.defines = config.defines.clone()
 	// The C backend links against libs directly and never use the V GC shim symbols.
 	facts.defines['no_v_gc_shim'] = 'true'
@@ -192,6 +200,7 @@ pub fn transpile_c(config Config) !cgen.CResult {
 
 	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, wtrace: wtrace)
 	tokens := l.lex_all()
+	defer { unsafe { tokens.free() } }
 	if l.errors.len > 0 {
 		mut w_errors := ''
 		for error in l.errors {
@@ -205,7 +214,9 @@ pub fn transpile_c(config Config) !cgen.CResult {
 	acat.pre_parse(tokens, cat.PreParseConfig{ include_builtin: true, parallel: false })!
 
 	mut p := parser.make(wtrace: wtrace, tokens: tokens, buffer: input_u8.buffer_u8, facts: facts)
+	// NOTE: fails some tests: defer { unsafe { p.free() } }
 	mut code_ast := p.parse()!
+	defer { unsafe { code_ast.free() } }
 	if p.errors.len > 0 {
 		mut w_errors := ''
 		for error in p.errors {
@@ -215,6 +226,7 @@ pub fn transpile_c(config Config) !cgen.CResult {
 	}
 
 	acat.finalize(mut code_ast, config.to_finalize_config())!
+	// NOTE: fails some tests: defer { unsafe { acat.free() } }
 	if code_ast.has_errors() {
 		mut w_errors := ''
 		for error in code_ast.errors {

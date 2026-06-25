@@ -42,11 +42,14 @@ fn compile_w_source(src string) !CompileResult {
 	wtrace := w.make_trace(.compile_time, 1)
 	mut facts := Facts.new()
 	mut acat := cat.make(facts: facts, wtrace: wtrace)
+	defer { unsafe { acat.free() } }
 	input_id := facts.register_input(input)
 	input_u8 := input.to(.buffer_u8)!
+	defer { unsafe { input.free() } }
 
 	mut l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, wtrace: wtrace)
 	tokens := l.lex_all()
+	defer { unsafe { tokens.free() } }
 	if l.errors.len > 0 {
 		return error('lexer errors: ${l.errors.len} error(s)')
 	}

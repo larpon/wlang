@@ -56,6 +56,7 @@ pub fn (mut a AST) init_pools() {
 
 pub fn (mut a AST) free() {
 	unsafe {
+		// TODO: can/should these be "deep" freed?
 		a.exprs.free()
 		a.stmts.free()
 		a.body.free()

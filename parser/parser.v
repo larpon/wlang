@@ -70,6 +70,10 @@ pub mut:
 	attributes      [4]ast.Attribute
 }
 
+pub fn (mut s State) free() {
+	unsafe { s.free() }
+}
+
 pub struct Parser {
 pub:
 	config Config
@@ -87,6 +91,15 @@ pub mut:
 	ast    ast.AST
 	facts  &Facts = unsafe { nil }
 	errors []w.WError
+}
+
+pub fn (mut p Parser) free() {
+	unsafe {
+		p.state.free()
+		p.ignore.free()
+		p.prefix_lu.free()
+		p.infix_lu.free()
+	}
 }
 
 fn (mut p Parser) init() {
