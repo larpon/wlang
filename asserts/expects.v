@@ -146,12 +146,19 @@ pub fn interpret_code(source string, config InterpretCodeConfig) !bc.Value {
 		source: source
 		type:   .code
 	}
+	defer { unsafe { input.free() } }
 	r, v, facts := code.interpret(
 		vm_config: vm.Config{
 			std: config.std
 		}
 		input:     input
 	) or { return error('code interpret failed: ${err.msg()}') }
+	defer {
+		unsafe {
+			// TODO: v.shutdown(facts: facts) // needs Value.clone() see below
+			facts.free()
+		}
+	}
 	if v.errors.len > 0 {
 		mut w_errors := ''
 		for error in v.errors {

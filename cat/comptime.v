@@ -434,13 +434,14 @@ fn (mut c Cat) lex_parse_and_merge(mut code_ast ast.AST, input w.Input, opts Lex
 		input_id: input_id
 		buffer:   input_u8.buffer_u8
 	)
-	tokens := l.lex_all()
+	mut tokens := l.lex_all()
 	defer { unsafe { tokens.free() } }
 	if l.errors.len > 0 {
 		mut e := ''
 		for it in l.errors {
 			e += errors.pretty(c.facts, it) + '\n'
 		}
+		unsafe { tokens.free() }
 		return error('(${@FILE_LINE}) ${opts.label}: ${e.trim('\n')}')
 	}
 

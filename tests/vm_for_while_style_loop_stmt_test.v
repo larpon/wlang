@@ -14,10 +14,10 @@ const m = &vm.Memory{}
 fn test_chunk_state_of_for_while_style_loop() {
 	code := 'i := 0; for i < 10 { assert i < 10; i++ }'
 	mut av, acl, facts := asserts.compile_code(code)!
+	defer { av.shutdown(facts: facts) }
 
 	offset := asserts.context_init_offset(acl.fun.chunk)
 	const_offset := asserts.context_init_constants_count(acl.fun.chunk)
-
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
 	assert acl.fun.chunk.code.len == offset + 52

@@ -5,7 +5,7 @@ module vm
 import os
 import w
 import w.ast
-import w.facts { Facts }
+import w.facts as _ { Facts }
 import w.bytecode as bc
 
 $if time_vm ? || time_vm_run ? || time_all ? {
@@ -209,7 +209,13 @@ pub fn (mut v VM) reset() {
 	v.last_pop = bc.c_nil_value
 }
 
-pub fn (mut v VM) shutdown() {
+@[params]
+pub struct ShutdownConfig {
+pub:
+	facts &Facts = unsafe { nil }
+}
+
+pub fn (mut v VM) shutdown(config ShutdownConfig) {
 	v.free_addr_of_entries()
 	v.init()
 	v.memory_ptr.shutdown()
@@ -219,6 +225,10 @@ pub fn (mut v VM) shutdown() {
 		v.writeback_queue.free()
 		v.addr_of_globals.free()
 		v.free_pool.free()
+		if config.facts != nil {
+			mut f := config.facts
+			f.free()
+		}
 	}
 }
 
