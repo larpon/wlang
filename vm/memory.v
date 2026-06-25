@@ -42,6 +42,8 @@ pub fn (mut m Memory) shutdown() {
 		m.reclaim_unmarked()
 		m.marked.free()
 		m.blocks.free()
+		m.sweep_alive_data.free()
+		m.cstrings.free()
 	}
 	// m.blocks.clear()
 }
