@@ -911,7 +911,8 @@ fn (mut c Cat) collect_const_keys(ast_ &ast.AST) {
 	for stmt_id in ast_.body {
 		stmt := ast_.stmt(stmt_id)
 		if stmt is ast.DeclStmt {
-			if ast_.expr(stmt.value) is ast.BasicLitExpr {
+			value := ast_.expr(stmt.value)
+			if value is ast.BasicLitExpr || value is ast.ArrayInitExpr {
 				c.const_keys['${stmt.scope_id}.${stmt.ident}'] = true
 			}
 		}

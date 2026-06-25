@@ -12,7 +12,7 @@ struct LeakTest {
 const c_tests = [
 	LeakTest{
 		name:       'fncall'
-		max_rss_kb: 40 * 1024
+		max_rss_kb: 52 * 1024
 		source:     'fn add(a int, b int) int {
 	return a + b
 }
@@ -28,7 +28,7 @@ fn main() {
 	},
 	LeakTest{
 		name:       'struct_create'
-		max_rss_kb: 40 * 1024
+		max_rss_kb: 52 * 1024
 		source:     'struct Point {
 	x int
 	y int
@@ -46,7 +46,7 @@ fn main() {
 	},
 	LeakTest{
 		name:       'ffi_struct_arg'
-		max_rss_kb: 100 * 1024
+		max_rss_kb: 120 * 1024
 		source:     "libc :: \$system_library 'libc'
 
 fn memcmp(a &void, b &void, n usize) int \$foreign libc

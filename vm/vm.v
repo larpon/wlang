@@ -1539,14 +1539,24 @@ pub fn (mut v VM) execute() !Result {
 	return .unknown
 }
 
+// TODO: make this a method and give it a better name?
+// index_int returns `index` as an `int`
+fn index_int(index bc.Value) ?int {
+	return match index.type {
+		.int, .i8, .i16, .i32, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .rune {
+			int(bc.numeric_to_i64(index))
+		}
+		else {
+			none
+		}
+	}
+}
+
 pub fn (mut v VM) execute_index_expr(left bc.Value, index bc.Value) ! {
 	match left.type {
 		.fixed_array {
-			if index.type != .int {
-				return error('fixed-size array index must be an integer')
-			}
+			idx := index_int(index) or { return error('fixed-size array index must be an integer') }
 			fa := left.as_fixed_array()
-			idx := index.as_int()
 			if idx < 0 || idx >= fa.elements.len {
 				return error('fixed-size array index ${idx} out of range 0..${fa.elements.len}')
 			}
@@ -1556,7 +1566,7 @@ pub fn (mut v VM) execute_index_expr(left bc.Value, index bc.Value) ! {
 		.struct {
 			st := left.as_struct()
 			if st.is_builtin_complex_type(.array) {
-				if index.type == .int {
+				if idx_val := index_int(index) {
 					data_val := st.get_field(w.c_array_data_field) or {
 						return error('array struct missing "${w.c_array_data_field}" field')
 					}
@@ -1575,7 +1585,7 @@ pub fn (mut v VM) execute_index_expr(left bc.Value, index bc.Value) ! {
 							return error('array struct missing "${w.c_array_len_field}" field')
 						}
 						if elem_size_val.type == .int && arr_len_val.type == .int {
-							idx := index.as_int()
+							idx := idx_val
 							if idx < 0 || idx >= arr_len_val.as_int() {
 								return error('array index ${idx} out of range 0..${arr_len_val.as_int()}')
 							}
@@ -1608,18 +1618,16 @@ pub fn (mut v VM) execute_index_expr(left bc.Value, index bc.Value) ! {
 			if lp.addr == 0 {
 				return error('index on null pointer')
 			}
-			if index.type == .int {
+			if idx := index_int(index) {
 				heap_val := dereference_pointer(lp)
 				if heap_val.type == .fixed_array {
 					hfa := heap_val.as_fixed_array()
-					idx := index.as_int()
 					if idx < 0 || idx >= hfa.elements.len {
 						return error('fixed-size array index ${idx} out of range 0..${hfa.elements.len}')
 					}
 					v.stack_push(hfa.elements[idx])
 					return
 				}
-				idx := index.as_int()
 				// Typed pointers (`&u16`, `&int`, ...) index by element size, like V/C
 				// Untyped `&void` (`primitive_c_size` returns `none`) use byte access
 				if esize := primitive_c_size(lp.type) {

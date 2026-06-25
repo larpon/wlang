@@ -112,6 +112,9 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 							return error('(${@FILE_LINE}) CompTimeStmt "${stmt.ident}" failed: ${err.msg()}')
 						}
 						code_ast.body << loaded_ids
+						for lid in loaded_ids {
+							c.track_top_level_deps(code_ast, lid)
+						}
 						code_ast.delete_stmt(stmt_id)
 					}
 					.import {

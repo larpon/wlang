@@ -1,8 +1,7 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import mem
-
-// $import strconv // for -> ./ftoa.w // TODO: blocked by massive test index shifts and leaks with `-gc none`...
+$import strconv
 
 // __u64_to_str builds the decimal `string` of `n` into a buffer filled from the end (port of V's `impl_i64_to_string`).
 fn __u64_to_str(n u64, a mem.Allocator) string {
@@ -100,44 +99,13 @@ fn ptr_str(p &void, a mem.Allocator) string {
 // str returns `f64` as `string`
 fn (n f64) str(a mem.Allocator) string {
   alloc :: __pick_allocator(a, context.allocator)
-  buf := alloc.alloc(u64(32)) // &u8
-  fmt :: '%g'
-  len :: snprintf(buf, usize(32), fmt.str, n)
-  return string{str: buf, len: u32(len)}
-
-  // TODO: ftoa.w: blocked by massive test index shifts and leaks with `-gc none`...
-  // bits :: f64_bits(n)
-  // if bits == double_minus_zero {
-  //   return '-0.0'
-  // }
-  // if bits == double_plus_zero {
-  //   return '0.0'
-  // }
-  // abs_n :: f64_abs(n)
-  // if abs_n >= 0.0001 && abs_n < 1.0e6 {
-  //   return f64_to_str_l(n, alloc)
-  // }
-  // return ftoa_64(n, alloc)
+  return strconv.f64_str(n, alloc)
 }
 
 // str returns `f32` as `string`
 fn (n f32) str(a mem.Allocator) string {
   alloc :: __pick_allocator(a, context.allocator)
-  return f64(n).str(a)
-  // TODO: ftoa.w: blocked by massive test index shifts and leaks with `-gc none`...
-
-  // bits :: f32_bits(n)
-  // if bits == single_minus_zero {
-  //   return '-0.0'
-  // }
-  // if bits == single_plus_zero {
-  //   return '0.0'
-  // }
-  // abs_n :: f32_abs(n)
-  // if abs_n >= f32(0.0001) && abs_n < f32(1.0e6) {
-  //   return f32_to_str_l(n, alloc)
-  // }
-  // return ftoa_32(n, alloc)
+  return strconv.f32_str(n, alloc)
 }
 
 // str returns the hex string of the address held in `p`

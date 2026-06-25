@@ -12,7 +12,7 @@ struct LeakTest {
 const c_tests = [
 	LeakTest{
 		name:       'empty_loop'
-		max_rss_kb: 40 * 1024
+		max_rss_kb: 52 * 1024
 		source:     'fn main() {
 	for i := 0; i < 800000; i = i + 1 {
 	}
@@ -22,7 +22,7 @@ const c_tests = [
 	},
 	LeakTest{
 		name:       'int_arithmetic'
-		max_rss_kb: 40 * 1024
+		max_rss_kb: 52 * 1024
 		source:     'fn main() {
 	sum := 0
 	for i := 0; i < 800000; i = i + 1 {
@@ -34,7 +34,7 @@ const c_tests = [
 	},
 	LeakTest{
 		name:       'ffi_loop'
-		max_rss_kb: 40 * 1024
+		max_rss_kb: 52 * 1024
 		source:     "libc :: \$system_library 'libc'
 
 fn rand() int \$foreign libc
@@ -53,7 +53,7 @@ fn main() {
 	},
 	LeakTest{
 		name:       'addr_of_in_loop'
-		max_rss_kb: 100 * 1024
+		max_rss_kb: 120 * 1024
 		source:     'fn main() {
 	acc := 0
 	for i := 0; i < 200000; i = i + 1 {

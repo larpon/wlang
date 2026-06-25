@@ -171,6 +171,12 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		if code_ast.has_errors() {
 			return
 		}
+		// TODO: fix this mess, it should work always??
+		if code_ast.type == .module && code_ast.scope_id != w.c_global_ident {
+			c.facts.solver.reset_traversal()
+			ordered := c.facts.solver.resolve() or { panic('(${@FILE_LINE}) ${err}') }
+			c.reorder_body_by_deps(mut code_ast, ordered)
+		}
 	}
 
 	if config.stages.has(.rewrite) {
@@ -302,6 +308,41 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 	}
 }
 
+fn (c &Cat) reorder_body_by_deps(mut mod_ast ast.AST, ordered []string) {
+	mut new_body := []ast.StmtId{cap: mod_ast.body.len}
+	mut placed := map[int]bool{}
+	for fqi in ordered {
+		for stmt_id in mod_ast.body {
+			if int(stmt_id) in placed {
+				continue
+			}
+			if c.decl_stmt_key(mod_ast, stmt_id) == fqi {
+				new_body << stmt_id
+				placed[int(stmt_id)] = true
+				break
+			}
+		}
+	}
+	for stmt_id in mod_ast.body {
+		if int(stmt_id) !in placed {
+			new_body << stmt_id
+		}
+	}
+	unsafe { mod_ast.body.free() }
+	mod_ast.body = new_body
+}
+
+fn (c &Cat) decl_stmt_key(mod_ast &ast.AST, stmt_id ast.StmtId) string {
+	stmt := mod_ast.stmt(stmt_id)
+	return match stmt {
+		ast.DeclStmt { '${stmt.scope_id}.${stmt.ident}' }
+		ast.UnionOrStructDeclStmt { '${stmt.scope_id}.${stmt.ident}' }
+		ast.EnumDeclStmt { '${stmt.scope_id}.${stmt.ident}' }
+		ast.AliasDeclStmt { '${stmt.scope_id}.${stmt.ident}' }
+		else { '' }
+	}
+}
+
 // include_builtin implicitly includes the `builtin` module needed for W's builtin types and data structures.
 pub fn (mut c Cat) include_builtin() ! {
 	$if trace_facts ? {
@@ -343,81 +384,39 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 	mut pos_main := w.Pos{}
 	for stmt_id in code_ast.body {
 		stmt := code_ast.stmt(stmt_id)
-		c.dep_locals = map[string]bool{} // Reset for each top-level declaration (see `collect_decl_deps_expr`)
-		match stmt {
-			ast.DeclStmt {
-				value := code_ast.expr(stmt.value)
-				if value is ast.FnExpr {
-					fn_expr := value
-					if code_ast.type != .program && fn_expr.ident == w.c_main_fn_ident {
-						code_ast.error('(${@FILE_LINE}) ${code_ast.type} "${code_ast.scope_id}" can not define a main function, only "${w.c_main_fn_scope}" can',
-							pos: fn_expr.pos
+		if stmt is ast.DeclStmt {
+			value := code_ast.expr(stmt.value)
+			if value is ast.FnExpr {
+				fn_expr := value
+				if code_ast.type != .program && fn_expr.ident == w.c_main_fn_ident {
+					code_ast.error('(${@FILE_LINE}) ${code_ast.type} "${code_ast.scope_id}" can not define a main function, only "${w.c_main_fn_scope}" can',
+						pos: fn_expr.pos
+					)
+				}
+				if fn_expr.scope_id() == w.c_main_fn_scope_id {
+					node := fn_expr
+					ident := node.ident
+					if c.facts.code.has_fn_main {
+						code_ast.error('(${@FILE_LINE}) function "${ident}" can only be declared once in a program',
+							pos: pos_main
 						)
 					}
-					if fn_expr.scope_id() == w.c_main_fn_scope_id {
-						node := fn_expr
-						ident := node.ident
-						if c.facts.code.has_fn_main {
-							code_ast.error('(${@FILE_LINE}) function "${ident}" can only be declared once in a program',
-								pos: pos_main
-							)
-						}
-						if node.captures.len > 0 {
-							code_ast.error('(${@FILE_LINE}) function "${ident}" can not be a closure and may thus not capture variables',
-								pos: node.pos
-							)
-						}
-						if node.params.len > 0 {
-							code_ast.error('(${@FILE_LINE}) function "${ident}" can not take parameters',
-								pos: node.pos
-							)
-						}
-						pos_main = node.pos
-						c.facts.code.has_fn_main = true
+					if node.captures.len > 0 {
+						code_ast.error('(${@FILE_LINE}) function "${ident}" can not be a closure and may thus not capture variables',
+							pos: node.pos
+						)
 					}
-
-					if !fn_expr.is_method {
-						caller_fqi := '${stmt.scope_id}.${stmt.ident}'
-						c.facts.solver.add_once(caller_fqi, [])
-						for parameter in fn_expr.params {
-							c.dep_locals[parameter.ident] = true
-						}
-						c.collect_decl_deps_stmt(code_ast, fn_expr.body, caller_fqi, stmt.scope_id)
+					if node.params.len > 0 {
+						code_ast.error('(${@FILE_LINE}) function "${ident}" can not take parameters',
+							pos: node.pos
+						)
 					}
-
-					for parameter in fn_expr.params {
-						if parameter.type !is types.Primitive && parameter.type.refs() == 0 {
-							type_fqi := '${stmt.scope_id}.${parameter.type.ident(ptr: false)}'
-							c.facts.solver.add_once('${type_fqi}.${stmt.ident}', [
-								type_fqi,
-							])
-						}
-					}
-				} else {
-					caller_fqi := '${stmt.scope_id}.${stmt.ident}'
-					c.facts.solver.add_once(caller_fqi, [])
-					c.collect_decl_deps_expr(code_ast, stmt.value, caller_fqi, stmt.scope_id)
+					pos_main = node.pos
+					c.facts.code.has_fn_main = true
 				}
 			}
-			ast.UnionOrStructDeclStmt {
-				caller_fqi := '${stmt.scope_id}.${stmt.ident}'
-				c.facts.solver.add_once(caller_fqi, [])
-				for field in stmt.fields {
-					c.collect_decl_deps_expr(code_ast, field.default, caller_fqi, stmt.scope_id)
-				}
-			}
-			ast.EnumDeclStmt {
-				caller_fqi := '${stmt.scope_id}.${stmt.ident}'
-				c.facts.solver.add_once(caller_fqi, [])
-				for field in stmt.fields {
-					c.collect_decl_deps_expr(code_ast, field.value, caller_fqi, stmt.scope_id)
-				}
-			}
-			ast.AliasDeclStmt {
-				c.facts.solver.add_once('${stmt.scope_id}.${stmt.ident}', [])
-			}
-			else {}
 		}
+		c.track_top_level_deps(code_ast, stmt_id)
 	}
 	if code_ast.has_errors() {
 		return
@@ -440,6 +439,57 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 		} else {
 			eprintln('> facts AST "${code_ast.scope_id}" (${code_ast.type}) does NOT use context')
 		}
+	}
+}
+
+fn (mut c Cat) track_top_level_deps(code_ast &ast.AST, stmt_id ast.StmtId) {
+	stmt := code_ast.stmt(stmt_id)
+	c.dep_locals = map[string]bool{} // Reset for each top-level declaration (see `collect_decl_deps_expr`)
+	match stmt {
+		ast.DeclStmt {
+			value := code_ast.expr(stmt.value)
+			if value is ast.FnExpr {
+				fn_expr := value
+				if !fn_expr.is_method {
+					caller_fqi := '${stmt.scope_id}.${stmt.ident}'
+					c.facts.solver.add_once(caller_fqi, [])
+					for parameter in fn_expr.params {
+						c.dep_locals[parameter.ident] = true
+					}
+					c.collect_decl_deps_stmt(code_ast, fn_expr.body, caller_fqi, stmt.scope_id)
+				}
+				for parameter in fn_expr.params {
+					if parameter.type !is types.Primitive && parameter.type.refs() == 0 {
+						type_fqi := '${stmt.scope_id}.${parameter.type.ident(ptr: false)}'
+						c.facts.solver.add_once('${type_fqi}.${stmt.ident}', [
+							type_fqi,
+						])
+					}
+				}
+			} else {
+				caller_fqi := '${stmt.scope_id}.${stmt.ident}'
+				c.facts.solver.add_once(caller_fqi, [])
+				c.collect_decl_deps_expr(code_ast, stmt.value, caller_fqi, stmt.scope_id)
+			}
+		}
+		ast.UnionOrStructDeclStmt {
+			caller_fqi := '${stmt.scope_id}.${stmt.ident}'
+			c.facts.solver.add_once(caller_fqi, [])
+			for field in stmt.fields {
+				c.collect_decl_deps_expr(code_ast, field.default, caller_fqi, stmt.scope_id)
+			}
+		}
+		ast.EnumDeclStmt {
+			caller_fqi := '${stmt.scope_id}.${stmt.ident}'
+			c.facts.solver.add_once(caller_fqi, [])
+			for field in stmt.fields {
+				c.collect_decl_deps_expr(code_ast, field.value, caller_fqi, stmt.scope_id)
+			}
+		}
+		ast.AliasDeclStmt {
+			c.facts.solver.add_once('${stmt.scope_id}.${stmt.ident}', [])
+		}
+		else {}
 	}
 }
 

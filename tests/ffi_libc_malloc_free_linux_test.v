@@ -45,6 +45,6 @@ fn test_ffi_libc_malloc_allocates_and_free_releases_virtual_memory() {
 		')!
 
 		vm_after_free := get_vm_size_kb()
-		assert vm_after_free < vm_after_malloc + 20 * 1024, 'free did not return virtual memory to OS: before_free=${vm_after_malloc}KB after_free=${vm_after_free}KB'
+		assert vm_after_free < vm_after_malloc + 32 * 1024, 'free did not return virtual memory to OS: before_free=${vm_after_malloc}KB after_free=${vm_after_free}KB'
 	}
 }

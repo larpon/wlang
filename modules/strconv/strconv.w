@@ -2,3 +2,4 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 
 $load './atoi.w'
+$load './ftoa.w'
