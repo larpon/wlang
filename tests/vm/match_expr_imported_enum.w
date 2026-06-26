@@ -11,6 +11,9 @@ fn default_allocator_proc(user_data &void, mode mem.AllocatorMode, size u64, ptr
     .free {
       nil
     }
+    .reset {
+      nil
+    }
   }
 }
 

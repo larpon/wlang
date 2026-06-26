@@ -17,6 +17,7 @@ struct context {
   user_index int = 0
   user_data  &void = nil
   allocator mem.Allocator = mem.default_allocator()
+  temp_allocator mem.Allocator = mem.default_temp_allocator()
 }
 
 fn (c context) test_method() int {

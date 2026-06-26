@@ -411,6 +411,7 @@ pub mut:
 	chunk      Chunk
 	name       string
 	num_locals int
+	mem_op     w.MemOp
 }
 
 // FFISymbol holds data about FFI symbols. Symbols are either functions or constants.

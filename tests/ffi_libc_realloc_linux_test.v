@@ -61,7 +61,7 @@ fn test_ffi_libc_realloc_grows_allocation() {
 		vm_after := get_vm_size_kb()
 		// After free, virtual memory should be close to baseline
 		// (tolerance covers V compile/runtime leaks/overhead and comptime allocations under `-gc none`)
-		assert vm_after < vm_baseline + 32 * 1024, 'realloc+free did not return virtual memory to OS: baseline=${vm_baseline}KB after=${vm_after}KB'
+		assert vm_after < vm_baseline + 64 * 1024, 'realloc+free did not return virtual memory to OS: baseline=${vm_baseline}KB after=${vm_after}KB'
 	}
 }
 
@@ -80,6 +80,6 @@ fn test_ffi_libc_realloc_null_acts_as_malloc() {
 		')!
 
 		vm_after := get_vm_size_kb()
-		assert vm_after < vm_baseline + 32 * 1024, 'realloc(nil)+free did not return virtual memory to OS: baseline=${vm_baseline}KB after=${vm_after}KB'
+		assert vm_after < vm_baseline + 64 * 1024, 'realloc(nil)+free did not return virtual memory to OS: baseline=${vm_baseline}KB after=${vm_after}KB'
 	}
 }

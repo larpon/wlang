@@ -78,6 +78,7 @@ enum AllocatorMode {
   alloc
   free
   resize
+  reset // TODO: for arena rewind, it it feasible? Take `free == nil` to do the same?
 }
 
 // AllocatorFn is the callback signature for a `context.allocator`.
@@ -119,6 +120,9 @@ fn __default_allocator_proc(user_data &void, mode AllocatorMode, size u64, ptr &
       gc_free(ptr)
       nil
     }
+    .reset {
+      nil
+    }
   }
 }
 
@@ -148,6 +152,7 @@ fn make_allocator(proc AllocatorFn, user_data &void) Allocator {
 }
 
 // alloc allocates `size` bytes via `a`.
+@[w_allocator]
 fn (a Allocator) alloc(size u64) &void {
   if a.on_alloc == nil {
     $if @d.trace_allocators {
@@ -164,6 +169,7 @@ fn (a Allocator) alloc(size u64) &void {
 }
 
 // free releases `ptr` via `a`.
+@[w_allocator]
 fn (a Allocator) free(ptr &void) {
   if a.on_alloc == nil {
     $if @d.trace_allocators {
@@ -181,6 +187,7 @@ fn (a Allocator) free(ptr &void) {
 }
 
 // resize re-sizes `ptr` to `size` bytes via `a`.
+@[w_allocator]
 fn (a Allocator) resize(ptr &void, size u64) &void {
   if a.on_alloc == nil {
     $if @d.trace_allocators {
@@ -194,6 +201,21 @@ fn (a Allocator) resize(ptr &void, size u64) &void {
     eprintln(' resize use on_alloc')
   }
   return a.on_alloc(a.user_data, AllocatorMode.resize, size, ptr)
+}
+
+fn (a Allocator) reset() {
+  if a.on_alloc == nil {
+    $if @d.trace_allocators {
+      eprint(a.tag)
+      eprintln(' reset use default')
+    }
+    return
+  }
+  $if @d.trace_allocators {
+    eprint(a.tag)
+    eprintln(' reset use on_alloc')
+  }
+  a.on_alloc(a.user_data, AllocatorMode.reset, 0, nil)
 }
 
 c_arena_alignment :u64: 16
@@ -248,6 +270,12 @@ fn __arena_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &void 
       // Individual frees are no-ops. Reclaim via `reset` or `free`
       nil
     }
+    .reset {
+      ar.offset = 0
+      ar.last_off = 0
+      ar.last_ptr = nil
+      nil
+    }
   }
 }
 
@@ -290,4 +318,79 @@ fn (ar &Arena) free() {
   ar.cap = 0
   ar.last_off = 0
   ar.last_ptr = nil
+}
+c_temp_arena_cap :u64: 1048576 // 1 MiB
+
+fn new_temp_arena() &Arena {
+  $if @backend.c {
+    // 64 is a fixed upper bound on the 5-field `Arena` struct (at most 40 bytes); using a literal
+    // here avoids `$sizeof`, which recurses when evaluated while the `mem` module itself compiles.
+    ar :: &Arena(c_malloc(usize(64)))
+    ar.base = nil
+    ar.offset = 0
+    ar.cap = 0
+    ar.last_off = 0
+    ar.last_ptr = nil
+    return ar
+  } $else {
+    ar :: &Arena{
+      base:     nil
+      offset:   0
+      cap:      0
+      last_off: 0
+      last_ptr: nil
+    }
+    return ar
+  }
+}
+
+fn __temp_arena_ensure(ar &Arena) {
+  if ar.base == nil {
+    ar.base = c_malloc(usize(c_temp_arena_cap))
+    ar.cap = c_temp_arena_cap
+  }
+}
+
+fn __temp_allocator_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &void {
+  ar :: &Arena(user_data)
+  __temp_arena_ensure(ar)
+  // TODO: use `match` ...
+  if mode == AllocatorMode.alloc {
+    p :: __arena_alloc(ar, size)
+    if p == nil {
+      return c_malloc(usize(size))
+    }
+    return p
+  }
+  if mode == AllocatorMode.resize {
+    p :: __arena_resize(ar, ptr, size)
+    if p == nil {
+      return c_realloc(ptr, usize(size))
+    }
+    return p
+  }
+  if mode == AllocatorMode.reset {
+    ar.offset = 0
+    ar.last_off = 0
+    ar.last_ptr = nil
+    return nil
+  }
+  // .free is a no-op; reclaim the whole arena via `reset`.
+  return nil
+}
+
+fn default_temp_allocator() Allocator {
+  ar :: new_temp_arena()
+  $if @d.trace_allocators {
+    return Allocator{
+      tag:       'temp-arena'
+      on_alloc:  __temp_allocator_proc
+      user_data: ar
+    }
+  } $else {
+    return Allocator{
+      on_alloc:  __temp_allocator_proc
+      user_data: ar
+    }
+  }
 }

@@ -241,9 +241,11 @@ fn test_chunk_state_of_empty_array_init_expression() ! {
 	assert chunk.constants.len == const_offset + 4
 
 	// 0000
-	assert chunk.code[0..6] == [u8(OpCode.closure), 0, 0, 0, 0, 0]
-	// 0006
-	assert chunk.code[6..9] == [u8(OpCode.set_global), 0, 0]
+	assert chunk.code[0..8] == [u8(OpCode.constant), 0, 0, 0, 0, u8(OpCode.set_global), 0, 0]
+	// 0008
+	assert chunk.code[8..16] == [u8(OpCode.constant), 0, 0, 0, 1, u8(OpCode.set_global), 0, 1]
+	// 0016
+	assert chunk.code[16] == u8(OpCode.closure)
 
 	// 0000
 	assert chunk.code[offset + 0..offset + 3] == [u8(OpCode.get_global), 0, base - 3]

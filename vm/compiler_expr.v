@@ -1317,11 +1317,17 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 	}
 	nc.shutdown()
 
+	mem_op := if expr.attributes.has(w.c_attr_w_allocator) {
+		w.mem_op_from_ident(expr.ident)
+	} else {
+		w.MemOp.none
+	}
 	fun := bc.Fn{
 		arity:      arity
 		chunk:      chunk
 		name:       expr.ident
 		num_locals: num_locals
+		mem_op:     mem_op
 	}
 	// NOTE: no need to restore "current": current = current->enclosing;
 	// NOTE: not on heap currently

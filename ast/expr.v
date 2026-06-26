@@ -618,6 +618,7 @@ pub mut:
 	is_anonymous bool // `true` for `fn() ... { ... }`)
 	return_type  ?types.Type
 	foreign      ?Foreign
+	attributes   [4]Attribute
 }
 
 // `nil` / `none`

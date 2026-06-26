@@ -58,6 +58,26 @@ pub const c_rune_str_fn = '__rune_str' // builtin for converting `rune`/`char` t
 
 pub const c_attr_params = 'params' // `@[params]` attribute on struct/union declarations
 
+pub const c_attr_w_allocator = 'w_allocator' // `@[w_allocator]` for marking `mem.Allocator` methods (used for VM GC tracking)
+
+pub enum MemOp as u8 {
+	none
+	alloc
+	free
+	resize
+	reset
+}
+
+pub fn mem_op_from_ident(ident string) MemOp {
+	return match ident {
+		'alloc' { .alloc }
+		'free' { .free }
+		'resize' { .resize }
+		'reset' { .reset }
+		else { .none }
+	}
+}
+
 pub const c_builtin_array_new_fn = '__new_array'
 pub const c_builtin_array_new_init_fn = '__new_array_init'
 pub const c_builtin_array_new_init_alloc_fn = '__new_array_init_alloc'

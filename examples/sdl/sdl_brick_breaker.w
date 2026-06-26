@@ -15,6 +15,7 @@
 //   S (cyan)   : Slow the ball(s) for a few seconds
 //   L (red)    : +1 life
 //   M (yellow) : Multiple balls
+$import mem
 
 libsdl :: $library './libSDL3.so'
 libc :: $system_library 'libc'
@@ -69,6 +70,8 @@ fn SDL_Quit() $foreign libsdl
 fn SDL_CreateWindowAndRenderer(title &char, w int, h int, flags u64, win &&SDL_Window, ren &&SDL_Renderer) bool $foreign libsdl
 fn SDL_ShowWindow(window &SDL_Window) $foreign libsdl
 fn SDL_DestroyWindow(window &SDL_Window) $foreign libsdl
+
+fn SDL_DestroyRenderer(renderer &SDL_Renderer) $foreign libsdl
 fn SDL_SetRenderVSync(ren &SDL_Renderer, vsync int) bool $foreign libsdl
 fn SDL_SetRenderDrawBlendMode(ren &SDL_Renderer, mode u32) bool $foreign libsdl
 fn SDL_GetTicks() u64 $foreign libsdl
@@ -169,29 +172,29 @@ fn cosf_approx(x f32) f32 {
 	return sinf_approx(x + halfpi)
 }
 
-// Digit glyphs for `int_to_str`
-int_to_str_digits :: [10]string{'0', '1', '2', '3', '4', '5', '6', '7', '8', '9'}
-
-// int_to_str formats `n` as a fixed-width decimal string of `width` characters.
+// int_to_str formats `n` as a fixed-width, zero-padded decimal string of `width` characters.
 fn int_to_str(n int, width int) string {
 	v := n
 	if v < 0 {
 		v = 0
 	}
-	buf := [10]string{init: ' '}
 	w := width
 	if w > 10 {
 		w = 10
 	}
+	if w < 1 {
+		w = 1
+	}
+	buf := &u8(context.temp_allocator.alloc(u64(w + 1)))
 	for i := 0; i < w; i++ {
-		buf[w - 1 - i] = int_to_str_digits[v % 10]
+		buf[w - 1 - i] = u8(48) + u8(v % 10)
 		v = v / 10
 	}
-	out := ''
-	for i := 0; i < w; i++ {
-		out = out + buf[i]
+	buf[w] = u8(0)
+	return string{
+		str: buf
+		len: u32(w)
 	}
-	return out
 }
 
 // ---------------- Game layout ----------------
@@ -1170,10 +1173,21 @@ fn main() {
 	prev_p := false
 	prev_r := false
 
+	frame_arena := mem.make_arena(64 * 1024)
+	context.temp_allocator = frame_arena.allocator()
+
 	last_tick := SDL_GetTicks()
+	$if @d.auto_quit {
+		start_ticks := SDL_GetTicks()
+	}
 
 	for {
 		now := SDL_GetTicks()
+		$if @d.auto_quit {
+			if f32(now - start_ticks) >= f32(@d.auto_quit) * 1000.0 {
+				break
+			}
+		}
 		dt_ms := now - last_tick
 		if dt_ms < 1 {
 			dt_ms = 1
@@ -1576,13 +1590,27 @@ fn main() {
 		audio_tick(audio_stream, audio_buf, mix_buf, voices, dt)
 
 		render_frame(ren, gs, alive, stars, particles, powerups, balls)
+
+		context.temp_allocator.reset()
 	}
 
+	// TODO: `defer` all this when C backend `defer` works
 	if audio_stream != nil {
 		SDL_DestroyAudioStream(audio_stream)
 	}
 	free(audio_buf)
 	free(event_buf)
+
+	alive.free()
+	particles.free()
+	stars.free()
+	powerups.free()
+	mix_buf.free()
+	voices.free()
+	balls.free()
+	frame_arena.free()
+
+	SDL_DestroyRenderer(ren)
 	SDL_DestroyWindow(win)
 	SDL_Quit()
 }

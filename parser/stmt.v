@@ -19,10 +19,10 @@ pub fn (mut p Parser) stmt() ast.StmtId {
 			}
 			tok = p.cur()
 		}
-		if tok.kind !in [.key_struct, .key_union] {
+		if tok.kind !in [.key_struct, .key_union, .key_fn]! {
 			idents := p.state.attributes.collect_idents().join(', ')
 			p.state.attributes.clear()
-			return p.error_stmt('(${@FILE_LINE}) attribute(s) "${idents}" can currently only precede `struct` or `union` declarations, got `.${tok.kind}`',
+			return p.error_stmt('(${@FILE_LINE}) attribute(s) "${idents}" can currently only precede `struct`, `union` or `fn` declarations, got `.${tok.kind}`',
 				pos: attr_start_pos
 			)
 		}
@@ -1112,6 +1112,8 @@ pub fn (mut p Parser) fn_decl() ast.StmtId {
 	mut cur := p.cur()
 	start_pos := cur.pos()
 
+	attributes := p.take_attributes()
+
 	peek := p.peek(1)
 	ident := if peek.kind == .ident {
 		peek.lexeme
@@ -1150,7 +1152,12 @@ pub fn (mut p Parser) fn_decl() ast.StmtId {
 		)
 	}
 
-	fn_e := fn_expr_resolved as ast.FnExpr
+	mut fn_e := fn_expr_resolved as ast.FnExpr
+
+	if !attributes.is_empty() {
+		fn_e.attributes = attributes
+		p.ast.set_expr(fn_expr_id, fn_e)
+	}
 
 	// NOTE: special case when called immediately: `fn a() { return 24 }()` <- the tail "(<expr>)" is what we parse here.
 	if p.check(.lpar) {

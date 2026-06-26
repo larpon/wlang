@@ -255,7 +255,7 @@ fn test_unused_simple() {
 				assert !body_has_decl(r, 'global.array.pop', .method)
 				assert !body_has_decl(r, 'global.array.insert', .method)
 				assert !body_has_decl(r, 'global.array.delete', .method)
-				assert !module_has_struct(r, 'Arena') // TODO: <- this will change when default/temp allocator will be used
+				assert module_has_struct(r, 'Arena') // NOTE: `context.temp_allocator` defaults to mem.Arena
 			}
 		},
 		UnusedTestCase{

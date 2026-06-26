@@ -1,3 +1,0 @@
-error_attribute_on_non_struct.w:1:1: error: (stmt.v:25) attribute(s) "params" can currently only precede `struct` or `union` declarations, got `.key_fn`
-@[params]
-~

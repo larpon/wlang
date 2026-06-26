@@ -435,7 +435,7 @@ fn marshal_struct(m &Memory, s bc.Struct, struct_type types.Struct, ffi_t &ffi.T
 }
 
 // unmarshal_struct reads a C-ABI buffer and returns a W Struct value.
-fn unmarshal_struct(m &Memory, buf voidptr, struct_type types.Struct, ffi_t &ffi.Type, offsets []usize) !bc.Value {
+fn unmarshal_struct(m &Memory, buf voidptr, struct_type types.Struct, offsets []usize) !bc.Value {
 	mut s := bc.Struct{
 		ident: struct_type.ident
 	}
@@ -503,7 +503,7 @@ fn invoke(ffi_fn bc.FFISymbol, cif &ffi.Cif, ff_sym voidptr, ff_values_ptr voidp
 		}
 		buf := unsafe { vcalloc(int(ffi.type_size(ffi_t))) }
 		ffi.call(cif, ff_sym, buf, ff_values_ptr)
-		res := unmarshal_struct(ctx.memory, buf, fn_rt_type as types.Struct, ffi_t, ctx.ret_offsets)!
+		res := unmarshal_struct(ctx.memory, buf, fn_rt_type as types.Struct, ctx.ret_offsets)!
 		unsafe { free(buf) }
 		return res
 	}
@@ -726,13 +726,6 @@ pub fn (mut f FFI) call(memory &Memory, ffi_fn bc.FFISymbol, args []bc.Value, ad
 	return result
 }
 
-// TODO: this is a quick hack to "connect" V's garbage collector to W's memory allocations.
-// This is needed for V when compiling with (default) GC since W's FFI loads libc dynamically and W can then allocate
-// memory via e.g. C's `malloc` (through a dynamically loaded libc) which the GC then has no knowledge about.
-// This is problem for memory allocations done in W's builtin functionality, like the `array` type - W's VM needs to
-// pass pointers back and forth which complicates memory handling.
-// The goal is to have W be completely manually memory managed language.
-//
 // intercept_libc_mem connect W GC-aware allocator stubs (`__w_gc_*`) through V's `malloc`/`realloc_data` so V's GC know about them.
 fn (mut f FFI) intercept_libc_mem(m &Memory, ffi_fn bc.FFISymbol, args []bc.Value) ?bc.Value {
 	ffi_lib := ffi_fn.foreign.type as types.FFILib

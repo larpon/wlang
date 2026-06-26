@@ -24,8 +24,23 @@ mut:
 	allocs_since_gc  int
 	gc_threshold     int = c_gc_threshold_min
 	sweep_alive_data map[u64]bool
+	w_buffers        map[u64]u64 // track `@[w_allocator]` method activity
 pub mut:
 	cstrings map[u64]string
+}
+
+@[inline]
+pub fn (mut m Memory) track_buffer(addr u64, size u64) {
+	if addr != 0 && size > 0 {
+		m.w_buffers[addr] = size
+	}
+}
+
+@[inline]
+pub fn (mut m Memory) untrack_buffer(addr u64) {
+	if addr != 0 {
+		m.w_buffers[addr] = 0 // "Tombstone"
+	}
 }
 
 fn (m &Memory) alloc(size int, kind bc.ValueType) voidptr {
@@ -43,6 +58,7 @@ pub fn (mut m Memory) shutdown() {
 		m.marked.free()
 		m.blocks.free()
 		m.sweep_alive_data.free()
+		m.w_buffers.free()
 		m.cstrings.free()
 	}
 	// m.blocks.clear()
@@ -61,12 +77,20 @@ pub fn (mut m Memory) gc_begin() {
 pub fn (mut m Memory) gc_mark(v bc.Value) {
 	if v.type == .pointer {
 		addr := v.as_pointer().addr
-		if addr != 0 && addr in m.blocks && addr !in m.marked {
-			m.marked[addr] = true
-			if m.blocks[addr] == c_addr_of_kind && v.as_pointer().type !in w.c_typed_primitives {
-				inner := unsafe { *(&bc.Value(voidptr(addr))) }
-				m.gc_mark(inner)
+		if addr == 0 {
+			return
+		}
+		if addr in m.blocks {
+			if addr !in m.marked {
+				m.marked[addr] = true
+				if m.blocks[addr] == c_addr_of_kind && v.as_pointer().type !in w.c_typed_primitives {
+					inner := unsafe { *(&bc.Value(voidptr(addr))) }
+					m.gc_mark(inner)
+				}
 			}
+		} else if addr in m.w_buffers {
+			// Pointer into a W buffer `@[w_allocator]`
+			m.gc_scan_buffer(addr)
 		}
 		return
 	}
@@ -78,54 +102,80 @@ pub fn (mut m Memory) gc_mark(v bc.Value) {
 		return
 	}
 	m.marked[addr] = true
-	match v.type {
+	m.gc_mark_children(v.type, addr)
+}
+
+fn (mut m Memory) gc_mark_children(kind bc.ValueType, addr u64) {
+	match kind {
 		.struct {
-			s := v.as_struct()
+			s := unsafe { &bc.Struct(voidptr(addr)) }
 			for f in s.fields {
 				m.gc_mark(f.value)
 			}
-			if s.ident == w.c_builtin_array_ident {
-				data_v := s.get_field(w.c_array_data_field) or { bc.c_nil_value }
-				len_v := s.get_field(w.c_array_len_field) or { bc.c_nil_value }
-				elem_size_v := s.get_field(w.c_array_elem_size_field) or { bc.c_nil_value }
-				elem_type_v := s.get_field(w.c_array_elem_type_field) or { bc.c_nil_value }
-				etype := bc.decode_wtype_int_value(elem_type_v)
-				if data_v.type == .pointer && len_v.type == .int
-					&& etype !in w.c_native_scalar_primitives {
-					data_addr := data_v.as_pointer().addr
-					arr_len := len_v.as_int()
-					esize := if elem_size_v.type == .int {
-						elem_size_v.as_int()
-					} else {
-						bc.c_sizeof_value
-					}
-					if data_addr != 0 && arr_len > 0 {
-						for i := 0; i < arr_len; i++ {
-							p := voidptr(data_addr + u64(i) * u64(esize))
-							el := unsafe { *(&bc.Value(p)) }
-							m.gc_mark(el)
-						}
-					}
-				}
-			}
 		}
 		.fixed_array {
-			for el in v.as_fixed_array().elements {
+			fa := unsafe { &bc.FixedArray(voidptr(addr)) }
+			for el in fa.elements {
 				m.gc_mark(el)
 			}
 		}
 		.union {
-			m.gc_mark(v.as_union().value)
+			u := unsafe { &bc.Union(voidptr(addr)) }
+			m.gc_mark(u.value)
 		}
 		.fn {
-			for cv in v.as_fn().chunk.constants {
+			f := unsafe { &bc.Fn(voidptr(addr)) }
+			for cv in f.chunk.constants {
 				m.gc_mark(cv)
 			}
 		}
 		.closure {
-			for cv in v.as_closure().fun.chunk.constants {
+			cl := unsafe { &bc.Closure(voidptr(addr)) }
+			for cv in cl.fun.chunk.constants {
 				m.gc_mark(cv)
 			}
+		}
+		else {}
+	}
+}
+
+fn (mut m Memory) gc_scan_buffer(base u64) {
+	if base in m.marked {
+		return
+	}
+	size := m.w_buffers[base]
+	if size == 0 {
+		// Tombstoned (freed) buffer
+		return
+	}
+	m.marked[base] = true
+	mut off := u64(0)
+	for off + 8 <= size {
+		word := unsafe { *(&u64(voidptr(base + off))) }
+		if word != 0 {
+			if word in m.blocks {
+				m.gc_mark_addr(word)
+			} else if word in m.w_buffers {
+				m.gc_scan_buffer(word)
+			}
+		}
+		off += 8
+	}
+}
+
+fn (mut m Memory) gc_mark_addr(addr u64) {
+	if addr in m.marked {
+		return
+	}
+	m.marked[addr] = true
+	kind := m.blocks[addr]
+	match kind {
+		.struct, .fixed_array, .union, .fn, .closure, .enum, .ffi_symbol {
+			m.gc_mark_children(kind, addr)
+		}
+		.pointer {
+			inner := unsafe { *(&bc.Value(voidptr(addr))) }
+			m.gc_mark(inner)
 		}
 		else {}
 	}

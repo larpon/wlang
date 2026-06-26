@@ -101,7 +101,7 @@ fn (mut v VM) store_addr_of(value bc.Value, static_wtype w.Type, stack_index int
 	// NOTE: Native layout should alwaus be the compilers STATIC type, never the runtime `ValueType`
 	if static_wtype in w.c_native_scalar_primitives {
 		psize := primitive_c_size(static_wtype) or { bc.c_sizeof_value }
-		block := v.memory().alloc(psize, c_addr_of_kind)
+		block := v.memory().alloc(psize, c_bytes_kind)
 		write_primitive_to_c_buf(block, static_wtype, value)
 		v.writeback_queue << AddrOfEntry{
 			ptr:          block
@@ -271,6 +271,41 @@ pub fn (mut v VM) gc_pass() {
 @[inline]
 pub fn (v &VM) memory() &Memory {
 	return v.memory_ptr
+}
+
+fn (mut v VM) track_alloc_op(frame &Frame, result bc.Value) {
+	mut m := v.memory_ptr
+	bp := frame.bp
+	match frame.closure.fun.mem_op {
+		.alloc {
+			m.track_buffer(value_addr(result), value_addr(v.stack[bp + 1]))
+		}
+		.resize {
+			out := value_addr(result)
+			if out != 0 {
+				m.untrack_buffer(value_addr(v.stack[bp + 1]))
+				m.track_buffer(out, value_addr(v.stack[bp + 2]))
+			}
+		}
+		.free {
+			m.untrack_buffer(value_addr(v.stack[bp + 1]))
+		}
+		else {}
+	}
+}
+
+fn value_addr(v bc.Value) u64 {
+	return match v.type {
+		.pointer { v.as_pointer().addr }
+		.u64 { v.as_u64() }
+		.usize { u64(v.as_usize()) }
+		.i64 { u64(v.as_i64()) }
+		.isize { u64(v.as_isize()) }
+		.int { u64(v.as_int()) }
+		.u32 { u64(v.as_u32()) }
+		.i32 { u64(v.as_i32()) }
+		else { u64(0) }
+	}
 }
 
 @[direct_array_access]
@@ -542,6 +577,11 @@ pub fn (mut v VM) execute() !Result {
 			}
 			.return {
 				v.opt_res_active = false
+				$if !gcboehm ? {
+					if frame.closure.fun.mem_op != .none {
+						v.track_alloc_op(frame, bc.c_nil_value)
+					}
+				}
 				frame = v.frame_pop()
 				if frame.closure.fun.name == w.c_program_fn_ident
 					&& v.config.leave_stack_on_last_return {
@@ -558,6 +598,11 @@ pub fn (mut v VM) execute() !Result {
 			.return_value {
 				v.opt_res_active = false
 				return_value := v.stack_pop()
+				$if !gcboehm ? {
+					if frame.closure.fun.mem_op != .none {
+						v.track_alloc_op(frame, return_value)
+					}
+				}
 				frame = v.frame_pop()
 				v.stack_ip = frame.bp - 1
 				$if debug_execution ? {
@@ -1072,7 +1117,7 @@ pub fn (mut v VM) execute() !Result {
 					} else {
 						current := v.stack[stack_index]
 						psize := primitive_c_size(static_wtype) or { bc.c_sizeof_value }
-						cell_ptr = v.memory().alloc(psize, c_addr_of_kind)
+						cell_ptr = v.memory().alloc(psize, c_bytes_kind)
 						write_primitive_to_c_buf(cell_ptr, static_wtype, current)
 						v.stack[stack_index] = v.memory().make_value(bc.Pointer.make(u64(cell_ptr),
 							type: static_wtype
@@ -1097,7 +1142,7 @@ pub fn (mut v VM) execute() !Result {
 					} else {
 						current := v.globals[index] or { bc.c_nil_value }
 						psize := primitive_c_size(static_wtype) or { bc.c_sizeof_value }
-						cell_ptr = v.memory().alloc(psize, c_addr_of_kind)
+						cell_ptr = v.memory().alloc(psize, c_bytes_kind)
 						write_primitive_to_c_buf(cell_ptr, static_wtype, current)
 						v.globals[index] = v.memory().make_value(bc.Pointer.make(u64(cell_ptr),
 							type: static_wtype
