@@ -15,7 +15,8 @@ pub mut:
 	cur_col    int
 	cur_source w.InputId
 	// implicit context
-	context       bc.Value   // type=.struct when initialised, .nil before
+	context       bc.Value // type=.struct when initialised, .nil before
+	context_clone bool
 	context_stack []bc.Value // TODO: make it fixed size?? Only used for `push_context { ... }`
 
 	addr_of_locals map[int]AddrCell

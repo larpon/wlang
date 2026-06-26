@@ -384,6 +384,7 @@ pub fn (mut v VM) new_frame(closure &bc.Closure, base_pointer int) !&Frame {
 	frame.bp = base_pointer
 
 	frame.context = bc.c_nil_value
+	frame.context_clone = false
 	frame.context_stack.clear()
 	if frame.addr_of_locals.len > 0 {
 		frame.addr_of_locals.clear()
@@ -457,6 +458,19 @@ pub fn (mut v VM) runtime_error(msg string) {
 	}
 }
 
+// ensure_context_clone clones a frame's `context` (to make it work like it is on a real stack)
+fn (mut v VM) ensure_context_clone(mut frame Frame) {
+	if !frame.context_clone {
+		return
+	}
+	cur := frame.context.as_struct()
+	frame.context = v.memory().make_value(bc.Struct{
+		ident:  cur.ident
+		fields: cur.fields.clone()
+	})
+	frame.context_clone = false
+}
+
 pub fn (mut v VM) call(callee &bc.Closure, arg_count int) ! {
 	if arg_count != callee.fun.arity {
 		return error('(${@FILE_LINE}) ${@FN} expected ${callee.fun.arity} arguments but got ${arg_count}')
@@ -470,21 +484,22 @@ pub fn (mut v VM) call(callee &bc.Closure, arg_count int) ! {
 		val := v.stack[si]
 		v.stack[si] = v.memory().deep_copy(val)
 	}
-	// Propagate context (copy) from caller to callee
+
+	// Propagate `context` from caller to callee
+	// NOTE: same context (no copy) *unless* it is getting changed (in `ensure_context_clone`) in which case a (private) copy is made
 	if v.config.facts != unsafe { nil } && v.config.facts.code.has_context {
-		caller_context := if v.frames_index > 0 {
-			v.current_frame().context.as_struct()
+		if v.frames_index > 0 {
+			frame.context = v.current_frame().context
+			frame.context_clone = true
 		} else {
-			bc.Struct{
+			frame.context = v.memory().make_value(bc.Struct{
 				ident: w.c_builtin_context_ident
-			}
+			})
+			frame.context_clone = false
 		}
-		frame.context = v.memory().make_value(bc.Struct{
-			ident:  caller_context.ident
-			fields: caller_context.fields.clone()
-		})
 	} else {
 		frame.context = bc.c_nil_value
+		frame.context_clone = false
 	}
 	v.frame_push(frame)
 }
@@ -1018,10 +1033,10 @@ pub fn (mut v VM) execute() !Result {
 					v.runtime_error('(${@FILE_LINE}) .${instruction} undefined global at index "${index}"')
 					return .runtime_error
 				}
-				if v.addr_of_globals.len > 0 {
-					if cell := v.addr_of_globals[index] {
-						value = read_primitive_from_c_buf(v.memory(), cell.ptr, cell.wtype)
-					}
+				// NOTE: done like `in` + `unsafe { map[index] }` because V leaks on this `if x := m[k] {}`
+				if v.addr_of_globals.len > 0 && index in v.addr_of_globals {
+					cell := unsafe { v.addr_of_globals[index] } // NOTE: done like this to prevent V leaking...
+					value = read_primitive_from_c_buf(v.memory(), cell.ptr, cell.wtype)
 				}
 				$if debug_execution ? {
 					eprintln('${v.instruction_header(frame, instruction)} stack << ${value.debug()}')
@@ -1032,16 +1047,15 @@ pub fn (mut v VM) execute() !Result {
 				index := int(frame.read_short())
 				value := v.memory().deep_copy(v.stack_pop())
 				mut handled := false
-				if v.addr_of_globals.len > 0 {
-					if cell := v.addr_of_globals[index] {
-						if value.type in c_native_writable_value_types {
-							write_primitive_to_c_buf(cell.ptr, cell.wtype, value)
-						} else {
-							v.addr_of_globals.delete(index)
-							v.globals[index] = value
-						}
-						handled = true
+				if v.addr_of_globals.len > 0 && index in v.addr_of_globals {
+					cell := unsafe { v.addr_of_globals[index] } // NOTE: done like this to prevent V leaking...
+					if value.type in c_native_writable_value_types {
+						write_primitive_to_c_buf(cell.ptr, cell.wtype, value)
+					} else {
+						v.addr_of_globals.delete(index)
+						v.globals[index] = value
 					}
+					handled = true
 				}
 				if !handled {
 					v.globals[index] = value
@@ -1061,10 +1075,9 @@ pub fn (mut v VM) execute() !Result {
 				stack_index := frame.bp + int(slot)
 				mut local := v.stack[stack_index]
 
-				if frame.addr_of_locals.len > 0 {
-					if cell := frame.addr_of_locals[int(slot)] {
-						local = read_primitive_from_c_buf(v.memory(), cell.ptr, cell.wtype)
-					}
+				if frame.addr_of_locals.len > 0 && int(slot) in frame.addr_of_locals {
+					cell := unsafe { frame.addr_of_locals[int(slot)] } // NOTE: done like this to prevent V leaking...
+					local = read_primitive_from_c_buf(v.memory(), cell.ptr, cell.wtype)
 				}
 				$if debug_execution ? {
 					eprintln('${v.instruction_header(frame, instruction)} stack << ${local.debug()} <- stack[${frame.bp}+${slot}=${stack_index}]')
@@ -1087,16 +1100,15 @@ pub fn (mut v VM) execute() !Result {
 				}
 				assert stack_index <= v.stack_ip, '.${instruction} invalid stack access ${stack_index} <= ${v.stack_ip}'
 
-				if frame.addr_of_locals.len > 0 {
-					if cell := frame.addr_of_locals[int(slot)] {
-						if local.type in c_native_writable_value_types {
-							write_primitive_to_c_buf(cell.ptr, cell.wtype, local)
-						} else {
-							frame.addr_of_locals.delete(int(slot))
-							v.stack[stack_index] = local
-						}
-						continue
+				if frame.addr_of_locals.len > 0 && int(slot) in frame.addr_of_locals {
+					cell := unsafe { frame.addr_of_locals[int(slot)] } // NOTE: done like this to prevent V leaking...
+					if local.type in c_native_writable_value_types {
+						write_primitive_to_c_buf(cell.ptr, cell.wtype, local)
+					} else {
+						frame.addr_of_locals.delete(int(slot))
+						v.stack[stack_index] = local
 					}
+					continue
 				}
 				v.stack[stack_index] = local
 			}
@@ -1112,8 +1124,8 @@ pub fn (mut v VM) execute() !Result {
 				if scope == .local && static_wtype in w.c_native_scalar_primitives {
 					stack_index := frame.bp + int(slot)
 					mut cell_ptr := unsafe { nil }
-					if existing := frame.addr_of_locals[int(slot)] {
-						cell_ptr = existing.ptr
+					if int(slot) in frame.addr_of_locals {
+						cell_ptr = unsafe { frame.addr_of_locals[int(slot)] }.ptr // NOTE: done like this to prevent V leaking...
 					} else {
 						current := v.stack[stack_index]
 						psize := primitive_c_size(static_wtype) or { bc.c_sizeof_value }
@@ -1137,8 +1149,8 @@ pub fn (mut v VM) execute() !Result {
 					// Same single-cell promotion as native locals, but the global slot holds the Pointer.
 					index := int(slot)
 					mut cell_ptr := unsafe { nil }
-					if existing := v.addr_of_globals[index] {
-						cell_ptr = existing.ptr
+					if index in v.addr_of_globals {
+						cell_ptr = unsafe { v.addr_of_globals[index] }.ptr // NOTE: done like this to prevent V leaking...
 					} else {
 						current := v.globals[index] or { bc.c_nil_value }
 						psize := primitive_c_size(static_wtype) or { bc.c_sizeof_value }
@@ -1252,6 +1264,7 @@ pub fn (mut v VM) execute() !Result {
 				ctx_value := v.stack_pop()
 				if ctx_value.type == .struct {
 					frame.context = ctx_value
+					frame.context_clone = false
 					$if debug_execution ? {
 						eprintln('${v.instruction_header(frame, instruction)} context = ${ctx_value.debug()}')
 					}
@@ -1273,6 +1286,7 @@ pub fn (mut v VM) execute() !Result {
 			}
 			.context_pop {
 				frame.context = frame.context_stack.pop()
+				frame.context_clone = false
 				$if debug_execution ? {
 					eprintln('${v.instruction_header(frame, instruction)} restored context (depth: ${frame.context_stack.len})')
 				}
@@ -1352,7 +1366,7 @@ pub fn (mut v VM) execute() !Result {
 			.member_set {
 				value := v.memory().deep_copy(v.stack_pop())
 				member_val := v.stack_pop()
-				left := v.stack_pop()
+				mut left := v.stack_pop()
 				if left.type == .fixed_array && member_val.type == .int {
 					mut fa := left.as_fixed_array()
 					idx := member_val.as_int()
@@ -1410,6 +1424,12 @@ pub fn (mut v VM) execute() !Result {
 				} else {
 					member := member_val.wstring_to_vstring()
 					if left.type == .struct {
+						// NOTE: Setting a field on `context` should work like a new stack frame so clone it
+						if frame.context_clone && frame.context.type == .struct
+							&& unsafe { left.value.ref == frame.context.value.ref } {
+							v.ensure_context_clone(mut frame)
+							left = frame.context
+						}
 						mut st := left.as_struct()
 						$if debug_execution ? {
 							eprintln('${v.instruction_header(frame, instruction)} ${st.ident}.${member} = ${value.debug()}')
