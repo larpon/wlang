@@ -1,15 +1,12 @@
 V ?= v
 
-.PHONY: all prod fmt clean
+.PHONY: all prod clean
 
 all:
-	$(V) cmd/w.v -o cmd/w
+	$(V) -gc none cmd/w.v -o cmd/w
 
 prod:
-	$(V) -prod cmd/w.v -o cmd/w
-
-# fmt:
-# 	$(V) cmd/fmt.v -o cmd/fmt
+	$(V) -gc none -prod cmd/w.v -o cmd/w
 
 clean:
 	rm -f cmd/w cmd/fmt
