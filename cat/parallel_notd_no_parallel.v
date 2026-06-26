@@ -165,7 +165,7 @@ pub fn (mut c Cat) parallel_pre_parse(tokens []token.Token, main_input w.Input) 
 
 		// Discover new jobs from parsed AST (only if no errors)
 		if result.file.err == '' && result.file.errors.len == 0 {
-			new_jobs := discover_parse_jobs(result.file.ast, result.file_path, result.scope_key)
+			new_jobs := discover_parse_jobs(result.file.ast, result.file_path)
 			for new_job in new_jobs {
 				if new_job.file_path in seen {
 					continue

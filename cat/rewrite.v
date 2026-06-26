@@ -1219,8 +1219,8 @@ fn (mut c Cat) try_rewrite_heap_decl(mut code_ast ast.AST, stmt_id ast.StmtId, s
 					counter)
 			}
 			if right is ast.ArrayInitExpr && right.is_fixed {
-				return c.desugar_heap_fixed_array_init(mut code_ast, stmt_id, stmt, expr,
-					right, mut counter)
+				return c.desugar_heap_fixed_array_init(mut code_ast, stmt, expr, right, mut
+					counter)
 			}
 		}
 	}
@@ -1228,7 +1228,7 @@ fn (mut c Cat) try_rewrite_heap_decl(mut code_ast ast.AST, stmt_id ast.StmtId, s
 }
 
 // desugar_heap_fixed_array_init turns `p := &[<length expr>]<Type>{...}` into `__heap_N := [<length expr>]<Type>{...}; p := &__heap_N`.
-fn (mut c Cat) desugar_heap_fixed_array_init(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.DeclStmt, expr ast.PrefixExpr, right ast.ArrayInitExpr, mut counter &int) []ast.StmtId {
+fn (mut c Cat) desugar_heap_fixed_array_init(mut code_ast ast.AST, stmt ast.DeclStmt, expr ast.PrefixExpr, right ast.ArrayInitExpr, mut counter &int) []ast.StmtId {
 	pos := stmt.pos
 	scope_id := stmt.scope_id
 	tmp_ident := '${c_tmp_heap_prefix}${counter}'

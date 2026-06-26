@@ -309,7 +309,7 @@ fn (mut g Gen) emit_global_decl(s ast.DeclStmt) {
 	}
 }
 
-fn (mut g Gen) emit_fn(ident string, fe ast.FnExpr) {
+fn (mut g Gen) emit_fn(fe ast.FnExpr) {
 	key := fe.scope_id()
 	cname := mangle(c_prefix_fn, key)
 	if foreign := fe.foreign {

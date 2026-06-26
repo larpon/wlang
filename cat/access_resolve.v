@@ -484,11 +484,11 @@ fn (mut c Cat) resolve_one_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 		}
 	}
 
-	def_type := c.member_def_type(code_ast, left_expr, key) or { member_type }
+	def_type := c.member_def_type(left_expr, key) or { member_type }
 	c.classify_member(mut code_ast, id, expr, member_type, def_type, key)
 }
 
-fn (c &Cat) member_def_type(code_ast &ast.AST, left_expr ast.Expr, key ScopeKey) ?types.Type {
+fn (c &Cat) member_def_type(left_expr ast.Expr, key ScopeKey) ?types.Type {
 	if left_expr is ast.IdentExpr {
 		var_opt, _ := c.facts.find_var(left_expr.value, key, refs: true)
 		if v := var_opt {
@@ -559,7 +559,7 @@ fn (mut c Cat) classify_member(mut code_ast ast.AST, id ast.ExprId, expr ast.Mem
 		}
 		types.Primitive {
 			// primitives have no fields but member access could be a builtin method (e.g. `b.to_lower()`).
-			c.try_record_method(mut code_ast, id, resolved, def_type, expr, key)
+			c.try_record_method(mut code_ast, id, def_type, expr, key)
 		}
 		else {}
 	}
@@ -581,7 +581,7 @@ fn (mut c Cat) record_field(mut code_ast ast.AST, id ast.ExprId, def_type types.
 
 // record_method records a `.method` access for `expr.ident` on `resolved`.
 fn (mut c Cat) record_method(mut code_ast ast.AST, id ast.ExprId, resolved types.Type, def_type types.Type, expr ast.MemberExpr, key ScopeKey) {
-	if c.try_record_method(mut code_ast, id, resolved, def_type, expr, key) {
+	if c.try_record_method(mut code_ast, id, def_type, expr, key) {
 		return
 	}
 	code_ast.errors << w.make_error(.cat, 'type `${resolved.ident()}` has no field or method `${expr.ident}`',
@@ -590,7 +590,7 @@ fn (mut c Cat) record_method(mut code_ast ast.AST, id ast.ExprId, resolved types
 }
 
 // try_record_method records a `.method` access and returns `true` on success, `false` otherwise.
-fn (mut c Cat) try_record_method(mut code_ast ast.AST, id ast.ExprId, resolved types.Type, def_type types.Type, expr ast.MemberExpr, key ScopeKey) bool {
+fn (mut c Cat) try_record_method(mut code_ast ast.AST, id ast.ExprId, def_type types.Type, expr ast.MemberExpr, key ScopeKey) bool {
 	scope_id := c.facts.scope_id_of(def_type, key) or { return false }
 	if method_scope := c.facts.find_scope(ScopeKey.from_id(scope_id)) {
 		if _ := method_scope.find(expr.ident) {

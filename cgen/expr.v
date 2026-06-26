@@ -126,7 +126,7 @@ fn (mut g Gen) gen_ident(e ast.IdentExpr) string {
 }
 
 fn (mut g Gen) gen_infix(e ast.InfixExpr) string {
-	op := c_binop(e.operator.kind, e.operator.lexeme)
+	op := c_binop(e.operator.lexeme)
 	left := g.gen_expr(e.left)
 	right := g.gen_expr(e.right)
 	// NOTE: string comparison cannot use C `==`/`!=` on the struct...

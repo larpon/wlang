@@ -198,7 +198,7 @@ fn discover_parse_jobs_from_tokens(tokens []token.Token, source_file string, par
 }
 
 // discover_parse_jobs scans a parsed AST for $import/$load statements and returns ParseJobs.
-fn discover_parse_jobs(code_ast ast.AST, source_file string, parent_scope_key ScopeKey) []ParseJob {
+fn discover_parse_jobs(code_ast ast.AST, source_file string) []ParseJob {
 	// OPTIMIZE: do not traverse if no `$load` or `$import` statements present, use facts stat counts?
 	mut jobs := []ParseJob{}
 	for stmt_id in code_ast.body {

@@ -228,7 +228,7 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 }
 
 // comptime_import_cached uses a pre-parsed module AST+Facts instead of lexing+parsing.
-fn (mut c Cat) comptime_import_cached(mut code_ast ast.AST, cached PreParsedFile, alias string, module_file string) ! {
+fn (mut c Cat) comptime_import_cached(cached PreParsedFile, alias string, module_file string) ! {
 	$if trace_comptime ? {
 		c.trace('>', @FN)
 		defer(fn) { c.trace('<', @FN) }
@@ -569,7 +569,7 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 		$if trace_facts ? {
 			eprintln('${c.wtrace.indent('>')} cat ${@FN} using pre-parsed cached file for "${alias}" from entry point "${module_file}" ...')
 		}
-		c.comptime_import_cached(mut code_ast, cached, alias, module_file)!
+		c.comptime_import_cached(cached, alias, module_file)!
 		return
 	}
 

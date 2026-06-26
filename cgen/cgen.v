@@ -240,7 +240,7 @@ fn (mut g Gen) run() CResult {
 				ast.DeclStmt {
 					val := ai.expr(stmt.value)
 					if val is ast.FnExpr {
-						g.emit_fn(stmt.ident, val)
+						g.emit_fn(val)
 					} else {
 						g.emit_global_decl(stmt)
 					}
@@ -263,7 +263,7 @@ fn (mut g Gen) run() CResult {
 		unsafe {
 			g.a = g.all_asts[nf.ai]
 		}
-		g.emit_fn(nf.fe.ident, nf.fe)
+		g.emit_fn(nf.fe)
 	}
 	g.a = main_ast
 

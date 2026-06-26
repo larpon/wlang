@@ -3,9 +3,8 @@
 module cgen
 
 import w
-import w.token
 
-fn c_binop(kind token.Kind, lexeme string) string {
+fn c_binop(lexeme string) string {
 	return match lexeme {
 		'and' { '&&' }
 		'or' { '||' }
