@@ -1690,6 +1690,12 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 				}
 			}
 		}
+		ast.DeferStmt {
+			c.comptime_walk_stmt(mut code_ast, stmt.body)!
+		}
+		ast.ContextPushStmt {
+			c.comptime_walk_stmt(mut code_ast, stmt.body)!
+		}
 		ast.AssertStmt {
 			c.comptime_walk_expr(mut code_ast, stmt.expr)!
 		}
@@ -2049,9 +2055,12 @@ pub fn comptime_stats_stmt(a &ast.AST, stmt ast.Stmt) StatsComptime {
 				sc.add(comptime_stats_expr(a, a.expr(stmt.expr)))
 			}
 		}
+		ast.DeferStmt, ast.ContextPushStmt {
+			sc.add(comptime_stats_stmt(a, a.stmt(stmt.body)))
+		}
 		ast.BreakStmt, ast.ContinueStmt, ast.ErrorStmt, ast.SemicolonStmt, ast.CBlockStmt,
-		ast.ImportStmt, ast.ContextPushStmt, ast.DeferStmt, ast.UnionOrStructDeclStmt,
-		ast.EnumDeclStmt, ast.AliasDeclStmt, ast.MarkStmt {
+		ast.ImportStmt, ast.UnionOrStructDeclStmt, ast.EnumDeclStmt, ast.AliasDeclStmt,
+		ast.MarkStmt {
 			// Type declarations and control-flow stmts contain no comptime constructs... yet?
 		}
 	}
