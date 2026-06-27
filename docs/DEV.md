@@ -47,13 +47,11 @@ fn (s St) public() int {}
 
 ### Strings
 
-Add the `str()` methods they probably will all need an mem.Allocator config struct
-
 Port V's string interpolation syntax 1:1 to W via StringInterLiteral and StringInter and StringInterFormat.
 Also make `'mon' + 'key'` syntax a checker error, some tests will have to be ported to the new syntax.
 
 Interpolation of all const strings (that does all const captures) (e.g. `a :: 'mon'; b :: 'key'; c :: '${a}${b}'; c == 'monkey'`) should result in a BasicLit `string` node at compile time,
-otherwise it is a runtime operation. Fix (if not already) TODO 1. and TODO 3. in strings module they should work now?
+otherwise it is a runtime operation.
 There's some existing string inter tests that also should pass. use "StringInterLitExpr"
 runtime string interpolation should not be done in the VM. add a CAT rewrite/desugar solution (is it problematic?, memory/leaks or other concerns?)
 
@@ -80,7 +78,7 @@ Last known bad commit is 13367881c061
 ## Next up TODO
 
 * C backend get c_known_diff list down
-* C backend defer support
+* w fmt -w is not working for sdl_brick_breaker anymore... make it part of formatter tests...
 * Reconsider the context not passed by reference in the CAT? It need all that dumb `ensure_context_clone` crap..
 * Let CAT rewrites always pass array and map by-reference to avoid duplicate work in VM / C transpiler?
 * A faster ("less string based") scope / scope_id system ...
