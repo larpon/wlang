@@ -75,6 +75,17 @@ Last known bad commit is 13367881c061
 
 *sigh*
 
+## Fix excessive test outputs when vm_test.v fails:
+```
+1 heap_mem:
+nil
+2 heap_mem:
+7f5e7c1fe010
+nil
+1 heap_mem:
+... etc. ...
+```
+
 ## Next up TODO
 
 * C backend get c_known_diff list down
