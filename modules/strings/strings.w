@@ -50,6 +50,7 @@ fn (b &Builder) write_rune(r rune) {
 // NOTE: The returned string is independent of `b`
 fn (b Builder) copy(allocator mem.Allocator) string {
   // TODO: find a nice `if allocator { ... } else { context.allocator ... }` scheme, apply everywhere...
+  // alloc :: __pick_allocator(allocator, context.allocator)
   new_str := allocator.alloc(u64(b.len + 1))
   if b.len > 0 {
     mem.memcpy(new_str, b.data, isize(b.len))
