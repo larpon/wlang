@@ -320,7 +320,8 @@ fn (ar &Arena) free() {
     ar.last_off = 0
     ar.last_ptr = nil
   } else {
-    panic('double free of Arena "' + ptr_str(ar) + '" -> "' + ar.str() + '"')
+    // TODO: printing of Arena does not work because of `.str()` missing/not generated in CAT...
+    panic('double free of Arena "' + ptr_str(ar) + '"')
   }
 }
 c_temp_arena_cap :u64: 1048576 // 1 MiB
