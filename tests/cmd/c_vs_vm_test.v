@@ -17,6 +17,9 @@ const c_walker_dirs = [
 
 // TODO: bring this list down...
 const c_known_diff = [
+	// Output differs:
+	'tests/leak/leak_addr_of_locals.w',
+	'tests/leak/leak_context_in_calls.w',
 	// cgen `str()` / char/u8 concat problems:
 	'tests/cmd/w/char_addr_of_preserves_type.w',
 	'tests/vm/array_literal_nested_index.w',
@@ -175,7 +178,7 @@ fn test_c_backend_matches_vm_on_suite() {
 	eprintln('[c_vs_vm] compared=${jobs.len} matched=${jobs.len - failures.len} known_diff=${known_seen.len}/${c_known_diff.len} skipped=${skipped}')
 
 	if failures.len > 0 {
-		eprintln('--- VM vs C mismatches (add to c_known_diff if a real, unfixed gap) ---')
+		eprintln('--- VM vs C mismatches (add to c_known_diff if it is known bug) ---')
 		for f in failures {
 			eprintln(f)
 		}

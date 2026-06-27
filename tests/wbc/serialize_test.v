@@ -248,11 +248,14 @@ const wbc_run_error_expected = [
 const wbc_compile_defines = {
 	// Exit faster:
 	'examples/sdl/sdl_compile_time_invaders.w':      {
-		'timeout':       '0.5'
+		'timeout':       '0.2'
 		'result_splash': '0.1'
 	}
 	'examples/sdl/sdl_comptime_click_game_result.w': {
-		'deadline': '0.5'
+		'deadline': '0.2'
+	}
+	'tests/leak/leak_sdl_gameplay.w':                {
+		'auto_quit': '0.2'
 	}
 }
 
@@ -261,6 +264,7 @@ const wbc_compile_defines = {
 const wbc_serial_only = [
 	'examples/sdl/sdl_compile_time_invaders.w',
 	'examples/sdl/sdl_comptime_click_game_result.w',
+	'tests/leak/leak_sdl_gameplay.w',
 ]
 
 struct FileJob {
