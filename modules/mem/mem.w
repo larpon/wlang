@@ -312,12 +312,17 @@ fn (ar &Arena) reset() {
 }
 
 fn (ar &Arena) free() {
-  c_free(ar.base)
-  ar.base = nil
-  ar.offset = 0
-  ar.cap = 0
-  ar.last_off = 0
-  ar.last_ptr = nil
+  // TODO: make this commented out code work:
+  //if ar.base != nil {
+    c_free(ar.base)
+    ar.base = nil
+    ar.offset = 0
+    ar.cap = 0
+    ar.last_off = 0
+    ar.last_ptr = nil
+  //} else {
+  //  panic('ouch: double freeing Arena?')
+  //}
 }
 c_temp_arena_cap :u64: 1048576 // 1 MiB
 
