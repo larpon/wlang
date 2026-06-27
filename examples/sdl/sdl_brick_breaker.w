@@ -1176,6 +1176,27 @@ fn main() {
 	frame_arena := mem.make_arena(64 * 1024)
 	context.temp_allocator = frame_arena.allocator()
 
+	defer {
+		if audio_stream != nil {
+			SDL_DestroyAudioStream(audio_stream)
+		}
+		free(audio_buf)
+		free(event_buf)
+
+		alive.free()
+		particles.free()
+		stars.free()
+		powerups.free()
+		mix_buf.free()
+		voices.free()
+		balls.free()
+		frame_arena.free()
+
+		SDL_DestroyRenderer(ren)
+		SDL_DestroyWindow(win)
+		SDL_Quit()
+	}
+
 	last_tick := SDL_GetTicks()
 	$if @d.auto_quit {
 		start_ticks := SDL_GetTicks()
@@ -1593,24 +1614,4 @@ fn main() {
 
 		context.temp_allocator.reset()
 	}
-
-	// TODO: `defer` all this when C backend `defer` works
-	if audio_stream != nil {
-		SDL_DestroyAudioStream(audio_stream)
-	}
-	free(audio_buf)
-	free(event_buf)
-
-	alive.free()
-	particles.free()
-	stars.free()
-	powerups.free()
-	mix_buf.free()
-	voices.free()
-	balls.free()
-	frame_arena.free()
-
-	SDL_DestroyRenderer(ren)
-	SDL_DestroyWindow(win)
-	SDL_Quit()
 }
