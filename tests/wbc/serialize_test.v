@@ -229,7 +229,7 @@ const wbc_compile_fail_expected = [
 ]
 
 const wbc_run_error_expected = [
-	// Intentional runtime-error output tests:
+	// Intentional runtime error output tests:
 	'tests/cmd/w/errors/assert_comparison.w',
 	'tests/cmd/w/errors/assert_false.w',
 	'tests/cmd/w/errors/assert_non_bool.w',
