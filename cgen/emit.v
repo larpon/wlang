@@ -488,8 +488,7 @@ fn (mut g Gen) gen_stmt(mut b strings.Builder, id ast.StmtId) {
 			g.line(mut b, '${c_ctx_global} = __saved_ctx; }')
 		}
 		ast.DeferStmt {
-			// TODO: proper scoped/function defer ordering. emit inline for now
-			g.gen_stmt(mut b, stmt.body)
+			panic('(${@FILE_LINE}) DeferStmt should have been rewritten by CAT:\n${stmt}')
 		}
 		ast.SemicolonStmt, ast.MarkStmt, ast.ErrorStmt {}
 		else {
