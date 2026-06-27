@@ -227,6 +227,31 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 	}
 }
 
+fn (c &Cat) transfer_scopes(mut to Facts) {
+	for mod_alias, _ in c.facts.modules {
+		mod_scope_prefix := '${w.c_global_ident}.${mod_alias}'
+		for scope_id, scope in c.facts.scopes {
+			if scope_id == mod_scope_prefix || scope_id.starts_with('${mod_scope_prefix}.') {
+				to.scopes[scope_id] = scope
+			}
+		}
+	}
+
+	builtin_ast := c.facts.modules[w.c_builtin_ident] or { return }
+	for stmt_id in builtin_ast.body {
+		stmt := builtin_ast.stmt(stmt_id)
+		if stmt is ast.DeclStmt {
+			value := builtin_ast.expr(stmt.value)
+			if value is ast.FnExpr && !value.is_method {
+				sid := value.scope_id()
+				if scope := c.facts.scopes[sid] {
+					to.scopes[sid] = scope
+				}
+			}
+		}
+	}
+}
+
 // comptime_import_cached uses a pre-parsed module AST+Facts instead of lexing+parsing.
 fn (mut c Cat) comptime_import_cached(cached PreParsedFile, alias string, module_file string) ! {
 	$if trace_comptime ? {
@@ -252,15 +277,7 @@ fn (mut c Cat) comptime_import_cached(cached PreParsedFile, alias string, module
 	facts.defines = c.facts.defines.clone() // TODO: this is messy...
 
 	// TODO: this is also messy... we should unite with `comptime_import` at some point to avoid all this duplicated functionality...
-	// Transfer module scope entries of already imported modules
-	for mod_alias, _ in c.facts.modules {
-		mod_scope_prefix := '${w.c_global_ident}.${mod_alias}'
-		for scope_id, scope in c.facts.scopes {
-			if scope_id == mod_scope_prefix || scope_id.starts_with('${mod_scope_prefix}.') {
-				facts.scopes[scope_id] = scope
-			}
-		}
-	}
+	c.transfer_scopes(mut facts)
 
 	// Copy pre-parsed scope entries and stats
 	for scope_id, scope in cached.facts.scopes {
@@ -609,24 +626,13 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 
 	mut facts := Facts.new()
 	defer { unsafe { free(facts) } }
-	// Copy the parent's registered inputs so that relative $load paths inside the module
-	// (e.g. `$load './pi.w'` in math.w) can resolve their source file.
-	// The module AST positions carry input_ids from the parent facts (because the lexer was
-	// created with an id registered there), so the module facts must be able to look them up.
+
 	facts.copy_inputs_from(c.facts)
 	facts.modules = c.facts.modules.clone() // TODO: this is messy...
 	facts.defines = c.facts.defines.clone() // TODO: this is messy...
 
 	// TODO: this is also messy... we should unite with `comptime_import_cached` at some point to avoid all this duplicated functionality...
-	// Transfer module scope entries of already imported modules
-	for mod_alias, _ in c.facts.modules {
-		mod_scope_prefix := '${w.c_global_ident}.${mod_alias}'
-		for scope_id, scope in c.facts.scopes {
-			if scope_id == mod_scope_prefix || scope_id.starts_with('${mod_scope_prefix}.') {
-				facts.scopes[scope_id] = scope
-			}
-		}
-	}
+	c.transfer_scopes(mut facts)
 
 	facts.module_key(alias)
 	if alias == w.c_builtin_ident {
