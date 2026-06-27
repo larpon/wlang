@@ -57,8 +57,27 @@ otherwise it is a runtime operation. Fix (if not already) TODO 1. and TODO 3. in
 There's some existing string inter tests that also should pass. use "StringInterLitExpr"
 runtime string interpolation should not be done in the VM. add a CAT rewrite/desugar solution (is it problematic?, memory/leaks or other concerns?)
 
+## Find a simple way to check for VM / C leaks
 
-### Next up TODO
+W programs in `tests/leak` that leaked memory (at commit 13367881c061) when run with a `cmd/w` built with:
+* `v -gc none -o cmd/w_leak_check cmd/w.v`
+* `v -gc none -o cmd/w_leak_prod_check -prod cmd/w.v`
+
+And then observing memory stats with each W file process in `tests/leak/`, for example:
+* cmd/w_leak_check           run tests/leak/leak_sdl_gameplay.w
+* cmd/w_leak_check      -b c run tests/leak/leak_sdl_gameplay.w
+* cmd/w_leak_prod_check      run tests/leak/leak_sdl_gameplay.w
+* cmd/w_leak_prod_check -b c run tests/leak/leak_sdl_gameplay.w
+
+The problem is that the V implementation leaks when VM is compiling/executing etc. so it is hard
+to get exact measurements for the `run` only...
+Also note that it is only the VM `run` that leaks, while C backend has zero leaks - but it is not tested :(
+Last known good commit is 5bc1a756b204 (the goal is to keep master leak free via test suite)
+Last known bad commit is 13367881c061
+
+*sigh*
+
+## Next up TODO
 
 * C backend get c_known_diff list down
 * C backend defer support
