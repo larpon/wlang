@@ -61,7 +61,8 @@ runtime string interpolation should not be done in the VM. add a CAT rewrite/des
 ### Next up TODO
 
 * C backend get c_known_diff list down
-* default memory Allocator should be a "temp" arena Allocator, just like in Jai...
+* C backend defer support
+* Reconsider the context not passed by reference in the CAT? It need all that dumb `ensure_context_clone` crap..
 * Let CAT rewrites always pass array and map by-reference to avoid duplicate work in VM / C transpiler?
 * A faster ("less string based") scope / scope_id system ...
 * rename `cmd/w.v` / `cmd/w` to `cmd/wlang`
@@ -72,7 +73,7 @@ runtime string interpolation should not be done in the VM. add a CAT rewrite/des
 * consider `push-context` (kebab if multi word builtin command)
 * docs generator
 * Struct spread/copy: `In{ ...x; change: <expr> }`
-
+* fix lots of tests using @DIR - use @VMODROOT instead
 * Make sanity checks for orphaned AST nodes (likely happening during CAT comptime/rewrites).
 
 * Make sanity checks for this: "
