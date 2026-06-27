@@ -199,6 +199,12 @@ fn main() {
 			if f32(SDL_GetTicks() - start) >= f32(@d.auto_quit) * 1000.0 {
 				break
 			}
+		} $else {
+			// avoid running for ever
+			if f32(SDL_GetTicks() - start) >= 0.1 * 1000.0 {
+				println('@d.auto_quit not sat. This W program is especially designed for catching leak regressions.\nUse -d auto_quit=X to control for how long this should run')
+				break
+			}
 		}
 		mx := f32(0)
 		my := f32(0)
