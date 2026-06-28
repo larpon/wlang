@@ -1,7 +1,7 @@
 fn f(n int) int {
-  return n
+	return n
 }
 
 fn main() {
-  _ := f(name: 42)
+	_ := f(name: 42)
 }

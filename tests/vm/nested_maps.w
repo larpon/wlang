@@ -21,8 +21,8 @@ fn main() {
 	assert d2[3] == 4
 	assert deep[1][2][3] == 4
 
-	sm := #{"a": #{"b": 1}}
-	assert sm["a"]["b"] == 1
+	sm := #{'a': #{'b': 1}}
+	assert sm['a']['b'] == 1
 
 	mm[1][2] = 99
 	mm[1][7] = 70

@@ -1,5 +1,5 @@
 fn fill(p &[5]int, value int) {
-	for i in 0 .. 5 {
+	for i in 0..5 {
 		p[i] = value
 	}
 }

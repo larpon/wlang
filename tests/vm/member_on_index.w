@@ -29,17 +29,17 @@ fn main() {
 	assert h[1].y == 40
 
 	o := [
-    Outer{inner: Inner{v: 42}, tag: "first"},
-	  Outer{inner: Inner{v: 99}, tag: "second"}
-  ]
+		Outer{inner: Inner{v: 42}, tag: 'first'},
+		Outer{inner: Inner{v: 99}, tag: 'second'},
+	]
 	assert o[0].inner.v == 42
 	assert o[1].inner.v == 99
-	assert o[0].tag == "first"
-	assert o[1].tag == "second"
+	assert o[0].tag == 'first'
+	assert o[1].tag == 'second'
 
 	i := 1
 	assert a[i].x == 3
 	assert a[i - 1].y == 2
 
-	println("ok")
+	println('ok')
 }

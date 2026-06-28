@@ -1,12 +1,12 @@
 // Top-level const declared inside `$if` branches must remain visible to
 // the surrounding scope after the branch is selected.
 $if @os.linux {
-  greeting :: 'hello-linux'
+	greeting :: 'hello-linux'
 } $else {
-  greeting :: 'hello-other'
+	greeting :: 'hello-other'
 }
 
 fn main() {
-  println(greeting)
-  assert greeting == 'hello-linux'
+	println(greeting)
+	assert greeting == 'hello-linux'
 }

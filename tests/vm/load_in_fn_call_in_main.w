@@ -1,12 +1,11 @@
 fn wee() string {
-  $load './loaded.w'
-  return loaded()
+	$load './loaded.w'
+	return loaded()
 }
 
 fn main() {
-  msg :: wee()
+	msg :: wee()
 
-  println(msg)
-  assert msg == 'loaded'
+	println(msg)
+	assert msg == 'loaded'
 }
-

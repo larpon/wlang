@@ -1,7 +1,7 @@
 $import mem
 
 fn main() {
-  // TODO: some of these are not necessarily correct, and should maybe error, fix/check when cast work
+	// TODO: some of these are not necessarily correct, and should maybe error, fix/check when cast work
 	ptr := mem.c_malloc(4)
 	ptr[0] = 10
 	ptr[1] = 20

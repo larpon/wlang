@@ -618,6 +618,7 @@ pub mut:
 	left     ExprId // assigned
 	operator token.Token
 	right    ExprId
+	src_op   token.Token // `fmt` helper to know if this came from `x++`, `x--` etc.
 }
 
 // Foreign represents data from `$foreign <lib> [<symbol>]`.

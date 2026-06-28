@@ -23,26 +23,26 @@ fn __acrt_iob_func(idx u32) &void $foreign crt
 
 // stdout returns the C runtime's `FILE *stdout`.
 fn stdout() &void {
-  $if @os.linux || @os.android {
-    return __stdout_glibc
-  } $else $if @os.macos || @os.freebsd || @os.openbsd {
-    return __stdout_bsd
-  } $else $if @os.windows {
-    return __acrt_iob_func(1)
-  }
-  return nil
+	$if @os.linux || @os.android {
+		return __stdout_glibc
+	} $else $if @os.macos || @os.freebsd || @os.openbsd {
+		return __stdout_bsd
+	} $else $if @os.windows {
+		return __acrt_iob_func(1)
+	}
+	return nil
 }
 
 // stderr returns the C runtime's `FILE *stderr`.
 fn stderr() &void {
-  $if @os.linux || @os.android {
-    return __stderr_glibc
-  } $else $if @os.macos || @os.freebsd || @os.openbsd {
-    return __stderr_bsd
-  } $else $if @os.windows {
-    return __acrt_iob_func(2)
-  }
-  return nil
+	$if @os.linux || @os.android {
+		return __stderr_glibc
+	} $else $if @os.macos || @os.freebsd || @os.openbsd {
+		return __stderr_bsd
+	} $else $if @os.windows {
+		return __acrt_iob_func(2)
+	}
+	return nil
 }
 
 // puts writes the string `s` and a trailing newline to stdout.

@@ -18,12 +18,12 @@ fn main() {
 	assert c.len == 0
 	assert c.cap == 8
 
-	bumped := []int{len: 10, cap: 3}
+	bumped := []int{cap: 3, len: 10}
 	assert bumped.len == 10
 	assert bumped.cap == 10
 
 	n := 4
-	r := []int{len: n, cap: n * 5, init: n + 1}
+	r := []int{cap: n * 5, len: n, init: n + 1}
 	assert r.len == 4
 	assert r.cap == 20
 	assert r[3] == 5

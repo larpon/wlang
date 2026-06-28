@@ -1,9 +1,8 @@
 $load './loaded.w'
 
 fn main() {
-  msg :: loaded()
+	msg :: loaded()
 
-  println(msg)
-  assert msg == 'loaded'
+	println(msg)
+	assert msg == 'loaded'
 }
-

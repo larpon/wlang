@@ -23,18 +23,18 @@ fn check(arr []Particle) {
 }
 
 fn main() {
-  arr := []Particle{}
-  // TODO: this is a quite slow test for the VM:
-  // for i := 0; i < 256; i++ {
-  // 	arr << Particle{}
-  // }
-  // for f := 0; f < 2000; f++ {
-  // 	check(arr)
-  // }
-  for i := 0; i < 128; i++ {
-  	arr << Particle{}
-  }
-  for f := 0; f < 800; f++ {
-  	check(arr)
-  }
+	arr := []Particle{}
+	// TODO: this is a quite slow test for the VM:
+	// for i := 0; i < 256; i++ {
+	// 	arr << Particle{}
+	// }
+	// for f := 0; f < 2000; f++ {
+	// 	check(arr)
+	// }
+	for i := 0; i < 128; i++ {
+		arr << Particle{}
+	}
+	for f := 0; f < 800; f++ {
+		check(arr)
+	}
 }

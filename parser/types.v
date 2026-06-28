@@ -152,12 +152,19 @@ pub fn (mut p Parser) type() types.Type {
 		} else if type_ident.lexeme in p.facts.stats.all_imports && p.cur().kind == .dot
 			&& p.peek(1).kind == .ident && w.is_type_ident(p.peek(1).lexeme) {
 			// `<module>.<Type>`, e.g. `mem.Allocator`
+			mod_alias := type_ident.lexeme
 			p.match(.dot)
 			module_id := p.cur()
 			p.match(.ident)
+
+			ident := if p.mode == .fmt {
+				'${mod_alias}.${module_id.lexeme}'
+			} else {
+				module_id.lexeme
+			}
 			return types.Deferred{
-				scope_id: '${w.c_global_ident}.${type_ident.lexeme}'
-				ident:    module_id.lexeme
+				scope_id: '${w.c_global_ident}.${mod_alias}'
+				ident:    ident
 			}
 		} else {
 			primitive_type = w.Type.from(type_ident.lexeme) or {

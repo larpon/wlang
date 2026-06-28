@@ -1,34 +1,34 @@
 $import mem
 
 struct Outer {
-  inner Inner
+	inner Inner
 }
 
 struct Inner {
-  a mem.Allocator
+	a mem.Allocator
 }
 
 struct AA {
-  bb BB
+	bb BB
 }
 
 struct BB {
-  cc CC
+	cc CC
 }
 
 struct CC {
-  v int
+	v int
 }
 
 fn main() {
-  o :: Outer{
-    inner: Inner{a: mem.default_allocator()}
-  }
-  p := o.inner.a.alloc(u64(64))
-  o.inner.a.free(p)
+	o :: Outer{
+		inner: Inner{a: mem.default_allocator()}
+	}
+	p := o.inner.a.alloc(u64(64))
+	o.inner.a.free(p)
 
-  a :: AA{bb: BB{cc: CC{v: 42}}}
-  assert a.bb.cc.v == 42
+	a :: AA{bb: BB{cc: CC{v: 42}}}
+	assert a.bb.cc.v == 42
 
-  println('ok')
+	println('ok')
 }

@@ -1,7 +1,7 @@
 struct Vec {
-  f1 int = 1
-  f2 int = 2
-  f3 int = 3
+	f1 int = 1
+	f2 int = 2
+	f3 int = 3
 }
 
 v := Vec{}

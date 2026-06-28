@@ -1,5 +1,6 @@
 // vtest build: false // TODO: some w stuff
-module main
+module
+main
 
 /*/*block comment*/*/
 
@@ -21,4 +22,7 @@ fn run() ! {
 	println('>>> TODO')
 }
 
-/**/ fn /**/ lol /**/()/**/{/**/}
+/**/
+fn /**/ lol /**/()/**/{
+	/**/
+}

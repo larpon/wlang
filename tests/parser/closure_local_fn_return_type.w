@@ -1,11 +1,11 @@
-fn make_counter() fn() int {
-  i := 0
-  fn [i] count() int {
-    i = i + 1
-    println(i)
-    return i
-  }
-  return count
+fn make_counter() fn () int {
+	i := 0
+	fn [i] count() int {
+		i = i + 1
+		println(i)
+		return i
+	}
+	return count
 }
 
 counter := make_counter()

@@ -1,3 +1,3 @@
 fn loaded() string {
-  return 'loaded'
+	return 'loaded'
 }

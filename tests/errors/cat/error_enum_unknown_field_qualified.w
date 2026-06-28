@@ -1,9 +1,9 @@
 enum Shape {
-  circle
-  square
+	circle
+	square
 }
 
 fn main() {
-  s :: Shape.triangle
-  _ = s
+	s :: Shape.triangle
+	_ = s
 }

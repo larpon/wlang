@@ -3,12 +3,12 @@ $import mem
 fn main() {
 	// Basic byte write to allocated memory
 	ptr := mem.c_malloc(6)
-	ptr[0] = 72   // 'H'
-	ptr[1] = 101  // 'e'
-	ptr[2] = 108  // 'l'
-	ptr[3] = 108  // 'l'
-	ptr[4] = 111  // 'o'
-	ptr[5] = 0    // null terminator
+	ptr[0] = 72 // 'H'
+	ptr[1] = 101 // 'e'
+	ptr[2] = 108 // 'l'
+	ptr[3] = 108 // 'l'
+	ptr[4] = 111 // 'o'
+	ptr[5] = 0 // null terminator
 
 	assert ptr[0] == 72
 	assert ptr[1] == 101

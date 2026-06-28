@@ -30,13 +30,13 @@ outer := '<${inner}>'
 assert outer == '<cupcake>'
 
 fn upper_a() string {
-  return 'A'
+	return 'A'
 }
 assert 'val=${upper_a()}' == 'val=A'
 
 struct Point {
-  x int
-  y int
+	x int
+	y int
 }
 p := Point{x: 3, y: 4}
 assert 'p=(${p.x}, ${p.y})' == 'p=(3, 4)'

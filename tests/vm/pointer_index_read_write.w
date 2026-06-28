@@ -16,7 +16,7 @@ fn main() {
 	// Overwrite and verify
 	ptr[1] = 99
 	assert ptr[1] == 99
-	assert ptr[0] == 10  // unchanged
+	assert ptr[0] == 10 // unchanged
 
 	// Write zero
 	ptr[0] = 0

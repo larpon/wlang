@@ -1,3 +1,3 @@
 fn (n int) doubled() int {
-  return n * 2
+	return n * 2
 }

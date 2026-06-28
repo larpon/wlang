@@ -1,11 +1,11 @@
 enum Color {
-  red
-  green
-  blue
+	red
+	green
+	blue
 }
 
 fn (c Color) is_warm() bool {
-  return c == .red
+	return c == .red
 }
 
 c :: Color.red

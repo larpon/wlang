@@ -4,4 +4,3 @@ msg :: loaded()
 
 println(msg)
 assert msg == 'loaded'
-

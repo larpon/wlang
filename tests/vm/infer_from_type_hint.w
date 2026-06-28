@@ -10,6 +10,6 @@ fn (a Arr) get_cap() int {
 fn main() {
 	ar :: Arr{}
 	assert ar.get_cap() == 2
-	ar2 :: Arr{ cap: 10 }
+	ar2 :: Arr{cap: 10}
 	assert ar2.get_cap() == 10
 }

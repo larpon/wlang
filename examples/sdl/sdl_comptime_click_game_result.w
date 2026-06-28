@@ -102,7 +102,7 @@ fn wait_for_click() bool {
 }
 
 fn main() {
-  clicked :: $run wait_for_click()
+	clicked :: $run wait_for_click()
 	if clicked {
 		println('You did it!')
 	} else {

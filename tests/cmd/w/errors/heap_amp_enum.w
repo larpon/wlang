@@ -1,9 +1,9 @@
 enum Color {
-  red
-  green
-  blue
+	red
+	green
+	blue
 }
 
 fn main() {
-  p := &Color{}
+	p := &Color{}
 }

@@ -1,4 +1,6 @@
-fn can_error() !int { return 5 }
+fn can_error() !int {
+	return 5
+}
 fn main() {
-  x := can_error()
+	x := can_error()
 }

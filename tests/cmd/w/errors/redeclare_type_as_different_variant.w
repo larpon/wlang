@@ -1,10 +1,10 @@
 struct Color {}
 
 enum Color {
-  red
-  green
+	red
+	green
 }
 
 fn main() {
-  println(0)
+	println(0)
 }

@@ -13,6 +13,6 @@ assert ptr[3] == 40
 
 ptr[2] = 99
 assert ptr[2] == 99
-assert ptr[1] == 20  // unchanged
+assert ptr[1] == 20 // unchanged
 
 mem.c_free(ptr)

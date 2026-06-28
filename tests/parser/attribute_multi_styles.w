@@ -1,12 +1,10 @@
-@[a]
-@[b: 1]
-@[c; d: 'hello']
+@[a; b: 1; c; d: 'hello']
 struct AB {
-  x int
+	x int
 }
 
 @[unused]
 union OnUnion {
-  i int
-  s string
+	i int
+	s string
 }

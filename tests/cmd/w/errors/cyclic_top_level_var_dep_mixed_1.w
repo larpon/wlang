@@ -5,5 +5,5 @@ tl_c :: tl_a
 also_good :: good + 1
 
 fn main() {
-  println(also_good)
+	println(also_good)
 }

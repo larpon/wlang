@@ -1,7 +1,7 @@
 struct AA {
-  b BB
+	b BB
 }
 
 struct BB {
-  a AA
+	a AA
 }

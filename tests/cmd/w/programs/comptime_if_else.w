@@ -1,9 +1,9 @@
 debug :: false
 
 fn main() {
-  $if debug {
-    println('debug')
-  } $else {
-    println('release')
-  }
+	$if debug {
+		println('debug')
+	} $else {
+		println('release')
+	}
 }

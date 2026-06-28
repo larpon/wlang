@@ -1,7 +1,7 @@
 enum Shape {
-  circle
-  rectangle
-  triangle
+	circle
+	rectangle
+	triangle
 }
 
 assert Shape.circle == .circle

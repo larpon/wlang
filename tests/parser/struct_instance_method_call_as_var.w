@@ -1,11 +1,11 @@
 struct Struct {
-  f1 int
-  f2 string
-  f3 f64
+	f1 int
+	f2 string
+	f3 f64
 }
 
 fn (s Struct) add_to_f1(i int) {
-  s.f1 += i
+	s.f1 += i
 }
 
 ins := Struct{}

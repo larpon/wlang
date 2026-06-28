@@ -1,7 +1,7 @@
 struct Point {
-  x int
+	x int
 }
 
 fn main() {
-  p := &&&Point{x: 1}
+	p := &&&Point{x: 1}
 }

@@ -1,5 +1,5 @@
 fn call() {
-  println('called')
+	println('called')
 }
 
 call()

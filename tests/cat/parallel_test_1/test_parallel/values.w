@@ -2,12 +2,12 @@ c_answer :: 42
 c_greeting :: 'hello'
 
 enum LoadedColor {
-  red
-  green
-  blue
+	red
+	green
+	blue
 }
 
 struct LoadedPoint {
-  x int
-  y int
+	x int
+	y int
 }

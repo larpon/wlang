@@ -1,12 +1,12 @@
 @[params]
 struct Conf {
-  x int
+	x int
 }
 
 fn f(c &Conf) int {
-  return c.x
+	return c.x
 }
 
 fn main() {
-  _ := f(&Conf{x: 1})
+	_ := f(&Conf{x: 1})
 }

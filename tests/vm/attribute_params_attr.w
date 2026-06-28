@@ -1,15 +1,15 @@
 @[params]
 struct Conf {
-  x int = 1
-  y int = 2
+	x int = 1
+	y int = 2
 }
 
 fn f(c Conf) int {
-  return c.x + c.y
+	return c.x + c.y
 }
 
 fn main() {
-  assert f() == 3
-  assert f(x: 10) == 12
-  assert f(x: 10, y: 20) == 30
+	assert f() == 3
+	assert f(x: 10) == 12
+	assert f(x: 10, y: 20) == 30
 }

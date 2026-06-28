@@ -1,5 +1,5 @@
 s := 'hello'
-assert s.len == 5  // u32 == int comparison
+assert s.len == 5 // u32 == int comparison
 
 empty := ''
 assert empty.len == 0

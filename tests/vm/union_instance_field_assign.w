@@ -1,13 +1,13 @@
 union Union {
-  f1 int
+	f1 int
 }
 
 fn (u Union) m1() int {
-  return 42
+	return 42
 }
 
 fn main() {
-  u :: Union{}
-  u.f1 = 99
-  assert u.f1 == 99
+	u :: Union{}
+	u.f1 = 99
+	assert u.f1 == 99
 }

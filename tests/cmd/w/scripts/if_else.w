@@ -1,17 +1,17 @@
 a :: 42
 
 if a < 0 {
-  println('negative')
+	println('negative')
 } else if a == 42 {
-  println('forty-two')
+	println('forty-two')
 } else {
-  println('other')
+	println('other')
 }
 
 if a < 10 {
-  println('small')
+	println('small')
 } else if a < 20 {
-  println('medium')
+	println('medium')
 } else {
-  println('large')
+	println('large')
 }

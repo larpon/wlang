@@ -1,9 +1,9 @@
 struct Struct {
-  f1 int
+	f1 int
 }
 
 s := Struct{
-  f1: 2
+	f1: 2
 }
 
 a :: 2

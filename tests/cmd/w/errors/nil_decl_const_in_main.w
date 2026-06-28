@@ -1,3 +1,3 @@
 fn main() {
-  x :: nil
+	x :: nil
 }

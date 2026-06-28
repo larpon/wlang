@@ -166,8 +166,7 @@ fn draw_solid(ren &SDL_Renderer, x f32, y f32, w f32, h f32, r u8, g u8, b u8) {
 fn draw_particles(ren &SDL_Renderer, particles []Particle) {
 	for i := 0; i < particles.len; i++ {
 		if particles[i].life > 0.0 {
-			draw_solid(ren, particles[i].x, particles[i].y, particles[i].size, particles[i].size,
-				particles[i].cr, particles[i].cg, particles[i].cb)
+			draw_solid(ren, particles[i].x, particles[i].y, particles[i].size, particles[i].size, particles[i].cr, particles[i].cg, particles[i].cb)
 		}
 	}
 }

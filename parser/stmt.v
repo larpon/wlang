@@ -1467,7 +1467,7 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 					pos: (source_resolved as ast.BasicLitExpr).pos
 				)
 			}
-			if p.mode == .normal {
+			if p.mode == .normal || p.mode == .fmt {
 				if alias !in p.facts.stats.all_imports {
 					p.facts.stats.all_imports << alias
 				}

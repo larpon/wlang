@@ -1,7 +1,7 @@
 enum Car as u32 {
-  volvo
-  audi
-  vw
+	volvo
+	audi
+	vw
 }
 
 assert Car.volvo == .volvo

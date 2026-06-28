@@ -1,9 +1,9 @@
 enum MyEnum {
-  alpha
-  beta
+	alpha
+	beta
 }
 
 fn main() {
-  MyEnum := 42
-  println(MyEnum)
+	MyEnum := 42
+	println(MyEnum)
 }

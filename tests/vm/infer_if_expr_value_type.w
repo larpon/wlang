@@ -1,9 +1,9 @@
 struct Box {
-  v int
+	v int
 }
 
 fn (b Box) get() int {
-  return b.v
+	return b.v
 }
 
 cond := true

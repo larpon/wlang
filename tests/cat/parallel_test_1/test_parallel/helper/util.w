@@ -1,3 +1,3 @@
 fn double(n int) int {
-  return n + n
+	return n + n
 }

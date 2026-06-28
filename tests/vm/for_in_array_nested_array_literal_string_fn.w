@@ -4,13 +4,13 @@ fn pair(x string) string {
 }
 
 fn main() {
-	s := ""
-	for x in ["a", "b", "c"] {
+	s := ''
+	for x in ['a', 'b', 'c'] {
 		y := x
 		inner := [y, y]
 		s = '${s}${inner[0]}${inner[1]}'
 		s = '${s}${pair(x)}'
 	}
-	assert s == "aaaabbbbcccc"
+	assert s == 'aaaabbbbcccc'
 	println(s)
 }

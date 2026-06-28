@@ -1,10 +1,10 @@
 enum Shape {
-  circle
-  square
+	circle
+	square
 }
 
 fn main() {
-  if .circle == .square {
-    println("nope")
-  }
+	if .circle == .square {
+		println('nope')
+	}
 }

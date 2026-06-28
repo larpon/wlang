@@ -1,7 +1,7 @@
 enum Size {
-  small = 1
-  medium
-  big = 500
+	small = 1
+	medium
+	big   = 500
 }
 
 assert Size.small == .small

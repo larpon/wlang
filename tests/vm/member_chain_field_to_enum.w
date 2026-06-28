@@ -1,22 +1,22 @@
 enum Color {
-  red
-  green
-  blue
+	red
+	green
+	blue
 }
 
 struct Inner {
-  c Color
+	c Color
 }
 
 struct Mid {
-  inner Inner
+	inner Inner
 }
 
 struct Outer {
-  mid Mid
+	mid Mid
 }
 
 fn main() {
-  o := Outer{mid: Mid{inner: Inner{c: Color.green}}}
-  assert o.mid.inner.c == Color.green
+	o := Outer{mid: Mid{inner: Inner{c: Color.green}}}
+	assert o.mid.inner.c == Color.green
 }

@@ -1,18 +1,18 @@
 struct Inner {
-  v int
+	v int
 }
 
 alias MyAlias = Inner
 
 fn (a MyAlias) tag() int {
-  return 2
+	return 2
 }
 
 fn (i Inner) tag() int {
-  return 1
+	return 1
 }
 
 fn main() {
-  i := Inner{v: 0}
-  println(i.tag())
+	i := Inner{v: 0}
+	println(i.tag())
 }

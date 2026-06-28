@@ -1,15 +1,15 @@
 @[params]
 struct Conf {
-  a int = 3
-  b int = 4
+	a int = 3
+	b int = 4
 }
 
 fn sum(c Conf) int {
-  return c.a + c.b
+	return c.a + c.b
 }
 
 fn main() {
-  assert sum() == 7
-  assert sum(a: 1) == 5
-  assert sum(b: 0) == 3
+	assert sum() == 7
+	assert sum(a: 1) == 5
+	assert sum(b: 0) == 3
 }

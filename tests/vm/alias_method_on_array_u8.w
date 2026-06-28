@@ -1,11 +1,11 @@
 alias Buf = []u8
 
 fn (b Buf) total() int {
-  return b.len
+	return b.len
 }
 
 fn (b &Buf) write_byte(c u8) {
-  b << c
+	b << c
 }
 
 sb :Buf: []u8{}

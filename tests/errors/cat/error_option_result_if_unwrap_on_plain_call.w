@@ -1,6 +1,8 @@
-fn plain() int { return 5 }
+fn plain() int {
+	return 5
+}
 fn main() {
-  if x := plain() {
-    y := x
-  }
+	if x := plain() {
+		y := x
+	}
 }

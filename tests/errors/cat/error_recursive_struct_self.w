@@ -1,4 +1,4 @@
 struct Node {
-  v    int
-  next Node
+	v    int
+	next Node
 }

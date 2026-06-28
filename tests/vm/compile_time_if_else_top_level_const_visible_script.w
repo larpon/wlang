@@ -1,8 +1,8 @@
 // Script-mode form of `compile_time_if_else_top_level_const_visible.w`.
 $if @os.linux {
-  greeting :: 'hello-linux'
+	greeting :: 'hello-linux'
 } $else {
-  greeting :: 'hello-other'
+	greeting :: 'hello-other'
 }
 
 println(greeting)

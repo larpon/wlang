@@ -1,5 +1,5 @@
 struct Struct {
-  f1 int = 1
+	f1 int = 1
 }
 s := Struct{}
 println(s.f1)

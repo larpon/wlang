@@ -1,2 +1,2 @@
 h := 'hell'
-assert '${h}o' == "hello"
+assert '${h}o' == 'hello'

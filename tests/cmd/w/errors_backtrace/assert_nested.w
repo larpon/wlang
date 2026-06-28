@@ -1,3 +1,7 @@
-fn foo() { assert false }
-fn bar() { foo() }
+fn foo() {
+	assert false
+}
+fn bar() {
+	foo()
+}
 bar()

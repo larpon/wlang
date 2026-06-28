@@ -18,7 +18,7 @@ fn main() {
 	assert b[2].x == 5
 	assert b[2].y == 6
 
-	c := [3]Point{Point{x: 1, y: 2}, Point{x: 3, y: 4}, Point{x: 5, y: 6},}
+	c := [3]Point{Point{x: 1, y: 2}, Point{x: 3, y: 4}, Point{x: 5, y: 6}}
 	assert c[2].x == 5
 	assert c[2].y == 6
 
@@ -28,7 +28,7 @@ fn main() {
 	assert d[2] == 0
 	assert d[3] == 0
 
-	e := [4]int{1, 2, 3, 4,}
+	e := [4]int{1, 2, 3, 4}
 	assert e[0] == 1
 	assert e[3] == 4
 }

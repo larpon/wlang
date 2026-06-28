@@ -1,9 +1,9 @@
 fn begin() int {
-  return 0
+	return 0
 }
 
 fn end() int {
-  return 10
+	return 10
 }
 
 start :: $run begin()

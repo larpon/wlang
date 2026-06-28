@@ -19,7 +19,7 @@ fn (m #[int]int) sum_1_2() int {
 }
 
 fn (m #[string]int) total() int {
-	return m["a"] + m["b"]
+	return m['a'] + m['b']
 }
 
 fn main() {
@@ -37,6 +37,6 @@ fn main() {
 	assert 0 !in m
 	assert m.size() == 4
 
-	s := #{"a": 5, "b": 7}
+	s := #{'a': 5, 'b': 7}
 	assert s.total() == 12
 }

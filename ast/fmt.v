@@ -40,6 +40,36 @@ mut:
 	force_inline      bool
 }
 
+fn escape_string_value(value string, delim u8) string {
+	mut sb := strings.new_builder(value.len + 8)
+	for c in value {
+		match c {
+			92 {
+				sb.write_string('\\\\')
+			} // `\`
+			10 {
+				sb.write_string('\\n')
+			}
+			9 {
+				sb.write_string('\\t')
+			}
+			13 {
+				sb.write_string('\\r')
+			}
+			0 {
+				sb.write_string('\\0')
+			}
+			else {
+				if c == delim {
+					sb.write_u8(92)
+				}
+				sb.write_u8(c)
+			}
+		}
+	}
+	return sb.str()
+}
+
 // comment_text returns the printable text of `c`.
 fn (f &Fmt) comment_text(c Comment) string {
 	if c.is_block {
@@ -411,20 +441,8 @@ fn (mut f Fmt) for_header(a &AST, stmt ForStmt) string {
 	}
 }
 
-// for_incr returns the loop increment, re-sugaring `i = i + 1` / `i = i - 1` to `i++` / `i--`.
+// for_incr returns the loop increment, (un)sugaring `i = i + 1` / `i = i - 1` to `i++` / `i--`.
 fn (mut f Fmt) for_incr(a &AST, incr ExprId) string {
-	expr := a.expr(incr)
-	if expr is AssignExpr && expr.operator.kind == .assign {
-		right := a.expr(expr.right)
-		if right is InfixExpr && right.operator.kind in [.plus, .dash] {
-			one := a.expr(right.right)
-			if one is BasicLitExpr && one.value == '1'
-				&& f.expr(a, expr.left) == f.expr(a, right.left) {
-				op := if right.operator.kind == .plus { '++' } else { '--' }
-				return '${f.expr(a, expr.left)}${op}'
-			}
-		}
-	}
 	return f.expr(a, incr)
 }
 
@@ -565,6 +583,7 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 		BlockStmt {
 			f.indent++
 			f.last_emitted_line = f.line_at(stmt.pos.index)
+			brace_trailing := if stmt.is_scoped { f.trailing(f.line_at(stmt.pos.index)) } else { '' }
 			mut body := strings.new_builder(128)
 			for st_id in stmt.body {
 				body.write_string(f.walk_seq(a, st_id))
@@ -575,10 +594,10 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			f.indent--
 			indents = f.indents()
 			if stmt.is_scoped {
-				if stmt.body.len == 0 && dangling == '' {
+				if stmt.body.len == 0 && dangling == '' && brace_trailing == '' {
 					sb.write_string('${indents}{${indents}}\n')
 				} else {
-					sb.write_string('${indents}{\n')
+					sb.write_string('${indents}{${brace_trailing}\n')
 					sb.write_string(body.str())
 					sb.write_string('${indents}}\n')
 				}
@@ -595,14 +614,20 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 				head := if !stmt.type_hint.is_unknown() {
 					// `x :<type>: ..` (const) or `x :<type>= ..` (mutable)
 					sep := if is_const { ':' } else { '=' }
-					'${stmt.ident} :${f.type(stmt.type_hint)}${sep}'
+					'${stmt.ident} :${f.type(a, stmt.type_hint)}${sep}'
 				} else {
 					assign := if is_const { '::' } else { ':=' }
 					'${stmt.ident} ${assign}'
 				}
 				expr := if foreign := stmt.foreign {
-					fn_marker := if foreign.is_getter { 'fn ' } else { '' }
-					'\$foreign ${foreign.lib} ${fn_marker}\'${foreign.symbol}\''
+					mut parts := ['\$foreign', foreign.lib]
+					if foreign.is_getter {
+						parts << 'fn'
+					}
+					if foreign.is_getter || (foreign.symbol != '' && foreign.symbol != stmt.ident) {
+						parts << '\'${foreign.symbol}\''
+					}
+					parts.join(' ')
 				} else {
 					f.col = indents.len + head.len + 1
 					f.expr(a, stmt.value)
@@ -660,7 +685,7 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 				} else {
 					''
 				}
-				fields.write_string('${indents}${field.ident}${pad}${f.type(field.type)}${default}${f.trailing(field.pos.line)}\n')
+				fields.write_string('${indents}${field.ident}${pad}${f.type(a, field.type)}${default}${f.trailing(field.pos.line)}\n')
 			}
 			f.indent--
 			indents = f.indents()
@@ -681,8 +706,9 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 				attr = '${indents}@[${parts.join('; ')}]\n'
 			}
 			body := fields.str()
-			open_close := if body == '' { '{}' } else { '{\n${body}}' }
-			sb.write_string('${attr}${indents}${keyword} ${stmt.ident} ${open_close}\n')
+			open_close := if body == '' { '{}' } else { '{\n${body}${indents}}' }
+			closing_line := f.line_at(stmt.pos.index + stmt.pos.len - 1)
+			sb.write_string('${attr}${indents}${keyword} ${stmt.ident} ${open_close}${f.trailing(closing_line)}\n')
 		}
 		EnumDeclStmt {
 			mut fields := strings.new_builder(128)
@@ -706,10 +732,11 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			f.indent--
 			indents = f.indents()
 			as_str := if stmt.as_type != .int { ' as ${stmt.as_type}' } else { '' }
-			sb.write_string('${indents}${w.c_keyword_enum_ident} ${stmt.ident}${as_str} {\n${fields.str()}}\n')
+			sb.write_string('${indents}${w.c_keyword_enum_ident} ${stmt.ident}${as_str} {\n${fields.str()}${indents}}\n')
 		}
 		AliasDeclStmt {
-			sb.write_string('${indents}${w.c_keyword_alias_ident} ${stmt.ident} = ${f.type(stmt.target_type)}\n')
+			sb.write_string('${indents}${w.c_keyword_alias_ident} ${stmt.ident} = ${f.type(a,
+				stmt.target_type)}\n')
 		}
 		ErrorStmt {
 			sb.write_string('${indents} // Error: ${stmt.value.text.replace('\n', ' ')}\n')
@@ -784,13 +811,13 @@ fn (mut f Fmt) comptime_if(a &AST, e IfExpr) string {
 		f.expr(a, e.cond)
 	}
 	mut sb := strings.new_builder(128)
-	sb.write_string('\$if ${cond_str} ${f.branch_body(a, e.body, false)}')
+	sb.write_string('\$if ${cond_str} ${f.branch_body(a, e.body, e.is_expr)}')
 	for el in e.elseif {
 		sb.write_string(' \$else \$if ${f.expr(a, el.cond)} ${f.branch_body(a, el.body,
-			false)}')
+			e.is_expr)}')
 	}
 	if e.else != c_nothing {
-		sb.write_string(' \$else ${f.branch_body(a, e.else, false)}')
+		sb.write_string(' \$else ${f.branch_body(a, e.else, e.is_expr)}')
 	}
 	return sb.str()
 }
@@ -827,7 +854,7 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 						delim = '"'
 					}
 					prefix := if e.kind == .cstring { 'c' } else { '' }
-					'${prefix}${delim}${e.value}${delim}'
+					'${prefix}${delim}${escape_string_value(e.value, delim[0])}${delim}'
 				}
 				.rune {
 					'`${e.value}`'
@@ -835,17 +862,32 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			}
 		}
 		StringInterLitExpr {
-			mut s := e.delim + (e.values[0] or { '' })
+			d := if e.delim.len > 0 { e.delim[0] } else { u8(`'`) }
+			mut s := e.delim + escape_string_value(e.values[0] or { '' }, d)
 			for i, src in e.exprs {
 				fmt_spec := e.fmts[i] or { '' }
 				colon := if fmt_spec != '' { ':${fmt_spec}' } else { '' }
-				s += '$' + '{${src}${colon}}' + (e.values[i + 1] or { '' })
+				s += '$' + '{${src}${colon}}' + escape_string_value(e.values[i + 1] or { '' }, d)
 			}
 			s + e.delim
 		}
 		UnionOrStructInitExpr {
-			ident := e.type_ident
-			if e.fields.len == 0 {
+			ident := if e.origin_scope_id != '' {
+				'${e.origin_scope_id.all_after_last('.')}.${e.type_ident}'
+			} else {
+				e.type_ident
+			}
+			if e.type_ident == w.c_deferred_struct_type_ident {
+				// trailing struct params syntax `fn(pos, key: val, ...)`
+				prev_inline := f.force_inline
+				f.force_inline = true
+				mut pairs := []string{cap: e.fields.len}
+				for kv in e.fields {
+					pairs << '${f.expr(a, kv.key)}: ${f.expr(a, kv.value)}'
+				}
+				f.force_inline = prev_inline
+				pairs.join(', ')
+			} else if e.fields.len == 0 {
 				'${ident}{}'
 			} else {
 				col := f.col
@@ -875,6 +917,9 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 					mut sb := strings.new_builder(64)
 					sb.write_string('${ident}{\n')
 					for i, kv_pairs in e.fields {
+						// keep comments between init fields
+						sb.write_string(f.leading(a.expr(kv_pairs.key).pos_bug().index,
+							field_indent))
 						pad := ' '.repeat(max_key - keys[i].len + 1)
 						f.col = field_indent.len + keys[i].len + 1 + pad.len
 						sb.write_string('${field_indent}${keys[i]}:${pad}${f.expr(a, kv_pairs.value)}\n')
@@ -887,13 +932,13 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 		}
 		ArrayInitExpr {
 			if !e.is_fixed && !e.type.is_unknown() {
-				// `[]<elem>{len: .., cap: .., init: .., allocator: ..}` (no element list)
+				// `[]<elem>{cap: .., len: .., init: .., allocator: ..}` (no element list)
 				mut parts := []string{}
-				if e.len != c_nothing {
-					parts << 'len: ${f.expr(a, e.len)}'
-				}
 				if e.cap != c_nothing {
 					parts << 'cap: ${f.expr(a, e.cap)}'
+				}
+				if e.len != c_nothing {
+					parts << 'len: ${f.expr(a, e.len)}'
 				}
 				if e.init != c_nothing {
 					parts << 'init: ${f.expr(a, e.init)}'
@@ -901,16 +946,16 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				if e.allocator != c_nothing {
 					parts << 'allocator: ${f.expr(a, e.allocator)}'
 				}
-				'[]${f.type(e.type)}{${parts.join(', ')}}'
+				'[]${f.type(a, e.type)}{${parts.join(', ')}}'
 			} else {
 				// short `[e1, e2]` or fixed `[<len>]<elem>{e1, e2}` / `{init: <expr>}`
 				mut open := '['
 				mut close := ']'
 				if e.is_fixed {
 					elem := if e.type is types.FixedArray {
-						f.type(e.type.value_type)
+						f.type(a, e.type.value_type)
 					} else {
-						f.type(e.type)
+						f.type(a, e.type)
 					}
 					open = '[${f.expr(a, e.len)}]${elem}{'
 					close = '}'
@@ -940,16 +985,30 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			}
 		}
 		MapInitExpr {
-			mut sb := strings.new_builder(64)
-			sb.write_string('#{')
-			for i, kv_pairs in e.kv_exprs {
-				if i > 0 {
-					sb.write_string('\n')
+			if e.kv_exprs.len == 0 {
+				'#{}'
+			} else {
+				prev_inline := f.force_inline
+				f.force_inline = true
+				mut pairs := []string{cap: e.kv_exprs.len}
+				for kv_pairs in e.kv_exprs {
+					pairs << '${f.expr(a, kv_pairs.key)}: ${f.expr(a, kv_pairs.value)}'
 				}
-				sb.write_string('${f.expr(a, kv_pairs.key)}: ${f.expr(a, kv_pairs.value)}')
+				f.force_inline = prev_inline
+				inline := '#{' + pairs.join(', ') + '}'
+				if f.init_inline(e.pos.index, inline) {
+					inline
+				} else {
+					field_indent := c_indent.repeat(f.indent + 1)
+					mut sb := strings.new_builder(64)
+					sb.write_string('#{\n')
+					for pair in pairs {
+						sb.write_string('${field_indent}${pair}\n')
+					}
+					sb.write_string('${f.indents()}}')
+					sb.str()
+				}
 			}
-			sb.write_string('}')
-			sb.str()
 		}
 		IdentExpr {
 			'${e.value}'
@@ -961,7 +1020,24 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			'${e.operator.lexeme}${f.expr(a, e.right)}'
 		}
 		AssignExpr {
-			'${f.expr(a, e.left)} ${e.operator.lexeme} ${f.expr(a, e.right)}'
+			match e.src_op.kind {
+				.plus_plus, .dash_dash {
+					// postfix `i++` / `i--` as before desugaring to `i = i + 1`
+					'${f.expr(a, e.left)}${e.src_op.lexeme}'
+				}
+				.unknown, .assign {
+					'${f.expr(a, e.left)} ${e.operator.lexeme} ${f.expr(a, e.right)}'
+				}
+				else {
+					rhs := a.expr(e.right)
+					operand := if rhs is InfixExpr {
+						f.expr(a, rhs.right)
+					} else {
+						f.expr(a, e.right)
+					}
+					'${f.expr(a, e.left)} ${e.src_op.lexeme} ${operand}'
+				}
+			}
 		}
 		CallExpr {
 			mut argsb := strings.new_builder(64)
@@ -993,7 +1069,7 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 		FnExpr {
 			mut receiver := ''
 			if recv := e.receiver() {
-				receiver = ' (${recv.ident} ${recv.type.ident()})'
+				receiver = ' (${recv.ident} ${f.type(a, recv.type)})'
 			}
 
 			ident := if e.ident != '' && !e.is_anonymous { ' ${e.ident}' } else { '' }
@@ -1023,20 +1099,33 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 					pb.write_string(', ')
 				}
 				first = false
-				pb.write_string('${p.ident} ${f.type(p.type)}')
+				pb.write_string('${p.ident} ${f.type(a, p.type)}')
 			}
 			pb.write_string(')')
 			params := pb.str()
 
 			type_str := if return_type := e.return_type {
-				' ${f.type(return_type)}'
+				' ${f.type(a, return_type)}'
 			} else {
 				''
 			}
 
+			mut aparts := []string{}
+			for at in e.attributes {
+				if at.ident == '' {
+					continue
+				}
+				if at.value != c_nothing {
+					aparts << '${at.ident}: ${f.expr(a, at.value)}'
+				} else {
+					aparts << at.ident
+				}
+			}
+			attr := if aparts.len > 0 { '@[${aparts.join('; ')}]\n${f.indents()}' } else { '' }
+
 			if foreign := e.foreign {
 				sym_str := if foreign.symbol != '' { " '${foreign.symbol}'" } else { '' }
-				'fn${receiver}${captures}${ident}${params}${type_str} \$foreign ${foreign.lib}${sym_str}'
+				'${attr}fn${receiver}${captures}${ident}${params}${type_str} \$foreign ${foreign.lib}${sym_str}'
 			} else {
 				outer_indents := f.indents()
 				body_stmt := a.stmt(e.body)
@@ -1046,10 +1135,15 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 					sig := f.source[e.pos.index..body_open].bytestr()
 					f.consume_comments_until(body_open)
 					body := f.walk(a, e.body).trim_right('\n')
-					'${sig}{\n${body}\n${outer_indents}}'
+					'${attr}${sig}{\n${body}\n${outer_indents}}'
 				} else {
 					body := f.walk(a, e.body).trim_right('\n')
-					'fn${receiver}${captures}${ident}${params}${type_str} {\n${body}\n${outer_indents}}'
+					head := '${attr}fn${receiver}${captures}${ident}${params}${type_str}'
+					if body.trim_space() == '' {
+						'${head} {}'
+					} else {
+						'${head} {\n${body}\n${outer_indents}}'
+					}
 				}
 			}
 		}
@@ -1063,7 +1157,12 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			'/* Error: ${e.value.text.replace('\n', ' ')} */'
 		}
 		CompTimeExpr {
-			'$${e.ident} ${f.expr(a, e.expr)}'
+			inner := a.expr(e.expr)
+			if inner is IfExpr {
+				f.comptime_if(a, inner)
+			} else {
+				'$${e.ident} ${f.expr(a, e.expr)}'
+			}
 		}
 		ContextExpr {
 			'context'
@@ -1075,7 +1174,7 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			'@${e.namespace}.${e.ident}'
 		}
 		CastExpr {
-			'${f.type(e.type)}(${f.expr(a, e.expr)})'
+			'${f.type(a, e.type)}(${f.expr(a, e.expr)})'
 		}
 		IfExpr {
 			indents := f.indents()
@@ -1123,7 +1222,7 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 	}
 }
 
-pub fn (mut f Fmt) type(type types.Type) string {
+pub fn (mut f Fmt) type(a &AST, type types.Type) string {
 	refs := '&'.repeat(type.refs())
 	return match type {
 		types.Primitive {
@@ -1146,15 +1245,23 @@ pub fn (mut f Fmt) type(type types.Type) string {
 		types.TRef, types.Deferred {
 			refs + type.ident
 		}
-		types.Array, types.FixedArray, types.Map, types.FnType, types.String, types.Rune,
-		types.Nil, types.Err, types.FFILib {
+		types.FixedArray {
+			size := if type.len_expr != c_nothing {
+				f.expr(a, type.len_expr)
+			} else {
+				type.len.str()
+			}
+			refs + '[${size}]' + f.type(a, type.value_type)
+		}
+		types.Array, types.Map, types.FnType, types.String, types.Rune, types.Nil, types.Err,
+		types.FFILib {
 			refs + type.ident()
 		}
 		types.OptionType {
-			'?' + f.type(type.value_type)
+			'?' + f.type(a, type.value_type)
 		}
 		types.ResultType {
-			'!' + f.type(type.value_type)
+			'!' + f.type(a, type.value_type)
 		}
 	}
 }

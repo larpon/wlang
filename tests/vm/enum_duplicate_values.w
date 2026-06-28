@@ -1,11 +1,11 @@
 enum AllowDupes {
-  zero
-  one
-  two
-  three
-  four
-  three_dup = three
-  four_dup = 4
+	zero
+	one
+	two
+	three
+	four
+	three_dup = three
+	four_dup  = 4
 }
 
 assert AllowDupes.three == .three_dup

@@ -1,1 +1,1 @@
-'hello' == "hello" // true
+'hello' == 'hello' // true

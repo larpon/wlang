@@ -1,3 +1,3 @@
 fn main() {
-  println(45 * 2 + 1)
+	println(45 * 2 + 1)
 }

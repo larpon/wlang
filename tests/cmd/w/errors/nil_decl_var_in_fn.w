@@ -1,7 +1,7 @@
 fn foo() {
-  x := nil
+	x := nil
 }
 
 fn main() {
-  foo()
+	foo()
 }

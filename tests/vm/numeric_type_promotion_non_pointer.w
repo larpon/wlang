@@ -1,10 +1,18 @@
-fn as_u8(v u8) u8 { return v }
-fn as_i8(v i8) i8 { return v }
-fn as_u16(v u16) u16 { return v }
-fn as_f32(v f32) f32 { return v }
+fn as_u8(v u8) u8 {
+	return v
+}
+fn as_i8(v i8) i8 {
+	return v
+}
+fn as_u16(v u16) u16 {
+	return v
+}
+fn as_f32(v f32) f32 {
+	return v
+}
 
 fn main() {
-  // TODO: some of these are not necessarily correct, and should maybe error, fix/check when cast work
+	// TODO: some of these are not necessarily correct, and should maybe error, fix/check when cast work
 
 	// u8 + int
 	a := as_u8(10) + 100

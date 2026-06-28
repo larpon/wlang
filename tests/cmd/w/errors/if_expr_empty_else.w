@@ -1,1 +1,1 @@
-x :: if true { 1 } else { }
+x :: if true { 1 } else {}

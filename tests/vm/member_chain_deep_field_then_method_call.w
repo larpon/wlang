@@ -1,21 +1,21 @@
 struct Leaf {
-  v int
+	v int
 }
 
 fn (l Leaf) bump(by int) int {
-  return l.v + by
+	return l.v + by
 }
 
 struct Holder {
-  leaf Leaf
+	leaf Leaf
 }
 
 struct Outer {
-  h Holder
+	h Holder
 }
 
 fn main() {
-  o := Outer{h: Holder{leaf: Leaf{v: 5}}}
-  assert o.h.leaf.bump(7) == 12
-  assert o.h.leaf.bump(0) == 5
+	o := Outer{h: Holder{leaf: Leaf{v: 5}}}
+	assert o.h.leaf.bump(7) == 12
+	assert o.h.leaf.bump(0) == 5
 }

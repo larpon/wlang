@@ -1,21 +1,41 @@
 fn main() {
 	a := if true {
-		if false { 1 } else { 2 }
+		if false {
+			1
+		} else {
+			2
+		}
 	} else {
-		if true { 3 } else { 4 }
+		if true {
+			3
+		} else {
+			4
+		}
 	}
 	assert a == 2
 
 	b := if false {
-		if false { 1 } else { 2 }
+		if false {
+			1
+		} else {
+			2
+		}
 	} else {
-		if true { 3 } else { 4 }
+		if true {
+			3
+		} else {
+			4
+		}
 	}
 	assert b == 3
 
 	c := if true {
 		if true {
-			if false { 10 } else { 20 }
+			if false {
+				10
+			} else {
+				20
+			}
 		} else {
 			30
 		}
@@ -27,7 +47,11 @@ fn main() {
 	d := if false {
 		99
 	} else if true {
-		if true { 7 } else { 8 }
+		if true {
+			7
+		} else {
+			8
+		}
 	} else {
 		0
 	}

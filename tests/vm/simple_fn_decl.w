@@ -1,5 +1,5 @@
 fn hello() {
-  println('World!')
+	println('World!')
 }
 
 println(hello)

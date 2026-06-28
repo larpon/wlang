@@ -14,7 +14,7 @@ fn open(path &char, flags int) int $foreign libc
 errno = 0
 println(errno) // 0
 fd := open(c'/no/such/path/please/xyzzy', 0)
-println(fd)    // -1 (failure)
+println(fd) // -1 (failure)
 println(errno) // 2 (ENOENT) on linux/macos
 
 errno = 0

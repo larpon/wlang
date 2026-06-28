@@ -1,15 +1,15 @@
 struct Box {
-  v int
+	v int
 }
 
 fn (b Box) doubled() Box {
-  return Box{v: b.v * 2}
+	return Box{v: b.v * 2}
 }
 
 fn main() {
-  b :: Box{v: 5}
+	b :: Box{v: 5}
 
-  assert b.doubled().v == 10
+	assert b.doubled().v == 10
 
-  assert b.doubled().doubled().v == 20
+	assert b.doubled().doubled().v == 20
 }

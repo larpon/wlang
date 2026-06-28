@@ -5,5 +5,5 @@ $code 'fn coded_root() string { return @code.root }'
 root :: coded_root()
 
 assert root.len > 0
-assert !root.ends_with(".w")
-assert root.ends_with("tests/vm")
+assert !root.ends_with('.w')
+assert root.ends_with('tests/vm')

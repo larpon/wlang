@@ -16,7 +16,7 @@ fn main() {
 	assert d[0].x == 0
 	assert d[1].y == 0
 
-	g := []Point{len: 1, cap: 10, init: Point{x: 5, y: 6}}
+	g := []Point{cap: 10, len: 1, init: Point{x: 5, y: 6}}
 	assert g.cap == 10
 	g << Point{x: 7, y: 8}
 	assert g.len == 2

@@ -1,6 +1,6 @@
 $import '../../vm/testrelmod' as relmod
 
 fn main() {
-  m :: relmod.Mode.four
-  _ = m
+	m :: relmod.Mode.four
+	_ = m
 }

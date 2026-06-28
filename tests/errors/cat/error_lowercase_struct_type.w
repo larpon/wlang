@@ -1,3 +1,3 @@
 struct mytype {
-  f1 int = 0
+	f1 int = 0
 }

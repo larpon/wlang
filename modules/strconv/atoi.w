@@ -49,10 +49,10 @@ fn common_parse_uint2(s string, _base int, _bit_size int) ParseUintResult {
 				if s.str[start_index] == 95 { // `_`
 					start_index++
 				}
-			}
-			// manage leading zeros in decimal base's numbers
-			// otherwise it is an octal for C compatibility
-			else if slen >= 2 && (s.str[1] >= 48 && s.str[1] <= 57) { // `0`..`9`
+			} else if slen >= 2 && (s.str[1] >= 48 && s.str[1] <= 57) {
+				// manage leading zeros in decimal base's numbers
+				// otherwise it is an octal for C compatibility
+				// `0`..`9`
 				base = 10
 				start_index++
 			} else {
@@ -73,7 +73,7 @@ fn common_parse_uint2(s string, _base int, _bit_size int) ParseUintResult {
 	basem1 := base - 1
 
 	n := u64(0)
-	for i in start_index .. slen {
+	for i in start_index..slen {
 		c := s.str[i]
 
 		// manage underscore inside the number
@@ -132,10 +132,18 @@ fn common_parse_uint(s string, _base int, _bit_size int, error_on_non_digit bool
 	// TODO: error_on_non_digit and error_on_high_digit have no difference
 	if r.err != 0 && (error_on_non_digit || error_on_high_digit) {
 		match r.err {
-			-1 { return error(__str_concat('common_parse_uint: wrong base for ', s, context.allocator)) }
-			-2 { return error(__str_concat('common_parse_uint: wrong bit size for ', s, context.allocator)) }
-			-3 { return error(__str_concat('common_parse_uint: integer overflow ', s, context.allocator)) }
-			else { return error(__str_concat('common_parse_uint: syntax error ', s, context.allocator)) }
+			-1 {
+				return error(__str_concat('common_parse_uint: wrong base for ', s, context.allocator))
+			}
+			-2 {
+				return error(__str_concat('common_parse_uint: wrong bit size for ', s, context.allocator))
+			}
+			-3 {
+				return error(__str_concat('common_parse_uint: integer overflow ', s, context.allocator))
+			}
+			else {
+				return error(__str_concat('common_parse_uint: syntax error ', s, context.allocator))
+			}
 		}
 	}
 	return r.value

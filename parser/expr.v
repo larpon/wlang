@@ -447,6 +447,7 @@ pub fn assignment_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 			left:     left
 			operator: token.make(.assign, '=', tok_operator.pos())
 			right:    infix
+			src_op:   tok_operator
 		})
 	} else if tok_operator.kind == .dash_dash {
 		// De-sugar `<left>--` to `<left> = <left> - 1`
@@ -463,6 +464,7 @@ pub fn assignment_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 			left:     left
 			operator: token.make(.assign, '=', tok_operator.pos())
 			right:    infix
+			src_op:   tok_operator
 		})
 	}
 	p.next()
@@ -494,6 +496,7 @@ pub fn assignment_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 			left:     left
 			operator: tok_operator
 			right:    right
+			src_op:   tok_operator
 		})
 	}
 
@@ -509,6 +512,7 @@ pub fn assignment_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 		left:     left
 		operator: token.make(.assign, '=', tok_operator.pos())
 		right:    infix
+		src_op:   tok_operator
 	})
 }
 
@@ -1073,13 +1077,15 @@ pub fn (mut p Parser) union_or_struct_init_expr() ast.ExprId {
 	mut tok := p.cur()
 	start_pos := tok.pos()
 
-	mut origin_scope_id := p.facts.cur_scope_id()
+	mut origin_scope_id := if p.mode == .fmt { '' } else { p.facts.cur_scope_id() }
 	if tok.kind == .ident && tok.lexeme in p.facts.stats.all_imports && p.peek(1).kind == .dot
 		&& p.peek(2).kind == .ident && w.is_type_ident(p.peek(2).lexeme) {
 		mod_ident := tok.lexeme
 		origin_scope_id = '${w.c_global_ident}.${mod_ident}'
-		if module_ := p.facts.modules[mod_ident] {
-			origin_scope_id = module_.scope_id
+		if p.mode != .fmt {
+			if module_ := p.facts.modules[mod_ident] {
+				origin_scope_id = module_.scope_id
+			}
 		}
 		p.next() // consume `<mod>`
 		p.next() // consume `.`
@@ -1134,7 +1140,7 @@ pub fn (mut p Parser) union_or_struct_init_expr() ast.ExprId {
 		}
 	}
 
-	assert origin_scope_id != ''
+	assert p.mode == .fmt || origin_scope_id != ''
 	return p.ast.make_expr(ast.UnionOrStructInitExpr{
 		pos:             start_pos
 		type_ident:      ident.lexeme

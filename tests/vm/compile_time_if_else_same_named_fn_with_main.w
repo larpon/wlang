@@ -2,13 +2,17 @@
 // The surviving branch's decl is lifted into the surrounding scope so `fn main`
 // can resolve it.
 $if @os.windows {
-  fn pick() int { return 1 }
+	fn pick() int {
+		return 1
+	}
 } $else {
-  fn pick() int { return 42 }
+	fn pick() int {
+		return 42
+	}
 }
 
 fn main() {
-  v := pick()
-  println(v)
-  assert v == 42
+	v := pick()
+	println(v)
+	assert v == 42
 }

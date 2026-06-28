@@ -4,50 +4,50 @@ fn answer() int {
 
 // NOTE: Added to test clashes against `mem.Allocator`
 struct Allocator {
-  tag int
+	tag int
 }
 
 enum Mode {
-  one
-  two
-  three
+	one
+	two
+	three
 }
 
 fn mode_value(m Mode) int {
-  return int(m)
+	return int(m)
 }
 
 struct Point {
-  x int
-  y int
+	x int
+	y int
 }
 
 alias Origin = Point
 
 fn (o Origin) sum() int {
-  return o.x + o.y
+	return o.x + o.y
 }
 
 alias Flag = Mode
 
 fn (f Flag) is_one() bool {
-  return f == Flag.one
+	return f == Flag.one
 }
 
 alias U32s = []u32
 
 fn (u U32s) total() int {
-  return u.len
+	return u.len
 }
 
 alias Points = []Point
 
 fn (p Points) head_x() int {
-  return p[0].x
+	return p[0].x
 }
 
 alias Triple = [3]int
 
 fn (t Triple) first() int {
-  return t[0]
+	return t[0]
 }

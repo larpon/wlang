@@ -5,64 +5,67 @@ $import mem
 // TODO: Private internal structure should only exist as a type in user-space.
 // For `a := []int{}; b := [1,2,3]`, `a` and `b` are instances of `array`.
 struct array {
-  data      &void // = nil
-  len       int   // = 0
-  cap       int   // = 0
-  elem_size int   // = 0  native (C-ABI) byte size of one element
-  // TODO: `elem_type` should be private AND is currently only makes things easier for the VM it should probably be
-  // `$if`ed to only be included when compiled/running on the VM? (memory layout related)
-  elem_type int   // elem_type is the `w.Type` enum value (used for primitive element sizing). `0` = `w.Type.unknown`
-  // TODO: should not be able to be changed after init...
-  allocator mem.Allocator // sat by `__new_array` / `__new_array_init_alloc`
+	data      &void // = nil
+	len       int // = 0
+	cap       int // = 0
+	elem_size int // = 0  native (C-ABI) byte size of one element
+
+	// TODO: `elem_type` should be private AND is currently only makes things easier for the VM it should probably be
+	// `$if`ed to only be included when compiled/running on the VM? (memory layout related)
+	elem_type int // elem_type is the `w.Type` enum value (used for primitive element sizing). `0` = `w.Type.unknown`
+
+	// TODO: should not be able to be changed after init...
+	allocator mem.Allocator // sat by `__new_array` / `__new_array_init_alloc`
 }
 
 // TODO: Private functions prefixed with "__", should never reach user-space
 // NOTE: Used as desugar call in CAT for `arr[i] = val`.
 fn __new_array(mylen int, mycap int, elem_size int, elem_type int) array {
-  actual_cap := if mycap < mylen { mylen } else { mycap }
-  alloc_at_create :: context.allocator
-  return array{
-    data:      alloc_at_create.alloc(u64(actual_cap) * u64(elem_size))
-    len:       mylen
-    cap:       actual_cap
-    // NOTE: Should be private:
-    elem_size: elem_size
-    elem_type: elem_type
-    allocator: alloc_at_create
-  }
+	actual_cap := if mycap < mylen { mylen } else { mycap }
+	alloc_at_create :: context.allocator
+	return array{
+		data:      alloc_at_create.alloc(u64(actual_cap) * u64(elem_size))
+		len:       mylen
+		cap:       actual_cap
+
+		// NOTE: Should be private:
+		elem_size: elem_size
+		elem_type: elem_type
+		allocator: alloc_at_create
+	}
 }
 
 // __new_array_init allocates an array of `mycap` elements (at least `mylen`) via `context.allocator`
 // and fills the first `mylen` slots with the value pointed to by `init`.
 // NOTE: Used as desugar call in CAT for `[]Type{len:, cap:, init:}`.
 fn __new_array_init(mylen int, mycap int, elem_size int, elem_type int, init &void) array {
-  a := __new_array(mylen, mycap, elem_size, elem_type)
-  i := 0
-  for i < mylen {
-    __array_set_unsafe(&a, i, init)
-    i = i + 1
-  }
-  return a
+	a := __new_array(mylen, mycap, elem_size, elem_type)
+	i := 0
+	for i < mylen {
+		__array_set_unsafe(&a, i, init)
+		i = i + 1
+	}
+	return a
 }
 
 // __new_array_init_alloc is `__new_array_init` but allocates via `allocator` instead of `context.allocator`.
 // NOTE: Used as desugar call in CAT for `[]Type{len:, cap:, init:, allocator:}`.
 fn __new_array_init_alloc(mylen int, mycap int, elem_size int, elem_type int, init &void, allocator mem.Allocator) array {
-  actual_cap := if mycap < mylen { mylen } else { mycap }
-  a := array{
-    data:      allocator.alloc(u64(actual_cap) * u64(elem_size))
-    len:       mylen
-    cap:       actual_cap
-    elem_size: elem_size
-    elem_type: elem_type
-    allocator: allocator
-  }
-  i := 0
-  for i < mylen {
-    __array_set_unsafe(&a, i, init)
-    i = i + 1
-  }
-  return a
+	actual_cap := if mycap < mylen { mylen } else { mycap }
+	a := array{
+		data:      allocator.alloc(u64(actual_cap) * u64(elem_size))
+		len:       mylen
+		cap:       actual_cap
+		elem_size: elem_size
+		elem_type: elem_type
+		allocator: allocator
+	}
+	i := 0
+	for i < mylen {
+		__array_set_unsafe(&a, i, init)
+		i = i + 1
+	}
+	return a
 }
 
 fn __array_get_unsafe(a &array, i int) &void {
@@ -104,7 +107,7 @@ fn (a &array) __push(val &void) {
 // TODO: should not be public
 fn (a &array) __set(i int, val &void) {
 	if i < 0 || i >= a.len {
-	  // TODO: hide behind no-bounds-check
+		// TODO: hide behind no-bounds-check
 		panic('array.__set: index out of range')
 	}
 	__array_set_unsafe(a, i, val)
@@ -114,7 +117,7 @@ fn (a &array) __set(i int, val &void) {
 // the index of subsequent elements by 1.
 fn (a &array) insert(i int, val &void) {
 	if i < 0 || i > a.len {
-	  // TODO: hide behind no-bounds-check
+		// TODO: hide behind no-bounds-check
 		panic('array.insert: index out of range')
 	}
 	__array_ensure_cap(a, a.len + 1)
@@ -128,7 +131,7 @@ fn (a &array) insert(i int, val &void) {
 // delete removes the element at index `i` and shifts subsequent elements left.
 fn (a &array) delete(i int) {
 	if i < 0 || i >= a.len {
-	  // TODO: hide behind no-bounds-check
+		// TODO: hide behind no-bounds-check
 		panic('array.delete: index out of range')
 	}
 	if i < a.len - 1 {
@@ -140,7 +143,7 @@ fn (a &array) delete(i int) {
 // pop removes and returns the last element of the array.
 fn (a &array) pop() &void {
 	if a.len == 0 {
-	  // TODO: hide behind no-bounds-check
+		// TODO: hide behind no-bounds-check
 		panic('array.pop: array is empty')
 	}
 	a.len = a.len - 1

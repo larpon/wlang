@@ -1,5 +1,5 @@
-brunch := "quiche"
+brunch := 'quiche'
 println(brunch)
-brunch = "cake"
+brunch = 'cake'
 println(brunch)
 assert brunch == 'cake'

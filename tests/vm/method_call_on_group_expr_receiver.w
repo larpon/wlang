@@ -1,19 +1,19 @@
 struct Box {
-  v int
+	v int
 }
 
 fn (b Box) doubled() int {
-  return b.v * 2
+	return b.v * 2
 }
 
 fn main() {
-  b :: Box{v: 7}
-  assert (b).doubled() == 14
-  assert (b).v == 7
+	b :: Box{v: 7}
+	assert (b).doubled() == 14
+	assert (b).v == 7
 
-  arr :: [1, 2, 3]
-  assert (arr).len == 3
-  assert ((arr)).len == 3
-  s :: 'hi'
-  assert (s).len == 2
+	arr :: [1, 2, 3]
+	assert (arr).len == 3
+	assert ((arr)).len == 3
+	s :: 'hi'
+	assert (s).len == 2
 }

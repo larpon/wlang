@@ -3,9 +3,9 @@
 a := 0
 temp := 0
 for b := 1; a < 10000; b = temp + b {
-  println(a)
-  temp = a
-  a = b
+	println(a)
+	temp = a
+	a = b
 }
 assert a == 10946 // due to the last a = b in iteration
 // 0

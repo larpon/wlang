@@ -1,11 +1,11 @@
 alias Nums = []int
 
 fn (n Nums) head() int {
-  return n[0]
+	return n[0]
 }
 
 fn (n Nums) total() int {
-  return n.len
+	return n.len
 }
 
 xs :Nums: []int{}

@@ -1,6 +1,6 @@
 struct Struct {
-  f1 int
-  f2 &u8
+	f1 int
+	f2 &u8
 }
 
 s := Struct{}

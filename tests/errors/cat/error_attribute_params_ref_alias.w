@@ -1,13 +1,12 @@
 @[params]
 struct Conf {
-  x int
+	x int
 }
 
 alias ConfRef = &Conf
 
 fn f(c ConfRef) int {
-  return 1
+	return 1
 }
 
-fn main() {
-}
+fn main() {}

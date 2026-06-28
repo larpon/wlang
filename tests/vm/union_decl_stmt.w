@@ -1,6 +1,6 @@
 union Union {
-  f1 int
-  f2 string
+	f1 int
+	f2 string
 }
 
 u := Union{}

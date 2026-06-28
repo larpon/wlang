@@ -1,16 +1,16 @@
 struct Point {
-  x int
-  y int
+	x int
+	y int
 }
 
 alias Points = []Point
 
 fn (p Points) head_x() int {
-  return p[0].x
+	return p[0].x
 }
 
 fn (p Points) count() int {
-  return p.len
+	return p.len
 }
 
 ps :Points: []Point{}

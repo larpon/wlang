@@ -3,7 +3,9 @@ fn f() !int {
 }
 
 fn wrap() !int {
-	return f() or { return error('e', code: 2) }
+	return f() or {
+		return error('e', code: 2)
+	}
 }
 
 fn main() {

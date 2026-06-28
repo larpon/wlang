@@ -5,5 +5,5 @@ tl_d :: tl_e
 tl_e :: tl_a
 
 fn main() {
-  println(tl_a)
+	println(tl_a)
 }

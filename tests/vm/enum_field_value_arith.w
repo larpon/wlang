@@ -5,16 +5,16 @@ enum Other {
 }
 
 enum Enum {
-	lit       = 7        // BasicLitExpr
-	sibling   = lit      // IdentExpr via field_values
-	const_ref = k        // IdentExpr via top-level DeclStmt
-	other     = Other.x  // MemberExpr
-	shorthand = .lit     // EnumValueExpr
-	plus      = k + 1    // InfixExpr .plus
-	minus     = k - 2    // InfixExpr .dash
-	times     = k * 2    // InfixExpr .star
-	neg       = -k       // PrefixExpr .dash
-	bit_not   = ~0       // PrefixExpr .bit_not
+	lit       = 7 // BasicLitExpr
+	sibling   = lit // IdentExpr via field_values
+	const_ref = k // IdentExpr via top-level DeclStmt
+	other     = Other.x // MemberExpr
+	shorthand = .lit // EnumValueExpr
+	plus      = k + 1 // InfixExpr .plus
+	minus     = k - 2 // InfixExpr .dash
+	times     = k * 2 // InfixExpr .star
+	neg       = -k // PrefixExpr .dash
+	bit_not   = ~0 // PrefixExpr .bit_not
 	group     = -(k + 1) // GroupExpr (inside PrefixExpr)
 }
 

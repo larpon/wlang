@@ -1,5 +1,5 @@
 fn main() {
-	for true {
+	for {
 		defer {
 			continue
 		}
