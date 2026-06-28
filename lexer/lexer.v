@@ -394,7 +394,7 @@ pub fn (mut l Lexer) strings() token.Token {
 
 		// `${ ... }` string interpolation is captured "raw". Later the parser will parse it properly
 		if !is_rune && ch == `$` && l.peek(1) == `{` {
-			mut sb := strings.new_builder(32)
+			mut sb := strings.new_builder(256) // in general `${ ... }` exprs are/should be relatively short...
 			sb.write_u8(ch) // `$`
 			sb.write_u8(l.next()) // `{`
 			mut depth := 1
