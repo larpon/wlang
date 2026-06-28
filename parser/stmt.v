@@ -1384,6 +1384,7 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 		defer(fn) { p.trace('<', @FN) }
 	}
 
+	dollar_tok := p.cur()
 	p.expect(.dollar) or {
 		return p.error_stmt('(${@FILE_LINE}) parsing compile time statement failed: ${err.msg()}',
 			pos: p.cur().pos()
@@ -1391,7 +1392,7 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 	}
 
 	tok := p.cur()
-	start_pos := tok.pos()
+	start_pos := dollar_tok.pos().extend(tok.pos())
 
 	p.expect(.ident) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse identifier of compile time statement: ${err.msg()}',

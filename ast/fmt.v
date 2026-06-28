@@ -195,10 +195,12 @@ fn (f &Fmt) is_source_blank_before(index int) bool {
 	return false
 }
 
-fn (f &Fmt) stmt_start_line(a &AST, id StmtId) int {
+// stmt_start_index returns the source byte index where statement `id` begins.
+// stmt_start_index ignores any leading `@[...]` attribute lines.
+fn (f &Fmt) stmt_start_index(a &AST, id StmtId) int {
 	stmt := a.stmt(id)
-	mut ls := f.line_start(stmt.pos.index)
 	if stmt is UnionOrStructDeclStmt && !stmt.attributes.is_empty() {
+		mut ls := f.line_start(stmt.pos.index)
 		for ls > 0 {
 			prev_start := f.line_start(ls - 1)
 			if f.source[prev_start..ls - 1].bytestr().trim_space().starts_with('@[') {
@@ -207,8 +209,9 @@ fn (f &Fmt) stmt_start_line(a &AST, id StmtId) int {
 				break
 			}
 		}
+		return ls
 	}
-	return f.line_at(ls)
+	return stmt.pos.index
 }
 
 fn (f &Fmt) stmt_end_line(a &AST, id StmtId) int {
@@ -531,7 +534,7 @@ fn (mut f Fmt) walk_seq(a &AST, id StmtId) string {
 	if stmt.pos.index < f.wfmt_until_index {
 		return sb.str()
 	}
-	gap_blank := f.is_source_blank_before(stmt.pos.index)
+	gap_blank := f.is_source_blank_before(f.stmt_start_index(a, id))
 	prev_was_alias := f.last_was_alias
 	f.last_was_alias = stmt is AliasDeclStmt
 	if gap_blank {
@@ -723,24 +726,71 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			sb.write_string('${indents}}\n')
 		}
 		CompTimeStmt {
-			sb.write_string('${indents}\$${stmt.ident} ${f.walk(a, stmt.stmt)}}\n')
+			inner := a.stmt(stmt.stmt)
+			match stmt.ident {
+				.import {
+					// formats all of `$import ... (as ...)`
+					sb.write_string(f.walk(a, stmt.stmt))
+				}
+				.if {
+					ifx := if inner is ExprStmt { a.expr(inner.expr) } else { Expr(NilExpr{}) }
+					body := if ifx is IfExpr {
+						f.comptime_if(a, ifx)
+					} else {
+						f.walk(a, stmt.stmt).trim_space()
+					}
+					sb.write_string('${indents}${body}\n')
+				}
+				.load, .code {
+					arg := if inner is ExprStmt { f.expr(a, inner.expr) } else { '' }
+					sb.write_string('${indents}\$${stmt.ident} ${arg}${f.trailing(stmt.pos.line)}\n')
+				}
+				else {
+					// `$println`/`$print`/`$eprintln`/`$eprint`/`$error`
+					arg := if inner is ExprStmt { f.expr(a, inner.expr) } else { '' }
+					sb.write_string('${indents}\$${stmt.ident}${arg}${f.trailing(stmt.pos.line)}\n')
+				}
+			}
 		}
 		ImportStmt {
 			src := f.expr(a, stmt.source)
-			sb.write_string('${indents}\$import ${src} as ${stmt.alias}\n')
+			if src == stmt.alias {
+				sb.write_string('${indents}\$import ${src}${f.trailing(stmt.pos.line)}\n')
+			} else {
+				sb.write_string('${indents}\$import ${src} as ${stmt.alias}${f.trailing(stmt.pos.line)}\n')
+			}
 		}
 		ContextPushStmt {
-			sb.write_string('${indents}push_context ${f.walk(a, stmt.body)}')
+			sb.write_string('${indents}push_context ${f.walk(a, stmt.body).trim_left(' \t')}')
 		}
 		DeferStmt {
 			mode_suffix := if stmt.mode == .function { '(fn)' } else { '' }
-			sb.write_string('${indents}defer${mode_suffix} ${f.walk(a, stmt.body)}')
+			sb.write_string('${indents}defer${mode_suffix} ${f.walk(a, stmt.body).trim_left(' \t')}')
 		}
 		MarkStmt {
 			if stmt.kind != .deleted {
 				panic('Undecided behavior at MarkStmt ${stmt.kind}')
 			}
 		}
+	}
+	return sb.str()
+}
+
+// comptime_if formats `e` as a `$if` / `$else $if` / `$else`.
+fn (mut f Fmt) comptime_if(a &AST, e IfExpr) string {
+	cond_str := if e.unwrap_ident != '' {
+		'${e.unwrap_ident} := ${f.expr(a, e.cond)}'
+	} else {
+		f.expr(a, e.cond)
+	}
+	mut sb := strings.new_builder(128)
+	sb.write_string('\$if ${cond_str} ${f.branch_body(a, e.body, false)}')
+	for el in e.elseif {
+		sb.write_string(' \$else \$if ${f.expr(a, el.cond)} ${f.branch_body(a, el.body,
+			false)}')
+	}
+	if e.else != c_nothing {
+		sb.write_string(' \$else ${f.branch_body(a, e.else, false)}')
 	}
 	return sb.str()
 }
