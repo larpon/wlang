@@ -2,6 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 module lexer
 
+import strings
 import w
 // import w.facts as _ { Facts }
 // import w.util
@@ -393,23 +394,24 @@ pub fn (mut l Lexer) strings() token.Token {
 
 		// `${ ... }` string interpolation is captured "raw". Later the parser will parse it properly
 		if !is_rune && ch == `$` && l.peek(1) == `{` {
-			l.lexeme += ch_ascii // `$`
-			l.lexeme += l.next().ascii_str() // `{`
+			mut sb := strings.new_builder(32)
+			sb.write_u8(ch) // `$`
+			sb.write_u8(l.next()) // `{`
 			mut depth := 1
 			for depth > 0 && !l.done() {
 				c2 := l.next()
 				l.track_newline(c2)
 				if is_string_quote(c2) {
-					l.lexeme += c2.ascii_str()
+					sb.write_u8(c2)
 					for !l.done() {
 						c3 := l.next()
 						l.track_newline(c3)
 						if c3 == `\\` && is_quote(l.peek(1)) {
-							l.lexeme += '\\'
-							l.lexeme += l.next().ascii_str()
+							sb.write_u8(`\\`)
+							sb.write_u8(l.next())
 							continue
 						}
-						l.lexeme += c3.ascii_str()
+						sb.write_u8(c3)
 						if c3 == c2 {
 							break
 						}
@@ -421,8 +423,10 @@ pub fn (mut l Lexer) strings() token.Token {
 				} else if c2 == `}` {
 					depth--
 				}
-				l.lexeme += c2.ascii_str()
+				sb.write_u8(c2)
 			}
+			l.lexeme += sb.str()
+			unsafe { sb.free() }
 			continue
 		}
 
