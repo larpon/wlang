@@ -76,6 +76,12 @@ nil
 ... etc. ...
 ```
 
+## Formatter
+
+Try to remember that fixes to Expr/Stmt `pos`(itions) should maybe be fixed in the parser since error message underlines
+are not fully checked/wrong so they may benefit from the change. If they do not benefit/get more precise, however, it
+should be fixed in `fmt`.
+
 ## Next up TODO
 
 * C backend get c_known_diff list down
