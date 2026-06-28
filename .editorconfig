@@ -9,6 +9,7 @@ max_line_length = 120
 
 [*.{w,v,js,css}]
 indent_style = tab
+indent_size = 2
 
 [*.{bat,cmd}]
 # BAT/CMD ~ DOS/Win requires BAT/CMD files to have CRLF EOLNs
