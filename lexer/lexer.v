@@ -21,6 +21,7 @@ pub fn make(config Config) Lexer {
 	return Lexer{
 		config: config
 		buffer: config.buffer // source.bytes()
+		lexeme: strings.new_builder(128)
 	}
 }
 
@@ -44,7 +45,7 @@ mut:
 	index  int = -1
 	col    int
 	line   int = 1
-	lexeme string
+	lexeme strings.Builder
 	prev   token.Token
 	stats  Stats
 	// `$c <lib> { ... }` block // TODO: this is a bit *meh*. Should probably be real language syntax...
@@ -94,6 +95,7 @@ pub fn (mut l Lexer) lex_all() []token.Token {
 	for !l.done() {
 		tokens << l.lex()
 	}
+	unsafe { l.lexeme.free() }
 	return tokens
 }
 
@@ -127,7 +129,7 @@ pub fn (mut l Lexer) lex() token.Token {
 	defer {
 		l.prev = $res()
 	}
-	l.lexeme = ''
+	l.lexeme.clear()
 	if l.pending_c_block {
 		l.pending_c_block = false
 		return l.c_block()
@@ -384,7 +386,7 @@ pub fn (mut l Lexer) strings() token.Token {
 		l.error('${@FILE_LINE} unexpected start of ${if is_rune { 'rune' } else { 'string' }} "${ch_ascii}"',
 			pos)
 	}
-	l.lexeme += ch_ascii
+	l.lexeme.write_u8(ch)
 	quote_start := ch
 	for !l.done() {
 		// ch_prev = ch
@@ -394,24 +396,23 @@ pub fn (mut l Lexer) strings() token.Token {
 
 		// `${ ... }` string interpolation is captured "raw". Later the parser will parse it properly
 		if !is_rune && ch == `$` && l.peek(1) == `{` {
-			mut sb := strings.new_builder(256) // in general `${ ... }` exprs are/should be relatively short...
-			sb.write_u8(ch) // `$`
-			sb.write_u8(l.next()) // `{`
+			l.lexeme.write_u8(ch) // `$`
+			l.lexeme.write_u8(l.next()) // `{`
 			mut depth := 1
 			for depth > 0 && !l.done() {
 				c2 := l.next()
 				l.track_newline(c2)
 				if is_string_quote(c2) {
-					sb.write_u8(c2)
+					l.lexeme.write_u8(c2)
 					for !l.done() {
 						c3 := l.next()
 						l.track_newline(c3)
 						if c3 == `\\` && is_quote(l.peek(1)) {
-							sb.write_u8(`\\`)
-							sb.write_u8(l.next())
+							l.lexeme.write_u8(`\\`)
+							l.lexeme.write_u8(l.next())
 							continue
 						}
-						sb.write_u8(c3)
+						l.lexeme.write_u8(c3)
 						if c3 == c2 {
 							break
 						}
@@ -423,10 +424,8 @@ pub fn (mut l Lexer) strings() token.Token {
 				} else if c2 == `}` {
 					depth--
 				}
-				sb.write_u8(c2)
+				l.lexeme.write_u8(c2)
 			}
-			l.lexeme += sb.str()
-			unsafe { sb.free() }
 			continue
 		}
 
@@ -439,15 +438,15 @@ pub fn (mut l Lexer) strings() token.Token {
 			}
 		}
 
-		l.lexeme += ch_ascii
+		l.lexeme.write_string(ch_ascii)
 		if ch == quote_start {
 			if is_rune_quote(ch) {
-				return token.make(.rune, l.lexeme, pos)
+				return token.make(.rune, l.lexeme.str(), pos)
 			}
-			return token.make(.string, l.lexeme, pos)
+			return token.make(.string, l.lexeme.str(), pos)
 		}
 	}
-	l.error('${@FILE_LINE} unterminated ${if is_rune { 'rune' } else { 'string' }} "${l.lexeme}"',
+	l.error('${@FILE_LINE} unterminated ${if is_rune { 'rune' } else { 'string' }} "${l.lexeme.str()}"',
 		pos)
 	return token.make(.error, '', l.pos())
 }
@@ -456,30 +455,28 @@ pub fn (mut l Lexer) number() token.Token {
 	// l.lexeme = ''
 	pos := l.pos()
 	ch_cur := l.cur()
-	mut ch_ascii := ch_cur.ascii_str()
 	if !ch_cur.is_digit() {
-		l.error('${@FILE_LINE} unexpected start of number "${ch_ascii}"', pos)
+		l.error('${@FILE_LINE} unexpected start of number "${ch_cur.ascii_str()}"', pos)
 	}
-	l.lexeme += ch_ascii
+	l.lexeme.write_u8(ch_cur)
 	mut ch_peek_1 := l.peek(1)
 	if !is_number(ch_peek_1) || (ch_peek_1 == `.` && l.peek(2) == `.`) {
-		return token.make(.number, l.lexeme, pos)
+		return token.make(.number, l.lexeme.str(), pos)
 	}
 	for !l.done() {
 		ch := l.next()
-		ch_ascii = ch.ascii_str()
 		ch_peek_1 = l.peek(1)
-		l.lexeme += ch_ascii
+		l.lexeme.write_u8(ch)
 		// `e+` or `e-`
 		if ch in c_number_exponent_chars && ch_peek_1 in c_number_sign_chars {
-			l.lexeme += l.next().ascii_str()
+			l.lexeme.write_u8(l.next())
 			ch_peek_1 = l.peek(1)
 		}
 		if !is_number(ch_peek_1) || (ch_peek_1 == `.` && l.peek(2) == `.`) {
-			return token.make(.number, l.lexeme, pos)
+			return token.make(.number, l.lexeme.str(), pos)
 		}
 	}
-	l.error('${@FILE_LINE} unknown number "${l.lexeme}"', pos)
+	l.error('${@FILE_LINE} unknown number "${l.lexeme.str()}"', pos)
 	return token.make(.error, '', l.pos())
 }
 
@@ -487,18 +484,19 @@ pub fn (mut l Lexer) identifier() token.Token {
 	// l.lexeme = ''
 	pos := l.pos()
 	ch_cur := l.cur()
-	mut ch_ascii := ch_cur.ascii_str()
 	if !is_alpha(ch_cur) {
-		l.error('${@FILE_LINE} unexpected start of identifier "${ch_ascii}"', pos)
+		l.error('${@FILE_LINE} unexpected start of identifier "${ch_cur.ascii_str()}"',
+			pos)
 	}
-	l.lexeme += ch_ascii
+	l.lexeme.write_u8(ch_cur)
 	mut ch_peek_1 := l.peek(1)
 	// TODO: de-dup these nearly identical code sections.
 	if !(is_alpha(ch_peek_1) || ch_peek_1.is_digit()) {
+		lexeme := l.lexeme.str()
 		// TODO: Optimize looking up keywords instead of using "from"...
 		keyword_or_ident := if l.prev.kind in [.dollar, .at]! {
 			// compile time is always `$<ident>`, even keywords
-			match l.lexeme {
+			match lexeme {
 				'load' { l.stats.comptime_load_count++ }
 				'code' { l.stats.comptime_code_count++ }
 				'import' { l.stats.comptime_import_count++ }
@@ -507,23 +505,23 @@ pub fn (mut l Lexer) identifier() token.Token {
 			}
 			token.Kind.ident
 		} else {
-			token.Kind.from('key_' + l.lexeme) or { token.Kind.ident }
+			token.Kind.from('key_' + lexeme) or { token.Kind.ident }
 		}
-		return token.make(keyword_or_ident, l.lexeme, pos)
-		// return token.make(token.Kind.from('key_' + l.lexeme) or { token.Kind.ident }, l.lexeme, pos)
+		return token.make(keyword_or_ident, lexeme, pos)
+		// return token.make(token.Kind.from('key_' + lexeme) or { token.Kind.ident }, lexeme, pos)
 	}
 	for !l.done() {
 		ch := l.next()
-		ch_ascii = ch.ascii_str()
-		l.lexeme += ch_ascii
+		l.lexeme.write_u8(ch)
 		ch_peek_1 = l.peek(1)
 		if is_alpha(ch_peek_1) || ch_peek_1.is_digit() {
 			continue
 		}
+		lexeme := l.lexeme.str()
 		// TODO: Optimize looking up keywords instead of using "from"...
 		keyword_or_ident := if l.prev.kind in [.dollar, .at]! {
 			// compile time is always `$<ident>`, even keywords
-			match l.lexeme {
+			match lexeme {
 				'load' { l.stats.comptime_load_count++ }
 				'code' { l.stats.comptime_code_count++ }
 				'import' { l.stats.comptime_import_count++ }
@@ -532,11 +530,11 @@ pub fn (mut l Lexer) identifier() token.Token {
 			}
 			token.Kind.ident
 		} else {
-			token.Kind.from('key_' + l.lexeme) or { token.Kind.ident }
+			token.Kind.from('key_' + lexeme) or { token.Kind.ident }
 		}
-		return token.make(keyword_or_ident, l.lexeme, pos)
+		return token.make(keyword_or_ident, lexeme, pos)
 	}
-	l.error('${@FILE_LINE} unknown identifier "${l.lexeme}"', pos)
+	l.error('${@FILE_LINE} unknown identifier "${l.lexeme.str()}"', pos)
 	return token.make(.error, '', l.pos())
 }
 
@@ -571,24 +569,23 @@ pub fn (mut l Lexer) inline_comment() token.Token {
 	// l.lexeme = ''
 	pos := l.pos()
 	ch_cur := l.cur()
-	mut ch_ascii := ch_cur.ascii_str()
 	if ch_cur != `/` {
-		l.error('${@FILE_LINE} unexpected start of inline comment "${ch_ascii}"', pos)
+		l.error('${@FILE_LINE} unexpected start of inline comment "${ch_cur.ascii_str()}"',
+			pos)
 	} else if l.peek(1) != `/` {
 		l.error('${@FILE_LINE} unexpected 2nd start of inline comment "${l.peek(1).ascii_str()}"',
 			pos)
 	}
-	l.lexeme += ch_ascii
+	l.lexeme.write_u8(ch_cur)
 	for !l.done() {
 		ch := l.next()
-		ch_ascii = ch.ascii_str()
-		l.lexeme += ch_ascii
+		l.lexeme.write_u8(ch)
 		// terminate before the next newline, or at end of input (which may be a comment)
 		if l.peek(1) == `\n` || l.index + 1 >= l.buffer.len {
-			return token.make(.comment, l.lexeme, pos)
+			return token.make(.comment, l.lexeme.str(), pos)
 		}
 	}
-	l.error('${@FILE_LINE} unknown inline comment "${l.lexeme}"', pos)
+	l.error('${@FILE_LINE} unknown inline comment "${l.lexeme.str()}"', pos)
 	return token.make(.error, '', l.pos())
 }
 
@@ -597,38 +594,36 @@ pub fn (mut l Lexer) block_comment() token.Token {
 	pos := l.pos()
 	mut balance := 0
 	ch_cur := l.cur()
-	mut ch_ascii := ch_cur.ascii_str()
 	if ch_cur != `/` {
-		l.error('${@FILE_LINE} unexpected 1st char of start block comment "${ch_ascii}"',
+		l.error('${@FILE_LINE} unexpected 1st char of start block comment "${ch_cur.ascii_str()}"',
 			pos)
 	}
-	l.lexeme += ch_ascii
+	l.lexeme.write_u8(ch_cur)
 	if !l.match(l.peek(1), `*`) {
 		l.error('${@FILE_LINE} unexpected 2nd char of start block comment "${l.peek(1).ascii_str()}"',
 			pos)
 	}
-	l.lexeme += '*'
+	l.lexeme.write_u8(`*`)
 	balance++
 	for !l.done() {
 		ch := l.next()
 		l.track_newline(ch)
-		ch_ascii = ch.ascii_str()
-		l.lexeme += ch_ascii
+		l.lexeme.write_u8(ch)
 
 		if ch == `/` && l.match(l.peek(1), `*`) {
-			l.lexeme += l.cur().ascii_str()
+			l.lexeme.write_u8(l.cur())
 			balance++
 		}
 
 		if ch == `*` && l.match(l.peek(1), `/`) {
-			l.lexeme += l.cur().ascii_str()
+			l.lexeme.write_u8(l.cur())
 			balance--
 			if balance == 0 {
-				return token.make(.comment, l.lexeme, pos)
+				return token.make(.comment, l.lexeme.str(), pos)
 			}
 		}
 	}
-	l.error('${@FILE_LINE} unbalanced block comment "${l.lexeme}"', pos)
+	l.error('${@FILE_LINE} unbalanced block comment "${l.lexeme.str()}"', pos)
 	return token.make(.error, '', l.pos())
 }
 
