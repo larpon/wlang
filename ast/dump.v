@@ -227,6 +227,13 @@ fn (a &AST) dump_expr(id ExprId, depth int, label string) {
 			eprintln('${ind}    value: ${rendered}')
 			eprintln('${ind}}')
 		}
+		StringInterLitExpr {
+			eprintln('${ind}${label}StringInterLitExpr{')
+			eprintln('${ind}    values: ${expr.values}')
+			eprintln('${ind}    exprs:  ${expr.exprs}')
+			eprintln('${ind}    fmts:   ${expr.fmts}')
+			eprintln('${ind}}')
+		}
 		IdentExpr {
 			eprintln('${ind}${label}IdentExpr{')
 			eprintln('${ind}    value: \'${expr.value}\'')

@@ -321,12 +321,22 @@ pub fn (mut p Parser) string_expr() ast.ExprId {
 	if dlm := tok.lexeme[0] {
 		delim = dlm.ascii_str()
 	}
+	if values, exprs, fmts := parse_string_interpolation(tok.lexeme) {
+		return p.ast.make_expr(ast.StringInterLitExpr{
+			pos:      tok.pos()
+			delim:    delim
+			scope_id: p.facts.cur_scope_id()
+			values:   values
+			exprs:    exprs
+			fmts:     fmts
+		})
+	}
 	return p.ast.make_expr(ast.BasicLitExpr{
 		pos:   tok.pos()
 		kind:  .string
 		delim: delim
 		value: parse_string_expr_value(tok.lexeme)
-		hints: .const | .compile_time_const // TODO: in current phase all string expr are const (no interpolation)
+		hints: .const | .compile_time_const
 	})
 }
 

@@ -45,16 +45,6 @@ fn (s St) public() int {}
 * Check + error for programs with only imports or loads (no actual statement)
 * Check + error for empty files (whitespace tokens/default ignored parser tokens)
 
-### Strings
-
-Port V's string interpolation syntax 1:1 to W via StringInterLiteral and StringInter and StringInterFormat.
-Also make `'mon' + 'key'` syntax a checker error, some tests will have to be ported to the new syntax.
-
-Interpolation of all const strings (that does all const captures) (e.g. `a :: 'mon'; b :: 'key'; c :: '${a}${b}'; c == 'monkey'`) should result in a BasicLit `string` node at compile time,
-otherwise it is a runtime operation.
-There's some existing string inter tests that also should pass. use "StringInterLitExpr"
-runtime string interpolation should not be done in the VM. add a CAT rewrite/desugar solution (is it problematic?, memory/leaks or other concerns?)
-
 ## Find a simple way to check for VM / C leaks
 
 W programs in `tests/leak` that leaked memory (at commit 13367881c061) when run with a `cmd/w` built with:

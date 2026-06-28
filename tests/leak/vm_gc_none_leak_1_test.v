@@ -9,10 +9,15 @@ struct LeakTest {
 	max_rss_kb int
 }
 
+// NOTE: max_rss_kb covers V internal and W VM implementation -leaks when `-gc none` is passed.
+// (For example when W internal/builtin things are added. This grew ~3 MB then string interpolation and the `__str_concat` builtin were added)
+// (tolerance covers V compile/runtime leaks/overhead and comptime allocations under `-gc none`)
+const tolerance = 60
+
 const c_tests = [
 	LeakTest{
 		name:       'empty_loop'
-		max_rss_kb: 52 * 1024
+		max_rss_kb: tolerance * 1024
 		source:     'fn main() {
 	for i := 0; i < 800000; i = i + 1 {
 	}
@@ -22,7 +27,7 @@ const c_tests = [
 	},
 	LeakTest{
 		name:       'int_arithmetic'
-		max_rss_kb: 52 * 1024
+		max_rss_kb: tolerance * 1024
 		source:     'fn main() {
 	sum := 0
 	for i := 0; i < 800000; i = i + 1 {
@@ -34,7 +39,7 @@ const c_tests = [
 	},
 	LeakTest{
 		name:       'ffi_loop'
-		max_rss_kb: 52 * 1024
+		max_rss_kb: tolerance * 1024
 		source:     "libc :: \$system_library 'libc'
 
 fn rand() int \$foreign libc
@@ -53,7 +58,7 @@ fn main() {
 	},
 	LeakTest{
 		name:       'addr_of_in_loop'
-		max_rss_kb: 120 * 1024
+		max_rss_kb: (tolerance * 2) * 1024
 		source:     'fn main() {
 	acc := 0
 	for i := 0; i < 200000; i = i + 1 {

@@ -320,8 +320,8 @@ fn (ar &Arena) free() {
     ar.last_off = 0
     ar.last_ptr = nil
   } else {
-    // TODO: printing of Arena does not work because of `.str()` missing/not generated in CAT...
-    panic('double free of Arena "' + ptr_str(ar) + '"')
+    // TODO: printing of Arena struct itself does not currently work because of `.str()` missing/not generated in CAT...
+    panic(__str_concat('double free of Arena: ', ptr_str(ar), context.allocator))
   }
 }
 c_temp_arena_cap :u64: 1048576 // 1 MiB

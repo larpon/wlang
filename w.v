@@ -56,6 +56,16 @@ pub const c_str_method = 'str' // the magic (`x.str(...)`)
 
 pub const c_rune_str_fn = '__rune_str' // builtin for converting `rune`/`char` to UTF-8 `string`
 
+pub const c_str_concat_fn = '__str_concat' // builtin runtime string concatenation // TODO: just expose this as an official `string` `.concat()` method
+
+// For builtin string interpolation format specifier (e.g. `${x:5d}`) desugaring
+pub const c_fmt_int_fn = '__fmt_int'
+pub const c_fmt_uint_fn = '__fmt_uint'
+pub const c_fmt_char_fn = '__fmt_char'
+pub const c_fmt_str_fn = '__fmt_str'
+pub const c_fmt_f64_fn = '__fmt_f64'
+pub const c_fmt_f64_exp_fn = '__fmt_f64_exp'
+
 pub const c_attr_params = 'params' // `@[params]` attribute on struct/union declarations
 
 pub const c_attr_w_allocator = 'w_allocator' // `@[w_allocator]` for marking `mem.Allocator` methods (used for VM GC tracking)

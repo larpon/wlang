@@ -1535,6 +1535,22 @@ pub fn (mut v VM) execute() !Result {
 					v.stack_push(addr_val)
 					continue
 				}
+				if raw.type == .nil && is_ref {
+					ptr := bc.Pointer.make(0, type: target)
+					$if debug_execution ? {
+						eprintln('${v.instruction_header(frame, instruction)} stack << ${v.memory().make_value(ptr).debug()} (&${target} nil pointer)')
+					}
+					v.stack_push(ptr)
+					continue
+				}
+				if is_ref && raw.type in [.closure, .fn] {
+					ptr := bc.Pointer.make(u64(unsafe { raw.value.ref }), type: target)
+					$if debug_execution ? {
+						eprintln('${v.instruction_header(frame, instruction)} stack << ${v.memory().make_value(ptr).debug()} (&${target} from ${raw.type})')
+					}
+					v.stack_push(ptr)
+					continue
+				}
 				val := if raw.type == .enum {
 					v.memory().make_value(raw.as_enum().value)
 				} else {

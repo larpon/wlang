@@ -45,7 +45,8 @@ fn issetenv(key string) bool {
 // If `overwrite` is `false`, any existing `name` variable is left *unchanged*.
 fn setenv(name string, value string, overwrite bool) int {
   $if @os.windows {
-    format :: (name + '=' + value).to_wide()
+	// TODO: this allocates memory via the context... What to do? Should we expose `__str_concat` (as concat) and pass in an allocator from setenv??
+    format :: '${name}=${value}'.to_wide()
     if overwrite {
       return _wputenv(format)
     }
@@ -62,7 +63,8 @@ fn setenv(name string, value string, overwrite bool) int {
 // unsetenv clears the environment variable `name`.
 fn unsetenv(name string) int {
   $if @os.windows {
-    return _wputenv((name + '=').to_wide())
+	// TODO: this allocates memory via the context... What to do? Should we expose `__str_concat` (as concat) and pass in an allocator from setenv??
+    return _wputenv('${name}='.to_wide())
   } $else {
     return c_unsetenv(&char(name.str))
   }

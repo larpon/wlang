@@ -784,6 +784,15 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				}
 			}
 		}
+		StringInterLitExpr {
+			mut s := e.delim + (e.values[0] or { '' })
+			for i, src in e.exprs {
+				fmt_spec := e.fmts[i] or { '' }
+				colon := if fmt_spec != '' { ':${fmt_spec}' } else { '' }
+				s += '$' + '{${src}${colon}}' + (e.values[i + 1] or { '' })
+			}
+			s + e.delim
+		}
 		UnionOrStructInitExpr {
 			ident := e.type_ident
 			if e.fields.len == 0 {

@@ -147,6 +147,24 @@ fn (s string) to_lower(a mem.Allocator) string {
 	return string{str: new_str, len: n}
 }
 
+// __str_concat returns a new heap string with `b` appended to `a`. This is the runtime primitive
+// the CAT desugars string interpolation into; `+` on two strings is a checker error in W.
+fn __str_concat(a string, b string, al mem.Allocator) string {
+	alloc :: __pick_allocator(al, context.allocator)
+	alen :: int(a.len)
+	blen :: int(b.len)
+	total :: alen + blen
+	buf := alloc.alloc(u64(total + 1))
+	if alen > 0 {
+		mem.memcpy(buf, a.str, alen)
+	}
+	if blen > 0 {
+		mem.memcpy(buf + alen, b.str, blen)
+	}
+	buf[total] = 0
+	return string{str: buf, len: u32(total)}
+}
+
 // repeat returns a heap string of `s` concatenated `count` times.
 fn (s string) repeat(count int, a mem.Allocator) string {
 	n := int(s.len)

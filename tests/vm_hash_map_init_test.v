@@ -34,7 +34,7 @@ fn test_map_string_keys() {
 		'mm := #{"a": 1, "b": 2}; mm["b"]':               m.make_value(2)
 		'mm := #{"a": 1, "b": 2}; mm["b"] = 22; mm["b"]': m.make_value(22)
 		'mm := #{"a": 1, "b": 2}; mm["zzz"]':             m.make_value(0)
-		'#{"one": 1, "two": 2}["o" + "ne"]':              m.make_value(1)
+		'k := "o"; #{"one": 1, "two": 2}["\${k}ne"]':     m.make_value(1)
 	}
 	asserts.expect_last_popped_value(cases)!
 }

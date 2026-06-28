@@ -1,6 +1,6 @@
 fn pair(x string) string {
 	inner := [x, x]
-	return inner[0] + inner[1]
+	return '${inner[0]}${inner[1]}'
 }
 
 fn main() {
@@ -8,8 +8,8 @@ fn main() {
 	for x in ["a", "b", "c"] {
 		y := x
 		inner := [y, y]
-		s += inner[0] + inner[1]
-		s += pair(x)
+		s = '${s}${inner[0]}${inner[1]}'
+		s = '${s}${pair(x)}'
 	}
 	assert s == "aaaabbbbcccc"
 	println(s)

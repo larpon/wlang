@@ -5,7 +5,6 @@ module cat
 // Generation of magic `str()` methods
 import w
 import w.ast
-import w.token
 import w.types
 import w.facts as _ { ScopeKey }
 import strings
@@ -48,104 +47,314 @@ fn (mut c Cat) rewrite_print_calls(mut code_ast ast.AST) {
 			continue
 		}
 		arg_id := call.args[0]
-		arg_expr := code_ast.expr(arg_id)
 
 		arg_scope := c.expr_scope_id(code_ast, arg_id) or { call.scope_id }
-		key := ScopeKey.from_id(arg_scope)
-		mut new_arg := ast.ExprId(ast.c_nothing)
-		if arg_type := c.infer_type_from_expr(code_ast, key, arg_expr) {
-			resolved := c.facts.resolve_type(arg_type, key, alias: true)
-			base := resolved.with_refs(0)
-			if !resolved.is_ref() && resolved.unwrap_alias() is types.String {
-				continue // already a string
-			}
-			is_char := if base is types.Primitive { base.type == .char } else { false }
-			is_rune := if base is types.Primitive { base.type == .untyped_rune } else { false }
-			if !resolved.is_ref() && (base is types.Rune || is_char || is_rune) {
-				// `__rune_str` takes a `u32` as first argument cast argument as `u32` value (not a `rune`/`char`)
-				u32_arg := ast_cast(mut code_ast, types.Type(types.primitive(.u32)), arg_id,
-					call.pos)
-				new_arg = code_ast.make_expr(ast.CallExpr{
-					pos:      call.pos
-					callee:   code_ast.make_expr(ast.IdentExpr{
-						value:    w.c_rune_str_fn
-						scope_id: arg_scope
-					})
-					args:     [u32_arg, c.ctx_allocator_expr(mut code_ast, arg_scope, call.pos)]
-					scope_id: arg_scope
-				})
-			} else if resolved.is_ref() && base is types.Struct {
-				new_arg = code_ast.make_expr(ast.CallExpr{
-					pos:      call.pos
-					callee:   code_ast.make_expr(ast.IdentExpr{
-						value:    '${c_ptr_str_prefix}${base.ident}'
-						scope_id: arg_scope
-					})
-					args:     [arg_id, c.ctx_allocator_expr(mut code_ast, arg_scope, call.pos)]
-					scope_id: arg_scope
-				})
-			} else if base is types.Struct {
-				member := code_ast.make_expr(ast.MemberExpr{
-					pos:      call.pos
-					left:     arg_id
-					ident:    w.c_str_method
-					scope_id: arg_scope
-				})
-				new_arg = code_ast.make_expr(ast.CallExpr{
-					pos:      call.pos
-					callee:   member
-					args:     [arg_id, c.ctx_allocator_expr(mut code_ast, arg_scope, call.pos)]
-					scope_id: arg_scope
-				})
-			} else if (resolved.is_ref() || arg_type.is_ref()) && pointee_has_str(base) {
-				member := code_ast.make_expr(ast.MemberExpr{
-					pos:      call.pos
-					left:     arg_id
-					ident:    w.c_str_method
-					scope_id: arg_scope
-				})
-				new_arg = code_ast.make_expr(ast.CallExpr{
-					pos:      call.pos
-					callee:   member
-					args:     [arg_id, c.ctx_allocator_expr(mut code_ast, arg_scope, call.pos)]
-					scope_id: arg_scope
-				})
-			} else if resolved.is_ref() || arg_type.is_ref() {
-				cast := ast_cast(mut code_ast, types.c_type_void.with_refs(1), arg_id,
-					call.pos)
-				new_arg = code_ast.make_expr(ast.CallExpr{
-					pos:      call.pos
-					callee:   code_ast.make_expr(ast.IdentExpr{
-						value:    c_ptr_str_fn
-						scope_id: arg_scope
-					})
-					args:     [cast, c.ctx_allocator_expr(mut code_ast, arg_scope, call.pos)]
-					scope_id: arg_scope
-				})
-			}
-		}
-
-		// TODO: 'mon' + 'key' will/should be invalid W ASAP
-		uses_context := new_arg != ast.ExprId(ast.c_nothing)
-		if new_arg == ast.ExprId(ast.c_nothing) {
-			empty := code_ast.make_expr(ast.BasicLitExpr{
-				pos:   call.pos
-				kind:  .string
-				value: ''
-			})
-			new_arg = code_ast.make_expr(ast.InfixExpr{
-				pos:      call.pos
-				left:     empty
-				operator: token.make(.plus, '+', call.pos)
-				right:    arg_id
-			})
+		new_arg := c.stringify_expr(mut code_ast, arg_id, arg_scope, call.pos)
+		if new_arg == arg_id {
+			continue // already a string
 		}
 		code_ast.set_expr(ast.ExprId(i), ast.CallExpr{
 			...call
 			args: [new_arg]
 		})
+		c.facts.code.has_context = true
+	}
+}
+
+// stringify_expr returns an expression that converts `arg_id` to a `string`.
+// TODO: these string outputs are not set in stone yet...
+fn (mut c Cat) stringify_expr(mut code_ast ast.AST, arg_id ast.ExprId, arg_scope string, pos w.Pos) ast.ExprId {
+	arg_expr := code_ast.expr(arg_id)
+	if arg_expr is ast.ErrorExpr {
+		return arg_id // leave errors
+	}
+	key := ScopeKey.from_id(arg_scope)
+	if arg_type := c.infer_type_from_expr(code_ast, key, arg_expr) {
+		resolved := c.facts.resolve_type(arg_type, key, ptr: false, alias: true)
+		base := resolved.with_refs(0)
+		is_ref := resolved.is_ref() || arg_type.is_ref()
+		if !is_ref && resolved.unwrap_alias() is types.String {
+			return arg_id // already a string
+		}
+		is_char := if base is types.Primitive { base.type == .char } else { false }
+		is_rune := if base is types.Primitive { base.type == .untyped_rune } else { false }
+		is_bool := if base is types.Primitive { base.type in [.bool, .untyped_bool] } else { false }
+		if is_ref {
+			// `&Struct` prints the struct contents. Other pointers print an address
+			if base is types.Struct {
+				return ast_fn_call(mut code_ast, '${c_ptr_str_prefix}${base.ident}', [
+					arg_id,
+					c.ctx_allocator_expr(mut code_ast, arg_scope, pos),
+				], arg_scope, pos)
+			}
+			cast := ast_cast(mut code_ast, types.c_type_void.with_refs(1), arg_id, pos)
+			return ast_fn_call(mut code_ast, c_ptr_str_fn, [cast,
+				c.ctx_allocator_expr(mut code_ast, arg_scope, pos)], arg_scope, pos)
+		}
+		if base is types.FnType {
+			// a function value prints its address (like any other pointer)
+			cast := ast_cast(mut code_ast, types.c_type_void.with_refs(1), arg_id, pos)
+			return ast_fn_call(mut code_ast, c_ptr_str_fn, [cast,
+				c.ctx_allocator_expr(mut code_ast, arg_scope, pos)], arg_scope, pos)
+		}
+		if base is types.Rune || is_char || is_rune {
+			// `__rune_str` (alias to `u32`)
+			u32_arg := ast_cast(mut code_ast, types.Type(types.primitive(.u32)), arg_id,
+				pos)
+			return ast_fn_call(mut code_ast, w.c_rune_str_fn, [u32_arg,
+				c.ctx_allocator_expr(mut code_ast, arg_scope, pos)], arg_scope, pos)
+		} else if base is types.Primitive && !is_bool {
+			concrete := match base.type {
+				.untyped_int { w.Type.int }
+				.untyped_float { w.Type.f64 }
+				else { base.type }
+			}
+			cast := ast_cast(mut code_ast, types.Type(types.primitive(concrete)), arg_id,
+				pos)
+			member := ast_member(mut code_ast, cast, w.c_str_method, arg_scope, pos)
+			return ast_call(mut code_ast, member, [cast,
+				c.ctx_allocator_expr(mut code_ast, arg_scope, pos)], arg_scope, pos)
+		}
+	}
+	// `arg.str(context.allocator)` structs/enums/unions/arrays/maps
+	member := ast_member(mut code_ast, arg_id, w.c_str_method, arg_scope, pos)
+	return ast_call(mut code_ast, member, [arg_id, c.ctx_allocator_expr(mut code_ast, arg_scope,
+		pos)],
+		arg_scope, pos)
+}
+
+fn (mut c Cat) rewrite_string_inter(mut code_ast ast.AST) {
+	original_len := code_ast.exprs.len
+	const_strs := c.collect_const_strings(code_ast)
+	for i in 0 .. original_len {
+		id := ast.ExprId(i)
+		expr := code_ast.expr(id)
+		if expr !is ast.StringInterLitExpr {
+			continue
+		}
+		sil := expr as ast.StringInterLitExpr
+		scope_id := if sil.scope_id != '' { sil.scope_id } else { code_ast.scope_id }
+		mut uses_context := false
+
+		mut parts := []ast.ExprId{}
+		mut pending := sil.values[0] or { '' }
+		for j, src in sil.exprs {
+			part_id := c.parse_inter_expr(mut code_ast, src, scope_id, sil.pos) or {
+				code_ast.error('(${@FILE_LINE}) ${err.msg()}', pos: sil.pos)
+				return
+			}
+			spec := sil.fmts[j] or { '' }
+			if spec != '' {
+				if pending != '' {
+					parts << ast_literal(mut code_ast, .string, pending, sil.pos)
+					pending = ''
+				}
+				parts << c.make_format_call(mut code_ast, part_id, spec, scope_id, sil.pos)
+				uses_context = true
+			} else if folded := c.const_string_of(code_ast, part_id, const_strs) {
+				pending += folded
+				code_ast.delete_expr(part_id)
+			} else {
+				if pending != '' {
+					parts << ast_literal(mut code_ast, .string, pending, sil.pos)
+					pending = ''
+				}
+				sp, uc := c.to_string_expr(mut code_ast, part_id, scope_id, sil.pos)
+				parts << sp
+				if uc {
+					uses_context = true
+				}
+			}
+			pending += sil.values[j + 1] or { '' }
+		}
+		if pending != '' || parts.len == 0 {
+			parts << ast_literal(mut code_ast, .string, pending, sil.pos)
+		}
+		mut acc := parts[0]
+		for k in 1 .. parts.len {
+			acc = c.make_str_concat(mut code_ast, acc, parts[k], scope_id, sil.pos)
+		}
+		if acc != id {
+			code_ast.set_expr(id, code_ast.expr(acc))
+			code_ast.set_expr(acc, ast.MarkExpr{})
+		}
 		if uses_context {
 			c.facts.code.has_context = true
+		}
+	}
+}
+
+// is_canonical_decimal returns `true` if `s` is exactly how an integer would print as if `X.str()` is called on it.
+fn is_canonical_decimal(s string) bool {
+	if s.len == 0 {
+		return false
+	}
+	if s == '0' {
+		return true
+	}
+	if s[0] == `0` {
+		return false
+	}
+	for ch in s {
+		if ch < `0` || ch > `9` {
+			return false
+		}
+	}
+	return true
+}
+
+fn literal_to_str(e ast.BasicLitExpr) ?string {
+	return match e.kind {
+		.string {
+			e.value
+		}
+		.bool {
+			e.value
+		}
+		.integer {
+			if is_canonical_decimal(e.value) {
+				e.value
+			} else {
+				none
+			}
+		}
+		else {
+			none
+		}
+	}
+}
+
+// TODO: this should be done on a higher level together with some other loop already iterating...
+fn (c &Cat) collect_const_strings(code_ast &ast.AST) map[string]string {
+	mut m := map[string]string{}
+	for sid in code_ast.body {
+		s := code_ast.stmt(sid)
+		if s is ast.DeclStmt {
+			if s.hints.has(.const) && s.value != ast.c_nothing {
+				v := code_ast.expr(s.value)
+				if v is ast.BasicLitExpr {
+					if val := literal_to_str(v) {
+						m['${s.scope_id}.${s.ident}'] = val
+					}
+				}
+			}
+		}
+	}
+	return m
+}
+
+fn (c &Cat) const_string_of(code_ast &ast.AST, part_id ast.ExprId, const_strs map[string]string) ?string {
+	pe := code_ast.expr(part_id)
+	if pe is ast.BasicLitExpr {
+		return literal_to_str(pe)
+	} else if pe is ast.IdentExpr {
+		if val := const_strs['${pe.scope_id}.${pe.value}'] {
+			return val
+		}
+	}
+	return none
+}
+
+// make_str_concat returns a `__str_concat(left, right, context.allocator)` call.
+fn (mut c Cat) make_str_concat(mut code_ast ast.AST, left ast.ExprId, right ast.ExprId, scope_id string, pos w.Pos) ast.ExprId {
+	c.facts.code.has_context = true
+	alloc := c.ctx_allocator_expr(mut code_ast, scope_id, pos)
+	return ast_fn_call(mut code_ast, w.c_str_concat_fn, [left, right, alloc], scope_id,
+		pos)
+}
+
+// to_string_expr converts `part_id` to a `string`. The returned `bool` is `true` when a auto conversion was generated in `code_ast`.
+fn (mut c Cat) to_string_expr(mut code_ast ast.AST, part_id ast.ExprId, scope_id string, pos w.Pos) (ast.ExprId, bool) {
+	conv := c.stringify_expr(mut code_ast, part_id, scope_id, pos)
+	return conv, conv != part_id
+}
+
+struct FmtSpec {
+mut:
+	left  bool
+	zero  bool
+	width int
+	prec  int = -1 // -1 = unset
+	kind  u8 // type letter (`d`, `x`, `f`, ...), 0 == absent
+}
+
+// parse_fmt_spec parses `[-][0][width][.prec][kind]` into a `FmtSpec`.
+fn parse_fmt_spec(spec string) FmtSpec {
+	mut fs := FmtSpec{}
+	mut i := 0
+	n := spec.len
+	if i < n && spec[i] == `-` {
+		fs.left = true
+		i++
+	}
+	if i < n && spec[i] == `0` {
+		fs.zero = true
+		i++
+	}
+	for i < n && spec[i] >= `0` && spec[i] <= `9` {
+		fs.width = fs.width * 10 + int(spec[i] - `0`)
+		i++
+	}
+	if i < n && spec[i] == `.` {
+		i++
+		mut p := 0
+		for i < n && spec[i] >= `0` && spec[i] <= `9` {
+			p = p * 10 + int(spec[i] - `0`)
+			i++
+		}
+		fs.prec = p
+	}
+	if i < n {
+		fs.kind = spec[i]
+	}
+	return fs
+}
+
+// make_format_call desugars `${expr:spec}` into a `__fmt_*` (builtin) call.
+fn (mut c Cat) make_format_call(mut code_ast ast.AST, part_id ast.ExprId, spec string, scope_id string, pos w.Pos) ast.ExprId {
+	fs := parse_fmt_spec(spec)
+	alloc := c.ctx_allocator_expr(mut code_ast, scope_id, pos)
+	if fs.kind == `c` {
+		arg := ast_cast(mut code_ast, types.Type(types.primitive(.u32)), part_id, pos)
+		return ast_fn_call(mut code_ast, w.c_fmt_char_fn, [arg, alloc], scope_id, pos)
+	}
+	width := ast_literal(mut code_ast, .integer, '${fs.width}', pos)
+	left := ast_literal(mut code_ast, .bool, fs.left.str(), pos)
+	match fs.kind {
+		`d` {
+			arg := ast_cast(mut code_ast, types.Type(types.primitive(.i64)), part_id,
+				pos)
+			zero := ast_literal(mut code_ast, .bool, fs.zero.str(), pos)
+			return ast_fn_call(mut code_ast, w.c_fmt_int_fn, [arg, width, left, zero, alloc],
+				scope_id, pos)
+		}
+		`x`, `X`, `o`, `b` {
+			base := match fs.kind {
+				`x`, `X` { 16 }
+				`o` { 8 }
+				else { 2 }
+			}
+			arg := ast_cast(mut code_ast, types.Type(types.primitive(.u64)), part_id,
+				pos)
+			base_lit := ast_literal(mut code_ast, .integer, '${base}', pos)
+			upper := ast_literal(mut code_ast, .bool, (fs.kind == `X`).str(), pos)
+			zero := ast_literal(mut code_ast, .bool, fs.zero.str(), pos)
+			return ast_fn_call(mut code_ast, w.c_fmt_uint_fn, [arg, base_lit, upper, width, left,
+				zero, alloc], scope_id, pos)
+		}
+		`f`, `e` {
+			prec := if fs.prec < 0 { 6 } else { fs.prec }
+			arg := ast_cast(mut code_ast, types.Type(types.primitive(.f64)), part_id,
+				pos)
+			prec_lit := ast_literal(mut code_ast, .integer, '${prec}', pos)
+			fn_name := if fs.kind == `e` { w.c_fmt_f64_exp_fn } else { w.c_fmt_f64_fn }
+			return ast_fn_call(mut code_ast, fn_name, [arg, prec_lit, width, left, alloc],
+				scope_id, pos)
+		}
+		else {
+			str_part, _ := c.to_string_expr(mut code_ast, part_id, scope_id, pos)
+			return ast_fn_call(mut code_ast, w.c_fmt_str_fn, [str_part, width, left, alloc],
+				scope_id, pos)
 		}
 	}
 }
@@ -199,16 +408,6 @@ fn (mut c Cat) check_custom_str_methods(mut code_ast ast.AST) {
 	}
 }
 
-fn pointee_has_str(base types.Type) bool {
-	if base is types.Void {
-		return true
-	}
-	if base is types.Primitive {
-		return base.type in [.u8, .char]
-	}
-	return false
-}
-
 // TODO: this is bad performance - and should be picked up by some other "thing" that iterates all exprs *anyway*
 // what about even as early as the parser??
 
@@ -216,6 +415,9 @@ fn pointee_has_str(base types.Type) bool {
 fn needs_str_methods(code_ast &ast.AST) bool {
 	for i in 1 .. code_ast.exprs.len {
 		e := code_ast.expr(ast.ExprId(i))
+		if e is ast.StringInterLitExpr {
+			return true
+		}
 		if e is ast.CallExpr {
 			callee := code_ast.expr(e.callee)
 			if callee is ast.IdentExpr && callee.value in w.print_identifiers {
@@ -281,6 +483,8 @@ fn (mut c Cat) generate_str_methods(mut code_ast ast.AST) ! {
 	for prim in c_str_elem_primitives {
 		c.gen_value_array_str(mut sb, prim, scope_key)
 	}
+	// `[]string` (string elements are quoted in `gen_value_array_str`)
+	c.gen_value_array_str(mut sb, w.c_builtin_string_ident, scope_key)
 
 	c.gen_decls_str(mut sb, code_ast.body, code_ast, scope_key)
 
@@ -341,13 +545,14 @@ fn (mut c Cat) gen_decls_str(mut sb strings.Builder, body []ast.StmtId, decl_ast
 		stmt := decl_ast.stmt(sid)
 		match stmt {
 			ast.UnionOrStructDeclStmt {
-				if !stmt.is_union && !w.is_builtin_type_ident(stmt.ident) {
-					c.gen_struct_str(mut sb, stmt.ident, stmt.fields, scope_key)
+				if !w.is_builtin_type_ident(stmt.ident) {
+					c.gen_struct_str(mut sb, stmt.ident, stmt.fields, scope_key, stmt.is_union)
 					c.gen_value_array_str(mut sb, stmt.ident, scope_key)
 
 					if !stmt.attributes.has(w.c_attr_params) {
-						c.gen_ptr_struct_str(mut sb, stmt.ident, stmt.fields, scope_key)
-						c.gen_ptr_array_str(mut sb, stmt.ident, stmt.fields, scope_key)
+						c.gen_ptr_struct_str(mut sb, stmt.ident, stmt.fields, scope_key,
+							stmt.is_union)
+						c.gen_ptr_array_str(mut sb, stmt.ident, scope_key)
 					}
 				}
 			}
@@ -359,8 +564,13 @@ fn (mut c Cat) gen_decls_str(mut sb strings.Builder, body []ast.StmtId, decl_ast
 	}
 }
 
-fn (mut c Cat) struct_body_expr(recv string, ident string, fields []ast.StructField, amp string, scope_key ScopeKey) string {
-	mut s := "'${amp}${ident} {"
+fn (mut c Cat) struct_body_expr(recv string, ident string, fields []ast.StructField, amp string, scope_key ScopeKey, is_union bool) string {
+	if is_union {
+		// A union's "active" field is not known at compile time...
+		return "'${amp}${ident}{...}'"
+	}
+	cc := w.c_str_concat_fn
+	mut s := "'${amp}${ident} {'"
 	for f in fields {
 		resolved0 := c.facts.resolve_type(f.type, scope_key).unwrap_alias()
 
@@ -374,34 +584,35 @@ fn (mut c Cat) struct_body_expr(recv string, ident string, fields []ast.StructFi
 		} else {
 			resolved0
 		}
-		// TODO: fix this mess...
-		field := if resolved is types.String {
-			'\'\\\'\' + ${recv}.${f.ident} + \'\\\'\''
+		// chain of `__str_concat(...)` calls
+		s = '${cc}(${s}, ' + "'\\n  ${f.ident}: '" + ', context.allocator)'
+		fval := if resolved is types.String {
+			'${cc}(${cc}(\'\\\'\', ${recv}.${f.ident}, context.allocator), \'\\\'\', context.allocator)'
 		} else if resolved is types.FnType {
-			"'<fn>'"
-		} else if f.type.is_ref() || resolved is types.Void {
-			"'<ptr>'"
+			"'<fn>'" // TODO: should print... what exactly?
+		} else if f.type.is_ref() || resolved.is_ref() || resolved is types.Void {
+			"'<ptr>'" // TODO: should print... what exactly? If W type and known it should be nested?
 		} else {
-			'${recv}.${f.ident}'
+			'${recv}.${f.ident}.${w.c_str_method}(context.allocator)'
 		}
-		s += '\\n  ${f.ident}: ' + "' + ${field} + '"
+		s = '${cc}(${s}, ${fval}, context.allocator)'
 	}
-	s += "\\n}'"
+	s = '${cc}(${s}, ' + "'\\n}'" + ', context.allocator)'
 	return s
 }
 
-fn (mut c Cat) gen_struct_str(mut sb strings.Builder, ident string, fields []ast.StructField, scope_key ScopeKey) {
+fn (mut c Cat) gen_struct_str(mut sb strings.Builder, ident string, fields []ast.StructField, scope_key ScopeKey, is_union bool) {
 	if c.has_user_str(ident, scope_key) {
 		return
 	}
 	sb.write_string('fn (${c_gen_recv} ${ident}) ${w.c_str_method}(a ${c_mem_allocator}) string {\n  return ')
-	sb.write_string(c.struct_body_expr(c_gen_recv, ident, fields, '', scope_key))
+	sb.write_string(c.struct_body_expr(c_gen_recv, ident, fields, '', scope_key, is_union))
 	sb.write_string('\n}\n')
 }
 
-fn (mut c Cat) gen_ptr_struct_str(mut sb strings.Builder, ident string, fields []ast.StructField, scope_key ScopeKey) {
+fn (mut c Cat) gen_ptr_struct_str(mut sb strings.Builder, ident string, fields []ast.StructField, scope_key ScopeKey, is_union bool) {
 	sb.write_string('fn ${c_ptr_str_prefix}${ident}(${c_gen_recv} &${ident}, a ${c_mem_allocator}) string {\n  return ')
-	sb.write_string(c.struct_body_expr(c_gen_recv, ident, fields, '&', scope_key))
+	sb.write_string(c.struct_body_expr(c_gen_recv, ident, fields, '&', scope_key, is_union))
 	sb.write_string('\n}\n')
 }
 
@@ -409,32 +620,36 @@ fn (mut c Cat) gen_value_array_str(mut sb strings.Builder, elem_ident string, sc
 	if c.has_user_str('[]${elem_ident}', scope_key) {
 		return
 	}
-	elem_repr := if elem_ident == w.c_builtin_string_ident {
-		'\'\\\'\' + ${c_gen_recv}[i] + \'\\\'\''
+	cc := w.c_str_concat_fn
+	elem := if elem_ident == w.c_builtin_string_ident {
+		'${cc}(${cc}(\'\\\'\', ${c_gen_recv}[i], context.allocator), \'\\\'\', context.allocator)'
 	} else {
 		'${c_gen_recv}[i].${w.c_str_method}(context.allocator)'
 	}
-	c.write_array_str(mut sb, '[]${elem_ident}', elem_repr)
+	c.write_array_str(mut sb, '[]${elem_ident}', elem)
 }
 
-fn (mut c Cat) gen_ptr_array_str(mut sb strings.Builder, ident string, fields []ast.StructField, scope_key ScopeKey) {
+fn (mut c Cat) gen_ptr_array_str(mut sb strings.Builder, ident string, scope_key ScopeKey) {
 	if c.has_user_str('[]&${ident}', scope_key) {
 		return
 	}
-	c.write_array_str(mut sb, '[]&${ident}', c.struct_body_expr('${c_gen_recv}[i]', ident,
-		fields, '&', scope_key))
+	// __wstr_ptr_Ident(it[i], context.allocator)
+	elem := '${c_ptr_str_prefix}${ident}(${c_gen_recv}[i], context.allocator)'
+	c.write_array_str(mut sb, '[]&${ident}', elem)
 }
 
-fn (mut c Cat) write_array_str(mut sb strings.Builder, receiver string, elem_repr string) {
+// write_array_str emits an array `str()` method
+fn (mut c Cat) write_array_str(mut sb strings.Builder, receiver string, elem string) {
+	cc := w.c_str_concat_fn
 	sb.write_string('fn (${c_gen_recv} ${receiver}) ${w.c_str_method}(a ${c_mem_allocator}) string {\n')
 	sb.write_string("  s := '['\n")
 	sb.write_string('  i := 0\n')
 	sb.write_string('  for i < ${c_gen_recv}.len {\n')
-	sb.write_string("    if i > 0 { s = s + ', ' }\n")
-	sb.write_string('    s = s + ${elem_repr}\n')
+	sb.write_string("    if i > 0 { s = ${cc}(s, ', ', context.allocator) }\n")
+	sb.write_string('    s = ${cc}(s, ${elem}, context.allocator)\n')
 	sb.write_string('    i = i + 1\n')
 	sb.write_string('  }\n')
-	sb.write_string("  return s + ']'\n}\n")
+	sb.write_string("  return ${cc}(s, ']', context.allocator)\n}\n")
 }
 
 fn (mut c Cat) gen_enum_str(mut sb strings.Builder, decl ast.EnumDeclStmt, scope_key ScopeKey) {
@@ -445,5 +660,5 @@ fn (mut c Cat) gen_enum_str(mut sb strings.Builder, decl ast.EnumDeclStmt, scope
 	for f in decl.fields {
 		sb.write_string('  if ${c_gen_recv} == ${decl.ident}.${f.ident} { return \'.${f.ident}\' }\n')
 	}
-	sb.write_string("  return '.<unknown>'\n}\n")
+	sb.write_string("  panic('unknown enum branch auto `.str()`, this should never happen')\n}\n")
 }

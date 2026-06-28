@@ -42,6 +42,9 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 				.rune { types.Type(types.primitive(.untyped_rune)) }
 			}
 		}
+		ast.StringInterLitExpr {
+			types.c_type_string
+		}
 		ast.UnionOrStructInitExpr {
 			// NOTE: Don't go to facts here let CAT resolve it fully later
 			types.Deferred{
@@ -95,7 +98,8 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 		}
 		ast.InfixExpr {
 			// <left> +/-/>/< <right>
-			if expr.operator.kind in [.and, .or, .not, .boolean_or_assign, .boolean_and_assign] {
+			if expr.operator.kind in [.and, .or, .not, .boolean_or_assign, .boolean_and_assign,
+				.key_in, .not_in] {
 				types.Type(types.primitive(.untyped_bool))
 			} else if expr.operator.kind in [.eq, .ne, .gt, .lt, .ge, .le] {
 				// Comparisons of two untyped operands yield an untyped bool. Oherwise typed bool.
@@ -115,9 +119,21 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 		ast.PrefixExpr {
 			match expr.operator.kind {
 				.dash, .plus, .bit_not {
-					// Handle: !/+/-/~<right>
+					// Handle: +/-/~<right>
 					inner := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.right))!
 					return inner
+				}
+				.not {
+					// `!<expr>` boolean negation
+					return types.Type(types.primitive(.untyped_bool))
+				}
+				.star {
+					// `*ptr` dereference / pointee type (one less reference)
+					inner := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.right))!
+					if inner.refs() > 0 {
+						return inner.with_refs(inner.refs() - 1)
+					}
+					return error('(${@FILE_LINE}) cannot dereference non-pointer type "${inner.type_name()}"')
 				}
 				.amp {
 					// `&Struct{}` / `&Union{}` heap-allocate and return a pointer to the type.
@@ -164,8 +180,18 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 					ident:    access.enum_type.ident
 				})
 			}
-			// `<expr>.<field>` expression field access
+			// `module.const` / `module.var`
 			left := code_ast.expr(expr.left)
+			// TODO: we have a lot of these similar look ups spread all over the code base make a function or method for these...
+			if left is ast.IdentExpr {
+				if module_ := c.facts.modules[left.value] {
+					mod_key := ScopeKey.from_id(module_.scope_id)
+					var_opt, _ := c.facts.find_var(expr.ident, mod_key)
+					if v := var_opt {
+						return c.resolve_type(v.type, mod_key)
+					}
+				}
+			}
 			left_type := c.infer_type_from_expr(code_ast, key, left) or {
 				return error('(${@FILE_LINE}) MemberExpr: could not infer type of left side: ${err.msg()}')
 			}
@@ -181,7 +207,7 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 						return resolved.get_field_type(expr.ident)
 					}
 				}
-				types.Array {
+				types.Array, types.FixedArray {
 					// Builtin array struct fields (`len`, `cap`, `data`, `allocator`, etc.)
 					if t := c.builtin_field_type(w.c_builtin_array_ident, expr.ident,
 						key)

@@ -109,6 +109,8 @@ pub fn expect_types(tests map[string][]TypeCheck) ! {
 		defer {
 			acat.free()
 		}
+
+		acat.include_builtin()!
 		acat.finalize(mut code_ast)!
 
 		$if dump_program ? {

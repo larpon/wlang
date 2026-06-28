@@ -419,6 +419,62 @@ struct LexParseMergeOpts {
 	filter_comptime bool
 }
 
+// parse_inter_expr lexes and parses `source` (the body inside `${...}`) and returns the resulting `ExprId` in `code_ast`.
+fn (mut c Cat) parse_inter_expr(mut code_ast ast.AST, source string, scope_id string, pos w.Pos) !ast.ExprId {
+	wtrace := c.wtrace.bump_level()
+	mut facts := Facts.new()
+	// NOTE: defer { facts.free() } // currently crashes / make tests fail...
+	c.dead_facts << facts
+	facts.copy_inputs_from(c.facts)
+	facts.modules = c.facts.modules.clone()
+	facts.defines = c.facts.defines.clone()
+	facts.stats.all_imports = c.facts.modules.keys()
+	for sid, scope in c.facts.scopes {
+		facts.scopes[sid] = scope
+	}
+
+	input := w.Input{
+		source: source
+		type:   .code
+	}
+	input_id := c.facts.register_input(input)
+	input_u8 := input.to(.buffer_u8)!
+	defer { unsafe { input_u8.free() } }
+
+	mut l := lexer.make(wtrace: wtrace, input_id: input_id, buffer: input_u8.buffer_u8)
+	mut tokens := l.lex_all()
+	defer { unsafe { tokens.free() } }
+	if l.errors.len > 0 {
+		return error('(${@FILE_LINE}) interpolation: cannot lex `${source}`')
+	}
+
+	mut p := parser.make(
+		wtrace:    wtrace
+		tokens:    tokens
+		buffer:    l.buffer
+		facts:     facts
+		reset_key: ScopeKey.from_id(scope_id)
+	)
+	mut gen_ast := p.parse()!
+	defer { gen_ast.free() }
+	if p.errors.len > 0 {
+		return error('(${@FILE_LINE}) interpolation: cannot parse `${source}`')
+	}
+
+	mut expr_id := ast.ExprId(ast.c_nothing)
+	for sid in gen_ast.body {
+		s := gen_ast.stmt(sid)
+		if s is ast.ExprStmt {
+			expr_id = s.expr
+			break
+		}
+	}
+	if expr_id == ast.ExprId(ast.c_nothing) {
+		return error('(${@FILE_LINE}) interpolation `${source}` is not an expression')
+	}
+	return code_ast.copy_expr_from(&gen_ast, expr_id)
+}
+
 // lex_parse_and_merge lexes + parses the W source in `input` and merges the resulting statements into `code_ast`.
 // lex_parse_and_merge returns the merged statement ids.
 // Used by: `$load`, `$code` and also, currently, the logic for `str()` methods.
@@ -2090,7 +2146,7 @@ pub fn comptime_stats_expr(a &ast.AST, expr ast.Expr) StatsComptime {
 				else {}
 			}
 		}
-		ast.BasicLitExpr, ast.IdentExpr, ast.ErrorExpr, ast.NilExpr {}
+		ast.BasicLitExpr, ast.StringInterLitExpr, ast.IdentExpr, ast.ErrorExpr, ast.NilExpr {}
 		ast.CompTimeConstExpr {
 			sc.const_expr++
 		}

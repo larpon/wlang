@@ -1048,6 +1048,10 @@ or how much can be done at run time...')
 				if pointee is types.Primitive && pointee.type in w.c_typed_primitives {
 					c.emit_op_byte(.cast, u8(pointee.type))
 					c.emit_byte(1)
+				} else if pointee is types.Void {
+					// `&void(x)`
+					c.emit_op_byte(.cast, u8(w.Type.void))
+					c.emit_byte(1)
 				}
 			} else if target is types.Primitive {
 				c.emit_op_byte(.cast, u8(target.type))
@@ -1060,6 +1064,9 @@ or how much can be done at run time...')
 		}
 		ast.ErrorExpr {
 			c.error(expr.value.text, pos: expr.pos, details: expr.value.details)
+		}
+		ast.StringInterLitExpr {
+			panic('(${@FILE_LINE}) Unexpected StringInterLitExpr reached. CAT should have desugared it')
 		}
 		ast.MarkExpr {
 			panic('(${@FILE_LINE}) Unexpected MarkExpr{.${expr.kind}} reached')

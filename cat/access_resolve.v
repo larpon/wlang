@@ -561,6 +561,37 @@ fn (mut c Cat) classify_member(mut code_ast ast.AST, id ast.ExprId, expr ast.Mem
 			// primitives have no fields but member access could be a builtin method (e.g. `b.to_lower()`).
 			c.try_record_method(mut code_ast, id, def_type, expr, key)
 		}
+		// TODO: currently covers this path...
+		// types.Array, types.FixedArray {
+		// 	if method_scope_id := c.facts.scope_id_of_user_array_method(key, c.concrete_container_ident(resolved,
+		// 		key), expr.ident)
+		// 	{
+		// 		c.facts.access_table.set_access(code_ast.scope_id, id, Access{
+		// 			kind:            .method
+		// 			parent_scope_id: expr.scope_id
+		// 			target_scope_id: method_scope_id
+		// 			contrib:         Usage{
+		// 				references: 1
+		// 			}
+		// 			method_scope_id: method_scope_id
+		// 		})
+		// 	}
+		// }
+		// types.Map {
+		// 	if method_scope_id := c.facts.scope_id_of_user_map_method(key, c.concrete_container_ident(resolved,
+		// 		key), expr.ident)
+		// 	{
+		// 		c.facts.access_table.set_access(code_ast.scope_id, id, Access{
+		// 			kind:            .method
+		// 			parent_scope_id: expr.scope_id
+		// 			target_scope_id: method_scope_id
+		// 			contrib:         Usage{
+		// 				references: 1
+		// 			}
+		// 			method_scope_id: method_scope_id
+		// 		})
+		// 	}
+		// }
 		else {}
 	}
 }

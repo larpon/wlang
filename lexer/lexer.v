@@ -390,9 +390,41 @@ pub fn (mut l Lexer) strings() token.Token {
 		ch = l.next()
 		l.track_newline(ch)
 		ch_ascii = ch.ascii_str()
-		// TODO: add support for .string_interpolation token
-		// See: https://github.com/munificent/craftinginterpreters/blob/master/note/answers/chapter16_scanning.md#1
-		// (Mentions wren-lang)
+
+		// `${ ... }` string interpolation is captured "raw". Later the parser will parse it properly
+		if !is_rune && ch == `$` && l.peek(1) == `{` {
+			l.lexeme += ch_ascii // `$`
+			l.lexeme += l.next().ascii_str() // `{`
+			mut depth := 1
+			for depth > 0 && !l.done() {
+				c2 := l.next()
+				l.track_newline(c2)
+				if is_string_quote(c2) {
+					l.lexeme += c2.ascii_str()
+					for !l.done() {
+						c3 := l.next()
+						l.track_newline(c3)
+						if c3 == `\\` && is_quote(l.peek(1)) {
+							l.lexeme += '\\'
+							l.lexeme += l.next().ascii_str()
+							continue
+						}
+						l.lexeme += c3.ascii_str()
+						if c3 == c2 {
+							break
+						}
+					}
+					continue
+				}
+				if c2 == `{` {
+					depth++
+				} else if c2 == `}` {
+					depth--
+				}
+				l.lexeme += c2.ascii_str()
+			}
+			continue
+		}
 
 		// handle "\'", '\"' and `\``...
 		if ch == `\\` {

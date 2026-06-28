@@ -93,8 +93,11 @@ fn __u64_to_hex_no_leading_zeros(nn u64, len int, a mem.Allocator) string {
 }
 
 fn ptr_str(p &void, a mem.Allocator) string {
-  alloc :: __pick_allocator(a, context.allocator)
-  return __u64_to_hex_no_leading_zeros(u64(p), 16, alloc)
+	alloc :: __pick_allocator(a, context.allocator)
+	if p == nil {
+		return 'nil'
+	}
+	return __u64_to_hex_no_leading_zeros(u64(p), 16, alloc)
 }
 
 // str returns `f64` as `string`

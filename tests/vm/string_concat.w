@@ -1,1 +1,2 @@
-'hell' + 'o' == "hello" // true
+h := 'hell'
+assert '${h}o' == "hello"

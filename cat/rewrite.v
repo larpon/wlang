@@ -6,7 +6,7 @@ import w
 import w.ast
 import w.bytecode as bc
 import w.token
-import w.facts as _ { AccessTable, ScopeKey }
+import w.facts as _ { AccessTable, ScopeKey, Usage }
 import w.types
 
 $if time_cat ? || time_all ? {
@@ -1360,9 +1360,11 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		if mod_ast.body.len == 0 {
 			continue
 		}
+		c.rewrite_string_inter(mut mod_ast)
 		c.rewrite_print_calls(mut mod_ast)
 		c.facts.modules[mod_alias] = mod_ast
 	}
+	c.rewrite_string_inter(mut code_ast)
 	c.rewrite_print_calls(mut code_ast)
 
 	facts.access_table.free()
@@ -1384,7 +1386,14 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		facts.modules[mod_alias] = mod_ast
 	}
 
-	call_s := facts.calls()
+	// NOTE: Skip calling `facts.calls()` when the AST has errors.
+	// E.g. on an invalid AST type resolution can be incomplete and thus trigger "missing type" panics inside `facts.calls()`.
+	// The panics are an important way to discover type related problems
+	call_s := if code_ast.has_errors() {
+		map[string]Usage{}
+	} else {
+		facts.calls()
+	}
 
 	// TODO: these are important sanity checks to have, but expensive... DO NOT REMOVE
 	for k in call_s.keys() {

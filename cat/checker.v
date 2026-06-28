@@ -306,6 +306,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 					pos: expr.pos
 				)
 			}
+			c.check_string_concat(mut code_ast, expr)
 			c.check_expr(mut code_ast, expr.left)
 			c.check_expr(mut code_ast, expr.right)
 		}
@@ -357,8 +358,29 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 		ast.CompTimeExpr {
 			c.check_expr(mut code_ast, expr.expr)
 		}
-		ast.ErrorExpr, ast.NilExpr, ast.BasicLitExpr, ast.IdentExpr, ast.ContextExpr,
-		ast.EnumValueExpr, ast.CompTimeConstExpr, ast.MarkExpr {}
+		ast.ErrorExpr, ast.NilExpr, ast.BasicLitExpr, ast.StringInterLitExpr, ast.IdentExpr,
+		ast.ContextExpr, ast.EnumValueExpr, ast.CompTimeConstExpr, ast.MarkExpr {}
+	}
+}
+
+// check_string_concat checks for disallowed `'mon' + 'key'` (string interpolation should be used instead)
+fn (c &Cat) check_string_concat(mut code_ast ast.AST, expr ast.InfixExpr) {
+	if expr.operator.kind != .plus {
+		return
+	}
+	scope_id := c.expr_scope_id(code_ast, expr.left) or {
+		c.expr_scope_id(code_ast, expr.right) or { code_ast.scope_id }
+	}
+	key := ScopeKey.from_id(scope_id)
+	lt := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.left)) or { return }
+	rt := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.right)) or { return }
+	lr := c.facts.resolve_type(lt, key, alias: true)
+	rr := c.facts.resolve_type(rt, key, alias: true)
+	if !lr.is_ref() && lr.unwrap_alias() is types.String && !rr.is_ref()
+		&& rr.unwrap_alias() is types.String {
+		code_ast.errors << w.make_error(.cat, 'string concatenation with `+` is not allowed in W. Use string interpolation instead via `"\${x}\${y}"`',
+			pos: expr.pos
+		)
 	}
 }
 

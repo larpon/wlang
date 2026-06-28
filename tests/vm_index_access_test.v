@@ -7,21 +7,21 @@ const m = &vm.Memory{}
 
 fn test_last_popped_values_of_various_index_access_expressions() {
 	code_and_result := {
-		'[1, 2, 3][0]':                                  m.make_value(1)
-		'[1 + 2, 3 * 4, 5 + 6][2]':                      m.make_value(11)
-		'[1, 2, 3][1]':                                  m.make_value(2)
-		'[1, 2, 3][0 + 2]':                              m.make_value(3)
+		'[1, 2, 3][0]':                                           m.make_value(1)
+		'[1 + 2, 3 * 4, 5 + 6][2]':                               m.make_value(11)
+		'[1, 2, 3][1]':                                           m.make_value(2)
+		'[1, 2, 3][0 + 2]':                                       m.make_value(3)
 		// TODO: does not work yet: '[[1, 1, 1]][0][0]': m.make_value(1)
 		// TODO: should be checked as errors
 		// '[][0]':                                         m.make_value(Null)
 		// '[1, 2, 3][99]':                                 m.make_value(Null)
 		// '[1][-1]':                                       m.make_value(Null)
-		'#{1: 1, 2: 2}[1]':                              m.make_value(1)
-		'#{1: 1, 2: 2}[2]':                              m.make_value(2)
+		'#{1: 1, 2: 2}[1]':                                       m.make_value(1)
+		'#{1: 1, 2: 2}[2]':                                       m.make_value(2)
 		// TODO: should be checked as errors
 		// '#{1: 1}[0]':                                    m.make_value(Null)
 		// '#{}[0]':                                        m.make_value(Null)
-		'#{"one": 1, "two": 2, "three": 3}["o" + "ne"]': m.make_value(1)
+		'k := "o"; #{"one": 1, "two": 2, "three": 3}["\${k}ne"]': m.make_value(1)
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 }

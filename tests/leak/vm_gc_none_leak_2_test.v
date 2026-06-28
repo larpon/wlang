@@ -9,10 +9,15 @@ struct LeakTest {
 	max_rss_kb int
 }
 
+// NOTE: max_rss_kb covers V internal and W VM implementation -leaks when `-gc none` is passed.
+// (For example when W internal/builtin things are added. This grew ~3 MB then string interpolation and the `__str_concat` builtin were added)
+// (tolerance covers V compile/runtime leaks/overhead and comptime allocations under `-gc none`)
+const tolerance = 60
+
 const c_tests = [
 	LeakTest{
 		name:       'fncall'
-		max_rss_kb: 52 * 1024
+		max_rss_kb: tolerance * 1024
 		source:     'fn add(a int, b int) int {
 	return a + b
 }
@@ -28,7 +33,7 @@ fn main() {
 	},
 	LeakTest{
 		name:       'struct_create'
-		max_rss_kb: 52 * 1024
+		max_rss_kb: tolerance * 1024
 		source:     'struct Point {
 	x int
 	y int
@@ -46,7 +51,7 @@ fn main() {
 	},
 	LeakTest{
 		name:       'ffi_struct_arg'
-		max_rss_kb: 120 * 1024
+		max_rss_kb: (tolerance * 2) * 1024
 		source:     "libc :: \$system_library 'libc'
 
 fn memcmp(a &void, b &void, n usize) int \$foreign libc

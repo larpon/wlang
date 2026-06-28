@@ -257,8 +257,8 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 			})
 		}
 		// NOTE: keep exhaustive
-		ErrorExpr, NilExpr, BasicLitExpr, IdentExpr, ContextExpr, EnumValueExpr, CompTimeConstExpr,
-		MarkExpr {
+		ErrorExpr, NilExpr, BasicLitExpr, StringInterLitExpr, IdentExpr, ContextExpr,
+		EnumValueExpr, CompTimeConstExpr, MarkExpr {
 			e
 		}
 	}
@@ -395,8 +395,8 @@ pub fn (mut a AST) delete_expr(id ExprId) {
 	}
 	expr := a.expr(id)
 	match expr {
-		ErrorExpr, NilExpr, BasicLitExpr, IdentExpr, ContextExpr, EnumValueExpr, CompTimeConstExpr,
-		MarkExpr {}
+		ErrorExpr, NilExpr, BasicLitExpr, StringInterLitExpr, IdentExpr, ContextExpr,
+		EnumValueExpr, CompTimeConstExpr, MarkExpr {}
 		UnionOrStructInitExpr {
 			for kv in expr.fields {
 				a.delete_expr(kv.key)
@@ -543,8 +543,8 @@ pub fn (mut a AST) copy_expr_from(src &AST, src_id ExprId) ExprId {
 	}
 	expr := src.expr(src_id)
 	return match expr {
-		ErrorExpr, NilExpr, BasicLitExpr, IdentExpr, ContextExpr, EnumValueExpr, CompTimeConstExpr,
-		MarkExpr {
+		ErrorExpr, NilExpr, BasicLitExpr, StringInterLitExpr, IdentExpr, ContextExpr,
+		EnumValueExpr, CompTimeConstExpr, MarkExpr {
 			a.make_expr(expr)
 		}
 		UnionOrStructInitExpr {

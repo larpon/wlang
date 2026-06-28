@@ -9,6 +9,7 @@ import w.token
 pub type Expr = ErrorExpr
 	| NilExpr
 	| BasicLitExpr // 1 (int), 1.1 (float), true/false (bool), 'hello' / "world" (string), c'foo' / c"bar" (C string)
+	| StringInterLitExpr // 'a${b}c' interpolated string literal
 	| UnionOrStructInitExpr // <Ident>{<...>}
 	| ArrayInitExpr // [?<<expr>,>]?<type>{<init expr>}
 	| MapInitExpr // #[<key expr>]<value expr>{<init expr>} or #{<<key expr>: <value expr>>,}
@@ -131,7 +132,8 @@ pub fn (e &Expr) lookup_ident(a &AST, ident string) ?Expr {
 				return e
 			}
 		}
-		ErrorExpr, NilExpr, BasicLitExpr, ContextExpr, EnumValueExpr, CompTimeConstExpr {}
+		ErrorExpr, NilExpr, BasicLitExpr, StringInterLitExpr, ContextExpr, EnumValueExpr,
+		CompTimeConstExpr {}
 		InfixExpr {
 			if expr := a.expr(e.left).lookup_ident(a, ident) {
 				return expr
@@ -273,6 +275,13 @@ pub fn (e Expr) scope_string(a &AST) string {
 				}
 			}
 		}
+		StringInterLitExpr {
+			mut s := e.delim + e.values[0] or { '' }
+			for i, src in e.exprs {
+				s += '$' + '{${src}}' + (e.values[i + 1] or { '' })
+			}
+			s + e.delim
+		}
 		UnionOrStructInitExpr {
 			mut exprs := ''
 			for kv_pair in e.fields {
@@ -385,6 +394,9 @@ pub fn (e &Expr) pos_bug() w.Pos {
 		BasicLitExpr {
 			e.pos
 		}
+		StringInterLitExpr {
+			e.pos
+		}
 		UnionOrStructInitExpr {
 			e.pos
 		}
@@ -479,6 +491,17 @@ pub mut:
 	// fields for strings and C strings
 	delim string  = "'"
 	hints w.Hints = w.Hints.zero()
+}
+
+// 'pre${exprs[0]}mid${exprs[1]}post' string interpolation literal.
+pub struct StringInterLitExpr {
+pub mut:
+	pos      w.Pos
+	delim    string = "'"
+	scope_id string
+	values   []string
+	exprs    []string
+	fmts     []string
 }
 
 // <type_ident>{...}

@@ -185,7 +185,10 @@ fn (f &Facts) merge_access_into(mut call_s map[string]Usage, a Access) {
 		return
 	}
 	ident_type, _ := f.find_type_or_error(a.target_scope_id.all_after_last('.'), ScopeKey.from_id(a.target_scope_id)) or {
-		// NOTE: good way to check for missing types
+		// NOTE: leave this panic alone. It is a good at revealing / checking for missing types.
+		//
+		// Often the panic can be "worked around" in higher layers of the code.
+		// For example: call sites should avoid calling `Facts.calls()` on an AST / program that has errors
 		panic('(${@FILE_LINE}) unknown type: ${err.msg()}')
 	}
 	if ident_type !is types.FnType {

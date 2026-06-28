@@ -56,6 +56,7 @@ $load './string.w'
 $load './utf8.w'
 $load './array.w'
 $load './map.w'
+$load './fmt.w'
 
 fn write(fd int, buf &void, count usize) isize $foreign libc
 
