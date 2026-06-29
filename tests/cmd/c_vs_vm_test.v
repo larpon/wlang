@@ -60,6 +60,7 @@ const c_w_c_vs_vm_ignore_file = [
 	'tests/vm/import_relative_aliases.w',
 	'tests/vm/imports.w',
 	'tests/vm/int_cmp.w',
+	'tests/vm/closure_free_var_used_twice.w', // TODO: closure(s) in C ...
 	'tests/vm/memory_malloc.w',
 	'tests/vm/memory_malloc_and_free.w',
 	'tests/vm/memory_malloc_and_free_in_loop.w',

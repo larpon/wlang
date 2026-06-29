@@ -382,12 +382,12 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 		$if trace_compiler ? || trace_compiler_var ? {
 			eprintln('${c.config.wtrace.indent('+')} (${ptr_str(c)}) ${@FN} freeing "${symbol.ident}" @${symbol.index} (${symbol.scope})')
 		}
-		c.enclosing.symbols[ident] = Symbol{
+		c.symbols[ident] = Symbol{
 			...symbol
 			index: c.free_symbols.len - 1
 			scope: .free
 		}
-		symbol = c.enclosing.symbols[ident]
+		symbol = c.symbols[ident]
 		$if trace_compiler ? || trace_compiler_var ? {
 			eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} freed as "${symbol.ident}" @${symbol.index} (${symbol.scope})')
 		}
