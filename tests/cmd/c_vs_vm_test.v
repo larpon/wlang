@@ -17,9 +17,6 @@ const c_walker_dirs = [
 
 // TODO: bring this list down...
 const c_w_c_vs_vm_ignore_file = [
-	// Output differs:
-	'tests/leak/leak_addr_of_locals.w',
-	'tests/leak/leak_context_in_calls.w',
 	// TODO: C backend fails a mixed numeric-promotion assert here (exits 1; VM exits 0).
 	'tests/vm/numeric_type_promotion_non_pointer.w',
 	// Other, mixed problems:
@@ -41,6 +38,8 @@ const c_w_c_vs_vm_ignore_file = [
 	'tests/vm/memory_malloc_and_free_in_loop.w',
 	'tests/vm/memory_malloc_and_free_in_main.w',
 	'tests/vm/memory_malloc_sleep_free.w',
+	'tests/leak/leak_addr_of_locals.w',
+	'tests/leak/leak_context_in_calls.w',
 ]
 
 fn c_skip(rel string) bool {
