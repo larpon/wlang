@@ -36,7 +36,6 @@ const c_w_c_vs_vm_ignore_file = [
 	'tests/vm/memory_malloc_and_free_in_loop.w',
 	'tests/vm/memory_malloc_and_free_in_main.w',
 	'tests/vm/memory_malloc_sleep_free.w',
-	'tests/vm/option_result/or_block_panic.w',
 	'tests/vm/pointer_deref_triple_pointer_type_in_fn.w',
 	'tests/vm/simple_fn_decl.w',
 	// closure(s) in C:

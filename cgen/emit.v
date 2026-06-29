@@ -611,13 +611,40 @@ fn (mut g Gen) gen_branch_body(mut b strings.Builder, body_id ast.StmtId, assign
 		for i, sid in body.body {
 			last := i == body.body.len - 1
 			st := g.a.stmt(sid)
-			if last && st is ast.ExprStmt {
+			// A trailing call to "no return" / void (e.g. `panic(...)`/`exit(...)`)
+			if last && st is ast.ExprStmt && !g.is_call_to_no_return(st.expr) {
 				g.line(mut b, '${assign_to} = ${g.gen_expr(st.expr)};')
 			} else {
 				g.gen_stmt(mut b, sid)
 			}
 		}
 	}
+}
+
+// is_call_to_no_return returns `true` if `id` is a call to a resolved function with no return / void (e.g. `panic(...)`/`exit(...)`)
+fn (mut g Gen) is_call_to_no_return(id ast.ExprId) bool {
+	e := g.a.expr(id)
+	if e !is ast.CallExpr {
+		return false
+	}
+	ce := e as ast.CallExpr
+	ct := g.infer(ce.callee).unwrap_alias()
+	if ct is types.FnType {
+		if _ := ct.return_type {
+			return false
+		}
+		return true
+	}
+	callee := g.a.expr(ce.callee)
+	if callee is ast.IdentExpr {
+		key := g.resolve_fn_key(callee.value, callee.scope_id) or { return false }
+		fe := g.find_fn(key) or { return false }
+		if _ := fe.return_type {
+			return false
+		}
+		return true
+	}
+	return false
 }
 
 // gen_if_unwrap emits `if x := opt() { body } else { else }`.
