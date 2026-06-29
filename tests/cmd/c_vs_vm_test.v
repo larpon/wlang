@@ -23,8 +23,6 @@ const c_w_c_vs_vm_ignore_file = [
 	// TODO: C backend fails a mixed numeric-promotion assert here (exits 1; VM exits 0).
 	'tests/vm/numeric_type_promotion_non_pointer.w',
 	// Other, mixed problems:
-	'tests/cmd/w/errors/amp_on_struct_init_in_call.w',
-	'tests/cmd/w/errors/assert_non_bool.w',
 	'tests/parser/anon_fn.w',
 	'tests/parser/long_if_else_group_logic_stmt.w',
 	'tests/vm/array_of_structs.w',
@@ -44,6 +42,9 @@ const c_w_c_vs_vm_ignore_file = [
 	// closure(s) in C:
 	'tests/vm/closure_free_var_used_twice.w',
 	'tests/cmd/w/println_fn_typed_var_call.w',
+	// Invalid W, not expected to transpile to C...
+	'tests/cmd/w/errors/amp_on_struct_init_in_call.w',
+	'tests/cmd/w/errors/assert_non_bool.w',
 ]
 
 fn c_skip(rel string) bool {
