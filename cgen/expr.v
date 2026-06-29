@@ -238,9 +238,11 @@ fn (mut g Gen) gen_prefix(e ast.PrefixExpr) string {
 
 fn (mut g Gen) gen_member(e ast.MemberExpr) string {
 	left := g.a.expr(e.left)
-	// `EnumType.field`
-	if left is ast.IdentExpr && g.is_enum_type(left.value) {
-		return '${mangle(c_prefix_type, left.value)}_${e.ident}'
+	// `EnumType.field` (incl. alias to enum)
+	if left is ast.IdentExpr {
+		if enum_name := g.enum_c_type_name(left.value) {
+			return '${mangle(c_prefix_type, enum_name)}_${e.ident}'
+		}
 	}
 	// `module.Enum.field` (e.g. `mem.AllocatorMode.alloc`)
 	if name := g.module_enum_field(e) {
@@ -301,23 +303,30 @@ fn (g &Gen) module_enum_field(e ast.MemberExpr) ?string {
 		if type_obj := type_opt {
 			resolved := g.facts.resolve_type(type_obj, key, alias: true)
 			if resolved is types.Enum && resolved.has_field(e.ident) {
-				return '${mangle(c_prefix_type, enum_type_name)}_${e.ident}'
+				return '${mangle(c_prefix_type, resolved.ident)}_${e.ident}'
 			}
 		}
 	}
 	return none
 }
 
-fn (g &Gen) is_enum_type(ident string) bool {
+// enum_c_type_name returns the C enum type name for `ident`.
+fn (g &Gen) enum_c_type_name(ident string) ?string {
 	for ai in g.all_asts {
 		for sid in ai.body {
 			stmt := ai.stmt(sid)
 			if stmt is ast.EnumDeclStmt && stmt.ident == ident {
-				return true
+				return ident
+			}
+			if stmt is ast.AliasDeclStmt && stmt.ident == ident {
+				resolved := g.resolve_type(stmt.target_type).unwrap_alias()
+				if resolved is types.Enum {
+					return resolved.ident
+				}
 			}
 		}
 	}
-	return false
+	return none
 }
 
 fn (mut g Gen) gen_index(e ast.IndexExpr) string {

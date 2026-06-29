@@ -503,7 +503,9 @@ fn (mut g Gen) decl_type(s ast.DeclStmt) types.Type {
 	}
 	ti := g.infer(s.value)
 
-	if !ti.is_unknown() && !g.is_bare_collection_struct(ti) {
+	is_bare_void := ti.unwrap_alias() is types.Void
+		&& !ti.is_ref() // TODO: add type methods `is_void` + `is_voidptr`
+	if !ti.is_unknown() && !is_bare_void && !g.is_bare_collection_struct(ti) {
 		return ti
 	}
 	var_opt, _ := g.facts.find_var(s.ident, ScopeKey.from_id(s.scope_id))

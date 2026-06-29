@@ -357,6 +357,10 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 					if wt := elem_type.native_scalar_wtype() {
 						pop_value = ast_cast(mut code_ast, types.Type(types.primitive(wt)).with_refs(1),
 							stmt.value, pos)
+					} else if c.backend == .c {
+						// C needs `&void` from `arr.pop()`
+						pop_value = ast_cast(mut code_ast, elem_type.ref(), stmt.value,
+							pos)
 					}
 					new_body << ast_decl(mut code_ast, tmp_ident, pop_value, scope_id,
 						pos)
