@@ -1,0 +1,156 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+$import mem
+
+// popen/pclose/fileno/read from libc, used on Unix targets.
+fn c_popen(cmd &char, mode &char) &void $foreign libc 'popen'
+
+fn c_pclose(stream &void) int $foreign libc 'pclose'
+
+fn c_fileno(stream &void) int $foreign libc 'fileno'
+
+fn c_read(fd int, buf &void, count usize) isize $foreign libc 'read'
+
+// Windows C runtime equivalents (msvcrt), used on Windows targets.
+fn _wpopen(cmd &u16, mode &u16) &void $foreign crt
+
+fn _pclose(stream &void) int $foreign crt
+
+fn _fileno(stream &void) int $foreign crt
+
+fn _read(fd int, buf &void, count u32) int $foreign crt
+
+// Result has exit code and output of an `execute`d command
+struct Result {
+	exit_code int
+	output    string
+}
+
+// __vpopen starts `cmd` for reading and returns its C fd (`FILE *`), or `nil` on failure.
+fn __vpopen(cmd string, a mem.Allocator) &void {
+	$if @os.windows {
+		alloc :: __pick_allocator(a, context.allocator)
+		return _wpopen(cmd.to_wide(allocator: a), 'rb'.to_wide(allocator: a))
+	} $else {
+		return c_popen(&char(cmd.str), c'r')
+	}
+}
+
+// __vfileno returns the file descriptor of `f`
+fn __vfileno(f &void) int {
+	$if @os.windows {
+		return _fileno(f)
+	} $else {
+		return c_fileno(f)
+	}
+}
+
+// __vread reads up to `count` bytes from descriptor `fd` into `buf`.
+// It returns the number of bytes read, `0` at end of input, or a negative value on error.
+fn __vread(fd int, buf &void, count int) int {
+	$if @os.windows {
+		return _read(fd, buf, u32(count))
+	} $else {
+		return int(c_read(fd, buf, usize(count)))
+	}
+}
+
+// __vpclose closes `f` and returns the executed command's exit code
+fn __vpclose(f &void) int {
+	$if @os.windows {
+		return _pclose(f)
+	} $else {
+		return __wait_exit_code(c_pclose(f))
+	}
+}
+
+// TODO: needs header parsing...
+// POSIX `wait` status field masks. C `<sys/wait.h>`
+c_wait_signal_mask :: 0x7f // low 7 bits: terminating signal (`WTERMSIG`)
+c_wait_exit_mask :: 0xff00 // bits 8..15: exit status (`WEXITSTATUS`)
+c_wait_exit_shift :: 8
+
+// __wait_exit_code decodes a POSIX `wait` status into an exit code.
+// * A normal exited process = `WEXITSTATUS`
+// * A signal = `WTERMSIG`
+fn __wait_exit_code(status int) int {
+	if (status & c_wait_signal_mask) == 0 {
+		return (status & c_wait_exit_mask) >> c_wait_exit_shift
+	}
+	return status & c_wait_signal_mask
+}
+
+// __exec_cmd_rejected returns `true` for a `cmd` that is considered "unsafe" on the current platform.
+fn __exec_cmd_rejected(cmd string) bool {
+	$if @os.windows {
+		return cmd.contains_u8(`;`) || cmd.contains_u8(u8(10))
+	} $else {
+		return false
+	}
+}
+
+// __exec_prepare_cmd returns `cmd` wrapped so stderr and stdout is merged
+fn __exec_prepare_cmd(cmd string, a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.allocator)
+	$if @os.windows {
+		return __str_concat(cmd, ' 2>&1', alloc)
+	} $else {
+		return __str_concat('exec 2>&1;', cmd, alloc)
+	}
+}
+
+// __bytes_to_string returns a NUL-terminated W `string` copy of `b` (allocated via `a`).
+fn __bytes_to_string(b []u8, a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.allocator)
+	result :: alloc.alloc(u64(b.len + 1))
+	if b.len > 0 {
+		mem.memcpy(result, b.data, isize(b.len))
+	}
+	result[b.len] = 0
+	return string{
+		str: result
+		len: u32(b.len)
+	}
+}
+
+// execute starts `cmd`, waits for it to complete, and returns its exit code and output.
+// stdout and stderr is merged into `Result.output` (allocated via `a`).
+fn execute(cmd string, a mem.Allocator) Result {
+	alloc :: __pick_allocator(a, context.allocator)
+	if __exec_cmd_rejected(cmd) {
+		return Result{
+			exit_code: -1
+			output:    ';, and \\n are not allowed in shell commands'
+		}
+	}
+	pcmd :: __exec_prepare_cmd(cmd, alloc)
+	f :: __vpopen(pcmd)
+	alloc.free(pcmd.str)
+	if f == nil {
+		return Result{
+			exit_code: -1
+			output:    'exec failed'
+		}
+	}
+	fd :: __vfileno(f)
+	out := []u8{cap: 1024, allocator: alloc}
+	buf :: alloc.alloc(4096)
+	pbuf :: &u8(buf)
+	for {
+		n :: __vread(fd, buf, 4096)
+		if n <= 0 {
+			break
+		}
+		i := 0
+		for i < n {
+			out << pbuf[i]
+			i = i + 1
+		}
+	}
+	alloc.free(buf)
+	exit_code :: __vpclose(f)
+	return Result{
+		exit_code: exit_code
+		output:    __bytes_to_string(out, alloc)
+	}
+}

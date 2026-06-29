@@ -57,3 +57,6 @@ fn fflush(stream &void) int $foreign libc
 
 // `getenv`, `setenv`, `unsetenv`
 $load './env.w'
+
+// `os.execute`, `os.Result`
+$load './exec.w'
