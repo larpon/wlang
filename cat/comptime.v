@@ -247,6 +247,12 @@ fn (c &Cat) transfer_scopes(mut to Facts) {
 				if scope := c.facts.scopes[sid] {
 					to.scopes[sid] = scope
 				}
+				if def_scope := c.facts.scopes[value.scope_id] {
+					if obj := def_scope.find(stmt.ident) {
+						mut to_def := to.scope(ScopeKey.from_id(value.scope_id))
+						to_def.insert(stmt.ident, obj) or {}
+					}
+				}
 			}
 		}
 	}
@@ -279,9 +285,15 @@ fn (mut c Cat) comptime_import_cached(cached PreParsedFile, alias string, module
 	// TODO: this is also messy... we should unite with `comptime_import` at some point to avoid all this duplicated functionality...
 	c.transfer_scopes(mut facts)
 
-	// Copy pre-parsed scope entries and stats
+	// ... also copy pre-parsed scope entries and stats
 	for scope_id, scope in cached.facts.scopes {
-		facts.scopes[scope_id] = scope
+		if mut existing := facts.scopes[scope_id] {
+			existing.merge(scope) or {
+				return error('(${@FILE_LINE}) merging cached scope "${scope_id}" for "${alias}" failed: ${err.msg()}')
+			}
+		} else {
+			facts.scopes[scope_id] = scope
+		}
 	}
 	facts.key = cached.facts.key
 	facts.stats.comptime.add(cached.facts.stats.comptime)
@@ -1186,57 +1198,92 @@ fn (mut c Cat) comptime_const_expr_at(mut code_ast ast.AST, e ast.CompTimeConstE
 	return folded
 }
 
+// comptime_resolve_const_expr_at resolves `@os.*`/`@arch.*`/`@d.*`/`@code.*` to literals.
 fn (mut c Cat) comptime_resolve_const_expr_at(mut code_ast ast.AST, expr_id ast.ExprId) {
 	if expr_id == ast.c_nothing {
 		return
 	}
 	expr := code_ast.expr(expr_id)
-	if expr is ast.CompTimeConstExpr {
-		if folded := c.comptime_const_expr_at(mut code_ast, expr) {
-			c.facts.stats.comptime.const_expr--
-			code_ast.set_expr(expr_id, folded)
+	match expr {
+		ast.CompTimeConstExpr {
+			if folded := c.comptime_const_expr_at(mut code_ast, expr) {
+				c.facts.stats.comptime.const_expr--
+				code_ast.set_expr(expr_id, folded)
+			}
+			// TODO: make this not rely on ErrorExpr...
+			c.comptime_rewrite_missing_define_at(mut code_ast, expr_id)
 		}
-	} else if expr is ast.PrefixExpr {
-		c.comptime_resolve_const_expr_at(mut code_ast, expr.right)
-	} else if expr is ast.InfixExpr {
-		c.comptime_resolve_const_expr_at(mut code_ast, expr.left)
-		c.comptime_resolve_const_expr_at(mut code_ast, expr.right)
-	} else if expr is ast.GroupExpr {
-		c.comptime_resolve_const_expr_at(mut code_ast, expr.expr)
+		ast.ErrorExpr {
+			c.comptime_rewrite_missing_define_at(mut code_ast, expr_id)
+		}
+		ast.PrefixExpr {
+			c.comptime_resolve_const_expr_at(mut code_ast, expr.right)
+			right := code_ast.expr(expr.right)
+			if expr.operator.kind == .not && right is ast.BasicLitExpr && right.kind == .bool {
+				code_ast.set_expr(expr_id, ast.BasicLitExpr{
+					pos:   expr.pos
+					kind:  .bool
+					value: if right.value == 'true' { 'false' } else { 'true' }
+				})
+			}
+		}
+		ast.InfixExpr {
+			c.comptime_resolve_const_expr_at(mut code_ast, expr.left)
+			c.comptime_resolve_const_expr_at(mut code_ast, expr.right)
+			left := code_ast.expr(expr.left)
+			right := code_ast.expr(expr.right)
+			if left is ast.BasicLitExpr && right is ast.BasicLitExpr && left.kind == .bool
+				&& right.kind == .bool {
+				lb := left.value == 'true'
+				rb := right.value == 'true'
+				res := match expr.operator.kind {
+					.and { lb && rb }
+					.or { lb || rb }
+					.eq { lb == rb }
+					.ne { lb != rb }
+					else { return }
+				}
+				code_ast.set_expr(expr_id, ast.BasicLitExpr{
+					pos:   expr.pos
+					kind:  .bool
+					value: if res { 'true' } else { 'false' }
+				})
+			}
+		}
+		ast.GroupExpr {
+			c.comptime_resolve_const_expr_at(mut code_ast, expr.expr)
+			inner := code_ast.expr(expr.expr)
+			if inner is ast.BasicLitExpr && inner.kind == .bool {
+				code_ast.set_expr(expr_id, ast.BasicLitExpr{
+					pos:   expr.pos
+					kind:  .bool
+					value: inner.value
+				})
+			}
+		}
+		else {}
 	}
 }
 
-fn (mut c Cat) comptime_neutralize_missing_defines(mut code_ast ast.AST, expr_id ast.ExprId) {
-	if expr_id == ast.c_nothing {
-		return
-	}
-	expr := code_ast.expr(expr_id)
-	// TODO: make this not rely on ErrorExpr...
-	if expr is ast.ErrorExpr && expr.value.origin == c_missing_define_error_origin {
+// comptime_rewrite_missing_define_at rewrites a missing `@d.*` define `ErrorExpr` at `expr_id`.
+// FIXME: A missing `@d.*` define currently relies on a hack `ErrorExpr` that gets turned into `false`...
+fn (mut c Cat) comptime_rewrite_missing_define_at(mut code_ast ast.AST, expr_id ast.ExprId) {
+	resolved := code_ast.expr(expr_id)
+	if resolved is ast.ErrorExpr && resolved.value.origin == c_missing_define_error_origin {
 		code_ast.set_expr(expr_id, ast.BasicLitExpr{
-			pos:   expr.pos
+			pos:   resolved.pos
 			kind:  .bool
 			value: 'false'
 		})
-	} else if expr is ast.PrefixExpr {
-		c.comptime_neutralize_missing_defines(mut code_ast, expr.right)
-	} else if expr is ast.InfixExpr {
-		c.comptime_neutralize_missing_defines(mut code_ast, expr.left)
-		c.comptime_neutralize_missing_defines(mut code_ast, expr.right)
-	} else if expr is ast.GroupExpr {
-		c.comptime_neutralize_missing_defines(mut code_ast, expr.expr)
 	}
 }
 
 // comptime_if_eval_condition evaluates a compile-time `$if` expression's condition (in a temporary VM) and returns the (boolean) result.
 // comptime_if_eval_condition use `c.eval.body` for any "local" stmts that should be prepended to the final list of statements executed.
 fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId) !bool {
-	// Resolve `@os.*`, `@arch.*`, `@d.*`, `@code.*`, etc. in the condition so simple `$if`s avoid building a temporary VM
-	// over the whole (possibly not even rewritten) body.
-	// FIXME: A missing `@d.*` define currently rely on a hack `ErrorExpr` that the "neutralize" pass below turns into `false`...
+	// Resolve `@os.*`, `@arch.*`, `@d.*`, `@code.*`, etc.
+	// FIXME: A missing `@d.*` define currently relies on a hack `ErrorExpr` that gets turned into `false`...
 	c.comptime_resolve_const_expr_at(mut code_ast, cond)
-	// TODO: make this not rely on ErrorExpr...
-	c.comptime_neutralize_missing_defines(mut code_ast, cond)
 
 	cond_expr := code_ast.expr(cond)
 	// Bare identifiers in `$if` must resolve to a `::` known constant.
