@@ -60,7 +60,6 @@ const c_w_c_vs_vm_ignore_file = [
 	'tests/vm/import_relative_aliases.w',
 	'tests/vm/imports.w',
 	'tests/vm/int_cmp.w',
-	'tests/vm/closure_free_var_used_twice.w', // TODO: closure(s) in C ...
 	'tests/vm/memory_malloc.w',
 	'tests/vm/memory_malloc_and_free.w',
 	'tests/vm/memory_malloc_and_free_in_loop.w',
@@ -75,6 +74,9 @@ const c_w_c_vs_vm_ignore_file = [
 	'tests/vm/union_decl_stmt.w',
 	'tests/vm/union_instance_expr.w',
 	'tests/vm/union_instance_with_field_init.w',
+	// closure(s) in C:
+	'tests/vm/closure_free_var_used_twice.w',
+	'tests/cmd/w/println_fn_typed_var_call.w',
 ]
 
 fn c_skip(rel string) bool {

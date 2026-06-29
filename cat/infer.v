@@ -252,6 +252,16 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 						}
 					}
 				}
+				// `callee.value` could be a *variable*...
+				var_opt, _ := c.facts.find_var(callee.value, key)
+				if v := var_opt {
+					vt := c.resolve_type(v.type, key)
+					if vt is types.FnType {
+						if rt := vt.return_type {
+							return c.resolve_type(rt, key).unwrap_option_result()
+						}
+					}
+				}
 				return error('(${@FILE_LINE}) cannot infer return type of call to "${callee.value}"')
 			}
 			if callee is ast.MemberExpr {
@@ -325,6 +335,13 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 							}
 						}
 					}
+				}
+			}
+			callee_type := c.infer_type_from_expr(code_ast, key, callee) or { types.c_type_unknown }
+			resolved_callee := c.resolve_type(callee_type, key)
+			if resolved_callee is types.FnType {
+				if rt := resolved_callee.return_type {
+					return c.resolve_type(rt, key).unwrap_option_result()
 				}
 			}
 			return error('(${@FILE_LINE}) type inference for CallExpr (unhandled callee shape) is not implemented')
