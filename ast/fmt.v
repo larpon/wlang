@@ -42,6 +42,7 @@ mut:
 
 fn escape_string_value(value string, delim u8) string {
 	mut sb := strings.new_builder(value.len + 8)
+	defer { unsafe { sb.free() } }
 	for c in value {
 		match c {
 			92 {
@@ -81,6 +82,7 @@ fn (f &Fmt) comment_text(c Comment) string {
 // leading writes any "pending" comments positioned before source `index`, one per line at `indents`.
 fn (mut f Fmt) leading(index int, indents string) string {
 	mut sb := strings.new_builder(64)
+	defer { unsafe { sb.free() } }
 	for f.comment_idx < f.comments.len && f.comments[f.comment_idx].pos.index < index {
 		c := f.comments[f.comment_idx]
 		if span := f.wfmt_span_for(c.pos.index) {
@@ -394,6 +396,7 @@ fn (f &Fmt) array_pick_cols(counts []int, els []string) int {
 fn (f &Fmt) array_grid(els []string, cols int, open string, close string) string {
 	elem_indent := c_indent.repeat(f.indent + 1)
 	mut sb := strings.new_builder(128)
+	defer { unsafe { sb.free() } }
 	sb.write_string('${open}\n')
 	for i, s in els {
 		if i % cols == 0 {
@@ -513,6 +516,7 @@ fn (mut f Fmt) line_as_is(start int, indents string) string {
 // trailing returns any trailing comment(s) (` // ...` / ` /* ... */`) for source `line`.
 fn (mut f Fmt) trailing(line int) string {
 	mut sb := strings.new_builder(32)
+	defer { unsafe { sb.free() } }
 	for f.comment_idx < f.comments.len && f.comments[f.comment_idx].pos.line == line {
 		sb.write_string(' ${f.comment_text(f.comments[f.comment_idx])}')
 		f.comment_idx++
@@ -532,6 +536,7 @@ pub fn (mut f Fmt) format(code_ast &AST, source []u8) string {
 	f.source = source
 	f.build_wfmt_spans()
 	mut sb := strings.new_builder(source.len + 64)
+	defer { unsafe { sb.free() } }
 	for id in code_ast.body {
 		sb.write_string(f.walk_seq(code_ast, id))
 	}
@@ -548,6 +553,7 @@ fn (mut f Fmt) walk_seq(a &AST, id StmtId) string {
 	stmt := a.stmt(id)
 	indents := f.indents()
 	mut sb := strings.new_builder(128)
+	defer { unsafe { sb.free() } }
 	sb.write_string(f.leading(stmt.pos.index, indents))
 	if stmt.pos.index < f.wfmt_until_index {
 		return sb.str()
@@ -579,6 +585,7 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 	}
 
 	mut sb := strings.new_builder(128)
+	defer { unsafe { sb.free() } }
 	match stmt {
 		BlockStmt {
 			f.indent++
@@ -811,6 +818,7 @@ fn (mut f Fmt) comptime_if(a &AST, e IfExpr) string {
 		f.expr(a, e.cond)
 	}
 	mut sb := strings.new_builder(128)
+	defer { unsafe { sb.free() } }
 	sb.write_string('\$if ${cond_str} ${f.branch_body(a, e.body, e.is_expr)}')
 	for el in e.elseif {
 		sb.write_string(' \$else \$if ${f.expr(a, el.cond)} ${f.branch_body(a, el.body,
@@ -818,6 +826,93 @@ fn (mut f Fmt) comptime_if(a &AST, e IfExpr) string {
 	}
 	if e.else != c_nothing {
 		sb.write_string(' \$else ${f.branch_body(a, e.else, e.is_expr)}')
+	}
+	return sb.str()
+}
+
+fn (mut f Fmt) infix(a &AST, e InfixExpr) string {
+	mut chain := []InfixExpr{}
+	defer { unsafe { chain.free() } }
+	mut node := e
+	for {
+		chain << node
+		left := a.expr(node.left)
+		if left is InfixExpr {
+			node = left
+		} else {
+			break
+		}
+	}
+	mut sb := strings.new_builder(64)
+	defer { unsafe { sb.free() } }
+	sb.write_string(f.expr(a, node.left))
+	for i := chain.len - 1; i >= 0; i-- {
+		n := chain[i]
+		sb.write_string(' ${n.operator.lexeme} ${f.expr(a, n.right)}')
+	}
+	return sb.str()
+}
+
+struct ChainPart {
+	op      string
+	operand string
+}
+
+fn (mut f Fmt) split_logical(a &AST, e InfixExpr) (string, []ChainPart) {
+	prec := e.operator.precedence()
+	mut chain := []InfixExpr{}
+	mut node := e
+	for {
+		chain << node
+		left := a.expr(node.left)
+		if left is InfixExpr && left.operator.precedence() == prec {
+			node = left
+		} else {
+			break
+		}
+	}
+	head := f.expr(a, node.left)
+	mut parts := []ChainPart{cap: chain.len}
+	for i := chain.len - 1; i >= 0; i-- {
+		n := chain[i]
+		parts << ChainPart{
+			op:      n.operator.lexeme
+			operand: f.expr(a, n.right)
+		}
+	}
+	return head, parts
+}
+
+fn (mut f Fmt) wrap_cond(a &AST, cond_id ExprId, start_col int) string {
+	inline := f.expr(a, cond_id)
+	cond := a.expr(cond_id)
+	if cond !is InfixExpr {
+		return inline
+	}
+	e := cond as InfixExpr
+	// `+ 2` for trailing ` {`
+	if e.operator.precedence() != .cond || start_col + inline.len + 2 <= c_max_line_width {
+		return inline
+	}
+	head, parts := f.split_logical(a, e)
+	if parts.len == 0 {
+		return inline
+	}
+	cont_indent := c_indent.repeat(f.indent + 1)
+	mut sb := strings.new_builder(inline.len + parts.len * cont_indent.len)
+	defer { unsafe { sb.free() } }
+	sb.write_string(head)
+	mut col := start_col + head.len
+	for i, p in parts {
+		piece_len := 1 + p.op.len + 1 + p.operand.len
+		reserve := if i == parts.len - 1 { 2 } else { 0 } // trailing ` {`
+		if col + piece_len + reserve > c_max_line_width {
+			sb.write_string('\n${cont_indent}${p.op} ${p.operand}')
+			col = cont_indent.len + p.op.len + 1 + p.operand.len
+		} else {
+			sb.write_string(' ${p.op} ${p.operand}')
+			col += piece_len
+		}
 	}
 	return sb.str()
 }
@@ -915,6 +1010,7 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 						}
 					}
 					mut sb := strings.new_builder(64)
+					defer { unsafe { sb.free() } }
 					sb.write_string('${ident}{\n')
 					for i, kv_pairs in e.fields {
 						// keep comments between init fields
@@ -986,7 +1082,12 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 		}
 		MapInitExpr {
 			if e.kv_exprs.len == 0 {
-				'#{}'
+				map_type := '#[${f.type(a, e.key_type)}]${f.type(a, e.value_type)}'
+				if e.allocator != c_nothing {
+					'${map_type}{${w.c_map_allocator_field}: ${f.expr(a, e.allocator)}}'
+				} else {
+					'${map_type}{}'
+				}
 			} else {
 				prev_inline := f.force_inline
 				f.force_inline = true
@@ -1001,6 +1102,7 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				} else {
 					field_indent := c_indent.repeat(f.indent + 1)
 					mut sb := strings.new_builder(64)
+					defer { unsafe { sb.free() } }
 					sb.write_string('#{\n')
 					for pair in pairs {
 						sb.write_string('${field_indent}${pair}\n')
@@ -1014,7 +1116,7 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			'${e.value}'
 		}
 		InfixExpr {
-			'${f.expr(a, e.left)} ${e.operator.lexeme} ${f.expr(a, e.right)}'
+			f.infix(a, e)
 		}
 		PrefixExpr {
 			'${e.operator.lexeme}${f.expr(a, e.right)}'
@@ -1041,6 +1143,7 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 		}
 		CallExpr {
 			mut argsb := strings.new_builder(64)
+			defer { unsafe { argsb.free() } }
 			argsb.write_string('(')
 			for i, arg_id in e.args {
 				if i > 0 {
@@ -1077,6 +1180,7 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			mut captures := ''
 			if e.captures.len > 0 {
 				mut cb := strings.new_builder(32)
+				defer { unsafe { cb.free() } }
 				cb.write_string(' [')
 				for i, c in e.captures {
 					if i > 0 {
@@ -1089,6 +1193,7 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			}
 
 			mut pb := strings.new_builder(64)
+			defer { unsafe { pb.free() } }
 			pb.write_string('(')
 			mut first := true
 			for i, p in e.params {
@@ -1178,8 +1283,9 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 		}
 		IfExpr {
 			indents := f.indents()
+			mut sb := strings.new_builder(128)
+			defer { unsafe { sb.free() } }
 			if e.is_match() {
-				mut sb := strings.new_builder(128)
 				sb.write_string('match ${f.expr(a, e.match_expr)} {\n')
 				f.indent++
 				inner_indents := f.indents()
@@ -1196,16 +1302,16 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				sb.write_string('${indents}}')
 				sb.str()
 			} else {
+				if_col := f.col
 				cond_str := if e.unwrap_ident != '' {
 					'${e.unwrap_ident} := ${f.expr(a, e.cond)}'
 				} else {
-					f.expr(a, e.cond)
+					f.wrap_cond(a, e.cond, if_col + 'if '.len)
 				}
-				mut sb := strings.new_builder(128)
 				sb.write_string('if ${cond_str} ${f.branch_body(a, e.body, e.is_expr)}')
 				for el in e.elseif {
-					sb.write_string(' else if ${f.expr(a, el.cond)} ${f.branch_body(a,
-						el.body, e.is_expr)}')
+					el_cond := f.wrap_cond(a, el.cond, if_col + '} else if '.len)
+					sb.write_string(' else if ${el_cond} ${f.branch_body(a, el.body, e.is_expr)}')
 				}
 				if e.else != c_nothing {
 					sb.write_string(' else ${f.branch_body(a, e.else, e.is_expr)}')

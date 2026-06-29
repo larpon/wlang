@@ -13,9 +13,7 @@ const c_w_fmt_ignore_dir = [
 // the formatter breaks or mis-formats the file. It is WIP and a goal to bring this list to zero so the complete repo
 // can be formatted in one go.
 const c_w_fmt_ignore_file = [
-	'tests/cmd/w/map_pure.w',
-	'tests/parser/long_if_else_group_logic_stmt.w',
-	'tests/lexer/lexer_basic_test.w',
+	'tests/lexer/lexer_basic_test.w', // Uses, currently unsupported, slice syntax `[1..]` ...
 	// Ignore format check on files that are meant to error. Also: TODO: move these to the `tests/errors` dir??
 	'tests/lexer/error_lexer_test.w',
 	'tests/parser/error_block_stmt.w',
