@@ -25,7 +25,6 @@ const c_w_c_vs_vm_ignore_file = [
 	// Other, mixed problems:
 	'tests/parser/anon_fn.w',
 	'tests/parser/long_if_else_group_logic_stmt.w',
-	'tests/vm/comptime_run_return_types.w',
 	'tests/vm/heap_struct_in_array_in_loop.w',
 	'tests/vm/int_cmp.w',
 	'tests/vm/pointer_deref_triple_pointer_type_in_fn.w',

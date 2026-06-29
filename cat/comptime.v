@@ -157,6 +157,7 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 				// TODO: Resolve module.member references
 
 				mut val := stmt.value
+				mut hint := stmt.type_hint
 				if value_expr is ast.CompTimeExpr {
 					match value_expr.ident {
 						.run {
@@ -173,8 +174,12 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 								)
 								continue
 							}
-							val = c.comptime_expr_run(mut code_ast, value_expr) or {
+							v_id, rt := c.comptime_expr_run(mut code_ast, value_expr) or {
 								return error('(${@FILE_LINE}) CompTimeExpr "${value_expr.ident}" failed: ${err.msg()}')
+							}
+							val = v_id
+							if hint.is_unknown() {
+								hint = rt
 							}
 						}
 						.if {
@@ -218,7 +223,11 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 					}
 				}
 
-				code_ast.body << code_ast.make_stmt(ast.DeclStmt{ ...stmt, value: val })
+				code_ast.body << code_ast.make_stmt(ast.DeclStmt{
+					...stmt
+					value:     val
+					type_hint: hint
+				})
 			}
 			else {
 				code_ast.body << stmt_id
@@ -1434,8 +1443,8 @@ fn (mut c Cat) comptime_load_code(mut code_ast ast.AST, stmt ast.CompTimeStmt, v
 	)
 }
 
-// comptime_expr_run runs the function in the `$run` expression and returns it's value.
-fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !ast.ExprId {
+// comptime_expr_run runs the function in the `$run` expression and returns its value and type.
+fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !(ast.ExprId, types.Type) {
 	$if trace_comptime ? {
 		c.trace('>', @FN)
 		defer(fn) { c.trace('<', @FN) }
@@ -1530,10 +1539,11 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !a
 
 			if fn_return_type := fn_type.return_type {
 				return_type := fn_return_type as types.Primitive // TODO: add support for more
-				return bytecode_value_to_basic_lit(mut code_ast, return_type, v.stack_last_popped(),
+				lit := bytecode_value_to_basic_lit(mut code_ast, return_type, v.stack_last_popped(),
 					expr.pos) or {
 					return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" return type unsupported: ${err.msg()}')
 				}
+				return lit, types.Type(return_type)
 			} else {
 				return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" does not return a value')
 			}
@@ -1740,13 +1750,21 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 								)
 								return
 							}
-							new_val := c.comptime_expr_run(mut code_ast, cur_value) or {
+							new_val, rt := c.comptime_expr_run(mut code_ast, cur_value) or {
 								code_ast.error('(${@FILE_LINE}) ${err.msg()}',
 									pos: cur_stmt.pos
 								)
 								return
 							}
-							code_ast.set_stmt(stmt_id, ast.DeclStmt{ ...cur_stmt, value: new_val })
+							mut hint := cur_stmt.type_hint
+							if hint.is_unknown() {
+								hint = rt
+							}
+							code_ast.set_stmt(stmt_id, ast.DeclStmt{
+								...cur_stmt
+								value:     new_val
+								type_hint: hint
+							})
 						}
 						.if {
 							c.facts.stats.comptime.if_expr--
@@ -1947,7 +1965,7 @@ fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, expr_id ast.ExprId) ! {
 		ast.CompTimeExpr {
 			match expr.ident {
 				.run {
-					new_val := c.comptime_expr_run(mut code_ast, expr) or {
+					new_val, _ := c.comptime_expr_run(mut code_ast, expr) or {
 						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
 							pos: expr.pos
 						)
