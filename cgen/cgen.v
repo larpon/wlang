@@ -267,8 +267,10 @@ fn (mut g Gen) run() CResult {
 	}
 	g.a = main_ast
 
-	// The implicit context global.
+	// The implicit context global
 	if g.facts.code.has_context {
+		// TODO: this should not be a global but passed down as first param to *all* functions
+		// so W transpiled C code have no global state...
 		g.globals.writeln('static ${c_ty_context} ${c_ctx_global};')
 	}
 
