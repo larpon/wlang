@@ -28,19 +28,20 @@ const c_w_c_vs_vm_ignore_file = [
 	'tests/vm/comptime_run_return_types.w',
 	'tests/vm/heap_struct_in_array_in_loop.w',
 	'tests/vm/int_cmp.w',
-	'tests/vm/memory_malloc.w',
-	'tests/vm/memory_malloc_and_free.w',
-	'tests/vm/memory_malloc_and_free_in_loop.w',
-	'tests/vm/memory_malloc_and_free_in_main.w',
-	'tests/vm/memory_malloc_sleep_free.w',
 	'tests/vm/pointer_deref_triple_pointer_type_in_fn.w',
 	'tests/vm/simple_fn_decl.w',
 	// closure(s) in C:
 	'tests/vm/closure_free_var_used_twice.w',
 	'tests/cmd/w/println_fn_typed_var_call.w',
-	// Invalid W, not expected to transpile to C...
+	// Invalid W, not expected to transpile to C
 	'tests/cmd/w/errors/amp_on_struct_init_in_call.w',
 	'tests/cmd/w/errors/assert_non_bool.w',
+	// Works but outputs different memory addresses
+	'tests/vm/memory_malloc.w',
+	'tests/vm/memory_malloc_and_free.w',
+	'tests/vm/memory_malloc_and_free_in_loop.w',
+	'tests/vm/memory_malloc_and_free_in_main.w',
+	'tests/vm/memory_malloc_sleep_free.w',
 ]
 
 fn c_skip(rel string) bool {
