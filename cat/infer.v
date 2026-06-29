@@ -136,8 +136,8 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 					return error('(${@FILE_LINE}) cannot dereference non-pointer type "${inner.type_name()}"')
 				}
 				.amp {
-					// `&Struct{}` / `&Union{}` heap-allocate and return a pointer to the type.
-					// Other types (e.g. `&Enum{}`) are forbidden.
+					// `&Struct{}` / `&Union{}` heap allocates and return a pointer to the type
+					// Other types (e.g. `&Enum{}`) are forbidden
 					right := code_ast.expr(expr.right)
 					if right is ast.UnionOrStructInitExpr {
 						type_opt, scope_def := c.facts.find_type_or_error(right.type_ident,

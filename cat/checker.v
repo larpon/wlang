@@ -226,7 +226,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 					type_opt, _ := c.facts.find_type(struct_ident, ScopeKey.from_id(code_ast.scope_id))
 					if t := type_opt {
 						if t is types.Enum {
-							code_ast.errors << w.make_error(.cat, 'cannot heap-allocate enum `${struct_ident}` with `&`',
+							code_ast.errors << w.make_error(.cat, 'cannot allocate enums on the heap `${struct_ident}` with `&`',
 								pos: expr.pos.extend(right.pos)
 							)
 						}
@@ -241,7 +241,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 						skip_recurse = true
 					}
 				} else if right is ast.ArrayInitExpr && right.is_fixed {
-					// `&[<length expr>]<Type>{...}` heap-allocates a fixed-size array literal.
+					// TODO: disallow: `&[<length expr>]<Type>{...}` heap allocate a fixed-size array literal?
 				} else if right !is ast.IdentExpr {
 					code_ast.errors << w.make_error(.cat, 'address-of operator `&` requires an identifier operand. Use `&var`',
 						pos: expr.pos.extend(right.pos_bug())

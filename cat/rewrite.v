@@ -1219,6 +1219,10 @@ fn (mut c Cat) try_rewrite_heap_decl(mut code_ast ast.AST, stmt_id ast.StmtId, s
 		if expr.operator.kind == .amp {
 			right := code_ast.expr(expr.right)
 			if right is ast.UnionOrStructInitExpr {
+				// The C backend heap allocate `&T{...}` via `context` allocator
+				if c.backend == .c {
+					return [stmt_id]
+				}
 				return c.desugar_heap_init(mut code_ast, stmt_id, stmt, expr, right, mut
 					counter)
 			}
@@ -1263,6 +1267,10 @@ fn (mut c Cat) try_rewrite_heap_assign(mut code_ast ast.AST, stmt_id ast.StmtId,
 	}
 	inner := code_ast.expr(prefix.right)
 	if inner !is ast.UnionOrStructInitExpr {
+		return [stmt_id]
+	}
+	// The C backend heap allocates `&T{...}` via `context` allocator
+	if c.backend == .c {
 		return [stmt_id]
 	}
 	init := inner as ast.UnionOrStructInitExpr

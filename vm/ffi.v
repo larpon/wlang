@@ -38,7 +38,7 @@ const default_system_lib_paths = {
 // NULL-terminated elements array. Both must outlive any ffi.prep_cif / ffi.call
 // that uses this type.
 struct FFIStructTypeDesc {
-	ffi_type &ffi.Type = unsafe { nil } // pointer into a heap-alloc'd C.ffi_type
+	ffi_type &ffi.Type = unsafe { nil } // pointer into a heap allocated C.ffi_type
 	elements []voidptr // NULL-terminated array of field ffi_type pointers
 mut:
 	offsets []usize // libffi field offsets

@@ -226,12 +226,12 @@ fn (mut g Gen) gen_prefix(e ast.PrefixExpr) string {
 		return g.gen_expr(e.right)
 	}
 	if e.operator.lexeme == '&' && right is ast.UnionOrStructInitExpr {
-		// heap-allocated struct: &T{...}
+		// heap allocated struct `&T{...}` allocate via `context`
 		t := g.infer(e.right)
 		ct := g.c_type(t)
 		tmp := g.new_tmp()
-
-		return '({ ${ct}* ${tmp} = (${ct}*)malloc(sizeof(${ct})); *${tmp} = ${g.gen_expr(e.right)}; ${tmp}; })'
+		alloc := mangle(c_prefix_fn, 'global.mem.Allocator.alloc')
+		return '({ ${ct}* ${tmp} = (${ct}*)${alloc}(${c_ctx_global}.allocator, sizeof(${ct})); *${tmp} = ${g.gen_expr(e.right)}; ${tmp}; })'
 	}
 	return '(${op}${g.gen_expr(e.right)})'
 }
