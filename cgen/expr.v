@@ -512,8 +512,21 @@ fn (g &Gen) single_block_expr(body_id ast.StmtId) ?ast.ExprId {
 	return none
 }
 
+fn (g &Gen) last_block_expr(body_id ast.StmtId) ?ast.ExprId {
+	body := g.a.stmt(body_id)
+	if body is ast.BlockStmt {
+		if body.body.len > 0 {
+			st := g.a.stmt(body.body.last())
+			if st is ast.ExprStmt {
+				return st.expr
+			}
+		}
+	}
+	return none
+}
+
 fn (mut g Gen) infer_if_result(e ast.IfExpr) types.Type {
-	if ex := g.single_block_expr(e.body) {
+	if ex := g.last_block_expr(e.body) {
 		t := g.infer(ex)
 		if t is types.Nil {
 			return types.c_type_void.with_refs(1)
