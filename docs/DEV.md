@@ -84,7 +84,7 @@ should be fixed in `fmt`.
 
 ## Next up TODO
 
-* C backend get c_known_diff list down
+* C backend get c_w_c_vs_vm_ignore_file list down
 * w fmt -w is not working for sdl_brick_breaker anymore... make it part of formatter tests...
 * Reconsider the context not passed by reference in the CAT? It need all that dumb `ensure_context_clone` crap..
 * Let CAT rewrites always pass array and map by-reference to avoid duplicate work in VM / C transpiler?

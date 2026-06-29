@@ -16,7 +16,7 @@ const c_walker_dirs = [
 ]
 
 // TODO: bring this list down...
-const c_known_diff = [
+const c_w_c_vs_vm_ignore_file = [
 	// Output differs:
 	'tests/leak/leak_addr_of_locals.w',
 	'tests/leak/leak_context_in_calls.w',
@@ -144,7 +144,7 @@ fn test_c_backend_matches_vm_on_suite() {
 			skipped++
 			continue
 		}
-		if rel in c_known_diff {
+		if rel in c_w_c_vs_vm_ignore_file {
 			known_seen[rel] = true
 			continue
 		}
@@ -175,10 +175,10 @@ fn test_c_backend_matches_vm_on_suite() {
 	}
 	threads.wait()
 
-	eprintln('[c_vs_vm] compared=${jobs.len} matched=${jobs.len - failures.len} known_diff=${known_seen.len}/${c_known_diff.len} skipped=${skipped}')
+	eprintln('[c_vs_vm] compared=${jobs.len} matched=${jobs.len - failures.len} known_diff=${known_seen.len}/${c_w_c_vs_vm_ignore_file.len} skipped=${skipped}')
 
 	if failures.len > 0 {
-		eprintln('--- VM vs C mismatches (add to c_known_diff if it is known bug) ---')
+		eprintln('--- VM vs C mismatches (add to c_w_c_vs_vm_ignore_file if it is known bug) ---')
 		for f in failures {
 			eprintln(f)
 		}
@@ -186,10 +186,10 @@ fn test_c_backend_matches_vm_on_suite() {
 	assert failures.len == 0, '${failures.len} program(s) differ between VM and C (see above)'
 	// Keep the exclusion list complete every listed file must still exist in collected list
 	mut stale := []string{}
-	for rel in c_known_diff {
+	for rel in c_w_c_vs_vm_ignore_file {
 		if rel !in known_seen {
 			stale << rel
 		}
 	}
-	assert stale.len == 0, 'stale c_known_diff entries (no longer walked): ${stale}'
+	assert stale.len == 0, 'stale c_w_c_vs_vm_ignore_file entries (no longer walked): ${stale}'
 }
