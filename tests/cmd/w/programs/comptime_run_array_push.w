@@ -1,5 +1,5 @@
 fn sum() int {
-	a := []int{cap: 4}
+	a := []int{cap: 2} // small cap to test that the array can grow
 	a << 10
 	a << 20
 	a << 12

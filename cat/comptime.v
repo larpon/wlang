@@ -1613,10 +1613,9 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST) !
 	c.facts.access_table = map[string]AccessTable{}
 	c.const_keys = map[string]bool{}
 	c.resolve_access(mut code_ast)
+
+	// NOTE: builtin is NOT skipped here (unlike at runtime)
 	for mod_alias in c.facts.modules.keys() {
-		if mod_alias == w.c_builtin_ident {
-			continue
-		}
 		mut mod_ast := c.facts.modules[mod_alias] or { continue }
 		if mod_ast.body.len == 0 {
 			continue
