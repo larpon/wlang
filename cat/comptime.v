@@ -7,7 +7,7 @@ import w.vm
 import w.ast
 import w.lexer
 import w.parser
-import w.facts as _ { Facts, Scope, ScopeKey, StatsComptime }
+import w.facts as _ { AccessTable, Facts, Scope, ScopeKey, StatsComptime }
 import w.types
 import w.bytecode as bc
 import w.errors
@@ -1329,8 +1329,8 @@ fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId)
 	})
 
 	orig_body := code_ast.body
-	orig_stmts_len := code_ast.stmts.len
 	mut run_body := []ast.StmtId{}
+	defer { unsafe { run_body.free() } }
 	for stmt_id in code_ast.body {
 		s := code_ast.stmt(stmt_id)
 		if is_runtime_only_stmt(code_ast, stmt_id) {
@@ -1352,11 +1352,8 @@ fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId)
 	code_ast.body = run_body
 	defer {
 		code_ast.body = orig_body
-		unsafe {
-			run_body.free()
-			code_ast.stmts.trim(orig_stmts_len)
-		}
 	}
+	c.comptime_rewrite_for_compile_time_compile(mut code_ast)!
 	nc.init(.script)
 	nc.compile(code_ast)!
 	closure := bc.Closure{
@@ -1498,20 +1495,31 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !(
 			})
 
 			orig_body := code_ast.body
-			orig_stmts_len := code_ast.stmts.len
-			mut run_body := code_ast.body.filter(!is_runtime_only_stmt(code_ast, it))
+			mut run_body := []ast.StmtId{}
+			defer { unsafe { run_body.free() } }
+			for sid in code_ast.body {
+				if is_runtime_only_stmt(code_ast, sid) {
+					continue
+				}
+				s := code_ast.stmt(sid)
+				if s is ast.DeclStmt && s.ident == w.c_main_fn_ident {
+					continue
+				}
+				run_body << sid
+			}
 			run_body << code_ast.make_stmt(ast.ExprStmt{
 				expr: expr.expr // the call expr id
 			})
+			if c.facts.code.has_context {
+				ctx_stmt := c.make_context_init_stmt(mut code_ast, code_ast.scope_id)
+				run_body.insert(0, ctx_stmt)
+			}
 			code_ast.body = run_body
 			defer {
 				code_ast.body = orig_body
-				unsafe {
-					run_body.free()
-					code_ast.stmts.trim(orig_stmts_len)
-				}
 			}
 
+			c.comptime_rewrite_for_compile_time_compile(mut code_ast)!
 			nc.init(.script)
 			nc.compile(code_ast)!
 			num_locals := nc.get_peak_symbol_definitions()
@@ -1538,6 +1546,15 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !(
 			}
 
 			if fn_return_type := fn_type.return_type {
+				if fn_return_type is types.String {
+					s := v.stack_last_popped().string()
+					lit := code_ast.make_expr(ast.BasicLitExpr{
+						pos:   expr.pos
+						kind:  .string
+						value: s
+					})
+					return lit, types.Type(fn_return_type)
+				}
 				return_type := fn_return_type as types.Primitive // TODO: add support for more
 				lit := bytecode_value_to_basic_lit(mut code_ast, return_type, v.stack_last_popped(),
 					expr.pos) or {
@@ -1553,6 +1570,60 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !(
 		}
 	}
 	return error('(${@FILE_LINE}) this should not happen for a CompTimeExpr')
+}
+
+// comptime_rewrite_for_compile_time_compile rewrites the modules and resolves the types of the temporary `code_ast`
+// used for `$run`/`$if` compiles.
+fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST) ! {
+	c.resolve_types_in(mut code_ast, code_ast.body, ScopeKey.from_id(code_ast.scope_id))!
+
+	c.inject_method_receivers(mut code_ast, code_ast.body)
+	c.fill_union_or_struct_init_defaults(mut code_ast)
+	if code_ast.has_errors() {
+		return
+	}
+	for mod_alias in c.facts.modules.keys() {
+		if mod_alias in c.comptime_rewritten_modules {
+			continue
+		}
+		mut mod_ast := c.facts.modules[mod_alias] or { continue }
+		if mod_ast.body.len == 0 {
+			continue
+		}
+		c.inject_method_receivers(mut mod_ast, mod_ast.body)
+		c.rewrite_alias_calls(mut mod_ast)
+		c.rewrite_array_exprs(mut mod_ast)
+		c.rewrite_map_exprs(mut mod_ast)
+		c.rewrite_heap_struct_inits(mut mod_ast)
+		c.rewrite_string_inter(mut mod_ast)
+		c.rewrite_print_calls(mut mod_ast)
+		c.facts.modules[mod_alias] = mod_ast
+		c.comptime_rewritten_modules[mod_alias] = true
+	}
+
+	c.rewrite_enum_value_exprs(mut code_ast)
+	c.rewrite_alias_calls(mut code_ast)
+	c.rewrite_array_exprs(mut code_ast)
+	c.rewrite_map_exprs(mut code_ast)
+	c.rewrite_heap_struct_inits(mut code_ast)
+	mut method_recv_counter := 0
+	code_ast.body = c.rewrite_method_receivers(mut code_ast, code_ast.body, mut &method_recv_counter)
+
+	c.facts.access_table.free()
+	c.facts.access_table = map[string]AccessTable{}
+	c.const_keys = map[string]bool{}
+	c.resolve_access(mut code_ast)
+	for mod_alias in c.facts.modules.keys() {
+		if mod_alias == w.c_builtin_ident {
+			continue
+		}
+		mut mod_ast := c.facts.modules[mod_alias] or { continue }
+		if mod_ast.body.len == 0 {
+			continue
+		}
+		c.resolve_access(mut mod_ast)
+		c.facts.modules[mod_alias] = mod_ast
+	}
 }
 
 // comptime_eval_block_to_literal runs `c.eval.body` followed by `result_expr` in a temporary
@@ -1579,7 +1650,6 @@ fn (mut c Cat) comptime_eval_block_to_literal(mut code_ast ast.AST, result_expr 
 		mode:   .comptime
 	})
 	orig_body := code_ast.body
-	orig_stmts_len := code_ast.stmts.len
 	mut run_body := []ast.StmtId{}
 	for stmt_id in code_ast.body {
 		s := code_ast.stmt(stmt_id)
@@ -1600,12 +1670,9 @@ fn (mut c Cat) comptime_eval_block_to_literal(mut code_ast ast.AST, result_expr 
 	code_ast.body = run_body
 	defer {
 		code_ast.body = orig_body
-		unsafe {
-			run_body.free()
-			code_ast.stmts.trim(orig_stmts_len)
-		}
 	}
 
+	c.comptime_rewrite_for_compile_time_compile(mut code_ast)!
 	nc.init(.script)
 	nc.compile(code_ast)!
 	num_locals := nc.get_peak_symbol_definitions()

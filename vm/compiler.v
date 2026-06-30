@@ -413,9 +413,15 @@ fn (mut c Compiler) stmt_allocates_global(module_name string, ast_ &ast.AST, stm
 		if module_name == '' {
 			return true
 		}
-		if value.is_method && module_name != w.c_builtin_ident {
-			return module_name in c.facts().stats.all_imports
-				|| c.facts().access_table.is_method_needed(value.scope_id())
+		if value.is_method {
+			if c.config.mode == .comptime {
+				// At comptime `$run`/`$if` the access table should not be built and builtin not fully merged into the AST
+				return true
+			}
+			if module_name != w.c_builtin_ident {
+				return module_name in c.facts().stats.all_imports
+					|| c.facts().access_table.is_method_needed(value.scope_id())
+			}
 		}
 		return false
 	}

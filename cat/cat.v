@@ -72,6 +72,8 @@ mut:
 	dep_locals      map[string]bool // for reference tracking
 	desugar_counter int             // counter to avoid collisions with e.g. temp vars written in array and map desugaring
 	user_str_idents map[string]bool // magic `str` method defined in user code for type
+	//
+	comptime_rewritten_modules map[string]bool // modules already rewritten during comptime (`$run`/`$if`) compile(s)
 }
 
 fn (mut c Cat) push_comptime_state() {
@@ -116,6 +118,7 @@ pub fn (mut c Cat) free() {
 		c.checker.touched_exprs.free()
 		c.checker.touched_stmts.free()
 		c.user_str_idents.free()
+		c.comptime_rewritten_modules.free()
 		// TODO: does not work either:
 		// for df in c.dead_facts {
 		// 	// if df == c.facts { continue }
@@ -262,6 +265,16 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 	}
 	if c.facts.code.has_fn_main {
 		mut new_top_level := []ast.StmtId{cap: code_ast.body.len}
+		// `$import`/`$load`/`$code` keep modules and symbols that comptime `$run` _may_ depend on
+		for j := 0; j < code_ast.body.len; {
+			tl_stmt := code_ast.stmt(code_ast.body[j])
+			if tl_stmt is ast.CompTimeStmt && tl_stmt.ident in [.import, .load, .code] {
+				new_top_level << code_ast.body[j]
+				code_ast.body.delete(j)
+			} else {
+				j++
+			}
+		}
 		mut main_decl_stmt_id := ast.StmtId(ast.c_nothing)
 		for _, fqi in top_level_ordered {
 			fqi_scope_key := ScopeKey.from_id(fqi)

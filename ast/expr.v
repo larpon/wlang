@@ -899,19 +899,28 @@ pub fn type_default_value_expr(mut a AST, type types.Type, origin_scope_id strin
 			type_default_value_expr(mut a, type.target_type, origin_scope_id)
 		}
 		types.FixedArray {
-			mut elems := []ExprId{cap: type.len}
-			for _ in 0 .. type.len {
-				elems << type_default_value_expr(mut a, type.value_type, origin_scope_id)
-			}
-			a.make_expr(ArrayInitExpr{
-				type:     type
-				is_fixed: true
-				exprs:    elems
-				len:      a.make_expr(BasicLitExpr{
-					kind:  .integer
-					value: '${type.len}'
+			if type.len < 0 {
+				// NOTE: quirk: a fixed array inferred during comptime may not yet have resolved (`len < 0`, `cap: -1`) currently panics
+				// So we return an empty fixed size array init. `resolve_fixed_array_sizes` *should* correct the sizes once they are known
+				a.make_expr(ArrayInitExpr{
+					type:     type
+					is_fixed: true
 				})
-			})
+			} else {
+				mut elems := []ExprId{cap: type.len}
+				for _ in 0 .. type.len {
+					elems << type_default_value_expr(mut a, type.value_type, origin_scope_id)
+				}
+				a.make_expr(ArrayInitExpr{
+					type:     type
+					is_fixed: true
+					exprs:    elems
+					len:      a.make_expr(BasicLitExpr{
+						kind:  .integer
+						value: '${type.len}'
+					})
+				})
+			}
 		}
 		types.Array {
 			// NOTE: `len` is left unset (`c_nothing`) CAT should desugar as an empty `[]<Type>{}`. `type` is the array element/value type

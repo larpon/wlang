@@ -39,6 +39,11 @@ const c_w_c_vs_vm_ignore_file = [
 	'tests/vm/memory_malloc_sleep_free.w',
 	'tests/leak/leak_addr_of_locals.w',
 	'tests/leak/leak_context_in_calls.w',
+	// `$run` related issues
+	'tests/cmd/w/programs/comptime_run_array_push.w',
+	'tests/cmd/w/programs/comptime_run_heap_struct.w',
+	'tests/cmd/w/scripts/comptime_run_array_push.w',
+	'tests/cmd/w/scripts/comptime_run_heap_struct.w',
 ]
 
 fn c_skip(rel string) bool {

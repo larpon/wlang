@@ -1,0 +1,10 @@
+$import os
+
+fn exe() string {
+	res := os.execute('echo hello')
+	return res.output
+}
+
+out :: $run exe()
+print(out)
+assert out == 'hello\n'
