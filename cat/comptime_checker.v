@@ -126,7 +126,9 @@ fn (mut c Cat) check_comptime_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 		}
 		ast.UnionOrStructDeclStmt {
 			kind := if stmt.is_union { w.c_keyword_union_ident } else { w.c_keyword_struct_ident }
-			c.check_type_decl_case(mut code_ast, kind, stmt.ident, stmt.pos, stmt.attributes.has(w.c_attr_foreign))
+			is_c_type := stmt.attributes.has(w.c_attr_foreign)
+				|| stmt.attributes.has(w.c_attr_typedef)
+			c.check_type_decl_case(mut code_ast, kind, stmt.ident, stmt.pos, is_c_type)
 		}
 		ast.EnumDeclStmt {
 			c.check_type_decl_case(mut code_ast, w.c_keyword_enum_ident, stmt.ident, stmt.pos,

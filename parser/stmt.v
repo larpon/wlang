@@ -163,9 +163,9 @@ fn (mut p Parser) take_attributes() [4]ast.Attribute {
 	return out
 }
 
-// register_foreign_type registers a type `ident` for `@[foreign: <lib>]`, used for C interop.
+// register_foreign_type registers a type `ident` for `@[foreign: <lib>]`, `@[typedef]`, used for C interop.
 fn (mut p Parser) register_foreign_type(ident string) {
-	if !p.state.attributes.has(w.c_attr_foreign) {
+	if !p.state.attributes.has(w.c_attr_foreign) && !p.state.attributes.has(w.c_attr_typedef) {
 		return
 	}
 	mut lib := ''

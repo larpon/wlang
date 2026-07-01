@@ -21,13 +21,14 @@ fn c_lstat(path &char, buf &void) int $foreign libc 'lstat'
 
 fn c_realpath(path &char, resolved &char) &char $foreign libc 'realpath'
 
-// C `<time.h>` `struct Timespec`
-struct Timespec {
+// C `<time.h>` `struct timespec`
+@[typedef]
+struct timespec {
 	tv_sec  i64
 	tv_nsec i64
 }
 
-fn c_nanosleep(req &Timespec, rem &Timespec) int $foreign libc 'nanosleep'
+fn c_nanosleep(req &timespec, rem &timespec) int $foreign libc 'nanosleep'
 
 // Windows C runtime (msvcrt)
 fn _waccess(path &u16, mode int) int $foreign crt
@@ -98,11 +99,11 @@ fn sleep_ms(ms i64) {
 	$if @os.windows {
 		Sleep(u32(ms))
 	} $else {
-		req := Timespec{
+		req := timespec{
 			tv_sec:  ms / 1000
 			tv_nsec: 1000000 * (ms % 1000)
 		}
-		rem := Timespec{}
+		rem := timespec{}
 		for c_nanosleep(&req, &rem) < 0 {
 			// resume the remaining time on `EINTR`, otherwise give up
 			if __errno_ptr()[0] == c_eintr {

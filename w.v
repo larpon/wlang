@@ -70,6 +70,8 @@ pub const c_attr_params = 'params' // `@[params]` attribute on struct/union decl
 
 pub const c_attr_foreign = 'foreign' // `@[foreign: <lib>]` attribute on struct/union/enum for external C type
 
+pub const c_attr_typedef = 'typedef' // `@[typedef]` struct/union
+
 pub const c_attr_w_allocator = 'w_allocator' // `@[w_allocator]` for marking `mem.Allocator` methods (used for VM GC tracking)
 
 pub enum MemOp as u8 {

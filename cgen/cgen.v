@@ -46,6 +46,7 @@ mut:
 	nested_fns          []FnDef               // named fns nested in bodies ($load/$code/local fns), in file scope
 	foreign_vars        map[string]ForeignVar // W ident -> extern C symbol info
 	foreign_types       map[string]bool       // type idents marked `@[foreign: <lib>]` (use the real C name, no typedef)
+	typedef_types       map[string]bool       // type idents marked `@[typedef]` (emit a C typedef from W fields, keep the C name)
 	clashing_type_names map[string]bool       // struct/union type names declared in more than one scope (same name, different module)
 	clash_c_names       map[string]string     // "<name>#<layout-sig>" -> scope C name (e.g. w_global_mem_Allocator)
 	local_types         map[string]types.Type // ident -> type for locals/params in the current function (CAT does not always type desugared temps)
@@ -154,6 +155,8 @@ fn (mut g Gen) run() CResult {
 			} else if stmt is ast.UnionOrStructDeclStmt {
 				if stmt.attributes.has('foreign') {
 					g.foreign_types[stmt.ident] = true
+				} else if stmt.attributes.has('typedef') {
+					g.typedef_types[stmt.ident] = true
 				}
 			}
 		}
@@ -203,12 +206,21 @@ fn (mut g Gen) run() CResult {
 				if g.foreign_types[stmt.ident] {
 					continue
 				}
+				keyword := if stmt.is_union { c_kw_union } else { c_kw_struct }
+				if g.typedef_types[stmt.ident] {
+					alias := stmt.ident
+					if fwd[alias] {
+						continue
+					}
+					fwd[alias] = true
+					g.types_b.writeln('typedef ${keyword} ${g.typedef_tag(stmt.ident)} ${alias};')
+					continue
+				}
 				name := g.clash_safe_c_name(stmt.ident, stmt.type())
 				if fwd[name] {
 					continue
 				}
 				fwd[name] = true
-				keyword := if stmt.is_union { c_kw_union } else { c_kw_struct }
 				g.types_b.writeln('typedef ${keyword} ${name} ${name};')
 			}
 		}

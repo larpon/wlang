@@ -45,7 +45,8 @@ fn (mut g Gen) fixed_array_name(fa types.FixedArray) string {
 }
 
 fn (g &Gen) type_c_name(ident string) string {
-	if g.foreign_types[ident] {
+	// `@[foreign]` and `@[typedef]` types keep their C name (no `w_` mangling)
+	if g.foreign_types[ident] || g.typedef_types[ident] {
 		return ident
 	}
 	return mangle(c_prefix_type, ident)
@@ -58,7 +59,8 @@ fn (mut g Gen) collect_clashing_type_names() {
 			stmt := ai.stmt(sid)
 			if stmt is ast.UnionOrStructDeclStmt {
 				ident := stmt.ident
-				if w.is_builtin_type_ident(ident) || g.foreign_types[ident] {
+				if w.is_builtin_type_ident(ident) || g.foreign_types[ident]
+					|| g.typedef_types[ident] {
 					continue
 				}
 				scopes[ident][stmt.scope_id] = true
@@ -88,7 +90,7 @@ fn (mut g Gen) collect_clashing_type_names() {
 }
 
 fn (mut g Gen) clash_safe_c_name(ident string, t types.Type) string {
-	if g.foreign_types[ident] {
+	if g.foreign_types[ident] || g.typedef_types[ident] {
 		return ident
 	}
 	if !g.clashing_type_names[ident] {
@@ -305,11 +307,19 @@ fn (mut g Gen) emit_enum(s ast.EnumDeclStmt) {
 	}
 }
 
+fn (g &Gen) typedef_tag(ident string) string {
+	return mangle(c_prefix_type, ident)
+}
+
 fn (mut g Gen) emit_record(s ast.UnionOrStructDeclStmt) {
 	if g.foreign_types[s.ident] {
 		return
 	}
-	name := g.clash_safe_c_name(s.ident, s.type())
+	name := if g.typedef_types[s.ident] {
+		g.typedef_tag(s.ident)
+	} else {
+		g.clash_safe_c_name(s.ident, s.type())
+	}
 	if g.emitted[name] {
 		return
 	}
