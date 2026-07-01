@@ -45,7 +45,8 @@ mut:
 }
 
 // FFICallCtx holds per-call state that must survive ffi.prep_cif and ffi.call.
-// Stack-allocated in call(); goes out of scope once the FFI call returns.
+// Stack allocated in call(). Goes out of scope once the FFI call returns.
+// TODO: add a `free()` that frees all this on stack end / call return...
 struct FFICallCtx {
 	memory &Memory = unsafe { nil }
 mut:
@@ -59,6 +60,11 @@ mut:
 	prim_out_ptrs  [c_ffi_max_args]bc.Pointer
 	prim_out_kinds [c_ffi_max_args]w.Type
 	prim_out_len   int
+	// `&Struct`
+	struct_out_bufs    []voidptr
+	struct_out_ptrs    []bc.Pointer
+	struct_out_types   []types.Struct
+	struct_out_offsets [][]usize
 }
 
 // c_ffi_max_args is the number of `&Prim` param slots per FFI call.
@@ -544,6 +550,30 @@ fn setup_prim_out_param(mut ctx FFICallCtx, inner types.Type, arg bc.Value, offs
 	return true
 }
 
+fn (mut f FFI) setup_struct_out_param(mut ctx FFICallCtx, param_type types.Type, arg bc.Value, offset int, ff_types &&ffi.Type, val_store &u64) !bool {
+	if arg.type != .pointer || param_type !is types.Struct {
+		return false
+	}
+	ptr_val := arg.as_pointer()
+	deref := dereference_pointer(ptr_val)
+	if deref.type != .struct {
+		return false
+	}
+	struct_type := param_type as types.Struct
+	desc := f.struct_ffi_desc(struct_type)!
+	buf := marshal_struct(ctx.memory, deref.as_struct(), struct_type, desc.ffi_type, desc.offsets)!
+	ctx.struct_buffers << buf // for freeing
+	ctx.struct_out_bufs << buf
+	ctx.struct_out_ptrs << ptr_val
+	ctx.struct_out_types << struct_type
+	ctx.struct_out_offsets << desc.offsets
+	unsafe {
+		ff_types[offset] = ffi.type_pointer_ref
+		val_store[offset] = u64(buf)
+	}
+	return true
+}
+
 fn (mut f FFI) gen_ffi_arg(ffi_fn bc.FFISymbol, args []bc.Value, offset int, ff_types &&ffi.Type, val_store &u64, ff_values &voidptr, mut ctx FFICallCtx) ! {
 	param := ffi_fn.fn_type().params[offset]
 	arg := args[offset]
@@ -562,6 +592,9 @@ fn (mut f FFI) gen_ffi_arg(ffi_fn bc.FFISymbol, args []bc.Value, offset int, ff_
 				ff_types[offset] = ffi.type_pointer_ref
 				val_store[offset] = u64(buf)
 			}
+			return
+		}
+		if f.setup_struct_out_param(mut ctx, param.type, arg, offset, ff_types, val_store)! {
 			return
 		}
 		if setup_prim_out_param(mut ctx, param.type, arg, offset, ff_types, val_store) {
@@ -713,6 +746,13 @@ pub fn (mut f FFI) call(memory &Memory, ffi_fn bc.FFISymbol, args []bc.Value, ad
 	for i in 0 .. ctx.prim_out_len {
 		buf := unsafe { voidptr(&ctx.prim_out_bufs[i]) }
 		write_pointer(ctx.prim_out_ptrs[i], read_primitive_from_c_buf(memory, buf, ctx.prim_out_kinds[i]))
+	}
+
+	// `&Struct` to W struct
+	for i in 0 .. ctx.struct_out_bufs.len {
+		val := unmarshal_struct(memory, ctx.struct_out_bufs[i], ctx.struct_out_types[i],
+			ctx.struct_out_offsets[i])!
+		write_pointer(ctx.struct_out_ptrs[i], val)
 	}
 
 	unsafe {

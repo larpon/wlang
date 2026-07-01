@@ -19,9 +19,15 @@ fn c_stat(path &char, buf &void) int $foreign libc 'stat'
 
 fn c_lstat(path &char, buf &void) int $foreign libc 'lstat'
 
-fn c_usleep(usec u32) int $foreign libc 'usleep'
-
 fn c_realpath(path &char, resolved &char) &char $foreign libc 'realpath'
+
+// C `<time.h>` `struct Timespec`
+struct Timespec {
+	tv_sec  i64
+	tv_nsec i64
+}
+
+fn c_nanosleep(req &Timespec, rem &Timespec) int $foreign libc 'nanosleep'
 
 // Windows C runtime (msvcrt)
 fn _waccess(path &u16, mode int) int $foreign crt
@@ -87,12 +93,24 @@ fn getuid() int {
 	}
 }
 
-// __sleep_ms sleeps for, about, `ms` milliseconds
-fn __sleep_ms(ms int) {
+// sleep_ms sleeps for `ms` milliseconds.
+fn sleep_ms(ms i64) {
 	$if @os.windows {
 		Sleep(u32(ms))
 	} $else {
-		c_usleep(u32(ms) * u32(1000))
+		req := Timespec{
+			tv_sec:  ms / 1000
+			tv_nsec: 1000000 * (ms % 1000)
+		}
+		rem := Timespec{}
+		for c_nanosleep(&req, &rem) < 0 {
+			// resume the remaining time on `EINTR`, otherwise give up
+			if __errno_ptr()[0] == c_eintr {
+				req = rem
+			} else {
+				break
+			}
+		}
 	}
 }
 
@@ -265,7 +283,7 @@ fn __create_folder_when_it_does_not_exist(path string, a mem.Allocator) {
 				// folder now exists - maybe created by another process? Use it
 				return
 			}
-			__sleep_ms(1) // wait a bit before retrying
+			sleep_ms(1) // wait a bit before retrying
 			i = i + 1
 			continue
 		}
