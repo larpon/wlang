@@ -1,0 +1,6 @@
+int: 42
+hex: ff
+sub: hel
+up: HELLO low: hello
+rep: hellohello
+mix: 5 false HELLO

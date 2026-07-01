@@ -126,12 +126,14 @@ fn (mut c Cat) stringify_expr(mut code_ast ast.AST, arg_id ast.ExprId, arg_scope
 fn (mut c Cat) rewrite_string_inter(mut code_ast ast.AST) {
 	original_len := code_ast.exprs.len
 	const_strs := c.collect_const_strings(code_ast)
+	mut did_rewrite := false
 	for i in 0 .. original_len {
 		id := ast.ExprId(i)
 		expr := code_ast.expr(id)
 		if expr !is ast.StringInterLitExpr {
 			continue
 		}
+		did_rewrite = true
 		sil := expr as ast.StringInterLitExpr
 		scope_id := if sil.scope_id != '' { sil.scope_id } else { code_ast.scope_id }
 		mut uses_context := false
@@ -183,6 +185,10 @@ fn (mut c Cat) rewrite_string_inter(mut code_ast ast.AST) {
 		if uses_context {
 			c.facts.code.has_context = true
 		}
+	}
+	if did_rewrite {
+		// For resolving userland `${x.str()}` or any allocator method desugared
+		c.fill_union_or_struct_init_defaults(mut code_ast)
 	}
 }
 
