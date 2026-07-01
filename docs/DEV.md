@@ -84,6 +84,7 @@ should be fixed in `fmt`.
 
 ## Next up TODO
 
+* remove facts.stats.all_imports it is not much in use anymore...
 * Fix C backend passing of context: `// TODO: this should not be a global but passed down as first param to *all* functions`
 * C backend get c_w_c_vs_vm_ignore_file list down
 * w fmt -w is not working for sdl_brick_breaker anymore... make it part of formatter tests...
