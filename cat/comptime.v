@@ -306,6 +306,7 @@ fn (mut c Cat) comptime_import_cached(cached PreParsedFile, alias string, module
 	}
 	facts.key = cached.facts.key
 	facts.stats.comptime.add(cached.facts.stats.comptime)
+	facts.stats.defer.add(cached.facts.stats.defer)
 	facts.solver.merge(cached.facts.solver) or {}
 
 	facts.modules[alias] = ast.AST{} // placeholder

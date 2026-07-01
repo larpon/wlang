@@ -33,6 +33,10 @@ pub fn (mut c Cat) resolve_types(mut code_ast ast.AST) ! {
 	if code_ast.has_errors() {
 		return
 	}
+	c.resolve_builtin_types(mut code_ast)
+}
+
+fn (mut c Cat) resolve_builtin_types(mut code_ast ast.AST) {
 	c.setup_option_result_scopes(mut code_ast)
 	c.inject_method_receivers(mut code_ast, code_ast.body)
 	c.fill_union_or_struct_init_defaults(mut code_ast)
@@ -1619,7 +1623,7 @@ fn (mut c Cat) desugar_trailing_struct_syntax(mut code_ast ast.AST, expr_id ast.
 		alias: true
 	).default_type()
 	if last_param_resolved !is types.Struct {
-		if user_named {
+		if user_named && last_param_resolved !is types.TRef {
 			c.make_named_args_error(mut code_ast, call.pos, 'the last parameter must be a `struct` (got `${last_param_resolved.ident()}`)')
 		}
 		return

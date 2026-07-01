@@ -166,7 +166,9 @@ fn (mut dw DeferWalker) expand_return(mut code_ast ast.AST, stmt ast.ReturnStmt)
 
 	mut block_body := []ast.StmtId{cap: 4}
 	mut return_expr := stmt.expr
-	if stmt.expr != ast.c_nothing {
+	is_kind_return := stmt.expr != ast.c_nothing
+		&& (code_ast.expr(stmt.expr).is_none() || code_ast.expr(stmt.expr).is_error_call(code_ast))
+	if stmt.expr != ast.c_nothing && !is_kind_return {
 		tmp_ident := '${c_defer_ret_prefix}${dw.ret_seq}'
 		dw.ret_seq++
 		dw.register_unknown_var(tmp_ident)

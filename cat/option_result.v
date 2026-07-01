@@ -50,11 +50,7 @@ fn (mut c Cat) bind_or_block_err(mut code_ast ast.AST, or_block_id ast.StmtId) {
 		panic('${@FILE_LINE} or block scope_id is empty')
 	}
 	scope_key := ScopeKey.from_id(bs.scope_id)
-	// TODO: prove this is needed
-	// mut existing := c.facts.scope(scope_key)
-	// if w.c_or_err_ident in existing.objects {
-	// 	return
-	// }
+
 	err_type_opt, def_scope := c.facts.find_type(w.c_builtin_ierror_ident, scope_key)
 	if err_type_opt == none {
 		return
@@ -93,10 +89,7 @@ fn (mut c Cat) bind_if_unwrap(mut code_ast ast.AST, if_expr ast.IfExpr) {
 	ort := c.call_option_result(code_ast, cond as ast.CallExpr) or { return }
 	value_type := ort.unwrap_option_result()
 	mut body_scope := c.facts.scope(ScopeKey.from_id(body_scope_id))
-	// TODO: prove this is needed
-	// if if_expr.unwrap_ident in body_scope.objects {
-	// 	return
-	// }
+
 	body_scope.insert_var(if_expr.unwrap_ident, value_type) or {
 		code_ast.errors << w.make_error(.cat, 'could not bind unwrap variable `${if_expr.unwrap_ident}`: ${err.msg()}',
 			pos:     if_expr.pos

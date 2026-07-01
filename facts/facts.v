@@ -1112,6 +1112,7 @@ pub fn (mut f Facts) merge(src &Facts) ! {
 	}
 
 	f.code.merge(src.code)
+	f.stats.defer.add(src.stats.defer)
 
 	for cf in src.c_flags {
 		if cf !in f.c_flags {

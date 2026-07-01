@@ -1335,6 +1335,20 @@ fn (mut c Cat) desugar_heap_init(mut code_ast ast.AST, stmt_id ast.StmtId, stmt 
 	return result
 }
 
+// rewrite_ast_passes runs a full, ordered, sequence of rewrite passes on `code_ast`.
+fn (mut c Cat) rewrite_ast_passes(mut code_ast ast.AST) {
+	c.rewrite_enum_value_exprs(mut code_ast)
+	c.rewrite_alias_calls(mut code_ast)
+	c.rewrite_defer_stmts(mut code_ast)
+	c.rewrite_array_exprs(mut code_ast)
+	c.rewrite_map_exprs(mut code_ast)
+	c.rewrite_heap_struct_inits(mut code_ast)
+	mut method_recv_counter := 0
+	code_ast.body = c.rewrite_method_receivers(mut code_ast, code_ast.body, mut &method_recv_counter)
+	c.rewrite_string_inter(mut code_ast)
+	c.rewrite_print_calls(mut code_ast)
+}
+
 // rewrite rewrites the program AST in various ways that makes the program, hopefully, more reliable.
 pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	$if time_cat ? || time_all ? {
@@ -1344,40 +1358,17 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 
 	mut facts := c.facts
 
-	// TODO: does this need to be done for each AST passing through here? Probably not? Try moving it to it's own configurable rewrite step
+	// Modules are finalized (during comptime) before builtin and (sibling) modules are merged
 	for mod_alias, _ in c.facts.modules {
 		mut mod_ast := c.facts.modules[mod_alias]
 		if mod_ast.body.len == 0 {
 			continue
 		}
-		c.inject_method_receivers(mut mod_ast, mod_ast.body)
-		// c.rewrite_enum_value_exprs(mut mod_ast)
-		c.rewrite_alias_calls(mut mod_ast)
-		c.rewrite_array_exprs(mut mod_ast)
-		c.rewrite_map_exprs(mut mod_ast)
-		c.rewrite_heap_struct_inits(mut mod_ast)
+		c.resolve_builtin_types(mut mod_ast)
+		c.rewrite_ast_passes(mut mod_ast)
 		c.facts.modules[mod_alias] = mod_ast
 	}
-	c.rewrite_enum_value_exprs(mut code_ast)
-	c.rewrite_alias_calls(mut code_ast)
-	c.rewrite_defer_stmts(mut code_ast)
-	c.rewrite_array_exprs(mut code_ast)
-	c.rewrite_map_exprs(mut code_ast)
-	c.rewrite_heap_struct_inits(mut code_ast)
-	mut method_recv_counter := 0
-	code_ast.body = c.rewrite_method_receivers(mut code_ast, code_ast.body, mut &method_recv_counter)
-
-	for mod_alias, _ in c.facts.modules {
-		mut mod_ast := c.facts.modules[mod_alias]
-		if mod_ast.body.len == 0 {
-			continue
-		}
-		c.rewrite_string_inter(mut mod_ast)
-		c.rewrite_print_calls(mut mod_ast)
-		c.facts.modules[mod_alias] = mod_ast
-	}
-	c.rewrite_string_inter(mut code_ast)
-	c.rewrite_print_calls(mut code_ast)
+	c.rewrite_ast_passes(mut code_ast)
 
 	facts.access_table.free()
 	facts.access_table = map[string]AccessTable{}
