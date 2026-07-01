@@ -257,7 +257,10 @@ n := 42
 name := 'W'
 println('the answer is ${n}, from ${name}') // the answer is 42, from W
 println('next is ${n + 1}')                 // next is 43
+println('upper: ${name.to_upper()}')        // upper: W
 ```
+
+A `${...}` can be any W expression.
 
 W does not support concatenating strings with `+`.
 
