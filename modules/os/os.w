@@ -60,3 +60,9 @@ $load './env.w'
 
 // `os.execute`, `os.Result`
 $load './exec.w'
+
+// `os.read_file`, `os.read_bytes`, `os.write_file`, `os.write_bytes`, `os.vfopen`
+$load './file.w'
+
+// `os.temp_dir`, `os.w_tmp_dir`, `os.is_dir`, `os.mkdir`, `os.real_path`, `os.join_path_single`, ...
+$load './path.w'

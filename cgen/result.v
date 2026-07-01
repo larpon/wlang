@@ -12,18 +12,20 @@ fn is_opt_res(t types.Type) bool {
 
 fn (mut g Gen) result_type_name(inner_in types.Type) string {
 	inner := g.resolve_type(inner_in)
-	id := if inner is types.Void { 'void' } else { mangle('', g.c_type(inner)) }
+
+	is_void := inner is types.Void && !inner.is_ref()
+	id := if is_void { 'void' } else { mangle('', g.c_type(inner)) }
 	name := 'w_res_${id}'
 	if !g.emitted[name] {
 		g.emitted[name] = true
-		if inner !is types.Void {
+		if !is_void {
 			g.ensure_type_emitted(inner)
 		}
 		mut sb := strings.new_builder(128)
 		sb.writeln('typedef struct ${name} {')
 		sb.writeln('\tuint8_t __state;')
 		sb.writeln('\tw_IError __err;')
-		if inner !is types.Void {
+		if !is_void {
 			sb.writeln('\t${g.c_decl(inner, '__val')};')
 		}
 		sb.writeln('} ${name};')
@@ -132,15 +134,21 @@ fn (mut g Gen) flush_pending(mut b strings.Builder) {
 
 fn (mut g Gen) unwrap_call_into_temp(call ast.CallExpr, crt types.Type) string {
 	inner := crt.unwrap_option_result()
+
+	is_void := inner is types.Void && !inner.is_ref()
 	res_name := g.result_type_name(inner)
 	tmp := g.new_tmp()
-	val := g.new_tmp()
+	val := if is_void { '(void)0' } else { g.new_tmp() }
 	mut pb := strings.new_builder(128)
 	g.line(mut pb, '${res_name} ${tmp} = ${g.gen_call_raw(call)};')
-	g.line(mut pb, '${g.c_decl(inner, val)};')
+	if !is_void {
+		g.line(mut pb, '${g.c_decl(inner, val)};')
+	}
 	if call.propagate {
 		g.emit_propagate(mut pb, tmp)
-		g.line(mut pb, '${val} = ${tmp}.__val;')
+		if !is_void {
+			g.line(mut pb, '${val} = ${tmp}.__val;')
+		}
 	} else {
 		g.line(mut pb, 'if (${tmp}.__state != 0) {')
 		g.indent++
@@ -149,7 +157,9 @@ fn (mut g Gen) unwrap_call_into_temp(call ast.CallExpr, crt types.Type) string {
 		g.indent--
 		g.line(mut pb, '} else {')
 		g.indent++
-		g.line(mut pb, '${val} = ${tmp}.__val;')
+		if !is_void {
+			g.line(mut pb, '${val} = ${tmp}.__val;')
+		}
 		g.indent--
 		g.line(mut pb, '}')
 	}

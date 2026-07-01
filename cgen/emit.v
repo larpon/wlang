@@ -382,6 +382,15 @@ fn (mut g Gen) emit_fn(fe ast.FnExpr) {
 			g.gen_stmt(mut body_b, sid)
 		}
 	}
+
+	if rt := g.cur_ret {
+		if is_opt_res(rt) {
+			inner := g.resolve_type(rt.unwrap_option_result())
+			if inner is types.Void && !inner.is_ref() {
+				g.line(mut body_b, 'return (${g.result_type_name(inner)}){ .__state = 0 };')
+			}
+		}
+	}
 	g.declared_scopes = saved_scopes
 	g.indent = 0
 	uses_ctx := g.fn_uses_ctx

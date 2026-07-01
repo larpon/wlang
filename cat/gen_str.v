@@ -143,6 +143,8 @@ fn (mut c Cat) rewrite_string_inter(mut code_ast ast.AST) {
 				code_ast.error('(${@FILE_LINE}) ${err.msg()}', pos: sil.pos)
 				return
 			}
+			// Inject receivers for e.g. `err` in `${err.msg()}`
+			c.inject_method_receivers_in_expr(mut code_ast, part_id)
 			spec := sil.fmts[j] or { '' }
 			if spec != '' {
 				if pending != '' {

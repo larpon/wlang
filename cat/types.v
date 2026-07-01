@@ -1666,10 +1666,12 @@ fn (mut c Cat) desugar_trailing_struct_syntax(mut code_ast ast.AST, expr_id ast.
 		mut new_args := call.args.clone()
 		new_args << deferred
 		code_ast.set_expr(expr_id, ast.CallExpr{
-			pos:      call.pos
-			callee:   call.callee
-			args:     new_args
-			scope_id: call.scope_id
+			pos:       call.pos
+			callee:    call.callee
+			args:      new_args
+			scope_id:  call.scope_id
+			or_block:  call.or_block
+			propagate: call.propagate
 		})
 		return
 	}

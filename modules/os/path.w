@@ -1,0 +1,434 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+$import mem
+
+// Win32 kernel32 for `Sleep` and `GetLongPathNameW`
+kernel32 :: $system_library 'kernel32'
+$c kernel32 {
+	$flag .ld -lkernel32
+}
+
+// Unix (libc)
+fn c_access(path &char, mode int) int $foreign libc 'access'
+
+fn c_mkdir(path &char, mode u32) int $foreign libc 'mkdir'
+
+fn c_getuid() int $foreign libc 'getuid'
+
+fn c_stat(path &char, buf &void) int $foreign libc 'stat'
+
+fn c_lstat(path &char, buf &void) int $foreign libc 'lstat'
+
+fn c_usleep(usec u32) int $foreign libc 'usleep'
+
+fn c_realpath(path &char, resolved &char) &char $foreign libc 'realpath'
+
+// Windows C runtime (msvcrt)
+fn _waccess(path &u16, mode int) int $foreign crt
+
+fn _wmkdir(path &u16) int $foreign crt
+
+fn _wstat64(path &u16, buf &void) int $foreign crt
+
+$if @os.windows {
+	fn Sleep(ms u32) $foreign kernel32
+
+	fn GetLongPathNameW(short &u16, long &u16, len u32) u32 $foreign kernel32
+
+	fn CreateFileW(name &u16, access u32, share u32, sa &void, disp u32, flags u32, template &void) &void $foreign kernel32
+
+	fn GetFinalPathNameByHandleW(file &void, path &u16, len u32, flags u32) u32 $foreign kernel32
+
+	fn GetFullPathNameW(name &u16, len u32, buf &u16, part &&u16) u32 $foreign kernel32
+
+	fn CloseHandle(h &void) int $foreign kernel32
+}
+
+// `access` mode test only for the existence of a path (C `F_OK`)
+c_f_ok :: 0
+
+// `stat` platform layout
+c_stat_buf_size :: 256
+c_stat_mode_offset :: $if @os.macos {
+	4 // dev_t st_dev (i32) precedes mode_t st_mode (u16)
+} $else $if @os.windows {
+	6 // _dev_t (u32) + _ino_t (u16) precede st_mode (u16)
+} $else {
+	24 // st_dev + st_ino + st_nlink (u64 each) precede st_mode
+}
+
+// TODO: needs a C header parser:
+// C `<sys/stat.h>` filetype mask and bits (`S_IFMT`, `S_IFDIR`, `S_IFLNK`)
+c_s_ifmt :: 0xf000
+c_s_ifdir :: 0x4000
+c_s_iflnk :: 0xa000
+
+// Path (byte) constants
+c_slash :: u8(47) // '/'
+c_backslash :: u8(92) // '\' TODO: the W rune lexer does not accept a backslash rune literal
+c_dot :: u8(46) // '.'
+c_tilde :: u8(126) // '~'
+c_colon :: u8(58) // ':'
+
+// `real_path` buffer sizes
+c_max_path_len :: 4096
+c_max_path_buffer_size :: $if @os.windows {
+	2 * 4096 // wide-char buffer
+} $else {
+	4096
+}
+
+// getuid returns the user ID of the calling process (`0` on Windows)
+fn getuid() int {
+	$if @os.windows {
+		return 0
+	} $else {
+		return c_getuid()
+	}
+}
+
+// __sleep_ms sleeps for, about, `ms` milliseconds
+fn __sleep_ms(ms int) {
+	$if @os.windows {
+		Sleep(u32(ms))
+	} $else {
+		c_usleep(u32(ms) * u32(1000))
+	}
+}
+
+// exists returns `true` if `path` exists (a file, directory or link).
+// NOTE: `a` is currently only needed on Windows platforms
+fn exists(path string, a mem.Allocator) bool {
+	alloc :: __pick_allocator(a, context.allocator)
+	$if @os.windows {
+		return _waccess(path.to_wide(allocator: alloc), c_f_ok) != -1
+	} $else {
+		return c_access(&char(path.str), c_f_ok) != -1
+	}
+}
+
+// __stat_mode returns the `st_mode` filetype bits for `path`, or `none` if it can not be stat'd.
+fn __stat_mode(path string, follow_links bool, a mem.Allocator) ?u16 {
+	alloc :: __pick_allocator(a, context.allocator)
+	buf :: alloc.alloc(u64(c_stat_buf_size))
+	r := 0
+	$if @os.windows {
+		r = _wstat64(path.to_wide(allocator: alloc), buf)
+	} $else {
+		if follow_links {
+			r = c_stat(&char(path.str), buf)
+		} else {
+			r = c_lstat(&char(path.str), buf)
+		}
+	}
+	if r != 0 {
+		alloc.free(buf)
+		return none
+	}
+	pmode :: &u16(&u8(buf) + c_stat_mode_offset)
+	mode :: pmode[0]
+	alloc.free(buf)
+	return mode
+}
+
+// is_dir returns `true` if `path` is a directory.
+fn is_dir(path string, a mem.Allocator) bool {
+	mode := __stat_mode(path, true, a) or {
+		return false
+	}
+	return (mode & u16(c_s_ifmt)) == u16(c_s_ifdir)
+}
+
+// is_file returns a `bool` indicating whether the given `path` is a file.
+fn is_file(path string, a mem.Allocator) bool {
+	return exists(path, a) && !is_dir(path, a)
+}
+
+// is_link returns `true` if `path` is a symbolic link.
+fn is_link(path string, a mem.Allocator) bool {
+	mode := __stat_mode(path, false, a) or {
+		return false
+	}
+	return (mode & u16(c_s_ifmt)) == u16(c_s_iflnk)
+}
+
+// __is_separator returns `true` if `c` is a path separator (slash or backslash).
+fn __is_separator(c u8) bool {
+	return c == c_slash || c == c_backslash
+}
+
+// __normalize_drive_letter uppercases a lowercase Windows drive letter in-place (`c:\` -> `C:\`).
+// (lowercase drive in `%PATH%` is not recognized by cmd.exe).
+// __normalize_drive_letter is a no-op on *nix.
+fn __normalize_drive_letter(path string) {
+	$if @os.windows {
+		if int(path.len) > 2 && path.str[0] >= u8(97) && path.str[0] <= u8(122) && path.str[1] == c_colon
+			&& path.str[2] == c_backslash {
+			path.str[0] = path.str[0] - u8(32)
+		}
+	}
+}
+
+// real_path returns the absolute (symlinks resolved) path of `path` (allocated via `a`).
+// NOTE: real_path returns a *copy* of `path` when it can not be resolved.
+fn real_path(path string, a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.allocator)
+	buf :: alloc.alloc(u64(c_max_path_buffer_size))
+	res := path.clone(alloc)
+	$if @os.windows {
+		pfull :: &u16(buf)
+		fpath_wide :: path.to_wide(allocator: alloc)
+		file :: CreateFileW(fpath_wide, u32(0x80000000), u32(1), nil, u32(3), u32(0x80), nil)
+		if usize(file) != usize(i64(-1)) {
+			final_len :: GetFinalPathNameByHandleW(file, pfull, u32(c_max_path_buffer_size), u32(0))
+			CloseHandle(file)
+			if final_len < u32(c_max_path_buffer_size) && final_len != 0 {
+				rt :: string_from_wide2(pfull, int(final_len), alloc)
+				// strip the `\\?\` prefix that GetFinalPathNameByHandleW prepends
+				res = rt.substr(4, int(rt.len), alloc)
+			}
+		} else {
+			ret :: GetFullPathNameW(fpath_wide, u32(c_max_path_len), pfull, nil)
+			if ret != 0 {
+				res = string_from_wide(pfull, alloc)
+			}
+		}
+	} $else {
+		ret :: c_realpath(&char(path.str), &char(buf))
+		if ret != nil {
+			res = cstring_to_wstring(&u8(buf), alloc)
+		}
+	}
+	__normalize_drive_letter(res)
+	return res
+}
+
+// MkdirParams is the config for `mkdir` / `mkdir_all`. Being `@[params]`, both `mode` and the
+// `allocator` may be omitted at the call site (e.g. `mkdir('x')`, `mkdir('x', mode: 0o700)`).
+@[params]
+struct MkdirParams {
+	mode      u32 = 0o777 // NOTE:: mode is affected by the process' umask
+	allocator mem.Allocator
+}
+
+// mkdir creates the single directory `path` (with `params.mode`).
+// mkdir returns an error on failure.
+fn mkdir(path string, params MkdirParams) ! {
+	if path == '.' {
+		return
+	}
+	alloc :: __pick_allocator(params.allocator, context.allocator)
+	apath :: real_path(path, alloc)
+	$if @os.windows {
+		if _wmkdir(apath.to_wide(allocator: alloc)) != 0 {
+			return error('mkdir failed for "${apath}"')
+		}
+	} $else {
+		if c_mkdir(&char(apath.str), params.mode) != 0 {
+			return error(posix_get_error_msg(__errno_ptr()[0], alloc))
+		}
+	}
+}
+
+// mkdir_all creates a valid full path of all directories given in `path` (with `params.mode`).
+fn mkdir_all(path string, params MkdirParams) ! {
+	alloc :: __pick_allocator(params.allocator, context.allocator)
+	if exists(path, alloc) {
+		if is_dir(path, alloc) {
+			return
+		}
+		return error('path "${path}" already exists, and is not a folder')
+	}
+	n :: int(path.len)
+	i := 1 // skip a leading separator so the root is not created on its own
+	for i <= n {
+		if i == n || __is_separator(path.str[i]) {
+			prefix :: path.substr(0, i, alloc)
+			if !(exists(prefix, alloc) && is_dir(prefix, alloc)) {
+				mkdir(prefix, params)!
+			}
+		}
+		i = i + 1
+	}
+}
+
+// __create_folder_when_it_does_not_exist creates `path` (and its parents) if it is not already there.
+fn __create_folder_when_it_does_not_exist(path string, a mem.Allocator) {
+	alloc :: __pick_allocator(a, context.allocator)
+	if is_dir(path, alloc) || is_link(path, alloc) {
+		return
+	}
+	i := 0
+	for i < 10 {
+		mkdir_all(path, mode: 0o700, allocator: alloc) or {
+			if is_dir(path, alloc) || is_link(path, alloc) {
+				// folder now exists - maybe created by another process? Use it
+				return
+			}
+			__sleep_ms(1) // wait a bit before retrying
+			i = i + 1
+			continue
+		}
+		break
+	}
+	if is_dir(path, alloc) || is_link(path, alloc) {
+		return
+	}
+	panic('failed to create folder "${path}"')
+}
+
+// __normalize_path rewrites the `plen` bytes at `p` in place.
+// __normalize_path returns the length of the normalized path.
+// NOTE: separators are unified to the platform separator, and `//` and `/./` are collapsed
+fn __normalize_path(p &u8, plen int) int {
+	fs := c_backslash // the "wrong" separator to replace
+	rs := c_slash // the platform separator to keep
+	$if @os.windows {
+		fs = c_slash
+		rs = c_backslash
+	}
+	i := 0
+	for i < plen {
+		if p[i] == fs {
+			p[i] = rs
+		}
+		i = i + 1
+	}
+	w := 0
+	r := 0
+	for r < plen {
+		c :: p[r]
+		if c == rs {
+			// drop dots between two separators: `/./` becomes `/`
+			if r + 2 < plen && p[r + 1] == c_dot && p[r + 2] == rs {
+				r = r + 2
+				continue
+			}
+			// collapse repeated separators into a single one
+			if w > 0 && p[w - 1] == rs {
+				r = r + 1
+				continue
+			}
+		}
+		p[w] = c
+		w = w + 1
+		r = r + 1
+	}
+	return w
+}
+
+// join_path_single appends `elem` after `base`, separated by the platform separator.
+// Trailing separators on `base` are trimmed and the result is normalized. Empty `elem` is ignored.
+fn join_path_single(base string, elem string, a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.allocator)
+	sep := c_slash
+	$if @os.windows {
+		sep = c_backslash
+	}
+
+	// trim trailing separators off `base`
+	blen := int(base.len)
+	for blen > 0 && __is_separator(base.str[blen - 1]) {
+		blen = blen - 1
+	}
+	elen :: int(elem.len)
+	buf :: alloc.alloc(u64(blen + elen + 2))
+	p :: &u8(buf)
+	n := 0
+	i := 0
+	for i < blen {
+		p[n] = base.str[i]
+		n = n + 1
+		i = i + 1
+	}
+	if elen > 0 {
+		p[n] = sep
+		n = n + 1
+		i = 0
+		for i < elen {
+			p[n] = elem.str[i]
+			n = n + 1
+			i = i + 1
+		}
+	}
+	p[n] = 0
+	n = __normalize_path(p, n)
+	p[n] = 0
+	return string{
+		str: p
+		len: u32(n)
+	}
+}
+
+// __get_long_path returns the long form of `path`.
+// NOTE: Windows only
+// A short 8.3 name (containing `~`) is expanded via `GetLongPathNameW`. Input is returned on failure.
+fn __get_long_path(path string, a mem.Allocator) string {
+	$if @os.windows {
+		if !path.contains_u8(c_tilde) {
+			return path
+		}
+		alloc :: __pick_allocator(a, context.allocator)
+		short :: path.to_wide(allocator: alloc)
+		buf_wchars :: 4096
+		longbuf :: alloc.alloc(u64(buf_wchars * 2))
+		res :: GetLongPathNameW(short, &u16(longbuf), u32(buf_wchars))
+		if res == 0 {
+			return path
+		}
+		return string_from_wide(&u16(longbuf), alloc)
+	} $else {
+		return path
+	}
+}
+
+// temp_dir returns the path to a folder suitable for storing temporary files.
+fn temp_dir(a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.allocator)
+	$if @os.macos {
+		// avoid /var/folders/6j/cmsk8gd90pd.... on macs
+		return '/tmp'
+	} $else $if @os.windows {
+		path := getenv('TMPDIR', alloc) or { '' }
+		if path == '' {
+			path = getenv('TEMP', alloc) or { '' }
+		}
+		if path == '' {
+			path = getenv('TMP', alloc) or { '' }
+		}
+		if path == '' {
+			path = 'C:/tmp'
+		}
+		return __get_long_path(path, alloc)
+	} $else $if @os.android {
+		// TODO: V uses `cache_dir()` here (XDG stuff not ported yet)
+		path := getenv('TMPDIR', alloc) or { '' }
+		if path == '' {
+			path = '/data/local/tmp'
+		}
+		return path
+	} $else {
+		path := getenv('TMPDIR', alloc) or { '' }
+		if path == '' {
+			path = '/tmp'
+		}
+		return path
+	}
+}
+
+// w_tmp_dir returns a folder that is writable to W programs, *and* specific to the OS user.
+// It can be overridden by setting the env variable `WTMP`, and is created if it does not exist.
+// (W's equivalent of V's `vtmp_dir`.)
+fn w_tmp_dir(a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.allocator)
+	wtmp :: getenv('WTMP', alloc) or { '' }
+	if wtmp.len > 0 {
+		__create_folder_when_it_does_not_exist(wtmp, alloc)
+		return wtmp
+	}
+	uid :: getuid()
+	dir :: join_path_single(temp_dir(alloc), 'w_' + uid, alloc)
+	__create_folder_when_it_does_not_exist(dir, alloc)
+	setenv('WTMP', dir, true)
+	return dir
+}

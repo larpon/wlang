@@ -608,7 +608,7 @@ fn (mut c Cat) fill_union_or_struct_init_defaults(mut code_ast ast.AST) {
 
 fn (mut c Cat) struct_field_default_value(mut code_ast ast.AST, struct_ident string, struct_scope string, field types.Field) ast.ExprId {
 	if field.default_expr == 0 {
-		return ast.field_default_expr(mut code_ast, field, struct_scope)
+		return c.make_type_default_expr(mut code_ast, field.type, struct_scope)
 	}
 	mut src_ast := ast.AST{}
 	mut found := false
