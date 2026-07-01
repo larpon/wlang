@@ -81,7 +81,7 @@ pub fn (mut c Cat) resolve_fixed_array_sizes(mut code_ast ast.AST) {
 				}
 			}
 			// TODO: this could probably be done much smarter?:
-			// Coerce `x :[<length expr>]<Type>: [...]` so the value has the FixedArray type for stages after this
+			// Force `x :[<length expr>]<Type>: [...]` so the value has the FixedArray type for stages after this
 			// Also handles `x :Alias: [...]` where `Alias` resolves to a `FixedArray`
 			if stmt.value != ast.c_nothing {
 				mut fa_hint := ?types.FixedArray(none)

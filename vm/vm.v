@@ -1436,7 +1436,7 @@ pub fn (mut v VM) execute() !Result {
 						}
 						st.set_field(member, value)
 					} else if left.type == .union {
-						// C union semantics: any field write sets the single value.
+						// C union behavior: any field write sets the single value.
 						mut lu := left.as_union_ref()
 						$if debug_execution ? {
 							eprintln('${v.instruction_header(frame, instruction)} ${lu.ident}.${member} = ${value.debug()}')
@@ -1523,7 +1523,7 @@ pub fn (mut v VM) execute() !Result {
 					if is_ref {
 						ptr := bc.Pointer.make(rp.addr, type: target)
 						$if debug_execution ? {
-							eprintln('${v.instruction_header(frame, instruction)} stack << ${v.memory().make_value(ptr).debug()} (&${target} retag from &${rp.type})')
+							eprintln('${v.instruction_header(frame, instruction)} stack << ${v.memory().make_value(ptr).debug()} (&${target} type changed from &${rp.type})')
 						}
 						v.stack_push(ptr)
 						continue
