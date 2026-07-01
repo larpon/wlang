@@ -1632,11 +1632,11 @@ fn (mut c Cat) comptime_eval_block_to_literal(mut code_ast ast.AST, result_expr 
 	result_pos := result.pos_bug()
 	inferred := c.infer_type_from_expr(code_ast, ScopeKey.from_id(code_ast.scope_id),
 		result) or {
-		return error('(${@FILE_LINE}) cannot infer type for `\$if`-expression branch result: ${err.msg()}')
+		return error('(${@FILE_LINE}) cannot infer type for `\$if` expression branch result: ${err.msg()}')
 	}
 	mut final_type := c.resolve_type(inferred, ScopeKey.from_id(code_ast.scope_id)).default_type()
 	if final_type !is types.Primitive {
-		return error('(${@FILE_LINE}) `\$if` expression branches with intermediate statements must produce a primitive value (got `${final_type.debug()}`); use `\$run` for non-primitive comptime evaluation')
+		return error('(${@FILE_LINE}) `\$if` expression branches with intermediate statements must produce a primitive value (got `${final_type.debug()}`). Use `\$run` for complex comptime evaluations. Transferring heap allocated objects and pointers is not supported, though')
 	}
 	prim := final_type as types.Primitive
 
