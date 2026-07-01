@@ -250,13 +250,16 @@ c := 'line one\nline two'
 Strings are immutable. `s.len` gives the length (a `u32`), and `s.str` is the raw (C style,
 NULL terminated) byte pointer.
 
-W has no `${}` interpolation yet (WIP). Build strings with `+`. The `+` operator turns non-string operands
-into their string form automatically:
+Strings support `${...}` interpolation.
 
 ```w
 n := 42
-println('the answer is ' + n) // the answer is 42
+name := 'W'
+println('the answer is ${n}, from ${name}') // the answer is 42, from W
+println('next is ${n + 1}')                 // next is 43
 ```
+
+W does not support concatenating strings with `+`.
 
 Common string methods (some take a trailing allocator, see
 [Memory management](#memory-management)):
