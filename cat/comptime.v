@@ -1544,7 +1544,7 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !(
 			v.run(closure) or {
 				return error('(${@FILE_LINE}) comptime (`\$run`) execution "${closure.fun.name}" failed: ${err.msg()}')
 			}
-
+			// TODO: add support for more return types
 			if fn_return_type := fn_type.return_type {
 				if fn_return_type is types.String {
 					s := v.stack_last_popped().string()
@@ -1555,7 +1555,7 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !(
 					})
 					return lit, types.Type(fn_return_type)
 				}
-				return_type := fn_return_type as types.Primitive // TODO: add support for more
+				return_type := fn_return_type as types.Primitive
 				lit := bytecode_value_to_basic_lit(mut code_ast, return_type, v.stack_last_popped(),
 					expr.pos) or {
 					return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" return type unsupported: ${err.msg()}')
