@@ -547,7 +547,7 @@ fn (mut c Cat) gen_decls_str(mut sb strings.Builder, body []ast.StmtId, decl_ast
 		stmt := decl_ast.stmt(sid)
 		match stmt {
 			ast.UnionOrStructDeclStmt {
-				if !w.is_builtin_type_ident(stmt.ident) {
+				if !w.is_builtin_type_ident(stmt.ident) && !stmt.attributes.has(w.c_attr_foreign) {
 					c.gen_struct_str(mut sb, stmt.ident, stmt.fields, scope_key, stmt.is_union)
 					c.gen_value_array_str(mut sb, stmt.ident, scope_key)
 

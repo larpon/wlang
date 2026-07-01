@@ -166,6 +166,12 @@ pub fn (mut p Parser) type() types.Type {
 				scope_id: '${w.c_global_ident}.${mod_alias}'
 				ident:    ident
 			}
+		} else if _ := p.foreign_type_lib(p.facts.cur_scope_id(), type_ident.lexeme) {
+			// `@[foreign: <lib>]` to accept C type names (with e.g. lowercase)
+			return types.Deferred{
+				scope_id: p.facts.cur_scope_id()
+				ident:    type_ident.lexeme
+			}
 		} else {
 			primitive_type = w.Type.from(type_ident.lexeme) or {
 				return p.error_type('(${@FILE_LINE}) primitive type conversion of "${type_ident.lexeme}" failed.',

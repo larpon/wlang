@@ -163,6 +163,42 @@ fn (mut p Parser) take_attributes() [4]ast.Attribute {
 	return out
 }
 
+// register_foreign_type registers a type `ident` for `@[foreign: <lib>]`, used for C interop.
+fn (mut p Parser) register_foreign_type(ident string) {
+	if !p.state.attributes.has(w.c_attr_foreign) {
+		return
+	}
+	mut lib := ''
+	for a in p.state.attributes {
+		if a.ident == w.c_attr_foreign && a.value != ast.c_nothing {
+			v := p.ast.expr(a.value)
+			if v is ast.IdentExpr {
+				lib = v.value
+			}
+			break
+		}
+	}
+	p.foreign_type_idents['${p.facts.cur_scope_id()}.${ident}'] = lib
+}
+
+fn (p &Parser) foreign_type_lib(scope_id string, ident string) ?string {
+	mut s := scope_id
+	for {
+		if lib := p.foreign_type_idents['${s}.${ident}'] {
+			return lib
+		}
+		if !s.contains('.') {
+			break
+		}
+		s = s.all_before_last('.')
+	}
+	return none
+}
+
+fn (mut p Parser) is_type_ident(ident string) bool {
+	return w.is_type_ident(ident) || p.foreign_type_lib(p.facts.cur_scope_id(), ident) != none
+}
+
 @[params]
 pub struct BlockStmtConfig {
 	is_scoped bool = true // == false; will act as a collection of statements, useful for reuse
@@ -971,6 +1007,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.StmtId {
 			pos: p.cur().pos()
 		)
 	}
+	p.register_foreign_type(ident) // `@[foreign: <lib>] struct <c_name>` for e.g. C lowercase names
 
 	p.expect(.lcbr) or {
 		return p.error_stmt('(${@FILE_LINE}) error parsing start of struct declaration statement body ${err.msg()}',
@@ -1226,6 +1263,7 @@ pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
 			pos: p.cur().pos()
 		)
 	}
+	p.register_foreign_type(ident) // `@[foreign: <lib>] enum <c_name>` for e.g. C lowercase names
 
 	// Parse optional `as <type>`
 	mut as_type := w.Type.int

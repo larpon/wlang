@@ -88,9 +88,10 @@ mut:
 	//
 	state State
 pub mut:
-	ast    ast.AST
-	facts  &Facts = unsafe { nil }
-	errors []w.WError
+	ast                 ast.AST
+	facts               &Facts = unsafe { nil }
+	errors              []w.WError
+	foreign_type_idents map[string]string // for `@[foreign: <lib>]`
 }
 
 pub fn (mut p Parser) free() {

@@ -276,7 +276,7 @@ pub fn (mut p Parser) ident_expr() ast.ExprId {
 		scope_id: p.facts.cur_scope_id()
 	}
 
-	if w.is_type_ident(ident) && p.peek(1).kind == .lcbr {
+	if p.is_type_ident(ident) && p.peek(1).kind == .lcbr {
 		return p.union_or_struct_init_expr()
 	}
 	// NOTE: `<mod>.<Type>{...}` module struct init
@@ -1098,7 +1098,7 @@ pub fn (mut p Parser) union_or_struct_init_expr() ast.ExprId {
 			pos: start_pos
 		)
 	}
-	if !w.is_type_ident(ident.lexeme) {
+	if !p.is_type_ident(ident.lexeme) {
 		return p.error_expr('(${@FILE_LINE}) expected a type identifier in init expression',
 			pos: start_pos
 		)

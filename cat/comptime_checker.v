@@ -126,14 +126,15 @@ fn (mut c Cat) check_comptime_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 		}
 		ast.UnionOrStructDeclStmt {
 			kind := if stmt.is_union { w.c_keyword_union_ident } else { w.c_keyword_struct_ident }
-			c.check_type_decl_case(mut code_ast, kind, stmt.ident, stmt.pos)
+			c.check_type_decl_case(mut code_ast, kind, stmt.ident, stmt.pos, stmt.attributes.has(w.c_attr_foreign))
 		}
 		ast.EnumDeclStmt {
-			c.check_type_decl_case(mut code_ast, w.c_keyword_enum_ident, stmt.ident, stmt.pos)
+			c.check_type_decl_case(mut code_ast, w.c_keyword_enum_ident, stmt.ident, stmt.pos,
+				false)
 		}
 		ast.AliasDeclStmt {
 			c.check_type_decl_case(mut code_ast, w.c_keyword_alias_ident, stmt.ident,
-				stmt.pos)
+				stmt.pos, false)
 		}
 		ast.BlockStmt {
 			c.check_comptime_body(mut code_ast, stmt.body)
@@ -268,11 +269,15 @@ fn (c &Cat) check_import_name_length(mut code_ast ast.AST, stmt ast.CompTimeStmt
 
 // check_type_decl_case checks for PascalCase names of complex types (struct, union, enum, alias etc.).
 // lowercase names are only accepted if the type is from the W `builtin` module.
-fn (c &Cat) check_type_decl_case(mut code_ast ast.AST, kind string, ident string, pos w.Pos) {
+fn (c &Cat) check_type_decl_case(mut code_ast ast.AST, kind string, ident string, pos w.Pos, is_foreign bool) {
 	if c.is_input_from_builtin(pos.input_id) {
 		return
 	}
 	if w.is_complex_type_ident(ident) {
+		return
+	}
+	// `@[foreign: <lib>]`
+	if is_foreign {
 		return
 	}
 
