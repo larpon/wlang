@@ -106,6 +106,16 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId, mu
 			}
 			ast.ForStmt {
 				c.rewrite_map_block(mut code_ast, stmt.body, mut counter)
+				if stmt.style == .for && c.expr_has_map_ops(code_ast, stmt.incr) {
+					c.error_type(mut code_ast, '(${@FILE_LINE}) currently map operations in a `for` loop increment is not supported. Increment in the loop body for now',
+						pos: stmt.pos
+					)
+				}
+				if stmt.style in [.while, .for] && c.expr_has_map_ops(code_ast, stmt.cond) {
+					new_body << c.rewrite_for_cond_map_stmts(mut code_ast, stmt_id, stmt, mut
+						counter)
+					continue
+				}
 				new_body << stmt_id
 			}
 			ast.BlockStmt {
@@ -194,6 +204,9 @@ fn (mut c Cat) extract_map_reads(mut code_ast ast.AST, expr_id ast.ExprId, scope
 		ast.CastExpr {
 			stmts << c.extract_map_reads(mut code_ast, expr.expr, scope_id, mut counter)
 		}
+		ast.GroupExpr {
+			stmts << c.extract_map_reads(mut code_ast, expr.expr, scope_id, mut counter)
+		}
 		ast.AssignExpr {
 			stmts << c.extract_map_reads(mut code_ast, expr.right, scope_id, mut counter)
 		}
@@ -202,9 +215,84 @@ fn (mut c Cat) extract_map_reads(mut code_ast ast.AST, expr_id ast.ExprId, scope
 				stmts << c.extract_map_reads(mut code_ast, a, scope_id, mut counter)
 			}
 		}
+		ast.IfExpr {
+			stmts << c.extract_map_reads(mut code_ast, expr.cond, scope_id, mut counter)
+			for ei in expr.elseif {
+				stmts << c.extract_map_reads(mut code_ast, ei.cond, scope_id, mut counter)
+			}
+			c.rewrite_map_in_if_expr(mut code_ast, expr, mut counter)
+		}
 		else {}
 	}
 	return stmts
+}
+
+// rewrite_map_in_if_expr rewrites map syntax in the `if/else if/else` body of `expr`.
+fn (mut c Cat) rewrite_map_in_if_expr(mut code_ast ast.AST, expr ast.IfExpr, mut counter &int) {
+	mut branches := []ast.StmtId{cap: 1 + expr.elseif.len + 1}
+	if expr.body != ast.c_nothing {
+		branches << expr.body
+	}
+	for ei in expr.elseif {
+		if ei.body != ast.c_nothing {
+			branches << ei.body
+		}
+	}
+	if expr.else != ast.c_nothing {
+		branches << expr.else
+	}
+	c.rewrite_map_stmts(mut code_ast, mut branches, mut counter)
+}
+
+// expr_has_map_ops returns `true` if `expr_id` contains map desugared syntax.
+fn (c &Cat) expr_has_map_ops(code_ast &ast.AST, expr_id ast.ExprId) bool {
+	if expr_id == ast.c_nothing {
+		return false
+	}
+	expr := code_ast.expr(expr_id)
+	match expr {
+		ast.MapInitExpr {
+			return true
+		}
+		ast.IndexExpr {
+			if c.map_type_of(code_ast, expr.left) != none {
+				return true
+			}
+			return c.expr_has_map_ops(code_ast, expr.left)
+				|| c.expr_has_map_ops(code_ast, expr.index)
+		}
+		ast.InfixExpr {
+			if expr.operator.kind in [.key_in, .not_in]
+				&& c.map_type_of(code_ast, expr.right) != none {
+				return true
+			}
+			return c.expr_has_map_ops(code_ast, expr.left)
+				|| c.expr_has_map_ops(code_ast, expr.right)
+		}
+		ast.PrefixExpr {
+			return c.expr_has_map_ops(code_ast, expr.right)
+		}
+		ast.CastExpr {
+			return c.expr_has_map_ops(code_ast, expr.expr)
+		}
+		ast.GroupExpr {
+			return c.expr_has_map_ops(code_ast, expr.expr)
+		}
+		ast.AssignExpr {
+			return c.expr_has_map_ops(code_ast, expr.right)
+		}
+		ast.CallExpr {
+			for a in expr.args {
+				if c.expr_has_map_ops(code_ast, a) {
+					return true
+				}
+			}
+			return false
+		}
+		else {
+			return false
+		}
+	}
 }
 
 fn (mut c Cat) rewrite_map_block(mut code_ast ast.AST, block_id ast.StmtId, mut counter &int) {
@@ -217,6 +305,43 @@ fn (mut c Cat) rewrite_map_block(mut code_ast ast.AST, block_id ast.StmtId, mut 
 			body: nested
 		})
 	}
+}
+
+// rewrite_for_cond_map_stmts rewrites map syntax in `while`/`for` loop conditions.
+fn (mut c Cat) rewrite_for_cond_map_stmts(mut code_ast ast.AST, for_id ast.StmtId, stmt ast.ForStmt, mut counter &int) []ast.StmtId {
+	pos := stmt.pos
+	body_stmt := code_ast.stmt(stmt.body)
+	if body_stmt !is ast.BlockStmt {
+		return [for_id]
+	}
+	block := body_stmt as ast.BlockStmt
+	scope_id := block.scope_id
+
+	mut guard := c.extract_map_reads(mut code_ast, stmt.cond, scope_id, mut counter)
+	neg := ast_not(mut code_ast, stmt.cond, pos)
+	brk := code_ast.make_stmt(ast.BreakStmt{ pos: pos, scope_id: scope_id })
+	brk_block := code_ast.make_stmt(ast.BlockStmt{
+		pos:       pos
+		body:      [brk]
+		is_scoped: false
+		scope_id:  scope_id
+	})
+	if_expr := code_ast.make_expr(ast.IfExpr{ pos: pos, cond: neg, body: brk_block })
+	guard << ast_expr_stmt(mut code_ast, if_expr, pos)
+
+	mut new_body := guard.clone()
+	new_body << block.body
+	code_ast.set_stmt(stmt.body, ast.BlockStmt{
+		...block
+		body: new_body
+	})
+
+	true_lit := ast_literal(mut code_ast, .bool, 'true', pos)
+	code_ast.set_stmt(for_id, ast.ForStmt{
+		...stmt
+		cond: true_lit
+	})
+	return [for_id]
 }
 
 // map_type_of returns the `types.Map` of the variable referenced by `left_id`, or `none`.
@@ -347,12 +472,6 @@ fn (c &Cat) map_key_kind(rt types.Type) int {
 fn (mut c Cat) check_map_kv_types(mut code_ast ast.AST, key_c types.Type, val_c types.Type, pos w.Pos) bool {
 	if key_c.is_ref() {
 		c.error_type(mut code_ast, '(${@FILE_LINE}) map keys of reference type ("${key_c.ident()}") are not supported',
-			pos: pos
-		)
-		return false
-	}
-	if val_c.is_ref() {
-		c.error_type(mut code_ast, '(${@FILE_LINE}) map values of reference type ("${val_c.ident()}") are not supported',
 			pos: pos
 		)
 		return false
@@ -512,7 +631,7 @@ fn (mut c Cat) make_map_get_stmts(mut code_ast ast.AST, x_ident string, idx ast.
 			c.error_type(mut code_ast, err.msg(), pos: pos)
 		}
 
-		casted := ast_cast(mut code_ast, val_c.with_refs(1), ast_ident(mut code_ast, r_ident,
+		casted := ast_cast(mut code_ast, val_c.ref(), ast_ident(mut code_ast, r_ident,
 			scope_id, pos), pos)
 		deref := ast_value_deref(mut code_ast, casted, pos)
 		stmts << ast_decl(mut code_ast, x_ident, deref, scope_id, pos)

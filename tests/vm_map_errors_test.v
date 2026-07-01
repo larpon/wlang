@@ -39,11 +39,11 @@ fn main() { a := [1, 2, 3]; b := 2 in a }
 	asserts.expect_errors(cases)!
 }
 
-fn test_map_reference_values_rejected() {
+fn test_map_reference_keys_rejected() {
 	cases := {
-		'fn main() { x := 1; m := #{1: &x} }': ErrorMatch{
-			error:   '<memory>:1:26: error: (rewrite_map.v:285) map values of reference type ("&int") are not supported
-fn main() { x := 1; m := #{1: &x} }
+		'fn main() { x := 1; m := #{&x: 10} }': ErrorMatch{
+			error:   '<memory>:1:26: error: (rewrite_map.v:473) map keys of reference type ("&int") are not supported
+fn main() { x := 1; m := #{&x: 10} }
                          ~'
 			pass_at: 88
 		}

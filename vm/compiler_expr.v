@@ -1045,7 +1045,8 @@ or how much can be done at run time...')
 			if target.is_ref() {
 				// `&Type(x)`
 				pointee := target.with_refs(target.refs() - 1)
-				if pointee is types.Primitive && pointee.type in w.c_typed_primitives {
+				if pointee is types.Primitive && !pointee.is_ref()
+					&& pointee.type in w.c_typed_primitives {
 					c.emit_op_byte(.cast, u8(pointee.type))
 					c.emit_byte(1)
 				} else if pointee is types.Void {
