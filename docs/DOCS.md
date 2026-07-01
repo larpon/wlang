@@ -744,13 +744,15 @@ upper := name.to_upper(my_allocator)
 
 `$import mem` gives you:
 
-- `mem.Allocator` - the allocator struct (`@[params]`, so it can be passed as named args or left
-  out).
+- `mem.Allocator` - the allocator struct.
 - `mem.default_allocator()` - the default allocator.
-- `mem.make_allocator(proc, user_data)` - build a custom allocator.
+- `mem.make_allocator(on_alloc: proc, user_data: ..., label: ...)` - build a custom allocator.
+- `mem.malloc`, `mem.free`, `mem.realloc` - raw heap allocation you own and free yourself.
 - `mem.memcpy`, `mem.memmove`, `mem.memset`, `mem.memcmp` - raw memory ops.
-- `mem.Arena` - a bump allocator. `mem.make_arena(cap)` reserves a block, `arena.allocator()` gives
-  an `Allocator` view, `arena.reset()` reuses it and `arena.free()` frees it.
+- `mem.Arena` - a bump allocator. `mem.make_arena(cap)` reserves a block,
+  `arena.allocator()` returns an `Allocator`, `arena.reset()` reuses it and `arena.free()` frees it.
+  Pass `mem.make_arena(cap, alloc_fn: my_alloc, label: 'scratch')` to control what allocates the backing buffer
+  and what label to use for debugging.
 
 ```w
 $import mem

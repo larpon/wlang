@@ -9,7 +9,7 @@ fn show_char(p &char) string {
 }
 
 fn main() {
-	raw := mem.c_malloc(1)
+	raw := mem.malloc(1)
 	raw[0] = 7
 
 	addr_void := raw.str()
@@ -23,6 +23,6 @@ fn main() {
 	b :: u8(200)
 	assert b.str() == '200'
 
-	mem.c_free(raw)
+	mem.free(raw)
 	println('ok')
 }

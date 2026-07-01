@@ -1,7 +1,7 @@
 $import mem
 
 fn main() {
-	raw := mem.c_malloc(4)
+	raw := mem.malloc(4)
 	raw[0] = 0
 	raw[1] = 0
 	raw[2] = 0
@@ -13,5 +13,5 @@ fn main() {
 	assert raw[0] == 1
 	*cnt = 42
 	assert *cnt == 42
-	mem.c_free(raw)
+	mem.free(raw)
 }

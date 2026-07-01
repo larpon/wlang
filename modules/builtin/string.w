@@ -58,7 +58,7 @@ fn (s string) at(i int) u8 {
 // Example: `'1'.int() == 1`
 // NOTE: Base is implied by the prefix (`0x`, `0o`, `0b`, leading `0`)
 fn (s string) int() int {
-	return int(strconv.common_parse_int(s, 0, 32, false, false))
+	return int(strconv.common_parse_int(s, 0, 32, false, false) or { 0 })
 }
 
 // index_u8 returns the index of the first `c` in `s`, or `-1` if absent.

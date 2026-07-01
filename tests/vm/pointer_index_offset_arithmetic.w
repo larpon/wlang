@@ -2,7 +2,7 @@ $import mem
 
 fn main() {
 	// Index with computed offsets
-	ptr := mem.c_malloc(8)
+	ptr := mem.malloc(8)
 	i := 0
 	for i < 8 {
 		ptr[i] = i + 65 // A=65, B=66, ...
@@ -17,5 +17,5 @@ fn main() {
 	idx := 5
 	assert ptr[idx] == 70 // F
 
-	mem.c_free(ptr)
+	mem.free(ptr)
 }

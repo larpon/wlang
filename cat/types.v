@@ -1569,7 +1569,8 @@ fn (c &Cat) resolve_call_fn_type(code_ast &ast.AST, call ast.CallExpr) ?types.Fn
 		}
 		ast.MemberExpr {
 			left := code_ast.expr(callee.left)
-			if left is ast.IdentExpr && left.value in c.facts.stats.all_imports {
+			if left is ast.IdentExpr
+				&& (left.value in c.facts.stats.all_imports || left.value in c.facts.modules) {
 				mut mod_scope_id := '${w.c_global_ident}.${left.value}'
 				if module_ := c.facts.modules[left.value] {
 					mod_scope_id = module_.scope_id

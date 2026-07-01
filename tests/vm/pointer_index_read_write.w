@@ -2,7 +2,7 @@ $import mem
 
 fn main() {
 	// Write then read back
-	ptr := mem.c_malloc(4)
+	ptr := mem.malloc(4)
 	ptr[0] = 10
 	ptr[1] = 20
 	ptr[2] = 30
@@ -22,5 +22,5 @@ fn main() {
 	ptr[0] = 0
 	assert ptr[0] == 0
 
-	mem.c_free(ptr)
+	mem.free(ptr)
 }

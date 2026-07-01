@@ -2,7 +2,7 @@ $import mem
 
 fn main() {
 	// Basic byte write to allocated memory
-	ptr := mem.c_malloc(6)
+	ptr := mem.malloc(6)
 	ptr[0] = 72 // 'H'
 	ptr[1] = 101 // 'e'
 	ptr[2] = 108 // 'l'
@@ -17,5 +17,5 @@ fn main() {
 	assert ptr[4] == 111
 	assert ptr[5] == 0
 
-	mem.c_free(ptr)
+	mem.free(ptr)
 }

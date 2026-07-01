@@ -20,6 +20,26 @@ fn c_realloc(ptr &void, size usize) &void $foreign libc 'realloc'
 // c_free is the raw libc `free`.
 fn c_free(ptr &void) $foreign libc 'free'
 
+// malloc allocates `size` (uninitialized) bytes.
+fn malloc(size usize) &void {
+	return c_malloc(size)
+}
+
+// calloc allocates `num * size` (zero initialized) bytes.
+fn calloc(num usize, size usize) &void {
+	return c_calloc(num, size)
+}
+
+// free releases memory returned by `malloc`/`realloc`.
+fn free(ptr &void) {
+	c_free(ptr)
+}
+
+// realloc grows/shrinks `ptr` to `size` bytes.
+fn realloc(ptr &void, size usize) &void {
+	return c_realloc(ptr, size)
+}
+
 // c_memcpy is the raw libc `memcpy`.
 // C signature: `void *memcpy(void dest, const void src, size_t n);`
 fn c_memcpy(dest &void, src &void, n isize) &void $foreign libc 'memcpy'
@@ -89,13 +109,13 @@ enum AllocatorMode {
 // `user_data` is the (optional) `&void` supplied via `mem.make_allocator(...)`
 //
 // TODO: FIX THIS. IMPORTANT: an AllocatorFn must NOT call `context.allocator.alloc/free/resize` inside its own body.
-// (Will cause a stack overflow). Use the raw libc shims `mem.c_malloc/c_free/c_realloc`
+// (Will cause a stack overflow). Use `mem.malloc/mem.free/mem.realloc`
 alias AllocatorFn = fn (user_data &void, mode AllocatorMode, size u64, ptr &void) &void
 
 $if @d.trace_allocators {
 	@[params]
 	struct Allocator {
-		tag       string = 'unknown'
+		label     string = 'w-unknown'
 		on_alloc  AllocatorFn
 		user_data &void
 	}
@@ -130,7 +150,7 @@ fn __default_allocator_proc(user_data &void, mode AllocatorMode, size u64, ptr &
 fn default_allocator() Allocator {
 	$if @d.trace_allocators {
 		return Allocator{
-			tag:       'default'
+			label:     'w-default'
 			on_alloc:  __default_allocator_proc
 			user_data: nil
 		}
@@ -142,12 +162,29 @@ fn default_allocator() Allocator {
 	}
 }
 
+// AllocatorConfig configures `make_allocator`.
+@[params]
+struct AllocatorConfig {
+	on_alloc  AllocatorFn
+	user_data &void
+	label     string = 'w-custom'
+}
+
 // TODO: make it Allocator.make() instead ...
-// make_allocator constructs an Allocator from a `proc` and `user_data`.
-fn make_allocator(proc AllocatorFn, user_data &void) Allocator {
-	return Allocator{
-		on_alloc:  proc
-		user_data: user_data
+// make_allocator constructs an Allocator from `cfg`.
+fn make_allocator(cfg AllocatorConfig) Allocator {
+	assert cfg.on_alloc != nil
+	$if @d.trace_allocators {
+		return Allocator{
+			label:     cfg.label
+			on_alloc:  cfg.on_alloc
+			user_data: cfg.user_data
+		}
+	} $else {
+		return Allocator{
+			on_alloc:  cfg.on_alloc
+			user_data: cfg.user_data
+		}
 	}
 }
 
@@ -156,13 +193,13 @@ fn make_allocator(proc AllocatorFn, user_data &void) Allocator {
 fn (a Allocator) alloc(size u64) &void {
 	if a.on_alloc == nil {
 		$if @d.trace_allocators {
-			eprint(a.tag)
+			eprint(a.label)
 			eprintln(' alloc use default')
 		}
 		return gc_malloc(usize(size))
 	}
 	$if @d.trace_allocators {
-		eprint(a.tag)
+		eprint(a.label)
 		eprintln(' alloc use on_alloc')
 	}
 	return a.on_alloc(a.user_data, AllocatorMode.alloc, size, nil)
@@ -173,14 +210,14 @@ fn (a Allocator) alloc(size u64) &void {
 fn (a Allocator) free(ptr &void) {
 	if a.on_alloc == nil {
 		$if @d.trace_allocators {
-			eprint(a.tag)
+			eprint(a.label)
 			eprintln(' free use default')
 		}
 		gc_free(ptr)
 		return
 	}
 	$if @d.trace_allocators {
-		eprint(a.tag)
+		eprint(a.label)
 		eprintln(' free use on_alloc')
 	}
 	a.on_alloc(a.user_data, AllocatorMode.free, 0, ptr)
@@ -191,13 +228,13 @@ fn (a Allocator) free(ptr &void) {
 fn (a Allocator) resize(ptr &void, size u64) &void {
 	if a.on_alloc == nil {
 		$if @d.trace_allocators {
-			eprint(a.tag)
+			eprint(a.label)
 			eprintln(' resize use default')
 		}
 		return gc_realloc(ptr, usize(size))
 	}
 	$if @d.trace_allocators {
-		eprint(a.tag)
+		eprint(a.label)
 		eprintln(' resize use on_alloc')
 	}
 	return a.on_alloc(a.user_data, AllocatorMode.resize, size, ptr)
@@ -206,13 +243,13 @@ fn (a Allocator) resize(ptr &void, size u64) &void {
 fn (a Allocator) reset() {
 	if a.on_alloc == nil {
 		$if @d.trace_allocators {
-			eprint(a.tag)
+			eprint(a.label)
 			eprintln(' reset use default')
 		}
 		return
 	}
 	$if @d.trace_allocators {
-		eprint(a.tag)
+		eprint(a.label)
 		eprintln(' reset use on_alloc')
 	}
 	a.on_alloc(a.user_data, AllocatorMode.reset, 0, nil)
@@ -221,11 +258,13 @@ fn (a Allocator) reset() {
 c_arena_alignment :u64: 16
 
 struct Arena {
-	base     &void
-	offset   u64
-	cap      u64
-	last_off u64
-	last_ptr &void
+	base      &void
+	offset    u64
+	cap       u64
+	last_off  u64
+	last_ptr  &void
+	user_data &void
+	label     string
 }
 
 fn __align_up(n u64, a u64) u64 {
@@ -279,21 +318,31 @@ fn __arena_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &void 
 	}
 }
 
-fn make_arena(cap u64) Arena {
-	buf := c_malloc(usize(cap))
+@[params]
+struct ArenaConfig {
+	alloc_fn  fn (usize) &void = malloc
+	user_data &void
+	label     string = 'w-arena'
+}
+
+// make_arena allocates a `cap` sized arena buffer via `cfg.alloc_fn`.
+fn make_arena(cap u64, cfg ArenaConfig) Arena {
+	buf := cfg.alloc_fn(usize(cap))
 	return Arena{
-		base:     buf
-		offset:   0
-		cap:      cap
-		last_off: 0
-		last_ptr: nil
+		base:      buf
+		offset:    0
+		cap:       cap
+		last_off:  0
+		last_ptr:  nil
+		user_data: cfg.user_data
+		label:     cfg.label
 	}
 }
 
 fn (ar &Arena) allocator() Allocator {
 	$if @d.trace_allocators {
 		return Allocator{
-			tag:       'arena'
+			label:     ar.label
 			on_alloc:  __arena_proc
 			user_data: ar
 		}
@@ -328,22 +377,26 @@ c_temp_arena_cap :u64: 1048576 // 1 MiB
 
 fn new_temp_arena() &Arena {
 	$if @backend.c {
-		// 64 is a fixed upper bound on the 5-field `Arena` struct (at most 40 bytes); using a literal
-		// here avoids `$sizeof`, which recurses when evaluated while the `mem` module itself compiles.
-		ar :: &Arena(c_malloc(usize(64)))
+		// 96 is a fixed upper bound on the 7-field `Arena` struct (at most 64 bytes)
+		// TODO: using a literal here avoids `$sizeof`, which recurses when evaluated while the `mem` module itself compiles...
+		ar :: &Arena(malloc(usize(96)))
 		ar.base = nil
 		ar.offset = 0
 		ar.cap = 0
 		ar.last_off = 0
 		ar.last_ptr = nil
+		ar.user_data = nil
+		ar.label = 'w-temp-arena'
 		return ar
 	} $else {
 		ar :: &Arena{
-			base:     nil
-			offset:   0
-			cap:      0
-			last_off: 0
-			last_ptr: nil
+			base:      nil
+			offset:    0
+			cap:       0
+			last_off:  0
+			last_ptr:  nil
+			user_data: nil
+			label:     'w-temp-arena'
 		}
 		return ar
 	}
@@ -388,7 +441,7 @@ fn default_temp_allocator() Allocator {
 	ar :: new_temp_arena()
 	$if @d.trace_allocators {
 		return Allocator{
-			tag:       'temp-arena'
+			label:     'w-default-temp-arena'
 			on_alloc:  __temp_allocator_proc
 			user_data: ar
 		}

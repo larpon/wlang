@@ -6,18 +6,18 @@ fn tracker_proc(user_data &void, mode mem.AllocatorMode, size u64, ptr &void) &v
 		cnt[0] = cnt[0] + 1
 	}
 	if mode == mem.AllocatorMode.alloc {
-		return mem.c_malloc(usize(size))
+		return mem.malloc(usize(size))
 	}
 	if mode == mem.AllocatorMode.resize {
-		return mem.c_realloc(ptr, usize(size))
+		return mem.realloc(ptr, usize(size))
 	}
-	mem.c_free(ptr)
+	mem.free(ptr)
 	return nil
 }
 
 fn make_tracked_arr(counter &void) []int {
 	push_context {
-		context.allocator = mem.make_allocator(tracker_proc, counter)
+		context.allocator = mem.make_allocator(on_alloc: tracker_proc, user_data: counter)
 		arr := []int{}
 		arr << 1
 		arr << 2
@@ -27,7 +27,7 @@ fn make_tracked_arr(counter &void) []int {
 }
 
 fn main() {
-	counter := mem.c_malloc(1)
+	counter := mem.malloc(1)
 	counter[0] = 0
 
 	arr := make_tracked_arr(counter)
@@ -50,5 +50,5 @@ fn main() {
 	outside :: counter[0]
 	assert outside > inside
 
-	mem.c_free(counter)
+	mem.free(counter)
 }

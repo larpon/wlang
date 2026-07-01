@@ -1,7 +1,7 @@
 $import mem
 
 fn main() {
-	p := mem.c_malloc(8)
+	p := mem.malloc(8)
 
 	a := u64(p)
 	b := u64(p)
@@ -18,6 +18,6 @@ fn main() {
 	q[0] = 65
 	assert q[0] == u8(65)
 
-	mem.c_free(p)
+	mem.free(p)
 	println('ok')
 }

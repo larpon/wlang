@@ -4,12 +4,12 @@ $import mem
 
 fn pool_proc(ud &void, mode mem.AllocatorMode, size u64, ptr &void) &void {
 	if mode == mem.AllocatorMode.alloc {
-		return mem.c_malloc(usize(size))
+		return mem.malloc(usize(size))
 	}
 	if mode == mem.AllocatorMode.resize {
-		return mem.c_realloc(ptr, usize(size))
+		return mem.realloc(ptr, usize(size))
 	}
-	mem.c_free(ptr)
+	mem.free(ptr)
 	return nil
 }
 
@@ -21,7 +21,7 @@ fn main() {
 
 	// 'pool'
 	pool :: mem.Allocator{
-		tag:       'pool'
+		label:     'pool'
 		on_alloc:  pool_proc
 		user_data: nil
 	}
