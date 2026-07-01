@@ -289,7 +289,7 @@ fn test_wflags_env() {
 }
 
 struct DefineOutputCase {
-	file    string   // `.w` file under tests/cmd/w/defines/ (paired with a `.txt`)
+	file    string   // `.w` file under tests/cmd/wlang/defines/ (paired with a `.txt`)
 	defines []string // e.g. ['-d', 'trace_allocators']
 }
 
@@ -302,7 +302,7 @@ const c_define_output_cases = [
 
 fn test_defines_output() {
 	w_bin := build_w()
-	defines_dir := os.join_path(os.real_path(@DIR), 'w', 'defines')
+	defines_dir := os.join_path(os.real_path(@DIR), 'wlang', 'defines')
 
 	cased_files := c_define_output_cases.map(it.file)
 	w_files := os.walk_ext(defines_dir, '.w')

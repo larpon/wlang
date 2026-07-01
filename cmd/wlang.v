@@ -134,12 +134,12 @@ fn main() {
 	if is_run {
 		// The input (file or code string) is the arg right after `run` and can not, currently, start with `-`.
 		if ri + 1 >= raw.len {
-			eprintln('`w run` requires a file or code argument. Usage: w <flags> run <file.w> [args]')
+			eprintln('`wlang run` requires a file or code argument. Usage: wlang <flags> run <file.w> [args]')
 			exit(64) // "Command-line usage error"
 		}
 		file_path_or_code = raw[ri + 1]
 		if file_path_or_code.starts_with('-') {
-			eprintln('flags must appear before `run`; found `${file_path_or_code}` after `run`. Usage: w <flags> run <file.w> [args]')
+			eprintln('flags must appear before `run`; found `${file_path_or_code}` after `run`. Usage: wlang <flags> run <file.w> [args]')
 			exit(64) // "Command-line usage error"
 		}
 		program_args = raw[ri + 2..].clone()
@@ -149,7 +149,7 @@ fn main() {
 			return
 		}
 		if !opt.interpret {
-			eprintln('use `w run <file.w>` to build and run W programs')
+			eprintln('use `wlang run <file.w>` to build and run W programs')
 			exit(64) // "Command-line usage error"
 		}
 		file_path_or_code = opt.paths[0]
@@ -207,10 +207,10 @@ fn main() {
 		}
 	} else {
 		if !opt.interpret && file_path_or_code.ends_with('.w') {
-			eprintln('It looks like you are trying to compile a file that does not exist. Use `w -e` to force W into interpreter mode')
+			eprintln('It looks like you are trying to compile a file that does not exist. Use `wlang -e` to force W into interpreter mode')
 			exit(1)
 		}
-		mut arg_list := ['w']
+		mut arg_list := ['wlang']
 		arg_list << program_args
 		defines['__w_args'] = arg_list.join('\n')
 		w_in := w.Input{
@@ -333,7 +333,7 @@ fn build_c(input w.Input, config CConfig) !string {
 		}
 	}
 	mut defs := config.defines.clone()
-	prog_name := if input.type == .file { input.source } else { 'w' }
+	prog_name := if input.type == .file { input.source } else { 'wlang' }
 	mut arg_list := [prog_name]
 	arg_list << config.program_args
 	defs['__w_args'] = arg_list.join('\n')
@@ -457,7 +457,7 @@ fn load_bc(in_uri string, config VMConfig) ! {
 	}
 }
 
-// fmt_cmd implements `w fmt [-w] <file.w | dir | . | ..> ...`.
+// fmt_cmd implements `wlang fmt [-w] <file.w | dir | . | ..> ...`.
 fn fmt_cmd(args []string) ! {
 	mut write := false
 	mut paths := []string{}
@@ -467,7 +467,7 @@ fn fmt_cmd(args []string) ! {
 				write = true
 			}
 			'-h', '--help' {
-				println('Usage: w fmt [-w] <file.w | dir | . | ..> ...')
+				println('Usage: wlang fmt [-w] <file.w | dir | . | ..> ...')
 				return
 			}
 			else {
@@ -476,7 +476,7 @@ fn fmt_cmd(args []string) ! {
 		}
 	}
 	if paths.len == 0 {
-		return error('no input paths given. Usage: w fmt [-w] <file.w | dir | . | ..> ...')
+		return error('no input paths given. Usage: wlang fmt [-w] <file.w | dir | . | ..> ...')
 	}
 	mut files := []string{}
 	for path in paths {

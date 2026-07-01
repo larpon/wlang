@@ -17,7 +17,7 @@ fn strip_wfmt_header_comment(content string) string {
 	return content
 }
 
-fn test_cmd_w_fmt_output() {
+fn test_cmd_wlang_fmt_output() {
 	w_bin := build.w(name: 'w_for_fmt_output_tests') or { panic(err) }
 
 	w_files := os.walk_ext(c_fmt_tests_path, '.w')
@@ -33,7 +33,7 @@ fn test_cmd_w_fmt_output() {
 		expected := os.read_file(txt_file) or { panic('${txt_file}: ${err.msg()}') }
 
 		if !content.trim_space().starts_with(c_wfmt_off_header) {
-			errs << '${os.file_name(w_file)}: fixtures must start with "${c_wfmt_off_header}" (so a repo-wide `w fmt -w .` leaves them untouched)'
+			errs << '${os.file_name(w_file)}: fixtures must start with "${c_wfmt_off_header}" (so a repo-wide `wlang fmt -w .` leaves them untouched)'
 			continue
 		}
 
@@ -41,7 +41,7 @@ fn test_cmd_w_fmt_output() {
 		if prot.exit_code != 0 {
 			errs << '${os.file_name(w_file)}: protection run exit ${prot.exit_code}\n${prot.output}'
 		} else if prot.output != content {
-			errs << '${os.file_name(w_file)}: `w fmt` (no `-w`) modified a `// w:fmt off` test case\n  expected:\n${content}\n  actual:\n${prot.output}'
+			errs << '${os.file_name(w_file)}: `wlang fmt` (no `-w`) modified a `// w:fmt off` test case\n  expected:\n${content}\n  actual:\n${prot.output}'
 		}
 
 		tmp := os.join_path(os.temp_dir(), 'w_fmt_${os.file_name(w_file)}')
@@ -94,7 +94,7 @@ fn test_cmd_w_fmt_output() {
 	}
 }
 
-fn test_cmd_w_fmt_write_mode() {
+fn test_cmd_wlang_fmt_write_mode() {
 	w_bin := build.w(name: 'w_for_fmt_output_tests') or { panic(err) }
 
 	w_file := os.join_path(c_fmt_tests_path, 'script', 'decls.w')

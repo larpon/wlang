@@ -1,4 +1,4 @@
-cmd/w
+cmd/wlang
 libSDL*.so*
 libSDL*.dll*
 *bytehound*

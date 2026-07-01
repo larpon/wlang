@@ -3,10 +3,10 @@ V ?= v
 .PHONY: all prod clean
 
 all:
-	$(V) -gc none cmd/w.v -o cmd/w
+	$(V) -gc none cmd/wlang.v -o cmd/wlang
 
 prod:
-	$(V) -gc none -prod cmd/w.v -o cmd/w
+	$(V) -gc none -prod cmd/wlang.v -o cmd/wlang
 
 clean:
-	rm -f cmd/w cmd/fmt
+	rm -f cmd/wlang cmd/fmt

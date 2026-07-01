@@ -1,4 +1,4 @@
-// Run with `-d trace_allocators` (see `cmd_w_defines_test.v`).
+// Run with `-d trace_allocators` (see `cmd_wlang_defines_test.v`).
 // TODO: make W wtest: like directive like V has someday??
 $import mem
 

@@ -17,7 +17,7 @@ pub:
 }
 
 // host_64 is the default for a 64-bit host (LP64-ish: pointer/isize/usize/i64 = 8 bytes, `int`/`i32` = 4, natural alignment).
-// It matches, or should match the V/C layout `cmd/w` is built against.
+// It matches, or should match the V/C layout `cmd/wlang` is built against.
 // Others are:
 // - ILP32 (32-bit Unix/Windows?)
 // - LP64  (64-bit Unix/macOS) <- host_64 is this

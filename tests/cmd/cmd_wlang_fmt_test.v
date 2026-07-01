@@ -4,11 +4,11 @@ import w.build
 const c_repo_root = os.real_path(@VMODROOT)
 
 const c_w_fmt_ignore_dir = [
-	'tests/cmd/w/errors',
+	'tests/cmd/wlang/errors',
 	'tests/errors',
 ]
 
-// List of files relative to the project root that `w fmt` does not (yet) formats identical to how the file is at this
+// List of files relative to the project root that `wlang fmt` does not (yet) formats identical to how the file is at this
 // point in time. A file may be in this list simply because it is not yet formatted - but it may also be here because
 // the formatter breaks or mis-formats the file. It is WIP and a goal to bring this list to zero so the complete repo
 // can be formatted in one go.
@@ -57,7 +57,7 @@ fn test_repo_w_files_format_clean() {
 	}
 
 	if unexpected.len > 0 {
-		eprintln('[fmt] ${unexpected.len} file(s) changed by `w fmt` but missing from `c_w_fmt_ignore_file`:')
+		eprintln('[fmt] ${unexpected.len} file(s) changed by `wlang fmt` but missing from `c_w_fmt_ignore_file`:')
 		for r in unexpected {
 			eprintln('  ${r}')
 		}

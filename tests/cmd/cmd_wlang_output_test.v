@@ -1,13 +1,13 @@
 import os
 import w.build
 
-const c_tests_path = os.join_path(os.real_path(@DIR), 'w')
+const c_tests_path = os.join_path(os.real_path(@DIR), 'wlang')
 
 fn test_no_stray_w_files_in_cmd_root() {
 	cmd_dir := os.real_path(@DIR)
 	stray := (os.ls(cmd_dir) or { panic(err) }).filter(it.ends_with('.w')
 		&& os.is_file(os.join_path(cmd_dir, it)))
-	assert stray.len == 0, 'stray .w file(s) directly in "tests/cmd/". Move them into tests/cmd/w/: ${stray}'
+	assert stray.len == 0, 'stray .w file(s) directly in "tests/cmd/". Move them into tests/cmd/wlang/: ${stray}'
 }
 
 fn test_cmd_output() {
@@ -15,7 +15,7 @@ fn test_cmd_output() {
 
 	errors_path := os.join_path(c_tests_path, 'errors')
 	errors_backtrace_path := os.join_path(c_tests_path, 'errors_backtrace')
-	// `defines/` tests need specific `-d` flags to run, see `cmd_w_defines_test.v`.
+	// `defines/` tests need specific `-d` flags to run, see `cmd_wlang_defines_test.v`.
 	defines_path := os.join_path(c_tests_path, 'defines')
 	w_files := os.walk_ext(c_tests_path, '.w').filter(!it.starts_with(errors_path)
 		&& !it.starts_with(errors_backtrace_path) && !it.starts_with(defines_path))

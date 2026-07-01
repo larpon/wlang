@@ -24,7 +24,7 @@
 // Examples:
 // v     cmd/export.v -o cmd/export
 // v run cmd/export -o hello_world examples/hello_world.w
-// v run cmd/export -o aos tests/cmd/w/array_of_structs.w
+// v run cmd/export -o aos tests/cmd/wlang/array_of_structs.w
 // v run cmd/export --prod -o breaker --embed-lib=libSDL3.so examples/sdl/sdl_brick_breaker.w
 module main
 
@@ -231,7 +231,7 @@ fn print_usage() {
 	) or { '' }
 	println(doc)
 	println('Examples:')
-	println('  cmd/${c_exe_name} -o aos tests/cmd/w/array_of_structs.w')
+	println('  cmd/${c_exe_name} -o aos tests/cmd/wlang/array_of_structs.w')
 	println('  cmd/${c_exe_name} --prod -o breaker --embed-lib=libSDL3.so examples/sdl/sdl_brick_breaker.w')
 	println('  cmd/${c_exe_name} --prod -o game --embed-payload=assets/level1.png examples/game.w')
 }

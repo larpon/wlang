@@ -32,13 +32,13 @@ println('Hello, World!')
 Save it as `hello.w` and run it:
 
 ```bash
-cmd/w run hello.w
+cmd/wlang run hello.w
 ```
 
 or ... run it directly from a string:
 
 ```bash
-cmd/w -e 'println("Hello, World!")'
+cmd/wlang -e 'println("Hello, World!")'
 ```
 
 A W file may be a *script* ("a list of statements") or it may define a `fn main()` that runs
@@ -58,26 +58,26 @@ Program code does not have this limitation.
 First build the W tool from the V source:
 
 ```bash
-v cmd/w.v -o cmd/w
+v cmd/wlang.v -o cmd/wlang
 ```
 
 Then:
 
 ```bash
 # Run a file (the `run` subcommand is required for files)
-cmd/w run path/to/file.w
+cmd/wlang run path/to/file.w
 
 # Run a file with arguments
-cmd/w run path/to/file.w arg1 arg2
+cmd/wlang run path/to/file.w arg1 arg2
 
 # Run (evaluate) a code string
-cmd/w run '<W code>'
+cmd/wlang run '<W code>'
 # .. same as
-cmd/w -e '<W code>'
+cmd/wlang -e '<W code>'
 
 # Pass compile time defines (W flags go before `run`)
-cmd/w -d flag run path/to/file.w
-cmd/w -d key=value run path/to/file.w
+cmd/wlang -d flag run path/to/file.w
+cmd/wlang -d key=value run path/to/file.w
 ```
 
 ## Comments
@@ -830,8 +830,8 @@ These only run/execute during compilation and are removed from the final program
 Pass values into a build with `-d`:
 
 ```bash
-cmd/w -d debug run file.w          # @d.debug is "true"
-cmd/w -d level=3 run file.w        # @d.level is "3"
+cmd/wlang -d debug run file.w          # @d.debug is "true"
+cmd/wlang -d level=3 run file.w        # @d.level is "3"
 ```
 
 Read them with `@d.debug`, `@d.level`, and so on.
@@ -839,7 +839,7 @@ Read them with `@d.debug`, `@d.level`, and so on.
 You can also set flags through the `WFLAGS` environment variable:
 
 ```bash
-WFLAGS="-d debug" cmd/w run file.w
+WFLAGS="-d debug" cmd/wlang run file.w
 ```
 
 ## Calling C functions (FFI)

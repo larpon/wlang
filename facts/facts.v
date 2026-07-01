@@ -415,7 +415,7 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 			t, _ := f.find_type(end, ScopeKey.from_id(s_id), config)
 			if t != none {
 				if t is types.Struct {
-					// NOTE: `v -d trace_facts -d dump_source run cmd/w.v 'struct Struct{f1 int = 42}; fn (s Struct) m1() int { return s.f1 }; st :: Struct{}; st.f1; st.m1()'`
+					// NOTE: `v -d trace_facts -d dump_source run cmd/wlang.v 'struct Struct{f1 int = 42}; fn (s Struct) m1() int { return s.f1 }; st :: Struct{}; st.f1; st.m1()'`
 					mut ff := unsafe { f }
 					if t.has_field(ident) {
 						$if trace_find_ident ? {

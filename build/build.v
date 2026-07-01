@@ -5,7 +5,7 @@ module build
 import os
 import w.vxt
 
-const c_w_source = os.join_path(os.real_path(@VMODROOT), 'cmd', 'w.v')
+const c_w_source = os.join_path(os.real_path(@VMODROOT), 'cmd', 'wlang.v')
 
 @[params]
 pub struct Config {
@@ -15,7 +15,7 @@ pub:
 	vflags     []string
 }
 
-// w builds `cmd/w.v` and returns the absolute path of the produced executable
+// w builds `cmd/wlang.v` and returns the absolute path of the produced executable
 pub fn w(config Config) !string {
 	if config.name == '' {
 		return error('`${@MOD}.${@FN}` requires a non-empty `name`')

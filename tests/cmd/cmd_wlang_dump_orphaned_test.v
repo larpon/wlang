@@ -8,7 +8,7 @@ fn test_w_v_compiles_with_dump_orphaned_and_emits_report() {
 	w_bin := build.w(name: 'w_dump_orphaned_test', vflags: ['-d', 'dump_orphaned']) or {
 		panic(err)
 	}
-	eprintln('[OK] cmd/w.v compiled with -d dump_orphaned')
+	eprintln('[OK] cmd/wlang.v compiled with -d dump_orphaned')
 
 	cmd := '"${w_bin}" -e "${c_script}"'
 	res := os.execute(cmd)

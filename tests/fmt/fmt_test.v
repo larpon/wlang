@@ -35,7 +35,7 @@ fn test_fmt_files() {
 			panic('${os.file_name(w_file)}: missing matching .txt file')
 		}
 		w_content := os.read_file(w_file) or { panic('${w_file}: ${err.msg()}') }
-		assert w_content.trim_space().starts_with(c_wfmt_off_header), '${os.file_name(w_file)}: files must start with "${c_wfmt_off_header}" (so `w fmt -w .` in project root leaves them untouched)'
+		assert w_content.trim_space().starts_with(c_wfmt_off_header), '${os.file_name(w_file)}: files must start with "${c_wfmt_off_header}" (so `wlang fmt -w .` in project root leaves them untouched)'
 		expected := (os.read_file(txt_file) or { panic('${txt_file}: ${err.msg()}') }).trim_right('\n')
 
 		actual := asserts.format_w(strip_wfmt_header_comment(w_content)) or {

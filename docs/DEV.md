@@ -47,15 +47,15 @@ fn (s St) public() int {}
 
 ## Find a simple way to check for VM / C leaks
 
-W programs in `tests/leak` that leaked memory (at commit 13367881c061) when run with a `cmd/w` built with:
-* `v -gc none -o cmd/w_leak_check cmd/w.v`
-* `v -gc none -o cmd/w_leak_prod_check -prod cmd/w.v`
+W programs in `tests/leak` that leaked memory (at commit 13367881c061) when run with a `cmd/wlang` built with:
+* `v -gc none -o cmd/wlang_leak_check cmd/wlang.v`
+* `v -gc none -o cmd/wlang_leak_prod_check -prod cmd/wlang.v`
 
 And then observing memory stats with each W file process in `tests/leak/`, for example:
-* cmd/w_leak_check           run tests/leak/leak_sdl_gameplay.w
-* cmd/w_leak_check      -b c run tests/leak/leak_sdl_gameplay.w
-* cmd/w_leak_prod_check      run tests/leak/leak_sdl_gameplay.w
-* cmd/w_leak_prod_check -b c run tests/leak/leak_sdl_gameplay.w
+* cmd/wlang_leak_check           run tests/leak/leak_sdl_gameplay.w
+* cmd/wlang_leak_check      -b c run tests/leak/leak_sdl_gameplay.w
+* cmd/wlang_leak_prod_check      run tests/leak/leak_sdl_gameplay.w
+* cmd/wlang_leak_prod_check -b c run tests/leak/leak_sdl_gameplay.w
 
 The problem is that the V implementation leaks when VM is compiling/executing etc. so it is hard
 to get exact measurements for the `run` only...
@@ -90,7 +90,6 @@ should be fixed in `fmt`.
 * Reconsider the context not passed by reference in the CAT? It need all that dumb `ensure_context_clone` crap..
 * Let CAT rewrites always pass array and map by-reference to avoid duplicate work in VM / C transpiler?
 * A faster ("less string based") scope / scope_id system ...
-* rename `cmd/w.v` / `cmd/w` to `cmd/wlang`
 * use fixed size arrays for all shorter `in [...` usage cases
 * comptime_top_level has *a lot* in common with the comptime walk functions they Should share logic somehow
 * add tests that verify W can be built with all `-d ...` variants

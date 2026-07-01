@@ -2,13 +2,13 @@ import os
 import strings
 import w.build
 
-const c_backtrace_tests_path = os.join_path(os.real_path(@DIR), 'w', 'errors_backtrace')
+const c_error_tests_path = os.join_path(os.real_path(@DIR), 'wlang', 'errors')
 
-fn test_cmd_errors_backtrace_output() {
-	w_bin := build.w(name: 'w_for_cmd_backtrace_tests') or { panic(err) }
+fn test_cmd_error_output() {
+	w_bin := build.w(name: 'w_for_cmd_error_output_tests') or { panic(err) }
 
-	w_files := os.walk_ext(c_backtrace_tests_path, '.w')
-	assert w_files.len > 0, 'no .w test files found in ${c_backtrace_tests_path}'
+	w_files := os.walk_ext(c_error_tests_path, '.w')
+	assert w_files.len > 0, 'no .w test files found in ${c_error_tests_path}'
 
 	pass_at := 95.0
 	mut errs := []string{}
@@ -21,7 +21,7 @@ fn test_cmd_errors_backtrace_output() {
 			panic('${os.file_name(w_file)}: failed to read .txt file: ${err.msg()}')
 		}
 
-		cmd := '"${w_bin}" --backtrace run "${w_file}"'
+		cmd := '"${w_bin}" run "${w_file}"'
 		res := os.execute(cmd)
 		if res.exit_code == 0 {
 			panic('${os.file_name(w_file)}: expected non-zero exit code but got 0\n${res.output}')

@@ -26,7 +26,7 @@ fn seconds_to_ms(s f32) u64 {
 	return u64(s * 1000.0)
 }
 
-// Override with: cmd/w -d deadline=5.0 examples/sdl/sdl_comptime_click_game_result.w
+// Override with: cmd/wlang -d deadline=5.0 examples/sdl/sdl_comptime_click_game_result.w
 deadline :: $if @d.deadline { @d.deadline } $else { 3.0 }
 deadline_ms :: $run seconds_to_ms(deadline)
 

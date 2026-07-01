@@ -10,7 +10,7 @@ fn test_arguments_picks_up_args() {
 	code := 'fn main() { for a in arguments() { println(a) } }'
 	res := os.execute('"${w_bin}" -e \'${code}\' alpha beta gamma')
 	assert res.exit_code == 0, res.output
-	assert res.output == 'w\nalpha\nbeta\ngamma\n', res.output
+	assert res.output == 'wlang\nalpha\nbeta\ngamma\n', res.output
 }
 
 fn test_arguments_none() {
@@ -48,7 +48,7 @@ fn test_bare_file_without_run_errors() {
 	}
 	res := os.execute('"${w_bin}" "${w_file}"')
 	assert res.exit_code != 0, 'expected non-zero exit for bare file invocation, got:\n${res.output}'
-	assert res.output.contains('use `w run <file.w>` to build and run W programs'), res.output
+	assert res.output.contains('use `wlang run <file.w>` to build and run W programs'), res.output
 }
 
 fn test_flags_after_run_error() {
@@ -73,5 +73,5 @@ fn test_dash_program_args_after_input_pass_through() {
 	code := 'fn main() { for a in arguments() { println(a) } }'
 	res := os.execute('"${w_bin}" run \'${code}\' --verbose -x foo')
 	assert res.exit_code == 0, res.output
-	assert res.output == 'w\n--verbose\n-x\nfoo\n', res.output
+	assert res.output == 'wlang\n--verbose\n-x\nfoo\n', res.output
 }

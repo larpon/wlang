@@ -2,7 +2,7 @@ import os
 import w.build
 import w.util
 
-const c_programs_path = os.join_path(os.real_path(@DIR), 'w', 'programs')
+const c_programs_path = os.join_path(os.real_path(@DIR), 'wlang', 'programs')
 const c_parallel_test_main = os.join_path(os.real_path(@VMODROOT), 'tests', 'cat', 'parallel_test_1',
 	'main.w')
 
@@ -64,14 +64,14 @@ fn run_parallel_test_1(w_bin string) {
 
 fn test_w_v_compiles_with_prod_and_runs_complex_programs() {
 	w_bin := build.w(name: 'w_prod_test', vflags: ['-parallel-cc', '-prod']) or { panic(err) }
-	eprintln('[OK] cmd/w.v compiled with -prod')
+	eprintln('[OK] cmd/wlang.v compiled with -prod')
 	run_programs(w_bin)
 	run_parallel_test_1(w_bin)
 }
 
 fn test_w_v_compiles_with_no_parallel_and_runs_complex_programs() {
 	w_bin := build.w(name: 'w_no_parallel_test', vflags: ['-d', 'no_parallel']) or { panic(err) }
-	eprintln('[OK] cmd/w.v compiled with -d no_parallel')
+	eprintln('[OK] cmd/wlang.v compiled with -d no_parallel')
 	run_programs(w_bin)
 	run_parallel_test_1(w_bin)
 }

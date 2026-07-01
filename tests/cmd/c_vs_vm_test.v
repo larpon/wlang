@@ -27,10 +27,10 @@ const c_w_c_vs_vm_ignore_file = [
 	'tests/vm/simple_fn_decl.w',
 	// closure(s) in C:
 	'tests/vm/closure_free_var_used_twice.w',
-	'tests/cmd/w/println_fn_typed_var_call.w',
+	'tests/cmd/wlang/println_fn_typed_var_call.w',
 	// Invalid W, not expected to transpile to C
-	'tests/cmd/w/errors/amp_on_struct_init_in_call.w',
-	'tests/cmd/w/errors/assert_non_bool.w',
+	'tests/cmd/wlang/errors/amp_on_struct_init_in_call.w',
+	'tests/cmd/wlang/errors/assert_non_bool.w',
 	// Works but outputs different memory addresses
 	'tests/vm/memory_malloc.w',
 	'tests/vm/memory_malloc_and_free.w',
@@ -40,10 +40,10 @@ const c_w_c_vs_vm_ignore_file = [
 	'tests/leak/leak_addr_of_locals.w',
 	'tests/leak/leak_context_in_calls.w',
 	// `$run` related issues
-	'tests/cmd/w/programs/comptime_run_array_push.w',
-	'tests/cmd/w/programs/comptime_run_heap_struct.w',
-	'tests/cmd/w/scripts/comptime_run_array_push.w',
-	'tests/cmd/w/scripts/comptime_run_heap_struct.w',
+	'tests/cmd/wlang/programs/comptime_run_array_push.w',
+	'tests/cmd/wlang/programs/comptime_run_heap_struct.w',
+	'tests/cmd/wlang/scripts/comptime_run_array_push.w',
+	'tests/cmd/wlang/scripts/comptime_run_heap_struct.w',
 ]
 
 fn c_skip(rel string) bool {
@@ -89,7 +89,7 @@ fn file_worker(jobs_ch chan FileJob, results_ch chan FileResult) {
 
 fn test_c_backend_matches_vm_on_suite() {
 	w_bin := build.w(name: 'w_for_c_vs_vm_test') or {
-		assert false, 'failed to build cmd/w: ${err.msg()}'
+		assert false, 'failed to build cmd/wlang: ${err.msg()}'
 		return
 	}
 	if os.execute('tcc -v').exit_code != 0 && os.execute('cc --version').exit_code != 0 {
