@@ -9,7 +9,7 @@ fn counting_alloc(size usize) &void {
 
 fn main() {
 	d := mem.make_arena(1024)
-	assert d.label == 'arena'
+	assert d.label == 'w-arena'
 	assert d.user_data == nil
 	d.free()
 

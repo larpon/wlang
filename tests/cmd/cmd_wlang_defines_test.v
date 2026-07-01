@@ -295,7 +295,7 @@ struct DefineOutputCase {
 
 const c_define_output_cases = [
 	DefineOutputCase{
-		file:    'trace_allocators_tags.w'
+		file:    'trace_allocators_labels.w'
 		defines: ['-d', 'trace_allocators']
 	},
 ]
