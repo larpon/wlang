@@ -385,28 +385,7 @@ fn (mut c Cat) comptime_load_code_cached(mut code_ast ast.AST, cached PreParsedF
 
 	// TODO: shared with `lex_parse_and_merge`
 	mut file_code_ast := cached.ast
-	old_exprs_len := code_ast.exprs.len
-	old_stmts_len := code_ast.stmts.len
 	merged_body := code_ast.merge(&file_code_ast)
-
-	// TODO: `facts.merge` does not copy stats?! Should/could it?? Should it be part of code_ast.merge(...) via options?
-	for i in old_exprs_len .. code_ast.exprs.len {
-		if code_ast.expr(ast.ExprId(u32(i))) is ast.CompTimeConstExpr {
-			c.facts.stats.comptime.const_expr++
-		}
-	}
-	for i in old_stmts_len .. code_ast.stmts.len {
-		s := code_ast.stmt(ast.StmtId(u32(i)))
-		if s is ast.CompTimeStmt {
-			match s.ident {
-				.import { c.facts.stats.comptime.import_stmt++ }
-				.load { c.facts.stats.comptime.load_stmt++ }
-				.code { c.facts.stats.comptime.code_stmt++ }
-				.if { c.facts.stats.comptime.if_stmt++ }
-				else {}
-			}
-		}
-	}
 
 	mut result_stmts := []ast.StmtId{}
 	for merged_stmt_id in merged_body {
@@ -415,11 +394,13 @@ fn (mut c Cat) comptime_load_code_cached(mut code_ast ast.AST, cached PreParsedF
 			merged_value := code_ast.expr(merged_stmt.value)
 			if merged_value is ast.CompTimeExpr {
 				if merged_value.ident == .system_library {
+					c.facts.stats.comptime.system_library_expr--
 					c.register_ffi_lib_decl(code_ast, merged_stmt, merged_value, .system) or {
 						return error('(${@FILE_LINE}) `\$load` "${code_file_path}": ${err.msg()}')
 					}
 					continue
 				} else if merged_value.ident == .library {
+					c.facts.stats.comptime.library_expr--
 					c.register_ffi_lib_decl(code_ast, merged_stmt, merged_value, .user) or {
 						return error('(${@FILE_LINE}) `\$load` "${code_file_path}": ${err.msg()}')
 					}
@@ -570,29 +551,7 @@ fn (mut c Cat) lex_parse_and_merge(mut code_ast ast.AST, input w.Input, opts Lex
 	}
 
 	// TODO: shared with `comptime_load_code_cached`
-	old_exprs_len := code_ast.exprs.len
-	old_stmts_len := code_ast.stmts.len
 	merged_body := code_ast.merge(&gen_ast)
-	if opts.filter_comptime {
-		// TODO: `facts.merge` does not copy stats?! Should/could it?? Should it be part of code_ast.merge(...) via options?
-		for i in old_exprs_len .. code_ast.exprs.len {
-			if code_ast.expr(ast.ExprId(u32(i))) is ast.CompTimeConstExpr {
-				c.facts.stats.comptime.const_expr++
-			}
-		}
-		for i in old_stmts_len .. code_ast.stmts.len {
-			s := code_ast.stmt(ast.StmtId(u32(i)))
-			if s is ast.CompTimeStmt {
-				match s.ident {
-					.import { c.facts.stats.comptime.import_stmt++ }
-					.load { c.facts.stats.comptime.load_stmt++ }
-					.code { c.facts.stats.comptime.code_stmt++ }
-					.if { c.facts.stats.comptime.if_stmt++ }
-					else {}
-				}
-			}
-		}
-	}
 	mut result := []ast.StmtId{}
 	for sid in merged_body {
 		if opts.filter_comptime {
@@ -601,11 +560,13 @@ fn (mut c Cat) lex_parse_and_merge(mut code_ast ast.AST, input w.Input, opts Lex
 				merged_value := code_ast.expr(merged_stmt.value)
 				if merged_value is ast.CompTimeExpr {
 					if merged_value.ident == .system_library {
+						c.facts.stats.comptime.system_library_expr--
 						c.register_ffi_lib_decl(code_ast, merged_stmt, merged_value, .system) or {
 							return error('(${@FILE_LINE}) ${opts.label}: ${err.msg()}')
 						}
 						continue
 					} else if merged_value.ident == .library {
+						c.facts.stats.comptime.library_expr--
 						c.register_ffi_lib_decl(code_ast, merged_stmt, merged_value, .user) or {
 							return error('(${@FILE_LINE}) ${opts.label}: ${err.msg()}')
 						}

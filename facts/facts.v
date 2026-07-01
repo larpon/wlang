@@ -1112,6 +1112,8 @@ pub fn (mut f Facts) merge(src &Facts) ! {
 	}
 
 	f.code.merge(src.code)
+
+	f.stats.comptime.add(src.stats.comptime)
 	f.stats.defer.add(src.stats.defer)
 
 	for cf in src.c_flags {
