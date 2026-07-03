@@ -465,6 +465,9 @@ fn (c &Cat) check_return_stmt(mut code_ast ast.AST, stmt ast.ReturnStmt) {
 			expected
 		}
 	}
+	if actual is types.Deferred {
+		return
+	}
 	if !actual.can_be_assigned_to(target) {
 		code_ast.errors << w.make_error(.cat, 'cannot return value of type `${actual.ident()}` from function declared to return `${expected.ident()}`. Use an explicit cast like `${expected.ident()}(<expr>)`',
 			pos: stmt.pos

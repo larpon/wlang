@@ -13,6 +13,11 @@ $if time_cat ? || time_all ? {
 	import time
 }
 
+struct FnBodyScope {
+	body_stmt ast.StmtId
+	scope_id  string
+}
+
 // infer_type returns type of `expr`, or `none` if inference fails.
 fn (c &Cat) infer_type(code_ast &ast.AST, expr ast.Expr) ?types.Type {
 	return c.infer_type_from_expr(code_ast, ScopeKey.from_id(code_ast.scope_id), expr) or {
@@ -123,6 +128,11 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 	// Top-level is done, recurse into the rest of the AST
 	mut local_solver := dag.Solver{}
 	mut by_ident := map[string]ast.StmtId{}
+
+	mut fn_bodies := []FnBodyScope{}
+	defer {
+		unsafe { fn_bodies.free() }
+	}
 	for stmt_id in body {
 		stmt := code_ast.stmt(stmt_id)
 		match stmt {
@@ -207,9 +217,11 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 				value := code_ast.expr(stmt.value)
 				if value is ast.FnExpr {
 					c.register_fn_expr(mut code_ast, stmt, value)!
-					inner := code_ast.stmt(value.body)
-					if inner is ast.BlockStmt {
-						c.resolve_types_in(mut code_ast, inner.body, ScopeKey.from_id(value.scope_id()))!
+					if code_ast.stmt(value.body) is ast.BlockStmt {
+						fn_bodies << FnBodyScope{
+							body_stmt: value.body
+							scope_id:  value.scope_id()
+						}
 					}
 				} else {
 					by_ident[stmt.ident] = stmt_id
@@ -228,6 +240,13 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 				// Defer recursion into bodies until after this scope's own local vars have been registered
 			}
 			else {}
+		}
+	}
+
+	for fb in fn_bodies {
+		inner := code_ast.stmt(fb.body_stmt)
+		if inner is ast.BlockStmt {
+			c.resolve_types_in(mut code_ast, inner.body, ScopeKey.from_id(fb.scope_id))!
 		}
 	}
 
