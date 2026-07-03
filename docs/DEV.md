@@ -86,7 +86,8 @@ should be fixed in `fmt`.
 
 * remove facts.stats.all_imports it is not much in use anymore...
 * C backend get c_w_c_vs_vm_ignore_file list down
-* Reconsider the context not passed by reference in the CAT? It need all that dumb `ensure_context_clone` crap..
+* VM performance suffers due to `context` deep copy, even for functions that never use/write context
+  but the VM must work the same as e.g. C's "context by value" (`tests/vm/context_by_value.w`).
 * Let CAT rewrites always pass array and map by-reference to avoid duplicate work in VM / C transpiler?
 * A faster ("less string based") scope / scope_id system ...
 * use fixed size arrays for all shorter `in [...` usage cases

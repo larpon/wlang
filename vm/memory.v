@@ -533,19 +533,8 @@ pub fn (m &Memory) deep_copy(v bc.Value) bc.Value {
 				value: m.deep_copy(u.value)
 			})
 		}
-		.fn {
-			m.make_value(v.as_fn())
-		}
-		.closure {
-			m.make_value(v.as_closure())
-		}
-		.enum {
-			m.make_value(v.as_enum())
-		}
-		.ffi_symbol {
-			m.make_value(v.as_ffi_symbol())
-		}
 		else {
+			// `.fn`/`.closure`/`.enum`/`.ffi_symbol` (and primitives) should work like copying a C function pointer
 			v
 		}
 	}

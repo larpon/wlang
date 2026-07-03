@@ -384,7 +384,6 @@ pub fn (mut v VM) new_frame(closure &bc.Closure, base_pointer int) !&Frame {
 	frame.bp = base_pointer
 
 	frame.context = bc.c_nil_value
-	frame.context_clone = false
 	frame.context_stack.clear()
 	if frame.addr_of_locals.len > 0 {
 		frame.addr_of_locals.clear()
@@ -458,19 +457,6 @@ pub fn (mut v VM) runtime_error(msg string) {
 	}
 }
 
-// ensure_context_clone clones a frame's `context` (to make it work like it is on a real stack)
-fn (mut v VM) ensure_context_clone(mut frame Frame) {
-	if !frame.context_clone {
-		return
-	}
-	cur := frame.context.as_struct()
-	frame.context = v.memory().make_value(bc.Struct{
-		ident:  cur.ident
-		fields: cur.fields.clone()
-	})
-	frame.context_clone = false
-}
-
 pub fn (mut v VM) call(callee &bc.Closure, arg_count int) ! {
 	if arg_count != callee.fun.arity {
 		return error('(${@FILE_LINE}) ${@FN} expected ${callee.fun.arity} arguments but got ${arg_count}')
@@ -485,21 +471,18 @@ pub fn (mut v VM) call(callee &bc.Closure, arg_count int) ! {
 		v.stack[si] = v.memory().deep_copy(val)
 	}
 
-	// Propagate `context` from caller to callee
-	// NOTE: same context (no copy) *unless* it is getting changed (in `ensure_context_clone`) in which case a (private) copy is made
+	// Propagate `context` from caller to callee.
+	// The callee gets its own copy like any variable passed by value would in e.g. a C stack copy
 	if v.config.facts != unsafe { nil } && v.config.facts.code.has_context {
 		if v.frames_index > 0 {
-			frame.context = v.current_frame().context
-			frame.context_clone = true
+			frame.context = v.memory().deep_copy(v.current_frame().context)
 		} else {
 			frame.context = v.memory().make_value(bc.Struct{
 				ident: w.c_builtin_context_ident
 			})
-			frame.context_clone = false
 		}
 	} else {
 		frame.context = bc.c_nil_value
-		frame.context_clone = false
 	}
 	v.frame_push(frame)
 }
@@ -1264,7 +1247,6 @@ pub fn (mut v VM) execute() !Result {
 				ctx_value := v.stack_pop()
 				if ctx_value.type == .struct {
 					frame.context = ctx_value
-					frame.context_clone = false
 					$if debug_execution ? {
 						eprintln('${v.instruction_header(frame, instruction)} context = ${ctx_value.debug()}')
 					}
@@ -1274,19 +1256,13 @@ pub fn (mut v VM) execute() !Result {
 				}
 			}
 			.context_push {
-				cur := frame.context.as_struct()
-				snapshot := v.memory().make_value(bc.Struct{
-					ident:  cur.ident
-					fields: cur.fields.clone()
-				})
-				frame.context_stack << snapshot
+				frame.context_stack << v.memory().deep_copy(frame.context)
 				$if debug_execution ? {
 					eprintln('${v.instruction_header(frame, instruction)} saved context (depth: ${frame.context_stack.len})')
 				}
 			}
 			.context_pop {
 				frame.context = frame.context_stack.pop()
-				frame.context_clone = false
 				$if debug_execution ? {
 					eprintln('${v.instruction_header(frame, instruction)} restored context (depth: ${frame.context_stack.len})')
 				}
@@ -1424,12 +1400,6 @@ pub fn (mut v VM) execute() !Result {
 				} else {
 					member := member_val.wstring_to_vstring()
 					if left.type == .struct {
-						// NOTE: Setting a field on `context` should work like a new stack frame so clone it
-						if frame.context_clone && frame.context.type == .struct
-							&& unsafe { left.value.ref == frame.context.value.ref } {
-							v.ensure_context_clone(mut frame)
-							left = frame.context
-						}
 						mut st := left.as_struct()
 						$if debug_execution ? {
 							eprintln('${v.instruction_header(frame, instruction)} ${st.ident}.${member} = ${value.debug()}')
