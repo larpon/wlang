@@ -30,4 +30,4 @@ const c_prefix_type = 'w_' // user/builtin types
 const c_prefix_fn = 'wf_' // functions / methods
 const c_prefix_var = 'wv_' // variables / parameters / globals
 
-const c_ctx_global = 'w_g_context'
+const c_ctx_var = '__w_ctx'

@@ -242,12 +242,12 @@ fn (mut g Gen) c_type(t_in types.Type) string {
 
 fn (mut g Gen) fnptr_type(ft types.FnType, name string) string {
 	ret := if rt := ft.return_type { g.c_type(rt) } else { c_ty_void }
-	mut params := []string{}
+	// implicit `context` is first param
+	mut params := [c_ty_context]
 	for p in ft.params {
 		params << g.c_type(p.type)
 	}
-	pstr := if params.len == 0 { c_ty_void } else { params.join(', ') }
-	return '${ret} (*${name})(${pstr})'
+	return '${ret} (*${name})(${params.join(', ')})'
 }
 
 fn (mut g Gen) c_decl(t_in types.Type, name string) string {

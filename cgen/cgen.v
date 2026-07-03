@@ -31,13 +31,12 @@ mut:
 	init_b   strings.Builder = strings.new_builder(1024) // program body (runs in main)
 	pending  strings.Builder = strings.new_builder(256) // C statements to emit before the statement currently being built (e.g. an `or { }` / `!` unwrap)
 
-	indent      int
-	tmp         int
-	fn_keys     map[string]bool // set of all function scope_id() keys
-	emitted     map[string]bool // structs/enums already emitted
-	cur_ret     ?types.Type     // return type of the function currently being emitted
-	cur_scope   string          // current scope id
-	fn_uses_ctx bool            // set while emitting a function body that touches `context`
+	indent    int
+	tmp       int
+	fn_keys   map[string]bool // set of all function scope_id() keys
+	emitted   map[string]bool // structs/enums already emitted
+	cur_ret   ?types.Type     // return type of the function currently being emitted
+	cur_scope string          // current scope id
 
 	module_store []ast.AST  // owns the module ASTs copied out of facts.modules
 	all_asts     []&ast.AST // main AST + every module AST
@@ -284,13 +283,6 @@ fn (mut g Gen) run() CResult {
 	}
 	g.a = main_ast
 
-	// The implicit context global
-	if g.facts.code.has_context {
-		// TODO: this should not be a global but passed down as first param to *all* functions
-		// so W transpiled C code have no global state...
-		g.globals.writeln('static ${c_ty_context} ${c_ctx_global};')
-	}
-
 	cflags, ldflags := g.collect_flags()
 
 	mut out := strings.new_builder(16384)
@@ -310,6 +302,9 @@ fn (mut g Gen) run() CResult {
 	out.writeln('')
 	out.writeln('int main(int argc, char** argv) {')
 	out.writeln('\t(void)argc; (void)argv;')
+	// implicit `context` passed by value
+	out.writeln('\t${c_ty_context} ${c_ctx_var} = {0};')
+	out.writeln('\t(void)${c_ctx_var};')
 	out.write_string(g.init_b.str())
 	out.writeln('\treturn 0;')
 	out.writeln('}')

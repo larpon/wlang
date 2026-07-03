@@ -24,8 +24,7 @@ fn (mut g Gen) gen_expr(id ast.ExprId) string {
 			g.gen_ident(e)
 		}
 		ast.ContextExpr {
-			g.fn_uses_ctx = true
-			c_ctx_global
+			c_ctx_var
 		}
 		ast.GroupExpr {
 			'(${g.gen_expr(e.expr)})'
@@ -186,7 +185,7 @@ fn (mut g Gen) stringify(id ast.ExprId) string {
 	if key := g.str_method_key(id) {
 		if fe := g.find_fn(key) {
 			recv := g.coerce_arg(id, g.effective_param_type(fe, 0))
-			return '${mangle(c_prefix_fn, key)}(${recv}, ${c_ctx_global}.allocator)'
+			return '${mangle(c_prefix_fn, key)}(${c_ctx_var}, ${recv}, ${c_ctx_var}.allocator)'
 		}
 	}
 	return g.gen_expr(id)
@@ -231,7 +230,7 @@ fn (mut g Gen) gen_prefix(e ast.PrefixExpr) string {
 		ct := g.c_type(t)
 		tmp := g.new_tmp()
 		alloc := mangle(c_prefix_fn, 'global.mem.Allocator.alloc')
-		return '({ ${ct}* ${tmp} = (${ct}*)${alloc}(${c_ctx_global}.allocator, sizeof(${ct})); *${tmp} = ${g.gen_expr(e.right)}; ${tmp}; })'
+		return '({ ${ct}* ${tmp} = (${ct}*)${alloc}(${c_ctx_var}, ${c_ctx_var}.allocator, sizeof(${ct})); *${tmp} = ${g.gen_expr(e.right)}; ${tmp}; })'
 	}
 	return '(${op}${g.gen_expr(e.right)})'
 }
@@ -577,7 +576,8 @@ fn (mut g Gen) gen_call_raw(e ast.CallExpr) string {
 		}
 	}
 
-	mut args := []string{}
+	// *all* W functions take `context` as first param...
+	mut args := [c_ctx_var]
 	for arg in e.args {
 		args << g.gen_expr(arg)
 	}
@@ -601,6 +601,9 @@ fn (mut g Gen) emit_resolved_call(key string, arg_ids []ast.ExprId) string {
 		}
 	}
 	mut args := []string{}
+	if fe.foreign == none {
+		args << c_ctx_var // implicit `context` except `$foreign`
+	}
 	for i, arg in arg_ids {
 		if i < fe.params.len {
 			args << g.coerce_arg(arg, g.effective_param_type(fe, i))

@@ -340,7 +340,8 @@ fn (mut g Gen) emit_fn(fe ast.FnExpr) {
 	} else {
 		c_ty_void
 	}
-	mut params := []string{}
+	// Pass implicit `context` by value as the first param to *all* W functions
+	mut params := ['${c_ty_context} ${c_ctx_var}']
 	for i, p in fe.params {
 		pt := g.effective_param_type(fe, i)
 		params << g.c_decl(pt, mangle(c_prefix_var, p.ident))
@@ -350,25 +351,20 @@ fn (mut g Gen) emit_fn(fe ast.FnExpr) {
 			g.ref_params[p.ident] = true
 		}
 	}
-	pstr := if params.len == 0 { c_ty_void } else { params.join(', ') }
+	pstr := params.join(', ')
 	mut sig := '${ret} ${cname}(${pstr})'
-	mut ret_is_fnptr := false
 	if rt := fe.return_type {
 		rtr := g.resolve_type(rt).unwrap_alias()
 		if !rtr.is_ref() && rtr is types.FnType {
 			sig = g.fnptr_type(rtr, '${cname}(${pstr})')
-			ret_is_fnptr = true
 		}
 	}
 	g.protos.writeln('${sig};')
 
-	// `context` support
 	saved_ret := g.cur_ret
 	saved_scope := g.cur_scope
-	saved_uses_ctx := g.fn_uses_ctx
 	g.cur_ret = fe.return_type
 	g.cur_scope = key
-	g.fn_uses_ctx = false
 	g.indent = 1
 	saved_scopes := g.declared_scopes
 	g.declared_scopes = [map[string]bool{}]
@@ -393,35 +389,12 @@ fn (mut g Gen) emit_fn(fe ast.FnExpr) {
 	}
 	g.declared_scopes = saved_scopes
 	g.indent = 0
-	uses_ctx := g.fn_uses_ctx
 	g.cur_ret = saved_ret
 	g.cur_scope = saved_scope
-	g.fn_uses_ctx = saved_uses_ctx
 
-	if !uses_ctx || ret_is_fnptr {
-		g.fns.writeln('${sig} {')
-		g.fns.write_string(body_b.str())
-		g.fns.writeln('}')
-		return
-	}
-	body_name := '${cname}__ctx_body'
-	g.fns.writeln('static ${ret} ${body_name}(${pstr}) {')
-	g.fns.write_string(body_b.str())
-	g.fns.writeln('}')
-	mut call_args := []string{}
-	for p in fe.params {
-		call_args << mangle(c_prefix_var, p.ident)
-	}
 	g.fns.writeln('${sig} {')
-	g.fns.writeln('\t${c_ty_context} __fn_saved_ctx = ${c_ctx_global};')
-	if ret == c_ty_void {
-		g.fns.writeln('\t${body_name}(${call_args.join(', ')});')
-		g.fns.writeln('\t${c_ctx_global} = __fn_saved_ctx;')
-	} else {
-		g.fns.writeln('\t${ret} __fn_ret = ${body_name}(${call_args.join(', ')});')
-		g.fns.writeln('\t${c_ctx_global} = __fn_saved_ctx;')
-		g.fns.writeln('\treturn __fn_ret;')
-	}
+	g.fns.writeln('\t(void)${c_ctx_var};')
+	g.fns.write_string(body_b.str())
 	g.fns.writeln('}')
 }
 
@@ -489,12 +462,11 @@ fn (mut g Gen) gen_stmt(mut b strings.Builder, id ast.StmtId) {
 			g.line(mut b, 'if (!(${s})) { fprintf(stderr, "W assert failed\\n"); exit(1); }')
 		}
 		ast.ContextPushStmt {
-			g.fn_uses_ctx = true
-			g.line(mut b, '{ ${c_ty_context} __saved_ctx = ${c_ctx_global};')
+			g.line(mut b, '{ ${c_ty_context} __saved_ctx = ${c_ctx_var};')
 			g.indent++
 			g.gen_stmt(mut b, stmt.body)
 			g.indent--
-			g.line(mut b, '${c_ctx_global} = __saved_ctx; }')
+			g.line(mut b, '${c_ctx_var} = __saved_ctx; }')
 		}
 		ast.DeferStmt {
 			panic('(${@FILE_LINE}) DeferStmt should have been rewritten by CAT:\n${stmt}')
