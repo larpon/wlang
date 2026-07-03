@@ -324,8 +324,23 @@ fn (mut f Fmt) inline_block(a &AST, block StmtId) ?string {
 	if body is BlockStmt && body.body.len == 1 && f.is_init_single_source_line(body.pos.index)
 		&& !f.has_comment_in(body.pos.index, body.pos.index + body.pos.len) {
 		inner := a.stmt(body.body[0])
-		if inner is ExprStmt {
-			return '{ ${f.expr(a, inner.expr)} }'
+		match inner {
+			ExprStmt {
+				return '{ ${f.expr(a, inner.expr)} }'
+			}
+			ReturnStmt {
+				if inner.expr == c_nothing {
+					return '{ return }'
+				}
+				return '{ return ${f.expr(a, inner.expr)} }'
+			}
+			BreakStmt {
+				return '{ break }'
+			}
+			ContinueStmt {
+				return '{ continue }'
+			}
+			else {}
 		}
 	}
 	return none
