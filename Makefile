@@ -9,4 +9,4 @@ prod:
 	$(V) -gc none -prod cmd/wlang.v -o cmd/wlang
 
 clean:
-	rm -f cmd/wlang cmd/fmt
+	rm -f cmd/wlang
