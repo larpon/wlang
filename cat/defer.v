@@ -21,6 +21,7 @@ mut:
 	body ast.StmtId
 }
 
+// NOTE: currently used for both `defer {}`, some `or {}` and some `!` handling, so name is sligtly misleading
 struct DeferWalker {
 mut:
 	cat         &Cat
@@ -98,6 +99,9 @@ fn (mut dw DeferWalker) rewrite_body(mut code_ast ast.AST, body []ast.StmtId) []
 	mut out := []ast.StmtId{cap: body.len}
 	for stmt_id in body {
 		stmt := code_ast.stmt(stmt_id)
+		if stmt !is ast.DeferStmt {
+			dw.walk_stmt_exprs(mut code_ast, stmt_id)
+		}
 		match stmt {
 			ast.DeferStmt {
 				dw.register_defer(mut code_ast, stmt, mut out)
@@ -117,19 +121,155 @@ fn (mut dw DeferWalker) rewrite_body(mut code_ast ast.AST, body []ast.StmtId) []
 				dw.rewrite_branch(mut code_ast, stmt.body)
 				out << stmt_id
 			}
-			ast.ExprStmt {
-				inner := code_ast.expr(stmt.expr)
-				if inner is ast.IfExpr {
-					dw.rewrite_if_expr(mut code_ast, inner)
-				}
-				out << stmt_id
-			}
 			else {
 				out << stmt_id
 			}
 		}
 	}
 	return out
+}
+
+// walk_stmt_exprs walks the expressions of `stmt_id` and rewrites any `or { }` block or `!`.
+fn (mut dw DeferWalker) walk_stmt_exprs(mut code_ast ast.AST, stmt_id ast.StmtId) {
+	if stmt_id == ast.c_nothing {
+		return
+	}
+	stmt := code_ast.stmt(stmt_id)
+	match stmt {
+		ast.DeclStmt {
+			dw.walk_expr(mut code_ast, stmt.value)
+		}
+		ast.ExprStmt {
+			dw.walk_expr(mut code_ast, stmt.expr)
+		}
+		ast.ReturnStmt {
+			dw.walk_expr(mut code_ast, stmt.expr)
+		}
+		ast.AssertStmt {
+			dw.walk_expr(mut code_ast, stmt.expr)
+		}
+		ast.PrintStmt {
+			dw.walk_expr(mut code_ast, stmt.expr)
+		}
+		ast.ForStmt {
+			dw.walk_stmt_exprs(mut code_ast, stmt.init)
+			dw.walk_expr(mut code_ast, stmt.cond)
+			dw.walk_expr(mut code_ast, stmt.incr)
+		}
+		else {}
+	}
+}
+
+// walk_expr walks `expr_id` recursively and rewrites any `or { }` block or `!`.
+fn (mut dw DeferWalker) walk_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
+	if expr_id == ast.c_nothing {
+		return
+	}
+	expr := code_ast.expr(expr_id)
+	match expr {
+		ast.CallExpr {
+			dw.walk_expr(mut code_ast, expr.callee)
+			for arg in expr.args {
+				dw.walk_expr(mut code_ast, arg)
+			}
+			if expr.or_block != ast.c_nothing {
+				dw.rewrite_branch(mut code_ast, expr.or_block)
+			} else if expr.propagate {
+				dw.desugar_propagate_call(mut code_ast, expr_id, expr)
+			}
+		}
+		ast.InfixExpr {
+			dw.walk_expr(mut code_ast, expr.left)
+			dw.walk_expr(mut code_ast, expr.right)
+		}
+		ast.PrefixExpr {
+			dw.walk_expr(mut code_ast, expr.right)
+		}
+		ast.AssignExpr {
+			dw.walk_expr(mut code_ast, expr.left)
+			dw.walk_expr(mut code_ast, expr.right)
+		}
+		ast.IndexExpr {
+			dw.walk_expr(mut code_ast, expr.left)
+			dw.walk_expr(mut code_ast, expr.index)
+		}
+		ast.MemberExpr {
+			dw.walk_expr(mut code_ast, expr.left)
+		}
+		ast.GroupExpr {
+			dw.walk_expr(mut code_ast, expr.expr)
+		}
+		ast.CastExpr {
+			dw.walk_expr(mut code_ast, expr.expr)
+		}
+		ast.ArrayInitExpr {
+			for e in expr.exprs {
+				dw.walk_expr(mut code_ast, e)
+			}
+			dw.walk_expr(mut code_ast, expr.init)
+			dw.walk_expr(mut code_ast, expr.cap)
+			dw.walk_expr(mut code_ast, expr.len)
+			dw.walk_expr(mut code_ast, expr.allocator)
+		}
+		ast.MapInitExpr {
+			for kv in expr.kv_exprs {
+				dw.walk_expr(mut code_ast, kv.key)
+				dw.walk_expr(mut code_ast, kv.value)
+			}
+			dw.walk_expr(mut code_ast, expr.allocator)
+		}
+		ast.UnionOrStructInitExpr {
+			for f in expr.fields {
+				dw.walk_expr(mut code_ast, f.value)
+			}
+		}
+		ast.IfExpr {
+			dw.walk_expr(mut code_ast, expr.match_expr)
+			dw.walk_expr(mut code_ast, expr.cond)
+			dw.rewrite_if_expr(mut code_ast, expr)
+		}
+		else {}
+	}
+}
+
+// desugar_propagate_call desugars `f()!` into `f() or { <cleanups> return err }`.
+fn (mut dw DeferWalker) desugar_propagate_call(mut code_ast ast.AST, expr_id ast.ExprId, call ast.CallExpr) {
+	if dw.total_defers() == 0 {
+		return
+	}
+	ort := dw.cat.call_option_result(code_ast, call) or { return }
+	mut block_body := []ast.StmtId{cap: 4}
+	dw.append_all_cleanups(mut code_ast, mut block_body, call.pos)
+	reraise := if ort is types.OptionType {
+		code_ast.make_expr(ast.NilExpr{
+			pos:     call.pos
+			is_none: true
+		})
+	} else {
+		ast_ident(mut code_ast, w.c_or_err_ident, dw.fn_scope_id, call.pos)
+	}
+	block_body << code_ast.make_stmt(ast.ReturnStmt{
+		pos:  call.pos
+		expr: reraise
+	})
+	or_block := code_ast.make_stmt(ast.BlockStmt{
+		pos:       call.pos
+		body:      block_body
+		is_scoped: false
+		scope_id:  dw.fn_scope_id
+	})
+	mut new_call := call
+	new_call.propagate = false
+	new_call.or_block = or_block
+	code_ast.set_expr(expr_id, new_call)
+}
+
+fn (dw &DeferWalker) total_defers() int {
+	mut total := 0
+	for f in dw.frames {
+		total += f.len
+	}
+	return total
 }
 
 fn (mut dw DeferWalker) register_defer(mut code_ast ast.AST, stmt ast.DeferStmt, mut out []ast.StmtId) {
@@ -156,18 +296,18 @@ fn (mut dw DeferWalker) register_defer(mut code_ast ast.AST, stmt ast.DeferStmt,
 }
 
 fn (mut dw DeferWalker) expand_return(mut code_ast ast.AST, stmt ast.ReturnStmt) ast.StmtId {
-	mut total := 0
-	for f in dw.frames {
-		total += f.len
-	}
-	if total == 0 {
+	if dw.total_defers() == 0 {
 		return code_ast.make_stmt(stmt)
 	}
 
 	mut block_body := []ast.StmtId{cap: 4}
 	mut return_expr := stmt.expr
-	is_kind_return := stmt.expr != ast.c_nothing
-		&& (code_ast.expr(stmt.expr).is_none() || code_ast.expr(stmt.expr).is_error_call(code_ast))
+	mut is_kind_return := false
+	if stmt.expr != ast.c_nothing {
+		rexpr := code_ast.expr(stmt.expr)
+		is_kind_return = rexpr.is_none() || rexpr.is_error_call(code_ast)
+			|| (rexpr is ast.IdentExpr && rexpr.value == w.c_or_err_ident)
+	}
 	if stmt.expr != ast.c_nothing && !is_kind_return {
 		tmp_ident := '${c_defer_ret_prefix}${dw.ret_seq}'
 		dw.ret_seq++
@@ -176,12 +316,7 @@ fn (mut dw DeferWalker) expand_return(mut code_ast ast.AST, stmt ast.ReturnStmt)
 		return_expr = ast_ident(mut code_ast, tmp_ident, dw.fn_scope_id, stmt.pos)
 	}
 
-	for fi := dw.frames.len - 1; fi >= 0; fi-- {
-		for ei := dw.frames[fi].len - 1; ei >= 0; ei-- {
-			entry := dw.frames[fi][ei]
-			block_body << dw.make_cleanup_if(mut code_ast, entry.flag, entry.body, stmt.pos)
-		}
-	}
+	dw.append_all_cleanups(mut code_ast, mut block_body, stmt.pos)
 
 	block_body << code_ast.make_stmt(ast.ReturnStmt{
 		pos:  stmt.pos
@@ -227,6 +362,15 @@ fn (mut dw DeferWalker) rewrite_if_expr(mut code_ast ast.AST, expr ast.IfExpr) {
 	}
 	if expr.else != ast.c_nothing {
 		dw.rewrite_branch(mut code_ast, expr.else)
+	}
+}
+
+fn (mut dw DeferWalker) append_all_cleanups(mut code_ast ast.AST, mut body []ast.StmtId, pos w.Pos) {
+	for fi := dw.frames.len - 1; fi >= 0; fi-- {
+		for ei := dw.frames[fi].len - 1; ei >= 0; ei-- {
+			entry := dw.frames[fi][ei]
+			body << dw.make_cleanup_if(mut code_ast, entry.flag, entry.body, pos)
+		}
 	}
 }
 

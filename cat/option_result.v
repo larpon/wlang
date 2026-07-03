@@ -222,6 +222,13 @@ fn (mut c Cat) check_or_block_value(mut code_ast ast.AST, or_block_id ast.StmtId
 		ast.ReturnStmt, ast.BreakStmt, ast.ContinueStmt {
 			// Control flow leaves the or block body
 		}
+		ast.BlockStmt {
+			if last.body.len == 0 || code_ast.stmt(last.body.last()) !is ast.ReturnStmt {
+				code_ast.errors << w.make_error(.cat, 'this `or { }` block must end with a value of type `${expected.ident()}`, a `return`, or `panic(...)`',
+					pos: bs.pos
+				)
+			}
+		}
 		ast.ExprStmt {
 			expr := code_ast.expr(last.expr)
 			if expr.is_no_return_call(code_ast) {

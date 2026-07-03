@@ -31,3 +31,11 @@ const c_prefix_fn = 'wf_' // functions / methods
 const c_prefix_var = 'wv_' // variables / parameters / globals
 
 const c_ctx_var = '__w_ctx'
+
+// `w_res_*` option/result struct fields and `__state` values
+const c_res_state = '__state'
+const c_res_err = '__err'
+const c_res_val = '__val'
+const c_res_state_ok = 0
+const c_res_state_err = 1
+const c_res_state_none = 2

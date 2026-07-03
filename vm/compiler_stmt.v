@@ -2,6 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 module vm
 
+import w
 import w.ast
 import w.facts as _
 import w.types
@@ -218,6 +219,12 @@ pub fn (mut c Compiler) return_stmt(stmt ast.ReturnStmt) {
 	}
 
 	if ret_type is types.ResultType && expr.is_error_call(c.ast) {
+		c.expr(stmt.expr)
+		c.emit_op(.return_err)
+		return
+	}
+
+	if ret_type is types.ResultType && expr is ast.IdentExpr && expr.value == w.c_or_err_ident {
 		c.expr(stmt.expr)
 		c.emit_op(.return_err)
 		return

@@ -383,7 +383,7 @@ fn (mut g Gen) emit_fn(fe ast.FnExpr) {
 		if is_opt_res(rt) {
 			inner := g.resolve_type(rt.unwrap_option_result())
 			if inner is types.Void && !inner.is_ref() {
-				g.line(mut body_b, 'return (${g.result_type_name(inner)}){ .__state = 0 };')
+				g.line(mut body_b, 'return (${g.result_type_name(inner)}){ .${c_res_state} = ${c_res_state_ok} };')
 			}
 		}
 	}
@@ -643,10 +643,10 @@ fn (mut g Gen) gen_if_unwrap(mut b strings.Builder, e ast.IfExpr, assign_to stri
 	tmp := g.new_tmp()
 	cond_c := if cond is ast.CallExpr { g.gen_call_raw(cond) } else { g.gen_expr(e.cond) }
 	g.line(mut b, '${res} ${tmp} = ${cond_c};')
-	g.line(mut b, 'if (${tmp}.__state == 0) {')
+	g.line(mut b, 'if (${tmp}.${c_res_state} == ${c_res_state_ok}) {')
 	g.indent++
 	if e.unwrap_ident != '_' {
-		g.line(mut b, '${g.c_decl(inner, mangle(c_prefix_var, e.unwrap_ident))} = ${tmp}.__val;')
+		g.line(mut b, '${g.c_decl(inner, mangle(c_prefix_var, e.unwrap_ident))} = ${tmp}.${c_res_val};')
 	}
 	g.gen_branch_body(mut b, e.body, assign_to)
 	g.indent--

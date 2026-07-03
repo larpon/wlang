@@ -556,7 +556,7 @@ fn (mut g Gen) gen_call(e ast.CallExpr) string {
 	if !e.propagate && e.or_block == ast.c_nothing {
 		if crt := g.call_return_type(e) {
 			if is_opt_res(crt) {
-				return '(${raw}).__val'
+				return '(${raw}).${c_res_val}'
 			}
 		}
 	}

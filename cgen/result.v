@@ -3,6 +3,7 @@
 module cgen
 
 import strings
+import w
 import w.ast
 import w.types
 
@@ -23,10 +24,10 @@ fn (mut g Gen) result_type_name(inner_in types.Type) string {
 		}
 		mut sb := strings.new_builder(128)
 		sb.writeln('typedef struct ${name} {')
-		sb.writeln('\tuint8_t __state;')
-		sb.writeln('\tw_IError __err;')
+		sb.writeln('\tuint8_t ${c_res_state};')
+		sb.writeln('\tw_IError ${c_res_err};')
 		if !is_void {
-			sb.writeln('\t${g.c_decl(inner, '__val')};')
+			sb.writeln('\t${g.c_decl(inner, c_res_val)};')
 		}
 		sb.writeln('} ${name};')
 		g.types_b.writeln(sb.str())
@@ -48,16 +49,21 @@ fn (mut g Gen) cur_result_name() ?string {
 fn (mut g Gen) gen_result_return(mut b strings.Builder, stmt ast.ReturnStmt, rt types.Type) {
 	name := g.result_type_name(rt.unwrap_option_result())
 	if stmt.expr == ast.c_nothing {
-		g.line(mut b, 'return (${name}){ .__state = 2 };')
+		g.line(mut b, 'return (${name}){ .${c_res_state} = ${c_res_state_none} };')
 		return
 	}
 	expr := g.a.expr(stmt.expr)
 	if expr.is_none() {
-		g.line(mut b, 'return (${name}){ .__state = 2 };')
+		g.line(mut b, 'return (${name}){ .${c_res_state} = ${c_res_state_none} };')
 		return
 	}
 	if expr.is_error_call(g.a) {
-		g.line(mut b, 'return (${name}){ .__state = 1, .__err = ${g.gen_expr(stmt.expr)} };')
+		g.line(mut b, 'return (${name}){ .${c_res_state} = ${c_res_state_err}, .${c_res_err} = ${g.gen_expr(stmt.expr)} };')
+		return
+	}
+
+	if rt is types.ResultType && expr is ast.IdentExpr && expr.value == w.c_or_err_ident {
+		g.line(mut b, 'return (${name}){ .${c_res_state} = ${c_res_state_err}, .${c_res_err} = ${g.gen_expr(stmt.expr)} };')
 		return
 	}
 
@@ -69,7 +75,7 @@ fn (mut g Gen) gen_result_return(mut b strings.Builder, stmt ast.ReturnStmt, rt 
 			}
 		}
 	}
-	g.line(mut b, 'return (${name}){ .__state = 0, .__val = ${g.gen_expr(stmt.expr)} };')
+	g.line(mut b, 'return (${name}){ .${c_res_state} = ${c_res_state_ok}, .${c_res_val} = ${g.gen_expr(stmt.expr)} };')
 }
 
 fn (mut g Gen) try_unwrap_decl(mut b strings.Builder, s ast.DeclStmt) bool {
@@ -103,21 +109,21 @@ fn (mut g Gen) try_unwrap_decl(mut b strings.Builder, s ast.DeclStmt) bool {
 	if call.propagate {
 		g.emit_propagate(mut b, tmp)
 		if !is_ignore {
-			g.line(mut b, '${name} = ${tmp}.__val;')
+			g.line(mut b, '${name} = ${tmp}.${c_res_val};')
 		}
 		return true
 	}
 	// `or { ... }` block.
-	g.line(mut b, 'if (${tmp}.__state != 0) {')
+	g.line(mut b, 'if (${tmp}.${c_res_state} != ${c_res_state_ok}) {')
 	g.indent++
-	g.line(mut b, 'w_IError wv_err = ${tmp}.__err;')
+	g.line(mut b, 'w_IError wv_err = ${tmp}.${c_res_err};')
 	assign := if is_ignore { '' } else { name }
 	g.gen_branch_body(mut b, call.or_block, assign)
 	g.indent--
 	g.line(mut b, '} else {')
 	g.indent++
 	if !is_ignore {
-		g.line(mut b, '${name} = ${tmp}.__val;')
+		g.line(mut b, '${name} = ${tmp}.${c_res_val};')
 	}
 	g.indent--
 	g.line(mut b, '}')
@@ -147,18 +153,18 @@ fn (mut g Gen) unwrap_call_into_temp(call ast.CallExpr, crt types.Type) string {
 	if call.propagate {
 		g.emit_propagate(mut pb, tmp)
 		if !is_void {
-			g.line(mut pb, '${val} = ${tmp}.__val;')
+			g.line(mut pb, '${val} = ${tmp}.${c_res_val};')
 		}
 	} else {
-		g.line(mut pb, 'if (${tmp}.__state != 0) {')
+		g.line(mut pb, 'if (${tmp}.${c_res_state} != ${c_res_state_ok}) {')
 		g.indent++
-		g.line(mut pb, 'w_IError wv_err = ${tmp}.__err;')
+		g.line(mut pb, 'w_IError wv_err = ${tmp}.${c_res_err};')
 		g.gen_branch_body(mut pb, call.or_block, val)
 		g.indent--
 		g.line(mut pb, '} else {')
 		g.indent++
 		if !is_void {
-			g.line(mut pb, '${val} = ${tmp}.__val;')
+			g.line(mut pb, '${val} = ${tmp}.${c_res_val};')
 		}
 		g.indent--
 		g.line(mut pb, '}')
@@ -169,9 +175,9 @@ fn (mut g Gen) unwrap_call_into_temp(call ast.CallExpr, crt types.Type) string {
 
 fn (mut g Gen) emit_propagate(mut b strings.Builder, tmp string) {
 	if cur := g.cur_result_name() {
-		g.line(mut b, 'if (${tmp}.__state != 0) return (${cur}){ .__state = ${tmp}.__state, .__err = ${tmp}.__err };')
+		g.line(mut b, 'if (${tmp}.${c_res_state} != ${c_res_state_ok}) return (${cur}){ .${c_res_state} = ${tmp}.${c_res_state}, .${c_res_err} = ${tmp}.${c_res_err} };')
 	} else {
 		// TODO: native W printing...
-		g.line(mut b, 'if (${tmp}.__state != 0) { fprintf(stderr, "%.*s\\n", (int)${tmp}.__err.message.len, ${tmp}.__err.message.str); exit(1); }')
+		g.line(mut b, 'if (${tmp}.${c_res_state} != ${c_res_state_ok}) { fprintf(stderr, "%.*s\\n", (int)${tmp}.${c_res_err}.message.len, ${tmp}.${c_res_err}.message.str); exit(1); }')
 	}
 }
