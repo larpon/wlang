@@ -93,7 +93,7 @@ fn (mut g Gen) infer(id ast.ExprId) types.Type {
 			}
 		}
 		ast.InfixExpr {
-			if e.operator.kind in [.eq, .ne, .gt, .lt, .ge, .le, .and, .or] {
+			if e.operator.kind in [.eq, .ne, .gt, .lt, .ge, .le, .and, .or]! {
 				return types.Type(types.primitive(.bool))
 			}
 			lt := g.infer(e.left)
@@ -502,7 +502,7 @@ fn (mut g Gen) decl_type(s ast.DeclStmt) types.Type {
 fn (g &Gen) is_bare_collection_struct(t types.Type) bool {
 	base := t.unwrap_alias().with_refs(0)
 	if base is types.Struct {
-		return base.ident in [w.c_builtin_array_ident, w.c_builtin_map_ident]
+		return base.ident in [w.c_builtin_array_ident, w.c_builtin_map_ident]!
 	}
 	return false
 }

@@ -316,7 +316,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 			c.check_expr(mut code_ast, expr.expr)
 		}
 		ast.InfixExpr {
-			if expr.operator.kind in [.key_in, .not_in] {
+			if expr.operator.kind in [.key_in, .not_in]! {
 				code_ast.errors << w.make_error(.cat, 'the `${expr.operator.lexeme}` operator is only supported for map membership tests (`<key> ${expr.operator.lexeme} <map>`), and not inside `if`/`for` conditions',
 					pos: expr.pos
 				)

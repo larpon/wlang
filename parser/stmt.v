@@ -42,7 +42,7 @@ pub fn (mut p Parser) stmt() ast.StmtId {
 			peek_kind := p.peek(1).kind
 
 			// ident := / :: / :<type>= / :<type>:
-			if peek_kind in [.decl_assign, .colon_colon, .colon] {
+			if peek_kind in [.decl_assign, .colon_colon, .colon]! {
 				p.decl_stmt()
 			} else {
 				p.ast.make_stmt(ast.ExprStmt{
@@ -727,7 +727,7 @@ pub fn (mut p Parser) for_stmt() ast.StmtId {
 	// `for <ident> in <start>..<end> { <body> }`  (range)
 	// `for <ident> in <iterable> { <body> }`  (array)
 	// `for <ident>, <ident> in <iterable> { <body> }`  (array with index)
-	is_for_in := p.cur().kind == .ident && p.peek(1).kind in [.key_in, .comma]
+	is_for_in := p.cur().kind == .ident && p.peek(1).kind in [.key_in, .comma]!
 	if is_for_in {
 		first_tok := p.cur()
 		p.expect(.ident) or {

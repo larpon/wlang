@@ -35,12 +35,12 @@ fn (mut c Cat) make_int_literals_float(mut code_ast ast.AST, expr_id ast.ExprId)
 			c.make_int_literals_float(mut code_ast, expr.expr)
 		}
 		ast.PrefixExpr {
-			if expr.operator.kind in [.dash, .plus] {
+			if expr.operator.kind in [.dash, .plus]! {
 				c.make_int_literals_float(mut code_ast, expr.right)
 			}
 		}
 		ast.InfixExpr {
-			if expr.operator.kind in [.plus, .dash, .star, .slash, .mod] {
+			if expr.operator.kind in [.plus, .dash, .star, .slash, .mod]! {
 				c.make_int_literals_float(mut code_ast, expr.left)
 				c.make_int_literals_float(mut code_ast, expr.right)
 			}

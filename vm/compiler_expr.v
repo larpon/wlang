@@ -197,7 +197,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 			c.expr(expr.expr)
 		}
 		ast.InfixExpr {
-			if expr.operator.kind in [.and, .or] {
+			if expr.operator.kind in [.and, .or]! {
 				// Logical expressions &&, ||
 				c.expr(expr.left)
 				after_left_jump_pos := if expr.operator.kind == .and {
@@ -365,7 +365,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				return
 			}
 
-			if op_code !in [bc.OpCode.get_global, .get_local] {
+			if op_code !in [bc.OpCode.get_global, .get_local]! {
 				c.error('Unexpected OpCode (op_code == ${op_code})',
 					pos:     expr.operator.pos()
 					details: c.make_declare_help_details()

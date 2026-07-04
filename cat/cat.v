@@ -268,7 +268,7 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 		// `$import`/`$load`/`$code` keep modules and symbols that comptime `$run` _may_ depend on
 		for j := 0; j < code_ast.body.len; {
 			tl_stmt := code_ast.stmt(code_ast.body[j])
-			if tl_stmt is ast.CompTimeStmt && tl_stmt.ident in [.import, .load, .code] {
+			if tl_stmt is ast.CompTimeStmt && tl_stmt.ident in [.import, .load, .code]! {
 				new_top_level << code_ast.body[j]
 				code_ast.body.delete(j)
 			} else {

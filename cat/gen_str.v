@@ -70,7 +70,7 @@ fn (mut c Cat) stringify_expr(mut code_ast ast.AST, arg_id ast.ExprId, arg_scope
 		}
 		is_char := if base is types.Primitive { base.type == .char } else { false }
 		is_rune := if base is types.Primitive { base.type == .untyped_rune } else { false }
-		is_bool := if base is types.Primitive { base.type in [.bool, .untyped_bool] } else { false }
+		is_bool := if base is types.Primitive { base.type in [.bool, .untyped_bool]! } else { false }
 		if is_ref {
 			// `&Struct` prints the struct contents. Other pointers print an address
 			if base is types.Struct {
@@ -442,7 +442,7 @@ fn (mut c Cat) has_user_str(receiver_ident string, scope_key ScopeKey) bool {
 	if receiver_ident in c.user_str_idents {
 		return true
 	}
-	for sid in ['${scope_key.id()}.${receiver_ident}', '${w.c_global_ident}.${receiver_ident}'] {
+	for sid in ['${scope_key.id()}.${receiver_ident}', '${w.c_global_ident}.${receiver_ident}']! {
 		if scope := c.facts.find_scope(ScopeKey.from_id(sid)) {
 			if scope.find(w.c_str_method) != none {
 				return true

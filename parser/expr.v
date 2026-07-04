@@ -19,7 +19,7 @@ pub fn number_expr(prefix string, tok token.Token) ast.Expr {
 	}
 	lit := tok.lexeme
 
-	kind := if lit.index_any('.eE') >= 0 && lit[..2] !in ['0x', '0X', '0o', '0O', '0b', '0B'] {
+	kind := if lit.index_any('.eE') >= 0 && lit[..2] !in ['0x', '0X', '0o', '0O', '0b', '0B']! {
 		ast.BasicLitKind.float
 	} else {
 		ast.BasicLitKind.integer
@@ -127,7 +127,7 @@ pub fn (mut p Parser) expr(bp token.Precedence) ast.ExprId {
 
 	for tok.kind != .eof && int(bp) < int(tok.precedence()) {
 		// HACK: for e.g. `assert x == 100\n *ptr = ...`. Same approach V uses :/
-		if tok.kind in [.star, .dash, .amp] && tok.pos().line != p.prev().pos().line {
+		if tok.kind in [.star, .dash, .amp]! && tok.pos().line != p.prev().pos().line {
 			return left
 		}
 		infix_fn := p.infix_lu[tok.kind] or { return left }
@@ -670,7 +670,7 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 	if p.cur().kind == .key_or {
 		p.next() // consume `or`
 		or_block = p.block_stmt()
-	} else if p.cur().kind in [.not, .question] {
+	} else if p.cur().kind in [.not, .question]! {
 		p.next() // consume `!` / `?`
 		propagate = true
 	}
@@ -975,7 +975,7 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		return_type = types.Type(types.OptionType{
 			value_type: inner
 		})
-	} else if p.cur().kind in [.ident, .key_fn, .amp, .lsbr] {
+	} else if p.cur().kind in [.ident, .key_fn, .amp, .lsbr]! {
 		return_type = p.type()
 	}
 

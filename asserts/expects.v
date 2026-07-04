@@ -210,7 +210,7 @@ pub fn context_init_constants_count(chunk bc.Chunk) int {
 	for i := 0; i < end; i++ {
 		op := bc.OpCode.from(chunk.code[i]) or { continue }
 		// Both `constant` and `closure` carry a u32 constant-pool index at offset+1.
-		if op in [.constant, .closure] {
+		if op in [.constant, .closure]! {
 			b0 := u32(chunk.code[i + 1])
 			b1 := u32(chunk.code[i + 2])
 			b2 := u32(chunk.code[i + 3])

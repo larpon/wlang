@@ -215,7 +215,7 @@ pub fn (mut l Lexer) lex() token.Token {
 				}
 				// reject `**` and `* *`
 				mut n := i8(1)
-				for l.peek(n) in [` `, `\t`] {
+				for l.peek(n) in [` `, `\t`]! {
 					n++
 				}
 				if l.peek(n) == `*` {

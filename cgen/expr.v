@@ -148,7 +148,7 @@ fn (mut g Gen) gen_infix(e ast.InfixExpr) string {
 		return 'w_str_cat(${g.stringify(e.left)}, ${g.stringify(e.right)})'
 	}
 
-	if op in ['+', '-'] && lt.is_ref() && !rt.is_ref() {
+	if op in ['+', '-']! && lt.is_ref() && !rt.is_ref() {
 		ltype := g.c_type(lt)
 		return '((${ltype})((${c_ty_u8}*)(${left}) ${op} (${right})))'
 	}
@@ -404,10 +404,10 @@ fn (mut g Gen) gen_type_default(t_in types.Type) string {
 	base := t.unwrap_alias()
 	match base {
 		types.Primitive {
-			if base.type in [.f32, .f64, .untyped_float] {
+			if base.type in [.f32, .f64, .untyped_float]! {
 				return '0.0'
 			}
-			if base.type in [.bool, .untyped_bool] {
+			if base.type in [.bool, .untyped_bool]! {
 				return 'false'
 			}
 			return '0'
@@ -743,8 +743,8 @@ fn (g &Gen) find_fn(key string) ?ast.FnExpr {
 }
 
 fn (mut g Gen) gen_print(mut b strings.Builder, s ast.PrintStmt) {
-	stream := if s.kind in [.eprint, .eprintln] { 'stderr' } else { 'stdout' }
-	newline := s.kind in [.println, .eprintln]
+	stream := if s.kind in [.eprint, .eprintln]! { 'stderr' } else { 'stdout' }
+	newline := s.kind in [.println, .eprintln]!
 	t := g.infer(s.expr).unwrap_alias()
 	val := g.gen_expr(s.expr)
 	nl := if newline { 'fputc(\'\\n\', ${stream});' } else { '' }
@@ -761,7 +761,7 @@ fn (mut g Gen) gen_print(mut b strings.Builder, s ast.PrintStmt) {
 	if base is types.Primitive {
 		fmt := print_fmt(base.type)
 		cast := print_cast(base.type)
-		if base.type in [.bool, .untyped_bool] {
+		if base.type in [.bool, .untyped_bool]! {
 			g.line(mut b, 'fprintf(${stream}, "%s", (${val}) ? "true" : "false"); ${nl}')
 			return
 		}

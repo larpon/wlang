@@ -50,7 +50,7 @@ pub fn (e &Expr) is_error_call(a &AST) bool {
 pub fn (e &Expr) is_no_return_call(a &AST) bool {
 	if e is CallExpr {
 		callee := a.expr(e.callee)
-		return callee is IdentExpr && callee.value in ['panic', 'exit']
+		return callee is IdentExpr && callee.value in ['panic', 'exit']!
 	}
 	return false
 }

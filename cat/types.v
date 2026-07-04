@@ -435,7 +435,7 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 
 // resolve_types_in_if_expr calls resolve_types_in on `if_expr` (the branch bodies of `if`, `else if` and `else`).
 fn (mut c Cat) resolve_types_in_if_expr(mut code_ast ast.AST, if_expr ast.IfExpr, scope_key ScopeKey) ! {
-	for branch_id in [if_expr.body, if_expr.else] {
+	for branch_id in [if_expr.body, if_expr.else]! {
 		if branch_id != ast.c_nothing {
 			b := code_ast.stmt(branch_id)
 			if b is ast.BlockStmt {

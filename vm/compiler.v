@@ -535,7 +535,7 @@ pub fn (mut c Compiler) emit_call_ffi(ffi_fn bc.FFISymbol, arg_count int) {
 }
 
 pub fn (mut c Compiler) emit_ffi_var(op_code bc.OpCode, ffi_sym bc.FFISymbol) {
-	assert op_code in [bc.OpCode.read_ffi_var, .write_ffi_var]
+	assert op_code in [bc.OpCode.read_ffi_var, .write_ffi_var]!
 	assert !ffi_sym.is_fn(), '(${@FILE_LINE}) emit_ffi_var: ${ffi_sym.name} is not a constant or variable'
 	const_idx := c.fun.chunk.add_constant(c.memory().make_value(ffi_sym))
 	assert const_idx >= 0 && u32(const_idx) <= max_u32
@@ -590,7 +590,7 @@ pub fn (mut c Compiler) emit_jump(op_code bc.OpCode) int {
 pub fn (mut c Compiler) patch_jump(jump_code_index int, jump_address u32) {
 	// eprintln('patching jump at index ${jump_code_index}/${c.fun.chunk.code.len}...')
 	op_code := unsafe { bc.OpCode(c.fun.chunk.code[jump_code_index]) }
-	assert op_code in [bc.OpCode.jump, .jump_if_false, .jump_if_true, .jump_if_no_opt_res] // , c.config.source
+	assert op_code in [bc.OpCode.jump, .jump_if_false, .jump_if_true, .jump_if_no_opt_res]! // , c.config.source
 	// eprintln('patching jump .${op_code} at index ${jump_code_index}')
 
 	offset := jump_code_index + 1
@@ -614,7 +614,7 @@ pub fn (mut c Compiler) patch_jumps_to(mut list []int, from_index int, target_po
 }
 
 pub fn (mut c Compiler) patch_ends(op_end bc.OpCode, from u32) {
-	assert op_end in [bc.OpCode.code_end, .loop_end]
+	assert op_end in [bc.OpCode.code_end, .loop_end]!
 	// Find any placeholder instructions (which will be .code_end in the bytecode) and replace them with real jumps to *current* position.
 	mut i := from
 	code_end := c.code_end()

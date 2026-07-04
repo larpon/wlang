@@ -2230,7 +2230,7 @@ pub fn comptime_stats_expr(a &ast.AST, expr ast.Expr) StatsComptime {
 			for e in expr.exprs {
 				sc.add(comptime_stats_expr(a, a.expr(e)))
 			}
-			for child in [expr.init, expr.cap, expr.len, expr.allocator] {
+			for child in [expr.init, expr.cap, expr.len, expr.allocator]! {
 				if child != ast.c_nothing {
 					sc.add(comptime_stats_expr(a, a.expr(child)))
 				}

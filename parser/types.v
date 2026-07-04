@@ -32,7 +32,7 @@ pub fn (mut p Parser) fn_type() !types.FnType {
 		// Detect `<ident> <type>`. <ident> is allowed for users to communicate intend. For example:
 		// `alias Fn = fn (user_data &void, ptr &void)` which would otherwise be: `alias Fn = fn (&void, &void)`
 		mut param_ident := ''
-		if p.cur().kind == .ident && p.peek(1).kind in [.ident, .amp, .lsbr, .key_fn] {
+		if p.cur().kind == .ident && p.peek(1).kind in [.ident, .amp, .lsbr, .key_fn]! {
 			param_ident = p.cur().lexeme
 			p.match(.ident)
 		}
@@ -73,7 +73,7 @@ pub fn (mut p Parser) fn_type() !types.FnType {
 		return_type = types.Type(types.OptionType{
 			value_type: inner
 		})
-	} else if p.cur().kind in [.ident, .key_fn, .amp] {
+	} else if p.cur().kind in [.ident, .key_fn, .amp]! {
 		return_type = p.type()
 	}
 

@@ -122,7 +122,7 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId, mu
 						pos: stmt.pos
 					)
 				}
-				if stmt.style in [.while, .for] && c.expr_has_map_ops(code_ast, stmt.cond) {
+				if stmt.style in [.while, .for]! && c.expr_has_map_ops(code_ast, stmt.cond) {
 					new_body << c.rewrite_for_cond_map_stmts(mut code_ast, stmt_id, stmt, mut
 						counter)
 					continue
@@ -199,7 +199,7 @@ fn (mut c Cat) extract_map_reads(mut code_ast ast.AST, expr_id ast.ExprId, scope
 		}
 		ast.InfixExpr {
 			// `k in m` / `k !in m` -> `__map_exists(&m, &__k)` (negated for `!in`).
-			if expr.operator.kind in [.key_in, .not_in] {
+			if expr.operator.kind in [.key_in, .not_in]! {
 				if mtype := c.map_type_of(code_ast, expr.right) {
 					stmts << c.make_map_exists_expr(mut code_ast, expr_id, expr, mtype, mut
 						counter)
@@ -273,7 +273,7 @@ fn (c &Cat) expr_has_map_ops(code_ast &ast.AST, expr_id ast.ExprId) bool {
 				|| c.expr_has_map_ops(code_ast, expr.index)
 		}
 		ast.InfixExpr {
-			if expr.operator.kind in [.key_in, .not_in]
+			if expr.operator.kind in [.key_in, .not_in]!
 				&& c.map_type_of(code_ast, expr.right) != none {
 				return true
 			}
@@ -756,7 +756,7 @@ fn (mut c Cat) make_for_in_map_stmts(mut code_ast ast.AST, stmt ast.ForStmt, mty
 		)
 		return []ast.StmtId{}
 	}
-	for ident in [stmt.key_ident, stmt.ident] {
+	for ident in [stmt.key_ident, stmt.ident]! {
 		if ident != w.c_ignore_ident && code_ast.stmt(stmt.body).lookup_ident(code_ast, ident,
 			ignore_decls: true
 		) == none {

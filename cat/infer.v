@@ -101,7 +101,7 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 			if expr.operator.kind in [.and, .or, .not, .boolean_or_assign, .boolean_and_assign,
 				.key_in, .not_in] {
 				types.Type(types.primitive(.untyped_bool))
-			} else if expr.operator.kind in [.eq, .ne, .gt, .lt, .ge, .le] {
+			} else if expr.operator.kind in [.eq, .ne, .gt, .lt, .ge, .le]! {
 				// Comparisons of two untyped operands yield an untyped bool. Oherwise typed bool.
 				lt := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.left))!
 				rt := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.right))!
