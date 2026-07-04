@@ -374,6 +374,19 @@ assert 5 !in m
 
 `in` and `!in` are map key tests. They are used as a standalone expression (as above).
 
+Iterating maps in W requires *both* a key and a value variable. Use `_` for the ones you do not need.
+
+```w
+for k, v in m {
+  println('${k}: ${v}')
+}
+for _, v in m { ... } // values only
+for k, _ in m { ... } // keys only
+// for x in m { ... } // ERROR: both key and value are required
+```
+
+Iteration order is NOT guaranteed.
+
 Keys are typically integers or strings. Maps can nest:
 
 ```w
@@ -466,6 +479,11 @@ for n in 0..10 {
 for v in arr { ... }
 for i, v in arr { ... }
 for _, v in arr { ... }
+
+// iterate over a map
+for k, v in m { ... }
+for _, v in m { ... }
+for k, _ in m { ... }
 
 // infinite loop
 for {
