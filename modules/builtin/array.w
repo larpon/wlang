@@ -49,7 +49,7 @@ fn __new_array_init(mylen int, mycap int, elem_size int, elem_type int, init &vo
 }
 
 // __new_array_init_alloc is `__new_array_init` but allocates via `allocator` instead of `context.@allocator`.
-// NOTE: Used as desugar call in CAT for `[]Type{len:, cap:, init:, allocator:}`.
+// NOTE: Used as desugar call in CAT for `[]Type{len:, cap:, init:, @allocator:}`.
 fn __new_array_init_alloc(mylen int, mycap int, elem_size int, elem_type int, init &void, allocator mem.Allocator) array {
 	actual_cap := if mycap < mylen { mylen } else { mycap }
 	a := array{

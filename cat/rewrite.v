@@ -773,7 +773,7 @@ fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, sco
 	has_named_field := expr.len != ast.c_nothing || expr.cap != ast.c_nothing
 		|| expr.init != ast.c_nothing || expr.allocator != ast.c_nothing
 	if expr.exprs.len == 0 && has_named_field {
-		// `[]Type{len:, cap:, init:, allocator:}` form (no short elements `[1, 2]`).
+		// `[]Type{len:, cap:, init:, @allocator:}` form (no short elements `[1, 2]`).
 		stmts << c.make_array_field_init_stmts(mut code_ast, arr_ident, scope_id, pos,
 			expr, elem_size, mut counter)
 		return stmts
@@ -835,7 +835,7 @@ fn (mut c Cat) register_array_var(arr_ident string, scope_id string, elem_type t
 	c.upsert_var(scope_id, arr_ident, arr_type)!
 }
 
-// make_array_field_init_stmts desugars initializers `[]Type{len:, cap:, init:, allocator:}` into a
+// make_array_field_init_stmts desugars initializers `[]Type{len:, cap:, init:, @allocator:}` into a
 // `__new_array_init`/`__new_array_init_alloc` call.
 // `len` elements are filled with `init` (or `Type`'s default value when `init` is absent).
 fn (mut c Cat) make_array_field_init_stmts(mut code_ast ast.AST, arr_ident string, scope_id string, pos w.Pos, expr ast.ArrayInitExpr, elem_size int, mut counter &int) []ast.StmtId {

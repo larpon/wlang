@@ -577,7 +577,7 @@ pub mut:
 	init      ExprId // 0 = none
 	cap       ExprId // 0 = none
 	len       ExprId
-	allocator ExprId // 0 = none, the `allocator:` field for `[]<Type>{...}`
+	allocator ExprId // 0 = none, the `@allocator:` field for `[]<Type>{...}`
 	is_fixed  bool   // `true` for `[<length expr>]<Type>{...}`, `false` for `[]<Type>{...}` or short `[1, 2]`
 }
 
