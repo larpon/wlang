@@ -15,14 +15,6 @@ const c_ptr_str_fn = 'ptr_str'
 
 const c_gen_recv = 'it'
 
-const c_allocator_ident = 'Allocator'
-
-const c_mem_allocator = 'mem.Allocator'
-
-const c_mem_module = 'mem'
-
-const c_allocator_field = 'allocator'
-
 // TODO: really? Another separate list... *sigh*
 const c_str_elem_primitives = ['int', 'i8', 'i16', 'i32', 'i64', 'isize', 'u8', 'u16', 'u32', 'u64',
 	'usize', 'char', 'bool', 'f32', 'f64']!
@@ -398,9 +390,9 @@ fn (mut c Cat) check_custom_str_methods(mut code_ast ast.AST) {
 		// params[0] is the receiver and the last param must be a `mem.Allocator`.
 		ok := fe.params.len >= 2 && fe.params[fe.params.len - 1].type.unwrap_alias().ident(
 			ptr: false
-		) == c_allocator_ident
+		) == w.c_allocator_ident
 		if !ok {
-			code_ast.error('(${@FILE_LINE}) `str` method must take a `${c_mem_allocator}` as its last argument',
+			code_ast.error('(${@FILE_LINE}) `str` method must take a `${w.c_mem_allocator}` as its last argument',
 				pos: fe.pos
 			)
 			continue
@@ -441,7 +433,7 @@ fn (mut c Cat) ctx_allocator_expr(mut code_ast ast.AST, scope_id string, pos w.P
 	return code_ast.make_expr(ast.MemberExpr{
 		pos:      pos
 		left:     code_ast.make_expr(ast.ContextExpr{})
-		ident:    c_allocator_field
+		ident:    w.c_allocator_field
 		scope_id: scope_id
 	})
 }
@@ -469,7 +461,7 @@ fn (mut c Cat) generate_str_methods(mut code_ast ast.AST) ! {
 		return
 	}
 
-	if c_mem_module !in c.facts.modules {
+	if w.c_mem_module !in c.facts.modules {
 		return
 	}
 
@@ -481,7 +473,7 @@ fn (mut c Cat) generate_str_methods(mut code_ast ast.AST) ! {
 	mut sb := strings.new_builder(1024)
 
 	if !c.has_user_str(w.c_builtin_string_ident, scope_key) {
-		sb.writeln('fn (${c_gen_recv} string) ${w.c_str_method}(a ${c_mem_allocator}) string { return ${c_gen_recv} }')
+		sb.writeln('fn (${c_gen_recv} string) ${w.c_str_method}(a ${w.c_mem_allocator}) string { return ${c_gen_recv} }')
 	}
 
 	for prim in c_str_elem_primitives {
@@ -613,13 +605,13 @@ fn (mut c Cat) gen_struct_str(mut sb strings.Builder, ident string, fields []ast
 	if c.has_user_str(ident, scope_key) {
 		return
 	}
-	sb.write_string('fn (${c_gen_recv} ${ident}) ${w.c_str_method}(a ${c_mem_allocator}) string {\n  return ')
+	sb.write_string('fn (${c_gen_recv} ${ident}) ${w.c_str_method}(a ${w.c_mem_allocator}) string {\n  return ')
 	sb.write_string(c.struct_body_expr(c_gen_recv, ident, fields, '', scope_key, is_union))
 	sb.write_string('\n}\n')
 }
 
 fn (mut c Cat) gen_ptr_struct_str(mut sb strings.Builder, ident string, fields []ast.StructField, scope_key ScopeKey, is_union bool) {
-	sb.write_string('fn ${c_ptr_str_prefix}${ident}(${c_gen_recv} &${ident}, a ${c_mem_allocator}) string {\n  return ')
+	sb.write_string('fn ${c_ptr_str_prefix}${ident}(${c_gen_recv} &${ident}, a ${w.c_mem_allocator}) string {\n  return ')
 	sb.write_string(c.struct_body_expr(c_gen_recv, ident, fields, '&', scope_key, is_union))
 	sb.write_string('\n}\n')
 }
@@ -649,7 +641,7 @@ fn (mut c Cat) gen_ptr_array_str(mut sb strings.Builder, ident string, scope_key
 // write_array_str emits an array `str()` method
 fn (mut c Cat) write_array_str(mut sb strings.Builder, receiver string, elem string) {
 	cc := w.c_str_concat_fn
-	sb.write_string('fn (${c_gen_recv} ${receiver}) ${w.c_str_method}(a ${c_mem_allocator}) string {\n')
+	sb.write_string('fn (${c_gen_recv} ${receiver}) ${w.c_str_method}(a ${w.c_mem_allocator}) string {\n')
 	sb.write_string("  s := '['\n")
 	sb.write_string('  i := 0\n')
 	sb.write_string('  for i < ${c_gen_recv}.len {\n')
@@ -664,7 +656,7 @@ fn (mut c Cat) gen_enum_str(mut sb strings.Builder, decl ast.EnumDeclStmt, scope
 	if c.has_user_str(decl.ident, scope_key) {
 		return
 	}
-	sb.write_string('fn (${c_gen_recv} ${decl.ident}) ${w.c_str_method}(a ${c_mem_allocator}) string {\n')
+	sb.write_string('fn (${c_gen_recv} ${decl.ident}) ${w.c_str_method}(a ${w.c_mem_allocator}) string {\n')
 	for f in decl.fields {
 		sb.write_string('  if ${c_gen_recv} == ${decl.ident}.${f.ident} { return \'.${f.ident}\' }\n')
 	}

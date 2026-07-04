@@ -84,6 +84,7 @@ should be fixed in `fmt`.
 
 ## Next up TODO
 
+* move `fn in_range(p usize, base usize, cap u64) bool` ... to `mem` module?
 * remove facts.stats.all_imports it is not much in use anymore...
 * C backend get c_w_c_vs_vm_ignore_file list down
 * VM performance suffers due to `context` deep copy, even for functions that never use/write context

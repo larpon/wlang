@@ -74,6 +74,18 @@ pub const c_attr_typedef = 'typedef' // `@[typedef]` struct/union
 
 pub const c_attr_w_allocator = 'w_allocator' // `@[w_allocator]` for marking `mem.Allocator` methods (used for VM GC tracking)
 
+pub const c_mem_module = 'mem' // `mem` module ident
+
+pub const c_mem_scope_id = '${c_global_ident}.${c_mem_module}' // scope path `mem` module
+
+pub const c_allocator_ident = 'Allocator' // `mem.Allocator` struct ident
+
+pub const c_mem_allocator = '${c_mem_module}.${c_allocator_ident}' // `mem.Allocator`
+
+pub const c_allocator_field = 'allocator' // `context.allocator` ident
+
+pub const c_builtin_heap_alloc_fn = '__heap_alloc' // builtin for allocating a type on the heap (`&T{...}`)
+
 pub enum MemOp as u8 {
 	none
 	alloc

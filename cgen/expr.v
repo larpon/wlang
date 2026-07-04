@@ -185,7 +185,7 @@ fn (mut g Gen) stringify(id ast.ExprId) string {
 	if key := g.str_method_key(id) {
 		if fe := g.find_fn(key) {
 			recv := g.coerce_arg(id, g.effective_param_type(fe, 0))
-			return '${mangle(c_prefix_fn, key)}(${c_ctx_var}, ${recv}, ${c_ctx_var}.allocator)'
+			return '${mangle(c_prefix_fn, key)}(${c_ctx_var}, ${recv}, ${c_ctx_var}.${w.c_allocator_field})'
 		}
 	}
 	return g.gen_expr(id)
@@ -229,8 +229,8 @@ fn (mut g Gen) gen_prefix(e ast.PrefixExpr) string {
 		t := g.infer(e.right)
 		ct := g.c_type(t)
 		tmp := g.new_tmp()
-		alloc := mangle(c_prefix_fn, 'global.mem.Allocator.alloc')
-		return '({ ${ct}* ${tmp} = (${ct}*)${alloc}(${c_ctx_var}, ${c_ctx_var}.allocator, sizeof(${ct})); *${tmp} = ${g.gen_expr(e.right)}; ${tmp}; })'
+		alloc := mangle(c_prefix_fn, '${w.c_mem_scope_id}.${w.c_allocator_ident}.alloc')
+		return '({ ${ct}* ${tmp} = (${ct}*)${alloc}(${c_ctx_var}, ${c_ctx_var}.${w.c_allocator_field}, sizeof(${ct})); *${tmp} = ${g.gen_expr(e.right)}; ${tmp}; })'
 	}
 	return '(${op}${g.gen_expr(e.right)})'
 }

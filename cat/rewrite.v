@@ -1118,9 +1118,13 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 fn (mut c Cat) rewrite_heap_struct_inits(mut code_ast ast.AST) {
 	mut counter := 0
 	c.rewrite_heap_struct_stmts(mut code_ast, mut code_ast.body, mut &counter)
+	if counter > 0 {
+		// Desugar injects `Allocator{}` inits so we run this again here:
+		c.fill_union_or_struct_init_defaults(mut code_ast)
+	}
 }
 
-// rewrite_heap_struct_stmts desugars `p := &Type{...}` into `__heap_N := Type{...}; p := &__heap_N`.
+// rewrite_heap_struct_stmts desugars `p := &Type{...}` into `__heap_N := &Type(__heap_alloc(SIZE)); *__heap_N = Type{...}; p := __heap_N`.
 fn (mut c Cat) rewrite_heap_struct_stmts(mut code_ast ast.AST, mut body []ast.StmtId, mut counter &int) {
 	mut new_body := []ast.StmtId{cap: body.len}
 
@@ -1283,56 +1287,82 @@ fn (mut c Cat) try_rewrite_heap_assign(mut code_ast ast.AST, stmt_id ast.StmtId,
 
 	pos := stmt.pos
 	scope_id := left_ident.scope_id
-	tmp_ident := '${c_tmp_heap_prefix}${counter}'
-	unsafe {
-		*counter += 1
-	}
-	mut result := []ast.StmtId{cap: 2}
-	result << ast_decl(mut code_ast, tmp_ident, prefix.right, scope_id, pos)
-
-	struct_ident := init.type_ident
-	_, scope_def := c.facts.find_type_or_error(struct_ident, ScopeKey.from_id(scope_id)) or {
-		return [stmt_id]
-	}
-	c.upsert_var(scope_id, tmp_ident, types.TRef{
-		scope_id: scope_def.name
-		ident:    struct_ident
-	}) or { c.error_type(mut code_ast, err.msg(), pos: pos) }
-
-	addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast, tmp_ident, scope_id,
-		pos), pos)
+	tmp_ident, mut result := c.desugar_heap_alloc_stmts(mut code_ast, init.type_ident,
+		prefix.right, scope_id, pos, mut counter) or { return [stmt_id] }
 	new_assign := code_ast.make_expr(ast.AssignExpr{
 		pos:      expr.pos
 		left:     expr.left
 		operator: expr.operator
-		right:    addr_of
+		right:    ast_ident(mut code_ast, tmp_ident, scope_id, pos)
 	})
 	result << ast_expr_stmt(mut code_ast, new_assign, pos)
 	return result
 }
 
-fn (mut c Cat) desugar_heap_init(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.DeclStmt, expr ast.PrefixExpr, right ast.UnionOrStructInitExpr, mut counter &int) []ast.StmtId {
-	pos := stmt.pos
-	scope_id := stmt.scope_id
+// desugar_heap_alloc_stmts builds `__heap_N := &T(__heap_alloc(SIZE))` + `*__heap_N = T{...}` so type allocation is done by `context.allocator`.
+fn (mut c Cat) desugar_heap_alloc_stmts(mut code_ast ast.AST, struct_ident string, init ast.ExprId, scope_id string, pos w.Pos, mut counter &int) ?(string, []ast.StmtId) {
+	_, scope_def := c.facts.find_type_or_error(struct_ident, ScopeKey.from_id(scope_id)) or {
+		return none
+	}
 	tmp_ident := '${c_tmp_heap_prefix}${counter}'
 	unsafe {
 		*counter += 1
 	}
-	mut result := []ast.StmtId{cap: 2}
-	result << ast_decl(mut code_ast, tmp_ident, expr.right, scope_id, pos)
-
-	struct_ident := right.type_ident
-	_, scope_def := c.facts.find_type_or_error(struct_ident, ScopeKey.from_id(scope_id)) or {
-		return [stmt_id]
-	}
-	c.upsert_var(scope_id, tmp_ident, types.TRef{
+	ptr_type := types.TRef{
 		scope_id: scope_def.name
 		ident:    struct_ident
-	}) or { c.error_type(mut code_ast, err.msg(), pos: pos) }
-
-	addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast, tmp_ident, scope_id,
+		refs:     1
+	}
+	mut result := []ast.StmtId{cap: 3}
+	if scope_id == w.c_mem_scope_id || scope_id.starts_with('${w.c_mem_scope_id}.') {
+		val_ident := '${c_tmp_heap_prefix}${counter}'
+		unsafe {
+			*counter += 1
+		}
+		result << ast_decl(mut code_ast, val_ident, init, scope_id, pos)
+		c.upsert_var(scope_id, val_ident, types.TRef{
+			scope_id: scope_def.name
+			ident:    struct_ident
+		}) or { c.error_type(mut code_ast, err.msg(), pos: pos) }
+		addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast, val_ident, scope_id,
+			pos), pos)
+		result << ast_decl(mut code_ast, tmp_ident, addr_of, scope_id, pos)
+		c.upsert_var(scope_id, tmp_ident, ptr_type) or {
+			c.error_type(mut code_ast, err.msg(), pos: pos)
+		}
+		return tmp_ident, result
+	}
+	// `__heap_alloc` falls back to `context.allocator` so program needs `context` initialized
+	c.facts.code.has_context = true
+	size_lit := ast_literal(mut code_ast, .integer, '${bc.c_sizeof_value}', pos)
+	// `__heap_alloc` takes a trailing `mem.Allocator`. Just pass a default `Allocator{}`...
+	alloc_arg := code_ast.make_expr(ast.UnionOrStructInitExpr{
+		pos:             pos
+		type_ident:      w.c_allocator_ident
+		origin_scope_id: w.c_mem_scope_id
+	})
+	box_call := ast_fn_call(mut code_ast, w.c_builtin_heap_alloc_fn, [size_lit, alloc_arg],
+		scope_id, pos)
+	cast := ast_cast(mut code_ast, ptr_type, box_call, pos)
+	result << ast_decl(mut code_ast, tmp_ident, cast, scope_id, pos)
+	c.upsert_var(scope_id, tmp_ident, ptr_type) or {
+		c.error_type(mut code_ast, err.msg(), pos: pos)
+	}
+	deref := ast_value_deref(mut code_ast, ast_ident(mut code_ast, tmp_ident, scope_id,
 		pos), pos)
-	result << ast_decl(mut code_ast, stmt.ident, addr_of, scope_id, pos)
+	assign := ast_assign(mut code_ast, deref, init, pos)
+	result << ast_expr_stmt(mut code_ast, assign, pos)
+	return tmp_ident, result
+}
+
+// desugar_heap_init turns `p := &T{...}` into `__heap_N := &T(__heap_alloc(SIZE)); *__heap_N = T{...}; p := __heap_N`.
+fn (mut c Cat) desugar_heap_init(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.DeclStmt, expr ast.PrefixExpr, right ast.UnionOrStructInitExpr, mut counter &int) []ast.StmtId {
+	pos := stmt.pos
+	scope_id := stmt.scope_id
+	tmp_ident, mut result := c.desugar_heap_alloc_stmts(mut code_ast, right.type_ident,
+		expr.right, scope_id, pos, mut counter) or { return [stmt_id] }
+	result << ast_decl(mut code_ast, stmt.ident, ast_ident(mut code_ast, tmp_ident, scope_id,
+		pos), scope_id, pos)
 	return result
 }
 
