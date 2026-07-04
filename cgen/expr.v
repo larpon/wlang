@@ -185,7 +185,7 @@ fn (mut g Gen) stringify(id ast.ExprId) string {
 	if key := g.str_method_key(id) {
 		if fe := g.find_fn(key) {
 			recv := g.coerce_arg(id, g.effective_param_type(fe, 0))
-			return '${mangle(c_prefix_fn, key)}(${c_ctx_var}, ${recv}, ${c_ctx_var}.${w.c_allocator_field})'
+			return '${mangle(c_prefix_fn, key)}(${c_ctx_var}, ${recv}, ${c_ctx_var}.${c_field(w.c_allocator_field)})'
 		}
 	}
 	return g.gen_expr(id)
@@ -225,12 +225,17 @@ fn (mut g Gen) gen_prefix(e ast.PrefixExpr) string {
 		return g.gen_expr(e.right)
 	}
 	if e.operator.lexeme == '&' && right is ast.UnionOrStructInitExpr {
-		// heap allocated struct `&T{...}` allocate via `context`
+		// heap allocated struct `&T{...}` allocate via `context` or a user supplied `@allocator:`
 		t := g.infer(e.right)
 		ct := g.c_type(t)
 		tmp := g.new_tmp()
 		alloc := mangle(c_prefix_fn, '${w.c_mem_scope_id}.${w.c_allocator_ident}.alloc')
-		return '({ ${ct}* ${tmp} = (${ct}*)${alloc}(${c_ctx_var}, ${c_ctx_var}.${w.c_allocator_field}, sizeof(${ct})); *${tmp} = ${g.gen_expr(e.right)}; ${tmp}; })'
+		alloc_arg := if kv := right.at_allocator_field(g.a) {
+			g.gen_expr(kv.value)
+		} else {
+			'${c_ctx_var}.${c_field(w.c_allocator_field)}'
+		}
+		return '({ ${ct}* ${tmp} = (${ct}*)${alloc}(${c_ctx_var}, ${alloc_arg}, sizeof(${ct})); *${tmp} = ${g.gen_expr(e.right)}; ${tmp}; })'
 	}
 	return '(${op}${g.gen_expr(e.right)})'
 }
@@ -269,7 +274,7 @@ fn (mut g Gen) gen_member(e ast.MemberExpr) string {
 		}
 	}
 	arrow := if left_t.is_ref() { '->' } else { '.' }
-	return '(${g.gen_expr(e.left)})${arrow}${e.ident}'
+	return '(${g.gen_expr(e.left)})${arrow}${c_field(e.ident)}'
 }
 
 fn (g &Gen) module_member(mod_alias string, ident string) ?string {
@@ -423,7 +428,7 @@ fn (mut g Gen) gen_type_default(t_in types.Type) string {
 					} else {
 						g.gen_type_default(f.type)
 					}
-					parts << '.${f.ident} = ${v}'
+					parts << '.${c_field(f.ident)} = ${v}'
 				}
 				unsafe {
 					g.a = saved
@@ -475,7 +480,11 @@ fn (mut g Gen) gen_struct_init(e ast.UnionOrStructInitExpr) string {
 	for kv in e.fields {
 		key := g.a.expr(kv.key)
 		fname := if key is ast.IdentExpr { key.value } else { '' }
-		parts << '.${fname} = ${g.gen_expr(kv.value)}'
+		if fname.starts_with('@') && e.type_ident != w.c_builtin_context_ident {
+			// `@` keys (e.g. the `@allocator:` in a heap init) are semi-magic fields but a real one on `context`
+			continue
+		}
+		parts << '.${c_field(fname)} = ${g.gen_expr(kv.value)}'
 	}
 	if parts.len == 0 {
 		return '((${ct}){0})'

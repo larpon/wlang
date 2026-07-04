@@ -37,7 +37,7 @@ fn main() {
 	println(am0[5])
 
 	ar := mem.make_arena(u64(1048576))
-	aem := #[int]int{allocator: ar.allocator()}
+	aem := #[int]int{@allocator: ar.allocator()}
 	i := 0
 	for i < 20 {
 		aem[i] = i * 5

@@ -5,7 +5,7 @@ $import strconv
 
 // __u64_to_str builds the decimal `string` of `n` into a buffer filled from the end (port of V's `impl_i64_to_string`).
 fn __u64_to_str(n u64, a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	max :: 20
 	buf := alloc.alloc(u64(max + 1)) // &u8
 	buf[max] = 0
@@ -28,7 +28,7 @@ fn __u64_to_str(n u64, a mem.Allocator) string {
 
 // __i64_to_str builds the decimal `string` of the signed `n`, prepending `-` for negatives.
 fn __i64_to_str(n i64, a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	max :: 21 // 20 digits + sign
 	buf := alloc.alloc(u64(max + 1)) // &u8
 	buf[max] = 0
@@ -57,7 +57,7 @@ fn __i64_to_str(n i64, a mem.Allocator) string {
 
 // __u64_to_hex builds a zero-padded hexadecimal `string` of `nn`, `len` nibbles wide (port of V's `u64_to_hex`).
 fn __u64_to_hex(nn u64, len int, a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	buf := alloc.alloc(u64(len + 1)) // &u8
 	buf[len] = 0
 	n := nn
@@ -73,7 +73,7 @@ fn __u64_to_hex(nn u64, len int, a mem.Allocator) string {
 
 // __u64_to_hex_no_leading_zeros builds a hexadecimal `string` of `nn` without leading zeros (port of V's helper).
 fn __u64_to_hex_no_leading_zeros(nn u64, len int, a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	buf := alloc.alloc(u64(len + 1)) // &u8
 	buf[len] = 0
 	n := nn
@@ -93,7 +93,7 @@ fn __u64_to_hex_no_leading_zeros(nn u64, len int, a mem.Allocator) string {
 }
 
 fn ptr_str(p &void, a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	if p == nil {
 		return 'nil'
 	}
@@ -102,13 +102,13 @@ fn ptr_str(p &void, a mem.Allocator) string {
 
 // str returns `f64` as `string`
 fn (n f64) str(a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	return strconv.f64_str(n, alloc)
 }
 
 // str returns `f32` as `string`
 fn (n f32) str(a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	return strconv.f32_str(n, alloc)
 }
 

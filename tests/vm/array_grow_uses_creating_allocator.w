@@ -17,7 +17,7 @@ fn tracker_proc(user_data &void, mode mem.AllocatorMode, size u64, ptr &void) &v
 
 fn make_tracked_arr(counter &void) []int {
 	push_context {
-		context.allocator = mem.make_allocator(on_alloc: tracker_proc, user_data: counter)
+		context.@allocator = mem.make_allocator(on_alloc: tracker_proc, user_data: counter)
 		arr := []int{}
 		arr << 1
 		arr << 2
@@ -35,7 +35,7 @@ fn main() {
 	// tracker must have been invoked at least once during creation
 	assert inside >= 1
 
-	// Default `context.allocator` is active now
+	// Default `context.@allocator` is active now
 	arr << 3
 	arr << 4
 	arr << 5

@@ -29,7 +29,7 @@ struct Result {
 // __vpopen starts `cmd` for reading and returns its C fd (`FILE *`), or `nil` on failure.
 fn __vpopen(cmd string, a mem.Allocator) &void {
 	$if @os.windows {
-		alloc :: __pick_allocator(a, context.allocator)
+		alloc :: __pick_allocator(a, context.@allocator)
 		return _wpopen(cmd.to_wide(allocator: a), 'rb'.to_wide(allocator: a))
 	} $else {
 		return c_popen(&char(cmd.str), c'r')
@@ -91,7 +91,7 @@ fn __exec_cmd_rejected(cmd string) bool {
 
 // __exec_prepare_cmd returns `cmd` wrapped so stderr and stdout is merged
 fn __exec_prepare_cmd(cmd string, a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	$if @os.windows {
 		return __str_concat(cmd, ' 2>&1', alloc)
 	} $else {
@@ -101,7 +101,7 @@ fn __exec_prepare_cmd(cmd string, a mem.Allocator) string {
 
 // __bytes_to_string returns a NUL-terminated W `string` copy of `b` (allocated via `a`).
 fn __bytes_to_string(b []u8, a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	result :: alloc.alloc(u64(b.len + 1))
 	if b.len > 0 {
 		mem.memcpy(result, b.data, isize(b.len))
@@ -116,7 +116,7 @@ fn __bytes_to_string(b []u8, a mem.Allocator) string {
 // execute starts `cmd`, waits for it to complete, and returns its exit code and output.
 // stdout and stderr is merged into `Result.output` (allocated via `a`).
 fn execute(cmd string, a mem.Allocator) Result {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	if __exec_cmd_rejected(cmd) {
 		return Result{
 			exit_code: -1
@@ -133,7 +133,7 @@ fn execute(cmd string, a mem.Allocator) Result {
 		}
 	}
 	fd :: __vfileno(f)
-	out := []u8{cap: 1024, allocator: alloc}
+	out := []u8{cap: 1024, @allocator: alloc}
 	buf :: alloc.alloc(4096)
 	pbuf :: &u8(buf)
 	for {

@@ -1,7 +1,7 @@
 $import mem
 
 fn probe() bool {
-	a := context.allocator
+	a := context.@allocator
 	return a.on_alloc == nil
 }
 

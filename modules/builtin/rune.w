@@ -8,7 +8,7 @@ alias rune = u32
 // NOTE: not a `rune` method, becuase it shadows `u32.str()` which is not allowed in W ... what to do?
 
 fn __rune_str(c u32, a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	n :: rune(c).length_in_bytes()
 	size :: n + 1
 	buf := alloc.alloc(u64(size))

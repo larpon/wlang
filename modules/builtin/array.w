@@ -22,7 +22,7 @@ struct array {
 // NOTE: Used as desugar call in CAT for `arr[i] = val`.
 fn __new_array(mylen int, mycap int, elem_size int, elem_type int) array {
 	actual_cap := if mycap < mylen { mylen } else { mycap }
-	alloc_at_create :: context.allocator
+	alloc_at_create :: context.@allocator
 	return array{
 		data:      alloc_at_create.alloc(u64(actual_cap) * u64(elem_size))
 		len:       mylen
@@ -35,7 +35,7 @@ fn __new_array(mylen int, mycap int, elem_size int, elem_type int) array {
 	}
 }
 
-// __new_array_init allocates an array of `mycap` elements (at least `mylen`) via `context.allocator`
+// __new_array_init allocates an array of `mycap` elements (at least `mylen`) via `context.@allocator`
 // and fills the first `mylen` slots with the value pointed to by `init`.
 // NOTE: Used as desugar call in CAT for `[]Type{len:, cap:, init:}`.
 fn __new_array_init(mylen int, mycap int, elem_size int, elem_type int, init &void) array {
@@ -48,7 +48,7 @@ fn __new_array_init(mylen int, mycap int, elem_size int, elem_type int, init &vo
 	return a
 }
 
-// __new_array_init_alloc is `__new_array_init` but allocates via `allocator` instead of `context.allocator`.
+// __new_array_init_alloc is `__new_array_init` but allocates via `allocator` instead of `context.@allocator`.
 // NOTE: Used as desugar call in CAT for `[]Type{len:, cap:, init:, allocator:}`.
 fn __new_array_init_alloc(mylen int, mycap int, elem_size int, elem_type int, init &void, allocator mem.Allocator) array {
 	actual_cap := if mycap < mylen { mylen } else { mycap }

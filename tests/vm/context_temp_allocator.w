@@ -8,9 +8,9 @@ fn main() {
 	assert a != b
 	context.temp_allocator.free(a) // no-op for an arena
 
-	m :: context.allocator.alloc(8)
+	m :: context.@allocator.alloc(8)
 	assert m != nil
-	context.allocator.free(m)
+	context.@allocator.free(m)
 
 	arena := mem.make_arena(1024)
 	context.temp_allocator = arena.allocator()

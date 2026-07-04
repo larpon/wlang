@@ -536,6 +536,19 @@ pub mut:
 	origin_scope_id string // NOTE: only has value != '' when it is from a module e.g.: `mod.<type_ident>{...}`
 }
 
+// at_allocator_field returns the `@allocator:` init field, if present.
+pub fn (sie &UnionOrStructInitExpr) at_allocator_field(a &AST) ?KeyValueExpr {
+	for kv in sie.fields {
+		key := a.expr(kv.key)
+		if key is IdentExpr {
+			if key.value == w.c_at_allocator_key {
+				return kv
+			}
+		}
+	}
+	return none
+}
+
 pub fn (sie &UnionOrStructInitExpr) has_field(a &AST, ident string) bool {
 	for field in sie.fields {
 		key := a.expr(field.key)

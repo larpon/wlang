@@ -1092,6 +1092,11 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 			pos: start_pos
 		)
 	}
+	// `.@<ident>` member access (e.g. `context.@allocator`)
+	is_at := p.cur().kind == .at && p.peek(1).kind == .ident
+	if is_at {
+		p.next() // consume `@`
+	}
 	ident := p.cur()
 	p.expect(.ident) or {
 		return p.error_expr('(${@FILE_LINE}) could not parse identifier of member access expression: ${err.msg()}',
@@ -1101,7 +1106,7 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 
 	member_expr := ast.MemberExpr{
 		pos:      start_pos
-		ident:    ident.lexeme
+		ident:    if is_at { '@${ident.lexeme}' } else { ident.lexeme }
 		left:     left
 		scope_id: p.facts.cur_scope_id()
 	}
@@ -1150,7 +1155,20 @@ pub fn (mut p Parser) union_or_struct_init_expr() ast.ExprId {
 	if p.match(.lcbr) {
 		tok = p.cur()
 		for !p.done() && tok.kind != .rcbr {
-			key_expr := p.expr(.lowest)
+			// `@<ident>:` field keys (e.g. `@allocator:`)
+			key_expr := if p.cur().kind == .at && p.peek(1).kind == .ident {
+				at_tok := p.cur()
+				p.next() // consume `@`
+				name_tok := p.cur()
+				p.next() // consume ident
+				p.ast.make_expr(ast.IdentExpr{
+					pos:      at_tok.pos().extend(name_tok.pos())
+					value:    '@${name_tok.lexeme}'
+					scope_id: p.facts.cur_scope_id()
+				})
+			} else {
+				p.expr(.lowest)
+			}
 
 			p.expect(.colon) or {
 				return p.error_expr('(${@FILE_LINE}) could not parse struct or union init field expression: ${err.msg()}',
@@ -1230,22 +1248,27 @@ pub fn (mut p Parser) array_init_expr() ast.ExprId {
 				pos: start_pos.extend(p.cur().pos())
 			)
 		}
-		// `[]<Type>{len: .., cap: .., init: .., allocator: ..}` (all optional)
+		// `[]<Type>{len: .., cap: .., init: .., @allocator: ..}` (all optional)
 		mut len_expr := ast.ExprId(0)
 		mut cap_expr := ast.ExprId(0)
 		mut init_expr := ast.ExprId(0)
 		mut alloc_expr := ast.ExprId(0)
 		for !p.check(.rcbr) && !p.done() {
+			is_at_key := p.cur().kind == .at && p.peek(1).kind == .ident
+			if is_at_key {
+				p.next() // consume `@`
+			}
 			if p.cur().kind != .ident || p.peek(1).kind != .colon {
-				return p.error_expr('(${@FILE_LINE}) array initializer expects `key: value` entries (len, cap, init, allocator)',
+				return p.error_expr('(${@FILE_LINE}) array initializer expects `key: value` entries (len, cap, init, ${w.c_at_allocator_key})',
 					pos: start_pos.extend(p.cur().pos())
 				)
 			}
 			key_tok := p.cur()
+			key := if is_at_key { '@${key_tok.lexeme}' } else { key_tok.lexeme }
 			p.next() // ident
 			p.next() // colon
 			value := p.expr(.lowest)
-			match key_tok.lexeme {
+			match key {
 				w.c_array_len_field {
 					len_expr = value
 				}
@@ -1255,11 +1278,11 @@ pub fn (mut p Parser) array_init_expr() ast.ExprId {
 				w.c_array_init_key {
 					init_expr = value
 				}
-				w.c_array_allocator_field {
+				w.c_at_allocator_key {
 					alloc_expr = value
 				}
 				else {
-					p.ast.errors << w.make_error(.parser, 'array initializer does not accept `${key_tok.lexeme}:` key, use `len`, `cap`, `init` or `allocator`',
+					p.ast.errors << w.make_error(.parser, 'array initializer does not accept `${key}:` key, use `len`, `cap`, `init` or `${w.c_at_allocator_key}`',
 						pos: start_pos.extend(key_tok.pos())
 					)
 				}
@@ -1512,21 +1535,26 @@ pub fn (mut p Parser) map_init_expr() ast.ExprId {
 				pos: start_pos.extend(p.cur().pos())
 			)
 		}
-		// `#[K]V{allocator: <expr>}` - only `allocator:` is accepted
+		// `#[K]V{@allocator: <expr>}` - only `@allocator:` is accepted
 		for !p.check(.rcbr) && !p.done() {
+			is_at_key := p.cur().kind == .at && p.peek(1).kind == .ident
+			if is_at_key {
+				p.next() // consume `@`
+			}
 			if p.cur().kind != .ident || p.peek(1).kind != .colon {
-				return p.error_expr('(${@FILE_LINE}) explicit "#[K]V{}" map init expects `allocator: <expr>` or an empty `{}`; got ".${p.cur().kind}"',
+				return p.error_expr('(${@FILE_LINE}) explicit "#[K]V{}" map init expects `${w.c_at_allocator_key}: <expr>` or an empty `{}`; got ".${p.cur().kind}"',
 					pos: start_pos.extend(p.cur().pos())
 				)
 			}
 			key_tok := p.cur()
+			key := if is_at_key { '@${key_tok.lexeme}' } else { key_tok.lexeme }
 			p.next() // ident
 			p.next() // colon
 			value := p.expr(.lowest)
-			if key_tok.lexeme == w.c_map_allocator_field {
+			if key == w.c_at_allocator_key {
 				alloc_expr = value
 			} else {
-				p.ast.errors << w.make_error(.parser, 'explicit "#[K]V{}" map init only accepts `allocator:` (not `${key_tok.lexeme}:`); V supports no map init parameters',
+				p.ast.errors << w.make_error(.parser, 'explicit "#[K]V{}" map init only accepts `${w.c_at_allocator_key}:` (not `${key}:`)',
 					pos: start_pos.extend(key_tok.pos())
 				)
 			}

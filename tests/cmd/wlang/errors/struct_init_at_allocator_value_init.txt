@@ -1,0 +1,5 @@
+run_file failed:
+struct_init_at_allocator_value_init.w:9:19: error: `@allocator:` is only valid in a heap init `&Point{...}`
+)
+  p := Point{x: 1, @allocator: a}
+                  ~~~~~~~~~~

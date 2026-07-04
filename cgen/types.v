@@ -138,6 +138,11 @@ fn sig_hex(repr string) string {
 	return sig.hex()
 }
 
+// c_field returns the C safe field name for `ident` (e.g. `@allocator` -> `allocator`).
+fn c_field(ident string) string {
+	return ident.trim_string_left('@')
+}
+
 fn mangle(prefix string, s string) string {
 	mut out := []u8{cap: s.len + prefix.len}
 	for c in prefix {
@@ -333,7 +338,7 @@ fn (mut g Gen) emit_record(s ast.UnionOrStructDeclStmt) {
 		g.types_b.writeln('\tchar __empty;') // C forbids empty structs
 	}
 	for f in s.fields {
-		g.types_b.writeln('\t${g.c_decl(f.type, f.ident)};')
+		g.types_b.writeln('\t${g.c_decl(f.type, c_field(f.ident))};')
 	}
 	g.types_b.writeln('};')
 }

@@ -1,6 +1,6 @@
 fn use_allocator() int {
-	p := context.allocator.alloc(64)
-	context.allocator.free(p)
+	p := context.@allocator.alloc(64)
+	context.@allocator.free(p)
 	return 42
 }
 

@@ -32,7 +32,7 @@ fn main() {
 	assert arena.offset == 0
 
 	push_context {
-		context.allocator = a
+		context.@allocator = a
 		arr := []int{}
 		arr << 1
 		arr << 2

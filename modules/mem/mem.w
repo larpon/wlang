@@ -101,14 +101,14 @@ enum AllocatorMode {
 	reset // TODO: for arena rewind, it it feasible? Take `free == nil` to do the same?
 }
 
-// AllocatorFn is the callback signature for a `context.allocator`.
+// AllocatorFn is the callback signature for a `context.@allocator`.
 //
 // `mode`  .alloc, .free, .resize
 // `size`  allocation size. Ignored for .free
 // `ptr`   pointer being freed/resized. Ignored for .alloc
 // `user_data` is the (optional) `&void` supplied via `mem.make_allocator(...)`
 //
-// TODO: FIX THIS. IMPORTANT: an AllocatorFn must NOT call `context.allocator.alloc/free/resize` inside its own body.
+// TODO: FIX THIS. IMPORTANT: an AllocatorFn must NOT call `context.@allocator.alloc/free/resize` inside its own body.
 // (Will cause a stack overflow). Use `mem.malloc/mem.free/mem.realloc`
 alias AllocatorFn = fn (user_data &void, mode AllocatorMode, size u64, ptr &void) &void
 
@@ -370,7 +370,7 @@ fn (ar &Arena) free() {
 		ar.last_ptr = nil
 	} else {
 		// TODO: printing of Arena struct itself does not currently work because of `.str()` missing/not generated in CAT...
-		panic(__str_concat('double free of Arena: ', ptr_str(ar), context.allocator))
+		panic(__str_concat('double free of Arena: ', ptr_str(ar), context.@allocator))
 	}
 }
 c_temp_arena_cap :u64: 1048576 // 1 MiB

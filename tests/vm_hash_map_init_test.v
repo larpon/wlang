@@ -41,8 +41,8 @@ fn test_map_string_keys() {
 
 fn test_map_custom_allocator() {
 	cases := {
-		'm := #[int]int{allocator: mem.default_allocator()}; m[1] = 5; m[1]':                                   m.make_value(5)
-		'ar := mem.make_arena(u64(1048576)); m := #[string]int{allocator: ar.allocator()}; m["k"] = 9; m["k"]': m.make_value(9)
+		'm := #[int]int{@allocator: mem.default_allocator()}; m[1] = 5; m[1]':                                   m.make_value(5)
+		'ar := mem.make_arena(u64(1048576)); m := #[string]int{@allocator: ar.allocator()}; m["k"] = 9; m["k"]': m.make_value(9)
 	}
 	asserts.expect_last_popped_value(cases)!
 }

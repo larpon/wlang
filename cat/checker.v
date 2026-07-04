@@ -117,6 +117,11 @@ fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) {
 		}
 		ast.UnionOrStructDeclStmt {
 			for field in stmt.fields {
+				if field.ident.starts_with('@') && stmt.ident != w.c_builtin_context_ident {
+					code_ast.errors << w.make_error(.cat, '`@` prefixed field `${field.ident}` is only allowed in the builtin `${w.c_builtin_context_ident}` struct',
+						pos: field.pos
+					)
+				}
 				c.check_expr(mut code_ast, field.default)
 			}
 		}
@@ -231,6 +236,16 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 							)
 						}
 					}
+					if kv := right.at_allocator_field(code_ast) {
+						// leftover `@allocator:` that desugar did not reach
+						if c.backend == .vm {
+							code_ast.errors << w.make_error(.cat, '`${w.c_at_allocator_key}:` in `&${struct_ident}{...}` is only supported in declarations (`:=`) and assignments (`=`)',
+								pos: code_ast.expr(kv.key).pos_bug()
+							)
+						}
+						c.check_union_or_struct_init(mut code_ast, right, true)
+						skip_recurse = true
+					}
 				} else if right is ast.PrefixExpr {
 					inner := c.unwrap_amp_chain(code_ast, right.right)
 					if inner is ast.UnionOrStructInitExpr {
@@ -329,12 +344,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 			c.check_expr(mut code_ast, expr.expr)
 		}
 		ast.UnionOrStructInitExpr {
-			c.check_union_or_struct_init_fields(mut code_ast, expr)
-			c.promote_float_init_fields(mut code_ast, expr)
-			for kv in expr.fields {
-				c.check_expr(mut code_ast, kv.key)
-				c.check_expr(mut code_ast, kv.value)
-			}
+			c.check_union_or_struct_init(mut code_ast, expr, false)
 		}
 		ast.ArrayInitExpr {
 			for eid in expr.exprs {
@@ -715,6 +725,44 @@ fn (c &Cat) check_branch_ends_with_expr(mut code_ast ast.AST, body_id ast.StmtId
 	}
 }
 
+// check_union_or_struct_init checks a `<Type>{...}` literal (`in_heap_init` is `true` for `&<Type>{...}`).
+fn (mut c Cat) check_union_or_struct_init(mut code_ast ast.AST, expr ast.UnionOrStructInitExpr, in_heap_init bool) {
+	c.check_init_at_fields(mut code_ast, expr, in_heap_init)
+	c.check_union_or_struct_init_fields(mut code_ast, expr)
+	c.promote_float_init_fields(mut code_ast, expr)
+	for kv in expr.fields {
+		c.check_expr(mut code_ast, kv.key)
+		c.check_expr(mut code_ast, kv.value)
+	}
+}
+
+// check_init_at_fields checks `@` prefixed init field keys and currently only `@allocator` in a heap init `&T{...}` is valid W.
+fn (c &Cat) check_init_at_fields(mut code_ast ast.AST, expr ast.UnionOrStructInitExpr, in_heap_init bool) {
+	if expr.type_ident == w.c_builtin_context_ident {
+		// `context.@allocator` on the builtin `context`
+		return
+	}
+	for kv in expr.fields {
+		key := code_ast.expr(kv.key)
+		if key !is ast.IdentExpr {
+			continue
+		}
+		ident := (key as ast.IdentExpr).value
+		if !ident.starts_with('@') {
+			continue
+		}
+		if ident != w.c_at_allocator_key {
+			code_ast.errors << w.make_error(.cat, 'unknown `${ident}:` init field, only `${w.c_at_allocator_key}:` is supported',
+				pos: (key as ast.IdentExpr).pos
+			)
+		} else if !in_heap_init {
+			code_ast.errors << w.make_error(.cat, '`${w.c_at_allocator_key}:` is only valid in a heap init `&${expr.type_ident}{...}`',
+				pos: (key as ast.IdentExpr).pos
+			)
+		}
+	}
+}
+
 // check_union_or_struct_init_fields checks that every field supplied in a `<Type>{...}` literal exists on the target struct or union.
 fn (c &Cat) check_union_or_struct_init_fields(mut code_ast ast.AST, expr ast.UnionOrStructInitExpr) {
 	type_opt, _ := c.facts.find_type(expr.type_ident, ScopeKey.from_id(expr.origin_scope_id))
@@ -731,6 +779,10 @@ fn (c &Cat) check_union_or_struct_init_fields(mut code_ast ast.AST, expr ast.Uni
 			continue
 		}
 		ident := (key as ast.IdentExpr).value
+		if ident.starts_with('@') {
+			// `@` prefixed (e.g. `@allocator:`) checked in `check_init_at_fields`
+			continue
+		}
 		match type_type {
 			types.Struct {
 				if !type_type.has_field(ident) {

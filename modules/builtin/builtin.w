@@ -16,7 +16,7 @@ fn exit(status int) $foreign libc
 struct context {
 	user_index     int = 0
 	user_data      &void = nil
-	allocator      mem.Allocator = mem.default_allocator()
+	@allocator     mem.Allocator = mem.default_allocator()
 	temp_allocator mem.Allocator = mem.default_temp_allocator()
 }
 
@@ -48,11 +48,11 @@ fn __pick_allocator(a mem.Allocator, b mem.Allocator) mem.Allocator {
 	return if a.on_alloc != nil { a } else { b }
 }
 
-// __heap_alloc allocates `size` bytes on the heap using `a` or `context.allocator`.
+// __heap_alloc allocates `size` bytes on the heap using `a` or `context.@allocator`.
 // NOTE: it is used in the CAT as a desugar of `instance := &Type{}` to make it possible for the programmer to control
 // *where* `Type` as allocated.
 fn __heap_alloc(size int, a mem.Allocator) &void {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	return alloc.alloc(u64(size))
 }
 

@@ -3,7 +3,7 @@ $import mem
 fn main() {
 	al := mem.default_allocator()
 
-	a := []int{cap: 100, len: 10, init: 42, allocator: al}
+	a := []int{cap: 100, len: 10, init: 42, @allocator: al}
 	assert a.len == 10
 	assert a.cap == 100
 	assert a[0] == 42
@@ -15,7 +15,7 @@ fn main() {
 	assert a.len == 210
 	assert a[209] == 199
 
-	d := []int{len: 4, allocator: al}
+	d := []int{len: 4, @allocator: al}
 	assert d[0] == 0
 	assert d[3] == 0
 }

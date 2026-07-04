@@ -82,7 +82,9 @@ pub const c_allocator_ident = 'Allocator' // `mem.Allocator` struct ident
 
 pub const c_mem_allocator = '${c_mem_module}.${c_allocator_ident}' // `mem.Allocator`
 
-pub const c_allocator_field = 'allocator' // `context.allocator` ident
+pub const c_at_allocator_key = '@allocator' // `@allocator:` init key of `&T{}`, `[]T{}` and `#[K]V{}` inits
+
+pub const c_allocator_field = c_at_allocator_key // `context.@allocator` field ident
 
 pub const c_builtin_heap_alloc_fn = '__heap_alloc' // builtin for allocating a type on the heap (`&T{...}`)
 
@@ -111,7 +113,6 @@ pub const c_builtin_array_new_init_alloc_fn = '__new_array_init_alloc'
 pub const c_array_init_key = 'init'
 pub const c_array_cap_field = 'cap'
 pub const c_array_len_field = 'len'
-pub const c_array_allocator_field = 'allocator'
 pub const c_array_data_field = 'data'
 pub const c_array_elem_size_field = 'elem_size'
 pub const c_array_elem_type_field = 'elem_type'
@@ -130,7 +131,6 @@ pub const c_builtin_map_kv_key_fn = '__map_kv_key' // `for k, v in m` key
 pub const c_builtin_map_kv_value_fn = '__map_kv_value' // `for k, v in m` value
 pub const c_map_method_delete = 'delete' // `m.delete(<key>)`
 
-pub const c_map_allocator_field = 'allocator'
 // `key_kind` tag values passed to `__new_map` (see "builtin/map.w").
 pub const c_map_key_kind_int = 0
 pub const c_map_key_kind_string = 1

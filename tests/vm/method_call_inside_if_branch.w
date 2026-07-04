@@ -20,7 +20,7 @@ fn try_free(b &Bag, ptr &void) {
 }
 
 fn main() {
-	b := Bag{alloc: context.allocator}
+	b := Bag{alloc: context.@allocator}
 	p := try_alloc(&b)
 	assert p != nil
 	try_free(&b, p)

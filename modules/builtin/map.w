@@ -167,10 +167,10 @@ fn __new_map_alloc(key_bytes int, value_bytes int, key_kind int, allocator mem.A
 	}
 }
 
-// __new_map builds an empty map using `context.allocator`.
+// __new_map builds an empty map using `context.@allocator`.
 // CAT desugars `#{...}` / `#[K]V{}` to this + `.set` calls.
 fn __new_map(key_bytes int, value_bytes int, key_kind int) map {
-	return __new_map_alloc(key_bytes, value_bytes, key_kind, context.allocator)
+	return __new_map_alloc(key_bytes, value_bytes, key_kind, context.@allocator)
 }
 
 // Internal helpers are functions (not methods) taking `m &map`, just like `array.w`.

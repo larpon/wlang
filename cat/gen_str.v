@@ -108,7 +108,7 @@ fn (mut c Cat) stringify_expr(mut code_ast ast.AST, arg_id ast.ExprId, arg_scope
 				c.ctx_allocator_expr(mut code_ast, arg_scope, pos)], arg_scope, pos)
 		}
 	}
-	// `arg.str(context.allocator)` structs/enums/unions/arrays/maps
+	// `arg.str(context.@allocator)` structs/enums/unions/arrays/maps
 	member := ast_member(mut code_ast, arg_id, w.c_str_method, arg_scope, pos)
 	return ast_call(mut code_ast, member, [arg_id, c.ctx_allocator_expr(mut code_ast, arg_scope,
 		pos)],
@@ -251,7 +251,7 @@ fn (c &Cat) const_string_of(code_ast &ast.AST, part_id ast.ExprId, const_strs ma
 	return none
 }
 
-// make_str_concat returns a `__str_concat(left, right, context.allocator)` call.
+// make_str_concat returns a `__str_concat(left, right, context.@allocator)` call.
 fn (mut c Cat) make_str_concat(mut code_ast ast.AST, left ast.ExprId, right ast.ExprId, scope_id string, pos w.Pos) ast.ExprId {
 	c.facts.code.has_context = true
 	alloc := c.ctx_allocator_expr(mut code_ast, scope_id, pos)
@@ -428,7 +428,7 @@ fn needs_str_methods(code_ast &ast.AST) bool {
 }
 
 // TODO: move to ast_build
-// ctx_allocator_expr builds `context.allocator`.
+// ctx_allocator_expr builds `context.@allocator`.
 fn (mut c Cat) ctx_allocator_expr(mut code_ast ast.AST, scope_id string, pos w.Pos) ast.ExprId {
 	return code_ast.make_expr(ast.MemberExpr{
 		pos:      pos
@@ -585,19 +585,19 @@ fn (mut c Cat) struct_body_expr(recv string, ident string, fields []ast.StructFi
 			resolved0
 		}
 		// chain of `__str_concat(...)` calls
-		s = '${cc}(${s}, ' + "'\\n  ${f.ident}: '" + ', context.allocator)'
+		s = '${cc}(${s}, ' + "'\\n  ${f.ident}: '" + ', context.@allocator)'
 		fval := if resolved is types.String {
-			'${cc}(${cc}(\'\\\'\', ${recv}.${f.ident}, context.allocator), \'\\\'\', context.allocator)'
+			'${cc}(${cc}(\'\\\'\', ${recv}.${f.ident}, context.@allocator), \'\\\'\', context.@allocator)'
 		} else if resolved is types.FnType {
 			"'<fn>'" // TODO: should print... what exactly?
 		} else if f.type.is_ref() || resolved.is_ref() || resolved is types.Void {
 			"'<ptr>'" // TODO: should print... what exactly? If W type and known it should be nested?
 		} else {
-			'${recv}.${f.ident}.${w.c_str_method}(context.allocator)'
+			'${recv}.${f.ident}.${w.c_str_method}(context.@allocator)'
 		}
-		s = '${cc}(${s}, ${fval}, context.allocator)'
+		s = '${cc}(${s}, ${fval}, context.@allocator)'
 	}
-	s = '${cc}(${s}, ' + "'\\n}'" + ', context.allocator)'
+	s = '${cc}(${s}, ' + "'\\n}'" + ', context.@allocator)'
 	return s
 }
 
@@ -622,9 +622,9 @@ fn (mut c Cat) gen_value_array_str(mut sb strings.Builder, elem_ident string, sc
 	}
 	cc := w.c_str_concat_fn
 	elem := if elem_ident == w.c_builtin_string_ident {
-		'${cc}(${cc}(\'\\\'\', ${c_gen_recv}[i], context.allocator), \'\\\'\', context.allocator)'
+		'${cc}(${cc}(\'\\\'\', ${c_gen_recv}[i], context.@allocator), \'\\\'\', context.@allocator)'
 	} else {
-		'${c_gen_recv}[i].${w.c_str_method}(context.allocator)'
+		'${c_gen_recv}[i].${w.c_str_method}(context.@allocator)'
 	}
 	c.write_array_str(mut sb, '[]${elem_ident}', elem)
 }
@@ -633,8 +633,8 @@ fn (mut c Cat) gen_ptr_array_str(mut sb strings.Builder, ident string, scope_key
 	if c.has_user_str('[]&${ident}', scope_key) {
 		return
 	}
-	// __wstr_ptr_Ident(it[i], context.allocator)
-	elem := '${c_ptr_str_prefix}${ident}(${c_gen_recv}[i], context.allocator)'
+	// __wstr_ptr_Ident(it[i], context.@allocator)
+	elem := '${c_ptr_str_prefix}${ident}(${c_gen_recv}[i], context.@allocator)'
 	c.write_array_str(mut sb, '[]&${ident}', elem)
 }
 
@@ -645,11 +645,11 @@ fn (mut c Cat) write_array_str(mut sb strings.Builder, receiver string, elem str
 	sb.write_string("  s := '['\n")
 	sb.write_string('  i := 0\n')
 	sb.write_string('  for i < ${c_gen_recv}.len {\n')
-	sb.write_string("    if i > 0 { s = ${cc}(s, ', ', context.allocator) }\n")
-	sb.write_string('    s = ${cc}(s, ${elem}, context.allocator)\n')
+	sb.write_string("    if i > 0 { s = ${cc}(s, ', ', context.@allocator) }\n")
+	sb.write_string('    s = ${cc}(s, ${elem}, context.@allocator)\n')
 	sb.write_string('    i = i + 1\n')
 	sb.write_string('  }\n')
-	sb.write_string("  return ${cc}(s, ']', context.allocator)\n}\n")
+	sb.write_string("  return ${cc}(s, ']', context.@allocator)\n}\n")
 }
 
 fn (mut c Cat) gen_enum_str(mut sb strings.Builder, decl ast.EnumDeclStmt, scope_key ScopeKey) {

@@ -118,7 +118,7 @@ fn sleep_ms(ms i64) {
 // exists returns `true` if `path` exists (a file, directory or link).
 // NOTE: `a` is currently only needed on Windows platforms
 fn exists(path string, a mem.Allocator) bool {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	$if @os.windows {
 		return _waccess(path.to_wide(allocator: alloc), c_f_ok) != -1
 	} $else {
@@ -128,7 +128,7 @@ fn exists(path string, a mem.Allocator) bool {
 
 // __stat_mode returns the `st_mode` filetype bits for `path`, or `none` if it can not be stat'd.
 fn __stat_mode(path string, follow_links bool, a mem.Allocator) ?u16 {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	buf :: alloc.alloc(u64(c_stat_buf_size))
 	r := 0
 	$if @os.windows {
@@ -191,7 +191,7 @@ fn __normalize_drive_letter(path string) {
 // real_path returns the absolute (symlinks resolved) path of `path` (allocated via `a`).
 // NOTE: real_path returns a *copy* of `path` when it can not be resolved.
 fn real_path(path string, a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	buf :: alloc.alloc(u64(c_max_path_buffer_size))
 	res := path.clone(alloc)
 	$if @os.windows {
@@ -236,7 +236,7 @@ fn mkdir(path string, params MkdirParams) ! {
 	if path == '.' {
 		return
 	}
-	alloc :: __pick_allocator(params.allocator, context.allocator)
+	alloc :: __pick_allocator(params.allocator, context.@allocator)
 	apath :: real_path(path, alloc)
 	$if @os.windows {
 		if _wmkdir(apath.to_wide(allocator: alloc)) != 0 {
@@ -251,7 +251,7 @@ fn mkdir(path string, params MkdirParams) ! {
 
 // mkdir_all creates a valid full path of all directories given in `path` (with `params.mode`).
 fn mkdir_all(path string, params MkdirParams) ! {
-	alloc :: __pick_allocator(params.allocator, context.allocator)
+	alloc :: __pick_allocator(params.allocator, context.@allocator)
 	if exists(path, alloc) {
 		if is_dir(path, alloc) {
 			return
@@ -273,7 +273,7 @@ fn mkdir_all(path string, params MkdirParams) ! {
 
 // __create_folder_when_it_does_not_exist creates `path` (and its parents) if it is not already there.
 fn __create_folder_when_it_does_not_exist(path string, a mem.Allocator) {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	if is_dir(path, alloc) || is_link(path, alloc) {
 		return
 	}
@@ -339,7 +339,7 @@ fn __normalize_path(p &u8, plen int) int {
 // join_path_single appends `elem` after `base`, separated by the platform separator.
 // Trailing separators on `base` are trimmed and the result is normalized. Empty `elem` is ignored.
 fn join_path_single(base string, elem string, a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	sep := c_slash
 	$if @os.windows {
 		sep = c_backslash
@@ -387,7 +387,7 @@ fn __get_long_path(path string, a mem.Allocator) string {
 		if !path.contains_u8(c_tilde) {
 			return path
 		}
-		alloc :: __pick_allocator(a, context.allocator)
+		alloc :: __pick_allocator(a, context.@allocator)
 		short :: path.to_wide(allocator: alloc)
 		buf_wchars :: 4096
 		longbuf :: alloc.alloc(u64(buf_wchars * 2))
@@ -403,7 +403,7 @@ fn __get_long_path(path string, a mem.Allocator) string {
 
 // temp_dir returns the path to a folder suitable for storing temporary files.
 fn temp_dir(a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	$if @os.macos {
 		// avoid /var/folders/6j/cmsk8gd90pd.... on macs
 		return '/tmp'
@@ -439,7 +439,7 @@ fn temp_dir(a mem.Allocator) string {
 // It can be overridden by setting the env variable `WTMP`, and is created if it does not exist.
 // (W's equivalent of V's `vtmp_dir`.)
 fn w_tmp_dir(a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	wtmp :: getenv('WTMP', alloc) or { '' }
 	if wtmp.len > 0 {
 		__create_folder_when_it_does_not_exist(wtmp, alloc)

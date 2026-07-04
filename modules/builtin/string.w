@@ -21,7 +21,7 @@ fn (s string) substr(start int, end int, a mem.Allocator) string {
 		panic('string.substr: end index out of range')
 	}
 	slen := end - start
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	new_str := alloc.alloc(u64(slen + 1))
 	mem.memcpy(new_str, s.str + start, slen)
 	new_str[slen] = 0
@@ -39,7 +39,7 @@ fn cstring_to_wstring(p &u8, a mem.Allocator) string {
 	for p[n] != u8(0) {
 		n = n + 1
 	}
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	new_str := alloc.alloc(u64(n + 1))
 	mem.memcpy(new_str, p, isize(n))
 	new_str[n] = 0
@@ -106,7 +106,7 @@ fn (s string) ends_with(suffix string) bool {
 // clone returns a heap copy of `s`.
 fn (s string) clone(a mem.Allocator) string {
 	n := int(s.len)
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	new_str := alloc.alloc(u64(n + 1))
 	mem.memcpy(new_str, s.str, n)
 	new_str[n] = 0
@@ -116,7 +116,7 @@ fn (s string) clone(a mem.Allocator) string {
 // to_upper returns a heap copy of `s` with ASCII lowercase letters uppercased.
 fn (s string) to_upper(a mem.Allocator) string {
 	n := int(s.len)
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	new_str := alloc.alloc(u64(n + 1))
 	for i := 0; i < n; i++ {
 		c := s.str[i]
@@ -133,7 +133,7 @@ fn (s string) to_upper(a mem.Allocator) string {
 // to_lower returns a heap copy of `s` with ASCII uppercase letters lowercased.
 fn (s string) to_lower(a mem.Allocator) string {
 	n := int(s.len)
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	new_str := alloc.alloc(u64(n + 1))
 	for i := 0; i < n; i++ {
 		c := s.str[i]
@@ -150,7 +150,7 @@ fn (s string) to_lower(a mem.Allocator) string {
 // __str_concat returns a new heap string with `b` appended to `a`. This is the runtime primitive
 // the CAT desugars string interpolation into; `+` on two strings is a checker error in W.
 fn __str_concat(a string, b string, al mem.Allocator) string {
-	alloc :: __pick_allocator(al, context.allocator)
+	alloc :: __pick_allocator(al, context.@allocator)
 	alen :: int(a.len)
 	blen :: int(b.len)
 	total :: alen + blen
@@ -172,7 +172,7 @@ fn (s string) repeat(count int, a mem.Allocator) string {
 	if total < 0 {
 		total = 0
 	}
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	new_str := alloc.alloc(u64(total + 1))
 	for i := 0; i < count; i++ {
 		mem.memcpy(new_str + i * n, s.str, n)

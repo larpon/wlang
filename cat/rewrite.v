@@ -1299,7 +1299,7 @@ fn (mut c Cat) try_rewrite_heap_assign(mut code_ast ast.AST, stmt_id ast.StmtId,
 	return result
 }
 
-// desugar_heap_alloc_stmts builds `__heap_N := &T(__heap_alloc(SIZE))` + `*__heap_N = T{...}` so type allocation is done by `context.allocator`.
+// desugar_heap_alloc_stmts builds `__heap_N := &T(__heap_alloc(SIZE))` + `*__heap_N = T{...}` so type allocation is done by `context.@allocator`.
 fn (mut c Cat) desugar_heap_alloc_stmts(mut code_ast ast.AST, struct_ident string, init ast.ExprId, scope_id string, pos w.Pos, mut counter &int) ?(string, []ast.StmtId) {
 	_, scope_def := c.facts.find_type_or_error(struct_ident, ScopeKey.from_id(scope_id)) or {
 		return none
@@ -1313,8 +1313,24 @@ fn (mut c Cat) desugar_heap_alloc_stmts(mut code_ast ast.AST, struct_ident strin
 		ident:    struct_ident
 		refs:     1
 	}
+	// Handle semi-magic `@allocator:` init field
+	mut user_alloc := ast.ExprId(ast.c_nothing)
+	init_expr := code_ast.expr(init)
+	if init_expr is ast.UnionOrStructInitExpr {
+		if kv := init_expr.at_allocator_field(code_ast) {
+			user_alloc = kv.value
+			mut patched := init_expr
+			patched.fields = init_expr.fields.filter(it.key != kv.key)
+			code_ast.set_expr(init, patched)
+		}
+	}
 	mut result := []ast.StmtId{cap: 3}
 	if scope_id == w.c_mem_scope_id || scope_id.starts_with('${w.c_mem_scope_id}.') {
+		if user_alloc != ast.c_nothing {
+			c.error_type(mut code_ast, '`${w.c_at_allocator_key}:` is not supported in `${w.c_mem_module}` module heap inits',
+				pos: pos
+			)
+		}
 		val_ident := '${c_tmp_heap_prefix}${counter}'
 		unsafe {
 			*counter += 1
@@ -1332,15 +1348,19 @@ fn (mut c Cat) desugar_heap_alloc_stmts(mut code_ast ast.AST, struct_ident strin
 		}
 		return tmp_ident, result
 	}
-	// `__heap_alloc` falls back to `context.allocator` so program needs `context` initialized
+	// `__heap_alloc` need `context.@allocator` for default behavior, thus program needs `context`
 	c.facts.code.has_context = true
 	size_lit := ast_literal(mut code_ast, .integer, '${bc.c_sizeof_value}', pos)
-	// `__heap_alloc` takes a trailing `mem.Allocator`. Just pass a default `Allocator{}`...
-	alloc_arg := code_ast.make_expr(ast.UnionOrStructInitExpr{
-		pos:             pos
-		type_ident:      w.c_allocator_ident
-		origin_scope_id: w.c_mem_scope_id
-	})
+	// `__heap_alloc` takes a trailing `mem.Allocator` so here we pass the `@allocator:` value or a default `Allocator{}`...
+	alloc_arg := if user_alloc != ast.c_nothing {
+		user_alloc
+	} else {
+		code_ast.make_expr(ast.UnionOrStructInitExpr{
+			pos:             pos
+			type_ident:      w.c_allocator_ident
+			origin_scope_id: w.c_mem_scope_id
+		})
+	}
 	box_call := ast_fn_call(mut code_ast, w.c_builtin_heap_alloc_fn, [size_lit, alloc_arg],
 		scope_id, pos)
 	cast := ast_cast(mut code_ast, ptr_type, box_call, pos)

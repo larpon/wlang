@@ -2,7 +2,7 @@ $import os
 $import mem
 
 fn main() {
-	a := context.allocator
+	a := context.@allocator
 
 	root :: @code.root
 	self :: os.join_path_single(root, 'os_read_write_files.w', a)

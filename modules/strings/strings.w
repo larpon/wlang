@@ -9,7 +9,7 @@ alias Builder = []u8
 // TODO: as static method `Builder.new(...)`
 
 fn new_builder(cap int, allocator mem.Allocator) Builder {
-	out :Builder: []u8{cap: cap, allocator: allocator}
+	out :Builder: []u8{cap: cap, @allocator: allocator}
 	return out
 }
 
@@ -50,8 +50,8 @@ fn (b &Builder) write_rune(r rune) {
 // copy returns a copy of the builder's bytes (via `allocator`) as a NULL terminated W string.
 // NOTE: The returned string is independent of `b`
 fn (b Builder) copy(allocator mem.Allocator) string {
-	// TODO: find a nice `if allocator { ... } else { context.allocator ... }` scheme, apply everywhere...
-	// alloc :: __pick_allocator(allocator, context.allocator)
+	// TODO: find a nice `if allocator { ... } else { context.@allocator ... }` scheme, apply everywhere...
+	// alloc :: __pick_allocator(allocator, context.@allocator)
 	new_str := allocator.alloc(u64(b.len + 1))
 	if b.len > 0 {
 		mem.memcpy(new_str, b.data, isize(b.len))

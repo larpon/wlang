@@ -22,12 +22,12 @@ fn test_if_cond_wrapping() {
 
 fn test_map_literals() {
 	asserts.expect_formatted({
-		'#{1:10,2:20}':                   '#{1: 10, 2: 20}'
-		'#{1:10,2:20,}':                  '#{1: 10, 2: 20}'
-		'#{"a":1,"b":2}':                 "#{'a': 1, 'b': 2}"
-		'#[int]int{}':                    '#[int]int{}'
-		'#[string]int{}':                 '#[string]int{}'
-		'#[int]int{allocator:a.alloc()}': '#[int]int{allocator: a.alloc()}'
+		'#{1:10,2:20}':                    '#{1: 10, 2: 20}'
+		'#{1:10,2:20,}':                   '#{1: 10, 2: 20}'
+		'#{"a":1,"b":2}':                  "#{'a': 1, 'b': 2}"
+		'#[int]int{}':                     '#[int]int{}'
+		'#[string]int{}':                  '#[string]int{}'
+		'#[int]int{@allocator:a.alloc()}': '#[int]int{@allocator: a.alloc()}'
 	})!
 }
 

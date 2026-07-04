@@ -26,11 +26,11 @@ fn main() {
 		user_data: nil
 	}
 
-	arr := []int{len: 3, allocator: pool}
+	arr := []int{len: 3, @allocator: pool}
 	arr[0] = 1
 
 	push_context {
-		context.allocator = pool
+		context.@allocator = pool
 		s :: 'hello world'.substr(0, 5)
 	}
 }

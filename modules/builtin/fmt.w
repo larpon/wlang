@@ -7,7 +7,7 @@ $import mem
 
 // __fmt_repeat returns `ch` repeated `n` times (empty when `n <= 0`).
 fn __fmt_repeat(ch u8, n int, a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	if n <= 0 {
 		return ''
 	}
@@ -23,7 +23,7 @@ fn __fmt_repeat(ch u8, n int, a mem.Allocator) string {
 
 // __fmt_pad pads `s` to `width` with `fill`, on the right when `left`, otherwise on the left.
 fn __fmt_pad(s string, width int, left bool, fill u8, a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	n :: int(s.len)
 	if n >= width {
 		return s
@@ -48,7 +48,7 @@ fn __fmt_digit(d int, upper bool) u8 {
 
 // __fmt_int formats signed `n` in base 10, padded to `width`.
 fn __fmt_int(n i64, width int, left bool, zero bool, a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	neg :: n < i64(0)
 	mag := n
 	if neg {
@@ -73,7 +73,7 @@ fn __fmt_int(n i64, width int, left bool, zero bool, a mem.Allocator) string {
 
 // __fmt_uint_digits builds the digit string of `n` in `base` (no padding).
 fn __fmt_uint_digits(n u64, base int, upper bool, a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	if n == u64(0) {
 		return '0'
 	}
@@ -96,7 +96,7 @@ fn __fmt_uint_digits(n u64, base int, upper bool, a mem.Allocator) string {
 
 // __fmt_uint formats `n` in `base` (2..16), padded to `width`.
 fn __fmt_uint(n u64, base int, upper bool, width int, left bool, zero bool, a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	digits := __fmt_uint_digits(n, base, upper, alloc)
 	if zero && !left {
 		if int(digits.len) < width {
@@ -110,7 +110,7 @@ fn __fmt_uint(n u64, base int, upper bool, width int, left bool, zero bool, a me
 
 // __fmt_str pads `s` to `width`.
 fn __fmt_str(s string, width int, left bool, a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	return __fmt_pad(s, width, left, u8(32), alloc)
 }
 
@@ -132,7 +132,7 @@ fn __fmt_pow10(n int) f64 {
 
 // __fmt_fixed formats `x` with exactly `prec` digits after the decimal point.
 fn __fmt_fixed(x f64, prec int, a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	neg :: x < 0.0
 	ax := x
 	if neg {
@@ -162,14 +162,14 @@ fn __fmt_fixed(x f64, prec int, a mem.Allocator) string {
 
 // __fmt_f64 formats `x` in fixed notation with `prec` fractional digits, padded to `width`.
 fn __fmt_f64(x f64, prec int, width int, left bool, a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	body :: __fmt_fixed(x, prec, alloc)
 	return __fmt_pad(body, width, left, u8(32), alloc)
 }
 
 // __fmt_f64_exp formats `x` in scientific notation (`d.ddddde±XX`) with `prec` mantissa digits.
 fn __fmt_f64_exp(x f64, prec int, width int, left bool, a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	neg :: x < 0.0
 	ax := x
 	if neg {

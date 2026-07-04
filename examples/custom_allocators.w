@@ -19,7 +19,7 @@ fn main() {
 	sa :: strings.allocator()
 	oa :: objects.allocator()
 
-	items := []&Item{cap: 3, allocator: oa}
+	items := []&Item{cap: 3, @allocator: oa}
 	items << &Item{name: 'apple', qty: 2}
 	items << &Item{name: 'pear', qty: 5}
 
@@ -27,7 +27,7 @@ fn main() {
 	before := objects.offset
 	label := ''
 	push_context {
-		context.allocator = sa
+		context.@allocator = sa
 		for it in items {
 			label = '${it.name}: ${'*'.repeat(it.qty)}'
 			println(label)

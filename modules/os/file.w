@@ -69,7 +69,7 @@ c_eintr :: 4
 
 // posix_get_error_msg returns a copy of the libc `strerror(code)` message (allocated via `a`).
 fn posix_get_error_msg(code int, a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	p :: c_strerror(code)
 	if p == nil {
 		return ''
@@ -82,7 +82,7 @@ fn vfopen(path string, mode string, a mem.Allocator) !&void {
 	if path == '' {
 		return error('vfopen called with ""')
 	}
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	$if @os.windows {
 		wfp :: _wfopen(path.to_wide(allocator: alloc), mode.to_wide(allocator: alloc))
 		if wfp == nil {
@@ -196,7 +196,7 @@ fn __find_cfile_size(fp &void) !int {
 // __slurp_file reads all of `fp` in `c_file_buf_size` chunks, *without* relying on a file size.
 // __slurp_file can be used for zero sized files, virtual filesystem like `/proc/cpuinfo` etc.
 fn __slurp_file(fp &void, a mem.Allocator) []u8 {
-	res := []u8{cap: c_file_buf_size, allocator: a}
+	res := []u8{cap: c_file_buf_size, @allocator: a}
 	buf :: a.alloc(u64(c_file_buf_size))
 	pbuf :: &u8(buf)
 	for {
@@ -216,7 +216,7 @@ fn __slurp_file(fp &void, a mem.Allocator) []u8 {
 
 // read_bytes returns all bytes read from the file in `path` (allocated via `a`).
 fn read_bytes(path string, a mem.Allocator) ![]u8 {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	fp :: vfopen(path, 'rb', alloc)!
 	defer {
 		__fclose(fp)
@@ -225,7 +225,7 @@ fn read_bytes(path string, a mem.Allocator) ![]u8 {
 	if fsize == 0 {
 		return __slurp_file(fp, alloc)
 	}
-	res := []u8{len: fsize, allocator: alloc}
+	res := []u8{len: fsize, @allocator: alloc}
 	nr_read :: int(__fread(res.data, usize(1), usize(fsize), fp))
 	if nr_read == 0 && fsize > 0 {
 		return error('fread failed')
@@ -236,7 +236,7 @@ fn read_bytes(path string, a mem.Allocator) ![]u8 {
 
 // read_file reads the *complete* file in `path` and returns it as a `string` (allocated via `a`).
 fn read_file(path string, a mem.Allocator) !string {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	fp :: vfopen(path, 'rb', alloc)!
 	defer {
 		__fclose(fp)
@@ -279,7 +279,7 @@ fn __write_full_buffer(fp &void, buffer &void, buffer_len usize, a mem.Allocator
 	if buffer_len <= usize(0) {
 		return
 	}
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	perrno :: __errno_ptr()
 	ptr := &u8(buffer)
 	remaining := i64(buffer_len)
@@ -308,7 +308,7 @@ fn __write_full_buffer(fp &void, buffer &void, buffer_len usize, a mem.Allocator
 // write_file writes `text` to `path`.
 // NOTE: write_file will overwrite `path` if it already exists.
 fn write_file(path string, text string, a mem.Allocator) ! {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	fp :: vfopen(path, 'wb', alloc)!
 	defer {
 		__fclose(fp)
@@ -319,7 +319,7 @@ fn write_file(path string, text string, a mem.Allocator) ! {
 // write_bytes writes all the `bytes` to `path`.
 // NOTE: write_bytes will overwrite `path` if it already exists.
 fn write_bytes(path string, bytes []u8, a mem.Allocator) ! {
-	alloc :: __pick_allocator(a, context.allocator)
+	alloc :: __pick_allocator(a, context.@allocator)
 	fp :: vfopen(path, 'wb', alloc)!
 	defer {
 		__fclose(fp)

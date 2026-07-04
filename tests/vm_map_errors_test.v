@@ -6,7 +6,7 @@ const m = &vm.Memory{}
 fn test_map_init_params_are_rejected() {
 	cases := {
 		'#[int]int{len: 3}': ErrorMatch{
-			error:   '<memory>:1:1: error: explicit "#[K]V{}" map init only accepts `allocator:` (not `len:`); V supports no map init parameters
+			error:   '<memory>:1:1: error: explicit "#[K]V{}" map init only accepts `allocator:` (not `len:`)
 #[int]int{len: 3}
 ~~~~~~~~~~~~~'
 			pass_at: 88

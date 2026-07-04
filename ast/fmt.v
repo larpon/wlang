@@ -1045,7 +1045,7 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 		}
 		ArrayInitExpr {
 			if !e.is_fixed && !e.type.is_unknown() {
-				// `[]<elem>{cap: .., len: .., init: .., allocator: ..}` (no element list)
+				// `[]<elem>{cap: .., len: .., init: .., @allocator: ..}` (no element list)
 				mut parts := []string{}
 				if e.cap != c_nothing {
 					parts << 'cap: ${f.expr(a, e.cap)}'
@@ -1057,7 +1057,7 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 					parts << 'init: ${f.expr(a, e.init)}'
 				}
 				if e.allocator != c_nothing {
-					parts << 'allocator: ${f.expr(a, e.allocator)}'
+					parts << '${w.c_at_allocator_key}: ${f.expr(a, e.allocator)}'
 				}
 				'[]${f.type(a, e.type)}{${parts.join(', ')}}'
 			} else {
@@ -1101,7 +1101,7 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			if e.kv_exprs.len == 0 {
 				map_type := '#[${f.type(a, e.key_type)}]${f.type(a, e.value_type)}'
 				if e.allocator != c_nothing {
-					'${map_type}{${w.c_map_allocator_field}: ${f.expr(a, e.allocator)}}'
+					'${map_type}{${w.c_at_allocator_key}: ${f.expr(a, e.allocator)}}'
 				} else {
 					'${map_type}{}'
 				}

@@ -17,7 +17,7 @@ fn main() {
 	a :: arena.allocator()
 	before := arena.offset
 	push_context {
-		context.allocator = a
+		context.@allocator = a
 		it := &Item{id: 1, qty: 2}
 		assert it.id == 1
 		assert it.qty == 2

@@ -1221,9 +1221,15 @@ pub fn (mut p Parser) struct_field_decl() !ast.StructField {
 		defer(fn) { p.trace('<', @FN) }
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
-	cur := p.cur()
+	mut cur := p.cur()
 	start_pos := cur.pos()
 
+	// `@<ident>` field name (e.g. `context.@allocator`)
+	is_at := cur.kind == .at && p.peek(1).kind == .ident
+	if is_at {
+		p.next() // consume `@`
+		cur = p.cur()
+	}
 	p.expect(.ident) or { return error('(${@FILE_LINE}) ${err.msg()}') }
 	type := p.type()
 
@@ -1236,7 +1242,7 @@ pub fn (mut p Parser) struct_field_decl() !ast.StructField {
 
 	return ast.StructField{
 		pos:     start_pos
-		ident:   cur.lexeme
+		ident:   if is_at { '@${cur.lexeme}' } else { cur.lexeme }
 		type:    type
 		default: default_value
 	}

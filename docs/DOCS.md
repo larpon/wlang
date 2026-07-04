@@ -323,14 +323,16 @@ println(a.len.str())  // 2
 println(a[0].str())   // 1
 ```
 
-The `[]Type{...}` form accepts optional keys `len`, `cap`, `init` and `allocator`:
+The `[]Type{...}` form accepts optional keys `len`, `cap`, `init` and `@allocator`:
 
 ```w
 b := []int{len: 10, cap: 100, init: 42}
+c := []int{len: 4, @allocator: my_allocator}
 ```
 
 This reserves `cap`, sets the length to `len`, and fills the first `len` slots with `init` (or the
-type's default value when `init` is left out).
+type's default value when `init` is left out). The `@allocator` key controls what allocator backs
+the array memory (see [Memory management](#memory-management)).
 
 Array methods:
 
@@ -370,6 +372,13 @@ m.delete(2)        // remove a key
 
 assert 1 in m      // key test
 assert 5 !in m
+```
+
+An explicit empty map init `#[Key]Value{}` accepts an optional `@allocator` key that controls what
+allocator backs the map memory (see [Memory management](#memory-management)):
+
+```w
+em := #[int]int{@allocator: my_allocator}
 ```
 
 `in` and `!in` are map key tests. They are used as a standalone expression (as above).
@@ -528,6 +537,14 @@ A struct put on the heap uses the `&` prefix, which returns a pointer:
 ```w
 p := &Point{x: 5, y: 6}
 p.x = 7 // mutates through the pointer
+```
+
+By default the memory comes from `context.@allocator`. The `@allocator:` init key puts the struct
+in memory of your choosing:
+
+```w
+arena := mem.make_arena(4096)
+p := &Point{x: 5, @allocator: arena.allocator()}
 ```
 
 Structs can refer to themselves through a reference field, which is how you build linked structures:
@@ -717,8 +734,8 @@ By default it carries an allocator and some (user +) other fields.
 ```w
 context.user_index = 1
 println(context.user_index.str())
-p := context.allocator.alloc(64)
-context.allocator.free(p)
+p := context.@allocator.alloc(64)
+context.@allocator.free(p)
 ```
 
 When a function calls another, the callee gets a *copy* of the context, so changes a callee makes do
@@ -740,22 +757,30 @@ push_context {
 W is manually memory managed. Memory that you allocate is yours to free.
 
 The standard way to get memory is through an allocator. The implicit and default
-`context.allocator` is always available:
+`context.@allocator` is always available:
 
 ```w
-p := context.allocator.alloc(64) // 64 bytes
-context.allocator.free(p)
-q := context.allocator.resize(p, 128)
+p := context.@allocator.alloc(64) // 64 bytes
+context.@allocator.free(p)
+q := context.@allocator.resize(p, 128)
 ```
 
 ### The allocator convention
 
 Any builtin W function or method that allocates memory takes a `mem.Allocator` as its **last** argument.
-If you do not pass one, the function falls back to `context.allocator`.
+If you do not pass one, the function falls back to `context.@allocator`.
 This is why many string methods end in an allocator parameter:
 
 ```w
 upper := name.to_upper(my_allocator)
+```
+
+Init expressions that allocate accept the `@allocator:` key instead:
+
+```w
+p := &Point{x: 1, @allocator: my_allocator} // heap struct
+a := []int{cap: 8, @allocator: my_allocator} // array
+m := #[int]int{@allocator: my_allocator}    // map
 ```
 
 ### The `mem` module

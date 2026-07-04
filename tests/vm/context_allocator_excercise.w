@@ -25,8 +25,8 @@ fn main() {
 	assert counter[0] == 0
 
 	push_context {
-		context.allocator = mem.make_allocator(on_alloc: tracking_proc, user_data: counter)
-		assert context.allocator.on_alloc != nil
+		context.@allocator = mem.make_allocator(on_alloc: tracking_proc, user_data: counter)
+		assert context.@allocator.on_alloc != nil
 
 		s :: 'the quick brown fox'.substr(4, 9) // 'quick'
 		after_string :: counter[0]
