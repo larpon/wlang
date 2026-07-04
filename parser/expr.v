@@ -324,17 +324,14 @@ pub fn (mut p Parser) string_expr() ast.ExprId {
 	}
 	if values, exprs, fmts := parse_string_interpolation(tok.lexeme) {
 		mut expr_ids := []ast.ExprId{cap: exprs.len}
-		if p.mode != .fmt {
-			for src in exprs {
-				expr_ids << p.parse_inter_source(src, tok.pos())
-			}
+		for src in exprs {
+			expr_ids << p.parse_inter_source(src, tok.pos())
 		}
 		return p.ast.make_expr(ast.StringInterLitExpr{
 			pos:      tok.pos()
 			delim:    delim
 			scope_id: p.facts.cur_scope_id()
 			values:   values
-			exprs:    exprs
 			expr_ids: expr_ids
 			fmts:     fmts
 		})

@@ -299,8 +299,8 @@ pub fn (e Expr) scope_string(a &AST) string {
 		}
 		StringInterLitExpr {
 			mut s := e.delim + e.values[0] or { '' }
-			for i, src in e.exprs {
-				s += '$' + '{${src}}' + (e.values[i + 1] or { '' })
+			for i, expr_id in e.expr_ids {
+				s += '$' + '{${a.expr(expr_id).scope_string(a)}}' + (e.values[i + 1] or { '' })
 			}
 			s + e.delim
 		}
@@ -522,7 +522,6 @@ pub mut:
 	delim    string = "'"
 	scope_id string
 	values   []string
-	exprs    []string // raw `${...}` sources (TODO: `w fmt` uses them but really should not..)
 	expr_ids []ExprId
 	fmts     []string
 }

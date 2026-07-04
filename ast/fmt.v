@@ -974,10 +974,12 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 		StringInterLitExpr {
 			d := if e.delim.len > 0 { e.delim[0] } else { u8(`'`) }
 			mut s := e.delim + escape_string_value(e.values[0] or { '' }, d)
-			for i, src in e.exprs {
+			for i, expr_id in e.expr_ids {
 				fmt_spec := e.fmts[i] or { '' }
 				colon := if fmt_spec != '' { ':${fmt_spec}' } else { '' }
-				s += '$' + '{${src}${colon}}' + escape_string_value(e.values[i + 1] or { '' }, d)
+				s += '$' + '{${f.expr(a, expr_id)}${colon}}' + escape_string_value(e.values[i + 1] or {
+					''
+				}, d)
 			}
 			s + e.delim
 		}
