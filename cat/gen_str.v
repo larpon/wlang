@@ -141,8 +141,8 @@ fn (mut c Cat) rewrite_string_inter(mut code_ast ast.AST) {
 		mut parts := []ast.ExprId{}
 		mut pending := sil.values[0] or { '' }
 		for j, src in sil.exprs {
-			part_id := c.parse_inter_expr(mut code_ast, src, scope_id, sil.pos) or {
-				code_ast.error('(${@FILE_LINE}) ${err.msg()}', pos: sil.pos)
+			part_id := sil.expr_ids[j] or {
+				code_ast.error('(${@FILE_LINE}) interpolation `${src}` was not parsed', pos: sil.pos)
 				return
 			}
 			// Inject receivers for e.g. `err` in `${err.msg()}`

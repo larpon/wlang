@@ -191,6 +191,11 @@ fn __map_kv_value(m &map, i int) &void {
 	return m.key_values.values + isize(i) * isize(m.key_values.value_bytes)
 }
 
+// NOTE: helper for CAT desugaring of `for k, v in m` (`0..__map_kv_len(&m)`)
+fn __map_kv_len(m &map) int {
+	return m.key_values.len
+}
+
 fn __map_kv_has_index(m &map, i int) bool {
 	return m.key_values.deletes == u32(0) || *(m.key_values.all_deleted + isize(i)) == u8(0)
 }

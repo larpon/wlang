@@ -125,53 +125,75 @@ pub fn (a &AST) can_be_used_at_compile_time(e Expr) bool {
 	return false
 }
 
-pub fn (e &Expr) lookup_ident(a &AST, ident string) ?Expr {
+@[params]
+pub struct LookupIdentConfig {
+pub:
+	ignore_decls bool // ignore `DeclStmt`/`FnExpr` "name" `ident`s (`x` in `x :: fn() {}`)
+}
+
+pub fn (e &Expr) lookup_ident(a &AST, ident string, cfg LookupIdentConfig) ?Expr {
 	match e {
 		IdentExpr {
 			if e.value == ident {
 				return e
 			}
 		}
-		ErrorExpr, NilExpr, BasicLitExpr, StringInterLitExpr, ContextExpr, EnumValueExpr,
-		CompTimeConstExpr {}
+		ErrorExpr, NilExpr, BasicLitExpr, ContextExpr, EnumValueExpr, CompTimeConstExpr {}
+		StringInterLitExpr {
+			for expr_id in e.expr_ids {
+				if expr := a.expr(expr_id).lookup_ident(a, ident, cfg) {
+					return expr
+				}
+			}
+		}
 		InfixExpr {
-			if expr := a.expr(e.left).lookup_ident(a, ident) {
+			if expr := a.expr(e.left).lookup_ident(a, ident, cfg) {
 				return expr
 			}
-			return a.expr(e.right).lookup_ident(a, ident)
+			return a.expr(e.right).lookup_ident(a, ident, cfg)
 		}
 		PrefixExpr {
-			return a.expr(e.right).lookup_ident(a, ident)
+			return a.expr(e.right).lookup_ident(a, ident, cfg)
 		}
 		AssignExpr {
-			if expr := a.expr(e.left).lookup_ident(a, ident) {
+			if expr := a.expr(e.left).lookup_ident(a, ident, cfg) {
 				return expr
 			}
-			return a.expr(e.right).lookup_ident(a, ident)
+			return a.expr(e.right).lookup_ident(a, ident, cfg)
 		}
 		CallExpr {
-			return a.expr(e.callee).lookup_ident(a, ident)
-		}
-		IndexExpr {
-			if expr := a.expr(e.left).lookup_ident(a, ident) {
+			if expr := a.expr(e.callee).lookup_ident(a, ident, cfg) {
 				return expr
 			}
-			return a.expr(e.index).lookup_ident(a, ident)
+			for arg in e.args {
+				if expr := a.expr(arg).lookup_ident(a, ident, cfg) {
+					return expr
+				}
+			}
+			if e.or_block != c_nothing {
+				return a.stmt(e.or_block).lookup_ident(a, ident, cfg)
+			}
+		}
+		IndexExpr {
+			if expr := a.expr(e.left).lookup_ident(a, ident, cfg) {
+				return expr
+			}
+			return a.expr(e.index).lookup_ident(a, ident, cfg)
 		}
 		MemberExpr {
-			return a.expr(e.left).lookup_ident(a, ident)
+			return a.expr(e.left).lookup_ident(a, ident, cfg)
 		}
 		GroupExpr {
-			return a.expr(e.expr).lookup_ident(a, ident)
+			return a.expr(e.expr).lookup_ident(a, ident, cfg)
 		}
 		FnExpr {
-			if e.ident == ident {
+			if !cfg.ignore_decls && e.ident == ident {
 				return e
 			}
 			body := a.stmt(e.body)
 			if body is BlockStmt {
 				for stmt_id in body.body {
-					if expr := a.stmt(stmt_id).lookup_ident(a, ident) {
+					if expr := a.stmt(stmt_id).lookup_ident(a, ident, cfg) {
 						return expr
 					}
 				}
@@ -179,71 +201,71 @@ pub fn (e &Expr) lookup_ident(a &AST, ident string) ?Expr {
 		}
 		UnionOrStructInitExpr {
 			for kv_pair in e.fields {
-				if expr := a.expr(kv_pair.value).lookup_ident(a, ident) {
+				if expr := a.expr(kv_pair.value).lookup_ident(a, ident, cfg) {
 					return expr
 				}
 			}
 		}
 		ArrayInitExpr {
 			for expr_id in e.exprs {
-				if expr := a.expr(expr_id).lookup_ident(a, ident) {
+				if expr := a.expr(expr_id).lookup_ident(a, ident, cfg) {
 					return expr
 				}
 			}
 			if e.init != c_nothing {
-				if expr := a.expr(e.init).lookup_ident(a, ident) {
+				if expr := a.expr(e.init).lookup_ident(a, ident, cfg) {
 					return expr
 				}
 			}
 			if e.cap != c_nothing {
-				if expr := a.expr(e.cap).lookup_ident(a, ident) {
+				if expr := a.expr(e.cap).lookup_ident(a, ident, cfg) {
 					return expr
 				}
 			}
 			if e.allocator != c_nothing {
-				if expr := a.expr(e.allocator).lookup_ident(a, ident) {
+				if expr := a.expr(e.allocator).lookup_ident(a, ident, cfg) {
 					return expr
 				}
 			}
 			if e.len != c_nothing {
-				return a.expr(e.len).lookup_ident(a, ident)
+				return a.expr(e.len).lookup_ident(a, ident, cfg)
 			}
 		}
 		MapInitExpr {
 			for kv_pair in e.kv_exprs {
-				if expr := a.expr(kv_pair.key).lookup_ident(a, ident) {
+				if expr := a.expr(kv_pair.key).lookup_ident(a, ident, cfg) {
 					return expr
-				} else if expr := a.expr(kv_pair.value).lookup_ident(a, ident) {
+				} else if expr := a.expr(kv_pair.value).lookup_ident(a, ident, cfg) {
 					return expr
 				}
 			}
 			if e.allocator != c_nothing {
-				return a.expr(e.allocator).lookup_ident(a, ident)
+				return a.expr(e.allocator).lookup_ident(a, ident, cfg)
 			}
 		}
 		CompTimeExpr {
-			return a.expr(e.expr).lookup_ident(a, ident)
+			return a.expr(e.expr).lookup_ident(a, ident, cfg)
 		}
 		CastExpr {
-			return a.expr(e.expr).lookup_ident(a, ident)
+			return a.expr(e.expr).lookup_ident(a, ident, cfg)
 		}
 		IfExpr {
-			if res := a.expr(e.cond).lookup_ident(a, ident) {
+			if res := a.expr(e.cond).lookup_ident(a, ident, cfg) {
 				return res
 			}
-			if res := a.stmt(e.body).lookup_ident(a, ident) {
+			if res := a.stmt(e.body).lookup_ident(a, ident, cfg) {
 				return res
 			}
 			for elif in e.elseif {
-				if res := a.expr(elif.cond).lookup_ident(a, ident) {
+				if res := a.expr(elif.cond).lookup_ident(a, ident, cfg) {
 					return res
 				}
-				if res := a.stmt(elif.body).lookup_ident(a, ident) {
+				if res := a.stmt(elif.body).lookup_ident(a, ident, cfg) {
 					return res
 				}
 			}
 			if e.else != c_nothing {
-				return a.stmt(e.else).lookup_ident(a, ident)
+				return a.stmt(e.else).lookup_ident(a, ident, cfg)
 			}
 		}
 		MarkExpr {}
@@ -500,7 +522,8 @@ pub mut:
 	delim    string = "'"
 	scope_id string
 	values   []string
-	exprs    []string
+	exprs    []string // raw `${...}` sources (TODO: `w fmt` uses them but really should not..)
+	expr_ids []ExprId
 	fmts     []string
 }
 

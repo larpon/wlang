@@ -98,9 +98,9 @@ pub fn (a &AST) scope_string() string {
 	return body
 }
 
-pub fn (a &AST) lookup_ident(ident string) ?Expr {
+pub fn (a &AST) lookup_ident(ident string, cfg LookupIdentConfig) ?Expr {
 	for id in a.body {
-		if expr := a.stmt(id).lookup_ident(a, ident) {
+		if expr := a.stmt(id).lookup_ident(a, ident, cfg) {
 			return expr
 		}
 	}
@@ -256,9 +256,15 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 				else:       e.else.offset(stmt_off)
 			})
 		}
+		StringInterLitExpr {
+			Expr(StringInterLitExpr{
+				...e
+				expr_ids: e.expr_ids.map(it.offset(expr_off))
+			})
+		}
 		// NOTE: keep exhaustive
-		ErrorExpr, NilExpr, BasicLitExpr, StringInterLitExpr, IdentExpr, ContextExpr,
-		EnumValueExpr, CompTimeConstExpr, MarkExpr {
+		ErrorExpr, NilExpr, BasicLitExpr, IdentExpr, ContextExpr, EnumValueExpr, CompTimeConstExpr,
+		MarkExpr {
 			e
 		}
 	}
@@ -395,8 +401,13 @@ pub fn (mut a AST) delete_expr(id ExprId) {
 	}
 	expr := a.expr(id)
 	match expr {
-		ErrorExpr, NilExpr, BasicLitExpr, StringInterLitExpr, IdentExpr, ContextExpr,
-		EnumValueExpr, CompTimeConstExpr, MarkExpr {}
+		ErrorExpr, NilExpr, BasicLitExpr, IdentExpr, ContextExpr, EnumValueExpr, CompTimeConstExpr,
+		MarkExpr {}
+		StringInterLitExpr {
+			for eid in expr.expr_ids {
+				a.delete_expr(eid)
+			}
+		}
 		UnionOrStructInitExpr {
 			for kv in expr.fields {
 				a.delete_expr(kv.key)
@@ -543,9 +554,15 @@ pub fn (mut a AST) copy_expr_from(src &AST, src_id ExprId) ExprId {
 	}
 	expr := src.expr(src_id)
 	return match expr {
-		ErrorExpr, NilExpr, BasicLitExpr, StringInterLitExpr, IdentExpr, ContextExpr,
-		EnumValueExpr, CompTimeConstExpr, MarkExpr {
+		ErrorExpr, NilExpr, BasicLitExpr, IdentExpr, ContextExpr, EnumValueExpr, CompTimeConstExpr,
+		MarkExpr {
 			a.make_expr(expr)
+		}
+		StringInterLitExpr {
+			a.make_expr(StringInterLitExpr{
+				...expr
+				expr_ids: expr.expr_ids.map(a.copy_expr_from(src, it))
+			})
 		}
 		UnionOrStructInitExpr {
 			mut fields := []KeyValueExpr{cap: expr.fields.len}

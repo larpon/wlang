@@ -4,6 +4,7 @@ module parser
 
 import w
 import w.ast
+import w.lexer
 import w.token
 import w.types
 
@@ -322,12 +323,19 @@ pub fn (mut p Parser) string_expr() ast.ExprId {
 		delim = dlm.ascii_str()
 	}
 	if values, exprs, fmts := parse_string_interpolation(tok.lexeme) {
+		mut expr_ids := []ast.ExprId{cap: exprs.len}
+		if p.mode != .fmt {
+			for src in exprs {
+				expr_ids << p.parse_inter_source(src, tok.pos())
+			}
+		}
 		return p.ast.make_expr(ast.StringInterLitExpr{
 			pos:      tok.pos()
 			delim:    delim
 			scope_id: p.facts.cur_scope_id()
 			values:   values
 			exprs:    exprs
+			expr_ids: expr_ids
 			fmts:     fmts
 		})
 	}
@@ -338,6 +346,41 @@ pub fn (mut p Parser) string_expr() ast.ExprId {
 		value: parse_string_expr_value(tok.lexeme)
 		hints: .const | .compile_time_const
 	})
+}
+
+// parse_inter_source parses `${...}`
+fn (mut p Parser) parse_inter_source(source string, pos w.Pos) ast.ExprId {
+	input := w.Input{
+		source: source
+		type:   .code
+	}
+	input_id := p.facts.register_input(input)
+	input_u8 := input.to(.buffer_u8) or {
+		return p.error_expr('(${@FILE_LINE}) interpolation: cannot read `${source}`: ${err.msg()}',
+			pos: pos
+		)
+	}
+	mut l := lexer.make(wtrace: p.config.wtrace, input_id: input_id, buffer: input_u8.buffer_u8)
+	tokens := l.lex_all()
+	defer { unsafe { tokens.free() } }
+	if l.errors.len > 0 {
+		return p.error_expr('(${@FILE_LINE}) interpolation: cannot lex `${source}`', pos: pos)
+	}
+	old_tokens := p.tokens
+	old_index := p.index
+	p.tokens = tokens
+	p.index = -1
+	p.next()
+	expr_id := p.expr(.lowest)
+	trailing := p.cur().kind
+	p.tokens = old_tokens
+	p.index = old_index
+	if trailing != .eof {
+		return p.error_expr('(${@FILE_LINE}) interpolation `${source}` unexpected `${trailing}` token, expected .eof',
+			pos: pos
+		)
+	}
+	return expr_id
 }
 
 pub fn (mut p Parser) cstring_expr() ast.ExprId {

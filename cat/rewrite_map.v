@@ -8,6 +8,12 @@ import w.types
 import w.bytecode as bc
 import w.facts as _ { ScopeKey }
 
+const c_tmp_for_map_prefix = '__for_map_'
+const c_tmp_for_mlen_prefix = '__for_mlen_'
+const c_tmp_for_midx_prefix = '__for_midx_'
+const c_tmp_for_mkey_ptr_prefix = '__for_mkp_'
+const c_tmp_for_mval_ptr_prefix = '__for_mvp_'
+
 // rewrite_map_exprs desugars map syntax into builtin `map` struct operations:
 //  `m := #{k: v, ...}` / `#[K]V{}` -> `m := __new_map(kb, vb, kk)` + `__map_mset(&k, &v)` calls
 //  `m[k] = v`                      -> `__k := k; __v := v; __map_mset(&__k, &__v)`
@@ -106,6 +112,11 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId, mu
 			}
 			ast.ForStmt {
 				c.rewrite_map_block(mut code_ast, stmt.body, mut counter)
+				if mtype := c.for_in_map_type(code_ast, stmt) {
+					new_body << c.make_for_in_map_stmts(mut code_ast, stmt, mtype, mut
+						counter)
+					continue
+				}
 				if stmt.style == .for && c.expr_has_map_ops(code_ast, stmt.incr) {
 					c.error_type(mut code_ast, '(${@FILE_LINE}) currently map operations in a `for` loop increment is not supported. Increment in the loop body for now',
 						pos: stmt.pos
@@ -713,5 +724,166 @@ fn (mut c Cat) make_map_exists_expr(mut code_ast ast.AST, expr_id ast.ExprId, in
 		code_ast.delete_expr(infix.right)
 		code_ast.set_expr(expr_id, code_ast.expr(final))
 	}
+	return stmts
+}
+
+fn (c &Cat) for_in_map_type(code_ast &ast.AST, stmt ast.ForStmt) ?types.Map {
+	if stmt.style != .for_in_array || stmt.cond == ast.c_nothing {
+		return none
+	}
+	if mtype := c.map_type_of(code_ast, stmt.cond) {
+		return mtype
+	}
+	body_stmt := code_ast.stmt(stmt.body)
+	scope_id := if body_stmt is ast.BlockStmt { body_stmt.scope_id } else { code_ast.scope_id }
+	key := ScopeKey.from_id(scope_id)
+	t := c.infer_type_from_expr(code_ast, key, code_ast.expr(stmt.cond)) or { return none }
+	rt := c.facts.resolve_type(t, key, alias: true)
+	if rt is types.Map {
+		return rt
+	}
+	return none
+}
+
+// make_for_in_map_stmts desugars `for key, val in <map> { body }`.
+fn (mut c Cat) make_for_in_map_stmts(mut code_ast ast.AST, stmt ast.ForStmt, mtype types.Map, mut counter &int) []ast.StmtId {
+	pos := stmt.pos
+	scope_id := code_ast.scope_id
+
+	if stmt.key_ident == '' {
+		c.error_type(mut code_ast, '(${@FILE_LINE}) map iteration requires both a key and a value variable: `for k, v in m {}`. Use `_` for unused ones',
+			pos: pos
+		)
+		return []ast.StmtId{}
+	}
+	for ident in [stmt.key_ident, stmt.ident] {
+		if ident != w.c_ignore_ident && code_ast.stmt(stmt.body).lookup_ident(code_ast, ident,
+			ignore_decls: true
+		) == none {
+			c.error_type(mut code_ast, '(${@FILE_LINE}) `${ident}` is unused in the map loop body. Use `_` instead',
+				pos: pos
+			)
+			return []ast.StmtId{}
+		}
+	}
+	key := ScopeKey.from_id(scope_id)
+	key_c := c.map_concrete(mtype.key_type, key)
+	val_c := c.map_concrete(mtype.value_type, key)
+
+	mut stmts := []ast.StmtId{cap: 3}
+	// Handle `for k, v in #{...}`
+	stmts << c.extract_map_reads(mut code_ast, stmt.cond, scope_id, mut counter)
+
+	// __for_map_N := <iterable>
+	map_tmp := '${c_tmp_for_map_prefix}${counter}'
+	unsafe {
+		*counter += 1
+	}
+	stmts << ast_decl(mut code_ast, map_tmp, stmt.cond, scope_id, pos)
+	c.upsert_var(scope_id, map_tmp, types.Type(types.Map{
+		key_type:   key_c
+		value_type: val_c
+	})) or { c.error_type(mut code_ast, err.msg(), pos: pos) }
+
+	// __for_mlen_N := __map_kv_len(&__for_map_N)
+	mlen_tmp := '${c_tmp_for_mlen_prefix}${counter}'
+	unsafe {
+		*counter += 1
+	}
+	len_call := ast_fn_call(mut code_ast, w.c_builtin_map_kv_len_fn, [
+		ast_addr_of(mut code_ast, ast_ident(mut code_ast, map_tmp, scope_id, pos), pos),
+	], scope_id, pos)
+	stmts << ast_decl(mut code_ast, mlen_tmp, len_call, scope_id, pos)
+	c.upsert_var(scope_id, mlen_tmp, types.primitive(.int).as_type()) or {
+		c.error_type(mut code_ast, err.msg(), pos: pos)
+	}
+
+	idx_ident := '${c_tmp_for_midx_prefix}${counter}'
+	unsafe {
+		*counter += 1
+	}
+	mut original_body := []ast.StmtId{}
+	mut body_scope_id := scope_id
+	body_stmt := code_ast.stmt(stmt.body)
+	body_scoped := if body_stmt is ast.BlockStmt {
+		original_body = body_stmt.body.clone()
+		body_scope_id = body_stmt.scope_id
+		body_stmt.is_scoped
+	} else {
+		original_body = [stmt.body]
+		false
+	}
+
+	mut new_body_stmts := []ast.StmtId{cap: original_body.len + 5}
+
+	// if !__map_kv_has_index(&__for_map_N, __for_midx_N) { continue }
+	has_call := ast_fn_call(mut code_ast, w.c_builtin_map_kv_has_index_fn, [
+		ast_addr_of(mut code_ast, ast_ident(mut code_ast, map_tmp, body_scope_id, pos),
+			pos),
+		ast_ident(mut code_ast, idx_ident, body_scope_id, pos),
+	], body_scope_id, pos)
+	cont := code_ast.make_stmt(ast.ContinueStmt{ pos: pos, scope_id: body_scope_id })
+	cont_block := code_ast.make_stmt(ast.BlockStmt{
+		pos:       pos
+		body:      [cont]
+		is_scoped: false
+		scope_id:  body_scope_id
+	})
+	guard := code_ast.make_expr(ast.IfExpr{
+		pos:  pos
+		cond: ast_not(mut code_ast, has_call, pos)
+		body: cont_block
+	})
+	new_body_stmts << ast_expr_stmt(mut code_ast, guard, pos)
+
+	if stmt.key_ident != w.c_ignore_ident {
+		new_body_stmts << c.make_map_kv_bind_stmts(mut code_ast, stmt.key_ident, w.c_builtin_map_kv_key_fn,
+			c_tmp_for_mkey_ptr_prefix, map_tmp, idx_ident, key_c, body_scope_id, pos, mut
+			counter)
+	}
+	if stmt.ident != w.c_ignore_ident {
+		new_body_stmts << c.make_map_kv_bind_stmts(mut code_ast, stmt.ident, w.c_builtin_map_kv_value_fn,
+			c_tmp_for_mval_ptr_prefix, map_tmp, idx_ident, val_c, body_scope_id, pos, mut
+			counter)
+	}
+	new_body_stmts << original_body
+
+	new_block := code_ast.make_stmt(ast.BlockStmt{
+		pos:       pos
+		body:      new_body_stmts
+		is_scoped: body_scoped
+		scope_id:  body_scope_id
+	})
+	zero := ast_literal(mut code_ast, .integer, '0', pos)
+	stmts << code_ast.make_stmt(ast.ForStmt{
+		pos:   pos
+		cond:  zero
+		incr:  ast_ident(mut code_ast, mlen_tmp, scope_id, pos)
+		body:  new_block
+		style: .for_in_range
+		ident: idx_ident
+	})
+	return stmts
+}
+
+// make_map_kv_bind_stmts generates `__p := <kv_fn>(&<map_tmp>, <idx>); <ident> := *(&T(__p))`.
+fn (mut c Cat) make_map_kv_bind_stmts(mut code_ast ast.AST, ident string, kv_fn string, tmp_prefix string, map_tmp string, idx_ident string, t types.Type, scope_id string, pos w.Pos, mut counter &int) []ast.StmtId {
+	mut stmts := []ast.StmtId{cap: 2}
+	ptr_tmp := '${tmp_prefix}${counter}'
+	unsafe {
+		*counter += 1
+	}
+	call := ast_fn_call(mut code_ast, kv_fn, [
+		ast_addr_of(mut code_ast, ast_ident(mut code_ast, map_tmp, scope_id, pos), pos),
+		ast_ident(mut code_ast, idx_ident, scope_id, pos),
+	], scope_id, pos)
+	stmts << ast_decl(mut code_ast, ptr_tmp, call, scope_id, pos)
+	c.upsert_var(scope_id, ptr_tmp, types.c_type_void.with_refs(1)) or {
+		c.error_type(mut code_ast, err.msg(), pos: pos)
+	}
+	casted := ast_cast(mut code_ast, t.ref(), ast_ident(mut code_ast, ptr_tmp, scope_id,
+		pos), pos)
+	stmts << ast_decl(mut code_ast, ident, ast_value_deref(mut code_ast, casted, pos),
+		scope_id, pos)
 	return stmts
 }

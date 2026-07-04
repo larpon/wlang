@@ -350,7 +350,7 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 				if stmt.style == .for_in_array || stmt.style == .for_in_range {
 					body_inner := code_ast.stmt(stmt.body)
 					if body_inner is ast.BlockStmt {
-						mut body_scope := c.facts.scope(ScopeKey.from_id(body_inner.scope_id))
+						body_scope_id := body_inner.scope_id
 						if stmt.style == .for_in_array {
 							iter_expr := code_ast.expr(stmt.cond)
 							if iter_type := c.infer_type_from_expr(code_ast, scope_key,
@@ -359,18 +359,34 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 								resolved := c.resolve_type(iter_type, scope_key)
 								if resolved is types.Array {
 									if stmt.ident != w.c_ignore_ident {
-										body_scope.insert_var(stmt.ident, resolved.value_type) or {}
+										c.upsert_var(body_scope_id, stmt.ident, resolved.value_type) or {
+											panic('(${@FILE_LINE}) ${err.msg()}')
+										}
 									}
 									// `key_ident` is blank in the no-index form `for x in arr`.
 									if stmt.key_ident != '' && stmt.key_ident != w.c_ignore_ident {
-										body_scope.insert_var(stmt.key_ident, types.Type(types.primitive(.int))) or {}
+										c.upsert_var(body_scope_id, stmt.key_ident, types.primitive(.int).as_type()) or {
+											panic('(${@FILE_LINE}) ${err.msg()}')
+										}
+									}
+								} else if resolved is types.Map {
+									// `for k, v in m`
+									if stmt.ident != w.c_ignore_ident {
+										c.upsert_var(body_scope_id, stmt.ident, c.map_concrete(resolved.value_type,
+											scope_key)) or { panic('(${@FILE_LINE}) ${err.msg()}') }
+									}
+									if stmt.key_ident != '' && stmt.key_ident != w.c_ignore_ident {
+										c.upsert_var(body_scope_id, stmt.key_ident, c.map_concrete(resolved.key_type,
+											scope_key)) or { panic('(${@FILE_LINE}) ${err.msg()}') }
 									}
 								}
 							}
 						} else {
 							// .for_in_range: loop var is always int.
 							if stmt.ident != w.c_ignore_ident {
-								body_scope.insert_var(stmt.ident, types.Type(types.primitive(.int))) or {}
+								c.upsert_var(body_scope_id, stmt.ident, types.primitive(.int).as_type()) or {
+									panic('(${@FILE_LINE}) ${err.msg()}')
+								}
 							}
 						}
 					}
@@ -381,9 +397,10 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 					if body_inner is ast.BlockStmt && init_stmt is ast.DeclStmt {
 						body_key := ScopeKey.from_id(body_inner.scope_id)
 						if vt := c.infer_type_from_expr(code_ast, body_key, code_ast.expr(init_stmt.value)) {
-							mut body_scope := c.facts.scope(body_key)
-							body_scope.insert_var(init_stmt.ident, c.resolve_type(vt,
-								body_key).default_type()) or {}
+							c.upsert_var(body_inner.scope_id, init_stmt.ident, c.resolve_type(vt,
+								body_key).default_type()) or {
+								panic('(${@FILE_LINE}) ${err.msg()}')
+							}
 						}
 					}
 				}

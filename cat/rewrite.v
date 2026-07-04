@@ -559,7 +559,8 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 				new_body << stmt_id
 			}
 			ast.ForStmt {
-				if stmt.style == .for_in_array {
+				// `for k, v in m` (map iteration) is desugared later but the body is rewritten here
+				if stmt.style == .for_in_array && c.for_in_map_type(code_ast, stmt) == none {
 					new_body << c.make_for_in_array_stmts(mut code_ast, stmt, elem_size, mut
 						counter)
 					continue

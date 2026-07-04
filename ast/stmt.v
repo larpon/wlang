@@ -35,57 +35,57 @@ pub enum LoopStyle {
 	for_in_array
 }
 
-pub fn (s &Stmt) lookup_ident(a &AST, ident string) ?Expr {
+pub fn (s &Stmt) lookup_ident(a &AST, ident string, cfg LookupIdentConfig) ?Expr {
 	match s {
 		ErrorStmt {
 			return none
 		}
 		AssertStmt {
-			return a.expr(s.expr).lookup_ident(a, ident)
+			return a.expr(s.expr).lookup_ident(a, ident, cfg)
 		}
 		PrintStmt {
-			return a.expr(s.expr).lookup_ident(a, ident)
+			return a.expr(s.expr).lookup_ident(a, ident, cfg)
 		}
 		BlockStmt {
 			for stmt_id in s.body {
-				if expr := a.stmt(stmt_id).lookup_ident(a, ident) {
+				if expr := a.stmt(stmt_id).lookup_ident(a, ident, cfg) {
 					return expr
 				}
 			}
 		}
 		ExprStmt {
-			return a.expr(s.expr).lookup_ident(a, ident)
+			return a.expr(s.expr).lookup_ident(a, ident, cfg)
 		}
 		DeclStmt {
-			if s.ident == ident {
+			if !cfg.ignore_decls && s.ident == ident {
 				return a.expr(s.value)
 			}
-			return a.expr(s.value).lookup_ident(a, ident)
+			return a.expr(s.value).lookup_ident(a, ident, cfg)
 		}
 		ForStmt {
 			if s.init != c_nothing {
-				if res := a.stmt(s.init).lookup_ident(a, ident) {
+				if res := a.stmt(s.init).lookup_ident(a, ident, cfg) {
 					return res
 				}
 			}
 			if s.cond != c_nothing {
-				if res := a.expr(s.cond).lookup_ident(a, ident) {
+				if res := a.expr(s.cond).lookup_ident(a, ident, cfg) {
 					return res
 				}
 			}
 			if s.incr != c_nothing {
-				if res := a.expr(s.incr).lookup_ident(a, ident) {
+				if res := a.expr(s.incr).lookup_ident(a, ident, cfg) {
 					return res
 				}
 			}
-			return a.stmt(s.body).lookup_ident(a, ident)
+			return a.stmt(s.body).lookup_ident(a, ident, cfg)
 		}
 		BreakStmt, ContinueStmt {
 			return none
 		}
 		ReturnStmt {
 			if s.expr != c_nothing {
-				return a.expr(s.expr).lookup_ident(a, ident)
+				return a.expr(s.expr).lookup_ident(a, ident, cfg)
 			}
 		}
 		UnionOrStructDeclStmt {
@@ -110,16 +110,16 @@ pub fn (s &Stmt) lookup_ident(a &AST, ident string) ?Expr {
 			return none
 		}
 		CompTimeStmt {
-			return a.stmt(s.stmt).lookup_ident(a, ident)
+			return a.stmt(s.stmt).lookup_ident(a, ident, cfg)
 		}
 		ImportStmt {
 			return none
 		}
 		ContextPushStmt {
-			return a.stmt(s.body).lookup_ident(a, ident)
+			return a.stmt(s.body).lookup_ident(a, ident, cfg)
 		}
 		DeferStmt {
-			return a.stmt(s.body).lookup_ident(a, ident)
+			return a.stmt(s.body).lookup_ident(a, ident, cfg)
 		}
 		MarkStmt {}
 	}

@@ -112,7 +112,11 @@ pub const c_builtin_map_set_fn = '__map_set'
 pub const c_builtin_map_get_fn = '__map_get'
 pub const c_builtin_map_exists_fn = '__map_exists' // `k in m`
 pub const c_builtin_map_delete_fn = '__map_delete' // `m.delete(k)`
-pub const c_map_method_delete = 'delete' // `m.delete(<key>)` in user space
+pub const c_builtin_map_kv_len_fn = '__map_kv_len' // `for k, v in m` len helper
+pub const c_builtin_map_kv_has_index_fn = '__map_kv_has_index' // `for k, v in m`
+pub const c_builtin_map_kv_key_fn = '__map_kv_key' // `for k, v in m` key
+pub const c_builtin_map_kv_value_fn = '__map_kv_value' // `for k, v in m` value
+pub const c_map_method_delete = 'delete' // `m.delete(<key>)`
 
 pub const c_map_allocator_field = 'allocator'
 // `key_kind` tag values passed to `__new_map` (see "builtin/map.w").
