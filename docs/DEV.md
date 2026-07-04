@@ -22,7 +22,6 @@ use V at this commit.
 
 ## Syntax
 
-Use `alias Alias = i32` for.. well... type aliases
 Use `sumtype Type = Alias | u8 | &Type` for sum types?
 
 ## Ideas
