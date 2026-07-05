@@ -630,7 +630,75 @@ fn (mut c Cat) struct_field_default_value(mut code_ast ast.AST, struct_ident str
 	if found && src_ast.scope_id != code_ast.scope_id {
 		return code_ast.copy_expr_from(&src_ast, ast.ExprId(field.default_expr))
 	}
-	return ast.ExprId(field.default_expr)
+	if expr_contains_comptime(code_ast, ast.ExprId(field.default_expr)) {
+		return ast.ExprId(field.default_expr)
+	}
+	return code_ast.copy_expr_from(&code_ast, ast.ExprId(field.default_expr))
+}
+
+fn expr_contains_comptime(code_ast &ast.AST, id ast.ExprId) bool {
+	if id == ast.c_nothing {
+		return false
+	}
+	expr := code_ast.expr(id)
+	return match expr {
+		ast.CompTimeExpr, ast.CompTimeConstExpr {
+			true
+		}
+		ast.InfixExpr, ast.AssignExpr {
+			expr_contains_comptime(code_ast, expr.left)
+				|| expr_contains_comptime(code_ast, expr.right)
+		}
+		ast.PrefixExpr {
+			expr_contains_comptime(code_ast, expr.right)
+		}
+		ast.CallExpr {
+			mut found := expr_contains_comptime(code_ast, expr.callee)
+			for arg in expr.args {
+				found = found || expr_contains_comptime(code_ast, arg)
+			}
+			found
+		}
+		ast.IndexExpr {
+			expr_contains_comptime(code_ast, expr.left)
+				|| expr_contains_comptime(code_ast, expr.index)
+		}
+		ast.MemberExpr {
+			expr_contains_comptime(code_ast, expr.left)
+		}
+		ast.GroupExpr {
+			expr_contains_comptime(code_ast, expr.expr)
+		}
+		ast.CastExpr {
+			expr_contains_comptime(code_ast, expr.expr)
+		}
+		ast.UnionOrStructInitExpr {
+			mut found := false
+			for kv in expr.fields {
+				found = found || expr_contains_comptime(code_ast, kv.value)
+			}
+			found
+		}
+		ast.ArrayInitExpr {
+			mut found := expr_contains_comptime(code_ast, expr.init)
+				|| expr_contains_comptime(code_ast, expr.cap)
+				|| expr_contains_comptime(code_ast, expr.len)
+			for e in expr.exprs {
+				found = found || expr_contains_comptime(code_ast, e)
+			}
+			found
+		}
+		ast.StringInterLitExpr {
+			mut found := false
+			for e in expr.expr_ids {
+				found = found || expr_contains_comptime(code_ast, e)
+			}
+			found
+		}
+		else {
+			false
+		}
+	}
 }
 
 @[params; if trace_parser ?]
