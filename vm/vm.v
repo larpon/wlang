@@ -459,7 +459,7 @@ pub fn (mut v VM) runtime_error(msg string) {
 
 pub fn (mut v VM) call(callee &bc.Closure, arg_count int) ! {
 	if arg_count != callee.fun.arity {
-		return error('(${@FILE_LINE}) ${@FN} expected ${callee.fun.arity} arguments but got ${arg_count}')
+		return error('(${@FILE_LINE}) ${@FN} expected ${callee.fun.arity} arguments but got ${arg_count} calling "${callee.fun.name}"')
 	}
 	$if debug_execution ? {
 		v.disassemble(v.memory().make_value(*callee).debug(), callee.fun.chunk)
@@ -797,7 +797,7 @@ pub fn (mut v VM) execute() !Result {
 				}
 				if value.type == .bool {
 					if !value.as_bool() {
-						v.runtime_error('assert failed')
+						v.runtime_error('assert failed in "${frame.closure.fun.name}"')
 						return .runtime_error
 					}
 				} else {

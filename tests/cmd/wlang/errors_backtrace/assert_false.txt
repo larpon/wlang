@@ -1,5 +1,5 @@
 run_file failed:
-<memory>:0:0: error: assert failed
+<memory>:0:0: error: assert failed in "<program>"
 stack trace:
 in file assert_false.w:1
 
