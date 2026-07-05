@@ -1,5 +1,0 @@
-run_file failed:
-import_name_too_short.w:1:9: error: module name `x` must be at least two characters (single letters are not allowed)
-$import x
-        ~
-

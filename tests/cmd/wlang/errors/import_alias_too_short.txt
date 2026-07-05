@@ -1,5 +1,0 @@
-run_file failed:
-import_alias_too_short.w:1:2: error: import alias `a` must be at least two characters (single letters are not allowed)
-$import './abc' as a
- ~~~~~~
-

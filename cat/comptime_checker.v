@@ -92,9 +92,6 @@ fn (mut c Cat) check_comptime_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 			if stmt.ident == .if && c.checker.is_top_level() && c.facts.stats.comptime.if_stmt > 0 {
 				c.check_top_level_if_stmt(mut code_ast, stmt)
 			}
-			if stmt.ident == .import {
-				c.check_import_name_length(mut code_ast, stmt)
-			}
 		}
 		ast.DeclStmt {
 			val := code_ast.expr(stmt.value)
@@ -224,50 +221,6 @@ fn (c &Cat) check_primitive_receiver(mut code_ast ast.AST, fn_expr ast.FnExpr) {
 			text: 'A method on an `alias` is an alternative. For example: `alias My${prim.ident().capitalize()} = ${prim.ident()}; fn (n My${prim.ident().capitalize()}) x2() { ... }`'
 		}
 	)
-}
-
-// check_import_name_length checks `$import` aliases and module names are at least two characters.
-fn (c &Cat) check_import_name_length(mut code_ast ast.AST, stmt ast.CompTimeStmt) {
-	inner := code_ast.stmt(stmt.stmt)
-	if inner !is ast.ImportStmt {
-		return
-	}
-	import_stmt := inner as ast.ImportStmt
-	source_expr := code_ast.expr(import_stmt.source)
-
-	mut mod_name := ''
-	mut src_pos := import_stmt.pos
-	match source_expr {
-		ast.IdentExpr {
-			mod_name = source_expr.value
-			src_pos = source_expr.pos
-		}
-		ast.BasicLitExpr {
-			if source_expr.kind == .string {
-				mod_name = source_expr.value.all_after_last('/').all_after_last('\\')
-				src_pos = source_expr.pos
-			}
-		}
-		else {
-			panic('(${@FILE_LINE}) unexpected source expression')
-		}
-	}
-
-	alias := import_stmt.alias
-	mut kind := ''
-	mut bad_ident := ''
-	mut bad_pos := import_stmt.pos
-	// TODO: allow single letter module names and aliases. `w` and other single letter should be allowed...
-	if mod_name.len == 1 && mod_name != 'w' {
-		kind, bad_ident, bad_pos = 'module name', mod_name, src_pos
-	} else if alias.len == 1 && alias != 'w' {
-		kind, bad_ident, bad_pos = 'import alias', alias, import_stmt.pos
-	}
-	if kind != '' {
-		code_ast.errors << w.make_error(.cat, '${kind} `${bad_ident}` must be at least two characters (single letters are not allowed)',
-			pos: bad_pos
-		)
-	}
 }
 
 // check_type_decl_case checks for PascalCase names of complex types (struct, union, enum, alias etc.).
