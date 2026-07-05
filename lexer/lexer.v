@@ -407,7 +407,7 @@ pub fn (mut l Lexer) strings() token.Token {
 					for !l.done() {
 						c3 := l.next()
 						l.track_newline(c3)
-						if c3 == `\\` && is_quote(l.peek(1)) {
+						if c3 == `\\` && (is_quote(l.peek(1)) || l.peek(1) == `\\`) {
 							l.lexeme.write_u8(`\\`)
 							l.lexeme.write_u8(l.next())
 							continue
@@ -429,10 +429,10 @@ pub fn (mut l Lexer) strings() token.Token {
 			continue
 		}
 
-		// handle "\'", '\"' and `\``...
+		// handle "\'", '\"', `\`` and a trailing escaped backslash like '\\'
 		if ch == `\\` {
 			ch_peek_1 := l.peek(1)
-			if is_quote(ch_peek_1) {
+			if is_quote(ch_peek_1) || ch_peek_1 == `\\` {
 				l.next()
 				ch_ascii = '\\' + ch_peek_1.ascii_str()
 			}
