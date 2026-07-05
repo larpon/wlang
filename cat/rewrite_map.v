@@ -455,21 +455,80 @@ fn (c &Cat) map_field_bytes(rt types.Type) int {
 }
 
 fn (c &Cat) c_inline_size(rt types.Type) int {
+	return c.layout.size_of(c.c_concrete_type(rt))
+}
+
+// c_concrete_type returns `rt` in its C form.
+// So (nested) `Array`/`Map` types are replaced by the builtin `array`/`map` *struct* types that cgen currently embed
+// by value. Without this, `size_of` is wrong for array/map fields.
+fn (c &Cat) c_concrete_type(rt types.Type) types.Type {
 	gkey := ScopeKey.from_id(w.c_global_ident)
 	mut t := rt
-	if rt is types.Map {
+	if rt is types.Map && rt.refs == 0 {
 		st, _ := c.facts.find_type(w.c_builtin_map_ident, gkey)
 		if s := st {
 			t = s
 		}
-	} else if rt is types.Array {
+	} else if rt is types.Array && rt.refs == 0 {
 		st, _ := c.facts.find_type(w.c_builtin_array_ident, gkey)
 		if s := st {
 			t = s
 		}
 	}
 	resolved := c.facts.resolve_type(t, gkey, nested: true, alias: true, ptr: false)
-	return c.layout.size_of(resolved)
+	match resolved {
+		types.Struct {
+			mut fields := []types.Field{cap: resolved.fields.len}
+			for fld in resolved.fields {
+				fields << types.Field{
+					ident:        fld.ident
+					type:         c.c_concrete_field_type(fld.type)
+					default_expr: fld.default_expr
+				}
+			}
+			return types.Type(types.Struct{
+				ident:  resolved.ident
+				fields: fields
+				refs:   resolved.refs
+			})
+		}
+		types.Union {
+			mut fields := []types.Field{cap: resolved.fields.len}
+			for fld in resolved.fields {
+				fields << types.Field{
+					ident:        fld.ident
+					type:         c.c_concrete_field_type(fld.type)
+					default_expr: fld.default_expr
+				}
+			}
+			return types.Type(types.Union{
+				ident:  resolved.ident
+				fields: fields
+				refs:   resolved.refs
+			})
+		}
+		types.FixedArray {
+			return types.Type(types.FixedArray{
+				value_type: c.c_concrete_field_type(resolved.value_type)
+				len:        resolved.len
+				len_expr:   resolved.len_expr
+				refs:       resolved.refs
+			})
+		}
+		else {}
+	}
+	return resolved
+}
+
+fn (c &Cat) c_concrete_field_type(ft types.Type) types.Type {
+	if ft.is_ref() {
+		return ft
+	}
+	if ft is types.Array || ft is types.Map || ft is types.Struct || ft is types.Union
+		|| ft is types.FixedArray {
+		return c.c_concrete_type(ft)
+	}
+	return ft
 }
 
 // map_key_kind returns the `key_kind` tag for `__new_map` given the (resolved) key type.
