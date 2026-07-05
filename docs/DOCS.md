@@ -411,6 +411,7 @@ import by relative path:
 ```w
 $import mem
 $import math as mt
+$import w.token
 $import './mymod' as mymod
 
 fn main() {
@@ -422,6 +423,8 @@ After importing, reach into a module with `module.name`.
 
 W has no `module` or `package` support. Modules are defined on the filesystem as:
 `module_name/module_name.w`
+
+A nested `$import x.y` resolves to `modules/x/y/y.w` and members are accessed as `y.ident`.
 
 ## Statements and expressions
 

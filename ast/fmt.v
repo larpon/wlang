@@ -803,7 +803,8 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 		}
 		ImportStmt {
 			src := f.expr(a, stmt.source)
-			if src == stmt.alias {
+			// `$import x.y` alias applies to the last segment so `as y` is redundant
+			if src.all_after_last('.') == stmt.alias {
 				sb.write_string('${indents}\$import ${src}${f.trailing(stmt.pos.line)}\n')
 			} else {
 				sb.write_string('${indents}\$import ${src} as ${stmt.alias}${f.trailing(stmt.pos.line)}\n')

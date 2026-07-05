@@ -10,7 +10,10 @@ pub fn resolve_import_path(code_ast ast.AST, import_stmt ast.ImportStmt, source_
 	source_expr := code_ast.expr(import_stmt.source)
 	return match source_expr {
 		ast.IdentExpr {
-			resolve_import_path_from_ident(source_expr.value)
+			resolve_import_path_from_ident(source_expr.value)?
+		}
+		ast.MemberExpr {
+			resolve_import_path_from_segments(code_ast.ident_path(import_stmt.source)?)
 		}
 		ast.BasicLitExpr {
 			if source_expr.kind == .string {
@@ -25,10 +28,18 @@ pub fn resolve_import_path(code_ast ast.AST, import_stmt ast.ImportStmt, source_
 	}
 }
 
-// resolve_import_path_from_ident resolves a stdlib $import (ident source, no AST needed).
+// resolve_import_path_from_ident resolves `$import x`
 fn resolve_import_path_from_ident(module_ident string) ?string {
-	module_path := os.join_path(@VMODROOT, 'modules', module_ident)
-	mf := os.join_path(module_path, '${module_ident}.w')
+	return resolve_import_path_from_segments([module_ident])
+}
+
+// resolve_import_path_from_segments resolves a (potenitally nested) `$import x.y` resolves to `modules/x/y/y.w`.
+fn resolve_import_path_from_segments(segments []string) ?string {
+	if segments.len == 0 {
+		return none
+	}
+	module_path := os.join_path(@VMODROOT, 'modules', segments.join(os.path_separator))
+	mf := os.join_path(module_path, '${segments.last()}.w')
 	if !os.is_dir(module_path) || !os.is_file(mf) {
 		return none
 	}

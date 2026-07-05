@@ -146,8 +146,22 @@ fn discover_parse_jobs_from_tokens(tokens []token.Token, source_file string, par
 							mut alias := ''
 							mut file_path := ''
 							if src.kind == .ident {
-								alias = scan_alias(tokens, si + 1) or { src.lexeme }
-								file_path = resolve_import_path_from_ident(src.lexeme) or {
+								mut segments := [src.lexeme]
+								mut last := si
+								for {
+									di := next_meaningful(tokens, last + 1)
+									if di >= tokens.len || tokens[di].kind != .dot {
+										break
+									}
+									ii := next_meaningful(tokens, di + 1)
+									if ii >= tokens.len || tokens[ii].kind != .ident {
+										break
+									}
+									segments << tokens[ii].lexeme
+									last = ii
+								}
+								alias = scan_alias(tokens, last + 1) or { segments.last() }
+								file_path = resolve_import_path_from_segments(segments) or {
 									i++
 									continue
 								}

@@ -1498,6 +1498,13 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 			mut alias := ''
 			if source_resolved is ast.IdentExpr {
 				alias = (source_resolved as ast.IdentExpr).value
+			} else if source_resolved is ast.MemberExpr {
+				segments := p.ast.ident_path(source_id) or {
+					return p.error_stmt('`\$import x.y` supports only `.` separated identifiers',
+						pos: (source_resolved as ast.MemberExpr).pos
+					)
+				}
+				alias = segments.last()
 			}
 			if p.match(.key_as) {
 				alias_tok := p.cur()
