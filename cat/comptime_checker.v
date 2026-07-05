@@ -257,9 +257,10 @@ fn (c &Cat) check_import_name_length(mut code_ast ast.AST, stmt ast.CompTimeStmt
 	mut kind := ''
 	mut bad_ident := ''
 	mut bad_pos := import_stmt.pos
-	if mod_name.len == 1 {
+	// TODO: allow single letter module names and aliases. `w` and other single letter should be allowed...
+	if mod_name.len == 1 && mod_name != 'w' {
 		kind, bad_ident, bad_pos = 'module name', mod_name, src_pos
-	} else if alias.len == 1 {
+	} else if alias.len == 1 && alias != 'w' {
 		kind, bad_ident, bad_pos = 'import alias', alias, import_stmt.pos
 	}
 	if kind != '' {
