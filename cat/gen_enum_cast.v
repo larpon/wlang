@@ -1,0 +1,94 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+module cat
+
+import w
+import w.ast
+import w.facts as _ { ScopeKey }
+import strings
+
+const c_enum_cast_fn_prefix = '__enum_from_int_'
+
+fn enum_cast_fn_ident(enum_ident string) string {
+	return '${c_enum_cast_fn_prefix}${enum_ident}'
+}
+
+// enum_top_level_decl_idents returns identifiers of top-level enums declared in `code_ast`.
+fn enum_top_level_decl_idents(code_ast &ast.AST) map[string]bool {
+	mut idents := map[string]bool{}
+	for sid in code_ast.body {
+		stmt := code_ast.stmt(sid)
+		if stmt is ast.EnumDeclStmt {
+			idents[stmt.ident] = true
+		}
+	}
+	return idents
+}
+
+// collect_enum_cast_sites returns the idents of enums declared in `code_ast` that are used as `<Enum>(<expr>)` casts in `code_ast`.
+fn collect_enum_cast_sites(code_ast &ast.AST) map[string]bool {
+	own := enum_top_level_decl_idents(code_ast)
+	mut sites := map[string]bool{}
+	for i := 1; i < code_ast.exprs.len; i++ {
+		expr := code_ast.exprs[i]
+		if expr !is ast.CallExpr {
+			continue
+		}
+		call := expr as ast.CallExpr
+		callee := code_ast.expr(call.callee)
+		if callee is ast.IdentExpr {
+			if callee.value in own {
+				sites[callee.value] = true
+			}
+		}
+	}
+	return sites
+}
+
+// gen_enum_cast_fn_w_source generates the W source of the `__enum_from_int_<Enum>` function for `decl`.
+fn gen_enum_cast_fn_w_source(mut sb strings.Builder, decl ast.EnumDeclStmt) {
+	sb.write_string('fn ${enum_cast_fn_ident(decl.ident)}(__v i64) ${decl.ident} {\n')
+	for f in decl.fields {
+		sb.write_string('  if __v == i64(${decl.ident}.${f.ident}) { return ${decl.ident}.${f.ident} }\n')
+	}
+	sb.write_string("  panic('invalid value for enum ${decl.ident} cast')\n}\n")
+}
+
+fn gen_enum_cast_decls_w_source(mut sb strings.Builder, code_ast &ast.AST, enums map[string]bool) {
+	for sid in code_ast.body {
+		stmt := code_ast.stmt(sid)
+		if stmt is ast.EnumDeclStmt {
+			if stmt.ident in enums {
+				gen_enum_cast_fn_w_source(mut sb, stmt)
+			}
+		}
+	}
+}
+
+fn (mut c Cat) generate_enum_cast_fns(mut code_ast ast.AST) ! {
+	enums := if code_ast.type == .module {
+		enum_top_level_decl_idents(code_ast)
+	} else {
+		collect_enum_cast_sites(code_ast)
+	}
+	if enums.len == 0 {
+		return
+	}
+	mut sb := strings.new_builder(256)
+	gen_enum_cast_decls_w_source(mut sb, code_ast, enums)
+	source := sb.str()
+	if source.trim_space() == '' {
+		return
+	}
+	ids := c.lex_parse_and_merge(mut code_ast, w.Input{
+		source: source
+		type:   .code
+	},
+		reset_key:  ScopeKey.from_id(code_ast.scope_id)
+		label:      '<W auto generated enum cast functions>'
+		copy_facts: true
+	)!
+	mut new_body := ids.clone()
+	new_body << code_ast.body
+	code_ast.body = new_body
+}

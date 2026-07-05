@@ -276,6 +276,9 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 									// A call to a `?`/`!` function should be its *unwrapped* value type
 									return c.resolve_type(rt, mod_key).unwrap_option_result()
 								}
+							} else {
+								// `<mod>.<Type>(<expr>)` cast
+								return t
 							}
 						}
 						return error('(${@FILE_LINE}) cannot infer return type of module call ${left_expr.value}.${callee.ident}')

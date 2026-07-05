@@ -196,7 +196,83 @@ fn (c &Cat) try_resolve_enum_type(code_ast &ast.AST, expr ast.Expr, scope_id str
 	return none
 }
 
-// rewrite_alias_calls rewrites `MyAlias(x)` `CallExpr` into a `CastExpr` if the callee resolves to a `types.Alias`.
+// rewrite_call_to_cast replaces the `CallExpr` at `id` with a `CastExpr` to type `t`.
+fn rewrite_call_to_cast(mut code_ast ast.AST, id ast.ExprId, call ast.CallExpr, type_ident string, t types.Type) {
+	if call.args.len != 1 {
+		code_ast.errors << w.make_error(.cat, 'cast `${type_ident}(...)` must have exactly one argument',
+			pos: call.pos
+		)
+		return
+	}
+	code_ast.set_expr(id, ast.CastExpr{
+		pos:  call.pos
+		type: t
+		expr: call.args[0]
+	})
+}
+
+// rewrite_enum_cast_call replaces the `<Enum>(<expr>)` `CallExpr` at `id` with the matching enum
+// value for a constant integer literal, or with a `__enum_from_int_<Enum>` call for runtime values.
+fn (mut c Cat) rewrite_enum_cast_call(mut code_ast ast.AST, id ast.ExprId, call ast.CallExpr, enum_type types.Enum, mod_alias string) {
+	if call.args.len != 1 {
+		code_ast.errors << w.make_error(.cat, 'cast `${enum_type.ident}(...)` must have exactly one argument',
+			pos: call.pos
+		)
+		return
+	}
+	pos := call.pos
+	scope_id := call.scope_id
+	arg := code_ast.expr(call.args[0])
+	lit_value := integer_literal_string(code_ast, arg) or { '' }
+	if lit_value != '' {
+		// constant integer literal: validate at compile time, rewrite to the enum value
+		signed, _, _ := w.parse_integer_literal(lit_value) or {
+			code_ast.errors << w.make_error(.cat, '`${lit_value}` is not a valid value for enum `${enum_type.ident}`',
+				pos: pos
+			)
+			return
+		}
+		for f in enum_type.fields {
+			if f.value == signed {
+				mut left := ast_ident(mut code_ast, enum_type.ident, scope_id, pos)
+				if mod_alias != '' {
+					left = ast_member(mut code_ast, ast_ident(mut code_ast, mod_alias,
+						scope_id, pos), enum_type.ident, scope_id, pos)
+				}
+				code_ast.set_expr(id, ast.MemberExpr{
+					pos:      pos
+					left:     left
+					ident:    f.ident
+					scope_id: scope_id
+				})
+				return
+			}
+		}
+		code_ast.errors << w.make_error(.cat, '`${lit_value}` is not a valid value for enum `${enum_type.ident}`',
+			pos: pos
+		)
+		return
+	}
+	// runtime value: call the generated `__enum_from_int_<Enum>` function
+	arg_cast := ast_cast(mut code_ast, types.Type(types.primitive(.i64)), call.args[0],
+		pos)
+	mut callee := ast_ident(mut code_ast, enum_cast_fn_ident(enum_type.ident), scope_id,
+		pos)
+	if mod_alias != '' {
+		callee = ast_member(mut code_ast, ast_ident(mut code_ast, mod_alias, scope_id,
+			pos), enum_cast_fn_ident(enum_type.ident), scope_id, pos)
+	}
+	code_ast.set_expr(id, ast.CallExpr{
+		pos:      pos
+		callee:   callee
+		args:     [arg_cast]
+		scope_id: scope_id
+	})
+}
+
+// rewrite_alias_calls rewrites `MyAlias(x)` `CallExpr` into a `CastExpr` and `MyEnum(x)` into an
+// enum value or a generated cast function call. Both forms also work module-qualified
+// (`mod.MyAlias(x)` / `mod.MyEnum(x)`).
 fn (mut c Cat) rewrite_alias_calls(mut code_ast ast.AST) {
 	for i := 1; i < code_ast.exprs.len; i++ {
 		expr := code_ast.exprs[i]
@@ -209,24 +285,34 @@ fn (mut c Cat) rewrite_alias_calls(mut code_ast ast.AST) {
 		}
 		call := expr as ast.CallExpr
 		callee := code_ast.expr(call.callee)
-		if callee !is ast.IdentExpr {
+		mut type_ident := ''
+		mut mod_alias := ''
+		mut lookup_key := ScopeKey.from_id(code_ast.scope_id)
+		if callee is ast.IdentExpr {
+			type_ident = callee.value
+			lookup_key = ScopeKey.from_id(callee.scope_id)
+		} else if callee is ast.MemberExpr {
+			left := code_ast.expr(callee.left)
+			if left is ast.IdentExpr {
+				if left.value in c.facts.modules {
+					mod_alias = left.value
+					type_ident = callee.ident
+					lookup_key = ScopeKey.from_id('${w.c_global_ident}.${mod_alias}')
+				}
+			}
+		}
+		if type_ident == '' {
 			continue
 		}
-		ident := (callee as ast.IdentExpr)
-		type_opt, _ := c.facts.find_type(ident.value, ScopeKey.from_id(ident.scope_id))
-		if t := type_opt {
-			if t is types.Alias {
-				if call.args.len != 1 {
-					code_ast.errors << w.make_error(.cat, 'cast `${ident.value}(...)` must have exactly one argument',
-						pos: call.pos
-					)
-					continue
-				}
-				code_ast.set_expr(ast.ExprId(u32(i)), ast.CastExpr{
-					pos:  call.pos
-					type: t
-					expr: call.args[0]
-				})
+		type_opt, _ := c.facts.find_type(type_ident, lookup_key)
+		t := type_opt or { continue }
+		if t is types.Alias {
+			rewrite_call_to_cast(mut code_ast, ast.ExprId(u32(i)), call, type_ident, t)
+		} else {
+			resolved := c.facts.resolve_type(t, lookup_key)
+			if resolved is types.Enum {
+				c.rewrite_enum_cast_call(mut code_ast, ast.ExprId(u32(i)), call, resolved,
+					mod_alias)
 			}
 		}
 	}

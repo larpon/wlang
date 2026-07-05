@@ -1,0 +1,5 @@
+error_enum_cast_invalid_value.w:7:10: error: `3` is not a valid value for enum `Size`
+
+
+e := Size(3)
+         ~

@@ -169,6 +169,9 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		c.generate_str_methods(mut code_ast) or {
 			panic('(${@FILE_LINE}) generating `str()` methods failed: ${err.msg()}')
 		}
+		c.generate_enum_cast_fns(mut code_ast) or {
+			panic('(${@FILE_LINE}) generating enum cast functions failed: ${err.msg()}')
+		}
 		c.resolve_fixed_array_sizes(mut code_ast)
 		c.resolve_types(mut code_ast)!
 		if code_ast.has_errors() {

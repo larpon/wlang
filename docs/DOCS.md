@@ -611,7 +611,12 @@ s := Size.small
 if s == .small { println('small') } // .variant shorthand
 
 n := int(s) // cast to its integer value
+
+t := Size(500)  // cast an integer back to an enum value (t == .big)
+// Size(3)      // ERROR: `3` is not a valid value for enum `Size`
 ```
+
+An integer cast to an enum should always match one of the enum's values.
 
 Enums can have methods:
 

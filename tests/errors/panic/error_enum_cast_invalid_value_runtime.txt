@@ -1,0 +1,2 @@
+--- W panic ---
+invalid value for enum Size cast
