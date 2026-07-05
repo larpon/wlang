@@ -269,3 +269,35 @@ fn (c char) hex(a mem.Allocator) string {
 	}
 	return __u64_to_hex(u64(c), 2, a)
 }
+
+// is_digit returns `true` if `c` is a digit `0`-`9`.
+fn (c u8) is_digit() bool {
+	return c >= `0` && c <= `9`
+}
+
+// is_letter returns `true` if `c` is an ASCII letter `a`-`z` or `A`-`Z`.
+fn (c u8) is_letter() bool {
+	return (c >= `a` && c <= `z`) || (c >= `A` && c <= `Z`)
+}
+
+// is_hex_digit returns `true` if `c` is a hexadecimal digit `0`-`9`, `a`-`f` or `A`-`F`.
+fn (c u8) is_hex_digit() bool {
+	return c.is_digit() || (c >= `a` && c <= `f`) || (c >= `A` && c <= `F`)
+}
+
+// is_space returns `true` if `c` is an ASCII white space byte.
+fn (c u8) is_space() bool {
+	return c == ` ` || c == `\t` || c == `\n` || c == `\r` || c == u8(11) || c == u8(12)
+}
+
+// ascii_str returns `c` as a single character `string`.
+fn (c u8) ascii_str(a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	new_str := alloc.alloc(2)
+	new_str[0] = c
+	new_str[1] = 0
+	return string{
+		str: new_str
+		len: 1
+	}
+}
