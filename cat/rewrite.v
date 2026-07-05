@@ -548,6 +548,36 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 			}
 			ast.ReturnStmt {
 				if stmt.expr != ast.c_nothing {
+					rexpr := code_ast.expr(stmt.expr)
+					if elem_type := c.array_ptr_return_elem_type(code_ast, rexpr) {
+						// `return arr.pop()` returns a pointer to an element. Desugar to `__ptr := arr.pop(); return &&__ptr`
+						pos := stmt.pos
+						scope_id := code_ast.scope_id
+						tmp_ident := '${c_tmp_arr_deref_prefix}${counter}'
+						unsafe {
+							*counter += 1
+						}
+						mut pop_value := stmt.expr
+						if wt := elem_type.native_scalar_wtype() {
+							pop_value = ast_cast(mut code_ast, types.Type(types.primitive(wt)).with_refs(1),
+								stmt.expr, pos)
+						} else if c.backend == .c {
+							pop_value = ast_cast(mut code_ast, elem_type.ref(), stmt.expr,
+								pos)
+						}
+						new_body << ast_decl(mut code_ast, tmp_ident, pop_value, scope_id,
+							pos)
+						c.upsert_var(scope_id, tmp_ident, elem_type.ref()) or {
+							c.error_type(mut code_ast, err.msg(), pos: pos)
+						}
+						deref := ast_deref(mut code_ast, tmp_ident, scope_id, pos)
+						code_ast.set_stmt(stmt_id, ast.ReturnStmt{
+							pos:  stmt.pos
+							expr: deref
+						})
+						new_body << stmt_id
+						continue
+					}
 					new_body << c.extract_array_inits_from_expr(mut code_ast, stmt.expr,
 						code_ast.scope_id, elem_size, mut counter)
 				}
@@ -650,6 +680,15 @@ fn (c &Cat) array_ptr_return_elem_type(code_ast ast.AST, expr ast.Expr) ?types.T
 					if var_opt != none {
 						if var_opt.type is types.Array {
 							return var_opt.type.value_type
+						}
+					}
+				}
+				if left is ast.MemberExpr {
+					key := ScopeKey.from_id(left.scope_id)
+					if lt := c.infer_type_from_expr(&code_ast, key, ast.Expr(left)) {
+						resolved := c.facts.resolve_type(lt, key, alias: true, ptr: true)
+						if resolved is types.Array {
+							return resolved.value_type
 						}
 					}
 				}
@@ -1168,6 +1207,10 @@ fn (mut c Cat) rewrite_heap_struct_stmts(mut code_ast ast.AST, mut body []ast.St
 					new_body << stmt_id
 				}
 			}
+			ast.ReturnStmt {
+				new_body << c.try_rewrite_heap_return(mut code_ast, stmt_id, stmt, mut
+					counter)
+			}
 			else {
 				new_body << stmt_id
 			}
@@ -1373,6 +1416,41 @@ fn (mut c Cat) desugar_heap_alloc_stmts(mut code_ast ast.AST, struct_ident strin
 	assign := ast_assign(mut code_ast, deref, init, pos)
 	result << ast_expr_stmt(mut code_ast, assign, pos)
 	return tmp_ident, result
+}
+
+// try_rewrite_heap_return desugars `return &T{...}` into `__heap_N := &T{...}; return __heap_N`
+// TODO: should this even be allowed in W? We do not allow &T{} as arguments?
+fn (mut c Cat) try_rewrite_heap_return(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.ReturnStmt, mut counter &int) []ast.StmtId {
+	if stmt.expr == ast.c_nothing {
+		return [stmt_id]
+	}
+	value_expr := code_ast.expr(stmt.expr)
+	if value_expr !is ast.PrefixExpr {
+		return [stmt_id]
+	}
+	prefix := value_expr as ast.PrefixExpr
+	if prefix.operator.kind != .amp {
+		return [stmt_id]
+	}
+	inner := code_ast.expr(prefix.right)
+	if inner !is ast.UnionOrStructInitExpr {
+		return [stmt_id]
+	}
+	// The C backend heap allocates `&T{...}` via `context` allocator
+	if c.backend == .c {
+		return [stmt_id]
+	}
+	init := inner as ast.UnionOrStructInitExpr
+	pos := stmt.pos
+	scope_id := init.origin_scope_id
+	tmp_ident, mut result := c.desugar_heap_alloc_stmts(mut code_ast, init.type_ident,
+		prefix.right, scope_id, pos, mut counter) or { return [stmt_id] }
+	code_ast.set_stmt(stmt_id, ast.ReturnStmt{
+		pos:  stmt.pos
+		expr: ast_ident(mut code_ast, tmp_ident, scope_id, pos)
+	})
+	result << stmt_id
+	return result
 }
 
 // desugar_heap_init turns `p := &T{...}` into `__heap_N := &T(__heap_alloc(SIZE)); *__heap_N = T{...}; p := __heap_N`.
