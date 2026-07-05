@@ -263,6 +263,37 @@ fn (c &Cat) transfer_scopes(mut to Facts) {
 					}
 				}
 			}
+			if value is ast.FnExpr && value.is_method {
+				// Builtin *methods* (e.g. `u8.hex`, `int.str`, etc.) are in `global.<recv>.<method>` scopes and the FnType
+				// in the `global.<recv>` parent scope. Transfer both
+				sid := value.scope_id()
+				if scope := c.facts.scopes[sid] {
+					to.scopes[sid] = scope
+				}
+				parent_sid := sid.all_before_last('.')
+				if parent_scope := c.facts.scopes[parent_sid] {
+					to.scopes[parent_sid] = parent_scope
+				}
+			}
+		}
+		// Also transfer builtin type declarations (`string`, `array`, `map`, `context`, aliases, enums)
+		type_ident := match stmt {
+			ast.UnionOrStructDeclStmt { stmt.ident }
+			ast.EnumDeclStmt { stmt.ident }
+			ast.AliasDeclStmt { stmt.ident }
+			else { '' }
+		}
+		if type_ident != '' {
+			if def_scope := c.facts.scopes[w.c_global_ident] {
+				if obj := def_scope.find(type_ident) {
+					mut to_def := to.scope(ScopeKey.from_id(w.c_global_ident))
+					to_def.insert(type_ident, obj) or {}
+				}
+			}
+			member_sid := '${w.c_global_ident}.${type_ident}'
+			if member_scope := c.facts.scopes[member_sid] {
+				to.scopes[member_sid] = member_scope
+			}
 		}
 	}
 }
