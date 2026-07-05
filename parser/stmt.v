@@ -1331,11 +1331,13 @@ pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
 		}
 
 		field_pos := p.cur().pos()
-		if !p.match(.ident) {
+		// NOTE: Allow keywords in enum field names (e.g. `.nil`, `.true`, `.return`)
+		if !(p.cur().kind == .ident || p.cur().kind.is_keyword()) {
 			return p.error_stmt('(${@FILE_LINE}) expected enum field name',
 				pos: field_pos
 			)
 		}
+		p.next()
 		field_ident := p.peek(-1).lexeme
 		mut value_expr := ast.ExprId(ast.c_nothing)
 

@@ -189,11 +189,13 @@ pub fn enum_value_expr(mut p Parser) ast.ExprId {
 			pos: start_pos
 		)
 	}
-	if !p.match(.ident) {
+	// NOTE: Allow keywords in enum field names (e.g. `.nil`, `.true`, `.return`)
+	if !(p.cur().kind == .ident || p.cur().kind.is_keyword()) {
 		return p.error_expr('(${@FILE_LINE}) expected identifier after "." in enum value expression',
 			pos: p.cur().pos()
 		)
 	}
+	p.next()
 	field_ident := p.peek(-1).lexeme
 	return p.ast.make_expr(ast.EnumValueExpr{
 		pos:      start_pos
@@ -1098,11 +1100,13 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 		p.next() // consume `@`
 	}
 	ident := p.cur()
-	p.expect(.ident) or {
-		return p.error_expr('(${@FILE_LINE}) could not parse identifier of member access expression: ${err.msg()}',
+	// NOTE: Allow keywords in enum field names (e.g. `.nil`, `.true`, `.return`)
+	if !(ident.kind == .ident || ident.kind.is_keyword()) {
+		return p.error_expr('(${@FILE_LINE}) could not parse identifier of member access expression: expected ".ident" got ".${ident.kind}"',
 			pos: ident.pos()
 		)
 	}
+	p.next()
 
 	member_expr := ast.MemberExpr{
 		pos:      start_pos

@@ -209,13 +209,10 @@ fn init() {
 	}
 }
 
-// pub fn (k Kind) is_keyword() bool {
-// 	return k.str().all_after('key_') in w.keywords
-// }
-//
-// pub fn Kind.is_keyword(potential_keyword string) bool {
-// 	return potential_keyword in w.keywords
-// }
+// is_keyword returns `true` if `k` is a keyword kind.
+pub fn (k Kind) is_keyword() bool {
+	return u16(k) > u16(Kind.keywords_begin) && u16(k) < u16(Kind.keywords_end)
+}
 
 // pub enum BindingPower {
 // 	default
