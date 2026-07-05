@@ -119,7 +119,9 @@ fn (mut g Gen) gen_ident(e ast.IdentExpr) string {
 		}
 	}
 	if key := g.resolve_fn_key(e.value, e.scope_id) {
-		return mangle(c_prefix_fn, key)
+		if e.value !in g.local_types {
+			return mangle(c_prefix_fn, key)
+		}
 	}
 	return mangle(c_prefix_var, e.value)
 }
