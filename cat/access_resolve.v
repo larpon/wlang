@@ -895,6 +895,12 @@ fn (mut c Cat) record_call_builtin(ast_scope_id string, id ast.ExprId, parent_sc
 	}
 	type_opt, type_scope := c.facts.find_type(builtin_ident, key)
 	if type_opt != none {
+		method_scope := c.facts.find_scope(ScopeKey.from_id('${type_scope.name}.${builtin_ident}')) or {
+			return
+		}
+		if method_scope.find(callee_ident) == none {
+			return
+		}
 		target := '${type_scope.name}.${builtin_ident}.${callee_ident}'
 		c.facts.access_table.set_access(ast_scope_id, id, Access{
 			kind:            .fn_call
