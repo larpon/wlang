@@ -27,9 +27,9 @@ fn main() {
 	arena.reset()
 	assert arena.offset == 0
 
-	big :: a.alloc(2048)
-	assert big == nil
-	assert arena.offset == 0
+	other_alloc :: a.alloc(48)
+	assert other_alloc != nil
+	assert arena.offset == 48
 
 	push_context {
 		context.@allocator = a

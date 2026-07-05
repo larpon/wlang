@@ -222,6 +222,8 @@ const wbc_run_ignore = [
 	'tests/cmd/exit/exit_2.w',
 	'tests/cmd/exit/exit_42.w',
 	'tests/cmd/exit/exit_print_then_exit.w',
+	// `panic(...)` programs:
+	'tests/cmd/wlang/errors/arena_out_of_memory.w',
 ]
 
 const wbc_compile_fail_expected = [
