@@ -944,11 +944,11 @@ fn (mut c Cat) record_ref_ident(ast_scope_id string, id ast.ExprId, expr ast.Ide
 	}
 }
 
-fn (mut c Cat) collect_const_keys(ast_ &ast.AST) {
-	for stmt_id in ast_.body {
-		stmt := ast_.stmt(stmt_id)
+fn (mut c Cat) collect_const_keys(code_ast &ast.AST) {
+	for stmt_id in code_ast.body {
+		stmt := code_ast.stmt(stmt_id)
 		if stmt is ast.DeclStmt {
-			value := ast_.expr(stmt.value)
+			value := code_ast.expr(stmt.value)
 			if value is ast.BasicLitExpr || value is ast.ArrayInitExpr {
 				c.const_keys['${stmt.scope_id}.${stmt.ident}'] = true
 			}

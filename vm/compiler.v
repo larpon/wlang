@@ -396,8 +396,8 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 	return error('(${@FILE_LINE}) ${@FN} failed to resolve identifier "${ident}"')
 }
 
-fn (mut c Compiler) stmt_allocates_global(module_name string, ast_ &ast.AST, stmt_id ast.StmtId) bool {
-	stmt := ast_.stmt(stmt_id)
+fn (mut c Compiler) stmt_allocates_global(module_name string, code_ast &ast.AST, stmt_id ast.StmtId) bool {
+	stmt := code_ast.stmt(stmt_id)
 	if stmt !is ast.DeclStmt {
 		return false
 	}
@@ -405,7 +405,7 @@ fn (mut c Compiler) stmt_allocates_global(module_name string, ast_ &ast.AST, stm
 	if decl.foreign != none {
 		return false
 	}
-	value := ast_.expr(decl.value)
+	value := code_ast.expr(decl.value)
 	if value is ast.FnExpr {
 		if value.foreign != none {
 			return false
@@ -428,9 +428,9 @@ fn (mut c Compiler) stmt_allocates_global(module_name string, ast_ &ast.AST, stm
 	return true
 }
 
-fn (mut c Compiler) preregister_method_slot(ast_ &ast.AST, stmt_id ast.StmtId, slot int) {
-	decl := ast_.stmt(stmt_id) as ast.DeclStmt
-	value := ast_.expr(decl.value)
+fn (mut c Compiler) preregister_method_slot(code_ast &ast.AST, stmt_id ast.StmtId, slot int) {
+	decl := code_ast.stmt(stmt_id) as ast.DeclStmt
+	value := code_ast.expr(decl.value)
 	if value is ast.FnExpr {
 		if value.is_method {
 			mut mfacts := c.facts()

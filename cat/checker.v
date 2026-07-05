@@ -195,7 +195,7 @@ fn check_cast_constant_overflow(mut code_ast ast.AST, expr ast.CastExpr, inner a
 // integer_literal_string returns an integer literal's text when `expr` is a `BasicLitExpr.integer` or a negative
 // prefixed integer.
 // integer_literal_string returns `none` otherwise.
-fn integer_literal_string(a &ast.AST, expr ast.Expr) ?string {
+fn integer_literal_string(code_ast &ast.AST, expr ast.Expr) ?string {
 	if expr is ast.BasicLitExpr {
 		if expr.kind == .integer {
 			return expr.value
@@ -204,7 +204,7 @@ fn integer_literal_string(a &ast.AST, expr ast.Expr) ?string {
 	}
 	if expr is ast.PrefixExpr {
 		if expr.operator.kind == .dash {
-			right := a.expr(expr.right)
+			right := code_ast.expr(expr.right)
 			if right is ast.BasicLitExpr {
 				if right.kind == .integer {
 					return '-${right.value}'

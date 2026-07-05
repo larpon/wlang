@@ -37,9 +37,9 @@ fn (mut c Cat) sanity_check_c_ffi_flags(mut code_ast ast.AST) {
 	}
 }
 
-fn collect_foreign_libs(a &ast.AST, mut used map[string]w.Pos) {
-	for sid in a.body {
-		stmt := a.stmt(sid)
+fn collect_foreign_libs(code_ast &ast.AST, mut used map[string]w.Pos) {
+	for sid in code_ast.body {
+		stmt := code_ast.stmt(sid)
 		if stmt is ast.DeclStmt {
 			if foreign := stmt.foreign {
 				if foreign.lib !in used {
@@ -47,7 +47,7 @@ fn collect_foreign_libs(a &ast.AST, mut used map[string]w.Pos) {
 				}
 				continue
 			}
-			value := a.expr(stmt.value)
+			value := code_ast.expr(stmt.value)
 			if value is ast.FnExpr {
 				if foreign := value.foreign {
 					if foreign.lib !in used {

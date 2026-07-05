@@ -98,10 +98,10 @@ struct FnDef {
 	fe ast.FnExpr
 }
 
-// transpile returns the C source (and build flags) for the AST `a`.
-pub fn transpile(mut a ast.AST, facts &Facts, mut acat Cat) CResult {
+// transpile returns the C source (and build flags) for the AST `code_ast`.
+pub fn transpile(mut code_ast ast.AST, facts &Facts, mut acat Cat) CResult {
 	mut g := Gen{
-		a: a
+		a: code_ast
 	}
 	unsafe {
 		g.facts = facts

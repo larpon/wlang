@@ -2103,44 +2103,44 @@ fn (mut c Cat) comptime_expr_sizeof(mut code_ast ast.AST, expr ast.CompTimeExpr)
 	})
 }
 
-pub fn comptime_stats(a &ast.AST, node ast.Node) StatsComptime {
+pub fn comptime_stats(code_ast &ast.AST, node ast.Node) StatsComptime {
 	mut sc := StatsComptime{}
 	match node {
 		ast.AST {
 			for stmt_id in node.body {
-				sc.add(comptime_stats_stmt(a, a.stmt(stmt_id)))
+				sc.add(comptime_stats_stmt(code_ast, code_ast.stmt(stmt_id)))
 			}
 		}
 		ast.StmtId {
-			sc.add(comptime_stats_stmt(a, a.stmt(node)))
+			sc.add(comptime_stats_stmt(code_ast, code_ast.stmt(node)))
 		}
 		ast.ExprId {
-			sc.add(comptime_stats_expr(a, a.expr(node)))
+			sc.add(comptime_stats_expr(code_ast, code_ast.expr(node)))
 		}
 	}
 	return sc
 }
 
-pub fn comptime_stats_stmt(a &ast.AST, stmt ast.Stmt) StatsComptime {
+pub fn comptime_stats_stmt(code_ast &ast.AST, stmt ast.Stmt) StatsComptime {
 	mut sc := StatsComptime{}
 	match stmt {
 		ast.CompTimeStmt {
 			match stmt.ident {
 				.if {
 					sc.if_stmt++
-					sc.add(comptime_stats_stmt(a, a.stmt(stmt.stmt)))
+					sc.add(comptime_stats_stmt(code_ast, code_ast.stmt(stmt.stmt)))
 				}
 				.load {
 					sc.load_stmt++
-					sc.add(comptime_stats(a, ast.Node(stmt.stmt)))
+					sc.add(comptime_stats(code_ast, ast.Node(stmt.stmt)))
 				}
 				.code {
 					sc.code_stmt++
-					sc.add(comptime_stats(a, ast.Node(stmt.stmt)))
+					sc.add(comptime_stats(code_ast, ast.Node(stmt.stmt)))
 				}
 				.import {
 					sc.import_stmt++
-					sc.add(comptime_stats(a, ast.Node(stmt.stmt)))
+					sc.add(comptime_stats(code_ast, ast.Node(stmt.stmt)))
 				}
 				.println {
 					sc.println_stmt++
@@ -2153,40 +2153,40 @@ pub fn comptime_stats_stmt(a &ast.AST, stmt ast.Stmt) StatsComptime {
 		}
 		ast.BlockStmt {
 			for st_id in stmt.body {
-				sc.add(comptime_stats_stmt(a, a.stmt(st_id)))
+				sc.add(comptime_stats_stmt(code_ast, code_ast.stmt(st_id)))
 			}
 		}
 		ast.DeclStmt {
-			sc.add(comptime_stats_expr(a, a.expr(stmt.value)))
+			sc.add(comptime_stats_expr(code_ast, code_ast.expr(stmt.value)))
 		}
 		ast.AssertStmt {
-			sc.add(comptime_stats_expr(a, a.expr(stmt.expr)))
+			sc.add(comptime_stats_expr(code_ast, code_ast.expr(stmt.expr)))
 		}
 		ast.PrintStmt {
-			sc.add(comptime_stats_expr(a, a.expr(stmt.expr)))
+			sc.add(comptime_stats_expr(code_ast, code_ast.expr(stmt.expr)))
 		}
 		ast.ForStmt {
 			if stmt.init != ast.c_nothing {
-				sc.add(comptime_stats_stmt(a, a.stmt(stmt.init)))
+				sc.add(comptime_stats_stmt(code_ast, code_ast.stmt(stmt.init)))
 			}
 			if stmt.cond != ast.c_nothing {
-				sc.add(comptime_stats_expr(a, a.expr(stmt.cond)))
+				sc.add(comptime_stats_expr(code_ast, code_ast.expr(stmt.cond)))
 			}
 			if stmt.incr != ast.c_nothing {
-				sc.add(comptime_stats_expr(a, a.expr(stmt.incr)))
+				sc.add(comptime_stats_expr(code_ast, code_ast.expr(stmt.incr)))
 			}
-			sc.add(comptime_stats_stmt(a, a.stmt(stmt.body)))
+			sc.add(comptime_stats_stmt(code_ast, code_ast.stmt(stmt.body)))
 		}
 		ast.ExprStmt {
-			sc.add(comptime_stats_expr(a, a.expr(stmt.expr)))
+			sc.add(comptime_stats_expr(code_ast, code_ast.expr(stmt.expr)))
 		}
 		ast.ReturnStmt {
 			if stmt.expr != ast.c_nothing {
-				sc.add(comptime_stats_expr(a, a.expr(stmt.expr)))
+				sc.add(comptime_stats_expr(code_ast, code_ast.expr(stmt.expr)))
 			}
 		}
 		ast.DeferStmt, ast.ContextPushStmt {
-			sc.add(comptime_stats_stmt(a, a.stmt(stmt.body)))
+			sc.add(comptime_stats_stmt(code_ast, code_ast.stmt(stmt.body)))
 		}
 		ast.BreakStmt, ast.ContinueStmt, ast.ErrorStmt, ast.SemicolonStmt, ast.CBlockStmt,
 		ast.ImportStmt, ast.UnionOrStructDeclStmt, ast.EnumDeclStmt, ast.AliasDeclStmt,
@@ -2197,7 +2197,7 @@ pub fn comptime_stats_stmt(a &ast.AST, stmt ast.Stmt) StatsComptime {
 	return sc
 }
 
-pub fn comptime_stats_expr(a &ast.AST, expr ast.Expr) StatsComptime {
+pub fn comptime_stats_expr(code_ast &ast.AST, expr ast.Expr) StatsComptime {
 	mut sc := StatsComptime{}
 	match expr {
 		ast.CompTimeExpr {
@@ -2220,71 +2220,71 @@ pub fn comptime_stats_expr(a &ast.AST, expr ast.Expr) StatsComptime {
 		}
 		ast.UnionOrStructInitExpr {
 			for kv_pairs in expr.fields {
-				comptime_stats_expr(a, a.expr(kv_pairs.value))
+				comptime_stats_expr(code_ast, code_ast.expr(kv_pairs.value))
 			}
 		}
 		ast.FnExpr {
-			comptime_stats_stmt(a, a.stmt(expr.body))
+			comptime_stats_stmt(code_ast, code_ast.stmt(expr.body))
 		}
 		ast.InfixExpr {
-			comptime_stats_expr(a, a.expr(expr.left))
-			comptime_stats_expr(a, a.expr(expr.right))
+			comptime_stats_expr(code_ast, code_ast.expr(expr.left))
+			comptime_stats_expr(code_ast, code_ast.expr(expr.right))
 		}
 		ast.CallExpr {
-			comptime_stats_expr(a, a.expr(expr.callee))
+			comptime_stats_expr(code_ast, code_ast.expr(expr.callee))
 			for arg in expr.args {
-				comptime_stats_expr(a, a.expr(arg))
+				comptime_stats_expr(code_ast, code_ast.expr(arg))
 			}
 		}
 		ast.MemberExpr {
-			comptime_stats_expr(a, a.expr(expr.left))
+			comptime_stats_expr(code_ast, code_ast.expr(expr.left))
 		}
 		ast.AssignExpr {
-			comptime_stats_expr(a, a.expr(expr.left))
-			comptime_stats_expr(a, a.expr(expr.right))
+			comptime_stats_expr(code_ast, code_ast.expr(expr.left))
+			comptime_stats_expr(code_ast, code_ast.expr(expr.right))
 		}
 		ast.PrefixExpr {
-			comptime_stats_expr(a, a.expr(expr.right))
+			comptime_stats_expr(code_ast, code_ast.expr(expr.right))
 		}
 		ast.IfExpr {
-			sc.add(comptime_stats_expr(a, a.expr(expr.cond)))
-			sc.add(comptime_stats_stmt(a, a.stmt(expr.body)))
+			sc.add(comptime_stats_expr(code_ast, code_ast.expr(expr.cond)))
+			sc.add(comptime_stats_stmt(code_ast, code_ast.stmt(expr.body)))
 			for el in expr.elseif {
-				sc.add(comptime_stats_expr(a, a.expr(el.cond)))
-				sc.add(comptime_stats_stmt(a, a.stmt(el.body)))
+				sc.add(comptime_stats_expr(code_ast, code_ast.expr(el.cond)))
+				sc.add(comptime_stats_stmt(code_ast, code_ast.stmt(el.body)))
 			}
 			if expr.else != ast.c_nothing {
-				sc.add(comptime_stats_stmt(a, a.stmt(expr.else)))
+				sc.add(comptime_stats_stmt(code_ast, code_ast.stmt(expr.else)))
 			}
 		}
 		ast.ArrayInitExpr {
 			for e in expr.exprs {
-				sc.add(comptime_stats_expr(a, a.expr(e)))
+				sc.add(comptime_stats_expr(code_ast, code_ast.expr(e)))
 			}
 			for child in [expr.init, expr.cap, expr.len, expr.allocator]! {
 				if child != ast.c_nothing {
-					sc.add(comptime_stats_expr(a, a.expr(child)))
+					sc.add(comptime_stats_expr(code_ast, code_ast.expr(child)))
 				}
 			}
 		}
 		ast.MapInitExpr {
 			for kv in expr.kv_exprs {
-				sc.add(comptime_stats_expr(a, a.expr(kv.key)))
-				sc.add(comptime_stats_expr(a, a.expr(kv.value)))
+				sc.add(comptime_stats_expr(code_ast, code_ast.expr(kv.key)))
+				sc.add(comptime_stats_expr(code_ast, code_ast.expr(kv.value)))
 			}
 			if expr.allocator != ast.c_nothing {
-				sc.add(comptime_stats_expr(a, a.expr(expr.allocator)))
+				sc.add(comptime_stats_expr(code_ast, code_ast.expr(expr.allocator)))
 			}
 		}
 		ast.IndexExpr {
-			sc.add(comptime_stats_expr(a, a.expr(expr.left)))
-			sc.add(comptime_stats_expr(a, a.expr(expr.index)))
+			sc.add(comptime_stats_expr(code_ast, code_ast.expr(expr.left)))
+			sc.add(comptime_stats_expr(code_ast, code_ast.expr(expr.index)))
 		}
 		ast.GroupExpr {
-			sc.add(comptime_stats_expr(a, a.expr(expr.expr)))
+			sc.add(comptime_stats_expr(code_ast, code_ast.expr(expr.expr)))
 		}
 		ast.CastExpr {
-			sc.add(comptime_stats_expr(a, a.expr(expr.expr)))
+			sc.add(comptime_stats_expr(code_ast, code_ast.expr(expr.expr)))
 		}
 		ast.ContextExpr, ast.EnumValueExpr, ast.MarkExpr {}
 	}
