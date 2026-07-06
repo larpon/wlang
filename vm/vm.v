@@ -487,7 +487,7 @@ pub fn (mut v VM) call(callee &bc.Closure, arg_count int) ! {
 	v.frame_push(frame)
 }
 
-pub fn (mut v VM) call_value(callee bc.Value, arg_count int) ! {
+pub fn (mut v VM) call_value(callee bc.Value, arg_count int) !Result {
 	if callee.type == .closure {
 		// `as_closure_ref()` to skip V's auto cloning of `fun.chunk.code/constants`
 		closure_ref := callee.as_closure_ref()
@@ -500,8 +500,7 @@ pub fn (mut v VM) call_value(callee bc.Value, arg_count int) ! {
 			v.stack[si] = bc.c_nil_value
 		}
 		v.stack_ip = frame.bp + num_locals
-		v.execute()! // This is... uhm .. mind-fuckery...
-		return
+		return v.execute()! // This is... uhm .. mind-fuckery...
 	}
 	return error('(${@FILE_LINE}) ${@FN} can only call closures got "${callee.debug()}"')
 }
@@ -567,8 +566,11 @@ pub fn (mut v VM) execute() !Result {
 				$if debug_execution ? {
 					eprintln('${v.instruction_header(frame, instruction)} ${f.debug()}')
 				}
-				v.call_value(f, arg_count) or {
+				res := v.call_value(f, arg_count) or {
 					v.runtime_error('(${@FILE_LINE}) error calling function: ${err.msg()}')
+					return .runtime_error
+				}
+				if res == .runtime_error {
 					return .runtime_error
 				}
 				frame = v.current_frame()
