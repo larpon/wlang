@@ -1554,8 +1554,6 @@ pub fn (mut c Compiler) if_expr(expr ast.IfExpr) {
 
 	c.stmt(expr.body) // "Consequence" -> if { <consequence> }
 
-	if_returns := c.get_last_op() in c_return_op_codes
-
 	// For if expressions: (`var := if <expr> { x } else { y }`), remove trailing pop so branch value is left on the stack
 	// For if statements: keep it so e.g. call return values are properly discarded
 	if expr.is_expr && c.is_last_op(.pop) {
@@ -1564,11 +1562,7 @@ pub fn (mut c Compiler) if_expr(expr ast.IfExpr) {
 
 	has_elseif := expr.elseif.len > 0
 
-	if if_returns {
-		c.emit_jump(.code_end)
-	} else {
-		c.exits << c.emit_jump(.jump) // when `if` is done executing it's body go to this position
-	}
+	c.exits << c.emit_jump(.jump) // when `if` is done executing jump to this position
 	mut elseif_false_jump_pos := -1
 	if has_elseif {
 		c.patch_jump(if_false_jump_pos, c.code_end()) // if top `if` expr is `false` it should go here
@@ -1584,17 +1578,12 @@ pub fn (mut c Compiler) if_expr(expr ast.IfExpr) {
 			c.emit_op(.pop) // eat elseif condition left on the stack
 
 			c.stmt(expr_elif.body) // "Consequence" -> else if { <consequence> }
-			elseif_returns := c.get_last_op() in c_return_op_codes
 
 			if expr.is_expr && c.is_last_op(.pop) {
 				c.remove_last_op()
 			}
 
-			if elseif_returns {
-				c.emit_jump(.code_end)
-			} else {
-				c.exits << c.emit_jump(.jump)
-			}
+			c.exits << c.emit_jump(.jump)
 		}
 	}
 

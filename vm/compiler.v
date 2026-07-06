@@ -45,9 +45,6 @@ pub const max_u32 = u32(4294967295)
 // pub const min_u64 = u64(0)
 // pub const max_u64 = u64(18446744073709551615)
 
-pub const c_return_op_codes = [bc.OpCode.return, .return_value, .return_err, .return_none,
-	.return_propagate]
-
 pub enum CompilerMode {
 	runtime
 	comptime
