@@ -434,7 +434,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 					if resolved_init is types.Union {
 						field_name := expr.fields[0].key_as_string(c.ast)
 						ft := resolved_init.get_field_type(field_name).unwrap_alias()
-						if ft is types.Primitive {
+						if ft is types.Primitive && ft.type != .bool {
 							c.emit_op_byte(.cast, u8(ft.type))
 							c.emit_byte(0)
 						}
