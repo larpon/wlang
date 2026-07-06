@@ -51,6 +51,10 @@ fn __arena_oom(ar &Arena, size u64) {
 }
 
 fn __arena_alloc_or_panic(ar &Arena, size u64) &void {
+	// An allocation size of 0 (zero) should not result in the current address because next allocation then return the same address
+	if size == 0 {
+		return nil
+	}
 	p :: __arena_alloc(ar, size)
 	if p == nil {
 		__arena_oom(ar, size)
@@ -59,6 +63,10 @@ fn __arena_alloc_or_panic(ar &Arena, size u64) &void {
 }
 
 fn __arena_resize_or_panic(ar &Arena, ptr &void, size u64) &void {
+	// return `nil` as `realloc(p, 0)`
+	if size == 0 {
+		return nil
+	}
 	p :: __arena_resize(ar, ptr, size)
 	if p == nil {
 		__arena_oom(ar, size)
