@@ -826,7 +826,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 								}
 							}
 							if !found {
-								panic('(${@FILE_LINE}) looking up "${ident}" expression in module ${ident_left} failed. Nothing found. This should not happen')
+								panic('(${@FILE_LINE}) looking up "${ident}" expression in module ${ident_left} failed (scope ${expr.scope_id}, line ${expr.pos.line}). Nothing found. This should not happen')
 							}
 						}
 					}

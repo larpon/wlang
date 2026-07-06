@@ -276,22 +276,38 @@ pub fn (v &VM) memory() &Memory {
 fn (mut v VM) track_alloc_op(frame &Frame, result bc.Value) {
 	mut m := v.memory_ptr
 	bp := frame.bp
+	mut owner := u64(0)
+	$if gcboehm ? {
+		owner = allocator_owner(v.stack[bp])
+	}
 	match frame.closure.fun.mem_op {
 		.alloc {
-			m.track_buffer(value_addr(result), value_addr(v.stack[bp + 1]))
+			m.track_buffer(value_addr(result), value_addr(v.stack[bp + 1]), owner)
 		}
 		.resize {
 			out := value_addr(result)
 			if out != 0 {
-				m.untrack_buffer(value_addr(v.stack[bp + 1]))
-				m.track_buffer(out, value_addr(v.stack[bp + 2]))
+				m.untrack_buffer(value_addr(v.stack[bp + 1]), owner)
+				m.track_buffer(out, value_addr(v.stack[bp + 2]), owner)
 			}
 		}
 		.free {
-			m.untrack_buffer(value_addr(v.stack[bp + 1]))
+			m.untrack_buffer(value_addr(v.stack[bp + 1]), owner)
 		}
 		else {}
 	}
+}
+
+// allocator_owner returns the `user_data` address of `Allocator` (hopefully. OMG it is hard to escape GC hell!)
+fn allocator_owner(receiver bc.Value) u64 {
+	if receiver.type == .struct {
+		if ud := receiver.as_struct().get_field('user_data') {
+			if ud.type == .pointer {
+				return ud.as_pointer().addr
+			}
+		}
+	}
+	return 0
 }
 
 fn value_addr(v bc.Value) u64 {
@@ -558,8 +574,10 @@ pub fn (mut v VM) execute() !Result {
 		// }
 		match instruction {
 			.call {
-				if v.memory_ptr.should_gc() {
-					v.gc_pass()
+				$if !gcboehm ? {
+					if v.memory_ptr.should_gc() {
+						v.gc_pass()
+					}
 				}
 				arg_count := frame.read_byte()
 				f := v.stack_peek(arg_count)!
@@ -577,10 +595,8 @@ pub fn (mut v VM) execute() !Result {
 			}
 			.return {
 				v.opt_res_active = false
-				$if !gcboehm ? {
-					if frame.closure.fun.mem_op != .none {
-						v.track_alloc_op(frame, bc.c_nil_value)
-					}
+				if frame.closure.fun.mem_op != .none {
+					v.track_alloc_op(frame, bc.c_nil_value)
 				}
 				frame = v.frame_pop()
 				if frame.closure.fun.name == w.c_program_fn_ident
@@ -598,10 +614,8 @@ pub fn (mut v VM) execute() !Result {
 			.return_value {
 				v.opt_res_active = false
 				return_value := v.stack_pop()
-				$if !gcboehm ? {
-					if frame.closure.fun.mem_op != .none {
-						v.track_alloc_op(frame, return_value)
-					}
+				if frame.closure.fun.mem_op != .none {
+					v.track_alloc_op(frame, return_value)
 				}
 				frame = v.frame_pop()
 				v.stack_ip = frame.bp - 1
@@ -753,8 +767,10 @@ pub fn (mut v VM) execute() !Result {
 				}
 			}
 			.jump, .loop {
-				if v.memory_ptr.should_gc() {
-					v.gc_pass()
+				$if !gcboehm ? {
+					if v.memory_ptr.should_gc() {
+						v.gc_pass()
+					}
 				}
 				address := frame.read_u32()
 				$if debug_execution ? {

@@ -5,6 +5,12 @@ module vm
 import w
 import w.bytecode as bc
 
+fn C.GC_add_roots(voidptr, voidptr)
+
+fn C.GC_remove_roots(voidptr, voidptr)
+
+fn C.GC_is_heap_ptr(voidptr) int
+
 const c_gc_threshold_min = 1024
 
 const c_addr_of_kind = bc.ValueType.pointer
@@ -24,21 +30,57 @@ mut:
 	allocs_since_gc  int
 	gc_threshold     int = c_gc_threshold_min
 	sweep_alive_data map[u64]bool
-	w_buffers        map[u64]u64 // track `@[w_allocator]` method activity
+	w_buffers        map[u64]u64     // track `@[w_allocator]` activity
+	w_owners         map[u64]u64     // GC Hell ... (allocator's `user_data`)
+	w_regions        map[u64]WRegion // GC Hell regions of W allocators (e.g. arena buffers) by base address
 pub mut:
 	cstrings map[u64]string
 }
 
-@[inline]
-pub fn (mut m Memory) track_buffer(addr u64, size u64) {
+struct WRegion {
+	size  u64
+	owner u64
+}
+
+pub fn (mut m Memory) track_buffer(addr u64, size u64, owner u64) {
 	if addr != 0 && size > 0 {
+		$if gcboehm ? {
+			prev := m.w_buffers[addr] or { 0 }
+			if prev > size {
+				prev_owner := m.w_owners[addr] or { 0 }
+				if prev_owner != owner {
+					m.w_regions[addr] = WRegion{
+						size:  prev
+						owner: prev_owner
+					}
+					C.GC_remove_roots(voidptr(addr), voidptr(addr + prev))
+				}
+			}
+			m.w_owners[addr] = owner
+			if C.GC_is_heap_ptr(voidptr(addr)) == 0 {
+				C.GC_add_roots(voidptr(addr), voidptr(addr + size))
+			}
+		}
 		m.w_buffers[addr] = size
 	}
 }
 
-@[inline]
-pub fn (mut m Memory) untrack_buffer(addr u64) {
+pub fn (mut m Memory) untrack_buffer(addr u64, owner u64) {
 	if addr != 0 {
+		$if gcboehm ? {
+			if region := m.w_regions[addr] {
+				if region.owner == owner {
+					C.GC_remove_roots(voidptr(addr), voidptr(addr + region.size))
+					m.w_regions.delete(addr)
+					m.w_buffers[addr] = 0 // "Tombstone"
+					return
+				}
+			}
+			size := m.w_buffers[addr] or { 0 }
+			if size > 0 {
+				C.GC_remove_roots(voidptr(addr), voidptr(addr + size))
+			}
+		}
 		m.w_buffers[addr] = 0 // "Tombstone"
 	}
 }
@@ -52,6 +94,13 @@ fn (m &Memory) alloc(size int, kind bc.ValueType) voidptr {
 }
 
 pub fn (mut m Memory) shutdown() {
+	$if gcboehm ? {
+		for addr, size in m.w_buffers {
+			if size > 0 {
+				C.GC_remove_roots(voidptr(addr), voidptr(addr + size))
+			}
+		}
+	}
 	unsafe {
 		m.marked.clear()
 		m.reclaim_unmarked()
@@ -59,6 +108,8 @@ pub fn (mut m Memory) shutdown() {
 		m.blocks.free()
 		m.sweep_alive_data.free()
 		m.w_buffers.free()
+		m.w_owners.free()
+		m.w_regions.free()
 		m.cstrings.free()
 	}
 	// m.blocks.clear()

@@ -3,13 +3,14 @@
 c_arena_alignment :u64: 16
 
 struct Arena {
-	base      &void
-	offset    u64
-	cap       u64
-	last_off  u64
-	last_ptr  &void
-	user_data &void
-	label     string
+	base            &void
+	offset          u64
+	cap             u64
+	last_off        u64
+	last_ptr        &void
+	user_data       &void
+	label           string
+	arena_allocator Allocator
 }
 
 fn __align_up(n u64, a u64) u64 {
@@ -17,7 +18,11 @@ fn __align_up(n u64, a u64) u64 {
 }
 
 fn __arena_alloc(ar &Arena, size u64) &void {
-	aligned :: __align_up(size, c_arena_alignment)
+	// A zero allocation still advances so all allocations has unique addresses (like `malloc(0)`)
+	aligned := __align_up(size, c_arena_alignment)
+	if aligned == 0 {
+		aligned = c_arena_alignment
+	}
 	if aligned < size || aligned > ar.cap - ar.offset {
 		return nil
 	}
@@ -30,7 +35,10 @@ fn __arena_alloc(ar &Arena, size u64) &void {
 
 // NOTE: contents are preserved only when `ptr` is the most recent allocation
 fn __arena_resize(ar &Arena, ptr &void, size u64) &void {
-	aligned :: __align_up(size, c_arena_alignment)
+	aligned := __align_up(size, c_arena_alignment)
+	if aligned == 0 {
+		aligned = c_arena_alignment
+	}
 	if ptr != nil && ptr == ar.last_ptr {
 		if aligned < size || aligned > ar.cap - ar.last_off {
 			return nil
@@ -51,10 +59,6 @@ fn __arena_oom(ar &Arena, size u64) {
 }
 
 fn __arena_alloc_or_panic(ar &Arena, size u64) &void {
-	// An allocation size of 0 (zero) should not result in the current address because next allocation then return the same address
-	if size == 0 {
-		return nil
-	}
 	p :: __arena_alloc(ar, size)
 	if p == nil {
 		__arena_oom(ar, size)
@@ -63,10 +67,6 @@ fn __arena_alloc_or_panic(ar &Arena, size u64) &void {
 }
 
 fn __arena_resize_or_panic(ar &Arena, ptr &void, size u64) &void {
-	// return `nil` as `realloc(p, 0)`
-	if size == 0 {
-		return nil
-	}
 	p :: __arena_resize(ar, ptr, size)
 	if p == nil {
 		__arena_oom(ar, size)
@@ -98,22 +98,24 @@ fn __arena_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &void 
 
 @[params]
 struct ArenaConfig {
-	alloc_fn  fn (usize) &void = malloc
+	allocator Allocator // backs the arena buffer, defaults to `default_allocator()`
 	user_data &void
 	label     string = 'w-arena'
 }
 
-// make_arena allocates a `cap` sized arena buffer via `cfg.alloc_fn`.
-fn make_arena(cap u64, cfg ArenaConfig) Arena {
-	buf := cfg.alloc_fn(usize(cap))
+// make_arena allocates a `cap` sized arena buffer via `config.allocator`.
+fn make_arena(cap u64, config ArenaConfig) Arena {
+	arena_allocator :Allocator: __pick_allocator(config.allocator, default_allocator())
+	buf := arena_allocator.alloc(cap)
 	return Arena{
-		base:      buf
-		offset:    0
-		cap:       cap
-		last_off:  0
-		last_ptr:  nil
-		user_data: cfg.user_data
-		label:     cfg.label
+		base:            buf
+		offset:          0
+		cap:             cap
+		last_off:        0
+		last_ptr:        nil
+		user_data:       config.user_data
+		label:           config.label
+		arena_allocator: arena_allocator
 	}
 }
 
@@ -140,7 +142,7 @@ fn (ar &Arena) reset() {
 
 fn (ar &Arena) free() {
 	if ar.base != nil {
-		c_free(ar.base)
+		ar.arena_allocator.free(ar.base)
 		ar.base = nil
 		ar.offset = 0
 		ar.cap = 0
@@ -156,9 +158,9 @@ c_temp_arena_cap :u64: 1048576 // 1 MiB
 
 fn new_temp_arena() &Arena {
 	$if @backend.c {
-		// 96 is a fixed upper bound on the 7-field `Arena` struct (at most 64 bytes)
+		// 128 is a fixed upper bound on the 8-field `Arena` struct (at most 104 bytes)
 		// TODO: using a literal here avoids `$sizeof`, which recurses when evaluated while the `mem` module itself compiles...
-		ar :: &Arena(malloc(usize(96)))
+		ar :: &Arena(malloc(usize(128)))
 		ar.base = nil
 		ar.offset = 0
 		ar.cap = 0
@@ -166,6 +168,7 @@ fn new_temp_arena() &Arena {
 		ar.last_ptr = nil
 		ar.user_data = nil
 		ar.label = 'w-temp-arena'
+		ar.arena_allocator = Allocator{}
 		return ar
 	} $else {
 		ar :: &Arena{
@@ -183,7 +186,8 @@ fn new_temp_arena() &Arena {
 
 fn __temp_arena_ensure(ar &Arena) {
 	if ar.base == nil {
-		ar.base = c_malloc(usize(c_temp_arena_cap))
+		ar.arena_allocator = default_allocator()
+		ar.base = ar.arena_allocator.alloc(c_temp_arena_cap)
 		ar.cap = c_temp_arena_cap
 	}
 }
@@ -195,14 +199,14 @@ fn __temp_allocator_proc(user_data &void, mode AllocatorMode, size u64, ptr &voi
 	if mode == AllocatorMode.alloc {
 		p :: __arena_alloc(ar, size)
 		if p == nil {
-			return c_malloc(usize(size))
+			return default_allocator().alloc(size)
 		}
 		return p
 	}
 	if mode == AllocatorMode.resize {
 		p :: __arena_resize(ar, ptr, size)
 		if p == nil {
-			return c_realloc(ptr, usize(size))
+			return default_allocator().resize(ptr, size)
 		}
 		return p
 	}

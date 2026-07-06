@@ -1,10 +1,18 @@
 $import mem
 
 alloc_calls := 0
+free_calls := 0
 
-fn counting_alloc(size usize) &void {
-	alloc_calls = alloc_calls + 1
-	return mem.malloc(size)
+fn counting_proc(user_data &void, mode mem.AllocatorMode, size u64, ptr &void) &void {
+	if mode == mem.AllocatorMode.alloc {
+		alloc_calls = alloc_calls + 1
+		return mem.malloc(usize(size))
+	}
+	if mode == mem.AllocatorMode.free {
+		free_calls = free_calls + 1
+		mem.free(ptr)
+	}
+	return nil
 }
 
 fn main() {
@@ -14,7 +22,8 @@ fn main() {
 	d.free()
 
 	token := 123
-	a := mem.make_arena(4096, alloc_fn: counting_alloc, label: 'scratch', user_data: &token)
+	counting := mem.make_allocator(on_alloc: counting_proc)
+	a := mem.make_arena(4096, allocator: counting, label: 'scratch', user_data: &token)
 	assert alloc_calls == 1
 	assert a.label == 'scratch'
 	assert usize(a.user_data) == usize(&token)
@@ -26,4 +35,5 @@ fn main() {
 	assert alloc_calls == 1
 
 	a.free()
+	assert free_calls == 1
 }
