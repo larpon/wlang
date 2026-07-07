@@ -53,6 +53,26 @@ fn (mut c Cat) rewrite_print_calls(mut code_ast ast.AST) {
 	}
 }
 
+// w_fn_signature return the string representation of a function value, e.g. `fn (int, string) bool`.
+fn w_fn_signature(ft types.FnType) string {
+	mut sb := strings.new_builder(32)
+	defer { unsafe { sb.free() } }
+	sb.write_string('fn (')
+	for i, param in ft.params {
+		sb.write_string(param.type.ident(ptr: false))
+		if i < ft.params.len - 1 {
+			sb.write_string(', ')
+		}
+	}
+	sb.write_string(')')
+	if rt := ft.return_type {
+		if !rt.is_void() {
+			sb.write_string(' ${rt.ident(ptr: false)}')
+		}
+	}
+	return sb.str()
+}
+
 // stringify_expr returns an expression that converts `arg_id` to a `string`.
 // TODO: these string outputs are not set in stone yet...
 fn (mut c Cat) stringify_expr(mut code_ast ast.AST, arg_id ast.ExprId, arg_scope string, pos w.Pos) ast.ExprId {
@@ -84,10 +104,7 @@ fn (mut c Cat) stringify_expr(mut code_ast ast.AST, arg_id ast.ExprId, arg_scope
 				c.ctx_allocator_expr(mut code_ast, arg_scope, pos)], arg_scope, pos)
 		}
 		if base is types.FnType {
-			// a function value prints its address (like any other pointer)
-			cast := ast_cast(mut code_ast, types.c_type_void.with_refs(1), arg_id, pos)
-			return ast_fn_call(mut code_ast, c_ptr_str_fn, [cast,
-				c.ctx_allocator_expr(mut code_ast, arg_scope, pos)], arg_scope, pos)
+			return ast_literal(mut code_ast, .string, w_fn_signature(base), pos)
 		}
 		if base is types.Rune || is_char || is_rune {
 			// `__rune_str` (alias to `u32`)
