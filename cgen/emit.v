@@ -142,8 +142,8 @@ fn (mut g Gen) infer(id ast.ExprId) types.Type {
 			}
 			left := g.a.expr(e.left)
 			if left is ast.IdentExpr {
-				if module_ := g.facts.modules[left.value] {
-					obj, _ := g.facts.find_object(e.ident, ScopeKey.from_id(module_.scope_id))
+				if module_ast := g.facts.modules[left.value] {
+					obj, _ := g.facts.find_object(e.ident, ScopeKey.from_id(module_ast.scope_id))
 					if o := obj {
 						ot := g.resolve_type(o.type())
 						if !ot.is_unknown() {

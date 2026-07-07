@@ -137,8 +137,8 @@ fn (c &Cat) collect_enum_value_hints_call_args(code_ast &ast.AST, expr ast.CallE
 			left := code_ast.expr(callee.left)
 			if left is ast.IdentExpr {
 				// `mod.fn(...)` look up `fn` in the module scope.
-				if module_ := c.facts.modules[left.value] {
-					lookup_key = ScopeKey.from_id(module_.scope_id)
+				if module_ast := c.facts.modules[left.value] {
+					lookup_key = ScopeKey.from_id(module_ast.scope_id)
 					fn_type_opt, _ = c.facts.find_type(callee.ident, lookup_key)
 				} else {
 					// `obj.method(...)` look up `method` in the receiver type's scope.

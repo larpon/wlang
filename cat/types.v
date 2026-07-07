@@ -1608,8 +1608,8 @@ fn (c &Cat) resolve_call_fn_type(code_ast &ast.AST, call ast.CallExpr) ?types.Fn
 			if left is ast.IdentExpr
 				&& (left.value in c.facts.stats.all_imports || left.value in c.facts.modules) {
 				mut mod_scope_id := '${w.c_global_ident}.${left.value}'
-				if module_ := c.facts.modules[left.value] {
-					mod_scope_id = module_.scope_id
+				if module_ast := c.facts.modules[left.value] {
+					mod_scope_id = module_ast.scope_id
 				}
 				t_opt, _ := c.facts.find_type(callee.ident, ScopeKey.from_id(mod_scope_id))
 				if t := t_opt {
@@ -1856,8 +1856,8 @@ pub fn (c &Cat) resolve_enum_member_access(code_ast &ast.AST, expr ast.MemberExp
 	} else if left is ast.MemberExpr {
 		inner_left := code_ast.expr(left.left)
 		if inner_left is ast.IdentExpr {
-			if module_ := c.facts.modules[inner_left.value] {
-				mod_key := ScopeKey.from_id(module_.scope_id)
+			if module_ast := c.facts.modules[inner_left.value] {
+				mod_key := ScopeKey.from_id(module_ast.scope_id)
 				type_opt, type_scope := c.facts.find_type(left.ident, mod_key)
 				if t := type_opt {
 					unwrapped := c.facts.resolve_type(t, mod_key, alias: true)

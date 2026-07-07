@@ -280,16 +280,16 @@ fn (mut g Gen) gen_member(e ast.MemberExpr) string {
 }
 
 fn (g &Gen) module_member(mod_alias string, ident string) ?string {
-	module_ := g.facts.modules[mod_alias] or { return none }
-	key := ScopeKey.from_id(module_.scope_id)
+	module_ast := g.facts.modules[mod_alias] or { return none }
+	key := ScopeKey.from_id(module_ast.scope_id)
 	obj, _ := g.facts.find_object(ident, key)
 	if obj == none {
 		return none
 	}
-	for sid in module_.body {
-		stmt := module_.stmt(sid)
+	for sid in module_ast.body {
+		stmt := module_ast.stmt(sid)
 		if stmt is ast.DeclStmt && stmt.ident == ident {
-			if module_.expr(stmt.value) is ast.FnExpr {
+			if module_ast.expr(stmt.value) is ast.FnExpr {
 				return none
 			}
 			return mangle(c_prefix_var, ident)
@@ -302,8 +302,8 @@ fn (g &Gen) module_enum_field(e ast.MemberExpr) ?string {
 	leftmost := g.a.left_most(e.left)
 	left := g.a.expr(e.left)
 	if leftmost is ast.IdentExpr && left is ast.MemberExpr {
-		module_ := g.facts.modules[leftmost.value] or { return none }
-		key := ScopeKey.from_id(module_.scope_id)
+		module_ast := g.facts.modules[leftmost.value] or { return none }
+		key := ScopeKey.from_id(module_ast.scope_id)
 		enum_type_name := left.ident
 		type_opt, _ := g.facts.find_type(enum_type_name, key)
 		if type_obj := type_opt {

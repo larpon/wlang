@@ -806,18 +806,18 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						panic('(${@FILE_LINE}) expected struct, union, enum, array or string type for ("${ident_left}" left hand side) of member ${ident} but got "${obj_type.type_name()}"')
 					}
 				} else {
-					if module_ := c.facts().modules[ident_left] {
-						module_id := module_.scope_id
+					if module_ast := c.facts().modules[ident_left] {
+						module_id := module_ast.scope_id
 						module_scope_key := ScopeKey.from_id(module_id)
 						m_obj_opt, _ := c.facts().find_object(ident, module_scope_key)
 						if m_obj_opt != none {
 							mut found := false
-							for mod_stmt_id in module_.body {
-								mod_stmt := module_.stmt(mod_stmt_id)
+							for mod_stmt_id in module_ast.body {
+								mod_stmt := module_ast.stmt(mod_stmt_id)
 								if mod_stmt is ast.DeclStmt {
 									if mod_stmt.ident == ident {
 										saved_ast := c.ast
-										c.ast = unsafe { &module_ }
+										c.ast = unsafe { &module_ast }
 										c.expr(mod_stmt.value)
 										c.ast = saved_ast
 										found = true
@@ -840,8 +840,8 @@ or how much can be done at run time...')
 				if leftmost is ast.IdentExpr {
 					module_alias := leftmost.value
 					enum_type_name := left_expr.ident
-					if module_ := c.facts().modules[module_alias] {
-						module_scope_key := ScopeKey.from_id(module_.scope_id)
+					if module_ast := c.facts().modules[module_alias] {
+						module_scope_key := ScopeKey.from_id(module_ast.scope_id)
 						type_opt, _ := c.facts().find_type(enum_type_name, module_scope_key)
 						if type_obj := type_opt {
 							resolved := c.facts().resolve_type(type_obj, module_scope_key,
@@ -1180,14 +1180,14 @@ fn (mut c Compiler) emit_alias_member(alias_t types.Alias, expr ast.MemberExpr, 
 
 fn (mut c Compiler) compile_module_fn_ref(ident string) bool {
 	mut mfacts := c.facts()
-	for _, module_ in mfacts.modules {
-		for stmt_id in module_.body {
-			stmt := module_.stmt(stmt_id)
+	for _, module_ast in mfacts.modules {
+		for stmt_id in module_ast.body {
+			stmt := module_ast.stmt(stmt_id)
 			if stmt is ast.DeclStmt && stmt.ident == ident {
-				value_expr := module_.expr(stmt.value)
+				value_expr := module_ast.expr(stmt.value)
 				if value_expr is ast.FnExpr && !value_expr.is_method && value_expr.foreign == none {
 					saved_ast := c.ast
-					c.ast = unsafe { &module_ }
+					c.ast = unsafe { &module_ast }
 					c.expr(stmt.value)
 					c.ast = saved_ast
 					return true
@@ -1360,12 +1360,12 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 		callee_left := c.ast.expr(callee.left)
 		if callee_left is ast.IdentExpr {
 			ident_left := callee_left.value
-			if module_ := c.facts().modules[ident_left] {
-				for stmt_id in module_.body {
-					stmt := module_.stmt(stmt_id)
+			if module_ast := c.facts().modules[ident_left] {
+				for stmt_id in module_ast.body {
+					stmt := module_ast.stmt(stmt_id)
 					if stmt is ast.DeclStmt {
 						if stmt.ident == callee.ident {
-							stmt_value := module_.expr(stmt.value)
+							stmt_value := module_ast.expr(stmt.value)
 							if stmt_value is ast.FnExpr {
 								if stmt_value.is_method {
 									continue
@@ -1373,11 +1373,11 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 								// mod.func(...)
 								fn_expr_val := stmt_value
 								if fn_expr_val.foreign != none {
-									module_scope_key := ScopeKey.from_id(module_.scope_id)
+									module_scope_key := ScopeKey.from_id(module_ast.scope_id)
 									ident_type, _ := c.facts().find_type_or_error(fn_expr_val.ident,
 										module_scope_key) or {
 										saved_ast := c.ast
-										c.ast = unsafe { &module_ }
+										c.ast = unsafe { &module_ast }
 										c.expr(stmt.value)
 										c.ast = saved_ast
 										break
@@ -1403,7 +1403,7 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 								}
 							}
 							saved_ast := c.ast
-							c.ast = unsafe { &module_ }
+							c.ast = unsafe { &module_ast }
 							c.expr(stmt.value)
 							c.ast = saved_ast
 							for arg_expr in expr.args {

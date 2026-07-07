@@ -506,16 +506,16 @@ fn (mut c Cat) generate_str_methods(mut code_ast ast.AST) ! {
 		if mod_alias == w.c_builtin_ident {
 			continue
 		}
-		module_ := c.facts.modules[mod_alias] or { continue }
-		c.generate_module_str_methods(mut code_ast, mod_alias, module_)!
+		module_ast := c.facts.modules[mod_alias] or { continue }
+		c.generate_module_str_methods(mut code_ast, mod_alias, module_ast)!
 	}
 }
 
-// generate_module_str_methods generates `str()` methods for `module_`'s structs/enums under `global.<mod>.<Type>.str`.
-fn (mut c Cat) generate_module_str_methods(mut code_ast ast.AST, mod_alias string, module_ ast.AST) ! {
+// generate_module_str_methods generates `str()` methods for `module_ast`'s structs/enums under `global.<mod>.<Type>.str`.
+fn (mut c Cat) generate_module_str_methods(mut code_ast ast.AST, mod_alias string, module_ast ast.AST) ! {
 	mod_scope_key := ScopeKey.from_id('${w.c_global_ident}.${mod_alias}')
 	mut sb := strings.new_builder(256)
-	c.gen_decls_str(mut sb, module_.body, &module_, mod_scope_key)
+	c.gen_decls_str(mut sb, module_ast.body, &module_ast, mod_scope_key)
 
 	source := sb.str()
 	if source.trim_space() == '' {

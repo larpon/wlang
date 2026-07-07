@@ -442,8 +442,8 @@ fn (mut c Cat) resolve_one_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 	left_expr := code_ast.expr(expr.left)
 
 	if left_expr is ast.IdentExpr {
-		if module_ := c.facts.modules[left_expr.value] {
-			c.record_module_const_ref(code_ast, expr, module_.scope_id)
+		if module_ast := c.facts.modules[left_expr.value] {
+			c.record_module_const_ref(code_ast, expr, module_ast.scope_id)
 			return
 		}
 	}
@@ -706,9 +706,9 @@ fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 	match callee_left {
 		ast.IdentExpr {
 			ident_left := callee_left.value
-			if module_ := c.facts.modules[ident_left] {
+			if module_ast := c.facts.modules[ident_left] {
 				// Module call `mod.f(...)`
-				module_id := module_.scope_id
+				module_id := module_ast.scope_id
 				type_opt, _ := c.facts.find_type(callee.ident, ScopeKey.from_id(module_id))
 				if t := type_opt {
 					if t is types.FnType {

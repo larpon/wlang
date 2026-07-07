@@ -1141,8 +1141,8 @@ pub fn (mut p Parser) union_or_struct_init_expr() ast.ExprId {
 		p.dotted_idents[mod_ident] = true
 		origin_scope_id = '${w.c_global_ident}.${mod_ident}'
 		if p.mode != .fmt {
-			if module_ := p.facts.modules[mod_ident] {
-				origin_scope_id = module_.scope_id
+			if module_ast := p.facts.modules[mod_ident] {
+				origin_scope_id = module_ast.scope_id
 			}
 		}
 		p.next() // consume `<mod>`

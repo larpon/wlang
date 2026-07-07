@@ -1419,8 +1419,8 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !(
 				if left is ast.IdentExpr {
 					module_ident := left.value
 					fn_ident = callee_expr.ident
-					if module_ := c.facts.modules[module_ident] {
-						type_scope_key = ScopeKey.from_id(module_.scope_id)
+					if module_ast := c.facts.modules[module_ident] {
+						type_scope_key = ScopeKey.from_id(module_ast.scope_id)
 					} else {
 						return error('(${@FILE_LINE}) module "${module_ident}" not found for compile time `\$run` call "${module_ident}.${callee_expr.ident}"')
 					}

@@ -194,8 +194,8 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 			left := code_ast.expr(expr.left)
 			// TODO: we have a lot of these similar look ups spread all over the code base make a function or method for these...
 			if left is ast.IdentExpr {
-				if module_ := c.facts.modules[left.value] {
-					mod_key := ScopeKey.from_id(module_.scope_id)
+				if module_ast := c.facts.modules[left.value] {
+					mod_key := ScopeKey.from_id(module_ast.scope_id)
 					var_opt, _ := c.facts.find_var(expr.ident, mod_key)
 					if v := var_opt {
 						return c.resolve_type(v.type, mod_key)
@@ -277,8 +277,8 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 			if callee is ast.MemberExpr {
 				left_expr := code_ast.expr(callee.left)
 				if left_expr is ast.IdentExpr {
-					if module_ := c.facts.modules[left_expr.value] {
-						mod_key := ScopeKey.from_id(module_.scope_id)
+					if module_ast := c.facts.modules[left_expr.value] {
+						mod_key := ScopeKey.from_id(module_ast.scope_id)
 						type_opt, _ := c.facts.find_type(callee.ident, mod_key, var_refs: false)
 						if t := type_opt {
 							if t is types.FnType {
