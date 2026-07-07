@@ -17,8 +17,6 @@ const c_walker_dirs = [
 
 // TODO: bring this list down...
 const c_w_c_vs_vm_ignore_file = [
-	// TODO: C backend fails a mixed numeric-promotion assert here (exits 1; VM exits 0).
-	'tests/vm/numeric_type_promotion_non_pointer.w',
 	// Map reference *values* (`#[K]&T`) in C backend is b0rked:
 	'tests/vm/map_of_references.w',
 	// Other, mixed problems:

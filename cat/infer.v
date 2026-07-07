@@ -9,6 +9,16 @@ import w.types
 
 // combine_arithmetic_types returns the type of an infix (arithmetic / bitwise) expression.
 pub fn combine_arithmetic_types(lt types.Type, rt types.Type) types.Type {
+	l_float := lt is types.Primitive && w.is_float_kind(lt.type)
+	r_float := rt is types.Primitive && w.is_float_kind(rt.type)
+	l_int := lt is types.Primitive && w.is_integer_kind(lt.type)
+	r_int := rt is types.Primitive && w.is_integer_kind(rt.type)
+	if l_float && r_int {
+		return lt
+	}
+	if r_float && l_int {
+		return rt
+	}
 	lk := lt.untyped_kind() or { return lt }
 	rk := rt.untyped_kind() or { return rt }
 	if lk == .untyped_float || rk == .untyped_float {
