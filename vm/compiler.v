@@ -77,11 +77,10 @@ mut:
 	i_last_op int
 	i_prev_op int
 	//
-	symbols          map[string]Symbol
-	num_defs         int
-	max_num_defs     int
-	free_symbols     []Symbol
-	compiled_modules map[string]bool
+	symbols      map[string]Symbol
+	num_defs     int
+	max_num_defs int
+	free_symbols []Symbol
 	//
 	exits      []int = []int{cap: 20} // TODO: this can be optimized by using a fixed size and a length int
 	continues  []int = []int{cap: 20} // TODO: this can be optimized by using a fixed size and a length int
@@ -141,11 +140,20 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 		ast.AST {
 			c.ast = &node
 			mut mfacts := c.facts()
-			// TODO: Urgh. This is a bit yuk-sauce. We are doing fortune telling. Declare, then define kind if stuff.
+			// TODO: Urgh. All this is a bit yuk-sauce. We are doing fortune telling. Declare, then define kind of stuff.
 			mut slot := c.num_defs
 			for module_name, module_ in mfacts.modules {
 				for stmt_id in module_.body {
-					if c.stmt_allocates_global(module_name, &module_, stmt_id) {
+					if c.stmt_allocates_global(module_name, &module_, stmt_id)
+						&& !c.decl_value_is_fn(&module_, stmt_id) {
+						slot++
+					}
+				}
+			}
+			for module_name, module_ in mfacts.modules {
+				for stmt_id in module_.body {
+					if c.stmt_allocates_global(module_name, &module_, stmt_id)
+						&& c.decl_value_is_fn(&module_, stmt_id) {
 						c.preregister_method_slot(&module_, stmt_id, slot)
 						slot++
 					}
@@ -157,9 +165,15 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 					slot++
 				}
 			}
-			// Compile module top-level declarations, then the program body.
+			// Compile module top-level declarations in 2 steps, then the program:
+			//  1 non-function globals and types first
+			//  2 function/method bodies
+			//  3 program body.
 			for module_name, module_ in mfacts.modules {
-				c.ensure_module_compiled(module_name, &module_)
+				c.compile_module_decls(module_name, &module_, fns: false)
+			}
+			for module_name, module_ in mfacts.modules {
+				c.compile_module_decls(module_name, &module_, fns: true)
 			}
 			for stmt_id in node.body {
 				c.stmt(stmt_id)
@@ -439,30 +453,43 @@ fn (mut c Compiler) preregister_method_slot(code_ast &ast.AST, stmt_id ast.StmtI
 	}
 }
 
-// ensure_module_compiled compiles a module's top level declarations into the current compiler's global scope.
-// This allows module functions compiled on demand to resolve module identifiers via the enclosing compiler chain.
-// TODO: I am still unsure if this approach is feasible in terms of complexity and speed long-term.
-// Even the book keeping via c.compiled_modules is stupid...
-fn (mut c Compiler) ensure_module_compiled(module_name string, module_ &ast.AST) {
-	$if trace_compiler ? {
-		eprintln('${c.config.wtrace.indent('>')} (${ptr_str(c)}) ${@FN} "${module_name}"')
-		defer(fn) { eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} "${module_name}"') }
+fn (c &Compiler) decl_value_is_fn(code_ast &ast.AST, stmt_id ast.StmtId) bool {
+	stmt := code_ast.stmt(stmt_id)
+	if stmt is ast.DeclStmt {
+		return code_ast.expr(stmt.value) is ast.FnExpr
 	}
-	if c.compiled_modules[module_name] {
-		return
+	return false
+}
+
+@[params]
+struct ModuleCompilePass {
+	fns bool
+}
+
+// TODO: I am still unsure if this approach is feasible in terms of complexity and speed long-term.
+fn (mut c Compiler) compile_module_decls(module_name string, module_ &ast.AST, pass ModuleCompilePass) {
+	$if trace_compiler ? {
+		eprintln('${c.config.wtrace.indent('>')} (${ptr_str(c)}) ${@FN} "${module_name}" fns=${pass.fns}')
+		defer(fn) { eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} "${module_name}"') }
 	}
 	saved_ast := c.ast
 	c.ast = unsafe { module_ }
 	for stmt_id in module_.body {
 		stmt := module_.stmt(stmt_id)
-		if c.stmt_allocates_global(module_name, module_, stmt_id) {
-			c.stmt(stmt_id)
-		} else if stmt is ast.UnionOrStructDeclStmt || stmt is ast.EnumDeclStmt {
-			c.stmt(stmt_id)
+		allocates := c.stmt_allocates_global(module_name, module_, stmt_id)
+		if pass.fns {
+			if allocates && c.decl_value_is_fn(module_, stmt_id) {
+				c.stmt(stmt_id)
+			}
+		} else {
+			if allocates && !c.decl_value_is_fn(module_, stmt_id) {
+				c.stmt(stmt_id)
+			} else if stmt is ast.UnionOrStructDeclStmt || stmt is ast.EnumDeclStmt {
+				c.stmt(stmt_id)
+			}
 		}
 	}
 	c.ast = saved_ast
-	c.compiled_modules[module_name] = true
 }
 
 pub fn (mut c Compiler) emit_op(op_code bc.OpCode) int {
@@ -651,7 +678,6 @@ pub fn (mut c Compiler) shutdown() {
 	unsafe {
 		c.symbols.free()
 		c.free_symbols.free()
-		c.compiled_modules.free()
 		c.exits.free()
 		c.continues.free()
 	}
