@@ -1,4 +1,4 @@
-$import testmod
+$import './testmod' as testmod
 $import math
 
 assert testmod.return_pi() == math.pi
