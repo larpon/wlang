@@ -1449,34 +1449,34 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !(
 				mode:   .comptime
 			})
 
-			orig_body := code_ast.body
+			mut run_ast := code_ast.clone_deep()
+			defer {
+				run_ast.free_deep()
+			}
 			mut run_body := []ast.StmtId{}
-			defer { unsafe { run_body.free() } }
-			for sid in code_ast.body {
-				if is_runtime_only_stmt(code_ast, sid) {
+			for sid in run_ast.body {
+				if is_runtime_only_stmt(run_ast, sid) {
 					continue
 				}
-				s := code_ast.stmt(sid)
+				s := run_ast.stmt(sid)
 				if s is ast.DeclStmt && s.ident == w.c_main_fn_ident {
 					continue
 				}
 				run_body << sid
 			}
-			run_body << code_ast.make_stmt(ast.ExprStmt{
-				expr: expr.expr // the call expr id
+			run_body << run_ast.make_stmt(ast.ExprStmt{
+				expr: expr.expr
 			})
 			if c.facts.code.has_context {
-				ctx_stmt := c.make_context_init_stmt(mut code_ast, code_ast.scope_id)
+				ctx_stmt := c.make_context_init_stmt(mut run_ast, run_ast.scope_id)
 				run_body.insert(0, ctx_stmt)
 			}
-			code_ast.body = run_body
-			defer {
-				code_ast.body = orig_body
-			}
+			unsafe { run_ast.body.free() }
+			run_ast.body = run_body
 
-			c.comptime_rewrite_for_compile_time_compile(mut code_ast)!
+			c.comptime_rewrite_for_compile_time_compile(mut run_ast)!
 			nc.init(.script)
-			nc.compile(code_ast)!
+			nc.compile(run_ast)!
 			num_locals := nc.get_peak_symbol_definitions()
 			name := match code_ast.type {
 				.program { w.c_program_fn_ident }
@@ -1499,6 +1499,7 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !(
 			v.run(closure) or {
 				return error('(${@FILE_LINE}) comptime (`\$run`) execution "${closure.fun.name}" failed: ${err.msg()}')
 			}
+			c.comptime_delete_expr(mut code_ast, expr.expr)
 			// TODO: add support for more return types
 			if fn_return_type := fn_type.return_type {
 				if fn_return_type is types.String {

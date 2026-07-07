@@ -33,9 +33,7 @@ const c_w_c_vs_vm_ignore_file = [
 	'tests/leak/leak_context_in_calls.w',
 	'tests/vm/pointer_deref_triple_pointer_type_in_fn.w',
 	// `$run` related issues
-	'tests/cmd/wlang/programs/comptime_run_array_push.w',
 	'tests/cmd/wlang/programs/comptime_run_heap_struct.w',
-	'tests/cmd/wlang/scripts/comptime_run_array_push.w',
 	'tests/cmd/wlang/scripts/comptime_run_heap_struct.w',
 ]
 
