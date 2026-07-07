@@ -197,21 +197,37 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 			c.expr(expr.expr)
 		}
 		ast.InfixExpr {
-			if expr.operator.kind in [.and, .or]! {
-				// Logical expressions &&, ||
-				c.expr(expr.left)
-				after_left_jump_pos := if expr.operator.kind == .and {
-					c.emit_jump(.jump_if_false)
+			mut chain := []ast.InfixExpr{}
+			defer { unsafe { chain.free() } }
+			mut node := expr
+			mut leaf_id := expr.left
+			for {
+				chain << node
+				left := c.ast.expr(node.left)
+				if left is ast.InfixExpr {
+					node = left
 				} else {
-					c.emit_jump(.jump_if_true)
+					leaf_id = node.left
+					break
 				}
-				c.emit_op(.pop)
-				c.expr(expr.right)
-				c.patch_jump(after_left_jump_pos, c.code_end())
-			} else {
-				c.expr(expr.left)
-				c.expr(expr.right)
-				c.operator(expr.operator)
+			}
+			c.expr(leaf_id)
+			for i := chain.len - 1; i >= 0; i-- {
+				n := chain[i]
+				if n.operator.kind in [.and, .or]! {
+					// Logical expressions &&, ||
+					after_left_jump_pos := if n.operator.kind == .and {
+						c.emit_jump(.jump_if_false)
+					} else {
+						c.emit_jump(.jump_if_true)
+					}
+					c.emit_op(.pop)
+					c.expr(n.right)
+					c.patch_jump(after_left_jump_pos, c.code_end())
+				} else {
+					c.expr(n.right)
+					c.operator(n.operator)
+				}
 			}
 		}
 		ast.BasicLitExpr {

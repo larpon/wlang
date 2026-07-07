@@ -19,9 +19,7 @@ const c_walker_dirs = [
 const c_w_c_vs_vm_ignore_file = [
 	// Other, mixed problems:
 	'tests/parser/anon_fn.w',
-	'tests/parser/long_if_else_group_logic_stmt.w',
 	'tests/vm/int_cmp.w',
-	'tests/vm/pointer_deref_triple_pointer_type_in_fn.w',
 	'tests/vm/simple_fn_decl.w',
 	// closure(s) in C:
 	'tests/vm/closure_free_var_used_twice.w',
@@ -37,6 +35,7 @@ const c_w_c_vs_vm_ignore_file = [
 	'tests/vm/memory_malloc_sleep_free.w',
 	'tests/leak/leak_addr_of_locals.w',
 	'tests/leak/leak_context_in_calls.w',
+	'tests/vm/pointer_deref_triple_pointer_type_in_fn.w',
 	// `$run` related issues
 	'tests/cmd/wlang/programs/comptime_run_array_push.w',
 	'tests/cmd/wlang/programs/comptime_run_heap_struct.w',
