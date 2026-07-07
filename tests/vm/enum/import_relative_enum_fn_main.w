@@ -1,4 +1,4 @@
-$import './testimportenummod' as em
+$import '../test_modules/testimportenummod' as em
 
 fn main() {
 	s :: em.make_summer()

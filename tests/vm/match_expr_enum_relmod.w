@@ -1,4 +1,4 @@
-$import './testrelmod' as relmod
+$import './test_modules/testrelmod' as relmod
 
 fn classify(m relmod.Mode) int {
 	return match m {

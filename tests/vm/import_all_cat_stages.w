@@ -1,4 +1,4 @@
-$import './import_stages_mod' as ism
+$import './test_modules/import_stages_mod' as ism
 
 fn main() {
 	assert (ism.cleanup_ok(true) or { -1 }) == 7

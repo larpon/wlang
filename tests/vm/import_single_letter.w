@@ -1,4 +1,4 @@
-$import './m' as m
+$import './test_modules/m' as m
 $import math as t
 
 assert m.answer() == 42

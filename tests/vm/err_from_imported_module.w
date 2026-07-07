@@ -1,4 +1,4 @@
-$import './testerrmod' as errmod
+$import './test_modules/testerrmod' as errmod
 
 fn wrap(ok bool) !int {
 	n := errmod.fail_int(ok)!

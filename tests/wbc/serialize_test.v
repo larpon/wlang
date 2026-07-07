@@ -198,7 +198,7 @@ const wbc_save_and_load_ignore = [
 	// `code.compile` segfaults:
 	'tests/parser/long_if_else_group_logic_stmt.w',
 	// `code.compile` panics:
-	'tests/vm/enum/testimportenummod/testimportenummod.w',
+	'tests/vm/test_modules/testimportenummod/testimportenummod.w',
 	'tests/vm/enum/import_relative_enum_script.w',
 	'tests/vm/enum/import_relative_enum_fn_main.w',
 	'tests/vm/enum/import_enum_inline_call_arg.w',

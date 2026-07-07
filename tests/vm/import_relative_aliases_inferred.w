@@ -1,4 +1,4 @@
-$import './testrelmod' as relmod
+$import './test_modules/testrelmod' as relmod
 
 f :: relmod.Mode.one
 println(f)

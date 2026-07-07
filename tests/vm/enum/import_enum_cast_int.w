@@ -1,4 +1,4 @@
-$import './testimportenummod' as tm
+$import '../test_modules/testimportenummod' as tm
 
 s := tm.Season(2)
 assert s == tm.Season.autumn

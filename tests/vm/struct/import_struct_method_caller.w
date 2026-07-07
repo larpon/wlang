@@ -1,4 +1,4 @@
-$import './testimportstructmod' as sm
+$import '../test_modules/testimportstructmod' as sm
 
 p :: sm.make_point(3, 4)
 assert p.sum() == 7

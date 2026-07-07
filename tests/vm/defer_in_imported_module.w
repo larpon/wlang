@@ -1,4 +1,4 @@
-$import './testdefermod' as dm
+$import './test_modules/testdefermod' as dm
 
 fn main() {
 	count := 0

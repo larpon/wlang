@@ -1,5 +1,5 @@
 $import mem
-$import './testrelmod' as relmod
+$import './test_modules/testrelmod' as relmod
 
 struct Allocator {
 	tag int

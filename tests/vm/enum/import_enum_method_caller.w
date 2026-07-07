@@ -1,4 +1,4 @@
-$import './testimportenummod' as em
+$import '../test_modules/testimportenummod' as em
 
 s :: em.make_summer()
 assert s.is_warm()

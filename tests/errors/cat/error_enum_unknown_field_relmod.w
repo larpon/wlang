@@ -1,4 +1,4 @@
-$import '../../vm/testrelmod' as relmod
+$import '../../vm/test_modules/testrelmod' as relmod
 
 fn main() {
 	m :: relmod.Mode.four

@@ -1,4 +1,4 @@
-$import './testrelmod' as relmod
+$import './test_modules/testrelmod' as relmod
 
 o :: relmod.Origin{x: 3, y: 4}
 assert o.sum() == 7
