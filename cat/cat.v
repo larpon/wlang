@@ -74,6 +74,7 @@ mut:
 	user_str_idents map[string]bool // magic `str` method defined in user code for type
 	//
 	comptime_rewritten_modules map[string]bool // modules already rewritten during comptime (`$run`/`$if`) compile(s)
+	is_comptime_compile        bool
 }
 
 fn (mut c Cat) push_comptime_state() {

@@ -1561,7 +1561,10 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST) !
 	c.rewrite_alias_calls(mut code_ast)
 	c.rewrite_array_exprs(mut code_ast)
 	c.rewrite_map_exprs(mut code_ast)
+
+	c.is_comptime_compile = true
 	c.rewrite_heap_struct_inits(mut code_ast)
+	c.is_comptime_compile = false
 	mut method_recv_counter := 0
 	code_ast.body = c.rewrite_method_receivers(mut code_ast, code_ast.body, mut &method_recv_counter)
 
