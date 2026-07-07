@@ -598,6 +598,11 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 	mut kv_mode := false
 	mut kv_start_pos := tok.pos()
 
+	p.state.decl_stack << DeclData{
+		hints: .const | .compile_time_const
+	}
+	defer { p.state.decl_stack.pop() }
+
 	if tok.kind != .rpar {
 		for !p.done() {
 			cur := p.cur()
