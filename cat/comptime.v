@@ -811,6 +811,24 @@ fn (c &Cat) move_scope_entry(mut from Scope, mut to Scope, ident string, obj typ
 	from.objects.delete(ident)
 }
 
+// comptime_delete_stmt deletes `id` (incl. children)
+fn (mut c Cat) comptime_delete_stmt(mut code_ast ast.AST, id ast.StmtId) {
+	if id == ast.c_nothing {
+		return
+	}
+	c.facts.stats.comptime.minus(comptime_stats(&code_ast, ast.Node(id)))
+	code_ast.delete_stmt(id)
+}
+
+// comptime_delete_expr deletes `id` (incl. children).
+fn (mut c Cat) comptime_delete_expr(mut code_ast ast.AST, id ast.ExprId) {
+	if id == ast.c_nothing {
+		return
+	}
+	c.facts.stats.comptime.minus(comptime_stats(&code_ast, ast.Node(id)))
+	code_ast.delete_expr(id)
+}
+
 // comptime_if evaluates a compile time `$if` condition and returns the AST element from the body of the evaluation.
 fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.StmtId {
 	$if trace_comptime ? {
@@ -829,19 +847,13 @@ fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.S
 	}
 	if bc_value {
 		picked = code_ast.stmt(if_stmt.body) as ast.BlockStmt
-		// subtract stats for untaken $else $if and $else branches
 		for ei in if_stmt.elseif {
-			cs := comptime_stats(&code_ast, ast.Node(ei.body))
-			c.facts.stats.comptime.minus(cs)
+			c.comptime_delete_expr(mut code_ast, ei.cond)
+			c.comptime_delete_stmt(mut code_ast, ei.body)
 		}
-		if if_stmt.else != ast.c_nothing {
-			cs := comptime_stats(&code_ast, ast.Node(if_stmt.else))
-			c.facts.stats.comptime.minus(cs)
-		}
+		c.comptime_delete_stmt(mut code_ast, if_stmt.else)
 	} else {
-		// $if condition is false subtract its stats
-		cs := comptime_stats(&code_ast, ast.Node(if_stmt.body))
-		c.facts.stats.comptime.minus(cs)
+		c.comptime_delete_stmt(mut code_ast, if_stmt.body)
 
 		// try $else $if branches
 		mut found := false
@@ -849,20 +861,15 @@ fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.S
 			ei_value := c.comptime_if_eval_condition(mut code_ast, ei.cond)!
 			if ei_value {
 				picked = code_ast.stmt(ei.body) as ast.BlockStmt
-				// subtract stats for remaining untaken branches
 				for j := i + 1; j < if_stmt.elseif.len; j++ {
-					cs_rem := comptime_stats(&code_ast, ast.Node(if_stmt.elseif[j].body))
-					c.facts.stats.comptime.minus(cs_rem)
+					c.comptime_delete_expr(mut code_ast, if_stmt.elseif[j].cond)
+					c.comptime_delete_stmt(mut code_ast, if_stmt.elseif[j].body)
 				}
-				if if_stmt.else != ast.c_nothing {
-					cs_rem := comptime_stats(&code_ast, ast.Node(if_stmt.else))
-					c.facts.stats.comptime.minus(cs_rem)
-				}
+				c.comptime_delete_stmt(mut code_ast, if_stmt.else)
 				found = true
 				break
 			} else {
-				cs_ei := comptime_stats(&code_ast, ast.Node(ei.body))
-				c.facts.stats.comptime.minus(cs_ei)
+				c.comptime_delete_stmt(mut code_ast, ei.body)
 			}
 		}
 
@@ -968,26 +975,24 @@ fn (mut c Cat) comptime_if_expr(mut code_ast ast.AST, if_expr ast.IfExpr) !ast.E
 	bc_value := c.comptime_if_eval_condition(mut code_ast, if_expr.cond)!
 	if bc_value {
 		for ei in if_expr.elseif {
-			c.facts.stats.comptime.minus(comptime_stats(&code_ast, ast.Node(ei.body)))
+			c.comptime_delete_expr(mut code_ast, ei.cond)
+			c.comptime_delete_stmt(mut code_ast, ei.body)
 		}
-		if if_expr.else != ast.c_nothing {
-			c.facts.stats.comptime.minus(comptime_stats(&code_ast, ast.Node(if_expr.else)))
-		}
+		c.comptime_delete_stmt(mut code_ast, if_expr.else)
 		return c.comptime_block_prepare_eval(mut code_ast, if_expr.body)!
 	}
-	c.facts.stats.comptime.minus(comptime_stats(&code_ast, ast.Node(if_expr.body)))
+	c.comptime_delete_stmt(mut code_ast, if_expr.body)
 	for i, ei in if_expr.elseif {
 		ei_value := c.comptime_if_eval_condition(mut code_ast, ei.cond)!
 		if ei_value {
 			for j := i + 1; j < if_expr.elseif.len; j++ {
-				c.facts.stats.comptime.minus(comptime_stats(&code_ast, ast.Node(if_expr.elseif[j].body)))
+				c.comptime_delete_expr(mut code_ast, if_expr.elseif[j].cond)
+				c.comptime_delete_stmt(mut code_ast, if_expr.elseif[j].body)
 			}
-			if if_expr.else != ast.c_nothing {
-				c.facts.stats.comptime.minus(comptime_stats(&code_ast, ast.Node(if_expr.else)))
-			}
+			c.comptime_delete_stmt(mut code_ast, if_expr.else)
 			return c.comptime_block_prepare_eval(mut code_ast, ei.body)!
 		}
-		c.facts.stats.comptime.minus(comptime_stats(&code_ast, ast.Node(ei.body)))
+		c.comptime_delete_stmt(mut code_ast, ei.body)
 	}
 	return c.comptime_block_prepare_eval(mut code_ast, if_expr.else)!
 }
@@ -2155,7 +2160,7 @@ pub fn comptime_stats_stmt(code_ast &ast.AST, stmt ast.Stmt) StatsComptime {
 					sc.import_stmt++
 					sc.add(comptime_stats(code_ast, ast.Node(stmt.stmt)))
 				}
-				.println {
+				.println, .print, .eprintln, .eprint {
 					sc.println_stmt++
 				}
 				.error {
@@ -2201,10 +2206,23 @@ pub fn comptime_stats_stmt(code_ast &ast.AST, stmt ast.Stmt) StatsComptime {
 		ast.DeferStmt, ast.ContextPushStmt {
 			sc.add(comptime_stats_stmt(code_ast, code_ast.stmt(stmt.body)))
 		}
+		ast.UnionOrStructDeclStmt {
+			for field in stmt.fields {
+				if field.default != ast.c_nothing {
+					sc.add(comptime_stats_expr(code_ast, code_ast.expr(field.default)))
+				}
+			}
+		}
+		ast.EnumDeclStmt {
+			for field in stmt.fields {
+				if field.value != ast.c_nothing {
+					sc.add(comptime_stats_expr(code_ast, code_ast.expr(field.value)))
+				}
+			}
+		}
 		ast.BreakStmt, ast.ContinueStmt, ast.ErrorStmt, ast.SemicolonStmt, ast.CBlockStmt,
-		ast.ImportStmt, ast.UnionOrStructDeclStmt, ast.EnumDeclStmt, ast.AliasDeclStmt,
-		ast.MarkStmt {
-			// Type declarations and control-flow stmts contain no comptime constructs... yet?
+		ast.ImportStmt, ast.AliasDeclStmt, ast.MarkStmt {
+			// Control-flow and the remaining declaration stmts contain no comptime constructs... yet?
 		}
 	}
 	return sc
@@ -2224,42 +2242,62 @@ pub fn comptime_stats_expr(code_ast &ast.AST, expr ast.Expr) StatsComptime {
 				.sizeof {
 					sc.sizeof_expr++
 				}
+				.system_library {
+					sc.system_library_expr++
+				}
+				.library {
+					sc.library_expr++
+				}
 				else {}
 			}
+			if expr.expr != ast.c_nothing {
+				sc.add(comptime_stats_expr(code_ast, code_ast.expr(expr.expr)))
+			}
 		}
-		ast.BasicLitExpr, ast.StringInterLitExpr, ast.IdentExpr, ast.ErrorExpr, ast.NilExpr {}
+		ast.BasicLitExpr, ast.IdentExpr, ast.ErrorExpr, ast.NilExpr {}
+		ast.StringInterLitExpr {
+			for eid in expr.expr_ids {
+				sc.add(comptime_stats_expr(code_ast, code_ast.expr(eid)))
+			}
+		}
 		ast.CompTimeConstExpr {
 			sc.const_expr++
 		}
 		ast.UnionOrStructInitExpr {
 			for kv_pairs in expr.fields {
-				comptime_stats_expr(code_ast, code_ast.expr(kv_pairs.value))
+				sc.add(comptime_stats_expr(code_ast, code_ast.expr(kv_pairs.value)))
 			}
 		}
 		ast.FnExpr {
-			comptime_stats_stmt(code_ast, code_ast.stmt(expr.body))
+			sc.add(comptime_stats_stmt(code_ast, code_ast.stmt(expr.body)))
 		}
 		ast.InfixExpr {
-			comptime_stats_expr(code_ast, code_ast.expr(expr.left))
-			comptime_stats_expr(code_ast, code_ast.expr(expr.right))
+			sc.add(comptime_stats_expr(code_ast, code_ast.expr(expr.left)))
+			sc.add(comptime_stats_expr(code_ast, code_ast.expr(expr.right)))
 		}
 		ast.CallExpr {
-			comptime_stats_expr(code_ast, code_ast.expr(expr.callee))
+			sc.add(comptime_stats_expr(code_ast, code_ast.expr(expr.callee)))
 			for arg in expr.args {
-				comptime_stats_expr(code_ast, code_ast.expr(arg))
+				sc.add(comptime_stats_expr(code_ast, code_ast.expr(arg)))
+			}
+			if expr.or_block != ast.c_nothing {
+				sc.add(comptime_stats_stmt(code_ast, code_ast.stmt(expr.or_block)))
 			}
 		}
 		ast.MemberExpr {
-			comptime_stats_expr(code_ast, code_ast.expr(expr.left))
+			sc.add(comptime_stats_expr(code_ast, code_ast.expr(expr.left)))
 		}
 		ast.AssignExpr {
-			comptime_stats_expr(code_ast, code_ast.expr(expr.left))
-			comptime_stats_expr(code_ast, code_ast.expr(expr.right))
+			sc.add(comptime_stats_expr(code_ast, code_ast.expr(expr.left)))
+			sc.add(comptime_stats_expr(code_ast, code_ast.expr(expr.right)))
 		}
 		ast.PrefixExpr {
-			comptime_stats_expr(code_ast, code_ast.expr(expr.right))
+			sc.add(comptime_stats_expr(code_ast, code_ast.expr(expr.right)))
 		}
 		ast.IfExpr {
+			if expr.match_expr != ast.c_nothing {
+				sc.add(comptime_stats_expr(code_ast, code_ast.expr(expr.match_expr)))
+			}
 			sc.add(comptime_stats_expr(code_ast, code_ast.expr(expr.cond)))
 			sc.add(comptime_stats_stmt(code_ast, code_ast.stmt(expr.body)))
 			for el in expr.elseif {

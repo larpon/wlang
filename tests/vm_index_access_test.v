@@ -115,7 +115,7 @@ fn test_chunk_state_of_index_expression_on_array_init() ! {
 	assert asserts.builtin_end_offset(chunk) <= offset
 
 	// 0000
-	assert chunk.code[offset + 0..offset + 3] == [u8(OpCode.get_global), 0, base - 6]
+	assert chunk.code[offset + 0..offset + 3] == [u8(OpCode.get_global), 0, base - 4]
 	// 0003
 	assert chunk.code[offset + 3..offset + 8] == [u8(OpCode.constant), 0, 0, 0, u8(const_offset + 0)]
 	// 0008
@@ -133,13 +133,13 @@ fn test_chunk_state_of_index_expression_on_array_init() ! {
 
 	// 0028
 	assert_array_push_pattern(chunk.code, offset + 28, u8(const_offset + 4), base + 1,
-		base - 3, base)
+		base - 1, base)
 	// 0052
 	assert_array_push_pattern(chunk.code, offset + 52, u8(const_offset + 5), base + 2,
-		base - 3, base)
+		base - 1, base)
 	// 0076
 	assert_array_push_pattern(chunk.code, offset + 76, u8(const_offset + 6), base + 3,
-		base - 3, base)
+		base - 1, base)
 
 	// 0100
 	assert chunk.code[offset + 100..offset + 103] == [u8(OpCode.get_global), 0, base]
