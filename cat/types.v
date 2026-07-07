@@ -1111,7 +1111,7 @@ fn (mut c Cat) register_decl_var(mut code_ast ast.AST, stmt ast.DeclStmt) ! {
 		return
 	}
 
-	if inferred is types.Nil {
+	if inferred.is_nil() {
 		// NOTE: Skip "bare" `nil` values with no type hint
 		// it is a checker 'declaring a variable `nil` without a type is not allowed' error.
 		return

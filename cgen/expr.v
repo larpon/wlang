@@ -341,7 +341,7 @@ fn (mut g Gen) gen_index(e ast.IndexExpr) string {
 	left := g.gen_expr(e.left)
 	idx := g.gen_expr(e.index)
 	// `&void`
-	if left_t.is_ref() && base is types.Void {
+	if left_t.unwrap_alias().is_voidptr() {
 		return '((${c_ty_u8}*)(${left}))[${idx}]'
 	}
 
@@ -547,7 +547,7 @@ fn (g &Gen) last_block_expr(body_id ast.StmtId) ?ast.ExprId {
 fn (mut g Gen) infer_if_result(e ast.IfExpr) types.Type {
 	if ex := g.last_block_expr(e.body) {
 		t := g.infer(ex)
-		if t is types.Nil {
+		if t.is_nil() {
 			return types.c_type_void.with_refs(1)
 		}
 		return t
@@ -629,7 +629,7 @@ fn (mut g Gen) coerce_arg(arg ast.ExprId, ptype types.Type) string {
 	pt := g.resolve_type(ptype)
 	at := g.infer(arg)
 	s := g.gen_expr(arg)
-	if pt.is_ref() && !at.is_ref() && at !is types.Nil {
+	if pt.is_ref() && !at.is_ref() && !at.is_nil() {
 		return '(&(${s}))'
 	}
 	if !pt.is_ref() && at.is_ref() {

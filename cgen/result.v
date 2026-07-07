@@ -14,7 +14,7 @@ fn is_opt_res(t types.Type) bool {
 fn (mut g Gen) result_type_name(inner_in types.Type) string {
 	inner := g.resolve_type(inner_in)
 
-	is_void := inner is types.Void && !inner.is_ref()
+	is_void := inner.is_void()
 	id := if is_void { 'void' } else { mangle('', g.c_type(inner)) }
 	name := 'w_res_${id}'
 	if !g.emitted[name] {
@@ -141,7 +141,7 @@ fn (mut g Gen) flush_pending(mut b strings.Builder) {
 fn (mut g Gen) unwrap_call_into_temp(call ast.CallExpr, crt types.Type) string {
 	inner := crt.unwrap_option_result()
 
-	is_void := inner is types.Void && !inner.is_ref()
+	is_void := inner.is_void()
 	res_name := g.result_type_name(inner)
 	tmp := g.new_tmp()
 	val := if is_void { '(void)0' } else { g.new_tmp() }

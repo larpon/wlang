@@ -233,6 +233,21 @@ pub fn (t Type) is_unknown() bool {
 	return false
 }
 
+// is_void returns `true` if `t` is `void` (`void`, not a `&void` pointer).
+pub fn (t Type) is_void() bool {
+	return t is Void && t.refs == 0
+}
+
+// is_voidptr returns `true` if `t` is a void pointer (`&void`, `&&void`, ...).
+pub fn (t Type) is_voidptr() bool {
+	return t is Void && t.refs > 0
+}
+
+// is_nil returns `true` if `t` is `nil`.
+pub fn (t Type) is_nil() bool {
+	return t is Nil
+}
+
 pub fn (t Type) method_receiver_ident() string {
 	if t.is_ref() {
 		base := t.with_refs(0)

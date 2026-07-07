@@ -113,7 +113,7 @@ fn (mut g Gen) infer(id ast.ExprId) types.Type {
 			if base is types.Map {
 				return g.resolve_type(base.value_type)
 			}
-			if lt.is_ref() && base is types.Void {
+			if lt.is_voidptr() {
 				return types.Type(types.primitive(.u8))
 			}
 			if lt.is_ref() {
@@ -382,7 +382,7 @@ fn (mut g Gen) emit_fn(fe ast.FnExpr) {
 	if rt := g.cur_ret {
 		if is_opt_res(rt) {
 			inner := g.resolve_type(rt.unwrap_option_result())
-			if inner is types.Void && !inner.is_ref() {
+			if inner.is_void() {
 				g.line(mut body_b, 'return (${g.result_type_name(inner)}){ .${c_res_state} = ${c_res_state_ok} };')
 			}
 		}
@@ -484,9 +484,8 @@ fn (mut g Gen) decl_type(s ast.DeclStmt) types.Type {
 	}
 	ti := g.infer(s.value)
 
-	is_bare_void := ti.unwrap_alias() is types.Void
-		&& !ti.is_ref() // TODO: add type methods `is_void` + `is_voidptr`
-	is_nil := ti.unwrap_alias() is types.Nil
+	is_bare_void := ti.unwrap_alias().is_void()
+	is_nil := ti.unwrap_alias().is_nil()
 	if !ti.is_unknown() && !is_bare_void && !is_nil && !g.is_bare_collection_struct(ti) {
 		return ti
 	}

@@ -590,7 +590,7 @@ fn (mut c Cat) struct_body_expr(recv string, ident string, fields []ast.StructFi
 			'${cc}(${cc}(\'\\\'\', ${recv}.${f.ident}, context.@allocator), \'\\\'\', context.@allocator)'
 		} else if resolved is types.FnType {
 			"'<fn>'" // TODO: should print... what exactly?
-		} else if f.type.is_ref() || resolved.is_ref() || resolved is types.Void {
+		} else if f.type.is_ref() || resolved.is_ref() || resolved.is_void() {
 			"'<ptr>'" // TODO: should print... what exactly? If W type and known it should be nested?
 		} else {
 			'${recv}.${f.ident}.${w.c_str_method}(context.@allocator)'
