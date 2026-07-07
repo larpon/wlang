@@ -149,6 +149,16 @@ pub mut:
 	all_imports []string // TODO: seems like facts.modules is starting to be more reliable source of truth? Remove this ...
 }
 
+pub fn (mut st Stats) add(s Stats) {
+	st.comptime.add(s.comptime)
+	st.defer.add(s.defer)
+}
+
+pub fn (mut st Stats) minus(s Stats) {
+	st.comptime.minus(s.comptime)
+	st.defer.minus(s.defer)
+}
+
 pub fn (mut f Facts) update_usage(parent_scope_id string, ident_scope_id string, call_usage Usage) {
 	f.access_table.add_synthetic(w.c_main_fn_scope_id, Access{
 		kind:            .fn_call
