@@ -157,7 +157,52 @@ fn (mut g Gen) gen_infix(e ast.InfixExpr) string {
 	if e.operator.lexeme == '>>>' {
 		return '((${g.unsigned_c_type(lt)})(${left}) >> (${right}))'
 	}
+	if s := g.mixed_int_cmp(op, left, right, lt, rt) {
+		return s
+	}
 	return '(${left} ${op} ${right})'
+}
+
+fn (mut g Gen) mixed_int_cmp(op string, left string, right string, lt types.Type, rt types.Type) ?string {
+	if op !in ['<', '<=', '>', '>=', '==', '!=']! || lt.is_ref() || rt.is_ref() {
+		return none
+	}
+	lb := g.resolve_type(lt).unwrap_alias().with_refs(0)
+	rb := g.resolve_type(rt).unwrap_alias().with_refs(0)
+	if lb is types.Primitive && rb is types.Primitive {
+		if lb.type.is_signed_integer() && rb.type.is_unsigned_integer() {
+			return '${mixed_cmp_helper(op)}((${c_ty_i64})(${left}), (${c_ty_u64})(${right}))'
+		}
+		if lb.type.is_unsigned_integer() && rb.type.is_signed_integer() {
+			// Swap operands (and the operator) to the (signed, unsigned) helper form.
+			return '${mixed_cmp_helper(swap_cmp_op(op))}((${c_ty_i64})(${right}), (${c_ty_u64})(${left}))'
+		}
+	}
+	return none
+}
+
+fn mixed_cmp_helper(op string) string {
+	return match op {
+		'<' { 'w_cmp_lt_iu' }
+		'<=' { 'w_cmp_le_iu' }
+		'>' { 'w_cmp_gt_iu' }
+		'>=' { 'w_cmp_ge_iu' }
+		'==' { 'w_cmp_eq_iu' }
+		'!=' { 'w_cmp_ne_iu' }
+		else { panic('(${@FILE_LINE}) no mixed comparison helper for operator "${op}"') }
+	}
+}
+
+fn swap_cmp_op(op string) string {
+	return match op {
+		'<' { '>' }
+		'<=' { '>=' }
+		'>' { '<' }
+		'>=' { '<=' }
+		'==' { '==' }
+		'!=' { '!=' }
+		else { panic('(${@FILE_LINE}) no swapped operator for "${op}"') }
+	}
 }
 
 fn (mut g Gen) unsigned_c_type(t types.Type) string {

@@ -293,6 +293,13 @@ fn (mut g Gen) run() CResult {
 	// Small C runtime helpers (emitted after the `w_string` type is defined) TODO: CAT generated??
 	out.writeln('static inline bool w_str_eq(w_string a, w_string b) { return a.len == b.len && (a.len == 0 || memcmp(a.str, b.str, a.len) == 0); }')
 	out.writeln('static inline w_string w_str_cat(w_string a, w_string b) { uint32_t n = a.len + b.len; uint8_t* p = (uint8_t*)malloc(n + 1); if (a.len) memcpy(p, a.str, a.len); if (b.len) memcpy(p + a.len, b.str, b.len); p[n] = 0; return (w_string){ .str = p, .len = n }; }')
+
+	out.writeln('static inline bool w_cmp_lt_iu(int64_t a, uint64_t b) { return a < 0 ? true  : (uint64_t)a <  b; }')
+	out.writeln('static inline bool w_cmp_le_iu(int64_t a, uint64_t b) { return a < 0 ? true  : (uint64_t)a <= b; }')
+	out.writeln('static inline bool w_cmp_gt_iu(int64_t a, uint64_t b) { return a < 0 ? false : (uint64_t)a >  b; }')
+	out.writeln('static inline bool w_cmp_ge_iu(int64_t a, uint64_t b) { return a < 0 ? false : (uint64_t)a >= b; }')
+	out.writeln('static inline bool w_cmp_eq_iu(int64_t a, uint64_t b) { return a < 0 ? false : (uint64_t)a == b; }')
+	out.writeln('static inline bool w_cmp_ne_iu(int64_t a, uint64_t b) { return a < 0 ? true  : (uint64_t)a != b; }')
 	out.writeln('')
 	out.write_string(g.globals.str())
 	out.writeln('')

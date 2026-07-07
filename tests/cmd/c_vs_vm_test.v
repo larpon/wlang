@@ -18,7 +18,6 @@ const c_walker_dirs = [
 // TODO: bring this list down...
 const c_w_c_vs_vm_ignore_file = [
 	// Other, mixed problems:
-	'tests/vm/int_cmp.w',
 	'tests/vm/simple_fn_decl.w',
 	// closure(s) in C:
 	'tests/vm/closure_free_var_used_twice.w',

@@ -270,6 +270,22 @@ pub fn is_integer_kind(t Type) bool {
 	}
 }
 
+// is_signed_integer returns `true` if `t` is a signed integer type.
+pub fn (t Type) is_signed_integer() bool {
+	return match t {
+		.i8, .i16, .i32, .int, .i64, .isize, .untyped_int { true }
+		else { false }
+	}
+}
+
+// is_unsigned_integer returns `true` if `t` is an unsigned integer type.
+pub fn (t Type) is_unsigned_integer() bool {
+	return match t {
+		.u8, .u16, .u32, .u64, .usize, .char, .untyped_rune { true }
+		else { false }
+	}
+}
+
 // is_float_kind returns `true` if `t` is a typed or untyped float.
 pub fn is_float_kind(t Type) bool {
 	return match t {
