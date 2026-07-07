@@ -1550,7 +1550,9 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST) !
 		c.rewrite_alias_calls(mut mod_ast)
 		c.rewrite_array_exprs(mut mod_ast)
 		c.rewrite_map_exprs(mut mod_ast)
+		c.is_comptime_compile = true
 		c.rewrite_heap_struct_inits(mut mod_ast)
+		c.is_comptime_compile = false
 		c.rewrite_string_inter(mut mod_ast)
 		c.rewrite_print_calls(mut mod_ast)
 		c.facts.modules[mod_alias] = mod_ast
