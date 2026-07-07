@@ -117,6 +117,8 @@ pub fn (mut c Cat) free() {
 		c.eval.body.free()
 		c.checker.touched_exprs.free()
 		c.checker.touched_stmts.free()
+		c.checker.undefined_idents.free()
+		c.checker.lexical.free()
 		c.user_str_idents.free()
 		c.comptime_rewritten_modules.free()
 		// TODO: does not work either:

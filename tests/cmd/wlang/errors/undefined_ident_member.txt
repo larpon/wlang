@@ -1,0 +1,17 @@
+run_file failed:
+undefined_ident_member.w:11:8: error: undefined identifier `yes`
+{
+  .aa { yes }
+       ~~~
+undefined_ident_member.w:12:9: error: undefined identifier `other`
+}
+  else { other }
+        ~~~~~
+undefined_ident_member.w:17:9: error: undefined identifier `yes`
+)
+println(yes.str()) // direct member access on an undefined ident
+        ~~~
+undefined_ident_member.w:18:6: error: undefined identifier `yes`
+t
+x := yes
+     ~~~

@@ -20,6 +20,32 @@ mut:
 	// Node IDs "touched" (visited) during checks. NOTE: may contain duplicates!
 	touched_exprs []ast.ExprId
 	touched_stmts []ast.StmtId
+	// For tracking down truly undefined idents
+	undefined_idents map[string]bool   // key: `<input_id>:<pos index>:<ident>`, registered undefined idents
+	lexical          []map[string]bool // source code declared idents
+}
+
+fn (mut ch Checker) lexical_push() {
+	ch.lexical << map[string]bool{}
+}
+
+fn (mut ch Checker) lexical_pop() {
+	ch.lexical.pop()
+}
+
+fn (mut ch Checker) lexical_add(ident string) {
+	if ch.lexical.len > 0 {
+		ch.lexical[ch.lexical.len - 1][ident] = true
+	}
+}
+
+fn (ch &Checker) lexical_has(ident string) bool {
+	for i := ch.lexical.len - 1; i >= 0; i-- {
+		if ident in ch.lexical[i] {
+			return true
+		}
+	}
+	return false
 }
 
 fn (mut ch Checker) touch_expr(id ast.ExprId) {
@@ -50,7 +76,9 @@ fn (mut c Cat) checker(mut code_ast ast.AST, config CheckerConfig) ! {
 		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
 	}
 
+	c.checker.lexical_push()
 	c.check_body(mut code_ast, code_ast.body)
+	c.checker.lexical_pop()
 }
 
 fn (mut c Cat) check_body(mut code_ast ast.AST, body []ast.StmtId) {
@@ -73,13 +101,27 @@ fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) {
 			c.check_decl_stmt(mut code_ast, stmt)
 		}
 		ast.BlockStmt {
+			if stmt.is_scoped {
+				c.checker.lexical_push()
+			}
 			c.check_body(mut code_ast, stmt.body)
+			if stmt.is_scoped {
+				c.checker.lexical_pop()
+			}
 		}
 		ast.ForStmt {
+			c.checker.lexical_push()
+			if stmt.ident != '' {
+				c.checker.lexical_add(stmt.ident)
+			}
+			if stmt.key_ident != '' {
+				c.checker.lexical_add(stmt.key_ident)
+			}
 			c.check_stmt(mut code_ast, stmt.init)
 			c.check_expr(mut code_ast, stmt.cond)
 			c.check_expr(mut code_ast, stmt.incr)
 			c.check_stmt(mut code_ast, stmt.body)
+			c.checker.lexical_pop()
 		}
 		ast.ContextPushStmt {
 			c.check_stmt(mut code_ast, stmt.body)
@@ -126,9 +168,12 @@ fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) {
 			}
 		}
 		ast.EnumDeclStmt {
+			c.checker.lexical_push()
 			for field in stmt.fields {
 				c.check_expr(mut code_ast, field.value)
+				c.checker.lexical_add(field.ident)
 			}
+			c.checker.lexical_pop()
 		}
 		ast.ImportStmt {
 			c.check_expr(mut code_ast, stmt.source)
@@ -281,7 +326,14 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 			}
 			c.check_expr(mut code_ast, expr.match_expr)
 			c.check_expr(mut code_ast, expr.cond)
-			c.check_stmt(mut code_ast, expr.body)
+			if expr.unwrap_ident != '' {
+				c.checker.lexical_push()
+				c.checker.lexical_add(expr.unwrap_ident)
+				c.check_stmt(mut code_ast, expr.body)
+				c.checker.lexical_pop()
+			} else {
+				c.check_stmt(mut code_ast, expr.body)
+			}
 			for elseif in expr.elseif {
 				c.check_expr(mut code_ast, elseif.cond)
 				c.check_stmt(mut code_ast, elseif.body)
@@ -301,7 +353,10 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 				c.check_expr(mut code_ast, arg_id)
 			}
 			if expr.or_block != ast.c_nothing {
+				c.checker.lexical_push()
+				c.checker.lexical_add(w.c_or_err_ident)
 				c.check_stmt(mut code_ast, expr.or_block)
+				c.checker.lexical_pop()
 			}
 		}
 		ast.CastExpr {
@@ -363,14 +418,55 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 		}
 		ast.FnExpr {
 			c.check_fn_params_count(mut code_ast, expr)
+			c.checker.lexical_push()
+			for param in expr.params {
+				c.checker.lexical_add(param.ident)
+			}
+			for capture in expr.captures {
+				c.checker.lexical_add(capture)
+			}
 			c.check_stmt(mut code_ast, expr.body)
+			c.checker.lexical_pop()
 		}
 		ast.CompTimeExpr {
 			c.check_expr(mut code_ast, expr.expr)
 		}
-		ast.ErrorExpr, ast.NilExpr, ast.BasicLitExpr, ast.StringInterLitExpr, ast.IdentExpr,
-		ast.ContextExpr, ast.EnumValueExpr, ast.CompTimeConstExpr, ast.MarkExpr {}
+		ast.IdentExpr {
+			c.check_ident_expr(mut code_ast, expr)
+		}
+		ast.ErrorExpr, ast.NilExpr, ast.BasicLitExpr, ast.StringInterLitExpr, ast.ContextExpr,
+		ast.EnumValueExpr, ast.CompTimeConstExpr, ast.MarkExpr {}
 	}
+}
+
+// check_ident_expr checks that an ident resolves to a known "thing" (variable, function, type or module)
+fn (mut c Cat) check_ident_expr(mut code_ast ast.AST, expr ast.IdentExpr) {
+	if expr.value == w.c_ignore_ident || expr.value.starts_with('@') || expr.scope_id == '' {
+		return
+	}
+	if c.checker.lexical_has(expr.value) {
+		return
+	}
+	key := ScopeKey.from_id(expr.scope_id)
+	var_opt, _ := c.facts.find_var(expr.value, key)
+	if var_opt != none {
+		return
+	}
+	type_opt, _ := c.facts.find_type(expr.value, key)
+	if type_opt != none {
+		return
+	}
+	if expr.value in c.facts.modules {
+		return
+	}
+	report_key := '${expr.pos.input_id}:${expr.pos.index}:${expr.value}'
+	if report_key in c.checker.undefined_idents {
+		return
+	}
+	c.checker.undefined_idents[report_key] = true
+	code_ast.errors << w.make_error(.cat, 'undefined identifier `${expr.value}`',
+		pos: expr.pos
+	)
 }
 
 // check_string_concat checks for disallowed `'mon' + 'key'` (string interpolation should be used instead)
@@ -585,7 +681,13 @@ fn (mut c Cat) check_decl_stmt(mut code_ast ast.AST, stmt ast.DeclStmt) {
 	}
 	c.check_decl_shadowing(mut code_ast, stmt, val)
 	c.check_decl_case(mut code_ast, stmt)
-	c.check_expr(mut code_ast, stmt.value)
+	if val is ast.FnExpr {
+		c.checker.lexical_add(stmt.ident)
+		c.check_expr(mut code_ast, stmt.value)
+	} else {
+		c.check_expr(mut code_ast, stmt.value)
+		c.checker.lexical_add(stmt.ident)
+	}
 
 	decl_key := ScopeKey.from_id(stmt.scope_id)
 	decl_var_opt, _ := c.facts.find_var(stmt.ident, decl_key)
@@ -731,7 +833,11 @@ fn (mut c Cat) check_union_or_struct_init(mut code_ast ast.AST, expr ast.UnionOr
 	c.check_union_or_struct_init_fields(mut code_ast, expr)
 	c.promote_float_init_fields(mut code_ast, expr)
 	for kv in expr.fields {
-		c.check_expr(mut code_ast, kv.key)
+		if code_ast.expr(kv.key) is ast.IdentExpr {
+			c.checker.touch_expr(kv.key)
+		} else {
+			c.check_expr(mut code_ast, kv.key)
+		}
 		c.check_expr(mut code_ast, kv.value)
 	}
 }

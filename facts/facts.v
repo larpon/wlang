@@ -1014,7 +1014,8 @@ pub fn (mut f Facts) scope_enter(node ast.ScopeNode) {
 			match node {
 				ast.FnExpr {
 					if receiver := node.receiver() {
-						f.key.add(receiver.type.ident(ptr: false))
+						// NOTE: should match `FnExpr.scope_type_key()`
+						f.key.add(receiver.type.method_receiver_ident())
 					}
 					f.key.add(node.ident)
 				}
