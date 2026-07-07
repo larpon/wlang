@@ -164,11 +164,40 @@ fn parse_string_expr_value(lexeme string) string {
 	mut escaped := false
 	for i < end {
 		if lexeme[i] == `\\` && i + 1 < end {
+			// `\xHH` hex escape (1 or 2 hex digits), e.g. `\x1b` is the ESC byte
+			if lexeme[i + 1] == `x` {
+				mut val := 0
+				mut digits := 0
+				mut j := i + 2
+				for digits < 2 && j < end {
+					d := hex_digit_val(lexeme[j])
+					if d < 0 {
+						break
+					}
+					val = val * 16 + d
+					j++
+					digits++
+				}
+				if digits > 0 {
+					unsafe {
+						result[ri] = u8(val)
+					}
+					ri++
+					i = j
+					continue
+				}
+			}
 			escaped = true
 			match lexeme[i + 1] {
 				`n` {
 					unsafe {
 						result[ri] = `\n`
+					}
+				}
+				`e` {
+					// `\e` is the ESC byte (0x1b), a shorthand for `\x1b`
+					unsafe {
+						result[ri] = 27
 					}
 				}
 				`t` {
@@ -233,4 +262,18 @@ fn parse_string_expr_value(lexeme string) string {
 		result[ri] = 0
 		return tos(result, ri)
 	}
+}
+
+// hex_digit_val returns the value 0..15 of the hex digit `c`, or -1 if `c` is not a hex digit.
+fn hex_digit_val(c u8) int {
+	if c >= `0` && c <= `9` {
+		return int(c - `0`)
+	}
+	if c >= `a` && c <= `f` {
+		return int(c - `a`) + 10
+	}
+	if c >= `A` && c <= `F` {
+		return int(c - `A`) + 10
+	}
+	return -1
 }

@@ -61,10 +61,16 @@ fn escape_string_value(value string, delim u8) string {
 				sb.write_string('\\0')
 			}
 			else {
-				if c == delim {
-					sb.write_u8(92)
+				if c < 32 || c == 127 {
+					// invisible / control byte (e.g. ESC 0x1b) -> `\xHH`
+					sb.write_string('\\x')
+					sb.write_string(c.hex())
+				} else {
+					if c == delim {
+						sb.write_u8(92)
+					}
+					sb.write_u8(c)
 				}
-				sb.write_u8(c)
 			}
 		}
 	}

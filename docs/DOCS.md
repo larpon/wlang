@@ -239,7 +239,8 @@ d := 1e-3
 ### Strings
 
 A string is a sequence of bytes. String literals use single or double quotes. Both support escape
-sequences (`\n`, `\t`, `\r`, `\\`, `\"`, `\'`, `\0`).
+sequences (`\n`, `\t`, `\r`, `\\`, `\"`, `\'`, `\0`), the ESC byte shorthand `\e` (0x1b), and
+hex byte escapes `\xHH` (1-2 hex digits, e.g. `\x1b`).
 
 ```w
 a := 'hello'
@@ -816,19 +817,6 @@ fn main() {
   arena.free()
 }
 ```
-
-## Standard library
-
-A growing list of modules ship with W. Import them with `$import`.
-
-- **mem** - allocators, the `Arena`, and raw memory functions.
-- **os** - `os.puts`, `os.fflush`, `os.stdout()`, `os.stderr()`, and in `env.w`: `os.getenv`,
-  `os.issetenv`, `os.setenv`, `os.unsetenv`.
-- **math** - `abs`, `pow`, `sqrt`, `log`, `sin`, `cos`, `floor`, `ceil`, and `pi`.
-- **strings** - a `Builder` for assembling strings: `strings.new_builder(cap, allocator)`, then
-  `.write_string`, `.write_byte`, `.write_rune`, and `.copy(allocator)` to get the finished string.
-- **strconv** - integer parsing helpers (`common_parse_int`, `common_parse_uint`).
-- **sdl** - a small FFI binding to SDL3 (window, events, timing).
 
 ## Compile-time features
 

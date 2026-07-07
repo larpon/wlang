@@ -55,3 +55,15 @@ fn test_escape_sequence_raw_lexemes() {
 	}
 	asserts.expect_token_lexeme(code_and_expected, [Kind.whitespace, .eof])!
 }
+
+fn test_hex_and_esc_escape_sequence_string_kinds() {
+	// `\xHH` (hex) and `\e` (ESC) escapes
+	code_and_expected := {
+		r'"\x1b[0m"':   [Kind.string]
+		r'"\e[31m"':    [Kind.string]
+		r'"\x41BC"':    [Kind.string]
+		r"'\x1b[2J'":   [Kind.string]
+		r"'esc\eterm'": [Kind.string]
+	}
+	asserts.expect_token_kind(code_and_expected, [Kind.whitespace, .eof])!
+}

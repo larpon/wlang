@@ -1,5 +1,13 @@
 import w.asserts
 
+fn test_control_bytes_reencode_as_hex_escape() {
+	asserts.expect_formatted({
+		r"x := '\x1b[31mred\x1b[0m'": r"x := '\x1b[31mred\x1b[0m'"
+		r"y := '\e[2J'":              r"y := '\x1b[2J'"
+		r"z := '\x07bell'":           r"z := '\x07bell'"
+	})!
+}
+
 fn test_wfmt_off_on() {
 	asserts.expect_formatted({
 		'x:=1\n// w:fmt off\ny  :=  2\nz:=3\n// w:fmt on\nw:=4': 'x := 1\n// w:fmt off\ny  :=  2\nz:=3\n// w:fmt on\nw := 4'
