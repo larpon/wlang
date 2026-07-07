@@ -153,6 +153,7 @@ pub fn (mut p Parser) type() types.Type {
 			&& p.peek(1).kind == .ident && w.is_type_ident(p.peek(1).lexeme) {
 			// `<module>.<Type>`, e.g. `mem.Allocator`
 			mod_alias := type_ident.lexeme
+			p.dotted_idents[mod_alias] = true
 			p.match(.dot)
 			module_id := p.cur()
 			p.match(.ident)

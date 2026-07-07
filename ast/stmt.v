@@ -486,13 +486,12 @@ pub:
 }
 
 // `$import source [as <alias>]`
-// source: IdentExpr (stdlib) or StringExpr (relative path)
-// alias: always non-empty after parsing (defaults to module name for stdlib)
 pub struct ImportStmt {
 pub mut:
-	pos    w.Pos
-	source ExprId
-	alias  string
+	pos           w.Pos
+	source        ExprId // IdentExpr (stdlib) or StringExpr (relative path)
+	alias         string // module name or if aliased, the alias
+	is_referenced bool   // `alias` is referenced in the same file
 }
 
 // `@[<ident>(: <expr>)]`

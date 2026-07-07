@@ -1,5 +1,4 @@
 $import os
-$import mem
 
 fn main() {
 	a := context.@allocator

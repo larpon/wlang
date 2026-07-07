@@ -92,6 +92,9 @@ pub mut:
 	facts               &Facts = unsafe { nil }
 	errors              []w.WError
 	foreign_type_idents map[string]string // for `@[foreign: <lib>]`
+	// For unused import checks
+	import_stmt_ids []ast.StmtId
+	dotted_idents   map[string]bool // `<ident>.<member>` in the parsed file
 }
 
 pub fn (mut p Parser) free() {
@@ -100,6 +103,8 @@ pub fn (mut p Parser) free() {
 		p.ignore.free()
 		p.prefix_lu.free()
 		p.infix_lu.free()
+		p.import_stmt_ids.free()
+		p.dotted_idents.free()
 	}
 }
 
@@ -122,6 +127,8 @@ pub fn (mut p Parser) reset() {
 	p.facts.reset_for_pass(key: p.config.reset_key)
 	p.ast = ast.AST{}
 	p.ast.init_pools()
+	p.import_stmt_ids.clear()
+	p.dotted_idents.clear()
 	// p.errors.clear()
 }
 
@@ -292,7 +299,25 @@ pub fn (mut p Parser) parse() !ast.AST {
 		)
 	}
 
+	p.register_used_imports() // TODO: find out if this can be done *during* parsing...
+
 	return p.ast
+}
+
+// register_used_imports registers `ImportStmt` as `is_referenced` if the alias is referenced in the parsed file.
+// This helps CAT report unused imports once comptime (`$if`) resolution decides which branch is used.
+fn (mut p Parser) register_used_imports() {
+	for stmt_id in p.import_stmt_ids {
+		stmt := p.ast.stmt(stmt_id)
+		if stmt is ast.ImportStmt {
+			if stmt.alias in p.dotted_idents {
+				p.ast.set_stmt(stmt_id, ast.ImportStmt{
+					...stmt
+					is_referenced: true
+				})
+			}
+		}
+	}
 }
 
 fn (mut p Parser) depth_quirk_workaround() bool {

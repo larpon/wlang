@@ -16,4 +16,5 @@ fn helper() {
 
 fn main() {
 	helper()
+	assert math.pi > 3.0
 }

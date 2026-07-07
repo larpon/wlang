@@ -1,0 +1,4 @@
+run_file failed:
+unused_import.w:1:1: error: unused import "os"
+$import os
+~~~~~~~

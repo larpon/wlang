@@ -1525,11 +1525,13 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 					p.facts.stats.all_imports << alias
 				}
 			}
-			p.ast.make_stmt(ast.ImportStmt{
+			import_stmt_id := p.ast.make_stmt(ast.ImportStmt{
 				pos:    start_pos
 				source: source_id
 				alias:  alias
 			})
+			p.import_stmt_ids << import_stmt_id
+			import_stmt_id
 		}
 		.println, .print, .eprintln, .eprint {
 			expr_id := p.expr(.lowest)

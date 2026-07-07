@@ -1108,6 +1108,14 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 	}
 	p.next()
 
+	mut left_expr := p.ast.expr(left)
+	for left_expr is ast.GroupExpr {
+		left_expr = p.ast.expr((left_expr as ast.GroupExpr).expr)
+	}
+	if left_expr is ast.IdentExpr {
+		p.dotted_idents[(left_expr as ast.IdentExpr).value] = true
+	}
+
 	member_expr := ast.MemberExpr{
 		pos:      start_pos
 		ident:    if is_at { '@${ident.lexeme}' } else { ident.lexeme }
@@ -1130,6 +1138,7 @@ pub fn (mut p Parser) union_or_struct_init_expr() ast.ExprId {
 	if tok.kind == .ident && tok.lexeme in p.facts.stats.all_imports && p.peek(1).kind == .dot
 		&& p.peek(2).kind == .ident && w.is_type_ident(p.peek(2).lexeme) {
 		mod_ident := tok.lexeme
+		p.dotted_idents[mod_ident] = true
 		origin_scope_id = '${w.c_global_ident}.${mod_ident}'
 		if p.mode != .fmt {
 			if module_ := p.facts.modules[mod_ident] {

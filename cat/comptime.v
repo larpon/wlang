@@ -567,6 +567,19 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	import_stmt := code_ast.stmt(stmt.stmt) as ast.ImportStmt
 	alias := import_stmt.alias
 
+	// `is_referenced` is registered by the parser when `alias` is referenced in the file that also declared the import
+	if !import_stmt.is_referenced && alias != w.c_builtin_ident {
+		source_expr := code_ast.expr(import_stmt.source)
+		source := if source_expr is ast.BasicLitExpr {
+			source_expr.value
+		} else {
+			(code_ast.ident_path(import_stmt.source) or { [alias] }).join('.')
+		}
+		code_ast.error('unused import "${source}"', pos: import_stmt.pos)
+		return
+	}
+	// ... so only imports that survive comptime (`$if`) resolution should reach this point
+
 	// Detect cyclic $import using the module dependency graph.
 	// 'builtin' is excluded: include_builtin injects $import builtin into every module,
 	// so sub-modules of builtin (e.g. mem) will always reference it - not a user cycle.

@@ -1,5 +1,3 @@
-$import mem
-
 fn main() {
 	p := context.@allocator.alloc(64)
 	assert p != nil

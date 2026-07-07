@@ -16,6 +16,19 @@ $if @os.linux || mode == 1 || mode == 2 {
 	$import math
 }
 
+// avoid unused module errors
+fn __touch_import() {
+	$if @os.linux || mode == 1 || mode == 2 {
+		$if mode + 1 == 3 {
+			os.fflush(nil)
+		} $else {
+			mem.free(nil)
+		}
+	} $else $if mode == 4 {
+		println(math.pi.str())
+	}
+}
+
 // All other top-level `$if` constructs must be *expressions*, and they *must* always have an `$else` branch
 level :: $if mode > 6 {
 	mode_plus := mode + 1
