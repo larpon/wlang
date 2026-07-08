@@ -133,10 +133,17 @@ pub fn (mut m Memory) gc_mark(v bc.Value) {
 		}
 		if addr in m.blocks {
 			if addr !in m.marked {
-				m.marked[addr] = true
-				if m.blocks[addr] == c_addr_of_kind && v.as_pointer().type !in w.c_typed_primitives {
-					inner := unsafe { *(&bc.Value(voidptr(addr))) }
-					m.gc_mark(inner)
+				if m.blocks[addr] == c_addr_of_kind {
+					// `&local`/`&global` cell holds a "boxed" bc.Value, unless it is raw primitive bytes
+					m.marked[addr] = true
+					if v.as_pointer().type !in w.c_typed_primitives {
+						inner := unsafe { *(&bc.Value(voidptr(addr))) }
+						m.gc_mark(inner)
+					}
+				} else {
+					// Pointer into a "boxed" value (`&Struct{}`, `&context`, ...) or raw byte block.
+					// Mark it AND recurse its children.
+					m.gc_mark_addr(addr)
 				}
 			}
 		} else if addr in m.w_buffers {
