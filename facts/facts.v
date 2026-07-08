@@ -619,8 +619,9 @@ fn (f &Facts) resolve_nested(t types.Type, key ScopeKey, opts ResolveTypeOptions
 			mut params := []types.Parameter{cap: t.params.len}
 			for p in t.params {
 				params << types.Parameter{
-					ident: p.ident
-					type:  f.resolve_type(p.type, key, opts)
+					ident:       p.ident
+					type:        f.resolve_type(p.type, key, opts)
+					is_variadic: p.is_variadic
 				}
 			}
 			rt := if rt_inner := t.return_type {

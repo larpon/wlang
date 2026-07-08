@@ -950,10 +950,19 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		seen_variadic = seen_variadic || is_variadic
 
 		type := p.type()
+		// NOTE: Quirk: a variadic param is "seen" in the body as an array of the element type.
+		// The CAT (`bind_variadic_call`) passes a fixed-size array per call site for the actual argument, to avoid heap allocations...
+		param_type := if is_variadic {
+			types.Type(types.Array{
+				value_type: type
+			})
+		} else {
+			type
+		}
 		parameter := ast.FnParameter{
 			pos:         param_ident.pos()
 			ident:       param_ident.lexeme
-			type:        type
+			type:        param_type
 			is_variadic: is_variadic
 		}
 

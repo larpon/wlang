@@ -1228,7 +1228,18 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 					pb.write_string(', ')
 				}
 				first = false
-				pb.write_string('${p.ident} ${f.type(a, p.type)}')
+				if p.is_variadic {
+					elem := if p.type is types.Array {
+						p.type.value_type
+					} else if p.type is types.FixedArray {
+						p.type.value_type
+					} else {
+						p.type
+					}
+					pb.write_string('${p.ident} ...${f.type(a, elem)}')
+				} else {
+					pb.write_string('${p.ident} ${f.type(a, p.type)}')
+				}
 			}
 			pb.write_string(')')
 			params := pb.str()

@@ -1463,6 +1463,7 @@ fn (mut c Cat) inject_method_receivers_in_expr(mut code_ast ast.AST, expr_id ast
 					})
 				}
 			}
+			c.bind_variadic_call(mut code_ast, expr_id)
 			c.desugar_trailing_struct_syntax(mut code_ast, expr_id)
 		}
 		ast.MemberExpr {
@@ -1626,6 +1627,179 @@ fn (c &Cat) resolve_call_fn_type(code_ast &ast.AST, call ast.CallExpr) ?types.Fn
 			return none
 		}
 	}
+}
+
+// check_variadic_readonly checks for mutation of any variadic parameter.
+fn (mut c Cat) check_variadic_readonly(mut code_ast ast.AST) {
+	mut scopes := []string{}
+	mut names := []string{}
+	for i in 1 .. code_ast.exprs.len {
+		e := code_ast.exprs[i]
+		if e is ast.FnExpr {
+			for p in e.params {
+				if p.is_variadic {
+					scopes << e.scope_id()
+					names << p.ident
+				}
+			}
+		}
+	}
+	if names.len == 0 {
+		return
+	}
+	for i in 1 .. code_ast.exprs.len {
+		e := code_ast.exprs[i]
+		match e {
+			ast.InfixExpr {
+				if e.operator.kind == .left_shift {
+					left := code_ast.expr(e.left)
+					if left is ast.IdentExpr && c.ident_is_variadic(left, scopes, names) {
+						c.error_type(mut code_ast, 'cannot `<<` (push) to variadic parameter `${left.value}`, variadics are immutable',
+							pos: e.pos
+						)
+					}
+				}
+			}
+			ast.CallExpr {
+				callee := code_ast.expr(e.callee)
+				if callee is ast.MemberExpr && callee.ident in ['push', 'pop', 'insert', 'delete'] {
+					recv := code_ast.expr(callee.left)
+					if recv is ast.IdentExpr && c.ident_is_variadic(recv, scopes, names) {
+						c.error_type(mut code_ast, 'cannot call `${callee.ident}()` on variadic parameter `${recv.value}`, variadics are immutable',
+							pos: e.pos
+						)
+					}
+				}
+			}
+			ast.AssignExpr {
+				left := code_ast.expr(e.left)
+				if left is ast.IndexExpr {
+					base := code_ast.expr(left.left)
+					if base is ast.IdentExpr && c.ident_is_variadic(base, scopes, names) {
+						c.error_type(mut code_ast, 'cannot assign to an element of variadic parameter `${base.value}`, variadics are immutable',
+							pos: e.pos
+						)
+					}
+				}
+			}
+			else {}
+		}
+	}
+}
+
+// ident_is_variadic returns `true` when `id` is a variadic parameter (declared in enclosing scope).
+fn (c &Cat) ident_is_variadic(id ast.IdentExpr, scopes []string, names []string) bool {
+	for i in 0 .. names.len {
+		if id.value == names[i]
+			&& (id.scope_id == scopes[i] || id.scope_id.starts_with(scopes[i] + '.')) {
+			return true
+		}
+	}
+	return false
+}
+
+// is_optional_trailing_param returns `true` if a trailing param is optional / handled later.
+fn (c &Cat) is_optional_trailing_param(code_ast &ast.AST, ptype types.Type, key ScopeKey) bool {
+	resolved := c.facts.resolve_type(ptype, key, ptr: false, alias: true).default_type()
+	if resolved is types.Struct {
+		if decl := c.find_struct_decl(code_ast, resolved, key) {
+			return decl.attributes.has(w.c_attr_params)
+		}
+	}
+	return false
+}
+
+// arg_fills_trailing_param returns `true` if `arg` is an argument to a trailing param `ptype`.
+fn (c &Cat) arg_fills_trailing_param(code_ast &ast.AST, arg ast.ExprId, ptype types.Type, key ScopeKey) bool {
+	if code_ast.expr(arg) is ast.UnionOrStructInitExpr {
+		return true
+	}
+	at := c.infer_type_from_expr(code_ast, key, code_ast.expr(arg)) or { return false }
+	return at.unwrap_alias().ident(ptr: false) == ptype.unwrap_alias().ident(ptr: false)
+}
+
+// bind_variadic_call collects the "middle" arguments of a call to a function with a variadic param into a fixed-size array
+// So signature `fn f(rest ...int)` call `f(a, b, c)` becomes `f([3]int{a, b, c})`
+fn (mut c Cat) bind_variadic_call(mut code_ast ast.AST, expr_id ast.ExprId) {
+	call_expr := code_ast.expr(expr_id)
+	if call_expr !is ast.CallExpr {
+		return
+	}
+	call := call_expr as ast.CallExpr
+	fn_type := c.resolve_call_fn_type(code_ast, call) or { return }
+	mut vi := -1
+	for i, p in fn_type.params {
+		if p.is_variadic {
+			vi = i
+			break
+		}
+	}
+	if vi < 0 {
+		return
+	}
+	leading := vi
+	if call.args.len > leading {
+		// Idempotency
+		slot := code_ast.expr(call.args[leading])
+		if slot is ast.ArrayInitExpr && slot.is_fixed {
+			return
+		}
+	}
+
+	key := ScopeKey.from_id(call.scope_id)
+	mut trailing := 0
+	mut remaining := call.args.len - leading
+	for pi := fn_type.params.len - 1; pi > vi; pi-- {
+		if remaining <= 0 {
+			break
+		}
+		ptype := fn_type.params[pi].type
+		if c.is_optional_trailing_param(code_ast, ptype, key)
+			&& !c.arg_fills_trailing_param(code_ast, call.args[leading + remaining - 1], ptype, key) {
+			continue // omitted optional param
+		}
+		trailing++
+		remaining--
+	}
+	if call.args.len < leading + trailing {
+		// Too few arguments, let checker handle it
+		return
+	}
+	vararg_count := call.args.len - leading - trailing
+	elem_type := match fn_type.params[vi].type {
+		types.Array { fn_type.params[vi].type.value_type }
+		types.FixedArray { fn_type.params[vi].type.value_type }
+		else { fn_type.params[vi].type }
+	}
+	mut middle := []ast.ExprId{cap: vararg_count}
+	for i in leading .. leading + vararg_count {
+		middle << call.args[i]
+	}
+	arr_id := code_ast.make_expr(ast.ArrayInitExpr{
+		pos:      call.pos
+		is_fixed: true
+		exprs:    middle
+		type:     types.FixedArray{
+			value_type: elem_type
+			len:        vararg_count
+		}
+	})
+	mut new_args := []ast.ExprId{cap: leading + 1 + trailing}
+	for i in 0 .. leading {
+		new_args << call.args[i]
+	}
+	new_args << arr_id
+	for i in leading + vararg_count .. call.args.len {
+		new_args << call.args[i]
+	}
+	code_ast.set_expr(expr_id, ast.CallExpr{
+		pos:       call.pos
+		callee:    call.callee
+		args:      new_args
+		scope_id:  call.scope_id
+		or_block:  call.or_block
+		propagate: call.propagate
+	})
 }
 
 // desugar_trailing_struct_syntax desugars `f(positional, key: v)` and `f()` when the *last* fn param is a `struct`.

@@ -758,8 +758,9 @@ pub fn (fps []FnParameter) type() []types.Parameter {
 	mut params := []types.Parameter{}
 	for param in fps {
 		params << types.Parameter{
-			ident: param.ident
-			type:  param.type
+			ident:       param.ident
+			type:        param.type
+			is_variadic: param.is_variadic
 		}
 	}
 	return params

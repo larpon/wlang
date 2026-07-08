@@ -175,6 +175,10 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		c.generate_enum_cast_fns(mut code_ast) or {
 			panic('(${@FILE_LINE}) generating enum cast functions failed: ${err.msg()}')
 		}
+		c.check_variadic_readonly(mut code_ast)
+		if code_ast.has_errors() {
+			return
+		}
 		c.resolve_fixed_array_sizes(mut code_ast)
 		c.resolve_types(mut code_ast)!
 		if code_ast.has_errors() {

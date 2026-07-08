@@ -495,8 +495,9 @@ pub mut:
 
 pub struct Parameter {
 pub:
-	ident string
-	type  Type
+	ident       string
+	type        Type
+	is_variadic bool // `true` for `ident ...Type` (vararg parameter). NOTE: Quirk: `type` is a `FixedArray` of element <type>...
 }
 
 // Foreign represents type data from the `$foreign <lib> [<symbol>]` syntax.

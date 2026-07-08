@@ -673,6 +673,17 @@ fn (mut g Gen) emit_resolved_call(key string, arg_ids []ast.ExprId) string {
 fn (mut g Gen) coerce_arg(arg ast.ExprId, ptype types.Type) string {
 	pt := g.resolve_type(ptype)
 	at := g.infer(arg)
+	// A fixed-array argument, passed to a dynamic array parameter (is currently a variadic call) is passed as a "view".
+	if pt is types.Array && at is types.FixedArray {
+		elem_c := g.c_type(pt.value_type)
+		n := at.len
+		if n <= 0 {
+			// Empty var arg = an empty view. (Do not emit a zero length C fixed array (`int x[0]`))
+			return '((${c_ty_array}){ .data = (void*)0, .len = 0, .cap = 0, .elem_size = sizeof(${elem_c}) })'
+		}
+		s := g.gen_expr(arg)
+		return '((${c_ty_array}){ .data = (void*)(${s}).data, .len = ${n}, .cap = ${n}, .elem_size = sizeof(${elem_c}) })'
+	}
 	s := g.gen_expr(arg)
 	if pt.is_ref() && !at.is_ref() && !at.is_nil() {
 		return '(&(${s}))'
