@@ -133,16 +133,16 @@ fn common_parse_uint(s string, _base int, _bit_size int, error_on_non_digit bool
 	if r.err != 0 && (error_on_non_digit || error_on_high_digit) {
 		match r.err {
 			-1 {
-				return error(__str_concat('common_parse_uint: wrong base for ', s, context.@allocator))
+				return error(__str_join('common_parse_uint: wrong base for ', s, context.@allocator))
 			}
 			-2 {
-				return error(__str_concat('common_parse_uint: wrong bit size for ', s, context.@allocator))
+				return error(__str_join('common_parse_uint: wrong bit size for ', s, context.@allocator))
 			}
 			-3 {
-				return error(__str_concat('common_parse_uint: integer overflow ', s, context.@allocator))
+				return error(__str_join('common_parse_uint: integer overflow ', s, context.@allocator))
 			}
 			else {
-				return error(__str_concat('common_parse_uint: syntax error ', s, context.@allocator))
+				return error(__str_join('common_parse_uint: syntax error ', s, context.@allocator))
 			}
 		}
 	}

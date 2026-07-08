@@ -179,9 +179,10 @@ fn (mut c Cat) rewrite_string_inter(mut code_ast ast.AST) {
 		if pending != '' || parts.len == 0 {
 			parts << ast_literal(mut code_ast, .string, pending, sil.pos)
 		}
-		mut acc := parts[0]
-		for k in 1 .. parts.len {
-			acc = c.make_str_concat(mut code_ast, acc, parts[k], scope_id, sil.pos)
+		acc := if parts.len == 1 {
+			parts[0]
+		} else {
+			c.make_str_join(mut code_ast, parts, scope_id, sil.pos)
 		}
 		if acc != id {
 			code_ast.set_expr(id, code_ast.expr(acc))
@@ -268,12 +269,20 @@ fn (c &Cat) const_string_of(code_ast &ast.AST, part_id ast.ExprId, const_strs ma
 	return none
 }
 
-// make_str_concat returns a `__str_concat(left, right, context.@allocator)` call.
-fn (mut c Cat) make_str_concat(mut code_ast ast.AST, left ast.ExprId, right ast.ExprId, scope_id string, pos w.Pos) ast.ExprId {
+// make_str_join builds `__str_join([<parts>], context.@allocator)`.
+fn (mut c Cat) make_str_join(mut code_ast ast.AST, parts []ast.ExprId, scope_id string, pos w.Pos) ast.ExprId {
 	c.facts.code.has_context = true
 	alloc := c.ctx_allocator_expr(mut code_ast, scope_id, pos)
-	return ast_fn_call(mut code_ast, w.c_str_concat_fn, [left, right, alloc], scope_id,
-		pos)
+	arr := code_ast.make_expr(ast.ArrayInitExpr{
+		pos:      pos
+		is_fixed: true
+		exprs:    parts.clone()
+		type:     types.FixedArray{
+			value_type: types.c_type_string
+			len:        parts.len
+		}
+	})
+	return ast_fn_call(mut code_ast, w.c_str_join_fn, [arr, alloc], scope_id, pos)
 }
 
 // to_string_expr converts `part_id` to a `string`. The returned `bool` is `true` when a auto conversion was generated in `code_ast`.
@@ -586,7 +595,7 @@ fn (mut c Cat) struct_body_expr(recv string, ident string, fields []ast.StructFi
 		// A union's "active" field is not known at compile time...
 		return "'${amp}${ident}{...}'"
 	}
-	cc := w.c_str_concat_fn
+	cc := w.c_str_join_fn
 	mut s := "'${amp}${ident} {'"
 	for f in fields {
 		resolved0 := c.facts.resolve_type(f.type, scope_key).unwrap_alias()
@@ -601,7 +610,7 @@ fn (mut c Cat) struct_body_expr(recv string, ident string, fields []ast.StructFi
 		} else {
 			resolved0
 		}
-		// chain of `__str_concat(...)` calls
+		// chain of `__str_join(...)` calls
 		s = '${cc}(${s}, ' + "'\\n  ${f.ident}: '" + ', context.@allocator)'
 		fval := if resolved is types.String {
 			'${cc}(${cc}(\'\\\'\', ${recv}.${f.ident}, context.@allocator), \'\\\'\', context.@allocator)'
@@ -637,7 +646,7 @@ fn (mut c Cat) gen_value_array_str(mut sb strings.Builder, elem_ident string, sc
 	if c.has_user_str('[]${elem_ident}', scope_key) {
 		return
 	}
-	cc := w.c_str_concat_fn
+	cc := w.c_str_join_fn
 	elem := if elem_ident == w.c_builtin_string_ident {
 		'${cc}(${cc}(\'\\\'\', ${c_gen_recv}[i], context.@allocator), \'\\\'\', context.@allocator)'
 	} else {
@@ -657,7 +666,7 @@ fn (mut c Cat) gen_ptr_array_str(mut sb strings.Builder, ident string, scope_key
 
 // write_array_str emits an array `str()` method
 fn (mut c Cat) write_array_str(mut sb strings.Builder, receiver string, elem string) {
-	cc := w.c_str_concat_fn
+	cc := w.c_str_join_fn
 	sb.write_string('fn (${c_gen_recv} ${receiver}) ${w.c_str_method}(a ${w.c_mem_allocator}) string {\n')
 	sb.write_string("  s := '['\n")
 	sb.write_string('  i := 0\n')

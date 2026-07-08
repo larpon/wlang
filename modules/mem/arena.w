@@ -51,10 +51,10 @@ fn __arena_resize(ar &Arena, ptr &void, size u64) &void {
 
 fn __arena_oom(ar &Arena, size u64) {
 	da :: default_allocator()
-	msg := __str_concat('arena out of memory: ', ar.label, da)
-	msg = __str_concat(msg, ' failed to allocate ', da)
-	msg = __str_concat(msg, size.str(da), da)
-	msg = __str_concat(msg, ' bytes', da)
+	msg := __str_join('arena out of memory: ', ar.label, da)
+	msg = __str_join(msg, ' failed to allocate ', da)
+	msg = __str_join(msg, size.str(da), da)
+	msg = __str_join(msg, ' bytes', da)
 	panic(msg)
 }
 
@@ -150,7 +150,7 @@ fn (ar &Arena) free() {
 		ar.last_ptr = nil
 	} else {
 		// TODO: printing of Arena struct itself does not currently work because of `.str()` missing/not generated in CAT...
-		panic(__str_concat('double free of Arena: ', ptr_str(ar), context.@allocator))
+		panic(__str_join('double free of Arena: ', ptr_str(ar), context.@allocator))
 	}
 }
 

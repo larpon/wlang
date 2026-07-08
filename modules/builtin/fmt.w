@@ -30,9 +30,9 @@ fn __fmt_pad(s string, width int, left bool, fill u8, a mem.Allocator) string {
 	}
 	pad :: __fmt_repeat(fill, width - n, alloc)
 	if left {
-		return __str_concat(s, pad, alloc)
+		return __str_join(s, pad, alloc)
 	}
-	return __str_concat(pad, s, alloc)
+	return __str_join(pad, s, alloc)
 }
 
 // __fmt_digit returns the ascii digit for value `d` (0..35), upper-cased hex letters when `upper`.
@@ -60,14 +60,14 @@ fn __fmt_int(n i64, width int, left bool, zero bool, a mem.Allocator) string {
 		target :: width - sign_len
 		if int(digits.len) < target {
 			pad :: __fmt_repeat(u8(48), target - int(digits.len), alloc)
-			digits = __str_concat(pad, digits, alloc)
+			digits = __str_join(pad, digits, alloc)
 		}
 		if neg {
-			return __str_concat('-', digits, alloc)
+			return __str_join('-', digits, alloc)
 		}
 		return digits
 	}
-	body :: if neg { __str_concat('-', digits, alloc) } else { digits }
+	body :: if neg { __str_join('-', digits, alloc) } else { digits }
 	return __fmt_pad(body, width, left, u8(32), alloc)
 }
 
@@ -101,7 +101,7 @@ fn __fmt_uint(n u64, base int, upper bool, width int, left bool, zero bool, a me
 	if zero && !left {
 		if int(digits.len) < width {
 			pad :: __fmt_repeat(u8(48), width - int(digits.len), alloc)
-			digits = __str_concat(pad, digits, alloc)
+			digits = __str_join(pad, digits, alloc)
 		}
 		return digits
 	}
@@ -150,12 +150,12 @@ fn __fmt_fixed(x f64, prec int, a mem.Allocator) string {
 		pad :: prec - int(frac_str.len)
 		if pad > 0 {
 			zeros :: __fmt_repeat(u8(48), pad, alloc)
-			frac_str = __str_concat(zeros, frac_str, alloc)
+			frac_str = __str_join(zeros, frac_str, alloc)
 		}
-		res = __str_concat(__str_concat(int_str, '.', alloc), frac_str, alloc)
+		res = __str_join(__str_join(int_str, '.', alloc), frac_str, alloc)
 	}
 	if neg {
-		return __str_concat('-', res, alloc)
+		return __str_join('-', res, alloc)
 	}
 	return res
 }
@@ -191,11 +191,11 @@ fn __fmt_f64_exp(x f64, prec int, width int, left bool, a mem.Allocator) string 
 	eabs :: if exp < 0 { -exp } else { exp }
 	estr := __u64_to_str(u64(eabs), alloc)
 	if estr.len < u32(2) {
-		estr = __str_concat('0', estr, alloc)
+		estr = __str_join('0', estr, alloc)
 	}
-	body :: __str_concat(__str_concat(__str_concat(mant, 'e', alloc), esign, alloc), estr, alloc)
+	body :: __str_join(__str_join(__str_join(mant, 'e', alloc), esign, alloc), estr, alloc)
 	if neg {
-		return __fmt_pad(__str_concat('-', body, alloc), width, left, u8(32), alloc)
+		return __fmt_pad(__str_join('-', body, alloc), width, left, u8(32), alloc)
 	}
 	return __fmt_pad(body, width, left, u8(32), alloc)
 }

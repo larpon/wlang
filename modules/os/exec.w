@@ -93,9 +93,9 @@ fn __exec_cmd_rejected(cmd string) bool {
 fn __exec_prepare_cmd(cmd string, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	$if @os.windows {
-		return __str_concat(cmd, ' 2>&1', alloc)
+		return __str_join(cmd, ' 2>&1', alloc)
 	} $else {
-		return __str_concat('exec 2>&1;', cmd, alloc)
+		return __str_join('exec 2>&1;', cmd, alloc)
 	}
 }
 

@@ -147,19 +147,22 @@ fn (s string) to_lower(a mem.Allocator) string {
 	return string{str: new_str, len: n}
 }
 
-// __str_concat returns a new heap string with `b` appended to `a`. This is the runtime primitive
-// the CAT desugars string interpolation into; `+` on two strings is a checker error in W.
-fn __str_concat(a string, b string, al mem.Allocator) string {
+// __str_join concatenates all `parts` into one heap string with a single allocation.
+// NOTE: this is used for CAT desugaring of string interpolation (`'${a}${b}'`).
+fn __str_join(parts ...string, al mem.Allocator) string {
 	alloc :: __pick_allocator(al, context.@allocator)
-	alen :: int(a.len)
-	blen :: int(b.len)
-	total :: alen + blen
-	buf := alloc.alloc(u64(total + 1))
-	if alen > 0 {
-		mem.memcpy(buf, a.str, alen)
+	total := 0
+	for p in parts {
+		total = total + int(p.len)
 	}
-	if blen > 0 {
-		mem.memcpy(buf + alen, b.str, blen)
+	buf := alloc.alloc(u64(total + 1))
+	off := 0
+	for p in parts {
+		plen :: int(p.len)
+		if plen > 0 {
+			mem.memcpy(buf + off, p.str, plen)
+			off = off + plen
+		}
 	}
 	buf[total] = 0
 	return string{str: buf, len: u32(total)}
