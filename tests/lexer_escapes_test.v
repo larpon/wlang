@@ -1,8 +1,5 @@
-import w
 import w.asserts
-import w.errors
 import w.facts as _
-import w.lexer
 import w.token { Kind }
 
 fn test_token_kind_without_whitespace() {
