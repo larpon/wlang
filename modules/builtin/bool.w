@@ -5,7 +5,7 @@ $import mem
 // str returns `bool` as `string`.
 fn (b bool) str(a mem.Allocator) string {
 	if b {
-		return 'true'
+		return 'true'.clone(a)
 	}
-	return 'false'
+	return 'false'.clone(a)
 }

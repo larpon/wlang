@@ -590,12 +590,16 @@ fn (mut c Cat) gen_decls_str(mut sb strings.Builder, body []ast.StmtId, decl_ast
 	}
 }
 
-fn (mut c Cat) struct_body_expr(recv string, ident string, fields []ast.StructField, amp string, scope_key ScopeKey, is_union bool) string {
+// struct_str_body generates the body of a struct/union `str()` method.
+fn (mut c Cat) struct_str_body(recv string, ident string, fields []ast.StructField, amp string, scope_key ScopeKey, is_union bool) string {
 	if is_union {
 		// A union's "active" field is not known at compile time...
-		return "'${amp}${ident}{...}'"
+		return "  return '${amp}${ident}{...}'\n"
 	}
-	mut parts := ["'${amp}${ident} {'"]
+	mut sb := strings.new_builder(256)
+	defer { unsafe { sb.free() } }
+	sb.write_string('  __b := __sb_new(context.${w.c_at_allocator_key})\n')
+	sb.write_string("  __sb_write(&__b, '${amp}${ident} {')\n")
 	for f in fields {
 		resolved0 := c.facts.resolve_type(f.type, scope_key).unwrap_alias()
 
@@ -609,73 +613,83 @@ fn (mut c Cat) struct_body_expr(recv string, ident string, fields []ast.StructFi
 		} else {
 			resolved0
 		}
-		parts << "'\\n  ${f.ident}: '"
+		sb.write_string("  __sb_write(&__b, '\\n  ${f.ident}: ')\n")
 		if resolved is types.String {
-			parts << "'\\''" // opening quote
-			parts << '${recv}.${f.ident}'
-			parts << "'\\''" // closing quote
+			sb.write_string("  __sb_write(&__b, '\\'')\n") // opening quote
+			sb.write_string('  __sb_write(&__b, ${recv}.${f.ident})\n')
+			sb.write_string("  __sb_write(&__b, '\\'')\n") // closing quote
 		} else if resolved is types.FnType {
-			parts << "'<fn>'" // TODO: should print... what exactly?
+			sb.write_string("  __sb_write(&__b, '<fn>')\n") // TODO: should print... what exactly?
 		} else if f.type.is_ref() || resolved.is_ref() || resolved.is_void() {
-			parts << "'<ptr>'" // TODO: should print... what exactly? If W type and known it should be nested?
+			sb.write_string("  __sb_write(&__b, '<ptr>')\n") // TODO: nested pointer printing?
 		} else {
-			parts << '${recv}.${f.ident}.${w.c_str_method}(context.@allocator)'
+			// A value field's `str()` allocates a temp string, so write it, then free it
+			sb.write_string('  __sb_write_and_free(&__b, ${recv}.${f.ident}.${w.c_str_method}(context.${w.c_at_allocator_key}))\n')
 		}
 	}
-	parts << "'\\n}'"
-	return '${w.c_join_fn}(${parts.join(', ')}, context.@allocator)'
+	sb.write_string("  __sb_write(&__b, '\\n}')\n")
+	sb.write_string('  __r := __sb_finish(&__b, context.${w.c_at_allocator_key})\n')
+	sb.write_string('  __sb_free(&__b)\n')
+	sb.write_string('  return __r\n')
+	return sb.str()
 }
 
 fn (mut c Cat) gen_struct_str(mut sb strings.Builder, ident string, fields []ast.StructField, scope_key ScopeKey, is_union bool) {
 	if c.has_user_str(ident, scope_key) {
 		return
 	}
-	sb.write_string('fn (${c_gen_recv} ${ident}) ${w.c_str_method}(a ${w.c_mem_allocator}) string {\n  return ')
-	sb.write_string(c.struct_body_expr(c_gen_recv, ident, fields, '', scope_key, is_union))
-	sb.write_string('\n}\n')
+	sb.write_string('fn (${c_gen_recv} ${ident}) ${w.c_str_method}(a ${w.c_mem_allocator}) string {\n')
+	sb.write_string(c.struct_str_body(c_gen_recv, ident, fields, '', scope_key, is_union))
+	sb.write_string('}\n')
 }
 
 fn (mut c Cat) gen_ptr_struct_str(mut sb strings.Builder, ident string, fields []ast.StructField, scope_key ScopeKey, is_union bool) {
-	sb.write_string('fn ${c_ptr_str_prefix}${ident}(${c_gen_recv} &${ident}, a ${w.c_mem_allocator}) string {\n  return ')
-	sb.write_string(c.struct_body_expr(c_gen_recv, ident, fields, '&', scope_key, is_union))
-	sb.write_string('\n}\n')
+	sb.write_string('fn ${c_ptr_str_prefix}${ident}(${c_gen_recv} &${ident}, a ${w.c_mem_allocator}) string {\n')
+	sb.write_string(c.struct_str_body(c_gen_recv, ident, fields, '&', scope_key, is_union))
+	sb.write_string('}\n')
 }
 
 fn (mut c Cat) gen_value_array_str(mut sb strings.Builder, elem_ident string, scope_key ScopeKey) {
 	if c.has_user_str('[]${elem_ident}', scope_key) {
 		return
 	}
-	elem := if elem_ident == w.c_builtin_string_ident {
-		'${w.c_join_fn}(\'\\\'\', ${c_gen_recv}[i], \'\\\'\', context.@allocator)'
+	if elem_ident == w.c_builtin_string_ident {
+		c.write_array_str(mut sb, '[]${elem_ident}', '${c_gen_recv}[i]', true)
 	} else {
-		'${c_gen_recv}[i].${w.c_str_method}(context.@allocator)'
+		c.write_array_str(mut sb, '[]${elem_ident}', '${c_gen_recv}[i].${w.c_str_method}(context.${w.c_at_allocator_key})',
+			false)
 	}
-	c.write_array_str(mut sb, '[]${elem_ident}', elem)
 }
 
 fn (mut c Cat) gen_ptr_array_str(mut sb strings.Builder, ident string, scope_key ScopeKey) {
 	if c.has_user_str('[]&${ident}', scope_key) {
 		return
 	}
-	// __wstr_ptr_Ident(it[i], context.@allocator)
-	elem := '${c_ptr_str_prefix}${ident}(${c_gen_recv}[i], context.@allocator)'
-	c.write_array_str(mut sb, '[]&${ident}', elem)
+	c.write_array_str(mut sb, '[]&${ident}', '${c_ptr_str_prefix}${ident}(${c_gen_recv}[i], context.${w.c_at_allocator_key})',
+		false)
 }
 
 // write_array_str emits an array `str()` method.
-//
-// TODO: make this not allocate anyhting. Could it maybe be `s :[<size>]<type>= ...` or similar??
-fn (mut c Cat) write_array_str(mut sb strings.Builder, receiver string, elem string) {
-	cc := w.c_join_fn
+fn (mut c Cat) write_array_str(mut sb strings.Builder, receiver string, elem string, borrowed_string bool) {
 	sb.write_string('fn (${c_gen_recv} ${receiver}) ${w.c_str_method}(a ${w.c_mem_allocator}) string {\n')
-	sb.write_string("  s := '['\n")
+	sb.write_string('  __b := __sb_new(context.${w.c_at_allocator_key})\n')
+	sb.write_string("  __sb_write(&__b, '[')\n")
 	sb.write_string('  i := 0\n')
 	sb.write_string('  for i < ${c_gen_recv}.len {\n')
-	sb.write_string("    if i > 0 { s = ${cc}(s, ', ', context.@allocator) }\n")
-	sb.write_string('    s = ${cc}(s, ${elem}, context.@allocator)\n')
+	sb.write_string("    if i > 0 { __sb_write(&__b, ', ') }\n")
+	if borrowed_string {
+		sb.write_string("    __sb_write(&__b, '\\'')\n")
+		sb.write_string('    __sb_write(&__b, ${elem})\n')
+		sb.write_string("    __sb_write(&__b, '\\'')\n")
+	} else {
+		sb.write_string('    __sb_write_and_free(&__b, ${elem})\n')
+	}
 	sb.write_string('    i = i + 1\n')
 	sb.write_string('  }\n')
-	sb.write_string("  return ${cc}(s, ']', context.@allocator)\n}\n")
+	sb.write_string("  __sb_write(&__b, ']')\n")
+	sb.write_string('  __r := __sb_finish(&__b, context.${w.c_at_allocator_key})\n')
+	sb.write_string('  __sb_free(&__b)\n')
+	sb.write_string('  return __r\n}\n')
 }
 
 fn (mut c Cat) gen_enum_str(mut sb strings.Builder, decl ast.EnumDeclStmt, scope_key ScopeKey) {
@@ -684,7 +698,8 @@ fn (mut c Cat) gen_enum_str(mut sb strings.Builder, decl ast.EnumDeclStmt, scope
 	}
 	sb.write_string('fn (${c_gen_recv} ${decl.ident}) ${w.c_str_method}(a ${w.c_mem_allocator}) string {\n')
 	for f in decl.fields {
-		sb.write_string('  if ${c_gen_recv} == ${decl.ident}.${f.ident} { return \'.${f.ident}\' }\n')
+		// Return a heap copy so the result is owned like every other `str()` (freeable by the caller).
+		sb.write_string('  if ${c_gen_recv} == ${decl.ident}.${f.ident} { return \'.${f.ident}\'.clone(a) }\n')
 	}
 	sb.write_string("  panic('unknown enum branch auto `.str()`, this should never happen')\n}\n")
 }

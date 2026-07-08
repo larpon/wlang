@@ -235,3 +235,19 @@ fn default_temp_allocator() Allocator {
 		}
 	}
 }
+
+// __free_temp_allocator releases the default temp arena behind `a`.
+fn __free_temp_allocator(a Allocator) {
+	if a.on_alloc != __temp_allocator_proc {
+		return
+	}
+	ar :: &Arena(a.user_data)
+	if ar.base != nil {
+		ar.arena_allocator.free(ar.base)
+		ar.base = nil
+	}
+	$if @backend.c {
+		// `new_temp_arena` mallocs the `Arena` struct itself on the C backend...
+		free(&void(ar))
+	}
+}

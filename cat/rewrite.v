@@ -1696,6 +1696,11 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 			})
 		})
 		facts.update_usage(w.c_main_fn_scope, w.c_main_fn_scope_id, references: 1, rt_calls: 1)
+
+		// Free the default `context.temp_allocator` arena when the program returns.
+		if facts.code.has_context {
+			c.emit_free_temp_allocator(mut code_ast)
+		}
 	} else {
 		// script mode (has no `fn main()`)
 
@@ -1823,6 +1828,35 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 
 // TODO: make genralized way for the CAT generate `AST` nodes from code snippets? I.e. spin up a lexer and parser
 // with separate facts? Maybe put in a cat/gen.v file?
+
+// emit_free_temp_allocator appends `mem.__free_temp_allocator(context.temp_allocator)`.
+fn (mut c Cat) emit_free_temp_allocator(mut code_ast ast.AST) {
+	mem_ref := code_ast.make_expr(ast.IdentExpr{
+		value:    w.c_mem_module
+		scope_id: code_ast.scope_id
+	})
+	callee := code_ast.make_expr(ast.MemberExpr{
+		left:     mem_ref
+		ident:    '__free_temp_allocator'
+		scope_id: code_ast.scope_id
+	})
+	arg := code_ast.make_expr(ast.MemberExpr{
+		left:     code_ast.make_expr(ast.ContextExpr{})
+		ident:    'temp_allocator'
+		scope_id: code_ast.scope_id
+	})
+	code_ast.body << code_ast.make_stmt(ast.ExprStmt{
+		expr: code_ast.make_expr(ast.CallExpr{
+			callee:   callee
+			args:     [arg]
+			scope_id: code_ast.scope_id
+		})
+	})
+	c.facts.update_usage(w.c_mem_scope_id, '${w.c_mem_scope_id}.__free_temp_allocator',
+		references: 1
+		rt_calls:   1
+	)
+}
 
 // make_context_init_stmt generates `context = context{...}` with every field of `struct context` populated.
 fn (c &Cat) make_context_init_stmt(mut code_ast ast.AST, scope_id string) ast.StmtId {

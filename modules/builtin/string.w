@@ -174,6 +174,85 @@ fn join(parts ...string, a mem.Allocator) string {
 	return __str_join(parts, a)
 }
 
+// StrBuilder is a small growable byte buffer the CAT uses to build strings for generated `str()` methods.
+// Done like this to avoid `strings` import. Free it with the `__sb_free()` function when done.
+struct StrBuilder {
+	data      &u8
+	len       int
+	cap       int
+	allocator mem.Allocator
+}
+
+// __sb_new returns an empty builder.
+fn __sb_new(a mem.Allocator) StrBuilder {
+	alloc :: __pick_allocator(a, context.@allocator)
+	return StrBuilder{
+		data:      nil
+		len:       0
+		cap:       0
+		allocator: alloc
+	}
+}
+
+// __sb_ensure ensures the builder's capacity has space for at least `extra` bytes.
+fn __sb_ensure(b &StrBuilder, extra int) {
+	need :: b.len + extra
+	if b.cap >= need {
+		return
+	}
+	new_cap := if b.cap > 0 { b.cap } else { 16 }
+	for new_cap < need {
+		new_cap = new_cap * 2
+	}
+	new_data := &u8(b.allocator.alloc(u64(new_cap)))
+	if b.data != nil {
+		if b.len > 0 {
+			mem.memcpy(new_data, b.data, isize(b.len))
+		}
+		b.allocator.free(b.data)
+	}
+	b.data = new_data
+	b.cap = new_cap
+}
+
+// __sb_write appends the bytes of `s` to the builder.
+fn __sb_write(b &StrBuilder, s string) {
+	n :: int(s.len)
+	if n == 0 {
+		return
+	}
+	__sb_ensure(b, n)
+	mem.memcpy(b.data + b.len, s.str, isize(n))
+	b.len = b.len + n
+}
+
+// __sb_write_and_free appends the bytes of `s`, then frees `s` via the builder's own allocator.
+fn __sb_write_and_free(b &StrBuilder, s string) {
+	__sb_write(b, s)
+	b.allocator.free(s.str)
+}
+
+// __sb_finish returns the builder's bytes as a NUL-terminated string allocated via `a`.
+fn __sb_finish(b &StrBuilder, a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	buf := alloc.alloc(u64(b.len + 1))
+	if b.len > 0 {
+		mem.memcpy(buf, b.data, isize(b.len))
+	}
+	buf[b.len] = 0
+	return string{str: buf, len: u32(b.len)}
+}
+
+// __sb_free releases the builder's backing buffer.
+fn __sb_free(b &StrBuilder) {
+	if b.data != nil {
+		b.allocator.free(b.data)
+		b.data = nil
+		b.len = 0
+		b.cap = 0
+	}
+}
+
 // repeat returns a heap string of `s` concatenated `count` times.
 fn (s string) repeat(count int, a mem.Allocator) string {
 	n := int(s.len)

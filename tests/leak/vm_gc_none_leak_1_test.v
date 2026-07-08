@@ -12,7 +12,7 @@ struct LeakTest {
 // NOTE: max_rss_kb covers V internal and W VM implementation -leaks when `-gc none` is passed.
 // (For example when W internal/builtin things are added. This grew ~3 MB then string interpolation and the `__str_concat` builtin were added)
 // (tolerance covers V compile/runtime leaks/overhead and comptime allocations under `-gc none`)
-const tolerance = 60
+const tolerance = 72
 
 const c_tests = [
 	LeakTest{

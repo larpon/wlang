@@ -320,21 +320,21 @@ fn dec_digits(n u64) int {
 	}
 }
 
-fn __get_string_special(neg bool, exp_zero bool, mant_zero bool) string {
+fn __get_string_special(neg bool, exp_zero bool, mant_zero bool, a mem.Allocator) string {
 	if !mant_zero {
-		return 'nan'
+		return 'nan'.clone(a)
 	}
 	if !exp_zero {
 		if neg {
-			return '-inf'
+			return '-inf'.clone(a)
 		} else {
-			return '+inf'
+			return '+inf'.clone(a)
 		}
 	}
 	if neg {
-		return '-0e+00'
+		return '-0e+00'.clone(a)
 	}
-	return '0e+00'
+	return '0e+00'.clone(a)
 }
 
 fn (d Dec64) __get_string_64(neg bool, i_n_digit int, i_pad_digit int, a mem.Allocator) string {
@@ -831,7 +831,7 @@ fn f64_to_str(f f64, n_digit int, a mem.Allocator) string {
 
 	// Exit early for easy cases.
 	if exp == u64(maxexp64) || (exp == 0 && mant == 0) {
-		return __get_string_special(neg, exp == 0, mant == 0)
+		return __get_string_special(neg, exp == 0, mant == 0, a)
 	}
 
 	res :: __f64_to_decimal_exact_int(mant, exp)
@@ -852,7 +852,7 @@ fn f32_to_str(f f32, n_digit int, a mem.Allocator) string {
 
 	// Exit early for easy cases.
 	if exp == u32(maxexp32) || (exp == 0 && mant == 0) {
-		return __get_string_special(neg, exp == 0, mant == 0)
+		return __get_string_special(neg, exp == 0, mant == 0, a)
 	}
 
 	res :: __f32_to_decimal_exact_int(mant, exp)
@@ -867,7 +867,7 @@ fn f32_to_str(f f32, n_digit int, a mem.Allocator) string {
 fn fxx_to_str_l_parse(s string, a mem.Allocator) string {
 	// check for +inf -inf Nan
 	if s.len > 2 && (s.str[0] == u8(`n`) || s.str[1] == u8(`i`)) {
-		return s
+		return s.clone(a)
 	}
 
 	sgn := 1
@@ -902,7 +902,7 @@ fn fxx_to_str_l_parse(s string, a mem.Allocator) string {
 			i++
 			break
 		} else {
-			return 'Float conversion error!!'
+			return 'Float conversion error!!'.clone(a)
 		}
 	}
 	b[i1] = 0
@@ -988,16 +988,20 @@ fn fxx_to_str_l_parse(s string, a mem.Allocator) string {
 	return string{str: res, len: u32(r_i)}
 }
 
-// f64_to_str_l returns `f` as a decimal-notation `string` (max 18 digits after the dot).
+// f64_to_str_l returns `f` as a decimal notation `string` (max 18 digits after the dot).
 fn f64_to_str_l(f f64, a mem.Allocator) string {
 	s :: f64_to_str(f, 18, a)
-	return fxx_to_str_l_parse(s, a)
+	r :: fxx_to_str_l_parse(s, a)
+	a.free(s.str) // free the intermediate scientific notation string
+	return r
 }
 
 // f32_to_str_l returns `f` as a decimal-notation `string` (max 8 digits after the dot).
 fn f32_to_str_l(f f32, a mem.Allocator) string {
 	s :: f32_to_str(f, 8, a)
-	return fxx_to_str_l_parse(s, a)
+	r :: fxx_to_str_l_parse(s, a)
+	a.free(s.str) // free the intermediate scientific notation string
+	return r
 }
 
 // ftoa_64 returns `f` in scientific notation with max 17 digits after the dot.
@@ -1014,10 +1018,10 @@ fn ftoa_32(f f32, a mem.Allocator) string {
 fn f64_str(f f64, a mem.Allocator) string {
 	bits :: __f64_bits(f)
 	if bits == double_minus_zero {
-		return '-0.0'
+		return '-0.0'.clone(a)
 	}
 	if bits == double_plus_zero {
-		return '0.0'
+		return '0.0'.clone(a)
 	}
 	abs_n :: __f64_abs(f)
 	if abs_n >= 0.0001 && abs_n < 1.0e6 {
@@ -1030,10 +1034,10 @@ fn f64_str(f f64, a mem.Allocator) string {
 fn f32_str(f f32, a mem.Allocator) string {
 	bits :: __f32_bits(f)
 	if bits == single_minus_zero {
-		return '-0.0'
+		return '-0.0'.clone(a)
 	}
 	if bits == single_plus_zero {
-		return '0.0'
+		return '0.0'.clone(a)
 	}
 	abs_n :: __f32_abs(f)
 	if abs_n >= f32(0.0001) && abs_n < f32(1.0e6) {
