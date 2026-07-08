@@ -460,16 +460,44 @@ pub fn (expected Type) accepts_untyped(kind w.Type) bool {
 // default_type returns the typed form of, a maybe untyped, `t`.
 // Untyped primitives become their typed default(s).
 pub fn (t Type) default_type() Type {
-	if t is Primitive {
-		return match t.type {
-			.untyped_int { Type(primitive(.int)) }
-			.untyped_float { Type(primitive(.f64)) }
-			.untyped_bool { Type(primitive(.bool)) }
-			.untyped_rune { c_type_rune }
-			else { t }
+	match t {
+		Primitive {
+			return match t.type {
+				.untyped_int { Type(primitive(.int)) }
+				.untyped_float { Type(primitive(.f64)) }
+				.untyped_bool { Type(primitive(.bool)) }
+				.untyped_rune { c_type_rune }
+				else { t }
+			}
+		}
+		// `[]untyped int` -> `[]int`
+		// `#[int][]untyped int` -> `#[int][]int`
+		// etc.
+		Array {
+			return Type(Array{
+				value_type: t.value_type.default_type()
+				refs:       t.refs
+			})
+		}
+		FixedArray {
+			return Type(FixedArray{
+				value_type: t.value_type.default_type()
+				len:        t.len
+				len_expr:   t.len_expr
+				refs:       t.refs
+			})
+		}
+		Map {
+			return Type(Map{
+				key_type:   t.key_type.default_type()
+				value_type: t.value_type.default_type()
+				refs:       t.refs
+			})
+		}
+		else {
+			return t
 		}
 	}
-	return t
 }
 
 pub fn (p Primitive) as_type() Type {
