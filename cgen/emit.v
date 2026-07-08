@@ -532,6 +532,11 @@ fn (mut g Gen) gen_decl_stmt(mut b strings.Builder, s ast.DeclStmt) {
 	if !t.is_unknown() {
 		g.local_types[s.ident] = t
 	}
+	base_t := t.unwrap_alias().with_refs(0)
+	if val is ast.IdentExpr && g.ref_params[val.value]
+		&& (base_t is types.Map || base_t is types.Array) {
+		g.ref_params[s.ident] = true
+	}
 	// TODO: fix this, or add error W allows re`:=` of a name in the same scope. Should NOT reuse the existing C variable
 	already := g.is_declared(name)
 	if s.value == ast.c_nothing {

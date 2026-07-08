@@ -2,7 +2,7 @@ import os
 import w.build
 
 const c_examples = ['leak_str_join_default', 'leak_str_join_arena', 'leak_array_str_arena',
-	'leak_arguments_arena', 'leak_composite_str_default']
+	'leak_arguments_arena', 'leak_composite_str_default', 'leak_map_str_arena']
 
 fn asan_available() bool {
 	if os.execute('gcc -v').exit_code != 0 {

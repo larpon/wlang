@@ -508,6 +508,11 @@ fn (mut c Cat) generate_str_methods(mut code_ast ast.AST) ! {
 	// `[]string` (string elements are quoted in `gen_value_array_str`)
 	c.gen_value_array_str(mut sb, w.c_builtin_string_ident, scope_key)
 
+	// TODO: move to gen_map_kv_str...
+	for _, mtype in c.collect_map_str_types(code_ast, scope_key) {
+		c.gen_map_str(mut sb, mtype, scope_key)
+	}
+
 	c.gen_decls_str(mut sb, code_ast.body, code_ast, scope_key)
 
 	source := sb.str()
@@ -693,6 +698,81 @@ fn (mut c Cat) write_array_str(mut sb strings.Builder, receiver string, elem str
 	sb.write_string('  __r := __sb_finish(&__b, context.${w.c_at_allocator_key})\n')
 	sb.write_string('  __sb_free(&__b)\n')
 	sb.write_string('  return __r\n}\n')
+}
+
+// write_map_str emits a `#[K]V` map `str()` method (format `#{k: v, ...}`).
+fn (mut c Cat) write_map_str(mut sb strings.Builder, key_ident string, value_ident string, key_is_str bool, val_is_str bool, scope_key ScopeKey) {
+	sb.write_string('fn (${c_gen_recv} #[${key_ident}]${value_ident}) ${w.c_str_method}(a ${w.c_mem_allocator}) string {\n')
+	sb.write_string('  __b := __sb_new(context.${w.c_at_allocator_key})\n')
+	sb.write_string("  __sb_write(&__b, '#{')\n")
+	sb.write_string('  __first := true\n')
+	sb.write_string('  for __k, __v in ${c_gen_recv} {\n')
+	sb.write_string("    if !__first { __sb_write(&__b, ', ') }\n")
+	sb.write_string('    __first = false\n')
+	c.write_map_str_elem(mut sb, '__k', key_is_str)
+	sb.write_string("    __sb_write(&__b, ': ')\n")
+	c.write_map_str_elem(mut sb, '__v', val_is_str)
+	sb.write_string('  }\n')
+	sb.write_string("  __sb_write(&__b, '}')\n")
+	sb.write_string('  __r := __sb_finish(&__b, context.${w.c_at_allocator_key})\n')
+	sb.write_string('  __sb_free(&__b)\n')
+	sb.write_string('  return __r\n}\n')
+}
+
+// write_map_str_elem writes one map key or value into the builder.
+fn (mut c Cat) write_map_str_elem(mut sb strings.Builder, ident string, is_str bool) {
+	if is_str {
+		sb.write_string("    __sb_write(&__b, '\\'')\n")
+		sb.write_string('    __sb_write(&__b, ${ident})\n')
+		sb.write_string("    __sb_write(&__b, '\\'')\n")
+	} else {
+		sb.write_string('    __sb_write_and_free(&__b, ${ident}.${w.c_str_method}(context.${w.c_at_allocator_key}))\n')
+	}
+}
+
+// gen_map_str emits the `str()` method for a concrete `#[K]V` map type.
+fn (mut c Cat) gen_map_str(mut sb strings.Builder, mtype types.Map, scope_key ScopeKey) {
+	if c.has_user_str(mtype.ident(), scope_key) {
+		return
+	}
+	key_ident := mtype.key_type.ident(ptr: false)
+	value_ident := mtype.value_type.ident(ptr: false)
+	key_is_str := c.facts.resolve_type(mtype.key_type, scope_key, alias: true).unwrap_alias() is types.String
+	val_is_str := c.facts.resolve_type(mtype.value_type, scope_key, alias: true).unwrap_alias() is types.String
+	c.write_map_str(mut sb, key_ident, value_ident, key_is_str, val_is_str, scope_key)
+}
+
+// is_simple_str_type returns `true` for a primitive or string type (a map key/value that has a generated `str()`).
+fn is_simple_str_type(t types.Type) bool {
+	base := t.unwrap_alias().with_refs(0)
+	return base is types.Primitive || base is types.String
+}
+
+// collect_map_str_types returns the distinct map types in `code_ast`.
+fn (mut c Cat) collect_map_str_types(code_ast &ast.AST, scope_key ScopeKey) map[string]types.Map {
+	mut out := map[string]types.Map{}
+	for i in 1 .. code_ast.exprs.len {
+		id := ast.ExprId(i)
+		e := code_ast.expr(id)
+		key := if s := c.expr_scope_id(code_ast, id) { ScopeKey.from_id(s) } else { scope_key }
+		t := c.infer_type_from_expr(code_ast, key, e) or { continue }
+		resolved := c.facts.resolve_type(t, key, alias: true, ptr: false)
+		if resolved is types.Map {
+			kc := c.map_concrete(resolved.key_type, key)
+			vc := c.map_concrete(resolved.value_type, key)
+			// Only primitive/string keys and values get a generated `str()`. Struct values fail
+			// the Deferred type check, and array/nested-map values would nest a broken `str()`.
+			if !is_simple_str_type(kc) || !is_simple_str_type(vc) {
+				continue
+			}
+			mtype := types.Map{
+				key_type:   kc
+				value_type: vc
+			}
+			out[mtype.ident()] = mtype
+		}
+	}
+	return out
 }
 
 fn (mut c Cat) gen_enum_str(mut sb strings.Builder, decl ast.EnumDeclStmt, scope_key ScopeKey) {
