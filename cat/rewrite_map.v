@@ -409,9 +409,19 @@ fn (mut c Cat) normalize_map_index_base(mut code_ast ast.AST, mut stmts []ast.St
 	return new_idx
 }
 
-// map_concrete resolves `t` (aliases) and lowers untyped primitives to their default concrete type.
+// map_concrete resolves `t` (aliases + Deferred) and resolves untyped primitives to their default type.
 fn (c &Cat) map_concrete(t types.Type, key ScopeKey) types.Type {
-	rt := c.facts.resolve_type(t, key, alias: true, ptr: false)
+	rt0 := c.facts.resolve_type(t, key, alias: true, ptr: false)
+	rt := if rt0 is types.Deferred {
+		type_opt, _ := c.facts.find_type(rt0.ident, ScopeKey.from_id(rt0.scope_id))
+		if ft := type_opt {
+			c.facts.resolve_type(ft, key, alias: true, ptr: false)
+		} else {
+			rt0
+		}
+	} else {
+		rt0
+	}
 	if rt is types.Primitive {
 		return match rt.type {
 			.untyped_int { types.Type(types.primitive(.int)) }

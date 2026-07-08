@@ -1154,6 +1154,13 @@ fn (c &Cat) deferred_to_ref(t types.Type, from_key ScopeKey) types.Type {
 			refs:       t.refs
 		}
 	}
+	if t is types.Map {
+		return types.Map{
+			key_type:   c.deferred_to_ref(t.key_type, from_key)
+			value_type: c.deferred_to_ref(t.value_type, from_key)
+			refs:       t.refs
+		}
+	}
 	return t
 }
 
