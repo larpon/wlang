@@ -746,51 +746,11 @@ fn (mut p Parser) fn_expr_starts_method_receiver() bool {
 	if recv_ident.kind != .ident {
 		return false
 	}
-	mut tok, mut idx := p.peek_over(1, ri)
-	for tok.kind == .amp {
-		tok, idx = p.peek_over(1, idx)
+	_, mut idx, ok := p.scan_receiver_type(ri)
+	if !ok {
+		return false
 	}
-	if tok.kind == .hash {
-		// Map receiver `#[K]V`: skip `#`, scan the `[K]` bracket group (supports nested
-		// brackets), then land on the (single-token) value type, mirroring the array case below.
-		tok, idx = p.peek_over(1, idx) // `#` -> `[`
-		if tok.kind != .lsbr {
-			return false
-		}
-		mut depth := 1
-		for depth > 0 {
-			tok, idx = p.peek_over(1, idx)
-			match tok.kind {
-				.lsbr { depth++ }
-				.rsbr { depth-- }
-				.eof { return false }
-				else {}
-			}
-		}
-		tok, idx = p.peek_over(1, idx)
-		// `#[K]&V` / `#[K]&&V` / ...
-		for tok.kind == .amp {
-			tok, idx = p.peek_over(1, idx)
-		}
-	} else if tok.kind == .lsbr {
-		// NOTE: this is a workaround for fixed-size array receivers:
-		// Scan to the matching `]` (skip any length expression, support nested brackets).
-		mut depth := 1
-		for depth > 0 {
-			tok, idx = p.peek_over(1, idx)
-			match tok.kind {
-				.lsbr { depth++ }
-				.rsbr { depth-- }
-				.eof { return false }
-				else {}
-			}
-		}
-		tok, idx = p.peek_over(1, idx)
-		// `[]&T` / `[]&&T` / ...
-		for tok.kind == .amp {
-			tok, idx = p.peek_over(1, idx)
-		}
-	}
+	mut tok := token.Token{}
 	tok, idx = p.peek_over(1, idx)
 	if tok.kind != .rpar {
 		return false
@@ -801,6 +761,46 @@ fn (mut p Parser) fn_expr_starts_method_receiver() bool {
 	}
 	tok, _ = p.peek_over(1, idx)
 	return tok.kind == .lpar
+}
+
+fn (p &Parser) scan_receiver_type(idx int) (token.Token, int, bool) {
+	mut tok, mut i := p.peek_over(1, idx)
+	for tok.kind == .amp {
+		tok, i = p.peek_over(1, i)
+	}
+	if tok.kind == .hash {
+		// Map `#[K]V`: skip `#`, scan the `[K]` brackets then the value type
+		tok, i = p.peek_over(1, i) // `#` -> `[`
+		if tok.kind != .lsbr {
+			return token.eof(), i, false
+		}
+		mut depth := 1
+		for depth > 0 {
+			tok, i = p.peek_over(1, i)
+			match tok.kind {
+				.lsbr { depth++ }
+				.rsbr { depth-- }
+				.eof { return token.eof(), i, false }
+				else {}
+			}
+		}
+		return p.scan_receiver_type(i)
+	} else if tok.kind == .lsbr {
+		// Array `[]T` / fixed `[N]T` scan to the matching `]` then the element type
+		mut depth := 1
+		for depth > 0 {
+			tok, i = p.peek_over(1, i)
+			match tok.kind {
+				.lsbr { depth++ }
+				.rsbr { depth-- }
+				.eof { return token.eof(), i, false }
+				else {}
+			}
+		}
+		return p.scan_receiver_type(i)
+	}
+	// single-token base type (primitive/struct ident)
+	return tok, i, true
 }
 
 // fn_expr parses code like `fn <(r Receiver)> <ident>(<parameter,>?) <{block stmt}>`

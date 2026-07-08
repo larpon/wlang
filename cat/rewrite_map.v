@@ -431,6 +431,19 @@ fn (c &Cat) map_concrete(t types.Type, key ScopeKey) types.Type {
 			else { rt }
 		}
 	}
+	if rt is types.Array {
+		return types.Array{
+			value_type: c.map_concrete(rt.value_type, key)
+			refs:       rt.refs
+		}
+	}
+	if rt is types.Map {
+		return types.Map{
+			key_type:   c.map_concrete(rt.key_type, key)
+			value_type: c.map_concrete(rt.value_type, key)
+			refs:       rt.refs
+		}
+	}
 	return rt
 }
 
