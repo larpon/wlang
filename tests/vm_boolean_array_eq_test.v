@@ -1,5 +1,5 @@
-import w.asserts
-import w.bytecode
+// import w.asserts
+// import w.bytecode
 import w.vm
 
 const m = &vm.Memory{}
