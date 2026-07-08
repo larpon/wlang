@@ -17,6 +17,8 @@ struct timespec {
 
 fn c_clock_gettime(clk int, ts &timespec) int $foreign libc 'clock_gettime'
 
+fn c_nanosleep(req &timespec, rem &timespec) int $foreign libc 'nanosleep'
+
 // c_clock_monotonic is the `CLOCK_MONOTONIC` id (`1` on Linux, `6` on macOS).
 c_clock_monotonic :: $if @os.macos {
 	6
@@ -69,6 +71,20 @@ fn (d Duration) debug(a mem.Allocator) string {
 	return '${d.seconds()}s'
 }
 
+// sleep pauses execution for `duration` (nanosecond resolution).
+fn sleep(duration Duration) {
+	n := i64(duration)
+	if n <= 0 {
+		return
+	}
+	req := timespec{
+		tv_sec:  n / second
+		tv_nsec: n % second
+	}
+	rem := timespec{}
+	c_nanosleep(&req, &rem)
+}
+
 // sys_mono_now returns a monotonically increasing time in nanoseconds.
 fn sys_mono_now() u64 {
 	ts := timespec{}
@@ -79,44 +95,57 @@ fn sys_mono_now() u64 {
 // StopWatch measures elapsed time between `start` and `stop`/`elapsed`.
 struct StopWatch {
 	elapsed_ns u64
-	start      u64
-	end        u64
+	start_ns   u64
+	end_ns     u64
 }
 
 // new_stopwatch returns a `StopWatch` started at the current monotonic time.
 fn new_stopwatch() StopWatch {
 	return StopWatch{
 		elapsed_ns: 0
-		start:      sys_mono_now()
-		end:        0
+		start_ns:   sys_mono_now()
+		end_ns:     0
 	}
 }
 
 // start (re)starts the stopwatch, keeping any accumulated `elapsed_ns`.
 fn (sw &StopWatch) start() {
-	sw.start = sys_mono_now()
-	sw.end = 0
+	sw.start_ns = sys_mono_now()
+	sw.end_ns = 0
 }
 
 // restart restarts the stopwatch and clears accumulated time.
 fn (sw &StopWatch) restart() {
-	sw.start = sys_mono_now()
-	sw.end = 0
+	sw.start_ns = sys_mono_now()
+	sw.end_ns = 0
 	sw.elapsed_ns = 0
 }
 
 // stop marks the current monotonic time as the end point.
 fn (sw &StopWatch) stop() {
-	sw.end = sys_mono_now()
+	sw.end_ns = sys_mono_now()
+}
+
+// pause freezes the elapsed time: it adds the current run to `elapsed_ns` and
+// clears `start`, so time between `pause` and the next `start` is skipped.
+fn (sw &StopWatch) pause() {
+	if sw.start_ns > u64(0) {
+		if sw.end_ns == u64(0) {
+			sw.elapsed_ns = sw.elapsed_ns + (sys_mono_now() - sw.start_ns)
+		} else {
+			sw.elapsed_ns = sw.elapsed_ns + (sw.end_ns - sw.start_ns)
+		}
+	}
+	sw.start_ns = u64(0)
 }
 
 // elapsed returns the `Duration` since the last `start`.
 fn (sw &StopWatch) elapsed() Duration {
-	if sw.start > u64(0) {
-		if sw.end == u64(0) {
-			return Duration(i64(sys_mono_now() - sw.start + sw.elapsed_ns))
+	if sw.start_ns > u64(0) {
+		if sw.end_ns == u64(0) {
+			return Duration(i64(sys_mono_now() - sw.start_ns + sw.elapsed_ns))
 		}
-		return Duration(i64(sw.end - sw.start + sw.elapsed_ns))
+		return Duration(i64(sw.end_ns - sw.start_ns + sw.elapsed_ns))
 	}
 	return Duration(i64(sw.elapsed_ns))
 }
