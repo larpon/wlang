@@ -56,19 +56,89 @@ fn (d Duration) seconds() f64 {
 	return f64(i64(d)) / f64(second)
 }
 
-// debug returns the duration in a compact human form (ns/us/ms/s).
+// string pretty-prints the duration (h:m:s / m:s.ms / s.ms s / ms.us ms / us.ns us / ns).
+fn (d Duration) string(a mem.Allocator) string {
+	// TODO:push_context { context.@allocator = al; ... } here?
+	sign := ''
+	t := i64(d)
+	if t < 0 {
+		sign = '-'
+		t = -t
+	}
+	hh := t / hour
+	t = t - hh * hour
+	mm := t / minute
+	t = t - mm * minute
+	ss := t / second
+	t = t - ss * second
+	ms := t / millisecond
+	t = t - ms * millisecond
+	us := t / microsecond
+	t = t - us * microsecond
+	ns := t
+	if hh > 0 {
+		return '${sign}${hh}:${mm:02d}:${ss:02d}'
+	}
+	if mm > 0 {
+		return '${sign}${mm}:${ss:02d}.${ms:03d}'
+	}
+	if ss > 0 {
+		return '${sign}${ss}.${ms:03d}s'
+	}
+	if ms > 0 {
+		return '${sign}${ms}.${us:03d}ms'
+	}
+	if us > 0 {
+		return '${sign}${us}.${ns:03d}us'
+	}
+	return '${sign}${ns}ns'
+}
+
+// debug returns a detailed breakdown of the duration, e.g. 'Duration: 7days, 1h, 5m, 7s'.
 fn (d Duration) debug(a mem.Allocator) string {
-	n := i64(d)
-	if n < microsecond {
-		return '${n}ns'
+	res := []string{@allocator: a}
+	x := i64(d)
+	sign := ''
+	if x < 0 {
+		sign = '- '
+		x = -x
 	}
-	if n < millisecond {
-		return '${d.microseconds()}us'
+	day :: hour * 24 // TODO: `hour * 24`, not `24 * hour` an untyped int on the left forces 32-bit math
+	if x > day {
+		xx := x / day
+		x = x % day
+		res << '${xx}days'
 	}
-	if n < second {
-		return '${d.milliseconds()}ms'
+	if x > hour {
+		xx := x / hour
+		x = x % hour
+		res << '${xx}h'
 	}
-	return '${d.seconds()}s'
+	if x > minute {
+		xx := x / minute
+		x = x % minute
+		res << '${xx}m'
+	}
+	if x > second {
+		xx := x / second
+		x = x % second
+		res << '${xx}s'
+	}
+	if x > millisecond {
+		xx := x / millisecond
+		x = x % millisecond
+		res << '${xx}ms'
+	}
+	if x > microsecond {
+		xx := x / microsecond
+		x = x % microsecond
+		res << '${xx}us'
+	}
+	if x > 0 {
+		res << '${x}ns'
+	}
+	return 'TODO'
+	// TODO: return 'Duration: ${sign}${res.join(', ', a)}'
 }
 
 // sleep pauses execution for `duration` (nanosecond resolution).

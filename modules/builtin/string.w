@@ -174,6 +174,36 @@ fn join(parts ...string, a mem.Allocator) string {
 	return __str_join(parts, a)
 }
 
+// TODO: make adding methods to builtin work reliably...
+// join concatenates the `[]string` elements a (heap allocated) `string` separated by `sep`.
+// fn (sa []string) join(sep string, a mem.Allocator) string {
+// 	alloc :: __pick_allocator(a, context.@allocator)
+// 	sep_len := int(sep.len)
+// 	total := 0
+// 	for i := 0; i < sa.len; i = i + 1 {
+// 		total = total + int(sa[i].len)
+// 	}
+// 	if sa.len > 1 {
+// 		total = total + sep_len * (sa.len - 1)
+// 	}
+// 	buf := alloc.alloc(u64(total + 1))
+// 	off := 0
+// 	for i := 0; i < sa.len; i = i + 1 {
+// 		if i > 0 && sep_len > 0 {
+// 			mem.memcpy(buf + off, sep.str, isize(sep_len))
+// 			off = off + sep_len
+// 		}
+// 		s :: sa[i]
+// 		plen :: int(s.len)
+// 		if plen > 0 {
+// 			mem.memcpy(buf + off, s.str, isize(plen))
+// 			off = off + plen
+// 		}
+// 	}
+// 	buf[total] = 0
+// 	return string{str: buf, len: u32(total)}
+// }
+
 // StrBuilder is a small growable byte buffer the CAT uses to build strings for generated `str()` methods.
 // Done like this to avoid `strings` import. Free it with the `__sb_free()` function when done.
 struct StrBuilder {
