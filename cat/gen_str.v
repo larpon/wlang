@@ -656,7 +656,8 @@ fn (mut c Cat) gen_value_array_str(mut sb strings.Builder, elem_ident string, sc
 	if elem_ident == w.c_builtin_string_ident {
 		c.write_array_str(mut sb, '[]${elem_ident}', '${c_gen_recv}[i]', true)
 	} else {
-		c.write_array_str(mut sb, '[]${elem_ident}', '${c_gen_recv}[i].${w.c_str_method}(context.${w.c_at_allocator_key})',
+		// NOTE: `__el` is a local element because a method call *directly* on an index receiver (`it[i].str()`) is flaky / fragile in the VM...
+		c.write_array_str(mut sb, '[]${elem_ident}', '__el.${w.c_str_method}(context.${w.c_at_allocator_key})',
 			false)
 	}
 }
@@ -665,7 +666,7 @@ fn (mut c Cat) gen_ptr_array_str(mut sb strings.Builder, ident string, scope_key
 	if c.has_user_str('[]&${ident}', scope_key) {
 		return
 	}
-	c.write_array_str(mut sb, '[]&${ident}', '${c_ptr_str_prefix}${ident}(${c_gen_recv}[i], context.${w.c_at_allocator_key})',
+	c.write_array_str(mut sb, '[]&${ident}', '${c_ptr_str_prefix}${ident}(__el, context.${w.c_at_allocator_key})',
 		false)
 }
 
@@ -682,6 +683,8 @@ fn (mut c Cat) write_array_str(mut sb strings.Builder, receiver string, elem str
 		sb.write_string('    __sb_write(&__b, ${elem})\n')
 		sb.write_string("    __sb_write(&__b, '\\'')\n")
 	} else {
+		// NOTE: `__el` is a local element because a method call *directly* on an index receiver (`it[i].str()`) is flaky / fragile in the VM...
+		sb.write_string('    __el := ${c_gen_recv}[i]\n')
 		sb.write_string('    __sb_write_and_free(&__b, ${elem})\n')
 	}
 	sb.write_string('    i = i + 1\n')
