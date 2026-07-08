@@ -478,3 +478,19 @@ fn __map_delete(m &map, key &void) {
 fn (m &map) delete(key &void) {
 	__map_delete(m, key)
 }
+
+// __map_free frees the map's `metas` and `key_values` buffers its allocator.
+fn __map_free(m &map) {
+	m.allocator.free(m.metas)
+	m.key_values.allocator.free(m.key_values.keys)
+	m.key_values.allocator.free(m.key_values.values)
+	if m.key_values.all_deleted != nil {
+		m.key_values.allocator.free(m.key_values.all_deleted)
+	}
+}
+
+// free releases the map's memory.
+// NOTE: for calling it as a method in user code as `m.free()`
+fn (m &map) free() {
+	__map_free(m)
+}

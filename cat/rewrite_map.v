@@ -88,6 +88,13 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId, mu
 							continue
 						}
 					}
+					// `m.free()` -> `__map_free(&m)`
+					if callee is ast.MemberExpr && callee.ident == w.c_map_method_free {
+						if _ := c.map_type_of(code_ast, callee.left) {
+							new_body << c.make_map_free_stmts(mut code_ast, callee, expr.pos)
+							continue
+						}
+					}
 				}
 				new_body << c.extract_map_reads(mut code_ast, stmt.expr, code_ast.scope_id, mut
 					counter)
@@ -744,6 +751,19 @@ fn (mut c Cat) make_map_delete_stmts(mut code_ast ast.AST, call ast.CallExpr, ca
 			scope_id, pos)
 		stmts << ast_expr_stmt(mut code_ast, del_call, pos)
 		return stmts
+	}
+	return []ast.StmtId{}
+}
+
+// make_map_free_stmts desugars `m.free()` into `__map_free(&m)`.
+fn (mut c Cat) make_map_free_stmts(mut code_ast ast.AST, callee ast.MemberExpr, pos w.Pos) []ast.StmtId {
+	target := code_ast.expr(callee.left)
+	if target is ast.IdentExpr {
+		addr_m := ast_addr_of(mut code_ast, ast_ident(mut code_ast, target.value, target.scope_id,
+			pos), pos)
+		call := ast_fn_call(mut code_ast, w.c_builtin_map_free_fn, [addr_m], target.scope_id,
+			pos)
+		return [ast_expr_stmt(mut code_ast, call, pos)]
 	}
 	return []ast.StmtId{}
 }
