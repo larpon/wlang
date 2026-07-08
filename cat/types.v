@@ -914,7 +914,7 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 
 	mut ast_params := fn_expr.params.clone()
 	for i, p in ast_params {
-		ast_params[i].type = c.resolve_type(p.type, scope_key)
+		ast_params[i].type = c.deferred_to_ref(c.resolve_type(p.type, scope_key), scope_key)
 	}
 	fn_params := ast_params.type()
 	resolved_return := if rt := fn_expr.return_type {

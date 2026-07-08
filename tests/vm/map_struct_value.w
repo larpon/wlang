@@ -18,3 +18,6 @@ for k, v in m {
 	sum = sum + k + v.x + v.y
 }
 assert sum == 13
+
+s := m.str()
+assert s.len > 0

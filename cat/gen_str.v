@@ -742,13 +742,23 @@ fn (mut c Cat) gen_map_str(mut sb strings.Builder, mtype types.Map, scope_key Sc
 	c.write_map_str(mut sb, key_ident, value_ident, key_is_str, val_is_str, scope_key)
 }
 
-// is_simple_str_type returns `true` for a value primitive or string (a map key/value that has a generated `str()`).
+// is_simple_str_type returns `true` for a primitive or string that is not a ref.
 fn is_simple_str_type(t types.Type) bool {
 	if t.is_ref() {
 		return false
 	}
 	base := t.unwrap_alias().with_refs(0)
 	return base is types.Primitive || base is types.String
+}
+
+// is_map_str_value_type returns `true` for a map *value* that has a generated `str()`.
+fn is_map_str_value_type(t types.Type) bool {
+	if t.is_ref() {
+		return false
+	}
+	base := t.unwrap_alias().with_refs(0)
+	return base is types.Primitive || base is types.String || base is types.Struct
+		|| base is types.Enum
 }
 
 // collect_map_str_types returns the distinct map types in `code_ast`.
@@ -763,8 +773,7 @@ fn (mut c Cat) collect_map_str_types(code_ast &ast.AST, scope_key ScopeKey) map[
 		if resolved is types.Map {
 			kc := c.map_concrete(resolved.key_type, key)
 			vc := c.map_concrete(resolved.value_type, key)
-			// Only primitive/string keys and values get a generated `str()`.
-			if !is_simple_str_type(kc) || !is_simple_str_type(vc) {
+			if !is_simple_str_type(kc) || !is_map_str_value_type(vc) {
 				continue
 			}
 			mtype := types.Map{
