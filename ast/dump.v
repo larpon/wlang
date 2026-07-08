@@ -365,6 +365,9 @@ fn (a &AST) dump_expr(id ExprId, depth int, label string) {
 					eprintln('${ind}        FnParameter{')
 					eprintln('${ind}            ident: \'${p.ident}\'')
 					eprintln('${ind}            type: \'${p.type.ident()}\'')
+					if p.is_variadic {
+						eprintln('${ind}            is_variadic: true')
+					}
 					eprintln('${ind}        }')
 				}
 				eprintln('${ind}    ]')

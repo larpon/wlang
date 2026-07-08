@@ -123,18 +123,18 @@ pub enum Kind as u16 {
 	rpar                        // )
 	lsbr                        // [
 	// nilsbr                      // #[
-	rsbr    // ]
-	eq      // ==
-	ne      // !=
-	gt      // >
-	lt      // <
-	ge      // >=
-	le      // <=
-	comment // or /* */
-	nl      // newline
-	dot     // .
-	dot_dot // ..
-	// ellipsis // ...
+	rsbr     // ]
+	eq       // ==
+	ne       // !=
+	gt       // >
+	lt       // <
+	ge       // >=
+	le       // <=
+	comment  // or /* */
+	nl       // newline
+	dot      // .
+	dot_dot  // ..
+	ellipsis // ...
 	keywords_begin
 	key_alias
 	key_as

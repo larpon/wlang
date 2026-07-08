@@ -748,9 +748,10 @@ pub fn (fe &FnExpr) call_type() CallType {
 
 pub struct FnParameter {
 pub mut:
-	pos   w.Pos
-	ident string
-	type  types.Type
+	pos         w.Pos
+	ident       string
+	type        types.Type
+	is_variadic bool // `true` for `ident ...Type` (var arg)
 }
 
 pub fn (fps []FnParameter) type() []types.Parameter {

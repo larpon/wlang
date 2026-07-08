@@ -173,6 +173,12 @@ pub fn (mut p Parser) type() types.Type {
 				scope_id: p.facts.cur_scope_id()
 				ident:    type_ident.lexeme
 			}
+		} else if p.cur().kind == .dot && p.peek(1).kind == .ident
+			&& type_ident.lexeme !in p.facts.stats.all_imports {
+			// `<module>.<Type>` where `<module>` is not `$import`ed...
+			return p.error_type('(${@FILE_LINE}) unknown module "${type_ident.lexeme}", did you `\$import ${type_ident.lexeme}`?',
+				pos: pos
+			)
 		} else {
 			primitive_type = w.Type.from(type_ident.lexeme) or {
 				return p.error_type('(${@FILE_LINE}) primitive type conversion of "${type_ident.lexeme}" failed.',

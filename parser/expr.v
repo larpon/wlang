@@ -931,6 +931,7 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		}
 	}
 
+	mut seen_variadic := false
 	for !p.done() && p.cur().kind != .rpar {
 		param_ident := p.cur()
 		p.expect(.ident) or {
@@ -939,11 +940,21 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 			)
 		}
 
+		// `<ident> ...<type>` variadic parameter
+		is_variadic := p.match(.ellipsis)
+		if is_variadic && seen_variadic {
+			return p.error_expr('(${@FILE_LINE}) function "${ident}" cannot declare more than one variadic parameter',
+				pos: param_ident.pos()
+			)
+		}
+		seen_variadic = seen_variadic || is_variadic
+
 		type := p.type()
 		parameter := ast.FnParameter{
-			pos:   param_ident.pos()
-			ident: param_ident.lexeme
-			type:  type
+			pos:         param_ident.pos()
+			ident:       param_ident.lexeme
+			type:        type
+			is_variadic: is_variadic
 		}
 
 		parameters << parameter

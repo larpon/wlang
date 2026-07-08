@@ -230,9 +230,9 @@ pub fn (mut l Lexer) lex() token.Token {
 			}
 			`.` {
 				if l.match(ch_peek_1, `.`) {
-					// if l.match(l.peek(1), `.`) {
-					// 	return token.make(.ellipsis, '...', pos)
-					// }
+					if l.match(l.peek(1), `.`) {
+						return token.make(.ellipsis, '...', pos)
+					}
 					return token.make(.dot_dot, '..', pos)
 				}
 				return token.make(.dot, ch_ascii, pos)
