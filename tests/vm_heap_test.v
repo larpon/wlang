@@ -1,5 +1,4 @@
 import w.asserts
-import w.bytecode
 
 fn test_no_heap_leaks_after_array_push() {
 	code := 'a := [1, 2, 3]'

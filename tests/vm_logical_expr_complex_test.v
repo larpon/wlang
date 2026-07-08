@@ -1,4 +1,3 @@
-import w.bytecode
 import w.asserts
 import w.vm
 

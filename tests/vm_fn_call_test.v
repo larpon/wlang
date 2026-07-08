@@ -1,4 +1,3 @@
-import w
 import w.bytecode as bc { OpCode }
 import w.vm
 import w.asserts

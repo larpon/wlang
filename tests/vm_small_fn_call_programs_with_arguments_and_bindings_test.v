@@ -1,4 +1,3 @@
-import w
 import w.bytecode as bc
 import w.asserts
 import w.vm
