@@ -100,21 +100,22 @@ fn panic(msg string) {
 	exit(1)
 }
 
-// arguments returns the command-line arguments passed to the program.
-fn arguments() []string {
-	res := []string{}
+// arguments returns the command-line arguments passed to the program. The returned array is allocated via `a` (or `context.@allocator`).
+fn arguments(a mem.Allocator) []string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	res := []string{@allocator: alloc}
 	$if @d.__w_args {
 		raw :string: @d.__w_args
 		start := 0
 		i := 0
 		for i < int(raw.len) {
 			if raw.str[i] == u8(10) {
-				res << raw.substr(start, i)
+				res << raw.substr(start, i, alloc)
 				start = i + 1
 			}
 			i = i + 1
 		}
-		res << raw.substr(start, i)
+		res << raw.substr(start, i, alloc)
 	}
 	return res
 }
