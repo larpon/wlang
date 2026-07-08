@@ -147,9 +147,10 @@ fn (s string) to_lower(a mem.Allocator) string {
 	return string{str: new_str, len: n}
 }
 
-// __str_join concatenates all `parts` into one heap string with a single allocation.
-// NOTE: this is used for CAT desugaring of string interpolation (`'${a}${b}'`).
-fn __str_join(parts ...string, al mem.Allocator) string {
+// __str_join concatenates all `parts` into one (heap allocated) string with a single allocation.
+// NOTE: this is used for CAT desugaring of string interpolation (`'${a}${b}'`) and generated `str()` methods.
+// `parts` is read only and not freed...
+fn __str_join(parts []string, al mem.Allocator) string {
 	alloc :: __pick_allocator(al, context.@allocator)
 	total := 0
 	for p in parts {
@@ -166,6 +167,11 @@ fn __str_join(parts ...string, al mem.Allocator) string {
 	}
 	buf[total] = 0
 	return string{str: buf, len: u32(total)}
+}
+
+// join concatenates all `parts` into one (heap allocated) string with a single allocation via `a`
+fn join(parts ...string, a mem.Allocator) string {
+	return __str_join(parts, a)
 }
 
 // repeat returns a heap string of `s` concatenated `count` times.

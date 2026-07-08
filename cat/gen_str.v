@@ -595,8 +595,7 @@ fn (mut c Cat) struct_body_expr(recv string, ident string, fields []ast.StructFi
 		// A union's "active" field is not known at compile time...
 		return "'${amp}${ident}{...}'"
 	}
-	cc := w.c_str_join_fn
-	mut s := "'${amp}${ident} {'"
+	mut parts := ["'${amp}${ident} {'"]
 	for f in fields {
 		resolved0 := c.facts.resolve_type(f.type, scope_key).unwrap_alias()
 
@@ -610,21 +609,21 @@ fn (mut c Cat) struct_body_expr(recv string, ident string, fields []ast.StructFi
 		} else {
 			resolved0
 		}
-		// chain of `__str_join(...)` calls
-		s = '${cc}(${s}, ' + "'\\n  ${f.ident}: '" + ', context.@allocator)'
-		fval := if resolved is types.String {
-			'${cc}(${cc}(\'\\\'\', ${recv}.${f.ident}, context.@allocator), \'\\\'\', context.@allocator)'
+		parts << "'\\n  ${f.ident}: '"
+		if resolved is types.String {
+			parts << "'\\''" // opening quote
+			parts << '${recv}.${f.ident}'
+			parts << "'\\''" // closing quote
 		} else if resolved is types.FnType {
-			"'<fn>'" // TODO: should print... what exactly?
+			parts << "'<fn>'" // TODO: should print... what exactly?
 		} else if f.type.is_ref() || resolved.is_ref() || resolved.is_void() {
-			"'<ptr>'" // TODO: should print... what exactly? If W type and known it should be nested?
+			parts << "'<ptr>'" // TODO: should print... what exactly? If W type and known it should be nested?
 		} else {
-			'${recv}.${f.ident}.${w.c_str_method}(context.@allocator)'
+			parts << '${recv}.${f.ident}.${w.c_str_method}(context.@allocator)'
 		}
-		s = '${cc}(${s}, ${fval}, context.@allocator)'
 	}
-	s = '${cc}(${s}, ' + "'\\n}'" + ', context.@allocator)'
-	return s
+	parts << "'\\n}'"
+	return '${w.c_join_fn}(${parts.join(', ')}, context.@allocator)'
 }
 
 fn (mut c Cat) gen_struct_str(mut sb strings.Builder, ident string, fields []ast.StructField, scope_key ScopeKey, is_union bool) {
@@ -646,9 +645,8 @@ fn (mut c Cat) gen_value_array_str(mut sb strings.Builder, elem_ident string, sc
 	if c.has_user_str('[]${elem_ident}', scope_key) {
 		return
 	}
-	cc := w.c_str_join_fn
 	elem := if elem_ident == w.c_builtin_string_ident {
-		'${cc}(${cc}(\'\\\'\', ${c_gen_recv}[i], context.@allocator), \'\\\'\', context.@allocator)'
+		'${w.c_join_fn}(\'\\\'\', ${c_gen_recv}[i], \'\\\'\', context.@allocator)'
 	} else {
 		'${c_gen_recv}[i].${w.c_str_method}(context.@allocator)'
 	}
@@ -664,9 +662,11 @@ fn (mut c Cat) gen_ptr_array_str(mut sb strings.Builder, ident string, scope_key
 	c.write_array_str(mut sb, '[]&${ident}', elem)
 }
 
-// write_array_str emits an array `str()` method
+// write_array_str emits an array `str()` method.
+//
+// TODO: make this not allocate anyhting. Could it maybe be `s :[<size>]<type>= ...` or similar??
 fn (mut c Cat) write_array_str(mut sb strings.Builder, receiver string, elem string) {
-	cc := w.c_str_join_fn
+	cc := w.c_join_fn
 	sb.write_string('fn (${c_gen_recv} ${receiver}) ${w.c_str_method}(a ${w.c_mem_allocator}) string {\n')
 	sb.write_string("  s := '['\n")
 	sb.write_string('  i := 0\n')

@@ -56,7 +56,8 @@ pub const c_str_method = 'str' // the magic (`x.str(...)`)
 
 pub const c_rune_str_fn = '__rune_str' // builtin for converting `rune`/`char` to UTF-8 `string`
 
-pub const c_str_join_fn = '__str_join' // builtin single-allocation string join; string interpolation and generated `str()` methods desugar to this // TODO: expose as an official `string` `.concat()`/`.join()`?
+pub const c_str_join_fn = '__str_join' // internal string join used for desugaring
+pub const c_join_fn = 'join' // public variadic string join (`join(parts ...string, a mem.Allocator)`)
 
 // For builtin string interpolation format specifier (e.g. `${x:5d}`) desugaring
 pub const c_fmt_int_fn = '__fmt_int'
