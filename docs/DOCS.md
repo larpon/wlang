@@ -154,6 +154,78 @@ five :: fn() int { return 5 }
 println(twice(five).str()) // 10
 ```
 
+### Variadic functions
+
+A parameter written as `<name> ...<type>` is *variadic*.
+A function taking a *variadic* parameter allows a caller of the function to pass zero or more arguments of
+type `<type` and the function then receives them as an (immutable) array.
+
+```w
+fn sum(nums ...int) int {
+  total := 0
+  for n in nums {
+    total = total + n
+  }
+  return total
+}
+
+sum(1, 2, 3) // 6
+sum(10)      // 10
+sum()        // 0
+```
+
+Inside the function body, the variadic behaves like an array: `nums.len`, `nums[i]` and `for x in nums` all work.
+Variadics have some differences from normal arrays though:
+They are always **read-only**, which means you can not, for example, `<<` (push) to them,
+and can not call `pop`/`insert`/`delete` on them etc.
+
+The reason is that W collects the arguments into a semi-magic fixed-size array to avoid heap allocations,
+so a variadic becomes a borrowed "view", not a real array.
+
+A function may have only one variadic parameter, but it does not have to be the last one.
+Parameters after the variadic bind from *the end*:
+
+```w
+fn between(xs ...int, last int) int { // `xs` is variadic, last is a normal parameter
+  s := last
+  for x in xs { s = s + x }
+  return s
+}
+
+between(1, 2, 3, 1000) // xs = [1, 2, 3], last = 1000 -> 1006
+```
+
+This allows for trailing struct syntax (incl. `@[params]`) to work.
+So, for example, `mem.Allocator` after a variadic is still optional, defaulting to `context.@allocator` when
+omitted (see [Memory management](#memory-management)):
+
+```w
+fn join(parts ...string, a mem.Allocator) string { ... }
+
+join('a', 'b')           // a defaults to context.@allocator
+join('a', 'b', my_alloc) // a is my_alloc
+```
+
+A trailing `@[params]` struct after the variadic is filled by named arguments, or takes its field
+defaults when omitted (see [Attributes](#attributes)):
+
+```w
+@[params]
+struct Opts {
+  base int
+  mult int = 1
+}
+
+fn scaled(xs ...int, opts Opts) int {
+  s := opts.base
+  for x in xs { s = s + x * opts.mult }
+  return s
+}
+
+scaled(1, 2, 3, base: 100, mult: 2) // xs = [1, 2, 3], opts = {100, 2} -> 112
+scaled(1, 2, 3)                     // opts uses defaults {0, 1}       -> 6
+```
+
 ## Variables
 
 W has two simple declaration forms:
