@@ -32,6 +32,10 @@ fn (mut c Cat) in_array_elems(mut code_ast ast.AST, right_id ast.ExprId) ?[]ast.
 		if right.exprs.len > 0 {
 			return right.exprs.clone()
 		}
+		// empty literal `[]T{}` (no elements, no `len`) is always `false`
+		if !right.is_fixed && right.len == ast.c_nothing {
+			return []ast.ExprId{}
+		}
 		return none
 	}
 	// fixed-array type `[N]T`

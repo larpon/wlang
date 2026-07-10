@@ -16,4 +16,8 @@ fn main() {
 	assert 1 in [1, 2] && 2 in [2, 3]
 	assert 5 in [1, 2] || 2 in [2, 3]
 	assert 5 !in [1, 2] && 9 !in [2, 3]
+
+	assert 1 !in []int{}
+	assert !(5 in []int{})
+	assert 'x' !in []string{}
 }
