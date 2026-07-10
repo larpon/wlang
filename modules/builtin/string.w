@@ -65,6 +65,24 @@ fn (s string) bytes(a mem.Allocator) []u8 {
 	return res
 }
 
+// repeat returns a new string with `count` number of copies of the string it was called on.
+fn (s string) repeat(count int, a mem.Allocator) string {
+	if count <= 0 {
+		return ''
+	} else if count == 1 {
+		return s.clone(a)
+	}
+	alloc :: __pick_allocator(a, context.@allocator)
+	n := int(s.len)
+	new_len := n * count
+	new_str := alloc.alloc(u64(new_len + 1))
+	for i in 0 .. count {
+		mem.memcpy(new_str + i * n, s.str, n)
+	}
+	new_str[new_len] = 0
+	return string{str: new_str, len: new_len}
+}
+
 // int returns the value of the string as an integer.
 // Example: `'1'.int() == 1`
 // NOTE: Base is implied by the prefix (`0x`, `0o`, `0b`, leading `0`)
@@ -291,20 +309,4 @@ fn __sb_free(b &StrBuilder) {
 		b.len = 0
 		b.cap = 0
 	}
-}
-
-// repeat returns a heap string of `s` concatenated `count` times.
-fn (s string) repeat(count int, a mem.Allocator) string {
-	n := int(s.len)
-	total := n * count
-	if total < 0 {
-		total = 0
-	}
-	alloc :: __pick_allocator(a, context.@allocator)
-	new_str := alloc.alloc(u64(total + 1))
-	for i := 0; i < count; i++ {
-		mem.memcpy(new_str + i * n, s.str, n)
-	}
-	new_str[total] = 0
-	return string{str: new_str, len: total}
 }
