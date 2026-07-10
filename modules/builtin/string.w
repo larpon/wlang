@@ -76,7 +76,7 @@ fn (s string) repeat(count int, a mem.Allocator) string {
 	n := int(s.len)
 	new_len := n * count
 	new_str := alloc.alloc(u64(new_len + 1))
-	for i in 0 .. count {
+	for i in 0..count {
 		mem.memcpy(new_str + i * n, s.str, n)
 	}
 	new_str[new_len] = 0
