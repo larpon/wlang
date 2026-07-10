@@ -240,7 +240,7 @@ fn (mut g Gen) c_type(t_in types.Type) string {
 		}
 	}
 	if base is types.FnType {
-		return bare
+		return g.fnptr_type(base, stars)
 	}
 	return bare + stars
 }

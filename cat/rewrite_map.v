@@ -229,6 +229,7 @@ fn (mut c Cat) extract_map_reads(mut code_ast ast.AST, expr_id ast.ExprId, scope
 			stmts << c.extract_map_reads(mut code_ast, expr.right, scope_id, mut counter)
 		}
 		ast.CallExpr {
+			stmts << c.extract_map_reads(mut code_ast, expr.callee, scope_id, mut counter)
 			for a in expr.args {
 				stmts << c.extract_map_reads(mut code_ast, a, scope_id, mut counter)
 			}
@@ -300,6 +301,9 @@ fn (c &Cat) expr_has_map_ops(code_ast &ast.AST, expr_id ast.ExprId) bool {
 			return c.expr_has_map_ops(code_ast, expr.right)
 		}
 		ast.CallExpr {
+			if c.expr_has_map_ops(code_ast, expr.callee) {
+				return true
+			}
 			for a in expr.args {
 				if c.expr_has_map_ops(code_ast, a) {
 					return true

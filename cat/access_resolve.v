@@ -680,9 +680,7 @@ fn (mut c Cat) record_call(mut code_ast ast.AST, id ast.ExprId, expr ast.CallExp
 				}
 			}
 		}
-		ast.CallExpr, ast.GroupExpr {
-			// TODO: handle these gracefully?
-		}
+		ast.CallExpr, ast.GroupExpr, ast.IndexExpr {}
 		else {
 			panic('${@FILE_LINE} unexpected callee ${callee.type_name()}')
 		}
