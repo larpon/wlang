@@ -231,9 +231,9 @@ pub fn (k Kind) is_keyword() bool {
 // Representation of highest and lowest precedence
 pub enum Precedence {
 	lowest
-	in_as   // in !in
 	assign  // = += -= *= /=
 	cond    // || &&
+	in_as   // in !in
 	eq      // == !=
 	ltgt    // > < >= <=
 	shift   // << >> >>>

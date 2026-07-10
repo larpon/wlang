@@ -1552,6 +1552,7 @@ fn (mut c Cat) desugar_heap_init(mut code_ast ast.AST, stmt_id ast.StmtId, stmt 
 
 // rewrite_ast_passes runs a full, ordered, sequence of rewrite passes on `code_ast`.
 fn (mut c Cat) rewrite_ast_passes(mut code_ast ast.AST) {
+	c.rewrite_in_array_exprs(mut code_ast)
 	c.rewrite_enum_value_exprs(mut code_ast)
 	c.rewrite_alias_calls(mut code_ast)
 	c.rewrite_defer_stmts(mut code_ast)
