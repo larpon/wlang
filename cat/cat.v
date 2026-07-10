@@ -549,6 +549,18 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 	c.const_keys = map[string]bool{}
 	c.resolve_access(mut code_ast)
 
+	// (re)resolve every module access table under its own (final) scope
+	for mod_alias in c.facts.modules.keys() {
+		mut mod_ast := c.facts.modules[mod_alias] or { continue }
+		if mod_ast.body.len == 0 {
+			continue
+		}
+		c.facts.access_table.free_scope(mod_ast.scope_id)
+		c.const_keys = map[string]bool{}
+		c.resolve_access(mut mod_ast)
+		c.facts.modules[mod_alias] = mod_ast
+	}
+
 	$if trace_facts ? {
 		eprintln('> facts === POST COMPILE TIME *AFTER* (${code_ast.type} "${code_ast.scope_id}") ===')
 		calls_after := facts.calls()

@@ -710,6 +710,13 @@ fn (c Cat) resolve_type(t types.Type, from_key ScopeKey) types.Type {
 				refs:       t.refs
 			})
 		}
+		types.Map {
+			types.Type(types.Map{
+				key_type:   c.resolve_type(t.key_type, from_key)
+				value_type: c.resolve_type(t.value_type, from_key)
+				refs:       t.refs
+			})
+		}
 		types.Alias {
 			types.Type(types.Alias{
 				ident:       t.ident

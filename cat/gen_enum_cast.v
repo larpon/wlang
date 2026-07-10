@@ -66,10 +66,19 @@ fn gen_enum_cast_decls_w_source(mut sb strings.Builder, code_ast &ast.AST, enums
 }
 
 fn (mut c Cat) generate_enum_cast_fns(mut code_ast ast.AST) ! {
-	enums := if code_ast.type == .module {
+	mut enums := if code_ast.type == .module {
 		enum_top_level_decl_idents(code_ast)
 	} else {
 		collect_enum_cast_sites(code_ast)
+	}
+	own := enum_top_level_decl_idents(code_ast)
+	for i := 1; i < code_ast.exprs.len; i++ {
+		e := code_ast.exprs[i]
+		if e is ast.MapInitExpr {
+			if e.key_type.ident() in own {
+				enums[e.key_type.ident()] = true
+			}
+		}
 	}
 	if enums.len == 0 {
 		return

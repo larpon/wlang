@@ -551,10 +551,13 @@ pub fn (f &Facts) find_type(ident string, key ScopeKey, config FindConfig) (?typ
 @[params]
 pub struct ResolveTypeOptions {
 pub:
-	ptr    bool = true // unwrap Pointer types (`refs > 0` any leading `&<Type>`)
-	alias  bool // follow `Alias.target_type` chains
-	nested bool // recurse into types than can contain return types, fields and/or methods
+	ptr          bool = true // unwrap Pointer types (`refs > 0` any leading `&<Type>`)
+	alias        bool // follow `Alias.target_type` chains
+	nested       bool // recurse into types than can contain return types, fields and/or methods
+	nested_depth u8
 }
+
+const c_resolve_nested_max_depth = u8(16)
 
 // resolve_type returns the `types.Type` of `type`.
 pub fn (f &Facts) resolve_type(type types.Type, key ScopeKey, opts ResolveTypeOptions) types.Type {
@@ -584,13 +587,23 @@ fn (f &Facts) resolve_tref(type types.Type, key ScopeKey) types.Type {
 
 // NOTE: keep private - all type resolving should go through `resolve_type`.
 fn (f &Facts) resolve_nested(t types.Type, key ScopeKey, opts ResolveTypeOptions) types.Type {
+	// guard against self referencing types
+	if opts.nested_depth >= c_resolve_nested_max_depth {
+		return t
+	}
+	sub := ResolveTypeOptions{
+		ptr:          opts.ptr
+		alias:        opts.alias
+		nested:       opts.nested
+		nested_depth: opts.nested_depth + 1
+	}
 	match t {
 		types.Struct {
 			mut fields := []types.Field{cap: t.fields.len}
 			for fld in t.fields {
 				fields << types.Field{
 					ident:        fld.ident
-					type:         f.resolve_type(fld.type, key, opts)
+					type:         f.resolve_type(fld.type, key, sub)
 					default_expr: fld.default_expr
 				}
 			}
@@ -605,7 +618,7 @@ fn (f &Facts) resolve_nested(t types.Type, key ScopeKey, opts ResolveTypeOptions
 			for fld in t.fields {
 				fields << types.Field{
 					ident:        fld.ident
-					type:         f.resolve_type(fld.type, key, opts)
+					type:         f.resolve_type(fld.type, key, sub)
 					default_expr: fld.default_expr
 				}
 			}
@@ -620,12 +633,12 @@ fn (f &Facts) resolve_nested(t types.Type, key ScopeKey, opts ResolveTypeOptions
 			for p in t.params {
 				params << types.Parameter{
 					ident:       p.ident
-					type:        f.resolve_type(p.type, key, opts)
+					type:        f.resolve_type(p.type, key, sub)
 					is_variadic: p.is_variadic
 				}
 			}
 			rt := if rt_inner := t.return_type {
-				?types.Type(f.resolve_type(rt_inner, key, opts))
+				?types.Type(f.resolve_type(rt_inner, key, sub))
 			} else {
 				?types.Type(none)
 			}
@@ -638,13 +651,13 @@ fn (f &Facts) resolve_nested(t types.Type, key ScopeKey, opts ResolveTypeOptions
 		}
 		types.Array {
 			return types.Type(types.Array{
-				value_type: f.resolve_type(t.value_type, key, opts)
+				value_type: f.resolve_type(t.value_type, key, sub)
 				refs:       t.refs
 			})
 		}
 		types.FixedArray {
 			return types.Type(types.FixedArray{
-				value_type: f.resolve_type(t.value_type, key, opts)
+				value_type: f.resolve_type(t.value_type, key, sub)
 				len:        t.len
 				len_expr:   t.len_expr
 				refs:       t.refs
@@ -652,8 +665,8 @@ fn (f &Facts) resolve_nested(t types.Type, key ScopeKey, opts ResolveTypeOptions
 		}
 		types.Map {
 			return types.Type(types.Map{
-				key_type:   f.resolve_type(t.key_type, key, opts)
-				value_type: f.resolve_type(t.value_type, key, opts)
+				key_type:   f.resolve_type(t.key_type, key, sub)
+				value_type: f.resolve_type(t.value_type, key, sub)
 				refs:       t.refs
 			})
 		}
