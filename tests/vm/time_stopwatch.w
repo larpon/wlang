@@ -41,7 +41,6 @@ fn main() {
 	assert time.Duration(time.hour * 1 + time.second * 5).string() == '1:00:05'
 	assert time.Duration(time.hour * 168 + time.minute * 5 + time.second * 7).string() == '168:05:07'
 
-	// TODO: when []string.join is fixed:
-	// assert time.Duration(time.nanosecond * 1).debug() == 'Duration: 1ns'
-	// assert time.Duration(time.hour * 169 + time.minute * 5 + time.second * 7).debug() == 'Duration: 7days, 1h, 5m, 7s'
+	assert time.Duration(time.nanosecond * 1).debug() == 'Duration: 1ns'
+	assert time.Duration(time.hour * 169 + time.minute * 5 + time.second * 7).debug() == 'Duration: 7days, 1h, 5m, 7s'
 }

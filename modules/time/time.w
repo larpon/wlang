@@ -137,8 +137,7 @@ fn (d Duration) debug(a mem.Allocator) string {
 	if x > 0 {
 		res << '${x}ns'
 	}
-	return 'TODO'
-	// TODO: return 'Duration: ${sign}${res.join(', ', a)}'
+	return 'Duration: ${sign}${res.join(', ', a)}'
 }
 
 // sleep pauses execution for `duration` (nanosecond resolution).

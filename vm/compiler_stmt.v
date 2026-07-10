@@ -149,7 +149,14 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 		return
 	}
 
-	symbol := c.define_var(stmt.ident, is_const: stmt.hints.has(.const))
+	// NOTE: methods, for some reason, ended up needing to have an index in `vm_struct_method_index` (full scope id).
+	// So we also key methods by `scope_id()` in the symbol table so functions and methods with the same name can coexist...
+	symbol_ident := if value_expr is ast.FnExpr && value_expr.is_method {
+		value_expr.scope_id()
+	} else {
+		stmt.ident
+	}
+	symbol := c.define_var(symbol_ident, is_const: stmt.hints.has(.const))
 
 	c.expr(value)
 
