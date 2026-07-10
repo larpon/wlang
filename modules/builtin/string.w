@@ -54,6 +54,17 @@ fn (s string) at(i int) u8 {
 	return s.str[i]
 }
 
+// bytes returns a byte array, (`[]u8`) copy of the `string` bytes (no NULL terminator).
+fn (s string) bytes(a mem.Allocator) []u8 {
+	alloc :: __pick_allocator(a, context.@allocator)
+	n := int(s.len)
+	res := []u8{len: n, @allocator: alloc}
+	if n > 0 {
+		mem.memcpy(res.data, s.str, isize(n))
+	}
+	return res
+}
+
 // int returns the value of the string as an integer.
 // Example: `'1'.int() == 1`
 // NOTE: Base is implied by the prefix (`0x`, `0o`, `0b`, leading `0`)
