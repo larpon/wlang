@@ -822,6 +822,32 @@ fn (c &Cat) check_if_expr_branches(mut code_ast ast.AST, expr ast.IfExpr) {
 	if expr.else != ast.c_nothing {
 		c.check_branch_ends_with_expr(mut code_ast, expr.else, expr.pos)
 	}
+	if block_ends_with_expr_stmt(code_ast, expr.body) {
+		return
+	}
+	for el in expr.elseif {
+		if block_ends_with_expr_stmt(code_ast, el.body) {
+			return
+		}
+	}
+	if block_ends_with_expr_stmt(code_ast, expr.else) {
+		return
+	}
+	code_ast.errors << w.make_error(.cat, '`if` expression must have at least one branch that produces a value',
+		pos: expr.pos
+	)
+}
+
+// block_ends_with_expr_stmt returns `true` if `stmt_id` is a BlockStmt and ends with an expression statement.
+fn block_ends_with_expr_stmt(code_ast &ast.AST, stmt_id ast.StmtId) bool {
+	if stmt_id == ast.c_nothing {
+		return false
+	}
+	body := code_ast.stmt(stmt_id)
+	if body is ast.BlockStmt && body.body.len > 0 {
+		return code_ast.stmt(body.body.last()) is ast.ExprStmt
+	}
+	return false
 }
 
 fn (c &Cat) check_branch_ends_with_expr(mut code_ast ast.AST, body_id ast.StmtId, pos w.Pos) {
@@ -834,12 +860,25 @@ fn (c &Cat) check_branch_ends_with_expr(mut code_ast ast.AST, body_id ast.StmtId
 			return
 		}
 		last := code_ast.stmt(body.body.last())
-		if last !is ast.ExprStmt {
+		if last !is ast.ExprStmt && !stmt_ends_with_return(code_ast, last) {
 			code_ast.errors << w.make_error(.cat, '`if` expression branch must end with an expression that produces a value',
 				pos: pos
 			)
 		}
 	}
+}
+
+// stmt_ends_with_return returns `true` if `stmt` is a `return`, or a block ending in one.
+fn stmt_ends_with_return(code_ast &ast.AST, stmt ast.Stmt) bool {
+	if stmt is ast.ReturnStmt {
+		return true
+	}
+	if stmt is ast.BlockStmt {
+		if stmt.body.len > 0 {
+			return stmt_ends_with_return(code_ast, code_ast.stmt(stmt.body.last()))
+		}
+	}
+	return false
 }
 
 // check_union_or_struct_init checks a `<Type>{...}` literal (`in_heap_init` is `true` for `&<Type>{...}`).

@@ -595,14 +595,31 @@ fn (g &Gen) last_block_expr(body_id ast.StmtId) ?ast.ExprId {
 }
 
 fn (mut g Gen) infer_if_result(e ast.IfExpr) types.Type {
-	if ex := g.last_block_expr(e.body) {
-		t := g.infer(ex)
-		if t.is_nil() {
-			return types.c_type_void.with_refs(1)
+	if t := g.branch_result_type(e.body) {
+		return t
+	}
+	for elif in e.elseif {
+		if t := g.branch_result_type(elif.body) {
+			return t
 		}
+	}
+	if t := g.branch_result_type(e.else) {
 		return t
 	}
 	return types.c_type_unknown
+}
+
+// branch_result_type returns the type of the branch block's *last* expression, if it has one.
+fn (mut g Gen) branch_result_type(body_id ast.StmtId) ?types.Type {
+	if body_id == ast.c_nothing {
+		return none
+	}
+	ex := g.last_block_expr(body_id)?
+	t := g.infer(ex)
+	if t.is_nil() {
+		return types.c_type_void.with_refs(1)
+	}
+	return t
 }
 
 fn (mut g Gen) gen_call(e ast.CallExpr) string {
