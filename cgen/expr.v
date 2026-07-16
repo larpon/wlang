@@ -400,6 +400,11 @@ fn (mut g Gen) gen_index(e ast.IndexExpr) string {
 		arrow := if left_t.is_ref() { '->' } else { '.' }
 		return '(${left})${arrow}data[${idx}]'
 	}
+
+	if base is types.String {
+		arrow := if left_t.is_ref() { '->' } else { '.' }
+		return '(${left})${arrow}str[${idx}]'
+	}
 	return '(${left})[${idx}]'
 }
 

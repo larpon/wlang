@@ -1678,6 +1678,29 @@ pub fn (mut v VM) execute_index_expr(left bc.Value, index bc.Value) ! {
 					return error('array "data" field is not a pointer')
 				}
 				return error('array index must be an integer')
+			} else if st.is_builtin_complex_type(.string) {
+				idx := index_int(index) or { return error('string index must be an integer') }
+				ptr_val := st.get_field(w.c_string_str_field) or {
+					return error('string struct missing "${w.c_string_str_field}" field')
+				}
+				len_val := st.get_field(w.c_string_len_field) or {
+					return error('string struct missing "${w.c_string_len_field}" field')
+				}
+				str_len := match len_val.type {
+					.u32 { int(len_val.as_u32()) }
+					.int { len_val.as_int() }
+					else { return error('string "len" field has unexpected type ${len_val.type_name()}') }
+				}
+				if idx < 0 || idx >= str_len {
+					return error('string index ${idx} out of range 0..${str_len}')
+				}
+				sp := ptr_val.as_pointer()
+				if sp.addr == 0 {
+					return error('string index on null "${w.c_string_str_field}" pointer')
+				}
+				v.stack_push(read_primitive_from_c_buf(v.memory(), voidptr(sp.addr + u64(idx)),
+					.u8))
+				return
 			} else {
 				return error('index operator not supported for `struct` type')
 			}
