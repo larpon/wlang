@@ -1191,7 +1191,16 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			'${f.expr(a, e.callee)}${args}${or_str}'
 		}
 		IndexExpr {
-			'${f.expr(a, e.left)}[${f.expr(a, e.index)}]'
+			or_str := if e.or_block != c_nothing {
+				if inline := f.inline_block(a, e.or_block) {
+					' or ${inline}'
+				} else {
+					' or ${f.walk(a, e.or_block).trim_left(' \t').trim_right('\n')}'
+				}
+			} else {
+				''
+			}
+			'${f.expr(a, e.left)}[${f.expr(a, e.index)}]${or_str}'
 		}
 		FnExpr {
 			mut receiver := ''

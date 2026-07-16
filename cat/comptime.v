@@ -1547,6 +1547,7 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST) !
 			continue
 		}
 		c.inject_method_receivers(mut mod_ast, mod_ast.body)
+		c.rewrite_index_or_exprs(mut mod_ast)
 		c.rewrite_alias_calls(mut mod_ast)
 		c.rewrite_array_exprs(mut mod_ast)
 		c.rewrite_map_exprs(mut mod_ast)
@@ -1560,6 +1561,7 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST) !
 	}
 
 	c.rewrite_enum_value_exprs(mut code_ast)
+	c.rewrite_index_or_exprs(mut code_ast)
 	c.rewrite_alias_calls(mut code_ast)
 	c.rewrite_array_exprs(mut code_ast)
 	c.rewrite_map_exprs(mut code_ast)
@@ -2340,6 +2342,9 @@ pub fn stats_expr(code_ast &ast.AST, expr ast.Expr) Stats {
 		ast.IndexExpr {
 			s.add(stats_expr(code_ast, code_ast.expr(expr.left)))
 			s.add(stats_expr(code_ast, code_ast.expr(expr.index)))
+			if expr.or_block != ast.c_nothing {
+				s.add(stats_stmt(code_ast, code_ast.stmt(expr.or_block)))
+			}
 		}
 		ast.GroupExpr {
 			s.add(stats_expr(code_ast, code_ast.expr(expr.expr)))

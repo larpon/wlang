@@ -721,10 +721,19 @@ pub fn index_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 			pos: p.cur().pos()
 		)
 	}
+
+	// `or { }` block
+	mut or_block := ast.StmtId(ast.c_nothing)
+	if p.cur().kind == .key_or {
+		p.next() // consume `or`
+		or_block = p.block_stmt()
+	}
+
 	return p.ast.make_expr(ast.IndexExpr{
-		pos:   start_pos
-		left:  left
-		index: idx_expr
+		pos:      start_pos
+		left:     left
+		index:    idx_expr
+		or_block: or_block
 	})
 }
 

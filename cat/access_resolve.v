@@ -365,6 +365,7 @@ fn (mut c Cat) collect_type_refs_expr(code_ast &ast.AST, id ast.ExprId, key Scop
 		ast.IndexExpr {
 			c.collect_type_refs_expr(code_ast, e.left, key, mut referenced)
 			c.collect_type_refs_expr(code_ast, e.index, key, mut referenced)
+			c.collect_type_refs_stmt(code_ast, e.or_block, key, mut referenced)
 		}
 		ast.CallExpr {
 			c.collect_type_refs_expr(code_ast, e.callee, key, mut referenced)

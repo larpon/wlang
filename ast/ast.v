@@ -204,8 +204,9 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 		IndexExpr {
 			Expr(IndexExpr{
 				...e
-				left:  e.left.offset(expr_off)
-				index: e.index.offset(expr_off)
+				left:     e.left.offset(expr_off)
+				index:    e.index.offset(expr_off)
+				or_block: e.or_block.offset(stmt_off)
 			})
 		}
 		MemberExpr {
@@ -640,8 +641,9 @@ pub fn (mut a AST) copy_expr_from(src &AST, src_id ExprId) ExprId {
 		IndexExpr {
 			a.make_expr(IndexExpr{
 				...expr
-				left:  a.copy_expr_from(src, expr.left)
-				index: a.copy_expr_from(src, expr.index)
+				left:     a.copy_expr_from(src, expr.left)
+				index:    a.copy_expr_from(src, expr.index)
+				or_block: a.copy_stmt_from(src, expr.or_block)
 			})
 		}
 		MemberExpr {

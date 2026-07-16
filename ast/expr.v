@@ -178,7 +178,12 @@ pub fn (e &Expr) lookup_ident(a &AST, ident string, cfg LookupIdentConfig) ?Expr
 			if expr := a.expr(e.left).lookup_ident(a, ident, cfg) {
 				return expr
 			}
-			return a.expr(e.index).lookup_ident(a, ident, cfg)
+			if expr := a.expr(e.index).lookup_ident(a, ident, cfg) {
+				return expr
+			}
+			if e.or_block != c_nothing {
+				return a.stmt(e.or_block).lookup_ident(a, ident, cfg)
+			}
 		}
 		MemberExpr {
 			return a.expr(e.left).lookup_ident(a, ident, cfg)
@@ -785,12 +790,13 @@ pub fn (c &CallExpr) end_pos(a &AST) w.Pos {
 	return c.pos
 }
 
-// <left>[<index>]
+// <left>[<index>] [or { <block> }]
 pub struct IndexExpr {
 pub mut:
-	pos   w.Pos
-	left  ExprId
-	index ExprId
+	pos      w.Pos
+	left     ExprId
+	index    ExprId
+	or_block StmtId // 0 = no `or { }` block
 }
 
 // <left>.<ident>
