@@ -399,13 +399,26 @@ fn is_runtime_only_stmt(code_ast &ast.AST, sid ast.StmtId) bool {
 }
 
 fn (mut c Cat) check_custom_str_methods(mut code_ast ast.AST) {
-	for sid in code_ast.body {
-		stmt := code_ast.stmt(sid)
+	c.check_custom_str_methods_in(mut code_ast, code_ast.body, code_ast)
+
+	// OPTIMIZE: do not run if already checked...
+	for mod_alias in c.facts.modules.keys() {
+		if mod_alias == w.c_builtin_ident {
+			continue
+		}
+		module_ast := c.facts.modules[mod_alias] or { continue }
+		c.check_custom_str_methods_in(mut code_ast, module_ast.body, &module_ast)
+	}
+}
+
+fn (mut c Cat) check_custom_str_methods_in(mut code_ast ast.AST, body []ast.StmtId, decl_ast &ast.AST) {
+	for sid in body {
+		stmt := decl_ast.stmt(sid)
 		if stmt !is ast.DeclStmt {
 			continue
 		}
 		decl := stmt as ast.DeclStmt
-		value := code_ast.expr(decl.value)
+		value := decl_ast.expr(decl.value)
 		if value !is ast.FnExpr {
 			continue
 		}
@@ -453,6 +466,21 @@ fn needs_str_methods(code_ast &ast.AST) bool {
 	return false
 }
 
+// modules_need_str_methods returns `true` when an imported module references an overwrite of the magic `str()` method.
+fn (c &Cat) modules_need_str_methods() bool {
+	// OPTIMIZE: do not run if already checked...
+	for mod_alias in c.facts.modules.keys() {
+		if mod_alias == w.c_builtin_ident {
+			continue
+		}
+		module_ast := c.facts.modules[mod_alias] or { continue }
+		if needs_str_methods(module_ast) {
+			return true
+		}
+	}
+	return false
+}
+
 // TODO: move to ast_build
 // ctx_allocator_expr builds `context.@allocator`.
 fn (mut c Cat) ctx_allocator_expr(mut code_ast ast.AST, scope_id string, pos w.Pos) ast.ExprId {
@@ -492,7 +520,7 @@ fn (mut c Cat) generate_str_methods(mut code_ast ast.AST) ! {
 	}
 
 	// Only generate when a `str()` is actually needed: a `print*` call or an explicit `.str()` call.
-	if !needs_str_methods(code_ast) {
+	if !needs_str_methods(code_ast) && !c.modules_need_str_methods() {
 		return
 	}
 	scope_key := ScopeKey.from_id(code_ast.scope_id)
