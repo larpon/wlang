@@ -60,8 +60,13 @@ pub fn (mut m Memory) track_buffer(addr u64, size u64, owner u64) {
 			if C.GC_is_heap_ptr(voidptr(addr)) == 0 {
 				C.GC_add_roots(voidptr(addr), voidptr(addr + size))
 			}
+			m.w_buffers[addr] = size
+			return
 		}
-		m.w_buffers[addr] = size
+		prev := m.w_buffers[addr] or { 0 }
+		if prev <= size {
+			m.w_buffers[addr] = size
+		}
 	}
 }
 
