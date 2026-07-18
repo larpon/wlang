@@ -90,65 +90,20 @@ struct CaseResult {
 	err string
 }
 
-fn case_worker(jobs_ch chan int, results_ch chan CaseResult) {
-	for {
-		idx := <-jobs_ch or { break }
-		src := cases[idx]
-		direct_r, direct_top := run_direct('case${idx}', src) or {
-			results_ch <- CaseResult{idx, 'case ${idx} direct failed: ${err.msg()}\nsrc: ${src}'}
-			continue
-		}
-		via_r, via_top := run_via_wbc('case${idx}', src) or {
-			results_ch <- CaseResult{idx, 'case ${idx} via_wbc failed: ${err.msg()}\nsrc: ${src}'}
-			continue
-		}
-		e := if direct_r != via_r {
-			'case ${idx} result differs: ${direct_r} vs ${via_r}'
-		} else if direct_top != via_top {
-			'case ${idx} top-of-stack differs:\nDIRECT: ${direct_top}\nLOADED: ${via_top}'
-		} else {
-			''
-		}
-		results_ch <- CaseResult{idx, e}
-	}
-}
-
 fn test_save_and_load_all_cases() {
-	mut failures := []string{}
-	$if gcboehm ? {
-		jobs_ch := chan int{cap: cases.len}
-		results_ch := chan CaseResult{cap: cases.len}
-		num_workers := if cases.len < c_num_workers { cases.len } else { c_num_workers }
-		mut threads := []thread{}
-		for _ in 0 .. num_workers {
-			threads << spawn case_worker(jobs_ch, results_ch)
-		}
-		for i in 0 .. cases.len {
-			jobs_ch <- i
-		}
-		jobs_ch.close()
+	// NOTE: each case runs in its own child process so the OS reclaims its memory at exit
+	payloads := []string{len: cases.len, init: index.str()}
+	results := util.spawn_jobs(payloads, c_num_workers, 'wbc_case', fn (payload string) string {
+		res := run_case(payload.int())
+		return if res.err == '' { 'OK' } else { res.err }
+	}) or { return }
 
-		for _ in 0 .. cases.len {
-			res := <-results_ch
-			if res.err != '' {
-				failures << res.err
-			}
-		}
-		threads.wait()
-	} $else {
-		// NOTE: `-gc none` run each case in it's own forked process so the OS reclaims memory.
-		// Currently (20260618) the V implementation of the compile/VM pipeline leaks enough memory with `-gc none` to make
-		// running tests in parallel in the same process not feasible
-		results := util.fork_jobs(cases.len, c_num_workers, 'wbc_case', fn (i int) string {
-			res := run_case(i)
-			return if res.err == '' { 'OK' } else { res.err }
-		})
-		for i, r in results {
-			if r == '' {
-				failures << 'case ${i} produced no result (child crashed?)'
-			} else if r != 'OK' {
-				failures << r
-			}
+	mut failures := []string{}
+	for i, r in results {
+		if r == '' {
+			failures << 'case ${i} produced no result (child crashed?)'
+		} else if r != 'OK' {
+			failures << r
 		}
 	}
 
@@ -290,13 +245,6 @@ struct FileResult {
 	tested_run              bool
 }
 
-fn wbc_file_worker(jobs_ch chan FileJob, results_ch chan FileResult) {
-	for {
-		job := <-jobs_ch or { break }
-		results_ch <- process_wbc_file(job)
-	}
-}
-
 fn process_wbc_file(job FileJob) FileResult {
 	rel := job.rel
 	w_in := w.Input{
@@ -413,12 +361,11 @@ fn process_wbc_file(job FileJob) FileResult {
 	}
 }
 
-// forked_file_results runs each job's process_wbc_file in its own forked child (max `parallel`
-// concurrent) and decodes the JSON results back; a crashed child becomes a run failure.
-fn forked_file_results(jobs []FileJob, tag string, parallel int) []FileResult {
-	outs := util.fork_jobs(jobs.len, parallel, tag, fn [jobs] (i int) string {
-		return json.encode(process_wbc_file(jobs[i]))
-	})
+fn spawned_file_results(jobs []FileJob, tag string, parallel int) ?[]FileResult {
+	outs := util.spawn_jobs(jobs.map(it.file), parallel, tag, fn (file string) string {
+		rel := file[c_project_root.len + 1..]
+		return json.encode(process_wbc_file(FileJob{ rel: rel, file: file }))
+	})?
 	mut results := []FileResult{cap: jobs.len}
 	for i, s in outs {
 		if s == '' {
@@ -483,34 +430,11 @@ fn test_wbc_save_and_load_all_w_files() {
 	mut tested_save := 0
 	mut tested_run := 0
 
+	// NOTE: each file runs in its own child process so the OS reclaims its memory at exit
+	// SDL/GL files run one process at a time (due to OpenGL / GPU context being single threaded)
 	mut results := []FileResult{}
-	$if gcboehm ? {
-		jobs_ch := chan FileJob{cap: jobs.len + 1}
-		results_ch := chan FileResult{cap: jobs.len + 1}
-		num_workers := if jobs.len < c_num_workers { jobs.len } else { c_num_workers }
-		mut threads := []thread{}
-		for _ in 0 .. num_workers {
-			threads << spawn wbc_file_worker(jobs_ch, results_ch)
-		}
-		for job in jobs {
-			jobs_ch <- job
-		}
-		jobs_ch.close()
-
-		for _ in 0 .. jobs.len {
-			results << <-results_ch
-		}
-		threads.wait()
-
-		for job in serial_jobs {
-			results << process_wbc_file(job)
-		}
-	} $else {
-		// `-gc none`: run each file in its own forked process so the OS reclaims its memory.
-		// Serial-only (SDL/GL) files run one process at a time.
-		results << forked_file_results(jobs, 'wbc_file', c_num_workers)
-		results << forked_file_results(serial_jobs, 'wbc_serial', 1)
-	}
+	results << spawned_file_results(jobs, 'wbc_file', c_num_workers) or { []FileResult{} }
+	results << spawned_file_results(serial_jobs, 'wbc_serial', 1) or { return }
 
 	for res in results {
 		if res.save_failure != '' {

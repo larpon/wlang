@@ -11,12 +11,6 @@ const c_tests_root_path = os.join_path(os.real_path(@DIR))
 
 const c_num_workers = runtime.nr_cpus()
 
-struct VMTestJob {
-mut:
-	file string
-	err  string
-}
-
 fn run(file string) ! {
 	eprintln('[INFO] running ${file}')
 
@@ -48,55 +42,22 @@ fn run(file string) ! {
 	assert r == .ok
 }
 
-fn run_cb(user_data voidptr) ! {
-	mut job := unsafe { &VMTestJob(user_data) }
-	run(job.file) or {
-		job.err = err.msg()
-		return
-	}
-	eprintln('[OK] ${job.file}')
-}
-
 fn test_vm() {
 	files := os.walk_ext(c_tests_root_path, '.w')
 	assert files.len > 0
 
-	mut errs := []string{}
-	$if gcboehm ? {
-		mut test_jobs := []VMTestJob{cap: files.len}
-		for file in files {
-			test_jobs << VMTestJob{
-				file: file
-			}
-		}
-		mut jobs := []util.ShellJob{cap: test_jobs.len}
-		for i in 0 .. test_jobs.len {
-			jobs << util.ShellJob{
-				callback:  run_cb
-				user_data: unsafe { &test_jobs[i] }
-			}
-		}
-		util.run_jobs(jobs) or { panic(err.msg()) }
+	// NOTE: each file runs in its own child process so the OS reclaims its memory at exit
+	results := util.spawn_jobs(files, c_num_workers, 'vm', fn (file string) string {
+		run(file) or { return 'E${err.msg()}' }
+		return 'O'
+	}) or { return }
 
-		for tj in test_jobs {
-			if tj.err != '' {
-				errs << '[ERROR] ${tj.file}:\n${tj.err}'
-			}
-		}
-	} $else {
-		// NOTE: `-gc none` run each case in it's own forked process so the OS reclaims memory.
-		// Currently (20260618) the V implementation of the compile/VM pipeline leaks enough memory with `-gc none` to make
-		// running tests in parallel in the same process not feasible
-		results := util.fork_jobs(files.len, c_num_workers, 'vm', fn [files] (i int) string {
-			run(files[i]) or { return 'E${err.msg()}' }
-			return 'O'
-		})
-		for i, r in results {
-			if r == '' {
-				errs << '[ERROR] ${files[i]}:\n<child produced no result (crashed?)>'
-			} else if r.starts_with('E') {
-				errs << '[ERROR] ${files[i]}:\n${r[1..]}'
-			}
+	mut errs := []string{}
+	for i, r in results {
+		if r == '' {
+			errs << '[ERROR] ${files[i]}:\n<child produced no result (crashed?)>'
+		} else if r.starts_with('E') {
+			errs << '[ERROR] ${files[i]}:\n${r[1..]}'
 		}
 	}
 
