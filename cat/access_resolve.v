@@ -806,8 +806,22 @@ fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 		ast.MemberExpr, ast.IndexExpr, ast.GroupExpr, ast.CastExpr {
 			recv_type := c.infer_type_from_expr(code_ast, key, callee_left) or { return }
 			resolved := c.facts.resolve_type(recv_type, key)
-			if resolved is types.Struct || resolved is types.Union || resolved is types.Enum
-				|| resolved is types.Alias {
+			if resolved is types.Alias {
+				if info := c.facts.resolve_member(resolved, callee.ident, key) {
+					if info.kind == .method {
+						c.facts.access_table.set_access(code_ast.scope_id, id, Access{
+							kind:            .fn_call
+							parent_scope_id: expr.scope_id
+							target_scope_id: info.method_scope_id
+							contrib:         contrib
+						})
+						return
+					}
+				}
+				unwrapped := c.facts.resolve_type(resolved, key, alias: true)
+				c.record_call_builtin(code_ast.scope_id, id, expr.scope_id, unwrapped,
+					key, callee.ident, contrib)
+			} else if resolved is types.Struct || resolved is types.Union || resolved is types.Enum {
 				type_opt, type_scope := c.facts.find_type(resolved.ident(), key,
 					module_scopes: true
 				)
