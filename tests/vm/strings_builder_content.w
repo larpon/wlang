@@ -7,7 +7,7 @@ fn main() {
 	b.write_string('hello')
 	b.write_byte(u8(32)) // space
 	b.write_string('world')
-	s := b.copy(al)
+	s := b.clone(al)
 	assert s.len == u32(11)
 	assert s == 'hello world'
 }

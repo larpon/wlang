@@ -47,9 +47,14 @@ fn (b &Builder) write_rune(r rune) {
 	b << u8(r)
 }
 
-// copy returns a copy of the builder's bytes (via `allocator`) as a NULL terminated W string.
+// clear resets the builder length to zero, keeping its capacity for reuse.
+fn (b &Builder) clear() {
+	b.len = 0
+}
+
+// clone returns a copy of the builder's bytes (via `allocator`) as a NULL terminated W string.
 // NOTE: The returned string is independent of `b`
-fn (b &Builder) copy(allocator mem.Allocator) string {
+fn (b &Builder) clone(allocator mem.Allocator) string {
 	// TODO: find a nice `if allocator { ... } else { context.@allocator ... }` scheme, apply everywhere...
 	// alloc :: __pick_allocator(allocator, context.@allocator)
 	new_str := allocator.alloc(u64(b.len + 1))

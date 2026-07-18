@@ -8,7 +8,7 @@ fn main() {
 	sb.write_string('World!')
 	println(sb.len)
 	assert sb.len == 13
-	s := sb.copy(a)
+	s := sb.clone(a)
 	println(s.len)
 	println(s)
 	assert s == 'Hello, World!'
