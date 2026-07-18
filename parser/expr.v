@@ -769,7 +769,8 @@ fn (mut p Parser) fn_expr_starts_method_receiver() bool {
 		return false
 	}
 	tok, idx = p.peek_over(1, idx)
-	if tok.kind != .ident {
+	// NOTE: keywords are valid method names (e.g. `match`), except `fn`...
+	if tok.kind != .ident && !(tok.kind.is_keyword() && tok.kind != .key_fn) {
 		return false
 	}
 	tok, _ = p.peek_over(1, idx)
@@ -911,6 +912,11 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 	// Guarantees an ident for *all* functions
 	ident := if p.match(.ident) {
 		p.peek(-1).lexeme
+	} else if is_method && p.cur().kind.is_keyword() && p.peek(1).kind == .lpar {
+		// NOTE: allow keyword as method name (e.g. `match`)
+		name := p.cur().lexeme
+		p.next() // consume keyword
+		name
 	} else {
 		is_anonymous = true
 		if decl_data.ident == '' || decl_data.ident == scope_def_id.all_after_last('.') {
