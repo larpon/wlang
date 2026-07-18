@@ -1,0 +1,5 @@
+run_file failed:
+struct_init_spread_from_call.w:11:21: error: `...` spread source must be a variable or a field
+{
+  st := St{...make_st(), f1: 2}
+                    ~

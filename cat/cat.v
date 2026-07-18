@@ -241,7 +241,7 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 	// 	code_ast.dump()
 	// }
 
-	$if !prod {
+	$if !prod { // TODO:add no_sanity_checks to see if there's a test speed up
 		if config.stages.has(.sanity_checks) {
 			c.sanity_checks(code_ast)!
 			c.sanity_check_c_ffi_flags(mut code_ast)
@@ -589,8 +589,36 @@ fn (mut c Cat) fill_union_or_struct_init_defaults(mut code_ast ast.AST) {
 				if type_type is types.Struct {
 					fqi := '${scope.name}.${expr.type_ident}'
 					mut sie := expr
+					mut spread_id := ast.ExprId(ast.c_nothing)
+					if spread_kv := sie.spread_field(code_ast) {
+						spread_src := code_ast.expr(spread_kv.value)
+						if spread_src is ast.IdentExpr || spread_src is ast.MemberExpr {
+							spread_id = spread_kv.value
+						} else {
+							code_ast.errors << w.make_error(.cat, '`...` spread source must be a variable or a field',
+								pos: code_ast.expr(spread_kv.value).pos_bug()
+							)
+						}
+						sie.delete_spread_field(mut code_ast)
+					}
 					for field in type_type.fields {
 						if !sie.has_field(code_ast, field.ident) {
+							if spread_id != ast.c_nothing {
+								left := code_ast.copy_expr_from(&code_ast, spread_id)
+								spread_expr := code_ast.expr(spread_id)
+								src_scope_id := match spread_expr {
+									ast.IdentExpr, ast.MemberExpr { spread_expr.scope_id }
+									else { code_ast.scope_id }
+								}
+								member_id := code_ast.make_expr(ast.MemberExpr{
+									pos:      spread_expr.pos_bug()
+									left:     left
+									ident:    field.ident
+									scope_id: src_scope_id
+								})
+								sie.add_field(mut code_ast, field.ident, fqi, member_id)
+								continue
+							}
 							resolved_field := types.Field{
 								ident:        field.ident
 								type:         facts.resolve_type(field.type, ScopeKey.from_id(scope.name),
@@ -608,6 +636,12 @@ fn (mut c Cat) fill_union_or_struct_init_defaults(mut code_ast ast.AST) {
 				} else if type_type is types.Union {
 					// For unions, only fill with first field's default if no fields provided
 					mut sie := expr
+					if spread_kv := sie.spread_field(code_ast) {
+						code_ast.errors << w.make_error(.cat, '`...` spread is not supported in union inits',
+							pos: code_ast.expr(spread_kv.value).pos_bug()
+						)
+						sie.delete_spread_field(mut code_ast)
+					}
 					if sie.fields.len == 0 && type_type.fields.len > 0 {
 						fqi := '${scope.name}.${expr.type_ident}'
 						field := type_type.fields[0]

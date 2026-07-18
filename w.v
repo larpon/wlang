@@ -85,6 +85,8 @@ pub const c_mem_allocator = '${c_mem_module}.${c_allocator_ident}' // `mem.Alloc
 
 pub const c_at_allocator_key = '@allocator' // `@allocator:` init key of `&T{}`, `[]T{}` and `#[K]V{}` inits
 
+pub const c_spread_init_key = '...' // `T{...src, f: v}` struct init spread
+
 pub const c_allocator_field = c_at_allocator_key // `context.@allocator` field ident
 
 pub const c_builtin_heap_alloc_fn = '__heap_alloc' // builtin for allocating a type on the heap (`&T{...}`)

@@ -1206,6 +1206,32 @@ pub fn (mut p Parser) union_or_struct_init_expr() ast.ExprId {
 	if p.match(.lcbr) {
 		tok = p.cur()
 		for !p.done() && tok.kind != .rcbr {
+			// `...<expr>` spread operator (e.g. `St{...st1, f: v}`). (NOTE: stored as a `...` keyed field!)
+			if p.cur().kind == .ellipsis {
+				ellipsis_tok := p.cur()
+				if fields.len != 0 {
+					return p.error_expr('(${@FILE_LINE}) `...` spread must be the first entry in an init expression',
+						pos: ellipsis_tok.pos()
+					)
+				}
+				p.next() // consume `...`
+				fields << ast.KeyValueExpr{
+					key:   p.ast.make_expr(ast.IdentExpr{
+						pos:      ellipsis_tok.pos()
+						value:    w.c_spread_init_key
+						scope_id: p.facts.cur_scope_id()
+					})
+					value: p.expr(.lowest)
+				}
+				if p.match(.comma) {
+					if p.check(.rcbr) {
+						break
+					}
+					continue
+				}
+				tok = p.cur()
+				continue
+			}
 			// `@<ident>:` field keys (e.g. `@allocator:`)
 			key_expr := if p.cur().kind == .at && p.peek(1).kind == .ident {
 				at_tok := p.cur()

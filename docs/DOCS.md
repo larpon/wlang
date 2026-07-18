@@ -623,6 +623,15 @@ arena := mem.make_arena(4096)
 p := &Point{x: 5, @allocator: arena.allocator()}
 ```
 
+W supports *spreading* on struct initialization. An existing struct value of the same type, can be
+*spread* with the `...` operator. Any field you do not set explicitly is copied from the spread
+source. The spread must be the first entry, and its source must be a variable or a field:
+
+```w
+st1 := St{f1: 1, f2: 2.0, f3: '3'}
+st2 := St{...st1, f3: '3, but altered'} // f1 and f2 is copied from st1
+```
+
 Structs can refer to themselves through a reference field, which is how you build linked structures:
 
 ```w

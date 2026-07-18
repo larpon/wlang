@@ -541,7 +541,7 @@ pub mut:
 	origin_scope_id string // NOTE: only has value != '' when it is from a module e.g.: `mod.<type_ident>{...}`
 }
 
-// at_allocator_field returns the `@allocator:` init field, if present.
+// at_allocator_field returns the `@allocator:` init field if present, `none otherwise.
 pub fn (sie &UnionOrStructInitExpr) at_allocator_field(a &AST) ?KeyValueExpr {
 	for kv in sie.fields {
 		key := a.expr(kv.key)
@@ -552,6 +552,33 @@ pub fn (sie &UnionOrStructInitExpr) at_allocator_field(a &AST) ?KeyValueExpr {
 		}
 	}
 	return none
+}
+
+// spread_field returns a `...<expr>` init field if present, `none otherwise.
+pub fn (sie &UnionOrStructInitExpr) spread_field(a &AST) ?KeyValueExpr {
+	for kv in sie.fields {
+		key := a.expr(kv.key)
+		if key is IdentExpr {
+			if key.value == w.c_spread_init_key {
+				return kv
+			}
+		}
+	}
+	return none
+}
+
+// delete_spread_field deletes the first `...<expr>` init field found.
+pub fn (mut sie UnionOrStructInitExpr) delete_spread_field(mut a AST) {
+	for i, kv in sie.fields {
+		key := a.expr(kv.key)
+		if key is IdentExpr {
+			if key.value == w.c_spread_init_key {
+				a.delete_expr(kv.key)
+				sie.fields.delete(i)
+				return
+			}
+		}
+	}
 }
 
 pub fn (sie &UnionOrStructInitExpr) has_field(a &AST, ident string) bool {

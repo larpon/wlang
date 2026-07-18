@@ -943,6 +943,10 @@ fn (c &Cat) check_union_or_struct_init_fields(mut code_ast ast.AST, expr ast.Uni
 			// `@` prefixed (e.g. `@allocator:`) checked in `check_init_at_fields`
 			continue
 		}
+		if ident == w.c_spread_init_key {
+			// `...<expr>` spread entries are expanded (and checked) in `fill_union_or_struct_init_defaults`
+			continue
+		}
 		match type_type {
 			types.Struct {
 				if !type_type.has_field(ident) {

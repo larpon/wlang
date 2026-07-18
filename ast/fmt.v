@@ -1020,6 +1020,10 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				f.force_inline = true
 				mut pairs := []string{cap: e.fields.len}
 				for i, kv_pairs in e.fields {
+					if keys[i] == w.c_spread_init_key {
+						pairs << '...${f.expr(a, kv_pairs.value)}'
+						continue
+					}
 					pairs << '${keys[i]}: ${f.expr(a, kv_pairs.value)}'
 				}
 				f.force_inline = prev_inline
@@ -1030,6 +1034,10 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 					field_indent := c_indent.repeat(f.indent + 1)
 					mut max_key := 0
 					for key in keys {
+						if key == w.c_spread_init_key {
+							// `...<expr>` spread entries have no `:` so they do not need aligning
+							continue
+						}
 						if key.len > max_key {
 							max_key = key.len
 						}
@@ -1041,6 +1049,14 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 						key_pos := a.expr(kv_pairs.key).pos_bug()
 						// keep comments between init fields
 						sb.write_string(f.leading(key_pos.index, field_indent))
+						if keys[i] == w.c_spread_init_key {
+							f.col = field_indent.len + keys[i].len
+							f.indent++
+							value := f.expr(a, kv_pairs.value)
+							f.indent--
+							sb.write_string('${field_indent}...${value}${f.trailing(key_pos.line)}\n')
+							continue
+						}
 						pad := ' '.repeat(max_key - keys[i].len + 1)
 						f.col = field_indent.len + keys[i].len + 1 + pad.len
 						// nested blocks in e.g. `or { }` should indent relative to fields

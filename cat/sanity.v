@@ -89,6 +89,8 @@ fn (mut c Cat) sanity_checks(code_ast ast.AST) ! {
 		if expr is ast.UnionOrStructInitExpr {
 			// Check that all trailing struct `<deferred>` markers have been resolved
 			assert expr.type_ident != w.c_deferred_struct_type_ident, 'unresolved `${w.c_deferred_struct_type_ident}` in struct init at expr[${i}]'
+			// All `...<expr>` spreads should have been expanded
+			assert expr.spread_field(code_ast) == none, 'left-over `${w.c_spread_init_key}` spread in `${expr.type_ident}{...}` init at expr[${i}]'
 		}
 		if expr is ast.CallExpr && expr.or_block != ast.c_nothing {
 			block := code_ast.stmt(expr.or_block)

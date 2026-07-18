@@ -1,0 +1,5 @@
+run_file failed:
+union_init_spread.w:8:14: error: `...` spread is not supported in union inits
+}
+  n2 := Nr{...n1}
+             ~~
