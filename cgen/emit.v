@@ -601,7 +601,9 @@ fn (mut g Gen) gen_branch_body(mut b strings.Builder, body_id ast.StmtId, assign
 			st := g.a.stmt(sid)
 			// A trailing call to "no return" / void (e.g. `panic(...)`/`exit(...)`)
 			if last && st is ast.ExprStmt && !g.is_call_to_no_return(st.expr) {
-				g.line(mut b, '${assign_to} = ${g.gen_expr(st.expr)};')
+				s := g.gen_expr(st.expr)
+				g.flush_pending(mut b)
+				g.line(mut b, '${assign_to} = ${s};')
 			} else {
 				g.gen_stmt(mut b, sid)
 			}

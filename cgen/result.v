@@ -58,7 +58,9 @@ fn (mut g Gen) gen_result_return(mut b strings.Builder, stmt ast.ReturnStmt, rt 
 		return
 	}
 	if expr.is_error_call(g.a) {
-		g.line(mut b, 'return (${name}){ .${c_res_state} = ${c_res_state_err}, .${c_res_err} = ${g.gen_expr(stmt.expr)} };')
+		s := g.gen_expr(stmt.expr)
+		g.flush_pending(mut b)
+		g.line(mut b, 'return (${name}){ .${c_res_state} = ${c_res_state_err}, .${c_res_err} = ${s} };')
 		return
 	}
 
@@ -70,12 +72,16 @@ fn (mut g Gen) gen_result_return(mut b strings.Builder, stmt ast.ReturnStmt, rt 
 	if expr is ast.CallExpr {
 		if crt := g.call_return_type(expr) {
 			if is_opt_res(crt) {
-				g.line(mut b, 'return ${g.gen_call_raw(expr)};')
+				s := g.gen_call_raw(expr)
+				g.flush_pending(mut b)
+				g.line(mut b, 'return ${s};')
 				return
 			}
 		}
 	}
-	g.line(mut b, 'return (${name}){ .${c_res_state} = ${c_res_state_ok}, .${c_res_val} = ${g.gen_expr(stmt.expr)} };')
+	s := g.gen_expr(stmt.expr)
+	g.flush_pending(mut b)
+	g.line(mut b, 'return (${name}){ .${c_res_state} = ${c_res_state_ok}, .${c_res_val} = ${s} };')
 }
 
 fn (mut g Gen) try_unwrap_decl(mut b strings.Builder, s ast.DeclStmt) bool {
@@ -97,7 +103,9 @@ fn (mut g Gen) try_unwrap_decl(mut b strings.Builder, s ast.DeclStmt) bool {
 	inner := crt.unwrap_option_result()
 	res_name := g.result_type_name(inner)
 	tmp := g.new_tmp()
-	g.line(mut b, '${res_name} ${tmp} = ${g.gen_call_raw(call)};')
+	call_s := g.gen_call_raw(call)
+	g.flush_pending(mut b)
+	g.line(mut b, '${res_name} ${tmp} = ${call_s};')
 	mut name := mangle(c_prefix_var, s.ident)
 	is_ignore := s.ident == '_'
 	if !is_ignore {
