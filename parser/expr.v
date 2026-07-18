@@ -130,6 +130,10 @@ pub fn (mut p Parser) expr(bp token.Precedence) ast.ExprId {
 		if tok.kind in [.star, .dash, .amp]! && tok.pos().line != p.prev().pos().line {
 			return left
 		}
+		// HACK: a keyword followed by `:` is (could be?) a field key (e.g. `in:`, `type:`) :/
+		if tok.kind.is_keyword() && p.peek(1).kind == .colon {
+			return left
+		}
 		infix_fn := p.infix_lu[tok.kind] or { return left }
 		left = infix_fn(mut p, left)
 		tok = p.cur()
@@ -1211,6 +1215,15 @@ pub fn (mut p Parser) union_or_struct_init_expr() ast.ExprId {
 				p.ast.make_expr(ast.IdentExpr{
 					pos:      at_tok.pos().extend(name_tok.pos())
 					value:    '@${name_tok.lexeme}'
+					scope_id: p.facts.cur_scope_id()
+				})
+			} else if p.cur().kind.is_keyword() && p.peek(1).kind == .colon {
+				// NOTE: allows for keyword as field keys (e.g. `type:`)
+				name_tok := p.cur()
+				p.next() // consume keyword
+				p.ast.make_expr(ast.IdentExpr{
+					pos:      name_tok.pos()
+					value:    name_tok.lexeme
 					scope_id: p.facts.cur_scope_id()
 				})
 			} else {

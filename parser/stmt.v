@@ -1230,7 +1230,11 @@ pub fn (mut p Parser) struct_field_decl() !ast.StructField {
 		p.next() // consume `@`
 		cur = p.cur()
 	}
-	p.expect(.ident) or { return error('(${@FILE_LINE}) ${err.msg()}') }
+	// NOTE: allows for keyword as struct field name(s) (e.g. `type`, `match`)
+	if !(cur.kind == .ident || cur.kind.is_keyword()) {
+		return error('(${@FILE_LINE}) expected struct field name, got "${cur.kind}"')
+	}
+	p.next()
 	type := p.type()
 
 	mut default_value := ast.ExprId(ast.c_nothing)
