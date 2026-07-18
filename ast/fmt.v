@@ -940,9 +940,15 @@ fn (mut f Fmt) wrap_cond(a &AST, cond_id ExprId, start_col int) string {
 	return sb.str()
 }
 
-fn (mut f Fmt) match_case_value(a &AST, cond_id ExprId) string {
+fn (mut f Fmt) match_case_value(a &AST, match_id ExprId, cond_id ExprId) string {
 	cond := a.expr(cond_id)
 	if cond is InfixExpr {
+		if cond.operator.kind == .or {
+			right := a.expr(cond.right)
+			if right is InfixExpr && right.operator.kind == .eq && right.left == match_id {
+				return '${f.match_case_value(a, match_id, cond.left)}, ${f.expr(a, right.right)}'
+			}
+		}
 		return f.expr(a, cond.right)
 	}
 	return f.expr(a, cond_id)
@@ -1354,11 +1360,11 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				sb.write_string('match ${f.expr(a, e.match_expr)} {\n')
 				f.indent++
 				inner_indents := f.indents()
-				sb.write_string('${inner_indents}${f.match_case_value(a, e.cond)} ${f.branch_body(a,
-					e.body, true)}\n')
+				sb.write_string('${inner_indents}${f.match_case_value(a, e.match_expr,
+					e.cond)} ${f.branch_body(a, e.body, true)}\n')
 				for el in e.elseif {
-					sb.write_string('${inner_indents}${f.match_case_value(a, el.cond)} ${f.branch_body(a,
-						el.body, true)}\n')
+					sb.write_string('${inner_indents}${f.match_case_value(a, e.match_expr,
+						el.cond)} ${f.branch_body(a, el.body, true)}\n')
 				}
 				if e.else != c_nothing {
 					sb.write_string('${inner_indents}else ${f.branch_body(a, e.else, true)}\n')

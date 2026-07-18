@@ -19,7 +19,15 @@ else { r = -1 }
 }
 return r
 }
+fn group(ch rune) string {
+return match ch {
+` `,`\t`,  `\r` { 'ws' }
+`a`, `b` { 'ab' }
+else { 'other' }
+}
+}
 fn main() {
 println(freq(1))
 println(classify(1))
+println(group(`a`))
 }

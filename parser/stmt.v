@@ -567,30 +567,15 @@ pub fn (mut p Parser) match_expr(is_expr bool) ast.ExprId {
 		)
 	}
 
-	case_expr_pos := p.cur().pos()
-	case_expr := p.expr(.lowest)
+	first_cond := p.match_case_cond(match_expr)
 	case_expr_body := p.block_stmt()
-
-	first_cond := p.ast.make_expr(ast.InfixExpr{
-		pos:      case_expr_pos
-		left:     match_expr
-		operator: token.make(.eq, '==', case_expr_pos)
-		right:    case_expr
-	})
 
 	// Parse remaining cases as else-if branches
 	mut elseif := []ast.ElseIf{}
 	for !p.done() && p.cur().kind != .rcbr && p.cur().kind != .key_else {
 		elseif_pos := p.cur().pos()
-		elseif_val := p.expr(.lowest)
+		elseif_cond := p.match_case_cond(match_expr)
 		elseif_body := p.block_stmt()
-
-		elseif_cond := p.ast.make_expr(ast.InfixExpr{
-			pos:      elseif_pos
-			left:     match_expr
-			operator: token.make(.eq, '==', elseif_pos)
-			right:    elseif_val
-		})
 
 		elseif << ast.ElseIf{
 			pos:  elseif_pos
@@ -620,6 +605,34 @@ pub fn (mut p Parser) match_expr(is_expr bool) ast.ExprId {
 		elseif:     elseif
 		else:       else_stmt
 	})
+}
+
+fn (mut p Parser) match_case_cond(match_expr ast.ExprId) ast.ExprId {
+	mut cond := ast.ExprId(ast.c_nothing)
+	for !p.done() {
+		val_pos := p.cur().pos()
+		val := p.expr(.lowest)
+		cmp := p.ast.make_expr(ast.InfixExpr{
+			pos:      val_pos
+			left:     match_expr
+			operator: token.make(.eq, '==', val_pos)
+			right:    val
+		})
+		cond = if cond == ast.c_nothing {
+			cmp
+		} else {
+			p.ast.make_expr(ast.InfixExpr{
+				pos:      val_pos
+				left:     cond
+				operator: token.make(.or, '||', val_pos)
+				right:    cmp
+			})
+		}
+		if !p.match(.comma) {
+			break
+		}
+	}
+	return cond
 }
 
 // comptime_if_expr parses `<cond> { ... } $else { ... }` after `$if` has been consumed.

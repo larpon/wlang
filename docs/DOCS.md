@@ -533,12 +533,13 @@ label := if x > 0 { 'positive' } else { 'other' }
 ### match
 
 `match` chooses a branch by value. It works as a statement and as an expression, and it can have an
-`else` branch. For enums you can use the short `.variant` form.
+`else` branch. A case can list several values separated by commas. For enums you can use the short
+`.variant` form.
 
 ```w
 n := match s {
   'one' { 1 }
-  'two' { 2 }
+  'two', 'three' { 23 }
   else  { 0 }
 }
 

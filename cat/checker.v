@@ -772,31 +772,34 @@ fn (mut c Cat) check_match(mut code_ast ast.AST, stmt ast.IfExpr) {
 	)
 }
 
-fn (c &Cat) match_case_field_ident(code_ast &ast.AST, cond_id ast.ExprId) ?string {
+fn (c &Cat) match_case_field_idents(code_ast &ast.AST, cond_id ast.ExprId, mut idents []string) {
 	cond := code_ast.expr(cond_id)
 	if cond is ast.InfixExpr {
+		if cond.operator.kind == .or {
+			c.match_case_field_idents(code_ast, cond.left, mut idents)
+			c.match_case_field_idents(code_ast, cond.right, mut idents)
+			return
+		}
 		right := code_ast.expr(cond.right)
 		if right is ast.MemberExpr {
-			return right.ident
-		}
-		if right is ast.EnumValueExpr {
-			return right.ident
+			idents << right.ident
+		} else if right is ast.EnumValueExpr {
+			idents << right.ident
 		}
 	}
-	return none
 }
 
 fn (mut c Cat) check_enum_match_exhaustiveness(mut code_ast ast.AST, stmt ast.IfExpr, enum_type types.Enum) {
 	// Collect all covered variant idents from match cases.
 	mut covered := map[string]bool{}
 
-	if field := c.match_case_field_ident(code_ast, stmt.cond) {
-		covered[field] = true
-	}
+	mut fields := []string{}
+	c.match_case_field_idents(code_ast, stmt.cond, mut fields)
 	for el in stmt.elseif {
-		if field := c.match_case_field_ident(code_ast, el.cond) {
-			covered[field] = true
-		}
+		c.match_case_field_idents(code_ast, el.cond, mut fields)
+	}
+	for field in fields {
+		covered[field] = true
 	}
 
 	// Find missing variants.
