@@ -575,7 +575,8 @@ fn (mut f Fmt) walk_seq(a &AST, id StmtId) string {
 	indents := f.indents()
 	mut sb := strings.new_builder(128)
 	defer { unsafe { sb.free() } }
-	sb.write_string(f.leading(stmt.pos.index, indents))
+	lead := f.leading(stmt.pos.index, indents)
+	sb.write_string(lead)
 	if stmt.pos.index < f.wfmt_until_index {
 		return sb.str()
 	}
@@ -584,7 +585,7 @@ fn (mut f Fmt) walk_seq(a &AST, id StmtId) string {
 	f.last_was_alias = stmt is AliasDeclStmt
 	if gap_blank {
 		sb.write_string('\n')
-	} else if prev_was_alias && stmt !is AliasDeclStmt && f.last_emitted_line > 0 {
+	} else if prev_was_alias && lead == '' && stmt !is AliasDeclStmt && f.last_emitted_line > 0 {
 		sb.write_string('\n')
 	}
 	sb.write_string(f.walk(a, id))
@@ -1042,7 +1043,11 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 							field_indent))
 						pad := ' '.repeat(max_key - keys[i].len + 1)
 						f.col = field_indent.len + keys[i].len + 1 + pad.len
-						sb.write_string('${field_indent}${keys[i]}:${pad}${f.expr(a, kv_pairs.value)}\n')
+						// nested blocks in e.g. `or { }` should indent relative to fields
+						f.indent++
+						value := f.expr(a, kv_pairs.value)
+						f.indent--
+						sb.write_string('${field_indent}${keys[i]}:${pad}${value}\n')
 					}
 					sb.write_string('${f.indents()}}')
 					f.col = col
