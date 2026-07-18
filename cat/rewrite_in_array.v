@@ -2,6 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 module cat
 
+import w
 import w.ast
 import w.token
 import w.types
@@ -98,4 +99,74 @@ fn (mut c Cat) rewrite_in_array_infix(mut code_ast ast.AST, id ast.ExprId, infix
 		})
 	}
 	code_ast.set_expr(id, code_ast.expr(acc))
+}
+
+// dyn_array_type_of returns the dynamic array type of `right_id` when it is an `[]T` typed ident.
+fn (c &Cat) dyn_array_type_of(code_ast &ast.AST, right_id ast.ExprId) ?types.Array {
+	right := code_ast.expr(right_id)
+	if right is ast.IdentExpr {
+		key := ScopeKey.from_id(right.scope_id)
+		var_opt, _ := c.facts.find_var(right.value, key)
+		if v := var_opt {
+			t := c.facts.resolve_type(v.type, key, alias: true)
+			if t is types.Array {
+				return t
+			}
+		}
+	}
+	return none
+}
+
+// array_exists_elem_kind returns the `__array_exists` `elem_kind` for `elem_c`.
+// `1` = string elements, `0` = raw `elem_size` byte compare, `none` = unsupported element type.
+fn (c &Cat) array_exists_elem_kind(elem_c types.Type) ?int {
+	return match elem_c {
+		types.String { 1 }
+		// TODO: no `types.Enum` since a byte compare can not match currently in the VM... should we have magic `.equals(other)` like we have magic .str()???
+		types.Primitive { 0 }
+		else { none }
+	}
+}
+
+// make_array_exists_expr desugars a `x in a` / `x !in a` on a dynamic array into:
+// `__array_exists(&a, &__k, kind)` (negated for `!in`).
+fn (mut c Cat) make_array_exists_expr(mut code_ast ast.AST, expr_id ast.ExprId, infix ast.InfixExpr, atype types.Array, mut counter &int) []ast.StmtId {
+	mut stmts := []ast.StmtId{}
+	array_target := code_ast.expr(infix.right)
+	if array_target is ast.IdentExpr {
+		array_ident := array_target.value
+		array_scope := array_target.scope_id
+		pos := infix.pos
+		key := ScopeKey.from_id(array_scope)
+		elem_c := c.map_concrete(atype.value_type, key)
+		elem_kind := c.array_exists_elem_kind(elem_c) or { return stmts }
+
+		stmts << c.extract_map_reads(mut code_ast, infix.left, array_scope, mut counter)
+		elem_expr_s, elem_c_s := c.map_key_store(mut code_ast, infix.left, elem_c, array_scope,
+			pos)
+		k_ident := '__ahas_k_${counter}'
+		unsafe {
+			*counter += 1
+		}
+		stmts << ast_decl(mut code_ast, k_ident, elem_expr_s, array_scope, pos)
+		c.upsert_var(array_scope, k_ident, elem_c_s) or {
+			c.error_type(mut code_ast, err.msg(), pos: pos)
+		}
+
+		addr_a := ast_addr_of(mut code_ast, ast_ident(mut code_ast, array_ident, array_scope,
+			pos), pos)
+		addr_k := ast_addr_of(mut code_ast, ast_ident(mut code_ast, k_ident, array_scope,
+			pos), pos)
+		kind_lit := ast_literal(mut code_ast, .integer, '${elem_kind}', pos)
+		call := ast_fn_call(mut code_ast, w.c_builtin_array_exists_fn, [addr_a, addr_k, kind_lit],
+			array_scope, pos)
+		final := if infix.operator.kind == .not_in {
+			ast_not(mut code_ast, call, pos)
+		} else {
+			call
+		}
+		code_ast.delete_expr(infix.right)
+		code_ast.set_expr(expr_id, code_ast.expr(final))
+	}
+	return stmts
 }

@@ -109,6 +109,8 @@ pub fn mem_op_from_ident(ident string) MemOp {
 	}
 }
 
+pub const c_builtin_array_exists_fn = '__array_exists' // `x in <dynamic array>`
+
 pub const c_builtin_array_new_fn = '__new_array'
 pub const c_builtin_array_new_init_fn = '__new_array_init'
 pub const c_builtin_array_new_init_alloc_fn = '__new_array_init_alloc'

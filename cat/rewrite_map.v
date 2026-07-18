@@ -224,6 +224,13 @@ fn (mut c Cat) extract_map_reads(mut code_ast ast.AST, expr_id ast.ExprId, scope
 						counter)
 					return stmts
 				}
+				// `x in a` / `x !in a` -> `__array_exists(&a, &__k, kind)` (negated for `!in`).
+				// NOTE: literal/fixed arrays are desugared in `rewrite_in_array_exprs`...
+				if atype := c.dyn_array_type_of(code_ast, expr.right) {
+					stmts << c.make_array_exists_expr(mut code_ast, expr_id, expr, atype, mut
+						counter)
+					return stmts
+				}
 			}
 			stmts << c.extract_map_reads(mut code_ast, expr.left, scope_id, mut counter)
 			stmts << c.extract_map_reads(mut code_ast, expr.right, scope_id, mut counter)

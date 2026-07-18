@@ -29,10 +29,10 @@ fn (m #[int]int) delete(k int) {}
 
 fn test_map_in_operator_on_non_map_rejected() {
 	cases := {
-		'fn main() { a := [1, 2, 3]; b := 2 in a }': ErrorMatch{
-			error:   '<memory>:1:36: error: the `in` operator is only supported for map membership tests (`<key> in <map>`), and not inside `if`/`for` conditions
-fn main() { a := [1, 2, 3]; b := 2 in a }
-                                   ~~'
+		'fn main() { x := 1; b := 2 in x }': ErrorMatch{
+			error:   '<memory>:1:28: error: the `in` operator is only supported for map (`<key> in <map>`) and array (`<value> in <array>`) tests
+fn main() { x := 1; b := 2 in x }
+                           ~~'
 			pass_at: 80
 		}
 	}

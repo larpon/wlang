@@ -456,6 +456,15 @@ em := #[int]int{@allocator: my_allocator}
 
 `in` and `!in` are map key tests. They are used as a standalone expression (as above).
 
+`in` / `!in` can also be used for testing if an array contains an element:
+
+```w
+assert 2 in [1, 2, 3]
+a := ['aa', 'bb']
+assert 'bb' in a
+assert 'cc' !in a
+```
+
 Iterating maps in W requires *both* a key and a value variable. Use `_` for the ones you do not need.
 
 ```w
