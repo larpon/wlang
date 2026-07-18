@@ -1038,16 +1038,16 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 					defer { unsafe { sb.free() } }
 					sb.write_string('${ident}{\n')
 					for i, kv_pairs in e.fields {
+						key_pos := a.expr(kv_pairs.key).pos_bug()
 						// keep comments between init fields
-						sb.write_string(f.leading(a.expr(kv_pairs.key).pos_bug().index,
-							field_indent))
+						sb.write_string(f.leading(key_pos.index, field_indent))
 						pad := ' '.repeat(max_key - keys[i].len + 1)
 						f.col = field_indent.len + keys[i].len + 1 + pad.len
 						// nested blocks in e.g. `or { }` should indent relative to fields
 						f.indent++
 						value := f.expr(a, kv_pairs.value)
 						f.indent--
-						sb.write_string('${field_indent}${keys[i]}:${pad}${value}\n')
+						sb.write_string('${field_indent}${keys[i]}:${pad}${value}${f.trailing(key_pos.line)}\n')
 					}
 					sb.write_string('${f.indents()}}')
 					f.col = col
