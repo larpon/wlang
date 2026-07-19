@@ -41,6 +41,11 @@ fn (b &Builder) write_string(s string) {
 	b.len = required
 }
 
+// write_u8 writes a single byte to the string/bytes that is getting built.
+fn (b &Builder) write_u8(data u8) {
+	b << data
+}
+
 // write_rune writes the `rune` `r` to the string/bytes that is getting built.
 // TODO: UTF-8 support, only ASCII range is currently supported.
 fn (b &Builder) write_rune(r rune) {
