@@ -1354,16 +1354,16 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 }
 
 fn (mut c Cat) rewrite_heap_struct_inits(mut code_ast ast.AST) {
-	mut counter := 0
-	c.rewrite_heap_struct_stmts(mut code_ast, mut code_ast.body, mut &counter)
-	if counter > 0 {
+	before := c.rewrite.heap_counter
+	c.rewrite_heap_struct_stmts(mut code_ast, mut code_ast.body)
+	if c.rewrite.heap_counter > before {
 		// Desugar injects `Allocator{}` inits so we run this again here:
 		c.fill_union_or_struct_init_defaults(mut code_ast)
 	}
 }
 
 // rewrite_heap_struct_stmts desugars `p := &Type{...}` into `__heap_N := &Type(__heap_alloc(SIZE)); *__heap_N = Type{...}; p := __heap_N`.
-fn (mut c Cat) rewrite_heap_struct_stmts(mut code_ast ast.AST, mut body []ast.StmtId, mut counter &int) {
+fn (mut c Cat) rewrite_heap_struct_stmts(mut code_ast ast.AST, mut body []ast.StmtId) {
 	mut new_body := []ast.StmtId{cap: body.len}
 
 	for stmt_id in body {
@@ -1371,15 +1371,15 @@ fn (mut c Cat) rewrite_heap_struct_stmts(mut code_ast ast.AST, mut body []ast.St
 
 		match stmt {
 			ast.DeclStmt {
-				new_body << c.try_rewrite_heap_decl(mut code_ast, stmt_id, stmt, mut counter)
+				new_body << c.try_rewrite_heap_decl(mut code_ast, stmt_id, stmt)
 			}
 			ast.ForStmt {
-				c.rewrite_heap_in_branch(mut code_ast, stmt.body, mut counter)
+				c.rewrite_heap_in_branch(mut code_ast, stmt.body)
 				new_body << stmt_id
 			}
 			ast.BlockStmt {
 				mut nested := stmt.body.clone()
-				c.rewrite_heap_struct_stmts(mut code_ast, mut nested, mut counter)
+				c.rewrite_heap_struct_stmts(mut code_ast, mut nested)
 				code_ast.set_stmt(stmt_id, ast.BlockStmt{
 					...stmt
 					body: nested
@@ -1387,28 +1387,27 @@ fn (mut c Cat) rewrite_heap_struct_stmts(mut code_ast ast.AST, mut body []ast.St
 				new_body << stmt_id
 			}
 			ast.ContextPushStmt {
-				c.rewrite_heap_in_branch(mut code_ast, stmt.body, mut counter)
+				c.rewrite_heap_in_branch(mut code_ast, stmt.body)
 				new_body << stmt_id
 			}
 			ast.DeferStmt {
-				c.rewrite_heap_in_branch(mut code_ast, stmt.body, mut counter)
+				c.rewrite_heap_in_branch(mut code_ast, stmt.body)
 				new_body << stmt_id
 			}
 			ast.ExprStmt {
 				expr := code_ast.expr(stmt.expr)
 				if expr is ast.IfExpr {
-					c.rewrite_heap_in_if_expr(mut code_ast, expr, mut counter)
+					c.rewrite_heap_in_if_expr(mut code_ast, expr)
 					new_body << stmt_id
 				} else if expr is ast.AssignExpr {
 					new_body << c.try_rewrite_heap_assign(mut code_ast, stmt_id, stmt,
-						expr, mut counter)
+						expr)
 				} else {
 					new_body << stmt_id
 				}
 			}
 			ast.ReturnStmt {
-				new_body << c.try_rewrite_heap_return(mut code_ast, stmt_id, stmt, mut
-					counter)
+				new_body << c.try_rewrite_heap_return(mut code_ast, stmt_id, stmt)
 			}
 			else {
 				new_body << stmt_id
@@ -1419,16 +1418,16 @@ fn (mut c Cat) rewrite_heap_struct_stmts(mut code_ast ast.AST, mut body []ast.St
 	body << new_body
 }
 
-fn (mut c Cat) rewrite_heap_in_branch(mut code_ast ast.AST, branch_stmt_id ast.StmtId, mut counter &int) {
+fn (mut c Cat) rewrite_heap_in_branch(mut code_ast ast.AST, branch_stmt_id ast.StmtId) {
 	if branch_stmt_id == ast.c_nothing {
 		return
 	}
 	mut single := [branch_stmt_id]
-	c.rewrite_heap_struct_stmts(mut code_ast, mut single, mut counter)
+	c.rewrite_heap_struct_stmts(mut code_ast, mut single)
 }
 
 // rewrite_heap_in_if_expr recurses into the branches of an `if/else if/else` expression.
-fn (mut c Cat) rewrite_heap_in_if_expr(mut code_ast ast.AST, expr ast.IfExpr, mut counter &int) {
+fn (mut c Cat) rewrite_heap_in_if_expr(mut code_ast ast.AST, expr ast.IfExpr) {
 	mut branches := []ast.StmtId{cap: 1 + expr.elseif.len + 1}
 	if expr.body != ast.c_nothing {
 		branches << expr.body
@@ -1441,10 +1440,10 @@ fn (mut c Cat) rewrite_heap_in_if_expr(mut code_ast ast.AST, expr ast.IfExpr, mu
 	if expr.else != ast.c_nothing {
 		branches << expr.else
 	}
-	c.rewrite_heap_struct_stmts(mut code_ast, mut branches, mut counter)
+	c.rewrite_heap_struct_stmts(mut code_ast, mut branches)
 }
 
-fn (mut c Cat) try_rewrite_heap_decl(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.DeclStmt, mut counter &int) []ast.StmtId {
+fn (mut c Cat) try_rewrite_heap_decl(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.DeclStmt) []ast.StmtId {
 	expr := code_ast.expr(stmt.value)
 
 	if expr is ast.FnExpr {
@@ -1452,7 +1451,7 @@ fn (mut c Cat) try_rewrite_heap_decl(mut code_ast ast.AST, stmt_id ast.StmtId, s
 			fn_body_stmt := code_ast.stmt(expr.body)
 			if fn_body_stmt is ast.BlockStmt {
 				mut fn_body := fn_body_stmt.body.clone()
-				c.rewrite_heap_struct_stmts(mut code_ast, mut fn_body, mut counter)
+				c.rewrite_heap_struct_stmts(mut code_ast, mut fn_body)
 				code_ast.set_stmt(expr.body, ast.BlockStmt{
 					...fn_body_stmt
 					body: fn_body
@@ -1471,12 +1470,10 @@ fn (mut c Cat) try_rewrite_heap_decl(mut code_ast ast.AST, stmt_id ast.StmtId, s
 				if c.backend == .c && !c.rewrite.is_comptime_compile {
 					return [stmt_id]
 				}
-				return c.desugar_heap_init(mut code_ast, stmt_id, stmt, expr, right, mut
-					counter)
+				return c.desugar_heap_init(mut code_ast, stmt_id, stmt, expr, right)
 			}
 			if right is ast.ArrayInitExpr && right.is_fixed {
-				return c.desugar_heap_fixed_array_init(mut code_ast, stmt, expr, right, mut
-					counter)
+				return c.desugar_heap_fixed_array_init(mut code_ast, stmt, expr, right)
 			}
 		}
 	}
@@ -1484,13 +1481,11 @@ fn (mut c Cat) try_rewrite_heap_decl(mut code_ast ast.AST, stmt_id ast.StmtId, s
 }
 
 // desugar_heap_fixed_array_init turns `p := &[<length expr>]<Type>{...}` into `__heap_N := [<length expr>]<Type>{...}; p := &__heap_N`.
-fn (mut c Cat) desugar_heap_fixed_array_init(mut code_ast ast.AST, stmt ast.DeclStmt, expr ast.PrefixExpr, right ast.ArrayInitExpr, mut counter &int) []ast.StmtId {
+fn (mut c Cat) desugar_heap_fixed_array_init(mut code_ast ast.AST, stmt ast.DeclStmt, expr ast.PrefixExpr, right ast.ArrayInitExpr) []ast.StmtId {
 	pos := stmt.pos
 	scope_id := stmt.scope_id
-	tmp_ident := '${c_tmp_heap_prefix}${counter}'
-	unsafe {
-		*counter += 1
-	}
+	tmp_ident := '${c_tmp_heap_prefix}${c.rewrite.heap_counter}'
+	c.rewrite.heap_counter++
 	mut result := []ast.StmtId{cap: 2}
 	result << ast_decl(mut code_ast, tmp_ident, expr.right, scope_id, pos)
 	c.register_fixed_array_var(tmp_ident, scope_id, right.type)
@@ -1501,7 +1496,7 @@ fn (mut c Cat) desugar_heap_fixed_array_init(mut code_ast ast.AST, stmt ast.Decl
 }
 
 // try_rewrite_heap_assign desugars `var = &Type{...}`
-fn (mut c Cat) try_rewrite_heap_assign(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.ExprStmt, expr ast.AssignExpr, mut counter &int) []ast.StmtId {
+fn (mut c Cat) try_rewrite_heap_assign(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.ExprStmt, expr ast.AssignExpr) []ast.StmtId {
 	if expr.operator.kind != .assign {
 		return [stmt_id]
 	}
@@ -1532,7 +1527,7 @@ fn (mut c Cat) try_rewrite_heap_assign(mut code_ast ast.AST, stmt_id ast.StmtId,
 	pos := stmt.pos
 	scope_id := left_ident.scope_id
 	tmp_ident, mut result := c.desugar_heap_alloc_stmts(mut code_ast, init.type_ident,
-		prefix.right, scope_id, pos, mut counter) or { return [stmt_id] }
+		prefix.right, scope_id, pos) or { return [stmt_id] }
 	new_assign := code_ast.make_expr(ast.AssignExpr{
 		pos:      expr.pos
 		left:     expr.left
@@ -1544,14 +1539,12 @@ fn (mut c Cat) try_rewrite_heap_assign(mut code_ast ast.AST, stmt_id ast.StmtId,
 }
 
 // desugar_heap_alloc_stmts builds `__heap_N := &T(__heap_alloc(SIZE))` + `*__heap_N = T{...}` so type allocation is done by `context.@allocator`.
-fn (mut c Cat) desugar_heap_alloc_stmts(mut code_ast ast.AST, struct_ident string, init ast.ExprId, scope_id string, pos w.Pos, mut counter &int) ?(string, []ast.StmtId) {
+fn (mut c Cat) desugar_heap_alloc_stmts(mut code_ast ast.AST, struct_ident string, init ast.ExprId, scope_id string, pos w.Pos) ?(string, []ast.StmtId) {
 	_, scope_def := c.facts.find_type_or_error(struct_ident, ScopeKey.from_id(scope_id)) or {
 		return none
 	}
-	tmp_ident := '${c_tmp_heap_prefix}${counter}'
-	unsafe {
-		*counter += 1
-	}
+	tmp_ident := '${c_tmp_heap_prefix}${c.rewrite.heap_counter}'
+	c.rewrite.heap_counter++
 	ptr_type := types.TRef{
 		scope_id: scope_def.name
 		ident:    struct_ident
@@ -1575,10 +1568,8 @@ fn (mut c Cat) desugar_heap_alloc_stmts(mut code_ast ast.AST, struct_ident strin
 				pos: pos
 			)
 		}
-		val_ident := '${c_tmp_heap_prefix}${counter}'
-		unsafe {
-			*counter += 1
-		}
+		val_ident := '${c_tmp_heap_prefix}${c.rewrite.heap_counter}'
+		c.rewrite.heap_counter++
 		result << ast_decl(mut code_ast, val_ident, init, scope_id, pos)
 		c.upsert_var(scope_id, val_ident, types.TRef{
 			scope_id: scope_def.name
@@ -1621,7 +1612,7 @@ fn (mut c Cat) desugar_heap_alloc_stmts(mut code_ast ast.AST, struct_ident strin
 
 // try_rewrite_heap_return desugars `return &T{...}` into `__heap_N := &T{...}; return __heap_N`
 // TODO: should this even be allowed in W? We do not allow &T{} as arguments?
-fn (mut c Cat) try_rewrite_heap_return(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.ReturnStmt, mut counter &int) []ast.StmtId {
+fn (mut c Cat) try_rewrite_heap_return(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.ReturnStmt) []ast.StmtId {
 	if stmt.expr == ast.c_nothing {
 		return [stmt_id]
 	}
@@ -1646,7 +1637,7 @@ fn (mut c Cat) try_rewrite_heap_return(mut code_ast ast.AST, stmt_id ast.StmtId,
 	pos := stmt.pos
 	scope_id := init.origin_scope_id
 	tmp_ident, mut result := c.desugar_heap_alloc_stmts(mut code_ast, init.type_ident,
-		prefix.right, scope_id, pos, mut counter) or { return [stmt_id] }
+		prefix.right, scope_id, pos) or { return [stmt_id] }
 	code_ast.set_stmt(stmt_id, ast.ReturnStmt{
 		pos:  stmt.pos
 		expr: ast_ident(mut code_ast, tmp_ident, scope_id, pos)
@@ -1656,11 +1647,11 @@ fn (mut c Cat) try_rewrite_heap_return(mut code_ast ast.AST, stmt_id ast.StmtId,
 }
 
 // desugar_heap_init turns `p := &T{...}` into `__heap_N := &T(__heap_alloc(SIZE)); *__heap_N = T{...}; p := __heap_N`.
-fn (mut c Cat) desugar_heap_init(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.DeclStmt, expr ast.PrefixExpr, right ast.UnionOrStructInitExpr, mut counter &int) []ast.StmtId {
+fn (mut c Cat) desugar_heap_init(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.DeclStmt, expr ast.PrefixExpr, right ast.UnionOrStructInitExpr) []ast.StmtId {
 	pos := stmt.pos
 	scope_id := stmt.scope_id
 	tmp_ident, mut result := c.desugar_heap_alloc_stmts(mut code_ast, right.type_ident,
-		expr.right, scope_id, pos, mut counter) or { return [stmt_id] }
+		expr.right, scope_id, pos) or { return [stmt_id] }
 	result << ast_decl(mut code_ast, stmt.ident, ast_ident(mut code_ast, tmp_ident, scope_id,
 		pos), scope_id, pos)
 	return result

@@ -82,6 +82,7 @@ mut:
 	is_comptime_compile bool
 	method_recv_counter int // avoid colliding temp vars for method receiver rewrites
 	desugar_counter     int // counter to avoid collisions with e.g. temp vars written in array and map desugaring
+	heap_counter        int // counter to avoid collisions with temp vars written in heap struct init desugaring
 }
 
 fn (mut c Cat) push_comptime_state() {
