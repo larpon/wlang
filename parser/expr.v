@@ -658,6 +658,10 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 			if p.match(.comma) {
 				continue
 			}
+			// entries may omit comma (like struct init fields)
+			if kv_mode && p.cur().kind == .ident && p.peek(1).kind == .colon {
+				continue
+			}
 			break
 		}
 	}

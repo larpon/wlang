@@ -325,6 +325,77 @@ fn (f &Fmt) init_inline(start int, inline string) bool {
 	return f.is_init_single_source_line(start) && f.col + inline.len <= c_max_line_width
 }
 
+fn (f &Fmt) is_call_args_single_source_line(start int) bool {
+	if start < 0 || start >= f.source.len {
+		return false
+	}
+	mut depth := 0
+	for i := start; i < f.source.len; i++ {
+		match f.source[i] {
+			`\n` {
+				return false
+			}
+			`(` {
+				depth++
+			}
+			`)` {
+				if depth == 0 {
+					return true
+				}
+				depth--
+			}
+			else {}
+		}
+	}
+	return false
+}
+
+fn (mut f Fmt) call_named_args_multiline(a &AST, e CallExpr, kv UnionOrStructInitExpr) string {
+	col := f.col
+	field_indent := c_indent.repeat(f.indent + 1)
+	mut keys := []string{cap: kv.fields.len}
+	for kv_pairs in kv.fields {
+		keys << f.expr(a, kv_pairs.key)
+	}
+	mut max_key := 0
+	for key in keys {
+		if key.len > max_key {
+			max_key = key.len
+		}
+	}
+	mut sb := strings.new_builder(64)
+	defer { unsafe { sb.free() } }
+	sb.write_string('${f.expr(a, e.callee)}(')
+	prev_inline := f.force_inline
+	f.force_inline = true
+	for i in 0 .. e.args.len - 1 {
+		if i > 0 {
+			sb.write_string(', ')
+		}
+		sb.write_string(f.expr(a, e.args[i]))
+	}
+	f.force_inline = prev_inline
+	if e.args.len > 1 {
+		sb.write_string(',')
+	}
+	sb.write_string('\n')
+	for i, kv_pairs in kv.fields {
+		key_pos := a.expr(kv_pairs.key).pos_bug()
+		// keep comments between named arguments
+		sb.write_string(f.leading(key_pos.index, field_indent))
+		pad := ' '.repeat(max_key - keys[i].len + 1)
+		f.col = field_indent.len + keys[i].len + 1 + pad.len
+		// nested blocks indent relative to the named arguments
+		f.indent++
+		value := f.expr(a, kv_pairs.value)
+		f.indent--
+		sb.write_string('${field_indent}${keys[i]}:${pad}${value}${f.trailing(key_pos.line)}\n')
+	}
+	sb.write_string('${f.indents()})')
+	f.col = col
+	return sb.str()
+}
+
 fn (mut f Fmt) inline_block(a &AST, block StmtId) ?string {
 	body := a.stmt(block)
 	if body is BlockStmt && body.body.len == 1 && f.is_init_single_source_line(body.pos.index)
@@ -1193,16 +1264,28 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			}
 		}
 		CallExpr {
+			// keep named args per line if the source also does
+			mut named_multiline := ''
+			if !f.force_inline && e.args.len > 0 {
+				last := a.expr(e.args.last())
+				if last is UnionOrStructInitExpr
+					&& last.type_ident == w.c_deferred_struct_type_ident
+					&& !f.is_call_args_single_source_line(last.pos.index) {
+					named_multiline = f.call_named_args_multiline(a, e, last)
+				}
+			}
 			mut argsb := strings.new_builder(64)
 			defer { unsafe { argsb.free() } }
-			argsb.write_string('(')
-			for i, arg_id in e.args {
-				if i > 0 {
-					argsb.write_string(', ')
+			if named_multiline == '' {
+				argsb.write_string('(')
+				for i, arg_id in e.args {
+					if i > 0 {
+						argsb.write_string(', ')
+					}
+					argsb.write_string(f.expr(a, arg_id))
 				}
-				argsb.write_string(f.expr(a, arg_id))
+				argsb.write_string(')')
 			}
-			argsb.write_string(')')
 			args := argsb.str()
 			or_str := if e.or_block != c_nothing {
 				if inline := f.inline_block(a, e.or_block) {
@@ -1215,7 +1298,11 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			} else {
 				''
 			}
-			'${f.expr(a, e.callee)}${args}${or_str}'
+			if named_multiline != '' {
+				'${named_multiline}${or_str}'
+			} else {
+				'${f.expr(a, e.callee)}${args}${or_str}'
+			}
 		}
 		IndexExpr {
 			or_str := if e.or_block != c_nothing {
