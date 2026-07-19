@@ -1996,8 +1996,10 @@ fn (c &Cat) resolve_method_fn_type(code_ast &ast.AST, scope_id string, callee as
 			}
 		}
 	}
-	if resolved is types.Alias {
-		unwrapped := c.facts.resolve_type(resolved, key, alias: true)
+	// `resolved` may still be a `TRef` (e.g. a struct field of alias type)
+	full_resolved := c.facts.resolve_type(resolved, key)
+	if full_resolved is types.Alias {
+		unwrapped := c.facts.resolve_type(full_resolved, key, alias: true)
 		if method_scope_id := c.facts.scope_id_of(unwrapped, key) {
 			ms_key := ScopeKey.from_id(method_scope_id)
 			if t_opt, _ := c.facts.find_type_or_error(callee.ident, ms_key, var_refs: false) {
