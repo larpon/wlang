@@ -1252,7 +1252,9 @@ pub fn (mut p Parser) struct_field_decl() !ast.StructField {
 
 	mut default_value := ast.ExprId(ast.c_nothing)
 	if p.match(.assign) {
+		p.state.in_field_default = true
 		default_value = p.expr(.lowest)
+		p.state.in_field_default = false
 	}
 
 	p.match(.semicolon) // Allow trailing semicolons: `struct St { f1 int; f2 int }`

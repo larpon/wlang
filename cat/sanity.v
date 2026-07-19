@@ -75,6 +75,16 @@ fn (mut c Cat) sanity_checks(code_ast ast.AST) ! {
 	// All defer stmts should have been rewritten by now
 	assert c.facts.stats.defer.stmts() == 0
 
+	// ... and all desugaring nodes should have been rewritten/eaten by rewrite stages
+	assert c.facts.stats.desugar.total() == 0, 'program AST has unconsumed desugar nodes: ${c.facts.stats.desugar}'
+
+	// Check balances for every AST / module also
+	for alias, ast_stats in c.facts.ast_stats {
+		assert ast_stats.comptime.pending() == 0, 'module "${alias}" has unresolved comptime nodes: ${ast_stats.comptime}'
+		assert ast_stats.defer.stmts() == 0, 'module "${alias}" has unrewritten defer stmts'
+		assert ast_stats.desugar.total() == 0, 'module "${alias}" has unbalanced desugar nodes: ${ast_stats.desugar}'
+	}
+
 	for k, v in c.facts.scopes {
 		assert !k.contains(w.c_unused_scope_id)
 		assert !k.contains('builtin'), 'facts.scopes should not contain any trace of "builtin" (key: ${k})'

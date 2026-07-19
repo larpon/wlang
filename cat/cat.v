@@ -74,7 +74,13 @@ mut:
 	user_str_idents map[string]bool // magic `str` method defined in user code for type
 	//
 	comptime_rewritten_modules map[string]bool // modules already rewritten during comptime (`$run`/`$if`) compile(s)
-	is_comptime_compile        bool
+	rewrite                    RewriteState
+}
+
+struct RewriteState {
+mut:
+	in_passes           bool
+	is_comptime_compile bool
 }
 
 fn (mut c Cat) push_comptime_state() {
@@ -93,7 +99,7 @@ fn (mut c Cat) pop_comptime_state() {
 // merge_and_restore_key merges `src` into `c.facts` and resets `c.facts.key`.
 fn (mut c Cat) merge_and_restore_key(src &Facts) ! {
 	saved_outer_key := c.facts.key
-	c.facts.merge(src)!
+	c.facts.merge(src, add_stats: false)!
 	c.facts.default_key()
 	if saved_outer_key.s.len >= 1 {
 		c.facts.key = saved_outer_key
@@ -664,6 +670,42 @@ fn (mut c Cat) fill_union_or_struct_init_defaults(mut code_ast ast.AST) {
 	}
 }
 
+// stats_add_desugar_node increments desugar stats counter for `id`.
+// Useful to track when CAT creates (or copies) a node that is expected to be rewritten.
+fn (mut c Cat) stats_add_desugar_node(code_ast &ast.AST, id ast.ExprId) {
+	if id == ast.c_nothing {
+		return
+	}
+	expr := code_ast.expr(id)
+	match expr {
+		ast.ArrayInitExpr {
+			if !expr.is_fixed {
+				c.facts.stats.desugar.array_init_expr++
+			}
+		}
+		ast.MapInitExpr {
+			c.facts.stats.desugar.map_init_expr++
+		}
+		ast.StringInterLitExpr {
+			c.facts.stats.desugar.string_inter_expr++
+		}
+		ast.EnumValueExpr {
+			c.facts.stats.desugar.enum_value_expr++
+		}
+		ast.IndexExpr {
+			if expr.or_block != ast.c_nothing {
+				c.facts.stats.desugar.index_or_expr++
+			}
+		}
+		ast.InfixExpr {
+			if expr.operator.kind in [.key_in, .not_in]! {
+				c.facts.stats.desugar.in_expr++
+			}
+		}
+		else {}
+	}
+}
+
 fn (mut c Cat) struct_field_default_value(mut code_ast ast.AST, struct_ident string, struct_scope string, field types.Field) ast.ExprId {
 	if field.default_expr == 0 {
 		return c.make_type_default_expr(mut code_ast, field.type, struct_scope)
@@ -686,12 +728,20 @@ fn (mut c Cat) struct_field_default_value(mut code_ast ast.AST, struct_ident str
 		}
 	}
 	if found && src_ast.scope_id != code_ast.scope_id {
-		return code_ast.copy_expr_from(&src_ast, ast.ExprId(field.default_expr))
+		copy_id := code_ast.copy_expr_from(&src_ast, ast.ExprId(field.default_expr))
+		if !c.rewrite.in_passes {
+			c.stats_add_desugar_node(&code_ast, copy_id)
+		}
+		return copy_id
 	}
 	if expr_contains_comptime(code_ast, ast.ExprId(field.default_expr)) {
 		return ast.ExprId(field.default_expr)
 	}
-	return code_ast.copy_expr_from(&code_ast, ast.ExprId(field.default_expr))
+	copy_id := code_ast.copy_expr_from(&code_ast, ast.ExprId(field.default_expr))
+	if !c.rewrite.in_passes {
+		c.stats_add_desugar_node(&code_ast, copy_id)
+	}
+	return copy_id
 }
 
 fn expr_contains_comptime(code_ast &ast.AST, id ast.ExprId) bool {

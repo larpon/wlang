@@ -133,6 +133,9 @@ fn (mut c Cat) stringify_expr(mut code_ast ast.AST, arg_id ast.ExprId, arg_scope
 }
 
 fn (mut c Cat) rewrite_string_inter(mut code_ast ast.AST) {
+	if c.facts.stats.desugar.string_inter_expr == 0 {
+		return
+	}
 	original_len := code_ast.exprs.len
 	const_strs := c.collect_const_strings(code_ast)
 	mut did_rewrite := false
@@ -143,6 +146,7 @@ fn (mut c Cat) rewrite_string_inter(mut code_ast ast.AST) {
 			continue
 		}
 		did_rewrite = true
+		c.facts.stats.desugar.string_inter_expr--
 		sil := expr as ast.StringInterLitExpr
 		scope_id := if sil.scope_id != '' { sil.scope_id } else { code_ast.scope_id }
 		mut uses_context := false

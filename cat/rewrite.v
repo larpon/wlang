@@ -28,6 +28,9 @@ const c_tmp_method_recv_prefix = '__method_recv_'
 
 // rewrite_enum_value_exprs rewrites EnumValueExpr (`.<ident>`, enum field shorthand, e.g. `.circle`) to MemberExpr.
 fn (mut c Cat) rewrite_enum_value_exprs(mut code_ast ast.AST) {
+	if c.facts.stats.desugar.enum_value_expr == 0 {
+		return
+	}
 	facts := c.facts
 	mut hints := map[u32]types.Enum{}
 	// TODO: this is a waste of CPU cycles - can we not collect these things earlier?
@@ -36,6 +39,7 @@ fn (mut c Cat) rewrite_enum_value_exprs(mut code_ast ast.AST) {
 	for i := 1; i < code_ast.exprs.len; i++ {
 		expr := code_ast.exprs[i]
 		if expr is ast.EnumValueExpr {
+			c.facts.stats.desugar.enum_value_expr--
 			mut found_enum_ident := ''
 			mut found_scope_name := ''
 			mut found_count := 0
@@ -480,6 +484,7 @@ fn (mut c Cat) rewrite_array_alias_init(mut code_ast ast.AST, id ast.ExprId, ini
 					value: '0'
 				})
 			})
+			c.facts.stats.desugar.array_init_expr++
 			return
 		}
 		types.FixedArray {
@@ -491,7 +496,9 @@ fn (mut c Cat) rewrite_array_alias_init(mut code_ast ast.AST, id ast.ExprId, ini
 			)
 			mut elems := []ast.ExprId{cap: fa.len}
 			for _ in 0 .. fa.len {
-				elems << ast.type_default_value_expr(mut code_ast, elem_type, init.origin_scope_id)
+				elem_id := ast.type_default_value_expr(mut code_ast, elem_type, init.origin_scope_id)
+				c.stats_add_desugar_node(&code_ast, elem_id)
+				elems << elem_id
 			}
 			code_ast.set_expr(id, ast.ArrayInitExpr{
 				pos:      init.pos
@@ -1039,6 +1046,7 @@ fn (c &Cat) array_elem_layout(elem_type types.Type) (int, int) {
 // Returns a list of StmtIds to insert before the consuming statement.
 fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, scope_id string, pos w.Pos, expr ast.ArrayInitExpr, elem_size int, mut counter &int) []ast.StmtId {
 	mut stmts := []ast.StmtId{cap: 1 + expr.exprs.len * 2}
+	c.facts.stats.desugar.array_init_expr--
 
 	has_named_field := expr.len != ast.c_nothing || expr.cap != ast.c_nothing
 		|| expr.init != ast.c_nothing || expr.allocator != ast.c_nothing
@@ -1498,8 +1506,9 @@ fn (mut c Cat) try_rewrite_heap_decl(mut code_ast ast.AST, stmt_id ast.StmtId, s
 		if expr.operator.kind == .amp {
 			right := code_ast.expr(expr.right)
 			if right is ast.UnionOrStructInitExpr {
+				c.facts.stats.desugar.heap_init_expr--
 				// The C backend heap allocate `&T{...}` via `context` allocator unless a comptime compile (VM needs the `__heap_alloc` desugar)
-				if c.backend == .c && !c.is_comptime_compile {
+				if c.backend == .c && !c.rewrite.is_comptime_compile {
 					return [stmt_id]
 				}
 				return c.desugar_heap_init(mut code_ast, stmt_id, stmt, expr, right, mut
@@ -1548,8 +1557,9 @@ fn (mut c Cat) try_rewrite_heap_assign(mut code_ast ast.AST, stmt_id ast.StmtId,
 	if inner !is ast.UnionOrStructInitExpr {
 		return [stmt_id]
 	}
+	c.facts.stats.desugar.heap_init_expr--
 	// The C backend heap allocate `&T{...}` via `context` allocator unless a comptime compile (VM needs the `__heap_alloc` desugar)
-	if c.backend == .c && !c.is_comptime_compile {
+	if c.backend == .c && !c.rewrite.is_comptime_compile {
 		return [stmt_id]
 	}
 	init := inner as ast.UnionOrStructInitExpr
@@ -1667,8 +1677,9 @@ fn (mut c Cat) try_rewrite_heap_return(mut code_ast ast.AST, stmt_id ast.StmtId,
 	if inner !is ast.UnionOrStructInitExpr {
 		return [stmt_id]
 	}
+	c.facts.stats.desugar.heap_init_expr--
 	// The C backend heap allocate `&T{...}` via `context` allocator unless a comptime compile (VM needs the `__heap_alloc` desugar)
-	if c.backend == .c && !c.is_comptime_compile {
+	if c.backend == .c && !c.rewrite.is_comptime_compile {
 		return [stmt_id]
 	}
 	init := inner as ast.UnionOrStructInitExpr
@@ -1697,7 +1708,16 @@ fn (mut c Cat) desugar_heap_init(mut code_ast ast.AST, stmt_id ast.StmtId, stmt 
 
 // rewrite_ast_passes runs a full, ordered, sequence of rewrite passes on `code_ast`.
 fn (mut c Cat) rewrite_ast_passes(mut code_ast ast.AST) {
+	saved_rewrite := c.rewrite
+	c.rewrite = RewriteState{
+		...saved_rewrite
+		in_passes: true
+	}
+	defer {
+		c.rewrite = saved_rewrite
+	}
 	// OPTIMIZE: it must be possible to join some of these passes so only one loop is needed...
+	// TODO: do `$if time_cat ? || time_all ? ` for each of these to time them...
 	c.rewrite_index_or_exprs(mut code_ast)
 	c.rewrite_in_array_exprs(mut code_ast)
 	c.rewrite_enum_value_exprs(mut code_ast)
@@ -1727,8 +1747,18 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		if mod_ast.body.len == 0 {
 			continue
 		}
+		mod_stats := c.facts.ast_stats[mod_alias]
+		if mod_stats.rewrites > 0 && mod_stats.pending_rewrite() == 0 {
+			// module AST fully rewritten, no rewrite iterations needed
+			continue
+		}
+		saved_stats := c.facts.stats
+		c.facts.stats = mod_stats
 		c.resolve_builtin_types(mut mod_ast)
 		c.rewrite_ast_passes(mut mod_ast)
+		c.facts.stats.rewrites++
+		c.facts.ast_stats[mod_alias] = c.facts.stats
+		c.facts.stats = saved_stats
 		if mod_ast.errors.len > 0 {
 			// module errors is program errors
 			code_ast.errors << mod_ast.errors
@@ -1737,6 +1767,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		c.facts.modules[mod_alias] = mod_ast
 	}
 	c.rewrite_ast_passes(mut code_ast)
+	c.facts.stats.rewrites++
 
 	facts.access_table.free()
 	facts.access_table = map[string]AccessTable{}
@@ -2012,7 +2043,7 @@ fn (mut c Cat) emit_free_temp_allocator(mut code_ast ast.AST) {
 }
 
 // make_context_init_stmt generates `context = context{...}` with every field of `struct context` populated.
-fn (c &Cat) make_context_init_stmt(mut code_ast ast.AST, scope_id string) ast.StmtId {
+fn (mut c Cat) make_context_init_stmt(mut code_ast ast.AST, scope_id string) ast.StmtId {
 	scope_key := ScopeKey.from_id(scope_id)
 	type_opt, type_scope := c.facts.find_type(w.c_builtin_context_ident, scope_key)
 	mut ctx_decl_fields := map[string]ast.ExprId{}
@@ -2063,12 +2094,12 @@ fn (c &Cat) make_context_init_stmt(mut code_ast ast.AST, scope_id string) ast.St
 }
 
 // make_field_default_expr returns a default value expression for `field` in `code_ast`.
-fn (c &Cat) make_field_default_expr(mut code_ast ast.AST, field types.Field, scope_id string) ast.ExprId {
+fn (mut c Cat) make_field_default_expr(mut code_ast ast.AST, field types.Field, scope_id string) ast.ExprId {
 	return c.make_type_default_expr(mut code_ast, field.type, scope_id)
 }
 
 // make_type_default_expr returns a default value expression for `t` in `code_ast`.
-fn (c &Cat) make_type_default_expr(mut code_ast ast.AST, t types.Type, scope_id string) ast.ExprId {
+fn (mut c Cat) make_type_default_expr(mut code_ast ast.AST, t types.Type, scope_id string) ast.ExprId {
 	if t.is_ref() {
 		return code_ast.make_expr(ast.NilExpr{})
 	}
@@ -2141,7 +2172,10 @@ fn (c &Cat) make_type_default_expr(mut code_ast ast.AST, t types.Type, scope_id 
 				w.Pos{})
 		}
 	}
-	return ast.type_default_value_expr(mut code_ast, resolved, origin_scope_id)
+	default_id := ast.type_default_value_expr(mut code_ast, resolved, origin_scope_id)
+	// array/map default inits are rewritten later so they should be tracked in stats
+	c.stats_add_desugar_node(&code_ast, default_id)
+	return default_id
 }
 
 // rewrite_method_receivers rewrites each method call receiver to match first param.

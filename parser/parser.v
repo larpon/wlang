@@ -63,11 +63,12 @@ pub mut:
 
 pub struct State {
 pub mut:
-	is_inside_scope bool
-	anonymous       int
-	decl_stack      []DeclData
-	depth           int
-	attributes      [4]ast.Attribute
+	is_inside_scope  bool
+	in_field_default bool // `true` if parsing a struct/union field default value
+	anonymous        int
+	decl_stack       []DeclData
+	depth            int
+	attributes       [4]ast.Attribute
 }
 
 pub fn (mut s State) free() {

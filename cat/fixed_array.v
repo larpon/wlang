@@ -31,8 +31,10 @@ pub fn (mut c Cat) resolve_fixed_array_sizes(mut code_ast ast.AST) {
 						alias: true
 					)
 					for _ in expr.exprs.len .. fa.len {
-						expr.exprs << ast.type_default_value_expr(mut code_ast, elem_type,
+						pad_id := ast.type_default_value_expr(mut code_ast, elem_type,
 							key.id())
+						c.stats_add_desugar_node(&code_ast, pad_id)
+						expr.exprs << pad_id
 					}
 				}
 			}
@@ -100,6 +102,8 @@ pub fn (mut c Cat) resolve_fixed_array_sizes(mut code_ast ast.AST) {
 				if fa := fa_hint {
 					value_expr := code_ast.expr(stmt.value)
 					if value_expr is ast.ArrayInitExpr && !value_expr.is_fixed {
+						// Dynamic array *literal* becomes a fixed array so we decrement here
+						c.facts.stats.desugar.array_init_expr--
 						mut adjusted_value_expr := value_expr
 						adjusted_value_expr.type = types.Type(fa)
 						adjusted_value_expr.is_fixed = true

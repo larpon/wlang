@@ -201,6 +201,7 @@ pub fn enum_value_expr(mut p Parser) ast.ExprId {
 	}
 	p.next()
 	field_ident := p.peek(-1).lexeme
+	p.facts.stats.desugar.enum_value_expr++
 	return p.ast.make_expr(ast.EnumValueExpr{
 		pos:      start_pos
 		ident:    field_ident
@@ -333,6 +334,7 @@ pub fn (mut p Parser) string_expr() ast.ExprId {
 		for src in exprs {
 			expr_ids << p.parse_inter_source(src, tok.pos())
 		}
+		p.facts.stats.desugar.string_inter_expr++
 		return p.ast.make_expr(ast.StringInterLitExpr{
 			pos:      tok.pos()
 			delim:    delim
@@ -412,6 +414,9 @@ pub fn infix_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 	tok_operator := p.cur()
 	p.next()
 	right := p.expr(tok_operator.precedence())
+	if tok_operator.kind in [.key_in, .not_in]! {
+		p.facts.stats.desugar.in_expr++
+	}
 	return p.ast.make_expr(ast.InfixExpr{
 		pos:      tok_operator.pos()
 		left:     left
@@ -462,6 +467,10 @@ pub fn prefix_expr(mut p Parser) ast.ExprId {
 	}
 	p.next()
 	right := p.expr(.prefix)
+	if tok_operator.kind == .amp && !p.state.in_field_default
+		&& p.ast.expr(right) is ast.UnionOrStructInitExpr {
+		p.facts.stats.desugar.heap_init_expr++
+	}
 	return p.ast.make_expr(ast.PrefixExpr{
 		pos:      tok_operator.pos()
 		operator: tok_operator
@@ -731,6 +740,7 @@ pub fn index_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 	if p.cur().kind == .key_or {
 		p.next() // consume `or`
 		or_block = p.block_stmt()
+		p.facts.stats.desugar.index_or_expr++
 	}
 
 	return p.ast.make_expr(ast.IndexExpr{
@@ -1391,6 +1401,9 @@ pub fn (mut p Parser) array_init_expr() ast.ExprId {
 				pos: start_pos.extend(p.cur().pos())
 			)
 		}
+		if !p.state.in_field_default {
+			p.facts.stats.desugar.array_init_expr++
+		}
 		return p.ast.make_expr(ast.ArrayInitExpr{
 			pos:       start_pos
 			type:      type
@@ -1435,6 +1448,9 @@ pub fn (mut p Parser) array_init_expr() ast.ExprId {
 	}
 
 	// Element type is inferred by cat from `exprs[0]` during `resolve_types`.
+	if !p.state.in_field_default {
+		p.facts.stats.desugar.array_init_expr++
+	}
 	return p.ast.make_expr(ast.ArrayInitExpr{
 		pos:   start_pos
 		type:  types.c_type_unknown
@@ -1663,6 +1679,9 @@ pub fn (mut p Parser) map_init_expr() ast.ExprId {
 		}
 	}
 
+	if !p.state.in_field_default {
+		p.facts.stats.desugar.map_init_expr++
+	}
 	return p.ast.make_expr(ast.MapInitExpr{
 		pos:        start_pos
 		key_type:   key_type

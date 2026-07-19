@@ -10,6 +10,9 @@ import w.facts as _ { ScopeKey }
 
 // rewrite_in_array_exprs rewrites `x in <array>` / `x !in <array>` into `==`/`||` (or `!=`/`&&`)
 fn (mut c Cat) rewrite_in_array_exprs(mut code_ast ast.AST) {
+	if c.facts.stats.desugar.in_expr == 0 {
+		return
+	}
 	n := code_ast.exprs.len
 	for i := 1; i < n; i++ {
 		expr := code_ast.exprs[i]
@@ -21,6 +24,11 @@ fn (mut c Cat) rewrite_in_array_exprs(mut code_ast ast.AST) {
 			continue
 		}
 		elems := c.in_array_elems(mut code_ast, infix.right) or { continue }
+		c.facts.stats.desugar.in_expr--
+		right := code_ast.expr(infix.right)
+		if right is ast.ArrayInitExpr && !right.is_fixed {
+			c.facts.stats.desugar.array_init_expr--
+		}
 		c.rewrite_in_array_infix(mut code_ast, u32(i), infix, elems)
 	}
 }
@@ -165,6 +173,7 @@ fn (mut c Cat) make_array_exists_expr(mut code_ast ast.AST, expr_id ast.ExprId, 
 		} else {
 			call
 		}
+		c.facts.stats.desugar.in_expr--
 		code_ast.delete_expr(infix.right)
 		code_ast.set_expr(expr_id, code_ast.expr(final))
 	}

@@ -48,7 +48,8 @@ mut:
 pub mut:
 	key         ScopeKey = c_default_key
 	code        Code
-	stats       Stats
+	stats       Stats // active stats for the *current* parsed/finalized AST
+	ast_stats   map[string]Stats
 	all_imports []string // TODO: seems like facts.modules is starting to be more reliable source of truth? Remove this ...
 	scopes      map[string]&Scope
 	modules     map[string]ast.AST
@@ -131,6 +132,42 @@ pub mut:
 	defer_stmt u16
 }
 
+pub struct StatsDesugar {
+pub mut:
+	enum_value_expr   u16 // `.variant`
+	index_or_expr     u16 // `expr[i] or { ... }`
+	in_expr           u16 // `x in y` / `x !in y`
+	array_init_expr   u16 // `[]T{...}`, `[1, 2]` (dynamic only, fixed `[N]T{...}` is *kept* in the AST currently)
+	map_init_expr     u16 // `#{...}`, `#[K]V{...}`
+	heap_init_expr    u16 // `&T{...}`
+	string_inter_expr u16 // '`${...}`' string interpolation
+}
+
+pub fn (sd &StatsDesugar) total() u16 {
+	return sd.enum_value_expr + sd.index_or_expr + sd.in_expr + sd.array_init_expr +
+		sd.map_init_expr + sd.heap_init_expr + sd.string_inter_expr
+}
+
+pub fn (mut sd StatsDesugar) add(s StatsDesugar) {
+	sd.enum_value_expr += s.enum_value_expr
+	sd.index_or_expr += s.index_or_expr
+	sd.in_expr += s.in_expr
+	sd.array_init_expr += s.array_init_expr
+	sd.map_init_expr += s.map_init_expr
+	sd.heap_init_expr += s.heap_init_expr
+	sd.string_inter_expr += s.string_inter_expr
+}
+
+pub fn (mut sd StatsDesugar) minus(s StatsDesugar) {
+	sd.enum_value_expr -= s.enum_value_expr
+	sd.index_or_expr -= s.index_or_expr
+	sd.in_expr -= s.in_expr
+	sd.array_init_expr -= s.array_init_expr
+	sd.map_init_expr -= s.map_init_expr
+	sd.heap_init_expr -= s.heap_init_expr
+	sd.string_inter_expr -= s.string_inter_expr
+}
+
 pub fn (sd &StatsDefer) stmts() u16 {
 	return sd.defer_stmt
 }
@@ -147,16 +184,25 @@ pub struct Stats {
 pub mut:
 	comptime StatsComptime
 	defer    StatsDefer
+	desugar  StatsDesugar
+	rewrites u16 // completed full CAT rewrite passes over the AST (should not be merged)
 }
 
 pub fn (mut st Stats) add(s Stats) {
 	st.comptime.add(s.comptime)
 	st.defer.add(s.defer)
+	st.desugar.add(s.desugar)
 }
 
 pub fn (mut st Stats) minus(s Stats) {
 	st.comptime.minus(s.comptime)
 	st.defer.minus(s.defer)
+	st.desugar.minus(s.desugar)
+}
+
+// pending_rewrite returns the number of stmts/exprs on the AST still expected to be desugared.
+pub fn (st &Stats) pending_rewrite() u16 {
+	return st.desugar.total() + st.defer.stmts()
 }
 
 pub fn (mut f Facts) update_usage(parent_scope_id string, ident_scope_id string, call_usage Usage) {
@@ -1096,7 +1142,13 @@ pub fn (f &Facts) call_expr_fn_name(code_ast &ast.AST, expr ast.CallExpr) string
 	}
 }
 
-pub fn (mut f Facts) merge(src &Facts) ! {
+@[params]
+pub struct MergeConfig {
+pub:
+	add_stats bool = true
+}
+
+pub fn (mut f Facts) merge(src &Facts, config MergeConfig) ! {
 	for src_scope_id, src_scope in src.scopes {
 		// Redirect global.builtin top-level objects into global so builtin symbols
 		// (sleep, alloc, exit, ...) are found by the normal scope-chain walk.
@@ -1138,8 +1190,14 @@ pub fn (mut f Facts) merge(src &Facts) ! {
 
 	f.code.merge(src.code)
 
-	f.stats.comptime.add(src.stats.comptime)
-	f.stats.defer.add(src.stats.defer)
+	if config.add_stats {
+		f.stats.add(src.stats)
+	}
+	for alias, src_ast_stats in src.ast_stats {
+		if alias !in f.ast_stats {
+			f.ast_stats[alias] = src_ast_stats
+		}
+	}
 
 	for cf in src.c_flags {
 		if cf !in f.c_flags {

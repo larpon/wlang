@@ -350,6 +350,17 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 			c.check_expr(mut code_ast, expr.callee)
 			c.promote_float_call_args(mut code_ast, expr)
 			for arg_id in expr.args {
+				arg := code_ast.expr(arg_id)
+				if arg is ast.PrefixExpr && arg.operator.kind == .amp {
+					if code_ast.expr(arg.right) is ast.UnionOrStructInitExpr {
+						code_ast.errors << w.make_error(.cat, '"&" only supported on identifiers',
+							pos:     arg.operator.pos()
+							details: w.Details{
+								text: 'Use `instance := &Type{}; func(instance)` instead of `func(&Type{})`'
+							}
+						)
+					}
+				}
 				c.check_expr(mut code_ast, arg_id)
 			}
 			if expr.or_block != ast.c_nothing {

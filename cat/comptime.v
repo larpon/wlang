@@ -336,8 +336,7 @@ fn (mut c Cat) comptime_import_cached(cached PreParsedFile, alias string, module
 		}
 	}
 	facts.key = cached.facts.key
-	facts.stats.comptime.add(cached.facts.stats.comptime)
-	facts.stats.defer.add(cached.facts.stats.defer)
+	facts.stats.add(cached.facts.stats)
 	facts.solver.merge(cached.facts.solver) or {}
 
 	facts.modules[alias] = ast.AST{} // placeholder
@@ -378,6 +377,9 @@ fn (mut c Cat) comptime_import_cached(cached PreParsedFile, alias string, module
 
 	c.merge_and_restore_key(facts) or {
 		return error('(${@FILE_LINE}) error in \$import "${module_file}" while merging facts: ${err.msg()}')
+	}
+	if alias !in c.facts.ast_stats {
+		c.facts.ast_stats[alias] = facts.stats
 	}
 	unsafe {
 		free(facts)
@@ -725,6 +727,9 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 
 	c.merge_and_restore_key(facts) or {
 		return error('(${@FILE_LINE}) error in \$import "${module_file}" while merging facts: ${err.msg()}')
+	}
+	if alias !in c.facts.ast_stats {
+		c.facts.ast_stats[alias] = facts.stats
 	}
 	unsafe {
 		free(facts)
@@ -1474,7 +1479,13 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !(
 			unsafe { run_ast.body.free() }
 			run_ast.body = run_body
 
-			c.comptime_rewrite_for_compile_time_compile(mut run_ast)!
+			// `run_ast` is a throwaway clone so we restore the stats after use
+			saved_stats := c.facts.stats
+			c.comptime_rewrite_for_compile_time_compile(mut run_ast) or {
+				c.facts.stats = saved_stats
+				return err
+			}
+			c.facts.stats = saved_stats
 			nc.init(.script)
 			nc.compile(run_ast)!
 			num_locals := nc.get_peak_symbol_definitions()
@@ -1546,29 +1557,40 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST) !
 		if mod_ast.body.len == 0 {
 			continue
 		}
+		saved_stats := c.facts.stats
+		c.facts.stats = c.facts.ast_stats[mod_alias]
+		saved_rewrite := c.rewrite
+		c.rewrite = RewriteState{
+			in_passes:           true
+			is_comptime_compile: true
+		}
 		c.inject_method_receivers(mut mod_ast, mod_ast.body)
 		c.rewrite_index_or_exprs(mut mod_ast)
 		c.rewrite_alias_calls(mut mod_ast)
 		c.rewrite_array_exprs(mut mod_ast)
 		c.rewrite_map_exprs(mut mod_ast)
-		c.is_comptime_compile = true
 		c.rewrite_heap_struct_inits(mut mod_ast)
-		c.is_comptime_compile = false
 		c.rewrite_string_inter(mut mod_ast)
 		c.rewrite_print_calls(mut mod_ast)
+		c.rewrite = saved_rewrite
+		c.facts.ast_stats[mod_alias] = c.facts.stats
+		c.facts.stats = saved_stats
 		c.facts.modules[mod_alias] = mod_ast
 		c.comptime_rewritten_modules[mod_alias] = true
 	}
 
+	saved_rewrite := c.rewrite
+	c.rewrite = RewriteState{
+		in_passes:           true
+		is_comptime_compile: true
+	}
 	c.rewrite_enum_value_exprs(mut code_ast)
 	c.rewrite_index_or_exprs(mut code_ast)
 	c.rewrite_alias_calls(mut code_ast)
 	c.rewrite_array_exprs(mut code_ast)
 	c.rewrite_map_exprs(mut code_ast)
-
-	c.is_comptime_compile = true
 	c.rewrite_heap_struct_inits(mut code_ast)
-	c.is_comptime_compile = false
+	c.rewrite = saved_rewrite
 	mut method_recv_counter := 0
 	code_ast.body = c.rewrite_method_receivers(mut code_ast, code_ast.body, mut &method_recv_counter)
 
@@ -2221,7 +2243,12 @@ pub fn stats_stmt(code_ast &ast.AST, stmt ast.Stmt) Stats {
 		ast.UnionOrStructDeclStmt {
 			for field in stmt.fields {
 				if field.default != ast.c_nothing {
-					s.add(stats_expr(code_ast, code_ast.expr(field.default)))
+					mut sub := stats_expr(code_ast, code_ast.expr(field.default))
+					// Mimic what the parser would have done for array/map/heap desugar for field defaults (they are special/not counted)
+					sub.desugar.array_init_expr = 0
+					sub.desugar.map_init_expr = 0
+					sub.desugar.heap_init_expr = 0
+					s.add(sub)
 				}
 			}
 		}
@@ -2268,6 +2295,7 @@ pub fn stats_expr(code_ast &ast.AST, expr ast.Expr) Stats {
 		}
 		ast.BasicLitExpr, ast.IdentExpr, ast.ErrorExpr, ast.NilExpr {}
 		ast.StringInterLitExpr {
+			s.desugar.string_inter_expr++
 			for eid in expr.expr_ids {
 				s.add(stats_expr(code_ast, code_ast.expr(eid)))
 			}
@@ -2284,6 +2312,9 @@ pub fn stats_expr(code_ast &ast.AST, expr ast.Expr) Stats {
 			s.add(stats_stmt(code_ast, code_ast.stmt(expr.body)))
 		}
 		ast.InfixExpr {
+			if expr.operator.kind in [.key_in, .not_in]! {
+				s.desugar.in_expr++
+			}
 			s.add(stats_expr(code_ast, code_ast.expr(expr.left)))
 			s.add(stats_expr(code_ast, code_ast.expr(expr.right)))
 		}
@@ -2304,6 +2335,9 @@ pub fn stats_expr(code_ast &ast.AST, expr ast.Expr) Stats {
 			s.add(stats_expr(code_ast, code_ast.expr(expr.right)))
 		}
 		ast.PrefixExpr {
+			if expr.operator.kind == .amp && code_ast.expr(expr.right) is ast.UnionOrStructInitExpr {
+				s.desugar.heap_init_expr++
+			}
 			s.add(stats_expr(code_ast, code_ast.expr(expr.right)))
 		}
 		ast.IfExpr {
@@ -2321,6 +2355,9 @@ pub fn stats_expr(code_ast &ast.AST, expr ast.Expr) Stats {
 			}
 		}
 		ast.ArrayInitExpr {
+			if !expr.is_fixed {
+				s.desugar.array_init_expr++
+			}
 			for e in expr.exprs {
 				s.add(stats_expr(code_ast, code_ast.expr(e)))
 			}
@@ -2331,6 +2368,7 @@ pub fn stats_expr(code_ast &ast.AST, expr ast.Expr) Stats {
 			}
 		}
 		ast.MapInitExpr {
+			s.desugar.map_init_expr++
 			for kv in expr.kv_exprs {
 				s.add(stats_expr(code_ast, code_ast.expr(kv.key)))
 				s.add(stats_expr(code_ast, code_ast.expr(kv.value)))
@@ -2343,6 +2381,7 @@ pub fn stats_expr(code_ast &ast.AST, expr ast.Expr) Stats {
 			s.add(stats_expr(code_ast, code_ast.expr(expr.left)))
 			s.add(stats_expr(code_ast, code_ast.expr(expr.index)))
 			if expr.or_block != ast.c_nothing {
+				s.desugar.index_or_expr++
 				s.add(stats_stmt(code_ast, code_ast.stmt(expr.or_block)))
 			}
 		}
@@ -2352,7 +2391,10 @@ pub fn stats_expr(code_ast &ast.AST, expr ast.Expr) Stats {
 		ast.CastExpr {
 			s.add(stats_expr(code_ast, code_ast.expr(expr.expr)))
 		}
-		ast.ContextExpr, ast.EnumValueExpr, ast.MarkExpr {}
+		ast.EnumValueExpr {
+			s.desugar.enum_value_expr++
+		}
+		ast.ContextExpr, ast.MarkExpr {}
 	}
 	return s
 }

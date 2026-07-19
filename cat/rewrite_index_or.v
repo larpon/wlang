@@ -10,6 +10,9 @@ import w.facts as _ { ScopeKey }
 // rewrite_index_or_exprs rewrites `<arr>[<i>] or { <block> }` into `if <i> >= 0 && <i> < <len> { <arr>[<i>] } else { <block> }` for arrays, fixed arrays and strings.
 // NOTE: `<arr>` and `<i>` are evaluated per use like hand written bounds-check code.
 fn (mut c Cat) rewrite_index_or_exprs(mut code_ast ast.AST) {
+	if c.facts.stats.desugar.index_or_expr == 0 {
+		return
+	}
 	n := code_ast.exprs.len
 	for i := 1; i < n; i++ {
 		expr := code_ast.exprs[i]
@@ -46,6 +49,7 @@ fn (mut c Cat) index_or_len_expr(mut code_ast ast.AST, idx ast.IndexExpr, scope_
 
 // rewrite_index_or_expr rewrites `IndexExpr` `id` as a bounds checked `if` expression.
 fn (mut c Cat) rewrite_index_or_expr(mut code_ast ast.AST, id ast.ExprId, idx ast.IndexExpr, len_expr ast.ExprId, scope_id string) {
+	c.facts.stats.desugar.index_or_expr--
 	pos := idx.pos
 	ge := code_ast.make_expr(ast.InfixExpr{
 		pos:      pos

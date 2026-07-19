@@ -646,6 +646,7 @@ fn (mut c Cat) map_key_store(mut code_ast ast.AST, key_expr ast.ExprId, key_c ty
 
 // make_map_init_stmts desugars a `MapInitExpr` decl into a `__new_map` call + `.set` calls.
 fn (mut c Cat) make_map_init_stmts(mut code_ast ast.AST, map_ident string, scope_id string, pos w.Pos, expr ast.MapInitExpr, mut counter &int) []ast.StmtId {
+	c.facts.stats.desugar.map_init_expr--
 	key := ScopeKey.from_id(scope_id)
 	mut key_type := expr.key_type
 	mut value_type := expr.value_type
@@ -899,6 +900,7 @@ fn (mut c Cat) make_map_exists_expr(mut code_ast ast.AST, expr_id ast.ExprId, in
 		} else {
 			call
 		}
+		c.facts.stats.desugar.in_expr--
 		code_ast.delete_expr(infix.right)
 		code_ast.set_expr(expr_id, code_ast.expr(final))
 	}
