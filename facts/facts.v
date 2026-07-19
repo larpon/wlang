@@ -46,13 +46,14 @@ pub struct Facts {
 mut:
 	inputs []w.Input
 pub mut:
-	key     ScopeKey = c_default_key
-	code    Code
-	stats   Stats
-	scopes  map[string]&Scope
-	modules map[string]ast.AST
-	defines map[string]string // `-d flag_name` / `-d flag_name=value` compile-time defines
-	c_flags []CFlag           // flags passed to the C backend
+	key         ScopeKey = c_default_key
+	code        Code
+	stats       Stats
+	all_imports []string // TODO: seems like facts.modules is starting to be more reliable source of truth? Remove this ...
+	scopes      map[string]&Scope
+	modules     map[string]ast.AST
+	defines     map[string]string // `-d flag_name` / `-d flag_name=value` compile-time defines
+	c_flags     []CFlag           // flags passed to the C backend
 
 	// TODO: used by VM compiler instances... should they live here?
 	access_table           map[string]AccessTable // key = AST.scope_id
@@ -144,9 +145,8 @@ pub fn (mut sd StatsDefer) minus(s StatsDefer) {
 
 pub struct Stats {
 pub mut:
-	comptime    StatsComptime
-	defer       StatsDefer
-	all_imports []string // TODO: seems like facts.modules is starting to be more reliable source of truth? Remove this ...
+	comptime StatsComptime
+	defer    StatsDefer
 }
 
 pub fn (mut st Stats) add(s Stats) {
@@ -1158,8 +1158,8 @@ pub fn (mut f Facts) merge(src &Facts) ! {
 }
 
 pub fn (mut f Facts) init_builtin_types() ! {
-	if w.c_builtin_ident !in f.stats.all_imports {
-		f.stats.all_imports << w.c_builtin_ident
+	if w.c_builtin_ident !in f.all_imports {
+		f.all_imports << w.c_builtin_ident
 	}
 	mut global_scope := f.scope(ScopeKey.from_id(w.c_global_ident))
 

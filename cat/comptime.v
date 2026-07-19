@@ -468,7 +468,7 @@ fn (mut c Cat) lex_parse_and_merge(mut code_ast ast.AST, input w.Input, opts Lex
 		facts.copy_inputs_from(c.facts)
 		facts.modules = c.facts.modules.clone()
 		facts.defines = c.facts.defines.clone()
-		facts.stats.all_imports = c.facts.modules.keys()
+		facts.all_imports = c.facts.modules.keys()
 		for scope_id, scope in c.facts.scopes {
 			facts.scopes[scope_id] = scope
 		}

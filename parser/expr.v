@@ -287,7 +287,7 @@ pub fn (mut p Parser) ident_expr() ast.ExprId {
 		return p.union_or_struct_init_expr()
 	}
 	// NOTE: `<mod>.<Type>{...}` module struct init
-	if ident in p.facts.stats.all_imports && p.peek(1).kind == .dot && p.peek(2).kind == .ident
+	if ident in p.facts.all_imports && p.peek(1).kind == .dot && p.peek(2).kind == .ident
 		&& w.is_type_ident(p.peek(2).lexeme) && p.peek(3).kind == .lcbr {
 		return p.union_or_struct_init_expr()
 	}
@@ -1179,7 +1179,7 @@ pub fn (mut p Parser) union_or_struct_init_expr() ast.ExprId {
 	start_pos := tok.pos()
 
 	mut origin_scope_id := if p.mode == .fmt { '' } else { p.facts.cur_scope_id() }
-	if tok.kind == .ident && tok.lexeme in p.facts.stats.all_imports && p.peek(1).kind == .dot
+	if tok.kind == .ident && tok.lexeme in p.facts.all_imports && p.peek(1).kind == .dot
 		&& p.peek(2).kind == .ident && w.is_type_ident(p.peek(2).lexeme) {
 		mod_ident := tok.lexeme
 		p.dotted_idents[mod_ident] = true

@@ -433,7 +433,7 @@ fn (mut c Compiler) stmt_allocates_global(module_name string, code_ast &ast.AST,
 				return true
 			}
 			if module_name != w.c_builtin_ident {
-				return module_name in c.facts().stats.all_imports
+				return module_name in c.facts().all_imports
 					|| c.facts().access_table.is_method_needed(value.scope_id())
 			}
 		}

@@ -79,8 +79,8 @@ pub fn (mut c Cat) pre_parse(tokens []token.Token, config PreParseConfig) ! {
 		if job.type != .import {
 			continue
 		}
-		if job.alias !in c.facts.stats.all_imports {
-			c.facts.stats.all_imports << job.alias
+		if job.alias !in c.facts.all_imports {
+			c.facts.all_imports << job.alias
 		}
 		cached := c.pre_parsed[job.file_path] or { continue }
 		if cached.facts == unsafe { nil } || cached.err != '' || cached.errors.len > 0 {

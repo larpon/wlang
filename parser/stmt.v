@@ -1538,8 +1538,8 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 				)
 			}
 			if p.mode == .normal || p.mode == .fmt {
-				if alias !in p.facts.stats.all_imports {
-					p.facts.stats.all_imports << alias
+				if alias !in p.facts.all_imports {
+					p.facts.all_imports << alias
 				}
 			}
 			import_stmt_id := p.ast.make_stmt(ast.ImportStmt{

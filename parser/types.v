@@ -149,7 +149,7 @@ pub fn (mut p Parser) type() types.Type {
 				scope_id: p.facts.cur_scope_id()
 				ident:    type_ident.lexeme
 			}
-		} else if type_ident.lexeme in p.facts.stats.all_imports && p.cur().kind == .dot
+		} else if type_ident.lexeme in p.facts.all_imports && p.cur().kind == .dot
 			&& p.peek(1).kind == .ident && w.is_type_ident(p.peek(1).lexeme) {
 			// `<module>.<Type>`, e.g. `mem.Allocator`
 			mod_alias := type_ident.lexeme
@@ -174,7 +174,7 @@ pub fn (mut p Parser) type() types.Type {
 				ident:    type_ident.lexeme
 			}
 		} else if p.cur().kind == .dot && p.peek(1).kind == .ident
-			&& type_ident.lexeme !in p.facts.stats.all_imports {
+			&& type_ident.lexeme !in p.facts.all_imports {
 			// `<module>.<Type>` where `<module>` is not `$import`ed...
 			return p.error_type('(${@FILE_LINE}) unknown module "${type_ident.lexeme}", did you `\$import ${type_ident.lexeme}`?',
 				pos: pos
