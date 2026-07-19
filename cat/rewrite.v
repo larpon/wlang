@@ -115,6 +115,12 @@ fn (mut c Cat) collect_enum_value_hints(mut code_ast ast.AST, mut hints map[u32]
 			ast.CallExpr {
 				c.collect_enum_value_hints_call_args(code_ast, expr, mut hints)
 			}
+			ast.UnionOrStructInitExpr {
+				c.collect_enum_value_hints_init_fields(code_ast, expr, mut hints)
+			}
+			ast.FnExpr {
+				c.collect_enum_value_hints_returns(code_ast, expr, mut hints)
+			}
 			else {
 				// TODO: maybe be exhaustive?
 				// panic('(${@FILE_LINE}) unexpected or unhandled enum value hint branch "${expr.type_name()}"')
@@ -136,12 +142,12 @@ fn (c &Cat) collect_enum_value_hints_call_args(code_ast &ast.AST, expr ast.CallE
 		ast.MemberExpr {
 			left := code_ast.expr(callee.left)
 			if left is ast.IdentExpr {
-				// `mod.fn(...)` look up `fn` in the module scope.
+				// `mod.fn(...)` look up `fn` in the module scope
 				if module_ast := c.facts.modules[left.value] {
 					lookup_key = ScopeKey.from_id(module_ast.scope_id)
 					fn_type_opt, _ = c.facts.find_type(callee.ident, lookup_key)
 				} else {
-					// `obj.method(...)` look up `method` in the receiver type's scope.
+					// `obj.method(...)` look up `method` in the receiver type's scope
 					recv_key := ScopeKey.from_id(left.scope_id)
 					var_opt, _ := c.facts.find_var(left.value, recv_key)
 					if v := var_opt {
@@ -154,6 +160,20 @@ fn (c &Cat) collect_enum_value_hints_call_args(code_ast &ast.AST, expr ast.CallE
 								lookup_key = ScopeKey.from_id('${type_scope.name}.${recv_type.ident()}')
 								fn_type_opt, _ = c.facts.find_type(callee.ident, lookup_key)
 							}
+						}
+					}
+				}
+			} else {
+				// `a.b.method(...)` infer receiver type in chain and look up method
+				if raw_type := c.infer_type_from_expr(code_ast, lookup_key, left) {
+					recv_type := c.facts.resolve_type(raw_type, lookup_key)
+					if recv_type is types.Struct || recv_type is types.Union {
+						_, type_scope := c.facts.find_type(recv_type.ident(), lookup_key,
+							module_scopes: true
+						)
+						if !isnil(type_scope) {
+							lookup_key = ScopeKey.from_id('${type_scope.name}.${recv_type.ident()}')
+							fn_type_opt, _ = c.facts.find_type(callee.ident, lookup_key)
 						}
 					}
 				}
@@ -182,6 +202,120 @@ fn (c &Cat) collect_enum_value_hints_call_args(code_ast &ast.AST, expr ast.CallE
 				panic('(${@FILE_LINE}) unexpected type for EnumValueExpr: "${param_type.debug()}"')
 			}
 		}
+	}
+}
+
+// collect_enum_value_hints_init_fields collects enum types from struct/union init field types into `hints`.
+fn (c &Cat) collect_enum_value_hints_init_fields(code_ast &ast.AST, expr ast.UnionOrStructInitExpr, mut hints map[u32]types.Enum) {
+	type_opt, _ := c.facts.find_type(expr.type_ident, ScopeKey.from_id(expr.origin_scope_id))
+	type_type := type_opt or { return }
+	for kv in expr.fields {
+		value_expr := code_ast.expr(kv.value)
+		if value_expr !is ast.EnumValueExpr {
+			continue
+		}
+		key_expr := code_ast.expr(kv.key)
+		if key_expr !is ast.IdentExpr {
+			continue
+		}
+		ident := (key_expr as ast.IdentExpr).value
+		mut field_type := ?types.Type(none)
+		match type_type {
+			types.Struct {
+				if type_type.has_field(ident) {
+					field_type = type_type.get_field_type(ident)
+				}
+			}
+			types.Union {
+				if type_type.has_field(ident) {
+					field_type = type_type.get_field_type(ident)
+				}
+			}
+			else {}
+		}
+		ft := field_type or { continue }
+		key := ScopeKey.from_id((value_expr as ast.EnumValueExpr).scope_id)
+		resolved := c.facts.resolve_type(ft, key)
+		if resolved is types.Enum {
+			hints[u32(kv.value)] = resolved
+		}
+	}
+}
+
+// collect_enum_value_hints_returns collects the return type of enums in short form `return .<ident>` in `hints`.
+fn (c &Cat) collect_enum_value_hints_returns(code_ast &ast.AST, expr ast.FnExpr, mut hints map[u32]types.Enum) {
+	rt := expr.return_type or { return }
+	key := ScopeKey.from_id(expr.scope_id)
+	resolved := c.facts.resolve_type(rt, key)
+	if resolved is types.Enum {
+		c.hint_enum_return_stmts(code_ast, expr.body, resolved, mut hints)
+	}
+}
+
+fn (c &Cat) hint_enum_return_stmts(code_ast &ast.AST, stmt_id ast.StmtId, enum_type types.Enum, mut hints map[u32]types.Enum) {
+	if stmt_id == ast.c_nothing {
+		return
+	}
+	stmt := code_ast.stmt(stmt_id)
+	match stmt {
+		ast.BlockStmt {
+			for id in stmt.body {
+				c.hint_enum_return_stmts(code_ast, id, enum_type, mut hints)
+			}
+		}
+		ast.ExprStmt {
+			inner := code_ast.expr(stmt.expr)
+			if inner is ast.IfExpr {
+				c.hint_enum_return_stmts(code_ast, inner.body, enum_type, mut hints)
+				for ei in inner.elseif {
+					c.hint_enum_return_stmts(code_ast, ei.body, enum_type, mut hints)
+				}
+				c.hint_enum_return_stmts(code_ast, inner.else, enum_type, mut hints)
+			}
+		}
+		ast.ForStmt {
+			c.hint_enum_return_stmts(code_ast, stmt.body, enum_type, mut hints)
+		}
+		ast.ReturnStmt {
+			if stmt.expr != ast.c_nothing {
+				c.hint_enum_result_expr(code_ast, stmt.expr, enum_type, mut hints)
+			}
+		}
+		else {}
+	}
+}
+
+fn (c &Cat) hint_enum_result_expr(code_ast &ast.AST, expr_id ast.ExprId, enum_type types.Enum, mut hints map[u32]types.Enum) {
+	expr := code_ast.expr(expr_id)
+	match expr {
+		ast.EnumValueExpr {
+			hints[u32(expr_id)] = enum_type
+		}
+		ast.IfExpr {
+			c.hint_enum_block_result(code_ast, expr.body, enum_type, mut hints)
+			for ei in expr.elseif {
+				c.hint_enum_block_result(code_ast, ei.body, enum_type, mut hints)
+			}
+			c.hint_enum_block_result(code_ast, expr.else, enum_type, mut hints)
+		}
+		else {}
+	}
+}
+
+fn (c &Cat) hint_enum_block_result(code_ast &ast.AST, stmt_id ast.StmtId, enum_type types.Enum, mut hints map[u32]types.Enum) {
+	if stmt_id == ast.c_nothing {
+		return
+	}
+	stmt := code_ast.stmt(stmt_id)
+	if stmt is ast.BlockStmt {
+		if stmt.body.len > 0 {
+			last := code_ast.stmt(stmt.body.last())
+			if last is ast.ExprStmt {
+				c.hint_enum_result_expr(code_ast, last.expr, enum_type, mut hints)
+			}
+		}
+	} else if stmt is ast.ExprStmt {
+		c.hint_enum_result_expr(code_ast, stmt.expr, enum_type, mut hints)
 	}
 }
 
@@ -1595,6 +1729,11 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		}
 		c.resolve_builtin_types(mut mod_ast)
 		c.rewrite_ast_passes(mut mod_ast)
+		if mod_ast.errors.len > 0 {
+			// module errors is program errors
+			code_ast.errors << mod_ast.errors
+			mod_ast.errors = []
+		}
 		c.facts.modules[mod_alias] = mod_ast
 	}
 	c.rewrite_ast_passes(mut code_ast)
