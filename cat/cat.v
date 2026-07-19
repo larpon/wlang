@@ -70,7 +70,6 @@ mut:
 	reachable       map[string]bool // for reference tracking
 	const_keys      map[string]bool // for reference tracking
 	dep_locals      map[string]bool // for reference tracking
-	desugar_counter int             // counter to avoid collisions with e.g. temp vars written in array and map desugaring
 	user_str_idents map[string]bool // magic `str` method defined in user code for type
 	//
 	comptime_rewritten_modules map[string]bool // modules already rewritten during comptime (`$run`/`$if`) compile(s)
@@ -82,6 +81,7 @@ mut:
 	in_passes           bool
 	is_comptime_compile bool
 	method_recv_counter int // avoid colliding temp vars for method receiver rewrites
+	desugar_counter     int // counter to avoid collisions with e.g. temp vars written in array and map desugaring
 }
 
 fn (mut c Cat) push_comptime_state() {

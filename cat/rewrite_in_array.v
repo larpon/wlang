@@ -138,7 +138,7 @@ fn (c &Cat) array_exists_elem_kind(elem_c types.Type) ?int {
 
 // make_array_exists_expr desugars a `x in a` / `x !in a` on a dynamic array into:
 // `__array_exists(&a, &__k, kind)` (negated for `!in`).
-fn (mut c Cat) make_array_exists_expr(mut code_ast ast.AST, expr_id ast.ExprId, infix ast.InfixExpr, atype types.Array, mut counter &int) []ast.StmtId {
+fn (mut c Cat) make_array_exists_expr(mut code_ast ast.AST, expr_id ast.ExprId, infix ast.InfixExpr, atype types.Array) []ast.StmtId {
 	mut stmts := []ast.StmtId{}
 	array_target := code_ast.expr(infix.right)
 	if array_target is ast.IdentExpr {
@@ -149,13 +149,11 @@ fn (mut c Cat) make_array_exists_expr(mut code_ast ast.AST, expr_id ast.ExprId, 
 		elem_c := c.map_concrete(atype.value_type, key)
 		elem_kind := c.array_exists_elem_kind(elem_c) or { return stmts }
 
-		stmts << c.extract_map_reads(mut code_ast, infix.left, array_scope, mut counter)
+		stmts << c.extract_map_reads(mut code_ast, infix.left, array_scope)
 		elem_expr_s, elem_c_s := c.map_key_store(mut code_ast, infix.left, elem_c, array_scope,
 			pos)
-		k_ident := '__ahas_k_${counter}'
-		unsafe {
-			*counter += 1
-		}
+		k_ident := '__ahas_k_${c.rewrite.desugar_counter}'
+		c.rewrite.desugar_counter++
 		stmts << ast_decl(mut code_ast, k_ident, elem_expr_s, array_scope, pos)
 		c.upsert_var(array_scope, k_ident, elem_c_s) or {
 			c.error_type(mut code_ast, err.msg(), pos: pos)

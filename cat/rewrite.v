@@ -530,12 +530,10 @@ fn (mut c Cat) rewrite_array_alias_init(mut code_ast ast.AST, id ast.ExprId, ini
 fn (mut c Cat) rewrite_array_exprs(mut code_ast ast.AST) {
 	elem_size := bc.c_sizeof_value
 
-	mut counter := c.desugar_counter // TODO: use RewriteState??
-	c.rewrite_array_stmts(mut code_ast, mut code_ast.body, elem_size, mut &counter)
-	c.desugar_counter = counter
+	c.rewrite_array_stmts(mut code_ast, mut code_ast.body, elem_size)
 }
 
-fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, elem_size int, mut counter &int) {
+fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, elem_size int) {
 	mut new_body := []ast.StmtId{cap: body.len}
 
 	for stmt_id in body {
@@ -550,8 +548,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 						fn_body_stmt := code_ast.stmt(expr.body)
 						if fn_body_stmt is ast.BlockStmt {
 							mut fn_body := fn_body_stmt.body.clone()
-							c.rewrite_array_stmts(mut code_ast, mut fn_body, elem_size, mut
-								counter)
+							c.rewrite_array_stmts(mut code_ast, mut fn_body, elem_size)
 							code_ast.set_stmt(expr.body, ast.BlockStmt{
 								...fn_body_stmt
 								body: fn_body
@@ -564,22 +561,20 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 						// NOTE: Fixed-size arrays should be stack-allocated (but W's VM uses the heap for all `Value`s).
 						// Extract any dynamic array elements (`f := [N][]T{...}`) into temps first...
 						new_body << c.extract_array_inits_from_expr(mut code_ast, stmt.value,
-							stmt.scope_id, elem_size, mut counter)
+							stmt.scope_id, elem_size)
 						c.register_fixed_array_var(stmt.ident, stmt.scope_id, expr.type)
 						new_body << stmt_id
 					} else {
 						extra_stmts := c.make_array_init_stmts(mut code_ast, stmt.ident,
-							stmt.scope_id, expr.pos, expr, elem_size, mut counter)
+							stmt.scope_id, expr.pos, expr, elem_size)
 						new_body << extra_stmts
 					}
 				} else if elem_type := c.array_ptr_return_elem_type(code_ast, expr) {
 					// Desugar `x := arr.pop()` to `__ptr := arr.pop(); x := &&__ptr`
 					pos := stmt.pos
 					scope_id := stmt.scope_id
-					tmp_ident := '${c_tmp_arr_deref_prefix}${counter}'
-					unsafe {
-						*counter += 1
-					}
+					tmp_ident := '${c_tmp_arr_deref_prefix}${c.rewrite.desugar_counter}'
+					c.rewrite.desugar_counter++
 					mut pop_value := stmt.value
 					if wt := elem_type.native_scalar_wtype() {
 						pop_value = ast_cast(mut code_ast, types.Type(types.primitive(wt)).with_refs(1),
@@ -601,17 +596,17 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 					// Catches ArrayInitExprs nested inside non-trivial decl values,
 					// e.g. `a := [[1,1,1]][0][0]` or `x := foo([1,2,3])`.
 					new_body << c.extract_array_inits_from_expr(mut code_ast, stmt.value,
-						stmt.scope_id, elem_size, mut counter)
+						stmt.scope_id, elem_size)
 					new_body << stmt_id
 				}
 			}
 			ast.ExprStmt {
 				// Check for ArrayInitExpr anywhere in the expression tree and extract to temp vars
 				new_body << c.extract_array_inits_from_expr(mut code_ast, stmt.expr, code_ast.scope_id,
-					elem_size, mut counter)
+					elem_size)
 				expr := code_ast.expr(stmt.expr)
 				if expr is ast.IfExpr {
-					c.rewrite_array_in_if_expr(mut code_ast, expr, elem_size, mut counter)
+					c.rewrite_array_in_if_expr(mut code_ast, expr, elem_size)
 				}
 				if expr is ast.InfixExpr {
 					if expr.operator.kind == .left_shift {
@@ -632,10 +627,8 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 								pos := expr.operator.pos()
 
 								// Desugar `arr << val` to `__tmp := right; arr.__push(&__tmp)`
-								tmp_ident := '${c_tmp_arr_push_prefix}${counter}'
-								unsafe {
-									*counter += 1
-								}
+								tmp_ident := '${c_tmp_arr_push_prefix}${c.rewrite.desugar_counter}'
+								c.rewrite.desugar_counter++
 								new_body << ast_decl(mut code_ast, tmp_ident, expr.right,
 									scope_id, pos)
 								new_body << c.make_array_push_stmt(mut code_ast, left.value,
@@ -656,20 +649,16 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 							if resolved is types.Array {
 								pos := expr.operator.pos()
 
-								recv_ident := '${c_tmp_arr_recv_prefix}${counter}'
-								unsafe {
-									*counter += 1
-								}
+								recv_ident := '${c_tmp_arr_recv_prefix}${c.rewrite.desugar_counter}'
+								c.rewrite.desugar_counter++
 								new_body << ast_decl(mut code_ast, recv_ident, expr.left,
 									scope_id, pos)
 								c.upsert_var(scope_id, recv_ident, resolved) or {
 									c.error_type(mut code_ast, err.msg(), pos: pos)
 								}
 
-								tmp_ident := '${c_tmp_arr_push_prefix}${counter}'
-								unsafe {
-									*counter += 1
-								}
+								tmp_ident := '${c_tmp_arr_push_prefix}${c.rewrite.desugar_counter}'
+								c.rewrite.desugar_counter++
 								new_body << ast_decl(mut code_ast, tmp_ident, expr.right,
 									scope_id, pos)
 								new_body << c.make_array_push_stmt(mut code_ast, recv_ident,
@@ -682,7 +671,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 									pos)
 								wb_assign := code_ast.expr(wb_id) as ast.AssignExpr
 								if wb_stmts := c.desugar_array_index_assign(mut code_ast,
-									wb_assign, mut counter)
+									wb_assign)
 								{
 									new_body << wb_stmts
 								} else {
@@ -693,9 +682,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 						}
 					}
 				} else if expr is ast.AssignExpr {
-					if set_stmts := c.desugar_array_index_assign(mut code_ast, expr, mut
-						counter)
-					{
+					if set_stmts := c.desugar_array_index_assign(mut code_ast, expr) {
 						new_body << set_stmts
 						continue
 					}
@@ -726,10 +713,8 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 									if inner is ast.UnionOrStructInitExpr && expr.args.len >= 3 {
 										// `a.insert(i, &Type{})` -> `__tmp := &Type{}; a.insert(i, &__tmp)`
 										// Keep the &Type{} so rewrite_heap_struct_inits makes __tmp a pointer
-										tmp_ident := '${c_tmp_arr_insert_prefix}${counter}'
-										unsafe {
-											*counter += 1
-										}
+										tmp_ident := '${c_tmp_arr_insert_prefix}${c.rewrite.desugar_counter}'
+										c.rewrite.desugar_counter++
 										new_body << ast_decl(mut code_ast, tmp_ident,
 											expr.args[2], scope_id, pos)
 										addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast,
@@ -744,10 +729,8 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 										continue
 									}
 								} else if !already_addr_of {
-									tmp_ident := '${c_tmp_arr_insert_prefix}${counter}'
-									unsafe {
-										*counter += 1
-									}
+									tmp_ident := '${c_tmp_arr_insert_prefix}${c.rewrite.desugar_counter}'
+									c.rewrite.desugar_counter++
 									new_body << ast_decl(mut code_ast, tmp_ident, expr.args[2],
 										scope_id, pos)
 									c.register_array_elem_temp(tmp_ident, left.value,
@@ -770,7 +753,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 			}
 			ast.PrintStmt {
 				new_body << c.extract_array_inits_from_expr(mut code_ast, stmt.expr, code_ast.scope_id,
-					elem_size, mut counter)
+					elem_size)
 				new_body << stmt_id
 			}
 			ast.ReturnStmt {
@@ -780,10 +763,8 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 						// `return arr.pop()` returns a pointer to an element. Desugar to `__ptr := arr.pop(); return &&__ptr`
 						pos := stmt.pos
 						scope_id := code_ast.scope_id
-						tmp_ident := '${c_tmp_arr_deref_prefix}${counter}'
-						unsafe {
-							*counter += 1
-						}
+						tmp_ident := '${c_tmp_arr_deref_prefix}${c.rewrite.desugar_counter}'
+						c.rewrite.desugar_counter++
 						mut pop_value := stmt.expr
 						if wt := elem_type.native_scalar_wtype() {
 							pop_value = ast_cast(mut code_ast, types.Type(types.primitive(wt)).with_refs(1),
@@ -806,27 +787,26 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 						continue
 					}
 					new_body << c.extract_array_inits_from_expr(mut code_ast, stmt.expr,
-						code_ast.scope_id, elem_size, mut counter)
+						code_ast.scope_id, elem_size)
 				}
 				new_body << stmt_id
 			}
 			ast.AssertStmt {
 				new_body << c.extract_array_inits_from_expr(mut code_ast, stmt.expr, code_ast.scope_id,
-					elem_size, mut counter)
+					elem_size)
 				new_body << stmt_id
 			}
 			ast.ForStmt {
 				// `for k, v in m` (map iteration) is desugared later but the body is rewritten here
 				if stmt.style == .for_in_array && c.for_in_map_type(code_ast, stmt) == none {
-					new_body << c.make_for_in_array_stmts(mut code_ast, stmt, elem_size, mut
-						counter)
+					new_body << c.make_for_in_array_stmts(mut code_ast, stmt, elem_size)
 					continue
 				}
 				// Makes sure nested array syntax, inside the loop body, is rewritten also
 				body_stmt := code_ast.stmt(stmt.body)
 				if body_stmt is ast.BlockStmt {
 					mut nested := body_stmt.body.clone()
-					c.rewrite_array_stmts(mut code_ast, mut nested, elem_size, mut counter)
+					c.rewrite_array_stmts(mut code_ast, mut nested, elem_size)
 					code_ast.set_stmt(stmt.body, ast.BlockStmt{
 						...body_stmt
 						body: nested
@@ -836,7 +816,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 			}
 			ast.BlockStmt {
 				mut nested := stmt.body.clone()
-				c.rewrite_array_stmts(mut code_ast, mut nested, elem_size, mut counter)
+				c.rewrite_array_stmts(mut code_ast, mut nested, elem_size)
 				code_ast.set_stmt(stmt_id, ast.BlockStmt{
 					...stmt
 					body: nested
@@ -847,7 +827,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 				body_stmt := code_ast.stmt(stmt.body)
 				if body_stmt is ast.BlockStmt {
 					mut nested := body_stmt.body.clone()
-					c.rewrite_array_stmts(mut code_ast, mut nested, elem_size, mut counter)
+					c.rewrite_array_stmts(mut code_ast, mut nested, elem_size)
 					code_ast.set_stmt(stmt.body, ast.BlockStmt{
 						...body_stmt
 						body: nested
@@ -859,7 +839,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 				body_stmt := code_ast.stmt(stmt.body)
 				if body_stmt is ast.BlockStmt {
 					mut nested := body_stmt.body.clone()
-					c.rewrite_array_stmts(mut code_ast, mut nested, elem_size, mut counter)
+					c.rewrite_array_stmts(mut code_ast, mut nested, elem_size)
 					code_ast.set_stmt(stmt.body, ast.BlockStmt{
 						...body_stmt
 						body: nested
@@ -877,7 +857,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 }
 
 // rewrite_array_in_if_expr recurses into the `if/else if/else` branches of `expr` so that `arr[i] = val`, `arr << val` etc.
-fn (mut c Cat) rewrite_array_in_if_expr(mut code_ast ast.AST, expr ast.IfExpr, elem_size int, mut counter &int) {
+fn (mut c Cat) rewrite_array_in_if_expr(mut code_ast ast.AST, expr ast.IfExpr, elem_size int) {
 	mut branches := []ast.StmtId{cap: 1 + expr.elseif.len + 1}
 	if expr.body != ast.c_nothing {
 		branches << expr.body
@@ -890,7 +870,7 @@ fn (mut c Cat) rewrite_array_in_if_expr(mut code_ast ast.AST, expr ast.IfExpr, e
 	if expr.else != ast.c_nothing {
 		branches << expr.else
 	}
-	c.rewrite_array_stmts(mut code_ast, mut branches, elem_size, mut counter)
+	c.rewrite_array_stmts(mut code_ast, mut branches, elem_size)
 }
 
 // array_ptr_return_elem_type checks if an expression is a method call on an array variable
@@ -927,7 +907,7 @@ fn (c &Cat) array_ptr_return_elem_type(code_ast ast.AST, expr ast.Expr) ?types.T
 
 // extract_array_inits_from_expr walks `expr_id` and rewrites every `[...]` array literal.
 // TODO: make it easier to visualize the rewritten AST stages more easily...
-fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.ExprId, scope_id string, elem_size int, mut counter &int) []ast.StmtId {
+fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.ExprId, scope_id string, elem_size int) []ast.StmtId {
 	mut stmts := []ast.StmtId{}
 	expr := code_ast.expr(expr_id)
 	match expr {
@@ -937,15 +917,13 @@ fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.E
 				// Extract any dynamic array elements (`f := [N][]T{...}`) into temps first...
 				for elem_id in expr.exprs {
 					stmts << c.extract_array_inits_from_expr(mut code_ast, elem_id, scope_id,
-						elem_size, mut counter)
+						elem_size)
 				}
 			} else {
-				arr_ident := '${c_tmp_arr_expr_prefix}${counter}'
-				unsafe {
-					*counter += 1
-				}
+				arr_ident := '${c_tmp_arr_expr_prefix}${c.rewrite.desugar_counter}'
+				c.rewrite.desugar_counter++
 				stmts << c.make_array_init_stmts(mut code_ast, arr_ident, scope_id, expr.pos,
-					expr, elem_size, mut counter)
+					expr, elem_size)
 				code_ast.set_expr(expr_id, ast.IdentExpr{
 					value:    arr_ident
 					scope_id: scope_id
@@ -955,24 +933,24 @@ fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.E
 		}
 		ast.IndexExpr {
 			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.left, scope_id,
-				elem_size, mut counter)
+				elem_size)
 			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.index, scope_id,
-				elem_size, mut counter)
+				elem_size)
 		}
 		ast.MemberExpr {
 			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.left, scope_id,
-				elem_size, mut counter)
+				elem_size)
 		}
 		ast.CallExpr {
 			for arg in expr.args {
 				stmts << c.extract_array_inits_from_expr(mut code_ast, arg, scope_id,
-					elem_size, mut counter)
+					elem_size)
 			}
 			if expr.or_block != ast.c_nothing {
 				or_stmt := code_ast.stmt(expr.or_block)
 				if or_stmt is ast.BlockStmt {
 					mut nested := or_stmt.body.clone()
-					c.rewrite_array_stmts(mut code_ast, mut nested, elem_size, mut counter)
+					c.rewrite_array_stmts(mut code_ast, mut nested, elem_size)
 					code_ast.set_stmt(expr.or_block, ast.BlockStmt{
 						...or_stmt
 						body: nested
@@ -982,36 +960,36 @@ fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.E
 		}
 		ast.InfixExpr {
 			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.left, scope_id,
-				elem_size, mut counter)
+				elem_size)
 			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.right, scope_id,
-				elem_size, mut counter)
+				elem_size)
 		}
 		ast.AssignExpr {
 			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.left, scope_id,
-				elem_size, mut counter)
+				elem_size)
 			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.right, scope_id,
-				elem_size, mut counter)
+				elem_size)
 		}
 		ast.GroupExpr {
 			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.expr, scope_id,
-				elem_size, mut counter)
+				elem_size)
 		}
 		ast.PrefixExpr {
 			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.right, scope_id,
-				elem_size, mut counter)
+				elem_size)
 		}
 		ast.UnionOrStructInitExpr {
 			for field in expr.fields {
 				stmts << c.extract_array_inits_from_expr(mut code_ast, field.value, scope_id,
-					elem_size, mut counter)
+					elem_size)
 			}
 		}
 		ast.MapInitExpr {
 			for kv in expr.kv_exprs {
 				stmts << c.extract_array_inits_from_expr(mut code_ast, kv.key, scope_id,
-					elem_size, mut counter)
+					elem_size)
 				stmts << c.extract_array_inits_from_expr(mut code_ast, kv.value, scope_id,
-					elem_size, mut counter)
+					elem_size)
 			}
 		}
 		else {
@@ -1044,7 +1022,7 @@ fn (c &Cat) array_elem_layout(elem_type types.Type) (int, int) {
 
 // make_array_init_stmts generates the DeclStmt + __push stmts for an array initialization.
 // Returns a list of StmtIds to insert before the consuming statement.
-fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, scope_id string, pos w.Pos, expr ast.ArrayInitExpr, elem_size int, mut counter &int) []ast.StmtId {
+fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, scope_id string, pos w.Pos, expr ast.ArrayInitExpr, elem_size int) []ast.StmtId {
 	mut stmts := []ast.StmtId{cap: 1 + expr.exprs.len * 2}
 	c.facts.stats.desugar.array_init_expr--
 
@@ -1053,7 +1031,7 @@ fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, sco
 	if expr.exprs.len == 0 && has_named_field {
 		// `[]Type{len:, cap:, init:, @allocator:}` form (no short elements `[1, 2]`).
 		stmts << c.make_array_field_init_stmts(mut code_ast, arr_ident, scope_id, pos,
-			expr, elem_size, mut counter)
+			expr, elem_size)
 		return stmts
 	}
 
@@ -1077,11 +1055,9 @@ fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, sco
 	// For each element, generate: __tmp := elem; arr.__push(&__tmp)
 	for elem_expr_id in expr.exprs {
 		stmts << c.extract_array_inits_from_expr(mut code_ast, elem_expr_id, scope_id,
-			elem_size, mut counter)
-		tmp_ident := '${c_tmp_arr_init_prefix}${counter}'
-		unsafe {
-			*counter += 1
-		}
+			elem_size)
+		tmp_ident := '${c_tmp_arr_init_prefix}${c.rewrite.desugar_counter}'
+		c.rewrite.desugar_counter++
 		stmts << ast_decl(mut code_ast, tmp_ident, elem_expr_id, scope_id, pos)
 
 		if !elem_type.has_deferred() {
@@ -1116,7 +1092,7 @@ fn (mut c Cat) register_array_var(arr_ident string, scope_id string, elem_type t
 // make_array_field_init_stmts desugars initializers `[]Type{len:, cap:, init:, @allocator:}` into a
 // `__new_array_init`/`__new_array_init_alloc` call.
 // `len` elements are filled with `init` (or `Type`'s default value when `init` is absent).
-fn (mut c Cat) make_array_field_init_stmts(mut code_ast ast.AST, arr_ident string, scope_id string, pos w.Pos, expr ast.ArrayInitExpr, elem_size int, mut counter &int) []ast.StmtId {
+fn (mut c Cat) make_array_field_init_stmts(mut code_ast ast.AST, arr_ident string, scope_id string, pos w.Pos, expr ast.ArrayInitExpr, elem_size int) []ast.StmtId {
 	mut stmts := []ast.StmtId{cap: 3}
 
 	elem_type := c.infer_array_elem_type(mut code_ast, expr, ScopeKey.from_id(scope_id))
@@ -1142,12 +1118,9 @@ fn (mut c Cat) make_array_field_init_stmts(mut code_ast ast.AST, arr_ident strin
 		c.make_type_default_expr(mut code_ast, elem_type, scope_id)
 	}
 	// Desugar any array literals nested in the fill value (e.g. `[][]int{...}` or struct array fields)
-	stmts << c.extract_array_inits_from_expr(mut code_ast, init_value, scope_id, elem_size, mut
-		counter)
-	init_tmp := '${c_tmp_arr_init_prefix}${counter}'
-	unsafe {
-		*counter += 1
-	}
+	stmts << c.extract_array_inits_from_expr(mut code_ast, init_value, scope_id, elem_size)
+	init_tmp := '${c_tmp_arr_init_prefix}${c.rewrite.desugar_counter}'
+	c.rewrite.desugar_counter++
 	// Type hints the temp so ref element defaults (`nil`) get a type (`__init :&T: nil`)
 	stmts << code_ast.make_stmt(ast.DeclStmt{
 		pos:       pos
@@ -1207,7 +1180,7 @@ fn (mut c Cat) make_array_push_stmt(mut code_ast ast.AST, arr_ident string, tmp_
 
 // desugar_array_index_assign desugars `arr[i] = val`, `a[i][j] = val` into `array.__set` calls.
 // desugar_array_index_assign returns `none` if the target is not a dynamic array.
-fn (mut c Cat) desugar_array_index_assign(mut code_ast ast.AST, expr ast.AssignExpr, mut counter &int) ?[]ast.StmtId {
+fn (mut c Cat) desugar_array_index_assign(mut code_ast ast.AST, expr ast.AssignExpr) ?[]ast.StmtId {
 	left_expr := code_ast.expr(expr.left)
 	if left_expr !is ast.IndexExpr {
 		return none
@@ -1236,10 +1209,8 @@ fn (mut c Cat) desugar_array_index_assign(mut code_ast ast.AST, expr ast.AssignE
 		scope_id := target.scope_id
 		pos := expr.operator.pos()
 		mut stmts := []ast.StmtId{cap: 2}
-		tmp_ident := '${c_tmp_arr_set_prefix}${counter}'
-		unsafe {
-			*counter += 1
-		}
+		tmp_ident := '${c_tmp_arr_set_prefix}${c.rewrite.desugar_counter}'
+		c.rewrite.desugar_counter++
 		stmts << ast_decl(mut code_ast, tmp_ident, expr.right, scope_id, pos)
 		stmts << c.make_array_set_stmt(mut code_ast, target.value, idx.index, tmp_ident,
 			scope_id, pos)
@@ -1255,18 +1226,14 @@ fn (mut c Cat) desugar_array_index_assign(mut code_ast ast.AST, expr ast.AssignE
 		}
 		pos := expr.operator.pos()
 		mut stmts := []ast.StmtId{cap: 3}
-		recv_ident := '${c_tmp_arr_recv_prefix}${counter}'
-		unsafe {
-			*counter += 1
-		}
+		recv_ident := '${c_tmp_arr_recv_prefix}${c.rewrite.desugar_counter}'
+		c.rewrite.desugar_counter++
 		stmts << ast_decl(mut code_ast, recv_ident, idx.left, scope_id, pos)
 		c.upsert_var(scope_id, recv_ident, resolved) or {
 			c.error_type(mut code_ast, err.msg(), pos: pos)
 		}
-		tmp_ident := '${c_tmp_arr_set_prefix}${counter}'
-		unsafe {
-			*counter += 1
-		}
+		tmp_ident := '${c_tmp_arr_set_prefix}${c.rewrite.desugar_counter}'
+		c.rewrite.desugar_counter++
 		stmts << ast_decl(mut code_ast, tmp_ident, expr.right, scope_id, pos)
 		stmts << c.make_array_set_stmt(mut code_ast, recv_ident, idx.index, tmp_ident,
 			scope_id, pos)
@@ -1295,20 +1262,17 @@ fn (mut c Cat) make_array_set_stmt(mut code_ast ast.AST, arr_ident string, index
 // ```
 // where <idx> is the user's key_ident if provided (and not `_`), otherwise a
 // generated name. `_` in either position means "don't bind".
-fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, elem_size int, mut counter &int) []ast.StmtId {
+fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, elem_size int) []ast.StmtId {
 	mut stmts := []ast.StmtId{cap: 3}
 	scope_id := code_ast.scope_id
 	pos := stmt.pos
 
 	// Handle `for x in [1,2,3]`
-	stmts << c.extract_array_inits_from_expr(mut code_ast, stmt.cond, scope_id, elem_size, mut
-		counter)
+	stmts << c.extract_array_inits_from_expr(mut code_ast, stmt.cond, scope_id, elem_size)
 
 	// __for_arr_N := <iterable>
-	arr_tmp := '${c_tmp_for_arr_prefix}${counter}'
-	unsafe {
-		*counter += 1
-	}
+	arr_tmp := '${c_tmp_for_arr_prefix}${c.rewrite.desugar_counter}'
+	c.rewrite.desugar_counter++
 	stmts << ast_decl(mut code_ast, arr_tmp, stmt.cond, scope_id, pos)
 
 	// Try to determine the element type for type registering
@@ -1328,10 +1292,8 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 	}
 
 	// __for_len_N := __for_arr_N.len
-	len_tmp := '${c_tmp_for_len_prefix}${counter}'
-	unsafe {
-		*counter += 1
-	}
+	len_tmp := '${c_tmp_for_len_prefix}${c.rewrite.desugar_counter}'
+	c.rewrite.desugar_counter++
 	arr_ident_for_len := ast_ident(mut code_ast, arr_tmp, scope_id, pos)
 	len_access := ast_member(mut code_ast, arr_ident_for_len, 'len', scope_id, pos)
 	stmts << ast_decl(mut code_ast, len_tmp, len_access, scope_id, pos)
@@ -1342,10 +1304,8 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 	// index ident: `<key>`, unless '' or `_` (ignore)
 	is_generated_idx := stmt.key_ident == '' || stmt.key_ident == w.c_ignore_ident
 	idx_ident := if is_generated_idx {
-		gen := '${c_tmp_for_idx_prefix}${counter}'
-		unsafe {
-			*counter += 1
-		}
+		gen := '${c_tmp_for_idx_prefix}${c.rewrite.desugar_counter}'
+		c.rewrite.desugar_counter++
 		gen
 	} else {
 		stmt.key_ident
@@ -1362,7 +1322,7 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 		original_body = [stmt.body]
 		false
 	}
-	c.rewrite_array_stmts(mut code_ast, mut original_body, elem_size, mut counter)
+	c.rewrite_array_stmts(mut code_ast, mut original_body, elem_size)
 
 	mut new_body_stmts := []ast.StmtId{cap: original_body.len + 1}
 	if !skip_val {
@@ -1708,13 +1668,10 @@ fn (mut c Cat) desugar_heap_init(mut code_ast ast.AST, stmt_id ast.StmtId, stmt 
 
 // rewrite_ast_passes runs a full, ordered, sequence of rewrite passes on `code_ast`.
 fn (mut c Cat) rewrite_ast_passes(mut code_ast ast.AST) {
-	saved_rewrite := c.rewrite
-	c.rewrite = RewriteState{
-		...saved_rewrite
-		in_passes: true
-	}
+	saved_in_passes := c.rewrite.in_passes
+	c.rewrite.in_passes = true
 	defer {
-		c.rewrite = saved_rewrite
+		c.rewrite.in_passes = saved_in_passes
 	}
 	// OPTIMIZE: it must be possible to join some of these passes so only one loop is needed...
 	// TODO: do `$if time_cat ? || time_all ? ` for each of these to time them...

@@ -19,12 +19,10 @@ const c_tmp_for_mval_ptr_prefix = '__for_mvp_'
 //  `m[k] = v`                      -> `__k := k; __v := v; __map_mset(&__k, &__v)`
 //  `x := m[k]`                     -> `__k := k; __z := V{}; __r := __map_mget(&__k, &__z); x := *(&V(__r))`
 fn (mut c Cat) rewrite_map_exprs(mut code_ast ast.AST) {
-	mut counter := c.desugar_counter
-	c.rewrite_map_stmts(mut code_ast, mut code_ast.body, mut &counter)
-	c.desugar_counter = counter
+	c.rewrite_map_stmts(mut code_ast, mut code_ast.body)
 }
 
-fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId, mut counter &int) {
+fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId) {
 	mut new_body := []ast.StmtId{cap: body.len}
 
 	for stmt_id in body {
@@ -37,7 +35,7 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId, mu
 						fn_body_stmt := code_ast.stmt(expr.body)
 						if fn_body_stmt is ast.BlockStmt {
 							mut fn_body := fn_body_stmt.body.clone()
-							c.rewrite_map_stmts(mut code_ast, mut fn_body, mut counter)
+							c.rewrite_map_stmts(mut code_ast, mut fn_body)
 							code_ast.set_stmt(expr.body, ast.BlockStmt{
 								...fn_body_stmt
 								body: fn_body
@@ -47,14 +45,12 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId, mu
 					new_body << stmt_id
 				} else if expr is ast.MapInitExpr {
 					new_body << c.make_map_init_stmts(mut code_ast, stmt.ident, stmt.scope_id,
-						expr.pos, expr, mut counter)
+						expr.pos, expr)
 				} else if expr is ast.IndexExpr && c.map_type_of(code_ast, expr.left) != none {
 					mtype := c.map_type_of(code_ast, expr.left) or { types.Map{} }
-					new_body << c.make_map_get_stmts(mut code_ast, stmt.ident, expr, mtype, mut
-						counter)
+					new_body << c.make_map_get_stmts(mut code_ast, stmt.ident, expr, mtype)
 				} else {
-					new_body << c.extract_map_reads(mut code_ast, stmt.value, stmt.scope_id, mut
-						counter)
+					new_body << c.extract_map_reads(mut code_ast, stmt.value, stmt.scope_id)
 					new_body << stmt_id
 				}
 			}
@@ -65,18 +61,17 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId, mu
 					if left is ast.IndexExpr {
 						orig_base_id := left.left
 						orig_is_member := code_ast.expr(orig_base_id) is ast.MemberExpr
-						mut pre := c.extract_map_reads(mut code_ast, left.left, code_ast.scope_id, mut
-							counter)
+						mut pre := c.extract_map_reads(mut code_ast, left.left, code_ast.scope_id)
 						idx_norm := c.normalize_map_index_base(mut code_ast, mut pre,
-							expr.left, code_ast.scope_id, mut counter)
+							expr.left, code_ast.scope_id)
 						if mtype := c.map_type_of(code_ast, idx_norm.left) {
 							new_body << pre
 							new_body << c.extract_map_reads(mut code_ast, expr.right,
-								code_ast.scope_id, mut counter)
+								code_ast.scope_id)
 							assign2 := code_ast.expr(stmt.expr) as ast.AssignExpr
 							left2 := code_ast.expr(assign2.left) as ast.IndexExpr
 							new_body << c.make_map_set_stmts(mut code_ast, left2, assign2.right,
-								mtype, mut counter)
+								mtype)
 							if orig_is_member {
 								base := code_ast.expr(left2.left)
 								if base is ast.IdentExpr {
@@ -96,7 +91,7 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId, mu
 					if callee is ast.MemberExpr && callee.ident == w.c_map_method_delete {
 						if mtype := c.map_type_of(code_ast, callee.left) {
 							new_body << c.make_map_delete_stmts(mut code_ast, expr, callee,
-								mtype, mut counter)
+								mtype)
 							continue
 						}
 					}
@@ -108,32 +103,27 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId, mu
 						}
 					}
 				}
-				new_body << c.extract_map_reads(mut code_ast, stmt.expr, code_ast.scope_id, mut
-					counter)
+				new_body << c.extract_map_reads(mut code_ast, stmt.expr, code_ast.scope_id)
 				new_body << stmt_id
 			}
 			ast.ReturnStmt {
 				if stmt.expr != ast.c_nothing {
-					new_body << c.extract_map_reads(mut code_ast, stmt.expr, code_ast.scope_id, mut
-						counter)
+					new_body << c.extract_map_reads(mut code_ast, stmt.expr, code_ast.scope_id)
 				}
 				new_body << stmt_id
 			}
 			ast.PrintStmt {
-				new_body << c.extract_map_reads(mut code_ast, stmt.expr, code_ast.scope_id, mut
-					counter)
+				new_body << c.extract_map_reads(mut code_ast, stmt.expr, code_ast.scope_id)
 				new_body << stmt_id
 			}
 			ast.AssertStmt {
-				new_body << c.extract_map_reads(mut code_ast, stmt.expr, code_ast.scope_id, mut
-					counter)
+				new_body << c.extract_map_reads(mut code_ast, stmt.expr, code_ast.scope_id)
 				new_body << stmt_id
 			}
 			ast.ForStmt {
-				c.rewrite_map_block(mut code_ast, stmt.body, mut counter)
+				c.rewrite_map_block(mut code_ast, stmt.body)
 				if mtype := c.for_in_map_type(code_ast, stmt) {
-					new_body << c.make_for_in_map_stmts(mut code_ast, stmt, mtype, mut
-						counter)
+					new_body << c.make_for_in_map_stmts(mut code_ast, stmt, mtype)
 					continue
 				}
 				if stmt.style == .for && c.expr_has_map_ops(code_ast, stmt.incr) {
@@ -142,15 +132,14 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId, mu
 					)
 				}
 				if stmt.style in [.while, .for]! && c.expr_has_map_ops(code_ast, stmt.cond) {
-					new_body << c.rewrite_for_cond_map_stmts(mut code_ast, stmt_id, stmt, mut
-						counter)
+					new_body << c.rewrite_for_cond_map_stmts(mut code_ast, stmt_id, stmt)
 					continue
 				}
 				new_body << stmt_id
 			}
 			ast.BlockStmt {
 				mut nested := stmt.body.clone()
-				c.rewrite_map_stmts(mut code_ast, mut nested, mut counter)
+				c.rewrite_map_stmts(mut code_ast, mut nested)
 				code_ast.set_stmt(stmt_id, ast.BlockStmt{
 					...stmt
 					body: nested
@@ -158,11 +147,11 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId, mu
 				new_body << stmt_id
 			}
 			ast.ContextPushStmt {
-				c.rewrite_map_block(mut code_ast, stmt.body, mut counter)
+				c.rewrite_map_block(mut code_ast, stmt.body)
 				new_body << stmt_id
 			}
 			ast.DeferStmt {
-				c.rewrite_map_block(mut code_ast, stmt.body, mut counter)
+				c.rewrite_map_block(mut code_ast, stmt.body)
 				new_body << stmt_id
 			}
 			else {
@@ -175,7 +164,7 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId, mu
 	body << new_body
 }
 
-fn (mut c Cat) extract_map_reads(mut code_ast ast.AST, expr_id ast.ExprId, scope_id string, mut counter &int) []ast.StmtId {
+fn (mut c Cat) extract_map_reads(mut code_ast ast.AST, expr_id ast.ExprId, scope_id string) []ast.StmtId {
 	mut stmts := []ast.StmtId{}
 	if expr_id == ast.c_nothing {
 		return stmts
@@ -183,12 +172,9 @@ fn (mut c Cat) extract_map_reads(mut code_ast ast.AST, expr_id ast.ExprId, scope
 	expr := code_ast.expr(expr_id)
 	match expr {
 		ast.MapInitExpr {
-			tmp := '__mlit_${counter}'
-			unsafe {
-				*counter += 1
-			}
-			stmts << c.make_map_init_stmts(mut code_ast, tmp, scope_id, expr.pos, expr, mut
-				counter)
+			tmp := '__mlit_${c.rewrite.desugar_counter}'
+			c.rewrite.desugar_counter++
+			stmts << c.make_map_init_stmts(mut code_ast, tmp, scope_id, expr.pos, expr)
 			code_ast.set_expr(expr_id, ast.IdentExpr{
 				value:    tmp
 				scope_id: scope_id
@@ -196,18 +182,15 @@ fn (mut c Cat) extract_map_reads(mut code_ast ast.AST, expr_id ast.ExprId, scope
 			})
 		}
 		ast.IndexExpr {
-			stmts << c.extract_map_reads(mut code_ast, expr.index, scope_id, mut counter)
-			stmts << c.extract_map_reads(mut code_ast, expr.left, scope_id, mut counter)
-			idx := c.normalize_map_index_base(mut code_ast, mut stmts, expr_id, scope_id, mut
-				counter)
+			stmts << c.extract_map_reads(mut code_ast, expr.index, scope_id)
+			stmts << c.extract_map_reads(mut code_ast, expr.left, scope_id)
+			idx := c.normalize_map_index_base(mut code_ast, mut stmts, expr_id, scope_id)
 			if mtype := c.map_type_of(code_ast, idx.left) {
 				target := code_ast.expr(idx.left)
 				if target is ast.IdentExpr {
-					tmp := '__mrd_${counter}'
-					unsafe {
-						*counter += 1
-					}
-					stmts << c.make_map_get_stmts(mut code_ast, tmp, idx, mtype, mut counter)
+					tmp := '__mrd_${c.rewrite.desugar_counter}'
+					c.rewrite.desugar_counter++
+					stmts << c.make_map_get_stmts(mut code_ast, tmp, idx, mtype)
 					code_ast.set_expr(expr_id, ast.IdentExpr{
 						value:    tmp
 						scope_id: target.scope_id
@@ -220,49 +203,47 @@ fn (mut c Cat) extract_map_reads(mut code_ast ast.AST, expr_id ast.ExprId, scope
 			// `k in m` / `k !in m` -> `__map_exists(&m, &__k)` (negated for `!in`).
 			if expr.operator.kind in [.key_in, .not_in]! {
 				if mtype := c.map_type_of(code_ast, expr.right) {
-					stmts << c.make_map_exists_expr(mut code_ast, expr_id, expr, mtype, mut
-						counter)
+					stmts << c.make_map_exists_expr(mut code_ast, expr_id, expr, mtype)
 					return stmts
 				}
 				// `x in a` / `x !in a` -> `__array_exists(&a, &__k, kind)` (negated for `!in`).
 				// NOTE: literal/fixed arrays are desugared in `rewrite_in_array_exprs`...
 				if atype := c.dyn_array_type_of(code_ast, expr.right) {
-					stmts << c.make_array_exists_expr(mut code_ast, expr_id, expr, atype, mut
-						counter)
+					stmts << c.make_array_exists_expr(mut code_ast, expr_id, expr, atype)
 					return stmts
 				}
 			}
-			stmts << c.extract_map_reads(mut code_ast, expr.left, scope_id, mut counter)
-			stmts << c.extract_map_reads(mut code_ast, expr.right, scope_id, mut counter)
+			stmts << c.extract_map_reads(mut code_ast, expr.left, scope_id)
+			stmts << c.extract_map_reads(mut code_ast, expr.right, scope_id)
 		}
 		ast.PrefixExpr {
-			stmts << c.extract_map_reads(mut code_ast, expr.right, scope_id, mut counter)
+			stmts << c.extract_map_reads(mut code_ast, expr.right, scope_id)
 		}
 		ast.CastExpr {
-			stmts << c.extract_map_reads(mut code_ast, expr.expr, scope_id, mut counter)
+			stmts << c.extract_map_reads(mut code_ast, expr.expr, scope_id)
 		}
 		ast.GroupExpr {
-			stmts << c.extract_map_reads(mut code_ast, expr.expr, scope_id, mut counter)
+			stmts << c.extract_map_reads(mut code_ast, expr.expr, scope_id)
 		}
 		ast.AssignExpr {
-			stmts << c.extract_map_reads(mut code_ast, expr.right, scope_id, mut counter)
+			stmts << c.extract_map_reads(mut code_ast, expr.right, scope_id)
 		}
 		ast.CallExpr {
-			stmts << c.extract_map_reads(mut code_ast, expr.callee, scope_id, mut counter)
+			stmts << c.extract_map_reads(mut code_ast, expr.callee, scope_id)
 			for a in expr.args {
-				stmts << c.extract_map_reads(mut code_ast, a, scope_id, mut counter)
+				stmts << c.extract_map_reads(mut code_ast, a, scope_id)
 			}
 		}
 		ast.IfExpr {
-			stmts << c.extract_map_reads(mut code_ast, expr.cond, scope_id, mut counter)
+			stmts << c.extract_map_reads(mut code_ast, expr.cond, scope_id)
 			for ei in expr.elseif {
-				stmts << c.extract_map_reads(mut code_ast, ei.cond, scope_id, mut counter)
+				stmts << c.extract_map_reads(mut code_ast, ei.cond, scope_id)
 			}
-			c.rewrite_map_in_if_expr(mut code_ast, expr, mut counter)
+			c.rewrite_map_in_if_expr(mut code_ast, expr)
 		}
 		ast.UnionOrStructInitExpr {
 			for kv in expr.fields {
-				stmts << c.extract_map_reads(mut code_ast, kv.value, scope_id, mut counter)
+				stmts << c.extract_map_reads(mut code_ast, kv.value, scope_id)
 			}
 		}
 		else {}
@@ -271,7 +252,7 @@ fn (mut c Cat) extract_map_reads(mut code_ast ast.AST, expr_id ast.ExprId, scope
 }
 
 // rewrite_map_in_if_expr rewrites map syntax in the `if/else if/else` body of `expr`.
-fn (mut c Cat) rewrite_map_in_if_expr(mut code_ast ast.AST, expr ast.IfExpr, mut counter &int) {
+fn (mut c Cat) rewrite_map_in_if_expr(mut code_ast ast.AST, expr ast.IfExpr) {
 	mut branches := []ast.StmtId{cap: 1 + expr.elseif.len + 1}
 	if expr.body != ast.c_nothing {
 		branches << expr.body
@@ -284,7 +265,7 @@ fn (mut c Cat) rewrite_map_in_if_expr(mut code_ast ast.AST, expr ast.IfExpr, mut
 	if expr.else != ast.c_nothing {
 		branches << expr.else
 	}
-	c.rewrite_map_stmts(mut code_ast, mut branches, mut counter)
+	c.rewrite_map_stmts(mut code_ast, mut branches)
 }
 
 // expr_has_map_ops returns `true` if `expr_id` contains map desugared syntax.
@@ -349,11 +330,11 @@ fn (c &Cat) expr_has_map_ops(code_ast &ast.AST, expr_id ast.ExprId) bool {
 	}
 }
 
-fn (mut c Cat) rewrite_map_block(mut code_ast ast.AST, block_id ast.StmtId, mut counter &int) {
+fn (mut c Cat) rewrite_map_block(mut code_ast ast.AST, block_id ast.StmtId) {
 	block := code_ast.stmt(block_id)
 	if block is ast.BlockStmt {
 		mut nested := block.body.clone()
-		c.rewrite_map_stmts(mut code_ast, mut nested, mut counter)
+		c.rewrite_map_stmts(mut code_ast, mut nested)
 		code_ast.set_stmt(block_id, ast.BlockStmt{
 			...block
 			body: nested
@@ -362,7 +343,7 @@ fn (mut c Cat) rewrite_map_block(mut code_ast ast.AST, block_id ast.StmtId, mut 
 }
 
 // rewrite_for_cond_map_stmts rewrites map syntax in `while`/`for` loop conditions.
-fn (mut c Cat) rewrite_for_cond_map_stmts(mut code_ast ast.AST, for_id ast.StmtId, stmt ast.ForStmt, mut counter &int) []ast.StmtId {
+fn (mut c Cat) rewrite_for_cond_map_stmts(mut code_ast ast.AST, for_id ast.StmtId, stmt ast.ForStmt) []ast.StmtId {
 	pos := stmt.pos
 	body_stmt := code_ast.stmt(stmt.body)
 	if body_stmt !is ast.BlockStmt {
@@ -371,7 +352,7 @@ fn (mut c Cat) rewrite_for_cond_map_stmts(mut code_ast ast.AST, for_id ast.StmtI
 	block := body_stmt as ast.BlockStmt
 	scope_id := block.scope_id
 
-	mut guard := c.extract_map_reads(mut code_ast, stmt.cond, scope_id, mut counter)
+	mut guard := c.extract_map_reads(mut code_ast, stmt.cond, scope_id)
 	neg := ast_not(mut code_ast, stmt.cond, pos)
 	brk := code_ast.make_stmt(ast.BreakStmt{ pos: pos, scope_id: scope_id })
 	brk_block := code_ast.make_stmt(ast.BlockStmt{
@@ -425,7 +406,7 @@ fn (c &Cat) map_type_of(code_ast &ast.AST, left_id ast.ExprId) ?types.Map {
 	return none
 }
 
-fn (mut c Cat) normalize_map_index_base(mut code_ast ast.AST, mut stmts []ast.StmtId, expr_id ast.ExprId, scope_id string, mut counter &int) ast.IndexExpr {
+fn (mut c Cat) normalize_map_index_base(mut code_ast ast.AST, mut stmts []ast.StmtId, expr_id ast.ExprId, scope_id string) ast.IndexExpr {
 	idx := code_ast.expr(expr_id) as ast.IndexExpr
 	base := code_ast.expr(idx.left)
 	if base is ast.IdentExpr {
@@ -438,10 +419,8 @@ fn (mut c Cat) normalize_map_index_base(mut code_ast ast.AST, mut stmts []ast.St
 		return idx
 	}
 	mtype := rt as types.Map
-	tmp := '__mbase_${counter}'
-	unsafe {
-		*counter += 1
-	}
+	tmp := '__mbase_${c.rewrite.desugar_counter}'
+	c.rewrite.desugar_counter++
 	stmts << ast_decl(mut code_ast, tmp, idx.left, scope_id, idx.pos)
 	c.upsert_var(scope_id, tmp, types.Type(types.Map{
 		key_type:   c.map_concrete(mtype.key_type, key)
@@ -645,7 +624,7 @@ fn (mut c Cat) map_key_store(mut code_ast ast.AST, key_expr ast.ExprId, key_c ty
 }
 
 // make_map_init_stmts desugars a `MapInitExpr` decl into a `__new_map` call + `.set` calls.
-fn (mut c Cat) make_map_init_stmts(mut code_ast ast.AST, map_ident string, scope_id string, pos w.Pos, expr ast.MapInitExpr, mut counter &int) []ast.StmtId {
+fn (mut c Cat) make_map_init_stmts(mut code_ast ast.AST, map_ident string, scope_id string, pos w.Pos, expr ast.MapInitExpr) []ast.StmtId {
 	c.facts.stats.desugar.map_init_expr--
 	key := ScopeKey.from_id(scope_id)
 	mut key_type := expr.key_type
@@ -690,13 +669,13 @@ fn (mut c Cat) make_map_init_stmts(mut code_ast ast.AST, map_ident string, scope
 
 	for kv in expr.kv_exprs {
 		stmts << c.make_map_set_pair(mut code_ast, map_ident, kv.key, kv.value, key_c,
-			val_c, scope_id, pos, mut counter)
+			val_c, scope_id, pos)
 	}
 	return stmts
 }
 
 // make_map_set_stmts desugars `m[k] = v` into temp decls + `__map_mset(&k, &v)`.
-fn (mut c Cat) make_map_set_stmts(mut code_ast ast.AST, idx ast.IndexExpr, value_expr ast.ExprId, mtype types.Map, mut counter &int) []ast.StmtId {
+fn (mut c Cat) make_map_set_stmts(mut code_ast ast.AST, idx ast.IndexExpr, value_expr ast.ExprId, mtype types.Map) []ast.StmtId {
 	target := code_ast.expr(idx.left)
 	if target is ast.IdentExpr {
 		scope_id := target.scope_id
@@ -705,32 +684,28 @@ fn (mut c Cat) make_map_set_stmts(mut code_ast ast.AST, idx ast.IndexExpr, value
 		val_c := c.map_concrete(mtype.value_type, key)
 		c.check_map_kv_types(mut code_ast, key_c, val_c, idx.pos)
 		return c.make_map_set_pair(mut code_ast, target.value, idx.index, value_expr,
-			key_c, val_c, scope_id, idx.pos, mut counter)
+			key_c, val_c, scope_id, idx.pos)
 	}
 	return []ast.StmtId{}
 }
 
 // make_map_set_pair generates `__k := key; __v := value; __map_mset(&__k, &__v)`.
-fn (mut c Cat) make_map_set_pair(mut code_ast ast.AST, map_ident string, key_expr ast.ExprId, value_expr ast.ExprId, key_type types.Type, value_type types.Type, scope_id string, pos w.Pos, mut counter &int) []ast.StmtId {
+fn (mut c Cat) make_map_set_pair(mut code_ast ast.AST, map_ident string, key_expr ast.ExprId, value_expr ast.ExprId, key_type types.Type, value_type types.Type, scope_id string, pos w.Pos) []ast.StmtId {
 	mut stmts := []ast.StmtId{cap: 3}
 
-	stmts << c.extract_map_reads(mut code_ast, key_expr, scope_id, mut counter)
+	stmts << c.extract_map_reads(mut code_ast, key_expr, scope_id)
 	key_expr_s, key_type_s := c.map_key_store(mut code_ast, key_expr, key_type, scope_id,
 		pos)
-	k_ident := '__mset_k_${counter}'
-	unsafe {
-		*counter += 1
-	}
+	k_ident := '__mset_k_${c.rewrite.desugar_counter}'
+	c.rewrite.desugar_counter++
 	stmts << ast_decl(mut code_ast, k_ident, key_expr_s, scope_id, pos)
 	c.upsert_var(scope_id, k_ident, key_type_s) or {
 		c.error_type(mut code_ast, err.msg(), pos: pos)
 	}
 
-	stmts << c.extract_map_reads(mut code_ast, value_expr, scope_id, mut counter)
-	v_ident := '__mset_v_${counter}'
-	unsafe {
-		*counter += 1
-	}
+	stmts << c.extract_map_reads(mut code_ast, value_expr, scope_id)
+	v_ident := '__mset_v_${c.rewrite.desugar_counter}'
+	c.rewrite.desugar_counter++
 	stmts << ast_decl(mut code_ast, v_ident, value_expr, scope_id, pos)
 	c.upsert_var(scope_id, v_ident, value_type) or {
 		c.error_type(mut code_ast, err.msg(), pos: pos)
@@ -750,7 +725,7 @@ fn (mut c Cat) make_map_set_pair(mut code_ast ast.AST, map_ident string, key_exp
 
 // make_map_get_stmts desugars `x := m[k]` into:
 //   `__k := k; __z := V{}; __r := __map_mget(&__k, &__z); x := *(&V(__r))`
-fn (mut c Cat) make_map_get_stmts(mut code_ast ast.AST, x_ident string, idx ast.IndexExpr, mtype types.Map, mut counter &int) []ast.StmtId {
+fn (mut c Cat) make_map_get_stmts(mut code_ast ast.AST, x_ident string, idx ast.IndexExpr, mtype types.Map) []ast.StmtId {
 	target := code_ast.expr(idx.left)
 	if target is ast.IdentExpr {
 		map_ident := target.value
@@ -765,32 +740,25 @@ fn (mut c Cat) make_map_get_stmts(mut code_ast ast.AST, x_ident string, idx ast.
 
 		key_expr_s, key_c_s := c.map_key_store(mut code_ast, idx.index, key_c, scope_id,
 			pos)
-		k_ident := '__mget_k_${counter}'
-		unsafe {
-			*counter += 1
-		}
+		k_ident := '__mget_k_${c.rewrite.desugar_counter}'
+		c.rewrite.desugar_counter++
 		stmts << ast_decl(mut code_ast, k_ident, key_expr_s, scope_id, pos)
 		c.upsert_var(scope_id, k_ident, key_c_s) or {
 			c.error_type(mut code_ast, err.msg(), pos: pos)
 		}
 
-		z_ident := '__mget_z_${counter}'
-		unsafe {
-			*counter += 1
-		}
+		z_ident := '__mget_z_${c.rewrite.desugar_counter}'
+		c.rewrite.desugar_counter++
 		zexpr := c.make_type_default_expr(mut code_ast, val_c, scope_id)
-		stmts << c.extract_array_inits_from_expr(mut code_ast, zexpr, scope_id, bc.c_sizeof_value, mut
-			counter)
-		stmts << c.extract_map_reads(mut code_ast, zexpr, scope_id, mut counter)
+		stmts << c.extract_array_inits_from_expr(mut code_ast, zexpr, scope_id, bc.c_sizeof_value)
+		stmts << c.extract_map_reads(mut code_ast, zexpr, scope_id)
 		stmts << ast_decl(mut code_ast, z_ident, zexpr, scope_id, pos)
 		c.upsert_var(scope_id, z_ident, val_c) or {
 			c.error_type(mut code_ast, err.msg(), pos: pos)
 		}
 
-		r_ident := '__mget_r_${counter}'
-		unsafe {
-			*counter += 1
-		}
+		r_ident := '__mget_r_${c.rewrite.desugar_counter}'
+		c.rewrite.desugar_counter++
 		addr_m := ast_addr_of(mut code_ast, ast_ident(mut code_ast, map_ident, scope_id,
 			pos), pos)
 		addr_k := ast_addr_of(mut code_ast, ast_ident(mut code_ast, k_ident, scope_id,
@@ -818,7 +786,7 @@ fn (mut c Cat) make_map_get_stmts(mut code_ast ast.AST, x_ident string, idx ast.
 }
 
 // make_map_delete_stmts desugars `m.delete(k)` into `__k := k; __map_delete(&m, &__k)`.
-fn (mut c Cat) make_map_delete_stmts(mut code_ast ast.AST, call ast.CallExpr, callee ast.MemberExpr, mtype types.Map, mut counter &int) []ast.StmtId {
+fn (mut c Cat) make_map_delete_stmts(mut code_ast ast.AST, call ast.CallExpr, callee ast.MemberExpr, mtype types.Map) []ast.StmtId {
 	target := code_ast.expr(callee.left)
 	if target is ast.IdentExpr && call.args.len > 0 {
 		map_ident := target.value
@@ -829,13 +797,11 @@ fn (mut c Cat) make_map_delete_stmts(mut code_ast ast.AST, call ast.CallExpr, ca
 
 		mut stmts := []ast.StmtId{cap: 2}
 		key_expr := call.args.last()
-		stmts << c.extract_map_reads(mut code_ast, key_expr, scope_id, mut counter)
+		stmts << c.extract_map_reads(mut code_ast, key_expr, scope_id)
 		key_expr_s, key_c_s := c.map_key_store(mut code_ast, key_expr, key_c, scope_id,
 			pos)
-		k_ident := '__mdel_k_${counter}'
-		unsafe {
-			*counter += 1
-		}
+		k_ident := '__mdel_k_${c.rewrite.desugar_counter}'
+		c.rewrite.desugar_counter++
 		stmts << ast_decl(mut code_ast, k_ident, key_expr_s, scope_id, pos)
 		c.upsert_var(scope_id, k_ident, key_c_s) or {
 			c.error_type(mut code_ast, err.msg(), pos: pos)
@@ -867,7 +833,7 @@ fn (mut c Cat) make_map_free_stmts(mut code_ast ast.AST, callee ast.MemberExpr, 
 }
 
 // make_map_exists_expr desugars a `k in m` / `k !in m` infix (at `expr_id`)
-fn (mut c Cat) make_map_exists_expr(mut code_ast ast.AST, expr_id ast.ExprId, infix ast.InfixExpr, mtype types.Map, mut counter &int) []ast.StmtId {
+fn (mut c Cat) make_map_exists_expr(mut code_ast ast.AST, expr_id ast.ExprId, infix ast.InfixExpr, mtype types.Map) []ast.StmtId {
 	mut stmts := []ast.StmtId{}
 	map_target := code_ast.expr(infix.right)
 	if map_target is ast.IdentExpr {
@@ -877,13 +843,11 @@ fn (mut c Cat) make_map_exists_expr(mut code_ast ast.AST, expr_id ast.ExprId, in
 		key := ScopeKey.from_id(map_scope)
 		key_c := c.map_concrete(mtype.key_type, key)
 
-		stmts << c.extract_map_reads(mut code_ast, infix.left, map_scope, mut counter)
+		stmts << c.extract_map_reads(mut code_ast, infix.left, map_scope)
 		key_expr_s, key_c_s := c.map_key_store(mut code_ast, infix.left, key_c, map_scope,
 			pos)
-		k_ident := '__mhas_k_${counter}'
-		unsafe {
-			*counter += 1
-		}
+		k_ident := '__mhas_k_${c.rewrite.desugar_counter}'
+		c.rewrite.desugar_counter++
 		stmts << ast_decl(mut code_ast, k_ident, key_expr_s, map_scope, pos)
 		c.upsert_var(map_scope, k_ident, key_c_s) or {
 			c.error_type(mut code_ast, err.msg(), pos: pos)
@@ -926,7 +890,7 @@ fn (c &Cat) for_in_map_type(code_ast &ast.AST, stmt ast.ForStmt) ?types.Map {
 }
 
 // make_for_in_map_stmts desugars `for key, val in <map> { body }`.
-fn (mut c Cat) make_for_in_map_stmts(mut code_ast ast.AST, stmt ast.ForStmt, mtype types.Map, mut counter &int) []ast.StmtId {
+fn (mut c Cat) make_for_in_map_stmts(mut code_ast ast.AST, stmt ast.ForStmt, mtype types.Map) []ast.StmtId {
 	pos := stmt.pos
 	scope_id := code_ast.scope_id
 
@@ -952,13 +916,11 @@ fn (mut c Cat) make_for_in_map_stmts(mut code_ast ast.AST, stmt ast.ForStmt, mty
 
 	mut stmts := []ast.StmtId{cap: 3}
 	// Handle `for k, v in #{...}`
-	stmts << c.extract_map_reads(mut code_ast, stmt.cond, scope_id, mut counter)
+	stmts << c.extract_map_reads(mut code_ast, stmt.cond, scope_id)
 
 	// __for_map_N := <iterable>
-	map_tmp := '${c_tmp_for_map_prefix}${counter}'
-	unsafe {
-		*counter += 1
-	}
+	map_tmp := '${c_tmp_for_map_prefix}${c.rewrite.desugar_counter}'
+	c.rewrite.desugar_counter++
 	stmts << ast_decl(mut code_ast, map_tmp, stmt.cond, scope_id, pos)
 	c.upsert_var(scope_id, map_tmp, types.Type(types.Map{
 		key_type:   key_c
@@ -966,10 +928,8 @@ fn (mut c Cat) make_for_in_map_stmts(mut code_ast ast.AST, stmt ast.ForStmt, mty
 	})) or { c.error_type(mut code_ast, err.msg(), pos: pos) }
 
 	// __for_mlen_N := __map_kv_len(&__for_map_N)
-	mlen_tmp := '${c_tmp_for_mlen_prefix}${counter}'
-	unsafe {
-		*counter += 1
-	}
+	mlen_tmp := '${c_tmp_for_mlen_prefix}${c.rewrite.desugar_counter}'
+	c.rewrite.desugar_counter++
 	len_call := ast_fn_call(mut code_ast, w.c_builtin_map_kv_len_fn, [
 		ast_addr_of(mut code_ast, ast_ident(mut code_ast, map_tmp, scope_id, pos), pos),
 	], scope_id, pos)
@@ -978,10 +938,8 @@ fn (mut c Cat) make_for_in_map_stmts(mut code_ast ast.AST, stmt ast.ForStmt, mty
 		c.error_type(mut code_ast, err.msg(), pos: pos)
 	}
 
-	idx_ident := '${c_tmp_for_midx_prefix}${counter}'
-	unsafe {
-		*counter += 1
-	}
+	idx_ident := '${c_tmp_for_midx_prefix}${c.rewrite.desugar_counter}'
+	c.rewrite.desugar_counter++
 	mut original_body := []ast.StmtId{}
 	mut body_scope_id := scope_id
 	body_stmt := code_ast.stmt(stmt.body)
@@ -1020,12 +978,12 @@ fn (mut c Cat) make_for_in_map_stmts(mut code_ast ast.AST, stmt ast.ForStmt, mty
 		key_store := c.map_key_store_type(key_c, ScopeKey.from_id(body_scope_id))
 		new_body_stmts << c.make_map_kv_bind_stmts(mut code_ast, stmt.key_ident, w.c_builtin_map_kv_key_fn,
 			c_tmp_for_mkey_ptr_prefix, map_tmp, idx_ident, key_c, key_store, body_scope_id,
-			pos, mut counter)
+			pos)
 	}
 	if stmt.ident != w.c_ignore_ident {
 		new_body_stmts << c.make_map_kv_bind_stmts(mut code_ast, stmt.ident, w.c_builtin_map_kv_value_fn,
 			c_tmp_for_mval_ptr_prefix, map_tmp, idx_ident, val_c, val_c, body_scope_id,
-			pos, mut counter)
+			pos)
 	}
 	new_body_stmts << original_body
 
@@ -1048,12 +1006,10 @@ fn (mut c Cat) make_for_in_map_stmts(mut code_ast ast.AST, stmt ast.ForStmt, mty
 }
 
 // make_map_kv_bind_stmts generates `__p := <kv_fn>(&<map_tmp>, <idx>); <ident> := *(&T(__p))`.
-fn (mut c Cat) make_map_kv_bind_stmts(mut code_ast ast.AST, ident string, kv_fn string, tmp_prefix string, map_tmp string, idx_ident string, bind_type types.Type, storage_type types.Type, scope_id string, pos w.Pos, mut counter &int) []ast.StmtId {
+fn (mut c Cat) make_map_kv_bind_stmts(mut code_ast ast.AST, ident string, kv_fn string, tmp_prefix string, map_tmp string, idx_ident string, bind_type types.Type, storage_type types.Type, scope_id string, pos w.Pos) []ast.StmtId {
 	mut stmts := []ast.StmtId{cap: 2}
-	ptr_tmp := '${tmp_prefix}${counter}'
-	unsafe {
-		*counter += 1
-	}
+	ptr_tmp := '${tmp_prefix}${c.rewrite.desugar_counter}'
+	c.rewrite.desugar_counter++
 	call := ast_fn_call(mut code_ast, kv_fn, [
 		ast_addr_of(mut code_ast, ast_ident(mut code_ast, map_tmp, scope_id, pos), pos),
 		ast_ident(mut code_ast, idx_ident, scope_id, pos),

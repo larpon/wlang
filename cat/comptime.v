@@ -1560,10 +1560,8 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST) !
 		saved_stats := c.facts.stats
 		c.facts.stats = c.facts.ast_stats[mod_alias]
 		saved_rewrite := c.rewrite
-		c.rewrite = RewriteState{
-			in_passes:           true
-			is_comptime_compile: true
-		}
+		c.rewrite.in_passes = true
+		c.rewrite.is_comptime_compile = true
 		c.inject_method_receivers(mut mod_ast, mod_ast.body)
 		c.rewrite_index_or_exprs(mut mod_ast)
 		c.rewrite_alias_calls(mut mod_ast)
@@ -1572,7 +1570,8 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST) !
 		c.rewrite_heap_struct_inits(mut mod_ast)
 		c.rewrite_string_inter(mut mod_ast)
 		c.rewrite_print_calls(mut mod_ast)
-		c.rewrite = saved_rewrite
+		c.rewrite.in_passes = saved_rewrite.in_passes
+		c.rewrite.is_comptime_compile = saved_rewrite.is_comptime_compile
 		c.facts.ast_stats[mod_alias] = c.facts.stats
 		c.facts.stats = saved_stats
 		c.facts.modules[mod_alias] = mod_ast
@@ -1580,17 +1579,16 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST) !
 	}
 
 	saved_rewrite := c.rewrite
-	c.rewrite = RewriteState{
-		in_passes:           true
-		is_comptime_compile: true
-	}
+	c.rewrite.in_passes = true
+	c.rewrite.is_comptime_compile = true
 	c.rewrite_enum_value_exprs(mut code_ast)
 	c.rewrite_index_or_exprs(mut code_ast)
 	c.rewrite_alias_calls(mut code_ast)
 	c.rewrite_array_exprs(mut code_ast)
 	c.rewrite_map_exprs(mut code_ast)
 	c.rewrite_heap_struct_inits(mut code_ast)
-	c.rewrite = saved_rewrite
+	c.rewrite.in_passes = saved_rewrite.in_passes
+	c.rewrite.is_comptime_compile = saved_rewrite.is_comptime_compile
 	c.rewrite_method_receivers(mut code_ast)
 
 	c.facts.access_table.free()
