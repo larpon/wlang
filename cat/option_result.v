@@ -60,6 +60,15 @@ fn (mut c Cat) bind_or_block_err(mut code_ast ast.AST, or_block_id ast.StmtId) {
 		ident:    w.c_builtin_ierror_ident
 	}
 	mut scope := c.facts.scope(scope_key)
+	if existing := scope.find(w.c_or_err_ident) {
+		if existing is types.Var {
+			et := existing.type
+			if et is types.TRef && et.ident == w.c_builtin_ierror_ident {
+				// bind done by earlier pass
+				return
+			}
+		}
+	}
 	scope.insert_var(w.c_or_err_ident, err_ref) or {
 		code_ast.errors << w.make_error(.cat, 'could not bind the implicit `${w.c_or_err_ident}` value of this `or { }` block: ${err.msg()}',
 			pos:     bs.pos
