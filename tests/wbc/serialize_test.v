@@ -215,6 +215,9 @@ const wbc_compile_defines = {
 	'tests/leak/leak_sdl_gameplay.w':                {
 		'auto_quit': '0.2'
 	}
+	'examples/sdl/sdl_demoscene.w':                  {
+		'auto_quit': '0.2'
+	}
 }
 
 // These initialize an SDL/OpenGL graphics context one way or another and crashes if run in
@@ -222,6 +225,7 @@ const wbc_compile_defines = {
 const wbc_serial_only = [
 	'examples/sdl/sdl_compile_time_invaders.w',
 	'examples/sdl/sdl_comptime_click_game_result.w',
+	'examples/sdl/sdl_demoscene.w',
 	'tests/leak/leak_sdl_gameplay.w',
 ]
 
