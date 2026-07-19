@@ -83,6 +83,8 @@ should be fixed in `fmt`.
 
 ## Next up TODO
 
+* make fmt remove `u8(...)` in `x :: [count]u8{u8(255), u8(80), u8(255), u8(110)}`
+* bounds check literals in `x :: [count]u8{255, 80, 255, 110}`
 * move `fn in_range(p usize, base usize, cap u64) bool` ... to `mem` module?
 * remove facts.stats.all_imports it is not much in use anymore...
 * C backend get c_w_c_vs_vm_ignore_file list down
