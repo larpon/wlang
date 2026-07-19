@@ -16,6 +16,7 @@ pub const c_deferred_struct_type_ident = '<deferred>' // `UnionOrStructInitExpr.
 pub const c_builtin_ierror_ident = 'IError' // builtin error struct type for `err` in `or { }` blocks
 pub const c_builtin_error_ident = 'error' // builtin `error(msg, code: n)`
 pub const c_or_err_ident = 'err' // identifier for error value inside `or { }` blocks
+pub const c_defer_returned_ident = '__w_defer_returned' // variable `$returned` is desugared to
 
 pub enum BuiltinComplexType {
 	array
@@ -401,6 +402,7 @@ pub enum CompileTimeIdent {
 	error          // $error('<message>') emits a compile error, node is removed
 	c              // $c <lib> { #include ...; $flag .c ...; $flag .ld ... } C backend scope
 	flag           // $flag (only valid inside a `$c <lib> { ... }` block)
+	returned       // $returned is the fn return value (only valid inside a `defer` block)
 }
 
 pub const c_comptime_foreign_ident = '${CompileTimeIdent.foreign}'

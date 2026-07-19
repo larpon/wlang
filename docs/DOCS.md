@@ -602,6 +602,15 @@ fn work() {
 }
 ```
 
+Inside a `defer` block of a function that returns a value, `$returned` is the value being returned:
+
+```w
+fn double(x int) int {
+  defer { println('returning ${$returned}') }
+  return x + x
+}
+```
+
 ## Structs
 
 A struct is a group of named fields. Fields can have default values.

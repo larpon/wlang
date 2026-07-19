@@ -26,11 +26,13 @@ struct DeferWalker {
 mut:
 	cat         &Cat
 	fn_scope_id string
+	return_type ?types.Type
 
-	frames      [][]DeferEntry
-	fn_preamble []ast.StmtId
-	seq         int
-	ret_seq     int
+	frames            [][]DeferEntry
+	fn_preamble       []ast.StmtId
+	seq               int
+	ret_seq           int
+	returned_declared bool // `true` if `$returned` variable is declared
 }
 
 // rewrite_defer_stmts rewrites (desugars) `defer { ... }` / `defer(fn) { ... }` statements.
@@ -57,13 +59,13 @@ fn (mut c Cat) rewrite_defer_stmts(mut code_ast ast.AST) {
 		if stmt is ast.DeclStmt {
 			value := code_ast.expr(stmt.value)
 			if value is ast.FnExpr && value.foreign == none && value.body != ast.c_nothing {
-				c.rewrite_fn_body(mut code_ast, value.body)
+				c.rewrite_fn_body(mut code_ast, value.body, value.return_type)
 			}
 		}
 	}
 }
 
-fn (mut c Cat) rewrite_fn_body(mut code_ast ast.AST, body_stmt_id ast.StmtId) {
+fn (mut c Cat) rewrite_fn_body(mut code_ast ast.AST, body_stmt_id ast.StmtId, return_type ?types.Type) {
 	body_stmt := code_ast.stmt(body_stmt_id)
 	if body_stmt !is ast.BlockStmt {
 		return
@@ -73,6 +75,7 @@ fn (mut c Cat) rewrite_fn_body(mut code_ast ast.AST, body_stmt_id ast.StmtId) {
 	mut walker := DeferWalker{
 		cat:         unsafe { &c }
 		fn_scope_id: block.scope_id
+		return_type: return_type
 	}
 	walker.push_frame()
 	mut new_body := walker.rewrite_body(mut code_ast, block.body)
@@ -293,6 +296,29 @@ fn (mut dw DeferWalker) register_defer(mut code_ast ast.AST, stmt ast.DeferStmt,
 		out << dw.make_flag_decl(mut code_ast, flag_ident, stmt.pos)
 	}
 	out << dw.make_flag_set_true(mut code_ast, flag_ident, stmt.pos)
+	if stmt.uses_returned {
+		dw.declare_returned_var(mut code_ast, stmt.pos)
+	}
+}
+
+// declare_returned_var declares the `$returned` variable in the function preamble.
+fn (mut dw DeferWalker) declare_returned_var(mut code_ast ast.AST, pos w.Pos) {
+	if dw.returned_declared {
+		return
+	}
+	ret_type := dw.return_type or {
+		code_ast.errors << w.make_error(.cat, '`\$returned` is only allowed in `defer` blocks of functions that return a value',
+			pos: pos
+		)
+		return
+	}
+
+	dw.returned_declared = true
+	default_expr := dw.cat.make_type_default_expr(mut code_ast, ret_type, dw.fn_scope_id)
+	dw.fn_preamble << ast_decl(mut code_ast, w.c_defer_returned_ident, default_expr, dw.fn_scope_id,
+		pos)
+	mut scope := dw.cat.facts.scope(ScopeKey.from_id(dw.fn_scope_id))
+	scope.insert_var(w.c_defer_returned_ident, ret_type) or {}
 }
 
 fn (mut dw DeferWalker) expand_return(mut code_ast ast.AST, stmt ast.ReturnStmt) ast.StmtId {
@@ -309,11 +335,22 @@ fn (mut dw DeferWalker) expand_return(mut code_ast ast.AST, stmt ast.ReturnStmt)
 			|| (rexpr is ast.IdentExpr && rexpr.value == w.c_or_err_ident)
 	}
 	if stmt.expr != ast.c_nothing && !is_kind_return {
-		tmp_ident := '${c_defer_ret_prefix}${dw.ret_seq}'
-		dw.ret_seq++
-		dw.register_unknown_var(tmp_ident)
-		block_body << ast_decl(mut code_ast, tmp_ident, stmt.expr, dw.fn_scope_id, stmt.pos)
-		return_expr = ast_ident(mut code_ast, tmp_ident, dw.fn_scope_id, stmt.pos)
+		if dw.returned_declared {
+			// assigns return value to the `$returned` variable so defer bodies can get to it
+			left := ast_ident(mut code_ast, w.c_defer_returned_ident, dw.fn_scope_id,
+				stmt.pos)
+			block_body << ast_expr_stmt(mut code_ast, ast_assign(mut code_ast, left, stmt.expr,
+				stmt.pos), stmt.pos)
+			return_expr = ast_ident(mut code_ast, w.c_defer_returned_ident, dw.fn_scope_id,
+				stmt.pos)
+		} else {
+			tmp_ident := '${c_defer_ret_prefix}${dw.ret_seq}'
+			dw.ret_seq++
+			dw.register_unknown_var(tmp_ident)
+			block_body << ast_decl(mut code_ast, tmp_ident, stmt.expr, dw.fn_scope_id,
+				stmt.pos)
+			return_expr = ast_ident(mut code_ast, tmp_ident, dw.fn_scope_id, stmt.pos)
+		}
 	}
 
 	dw.append_all_cleanups(mut code_ast, mut block_body, stmt.pos)

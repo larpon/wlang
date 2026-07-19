@@ -480,9 +480,10 @@ pub enum DeferMode {
 // `defer { ... }` and `defer(fn) { ... }`
 pub struct DeferStmt {
 pub:
-	pos  w.Pos
-	mode DeferMode
-	body StmtId
+	pos           w.Pos
+	mode          DeferMode
+	body          StmtId
+	uses_returned bool // `true` if `$returned` is used in `body`
 }
 
 // `$import source [as <alias>]`

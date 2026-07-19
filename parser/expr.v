@@ -851,6 +851,13 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 	}
 	scope_def_id := p.facts.cur_scope_id()
 
+	// NOTE: for checking `$returned` placement
+	saved_in_defer := p.state.in_defer
+	p.state.in_defer = false
+	defer {
+		p.state.in_defer = saved_in_defer
+	}
+
 	mut captures := []string{}
 	mut is_method := false
 	mut receiver_ident := token.make(.error, '', start_pos)
@@ -1743,6 +1750,28 @@ pub fn comp_time_expr(mut p Parser) ast.ExprId {
 		})
 	}
 
+	// `$returned` (no operand) is desugared by CAT to the variable a given function is returning *inside* `defer {}` ...
+	if compile_time_ident == .returned {
+		if p.mode == .fmt {
+			return p.ast.make_expr(ast.CompTimeExpr{
+				pos:   start_pos
+				ident: compile_time_ident
+				expr:  ast.c_nothing
+			})
+		}
+		if !p.state.in_defer {
+			return p.error_expr('(${@FILE_LINE}) `\$returned` is only allowed inside `defer` blocks',
+				pos: start_pos
+			)
+		}
+		p.state.defer_uses_returned = true
+		return p.ast.make_expr(ast.IdentExpr{
+			pos:      start_pos
+			value:    w.c_defer_returned_ident
+			scope_id: p.facts.cur_scope_id()
+		})
+	}
+
 	// Use higher binding power for $sizeof so that `$sizeof(int) + x` doesn't consume `+ x` as part of sizeof's inner expression.
 	bp := if compile_time_ident == .sizeof { token.Precedence.call } else { token.Precedence.ltgt }
 	expr := p.expr(bp) // TODO: the .ltgt may not work for all cases, it was adjusted for `assert $run ... == 24` in "tests/vm/compile_time_assert_run_const_in_main.w"
@@ -1762,7 +1791,8 @@ pub fn comp_time_expr(mut p Parser) ast.ExprId {
 				p.facts.stats.comptime.sizeof_expr++
 			}
 			.foreign {}
-			.if, .load, .code, .import, .println, .print, .eprintln, .eprint, .error, .flag, .c {}
+			.if, .load, .code, .import, .println, .print, .eprintln, .eprint, .error, .flag, .c,
+			.returned {}
 		}
 		if p.state.depth > 0 {
 			mut decl_data := p.state.decl_stack.pop()

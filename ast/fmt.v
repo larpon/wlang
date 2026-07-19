@@ -1420,11 +1420,16 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			'/* Error: ${e.value.text.replace('\n', ' ')} */'
 		}
 		CompTimeExpr {
-			inner := a.expr(e.expr)
-			if inner is IfExpr {
-				f.comptime_if(a, inner)
+			if e.expr == c_nothing {
+				// expression with no operands (e.g. `$returned`)
+				'$${e.ident}'
 			} else {
-				'$${e.ident} ${f.expr(a, e.expr)}'
+				inner := a.expr(e.expr)
+				if inner is IfExpr {
+					f.comptime_if(a, inner)
+				} else {
+					'$${e.ident} ${f.expr(a, e.expr)}'
+				}
 			}
 		}
 		ContextExpr {
