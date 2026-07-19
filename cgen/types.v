@@ -250,7 +250,9 @@ fn (mut g Gen) fnptr_type(ft types.FnType, name string) string {
 	// implicit `context` is first param
 	mut params := [c_ty_context]
 	for p in ft.params {
-		params << g.c_type(p.type)
+		// NOTE: Should match `effective_param_type` value `array`/`map` params are (C) pointers
+		pt := if p.is_variadic { p.type } else { g.promote_ref_param_type(p.type) }
+		params << g.c_type(pt)
 	}
 	return '${ret} (*${name})(${params.join(', ')})'
 }

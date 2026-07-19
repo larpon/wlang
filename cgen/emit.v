@@ -206,15 +206,21 @@ fn (mut g Gen) call_return_type(e ast.CallExpr) ?types.Type {
 }
 
 fn (g &Gen) effective_param_type(fe ast.FnExpr, i int) types.Type {
-	pt := fe.params[i].type
-	if i == 0 && fe.is_method {
-		rt := g.resolve_type(pt)
-		base := rt.unwrap_alias()
-		if !rt.is_ref() && (base is types.Map || base is types.Array) {
-			return rt.ref()
-		}
+	p := fe.params[i]
+	if fe.foreign != none || p.is_variadic {
+		return p.type
 	}
-	return pt
+	return g.promote_ref_param_type(p.type)
+}
+
+// promote_ref_param_type returns `t` as a reference when `t` is a value `array`/`map`.
+fn (g &Gen) promote_ref_param_type(t types.Type) types.Type {
+	rt := g.resolve_type(t)
+	base := rt.unwrap_alias()
+	if !rt.is_ref() && (base is types.Map || base is types.Array) {
+		return rt.ref()
+	}
+	return t
 }
 
 fn (g &Gen) resolve_fn_key(ident string, scope_id string) ?string {
@@ -345,7 +351,7 @@ fn (mut g Gen) emit_fn(fe ast.FnExpr) {
 	for i, p in fe.params {
 		pt := g.effective_param_type(fe, i)
 		params << g.c_decl(pt, mangle(c_prefix_var, p.ident))
-		g.local_types[p.ident] = g.resolve_type(pt)
+		g.local_types[p.ident] = g.resolve_type(p.type)
 
 		if pt.is_ref() && !p.type.is_ref() {
 			g.ref_params[p.ident] = true
@@ -535,7 +541,14 @@ fn (mut g Gen) gen_decl_stmt(mut b strings.Builder, s ast.DeclStmt) {
 	base_t := t.unwrap_alias().with_refs(0)
 	if val is ast.IdentExpr && g.ref_params[val.value]
 		&& (base_t is types.Map || base_t is types.Array) {
+		// `x := <promoted array/map param>` aliases like the VM (`deep_copy` keeps the reference)
 		g.ref_params[s.ident] = true
+		if !g.is_declared(name) {
+			g.mark_declared(name)
+			g.flush_pending(mut b)
+			g.line(mut b, '${g.c_decl(t.ref(), name)} = ${mangle(c_prefix_var, val.value)};')
+		}
+		return
 	}
 	// TODO: fix this, or add error W allows re`:=` of a name in the same scope. Should NOT reuse the existing C variable
 	already := g.is_declared(name)

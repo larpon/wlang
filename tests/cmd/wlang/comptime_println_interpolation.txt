@@ -1,0 +1,2 @@
+comptime says demo: 42
+runtime says demo: 42

@@ -110,7 +110,13 @@ fn ast_method_call(mut code_ast ast.AST, receiver_name string, method_name strin
 	// Receiver first in args - matches method param order (params[0] = receiver)
 	mut all_args := [receiver]
 	all_args << args
-	return ast_call(mut code_ast, member, all_args, scope_id, pos)
+	return code_ast.make_expr(ast.CallExpr{
+		pos:                  pos
+		callee:               member
+		args:                 all_args
+		scope_id:             scope_id
+		is_receiver_injected: true
+	})
 }
 
 fn ast_assign(mut code_ast ast.AST, left ast.ExprId, right ast.ExprId, pos w.Pos) ast.ExprId {

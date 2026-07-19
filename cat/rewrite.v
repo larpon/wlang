@@ -2354,12 +2354,8 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 			new_args << expr.args[i]
 		}
 		code_ast.set_expr(expr_id, ast.CallExpr{
-			pos:       expr.pos
-			callee:    expr.callee
-			args:      new_args
-			scope_id:  expr.scope_id
-			or_block:  expr.or_block
-			propagate: expr.propagate
+			...expr
+			args: new_args
 		})
 		working_arg0_id = new_ident_id
 		working_recv_refs = recv_refs
@@ -2396,12 +2392,8 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 			new_args << updated_expr.args[i]
 		}
 		code_ast.set_expr(expr_id, ast.CallExpr{
-			pos:       updated_expr.pos
-			callee:    updated_expr.callee
-			args:      new_args
-			scope_id:  updated_expr.scope_id
-			or_block:  updated_expr.or_block
-			propagate: updated_expr.propagate
+			...updated_expr
+			args: new_args
 		})
 	}
 

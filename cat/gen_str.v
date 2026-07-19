@@ -266,8 +266,16 @@ fn (c &Cat) const_string_of(code_ast &ast.AST, part_id ast.ExprId, const_strs ma
 	if pe is ast.BasicLitExpr {
 		return literal_to_str(pe)
 	} else if pe is ast.IdentExpr {
-		if val := const_strs['${pe.scope_id}.${pe.value}'] {
-			return val
+		// Walk parent scopes so idents in nested scopes (e.g. `$if` bodies) resolve
+		mut sid := pe.scope_id
+		for {
+			if val := const_strs['${sid}.${pe.value}'] {
+				return val
+			}
+			if !sid.contains('.') {
+				break
+			}
+			sid = sid.all_before_last('.')
 		}
 	}
 	return none

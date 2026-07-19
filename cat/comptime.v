@@ -84,12 +84,15 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 
 	// Build resolved body directly in code_ast.body so that each $run resolves to the body
 	// being processed instead of unresolved CompTimeExpr nodes.
-	original_body := code_ast.body.clone()
+	mut work := code_ast.body.clone()
 	code_ast.body.clear()
-	for idx, stmt_id in original_body {
+	mut idx := 0
+	for idx < work.len {
+		stmt_id := work[idx]
+		idx++
 		if c.facts.stats.comptime.total() == 0 {
-			// No more comptime constructs - bulk-append remaining stmts
-			code_ast.body << original_body[idx..]
+			// No more comptime constructs, append remaining stmts
+			code_ast.body << work[idx - 1..]
 			break
 		}
 		stmt := code_ast.stmt(stmt_id)
@@ -129,13 +132,14 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 						code_ast.delete_stmt(stmt_id)
 					}
 					.if {
-						// .if results in new AST nodes (the body of the evaluation)
+						// .if results in new AST nodes (the body of the evaluation).
+						// Any comptime statements in them should execute in statement order
 						c.facts.stats.comptime.if_stmt--
 						body_ids := c.comptime_if(mut code_ast, stmt) or {
 							return error('(${@FILE_LINE}) CompTimeStmt "${stmt.ident}" failed: ${err.msg()}')
 						}
-						if body_ids.len > 0 {
-							code_ast.body << body_ids
+						for j, bid in body_ids {
+							work.insert(idx + j, bid)
 						}
 					}
 					.println, .print, .eprintln, .eprint {
@@ -144,7 +148,11 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 					}
 					.error {
 						c.comptime_stmt_error(mut code_ast, stmt)
-						// `$error` nodes emit a compile error and are removed
+						// `$error` emits a compile error and is removed. Nothing should keep executing after it at compile time
+						if idx < work.len {
+							code_ast.body << work[idx..]
+						}
+						return
 					}
 					// CompTimeExpr can not be top-level, but it can be part of a CompTimeStmt
 					else {
@@ -951,8 +959,8 @@ fn (mut c Cat) comptime_block_prepare_eval(mut code_ast ast.AST, stmt_id ast.Stm
 	return ast.c_nothing
 }
 
-// unwrap_if_stmt_as_expr returns the `IfExpr` of a `$if`-statement so it can be used
-// where an expression is expected (i.e. as the tail of a `$if`-expression)
+// unwrap_if_stmt_as_expr returns the `IfExpr` of a `$if` statement so it can be used
+// where an expression is expected (i.e. as the tail of a `$if` expression)
 // branch). Returns `none` if `stmt` isn't a `$if` statement.
 fn unwrap_if_stmt_as_expr(code_ast &ast.AST, stmt ast.Stmt) ?ast.IfExpr {
 	if stmt !is ast.CompTimeStmt {
@@ -1316,6 +1324,11 @@ fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId)
 	c.comptime_rewrite_for_compile_time_compile(mut code_ast)!
 	nc.init(.script)
 	nc.compile(code_ast)!
+	if nc.errors.len > 0 {
+		first := nc.errors[0]
+		nc.shutdown()
+		return error('(${@FILE_LINE}) comptime (`\$if`) compilation failed: ${first.text}')
+	}
 	closure := bc.Closure{
 		fun: bc.Fn{
 			arity:      0
@@ -1488,6 +1501,11 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !(
 			c.facts.stats = saved_stats
 			nc.init(.script)
 			nc.compile(run_ast)!
+			if nc.errors.len > 0 {
+				first := nc.errors[0]
+				nc.shutdown()
+				return error('(${@FILE_LINE}) comptime (`\$run`) compilation failed: ${first.text}')
+			}
 			num_locals := nc.get_peak_symbol_definitions()
 			name := match code_ast.type {
 				.program { w.c_program_fn_ident }
@@ -1542,6 +1560,7 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !(
 // comptime_rewrite_for_compile_time_compile rewrites the modules and resolves the types of the temporary `code_ast`
 // used for `$run`/`$if` compiles.
 fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST) ! {
+	c.resolve_fixed_array_sizes(mut code_ast)
 	c.resolve_types_in(mut code_ast, code_ast.body, ScopeKey.from_id(code_ast.scope_id))!
 
 	c.inject_method_receivers(mut code_ast, code_ast.body)
@@ -1656,6 +1675,11 @@ fn (mut c Cat) comptime_eval_block_to_literal(mut code_ast ast.AST, result_expr 
 	c.comptime_rewrite_for_compile_time_compile(mut code_ast)!
 	nc.init(.script)
 	nc.compile(code_ast)!
+	if nc.errors.len > 0 {
+		first := nc.errors[0]
+		nc.shutdown()
+		return error('(${@FILE_LINE}) comptime (`\$if` expression) compilation failed: ${first.text}')
+	}
 	num_locals := nc.get_peak_symbol_definitions()
 	closure := bc.Closure{
 		fun: bc.Fn{
@@ -1674,7 +1698,7 @@ fn (mut c Cat) comptime_eval_block_to_literal(mut code_ast ast.AST, result_expr 
 		v.shutdown()
 	}
 	v.run(closure) or {
-		return error('(${@FILE_LINE}) comptime evaluation of `\$if`-expression branch failed: ${err.msg()}')
+		return error('(${@FILE_LINE}) comptime evaluation of `\$if` expression branch failed: ${err.msg()}')
 	}
 	return bytecode_value_to_basic_lit(mut code_ast, prim, v.stack_last_popped(), result_pos)!
 }
@@ -2042,6 +2066,40 @@ fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, expr_id ast.ExprId) ! {
 	}
 }
 
+// comptime_expr_text returns the compile time text of `print_expr` for `$println`/`$error` statements.
+// String interpolation can only be done if every `${...}` part is a literal or `::` constant.
+// `none` is returned (and an AST error set) if a `${...}` part can not be resolved.
+fn (mut c Cat) comptime_expr_text(mut code_ast ast.AST, print_expr ast.Expr, pos w.Pos) ?string {
+	if lit := ast.expr_literal_string(print_expr) {
+		return lit
+	}
+	if print_expr is ast.StringInterLitExpr {
+		if folded := c.comptime_resolve_string_inter(&code_ast, print_expr) {
+			return folded
+		}
+		code_ast.errors << w.make_error(.cat, 'compile time `\${...}` only supports literals and `::` constants',
+			pos: pos
+		)
+		return none
+	}
+	return print_expr.scope_string(&code_ast)
+}
+
+// comptime_resolve_string_inter returns the resolved text of `sil`, or `none` if any `${...}` part is not a literal or `::` constant.
+fn (c &Cat) comptime_resolve_string_inter(code_ast &ast.AST, sil ast.StringInterLitExpr) ?string {
+	const_strs := c.collect_const_strings(code_ast)
+	mut text := sil.values[0] or { '' }
+	for j, part_id in sil.expr_ids {
+		if sil.fmts[j] or { '' } != '' {
+			return none
+		}
+		part := c.const_string_of(code_ast, part_id, const_strs) or { return none }
+		text += part
+		text += sil.values[j + 1] or { '' }
+	}
+	return text
+}
+
 // comptime_stmt_print executes `$print`, `$println`, `$eprint`, `$eprintln` statements.
 // Callers are responsible for removing/replacing the node in the AST.
 fn (mut c Cat) comptime_stmt_print(mut code_ast ast.AST, stmt ast.CompTimeStmt, ident w.CompileTimeIdent) {
@@ -2054,28 +2112,25 @@ fn (mut c Cat) comptime_stmt_print(mut code_ast ast.AST, stmt ast.CompTimeStmt, 
 		} else {
 			inner_expr
 		}
-		text := if lit := ast.expr_literal_string(print_expr) {
-			lit
-		} else {
-			print_expr.scope_string(&code_ast)
-		}
-		match ident {
-			.println { println(text) }
-			.print { print(text) }
-			.eprintln { eprintln(text) }
-			.eprint { eprint(text) }
-			else {}
-		}
+		if text := c.comptime_expr_text(mut code_ast, print_expr, stmt.pos) {
+			match ident {
+				.println { println(text) }
+				.print { print(text) }
+				.eprintln { eprintln(text) }
+				.eprint { eprint(text) }
+				else {}
+			}
 
-		// TODO: for `print` and `eprint` this is not desired
-		flush_stdout()
-		flush_stderr()
+			// TODO: for `print` and `eprint` this is not desired
+			flush_stdout()
+			flush_stderr()
+		}
 	} else {
 		code_ast.errors << w.make_error(.cat, 'expected expression as argument for `\$${ident}`, but got "${inner_stmt.type_name()}"',
 			pos: stmt.pos
 		)
 	}
-	code_ast.delete_stmt(stmt.stmt)
+	c.comptime_delete_stmt(mut code_ast, stmt.stmt)
 }
 
 // comptime_stmt_error executes `$error` statements by emitting a compile error.
@@ -2090,20 +2145,17 @@ fn (mut c Cat) comptime_stmt_error(mut code_ast ast.AST, stmt ast.CompTimeStmt) 
 		} else {
 			inner_expr
 		}
-		msg := if lit := ast.expr_literal_string(err_expr) {
-			lit
-		} else {
-			err_expr.scope_string(&code_ast)
+		if msg := c.comptime_expr_text(mut code_ast, err_expr, stmt.pos) {
+			code_ast.errors << w.make_error(.cat, msg,
+				pos: stmt.pos
+			)
 		}
-		code_ast.errors << w.make_error(.cat, msg,
-			pos: stmt.pos
-		)
 	} else {
 		code_ast.errors << w.make_error(.cat, 'expected string expression as argument for `\$error`, but got "${inner_stmt.type_name()}"',
 			pos: stmt.pos
 		)
 	}
-	code_ast.delete_stmt(stmt.stmt)
+	c.comptime_delete_stmt(mut code_ast, stmt.stmt)
 }
 
 // comptime_expr_sizeof evaluates a `$sizeof` CompTimeExpr and returns an ExprId for the resulting IntegerLitExpr.

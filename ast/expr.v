@@ -801,12 +801,13 @@ pub fn (fps []FnParameter) type() []types.Parameter {
 // <callee>(<args>)
 pub struct CallExpr {
 pub mut:
-	pos       w.Pos
-	callee    ExprId
-	args      []ExprId
-	scope_id  string // the scope id of the call *itself* e.g. `global.main` (if called in script with no main()) or `global.main.main` (if called inside a function called `main`)
-	or_block  StmtId = c_nothing // `or { ... }`
-	propagate bool // `f()!` / `f()?` bubble error/none up
+	pos                  w.Pos
+	callee               ExprId
+	args                 []ExprId
+	scope_id             string // the scope id of the call *itself* e.g. `global.main` (if called in script with no main()) or `global.main.main` (if called inside a function called `main`)
+	or_block             StmtId = c_nothing // `or { ... }`
+	propagate            bool // `f()!` / `f()?` bubble error/none up
+	is_receiver_injected bool // `true` if method receiver is in `args[0]` (set by the CAT)
 }
 
 // end_pos returns the pos of the last argument if any, otherwise the call's own pos.

@@ -123,6 +123,10 @@ fn (mut g Gen) gen_ident(e ast.IdentExpr) string {
 			return mangle(c_prefix_fn, key)
 		}
 	}
+	if g.ref_params[e.value] {
+		// `array`/`map` as references like in the VM
+		return '(*${mangle(c_prefix_var, e.value)})'
+	}
 	return mangle(c_prefix_var, e.value)
 }
 
@@ -265,11 +269,6 @@ fn (mut g Gen) gen_prefix(e ast.PrefixExpr) string {
 		if depth % 2 == 0 && g.a.expr(inner_id) is ast.IdentExpr {
 			return '(${'*'.repeat(depth / 2)}${g.gen_expr(inner_id)})'
 		}
-	}
-	// `&p` where p is a value map/array param we forced to a C pointer: the pointer IS the "address of the map/array"
-	// the desugar wants, so emit `p` (not `&p`).
-	if e.operator.lexeme == '&' && right is ast.IdentExpr && g.ref_params[right.value] {
-		return g.gen_expr(e.right)
 	}
 	if e.operator.lexeme == '&' && right is ast.UnionOrStructInitExpr {
 		// heap allocated struct `&T{...}` allocate via `context` or a user supplied `@allocator:`
@@ -656,8 +655,19 @@ fn (mut g Gen) gen_call_raw(e ast.CallExpr) string {
 
 	// *all* W functions take `context` as first param...
 	mut args := [c_ctx_var]
-	for arg in e.args {
-		args << g.gen_expr(arg)
+	callee_type := g.resolve_type(g.infer(e.callee)).unwrap_alias()
+	if callee_type is types.FnType {
+		for i, arg in e.args {
+			if i < callee_type.params.len && !callee_type.params[i].is_variadic {
+				args << g.coerce_arg(arg, g.promote_ref_param_type(callee_type.params[i].type))
+			} else {
+				args << g.gen_expr(arg)
+			}
+		}
+	} else {
+		for arg in e.args {
+			args << g.gen_expr(arg)
+		}
 	}
 	return '${g.gen_expr(e.callee)}(${args.join(', ')})'
 }
@@ -699,12 +709,13 @@ fn (mut g Gen) coerce_arg(arg ast.ExprId, ptype types.Type) string {
 	if pt is types.Array && at is types.FixedArray {
 		elem_c := g.c_type(pt.value_type)
 		n := at.len
+		amp := if pt.refs > 0 { '&' } else { '' }
 		if n <= 0 {
 			// Empty var arg = an empty view. (Do not emit a zero length C fixed array (`int x[0]`))
-			return '((${c_ty_array}){ .data = (void*)0, .len = 0, .cap = 0, .elem_size = sizeof(${elem_c}) })'
+			return '(${amp}(${c_ty_array}){ .data = (void*)0, .len = 0, .cap = 0, .elem_size = sizeof(${elem_c}) })'
 		}
 		s := g.gen_expr(arg)
-		return '((${c_ty_array}){ .data = (void*)(${s}).data, .len = ${n}, .cap = ${n}, .elem_size = sizeof(${elem_c}) })'
+		return '(${amp}(${c_ty_array}){ .data = (void*)(${s}).data, .len = ${n}, .cap = ${n}, .elem_size = sizeof(${elem_c}) })'
 	}
 	s := g.gen_expr(arg)
 	if pt.is_ref() && !at.is_ref() && !at.is_nil() {

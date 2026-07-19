@@ -1461,19 +1461,16 @@ fn (mut c Cat) inject_method_receivers_in_expr(mut code_ast ast.AST, expr_id ast
 			}
 			callee := code_ast.expr(expr.callee)
 			if callee is ast.MemberExpr {
-				if expr.args.len > 0 && expr.args[0] == callee.left {
+				if expr.is_receiver_injected || (expr.args.len > 0 && expr.args[0] == callee.left) {
 					// Idempotency. Skip if the receiver is already in args[0]
 				} else if c.is_method_call(code_ast, expr.scope_id, callee) {
 					mut new_args := []ast.ExprId{cap: expr.args.len + 1}
 					new_args << callee.left
 					new_args << expr.args
 					code_ast.set_expr(expr_id, ast.CallExpr{
-						pos:       expr.pos
-						callee:    expr.callee
-						args:      new_args
-						scope_id:  expr.scope_id
-						or_block:  expr.or_block
-						propagate: expr.propagate
+						...expr
+						args:                 new_args
+						is_receiver_injected: true
 					})
 				}
 			}
@@ -1807,12 +1804,8 @@ fn (mut c Cat) bind_variadic_call(mut code_ast ast.AST, expr_id ast.ExprId) {
 		new_args << call.args[i]
 	}
 	code_ast.set_expr(expr_id, ast.CallExpr{
-		pos:       call.pos
-		callee:    call.callee
-		args:      new_args
-		scope_id:  call.scope_id
-		or_block:  call.or_block
-		propagate: call.propagate
+		...call
+		args: new_args
 	})
 }
 
@@ -1891,12 +1884,8 @@ fn (mut c Cat) desugar_trailing_struct_syntax(mut code_ast ast.AST, expr_id ast.
 		mut new_args := call.args.clone()
 		new_args << deferred
 		code_ast.set_expr(expr_id, ast.CallExpr{
-			pos:       call.pos
-			callee:    call.callee
-			args:      new_args
-			scope_id:  call.scope_id
-			or_block:  call.or_block
-			propagate: call.propagate
+			...call
+			args: new_args
 		})
 		return
 	}

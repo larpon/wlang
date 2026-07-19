@@ -1,0 +1,6 @@
+checking limits
+run_file failed:
+comptime_error_stops_comptime_execution.w:8:2: error: limit 10 is too small
+{
+  $error('limit ${limit} is too small')
+ ~~~~~~
