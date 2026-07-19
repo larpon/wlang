@@ -359,18 +359,23 @@ fn (mut p Parser) parse_inter_source(source string, pos w.Pos) ast.ExprId {
 		source: source
 		type:   .code
 	}
-	input_id := p.facts.register_input(input)
 	input_u8 := input.to(.buffer_u8) or {
 		return p.error_expr('(${@FILE_LINE}) interpolation: cannot read `${source}`: ${err.msg()}',
 			pos: pos
 		)
 	}
-	mut l := lexer.make(wtrace: p.config.wtrace, input_id: input_id, buffer: input_u8.buffer_u8)
-	tokens := l.lex_all()
-	defer { unsafe { tokens.free() } }
+	mut l := lexer.make(wtrace: p.config.wtrace, input_id: pos.input_id, buffer: input_u8.buffer_u8)
+	sub_tokens := l.lex_all()
+	defer { unsafe { sub_tokens.free() } }
 	if l.errors.len > 0 {
 		return p.error_expr('(${@FILE_LINE}) interpolation: cannot lex `${source}`', pos: pos)
 	}
+	// keep `@code.file`/`@code.line` (and errors) and Pos in the enclosing input
+	mut tokens := []token.Token{cap: sub_tokens.len}
+	for t in sub_tokens {
+		tokens << token.make(t.kind, t.lexeme, pos)
+	}
+	defer { unsafe { tokens.free() } }
 	old_tokens := p.tokens
 	old_index := p.index
 	p.tokens = tokens
