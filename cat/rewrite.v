@@ -530,7 +530,7 @@ fn (mut c Cat) rewrite_array_alias_init(mut code_ast ast.AST, id ast.ExprId, ini
 fn (mut c Cat) rewrite_array_exprs(mut code_ast ast.AST) {
 	elem_size := bc.c_sizeof_value
 
-	mut counter := c.desugar_counter
+	mut counter := c.desugar_counter // TODO: use RewriteState??
 	c.rewrite_array_stmts(mut code_ast, mut code_ast.body, elem_size, mut &counter)
 	c.desugar_counter = counter
 }
@@ -1726,8 +1726,7 @@ fn (mut c Cat) rewrite_ast_passes(mut code_ast ast.AST) {
 	c.rewrite_array_exprs(mut code_ast)
 	c.rewrite_map_exprs(mut code_ast)
 	c.rewrite_heap_struct_inits(mut code_ast)
-	mut method_recv_counter := 0
-	code_ast.body = c.rewrite_method_receivers(mut code_ast, code_ast.body, mut &method_recv_counter)
+	c.rewrite_method_receivers(mut code_ast)
 	c.rewrite_string_inter(mut code_ast)
 	c.rewrite_print_calls(mut code_ast)
 }
@@ -2179,7 +2178,11 @@ fn (mut c Cat) make_type_default_expr(mut code_ast ast.AST, t types.Type, scope_
 }
 
 // rewrite_method_receivers rewrites each method call receiver to match first param.
-pub fn (mut c Cat) rewrite_method_receivers(mut code_ast ast.AST, body []ast.StmtId, mut counter &int) []ast.StmtId {
+pub fn (mut c Cat) rewrite_method_receivers(mut code_ast ast.AST) {
+	code_ast.body = c.rewrite_method_receivers_stmts(mut code_ast, code_ast.body)
+}
+
+fn (mut c Cat) rewrite_method_receivers_stmts(mut code_ast ast.AST, body []ast.StmtId) []ast.StmtId {
 	mut new_body := []ast.StmtId{cap: body.len}
 	for stmt_id in body {
 		stmt := code_ast.stmt(stmt_id)
@@ -2187,32 +2190,31 @@ pub fn (mut c Cat) rewrite_method_receivers(mut code_ast ast.AST, body []ast.Stm
 			ast.DeclStmt {
 				value := code_ast.expr(stmt.value)
 				if value is ast.FnExpr && value.body != ast.c_nothing {
-					c.rewrite_method_receivers_nested_body(mut code_ast, value.body, mut
-						counter)
+					c.rewrite_method_receivers_nested_body(mut code_ast, value.body)
 				}
 				pre, post := c.rewrite_method_receivers_in_expr(mut code_ast, stmt.value,
-					stmt.scope_id, stmt.pos, mut counter)
+					stmt.scope_id, stmt.pos)
 				new_body << pre
 				new_body << stmt_id
 				new_body << post
 			}
 			ast.ExprStmt {
 				pre, post := c.rewrite_method_receivers_in_expr(mut code_ast, stmt.expr,
-					code_ast.scope_id, stmt.pos, mut counter)
+					code_ast.scope_id, stmt.pos)
 				new_body << pre
 				new_body << stmt_id
 				new_body << post
 			}
 			ast.AssertStmt {
 				pre, post := c.rewrite_method_receivers_in_expr(mut code_ast, stmt.expr,
-					code_ast.scope_id, stmt.pos, mut counter)
+					code_ast.scope_id, stmt.pos)
 				new_body << pre
 				new_body << stmt_id
 				new_body << post
 			}
 			ast.PrintStmt {
 				pre, post := c.rewrite_method_receivers_in_expr(mut code_ast, stmt.expr,
-					code_ast.scope_id, stmt.pos, mut counter)
+					code_ast.scope_id, stmt.pos)
 				new_body << pre
 				new_body << stmt_id
 				new_body << post
@@ -2220,7 +2222,7 @@ pub fn (mut c Cat) rewrite_method_receivers(mut code_ast ast.AST, body []ast.Stm
 			ast.ReturnStmt {
 				if stmt.expr != ast.c_nothing {
 					pre, post := c.rewrite_method_receivers_in_expr(mut code_ast, stmt.expr,
-						code_ast.scope_id, stmt.pos, mut counter)
+						code_ast.scope_id, stmt.pos)
 					new_body << pre
 					new_body << stmt_id
 					new_body << post
@@ -2229,7 +2231,7 @@ pub fn (mut c Cat) rewrite_method_receivers(mut code_ast ast.AST, body []ast.Stm
 				}
 			}
 			ast.BlockStmt {
-				new_inner := c.rewrite_method_receivers(mut code_ast, stmt.body, mut counter)
+				new_inner := c.rewrite_method_receivers_stmts(mut code_ast, stmt.body)
 				code_ast.set_stmt(stmt_id, ast.BlockStmt{
 					...stmt
 					body: new_inner
@@ -2237,15 +2239,15 @@ pub fn (mut c Cat) rewrite_method_receivers(mut code_ast ast.AST, body []ast.Stm
 				new_body << stmt_id
 			}
 			ast.ForStmt {
-				c.rewrite_method_receivers_nested_body(mut code_ast, stmt.body, mut counter)
+				c.rewrite_method_receivers_nested_body(mut code_ast, stmt.body)
 				new_body << stmt_id
 			}
 			ast.ContextPushStmt {
-				c.rewrite_method_receivers_nested_body(mut code_ast, stmt.body, mut counter)
+				c.rewrite_method_receivers_nested_body(mut code_ast, stmt.body)
 				new_body << stmt_id
 			}
 			ast.DeferStmt {
-				c.rewrite_method_receivers_nested_body(mut code_ast, stmt.body, mut counter)
+				c.rewrite_method_receivers_nested_body(mut code_ast, stmt.body)
 				new_body << stmt_id
 			}
 			else {
@@ -2256,10 +2258,10 @@ pub fn (mut c Cat) rewrite_method_receivers(mut code_ast ast.AST, body []ast.Stm
 	return new_body
 }
 
-fn (mut c Cat) rewrite_method_receivers_nested_body(mut code_ast ast.AST, body_stmt_id ast.StmtId, mut counter &int) {
+fn (mut c Cat) rewrite_method_receivers_nested_body(mut code_ast ast.AST, body_stmt_id ast.StmtId) {
 	inner := code_ast.stmt(body_stmt_id)
 	if inner is ast.BlockStmt {
-		new_inner := c.rewrite_method_receivers(mut code_ast, inner.body, mut counter)
+		new_inner := c.rewrite_method_receivers_stmts(mut code_ast, inner.body)
 		code_ast.set_stmt(body_stmt_id, ast.BlockStmt{
 			...inner
 			body: new_inner
@@ -2267,15 +2269,15 @@ fn (mut c Cat) rewrite_method_receivers_nested_body(mut code_ast ast.AST, body_s
 	}
 }
 
-fn (mut c Cat) rewrite_method_receivers_in_expr(mut code_ast ast.AST, expr_id ast.ExprId, scope_id string, pos w.Pos, mut counter &int) ([]ast.StmtId, []ast.StmtId) {
+fn (mut c Cat) rewrite_method_receivers_in_expr(mut code_ast ast.AST, expr_id ast.ExprId, scope_id string, pos w.Pos) ([]ast.StmtId, []ast.StmtId) {
 	mut pre := []ast.StmtId{}
 	mut post := []ast.StmtId{}
-	c.rewrite_method_receivers_expr_rec(mut code_ast, expr_id, scope_id, pos, mut counter, mut
-		pre, mut post)
+	c.rewrite_method_receivers_expr_rec(mut code_ast, expr_id, scope_id, pos, mut pre, mut
+		post)
 	return pre, post
 }
 
-fn (mut c Cat) rewrite_method_receivers_expr_rec(mut code_ast ast.AST, expr_id ast.ExprId, scope_id string, pos w.Pos, mut counter &int, mut pre []ast.StmtId, mut post []ast.StmtId) {
+fn (mut c Cat) rewrite_method_receivers_expr_rec(mut code_ast ast.AST, expr_id ast.ExprId, scope_id string, pos w.Pos, mut pre []ast.StmtId, mut post []ast.StmtId) {
 	if expr_id == ast.c_nothing {
 		return
 	}
@@ -2284,72 +2286,71 @@ fn (mut c Cat) rewrite_method_receivers_expr_rec(mut code_ast ast.AST, expr_id a
 		ast.CallExpr {
 			for arg_id in expr.args {
 				c.rewrite_method_receivers_expr_rec(mut code_ast, arg_id, scope_id, pos, mut
-					counter, mut pre, mut post)
+					pre, mut post)
 			}
 			callee := code_ast.expr(expr.callee)
 			if callee is ast.MemberExpr && expr.args.len > 0 {
 				c.rewrite_method_call(mut code_ast, expr_id, expr, callee, scope_id, pos, mut
-					counter, mut pre, mut post)
+					pre, mut post)
 			}
 		}
 		ast.PrefixExpr {
 			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.right, scope_id, pos, mut
-				counter, mut pre, mut post)
+				pre, mut post)
 		}
 		ast.InfixExpr {
 			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.left, scope_id, pos, mut
-				counter, mut pre, mut post)
+				pre, mut post)
 			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.right, scope_id, pos, mut
-				counter, mut pre, mut post)
+				pre, mut post)
 		}
 		ast.AssignExpr {
 			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.left, scope_id, pos, mut
-				counter, mut pre, mut post)
+				pre, mut post)
 			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.right, scope_id, pos, mut
-				counter, mut pre, mut post)
+				pre, mut post)
 		}
 		ast.GroupExpr {
 			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.expr, scope_id, pos, mut
-				counter, mut pre, mut post)
+				pre, mut post)
 		}
 		ast.CastExpr {
 			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.expr, scope_id, pos, mut
-				counter, mut pre, mut post)
+				pre, mut post)
 		}
 		ast.ArrayInitExpr {
 			for e in expr.exprs {
 				c.rewrite_method_receivers_expr_rec(mut code_ast, e, scope_id, pos, mut
-					counter, mut pre, mut post)
+					pre, mut post)
 			}
 		}
 		ast.UnionOrStructInitExpr {
 			for kv in expr.fields {
 				c.rewrite_method_receivers_expr_rec(mut code_ast, kv.value, scope_id,
-					pos, mut counter, mut pre, mut post)
+					pos, mut pre, mut post)
 			}
 		}
 		ast.IndexExpr {
 			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.left, scope_id, pos, mut
-				counter, mut pre, mut post)
+				pre, mut post)
 			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.index, scope_id, pos, mut
-				counter, mut pre, mut post)
+				pre, mut post)
 		}
 		ast.MemberExpr {
 			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.left, scope_id, pos, mut
-				counter, mut pre, mut post)
+				pre, mut post)
 		}
 		ast.IfExpr {
 			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.cond, scope_id, pos, mut
-				counter, mut pre, mut post)
-			c.rewrite_method_receivers_nested_body(mut code_ast, expr.body, mut counter)
+				pre, mut post)
+			c.rewrite_method_receivers_nested_body(mut code_ast, expr.body)
 			for elseif in expr.elseif {
 				c.rewrite_method_receivers_expr_rec(mut code_ast, elseif.cond, scope_id,
-					pos, mut counter, mut pre, mut post)
-				c.rewrite_method_receivers_nested_body(mut code_ast, elseif.body, mut
-					counter)
+					pos, mut pre, mut post)
+				c.rewrite_method_receivers_nested_body(mut code_ast, elseif.body)
 			}
 			if expr.else != ast.c_nothing {
-				c.rewrite_method_receivers_nested_body(mut code_ast, expr.else, mut counter)
+				c.rewrite_method_receivers_nested_body(mut code_ast, expr.else)
 			}
 		}
 		else {}
@@ -2358,7 +2359,7 @@ fn (mut c Cat) rewrite_method_receivers_expr_rec(mut code_ast ast.AST, expr_id a
 
 // rewrite_method_call rewrites a single method call receiver to match the first-param `refs()`.
 // See also: `rewrite_method_receivers`
-fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, expr ast.CallExpr, callee ast.MemberExpr, stmt_scope_id string, stmt_pos w.Pos, mut counter &int, mut pre []ast.StmtId, mut post []ast.StmtId) {
+fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, expr ast.CallExpr, callee ast.MemberExpr, stmt_scope_id string, stmt_pos w.Pos, mut pre []ast.StmtId, mut post []ast.StmtId) {
 	arg0_id := expr.args[0]
 	arg0 := code_ast.expr(arg0_id)
 	if arg0 is ast.ContextExpr {
@@ -2384,10 +2385,8 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 		if recv_refs == param_refs {
 			return
 		}
-		tmp_ident := '${c_tmp_method_recv_prefix}${counter}'
-		unsafe {
-			*counter += 1
-		}
+		tmp_ident := '${c_tmp_method_recv_prefix}${c.rewrite.method_recv_counter}'
+		c.rewrite.method_recv_counter++
 		recv_tmp_ident = tmp_ident
 		pre << ast_decl(mut code_ast, tmp_ident, arg0_id, stmt_scope_id, stmt_pos)
 		c.upsert_var(stmt_scope_id, tmp_ident, recv_type) or {

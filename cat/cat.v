@@ -81,6 +81,7 @@ struct RewriteState {
 mut:
 	in_passes           bool
 	is_comptime_compile bool
+	method_recv_counter int // avoid colliding temp vars for method receiver rewrites
 }
 
 fn (mut c Cat) push_comptime_state() {
