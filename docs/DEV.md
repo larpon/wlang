@@ -64,17 +64,6 @@ Last known bad commit is 13367881c061
 
 *sigh*
 
-## Fix excessive test outputs when vm_test.v fails:
-```
-1 heap_mem:
-nil
-2 heap_mem:
-7f5e7c1fe010
-nil
-1 heap_mem:
-... etc. ...
-```
-
 ## Formatter
 
 Try to remember that fixes to Expr/Stmt `pos`(itions) should maybe be fixed in the parser since error message underlines
