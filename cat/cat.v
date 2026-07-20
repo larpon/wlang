@@ -67,24 +67,28 @@ mut:
 	eval            ComptimeEval
 	layout          target.DataLayout
 	backend         w.Backend
-	reachable       map[string]bool // for reference tracking
-	const_keys      map[string]bool // for reference tracking
-	dep_locals      map[string]bool // for reference tracking
-	user_str_idents map[string]bool // magic `str` method defined in user code for type
-	pub_decls       map[string]bool // module symbol scope_id -> is_pub (foreign always false)
-	pub_scanned     map[string]bool // module scope_id -> "is the top level decl already scanned"
+	reachable       map[string]bool         // key: decl `<scope_id>.<ident>` -> reachable from a root (reference tracking)
+	const_keys      map[string]bool         // key: decl `<scope_id>.<ident>` -> is a constant (reference tracking)
+	dep_locals      map[string]bool         // key: fn param/local ident -> ignored as top-level dep (reference tracking)
+	user_str_idents map[string]bool         // key: receiver type ident -> magic `str` method defined in user code
+	pub_decls       map[string]bool         // key: decl `<scope_id>.<ident>` -> is_pub (`$foreign` always `false`)
+	pub_scanned     map[string]bool         // key: module scope_id -> top level decls already scanned
+	poly_templates  map[string]PolyTemplate // key: template decl `<scope_id>.<ident>` -> extracted `$T` fn template
 	//
-	comptime_rewritten_modules map[string]bool // modules already rewritten during comptime (`$run`/`$if`) compile(s)
+	comptime_rewritten_modules map[string]bool // key: module alias -> already rewritten during comptime (`$run`/`$if`) compile(s)
 	rewrite                    RewriteState
+	//
+	program_ast &ast.AST = unsafe { nil } // current program AST being finalized (for defaults/copy fallbacks)
 }
 
 struct RewriteState {
 mut:
-	in_passes           bool
-	is_comptime_compile bool
-	method_recv_counter int // avoid colliding temp vars for method receiver rewrites
-	desugar_counter     int // counter to avoid collisions with e.g. temp vars written in array and map desugaring
-	heap_counter        int // counter to avoid collisions with temp vars written in heap struct init desugaring
+	in_passes              bool
+	is_comptime_compile    bool
+	method_recv_counter    int  // avoid colliding temp vars for method receiver rewrites
+	desugar_counter        int  // counter to avoid collisions with e.g. temp vars written in array and map desugaring
+	heap_counter           int  // counter to avoid collisions with temp vars written in heap struct init desugaring
+	in_allocator_bootstrap bool // inside a `@[w_allocator_bootstrap]` fn body (heap desugar)
 }
 
 fn (mut c Cat) push_comptime_state() {
@@ -148,6 +152,12 @@ pub fn (mut c Cat) free() {
 // NOTE: it is strongly adviced that programmers handle any `code_ast.errors` after calling this method
 pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 	assert c.facts != unsafe { nil }
+	if code_ast.type == .program {
+		c.program_ast = unsafe { &code_ast }
+		defer(fn) {
+			c.program_ast = unsafe { nil }
+		}
+	}
 	$if trace_facts ? {
 		eprintln('${c.wtrace.indent('>')} cat ${@FN} stages ${config.stages}')
 	}
@@ -179,6 +189,11 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 	}
 
 	if config.stages.has(.resolve_types) {
+		// Templates merged in via `$load`/`$code` arrive after `prepare`
+		c.collect_poly_templates(mut code_ast)
+		if code_ast.has_errors() {
+			return
+		}
 		c.generate_str_methods(mut code_ast) or {
 			panic('(${@FILE_LINE}) generating `str()` methods failed: ${err.msg()}')
 		}
@@ -191,6 +206,10 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		}
 		c.resolve_fixed_array_sizes(mut code_ast)
 		c.resolve_types(mut code_ast)!
+		if code_ast.has_errors() {
+			return
+		}
+		c.bake_poly_calls(mut code_ast)!
 		if code_ast.has_errors() {
 			return
 		}
@@ -420,6 +439,12 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 	// 	code_ast.error('(${@FILE_LINE}) ${code_ast.type} "${code_ast.scope_id}" can not have sub-modules (YET?), only "${w.c_main_fn_scope}" can')
 	// }
 
+	// Polymorphic templates is collected before any other stage (their bodies are "special")...
+	c.collect_poly_templates(mut code_ast)
+	if code_ast.has_errors() {
+		return
+	}
+
 	mut pos_main := w.Pos{}
 	for stmt_id in code_ast.body {
 		stmt := code_ast.stmt(stmt_id)
@@ -590,6 +615,7 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 }
 
 fn (mut c Cat) fill_union_or_struct_init_defaults(mut code_ast ast.AST) {
+	// OPTIMIZE: the faster this method can go the better... it is called in many places...
 	mut facts := c.facts
 	for i := 1; i < code_ast.exprs.len; i++ {
 		expr := code_ast.exprs[i]
@@ -733,6 +759,19 @@ fn (mut c Cat) struct_field_default_value(mut code_ast ast.AST, struct_ident str
 		}
 		if found {
 			break
+		}
+	}
+	// The struct may be declared in the program while the init lives in a module (baked polymorphic fns)
+	if !found && c.program_ast != unsafe { nil } && c.program_ast.scope_id != code_ast.scope_id {
+		p_ast := c.program_ast
+		for sid in p_ast.body {
+			s := p_ast.stmt(sid)
+			if s is ast.UnionOrStructDeclStmt && s.ident == struct_ident
+				&& s.scope_id == struct_scope {
+				src_ast = *p_ast
+				found = true
+				break
+			}
 		}
 	}
 	if found && src_ast.scope_id != code_ast.scope_id {

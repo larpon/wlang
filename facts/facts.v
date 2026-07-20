@@ -980,6 +980,16 @@ pub fn (f &Facts) find_var_or_error(ident string, key ScopeKey, config FindConfi
 	}
 }
 
+// module_alias_for returns the module alias whose AST has scope id `ast_scope_id`.
+pub fn (f &Facts) module_alias_for(ast_scope_id string) ?string {
+	for alias, mod_ast in f.modules {
+		if mod_ast.scope_id == ast_scope_id {
+			return alias
+		}
+	}
+	return none
+}
+
 pub fn (mut f Facts) module_key(mod string) {
 	f.key.s.delete(1)
 	f.key.s.insert(1, mod)

@@ -2431,6 +2431,9 @@ pub fn stats_expr(code_ast &ast.AST, expr ast.Expr) Stats {
 		}
 		ast.FnExpr {
 			s.add(stats_stmt(code_ast, code_ast.stmt(expr.body)))
+			if expr.modify_body != ast.c_nothing {
+				s.add(stats_stmt(code_ast, code_ast.stmt(expr.modify_body)))
+			}
 		}
 		ast.InfixExpr {
 			if expr.operator.kind in [.key_in, .not_in]! {

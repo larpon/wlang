@@ -255,4 +255,12 @@ pub fn (a Allocator) reset() {
 	a.on_alloc(a.user_data, AllocatorMode.reset, 0, nil)
 }
 
+// new heap allocates `T` and returns a pointer to it. `a` defaults to `context.@allocator`.
+// The type `T` is passed explicitly. For example:
+//  `p := mem.new.<Point>()`
+//  `n := mem.new.<int>(arena.allocator())`
+pub fn new(a Allocator) &$T {
+	return &T{@allocator: a}
+}
+
 $load './arena.w'

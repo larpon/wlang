@@ -237,7 +237,16 @@ fn (f &Fmt) is_source_blank_before(index int) bool {
 // stmt_start_index ignores any leading `@[...]` attribute lines.
 fn (f &Fmt) stmt_start_index(a &AST, id StmtId) int {
 	stmt := a.stmt(id)
-	if stmt is UnionOrStructDeclStmt && !stmt.attributes.is_empty() {
+	mut has_attributes := false
+	if stmt is UnionOrStructDeclStmt {
+		has_attributes = !stmt.attributes.is_empty()
+	} else if stmt is DeclStmt {
+		value := a.expr(stmt.value)
+		if value is FnExpr {
+			has_attributes = !value.attributes.is_empty()
+		}
+	}
+	if has_attributes {
 		mut ls := f.line_start(stmt.pos.index)
 		for ls > 0 {
 			prev_start := f.line_start(ls - 1)
@@ -1312,10 +1321,18 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			} else {
 				''
 			}
+			mut targs := ''
+			if e.type_args.len > 0 {
+				mut tparts := []string{cap: e.type_args.len}
+				for ta in e.type_args {
+					tparts << f.type(a, ta)
+				}
+				targs = '.<${tparts.join(', ')}>'
+			}
 			if named_multiline != '' {
 				'${named_multiline}${or_str}'
 			} else {
-				'${f.expr(a, e.callee)}${args}${or_str}'
+				'${f.expr(a, e.callee)}${targs}${args}${or_str}'
 			}
 		}
 		IndexExpr {
@@ -1415,8 +1432,12 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 					body := f.walk(a, e.body).trim_right('\n')
 					'${attr}${pub_str}${sig}{\n${body}\n${outer_indents}}'
 				} else {
+					mut modify_str := ''
+					if e.modify_body != c_nothing {
+						modify_str = '\n${outer_indents}\$modify ${f.walk(a, e.modify_body).trim_left(' \t').trim_right('\n')}'
+					}
 					body := f.walk(a, e.body).trim_right('\n')
-					head := '${attr}${pub_str}fn${receiver}${captures}${ident}${params}${type_str}'
+					head := '${attr}${pub_str}fn${receiver}${captures}${ident}${params}${type_str}${modify_str}'
 					if body.trim_space() == '' {
 						'${head} {}'
 					} else {
@@ -1550,6 +1571,9 @@ pub fn (mut f Fmt) type(a &AST, type types.Type) string {
 		}
 		types.ResultType {
 			'!' + f.type(a, type.value_type)
+		}
+		types.TypeParam {
+			refs + '\$' + type.ident
 		}
 	}
 }

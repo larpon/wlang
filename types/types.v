@@ -32,12 +32,13 @@ pub type Type = Err
 	| FFILib
 	| OptionType
 	| ResultType
+	| TypeParam
 
 // refs returns the `&` (reference) depth of `t` - `T` is `0`, `&T` is `1`, `&&T` is `2`, etc.
 pub fn (t Type) refs() u8 {
 	return match t {
 		Err, TRef, Deferred, Nil, Void, Primitive, Array, FixedArray, FnType, Map, String, Rune,
-		Struct, Union, Enum, Alias, FFILib, OptionType, ResultType {
+		Struct, Union, Enum, Alias, FFILib, OptionType, ResultType, TypeParam {
 			t.refs
 		}
 	}
@@ -161,6 +162,12 @@ pub fn (t Type) with_refs(n u8) Type {
 				refs: n
 			})
 		}
+		TypeParam {
+			Type(TypeParam{
+				...t
+				refs: n
+			})
+		}
 	}
 }
 
@@ -188,7 +195,7 @@ pub:
 pub fn (t Type) ident(ido IdentOptions) string {
 	bare := match t {
 		Primitive, Nil, Void, Array, FixedArray, FnType, Map, String, Rune, Struct, Union, Enum,
-		Alias, Err, TRef, Deferred, FFILib, OptionType, ResultType {
+		Alias, Err, TRef, Deferred, FFILib, OptionType, ResultType, TypeParam {
 			t.ident()
 		}
 	}
@@ -208,7 +215,7 @@ pub fn (t Type) ident(ido IdentOptions) string {
 
 pub fn (t Type) debug() string {
 	bare := match t {
-		Primitive, Nil, Array, FixedArray, Map, String, Rune, Err, FFILib {
+		Primitive, Nil, Array, FixedArray, Map, String, Rune, Err, FFILib, TypeParam {
 			t.ident()
 		}
 		Void, FnType, Struct, Union, Enum, Alias, TRef, Deferred, OptionType, ResultType {
@@ -341,6 +348,9 @@ pub:
 pub fn (t Type) has_deferred(config HasDeferredConfig) bool {
 	return match t {
 		Deferred {
+			!config.fixed_array_only
+		}
+		TypeParam {
 			!config.fixed_array_only
 		}
 		Array {
@@ -730,6 +740,45 @@ pub fn (d Deferred) ident() string {
 
 pub fn (d Deferred) debug() string {
 	return 'deferred(${d.scope_id}.${d.ident})'
+}
+
+// TypeParam repesents a polymorphic parameter (`$T`) in a template fn signature
+pub struct TypeParam {
+pub mut:
+	ident string // "T"
+	refs  u8
+}
+
+pub fn (tp TypeParam) ident() string {
+	return '\$${tp.ident}'
+}
+
+// has_type_param returns `true` if `t` has a `TypeParam` anywhere in its tree.
+pub fn (t Type) has_type_param() bool {
+	return match t {
+		TypeParam {
+			true
+		}
+		Array, OptionType, ResultType {
+			t.value_type.has_type_param()
+		}
+		FixedArray {
+			t.value_type.has_type_param()
+		}
+		Map {
+			t.key_type.has_type_param() || t.value_type.has_type_param()
+		}
+		Alias {
+			t.target_type.has_type_param()
+		}
+		FnType {
+			rt_has := if rt := t.return_type { rt.has_type_param() } else { false }
+			rt_has || t.params.any(it.type.has_type_param())
+		}
+		else {
+			false
+		}
+	}
 }
 
 pub fn (e Err) ident() string {

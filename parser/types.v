@@ -73,7 +73,7 @@ pub fn (mut p Parser) fn_type() !types.FnType {
 		return_type = types.Type(types.OptionType{
 			value_type: inner
 		})
-	} else if p.cur().kind in [.ident, .key_fn, .amp]! {
+	} else if p.cur().kind in [.ident, .key_fn, .amp]! || p.at_type_param() {
 		return_type = p.type()
 	}
 
@@ -131,6 +131,14 @@ pub fn (mut p Parser) type() types.Type {
 		return types.Map{
 			key_type:   key_type
 			value_type: value_type
+		}
+	} else if p.at_type_param() {
+		// `$T` polymorphic type parameter (always a single uppercase ascii letter)
+		p.next() // consume `$`
+		tp_tok := p.cur()
+		p.next() // consume ident
+		return types.TypeParam{
+			ident: tp_tok.lexeme
 		}
 	}
 	mut primitive_type := w.Type.unknown
@@ -197,6 +205,16 @@ pub fn (mut p Parser) type() types.Type {
 		type: primitive_type
 		// TODO: size
 	}
+}
+
+// at_type_param returns `true` when the parser is at a `$T` polymorphic type parameter
+// (a `$` followed by a single uppercase ascii letter).
+pub fn (mut p Parser) at_type_param() bool {
+	if p.cur().kind != .dollar || p.peek(1).kind != .ident {
+		return false
+	}
+	lex := p.peek(1).lexeme
+	return lex.len == 1 && lex[0].is_capital()
 }
 
 // check_array_value_type returns a `types.Err` if `value_type` is not a valid array element type

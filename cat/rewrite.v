@@ -1450,12 +1450,15 @@ fn (mut c Cat) try_rewrite_heap_decl(mut code_ast ast.AST, stmt_id ast.StmtId, s
 		if expr.body != ast.c_nothing {
 			fn_body_stmt := code_ast.stmt(expr.body)
 			if fn_body_stmt is ast.BlockStmt {
+				saved_bootstrap := c.rewrite.in_allocator_bootstrap
+				c.rewrite.in_allocator_bootstrap = expr.attributes.has(w.c_attr_w_allocator_bootstrap)
 				mut fn_body := fn_body_stmt.body.clone()
 				c.rewrite_heap_struct_stmts(mut code_ast, mut fn_body)
 				code_ast.set_stmt(expr.body, ast.BlockStmt{
 					...fn_body_stmt
 					body: fn_body
 				})
+				c.rewrite.in_allocator_bootstrap = saved_bootstrap
 			}
 		}
 		return [stmt_id]
@@ -1467,7 +1470,8 @@ fn (mut c Cat) try_rewrite_heap_decl(mut code_ast ast.AST, stmt_id ast.StmtId, s
 			if right is ast.UnionOrStructInitExpr {
 				c.facts.stats.desugar.heap_init_expr--
 				// The C backend heap allocate `&T{...}` via `context` allocator unless a comptime compile (VM needs the `__heap_alloc` desugar)
-				if c.backend == .c && !c.rewrite.is_comptime_compile {
+				if c.backend == .c && !c.rewrite.is_comptime_compile
+					&& !w.is_primitive_type_ident(right.type_ident) {
 					return [stmt_id]
 				}
 				return c.desugar_heap_init(mut code_ast, stmt_id, stmt, expr, right)
@@ -1512,12 +1516,14 @@ fn (mut c Cat) try_rewrite_heap_assign(mut code_ast ast.AST, stmt_id ast.StmtId,
 	if inner !is ast.UnionOrStructInitExpr {
 		return [stmt_id]
 	}
+	init0 := inner as ast.UnionOrStructInitExpr
 	c.facts.stats.desugar.heap_init_expr--
 	// The C backend heap allocate `&T{...}` via `context` allocator unless a comptime compile (VM needs the `__heap_alloc` desugar)
-	if c.backend == .c && !c.rewrite.is_comptime_compile {
+	if c.backend == .c && !c.rewrite.is_comptime_compile
+		&& !w.is_primitive_type_ident(init0.type_ident) {
 		return [stmt_id]
 	}
-	init := inner as ast.UnionOrStructInitExpr
+	init := init0
 	left_expr := code_ast.expr(expr.left)
 	if left_expr !is ast.IdentExpr {
 		return [stmt_id]
@@ -1540,17 +1546,25 @@ fn (mut c Cat) try_rewrite_heap_assign(mut code_ast ast.AST, stmt_id ast.StmtId,
 
 // desugar_heap_alloc_stmts builds `__heap_N := &T(__heap_alloc(SIZE))` + `*__heap_N = T{...}` so type allocation is done by `context.@allocator`.
 fn (mut c Cat) desugar_heap_alloc_stmts(mut code_ast ast.AST, struct_ident string, init ast.ExprId, scope_id string, pos w.Pos) ?(string, []ast.StmtId) {
-	_, scope_def := c.facts.find_type_or_error(struct_ident, ScopeKey.from_id(scope_id)) or {
-		return none
+	// `&T{}` from `mem.new` could be a primitive element type...
+	is_primitive := w.is_primitive_type_ident(struct_ident)
+	mut ptr_type := types.Type(types.c_type_void)
+	if is_primitive {
+		prim := w.Type.from(struct_ident) or { return none }
+		ptr_type = types.primitive(prim).as_type().with_refs(1)
+	} else {
+		_, scope_def := c.facts.find_type_or_error(struct_ident, ScopeKey.from_id(scope_id)) or {
+			return none
+		}
+		ptr_type = types.TRef{
+			scope_id: scope_def.name
+			ident:    struct_ident
+			refs:     1
+		}
 	}
 	tmp_ident := '${c_tmp_heap_prefix}${c.rewrite.heap_counter}'
 	c.rewrite.heap_counter++
-	ptr_type := types.TRef{
-		scope_id: scope_def.name
-		ident:    struct_ident
-		refs:     1
-	}
-	// Handle semi-magic `@allocator:` init field
+	// Hanlde semi-magic `@allocator:` init field
 	mut user_alloc := ast.ExprId(ast.c_nothing)
 	init_expr := code_ast.expr(init)
 	if init_expr is ast.UnionOrStructInitExpr {
@@ -1562,19 +1576,20 @@ fn (mut c Cat) desugar_heap_alloc_stmts(mut code_ast ast.AST, struct_ident strin
 		}
 	}
 	mut result := []ast.StmtId{cap: 3}
-	if scope_id == w.c_mem_scope_id || scope_id.starts_with('${w.c_mem_scope_id}.') {
+	// NOTE: `@[w_allocator_bootstrap]` fns are W allocator machinery.
+	// Currently heap inits must *not* go through `__heap_alloc`/`context.@allocator` (a stack value + `&` is used instead)
+	if c.rewrite.in_allocator_bootstrap {
 		if user_alloc != ast.c_nothing {
-			c.error_type(mut code_ast, '`${w.c_at_allocator_key}:` is not supported in `${w.c_mem_module}` module heap inits',
+			c.error_type(mut code_ast, '`${w.c_at_allocator_key}:` is not supported in `@[${w.c_attr_w_allocator_bootstrap}]` fn heap inits',
 				pos: pos
 			)
 		}
 		val_ident := '${c_tmp_heap_prefix}${c.rewrite.heap_counter}'
 		c.rewrite.heap_counter++
 		result << ast_decl(mut code_ast, val_ident, init, scope_id, pos)
-		c.upsert_var(scope_id, val_ident, types.TRef{
-			scope_id: scope_def.name
-			ident:    struct_ident
-		}) or { c.error_type(mut code_ast, err.msg(), pos: pos) }
+		c.upsert_var(scope_id, val_ident, ptr_type.with_refs(0)) or {
+			c.error_type(mut code_ast, err.msg(), pos: pos)
+		}
 		addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast, val_ident, scope_id,
 			pos), pos)
 		result << ast_decl(mut code_ast, tmp_ident, addr_of, scope_id, pos)
@@ -1583,7 +1598,7 @@ fn (mut c Cat) desugar_heap_alloc_stmts(mut code_ast ast.AST, struct_ident strin
 		}
 		return tmp_ident, result
 	}
-	// `__heap_alloc` need `context.@allocator` for default behavior, thus program needs `context`
+	// `__heap_alloc` need `context.@allocator` for default behavior so program needs `context`
 	c.facts.code.has_context = true
 	size_lit := ast_literal(mut code_ast, .integer, '${bc.c_sizeof_value}', pos)
 	// `__heap_alloc` takes a trailing `mem.Allocator` so here we pass the `@allocator:` value or a default `Allocator{}`...
@@ -1605,7 +1620,13 @@ fn (mut c Cat) desugar_heap_alloc_stmts(mut code_ast ast.AST, struct_ident strin
 	}
 	deref := ast_value_deref(mut code_ast, ast_ident(mut code_ast, tmp_ident, scope_id,
 		pos), pos)
-	assign := ast_assign(mut code_ast, deref, init, pos)
+	mut assign_rhs := init
+	if is_primitive {
+		assign_rhs = ast.type_default_value_expr(mut code_ast, ptr_type.with_refs(0),
+			scope_id)
+		code_ast.delete_expr(init)
+	}
+	assign := ast_assign(mut code_ast, deref, assign_rhs, pos)
 	result << ast_expr_stmt(mut code_ast, assign, pos)
 	return tmp_ident, result
 }
@@ -1628,12 +1649,13 @@ fn (mut c Cat) try_rewrite_heap_return(mut code_ast ast.AST, stmt_id ast.StmtId,
 	if inner !is ast.UnionOrStructInitExpr {
 		return [stmt_id]
 	}
+	init := inner as ast.UnionOrStructInitExpr
 	c.facts.stats.desugar.heap_init_expr--
 	// The C backend heap allocate `&T{...}` via `context` allocator unless a comptime compile (VM needs the `__heap_alloc` desugar)
-	if c.backend == .c && !c.rewrite.is_comptime_compile {
+	if c.backend == .c && !c.rewrite.is_comptime_compile
+		&& !w.is_primitive_type_ident(init.type_ident) {
 		return [stmt_id]
 	}
-	init := inner as ast.UnionOrStructInitExpr
 	pos := stmt.pos
 	scope_id := init.origin_scope_id
 	tmp_ident, mut result := c.desugar_heap_alloc_stmts(mut code_ast, init.type_ident,

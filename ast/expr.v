@@ -711,6 +711,20 @@ pub mut:
 	return_type  ?types.Type
 	foreign      ?Foreign
 	attributes   [4]Attribute
+	modify_body  StmtId = c_nothing // `$modify { ... }` block between signature and body (polymorphic fns only)
+}
+
+// is_polymorphic returns `true` if any parameter or return type is a `$T` type parameter.
+pub fn (fe &FnExpr) is_polymorphic() bool {
+	for param in fe.params {
+		if param.type.has_type_param() {
+			return true
+		}
+	}
+	if rt := fe.return_type {
+		return rt.has_type_param()
+	}
+	return false
 }
 
 // `nil` / `none`
@@ -807,8 +821,9 @@ pub mut:
 	args                 []ExprId
 	scope_id             string // the scope id of the call *itself* e.g. `global.main` (if called in script with no main()) or `global.main.main` (if called inside a function called `main`)
 	or_block             StmtId = c_nothing // `or { ... }`
-	propagate            bool // `f()!` / `f()?` bubble error/none up
-	is_receiver_injected bool // `true` if method receiver is in `args[0]` (set by the CAT)
+	propagate            bool         // `f()!` / `f()?` bubble error/none up
+	is_receiver_injected bool         // `true` if method receiver is in `args[0]` (set by the CAT)
+	type_args            []types.Type // explicit `.<T, ...>` type arguments
 }
 
 // end_pos returns the pos of the last argument if any, otherwise the call's own pos.

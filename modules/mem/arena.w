@@ -156,6 +156,7 @@ pub fn (ar &Arena) free() {
 
 c_temp_arena_cap :u64: 1048576 // 1 MiB
 
+@[w_allocator_bootstrap]
 pub fn new_temp_arena() &Arena {
 	$if @backend.c {
 		// 128 is a fixed upper bound on the 8-field `Arena` struct (at most 104 bytes)

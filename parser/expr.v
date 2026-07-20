@@ -801,6 +801,11 @@ fn (p &Parser) scan_receiver_type(idx int) (token.Token, int, bool) {
 	for tok.kind == .amp {
 		tok, i = p.peek_over(1, i)
 	}
+	if tok.kind == .dollar {
+		// `$T` polymorphic receiver
+		tok, i = p.peek_over(1, i)
+		return tok, i, tok.kind == .ident
+	}
 	if tok.kind == .hash {
 		// Map `#[K]V`: skip `#`, scan the `[K]` brackets then the value type
 		tok, i = p.peek_over(1, i) // `#` -> `[`
@@ -1047,7 +1052,7 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		return_type = types.Type(types.OptionType{
 			value_type: inner
 		})
-	} else if p.cur().kind in [.ident, .key_fn, .amp, .lsbr]! {
+	} else if p.cur().kind in [.ident, .key_fn, .amp, .lsbr]! || p.at_type_param() {
 		return_type = p.type()
 	}
 
@@ -1062,6 +1067,14 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 			is_method: is_method
 			params:    parameters
 		}))
+	}
+
+	// `$modify { ... }` block between fn signature and fn body (NOTE: polymorphic fns ONLY)
+	mut modify_body := ast.StmtId(ast.c_nothing)
+	if p.at_combined_ident(.dollar, 'modify') {
+		p.next() // consume `$`
+		p.next() // consume `modify`
+		modify_body = p.block_stmt()
 	}
 
 	// Check for trailing `$foreign <ident>`.
@@ -1146,6 +1159,7 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		params:       parameters
 		body:         body
 		return_type:  return_type
+		modify_body:  modify_body
 	})
 }
 
@@ -1163,6 +1177,10 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 		return p.error_expr('(${@FILE_LINE}) could not parse member access expression: ${err.msg()}',
 			pos: start_pos
 		)
+	}
+	// `.<T, ...>(...)` explicit type arguments for a polymorphic call
+	if p.cur().kind == .lt {
+		return p.finish_type_args_call(start_pos, left)
 	}
 	// `.@<ident>` member access (e.g. `context.@allocator`)
 	is_at := p.cur().kind == .at && p.peek(1).kind == .ident
@@ -1193,6 +1211,41 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 		scope_id: p.facts.cur_scope_id()
 	}
 	return p.ast.make_expr(member_expr)
+}
+
+// finish_type_args_call parses `<callee>.<T, ...>(<args>)` explicit type arguments for a polymorphic function call (e.g. `mem.new.<int>()`).
+fn (mut p Parser) finish_type_args_call(start_pos w.Pos, callee ast.ExprId) ast.ExprId {
+	p.expect(.lt) or {
+		return p.error_expr('(${@FILE_LINE}) could not parse type argument list: ${err.msg()}',
+			pos: start_pos
+		)
+	}
+	mut type_args := []types.Type{}
+	for !p.done() {
+		type_args << p.type()
+		if p.match(.comma) {
+			continue
+		}
+		break
+	}
+	p.expect(.gt) or {
+		return p.error_expr('(${@FILE_LINE}) expected ">" closing the `.<...>` type argument list: ${err.msg()}',
+			pos: start_pos.extend(p.cur().pos())
+		)
+	}
+	p.expect(.lpar) or {
+		return p.error_expr('(${@FILE_LINE}) expected "(" after `.<...>` type argument list (only calls take explicit type arguments): ${err.msg()}',
+			pos: start_pos.extend(p.cur().pos())
+		)
+	}
+	call_id := finish_call(mut p, start_pos, callee)
+	call := p.ast.expr(call_id)
+	if call is ast.CallExpr {
+		mut ce := call
+		ce.type_args = type_args
+		p.ast.set_expr(call_id, ce)
+	}
+	return call_id
 }
 
 // union_or_struct_init_expr parses `<ident>{ f1: <expr>, f2: ... }` or `<mod>.<ident>{ ... }`.

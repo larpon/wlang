@@ -1049,6 +1049,56 @@ You can also set flags through the `WFLAGS` environment variable:
 WFLAGS="-d debug" cmd/wlang run file.w
 ```
 
+## Polymorphic types
+
+Functions and methods can take polymorphic parameters.
+A `$T` in the signature (a `$` followed by a single uppercase ASCII letter) is inferred from the call's argument types:
+
+```w
+fn max(a $T, b $T) $T {
+	return if a > b { a } else { b }
+}
+
+max(1, 2)       // T inferred = int
+max(1.0, 2.0)   // T inferred = f64
+max('a', 'b')   // T inferred = string
+```
+
+The compiler "bakes" one concrete copy of the function or method *per used type* at compile time.
+In the **body** the parameter is referenced *without* the `$` (just `T`), e.g. `$sizeof(T)` or `&T(ptr)`.
+
+When there is *nothing* to infer from (for example `fn f() $T`), pass the type explicitly with `.<...>` before
+the `()` call:
+
+```w
+p := mem.new.<Point>()                  // &Point, fields defaulted, from context.@allocator
+n := mem.new.<int>(arena.allocator())   // &int on the arena
+```
+
+Constraints are duck-typed by default. For *explicit* constraints, a `$modify { ... }` block
+between the signature and the body runs at compile time and should return a `bool` value:
+* `false` rejects the instantiation (use `$error('...')` for setting a message)
+* `true` accepts the instantiation
+* and `T = <type>` reassigns a parameter type:
+
+```w
+fn sum(xs []$T) $T
+$modify {
+	ti := $typeof(T)
+	if ti.kind != .primitive {
+		$error('sum requires a primitive element type')
+		return false
+	}
+	return true
+} {
+	s := xs[0]
+	for i in 1..xs.len {
+		s = s + xs[i]
+	}
+	return s
+}
+```
+
 ## Calling C functions (FFI)
 
 W can call functions in C libraries:

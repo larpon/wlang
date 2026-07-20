@@ -1379,10 +1379,10 @@ fn (mut c Cat) infer_array_elem_type(mut code_ast ast.AST, expr ast.ArrayInitExp
 	return c.resolve_type(inferred, scope_key).default_type()
 }
 
-// inject_method_receivers walks the AST and, for `obj.method(args)` calls,
-// inserts `obj` as the first argument.
+// inject_method_receivers walks the AST and, for `obj.method(args)` calls, inserts `obj` as the first argument.
 // Also normalizes `UnionOrStructInitExpr.is_union` from registered facts.
 pub fn (mut c Cat) inject_method_receivers(mut code_ast ast.AST, body []ast.StmtId) {
+	// OPTIMIZE: the faster this method can go the better... it is called in many places...
 	for stmt_id in body {
 		stmt := code_ast.stmt(stmt_id)
 		match stmt {

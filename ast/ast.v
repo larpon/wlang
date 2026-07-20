@@ -224,7 +224,8 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 		FnExpr {
 			Expr(FnExpr{
 				...e
-				body: e.body.offset(stmt_off)
+				body:        e.body.offset(stmt_off)
+				modify_body: e.modify_body.offset(stmt_off)
 			})
 		}
 		CompTimeExpr {
@@ -452,6 +453,7 @@ pub fn (mut a AST) delete_expr(id ExprId) {
 		}
 		FnExpr {
 			a.delete_stmt(expr.body)
+			a.delete_stmt(expr.modify_body)
 		}
 		IfExpr {
 			a.delete_expr(expr.match_expr)
@@ -673,7 +675,8 @@ pub fn (mut a AST) copy_expr_from(src &AST, src_id ExprId) ExprId {
 		FnExpr {
 			a.make_expr(FnExpr{
 				...expr
-				body: a.copy_stmt_from(src, expr.body)
+				body:        a.copy_stmt_from(src, expr.body)
+				modify_body: a.copy_stmt_from(src, expr.modify_body)
 			})
 		}
 		IfExpr {

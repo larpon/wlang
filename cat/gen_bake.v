@@ -1,0 +1,1107 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+module cat
+
+import w
+import w.ast
+import w.facts as _ { ScopeKey }
+import w.types
+
+pub struct PolyTemplate {
+pub mut:
+	ident      string
+	scope_id   string // defining scope of the DeclStmt (e.g. `global`, `global.mem`)
+	origin_id  string // scope_id of the AST the template was declared in
+	body_index int    // (top-level) body index template had (baked copies replace these)
+	is_pub     bool
+	is_method  bool
+	src        ast.AST           // private AST holding the copied template subtree
+	decl_id    ast.StmtId        // the DeclStmt inside `src`
+	baked      map[string]string // bind key -> mangled ident (instantiation cache)
+}
+
+// PendingModify is a `$modify` block queued for evaluation after the bake pass.
+struct PendingModify {
+	fqi         string // template fqi (error text)
+	mangled     string
+	scope_id    string // scope the baked instance was registered in
+	ast_alias   string // module alias owning the baked instance ('' = the finalized AST itself)
+	modify_body ast.StmtId
+	pos         w.Pos // instantiating call site
+	error_msg   string
+}
+
+// collect_poly_templates extracts every top-level polymorphic fn declaration in `code_ast` into `c.poly_templates` and
+// deletes the original nodes (+ stats are subtracted).
+fn (mut c Cat) collect_poly_templates(mut code_ast ast.AST) {
+	mut new_body := []ast.StmtId{cap: code_ast.body.len}
+	mut extracted := false
+	for stmt_id in code_ast.body {
+		stmt := code_ast.stmt(stmt_id)
+		mut is_template := false
+		if stmt is ast.DeclStmt {
+			value := code_ast.expr(stmt.value)
+			if value is ast.FnExpr && (value as ast.FnExpr).is_polymorphic() {
+				is_template = true
+				extracted = true
+				fn_expr := value as ast.FnExpr
+				fqi := '${stmt.scope_id}.${stmt.ident}'
+				if fqi in c.poly_templates {
+					code_ast.errors << w.make_error(.cat, 'polymorphic function "${stmt.ident}" is declared more than once',
+						pos: stmt.pos
+					)
+					continue
+				}
+				mut t_ast := ast.AST{}
+				t_ast.init_pools()
+				t_ast.scope_id = code_ast.scope_id
+				decl_id := t_ast.copy_stmt_from(&code_ast, stmt_id)
+				c.poly_templates[fqi] = PolyTemplate{
+					ident:      stmt.ident
+					scope_id:   stmt.scope_id
+					origin_id:  code_ast.scope_id
+					body_index: new_body.len
+					is_pub:     stmt.is_pub
+					is_method:  fn_expr.is_method
+					src:        t_ast
+					decl_id:    decl_id
+				}
+				c.comptime_delete_stmt(mut code_ast, stmt_id)
+			}
+		}
+		if !is_template {
+			new_body << stmt_id
+		}
+	}
+	if extracted {
+		code_ast.body = new_body
+	}
+}
+
+// bake_poly_calls locate *calls* to polymorphic templates, "bakes" a concrete copy per type and rewrites each call site.
+fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
+	if c.poly_templates.len == 0 {
+		return
+	}
+	mut pending := []PendingModify{}
+	mut baked_any := false
+	// NOTE: pool grows during baking so new exprs (from baked bodies) are scanned too so templates calling templates *should*
+	// resolve in the same pass...
+	for i := 1; i < code_ast.exprs.len; i++ {
+		expr := code_ast.exprs[i]
+		if expr is ast.CallExpr {
+			baked := c.bake_call_site(mut code_ast, ast.ExprId(u32(i)), expr, mut pending) or {
+				code_ast.errors << w.make_error(.cat, err.msg(), pos: expr.pos)
+				return
+			}
+			baked_any = baked_any || baked
+		}
+	}
+	if baked_any {
+		// polymorphic calls can be typed now
+		c.resolve_types_in(mut code_ast, code_ast.body, ScopeKey.from_id(code_ast.scope_id))!
+		// Method call sites resolved by the bake need their receivers injected
+		c.inject_method_receivers(mut code_ast, code_ast.body)
+		c.fill_union_or_struct_init_defaults(mut code_ast)
+	}
+	for pm in pending {
+		if pm.ast_alias == '' {
+			c.bake_eval_modify(mut code_ast, pm) or {
+				code_ast.errors << w.make_error(.cat, err.msg(), pos: pm.pos)
+				return
+			}
+			continue
+		}
+		mut mod_ast := c.facts.modules[pm.ast_alias] or { continue }
+		saved_stats := c.facts.stats
+		c.facts.stats = c.facts.ast_stats[pm.ast_alias]
+		mut eval_err := ''
+		c.bake_eval_modify(mut mod_ast, pm) or { eval_err = err.msg() }
+		c.facts.ast_stats[pm.ast_alias] = c.facts.stats
+		c.facts.stats = saved_stats
+		c.facts.modules[pm.ast_alias] = mod_ast
+		if eval_err != '' {
+			code_ast.errors << w.make_error(.cat, eval_err, pos: pm.pos)
+			return
+		}
+	}
+}
+
+fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast.CallExpr, mut pending []PendingModify) !bool {
+	fqi := c.bake_find_template(code_ast, call) or { return false }
+	tmpl := c.poly_templates[fqi] or { return false }
+	decl := tmpl.src.stmt(tmpl.decl_id) as ast.DeclStmt
+	fn_expr := tmpl.src.expr(decl.value) as ast.FnExpr
+
+	call_key := ScopeKey.from_id(call.scope_id)
+	param_order := bake_type_param_order(fn_expr)
+	mut bindings := map[string]types.Type{}
+
+	if call.type_args.len > 0 {
+		if call.type_args.len > param_order.len {
+			return error('too many type arguments for polymorphic function "${tmpl.ident}": got ${call.type_args.len}, it has ${param_order.len} type parameter(s)')
+		}
+		for j, ta in call.type_args {
+			bindings[param_order[j]] = c.bake_concrete(ta, call_key)
+		}
+	}
+
+	// Infer (remaining?) parameters from the call's argument types
+	mut params := fn_expr.params.clone()
+	mut args := call.args.clone()
+	if tmpl.is_method {
+		callee := code_ast.expr(call.callee)
+		if callee is ast.MemberExpr && !call.is_receiver_injected {
+			args.insert(0, callee.left)
+		}
+	}
+	for j, param in params {
+		if j >= args.len {
+			break
+		}
+		if !param.type.has_type_param() {
+			continue
+		}
+		arg_type := c.infer_type_from_expr(code_ast, call_key, code_ast.expr(args[j])) or {
+			return error('cannot infer type of argument ${j + 1} in call to polymorphic function "${tmpl.ident}": ${err.msg()}')
+		}
+		concrete := c.bake_concrete(arg_type, call_key)
+		if !c.bake_unify(param.type, concrete, mut bindings) {
+			return error('cannot bind type parameter of "${tmpl.ident}": argument ${j + 1} type `${concrete.debug()}` does not match parameter type `${param.type.ident()}`')
+		}
+	}
+	for name in param_order {
+		if name !in bindings {
+			return error('type parameter `\$${name}` of polymorphic function "${tmpl.ident}" could not be inferred, pass it explicitly via `${tmpl.ident}.<...>(...)`')
+		}
+	}
+
+	// NOTE: `$modify` may statically reassign type parameters before the body is baked
+	mut error_msg := ''
+	if fn_expr.modify_body != ast.c_nothing {
+		c.bake_apply_modify_reassignments(tmpl.src, fn_expr.modify_body, mut bindings,
+			call_key)
+	}
+
+	if tmpl.is_method {
+		recv_bound := bake_subst_type(params[0].type, bindings)
+		base := c.facts.resolve_type(recv_bound.with_refs(0), ScopeKey.from_id(tmpl.scope_id),
+			ptr:   false
+			alias: true
+		)
+		if base !is types.Struct && base !is types.Union {
+			return error('cannot bake method "${tmpl.ident}" on receiver type `${recv_bound.ident()}`: methods require a struct or union receiver')
+		}
+	}
+
+	mut tinfos := map[string]TInfo{}
+	for name, bound in bindings {
+		resolved := c.facts.resolve_type(bound, call_key, ptr: false, alias: true)
+		ti := c.typeinfo_from_type(code_ast, resolved, []) or { continue }
+		tinfos[name] = ti
+	}
+
+	mut bind_key := ''
+	for name in param_order {
+		bind_key += '|${bindings[name] or { types.c_type_void }.ident()}'
+	}
+	mut mangled := tmpl.baked[bind_key] or { '' }
+	if mangled == '' {
+		mangled = bake_mangle(tmpl.ident, param_order, bindings)
+		mut mut_tmpl := c.poly_templates[fqi] or { return false }
+		mut_tmpl.baked[bind_key] = mangled
+		c.poly_templates[fqi] = mut_tmpl
+		mut modify_id := ast.StmtId(ast.c_nothing)
+		mut ast_alias := ''
+		if tmpl.origin_id == code_ast.scope_id {
+			modify_id = c.bake_instantiate(mut code_ast, mut_tmpl, mangled, bindings,
+				tinfos, call.pos)!
+			if modify_id != ast.c_nothing {
+				c.bake_resolve_comptime_stmt(mut code_ast, modify_id, tinfos)!
+			}
+		} else {
+			ast_alias = c.facts.module_alias_for(tmpl.origin_id) or {
+				return error('cannot find the module AST owning polymorphic function "${fqi}"')
+			}
+			ast_alias0 := ast_alias
+			mut mod_ast := c.facts.modules[ast_alias] or {
+				return error('cannot find module "${ast_alias}" for polymorphic function "${fqi}"')
+			}
+			saved_stats := c.facts.stats
+			c.facts.stats = c.facts.ast_stats[ast_alias]
+			mut inst_err := ''
+			modify_id = c.bake_instantiate(mut mod_ast, mut_tmpl, mangled, bindings, tinfos,
+				call.pos) or {
+				inst_err = err.msg()
+				ast.StmtId(ast.c_nothing)
+			}
+			c.facts.ast_stats[ast_alias] = c.facts.stats
+			c.facts.stats = saved_stats
+			if inst_err == '' && modify_id != ast.c_nothing {
+				// NOTE: Evaluate `$modify` on the *finalized* AST, not inside the module
+				prog_modify := code_ast.copy_stmt_from(&mod_ast, modify_id)
+				c.facts.stats.add(stats(&code_ast, ast.Node(prog_modify)))
+				c.bake_resolve_comptime_stmt(mut code_ast, prog_modify, tinfos)!
+				saved_mod_stats := c.facts.stats
+				c.facts.stats = c.facts.ast_stats[ast_alias]
+				c.comptime_delete_stmt(mut mod_ast, modify_id)
+				c.facts.ast_stats[ast_alias] = c.facts.stats
+				c.facts.stats = saved_mod_stats
+				modify_id = prog_modify
+				ast_alias = ''
+			}
+			c.facts.modules[ast_alias0] = mod_ast
+			if inst_err != '' {
+				return error(inst_err)
+			}
+		}
+		if modify_id != ast.c_nothing {
+			pending << PendingModify{
+				fqi:         fqi
+				mangled:     mangled
+				scope_id:    tmpl.scope_id
+				ast_alias:   ast_alias
+				modify_body: modify_id
+				pos:         call.pos
+				error_msg:   error_msg
+			}
+		}
+	}
+
+	mut new_call := code_ast.expr(call_id) as ast.CallExpr
+	new_call.type_args = []
+	callee := code_ast.expr(new_call.callee)
+	if callee is ast.IdentExpr {
+		mut ie := callee
+		ie.value = mangled
+		code_ast.set_expr(new_call.callee, ie)
+	} else if callee is ast.MemberExpr {
+		mut me := callee
+		me.ident = mangled
+		code_ast.set_expr(new_call.callee, me)
+	}
+	code_ast.set_expr(call_id, new_call)
+	return true
+}
+
+// bake_find_template returns the template fqi for `call`s callee, or `none`.
+fn (c &Cat) bake_find_template(code_ast &ast.AST, call ast.CallExpr) ?string {
+	callee := code_ast.expr(call.callee)
+	if callee is ast.IdentExpr {
+		sid := if callee.scope_id != '' { callee.scope_id } else { call.scope_id }
+		mut key := ScopeKey.from_id(sid)
+		for {
+			probe := '${key.id()}.${callee.value}'
+			if probe in c.poly_templates {
+				return probe
+			}
+			if key.len() == 0 {
+				break
+			}
+			key.pop()
+		}
+	} else if callee is ast.MemberExpr {
+		left := code_ast.expr(callee.left)
+		if left is ast.IdentExpr {
+			if module_ast := c.facts.modules[left.value] {
+				probe := '${module_ast.scope_id}.${callee.ident}'
+				if probe in c.poly_templates {
+					return probe
+				}
+			}
+		}
+		// method template `<expr>.<ident>()`
+		mut key := ScopeKey.from_id(call.scope_id)
+		for {
+			probe := '${key.id()}.${callee.ident}'
+			if tmpl := c.poly_templates[probe] {
+				if tmpl.is_method {
+					return probe
+				}
+			}
+			if key.len() == 0 {
+				break
+			}
+			key.pop()
+		}
+	}
+	return none
+}
+
+// bake_type_param_order returns the order of (distinct) `$T` names of `fn_expr` template signature.
+fn bake_type_param_order(fn_expr ast.FnExpr) []string {
+	mut order := []string{}
+	for param in fn_expr.params {
+		bake_collect_type_params(param.type, mut order)
+	}
+	if rt := fn_expr.return_type {
+		bake_collect_type_params(rt, mut order)
+	}
+	return order
+}
+
+fn bake_collect_type_params(t types.Type, mut order []string) {
+	match t {
+		types.TypeParam {
+			if t.ident !in order {
+				order << t.ident
+			}
+		}
+		types.Array, types.FixedArray, types.OptionType, types.ResultType {
+			bake_collect_type_params(t.value_type, mut order)
+		}
+		types.Map {
+			bake_collect_type_params(t.key_type, mut order)
+			bake_collect_type_params(t.value_type, mut order)
+		}
+		types.FnType {
+			for p in t.params {
+				bake_collect_type_params(p.type, mut order)
+			}
+			if rt := t.return_type {
+				bake_collect_type_params(rt, mut order)
+			}
+		}
+		else {}
+	}
+}
+
+// bake_concrete resolves `t` to its typed, non-deferred form as "seen" from `key`.
+fn (c &Cat) bake_concrete(t types.Type, key ScopeKey) types.Type {
+	return c.resolve_type(t, key).default_type()
+}
+
+// bake_unify binds all `$T` parameters in `param` to the concrete `arg` type.
+fn (c &Cat) bake_unify(param types.Type, arg types.Type, mut bindings map[string]types.Type) bool {
+	if !param.has_type_param() {
+		return true
+	}
+	if param is types.TypeParam {
+		if arg.refs() < param.refs {
+			return false
+		}
+		bound := arg.with_refs(arg.refs() - param.refs).default_type()
+		if existing := bindings[param.ident] {
+			return existing.ident() == bound.ident()
+		}
+		bindings[param.ident] = bound
+		return true
+	}
+	match param {
+		types.Array {
+			if arg is types.Array {
+				return c.bake_unify(param.value_type, arg.value_type, mut bindings)
+			}
+		}
+		types.FixedArray {
+			if arg is types.FixedArray {
+				return c.bake_unify(param.value_type, arg.value_type, mut bindings)
+			}
+		}
+		types.Map {
+			if arg is types.Map {
+				return c.bake_unify(param.key_type, arg.key_type, mut bindings)
+					&& c.bake_unify(param.value_type, arg.value_type, mut bindings)
+			}
+		}
+		types.OptionType {
+			if arg is types.OptionType {
+				return c.bake_unify(param.value_type, arg.value_type, mut bindings)
+			}
+		}
+		types.ResultType {
+			if arg is types.ResultType {
+				return c.bake_unify(param.value_type, arg.value_type, mut bindings)
+			}
+		}
+		types.FnType {
+			if arg is types.FnType {
+				if param.params.len != arg.params.len {
+					return false
+				}
+				for j, pp in param.params {
+					if !c.bake_unify(pp.type, arg.params[j].type, mut bindings) {
+						return false
+					}
+				}
+				if prt := param.return_type {
+					if art := arg.return_type {
+						return c.bake_unify(prt, art, mut bindings)
+					}
+					return false
+				}
+				return true
+			}
+		}
+		else {}
+	}
+	return false
+}
+
+// bake_mangle ensures a C identifier safe instance name, e.g. `max_int`, `new_ref_Point`.
+fn bake_mangle(ident string, order []string, bindings map[string]types.Type) string {
+	mut out := ident
+	for name in order {
+		bound := bindings[name] or { types.c_type_void }
+		out += '_${bake_sanitize_type_ident(bound.ident())}'
+	}
+	return out
+}
+
+fn bake_sanitize_type_ident(ident string) string {
+	mut out := ident.replace('&', 'ref_')
+	out = out.replace('[]', 'arr_')
+	out = out.replace('#[', 'map_')
+	out = out.replace('[', '_').replace(']', '_')
+	out = out.replace('.', '_').replace(' ', '_').replace('$', '')
+	return out
+}
+
+// bake_instantiate replaces template `tmpl` into `code_ast`.
+// It also substitutes the types, registers the new fn and inserts the DeclStmt into the body.
+// bake_instantiate returns the "detached" `$modify` block id (or c_nothing).
+fn (mut c Cat) bake_instantiate(mut code_ast ast.AST, tmpl PolyTemplate, mangled string, bindings map[string]types.Type, tinfos map[string]TInfo, pos w.Pos) !ast.StmtId {
+	new_id := code_ast.copy_stmt_from(&tmpl.src, tmpl.decl_id)
+	// Account for the sugar/comptime nodes the copy brought along
+	inst_stats := stats(&code_ast, ast.Node(new_id))
+	c.facts.stats.add(inst_stats)
+	if inst_stats.desugar.heap_init_expr > 0 {
+		// `&T{...}` in the instance desugars to `__heap_alloc` which needs `context.@allocator`...
+		c.facts.code.has_context = true
+	}
+
+	mut decl := code_ast.stmt(new_id) as ast.DeclStmt
+	mut fn_expr := code_ast.expr(decl.value) as ast.FnExpr
+	old_fn_scope := fn_expr.scope_id()
+
+	modify_id := fn_expr.modify_body
+	fn_expr.modify_body = ast.c_nothing
+	fn_expr.ident = mangled
+	// NOTE: clone before substituting... (copied FnExpr shares params array with the template)
+	mut new_params := fn_expr.params.clone()
+	for i, param in new_params {
+		new_params[i].type = bake_subst_type(param.type, bindings)
+	}
+	fn_expr.params = new_params
+	if rt := fn_expr.return_type {
+		fn_expr.return_type = bake_subst_type(rt, bindings)
+	}
+	decl.ident = mangled
+	code_ast.set_expr(decl.value, fn_expr)
+	code_ast.set_stmt(new_id, decl)
+	new_fn_scope := fn_expr.scope_id()
+
+	// Resolve `$sizeof`/`$typeof` over the used types (the binding may name a type that is not declared in this AST),
+	// then substitute bare `T` references and replace scope ids...
+	// NOTE: the `$modify` block is unresolved here, it is resolved (and evaluated) on the AST that contains the evaluation.
+	c.bake_resolve_comptime_stmt(mut code_ast, fn_expr.body, tinfos)!
+	c.bake_subst_stmt(mut code_ast, fn_expr.body, bindings, old_fn_scope, new_fn_scope)
+	if modify_id != ast.c_nothing {
+		c.bake_subst_stmt(mut code_ast, modify_id, bindings, old_fn_scope, new_fn_scope)
+	}
+
+	// Insert the instance where the template was declared
+	insert_at := if tmpl.origin_id == code_ast.scope_id && tmpl.body_index < code_ast.body.len {
+		tmpl.body_index
+	} else {
+		0
+	}
+	code_ast.body.insert(insert_at, new_id)
+	if tmpl.is_pub {
+		c.pub_decls['${tmpl.scope_id}.${mangled}'] = true
+	}
+
+	c.resolve_types_in(mut code_ast, [new_id], ScopeKey.from_id(tmpl.scope_id))!
+	c.inject_method_receivers(mut code_ast, [new_id])
+	return modify_id
+}
+
+// bake_subst_type replaces `$T` (`TypeParam`) and bare `T` (`Deferred`) references with the used types.
+fn bake_subst_type(t types.Type, bindings map[string]types.Type) types.Type {
+	return match t {
+		types.TypeParam {
+			if bound := bindings[t.ident] {
+				bound.with_refs(bound.refs() + t.refs)
+			} else {
+				types.Type(t)
+			}
+		}
+		types.Deferred {
+			if bound := bindings[t.ident] {
+				bound.with_refs(bound.refs() + t.refs)
+			} else {
+				types.Type(t)
+			}
+		}
+		types.Array {
+			types.Type(types.Array{
+				value_type: bake_subst_type(t.value_type, bindings)
+				refs:       t.refs
+			})
+		}
+		types.FixedArray {
+			types.Type(types.FixedArray{
+				...t
+				value_type: bake_subst_type(t.value_type, bindings)
+			})
+		}
+		types.Map {
+			types.Type(types.Map{
+				key_type:   bake_subst_type(t.key_type, bindings)
+				value_type: bake_subst_type(t.value_type, bindings)
+				refs:       t.refs
+			})
+		}
+		types.OptionType {
+			types.Type(types.OptionType{
+				value_type: bake_subst_type(t.value_type, bindings)
+				refs:       t.refs
+			})
+		}
+		types.ResultType {
+			types.Type(types.ResultType{
+				value_type: bake_subst_type(t.value_type, bindings)
+				refs:       t.refs
+			})
+		}
+		types.FnType {
+			mut params := []types.Parameter{cap: t.params.len}
+			for p in t.params {
+				params << types.Parameter{
+					...p
+					type: bake_subst_type(p.type, bindings)
+				}
+			}
+			rt := if rti := t.return_type {
+				?types.Type(bake_subst_type(rti, bindings))
+			} else {
+				?types.Type(none)
+			}
+			types.Type(types.FnType{
+				params:      params
+				return_type: rt
+				foreign:     t.foreign
+				refs:        t.refs
+			})
+		}
+		else {
+			t
+		}
+	}
+}
+
+fn bake_subst_scope_id(sid string, old_prefix string, new_prefix string) string {
+	if sid == old_prefix {
+		return new_prefix
+	}
+	if sid.starts_with('${old_prefix}.') {
+		return new_prefix + sid[old_prefix.len..]
+	}
+	return sid
+}
+
+// bake_subst_stmt walks a baked subtree substituting used types in type positions etc.
+fn (mut c Cat) bake_subst_stmt(mut code_ast ast.AST, stmt_id ast.StmtId, bindings map[string]types.Type, old_prefix string, new_prefix string) {
+	if stmt_id == ast.c_nothing {
+		return
+	}
+	stmt := code_ast.stmt(stmt_id)
+	match stmt {
+		ast.BlockStmt {
+			mut s := stmt
+			s.scope_id = bake_subst_scope_id(s.scope_id, old_prefix, new_prefix)
+			code_ast.set_stmt(stmt_id, s)
+			for child in stmt.body {
+				c.bake_subst_stmt(mut code_ast, child, bindings, old_prefix, new_prefix)
+			}
+		}
+		ast.DeclStmt {
+			mut s := stmt
+			s.scope_id = bake_subst_scope_id(s.scope_id, old_prefix, new_prefix)
+			s.type_hint = bake_subst_type(s.type_hint, bindings)
+			code_ast.set_stmt(stmt_id, s)
+			c.bake_subst_expr(mut code_ast, stmt.value, bindings, old_prefix, new_prefix)
+		}
+		ast.ExprStmt, ast.AssertStmt, ast.PrintStmt {
+			c.bake_subst_expr(mut code_ast, stmt.expr, bindings, old_prefix, new_prefix)
+		}
+		ast.ReturnStmt {
+			c.bake_subst_expr(mut code_ast, stmt.expr, bindings, old_prefix, new_prefix)
+		}
+		ast.ForStmt {
+			c.bake_subst_stmt(mut code_ast, stmt.init, bindings, old_prefix, new_prefix)
+			c.bake_subst_expr(mut code_ast, stmt.cond, bindings, old_prefix, new_prefix)
+			c.bake_subst_expr(mut code_ast, stmt.incr, bindings, old_prefix, new_prefix)
+			c.bake_subst_stmt(mut code_ast, stmt.body, bindings, old_prefix, new_prefix)
+		}
+		ast.BreakStmt {
+			mut s := stmt
+			s.scope_id = bake_subst_scope_id(s.scope_id, old_prefix, new_prefix)
+			code_ast.set_stmt(stmt_id, s)
+		}
+		ast.ContinueStmt {
+			mut s := stmt
+			s.scope_id = bake_subst_scope_id(s.scope_id, old_prefix, new_prefix)
+			code_ast.set_stmt(stmt_id, s)
+		}
+		ast.DeferStmt, ast.ContextPushStmt {
+			c.bake_subst_stmt(mut code_ast, stmt.body, bindings, old_prefix, new_prefix)
+		}
+		ast.CompTimeStmt {
+			mut s := stmt
+			s.scope_id = bake_subst_scope_id(s.scope_id, old_prefix, new_prefix)
+			code_ast.set_stmt(stmt_id, s)
+			c.bake_subst_stmt(mut code_ast, stmt.stmt, bindings, old_prefix, new_prefix)
+		}
+		else {}
+	}
+}
+
+fn (mut c Cat) bake_subst_expr(mut code_ast ast.AST, expr_id ast.ExprId, bindings map[string]types.Type, old_prefix string, new_prefix string) {
+	if expr_id == ast.c_nothing {
+		return
+	}
+	expr := code_ast.expr(expr_id)
+	match expr {
+		ast.IdentExpr {
+			mut e := expr
+			e.scope_id = bake_subst_scope_id(e.scope_id, old_prefix, new_prefix)
+			if bound := bindings[e.value] {
+				// bare `T` used as a type identifier (e.g. `$sizeof(T)`)
+				e.value = bound.ident(ptr: false)
+			}
+			code_ast.set_expr(expr_id, e)
+		}
+		ast.MemberExpr {
+			mut e := expr
+			e.scope_id = bake_subst_scope_id(e.scope_id, old_prefix, new_prefix)
+			code_ast.set_expr(expr_id, e)
+			c.bake_subst_expr(mut code_ast, expr.left, bindings, old_prefix, new_prefix)
+		}
+		ast.CallExpr {
+			mut e := expr
+			e.scope_id = bake_subst_scope_id(e.scope_id, old_prefix, new_prefix)
+			mut targs := e.type_args.clone()
+			for j, ta in targs {
+				targs[j] = bake_subst_type(ta, bindings)
+			}
+			e.type_args = targs
+			code_ast.set_expr(expr_id, e)
+			c.bake_subst_expr(mut code_ast, expr.callee, bindings, old_prefix, new_prefix)
+			for arg in expr.args {
+				c.bake_subst_expr(mut code_ast, arg, bindings, old_prefix, new_prefix)
+			}
+			c.bake_subst_stmt(mut code_ast, expr.or_block, bindings, old_prefix, new_prefix)
+		}
+		ast.CastExpr {
+			mut e := expr
+			e.type = bake_subst_type(e.type, bindings)
+			code_ast.set_expr(expr_id, e)
+			c.bake_subst_expr(mut code_ast, expr.expr, bindings, old_prefix, new_prefix)
+		}
+		ast.ArrayInitExpr {
+			mut e := expr
+			e.type = bake_subst_type(e.type, bindings)
+			code_ast.set_expr(expr_id, e)
+			for child in expr.exprs {
+				c.bake_subst_expr(mut code_ast, child, bindings, old_prefix, new_prefix)
+			}
+			c.bake_subst_expr(mut code_ast, expr.init, bindings, old_prefix, new_prefix)
+			c.bake_subst_expr(mut code_ast, expr.cap, bindings, old_prefix, new_prefix)
+			c.bake_subst_expr(mut code_ast, expr.len, bindings, old_prefix, new_prefix)
+			c.bake_subst_expr(mut code_ast, expr.allocator, bindings, old_prefix, new_prefix)
+		}
+		ast.MapInitExpr {
+			mut e := expr
+			e.key_type = bake_subst_type(e.key_type, bindings)
+			e.value_type = bake_subst_type(e.value_type, bindings)
+			code_ast.set_expr(expr_id, e)
+			for kv in expr.kv_exprs {
+				c.bake_subst_expr(mut code_ast, kv.key, bindings, old_prefix, new_prefix)
+				c.bake_subst_expr(mut code_ast, kv.value, bindings, old_prefix, new_prefix)
+			}
+			c.bake_subst_expr(mut code_ast, expr.allocator, bindings, old_prefix, new_prefix)
+		}
+		ast.UnionOrStructInitExpr {
+			mut e := expr
+			e.origin_scope_id = bake_subst_scope_id(e.origin_scope_id, old_prefix, new_prefix)
+			if bound := bindings[e.type_ident] {
+				e.type_ident = bound.ident(ptr: false)
+				if bound is types.TRef {
+					// The bound type may not be visible from the template's own scope??
+					e.origin_scope_id = bound.scope_id
+				}
+			}
+			code_ast.set_expr(expr_id, e)
+			for kv in expr.fields {
+				c.bake_subst_expr(mut code_ast, kv.key, bindings, old_prefix, new_prefix)
+				c.bake_subst_expr(mut code_ast, kv.value, bindings, old_prefix, new_prefix)
+			}
+		}
+		ast.InfixExpr, ast.AssignExpr {
+			c.bake_subst_expr(mut code_ast, expr.left, bindings, old_prefix, new_prefix)
+			c.bake_subst_expr(mut code_ast, expr.right, bindings, old_prefix, new_prefix)
+		}
+		ast.PrefixExpr {
+			c.bake_subst_expr(mut code_ast, expr.right, bindings, old_prefix, new_prefix)
+		}
+		ast.IndexExpr {
+			c.bake_subst_expr(mut code_ast, expr.left, bindings, old_prefix, new_prefix)
+			c.bake_subst_expr(mut code_ast, expr.index, bindings, old_prefix, new_prefix)
+			c.bake_subst_stmt(mut code_ast, expr.or_block, bindings, old_prefix, new_prefix)
+		}
+		ast.GroupExpr, ast.CompTimeExpr {
+			c.bake_subst_expr(mut code_ast, expr.expr, bindings, old_prefix, new_prefix)
+		}
+		ast.IfExpr {
+			c.bake_subst_expr(mut code_ast, expr.match_expr, bindings, old_prefix, new_prefix)
+			c.bake_subst_expr(mut code_ast, expr.cond, bindings, old_prefix, new_prefix)
+			c.bake_subst_stmt(mut code_ast, expr.body, bindings, old_prefix, new_prefix)
+			for elif in expr.elseif {
+				c.bake_subst_expr(mut code_ast, elif.cond, bindings, old_prefix, new_prefix)
+				c.bake_subst_stmt(mut code_ast, elif.body, bindings, old_prefix, new_prefix)
+			}
+			c.bake_subst_stmt(mut code_ast, expr.else, bindings, old_prefix, new_prefix)
+		}
+		ast.StringInterLitExpr {
+			mut e := expr
+			e.scope_id = bake_subst_scope_id(e.scope_id, old_prefix, new_prefix)
+			code_ast.set_expr(expr_id, e)
+			for child in expr.expr_ids {
+				c.bake_subst_expr(mut code_ast, child, bindings, old_prefix, new_prefix)
+			}
+		}
+		ast.EnumValueExpr {
+			mut e := expr
+			e.scope_id = bake_subst_scope_id(e.scope_id, old_prefix, new_prefix)
+			code_ast.set_expr(expr_id, e)
+		}
+		ast.FnExpr {
+			mut e := expr
+			e.scope_id = bake_subst_scope_id(e.scope_id, old_prefix, new_prefix)
+			mut nested_params := e.params.clone()
+			for j, param in nested_params {
+				nested_params[j].type = bake_subst_type(param.type, bindings)
+			}
+			e.params = nested_params
+			if rt := e.return_type {
+				e.return_type = bake_subst_type(rt, bindings)
+			}
+			code_ast.set_expr(expr_id, e)
+			c.bake_subst_stmt(mut code_ast, expr.body, bindings, old_prefix, new_prefix)
+		}
+		else {}
+	}
+}
+
+// bake_resolve_comptime_stmt resolves `$sizeof`/`$typeof` nodes in a baked subtree to literals.
+fn (mut c Cat) bake_resolve_comptime_stmt(mut code_ast ast.AST, stmt_id ast.StmtId, tinfos map[string]TInfo) ! {
+	if stmt_id == ast.c_nothing {
+		return
+	}
+	stmt := code_ast.stmt(stmt_id)
+	match stmt {
+		ast.BlockStmt {
+			for child in stmt.body {
+				c.bake_resolve_comptime_stmt(mut code_ast, child, tinfos)!
+			}
+		}
+		ast.DeclStmt {
+			c.bake_resolve_comptime_expr(mut code_ast, stmt.value, tinfos)!
+		}
+		ast.ExprStmt, ast.AssertStmt, ast.PrintStmt {
+			c.bake_resolve_comptime_expr(mut code_ast, stmt.expr, tinfos)!
+		}
+		ast.ReturnStmt {
+			c.bake_resolve_comptime_expr(mut code_ast, stmt.expr, tinfos)!
+		}
+		ast.ForStmt {
+			c.bake_resolve_comptime_stmt(mut code_ast, stmt.init, tinfos)!
+			c.bake_resolve_comptime_expr(mut code_ast, stmt.cond, tinfos)!
+			c.bake_resolve_comptime_expr(mut code_ast, stmt.incr, tinfos)!
+			c.bake_resolve_comptime_stmt(mut code_ast, stmt.body, tinfos)!
+		}
+		ast.DeferStmt, ast.ContextPushStmt {
+			c.bake_resolve_comptime_stmt(mut code_ast, stmt.body, tinfos)!
+		}
+		else {}
+	}
+}
+
+fn bake_comptime_operand_ident(code_ast &ast.AST, expr ast.CompTimeExpr) string {
+	inner := code_ast.expr(expr.expr)
+	if inner is ast.GroupExpr {
+		g := code_ast.expr(inner.expr)
+		if g is ast.IdentExpr {
+			return g.value
+		}
+	} else if inner is ast.IdentExpr {
+		return inner.value
+	}
+	return ''
+}
+
+fn (mut c Cat) bake_resolve_comptime_expr(mut code_ast ast.AST, expr_id ast.ExprId, tinfos map[string]TInfo) ! {
+	if expr_id == ast.c_nothing {
+		return
+	}
+	expr := code_ast.expr(expr_id)
+	match expr {
+		ast.CompTimeExpr {
+			if expr.ident !in [w.CompileTimeIdent.sizeof, .typeof] {
+				return
+			}
+			operand := bake_comptime_operand_ident(code_ast, expr)
+			if ti := tinfos[operand] {
+				if expr.ident == .sizeof {
+					c.facts.stats.comptime.sizeof_expr--
+					code_ast.set_expr(expr_id, ast.BasicLitExpr{
+						pos:   expr.pos
+						kind:  .integer
+						value: '${ti.size}'
+					})
+				} else {
+					c.facts.stats.comptime.typeof_expr--
+					init_id := c.typeinfo_init_expr(mut code_ast, ti, expr.pos)
+					code_ast.set_expr(expr_id, code_ast.expr(init_id))
+				}
+				return
+			}
+			if expr.ident == .sizeof {
+				resolved_id := c.comptime_expr_sizeof(mut code_ast, expr)!
+				code_ast.set_expr(expr_id, code_ast.expr(resolved_id))
+			} else {
+				resolved_id := c.comptime_expr_typeof(mut code_ast, expr)!
+				code_ast.set_expr(expr_id, code_ast.expr(resolved_id))
+			}
+		}
+		ast.InfixExpr, ast.AssignExpr {
+			c.bake_resolve_comptime_expr(mut code_ast, expr.left, tinfos)!
+			c.bake_resolve_comptime_expr(mut code_ast, expr.right, tinfos)!
+		}
+		ast.PrefixExpr {
+			c.bake_resolve_comptime_expr(mut code_ast, expr.right, tinfos)!
+		}
+		ast.CallExpr {
+			c.bake_resolve_comptime_expr(mut code_ast, expr.callee, tinfos)!
+			for arg in expr.args {
+				c.bake_resolve_comptime_expr(mut code_ast, arg, tinfos)!
+			}
+			c.bake_resolve_comptime_stmt(mut code_ast, expr.or_block, tinfos)!
+		}
+		ast.CastExpr, ast.GroupExpr {
+			c.bake_resolve_comptime_expr(mut code_ast, expr.expr, tinfos)!
+		}
+		ast.MemberExpr {
+			c.bake_resolve_comptime_expr(mut code_ast, expr.left, tinfos)!
+		}
+		ast.IndexExpr {
+			c.bake_resolve_comptime_expr(mut code_ast, expr.left, tinfos)!
+			c.bake_resolve_comptime_expr(mut code_ast, expr.index, tinfos)!
+		}
+		ast.IfExpr {
+			c.bake_resolve_comptime_expr(mut code_ast, expr.cond, tinfos)!
+			c.bake_resolve_comptime_stmt(mut code_ast, expr.body, tinfos)!
+			for elif in expr.elseif {
+				c.bake_resolve_comptime_expr(mut code_ast, elif.cond, tinfos)!
+				c.bake_resolve_comptime_stmt(mut code_ast, elif.body, tinfos)!
+			}
+			c.bake_resolve_comptime_stmt(mut code_ast, expr.else, tinfos)!
+		}
+		ast.StringInterLitExpr {
+			for child in expr.expr_ids {
+				c.bake_resolve_comptime_expr(mut code_ast, child, tinfos)!
+			}
+		}
+		ast.UnionOrStructInitExpr {
+			for kv in expr.fields {
+				c.bake_resolve_comptime_expr(mut code_ast, kv.value, tinfos)!
+			}
+		}
+		else {}
+	}
+}
+
+// HACK: this is a bit *meh* but it works for now...
+// bake_apply_modify_reassignments applies static `T = <TypeIdent>` reassignments found at the
+// top level of a `$modify` block (evaluated against the *template* AST, before instantiation).
+fn (mut c Cat) bake_apply_modify_reassignments(src ast.AST, modify_id ast.StmtId, mut bindings map[string]types.Type, key ScopeKey) {
+	block := src.stmt(modify_id)
+	if block is ast.BlockStmt {
+		for child in block.body {
+			stmt := src.stmt(child)
+			if stmt is ast.ExprStmt {
+				e := src.expr(stmt.expr)
+				if e is ast.AssignExpr {
+					left := src.expr(e.left)
+					right := src.expr(e.right)
+					if left is ast.IdentExpr && right is ast.IdentExpr {
+						if left.value in bindings && (w.is_type_ident(right.value)
+							|| w.is_primitive_type_ident(right.value)) {
+							mut resolved := types.Type(types.Deferred{
+								ident: right.value
+							})
+							if w.is_primitive_type_ident(right.value) {
+								if prim := w.Type.from(right.value) {
+									resolved = types.Type(types.primitive(prim))
+								}
+							} else {
+								resolved = c.bake_concrete(resolved, key)
+							}
+							bindings[left.value] = resolved
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// TODO: all this $modify logic could be better...
+// bake_strip_modify_errors recursively deletes `$error` statements from a `$modify` block and
+// returns the first message found. `$error` in `$modify` is reported when the block returns `false`.
+fn (mut c Cat) bake_strip_modify_errors(mut code_ast ast.AST, stmt_id ast.StmtId, msg_in string) string {
+	mut error_msg := msg_in
+	if stmt_id == ast.c_nothing {
+		return error_msg
+	}
+	stmt := code_ast.stmt(stmt_id)
+	match stmt {
+		ast.CompTimeStmt {
+			if stmt.ident == .error {
+				if error_msg == '' {
+					inner := code_ast.stmt(stmt.stmt)
+					if inner is ast.ExprStmt {
+						inner_expr := code_ast.expr(inner.expr)
+						err_expr := if inner_expr is ast.GroupExpr {
+							code_ast.expr(inner_expr.expr)
+						} else {
+							inner_expr
+						}
+						if msg := c.comptime_expr_text(mut code_ast, err_expr, stmt.pos) {
+							error_msg = msg
+						}
+					}
+				}
+				c.comptime_delete_stmt(mut code_ast, stmt_id)
+			}
+		}
+		ast.BlockStmt {
+			mut b := stmt
+			mut kept := []ast.StmtId{cap: b.body.len}
+			for child in b.body {
+				error_msg = c.bake_strip_modify_errors(mut code_ast, child, error_msg)
+				if code_ast.stmt(child) !is ast.MarkStmt {
+					kept << child
+				}
+			}
+			b.body = kept
+			code_ast.set_stmt(stmt_id, b)
+		}
+		ast.ExprStmt {
+			e := code_ast.expr(stmt.expr)
+			if e is ast.IfExpr {
+				error_msg = c.bake_strip_modify_errors(mut code_ast, e.body, error_msg)
+				for elif in e.elseif {
+					error_msg = c.bake_strip_modify_errors(mut code_ast, elif.body, error_msg)
+				}
+				error_msg = c.bake_strip_modify_errors(mut code_ast, e.else, error_msg)
+			}
+		}
+		ast.ForStmt {
+			error_msg = c.bake_strip_modify_errors(mut code_ast, stmt.body, error_msg)
+		}
+		else {}
+	}
+	return error_msg
+}
+
+// bake_eval_modify evaluate (like $run) `$modify` block in a comptime VM.
+// The block *must* produce a `bool`. A `false` result will prevent instantiation (with an error) at the call site.
+fn (mut c Cat) bake_eval_modify(mut code_ast ast.AST, pm PendingModify) ! {
+	// Strip already applied static reassignments and collect `$error` messages
+	mut error_msg := c.bake_strip_modify_errors(mut code_ast, pm.modify_body, pm.error_msg)
+	block := code_ast.stmt(pm.modify_body)
+	if block is ast.BlockStmt {
+		mut b := block
+		mut kept := []ast.StmtId{cap: b.body.len}
+		for child in b.body {
+			stmt := code_ast.stmt(child)
+			if stmt is ast.MarkStmt {
+				continue
+			}
+			if stmt is ast.ExprStmt {
+				e := code_ast.expr(stmt.expr)
+				if e is ast.AssignExpr {
+					left := code_ast.expr(e.left)
+					right := code_ast.expr(e.right)
+					if left is ast.IdentExpr && right is ast.IdentExpr
+						&& (w.is_type_ident(left.value) || w.is_primitive_type_ident(left.value))
+						&& (w.is_type_ident(right.value) || w.is_primitive_type_ident(right.value)) {
+						// `T = <type>` reassignment already applied
+						c.comptime_delete_stmt(mut code_ast, child)
+						continue
+					}
+				}
+			}
+			kept << child
+		}
+		b.body = kept
+		b.is_scoped = false
+		b.scope_id = '${code_ast.scope_id}.${w.c_poly_modify_fn_prefix}${pm.mangled}'
+		code_ast.set_stmt(pm.modify_body, b)
+	}
+
+	fn_ident := '${w.c_poly_modify_fn_prefix}${pm.mangled}'
+	fn_id := code_ast.make_expr(ast.FnExpr{
+		pos:         pm.pos
+		ident:       fn_ident
+		scope_id:    code_ast.scope_id
+		body:        pm.modify_body
+		return_type: types.Type(types.primitive(.bool))
+	})
+	decl_id := code_ast.make_stmt(ast.DeclStmt{
+		pos:      pm.pos
+		ident:    fn_ident
+		scope_id: code_ast.scope_id
+		value:    fn_id
+	})
+	code_ast.body << decl_id
+	c.resolve_types_in(mut code_ast, [decl_id], ScopeKey.from_id(code_ast.scope_id))!
+
+	call_id := code_ast.make_expr(ast.CallExpr{
+		pos:      pm.pos
+		callee:   code_ast.make_expr(ast.IdentExpr{
+			pos:      pm.pos
+			value:    fn_ident
+			scope_id: code_ast.scope_id
+		})
+		scope_id: code_ast.scope_id
+	})
+	c.facts.stats.comptime.run_expr++
+	lit_id, _ := c.comptime_expr_run(mut code_ast, ast.CompTimeExpr{
+		pos:   pm.pos
+		ident: .run
+		expr:  call_id
+	}) or { return error('`\$modify` of "${pm.fqi}" failed to evaluate: ${err.msg()}') }
+	lit := code_ast.expr(lit_id)
+	accepted := lit is ast.BasicLitExpr && lit.kind == .bool && lit.value == 'true'
+
+	// Remove the temporary eval fn again
+	c.comptime_delete_stmt(mut code_ast, decl_id)
+	for i, sid in code_ast.body {
+		if sid == decl_id {
+			code_ast.body.delete(i)
+			break
+		}
+	}
+
+	if !accepted {
+		msg := if error_msg != '' {
+			error_msg
+		} else {
+			'instantiation rejected by `\$modify`'
+		}
+		return error('`\$modify` of polymorphic function "${pm.fqi}" rejected this instantiation: ${msg}')
+	}
+}
