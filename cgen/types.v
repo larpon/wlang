@@ -138,9 +138,19 @@ fn sig_hex(repr string) string {
 	return sig.hex()
 }
 
+// C99 keywords that are *valid* W field idents but *invalid* C field names
+const c_field_keywords = ['auto', 'break', 'case', 'const', 'continue', 'default', 'do', 'double',
+	'else', 'extern', 'float', 'for', 'goto', 'if', 'inline', 'long', 'register', 'restrict',
+	'return', 'short', 'signed', 'sizeof', 'static', 'switch', 'typedef', 'unsigned', 'void',
+	'volatile', 'while']!
+
 // c_field returns the C safe field name for `ident` (e.g. `@allocator` -> `allocator`).
 fn c_field(ident string) string {
-	return ident.trim_string_left('@')
+	bare := ident.trim_string_left('@')
+	if bare in c_field_keywords {
+		return '${bare}_'
+	}
+	return bare
 }
 
 fn mangle(prefix string, s string) string {
