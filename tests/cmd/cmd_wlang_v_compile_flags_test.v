@@ -2,7 +2,9 @@ import os
 import w.build
 import w.util
 
-const c_programs_path = os.join_path(os.real_path(@DIR), 'wlang', 'programs')
+const c_programs_path = os.real_path(os.join_path(@VMODROOT, 'tests', 'cmd', 'wlang',
+	'programs'))
+
 const c_parallel_test_main = os.join_path(os.real_path(@VMODROOT), 'tests', 'cat', 'parallel_test_1',
 	'main.w')
 

@@ -6,7 +6,7 @@ import w.build
 
 const c_num_workers = runtime.nr_cpus()
 
-const c_project_root = os.real_path(os.join_path(@DIR, '..', '..'))
+const c_project_root = os.real_path(@VMODROOT)
 
 const c_tmp = os.join_path(os.temp_dir(), 'w_c_vs_vm_test')
 

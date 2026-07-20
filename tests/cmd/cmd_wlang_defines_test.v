@@ -302,7 +302,7 @@ const c_define_output_cases = [
 
 fn test_defines_output() {
 	w_bin := build_w()
-	defines_dir := os.join_path(os.real_path(@DIR), 'wlang', 'defines')
+	defines_dir := os.real_path(os.join_path(@VMODROOT, 'tests', 'cmd', 'wlang', 'defines'))
 
 	cased_files := c_define_output_cases.map(it.file)
 	w_files := os.walk_ext(defines_dir, '.w')

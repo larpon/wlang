@@ -5,7 +5,7 @@ import time
 import w
 import w.code
 
-const c_test_root = os.join_path(os.real_path(@DIR), 'parallel_test_1')
+const c_test_root = os.real_path(os.join_path(@DIR, 'parallel_test_1'))
 
 fn test_parallel_pre_parse() {
 	main_file := os.join_path(c_test_root, 'main.w')

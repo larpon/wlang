@@ -2,7 +2,8 @@ import os
 import strings
 import w.build
 
-const c_backtrace_tests_path = os.join_path(os.real_path(@DIR), 'wlang', 'errors_backtrace')
+const c_backtrace_tests_path = os.real_path(os.join_path(@VMODROOT, 'tests', 'cmd', 'wlang',
+	'errors_backtrace'))
 
 fn test_cmd_errors_backtrace_output() {
 	w_bin := build.w(name: 'w_for_cmd_backtrace_tests') or { panic(err) }

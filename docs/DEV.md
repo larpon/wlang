@@ -88,7 +88,7 @@ should be fixed in `fmt`.
 * enforce wrapping of `$foreign` functions (e.g. `fn SDL_Init(flags u32) bool $foreign libsdl` -> `error: foreign functions like "SDL_Init" can only be used in the file they are declared. Make a W wrapper of the function to use it outside the file`)
 * consider `push-context` (kebab if multi word builtin command)
 * docs generator
-* fix lots of tests using @DIR - use @VMODROOT instead
+* ensure tests using @DIR instead of @VMODROOT makes sense
 * Make sanity checks for orphaned AST nodes (likely happening during CAT comptime/rewrites).
 * Lots of tests uses `$if @os.linux {` for comptime tests which is not good on future platforms, it should be other
   deterministic `-d` flags or done in `_linux.` type files

@@ -4,7 +4,7 @@ import w.facts as _ { Facts }
 import w.lexer
 import w.errors
 
-const c_tests_root_path = os.join_path(os.real_path(@DIR))
+const c_tests_root_path = os.real_path(@DIR)
 
 fn run(file string) ! {
 	input := w.Input{

@@ -1,7 +1,7 @@
 import os
 import w.build
 
-const c_fmt_tests_path = os.join_path(os.dir(os.real_path(@DIR)), 'fmt')
+const c_fmt_tests_path = os.real_path(os.join_path(@VMODROOT, 'tests', 'fmt'))
 
 // TODO: BUG: V can not import w.ast?? Should've been:
 // `'// ' + ast.c_wfmt_off`

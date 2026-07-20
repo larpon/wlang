@@ -8,7 +8,7 @@ import w.parser
 import w.cat
 import w.errors
 
-const c_tests_root_path = os.join_path(os.real_path(@DIR))
+const c_tests_root_path = os.real_path(@DIR)
 
 fn run_lexer(file string) ![]w.WError {
 	input := w.Input{

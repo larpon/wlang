@@ -141,7 +141,7 @@ fn test_magic_mismatch() {
 	}
 }
 
-const c_project_root = os.real_path(os.join_path(@DIR, '..', '..'))
+const c_project_root = os.real_path(@VMODROOT)
 
 const c_walker_dirs = [
 	os.join_path(c_project_root, 'tests'),

@@ -1,7 +1,7 @@
 import os
 import w.build
 
-const c_exit_tests_path = os.join_path(os.real_path(@DIR), 'exit')
+const c_exit_tests_path = os.real_path(os.join_path(@VMODROOT, 'tests', 'cmd', 'exit'))
 
 struct ExitTest {
 	file      string

@@ -1,10 +1,11 @@
 import os
 import w.build
 
-const c_tests_path = os.join_path(os.real_path(@DIR), 'wlang')
+const c_tests_path = os.real_path(os.join_path(@VMODROOT, 'tests', 'cmd', 'wlang'))
+const c_tests_cmd_path = os.real_path(os.join_path(@VMODROOT, 'tests', 'cmd'))
 
 fn test_no_stray_w_files_in_cmd_root() {
-	cmd_dir := os.real_path(@DIR)
+	cmd_dir := c_tests_cmd_path
 	stray := (os.ls(cmd_dir) or { panic(err) }).filter(it.ends_with('.w')
 		&& os.is_file(os.join_path(cmd_dir, it)))
 	assert stray.len == 0, 'stray .w file(s) directly in "tests/cmd/". Move them into tests/cmd/wlang/: ${stray}'

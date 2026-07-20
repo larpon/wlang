@@ -2,7 +2,8 @@ import os
 import strings
 import w.build
 
-const c_error_tests_path = os.join_path(os.real_path(@DIR), 'wlang', 'errors')
+const c_error_tests_path = os.real_path(os.join_path(@VMODROOT, 'tests', 'cmd', 'wlang',
+	'errors'))
 
 fn test_cmd_error_output() {
 	w_bin := build.w(name: 'w_for_cmd_error_output_tests') or { panic(err) }
