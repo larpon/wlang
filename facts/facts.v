@@ -77,16 +77,19 @@ pub mut:
 	system_library_expr u16
 	library_expr        u16
 	sizeof_expr         u16
+	typeof_expr         u16
+	for_stmt            u16
 	const_expr          u16 // @namespace.ident compile-time constants
 }
 
 pub fn (sc &StatsComptime) stmts() u16 {
 	return sc.if_stmt + sc.load_stmt + sc.code_stmt + sc.import_stmt + sc.println_stmt +
-		sc.error_stmt
+		sc.error_stmt + sc.for_stmt
 }
 
 pub fn (sc &StatsComptime) exprs() u16 {
-	return sc.run_expr + sc.if_expr + sc.system_library_expr + sc.library_expr + sc.sizeof_expr
+	return sc.run_expr + sc.if_expr + sc.system_library_expr + sc.library_expr + sc.sizeof_expr +
+		sc.typeof_expr
 }
 
 pub fn (sc &StatsComptime) total() u16 {
@@ -109,6 +112,8 @@ pub fn (mut sc StatsComptime) add(s StatsComptime) {
 	sc.system_library_expr += s.system_library_expr
 	sc.library_expr += s.library_expr
 	sc.sizeof_expr += s.sizeof_expr
+	sc.typeof_expr += s.typeof_expr
+	sc.for_stmt += s.for_stmt
 	sc.const_expr += s.const_expr
 }
 
@@ -124,6 +129,8 @@ pub fn (mut sc StatsComptime) minus(s StatsComptime) {
 	sc.system_library_expr -= s.system_library_expr
 	sc.library_expr -= s.library_expr
 	sc.sizeof_expr -= s.sizeof_expr
+	sc.typeof_expr -= s.typeof_expr
+	sc.for_stmt -= s.for_stmt
 	sc.const_expr -= s.const_expr
 }
 

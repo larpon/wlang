@@ -1552,7 +1552,7 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 
 	// Expression-level compile-time constructs: back up parser to before `$`
 	// and parse as an ExprStmt wrapping a CompTimeExpr.
-	if compile_time_ident == .sizeof {
+	if compile_time_ident in [.sizeof, .typeof]! {
 		p.index -= 2 // back to `$`
 		expr := p.expr(.lowest)
 		return p.ast.make_stmt(ast.ExprStmt{
@@ -1564,6 +1564,9 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 	stmt := match compile_time_ident {
 		.if {
 			p.comptime_if_stmt() // TODO: maybe just modify `p.if_stmt/0` ...
+		}
+		.for {
+			p.comptime_for_stmt(start_pos)
 		}
 		.load, .code {
 			expr_id := p.expr(.lowest)
@@ -1641,13 +1644,14 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 	if p.mode == .normal {
 		match compile_time_ident {
 			.if { p.facts.stats.comptime.if_stmt++ }
+			.for { p.facts.stats.comptime.for_stmt++ }
 			.load { p.facts.stats.comptime.load_stmt++ }
 			.code { p.facts.stats.comptime.code_stmt++ }
 			.import { p.facts.stats.comptime.import_stmt++ }
 			.println, .print, .eprintln, .eprint { p.facts.stats.comptime.println_stmt++ }
 			.error { p.facts.stats.comptime.error_stmt++ }
 			.foreign {}
-			.run, .system_library, .library, .sizeof, .flag, .c, .returned {}
+			.run, .system_library, .library, .sizeof, .flag, .c, .returned, .typeof {}
 		}
 		if p.state.depth > 0 && p.state.decl_stack.len > 0 {
 			mut decl_data := p.state.decl_stack.pop()
@@ -1661,6 +1665,41 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 		ident:    compile_time_ident
 		stmt:     stmt
 		scope_id: p.facts.cur_scope_id()
+	})
+}
+
+// comptime_for_stmt parses `$for <ident> in <iterable> { ... }` (NOTE: no `$for` part).
+fn (mut p Parser) comptime_for_stmt(start_pos w.Pos) ast.StmtId {
+	$if trace_parser ? {
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
+	}
+	p.facts.scope_enter(ast.Stmt(ast.ForStmt{
+		pos: start_pos
+	}))
+	defer {
+		p.facts.scope_leave(p.ast.stmt($res()))
+	}
+	ident_tok := p.cur()
+	p.expect(.ident) or {
+		return p.error_stmt('(${@FILE_LINE}) `\$for` expects `\$for <ident> in <iterable> { ... }`: ${err.msg()}',
+			pos: start_pos
+		)
+	}
+	p.expect(.key_in) or {
+		return p.error_stmt('(${@FILE_LINE}) expected `in` in `\$for`: ${err.msg()}',
+			pos: p.cur().pos()
+		)
+	}
+	iterable := p.expr(.lowest)
+	body_stmt := p.block_stmt(is_scoped: false)
+	return p.ast.make_stmt(ast.ForStmt{
+		pos:   start_pos
+		cond:  iterable
+		body:  body_stmt
+		style: .for_in_array
+		ident: ident_tok.lexeme
 	})
 }
 

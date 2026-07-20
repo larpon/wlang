@@ -1864,6 +1864,9 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 							}
 							code_ast.set_stmt(stmt_id, ast.DeclStmt{ ...cur_stmt, value: new_val })
 						}
+						.typeof {
+							// resolved by the comptime_walk_expr call below
+						}
 						else {
 							return error('(${@FILE_LINE}) unexpected or unimplemented CompTimeExpr "${cur_value.ident}"')
 						}
@@ -1982,6 +1985,27 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 						pos: stmt.pos
 					})
 				}
+				.for {
+					c.facts.stats.comptime.for_stmt--
+					body_ids := c.comptime_for(mut code_ast, stmt) or {
+						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+							pos: stmt.pos
+						)
+						return
+					}
+					if body_ids.len > 0 {
+						code_ast.set_stmt(stmt_id, ast.BlockStmt{
+							pos:       stmt.pos
+							body:      body_ids
+							is_scoped: false
+							scope_id:  '${w.c_unused_scope_id} (.for comptime_walk_stmt)'
+						})
+					} else {
+						code_ast.set_stmt(stmt_id, ast.SemicolonStmt{
+							pos: stmt.pos
+						})
+					}
+				}
 				else {}
 			}
 		}
@@ -2047,6 +2071,15 @@ fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, expr_id ast.ExprId) ! {
 				}
 				.sizeof {
 					new_val := c.comptime_expr_sizeof(mut code_ast, expr) or {
+						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+							pos: expr.pos
+						)
+						return
+					}
+					code_ast.set_expr(expr_id, code_ast.expr(new_val))
+				}
+				.typeof {
+					new_val := c.comptime_expr_typeof(mut code_ast, expr) or {
 						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
 							pos: expr.pos
 						)
@@ -2175,22 +2208,55 @@ fn (mut c Cat) comptime_expr_sizeof(mut code_ast ast.AST, expr ast.CompTimeExpr)
 		return error('`\$sizeof` expects a type identifier, got ${inner.type_name()}')
 	}
 	size := match type_name {
-		'i8' { int(sizeof(i8)) }
-		'i16' { int(sizeof(i16)) }
-		'i32', 'int' { int(sizeof(int)) }
-		'i64' { int(sizeof(i64)) }
-		'isize' { int(sizeof(isize)) }
-		'u8' { int(sizeof(u8)) }
-		'u16' { int(sizeof(u16)) }
-		'u32' { int(sizeof(u32)) }
-		'u64' { int(sizeof(u64)) }
-		'usize' { int(sizeof(usize)) }
-		'f32' { int(sizeof(f32)) }
-		'f64' { int(sizeof(f64)) }
-		'bool' { int(sizeof(bool)) }
-		'char' { int(sizeof(char)) }
+		'i8' {
+			int(sizeof(i8))
+		}
+		'i16' {
+			int(sizeof(i16))
+		}
+		'i32', 'int' {
+			int(sizeof(int))
+		}
+		'i64' {
+			int(sizeof(i64))
+		}
+		'isize' {
+			int(sizeof(isize))
+		}
+		'u8' {
+			int(sizeof(u8))
+		}
+		'u16' {
+			int(sizeof(u16))
+		}
+		'u32' {
+			int(sizeof(u32))
+		}
+		'u64' {
+			int(sizeof(u64))
+		}
+		'usize' {
+			int(sizeof(usize))
+		}
+		'f32' {
+			int(sizeof(f32))
+		}
+		'f64' {
+			int(sizeof(f64))
+		}
+		'bool' {
+			int(sizeof(bool))
+		}
+		'char' {
+			int(sizeof(char))
+		}
 		// TODO: '&void' { int(sizeof(voidptr)) }
-		else { return error('`\$sizeof`: unknown type "${type_name}"') }
+		else {
+			ti := c.typeinfo_from_ident(code_ast, type_name) or {
+				return error('`\$sizeof`: unknown type "${type_name}": ${err.msg()}')
+			}
+			ti.size
+		}
 	}
 	return code_ast.make_expr(ast.BasicLitExpr{
 		pos:   expr.pos
@@ -2243,6 +2309,10 @@ pub fn stats_stmt(code_ast &ast.AST, stmt ast.Stmt) Stats {
 				}
 				.error {
 					s.comptime.error_stmt++
+				}
+				.for {
+					s.comptime.for_stmt++
+					s.add(stats_stmt(code_ast, code_ast.stmt(stmt.stmt)))
 				}
 				else {}
 			}
@@ -2334,6 +2404,9 @@ pub fn stats_expr(code_ast &ast.AST, expr ast.Expr) Stats {
 				}
 				.library {
 					s.comptime.library_expr++
+				}
+				.typeof {
+					s.comptime.typeof_expr++
 				}
 				else {}
 			}

@@ -883,6 +883,9 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 					arg := if inner is ExprStmt { f.expr(a, inner.expr) } else { '' }
 					sb.write_string('${indents}\$${stmt.ident} ${arg}${f.trailing(stmt.pos.line)}\n')
 				}
+				.for {
+					sb.write_string('${indents}\$${f.walk(a, stmt.stmt).trim_left(' \t')}')
+				}
 				else {
 					// `$println`/`$print`/`$eprintln`/`$eprint`/`$error`
 					arg := if inner is ExprStmt { f.expr(a, inner.expr) } else { '' }
@@ -1435,10 +1438,14 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			if e.expr == c_nothing {
 				// expression with no operands (e.g. `$returned`)
 				'$${e.ident}'
+			} else if e.ident == .typeof {
+				'\$typeof(${f.expr(a, e.expr)})'
 			} else {
 				inner := a.expr(e.expr)
 				if inner is IfExpr {
 					f.comptime_if(a, inner)
+				} else if inner is GroupExpr {
+					'$${e.ident}${f.expr(a, e.expr)}'
 				} else {
 					'$${e.ident} ${f.expr(a, e.expr)}'
 				}

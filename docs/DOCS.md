@@ -1014,6 +1014,24 @@ $error('stop the build with this message')
 
 These only run/execute during compilation and are removed from the final program.
 
+### Compile-time type introspection
+
+`$typeof(<type>)` returns a `TypeInfo` value describing a type. `$for` unrolls a loop over struct
+fields or enum variants at compile time. `$sizeof(<type>)` gives a type's byte size:
+
+```w
+struct Point {
+	x int
+	y f64
+}
+
+ti := $typeof(Point) // TypeInfo{kind: .struct, name: 'Point', size: 16, ...}
+$for f in $typeof(Point).fields {
+	println('${f.name}: ${f.type.name} at ${f.offset}')
+}
+assert $sizeof(Point) == 16
+```
+
 ### Command-line defines
 
 Pass values into a build with `-d`:

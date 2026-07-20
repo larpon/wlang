@@ -1737,6 +1737,40 @@ pub fn comp_time_expr(mut p Parser) ast.ExprId {
 		)
 	}
 
+	// `$typeof(<type>)` parses its `( ... )` operand explicitly so member access
+	// (e.g. `$typeof(T).fields`) binds outside the CompTimeExpr node
+	if compile_time_ident == .typeof {
+		p.expect(.lpar) or {
+			return p.error_expr('(${@FILE_LINE}) `\$typeof` expects `\$typeof(<type>)`',
+				pos: start_pos
+			)
+		}
+		inner := p.expr(.lowest)
+		p.expect(.rpar) or {
+			return p.error_expr('(${@FILE_LINE}) expected `)` to close `\$typeof(`',
+				pos: p.cur().pos()
+			)
+		}
+		if p.mode == .normal {
+			p.facts.stats.comptime.typeof_expr++
+			if p.state.depth > 0 && p.state.decl_stack.len > 0 {
+				mut decl_data := p.state.decl_stack.pop()
+				decl_data.hints.clear(.compile_time_const)
+				p.state.decl_stack << decl_data
+			}
+		}
+		return p.ast.make_expr(ast.CompTimeExpr{
+			pos:   start_pos
+			ident: .typeof
+			expr:  inner
+		})
+	}
+	if compile_time_ident == .for {
+		return p.error_expr('(${@FILE_LINE}) `\$for` is a statement, it can not be used as an expression',
+			pos: start_pos
+		)
+	}
+
 	// $if in expression position: `x :: $if flag { a } $else { b }`
 	if compile_time_ident == .if {
 		inner := p.comptime_if_expr(true)
@@ -1792,7 +1826,7 @@ pub fn comp_time_expr(mut p Parser) ast.ExprId {
 			}
 			.foreign {}
 			.if, .load, .code, .import, .println, .print, .eprintln, .eprint, .error, .flag, .c,
-			.returned {}
+			.returned, .typeof, .for {}
 		}
 		if p.state.depth > 0 {
 			mut decl_data := p.state.decl_stack.pop()

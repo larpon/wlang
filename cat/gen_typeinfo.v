@@ -1,0 +1,703 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+module cat
+
+import w
+import w.ast
+import w.types
+
+// TInfo is the CAT type description behind `$typeof`, `$for` and `$sizeof`
+struct TInfo {
+mut:
+	kind     string // `TypeInfoKind` e.g. 'primitive', 'struct'
+	name     string
+	size     int
+	align    int
+	signed   bool
+	length   int // fixed array length
+	fields   []TInfoField
+	variants []TInfoVariant
+}
+
+struct TInfoField {
+	name   string
+	offset int
+	info   TInfo
+}
+
+struct TInfoVariant {
+	name  string
+	value i64
+}
+
+struct SubstValue {
+	path    []string // member after the loop variable e.g. ['type', 'name']
+	kind    ast.BasicLitKind = .integer
+	value   string
+	is_enum bool // `value` is a `TypeInfoKind` variant ident
+}
+
+// align_up rounds `offset` up to the nearest multiple of `align`
+fn align_up(offset int, align int) int {
+	if align <= 1 {
+		return offset
+	}
+	return (offset + align - 1) / align * align
+}
+
+// typeinfo_primitive returns the `TInfo` of primitive type identifiers.
+fn typeinfo_primitive(ident string) ?TInfo {
+	mut ti := TInfo{
+		kind: 'primitive'
+		name: ident
+	}
+	ti.size = match ident {
+		'i8', 'u8', 'bool', 'char' { 1 }
+		'i16', 'u16' { 2 }
+		'i32', 'int', 'u32', 'f32' { 4 }
+		'i64', 'u64', 'isize', 'usize', 'f64' { 8 }
+		else { return none }
+	}
+	ti.align = ti.size
+	ti.signed = ident in ['i8', 'i16', 'i32', 'int', 'i64', 'isize']
+	return ti
+}
+
+// typeinfo_literal_i64 returns the compile time integer value of `expr`, if it is a literal.
+fn typeinfo_literal_i64(code_ast &ast.AST, expr ast.Expr) ?i64 {
+	if expr is ast.BasicLitExpr {
+		if expr.kind == .integer {
+			return expr.value.i64()
+		}
+	}
+	if expr is ast.PrefixExpr {
+		if expr.operator.kind == .dash {
+			inner := code_ast.expr(expr.right)
+			if inner is ast.BasicLitExpr {
+				if inner.kind == .integer {
+					return -inner.value.i64()
+				}
+			}
+		}
+	}
+	return none
+}
+
+// typeinfo_from_ident resolves a type identifier (e.g. `int`, `string`, `Point`) to its `TInfo`.
+fn (c &Cat) typeinfo_from_ident(code_ast &ast.AST, ident string) !TInfo {
+	if ti := typeinfo_primitive(ident) {
+		return ti
+	}
+	if ident == 'rune' {
+		return TInfo{
+			kind:  'rune'
+			name:  'rune'
+			size:  4
+			align: 4
+		}
+	}
+	if ident == 'string' {
+		// layout of the builtin `string` struct, but kind/name stay `string`
+		st := c.typeinfo_from_decl_ident(code_ast, 'string', []) or {
+			TInfo{
+				size:  16
+				align: 8
+			}
+		}
+		return TInfo{
+			kind:  'string'
+			name:  'string'
+			size:  st.size
+			align: st.align
+		}
+	}
+	return c.typeinfo_from_decl_ident(code_ast, ident, [])
+}
+
+fn typeinfo_find_decl_id(code_ast &ast.AST, ident string) ?ast.StmtId {
+	for stmt_id in code_ast.body {
+		stmt := code_ast.stmt(stmt_id)
+		match stmt {
+			ast.UnionOrStructDeclStmt, ast.EnumDeclStmt, ast.AliasDeclStmt {
+				if stmt.ident == ident {
+					return stmt_id
+				}
+			}
+			else {}
+		}
+	}
+	return none
+}
+
+fn (c &Cat) typeinfo_from_decl_ident(code_ast &ast.AST, ident string, visited []string) !TInfo {
+	plain := ident.all_after_last('.')
+	if plain in visited {
+		return error('recursive value type "${plain}", use a reference (`&${plain}`) instead')
+	}
+	if stmt_id := typeinfo_find_decl_id(code_ast, plain) {
+		return c.typeinfo_from_decl(code_ast, stmt_id, visited)
+	}
+	for alias in c.facts.modules.keys() {
+		mod_ast := c.facts.modules[alias] or { continue }
+		if stmt_id := typeinfo_find_decl_id(&mod_ast, plain) {
+			return c.typeinfo_from_decl(&mod_ast, stmt_id, visited)
+		}
+	}
+	return error('unknown type "${ident}", type introspection supports primitives, `string` and declared struct/union/enum/alias types')
+}
+
+// typeinfo_from_decl returns `TInfo` of a struct/union/enum/alias declaration, computing C-ABI field offsets and sizes.
+fn (c &Cat) typeinfo_from_decl(code_ast &ast.AST, stmt_id ast.StmtId, visited []string) !TInfo {
+	stmt := code_ast.stmt(stmt_id)
+	match stmt {
+		ast.UnionOrStructDeclStmt {
+			mut vis := visited.clone()
+			vis << stmt.ident
+			mut ti := TInfo{
+				kind:  if stmt.is_union { 'union' } else { 'struct' }
+				name:  stmt.ident
+				align: 1
+			}
+			mut offset := 0
+			for field in stmt.fields {
+				fti := c.typeinfo_from_type(code_ast, field.type, vis)!
+				falign := if fti.align > 0 { fti.align } else { 1 }
+				foffset := if stmt.is_union { 0 } else { align_up(offset, falign) }
+				ti.fields << TInfoField{
+					name:   field.ident
+					offset: foffset
+					info:   fti
+				}
+				if falign > ti.align {
+					ti.align = falign
+				}
+				if stmt.is_union {
+					if fti.size > offset {
+						offset = fti.size
+					}
+				} else {
+					offset = foffset + fti.size
+				}
+			}
+			ti.size = align_up(offset, ti.align)
+			return ti
+		}
+		ast.EnumDeclStmt {
+			backing := typeinfo_primitive('${stmt.as_type}') or {
+				TInfo{
+					size:   4
+					align:  4
+					signed: true
+				}
+			}
+			mut ti := TInfo{
+				kind:   'enum'
+				name:   stmt.ident
+				size:   backing.size
+				align:  backing.align
+				signed: backing.signed
+			}
+			mut next := i64(0)
+			for field in stmt.fields {
+				mut value := next
+				if field.value != ast.c_nothing {
+					value = typeinfo_literal_i64(code_ast, code_ast.expr(field.value)) or {
+						return error('enum "${stmt.ident}" variant "${field.ident}" has a non-literal value, not supported by type introspection yet')
+					}
+				}
+				ti.variants << TInfoVariant{
+					name:  field.ident
+					value: value
+				}
+				next = value + 1
+			}
+			return ti
+		}
+		ast.AliasDeclStmt {
+			return c.typeinfo_from_type(code_ast, stmt.target_type, visited)
+		}
+		else {
+			return error('(${@FILE_LINE}) unexpected declaration ${stmt.type_name()}')
+		}
+	}
+}
+
+// typeinfo_from_type builds the `TInfo` of a (possibly still `Deferred`) `types.Type`.
+fn (c &Cat) typeinfo_from_type(code_ast &ast.AST, t types.Type, visited []string) !TInfo {
+	if t.refs() > 0 {
+		return TInfo{
+			kind:  'pointer'
+			name:  t.ident()
+			size:  8
+			align: 8
+		}
+	}
+	match t {
+		types.Primitive {
+			return typeinfo_primitive('${t.type}') or {
+				return error('unsupported primitive "${t.type}" for type introspection')
+			}
+		}
+		types.String {
+			return c.typeinfo_from_ident(code_ast, 'string')
+		}
+		types.Rune {
+			return TInfo{
+				kind:  'rune'
+				name:  'rune'
+				size:  4
+				align: 4
+			}
+		}
+		types.Deferred {
+			return c.typeinfo_from_decl_ident(code_ast, t.ident, visited)
+		}
+		types.Struct, types.Union, types.Enum {
+			return c.typeinfo_from_decl_ident(code_ast, t.ident, visited)
+		}
+		types.Alias {
+			return c.typeinfo_from_type(code_ast, t.target_type, visited)
+		}
+		types.Array {
+			// layout of the builtin `array` struct
+			arr := c.typeinfo_from_decl_ident(code_ast, 'array', visited)!
+			return TInfo{
+				kind:  'array'
+				name:  t.ident()
+				size:  arr.size
+				align: arr.align
+			}
+		}
+		types.Map {
+			// layout of the builtin `map` struct
+			m := c.typeinfo_from_decl_ident(code_ast, 'map', visited)!
+			return TInfo{
+				kind:  'map'
+				name:  t.ident()
+				size:  m.size
+				align: m.align
+			}
+		}
+		types.FixedArray {
+			elem := c.typeinfo_from_type(code_ast, t.value_type, visited)!
+			mut length := t.len
+			if length < 0 && t.len_expr != 0 {
+				length_lit := typeinfo_literal_i64(code_ast, code_ast.expr(ast.ExprId(t.len_expr))) or {
+					return error('fixed array sizes must be integer literals for type introspection')
+				}
+				length = int(length_lit)
+			}
+			if length < 0 {
+				return error('unresolved fixed array size for type introspection')
+			}
+			return TInfo{
+				kind:   'fixed_array'
+				name:   t.ident()
+				size:   align_up(elem.size, elem.align) * length
+				align:  elem.align
+				length: length
+			}
+		}
+		types.FnType {
+			return TInfo{
+				kind:  'fn'
+				name:  t.ident()
+				size:  8
+				align: 8
+			}
+		}
+		types.Nil, types.Void {
+			return TInfo{
+				kind:  'void'
+				name:  'void'
+				align: 1
+			}
+		}
+		else {
+			return error('unsupported type "${t.ident()}" for type introspection')
+		}
+	}
+}
+
+// comptime_typeof_tinfo returns `<inner>` of` expression `typeof(<inner>)` as `TInfo`.
+fn (c &Cat) comptime_typeof_tinfo(code_ast &ast.AST, expr ast.CompTimeExpr) !TInfo {
+	assert expr.ident == .typeof
+	inner_id := if code_ast.expr(expr.expr) is ast.GroupExpr {
+		(code_ast.expr(expr.expr) as ast.GroupExpr).expr
+	} else {
+		expr.expr
+	}
+	inner := code_ast.expr(inner_id)
+	if inner is ast.IdentExpr {
+		return c.typeinfo_from_ident(code_ast, inner.value)
+	}
+	return error('`typeof` currently expects a type identifier, got ${inner.type_name()}')
+}
+
+// comptime_expr_typeof evaluates a `typeof(...)` CompTimeExpr and returns an ExprId of the resulting `TypeInfo{...}` init.
+fn (mut c Cat) comptime_expr_typeof(mut code_ast ast.AST, expr ast.CompTimeExpr) !ast.ExprId {
+	c.facts.stats.comptime.typeof_expr--
+	ti := c.comptime_typeof_tinfo(&code_ast, expr)!
+	return c.typeinfo_init_expr(mut code_ast, ti, expr.pos)
+}
+
+// typeinfo_kv makes one `key: value` entry of a struct init expression.
+fn typeinfo_kv(mut code_ast ast.AST, key string, value ast.ExprId, pos w.Pos) ast.KeyValueExpr {
+	return ast.KeyValueExpr{
+		key:   code_ast.make_expr(ast.IdentExpr{
+			pos:      pos
+			value:    key
+			scope_id: w.c_global_ident
+		})
+		value: value
+	}
+}
+
+// typeinfo_kind_expr makes a `TypeInfoKind.<kind>` member expression.
+fn typeinfo_kind_expr(mut code_ast ast.AST, kind string, pos w.Pos) ast.ExprId {
+	return code_ast.make_expr(ast.MemberExpr{
+		pos:      pos
+		left:     code_ast.make_expr(ast.IdentExpr{
+			pos:      pos
+			value:    'TypeInfoKind'
+			scope_id: w.c_global_ident
+		})
+		ident:    kind
+		scope_id: w.c_global_ident
+	})
+}
+
+// typeinfo_init_expr builds a `TypeInfo{...}` struct init expression from `ti`.
+// NOTE: `fields`/`variants`/`elem`/`key`/`value` is empty since they are compile time only
+// (currently only via `$for`) until runtime TypeInfo tables or other is implemented...
+fn (mut c Cat) typeinfo_init_expr(mut code_ast ast.AST, ti TInfo, pos w.Pos) ast.ExprId {
+	mut fields := []ast.KeyValueExpr{}
+	fields << typeinfo_kv(mut code_ast, 'kind', typeinfo_kind_expr(mut code_ast, ti.kind,
+		pos), pos)
+	fields << typeinfo_kv(mut code_ast, 'name', code_ast.make_expr(ast.BasicLitExpr{
+		pos:   pos
+		kind:  .string
+		value: ti.name
+	}), pos)
+	fields << typeinfo_kv(mut code_ast, 'size', code_ast.make_expr(ast.BasicLitExpr{
+		pos:   pos
+		kind:  .integer
+		value: '${ti.size}'
+	}), pos)
+	fields << typeinfo_kv(mut code_ast, 'is_signed', code_ast.make_expr(ast.BasicLitExpr{
+		pos:   pos
+		kind:  .bool
+		value: '${ti.signed}'
+	}), pos)
+	fields << typeinfo_kv(mut code_ast, 'length', code_ast.make_expr(ast.BasicLitExpr{
+		pos:   pos
+		kind:  .integer
+		value: '${ti.length}'
+	}), pos)
+	fields << typeinfo_kv(mut code_ast, 'fields', c.make_typeinfo_empty_array_expr(mut code_ast,
+		'FieldInfo', pos), pos)
+	fields << typeinfo_kv(mut code_ast, 'variants', c.make_typeinfo_empty_array_expr(mut code_ast,
+		'EnumVariantInfo', pos), pos)
+	for ref_field in ['elem', 'key', 'value'] {
+		fields << typeinfo_kv(mut code_ast, ref_field, code_ast.make_expr(ast.NilExpr{
+			pos: pos
+		}), pos)
+	}
+	return code_ast.make_expr(ast.UnionOrStructInitExpr{
+		pos:             pos
+		type_ident:      'TypeInfo'
+		fields:          fields
+		origin_scope_id: w.c_global_ident
+	})
+}
+
+// make_typeinfo_empty_array_expr makes an empty `[]<elem_ident>{}` init expression.
+fn (mut c Cat) make_typeinfo_empty_array_expr(mut code_ast ast.AST, elem_ident string, pos w.Pos) ast.ExprId {
+	c.facts.stats.desugar.array_init_expr++
+	return code_ast.make_expr(ast.ArrayInitExpr{
+		pos:  pos
+		type: types.Array{
+			value_type: types.Deferred{
+				scope_id: w.c_global_ident
+				ident:    elem_ident
+			}
+		}
+	})
+}
+
+fn subst_values_for_field(f TInfoField) []SubstValue {
+	return [
+		SubstValue{
+			path:  ['name']
+			kind:  .string
+			value: f.name
+		},
+		SubstValue{
+			path:  ['offset']
+			value: '${f.offset}'
+		},
+		SubstValue{
+			path:  ['type', 'name']
+			kind:  .string
+			value: f.info.name
+		},
+		SubstValue{
+			path:  ['type', 'size']
+			value: '${f.info.size}'
+		},
+		SubstValue{
+			path:  ['type', 'length']
+			value: '${f.info.length}'
+		},
+		SubstValue{
+			path:  ['type', 'is_signed']
+			kind:  .bool
+			value: '${f.info.signed}'
+		},
+		SubstValue{
+			path:    ['type', 'kind']
+			is_enum: true
+			value:   f.info.kind
+		},
+	]
+}
+
+fn subst_values_for_variant(v TInfoVariant) []SubstValue {
+	return [
+		SubstValue{
+			path:  ['name']
+			kind:  .string
+			value: v.name
+		},
+		SubstValue{
+			path:  ['value']
+			value: '${v.value}'
+		},
+	]
+}
+
+// comptime_for unrolls a `$for <ident> in typeof(<T>).fields/.variants { ... }` loop.
+fn (mut c Cat) comptime_for(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.StmtId {
+	assert stmt.ident == .for
+	for_any := code_ast.stmt(stmt.stmt)
+	if for_any !is ast.ForStmt {
+		return error('(${@FILE_LINE}) `\$for` expects a for-in statement, got ${for_any.type_name()}')
+	}
+	fs := for_any as ast.ForStmt
+	iter_hint := '`\$for` expects `typeof(<T>).fields` or `typeof(<T>).variants` as its iterable'
+	iter := code_ast.expr(fs.cond)
+	if iter !is ast.MemberExpr {
+		return error(iter_hint)
+	}
+	member := iter as ast.MemberExpr
+	left := code_ast.expr(member.left)
+	if left !is ast.CompTimeExpr {
+		return error(iter_hint)
+	}
+	ct := left as ast.CompTimeExpr
+	if ct.ident != .typeof {
+		return error(iter_hint)
+	}
+	ti := c.comptime_typeof_tinfo(&code_ast, ct)!
+	mut items := [][]SubstValue{}
+	match member.ident {
+		'fields' {
+			if ti.kind !in ['struct', 'union'] {
+				return error('`.fields` iteration requires a struct or union type, `${ti.name}` is `.${ti.kind}`')
+			}
+			for f in ti.fields {
+				items << subst_values_for_field(f)
+			}
+		}
+		'variants' {
+			if ti.kind != 'enum' {
+				return error('`.variants` iteration requires an enum type, `${ti.name}` is `.${ti.kind}`')
+			}
+			for v in ti.variants {
+				items << subst_values_for_variant(v)
+			}
+		}
+		else {
+			return error('`\$for` can only iterate `.fields` or `.variants`, got `.${member.ident}`')
+		}
+	}
+	mut body_ids := []ast.StmtId{}
+	for item in items {
+		copy_id := code_ast.copy_stmt_from(&code_ast, fs.body)
+		c.comptime_for_substitute_stmt(mut code_ast, copy_id, fs.ident, item)!
+		c.facts.stats.add(stats(&code_ast, ast.Node(copy_id)))
+		body_ids << copy_id
+	}
+	c.comptime_delete_stmt(mut code_ast, stmt.stmt)
+	return body_ids
+}
+
+fn comptime_for_member_path(code_ast &ast.AST, expr ast.Expr, var_ident string) ?[]string {
+	if expr is ast.MemberExpr {
+		left := code_ast.expr(expr.left)
+		if left is ast.IdentExpr {
+			if left.value == var_ident {
+				return [expr.ident]
+			}
+			return none
+		}
+		mut path := comptime_for_member_path(code_ast, left, var_ident)?
+		path << expr.ident
+		return path
+	}
+	return none
+}
+
+fn comptime_for_subst_expr(mut code_ast ast.AST, v SubstValue, pos w.Pos) ast.ExprId {
+	if v.is_enum {
+		return typeinfo_kind_expr(mut code_ast, v.value, pos)
+	}
+	return code_ast.make_expr(ast.BasicLitExpr{
+		pos:   pos
+		kind:  v.kind
+		value: v.value
+	})
+}
+
+fn (mut c Cat) comptime_for_substitute_stmt(mut code_ast ast.AST, stmt_id ast.StmtId, var_ident string, values []SubstValue) ! {
+	if stmt_id == ast.c_nothing {
+		return
+	}
+	stmt := code_ast.stmt(stmt_id)
+	match stmt {
+		ast.BlockStmt {
+			for child_id in stmt.body {
+				c.comptime_for_substitute_stmt(mut code_ast, child_id, var_ident, values)!
+			}
+		}
+		ast.ExprStmt {
+			c.comptime_for_substitute_expr(mut code_ast, stmt.expr, var_ident, values)!
+		}
+		ast.DeclStmt {
+			c.comptime_for_substitute_expr(mut code_ast, stmt.value, var_ident, values)!
+		}
+		ast.AssertStmt {
+			c.comptime_for_substitute_expr(mut code_ast, stmt.expr, var_ident, values)!
+		}
+		ast.PrintStmt {
+			c.comptime_for_substitute_expr(mut code_ast, stmt.expr, var_ident, values)!
+		}
+		ast.ReturnStmt {
+			c.comptime_for_substitute_expr(mut code_ast, stmt.expr, var_ident, values)!
+		}
+		ast.ForStmt {
+			c.comptime_for_substitute_stmt(mut code_ast, stmt.init, var_ident, values)!
+			c.comptime_for_substitute_expr(mut code_ast, stmt.cond, var_ident, values)!
+			c.comptime_for_substitute_expr(mut code_ast, stmt.incr, var_ident, values)!
+			c.comptime_for_substitute_stmt(mut code_ast, stmt.body, var_ident, values)!
+		}
+		ast.DeferStmt {
+			c.comptime_for_substitute_stmt(mut code_ast, stmt.body, var_ident, values)!
+		}
+		ast.ContextPushStmt {
+			c.comptime_for_substitute_stmt(mut code_ast, stmt.body, var_ident, values)!
+		}
+		ast.CompTimeStmt {
+			c.comptime_for_substitute_stmt(mut code_ast, stmt.stmt, var_ident, values)!
+		}
+		else {}
+	}
+}
+
+fn (mut c Cat) comptime_for_substitute_expr(mut code_ast ast.AST, expr_id ast.ExprId, var_ident string, values []SubstValue) ! {
+	if expr_id == ast.c_nothing {
+		return
+	}
+	expr := code_ast.expr(expr_id)
+	match expr {
+		ast.MemberExpr {
+			if path := comptime_for_member_path(&code_ast, expr, var_ident) {
+				for v in values {
+					if v.path == path {
+						new_id := comptime_for_subst_expr(mut code_ast, v, expr.pos)
+						code_ast.set_expr(expr_id, code_ast.expr(new_id))
+						return
+					}
+				}
+			}
+			c.comptime_for_substitute_expr(mut code_ast, expr.left, var_ident, values)!
+		}
+		ast.IdentExpr {
+			if expr.value == var_ident {
+				return error('the `\$for` variable `${var_ident}` can only be used via member access (e.g. `${var_ident}.name`) for now')
+			}
+		}
+		ast.StringInterLitExpr {
+			for child_id in expr.expr_ids {
+				c.comptime_for_substitute_expr(mut code_ast, child_id, var_ident, values)!
+			}
+		}
+		ast.CallExpr {
+			c.comptime_for_substitute_expr(mut code_ast, expr.callee, var_ident, values)!
+			for arg_id in expr.args {
+				c.comptime_for_substitute_expr(mut code_ast, arg_id, var_ident, values)!
+			}
+			c.comptime_for_substitute_stmt(mut code_ast, expr.or_block, var_ident, values)!
+		}
+		ast.InfixExpr {
+			c.comptime_for_substitute_expr(mut code_ast, expr.left, var_ident, values)!
+			c.comptime_for_substitute_expr(mut code_ast, expr.right, var_ident, values)!
+		}
+		ast.AssignExpr {
+			c.comptime_for_substitute_expr(mut code_ast, expr.left, var_ident, values)!
+			c.comptime_for_substitute_expr(mut code_ast, expr.right, var_ident, values)!
+		}
+		ast.PrefixExpr {
+			c.comptime_for_substitute_expr(mut code_ast, expr.right, var_ident, values)!
+		}
+		ast.GroupExpr {
+			c.comptime_for_substitute_expr(mut code_ast, expr.expr, var_ident, values)!
+		}
+		ast.IndexExpr {
+			c.comptime_for_substitute_expr(mut code_ast, expr.left, var_ident, values)!
+			c.comptime_for_substitute_expr(mut code_ast, expr.index, var_ident, values)!
+			c.comptime_for_substitute_stmt(mut code_ast, expr.or_block, var_ident, values)!
+		}
+		ast.ArrayInitExpr {
+			for child_id in expr.exprs {
+				c.comptime_for_substitute_expr(mut code_ast, child_id, var_ident, values)!
+			}
+			c.comptime_for_substitute_expr(mut code_ast, expr.init, var_ident, values)!
+			c.comptime_for_substitute_expr(mut code_ast, expr.cap, var_ident, values)!
+			c.comptime_for_substitute_expr(mut code_ast, expr.len, var_ident, values)!
+			c.comptime_for_substitute_expr(mut code_ast, expr.allocator, var_ident, values)!
+		}
+		ast.MapInitExpr {
+			for kv in expr.kv_exprs {
+				c.comptime_for_substitute_expr(mut code_ast, kv.key, var_ident, values)!
+				c.comptime_for_substitute_expr(mut code_ast, kv.value, var_ident, values)!
+			}
+			c.comptime_for_substitute_expr(mut code_ast, expr.allocator, var_ident, values)!
+		}
+		ast.UnionOrStructInitExpr {
+			for kv in expr.fields {
+				c.comptime_for_substitute_expr(mut code_ast, kv.value, var_ident, values)!
+			}
+		}
+		ast.IfExpr {
+			c.comptime_for_substitute_expr(mut code_ast, expr.match_expr, var_ident, values)!
+			c.comptime_for_substitute_expr(mut code_ast, expr.cond, var_ident, values)!
+			c.comptime_for_substitute_stmt(mut code_ast, expr.body, var_ident, values)!
+			for el in expr.elseif {
+				c.comptime_for_substitute_expr(mut code_ast, el.cond, var_ident, values)!
+				c.comptime_for_substitute_stmt(mut code_ast, el.body, var_ident, values)!
+			}
+			c.comptime_for_substitute_stmt(mut code_ast, expr.else, var_ident, values)!
+		}
+		ast.FnExpr {
+			c.comptime_for_substitute_stmt(mut code_ast, expr.body, var_ident, values)!
+		}
+		ast.CompTimeExpr {
+			c.comptime_for_substitute_expr(mut code_ast, expr.expr, var_ident, values)!
+		}
+		ast.CastExpr {
+			c.comptime_for_substitute_expr(mut code_ast, expr.expr, var_ident, values)!
+		}
+		else {}
+	}
+}
