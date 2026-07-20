@@ -70,6 +70,7 @@ should be fixed in `fmt`.
 
 ## Next up TODO
 
+* add `any` type and `fn x<T>()` (polymorphic functions) support + compile time type introspection (for e.g. `flag` support (flags to struct) and json encoding etc.)
 * make fmt remove `u8(...)` in `x :: [count]u8{u8(255), u8(80), u8(255), u8(110)}`
 * bounds check literals in `x :: [count]u8{255, 80, 255, 110}`
 * move `fn in_range(p usize, base usize, cap u64) bool` ... to `mem` module?
