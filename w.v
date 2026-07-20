@@ -478,6 +478,21 @@ pub fn (i &Input) to(input_type InputType) !Input {
 	}
 }
 
+pub fn (i &Input) trace() string {
+	match i.type {
+		.code {
+			return '${i.type}: ${i.source#[..50].replace_each(['\n', ' ', '\r', '', '\t', ' '])}'
+		}
+		.file {
+			return '${i.type}: ${i.source}'
+		}
+		.buffer_u8 {
+			return '${i.type}: ${i.buffer_u8#[..50].bytestr().replace_each(['\n', ' ', '\r', '',
+				'\t', ' '])}'
+		}
+	}
+}
+
 pub fn (i &Input) dump() {
 	match i.type {
 		.code {
