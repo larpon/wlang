@@ -19,7 +19,7 @@ fn (mut c Cat) comptime_checker(mut code_ast ast.AST, config CheckerConfig) ! {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) {
-			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')} (${code_ast.type} "${code_ast.scope_id}")')
 		}
 	}
 

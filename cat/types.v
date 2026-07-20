@@ -30,7 +30,7 @@ pub fn (mut c Cat) resolve_types(mut code_ast ast.AST) ! {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) {
-			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')} (${code_ast.type} "${code_ast.scope_id}")')
 		}
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}

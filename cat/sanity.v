@@ -62,7 +62,7 @@ fn collect_foreign_libs(code_ast &ast.AST, mut used map[string]w.Pos) {
 fn (mut c Cat) sanity_checks(code_ast ast.AST) ! {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')} (${code_ast.type} "${code_ast.scope_id}")') }
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 
@@ -124,7 +124,7 @@ fn (mut c Cat) sanity_checks(code_ast ast.AST) ! {
 fn (mut c Cat) sanity_check_orphaned_nodes(code_ast ast.AST) {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')} (${code_ast.type} "${code_ast.scope_id}")') }
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	touched_exprs := c.checker.touched_exprs.sorted().map(u32(it))

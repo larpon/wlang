@@ -30,7 +30,7 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 	}
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')} (${code_ast.type} "${code_ast.scope_id}")') }
 	}
 
 	if c.facts.stats.comptime.const_expr > 0 {
@@ -79,7 +79,7 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 	}
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')} (${code_ast.type} "${code_ast.scope_id}")') }
 	}
 
 	// Build resolved body directly in code_ast.body so that each $run resolves to the body
@@ -474,8 +474,9 @@ fn (mut c Cat) lex_parse_and_merge(mut code_ast ast.AST, input w.Input, opts Lex
 	mut facts := Facts.new()
 	c.dead_facts << facts
 
+	input_id := c.facts.register_input(input)
+	facts.copy_inputs_from(c.facts) // so registered `input` is included in fresh facts
 	if opts.copy_facts {
-		facts.copy_inputs_from(c.facts)
 		facts.modules = c.facts.modules.clone()
 		facts.defines = c.facts.defines.clone()
 		facts.all_imports = c.facts.modules.keys()
@@ -483,8 +484,6 @@ fn (mut c Cat) lex_parse_and_merge(mut code_ast ast.AST, input w.Input, opts Lex
 			facts.scopes[scope_id] = scope
 		}
 	}
-
-	input_id := c.facts.register_input(input)
 	input_u8 := input.to(.buffer_u8)!
 	defer { unsafe { input_u8.free() } }
 

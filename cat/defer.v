@@ -39,7 +39,7 @@ mut:
 fn (mut c Cat) rewrite_defer_stmts(mut code_ast ast.AST) {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')} (${code_ast.type} "${code_ast.scope_id}")') }
 	}
 	if c.facts.stats.defer.defer_stmt == 0 {
 		return

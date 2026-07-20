@@ -281,6 +281,20 @@ pub fn (f &Facts) get_input(id w.InputId) ?w.Input {
 	return f.inputs[int(id) - 1] or { none }
 }
 
+// WARNING:only use for the specific parallel jobs in `do_parse_job` in `cat/parallel_notd_no_parallel.v`...
+// set_input_parallel_use_only stores `input` at fixed `id` slots so inputs in Facts in worker threads resolves the
+// same input_ids as the Facts that registered the input...
+@[unsafe]
+pub fn (mut f Facts) set_input_parallel_use_only(id w.InputId, input w.Input) {
+	if id == 0 {
+		return
+	}
+	for f.inputs.len < int(id) {
+		f.inputs << w.Input{}
+	}
+	f.inputs[int(id) - 1] = input
+}
+
 // code_root returns the absolute directory of the "main" input file (same as `@code.root`).
 pub fn (f &Facts) code_root() string {
 	if input := f.get_input(w.InputId(1)) {

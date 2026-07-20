@@ -280,7 +280,16 @@ pub fn (mut p Parser) match(kind token.Kind) bool {
 pub fn (mut p Parser) parse() !ast.AST {
 	$if time_parser ? || time_all ? {
 		mut sw_total := time.new_stopwatch()
-		defer(fn) { eprintln('${p.config.wtrace.indent('*')} parser ${@FN} took ${sw_total.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) {
+			// BUG: `if input := ...` option unwrap in a `defer(fn)` block panics V *sigh*
+			mut trace := ''
+			if p.tokens.len > 0 {
+				input_id := p.tokens[0].pos().input_id
+				input := p.facts.get_input(input_id) or { w.Input{} }
+				trace = '(${input_id}: ${input.trace()})'
+			}
+			eprintln('${p.config.wtrace.indent('*')} parser ${@FN} took ${sw_total.elapsed().debug().all_after('ion: ')} ${trace}')
+		}
 	}
 	$if trace_parser ? {
 		eprintln('${p.config.wtrace.indent('>')} ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')

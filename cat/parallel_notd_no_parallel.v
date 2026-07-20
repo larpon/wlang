@@ -53,6 +53,7 @@ fn do_parse_job(job ParseJob) ParseJobResult {
 	}
 
 	mut facts := Facts.new()
+	unsafe { facts.set_input_parallel_use_only(job.input_id, input) }
 	if job.type == .import {
 		facts.module_key(job.alias)
 		if job.alias == w.c_builtin_ident {

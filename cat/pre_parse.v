@@ -48,7 +48,16 @@ pub fn (mut c Cat) pre_parse(tokens []token.Token, config PreParseConfig) ! {
 	assert c.facts != unsafe { nil }
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) {
+			// BUG: `if input := ...` option unwrap in a `defer(fn)` block panics V *sigh*
+			mut trace := ''
+			if tokens.len > 0 {
+				tid := tokens[0].pos().input_id
+				input := c.facts.get_input(tid) or { w.Input{} }
+				trace = '(${tid}: ${input.trace()})'
+			}
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')} ${trace}')
+		}
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 
