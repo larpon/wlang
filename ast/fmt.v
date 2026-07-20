@@ -249,6 +249,13 @@ fn (f &Fmt) stmt_start_index(a &AST, id StmtId) int {
 		}
 		return ls
 	}
+	is_pub := match stmt {
+		DeclStmt, UnionOrStructDeclStmt, EnumDeclStmt, AliasDeclStmt { stmt.is_pub }
+		else { false }
+	}
+	if is_pub {
+		return f.line_start(stmt.pos.index)
+	}
 	return stmt.pos.index
 }
 
@@ -710,6 +717,7 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			if a.expr(stmt.value) is FnExpr && f.is_fn_keyword_at(stmt.pos.index) {
 				sb.write_string('${indents}${f.expr(a, stmt.value)}${f.trailing(stmt.pos.line)}\n')
 			} else {
+				pub_str := if stmt.is_pub { w.c_pub_decl_prefix } else { '' }
 				is_const := stmt.hints.has(.const)
 				head := if !stmt.type_hint.is_unknown() {
 					// `x :<type>: ..` (const) or `x :<type>= ..` (mutable)
@@ -732,7 +740,7 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 					f.col = indents.len + head.len + 1
 					f.expr(a, stmt.value)
 				}
-				sb.write_string('${indents}${head} ${expr}${f.trailing(stmt.pos.line)}\n')
+				sb.write_string('${indents}${pub_str}${head} ${expr}${f.trailing(stmt.pos.line)}\n')
 			}
 		}
 		AssertStmt {
@@ -790,6 +798,7 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			f.indent--
 			indents = f.indents()
 			keyword := if stmt.is_union { w.c_keyword_union_ident } else { w.c_keyword_struct_ident }
+			pub_str := if stmt.is_pub { w.c_pub_decl_prefix } else { '' }
 			mut attr := ''
 			if !stmt.attributes.is_empty() {
 				mut parts := []string{}
@@ -808,7 +817,7 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			body := fields.str()
 			open_close := if body == '' { '{}' } else { '{\n${body}${indents}}' }
 			closing_line := f.line_at(stmt.pos.index + stmt.pos.len - 1)
-			sb.write_string('${attr}${indents}${keyword} ${stmt.ident} ${open_close}${f.trailing(closing_line)}\n')
+			sb.write_string('${attr}${indents}${pub_str}${keyword} ${stmt.ident} ${open_close}${f.trailing(closing_line)}\n')
 		}
 		EnumDeclStmt {
 			mut fields := strings.new_builder(128)
@@ -832,10 +841,12 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			f.indent--
 			indents = f.indents()
 			as_str := if stmt.as_type != .int { ' as ${stmt.as_type}' } else { '' }
-			sb.write_string('${indents}${w.c_keyword_enum_ident} ${stmt.ident}${as_str} {\n${fields.str()}${indents}}\n')
+			pub_str := if stmt.is_pub { w.c_pub_decl_prefix } else { '' }
+			sb.write_string('${indents}${pub_str}${w.c_keyword_enum_ident} ${stmt.ident}${as_str} {\n${fields.str()}${indents}}\n')
 		}
 		AliasDeclStmt {
-			sb.write_string('${indents}${w.c_keyword_alias_ident} ${stmt.ident} = ${f.type(a,
+			pub_str := if stmt.is_pub { w.c_pub_decl_prefix } else { '' }
+			sb.write_string('${indents}${pub_str}${w.c_keyword_alias_ident} ${stmt.ident} = ${f.type(a,
 				stmt.target_type)}\n')
 		}
 		ErrorStmt {
@@ -1385,10 +1396,11 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				}
 			}
 			attr := if aparts.len > 0 { '@[${aparts.join('; ')}]\n${f.indents()}' } else { '' }
+			pub_str := if e.is_pub { w.c_pub_decl_prefix } else { '' }
 
 			if foreign := e.foreign {
 				sym_str := if foreign.symbol != '' { " '${foreign.symbol}'" } else { '' }
-				'${attr}fn${receiver}${captures}${ident}${params}${type_str} \$foreign ${foreign.lib}${sym_str}'
+				'${attr}${pub_str}fn${receiver}${captures}${ident}${params}${type_str} \$foreign ${foreign.lib}${sym_str}'
 			} else {
 				outer_indents := f.indents()
 				body_stmt := a.stmt(e.body)
@@ -1398,10 +1410,10 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 					sig := f.source[e.pos.index..body_open].bytestr()
 					f.consume_comments_until(body_open)
 					body := f.walk(a, e.body).trim_right('\n')
-					'${attr}${sig}{\n${body}\n${outer_indents}}'
+					'${attr}${pub_str}${sig}{\n${body}\n${outer_indents}}'
 				} else {
 					body := f.walk(a, e.body).trim_right('\n')
-					head := '${attr}fn${receiver}${captures}${ident}${params}${type_str}'
+					head := '${attr}${pub_str}fn${receiver}${captures}${ident}${params}${type_str}'
 					if body.trim_space() == '' {
 						'${head} {}'
 					} else {

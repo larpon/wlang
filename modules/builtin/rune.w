@@ -2,7 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import mem
 
-alias rune = u32
+pub alias rune = u32
 
 // __rune_str returns the UTF-8 encoding of code point `c` as a `string`.
 // NOTE: not a `rune` method, becuase it shadows `u32.str()` which is not allowed in W ... what to do?
@@ -33,7 +33,7 @@ fn __rune_str(c u32, a mem.Allocator) string {
 
 // length_in_bytes returns the number of bytes needed to store the code point.
 // length_in_bytes returns `-1` if the data is not a valid code point.
-fn (c rune) length_in_bytes() i8 {
+pub fn (c rune) length_in_bytes() i8 {
 	code :: u32(c)
 	if code <= 0x7F {
 		return 1

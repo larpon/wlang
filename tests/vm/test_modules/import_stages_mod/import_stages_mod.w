@@ -1,4 +1,4 @@
-fn cleanup_ok(b bool) !int {
+pub fn cleanup_ok(b bool) !int {
 	defer {
 		_ := b
 	}
@@ -8,18 +8,18 @@ fn cleanup_ok(b bool) !int {
 	return 7
 }
 
-fn describe(b bool) !string {
+pub fn describe(b bool) !string {
 	if !b {
 		return error('code path', code: 3)
 	}
 	return 'ok'
 }
 
-fn message(b bool) string {
+pub fn message(b bool) string {
 	return describe(b) or { err.msg() }
 }
 
-fn platform() string {
+pub fn platform() string {
 	$if @os.linux {
 		x := 'linux'
 		$if @os.windows {

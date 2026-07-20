@@ -23,7 +23,7 @@ fn c_realpath(path &char, resolved &char) &char $foreign libc 'realpath'
 
 // C `<time.h>` `struct timespec`
 @[typedef]
-struct timespec {
+pub struct timespec {
 	tv_sec  i64
 	tv_nsec i64
 }
@@ -86,7 +86,7 @@ c_max_path_buffer_size :: $if @os.windows {
 }
 
 // getuid returns the user ID of the calling process (`0` on Windows)
-fn getuid() int {
+pub fn getuid() int {
 	$if @os.windows {
 		return 0
 	} $else {
@@ -95,7 +95,7 @@ fn getuid() int {
 }
 
 // sleep_ms sleeps for `ms` milliseconds.
-fn sleep_ms(ms i64) {
+pub fn sleep_ms(ms i64) {
 	$if @os.windows {
 		Sleep(u32(ms))
 	} $else {
@@ -117,7 +117,7 @@ fn sleep_ms(ms i64) {
 
 // exists returns `true` if `path` exists (a file, directory or link).
 // NOTE: `a` is currently only needed on Windows platforms
-fn exists(path string, a mem.Allocator) bool {
+pub fn exists(path string, a mem.Allocator) bool {
 	alloc :: __pick_allocator(a, context.@allocator)
 	$if @os.windows {
 		return _waccess(path.to_wide(allocator: alloc), c_f_ok) != -1
@@ -151,7 +151,7 @@ fn __stat_mode(path string, follow_links bool, a mem.Allocator) ?u16 {
 }
 
 // is_dir returns `true` if `path` is a directory.
-fn is_dir(path string, a mem.Allocator) bool {
+pub fn is_dir(path string, a mem.Allocator) bool {
 	mode := __stat_mode(path, true, a) or {
 		return false
 	}
@@ -159,12 +159,12 @@ fn is_dir(path string, a mem.Allocator) bool {
 }
 
 // is_file returns a `bool` indicating whether the given `path` is a file.
-fn is_file(path string, a mem.Allocator) bool {
+pub fn is_file(path string, a mem.Allocator) bool {
 	return exists(path, a) && !is_dir(path, a)
 }
 
 // is_link returns `true` if `path` is a symbolic link.
-fn is_link(path string, a mem.Allocator) bool {
+pub fn is_link(path string, a mem.Allocator) bool {
 	mode := __stat_mode(path, false, a) or {
 		return false
 	}
@@ -190,7 +190,7 @@ fn __normalize_drive_letter(path string) {
 
 // real_path returns the absolute (symlinks resolved) path of `path` (allocated via `a`).
 // NOTE: real_path returns a *copy* of `path` when it can not be resolved.
-fn real_path(path string, a mem.Allocator) string {
+pub fn real_path(path string, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	buf :: alloc.alloc(u64(c_max_path_buffer_size))
 	res := path.clone(alloc)
@@ -225,14 +225,14 @@ fn real_path(path string, a mem.Allocator) string {
 // MkdirParams is the config for `mkdir` / `mkdir_all`. Being `@[params]`, both `mode` and the
 // `allocator` may be omitted at the call site (e.g. `mkdir('x')`, `mkdir('x', mode: 0o700)`).
 @[params]
-struct MkdirParams {
+pub struct MkdirParams {
 	mode      u32 = 0o777 // NOTE:: mode is affected by the process' umask
 	allocator mem.Allocator
 }
 
 // mkdir creates the single directory `path` (with `params.mode`).
 // mkdir returns an error on failure.
-fn mkdir(path string, params MkdirParams) ! {
+pub fn mkdir(path string, params MkdirParams) ! {
 	if path == '.' {
 		return
 	}
@@ -250,7 +250,7 @@ fn mkdir(path string, params MkdirParams) ! {
 }
 
 // mkdir_all creates a valid full path of all directories given in `path` (with `params.mode`).
-fn mkdir_all(path string, params MkdirParams) ! {
+pub fn mkdir_all(path string, params MkdirParams) ! {
 	alloc :: __pick_allocator(params.allocator, context.@allocator)
 	if exists(path, alloc) {
 		if is_dir(path, alloc) {
@@ -338,7 +338,7 @@ fn __normalize_path(p &u8, plen int) int {
 
 // join_path_single appends `elem` after `base`, separated by the platform separator.
 // Trailing separators on `base` are trimmed and the result is normalized. Empty `elem` is ignored.
-fn join_path_single(base string, elem string, a mem.Allocator) string {
+pub fn join_path_single(base string, elem string, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	sep := c_slash
 	$if @os.windows {
@@ -402,7 +402,7 @@ fn __get_long_path(path string, a mem.Allocator) string {
 }
 
 // temp_dir returns the path to a folder suitable for storing temporary files.
-fn temp_dir(a mem.Allocator) string {
+pub fn temp_dir(a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	$if @os.macos {
 		// avoid /var/folders/6j/cmsk8gd90pd.... on macs
@@ -438,7 +438,7 @@ fn temp_dir(a mem.Allocator) string {
 // w_tmp_dir returns a folder that is writable to W programs, *and* specific to the OS user.
 // It can be overridden by setting the env variable `WTMP`, and is created if it does not exist.
 // (W's equivalent of V's `vtmp_dir`.)
-fn w_tmp_dir(a mem.Allocator) string {
+pub fn w_tmp_dir(a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	wtmp :: getenv('WTMP', alloc) or { '' }
 	if wtmp.len > 0 {

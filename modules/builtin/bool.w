@@ -3,7 +3,7 @@
 $import mem
 
 // str returns `bool` as `string`.
-fn (b bool) str(a mem.Allocator) string {
+pub fn (b bool) str(a mem.Allocator) string {
 	if b {
 		return 'true'.clone(a)
 	}

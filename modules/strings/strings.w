@@ -3,12 +3,12 @@
 $import mem
 
 // Builder is an u8 array byte buffer used to build W strings more effectively (e.g. without repeated allocation)
-alias Builder = []u8
+pub alias Builder = []u8
 
 // new_builder returns an empty `Builder`.
 // TODO: as static method `Builder.new(...)`
 
-fn new_builder(cap int, allocator mem.Allocator) Builder {
+pub fn new_builder(cap int, allocator mem.Allocator) Builder {
 	out :Builder: []u8{cap: cap, @allocator: allocator}
 	return out
 }
@@ -16,12 +16,12 @@ fn new_builder(cap int, allocator mem.Allocator) Builder {
 // TODO: like handy some day: fn Builder.from_u8_array(...)
 
 // write_byte writes a single byte to the string/bytes that is getting built.
-fn (b &Builder) write_byte(c u8) {
+pub fn (b &Builder) write_byte(c u8) {
 	b << c
 }
 
 // write_string writes the bytes of `s` to the builder using `memcpy`.
-fn (b &Builder) write_string(s string) {
+pub fn (b &Builder) write_string(s string) {
 	if s.len == 0 {
 		return
 	}
@@ -42,24 +42,24 @@ fn (b &Builder) write_string(s string) {
 }
 
 // write_u8 writes a single byte to the string/bytes that is getting built.
-fn (b &Builder) write_u8(data u8) {
+pub fn (b &Builder) write_u8(data u8) {
 	b << data
 }
 
 // write_rune writes the `rune` `r` to the string/bytes that is getting built.
 // TODO: UTF-8 support, only ASCII range is currently supported.
-fn (b &Builder) write_rune(r rune) {
+pub fn (b &Builder) write_rune(r rune) {
 	b << u8(r)
 }
 
 // clear resets the builder length to zero, keeping its capacity for reuse.
-fn (b &Builder) clear() {
+pub fn (b &Builder) clear() {
 	b.len = 0
 }
 
 // clone returns a copy of the builder's bytes (via `allocator`) as a NULL terminated W string.
 // NOTE: The returned string is independent of `b`
-fn (b &Builder) clone(allocator mem.Allocator) string {
+pub fn (b &Builder) clone(allocator mem.Allocator) string {
 	// TODO: find a nice `if allocator { ... } else { context.@allocator ... }` scheme, apply everywhere...
 	// alloc :: __pick_allocator(allocator, context.@allocator)
 	new_str := allocator.alloc(u64(b.len + 1))

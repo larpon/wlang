@@ -68,7 +68,7 @@ c_file_buf_size :: 4096
 c_eintr :: 4
 
 // posix_get_error_msg returns a copy of the libc `strerror(code)` message (allocated via `a`).
-fn posix_get_error_msg(code int, a mem.Allocator) string {
+pub fn posix_get_error_msg(code int, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	p :: c_strerror(code)
 	if p == nil {
@@ -78,7 +78,7 @@ fn posix_get_error_msg(code int, a mem.Allocator) string {
 }
 
 // vfopen returns an opened C file (`FILE *`) for `path` in `mode`, or an error on failure.
-fn vfopen(path string, mode string, a mem.Allocator) !&void {
+pub fn vfopen(path string, mode string, a mem.Allocator) !&void {
 	if path == '' {
 		return error('vfopen called with ""')
 	}
@@ -215,7 +215,7 @@ fn __slurp_file(fp &void, a mem.Allocator) []u8 {
 }
 
 // read_bytes returns all bytes read from the file in `path` (allocated via `a`).
-fn read_bytes(path string, a mem.Allocator) ![]u8 {
+pub fn read_bytes(path string, a mem.Allocator) ![]u8 {
 	alloc :: __pick_allocator(a, context.@allocator)
 	fp :: vfopen(path, 'rb', alloc)!
 	defer {
@@ -235,7 +235,7 @@ fn read_bytes(path string, a mem.Allocator) ![]u8 {
 }
 
 // read_file reads the *complete* file in `path` and returns it as a `string` (allocated via `a`).
-fn read_file(path string, a mem.Allocator) !string {
+pub fn read_file(path string, a mem.Allocator) !string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	fp :: vfopen(path, 'rb', alloc)!
 	defer {
@@ -307,7 +307,7 @@ fn __write_full_buffer(fp &void, buffer &void, buffer_len usize, a mem.Allocator
 
 // write_file writes `text` to `path`.
 // NOTE: write_file will overwrite `path` if it already exists.
-fn write_file(path string, text string, a mem.Allocator) ! {
+pub fn write_file(path string, text string, a mem.Allocator) ! {
 	alloc :: __pick_allocator(a, context.@allocator)
 	fp :: vfopen(path, 'wb', alloc)!
 	defer {
@@ -318,7 +318,7 @@ fn write_file(path string, text string, a mem.Allocator) ! {
 
 // write_bytes writes all the `bytes` to `path`.
 // NOTE: write_bytes will overwrite `path` if it already exists.
-fn write_bytes(path string, bytes []u8, a mem.Allocator) ! {
+pub fn write_bytes(path string, bytes []u8, a mem.Allocator) ! {
 	alloc :: __pick_allocator(a, context.@allocator)
 	fp :: vfopen(path, 'wb', alloc)!
 	defer {

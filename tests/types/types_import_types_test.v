@@ -9,7 +9,7 @@ const test_code_1 = '
 \$import sdl
 
 fn main() {
-  win := sdl.SDL_CreateWindow(nil, 640, 480, 0)
+  win := sdl.create_window(nil, 640, 480, 0)
 }
 '
 

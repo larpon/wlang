@@ -2,7 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import mem
 
-struct MapU128 {
+pub struct MapU128 {
 	hi u64
 	lo u64
 }
@@ -98,7 +98,7 @@ fn __wyhash(key &u8, len u64, seed0 u64) u64 {
 	return __wymix(r.lo ^ s0 ^ len, r.hi ^ s1)
 }
 
-struct MapDenseArray {
+pub struct MapDenseArray {
 	key_bytes   int
 	value_bytes int
 	cap         int
@@ -125,12 +125,12 @@ fn __new_dense_array(key_bytes int, value_bytes int, allocator mem.Allocator) Ma
 	}
 }
 
-struct MapIdxMeta {
+pub struct MapIdxMeta {
 	index u32
 	meta  u32
 }
 
-struct map {
+pub struct map {
 	key_bytes       int
 	value_bytes     int
 	key_kind        int
@@ -475,7 +475,7 @@ fn __map_delete(m &map, key &void) {
 
 // delete removes `key` from the map (no-op if absent).
 // NOTE: for calling it as a method in user code as `m.delete(key)`
-fn (m &map) delete(key &void) {
+pub fn (m &map) delete(key &void) {
 	__map_delete(m, key)
 }
 
@@ -491,6 +491,6 @@ fn __map_free(m &map) {
 
 // free releases the map's memory.
 // NOTE: for calling it as a method in user code as `m.free()`
-fn (m &map) free() {
+pub fn (m &map) free() {
 	__map_free(m)
 }

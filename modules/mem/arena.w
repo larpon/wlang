@@ -2,7 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 c_arena_alignment :u64: 16
 
-struct Arena {
+pub struct Arena {
 	base            &void
 	offset          u64
 	cap             u64
@@ -97,14 +97,14 @@ fn __arena_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &void 
 }
 
 @[params]
-struct ArenaConfig {
+pub struct ArenaConfig {
 	allocator Allocator // backs the arena buffer, defaults to `default_allocator()`
 	user_data &void
 	label     string = 'w-arena'
 }
 
 // make_arena allocates a `cap` sized arena buffer via `config.allocator`.
-fn make_arena(cap u64, config ArenaConfig) Arena {
+pub fn make_arena(cap u64, config ArenaConfig) Arena {
 	arena_allocator :Allocator: __pick_allocator(config.allocator, default_allocator())
 	buf := arena_allocator.alloc(cap)
 	return Arena{
@@ -119,7 +119,7 @@ fn make_arena(cap u64, config ArenaConfig) Arena {
 	}
 }
 
-fn (ar &Arena) allocator() Allocator {
+pub fn (ar &Arena) allocator() Allocator {
 	$if @d.trace_allocators {
 		return Allocator{
 			label:     ar.label
@@ -134,13 +134,13 @@ fn (ar &Arena) allocator() Allocator {
 	}
 }
 
-fn (ar &Arena) reset() {
+pub fn (ar &Arena) reset() {
 	ar.offset = 0
 	ar.last_off = 0
 	ar.last_ptr = nil
 }
 
-fn (ar &Arena) free() {
+pub fn (ar &Arena) free() {
 	if ar.base != nil {
 		ar.arena_allocator.free(ar.base)
 		ar.base = nil
@@ -156,7 +156,7 @@ fn (ar &Arena) free() {
 
 c_temp_arena_cap :u64: 1048576 // 1 MiB
 
-fn new_temp_arena() &Arena {
+pub fn new_temp_arena() &Arena {
 	$if @backend.c {
 		// 128 is a fixed upper bound on the 8-field `Arena` struct (at most 104 bytes)
 		// TODO: using a literal here avoids `$sizeof`, which recurses when evaluated while the `mem` module itself compiles...
@@ -220,7 +220,7 @@ fn __temp_allocator_proc(user_data &void, mode AllocatorMode, size u64, ptr &voi
 	return nil
 }
 
-fn default_temp_allocator() Allocator {
+pub fn default_temp_allocator() Allocator {
 	ar :: new_temp_arena()
 	$if @d.trace_allocators {
 		return Allocator{

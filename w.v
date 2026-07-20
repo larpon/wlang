@@ -368,7 +368,7 @@ pub enum Keyword as u16 {
 	// dump
 	or
 	union
-	// pub
+	pub
 	// static
 	// volatile
 	context
@@ -417,6 +417,8 @@ pub const c_keyword_struct_ident = '${Keyword.struct}'
 pub const c_keyword_union_ident = '${Keyword.union}'
 pub const c_keyword_enum_ident = '${Keyword.enum}'
 pub const c_keyword_alias_ident = '${Keyword.alias}'
+pub const c_keyword_pub_ident = '${Keyword.pub}'
+pub const c_pub_decl_prefix = '${Keyword.pub} ' // `pub `
 
 pub enum FFILibType {
 	system

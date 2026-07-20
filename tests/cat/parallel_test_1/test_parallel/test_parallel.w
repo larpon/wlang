@@ -2,49 +2,49 @@ $import math
 $import './helper' as helper
 $load './values.w'
 
-enum Color {
+pub enum Color {
 	red
 	green
 	blue
 }
 
-struct Point {
+pub struct Point {
 	x int
 	y int
 }
 
-fn answer() int {
+pub fn answer() int {
 	return c_answer
 }
 
-fn greeting() string {
+pub fn greeting() string {
 	return c_greeting
 }
 
-fn doubled(n int) int {
+pub fn doubled(n int) int {
 	return helper.double(n)
 }
 
-fn abs_val(x f64) f64 {
+pub fn abs_val(x f64) f64 {
 	return math.abs(x)
 }
 
-fn is_green() bool {
+pub fn is_green() bool {
 	c := Color.green
 	return c == Color.green
 }
 
-fn point_sum(x int, y int) int {
+pub fn point_sum(x int, y int) int {
 	p := Point{x: x, y: y}
 	return p.x + p.y
 }
 
-fn is_loaded_green() bool {
+pub fn is_loaded_green() bool {
 	c := LoadedColor.green
 	return c == LoadedColor.green
 }
 
-fn loaded_point_sum(x int, y int) int {
+pub fn loaded_point_sum(x int, y int) int {
 	p := LoadedPoint{x: x, y: y}
 	return p.x + p.y
 }

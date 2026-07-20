@@ -444,6 +444,12 @@ fn (mut c Cat) resolve_one_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 
 	if left_expr is ast.IdentExpr {
 		if module_ast := c.facts.modules[left_expr.value] {
+			// `pos.line == 0` is compiler injected nodes (e.g. rewrite added), only check user space source access
+			if expr.pos.line > 0 && !c.module_symbol_access(module_ast, expr.ident) {
+				code_ast.errors << w.make_error(.cat, '`${left_expr.value}.${expr.ident}` is private to module `${left_expr.value}`. Make it `pub` to export it',
+					pos: expr.pos
+				)
+			}
 			c.record_module_const_ref(code_ast, expr, module_ast.scope_id)
 			return
 		}
@@ -512,6 +518,130 @@ fn (mut c Cat) record_module_const_ref(code_ast &ast.AST, expr ast.MemberExpr, m
 			references: 1
 		}
 	})
+}
+
+// module_symbol_access returns `true` if (top level) `ident` in `module_ast` is `pub` and can be accessed from
+// another module, `false` otherwise.
+fn (mut c Cat) module_symbol_access(module_ast &ast.AST, ident string) bool {
+	c.scan_module_access(module_ast)
+	key := '${module_ast.scope_id}.${ident}'
+	if key !in c.pub_decls {
+		return true
+	}
+	return c.pub_decls[key]
+}
+
+// scan_module_access caches the (`pub`) access modifier of all top-level declarations in `module_ast`.
+fn (mut c Cat) scan_module_access(module_ast &ast.AST) {
+	mod_scope := module_ast.scope_id
+	if mod_scope in c.pub_scanned {
+		return
+	}
+	c.pub_scanned[mod_scope] = true
+	for stmt_id in module_ast.body {
+		c.scan_access_modifiers(module_ast, stmt_id, mod_scope)
+	}
+}
+
+fn (mut c Cat) scan_access_modifiers(module_ast &ast.AST, stmt_id ast.StmtId, mod_scope string) {
+	stmt := module_ast.stmt(stmt_id)
+	match stmt {
+		ast.DeclStmt {
+			val := module_ast.expr(stmt.value)
+			if val is ast.FnExpr && val.is_method {
+				return
+			}
+			// `$foreign` symbols are /should never be exported. They must be wrapped in a W function
+			c.pub_decls['${mod_scope}.${stmt.ident}'] = if stmt.foreign != none {
+				false
+			} else {
+				stmt.is_pub
+			}
+		}
+		ast.UnionOrStructDeclStmt {
+			c.pub_decls['${mod_scope}.${stmt.ident}'] = stmt.is_pub
+		}
+		ast.EnumDeclStmt {
+			c.pub_decls['${mod_scope}.${stmt.ident}'] = stmt.is_pub
+		}
+		ast.AliasDeclStmt {
+			c.pub_decls['${mod_scope}.${stmt.ident}'] = stmt.is_pub
+		}
+		ast.CompTimeStmt {
+			c.scan_access_modifiers(module_ast, stmt.stmt, mod_scope)
+		}
+		ast.BlockStmt {
+			for sid in stmt.body {
+				c.scan_access_modifiers(module_ast, sid, mod_scope)
+			}
+		}
+		else {}
+	}
+}
+
+// check_symbol_access errors when a `pub` declaration exposes/leaks a private (missing `pub`) within the same module.
+fn (mut c Cat) check_symbol_access(mut code_ast ast.AST) {
+	if code_ast.type != .module {
+		return
+	}
+	c.scan_module_access(code_ast)
+	mod_scope := code_ast.scope_id
+	for stmt_id in code_ast.body {
+		stmt := code_ast.stmt(stmt_id)
+		match stmt {
+			ast.DeclStmt {
+				if !stmt.is_pub {
+					continue
+				}
+				val := code_ast.expr(stmt.value)
+				if val is ast.FnExpr {
+					for i, p in val.params {
+						if val.is_method && i == 0 {
+							continue
+						}
+						c.check_symbol_access_leak_type(mut code_ast, mod_scope, p.type,
+							stmt.pos, stmt.ident)
+					}
+					if rt := val.return_type {
+						c.check_symbol_access_leak_type(mut code_ast, mod_scope, rt, stmt.pos,
+							stmt.ident)
+					}
+				} else if !stmt.type_hint.is_unknown() {
+					c.check_symbol_access_leak_type(mut code_ast, mod_scope, stmt.type_hint,
+						stmt.pos, stmt.ident)
+				}
+			}
+			ast.UnionOrStructDeclStmt {
+				if !stmt.is_pub {
+					continue
+				}
+				for field in stmt.fields {
+					c.check_symbol_access_leak_type(mut code_ast, mod_scope, field.type,
+						stmt.pos, stmt.ident)
+				}
+			}
+			ast.AliasDeclStmt {
+				if stmt.is_pub {
+					c.check_symbol_access_leak_type(mut code_ast, mod_scope, stmt.target_type,
+						stmt.pos, stmt.ident)
+				}
+			}
+			else {}
+		}
+	}
+}
+
+fn (mut c Cat) check_symbol_access_leak_type(mut code_ast ast.AST, mod_scope string, t types.Type, pos w.Pos, owner string) {
+	ident := t.ident()
+	if ident == '' {
+		return
+	}
+	key := '${mod_scope}.${ident}'
+	if key in c.pub_decls && !c.pub_decls[key] {
+		code_ast.errors << w.make_error(.cat, '`pub` declaration `${owner}` exposes private type `${ident}`. Mark `${ident}` as `pub` too',
+			pos: pos
+		)
+	}
 }
 
 // record_alias_method records a `.method` access on an `alias`

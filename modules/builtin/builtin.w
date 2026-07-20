@@ -13,34 +13,34 @@ fn exit(status int) $foreign libc
 
 // fn puts(s &char) int $foreign libc
 
-struct context {
+pub struct context {
 	user_index     int = 0
 	user_data      &void = nil
 	@allocator     mem.Allocator = mem.default_allocator()
 	temp_allocator mem.Allocator = mem.default_temp_allocator()
 }
 
-fn (c context) test_method() int {
+pub fn (c context) test_method() int {
 	return c.user_index + 1
 }
 
 // IError builtin error value `err` inside an `or { }`
-struct IError {
+pub struct IError {
 	code    int
 	message string
 }
 
-fn (e IError) msg() string {
+pub fn (e IError) msg() string {
 	return e.message
 }
 
 @[params]
-struct IErrorExtra {
+pub struct IErrorExtra {
 	code int
 }
 
 // error builds an `IError` for, for example: `or { return error('boom') }` or `or { return error('oops', code: 3) }`.
-fn error(message string, e IErrorExtra) IError {
+pub fn error(message string, e IErrorExtra) IError {
 	return IError{code: e.code, message: message}
 }
 
@@ -71,37 +71,37 @@ fn write(fd int, buf &void, count usize) isize $foreign libc
 fn snprintf(buf &void, size usize, format &u8, val f64) int $foreign libc
 
 // print writes `s` to stdout (fd 1).
-fn print(s string) {
+pub fn print(s string) {
 	write(1, s.str, usize(s.len))
 }
 
 // println writes `s` plus a newline to stdout (fd 1).
-fn println(s string) {
+pub fn println(s string) {
 	write(1, s.str, usize(s.len))
 	nl := '\n'
 	write(1, nl.str, usize(1))
 }
 
 // eprint writes `s` to stderr (fd 2).
-fn eprint(s string) {
+pub fn eprint(s string) {
 	write(2, s.str, usize(s.len))
 }
 
 // eprintln writes `s` plus a newline to stderr (fd 2).
-fn eprintln(s string) {
+pub fn eprintln(s string) {
 	write(2, s.str, usize(s.len))
 	nl := '\n'
 	write(2, nl.str, usize(1))
 }
 
-fn panic(msg string) {
+pub fn panic(msg string) {
 	eprintln('--- W panic ---')
 	eprintln(msg)
 	exit(1)
 }
 
 // arguments returns the command-line arguments passed to the program. The returned array is allocated via `a` (or `context.@allocator`).
-fn arguments(a mem.Allocator) []string {
+pub fn arguments(a mem.Allocator) []string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	res := []string{@allocator: alloc}
 	$if @d.__w_args {

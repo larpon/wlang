@@ -8,6 +8,6 @@ $c libm {
 fn c_powf(x f32, y f32) f32 $foreign libm 'powf'
 
 // powf returns `x`, raised to the power of `y`.
-fn powf(x f32, y f32) f32 {
+pub fn powf(x f32, y f32) f32 {
 	return c_powf(x, y)
 }

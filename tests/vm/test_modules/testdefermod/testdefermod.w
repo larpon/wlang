@@ -1,4 +1,4 @@
-fn bump_in_defer(c &int, ok bool) !int {
+pub fn bump_in_defer(c &int, ok bool) !int {
 	defer {
 		*c = *c + 1
 	}
@@ -8,7 +8,7 @@ fn bump_in_defer(c &int, ok bool) !int {
 	return 10
 }
 
-fn propagate(c &int, ok bool) !int {
+pub fn propagate(c &int, ok bool) !int {
 	defer {
 		*c = *c + 10
 	}

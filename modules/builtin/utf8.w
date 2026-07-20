@@ -64,14 +64,14 @@ fn __utf8_encode(buf &u8, off int, c u32) int {
 }
 
 @[params]
-struct ToWideConfig {
+pub struct ToWideConfig {
 	from_ansi bool
 	allocator mem.Allocator = mem.default_allocator()
 }
 
 // to_wide returns a pointer to a UTF-16 (`&u16`) copy of the string receiver.
 // W strings are UTF-8 internally; most Windows APIs that accept strings need UTF-16.
-fn (s string) to_wide(cfg ToWideConfig) &u16 {
+pub fn (s string) to_wide(cfg ToWideConfig) &u16 {
 	alloc :: __pick_allocator(cfg.allocator, context.@allocator)
 	$if @os.windows {
 		src_encoding :: if cfg.from_ansi { u32(0) } else { u32(65001) }
@@ -105,7 +105,7 @@ fn (s string) to_wide(cfg ToWideConfig) &u16 {
 }
 
 // string_from_wide2 creates a UTF-8 `string` from a UTF-16 `&u16` of known length `len`.
-fn string_from_wide2(wstr &u16, len int, a mem.Allocator) string {
+pub fn string_from_wide2(wstr &u16, len int, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	$if @os.windows {
 		num_chars :: WideCharToMultiByte(u32(65001), 0, wstr, len, nil, 0, nil, nil)
@@ -136,7 +136,7 @@ fn string_from_wide2(wstr &u16, len int, a mem.Allocator) string {
 }
 
 // string_from_wide creates a UTF-8 `string` from a NUL-terminated UTF-16 `&u16`.
-fn string_from_wide(wstr &u16, a mem.Allocator) string {
+pub fn string_from_wide(wstr &u16, a mem.Allocator) string {
 	$if @os.windows {
 		return string_from_wide2(wstr, int(wcslen(wstr)), a)
 	} $else {
@@ -150,7 +150,7 @@ fn string_from_wide(wstr &u16, a mem.Allocator) string {
 
 // wide_to_ansi returns an ANSI (CP_ACP) `[]u8` for the UTF-16 `&u16` on Windows.
 // On other platforms it returns the UTF-8 bytes of the string instead.
-fn wide_to_ansi(wstr &u16, a mem.Allocator) []u8 {
+pub fn wide_to_ansi(wstr &u16, a mem.Allocator) []u8 {
 	alloc :: __pick_allocator(a, context.@allocator)
 	$if @os.windows {
 		num_bytes :: WideCharToMultiByte(u32(0), 0, wstr, -1, nil, 0, nil, nil)

@@ -47,7 +47,8 @@ fn collect_enum_cast_sites(code_ast &ast.AST) map[string]bool {
 
 // gen_enum_cast_fn_w_source generates the W source of the `__enum_from_int_<Enum>` function for `decl`.
 fn gen_enum_cast_fn_w_source(mut sb strings.Builder, decl ast.EnumDeclStmt) {
-	sb.write_string('fn ${enum_cast_fn_ident(decl.ident)}(__v i64) ${decl.ident} {\n')
+	pub_prefix := if decl.is_pub { w.c_pub_decl_prefix } else { '' }
+	sb.write_string('${pub_prefix}fn ${enum_cast_fn_ident(decl.ident)}(__v i64) ${decl.ident} {\n')
 	for f in decl.fields {
 		sb.write_string('  if __v == i64(${decl.ident}.${f.ident}) { return ${decl.ident}.${f.ident} }\n')
 	}

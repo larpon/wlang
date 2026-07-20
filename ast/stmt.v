@@ -296,6 +296,7 @@ pub mut:
 	hints     w.Hints = w.Hints.zero()
 	foreign   ?Foreign
 	type_hint types.Type = types.c_type_unknown // `x :<type>: ...` annotation, if any
+	is_pub    bool // `true` if declared `pub`
 }
 
 // `for (<stmt>); (<expr>); (<expr>) <{block stmt}>`
@@ -343,6 +344,7 @@ pub mut:
 	ident    string
 	scope_id string @[required]
 	is_union bool
+	is_pub   bool // `true` if declared `pub`
 	// array is used to be able control/maintain the order
 	fields     []StructField
 	attributes [4]Attribute
@@ -407,6 +409,7 @@ pub mut:
 	ident    string
 	scope_id string @[required]
 	as_type  w.Type = .int // default .int; only integer primitives allowed
+	is_pub   bool // `true` if declared `pub`
 	fields   []EnumField
 	hints    w.Hints = .const
 }
@@ -429,6 +432,7 @@ pub mut:
 	ident       string
 	scope_id    string @[required]
 	target_type types.Type
+	is_pub      bool // `true` if declared `pub`
 	hints       w.Hints = .const // techincally an `alias` will *always* be a constant
 }
 

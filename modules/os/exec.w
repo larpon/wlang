@@ -21,7 +21,7 @@ fn _fileno(stream &void) int $foreign crt
 fn _read(fd int, buf &void, count u32) int $foreign crt
 
 // Result has exit code and output of an `execute`d command
-struct Result {
+pub struct Result {
 	exit_code int
 	output    string
 }
@@ -115,7 +115,7 @@ fn __bytes_to_string(b []u8, a mem.Allocator) string {
 
 // execute starts `cmd`, waits for it to complete, and returns its exit code and output.
 // stdout and stderr is merged into `Result.output` (allocated via `a`).
-fn execute(cmd string, a mem.Allocator) Result {
+pub fn execute(cmd string, a mem.Allocator) Result {
 	alloc :: __pick_allocator(a, context.@allocator)
 	if __exec_cmd_rejected(cmd) {
 		return Result{

@@ -4,7 +4,7 @@ $import mem
 
 // TODO: Private internal structure should only exist as a type in user-space.
 // For `a := []int{}; b := [1,2,3]`, `a` and `b` are instances of `array`.
-struct array {
+pub struct array {
 	data      &void // = nil
 	len       int // = 0
 	cap       int // = 0
@@ -138,7 +138,7 @@ fn (a &array) __set(i int, val &void) {
 
 // insert inserts a value in the array at index `i` and increases
 // the index of subsequent elements by 1.
-fn (a &array) insert(i int, val &void) {
+pub fn (a &array) insert(i int, val &void) {
 	if i < 0 || i > a.len {
 		// TODO: hide behind no-bounds-check
 		panic('array.insert: index out of range')
@@ -152,7 +152,7 @@ fn (a &array) insert(i int, val &void) {
 }
 
 // delete removes the element at index `i` and shifts subsequent elements left.
-fn (a &array) delete(i int) {
+pub fn (a &array) delete(i int) {
 	if i < 0 || i >= a.len {
 		// TODO: hide behind no-bounds-check
 		panic('array.delete: index out of range')
@@ -164,7 +164,7 @@ fn (a &array) delete(i int) {
 }
 
 // pop removes and returns the last element of the array.
-fn (a &array) pop() &void {
+pub fn (a &array) pop() &void {
 	if a.len == 0 {
 		// TODO: hide behind no-bounds-check
 		panic('array.pop: array is empty')
@@ -173,7 +173,7 @@ fn (a &array) pop() &void {
 	return __array_get_unsafe(a, a.len)
 }
 
-fn (a &array) free() {
+pub fn (a &array) free() {
 	if a.data != nil {
 		a.allocator.free(a.data)
 		a.data = nil

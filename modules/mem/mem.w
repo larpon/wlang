@@ -21,22 +21,22 @@ fn c_realloc(ptr &void, size usize) &void $foreign libc 'realloc'
 fn c_free(ptr &void) $foreign libc 'free'
 
 // malloc allocates `size` (uninitialized) bytes.
-fn malloc(size usize) &void {
+pub fn malloc(size usize) &void {
 	return c_malloc(size)
 }
 
 // calloc allocates `num * size` (zero initialized) bytes.
-fn calloc(num usize, size usize) &void {
+pub fn calloc(num usize, size usize) &void {
 	return c_calloc(num, size)
 }
 
 // free releases memory returned by `malloc`/`realloc`.
-fn free(ptr &void) {
+pub fn free(ptr &void) {
 	c_free(ptr)
 }
 
 // realloc grows/shrinks `ptr` to `size` bytes.
-fn realloc(ptr &void, size usize) &void {
+pub fn realloc(ptr &void, size usize) &void {
 	return c_realloc(ptr, size)
 }
 
@@ -44,7 +44,7 @@ fn realloc(ptr &void, size usize) &void {
 // C signature: `void *memcpy(void dest, const void src, size_t n);`
 fn c_memcpy(dest &void, src &void, n isize) &void $foreign libc 'memcpy'
 
-fn memcpy(dest &void, src &void, n isize) &void {
+pub fn memcpy(dest &void, src &void, n isize) &void {
 	return c_memcpy(dest, src, n)
 }
 
@@ -52,7 +52,7 @@ fn memcpy(dest &void, src &void, n isize) &void {
 // C signature: `void *memmove(void dest, const void src, size_t n);`
 fn c_memmove(dest &void, src &void, n isize) &void $foreign libc 'memmove'
 
-fn memmove(dest &void, src &void, n isize) &void {
+pub fn memmove(dest &void, src &void, n isize) &void {
 	return c_memmove(dest, src, n)
 }
 
@@ -60,7 +60,7 @@ fn memmove(dest &void, src &void, n isize) &void {
 // C signature: `void *memset(void *dest, int c, size_t n);`
 fn c_memset(dest &void, c int, n isize) &void $foreign libc 'memset'
 
-fn memset(dest &void, c int, n isize) &void {
+pub fn memset(dest &void, c int, n isize) &void {
 	return c_memset(dest, c, n)
 }
 
@@ -68,7 +68,7 @@ fn memset(dest &void, c int, n isize) &void {
 // C signature: `int memcmp(const void *a, const void *b, size_t n);`
 fn c_memcmp(a &void, b &void, n isize) int $foreign libc 'memcmp'
 
-fn memcmp(a &void, b &void, n isize) int {
+pub fn memcmp(a &void, b &void, n isize) int {
 	return c_memcmp(a, b, n)
 }
 
@@ -94,7 +94,7 @@ $if !@d.no_v_gc_shim {
 	fn gc_free(ptr &void) $foreign libc 'free'
 }
 
-enum AllocatorMode {
+pub enum AllocatorMode {
 	alloc
 	free
 	resize
@@ -110,18 +110,18 @@ enum AllocatorMode {
 //
 // TODO: FIX THIS. IMPORTANT: an AllocatorFn must NOT call `context.@allocator.alloc/free/resize` inside its own body.
 // (Will cause a stack overflow). Use `mem.malloc/mem.free/mem.realloc`
-alias AllocatorFn = fn (user_data &void, mode AllocatorMode, size u64, ptr &void) &void
+pub alias AllocatorFn = fn (user_data &void, mode AllocatorMode, size u64, ptr &void) &void
 
 $if @d.trace_allocators {
 	@[params]
-	struct Allocator {
+	pub struct Allocator {
 		label     string = 'w-unknown'
 		on_alloc  AllocatorFn
 		user_data &void
 	}
 } $else {
 	@[params]
-	struct Allocator {
+	pub struct Allocator {
 		on_alloc  AllocatorFn
 		user_data &void
 	}
@@ -147,7 +147,7 @@ fn __default_allocator_proc(user_data &void, mode AllocatorMode, size u64, ptr &
 }
 
 // default_allocator returns the default `Allocator`.
-fn default_allocator() Allocator {
+pub fn default_allocator() Allocator {
 	$if @d.trace_allocators {
 		return Allocator{
 			label:     'w-default'
@@ -164,7 +164,7 @@ fn default_allocator() Allocator {
 
 // AllocatorConfig configures `make_allocator`.
 @[params]
-struct AllocatorConfig {
+pub struct AllocatorConfig {
 	on_alloc  AllocatorFn
 	user_data &void
 	label     string = 'w-custom'
@@ -172,7 +172,7 @@ struct AllocatorConfig {
 
 // TODO: make it Allocator.make() instead ...
 // make_allocator constructs an Allocator from `cfg`.
-fn make_allocator(cfg AllocatorConfig) Allocator {
+pub fn make_allocator(cfg AllocatorConfig) Allocator {
 	assert cfg.on_alloc != nil
 	$if @d.trace_allocators {
 		return Allocator{
@@ -190,7 +190,7 @@ fn make_allocator(cfg AllocatorConfig) Allocator {
 
 // alloc allocates `size` bytes via `a`.
 @[w_allocator]
-fn (a Allocator) alloc(size u64) &void {
+pub fn (a Allocator) alloc(size u64) &void {
 	if a.on_alloc == nil {
 		$if @d.trace_allocators {
 			eprint(a.label)
@@ -207,7 +207,7 @@ fn (a Allocator) alloc(size u64) &void {
 
 // free releases `ptr` via `a`.
 @[w_allocator]
-fn (a Allocator) free(ptr &void) {
+pub fn (a Allocator) free(ptr &void) {
 	if a.on_alloc == nil {
 		$if @d.trace_allocators {
 			eprint(a.label)
@@ -225,7 +225,7 @@ fn (a Allocator) free(ptr &void) {
 
 // resize re-sizes `ptr` to `size` bytes via `a`.
 @[w_allocator]
-fn (a Allocator) resize(ptr &void, size u64) &void {
+pub fn (a Allocator) resize(ptr &void, size u64) &void {
 	if a.on_alloc == nil {
 		$if @d.trace_allocators {
 			eprint(a.label)
@@ -240,7 +240,7 @@ fn (a Allocator) resize(ptr &void, size u64) &void {
 	return a.on_alloc(a.user_data, AllocatorMode.resize, size, ptr)
 }
 
-fn (a Allocator) reset() {
+pub fn (a Allocator) reset() {
 	if a.on_alloc == nil {
 		$if @d.trace_allocators {
 			eprint(a.label)

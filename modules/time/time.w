@@ -10,7 +10,7 @@ $c libc {
 
 // timespec is C `<time.h>` `struct timespec`.
 @[typedef]
-struct timespec {
+pub struct timespec {
 	tv_sec  i64
 	tv_nsec i64
 }
@@ -27,37 +27,37 @@ c_clock_monotonic :: $if @os.macos {
 }
 
 // Duration is an elapsed time span in nanoseconds.
-alias Duration = i64
+pub alias Duration = i64
 
-nanosecond :: i64(1)
-microsecond :: i64(1000)
-millisecond :: i64(1000000)
-second :: i64(1000000000)
-minute :: i64(60000000000)
-hour :: i64(3600000000000)
+pub nanosecond :: i64(1)
+pub microsecond :: i64(1000)
+pub millisecond :: i64(1000000)
+pub second :: i64(1000000000)
+pub minute :: i64(60000000000)
+pub hour :: i64(3600000000000)
 
 // nanoseconds returns the duration as an integer number of nanoseconds.
-fn (d Duration) nanoseconds() i64 {
+pub fn (d Duration) nanoseconds() i64 {
 	return i64(d)
 }
 
 // microseconds returns the duration as an integer number of microseconds.
-fn (d Duration) microseconds() i64 {
+pub fn (d Duration) microseconds() i64 {
 	return i64(d) / microsecond
 }
 
 // milliseconds returns the duration as an integer number of milliseconds.
-fn (d Duration) milliseconds() i64 {
+pub fn (d Duration) milliseconds() i64 {
 	return i64(d) / millisecond
 }
 
 // seconds returns the duration as a floating point number of seconds.
-fn (d Duration) seconds() f64 {
+pub fn (d Duration) seconds() f64 {
 	return f64(i64(d)) / f64(second)
 }
 
 // string pretty-prints the duration (h:m:s / m:s.ms / s.ms s / ms.us ms / us.ns us / ns).
-fn (d Duration) string(a mem.Allocator) string {
+pub fn (d Duration) string(a mem.Allocator) string {
 	// TODO:push_context { context.@allocator = al; ... } here?
 	sign := ''
 	t := i64(d)
@@ -95,7 +95,7 @@ fn (d Duration) string(a mem.Allocator) string {
 }
 
 // debug returns a detailed breakdown of the duration, e.g. 'Duration: 7days, 1h, 5m, 7s'.
-fn (d Duration) debug(a mem.Allocator) string {
+pub fn (d Duration) debug(a mem.Allocator) string {
 	res := []string{@allocator: a}
 	x := i64(d)
 	sign := ''
@@ -141,7 +141,7 @@ fn (d Duration) debug(a mem.Allocator) string {
 }
 
 // sleep pauses execution for `duration` (nanosecond resolution).
-fn sleep(duration Duration) {
+pub fn sleep(duration Duration) {
 	n := i64(duration)
 	if n <= 0 {
 		return
@@ -155,21 +155,21 @@ fn sleep(duration Duration) {
 }
 
 // sys_mono_now returns a monotonically increasing time in nanoseconds.
-fn sys_mono_now() u64 {
+pub fn sys_mono_now() u64 {
 	ts := timespec{}
 	c_clock_gettime(c_clock_monotonic, &ts)
 	return u64(ts.tv_sec) * 1000000000 + u64(ts.tv_nsec)
 }
 
 // StopWatch measures elapsed time between `start` and `stop`/`elapsed`.
-struct StopWatch {
+pub struct StopWatch {
 	elapsed_ns u64
 	start_ns   u64
 	end_ns     u64
 }
 
 // new_stopwatch returns a `StopWatch` started at the current monotonic time.
-fn new_stopwatch() StopWatch {
+pub fn new_stopwatch() StopWatch {
 	return StopWatch{
 		elapsed_ns: 0
 		start_ns:   sys_mono_now()
@@ -178,26 +178,26 @@ fn new_stopwatch() StopWatch {
 }
 
 // start (re)starts the stopwatch, keeping any accumulated `elapsed_ns`.
-fn (sw &StopWatch) start() {
+pub fn (sw &StopWatch) start() {
 	sw.start_ns = sys_mono_now()
 	sw.end_ns = 0
 }
 
 // restart restarts the stopwatch and clears accumulated time.
-fn (sw &StopWatch) restart() {
+pub fn (sw &StopWatch) restart() {
 	sw.start_ns = sys_mono_now()
 	sw.end_ns = 0
 	sw.elapsed_ns = 0
 }
 
 // stop marks the current monotonic time as the end point.
-fn (sw &StopWatch) stop() {
+pub fn (sw &StopWatch) stop() {
 	sw.end_ns = sys_mono_now()
 }
 
 // pause freezes the elapsed time: it adds the current run to `elapsed_ns` and
 // clears `start`, so time between `pause` and the next `start` is skipped.
-fn (sw &StopWatch) pause() {
+pub fn (sw &StopWatch) pause() {
 	if sw.start_ns > u64(0) {
 		if sw.end_ns == u64(0) {
 			sw.elapsed_ns = sw.elapsed_ns + (sys_mono_now() - sw.start_ns)
@@ -209,7 +209,7 @@ fn (sw &StopWatch) pause() {
 }
 
 // elapsed returns the `Duration` since the last `start`.
-fn (sw &StopWatch) elapsed() Duration {
+pub fn (sw &StopWatch) elapsed() Duration {
 	if sw.start_ns > u64(0) {
 		if sw.end_ns == u64(0) {
 			return Duration(i64(sys_mono_now() - sw.start_ns + sw.elapsed_ns))

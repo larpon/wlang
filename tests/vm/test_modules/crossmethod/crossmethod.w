@@ -1,10 +1,10 @@
 $import os
 
-struct Widget {
+pub struct Widget {
 	n int
 }
 
-fn (w Widget) reveal() int {
+pub fn (w Widget) reveal() int {
 	os.sleep_ms(0)
 	return w.n + 6
 }

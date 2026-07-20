@@ -92,7 +92,7 @@ fn __u64_to_hex_no_leading_zeros(nn u64, len int, a mem.Allocator) string {
 	return string{str: buf, len: u32(res_len)}
 }
 
-fn ptr_str(p &void, a mem.Allocator) string {
+pub fn ptr_str(p &void, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	if p == nil {
 		return 'nil'
@@ -101,19 +101,19 @@ fn ptr_str(p &void, a mem.Allocator) string {
 }
 
 // str returns `f64` as `string`
-fn (n f64) str(a mem.Allocator) string {
+pub fn (n f64) str(a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	return strconv.f64_str(n, alloc)
 }
 
 // str returns `f32` as `string`
-fn (n f32) str(a mem.Allocator) string {
+pub fn (n f32) str(a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	return strconv.f32_str(n, alloc)
 }
 
 // str returns the hex string of the address held in `p`
-fn (p &void) str(a mem.Allocator) string {
+pub fn (p &void) str(a mem.Allocator) string {
 	if p == nil {
 		return 'nil'
 	}
@@ -121,7 +121,7 @@ fn (p &void) str(a mem.Allocator) string {
 }
 
 // str returns the hex string of the address held in `p`
-fn (p &u8) str(a mem.Allocator) string {
+pub fn (p &u8) str(a mem.Allocator) string {
 	if p == nil {
 		return 'nil'
 	}
@@ -129,7 +129,7 @@ fn (p &u8) str(a mem.Allocator) string {
 }
 
 // str returns the hex string of the address held in `p`
-fn (p &char) str(a mem.Allocator) string {
+pub fn (p &char) str(a mem.Allocator) string {
 	if p == nil {
 		return 'nil'
 	}
@@ -137,62 +137,62 @@ fn (p &char) str(a mem.Allocator) string {
 }
 
 // str returns `int` as `string`.
-fn (n int) str(a mem.Allocator) string {
+pub fn (n int) str(a mem.Allocator) string {
 	return __i64_to_str(i64(n), a)
 }
 
 // str returns `i64` as `string`.
-fn (n i64) str(a mem.Allocator) string {
+pub fn (n i64) str(a mem.Allocator) string {
 	return __i64_to_str(n, a)
 }
 
 // str returns `i32` as `string`.
-fn (n i32) str(a mem.Allocator) string {
+pub fn (n i32) str(a mem.Allocator) string {
 	return __i64_to_str(i64(n), a)
 }
 
 // str returns `i16` as `string`.
-fn (n i16) str(a mem.Allocator) string {
+pub fn (n i16) str(a mem.Allocator) string {
 	return __i64_to_str(i64(n), a)
 }
 
 // str returns `i8` as `string`.
-fn (n i8) str(a mem.Allocator) string {
+pub fn (n i8) str(a mem.Allocator) string {
 	return __i64_to_str(i64(n), a)
 }
 
 // str returns `isize` as `string`.
-fn (n isize) str(a mem.Allocator) string {
+pub fn (n isize) str(a mem.Allocator) string {
 	return __i64_to_str(i64(n), a)
 }
 
 // str returns `u64` as `string`.
-fn (n u64) str(a mem.Allocator) string {
+pub fn (n u64) str(a mem.Allocator) string {
 	return __u64_to_str(n, a)
 }
 
 // str returns `u32` as `string`.
-fn (n u32) str(a mem.Allocator) string {
+pub fn (n u32) str(a mem.Allocator) string {
 	return __u64_to_str(u64(n), a)
 }
 
 // str returns `u16` as `string`.
-fn (n u16) str(a mem.Allocator) string {
+pub fn (n u16) str(a mem.Allocator) string {
 	return __u64_to_str(u64(n), a)
 }
 
 // str returns `u8` as `string`.
-fn (n u8) str(a mem.Allocator) string {
+pub fn (n u8) str(a mem.Allocator) string {
 	return __u64_to_str(u64(n), a)
 }
 
 // str returns `usize` as `string`.
-fn (n usize) str(a mem.Allocator) string {
+pub fn (n usize) str(a mem.Allocator) string {
 	return __u64_to_str(u64(n), a)
 }
 
 // hex returns `u8` as `string`.
-fn (n u8) hex(a mem.Allocator) string {
+pub fn (n u8) hex(a mem.Allocator) string {
 	if n == 0 {
 		return '00'
 	}
@@ -201,12 +201,12 @@ fn (n u8) hex(a mem.Allocator) string {
 
 // to_lower lowercases an ASCII letter byte (e.g. `B`.to_lower() == `b`).
 // NOTE: a u8 value *outside* the lowercase ASCII range is undefined behavior
-fn (c u8) to_lower() u8 {
+pub fn (c u8) to_lower() u8 {
 	return c | 32
 }
 
 // hex returns `i8` as `string`.
-fn (n i8) hex(a mem.Allocator) string {
+pub fn (n i8) hex(a mem.Allocator) string {
 	if n == 0 {
 		return '00'
 	}
@@ -214,7 +214,7 @@ fn (n i8) hex(a mem.Allocator) string {
 }
 
 // hex returns `u16` as `string`.
-fn (n u16) hex(a mem.Allocator) string {
+pub fn (n u16) hex(a mem.Allocator) string {
 	if n == 0 {
 		return '0'
 	}
@@ -222,12 +222,12 @@ fn (n u16) hex(a mem.Allocator) string {
 }
 
 // hex returns `i16` as `string`.
-fn (n i16) hex(a mem.Allocator) string {
+pub fn (n i16) hex(a mem.Allocator) string {
 	return u16(n).hex(a)
 }
 
 // hex returns `u32` as `string`.
-fn (n u32) hex(a mem.Allocator) string {
+pub fn (n u32) hex(a mem.Allocator) string {
 	if n == 0 {
 		return '0'
 	}
@@ -235,17 +235,17 @@ fn (n u32) hex(a mem.Allocator) string {
 }
 
 // hex returns `i32` as `string`.
-fn (n i32) hex(a mem.Allocator) string {
+pub fn (n i32) hex(a mem.Allocator) string {
 	return u32(n).hex(a)
 }
 
 // hex returns `int` as `string`.
-fn (n int) hex(a mem.Allocator) string {
+pub fn (n int) hex(a mem.Allocator) string {
 	return u32(n).hex(a)
 }
 
 // hex returns `u64` as `string`.
-fn (n u64) hex(a mem.Allocator) string {
+pub fn (n u64) hex(a mem.Allocator) string {
 	if n == 0 {
 		return '0'
 	}
@@ -253,17 +253,17 @@ fn (n u64) hex(a mem.Allocator) string {
 }
 
 // hex returns `i64` as `string`.
-fn (n i64) hex(a mem.Allocator) string {
+pub fn (n i64) hex(a mem.Allocator) string {
 	return u64(n).hex(a)
 }
 
 // str returns `char` as `string`.
-fn (c char) str(a mem.Allocator) string {
+pub fn (c char) str(a mem.Allocator) string {
 	return __u64_to_str(u64(c), a)
 }
 
 // hex returns `char` as `string`.
-fn (c char) hex(a mem.Allocator) string {
+pub fn (c char) hex(a mem.Allocator) string {
 	if c == 0 {
 		return '00'
 	}
@@ -271,27 +271,27 @@ fn (c char) hex(a mem.Allocator) string {
 }
 
 // is_digit returns `true` if `c` is a digit `0`-`9`.
-fn (c u8) is_digit() bool {
+pub fn (c u8) is_digit() bool {
 	return c >= `0` && c <= `9`
 }
 
 // is_letter returns `true` if `c` is an ASCII letter `a`-`z` or `A`-`Z`.
-fn (c u8) is_letter() bool {
+pub fn (c u8) is_letter() bool {
 	return (c >= `a` && c <= `z`) || (c >= `A` && c <= `Z`)
 }
 
 // is_hex_digit returns `true` if `c` is a hexadecimal digit `0`-`9`, `a`-`f` or `A`-`F`.
-fn (c u8) is_hex_digit() bool {
+pub fn (c u8) is_hex_digit() bool {
 	return c.is_digit() || (c >= `a` && c <= `f`) || (c >= `A` && c <= `F`)
 }
 
 // is_space returns `true` if `c` is an ASCII white space byte.
-fn (c u8) is_space() bool {
+pub fn (c u8) is_space() bool {
 	return c == ` ` || c == `\t` || c == `\n` || c == `\r` || c == u8(11) || c == u8(12)
 }
 
 // ascii_str returns `c` as a single character `string`.
-fn (c u8) ascii_str(a mem.Allocator) string {
+pub fn (c u8) ascii_str(a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	new_str := alloc.alloc(2)
 	new_str[0] = c

@@ -20,7 +20,7 @@ __stderr_bsd :&void: $foreign libc '__stderrp'
 fn __acrt_iob_func(idx u32) &void $foreign crt
 
 // stdout returns the C runtime's `FILE *stdout`.
-fn stdout() &void {
+pub fn stdout() &void {
 	$if @os.linux || @os.android {
 		return __stdout_glibc
 	} $else $if @os.macos || @os.freebsd || @os.openbsd {
@@ -32,7 +32,7 @@ fn stdout() &void {
 }
 
 // stderr returns the C runtime's `FILE *stderr`.
-fn stderr() &void {
+pub fn stderr() &void {
 	$if @os.linux || @os.android {
 		return __stderr_glibc
 	} $else $if @os.macos || @os.freebsd || @os.openbsd {
@@ -43,15 +43,23 @@ fn stderr() &void {
 	return nil
 }
 
+fn c_puts(s &char) int $foreign libc 'puts'
+
+fn c_fflush(stream &void) int $foreign libc 'fflush'
+
 // puts writes the string `s` and a trailing newline to stdout.
 // ```w os.puts('Hello From W!'.str)```
 // ```w os.puts(c'Hello From W!')```
-fn puts(s &char) int $foreign libc
+pub fn puts(s &char) int {
+	return c_puts(s)
+}
 
 // fflush flushes a stream, for example stdout or stderr.
 // https://www.man7.org/linux/man-pages/man3/fflush.3.html
 // ```w os.fflush(os.stderr())```
-fn fflush(stream &void) int $foreign libc
+pub fn fflush(stream &void) int {
+	return c_fflush(stream)
+}
 
 // `getenv`, `setenv`, `unsetenv`
 $load './env.w'

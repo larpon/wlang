@@ -19,19 +19,40 @@ pub fn (mut p Parser) stmt() ast.StmtId {
 			}
 			tok = p.cur()
 		}
-		if tok.kind !in [.key_struct, .key_union, .key_fn]! {
+		// `pub` can be between attributes and declaration (`@[params] pub struct`)
+		decl_kind := if tok.kind == .key_pub { p.peek(1).kind } else { tok.kind }
+		if decl_kind !in [.key_struct, .key_union, .key_fn]! {
 			idents := p.state.attributes.collect_idents().join(', ')
 			p.state.attributes.clear()
 			return p.error_stmt('(${@FILE_LINE}) attribute(s) "${idents}" can currently only precede `struct`, `union` or `fn` declarations, got `.${tok.kind}`',
 				pos: attr_start_pos
 			)
 		}
-		if tok.kind == .key_union && p.state.attributes.has(w.c_attr_params) {
+		if decl_kind == .key_union && p.state.attributes.has(w.c_attr_params) {
 			p.state.attributes.clear()
 			return p.error_stmt('(${@FILE_LINE}) `@[params]` is only valid on `struct` declarations, not `union`',
 				pos: attr_start_pos
 			)
 		}
+	}
+
+	// `pub` access marker "used" via `take_is_pub()`
+	if tok.kind == .key_pub {
+		if p.state.decl_stack.len != 0 {
+			return p.error_stmt('(${@FILE_LINE}) `pub` is only allowed on top-level (module scope) declarations',
+				pos: tok.pos()
+			)
+		}
+		p.next() // consume `pub`
+		tok = p.cur()
+		valid_after_pub := tok.kind in [.key_fn, .key_struct, .key_union, .key_enum, .key_alias]!
+			|| (tok.kind == .ident && p.peek(1).kind in [.decl_assign, .colon_colon, .colon]!)
+		if !valid_after_pub {
+			return p.error_stmt('(${@FILE_LINE}) `pub` must precede a `fn`, `struct`, `union`, `enum`, `alias` or `::`/`:=` declaration, got `.${tok.kind}`',
+				pos: tok.pos()
+			)
+		}
+		p.state.is_pub = true
 	}
 
 	return match tok.kind {
@@ -163,6 +184,12 @@ fn (mut p Parser) take_attributes() [4]ast.Attribute {
 	return out
 }
 
+fn (mut p Parser) take_is_pub() bool {
+	out := p.state.is_pub
+	p.state.is_pub = false
+	return out
+}
+
 // register_foreign_type registers a type `ident` for `@[foreign: <lib>]`, `@[typedef]`, used for C interop.
 fn (mut p Parser) register_foreign_type(ident string) {
 	if !p.state.attributes.has(w.c_attr_foreign) && !p.state.attributes.has(w.c_attr_typedef) {
@@ -266,6 +293,7 @@ pub fn (mut p Parser) decl_stmt() ast.StmtId {
 		defer(fn) { p.trace('<', @FN) }
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
+	is_pub := p.take_is_pub()
 	ident := p.cur()
 	p.expect(.ident) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse declaration statement ${err.msg()}',
@@ -393,6 +421,12 @@ pub fn (mut p Parser) decl_stmt() ast.StmtId {
 		}
 	}
 
+	if is_pub && foreign != none {
+		return p.error_stmt('(${@FILE_LINE}) `\$foreign` declarations can not be `pub`. Wrap them in a W function',
+			pos: ident.pos()
+		)
+	}
+
 	decl_stmt := ast.DeclStmt{
 		pos:       ident.pos()
 		ident:     ident.lexeme
@@ -401,6 +435,7 @@ pub fn (mut p Parser) decl_stmt() ast.StmtId {
 		hints:     decl_data.hints
 		foreign:   foreign
 		type_hint: type_hint
+		is_pub:    is_pub
 	}
 
 	return p.ast.make_stmt(decl_stmt)
@@ -1011,6 +1046,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.StmtId {
 		defer(fn) { p.trace('<', @FN) }
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
+	is_pub := p.take_is_pub()
 	start_pos := p.cur().pos()
 	p.expect(.key_struct) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse struct declaration statement ${err.msg()}',
@@ -1053,6 +1089,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.StmtId {
 			pos:        start_pos.extend(empty_rcbr)
 			ident:      ident
 			scope_id:   p.facts.cur_scope_id()
+			is_pub:     is_pub
 			hints:      hints
 			attributes: p.take_attributes()
 		})
@@ -1073,6 +1110,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.StmtId {
 				pos:        start_pos.extend(rcbr)
 				ident:      ident
 				scope_id:   p.facts.cur_scope_id()
+				is_pub:     is_pub
 				fields:     fields
 				hints:      decl_data.hints
 				attributes: p.take_attributes()
@@ -1091,6 +1129,7 @@ pub fn (mut p Parser) union_decl_stmt() ast.StmtId {
 		defer(fn) { p.trace('<', @FN) }
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
+	is_pub := p.take_is_pub()
 	start_pos := p.cur().pos()
 	p.expect(.key_union) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse union declaration statement ${err.msg()}',
@@ -1130,6 +1169,7 @@ pub fn (mut p Parser) union_decl_stmt() ast.StmtId {
 			ident:      ident
 			scope_id:   p.facts.cur_scope_id()
 			is_union:   true
+			is_pub:     is_pub
 			hints:      hints
 			attributes: p.take_attributes()
 		})
@@ -1151,6 +1191,7 @@ pub fn (mut p Parser) union_decl_stmt() ast.StmtId {
 				ident:      ident
 				scope_id:   p.facts.cur_scope_id()
 				is_union:   true
+				is_pub:     is_pub
 				fields:     fields
 				hints:      decl_data.hints
 				attributes: p.take_attributes()
@@ -1170,6 +1211,7 @@ pub fn (mut p Parser) fn_decl() ast.StmtId {
 	mut cur := p.cur()
 	start_pos := cur.pos()
 
+	is_pub := p.take_is_pub()
 	attributes := p.take_attributes()
 
 	peek := p.peek(1)
@@ -1212,8 +1254,15 @@ pub fn (mut p Parser) fn_decl() ast.StmtId {
 
 	mut fn_e := fn_expr_resolved as ast.FnExpr
 
-	if !attributes.is_empty() {
+	if is_pub && fn_e.foreign != none {
+		return p.error_stmt('(${@FILE_LINE}) `\$foreign` functions can not be `pub`. Wrap them in a W function',
+			pos: start_pos
+		)
+	}
+
+	if !attributes.is_empty() || is_pub {
 		fn_e.attributes = attributes
+		fn_e.is_pub = is_pub
 		p.ast.set_expr(fn_expr_id, fn_e)
 	}
 
@@ -1231,6 +1280,7 @@ pub fn (mut p Parser) fn_decl() ast.StmtId {
 		scope_id: p.facts.cur_scope_id()
 		value:    fn_expr_id
 		hints:    decl_data.hints
+		is_pub:   is_pub
 	}
 
 	return p.ast.make_stmt(decl_stmt)
@@ -1282,6 +1332,7 @@ pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
 		defer(fn) { p.trace('<', @FN) }
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
+	is_pub := p.take_is_pub()
 	start_pos := p.cur().pos()
 	p.expect(.key_enum) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse enum declaration statement ${err.msg()}',
@@ -1344,6 +1395,7 @@ pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
 			ident:    ident
 			scope_id: p.facts.cur_scope_id()
 			as_type:  as_type
+			is_pub:   is_pub
 			hints:    hints
 		})
 	}
@@ -1388,6 +1440,7 @@ pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
 		ident:    ident
 		scope_id: p.facts.cur_scope_id()
 		as_type:  as_type
+		is_pub:   is_pub
 		fields:   fields
 		hints:    decl_data.hints
 	})
@@ -1400,6 +1453,7 @@ pub fn (mut p Parser) alias_decl_stmt() ast.StmtId {
 		defer(fn) { p.trace('<', @FN) }
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
+	is_pub := p.take_is_pub()
 	start_pos := p.cur().pos()
 	p.expect(.key_alias) or {
 		return p.error_stmt('(${@FILE_LINE}) could not parse alias declaration statement ${err.msg()}',
@@ -1434,6 +1488,7 @@ pub fn (mut p Parser) alias_decl_stmt() ast.StmtId {
 		ident:       ident
 		scope_id:    p.facts.cur_scope_id()
 		target_type: target_type
+		is_pub:      is_pub
 		hints:       hints
 	})
 }

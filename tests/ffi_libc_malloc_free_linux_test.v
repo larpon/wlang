@@ -30,18 +30,18 @@ fn test_ffi_libc_malloc_allocates_and_free_releases_virtual_memory() {
 		// Use libc malloc directly. The allocation is intentionally not freed here.
 		asserts.interpret_code('
 			\$import mem
-			mem.c_malloc(${alloc_size})
+			mem.malloc(${alloc_size})
 		')!
 
 		vm_after_malloc := get_vm_size_kb()
-		assert vm_after_malloc > vm_baseline + 200 * 1024, 'mem.c_malloc(256MB) did not increase process virtual memory as expected: before=${vm_baseline}KB after=${vm_after_malloc}KB'
+		assert vm_after_malloc > vm_baseline + 200 * 1024, 'mem.malloc(256MB) did not increase process virtual memory as expected: before=${vm_baseline}KB after=${vm_after_malloc}KB'
 
 		// malloc then free via libc. Leaked 256MB from step 1 is the new baseline:
 		// VmSize stays near `vm_after_malloc` if free works, +256MB otherwise.
 		asserts.interpret_code('
 			\$import mem
-			heap_mem := mem.c_malloc(${alloc_size})
-			mem.c_free(heap_mem)
+			heap_mem := mem.malloc(${alloc_size})
+			mem.free(heap_mem)
 		')!
 
 		vm_after_free := get_vm_size_kb()

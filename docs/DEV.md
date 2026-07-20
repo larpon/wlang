@@ -26,15 +26,6 @@ Use `sumtype Type = Alias | u8 | &Type` for sum types?
 
 ## Ideas
 
-* module (`$import`) level "`pub`" modifiers:
-```v
-// mod/mod.v
-fn -private() int {}
-fn public() int {}
-fn (s St) -private() int {}
-fn (s St) public() int {}
-```
-
 * a test-case / program reducer (https://tratt.net/laurie/blog/2026/test_case_reducers_are_underappreciated_debugging_tools.html)
 
 ### A way to dump all types found in a program?

@@ -71,6 +71,7 @@ pub mut:
 	decl_stack          []DeclData
 	depth               int
 	attributes          [4]ast.Attribute
+	is_pub              bool // `true` if `pub` is encountered
 }
 
 pub fn (mut s State) free() {
@@ -307,6 +308,12 @@ pub fn (mut p Parser) parse() !ast.AST {
 	if !p.state.attributes.is_empty() {
 		idents := p.state.attributes.collect_idents().join(', ')
 		p.error('(${@FILE_LINE}) dangling attribute(s) "${idents}" at end of input is not allowed. Attributes must precede declarations',
+			pos: p.cur().pos()
+		)
+	}
+
+	if p.state.is_pub {
+		p.error('(${@FILE_LINE}) dangling `pub` at end of input is not allowed. `pub` must precede a declaration',
 			pos: p.cur().pos()
 		)
 	}

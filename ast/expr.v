@@ -707,6 +707,7 @@ pub mut:
 	captures     []string
 	is_method    bool // if `true`, the first `FnParameter` will be the receiver (use `FnExpr.receiver()` method)
 	is_anonymous bool // `true` for `fn() ... { ... }`)
+	is_pub       bool // `true` if declared `pub`
 	return_type  ?types.Type
 	foreign      ?Foreign
 	attributes   [4]Attribute

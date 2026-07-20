@@ -1,0 +1,4 @@
+error_access_in_fn_body.w:2:2: error: (stmt.v:42) `pub` is only allowed on top-level (module scope) declarations
+{
+  pub x := 1
+ ~~~

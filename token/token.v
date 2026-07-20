@@ -181,7 +181,7 @@ pub enum Kind as u16 {
 	// key_dump
 	key_or
 	key_union
-	// key_pub
+	key_pub
 	// key_static
 	// key_volatile
 	key_context

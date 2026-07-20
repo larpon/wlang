@@ -2,9 +2,9 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 
 // TODO: move to `builtin/sizes.w` and $load ...
-int_size :: 32 // TODO: this should be platform / comptime filled in
+pub int_size :: 32 // TODO: this should be platform / comptime filled in
 
-max_u64 :: u64(18446744073709551615)
+pub max_u64 :: u64(18446744073709551615)
 
 // err:
 //  0 = OK
@@ -12,13 +12,13 @@ max_u64 :: u64(18446744073709551615)
 // -1 = wrong base
 // -2 = wrong bit size
 // -3 = overflow
-struct ParseUintResult {
+pub struct ParseUintResult {
 	value u64
 	err   int
 }
 
 // common_parse_uint2 parses an unsigned integer and returns the value with an error code.
-fn common_parse_uint2(s string, _base int, _bit_size int) ParseUintResult {
+pub fn common_parse_uint2(s string, _base int, _bit_size int) ParseUintResult {
 	if s.len == 0 {
 		return ParseUintResult{value: u64(0), err: 1}
 	}
@@ -127,7 +127,7 @@ fn common_parse_uint2(s string, _base int, _bit_size int) ParseUintResult {
 
 // common_parse_uint is called by parse_uint and allows the parsing to stop on non or invalid digit characters and
 // return with an error.
-fn common_parse_uint(s string, _base int, _bit_size int, error_on_non_digit bool, error_on_high_digit bool) !u64 {
+pub fn common_parse_uint(s string, _base int, _bit_size int, error_on_non_digit bool, error_on_high_digit bool) !u64 {
 	r := common_parse_uint2(s, _base, _bit_size)
 	// TODO: error_on_non_digit and error_on_high_digit have no difference
 	if r.err != 0 && (error_on_non_digit || error_on_high_digit) {
@@ -149,7 +149,7 @@ fn common_parse_uint(s string, _base int, _bit_size int, error_on_non_digit bool
 	return r.value
 }
 
-fn common_parse_int(_s string, base int, _bit_size int, error_on_non_digit bool, error_on_high_digit bool) !i64 {
+pub fn common_parse_int(_s string, base int, _bit_size int, error_on_non_digit bool, error_on_high_digit bool) !i64 {
 	if _s.len == 0 {
 		// return error('parse_int: syntax error ${s}')
 		return i64(0)

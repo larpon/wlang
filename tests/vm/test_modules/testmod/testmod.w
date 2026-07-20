@@ -2,6 +2,6 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import math
 
-fn return_pi() f64 {
+pub fn return_pi() f64 {
 	return math.pi
 }

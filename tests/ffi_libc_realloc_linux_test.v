@@ -53,9 +53,9 @@ fn test_ffi_libc_realloc_grows_allocation() {
 		// Test libc directly via `mem.c_*`
 		run_w_source_ffi('
 			\$import mem
-			ptr := mem.c_malloc(${alloc_size})
-			ptr2 := mem.c_realloc(ptr, ${grow_size})
-			mem.c_free(ptr2)
+			ptr := mem.malloc(${alloc_size})
+			ptr2 := mem.realloc(ptr, ${grow_size})
+			mem.free(ptr2)
 		')!
 
 		vm_after := get_vm_size_kb()
@@ -76,8 +76,8 @@ fn test_ffi_libc_realloc_null_acts_as_malloc() {
 		// libc `realloc(nil, size)` acts as malloc; free releases.
 		run_w_source_ffi('
 			\$import mem
-			ptr := mem.c_realloc(nil, ${alloc_size})
-			mem.c_free(ptr)
+			ptr := mem.realloc(nil, ${alloc_size})
+			mem.free(ptr)
 		')!
 
 		vm_after := get_vm_size_kb()

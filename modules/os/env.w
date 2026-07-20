@@ -15,7 +15,7 @@ fn _wputenv(s &u16) int $foreign crt
 
 // getenv returns the value of the environment variable named by `key`,
 // or `none` if the variable is not set.
-fn getenv(key string, a mem.Allocator) ?string {
+pub fn getenv(key string, a mem.Allocator) ?string {
 	$if @os.windows {
 		s :: _wgetenv(key.to_wide())
 		if s == nil {
@@ -33,7 +33,7 @@ fn getenv(key string, a mem.Allocator) ?string {
 }
 
 // issetenv returns `true` if the environment variable named `key` is set, `false` otherwise.
-fn issetenv(key string) bool {
+pub fn issetenv(key string) bool {
 	$if @os.windows {
 		return _wgetenv(key.to_wide()) != nil
 	} $else {
@@ -43,7 +43,7 @@ fn issetenv(key string) bool {
 
 // setenv sets the environment variable `name` to `value`.
 // If `overwrite` is `false`, any existing `name` variable is left *unchanged*.
-fn setenv(name string, value string, overwrite bool) int {
+pub fn setenv(name string, value string, overwrite bool) int {
 	$if @os.windows {
 		// TODO: this allocates memory via the context... What to do? Should we expose `join` (as concat) and pass in an allocator from setenv??
 		format :: '${name}=${value}'.to_wide()
@@ -61,7 +61,7 @@ fn setenv(name string, value string, overwrite bool) int {
 }
 
 // unsetenv clears the environment variable `name`.
-fn unsetenv(name string) int {
+pub fn unsetenv(name string) int {
 	$if @os.windows {
 		// TODO: this allocates memory via the context... What to do? Should we expose `join` (as concat) and pass in an allocator from setenv??
 		return _wputenv('${name}='.to_wide())

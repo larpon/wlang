@@ -1,8 +1,8 @@
-struct Box {
+pub struct Box {
 	v int
 }
 
-fn new_box(x int) &Box {
+pub fn new_box(x int) &Box {
 	b := &Box{
 		v: x
 	}

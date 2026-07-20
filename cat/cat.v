@@ -71,6 +71,8 @@ mut:
 	const_keys      map[string]bool // for reference tracking
 	dep_locals      map[string]bool // for reference tracking
 	user_str_idents map[string]bool // magic `str` method defined in user code for type
+	pub_decls       map[string]bool // module symbol scope_id -> is_pub (foreign always false)
+	pub_scanned     map[string]bool // module scope_id -> "is the top level decl already scanned"
 	//
 	comptime_rewritten_modules map[string]bool // modules already rewritten during comptime (`$run`/`$if`) compile(s)
 	rewrite                    RewriteState
@@ -189,6 +191,10 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		}
 		c.resolve_fixed_array_sizes(mut code_ast)
 		c.resolve_types(mut code_ast)!
+		if code_ast.has_errors() {
+			return
+		}
+		c.check_symbol_access(mut code_ast)
 		if code_ast.has_errors() {
 			return
 		}

@@ -1,0 +1,6 @@
+error_access_leaks_private_type.w:1:1: error: (comptime.v:127) leakaccess.w:4:5: error: `pub` declaration `expose` exposes private type `Hidden`. Mark `Hidden` as `pub` too
+}
+pub fn expose() Hidden {
+    ~~
+$import '../../vm/test_modules/leakaccess' as leakaccess
+~~~~~~~

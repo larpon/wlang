@@ -6,64 +6,64 @@
 // See examples/ports/v/LICENCE
 $import mem
 
-mantbits64 :: u32(52)
-expbits64 :: u32(11)
-bias64 :: 1023 // f64 exponent bias
-maxexp64 :: 2047
+pub mantbits64 :: u32(52)
+pub expbits64 :: u32(11)
+pub bias64 :: 1023 // f64 exponent bias
+pub maxexp64 :: 2047
 
-mantbits32 :: u32(23)
-expbits32 :: u32(8)
-bias32 :: 127 // f32 exponent bias
-maxexp32 :: 255
+pub mantbits32 :: u32(23)
+pub expbits32 :: u32(8)
+pub bias32 :: 127 // f32 exponent bias
+pub maxexp32 :: 255
 
-pow5_num_bits_32 :: 61
-pow5_inv_num_bits_32 :: 59
-pow5_num_bits_64 :: 121
-pow5_inv_num_bits_64 :: 122
+pub pow5_num_bits_32 :: 61
+pub pow5_inv_num_bits_32 :: 59
+pub pow5_num_bits_64 :: 121
+pub pow5_inv_num_bits_64 :: 122
 
-double_minus_zero :: u64(0x8000000000000000)
-double_plus_zero :: u64(0x0000000000000000)
-single_minus_zero :: u32(0x80000000)
-single_plus_zero :: u32(0x00000000)
+pub double_minus_zero :: u64(0x8000000000000000)
+pub double_plus_zero :: u64(0x0000000000000000)
+pub single_minus_zero :: u32(0x80000000)
+pub single_plus_zero :: u32(0x00000000)
 
-struct Dec32 {
+pub struct Dec32 {
 	m u32
 	e int
 }
 
-struct Dec64 {
+pub struct Dec64 {
 	m u64
 	e int
 }
 
-struct Uint128 {
+pub struct Uint128 {
 	lo u64
 	hi u64
 }
 
 // Mul64 holds the 128-bit product of a 64x64 multiply.
-struct Mul64 {
+pub struct Mul64 {
 	hi u64
 	lo u64
 }
 
 // Dec64Res / Dec32Res replace V's `(Dec, bool)` multi-return.
-struct Dec64Res {
+pub struct Dec64Res {
 	d  Dec64
 	ok bool
 }
 
-struct Dec32Res {
+pub struct Dec32Res {
 	d  Dec32
 	ok bool
 }
 
-union Uf32 {
+pub union Uf32 {
 	f f32
 	u u32
 }
 
-union Uf64 {
+pub union Uf64 {
 	f f64
 	u u64
 }
@@ -242,7 +242,7 @@ fn __multiple_of_power_of_two_64(v u64, p u32) bool {
 }
 
 // dec_digits returns the number of decimal digits of an u64.
-fn dec_digits(n u64) int {
+pub fn dec_digits(n u64) int {
 	if n <= u64(9999999999) { // 1-10
 		if n <= u64(99999) { // 5
 			if n <= u64(99) { // 2
@@ -432,7 +432,7 @@ fn (d Dec64) __get_string_64(neg bool, i_n_digit int, i_pad_digit int, a mem.All
 	return string{str: buf, len: u32(i)}
 }
 
-fn (d Dec32) get_string_32(neg bool, i_n_digit int, i_pad_digit int, a mem.Allocator) string {
+pub fn (d Dec32) get_string_32(neg bool, i_n_digit int, i_pad_digit int, a mem.Allocator) string {
 	n_digit := i_n_digit + 1
 	pad_digit :: i_pad_digit + 1
 	out := d.m
@@ -822,7 +822,7 @@ fn __f32_to_decimal(mant u32, exp u32) Dec32 {
 }
 
 // f64_to_str returns `f` as a `string` in scientific notation with max `n_digit` after the dot.
-fn f64_to_str(f f64, n_digit int, a mem.Allocator) string {
+pub fn f64_to_str(f f64, n_digit int, a mem.Allocator) string {
 	u :: __f64_bits(f)
 
 	neg :: (u >> (mantbits64 + expbits64)) != 0
@@ -843,7 +843,7 @@ fn f64_to_str(f f64, n_digit int, a mem.Allocator) string {
 }
 
 // f32_to_str returns a `string` in scientific notation with max `n_digit` after the dot.
-fn f32_to_str(f f32, n_digit int, a mem.Allocator) string {
+pub fn f32_to_str(f f32, n_digit int, a mem.Allocator) string {
 	u :: __f32_bits(f)
 
 	neg :: (u >> (mantbits32 + expbits32)) != 0
@@ -864,7 +864,7 @@ fn f32_to_str(f f32, n_digit int, a mem.Allocator) string {
 }
 
 // fxx_to_str_l_parse returns a decimal-notation `string` from a scientific-notation `string`.
-fn fxx_to_str_l_parse(s string, a mem.Allocator) string {
+pub fn fxx_to_str_l_parse(s string, a mem.Allocator) string {
 	// check for +inf -inf Nan
 	if s.len > 2 && (s.str[0] == u8(`n`) || s.str[1] == u8(`i`)) {
 		return s.clone(a)
@@ -989,7 +989,7 @@ fn fxx_to_str_l_parse(s string, a mem.Allocator) string {
 }
 
 // f64_to_str_l returns `f` as a decimal notation `string` (max 18 digits after the dot).
-fn f64_to_str_l(f f64, a mem.Allocator) string {
+pub fn f64_to_str_l(f f64, a mem.Allocator) string {
 	s :: f64_to_str(f, 18, a)
 	r :: fxx_to_str_l_parse(s, a)
 	a.free(s.str) // free the intermediate scientific notation string
@@ -997,7 +997,7 @@ fn f64_to_str_l(f f64, a mem.Allocator) string {
 }
 
 // f32_to_str_l returns `f` as a decimal-notation `string` (max 8 digits after the dot).
-fn f32_to_str_l(f f32, a mem.Allocator) string {
+pub fn f32_to_str_l(f f32, a mem.Allocator) string {
 	s :: f32_to_str(f, 8, a)
 	r :: fxx_to_str_l_parse(s, a)
 	a.free(s.str) // free the intermediate scientific notation string
@@ -1005,17 +1005,17 @@ fn f32_to_str_l(f f32, a mem.Allocator) string {
 }
 
 // ftoa_64 returns `f` in scientific notation with max 17 digits after the dot.
-fn ftoa_64(f f64, a mem.Allocator) string {
+pub fn ftoa_64(f f64, a mem.Allocator) string {
 	return f64_to_str(f, 17, a)
 }
 
 // ftoa_32 returns `f` in scientific notation with max 8 digits after the dot.
-fn ftoa_32(f f32, a mem.Allocator) string {
+pub fn ftoa_32(f f32, a mem.Allocator) string {
 	return f32_to_str(f, 8, a)
 }
 
 // f64_str returns `f` as a `string`, matching V's `f64.str()` output.
-fn f64_str(f f64, a mem.Allocator) string {
+pub fn f64_str(f f64, a mem.Allocator) string {
 	bits :: __f64_bits(f)
 	if bits == double_minus_zero {
 		return '-0.0'.clone(a)
@@ -1031,7 +1031,7 @@ fn f64_str(f f64, a mem.Allocator) string {
 }
 
 // f32_str returns `f` as a `string`, matching V's `f32.str()` output.
-fn f32_str(f f32, a mem.Allocator) string {
+pub fn f32_str(f f32, a mem.Allocator) string {
 	bits :: __f32_bits(f)
 	if bits == single_minus_zero {
 		return '-0.0'.clone(a)
@@ -1046,7 +1046,7 @@ fn f32_str(f f32, a mem.Allocator) string {
 	return ftoa_32(f, a)
 }
 
-ten_pow_table_64 :: [20]u64{
+pub ten_pow_table_64 :: [20]u64{
 	1,
 	10,
 	100,
@@ -1069,7 +1069,7 @@ ten_pow_table_64 :: [20]u64{
 	10000000000000000000,
 }
 
-ten_pow_table_32 :: [10]u32{
+pub ten_pow_table_32 :: [10]u32{
 	1,
 	10,
 	100,
@@ -1082,7 +1082,7 @@ ten_pow_table_32 :: [10]u32{
 	1000000000,
 }
 
-pow5_split_32 :: [47]u64{
+pub pow5_split_32 :: [47]u64{
 	1152921504606846976,
 	1441151880758558720,
 	1801439850948198400,
@@ -1132,7 +1132,7 @@ pow5_split_32 :: [47]u64{
 	2019483917365790221,
 }
 
-pow5_inv_split_32 :: [31]u64{
+pub pow5_inv_split_32 :: [31]u64{
 	576460752303423489,
 	461168601842738791,
 	368934881474191033,
@@ -1166,7 +1166,7 @@ pow5_inv_split_32 :: [31]u64{
 	365375409332725730,
 }
 
-pow5_split_64_x :: [652]u64{
+pub pow5_split_64_x :: [652]u64{
 	0x0000000000000000,
 	0x0100000000000000,
 	0x0000000000000000,
@@ -1821,7 +1821,7 @@ pow5_split_64_x :: [652]u64{
 	0x018b40a4eec437c5,
 }
 
-pow5_inv_split_64_x :: [584]u64{
+pub pow5_inv_split_64_x :: [584]u64{
 	0x0000000000000001,
 	0x0400000000000000,
 	0x3333333333333334,

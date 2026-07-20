@@ -508,6 +508,48 @@ W has no `module` or `package` support. Modules are defined on the filesystem as
 
 A nested `$import x.y` resolves to `modules/x/y/y.w` and members are accessed as `y.ident`.
 
+## Access modifiers
+
+Top level declarations are **private to their module by default**.
+The `pub` prefix exports the declaration so other modules can reach it through `module.name`:
+
+```w
+pub fn add(a int, b int) int { return a + b } // can be called from other modules
+fn helper() int { return 1 }                  // private, can only be accessed inside the module
+
+pub struct Point {
+	x int
+	y int
+}
+
+pub enum Size {
+	small
+	big
+}
+
+pub alias Meters = int
+pub max :: 100
+```
+
+`pub` goes before `fn`, `struct`, `union`, `enum`, `alias` and `::` / `:=` declarations
+(and after `@[...]` attributes, if any).
+Within a module everything is visible regardless of `pub`.
+`pub` only controls access from *other* modules.
+
+Accessing a symbol with no `pub` from another module is a compile error:
+
+```w
+$import mem
+c := mem.__heap_alloc(...) // ERROR: `mem.__heap_alloc` is private to module `mem`
+```
+
+Two rules to know:
+
+- **`$foreign` declarations can never be `pub`.** A foreign (C) binding must stay inside the
+  module that declares it. It can, however, be wrapped in a W function that is exported instead.
+- **Builtins is a global prelude, not a module.** The declarations in `modules/builtin` are
+  injected into the global scope and are reachable everywhere without `pub` or a module prefix.
+
 ## Statements and expressions
 
 ### if
@@ -1052,7 +1094,7 @@ fn      struct   union    enum    alias
 return  if       else     match   for
 break   continue defer    context push_context
 or      none     nil      true    false
-assert  in
+assert  in       pub
 ```
 
 ## Appendix: operators
