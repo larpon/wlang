@@ -108,6 +108,9 @@ fn (mut c Cat) sanity_checks(code_ast ast.AST) ! {
 				assert block.scope_id != '', 'expr[${i}] has empty scope_id. Did a rewrite pass mishandle something?'
 			}
 		}
+		if expr is ast.EnumValueExpr {
+			assert false, 'expr[${i}] is an EnumValueExpr, it should have been rewritten by now...'
+		}
 		// TODO: for all node types that have `scope_id` both expr AND stmt, check that they contain no `w.c_unused_scope_id`...
 	}
 
