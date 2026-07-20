@@ -30,7 +30,8 @@ pub struct Config {
 pub:
 	wtrace   w.Trace
 	input_id w.InputId
-	buffer   []u8
+	// debug    string
+	buffer []u8
 }
 
 pub struct Stats {
@@ -89,7 +90,11 @@ pub fn (l &Lexer) done() bool {
 pub fn (mut l Lexer) lex_all() []token.Token {
 	$if time_lexer ? || time_all ? {
 		mut sw := time.new_stopwatch()
-		defer(fn) { eprintln('${l.config.wtrace.indent('*')} lexer ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}') }
+		defer(fn) {
+			// mut snippet := if l.config.debug != '' { '${l.config.debug}":"' } else { '' }
+			snippet := l.buffer#[..50].bytestr().replace_each(['\n', ' ', '\r', '', '\t', ' '])
+			eprintln('${l.config.wtrace.indent('*')} lexer ${@FN} took ${sw.elapsed().debug().all_after('ion: ')} (${l.config.input_id}: "${snippet}")')
+		}
 	}
 	mut tokens := []token.Token{}
 	for !l.done() {
