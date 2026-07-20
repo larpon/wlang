@@ -72,13 +72,17 @@ Try to remember that fixes to Expr/Stmt `pos`(itions) should maybe be fixed in t
 are not fully checked/wrong so they may benefit from the change. If they do not benefit/get more precise, however, it
 should be fixed in `fmt`.
 
+## Ongoing
+
+* C backend get c_w_c_vs_vm_ignore_file list down
+* ensure tests using @DIR instead of @VMODROOT makes sense
+
 ## Next up TODO
 
 * make fmt remove `u8(...)` in `x :: [count]u8{u8(255), u8(80), u8(255), u8(110)}`
 * bounds check literals in `x :: [count]u8{255, 80, 255, 110}`
 * move `fn in_range(p usize, base usize, cap u64) bool` ... to `mem` module?
 * remove facts.stats.all_imports it is not much in use anymore, or?...
-* C backend get c_w_c_vs_vm_ignore_file list down
 * VM performance suffers due to `context` deep copy, even for functions that never use/write context
   but the VM must work the same as e.g. C's "context by value" (`tests/vm/context_by_value.w`).
 * A faster ("less string based") scope / scope_id system ...
@@ -88,7 +92,6 @@ should be fixed in `fmt`.
 * enforce wrapping of `$foreign` functions (e.g. `fn SDL_Init(flags u32) bool $foreign libsdl` -> `error: foreign functions like "SDL_Init" can only be used in the file they are declared. Make a W wrapper of the function to use it outside the file`)
 * consider `push-context` (kebab if multi word builtin command)
 * docs generator
-* ensure tests using @DIR instead of @VMODROOT makes sense
 * Make sanity checks for orphaned AST nodes (likely happening during CAT comptime/rewrites).
 * Lots of tests uses `$if @os.linux {` for comptime tests which is not good on future platforms, it should be other
   deterministic `-d` flags or done in `_linux.` type files
