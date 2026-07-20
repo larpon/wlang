@@ -46,6 +46,8 @@ fn (s St) public() int {}
 
 ## Find a simple way to check for VM / C leaks
 
+NOTE: Only an issue with the V implementation
+
 W programs in `tests/leak` that leaked memory (at commit 13367881c061) when run with a `cmd/wlang` built with:
 * `v -gc none -o cmd/wlang_leak_check cmd/wlang.v`
 * `v -gc none -o cmd/wlang_leak_prod_check -prod cmd/wlang.v`
@@ -75,11 +77,10 @@ should be fixed in `fmt`.
 * make fmt remove `u8(...)` in `x :: [count]u8{u8(255), u8(80), u8(255), u8(110)}`
 * bounds check literals in `x :: [count]u8{255, 80, 255, 110}`
 * move `fn in_range(p usize, base usize, cap u64) bool` ... to `mem` module?
-* remove facts.stats.all_imports it is not much in use anymore...
+* remove facts.stats.all_imports it is not much in use anymore, or?...
 * C backend get c_w_c_vs_vm_ignore_file list down
 * VM performance suffers due to `context` deep copy, even for functions that never use/write context
   but the VM must work the same as e.g. C's "context by value" (`tests/vm/context_by_value.w`).
-* Let CAT rewrites always pass array and map by-reference to avoid duplicate work in VM / C transpiler?
 * A faster ("less string based") scope / scope_id system ...
 * use fixed size arrays for all shorter `in [...` usage cases
 * comptime_top_level has *a lot* in common with the comptime walk functions they Should share logic somehow
@@ -87,17 +88,8 @@ should be fixed in `fmt`.
 * enforce wrapping of `$foreign` functions (e.g. `fn SDL_Init(flags u32) bool $foreign libsdl` -> `error: foreign functions like "SDL_Init" can only be used in the file they are declared. Make a W wrapper of the function to use it outside the file`)
 * consider `push-context` (kebab if multi word builtin command)
 * docs generator
-* Struct spread/copy: `In{ ...x; change: <expr> }`
 * fix lots of tests using @DIR - use @VMODROOT instead
 * Make sanity checks for orphaned AST nodes (likely happening during CAT comptime/rewrites).
-
-* Make sanity checks for this: "
-// .<ident> (enum field shorthand, e.g. `.circle`)
-// NOTE: This expression type is replaced/rewritten to MemberExpr in the CAT when the type has been resolved.
-// So this node should never be present in a fully resolved AST.
-pub struct EnumValueExpr
-"
-* String interpolation via `'${var}'`, forbid `'mon' + 'key'`
 * Lots of tests uses `$if @os.linux {` for comptime tests which is not good on future platforms, it should be other
   deterministic `-d` flags or done in `_linux.` type files
 
