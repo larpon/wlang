@@ -5,6 +5,7 @@ module parser
 import w
 import w.ast
 import w.types
+import w.token
 
 // make_fixed_array_type builds a `FixedArray` type.
 fn (mut p Parser) make_fixed_array_type(size_expr ast.ExprId, value_type types.Type) types.Type {
@@ -73,7 +74,7 @@ pub fn (mut p Parser) fn_type() !types.FnType {
 		return_type = types.Type(types.OptionType{
 			value_type: inner
 		})
-	} else if p.cur().kind in [.ident, .key_fn, .amp]! || p.at_type_param() {
+	} else if p.cur().kind in [.ident, .key_fn, .amp]! || p.at_poly_param() {
 		return_type = p.type()
 	}
 
@@ -132,12 +133,12 @@ pub fn (mut p Parser) type() types.Type {
 			key_type:   key_type
 			value_type: value_type
 		}
-	} else if p.at_type_param() {
+	} else if p.at_poly_param() {
 		// `$T` polymorphic type parameter (always a single uppercase ascii letter)
 		p.next() // consume `$`
 		tp_tok := p.cur()
 		p.next() // consume ident
-		return types.TypeParam{
+		return types.PolyParam{
 			ident: tp_tok.lexeme
 		}
 	}
@@ -154,8 +155,9 @@ pub fn (mut p Parser) type() types.Type {
 		} else if w.is_type_ident(type_ident.lexeme) {
 			// Parser does not resolve types: emit a Deferred that cat later fills in.
 			return types.Deferred{
-				scope_id: p.facts.cur_scope_id()
-				ident:    type_ident.lexeme
+				scope_id:  p.facts.cur_scope_id()
+				ident:     type_ident.lexeme
+				poly_args: p.parse_opt_poly_args()
 			}
 		} else if type_ident.lexeme in p.facts.all_imports && p.cur().kind == .dot
 			&& p.peek(1).kind == .ident && w.is_type_ident(p.peek(1).lexeme) {
@@ -172,8 +174,9 @@ pub fn (mut p Parser) type() types.Type {
 				module_id.lexeme
 			}
 			return types.Deferred{
-				scope_id: '${w.c_global_ident}.${mod_alias}'
-				ident:    ident
+				scope_id:  '${w.c_global_ident}.${mod_alias}'
+				ident:     ident
+				poly_args: p.parse_opt_poly_args()
 			}
 		} else if _ := p.foreign_type_lib(p.facts.cur_scope_id(), type_ident.lexeme) {
 			// `@[foreign: <lib>]` to accept C type names (with e.g. lowercase)
@@ -207,14 +210,81 @@ pub fn (mut p Parser) type() types.Type {
 	}
 }
 
-// at_type_param returns `true` when the parser is at a `$T` polymorphic type parameter
+// at_poly_param returns `true` when the parser is at a `$T` polymorphic type parameter
 // (a `$` followed by a single uppercase ascii letter).
-pub fn (mut p Parser) at_type_param() bool {
+pub fn (mut p Parser) at_poly_param() bool {
 	if p.cur().kind != .dollar || p.peek(1).kind != .ident {
 		return false
 	}
 	lex := p.peek(1).lexeme
 	return lex.len == 1 && lex[0].is_capital()
+}
+
+// parse_opt_poly_args parses an (optional) `.<T, ...>` polymorphic type argument list
+pub fn (mut p Parser) parse_opt_poly_args() []types.Type {
+	if !(p.cur().kind == .dot && p.peek(1).kind == .lt) {
+		return []
+	}
+	p.next() // consume `.`
+	return p.parse_poly_arg_list()
+}
+
+// parse_poly_arg_list parses `< arg, ... >` polymorphic type arguments (from opening `<` in `.<`)
+pub fn (mut p Parser) parse_poly_arg_list() []types.Type {
+	p.next() // consume `<`
+	mut args := []types.Type{}
+	for !p.done() {
+		cur := p.cur()
+		// compile time value arg (`List.<4, int>`, `List.<size, int>`)
+		is_value := cur.kind == .number || cur.kind in [.lpar, .dash, .bit_not]!
+			|| (cur.kind == .ident && !w.is_type_ident(cur.lexeme)
+			&& !w.is_primitive_type_ident(cur.lexeme) && cur.lexeme !in p.facts.all_imports)
+		if cur.kind == .number {
+			p.next()
+			args << types.PolyValue{
+				value: cur.lexeme.int()
+			}
+		} else if is_value {
+			e := p.expr(.lowest)
+			args << types.PolyValue{
+				expr: u32(e)
+			}
+		} else {
+			args << p.type()
+		}
+		if p.match(.comma) {
+			continue
+		}
+		break
+	}
+	p.expect_poly_arg_gt()
+	return args
+}
+
+// expect_poly_arg_gt eats the closing `>` in a `.<...>` polymorphic type argument list
+fn (mut p Parser) expect_poly_arg_gt() {
+	cur := p.cur()
+	match cur.kind {
+		.gt {
+			p.next()
+		}
+		.right_shift {
+			// split `>>` -> `>` (eaten) + `>`
+			p.tokens[p.index] = token.make(.gt, '>', w.Pos{ ...cur.pos(), index: cur.pos().index + 1 })
+		}
+		.ge {
+			// split `>=` -> `>` (eaten) + `=`
+			p.tokens[p.index] = token.make(.assign, '=', w.Pos{
+				...cur.pos()
+				index: cur.pos().index + 1
+			})
+		}
+		else {
+			p.error('(${@FILE_LINE}) expected ">" closing the `.<...>` type argument list, got "${cur.kind}"',
+				pos: cur.pos()
+			)
+		}
+	}
 }
 
 // check_array_value_type returns a `types.Err` if `value_type` is not a valid array element type

@@ -1152,7 +1152,6 @@ assert 'ab'.len == 2
 
 To set expectations, some things common in other languages are not in W:
 
-- Generics / Polymorphic types
 - Multiple return values / tuples
 
 ## Appendix: keywords

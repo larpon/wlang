@@ -9,20 +9,22 @@ import w.types
 // TInfo is the CAT type description behind `$typeof`, `$for` and `$sizeof`
 struct TInfo {
 mut:
-	kind     string // `TypeInfoKind` e.g. 'primitive', 'struct'
-	name     string
-	size     int
-	align    int
-	signed   bool
-	length   int // fixed array length
-	fields   []TInfoField
-	variants []TInfoVariant
+	kind       string // `TypeInfoKind` e.g. 'primitive', 'struct'
+	name       string
+	size       int
+	align      int
+	signed     bool
+	length     int // fixed array length
+	fields     []TInfoField
+	variants   []TInfoVariant
+	attributes []string // `@[...]` attributes
 }
 
 struct TInfoField {
-	name   string
-	offset int
-	info   TInfo
+	name       string
+	offset     int
+	info       TInfo
+	attributes []string // `@[...]` attributes
 }
 
 struct TInfoVariant {
@@ -31,10 +33,12 @@ struct TInfoVariant {
 }
 
 struct SubstValue {
-	path    []string // member after the loop variable e.g. ['type', 'name']
-	kind    ast.BasicLitKind = .integer
-	value   string
-	is_enum bool // `value` is a `TypeInfoKind` variant ident
+	path     []string // member after the loop variable e.g. ['type', 'name']
+	kind     ast.BasicLitKind = .integer
+	value    string
+	is_enum  bool // `value` is `TypeInfoKind`
+	is_array bool // substitute with `[]string{...}` literal built from `array`...
+	array    []string
 }
 
 // align_up rounds `offset` up to the nearest multiple of `align`
@@ -154,9 +158,10 @@ fn (c &Cat) typeinfo_from_decl(code_ast &ast.AST, stmt_id ast.StmtId, visited []
 			mut vis := visited.clone()
 			vis << stmt.ident
 			mut ti := TInfo{
-				kind:  if stmt.is_union { 'union' } else { 'struct' }
-				name:  stmt.ident
-				align: 1
+				kind:       if stmt.is_union { 'union' } else { 'struct' }
+				name:       stmt.ident
+				align:      1
+				attributes: stmt.attributes.collect_idents()
 			}
 			mut offset := 0
 			for field in stmt.fields {
@@ -164,9 +169,10 @@ fn (c &Cat) typeinfo_from_decl(code_ast &ast.AST, stmt_id ast.StmtId, visited []
 				falign := if fti.align > 0 { fti.align } else { 1 }
 				foffset := if stmt.is_union { 0 } else { align_up(offset, falign) }
 				ti.fields << TInfoField{
-					name:   field.ident
-					offset: foffset
-					info:   fti
+					name:       field.ident
+					offset:     foffset
+					info:       fti
+					attributes: field.attributes.collect_idents()
 				}
 				if falign > ti.align {
 					ti.align = falign
@@ -398,6 +404,8 @@ fn (mut c Cat) typeinfo_init_expr(mut code_ast ast.AST, ti TInfo, pos w.Pos) ast
 		'FieldInfo', pos), pos)
 	fields << typeinfo_kv(mut code_ast, 'variants', c.make_typeinfo_empty_array_expr(mut code_ast,
 		'EnumVariantInfo', pos), pos)
+	fields << typeinfo_kv(mut code_ast, 'attributes', c.make_string_array_expr(mut code_ast,
+		ti.attributes, pos), pos)
 	for ref_field in ['elem', 'key', 'value'] {
 		fields << typeinfo_kv(mut code_ast, ref_field, code_ast.make_expr(ast.NilExpr{
 			pos: pos
@@ -422,6 +430,23 @@ fn (mut c Cat) make_typeinfo_empty_array_expr(mut code_ast ast.AST, elem_ident s
 				ident:    elem_ident
 			}
 		}
+	})
+}
+
+fn (mut c Cat) make_string_array_expr(mut code_ast ast.AST, values []string, pos w.Pos) ast.ExprId {
+	c.facts.stats.desugar.array_init_expr++
+	mut exprs := []ast.ExprId{cap: values.len}
+	for v in values {
+		exprs << code_ast.make_expr(ast.BasicLitExpr{
+			pos:   pos
+			kind:  .string
+			value: v
+		})
+	}
+	return code_ast.make_expr(ast.ArrayInitExpr{
+		pos:   pos
+		type:  types.c_type_string // NOTE: `ArrayInitExpr.type` is the element type
+		exprs: exprs
 	})
 }
 
@@ -458,6 +483,11 @@ fn subst_values_for_field(f TInfoField) []SubstValue {
 			path:    ['type', 'kind']
 			is_enum: true
 			value:   f.info.kind
+		},
+		SubstValue{
+			path:     ['attributes']
+			is_array: true
+			array:    f.attributes
 		},
 	]
 }
@@ -499,6 +529,13 @@ fn (mut c Cat) comptime_for(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.
 		return error(iter_hint)
 	}
 	ti := c.comptime_typeof_tinfo(&code_ast, ct)!
+	return c.comptime_for_unroll(mut code_ast, stmt, ti)!
+}
+
+// comptime_for_unroll "unrolls" a `$for` loop.
+fn (mut c Cat) comptime_for_unroll(mut code_ast ast.AST, stmt ast.CompTimeStmt, ti TInfo) ![]ast.StmtId {
+	fs := code_ast.stmt(stmt.stmt) as ast.ForStmt
+	member := code_ast.expr(fs.cond) as ast.MemberExpr
 	mut items := [][]SubstValue{}
 	match member.ident {
 		'fields' {
@@ -551,6 +588,21 @@ fn comptime_for_member_path(code_ast &ast.AST, expr ast.Expr, var_ident string) 
 fn comptime_for_subst_expr(mut code_ast ast.AST, v SubstValue, pos w.Pos) ast.ExprId {
 	if v.is_enum {
 		return typeinfo_kind_expr(mut code_ast, v.value, pos)
+	}
+	if v.is_array {
+		mut exprs := []ast.ExprId{cap: v.array.len}
+		for s in v.array {
+			exprs << code_ast.make_expr(ast.BasicLitExpr{
+				pos:   pos
+				kind:  .string
+				value: s
+			})
+		}
+		return code_ast.make_expr(ast.ArrayInitExpr{
+			pos:   pos
+			type:  types.c_type_string // NOTE: `ArrayInitExpr.type` is the element type
+			exprs: exprs
+		})
 	}
 	return code_ast.make_expr(ast.BasicLitExpr{
 		pos:   pos

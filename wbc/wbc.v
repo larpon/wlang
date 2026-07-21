@@ -411,7 +411,7 @@ fn (mut buf WByteCode) encode_type(t types.Type, mut ctx SaveCtx) ! {
 		types.ResultType {
 			buf.encode_type(t.value_type, mut ctx)!
 		}
-		types.Err, types.TRef, types.Deferred, types.TypeParam {
+		types.Err, types.TRef, types.Deferred, types.PolyParam, types.PolyValue {
 			return error('(${@FILE_LINE}) encode_type: unsupported type "${t.ident()}" (${t})')
 		}
 	}
@@ -564,7 +564,7 @@ fn (mut ctx SaveCtx) prewalk_type(t types.Type) {
 	match t {
 		// NOTE: please keep this exhaustive so adding a new `bc.ValueType` variants will get noticed
 		types.Err, types.TRef, types.Deferred, types.Primitive, types.Nil, types.Void,
-		types.String, types.Rune, types.TypeParam {}
+		types.String, types.Rune, types.PolyParam, types.PolyValue {}
 		types.Array {
 			ctx.prewalk_type(t.value_type)
 		}

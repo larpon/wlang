@@ -287,9 +287,14 @@ pub fn (mut p Parser) ident_expr() ast.ExprId {
 	if p.is_type_ident(ident) && p.peek(1).kind == .lcbr {
 		return p.union_or_struct_init_expr()
 	}
-	// NOTE: `<mod>.<Type>{...}` module struct init
+	// `List.<int>{...}` polymorphic type parameter
+	if p.is_type_ident(ident) && p.peek(1).kind == .dot && p.peek(2).kind == .lt {
+		return p.union_or_struct_init_expr()
+	}
+	// NOTE: `<mod>.<Type>{...}` and `<mod>.<Type>.<int>{...}` module struct init
 	if ident in p.facts.all_imports && p.peek(1).kind == .dot && p.peek(2).kind == .ident
-		&& w.is_type_ident(p.peek(2).lexeme) && p.peek(3).kind == .lcbr {
+		&& w.is_type_ident(p.peek(2).lexeme)
+		&& (p.peek(3).kind == .lcbr || (p.peek(3).kind == .dot && p.peek(4).kind == .lt)) {
 		return p.union_or_struct_init_expr()
 	}
 	return p.ast.make_expr(ident_expr)
@@ -837,7 +842,27 @@ fn (p &Parser) scan_receiver_type(idx int) (token.Token, int, bool) {
 		}
 		return p.scan_receiver_type(i)
 	}
-	// single-token base type (primitive/struct ident)
+	// single-token base type (primitive/struct ident), optionally followed by `.<...>` type arguments
+	after_tok, after_i := p.peek_over(1, i)
+	if after_tok.kind == .dot {
+		lt_tok, lt_i := p.peek_over(1, after_i)
+		if lt_tok.kind == .lt {
+			mut depth := 1
+			mut j := lt_i
+			for depth > 0 {
+				mut ct := token.Token{}
+				ct, j = p.peek_over(1, j)
+				match ct.kind {
+					.lt { depth++ }
+					.gt { depth-- }
+					.right_shift { depth -= 2 }
+					.eof { return token.eof(), j, false }
+					else {}
+				}
+			}
+			return tok, j, true
+		}
+	}
 	return tok, i, true
 }
 
@@ -1052,7 +1077,7 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		return_type = types.Type(types.OptionType{
 			value_type: inner
 		})
-	} else if p.cur().kind in [.ident, .key_fn, .amp, .lsbr]! || p.at_type_param() {
+	} else if p.cur().kind in [.ident, .key_fn, .amp, .lsbr]! || p.at_poly_param() {
 		return_type = p.type()
 	}
 
@@ -1180,7 +1205,7 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 	}
 	// `.<T, ...>(...)` explicit type arguments for a polymorphic call
 	if p.cur().kind == .lt {
-		return p.finish_type_args_call(start_pos, left)
+		return p.finish_poly_args_call(start_pos, left)
 	}
 	// `.@<ident>` member access (e.g. `context.@allocator`)
 	is_at := p.cur().kind == .at && p.peek(1).kind == .ident
@@ -1213,26 +1238,9 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 	return p.ast.make_expr(member_expr)
 }
 
-// finish_type_args_call parses `<callee>.<T, ...>(<args>)` explicit type arguments for a polymorphic function call (e.g. `mem.new.<int>()`).
-fn (mut p Parser) finish_type_args_call(start_pos w.Pos, callee ast.ExprId) ast.ExprId {
-	p.expect(.lt) or {
-		return p.error_expr('(${@FILE_LINE}) could not parse type argument list: ${err.msg()}',
-			pos: start_pos
-		)
-	}
-	mut type_args := []types.Type{}
-	for !p.done() {
-		type_args << p.type()
-		if p.match(.comma) {
-			continue
-		}
-		break
-	}
-	p.expect(.gt) or {
-		return p.error_expr('(${@FILE_LINE}) expected ">" closing the `.<...>` type argument list: ${err.msg()}',
-			pos: start_pos.extend(p.cur().pos())
-		)
-	}
+// finish_poly_args_call parses `<callee>.<T, ...>(<args>)` explicit type arguments for a polymorphic function call (e.g. `mem.new.<int>()`).
+fn (mut p Parser) finish_poly_args_call(start_pos w.Pos, callee ast.ExprId) ast.ExprId {
+	poly_args := p.parse_poly_arg_list()
 	p.expect(.lpar) or {
 		return p.error_expr('(${@FILE_LINE}) expected "(" after `.<...>` type argument list (only calls take explicit type arguments): ${err.msg()}',
 			pos: start_pos.extend(p.cur().pos())
@@ -1242,7 +1250,7 @@ fn (mut p Parser) finish_type_args_call(start_pos w.Pos, callee ast.ExprId) ast.
 	call := p.ast.expr(call_id)
 	if call is ast.CallExpr {
 		mut ce := call
-		ce.type_args = type_args
+		ce.poly_args = poly_args
 		p.ast.set_expr(call_id, ce)
 	}
 	return call_id
@@ -1284,6 +1292,9 @@ pub fn (mut p Parser) union_or_struct_init_expr() ast.ExprId {
 			pos: start_pos
 		)
 	}
+
+	// `.<T, ...>` polymorphic type arguments (e.g. `List.<int>{...}`)
+	poly_args := p.parse_opt_poly_args()
 
 	mut fields := []ast.KeyValueExpr{}
 
@@ -1376,6 +1387,7 @@ pub fn (mut p Parser) union_or_struct_init_expr() ast.ExprId {
 		is_union:        false
 		fields:          fields
 		origin_scope_id: origin_scope_id
+		poly_args:       poly_args
 	})
 }
 

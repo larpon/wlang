@@ -22,9 +22,10 @@ pub enum TypeInfoKind {
 }
 
 pub struct FieldInfo {
-	name   string
-	type   &TypeInfo
-	offset int
+	name       string
+	type       &TypeInfo
+	offset     int
+	attributes []string
 }
 
 pub struct EnumVariantInfo {
@@ -33,14 +34,15 @@ pub struct EnumVariantInfo {
 }
 
 pub struct TypeInfo {
-	kind      TypeInfoKind
-	name      string
-	size      int
-	is_signed bool
-	fields    []FieldInfo
-	variants  []EnumVariantInfo
-	elem      &TypeInfo
-	key       &TypeInfo
-	value     &TypeInfo
-	length    int
+	kind       TypeInfoKind
+	name       string
+	size       int
+	is_signed  bool
+	fields     []FieldInfo
+	variants   []EnumVariantInfo
+	elem       &TypeInfo
+	key        &TypeInfo
+	value      &TypeInfo
+	length     int
+	attributes []string
 }

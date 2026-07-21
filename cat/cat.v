@@ -74,6 +74,8 @@ mut:
 	pub_decls       map[string]bool         // key: decl `<scope_id>.<ident>` -> is_pub (`$foreign` always `false`)
 	pub_scanned     map[string]bool         // key: module scope_id -> top level decls already scanned
 	poly_templates  map[string]PolyTemplate // key: template decl `<scope_id>.<ident>` -> extracted `$T` fn template
+	poly_types      map[string]PolyType     // key: decl `<scope_id>.<ident>` -> extracted `.<...>` struct/union/enum template
+	poly_instances  map[string]PolyInstance // key: (mangled) instance ident (e.g. `Box_int`) -> its template fqi + args
 	//
 	comptime_rewritten_modules map[string]bool // key: module alias -> already rewritten during comptime (`$run`/`$if`) compile(s)
 	rewrite                    RewriteState

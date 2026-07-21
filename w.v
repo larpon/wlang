@@ -226,7 +226,6 @@ pub enum Type {
 	// chan
 	// any
 	struct
-	// generic_inst
 	// multi_return
 	// sum_type
 	alias

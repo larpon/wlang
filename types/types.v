@@ -32,13 +32,14 @@ pub type Type = Err
 	| FFILib
 	| OptionType
 	| ResultType
-	| TypeParam
+	| PolyParam
+	| PolyValue
 
 // refs returns the `&` (reference) depth of `t` - `T` is `0`, `&T` is `1`, `&&T` is `2`, etc.
 pub fn (t Type) refs() u8 {
 	return match t {
 		Err, TRef, Deferred, Nil, Void, Primitive, Array, FixedArray, FnType, Map, String, Rune,
-		Struct, Union, Enum, Alias, FFILib, OptionType, ResultType, TypeParam {
+		Struct, Union, Enum, Alias, FFILib, OptionType, ResultType, PolyParam, PolyValue {
 			t.refs
 		}
 	}
@@ -162,8 +163,14 @@ pub fn (t Type) with_refs(n u8) Type {
 				refs: n
 			})
 		}
-		TypeParam {
-			Type(TypeParam{
+		PolyParam {
+			Type(PolyParam{
+				...t
+				refs: n
+			})
+		}
+		PolyValue {
+			Type(PolyValue{
 				...t
 				refs: n
 			})
@@ -195,7 +202,7 @@ pub:
 pub fn (t Type) ident(ido IdentOptions) string {
 	bare := match t {
 		Primitive, Nil, Void, Array, FixedArray, FnType, Map, String, Rune, Struct, Union, Enum,
-		Alias, Err, TRef, Deferred, FFILib, OptionType, ResultType, TypeParam {
+		Alias, Err, TRef, Deferred, FFILib, OptionType, ResultType, PolyParam, PolyValue {
 			t.ident()
 		}
 	}
@@ -215,7 +222,7 @@ pub fn (t Type) ident(ido IdentOptions) string {
 
 pub fn (t Type) debug() string {
 	bare := match t {
-		Primitive, Nil, Array, FixedArray, Map, String, Rune, Err, FFILib, TypeParam {
+		Primitive, Nil, Array, FixedArray, Map, String, Rune, Err, FFILib, PolyParam, PolyValue {
 			t.ident()
 		}
 		Void, FnType, Struct, Union, Enum, Alias, TRef, Deferred, OptionType, ResultType {
@@ -298,9 +305,10 @@ pub mut:
 // Deferred represents an unknown type that needs to be resolved later.
 pub struct Deferred {
 pub mut:
-	scope_id string
-	ident    string
-	refs     u8
+	scope_id  string
+	ident     string
+	refs      u8
+	poly_args []Type // `.<T, ...>` type arguments for a polymorphic type reference (e.g. `List.<int>`)
 }
 
 pub struct Err {
@@ -344,13 +352,13 @@ pub:
 	fixed_array_only bool // `true` = only report unresolved `FixedArray` sizes (ignores `Deferred`).
 }
 
-// has_deferred returns `true` if `t` has a `Deferred` anywhere in its tree.
+// has_deferred returns `true` if `t` has a `Deferred` anywhere
 pub fn (t Type) has_deferred(config HasDeferredConfig) bool {
 	return match t {
 		Deferred {
 			!config.fixed_array_only
 		}
-		TypeParam {
+		PolyParam {
 			!config.fixed_array_only
 		}
 		Array {
@@ -742,38 +750,80 @@ pub fn (d Deferred) debug() string {
 	return 'deferred(${d.scope_id}.${d.ident})'
 }
 
-// TypeParam repesents a polymorphic parameter (`$T`) in a template fn signature
-pub struct TypeParam {
+// PolyParam repesents a polymorphic parameter (`$T`) in a template fn signature
+pub struct PolyParam {
 pub mut:
 	ident string // "T"
 	refs  u8
 }
 
-pub fn (tp TypeParam) ident() string {
+pub fn (tp PolyParam) ident() string {
 	return '\$${tp.ident}'
 }
 
-// has_type_param returns `true` if `t` has a `TypeParam` anywhere in its tree.
-pub fn (t Type) has_type_param() bool {
+// PolyValue represents `$N` inside a `.<...>` list (e.g. the `4` in `List.<4, int>`)
+pub struct PolyValue {
+pub mut:
+	value int = -1 // resolved comptime integer (-1 = unresolved)
+	expr  u32 // ast.ExprId of value expression (0 = none/c_nothing)
+	refs  u8
+}
+
+pub fn (pv PolyValue) ident() string {
+	return '${pv.value}'
+}
+
+// has_poly_param returns `true` if `t` has a `PolyParam` anywhere in its tree.
+pub fn (t Type) has_poly_param() bool {
 	return match t {
-		TypeParam {
+		PolyParam {
 			true
 		}
+		Deferred {
+			t.poly_args.any(it.has_poly_param())
+		}
 		Array, OptionType, ResultType {
-			t.value_type.has_type_param()
+			t.value_type.has_poly_param()
 		}
 		FixedArray {
-			t.value_type.has_type_param()
+			t.value_type.has_poly_param()
 		}
 		Map {
-			t.key_type.has_type_param() || t.value_type.has_type_param()
+			t.key_type.has_poly_param() || t.value_type.has_poly_param()
 		}
 		Alias {
-			t.target_type.has_type_param()
+			t.target_type.has_poly_param()
 		}
 		FnType {
-			rt_has := if rt := t.return_type { rt.has_type_param() } else { false }
-			rt_has || t.params.any(it.type.has_type_param())
+			rt_has := if rt := t.return_type { rt.has_poly_param() } else { false }
+			rt_has || t.params.any(it.type.has_poly_param())
+		}
+		else {
+			false
+		}
+	}
+}
+
+pub fn (t Type) has_poly_arg_ref() bool {
+	return match t {
+		Deferred {
+			t.poly_args.len > 0 || t.poly_args.any(it.has_poly_arg_ref())
+		}
+		Array, OptionType, ResultType {
+			t.value_type.has_poly_arg_ref()
+		}
+		FixedArray {
+			t.value_type.has_poly_arg_ref()
+		}
+		Map {
+			t.key_type.has_poly_arg_ref() || t.value_type.has_poly_arg_ref()
+		}
+		Alias {
+			t.target_type.has_poly_arg_ref()
+		}
+		FnType {
+			rt_has := if rt := t.return_type { rt.has_poly_arg_ref() } else { false }
+			rt_has || t.params.any(it.type.has_poly_arg_ref())
 		}
 		else {
 			false

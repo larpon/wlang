@@ -5,6 +5,10 @@ struct Point {
 	y int = 7
 }
 
+struct Box.<$T> {
+	v $T
+}
+
 fn main() {
 	n := mem.new.<int>()
 	assert *n == 0
@@ -13,4 +17,6 @@ fn main() {
 	assert p.y == 7
 	f := mem.new.<f64>(mem.default_allocator())
 	assert *f == 0.0
+	b := mem.new.<Box.<int>>()
+	assert b.v == 0
 }

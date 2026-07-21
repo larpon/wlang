@@ -1065,12 +1065,15 @@ pub fn (mut p Parser) struct_decl_stmt() ast.StmtId {
 		)
 	}
 	p.register_foreign_type(ident) // `@[foreign: <lib>] struct <c_name>` for e.g. C lowercase names
+	poly_params := p.parse_poly_param_decls() // optional `.<$N int, $T>` polymorphic parameters
 
 	p.expect(.lcbr) or {
 		return p.error_stmt('(${@FILE_LINE}) error parsing start of struct declaration statement body ${err.msg()}',
 			pos: p.cur().pos()
 		)
 	}
+
+	struct_attrs := p.take_attributes()
 
 	mut hints := w.Hints.zero()
 	hints.set(.const | .compile_time_const)
@@ -1086,12 +1089,13 @@ pub fn (mut p Parser) struct_decl_stmt() ast.StmtId {
 	empty_rcbr := p.cur().pos()
 	if p.match(.rcbr) {
 		return p.ast.make_stmt(ast.UnionOrStructDeclStmt{
-			pos:        start_pos.extend(empty_rcbr)
-			ident:      ident
-			scope_id:   p.facts.cur_scope_id()
-			is_pub:     is_pub
-			hints:      hints
-			attributes: p.take_attributes()
+			pos:         start_pos.extend(empty_rcbr)
+			ident:       ident
+			scope_id:    p.facts.cur_scope_id()
+			is_pub:      is_pub
+			hints:       hints
+			poly_params: poly_params
+			attributes:  struct_attrs
 		})
 	}
 
@@ -1107,13 +1111,14 @@ pub fn (mut p Parser) struct_decl_stmt() ast.StmtId {
 		if p.match(.rcbr) {
 			decl_data := p.state.decl_stack.last()
 			return p.ast.make_stmt(ast.UnionOrStructDeclStmt{
-				pos:        start_pos.extend(rcbr)
-				ident:      ident
-				scope_id:   p.facts.cur_scope_id()
-				is_pub:     is_pub
-				fields:     fields
-				hints:      decl_data.hints
-				attributes: p.take_attributes()
+				pos:         start_pos.extend(rcbr)
+				ident:       ident
+				scope_id:    p.facts.cur_scope_id()
+				is_pub:      is_pub
+				fields:      fields
+				poly_params: poly_params
+				hints:       decl_data.hints
+				attributes:  struct_attrs
 			})
 		}
 	}
@@ -1144,12 +1149,15 @@ pub fn (mut p Parser) union_decl_stmt() ast.StmtId {
 			pos: p.cur().pos()
 		)
 	}
+	poly_params := p.parse_poly_param_decls() // optional `.<$N int, $T>` polymorphic parameters
 
 	p.expect(.lcbr) or {
 		return p.error_stmt('(${@FILE_LINE}) error parsing start of union declaration statement body ${err.msg()}',
 			pos: p.cur().pos()
 		)
 	}
+
+	union_attrs := p.take_attributes()
 
 	mut hints := w.Hints.zero()
 	hints.set(.const | .compile_time_const)
@@ -1165,13 +1173,14 @@ pub fn (mut p Parser) union_decl_stmt() ast.StmtId {
 	empty_rcbr := p.cur().pos()
 	if p.match(.rcbr) {
 		return p.ast.make_stmt(ast.UnionOrStructDeclStmt{
-			pos:        start_pos.extend(empty_rcbr)
-			ident:      ident
-			scope_id:   p.facts.cur_scope_id()
-			is_union:   true
-			is_pub:     is_pub
-			hints:      hints
-			attributes: p.take_attributes()
+			pos:         start_pos.extend(empty_rcbr)
+			ident:       ident
+			scope_id:    p.facts.cur_scope_id()
+			is_union:    true
+			is_pub:      is_pub
+			hints:       hints
+			poly_params: poly_params
+			attributes:  union_attrs
 		})
 	}
 
@@ -1187,14 +1196,15 @@ pub fn (mut p Parser) union_decl_stmt() ast.StmtId {
 		if p.match(.rcbr) {
 			decl_data := p.state.decl_stack.last()
 			return p.ast.make_stmt(ast.UnionOrStructDeclStmt{
-				pos:        start_pos.extend(rcbr)
-				ident:      ident
-				scope_id:   p.facts.cur_scope_id()
-				is_union:   true
-				is_pub:     is_pub
-				fields:     fields
-				hints:      decl_data.hints
-				attributes: p.take_attributes()
+				pos:         start_pos.extend(rcbr)
+				ident:       ident
+				scope_id:    p.facts.cur_scope_id()
+				is_union:    true
+				is_pub:      is_pub
+				fields:      fields
+				poly_params: poly_params
+				hints:       decl_data.hints
+				attributes:  union_attrs
 			})
 		}
 	}
@@ -1315,14 +1325,56 @@ pub fn (mut p Parser) struct_field_decl() !ast.StructField {
 		p.state.in_field_default = false
 	}
 
+	// trailing `@[...]` field attributes (`field int @[attr]`)
+	for p.cur().kind == .at && p.peek(1).kind == .lsbr {
+		p.attributes()!
+	}
+	field_attrs := p.take_attributes()
+
 	p.match(.semicolon) // Allow trailing semicolons: `struct St { f1 int; f2 int }`
 
 	return ast.StructField{
-		pos:     start_pos
-		ident:   if is_at { '@${cur.lexeme}' } else { cur.lexeme }
-		type:    type
-		default: default_value
+		pos:        start_pos
+		ident:      if is_at { '@${cur.lexeme}' } else { cur.lexeme }
+		type:       type
+		default:    default_value
+		attributes: field_attrs
 	}
+}
+
+// parse_poly_param_decls parse (optional) `.<$N int, $T>` polymorphic parameter list
+pub fn (mut p Parser) parse_poly_param_decls() []ast.PolyParamDecl {
+	if !(p.cur().kind == .dot && p.peek(1).kind == .lt) {
+		return []
+	}
+	p.next() // consume `.`
+	p.next() // consume `<`
+	mut params := []ast.PolyParamDecl{}
+	for !p.done() {
+		if !p.at_poly_param() {
+			p.error('(${@FILE_LINE}) expected a `\$T` polymorphic parameter in the `.<...>` list, got "${p.cur().kind}"',
+				pos: p.cur().pos()
+			)
+			break
+		}
+		p.next() // consume `$`
+		name := p.cur().lexeme
+		p.next() // single letter ident
+		mut tpd := ast.PolyParamDecl{
+			ident: name
+		}
+		if p.cur().kind !in [.comma, .gt, .right_shift, .ge]! {
+			tpd.is_value = true
+			tpd.value_type = p.type()
+		}
+		params << tpd
+		if p.match(.comma) {
+			continue
+		}
+		break
+	}
+	p.expect_poly_arg_gt()
+	return params
 }
 
 // enum_decl_stmt parses `enum Name [as <type>] { field [= expr] ... }`
@@ -1348,6 +1400,7 @@ pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
 		)
 	}
 	p.register_foreign_type(ident) // `@[foreign: <lib>] enum <c_name>` for e.g. C lowercase names
+	poly_params := p.parse_poly_param_decls() // optional `.<$T>` polymorphic parameters
 
 	// Parse optional `as <type>`
 	mut as_type := w.Type.int
@@ -1391,12 +1444,13 @@ pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
 	empty_rcbr := p.cur().pos()
 	if p.match(.rcbr) {
 		return p.ast.make_stmt(ast.EnumDeclStmt{
-			pos:      start_pos.extend(empty_rcbr)
-			ident:    ident
-			scope_id: p.facts.cur_scope_id()
-			as_type:  as_type
-			is_pub:   is_pub
-			hints:    hints
+			pos:         start_pos.extend(empty_rcbr)
+			ident:       ident
+			scope_id:    p.facts.cur_scope_id()
+			as_type:     as_type
+			is_pub:      is_pub
+			poly_params: poly_params
+			hints:       hints
 		})
 	}
 
@@ -1436,13 +1490,14 @@ pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
 
 	decl_data := p.state.decl_stack.last()
 	return p.ast.make_stmt(ast.EnumDeclStmt{
-		pos:      start_pos.extend(rcbr)
-		ident:    ident
-		scope_id: p.facts.cur_scope_id()
-		as_type:  as_type
-		is_pub:   is_pub
-		fields:   fields
-		hints:    decl_data.hints
+		pos:         start_pos.extend(rcbr)
+		ident:       ident
+		scope_id:    p.facts.cur_scope_id()
+		as_type:     as_type
+		is_pub:      is_pub
+		fields:      fields
+		poly_params: poly_params
+		hints:       decl_data.hints
 	})
 }
 

@@ -802,7 +802,8 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 				} else {
 					''
 				}
-				fields.write_string('${indents}${field.ident}${pad}${f.type(a, field.type)}${default}${f.trailing(field.pos.line)}\n')
+				fattr := if s := f.attributes_str(a, field.attributes) { ' ${s}' } else { '' }
+				fields.write_string('${indents}${field.ident}${pad}${f.type(a, field.type)}${default}${fattr}${f.trailing(field.pos.line)}\n')
 			}
 			f.indent--
 			indents = f.indents()
@@ -826,7 +827,8 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			body := fields.str()
 			open_close := if body == '' { '{}' } else { '{\n${body}${indents}}' }
 			closing_line := f.line_at(stmt.pos.index + stmt.pos.len - 1)
-			sb.write_string('${attr}${indents}${pub_str}${keyword} ${stmt.ident} ${open_close}${f.trailing(closing_line)}\n')
+			tps := f.poly_param_decls(a, stmt.poly_params)
+			sb.write_string('${attr}${indents}${pub_str}${keyword} ${stmt.ident}${tps} ${open_close}${f.trailing(closing_line)}\n')
 		}
 		EnumDeclStmt {
 			mut fields := strings.new_builder(128)
@@ -851,7 +853,8 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			indents = f.indents()
 			as_str := if stmt.as_type != .int { ' as ${stmt.as_type}' } else { '' }
 			pub_str := if stmt.is_pub { w.c_pub_decl_prefix } else { '' }
-			sb.write_string('${indents}${pub_str}${w.c_keyword_enum_ident} ${stmt.ident}${as_str} {\n${fields.str()}${indents}}\n')
+			tps := f.poly_param_decls(a, stmt.poly_params)
+			sb.write_string('${indents}${pub_str}${w.c_keyword_enum_ident} ${stmt.ident}${tps}${as_str} {\n${fields.str()}${indents}}\n')
 		}
 		AliasDeclStmt {
 			pub_str := if stmt.is_pub { w.c_pub_decl_prefix } else { '' }
@@ -1092,10 +1095,18 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			s + e.delim
 		}
 		UnionOrStructInitExpr {
+			mut targs := ''
+			if e.poly_args.len > 0 {
+				mut tparts := []string{cap: e.poly_args.len}
+				for ta in e.poly_args {
+					tparts << f.type(a, ta)
+				}
+				targs = '.<${tparts.join(', ')}>'
+			}
 			ident := if e.origin_scope_id != '' {
-				'${e.origin_scope_id.all_after_last('.')}.${e.type_ident}'
+				'${e.origin_scope_id.all_after_last('.')}.${e.type_ident}${targs}'
 			} else {
-				e.type_ident
+				'${e.type_ident}${targs}'
 			}
 			if e.type_ident == w.c_deferred_struct_type_ident {
 				// trailing struct params syntax `fn(pos, key: val, ...)`
@@ -1322,9 +1333,9 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				''
 			}
 			mut targs := ''
-			if e.type_args.len > 0 {
-				mut tparts := []string{cap: e.type_args.len}
-				for ta in e.type_args {
+			if e.poly_args.len > 0 {
+				mut tparts := []string{cap: e.poly_args.len}
+				for ta in e.poly_args {
 					tparts << f.type(a, ta)
 				}
 				targs = '.<${tparts.join(', ')}>'
@@ -1531,6 +1542,41 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 	}
 }
 
+// attributes_str formats `@[a; b: <expr>]` (attributes), returns `none` if attributes are empty.
+pub fn (mut f Fmt) attributes_str(a &AST, attrs [4]Attribute) ?string {
+	if attrs.is_empty() {
+		return none
+	}
+	mut parts := []string{}
+	for attribute in attrs {
+		if attribute.ident == '' {
+			continue
+		}
+		if attribute.value != c_nothing {
+			parts << '${attribute.ident}: ${f.expr(a, attribute.value)}'
+		} else {
+			parts << attribute.ident
+		}
+	}
+	return '@[${parts.join('; ')}]'
+}
+
+// poly_param_decls formats `.<$N int, $T>` polymorphic parameters.
+pub fn (mut f Fmt) poly_param_decls(a &AST, tps []PolyParamDecl) string {
+	if tps.len == 0 {
+		return ''
+	}
+	mut parts := []string{cap: tps.len}
+	for tp in tps {
+		if tp.is_value {
+			parts << '\$${tp.ident} ${f.type(a, tp.value_type)}'
+		} else {
+			parts << '\$${tp.ident}'
+		}
+	}
+	return '.<${parts.join(', ')}>'
+}
+
 pub fn (mut f Fmt) type(a &AST, type types.Type) string {
 	refs := '&'.repeat(type.refs())
 	return match type {
@@ -1551,7 +1597,18 @@ pub fn (mut f Fmt) type(a &AST, type types.Type) string {
 		types.Struct, types.Union, types.Enum, types.Alias {
 			refs + type.ident
 		}
-		types.TRef, types.Deferred {
+		types.Deferred {
+			mut targs := ''
+			if type.poly_args.len > 0 {
+				mut tparts := []string{cap: type.poly_args.len}
+				for ta in type.poly_args {
+					tparts << f.type(a, ta)
+				}
+				targs = '.<${tparts.join(', ')}>'
+			}
+			refs + type.ident + targs
+		}
+		types.TRef {
 			refs + type.ident
 		}
 		types.FixedArray {
@@ -1572,8 +1629,11 @@ pub fn (mut f Fmt) type(a &AST, type types.Type) string {
 		types.ResultType {
 			'!' + f.type(a, type.value_type)
 		}
-		types.TypeParam {
+		types.PolyParam {
 			refs + '\$' + type.ident
+		}
+		types.PolyValue {
+			'${type.value}'
 		}
 	}
 }

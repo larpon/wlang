@@ -337,6 +337,15 @@ pub mut:
 	expr ExprId // 0 = no return value
 }
 
+// PolyParamDecl represents a *single* polymorphic parameter (in an `.<...>` list).
+// `$T` (a type parameter) or `$N int`.
+pub struct PolyParamDecl {
+pub mut:
+	ident      string     // "T", "N"
+	is_value   bool       // `true` for `$N int` (compile-time value), `false` for `$T` (type)
+	value_type types.Type // the declared type (e.g. `int`) if `is_value == true`
+}
+
 // `struct St { f1 int ... }` or `union U { f1 int ... }`
 pub struct UnionOrStructDeclStmt {
 pub mut:
@@ -346,9 +355,15 @@ pub mut:
 	is_union bool
 	is_pub   bool // `true` if declared `pub`
 	// array is used to be able control/maintain the order
-	fields     []StructField
-	attributes [4]Attribute
-	hints      w.Hints = .const
+	fields      []StructField
+	poly_params []PolyParamDecl // `.<$N int, $T>` polymorphic parameters (empty = not a template)
+	attributes  [4]Attribute
+	hints       w.Hints = .const
+}
+
+// is_polymorphic returns `true` if the declaration has `.<...>` type parameters.
+pub fn (sds &UnionOrStructDeclStmt) is_polymorphic() bool {
+	return sds.poly_params.len > 0
 }
 
 pub fn (sds &UnionOrStructDeclStmt) scope_id() string {
@@ -381,13 +396,14 @@ pub fn (sds &UnionOrStructDeclStmt) get_field(ident string) !StructField {
 	return error('(@FILE_LINE): field "${ident}" not found on UnionOrStructDeclStmt "${sds.ident}"')
 }
 
-// `field <type>`
+// `field <type> (@[attr])`
 pub struct StructField {
 pub mut:
-	pos     w.Pos
-	ident   string
-	type    types.Type
-	default ExprId // 0 = no default
+	pos        w.Pos
+	ident      string
+	type       types.Type
+	default    ExprId       // 0 = no default
+	attributes [4]Attribute // `@[...]` field attributes
 }
 
 pub fn (sf &StructField) type() types.Field {
@@ -405,17 +421,23 @@ pub fn (sf &StructField) default_value(mut a AST, origin_scope_id string) ExprId
 // `enum Name [as <type>] { field [= expr] ... }`
 pub struct EnumDeclStmt {
 pub mut:
-	pos      w.Pos
-	ident    string
-	scope_id string @[required]
-	as_type  w.Type = .int // default .int; only integer primitives allowed
-	is_pub   bool // `true` if declared `pub`
-	fields   []EnumField
-	hints    w.Hints = .const
+	pos         w.Pos
+	ident       string
+	scope_id    string @[required]
+	as_type     w.Type = .int // default .int; only integer primitives allowed
+	is_pub      bool // `true` if declared `pub`
+	fields      []EnumField
+	poly_params []PolyParamDecl // `.<$T>` polymorphic parameters (empty = not a template)
+	hints       w.Hints = .const
 }
 
 pub fn (eds &EnumDeclStmt) scope_id() string {
 	return '${eds.scope_id}.${eds.ident}'
+}
+
+// is_polymorphic returns `true` if the declaration has `.<...>` type parameters.
+pub fn (eds &EnumDeclStmt) is_polymorphic() bool {
+	return eds.poly_params.len > 0
 }
 
 pub struct EnumField {

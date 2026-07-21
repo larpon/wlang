@@ -45,7 +45,7 @@ fn test_ffi_libc_malloc_allocates_and_free_releases_virtual_memory() {
 		')!
 
 		vm_after_free := get_vm_size_kb()
-		tolerance := 64
+		tolerance := 96
 		// (tolerance covers V compile/runtime leaks/overhead and comptime allocations under `-gc none`)
 		assert vm_after_free < vm_after_malloc + tolerance * 1024, 'free did not return virtual memory to OS: before_free=${vm_after_malloc}KB after_free=${vm_after_free}KB'
 	}

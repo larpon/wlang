@@ -150,6 +150,14 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 					// Other types (e.g. `&Enum{}`) are forbidden
 					right := code_ast.expr(expr.right)
 					if right is ast.UnionOrStructInitExpr {
+						if right.poly_args.len > 0 {
+							return types.Type(types.Deferred{
+								scope_id:  right.origin_scope_id
+								ident:     right.type_ident
+								refs:      1
+								poly_args: right.poly_args
+							})
+						}
 						type_opt, scope_def := c.facts.find_type_or_error(right.type_ident,
 							key) or {
 							return error('(${@FILE_LINE}) `&${right.type_ident}{}`: ${err.msg()}')

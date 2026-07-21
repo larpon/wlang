@@ -538,7 +538,8 @@ pub mut:
 	type_ident      string
 	is_union        bool
 	fields          []KeyValueExpr
-	origin_scope_id string // NOTE: only has value != '' when it is from a module e.g.: `mod.<type_ident>{...}`
+	origin_scope_id string       // NOTE: only has value != '' when it is from a module e.g.: `mod.<type_ident>{...}`
+	poly_args       []types.Type // `.<T, ...>` arguments
 }
 
 // at_allocator_field returns the `@allocator:` init field if present, `none otherwise.
@@ -717,12 +718,12 @@ pub mut:
 // is_polymorphic returns `true` if any parameter or return type is a `$T` type parameter.
 pub fn (fe &FnExpr) is_polymorphic() bool {
 	for param in fe.params {
-		if param.type.has_type_param() {
+		if param.type.has_poly_param() {
 			return true
 		}
 	}
 	if rt := fe.return_type {
-		return rt.has_type_param()
+		return rt.has_poly_param()
 	}
 	return false
 }
@@ -823,7 +824,7 @@ pub mut:
 	or_block             StmtId = c_nothing // `or { ... }`
 	propagate            bool         // `f()!` / `f()?` bubble error/none up
 	is_receiver_injected bool         // `true` if method receiver is in `args[0]` (set by the CAT)
-	type_args            []types.Type // explicit `.<T, ...>` type arguments
+	poly_args            []types.Type // `.<T, ...>` arguments
 }
 
 // end_pos returns the pos of the last argument if any, otherwise the call's own pos.
