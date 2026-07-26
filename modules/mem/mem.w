@@ -255,12 +255,23 @@ pub fn (a Allocator) reset() {
 	a.on_alloc(a.user_data, AllocatorMode.reset, 0, nil)
 }
 
-// new heap allocates `T` and returns a pointer to it. `a` defaults to `context.@allocator`.
-// The type `T` is passed explicitly. For example:
+// new heap allocates `T` (via `a` or `context.@allocator`) and returns the pointer to it.
+// NOTE: type `T` is passed explicitly.
+// For example:
 //  `p := mem.new.<Point>()`
 //  `n := mem.new.<int>(arena.allocator())`
 pub fn new(a Allocator) &$T {
 	return &T{@allocator: a}
+}
+
+// clone heap allocates `T` (via `a` or `context.@allocator`), copies `v` into it and returns the pointer to it.
+// For example:
+//  `p := mem.clone(42)`
+//  `q := mem.clone(Point{x: 1, y: 2}, arena.allocator())`
+pub fn clone(v $T, a Allocator) &$T {
+	p := &T{@allocator: a}
+	*p = v
+	return p
 }
 
 $load './arena.w'
