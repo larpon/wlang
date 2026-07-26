@@ -775,7 +775,33 @@ fn (mut c Cat) make_map_get_stmts(mut code_ast ast.AST, x_ident string, idx ast.
 		casted := ast_cast(mut code_ast, val_c.ref(), ast_ident(mut code_ast, r_ident,
 			scope_id, pos), pos)
 		deref := ast_value_deref(mut code_ast, casted, pos)
-		stmts << ast_decl(mut code_ast, x_ident, deref, scope_id, pos)
+		mut value_id := deref
+		if idx.or_block != ast.c_nothing {
+			// `m[k] or { ... }` -> `x := if __map_exists(&m, &__k) { <get> } else { ... }`
+			c.facts.stats.desugar.index_or_expr--
+			addr_m_x := ast_addr_of(mut code_ast, ast_ident(mut code_ast, map_ident, scope_id,
+				pos), pos)
+			addr_k_x := ast_addr_of(mut code_ast, ast_ident(mut code_ast, k_ident, scope_id,
+				pos), pos)
+			exists_call := ast_fn_call(mut code_ast, w.c_builtin_map_exists_fn, [
+				addr_m_x,
+				addr_k_x,
+			], scope_id, pos)
+			body := code_ast.make_stmt(ast.BlockStmt{
+				pos:       pos
+				body:      [ast_expr_stmt(mut code_ast, deref, pos)]
+				is_scoped: false
+				scope_id:  scope_id
+			})
+			value_id = code_ast.make_expr(ast.IfExpr{
+				pos:     pos
+				is_expr: true
+				cond:    exists_call
+				body:    body
+				else:    idx.or_block
+			})
+		}
+		stmts << ast_decl(mut code_ast, x_ident, value_id, scope_id, pos)
 		c.upsert_var(scope_id, x_ident, val_c) or {
 			c.error_type(mut code_ast, err.msg(), pos: pos)
 		}
