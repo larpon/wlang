@@ -1815,9 +1815,6 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	if facts.code.has_fn_main {
 		// program mode (has `fn main()`)
 
-		// Rebuild the body as:
-		// 1. builtin decls
-		// 2. program decls (sorted by `sort_top_level_orders`)
 		mut program_stmts := unsafe { code_ast.body }
 		code_ast.body = []ast.StmtId{cap: builtin_stmts.len + program_stmts.len + 4}
 		for bi_stmt_id in builtin_stmts {
@@ -1826,18 +1823,16 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		code_ast.body << code_ast.make_stmt(ast.MarkStmt{
 			kind: .builtin_end
 		})
-		for stmt_id in program_stmts {
-			code_ast.body << stmt_id
-		}
-		unsafe { program_stmts.free() }
-
-		// Initialize the implicit context before calling main (only if context is used)
 		if facts.code.has_context {
 			code_ast.body << c.make_context_init_stmt(mut code_ast, code_ast.scope_id)
 			code_ast.body << code_ast.make_stmt(ast.MarkStmt{
 				kind: .context_init_end
 			})
 		}
+		for stmt_id in program_stmts {
+			code_ast.body << stmt_id
+		}
+		unsafe { program_stmts.free() }
 
 		code_ast.body << code_ast.make_stmt(ast.ExprStmt{
 			expr: code_ast.make_expr(ast.CallExpr{
