@@ -1498,6 +1498,10 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !(
 				return err
 			}
 			c.facts.stats = saved_stats
+			if run_ast.has_errors() {
+				// NOTE: compiling an errored AST panics on un-rewritten nodes
+				return error('(${@FILE_LINE}) comptime (`\$run`) rewrite failed: ${run_ast.errors[0].text}')
+			}
 			nc.init(.script)
 			nc.compile(run_ast)!
 			if nc.errors.len > 0 {

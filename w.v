@@ -18,6 +18,7 @@ pub const c_builtin_error_ident = 'error' // builtin `error(msg, code: n)`
 pub const c_or_err_ident = 'err' // identifier for error value inside `or { }` blocks
 pub const c_defer_returned_ident = '__w_defer_returned' // variable `$returned` is desugared to
 pub const c_poly_modify_fn_prefix = '__w_modify_' // temp fn ident prefix for `$modify` comptime block
+pub const c_typeinfo_ident = 'TypeInfo' // builtin type introspection struct (`$typeof(T)` value)
 
 pub enum BuiltinComplexType {
 	array

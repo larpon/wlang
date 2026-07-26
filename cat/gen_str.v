@@ -595,6 +595,13 @@ fn (mut c Cat) collect_str_demanded(code_ast &ast.AST) map[string]bool {
 		}
 	}
 	c.collect_str_demand(code_ast, true, mut demanded)
+
+	for _, tmpl in c.poly_templates {
+		if tmpl.demands_str {
+			demanded[w.c_typeinfo_ident] = true
+			break
+		}
+	}
 	mut mod_keys := map[string]ScopeKey{}
 	for alias, mod_ast in c.facts.modules {
 		mod_keys[alias] = ScopeKey.from_id(mod_ast.scope_id)
@@ -612,6 +619,58 @@ fn (mut c Cat) collect_str_demanded(code_ast &ast.AST) map[string]bool {
 		}
 	}
 	return demanded
+}
+
+// template_demands_typeinfo_str returns `true` if the template "stringify" a `$typeof` value.
+fn template_demands_typeinfo_str(t_ast &ast.AST) bool {
+	mut typeof_idents := map[string]bool{}
+	for i in 1 .. t_ast.stmts.len {
+		s := t_ast.stmts[i]
+		if s is ast.DeclStmt && is_typeof_value(t_ast, s.value, typeof_idents) {
+			typeof_idents[s.ident] = true
+		}
+	}
+	for i in 1 .. t_ast.exprs.len {
+		e := t_ast.expr(ast.ExprId(i))
+		match e {
+			ast.MemberExpr {
+				if e.ident == w.c_str_method && is_typeof_value(t_ast, e.left, typeof_idents) {
+					return true
+				}
+			}
+			ast.CallExpr {
+				callee := t_ast.expr(e.callee)
+				if callee is ast.IdentExpr && callee.value in w.print_identifiers && e.args.len == 1
+					&& is_typeof_value(t_ast, e.args[0], typeof_idents) {
+					return true
+				}
+			}
+			ast.StringInterLitExpr {
+				for part in e.expr_ids {
+					if is_typeof_value(t_ast, part, typeof_idents) {
+						return true
+					}
+				}
+			}
+			else {}
+		}
+	}
+	return false
+}
+
+// is_typeof_value returns `true` if `expr_id` is a `$typeof(...)`
+fn is_typeof_value(t_ast &ast.AST, expr_id ast.ExprId, typeof_idents map[string]bool) bool {
+	if expr_id == ast.c_nothing {
+		return false
+	}
+	e := t_ast.expr(expr_id)
+	return match e {
+		ast.CompTimeExpr { e.ident == .typeof }
+		ast.IdentExpr { e.value in typeof_idents }
+		ast.MemberExpr { is_typeof_value(t_ast, e.left, typeof_idents) }
+		ast.GroupExpr { is_typeof_value(t_ast, e.expr, typeof_idents) }
+		else { false }
+	}
 }
 
 fn (mut c Cat) collect_str_demand(code_ast &ast.AST, with_inits bool, mut demanded map[string]bool) {

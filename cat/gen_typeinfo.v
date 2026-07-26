@@ -413,7 +413,7 @@ fn (mut c Cat) typeinfo_init_expr(mut code_ast ast.AST, ti TInfo, pos w.Pos) ast
 	}
 	return code_ast.make_expr(ast.UnionOrStructInitExpr{
 		pos:             pos
-		type_ident:      'TypeInfo'
+		type_ident:      w.c_typeinfo_ident
 		fields:          fields
 		origin_scope_id: w.c_global_ident
 	})

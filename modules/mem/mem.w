@@ -268,7 +268,15 @@ pub fn new(a Allocator) &$T {
 // For example:
 //  `p := mem.clone(42)`
 //  `q := mem.clone(Point{x: 1, y: 2}, arena.allocator())`
-pub fn clone(v $T, a Allocator) &$T {
+pub fn clone(v $T, a Allocator) &$T
+$modify {
+	ti := $typeof(T)
+	if ti.name.starts_with('&') {
+		$error('mem.clone: `T` must not be a reference type, cloning a reference copies the pointer, not the value it points to')
+		return false
+	}
+	return true
+} {
 	p := &T{@allocator: a}
 	*p = v
 	return p

@@ -1,0 +1,4 @@
+error_poly_fn_modify_typeof_ref.w:19:15: error: `$modify` of polymorphic function "global.main.probe" rejected this instantiation: probe: `T` must not be a reference type
+x
+  println(probe(px))
+              ~

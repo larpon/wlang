@@ -9,15 +9,16 @@ import w.types
 
 pub struct PolyTemplate {
 pub mut:
-	ident      string
-	scope_id   string // defining scope of the DeclStmt (e.g. `global`, `global.mem`)
-	origin_id  string // scope_id of the AST the template was declared in
-	body_index int    // (top-level) body index template had (baked copies replace these)
-	is_pub     bool
-	is_method  bool
-	src        ast.AST           // private AST holding the copied template subtree
-	decl_id    ast.StmtId        // the DeclStmt inside `src`
-	baked      map[string]string // bind key -> mangled ident (instantiation cache)
+	ident       string
+	scope_id    string // defining scope of the DeclStmt (e.g. `global`, `global.mem`)
+	origin_id   string // scope_id of the AST the template was declared in
+	body_index  int    // (top-level) body index template had (baked copies replace these)
+	is_pub      bool
+	is_method   bool
+	demands_str bool              // a baked body stringifies a `$typeof` value (needs `TypeInfo.str()`)
+	src         ast.AST           // private AST holding the copied template subtree
+	decl_id     ast.StmtId        // the DeclStmt inside `src`
+	baked       map[string]string // bind key -> mangled ident (instantiation cache)
 }
 
 // PendingModify is a `$modify` block queued for evaluation after the bake pass.
@@ -57,14 +58,15 @@ fn (mut c Cat) collect_poly_templates(mut code_ast ast.AST) {
 				t_ast.scope_id = code_ast.scope_id
 				decl_id := t_ast.copy_stmt_from(&code_ast, stmt_id)
 				c.poly_templates[fqi] = PolyTemplate{
-					ident:      stmt.ident
-					scope_id:   stmt.scope_id
-					origin_id:  code_ast.scope_id
-					body_index: new_body.len
-					is_pub:     stmt.is_pub
-					is_method:  fn_expr.is_method
-					src:        t_ast
-					decl_id:    decl_id
+					ident:       stmt.ident
+					scope_id:    stmt.scope_id
+					origin_id:   code_ast.scope_id
+					body_index:  new_body.len
+					is_pub:      stmt.is_pub
+					is_method:   fn_expr.is_method
+					demands_str: template_demands_typeinfo_str(&t_ast)
+					src:         t_ast
+					decl_id:     decl_id
 				}
 				c.comptime_delete_stmt(mut code_ast, stmt_id)
 			}
@@ -608,8 +610,12 @@ fn (mut c Cat) bake_instantiate(mut code_ast ast.AST, tmpl PolyTemplate, mangled
 
 	// Resolve `$sizeof`/`$typeof` over the used types (the binding may name a type that is not declared in this AST),
 	// then substitute bare `T` references and replace scope ids...
-	// NOTE: the `$modify` block is unresolved here, it is resolved (and evaluated) on the AST that contains the evaluation.
+	// NOTE: the `$modify` block must resolve *before* the substitution renames `T` - the rename
+	// drops the `&` of a reference binding, so a later resolve would report the pointee type.
 	c.bake_resolve_comptime_stmt(mut code_ast, fn_expr.body, tinfos)!
+	if modify_id != ast.c_nothing {
+		c.bake_resolve_comptime_stmt(mut code_ast, modify_id, tinfos)!
+	}
 	c.bake_subst_stmt(mut code_ast, fn_expr.body, bindings, old_fn_scope, new_fn_scope)
 	if modify_id != ast.c_nothing {
 		c.bake_subst_stmt(mut code_ast, modify_id, bindings, old_fn_scope, new_fn_scope)
@@ -1031,6 +1037,10 @@ fn (mut c Cat) bake_resolve_comptime_expr(mut code_ast ast.AST, expr_id ast.Expr
 					c.facts.stats.comptime.typeof_expr--
 					init_id := c.typeinfo_init_expr(mut code_ast, ti, expr.pos)
 					code_ast.set_expr(expr_id, code_ast.expr(init_id))
+					// NOTE: the init slot is now an orphan twin *sharing* the copy's children - mark
+					// it, or a later delete of the copy leaves it with dead keys that pool walks
+					// (e.g. `fill_union_or_struct_init_defaults`) would re-fill, unbalancing stats
+					code_ast.set_expr(init_id, ast.MarkExpr{ pos: expr.pos, kind: .deleted })
 				}
 				return
 			}
@@ -1040,6 +1050,7 @@ fn (mut c Cat) bake_resolve_comptime_expr(mut code_ast ast.AST, expr_id ast.Expr
 			} else {
 				resolved_id := c.comptime_expr_typeof(mut code_ast, expr)!
 				code_ast.set_expr(expr_id, code_ast.expr(resolved_id))
+				code_ast.set_expr(resolved_id, ast.MarkExpr{ pos: expr.pos, kind: .deleted })
 			}
 		}
 		ast.InfixExpr, ast.AssignExpr {
