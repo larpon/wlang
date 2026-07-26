@@ -822,7 +822,10 @@ fn (mut c Cat) gen_decls_str(mut sb strings.Builder, body []ast.StmtId, decl_ast
 				// TODO: generate W `str()` for them also from what we see in W...
 				is_c_type := stmt.attributes.has(w.c_attr_foreign)
 					|| stmt.attributes.has(w.c_attr_typedef)
-				if !w.is_builtin_type_ident(stmt.ident) && !is_c_type {
+				// `any` is a builtin type ident, but just a struct...
+				is_plain := !w.is_builtin_type_ident(stmt.ident)
+					|| stmt.ident == w.c_builtin_any_ident
+				if is_plain && !is_c_type {
 					c.gen_struct_str(mut sb, stmt.ident, stmt.fields, scope_key, stmt.is_union)
 					c.gen_value_array_str(mut sb, stmt.ident, scope_key)
 
