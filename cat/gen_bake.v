@@ -122,6 +122,42 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 			c.inject_method_receivers(mut code_ast, code_ast.body)
 			c.fill_union_or_struct_init_defaults(mut code_ast)
 		}
+		// module instances is baked into their own module AST
+		mut mod_aliases := []string{}
+		if code_ast.type == .program {
+			mod_aliases = c.facts.modules.keys()
+		}
+		for alias in mod_aliases {
+			mut mod_ast := c.facts.modules[alias] or { continue }
+			mut mod_err := ''
+			mut mod_pos := w.Pos{}
+			mut mod_baked := false
+			for i := 1; i < mod_ast.exprs.len; i++ {
+				expr := mod_ast.exprs[i]
+				if expr is ast.CallExpr {
+					if expr.scope_id == '' {
+						panic('(${@FILE_LINE}) call expression in module "${alias}" has no scope_id (line ${expr.pos.line})')
+					}
+					// NOTE: `bake_call_site` swaps to owning AST...
+					baked := c.bake_call_site(mut mod_ast, ast.ExprId(u32(i)), expr, mut
+						pending) or {
+						mod_err = err.msg()
+						mod_pos = expr.pos
+						break
+					}
+					mod_baked = mod_baked || baked
+				}
+			}
+			if mod_baked && mod_err == '' {
+				changed = true
+				c.resolve_types_in(mut mod_ast, mod_ast.body, ScopeKey.from_id(mod_ast.scope_id))!
+			}
+			c.facts.modules[alias] = mod_ast
+			if mod_err != '' {
+				code_ast.errors << w.make_error(.cat, mod_err, pos: mod_pos)
+				return
+			}
+		}
 		if !changed {
 			break
 		}

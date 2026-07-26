@@ -1553,9 +1553,14 @@ fn (mut c Cat) desugar_heap_alloc_stmts(mut code_ast ast.AST, struct_ident strin
 		prim := w.Type.from(struct_ident) or { return none }
 		ptr_type = types.primitive(prim).as_type().with_refs(1)
 	} else {
-		_, scope_def := c.facts.find_type_or_error(struct_ident, ScopeKey.from_id(scope_id)) or {
-			return none
+		mut type_key := ScopeKey.from_id(scope_id)
+		init_origin := code_ast.expr(init)
+		if init_origin is ast.UnionOrStructInitExpr {
+			if init_origin.origin_scope_id != '' {
+				type_key = ScopeKey.from_id(init_origin.origin_scope_id)
+			}
 		}
+		_, scope_def := c.facts.find_type_or_error(struct_ident, type_key) or { return none }
 		ptr_type = types.TRef{
 			scope_id: scope_def.name
 			ident:    struct_ident

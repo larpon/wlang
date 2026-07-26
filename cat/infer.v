@@ -158,8 +158,12 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 								poly_args: right.poly_args
 							})
 						}
+						mut init_key := key
+						if right.origin_scope_id != '' {
+							init_key = ScopeKey.from_id(right.origin_scope_id)
+						}
 						type_opt, scope_def := c.facts.find_type_or_error(right.type_ident,
-							key) or {
+							init_key) or {
 							return error('(${@FILE_LINE}) `&${right.type_ident}{}`: ${err.msg()}')
 						}
 						if type_opt is types.Struct || type_opt is types.Union {
@@ -169,7 +173,10 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 								refs:     1
 							})
 						}
-						return error('expected struct or union type for "${right.type_ident}" got "${type_opt.type_name().all_after_last('.')}" instead')
+						if type_opt is types.Primitive {
+							return type_opt.as_type().with_refs(1)
+						}
+						return error('expected struct, union or primitive type for "${right.type_ident}" got "${type_opt.type_name().all_after_last('.')}" instead')
 					}
 					if right is ast.IdentExpr {
 						var_opt, _ := c.facts.find_var(right.value, key)
