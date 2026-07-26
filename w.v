@@ -21,6 +21,7 @@ pub const c_poly_modify_fn_prefix = '__w_modify_' // temp fn ident prefix for `$
 pub const c_typeinfo_ident = 'TypeInfo' // builtin type introspection struct (`$typeof(T)` value)
 
 pub enum BuiltinComplexType {
+	any
 	array
 	context
 	map
@@ -31,6 +32,7 @@ pub enum BuiltinComplexType {
 
 pub fn (bt BuiltinComplexType) ident() string {
 	return match bt {
+		.any { 'any' }
 		.array { 'array' }
 		.context { 'context' }
 		.map { 'map' }
@@ -45,6 +47,7 @@ pub enum MemberKind {
 	method
 }
 
+pub const c_builtin_any_ident = BuiltinComplexType.any.ident()
 pub const c_builtin_context_ident = BuiltinComplexType.context.ident()
 pub const c_builtin_array_ident = BuiltinComplexType.array.ident()
 pub const c_builtin_string_ident = BuiltinComplexType.string.ident()
@@ -167,6 +170,7 @@ pub const c_builtin_f64_ident = '${Type.f64}'
 pub const c_builtin_bool_ident = '${Type.bool}'
 
 pub const c_builtin_complex_types = [
+	BuiltinComplexType.any.ident(),
 	BuiltinComplexType.array.ident(),
 	BuiltinComplexType.context.ident(),
 	BuiltinComplexType.map.ident(),
@@ -227,6 +231,7 @@ pub enum Type {
 	// chan
 	// any
 	struct
+	// type
 	// multi_return
 	// sum_type
 	alias
@@ -365,7 +370,6 @@ pub enum Keyword as u16 {
 	// unlikely
 	// offsetof
 	struct
-	type
 	// typeof
 	// dump
 	or

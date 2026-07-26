@@ -176,7 +176,7 @@ pub enum Kind as u16 {
 	// key_offsetof
 	key_struct
 	key_true
-	key_type
+	// key_type
 	// key_typeof
 	// key_dump
 	key_or
