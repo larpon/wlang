@@ -2043,8 +2043,44 @@ fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, expr_id ast.ExprId) ! {
 				c.comptime_walk_expr(mut code_ast, arg_id)!
 			}
 		}
-		ast.GroupExpr {
+		ast.GroupExpr, ast.CastExpr {
 			c.comptime_walk_expr(mut code_ast, expr.expr)!
+		}
+		ast.PrefixExpr {
+			c.comptime_walk_expr(mut code_ast, expr.right)!
+		}
+		ast.AssignExpr {
+			c.comptime_walk_expr(mut code_ast, expr.left)!
+			c.comptime_walk_expr(mut code_ast, expr.right)!
+		}
+		ast.IndexExpr {
+			c.comptime_walk_expr(mut code_ast, expr.left)!
+			c.comptime_walk_expr(mut code_ast, expr.index)!
+		}
+		ast.UnionOrStructInitExpr {
+			for kv in expr.fields {
+				c.comptime_walk_expr(mut code_ast, kv.value)!
+			}
+		}
+		ast.ArrayInitExpr {
+			for eid in expr.exprs {
+				c.comptime_walk_expr(mut code_ast, eid)!
+			}
+			for child in [expr.init, expr.cap, expr.len, expr.allocator]! {
+				c.comptime_walk_expr(mut code_ast, child)!
+			}
+		}
+		ast.MapInitExpr {
+			for kv in expr.kv_exprs {
+				c.comptime_walk_expr(mut code_ast, kv.key)!
+				c.comptime_walk_expr(mut code_ast, kv.value)!
+			}
+			c.comptime_walk_expr(mut code_ast, expr.allocator)!
+		}
+		ast.StringInterLitExpr {
+			for eid in expr.expr_ids {
+				c.comptime_walk_expr(mut code_ast, eid)!
+			}
 		}
 		ast.IfExpr {
 			c.comptime_walk_expr(mut code_ast, expr.cond)!
