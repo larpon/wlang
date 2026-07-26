@@ -652,6 +652,14 @@ fn (f &Facts) resolve_tref(type types.Type, key ScopeKey) types.Type {
 	return type
 }
 
+fn (f &Facts) resolve_field_type(type types.Type, key ScopeKey, opts ResolveTypeOptions) types.Type {
+	// Guard against recursive pointer fields (e.g. `struct St { st &St }`)
+	if f.resolve_tref(type, key).is_ref() {
+		return f.resolve_type(type, key, ptr: opts.ptr, alias: opts.alias)
+	}
+	return f.resolve_type(type, key, opts)
+}
+
 // NOTE: keep private - all type resolving should go through `resolve_type`.
 fn (f &Facts) resolve_nested(t types.Type, key ScopeKey, opts ResolveTypeOptions) types.Type {
 	// guard against self referencing types
@@ -670,7 +678,7 @@ fn (f &Facts) resolve_nested(t types.Type, key ScopeKey, opts ResolveTypeOptions
 			for fld in t.fields {
 				fields << types.Field{
 					ident:        fld.ident
-					type:         f.resolve_type(fld.type, key, sub)
+					type:         f.resolve_field_type(fld.type, key, sub)
 					default_expr: fld.default_expr
 				}
 			}
@@ -685,7 +693,7 @@ fn (f &Facts) resolve_nested(t types.Type, key ScopeKey, opts ResolveTypeOptions
 			for fld in t.fields {
 				fields << types.Field{
 					ident:        fld.ident
-					type:         f.resolve_type(fld.type, key, sub)
+					type:         f.resolve_field_type(fld.type, key, sub)
 					default_expr: fld.default_expr
 				}
 			}
