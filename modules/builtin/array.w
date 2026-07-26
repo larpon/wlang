@@ -24,7 +24,7 @@ fn __new_array(mylen int, mycap int, elem_size int, elem_type int) array {
 	actual_cap := if mycap < mylen { mylen } else { mycap }
 	alloc_at_create :: context.@allocator
 	return array{
-		data:      alloc_at_create.alloc(u64(actual_cap) * u64(elem_size))
+		data:      if actual_cap > 0 { alloc_at_create.alloc(u64(actual_cap) * u64(elem_size)) } else { nil }
 		len:       mylen
 		cap:       actual_cap
 
@@ -53,7 +53,7 @@ fn __new_array_init(mylen int, mycap int, elem_size int, elem_type int, init &vo
 fn __new_array_init_alloc(mylen int, mycap int, elem_size int, elem_type int, init &void, allocator mem.Allocator) array {
 	actual_cap := if mycap < mylen { mylen } else { mycap }
 	a := array{
-		data:      allocator.alloc(u64(actual_cap) * u64(elem_size))
+		data:      if actual_cap > 0 { allocator.alloc(u64(actual_cap) * u64(elem_size)) } else { nil }
 		len:       mylen
 		cap:       actual_cap
 		elem_size: elem_size
