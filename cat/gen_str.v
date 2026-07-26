@@ -647,7 +647,7 @@ fn (mut c Cat) struct_str_body(recv string, ident string, fields []ast.StructFie
 	}
 	mut sb := strings.new_builder(256)
 	defer { unsafe { sb.free() } }
-	sb.write_string('  __b := __sb_new(context.${w.c_at_allocator_key})\n')
+	sb.write_string('  __b := __sb_new(${w.c_builtin_context_ident}.${w.c_at_allocator_key})\n')
 	sb.write_string("  __sb_write(&__b, '${amp}${ident} {')\n")
 	for f in fields {
 		resolved0 := c.facts.resolve_type(f.type, scope_key).unwrap_alias()
@@ -673,11 +673,11 @@ fn (mut c Cat) struct_str_body(recv string, ident string, fields []ast.StructFie
 			sb.write_string("  __sb_write(&__b, '<ptr>')\n") // TODO: nested pointer printing?
 		} else {
 			// A value field's `str()` allocates a temp string, so write it, then free it
-			sb.write_string('  __sb_write_and_free(&__b, ${recv}.${f.ident}.${w.c_str_method}(context.${w.c_at_allocator_key}))\n')
+			sb.write_string('  __sb_write_and_free(&__b, ${recv}.${f.ident}.${w.c_str_method}(${w.c_builtin_context_ident}.${w.c_at_allocator_key}))\n')
 		}
 	}
 	sb.write_string("  __sb_write(&__b, '\\n}')\n")
-	sb.write_string('  __r := __sb_finish(&__b, context.${w.c_at_allocator_key})\n')
+	sb.write_string('  __r := __sb_finish(&__b, ${w.c_builtin_context_ident}.${w.c_at_allocator_key})\n')
 	sb.write_string('  __sb_free(&__b)\n')
 	sb.write_string('  return __r\n')
 	return sb.str()
@@ -722,7 +722,7 @@ fn (mut c Cat) gen_ptr_array_str(mut sb strings.Builder, ident string, scope_key
 // write_array_str emits an array `str()` method.
 fn (mut c Cat) write_array_str(mut sb strings.Builder, receiver string, elem string, borrowed_string bool) {
 	sb.write_string('fn (${c_gen_recv} ${receiver}) ${w.c_str_method}(a ${w.c_mem_allocator}) string {\n')
-	sb.write_string('  __b := __sb_new(context.${w.c_at_allocator_key})\n')
+	sb.write_string('  __b := __sb_new(${w.c_builtin_context_ident}.${w.c_at_allocator_key})\n')
 	sb.write_string("  __sb_write(&__b, '[')\n")
 	sb.write_string('  i := 0\n')
 	sb.write_string('  for i < ${c_gen_recv}.len {\n')
@@ -739,7 +739,7 @@ fn (mut c Cat) write_array_str(mut sb strings.Builder, receiver string, elem str
 	sb.write_string('    i = i + 1\n')
 	sb.write_string('  }\n')
 	sb.write_string("  __sb_write(&__b, ']')\n")
-	sb.write_string('  __r := __sb_finish(&__b, context.${w.c_at_allocator_key})\n')
+	sb.write_string('  __r := __sb_finish(&__b, ${w.c_builtin_context_ident}.${w.c_at_allocator_key})\n')
 	sb.write_string('  __sb_free(&__b)\n')
 	sb.write_string('  return __r\n}\n')
 }
@@ -747,7 +747,7 @@ fn (mut c Cat) write_array_str(mut sb strings.Builder, receiver string, elem str
 // write_map_str emits a `#[K]V` map `str()` method (format `#{k: v, ...}`).
 fn (mut c Cat) write_map_str(mut sb strings.Builder, key_ident string, value_ident string, key_is_str bool, val_type types.Type, scope_key ScopeKey) {
 	sb.write_string('fn (${c_gen_recv} #[${key_ident}]${value_ident}) ${w.c_str_method}(a ${w.c_mem_allocator}) string {\n')
-	sb.write_string('  __b := __sb_new(context.${w.c_at_allocator_key})\n')
+	sb.write_string('  __b := __sb_new(${w.c_builtin_context_ident}.${w.c_at_allocator_key})\n')
 	sb.write_string("  __sb_write(&__b, '#{')\n")
 	sb.write_string('  __first := true\n')
 	sb.write_string('  for __k, __v in ${c_gen_recv} {\n')
@@ -758,7 +758,7 @@ fn (mut c Cat) write_map_str(mut sb strings.Builder, key_ident string, value_ide
 	c.write_map_str_value(mut sb, '__v', val_type, scope_key)
 	sb.write_string('  }\n')
 	sb.write_string("  __sb_write(&__b, '}')\n")
-	sb.write_string('  __r := __sb_finish(&__b, context.${w.c_at_allocator_key})\n')
+	sb.write_string('  __r := __sb_finish(&__b, ${w.c_builtin_context_ident}.${w.c_at_allocator_key})\n')
 	sb.write_string('  __sb_free(&__b)\n')
 	sb.write_string('  return __r\n}\n')
 }
@@ -770,7 +770,7 @@ fn (mut c Cat) write_map_str_key(mut sb strings.Builder, ident string, is_str bo
 		sb.write_string('    __sb_write(&__b, ${ident})\n')
 		sb.write_string("    __sb_write(&__b, '\\'')\n")
 	} else {
-		sb.write_string('    __sb_write_and_free(&__b, ${ident}.${w.c_str_method}(context.${w.c_at_allocator_key}))\n')
+		sb.write_string('    __sb_write_and_free(&__b, ${ident}.${w.c_str_method}(${w.c_builtin_context_ident}.${w.c_at_allocator_key}))\n')
 	}
 }
 
@@ -785,12 +785,12 @@ fn (mut c Cat) write_map_str_value(mut sb strings.Builder, ident string, val_typ
 	} else if resolved.is_ref() {
 		// A `&Struct` value delegates to `__wstr_ptr_<T>`; other pointers print `<ptr>`.
 		if base is types.Struct {
-			sb.write_string('    __sb_write_and_free(&__b, ${c_ptr_str_prefix}${base.ident}(${ident}, context.${w.c_at_allocator_key}))\n')
+			sb.write_string('    __sb_write_and_free(&__b, ${c_ptr_str_prefix}${base.ident}(${ident}, ${w.c_builtin_context_ident}.${w.c_at_allocator_key}))\n')
 		} else {
 			sb.write_string("    __sb_write(&__b, '<ptr>')\n")
 		}
 	} else {
-		sb.write_string('    __sb_write_and_free(&__b, ${ident}.${w.c_str_method}(context.${w.c_at_allocator_key}))\n')
+		sb.write_string('    __sb_write_and_free(&__b, ${ident}.${w.c_str_method}(${w.c_builtin_context_ident}.${w.c_at_allocator_key}))\n')
 	}
 }
 
