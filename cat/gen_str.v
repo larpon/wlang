@@ -531,11 +531,11 @@ fn (mut c Cat) generate_str_methods(mut code_ast ast.AST) ! {
 		return
 	}
 
-	// Only generate when a `str()` is actually needed: a `print*` call or an explicit `.str()` call.
 	if !needs_str_methods(code_ast) && !c.modules_need_str_methods() {
 		return
 	}
 	scope_key := ScopeKey.from_id(code_ast.scope_id)
+	c.str_demanded = c.collect_str_demanded(code_ast)
 	mut sb := strings.new_builder(1024)
 
 	if !c.has_user_str(w.c_builtin_string_ident, scope_key) {
@@ -575,21 +575,158 @@ fn (mut c Cat) generate_str_methods(mut code_ast ast.AST) ! {
 		code_ast.body = new_body
 	}
 
-	// `str()` for imported structs/enums in their own scope
+	// `str()` for imported/builtin types
 	mod_aliases := c.facts.modules.keys()
 	for mod_alias in mod_aliases {
-		if mod_alias == w.c_builtin_ident {
-			continue
-		}
 		module_ast := c.facts.modules[mod_alias] or { continue }
 		c.generate_module_str_methods(mut code_ast, mod_alias, module_ast)!
 	}
 }
 
-// generate_module_str_methods generates `str()` methods for `module_ast`'s structs/enums under `global.<mod>.<Type>.str`.
+// collect_str_demanded returns idents calling `str()`.
+fn (mut c Cat) collect_str_demanded(code_ast &ast.AST) map[string]bool {
+	mut demanded := map[string]bool{}
+	for sid in code_ast.body {
+		stmt := code_ast.stmt(sid)
+		match stmt {
+			ast.UnionOrStructDeclStmt { demanded[stmt.ident] = true }
+			ast.EnumDeclStmt { demanded[stmt.ident] = true }
+			else {}
+		}
+	}
+	c.collect_str_demand(code_ast, true, mut demanded)
+	mut mod_keys := map[string]ScopeKey{}
+	for alias, mod_ast in c.facts.modules {
+		mod_keys[alias] = ScopeKey.from_id(mod_ast.scope_id)
+		c.collect_str_demand(mod_ast, false, mut demanded)
+	}
+	prog_key := ScopeKey.from_id(code_ast.scope_id)
+	for {
+		before := demanded.len
+		c.expand_str_demand(code_ast, prog_key, mut demanded)
+		for alias, mod_ast in c.facts.modules {
+			c.expand_str_demand(mod_ast, mod_keys[alias], mut demanded)
+		}
+		if demanded.len == before {
+			break
+		}
+	}
+	return demanded
+}
+
+fn (mut c Cat) collect_str_demand(code_ast &ast.AST, with_inits bool, mut demanded map[string]bool) {
+	for i in 1 .. code_ast.exprs.len {
+		e := code_ast.expr(ast.ExprId(i))
+		match e {
+			ast.UnionOrStructInitExpr {
+				if with_inits {
+					demanded[e.type_ident] = true
+				}
+			}
+			ast.MemberExpr {
+				if e.ident == w.c_str_method {
+					c.add_str_demand(code_ast, e.left, e.scope_id, mut demanded)
+				}
+			}
+			ast.CallExpr {
+				callee := code_ast.expr(e.callee)
+				if callee is ast.IdentExpr && callee.value in w.print_identifiers && e.args.len == 1 {
+					c.add_str_demand(code_ast, e.args[0], e.scope_id, mut demanded)
+				}
+			}
+			ast.StringInterLitExpr {
+				for part in e.expr_ids {
+					c.add_str_demand(code_ast, part, e.scope_id, mut demanded)
+				}
+			}
+			else {}
+		}
+	}
+}
+
+fn (mut c Cat) add_str_demand(code_ast &ast.AST, expr_id ast.ExprId, scope_id string, mut demanded map[string]bool) {
+	if expr_id == ast.c_nothing {
+		return
+	}
+	key := ScopeKey.from_id(if scope_id != '' { scope_id } else { code_ast.scope_id })
+	t := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr_id)) or { return }
+	c.add_type_str_demand(c.facts.resolve_type(t, key), key, mut demanded)
+}
+
+fn (mut c Cat) add_type_str_demand(t types.Type, key ScopeKey, mut demanded map[string]bool) {
+	base := t.with_refs(0).unwrap_alias()
+	match base {
+		types.Array, types.FixedArray {
+			c.add_type_str_demand(base.value_type, key, mut demanded)
+		}
+		types.Map {
+			c.add_type_str_demand(base.key_type, key, mut demanded)
+			c.add_type_str_demand(base.value_type, key, mut demanded)
+		}
+		types.Struct, types.Union, types.Enum {
+			demanded[base.ident()] = true
+		}
+		types.Deferred, types.TRef {
+			demanded[base.ident] = true
+		}
+		else {}
+	}
+}
+
+fn (mut c Cat) expand_str_demand(code_ast &ast.AST, key ScopeKey, mut demanded map[string]bool) {
+	for sid in code_ast.body {
+		stmt := code_ast.stmt(sid)
+		if stmt is ast.UnionOrStructDeclStmt {
+			if stmt.ident !in demanded {
+				continue
+			}
+			for f in stmt.fields {
+				if f.type.is_ref() {
+					continue
+				}
+				c.add_type_str_demand(c.facts.resolve_type(f.type, key), key, mut demanded)
+			}
+		}
+	}
+}
+
+fn (mut c Cat) module_array_str_elems(module_ast &ast.AST, scope_key ScopeKey) []string {
+	mut elems := []string{}
+	for sid in module_ast.body {
+		stmt := module_ast.stmt(sid)
+		if stmt is ast.UnionOrStructDeclStmt {
+			if w.is_builtin_type_ident(stmt.ident) {
+				continue
+			}
+			if stmt.ident !in c.str_demanded {
+				continue
+			}
+			for f in stmt.fields {
+				resolved := c.facts.resolve_type(f.type, scope_key).unwrap_alias()
+				if resolved !is types.Array {
+					continue
+				}
+				elem := (resolved as types.Array).value_type.unwrap_alias()
+				if elem !is types.Primitive && elem !is types.String {
+					continue
+				}
+				ident := elem.ident()
+				if ident !in elems {
+					elems << ident
+				}
+			}
+		}
+	}
+	return elems
+}
+
+// generate_module_str_methods generates `str()` methods for `module_ast` complex types `<module>.<Type>.str`.
 fn (mut c Cat) generate_module_str_methods(mut code_ast ast.AST, mod_alias string, module_ast ast.AST) ! {
-	mod_scope_key := ScopeKey.from_id('${w.c_global_ident}.${mod_alias}')
+	mod_scope_key := ScopeKey.from_id(module_ast.scope_id)
 	mut sb := strings.new_builder(256)
+	for elem_ident in c.module_array_str_elems(&module_ast, mod_scope_key) {
+		c.gen_value_array_str(mut sb, elem_ident, mod_scope_key)
+	}
 	c.gen_decls_str(mut sb, module_ast.body, &module_ast, mod_scope_key)
 
 	source := sb.str()
@@ -610,10 +747,16 @@ fn (mut c Cat) generate_module_str_methods(mut code_ast ast.AST, mod_alias strin
 	code_ast.body = new_body
 }
 
-// gen_decls_str writes `str()` methods for every non-builtin struct/enum declared in `body`.
+// gen_decls_str writes `str()` methods for demanded types in `body`.
 fn (mut c Cat) gen_decls_str(mut sb strings.Builder, body []ast.StmtId, decl_ast &ast.AST, scope_key ScopeKey) {
 	for sid in body {
 		stmt := decl_ast.stmt(sid)
+		if stmt is ast.UnionOrStructDeclStmt && stmt.ident !in c.str_demanded {
+			continue
+		}
+		if stmt is ast.EnumDeclStmt && stmt.ident !in c.str_demanded {
+			continue
+		}
 		match stmt {
 			ast.UnionOrStructDeclStmt {
 				// `@[foreign]` / `@[typedef]` = external C types

@@ -71,6 +71,7 @@ mut:
 	const_keys      map[string]bool         // key: decl `<scope_id>.<ident>` -> is a constant (reference tracking)
 	dep_locals      map[string]bool         // key: fn param/local ident -> ignored as top-level dep (reference tracking)
 	user_str_idents map[string]bool         // key: receiver type ident -> magic `str` method defined in user code
+	str_demanded    map[string]bool         // key: type ident -> module `str()` is generated for key
 	pub_decls       map[string]bool         // key: decl `<scope_id>.<ident>` -> is_pub (`$foreign` always `false`)
 	pub_scanned     map[string]bool         // key: module scope_id -> top level decls already scanned
 	poly_templates  map[string]PolyTemplate // key: template decl `<scope_id>.<ident>` -> extracted `$T` fn template
@@ -137,6 +138,7 @@ pub fn (mut c Cat) free() {
 		c.checker.undefined_idents.free()
 		c.checker.lexical.free()
 		c.user_str_idents.free()
+		c.str_demanded.free()
 		c.comptime_rewritten_modules.free()
 		// TODO: does not work either:
 		// for df in c.dead_facts {
@@ -196,9 +198,6 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		if code_ast.has_errors() {
 			return
 		}
-		c.generate_str_methods(mut code_ast) or {
-			panic('(${@FILE_LINE}) generating `str()` methods failed: ${err.msg()}')
-		}
 		c.generate_enum_cast_fns(mut code_ast) or {
 			panic('(${@FILE_LINE}) generating enum cast functions failed: ${err.msg()}')
 		}
@@ -207,6 +206,15 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 			return
 		}
 		c.resolve_fixed_array_sizes(mut code_ast)
+		c.resolve_types(mut code_ast)!
+		if code_ast.has_errors() {
+			return
+		}
+		// NOTE: *after* `resolve_types` so the generation sees resolved types
+		c.generate_str_methods(mut code_ast) or {
+			panic('(${@FILE_LINE}) generating `str()` methods failed: ${err.msg()}')
+		}
+		// TODO: this sucks... ONLY called to pick up generated magic `str()` in generate_str_methods...
 		c.resolve_types(mut code_ast)!
 		if code_ast.has_errors() {
 			return

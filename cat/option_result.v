@@ -99,6 +99,11 @@ fn (mut c Cat) bind_if_unwrap(mut code_ast ast.AST, if_expr ast.IfExpr) {
 	value_type := ort.unwrap_option_result()
 	mut body_scope := c.facts.scope(ScopeKey.from_id(body_scope_id))
 
+	if existing := body_scope.find(if_expr.unwrap_ident) {
+		if existing.type().ident() == value_type.ident() {
+			return
+		}
+	}
 	body_scope.insert_var(if_expr.unwrap_ident, value_type) or {
 		code_ast.errors << w.make_error(.cat, 'could not bind unwrap variable `${if_expr.unwrap_ident}`: ${err.msg()}',
 			pos:     if_expr.pos
