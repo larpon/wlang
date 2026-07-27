@@ -76,9 +76,10 @@ pub fn (s IfExpr) is_match() bool {
 
 pub struct ElseIf {
 pub mut:
-	pos  w.Pos
-	cond ExprId
-	body StmtId
+	pos     w.Pos
+	prelude []StmtId // for stmts that should be injected before `cond` (useful for "temp" variables)
+	cond    ExprId
+	body    StmtId
 }
 
 pub fn (e Expr) is_literal() bool {

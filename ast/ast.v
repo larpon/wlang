@@ -243,10 +243,15 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 		IfExpr {
 			mut elseifs := []ElseIf{cap: e.elseif.len}
 			for el in e.elseif {
+				mut prelude := []StmtId{cap: el.prelude.len}
+				for sid in el.prelude {
+					prelude << sid.offset(stmt_off)
+				}
 				elseifs << ElseIf{
 					...el
-					cond: el.cond.offset(expr_off)
-					body: el.body.offset(stmt_off)
+					prelude: prelude
+					cond:    el.cond.offset(expr_off)
+					body:    el.body.offset(stmt_off)
 				}
 			}
 			Expr(IfExpr{
@@ -305,12 +310,17 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 			})
 		}
 		ForStmt {
+			mut prelude := []StmtId{cap: s.prelude.len}
+			for sid in s.prelude {
+				prelude << sid.offset(stmt_off)
+			}
 			Stmt(ForStmt{
 				...s
-				init: s.init.offset(stmt_off)
-				cond: s.cond.offset(expr_off)
-				incr: s.incr.offset(expr_off)
-				body: s.body.offset(stmt_off)
+				init:    s.init.offset(stmt_off)
+				prelude: prelude
+				cond:    s.cond.offset(expr_off)
+				incr:    s.incr.offset(expr_off)
+				body:    s.body.offset(stmt_off)
 			})
 		}
 		ReturnStmt {
@@ -460,6 +470,9 @@ pub fn (mut a AST) delete_expr(id ExprId) {
 			a.delete_expr(expr.cond)
 			a.delete_stmt(expr.body)
 			for elif in expr.elseif {
+				for sid in elif.prelude {
+					a.delete_stmt(sid)
+				}
 				a.delete_expr(elif.cond)
 				a.delete_stmt(elif.body)
 			}
@@ -493,6 +506,9 @@ pub fn (mut a AST) delete_stmt(id StmtId) {
 		}
 		ForStmt {
 			a.delete_stmt(stmt.init)
+			for sid in stmt.prelude {
+				a.delete_stmt(sid)
+			}
 			a.delete_expr(stmt.cond)
 			a.delete_expr(stmt.incr)
 			a.delete_stmt(stmt.body)
@@ -682,10 +698,15 @@ pub fn (mut a AST) copy_expr_from(src &AST, src_id ExprId) ExprId {
 		IfExpr {
 			mut elifs := []ElseIf{cap: expr.elseif.len}
 			for elif in expr.elseif {
+				mut prelude := []StmtId{cap: elif.prelude.len}
+				for sid in elif.prelude {
+					prelude << a.copy_stmt_from(src, sid)
+				}
 				elifs << ElseIf{
 					...elif
-					cond: a.copy_expr_from(src, elif.cond)
-					body: a.copy_stmt_from(src, elif.body)
+					prelude: prelude
+					cond:    a.copy_expr_from(src, elif.cond)
+					body:    a.copy_stmt_from(src, elif.body)
 				}
 			}
 			a.make_expr(IfExpr{
@@ -751,12 +772,17 @@ pub fn (mut a AST) copy_stmt_from(src &AST, src_id StmtId) StmtId {
 			})
 		}
 		ForStmt {
+			mut prelude := []StmtId{cap: stmt.prelude.len}
+			for sid in stmt.prelude {
+				prelude << a.copy_stmt_from(src, sid)
+			}
 			a.make_stmt(ForStmt{
 				...stmt
-				init: a.copy_stmt_from(src, stmt.init)
-				cond: a.copy_expr_from(src, stmt.cond)
-				incr: a.copy_expr_from(src, stmt.incr)
-				body: a.copy_stmt_from(src, stmt.body)
+				init:    a.copy_stmt_from(src, stmt.init)
+				prelude: prelude
+				cond:    a.copy_expr_from(src, stmt.cond)
+				incr:    a.copy_expr_from(src, stmt.incr)
+				body:    a.copy_stmt_from(src, stmt.body)
 			})
 		}
 		UnionOrStructDeclStmt {

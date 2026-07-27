@@ -68,6 +68,11 @@ pub fn (s &Stmt) lookup_ident(a &AST, ident string, cfg LookupIdentConfig) ?Expr
 					return res
 				}
 			}
+			for sid in s.prelude {
+				if res := a.stmt(sid).lookup_ident(a, ident, cfg) {
+					return res
+				}
+			}
 			if s.cond != c_nothing {
 				if res := a.expr(s.cond).lookup_ident(a, ident, cfg) {
 					return res
@@ -307,9 +312,10 @@ pub mut:
 pub struct ForStmt {
 pub mut:
 	pos       w.Pos
-	init      StmtId // 0 = none
-	cond      ExprId // 0 = none; while, for_in_range: start expr; for_in_array: iterable expr
-	incr      ExprId // 0 = none; for_in_range: end expr
+	init      StmtId   // 0 = none
+	prelude   []StmtId // for stmts that should be injected before `cond` (useful for "temp" variables)
+	cond      ExprId   // 0 = none; while, for_in_range: start expr; for_in_array: iterable expr
+	incr      ExprId   // 0 = none; for_in_range: end expr
 	body      StmtId
 	style     LoopStyle
 	ident     string // for_in_range, for_in_array: value variable name ('' otherwise)

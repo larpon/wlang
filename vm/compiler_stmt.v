@@ -295,6 +295,10 @@ fn (mut c Compiler) for_stmt_in_range(stmt ast.ForStmt) {
 
 	loop_start_pos := c.code_end()
 
+	for prelude_stmt in stmt.prelude {
+		c.stmt(prelude_stmt)
+	}
+
 	// condition n < end
 	c.load_symbol(symbol)
 	c.expr(end)
@@ -327,6 +331,10 @@ fn (mut c Compiler) for_stmt_in_range(stmt ast.ForStmt) {
 fn (mut c Compiler) for_stmt_while(stmt ast.ForStmt) {
 	loop_start_pos := c.code_end()
 
+	for prelude_stmt in stmt.prelude {
+		c.stmt(prelude_stmt)
+	}
+
 	mut exit_jump := -1
 	if stmt.cond != ast.c_nothing {
 		c.expr(stmt.cond) // initializer or while-condition
@@ -358,6 +366,10 @@ fn (mut c Compiler) for_stmt_classic(stmt ast.ForStmt) {
 	}
 
 	loop_start_pos := c.code_end()
+
+	for prelude_stmt in stmt.prelude {
+		c.stmt(prelude_stmt)
+	}
 
 	// for exit / condition
 	mut exit_jump := -1

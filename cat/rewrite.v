@@ -802,6 +802,8 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 					new_body << c.make_for_in_array_stmts(mut code_ast, stmt, elem_size)
 					continue
 				}
+				new_body << c.extract_array_inits_from_for_stmt(mut code_ast, stmt_id,
+					stmt, elem_size)
 				// Makes sure nested array syntax, inside the loop body, is rewritten also
 				body_stmt := code_ast.stmt(stmt.body)
 				if body_stmt is ast.BlockStmt {
@@ -992,12 +994,124 @@ fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.E
 					elem_size)
 			}
 		}
+		ast.IfExpr {
+			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.cond, scope_id,
+				elem_size)
+			mut elseif := expr.elseif.clone()
+			mut extracted := false
+			for mut ei in elseif {
+				ei_stmts := c.extract_array_inits_from_expr(mut code_ast, ei.cond, scope_id,
+					elem_size)
+				if ei_stmts.len == 0 {
+					continue
+				}
+				ei.prelude << ei_stmts
+				extracted = true
+			}
+			if extracted {
+				code_ast.set_expr(expr_id, ast.IfExpr{
+					...expr
+					elseif: elseif
+				})
+			}
+		}
 		else {
 			// TODO: maybe be exhaustive?
 			// panic('(${@FILE_LINE}) unexpected or unhandled array init branch "${expr.type_name()}"')
 		}
 	}
 	return stmts
+}
+
+// extract_array_inits_from_for_stmt extracts array inits from the loop's condition into the loop's `prelude`.
+fn (mut c Cat) extract_array_inits_from_for_stmt(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.ForStmt, elem_size int) []ast.StmtId {
+	scope_id := code_ast.scope_id
+	mut before := []ast.StmtId{}
+	mut prelude := stmt.prelude.clone()
+	match stmt.style {
+		.while, .for {
+			if stmt.init != ast.c_nothing {
+				init_stmt := code_ast.stmt(stmt.init)
+				if init_stmt is ast.DeclStmt {
+					before << c.extract_array_inits_from_expr(mut code_ast, init_stmt.value,
+						scope_id, elem_size)
+				}
+			}
+			prelude << c.extract_array_inits_from_expr(mut code_ast, stmt.cond, scope_id,
+				elem_size)
+			if expr_contains_array_init(code_ast, stmt.incr) {
+				c.error_type(mut code_ast, 'an array literal in a `for` increment is not supported, declare it in front of the loop instead',
+					pos: stmt.pos
+				)
+			}
+		}
+		.for_in_range {
+			before << c.extract_array_inits_from_expr(mut code_ast, stmt.cond, scope_id,
+				elem_size)
+			prelude << c.extract_array_inits_from_expr(mut code_ast, stmt.incr, scope_id,
+				elem_size)
+		}
+		.for_in_array {
+			// `for k, v in m` (map iteration), desugared by `rewrite_map_exprs`
+		}
+	}
+	if prelude.len != stmt.prelude.len {
+		code_ast.set_stmt(stmt_id, ast.ForStmt{
+			...stmt
+			prelude: prelude
+		})
+	}
+	return before
+}
+
+// expr_contains_array_init returns `true` if `id` contains an `ArrayInitExpr`.
+fn expr_contains_array_init(code_ast &ast.AST, id ast.ExprId) bool {
+	if id == ast.c_nothing {
+		return false
+	}
+	expr := code_ast.expr(id)
+	return match expr {
+		ast.ArrayInitExpr {
+			true
+		}
+		ast.InfixExpr, ast.AssignExpr {
+			expr_contains_array_init(code_ast, expr.left)
+				|| expr_contains_array_init(code_ast, expr.right)
+		}
+		ast.PrefixExpr {
+			expr_contains_array_init(code_ast, expr.right)
+		}
+		ast.IndexExpr {
+			expr_contains_array_init(code_ast, expr.left)
+				|| expr_contains_array_init(code_ast, expr.index)
+		}
+		ast.MemberExpr {
+			expr_contains_array_init(code_ast, expr.left)
+		}
+		ast.GroupExpr {
+			expr_contains_array_init(code_ast, expr.expr)
+		}
+		ast.CastExpr {
+			expr_contains_array_init(code_ast, expr.expr)
+		}
+		ast.CallExpr {
+			mut found := expr_contains_array_init(code_ast, expr.callee)
+			for arg in expr.args {
+				found = found || expr_contains_array_init(code_ast, arg)
+			}
+			found
+		}
+		ast.UnionOrStructInitExpr {
+			mut found := false
+			for field in expr.fields {
+				found = found || expr_contains_array_init(code_ast, field.value)
+			}
+			found
+		}
+		else {
+			false
+		}
+	}
 }
 
 // register_fixed_array_var stores a variable with a `FixedArray` type in the scope.

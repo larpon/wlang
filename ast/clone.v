@@ -70,9 +70,16 @@ fn clone_expr(e Expr) Expr {
 			})
 		}
 		IfExpr {
+			mut elseif := []ElseIf{cap: e.elseif.len}
+			for ei in e.elseif {
+				elseif << ElseIf{
+					...ei
+					prelude: ei.prelude.clone()
+				}
+			}
 			Expr(IfExpr{
 				...e
-				elseif: e.elseif.clone()
+				elseif: elseif
 			})
 		}
 		// NOTE: keep exhaustive
@@ -104,8 +111,14 @@ fn clone_stmt(s Stmt) Stmt {
 				fields: s.fields.clone()
 			})
 		}
+		ForStmt {
+			Stmt(ForStmt{
+				...s
+				prelude: s.prelude.clone()
+			})
+		}
 		// NOTE: keep exhaustive
-		AssertStmt, PrintStmt, ExprStmt, DeclStmt, ForStmt, ReturnStmt, CompTimeStmt, ImportStmt,
+		AssertStmt, PrintStmt, ExprStmt, DeclStmt, ReturnStmt, CompTimeStmt, ImportStmt,
 		ContextPushStmt, DeferStmt, ErrorStmt, BreakStmt, ContinueStmt, AliasDeclStmt,
 		SemicolonStmt, CBlockStmt, MarkStmt {
 			s
@@ -133,6 +146,9 @@ fn free_expr_nested(e Expr) {
 				e.args.free()
 			}
 			IfExpr {
+				for ei in e.elseif {
+					ei.prelude.free()
+				}
 				e.elseif.free()
 			}
 			// NOTE: keep exhaustive
@@ -156,10 +172,13 @@ fn free_stmt_nested(s Stmt) {
 			EnumDeclStmt {
 				s.fields.free()
 			}
+			ForStmt {
+				s.prelude.free()
+			}
 			// NOTE: keep exhaustive
-			AssertStmt, PrintStmt, ExprStmt, DeclStmt, ForStmt, ReturnStmt, CompTimeStmt,
-			ImportStmt, ContextPushStmt, DeferStmt, ErrorStmt, BreakStmt, ContinueStmt,
-			AliasDeclStmt, SemicolonStmt, CBlockStmt, MarkStmt {}
+			AssertStmt, PrintStmt, ExprStmt, DeclStmt, ReturnStmt, CompTimeStmt, ImportStmt,
+			ContextPushStmt, DeferStmt, ErrorStmt, BreakStmt, ContinueStmt, AliasDeclStmt,
+			SemicolonStmt, CBlockStmt, MarkStmt {}
 		}
 	}
 }

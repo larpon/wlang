@@ -581,8 +581,21 @@ fn (mut g Gen) gen_if(mut b strings.Builder, e ast.IfExpr, assign_to string) {
 	g.indent++
 	g.gen_branch_body(mut b, e.body, assign_to)
 	g.indent--
+	mut nested := 0 // `} else {` levels opened for `else if` conditions with a prelude
 	for elif in e.elseif {
-		g.line(mut b, '} else if (${g.gen_expr(elif.cond)}) {')
+		if elif.prelude.len > 0 {
+			g.line(mut b, '} else {')
+			g.indent++
+			for sid in elif.prelude {
+				g.gen_stmt(mut b, sid)
+			}
+			cond_elif_s := g.gen_expr(elif.cond)
+			g.flush_pending(mut b)
+			g.line(mut b, 'if (${cond_elif_s}) {')
+			nested++
+		} else {
+			g.line(mut b, '} else if (${g.gen_expr(elif.cond)}) {')
+		}
 		g.indent++
 		g.gen_branch_body(mut b, elif.body, assign_to)
 		g.indent--
@@ -594,6 +607,10 @@ fn (mut g Gen) gen_if(mut b strings.Builder, e ast.IfExpr, assign_to string) {
 		g.indent--
 	}
 	g.line(mut b, '}')
+	for _ in 0 .. nested {
+		g.indent--
+		g.line(mut b, '}')
+	}
 }
 
 // gen_branch_body emits a branch block. When `assign_to` is set, the branch's trailing
@@ -706,19 +723,40 @@ fn (mut g Gen) inline_stmt(id ast.StmtId) string {
 fn (mut g Gen) gen_for(mut b strings.Builder, s ast.ForStmt) {
 	match s.style {
 		.while {
-			cond := if s.cond == ast.c_nothing { 'true' } else { g.gen_expr(s.cond) }
-			g.line(mut b, 'while (${cond}) {')
-			g.indent++
+			if s.prelude.len > 0 {
+				g.line(mut b, 'for (;;) {')
+				g.indent++
+				g.gen_for_prelude_and_cond(mut b, s, if s.cond == ast.c_nothing {
+					'true'
+				} else {
+					g.gen_expr(s.cond)
+				})
+			} else {
+				cond := if s.cond == ast.c_nothing { 'true' } else { g.gen_expr(s.cond) }
+				g.line(mut b, 'while (${cond}) {')
+				g.indent++
+			}
 			g.gen_for_body(mut b, s.body)
 			g.indent--
 			g.line(mut b, '}')
 		}
 		.for {
 			init_s := if s.init == ast.c_nothing { '' } else { g.inline_stmt(s.init) }
-			cond_s := if s.cond == ast.c_nothing { '' } else { g.gen_expr(s.cond) }
 			incr_s := if s.incr == ast.c_nothing { '' } else { g.gen_expr(s.incr) }
-			g.line(mut b, 'for (${init_s}; ${cond_s}; ${incr_s}) {')
-			g.indent++
+			if s.prelude.len > 0 {
+				// NOTE: the increment stays in the loop header so `continue` works
+				g.line(mut b, 'for (${init_s}; ; ${incr_s}) {')
+				g.indent++
+				g.gen_for_prelude_and_cond(mut b, s, if s.cond == ast.c_nothing {
+					''
+				} else {
+					g.gen_expr(s.cond)
+				})
+			} else {
+				cond_s := if s.cond == ast.c_nothing { '' } else { g.gen_expr(s.cond) }
+				g.line(mut b, 'for (${init_s}; ${cond_s}; ${incr_s}) {')
+				g.indent++
+			}
 			g.gen_for_body(mut b, s.body)
 			g.indent--
 			g.line(mut b, '}')
@@ -731,8 +769,14 @@ fn (mut g Gen) gen_for(mut b strings.Builder, s ast.ForStmt) {
 			}
 			start_t := g.infer(s.cond)
 			ct := g.c_type(start_t)
-			g.line(mut b, 'for (${ct} ${ident} = ${g.gen_expr(s.cond)}; ${ident} < ${g.gen_expr(s.incr)}; ${ident}++) {')
-			g.indent++
+			if s.prelude.len > 0 {
+				g.line(mut b, 'for (${ct} ${ident} = ${g.gen_expr(s.cond)}; ; ${ident}++) {')
+				g.indent++
+				g.gen_for_prelude_and_cond(mut b, s, '${ident} < ${g.gen_expr(s.incr)}')
+			} else {
+				g.line(mut b, 'for (${ct} ${ident} = ${g.gen_expr(s.cond)}; ${ident} < ${g.gen_expr(s.incr)}; ${ident}++) {')
+				g.indent++
+			}
 			g.gen_for_body(mut b, s.body)
 			g.indent--
 			g.line(mut b, '}')
@@ -740,6 +784,16 @@ fn (mut g Gen) gen_for(mut b strings.Builder, s ast.ForStmt) {
 		.for_in_array {
 			g.line(mut b, '/* TODO for_in_array (should be desugared) */')
 		}
+	}
+}
+
+fn (mut g Gen) gen_for_prelude_and_cond(mut b strings.Builder, s ast.ForStmt, cond string) {
+	for sid in s.prelude {
+		g.gen_stmt(mut b, sid)
+	}
+	if cond != '' {
+		g.flush_pending(mut b)
+		g.line(mut b, 'if (!(${cond})) { break; }')
 	}
 }
 

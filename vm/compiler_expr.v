@@ -1588,6 +1588,9 @@ pub fn (mut c Compiler) if_expr(expr ast.IfExpr) {
 				c.patch_jump(elseif_false_jump_pos, c.code_end()) // if prev `elseif` expr is `false` it should go here
 				c.emit_op(.pop) // eat elseif condition left on the stack
 			}
+			for prelude_stmt in expr_elif.prelude {
+				c.stmt(prelude_stmt)
+			}
 			c.expr(expr_elif.cond)
 
 			elseif_false_jump_pos = c.emit_jump(.jump_if_false) // if this `elseif` is false it should go here

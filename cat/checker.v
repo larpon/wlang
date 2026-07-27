@@ -163,6 +163,9 @@ fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) {
 				c.checker.lexical_add(stmt.key_ident)
 			}
 			c.check_stmt(mut code_ast, stmt.init)
+			for sid in stmt.prelude {
+				c.check_stmt(mut code_ast, sid)
+			}
 			c.check_expr(mut code_ast, stmt.cond)
 			c.check_expr(mut code_ast, stmt.incr)
 			c.check_stmt(mut code_ast, stmt.body)
@@ -407,6 +410,9 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 				c.check_stmt(mut code_ast, expr.body)
 			}
 			for elseif in expr.elseif {
+				for sid in elseif.prelude {
+					c.check_stmt(mut code_ast, sid)
+				}
 				c.check_expr(mut code_ast, elseif.cond)
 				c.check_stmt(mut code_ast, elseif.body)
 			}

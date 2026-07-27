@@ -408,6 +408,9 @@ fn (a &AST) dump_expr(id ExprId, depth int, label string) {
 			a.dump_stmt(expr.body, depth + 1, 'body: ')
 			for i, elif in expr.elseif {
 				eprintln('${ind}    elseif[${i}]: ElseIf{')
+				for j, sid in elif.prelude {
+					a.dump_stmt(sid, depth + 2, 'prelude[${j}]: ')
+				}
 				a.dump_expr(elif.cond, depth + 2, 'cond: ')
 				a.dump_stmt(elif.body, depth + 2, 'body: ')
 				eprintln('${ind}    }')

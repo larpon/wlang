@@ -1612,6 +1612,7 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST) !
 	c.rewrite.in_passes = saved_rewrite.in_passes
 	c.rewrite.is_comptime_compile = saved_rewrite.is_comptime_compile
 	c.rewrite_method_receivers(mut code_ast)
+	c.rewrite_string_inter(mut code_ast)
 
 	c.facts.access_table.free()
 	c.facts.access_table = map[string]AccessTable{}
