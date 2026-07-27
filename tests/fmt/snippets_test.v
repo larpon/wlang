@@ -70,6 +70,33 @@ fn test_fixed_array_redundant_casts_removed() {
 	})!
 }
 
+fn test_typed_decl_redundant_casts_removed() {
+	asserts.expect_formatted({
+		'count :u8: u8(200)':   'count :u8: 200'
+		'ratio :f32: f32(1.5)': 'ratio :f32: 1.5'
+		'count :u8: u8(300)':   'count :u8: 300'
+		// not the declared type or not a literal
+		'count :u8: u32(200)':  'count :u8: u32(200)'
+		'count :u8: u8(other)': 'count :u8: u8(other)'
+		'count :u8: u8(1) + 2': 'count :u8: u8(1) + 2'
+		'count := u8(200)':     'count := u8(200)'
+		'count :&u8: &u8(200)': 'count :&u8: &u8(200)'
+	})!
+}
+
+fn test_map_literal_keeps_only_the_first_pairs_casts() {
+	asserts.expect_formatted({
+		// `#{k: v, ...}` first pair dictates type(s)
+		"m := #{'a': u8(1), 'b': u8(2), 'c': u8(3)}": "m := #{'a': u8(1), 'b': 2, 'c': 3}"
+		'm := #{u8(1): 5, u8(2): 6}':                 'm := #{u8(1): 5, 2: 6}'
+		"m := #{'a': f32(1.5), 'b': f32(2.5)}":       "m := #{'a': f32(1.5), 'b': 2.5}"
+		"m := #{'a': u8(1)}":                         "m := #{'a': u8(1)}"
+		"m := #{'a': u8(1), 'b': u8(y)}":             "m := #{'a': u8(1), 'b': u8(y)}"
+		"m := #{'a': u8(1), 'b': u32(2)}":            "m := #{'a': u8(1), 'b': u32(2)}"
+		"m := #{'a': 1, 'b': u8(2)}":                 "m := #{'a': 1, 'b': u8(2)}"
+	})!
+}
+
 fn test_untyped_array_keeps_only_the_first_cast() {
 	asserts.expect_formatted({
 		'x := [u8(1),u8(2),u8(3)]':   'x := [u8(1), 2, 3]'

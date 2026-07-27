@@ -1,0 +1,3 @@
+error_typed_decl_literal_overflow.w:1:12: error: constant `300` overflows `u8`
+count :u8: 300
+           ~~~

@@ -747,7 +747,7 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 					parts.join(' ')
 				} else {
 					f.col = indents.len + head.len + 1
-					f.expr(a, stmt.value)
+					f.expr(a, strip_redundant_cast(a, stmt.value, stmt.type_hint))
 				}
 				sb.write_string('${indents}${pub_str}${head} ${expr}${f.trailing(stmt.pos.line)}\n')
 			}
@@ -1247,9 +1247,17 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			} else {
 				prev_inline := f.force_inline
 				f.force_inline = true
+				key_hint, value_hint := map_init_kv_hint(a, e)
 				mut pairs := []string{cap: e.kv_exprs.len}
-				for kv_pairs in e.kv_exprs {
-					pairs << '${f.expr(a, kv_pairs.key)}: ${f.expr(a, kv_pairs.value)}'
+				for i, kv_pairs in e.kv_exprs {
+					if i == 0 {
+						// first pair dictates the key/value types
+						pairs << '${f.expr(a, kv_pairs.key)}: ${f.expr(a, kv_pairs.value)}'
+						continue
+					}
+					key := f.expr(a, strip_redundant_cast(a, kv_pairs.key, key_hint))
+					value := f.expr(a, strip_redundant_cast(a, kv_pairs.value, value_hint))
+					pairs << '${key}: ${value}'
 				}
 				f.force_inline = prev_inline
 				inline := '#{' + pairs.join(', ') + '}'

@@ -1,0 +1,4 @@
+error_map_literal_overflow.w:2:26: error: constant `300` overflows `u8`
+{
+  m := #{'a': u8(1), 'b': 300}
+                         ~~~

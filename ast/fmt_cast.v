@@ -27,6 +27,24 @@ pub fn array_init_elem_hint(a &AST, e ArrayInitExpr) (types.Type, bool) {
 	return types.c_type_unknown, false
 }
 
+// map_init_kv_hint returns the key and value types `e`s pairs *after the first pairs* (that dictates the types).
+pub fn map_init_kv_hint(a &AST, e MapInitExpr) (types.Type, types.Type) {
+	if e.kv_exprs.len == 0 {
+		// `#[<key>]<value>{}` has no pairs to check
+		return types.c_type_unknown, types.c_type_unknown
+	}
+	return cast_type_or_unknown(a, e.kv_exprs[0].key), cast_type_or_unknown(a, e.kv_exprs[0].value)
+}
+
+// cast_type_or_unknown returns the type `id` casts to, if `id` is a cast, `types.c_type_unknown` otherwise.
+fn cast_type_or_unknown(a &AST, id ExprId) types.Type {
+	expr := a.expr(id)
+	if expr is CastExpr {
+		return expr.type
+	}
+	return types.c_type_unknown
+}
+
 // redundant_cast_operand returns the *operand* of `id`, if `id` is a `T(<literal>)` cast that `hint` provides, `none` otherwise.
 pub fn redundant_cast_operand(a &AST, id ExprId, hint types.Type) ?ExprId {
 	if id == c_nothing {

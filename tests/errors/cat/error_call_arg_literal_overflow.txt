@@ -1,0 +1,4 @@
+error_call_arg_literal_overflow.w:6:16: error: constant `300` overflows `u8`
+{
+  println(takes(300))
+               ~~~

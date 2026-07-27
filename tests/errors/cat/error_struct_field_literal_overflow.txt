@@ -1,0 +1,4 @@
+error_struct_field_literal_overflow.w:6:13: error: constant `300` overflows `u8`
+{
+  s := St{a: 300}
+            ~~~

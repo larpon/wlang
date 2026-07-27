@@ -79,13 +79,16 @@ fn (mut c Cat) checker(mut code_ast ast.AST, config CheckerConfig) ! {
 		// BUG: ' <- fixes (TS?) syntax highlighting :(
 	}
 
-	c.check_array_init_entries(mut code_ast)
+	c.check_declared_literals(mut code_ast)
 	c.checker.lexical_push()
 	c.check_body(mut code_ast, code_ast.body)
 	c.checker.lexical_pop()
 }
 
-fn (mut c Cat) check_array_init_entries(mut code_ast ast.AST) {
+// check_declared_literals checks all literals are the type the init or decl says they are.
+// See also: `check_unnecessary_cast`
+// See also: `check_literal_overflow`
+fn (mut c Cat) check_declared_literals(mut code_ast ast.AST) {
 	for i in 1 .. code_ast.exprs.len {
 		expr := code_ast.exprs[i]
 		if expr is ast.ArrayInitExpr {
@@ -94,13 +97,33 @@ fn (mut c Cat) check_array_init_entries(mut code_ast ast.AST) {
 				if j == 0 && first_states_type {
 					continue
 				}
-				c.check_unnecessary_cast(mut code_ast, entry, hint)
-				c.check_literal_overflow(mut code_ast, entry, hint)
+				c.check_declared_literal(mut code_ast, entry, hint)
 			}
-			c.check_unnecessary_cast(mut code_ast, expr.init, hint)
-			c.check_literal_overflow(mut code_ast, expr.init, hint)
+			c.check_declared_literal(mut code_ast, expr.init, hint)
+		} else if expr is ast.MapInitExpr {
+			key_hint, value_hint := ast.map_init_kv_hint(code_ast, expr)
+			for j, kv in expr.kv_exprs {
+				// the first pair is what states the key/value types
+				if j == 0 {
+					continue
+				}
+				c.check_declared_literal(mut code_ast, kv.key, key_hint)
+				c.check_declared_literal(mut code_ast, kv.value, value_hint)
+			}
 		}
 	}
+	for i in 1 .. code_ast.stmts.len {
+		stmt := code_ast.stmts[i]
+		// `x :<type>: ..` / `x :<type>= ..` states the type of its value
+		if stmt is ast.DeclStmt {
+			c.check_declared_literal(mut code_ast, stmt.value, stmt.type_hint)
+		}
+	}
+}
+
+fn (mut c Cat) check_declared_literal(mut code_ast ast.AST, id ast.ExprId, hint types.Type) {
+	c.check_unnecessary_cast(mut code_ast, id, hint)
+	c.check_literal_overflow(mut code_ast, id, hint)
 }
 
 fn (mut c Cat) check_body(mut code_ast ast.AST, body []ast.StmtId) {
@@ -398,6 +421,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 			}
 			c.check_expr(mut code_ast, expr.callee)
 			c.promote_float_call_args(mut code_ast, expr)
+			c.check_call_arg_literals(mut code_ast, expr)
 			for arg_id in expr.args {
 				arg := code_ast.expr(arg_id)
 				if arg is ast.PrefixExpr && arg.operator.kind == .amp {
@@ -949,6 +973,7 @@ fn (mut c Cat) check_union_or_struct_init(mut code_ast ast.AST, expr ast.UnionOr
 	c.check_init_at_fields(mut code_ast, expr, in_heap_init)
 	c.check_union_or_struct_init_fields(mut code_ast, expr)
 	c.promote_float_init_fields(mut code_ast, expr)
+	c.check_init_field_literals(mut code_ast, expr)
 	for kv in expr.fields {
 		if code_ast.expr(kv.key) is ast.IdentExpr {
 			c.checker.touch_expr(kv.key)
@@ -956,6 +981,53 @@ fn (mut c Cat) check_union_or_struct_init(mut code_ast ast.AST, expr ast.UnionOr
 			c.check_expr(mut code_ast, kv.key)
 		}
 		c.check_expr(mut code_ast, kv.value)
+	}
+}
+
+// check_init_field_literals appends a `.cat` error for every `<Type>{...}` field value that is a literal out of range for the field's type.
+fn (mut c Cat) check_init_field_literals(mut code_ast ast.AST, expr ast.UnionOrStructInitExpr) {
+	scope_key := ScopeKey.from_id(expr.origin_scope_id)
+	type_opt, _ := c.facts.find_type(expr.type_ident, scope_key)
+	t := type_opt or { return }
+	resolved := c.facts.resolve_type(t, scope_key, alias: true)
+	for kv in expr.fields {
+		key_expr := code_ast.expr(kv.key)
+		if key_expr !is ast.IdentExpr {
+			continue
+		}
+		field_ident := (key_expr as ast.IdentExpr).value
+		field_type := match resolved {
+			types.Struct {
+				if !resolved.has_field(field_ident) {
+					continue
+				}
+				resolved.get_field_type(field_ident)
+			}
+			types.Union {
+				if !resolved.has_field(field_ident) {
+					continue
+				}
+				resolved.get_field_type(field_ident)
+			}
+			else {
+				continue
+			}
+		}
+		c.check_literal_overflow(mut code_ast, kv.value, c.facts.resolve_type(field_type,
+			scope_key))
+	}
+}
+
+// check_call_arg_literals appends a `.cat` error for call arguments that is a literal out of range for the parameter's type.
+fn (mut c Cat) check_call_arg_literals(mut code_ast ast.AST, expr ast.CallExpr) {
+	fn_type := c.resolve_call_fn_type(code_ast, expr) or { return }
+	scope_key := ScopeKey.from_id(expr.scope_id)
+	for arg_idx, arg_id in expr.args {
+		if arg_idx >= fn_type.params.len {
+			break
+		}
+		c.check_literal_overflow(mut code_ast, arg_id, c.facts.resolve_type(fn_type.params[arg_idx].type,
+			scope_key))
 	}
 }
 

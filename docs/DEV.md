@@ -71,11 +71,6 @@ should be fixed in `fmt`.
 ## Next up TODO
 
 * add `any`/`Any` type or make it available via an `any` module, so it is not special??
-* bounds check literals in `x :: [count]u8{255, 80, 255, 110}`.
-  `fmt` keep casts on literals that do *not* fit (`[2]u8{u8(300), 2}`) so `overflows` errors currently survive formatting.
-  Fix once literals is bound checked so `ast.number_literal_fits` can be deleted?
-* make fmt remove unnecessary casts in the other places a type hint is written, like struct/union init
-  fields, map init values, typed var decls and call arguments
 * move `fn in_range(p usize, base usize, cap u64) bool` ... to `mem` module?
 * remove facts.stats.all_imports it is not much in use anymore, or?...
 * VM performance suffers due to `context` deep copy, even for functions that never use/write context
