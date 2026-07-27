@@ -195,41 +195,13 @@ fn cast_targets_bool(t types.Type) bool {
 	return false
 }
 
-// integer_fits_in_primitive returns `true` if `signed_value` fits into the primitive type `p` value range.
-fn integer_fits_in_primitive(p w.Type, signed_value i64, magnitude u64, negative bool) bool {
-	if negative {
-		match p {
-			.i8 { return signed_value >= w.c_i8_min }
-			.i16 { return signed_value >= w.c_i16_min }
-			.i32, .int { return signed_value >= w.c_i32_min }
-			.i64, .isize { return true }
-			.f32, .f64 { return true }
-			.u8, .u16, .u32, .u64, .usize, .char, .bool { return false }
-			else { return true }
-		}
-	}
-	match p {
-		.i8 { return magnitude <= u64(w.c_i8_max) }
-		.i16 { return magnitude <= u64(w.c_i16_max) }
-		.i32, .int { return magnitude <= u64(w.c_i32_max) }
-		.i64, .isize { return magnitude <= u64(w.c_i64_max) }
-		.u8, .char { return magnitude <= w.c_u8_max }
-		.u16 { return magnitude <= w.c_u16_max }
-		.u32 { return magnitude <= w.c_u32_max }
-		.u64, .usize { return magnitude <= w.c_u64_max }
-		.f32, .f64 { return true }
-		.bool { return false }
-		else { return true }
-	}
-}
-
 // check_cast_constant_overflow appends a `.cat` error to AST `errors` if the cast value of a constant
 // integer literal falls outside cast target's range.
 fn check_cast_constant_overflow(mut code_ast ast.AST, expr ast.CastExpr, inner ast.Expr) {
 	lit_value := integer_literal_string(code_ast, inner) or { return }
 	target := expr.type.primitive() or { return }
 	signed, magnitude, negative := w.parse_integer_literal(lit_value) or { return }
-	if integer_fits_in_primitive(target, signed, magnitude, negative) {
+	if target.integer_fits(signed, magnitude, negative) {
 		return
 	}
 	code_ast.errors << w.make_error(.cat, 'constant `${lit_value}` overflows `${expr.type.ident()}`',

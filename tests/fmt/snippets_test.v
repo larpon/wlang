@@ -51,3 +51,49 @@ fn test_array_literals() {
 		'[1 + 2, 2 + 3, 3 + 3,]':           '[1 + 2, 2 + 3, 3 + 3]'
 	})!
 }
+
+fn test_fixed_array_redundant_casts_removed() {
+	asserts.expect_formatted({
+		'count :: 4\nx :: [count]u8{u8(255), u8(80), u8(255), u8(110)}': 'count :: 4\nx :: [count]u8{255, 80, 255, 110}'
+		'x := [2]f32{f32(1.5),f32(2.5)}':                                'x := [2]f32{1.5, 2.5}'
+		'x := [2]f64{f64(1),f64(2)}':                                    'x := [2]f64{1, 2}'
+		'x := [2]i8{i8(-1),i8(2)}':                                      'x := [2]i8{-1, 2}'
+		'x := [2]u8{u8(0x1f),u8(0b101)}':                                'x := [2]u8{0x1f, 0b101}'
+		'x := [2]usize{usize(1),usize(2)}':                              'x := [2]usize{1, 2}'
+		'x := [2]u8{init: u8(9)}':                                       'x := [2]u8{init: 9}'
+		'x := []u8{len: 2, init: u8(7)}':                                'x := []u8{len: 2, init: 7}'
+		'x := [2][2]u8{[2]u8{u8(1),u8(2)}, [2]u8{u8(3),u8(4)}}':         'x := [2][2]u8{[2]u8{1, 2}, [2]u8{3, 4}}'
+	})!
+}
+
+fn test_untyped_array_keeps_only_the_first_cast() {
+	asserts.expect_formatted({
+		'x := [u8(1),u8(2),u8(3)]':   'x := [u8(1), 2, 3]'
+		'x := [f32(1.5),f32(2.5)]':   'x := [f32(1.5), 2.5]'
+		'x := [i8(-1),i8(-2)]':       'x := [i8(-1), -2]'
+		'x := [u8(1)]':               'x := [u8(1)]'
+		'x := [u8(1),u8(y),u8(3)]':   'x := [u8(1), u8(y), 3]'
+		'x := [u8(1),u8(2) + u8(3)]': 'x := [u8(1), u8(2) + u8(3)]'
+		'x := [u8(1),u8(300)]':       'x := [u8(1), u8(300)]'
+		'x := [&u8(1),&u8(2)]':       'x := [&u8(1), &u8(2)]'
+		'x := [1,u8(2)]':             'x := [1, u8(2)]'
+		'x := [f32(1),f64(2)]':       'x := [f32(1), f64(2)]'
+	})!
+}
+
+fn test_casts_that_are_not_redundant_are_kept() {
+	asserts.expect_formatted({
+		'y := 5\nx := [2]u8{u8(y), 2}':    'y := 5\nx := [2]u8{u8(y), 2}'
+		'x := [2]u8{u8(1) + u8(2), 3}':    'x := [2]u8{u8(1) + u8(2), 3}'
+		'x := [2]u8{u8(id(1)), 2}':        'x := [2]u8{u8(id(1)), 2}'
+		'x := [2]f64{f32(1.5), 2.0}':      'x := [2]f64{f32(1.5), 2.0}'
+		'x := [2]u32{u8(1), 2}':           'x := [2]u32{u8(1), 2}'
+		// overflowing literals keep their cast so the `overflows` error survives formatting
+		'x := [2]u8{u8(300), 2}':          'x := [2]u8{u8(300), 2}'
+		'x := [2]u8{u8(-1), 2}':           'x := [2]u8{u8(-1), 2}'
+		'x := [2]i8{i8(-129), 2}':         'x := [2]i8{i8(-129), 2}'
+		'x := [2]u32{u32(`a`), 2}':        'x := [2]u32{u32(`a`), 2}'
+		'x := [2]bool{bool(true), false}': 'x := [2]bool{bool(true), false}'
+		'x := [2]u8{u8(1.5), 2}':          'x := [2]u8{u8(1.5), 2}'
+	})!
+}

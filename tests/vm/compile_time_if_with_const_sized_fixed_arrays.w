@@ -9,9 +9,9 @@ $if points > 1500 {
 }
 
 count :: 4
-reds :: [count]u8{u8(255), u8(80), u8(255), u8(110)} // TODO: fix these unnecessary `u8()` casts with a compile error pointing to running `w fmt`, which should then fix it...
-greens :: [count]u8{u8(200), u8(190), u8(100), u8(255)}
-blues :: [count]u8{u8(60), u8(255), u8(220), u8(140)}
+reds :: [count]u8{255, 80, 255, 110}
+greens :: [count]u8{200, 190, 100, 255}
+blues :: [count]u8{60, 255, 220, 140}
 
 fn main() {
 	assert points == 320

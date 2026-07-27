@@ -448,6 +448,58 @@ fn (mut f Fmt) branch_body(a &AST, block StmtId, allow_inline bool) string {
 	return f.walk(a, block).trim_left(' \t').trim_right('\n')
 }
 
+// strip_redundant_cast returns the *operand* of `id`, if `id` is a `T(<literal>)` cast that `hint` provides, `id` otherwise.
+fn strip_redundant_cast(a &AST, id ExprId, hint types.Type) ExprId {
+	if id == c_nothing {
+		return id
+	}
+	target := hint.native_scalar_wtype() or { return id }
+	expr := a.expr(id)
+	if expr is CastExpr {
+		cast_target := expr.type.native_scalar_wtype() or { return id }
+		if cast_target == target && literal_needs_no_cast(a, expr.expr, target) {
+			return expr.expr
+		}
+	}
+	return id
+}
+
+// literal_needs_no_cast returns `true` if `id` is a `target` type number literal, `false` otherwise.
+fn literal_needs_no_cast(a &AST, id ExprId, target w.Type) bool {
+	expr := a.expr(id)
+	if expr is PrefixExpr {
+		if expr.operator.kind != .dash {
+			return false
+		}
+		inner := a.expr(expr.right)
+		if inner is BasicLitExpr {
+			return number_literal_fits(inner, target, true)
+		}
+		return false
+	}
+	if expr is BasicLitExpr {
+		return number_literal_fits(expr, target, false)
+	}
+	return false
+}
+
+// number_literal_fits returns `true` if `target` type is compatible with `lit`, `false` otherwise.
+fn number_literal_fits(lit BasicLitExpr, target w.Type, negated bool) bool {
+	return match lit.kind {
+		.integer {
+			value := if negated { '-${lit.value}' } else { lit.value }
+			signed, magnitude, negative := w.parse_integer_literal(value) or { return false }
+			target.integer_fits(signed, magnitude, negative)
+		}
+		.float {
+			target in [w.Type.f32, .f64]
+		}
+		else {
+			false
+		}
+	}
+}
+
 // gcd returns the Greatest Common Divisor of `a` and `b` (`gcd(0, n) == n`).
 fn gcd(a int, b int) int {
 	return if b == 0 { a } else { gcd(b, a % b) }
@@ -1193,7 +1245,7 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 					parts << 'len: ${f.expr(a, e.len)}'
 				}
 				if e.init != c_nothing {
-					parts << 'init: ${f.expr(a, e.init)}'
+					parts << 'init: ${f.expr(a, strip_redundant_cast(a, e.init, e.type))}'
 				}
 				if e.allocator != c_nothing {
 					parts << '${w.c_at_allocator_key}: ${f.expr(a, e.allocator)}'
@@ -1203,17 +1255,26 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				// short `[e1, e2]` or fixed `[<len>]<elem>{e1, e2}` / `{init: <expr>}`
 				mut open := '['
 				mut close := ']'
+				mut elem_type := types.c_type_unknown
+				mut keep_first_cast := false
 				if e.is_fixed {
-					elem := if e.type is types.FixedArray {
-						f.type(a, e.type.value_type)
+					elem_type = if e.type is types.FixedArray {
+						e.type.value_type
 					} else {
-						f.type(a, e.type)
+						e.type
 					}
-					open = '[${f.expr(a, e.len)}]${elem}{'
+					open = '[${f.expr(a, e.len)}]${f.type(a, elem_type)}{'
 					close = '}'
+				} else if e.exprs.len > 0 {
+					// `[e1, e2]` infers its element type from `e1`, only casts after `e1` are redundant
+					first := a.expr(e.exprs[0])
+					if first is CastExpr {
+						elem_type = first.type
+						keep_first_cast = true
+					}
 				}
 				if e.is_fixed && e.init != c_nothing {
-					'${open}init: ${f.expr(a, e.init)}${close}'
+					'${open}init: ${f.expr(a, strip_redundant_cast(a, e.init, elem_type))}${close}'
 				} else if e.exprs.len == 0 {
 					'${open}${close}'
 				} else {
@@ -1221,8 +1282,12 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 					prev_inline := f.force_inline
 					f.force_inline = true
 					mut els := []string{cap: e.exprs.len}
-					for ex in e.exprs {
-						els << f.expr(a, ex)
+					for i, ex in e.exprs {
+						if i == 0 && keep_first_cast {
+							els << f.expr(a, ex)
+							continue
+						}
+						els << f.expr(a, strip_redundant_cast(a, ex, elem_type))
 					}
 					f.force_inline = prev_inline
 					inline := '${open}${els.join(', ')}${close}'

@@ -497,9 +497,9 @@ fn brick_y(row int) f32 {
 	return f32(field_top + row * brick_stride_y)
 }
 
-brick_row_r :: [brick_rows]u8{u8(245), u8(245), u8(245), u8(80), u8(80), u8(180)}
-brick_row_g :: [brick_rows]u8{u8(80), u8(160), u8(220), u8(220), u8(140), u8(110)}
-brick_row_b :: [brick_rows]u8{u8(90), u8(80), u8(80), u8(120), u8(245), u8(240)}
+brick_row_r :: [brick_rows]u8{245, 245, 245, 80, 80, 180}
+brick_row_g :: [brick_rows]u8{80, 160, 220, 220, 140, 110}
+brick_row_b :: [brick_rows]u8{90, 80, 80, 120, 245, 240}
 
 row_score_table :: [brick_rows]int{70, 50, 40, 30, 20, 10}
 

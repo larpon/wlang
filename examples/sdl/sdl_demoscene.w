@@ -306,9 +306,9 @@ fn fill_helix(pts []P3) {
 }
 
 // point colors: W logo gold, sphere cyan, torus magenta, helix green.
-shape_r :: [shape_count]u8{u8(255), u8(80), u8(255), u8(110)}
-shape_g :: [shape_count]u8{u8(200), u8(190), u8(100), u8(255)}
-shape_b :: [shape_count]u8{u8(60), u8(255), u8(220), u8(140)}
+shape_r :: [shape_count]u8{255, 80, 255, 110}
+shape_g :: [shape_count]u8{200, 190, 100, 255}
+shape_b :: [shape_count]u8{60, 255, 220, 140}
 
 fn ease(p f32) f32 {
 	v := p
