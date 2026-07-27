@@ -23,6 +23,7 @@ mut:
 	// For tracking down truly undefined idents
 	undefined_idents map[string]bool   // key: `<input_id>:<pos index>:<ident>`, registered undefined idents
 	lexical          []map[string]bool // source code declared idents
+	reported_casts   map[string]bool   // key: `<input_id>:<pos index>` alread reported (unnecessary) casts (guards against polymorphic repeats)
 }
 
 fn (mut ch Checker) lexical_push() {
@@ -74,11 +75,30 @@ fn (mut c Cat) checker(mut code_ast ast.AST, config CheckerConfig) ! {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')} (${code_ast.type} "${code_ast.scope_id}")') }
+		// BUG: ' <- fixes (TS?) syntax highlighting :(
 	}
 
+	c.check_unnecessary_casts(mut code_ast)
 	c.checker.lexical_push()
 	c.check_body(mut code_ast, code_ast.body)
 	c.checker.lexical_pop()
+}
+
+fn (mut c Cat) check_unnecessary_casts(mut code_ast ast.AST) {
+	for i in 1 .. code_ast.exprs.len {
+		expr := code_ast.exprs[i]
+		if expr is ast.ArrayInitExpr {
+			hint, first_states_type := ast.array_init_elem_hint(code_ast, expr)
+			for j, entry in expr.exprs {
+				// `[e1, e2]` infers its element type from `e1`, so `e1`s cast is not unnecessary
+				if j == 0 && first_states_type {
+					continue
+				}
+				c.check_unnecessary_cast(mut code_ast, entry, hint)
+			}
+			c.check_unnecessary_cast(mut code_ast, expr.init, hint)
+		}
+	}
 }
 
 fn (mut c Cat) check_body(mut code_ast ast.AST, body []ast.StmtId) {
@@ -193,6 +213,21 @@ fn cast_targets_bool(t types.Type) bool {
 		}
 	}
 	return false
+}
+
+// check_unnecessary_cast appends a `.cat` error to AST `errors` if the cast `id` if `hint` a (declaration) `hint` is already provided.
+// NOTE: one `wlang fmt` would remove...
+fn (mut c Cat) check_unnecessary_cast(mut code_ast ast.AST, id ast.ExprId, hint types.Type) {
+	_ := ast.redundant_cast_operand(code_ast, id, hint) or { return }
+	cast := code_ast.expr(id) as ast.CastExpr
+	key := '${cast.pos.input_id}:${cast.pos.index}'
+	if key in c.checker.reported_casts {
+		return
+	}
+	c.checker.reported_casts[key] = true
+	code_ast.errors << w.make_error(.cat, 'unnecessary `${cast.type.ident()}` cast, run `wlang fmt` to remove it',
+		pos: cast.pos
+	)
 }
 
 // check_cast_constant_overflow appends a `.cat` error to AST `errors` if the cast value of a constant
