@@ -1,0 +1,7 @@
+Outer {
+  name: 'o'
+  inner: Inner {
+    x: 1
+    y: 'i'
+  }
+}

@@ -877,8 +877,7 @@ fn (mut c Cat) struct_str_body(recv string, ident string, fields []ast.StructFie
 		} else if f.type.is_ref() || resolved.is_ref() || resolved.is_void() {
 			sb.write_string("  __sb_write(&__b, '<ptr>')\n") // TODO: nested pointer printing?
 		} else {
-			// A value field's `str()` allocates a temp string, so write it, then free it
-			sb.write_string('  __sb_write_and_free(&__b, ${recv}.${f.ident}.${w.c_str_method}(${w.c_builtin_context_ident}.${w.c_at_allocator_key}))\n')
+			sb.write_string('  __sb_write_indented_and_free(&__b, ${recv}.${f.ident}.${w.c_str_method}(${w.c_builtin_context_ident}.${w.c_at_allocator_key}))\n')
 		}
 	}
 	sb.write_string("  __sb_write(&__b, '\\n}')\n")

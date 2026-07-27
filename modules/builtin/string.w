@@ -290,6 +290,31 @@ fn __sb_write_and_free(b &StrBuilder, s string) {
 	b.allocator.free(s.str)
 }
 
+// __sb_write_indented_and_free appends `s` with two spaces added after each newline
+fn __sb_write_indented_and_free(b &StrBuilder, s string) {
+	n :: int(s.len)
+	start := 0
+	i := 0
+	for i < n {
+		if s[i] == `\n` {
+			seg := (i + 1) - start
+			__sb_ensure(b, seg)
+			mem.memcpy(b.data + b.len, s.str + start, isize(seg))
+			b.len = b.len + seg
+			__sb_write(b, '  ')
+			start = i + 1
+		}
+		i = i + 1
+	}
+	if start < n {
+		rest := n - start
+		__sb_ensure(b, rest)
+		mem.memcpy(b.data + b.len, s.str + start, isize(rest))
+		b.len = b.len + rest
+	}
+	b.allocator.free(s.str)
+}
+
 // __sb_finish returns the builder's bytes as a NUL-terminated string allocated via `a`.
 fn __sb_finish(b &StrBuilder, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
