@@ -21,9 +21,10 @@ mut:
 	touched_exprs []ast.ExprId
 	touched_stmts []ast.StmtId
 	// For tracking down truly undefined idents
-	undefined_idents map[string]bool   // key: `<input_id>:<pos index>:<ident>`, registered undefined idents
-	lexical          []map[string]bool // source code declared idents
-	reported_casts   map[string]bool   // key: `<input_id>:<pos index>` alread reported (unnecessary) casts (guards against polymorphic repeats)
+	undefined_idents   map[string]bool   // key: `<input_id>:<pos index>:<ident>`, registered undefined idents
+	lexical            []map[string]bool // source code declared idents
+	reported_casts     map[string]bool   // key: `<input_id>:<pos index>` already reported (unnecessary) casts (guards against polymorphic repeats)
+	reported_overflows map[string]bool   // key: `<input_id>:<pos index>` already reported out-of-range literals (guards against polymorphic repeats)
 }
 
 fn (mut ch Checker) lexical_push() {
@@ -78,25 +79,26 @@ fn (mut c Cat) checker(mut code_ast ast.AST, config CheckerConfig) ! {
 		// BUG: ' <- fixes (TS?) syntax highlighting :(
 	}
 
-	c.check_unnecessary_casts(mut code_ast)
+	c.check_array_init_entries(mut code_ast)
 	c.checker.lexical_push()
 	c.check_body(mut code_ast, code_ast.body)
 	c.checker.lexical_pop()
 }
 
-fn (mut c Cat) check_unnecessary_casts(mut code_ast ast.AST) {
+fn (mut c Cat) check_array_init_entries(mut code_ast ast.AST) {
 	for i in 1 .. code_ast.exprs.len {
 		expr := code_ast.exprs[i]
 		if expr is ast.ArrayInitExpr {
 			hint, first_states_type := ast.array_init_elem_hint(code_ast, expr)
 			for j, entry in expr.exprs {
-				// `[e1, e2]` infers its element type from `e1`, so `e1`s cast is not unnecessary
 				if j == 0 && first_states_type {
 					continue
 				}
 				c.check_unnecessary_cast(mut code_ast, entry, hint)
+				c.check_literal_overflow(mut code_ast, entry, hint)
 			}
 			c.check_unnecessary_cast(mut code_ast, expr.init, hint)
+			c.check_literal_overflow(mut code_ast, expr.init, hint)
 		}
 	}
 }
@@ -218,8 +220,12 @@ fn cast_targets_bool(t types.Type) bool {
 // check_unnecessary_cast appends a `.cat` error to AST `errors` if the cast `id` if `hint` a (declaration) `hint` is already provided.
 // NOTE: one `wlang fmt` would remove...
 fn (mut c Cat) check_unnecessary_cast(mut code_ast ast.AST, id ast.ExprId, hint types.Type) {
-	_ := ast.redundant_cast_operand(code_ast, id, hint) or { return }
+	operand := ast.redundant_cast_operand(code_ast, id, hint) or { return }
 	cast := code_ast.expr(id) as ast.CastExpr
+	if literal_overflows(code_ast, operand, cast.type) {
+		// let `check_literal_overflow` error on it
+		return
+	}
 	key := '${cast.pos.input_id}:${cast.pos.index}'
 	if key in c.checker.reported_casts {
 		return
@@ -228,6 +234,42 @@ fn (mut c Cat) check_unnecessary_cast(mut code_ast ast.AST, id ast.ExprId, hint 
 	code_ast.errors << w.make_error(.cat, 'unnecessary `${cast.type.ident()}` cast, run `wlang fmt` to remove it',
 		pos: cast.pos
 	)
+}
+
+// check_literal_overflow appends a `.cat` error to AST `errors` if literal `id` is out of bounds for declared `hint`.
+fn (mut c Cat) check_literal_overflow(mut code_ast ast.AST, id ast.ExprId, hint types.Type) {
+	if !literal_overflows(code_ast, id, hint) {
+		return
+	}
+	expr := code_ast.expr(id)
+	lit_value := integer_literal_string(code_ast, expr) or { return }
+	mut pos := expr.pos_bug()
+	if expr is ast.PrefixExpr {
+		// underline all of `-129`, not just the `-`
+		pos = pos.extend(code_ast.expr(expr.right).pos_bug())
+	}
+	key := '${pos.input_id}:${pos.index}'
+	if key in c.checker.reported_overflows {
+		return
+	}
+	c.checker.reported_overflows[key] = true
+	code_ast.errors << w.make_error(.cat, 'constant `${lit_value}` overflows `${hint.ident()}`',
+		pos: pos
+	)
+}
+
+// literal_overflows returns `true` if `id` is out of bounds for `t` type range, `false` otherwise.
+fn literal_overflows(code_ast &ast.AST, id ast.ExprId, t types.Type) bool {
+	if id == ast.c_nothing {
+		return false
+	}
+	target := t.native_scalar_wtype() or { return false }
+	if !w.is_integer_kind(target) {
+		return false
+	}
+	lit_value := integer_literal_string(code_ast, code_ast.expr(id)) or { return false }
+	signed, magnitude, negative := w.parse_integer_literal(lit_value) or { return false }
+	return !target.integer_fits(signed, magnitude, negative)
 }
 
 // check_cast_constant_overflow appends a `.cat` error to AST `errors` if the cast value of a constant

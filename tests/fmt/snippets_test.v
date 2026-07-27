@@ -63,6 +63,10 @@ fn test_fixed_array_redundant_casts_removed() {
 		'x := [2]u8{init: u8(9)}':                                       'x := [2]u8{init: 9}'
 		'x := []u8{len: 2, init: u8(7)}':                                'x := []u8{len: 2, init: 7}'
 		'x := [2][2]u8{[2]u8{u8(1),u8(2)}, [2]u8{u8(3),u8(4)}}':         'x := [2][2]u8{[2]u8{1, 2}, [2]u8{3, 4}}'
+		// out of range literals
+		'x := [2]u8{u8(300), 2}':                                        'x := [2]u8{300, 2}'
+		'x := [2]u8{u8(-1), 2}':                                         'x := [2]u8{-1, 2}'
+		'x := [2]i8{i8(-129), 2}':                                       'x := [2]i8{-129, 2}'
 	})!
 }
 
@@ -74,7 +78,7 @@ fn test_untyped_array_keeps_only_the_first_cast() {
 		'x := [u8(1)]':               'x := [u8(1)]'
 		'x := [u8(1),u8(y),u8(3)]':   'x := [u8(1), u8(y), 3]'
 		'x := [u8(1),u8(2) + u8(3)]': 'x := [u8(1), u8(2) + u8(3)]'
-		'x := [u8(1),u8(300)]':       'x := [u8(1), u8(300)]'
+		'x := [u8(1),u8(300)]':       'x := [u8(1), 300]'
 		'x := [&u8(1),&u8(2)]':       'x := [&u8(1), &u8(2)]'
 		'x := [1,u8(2)]':             'x := [1, u8(2)]'
 		'x := [f32(1),f64(2)]':       'x := [f32(1), f64(2)]'
@@ -88,10 +92,6 @@ fn test_casts_that_are_not_redundant_are_kept() {
 		'x := [2]u8{u8(id(1)), 2}':        'x := [2]u8{u8(id(1)), 2}'
 		'x := [2]f64{f32(1.5), 2.0}':      'x := [2]f64{f32(1.5), 2.0}'
 		'x := [2]u32{u8(1), 2}':           'x := [2]u32{u8(1), 2}'
-		// overflowing literals keep their cast so the `overflows` error survives formatting
-		'x := [2]u8{u8(300), 2}':          'x := [2]u8{u8(300), 2}'
-		'x := [2]u8{u8(-1), 2}':           'x := [2]u8{u8(-1), 2}'
-		'x := [2]i8{i8(-129), 2}':         'x := [2]i8{i8(-129), 2}'
 		'x := [2]u32{u32(`a`), 2}':        'x := [2]u32{u32(`a`), 2}'
 		'x := [2]bool{bool(true), false}': 'x := [2]bool{bool(true), false}'
 		'x := [2]u8{u8(1.5), 2}':          'x := [2]u8{u8(1.5), 2}'

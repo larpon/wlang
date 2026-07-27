@@ -57,29 +57,21 @@ fn literal_needs_no_cast(a &AST, id ExprId, target w.Type) bool {
 		}
 		inner := a.expr(expr.right)
 		if inner is BasicLitExpr {
-			return number_literal_fits(inner, target, true)
+			return number_literal_matches(inner, target)
 		}
 		return false
 	}
 	if expr is BasicLitExpr {
-		return number_literal_fits(expr, target, false)
+		return number_literal_matches(expr, target)
 	}
 	return false
 }
 
-// number_literal_fits returns `true` if `target` type is compatible with `lit`, `false` otherwise.
-fn number_literal_fits(lit BasicLitExpr, target w.Type, negated bool) bool {
+// number_literal_matches returns `true` if `target` type can be just the `lit` literal, `false` otherwise.
+fn number_literal_matches(lit BasicLitExpr, target w.Type) bool {
 	return match lit.kind {
-		.integer {
-			value := if negated { '-${lit.value}' } else { lit.value }
-			signed, magnitude, negative := w.parse_integer_literal(value) or { return false }
-			target.integer_fits(signed, magnitude, negative)
-		}
-		.float {
-			target in [w.Type.f32, .f64]
-		}
-		else {
-			false
-		}
+		.integer { true }
+		.float { target in [w.Type.f32, .f64] }
+		else { false }
 	}
 }

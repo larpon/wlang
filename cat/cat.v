@@ -138,6 +138,7 @@ pub fn (mut c Cat) free() {
 		c.checker.undefined_idents.free()
 		c.checker.lexical.free()
 		c.checker.reported_casts.free()
+		c.checker.reported_overflows.free()
 		c.user_str_idents.free()
 		c.str_demanded.free()
 		c.comptime_rewritten_modules.free()
