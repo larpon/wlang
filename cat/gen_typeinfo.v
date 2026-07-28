@@ -143,6 +143,10 @@ fn (c &Cat) typeinfo_from_decl_ident(code_ast &ast.AST, ident string, visited []
 	}
 	for alias in c.facts.modules.keys() {
 		mod_ast := c.facts.modules[alias] or { continue }
+		if mod_ast.scope_id == code_ast.scope_id {
+			// NOTE: `code_ast` may *be* this module
+			continue
+		}
 		if stmt_id := typeinfo_find_decl_id(&mod_ast, plain) {
 			return c.typeinfo_from_decl(&mod_ast, stmt_id, visited)
 		}

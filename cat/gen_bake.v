@@ -5,6 +5,7 @@ module cat
 import w
 import w.ast
 import w.facts as _ { ScopeKey, Stats }
+import w.token
 import w.types
 
 const c_max_bake_passes = 100
@@ -1099,12 +1100,31 @@ fn (mut c Cat) bake_resolve_comptime_if(mut code_ast ast.AST, stmt_id ast.StmtId
 
 // bake_eval_cond resolves `$typeof`/`$sizeof`
 fn (mut c Cat) bake_eval_cond(mut code_ast ast.AST, cond ast.ExprId, tinfos map[string]TInfo) ! {
-	c.bake_resolve_comptime_expr(mut code_ast, cond, tinfos)!
 	c.comptime_resolve_const_expr_at(mut code_ast, cond)
 	if code_ast.expr(cond) is ast.BasicLitExpr {
 		return
 	}
+	c.bake_resolve_comptime_expr(mut code_ast, cond, tinfos)!
 	pos := code_ast.expr(cond).pos_bug()
+	sub_stats := stats(&code_ast, ast.Node(cond))
+	c.optimized_cond_eval(mut code_ast, cond)
+	c.comptime_resolve_const_expr_at(mut code_ast, cond)
+	reduced := code_ast.expr(cond)
+	mut settled := false
+	mut result := false
+	if reduced is ast.BasicLitExpr && reduced.kind == .bool {
+		result = reduced.value == 'true'
+		settled = true
+	}
+	if settled {
+		c.facts.stats.minus(sub_stats)
+		code_ast.set_expr(cond, ast.BasicLitExpr{
+			pos:   pos
+			kind:  .bool
+			value: if result { 'true' } else { 'false' }
+		})
+		return
+	}
 	// NOTE: in the middle of a bake, fn decls may call/refer unbaked template idents (or `cmp.*`)
 	// And the module being baked *into* must not be rewritten by the eval either. So we do filtering and "juggling" here
 	mut marked_alias := ''
@@ -1126,7 +1146,10 @@ fn (mut c Cat) bake_eval_cond(mut code_ast ast.AST, cond ast.ExprId, tinfos map[
 	saved_stats := c.facts.stats
 	c.facts.stats = Stats{}
 	mut eval_err := ''
-	mut result := false
+	$if trace_bake ? {
+		mut df := ast.Fmt{}
+		eprintln('${@FN} VM eval in ${code_ast.scope_id}: ${df.expr(code_ast, cond)}')
+	}
 	if c.program_ast != unsafe { nil } && code_ast.scope_id != c.program_ast.scope_id {
 		mut prog := c.program_ast
 		prog_cond := prog.copy_expr_from(&code_ast, cond)
@@ -1149,7 +1172,7 @@ fn (mut c Cat) bake_eval_cond(mut code_ast ast.AST, cond ast.ExprId, tinfos map[
 	if eval_err != '' {
 		return error(eval_err)
 	}
-	c.facts.stats.minus(stats(&code_ast, ast.Node(cond)))
+	c.facts.stats.minus(sub_stats)
 	code_ast.set_expr(cond, ast.BasicLitExpr{
 		pos:   pos
 		kind:  .bool
@@ -1198,6 +1221,134 @@ fn bake_filter_eval_body(code_ast &ast.AST, body []ast.StmtId) []ast.StmtId {
 		out << sid
 	}
 	return out
+}
+
+// optimized_cond_eval reduces certain expressions known at comptime *without* a VM.
+fn (mut c Cat) optimized_cond_eval(mut code_ast ast.AST, expr_id ast.ExprId) {
+	if expr_id == ast.c_nothing {
+		return
+	}
+	expr := code_ast.expr(expr_id)
+	match expr {
+		ast.MemberExpr {
+			c.optimized_cond_eval(mut code_ast, expr.left)
+			left := code_ast.expr(expr.left)
+			if left is ast.UnionOrStructInitExpr && !left.is_union {
+				for kv in left.fields {
+					k := code_ast.expr(kv.key)
+					if k is ast.IdentExpr && k.value == expr.ident {
+						code_ast.set_expr(expr_id, code_ast.expr(kv.value))
+						code_ast.set_expr(kv.value, ast.MarkExpr{ pos: expr.pos, kind: .deleted })
+						return
+					}
+				}
+			}
+		}
+		ast.InfixExpr {
+			c.optimized_cond_eval(mut code_ast, expr.left)
+			c.optimized_cond_eval(mut code_ast, expr.right)
+			l := code_ast.expr(expr.left)
+			r := code_ast.expr(expr.right)
+			op := expr.operator.kind
+			if l is ast.BasicLitExpr && r is ast.BasicLitExpr && l.kind == r.kind {
+				if res := optimized_lit_cmp(l, r, op) {
+					code_ast.set_expr(expr_id, ast.BasicLitExpr{
+						pos:   expr.pos
+						kind:  .bool
+						value: res
+					})
+				}
+				return
+			}
+			if op !in [.eq, .ne] {
+				return
+			}
+			lv := c.bake_enum_value_ref(code_ast, expr.left) or { return }
+			rv := c.bake_enum_value_ref(code_ast, expr.right) or { return }
+			if lv.enum_ident != rv.enum_ident {
+				return
+			}
+			res := if op == .eq { lv.field == rv.field } else { lv.field != rv.field }
+			code_ast.set_expr(expr_id, ast.BasicLitExpr{
+				pos:   expr.pos
+				kind:  .bool
+				value: if res { 'true' } else { 'false' }
+			})
+		}
+		ast.PrefixExpr {
+			c.optimized_cond_eval(mut code_ast, expr.right)
+		}
+		ast.GroupExpr {
+			c.optimized_cond_eval(mut code_ast, expr.expr)
+		}
+		else {}
+	}
+}
+
+// optimized_lit_cmp reduces a comparison of two literals of the same kind.
+fn optimized_lit_cmp(l ast.BasicLitExpr, r ast.BasicLitExpr, op token.Kind) ?string {
+	res := match l.kind {
+		.bool {
+			lb := l.value == 'true'
+			rb := r.value == 'true'
+			match op {
+				.eq { lb == rb }
+				.ne { lb != rb }
+				.and { lb && rb }
+				.or { lb || rb }
+				else { return none }
+			}
+		}
+		.integer {
+			li := l.value.i64()
+			ri := r.value.i64()
+			match op {
+				.eq { li == ri }
+				.ne { li != ri }
+				.lt { li < ri }
+				.le { li <= ri }
+				.gt { li > ri }
+				.ge { li >= ri }
+				else { return none }
+			}
+		}
+		.string, .rune {
+			match op {
+				.eq { l.value == r.value }
+				.ne { l.value != r.value }
+				else { return none }
+			}
+		}
+		else {
+			return none
+		}
+	}
+	return if res { 'true' } else { 'false' }
+}
+
+struct EnumValueRef {
+	enum_ident string
+	field      string
+}
+
+// bake_enum_value_ref returns the enum/field idents of an `Enum.field` member expression.
+fn (c &Cat) bake_enum_value_ref(code_ast &ast.AST, expr_id ast.ExprId) ?EnumValueRef {
+	expr := code_ast.expr(expr_id)
+	if expr is ast.MemberExpr {
+		left := code_ast.expr(expr.left)
+		if left is ast.IdentExpr {
+			t_opt, _ := c.facts.find_type(left.value, ScopeKey.from_id(expr.scope_id))
+			if t := t_opt {
+				if t.unwrap_alias() is types.Enum {
+					return EnumValueRef{
+						enum_ident: left.value
+						field:      expr.ident
+					}
+				}
+			}
+		}
+	}
+	return none
 }
 
 fn bake_comptime_operand_ident(code_ast &ast.AST, expr ast.CompTimeExpr) string {
