@@ -67,17 +67,18 @@ mut:
 	eval            ComptimeEval
 	layout          target.DataLayout
 	backend         w.Backend
-	reachable       map[string]bool         // key: decl `<scope_id>.<ident>` -> reachable from a root (reference tracking)
-	const_keys      map[string]bool         // key: decl `<scope_id>.<ident>` -> is a constant (reference tracking)
-	dep_locals      map[string]bool         // key: fn param/local ident -> ignored as top-level dep (reference tracking)
-	user_str_idents map[string]bool         // key: receiver type ident -> magic `str` method defined in user code
-	str_demanded    map[string]bool         // key: type ident -> module `str()` is generated for key
-	pub_decls       map[string]bool         // key: decl `<scope_id>.<ident>` -> is_pub (`$foreign` always `false`)
-	pub_scanned     map[string]bool         // key: module scope_id -> top level decls already scanned
-	op_method_decls map[string]w.Pos        // key: `<scope_id>.<Type>.<operator>` -> first decl position
-	poly_templates  map[string]PolyTemplate // key: template decl `<scope_id>.<ident>` -> extracted `$T` fn template
-	poly_types      map[string]PolyType     // key: decl `<scope_id>.<ident>` -> extracted `.<...>` struct/union/enum template
-	poly_instances  map[string]PolyInstance // key: (mangled) instance ident (e.g. `Box_int`) -> its template fqi + args
+	reachable       map[string]bool            // key: decl `<scope_id>.<ident>` -> reachable from a root (reference tracking)
+	const_keys      map[string]bool            // key: decl `<scope_id>.<ident>` -> is a constant (reference tracking)
+	dep_locals      map[string]bool            // key: fn param/local ident -> ignored as top-level dep (reference tracking)
+	user_str_idents map[string]bool            // key: receiver type ident -> magic `str` method defined in user code
+	user_op_idents  map[string]map[string]bool // key: receiver type ident -> operator lexeme -> user operator method defined
+	str_demanded    map[string]bool            // key: type ident -> module `str()` is generated for key
+	pub_decls       map[string]bool            // key: decl `<scope_id>.<ident>` -> is_pub (`$foreign` always `false`)
+	pub_scanned     map[string]bool            // key: module scope_id -> top level decls already scanned
+	op_method_decls map[string]w.Pos           // key: `<scope_id>.<Type>.<operator>` -> first decl position
+	poly_templates  map[string]PolyTemplate    // key: template decl `<scope_id>.<ident>` -> extracted `$T` fn template
+	poly_types      map[string]PolyType        // key: decl `<scope_id>.<ident>` -> extracted `.<...>` struct/union/enum template
+	poly_instances  map[string]PolyInstance    // key: (mangled) instance ident (e.g. `Box_int`) -> its template fqi + args
 	//
 	comptime_rewritten_modules map[string]bool // key: module alias -> already rewritten during comptime (`$run`/`$if`) compile(s)
 	rewrite                    RewriteState
@@ -201,9 +202,6 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		if code_ast.has_errors() {
 			return
 		}
-		c.generate_enum_cast_fns(mut code_ast) or {
-			panic('(${@FILE_LINE}) generating enum cast functions failed: ${err.msg()}')
-		}
 		c.check_variadic_readonly(mut code_ast)
 		if code_ast.has_errors() {
 			return
@@ -213,11 +211,11 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		if code_ast.has_errors() {
 			return
 		}
-		// NOTE: *after* `resolve_types` so the generation sees resolved types
-		c.generate_str_methods(mut code_ast) or {
-			panic('(${@FILE_LINE}) generating `str()` methods failed: ${err.msg()}')
+		// NOTE: *after* `resolve_types` so the generators see resolved types
+		c.generate_auto_methods(mut code_ast) or {
+			panic('(${@FILE_LINE}) generating auto methods failed: ${err.msg()}')
 		}
-		// TODO: this sucks... ONLY called to pick up generated magic `str()` in generate_str_methods...
+		// TODO: this sucks... ONLY called to pick up decls generated in generate_auto_methods...
 		c.resolve_types(mut code_ast)!
 		if code_ast.has_errors() {
 			return
