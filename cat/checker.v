@@ -635,6 +635,15 @@ fn (c &Cat) check_string_concat(mut code_ast ast.AST, expr ast.InfixExpr) {
 }
 
 fn (c &Cat) check_member_expr(mut code_ast ast.AST, expr ast.MemberExpr) {
+	if expr.dyn_ident != ast.c_nothing {
+		code_ast.errors << w.make_error(.cat, 'dynamic member access `.\$(<expr>)` could not be resolved at compile time',
+			pos:     expr.pos
+			details: w.Details{
+				text: '`.\$(<expr>)` is only supported inside `\$for`'
+			}
+		)
+		return
+	}
 	left := code_ast.expr(expr.left)
 	mut ungrouped := left
 	for ungrouped is ast.GroupExpr {

@@ -663,6 +663,21 @@ fn (mut c Cat) comptime_for_substitute_expr(mut code_ast ast.AST, expr_id ast.Ex
 	expr := code_ast.expr(expr_id)
 	match expr {
 		ast.MemberExpr {
+			if expr.dyn_ident != ast.c_nothing {
+				c.comptime_for_substitute_expr(mut code_ast, expr.dyn_ident, var_ident,
+					values)!
+				dyn := code_ast.expr(expr.dyn_ident)
+				if dyn is ast.BasicLitExpr && dyn.kind == .string {
+					code_ast.delete_expr(expr.dyn_ident)
+					code_ast.set_expr(expr_id, ast.MemberExpr{
+						...expr
+						ident:     dyn.value
+						dyn_ident: ast.c_nothing
+					})
+				}
+				c.comptime_for_substitute_expr(mut code_ast, expr.left, var_ident, values)!
+				return
+			}
 			if path := comptime_for_member_path(&code_ast, expr, var_ident) {
 				for v in values {
 					if v.path == path {

@@ -70,6 +70,7 @@ fn (mut c Cat) sanity_checks(code_ast ast.AST) ! {
 	assert c.facts.stats.comptime.exprs() == 0
 	assert c.facts.stats.comptime.stmts() == 0
 	assert c.facts.stats.comptime.const_expr == 0
+	assert c.facts.stats.comptime.dyn_member_expr == 0
 	assert c.facts.stats.comptime.pending() == 0
 
 	// All defer stmts should have been rewritten by now
@@ -110,6 +111,9 @@ fn (mut c Cat) sanity_checks(code_ast ast.AST) ! {
 		}
 		if expr is ast.EnumValueExpr {
 			assert false, 'expr[${i}] is an EnumValueExpr, it should have been rewritten by now...'
+		}
+		if expr is ast.MemberExpr {
+			assert expr.dyn_ident == ast.c_nothing, 'expr[${i}] is a dynamic member access `.\$(...)`, it should have been resolved by now...'
 		}
 		// TODO: for all node types that have `scope_id` both expr AND stmt, check that they contain no `w.c_unused_scope_id`...
 	}

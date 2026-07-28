@@ -1,0 +1,6 @@
+error_dyn_member_unresolved.w:7:8: error: dynamic member access `.$(<expr>)` could not be resolved at compile time
+}
+	v := p.$(f.name)
+       ~
+details:
+`.$(<expr>)` is only supported inside `$for`

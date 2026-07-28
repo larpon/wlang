@@ -1474,7 +1474,11 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			}
 		}
 		MemberExpr {
-			'${f.expr(a, e.left)}.${e.ident}'
+			if e.dyn_ident != c_nothing {
+				'${f.expr(a, e.left)}.\$(${f.expr(a, e.dyn_ident)})'
+			} else {
+				'${f.expr(a, e.left)}.${e.ident}'
+			}
 		}
 		GroupExpr {
 			'(${f.expr(a, e.expr)})'

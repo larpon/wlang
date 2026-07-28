@@ -2493,6 +2493,10 @@ pub fn stats_expr(code_ast &ast.AST, expr ast.Expr) Stats {
 			}
 		}
 		ast.MemberExpr {
+			if expr.dyn_ident != ast.c_nothing {
+				s.comptime.dyn_member_expr++
+				s.add(stats_expr(code_ast, code_ast.expr(expr.dyn_ident)))
+			}
 			s.add(stats_expr(code_ast, code_ast.expr(expr.left)))
 		}
 		ast.AssignExpr {

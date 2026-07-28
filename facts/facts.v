@@ -78,6 +78,7 @@ pub mut:
 	library_expr        u16
 	sizeof_expr         u16
 	typeof_expr         u16
+	dyn_member_expr     u16 // `x.$(<expr>)` dynamic member access. NOTE: NOT in `exprs()`
 	for_stmt            u16
 	const_expr          u16 // @namespace.ident compile-time constants
 }
@@ -113,6 +114,7 @@ pub fn (mut sc StatsComptime) add(s StatsComptime) {
 	sc.library_expr += s.library_expr
 	sc.sizeof_expr += s.sizeof_expr
 	sc.typeof_expr += s.typeof_expr
+	sc.dyn_member_expr += s.dyn_member_expr
 	sc.for_stmt += s.for_stmt
 	sc.const_expr += s.const_expr
 }
@@ -130,6 +132,7 @@ pub fn (mut sc StatsComptime) minus(s StatsComptime) {
 	sc.library_expr -= s.library_expr
 	sc.sizeof_expr -= s.sizeof_expr
 	sc.typeof_expr -= s.typeof_expr
+	sc.dyn_member_expr -= s.dyn_member_expr
 	sc.for_stmt -= s.for_stmt
 	sc.const_expr -= s.const_expr
 }

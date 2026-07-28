@@ -212,7 +212,8 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 		MemberExpr {
 			Expr(MemberExpr{
 				...e
-				left: e.left.offset(expr_off)
+				left:      e.left.offset(expr_off)
+				dyn_ident: e.dyn_ident.offset(expr_off)
 			})
 		}
 		GroupExpr {
@@ -457,6 +458,7 @@ pub fn (mut a AST) delete_expr(id ExprId) {
 		}
 		MemberExpr {
 			a.delete_expr(expr.left)
+			a.delete_expr(expr.dyn_ident)
 		}
 		GroupExpr, CompTimeExpr, CastExpr {
 			a.delete_expr(expr.expr)
@@ -667,7 +669,8 @@ pub fn (mut a AST) copy_expr_from(src &AST, src_id ExprId) ExprId {
 		MemberExpr {
 			a.make_expr(MemberExpr{
 				...expr
-				left: a.copy_expr_from(src, expr.left)
+				left:      a.copy_expr_from(src, expr.left)
+				dyn_ident: a.copy_expr_from(src, expr.dyn_ident)
 			})
 		}
 		GroupExpr {

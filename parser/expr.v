@@ -1219,6 +1219,24 @@ pub fn member_expr(mut p Parser, left ast.ExprId) ast.ExprId {
 	if p.cur().kind == .lt {
 		return p.finish_poly_args_call(start_pos, left)
 	}
+	// `.$(<expr>)` comptime dynamic member access (e.g. `x.$(f.name)`)
+	if p.cur().kind == .dollar && p.peek(1).kind == .lpar {
+		p.next() // consume `$`
+		p.next() // consume `(`
+		dyn_ident := p.expr(.lowest)
+		p.expect(.rpar) or {
+			return p.error_expr('(${@FILE_LINE}) could not parse end of dynamic member access `.\$(<expr>)`: ${err.msg()}',
+				pos: start_pos
+			)
+		}
+		p.facts.stats.comptime.dyn_member_expr++
+		return p.ast.make_expr(ast.MemberExpr{
+			pos:       start_pos
+			left:      left
+			dyn_ident: dyn_ident
+			scope_id:  p.facts.cur_scope_id()
+		})
+	}
 	// `.@<ident>` member access (e.g. `context.@allocator`)
 	is_at := p.cur().kind == .at && p.peek(1).kind == .ident
 	if is_at {

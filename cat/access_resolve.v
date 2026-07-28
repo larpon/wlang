@@ -743,6 +743,15 @@ fn (mut c Cat) record_method(mut code_ast ast.AST, id ast.ExprId, resolved types
 	if c.try_record_method(mut code_ast, id, def_type, expr, key) {
 		return
 	}
+	if expr.dyn_ident != ast.c_nothing {
+		code_ast.errors << w.make_error(.cat, 'dynamic member access `.\$(<expr>)` could not be resolved at compile time',
+			pos:     expr.pos
+			details: w.Details{
+				text: '`.\$(<expr>)` is only supported inside `\$for`'
+			}
+		)
+		return
+	}
 	code_ast.errors << w.make_error(.cat, 'type `${resolved.ident()}` has no field or method `${expr.ident}`',
 		pos: expr.pos
 	)
@@ -750,6 +759,9 @@ fn (mut c Cat) record_method(mut code_ast ast.AST, id ast.ExprId, resolved types
 
 // try_record_method records a `.method` access and returns `true` on success, `false` otherwise.
 fn (mut c Cat) try_record_method(mut code_ast ast.AST, id ast.ExprId, def_type types.Type, expr ast.MemberExpr, key ScopeKey) bool {
+	if expr.ident == '' {
+		return false
+	}
 	scope_id := c.facts.scope_id_of(def_type, key) or { return false }
 	if method_scope := c.facts.find_scope(ScopeKey.from_id(scope_id)) {
 		if _ := method_scope.find(expr.ident) {

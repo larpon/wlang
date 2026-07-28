@@ -1072,6 +1072,7 @@ fn (mut c Cat) bake_resolve_comptime_expr(mut code_ast ast.AST, expr_id ast.Expr
 		}
 		ast.MemberExpr {
 			c.bake_resolve_comptime_expr(mut code_ast, expr.left, tinfos)!
+			c.bake_resolve_comptime_expr(mut code_ast, expr.dyn_ident, tinfos)!
 		}
 		ast.IndexExpr {
 			c.bake_resolve_comptime_expr(mut code_ast, expr.left, tinfos)!

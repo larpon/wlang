@@ -344,6 +344,9 @@ fn (a &AST) dump_expr(id ExprId, depth int, label string) {
 			eprintln('${ind}${label}MemberExpr{')
 			eprintln('${ind}    ident: \'${expr.ident}\'')
 			a.dump_expr(expr.left, depth + 1, 'left: ')
+			if expr.dyn_ident != c_nothing {
+				a.dump_expr(expr.dyn_ident, depth + 1, 'dyn_ident: ')
+			}
 			eprintln('${ind}}')
 		}
 		GroupExpr {

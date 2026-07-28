@@ -848,10 +848,11 @@ pub mut:
 // <left>.<ident>
 pub struct MemberExpr {
 pub mut:
-	pos      w.Pos
-	left     ExprId
-	ident    string
-	scope_id string
+	pos       w.Pos
+	left      ExprId
+	ident     string
+	dyn_ident ExprId // 0 = none, the `<expr>` of comptime dynamic member access `x.$(<expr>)`
+	scope_id  string
 }
 
 // left_most returns the expression "to the left most of" `id`.
