@@ -1,0 +1,6 @@
+error_call_struct_type.w:7:7: error: `Pt(...)` is not a cast, `Pt` is a struct type
+}
+	v := Pt(p)
+      ~~
+details:
+use `&Pt(<ptr>)` to reinterpret a pointer, or `Pt{...}` to construct a value

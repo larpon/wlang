@@ -798,6 +798,14 @@ fn (mut c Cat) record_call(mut code_ast ast.AST, id ast.ExprId, expr ast.CallExp
 						target_scope_id: target
 						contrib:         contrib
 					})
+				} else if t is types.Struct || t is types.Union {
+					kind := if t is types.Union { 'union' } else { 'struct' }
+					c.error_type(mut code_ast, '`${callee.value}(...)` is not a cast, `${callee.value}` is a ${kind} type',
+						pos:     callee.pos
+						details: w.Details{
+							text: 'use `&${callee.value}(<ptr>)` to reinterpret a pointer, or `${callee.value}{...}` to construct a value'
+						}
+					)
 				}
 			}
 		}
