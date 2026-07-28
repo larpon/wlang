@@ -741,6 +741,60 @@ u.f = 99   // overwrites the shared bytes
 
 Unions can have methods, just like structs.
 
+## Comparisons
+
+Values can be compared with the `==`/`!=` operators.
+Primitives, `string`, `rune`, enums and pointers compare by their values.
+Structs, arrays, fixed arrays and maps compare *by their contents*.
+
+W automatically inserts comparison code whenever `==`,`!=`,`<`,`>`,`<=` or `>=` is used, the
+inserted code is calls to the functions defined in the `cmp` module.
+
+```w
+struct Point {
+  x int
+  y int
+}
+
+p1 := Point{x: 1, y: 2}
+p2 := Point{x: 1, y: 2}
+assert p1 == p2            // field values via cmp.eq
+assert [1, 2] == [1, 2]    // element values via cmp.eq
+```
+
+| Operand | `==` result | Notes |
+|---|---|---|
+| int/uint/float/bool/rune/char | value | floats (IEEE `NaN != NaN`, `+0.0 == -0.0`) |
+| `string` | content compare | value |
+| enum | field value | value |
+| `&T`, `&void`, `nil` | address | no deref |
+| fn / closure | value | |
+| struct | fields, declaration order | |
+| fixed array | element value | |
+| dynamic array | `len` first, then element value | |
+| map | `len`, then every key with equal value | order independent |
+| union | compile error | define custom `fn (a &T) == (b &T) bool` |
+
+A user operator method is used instead of the auto generated comparison if defined.
+Operator methods should take exactly one parameter of the receiver's *reference* type and return `bool`:
+
+```w
+fn (a &Point) == (b &Point) bool {
+  return a.x == b.x
+}
+```
+
+| op | default | user override |
+|---|---|---|
+| `==` | `cmp.eq(a, b)` | `fn (a &T) == (b &T) bool` |
+| `!=` | `!cmp.eq(a, b)` | `fn (a &T) != (b &T) bool` |
+| `<` | error for non-primitive | `fn (a &T) < (b &T) bool` |
+| `<=` | error for non-primitive | `fn (a &T) <= (b &T) bool` |
+| `>` | error for non-primitive | `fn (a &T) > (b &T) bool` |
+| `>=` | error for non-primitive | `fn (a &T) >= (b &T) bool` |
+
+`cmp.lt`/`le`/`gt`/`ge` can be called explicitly (`$import cmp; cmp.lt(1, 2)`).
+
 ## Enums
 
 An `enum` is a fixed set of named values. You can set explicit numbers. Unset ones count up from the
