@@ -40,3 +40,59 @@ pub fn eq(a $T, b $T) bool {
 		return a == b
 	}
 }
+
+// lt returns `true` if `a` is less than `b`.
+// Only works for primitive types, define `fn (a &T) < (b &T) bool` for anything else.
+pub fn lt(a $T, b $T) bool
+$modify {
+	ti := $typeof(T)
+	if ti.kind != TypeInfoKind.primitive {
+		$error('cmp.lt: `<` does not work with this type, define `fn (a &T) < (b &T) bool`')
+		return false
+	}
+	return true
+} {
+	return a < b
+}
+
+// le returns `true` if `a` is less than or equal to `b`.
+// Only works for primitive types, define `fn (a &T) <= (b &T) bool` for anything else.
+pub fn le(a $T, b $T) bool
+$modify {
+	ti := $typeof(T)
+	if ti.kind != TypeInfoKind.primitive {
+		$error('cmp.le: `<=` does not work with this type, define `fn (a &T) <= (b &T) bool`')
+		return false
+	}
+	return true
+} {
+	return a <= b
+}
+
+// gt returns `true` if `a` is greater than `b`.
+// Only works for primitive types, define `fn (a &T) > (b &T) bool` for anything else.
+pub fn gt(a $T, b $T) bool
+$modify {
+	ti := $typeof(T)
+	if ti.kind != TypeInfoKind.primitive {
+		$error('cmp.gt: `>` does not work with this type, define `fn (a &T) > (b &T) bool`')
+		return false
+	}
+	return true
+} {
+	return a > b
+}
+
+// ge returns `true` if `a` is greater than or equal to `b`.
+// Only works for primitive types, define `fn (a &T) >= (b &T) bool` for anything else.
+pub fn ge(a $T, b $T) bool
+$modify {
+	ti := $typeof(T)
+	if ti.kind != TypeInfoKind.primitive {
+		$error('cmp.ge: `>=` does not work with this type, define `fn (a &T) >= (b &T) bool`')
+		return false
+	}
+	return true
+} {
+	return a >= b
+}
