@@ -145,6 +145,9 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 			mut mod_err := ''
 			mut mod_pos := w.Pos{}
 			mut mod_baked := false
+			// NOTE: swap stats
+			saved_stats := c.facts.stats
+			c.facts.stats = c.facts.ast_stats[alias]
 			for i := 1; i < mod_ast.exprs.len; i++ {
 				expr := mod_ast.exprs[i]
 				if expr is ast.CallExpr {
@@ -165,6 +168,8 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 				changed = true
 				c.resolve_types_in(mut mod_ast, mod_ast.body, ScopeKey.from_id(mod_ast.scope_id))!
 			}
+			c.facts.ast_stats[alias] = c.facts.stats
+			c.facts.stats = saved_stats
 			c.facts.modules[alias] = mod_ast
 			if mod_err != '' {
 				code_ast.errors << w.make_error(.cat, mod_err, pos: mod_pos)
@@ -201,17 +206,36 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 // bake_register_binding_types registers the *types* of struct/union/enum from a module.
 fn (mut c Cat) bake_register_binding_types(bindings map[string]types.Type, call_key ScopeKey, tmpl_scope_id string) ! {
 	for _, bound in bindings {
-		base := c.facts.resolve_type(bound.with_refs(0), call_key, ptr: false, alias: true)
-		if base !is types.Struct && base !is types.Union && base !is types.Enum {
-			continue
-		}
-		ident := base.ident(ptr: false)
-		mut scope := c.facts.scope(ScopeKey.from_id(tmpl_scope_id))
-		if scope.find(ident) != none {
-			continue
-		}
-		scope.insert(ident, base)!
+		c.bake_register_binding_type(bound, call_key, tmpl_scope_id)!
 	}
+}
+
+fn (mut c Cat) bake_register_binding_type(bound types.Type, call_key ScopeKey, tmpl_scope_id string) ! {
+	base := c.facts.resolve_type(bound.with_refs(0), call_key, ptr: false, alias: true)
+	$if trace_bake ? {
+		eprintln('bake_register_binding_type: ${base.debug()} into ${tmpl_scope_id} (from ${call_key.id()})')
+	}
+	match base {
+		types.Array, types.FixedArray {
+			c.bake_register_binding_type(base.value_type, call_key, tmpl_scope_id)!
+			return
+		}
+		types.Map {
+			c.bake_register_binding_type(base.key_type, call_key, tmpl_scope_id)!
+			c.bake_register_binding_type(base.value_type, call_key, tmpl_scope_id)!
+			return
+		}
+		types.Struct, types.Union, types.Enum {}
+		else {
+			return
+		}
+	}
+	ident := base.ident(ptr: false)
+	mut scope := c.facts.scope(ScopeKey.from_id(tmpl_scope_id))
+	if scope.find(ident) != none {
+		return
+	}
+	scope.insert(ident, base)!
 }
 
 fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast.CallExpr, mut pending []PendingModify) !bool {

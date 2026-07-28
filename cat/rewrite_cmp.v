@@ -196,7 +196,8 @@ fn (mut c Cat) rewrite_cmp_infix(mut code_ast ast.AST, expr_id ast.ExprId, expr 
 		)
 		return
 	}
-	if resolved !is types.Struct && resolved !is types.Array && resolved !is types.FixedArray {
+	if resolved !is types.Struct && resolved !is types.Array && resolved !is types.FixedArray
+		&& resolved !is types.Map {
 		return
 	}
 	if rt := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.right)) {

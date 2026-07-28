@@ -23,6 +23,19 @@ pub fn eq(a $T, b $T) bool {
 			i = i + 1
 		}
 		return true
+	} $else $if $typeof(T).kind == TypeInfoKind.map {
+		if a.len != b.len {
+			return false
+		}
+		for k, v in a {
+			if k !in b {
+				return false
+			}
+			if !eq(v, b[k]) {
+				return false
+			}
+		}
+		return true
 	} $else {
 		return a == b
 	}
