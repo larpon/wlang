@@ -21,7 +21,6 @@ const c_w_c_vs_vm_ignore_file = [
 	'tests/vm/closure_free_var_used_twice.w',
 	'tests/cmd/wlang/println_fn_typed_var_call.w',
 	// Invalid W, not expected to transpile to C
-	'tests/cmd/wlang/errors/amp_on_struct_init_in_call.w',
 	'tests/cmd/wlang/errors/assert_non_bool.w',
 	// Works but outputs different memory addresses
 	'tests/vm/memory_malloc.w',

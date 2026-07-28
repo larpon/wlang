@@ -126,6 +126,49 @@ fn (mut c Cat) check_declared_literal(mut code_ast ast.AST, id ast.ExprId, hint 
 	c.check_literal_overflow(mut code_ast, id, hint)
 }
 
+// check_no_amp_init errors on specific `&Type{...}` heap instantiations in `id`.
+// W only supports `&Type{...}` in *some* places to avoid implicit/hard to spot heap allocations.
+fn (mut c Cat) check_no_amp_init(mut code_ast ast.AST, id ast.ExprId, recurse bool) {
+	if id == ast.c_nothing {
+		return
+	}
+	expr := code_ast.expr(id)
+	if expr is ast.PrefixExpr {
+		if expr.operator.kind == .amp && code_ast.expr(expr.right) is ast.UnionOrStructInitExpr {
+			code_ast.errors << w.make_error(.cat, '"&" only supported on identifiers',
+				pos:     expr.operator.pos()
+				details: w.Details{
+					text: 'Use `instance := &Type{}; func(instance)` instead of `func(&Type{})`'
+				}
+			)
+			return
+		}
+	}
+	if !recurse {
+		return
+	}
+	match expr {
+		ast.InfixExpr {
+			c.check_no_amp_init(mut code_ast, expr.left, recurse)
+			c.check_no_amp_init(mut code_ast, expr.right, recurse)
+		}
+		ast.PrefixExpr {
+			c.check_no_amp_init(mut code_ast, expr.right, recurse)
+		}
+		ast.GroupExpr, ast.CastExpr {
+			c.check_no_amp_init(mut code_ast, expr.expr, recurse)
+		}
+		ast.IndexExpr {
+			c.check_no_amp_init(mut code_ast, expr.left, recurse)
+			c.check_no_amp_init(mut code_ast, expr.index, recurse)
+		}
+		ast.MemberExpr {
+			c.check_no_amp_init(mut code_ast, expr.left, recurse)
+		}
+		else {}
+	}
+}
+
 fn (mut c Cat) check_body(mut code_ast ast.AST, body []ast.StmtId) {
 	for stmt_id in body {
 		c.check_stmt(mut code_ast, stmt_id)
@@ -155,6 +198,8 @@ fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) {
 			}
 		}
 		ast.ForStmt {
+			c.check_no_amp_init(mut code_ast, stmt.cond, true)
+			c.check_no_amp_init(mut code_ast, stmt.incr, true)
 			c.checker.lexical_push()
 			if stmt.ident != '' {
 				c.checker.lexical_add(stmt.ident)
@@ -388,6 +433,10 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 			}
 		}
 		ast.IfExpr {
+			c.check_no_amp_init(mut code_ast, expr.cond, true)
+			for elseif in expr.elseif {
+				c.check_no_amp_init(mut code_ast, elseif.cond, true)
+			}
 			if expr.is_expr && expr.else == ast.c_nothing && !expr.is_match() {
 				code_ast.errors << w.make_error(.cat, '`if` expression must have an `else` branch',
 					pos: expr.pos
@@ -429,17 +478,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 			c.promote_float_call_args(mut code_ast, expr)
 			c.check_call_arg_literals(mut code_ast, expr)
 			for arg_id in expr.args {
-				arg := code_ast.expr(arg_id)
-				if arg is ast.PrefixExpr && arg.operator.kind == .amp {
-					if code_ast.expr(arg.right) is ast.UnionOrStructInitExpr {
-						code_ast.errors << w.make_error(.cat, '"&" only supported on identifiers',
-							pos:     arg.operator.pos()
-							details: w.Details{
-								text: 'Use `instance := &Type{}; func(instance)` instead of `func(&Type{})`'
-							}
-						)
-					}
-				}
+				c.check_no_amp_init(mut code_ast, arg_id, false)
 				c.check_expr(mut code_ast, arg_id)
 			}
 			if expr.or_block != ast.c_nothing {
