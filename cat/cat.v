@@ -74,6 +74,7 @@ mut:
 	str_demanded    map[string]bool         // key: type ident -> module `str()` is generated for key
 	pub_decls       map[string]bool         // key: decl `<scope_id>.<ident>` -> is_pub (`$foreign` always `false`)
 	pub_scanned     map[string]bool         // key: module scope_id -> top level decls already scanned
+	op_method_decls map[string]w.Pos        // key: `<scope_id>.<Type>.<operator>` -> first decl position
 	poly_templates  map[string]PolyTemplate // key: template decl `<scope_id>.<ident>` -> extracted `$T` fn template
 	poly_types      map[string]PolyType     // key: decl `<scope_id>.<ident>` -> extracted `.<...>` struct/union/enum template
 	poly_instances  map[string]PolyInstance // key: (mangled) instance ident (e.g. `Box_int`) -> its template fqi + args

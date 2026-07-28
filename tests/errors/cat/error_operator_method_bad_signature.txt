@@ -1,0 +1,5 @@
+error_operator_method_bad_signature.w:5:1: error: operator method `==` must be declared as `fn (a &Point) == (b &Point) bool`
+
+
+fn (a &Point) == (b &Point) int {
+~~

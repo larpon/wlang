@@ -794,7 +794,9 @@ fn (mut p Parser) fn_expr_starts_method_receiver() bool {
 	}
 	tok, idx = p.peek_over(1, idx)
 	// NOTE: keywords are valid method names (e.g. `match`), except `fn`...
-	if tok.kind != .ident && !(tok.kind.is_keyword() && tok.kind != .key_fn) {
+	// Comparison operators are valid method names (`fn (a &Foo) == (b &Foo) bool`).
+	if tok.kind != .ident && !tok.kind.is_cmp_operator() && !tok.kind.is_arith_operator()
+		&& !(tok.kind.is_keyword() && tok.kind != .key_fn) {
 		return false
 	}
 	tok, _ = p.peek_over(1, idx)
@@ -953,6 +955,12 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		}
 	}
 
+	if is_method && p.cur().kind.is_arith_operator() && p.peek(1).kind == .lpar {
+		return p.error_expr('operator method `${p.cur().lexeme}` is not supported, only comparison operators (`==`, `!=`, `<`, `<=`, `>`, `>=`) can be method names',
+			pos: p.cur().pos()
+		)
+	}
+
 	if p.state.decl_stack.len == 0 {
 		// NOTE: This accounts for when parsing inline anonymous functions like:
 		// `thrice(fn (a int) { println(a) })`
@@ -972,6 +980,10 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		// NOTE: allow keyword as method name (e.g. `match`)
 		name := p.cur().lexeme
 		p.next() // consume keyword
+		name
+	} else if is_method && p.cur().kind.is_cmp_operator() && p.peek(1).kind == .lpar {
+		name := p.cur().lexeme
+		p.next() // consume operator
 		name
 	} else {
 		is_anonymous = true

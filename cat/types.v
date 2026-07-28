@@ -860,6 +860,47 @@ fn (mut c Cat) check_alias_method_shadow(mut code_ast ast.AST, stmt ast.DeclStmt
 	return false
 }
 
+// check_op_method checks signatures and duplicate operator ("overload") methods (for `==`, `!=`, `<`, `<=`, `>`, `>=`).
+fn (mut c Cat) check_op_method(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr ast.FnExpr, target_scope_key ScopeKey, receiver_base_ident string) bool {
+	op_key := '${target_scope_key.id()}.${stmt.ident}'
+	if first_pos := c.op_method_decls[op_key] {
+		if first_pos != stmt.pos {
+			c.error_type(mut code_ast, 'duplicate operator method `${stmt.ident}` for `${receiver_base_ident}`',
+				pos:     stmt.pos
+				details: w.Details{
+					text: 'value and reference receivers share one method entry, declare only one `${stmt.ident}` per type'
+				}
+			)
+			return false
+		}
+	} else {
+		c.op_method_decls[op_key] = stmt.pos
+	}
+	receiver_type := fn_expr.params[0].type
+	mut sig_ok := fn_expr.params.len == 2 && receiver_type.refs() == 1
+	if sig_ok {
+		param_type := fn_expr.params[1].type
+		sig_ok = param_type.refs() == 1 && param_type.ident(ptr: false) == receiver_type.ident(
+			ptr: false
+		)
+	}
+	if sig_ok {
+		sig_ok = false
+		if rt := fn_expr.return_type {
+			if rt is types.Primitive {
+				sig_ok = rt.refs == 0 && rt.type == .bool
+			}
+		}
+	}
+	if !sig_ok {
+		c.error_type(mut code_ast, 'operator method `${stmt.ident}` must be declared as `fn (a &${receiver_base_ident}) ${stmt.ident} (b &${receiver_base_ident}) bool`',
+			pos: stmt.pos
+		)
+		return false
+	}
+	return true
+}
+
 // register_fn_expr registers a single `fn` (or method) declaration's signature.
 fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr ast.FnExpr) ! {
 	scope_key := ScopeKey.from_id(stmt.scope_id)
@@ -909,6 +950,11 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 		}
 	} else {
 		scope_key
+	}
+	if fn_expr.is_method && stmt.ident in w.c_op_method_idents {
+		if !c.check_op_method(mut code_ast, stmt, fn_expr, target_scope_key, receiver_base_ident) {
+			return
+		}
 	}
 	if c.facts.scope(target_scope_key).find(stmt.ident) != none {
 		return

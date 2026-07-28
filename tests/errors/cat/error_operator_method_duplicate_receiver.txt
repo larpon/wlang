@@ -1,0 +1,7 @@
+error_operator_method_duplicate_receiver.w:9:1: error: duplicate operator method `==` for `Point`
+
+
+fn (a Point) == (b Point) bool {
+~~
+details:
+value and reference receivers share one method entry, declare only one `==` per type

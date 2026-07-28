@@ -153,7 +153,27 @@ fn c_field(ident string) string {
 	return bare
 }
 
-fn mangle(prefix string, s string) string {
+const c_op_mangle_words = {
+	'==': '__op_eq'
+	'!=': '__op_ne'
+	'<':  '__op_lt'
+	'<=': '__op_le'
+	'>':  '__op_gt'
+	'>=': '__op_ge'
+}
+
+fn mangle_op_segments(s string) string {
+	mut parts := s.split('.')
+	for i, part in parts {
+		if word := c_op_mangle_words[part] {
+			parts[i] = word
+		}
+	}
+	return parts.join('.')
+}
+
+fn mangle(prefix string, s_in string) string {
+	s := if s_in.contains_any('=!<>') { mangle_op_segments(s_in) } else { s_in }
 	mut out := []u8{cap: s.len + prefix.len}
 	for c in prefix {
 		out << c

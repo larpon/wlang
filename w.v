@@ -73,6 +73,8 @@ pub const c_fmt_str_fn = '__fmt_str'
 pub const c_fmt_f64_fn = '__fmt_f64'
 pub const c_fmt_f64_exp_fn = '__fmt_f64_exp'
 
+pub const c_op_method_idents = ['==', '!=', '<', '<=', '>', '>=']! // valid operator ("overload") method names (e.g. `fn (a &Foo) == (b &Foo) bool`)
+
 pub const c_attr_params = 'params' // `@[params]` attribute on struct/union declarations
 
 pub const c_attr_foreign = 'foreign' // `@[foreign: <lib>]` attribute on struct/union/enum for external C type

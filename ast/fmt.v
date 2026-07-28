@@ -1372,7 +1372,15 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				receiver = ' (${recv.ident} ${f.type(a, recv.type)})'
 			}
 
-			ident := if e.ident != '' && !e.is_anonymous { ' ${e.ident}' } else { '' }
+			ident := if e.ident != '' && !e.is_anonymous {
+				if e.ident in w.c_op_method_idents {
+					' ${e.ident} '
+				} else {
+					' ${e.ident}'
+				}
+			} else {
+				''
+			}
 
 			mut captures := ''
 			if e.captures.len > 0 {
