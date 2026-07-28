@@ -582,6 +582,17 @@ pub fn is_complex_type_ident(ident string) bool {
 	return ident in c_builtin_complex_types
 }
 
+// is_type_scope_ident returns `true` if `ident` is a type scope (`<scope>.<Type>`)
+pub fn is_type_scope_ident(ident string) bool {
+	if ident == '' {
+		return false
+	}
+	if ident[0] == `[` || ident.starts_with('#[') {
+		return true
+	}
+	return is_type_ident(ident) || is_primitive_type_ident(ident)
+}
+
 pub fn is_builtin_type_ident(ident string) bool {
 	return is_primitive_type_ident(ident) || is_complex_type_ident(ident)
 }

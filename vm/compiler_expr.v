@@ -274,6 +274,9 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						if stmt.ident == var_ident {
 							value_expr := c.ast.expr(stmt.value)
 							if value_expr is ast.FnExpr {
+								if value_expr.is_method {
+									continue
+								}
 								if value_expr.foreign == none {
 									// The ident refers to a top level fn decl in the AST - compile it...
 									c.expr(stmt.value)
@@ -1290,7 +1293,8 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 	nc.init(.function)
 	nc.cur_return_type = expr.return_type
 
-	nc.define_var(expr.ident, scope: .function, is_const: true)
+	self_ident := if expr.is_method { expr.scope_id() } else { expr.ident }
+	nc.define_var(self_ident, scope: .function, is_const: true)
 	for param in expr.params {
 		// eprintln('compiler (${ptr_str(c)}) transferring ${expr.captures.len} params')
 		nc.define_var(param.ident, is_const: true)

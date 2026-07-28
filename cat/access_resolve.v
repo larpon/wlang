@@ -776,7 +776,7 @@ fn (mut c Cat) record_call(mut code_ast ast.AST, id ast.ExprId, expr ast.CallExp
 	key := ScopeKey.from_id(expr.scope_id)
 	match callee {
 		ast.IdentExpr {
-			type_opt, scope := c.facts.find_type(callee.value, key)
+			type_opt, scope := c.facts.find_type(callee.value, key, skip_type_scopes: true)
 			if t := type_opt {
 				if t is types.FnType {
 					target := '${scope.name}.${callee.value}'

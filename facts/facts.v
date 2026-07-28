@@ -451,9 +451,10 @@ pub fn (mut f Facts) find_scope(key ScopeKey) ?&Scope {
 @[params]
 pub struct FindConfig {
 pub:
-	refs          bool
-	var_refs      bool = true
-	module_scopes bool
+	refs             bool
+	var_refs         bool = true
+	module_scopes    bool
+	skip_type_scopes bool // skip `<scope>.<Type>` scopes (the ones containing e.g. struct fields and methods)
 }
 
 pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?types.Object, &Scope) {
@@ -484,6 +485,10 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 				eprintln('> facts(find) did not find "${ident}"')
 			}
 		}
+	}
+	if config.skip_type_scopes && k_len > 1 && w.is_type_scope_ident(k.s[k_len - 1]) {
+		k.pop()
+		return f.find_object(ident, k, config)
 	}
 	if k_len > 0 {
 		end := k.s[k_len - 1]

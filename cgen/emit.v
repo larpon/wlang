@@ -226,6 +226,9 @@ fn (g &Gen) promote_ref_param_type(t types.Type) types.Type {
 fn (g &Gen) resolve_fn_key(ident string, scope_id string) ?string {
 	parts := scope_id.split('.')
 	for i := parts.len; i >= 1; i-- {
+		if i < parts.len && w.is_type_scope_ident(parts[i - 1]) {
+			continue
+		}
 		cand := '${parts[..i].join('.')}.${ident}'
 		if g.fn_keys[cand] {
 			return cand
