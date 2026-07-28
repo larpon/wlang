@@ -210,17 +210,17 @@ fn init() {
 }
 
 // is_keyword returns `true` if `k` is a keyword kind.
-pub fn (k &Kind) is_keyword() bool {
+pub fn (k Kind) is_keyword() bool {
 	return u16(k) > u16(Kind.keywords_begin) && u16(k) < u16(Kind.keywords_end)
 }
 
 // is_cmp_operator returns `true` if `k` is a comparison operator kind (`==`, `!=`, `<`, `<=`, `>`, `>=`).
-pub fn (k &Kind) is_cmp_operator() bool {
+pub fn (k Kind) is_cmp_operator() bool {
 	return k in [.eq, .ne, .lt, .le, .gt, .ge]!
 }
 
 // is_arith_operator returns `true` if `k` is an arithmetic operator kind (`+`, `-`, `*`, `/`, `%`).
-pub fn (k &Kind) is_arith_operator() bool {
+pub fn (k Kind) is_arith_operator() bool {
 	return k in [.plus, .dash, .star, .slash, .mod]!
 }
 
