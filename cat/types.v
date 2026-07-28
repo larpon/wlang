@@ -1635,6 +1635,10 @@ fn (c &Cat) find_struct_decl(code_ast &ast.AST, s types.Struct, from_key ScopeKe
 		}
 	}
 	for _, mod_ast in c.facts.modules {
+		if mod_ast.scope_id == code_ast.scope_id {
+			// Skip self
+			continue
+		}
 		for stmt_id in mod_ast.body {
 			stmt := mod_ast.stmt(stmt_id)
 			if stmt is ast.UnionOrStructDeclStmt && stmt.ident == s.ident

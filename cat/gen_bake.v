@@ -198,6 +198,22 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 	}
 }
 
+// bake_register_binding_types registers the *types* of struct/union/enum from a module.
+fn (mut c Cat) bake_register_binding_types(bindings map[string]types.Type, call_key ScopeKey, tmpl_scope_id string) ! {
+	for _, bound in bindings {
+		base := c.facts.resolve_type(bound.with_refs(0), call_key, ptr: false, alias: true)
+		if base !is types.Struct && base !is types.Union && base !is types.Enum {
+			continue
+		}
+		ident := base.ident(ptr: false)
+		mut scope := c.facts.scope(ScopeKey.from_id(tmpl_scope_id))
+		if scope.find(ident) != none {
+			continue
+		}
+		scope.insert(ident, base)!
+	}
+}
+
 fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast.CallExpr, mut pending []PendingModify) !bool {
 	fqi := c.bake_find_template(code_ast, call) or { return false }
 	tmpl := c.poly_templates[fqi] or { return false }
@@ -298,6 +314,7 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 				c.bake_resolve_comptime_stmt(mut code_ast, modify_id, tinfos)!
 			}
 		} else {
+			c.bake_register_binding_types(bindings, call_key, tmpl.scope_id)!
 			ast_alias = c.facts.module_alias_for(tmpl.origin_id) or {
 				return error('cannot find the module AST owning polymorphic function "${fqi}"')
 			}

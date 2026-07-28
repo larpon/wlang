@@ -147,6 +147,11 @@ fn (c &Cat) typeinfo_from_decl_ident(code_ast &ast.AST, ident string, visited []
 			return c.typeinfo_from_decl(&mod_ast, stmt_id, visited)
 		}
 	}
+	if c.program_ast != unsafe { nil } && c.program_ast != code_ast {
+		if stmt_id := typeinfo_find_decl_id(c.program_ast, plain) {
+			return c.typeinfo_from_decl(c.program_ast, stmt_id, visited)
+		}
+	}
 	return error('unknown type "${ident}", type introspection supports primitives, `string` and declared struct/union/enum/alias types')
 }
 

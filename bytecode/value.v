@@ -1019,6 +1019,10 @@ pub fn (v Value) eq(a Value) Value {
 		else {}
 	}
 	if v.is_comparable_number() && a.is_comparable_number() {
+		if v.is_float() || a.is_float() {
+			// NOTE: IEEE: `NaN != NaN` (`numeric_cmp` reports unordered as 0/equal)
+			return make_value(numeric_to_f64(v) == numeric_to_f64(a))
+		}
 		return make_value(numeric_cmp(v, a) == 0)
 	}
 	return make_value(false)
