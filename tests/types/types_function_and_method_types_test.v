@@ -261,7 +261,7 @@ fn test_method_types() {
 	}
 
 	code_and_expected := {
-		'struct St1f{ f1 int }; fn f1(a f64) St1f { return St1f{} }; s := f1()': [
+		'struct St1f{ f1 int }; fn f1(a f64) St1f { return St1f{} }; s := f1(1.0)': [
 			asserts.make_type_check(scope_search, 'f1', scope_defined, type_fn_1_params_1_return_struct),
 			asserts.make_var_type_check(scope_search, 's', scope_defined, type_st_with_1_field,
 				hints: w.Hints.zero()

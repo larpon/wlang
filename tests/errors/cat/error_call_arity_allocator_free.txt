@@ -1,0 +1,4 @@
+error_call_arity_allocator_free.w:7:12: error: `free` expects 1 argument(s), got 0
+1
+	alloc.free() // <- takes an argument
+           ~

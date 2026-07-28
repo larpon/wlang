@@ -1,0 +1,4 @@
+error_call_arity_fn.w:6:5: error: `put` expects 1 argument(s), got 0
+{
+	put()
+    ~

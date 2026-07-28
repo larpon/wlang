@@ -476,6 +476,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 			}
 			c.check_expr(mut code_ast, expr.callee)
 			c.promote_float_call_args(mut code_ast, expr)
+			c.check_call_arity(mut code_ast, expr)
 			c.check_call_arg_literals(mut code_ast, expr)
 			for arg_id in expr.args {
 				c.check_no_amp_init(mut code_ast, arg_id, false)
@@ -1070,6 +1071,49 @@ fn (mut c Cat) check_init_field_literals(mut code_ast ast.AST, expr ast.UnionOrS
 		c.check_literal_overflow(mut code_ast, kv.value, c.facts.resolve_type(field_type,
 			scope_key))
 	}
+}
+
+// check_call_arity checks call arguments
+fn (mut c Cat) check_call_arity(mut code_ast ast.AST, expr ast.CallExpr) {
+	fn_type := c.resolve_call_fn_type(code_ast, expr) or { return }
+	key := ScopeKey.from_id(expr.scope_id)
+	mut min := fn_type.params.len
+	mut unlimited := false
+	if fn_type.params.any(it.is_variadic) {
+		min--
+		unlimited = true
+	}
+	if fn_type.params.len > 0
+		&& c.is_optional_trailing_param(code_ast, fn_type.params.last().type, key) {
+		min--
+	}
+	max := fn_type.params.len
+	got := expr.args.len
+	if got >= min && (unlimited || got <= max) {
+		return
+	}
+	// the receiver in `args[0]` is not, as such, a user written argument...
+	callee := code_ast.expr(expr.callee)
+	mut recv := 0
+	if expr.is_receiver_injected {
+		recv = 1
+	} else if callee is ast.MemberExpr && got > 0 && expr.args[0] == callee.left {
+		recv = 1
+	}
+	name := match callee {
+		ast.IdentExpr { callee.value }
+		ast.MemberExpr { callee.ident }
+		else { 'fn' }
+	}
+	mut expects := '${min - recv}'
+	if unlimited {
+		expects = 'at least ${min - recv}'
+	} else if max != min {
+		expects = '${min - recv} to ${max - recv}'
+	}
+	c.error_type(mut code_ast, '`${name}` expects ${expects} argument(s), got ${got - recv}',
+		pos: expr.pos
+	)
 }
 
 // check_call_arg_literals appends a `.cat` error for call arguments that is a literal out of range for the parameter's type.
