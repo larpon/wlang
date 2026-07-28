@@ -957,6 +957,8 @@ fn (mut c Cat) bake_resolve_comptime_stmt(mut code_ast ast.AST, stmt_id ast.Stmt
 		ast.CompTimeStmt {
 			if stmt.ident == .for {
 				c.bake_resolve_comptime_for(mut code_ast, stmt_id, stmt, tinfos)!
+			} else if stmt.ident == .if {
+				c.bake_resolve_comptime_if(mut code_ast, stmt_id, stmt, tinfos)!
 			} else {
 				c.bake_resolve_comptime_stmt(mut code_ast, stmt.stmt, tinfos)!
 			}
@@ -999,6 +1001,65 @@ fn (mut c Cat) bake_resolve_comptime_for(mut code_ast ast.AST, stmt_id ast.StmtI
 			pos: stmt.pos
 		})
 	}
+}
+
+// bake_resolve_comptime_if evaluates a `$if` in a template body
+fn (mut c Cat) bake_resolve_comptime_if(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.CompTimeStmt, tinfos map[string]TInfo) ! {
+	expr_stmt := code_ast.stmt(stmt.stmt)
+	if expr_stmt !is ast.ExprStmt {
+		return error('`\$if` expects an if statement, got ${expr_stmt.type_name()}')
+	}
+	if_any := code_ast.expr((expr_stmt as ast.ExprStmt).expr)
+	if if_any !is ast.IfExpr {
+		return error('`\$if` expects an if statement, got ${if_any.type_name()}')
+	}
+	if_expr := if_any as ast.IfExpr
+	c.bake_eval_cond(mut code_ast, if_expr.cond, tinfos)!
+	for ei in if_expr.elseif {
+		c.bake_eval_cond(mut code_ast, ei.cond, tinfos)!
+	}
+	c.facts.stats.comptime.if_stmt--
+	body_ids := c.comptime_if(mut code_ast, stmt)!
+	for bid in body_ids {
+		c.bake_resolve_comptime_stmt(mut code_ast, bid, tinfos)!
+	}
+	if body_ids.len > 0 {
+		code_ast.set_stmt(stmt_id, ast.BlockStmt{
+			pos:       stmt.pos
+			body:      body_ids
+			is_scoped: false
+			scope_id:  '${w.c_unused_scope_id} (.if bake)'
+		})
+	} else {
+		code_ast.set_stmt(stmt_id, ast.SemicolonStmt{
+			pos: stmt.pos
+		})
+	}
+}
+
+// bake_eval_cond resolves `$typeof`/`$sizeof`
+fn (mut c Cat) bake_eval_cond(mut code_ast ast.AST, cond ast.ExprId, tinfos map[string]TInfo) ! {
+	c.bake_resolve_comptime_expr(mut code_ast, cond, tinfos)!
+	c.comptime_resolve_const_expr_at(mut code_ast, cond)
+	if code_ast.expr(cond) is ast.BasicLitExpr {
+		return
+	}
+	pos := code_ast.expr(cond).pos_bug()
+	mut result := false
+	if c.program_ast != unsafe { nil } && code_ast.scope_id != c.program_ast.scope_id {
+		mut prog := c.program_ast
+		prog_cond := prog.copy_expr_from(&code_ast, cond)
+		result = c.comptime_if_eval_condition(mut prog, prog_cond)!
+		prog.delete_expr(prog_cond)
+	} else {
+		result = c.comptime_if_eval_condition(mut code_ast, cond)!
+	}
+	c.facts.stats.minus(stats(&code_ast, ast.Node(cond)))
+	code_ast.set_expr(cond, ast.BasicLitExpr{
+		pos:   pos
+		kind:  .bool
+		value: if result { 'true' } else { 'false' }
+	})
 }
 
 fn bake_comptime_operand_ident(code_ast &ast.AST, expr ast.CompTimeExpr) string {

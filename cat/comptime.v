@@ -1257,6 +1257,8 @@ fn (mut c Cat) comptime_rewrite_missing_define_at(mut code_ast ast.AST, expr_id 
 // comptime_if_eval_condition evaluates a compile-time `$if` expression's condition (in a temporary VM) and returns the (boolean) result.
 // comptime_if_eval_condition use `c.eval.body` for any "local" stmts that should be prepended to the final list of statements executed.
 fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId) !bool {
+	// Resolve `$typeof(...)`/`$sizeof(...)`
+	c.bake_resolve_comptime_expr(mut code_ast, cond, map[string]TInfo{})!
 	// Resolve `@os.*`, `@arch.*`, `@d.*`, `@code.*`, etc.
 	// FIXME: A missing `@d.*` define currently relies on a hack `ErrorExpr` that gets turned into `false`...
 	c.comptime_resolve_const_expr_at(mut code_ast, cond)
@@ -1313,9 +1315,21 @@ fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId)
 	for body_stmt_id in c.eval.body {
 		run_body << body_stmt_id
 	}
-	run_body << code_ast.make_stmt(ast.ExprStmt{
+	cond_stmt := code_ast.make_stmt(ast.ExprStmt{
 		expr: cond
 	})
+	// body/main rewrite stage has not run at this point
+	mut cond_stmts := [cond_stmt]
+	saved_rewrite := c.rewrite
+	c.rewrite.in_passes = true
+	c.rewrite.is_comptime_compile = true
+	c.rewrite_array_stmts(mut code_ast, mut cond_stmts, bc.c_sizeof_value)
+	c.rewrite = saved_rewrite
+	run_body << cond_stmts
+	if cond_stmts.len > 1 && c.facts.code.has_context {
+		ctx_stmt := c.make_context_init_stmt(mut code_ast, code_ast.scope_id)
+		run_body.insert(0, ctx_stmt)
+	}
 	code_ast.body = run_body
 	defer {
 		code_ast.body = orig_body
@@ -1346,7 +1360,7 @@ fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId)
 	}
 	value := v.stack_last_popped()
 	if value.type != .bool {
-		return error('(${@FILE_LINE}) resulting value of comptime `\$if` condition is not a bool')
+		return error('(${@FILE_LINE}) resulting value of comptime `\$if` condition is not a bool, got ${value.type_name()}: ${value.literal()}')
 	}
 	return value.as_bool()
 }
