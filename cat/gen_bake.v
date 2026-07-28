@@ -4,7 +4,7 @@ module cat
 
 import w
 import w.ast
-import w.facts as _ { ScopeKey }
+import w.facts as _ { ScopeKey, Stats }
 import w.types
 
 const c_max_bake_passes = 100
@@ -1098,28 +1098,32 @@ fn (mut c Cat) bake_eval_cond(mut code_ast ast.AST, cond ast.ExprId, tinfos map[
 			c.comptime_rewritten_modules.delete(marked_alias)
 		}
 	}
+
+	saved_stats := c.facts.stats
+	c.facts.stats = Stats{}
+	mut eval_err := ''
 	mut result := false
 	if c.program_ast != unsafe { nil } && code_ast.scope_id != c.program_ast.scope_id {
 		mut prog := c.program_ast
 		prog_cond := prog.copy_expr_from(&code_ast, cond)
 		c.facts.stats.add(stats(prog, ast.Node(prog_cond)))
-		saved_body := prog.body
-		prog.body = bake_filter_eval_body(prog, prog.body)
-		result = c.comptime_if_eval_condition(mut prog, prog_cond) or {
-			prog.body = saved_body
-			c.comptime_delete_expr(mut prog, prog_cond)
-			return err
+		result = c.bake_eval_on(mut prog, prog_cond) or {
+			eval_err = err.msg()
+			false
 		}
-		prog.body = saved_body
 		c.comptime_delete_expr(mut prog, prog_cond)
 	} else {
-		saved_body := code_ast.body
-		code_ast.body = bake_filter_eval_body(&code_ast, code_ast.body)
-		result = c.comptime_if_eval_condition(mut code_ast, cond) or {
-			code_ast.body = saved_body
-			return err
+		cond_copy := code_ast.copy_expr_from(&code_ast, cond)
+		c.facts.stats.add(stats(&code_ast, ast.Node(cond_copy)))
+		result = c.bake_eval_on(mut code_ast, cond_copy) or {
+			eval_err = err.msg()
+			false
 		}
-		code_ast.body = saved_body
+		c.comptime_delete_expr(mut code_ast, cond_copy)
+	}
+	c.facts.stats = saved_stats
+	if eval_err != '' {
+		return error(eval_err)
 	}
 	c.facts.stats.minus(stats(&code_ast, ast.Node(cond)))
 	code_ast.set_expr(cond, ast.BasicLitExpr{
@@ -1129,12 +1133,43 @@ fn (mut c Cat) bake_eval_cond(mut code_ast ast.AST, cond ast.ExprId, tinfos map[
 	})
 }
 
+fn (mut c Cat) bake_eval_on(mut target ast.AST, cond ast.ExprId) !bool {
+	mut eval_body := []ast.StmtId{cap: target.body.len}
+	for sid in bake_filter_eval_body(&target, target.body) {
+		cid := target.copy_stmt_from(&target, sid)
+		c.facts.stats.add(stats(&target, ast.Node(cid)))
+		eval_body << cid
+	}
+	saved_body := target.body
+	target.body = eval_body
+	result := c.comptime_if_eval_condition(mut target, cond) or {
+		target.body = saved_body
+		for cid in eval_body {
+			c.comptime_delete_stmt(mut target, cid)
+		}
+		return err
+	}
+	target.body = saved_body
+	for cid in eval_body {
+		c.comptime_delete_stmt(mut target, cid)
+	}
+	return result
+}
+
 fn bake_filter_eval_body(code_ast &ast.AST, body []ast.StmtId) []ast.StmtId {
 	mut out := []ast.StmtId{cap: body.len}
 	for sid in body {
 		s := code_ast.stmt(sid)
-		if s is ast.DeclStmt && code_ast.expr(s.value) is ast.FnExpr {
-			continue
+		match s {
+			ast.DeclStmt {
+				if code_ast.expr(s.value) is ast.FnExpr {
+					continue
+				}
+			}
+			ast.UnionOrStructDeclStmt, ast.EnumDeclStmt, ast.AliasDeclStmt, ast.ImportStmt {}
+			else {
+				continue
+			}
 		}
 		out << sid
 	}

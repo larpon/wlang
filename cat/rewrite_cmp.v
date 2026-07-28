@@ -183,7 +183,7 @@ fn (mut c Cat) rewrite_cmp_expr(mut code_ast ast.AST, expr_id ast.ExprId, scope_
 fn (mut c Cat) rewrite_cmp_infix(mut code_ast ast.AST, expr_id ast.ExprId, expr ast.InfixExpr, scope_id string, mut prefix []ast.StmtId) {
 	key := ScopeKey.from_id(scope_id)
 	lt := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.left)) or { return }
-	resolved := c.facts.resolve_type(lt, key, ptr: false, alias: true)
+	resolved := c.facts.resolve_type(lt, key, ptr: false, alias: true).default_type()
 	if resolved.is_ref() {
 		// pointers compare by address
 		return
@@ -196,7 +196,7 @@ fn (mut c Cat) rewrite_cmp_infix(mut code_ast ast.AST, expr_id ast.ExprId, expr 
 		)
 		return
 	}
-	if resolved !is types.Struct {
+	if resolved !is types.Struct && resolved !is types.Array && resolved !is types.FixedArray {
 		return
 	}
 	if rt := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.right)) {
@@ -238,14 +238,12 @@ fn (mut c Cat) rewrite_cmp_infix(mut code_ast ast.AST, expr_id ast.ExprId, expr 
 		)
 		return
 	}
-	lref := c.cmp_operand_ref(mut code_ast, expr.left, resolved, scope_id, mut prefix)
-	rref := c.cmp_operand_ref(mut code_ast, expr.right, resolved, scope_id, mut prefix)
 	callee := ast_member(mut code_ast, ast_ident(mut code_ast, w.c_cmp_module, scope_id,
 		pos), w.c_cmp_eq_fn, scope_id, pos)
 	call := ast.CallExpr{
 		pos:      pos
 		callee:   callee
-		args:     [lref, rref]
+		args:     [expr.left, expr.right]
 		scope_id: scope_id
 	}
 	if op == '==' {
@@ -270,15 +268,4 @@ fn (mut c Cat) cmp_operand_ident(mut code_ast ast.AST, opnd ast.ExprId, t types.
 	prefix << ast_decl(mut code_ast, tmp, opnd, scope_id, pos)
 	c.upsert_var(scope_id, tmp, t) or { c.error_type(mut code_ast, err.msg(), pos: pos) }
 	return tmp
-}
-
-// cmp_operand_ref returns `&<operand>`
-fn (mut c Cat) cmp_operand_ref(mut code_ast ast.AST, opnd ast.ExprId, t types.Type, scope_id string, mut prefix []ast.StmtId) ast.ExprId {
-	o := code_ast.expr(opnd)
-	pos := o.pos_bug()
-	if o is ast.IdentExpr {
-		return ast_addr_of(mut code_ast, opnd, pos)
-	}
-	ident := c.cmp_operand_ident(mut code_ast, opnd, t, scope_id, mut prefix)
-	return ast_addr_of(mut code_ast, ast_ident(mut code_ast, ident, scope_id, pos), pos)
 }
