@@ -1,0 +1,6 @@
+error_cmp_type_mismatch.w:12:11: error: `Foo` does not compare to `Bar`
+}
+	assert f == b
+          ~~
+details:
+both operands of `==` must be of the same type

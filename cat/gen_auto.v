@@ -7,6 +7,10 @@ import w.ast
 
 fn (mut c Cat) generate_auto_methods(mut code_ast ast.AST) ! {
 	c.collect_user_op_methods(code_ast)
+	c.rewrite_cmp_exprs(mut code_ast)
+	if code_ast.has_errors() {
+		return
+	}
 	c.generate_enum_cast_fns(mut code_ast)!
 	if code_ast.has_errors() {
 		return

@@ -86,6 +86,10 @@ pub const c_attr_w_allocator_bootstrap = 'w_allocator_bootstrap' // `@[w_allocat
 
 pub const c_mem_module = 'mem' // `mem` module ident
 
+pub const c_cmp_module = 'cmp' // `cmp` module ident
+
+pub const c_cmp_eq_fn = 'eq' // `cmp.eq` compare (poly) fn ident
+
 pub const c_mem_scope_id = '${c_global_ident}.${c_mem_module}' // scope path `mem` module
 
 pub const c_allocator_ident = 'Allocator' // `mem.Allocator` struct ident

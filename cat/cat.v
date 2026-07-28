@@ -94,6 +94,7 @@ mut:
 	desugar_counter        int  // counter to avoid collisions with e.g. temp vars written in array and map desugaring
 	heap_counter           int  // counter to avoid collisions with temp vars written in heap struct init desugaring
 	in_allocator_bootstrap bool // inside a `@[w_allocator_bootstrap]` fn body (heap desugar)
+	cmp_rewritten          bool // a comparison was rewritten
 }
 
 fn (mut c Cat) push_comptime_state() {
