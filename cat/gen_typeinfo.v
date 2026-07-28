@@ -559,14 +559,29 @@ fn (mut c Cat) comptime_for_unroll(mut code_ast ast.AST, stmt ast.CompTimeStmt, 
 		}
 	}
 	mut body_ids := []ast.StmtId{}
-	for item in items {
+	for i, item in items {
 		copy_id := code_ast.copy_stmt_from(&code_ast, fs.body)
+		c.comptime_for_rescope(mut code_ast, copy_id, i)
 		c.comptime_for_substitute_stmt(mut code_ast, copy_id, fs.ident, item)!
 		c.facts.stats.add(stats(&code_ast, ast.Node(copy_id)))
 		body_ids << copy_id
 	}
 	c.comptime_delete_stmt(mut code_ast, stmt.stmt)
 	return body_ids
+}
+
+// comptime_for_rescope gives a resolved `$for` body its own scope.
+fn (mut c Cat) comptime_for_rescope(mut code_ast ast.AST, copy_id ast.StmtId, index int) {
+	blk := code_ast.stmt(copy_id)
+	if blk !is ast.BlockStmt {
+		return
+	}
+	old_scope := (blk as ast.BlockStmt).scope_id
+	new_scope := '${old_scope}.__it${index}'
+	c.bake_subst_stmt(mut code_ast, copy_id, map[string]types.Type{}, old_scope, new_scope)
+	mut b := code_ast.stmt(copy_id) as ast.BlockStmt
+	b.is_scoped = true
+	code_ast.set_stmt(copy_id, b)
 }
 
 fn comptime_for_member_path(code_ast &ast.AST, expr ast.Expr, var_ident string) ?[]string {

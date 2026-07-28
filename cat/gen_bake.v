@@ -7,6 +7,9 @@ import w.ast
 import w.facts as _ { ScopeKey }
 import w.types
 
+const c_max_bake_passes = 100
+const c_max_bake_instances = 512
+
 pub struct PolyTemplate {
 pub mut:
 	ident       string
@@ -96,7 +99,15 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 		return
 	}
 	mut pending := []PendingModify{}
+	mut passes := 0
 	for {
+		passes++
+		if passes > c_max_bake_passes {
+			code_ast.errors << w.make_error(.cat, 'polymorphic instantiation did not settle after ${c_max_bake_passes} passes, a template is likely instantiating itself. For example via `fn x(a \$T) { x([a]) }`',
+				pos: w.Pos{}
+			)
+			return
+		}
 		mut changed := false
 		if c.bake_poly_types(mut code_ast)! {
 			changed = true
@@ -271,6 +282,9 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 	}
 	mut mangled := tmpl.baked[bind_key] or { '' }
 	if mangled == '' {
+		if tmpl.baked.len >= c_max_bake_instances {
+			return error('polymorphic function "${fqi}" exceeded ${c_max_bake_instances} instantiations, it is likely instantiating itself. For example via `fn x(a \$T) { x([a]) }`')
+		}
 		mangled = bake_mangle(tmpl.ident, param_order, bindings)
 		mut mut_tmpl := c.poly_templates[fqi] or { return false }
 		mut_tmpl.baked[bind_key] = mangled
@@ -1014,6 +1028,11 @@ fn (mut c Cat) bake_resolve_comptime_if(mut code_ast ast.AST, stmt_id ast.StmtId
 		return error('`\$if` expects an if statement, got ${if_any.type_name()}')
 	}
 	if_expr := if_any as ast.IfExpr
+	// $if trace_comptime ? {
+	// 	mut df := ast.Fmt{}
+	// 	eprintln('${c.wtrace.indent('>')} cat ${@FN} in ${code_ast.scope_id}: ${df.walk(code_ast,
+	// 		stmt_id)}')
+	// }
 	c.bake_eval_cond(mut code_ast, if_expr.cond, tinfos)!
 	for ei in if_expr.elseif {
 		c.bake_eval_cond(mut code_ast, ei.cond, tinfos)!
@@ -1045,14 +1064,45 @@ fn (mut c Cat) bake_eval_cond(mut code_ast ast.AST, cond ast.ExprId, tinfos map[
 		return
 	}
 	pos := code_ast.expr(cond).pos_bug()
+	// NOTE: in the middle of a bake, fn decls may call/refer unbaked template idents (or `cmp.*`)
+	// And the module being baked *into* must not be rewritten by the eval either. So we do filtering and "juggling" here
+	mut marked_alias := ''
+	if code_ast.type == .module {
+		if alias := c.facts.module_alias_for(code_ast.scope_id) {
+			c.facts.modules[alias] = code_ast
+			if alias !in c.comptime_rewritten_modules {
+				c.comptime_rewritten_modules[alias] = true
+				marked_alias = alias
+			}
+		}
+	}
+	defer {
+		if marked_alias != '' {
+			c.comptime_rewritten_modules.delete(marked_alias)
+		}
+	}
 	mut result := false
 	if c.program_ast != unsafe { nil } && code_ast.scope_id != c.program_ast.scope_id {
 		mut prog := c.program_ast
 		prog_cond := prog.copy_expr_from(&code_ast, cond)
-		result = c.comptime_if_eval_condition(mut prog, prog_cond)!
-		prog.delete_expr(prog_cond)
+		c.facts.stats.add(stats(prog, ast.Node(prog_cond)))
+		saved_body := prog.body
+		prog.body = bake_filter_eval_body(prog, prog.body)
+		result = c.comptime_if_eval_condition(mut prog, prog_cond) or {
+			prog.body = saved_body
+			c.comptime_delete_expr(mut prog, prog_cond)
+			return err
+		}
+		prog.body = saved_body
+		c.comptime_delete_expr(mut prog, prog_cond)
 	} else {
-		result = c.comptime_if_eval_condition(mut code_ast, cond)!
+		saved_body := code_ast.body
+		code_ast.body = bake_filter_eval_body(&code_ast, code_ast.body)
+		result = c.comptime_if_eval_condition(mut code_ast, cond) or {
+			code_ast.body = saved_body
+			return err
+		}
+		code_ast.body = saved_body
 	}
 	c.facts.stats.minus(stats(&code_ast, ast.Node(cond)))
 	code_ast.set_expr(cond, ast.BasicLitExpr{
@@ -1060,6 +1110,18 @@ fn (mut c Cat) bake_eval_cond(mut code_ast ast.AST, cond ast.ExprId, tinfos map[
 		kind:  .bool
 		value: if result { 'true' } else { 'false' }
 	})
+}
+
+fn bake_filter_eval_body(code_ast &ast.AST, body []ast.StmtId) []ast.StmtId {
+	mut out := []ast.StmtId{cap: body.len}
+	for sid in body {
+		s := code_ast.stmt(sid)
+		if s is ast.DeclStmt && code_ast.expr(s.value) is ast.FnExpr {
+			continue
+		}
+		out << sid
+	}
+	return out
 }
 
 fn bake_comptime_operand_ident(code_ast &ast.AST, expr ast.CompTimeExpr) string {
