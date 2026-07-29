@@ -1,4 +1,4 @@
 pub struct Pt {
-	name string
-	flag bool
+	x int
+	y int
 }

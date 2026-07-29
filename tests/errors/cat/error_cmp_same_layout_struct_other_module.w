@@ -1,4 +1,4 @@
-$import './test_modules/cmpsamemod' as cmpsamemod
+$import './test_modules/cmpothermod' as cmpothermod
 
 struct Pt {
 	x int
@@ -7,7 +7,7 @@ struct Pt {
 
 fn main() {
 	a := Pt{x: 1, y: 2}
-	b := cmpsamemod.Pt{x: 1, y: 2}
-	// same fields, but `Pt` and `cmpsamemod.Pt` are not the same type
+	b := cmpothermod.Pt{x: 1, y: 2}
+	// same fields, but `Pt` and `cmpothermod.Pt` are not the same type
 	assert a == b
 }
