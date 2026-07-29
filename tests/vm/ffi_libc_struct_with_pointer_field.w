@@ -5,16 +5,16 @@ $c libc {
 }
 
 @[typedef]
-struct c_iovec {
+struct iovec {
 	iov_base &void
 	iov_len  usize
 }
 
-fn c_writev(fd int, iov &c_iovec, iovcnt int) isize $foreign libc 'writev'
+fn c_writev(fd int, iov &iovec, iovcnt int) isize $foreign libc 'writev'
 
 fn main() {
 	line :: 'the pointer field reached libc\n'
-	iov := c_iovec{
+	iov := iovec{
 		iov_base: line.str
 		iov_len:  usize(line.len)
 	}
