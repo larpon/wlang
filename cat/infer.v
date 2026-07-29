@@ -146,8 +146,7 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 					return error('(${@FILE_LINE}) cannot dereference non-pointer type "${inner.type_name()}"')
 				}
 				.amp {
-					// `&Struct{}` / `&Union{}` heap allocates and return a pointer to the type
-					// Other types (e.g. `&Enum{}`) are forbidden
+					// `&Struct{}` / `&Union{}` / `&Enum{}` heap allocates and return a pointer to the type
 					right := code_ast.expr(expr.right)
 					if right is ast.UnionOrStructInitExpr {
 						if right.poly_args.len > 0 {
@@ -166,7 +165,8 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 							init_key) or {
 							return error('(${@FILE_LINE}) `&${right.type_ident}{}`: ${err.msg()}')
 						}
-						if type_opt is types.Struct || type_opt is types.Union {
+						if type_opt is types.Struct || type_opt is types.Union
+							|| type_opt is types.Enum {
 							return types.Type(types.TRef{
 								scope_id: scope_def.name
 								ident:    right.type_ident
@@ -176,7 +176,7 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 						if type_opt is types.Primitive {
 							return type_opt.as_type().with_refs(1)
 						}
-						return error('expected struct, union or primitive type for "${right.type_ident}" got "${type_opt.type_name().all_after_last('.')}" instead')
+						return error('expected struct, union, enum or primitive type for "${right.type_ident}" got "${type_opt.type_name().all_after_last('.')}" instead')
 					}
 					if right is ast.IdentExpr {
 						var_opt, _ := c.facts.find_var(right.value, key)

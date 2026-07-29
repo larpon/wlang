@@ -1662,6 +1662,8 @@ fn (mut c Cat) try_rewrite_heap_assign(mut code_ast ast.AST, stmt_id ast.StmtId,
 fn (mut c Cat) desugar_heap_alloc_stmts(mut code_ast ast.AST, struct_ident string, init ast.ExprId, scope_id string, pos w.Pos) ?(string, []ast.StmtId) {
 	// `&T{}` from `mem.new` could be a primitive element type...
 	is_primitive := w.is_primitive_type_ident(struct_ident)
+	mut is_enum := false
+	mut enum_first_value := i64(0)
 	mut ptr_type := types.Type(types.c_type_void)
 	if is_primitive {
 		prim := w.Type.from(struct_ident) or { return none }
@@ -1674,7 +1676,17 @@ fn (mut c Cat) desugar_heap_alloc_stmts(mut code_ast ast.AST, struct_ident strin
 				type_key = ScopeKey.from_id(init_origin.origin_scope_id)
 			}
 		}
-		_, scope_def := c.facts.find_type_or_error(struct_ident, type_key) or { return none }
+		found_type, scope_def := c.facts.find_type_or_error(struct_ident, type_key) or {
+			return none
+		}
+		resolved_type := c.facts.resolve_type(found_type, type_key, ptr: false, alias: true)
+		if resolved_type is types.Enum {
+			if resolved_type.fields.len == 0 {
+				return none
+			}
+			is_enum = true
+			enum_first_value = resolved_type.fields[0].value
+		}
 		ptr_type = types.TRef{
 			scope_id: scope_def.name
 			ident:    struct_ident
@@ -1743,6 +1755,10 @@ fn (mut c Cat) desugar_heap_alloc_stmts(mut code_ast ast.AST, struct_ident strin
 	if is_primitive {
 		assign_rhs = ast.type_default_value_expr(mut code_ast, ptr_type.with_refs(0),
 			scope_id)
+		code_ast.delete_expr(init)
+	} else if is_enum {
+		lit := ast_literal(mut code_ast, .integer, '${enum_first_value}', pos)
+		assign_rhs = ast_cast(mut code_ast, ptr_type.with_refs(0), lit, pos)
 		code_ast.delete_expr(init)
 	}
 	assign := ast_assign(mut code_ast, deref, assign_rhs, pos)

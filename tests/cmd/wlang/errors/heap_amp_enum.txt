@@ -1,5 +1,0 @@
-run_file failed:
-heap_amp_enum.w:8:7: error: (types.v:1112) expected struct, union or primitive type for "Color" got "Enum" instead
-{
-  p := &Color{}
-      ~

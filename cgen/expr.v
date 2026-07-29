@@ -281,7 +281,17 @@ fn (mut g Gen) gen_prefix(e ast.PrefixExpr) string {
 		} else {
 			'${c_ctx_var}.${c_field(w.c_allocator_field)}'
 		}
-		return '({ ${ct}* ${tmp} = (${ct}*)${alloc}(${c_ctx_var}, ${alloc_arg}, sizeof(${ct})); *${tmp} = ${g.gen_expr(e.right)}; ${tmp}; })'
+		// an enum has no fields to init so use first declared field
+		mut init_value := ''
+		if enum_name := g.enum_c_type_name(right.type_ident) {
+			field := g.enum_first_field(enum_name) or {
+				panic('(${@FILE_LINE}) enum "${enum_name}" has no fields to allocate with `&`')
+			}
+			init_value = '${mangle(c_prefix_type, enum_name)}_${field}'
+		} else {
+			init_value = g.gen_expr(e.right)
+		}
+		return '({ ${ct}* ${tmp} = (${ct}*)${alloc}(${c_ctx_var}, ${alloc_arg}, sizeof(${ct})); *${tmp} = ${init_value}; ${tmp}; })'
 	}
 	return '(${op}${g.gen_expr(e.right)})'
 }
@@ -354,6 +364,22 @@ fn (g &Gen) module_enum_field(e ast.MemberExpr) ?string {
 			resolved := g.facts.resolve_type(type_obj, key, alias: true)
 			if resolved is types.Enum && resolved.has_field(e.ident) {
 				return '${mangle(c_prefix_type, resolved.ident)}_${e.ident}'
+			}
+		}
+	}
+	return none
+}
+
+// enum_first_field returns the first declared field ident of the enum `ident`.
+fn (g &Gen) enum_first_field(ident string) ?string {
+	for ai in g.all_asts {
+		for sid in ai.body {
+			stmt := ai.stmt(sid)
+			if stmt is ast.EnumDeclStmt && stmt.ident == ident {
+				if stmt.fields.len == 0 {
+					return none
+				}
+				return stmt.fields[0].ident
 			}
 		}
 	}

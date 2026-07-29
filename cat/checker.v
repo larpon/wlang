@@ -393,14 +393,6 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 				right := code_ast.expr(expr.right)
 				if right is ast.UnionOrStructInitExpr {
 					struct_ident := right.type_ident
-					type_opt, _ := c.facts.find_type(struct_ident, ScopeKey.from_id(code_ast.scope_id))
-					if t := type_opt {
-						if t is types.Enum {
-							code_ast.errors << w.make_error(.cat, 'cannot allocate enums on the heap `${struct_ident}` with `&`',
-								pos: expr.pos.extend(right.pos)
-							)
-						}
-					}
 					if kv := right.at_allocator_field(code_ast) {
 						// leftover `@allocator:` that desugar did not reach
 						if c.backend == .vm {

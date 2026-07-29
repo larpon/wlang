@@ -1059,6 +1059,10 @@ or how much can be done at run time...')
 			c.if_expr(expr)
 		}
 		ast.CastExpr {
+			if enum_value := c.const_enum_cast_value(expr) {
+				c.emit_constant(c.memory().make_value(enum_value))
+				return
+			}
 			c.expr(expr.expr)
 			target := expr.type.unwrap_alias()
 			if target.is_ref() {
@@ -1635,4 +1639,41 @@ pub fn (mut c Compiler) if_expr(expr ast.IfExpr) {
 
 	after_else_pos := c.code_end()
 	c.patch_jumps_to(mut c.exits, exits_from, after_else_pos)
+}
+
+fn (mut c Compiler) const_enum_cast_value(expr ast.CastExpr) ?bc.Enum {
+	target := expr.type.unwrap_alias()
+	if target.is_ref() {
+		return none
+	}
+	inner := c.ast.expr(expr.expr)
+	if inner !is ast.BasicLitExpr {
+		return none
+	}
+	lit := inner as ast.BasicLitExpr
+	if lit.kind != .integer {
+		return none
+	}
+	mut resolved := target
+	if target is types.TRef {
+		resolved = c.facts().resolve_type(target, ScopeKey.from_id(target.scope_id),
+			ptr:   false
+			alias: true
+		)
+	}
+	if resolved !is types.Enum {
+		return none
+	}
+	enum_type := resolved as types.Enum
+	value := lit.value.i64()
+	for field in enum_type.fields {
+		if field.value == value {
+			return bc.Enum{
+				ident:       enum_type.ident
+				field_ident: field.ident
+				value:       field.value
+			}
+		}
+	}
+	return none
 }
