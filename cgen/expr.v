@@ -704,10 +704,12 @@ fn (mut g Gen) emit_resolved_call(key string, arg_ids []ast.ExprId) string {
 	fe := g.find_fn(key) or { return '0 /* unresolved fn ${key} */' }
 	mut name := mangle(c_prefix_fn, key)
 	mut cast := ''
+	mut from_header := false
 	if foreign := fe.foreign {
 		g.used_foreign_libs[foreign.lib] = true
 		name = if foreign.symbol != '' { foreign.symbol } else { fe.ident }
 		if g.foreign_lib_has_include(foreign.lib) {
+			from_header = true
 			if rt := fe.return_type {
 				ct := g.c_type(rt)
 				if ct != c_ty_void {
@@ -722,7 +724,13 @@ fn (mut g Gen) emit_resolved_call(key string, arg_ids []ast.ExprId) string {
 	}
 	for i, arg in arg_ids {
 		if i < fe.params.len {
-			args << g.coerce_arg(arg, g.effective_param_type(fe, i))
+			ptype := g.effective_param_type(fe, i)
+			s := g.coerce_arg(arg, ptype)
+			args << if from_header && g.resolve_type(ptype).is_ref() {
+				'(${c_ty_void}*)${s}'
+			} else {
+				s
+			}
 		} else {
 			args << g.gen_expr(arg)
 		}
