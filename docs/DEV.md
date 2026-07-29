@@ -98,6 +98,12 @@ should be fixed in `fmt`.
 * perfect nvim undo/redo system
 * plugin: syntax highlighting via treesitter
 
+### NAT punchthrough for `net`
+
+Go implementation https://github.com/smtucker/natpunch
+
+### Hot reload
+
 ## Bugs
 
 Running 2 full test-suites in parallel (2 terminal sessions):
