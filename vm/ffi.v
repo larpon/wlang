@@ -414,6 +414,42 @@ fn field_primitive_type(t types.Type) ?w.Type {
 	}
 }
 
+fn field_pointer_pointee(t types.Type) ?w.Type {
+	if !t.is_ref() {
+		return none
+	}
+	if t.refs() > 1 {
+		return w.Type.void // `&&T` holds an address, not a value W can read natively
+	}
+	base := t.with_refs(0)
+	if base is types.Primitive {
+		return base.type
+	}
+	return w.Type.void
+}
+
+fn write_pointer_to_c_buf(buf voidptr, offset usize, val bc.Value) {
+	addr := match val.type {
+		.pointer {
+			val.as_pointer().addr
+		}
+		.nil {
+			u64(0)
+		}
+		else {
+			panic('(${@FILE_LINE}) FFI struct pointer field holds a ${val.type} value, expected a pointer or `nil`')
+		}
+	}
+	unsafe {
+		*(&usize(voidptr(usize(buf) + offset))) = usize(addr)
+	}
+}
+
+fn read_pointer_from_c_buf(m &Memory, buf voidptr, offset usize, pointee w.Type) bc.Value {
+	addr := unsafe { *(&usize(voidptr(usize(buf) + offset))) }
+	return m.make_value(bc.Pointer.make(u64(addr), type: pointee))
+}
+
 struct FFIFixedArray {
 	prim w.Type
 	len  int
@@ -450,6 +486,10 @@ fn (mut f FFI) struct_ffi_desc(struct_type types.Struct) !FFIStructTypeDesc {
 	mut field_element := []int{cap: struct_type.fields.len}
 	for field in struct_type.fields {
 		field_element << elements.len
+		if _ := field_pointer_pointee(field.type) {
+			elements << voidptr(ffi.type_pointer_ref)
+			continue
+		}
 		if fa := field_fixed_array(field.type) {
 			if fa.len < 1 {
 				return error('(${@FILE_LINE}) FFI struct "${struct_type.ident}" field "${field.ident}": a fixed array field needs a length of 1 or more, got ${fa.len}')
@@ -461,7 +501,7 @@ fn (mut f FFI) struct_ffi_desc(struct_type types.Struct) !FFIStructTypeDesc {
 			continue
 		}
 		prim := field_primitive_type(field.type) or {
-			panic('TODO: (${@FILE_LINE}) FFI struct "${struct_type.ident}" field "${field.ident}": only primitive, enum and fixed array of primitive fields are supported')
+			panic('TODO: (${@FILE_LINE}) FFI struct "${struct_type.ident}" field "${field.ident}": only pointer, primitive, enum and fixed array of primitive fields are supported')
 		}
 		elements << voidptr(primitive_ffi_type_ref(types.Primitive{ type: prim })!)
 	}
@@ -492,6 +532,10 @@ fn (mut f FFI) struct_ffi_desc(struct_type types.Struct) !FFIStructTypeDesc {
 fn marshal_struct(m &Memory, s bc.Struct, struct_type types.Struct, ffi_t &ffi.Type, offsets []usize) !voidptr {
 	buf := unsafe { vcalloc(int(ffi.type_size(ffi_t))) }
 	for i, field in struct_type.fields {
+		if _ := field_pointer_pointee(field.type) {
+			write_pointer_to_c_buf(buf, offsets[i], s.get_field(field.ident) or { bc.c_nil_value })
+			continue
+		}
 		if fa := field_fixed_array(field.type) {
 			write_fixed_array_to_c_buf(buf, offsets[i], fa, s.get_field(field.ident) or {
 				bc.c_nil_value
@@ -526,6 +570,10 @@ fn unmarshal_struct(m &Memory, buf voidptr, struct_type types.Struct, offsets []
 		ident: struct_type.ident
 	}
 	for i, field in struct_type.fields {
+		if pointee := field_pointer_pointee(field.type) {
+			s.set_field(field.ident, read_pointer_from_c_buf(m, buf, offsets[i], pointee))
+			continue
+		}
 		if fa := field_fixed_array(field.type) {
 			s.set_field(field.ident, read_fixed_array_from_c_buf(m, buf, offsets[i], fa))
 			continue
