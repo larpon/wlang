@@ -917,6 +917,26 @@ fn (f &Facts) try_resolve_member_at(t types.Type, member string, key ScopeKey, v
 	}
 }
 
+// scope_id_of_outside_method returns the scope id of `method` declared on (receiver) type `type_ident`, `none` otherwise.
+// NOTE: A method on a builtin or `$import` lives at `<declared scope>.<Type>`, not `<type scope>.<Type>`, so we look it up from *call scope* and up
+pub fn (f &Facts) scope_id_of_outside_method(call_key ScopeKey, type_ident string, method string) ?string {
+	suffix := '.${type_ident}'
+	mut k := call_key
+	for {
+		candidate := '${k.id()}${suffix}'
+		if scope := f.scopes[candidate] {
+			if scope.find(method) != none {
+				return candidate
+			}
+		}
+		if k.s.len <= 1 {
+			break
+		}
+		k.pop()
+	}
+	return none
+}
+
 // scope_id_of_user_array_method returns the scope id of where `method` is declared, `none` otherwise.
 // NOTE: User methods live at `<scope>.[]Type`. builtin `array` struct methods live at `<scope>.array`.
 pub fn (f &Facts) scope_id_of_user_array_method(call_key ScopeKey, arr_ident string, method string) ?string {

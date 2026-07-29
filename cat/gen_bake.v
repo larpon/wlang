@@ -447,6 +447,14 @@ fn (c &Cat) bake_find_template(code_ast &ast.AST, call ast.CallExpr) ?string {
 			}
 		}
 		// method template `<expr>.<ident>()`
+		if recv_scope := c.bake_receiver_scope(code_ast, call, callee) {
+			probe := '${recv_scope}.${callee.ident}'
+			if tmpl := c.poly_templates[probe] {
+				if tmpl.is_method {
+					return probe
+				}
+			}
+		}
 		mut key := ScopeKey.from_id(call.scope_id)
 		for {
 			probe := '${key.id()}.${callee.ident}'
@@ -460,36 +468,31 @@ fn (c &Cat) bake_find_template(code_ast &ast.AST, call ast.CallExpr) ?string {
 			}
 			key.pop()
 		}
-		// For method receiver types declared in a module (`b.get()`, `b : mod.Box_int`)
-		recv_t := c.infer_type_from_expr(code_ast, ScopeKey.from_id(call.scope_id), left) or {
-			return none
-		}
-		recv_base := recv_t.with_refs(0)
-		mut recv_scope := match recv_base {
-			types.TRef { recv_base.scope_id }
-			types.Deferred { recv_base.scope_id }
-			else { '' }
-		}
-		if recv_scope == '' {
-			recv_ident := match recv_base {
-				types.Struct { recv_base.ident }
-				types.Union { recv_base.ident }
-				else { '' }
-			}
-			if inst := c.poly_instances[recv_ident] {
-				recv_scope = inst.scope_id
-			}
-		}
-		if recv_scope != '' {
-			probe := '${recv_scope}.${callee.ident}'
-			if tmpl := c.poly_templates[probe] {
-				if tmpl.is_method {
-					return probe
-				}
-			}
-		}
 	}
 	return none
+}
+
+// bake_receiver_scope returns the scope id where the type of `callee`s receiver is declared, otherwise `none`.
+fn (c &Cat) bake_receiver_scope(code_ast &ast.AST, call ast.CallExpr, callee ast.MemberExpr) ?string {
+	left := code_ast.expr(callee.left)
+	call_key := ScopeKey.from_id(call.scope_id)
+	recv_t := c.infer_type_from_expr(code_ast, call_key, left) or { return none }
+	recv_base := recv_t.with_refs(0)
+	match recv_base {
+		types.TRef, types.Deferred {
+			return recv_base.scope_id
+		}
+		types.Struct, types.Union {
+			if inst := c.poly_instances[recv_base.ident] {
+				return inst.scope_id
+			}
+			type_scope_id := c.facts.scope_id_of(recv_base, call_key)?
+			return type_scope_id.all_before_last('.')
+		}
+		else {
+			return none
+		}
+	}
 }
 
 // bake_poly_param_order returns the order of (distinct) `$T` names of `fn_expr` template signature.

@@ -2049,6 +2049,22 @@ fn (c &Cat) resolve_method_fn_type(code_ast &ast.AST, scope_id string, callee as
 			}
 		}
 	}
+	// method declared *outside* the scope of its receiver type...
+	if resolved is types.Struct || resolved is types.Union || resolved is types.Enum {
+		if outside := c.facts.scope_id_of_outside_method(key, resolved.ident(ptr: false),
+			callee.ident)
+		{
+			if t_opt, _ := c.facts.find_type_or_error(callee.ident, ScopeKey.from_id(outside),
+				var_refs: false
+			)
+			{
+				ft := t_opt.unwrap_alias()
+				if ft is types.FnType {
+					return ft
+				}
+			}
+		}
+	}
 	// `resolved` may still be a `TRef` (e.g. a struct field of alias type)
 	full_resolved := c.facts.resolve_type(resolved, key)
 	if full_resolved is types.Alias {

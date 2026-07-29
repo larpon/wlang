@@ -792,6 +792,15 @@ fn (mut g Gen) method_key_for(t types.Type, method string) ?string {
 	if key := g.method_key(type_ident, method) {
 		return key
 	}
+	// `alias A = T` inherits `T`s methods
+	target := g.resolve_type(g.resolve_type(t).unwrap_alias())
+	if target.ident() != t.ident() {
+		if _, target_ident := g.type_scope_ident(target) {
+			if key := g.method_key(target_ident, method) {
+				return key
+			}
+		}
+	}
 	base := t.with_refs(0)
 	if base is types.Array {
 		return g.method_key(w.c_builtin_array_ident, method)

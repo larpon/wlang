@@ -365,6 +365,12 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 						}
 					}
 				}
+				// method declared *outside* the scope of its receiver type...
+				if mt := c.resolve_method_fn_type(code_ast, key.id(), callee) {
+					if rt := mt.return_type {
+						return c.resolve_type(rt, key).unwrap_option_result()
+					}
+				}
 			}
 			callee_type := c.infer_type_from_expr(code_ast, key, callee) or { types.c_type_unknown }
 			// unwrap (possible) `alias X = fn(...)`

@@ -763,23 +763,29 @@ fn (mut c Cat) try_record_method(mut code_ast ast.AST, id ast.ExprId, def_type t
 		return false
 	}
 	scope_id := c.facts.scope_id_of(def_type, key) or { return false }
-	if method_scope := c.facts.find_scope(ScopeKey.from_id(scope_id)) {
-		if _ := method_scope.find(expr.ident) {
-			method_scope_id := '${scope_id}.${expr.ident}'
-			c.facts.access_table.set_access(code_ast.scope_id, id, Access{
-				kind:            .method
-				parent_scope_id: expr.scope_id
-				target_scope_id: method_scope_id
-				contrib:         Usage{
-					references: 1
-				}
-				type_scope_id:   scope_id
-				method_scope_id: method_scope_id
-			})
-			return true
+	mut owner_scope_id := ''
+	if type_scope := c.facts.find_scope(ScopeKey.from_id(scope_id)) {
+		if _ := type_scope.find(expr.ident) {
+			owner_scope_id = scope_id
 		}
 	}
-	return false
+	if owner_scope_id == '' {
+		// method declared *outside* the scope of its receiver type...
+		owner_scope_id = c.facts.scope_id_of_outside_method(key, def_type.ident(ptr: false),
+			expr.ident) or { return false }
+	}
+	method_scope_id := '${owner_scope_id}.${expr.ident}'
+	c.facts.access_table.set_access(code_ast.scope_id, id, Access{
+		kind:            .method
+		parent_scope_id: expr.scope_id
+		target_scope_id: method_scope_id
+		contrib:         Usage{
+			references: 1
+		}
+		type_scope_id:   scope_id
+		method_scope_id: method_scope_id
+	})
+	return true
 }
 
 // record_call records a `CallExpr`.
