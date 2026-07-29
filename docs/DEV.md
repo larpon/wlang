@@ -86,6 +86,18 @@ should be fixed in `fmt`.
 * Lots of tests uses `$if @os.linux {` for comptime tests which is not good on future platforms, it should be other
   deterministic `-d` flags or done in `_linux.` type files
 
+## Long term / whishlist
+
+### Terminal Editor in pure W
+
+* heavily nvim / vim inspired modal editor
+* heavy configurable (via W code? like nvim has lua)
+* core is itself a W module that can be imported and used in other W apps, should be "the guts of a text-editor"
+* heavily plugin based (plugins are pure W!), all, except core, parts should be a plugin
+* ropes-based, multi-buffer support
+* perfect nvim undo/redo system
+* plugin: syntax highlighting via treesitter
+
 ## Bugs
 
 Running 2 full test-suites in parallel (2 terminal sessions):
