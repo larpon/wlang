@@ -220,18 +220,53 @@ pub fn (t Type) ident(ido IdentOptions) string {
 	return '${out}${bare}'
 }
 
-// fqi returns the fully qualified ident of `t` (`<declaring scope>.<ident>`), otherwise `none`
-// NOTE: `TRef`/`Deferred` is *not* resolved.
-pub fn (t Type) fqi() ?string {
-	scope_id, ident := match t {
-		Struct { t.scope_id, t.ident }
-		Union { t.scope_id, t.ident }
-		else { return none }
-	}
+// fqi_of returns `<scope_id>.<ident>` or panics if either part is missing.
+fn fqi_of(scope_id string, ident string) string {
 	if scope_id == '' || ident == '' {
 		panic('(${@FILE_LINE}) scoped type has no identity: scope_id "${scope_id}", ident "${ident}"')
 	}
 	return '${scope_id}.${ident}'
+}
+
+// fqi returns the fully qualified ident of `t` (`<declaring scope>.<ident>`), otherwise `none`.
+// NOTE: `TRef`/`Deferred` is *not* resolved.
+pub fn (t Type) fqi() ?string {
+	match t {
+		Struct {
+			return fqi_of(t.scope_id, t.ident)
+		}
+		Union {
+			return fqi_of(t.scope_id, t.ident)
+		}
+		Enum {
+			return fqi_of(t.scope_id, t.ident)
+		}
+		Array {
+			return '[]${t.value_type.fqi()?}'
+		}
+		FixedArray {
+			return '[${t.len}]${t.value_type.fqi()?}'
+		}
+		OptionType {
+			return '?${t.value_type.fqi()?}'
+		}
+		ResultType {
+			return '!${t.value_type.fqi()?}'
+		}
+		Map {
+			key_fqi := t.key_type.fqi() or { '' }
+			value_fqi := t.value_type.fqi() or { '' }
+			if key_fqi == '' && value_fqi == '' {
+				return none
+			}
+			key := if key_fqi != '' { key_fqi } else { t.key_type.ident(ptr: true) }
+			value := if value_fqi != '' { value_fqi } else { t.value_type.ident(ptr: true) }
+			return '#[${key}]${value}'
+		}
+		else {
+			return none
+		}
+	}
 }
 
 pub fn (t Type) debug() string {
@@ -1001,8 +1036,9 @@ pub:
 
 pub struct Enum {
 pub:
-	ident   string
-	as_type w.Type // default .int; only integer primitives allowed
+	ident    string
+	scope_id string // declared scope_id, `Enum` idents are not unique across modules
+	as_type  w.Type // default .int; only integer primitives allowed
 pub mut:
 	fields []EnumField
 	refs   u8

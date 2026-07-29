@@ -10,3 +10,9 @@ pub fn same(a $T, b $T) bool {
 pub fn same_pt(a Pt, b Pt) bool {
 	return a == b
 }
+
+pub enum Color {
+	red
+	green
+	blue
+}

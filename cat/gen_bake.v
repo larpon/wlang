@@ -656,7 +656,7 @@ fn bake_mangle(ident string, order []string, bindings map[string]types.Type, qua
 
 // bake_type_key returns the instance key part for `bound`, the fqi of the declared type when known.
 fn (c &Cat) bake_type_key(bound types.Type, key ScopeKey) string {
-	resolved := c.facts.resolve_type(bound, key, ptr: false, alias: true)
+	resolved := c.facts.resolve_type(bound, key, ptr: false, alias: true, nested: true)
 	if fqi := resolved.fqi() {
 		mut refs := ''
 		for _ in 0 .. bound.refs() {

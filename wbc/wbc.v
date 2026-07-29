@@ -362,6 +362,7 @@ fn (mut buf WByteCode) encode_type(t types.Type, mut ctx SaveCtx) ! {
 			buf << u8(Type.enum)
 			ident_idx := ctx.intern_idnt(t.ident)
 			buf.write_varint(u64(ident_idx))
+			buf.write_varint(u64(ctx.intern_idnt(t.scope_id)))
 			buf.write_varint(u64(int(t.as_type)))
 			buf.write_varint(u64(t.fields.len))
 			for field in t.fields {
@@ -595,6 +596,7 @@ fn (mut ctx SaveCtx) prewalk_type(t types.Type) {
 		}
 		types.Enum {
 			ctx.intern_idnt(t.ident)
+			ctx.intern_idnt(t.scope_id)
 			for field in t.fields {
 				ctx.intern_idnt(field.ident)
 			}
@@ -1322,6 +1324,7 @@ fn decode_type_body(mut r Reader, ctx LoadCtx, raw u8, refs u8) !types.Type {
 		.enum {
 			ident_idx := int(r.read_varint()!)
 			ident := idnt_at(ctx, ident_idx)!
+			scope_id := idnt_at(ctx, int(r.read_varint()!))!
 			as_type := int(r.read_varint()!)
 			as_w_type := w_type_from_int(as_type)!
 			nfields := int(r.read_varint()!)
@@ -1336,10 +1339,11 @@ fn decode_type_body(mut r Reader, ctx LoadCtx, raw u8, refs u8) !types.Type {
 				}
 			}
 			return types.Type(types.Enum{
-				ident:   ident
-				as_type: as_w_type
-				fields:  fields
-				refs:    refs
+				ident:    ident
+				scope_id: scope_id
+				as_type:  as_w_type
+				fields:   fields
+				refs:     refs
 			})
 		}
 		.alias {

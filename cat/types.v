@@ -90,8 +90,9 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 			}
 			ast.EnumDeclStmt {
 				c.upsert_type(stmt.scope_id, stmt.ident, types.Type(types.Enum{
-					ident:   stmt.ident
-					as_type: stmt.as_type
+					ident:    stmt.ident
+					scope_id: stmt.scope_id
+					as_type:  stmt.as_type
 				})) or {
 					c.error_type(mut code_ast, err.msg(), pos: pos_calc_type_decl_keyword(stmt))
 					continue
@@ -186,9 +187,10 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 					running++
 				}
 				c.upsert_type(stmt.scope_id, stmt.ident, types.Type(types.Enum{
-					ident:   stmt.ident
-					as_type: stmt.as_type
-					fields:  fields
+					ident:    stmt.ident
+					scope_id: stmt.scope_id
+					as_type:  stmt.as_type
+					fields:   fields
 				})) or {
 					c.error_type(mut code_ast, err.msg(), pos: pos_calc_type_decl_keyword(stmt))
 					continue
@@ -2077,9 +2079,10 @@ pub fn (c &Cat) resolve_enum_member_access(code_ast &ast.AST, expr ast.MemberExp
 			)
 			if unwrapped is types.Enum {
 				enum_with_ident := types.Enum{
-					ident:   left.value
-					as_type: unwrapped.as_type
-					fields:  unwrapped.fields
+					ident:    left.value
+					scope_id: unwrapped.scope_id
+					as_type:  unwrapped.as_type
+					fields:   unwrapped.fields
 				}
 				return ResolvedEnumAccess{
 					enum_type:        enum_with_ident
@@ -2098,9 +2101,10 @@ pub fn (c &Cat) resolve_enum_member_access(code_ast &ast.AST, expr ast.MemberExp
 					unwrapped := c.facts.resolve_type(t, mod_key, alias: true)
 					if unwrapped is types.Enum {
 						enum_with_ident := types.Enum{
-							ident:   left.ident
-							as_type: unwrapped.as_type
-							fields:  unwrapped.fields
+							ident:    left.ident
+							scope_id: unwrapped.scope_id
+							as_type:  unwrapped.as_type
+							fields:   unwrapped.fields
 						}
 						return ResolvedEnumAccess{
 							enum_type:        enum_with_ident

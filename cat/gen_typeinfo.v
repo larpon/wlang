@@ -102,7 +102,7 @@ fn (c &Cat) typeinfo_from_ident(code_ast &ast.AST, ident string) !TInfo {
 	}
 	if ident == 'string' {
 		// layout of the builtin `string` struct, but kind/name stay `string`
-		st := c.typeinfo_from_decl_ident(code_ast, 'string', []) or {
+		st := c.typeinfo_from_decl_ident(code_ast, '', 'string', []) or {
 			TInfo{
 				size:  16
 				align: 8
@@ -115,7 +115,7 @@ fn (c &Cat) typeinfo_from_ident(code_ast &ast.AST, ident string) !TInfo {
 			align: st.align
 		}
 	}
-	return c.typeinfo_from_decl_ident(code_ast, ident, [])
+	return c.typeinfo_from_decl_ident(code_ast, '', ident, [])
 }
 
 fn typeinfo_find_decl_id(code_ast &ast.AST, ident string) ?ast.StmtId {
@@ -133,10 +133,32 @@ fn typeinfo_find_decl_id(code_ast &ast.AST, ident string) ?ast.StmtId {
 	return none
 }
 
-fn (c &Cat) typeinfo_from_decl_ident(code_ast &ast.AST, ident string, visited []string) !TInfo {
+// typeinfo_ast_of_scope returns the AST that declares `scope_id`, otherwise `none`.
+fn (c &Cat) typeinfo_ast_of_scope(scope_id string) ?&ast.AST {
+	for alias in c.facts.modules.keys() {
+		mod_ast := c.facts.modules[alias] or { continue }
+		if mod_ast.scope_id == scope_id {
+			return &mod_ast
+		}
+	}
+	if c.program_ast != unsafe { nil } && c.program_ast.scope_id == scope_id {
+		return c.program_ast
+	}
+	return none
+}
+
+fn (c &Cat) typeinfo_from_decl_ident(code_ast &ast.AST, scope_id string, ident string, visited []string) !TInfo {
 	plain := ident.all_after_last('.')
 	if plain in visited {
 		return error('recursive value type "${plain}", use a reference (`&${plain}`) instead')
+	}
+	// a type declared in another module is looked up in that module first...
+	if scope_id != '' && scope_id != code_ast.scope_id {
+		if decl_ast := c.typeinfo_ast_of_scope(scope_id) {
+			if stmt_id := typeinfo_find_decl_id(decl_ast, plain) {
+				return c.typeinfo_from_decl(decl_ast, stmt_id, visited)
+			}
+		}
 	}
 	if stmt_id := typeinfo_find_decl_id(code_ast, plain) {
 		return c.typeinfo_from_decl(code_ast, stmt_id, visited)
@@ -265,17 +287,23 @@ fn (c &Cat) typeinfo_from_type(code_ast &ast.AST, t types.Type, visited []string
 			}
 		}
 		types.Deferred {
-			return c.typeinfo_from_decl_ident(code_ast, t.ident, visited)
+			return c.typeinfo_from_decl_ident(code_ast, t.scope_id, t.ident, visited)
 		}
-		types.Struct, types.Union, types.Enum {
-			return c.typeinfo_from_decl_ident(code_ast, t.ident, visited)
+		types.Struct {
+			return c.typeinfo_from_decl_ident(code_ast, t.scope_id, t.ident, visited)
+		}
+		types.Union {
+			return c.typeinfo_from_decl_ident(code_ast, t.scope_id, t.ident, visited)
+		}
+		types.Enum {
+			return c.typeinfo_from_decl_ident(code_ast, t.scope_id, t.ident, visited)
 		}
 		types.Alias {
 			return c.typeinfo_from_type(code_ast, t.target_type, visited)
 		}
 		types.Array {
 			// layout of the builtin `array` struct
-			arr := c.typeinfo_from_decl_ident(code_ast, 'array', visited)!
+			arr := c.typeinfo_from_decl_ident(code_ast, '', 'array', visited)!
 			return TInfo{
 				kind:  'array'
 				name:  t.ident()
@@ -285,7 +313,7 @@ fn (c &Cat) typeinfo_from_type(code_ast &ast.AST, t types.Type, visited []string
 		}
 		types.Map {
 			// layout of the builtin `map` struct
-			m := c.typeinfo_from_decl_ident(code_ast, 'map', visited)!
+			m := c.typeinfo_from_decl_ident(code_ast, '', 'map', visited)!
 			return TInfo{
 				kind:  'map'
 				name:  t.ident()
