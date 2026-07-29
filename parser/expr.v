@@ -1586,7 +1586,7 @@ fn (p &Parser) fixed_array_lookahead_matches(start_idx int) bool {
 	for tok.kind == .amp {
 		tok, idx = p.peek_over(1, idx)
 	}
-	// Walk through any chain of `[<expr>]` brackets so `[N][M]<Type>{` is recognized.
+	// loop any chain of `[<expr>]` brackets so `[N][M]<Type>{` can be recognized
 	for tok.kind == .lsbr {
 		mut depth := 1
 		for depth > 0 {
@@ -1608,7 +1608,29 @@ fn (p &Parser) fixed_array_lookahead_matches(start_idx int) bool {
 	if !is_type_token {
 		return false
 	}
-	tok, _ = p.peek_over(1, idx)
+	tok, idx = p.peek_over(1, idx)
+	// Skip `<module>.` so `[N]othermod.Type{` can be recognized
+	mod_tok, mod_idx := p.peek_over(1, idx)
+	if tok.kind == .dot && mod_tok.kind == .ident {
+		tok, idx = p.peek_over(1, mod_idx)
+	}
+	// Skip `.<...>` (polymorphic type argument list) so `[N]Box.<int>{` can be recognized
+	poly_tok, poly_idx := p.peek_over(1, idx)
+	if tok.kind == .dot && poly_tok.kind == .lt {
+		mut depth := 1
+		tok, idx = p.peek_over(1, poly_idx)
+		for depth > 0 {
+			match tok.kind {
+				.lt { depth++ }
+				.gt { depth-- }
+				.right_shift { depth -= 2 }
+				.ge { depth-- }
+				.eof { return false }
+				else {}
+			}
+			tok, idx = p.peek_over(1, idx)
+		}
+	}
 	return tok.kind == .lcbr
 }
 
