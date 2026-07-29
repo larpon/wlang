@@ -325,6 +325,39 @@ fn read_primitive_from_c_buf(m &Memory, buf voidptr, prim w.Type) bc.Value {
 	}
 }
 
+// write_fixed_array_to_c_buf writes `val`'s elements into the `fa` field at `offset` in `buf`.
+fn write_fixed_array_to_c_buf(buf voidptr, offset usize, fa FFIFixedArray, val bc.Value) {
+	if val.type == .nil {
+		// An unset field. Use C default
+		return
+	}
+	if val.type != .fixed_array {
+		panic('(${@FILE_LINE}) FFI struct fixed array field holds a ${val.type} value, expected a fixed array')
+	}
+	elem_size := primitive_c_size(fa.prim) or { return }
+	elements := val.as_fixed_array().elements
+	for i in 0 .. fa.len {
+		if i >= elements.len {
+			break
+		}
+		ptr := unsafe { voidptr(usize(buf) + offset + usize(i * elem_size)) }
+		write_primitive_to_c_buf(ptr, fa.prim, elements[i])
+	}
+}
+
+// read_fixed_array_from_c_buf returns the `fa` field at `offset` in `buf` as a W fixed array.
+fn read_fixed_array_from_c_buf(m &Memory, buf voidptr, offset usize, fa FFIFixedArray) bc.Value {
+	elem_size := primitive_c_size(fa.prim) or { return bc.c_nil_value }
+	mut elements := []bc.Value{cap: fa.len}
+	for i in 0 .. fa.len {
+		ptr := unsafe { voidptr(usize(buf) + offset + usize(i * elem_size)) }
+		elements << read_primitive_from_c_buf(m, ptr, fa.prim)
+	}
+	return m.make_value(bc.FixedArray{
+		elements: elements
+	})
+}
+
 // primitive_ffi_type_ref returns the libffi Type pointer for a W primitive.
 fn primitive_ffi_type_ref(prim types.Primitive) !&ffi.Type {
 	return match prim.type {
@@ -381,6 +414,30 @@ fn field_primitive_type(t types.Type) ?w.Type {
 	}
 }
 
+struct FFIFixedArray {
+	prim w.Type
+	len  int
+}
+
+fn field_fixed_array(t types.Type) ?FFIFixedArray {
+	if t !is types.FixedArray {
+		return none
+	}
+	fa := t as types.FixedArray
+	if fa.refs > 0 {
+		return none // `&[N]T` is a plain pointer, not an inline array
+	}
+	elem := fa.value_type
+	if elem !is types.Primitive {
+		return none
+	}
+	primitive_c_size((elem as types.Primitive).type) or { return none }
+	return FFIFixedArray{
+		prim: (elem as types.Primitive).type
+		len:  fa.len
+	}
+}
+
 // struct_ffi_desc builds (or retrieves from cache) the libffi `FFIStructTypeDesc` for a W struct.
 // TODO: nested struct fields are not yet supported.
 fn (mut f FFI) struct_ffi_desc(struct_type types.Struct) !FFIStructTypeDesc {
@@ -388,20 +445,37 @@ fn (mut f FFI) struct_ffi_desc(struct_type types.Struct) !FFIStructTypeDesc {
 		return cached
 	}
 
-	// Build a NULL-terminated elements array (one pointer per field + terminating NULL).
-	mut elements := []voidptr{len: struct_type.fields.len + 1, init: unsafe { nil }}
-	for i, field in struct_type.fields {
-		prim := field_primitive_type(field.type) or {
-			panic('TODO: (${@FILE_LINE}) FFI struct "${struct_type.ident}" field "${field.ident}": only primitive and enum fields are supported')
+	// Build a NULL-terminated elements array
+	mut elements := []voidptr{cap: struct_type.fields.len + 1}
+	mut field_element := []int{cap: struct_type.fields.len}
+	for field in struct_type.fields {
+		field_element << elements.len
+		if fa := field_fixed_array(field.type) {
+			if fa.len < 1 {
+				return error('(${@FILE_LINE}) FFI struct "${struct_type.ident}" field "${field.ident}": a fixed array field needs a length of 1 or more, got ${fa.len}')
+			}
+			elem_ref := voidptr(primitive_ffi_type_ref(types.Primitive{ type: fa.prim })!)
+			for _ in 0 .. fa.len {
+				elements << elem_ref
+			}
+			continue
 		}
-		elements[i] = voidptr(primitive_ffi_type_ref(types.Primitive{ type: prim })!)
+		prim := field_primitive_type(field.type) or {
+			panic('TODO: (${@FILE_LINE}) FFI struct "${struct_type.ident}" field "${field.ident}": only primitive, enum and fixed array of primitive fields are supported')
+		}
+		elements << voidptr(primitive_ffi_type_ref(types.Primitive{ type: prim })!)
 	}
+	elements << unsafe { nil }
 
 	ffi_t := unsafe { &ffi.Type(voidptr(ffi.make_struct_type(elements.data))) }
-	mut offsets := []usize{len: struct_type.fields.len}
-	status := ffi.get_struct_offsets(ffi.c_default_abi, ffi_t, offsets.data)
+	mut elem_offsets := []usize{len: elements.len - 1}
+	status := ffi.get_struct_offsets(ffi.c_default_abi, ffi_t, elem_offsets.data)
 	if status != .ok {
 		return error('(${@FILE_LINE}) ffi.get_struct_offsets for "${struct_type.ident}" returned ${status}')
+	}
+	mut offsets := []usize{len: struct_type.fields.len}
+	for i in 0 .. struct_type.fields.len {
+		offsets[i] = elem_offsets[field_element[i]]
 	}
 
 	desc := FFIStructTypeDesc{
@@ -418,6 +492,12 @@ fn (mut f FFI) struct_ffi_desc(struct_type types.Struct) !FFIStructTypeDesc {
 fn marshal_struct(m &Memory, s bc.Struct, struct_type types.Struct, ffi_t &ffi.Type, offsets []usize) !voidptr {
 	buf := unsafe { vcalloc(int(ffi.type_size(ffi_t))) }
 	for i, field in struct_type.fields {
+		if fa := field_fixed_array(field.type) {
+			write_fixed_array_to_c_buf(buf, offsets[i], fa, s.get_field(field.ident) or {
+				bc.c_nil_value
+			})
+			continue
+		}
 		prim := field_primitive_type(field.type) or {
 			panic('(${@FILE_LINE}) unsupported field type in FFI struct "${struct_type.ident}.${field.ident}"')
 		}
@@ -446,6 +526,10 @@ fn unmarshal_struct(m &Memory, buf voidptr, struct_type types.Struct, offsets []
 		ident: struct_type.ident
 	}
 	for i, field in struct_type.fields {
+		if fa := field_fixed_array(field.type) {
+			s.set_field(field.ident, read_fixed_array_from_c_buf(m, buf, offsets[i], fa))
+			continue
+		}
 		prim := field_primitive_type(field.type) or {
 			panic('(${@FILE_LINE}) unsupported field type in FFI struct "${struct_type.ident}.${field.ident}"')
 		}
