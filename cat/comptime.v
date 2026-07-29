@@ -361,7 +361,7 @@ fn (mut c Cat) comptime_import_cached(cached PreParsedFile, alias string, module
 	c.facts = facts
 
 	finalize_config := FinalizeConfig{
-		stages: .prepare | .comptime | .resolve_types
+		stages: .prepare | .comptime | .resolve_types | .option_result
 	}
 	// NOTE: `c.pop_comptime_state()` must run on every return between here and the intended pop below.
 	c.finalize(mut module_ast, finalize_config) or {
@@ -744,7 +744,7 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 
 	finalize_config := FinalizeConfig{
-		stages: .prepare | .comptime | .resolve_types
+		stages: .prepare | .comptime | .resolve_types | .option_result
 	}
 	// NOTE: `c.pop_comptime_state()` must run on every return between here and the intended pop below.
 	c.finalize(mut module_ast, finalize_config) or {
