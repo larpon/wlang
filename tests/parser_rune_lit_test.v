@@ -1,6 +1,6 @@
 import w.asserts
 
-fn test_rune_literal_scope_string_round_trip() {
+fn test_rune_literal_scope_string_in_out() {
 	code_and_result := {
 		'`a`':   '`a`'
 		'`🌍`':  '`🌍`'
