@@ -417,6 +417,7 @@ pub enum CompileTimeIdent {
 	returned       // $returned is the fn return value (only valid inside a `defer` block)
 	typeof         // $typeof(<T>) evaluates to a `TypeInfo` value at compile time
 	for            // $for <ident> in typeof(<T>).fields { ... } compile time loop
+	to             // $to.<T>(<ptr>) sugar for `*&T(<ptr>)`
 }
 
 pub const c_comptime_foreign_ident = '${CompileTimeIdent.foreign}'

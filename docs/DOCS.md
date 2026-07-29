@@ -1086,6 +1086,26 @@ $for f in $typeof(Point).fields {
 assert $sizeof(Point) == 16
 ```
 
+### Reading back a value from an (untyped) pointer (`&void`)
+
+`$to.<T>(<ptr>)` reads the `T` value a pointer points to. It is shorthand for `*&T(<ptr>)`.
+It is a very handy way to convert `any` values back to their original type and value:
+
+```w
+a := any{type: $typeof(int), data: mem.clone(42, alloc)}
+match a.type {
+	$typeof(int) {
+		println($to.<int>(a.data)) // 42
+	}
+	else {}
+}
+```
+
+**NOTE:** The type argument may itself be a reference/pointer type, so `$to.<&int>(pp)` reads
+an `&int` out of an `&&int`. `$to.<void>(...)` is a compile error.
+Reading a type the memory does not contain yirlds undefined behavior
+(like the `&T(<ptr>)` cast it desugars to also does).
+
 ### Command-line defines
 
 Pass values into a build with `-d`:

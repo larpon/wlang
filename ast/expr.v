@@ -896,9 +896,10 @@ pub mut:
 // $<ident> <expr>
 pub struct CompTimeExpr {
 pub mut:
-	pos   w.Pos
-	ident w.CompileTimeIdent
-	expr  ExprId
+	pos       w.Pos
+	ident     w.CompileTimeIdent
+	expr      ExprId
+	poly_args []types.Type // `.<T>` argument of `$to.<T>(<ptr>)` (only needed for fmt?)
 	// scope_id string
 }
 

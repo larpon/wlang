@@ -1866,6 +1866,11 @@ pub fn comp_time_expr(mut p Parser) ast.ExprId {
 		)
 	}
 
+	// for the compiler intrinsic `$to.<T>(<ptr>)` (desugars to `*&T(<ptr>)`)
+	if compile_time_ident == .to {
+		return p.comptime_to_expr(start_pos)
+	}
+
 	// $if in expression position: `x :: $if flag { a } $else { b }`
 	if compile_time_ident == .if {
 		inner := p.comptime_if_expr(true)
@@ -1921,7 +1926,7 @@ pub fn comp_time_expr(mut p Parser) ast.ExprId {
 			}
 			.foreign {}
 			.if, .load, .code, .import, .println, .print, .eprintln, .eprint, .error, .flag, .c,
-			.returned, .typeof, .for {}
+			.returned, .typeof, .for, .to {}
 		}
 		if p.state.depth > 0 {
 			mut decl_data := p.state.decl_stack.pop()
@@ -1934,5 +1939,69 @@ pub fn comp_time_expr(mut p Parser) ast.ExprId {
 		pos:   start_pos
 		ident: compile_time_ident
 		expr:  expr
+	})
+}
+
+// comptime_to_expr parses `$to.<T>(<ptr>)` and desugars it to `*&T(<ptr>)`.
+fn (mut p Parser) comptime_to_expr(start_pos w.Pos) ast.ExprId {
+	$if trace_parser ? {
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+	}
+	if !(p.cur().kind == .dot && p.peek(1).kind == .lt) {
+		return p.error_expr('(${@FILE_LINE}) `\$to` expects `\$to.<T>(<ptr>)`',
+			pos: start_pos.extend(p.cur().pos())
+		)
+	}
+	p.next() // consume `.`
+	poly_args := p.parse_poly_arg_list()
+	if poly_args.len != 1 {
+		return p.error_expr('(${@FILE_LINE}) `\$to` expects exactly one type argument, got ${poly_args.len}',
+			pos: start_pos.extend(p.cur().pos())
+		)
+	}
+	type := poly_args[0]
+	if type is types.PolyValue {
+		return p.error_expr('(${@FILE_LINE}) `\$to` expects a type argument, not a value',
+			pos: start_pos.extend(p.cur().pos())
+		)
+	}
+	if type.is_void() {
+		return p.error_expr('(${@FILE_LINE}) `\$to.<void>` can not read a value, `void` has no size',
+			pos:     start_pos.extend(p.cur().pos())
+			details: w.Details{
+				text: 'use `\$to.<T>(<ptr>)` with the type the pointer points to'
+			}
+		)
+	}
+	p.expect(.lpar) or {
+		return p.error_expr('(${@FILE_LINE}) `\$to` expects `\$to.<T>(<ptr>)`: ${err.msg()}',
+			pos: start_pos.extend(p.cur().pos())
+		)
+	}
+	inner := p.expr(.lowest)
+	p.expect(.rpar) or {
+		return p.error_expr('(${@FILE_LINE}) expected `)` to close `\$to.<T>(`: ${err.msg()}',
+			pos: p.cur().pos()
+		)
+	}
+	pos := start_pos.extend(p.cur().pos())
+	if p.mode == .fmt {
+		return p.ast.make_expr(ast.CompTimeExpr{
+			pos:       pos
+			ident:     .to
+			poly_args: poly_args
+			expr:      inner
+		})
+	}
+	cast := p.ast.make_expr(ast.CastExpr{
+		pos:  pos
+		type: type.with_refs(type.refs() + 1)
+		expr: inner
+	})
+	return p.ast.make_expr(ast.PrefixExpr{
+		pos:      pos
+		operator: token.make(.star, '*', pos)
+		right:    cast
 	})
 }

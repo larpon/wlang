@@ -1,0 +1,4 @@
+error_comptime_to_value_type_arg.w:2:10: error: (expr.v:1965) `$to` expects a type argument, not a value
+{
+  return $to.<4>(p)
+         ~~~~~~~

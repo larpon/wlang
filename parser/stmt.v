@@ -1607,7 +1607,7 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 
 	// Expression-level compile-time constructs: back up parser to before `$`
 	// and parse as an ExprStmt wrapping a CompTimeExpr.
-	if compile_time_ident in [.sizeof, .typeof]! {
+	if compile_time_ident in [.sizeof, .typeof, .to]! {
 		p.index -= 2 // back to `$`
 		expr := p.expr(.lowest)
 		return p.ast.make_stmt(ast.ExprStmt{
@@ -1706,7 +1706,7 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 			.println, .print, .eprintln, .eprint { p.facts.stats.comptime.println_stmt++ }
 			.error { p.facts.stats.comptime.error_stmt++ }
 			.foreign {}
-			.run, .system_library, .library, .sizeof, .flag, .c, .returned, .typeof {}
+			.run, .system_library, .library, .sizeof, .flag, .c, .returned, .typeof, .to {}
 		}
 		if p.state.depth > 0 && p.state.decl_stack.len > 0 {
 			mut decl_data := p.state.decl_stack.pop()

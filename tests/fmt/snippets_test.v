@@ -28,6 +28,15 @@ fn test_if_cond_wrapping() {
 	})!
 }
 
+fn test_comptime_to() {
+	asserts.expect_formatted({
+		r'x:=$to.<int>(p)':         r'x := $to.<int>(p)'
+		r'x:=$to.<Pt>( p )':        r'x := $to.<Pt>(p)'
+		r'x:=$to.<&int>(p)':        r'x := $to.<&int>(p)'
+		r'x:=$to.<string>(a.data)': r'x := $to.<string>(a.data)'
+	})!
+}
+
 fn test_map_literals() {
 	asserts.expect_formatted({
 		'#{1:10,2:20}':                    '#{1: 10, 2: 20}'

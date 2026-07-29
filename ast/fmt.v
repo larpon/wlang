@@ -1492,6 +1492,12 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				'$${e.ident}'
 			} else if e.ident == .typeof {
 				'\$typeof(${f.expr(a, e.expr)})'
+			} else if e.ident == .to {
+				mut tparts := []string{cap: e.poly_args.len}
+				for ta in e.poly_args {
+					tparts << f.type(a, ta)
+				}
+				'\$to.<${tparts.join(', ')}>(${f.expr(a, e.expr)})'
 			} else {
 				inner := a.expr(e.expr)
 				if inner is IfExpr {
