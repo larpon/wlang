@@ -205,7 +205,17 @@ fn (mut p Parser) register_foreign_type(ident string) {
 			break
 		}
 	}
-	p.foreign_type_idents['${p.facts.cur_scope_id()}.${ident}'] = lib
+	p.foreign_type_idents['${p.declaring_scope_id()}.${ident}'] = lib
+}
+
+// TODO: should maybe be done as config via cur_scope_id?
+// declaring_scope_id returns the current scope with anonymous block segments (`#1`, `for#1`) trimmed.
+fn (mut p Parser) declaring_scope_id() string {
+	mut id := p.facts.cur_scope_id()
+	for id.contains('.') && id.all_after_last('.').contains('#') {
+		id = id.all_before_last('.')
+	}
+	return id
 }
 
 fn (p &Parser) foreign_type_lib(scope_id string, ident string) ?string {
