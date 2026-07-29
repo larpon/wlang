@@ -691,9 +691,10 @@ fn (f &Facts) resolve_nested(t types.Type, key ScopeKey, opts ResolveTypeOptions
 				}
 			}
 			return types.Type(types.Struct{
-				ident:  t.ident
-				fields: fields
-				refs:   t.refs
+				ident:    t.ident
+				scope_id: t.scope_id
+				fields:   fields
+				refs:     t.refs
 			})
 		}
 		types.Union {
@@ -706,9 +707,10 @@ fn (f &Facts) resolve_nested(t types.Type, key ScopeKey, opts ResolveTypeOptions
 				}
 			}
 			return types.Type(types.Union{
-				ident:  t.ident
-				fields: fields
-				refs:   t.refs
+				ident:    t.ident
+				scope_id: t.scope_id
+				fields:   fields
+				refs:     t.refs
 			})
 		}
 		types.FnType {

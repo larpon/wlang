@@ -9,9 +9,34 @@ import w.types
 
 const c_tmp_cmp_prefix = '__cmp_opnd_'
 
+// cmp_rewrite_allowed returns `true` if comparisons in `code_ast` is "allowed" to be rewritten to `cmp` calls.
+fn (c &Cat) cmp_rewrite_allowed(code_ast &ast.AST) bool {
+	if c.rewrite.is_comptime_compile {
+		return false
+	}
+	return !(code_ast.type == .module
+		&& code_ast.scope_id == '${w.c_global_ident}.${w.c_cmp_module}')
+}
+
+// type_field_signature returns the fqi of `t`, otherwise `none`.
+fn type_field_signature(t types.Type) ?string {
+	fields := match t {
+		types.Struct, types.Union { t.fields }
+		else { return none }
+	}
+	if fields.len == 0 {
+		return none
+	}
+	mut parts := []string{cap: fields.len}
+	for field in fields {
+		parts << '${field.ident} ${field.type.ident(ptr: true)}'
+	}
+	return parts.join(', ')
+}
+
 // rewrite_cmp_exprs rewrites comparisons in the program AST into `cmp.eq(&a, &b)` calls or the user "overwrite".
 fn (mut c Cat) rewrite_cmp_exprs(mut code_ast ast.AST) {
-	if code_ast.type == .module || c.rewrite.is_comptime_compile {
+	if !c.cmp_rewrite_allowed(code_ast) {
 		return
 	}
 	mut body := code_ast.body.clone()
@@ -202,13 +227,27 @@ fn (mut c Cat) rewrite_cmp_infix(mut code_ast ast.AST, expr_id ast.ExprId, expr 
 	}
 	if rt := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.right)) {
 		right := c.facts.resolve_type(rt, key, ptr: false, alias: true).default_type()
-		if right.ident(ptr: true) != resolved.ident(ptr: true) {
+		mut same_ident := right.ident(ptr: true) == resolved.ident(ptr: true)
+		if same_ident {
+			if l_sig := type_field_signature(resolved) {
+				if r_sig := type_field_signature(right) {
+					same_ident = l_sig == r_sig
+				}
+			}
+		}
+		if !same_ident {
+			same_name := right.ident(ptr: true) == resolved.ident(ptr: true)
+			details := if same_name {
+				'both operands are named `${resolved.ident(ptr: true)}` but are not the same type, they are declared in different modules'
+			} else {
+				'both operands of `${op}` must be of the same type'
+			}
 			c.error_type(mut code_ast, '`${resolved.ident(ptr: true)}` does not compare to `${right.ident(
 				ptr: true
 			)}`',
 				pos:     pos
 				details: w.Details{
-					text: 'both operands of `${op}` must be of the same type'
+					text: details
 				}
 			)
 			return

@@ -7,18 +7,21 @@ const scope_defined = w.c_global_ident + '.' + w.c_main_fn_ident
 
 fn test_struct_types() {
 	type_st := types.Struct{
-		ident: 'St'
+		ident:    'St'
+		scope_id: scope_defined
 	}
 	type_st_with_1_field := types.Struct{
-		ident:  'St1f'
-		fields: [types.Field{
+		ident:    'St1f'
+		scope_id: scope_defined
+		fields:   [types.Field{
 			ident: 'f1'
 			type:  types.primitive(.int)
 		}]
 	}
 	type_st_with_2_fields := types.Struct{
-		ident:  'St2f'
-		fields: [types.Field{
+		ident:    'St2f'
+		scope_id: scope_defined
+		fields:   [types.Field{
 			ident: 'f1'
 			type:  types.primitive(.int)
 		}, types.Field{
@@ -30,17 +33,21 @@ fn test_struct_types() {
 	// TODO: methods are now stored in the struct scope (as FnType objects), not in types.Struct.
 	// Add checks for existing methods also, maybe a new `asserts` helper function is needed?
 	type_st_with_1_method := types.Struct{
-		ident: 'St1m'
+		ident:    'St1m'
+		scope_id: scope_defined
 	}
 	type_st_with_1_method_with_return := types.Struct{
-		ident: 'St1m1r'
+		ident:    'St1m1r'
+		scope_id: scope_defined
 	}
 	type_st_with_2_methods := types.Struct{
-		ident: 'St2m'
+		ident:    'St2m'
+		scope_id: scope_defined
 	}
 	type_st_with_1_field_1_method := types.Struct{
-		ident:  'St1f1m'
-		fields: [types.Field{
+		ident:    'St1f1m'
+		scope_id: scope_defined
+		fields:   [types.Field{
 			ident: 'f1'
 			type:  types.primitive(.f64)
 		}]

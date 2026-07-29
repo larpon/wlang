@@ -79,8 +79,9 @@ fn test_fn_type_alias() {
 	}
 
 	expected_struct := types.Struct{
-		ident:  'St'
-		fields: [
+		ident:    'St'
+		scope_id: scope_defined
+		fields:   [
 			types.Field{
 				ident: 'cb'
 				type:  types.Type(types.TRef{
@@ -238,8 +239,9 @@ fn test_fn_type_alias_signatures() {
 
 fn test_method_types() {
 	type_st_with_1_field := types.Struct{
-		ident:  'St1f'
-		fields: [types.Field{
+		ident:    'St1f'
+		scope_id: scope_defined
+		fields:   [types.Field{
 			ident: 'f1'
 			type:  types.primitive(.int)
 		}]

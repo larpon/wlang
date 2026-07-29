@@ -75,11 +75,13 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 			ast.UnionOrStructDeclStmt {
 				c.upsert_type(stmt.scope_id, stmt.ident, if stmt.is_union {
 					types.Type(types.Union{
-						ident: stmt.ident
+						ident:    stmt.ident
+						scope_id: stmt.scope_id
 					})
 				} else {
 					types.Type(types.Struct{
-						ident: stmt.ident
+						ident:    stmt.ident
+						scope_id: stmt.scope_id
 					})
 				}) or {
 					c.error_type(mut code_ast, err.msg(), pos: pos_calc_type_decl_keyword(stmt))
@@ -148,13 +150,15 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 				}
 				built := if stmt.is_union {
 					types.Type(types.Union{
-						ident:  stmt.ident
-						fields: fields
+						ident:    stmt.ident
+						scope_id: stmt.scope_id
+						fields:   fields
 					})
 				} else {
 					types.Type(types.Struct{
-						ident:  stmt.ident
-						fields: fields
+						ident:    stmt.ident
+						scope_id: stmt.scope_id
+						fields:   fields
 					})
 				}
 				c.upsert_type(stmt.scope_id, stmt.ident, built) or {
@@ -733,9 +737,10 @@ fn (c Cat) resolve_type(t types.Type, from_key ScopeKey) types.Type {
 				}
 			}
 			types.Type(types.Struct{
-				ident:  t.ident
-				fields: fields
-				refs:   t.refs
+				ident:    t.ident
+				scope_id: t.scope_id
+				fields:   fields
+				refs:     t.refs
 			})
 		}
 		types.Union {
@@ -747,9 +752,10 @@ fn (c Cat) resolve_type(t types.Type, from_key ScopeKey) types.Type {
 				}
 			}
 			types.Type(types.Union{
-				ident:  t.ident
-				fields: fields
-				refs:   t.refs
+				ident:    t.ident
+				scope_id: t.scope_id
+				fields:   fields
+				refs:     t.refs
 			})
 		}
 		types.FnType {

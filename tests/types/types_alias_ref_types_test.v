@@ -137,8 +137,9 @@ fn test_alias_ref_to_primitive_as_struct_field() {
 	}
 
 	expected_struct := types.Struct{
-		ident:  'Holder'
-		fields: [
+		ident:    'Holder'
+		scope_id: scope_defined
+		fields:   [
 			types.Field{
 				ident: 'p'
 				type:  types.Type(types.TRef{

@@ -1106,6 +1106,18 @@ an `&int` out of an `&&int`. `$to.<void>(...)` is a compile error.
 Reading a type the memory does not contain yirlds undefined behavior
 (like the `&T(<ptr>)` cast it desugars to also does).
 
+Inside a [polymorphic function](#polymorphic-types) the type argument can be a type parameter:
+
+```w
+// value returns the `T` value stored at `p`
+pub fn value(p &void) $T {
+	return $to.<T>(p)
+}
+
+n := 42
+assert value.<int>(&n) == 42
+```
+
 ### Command-line defines
 
 Pass values into a build with `-d`:

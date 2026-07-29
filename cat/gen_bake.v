@@ -280,7 +280,15 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 			return error('cannot infer type of argument ${j + 1} in call to polymorphic function "${tmpl.ident}": ${err.msg()}')
 		}
 		concrete := c.bake_concrete(arg_type, call_key)
-		if !c.bake_unify(param.type, concrete, mut bindings) {
+		if !c.bake_unify(param.type, concrete, call_key, mut bindings) {
+			if param.type is types.PolyParam {
+				if bound := bindings[param.type.ident] {
+					arg_ident := concrete.fqi() or { concrete.debug() }
+					bound_ident := bound.fqi() or { bound.debug() }
+					return error('cannot bind type parameter `\$${param.type.ident}` of "${tmpl.ident}": argument ${
+						j + 1} is `${arg_ident}` but another argument is already using `\$${param.type.ident}` as `${bound_ident}`')
+				}
+			}
 			return error('cannot bind type parameter of "${tmpl.ident}": argument ${j + 1} type `${concrete.debug()}` does not match parameter type `${param.type.ident()}`')
 		}
 	}
@@ -317,16 +325,24 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 		tinfos[name] = ti
 	}
 
-	mut bind_key := ''
+	mut key_parts := []string{cap: param_order.len}
 	for name in param_order {
-		bind_key += '|${bindings[name] or { types.c_type_void }.ident()}'
+		key_parts << c.bake_type_key(bindings[name] or { types.c_type_void }, call_key)
 	}
+	bind_key := '|${key_parts.join('|')}'
 	mut mangled := tmpl.baked[bind_key] or { '' }
 	if mangled == '' {
 		if tmpl.baked.len >= c_max_bake_instances {
 			return error('polymorphic function "${fqi}" exceeded ${c_max_bake_instances} instantiations, it is likely instantiating itself. For example via `fn x(a \$T) { x([a]) }`')
 		}
-		mangled = bake_mangle(tmpl.ident, param_order, bindings)
+		mangled = bake_mangle(tmpl.ident, param_order, bindings, [])
+		for _, taken in tmpl.baked {
+			if taken == mangled {
+				// a type with the same name from another module is not the same type
+				mangled = bake_mangle(tmpl.ident, param_order, bindings, key_parts)
+				break
+			}
+		}
 		mut mut_tmpl := c.poly_templates[fqi] or { return false }
 		mut_tmpl.baked[bind_key] = mangled
 		c.poly_templates[fqi] = mut_tmpl
@@ -526,7 +542,7 @@ fn (c &Cat) bake_concrete(t types.Type, key ScopeKey) types.Type {
 }
 
 // bake_unify binds all `$T` parameters in `param` to the concrete `arg` type.
-fn (c &Cat) bake_unify(param types.Type, arg types.Type, mut bindings map[string]types.Type) bool {
+fn (c &Cat) bake_unify(param types.Type, arg types.Type, key ScopeKey, mut bindings map[string]types.Type) bool {
 	if !param.has_poly_param() {
 		return true
 	}
@@ -536,7 +552,21 @@ fn (c &Cat) bake_unify(param types.Type, arg types.Type, mut bindings map[string
 		}
 		bound := arg.with_refs(arg.refs() - param.refs).default_type()
 		if existing := bindings[param.ident] {
-			return existing.ident() == bound.ident()
+			if existing.ident() != bound.ident() {
+				return false
+			}
+			// a type with the same name from another module is not the same type
+			if e_id := c.facts.resolve_type(existing, key, ptr: false, alias: true).fqi() {
+				if b_id := c.facts.resolve_type(bound, key, ptr: false, alias: true).fqi() {
+					return e_id == b_id
+				}
+			}
+			if e_sig := type_field_signature(existing) {
+				if b_sig := type_field_signature(bound) {
+					return e_sig == b_sig
+				}
+			}
+			return true
 		}
 		bindings[param.ident] = bound
 		return true
@@ -552,7 +582,7 @@ fn (c &Cat) bake_unify(param types.Type, arg types.Type, mut bindings map[string
 			return false
 		}
 		for j, pa in param.poly_args {
-			if !c.bake_unify(pa, inst.args[j], mut bindings) {
+			if !c.bake_unify(pa, inst.args[j], key, mut bindings) {
 				return false
 			}
 		}
@@ -561,28 +591,28 @@ fn (c &Cat) bake_unify(param types.Type, arg types.Type, mut bindings map[string
 	match param {
 		types.Array {
 			if arg is types.Array {
-				return c.bake_unify(param.value_type, arg.value_type, mut bindings)
+				return c.bake_unify(param.value_type, arg.value_type, key, mut bindings)
 			}
 		}
 		types.FixedArray {
 			if arg is types.FixedArray {
-				return c.bake_unify(param.value_type, arg.value_type, mut bindings)
+				return c.bake_unify(param.value_type, arg.value_type, key, mut bindings)
 			}
 		}
 		types.Map {
 			if arg is types.Map {
-				return c.bake_unify(param.key_type, arg.key_type, mut bindings)
-					&& c.bake_unify(param.value_type, arg.value_type, mut bindings)
+				return c.bake_unify(param.key_type, arg.key_type, key, mut bindings)
+					&& c.bake_unify(param.value_type, arg.value_type, key, mut bindings)
 			}
 		}
 		types.OptionType {
 			if arg is types.OptionType {
-				return c.bake_unify(param.value_type, arg.value_type, mut bindings)
+				return c.bake_unify(param.value_type, arg.value_type, key, mut bindings)
 			}
 		}
 		types.ResultType {
 			if arg is types.ResultType {
-				return c.bake_unify(param.value_type, arg.value_type, mut bindings)
+				return c.bake_unify(param.value_type, arg.value_type, key, mut bindings)
 			}
 		}
 		types.FnType {
@@ -591,13 +621,13 @@ fn (c &Cat) bake_unify(param types.Type, arg types.Type, mut bindings map[string
 					return false
 				}
 				for j, pp in param.params {
-					if !c.bake_unify(pp.type, arg.params[j].type, mut bindings) {
+					if !c.bake_unify(pp.type, arg.params[j].type, key, mut bindings) {
 						return false
 					}
 				}
 				if prt := param.return_type {
 					if art := arg.return_type {
-						return c.bake_unify(prt, art, mut bindings)
+						return c.bake_unify(prt, art, key, mut bindings)
 					}
 					return false
 				}
@@ -610,13 +640,31 @@ fn (c &Cat) bake_unify(param types.Type, arg types.Type, mut bindings map[string
 }
 
 // bake_mangle ensures a C identifier safe instance name, e.g. `max_int`, `new_ref_Point`.
-fn bake_mangle(ident string, order []string, bindings map[string]types.Type) string {
+fn bake_mangle(ident string, order []string, bindings map[string]types.Type, qualified []string) string {
 	mut out := ident
-	for name in order {
-		bound := bindings[name] or { types.c_type_void }
-		out += '_${bake_sanitize_type_ident(bound.ident())}'
+	for i, name in order {
+		type_ident := if i < qualified.len {
+			qualified[i]
+		} else {
+			bound := bindings[name] or { types.c_type_void }
+			bound.ident()
+		}
+		out += '_${bake_sanitize_type_ident(type_ident)}'
 	}
 	return out
+}
+
+// bake_type_key returns the instance key part for `bound`, the fqi of the declared type when known.
+fn (c &Cat) bake_type_key(bound types.Type, key ScopeKey) string {
+	resolved := c.facts.resolve_type(bound, key, ptr: false, alias: true)
+	if fqi := resolved.fqi() {
+		mut refs := ''
+		for _ in 0 .. bound.refs() {
+			refs += '&'
+		}
+		return '${refs}${fqi}'
+	}
+	return bound.ident()
 }
 
 fn bake_sanitize_type_ident(ident string) string {
@@ -690,6 +738,14 @@ fn (mut c Cat) bake_instantiate(mut code_ast ast.AST, tmpl PolyTemplate, mangled
 
 	c.resolve_types_in(mut code_ast, [new_id], ScopeKey.from_id(tmpl.scope_id))!
 	c.inject_method_receivers(mut code_ast, [new_id])
+
+	if c.cmp_rewrite_allowed(code_ast) {
+		inst_fn := code_ast.expr(decl.value) as ast.FnExpr
+		c.rewrite_cmp_fn(mut code_ast, inst_fn)
+		if c.rewrite.cmp_rewritten && w.c_cmp_module !in c.facts.modules {
+			c.inject_import(mut code_ast, w.c_cmp_module)
+		}
+	}
 	return modify_id
 }
 

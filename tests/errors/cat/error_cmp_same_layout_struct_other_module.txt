@@ -1,0 +1,4 @@
+error_cmp_same_layout_struct_other_module.w:12:11: error: cannot bind type parameter `$T` of "eq": argument 2 is `global.cmpsamemod.Pt` but another argument is already using `$T` as `global.main.Pt`
+e
+  assert a == b
+          ~~

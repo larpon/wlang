@@ -220,6 +220,20 @@ pub fn (t Type) ident(ido IdentOptions) string {
 	return '${out}${bare}'
 }
 
+// fqi returns the fully qualified ident of `t` (`<declaring scope>.<ident>`), otherwise `none`
+// NOTE: `TRef`/`Deferred` is *not* resolved.
+pub fn (t Type) fqi() ?string {
+	scope_id, ident := match t {
+		Struct { t.scope_id, t.ident }
+		Union { t.scope_id, t.ident }
+		else { return none }
+	}
+	if scope_id == '' || ident == '' {
+		panic('(${@FILE_LINE}) scoped type has no identity: scope_id "${scope_id}", ident "${ident}"')
+	}
+	return '${scope_id}.${ident}'
+}
+
 pub fn (t Type) debug() string {
 	bare := match t {
 		Primitive, Nil, Array, FixedArray, Map, String, Rune, Err, FFILib, PolyParam, PolyValue {
@@ -626,7 +640,8 @@ pub mut:
 
 pub struct Struct {
 pub:
-	ident string
+	ident    string
+	scope_id string // declared scope_id
 pub mut:
 	fields []Field
 	refs   u8
@@ -657,7 +672,8 @@ pub fn (s Struct) has_field(ident string) bool {
 
 pub struct Union {
 pub:
-	ident string
+	ident    string
+	scope_id string // declared scope_id
 pub mut:
 	fields []Field
 	refs   u8

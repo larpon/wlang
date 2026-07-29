@@ -383,13 +383,15 @@ pub fn (sds &UnionOrStructDeclStmt) type() types.Type {
 	}
 	if sds.is_union {
 		return types.Type(types.Union{
-			ident:  sds.ident
-			fields: fields
+			ident:    sds.ident
+			scope_id: sds.scope_id
+			fields:   fields
 		})
 	}
 	return types.Type(types.Struct{
-		ident:  sds.ident
-		fields: fields
+		ident:    sds.ident
+		scope_id: sds.scope_id
+		fields:   fields
 	})
 }
 

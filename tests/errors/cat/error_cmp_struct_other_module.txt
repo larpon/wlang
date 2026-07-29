@@ -1,0 +1,6 @@
+error_cmp_struct_other_module.w:11:11: error: `Pt` does not compare to `Pt`
+}
+  assert a == b
+          ~~
+details:
+both operands are named `Pt` but are not the same type, they are declared in different modules
