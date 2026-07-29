@@ -256,7 +256,7 @@ fn process_wbc_file(job FileJob) FileResult {
 		type:   .file
 	}
 	$if trace_wbc_walker ? {
-		eprintln('[wbc walker] ${rel}')
+		eprintln('[${@FN}] ${rel}')
 	}
 	defines := if rel in wbc_compile_defines {
 		wbc_compile_defines[rel].clone()
@@ -476,7 +476,7 @@ fn test_wbc_save_and_load_all_w_files() {
 		}
 	}
 
-	eprintln('[wbc save_and_load] tested_save=${tested_save}, tested_run=${tested_run}, skipped_compile=${skipped_compile}, skipped_filename=${skipped_filename}, ignored=${skipped_ignore}, skipped_run=${skipped_run}, expected_compile_fails=${expected_compile_fails}, expected_run_errors=${expected_run_errors}, save_failures=${save_failures.len}, load_failures=${load_failures.len}, run_failures=${run_failures.len}, unexpected_compile_passes=${unexpected_compile_passes.len}, unexpected_run_passes=${unexpected_run_passes.len}')
+	eprintln('[${@FN}] tested_save=${tested_save}, tested_run=${tested_run}, skipped_compile=${skipped_compile}, skipped_filename=${skipped_filename}, ignored=${skipped_ignore}, skipped_run=${skipped_run}, expected_compile_fails=${expected_compile_fails}, expected_run_errors=${expected_run_errors}, save_failures=${save_failures.len}, load_failures=${load_failures.len}, run_failures=${run_failures.len}, unexpected_compile_passes=${unexpected_compile_passes.len}, unexpected_run_passes=${unexpected_run_passes.len}')
 
 	if save_failures.len > 0 {
 		eprintln('--- wbc SAVE failures ---')

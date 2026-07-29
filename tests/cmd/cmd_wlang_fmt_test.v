@@ -40,7 +40,7 @@ fn test_repo_w_files_format_clean() {
 		rel := f[c_repo_root.len + 1..]
 		for ignore_dir in c_w_fmt_ignore_dir {
 			if rel.starts_with(ignore_dir) {
-				eprintln('[fmt] ignoring ${rel} (in ignore list)')
+				eprintln('[${@FN}] ignoring ${rel} (in ignore list)')
 				continue outer
 			}
 		}
@@ -57,13 +57,13 @@ fn test_repo_w_files_format_clean() {
 	}
 
 	if unexpected.len > 0 {
-		eprintln('[fmt] ${unexpected.len} file(s) changed by `wlang fmt` but missing from `c_w_fmt_ignore_file`:')
+		eprintln('[${@FN}] ${unexpected.len} file(s) changed by `wlang fmt` but missing from `c_w_fmt_ignore_file`:')
 		for r in unexpected {
 			eprintln('  ${r}')
 		}
 	}
 	if stale.len > 0 {
-		eprintln('[fmt] ${stale.len} `c_w_fmt_ignore_file` entry(ies) now format clean, they should be removed:')
+		eprintln('[${@FN}] ${stale.len} `c_w_fmt_ignore_file` entry(ies) now format clean, they should be removed:')
 		for r in stale {
 			eprintln('  ${r}')
 		}

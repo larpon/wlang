@@ -15,7 +15,7 @@ fn test_cc_flag_selects_compiler() {
 	w_bin := build.w(name: 'w_cc_flag_test') or { panic(err) }
 	cc := available_cc()
 	if cc == '' {
-		eprintln('[cc_flag] no C compiler found - skipping')
+		eprintln('[${@FN}] no C compiler found - skipping')
 		return
 	}
 	prog := os.join_path(os.temp_dir(), 'w_cc_flag_hello.w')

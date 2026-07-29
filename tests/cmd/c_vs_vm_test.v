@@ -80,7 +80,7 @@ fn test_c_backend_matches_vm_on_suite() {
 		return
 	}
 	if os.execute('tcc -v').exit_code != 0 && os.execute('cc --version').exit_code != 0 {
-		eprintln('[c_vs_vm] no C compiler (tcc/cc) found - skipping')
+		eprintln('[${@FN}] no C compiler (tcc/cc) found - skipping')
 		return
 	}
 	os.mkdir_all(c_tmp) or {}
@@ -132,7 +132,7 @@ fn test_c_backend_matches_vm_on_suite() {
 	}
 	threads.wait()
 
-	eprintln('[c_vs_vm] compared=${jobs.len} matched=${jobs.len - failures.len} known_diff=${known_seen.len}/${c_w_c_vs_vm_ignore_file.len} skipped=${skipped}')
+	eprintln('[${@FN}] compared=${jobs.len} matched=${jobs.len - failures.len} known_diff=${known_seen.len}/${c_w_c_vs_vm_ignore_file.len} skipped=${skipped}')
 
 	if failures.len > 0 {
 		eprintln('--- VM vs C mismatches (add to c_w_c_vs_vm_ignore_file if it is known bug) ---')
