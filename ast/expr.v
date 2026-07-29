@@ -663,7 +663,7 @@ pub fn (ie &IdentExpr) scope_id() string {
 // Complex expressions
 //
 
-// 10 + 5 * 2
+// 10 + 5 * 2 (`<expr> + <expr> * <expr>`)
 pub struct InfixExpr {
 pub mut:
 	pos      w.Pos
