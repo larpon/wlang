@@ -995,12 +995,16 @@ m := #[int]int{@allocator: my_allocator}    // map
 - `mem.Allocator` - the allocator struct.
 - `mem.default_allocator()` - the default allocator.
 - `mem.make_allocator(on_alloc: proc, user_data: ..., label: ...)` - build a custom allocator.
-- `mem.malloc`, `mem.free`, `mem.realloc` - raw heap allocation you own and free yourself.
 - `mem.memcpy`, `mem.memmove`, `mem.memset`, `mem.memcmp` - raw memory ops.
 - `mem.Arena` - a bump allocator. `mem.make_arena(cap)` reserves a block,
   `arena.allocator()` returns an `Allocator`, `arena.reset()` reuses it and `arena.free()` frees it.
   Pass `mem.make_arena(cap, alloc_fn: my_alloc, label: 'scratch')` to control what allocates the backing buffer
   and what label to use for debugging.
+- `mem.malloc`, `mem.free`, `mem.realloc`, `mem.calloc` - raw heap allocation you own and free yourself.
+  These are the libc pairs, so `mem.free` releases `mem.malloc`/`mem.calloc`/`mem.realloc` memory *only*.
+  Anything allocated through a W `Allocator` (a `&T{...}` heap init, `mem.clone`, `mem.new`,
+  `[]T{}`, ...) should be released by that same allocator with `alloc.free(ptr)`, or `arena.free()`.
+  NOTE: Mixing the two will result in undefined behavior/crashes. See `examples/memory.w`.
 
 ```w
 $import mem
@@ -1008,7 +1012,7 @@ $import mem
 fn main() {
   arena := mem.make_arena(4096)
   a := arena.allocator()
-  s := 'hi'.repeat(3, a)
+  s := 'hi'.repeat(3, a) // the repeated string 'hihihi' lives in the memory provided by `a`.
   println(s)
   arena.free()
 }
