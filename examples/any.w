@@ -6,12 +6,10 @@ fn (aa []any) println() {
 	for a in aa {
 		match a.type {
 			$typeof(string) {
-				s := &string(a.data)
-				println(*s)
+				println($to.<string>(a.data))
 			}
 			$typeof(int) {
-				n := &int(a.data)
-				println(*n)
+				println($to.<int>(a.data))
 			}
 			else {
 				println('unsupported type "${a.type.name}"')
