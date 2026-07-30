@@ -6,24 +6,152 @@ $c libsdl {
 }
 
 @[foreign: libsdl]
-pub struct SDL_Window {} // opaque type
+pub struct SDL_Window {}
+
+@[foreign: libsdl]
+pub struct SDL_Renderer {}
+
+@[foreign: libsdl]
+pub struct SDL_Texture {}
+
+@[foreign: libsdl]
+pub struct SDL_Surface {}
+
+@[foreign: libsdl]
+pub struct SDL_Palette {}
+
+@[foreign: libsdl]
+pub struct SDL_Color {
+	r u8
+	g u8
+	b u8
+	a u8
+}
+
+@[foreign: libsdl]
+pub struct SDL_FRect {
+	x f32
+	y f32
+	w f32
+	h f32
+}
+
+// SDL_INIT_VIDEO / SDL_INIT_AUDIO, from `SDL_init.h`.
+pub init_video :: (1 << 5)
+pub init_audio :: (1 << 4)
+
+// SDL_PIXELFORMAT_INDEX8, from `SDL_pixels.h`. One byte per pixel, looked up in the surface palette.
+pixelformat_index8 :: 0x13000801
+
+// SDL_ScaleMode, from `SDL_surface.h`. Pixel art wants `scalemode_nearest`; SDL defaults to linear.
+pub scalemode_nearest :: 0
+pub scalemode_linear :: 1
 
 fn SDL_Init(flags u32) bool $foreign libsdl
 
+pub fn init(flags u32) bool {
+	return SDL_Init(flags)
+}
+
+fn SDL_Quit() $foreign libsdl
+
+pub fn quit() {
+	SDL_Quit()
+}
+
+fn SDL_GetError() &char $foreign libsdl
+
+pub fn get_error() &char {
+	return SDL_GetError()
+}
+
 fn SDL_CreateWindow(title &char, w int, h int, flags u64) &SDL_Window $foreign libsdl
+
 pub fn create_window(title &char, w int, h int, flags u64) &SDL_Window {
 	return SDL_CreateWindow(title, w, h, flags)
 }
 
+fn SDL_CreateWindowAndRenderer(title &char, w int, h int, flags u64, window &&SDL_Window, renderer &&SDL_Renderer) bool $foreign libsdl
+
+pub fn create_window_and_renderer(title &char, w int, h int, flags u64, window &&SDL_Window, renderer &&SDL_Renderer) bool {
+	return SDL_CreateWindowAndRenderer(title, w, h, flags, window, renderer)
+}
+
 fn SDL_ShowWindow(window &SDL_Window) $foreign libsdl
+
+pub fn show_window(window &SDL_Window) {
+	SDL_ShowWindow(window)
+}
 
 fn SDL_DestroyWindow(window &SDL_Window) $foreign libsdl
 
+pub fn destroy_window(window &SDL_Window) {
+	SDL_DestroyWindow(window)
+}
+
+fn SDL_DestroyRenderer(renderer &SDL_Renderer) $foreign libsdl
+
+pub fn destroy_renderer(renderer &SDL_Renderer) {
+	SDL_DestroyRenderer(renderer)
+}
+
+fn SDL_SetRenderDrawColor(renderer &SDL_Renderer, r u8, g u8, b u8, a u8) bool $foreign libsdl
+
+pub fn set_render_draw_color(renderer &SDL_Renderer, r u8, g u8, b u8, a u8) bool {
+	return SDL_SetRenderDrawColor(renderer, r, g, b, a)
+}
+
+fn SDL_SetRenderScale(renderer &SDL_Renderer, sx f32, sy f32) bool $foreign libsdl
+
+pub fn set_render_scale(renderer &SDL_Renderer, sx f32, sy f32) bool {
+	return SDL_SetRenderScale(renderer, sx, sy)
+}
+
+fn SDL_RenderClear(renderer &SDL_Renderer) bool $foreign libsdl
+
+pub fn render_clear(renderer &SDL_Renderer) bool {
+	return SDL_RenderClear(renderer)
+}
+
+fn SDL_RenderPresent(renderer &SDL_Renderer) bool $foreign libsdl
+
+pub fn render_present(renderer &SDL_Renderer) bool {
+	return SDL_RenderPresent(renderer)
+}
+
 fn SDL_PumpEvents() $foreign libsdl
 
+pub fn pump_events() {
+	SDL_PumpEvents()
+}
+
 fn SDL_Delay(ms u32) $foreign libsdl
+
+pub fn delay(ms u32) {
+	SDL_Delay(ms)
+}
 
 // SDL_GetTicks returns milliseconds elapsed since SDL_Init.
 fn SDL_GetTicks() u64 $foreign libsdl
 
-fn SDL_Quit() $foreign libsdl
+pub fn get_ticks() u64 {
+	return SDL_GetTicks()
+}
+
+fn SDL_CreateSurfaceFrom(w int, h int, format u32, pixels &void, pitch int) &SDL_Surface $foreign libsdl
+
+fn SDL_CreateSurfacePalette(surface &SDL_Surface) &SDL_Palette $foreign libsdl
+
+fn SDL_SetPaletteColors(palette &SDL_Palette, colors &SDL_Color, firstcolor int, ncolors int) bool $foreign libsdl
+
+fn SDL_SetSurfaceColorKey(surface &SDL_Surface, enabled bool, key u32) bool $foreign libsdl
+
+fn SDL_CreateTextureFromSurface(ren &SDL_Renderer, surface &SDL_Surface) &SDL_Texture $foreign libsdl
+
+fn SDL_SetTextureScaleMode(texture &SDL_Texture, mode int) bool $foreign libsdl
+
+fn SDL_RenderTexture(ren &SDL_Renderer, texture &SDL_Texture, srcrect &SDL_FRect, dstrect &SDL_FRect) bool $foreign libsdl
+
+fn SDL_DestroySurface(surface &SDL_Surface) $foreign libsdl
+
+fn SDL_DestroyTexture(texture &SDL_Texture) $foreign libsdl
