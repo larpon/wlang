@@ -1633,13 +1633,7 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST) !
 		c.rewrite.in_passes = true
 		c.rewrite.is_comptime_compile = true
 		c.inject_method_receivers(mut mod_ast, mod_ast.body)
-		c.rewrite_index_or_exprs(mut mod_ast)
-		c.rewrite_alias_calls(mut mod_ast)
-		c.rewrite_array_exprs(mut mod_ast)
-		c.rewrite_map_exprs(mut mod_ast)
-		c.rewrite_heap_struct_inits(mut mod_ast)
-		c.rewrite_string_inter(mut mod_ast)
-		c.rewrite_print_calls(mut mod_ast)
+		c.rewrite_ast_passes(mut mod_ast)
 		c.rewrite.in_passes = saved_rewrite.in_passes
 		c.rewrite.is_comptime_compile = saved_rewrite.is_comptime_compile
 		c.facts.ast_stats[mod_alias] = c.facts.stats
@@ -1648,12 +1642,15 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST) !
 		c.comptime_rewritten_modules[mod_alias] = true
 	}
 
+	// NOTE: this block can not use `rewrite_ast_passes` because `comptime_eval_block_to_literal` calls this with the *real* program AST rather than a clone :(
+	// So list list needs to keep the same order as `rewrite_ast_passes`...
 	saved_rewrite := c.rewrite
 	c.rewrite.in_passes = true
 	c.rewrite.is_comptime_compile = true
 	c.rewrite_enum_value_exprs(mut code_ast)
 	c.rewrite_index_or_exprs(mut code_ast)
 	c.rewrite_alias_calls(mut code_ast)
+	c.rewrite_defer_stmts(mut code_ast)
 	c.rewrite_array_exprs(mut code_ast)
 	c.rewrite_map_exprs(mut code_ast)
 	c.rewrite_heap_struct_inits(mut code_ast)
