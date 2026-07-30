@@ -21,6 +21,8 @@ $if time_cat ? || time_all ? {
 // TODO: make this not rely on ErrorExpr...
 const c_missing_define_error_origin = 'cat.comptime.missing_define'
 
+const c_comptime_max_walks = 50
+
 // comptime resolves all compile-time constructs in the AST.
 pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 	c.comptime_calls++
@@ -1541,6 +1543,20 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !(
 
 			// `run_ast` is a throwaway clone so we restore the stats after use
 			saved_stats := c.facts.stats
+			// `c_comptime_max_walks` (re)tries to resolve all comptime_logic in the `$run` body
+			for _ in 0 .. c_comptime_max_walks {
+				pending := c.facts.stats.comptime.pending()
+				if pending == 0 {
+					break
+				}
+				c.comptime_walk(mut run_ast) or {
+					c.facts.stats = saved_stats
+					return err
+				}
+				if c.facts.stats.comptime.pending() == pending {
+					break
+				}
+			}
 			c.comptime_rewrite_for_compile_time_compile(mut run_ast) or {
 				c.facts.stats = saved_stats
 				return err
