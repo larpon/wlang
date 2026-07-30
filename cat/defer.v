@@ -30,8 +30,6 @@ mut:
 
 	frames            [][]DeferEntry
 	fn_preamble       []ast.StmtId
-	seq               int
-	ret_seq           int
 	returned_declared bool // `true` if `$returned` variable is declared
 }
 
@@ -276,9 +274,9 @@ fn (dw &DeferWalker) total_defers() int {
 }
 
 fn (mut dw DeferWalker) register_defer(mut code_ast ast.AST, stmt ast.DeferStmt, mut out []ast.StmtId) {
-	flag_ident := '${c_defer_flag_prefix}${dw.seq}'
+	flag_ident := '${c_defer_flag_prefix}${dw.cat.rewrite.defer_counter}'
 
-	dw.seq++
+	dw.cat.rewrite.defer_counter++
 	dw.cat.facts.stats.defer.defer_stmt--
 	dw.register_bool_var(flag_ident)
 
@@ -344,8 +342,8 @@ fn (mut dw DeferWalker) expand_return(mut code_ast ast.AST, stmt ast.ReturnStmt)
 			return_expr = ast_ident(mut code_ast, w.c_defer_returned_ident, dw.fn_scope_id,
 				stmt.pos)
 		} else {
-			tmp_ident := '${c_defer_ret_prefix}${dw.ret_seq}'
-			dw.ret_seq++
+			tmp_ident := '${c_defer_ret_prefix}${dw.cat.rewrite.defer_counter}'
+			dw.cat.rewrite.defer_counter++
 			dw.register_unknown_var(tmp_ident)
 			block_body << ast_decl(mut code_ast, tmp_ident, stmt.expr, dw.fn_scope_id,
 				stmt.pos)
