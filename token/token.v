@@ -150,13 +150,13 @@ pub enum Kind as u16 {
 	key_for
 	key_fn
 	// key_global
-	key_go
-	key_goto
+	// key_go
+	// key_goto
 	key_if
 	// key_import
 	key_in
-	key_interface
-	key_implements
+	// key_interface
+	// key_implements
 	// key_is
 	key_match
 	// key_module
@@ -186,7 +186,7 @@ pub enum Kind as u16 {
 	// key_volatile
 	key_context
 	key_push_context
-	key_unsafe
+	// key_unsafe
 	key_spawn
 	keywords_end
 	_end_

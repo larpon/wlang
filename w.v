@@ -350,17 +350,17 @@ pub enum Keyword as u16 {
 	fn
 	for
 	// global
-	go
-	goto
+	// go
+	// goto
 	if
 	import
 	in
-	interface
-	implements
+	// interface
+	// implements
 	// is
 	match
 	module
-	mut
+	// mut
 	nil
 	// shared
 	// lock
