@@ -416,9 +416,9 @@ fn (mut g Gen) gen_index(e ast.IndexExpr) string {
 	}
 
 	if base is types.Array {
-		et := g.c_type(base.value_type)
+		et := g.c_ptr_type(base.value_type)
 		arrow := if left_t.is_ref() { '->' } else { '.' }
-		return '((${et}*)(${left})${arrow}data)[${idx}]'
+		return '((${et})(${left})${arrow}data)[${idx}]'
 	}
 
 	if base is types.FixedArray {

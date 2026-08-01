@@ -287,6 +287,15 @@ fn (mut g Gen) fnptr_type(ft types.FnType, name string) string {
 	return '${ret} (*${name})(${params.join(', ')})'
 }
 
+fn (mut g Gen) c_ptr_type(t_in types.Type) string {
+	t := g.resolve_type(t_in)
+	base := t.unwrap_alias()
+	if !t.is_ref() && base is types.FnType {
+		return g.fnptr_type(base, '*')
+	}
+	return '${g.c_type(t)}*'
+}
+
 fn (mut g Gen) c_decl(t_in types.Type, name string) string {
 	t := g.resolve_type(t_in)
 	base := t.unwrap_alias()
