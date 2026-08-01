@@ -562,6 +562,9 @@ fn (c &Cat) infer_index_expr(code_ast &ast.AST, key ScopeKey, expr ast.IndexExpr
 		if inner is types.FixedArray {
 			return inner.value_type
 		}
+		if inner is types.Primitive && inner.type in w.c_typed_primitives {
+			return types.Type(types.primitive(inner.type))
+		}
 		return types.Type(types.primitive(.u8))
 	}
 	if resolved is types.String {
