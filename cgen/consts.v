@@ -2,6 +2,8 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 module cgen
 
+import w
+
 const c_ty_void = 'void'
 const c_ty_bool = 'bool'
 const c_ty_char = 'char'
@@ -39,3 +41,7 @@ const c_res_val = '__val'
 const c_res_state_ok = 0
 const c_res_state_err = 1
 const c_res_state_none = 2
+
+const c_width_ops = ['+', '-', '*', '/', '%', '&', '|', '^', '<<', '>>', '>>>']!
+
+const c_narrow_primitives = [w.Type.i8, .u8, .i16, .u16]!
