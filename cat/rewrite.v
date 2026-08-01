@@ -2415,6 +2415,12 @@ fn (mut c Cat) rewrite_method_receivers_expr_rec(mut code_ast ast.AST, expr_id a
 			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.expr, scope_id, pos, mut
 				pre, mut post)
 		}
+		ast.StringInterLitExpr {
+			for e in expr.expr_ids {
+				c.rewrite_method_receivers_expr_rec(mut code_ast, e, scope_id, pos, mut
+					pre, mut post)
+			}
+		}
 		ast.ArrayInitExpr {
 			for e in expr.exprs {
 				c.rewrite_method_receivers_expr_rec(mut code_ast, e, scope_id, pos, mut
