@@ -2167,7 +2167,7 @@ fn (mut c Cat) make_context_init_stmt(mut code_ast ast.AST, scope_id string) ast
 				value_id := if default_id != ast.c_nothing {
 					default_id
 				} else {
-					c.make_field_default_expr(mut code_ast, field, ctx_origin_scope_id)
+					c.make_type_default_expr(mut code_ast, field.type, ctx_origin_scope_id)
 				}
 				fields << ast.KeyValueExpr{
 					key:   code_ast.make_expr(ast.IdentExpr{
@@ -2190,11 +2190,6 @@ fn (mut c Cat) make_context_init_stmt(mut code_ast ast.AST, scope_id string) ast
 			})
 		})
 	})
-}
-
-// make_field_default_expr returns a default value expression for `field` in `code_ast`.
-fn (mut c Cat) make_field_default_expr(mut code_ast ast.AST, field types.Field, scope_id string) ast.ExprId {
-	return c.make_type_default_expr(mut code_ast, field.type, scope_id)
 }
 
 // make_type_default_expr returns a default value expression for `t` in `code_ast`.
@@ -2234,7 +2229,8 @@ fn (mut c Cat) make_type_default_expr(mut code_ast ast.AST, t types.Type, scope_
 					value:    field.ident
 					scope_id: scope_id
 				})
-				value: c.make_field_default_expr(mut code_ast, field, origin_scope_id)
+				value: c.struct_field_default_value(mut code_ast, resolved.ident, origin_scope_id,
+					field)
 			}
 		}
 		return code_ast.make_expr(ast.UnionOrStructInitExpr{
@@ -2252,7 +2248,8 @@ fn (mut c Cat) make_type_default_expr(mut code_ast ast.AST, t types.Type, scope_
 					value:    field.ident
 					scope_id: scope_id
 				})
-				value: c.make_field_default_expr(mut code_ast, field, origin_scope_id)
+				value: c.struct_field_default_value(mut code_ast, resolved.ident, origin_scope_id,
+					field)
 			}
 		}
 		return code_ast.make_expr(ast.UnionOrStructInitExpr{
