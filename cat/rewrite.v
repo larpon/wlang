@@ -2554,7 +2554,14 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 
 	if writeback_target != ast.c_nothing {
 		ident_for_assign := ast_ident(mut code_ast, recv_tmp_ident, stmt_scope_id, stmt_pos)
-		post << ast_expr_stmt(mut code_ast, ast_assign(mut code_ast, writeback_target,
-			ident_for_assign, stmt_pos), stmt_pos)
+		assign_id := ast_assign(mut code_ast, writeback_target, ident_for_assign, stmt_pos)
+		assign := code_ast.expr(assign_id)
+		if assign is ast.AssignExpr {
+			if stmts := c.desugar_array_index_assign(mut code_ast, assign) {
+				post << stmts
+				return
+			}
+		}
+		post << ast_expr_stmt(mut code_ast, assign_id, stmt_pos)
 	}
 }
