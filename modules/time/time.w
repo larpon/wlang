@@ -19,6 +19,21 @@ fn c_clock_gettime(clk int, ts &timespec) int $foreign libc 'clock_gettime'
 
 fn c_nanosleep(req &timespec, rem &timespec) int $foreign libc 'nanosleep'
 
+// c_eintr is POSIX `EINTR`: a call was interrupted by a signal before it finished.
+c_eintr :: 4
+
+fn c_errno_location() &int $foreign libc '__errno_location'
+
+fn c_errno_bsd() &int $foreign libc '__error'
+
+// errno returns the calling thread's C `errno`.
+fn errno() int {
+	$if @os.macos || @os.freebsd || @os.openbsd {
+		return c_errno_bsd()[0]
+	}
+	return c_errno_location()[0]
+}
+
 // c_clock_monotonic is the `CLOCK_MONOTONIC` id (`1` on Linux, `6` on macOS).
 c_clock_monotonic :: $if @os.macos {
 	6
@@ -151,7 +166,12 @@ pub fn sleep(duration Duration) {
 		tv_nsec: n % second
 	}
 	rem := timespec{}
-	c_nanosleep(&req, &rem)
+	for c_nanosleep(&req, &rem) < 0 {
+		if errno() != c_eintr {
+			break
+		}
+		req = rem
+	}
 }
 
 // sys_mono_now returns a monotonically increasing time in nanoseconds.

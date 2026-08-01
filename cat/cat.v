@@ -226,6 +226,16 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		if code_ast.has_errors() {
 			return
 		}
+		// TODO: this sucks... ONLY called to pick up resolved Thread types...
+		// NOTE: again after baking. `generate_auto_methods` above ran *before* `.<...>` instances exists
+		c.generate_auto_methods(mut code_ast) or {
+			panic('(${@FILE_LINE}) generating auto methods for baked types failed: ${err.msg()}')
+		}
+		// TODO: this sucks... ONLY called to pick up decls generated in generate_auto_methods...
+		c.resolve_types(mut code_ast)!
+		if code_ast.has_errors() {
+			return
+		}
 		c.check_symbol_access(mut code_ast)
 		if code_ast.has_errors() {
 			return
@@ -501,6 +511,12 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 
 	// Register top-level types, before compile time runs
 	c.resolve_types_in(mut code_ast, code_ast.body, ScopeKey.from_id(code_ast.scope_id))!
+	if code_ast.has_errors() {
+		return
+	}
+
+	// TODO: make it `inject_implicit_imports`... more will likely come...
+	c.inject_async_import(mut code_ast)
 	if code_ast.has_errors() {
 		return
 	}

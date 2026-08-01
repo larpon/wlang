@@ -313,7 +313,9 @@ fn process_wbc_file(job FileJob) FileResult {
 	}
 	load_mem.shutdown()
 
-	if rel in wbc_run_ignore {
+	// NOTE: `tests/c/` is C backend only (e.g. real OS threads).
+	// W's VM support the syntax but executes synchronously. See `tests/c/c_test.v`
+	if rel in wbc_run_ignore || rel.starts_with('tests/c/') {
 		return FileResult{
 			rel:         rel
 			tested_save: true

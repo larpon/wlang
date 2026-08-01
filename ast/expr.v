@@ -826,6 +826,8 @@ pub mut:
 	propagate            bool         // `f()!` / `f()?` bubble error/none up
 	is_receiver_injected bool         // `true` if method receiver is in `args[0]` (set by the CAT)
 	poly_args            []types.Type // `.<T, ...>` arguments
+	is_spawn             bool         // `true` if `spawn <call>` is used
+	thread_type          ?types.Type  // (`async`) `thread` type that the `spawn`ed call return
 }
 
 // end_pos returns the pos of the last argument if any, otherwise the call's own pos.

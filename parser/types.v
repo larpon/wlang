@@ -141,6 +141,9 @@ pub fn (mut p Parser) type() types.Type {
 		return types.PolyParam{
 			ident: tp_tok.lexeme
 		}
+	} else if p.cur().kind == .ident && p.cur().lexeme == w.c_thread_type_ident {
+		// `thread` / `thread T` type of `spawn`ed call
+		return p.thread_type()
 	}
 	mut primitive_type := w.Type.unknown
 	// Prefix/NUD
@@ -207,6 +210,28 @@ pub fn (mut p Parser) type() types.Type {
 	return types.Primitive{
 		type: primitive_type
 		// TODO: size
+	}
+}
+
+// thread_type parses `thread` / `thread <type>`.
+fn (mut p Parser) thread_type() types.Type {
+	thread_tok := p.cur()
+	p.next() // consume `thread`
+	p.facts.code.has_spawn = true
+	p.dotted_idents[w.c_async_module] = true // `thread` implicitly `$import` `async` module
+	next := p.cur()
+	has_value_type := next.pos().line == thread_tok.pos().line
+		&& (next.kind in c_value_type_start_kinds || p.at_poly_param())
+	if has_value_type {
+		return types.Deferred{
+			scope_id:  w.c_async_scope_id
+			ident:     w.c_async_thread_ident
+			poly_args: [p.type()]
+		}
+	}
+	return types.Deferred{
+		scope_id: w.c_async_scope_id
+		ident:    w.c_async_void_thread_ident
 	}
 }
 

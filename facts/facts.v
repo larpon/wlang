@@ -21,11 +21,13 @@ pub struct Code {
 pub mut:
 	has_fn_main bool
 	has_context bool
+	has_spawn   bool // `true` if `spawn` or `thread` is parsed
 }
 
 pub fn (mut c Code) merge(src Code) {
 	c.has_fn_main = c.has_fn_main || src.has_fn_main
 	c.has_context = c.has_context || src.has_context
+	c.has_spawn = c.has_spawn || src.has_spawn
 }
 
 pub enum CFlagKind {
@@ -954,6 +956,14 @@ pub fn (f &Facts) scope_id_of_user_array_method(call_key ScopeKey, arr_ident str
 		}
 		k.pop()
 	}
+	for alias in f.all_imports {
+		candidate := '${w.c_global_ident}.${alias}${suffix}'
+		if scope := f.scopes[candidate] {
+			if scope.find(method) != none {
+				return '${candidate}.${method}'
+			}
+		}
+	}
 	return none
 }
 
@@ -969,6 +979,11 @@ pub fn (f &Facts) find_user_array_method_global_index(call_key ScopeKey, arr_ide
 			break
 		}
 		k.pop()
+	}
+	for alias in f.all_imports {
+		if slot := f.vm_struct_method_index['${w.c_global_ident}.${alias}${suffix}'] {
+			return slot
+		}
 	}
 	return none
 }
@@ -1271,6 +1286,12 @@ pub fn (mut f Facts) merge(src &Facts, config MergeConfig) ! {
 	for cf in src.c_flags {
 		if cf !in f.c_flags {
 			f.c_flags << cf
+		}
+	}
+
+	for alias in src.all_imports {
+		if alias !in f.all_imports {
+			f.all_imports << alias
 		}
 	}
 

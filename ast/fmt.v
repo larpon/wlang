@@ -1348,10 +1348,11 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				}
 				targs = '.<${tparts.join(', ')}>'
 			}
+			spawn_str := if e.is_spawn { '${w.Keyword.spawn} ' } else { '' }
 			if named_multiline != '' {
-				'${named_multiline}${or_str}'
+				'${spawn_str}${named_multiline}${or_str}'
 			} else {
-				'${f.expr(a, e.callee)}${targs}${args}${or_str}'
+				'${spawn_str}${f.expr(a, e.callee)}${targs}${args}${or_str}'
 			}
 		}
 		IndexExpr {
@@ -1624,6 +1625,15 @@ pub fn (mut f Fmt) type(a &AST, type types.Type) string {
 			refs + type.ident
 		}
 		types.Deferred {
+			// `thread` / `thread T`
+			if type.scope_id == w.c_async_scope_id {
+				if type.ident == w.c_async_void_thread_ident {
+					return refs + w.c_thread_type_ident
+				}
+				if type.ident == w.c_async_thread_ident && type.poly_args.len == 1 {
+					return refs + w.c_thread_type_ident + ' ' + f.type(a, type.poly_args[0])
+				}
+			}
 			mut targs := ''
 			if type.poly_args.len > 0 {
 				mut tparts := []string{cap: type.poly_args.len}
@@ -1645,8 +1655,14 @@ pub fn (mut f Fmt) type(a &AST, type types.Type) string {
 			}
 			refs + '[${size}]' + f.type(a, type.value_type)
 		}
-		types.Array, types.Map, types.FnType, types.String, types.Rune, types.Nil, types.Err,
-		types.FFILib {
+		types.Array {
+			// NOTE: not `type.ident()`
+			refs + '[]' + f.type(a, type.value_type)
+		}
+		types.Map {
+			refs + '#[' + f.type(a, type.key_type) + ']' + f.type(a, type.value_type)
+		}
+		types.FnType, types.String, types.Rune, types.Nil, types.Err, types.FFILib {
 			refs + type.ident()
 		}
 		types.OptionType {

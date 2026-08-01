@@ -1238,11 +1238,162 @@ assert 1 + 1 == 2
 assert 'ab'.len == 2
 ```
 
+## Concurrency
+
+For now W only has support for OS threads
+
+### Backend differences
+
+W's backends currently differ a bit in the thread implementation.
+
+- **C backend** call OS functionality, so `spawn` work and runs in parallel on as many cores as possible.
+- **bytecode VM** currently has no threads at all so `spawn` runs in sequence/call order.
+
+VM thread support may, or may not, come at a later point.
+
+### `spawn`
+
+`spawn func()` runs a function (or method) in a new OS thread and returns a `thread` handle
+(the bytecode VM runs the call at the `spawn` instead, see [Backends](#backends)):
+
+```w
+fn add(a int, b int) int {
+  return a + b
+}
+
+fn main() {
+  t := spawn add(1, 2) // `add` runs on its own thread
+  // ... do something else here ...
+  sum := t.wait()      // `wait()` block execution until `t` is finished, then return the value (`add`'s return value)
+  assert sum == 3
+}
+```
+
+Methods work too:
+
+```w
+counter := Counter{n: 10}
+t := spawn counter.bump(5)
+```
+
+The operand for `spawn` *must* be a call. So to, for example, run a block of work, put it in a function.
+The callee can be a named function, a method, or a `fn` value:
+
+```w
+f := add
+t := spawn f(1, 2)
+```
+
+### The `thread` type
+
+`spawn` of a function returning `T` is `thread T`.
+`spawn` of a function returning nothing is just `thread`.
+Both can be written wherever a type can - in declarations, as struct fields, as parameters or an array:
+
+```w
+t  :thread int: spawn add(1, 2)
+v  :thread:     spawn log_line('hi')
+ts := []thread int{}
+```
+
+The methods on a thread are:
+
+| Method     | On            | Does |
+|------------|---------------|------|
+| `.wait()`  | `thread T`    | blocks, returns the `T` the call returned |
+| `.wait()`  | `thread`      | blocks |
+| `.wait()`  | `[]thread T`  | waits for all of them, returns `[]T` in order |
+| `.wait()`  | `[]thread`    | waits for all of them |
+| `.detach()`| any of them   | let call finish on its own. Can no longer be waited for after `detach` |
+| `.id()`    | `thread`/`thread T` | its `async.ThreadId` |
+
+To wait for multiple threads, and collect the results in one `.wait()` you'd do:
+
+```w
+ts := []thread int{}
+for i in 0 .. 4 {
+  ts << spawn square(i)
+}
+squares := ts.wait() // []int, in spawn order
+```
+
+A `spawn` used as a statement discards `thread`, so you can not wait for it.
+Such a thread is detached automatically:
+
+```w
+spawn log_line('fire and forget')
+```
+
+**NOTE**: A `spawn`ed call cannot return an option or a result since a thread has no caller to propagate to.
+Return a value the waiter can inspect instead.
+
+Threads inherit the `context` of the code that spawned them, so `context.@allocator` (and anything
+pushed with `push_context`) is the same inside the thread as it was at the time of `spawn`.
+
+### The `async` module
+
+`spawn` and `thread` are built on the `async` module itself. `async` is *implicitly imported as soon as
+you use either. To use the full module you can `$import` it manually:
+
+```w
+$import async
+
+fn main() {
+  println('${async.nr_cpus()} cpus, on thread ${async.thread_id()}')
+}
+```
+
+| Name | Does |
+|------|------|
+| `thread_id()` | the *calling* thread's id (unique among *live* threads) |
+| `nr_cpus()` | processors currently online |
+| `yield()` | give up the rest of this thread's time slice |
+| `make_mutex(a)` | a `Mutex`: `lock()`, `try_lock()`, `unlock()`, `destroy()` |
+| `make_rwmutex(a)` | an `RwMutex`: `rlock()`/`runlock()`, `wlock()`/`wunlock()`, the `try_*` forms, `destroy()` |
+| `make_waitgroup(a)` | a `WaitGroup`: `add(n)`, `done()`, `count()`, `wait()`, `destroy()` |
+| `make_once(a)` | a `Once`: `enter()` is `true` on exactly one thread, `done()`, `destroy()` |
+
+To sleep, use `time.sleep`.
+
+Anything shared *between* threads needs a lock.
+`WaitGroup` is a good way to find out when several threads has reached some point, without waiting for them to finish:
+
+```w
+$import async
+
+fn worker(wg async.WaitGroup, m async.Mutex, total &i64, n i64) {
+  m.lock()
+  *total = *total + n
+  m.unlock()
+  wg.done()
+}
+
+fn main() {
+  m := async.make_mutex()
+  wg := async.make_waitgroup()
+  total := i64(0)
+
+  wg.add(i64(4))
+  for i in 0 .. 4 {
+    spawn worker(wg, m, &total, i64(i))
+  }
+  wg.wait()
+  assert total == i64(6)
+
+  m.destroy()
+  wg.destroy()
+}
+```
+
+On Linux, macOS and *BSD OS threads are POSIX threads (`pthread_create`, `pthread_mutex_t`, ...).
+On Windows they are Win32 threads and reader/writer locks.
+
 ## What W does not have
 
 To set expectations, some things common in other languages are not in W:
 
 - Multiple return values / tuples
+- `spawn` / `thread` is only OS threads in the C backend, W's VM executes single threaded / synchronously
 
 ## Appendix: keywords
 
@@ -1251,7 +1402,7 @@ fn      struct   union    enum    alias
 return  if       else     match   for
 break   continue defer    context push_context
 or      none     nil      true    false
-assert  in       pub
+assert  in       pub      spawn
 ```
 
 ## Appendix: operators

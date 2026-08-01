@@ -170,6 +170,10 @@ fn (mut g Gen) infer(id ast.ExprId) types.Type {
 }
 
 fn (mut g Gen) call_return_type(e ast.CallExpr) ?types.Type {
+	if e.is_spawn {
+		// `spawn f()` is a `thread` and not what `f` returns
+		return g.resolve_type(e.thread_type?)
+	}
 	ct := g.infer(e.callee).unwrap_alias()
 	if ct is types.FnType {
 		if rt := ct.return_type {
@@ -432,6 +436,8 @@ fn (mut g Gen) gen_stmt(mut b strings.Builder, id ast.StmtId) {
 			e := g.a.expr(stmt.expr)
 			if e is ast.IfExpr {
 				g.gen_if(mut b, e, '')
+			} else if e is ast.CallExpr && (e as ast.CallExpr).is_spawn {
+				g.gen_discarded_spawn(mut b, e as ast.CallExpr)
 			} else {
 				s := g.gen_expr(stmt.expr)
 				g.flush_pending(mut b)

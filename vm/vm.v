@@ -122,6 +122,28 @@ fn (mut v VM) store_addr_of(value bc.Value, static_wtype w.Type, stack_index int
 	return bc.Pointer.make(u64(block))
 }
 
+fn (mut v VM) make_thread_value(thread_ident string, result bc.Value) bc.Value {
+	// NOTE: W's VM support the `spwan`/`thread` syntax but executes synchronously
+	mut fields := [
+		bc.StructField{
+			name:  w.c_async_thread_handle_field
+			value: v.memory().make_value(usize(0))
+		},
+	]
+	if thread_ident != w.c_async_void_thread_ident {
+		cell := v.memory().alloc(bc.c_sizeof_value, c_addr_of_kind)
+		unsafe { vmemcpy(cell, &result, bc.c_sizeof_value) }
+		fields << bc.StructField{
+			name:  w.c_async_thread_result_field
+			value: v.memory().make_value(bc.Pointer.make(u64(cell)))
+		}
+	}
+	return v.memory().make_value(bc.Struct{
+		ident:  thread_ident
+		fields: fields
+	})
+}
+
 fn (mut v VM) writeback_addr_of_entries() {
 	if v.writeback_cursor >= v.writeback_queue.len {
 		return
@@ -573,6 +595,31 @@ pub fn (mut v VM) execute() !Result {
 		// 	eprintln('${@FN} executing frame(${ptr_str(frame)}).ip == ${frame.ip} .${instruction}')
 		// }
 		match instruction {
+			.spawn {
+				// NOTE: W's VM support the `spwan`/`thread` syntax but executes synchronously
+				$if !gcboehm ? {
+					if v.memory_ptr.should_gc() {
+						v.gc_pass()
+					}
+				}
+				thread_ident := frame.read_constant().as_struct().wstring_to_vstring()
+				arg_count := frame.read_byte()
+				callee := v.stack_peek(arg_count)!
+				$if debug_execution ? {
+					eprintln('${v.instruction_header(frame, instruction)} ${callee.debug()} (run at the `spawn`)')
+				}
+				res := v.call_value(callee, int(arg_count)) or {
+					v.runtime_error('(${@FILE_LINE}) error calling `spawn`ed function: ${err.msg()}')
+					return .runtime_error
+				}
+				if res == .runtime_error {
+					return .runtime_error
+				}
+				frame = v.current_frame()
+				// NOTE: call leaves the value (`nil` == void function) where the callee was
+				result := v.stack_pop()
+				v.stack_push(v.make_thread_value(thread_ident, result))
+			}
 			.call {
 				$if !gcboehm ? {
 					if v.memory_ptr.should_gc() {
@@ -1892,6 +1939,10 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 		.call {
 			constant_index := chunk.code[offset + 1]
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}(num args: ${constant_index})')
+		}
+		.spawn {
+			arg_count := chunk.code[offset + 5]
+			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}(num args: ${arg_count})')
 		}
 		.constant {
 			b0 := u32(chunk.code[offset + 1])

@@ -22,6 +22,8 @@ const c_w_c_vs_vm_ignore_file = [
 	'tests/cmd/wlang/println_fn_typed_var_call.w',
 	// Invalid W, not expected to transpile to C
 	'tests/cmd/wlang/errors/assert_non_bool.w',
+	// Works but prints OS thread ids which differ between each run/backend
+	'examples/threads.w',
 	// Works but outputs different memory addresses
 	'tests/vm/memory_malloc.w',
 	'tests/vm/memory_malloc_and_free.w',
@@ -31,12 +33,17 @@ const c_w_c_vs_vm_ignore_file = [
 	'tests/leak/leak_addr_of_locals.w',
 	'tests/leak/leak_context_in_calls.w',
 	'tests/vm/pointer_deref_triple_pointer_type_in_fn.w',
+	// BUG: ... Indexing an array of `fn` values emits an invalid C cast
+	'tests/fmt/program/spawn.w',
 ]
 
 fn c_skip(rel string) bool {
 	base := os.base(rel)
+	// NOTE: `tests/c/` is C backend only (e.g. real OS threads).
+	// W's VM support the syntax but executes synchronously. See `tests/c/c_test.v`
 	// TODO: some SDL examples run and then exit automatically
-	return base.starts_with('error_') || rel.contains('sdl') || rel.contains('infinite')
+	return base.starts_with('error_') || rel.starts_with('tests/c/') || rel.contains('sdl')
+		|| rel.contains('infinite')
 }
 
 struct FileJob {

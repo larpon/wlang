@@ -1379,6 +1379,11 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 		return
 	}
 
+	if expr.is_spawn {
+		c.spawn_expr(expr, arg_count)
+		return
+	}
+
 	callee := c.ast.expr(expr.callee)
 	if callee is ast.MemberExpr {
 		callee_left := c.ast.expr(callee.left)
@@ -1485,6 +1490,23 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 	}
 	c.emit_op_byte(.call, u8(arg_count))
 	c.emit_call_option_result_handling(expr)
+}
+
+// spawn_expr compiles `spawn <call expr>`.
+fn (mut c Compiler) spawn_expr(expr ast.CallExpr, arg_count int) {
+	// NOTE: W's VM support the `spwan`/`thread` syntax but executes synchronously
+	thread_type := expr.thread_type or {
+		c.error('(${@FILE_LINE}) `spawn` has no resolved `thread` type. This is a compiler bug',
+			pos: expr.pos
+		)
+		return
+	}
+
+	c.expr(expr.callee)
+	for arg_expr in expr.args {
+		c.expr(arg_expr)
+	}
+	c.emit_spawn(thread_type.with_refs(0).ident(), arg_count)
 }
 
 // emit_set_var emits `.set_global` or `.set_local` (based on `symbol`'s scope) as a way to store the value on the top of the stack.

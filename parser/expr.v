@@ -185,6 +185,47 @@ pub fn context_expr(mut p Parser) ast.ExprId {
 	})
 }
 
+// spawn_expr (Prefix/NUD) parses `spawn <CallExpr>`.
+pub fn spawn_expr(mut p Parser) ast.ExprId {
+	$if trace_parser ? {
+		p.trace('>', @FN)
+		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
+	}
+	start_pos := p.cur().pos()
+	p.expect(.key_spawn) or {
+		return p.error_expr('(${@FILE_LINE}) could not parse `spawn` expression: ${err.msg()}',
+			pos: start_pos
+		)
+	}
+
+	call_id := p.expr(.postfix)
+	call := p.ast.expr(call_id)
+	if call !is ast.CallExpr {
+		return p.error_expr('(${@FILE_LINE}) `spawn` expects a function or method call',
+			pos:     start_pos
+			details: w.Details{
+				text: 'only a call can run on a thread, write `spawn f(...)` or `spawn obj.method(...)`'
+			}
+		)
+	}
+	mut spawn_call := call as ast.CallExpr
+	if spawn_call.or_block != ast.c_nothing || spawn_call.propagate {
+		return p.error_expr('(${@FILE_LINE}) a `spawn`ed call cannot use `or { }` or `!`',
+			pos:     start_pos
+			details: w.Details{
+				text: 'option/result can be handled on the value `.wait()` returns'
+			}
+		)
+	}
+	spawn_call.pos = start_pos
+	spawn_call.is_spawn = true
+	p.facts.code.has_spawn = true
+	p.dotted_idents[w.c_async_module] = true // `spawn` implicitly `$import` `async` module
+	p.ast.set_expr(call_id, spawn_call)
+	return call_id
+}
+
 // enum_value_expr (Prefix/NUD) parses `.<ident>` as an enum field shorthand.
 pub fn enum_value_expr(mut p Parser) ast.ExprId {
 	start_pos := p.cur().pos()

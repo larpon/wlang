@@ -50,12 +50,16 @@ fn (mut c Cat) collect_poly_templates(mut code_ast ast.AST) {
 				is_template = true
 				extracted = true
 				fn_expr := value as ast.FnExpr
-				fqi := '${stmt.scope_id}.${stmt.ident}'
+				mut fqi := '${stmt.scope_id}.${stmt.ident}'
 				if fqi in c.poly_templates {
-					code_ast.errors << w.make_error(.cat, 'polymorphic function "${stmt.ident}" is declared more than once',
-						pos: stmt.pos
-					)
-					continue
+					qualified := poly_template_method_fqi(fn_expr, stmt.scope_id) or { '' }
+					if qualified == '' || qualified in c.poly_templates {
+						code_ast.errors << w.make_error(.cat, 'polymorphic function "${stmt.ident}" is declared more than once',
+							pos: stmt.pos
+						)
+						continue
+					}
+					fqi = qualified
 				}
 				mut t_ast := ast.AST{}
 				t_ast.init_pools()
@@ -94,6 +98,39 @@ fn (mut c Cat) collect_poly_templates(mut code_ast ast.AST) {
 	}
 }
 
+fn poly_template_method_fqi(fn_expr ast.FnExpr, scope_id string) ?string {
+	receiver := fn_expr.receiver()?
+	return '${scope_id}.${poly_receiver_ident(receiver.type)}.${fn_expr.ident}'
+}
+
+fn poly_receiver_ident(t types.Type) string {
+	base := t.with_refs(0)
+	return match base {
+		types.Array { '[]${poly_receiver_ident(base.value_type)}' }
+		types.FixedArray { '[]${poly_receiver_ident(base.value_type)}' }
+		types.Deferred { base.ident } // drops any `.<$T>` arguments
+		else { base.ident() }
+	}
+}
+
+fn (c &Cat) bake_call_receiver_ident(t types.Type) string {
+	base := t.with_refs(0)
+	match base {
+		types.Array {
+			return '[]${c.bake_call_receiver_ident(base.value_type)}'
+		}
+		types.FixedArray {
+			return '[]${c.bake_call_receiver_ident(base.value_type)}'
+		}
+		else {}
+	}
+	ident := base.ident()
+	if inst := c.poly_instances[ident] {
+		return inst.template_ident
+	}
+	return ident
+}
+
 // bake_poly_calls locate *calls* to polymorphic templates, "bakes" a concrete copy per type and rewrites each call site.
 fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 	if c.poly_templates.len == 0 && c.poly_types.len == 0 {
@@ -122,12 +159,21 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 		for i := 1; i < code_ast.exprs.len; i++ {
 			expr := code_ast.exprs[i]
 			if expr is ast.CallExpr {
-				baked := c.bake_call_site(mut code_ast, ast.ExprId(u32(i)), expr, mut
-					pending) or {
+				id := ast.ExprId(u32(i))
+				baked := c.bake_call_site(mut code_ast, id, expr, mut pending) or {
 					code_ast.errors << w.make_error(.cat, err.msg(), pos: expr.pos)
 					return
 				}
 				calls_baked = calls_baked || baked
+				// NOTE: *after* `bake_call_site` so `spawn poly_fn(x)` get a *baked* return type. FFS this mess...
+				cur := code_ast.expr(id)
+				if cur is ast.CallExpr {
+					spawn_typed := c.resolve_spawn_type_at(mut code_ast, id, cur) or {
+						code_ast.errors << w.make_error(.cat, err.msg(), pos: cur.pos)
+						return
+					}
+					calls_baked = calls_baked || spawn_typed
+				}
 			}
 		}
 		if calls_baked {
@@ -155,14 +201,23 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 					if expr.scope_id == '' {
 						panic('(${@FILE_LINE}) call expression in module "${alias}" has no scope_id (line ${expr.pos.line})')
 					}
-					// NOTE: `bake_call_site` swaps to owning AST...
-					baked := c.bake_call_site(mut mod_ast, ast.ExprId(u32(i)), expr, mut
-						pending) or {
+					id := ast.ExprId(u32(i))
+					// NOTE: `bake_call_site` use originating AST... *sigh*
+					baked := c.bake_call_site(mut mod_ast, id, expr, mut pending) or {
 						mod_err = err.msg()
 						mod_pos = expr.pos
 						break
 					}
 					mod_baked = mod_baked || baked
+					cur := mod_ast.expr(id)
+					if cur is ast.CallExpr {
+						spawn_typed := c.resolve_spawn_type_at(mut mod_ast, id, cur) or {
+							mod_err = err.msg()
+							mod_pos = cur.pos
+							break
+						}
+						mod_baked = mod_baked || spawn_typed
+					}
 				}
 			}
 			if mod_baked && mod_err == '' {
@@ -309,10 +364,20 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 		mut recv_bound := bake_subst_type(params[0].type, bindings)
 		recv_bound = c.bake_type_instance(mut code_ast, recv_bound, call.pos, call_key)!
 		recv_bound = c.bake_concrete(recv_bound, call_key)
-		base := c.facts.resolve_type(recv_bound.with_refs(0), ScopeKey.from_id(tmpl.scope_id),
+		tmpl_key := ScopeKey.from_id(tmpl.scope_id)
+		resolved_recv := c.facts.resolve_type(recv_bound.with_refs(0), tmpl_key,
 			ptr:   false
 			alias: true
 		)
+		// Array receiver (`fn (xs []Box.<$T>) f()`) is a method on the *element* type
+		element_recv := if resolved_recv is types.Array {
+			resolved_recv.value_type
+		} else if resolved_recv is types.FixedArray {
+			resolved_recv.value_type
+		} else {
+			resolved_recv
+		}
+		base := c.facts.resolve_type(element_recv.with_refs(0), tmpl_key, ptr: false, alias: true)
 		if base !is types.Struct && base !is types.Union {
 			return error('cannot bake method "${tmpl.ident}" on receiver type `${recv_bound.ident()}`: methods require a struct or union receiver')
 		}
@@ -447,21 +512,21 @@ fn (c &Cat) bake_find_template(code_ast &ast.AST, call ast.CallExpr) ?string {
 			}
 		}
 		// method template `<expr>.<ident>()`
+		recv_ident := c.bake_call_receiver_ident(c.bake_call_receiver_type(code_ast, call,
+			callee))
 		if recv_scope := c.bake_receiver_scope(code_ast, call, callee) {
-			probe := '${recv_scope}.${callee.ident}'
-			if tmpl := c.poly_templates[probe] {
-				if tmpl.is_method {
-					return probe
-				}
+			if probe := c.bake_probe_method_template(code_ast, call, callee, recv_scope,
+				recv_ident)
+			{
+				return probe
 			}
 		}
 		mut key := ScopeKey.from_id(call.scope_id)
 		for {
-			probe := '${key.id()}.${callee.ident}'
-			if tmpl := c.poly_templates[probe] {
-				if tmpl.is_method {
-					return probe
-				}
+			if probe := c.bake_probe_method_template(code_ast, call, callee, key.id(),
+				recv_ident)
+			{
+				return probe
 			}
 			if key.len() == 0 {
 				break
@@ -472,12 +537,79 @@ fn (c &Cat) bake_find_template(code_ast &ast.AST, call ast.CallExpr) ?string {
 	return none
 }
 
+fn (c &Cat) bake_probe_method_template(code_ast &ast.AST, call ast.CallExpr, callee ast.MemberExpr, scope_id string, recv_ident string) ?string {
+	for probe in ['${scope_id}.${recv_ident}.${callee.ident}', '${scope_id}.${callee.ident}'] {
+		if tmpl := c.poly_templates[probe] {
+			if tmpl.is_method && c.bake_receiver_matches(code_ast, call, callee, probe) {
+				return probe
+			}
+		}
+	}
+	return none
+}
+
+fn (c &Cat) bake_call_receiver_type(code_ast &ast.AST, call ast.CallExpr, callee ast.MemberExpr) types.Type {
+	recv_id := if call.is_receiver_injected && call.args.len > 0 {
+		call.args[0]
+	} else {
+		callee.left
+	}
+	call_key := ScopeKey.from_id(call.scope_id)
+	raw := c.infer_type_from_expr(code_ast, call_key, code_ast.expr(recv_id)) or {
+		return types.c_type_unknown
+	}
+	return c.bake_concrete(raw, call_key)
+}
+
+fn (c &Cat) bake_receiver_matches(code_ast &ast.AST, call ast.CallExpr, callee ast.MemberExpr, fqi string) bool {
+	tmpl := c.poly_templates[fqi] or { return false }
+	decl := tmpl.src.stmt(tmpl.decl_id)
+	if decl !is ast.DeclStmt {
+		return false
+	}
+	value := tmpl.src.expr((decl as ast.DeclStmt).value)
+	if value !is ast.FnExpr {
+		return false
+	}
+	fn_expr := value as ast.FnExpr
+	if fn_expr.params.len == 0 {
+		return false
+	}
+	recv_param := fn_expr.params[0].type
+	if !recv_param.has_poly_param() {
+		return true
+	}
+	recv_id := if call.is_receiver_injected && call.args.len > 0 {
+		call.args[0]
+	} else {
+		callee.left
+	}
+	call_key := ScopeKey.from_id(call.scope_id)
+	recv_type := c.infer_type_from_expr(code_ast, call_key, code_ast.expr(recv_id)) or {
+		return true
+	}
+	mut bindings := map[string]types.Type{}
+	return c.bake_unify(recv_param, c.bake_concrete(recv_type, call_key), call_key, mut
+		bindings)
+}
+
+fn unwrap_array_element(t types.Type) types.Type {
+	if t is types.Array {
+		return unwrap_array_element(t.value_type.with_refs(0))
+	}
+	if t is types.FixedArray {
+		return unwrap_array_element(t.value_type.with_refs(0))
+	}
+	return t
+}
+
 // bake_receiver_scope returns the scope id where the type of `callee`s receiver is declared, otherwise `none`.
 fn (c &Cat) bake_receiver_scope(code_ast &ast.AST, call ast.CallExpr, callee ast.MemberExpr) ?string {
 	left := code_ast.expr(callee.left)
 	call_key := ScopeKey.from_id(call.scope_id)
 	recv_t := c.infer_type_from_expr(code_ast, call_key, left) or { return none }
-	recv_base := recv_t.with_refs(0)
+	// Array receiver (`fn (xs []Box.<$T>) f()`) is declared where its *element* type is...
+	recv_base := unwrap_array_element(recv_t.with_refs(0))
 	match recv_base {
 		types.TRef, types.Deferred {
 			return recv_base.scope_id

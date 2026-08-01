@@ -1,0 +1,6 @@
+error_spawn_propagate.w:9:7: error: (expr.v:214) a `spawn`ed call cannot use `or { }` or `!`
+{
+  t := spawn may_fail(1)!
+      ~~~~~
+details:
+option/result can be handled on the value `.wait()` returns

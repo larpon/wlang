@@ -1,8 +1,9 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import mem
+$import time
 
-// Win32 kernel32 for `Sleep` and `GetLongPathNameW`
+// Win32 kernel32 for `GetLongPathNameW`
 kernel32 :: $system_library 'kernel32'
 $c kernel32 {
 	$flag .ld -lkernel32
@@ -21,15 +22,6 @@ fn c_lstat(path &char, buf &void) int $foreign libc 'lstat'
 
 fn c_realpath(path &char, resolved &char) &char $foreign libc 'realpath'
 
-// C `<time.h>` `struct timespec`
-@[typedef]
-pub struct timespec {
-	tv_sec  i64
-	tv_nsec i64
-}
-
-fn c_nanosleep(req &timespec, rem &timespec) int $foreign libc 'nanosleep'
-
 // Windows C runtime (msvcrt)
 fn _waccess(path &u16, mode int) int $foreign crt
 
@@ -38,8 +30,6 @@ fn _wmkdir(path &u16) int $foreign crt
 fn _wstat64(path &u16, buf &void) int $foreign crt
 
 $if @os.windows {
-	fn Sleep(ms u32) $foreign kernel32
-
 	fn GetLongPathNameW(short &u16, long &u16, len u32) u32 $foreign kernel32
 
 	fn CreateFileW(name &u16, access u32, share u32, sa &void, disp u32, flags u32, template &void) &void $foreign kernel32
@@ -91,27 +81,6 @@ pub fn getuid() int {
 		return 0
 	} $else {
 		return c_getuid()
-	}
-}
-
-// sleep_ms sleeps for `ms` milliseconds.
-pub fn sleep_ms(ms i64) {
-	$if @os.windows {
-		Sleep(u32(ms))
-	} $else {
-		req := timespec{
-			tv_sec:  ms / 1000
-			tv_nsec: 1000000 * (ms % 1000)
-		}
-		rem := timespec{}
-		for c_nanosleep(&req, &rem) < 0 {
-			// resume the remaining time on `EINTR`, otherwise give up
-			if __errno_ptr()[0] == c_eintr {
-				req = rem
-			} else {
-				break
-			}
-		}
 	}
 }
 
@@ -284,7 +253,7 @@ fn __create_folder_when_it_does_not_exist(path string, a mem.Allocator) {
 				// folder now exists - maybe created by another process? Use it
 				return
 			}
-			sleep_ms(1) // wait a bit before retrying
+			time.sleep(time.millisecond) // wait a bit before retrying
 			i = i + 1
 			continue
 		}

@@ -561,6 +561,16 @@ pub fn (mut c Compiler) emit_call_ffi(ffi_fn bc.FFISymbol, arg_count int) {
 	c.emit_byte(u8(arg_count))
 }
 
+// NOTE: W's VM support the `spwan`/`thread` syntax but executes synchronously
+pub fn (mut c Compiler) emit_spawn(thread_ident string, arg_count int) {
+	// HACK: the operand is the type's *name* and not a prepared struct value.
+	// currently `.wbc` can only serialise string constants, and the VM can construct `thread` struct from the name...
+	const_idx := c.fun.chunk.add_constant(c.memory().w_string_value(thread_ident))
+	assert const_idx >= 0 && u32(const_idx) <= max_u32
+	c.emit_op_u32(.spawn, u32(const_idx))
+	c.emit_byte(u8(arg_count))
+}
+
 pub fn (mut c Compiler) emit_ffi_var(op_code bc.OpCode, ffi_sym bc.FFISymbol) {
 	assert op_code in [bc.OpCode.read_ffi_var, .write_ffi_var]!
 	assert !ffi_sym.is_fn(), '(${@FILE_LINE}) emit_ffi_var: ${ffi_sym.name} is not a constant or variable'

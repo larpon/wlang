@@ -1,0 +1,176 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+module cgen
+
+import strings
+import w
+import w.ast
+import w.types
+
+struct SpawnTarget {
+	c_name      string // C function to call
+	fn_type     types.FnType
+	param_types []string // C types of arguments (in call order)
+	ret_type    string   // C type of value the call returns (`void` = none)
+	fn_key      string   // W fn key behind `c_name`
+}
+
+fn (mut g Gen) gen_spawn(e ast.CallExpr) string {
+	thread_type := e.thread_type or { return '0 /* spawn without a resolved thread type */' }
+
+	thread_c := g.c_type(thread_type)
+	is_void := thread_type.with_refs(0).ident() == w.c_async_void_thread_ident
+
+	target := g.spawn_target(e) or { return '0 /* spawn of an unsupported call */' }
+
+	id := g.new_tmp()
+	arg_struct := 'w_spawn_arg${id}'
+	wrapper := 'w_spawn_wrap${id}'
+	by_value := target.c_name == ''
+
+	// argument struct
+	mut tb := strings.new_builder(256)
+	tb.writeln('typedef struct ${arg_struct} {')
+	tb.writeln('\t${c_ty_context} ctx;')
+	if by_value {
+		tb.writeln('\t${g.fnptr_type(target.fn_type, 'fn')};')
+	}
+	for i, at in target.param_types {
+		tb.writeln('\t${at} a${i};')
+	}
+	if !is_void {
+		tb.writeln('\t${target.ret_type}* ret;')
+	}
+	tb.writeln('} ${arg_struct};')
+	g.types_b.write_string(tb.str())
+
+	// wrapper
+	mut call_args := [c_ctx_var]
+	for i, _ in target.param_types {
+		call_args << 'a->a${i}'
+	}
+	callee := if by_value { 'a->fn' } else { target.c_name }
+	mut fb := strings.new_builder(256)
+	g.protos.writeln('static void* ${wrapper}(void* p);')
+	fb.writeln('static void* ${wrapper}(void* p) {')
+	fb.writeln('\t${arg_struct}* a = (${arg_struct}*)p;')
+	fb.writeln('\t${c_ty_context} ${c_ctx_var} = a->ctx;')
+	fb.writeln('\t(void)${c_ctx_var};')
+	if is_void {
+		fb.writeln('\t${callee}(${call_args.join(', ')});')
+	} else {
+		fb.writeln('\t*(a->ret) = ${callee}(${call_args.join(', ')});')
+	}
+	fb.writeln('\tfree(a);')
+	fb.writeln('\treturn (void*)0;')
+	fb.writeln('}')
+	g.fns.write_string(fb.str())
+
+	ctx_var := '${id}_ctx'
+	ret_var := '${id}_ret'
+	handle_var := '${id}_h'
+	mut pb := strings.new_builder(256)
+	g.line(mut pb, '${arg_struct}* ${ctx_var} = (${arg_struct}*)malloc(sizeof(${arg_struct}));')
+	g.line(mut pb, '${ctx_var}->ctx = ${c_ctx_var};')
+	if by_value {
+		g.line(mut pb, '${ctx_var}->fn = ${g.gen_expr(e.callee)};')
+	}
+	for i, arg in e.args {
+		g.line(mut pb, '${ctx_var}->a${i} = ${g.spawn_arg(target, i, arg)};')
+	}
+	if !is_void {
+		g.line(mut pb, '${target.ret_type}* ${ret_var} = (${target.ret_type}*)malloc(sizeof(${target.ret_type}));')
+		g.line(mut pb, '${ctx_var}->ret = ${ret_var};')
+	}
+	start := mangle(c_prefix_fn, '${w.c_async_scope_id}.${w.c_async_thread_start_fn}')
+	handle_type := mangle(c_prefix_type, w.c_async_handle_ident)
+	g.line(mut pb, '${handle_type} ${handle_var}_raw = ${start}(${c_ctx_var}, (void*)${wrapper}, (void*)${ctx_var});')
+	g.line(mut pb, 'uintptr_t ${handle_var} = ${handle_var}_raw.${c_field(w.c_async_thread_handle_field)};')
+	g.pending.write_string(pb.str())
+
+	handle_field := c_field(w.c_async_thread_handle_field)
+	if is_void {
+		return '((${thread_c}){ .${handle_field} = ${handle_var} })'
+	}
+	result_field := c_field(w.c_async_thread_result_field)
+	return '((${thread_c}){ .${handle_field} = ${handle_var}, .${result_field} = ${ret_var} })'
+}
+
+fn (mut g Gen) spawn_target(e ast.CallExpr) ?SpawnTarget {
+	key := g.spawn_callee_key(e)
+	if key != '' {
+		fe := g.find_fn(key)?
+		mut param_types := []string{cap: e.args.len}
+		for i, _ in e.args {
+			param_types << if i < fe.params.len {
+				g.c_type(g.effective_param_type(fe, i))
+			} else {
+				'${c_ty_void}*'
+			}
+		}
+		return SpawnTarget{
+			c_name:      mangle(c_prefix_fn, key)
+			fn_key:      key
+			param_types: param_types
+			ret_type:    if rt := fe.return_type { g.c_type(rt) } else { c_ty_void }
+		}
+	}
+	ft := g.resolve_type(g.infer(e.callee)).unwrap_alias()
+	if ft !is types.FnType {
+		return none
+	}
+	fn_type := ft as types.FnType
+	mut param_types := []string{cap: e.args.len}
+	for i, _ in e.args {
+		param_types << if i < fn_type.params.len {
+			g.c_type(g.promote_ref_param_type(fn_type.params[i].type))
+		} else {
+			'${c_ty_void}*'
+		}
+	}
+	return SpawnTarget{
+		fn_type:     fn_type
+		param_types: param_types
+		ret_type:    if rt := fn_type.return_type { g.c_type(rt) } else { c_ty_void }
+	}
+}
+
+fn (mut g Gen) spawn_callee_key(e ast.CallExpr) string {
+	callee := g.a.expr(e.callee)
+	if callee is ast.IdentExpr {
+		return g.resolve_fn_key(callee.value, callee.scope_id) or { '' }
+	}
+	if callee is ast.MemberExpr {
+		return g.member_call_key(e.callee, callee) or { '' }
+	}
+	return ''
+}
+
+fn (mut g Gen) spawn_arg(target SpawnTarget, i int, arg ast.ExprId) string {
+	if target.fn_key != '' {
+		if fe := g.find_fn(target.fn_key) {
+			if i < fe.params.len {
+				return g.coerce_arg(arg, g.effective_param_type(fe, i))
+			}
+		}
+	} else if i < target.fn_type.params.len && !target.fn_type.params[i].is_variadic {
+		return g.coerce_arg(arg, g.promote_ref_param_type(target.fn_type.params[i].type))
+	}
+	return g.gen_expr(arg)
+}
+
+fn (mut g Gen) gen_discarded_spawn(mut b strings.Builder, e ast.CallExpr) {
+	s := g.gen_spawn(e)
+	g.flush_pending(mut b)
+	tmp := g.new_tmp()
+	thread_type := e.thread_type or {
+		g.line(mut b, '${s};')
+		return
+	}
+
+	g.line(mut b, '${g.c_type(thread_type)} ${tmp} = ${s};')
+	detach := mangle(c_prefix_fn, '${w.c_async_scope_id}.${w.c_async_thread_detach_fn}')
+	handle_field := c_field(w.c_async_thread_handle_field)
+	handle_type := mangle(c_prefix_type, w.c_async_handle_ident)
+	g.line(mut b, '${detach}(${c_ctx_var}, (${handle_type}){ .${handle_field} = ${tmp}.${handle_field} });')
+}

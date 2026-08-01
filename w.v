@@ -88,6 +88,18 @@ pub const c_mem_module = 'mem' // `mem` module ident
 
 pub const c_cmp_module = 'cmp' // `cmp` module ident
 
+// For `spawn` / `thread` support via the `async` module
+pub const c_async_module = 'async' // `async` module ident
+pub const c_async_scope_id = '${c_global_ident}.${c_async_module}'
+pub const c_async_thread_ident = 'Thread' // `async.Thread.<$T>` (type of `spawn <call returning T>`)
+pub const c_async_void_thread_ident = 'VoidThread' // `async.VoidThread` (type of `spawn <call returning nothing / void>`)
+pub const c_async_thread_handle_field = 'h' // OS thread handle field (on both thread types!)
+pub const c_async_thread_result_field = 'ret' // `async.Thread.<$T>`'s `&$T` result field
+pub const c_async_thread_start_fn = '__thread_start'
+pub const c_async_thread_detach_fn = '__thread_detach'
+pub const c_async_handle_ident = 'Handle'
+pub const c_thread_type_ident = 'thread'
+
 pub const c_cmp_eq_fn = 'eq' // `cmp.eq` compare (poly) fn ident
 
 pub const c_mem_scope_id = '${c_global_ident}.${c_mem_module}' // scope path `mem` module

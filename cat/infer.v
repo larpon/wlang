@@ -261,6 +261,14 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 			return error('(${@FILE_LINE}) type `${resolved.type_name()}` has no field `${expr.ident}`')
 		}
 		ast.CallExpr {
+			if expr.is_spawn {
+				// `spawn <call>` is a `thread` and not the call return type
+				if tt := expr.thread_type {
+					return c.resolve_type(tt, key)
+				}
+				// panic('(${@FILE_LINE}) the `thread` type of this `spawn` is not resolved yet')
+				return error('(${@FILE_LINE}) the `thread` type of `spawn` is not resolved yet...')
+			}
 			callee := code_ast.expr(expr.callee)
 			if callee is ast.IdentExpr {
 				type_opt, _ := c.facts.find_type(callee.value, key, var_refs: false)

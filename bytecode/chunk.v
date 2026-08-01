@@ -51,6 +51,7 @@ pub enum OpCode as u8 {
 	member_set
 	index
 	call
+	spawn
 	call_ffi
 	read_ffi_var
 	write_ffi_var
@@ -180,7 +181,7 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 		.constant, .read_ffi_var, .write_ffi_var {
 			4
 		}
-		.closure, .call_ffi {
+		.closure, .call_ffi, .spawn {
 			5
 		}
 	}

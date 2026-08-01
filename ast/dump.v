@@ -324,6 +324,9 @@ fn (a &AST) dump_expr(id ExprId, depth int, label string) {
 		}
 		CallExpr {
 			eprintln('${ind}${label}CallExpr{')
+			if expr.is_spawn {
+				eprintln('${ind}    is_spawn: true')
+			}
 			a.dump_expr(expr.callee, depth + 1, 'callee: ')
 			if expr.args.len > 0 {
 				eprintln('${ind}    args: [')

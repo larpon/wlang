@@ -9,7 +9,8 @@ The name and character letter "W" was chosen because it's both an upside down "M
 combined "V"'s (for V) - to symbolize the original sources of inspiration.
 
 ## Examples
-```v
+
+```w
 // main.w
 
 fn main() {
@@ -19,7 +20,7 @@ fn main() {
 
 ### Feature example
 
-```v
+```w
 // main.w
 
 fn add(a int, b int) int {
@@ -69,3 +70,31 @@ fn main() {
   assert user.name == 'Amy'
 }
 ```
+
+### Threads
+
+The `spawn` keyword spawns an OS thread and returns a `thread` handle (the bytecode VM runs the
+call at the `spawn` itself, see [the docs](docs/DOCS.md#backends)).
+`thread` handles makes it easy to, for example, collect threads and wait for all of them to finish:
+
+```w
+// main.w
+$import time
+
+fn work(n int) int {
+  time.sleep(time.millisecond * 10)
+  return n * n
+}
+
+fn main() {
+  ts := []thread int{}
+  for i in 0 .. 4 {
+    ts << spawn work(i)
+  }
+  squares := ts.wait() // [0, 1, 4, 9]
+  assert squares[3] == 9
+}
+```
+
+The `async` module also has threading primitives like `Mutex`, `RwMutex`, `WaitGroup`, `Once`.
+See also: [the docs](docs/DOCS.md#concurrency) and [examples/threads.w](examples/threads.w).

@@ -650,6 +650,9 @@ fn (mut g Gen) branch_result_type(body_id ast.StmtId) ?types.Type {
 }
 
 fn (mut g Gen) gen_call(e ast.CallExpr) string {
+	if e.is_spawn {
+		return g.gen_spawn(e)
+	}
 	if e.propagate || e.or_block != ast.c_nothing {
 		if crt := g.call_return_type(e) {
 			if is_opt_res(crt) {

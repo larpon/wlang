@@ -3,7 +3,7 @@
 module cgen
 
 import strings
-import w as _
+import w
 import w.ast
 import w.types
 import w.cat { Cat }
@@ -154,6 +154,13 @@ fn (mut g Gen) run() CResult {
 			} else if stmt is ast.UnionOrStructDeclStmt {
 				if stmt.attributes.has('foreign') {
 					g.foreign_types[stmt.ident] = true
+					for attribute in stmt.attributes {
+						if attribute.ident == w.c_attr_foreign {
+							if lib := ast.expr_literal_string(ai.expr(attribute.value)) {
+								g.used_foreign_libs[lib] = true
+							}
+						}
+					}
 				} else if stmt.attributes.has('typedef') {
 					g.typedef_types[stmt.ident] = true
 				}
@@ -327,8 +334,7 @@ fn (mut g Gen) collect_flags() ([]string, []string) {
 	mut cflags := []string{}
 	mut ldflags := []string{}
 	for f in g.facts.c_flags {
-		// Skip link flag for a library whose symbols are never emitted
-		if f.kind == .ldflag && f.lib !in g.used_foreign_libs {
+		if f.lib !in g.used_foreign_libs {
 			continue
 		}
 		text := f.text.trim_space()

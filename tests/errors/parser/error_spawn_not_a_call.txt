@@ -1,0 +1,6 @@
+error_spawn_not_a_call.w:3:7: error: (expr.v:205) `spawn` expects a function or method call
+1
+  t := spawn x
+      ~~~~~
+details:
+only a call can run on a thread, write `spawn f(...)` or `spawn obj.method(...)`

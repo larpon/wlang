@@ -152,6 +152,10 @@ pub fn (mut c Cat) compute_reachable(code_ast &ast.AST) {
 	if c.facts.code.has_fn_main {
 		roots << w.c_main_fn_scope_id
 	}
+	if c.facts.code.has_spawn && c.backend == .c {
+		roots << '${w.c_async_scope_id}.${w.c_async_thread_start_fn}'
+		roots << '${w.c_async_scope_id}.${w.c_async_thread_detach_fn}'
+	}
 	unsafe { c.reachable.free() }
 	c.reachable = c.facts.reachable_decls(fn_keys, roots)
 	unsafe {
@@ -368,6 +372,9 @@ fn (mut c Cat) collect_type_refs_expr(code_ast &ast.AST, id ast.ExprId, key Scop
 			c.collect_type_refs_stmt(code_ast, e.or_block, key, mut referenced)
 		}
 		ast.CallExpr {
+			if tt := e.thread_type {
+				c.add_type_ref(tt, key, mut referenced)
+			}
 			c.collect_type_refs_expr(code_ast, e.callee, key, mut referenced)
 			for arg in e.args {
 				c.collect_type_refs_expr(code_ast, arg, key, mut referenced)
