@@ -33,10 +33,9 @@ const c_w_c_vs_vm_ignore_file = [
 	'tests/leak/leak_addr_of_locals.w',
 	'tests/leak/leak_context_in_calls.w',
 	'tests/vm/pointer_deref_triple_pointer_type_in_fn.w',
-	// BUG: a struct declared in a `$load`ed file used in "global" array's element type is b0rked
-	// See `tests/vm/read_only_global_struct_array.__TODO__w`
+	// BUG: a struct from a nested `$load` for some reason never get into the program body
+	// See `tests/vm/loaded_struct_array.__TODO__w`
 	'tests/vm/comptime_run_reads_loaded_global.w',
-	'tests/vm/loaded_cell_store.w',
 ]
 
 fn c_skip(rel string) bool {

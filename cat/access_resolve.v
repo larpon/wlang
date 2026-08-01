@@ -281,6 +281,12 @@ fn (mut c Cat) collect_type_refs_stmt(code_ast &ast.AST, id ast.StmtId, key Scop
 		ast.DeclStmt {
 			if st.type_hint != types.c_type_unknown {
 				c.add_type_ref(st.type_hint, key, mut referenced)
+			} else {
+				decl_key := ScopeKey.from_id(if st.scope_id != '' { st.scope_id } else { key.id() })
+				var_opt, _ := c.facts.find_var(st.ident, decl_key)
+				if var := var_opt {
+					c.add_type_ref(var.type, decl_key, mut referenced)
+				}
 			}
 			value := code_ast.expr(st.value)
 			if value is ast.FnExpr {
