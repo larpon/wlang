@@ -13,7 +13,8 @@ $if time_vm ? || time_vm_run ? || time_all ? {
 }
 
 const c_frames_max = $d('frames_max', 64)
-const c_stack_max = $d('stack_max', 1024)
+
+const c_stack_max = $d('stack_max', 2048) // BUG: V dies on values ~ above 2048 in `-prod` compiles :(((
 
 const c_native_writable_value_types = [bc.ValueType.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16,
 	.u32, .u64, .usize, .f32, .f64, .bool, .rune]!
@@ -39,7 +40,7 @@ pub mut:
 	memory_ptr &Memory    = unsafe { nil } // for `v.memory()`
 	globals    []bc.Value = []bc.Value{len: 65536, cap: 65536, init: bc.c_nil_value}
 
-	stack    [$d('stack_max', 1024)]bc.Value
+	stack    [$d('stack_max', 2048)]bc.Value
 	stack_ip int // always point to *next free* element
 
 	frames       [$d('frames_max', 64)]&Frame
@@ -534,6 +535,9 @@ pub fn (mut v VM) call_value(callee bc.Value, arg_count int) !Result {
 		frame := v.current_frame()
 		num_locals := closure_ref.fun.num_locals
 
+		if frame.bp + num_locals > c_stack_max {
+			return error('(${@FILE_LINE}) ${@FN} stack overflow (>= ${c_stack_max}) making room for ${num_locals} locals of "${closure_ref.fun.name}"')
+		}
 		for si := frame.bp + arg_count; si < frame.bp + num_locals; si++ {
 			v.stack[si] = bc.c_nil_value
 		}
@@ -547,6 +551,9 @@ pub fn (mut v VM) run(closure bc.Closure) !Result {
 	v.stack_push(closure)
 	v.call(&closure, closure.fun.arity)!
 	frame := v.current_frame()
+	if frame.bp + closure.fun.num_locals > c_stack_max {
+		return error('(${@FILE_LINE}) ${@FN} stack overflow (>= ${c_stack_max}) making room for ${closure.fun.num_locals} locals of "${closure.fun.name}"')
+	}
 	for si := frame.bp + closure.fun.arity; si < frame.bp + closure.fun.num_locals; si++ {
 		v.stack[si] = bc.c_nil_value
 	}

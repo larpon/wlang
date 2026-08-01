@@ -124,7 +124,6 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 					}
 					.import {
 						// .import results in a module AST added to internal `facts.modules`
-						c.facts.stats.comptime.import_stmt--
 						c.comptime_import(mut code_ast, stmt) or {
 							code_ast.error('(${@FILE_LINE}) ${err.msg()}',
 								pos: stmt.pos
@@ -433,6 +432,12 @@ fn (mut c Cat) comptime_load_code_cached(mut code_ast ast.AST, cached PreParsedF
 	mut result_stmts := []ast.StmtId{}
 	for merged_stmt_id in merged_body {
 		merged_stmt := code_ast.stmt(merged_stmt_id)
+		if merged_stmt is ast.CompTimeStmt && merged_stmt.ident == .import {
+			c.comptime_import(mut code_ast, merged_stmt) or {
+				return error('(${@FILE_LINE}) `\$load` "${code_file_path}": ${err.msg()}')
+			}
+			continue
+		}
 		if merged_stmt is ast.DeclStmt {
 			merged_value := code_ast.expr(merged_stmt.value)
 			if merged_value is ast.CompTimeExpr {
@@ -542,6 +547,12 @@ fn (mut c Cat) lex_parse_and_merge(mut code_ast ast.AST, input w.Input, opts Lex
 	for sid in merged_body {
 		if opts.filter_comptime {
 			merged_stmt := code_ast.stmt(sid)
+			if merged_stmt is ast.CompTimeStmt && merged_stmt.ident == .import {
+				c.comptime_import(mut code_ast, merged_stmt) or {
+					return error('(${@FILE_LINE}) ${opts.label}: ${err.msg()}')
+				}
+				continue
+			}
 			if merged_stmt is ast.DeclStmt {
 				merged_value := code_ast.expr(merged_stmt.value)
 				if merged_value is ast.CompTimeExpr {
@@ -589,7 +600,6 @@ fn (mut c Cat) inject_import(mut code_ast ast.AST, module_ident string) {
 			// NOTE: mark as referenced. Caller is expected to only import if something *actually* need the import...
 			import_stmt.is_referenced = true
 			code_ast.set_stmt(ct.stmt, import_stmt)
-			c.facts.stats.comptime.import_stmt--
 			c.comptime_import(mut code_ast, ct) or {
 				c.error_type(mut code_ast, '(${@FILE_LINE}) auto `\$import ${module_ident}` failed: ${err.msg()}',
 					pos: w.Pos{}
@@ -600,9 +610,24 @@ fn (mut c Cat) inject_import(mut code_ast ast.AST, module_ident string) {
 	}
 }
 
+// run_ast_fn_return_type returns the declared return type of the top level function `ident`.
+fn run_ast_fn_return_type(code_ast &ast.AST, ident string) ?types.Type {
+	for sid in code_ast.body {
+		stmt := code_ast.stmt(sid)
+		if stmt is ast.DeclStmt && stmt.ident == ident {
+			value := code_ast.expr(stmt.value)
+			if value is ast.FnExpr {
+				return value.return_type
+			}
+		}
+	}
+	return none
+}
+
 // comptime_import handles a single `$import` statement: loads and finalizes the module,
 // an `$import` only mutates internal data structures so does not return any "new" AST nodes.
 fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
+	c.facts.stats.comptime.import_stmt--
 	$if trace_comptime ? {
 		c.trace('>', @FN)
 		defer(fn) { c.trace('<', @FN) }
@@ -1523,6 +1548,20 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !(
 				if s is ast.DeclStmt && s.ident == w.c_main_fn_ident {
 					continue
 				}
+				if s is ast.DeclStmt {
+					s_value := run_ast.expr(s.value)
+					if s_value is ast.CompTimeExpr && s_value.ident == .run
+						&& s_value.expr == expr.expr {
+						stand_in := run_ast_fn_return_type(run_ast, fn_ident) or {
+							return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" was not found in the program')
+						}
+						run_ast.set_stmt(sid, ast.DeclStmt{
+							...s
+							value: ast.type_default_value_expr(mut run_ast, stand_in,
+								run_ast.scope_id)
+						})
+					}
+				}
 				run_body << sid
 			}
 			run_body << run_ast.make_stmt(ast.ExprStmt{
@@ -1639,13 +1678,17 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !(
 // used for `$run`/`$if` compiles.
 fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST) ! {
 	c.resolve_fixed_array_sizes(mut code_ast)
+	// TODO: this should only run once - but it needs twice currently :(
+	// It is likely because of missing top-level ordering when this runs
+	c.resolve_types_in(mut code_ast, code_ast.body, ScopeKey.from_id(code_ast.scope_id))!
 	c.resolve_types_in(mut code_ast, code_ast.body, ScopeKey.from_id(code_ast.scope_id))!
 
-	c.inject_method_receivers(mut code_ast, code_ast.body)
-	c.fill_union_or_struct_init_defaults(mut code_ast)
+	c.resolve_builtin_types(mut code_ast)
 	if code_ast.has_errors() {
 		return
 	}
+
+	c.resolve_spawn_types(mut code_ast)!
 	for mod_alias in c.facts.modules.keys() {
 		if mod_alias in c.comptime_rewritten_modules {
 			continue
@@ -2056,7 +2099,6 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 					})
 				}
 				.import {
-					c.facts.stats.comptime.import_stmt--
 					c.comptime_import(mut code_ast, stmt) or {
 						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
 							pos: stmt.pos

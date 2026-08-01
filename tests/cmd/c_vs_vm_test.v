@@ -35,6 +35,10 @@ const c_w_c_vs_vm_ignore_file = [
 	'tests/vm/pointer_deref_triple_pointer_type_in_fn.w',
 	// BUG: ... Indexing an array of `fn` values emits an invalid C cast
 	'tests/fmt/program/spawn.w',
+	// BUG: a struct declared in a `$load`ed file used in "global" array's element type is b0rked
+	// See `tests/vm/read_only_global_struct_array.__TODO__w`
+	'tests/vm/comptime_run_reads_loaded_global.w',
+	'tests/vm/loaded_cell_store.w',
 ]
 
 fn c_skip(rel string) bool {

@@ -444,6 +444,8 @@ pub fn (mut c Cat) include_builtin() ! {
 		source: source_id
 		alias:  w.c_builtin_ident
 	})
+
+	c.facts.stats.comptime.import_stmt++
 	c.comptime_import(mut tmp_ast, ast.CompTimeStmt{
 		ident:    .import
 		stmt:     import_stmt_id

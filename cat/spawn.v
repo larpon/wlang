@@ -70,3 +70,15 @@ fn (mut c Cat) resolve_spawn_type(mut code_ast ast.AST, id ast.ExprId, call ast.
 	new_call.thread_type = baked
 	code_ast.set_expr(id, new_call)
 }
+
+fn (mut c Cat) resolve_spawn_types(mut code_ast ast.AST) ! {
+	for i := 1; i < code_ast.exprs.len; i++ {
+		expr := code_ast.exprs[i]
+		if expr is ast.CallExpr {
+			c.resolve_spawn_type_at(mut code_ast, ast.ExprId(u32(i)), expr) or {
+				code_ast.errors << w.make_error(.cat, err.msg(), pos: expr.pos)
+				return
+			}
+		}
+	}
+}
