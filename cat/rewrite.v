@@ -2482,6 +2482,8 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 	mut working_recv_refs := u8(0)
 	mut writeback_target := ast.ExprId(ast.c_nothing)
 	mut recv_tmp_ident := ''
+	mut map_elem := ?MapElemTemp(none)
+	mut map_elem_ident := ''
 	if arg0 is ast.MemberExpr || arg0 is ast.IndexExpr {
 		recv_type := c.infer_type_from_expr(code_ast, key, arg0) or { return }
 		recv_refs := recv_type.refs()
@@ -2523,6 +2525,12 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 		if working_recv_refs == param_refs {
 			return
 		}
+		if param_refs > working_recv_refs {
+			if elem := c.rewrite.map_elem_temps['${arg0.scope_id}.${arg0.value}'] {
+				map_elem = elem
+				map_elem_ident = arg0.value
+			}
+		}
 	} else {
 		return
 	}
@@ -2550,6 +2558,11 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 			...updated_expr
 			args: new_args
 		})
+	}
+
+	if elem := map_elem {
+		post << c.make_map_elem_writeback_stmt(mut code_ast, elem, map_elem_ident, stmt_pos)
+		return
 	}
 
 	if writeback_target != ast.c_nothing {

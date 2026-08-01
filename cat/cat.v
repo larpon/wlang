@@ -86,16 +86,23 @@ mut:
 	program_ast &ast.AST = unsafe { nil } // current program AST being finalized (for defaults/copy fallbacks)
 }
 
+struct MapElemTemp {
+	map_ident string
+	key_ident string // (converted) key temp
+	scope_id  string
+}
+
 struct RewriteState {
 mut:
 	in_passes              bool
 	is_comptime_compile    bool
-	method_recv_counter    int  // avoid colliding temp vars for method receiver rewrites
-	desugar_counter        int  // counter to avoid collisions with e.g. temp vars written in array and map desugaring
-	heap_counter           int  // counter to avoid collisions with temp vars written in heap struct init desugaring
-	defer_counter          int  // counter to avoid collisions with the temp vars written in `defer` desugaring
-	in_allocator_bootstrap bool // inside a `@[w_allocator_bootstrap]` fn body (heap desugar)
-	cmp_rewritten          bool // a comparison was rewritten
+	map_elem_temps         map[string]MapElemTemp // `<scope_id>.<temp>` -> map read
+	method_recv_counter    int                    // avoid colliding temp vars for method receiver rewrites
+	desugar_counter        int                    // counter to avoid collisions with e.g. temp vars written in array and map desugaring
+	heap_counter           int                    // counter to avoid collisions with temp vars written in heap struct init desugaring
+	defer_counter          int                    // counter to avoid collisions with the temp vars written in `defer` desugaring
+	in_allocator_bootstrap bool                   // inside a `@[w_allocator_bootstrap]` fn body (heap desugar)
+	cmp_rewritten          bool                   // a comparison was rewritten
 }
 
 fn (mut c Cat) push_comptime_state() {

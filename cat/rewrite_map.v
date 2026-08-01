@@ -234,6 +234,14 @@ fn (mut c Cat) extract_map_reads(mut code_ast ast.AST, expr_id ast.ExprId, scope
 				stmts << c.extract_map_reads(mut code_ast, a, scope_id)
 			}
 		}
+		ast.StringInterLitExpr {
+			for e in expr.expr_ids {
+				stmts << c.extract_map_reads(mut code_ast, e, scope_id)
+			}
+		}
+		ast.MemberExpr {
+			stmts << c.extract_map_reads(mut code_ast, expr.left, scope_id)
+		}
 		ast.IfExpr {
 			stmts << c.extract_map_reads(mut code_ast, expr.cond, scope_id)
 			for ei in expr.elseif {
@@ -725,6 +733,18 @@ fn (mut c Cat) make_map_set_pair(mut code_ast ast.AST, map_ident string, key_exp
 	return stmts
 }
 
+fn (mut c Cat) make_map_elem_writeback_stmt(mut code_ast ast.AST, t MapElemTemp, val_ident string, pos w.Pos) ast.StmtId {
+	addr_m := ast_addr_of(mut code_ast, ast_ident(mut code_ast, t.map_ident, t.scope_id,
+		pos), pos)
+	addr_k := ast_addr_of(mut code_ast, ast_ident(mut code_ast, t.key_ident, t.scope_id,
+		pos), pos)
+	addr_v := ast_addr_of(mut code_ast, ast_ident(mut code_ast, val_ident, t.scope_id,
+		pos), pos)
+	call := ast_fn_call(mut code_ast, w.c_builtin_map_set_fn, [addr_m, addr_k, addr_v],
+		t.scope_id, pos)
+	return ast_expr_stmt(mut code_ast, call, pos)
+}
+
 // make_map_get_stmts desugars `x := m[k]` into:
 //   `__k := k; __z := V{}; __r := __map_mget(&__k, &__z); x := *(&V(__r))`
 fn (mut c Cat) make_map_get_stmts(mut code_ast ast.AST, x_ident string, idx ast.IndexExpr, mtype types.Map) []ast.StmtId {
@@ -806,6 +826,13 @@ fn (mut c Cat) make_map_get_stmts(mut code_ast ast.AST, x_ident string, idx ast.
 		stmts << ast_decl(mut code_ast, x_ident, value_id, scope_id, pos)
 		c.upsert_var(scope_id, x_ident, val_c) or {
 			c.error_type(mut code_ast, err.msg(), pos: pos)
+		}
+		if idx.or_block == ast.c_nothing {
+			c.rewrite.map_elem_temps['${scope_id}.${x_ident}'] = MapElemTemp{
+				map_ident: map_ident
+				key_ident: k_ident
+				scope_id:  scope_id
+			}
 		}
 
 		return stmts
