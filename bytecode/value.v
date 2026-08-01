@@ -1396,10 +1396,19 @@ pub fn (l Value) bit_and(r Value) Value {
 	if !l.is_numeric() || !r.is_numeric() {
 		panic('(${@FILE_LINE}) Value.bit_and can not apply (${l.type_name()} & ${r.type_name()}) "${l.literal()}" & "${r.literal()}"')
 	}
-	if l.type == .u64 || r.type == .u64 {
-		return make_value(numeric_to_u64(l) & numeric_to_u64(r))
+	return match l.type {
+		.i8 { make_value(l.as_i8() & i8(numeric_to_i64(r))) }
+		.i16 { make_value(l.as_i16() & i16(numeric_to_i64(r))) }
+		.i32 { make_value(l.as_i32() & i32(numeric_to_i64(r))) }
+		.i64 { make_value(l.as_i64() & i64(numeric_to_i64(r))) }
+		.isize { make_value(l.as_isize() & isize(numeric_to_i64(r))) }
+		.u8 { make_value(l.as_u8() & u8(numeric_to_u64(r))) }
+		.u16 { make_value(l.as_u16() & u16(numeric_to_u64(r))) }
+		.u32 { make_value(l.as_u32() & u32(numeric_to_u64(r))) }
+		.u64 { make_value(l.as_u64() & numeric_to_u64(r)) }
+		.usize { make_value(l.as_usize() & usize(numeric_to_u64(r))) }
+		else { make_value(numeric_to_i64(l) & numeric_to_i64(r)) }
 	}
-	return make_value(numeric_to_i64(l) & numeric_to_i64(r))
 }
 
 pub fn (l Value) bit_or(r Value) Value {
@@ -1409,10 +1418,19 @@ pub fn (l Value) bit_or(r Value) Value {
 	if !l.is_numeric() || !r.is_numeric() {
 		panic('(${@FILE_LINE}) Value.bit_or can not apply (${l.type_name()} | ${r.type_name()}) "${l.literal()}" | "${r.literal()}"')
 	}
-	if l.type == .u64 || r.type == .u64 {
-		return make_value(numeric_to_u64(l) | numeric_to_u64(r))
+	return match l.type {
+		.i8 { make_value(l.as_i8() | i8(numeric_to_i64(r))) }
+		.i16 { make_value(l.as_i16() | i16(numeric_to_i64(r))) }
+		.i32 { make_value(l.as_i32() | i32(numeric_to_i64(r))) }
+		.i64 { make_value(l.as_i64() | i64(numeric_to_i64(r))) }
+		.isize { make_value(l.as_isize() | isize(numeric_to_i64(r))) }
+		.u8 { make_value(l.as_u8() | u8(numeric_to_u64(r))) }
+		.u16 { make_value(l.as_u16() | u16(numeric_to_u64(r))) }
+		.u32 { make_value(l.as_u32() | u32(numeric_to_u64(r))) }
+		.u64 { make_value(l.as_u64() | numeric_to_u64(r)) }
+		.usize { make_value(l.as_usize() | usize(numeric_to_u64(r))) }
+		else { make_value(numeric_to_i64(l) | numeric_to_i64(r)) }
 	}
-	return make_value(numeric_to_i64(l) | numeric_to_i64(r))
 }
 
 pub fn (l Value) bit_xor(r Value) Value {
@@ -1422,10 +1440,19 @@ pub fn (l Value) bit_xor(r Value) Value {
 	if !l.is_numeric() || !r.is_numeric() {
 		panic('(${@FILE_LINE}) Value.bit_xor can not apply (${l.type_name()} ^ ${r.type_name()}) "${l.literal()}" ^ "${r.literal()}"')
 	}
-	if l.type == .u64 || r.type == .u64 {
-		return make_value(numeric_to_u64(l) ^ numeric_to_u64(r))
+	return match l.type {
+		.i8 { make_value(l.as_i8() ^ i8(numeric_to_i64(r))) }
+		.i16 { make_value(l.as_i16() ^ i16(numeric_to_i64(r))) }
+		.i32 { make_value(l.as_i32() ^ i32(numeric_to_i64(r))) }
+		.i64 { make_value(l.as_i64() ^ i64(numeric_to_i64(r))) }
+		.isize { make_value(l.as_isize() ^ isize(numeric_to_i64(r))) }
+		.u8 { make_value(l.as_u8() ^ u8(numeric_to_u64(r))) }
+		.u16 { make_value(l.as_u16() ^ u16(numeric_to_u64(r))) }
+		.u32 { make_value(l.as_u32() ^ u32(numeric_to_u64(r))) }
+		.u64 { make_value(l.as_u64() ^ numeric_to_u64(r)) }
+		.usize { make_value(l.as_usize() ^ usize(numeric_to_u64(r))) }
+		else { make_value(numeric_to_i64(l) ^ numeric_to_i64(r)) }
 	}
-	return make_value(numeric_to_i64(l) ^ numeric_to_i64(r))
 }
 
 pub fn (v Value) bit_not() Value {
@@ -1449,10 +1476,19 @@ pub fn (l Value) shl(r Value) Value {
 		panic('(${@FILE_LINE}) Value.shl can not apply (${l.type_name()} << ${r.type_name()}) "${l.literal()}" << "${r.literal()}"')
 	}
 	n := numeric_to_u64(r)
-	if l.type == .u64 {
-		return make_value(l.as_u64() << n)
+	return match l.type {
+		.i8 { make_value(i8(u8(l.as_i8()) << n)) }
+		.i16 { make_value(i16(u16(l.as_i16()) << n)) }
+		.i32 { make_value(i32(u32(l.as_i32()) << n)) }
+		.i64 { make_value(i64(u64(l.as_i64()) << n)) }
+		.isize { make_value(isize(usize(l.as_isize()) << n)) }
+		.u8 { make_value(l.as_u8() << n) }
+		.u16 { make_value(l.as_u16() << n) }
+		.u32 { make_value(l.as_u32() << n) }
+		.u64 { make_value(l.as_u64() << n) }
+		.usize { make_value(l.as_usize() << n) }
+		else { make_value(i64(numeric_to_u64(l) << n)) }
 	}
-	return make_value(i64(numeric_to_u64(l) << n))
 }
 
 pub fn (l Value) shr(r Value) Value {
@@ -1463,10 +1499,19 @@ pub fn (l Value) shr(r Value) Value {
 		panic('(${@FILE_LINE}) Value.shr can not apply (${l.type_name()} >> ${r.type_name()}) "${l.literal()}" >> "${r.literal()}"')
 	}
 	n := numeric_to_u64(r)
-	if l.type == .u64 {
-		return make_value(l.as_u64() >> n)
+	return match l.type {
+		.i8 { make_value(l.as_i8() >> n) }
+		.i16 { make_value(l.as_i16() >> n) }
+		.i32 { make_value(l.as_i32() >> n) }
+		.i64 { make_value(l.as_i64() >> n) }
+		.isize { make_value(l.as_isize() >> n) }
+		.u8 { make_value(l.as_u8() >> n) }
+		.u16 { make_value(l.as_u16() >> n) }
+		.u32 { make_value(l.as_u32() >> n) }
+		.u64 { make_value(l.as_u64() >> n) }
+		.usize { make_value(l.as_usize() >> n) }
+		else { make_value(numeric_to_i64(l) >> n) }
 	}
-	return make_value(numeric_to_i64(l) >> n)
 }
 
 pub fn (l Value) ushr(r Value) Value {
@@ -1477,10 +1522,19 @@ pub fn (l Value) ushr(r Value) Value {
 		panic('(${@FILE_LINE}) Value.ushr can not apply (${l.type_name()} >>> ${r.type_name()}) "${l.literal()}" >>> "${r.literal()}"')
 	}
 	n := numeric_to_u64(r)
-	if l.type == .u64 {
-		return make_value(l.as_u64() >> n)
+	return match l.type {
+		.i8 { make_value(i8(u8(l.as_i8()) >> n)) }
+		.i16 { make_value(i16(u16(l.as_i16()) >> n)) }
+		.i32 { make_value(i32(u32(l.as_i32()) >> n)) }
+		.i64 { make_value(i64(u64(l.as_i64()) >> n)) }
+		.isize { make_value(isize(usize(l.as_isize()) >> n)) }
+		.u8 { make_value(l.as_u8() >> n) }
+		.u16 { make_value(l.as_u16() >> n) }
+		.u32 { make_value(l.as_u32() >> n) }
+		.u64 { make_value(l.as_u64() >> n) }
+		.usize { make_value(l.as_usize() >> n) }
+		else { make_value(i64(numeric_to_u64(l) >> n)) }
 	}
-	return make_value(i64(numeric_to_u64(l) >> n))
 }
 
 pub fn (l Value) remainder(r Value) Value {
@@ -1490,10 +1544,19 @@ pub fn (l Value) remainder(r Value) Value {
 	if !l.is_numeric() || !r.is_numeric() {
 		panic('(${@FILE_LINE}) Value.remainder can not apply (${l.type_name()} % ${r.type_name()}) "${l.literal()}" % "${r.literal()}"')
 	}
-	if l.type == .u64 || r.type == .u64 {
-		return make_value(numeric_to_u64(l) % numeric_to_u64(r))
+	return match l.type {
+		.i8 { make_value(l.as_i8() % i8(numeric_to_i64(r))) }
+		.i16 { make_value(l.as_i16() % i16(numeric_to_i64(r))) }
+		.i32 { make_value(l.as_i32() % i32(numeric_to_i64(r))) }
+		.i64 { make_value(l.as_i64() % i64(numeric_to_i64(r))) }
+		.isize { make_value(l.as_isize() % isize(numeric_to_i64(r))) }
+		.u8 { make_value(l.as_u8() % u8(numeric_to_u64(r))) }
+		.u16 { make_value(l.as_u16() % u16(numeric_to_u64(r))) }
+		.u32 { make_value(l.as_u32() % u32(numeric_to_u64(r))) }
+		.u64 { make_value(l.as_u64() % numeric_to_u64(r)) }
+		.usize { make_value(l.as_usize() % usize(numeric_to_u64(r))) }
+		else { make_value(numeric_to_i64(l) % numeric_to_i64(r)) }
 	}
-	return make_value(numeric_to_i64(l) % numeric_to_i64(r))
 }
 
 // arg_as_int returns the element at `index` cast to `int`.
