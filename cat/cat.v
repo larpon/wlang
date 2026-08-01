@@ -509,6 +509,9 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 		return
 	}
 
+	// Resolve any `[<const>]T` lengths, that can be reolved, first
+	c.resolve_fixed_array_sizes(mut code_ast, types_only: true)
+
 	// Register top-level types, before compile time runs
 	c.resolve_types_in(mut code_ast, code_ast.body, ScopeKey.from_id(code_ast.scope_id))!
 	if code_ast.has_errors() {

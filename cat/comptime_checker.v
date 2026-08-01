@@ -422,6 +422,10 @@ fn (c &Cat) check_return_stmt(mut code_ast ast.AST, stmt ast.ReturnStmt) {
 	if actual is types.Deferred {
 		return
 	}
+	// `[<const>]T` from a `$load`ed/`$code`d file may not have a length yet
+	if target.has_deferred(fixed_array_only: true) || actual.has_deferred(fixed_array_only: true) {
+		return
+	}
 	if !actual.can_be_assigned_to(target) {
 		code_ast.errors << w.make_error(.cat, 'cannot return value of type `${actual.ident()}` from function declared to return `${expected.ident()}`. Use an explicit cast like `${expected.ident()}(<expr>)`',
 			pos: stmt.pos

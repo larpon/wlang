@@ -912,8 +912,8 @@ fn (mut c Cat) check_op_method(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr 
 // register_fn_expr registers a single `fn` (or method) declaration's signature.
 fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr ast.FnExpr) ! {
 	scope_key := ScopeKey.from_id(stmt.scope_id)
-	// NOTE: Defer registration when the receiver carries an unresolved FixedArray size
-	if fn_expr.is_method && fn_expr.params[0].type.has_deferred(fixed_array_only: true) {
+	// NOTE: we defer registration if the signature contains an unresolved FixedArray size
+	if fn_expr.signature_has_unresolved_fixed_array() {
 		return
 	}
 	// Skip registration on successive calls.
@@ -1137,7 +1137,12 @@ fn (mut c Cat) register_decl_var(mut code_ast ast.AST, stmt ast.DeclStmt) ! {
 	}
 
 	if !stmt.type_hint.is_unknown() {
-		scope.insert(stmt.ident, c.make_var_from_type_hint(stmt)!)!
+		var := c.make_var_from_type_hint(stmt)!
+		// NOTE: we defer registration of [<const>]T because it resolves later (when the type of <const> is known)
+		if var.type.has_deferred(fixed_array_only: true) {
+			return
+		}
+		scope.insert(stmt.ident, var)!
 		return
 	}
 

@@ -1498,12 +1498,6 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !(
 				return error('(${@FILE_LINE}) unsupported compile time `\$run` callee type: "${callee_expr.type_name()}"')
 			}
 
-			fn_type_wrap, _ := c.facts.find_type_or_error(fn_ident, type_scope_key) or {
-				return error('(${@FILE_LINE}) no type found for compile time `\$run` function "${fn_ident}": ${err.msg()}')
-			}
-			assert fn_type_wrap is types.FnType
-			fn_type := fn_type_wrap as types.FnType
-
 			wtrace := c.wtrace.bump_level()
 			// Clone the AST, append the call, compile it, run it, get the value it leaves on the stack
 			// TODO: the compile should probably only handle true const nodes, e.g. not `x := y`
@@ -1596,7 +1590,14 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !(
 				return error('(${@FILE_LINE}) comptime (`\$run`) execution "${closure.fun.name}" failed: ${err.msg()}')
 			}
 			c.comptime_delete_expr(mut code_ast, expr.expr)
-			// TODO: add support for more return types
+
+			fn_type_wrap, _ := c.facts.find_type_or_error(fn_ident, type_scope_key) or {
+				return error('(${@FILE_LINE}) no type found for compile time `\$run` function "${fn_ident}": ${err.msg()}')
+			}
+			assert fn_type_wrap is types.FnType
+			fn_type := fn_type_wrap as types.FnType
+
+			// TODO: add support for more compile time known return types
 			if fn_return_type := fn_type.return_type {
 				if fn_return_type is types.String {
 					s := v.stack_last_popped().string()
@@ -1606,6 +1607,16 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !(
 						value: s
 					})
 					return lit, types.Type(fn_return_type)
+				}
+				if fn_return_type is types.FixedArray {
+					lit, fa := c.fixed_array_value_to_lit(mut code_ast, fn_return_type,
+						v.stack_last_popped(), type_scope_key, expr.pos) or {
+						return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" fixed-size array result unsupported: ${err.msg()}')
+					}
+					return lit, types.Type(fa)
+				}
+				if fn_return_type !is types.Primitive {
+					return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" returns "${fn_return_type.ident()}". Only primitives, `string` and fixed-size arrays of primitives are supported')
 				}
 				return_type := fn_return_type as types.Primitive
 				lit := bytecode_value_to_basic_lit(mut code_ast, return_type, v.stack_last_popped(),
@@ -1766,6 +1777,48 @@ fn (mut c Cat) comptime_eval_block_to_literal(mut code_ast ast.AST, result_expr 
 		return error('(${@FILE_LINE}) comptime evaluation of `\$if` expression branch failed: ${err.msg()}')
 	}
 	return bytecode_value_to_basic_lit(mut code_ast, prim, v.stack_last_popped(), result_pos)!
+}
+
+fn (mut c Cat) fixed_array_value_to_lit(mut code_ast ast.AST, fa types.FixedArray, value bc.Value, key ScopeKey, pos w.Pos) !(ast.ExprId, types.FixedArray) {
+	if value.type != .fixed_array {
+		return error('(${@FILE_LINE}) expected a fixed-size array value, got "${value.type_name()}"')
+	}
+	if fa.refs > 0 {
+		return error('(${@FILE_LINE}) "${fa.ident()}" is a reference')
+	}
+	elem_type := c.facts.resolve_type(c.resolve_type(fa.value_type, key), key,
+		ptr:   false
+		alias: true
+	)
+	if elem_type !is types.Primitive {
+		return error('(${@FILE_LINE}) element type "${elem_type.ident()}" is not a primitive')
+	}
+	prim := elem_type as types.Primitive
+	elements := value.as_fixed_array().elements
+	if fa.len >= 0 && elements.len != fa.len {
+		return error('(${@FILE_LINE}) "${fa.ident()}" got ${elements.len} elements')
+	}
+	mut exprs := []ast.ExprId{cap: elements.len}
+	for element in elements {
+		exprs << bytecode_value_to_basic_lit(mut code_ast, prim, element, pos)!
+	}
+	// `len` is known
+	out := types.FixedArray{
+		value_type: elem_type
+		len:        elements.len
+	}
+	lit := code_ast.make_expr(ast.ArrayInitExpr{
+		pos:      pos
+		type:     types.Type(out)
+		exprs:    exprs
+		len:      code_ast.make_expr(ast.BasicLitExpr{
+			pos:   pos
+			kind:  .integer
+			value: '${elements.len}'
+		})
+		is_fixed: true
+	})
+	return lit, out
 }
 
 // bytecode_value_to_basic_lit converts a `bc.Value` into a `BasicLitExpr` of the kind matching `prim`.

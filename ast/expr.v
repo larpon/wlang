@@ -729,6 +729,19 @@ pub fn (fe &FnExpr) is_polymorphic() bool {
 	return false
 }
 
+// signature_has_unresolved_fixed_array returns `true` if any parameter or return type is a `[<length expr>]T`.
+pub fn (fe &FnExpr) signature_has_unresolved_fixed_array() bool {
+	for param in fe.params {
+		if param.type.has_deferred(fixed_array_only: true) {
+			return true
+		}
+	}
+	if rt := fe.return_type {
+		return rt.has_deferred(fixed_array_only: true)
+	}
+	return false
+}
+
 // `nil` / `none`
 pub struct NilExpr {
 pub mut:

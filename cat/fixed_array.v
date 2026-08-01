@@ -7,16 +7,23 @@ import w.ast
 import w.types
 import w.facts { ScopeKey }
 
+@[params]
+pub struct FixedArraySizesConfig {
+pub:
+	types_only bool // `true` = resolve *declared* types only (e.g. omit array literals)
+}
+
 // resolve_fixed_array_sizes walks `code_ast` and replaces every `types.FixedArray.len_expr` with a known `len`.
 // NOTE: also rewrites `Alias{}` literals into `[<length expr>]<Type>{}` if alias is for an FixedArray.
-pub fn (mut c Cat) resolve_fixed_array_sizes(mut code_ast ast.AST) {
+// Compliant with some of https://www.doc.ic.ac.uk/~susan/475/unmain.html :D
+pub fn (mut c Cat) resolve_fixed_array_sizes(mut code_ast ast.AST, config FixedArraySizesConfig) {
 	key := ScopeKey.from_id(code_ast.scope_id)
 	for i in 1 .. code_ast.exprs.len {
 		mut expr := code_ast.exprs[i]
 		// NOTE: rewriting of `Alias{}` (where `Alias` targets a `FixedArray`) is done in `rewrite_array_alias_init`
 		if mut expr is ast.ArrayInitExpr {
 			expr.type = c.resolve_fixed_array_sizes_in_type(code_ast, expr.type, key)
-			if expr.is_fixed {
+			if expr.is_fixed && !config.types_only {
 				fa := expr.type as types.FixedArray
 				if fa.len >= 0 && expr.exprs.len > fa.len {
 					code_ast.errors << w.make_error(.cat, 'fixed-size array initializer has ${expr.exprs.len} values but type `${fa.ident()}` expects at most ${fa.len}',
@@ -85,7 +92,7 @@ pub fn (mut c Cat) resolve_fixed_array_sizes(mut code_ast ast.AST) {
 			// TODO: this could probably be done much smarter?:
 			// Force `x :[<length expr>]<Type>: [...]` so the value has the FixedArray type for stages after this
 			// Also handles `x :Alias: [...]` where `Alias` resolves to a `FixedArray`
-			if stmt.value != ast.c_nothing {
+			if stmt.value != ast.c_nothing && !config.types_only {
 				mut fa_hint := ?types.FixedArray(none)
 				if stmt.type_hint is types.FixedArray {
 					fa_hint = stmt.type_hint as types.FixedArray

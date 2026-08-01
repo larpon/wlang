@@ -1061,6 +1061,27 @@ $code 'fn coded() string { return "x" }' // merge an AST from a source string, t
 c :: $run add(40, 2)                // run a function at compile time, keep its result
 ```
 
+The returned value from the function in `$run` is inserted as a *literal* in the program, which mean
+the function that is `$run` must return a value that can be a literal:
+a primitive, a `string`, or fixed-size array *of primitives*.
+
+```w
+c_len :: 4
+
+fn ramp() [c_len]u8 {
+  out := [c_len]u8{}
+  for i := 0; i < c_len; i++ {
+    out[i] = u8(i * 3)
+  }
+  return out
+}
+
+baked :: $run ramp()   // `[4]u8` is resolved during compilation
+```
+
+The length can be a constant expression (`[c_w * c_h]u8`), it is taken from the value the run
+produced. Dynamic arrays (`[]u8`), maps and heap allocated values are *not* supported.
+
 ### Printing and errors at compile time
 
 ```w
