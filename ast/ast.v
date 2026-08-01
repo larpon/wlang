@@ -3,6 +3,7 @@
 module ast
 
 import w
+import w.types
 
 // W uses a "flat" AST approach in contrast to traditional tree-based ASTs.
 
@@ -146,12 +147,14 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 			}
 			Expr(UnionOrStructInitExpr{
 				...e
-				fields: fields
+				poly_args: e.poly_args.offset(expr_off)
+				fields:    fields
 			})
 		}
 		ArrayInitExpr {
 			Expr(ArrayInitExpr{
 				...e
+				type:      e.type.offset(expr_off)
 				exprs:     e.exprs.map(it.offset(expr_off))
 				init:      e.init.offset(expr_off)
 				cap:       e.cap.offset(expr_off)
@@ -169,8 +172,10 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 			}
 			Expr(MapInitExpr{
 				...e
-				kv_exprs:  kv_exprs
-				allocator: e.allocator.offset(expr_off)
+				key_type:   e.key_type.offset(expr_off)
+				value_type: e.value_type.offset(expr_off)
+				kv_exprs:   kv_exprs
+				allocator:  e.allocator.offset(expr_off)
 			})
 		}
 		InfixExpr {
@@ -196,9 +201,11 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 		CallExpr {
 			Expr(CallExpr{
 				...e
-				callee:   e.callee.offset(expr_off)
-				args:     e.args.map(it.offset(expr_off))
-				or_block: e.or_block.offset(stmt_off)
+				poly_args:   e.poly_args.offset(expr_off)
+				thread_type: types.offset_opt(e.thread_type, expr_off)
+				callee:      e.callee.offset(expr_off)
+				args:        e.args.map(it.offset(expr_off))
+				or_block:    e.or_block.offset(stmt_off)
 			})
 		}
 		IndexExpr {
@@ -223,8 +230,17 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 			})
 		}
 		FnExpr {
+			mut params := []FnParameter{cap: e.params.len}
+			for param in e.params {
+				params << FnParameter{
+					...param
+					type: param.type.offset(expr_off)
+				}
+			}
 			Expr(FnExpr{
 				...e
+				params:      params
+				return_type: types.offset_opt(e.return_type, expr_off)
 				body:        e.body.offset(stmt_off)
 				modify_body: e.modify_body.offset(stmt_off)
 			})
@@ -232,12 +248,14 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 		CompTimeExpr {
 			Expr(CompTimeExpr{
 				...e
-				expr: e.expr.offset(expr_off)
+				poly_args: e.poly_args.offset(expr_off)
+				expr:      e.expr.offset(expr_off)
 			})
 		}
 		CastExpr {
 			Expr(CastExpr{
 				...e
+				type: e.type.offset(expr_off)
 				expr: e.expr.offset(expr_off)
 			})
 		}
@@ -307,7 +325,8 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 		DeclStmt {
 			Stmt(DeclStmt{
 				...s
-				value: s.value.offset(expr_off)
+				type_hint: s.type_hint.offset(expr_off)
+				value:     s.value.offset(expr_off)
 			})
 		}
 		ForStmt {
@@ -335,6 +354,7 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 			for f in s.fields {
 				fields << StructField{
 					...f
+					type:    f.type.offset(expr_off)
 					default: f.default.offset(expr_off)
 				}
 			}
@@ -381,7 +401,13 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 			})
 		}
 		// NOTE: keep exhaustive
-		ErrorStmt, BreakStmt, ContinueStmt, AliasDeclStmt, SemicolonStmt, CBlockStmt, MarkStmt {
+		AliasDeclStmt {
+			Stmt(AliasDeclStmt{
+				...s
+				target_type: s.target_type.offset(expr_off)
+			})
+		}
+		ErrorStmt, BreakStmt, ContinueStmt, SemicolonStmt, CBlockStmt, MarkStmt {
 			s
 		}
 	}
