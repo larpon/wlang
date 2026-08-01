@@ -92,10 +92,11 @@ mut:
 	//
 	state State
 pub mut:
-	ast                 ast.AST
-	facts               &Facts = unsafe { nil }
-	errors              []w.WError
-	foreign_type_idents map[string]string // for `@[foreign: <lib>]`
+	ast                  ast.AST
+	facts                &Facts = unsafe { nil }
+	errors               []w.WError
+	foreign_type_idents  map[string]string // for `@[foreign: <lib>]`
+	declared_type_idents map[string]bool
 	// For unused import checks
 	import_stmt_ids []ast.StmtId
 	dotted_idents   map[string]bool // `<ident>.<member>` in the parsed file

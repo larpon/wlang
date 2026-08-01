@@ -233,7 +233,12 @@ fn (p &Parser) foreign_type_lib(scope_id string, ident string) ?string {
 }
 
 fn (mut p Parser) is_type_ident(ident string) bool {
-	return w.is_type_ident(ident) || p.foreign_type_lib(p.facts.cur_scope_id(), ident) != none
+	return w.is_type_ident(ident) || p.declared_type_idents[ident]
+		|| p.foreign_type_lib(p.facts.cur_scope_id(), ident) != none
+}
+
+fn (mut p Parser) register_declared_type(ident string) {
+	p.declared_type_idents[ident] = true
 }
 
 @[params]
@@ -1075,6 +1080,7 @@ pub fn (mut p Parser) struct_decl_stmt() ast.StmtId {
 		)
 	}
 	p.register_foreign_type(ident) // `@[foreign: <lib>] struct <c_name>` for e.g. C lowercase names
+	p.register_declared_type(ident)
 	poly_params := p.parse_poly_param_decls() // optional `.<$N int, $T>` polymorphic parameters
 
 	p.expect(.lcbr) or {
@@ -1159,6 +1165,7 @@ pub fn (mut p Parser) union_decl_stmt() ast.StmtId {
 			pos: p.cur().pos()
 		)
 	}
+	p.register_declared_type(ident)
 	poly_params := p.parse_poly_param_decls() // optional `.<$N int, $T>` polymorphic parameters
 
 	p.expect(.lcbr) or {
@@ -1410,6 +1417,7 @@ pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
 		)
 	}
 	p.register_foreign_type(ident) // `@[foreign: <lib>] enum <c_name>` for e.g. C lowercase names
+	p.register_declared_type(ident)
 	poly_params := p.parse_poly_param_decls() // optional `.<$T>` polymorphic parameters
 
 	// Parse optional `as <type>`
