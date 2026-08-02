@@ -206,6 +206,7 @@ fn (mut p Parser) register_foreign_type(ident string) {
 		}
 	}
 	p.foreign_type_idents['${p.declaring_scope_id()}.${ident}'] = lib
+	p.foreign_type_names[ident] = true
 }
 
 // TODO: should maybe be done as config via cur_scope_id?
@@ -219,6 +220,9 @@ fn (mut p Parser) declaring_scope_id() string {
 }
 
 fn (p &Parser) foreign_type_lib(scope_id string, ident string) ?string {
+	if !p.foreign_type_names[ident] {
+		return none
+	}
 	mut s := scope_id
 	for {
 		if lib := p.foreign_type_idents['${s}.${ident}'] {

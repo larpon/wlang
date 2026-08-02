@@ -601,6 +601,58 @@ pub fn is_complex_type_ident(ident string) bool {
 	return ident in c_builtin_complex_types
 }
 
+// str_eq_at returns `true` if the tail of `s`, starting at `start`, equals `t`.
+@[direct_array_access; inline]
+pub fn str_eq_at(s string, start int, t string) bool {
+	if start < 0 || s.len - start != t.len {
+		return false
+	}
+	for i := 0; i < t.len; i++ {
+		if s[start + i] != t[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// is_type_ident_at returns `true` if the tail of `s`, starting at `start`, is a type identifier.
+// NOTE: Optimized / Specialized / Allocation free variant of `is_type_ident` used for scope path components
+@[direct_array_access]
+pub fn is_type_ident_at(s string, start int) bool {
+	if start < 0 || start >= s.len {
+		return false
+	}
+	if s[start].is_capital() {
+		return true
+	}
+	for t in c_builtin_complex_types {
+		if str_eq_at(s, start, t) {
+			return true
+		}
+	}
+	return false
+}
+
+// is_type_scope_ident_at returns `true` if the tail of `s`, starting at `start`, is a type scope.
+// NOTE: Optimized / Specialized / Allocation free variant of `is_type_scope_ident` used for scope path components
+@[direct_array_access]
+pub fn is_type_scope_ident_at(s string, start int) bool {
+	if start < 0 || start >= s.len {
+		return false
+	}
+	c := s[start]
+	if c == `[` || (c == `#` && start + 1 < s.len && s[start + 1] == `[`) {
+		return true
+	}
+	if is_type_ident_at(s, start) {
+		return true
+	}
+	if c !in c_primitive_first_bytes {
+		return false
+	}
+	return is_primitive_type_ident(s[start..])
+}
+
 // is_type_scope_ident returns `true` if `ident` is a type scope (`<scope>.<Type>`)
 pub fn is_type_scope_ident(ident string) bool {
 	if ident == '' {

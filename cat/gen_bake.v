@@ -496,7 +496,7 @@ fn (c &Cat) bake_find_template(code_ast &ast.AST, call ast.CallExpr) ?string {
 			if probe in c.poly_templates {
 				return probe
 			}
-			if key.len() == 0 {
+			if key.components() == 0 {
 				break
 			}
 			key.pop()
@@ -528,7 +528,7 @@ fn (c &Cat) bake_find_template(code_ast &ast.AST, call ast.CallExpr) ?string {
 			{
 				return probe
 			}
-			if key.len() == 0 {
+			if key.components() == 0 {
 				break
 			}
 			key.pop()

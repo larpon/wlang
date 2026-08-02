@@ -9,7 +9,7 @@ import w.dag
 import w.types
 
 pub const c_default_key = ScopeKey{
-	s: [w.c_global_ident, w.c_main_fn_ident]
+	scope_id: '${w.c_global_ident}.${w.c_main_fn_ident}'
 }
 
 pub enum Mark {
@@ -341,7 +341,7 @@ pub mut:
 @[noinit]
 pub struct ScopeKey {
 pub mut:
-	s []string // TODO: fixed size for speed at some point??
+	scope_id string // dot separated scope path (e.g. `global.main.Foo.method`)
 	//
 	anon_scopes u32
 	for_scopes  u32
@@ -355,42 +355,87 @@ pub fn ScopeKey.from_id(string_with_dots string) ScopeKey {
 	assert !string_with_dots.starts_with('.')
 	assert string_with_dots != ''
 	return ScopeKey{
-		s: string_with_dots.split('.')
+		scope_id: string_with_dots
 	}
 }
 
-pub fn (mut k ScopeKey) len() int {
-	return k.s.len
+// nth_dot returns the index of the `n`th (1-based) `.` in the path, `-1` if none/fewer.
+@[direct_array_access; inline]
+fn (k &ScopeKey) nth_dot(n int) int {
+	mut cnt := 0
+	for i := 0; i < k.scope_id.len; i++ {
+		if k.scope_id[i] == `.` {
+			cnt++
+			if cnt == n {
+				return i
+			}
+		}
+	}
+	return -1
 }
 
+// components returns the amount of path components in the key.
+pub fn (k &ScopeKey) components() int {
+	return if k.scope_id.len == 0 { 0 } else { k.scope_id.count('.') + 1 }
+}
+
+// last_start returns the index in `scope_id` where the last path component starts.
+@[inline]
+pub fn (k &ScopeKey) last_start() int {
+	return k.scope_id.last_index_u8(`.`) + 1
+}
+
+// last returns the last path component, empty string otherwise.
+pub fn (k &ScopeKey) last() string {
+	return k.scope_id.all_after_last('.')
+}
+
+// drop_last removes the last path component (similar to `pop` but without returning the removed part).
+pub fn (mut k ScopeKey) drop_last() {
+	assert k.scope_id.len > 0
+	idx := k.scope_id.last_index_u8(`.`)
+	k.scope_id = if idx < 0 { '' } else { k.scope_id[..idx] }
+}
+
+// pop removes and returns the last path component.
 pub fn (mut k ScopeKey) pop() string {
-	assert k.s.len > 0
-	return k.s.pop()
+	assert k.scope_id.len > 0
+	last := k.last()
+	k.drop_last()
+	return last
+}
+
+// trim shortens the key to at most `n` path components. `n` can be negative.
+pub fn (mut k ScopeKey) trim(n int) {
+	if n <= 0 {
+		k.scope_id = ''
+		return
+	}
+	idx := k.nth_dot(n)
+	if idx >= 0 {
+		k.scope_id = k.scope_id[..idx]
+	}
 }
 
 pub fn (mut k ScopeKey) add(s string) {
-	k.s << s
+	k.scope_id = if k.scope_id.len == 0 { s } else { '${k.scope_id}.${s}' }
 }
 
 pub fn (k &ScopeKey) id() string {
-	return k.s.join('.')
+	return k.scope_id
 }
 
 pub fn (k &ScopeKey) top_level_id() string {
-	return if k.s.len > 3 {
-		'${k.s[0]}.${k.s[1]}.${k.s[2]}'
-	} else {
-		k.id()
-	}
+	idx := k.nth_dot(3)
+	return if idx < 0 { k.scope_id } else { k.scope_id[..idx] }
 }
 
 pub fn (k &ScopeKey) module_id() string {
-	if k.s.len == 0 {
+	if k.scope_id.len == 0 {
 		panic('(${@FILE_LINE}) can not get cur_module_id...')
-	} else if k.s.len == 1 {
-		return '${k.s[0]}'
 	}
-	return '${k.s[0]}.${k.s[1]}'
+	idx := k.nth_dot(2)
+	return if idx < 0 { k.scope_id } else { k.scope_id[..idx] }
 }
 
 pub fn Facts.new() &Facts {
@@ -461,7 +506,7 @@ pub:
 }
 
 pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?types.Object, &Scope) {
-	if key.s.len == 0 {
+	if key.scope_id.len == 0 {
 		if config.module_scopes {
 			// Search imported module scopes
 			for mod_alias, _ in f.modules {
@@ -476,7 +521,6 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 	}
 	mut k := key
 	id := k.id()
-	k_len := k.len()
 	$if trace_find_ident ? {
 		eprintln('> facts(find) locating "${ident}" from scope "${id}"...')
 		defer(fn) {
@@ -489,13 +533,15 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 			}
 		}
 	}
-	if config.skip_type_scopes && k_len > 1 && w.is_type_scope_ident(k.s[k_len - 1]) {
-		k.pop()
+	last_start := k.last_start()
+	if config.skip_type_scopes && last_start > 0 && w.is_type_scope_ident_at(k.scope_id, last_start) {
+		k.drop_last()
 		return f.find_object(ident, k, config)
 	}
-	if k_len > 0 {
-		end := k.s[k_len - 1]
-		if end != ident && end.len > 0 && w.is_type_ident(end) {
+	if k.scope_id.len > 0 {
+		// NOTE: checked in place so the last path component is only built when needed...
+		if w.is_type_ident_at(k.scope_id, last_start) && !w.str_eq_at(k.scope_id, last_start, ident) {
+			end := k.scope_id[last_start..]
 			s_id := id.all_before_last('.')
 			t, _ := f.find_type(end, ScopeKey.from_id(s_id), config)
 			if t != none {
@@ -537,8 +583,8 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 		}
 	}
 	mut scope := f.scopes[id] or {
-		if k_len > 0 {
-			k.pop()
+		if k.scope_id.len > 0 {
+			k.drop_last()
 			$if trace_find_ident ? {
 				eprintln('> facts(find) scope "${id}" does not exist, trying further up in "${k.id()}"')
 			}
@@ -579,8 +625,8 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 			}
 		}
 	} else {
-		if k_len > 0 {
-			k.pop()
+		if k.scope_id.len > 0 {
+			k.drop_last()
 			$if trace_find_ident ? {
 				eprintln('> facts(find) scope "${id}" did not have "${ident}", trying further up in "${k.id()}"')
 			}
@@ -929,10 +975,10 @@ pub fn (f &Facts) scope_id_of_outside_method(call_key ScopeKey, type_ident strin
 				return candidate
 			}
 		}
-		if k.s.len <= 1 {
+		if k.last_start() == 0 {
 			break
 		}
-		k.pop()
+		k.drop_last()
 	}
 	return none
 }
@@ -949,10 +995,10 @@ pub fn (f &Facts) scope_id_of_user_array_method(call_key ScopeKey, arr_ident str
 				return '${candidate}.${method}'
 			}
 		}
-		if k.s.len <= 1 {
+		if k.last_start() == 0 {
 			break
 		}
-		k.pop()
+		k.drop_last()
 	}
 	for alias in f.all_imports {
 		candidate := '${w.c_global_ident}.${alias}${suffix}'
@@ -977,10 +1023,10 @@ pub fn (f &Facts) scope_id_of_user_map_method(call_key ScopeKey, map_ident strin
 				return '${candidate}.${method}'
 			}
 		}
-		if k.s.len <= 1 {
+		if k.last_start() == 0 {
 			break
 		}
-		k.pop()
+		k.drop_last()
 	}
 	return none
 }
@@ -1005,8 +1051,11 @@ pub fn (f &Facts) module_alias_for(ast_scope_id string) ?string {
 }
 
 pub fn (mut f Facts) module_key(mod string) {
-	f.key.s.delete(1)
-	f.key.s.insert(1, mod)
+	id := f.key.scope_id
+	i1 := f.key.nth_dot(1)
+	assert i1 >= 0
+	i2 := f.key.nth_dot(2)
+	f.key.scope_id = if i2 < 0 { '${id[..i1]}.${mod}' } else { '${id[..i1]}.${mod}${id[i2..]}' }
 }
 
 pub fn (mut f Facts) default_key() {
@@ -1027,10 +1076,8 @@ pub:
 }
 
 pub fn (mut f Facts) reset_key(reset_options ScopeKeyResetOptions) {
-	assert f.key.s.len >= 1
-	if f.key.s.len > 2 {
-		f.key.s.trim(2)
-	}
+	assert f.key.scope_id.len > 0
+	f.key.trim(2)
 	if reset_options.counts {
 		f.key.anon_scopes = 0
 		f.key.for_scopes = 0

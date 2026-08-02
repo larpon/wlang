@@ -355,7 +355,7 @@ fn (c &Cat) bake_find_poly_type(t types.Deferred, key ScopeKey) ?string {
 		if probe in c.poly_types {
 			return probe
 		}
-		if k.len() == 0 {
+		if k.components() == 0 {
 			break
 		}
 		k.pop()

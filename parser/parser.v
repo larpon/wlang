@@ -95,7 +95,8 @@ pub mut:
 	ast                  ast.AST
 	facts                &Facts = unsafe { nil }
 	errors               []w.WError
-	foreign_type_idents  map[string]string // for `@[foreign: <lib>]`
+	foreign_type_idents  map[string]string // key: `<scope_id>.<ident>` -> `@[foreign: <lib>]`
+	foreign_type_names   map[string]bool   // key: `<scope_id>.<ident>` -> bare idents in `foreign_type_idents`
 	declared_type_idents map[string]bool
 	// For unused import checks
 	import_stmt_ids []ast.StmtId

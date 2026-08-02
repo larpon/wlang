@@ -722,7 +722,7 @@ fn (c &Cat) check_decl_shadowing(mut code_ast ast.AST, stmt ast.DeclStmt, val as
 		return
 	}
 	mut parent_key := ScopeKey.from_id(stmt.scope_id)
-	if parent_key.len() <= 1 {
+	if parent_key.components() <= 1 {
 		return
 	}
 	parent_key.pop()
