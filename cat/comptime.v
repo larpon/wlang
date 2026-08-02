@@ -183,7 +183,8 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 								)
 								continue
 							}
-							v_id, rt := c.comptime_expr_run(mut code_ast, value_expr) or {
+							v_id, rt := c.comptime_expr_run(mut code_ast, value_expr,
+								stmt.ident) or {
 								return error('(${@FILE_LINE}) CompTimeExpr "${value_expr.ident}" failed: ${err.msg()}')
 							}
 							val = v_id
@@ -1488,7 +1489,8 @@ fn (mut c Cat) comptime_load_code(mut code_ast ast.AST, stmt ast.CompTimeStmt, v
 }
 
 // comptime_expr_run runs the function in the `$run` expression and returns its value and type.
-fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !(ast.ExprId, types.Type) {
+// `const_ident` is `<const_ident> :: $run ...`. It can be '' for certain types of comptime execution.
+fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, const_ident string) !(ast.ExprId, types.Type) {
 	$if trace_comptime ? {
 		c.trace('>', @FN)
 		defer(fn) { c.trace('<', @FN) }
@@ -1540,32 +1542,56 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !(
 				run_ast.free_deep()
 			}
 			mut run_body := []ast.StmtId{}
-			for sid in run_ast.body {
-				if is_runtime_only_stmt(run_ast, sid) {
-					continue
-				}
-				s := run_ast.stmt(sid)
-				if s is ast.DeclStmt && s.ident == w.c_main_fn_ident {
-					continue
-				}
-				if s is ast.DeclStmt {
-					s_value := run_ast.expr(s.value)
-					if s_value is ast.CompTimeExpr && s_value.ident == .run
-						&& s_value.expr == expr.expr {
-						stand_in := run_ast_fn_return_type(run_ast, fn_ident) or {
-							return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" was not found in the program')
+			$if comptime_run_compile_all ? {
+				// NOTE: this can be used for debugging to see if compiling *every top level declaration* works. You may have to
+				// bump c_stack_max (e.g. V `-d stack_max=2048`) note that V has a bug/limit with high values of stack_max in `-prod` mode... *sigh*
+				for sid in run_ast.body {
+					if is_runtime_only_stmt(run_ast, sid) {
+						continue
+					}
+					s := run_ast.stmt(sid)
+					if s is ast.DeclStmt && s.ident == w.c_main_fn_ident {
+						continue
+					}
+					if s is ast.DeclStmt {
+						s_value := run_ast.expr(s.value)
+						if s_value is ast.CompTimeExpr && s_value.ident == .run
+							&& s_value.expr == expr.expr {
+							stand_in := run_ast_fn_return_type(run_ast, fn_ident) or {
+								return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" was not found in the program')
+							}
+							run_ast.set_stmt(sid, ast.DeclStmt{
+								...s
+								value: ast.type_default_value_expr(mut run_ast, stand_in,
+									run_ast.scope_id)
+							})
 						}
-						run_ast.set_stmt(sid, ast.DeclStmt{
-							...s
-							value: ast.type_default_value_expr(mut run_ast, stand_in,
-								run_ast.scope_id)
-						})
+					}
+					run_body << sid
+				}
+			}
+			mut dropped := []ast.StmtId{}
+			mut trailing_expr := expr.expr
+			$if !comptime_run_compile_all ? {
+				// Compile only the declarations the callee "reaches"/"needs"/"uses".. naming is hard
+				run_body = c.comptime_reachable_body(run_ast, expr.expr, fn_ident, const_ident) or {
+					return error('(${@FILE_LINE}) ${err.msg()}')
+				}
+				mut kept := map[u32]bool{}
+				for sid in run_body {
+					kept[u32(sid)] = true
+				}
+				for sid in run_ast.body {
+					if u32(sid) !in kept {
+						dropped << sid
 					}
 				}
-				run_body << sid
+				unsafe { kept.free() }
+				src_ast := unsafe { &run_ast }
+				trailing_expr = run_ast.copy_expr_from(src_ast, expr.expr)
 			}
 			run_body << run_ast.make_stmt(ast.ExprStmt{
-				expr: expr.expr
+				expr: trailing_expr
 			})
 			if c.facts.code.has_context {
 				ctx_stmt := c.make_context_init_stmt(mut run_ast, run_ast.scope_id)
@@ -1576,6 +1602,10 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !(
 
 			// `run_ast` is a throwaway clone so we restore the stats after use
 			saved_stats := c.facts.stats
+			// Delete dropped statements from the *clone*. Remember to restore `saved_stats` afterwards...
+			for sid in dropped {
+				c.comptime_delete_stmt(mut run_ast, sid)
+			}
 			// `c_comptime_max_walks` (re)tries to resolve all comptime_logic in the `$run` body
 			for _ in 0 .. c_comptime_max_walks {
 				pending := c.facts.stats.comptime.pending()
@@ -1604,7 +1634,11 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr) !(
 			if nc.errors.len > 0 {
 				first := nc.errors[0]
 				nc.shutdown()
-				return error('(${@FILE_LINE}) comptime (`\$run`) compilation failed: ${first.text}')
+				mut hint := ''
+				$if !comptime_run_compile_all ? {
+					hint = '. NOTE: `\$run` compiles only declarations reachable from "${fn_ident}", the reachable set *may* be incomplete - rebuild W with `-d comptime_run_compile_all` to see if compiling all declarations works...'
+				}
+				return error('(${@FILE_LINE}) comptime (`\$run`) compilation failed: ${first.text}${hint}')
 			}
 			num_locals := nc.get_peak_symbol_definitions()
 			name := match code_ast.type {
@@ -1983,7 +2017,8 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 								)
 								return
 							}
-							new_val, rt := c.comptime_expr_run(mut code_ast, cur_value) or {
+							new_val, rt := c.comptime_expr_run(mut code_ast, cur_value,
+								cur_stmt.ident) or {
 								code_ast.error('(${@FILE_LINE}) ${err.msg()}',
 									pos: cur_stmt.pos
 								)
@@ -2257,7 +2292,7 @@ fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, expr_id ast.ExprId) ! {
 		ast.CompTimeExpr {
 			match expr.ident {
 				.run {
-					new_val, _ := c.comptime_expr_run(mut code_ast, expr) or {
+					new_val, _ := c.comptime_expr_run(mut code_ast, expr, '') or {
 						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
 							pos: expr.pos
 						)

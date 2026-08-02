@@ -1803,7 +1803,7 @@ fn (mut c Cat) bake_eval_modify(mut code_ast ast.AST, pm PendingModify) ! {
 		pos:   pm.pos
 		ident: .run
 		expr:  call_id
-	}) or { return error('`\$modify` of "${pm.fqi}" failed to evaluate: ${err.msg()}') }
+	}, '') or { return error('`\$modify` of "${pm.fqi}" failed to evaluate: ${err.msg()}') }
 	lit := code_ast.expr(lit_id)
 	accepted := lit is ast.BasicLitExpr && lit.kind == .bool && lit.value == 'true'
 

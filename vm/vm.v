@@ -14,7 +14,7 @@ $if time_vm ? || time_vm_run ? || time_all ? {
 
 const c_frames_max = $d('frames_max', 64)
 
-const c_stack_max = $d('stack_max', 2048) // BUG: V dies on values ~ above 2048 in `-prod` compiles :(((
+const c_stack_max = $d('stack_max', 1024) // BUG: V dies on values ~ above 2048 in `-prod` compiles :(((
 
 const c_native_writable_value_types = [bc.ValueType.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16,
 	.u32, .u64, .usize, .f32, .f64, .bool, .rune]!
