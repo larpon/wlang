@@ -369,13 +369,24 @@ fn (mut c Compiler) addr_of_native_wtype(ident string, scope_id string) w.Type {
 	return w.Type.unknown
 }
 
-pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
+@[params]
+pub struct ResolveVarConfig {
+pub:
+	globals_only bool
+}
+
+pub fn (mut c Compiler) resolve_var(ident string, config ResolveVarConfig) !Symbol {
 	$if trace_compiler ? || trace_compiler_var ? {
 		eprintln('${c.config.wtrace.indent('>')} (${ptr_str(c)}) ${@FN} "${ident}"')
 	}
 
 	if sym := c.symbols[ident] {
-		if sym.scope !in c_non_value_scopes {
+		matches := if config.globals_only {
+			sym.scope == .global
+		} else {
+			sym.scope !in c_non_value_scopes
+		}
+		if matches {
 			$if trace_compiler ? || trace_compiler_var ? {
 				eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} "${sym.ident}" @${sym.index} (${sym.scope})')
 			}
@@ -383,7 +394,7 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 		}
 	}
 	if c.enclosing != unsafe { nil } {
-		mut symbol := c.enclosing.resolve_var(ident)!
+		mut symbol := c.enclosing.resolve_var(ident, config)!
 		if symbol.scope !in [.local, .free]! {
 			$if trace_compiler ? {
 				eprintln('${c.config.wtrace.indent('<')} (${ptr_str(c)}) ${@FN} from enclosing "${symbol.ident}" @${symbol.index} (${symbol.scope})')
@@ -408,6 +419,36 @@ pub fn (mut c Compiler) resolve_var(ident string) !Symbol {
 		return symbol
 	}
 	return error('(${@FILE_LINE}) ${@FN} failed to resolve identifier "${ident}"')
+}
+
+// emit_method_global emits a closure of method `method_scope_id`.
+pub fn (mut c Compiler) emit_method_global(method_scope_id string, pos w.Pos) {
+	if !c.try_emit_method_global(method_scope_id, pos) {
+		c.error('(${@FILE_LINE}) no global slot for method "${method_scope_id}"', pos: pos)
+	}
+}
+
+// try_emit_method_global emits a closure of method `method_scope_id`, returns `true` if emitted.
+pub fn (mut c Compiler) try_emit_method_global(method_scope_id string, pos w.Pos) bool {
+	symbol := c.resolve_var(method_scope_id, globals_only: true) or { return false }
+	c.emit_get_global(symbol.index, pos)
+	return true
+}
+
+// try_emit_user_array_method emits a closure of *user method* `method` on `arr_ident` (`<scope>.[]Type.<m>`), returns `true` if emitted.
+fn (mut c Compiler) try_emit_user_array_method(key ScopeKey, arr_ident string, method string, pos w.Pos) bool {
+	method_scope_id := c.facts().scope_id_of_user_array_method(key, arr_ident, method) or {
+		return false
+	}
+	return c.try_emit_method_global(method_scope_id, pos)
+}
+
+// try_emit_user_map_method emits a closure of user method `method` on `map_ident` (`<scope>.#[K]V.<m>`), returns `true` if emitted.
+fn (mut c Compiler) try_emit_user_map_method(key ScopeKey, map_ident string, method string, pos w.Pos) bool {
+	method_scope_id := c.facts().scope_id_of_user_map_method(key, map_ident, method) or {
+		return false
+	}
+	return c.try_emit_method_global(method_scope_id, pos)
 }
 
 fn (mut c Compiler) stmt_allocates_global(module_name string, code_ast &ast.AST, stmt_id ast.StmtId) bool {
@@ -447,9 +488,19 @@ fn (mut c Compiler) preregister_method_slot(code_ast &ast.AST, stmt_id ast.StmtI
 	value := code_ast.expr(decl.value)
 	if value is ast.FnExpr {
 		if value.is_method {
-			mut mfacts := c.facts()
-			mfacts.vm_struct_method_index_set(value.scope_id(), slot)
+			c.declare_global_at(value.scope_id(), slot)
 		}
+	}
+}
+
+// declare_global_at deslares a global symbol for `ident` at `slot`.
+// declare_global_at can be (/ is) used to forward declare idents.
+fn (mut c Compiler) declare_global_at(ident string, slot int) {
+	c.symbols[ident] = Symbol{
+		ident:    ident
+		scope:    .global
+		is_const: true
+		index:    slot
 	}
 }
 

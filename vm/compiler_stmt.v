@@ -149,8 +149,7 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 		return
 	}
 
-	// NOTE: methods, for some reason, ended up needing to have an index in `vm_struct_method_index` (full scope id).
-	// So we also key methods by `scope_id()` in the symbol table so functions and methods with the same name can coexist...
+	// NOTE: methods are keyed full scope id in the symbol table, so a method and a function with the same name can coexist!
 	symbol_ident := if value_expr is ast.FnExpr && value_expr.is_method {
 		value_expr.scope_id()
 	} else {
@@ -167,13 +166,6 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 		c.emit_op_short(.set_local, u16(symbol.index))
 	} else {
 		panic('(${@FILE_LINE}) unsupported scope ${symbol.scope}')
-	}
-
-	mut facts := c.facts()
-	if value_expr is ast.FnExpr {
-		if value_expr.is_method {
-			facts.vm_struct_method_index_set(value_expr.scope_id(), symbol.index)
-		}
 	}
 }
 

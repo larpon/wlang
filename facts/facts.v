@@ -59,8 +59,7 @@ pub mut:
 	c_flags     []CFlag           // flags passed to the C backend
 
 	// TODO: used by VM compiler instances... should they live here?
-	access_table           map[string]AccessTable // key = AST.scope_id
-	vm_struct_method_index map[string]int
+	access_table map[string]AccessTable // key = AST.scope_id
 
 	// DAG
 	solver dag.Solver
@@ -419,7 +418,6 @@ pub fn (mut f Facts) free() {
 		f.modules.free()
 		f.defines.free()
 		f.access_table.free()
-		f.vm_struct_method_index.free()
 		f.inputs.free()
 		free(f)
 	}
@@ -967,27 +965,6 @@ pub fn (f &Facts) scope_id_of_user_array_method(call_key ScopeKey, arr_ident str
 	return none
 }
 
-pub fn (f &Facts) find_user_array_method_global_index(call_key ScopeKey, arr_ident string, method string) ?int {
-	suffix := '.${arr_ident}.${method}'
-	mut k := call_key
-	for {
-		candidate := '${k.id()}${suffix}'
-		if slot := f.vm_struct_method_index[candidate] {
-			return slot
-		}
-		if k.s.len <= 1 {
-			break
-		}
-		k.pop()
-	}
-	for alias in f.all_imports {
-		if slot := f.vm_struct_method_index['${w.c_global_ident}.${alias}${suffix}'] {
-			return slot
-		}
-	}
-	return none
-}
-
 // scope_id_of_user_map_method returns the scope id of where `method` is declared, `none` otherwise.
 // NOTE: User methods live at `<scope>.#[K]V`. builtin `map` struct methods live at `<scope>.map`.
 pub fn (f &Facts) scope_id_of_user_map_method(call_key ScopeKey, map_ident string, method string) ?string {
@@ -999,22 +976,6 @@ pub fn (f &Facts) scope_id_of_user_map_method(call_key ScopeKey, map_ident strin
 			if scope.find(method) != none {
 				return '${candidate}.${method}'
 			}
-		}
-		if k.s.len <= 1 {
-			break
-		}
-		k.pop()
-	}
-	return none
-}
-
-pub fn (f &Facts) find_user_map_method_global_index(call_key ScopeKey, map_ident string, method string) ?int {
-	suffix := '.${map_ident}.${method}'
-	mut k := call_key
-	for {
-		candidate := '${k.id()}${suffix}'
-		if slot := f.vm_struct_method_index[candidate] {
-			return slot
 		}
 		if k.s.len <= 1 {
 			break
@@ -1091,22 +1052,6 @@ pub fn (mut f Facts) reset_for_pass(reset_options PassResetOptions) {
 	f.solver.reset()
 	f.access_table.free()
 	f.access_table = map[string]AccessTable{}
-	f.vm_struct_method_index = map[string]int{}
-}
-
-pub fn (mut f Facts) vm_struct_method_index_set(key string, index int) {
-	f.vm_struct_method_index[key] = index
-}
-
-pub fn (f &Facts) vm_struct_method_index_get(key string) int {
-	return f.vm_struct_method_index[key] or {
-		panic('(${@FILE_LINE}) vm_struct_method_index: no slot for "${key}"')
-	}
-}
-
-// NOTE: ONLY meant to be used in tests!
-pub fn (f &Facts) vm_struct_method_index_get_opt(key string) ?int {
-	return f.vm_struct_method_index[key] or { return none }
 }
 
 pub fn (mut f Facts) mark(node ast.ScopeNode, mark Mark) {
@@ -1301,8 +1246,6 @@ pub fn (mut f Facts) merge(src &Facts, config MergeConfig) ! {
 	// stats        Stats
 	// scopes       map[string]&Scope
 	// modules      map[string]ast.AST
-	//
-	// vm_struct_method_index map[string]int
 }
 
 pub fn (mut f Facts) init_builtin_types() ! {
