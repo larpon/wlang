@@ -1249,8 +1249,7 @@ pub fn (mut c Compiler) fixed_array_init_expr(expr ast.ArrayInitExpr, fa types.F
 		c.emit_short(u16(fa.len))
 		return
 	}
-	// NOTE: Cat pad (please keep comments in sync):
-	// `resolve_fixed_array_sizes` is responsible for padding the value list with type defaults.
+	// NOTE: Cat pad (please keep comments in sync: `pad_fixed_array_init`): `pad_fixed_array_init` pads this.
 	assert expr.exprs.len == fa.len, '(${@FILE_LINE}) fixed-size array initializer has ${expr.exprs.len} values but type `${fa.ident()}` expects ${fa.len}; CAT should have padded.'
 	for elem_id in expr.exprs {
 		c.expr(elem_id)

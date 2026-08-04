@@ -30,20 +30,7 @@ pub fn (mut c Cat) resolve_fixed_array_sizes(mut code_ast ast.AST, config FixedA
 						pos: expr.pos
 					)
 				}
-				// NOTE: Cat pad (please keep comments in sync):
-				// pad values so bytecode compiler `fixed_array_init_expr` can emit in proper order
-				if fa.len > 0 && expr.exprs.len < fa.len && expr.init == ast.c_nothing {
-					elem_type := c.facts.resolve_type(fa.value_type, key,
-						ptr:   false
-						alias: true
-					)
-					for _ in expr.exprs.len .. fa.len {
-						pad_id := ast.type_default_value_expr(mut code_ast, elem_type,
-							key.id())
-						c.stats_add_desugar_node(&code_ast, pad_id)
-						expr.exprs << pad_id
-					}
-				}
+				c.pad_fixed_array_init(mut code_ast, mut expr, fa, key)
 			}
 			code_ast.exprs[i] = ast.Expr(expr)
 		} else if mut expr is ast.FnExpr {
@@ -107,20 +94,8 @@ pub fn (mut c Cat) resolve_fixed_array_sizes(mut code_ast ast.AST, config FixedA
 					}
 				}
 				if fa := fa_hint {
-					value_expr := code_ast.expr(stmt.value)
-					if value_expr is ast.ArrayInitExpr && !value_expr.is_fixed {
-						// Dynamic array *literal* becomes a fixed array so we decrement here
-						c.facts.stats.desugar.array_init_expr--
-						mut adjusted_value_expr := value_expr
-						adjusted_value_expr.type = types.Type(fa)
-						adjusted_value_expr.is_fixed = true
-						adjusted_value_expr.len = code_ast.make_expr(ast.BasicLitExpr{
-							pos:   value_expr.pos
-							kind:  .integer
-							value: '${fa.len}'
-						})
-						code_ast.set_expr(stmt.value, adjusted_value_expr)
-					}
+					c.convert_dynamic_array_init_to_fixed_size_array_init(mut code_ast,
+						stmt.value, fa, key)
 				}
 			}
 		} else if mut stmt is ast.UnionOrStructDeclStmt {
@@ -144,6 +119,120 @@ pub fn (mut c Cat) resolve_fixed_array_sizes(mut code_ast ast.AST, config FixedA
 				stmt.target_type = resolved
 				code_ast.stmts[i] = ast.Stmt(stmt)
 			}
+		}
+	}
+}
+
+// pad_fixed_array_init pads `expr` with `fa`'s default element value up to `fa.len`.
+// NOTE: Cat pad (please keep comments in sync: `fixed_array_init_expr`): `fixed_array_init_expr` use this padding
+fn (mut c Cat) pad_fixed_array_init(mut code_ast ast.AST, mut expr ast.ArrayInitExpr, fa types.FixedArray, key ScopeKey) {
+	if fa.len <= 0 || expr.exprs.len >= fa.len || expr.init != ast.c_nothing {
+		return
+	}
+	elem_type := c.facts.resolve_type(fa.value_type, key, ptr: false, alias: true)
+	for _ in expr.exprs.len .. fa.len {
+		pad_id := ast.type_default_value_expr(mut code_ast, elem_type, key.id())
+		c.stats_add_desugar_node(&code_ast, pad_id)
+		expr.exprs << pad_id
+	}
+}
+
+// convert_dynamic_array_init_to_fixed_size_array_init converts dynamic array literal `expr_id`, into `fa` typed fixed size array literal.
+fn (mut c Cat) convert_dynamic_array_init_to_fixed_size_array_init(mut code_ast ast.AST, expr_id ast.ExprId, fa types.FixedArray, key ScopeKey) {
+	if expr_id == ast.c_nothing {
+		return
+	}
+	value_expr := code_ast.expr(expr_id)
+	if value_expr !is ast.ArrayInitExpr {
+		return
+	}
+	array_init := value_expr as ast.ArrayInitExpr
+	if array_init.is_fixed {
+		return
+	}
+	if fa.len >= 0 && array_init.exprs.len > fa.len {
+		code_ast.errors << w.make_error(.cat, 'fixed-size array initializer has ${array_init.exprs.len} values but type `${fa.ident()}` expects at most ${fa.len}',
+			pos: array_init.pos
+		)
+		return
+	}
+	c.facts.stats.desugar.array_init_expr--
+	mut adjusted := array_init
+	adjusted.type = types.Type(fa)
+	adjusted.is_fixed = true
+	adjusted.len = code_ast.make_expr(ast.BasicLitExpr{
+		pos:   array_init.pos
+		kind:  .integer
+		value: '${fa.len}'
+	})
+	c.pad_fixed_array_init(mut code_ast, mut adjusted, fa, key)
+	code_ast.set_expr(expr_id, adjusted)
+}
+
+// rewrite_fixed_array_inits rewrites dynamic array literals passed where a fixed array is declared into a fixed array literal.
+// This, for example, enables `field: [1, 2, 3]` assignments where field is declared `[3]u8`
+pub fn (mut c Cat) rewrite_fixed_array_inits(mut code_ast ast.AST) {
+	for i in 1 .. code_ast.exprs.len {
+		expr := code_ast.exprs[i]
+		if expr is ast.CallExpr {
+			c.rewrite_fixed_array_call_args(mut code_ast, expr)
+			continue
+		}
+		if expr !is ast.UnionOrStructInitExpr {
+			continue
+		}
+		init := expr as ast.UnionOrStructInitExpr
+		key := ScopeKey.from_id(init.origin_scope_id)
+		type_opt, _ := c.facts.find_type(init.type_ident, key)
+		t := type_opt or { continue }
+		resolved := c.facts.resolve_type(t, key, alias: true)
+		for kv in init.fields {
+			key_expr := code_ast.expr(kv.key)
+			if key_expr !is ast.IdentExpr {
+				continue
+			}
+			field_ident := (key_expr as ast.IdentExpr).value
+			field_type := match resolved {
+				types.Struct {
+					if !resolved.has_field(field_ident) {
+						continue
+					}
+					resolved.get_field_type(field_ident)
+				}
+				types.Union {
+					if !resolved.has_field(field_ident) {
+						continue
+					}
+					resolved.get_field_type(field_ident)
+				}
+				else {
+					continue
+				}
+			}
+			ft := c.facts.resolve_type(c.resolve_fixed_array_sizes_in_type(code_ast, field_type,
+				key), key, ptr: false, alias: true)
+			if ft is types.FixedArray {
+				c.convert_dynamic_array_init_to_fixed_size_array_init(mut code_ast, kv.value,
+					ft, key)
+			}
+		}
+	}
+}
+
+// rewrite_fixed_array_call_args rewrites dynamic array literal arguments of `call` into fixed array literal.
+// This, for example, enables `call([1, 2, 3])` arguments where the parameter type is declared `[3]u8`
+fn (mut c Cat) rewrite_fixed_array_call_args(mut code_ast ast.AST, call ast.CallExpr) {
+	fn_type := c.resolve_call_fn_type(code_ast, call) or { return }
+	key := ScopeKey.from_id(call.scope_id)
+	for arg_idx, arg_id in call.args {
+		if arg_idx >= fn_type.params.len {
+			break
+		}
+		pt := c.facts.resolve_type(c.resolve_fixed_array_sizes_in_type(code_ast, fn_type.params[arg_idx].type,
+			key), key, ptr: false, alias: true)
+		if pt is types.FixedArray {
+			c.convert_dynamic_array_init_to_fixed_size_array_init(mut code_ast, arg_id,
+				pt, key)
 		}
 	}
 }

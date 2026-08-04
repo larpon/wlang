@@ -216,6 +216,11 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 			return
 		}
 		c.resolve_fixed_array_sizes(mut code_ast)
+		// NOTE: *after* `resolve_fixed_array_sizes` ... *sigh*
+		c.rewrite_fixed_array_inits(mut code_ast)
+		if code_ast.has_errors() {
+			return
+		}
 		c.resolve_types(mut code_ast)!
 		if code_ast.has_errors() {
 			return

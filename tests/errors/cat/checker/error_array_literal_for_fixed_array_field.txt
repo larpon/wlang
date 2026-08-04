@@ -1,0 +1,4 @@
+error_array_literal_for_fixed_array_field.w:9:11: error: fixed-size array initializer has 5 values but type `[4]u8` expects at most 4
+{
+    octets: [1, 2, 3, 4, 5]
+          ~
