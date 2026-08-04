@@ -117,6 +117,7 @@ fn (mut c Cat) check_declared_literals(mut code_ast ast.AST) {
 		// `x :<type>: ..` / `x :<type>= ..` states the type of its value
 		if stmt is ast.DeclStmt {
 			c.check_declared_literal(mut code_ast, stmt.value, stmt.type_hint)
+			c.check_declared_int_expr(mut code_ast, stmt)
 		}
 	}
 }
@@ -327,6 +328,57 @@ fn (mut c Cat) check_literal_overflow(mut code_ast ast.AST, id ast.ExprId, hint 
 	code_ast.errors << w.make_error(.cat, 'constant `${lit_value}` overflows `${hint.ident()}`',
 		pos: pos
 	)
+}
+
+// check_declared_int_expr checks that a const int expression fit its declaration type.
+fn (mut c Cat) check_declared_int_expr(mut code_ast ast.AST, stmt ast.DeclStmt) {
+	if stmt.value == ast.c_nothing {
+		return
+	}
+	key := ScopeKey.from_id(stmt.scope_id)
+	mut target := types.Type(types.primitive(.int))
+	if !stmt.type_hint.is_unknown() {
+		resolved := c.facts.resolve_type(stmt.type_hint, key, ptr: false, alias: true)
+		wtype := resolved.native_scalar_wtype() or { return }
+		if !w.is_integer_kind(wtype) {
+			return
+		}
+		target = resolved
+	}
+	folded := c.eval_const_int(code_ast, stmt.value, key) or { return }
+	wtype := target.native_scalar_wtype() or { return }
+	// Signed, so unsigned type read same bits unsigned `x :u64: 1 << 63` is `9223372036854775808`, not the negative `i64`
+	unsigned := wtype in [.u8, .u16, .u32, .u64, .usize, .char]!
+	mut signed, mut magnitude, mut negative := w.parse_integer_literal(folded.str()) or { return }
+	if unsigned && negative {
+		magnitude = u64(folded)
+		negative = false
+	}
+	if !wtype.integer_fits(signed, magnitude, negative) {
+		value_expr := code_ast.expr(stmt.value)
+		pos := value_expr.pos_bug()
+		lit_value := integer_literal_string(code_ast, value_expr) or { folded.str() }
+		reported_key := '${pos.input_id}:${pos.index}'
+		if reported_key in c.checker.reported_overflows {
+			return
+		}
+		c.checker.reported_overflows[reported_key] = true
+		code_ast.errors << w.make_error(.cat, 'constant `${lit_value}` overflows `${target.ident()}`',
+			pos:     pos
+			details: w.Details{
+				text: 'Use a type hint, e.g. `${stmt.ident} :i64: ...` or cast the value'
+			}
+		)
+		return
+	}
+	if wtype == .int || (folded < 0 && !unsigned) || code_ast.expr(stmt.value) is ast.BasicLitExpr {
+		return
+	}
+	code_ast.set_expr(stmt.value, ast.BasicLitExpr{
+		pos:   code_ast.expr(stmt.value).pos_bug()
+		kind:  .integer
+		value: if unsigned { magnitude.str() } else { folded.str() }
+	})
 }
 
 // literal_overflows returns `true` if `id` is out of bounds for `t` type range, `false` otherwise.

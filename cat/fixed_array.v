@@ -367,7 +367,13 @@ fn (c &Cat) eval_const_int(code_ast &ast.AST, expr_id ast.ExprId, key ScopeKey) 
 	match expr {
 		ast.BasicLitExpr {
 			if expr.kind == .integer {
-				return expr.value.i64()
+				signed, magnitude, negative := w.parse_integer_literal(expr.value) or {
+					return none
+				}
+				if !negative && magnitude > u64(max_i64) {
+					return none
+				}
+				return signed
 			}
 		}
 		ast.IdentExpr {
@@ -404,6 +410,29 @@ fn (c &Cat) eval_const_int(code_ast &ast.AST, expr_id ast.ExprId, key ScopeKey) 
 					} else {
 						?i64(l % r)
 					}
+				}
+				.left_shift {
+					if r < 0 || r >= 64 {
+						none
+					} else {
+						?i64(u64(l) << r)
+					}
+				}
+				.right_shift {
+					if r < 0 || r >= 64 {
+						none
+					} else {
+						?i64(l >> r)
+					}
+				}
+				.amp {
+					?i64(l & r)
+				}
+				.pipe {
+					?i64(l | r)
+				}
+				.xor {
+					?i64(l ^ r)
 				}
 				else {
 					none

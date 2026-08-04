@@ -1,0 +1,6 @@
+error_untyped_int_expr_overflows_int.w:4:15: error: constant `1099511627776` overflows `int`
+{
+  shifted :: 1 << 40
+              ~~
+details:
+Use a type hint, e.g. `shifted :i64: ...` or cast the value

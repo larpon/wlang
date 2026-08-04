@@ -1,0 +1,6 @@
+error_untyped_int_literal_overflows_int.w:4:10: error: constant `0xffffffff` overflows `int`
+{
+  mask :: 0xffffffff
+         ~~~~~~~~~~
+details:
+Use a type hint, e.g. `mask :i64: ...` or cast the value
