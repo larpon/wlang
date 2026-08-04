@@ -35,6 +35,17 @@ pub type Type = Err
 	| PolyParam
 	| PolyValue
 
+pub const c_max_refs = u8(255) // should match `refs` field type (u8) in all `Type` variants
+
+// ref_to returns `t` with one `&` added, or `none` if it exceeds `c_max_refs`.
+pub fn (t Type) ref_to() ?Type {
+	refs := t.refs()
+	if refs >= c_max_refs {
+		return none
+	}
+	return t.with_refs(refs + 1)
+}
+
 // refs returns the `&` (reference) depth of `t` - `T` is `0`, `&T` is `1`, `&&T` is `2`, etc.
 pub fn (t Type) refs() u8 {
 	return match t {

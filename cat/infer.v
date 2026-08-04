@@ -7,6 +7,10 @@ import w.ast
 import w.facts as _ { ScopeKey }
 import w.types
 
+fn error_msg_ref_depth(t types.Type) string {
+	return '`${t.with_refs(0).ident()}` is already at the maximum reference depth of ${types.c_max_refs} `&`, it is likely instantiating itself. For example via `fn x(a \$T) { x(&a) }`'
+}
+
 // combine_arithmetic_types returns the type of an infix (arithmetic / bitwise) expression.
 pub fn combine_arithmetic_types(lt types.Type, rt types.Type) types.Type {
 	l_float := lt is types.Primitive && w.is_float_kind(lt.type)
@@ -181,11 +185,13 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 					if right is ast.IdentExpr {
 						var_opt, _ := c.facts.find_var(right.value, key)
 						if v := var_opt {
-							return v.type.with_refs(v.type.refs() + 1)
+							return v.type.ref_to() or { return error(error_msg_ref_depth(v.type)) }
 						}
 					}
 					if right is ast.ArrayInitExpr && right.is_fixed {
-						return right.type.with_refs(right.type.refs() + 1)
+						return right.type.ref_to() or {
+							return error(error_msg_ref_depth(right.type))
+						}
 					}
 					return error('(${@FILE_LINE}) `&` prefix on ${right.type_name()} not supported here')
 				}
