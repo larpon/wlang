@@ -877,6 +877,7 @@ or how much can be done at run time...')
 							}
 
 							resolved := mfacts.resolve_type(ret_type, key)
+							// TODO: use `match` instead of if here?
 							if resolved is types.Struct || resolved is types.Union {
 								has_field := if resolved is types.Struct {
 									resolved.has_field(ident)
@@ -903,21 +904,23 @@ or how much can be done at run time...')
 								return
 							}
 							if resolved is types.String {
-								string_type_opt, string_scope := mfacts.find_type_or_error(w.c_builtin_string_ident,
-									key) or {
-									c.error('(${@FILE_LINE}) could not find builtin "${w.c_builtin_string_ident}" type: ${err.msg()}',
-										pos: expr.pos
-									)
-									return
+								c.emit_builtin_complex_member(w.c_builtin_string_ident,
+									key, expr, ident)
+								return
+							}
+							if resolved is types.Array {
+								if !c.try_emit_user_array_method(key, resolved.ident(),
+									ident, expr.pos) {
+									c.emit_builtin_complex_member(w.c_builtin_array_ident,
+										key, expr, ident)
 								}
-								if string_type_opt is types.Struct
-									&& string_type_opt.has_field(ident) {
-									c.expr(expr.left)
-									c.emit_constant(c.memory().w_string_value(ident))
-									c.emit_op(.member_get)
-								} else {
-									method_scope_id := '${string_scope.name}.${w.c_builtin_string_ident}.${ident}'
-									c.emit_method_global(method_scope_id, expr.pos)
+								return
+							}
+							if resolved is types.Map {
+								if !c.try_emit_user_map_method(key, resolved.ident(),
+									ident, expr.pos) {
+									c.emit_builtin_complex_member(w.c_builtin_map_ident,
+										key, expr, ident)
 								}
 								return
 							}
@@ -1133,6 +1136,25 @@ pub fn (mut c Compiler) operator(tok Token) {
 		else {
 			panic('Unexpected operator token kind: "${tok.kind}"')
 		}
+	}
+}
+
+// emit_builtin_complex_member compiles `<expr>.member` where <expr> is a builtin type struct (`array`, `map`, `string`).
+fn (mut c Compiler) emit_builtin_complex_member(builtin_ident string, key ScopeKey, expr ast.MemberExpr, ident string) {
+	mut mfacts := c.facts()
+	builtin_type_opt, builtin_scope := mfacts.find_type_or_error(builtin_ident, key) or {
+		c.error('(${@FILE_LINE}) could not find builtin "${builtin_ident}" type: ${err.msg()}',
+			pos: expr.pos
+		)
+		return
+	}
+	if builtin_type_opt is types.Struct && builtin_type_opt.has_field(ident) {
+		c.expr(expr.left)
+		c.emit_constant(c.memory().w_string_value(ident))
+		c.emit_op(.member_get)
+	} else {
+		method_scope_id := '${builtin_scope.name}.${builtin_ident}.${ident}'
+		c.emit_method_global(method_scope_id, expr.pos)
 	}
 }
 
