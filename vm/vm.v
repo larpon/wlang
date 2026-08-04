@@ -1585,6 +1585,14 @@ pub fn (mut v VM) execute() !Result {
 					v.stack_push(ptr)
 					continue
 				}
+				if is_ref && raw.is_integer() {
+					ptr := bc.Pointer.make(bc.numeric_to_u64(raw), type: target)
+					$if debug_execution ? {
+						eprintln('${v.instruction_header(frame, instruction)} stack << ${v.memory().make_value(ptr).debug()} (&${target} from ${raw.type} address)')
+					}
+					v.stack_push(ptr)
+					continue
+				}
 				if is_ref && raw.type in [.closure, .fn]! {
 					ptr := bc.Pointer.make(u64(unsafe { raw.value.ref }), type: target)
 					$if debug_execution ? {

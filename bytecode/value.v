@@ -1238,6 +1238,13 @@ pub fn (v Value) is_numeric() bool {
 	}
 }
 
+pub fn (v Value) is_integer() bool {
+	return match v.type {
+		.int, .i8, .i16, .i32, .i64, .isize, .u8, .u16, .u32, .u64, .usize { true }
+		else { false }
+	}
+}
+
 // is_comparable_number returns `true` if `v` is numeric or `rune`.
 pub fn (v Value) is_comparable_number() bool {
 	return v.is_numeric() || v.type == .rune
