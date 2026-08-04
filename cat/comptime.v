@@ -1499,6 +1499,10 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	c.facts.stats.comptime.run_expr--
+	if c.facts.stats.comptime.const_expr > 0 {
+		// make sure `@namespace.ident` are resolved
+		c.comptime_const_expr(mut code_ast)!
+	}
 	assert expr.ident == .run
 	match expr.ident {
 		.run {
