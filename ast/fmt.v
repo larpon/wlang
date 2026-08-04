@@ -2,6 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 module ast
 
+import encoding.utf8
 import strings
 import w
 import w.types
@@ -40,14 +41,50 @@ mut:
 	force_inline      bool
 }
 
+// raw_has_single_quote returns `true` if `raw` contains an unescaped `'`.
+fn raw_has_single_quote(raw string) bool {
+	for i := 0; i < raw.len; i++ {
+		if raw[i] == `\\` {
+			i++
+			continue
+		}
+		if raw[i] == `'` {
+			return true
+		}
+	}
+	return false
+}
+
+// inter_part returns literal part `i` of `e` (prioritizing `raw` if available).
+fn (f &Fmt) inter_part(e StringInterLitExpr, i int) string {
+	if raw := e.raws[i] {
+		return raw
+	}
+	d := if e.delim.len > 0 { e.delim[0] } else { u8(`'`) }
+	return escape_string_value(e.values[i] or { '' }, d)
+}
+
 fn escape_string_value(value string, delim u8) string {
 	mut sb := strings.new_builder(value.len + 8)
 	defer { unsafe { sb.free() } }
-	for c in value {
+	for i := 0; i < value.len; i++ {
+		c := value[i]
+		if c >= 0x80 {
+			seq_len := utf8_char_len(c)
+			if seq_len > 1 && i + seq_len <= value.len
+				&& utf8.validate(unsafe { &u8(value.str) + i }, seq_len) {
+				sb.write_string(value.substr(i, i + seq_len))
+				i += seq_len - 1
+			} else {
+				sb.write_string('\\x')
+				sb.write_string(c.hex())
+			}
+			continue
+		}
 		match c {
 			92 {
-				sb.write_string('\\\\')
-			} // `\`
+				sb.write_string('\\\\') // `\`
+			}
 			10 {
 				sb.write_string('\\n')
 			}
@@ -1070,12 +1107,15 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 					'${e.value}'
 				}
 				.string, .cstring {
-					mut delim := "'"
-					if e.value.contains(delim) {
-						delim = '"'
-					}
 					prefix := if e.kind == .cstring { 'c' } else { '' }
-					'${prefix}${delim}${escape_string_value(e.value, delim[0])}${delim}'
+					if e.raw != '' {
+						// `raw` is source as written
+						delim := if raw_has_single_quote(e.raw) { '"' } else { "'" }
+						'${prefix}${delim}${e.raw}${delim}'
+					} else {
+						delim := if e.value.contains("'") { '"' } else { "'" }
+						'${prefix}${delim}${escape_string_value(e.value, delim[0])}${delim}'
+					}
 				}
 				.rune {
 					'`${e.value}`'
@@ -1083,14 +1123,11 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			}
 		}
 		StringInterLitExpr {
-			d := if e.delim.len > 0 { e.delim[0] } else { u8(`'`) }
-			mut s := e.delim + escape_string_value(e.values[0] or { '' }, d)
+			mut s := e.delim + f.inter_part(e, 0)
 			for i, expr_id in e.expr_ids {
 				fmt_spec := e.fmts[i] or { '' }
 				colon := if fmt_spec != '' { ':${fmt_spec}' } else { '' }
-				s += '$' + '{${f.expr(a, expr_id)}${colon}}' + escape_string_value(e.values[i + 1] or {
-					''
-				}, d)
+				s += '$' + '{${f.expr(a, expr_id)}${colon}}' + f.inter_part(e, i + 1)
 			}
 			s + e.delim
 		}

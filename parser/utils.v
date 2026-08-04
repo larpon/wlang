@@ -15,8 +15,8 @@ fn is_str_quote(ch u8) bool {
 	return ch == `'` || ch == `"`
 }
 
-// parse_string_interpolation parses an interpolated string lexeme into literal "values".
-fn parse_string_interpolation(lexeme string) ?([]string, []string, []string) {
+// parse_string_interpolation parses an interpolated `lexeme` into decoded literal "values".
+fn parse_string_interpolation(lexeme string) ?([]string, []string, []string, []string) {
 	if lexeme.len < 2 {
 		return none
 	}
@@ -25,6 +25,7 @@ fn parse_string_interpolation(lexeme string) ?([]string, []string, []string) {
 		return none
 	}
 	mut values := []string{}
+	mut raws := []string{}
 	mut exprs := []string{}
 	mut fmts := []string{}
 	mut cur := []u8{}
@@ -32,7 +33,8 @@ fn parse_string_interpolation(lexeme string) ?([]string, []string, []string) {
 	for i < inner.len {
 		c := inner[i]
 		if c == `$` && i + 1 < inner.len && inner[i + 1] == `{` {
-			values << cur.bytestr()
+			raws << cur.bytestr()
+			values << decode_string_escapes(cur.bytestr())
 			cur = []u8{}
 			i += 2 // skip $
 			mut depth := 1
@@ -76,28 +78,11 @@ fn parse_string_interpolation(lexeme string) ?([]string, []string, []string) {
 			continue
 		}
 		if c == `\\` && i + 1 < inner.len {
-			nxt := inner[i + 1]
-			mut decoded := u8(0)
-			mut matched := true
-			if nxt == `n` {
-				decoded = `\n`
-			} else if nxt == `t` {
-				decoded = `\t`
-			} else if nxt == `r` {
-				decoded = `\r`
-			} else if nxt == `0` {
-				decoded = 0
-			} else if nxt == `\\` || nxt == `$` || is_str_quote(nxt) {
-				// `\$` should result in a literal `$`
-				decoded = nxt
-			} else {
-				matched = false
-			}
-			if matched {
-				cur << decoded
-				i += 2
-				continue
-			}
+			// keep the escape as written
+			cur << c
+			cur << inner[i + 1]
+			i += 2
+			continue
 		}
 		cur << c
 		i++
@@ -105,8 +90,9 @@ fn parse_string_interpolation(lexeme string) ?([]string, []string, []string) {
 	if exprs.len == 0 {
 		return none
 	}
-	values << cur.bytestr()
-	return values, exprs, fmts
+	raws << cur.bytestr()
+	values << decode_string_escapes(cur.bytestr())
+	return values, raws, exprs, fmts
 }
 
 // split_format_spec splits "n:5d" into ("n", "5d").
@@ -152,10 +138,15 @@ fn parse_string_expr_value(lexeme string) string {
 	if lexeme.len < 2 {
 		return lexeme
 	}
-	start := 1
-	end := lexeme.len - 1
+	return decode_string_escapes(lexeme.substr(1, lexeme.len - 1))
+}
+
+// decode_string_escapes returns `lexeme` with escape sequences processed
+fn decode_string_escapes(lexeme string) string {
+	start := 0
+	end := lexeme.len
 	if !lexeme.contains('\\') {
-		return lexeme.substr(start, end)
+		return lexeme
 	}
 	content_len := end - start
 	mut result := unsafe { malloc_noscan(content_len + 1) }

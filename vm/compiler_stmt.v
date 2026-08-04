@@ -121,7 +121,7 @@ pub fn (mut c Compiler) block_stmt(stmt ast.BlockStmt) {
 
 		// Remove symbols defined in this block scope
 		c.delete_anon_local_symbols(prev_num_defs)
-		c.num_defs = prev_num_defs
+		c.restore_num_defs(prev_num_defs)
 	} else {
 		for stm in stmt.body {
 			c.stmt(stm)

@@ -135,6 +135,9 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						}
 						native_wt := c.addr_of_native_wtype(cur.value, cur.scope_id)
 						if symbol.scope == .local {
+							if native_wt in w.c_native_scalar_primitives {
+								c.reserve_addr_of_local(symbol.index)
+							}
 							c.emit_op(.addr_of)
 							c.emit_byte(u8(Scope.local))
 							c.emit_short(u16(symbol.index))
@@ -1527,7 +1530,7 @@ fn (mut c Compiler) emit_call_option_result_handling(expr ast.CallExpr) {
 	c.emit_set_var(err_sym)
 	c.or_block_value(expr.or_block) // run the handler, leaving its result value on the stack
 	c.undefine_var(w.c_or_err_ident)
-	c.num_defs = prev_num_defs
+	c.restore_num_defs(prev_num_defs)
 	c.patch_jump(no_opt_res, c.code_end())
 }
 
@@ -1560,7 +1563,7 @@ fn (mut c Compiler) if_unwrap_expr(expr ast.IfExpr) {
 	c.stmt(expr.body)
 	c.patch_jump(to_end, c.code_end())
 	c.undefine_var(expr.unwrap_ident)
-	c.num_defs = prev_num_defs
+	c.restore_num_defs(prev_num_defs)
 }
 
 pub fn (mut c Compiler) comp_time_expr(expr ast.CompTimeExpr) {

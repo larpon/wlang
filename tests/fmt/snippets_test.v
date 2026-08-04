@@ -1,10 +1,24 @@
 import w.asserts
 
-fn test_control_bytes_reencode_as_hex_escape() {
+fn test_string_escapes_are_echoed_as_written() {
 	asserts.expect_formatted({
 		r"x := '\x1b[31mred\x1b[0m'": r"x := '\x1b[31mred\x1b[0m'"
-		r"y := '\e[2J'":              r"y := '\x1b[2J'"
+		r"y := '\e[2J'":              r"y := '\e[2J'"
 		r"z := '\x07bell'":           r"z := '\x07bell'"
+		r"a := '\xda\x46'":           r"a := '\xda\x46'"
+		r"b := 'Grüße \xff'":         r"b := 'Grüße \xff'"
+		r"c := '\xc3\xa9 \xc3'":      r"c := '\xc3\xa9 \xc3'"
+		r"d := c'\x1b[0m'":           r"d := c'\x1b[0m'"
+		r"e := '\x41B${n}\x43\e'":    r"e := '\x41B${n}\x43\e'"
+	})!
+}
+
+fn test_string_quote_is_normalized_to_single() {
+	asserts.expect_formatted({
+		'x := "double"':     "x := 'double'"
+		r'y := "\xda\x46"':  r"y := '\xda\x46'"
+		'w := "it\'s"':      'w := "it\'s"'
+		r"v := 'a\x27b\'c'": r"v := 'a\x27b\'c'"
 	})!
 }
 

@@ -375,7 +375,7 @@ pub fn (mut p Parser) string_expr() ast.ExprId {
 	if dlm := tok.lexeme[0] {
 		delim = dlm.ascii_str()
 	}
-	if values, exprs, fmts := parse_string_interpolation(tok.lexeme) {
+	if values, raws, exprs, fmts := parse_string_interpolation(tok.lexeme) {
 		mut expr_ids := []ast.ExprId{cap: exprs.len}
 		for src in exprs {
 			expr_ids << p.parse_inter_source(src, tok.pos())
@@ -386,6 +386,7 @@ pub fn (mut p Parser) string_expr() ast.ExprId {
 			delim:    delim
 			scope_id: p.facts.cur_scope_id()
 			values:   values
+			raws:     if p.mode == .fmt { raws } else { []string{} }
 			expr_ids: expr_ids
 			fmts:     fmts
 		})
@@ -394,9 +395,18 @@ pub fn (mut p Parser) string_expr() ast.ExprId {
 		pos:   tok.pos()
 		kind:  .string
 		delim: delim
+		raw:   p.literal_raw(tok.lexeme)
 		value: parse_string_expr_value(tok.lexeme)
 		hints: .const | .compile_time_const
 	})
+}
+
+// literal_raw returns the "raw", as wriiten, source of `lexeme`
+fn (p &Parser) literal_raw(lexeme string) string {
+	if p.mode != .fmt || lexeme.len < 2 {
+		return ''
+	}
+	return lexeme.substr(1, lexeme.len - 1)
 }
 
 // parse_inter_source parses `${...}`
@@ -449,6 +459,7 @@ pub fn (mut p Parser) cstring_expr() ast.ExprId {
 		pos:   tok.pos()
 		kind:  .cstring
 		delim: delim
+		raw:   p.literal_raw(tok.lexeme)
 		value: parse_string_expr_value(tok.lexeme)
 		hints: .const | .compile_time_const
 	})

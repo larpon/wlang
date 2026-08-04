@@ -67,6 +67,13 @@ fn c_integer_literal(value string) string {
 	return signed.str()
 }
 
+fn c_octal_escape(mut sb []u8, c u8) {
+	sb << `\\`
+	sb << u8(`0`) + (c >> 6)
+	sb << u8(`0`) + ((c >> 3) & 7)
+	sb << u8(`0`) + (c & 7)
+}
+
 fn c_string_literal(value string) (string, int) {
 	bytes := decode_w_escapes(value)
 	mut sb := []u8{cap: bytes.len + 2}
@@ -93,18 +100,9 @@ fn c_string_literal(value string) (string, int) {
 				sb << `\\`
 				sb << `r`
 			}
-			0 {
-				sb << `\\`
-				sb << `0`
-			}
 			else {
 				if c < 32 || c >= 127 {
-					hex := c.hex()
-					sb << `\\`
-					sb << `x`
-					for h in hex {
-						sb << h
-					}
+					c_octal_escape(mut sb, c)
 				} else {
 					sb << c
 				}

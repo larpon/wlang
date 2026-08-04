@@ -517,6 +517,7 @@ pub mut:
 	kind  BasicLitKind
 	value string
 	// fields for strings and C strings
+	raw   string // as written in source (between the delimiters) for `.fmt` parser mode
 	delim string  = "'"
 	hints w.Hints = w.Hints.zero()
 }
@@ -528,6 +529,7 @@ pub mut:
 	delim    string = "'"
 	scope_id string
 	values   []string
+	raws     []string // as written in source for `.fmt` parser mode
 	expr_ids []ExprId
 	fmts     []string
 }

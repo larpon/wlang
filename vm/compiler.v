@@ -77,10 +77,11 @@ mut:
 	i_last_op int
 	i_prev_op int
 	//
-	symbols      map[string]Symbol
-	num_defs     int
-	max_num_defs int
-	free_symbols []Symbol
+	symbols          map[string]Symbol
+	num_defs         int
+	max_num_defs     int
+	addr_of_num_defs int
+	free_symbols     []Symbol
 	//
 	exits      []int = []int{cap: 20} // TODO: this can be optimized by using a fixed size and a length int
 	continues  []int = []int{cap: 20} // TODO: this can be optimized by using a fixed size and a length int
@@ -299,6 +300,18 @@ fn (mut c Compiler) delete_anon_local_symbols(index_limit int) {
 			}
 		}
 	}
+}
+
+// reserve_addr_of_local reserves local `slot` for a `&ident`
+fn (mut c Compiler) reserve_addr_of_local(slot int) {
+	if slot >= c.addr_of_num_defs {
+		c.addr_of_num_defs = slot + 1
+	}
+}
+
+// restore_num_defs frees any local slots a scope used *except* for any in `reserve_addr_of_local`.
+fn (mut c Compiler) restore_num_defs(prev_num_defs int) {
+	c.num_defs = if c.addr_of_num_defs > prev_num_defs { c.addr_of_num_defs } else { prev_num_defs }
 }
 
 pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) Symbol {
