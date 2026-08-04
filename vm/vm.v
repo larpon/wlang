@@ -150,21 +150,33 @@ fn (mut v VM) writeback_addr_of_entries() {
 		return
 	}
 	for i := v.writeback_cursor; i < v.writeback_queue.len; i++ {
-		entry := v.writeback_queue[i]
-		if entry.stack_index < 0 {
-			continue
-		}
-		if entry.is_native() {
-			v.stack[entry.stack_index] = read_primitive_from_c_buf(v.memory(), entry.ptr,
-				entry.native_wtype)
-		} else if entry.raw_pointer {
-			updated := bc.Pointer.make(unsafe { *(&u64(entry.ptr)) })
-			v.stack[entry.stack_index] = v.memory().make_value(updated)
-		} else {
-			v.stack[entry.stack_index] = dereference_pointer(bc.Pointer.make(u64(entry.ptr)))
-		}
+		v.writeback_addr_of_entry(v.writeback_queue[i])
 	}
 	v.writeback_cursor = v.writeback_queue.len
+}
+
+fn (mut v VM) writeback_addr_of_entry(entry AddrOfEntry) {
+	if entry.stack_index < 0 {
+		return
+	}
+	if entry.is_native() {
+		v.stack[entry.stack_index] = read_primitive_from_c_buf(v.memory(), entry.ptr,
+			entry.native_wtype)
+	} else if entry.raw_pointer {
+		updated := bc.Pointer.make(unsafe { *(&u64(entry.ptr)) })
+		v.stack[entry.stack_index] = v.memory().make_value(updated)
+	} else {
+		v.stack[entry.stack_index] = dereference_pointer(bc.Pointer.make(u64(entry.ptr)))
+	}
+}
+
+fn (mut v VM) propagate_deref_write(addr u64) {
+	for i := 0; i < v.writeback_queue.len; i++ {
+		if u64(v.writeback_queue[i].ptr) == addr {
+			v.writeback_addr_of_entry(v.writeback_queue[i])
+			return
+		}
+	}
 }
 
 fn (mut v VM) free_addr_of_entries() {
@@ -1282,6 +1294,7 @@ pub fn (mut v VM) execute() !Result {
 					} else {
 						write_pointer(p, value)
 					}
+					v.propagate_deref_write(p.addr)
 					$if debug_execution ? {
 						eprintln('${v.instruction_header(frame, instruction)} write_deref ptr:${p.addr:016x} = ${value.debug()}')
 					}
@@ -1666,7 +1679,7 @@ pub fn (mut v VM) execute() !Result {
 			eprintln('\n        |')
 		}
 	}
-	v.free_addr_of_entries()
+	v.free_addr_of_entries_at_or_above(v.frames_index)
 	return .unknown
 }
 
