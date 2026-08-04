@@ -2205,8 +2205,16 @@ fn (mut c Cat) make_type_default_expr(mut code_ast ast.AST, t types.Type, scope_
 		origin_scope_id = t.scope_id
 	} else if resolved is types.Struct || resolved is types.Union || resolved is types.Enum {
 		ident := resolved.ident()
+		declared_scope_id := match resolved {
+			types.Struct { resolved.scope_id }
+			types.Union { resolved.scope_id }
+			types.Enum { resolved.scope_id }
+			else { '' }
+		}
 		_, type_scope := c.facts.find_type(ident, ScopeKey.from_id(scope_id), module_scopes: true)
-		if type_scope != unsafe { nil } {
+		if declared_scope_id != '' {
+			origin_scope_id = declared_scope_id
+		} else if type_scope != unsafe { nil } {
 			origin_scope_id = type_scope.name
 		} else {
 			for _, mod_ast in c.facts.modules {
