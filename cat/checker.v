@@ -16,6 +16,7 @@ pub struct Checker {
 mut:
 	current_fn_return_type ?types.Type
 	fn_depth               int
+	stmt_depth             int
 	inside_defer           bool
 	// Node IDs "touched" (visited) during checks. NOTE: may contain duplicates!
 	touched_exprs []ast.ExprId
@@ -181,6 +182,8 @@ fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) {
 		return
 	}
 	c.checker.touch_stmt(stmt_id)
+	c.checker.stmt_depth++
+	defer { c.checker.stmt_depth-- }
 	stmt := code_ast.stmt(stmt_id)
 	match stmt {
 		ast.ExprStmt {
@@ -252,6 +255,8 @@ fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) {
 			c.check_expr(mut code_ast, stmt.expr)
 		}
 		ast.UnionOrStructDeclStmt {
+			kind := if stmt.is_union { w.c_keyword_union_ident } else { w.c_keyword_struct_ident }
+			c.check_type_decl_is_top_level(mut code_ast, kind, stmt.ident, stmt.pos)
 			for field in stmt.fields {
 				if field.ident.starts_with('@') && stmt.ident != w.c_builtin_context_ident {
 					code_ast.errors << w.make_error(.cat, '`@` prefixed field `${field.ident}` is only allowed in the builtin `${w.c_builtin_context_ident}` struct',
@@ -262,6 +267,8 @@ fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) {
 			}
 		}
 		ast.EnumDeclStmt {
+			c.check_type_decl_is_top_level(mut code_ast, w.c_keyword_enum_ident, stmt.ident,
+				stmt.pos)
 			c.checker.lexical_push()
 			for field in stmt.fields {
 				c.check_expr(mut code_ast, field.value)
@@ -272,8 +279,24 @@ fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) {
 		ast.ImportStmt {
 			c.check_expr(mut code_ast, stmt.source)
 		}
-		ast.ErrorStmt, ast.SemicolonStmt, ast.CBlockStmt, ast.AliasDeclStmt, ast.MarkStmt {}
+		ast.AliasDeclStmt {
+			c.check_type_decl_is_top_level(mut code_ast, w.c_keyword_alias_ident, stmt.ident,
+				stmt.pos)
+		}
+		ast.ErrorStmt, ast.SemicolonStmt, ast.CBlockStmt, ast.MarkStmt {}
 	}
+}
+
+fn (c &Cat) check_type_decl_is_top_level(mut code_ast ast.AST, kind string, ident string, pos w.Pos) {
+	if c.checker.stmt_depth <= 1 {
+		return
+	}
+	code_ast.errors << w.make_error(.cat, '${kind} `${ident}` is declared inside a function or block, W only supports top-level type declarations',
+		pos:     pos.with_len(kind.len)
+		details: w.Details{
+			text: 'Move the `${kind} ${ident}` declaration to the top level'
+		}
+	)
 }
 
 fn cast_targets_bool(t types.Type) bool {

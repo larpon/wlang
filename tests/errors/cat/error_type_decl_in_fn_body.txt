@@ -1,0 +1,6 @@
+error_type_decl_in_fn_body.w:2:2: error: struct `Inner` is declared inside a function or block, W only supports top-level type declarations
+{
+  struct Inner {
+ ~~~~~~
+details:
+Move the `struct Inner` declaration to the top level
