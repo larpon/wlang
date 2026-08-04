@@ -74,7 +74,7 @@ pub fn (mut p Parser) fn_type() !types.FnType {
 		return_type = types.Type(types.OptionType{
 			value_type: inner
 		})
-	} else if p.cur().kind in [.ident, .key_fn, .amp]! || p.at_poly_param() {
+	} else if p.cur().kind in c_value_type_start_kinds || p.at_poly_param() {
 		return_type = p.type()
 	}
 

@@ -1130,7 +1130,7 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		return_type = types.Type(types.OptionType{
 			value_type: inner
 		})
-	} else if p.cur().kind in [.ident, .key_fn, .amp, .lsbr]! || p.at_poly_param() {
+	} else if p.cur().kind in c_value_type_start_kinds || p.at_poly_param() {
 		return_type = p.type()
 	}
 
