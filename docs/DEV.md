@@ -87,7 +87,46 @@ should be fixed in `fmt`.
 
 ## Long term / whishlist
 
-### Terminal Editor in pure W
+### Cross-platform `os` ports of:
+ xdg_home_folder
+ cache_dir
+ data_dir
+ state_dir
+ local_bin_dir
+
+### `archive` module
+
+Full, compliant, compress AND decompress of:
+* `zip`
+* `lha` / `lhz`
+* `tar`
+* `gzip`
+
+### `image` module
+
+Full read AND write support of:
+
+* QOI (https://qoiformat.org/)
+* PNG
+* JPEG
+* SVG
+* GIF (incl. animation)
+* ILBM (Amiga format)
+* IFF (Amiga format)
+
+### `audio` module
+
+Full encoding AND decoding of:
+
+* WAV
+* QOA (https://qoaformat.org/)
+* AIFF
+
+* Small language (WAL/`.wa`/W Audio Language) for producing sound and music programmatically (like Sonic PI / SuperCollider)
+
+### Text Editor as a W module, in pure W
+
+W Editor Engine
 
 * heavily nvim / vim inspired modal editor
 * heavy configurable (via W code? like nvim has lua)
@@ -96,6 +135,29 @@ should be fixed in `fmt`.
 * ropes-based, multi-buffer support
 * perfect nvim undo/redo system
 * plugin: syntax highlighting via treesitter
+
+* Terminal front end for the editor
+
+### `gfx` module
+
+A common sokol-like API over multiple comptime selectable backends:
+
+* `opengl`
+* `vulkan`
+* `metal`
+* `dx`
+* `software` 3D/2D renderer/rasterizer, fully featured
+
+### Drawing/Canvas as a W module
+
+On top of the `gfx` module? Drawing of:
+
+* Single pixels
+* Primitives
+* Images
+
+Like the W text editor module the draw module should be an enigne for a medium sized drawing program.
+Supporting *both* vector AND raster layers mixed in.
 
 ### NAT punchthrough for `net`
 
