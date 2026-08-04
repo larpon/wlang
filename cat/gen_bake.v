@@ -50,16 +50,14 @@ fn (mut c Cat) collect_poly_templates(mut code_ast ast.AST) {
 				is_template = true
 				extracted = true
 				fn_expr := value as ast.FnExpr
-				mut fqi := '${stmt.scope_id}.${stmt.ident}'
+				fqi := poly_template_method_fqi(fn_expr, stmt.scope_id) or {
+					'${stmt.scope_id}.${stmt.ident}'
+				}
 				if fqi in c.poly_templates {
-					qualified := poly_template_method_fqi(fn_expr, stmt.scope_id) or { '' }
-					if qualified == '' || qualified in c.poly_templates {
-						code_ast.errors << w.make_error(.cat, 'polymorphic function "${stmt.ident}" is declared more than once',
-							pos: stmt.pos
-						)
-						continue
-					}
-					fqi = qualified
+					code_ast.errors << w.make_error(.cat, 'polymorphic function "${stmt.ident}" is declared more than once',
+						pos: stmt.pos
+					)
+					continue
 				}
 				mut t_ast := ast.AST{}
 				t_ast.init_pools()
@@ -100,16 +98,27 @@ fn (mut c Cat) collect_poly_templates(mut code_ast ast.AST) {
 
 fn poly_template_method_fqi(fn_expr ast.FnExpr, scope_id string) ?string {
 	receiver := fn_expr.receiver()?
-	return '${scope_id}.${poly_receiver_ident(receiver.type)}.${fn_expr.ident}'
+	return '${scope_id}.${poly_receiver_ident(receiver.type)?}.${fn_expr.ident}'
 }
 
-fn poly_receiver_ident(t types.Type) string {
+fn poly_receiver_ident(t types.Type) ?string {
 	base := t.with_refs(0)
-	return match base {
-		types.Array { '[]${poly_receiver_ident(base.value_type)}' }
-		types.FixedArray { '[]${poly_receiver_ident(base.value_type)}' }
-		types.Deferred { base.ident } // drops any `.<$T>` arguments
-		else { base.ident() }
+	match base {
+		types.PolyParam {
+			return none
+		}
+		types.Array {
+			return '[]${poly_receiver_ident(base.value_type)?}'
+		}
+		types.FixedArray {
+			return '[]${poly_receiver_ident(base.value_type)?}'
+		}
+		types.Deferred {
+			return base.ident
+		}
+		else {
+			return base.ident()
+		}
 	}
 }
 
