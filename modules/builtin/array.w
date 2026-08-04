@@ -40,12 +40,24 @@ fn __new_array(mylen int, mycap int, elem_size int, elem_type int) array {
 // NOTE: Used as desugar call in CAT for `[]Type{len:, cap:, init:}`.
 fn __new_array_init(mylen int, mycap int, elem_size int, elem_type int, init &void) array {
 	a := __new_array(mylen, mycap, elem_size, elem_type)
-	i := 0
-	for i < mylen {
-		__array_set_unsafe(&a, i, init)
-		i = i + 1
-	}
+	__array_fill(&a, mylen, init)
 	return a
+}
+
+fn __array_fill(a &array, mylen int, init &void) {
+	if mylen <= 0 || a.data == nil {
+		return
+	}
+	__array_set_unsafe(a, 0, init)
+	filled := 1
+	for filled < mylen {
+		n := filled
+		if n > mylen - filled {
+			n = mylen - filled
+		}
+		mem.memcpy(a.data + a.elem_size * filled, a.data, isize(a.elem_size * n))
+		filled = filled + n
+	}
 }
 
 // __new_array_init_alloc is `__new_array_init` but allocates via `allocator` instead of `context.@allocator`.
@@ -60,11 +72,7 @@ fn __new_array_init_alloc(mylen int, mycap int, elem_size int, elem_type int, in
 		elem_type: elem_type
 		allocator: allocator
 	}
-	i := 0
-	for i < mylen {
-		__array_set_unsafe(&a, i, init)
-		i = i + 1
-	}
+	__array_fill(&a, mylen, init)
 	return a
 }
 
