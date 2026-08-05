@@ -1582,12 +1582,12 @@ fn (mut c Cat) try_rewrite_heap_decl(mut code_ast ast.AST, stmt_id ast.StmtId, s
 		if expr.operator.kind == .amp {
 			right := code_ast.expr(expr.right)
 			if right is ast.UnionOrStructInitExpr {
-				c.facts.stats.desugar.heap_init_expr--
-				// The C backend heap allocate `&T{...}` via `context` allocator unless a comptime compile (VM needs the `__heap_alloc` desugar)
+				// The C backend heap allocate `&T{...}` via `context` unless it is a (VM) comptime compile (... and VM needs `__heap_alloc` desugar *sigh*)
 				if c.backend == .c && !c.rewrite.is_comptime_compile
 					&& !w.is_primitive_type_ident(right.type_ident) {
 					return [stmt_id]
 				}
+				c.facts.stats.desugar.heap_init_expr--
 				return c.desugar_heap_init(mut code_ast, stmt_id, stmt, expr, right)
 			}
 			if right is ast.ArrayInitExpr && right.is_fixed {
@@ -1631,12 +1631,12 @@ fn (mut c Cat) try_rewrite_heap_assign(mut code_ast ast.AST, stmt_id ast.StmtId,
 		return [stmt_id]
 	}
 	init0 := inner as ast.UnionOrStructInitExpr
-	c.facts.stats.desugar.heap_init_expr--
 	// The C backend heap allocate `&T{...}` via `context` allocator unless a comptime compile (VM needs the `__heap_alloc` desugar)
 	if c.backend == .c && !c.rewrite.is_comptime_compile
 		&& !w.is_primitive_type_ident(init0.type_ident) {
 		return [stmt_id]
 	}
+	c.facts.stats.desugar.heap_init_expr--
 	init := init0
 	left_expr := code_ast.expr(expr.left)
 	if left_expr !is ast.IdentExpr {
@@ -1785,12 +1785,12 @@ fn (mut c Cat) try_rewrite_heap_return(mut code_ast ast.AST, stmt_id ast.StmtId,
 		return [stmt_id]
 	}
 	init := inner as ast.UnionOrStructInitExpr
-	c.facts.stats.desugar.heap_init_expr--
 	// The C backend heap allocate `&T{...}` via `context` allocator unless a comptime compile (VM needs the `__heap_alloc` desugar)
 	if c.backend == .c && !c.rewrite.is_comptime_compile
 		&& !w.is_primitive_type_ident(init.type_ident) {
 		return [stmt_id]
 	}
+	c.facts.stats.desugar.heap_init_expr--
 	pos := stmt.pos
 	scope_id := init.origin_scope_id
 	tmp_ident, mut result := c.desugar_heap_alloc_stmts(mut code_ast, init.type_ident,
@@ -2281,9 +2281,19 @@ fn (mut c Cat) make_type_default_expr(mut code_ast ast.AST, t types.Type, scope_
 	return default_id
 }
 
+enum HeapInitRule {
+	here
+	not_here
+	nowhere
+}
+
 // rewrite_method_receivers rewrites each method call receiver to match first param.
 pub fn (mut c Cat) rewrite_method_receivers(mut code_ast ast.AST) {
+	before := c.rewrite.heap_counter
 	code_ast.body = c.rewrite_method_receivers_stmts(mut code_ast, code_ast.body)
+	if c.rewrite.heap_counter > before {
+		c.fill_union_or_struct_init_defaults(mut code_ast)
+	}
 }
 
 fn (mut c Cat) rewrite_method_receivers_stmts(mut code_ast ast.AST, body []ast.StmtId) []ast.StmtId {
@@ -2376,21 +2386,27 @@ fn (mut c Cat) rewrite_method_receivers_nested_body(mut code_ast ast.AST, body_s
 fn (mut c Cat) rewrite_method_receivers_in_expr(mut code_ast ast.AST, expr_id ast.ExprId, scope_id string, pos w.Pos) ([]ast.StmtId, []ast.StmtId) {
 	mut pre := []ast.StmtId{}
 	mut post := []ast.StmtId{}
-	c.rewrite_method_receivers_expr_rec(mut code_ast, expr_id, scope_id, pos, mut pre, mut
-		post)
+	c.rewrite_method_receivers_expr_rec(mut code_ast, expr_id, scope_id, pos, .here, mut
+		pre, mut post)
 	return pre, post
 }
 
-fn (mut c Cat) rewrite_method_receivers_expr_rec(mut code_ast ast.AST, expr_id ast.ExprId, scope_id string, pos w.Pos, mut pre []ast.StmtId, mut post []ast.StmtId) {
+fn (mut c Cat) rewrite_method_receivers_expr_rec(mut code_ast ast.AST, expr_id ast.ExprId, scope_id string, pos w.Pos, heap_rule HeapInitRule, mut pre []ast.StmtId, mut post []ast.StmtId) {
 	if expr_id == ast.c_nothing {
 		return
 	}
+	inner_rule := if heap_rule == .nowhere { HeapInitRule.nowhere } else { HeapInitRule.here }
 	expr := code_ast.expr(expr_id)
 	match expr {
 		ast.CallExpr {
+			arg_rule := if heap_rule == .nowhere {
+				HeapInitRule.nowhere
+			} else {
+				HeapInitRule.not_here
+			}
 			for arg_id in expr.args {
-				c.rewrite_method_receivers_expr_rec(mut code_ast, arg_id, scope_id, pos, mut
-					pre, mut post)
+				c.rewrite_method_receivers_expr_rec(mut code_ast, arg_id, scope_id, pos,
+					arg_rule, mut pre, mut post)
 			}
 			callee := code_ast.expr(expr.callee)
 			if callee is ast.MemberExpr && expr.args.len > 0 {
@@ -2399,64 +2415,75 @@ fn (mut c Cat) rewrite_method_receivers_expr_rec(mut code_ast ast.AST, expr_id a
 			}
 		}
 		ast.PrefixExpr {
-			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.right, scope_id, pos, mut
-				pre, mut post)
+			right_rule := if expr.operator.kind == .amp
+				&& code_ast.expr(expr.right) is ast.PrefixExpr {
+				HeapInitRule.nowhere
+			} else {
+				inner_rule
+			}
+			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.right, scope_id, pos,
+				right_rule, mut pre, mut post)
+			if heap_rule == .here {
+				c.rewrite_nested_heap_init(mut code_ast, expr_id, expr, scope_id, mut
+					pre)
+			}
 		}
 		ast.InfixExpr {
-			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.left, scope_id, pos, mut
-				pre, mut post)
-			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.right, scope_id, pos, mut
-				pre, mut post)
+			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.left, scope_id, pos,
+				inner_rule, mut pre, mut post)
+			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.right, scope_id, pos,
+				inner_rule, mut pre, mut post)
 		}
 		ast.AssignExpr {
-			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.left, scope_id, pos, mut
-				pre, mut post)
-			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.right, scope_id, pos, mut
-				pre, mut post)
+			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.left, scope_id, pos,
+				inner_rule, mut pre, mut post)
+			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.right, scope_id, pos,
+				inner_rule, mut pre, mut post)
 		}
 		ast.GroupExpr {
-			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.expr, scope_id, pos, mut
-				pre, mut post)
+			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.expr, scope_id, pos,
+				inner_rule, mut pre, mut post)
 		}
 		ast.CastExpr {
-			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.expr, scope_id, pos, mut
-				pre, mut post)
+			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.expr, scope_id, pos,
+				inner_rule, mut pre, mut post)
 		}
 		ast.StringInterLitExpr {
 			for e in expr.expr_ids {
-				c.rewrite_method_receivers_expr_rec(mut code_ast, e, scope_id, pos, mut
+				c.rewrite_method_receivers_expr_rec(mut code_ast, e, scope_id, pos, inner_rule, mut
 					pre, mut post)
 			}
 		}
 		ast.ArrayInitExpr {
 			for e in expr.exprs {
-				c.rewrite_method_receivers_expr_rec(mut code_ast, e, scope_id, pos, mut
+				c.rewrite_method_receivers_expr_rec(mut code_ast, e, scope_id, pos, inner_rule, mut
 					pre, mut post)
 			}
 		}
 		ast.UnionOrStructInitExpr {
 			for kv in expr.fields {
 				c.rewrite_method_receivers_expr_rec(mut code_ast, kv.value, scope_id,
-					pos, mut pre, mut post)
+					pos, inner_rule, mut pre, mut post)
 			}
 		}
 		ast.IndexExpr {
-			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.left, scope_id, pos, mut
-				pre, mut post)
-			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.index, scope_id, pos, mut
-				pre, mut post)
+			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.left, scope_id, pos,
+				inner_rule, mut pre, mut post)
+			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.index, scope_id, pos,
+				inner_rule, mut pre, mut post)
 		}
 		ast.MemberExpr {
-			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.left, scope_id, pos, mut
-				pre, mut post)
+			// `(&Type{...}).field` is reported by `check_member_expr`
+			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.left, scope_id, pos,
+				.nowhere, mut pre, mut post)
 		}
 		ast.IfExpr {
-			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.cond, scope_id, pos, mut
-				pre, mut post)
+			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.cond, scope_id, pos,
+				.nowhere, mut pre, mut post)
 			c.rewrite_method_receivers_nested_body(mut code_ast, expr.body)
 			for elseif in expr.elseif {
 				c.rewrite_method_receivers_expr_rec(mut code_ast, elseif.cond, scope_id,
-					pos, mut pre, mut post)
+					pos, .nowhere, mut pre, mut post)
 				c.rewrite_method_receivers_nested_body(mut code_ast, elseif.body)
 			}
 			if expr.else != ast.c_nothing {
@@ -2465,6 +2492,33 @@ fn (mut c Cat) rewrite_method_receivers_expr_rec(mut code_ast ast.AST, expr_id a
 		}
 		else {}
 	}
+}
+
+// rewrite_nested_heap_init rewrites `&Type{...}` inside nested expressions.
+// Because `rewrite_heap_struct_inits` can not reach it for some reason (a struct init field, a call argument, an `if` expression branch, ...).
+fn (mut c Cat) rewrite_nested_heap_init(mut code_ast ast.AST, expr_id ast.ExprId, expr ast.PrefixExpr, scope_id string, mut pre []ast.StmtId) {
+	if expr.operator.kind != .amp {
+		return
+	}
+	init := code_ast.expr(expr.right)
+	if init !is ast.UnionOrStructInitExpr {
+		return
+	}
+	type_ident := (init as ast.UnionOrStructInitExpr).type_ident
+	c.facts.stats.desugar.heap_init_expr--
+	// The C backend allocates `&Type{...}` as-is but VM needs `__heap_alloc` desugar :(
+	if c.backend == .c && !c.rewrite.is_comptime_compile && !w.is_primitive_type_ident(type_ident) {
+		return
+	}
+	pos := expr.pos
+	tmp_ident, stmts := c.desugar_heap_alloc_stmts(mut code_ast, type_ident, expr.right,
+		scope_id, pos) or { return }
+	pre << stmts
+	code_ast.set_expr(expr_id, ast.IdentExpr{
+		value:    tmp_ident
+		scope_id: scope_id
+		pos:      pos
+	})
 }
 
 // rewrite_method_call rewrites a single method call receiver to match the first-param `refs()`.
