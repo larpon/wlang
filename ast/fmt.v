@@ -825,14 +825,20 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			mut fields := strings.new_builder(128)
 			f.indent++
 			indents = f.indents()
+			f.last_emitted_line = f.line_at(stmt.pos.index)
 			mut max_ident := 0
 			for field in stmt.fields {
 				if field.ident.len > max_ident {
 					max_ident = field.ident.len
 				}
 			}
-			for field in stmt.fields {
-				fields.write_string(f.leading(field.pos.index, indents))
+			for i, field in stmt.fields {
+				lead := f.leading(field.pos.index, indents)
+				fields.write_string(lead)
+				// blank lines between fields is kept
+				if i > 0 && f.is_source_blank_before(field.pos.index) {
+					fields.write_string('\n')
+				}
 				pad := ' '.repeat(max_ident - field.ident.len + 1)
 				default := if field.default != c_nothing {
 					' = ${f.expr(a, field.default)}'
@@ -841,6 +847,7 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 				}
 				fattr := if s := f.attributes_str(a, field.attributes) { ' ${s}' } else { '' }
 				fields.write_string('${indents}${field.ident}${pad}${f.type(a, field.type)}${default}${fattr}${f.trailing(field.pos.line)}\n')
+				f.last_emitted_line = field.pos.line
 			}
 			f.indent--
 			indents = f.indents()
