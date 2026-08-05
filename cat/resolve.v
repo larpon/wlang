@@ -51,7 +51,7 @@ fn resolve_import_path_from_string(rel_path string, source_file string) ?string 
 	if source_file == '' {
 		return none
 	}
-	source_dir := source_file.all_before_last(os.path_separator)
+	source_dir := os.dir(source_file)
 	base := os.base(rel_path)
 	resolved_dir := os.real_path(os.join_path(source_dir, rel_path))
 	mf := os.join_path(resolved_dir, '${base}.w')
@@ -69,7 +69,7 @@ pub fn resolve_load_path(load_path string, source_file string) ?string {
 		if source_file == '' {
 			return none
 		}
-		source_dir := source_file.all_before_last(os.path_separator)
+		source_dir := os.dir(source_file)
 		code_file_path = os.real_path(os.join_path(source_dir, code_file_path))
 	}
 	if !os.is_file(code_file_path) {
