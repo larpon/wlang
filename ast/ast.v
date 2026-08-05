@@ -477,10 +477,12 @@ pub fn (mut a AST) delete_expr(id ExprId) {
 			for arg_id in expr.args {
 				a.delete_expr(arg_id)
 			}
+			a.delete_stmt(expr.or_block)
 		}
 		IndexExpr {
 			a.delete_expr(expr.left)
 			a.delete_expr(expr.index)
+			a.delete_stmt(expr.or_block)
 		}
 		MemberExpr {
 			a.delete_expr(expr.left)
