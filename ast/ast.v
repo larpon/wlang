@@ -446,6 +446,7 @@ pub fn (mut a AST) delete_expr(id ExprId) {
 			for eid in expr.expr_ids {
 				a.delete_expr(eid)
 			}
+			a.delete_expr(expr.at_expr)
 		}
 		UnionOrStructInitExpr {
 			for kv in expr.fields {

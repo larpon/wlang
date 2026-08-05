@@ -1,0 +1,14 @@
+$import mem
+
+n :: 42
+
+fn take(a mem.Allocator) string {
+	x := 4
+	t := 'm${x}'@temp
+	c := 'k${n}'@comptime
+	l := 'plain'@(context.@allocator)
+	println(t)
+	println(c)
+	println(l)
+	return 'o${x}o'@(a)
+}

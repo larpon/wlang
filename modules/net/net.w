@@ -212,7 +212,7 @@ pub fn (a &Addr) ip_str(al mem.Allocator) string {
 	o1 :: (a.ip >> 16) & 0xff
 	o2 :: (a.ip >> 8) & 0xff
 	o3 :: a.ip & 0xff
-	return '${o0}.${o1}.${o2}.${o3}'.clone(alloc)
+	return '${o0}.${o1}.${o2}.${o3}'@(alloc)
 }
 
 // str returns the `host:port` form of the address.
@@ -222,8 +222,7 @@ pub fn (a &Addr) str(al mem.Allocator) string {
 	o1 :: (a.ip >> 16) & 0xff
 	o2 :: (a.ip >> 8) & 0xff
 	o3 :: a.ip & 0xff
-	// TODO: does this interpolation leak? I think it does... find a neat (syntax) way to do TMP interpolations...
-	return '${o0}.${o1}.${o2}.${o3}:${a.port}'.clone(alloc)
+	return '${o0}.${o1}.${o2}.${o3}:${a.port}'@(alloc)
 }
 
 // to_sockaddr returns the C `sockaddr_in` form of the address.
@@ -501,9 +500,7 @@ pub fn (s &UdpSocket) close() {
 // str returns a readable form of the socket.
 pub fn (s UdpSocket) str(a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
-	// TODO: does this interpolation leak? I think it does... find a neat (syntax) way to do TMP interpolations...
-	// What about 'net.UdpSocket{fd: ${s.fd}}'#.clone(alloc) <- "#" denotes a free this?
-	return 'net.UdpSocket{fd: ${s.fd}}'.clone(alloc)
+	return 'net.UdpSocket{fd: ${s.fd}}'@(alloc)
 }
 
 // TcpSocket is a connected TCP/IPv4 stream.
@@ -566,8 +563,7 @@ pub fn (s &TcpSocket) close() {
 // str returns a readable form of the socket.
 pub fn (s TcpSocket) str(a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
-	// TODO: does this interpolation leak? I think it does... find a neat (syntax) way to do TMP interpolations...
-	return 'net.TcpSocket{fd: ${s.fd}}'.clone(alloc)
+	return 'net.TcpSocket{fd: ${s.fd}}'@(alloc)
 }
 
 // TcpListener accepts inbound TCP/IPv4 connections.
@@ -623,6 +619,5 @@ pub fn (l &TcpListener) close() {
 // str returns a readable form of the listener.
 pub fn (l TcpListener) str(a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
-	// TODO: does this interpolation leak? I think it does... find a neat (syntax) way to do TMP interpolations...
-	return 'net.TcpListener{fd: ${l.fd}}'.clone(alloc)
+	return 'net.TcpListener{fd: ${l.fd}}'@(alloc)
 }

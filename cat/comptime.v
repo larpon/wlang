@@ -2355,6 +2355,41 @@ fn (mut c Cat) comptime_expr_text(mut code_ast ast.AST, print_expr ast.Expr, pos
 	return print_expr.scope_string(&code_ast)
 }
 
+// comptime_string_inter_to_lit replace one `@comptime` interpolation at `id` with a string literal.
+// comptime_string_inter_to_lit returns `false` if a `${...}` part can not be resolved (yet)
+fn (mut c Cat) comptime_string_inter_to_lit(mut code_ast ast.AST, id ast.ExprId, sil ast.StringInterLitExpr) bool {
+	text := c.comptime_resolve_string_inter(&code_ast, sil) or { return false }
+	for part_id in sil.expr_ids {
+		code_ast.delete_expr(part_id)
+	}
+	c.facts.stats.desugar.string_inter_expr--
+	code_ast.set_expr(id, ast.BasicLitExpr{
+		pos:   sil.pos
+		kind:  .string
+		delim: sil.delim
+		value: text
+		hints: .const | .compile_time_const
+	})
+	return true
+}
+
+// comptime_marked_string_inters_to_lits replace all resolvable `@comptime` interpolations in `code_ast` with string literals.
+fn (mut c Cat) comptime_marked_string_inters_to_lits(mut code_ast ast.AST) {
+	if c.facts.stats.desugar.string_inter_expr == 0 {
+		return
+	}
+	original_len := code_ast.exprs.len
+	for i in 0 .. original_len {
+		id := ast.ExprId(i)
+		expr := code_ast.expr(id)
+		if expr is ast.StringInterLitExpr {
+			if expr.is_comptime {
+				c.comptime_string_inter_to_lit(mut code_ast, id, expr)
+			}
+		}
+	}
+}
+
 // comptime_resolve_string_inter returns the resolved text of `sil`, or `none` if any `${...}` part is not a literal or `::` constant.
 fn (c &Cat) comptime_resolve_string_inter(code_ast &ast.AST, sil ast.StringInterLitExpr) ?string {
 	const_strs := c.collect_const_strings(code_ast)

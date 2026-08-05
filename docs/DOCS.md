@@ -335,6 +335,25 @@ println('upper: ${name.to_upper()}')        // upper: W
 
 A `${...}` can be any W expression.
 
+In W, an interpolation requires allocation, by default this allocation is done via `context.@allocator`.
+W will automatically free (via generated code) everything used to build the resulting string.
+
+You can explicitly control the allocator used for the *resulting string* with the trailing postfix `@` syntax:
+
+```w
+s := 'fd: ${fd}'@(my_alloc)     // result allocated via `my_alloc` (can be freed via `my_alloc.free(s)`)
+t := 'fd: ${fd}'@temp           // syntax sugar for `@(context.temp_allocator)`
+c := 'field ${f.name}'@comptime // resolved to a single literal, no allocation at all
+```
+
+`@comptime` requires every `${...}` part to be a literal or `::` constant
+(incl. `$for` variable members like `f.name` and members in polymorphic bodies).
+Anything else in a `'${...}'@comptime` is a compile error.
+Using `@(<allocator>)` on a literal with no `${...}` parts returns a copy allocated by `<allocator>`.
+
+**NOTE**: Be aware that, currently, code like: `println('${a}')` will leak the result.
+A remedy is to interpolate to a variable and free it, or write `println('${a}'@temp)`.
+
 W does not support concatenating strings with `+`.
 
 Common string methods (some take a trailing allocator, see

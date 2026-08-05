@@ -1,0 +1,4 @@
+error_string_at_marker_unknown.w:3:13: error: (expr.v:474) unknown string literal marker `@tmp`, valid markers are `@(<allocator>)`, `@temp` and `@comptime`
+{
+  s := 'oops'@tmp
+            ~

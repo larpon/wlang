@@ -375,6 +375,18 @@ pub fn (mut p Parser) string_expr() ast.ExprId {
 	if dlm := tok.lexeme[0] {
 		delim = dlm.ascii_str()
 	}
+	mut marker_alloc := ast.ExprId(ast.c_nothing) // `'${...}'@<marker>`
+	mut is_comptime := false
+	mut is_temp := false
+	mut has_marker := false
+	if p.at_string_marker(tok) {
+		marker_alloc, is_temp, is_comptime = p.string_at_marker() or {
+			return p.error_expr(err.msg(),
+				pos: p.cur().pos()
+			)
+		}
+		has_marker = true
+	}
 	if values, raws, exprs, fmts := parse_string_interpolation(tok.lexeme) {
 		mut expr_ids := []ast.ExprId{cap: exprs.len}
 		for src in exprs {
@@ -382,13 +394,31 @@ pub fn (mut p Parser) string_expr() ast.ExprId {
 		}
 		p.facts.stats.desugar.string_inter_expr++
 		return p.ast.make_expr(ast.StringInterLitExpr{
-			pos:      tok.pos()
-			delim:    delim
-			scope_id: p.facts.cur_scope_id()
-			values:   values
-			raws:     if p.mode == .fmt { raws } else { []string{} }
-			expr_ids: expr_ids
-			fmts:     fmts
+			pos:         tok.pos()
+			delim:       delim
+			scope_id:    p.facts.cur_scope_id()
+			values:      values
+			raws:        if p.mode == .fmt { raws } else { []string{} }
+			expr_ids:    expr_ids
+			fmts:        fmts
+			at_expr:     marker_alloc
+			is_comptime: is_comptime
+			is_temp:     is_temp
+		})
+	}
+	if has_marker {
+		// NOTE: `<literal string>@...` is interpolation with no parts in which case W the string literal will be
+		// cloned *by* allocator e.g. `'abc'@(a)` copies 'abc' into `a`, `'abc'@comptime` resolves to the literal (i.e. nothing happens)
+		p.facts.stats.desugar.string_inter_expr++
+		return p.ast.make_expr(ast.StringInterLitExpr{
+			pos:         tok.pos()
+			delim:       delim
+			scope_id:    p.facts.cur_scope_id()
+			values:      [parse_string_expr_value(tok.lexeme)]
+			raws:        if p.mode == .fmt { [p.literal_raw(tok.lexeme)] } else { []string{} }
+			at_expr:     marker_alloc
+			is_comptime: is_comptime
+			is_temp:     is_temp
 		})
 	}
 	return p.ast.make_expr(ast.BasicLitExpr{
@@ -399,6 +429,51 @@ pub fn (mut p Parser) string_expr() ast.ExprId {
 		value: parse_string_expr_value(tok.lexeme)
 		hints: .const | .compile_time_const
 	})
+}
+
+// at_string_marker returns `true` when `tok` is directly followed by a postfix `@`.
+// NOTE: `@` must be adjacent (no space) and on the same source line as the string literal :/ FFS language design is hard...
+fn (p &Parser) at_string_marker(tok token.Token) bool {
+	at := p.peek(1)
+	tp := tok.pos()
+	return at.kind == .at && at.pos().line == tp.line && at.pos().index == tp.index + tok.lexeme.len
+}
+
+// string_at_marker parses postfix `@(<allocator>)`, `@temp` or `@comptime`.
+fn (mut p Parser) string_at_marker() !(ast.ExprId, bool, bool) {
+	p.next() // now on `@`
+	at := p.cur()
+	nxt := p.peek(1)
+	if nxt.pos().line != at.pos().line || nxt.pos().index != at.pos().index + 1 {
+		return error('(${@FILE_LINE}) expected a marker directly after `@`, valid markers are `@(<allocator>)`, `@temp` and `@comptime`')
+	}
+	if nxt.kind == .lpar {
+		p.next() // now on `(`
+		p.next() // now on the first allocator expression token
+		alloc_id := p.expr(.lowest)
+		if !p.check(.rpar) {
+			return error('(${@FILE_LINE}) expected ")" as end of `@(<allocator>)` string literal marker, got "${p.cur().kind}"')
+		}
+		return alloc_id, false, false
+	}
+	if nxt.kind == .ident && nxt.lexeme == 'temp' {
+		p.next()
+		// sugar for `@(context.temp_allocator)`
+		p.facts.code.has_context = true
+		ctx := p.ast.make_expr(ast.ContextExpr{})
+		alloc_id := p.ast.make_expr(ast.MemberExpr{
+			pos:      nxt.pos()
+			left:     ctx
+			ident:    w.c_temp_allocator_field
+			scope_id: p.facts.cur_scope_id()
+		})
+		return alloc_id, true, false
+	}
+	if nxt.kind == .ident && nxt.lexeme == 'comptime' {
+		p.next()
+		return ast.ExprId(ast.c_nothing), false, true
+	}
+	return error('(${@FILE_LINE}) unknown string literal marker `@${nxt.lexeme}`, valid markers are `@(<allocator>)`, `@temp` and `@comptime`')
 }
 
 // literal_raw returns the "raw", as wriiten, source of `lexeme`

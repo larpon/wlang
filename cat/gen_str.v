@@ -145,13 +145,25 @@ fn (mut c Cat) rewrite_string_inter(mut code_ast ast.AST) {
 		if expr !is ast.StringInterLitExpr {
 			continue
 		}
+		sil := expr as ast.StringInterLitExpr
+		if sil.is_comptime {
+			if c.comptime_string_inter_to_lit(mut code_ast, id, sil) {
+				continue
+			}
+			if c.rewrite.in_passes && !c.rewrite.is_comptime_compile {
+				code_ast.error('(${@FILE_LINE}) compile time `\${...}` only supports literals and `::` constants',
+					pos: sil.pos
+				)
+			}
+			continue
+		}
 		did_rewrite = true
 		c.facts.stats.desugar.string_inter_expr--
-		sil := expr as ast.StringInterLitExpr
 		scope_id := if sil.scope_id != '' { sil.scope_id } else { code_ast.scope_id }
 		mut uses_context := false
 
 		mut parts := []ast.ExprId{}
+		mut to_free := []int{} // indexes to keep track of the const interpolation process (`x.str(...)`, `__fmt_*` <- allocates, `__str_join_and_free` frees)
 		mut pending := sil.values[0] or { '' }
 		for j, part_id in sil.expr_ids {
 			// Inject receivers for e.g. `err` in `${err.msg()}`
@@ -162,7 +174,12 @@ fn (mut c Cat) rewrite_string_inter(mut code_ast ast.AST) {
 					parts << ast_literal(mut code_ast, .string, pending, sil.pos)
 					pending = ''
 				}
-				parts << c.make_format_call(mut code_ast, part_id, spec, scope_id, sil.pos)
+				fmt_part, fmt_needs_free := c.make_format_call(mut code_ast, part_id,
+					spec, scope_id, sil.pos)
+				if fmt_needs_free {
+					to_free << parts.len
+				}
+				parts << fmt_part
 				uses_context = true
 			} else if folded := c.const_string_of(code_ast, part_id, const_strs) {
 				pending += folded
@@ -173,6 +190,10 @@ fn (mut c Cat) rewrite_string_inter(mut code_ast ast.AST) {
 					pending = ''
 				}
 				sp, uc := c.to_string_expr(mut code_ast, part_id, scope_id, sil.pos)
+				// const interpolation uses intermediate heap (except literals) that must be freed
+				if uc && code_ast.expr(sp) !is ast.BasicLitExpr {
+					to_free << parts.len
+				}
 				parts << sp
 				if uc {
 					uses_context = true
@@ -183,10 +204,11 @@ fn (mut c Cat) rewrite_string_inter(mut code_ast ast.AST) {
 		if pending != '' || parts.len == 0 {
 			parts << ast_literal(mut code_ast, .string, pending, sil.pos)
 		}
-		acc := if parts.len == 1 {
+		// `@(<allocator>)` use joins to ensure the allocations is via `<allocator>`
+		acc := if parts.len == 1 && sil.at_expr == ast.c_nothing {
 			parts[0]
 		} else {
-			c.make_str_join(mut code_ast, parts, scope_id, sil.pos)
+			c.make_str_join(mut code_ast, parts, to_free, sil.at_expr, scope_id, sil.pos)
 		}
 		if acc != id {
 			code_ast.set_expr(id, code_ast.expr(acc))
@@ -281,10 +303,15 @@ fn (c &Cat) const_string_of(code_ast &ast.AST, part_id ast.ExprId, const_strs ma
 	return none
 }
 
-// make_str_join builds `__str_join([<parts>], context.@allocator)`.
-fn (mut c Cat) make_str_join(mut code_ast ast.AST, parts []ast.ExprId, scope_id string, pos w.Pos) ast.ExprId {
+// make_str_join builds `__str_join([<parts>], <allocator>)`, or `__str_join_and_free([<parts>], [<to_free>], <allocator>)`
+// `alloc_id` is the `@(...)` or `context.@allocator` when unset
+fn (mut c Cat) make_str_join(mut code_ast ast.AST, parts []ast.ExprId, to_free []int, alloc_id ast.ExprId, scope_id string, pos w.Pos) ast.ExprId {
 	c.facts.code.has_context = true
-	alloc := c.ctx_allocator_expr(mut code_ast, scope_id, pos)
+	alloc := if alloc_id != ast.c_nothing {
+		alloc_id
+	} else {
+		c.ctx_allocator_expr(mut code_ast, scope_id, pos)
+	}
 	arr := code_ast.make_expr(ast.ArrayInitExpr{
 		pos:      pos
 		is_fixed: true
@@ -294,7 +321,24 @@ fn (mut c Cat) make_str_join(mut code_ast ast.AST, parts []ast.ExprId, scope_id 
 			len:        parts.len
 		}
 	})
-	return ast_fn_call(mut code_ast, w.c_str_join_fn, [arr, alloc], scope_id, pos)
+	if to_free.len == 0 {
+		return ast_fn_call(mut code_ast, w.c_str_join_fn, [arr, alloc], scope_id, pos)
+	}
+	mut to_free_ids := []ast.ExprId{cap: to_free.len}
+	for idx in to_free {
+		to_free_ids << ast_literal(mut code_ast, .integer, '${idx}', pos)
+	}
+	to_free_arr := code_ast.make_expr(ast.ArrayInitExpr{
+		pos:      pos
+		is_fixed: true
+		exprs:    to_free_ids
+		type:     types.FixedArray{
+			value_type: types.Type(types.primitive(.int))
+			len:        to_free.len
+		}
+	})
+	return ast_fn_call(mut code_ast, w.c_str_join_and_free_fn, [arr, to_free_arr, alloc],
+		scope_id, pos)
 }
 
 // to_string_expr converts `part_id` to a `string`. The returned `bool` is `true` when a auto conversion was generated in `code_ast`.
@@ -345,12 +389,13 @@ fn parse_fmt_spec(spec string) FmtSpec {
 }
 
 // make_format_call desugars `${expr:spec}` into a `__fmt_*` (builtin) call.
-fn (mut c Cat) make_format_call(mut code_ast ast.AST, part_id ast.ExprId, spec string, scope_id string, pos w.Pos) ast.ExprId {
+// make_format_call returns `true` if the call result is an temp W allocation that must be freed.
+fn (mut c Cat) make_format_call(mut code_ast ast.AST, part_id ast.ExprId, spec string, scope_id string, pos w.Pos) (ast.ExprId, bool) {
 	fs := parse_fmt_spec(spec)
 	alloc := c.ctx_allocator_expr(mut code_ast, scope_id, pos)
 	if fs.kind == `c` {
 		arg := ast_cast(mut code_ast, types.Type(types.primitive(.u32)), part_id, pos)
-		return ast_fn_call(mut code_ast, w.c_fmt_char_fn, [arg, alloc], scope_id, pos)
+		return ast_fn_call(mut code_ast, w.c_fmt_char_fn, [arg, alloc], scope_id, pos), true
 	}
 	width := ast_literal(mut code_ast, .integer, '${fs.width}', pos)
 	left := ast_literal(mut code_ast, .bool, fs.left.str(), pos)
@@ -360,7 +405,7 @@ fn (mut c Cat) make_format_call(mut code_ast ast.AST, part_id ast.ExprId, spec s
 				pos)
 			zero := ast_literal(mut code_ast, .bool, fs.zero.str(), pos)
 			return ast_fn_call(mut code_ast, w.c_fmt_int_fn, [arg, width, left, zero, alloc],
-				scope_id, pos)
+				scope_id, pos), true
 		}
 		`x`, `X`, `o`, `b` {
 			base := match fs.kind {
@@ -374,7 +419,7 @@ fn (mut c Cat) make_format_call(mut code_ast ast.AST, part_id ast.ExprId, spec s
 			upper := ast_literal(mut code_ast, .bool, (fs.kind == `X`).str(), pos)
 			zero := ast_literal(mut code_ast, .bool, fs.zero.str(), pos)
 			return ast_fn_call(mut code_ast, w.c_fmt_uint_fn, [arg, base_lit, upper, width, left,
-				zero, alloc], scope_id, pos)
+				zero, alloc], scope_id, pos), true
 		}
 		`f`, `e` {
 			prec := if fs.prec < 0 { 6 } else { fs.prec }
@@ -383,12 +428,15 @@ fn (mut c Cat) make_format_call(mut code_ast ast.AST, part_id ast.ExprId, spec s
 			prec_lit := ast_literal(mut code_ast, .integer, '${prec}', pos)
 			fn_name := if fs.kind == `e` { w.c_fmt_f64_exp_fn } else { w.c_fmt_f64_fn }
 			return ast_fn_call(mut code_ast, fn_name, [arg, prec_lit, width, left, alloc],
-				scope_id, pos)
+				scope_id, pos), true
 		}
 		else {
-			str_part, _ := c.to_string_expr(mut code_ast, part_id, scope_id, pos)
-			return ast_fn_call(mut code_ast, w.c_fmt_str_fn, [str_part, width, left, alloc],
-				scope_id, pos)
+			str_part, uc := c.to_string_expr(mut code_ast, part_id, scope_id, pos)
+			// const interpolation uses intermediate heap (except literals) that must be freed (`__fmt_str_and_free`)
+			frees_inner := uc && code_ast.expr(str_part) !is ast.BasicLitExpr
+			fn_name := if frees_inner { w.c_fmt_str_and_free_fn } else { w.c_fmt_str_fn }
+			return ast_fn_call(mut code_ast, fn_name, [str_part, width, left, alloc],
+				scope_id, pos), true
 		}
 	}
 }
@@ -848,7 +896,8 @@ fn (mut c Cat) gen_decls_str(mut sb strings.Builder, body []ast.StmtId, decl_ast
 fn (mut c Cat) struct_str_body(recv string, ident string, fields []ast.StructField, amp string, scope_key ScopeKey, is_union bool) string {
 	if is_union {
 		// A union's "active" field is not known at compile time...
-		return "  return '${amp}${ident}{...}'\n"
+		// NOTE: heap copy so the caller can free the result like every other `str()` return in W
+		return "  return '${amp}${ident}{...}'.clone(a)\n"
 	}
 	mut sb := strings.new_builder(256)
 	defer { unsafe { sb.free() } }
@@ -1093,7 +1142,7 @@ fn (mut c Cat) gen_enum_str(mut sb strings.Builder, decl ast.EnumDeclStmt, scope
 	}
 	sb.write_string('fn (${c_gen_recv} ${decl.ident}) ${w.c_str_method}(a ${w.c_mem_allocator}) string {\n')
 	for f in decl.fields {
-		// Return a heap copy so the result is owned like every other `str()` (freeable by the caller).
+		// NOTE: heap copy so the caller can free the result like every other `str()` return in W
 		sb.write_string('  if ${c_gen_recv} == ${decl.ident}.${f.ident} { return \'.${f.ident}\'.clone(a) }\n')
 	}
 	sb.write_string("  panic('unknown enum branch auto `.str()`, this should never happen')\n}\n")

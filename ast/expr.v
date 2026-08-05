@@ -525,13 +525,16 @@ pub mut:
 // 'pre${exprs[0]}mid${exprs[1]}post' string interpolation literal.
 pub struct StringInterLitExpr {
 pub mut:
-	pos      w.Pos
-	delim    string = "'"
-	scope_id string
-	values   []string
-	raws     []string // as written in source for `.fmt` parser mode
-	expr_ids []ExprId
-	fmts     []string
+	pos         w.Pos
+	delim       string = "'"
+	scope_id    string
+	values      []string
+	raws        []string // as written in source for `.fmt` parser mode
+	expr_ids    []ExprId
+	fmts        []string
+	at_expr     ExprId // `@(<expr>)` postfix for passing an explicit allocator for the interpolation intermediates
+	is_comptime bool   // `@comptime` postfix in `'${constant}'@comptime`
+	is_temp     bool   // `@temp` (for `.fmt` mode). NOTE: `@temp` parses to `@(context.temp_allocator)` and lives in `at_expr`
 }
 
 // <type_ident>{...}

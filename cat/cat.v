@@ -203,6 +203,7 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		if code_ast.has_errors() {
 			return
 		}
+		c.comptime_marked_string_inters_to_lits(mut code_ast)
 	}
 
 	if config.stages.has(.resolve_types) {

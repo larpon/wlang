@@ -95,7 +95,8 @@ fn __u64_to_hex_no_leading_zeros(nn u64, len int, a mem.Allocator) string {
 pub fn ptr_str(p &void, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	if p == nil {
-		return 'nil'
+		// NOTE: heap copy so the caller can free the result like every other `str()` return in W
+		return 'nil'.clone(alloc)
 	}
 	return __u64_to_hex_no_leading_zeros(u64(p), 16, alloc)
 }

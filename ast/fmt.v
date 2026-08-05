@@ -1129,7 +1129,16 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				colon := if fmt_spec != '' { ':${fmt_spec}' } else { '' }
 				s += '$' + '{${f.expr(a, expr_id)}${colon}}' + f.inter_part(e, i + 1)
 			}
-			s + e.delim
+			s += e.delim
+			// postfix `@`
+			if e.is_comptime {
+				s += '@comptime'
+			} else if e.is_temp {
+				s += '@temp'
+			} else if e.at_expr != c_nothing {
+				s += '@(${f.expr(a, e.at_expr)})'
+			}
+			s
 		}
 		UnionOrStructInitExpr {
 			mut targs := ''

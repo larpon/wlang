@@ -63,6 +63,7 @@ pub const c_str_method = 'str' // the magic (`x.str(...)`)
 pub const c_rune_str_fn = '__rune_str' // builtin for converting `rune`/`char` to UTF-8 `string`
 
 pub const c_str_join_fn = '__str_join' // internal string join used for desugaring
+pub const c_str_join_and_free_fn = '__str_join_and_free' // internal string join that free CAT temporary / generated parts
 pub const c_join_fn = 'join' // public variadic string join (`join(parts ...string, a mem.Allocator)`)
 
 // For builtin string interpolation format specifier (e.g. `${x:5d}`) desugaring
@@ -70,6 +71,7 @@ pub const c_fmt_int_fn = '__fmt_int'
 pub const c_fmt_uint_fn = '__fmt_uint'
 pub const c_fmt_char_fn = '__fmt_char'
 pub const c_fmt_str_fn = '__fmt_str'
+pub const c_fmt_str_and_free_fn = '__fmt_str_and_free'
 pub const c_fmt_f64_fn = '__fmt_f64'
 pub const c_fmt_f64_exp_fn = '__fmt_f64_exp'
 
@@ -113,6 +115,7 @@ pub const c_at_allocator_key = '@allocator' // `@allocator:` init key of `&T{}`,
 pub const c_spread_init_key = '...' // `T{...src, f: v}` struct init spread
 
 pub const c_allocator_field = c_at_allocator_key // `context.@allocator` field ident
+pub const c_temp_allocator_field = 'temp_allocator' // `context.temp_allocator` field ident
 
 pub const c_builtin_heap_alloc_fn = '__heap_alloc' // builtin for allocating a type on the heap (`&T{...}`)
 

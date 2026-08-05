@@ -1,0 +1,4 @@
+error_string_at_comptime_fn_call_part.w:8:7: error: (gen_str.v:211) compile time `${...}` only supports literals and `::` constants
+{
+  s := 'f is ${f()}'@comptime
+      ~~~~~~~~~~~~~
