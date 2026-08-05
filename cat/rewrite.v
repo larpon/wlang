@@ -1665,6 +1665,7 @@ fn (mut c Cat) desugar_heap_alloc_stmts(mut code_ast ast.AST, struct_ident strin
 	mut is_enum := false
 	mut enum_first_value := i64(0)
 	mut ptr_type := types.Type(types.c_type_void)
+	mut alloc_size := bc.c_sizeof_value
 	if is_primitive {
 		prim := w.Type.from(struct_ident) or { return none }
 		ptr_type = types.primitive(prim).as_type().with_refs(1)
@@ -1691,6 +1692,11 @@ fn (mut c Cat) desugar_heap_alloc_stmts(mut code_ast ast.AST, struct_ident strin
 			scope_id: scope_def.name
 			ident:    struct_ident
 			refs:     1
+		}
+		if ti := c.typeinfo_from_decl_ident(code_ast, scope_def.name, struct_ident, []string{}) {
+			if ti.size > alloc_size {
+				alloc_size = ti.size
+			}
 		}
 	}
 	tmp_ident := '${c_tmp_heap_prefix}${c.rewrite.heap_counter}'
@@ -1731,7 +1737,7 @@ fn (mut c Cat) desugar_heap_alloc_stmts(mut code_ast ast.AST, struct_ident strin
 	}
 	// `__heap_alloc` need `context.@allocator` for default behavior so program needs `context`
 	c.facts.code.has_context = true
-	size_lit := ast_literal(mut code_ast, .integer, '${bc.c_sizeof_value}', pos)
+	size_lit := ast_literal(mut code_ast, .integer, '${alloc_size}', pos)
 	// `__heap_alloc` takes a trailing `mem.Allocator` so here we pass the `@allocator:` value or a default `Allocator{}`...
 	alloc_arg := if user_alloc != ast.c_nothing {
 		user_alloc

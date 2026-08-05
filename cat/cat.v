@@ -336,6 +336,7 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 		}
 	}
 
+	c.facts.solver.reset_traversal()
 	mut top_level_ordered := c.facts.solver.resolve() or { panic(err) }
 	$if dump_top_level_order ? {
 		eprintln('> facts cat ${@FN} order of resolved dependencies:')

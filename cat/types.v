@@ -1414,6 +1414,12 @@ fn (mut c Cat) collect_decl_deps_expr(code_ast &ast.AST, expr_id ast.ExprId, cal
 		ast.CompTimeExpr {
 			c.collect_decl_deps_expr(code_ast, expr.expr, caller_fqi, decl_scope)
 		}
+		ast.StringInterLitExpr {
+			for e in expr.expr_ids {
+				c.collect_decl_deps_expr(code_ast, e, caller_fqi, decl_scope)
+			}
+			c.collect_decl_deps_expr(code_ast, expr.at_expr, caller_fqi, decl_scope)
+		}
 		ast.FnExpr {
 			for parameter in expr.params {
 				c.dep_locals[parameter.ident] = true

@@ -298,6 +298,15 @@ const c_define_output_cases = [
 		file:    'trace_allocators_labels.w'
 		defines: ['-d', 'trace_allocators']
 	},
+	DefineOutputCase{
+		file:    'define_value_read_in_loaded_file.w'
+		defines: ['-d', 'cut_off=3']
+	},
+	// NOTE: the above file `$load` this one
+	DefineOutputCase{
+		file:    'loaded_const_in_string_inter.w'
+		defines: ['-d', 'cut_off=3']
+	},
 ]
 
 fn test_defines_output() {
