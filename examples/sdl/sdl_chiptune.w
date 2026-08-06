@@ -36,7 +36,7 @@ struct SDL_AudioSpec {
 	freq     int
 }
 
-init_audio :: 1 << 4
+init_audio :: u32(1 << 4)
 
 fn SDL_Init(flags u32) bool $foreign libsdl
 fn SDL_Quit() $foreign libsdl

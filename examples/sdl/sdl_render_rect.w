@@ -27,7 +27,7 @@ struct SDL_FRect {
 }
 
 // SDL_INIT_VIDEO flag (0x00000020)
-init_video :: 1 << 5
+init_video :: u32(1 << 5)
 win_width :: 640
 win_height :: 480
 

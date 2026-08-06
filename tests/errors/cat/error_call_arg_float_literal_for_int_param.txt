@@ -1,0 +1,4 @@
+error_call_arg_float_literal_for_int_param.w:6:15: error: cannot use `untyped float` as `int` for parameter `i`, use an explicit `int(...)` cast
+{
+  println(take(3.5).str())
+              ~~~

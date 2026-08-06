@@ -1,0 +1,4 @@
+error_call_arg_signed_for_unsigned_param.w:7:16: error: cannot use `int` as `u32` for parameter `mask`, use an explicit `u32(...)` cast
+)
+  println(flags(n).str())
+               ~

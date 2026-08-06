@@ -626,11 +626,20 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 								scope_id := left.scope_id
 								pos := expr.operator.pos()
 
+								// Type check before desugar so error points at the original `<<`...
+								if elem_type := c.array_elem_type(left.value, scope_id) {
+									if c.check_array_push_value_type(mut code_ast, expr.right,
+										elem_type, expr.pos)
+									{
+										new_body << stmt_id
+										continue
+									}
+								}
 								// Desugar `arr << val` to `__tmp := right; arr.__push(&__tmp)`
 								tmp_ident := '${c_tmp_arr_push_prefix}${c.rewrite.desugar_counter}'
 								c.rewrite.desugar_counter++
-								new_body << ast_decl(mut code_ast, tmp_ident, expr.right,
-									scope_id, pos)
+								new_body << c.make_array_elem_temp_decl(mut code_ast,
+									tmp_ident, expr.right, left.value, scope_id, pos)
 								new_body << c.make_array_push_stmt(mut code_ast, left.value,
 									tmp_ident, scope_id, pos)
 								continue
@@ -649,6 +658,13 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 							if resolved is types.Array {
 								pos := expr.operator.pos()
 
+								// Type check before desugar so error points at the original `<<`
+								if c.check_array_push_value_type(mut code_ast, expr.right,
+									resolved.value_type, expr.pos)
+								{
+									new_body << stmt_id
+									continue
+								}
 								recv_ident := '${c_tmp_arr_recv_prefix}${c.rewrite.desugar_counter}'
 								c.rewrite.desugar_counter++
 								new_body << ast_decl(mut code_ast, recv_ident, expr.left,
@@ -659,8 +675,8 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 
 								tmp_ident := '${c_tmp_arr_push_prefix}${c.rewrite.desugar_counter}'
 								c.rewrite.desugar_counter++
-								new_body << ast_decl(mut code_ast, tmp_ident, expr.right,
-									scope_id, pos)
+								new_body << c.make_array_elem_temp_decl(mut code_ast,
+									tmp_ident, expr.right, recv_ident, scope_id, pos)
 								new_body << c.make_array_push_stmt(mut code_ast, recv_ident,
 									tmp_ident, scope_id, pos)
 
@@ -1267,18 +1283,40 @@ fn (mut c Cat) make_array_field_init_stmts(mut code_ast ast.AST, arr_ident strin
 	return stmts
 }
 
-// register_array_elem_temp registers an (array element) temp `tmp_ident` with the element type of the array `arr_ident` (resolved from facts).
-fn (mut c Cat) register_array_elem_temp(tmp_ident string, arr_ident string, scope_id string) {
+// array_elem_type returns the element type of the array variable `arr_ident` (resolved from facts), if it is fully known.
+fn (c &Cat) array_elem_type(arr_ident string, scope_id string) ?types.Type {
 	key := ScopeKey.from_id(scope_id)
 	var_opt, _ := c.facts.find_var(arr_ident, key)
-	if v := var_opt {
-		t := c.facts.resolve_type(v.type, key, alias: true)
-		if t is types.Array && !t.value_type.has_deferred() {
-			c.upsert_var(scope_id, tmp_ident, t.value_type) or {
-				panic('(${@FILE_LINE}) ${err.msg()}')
+	v := var_opt or { return none }
+	t := c.facts.resolve_type(v.type, key, alias: true)
+	if t is types.Array && !t.value_type.has_deferred() {
+		return t.value_type
+	}
+	return none
+}
+
+// register_array_elem_temp registers an (array element) temp `tmp_ident` with the element type of the array `arr_ident` (resolved from facts).
+fn (mut c Cat) register_array_elem_temp(tmp_ident string, arr_ident string, scope_id string) {
+	elem_type := c.array_elem_type(arr_ident, scope_id) or { return }
+	c.upsert_var(scope_id, tmp_ident, elem_type) or { panic('(${@FILE_LINE}) ${err.msg()}') }
+}
+
+// make_array_elem_temp_decl declares the temp that `__push`/`__set` is handed the address of.
+fn (mut c Cat) make_array_elem_temp_decl(mut code_ast ast.AST, tmp_ident string, value ast.ExprId, arr_ident string, scope_id string, pos w.Pos) ast.StmtId {
+	mut elem_value := value
+	if elem_type := c.array_elem_type(arr_ident, scope_id) {
+		if elem_kind := elem_type.scalar_wtype() {
+			value_type := c.infer_type_from_expr(code_ast, ScopeKey.from_id(scope_id),
+				code_ast.expr(value)) or { types.c_type_unknown }
+			if value_kind := value_type.scalar_wtype() {
+				if value_kind != elem_kind && !w.is_bool_kind(elem_kind)
+					&& !w.is_bool_kind(value_kind) {
+					elem_value = ast_cast(mut code_ast, elem_type, value, pos)
+				}
 			}
 		}
 	}
+	return ast_decl(mut code_ast, tmp_ident, elem_value, scope_id, pos)
 }
 
 // make_array_push_stmt generates `arr.__push(&tmp_ident)`
@@ -1325,7 +1363,8 @@ fn (mut c Cat) desugar_array_index_assign(mut code_ast ast.AST, expr ast.AssignE
 		mut stmts := []ast.StmtId{cap: 2}
 		tmp_ident := '${c_tmp_arr_set_prefix}${c.rewrite.desugar_counter}'
 		c.rewrite.desugar_counter++
-		stmts << ast_decl(mut code_ast, tmp_ident, expr.right, scope_id, pos)
+		stmts << c.make_array_elem_temp_decl(mut code_ast, tmp_ident, expr.right, target.value,
+			scope_id, pos)
 		stmts << c.make_array_set_stmt(mut code_ast, target.value, idx.index, tmp_ident,
 			scope_id, pos)
 		return stmts
@@ -1348,7 +1387,8 @@ fn (mut c Cat) desugar_array_index_assign(mut code_ast ast.AST, expr ast.AssignE
 		}
 		tmp_ident := '${c_tmp_arr_set_prefix}${c.rewrite.desugar_counter}'
 		c.rewrite.desugar_counter++
-		stmts << ast_decl(mut code_ast, tmp_ident, expr.right, scope_id, pos)
+		stmts << c.make_array_elem_temp_decl(mut code_ast, tmp_ident, expr.right, recv_ident,
+			scope_id, pos)
 		stmts << c.make_array_set_stmt(mut code_ast, recv_ident, idx.index, tmp_ident,
 			scope_id, pos)
 		return stmts

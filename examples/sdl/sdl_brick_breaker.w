@@ -63,7 +63,7 @@ struct SDL_AudioSpec {
 
 // TODO: needs a C header parser:
 // SDL_INIT_VIDEO (0x20) | SDL_INIT_AUDIO (0x10) = 0x30.
-init_video_audio :: (1 << 5) | (1 << 4)
+init_video_audio :: u32((1 << 5) | (1 << 4))
 
 fn SDL_Init(flags u32) bool $foreign libsdl
 fn SDL_Quit() $foreign libsdl
@@ -96,7 +96,7 @@ event_quit_b1 :: 1
 
 // TODO: needs a C header parser:
 // SDL_BLENDMODE_BLEND = 1 enables alpha blending for translucent rects
-blend_alpha :: 1
+blend_alpha :: u32(1)
 
 // SDL3 scancodes
 // TODO: how should we handle these?

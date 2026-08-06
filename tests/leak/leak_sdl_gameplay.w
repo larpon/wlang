@@ -21,7 +21,7 @@ struct SDL_FRect {
 	h f32
 }
 
-init_video :: 1 << 5
+init_video :: u32(1 << 5)
 
 fn SDL_Init(flags u32) bool $foreign libsdl
 fn SDL_CreateWindowAndRenderer(title &char, w int, h int, flags u64, win &&SDL_Window, ren &&SDL_Renderer) bool $foreign libsdl

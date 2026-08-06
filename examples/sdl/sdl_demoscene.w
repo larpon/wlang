@@ -60,7 +60,7 @@ struct SDL_AudioSpec {
 }
 
 // SDL_INIT_VIDEO (0x20) | SDL_INIT_AUDIO (0x10)
-init_video_audio :: (1 << 5) | (1 << 4)
+init_video_audio :: u32((1 << 5) | (1 << 4))
 
 fn SDL_Init(flags u32) bool $foreign libsdl
 fn SDL_Quit() $foreign libsdl
@@ -95,7 +95,7 @@ event_quit_b0 :: 0
 event_quit_b1 :: 1
 
 // SDL_BLENDMODE_BLEND = 1 enables alpha blending
-blend_alpha :: 1
+blend_alpha :: u32(1)
 
 // SDL3 scancodes
 key_space :: 44
@@ -766,7 +766,7 @@ fn main() {
 	}
 	init_stars(stars)
 
-	buffers := mem.make_arena(audio_buf_bytes + 1024)
+	buffers := mem.make_arena(u64(audio_buf_bytes) + 1024)
 	balloc := buffers.allocator()
 
 	audio_stream := audio_open()

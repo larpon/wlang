@@ -545,6 +545,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 			c.promote_float_call_args(mut code_ast, expr)
 			c.check_call_arity(mut code_ast, expr)
 			c.check_call_arg_literals(mut code_ast, expr)
+			c.check_call_arg_types(mut code_ast, expr)
 			for arg_id in expr.args {
 				c.check_no_amp_init(mut code_ast, arg_id, false)
 				c.check_expr(mut code_ast, arg_id)
@@ -589,6 +590,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 		ast.AssignExpr {
 			c.check_assign_lvalue(mut code_ast, expr)
 			c.check_assign_to_const(mut code_ast, expr)
+			c.check_assign_types(mut code_ast, expr)
 			c.check_expr(mut code_ast, expr.left)
 			c.check_expr(mut code_ast, expr.right)
 		}
@@ -867,6 +869,71 @@ fn (c &Cat) check_assign_to_const(mut code_ast ast.AST, expr ast.AssignExpr) {
 	}
 }
 
+// scalar_conversion_hint returns a string hinting how to get from `actual` to `expected` type if types do not match.
+// TODO:: only scalars are checked here. Other implicit conversions (`&T` <-> `&void`, `[N]T` -> `[]T`, `&#[K]V` -> `&map`, ...) is not checked (yet??)
+fn scalar_conversion_hint(actual types.Type, expected types.Type) ?string {
+	act_kind := actual.scalar_wtype() or { return none }
+	exp_kind := expected.scalar_wtype() or { return none }
+	if w.is_bool_kind(act_kind) || w.is_bool_kind(exp_kind) {
+		// W does not support casting to and from `bool`
+		return '`bool` does not convert to, or from, any other type'
+	}
+	return 'use an explicit `${expected.ident()}(...)` cast'
+}
+
+// check_decl_hint_type checks `x :<type>: <expr>`.
+fn (mut c Cat) check_decl_hint_type(mut code_ast ast.AST, stmt ast.DeclStmt) {
+	if stmt.value == ast.c_nothing || stmt.type_hint.is_unknown() || stmt.foreign != none {
+		return
+	}
+	decl_key := ScopeKey.from_id(stmt.scope_id)
+	expected := c.facts.resolve_type(stmt.type_hint, decl_key, ptr: false)
+	actual := c.infer_type_from_expr(code_ast, decl_key, code_ast.expr(stmt.value)) or { return }
+	if actual.can_be_assigned_to(expected) || actual.can_be_promoted_to(expected) {
+		return
+	}
+	hint := scalar_conversion_hint(actual, expected) or { return }
+	c.error_type(mut code_ast, 'cannot use a value of type `${actual.ident()}` to declare `${stmt.ident}` of type `${expected.ident()}`, ${hint}',
+		pos: code_ast.expr(stmt.value).pos_bug()
+	)
+}
+
+// check_assign_types checks that the right side of an assignment fit the target's type.
+fn (mut c Cat) check_assign_types(mut code_ast ast.AST, expr ast.AssignExpr) {
+	if expr.left == ast.c_nothing || expr.right == ast.c_nothing {
+		return
+	}
+	left := code_ast.expr(expr.left)
+	if left is ast.IndexExpr {
+		// NOTE: `arr[i] = <expr>` is checked by `check_array_index_assign` *before* desugaring...
+		return
+	}
+	expected := c.infer_type(code_ast, left) or { return }
+	actual := c.infer_type(code_ast, code_ast.expr(expr.right)) or { return }
+	if actual.can_be_assigned_to(expected) || actual.can_be_promoted_to(expected) {
+		return
+	}
+	hint := scalar_conversion_hint(actual, expected) or { return }
+	c.error_type(mut code_ast, 'cannot assign value of type `${actual.ident()}` to a target of type `${expected.ident()}`, ${hint}',
+		pos: code_ast.expr(expr.right).pos_bug()
+	)
+}
+
+// check_array_push_value_type checks if valid for `arr << <expr>`.
+// check_array_push_value_type returns `true` if the push is invalid.
+fn (mut c Cat) check_array_push_value_type(mut code_ast ast.AST, value ast.ExprId, elem_type types.Type, pos w.Pos) bool {
+	actual := c.infer_type(code_ast, code_ast.expr(value)) or { return false }
+	if actual.can_be_assigned_to(elem_type) || actual.can_be_promoted_to(elem_type) {
+		return false
+	}
+	mut msg := 'cannot push a value of type `${actual.ident()}` to an array of `${elem_type.ident()}`'
+	if hint := scalar_conversion_hint(actual, elem_type) {
+		msg += ', ${hint}'
+	}
+	c.error_type(mut code_ast, msg, pos: pos)
+	return true
+}
+
 // check_array_index_assign checks that `arr[i] = <expr>` has a type assignable to the array's element type.
 fn (c &Cat) check_array_index_assign(mut code_ast ast.AST, expr ast.AssignExpr) {
 	left := code_ast.expr(expr.left)
@@ -879,7 +946,7 @@ fn (c &Cat) check_array_index_assign(mut code_ast ast.AST, expr ast.AssignExpr) 
 					expected := v.type.value_type
 					right := code_ast.expr(expr.right)
 					actual := c.infer_type(code_ast, right) or { return }
-					if !actual.can_be_assigned_to(expected) {
+					if !actual.can_be_assigned_to(expected) && !actual.can_be_promoted_to(expected) {
 						code_ast.errors << w.make_error(.cat, 'cannot assign value of type `${actual.ident()}` to array element of type `${expected.ident()}`',
 							pos: expr.pos
 						)
@@ -916,6 +983,7 @@ fn (mut c Cat) check_decl_stmt(mut code_ast ast.AST, stmt ast.DeclStmt) {
 		c.promote_untyped_int_to_float(mut code_ast, stmt.value, c.facts.resolve_type(decl_var.type,
 			decl_key))
 	}
+	c.check_decl_hint_type(mut code_ast, stmt)
 	match val {
 		ast.CompTimeExpr {
 			if val.ident != .run {
@@ -1193,6 +1261,40 @@ fn (mut c Cat) check_call_arg_literals(mut code_ast ast.AST, expr ast.CallExpr) 
 		}
 		c.check_literal_overflow(mut code_ast, arg_id, c.facts.resolve_type(fn_type.params[arg_idx].type,
 			scope_key))
+	}
+}
+
+// check_call_arg_types checks that scalar types of `expr` call arguments can promote to the parameter's type.
+fn (mut c Cat) check_call_arg_types(mut code_ast ast.AST, expr ast.CallExpr) {
+	fn_type := c.resolve_call_fn_type(code_ast, expr) or { return }
+	scope_key := ScopeKey.from_id(expr.scope_id)
+	mut arg_idx := 0
+	if expr.is_receiver_injected {
+		// the receiver in `args[0]` is not, as such, a user written argument...
+		arg_idx = 1
+	}
+	for ; arg_idx < expr.args.len && arg_idx < fn_type.params.len; arg_idx++ {
+		param := fn_type.params[arg_idx]
+		if param.is_variadic {
+			// TODO: has `bind_variadic_call` checked this the fixed array it builds??
+			break
+		}
+		arg_id := expr.args[arg_idx]
+		if arg_id == ast.c_nothing {
+			continue
+		}
+		expected := c.facts.resolve_type(param.type, scope_key, ptr: false)
+		actual := c.infer_type_from_expr(code_ast, scope_key, code_ast.expr(arg_id)) or { continue }
+		if actual.can_be_assigned_to(expected) {
+			continue
+		}
+		if actual.can_be_promoted_to(expected) {
+			continue
+		}
+		hint := scalar_conversion_hint(actual, expected) or { continue }
+		c.error_type(mut code_ast, 'cannot use `${actual.ident()}` as `${expected.ident()}` for parameter `${param.ident}`, ${hint}',
+			pos: code_ast.expr(arg_id).pos_bug()
+		)
 	}
 }
 

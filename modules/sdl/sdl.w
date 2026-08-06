@@ -37,11 +37,11 @@ pub struct SDL_FRect {
 }
 
 // SDL_INIT_VIDEO / SDL_INIT_AUDIO, from `SDL_init.h`.
-pub init_video :: (1 << 5)
-pub init_audio :: (1 << 4)
+pub init_video :: u32(1 << 5)
+pub init_audio :: u32(1 << 4)
 
 // SDL_PIXELFORMAT_INDEX8, from `SDL_pixels.h`. One byte per pixel, looked up in the surface palette.
-pub pixelformat_index8 :: 0x13000801
+pub pixelformat_index8 :: u32(0x13000801)
 
 // SDL_ScaleMode, from `SDL_surface.h`. Pixel art wants `scalemode_nearest`; SDL defaults to linear.
 pub scalemode_nearest :: 0

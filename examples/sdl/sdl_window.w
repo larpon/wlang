@@ -10,7 +10,7 @@ libsdl :: $library './libSDL3.so'
 struct SDL_Window {} // opaque type
 
 // SDL_INIT_VIDEO flag (0x00000020)
-init_video :: 1 << 5
+init_video :: u32(1 << 5)
 
 fn SDL_Init(flags u32) bool $foreign libsdl
 

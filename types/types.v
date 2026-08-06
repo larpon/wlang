@@ -489,7 +489,18 @@ pub fn (t Type) unwrap_option_result() Type {
 	}
 }
 
+// scalar_wtype returns the primitive kind of `t` when it is a scalar, i.e. a primitive (typed or untyped) that is a `&`. `none` otherwise.
+// TODO: Unlike `native_scalar_wtype` scalar_wtype keep `char` and the `untyped_*` kinds as is. FIXME
+pub fn (t Type) scalar_wtype() ?w.Type {
+	base := t.unwrap_alias()
+	if base.is_ref() {
+		return none
+	}
+	return base.primitive()
+}
+
 // native_scalar_wtype returns the primitive kind of `t` when it is a scalar primitive stored in native (C-ABI) layout. `none` otherwise.
+// See also: `scalar_wtype`, for any scalar primitive and not only the C-ABI layout ones...
 pub fn (t Type) native_scalar_wtype() ?w.Type {
 	base := t.unwrap_alias().default_type()
 	if !base.is_ref() && base is Primitive && base.type in w.c_native_scalar_primitives {

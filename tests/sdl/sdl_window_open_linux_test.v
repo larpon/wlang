@@ -10,7 +10,7 @@ libsdl :: \$library './libSDL3.so'
 struct SDL_Window {}
 struct SDL_Renderer {}
 
-init_video :: 1 << 5
+init_video :u32: 1 << 5
 
 fn SDL_Init(flags u32) bool \$foreign libsdl
 fn SDL_CreateWindowAndRenderer(title &char, width int, height int, window_flags u64, window &&SDL_Window, renderer &&SDL_Renderer) bool \$foreign libsdl

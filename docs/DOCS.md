@@ -288,6 +288,43 @@ d := i16(-1)
 
 Casting a float to an integer truncates toward zero.
 
+### Numeric promotion
+
+A number is promoted automatically if it fit into the data range of the target.
+The promotions are:
+
+```
+   i8 → i16 → int → i64
+                  ↘     ↘
+                    f32 → f64
+                  ↗     ↗
+   u8 → u16 → u32 → u64 ⬎
+      ↘     ↘     ↘      ptr
+   i8 → i16 → int → i64 ⬏
+```
+
+So `int` promotes to `i64` or `f64`, but *not* to `u32` (risk of losing the sign for negative values)
+nor to `i16` (which `int` does not fit fully).
+
+Anything else needs an explicit cast:
+
+```w
+fn take(i int) int {
+	return i
+}
+
+x := f32(1.5)
+take(x)      // error: cannot use `f32` as `int` for parameter `i`
+take(int(x)) // ok (but truncates to 1!)
+```
+
+In W you can not cast anything to, or from, `bool`. `bool` is not a number.
+*Untyped literals* like `123` or `4.56` are not in the table since they carry no type until one is needed,
+so `take(1)` is fine, but `take(1.5)` is not.
+
+Note that a `::` constant does take a type, so `flags :: 1 << 5` becomes `int` and need
+e.g. `flags :: u32(1 << 5)` to fit a `u32` parameter.
+
 ### Numbers
 
 Integer literals can use different bases and underscores for readability:
