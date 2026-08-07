@@ -45,9 +45,47 @@ fn assigns_from_err() {
 	assert msg == 'nope'
 }
 
+fn many_in_one_frame() {
+	a := 0
+	may_fail(false) or { a = 1 }
+	b := 0
+	may_fail(false) or { b = 2 }
+	c := 0
+	may_fail(false) or { c = 3 }
+	d := 0
+	may_fail(false) or { d = 4 }
+	e := 0
+	may_fail(false) or { e = 5 }
+	assert a == 1
+	assert b == 2
+	assert c == 3
+	assert d == 4
+	assert e == 5
+}
+
+fn empty_and_looped() {
+	kept := 42
+	may_fail(false) or {	}
+	assert kept == 42
+
+	n := 0
+	for _ in 0..5 {
+		may_fail(false) or { n = n + 1 }
+	}
+	assert n == 5
+
+	m := 0
+	may_fail(false) or {
+		may_fail(false) or { m = 9 }
+	}
+	assert m == 9
+}
+
 fn main() {
 	assigns_local()
 	assigns_twice()
 	assigns_field()
 	assigns_from_err()
+	many_in_one_frame()
+	empty_and_looped()
 }

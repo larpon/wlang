@@ -1542,7 +1542,11 @@ fn (mut c Compiler) or_block_value(block_id ast.StmtId) {
 	}
 	c.block_stmt(block as ast.BlockStmt)
 	if c.is_last_op(.pop) {
+		// block ended in expression statement
 		c.remove_last_op()
+	} else {
+		// block ended with void or similar
+		c.emit_op(.nil)
 	}
 }
 
