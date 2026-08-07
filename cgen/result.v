@@ -49,7 +49,8 @@ fn (mut g Gen) cur_result_name() ?string {
 fn (mut g Gen) gen_result_return(mut b strings.Builder, stmt ast.ReturnStmt, rt types.Type) {
 	name := g.result_type_name(rt.unwrap_option_result())
 	if stmt.expr == ast.c_nothing {
-		g.line(mut b, 'return (${name}){ .${c_res_state} = ${c_res_state_none} };')
+		state := if rt is types.ResultType { c_res_state_ok } else { c_res_state_none }
+		g.line(mut b, 'return (${name}){ .${c_res_state} = ${state} };')
 		return
 	}
 	expr := g.a.expr(stmt.expr)
@@ -167,7 +168,7 @@ fn (mut g Gen) unwrap_call_into_temp(call ast.CallExpr, crt types.Type) string {
 		g.line(mut pb, 'if (${tmp}.${c_res_state} != ${c_res_state_ok}) {')
 		g.indent++
 		g.line(mut pb, 'w_IError wv_err = ${tmp}.${c_res_err};')
-		g.gen_branch_body(mut pb, call.or_block, val)
+		g.gen_branch_body(mut pb, call.or_block, if is_void { '' } else { val })
 		g.indent--
 		g.line(mut pb, '} else {')
 		g.indent++
