@@ -265,6 +265,15 @@ fn (mut c Cat) add_type_ref(unresolved types.Type, key ScopeKey, mut referenced 
 			c.add_type_ref(base.value_type, key, mut referenced)
 			return
 		}
+		types.FnType {
+			if rt := base.return_type {
+				c.add_type_ref(rt, key, mut referenced)
+			}
+			for p in base.params {
+				c.add_type_ref(p.type, key, mut referenced)
+			}
+			return
+		}
 		else {}
 	}
 	if sid := c.facts.scope_id_of(t, key) {
