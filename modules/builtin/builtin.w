@@ -18,6 +18,7 @@ pub struct context {
 	user_data      &void = nil
 	@allocator     mem.Allocator = mem.default_allocator()
 	temp_allocator mem.Allocator = mem.default_temp_allocator()
+	// TODO: error_allocator mem.Allocator = mem.default_error_allocator()
 }
 
 pub fn (c context) test_method() int {
