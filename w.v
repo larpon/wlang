@@ -57,6 +57,11 @@ pub const c_builtin_void_ident = BuiltinComplexType.void.ident()
 pub const c_builtin_array_method_push = '__push'
 pub const c_builtin_array_method_set = '__set'
 pub const c_builtin_array_method_pop = 'pop'
+pub const c_builtin_array_method_clone = 'clone'
+
+// c_builtin_array_alias_overridable is a list of methods that aliases are allowed to overwrite for builtin `array` methods.
+// BUG: use string literals and *not* identifiers like e.g. `c_builtin_array_method_*` consts. V fail otherwise
+pub const c_builtin_array_alias_overridable = ['clone']!
 
 pub const c_str_method = 'str' // the magic (`x.str(...)`)
 

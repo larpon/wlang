@@ -343,6 +343,9 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 									}
 								}
 							}
+							if t := array_method_returns_receiver(callee.ident, recv_type) {
+								return t
+							}
 						}
 						if recv_type is types.Map {
 							if mid := c.facts.scope_id_of_user_map_method(key, c.concrete_container_ident(recv_type,
@@ -368,6 +371,9 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 					return error('(${@FILE_LINE}) cannot infer receiver type for method ".${callee.ident}": ${err.msg()}')
 				}
 				recv_type := c.resolve_type(recv_type_raw, key)
+				if t := array_method_returns_receiver(callee.ident, recv_type) {
+					return t
+				}
 				if recv_scope_id := c.facts.scope_id_of(recv_type, key) {
 					recv_key := ScopeKey.from_id(recv_scope_id)
 					mt_opt, _ := c.facts.find_type(callee.ident, recv_key, var_refs: false)
@@ -545,6 +551,15 @@ fn (c &Cat) builtin_field_type(type_ident string, ident string, key ScopeKey) ?t
 		if bt is types.Struct && bt.has_field(ident) {
 			return bt.get_field_type(ident)
 		}
+	}
+	return none
+}
+
+// array_method_returns_receiver returns `recv` if builtin `array` method `ident` give receiver's *own* array type.
+// So `x := arr.clone()` is `[]T` and not e.g. the builtin `array` struct...
+fn array_method_returns_receiver(ident string, recv types.Type) ?types.Type {
+	if ident == w.c_builtin_array_method_clone && recv is types.Array {
+		return recv
 	}
 	return none
 }

@@ -189,3 +189,22 @@ pub fn (a &array) free() {
 	a.len = 0
 	a.cap = 0
 }
+
+// clone returns a clone of `a` allocated via `al` (or `context.@allocator`).
+// NOTE: needs compiler help: CAT type the result as the receiver's `[]T` (`cat/infer.v`), not as `array`
+pub fn (a &array) clone(al mem.Allocator) array {
+	alloc :: __pick_allocator(al, context.@allocator)
+	bytes :: isize(a.len) * isize(a.elem_size)
+	res := array{
+		data:      if a.len > 0 { alloc.alloc(u64(bytes)) } else { nil }
+		len:       a.len
+		cap:       a.len
+		elem_size: a.elem_size
+		elem_type: a.elem_type
+		allocator: alloc
+	}
+	if a.len > 0 && a.data != nil {
+		mem.memcpy(res.data, a.data, bytes)
+	}
+	return res
+}

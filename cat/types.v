@@ -833,6 +833,10 @@ fn (mut c Cat) check_alias_method_shadow(mut code_ast ast.AST, stmt ast.DeclStmt
 		wrapped_scope_id := c.facts.scope_id_of(unwrapped, scope_key) or { return false }
 		wrapped_scope := c.facts.find_scope(ScopeKey.from_id(wrapped_scope_id)) or { return false }
 		if _ := wrapped_scope.find(stmt.ident) {
+			// An alias of an array may define its own `clone` (e.g. `strings.Builder.clone` that return `string`)
+			if unwrapped is types.Array && stmt.ident in w.c_builtin_array_alias_overridable {
+				return false
+			}
 			code_ast.errors << w.make_error(.cat, 'method `${stmt.ident}` on alias `${receiver_ident}` shadows method `${wrapped_ident}.${stmt.ident}`. Shadowing is not allowed',
 				pos: stmt.pos
 			)
@@ -930,6 +934,7 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 				w.c_builtin_array_method_push { 'is used internally for the `arr << val` operator' }
 				w.c_builtin_array_method_set { 'is used internally for `arr[i] = val`' }
 				w.c_builtin_array_method_pop { 'is used for resolving return types for the array element type' }
+				w.c_builtin_array_method_clone { "returns receiver's *own* array type (needs CAT support)" }
 				else { '' }
 			}
 			c.error_type(mut code_ast, 'method "${stmt.ident}" on `${receiver_base_ident}` shadowing of builtin ${member_kind} `array.${stmt.ident}` is not allowed',
