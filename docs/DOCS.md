@@ -380,8 +380,14 @@ You can explicitly control the allocator used for the *resulting string* with th
 ```w
 s := 'fd: ${fd}'@(my_alloc)     // result allocated via `my_alloc` (can be freed via `my_alloc.free(s)`)
 t := 'fd: ${fd}'@temp           // syntax sugar for `@(context.temp_allocator)`
+e := 'fd: ${fd}'@error          // syntax sugar for `@(context.error_allocator)`
 c := 'field ${f.name}'@comptime // resolved to a single literal, no allocation at all
 ```
+
+`@error` is meant for only error message of an `error(...)` value: `return error('bad fd: ${fd}'@error)`.
+Both `context.temp_allocator` and `context.error_allocator` are memory arenas, but the temp arena is meant
+to be `reset` freely, and the error messages are meant to stay available until someone has handled
+the error.
 
 `@comptime` requires every `${...}` part to be a literal or `::` constant
 (incl. `$for` variable members like `f.name` and members in polymorphic bodies).
@@ -990,7 +996,14 @@ if u := find_user(true) {
 ## The context system
 
 Every function can use the keyword `context`, an implicit struct that is passed by-value through calls.
-By default it carries an allocator and some (user +) other fields.
+By default it carries an allocator and some (user +) other fields:
+
+- `context.@allocator` - the default allocator, used by everything that allocates without being told otherwise.
+- `context.temp_allocator` - a 1 MiB arena for short lived allocations (`'...'@temp`). Reset it when you please.
+- `context.error_allocator` - a 64 KiB arena for `error(...)` messages (`'...'@error`).
+- `context.user_index`, `context.user_data` - yours to use.
+
+**NOTE**: `temp_allocator` and `error_allocator` allocate their buffer *on first use* and are freed when the program returns.
 
 ```w
 context.user_index = 1
