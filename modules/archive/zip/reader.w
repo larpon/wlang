@@ -9,7 +9,7 @@ c_cd_scratch_min :: 1024
 c_cd_scratch_max :: 3 * 65535 + 16
 
 // Entry represents one file (or directory) recorded in an archive's central directory.
-/pub struct Entry {
+pub struct Entry {
 	name              string // path as stored, always with `/` separators
 	comment           string // entry comment, usually empty
 	method            u16 // compression method, see `Method` / `method_name`
