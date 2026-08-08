@@ -11,9 +11,11 @@ fn c_fread(ptr &void, size usize, nmemb usize, stream &void) usize $foreign libc
 
 fn c_fwrite(ptr &void, size usize, nmemb usize, stream &void) usize $foreign libc 'fwrite'
 
-fn c_fseek(stream &void, offset isize, whence int) int $foreign libc 'fseek'
+// POSIX 64 bit. `off_t` is 64 bit on the 64 bit targets W supports.
+// `fseek`/`ftell` use 32 bit `long` on Windows which is *urgh* for files ~2 GiB...
+fn c_fseeko(stream &void, offset i64, whence int) int $foreign libc 'fseeko'
 
-fn c_ftell(stream &void) i64 $foreign libc 'ftell'
+fn c_ftello(stream &void) i64 $foreign libc 'ftello'
 
 fn c_rewind(stream &void) $foreign libc 'rewind'
 
@@ -32,9 +34,9 @@ fn crt_fread(ptr &void, size usize, nmemb usize, stream &void) usize $foreign cr
 
 fn crt_fwrite(ptr &void, size usize, nmemb usize, stream &void) usize $foreign crt 'fwrite'
 
-fn crt_fseek(stream &void, offset isize, whence int) int $foreign crt 'fseek'
+fn crt_fseeki64(stream &void, offset i64, whence int) int $foreign crt '_fseeki64'
 
-fn crt_ftell(stream &void) i64 $foreign crt 'ftell'
+fn crt_ftelli64(stream &void) i64 $foreign crt '_ftelli64'
 
 fn crt_rewind(stream &void) $foreign crt 'rewind'
 
@@ -49,8 +51,8 @@ fn c_errno_error() &int $foreign libc '__error'
 
 fn crt_errno() &int $foreign crt '_errno'
 
-// __errno_ptr returns a pointer to the calling thread's C `errno`
-fn __errno_ptr() &int {
+// errno_ptr returns a pointer to the calling thread's C `errno`
+fn errno_ptr() &int {
 	$if @os.linux || @os.android {
 		return __errno_location()
 	} $else $if @os.macos || @os.freebsd || @os.openbsd {
@@ -62,8 +64,14 @@ fn __errno_ptr() &int {
 }
 
 // TODO: needs a C header parser:
-// C `<stdio.h>` `SEEK_END`, and `EINTR`
-c_seek_end :: 2
+// C `<stdio.h>` `SEEK_SET`, `SEEK_CUR`, `SEEK_END`, and `EINTR`
+pub c_seek_set :: 0
+pub c_seek_cur :: 1
+pub c_seek_end :: 2
+
+// c_off_max is the largest offset `fseek` accepts, mirroring a signed 64 bit `off_t`.
+pub c_off_max :: u64(0x7FFF_FFFF_FFFF_FFFF)
+
 c_file_buf_size :: 4096
 c_eintr :: 4
 
@@ -98,8 +106,8 @@ pub fn vfopen(path string, mode string, a mem.Allocator) !&void {
 	}
 }
 
-// __fclose closes `fp` and returns `0` on success.
-fn __fclose(fp &void) int {
+// fclose closes `fp` and returns `0` on success.
+pub fn fclose(fp &void) int {
 	$if @os.windows {
 		return crt_fclose(fp)
 	} $else {
@@ -107,9 +115,9 @@ fn __fclose(fp &void) int {
 	}
 }
 
-// __fread reads `nmemb` items of `size` bytes from `stream` into `ptr`.
-// __fread returns the actuall amount of items read.
-fn __fread(ptr &void, size usize, nmemb usize, stream &void) usize {
+// fread reads `nmemb` items of `size` bytes from `stream` into `ptr`.
+// fread returns the actual amount of items read.
+pub fn fread(ptr &void, size usize, nmemb usize, stream &void) usize {
 	$if @os.windows {
 		return crt_fread(ptr, size, nmemb, stream)
 	} $else {
@@ -117,9 +125,9 @@ fn __fread(ptr &void, size usize, nmemb usize, stream &void) usize {
 	}
 }
 
-// __fwrite writes `nmemb` items of `size` bytes from `ptr` to `stream`
-// __fwrite returns the actual amount of items written.
-fn __fwrite(ptr &void, size usize, nmemb usize, stream &void) usize {
+// fwrite writes `nmemb` items of `size` bytes from `ptr` to `stream`.
+// fwrite returns the actual amount of items written.
+pub fn fwrite(ptr &void, size usize, nmemb usize, stream &void) usize {
 	$if @os.windows {
 		return crt_fwrite(ptr, size, nmemb, stream)
 	} $else {
@@ -127,27 +135,26 @@ fn __fwrite(ptr &void, size usize, nmemb usize, stream &void) usize {
 	}
 }
 
-// __fseek repositions `stream` to `offset` relative to `whence`.
-// __fseek returns `0` on success.
-fn __fseek(stream &void, offset isize, whence int) int {
+// fseek seeks `stream` to `offset` relative to `from` (`c_seek_set`, `c_seek_cur` or `c_seek_end`) and returns `0` on success.
+pub fn fseek(stream &void, offset i64, from int) int {
 	$if @os.windows {
-		return crt_fseek(stream, offset, whence)
+		return crt_fseeki64(stream, offset, from)
 	} $else {
-		return c_fseek(stream, offset, whence)
+		return c_fseeko(stream, offset, from)
 	}
 }
 
-// __ftell returns the current position of `stream`, or a negative value on error.
-fn __ftell(stream &void) i64 {
+// ftell returns the current position of `stream`, or a negative value on error.
+pub fn ftell(stream &void) i64 {
 	$if @os.windows {
-		return crt_ftell(stream)
+		return crt_ftelli64(stream)
 	} $else {
-		return c_ftell(stream)
+		return c_ftello(stream)
 	}
 }
 
-// __rewind sets the position of `stream` back to the start.
-fn __rewind(stream &void) {
+// rewind sets the position of `stream` back to the start.
+pub fn rewind(stream &void) {
 	$if @os.windows {
 		crt_rewind(stream)
 	} $else {
@@ -155,8 +162,8 @@ fn __rewind(stream &void) {
 	}
 }
 
-// __feof returns a `!= 0` value when the end of (EOF) `stream` has been reached.
-fn __feof(stream &void) int {
+// feof returns a `!= 0` value when the end of (EOF) `stream` has been reached.
+pub fn feof(stream &void) int {
 	$if @os.windows {
 		return crt_feof(stream)
 	} $else {
@@ -164,8 +171,8 @@ fn __feof(stream &void) int {
 	}
 }
 
-// __ferror returns a `!= 0` value if the error indicator of `stream` is set.
-fn __ferror(stream &void) int {
+// ferror returns a `!= 0` value if the error indicator of `stream` is set.
+pub fn ferror(stream &void) int {
 	$if @os.windows {
 		return crt_ferror(stream)
 	} $else {
@@ -173,11 +180,11 @@ fn __ferror(stream &void) int {
 	}
 }
 
-// __find_cfile_size returns the byte size of the open file `fp` by seeking to its end.
+// find_cfile_size returns the byte size of the open file `fp` by seeking to its end.
 // NOTE: Musl's `fseek` returns -1 for virtual files, while Glibc's returns 0.
-fn __find_cfile_size(fp &void) !int {
-	cseek :: __fseek(fp, isize(0), c_seek_end)
-	raw_fsize :: __ftell(fp)
+fn find_cfile_size(fp &void) !int {
+	cseek :: fseek(fp, i64(0), c_seek_end)
+	raw_fsize :: ftell(fp)
 	if raw_fsize != 0 && cseek != 0 {
 		return error('fseek failed')
 	}
@@ -189,18 +196,18 @@ fn __find_cfile_size(fp &void) !int {
 	if i64(len) < raw_fsize {
 		return error('int(${raw_fsize}) cast results in ${len}')
 	}
-	__rewind(fp)
+	rewind(fp)
 	return len
 }
 
-// __slurp_file reads all of `fp` in `c_file_buf_size` chunks, *without* relying on a file size.
-// __slurp_file can be used for zero sized files, virtual filesystem like `/proc/cpuinfo` etc.
-fn __slurp_file(fp &void, a mem.Allocator) []u8 {
+// slurp_file reads all of `fp` in `c_file_buf_size` chunks *without* knowing file size.
+// slurp_file can be used for zero sized files, virtual filesystem like `/proc/cpuinfo` etc.
+fn slurp_file(fp &void, a mem.Allocator) []u8 {
 	res := []u8{cap: c_file_buf_size, @allocator: a}
 	buf :: a.alloc(u64(c_file_buf_size))
 	pbuf :: &u8(buf)
 	for {
-		n :: int(__fread(buf, usize(1), usize(c_file_buf_size), fp))
+		n :: int(fread(buf, usize(1), usize(c_file_buf_size), fp))
 		if n <= 0 {
 			break
 		}
@@ -219,14 +226,14 @@ pub fn read_bytes(path string, a mem.Allocator) ![]u8 {
 	alloc :: __pick_allocator(a, context.@allocator)
 	fp :: vfopen(path, 'rb', alloc)!
 	defer {
-		__fclose(fp)
+		fclose(fp)
 	}
-	fsize :: __find_cfile_size(fp)!
+	fsize :: find_cfile_size(fp)!
 	if fsize == 0 {
-		return __slurp_file(fp, alloc)
+		return slurp_file(fp, alloc)
 	}
 	res := []u8{len: fsize, @allocator: alloc}
-	nr_read :: int(__fread(res.data, usize(1), usize(fsize), fp))
+	nr_read :: int(fread(res.data, usize(1), usize(fsize), fp))
 	if nr_read == 0 && fsize > 0 {
 		return error('fread failed')
 	}
@@ -239,18 +246,18 @@ pub fn read_file(path string, a mem.Allocator) !string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	fp :: vfopen(path, 'rb', alloc)!
 	defer {
-		__fclose(fp)
+		fclose(fp)
 	}
-	allocate :: __find_cfile_size(fp)!
+	allocate :: find_cfile_size(fp)!
 	if allocate == 0 {
-		b :: __slurp_file(fp, alloc)
+		b :: slurp_file(fp, alloc)
 		return __bytes_to_string(b, alloc)
 	}
 	buf :: alloc.alloc(u64(allocate + 1))
 	str :: &u8(buf)
-	nelements :: int(__fread(buf, usize(1), usize(allocate), fp))
-	is_eof :: __feof(fp)
-	is_error :: __ferror(fp)
+	nelements :: int(fread(buf, usize(1), usize(allocate), fp))
+	is_eof :: feof(fp)
+	is_error :: ferror(fp)
 	if is_eof == 0 && is_error != 0 {
 		alloc.free(buf)
 		return error('fread failed')
@@ -274,18 +281,18 @@ pub fn read_file(path string, a mem.Allocator) !string {
 	}
 }
 
-// __write_full_buffer writes all of `buffer_len` bytes of `buffer` to `fp`, looping until done.
-fn __write_full_buffer(fp &void, buffer &void, buffer_len usize, a mem.Allocator) ! {
+// write_full_buffer writes all of `buffer_len` bytes of `buffer` to `fp`, looping until done.
+fn write_full_buffer(fp &void, buffer &void, buffer_len usize, a mem.Allocator) ! {
 	if buffer_len <= usize(0) {
 		return
 	}
 	alloc :: __pick_allocator(a, context.@allocator)
-	perrno :: __errno_ptr()
+	perrno :: errno_ptr()
 	ptr := &u8(buffer)
 	remaining := i64(buffer_len)
 	for remaining > 0 {
 		perrno[0] = 0
-		x :: i64(__fwrite(ptr, usize(1), usize(remaining), fp))
+		x :: i64(fwrite(ptr, usize(1), usize(remaining), fp))
 		cerror :: perrno[0]
 		ptr = ptr + x
 		remaining = remaining - x
@@ -311,9 +318,9 @@ pub fn write_file(path string, text string, a mem.Allocator) ! {
 	alloc :: __pick_allocator(a, context.@allocator)
 	fp :: vfopen(path, 'wb', alloc)!
 	defer {
-		__fclose(fp)
+		fclose(fp)
 	}
-	__write_full_buffer(fp, text.str, usize(text.len), alloc)!
+	write_full_buffer(fp, text.str, usize(text.len), alloc)!
 }
 
 // write_bytes writes all the `bytes` to `path`.
@@ -322,7 +329,7 @@ pub fn write_bytes(path string, bytes []u8, a mem.Allocator) ! {
 	alloc :: __pick_allocator(a, context.@allocator)
 	fp :: vfopen(path, 'wb', alloc)!
 	defer {
-		__fclose(fp)
+		fclose(fp)
 	}
-	__write_full_buffer(fp, bytes.data, usize(bytes.len), alloc)!
+	write_full_buffer(fp, bytes.data, usize(bytes.len), alloc)!
 }

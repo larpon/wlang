@@ -2,6 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 libc :: $system_library 'libc'
 $c libc {
+	$flag .c -D_FILE_OFFSET_BITS=64
 	$flag .ld -lc
 }
 
@@ -47,6 +48,8 @@ fn c_puts(s &char) int $foreign libc 'puts'
 
 fn c_fflush(stream &void) int $foreign libc 'fflush'
 
+fn crt_fflush(stream &void) int $foreign crt 'fflush'
+
 // puts writes the string `s` and a trailing newline to stdout.
 // ```w os.puts('Hello From W!'.str)```
 // ```w os.puts(c'Hello From W!')```
@@ -58,7 +61,11 @@ pub fn puts(s &char) int {
 // https://www.man7.org/linux/man-pages/man3/fflush.3.html
 // ```w os.fflush(os.stderr())```
 pub fn fflush(stream &void) int {
-	return c_fflush(stream)
+	$if @os.windows {
+		return crt_fflush(stream)
+	} $else {
+		return c_fflush(stream)
+	}
 }
 
 // `getenv`, `setenv`, `unsetenv`

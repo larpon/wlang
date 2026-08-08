@@ -213,7 +213,7 @@ pub fn mkdir(path string, params MkdirParams) ! {
 		}
 	} $else {
 		if c_mkdir(&char(apath.str), params.mode) != 0 {
-			return error(posix_get_error_msg(__errno_ptr()[0], alloc))
+			return error(posix_get_error_msg(errno_ptr()[0], alloc))
 		}
 	}
 }
