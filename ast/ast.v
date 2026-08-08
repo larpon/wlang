@@ -286,6 +286,7 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 			Expr(StringInterLitExpr{
 				...e
 				expr_ids: e.expr_ids.map(it.offset(expr_off))
+				at_expr:  e.at_expr.offset(expr_off)
 			})
 		}
 		// NOTE: keep exhaustive
@@ -612,6 +613,7 @@ pub fn (mut a AST) copy_expr_from(src &AST, src_id ExprId) ExprId {
 			a.make_expr(StringInterLitExpr{
 				...expr
 				expr_ids: expr.expr_ids.map(a.copy_expr_from(src, it))
+				at_expr:  a.copy_expr_from(src, expr.at_expr)
 			})
 		}
 		UnionOrStructInitExpr {

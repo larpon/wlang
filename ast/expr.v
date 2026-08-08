@@ -146,6 +146,11 @@ pub fn (e &Expr) lookup_ident(a &AST, ident string, cfg LookupIdentConfig) ?Expr
 					return expr
 				}
 			}
+			if e.at_expr != c_nothing {
+				if expr := a.expr(e.at_expr).lookup_ident(a, ident, cfg) {
+					return expr
+				}
+			}
 		}
 		InfixExpr {
 			if expr := a.expr(e.left).lookup_ident(a, ident, cfg) {

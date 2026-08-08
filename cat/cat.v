@@ -892,7 +892,7 @@ fn expr_contains_comptime(code_ast &ast.AST, id ast.ExprId) bool {
 			found
 		}
 		ast.StringInterLitExpr {
-			mut found := false
+			mut found := expr_contains_comptime(code_ast, expr.at_expr)
 			for e in expr.expr_ids {
 				found = found || expr_contains_comptime(code_ast, e)
 			}

@@ -229,6 +229,7 @@ fn comptime_reach_expr(code_ast &ast.AST, eid ast.ExprId, mut refs ReachRefs) {
 			for id in expr.expr_ids {
 				comptime_reach_expr(code_ast, id, mut refs)
 			}
+			comptime_reach_expr(code_ast, expr.at_expr, mut refs)
 		}
 		ast.UnionOrStructInitExpr {
 			refs.idents[expr.type_ident] = true
