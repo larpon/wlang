@@ -70,7 +70,6 @@ should be fixed in `fmt`.
 
 ## Next up TODO
 
-* Fix `error(...@temp)` code, introduce an "@error" / context.error_allocator ?? *sigh*
 * Require `global` keyword for top level `var := ...`?? They are hard to spot...
 * move `fn in_range(p usize, base usize, cap u64) bool` ... to `mem` module?
 * remove facts.stats.all_imports it is not much in use anymore, or?...
