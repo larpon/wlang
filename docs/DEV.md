@@ -98,10 +98,13 @@ should be fixed in `fmt`.
 ### `archive` module
 
 Full, compliant, compress AND decompress of:
-* `zip`
 * `lha` / `lhz`
 * `tar`
 * `gzip`
+
+### `hash` module
+
+* `crc16` / `crc64`, `md5`, `sha1`, `sha256`, `blake3`, ...
 
 ### `image` module
 
