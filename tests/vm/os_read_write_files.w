@@ -18,13 +18,15 @@ fn main() {
 	assert tmp.len > 0
 	assert os.is_dir(tmp, a)
 
-	out_txt :: os.join_path_single(tmp, 'w_os_rw_copy.w', a)
+	// NOTE: use PID to make fiels unique per process to avoid parallel test suite errors...
+	pid :: os.getpid()
+	out_txt :: os.join_path_single(tmp, 'w_os_rw_copy_${pid}.w'@(a), a)
 	os.write_file(out_txt, text, a) or { panic('write_file failed: ${err.msg()}') }
 	back := os.read_file(out_txt, a) or { panic('read back failed: ${err.msg()}') }
 	assert back.len == text.len
 	assert back == text
 
-	out_bin :: os.join_path_single(tmp, 'w_os_rw_copy.bin', a)
+	out_bin :: os.join_path_single(tmp, 'w_os_rw_copy_${pid}.bin'@(a), a)
 	os.write_bytes(out_bin, bytes, a) or { panic('write_bytes failed: ${err.msg()}') }
 	back_bytes := os.read_bytes(out_bin, a) or { panic('read bytes back failed: ${err.msg()}') }
 	assert back_bytes.len == bytes.len
@@ -35,4 +37,10 @@ fn main() {
 	assert td.len > 0
 	uid :: os.getuid()
 	assert uid >= 0
+	assert pid > 0
+
+	os.rm(out_txt, a) or { panic('rm failed: ${err.msg()}') }
+	os.rm(out_bin, a) or { panic('rm failed: ${err.msg()}') }
+	assert !os.exists(out_txt, a)
+	assert !os.exists(out_bin, a)
 }
