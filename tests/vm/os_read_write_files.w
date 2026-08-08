@@ -18,7 +18,7 @@ fn main() {
 	assert tmp.len > 0
 	assert os.is_dir(tmp, a)
 
-	// NOTE: use PID to make fiels unique per process to avoid parallel test suite errors...
+	// NOTE: use PID to make files unique per process to avoid parallel test suite errors...
 	pid :: os.getpid()
 	out_txt :: os.join_path_single(tmp, 'w_os_rw_copy_${pid}.w'@(a), a)
 	os.write_file(out_txt, text, a) or { panic('write_file failed: ${err.msg()}') }
