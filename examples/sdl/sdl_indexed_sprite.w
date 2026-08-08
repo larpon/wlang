@@ -39,7 +39,7 @@ logo_art :: [
 // Char to palette index
 sprite_keys :: '.ohmsa'
 
-// Four bytes per colour: red, green, blue, alpha:
+// Four bytes per color: red, green, blue, alpha:
 // 0 `.` transparent   1 `o` outline   2 `h` highlight
 // 3 `m` body          4 `s` shadow    5 `a` sparkle
 sprite_palette :: [

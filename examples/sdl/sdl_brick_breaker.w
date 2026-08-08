@@ -482,7 +482,7 @@ fn catch_powerup(powerups []Powerup, paddle_x f32, paddle_w f32) int {
 
 // ---------------- Drawing primitives ----------------
 
-// draw_solid sets the draw colour and renders one filled rect.
+// draw_solid sets the draw color and renders one filled rect.
 fn draw_solid(ren &SDL_Renderer, x f32, y f32, w f32, h f32, r u8, g u8, b u8, a u8) {
 	SDL_SetRenderDrawColor(ren, r, g, b, a)
 	rect := SDL_FRect{x: x, y: y, w: w, h: h}
