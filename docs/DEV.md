@@ -157,8 +157,8 @@ On top of the `gfx` module? Drawing of:
 * Primitives
 * Images
 
-Like the W text editor module the draw module should be an enigne for a medium sized drawing program.
-Supporting *both* vector AND raster layers mixed in.
+Like the W text editor module the draw module should be an enigne for a medium sized infinite canvas
+drawing program. Supporting *both* vector AND raster layers mixed in.
 
 ### NAT punchthrough for `net`
 
