@@ -505,6 +505,21 @@ fn (f &Fmt) array_line_counts(a &AST, exprs []ExprId) []int {
 	return counts
 }
 
+// all_numeric returns `true` if every element of `els` is a number literal.
+fn all_numeric(els []string) bool {
+	for s in els {
+		if s == '' {
+			return false
+		}
+		for c in s {
+			if !c.is_hex_digit() && c !in [`x`, `X`, `o`, `b`, `_`, `.`, `-`, `+`] {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // array_fit returns how many of the widest element in `els` fit on one grid row at 120 cols.
 fn (f &Fmt) array_fit(els []string) int {
 	mut max_w := 1
@@ -525,7 +540,9 @@ fn (f &Fmt) array_pick_cols(counts []int, els []string) int {
 		for c in counts {
 			g = gcd(g, c)
 		}
-		return if g < 1 { 1 } else { g }
+		if g > 1 || !all_numeric(els) {
+			return if g < 1 { 1 } else { g }
+		}
 	}
 	fit := f.array_fit(els)
 	mut cols := 1
@@ -1280,11 +1297,13 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 					f.force_inline = prev_inline
 					inline := '${open}${els.join(', ')}${close}'
 					counts := f.array_line_counts(a, e.exprs)
-					single_line := counts.len <= 1
-					if f.force_inline || (single_line && col + inline.len <= c_max_line_width) {
+					cols := f.array_pick_cols(counts, els)
+
+					one_row := counts.len <= 1 || cols >= els.len
+					if f.force_inline || (one_row && col + inline.len <= c_max_line_width) {
 						inline
 					} else {
-						f.array_grid(els, f.array_pick_cols(counts, els), open, close)
+						f.array_grid(els, cols, open, close)
 					}
 				}
 			}
