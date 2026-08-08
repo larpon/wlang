@@ -58,7 +58,7 @@ pub fn new_reader_from_file(path string, a mem.Allocator) !&Reader {
 pub fn new_reader_from_memory(p &u8, size u64, a mem.Allocator) !&Reader {
 	alloc :: __pick_allocator(a, context.@allocator)
 	if p == nil && size != u64(0) {
-		return error('io: new_reader_from_memory called with a nil pointer and a size of ${size}'@temp)
+		return error('io: new_reader_from_memory called with a nil pointer and a size of ${size}'@error)
 	}
 	return &Reader{
 		type:        .memory
@@ -106,24 +106,24 @@ pub fn (r &Reader) size() u64 {
 // NOTE: Reading *past* the end is an error.
 pub fn (r &Reader) read_at(off u64, dst &u8, n int) ! {
 	if n < 0 {
-		return error('io: read_at called with a negative length (${n})'@temp)
+		return error('io: read_at called with a negative length (${n})'@error)
 	}
 	if n == 0 {
 		return
 	}
 	if off > r.total || u64(n) > r.total - off {
-		return error('io: read of ${n} bytes at offset ${off} runs past the end of the stream (${r.total} bytes)'@temp)
+		return error('io: read of ${n} bytes at offset ${off} runs past the end of the stream (${r.total} bytes)'@error)
 	}
 	if r.type == .memory {
 		mem.memcpy(dst, r.base + int(off), isize(n))
 		return
 	}
 	if off > os.c_off_max {
-		return error('io: offset ${off} is too large to seek to'@temp)
+		return error('io: offset ${off} is too large to seek to'@error)
 	}
 	if !r.pos_known || r.pos != off {
 		if os.fseek(r.fp, i64(off), os.c_seek_set) != 0 {
-			return error('io: cannot seek to offset ${off}'@temp)
+			return error('io: cannot seek to offset ${off}'@error)
 		}
 		r.pos = off
 		r.pos_known = true
@@ -131,7 +131,7 @@ pub fn (r &Reader) read_at(off u64, dst &u8, n int) ! {
 	got :: int(os.fread(dst, usize(1), usize(n), r.fp))
 	if got != n {
 		r.pos_known = false
-		return error('io: short read at offset ${off}, wanted ${n} bytes but got ${got}'@temp)
+		return error('io: short read at offset ${off}, wanted ${n} bytes but got ${got}'@error)
 	}
 	r.pos = off + u64(n)
 }
@@ -194,7 +194,7 @@ pub fn new_writer_to_memory(cap u64, a mem.Allocator) !&Writer {
 	if cap > u64(0) {
 		base = &u8(alloc.alloc(cap))
 		if base == nil {
-			return error('io: cannot reserve ${cap} bytes for an in memory stream'@temp)
+			return error('io: cannot reserve ${cap} bytes for an in memory stream'@error)
 		}
 	}
 	return &Writer{
@@ -221,7 +221,7 @@ fn (w &Writer) grow(need u64) ! {
 	}
 	nbase := &u8(w.allocator.alloc(ncap))
 	if nbase == nil {
-		return error('io: cannot grow the in memory stream to ${ncap} bytes'@temp)
+		return error('io: cannot grow the in memory stream to ${ncap} bytes'@error)
 	}
 	if w.base != nil {
 		if w.len > u64(0) {
@@ -236,7 +236,7 @@ fn (w &Writer) grow(need u64) ! {
 // write write `n` bytes of `p` from current position.
 pub fn (w &Writer) write(p &u8, n int) ! {
 	if n < 0 {
-		return error('io: write called with a negative length (${n})'@temp)
+		return error('io: write called with a negative length (${n})'@error)
 	}
 	if n == 0 {
 		return
@@ -247,7 +247,7 @@ pub fn (w &Writer) write(p &u8, n int) ! {
 	} else {
 		put :: int(os.fwrite(p, usize(1), usize(n), w.fp))
 		if put != n {
-			return error('io: short write, wanted ${n} bytes but wrote ${put}'@temp)
+			return error('io: short write, wanted ${n} bytes but wrote ${put}'@error)
 		}
 	}
 	w.pos = w.pos + u64(n)
@@ -263,7 +263,7 @@ pub fn (w &Writer) write_at(off u64, p &u8, n int) ! {
 		return
 	}
 	if off + u64(n) > w.len {
-		return error('io: write_at would extend the stream past its current end'@temp)
+		return error('io: write_at would extend the stream past its current end'@error)
 	}
 	if w.type == .memory {
 		mem.memcpy(w.base + int(off), p, isize(n))
@@ -271,17 +271,17 @@ pub fn (w &Writer) write_at(off u64, p &u8, n int) ! {
 	}
 	here :: w.pos
 	if off > os.c_off_max || here > os.c_off_max {
-		return error('io: offset ${off} is too large to seek to'@temp)
+		return error('io: offset ${off} is too large to seek to'@error)
 	}
 	if os.fseek(w.fp, i64(off), os.c_seek_set) != 0 {
-		return error('io: cannot seek to offset ${off} to patch the stream'@temp)
+		return error('io: cannot seek to offset ${off} to patch the stream'@error)
 	}
 	put :: int(os.fwrite(p, usize(1), usize(n), w.fp))
 	if put != n {
-		return error('io: short write while patching, wanted ${n} bytes but wrote ${put}'@temp)
+		return error('io: short write while patching, wanted ${n} bytes but wrote ${put}'@error)
 	}
 	if os.fseek(w.fp, i64(here), os.c_seek_set) != 0 {
-		return error('io: cannot seek back to offset ${here} after patching'@temp)
+		return error('io: cannot seek back to offset ${here} after patching'@error)
 	}
 	w.pos = here
 }
@@ -290,14 +290,14 @@ pub fn (w &Writer) write_at(off u64, p &u8, n int) ! {
 // This can be used to e.g. "undo" a write.
 pub fn (w &Writer) truncate(off u64) ! {
 	if off > w.len {
-		return error('io: cannot truncate to offset ${off}, only ${w.len} bytes have been written'@temp)
+		return error('io: cannot truncate to offset ${off}, only ${w.len} bytes have been written'@error)
 	}
 	if w.type == .file {
 		if off > os.c_off_max {
-			return error('io: offset ${off} is too large to seek to'@temp)
+			return error('io: offset ${off} is too large to seek to'@error)
 		}
 		if os.fseek(w.fp, i64(off), os.c_seek_set) != 0 {
-			return error('io: cannot seek back to offset ${off}'@temp)
+			return error('io: cannot seek back to offset ${off}'@error)
 		}
 	}
 	w.pos = off
