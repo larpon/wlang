@@ -1163,6 +1163,8 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				s += '@comptime'
 			} else if e.is_temp {
 				s += '@temp'
+			} else if e.is_error {
+				s += '@error'
 			} else if e.at_expr != c_nothing {
 				s += '@(${f.expr(a, e.at_expr)})'
 			}

@@ -116,6 +116,7 @@ pub const c_spread_init_key = '...' // `T{...src, f: v}` struct init spread
 
 pub const c_allocator_field = c_at_allocator_key // `context.@allocator` field ident
 pub const c_temp_allocator_field = 'temp_allocator' // `context.temp_allocator` field ident
+pub const c_error_allocator_field = 'error_allocator' // `context.error_allocator` field ident
 
 pub const c_builtin_heap_alloc_fn = '__heap_alloc' // builtin for allocating a type on the heap (`&T{...}`)
 

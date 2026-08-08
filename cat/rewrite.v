@@ -2025,9 +2025,10 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		})
 		facts.update_usage(w.c_main_fn_scope, w.c_main_fn_scope_id, references: 1, rt_calls: 1)
 
-		// Free the default `context.temp_allocator` arena when the program returns.
+		// Free the default `context.temp_allocator`/`context.error_allocator` arenas when the program returns.
 		if facts.code.has_context {
-			c.emit_free_temp_allocator(mut code_ast)
+			c.emit_free_lazy_arena(mut code_ast, w.c_temp_allocator_field)
+			c.emit_free_lazy_arena(mut code_ast, w.c_error_allocator_field)
 		}
 	} else {
 		// script mode (has no `fn main()`)
@@ -2157,20 +2158,20 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 // TODO: make genralized way for the CAT generate `AST` nodes from code snippets? I.e. spin up a lexer and parser
 // with separate facts? Maybe put in a cat/gen.v file?
 
-// emit_free_temp_allocator appends `mem.__free_temp_allocator(context.temp_allocator)`.
-fn (mut c Cat) emit_free_temp_allocator(mut code_ast ast.AST) {
+// emit_free_lazy_arena appends `mem.__free_lazy_arena(context.<field>)`.
+fn (mut c Cat) emit_free_lazy_arena(mut code_ast ast.AST, field string) {
 	mem_ref := code_ast.make_expr(ast.IdentExpr{
 		value:    w.c_mem_module
 		scope_id: code_ast.scope_id
 	})
 	callee := code_ast.make_expr(ast.MemberExpr{
 		left:     mem_ref
-		ident:    '__free_temp_allocator'
+		ident:    '__free_lazy_arena'
 		scope_id: code_ast.scope_id
 	})
 	arg := code_ast.make_expr(ast.MemberExpr{
 		left:     code_ast.make_expr(ast.ContextExpr{})
-		ident:    'temp_allocator'
+		ident:    field
 		scope_id: code_ast.scope_id
 	})
 	code_ast.body << code_ast.make_stmt(ast.ExprStmt{
@@ -2180,7 +2181,7 @@ fn (mut c Cat) emit_free_temp_allocator(mut code_ast ast.AST) {
 			scope_id: code_ast.scope_id
 		})
 	})
-	c.facts.update_usage(w.c_mem_scope_id, '${w.c_mem_scope_id}.__free_temp_allocator',
+	c.facts.update_usage(w.c_mem_scope_id, '${w.c_mem_scope_id}.__free_lazy_arena',
 		references: 1
 		rt_calls:   1
 	)

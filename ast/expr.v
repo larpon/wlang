@@ -540,6 +540,7 @@ pub mut:
 	at_expr     ExprId // `@(<expr>)` postfix for passing an explicit allocator for the interpolation intermediates
 	is_comptime bool   // `@comptime` postfix in `'${constant}'@comptime`
 	is_temp     bool   // `@temp` (for `.fmt` mode). NOTE: `@temp` parses to `@(context.temp_allocator)` and lives in `at_expr`
+	is_error    bool   // `@error` (for `.fmt` mode). NOTE: `@error` parses to `@(context.error_allocator)` and lives in `at_expr`
 }
 
 // <type_ident>{...}

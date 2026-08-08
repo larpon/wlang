@@ -5,5 +5,5 @@ pub struct Table {
 }
 
 pub fn fail(n int) ! {
-	return error('slot ${n} of ${c_slots} is taken'@temp)
+	return error('slot ${n} of ${c_slots} is taken'@error)
 }

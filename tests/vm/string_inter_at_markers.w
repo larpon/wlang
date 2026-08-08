@@ -17,6 +17,9 @@ fn main() {
 	c := 'n is ${n}'@comptime
 	assert c == 'n is 7'
 
+	e := 'n is ${n}'@error
+	assert e == 'n is 7'
+
 	p := 'copy'@(context.@allocator)
 	assert p == 'copy'
 	context.@allocator.free(p.str)

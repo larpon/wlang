@@ -156,46 +156,58 @@ pub fn (ar &Arena) free() {
 
 c_temp_arena_cap :u64: 1048576 // 1 MiB
 
+c_error_arena_cap :u64: 65536 // 64 KiB
+
+// __new_lazy_arena returns an `Arena` whose `cap` sized buffer is allocated on first use.
+// Until then `base` is `nil`, so only `__lazy_arena_proc` may allocate from it.
 @[w_allocator_bootstrap]
-pub fn new_temp_arena() &Arena {
+fn __new_lazy_arena(label string, cap u64) &Arena {
 	$if @backend.c {
 		// 128 is a fixed upper bound on the 8-field `Arena` struct (at most 104 bytes)
 		// TODO: using a literal here avoids `$sizeof`, which recurses when evaluated while the `mem` module itself compiles...
 		ar :: &Arena(malloc(usize(128)))
 		ar.base = nil
 		ar.offset = 0
-		ar.cap = 0
+		ar.cap = cap
 		ar.last_off = 0
 		ar.last_ptr = nil
 		ar.user_data = nil
-		ar.label = 'w-temp-arena'
+		ar.label = label
 		ar.arena_allocator = Allocator{}
 		return ar
 	} $else {
 		ar :: &Arena{
 			base:      nil
 			offset:    0
-			cap:       0
+			cap:       cap
 			last_off:  0
 			last_ptr:  nil
 			user_data: nil
-			label:     'w-temp-arena'
+			label:     label
 		}
 		return ar
 	}
 }
 
-fn __temp_arena_ensure(ar &Arena) {
+pub fn new_temp_arena() &Arena {
+	return __new_lazy_arena('w-temp-arena', c_temp_arena_cap)
+}
+
+// new_error_arena returns the arena backing `context.error_allocator`.
+pub fn new_error_arena() &Arena {
+	return __new_lazy_arena('w-error-arena', c_error_arena_cap)
+}
+
+fn __lazy_arena_ensure(ar &Arena) {
 	if ar.base == nil {
 		ar.arena_allocator = default_allocator()
-		ar.base = ar.arena_allocator.alloc(c_temp_arena_cap)
-		ar.cap = c_temp_arena_cap
+		ar.base = ar.arena_allocator.alloc(ar.cap)
 	}
 }
 
-fn __temp_allocator_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &void {
+fn __lazy_arena_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &void {
 	ar :: &Arena(user_data)
-	__temp_arena_ensure(ar)
+	__lazy_arena_ensure(ar)
 	// TODO: use `match` ...
 	if mode == AllocatorMode.alloc {
 		p :: __arena_alloc(ar, size)
@@ -226,20 +238,36 @@ pub fn default_temp_allocator() Allocator {
 	$if @d.trace_allocators {
 		return Allocator{
 			label:     'w-default-temp-arena'
-			on_alloc:  __temp_allocator_proc
+			on_alloc:  __lazy_arena_proc
 			user_data: ar
 		}
 	} $else {
 		return Allocator{
-			on_alloc:  __temp_allocator_proc
+			on_alloc:  __lazy_arena_proc
 			user_data: ar
 		}
 	}
 }
 
-// __free_temp_allocator releases the default temp arena behind `a`.
-fn __free_temp_allocator(a Allocator) {
-	if a.on_alloc != __temp_allocator_proc {
+pub fn default_error_allocator() Allocator {
+	ar :: new_error_arena()
+	$if @d.trace_allocators {
+		return Allocator{
+			label:     'w-default-error-arena'
+			on_alloc:  __lazy_arena_proc
+			user_data: ar
+		}
+	} $else {
+		return Allocator{
+			on_alloc:  __lazy_arena_proc
+			user_data: ar
+		}
+	}
+}
+
+// __free_lazy_arena releases the lazy arena behind `a`.
+fn __free_lazy_arena(a Allocator) {
+	if a.on_alloc != __lazy_arena_proc {
 		return
 	}
 	ar :: &Arena(a.user_data)
@@ -248,7 +276,7 @@ fn __free_temp_allocator(a Allocator) {
 		ar.base = nil
 	}
 	$if @backend.c {
-		// `new_temp_arena` mallocs the `Arena` struct itself on the C backend...
+		// `__new_lazy_arena` mallocs the `Arena` struct itself on the C backend...
 		free(&void(ar))
 	}
 }

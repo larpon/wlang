@@ -8,6 +8,8 @@ import w.lexer
 import w.token
 import w.types
 
+const c_string_at_markers = '`@(<allocator>)`, `@temp`, `@error` and `@comptime`'
+
 pub fn number_expr(prefix string, tok token.Token) ast.Expr {
 	$if trace_parser ? {
 		// $if trace_parser ? {
@@ -378,9 +380,10 @@ pub fn (mut p Parser) string_expr() ast.ExprId {
 	mut marker_alloc := ast.ExprId(ast.c_nothing) // `'${...}'@<marker>`
 	mut is_comptime := false
 	mut is_temp := false
+	mut is_error := false
 	mut has_marker := false
 	if p.at_string_marker(tok) {
-		marker_alloc, is_temp, is_comptime = p.string_at_marker() or {
+		marker_alloc, is_temp, is_error, is_comptime = p.string_at_marker() or {
 			return p.error_expr(err.msg(),
 				pos: p.cur().pos()
 			)
@@ -404,6 +407,7 @@ pub fn (mut p Parser) string_expr() ast.ExprId {
 			at_expr:     marker_alloc
 			is_comptime: is_comptime
 			is_temp:     is_temp
+			is_error:    is_error
 		})
 	}
 	if has_marker {
@@ -419,6 +423,7 @@ pub fn (mut p Parser) string_expr() ast.ExprId {
 			at_expr:     marker_alloc
 			is_comptime: is_comptime
 			is_temp:     is_temp
+			is_error:    is_error
 		})
 	}
 	return p.ast.make_expr(ast.BasicLitExpr{
@@ -439,13 +444,14 @@ fn (p &Parser) at_string_marker(tok token.Token) bool {
 	return at.kind == .at && at.pos().line == tp.line && at.pos().index == tp.index + tok.lexeme.len
 }
 
-// string_at_marker parses postfix `@(<allocator>)`, `@temp` or `@comptime`.
-fn (mut p Parser) string_at_marker() !(ast.ExprId, bool, bool) {
+// string_at_marker parses postfix `@(<allocator>)`, `@temp`, `@error` or `@comptime`.
+// string_at_marker returns the allocator expression and a `bool` for which was written (`@temp`/`@error`/`@comptime`).
+fn (mut p Parser) string_at_marker() !(ast.ExprId, bool, bool, bool) {
 	p.next() // now on `@`
 	at := p.cur()
 	nxt := p.peek(1)
 	if nxt.pos().line != at.pos().line || nxt.pos().index != at.pos().index + 1 {
-		return error('(${@FILE_LINE}) expected a marker directly after `@`, valid markers are `@(<allocator>)`, `@temp` and `@comptime`')
+		return error('(${@FILE_LINE}) expected a marker directly after `@`, valid markers are ${c_string_at_markers}')
 	}
 	if nxt.kind == .lpar {
 		p.next() // now on `(`
@@ -454,26 +460,35 @@ fn (mut p Parser) string_at_marker() !(ast.ExprId, bool, bool) {
 		if !p.check(.rpar) {
 			return error('(${@FILE_LINE}) expected ")" as end of `@(<allocator>)` string literal marker, got "${p.cur().kind}"')
 		}
-		return alloc_id, false, false
+		return alloc_id, false, false, false
 	}
 	if nxt.kind == .ident && nxt.lexeme == 'temp' {
 		p.next()
 		// sugar for `@(context.temp_allocator)`
-		p.facts.code.has_context = true
-		ctx := p.ast.make_expr(ast.ContextExpr{})
-		alloc_id := p.ast.make_expr(ast.MemberExpr{
-			pos:      nxt.pos()
-			left:     ctx
-			ident:    w.c_temp_allocator_field
-			scope_id: p.facts.cur_scope_id()
-		})
-		return alloc_id, true, false
+		return p.context_allocator_expr(w.c_temp_allocator_field, nxt.pos()), true, false, false
+	}
+	if nxt.kind == .ident && nxt.lexeme == 'error' {
+		p.next()
+		// sugar for `@(context.error_allocator)`
+		return p.context_allocator_expr(w.c_error_allocator_field, nxt.pos()), false, true, false
 	}
 	if nxt.kind == .ident && nxt.lexeme == 'comptime' {
 		p.next()
-		return ast.ExprId(ast.c_nothing), false, true
+		return ast.ExprId(ast.c_nothing), false, false, true
 	}
-	return error('(${@FILE_LINE}) unknown string literal marker `@${nxt.lexeme}`, valid markers are `@(<allocator>)`, `@temp` and `@comptime`')
+	return error('(${@FILE_LINE}) unknown string literal marker `@${nxt.lexeme}`, valid markers are ${c_string_at_markers}')
+}
+
+// context_allocator_expr returns a `context.<field>` member expression.
+fn (mut p Parser) context_allocator_expr(field string, pos w.Pos) ast.ExprId {
+	p.facts.code.has_context = true
+	ctx := p.ast.make_expr(ast.ContextExpr{})
+	return p.ast.make_expr(ast.MemberExpr{
+		pos:      pos
+		left:     ctx
+		ident:    field
+		scope_id: p.facts.cur_scope_id()
+	})
 }
 
 // literal_raw returns the "raw", as wriiten, source of `lexeme`
