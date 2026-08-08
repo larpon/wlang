@@ -992,8 +992,11 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 			return
 		}
 	}
-	// Check for passing of a struct with `@[params]` attributes as a reference
-	for parameter in ast_params {
+	for i, parameter in ast_params {
+		if fn_expr.is_method && i == 0 {
+			// Exception to a rule: allow struct with `@[params]` as a reference if a receiver
+			continue
+		}
 		unwrapped := c.facts.resolve_type(parameter.type, scope_key, ptr: false, alias: true)
 		if !unwrapped.is_ref() {
 			continue
