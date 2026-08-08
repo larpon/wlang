@@ -17,7 +17,7 @@ fn (h &Holder) first_byte() !u8 {
 
 fn main() {
 	data := [u8(7), 8, 9]
-	src := io.reader_from_bytes(data, mem.Allocator{}) or { panic(err.msg()) }
+	src := io.new_reader_from_bytes(data, mem.Allocator{}) or { panic(err.msg()) }
 	defer {
 		src.free()
 	}

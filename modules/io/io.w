@@ -7,7 +7,7 @@
 // $import io
 //
 // fn main() {
-//   r := io.reader_from_file('data.bin') or { panic(err.msg()) }
+//   r := io.new_reader_from_file('data.bin') or { panic(err.msg()) }
 //   defer { r.free() }
 //   buf := []u8{len: 16}
 //   r.read_at(u64(0), buf.data, buf.len) or { panic(err.msg()) }
@@ -32,8 +32,8 @@ pub struct Reader {
 	allocator   mem.Allocator
 }
 
-// reader_from_file returns a `Reader` for the file at `path`.
-pub fn reader_from_file(path string, a mem.Allocator) !&Reader {
+// new_reader_from_file returns a `Reader` for the file at `path`.
+pub fn new_reader_from_file(path string, a mem.Allocator) !&Reader {
 	alloc :: __pick_allocator(a, context.@allocator)
 	fp :: os.vfopen(path, 'rb', alloc)!
 	total := stream_size(fp) or {
@@ -53,12 +53,12 @@ pub fn reader_from_file(path string, a mem.Allocator) !&Reader {
 	}
 }
 
-// reader_from_memory returns a `Reader` for `size` bytes in `p`.
+// new_reader_from_memory returns a `Reader` for `size` bytes in `p`.
 // NOTE: `p` memory belongs to the caller / outlives `Reader`...
-pub fn reader_from_memory(p &u8, size u64, a mem.Allocator) !&Reader {
+pub fn new_reader_from_memory(p &u8, size u64, a mem.Allocator) !&Reader {
 	alloc :: __pick_allocator(a, context.@allocator)
 	if p == nil && size != u64(0) {
-		return error('io: reader_from_memory called with a nil pointer and a size of ${size}'@temp)
+		return error('io: new_reader_from_memory called with a nil pointer and a size of ${size}'@temp)
 	}
 	return &Reader{
 		type:        .memory
@@ -73,13 +73,13 @@ pub fn reader_from_memory(p &u8, size u64, a mem.Allocator) !&Reader {
 	}
 }
 
-// reader_from_bytes returns a `Reader` for `b`.
+// new_reader_from_bytes returns a `Reader` for `b`.
 // NOTE: `b` memory belongs to the caller / outlives `Reader`...
-pub fn reader_from_bytes(b []u8, a mem.Allocator) !&Reader {
+pub fn new_reader_from_bytes(b []u8, a mem.Allocator) !&Reader {
 	if b.len == 0 {
-		return reader_from_memory(nil, u64(0), a)!
+		return new_reader_from_memory(nil, u64(0), a)!
 	}
-	return reader_from_memory(&u8(b.data), u64(b.len), a)!
+	return new_reader_from_memory(&u8(b.data), u64(b.len), a)!
 }
 
 // stream_size returns the size in bytes of the open file `fp`.
