@@ -686,7 +686,7 @@ fn (c Cat) resolve_type(t types.Type, from_key ScopeKey) types.Type {
 		}
 		types.Deferred {
 			lookup_key := if t.scope_id != '' { ScopeKey.from_id(t.scope_id) } else { from_key }
-			type_opt, scope_def := c.facts.find_type(t.ident, lookup_key)
+			type_opt, scope_def := c.facts.find_type(t.ident, lookup_key, module_local: t.qualified)
 			if resolved := type_opt {
 				match resolved {
 					// NOTE: For types that can have fields and methods we use TRef (so they can be updated)
@@ -1204,7 +1204,7 @@ fn (mut c Cat) register_decl_var(mut code_ast ast.AST, stmt ast.DeclStmt) ! {
 fn (c &Cat) deferred_to_ref(t types.Type, from_key ScopeKey) types.Type {
 	if t is types.Deferred {
 		lookup_key := if t.scope_id != '' { ScopeKey.from_id(t.scope_id) } else { from_key }
-		type_opt, scope_def := c.facts.find_type(t.ident, lookup_key)
+		type_opt, scope_def := c.facts.find_type(t.ident, lookup_key, module_local: t.qualified)
 		if type_opt != none {
 			return types.TRef{
 				scope_id: scope_def.name

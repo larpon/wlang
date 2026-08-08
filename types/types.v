@@ -369,6 +369,7 @@ pub mut:
 	ident     string
 	refs      u8
 	poly_args []Type // `.<T, ...>` type arguments for a polymorphic type reference (e.g. `List.<int>`)
+	qualified bool   // module qualified
 }
 
 pub struct Err {

@@ -180,6 +180,7 @@ pub fn (mut p Parser) type() types.Type {
 				scope_id:  '${w.c_global_ident}.${mod_alias}'
 				ident:     ident
 				poly_args: p.parse_opt_poly_args()
+				qualified: true
 			}
 		} else if _ := p.foreign_type_lib(p.facts.cur_scope_id(), type_ident.lexeme) {
 			// `@[foreign: <lib>]` to accept C type names (with e.g. lowercase)

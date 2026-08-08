@@ -503,6 +503,7 @@ pub:
 	var_refs         bool = true
 	module_scopes    bool
 	skip_type_scopes bool // skip `<scope>.<Type>` scopes (the ones containing e.g. struct fields and methods)
+	module_local     bool // stop *before* `global` for specific module scope lookups
 }
 
 pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?types.Object, &Scope) {
@@ -585,6 +586,9 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 	mut scope := f.scopes[id] or {
 		if k.scope_id.len > 0 {
 			k.drop_last()
+			if config.module_local && k.last_start() == 0 {
+				return none, unsafe { nil }
+			}
 			$if trace_find_ident ? {
 				eprintln('> facts(find) scope "${id}" does not exist, trying further up in "${k.id()}"')
 			}
@@ -627,6 +631,9 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 	} else {
 		if k.scope_id.len > 0 {
 			k.drop_last()
+			if config.module_local && k.last_start() == 0 {
+				return none, unsafe { nil }
+			}
 			$if trace_find_ident ? {
 				eprintln('> facts(find) scope "${id}" did not have "${ident}", trying further up in "${k.id()}"')
 			}
@@ -838,6 +845,20 @@ pub fn (f &Facts) scope_id_of(t types.Type, from_key ScopeKey) ?string {
 	if builtin_ident != '' {
 		_, builtin_scope := f.find_type_or_error(builtin_ident, from_key) or { return none }
 		return '${builtin_scope.name}.${builtin_ident}'
+	}
+
+	if t is types.Struct {
+		if t.scope_id != '' {
+			return '${t.scope_id}.${t.ident()}'
+		}
+	} else if t is types.Union {
+		if t.scope_id != '' {
+			return '${t.scope_id}.${t.ident()}'
+		}
+	} else if t is types.Enum {
+		if t.scope_id != '' {
+			return '${t.scope_id}.${t.ident()}'
+		}
 	}
 	match t {
 		types.Struct, types.Union, types.Enum, types.Alias {
