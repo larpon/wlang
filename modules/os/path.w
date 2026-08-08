@@ -16,16 +16,34 @@ fn c_mkdir(path &char, mode u32) int $foreign libc 'mkdir'
 
 fn c_getuid() int $foreign libc 'getuid'
 
+fn c_getpid() int $foreign libc 'getpid'
+
+fn c_remove(path &char) int $foreign libc 'remove'
+
+fn c_rmdir(path &char) int $foreign libc 'rmdir'
+
 fn c_stat(path &char, buf &void) int $foreign libc 'stat'
 
 fn c_lstat(path &char, buf &void) int $foreign libc 'lstat'
 
 fn c_realpath(path &char, resolved &char) &char $foreign libc 'realpath'
 
+fn c_opendir(path &char) &void $foreign libc 'opendir'
+
+fn c_readdir(dir &void) &void $foreign libc 'readdir'
+
+fn c_closedir(dir &void) int $foreign libc 'closedir'
+
 // Windows C runtime (msvcrt)
 fn _waccess(path &u16, mode int) int $foreign crt
 
 fn _wmkdir(path &u16) int $foreign crt
+
+fn _getpid() int $foreign crt
+
+fn _wremove(path &u16) int $foreign crt
+
+fn _wrmdir(path &u16) int $foreign crt
 
 fn _wstat64(path &u16, buf &void) int $foreign crt
 
@@ -39,6 +57,12 @@ $if @os.windows {
 	fn GetFullPathNameW(name &u16, len u32, buf &u16, part &&u16) u32 $foreign kernel32
 
 	fn CloseHandle(h &void) int $foreign kernel32
+
+	fn FindFirstFileW(pattern &u16, data &void) &void $foreign kernel32
+
+	fn FindNextFileW(handle &void, data &void) int $foreign kernel32
+
+	fn FindClose(handle &void) int $foreign kernel32
 }
 
 // `access` mode test only for the existence of a path (C `F_OK`)
@@ -53,6 +77,19 @@ c_stat_mode_offset :: $if @os.macos {
 } $else {
 	24 // st_dev + st_ino + st_nlink (u64 each) precede st_mode
 }
+
+// c_dirent_name_offset is used for `readdir` / `d_name` byte offset in C's `struct dirent`
+c_dirent_name_offset :: $if @os.macos {
+	21 // d_ino (u64) + d_seekoff (u64) + d_reclen (u16) + d_namlen (u16) + d_type (u8)
+} $else $if @os.freebsd || @os.openbsd {
+	24 // d_fileno (u64) + d_off (u64) + d_reclen (u16) + d_type (u8) + padding and d_namlen
+} $else {
+	19 // d_ino (u64) + d_off (u64) + d_reclen (u16) + d_type (u8)
+}
+
+// `FindFirstFileW` C's `WIN32_FIND_DATAW` size and the byte offset of `cFileName`
+c_win32_find_data_size :: 640
+c_win32_find_name_offset :: 44 // dwFileAttributes (u32) + 3 FILETIME (u64) + 4 DWORD (u32)
 
 // TODO: needs a C header parser:
 // C `<sys/stat.h>` filetype mask and bits (`S_IFMT`, `S_IFDIR`, `S_IFLNK`)
@@ -81,6 +118,15 @@ pub fn getuid() int {
 		return 0
 	} $else {
 		return c_getuid()
+	}
+}
+
+// getpid returns the OS process ID of the process where this function is called in.
+pub fn getpid() int {
+	$if @os.windows {
+		return _getpid()
+	} $else {
+		return c_getpid()
 	}
 }
 
@@ -238,6 +284,131 @@ pub fn mkdir_all(path string, params MkdirParams) ! {
 		}
 		i = i + 1
 	}
+}
+
+// rm removes (deletes) the file located at `path`.
+// rm returns an error if the file could not be removed.
+pub fn rm(path string, a mem.Allocator) ! {
+	alloc :: __pick_allocator(a, context.@allocator)
+	$if @os.windows {
+		if _wremove(path.to_wide(allocator: alloc)) != 0 {
+			return error('rm failed for "${path}"'@error)
+		}
+	} $else {
+		if c_remove(&char(path.str)) != 0 {
+			return error(posix_get_error_msg(errno_ptr()[0], alloc))
+		}
+	}
+}
+
+// ls returns a list of names (not paths) of the entries in the directory `path`. `.` and `..` is *excluded*.
+// the returned array + strings in the array is allocated via `a`.
+pub fn ls(path string, a mem.Allocator) ![]string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	if path == '' {
+		return error('ls expects a folder, not an empty string'@error)
+	}
+	res := []string{@allocator: alloc}
+	$if @os.windows {
+		pattern :: join_path_single(path, '*', alloc)
+		data :: alloc.alloc(u64(c_win32_find_data_size))
+		handle :: FindFirstFileW(pattern.to_wide(allocator: alloc), data)
+		if usize(handle) == usize(i64(-1)) {
+			alloc.free(data)
+			return error('ls cannot open the folder "${path}"'@error)
+		}
+		for {
+			name :: &u16(&u8(data) + c_win32_find_name_offset)
+			if !__is_dot_entry_wide(name) {
+				res << string_from_wide(name, alloc)
+			}
+			if FindNextFileW(handle, data) == 0 {
+				break
+			}
+		}
+		FindClose(handle)
+		alloc.free(data)
+	} $else {
+		dir :: c_opendir(&char(path.str))
+		if dir == nil {
+			return error('ls cannot open the folder "${path}"'@error)
+		}
+		for {
+			ent :: c_readdir(dir)
+			if ent == nil {
+				break
+			}
+			name :: &u8(ent) + c_dirent_name_offset
+			if !__is_dot_entry(name) {
+				res << cstring_to_wstring(name, alloc)
+			}
+		}
+		c_closedir(dir)
+	}
+	return res
+}
+
+// __is_dot_entry returns `true` if the C string `name` is `.` or `..`.
+fn __is_dot_entry(name &u8) bool {
+	if name[0] != c_dot {
+		return false
+	}
+	return name[1] == u8(0) || (name[1] == c_dot && name[2] == u8(0))
+}
+
+// __is_dot_entry_wide returns `true` if the UTF-16 C string `name` is `.` or `..`.
+fn __is_dot_entry_wide(name &u16) bool {
+	dot :: u16(c_dot)
+	if name[0] != dot {
+		return false
+	}
+	return name[1] == u16(0) || (name[1] == dot && name[2] == u16(0))
+}
+
+// rmdir removes (deletes) directory `path` if it is empty, it returns an error otherwise.
+pub fn rmdir(path string, a mem.Allocator) ! {
+	alloc :: __pick_allocator(a, context.@allocator)
+	$if @os.windows {
+		if _wrmdir(path.to_wide(allocator: alloc)) != 0 {
+			return error('rmdir failed for "${path}"'@error)
+		}
+	} $else {
+		if c_rmdir(&char(path.str)) != 0 {
+			return error(posix_get_error_msg(errno_ptr()[0], alloc))
+		}
+	}
+}
+
+// rmdir_all removes (deletes) directory `path` recursively.
+// If an error is encountered for one entry `rmdir_all` continues to delete and the error is returned once the complete removal is done.
+// `a` is only used on Windows...
+pub fn rmdir_all(path string, a mem.Allocator) ! {
+	alloc :: __pick_allocator(a, context.@allocator)
+	items :: ls(path, alloc)!
+	failed := ''
+	for item in items {
+		full :: join_path_single(path, item, alloc)
+		if is_dir(full, alloc) && !is_link(full, alloc) {
+			rmdir_all(full, alloc) or {
+				if failed == '' {
+					failed = err.msg()
+				}
+			}
+		} else {
+			rm(full, alloc) or {
+				if failed == '' {
+					failed = err.msg()
+				}
+			}
+		}
+		alloc.free(full.str)
+		alloc.free(item.str)
+	}
+	items.free()
+	if failed != '' {
+		return error(failed)
+	}
+	rmdir(path, alloc)!
 }
 
 // __create_folder_when_it_does_not_exist creates `path` (and its parents) if it is not already there.
