@@ -866,6 +866,7 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 				fields.write_string('${indents}${field.ident}${pad}${f.type(a, field.type)}${default}${fattr}${f.trailing(field.pos.line)}\n')
 				f.last_emitted_line = field.pos.line
 			}
+			fields.write_string(f.leading(stmt.pos.index + stmt.pos.len - 1, indents))
 			f.indent--
 			indents = f.indents()
 			keyword := if stmt.is_union { w.c_keyword_union_ident } else { w.c_keyword_struct_ident }
@@ -895,6 +896,7 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			mut fields := strings.new_builder(128)
 			f.indent++
 			indents = f.indents()
+			f.last_emitted_line = f.line_at(stmt.pos.index)
 			mut max_enum_ident := 0
 			for field in stmt.fields {
 				if field.value != c_nothing && field.ident.len > max_enum_ident {
@@ -909,7 +911,9 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 				} else {
 					fields.write_string('${indents}${field.ident}${f.trailing(field.pos.line)}\n')
 				}
+				f.last_emitted_line = field.pos.line
 			}
+			fields.write_string(f.leading(stmt.pos.index + stmt.pos.len - 1, indents))
 			f.indent--
 			indents = f.indents()
 			as_str := if stmt.as_type != .int { ' as ${stmt.as_type}' } else { '' }
