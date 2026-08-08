@@ -1070,7 +1070,7 @@ or how much can be done at run time...')
 			panic('(${@FILE_LINE}) Unexpected StringInterLitExpr reached. CAT should have desugared it')
 		}
 		ast.MarkExpr {
-			panic('(${@FILE_LINE}) Unexpected MarkExpr{.${expr.kind}} reached')
+			panic('(${@FILE_LINE}) Unexpected MarkExpr{.${expr.kind}} reached at ${expr.pos}')
 		}
 	}
 }
