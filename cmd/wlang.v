@@ -352,8 +352,11 @@ fn build_c(input w.Input, config CConfig) !string {
 	}
 	work := os.join_path(os.temp_dir(), 'w-cgen')
 	os.mkdir_all(work) or {}
-	c_path := os.join_path(work, base + '.c')
-	bin_path := os.join_path(work, base)
+
+	// NOTE: use PID to avoid any parallel access issues
+	pid := os.getpid().str()
+	c_path := os.join_path(work, '${base}_${pid}.c')
+	bin_path := os.join_path(work, '${base}_${pid}')
 	os.write_file(c_path, res.source)!
 	mut cmd := []string{}
 	if config.cc != '' {
@@ -379,6 +382,7 @@ fn build_c(input w.Input, config CConfig) !string {
 	if comp.exit_code != 0 {
 		return error('C compilation failed:\n${comp.output}\n--- command ---\n${cmd.join(' ')}')
 	}
+	os.mv(c_path, os.join_path(work, base + '.c')) or {}
 	return bin_path
 }
 
@@ -388,6 +392,7 @@ fn run_c(input w.Input, config CConfig) ! {
 	mut run_argv := [bin_path]
 	run_argv << config.program_args
 	code_ret := os.system(run_argv.join(' '))
+	os.rm(bin_path) or {} // the pid named binary is this run's only
 	if code_ret != 0 {
 		exit(code_ret)
 	}
