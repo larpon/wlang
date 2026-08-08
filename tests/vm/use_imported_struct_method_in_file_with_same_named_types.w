@@ -1,0 +1,28 @@
+$import io
+$import mem
+
+struct Reader {
+	n int
+}
+
+struct Holder {
+	src &io.Reader
+}
+
+fn (h &Holder) first_byte() !u8 {
+	b := []u8{len: 1}
+	h.src.read_at(u64(0), b.data, 1)!
+	return b[0]
+}
+
+fn main() {
+	data := [u8(7), 8, 9]
+	src := io.reader_from_bytes(data, mem.Allocator{}) or { panic(err.msg()) }
+	defer {
+		src.free()
+	}
+	h := &Holder{
+		src: src
+	}
+	println(h.first_byte() or { panic(err.msg()) })
+}
