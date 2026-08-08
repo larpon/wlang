@@ -128,8 +128,9 @@ pub fn (mut p Parser) expr(bp token.Precedence) ast.ExprId {
 	tok = p.cur()
 
 	for tok.kind != .eof && int(bp) < int(tok.precedence()) {
-		// HACK: for e.g. `assert x == 100\n *ptr = ...`. Same approach V uses :/
-		if tok.kind in [.star, .dash, .amp]! && tok.pos().line != p.prev().pos().line {
+		// HACK: for e.g. `assert x == 100\n *ptr = ...` and `assert x\n [1, 2]`, where the token
+		// starts a new statement instead of continuing this expression. Same approach V uses :/
+		if tok.kind in [.star, .dash, .amp, .lsbr]! && tok.pos().line != p.prev().pos().line {
 			return left
 		}
 		// HACK: a keyword followed by `:` is (could be?) a field key (e.g. `in:`, `type:`) :/

@@ -182,6 +182,9 @@ fn (mut c Cat) extract_map_reads(mut code_ast ast.AST, expr_id ast.ExprId, scope
 			})
 		}
 		ast.IndexExpr {
+			if expr.or_block != ast.c_nothing {
+				c.rewrite_map_block(mut code_ast, expr.or_block)
+			}
 			stmts << c.extract_map_reads(mut code_ast, expr.index, scope_id)
 			stmts << c.extract_map_reads(mut code_ast, expr.left, scope_id)
 			idx := c.normalize_map_index_base(mut code_ast, mut stmts, expr_id, scope_id)
@@ -232,6 +235,9 @@ fn (mut c Cat) extract_map_reads(mut code_ast ast.AST, expr_id ast.ExprId, scope
 			stmts << c.extract_map_reads(mut code_ast, expr.callee, scope_id)
 			for a in expr.args {
 				stmts << c.extract_map_reads(mut code_ast, a, scope_id)
+			}
+			if expr.or_block != ast.c_nothing {
+				c.rewrite_map_block(mut code_ast, expr.or_block)
 			}
 		}
 		ast.StringInterLitExpr {
