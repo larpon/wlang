@@ -1188,7 +1188,12 @@ fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, sco
 			elem_size)
 		tmp_ident := '${c_tmp_arr_init_prefix}${c.rewrite.desugar_counter}'
 		c.rewrite.desugar_counter++
-		stmts << ast_decl(mut code_ast, tmp_ident, elem_expr_id, scope_id, pos)
+		if elem_type.has_deferred() {
+			stmts << ast_decl(mut code_ast, tmp_ident, elem_expr_id, scope_id, pos)
+		} else {
+			stmts << ast_decl_typed(mut code_ast, tmp_ident, elem_expr_id, elem_type,
+				scope_id, pos)
+		}
 
 		if !elem_type.has_deferred() {
 			c.upsert_var(scope_id, tmp_ident, elem_type) or {

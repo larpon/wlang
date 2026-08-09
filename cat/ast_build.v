@@ -139,6 +139,16 @@ fn ast_decl(mut code_ast ast.AST, ident string, value ast.ExprId, scope_id strin
 	})
 }
 
+fn ast_decl_typed(mut code_ast ast.AST, ident string, value ast.ExprId, type_hint types.Type, scope_id string, pos w.Pos) ast.StmtId {
+	return code_ast.make_stmt(ast.DeclStmt{
+		pos:       pos
+		ident:     ident
+		scope_id:  scope_id
+		value:     value
+		type_hint: type_hint
+	})
+}
+
 fn ast_expr_stmt(mut code_ast ast.AST, expr ast.ExprId, pos w.Pos) ast.StmtId {
 	return code_ast.make_stmt(ast.ExprStmt{
 		pos:  pos

@@ -117,7 +117,9 @@ fn (mut c Cat) check_declared_literals(mut code_ast ast.AST) {
 		stmt := code_ast.stmts[i]
 		// `x :<type>: ..` / `x :<type>= ..` states the type of its value
 		if stmt is ast.DeclStmt {
-			c.check_declared_literal(mut code_ast, stmt.value, stmt.type_hint)
+			if !stmt.ident.starts_with(c_tmp_arr_init_prefix) {
+				c.check_declared_literal(mut code_ast, stmt.value, stmt.type_hint)
+			}
 			c.check_declared_int_expr(mut code_ast, stmt)
 		}
 	}
