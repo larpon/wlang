@@ -438,6 +438,8 @@ fn (mut g Gen) gen_stmt(mut b strings.Builder, id ast.StmtId) {
 				g.gen_if(mut b, e, '')
 			} else if e is ast.CallExpr && (e as ast.CallExpr).is_spawn {
 				g.gen_discarded_spawn(mut b, e as ast.CallExpr)
+			} else if g.try_discarded_or_call(mut b, e) {
+				// or-block emitted with no temporary
 			} else {
 				s := g.gen_expr(stmt.expr)
 				g.flush_pending(mut b)

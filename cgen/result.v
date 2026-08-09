@@ -25,7 +25,7 @@ fn (mut g Gen) result_type_name(inner_in types.Type) string {
 		mut sb := strings.new_builder(128)
 		sb.writeln('typedef struct ${name} {')
 		sb.writeln('\tuint8_t ${c_res_state};')
-		sb.writeln('\tw_IError ${c_res_err};')
+		sb.writeln('\tw_${w.c_builtin_ierror_ident} ${c_res_err};')
 		if !is_void {
 			sb.writeln('\t${g.c_decl(inner, c_res_val)};')
 		}
@@ -125,7 +125,7 @@ fn (mut g Gen) try_unwrap_decl(mut b strings.Builder, s ast.DeclStmt) bool {
 	// `or { ... }` block.
 	g.line(mut b, 'if (${tmp}.${c_res_state} != ${c_res_state_ok}) {')
 	g.indent++
-	g.line(mut b, 'w_IError wv_err = ${tmp}.${c_res_err};')
+	g.line(mut b, 'w_${w.c_builtin_ierror_ident} wv_err = ${tmp}.${c_res_err};')
 	assign := if is_ignore { '' } else { name }
 	g.gen_branch_body(mut b, call.or_block, assign)
 	g.indent--
@@ -134,6 +134,36 @@ fn (mut g Gen) try_unwrap_decl(mut b strings.Builder, s ast.DeclStmt) bool {
 	if !is_ignore {
 		g.line(mut b, '${name} = ${tmp}.${c_res_val};')
 	}
+	g.indent--
+	g.line(mut b, '}')
+	return true
+}
+
+fn (mut g Gen) try_discarded_or_call(mut b strings.Builder, e ast.Expr) bool {
+	if e !is ast.CallExpr {
+		return false
+	}
+	call := e as ast.CallExpr
+	if call.propagate || call.or_block == ast.c_nothing {
+		return false
+	}
+	crt := g.call_return_type(call) or { return false }
+	if !is_opt_res(crt) {
+		return false
+	}
+	inner := crt.unwrap_option_result()
+	if inner.is_void() {
+		return false
+	}
+	res_name := g.result_type_name(inner)
+	tmp := g.new_tmp()
+	call_s := g.gen_call_raw(call)
+	g.flush_pending(mut b)
+	g.line(mut b, '${res_name} ${tmp} = ${call_s};')
+	g.line(mut b, 'if (${tmp}.${c_res_state} != ${c_res_state_ok}) {')
+	g.indent++
+	g.line(mut b, 'w_${w.c_builtin_ierror_ident} wv_err = ${tmp}.${c_res_err};')
+	g.gen_branch_body(mut b, call.or_block, '')
 	g.indent--
 	g.line(mut b, '}')
 	return true
@@ -167,7 +197,7 @@ fn (mut g Gen) unwrap_call_into_temp(call ast.CallExpr, crt types.Type) string {
 	} else {
 		g.line(mut pb, 'if (${tmp}.${c_res_state} != ${c_res_state_ok}) {')
 		g.indent++
-		g.line(mut pb, 'w_IError wv_err = ${tmp}.${c_res_err};')
+		g.line(mut pb, 'w_${w.c_builtin_ierror_ident} wv_err = ${tmp}.${c_res_err};')
 		g.gen_branch_body(mut pb, call.or_block, if is_void { '' } else { val })
 		g.indent--
 		g.line(mut pb, '} else {')
