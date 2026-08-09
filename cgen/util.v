@@ -12,7 +12,8 @@ fn c_binop(lexeme string) string {
 	}
 }
 
-fn decode_w_escapes(s string) []u8 {
+// rune_literal_bytes returns the bytes of a *rune* literal.
+fn rune_literal_bytes(s string) []u8 {
 	mut out := []u8{cap: s.len}
 	mut i := 0
 	for i < s.len {
@@ -75,7 +76,7 @@ fn c_octal_escape(mut sb []u8, c u8) {
 }
 
 fn c_string_literal(value string) (string, int) {
-	bytes := decode_w_escapes(value)
+	bytes := value.bytes()
 	mut sb := []u8{cap: bytes.len + 2}
 	sb << `"`
 	for c in bytes {
@@ -114,7 +115,7 @@ fn c_string_literal(value string) (string, int) {
 }
 
 fn c_char_literal(value string) (string, int) {
-	bytes := decode_w_escapes(value)
+	bytes := rune_literal_bytes(value)
 	if bytes.len == 0 {
 		return '0', 1
 	}
