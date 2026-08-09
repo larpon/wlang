@@ -997,6 +997,25 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 			return
 		}
 	}
+	if fn_expr.is_method && ast_params.len > 0 {
+		receiver := ast_params[0]
+		recv_type := c.facts.resolve_type(receiver.type, scope_key, ptr: false, alias: true)
+		if recv_type.is_ref() {
+			recv_base := c.facts.resolve_type(recv_type.with_refs(0), scope_key,
+				ptr:   false
+				alias: true
+			)
+			if recv_base is types.Enum {
+				// TODO: dereference the receiver instead??
+				c.error_type(mut code_ast, 'a method on `enum ${recv_base.ident}` can only be receiver by value',
+					pos:     receiver.pos
+					details: w.Details{
+						text: 'use `${receiver.ident} ${recv_base.ident}` instead of `${receiver.ident} ${receiver.type.ident()}`'
+					}
+				)
+			}
+		}
+	}
 	for i, parameter in ast_params {
 		if fn_expr.is_method && i == 0 {
 			// Exception to a rule: allow struct with `@[params]` as a reference if a receiver

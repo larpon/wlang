@@ -1,0 +1,7 @@
+error_enum_method_ref_receiver.w:6:5: error: a method on `enum Color` can only be receiver by value
+
+
+fn (c &Color) label() string {
+    ~
+details:
+use `c Color` instead of `c &Color`

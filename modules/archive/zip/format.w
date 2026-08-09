@@ -135,7 +135,7 @@ pub enum Method {
 // name returns the method's name as it appears in the format documentation.
 //
 // NOTE: not called `str` because W reserves the automagic `str()`
-pub fn (m &Method) name() string {
+pub fn (m Method) name() string {
 	return match m {
 		.stored { 'stored' }
 		.shrunk { 'shrunk' }
