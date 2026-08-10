@@ -246,9 +246,8 @@ pub enum Precedence {
 	in_as   // in !in
 	eq      // == !=
 	ltgt    // > < >= <=
-	shift   // << >> >>>
 	sum     // + - | ^
-	product // * / % &
+	product // * / % << >> >>> &
 	prefix  // -X !X
 	postfix // ++ --
 	call    // func(X) or foo.method(X)
@@ -278,13 +277,10 @@ pub fn (k Kind) precedence() Precedence {
 			.postfix
 		}
 		// .question { .postfix }
-		// `*` |  `/` | `%` | `&`
-		.star, .slash, .mod, .amp {
+		// `*` |  `/` | `%` | `&` | `<<` | `>>` | `>>>`
+		.star, .slash, .mod, .amp, .left_shift, .right_shift, .unsigned_right_shift {
+			// Shifts bind like `*`, tighter than `|`/`^`/`+`/`-`
 			.product
-		}
-		// `<<` | `>>` | `>>>`
-		.left_shift, .right_shift, .unsigned_right_shift {
-			.shift
 		}
 		// .arrow { .product }
 		// `+` |  `-` |  `|` | `^`
