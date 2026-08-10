@@ -476,6 +476,76 @@ fn __normalize_path(p &u8, plen int) int {
 	return w
 }
 
+// join_path joins `base` and any number of `dirs` into a single path separated by the platform directory separator.
+// * separators on `base` are trimmed
+// * empty segments are ignored
+// * the returned string is normalized
+// * empty `base` returns a relative path
+pub fn join_path(base string, dirs ...string, a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	sep := c_slash
+	$if @os.windows {
+		sep = c_backslash
+	}
+
+	// trim trailing separators off `base`
+	blen := int(base.len)
+	for blen > 0 && __is_separator(base.str[blen - 1]) {
+		blen = blen - 1
+	}
+	total := blen
+	for d in dirs {
+		if d.len > 0 {
+			total = total + 1 + int(d.len)
+		}
+	}
+	buf :: alloc.alloc(u64(total + 1))
+	p :: &u8(buf)
+	n := 0
+	i := 0
+	for i < blen {
+		p[n] = base.str[i]
+		n = n + 1
+		i = i + 1
+	}
+	for d in dirs {
+		dlen :: int(d.len)
+		if dlen > 0 {
+			p[n] = sep
+			n = n + 1
+			i = 0
+			for i < dlen {
+				p[n] = d.str[i]
+				n = n + 1
+				i = i + 1
+			}
+		}
+	}
+	p[n] = 0
+	n = __normalize_path(p, n)
+
+	// nothing to be relative to :) use absolute path
+	if base.len == 0 {
+		s := 0
+		for s < n && __is_separator(p[s]) {
+			s = s + 1
+		}
+		if s > 0 {
+			j := 0
+			for j < n - s {
+				p[j] = p[j + s]
+				j = j + 1
+			}
+			n = n - s
+		}
+	}
+	p[n] = 0
+	return string{
+		str: p
+		len: u32(n)
+	}
+}
+
 // join_path_single appends `elem` after `base`, separated by the platform separator.
 // Trailing separators on `base` are trimmed and the result is normalized. Empty `elem` is ignored.
 pub fn join_path_single(base string, elem string, a mem.Allocator) string {
