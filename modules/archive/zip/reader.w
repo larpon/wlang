@@ -39,8 +39,8 @@ pub fn (e &Entry) unix_mode() u32 {
 	return e.external_attrs >> c_unix_mode_shift
 }
 
-// method_str returns a readable name for the entry's compression method.
-pub fn (e &Entry) method_str() string {
+// method_name returns a readable name for the entry's compression method.
+pub fn (e &Entry) method_name() string {
 	return method_name(e.method)
 }
 

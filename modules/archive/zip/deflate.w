@@ -4,6 +4,7 @@ $import io
 
 $import mem
 $import hash.crc
+$import compress.huffman
 
 c_hash_bits :: 15
 
@@ -34,213 +35,6 @@ c_fast_level_max :: 3
 c_clen_max_bits :: 7
 
 c_end_of_block :: 256
-
-struct HuffEnc {
-	freq    [c_max_symbols]u32
-	len     [c_max_symbols]u8
-	code    [c_max_symbols]u16
-
-	tfreq   [2 * c_max_symbols]u32
-	tparent [2 * c_max_symbols]u16
-	order   [c_max_symbols]u16
-	blcount [16]u16
-
-	n       int // alphabet size
-	maxlen  int // longest code length actually used
-}
-
-fn (h &HuffEnc) clear_freq(n int) {
-	h.n = n
-	for i in 0..n {
-		h.freq[i] = u32(0)
-	}
-}
-
-fn (h &HuffEnc) sort_by_freq() int {
-	m := 0
-	for s in 0..h.n {
-		if h.freq[s] != u32(0) {
-			h.order[m] = u16(s)
-			m++
-		}
-	}
-	i := 1
-	for i < m {
-		sym :: h.order[i]
-		f :: h.freq[int(sym)]
-		j := i - 1
-		for j >= 0 && (h.freq[int(h.order[j])] > f || (h.freq[int(h.order[j])] == f && h.order[j] > sym)) {
-			h.order[j + 1] = h.order[j]
-			j--
-		}
-		h.order[j + 1] = sym
-		i++
-	}
-	return m
-}
-
-// limit_lengths forces every code to `maxbits` or fewer while keeping the code *complete*.
-fn (h &HuffEnc) limit_lengths(m int, maxbits int) {
-	for i in 0..16 {
-		h.blcount[i] = u16(0)
-	}
-	for i in 0..m {
-		l :: int(h.len[int(h.order[i])])
-		h.blcount[l] = h.blcount[l] + u16(1)
-	}
-	overflow := 0
-	for l in maxbits + 1..16 {
-		overflow = overflow + int(h.blcount[l])
-	}
-	if overflow == 0 {
-		return
-	}
-	for l in maxbits + 1..16 {
-		h.blcount[maxbits] = h.blcount[maxbits] + h.blcount[l]
-		h.blcount[l] = u16(0)
-	}
-
-	total := u64(0)
-	for l in 1..maxbits + 1 {
-		total = total + (u64(h.blcount[l]) << u64(maxbits - l))
-	}
-	target :: u64(1) << u64(maxbits)
-	for total > target {
-		bits := maxbits - 1
-		for bits > 0 && h.blcount[bits] == u16(0) {
-			bits--
-		}
-		if bits == 0 {
-			break
-		}
-		h.blcount[bits] = h.blcount[bits] - u16(1)
-		h.blcount[bits + 1] = h.blcount[bits + 1] + u16(2)
-		h.blcount[maxbits] = h.blcount[maxbits] - u16(1)
-		total = total - u64(1)
-	}
-
-	idx := m - 1
-	for l in 1..maxbits + 1 {
-		c := int(h.blcount[l])
-		for c > 0 && idx >= 0 {
-			h.len[int(h.order[idx])] = u8(l)
-			idx--
-			c--
-		}
-	}
-	h.maxlen = maxbits
-}
-
-fn (h &HuffEnc) assign_codes() {
-	for i in 0..16 {
-		h.blcount[i] = u16(0)
-	}
-	for s in 0..h.n {
-		l :: int(h.len[s])
-		h.blcount[l] = h.blcount[l] + u16(1)
-	}
-	h.blcount[0] = u16(0)
-	next := [16]u16{}
-	code := 0
-	for l in 1..16 {
-		code = (code + int(h.blcount[l - 1])) << 1
-		next[l] = u16(code)
-	}
-	for s in 0..h.n {
-		l :: int(h.len[s])
-		if l != 0 {
-			h.code[s] = u16(reverse_bits(int(next[l]), l))
-			next[l] = next[l] + u16(1)
-		} else {
-			h.code[s] = u16(0)
-		}
-	}
-}
-
-fn (h &HuffEnc) build(maxbits int) {
-	for s in 0..h.n {
-		h.len[s] = u8(0)
-	}
-	m := h.sort_by_freq()
-	if m == 0 {
-		h.freq[0] = u32(1)
-		h.freq[1] = u32(1)
-		m = h.sort_by_freq()
-	}
-	if m == 1 {
-		s0 :: int(h.order[0])
-		h.len[s0] = u8(1)
-		other := if s0 == 0 { 1 } else { 0 }
-		h.len[other] = u8(1)
-		h.maxlen = 1
-		h.assign_codes()
-		return
-	}
-
-	for i in 0..m {
-		h.tfreq[i] = h.freq[int(h.order[i])]
-	}
-	nodes := m
-	leaf := 0
-	inode := m // first internal node
-	next_in := m // next internal node
-	for nodes < 2 * m - 1 {
-		// smallest
-		a := 0
-		if leaf < m && (next_in >= inode || h.tfreq[leaf] <= h.tfreq[next_in]) {
-			a = leaf
-			leaf++
-		} else {
-			a = next_in
-			next_in++
-		}
-		// second smallest
-		b := 0
-		if leaf < m && (next_in >= inode || h.tfreq[leaf] <= h.tfreq[next_in]) {
-			b = leaf
-			leaf++
-		} else {
-			b = next_in
-			next_in++
-		}
-		h.tfreq[inode] = h.tfreq[a] + h.tfreq[b]
-		h.tparent[a] = u16(inode)
-		h.tparent[b] = u16(inode)
-		inode++
-		nodes++
-	}
-	root :: inode - 1
-	h.tparent[root] = u16(root)
-
-	maxlen := 0
-	for i in 0..m {
-		d := 0
-		p := i
-		for p != root {
-			p = int(h.tparent[p])
-			d++
-		}
-		h.len[int(h.order[i])] = u8(d)
-		if d > maxlen {
-			maxlen = d
-		}
-	}
-	h.maxlen = maxlen
-	if maxlen > maxbits {
-		h.limit_lengths(m, maxbits)
-	}
-	h.assign_codes()
-}
-
-fn (h &HuffEnc) cost() u64 {
-	n := u64(0)
-	for s in 0..h.n {
-		if h.freq[s] != u32(0) {
-			n = n + u64(h.freq[s]) * u64(h.len[s])
-		}
-	}
-	return n
-}
 
 pub struct Deflater {
 	src          &io.Reader
@@ -280,9 +74,9 @@ pub struct Deflater {
 	sym_dist     &u16
 	sym_n        int
 
-	lit          &HuffEnc
-	dist         &HuffEnc
-	clen         &HuffEnc
+	lit          &huffman.Enc
+	dist         &huffman.Enc
+	clen         &huffman.Enc
 
 	rle_sym      &u8
 	rle_ext      &u8
@@ -323,6 +117,10 @@ pub fn new_deflater(dst &io.Writer, opts Options) !&Deflater {
 		|| rle_ext == nil {
 		return error('zip: cannot allocate the compression buffers', code: c_err_io)
 	}
+	// DEFLATE writes each code least significant bit first and has no "one symbol" block form
+	lit :: huffman.new_enc(c_max_symbols, reversed: true, allocator: alloc)!
+	dist :: huffman.new_enc(c_max_symbols, reversed: true, allocator: alloc)!
+	clen :: huffman.new_enc(c_max_symbols, reversed: true, allocator: alloc)!
 	return &Deflater{
 		src:          nil
 		src_at:       u64(0)
@@ -352,15 +150,9 @@ pub fn new_deflater(dst &io.Writer, opts Options) !&Deflater {
 		sym_lit:      sym_lit
 		sym_dist:     sym_dist
 		sym_n:        0
-		lit:          &HuffEnc{
-			@allocator: alloc
-		}
-		dist:         &HuffEnc{
-			@allocator: alloc
-		}
-		clen:         &HuffEnc{
-			@allocator: alloc
-		}
+		lit:          lit
+		dist:         dist
+		clen:         clen
 		rle_sym:      rle_sym
 		rle_ext:      rle_ext
 		rle_n:        0
@@ -459,15 +251,15 @@ pub fn (d &Deflater) free() {
 		d.rle_ext = nil
 	}
 	if d.lit != nil {
-		a.free(d.lit)
+		d.lit.free()
 		d.lit = nil
 	}
 	if d.dist != nil {
-		a.free(d.dist)
+		d.dist.free()
 		d.dist = nil
 	}
 	if d.clen != nil {
-		a.free(d.clen)
+		d.clen.free()
 		d.clen = nil
 	}
 	a.free(d)
@@ -809,14 +601,6 @@ fn clen_extra_bits(sym u8) int {
 	return 0
 }
 
-fn used_codes(h &HuffEnc, minimum int) int {
-	n := h.n
-	for n > minimum && h.len[n - 1] == u8(0) {
-		n--
-	}
-	return n
-}
-
 fn (d &Deflater) send_symbols() ! {
 	per_symbol :: 4 * c_put_bits_max_drain
 	for i in 0..d.sym_n {
@@ -972,8 +756,8 @@ fn (d &Deflater) flush_block(from int, len int, last bool) ! {
 
 	d.lit.build(c_max_bits)
 	d.dist.build(c_max_bits)
-	lit_codes :: used_codes(d.lit, 257)
-	dist_codes :: used_codes(d.dist, 1)
+	lit_codes :: d.lit.used_codes(257)
+	dist_codes :: d.dist.used_codes(1)
 	d.scan_tree(lit_codes, dist_codes)
 	d.clen.build(c_clen_max_bits)
 	clen_codes := c_num_clen_codes

@@ -70,7 +70,7 @@ fn inspect(archive []u8, al mem.Allocator, steps &Steps) ! {
 	for i in 0..r.len() {
 		e :: r.entry(i)!
 		kind :: if e.is_dir { 'dir ' } else { 'file' }
-		println('  ${kind} ${e.name} ${e.uncompressed_size} -> ${e.compressed_size} (${e.method_str()})')
+		println('  ${kind} ${e.name} ${e.uncompressed_size} -> ${e.compressed_size} (${e.method_name()})')
 	}
 
 	// Test all entries CRC-32 sums against the header

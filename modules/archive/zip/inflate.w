@@ -4,6 +4,17 @@ $import io
 
 $import mem
 $import hash.crc
+$import compress.huffman
+
+// c_fast_bits is the width of the direct Huffman lookup table (`1 << c_fast_bits` entries).
+//
+// 9 covers the literal/length code a balanced tree produces and keeps the table at 512 `u16`s.
+c_fast_bits :: 9
+
+c_max_bits :: 15
+
+// c_max_symbols is the largest alphabet in the format (literal/length has 288 codes).
+c_max_symbols :: 288
 
 pub c_window_size :: 32768
 
@@ -80,107 +91,6 @@ pub c_dist_extra :: [30]u8{
 	6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13,
 }
 
-// Huff represents a *decoded* Huffman tree
-struct Huff {
-	count  [16]u16
-	symbol [c_max_symbols]u16
-	fast   [c_fast_size]u16
-	maxlen int
-}
-
-// c_fast_sym_mask extracts the symbol from a `Huff.fast` entry
-c_fast_sym_mask :: u16((1 << c_fast_bits) - 1)
-
-// reverse_bits returns the low `n` bits of `v`, reversed.
-fn reverse_bits(v int, n int) int {
-	r := 0
-	x := v
-	for _ in 0..n {
-		r = (r << 1) | (x & 1)
-		x = x >> 1
-	}
-	return r
-}
-
-fn (h &Huff) build(lengths &u8, n int) ! {
-	for i in 0..16 {
-		h.count[i] = u16(0)
-	}
-	for s in 0..n {
-		h.count[int(lengths[s])] = h.count[int(lengths[s])] + u16(1)
-	}
-	if int(h.count[0]) == n {
-		// No codes at all. Legal for a distance tree in a literals-only stream.
-		h.maxlen = 0
-		for i in 0..c_fast_size {
-			h.fast[i] = u16(0)
-		}
-		return
-	}
-
-	// Reject over-subscribed trees, and remember whether the tree is complete.
-	left := 1
-	for l in 1..16 {
-		left = left << 1
-		left = left - int(h.count[l])
-		if left < 0 {
-			return error('zip: over-subscribed Huffman tree in the compressed data', code: c_err_bad_format)
-		}
-	}
-
-	// Canonical ordering: `offs[l]` is where the first symbol of length `l` goes in `symbol`.
-	offs := [16]u16{}
-	offs[1] = u16(0)
-	for l in 1..15 {
-		offs[l + 1] = offs[l] + h.count[l]
-	}
-	maxlen := 0
-	for s in 0..n {
-		l :: int(lengths[s])
-		if l != 0 {
-			h.symbol[int(offs[l])] = u16(s)
-			offs[l] = offs[l] + u16(1)
-			if l > maxlen {
-				maxlen = l
-			}
-		}
-	}
-	h.maxlen = maxlen
-
-	// A single-code tree is only valid for distances; `left == 1` then. Anything else incomplete
-	// is corrupt.
-	total := n - int(h.count[0])
-	if left > 0 && total != 1 {
-		return error('zip: incomplete Huffman tree in the compressed data', code: c_err_bad_format)
-	}
-
-	for i in 0..c_fast_size {
-		h.fast[i] = u16(0)
-	}
-	code := 0
-	idx := 0
-	for l in 1..16 {
-		cnt :: int(h.count[l])
-		for _ in 0..cnt {
-			sym :: h.symbol[idx]
-			idx++
-			if l <= c_fast_bits {
-				rev :: reverse_bits(code, l)
-				step :: 1 << l
-				packed :: u16((l << c_fast_bits)) | sym
-				j := rev
-				for j < c_fast_size {
-					h.fast[j] = packed
-					j = j + step
-				}
-			}
-			code++
-		}
-		code = code << 1
-	}
-	return
-}
-
 pub struct Inflater {
 	src       &io.Reader
 	src_at    u64 // next byte to read from `src`
@@ -201,8 +111,8 @@ pub struct Inflater {
 
 	dst       &io.Writer
 
-	lit       &Huff
-	dist      &Huff
+	lit       &huffman.Decode
+	dist      &huffman.Decode
 
 	crc       u32
 	total_in  u64 // compressed bytes processed
@@ -233,12 +143,9 @@ pub fn new_inflater(src &io.Reader, dst &io.Writer, opts Options) !&Inflater {
 		}
 		return error('zip: cannot allocate the decompression buffers', code: c_err_io)
 	}
-	lit := &Huff{
-		@allocator: alloc
-	}
-	dist := &Huff{
-		@allocator: alloc
-	}
+	// DEFLATE writes each code least significant bit first, hence `reversed`
+	lit :: huffman.new_decode(c_max_symbols, c_fast_bits, true, alloc)!
+	dist :: huffman.new_decode(c_max_symbols, c_fast_bits, true, alloc)!
 	return &Inflater{
 		src:        src
 		src_at:     u64(0)
@@ -329,11 +236,11 @@ pub fn (z &Inflater) free() {
 		z.out = nil
 	}
 	if z.lit != nil {
-		z.allocator.free(z.lit)
+		z.lit.free()
 		z.lit = nil
 	}
 	if z.dist != nil {
-		z.allocator.free(z.dist)
+		z.dist.free()
 		z.dist = nil
 	}
 	z.allocator.free(z)
@@ -399,17 +306,17 @@ fn (z &Inflater) bits(n int) !int {
 }
 
 // decode reads one Huffman symbol from the stream.
-fn (z &Inflater) decode(h &Huff) !int {
+fn (z &Inflater) decode(h &huffman.Decode) !int {
 	if z.bitcnt < c_max_bits {
 		z.refill()!
 	}
-	if z.bitcnt >= c_fast_bits {
-		e :: h.fast[int(z.bitbuf & u64(c_fast_size - 1))]
+	if z.bitcnt >= h.fast_bits {
+		e :: h.fast[int(z.bitbuf & u64(h.fast_size - 1))]
 		if e != u16(0) {
-			l :: int(e >> c_fast_bits)
+			l :: int(e) >> h.fast_bits
 			z.bitbuf = z.bitbuf >> u64(l)
 			z.bitcnt = z.bitcnt - l
-			return int(e & c_fast_sym_mask)
+			return int(e & h.fast_mask)
 		}
 	}
 

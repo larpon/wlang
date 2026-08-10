@@ -103,7 +103,7 @@ fn unsupported(good []u8, al mem.Allocator) ! {
 	r := zip.new_bytes_reader(odd, allocator: al)!
 	e :: r.entry(0)!
 	assert e.method == u16(14)
-	assert e.method_str() == 'lzma'
+	assert e.method_name() == 'lzma'
 	assert test_code(r, 0) == zip.c_err_unsupported
 	r.free()
 	odd.free()

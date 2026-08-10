@@ -2,9 +2,9 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import io
 
-$import mem
 $import hash.crc
 $import os
+$import archive.member
 
 // data_offset returns where `e`'s compressed bytes start.
 fn (r &Reader) data_offset(e Entry) !u64 {
@@ -211,53 +211,6 @@ pub fn is_safe_path(name string) bool {
 	return true
 }
 
-// parent_of returns the directory part of `path`, or an empty string if none.
-fn parent_of(path string, a mem.Allocator) string {
-	n :: int(path.len)
-	p :: &u8(path.str)
-	cut := -1
-	for i in 0..n {
-		if p[i] == c_slash || p[i] == c_backslash {
-			cut = i
-		}
-	}
-	if cut <= 0 {
-		return str_empty(a)
-	}
-	return str_from(p, cut, a)
-}
-
-// join_path returns `dir + "/" + name`, allocated via `a`.
-fn join_path(dir string, name string, a mem.Allocator) string {
-	dn :: int(dir.len)
-	nn :: int(name.len)
-	// Do not double separator
-	sep := 1
-	if dn > 0 {
-		last :: (&u8(dir.str))[dn - 1]
-		if last == c_slash || last == c_backslash {
-			sep = 0
-		}
-	}
-	if dn == 0 {
-		return str_from(&u8(name.str), nn, a)
-	}
-	total :: dn + sep + nn
-	buf := &u8(a.alloc(u64(total + 1)))
-	mem.memcpy(buf, dir.str, isize(dn))
-	if sep == 1 {
-		buf[dn] = c_slash
-	}
-	if nn > 0 {
-		mem.memcpy(buf + (dn + sep), name.str, isize(nn))
-	}
-	buf[total] = 0
-	return string{
-		str: buf
-		len: u32(total)
-	}
-}
-
 // extract_all writes all entries into `dir`, creating subdirectories as needed.
 pub fn (r &Reader) extract_all(dir string) !int {
 	written := 0
@@ -275,7 +228,7 @@ pub fn (r &Reader) extract_all(dir string) !int {
 
 // extract_one writes entry `i` into `dir` and returns `true` if a file was written.
 fn (r &Reader) extract_one(i int, e Entry, dir string) !bool {
-	target :: join_path(dir, e.name, r.allocator)
+	target :: member.join(dir, e.name, r.allocator)
 	defer {
 		r.allocator.free(target.str)
 	}
@@ -285,7 +238,7 @@ fn (r &Reader) extract_one(i int, e Entry, dir string) !bool {
 		}
 		return false
 	}
-	parent :: parent_of(target, r.allocator)
+	parent :: member.parent(target, r.allocator)
 	defer {
 		r.allocator.free(parent.str)
 	}
