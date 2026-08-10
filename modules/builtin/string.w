@@ -132,6 +132,139 @@ pub fn (s string) ends_with(suffix string) bool {
 	return true
 }
 
+pub enum TrimMode {
+	trim_left
+	trim_right
+	trim_both
+}
+
+// is_pure_ascii returns `true` if `s` contain only ASCII characters.
+pub fn (s string) is_pure_ascii() bool {
+	for i := 0; i < int(s.len); i++ {
+		if s.str[i] >= u8(0x80) {
+			return false
+		}
+	}
+	return true
+}
+
+// trim_chars trims the bytes of `cutset` off `mode` end(s).
+fn (s string) trim_chars(cutset string, mode TrimMode, a mem.Allocator) string {
+	cn :: int(cutset.len)
+	pos_left := 0
+	pos_right := int(s.len) - 1
+	cs_match := true
+	for pos_left <= int(s.len) && pos_right >= -1 && cs_match {
+		cs_match = false
+		if mode == TrimMode.trim_left || mode == TrimMode.trim_both {
+			for i := 0; i < cn; i++ {
+				if s.str[pos_left] == cutset.str[i] {
+					pos_left = pos_left + 1
+					cs_match = true
+					break
+				}
+			}
+		}
+		if mode == TrimMode.trim_right || mode == TrimMode.trim_both {
+			for i := 0; i < cn; i++ {
+				if s.str[pos_right] == cutset.str[i] {
+					pos_right = pos_right - 1
+					cs_match = true
+					break
+				}
+			}
+		}
+		if pos_left > pos_right {
+			return s.substr(0, 0, a)
+		}
+	}
+	return s.substr(pos_left, pos_right + 1, a)
+}
+
+// __cutset_has_rune returns `true` if `cutset` contains rune `c`.
+fn __cutset_has_rune(cutset string, c u32) bool {
+	off := 0
+	n :: int(cutset.len)
+	for off < n {
+		clen :: __utf8_char_len(cutset.str[off])
+		if __utf8_decode(cutset.str, off, clen) == c {
+			return true
+		}
+		off = off + clen
+	}
+	return false
+}
+
+// __rune_start returns the offset of the first byte of the rune ending at `end`, at or after `from`.
+fn __rune_start(s string, from int, end int) int {
+	st := end - 1
+	for st > from && (s.str[st] & u8(0xC0)) == u8(0x80) {
+		st = st - 1
+	}
+	return st
+}
+
+// trim_runes trims runes in `cutset` off `mode` end(s).
+fn (s string) trim_runes(cutset string, mode TrimMode, a mem.Allocator) string {
+	left := 0
+	right := int(s.len)
+	cs_match := true
+	for left < right && cs_match {
+		cs_match = false
+		if mode == TrimMode.trim_left || mode == TrimMode.trim_both {
+			clen :: __utf8_char_len(s.str[left])
+			if __cutset_has_rune(cutset, __utf8_decode(s.str, left, clen)) {
+				left = left + clen
+				cs_match = true
+			}
+		}
+		if (mode == TrimMode.trim_right || mode == TrimMode.trim_both) && left < right {
+			st :: __rune_start(s, left, right)
+			if __cutset_has_rune(cutset, __utf8_decode(s.str, st, __utf8_char_len(s.str[st]))) {
+				right = st
+				cs_match = true
+			}
+		}
+	}
+	return s.substr(left, right, a)
+}
+
+// trim trims any of the characters given in `cutset` from the start and end of `s`.
+// Example: `assert ' ffHello W ffff'.trim(' f', a) == 'Hello W'`
+pub fn (s string) trim(cutset string, a mem.Allocator) string {
+	if s.len == 0 || cutset.len == 0 {
+		return s.clone(a)
+	}
+	if cutset.is_pure_ascii() {
+		return s.trim_chars(cutset, TrimMode.trim_both, a)
+	}
+	return s.trim_runes(cutset, TrimMode.trim_both, a)
+}
+
+// trim_left trims any of the characters given in `cutset` from the left of `s`.
+// Example: `assert 'd Hello W developer'.trim_left(' d', a) == 'Hello W developer'`
+pub fn (s string) trim_left(cutset string, a mem.Allocator) string {
+	if s.len == 0 || cutset.len == 0 {
+		return s.clone(a)
+	}
+	if cutset.is_pure_ascii() {
+		return s.trim_chars(cutset, TrimMode.trim_left, a)
+	}
+	return s.trim_runes(cutset, TrimMode.trim_left, a)
+}
+
+// trim_right trims any of the characters given in `cutset` from the right of `s`.
+// Example: `assert ' Hello W d'.trim_right(' d', a) == ' Hello W'`
+pub fn (s string) trim_right(cutset string, a mem.Allocator) string {
+	if s.len == 0 || cutset.len == 0 {
+		return s.clone(a)
+	}
+	if cutset.is_pure_ascii() {
+		return s.trim_chars(cutset, TrimMode.trim_right, a)
+	}
+	return s.trim_runes(cutset, TrimMode.trim_right, a)
+}
+
 // clone returns a heap copy of `s`.
 pub fn (s string) clone(a mem.Allocator) string {
 	n := int(s.len)
