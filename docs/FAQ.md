@@ -6,6 +6,18 @@ A: This project is the implementation of the W programming language (W files end
    W was born from a complete [Monkey programming language](https://monkeylang.org/) (monkeylang) implementation,
    that, at some point, transformed into what it is today. W's syntax is inspired by Jai, V and Go.
 
+Q: Is W just V with allocators?
+A: Not quite. W is in many ways inspired by V, but have more differences to V than what first meets the eye:
+   * W has no `module` keyword
+   * W can `$run` W code at compile time (like Jai, but using a software VM inspired by monkeylang)
+   * W can `$load` and inject W `$code` at compile time
+   * W is meant for manual memory management and ship no garbage collector per default (one can be
+     hooked up easily) except for a small one in the bytecode VM that is only there to keep track
+     of heaped references that the stack would normally do automatically in a C program.
+   * W has a smaller (and slowly differing) standard library
+   * W is more focused on game development
+   * W does not promise anything. It is a hobby project made for the joy of programming.
+
 Q: How do I write nice W code?
 A: Here is a few guidelines:
    * Use `defer`. Especially when allocating memory that can be freed in the same scope.
