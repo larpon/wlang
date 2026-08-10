@@ -2,6 +2,8 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import mem
 
+$load './calendar.w'
+
 libc :: $system_library 'libc'
 $c libc {
 	#include <time.h>
