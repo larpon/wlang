@@ -239,7 +239,12 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 					c.emit_constant(parse_integer_literal(c.memory(), expr.value))
 				}
 				.float {
-					c.emit_constant(expr.value.f64())
+					if expr.type == .f32 {
+						c.emit_constant(f32(expr.value.f64()))
+					} else {
+						// `.unknown` ... default to `f64`
+						c.emit_constant(expr.value.f64())
+					}
 				}
 				.string {
 					c.emit_constant(c.memory().w_string_value(expr.value))

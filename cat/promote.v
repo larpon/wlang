@@ -2,19 +2,60 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 module cat
 
+import w
 import w.ast
 import w.facts as _ { ScopeKey }
 import w.types
 
-fn (mut c Cat) promote_untyped_int_to_float(mut code_ast ast.AST, expr_id ast.ExprId, target types.Type) {
+// fit_literals_to_target fit a number literal `expr_id` into `target` resolving their final type.
+//
+// Number literals like `1.5` and `1` is untyped until they "fit" into e.g. a variable or argument.
+// So this type-"fit" help all backends figure out what to do with the literal.
+fn (mut c Cat) fit_literals_to_target(mut code_ast ast.AST, expr_id ast.ExprId, target types.Type) {
 	if expr_id == ast.c_nothing {
 		return
 	}
 	prim := target.primitive() or { return }
-	if prim != .f32 && prim != .f64 {
+	if !w.is_number_kind(prim) {
 		return
 	}
-	c.make_int_literals_float(mut code_ast, expr_id)
+	if prim == .f32 || prim == .f64 {
+		c.make_int_literals_float(mut code_ast, expr_id)
+	}
+	c.set_literal_type(mut code_ast, expr_id, prim)
+}
+
+// set_literal_type sets `prim` as type for number literal `expr_id`.
+fn (c &Cat) set_literal_type(mut code_ast ast.AST, expr_id ast.ExprId, prim w.Type) {
+	if expr_id == ast.c_nothing {
+		return
+	}
+	expr := code_ast.expr(expr_id)
+	match expr {
+		ast.BasicLitExpr {
+			if expr.kind == .float || expr.kind == .integer {
+				code_ast.set_expr(expr_id, ast.BasicLitExpr{
+					...expr
+					type: prim
+				})
+			}
+		}
+		ast.GroupExpr {
+			c.set_literal_type(mut code_ast, expr.expr, prim)
+		}
+		ast.PrefixExpr {
+			if expr.operator.kind in [.dash, .plus]! {
+				c.set_literal_type(mut code_ast, expr.right, prim)
+			}
+		}
+		ast.InfixExpr {
+			if expr.operator.kind in [.plus, .dash, .star, .slash, .mod]! {
+				c.set_literal_type(mut code_ast, expr.left, prim)
+				c.set_literal_type(mut code_ast, expr.right, prim)
+			}
+		}
+		else {}
+	}
 }
 
 fn (mut c Cat) make_int_literals_float(mut code_ast ast.AST, expr_id ast.ExprId) {
@@ -49,7 +90,7 @@ fn (mut c Cat) make_int_literals_float(mut code_ast ast.AST, expr_id ast.ExprId)
 	}
 }
 
-fn (mut c Cat) promote_float_call_args(mut code_ast ast.AST, expr ast.CallExpr) {
+fn (mut c Cat) fit_call_arg_literals(mut code_ast ast.AST, expr ast.CallExpr) {
 	fn_type := c.resolve_call_fn_type(code_ast, expr) or { return }
 	key := ScopeKey.from_id(expr.scope_id)
 	for arg_idx, arg_id in expr.args {
@@ -57,11 +98,11 @@ fn (mut c Cat) promote_float_call_args(mut code_ast ast.AST, expr ast.CallExpr) 
 			break
 		}
 		param_type := c.facts.resolve_type(fn_type.params[arg_idx].type, key)
-		c.promote_untyped_int_to_float(mut code_ast, arg_id, param_type)
+		c.fit_literals_to_target(mut code_ast, arg_id, param_type)
 	}
 }
 
-fn (mut c Cat) promote_float_init_fields(mut code_ast ast.AST, expr ast.UnionOrStructInitExpr) {
+fn (mut c Cat) fit_init_field_literals(mut code_ast ast.AST, expr ast.UnionOrStructInitExpr) {
 	key := ScopeKey.from_id(expr.origin_scope_id)
 	type_opt, _ := c.facts.find_type(expr.type_ident, key)
 	t := type_opt or { return }
@@ -89,7 +130,7 @@ fn (mut c Cat) promote_float_init_fields(mut code_ast ast.AST, expr ast.UnionOrS
 				continue
 			}
 		}
-		c.promote_untyped_int_to_float(mut code_ast, kv.value, c.facts.resolve_type(field_type,
+		c.fit_literals_to_target(mut code_ast, kv.value, c.facts.resolve_type(field_type,
 			key))
 	}
 }

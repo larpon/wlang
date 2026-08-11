@@ -419,6 +419,11 @@ fn (c &Cat) check_return_stmt(mut code_ast ast.AST, stmt ast.ReturnStmt) {
 			expected
 		}
 	}
+	if prim := target.primitive() {
+		if w.is_number_kind(prim) {
+			c.set_literal_type(mut code_ast, stmt.expr, prim)
+		}
+	}
 	if actual is types.Deferred {
 		return
 	}

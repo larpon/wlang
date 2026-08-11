@@ -544,7 +544,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 				)
 			}
 			c.check_expr(mut code_ast, expr.callee)
-			c.promote_float_call_args(mut code_ast, expr)
+			c.fit_call_arg_literals(mut code_ast, expr)
 			c.check_call_arity(mut code_ast, expr)
 			c.check_call_arg_literals(mut code_ast, expr)
 			c.check_call_arg_types(mut code_ast, expr)
@@ -911,6 +911,7 @@ fn (mut c Cat) check_assign_types(mut code_ast ast.AST, expr ast.AssignExpr) {
 		return
 	}
 	expected := c.infer_type(code_ast, left) or { return }
+	c.fit_literals_to_target(mut code_ast, expr.right, expected)
 	actual := c.infer_type(code_ast, code_ast.expr(expr.right)) or { return }
 	if actual.can_be_assigned_to(expected) || actual.can_be_promoted_to(expected) {
 		return
@@ -982,7 +983,7 @@ fn (mut c Cat) check_decl_stmt(mut code_ast ast.AST, stmt ast.DeclStmt) {
 	decl_key := ScopeKey.from_id(stmt.scope_id)
 	decl_var_opt, _ := c.facts.find_var(stmt.ident, decl_key)
 	if decl_var := decl_var_opt {
-		c.promote_untyped_int_to_float(mut code_ast, stmt.value, c.facts.resolve_type(decl_var.type,
+		c.fit_literals_to_target(mut code_ast, stmt.value, c.facts.resolve_type(decl_var.type,
 			decl_key))
 	}
 	c.check_decl_hint_type(mut code_ast, stmt)
@@ -1164,7 +1165,7 @@ fn stmt_ends_with_return(code_ast &ast.AST, stmt ast.Stmt) bool {
 fn (mut c Cat) check_union_or_struct_init(mut code_ast ast.AST, expr ast.UnionOrStructInitExpr, in_heap_init bool) {
 	c.check_init_at_fields(mut code_ast, expr, in_heap_init)
 	c.check_union_or_struct_init_fields(mut code_ast, expr)
-	c.promote_float_init_fields(mut code_ast, expr)
+	c.fit_init_field_literals(mut code_ast, expr)
 	c.check_init_field_literals(mut code_ast, expr)
 	for kv in expr.fields {
 		if code_ast.expr(kv.key) is ast.IdentExpr {

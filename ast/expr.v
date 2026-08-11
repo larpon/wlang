@@ -521,6 +521,7 @@ pub mut:
 	pos   w.Pos
 	kind  BasicLitKind
 	value string
+	type  w.Type // NOTE: the final, CAT resolved, type
 	// fields for strings and C strings
 	raw   string // as written in source (between the delimiters) for `.fmt` parser mode
 	delim string  = "'"

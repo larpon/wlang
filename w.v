@@ -336,6 +336,11 @@ pub fn is_float_kind(t Type) bool {
 	}
 }
 
+// is_number_kind returns `true` if `t` is a typed or untyped integer or float.
+pub fn is_number_kind(t Type) bool {
+	return is_integer_kind(t) || is_float_kind(t)
+}
+
 // is_bool_kind returns `true` if `t` is a typed or untyped bool.
 pub fn is_bool_kind(t Type) bool {
 	return t == .bool || t == .untyped_bool
