@@ -9,10 +9,25 @@ import w.token { Token }
 import w.types
 import w.bytecode as bc
 
-// parse_integer_literal returns the smallest `bc.Value` variant that fits `s`.
-// A leading `-` is accepted for negative values.
-fn parse_integer_literal(m &Memory, s string) bc.Value {
+// parse_integer_literal returns `s` as `bc.Value` of type `target`.
+// NOTE: `s` may contain leading `-` for negative values...
+fn parse_integer_literal(m &Memory, s string, target w.Type) bc.Value {
 	_, u, negative := w.parse_integer_literal(s) or { return m.make_value(int(0)) }
+	signed := if negative { -i64(u) } else { i64(u) }
+	match target {
+		.i8 { return m.make_value(i8(signed)) }
+		.i16 { return m.make_value(i16(signed)) }
+		.i32 { return m.make_value(i32(signed)) }
+		.int { return m.make_value(int(signed)) }
+		.i64 { return m.make_value(signed) }
+		.isize { return m.make_value(isize(signed)) }
+		.u8 { return m.make_value(u8(u)) }
+		.u16 { return m.make_value(u16(u)) }
+		.u32 { return m.make_value(u32(u)) }
+		.u64 { return m.make_value(u) }
+		.usize { return m.make_value(usize(u)) }
+		else {}
+	}
 	if negative {
 		if u <= u64(w.c_i32_max) + 1 {
 			return m.make_value(int(-i64(u)))
@@ -236,7 +251,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 		ast.BasicLitExpr {
 			match expr.kind {
 				.integer {
-					c.emit_constant(parse_integer_literal(c.memory(), expr.value))
+					c.emit_constant(parse_integer_literal(c.memory(), expr.value, expr.type))
 				}
 				.float {
 					if expr.type == .f32 {

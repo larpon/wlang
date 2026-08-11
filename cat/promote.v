@@ -48,12 +48,6 @@ fn (c &Cat) set_literal_type(mut code_ast ast.AST, expr_id ast.ExprId, prim w.Ty
 				c.set_literal_type(mut code_ast, expr.right, prim)
 			}
 		}
-		ast.InfixExpr {
-			if expr.operator.kind in [.plus, .dash, .star, .slash, .mod]! {
-				c.set_literal_type(mut code_ast, expr.left, prim)
-				c.set_literal_type(mut code_ast, expr.right, prim)
-			}
-		}
 		else {}
 	}
 }
