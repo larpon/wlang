@@ -24,14 +24,12 @@ A: Here is a few guidelines:
    * Method receivers should almost always (99.99% of all cases) be references / `&` which are faster.
      Even if nothing in the method body *mutate* the receiver.
    * Do not leak string interpolation and error strings. If you interpolate, make sure you use an
-     allocator mechanism for it that fit the system/module you are writing `''`.
-   * Prefer short sparse comments. Only document if the code needs a *why*, not a *what*.
-   * Follow W comment and code style guidelines:
+     allocator mechanism for it that fit the system/module you are writing `'${interp}'@(<allocator>)` or `'${interp}'@temp`.
+   * Prefer short, sparse, comments. Only document if the code needs a *why*, not a *what*.
+   * W comment and code style guidelines:
      - W doc strings
        - Do not over-comment, keep comments small (max 2 lines, prefer 1 line) and to the point.
-         Follow W's existing doc string format.
-       - If a function/method or field is a `bool` often it makes sense to use prefix names like:
-       `is_`, `has_`.
+       - If a function/method or field is a `bool` often it makes sense to use prefix names like: `is_`, `has_`.
        - Prefer `// x returns ...` instead of `// x reports ...` in functions/methods like `fn x() bool`
        - Prefer `// x checks ...`, `// x saves ...` style comments for functions like `fn check_x()`, `fn save_x`.
        - Use "`" around valid W code constructs or valid W identifers e.g.: `true`, `x :: 10`.
@@ -39,6 +37,6 @@ A: Here is a few guidelines:
        - Constants are prefixed with `c_` (e.g., `c_frames_max`, `c_main_fn_ident`)
        - Constructors are named `make()` (value / stack-allocated) or `new()` (heap-allocated)
    * Manual memory management ergonomics are important to *users* of your code.
-   * Comments like "// -----------" for e.g. "header" sections are annoying and noise.
-   * Naming things is hard. Try hard to name things so everyone understand role, meaning and intentions.
-   * `__` prefixes is *meh*. Use W's `pub fn` for public and `fn` for private.
+   * Comments like "// -----------" for e.g. "header" sections are annoying and just noise.
+   * Naming things is hard. Try hard to name things so everyone understand the role, meaning and intentions.
+   * `__` prefixes is often *meh*. Use W's `pub fn` for public and `fn` for private.
