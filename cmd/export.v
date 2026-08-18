@@ -333,7 +333,8 @@ fn main() {
 
 	mut v_cmd := 'v -gc ' + opt.gc
 	if opt.prod {
-		v_cmd += ' -prod'
+		// NOTE: `-fno-strict-aliasing` is needed for never versions of gcc and clang for V `-prod` (implicit `-O3 -flto`)
+		v_cmd += ' -prod -cflags "-fno-strict-aliasing"'
 	}
 	if opt.cflags != '' {
 		v_cmd += ' -cflags ' + os.quoted_path(opt.cflags)
