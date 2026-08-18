@@ -115,7 +115,7 @@ fn (r &Reader) read_headers() ! {
 
 	at := u64(c_info_header_size)
 	group := 0
-	// Members of a group are held back until the one carrying the stream turns up
+	// Members of a group are held back until the one that has the stream turns up
 	group_first := 0
 	group_bytes := u64(0)
 	for at + u64(c_entry_header_size) <= total {

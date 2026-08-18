@@ -1,0 +1,234 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+module cat
+
+import os
+import w
+import w.ast
+import w.vm
+import w.types
+import w.bytecode as bc
+import w.cgen
+import w.facts as _ { ScopeKey }
+
+struct ComptimeValue {
+	text  string   // literal value
+	elems []string // for fixed-size array results
+}
+
+@[params]
+struct ComptimeExecConfig {
+	label        string
+	name         string // name of the temporary function/closure
+	result_type  types.Type
+	compile_hint string // appended to compilation failure errors
+}
+
+const c_comptime_c_unsupported = 420
+
+// comptime_exec compile and executes `code_ast` with the comptime backend, and return the result.
+// NOTE: Currently the C comptime backend *compile* failures will silently fall back to the VM comptime backend.
+fn (mut c Cat) comptime_exec(mut code_ast ast.AST, config ComptimeExecConfig) !ComptimeValue {
+	if c.comptime_backend == .c {
+		return c.comptime_exec_c(mut code_ast, config) or {
+			if err.code() != c_comptime_c_unsupported {
+				return err
+			}
+			$if trace_comptime ? {
+				eprintln('${c.wtrace.indent('>')} cat ${@FN} C backend fallback to VM: ${err.msg()}')
+			}
+			eprintln('NOTE: C comptime backend compile failed, falling back to VM comptime backend...')
+			c.comptime_exec_vm(mut code_ast, config)!
+		}
+	}
+	return c.comptime_exec_vm(mut code_ast, config)!
+}
+
+// comptime_exec_vm compiles `code_ast` to bytecode and runs it in a temporary comptime VM.
+fn (mut c Cat) comptime_exec_vm(mut code_ast ast.AST, config ComptimeExecConfig) !ComptimeValue {
+	wtrace := c.wtrace.bump_level()
+	memory := &vm.Memory{}
+	mut nc := vm.make_compiler(vm.CompilerConfig{
+		wtrace: wtrace
+		facts:  c.facts
+		memory: memory
+		mode:   .comptime
+	})
+	nc.init(.script)
+	nc.compile(code_ast)!
+	if nc.errors.len > 0 {
+		first := nc.errors[0]
+		nc.shutdown()
+		return error('(${@FILE_LINE}) comptime (${config.label}) compilation failed: ${first.text}${config.compile_hint}')
+	}
+	closure := bc.Closure{
+		fun: bc.Fn{
+			arity:      0
+			chunk:      nc.chunk()
+			name:       config.name
+			num_locals: nc.get_peak_symbol_definitions()
+		}
+	}
+	nc.shutdown()
+	mut v := vm.make(wtrace: wtrace, facts: c.facts, memory: memory)
+	defer {
+		v.shutdown()
+	}
+	v.run(closure) or {
+		return error('(${@FILE_LINE}) comptime (${config.label}) execution of "${closure.fun.name}" failed: ${err.msg()}')
+	}
+	return comptime_value_from(v.stack_last_popped(), config)
+}
+
+// comptime_exec_c transpiles `code_ast` to C, builds a binary and runs it. The result value is read back from a result file written by the generated `main`.
+fn (mut c Cat) comptime_exec_c(mut code_ast ast.AST, config ComptimeExecConfig) !ComptimeValue {
+	base := 'w_comptime_${c.comptime_c_runs}'
+	c.comptime_c_runs++
+	result_path := os.join_path(os.temp_dir(), 'w-cgen', '${base}_${os.getpid()}.result')
+	res := cgen.transpile(mut code_ast, c.facts,
+		comptime_result: cgen.ComptimeResult{
+			type: config.result_type
+			path: result_path
+		}
+	)
+	bin_path := cgen.build(res, base: base) or {
+		return error_with_code('(${@FILE_LINE}) comptime (${config.label}) compilation failed: ${err.msg()}${config.compile_hint}',
+			c_comptime_c_unsupported)
+	}
+	defer {
+		os.rm(bin_path) or {}
+		os.rm(result_path) or {}
+	}
+	ret := os.system(bin_path)
+	if ret != 0 {
+		return error('(${@FILE_LINE}) comptime (${config.label}) execution of "${config.name}" failed with exit code ${ret}')
+	}
+	bytes := os.read_bytes(result_path) or {
+		return error('(${@FILE_LINE}) comptime (${config.label}) execution of "${config.name}" left no result')
+	}
+	text := bytes.bytestr()
+	if config.result_type is types.FixedArray {
+		mut elems := []string{}
+		if text.len > 0 {
+			elems = text.trim_string_right('\n').split('\n')
+		}
+		return ComptimeValue{
+			elems: elems
+		}
+	}
+	return ComptimeValue{
+		text: text
+	}
+}
+
+// comptime_value_from converts the VM `value` into a (literal) `ComptimeValue`.
+fn comptime_value_from(value bc.Value, config ComptimeExecConfig) !ComptimeValue {
+	result_type := config.result_type
+	match result_type {
+		types.String {
+			return ComptimeValue{
+				text: value.string()
+			}
+		}
+		types.FixedArray {
+			if value.type != .fixed_array {
+				return error('(${@FILE_LINE}) expected a fixed-size array value, got "${value.type_name()}"')
+			}
+			prim := result_type.value_type as types.Primitive
+			elements := value.as_fixed_array().elements
+			mut elems := []string{cap: elements.len}
+			for element in elements {
+				elems << comptime_prim_text(prim, element, config.label)!
+			}
+			return ComptimeValue{
+				elems: elems
+			}
+		}
+		types.Primitive {
+			return ComptimeValue{
+				text: comptime_prim_text(result_type, value, config.label)!
+			}
+		}
+		else {
+			return error('(${@FILE_LINE}) unsupported comptime result type "${result_type.ident()}"')
+		}
+	}
+}
+
+// comptime_prim_text converts `value` of `prim` to a string literal.
+fn comptime_prim_text(prim types.Primitive, value bc.Value, label string) !string {
+	rt := prim.type
+	if w.is_bool_kind(rt) {
+		if value.type != .bool {
+			return error('(${@FILE_LINE}) resulting value of comptime ${label} is not a bool, got ${value.type_name()}: ${value.literal()}')
+		}
+		return value.as_bool().str()
+	}
+	if w.is_float_kind(rt) || w.is_integer_kind(rt) {
+		return value.literal()
+	}
+	return error('(${@FILE_LINE}) unsupported comptime result type "${prim.ident()}"')
+}
+
+fn comptime_literal_to_basic_lit(mut code_ast ast.AST, prim types.Primitive, text string, pos w.Pos) !ast.ExprId {
+	rt := prim.type
+	kind := if w.is_float_kind(rt) {
+		ast.BasicLitKind.float
+	} else if w.is_integer_kind(rt) {
+		ast.BasicLitKind.integer
+	} else if w.is_bool_kind(rt) {
+		ast.BasicLitKind.bool
+	} else {
+		return error('(${@FILE_LINE}) unsupported comptime result type "${prim.ident()}"')
+	}
+	return code_ast.make_expr(ast.BasicLitExpr{
+		pos:   pos
+		kind:  kind
+		value: text
+	})
+}
+
+fn (mut c Cat) comptime_fixed_array_result_type(fa types.FixedArray, key ScopeKey) !types.Type {
+	if fa.refs > 0 {
+		return error('(${@FILE_LINE}) "${fa.ident()}" is a reference')
+	}
+	elem_type := c.facts.resolve_type(c.resolve_type(fa.value_type, key), key,
+		ptr:   false
+		alias: true
+	)
+	if elem_type !is types.Primitive {
+		return error('(${@FILE_LINE}) element type "${elem_type.ident()}" is not a primitive')
+	}
+	return types.Type(types.FixedArray{
+		value_type: elem_type
+		len:        fa.len
+	})
+}
+
+fn comptime_fixed_array_lit(mut code_ast ast.AST, fa types.FixedArray, elems []string, pos w.Pos) !(ast.ExprId, types.FixedArray) {
+	if fa.len >= 0 && elems.len != fa.len {
+		return error('(${@FILE_LINE}) "${fa.ident()}" got ${elems.len} elements')
+	}
+	prim := fa.value_type as types.Primitive
+	mut exprs := []ast.ExprId{cap: elems.len}
+	for elem in elems {
+		exprs << comptime_literal_to_basic_lit(mut code_ast, prim, elem, pos)!
+	}
+	// `len` is known
+	out := types.FixedArray{
+		value_type: fa.value_type
+		len:        elems.len
+	}
+	lit := code_ast.make_expr(ast.ArrayInitExpr{
+		pos:      pos
+		type:     types.Type(out)
+		exprs:    exprs
+		len:      code_ast.make_expr(ast.BasicLitExpr{
+			pos:   pos
+			kind:  .integer
+			value: '${elems.len}'
+		})
+		is_fixed: true
+	})
+	return lit, out
+}

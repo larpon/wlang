@@ -20,11 +20,12 @@ $if time_code ? || time_all ? {
 @[params]
 pub struct Config {
 pub:
-	input          w.Input
-	vm_config      vm.Config
-	defines        map[string]string // `-d` compile-time defines passed to @d.* expressions
-	parallel       bool = true
-	keep_dead_code bool // `true` = disable CAT removal of unreachable declarations
+	input            w.Input
+	vm_config        vm.Config
+	defines          map[string]string // `-d` compile-time defines passed to @d.* expressions
+	parallel         bool = true
+	keep_dead_code   bool       // `true` = disable CAT removal of unreachable declarations
+	comptime_backend ?w.Backend // backend that runs `$run`/`$if` comptime code (defaults to the target backend)
 }
 
 // to_finalize_config returns a CAT finalize config mapped from fields on `config`.
@@ -82,7 +83,11 @@ pub fn compile(config Config) !(Closure, &Facts, &vm.Memory) {
 		// TODO: Part of the ongoing process to get out of GC hell...
 		facts.defines['no_v_gc_shim'] = 'true'
 	}
-	mut acat := cat.make(facts: facts, wtrace: wtrace)
+	mut acat := cat.make(
+		facts:            facts
+		wtrace:           wtrace
+		comptime_backend: config.comptime_backend or { w.Backend.vm }
+	)
 	defer {
 		acat.free()
 	}
@@ -190,7 +195,12 @@ pub fn transpile_c(config Config) !cgen.CResult {
 	facts.defines = config.defines.clone()
 	// The C backend links against libs directly and never use the V GC shim symbols.
 	facts.defines['no_v_gc_shim'] = 'true'
-	mut acat := cat.make(facts: facts, wtrace: wtrace, backend: .c)
+	mut acat := cat.make(
+		facts:            facts
+		wtrace:           wtrace
+		runtime_backend:  .c
+		comptime_backend: config.comptime_backend or { w.Backend.c }
+	)
 	defer {
 		acat.free()
 	}

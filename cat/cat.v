@@ -38,10 +38,11 @@ pub:
 @[params]
 pub struct CatConfig {
 pub:
-	wtrace  w.Trace
-	facts   &Facts
-	layout  target.DataLayout = target.host_64
-	backend w.Backend
+	wtrace           w.Trace
+	facts            &Facts
+	layout           target.DataLayout = target.host_64
+	runtime_backend  w.Backend
+	comptime_backend w.Backend
 }
 
 struct ComptimeState {
@@ -58,28 +59,30 @@ pub mut:
 pub struct Cat {
 	Infer
 mut:
-	dead_facts      []&Facts
-	wtrace          w.Trace
-	comptime_calls  u16
-	comptime_stack  []ComptimeState
-	module_solver   dag.Solver // accumulates imports for cycle detection. Not saved/restored in ComptimeState intentionally.
-	pre_parsed      map[string]PreParsedFile
-	checker         Checker
-	eval            ComptimeEval
-	layout          target.DataLayout
-	backend         w.Backend
-	reachable       map[string]bool            // key: decl `<scope_id>.<ident>` -> reachable from a root (reference tracking)
-	const_keys      map[string]bool            // key: decl `<scope_id>.<ident>` -> is a constant (reference tracking)
-	dep_locals      map[string]bool            // key: fn param/local ident -> ignored as top-level dep (reference tracking)
-	user_str_idents map[string]bool            // key: receiver type ident -> magic `str` method defined in user code
-	user_op_idents  map[string]map[string]bool // key: receiver type ident -> operator lexeme -> user operator method defined
-	str_demanded    map[string]bool            // key: type ident -> module `str()` is generated for key
-	pub_decls       map[string]bool            // key: decl `<scope_id>.<ident>` -> is_pub (`$foreign` always `false`)
-	pub_scanned     map[string]bool            // key: module scope_id -> top level decls already scanned
-	op_method_decls map[string]w.Pos           // key: `<scope_id>.<Type>.<operator>` -> first decl position
-	poly_templates  map[string]PolyTemplate    // key: template decl `<scope_id>.<ident>` -> extracted `$T` fn template
-	poly_types      map[string]PolyType        // key: decl `<scope_id>.<ident>` -> extracted `.<...>` struct/union/enum template
-	poly_instances  map[string]PolyInstance    // key: (mangled) instance ident (e.g. `Box_int`) -> its template fqi + args
+	dead_facts       []&Facts
+	wtrace           w.Trace
+	comptime_calls   u16
+	comptime_stack   []ComptimeState
+	module_solver    dag.Solver // accumulates imports for cycle detection. Not saved/restored in ComptimeState intentionally.
+	pre_parsed       map[string]PreParsedFile
+	checker          Checker
+	eval             ComptimeEval
+	layout           target.DataLayout
+	runtime_backend  w.Backend
+	comptime_backend w.Backend
+	comptime_c_runs  u16                        // counter for unique comptime C backend binaries/result files
+	reachable        map[string]bool            // key: decl `<scope_id>.<ident>` -> reachable from a root (reference tracking)
+	const_keys       map[string]bool            // key: decl `<scope_id>.<ident>` -> is a constant (reference tracking)
+	dep_locals       map[string]bool            // key: fn param/local ident -> ignored as top-level dep (reference tracking)
+	user_str_idents  map[string]bool            // key: receiver type ident -> magic `str` method defined in user code
+	user_op_idents   map[string]map[string]bool // key: receiver type ident -> operator lexeme -> user operator method defined
+	str_demanded     map[string]bool            // key: type ident -> module `str()` is generated for key
+	pub_decls        map[string]bool            // key: decl `<scope_id>.<ident>` -> is_pub (`$foreign` always `false`)
+	pub_scanned      map[string]bool            // key: module scope_id -> top level decls already scanned
+	op_method_decls  map[string]w.Pos           // key: `<scope_id>.<Type>.<operator>` -> first decl position
+	poly_templates   map[string]PolyTemplate    // key: template decl `<scope_id>.<ident>` -> extracted `$T` fn template
+	poly_types       map[string]PolyType        // key: decl `<scope_id>.<ident>` -> extracted `.<...>` struct/union/enum template
+	poly_instances   map[string]PolyInstance    // key: (mangled) instance ident (e.g. `Box_int`) -> its template fqi + args
 	//
 	comptime_rewritten_modules map[string]bool // key: module alias -> already rewritten during comptime (`$run`/`$if`) compile(s)
 	rewrite                    RewriteState
@@ -130,13 +133,20 @@ fn (mut c Cat) merge_and_restore_key(src &Facts) ! {
 }
 
 pub fn make(config CatConfig) Cat {
+	mut comptime_backend := config.comptime_backend
+	if config.runtime_backend == .vm && comptime_backend == .c {
+		// TODO: This is dumb. C comptime backend needs C rewrites (because of array/map element sizes)
+		eprintln('NOTE: switching to VM as comptime backend, due to unresolved issues in C <-> VM compatibility')
+		comptime_backend = .vm
+	}
 	return Cat{
-		Infer:   Infer{
+		Infer:            Infer{
 			facts: config.facts
 		}
-		wtrace:  config.wtrace
-		layout:  config.layout
-		backend: config.backend
+		wtrace:           config.wtrace
+		layout:           config.layout
+		runtime_backend:  config.runtime_backend
+		comptime_backend: comptime_backend
 	}
 }
 

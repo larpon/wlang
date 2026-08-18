@@ -39,7 +39,7 @@ fn (f &Facts) collect_reach_edge(mut adj map[string][]string, mut seeds []string
 	if a.target_scope_id == '' || a.target_scope_id !in decl_keys {
 		return
 	}
-	// `.field` / `.enum_value` carry no usage yet
+	// `.field` / `.enum_value` has no usage yet
 	if a.contrib.references == 0 && a.contrib.rt_calls == 0 {
 		return
 	}

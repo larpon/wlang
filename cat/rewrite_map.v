@@ -457,7 +457,7 @@ fn (c &Cat) map_field_bytes(rt types.Type) int {
 	if wt := rt.native_scalar_wtype() {
 		return c.layout.size_of(types.primitive(wt))
 	}
-	return match c.backend {
+	return match c.runtime_backend {
 		.c {
 			c.c_inline_size(rt)
 		}

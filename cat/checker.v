@@ -472,7 +472,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 					struct_ident := right.type_ident
 					if kv := right.at_allocator_field(code_ast) {
 						// leftover `@allocator:` that desugar did not reach
-						if c.backend == .vm {
+						if c.runtime_backend == .vm {
 							code_ast.errors << w.make_error(.cat, '`${w.c_at_allocator_key}:` in `&${struct_ident}{...}` is only supported in declarations (`:=`) and assignments (`=`)',
 								pos: code_ast.expr(kv.key).pos_bug()
 							)

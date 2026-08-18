@@ -319,7 +319,7 @@ take(int(x)) // ok (but truncates to 1!)
 ```
 
 In W you can not cast anything to, or from, `bool`. `bool` is not a number.
-*Untyped literals* like `123` or `4.56` are not in the table since they carry no type until one is needed,
+*Untyped literals* like `123` or `4.56` are not in the table since they have no type until one is needed,
 so `take(1)` is fine, but `take(1.5)` is not.
 
 Note that a `::` constant does take a type, so `flags :: 1 << 5` becomes `int` and need

@@ -3,7 +3,6 @@
 module cat
 
 import w
-import w.vm
 import w.ast
 import w.lexer
 import w.parser
@@ -1137,7 +1136,7 @@ fn (mut c Cat) comptime_const_expr_at(mut code_ast ast.AST, e ast.CompTimeConstE
 			})
 		}
 		'backend' {
-			is_true := match c.backend {
+			is_true := match c.runtime_backend {
 				.vm { e.ident == 'vm' }
 				.c { e.ident == 'c' }
 			}
@@ -1318,7 +1317,7 @@ fn (mut c Cat) comptime_rewrite_missing_define_at(mut code_ast ast.AST, expr_id 
 	}
 }
 
-// comptime_if_eval_condition evaluates a compile-time `$if` expression's condition (in a temporary VM) and returns the (boolean) result.
+// comptime_if_eval_condition evaluates a compile-time `$if` expression's condition (with the comptime backend) and returns the (boolean) result.
 // comptime_if_eval_condition use `c.eval.body` for any "local" stmts that should be prepended to the final list of statements executed.
 fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId) !bool {
 	// Resolve `$typeof(...)`/`$sizeof(...)`
@@ -1350,16 +1349,6 @@ fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId)
 			.rune { return true }
 		}
 	}
-
-	wtrace := c.wtrace.bump_level()
-
-	memory := &vm.Memory{}
-	mut nc := vm.make_compiler(vm.CompilerConfig{
-		wtrace: wtrace
-		facts:  c.facts
-		memory: memory
-		mode:   .comptime
-	})
 
 	orig_body := code_ast.body
 	mut run_body := []ast.StmtId{}
@@ -1399,34 +1388,12 @@ fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId)
 		code_ast.body = orig_body
 	}
 	c.comptime_rewrite_for_compile_time_compile(mut code_ast)!
-	nc.init(.script)
-	nc.compile(code_ast)!
-	if nc.errors.len > 0 {
-		first := nc.errors[0]
-		nc.shutdown()
-		return error('(${@FILE_LINE}) comptime (`\$if`) compilation failed: ${first.text}')
-	}
-	closure := bc.Closure{
-		fun: bc.Fn{
-			arity:      0
-			chunk:      nc.chunk()
-			name:       '<temporary \$if>'
-			num_locals: nc.get_peak_symbol_definitions()
-		}
-	}
-	nc.shutdown()
-	mut v := vm.make(wtrace: wtrace, facts: c.facts, memory: memory)
-	defer {
-		v.shutdown()
-	}
-	v.run(closure) or {
-		return error('(${@FILE_LINE}) comptime (`\$if`) execution of "${closure.fun.name}" failed: ${err.msg()}')
-	}
-	value := v.stack_last_popped()
-	if value.type != .bool {
-		return error('(${@FILE_LINE}) resulting value of comptime `\$if` condition is not a bool, got ${value.type_name()}: ${value.literal()}')
-	}
-	return value.as_bool()
+	value := c.comptime_exec(mut code_ast,
+		label:       '`\$if` condition'
+		name:        '<temporary \$if>'
+		result_type: types.Type(types.primitive(.bool))
+	)!
+	return value.text == 'true'
 }
 
 enum LoadOrCode {
@@ -1531,18 +1498,9 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 				return error('(${@FILE_LINE}) unsupported compile time `\$run` callee type: "${callee_expr.type_name()}"')
 			}
 
-			wtrace := c.wtrace.bump_level()
-			// Clone the AST, append the call, compile it, run it, get the value it leaves on the stack
+			// Clone the AST, append the call, compile it, run it, get the value it produces
 			// TODO: the compile should probably only handle true const nodes, e.g. not `x := y`
 			// OPTIMIZE: Hard to cache all this, think of something at a later point in time
-			memory := &vm.Memory{}
-			mut nc := vm.make_compiler(vm.CompilerConfig{
-				wtrace: wtrace
-				facts:  c.facts
-				memory: memory
-				mode:   .comptime
-			})
-
 			mut run_ast := code_ast.clone_deep()
 			defer {
 				run_ast.free_deep()
@@ -1635,41 +1593,7 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 				// NOTE: compiling an errored AST panics on un-rewritten nodes
 				return error('(${@FILE_LINE}) comptime (`\$run`) rewrite failed: ${run_ast.errors[0].text}')
 			}
-			nc.init(.script)
-			nc.compile(run_ast)!
-			if nc.errors.len > 0 {
-				first := nc.errors[0]
-				nc.shutdown()
-				mut hint := ''
-				$if !comptime_run_compile_all ? {
-					hint = '. NOTE: `\$run` compiles only declarations reachable from "${fn_ident}", the reachable set *may* be incomplete - rebuild W with `-d comptime_run_compile_all` to see if compiling all declarations works...'
-				}
-				return error('(${@FILE_LINE}) comptime (`\$run`) compilation failed: ${first.text}${hint}')
-			}
-			num_locals := nc.get_peak_symbol_definitions()
-			name := match code_ast.type {
-				.program { w.c_program_fn_ident }
-				.module { w.c_module_fn_ident }
-			}
-			func := bc.Fn{
-				arity:      0
-				chunk:      nc.chunk()
-				name:       name
-				num_locals: num_locals
-			}
-			nc.shutdown()
-			closure := bc.Closure{
-				fun: func
-			}
-			mut v := vm.make(wtrace: wtrace, facts: c.facts, memory: memory)
-			defer {
-				v.shutdown()
-			}
-			v.run(closure) or {
-				return error('(${@FILE_LINE}) comptime (`\$run`) execution "${closure.fun.name}" failed: ${err.msg()}')
-			}
-			c.comptime_delete_expr(mut code_ast, expr.expr)
-
+			// NOTE: the fn type is registered while resolving the temporary AST above
 			fn_type_wrap, _ := c.facts.find_type_or_error(fn_ident, type_scope_key) or {
 				return error('(${@FILE_LINE}) no type found for compile time `\$run` function "${fn_ident}": ${err.msg()}')
 			}
@@ -1677,35 +1601,54 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 			fn_type := fn_type_wrap as types.FnType
 
 			// TODO: add support for more compile time known return types
-			if fn_return_type := fn_type.return_type {
-				if fn_return_type is types.String {
-					s := v.stack_last_popped().string()
-					lit := code_ast.make_expr(ast.BasicLitExpr{
-						pos:   expr.pos
-						kind:  .string
-						value: s
-					})
-					return lit, types.Type(fn_return_type)
-				}
-				if fn_return_type is types.FixedArray {
-					lit, fa := c.fixed_array_value_to_lit(mut code_ast, fn_return_type,
-						v.stack_last_popped(), type_scope_key, expr.pos) or {
-						return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" fixed-size array result unsupported: ${err.msg()}')
-					}
-					return lit, types.Type(fa)
-				}
-				if fn_return_type !is types.Primitive {
-					return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" returns "${fn_return_type.ident()}". Only primitives, `string` and fixed-size arrays of primitives are supported')
-				}
-				return_type := fn_return_type as types.Primitive
-				lit := bytecode_value_to_basic_lit(mut code_ast, return_type, v.stack_last_popped(),
-					expr.pos) or {
-					return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" return type unsupported: ${err.msg()}')
-				}
-				return lit, types.Type(return_type)
-			} else {
+			fn_return_type := fn_type.return_type or {
 				return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" does not return a value')
 			}
+
+			mut result_type := fn_return_type
+			if fn_return_type is types.FixedArray {
+				result_type = c.comptime_fixed_array_result_type(fn_return_type, type_scope_key) or {
+					return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" fixed-size array result unsupported: ${err.msg()}')
+				}
+			} else if fn_return_type !is types.String && fn_return_type !is types.Primitive {
+				return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" returns "${fn_return_type.ident()}". Only primitives, `string` and fixed-size arrays of primitives are supported')
+			}
+			mut hint := ''
+			$if !comptime_run_compile_all ? {
+				hint = '. NOTE: `\$run` compiles only declarations reachable from "${fn_ident}", the reachable set *may* be incomplete - rebuild W with `-d comptime_run_compile_all` to see if compiling all declarations works...'
+			}
+			value := c.comptime_exec(mut run_ast,
+				label:        '`\$run`'
+				name:         match code_ast.type {
+					.program { w.c_program_fn_ident }
+					.module { w.c_module_fn_ident }
+				}
+				result_type:  result_type
+				compile_hint: hint
+			)!
+			c.comptime_delete_expr(mut code_ast, expr.expr)
+
+			if result_type is types.String {
+				lit := code_ast.make_expr(ast.BasicLitExpr{
+					pos:   expr.pos
+					kind:  .string
+					value: value.text
+				})
+				return lit, result_type
+			}
+			if result_type is types.FixedArray {
+				lit, fa := comptime_fixed_array_lit(mut code_ast, result_type as types.FixedArray,
+					value.elems, expr.pos) or {
+					return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" fixed-size array result unsupported: ${err.msg()}')
+				}
+				return lit, types.Type(fa)
+			}
+			return_type := result_type as types.Primitive
+			lit := comptime_literal_to_basic_lit(mut code_ast, return_type, value.text,
+				expr.pos) or {
+				return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" return type unsupported: ${err.msg()}')
+			}
+			return lit, types.Type(return_type)
 		}
 		else {
 			return error('(${@FILE_LINE}) invalid compile time ident ${expr.ident}')
@@ -1785,8 +1728,7 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST) !
 	}
 }
 
-// comptime_eval_block_to_literal runs `c.eval.body` followed by `result_expr` in a temporary
-// comptime VM and returns a `BasicLitExpr` carrying the last popped VM value.
+// comptime_eval_block_to_literal runs `c.eval.body` followed by `result_expr` (with the comptime backend) and returns a `BasicLitExpr` with the result value.
 fn (mut c Cat) comptime_eval_block_to_literal(mut code_ast ast.AST, result_expr ast.ExprId) !ast.ExprId {
 	result := code_ast.expr(result_expr)
 	result_pos := result.pos_bug()
@@ -1800,14 +1742,6 @@ fn (mut c Cat) comptime_eval_block_to_literal(mut code_ast ast.AST, result_expr 
 	}
 	prim := final_type as types.Primitive
 
-	wtrace := c.wtrace.bump_level()
-	memory := &vm.Memory{}
-	mut nc := vm.make_compiler(vm.CompilerConfig{
-		wtrace: wtrace
-		facts:  c.facts
-		memory: memory
-		mode:   .comptime
-	})
 	orig_body := code_ast.body
 	mut run_body := []ast.StmtId{}
 	for stmt_id in code_ast.body {
@@ -1832,96 +1766,15 @@ fn (mut c Cat) comptime_eval_block_to_literal(mut code_ast ast.AST, result_expr 
 	}
 
 	c.comptime_rewrite_for_compile_time_compile(mut code_ast)!
-	nc.init(.script)
-	nc.compile(code_ast)!
-	if nc.errors.len > 0 {
-		first := nc.errors[0]
-		nc.shutdown()
-		return error('(${@FILE_LINE}) comptime (`\$if` expression) compilation failed: ${first.text}')
-	}
-	num_locals := nc.get_peak_symbol_definitions()
-	closure := bc.Closure{
-		fun: bc.Fn{
-			arity:      0
-			chunk:      nc.chunk()
-			name:       match code_ast.type {
-				.program { w.c_program_fn_ident }
-				.module { w.c_module_fn_ident }
-			}
-			num_locals: num_locals
+	value := c.comptime_exec(mut code_ast,
+		label:       '`\$if` expression'
+		name:        match code_ast.type {
+			.program { w.c_program_fn_ident }
+			.module { w.c_module_fn_ident }
 		}
-	}
-	nc.shutdown()
-	mut v := vm.make(wtrace: wtrace, facts: c.facts, memory: memory)
-	defer {
-		v.shutdown()
-	}
-	v.run(closure) or {
-		return error('(${@FILE_LINE}) comptime evaluation of `\$if` expression branch failed: ${err.msg()}')
-	}
-	return bytecode_value_to_basic_lit(mut code_ast, prim, v.stack_last_popped(), result_pos)!
-}
-
-fn (mut c Cat) fixed_array_value_to_lit(mut code_ast ast.AST, fa types.FixedArray, value bc.Value, key ScopeKey, pos w.Pos) !(ast.ExprId, types.FixedArray) {
-	if value.type != .fixed_array {
-		return error('(${@FILE_LINE}) expected a fixed-size array value, got "${value.type_name()}"')
-	}
-	if fa.refs > 0 {
-		return error('(${@FILE_LINE}) "${fa.ident()}" is a reference')
-	}
-	elem_type := c.facts.resolve_type(c.resolve_type(fa.value_type, key), key,
-		ptr:   false
-		alias: true
-	)
-	if elem_type !is types.Primitive {
-		return error('(${@FILE_LINE}) element type "${elem_type.ident()}" is not a primitive')
-	}
-	prim := elem_type as types.Primitive
-	elements := value.as_fixed_array().elements
-	if fa.len >= 0 && elements.len != fa.len {
-		return error('(${@FILE_LINE}) "${fa.ident()}" got ${elements.len} elements')
-	}
-	mut exprs := []ast.ExprId{cap: elements.len}
-	for element in elements {
-		exprs << bytecode_value_to_basic_lit(mut code_ast, prim, element, pos)!
-	}
-	// `len` is known
-	out := types.FixedArray{
-		value_type: elem_type
-		len:        elements.len
-	}
-	lit := code_ast.make_expr(ast.ArrayInitExpr{
-		pos:      pos
-		type:     types.Type(out)
-		exprs:    exprs
-		len:      code_ast.make_expr(ast.BasicLitExpr{
-			pos:   pos
-			kind:  .integer
-			value: '${elements.len}'
-		})
-		is_fixed: true
-	})
-	return lit, out
-}
-
-// bytecode_value_to_basic_lit converts a `bc.Value` into a `BasicLitExpr` of the kind matching `prim`.
-fn bytecode_value_to_basic_lit(mut code_ast ast.AST, prim types.Primitive, value bc.Value, pos w.Pos) !ast.ExprId {
-	rt := prim.type
-	kind := if w.is_float_kind(rt) {
-		ast.BasicLitKind.float
-	} else if w.is_integer_kind(rt) {
-		ast.BasicLitKind.integer
-	} else if w.is_bool_kind(rt) {
-		ast.BasicLitKind.bool
-	} else {
-		return error('(${@FILE_LINE}) unsupported comptime result type "${prim.ident()}"')
-	}
-	lit_value := if kind == .bool { value.as_bool().str() } else { value.literal() }
-	return code_ast.make_expr(ast.BasicLitExpr{
-		pos:   pos
-		kind:  kind
-		value: lit_value
-	})
+		result_type: final_type
+	)!
+	return comptime_literal_to_basic_lit(mut code_ast, prim, value.text, result_pos)!
 }
 
 fn (mut c Cat) comptime_walk(mut code_ast ast.AST) ! {

@@ -17,6 +17,19 @@ pub:
 	ldflags []string
 }
 
+// ComptimeResult represents results from the C comptime backend.
+pub struct ComptimeResult {
+pub:
+	type types.Type
+	path string // result file
+}
+
+@[params]
+pub struct TranspileConfig {
+pub:
+	comptime_result ?ComptimeResult
+}
+
 pub struct Gen {
 mut:
 	a     &ast.AST = unsafe { nil }
@@ -40,6 +53,8 @@ mut:
 
 	module_store []ast.AST  // owns the module ASTs copied out of facts.modules
 	all_asts     []&ast.AST // main AST + every module AST
+
+	comptime_result ?ComptimeResult // set for CAT comptime (`$run`, `$if`, ...) compile results
 
 	fn_defs             map[string]FnDef      // fn key -> definition (which AST + the FnExpr)
 	nested_fns          []FnDef               // named fns nested in bodies ($load/$code/local fns), in file scope
@@ -99,9 +114,10 @@ struct FnDef {
 }
 
 // transpile returns the C source (and build flags) for the AST `code_ast`.
-pub fn transpile(mut code_ast ast.AST, facts &Facts) CResult {
+pub fn transpile(mut code_ast ast.AST, facts &Facts, config TranspileConfig) CResult {
 	mut g := Gen{
-		a: code_ast
+		a:               code_ast
+		comptime_result: config.comptime_result
 	}
 	unsafe {
 		g.facts = facts
@@ -125,6 +141,13 @@ fn (mut g Gen) run() CResult {
 	$if !windows {
 		g.prologue.writeln('#include <sys/stat.h>') // stat/lstat prototypes
 		g.prologue.writeln('#include <errno.h>') // errno / __errno_location prototype
+	}
+	if g.comptime_result != none {
+		// NOTE: Comptime binaries run outside the host process, so the V GC shim symbols map to libc...
+		g.prologue.writeln('void* __w_gc_malloc(size_t n) { return malloc(n); }')
+		g.prologue.writeln('void* __w_gc_calloc(size_t num, size_t n) { return calloc(num, n); }')
+		g.prologue.writeln('void* __w_gc_realloc(void* p, size_t n) { return realloc(p, n); }')
+		g.prologue.writeln('void __w_gc_free(void* p) { free(p); }')
 	}
 
 	main_ast := g.a
@@ -274,7 +297,12 @@ fn (mut g Gen) run() CResult {
 						g.ref_params = map[string]bool{}
 						g.cur_scope = ai.scope_id
 						g.indent = 1
-						g.gen_stmt(mut g.init_b, sid)
+						if g.comptime_result != none && sid == ai.body.last()
+							&& stmt is ast.ExprStmt {
+							g.gen_comptime_result(mut g.init_b, stmt.expr)
+						} else {
+							g.gen_stmt(mut g.init_b, sid)
+						}
 						g.indent = 0
 					}
 				}
@@ -282,15 +310,23 @@ fn (mut g Gen) run() CResult {
 		}
 	}
 
-	for nf in g.nested_fns {
-		unsafe {
-			g.a = g.all_asts[nf.ai]
+	if g.comptime_result == none {
+		for nf in g.nested_fns {
+			unsafe {
+				g.a = g.all_asts[nf.ai]
+			}
+			g.emit_fn(nf.fe)
 		}
-		g.emit_fn(nf.fe)
 	}
 	g.a = main_ast
 
 	cflags, ldflags := g.collect_flags()
+
+	globals_text := g.globals.str()
+	fns_text := g.fns.str()
+	init_text := g.init_b.str()
+	included_protos, included_fns := g.emit_referenced_nested_fns(globals_text + fns_text +
+		init_text)
 
 	mut out := strings.new_builder(16384)
 	out.write_string(g.prologue.str())
@@ -308,18 +344,20 @@ fn (mut g Gen) run() CResult {
 	out.writeln('static inline bool w_cmp_eq_iu(int64_t a, uint64_t b) { return a < 0 ? false : (uint64_t)a == b; }')
 	out.writeln('static inline bool w_cmp_ne_iu(int64_t a, uint64_t b) { return a < 0 ? true  : (uint64_t)a != b; }')
 	out.writeln('')
-	out.write_string(g.globals.str())
+	out.write_string(globals_text)
 	out.writeln('')
 	out.write_string(g.protos.str())
+	out.write_string(included_protos)
 	out.writeln('')
-	out.write_string(g.fns.str())
+	out.write_string(fns_text)
+	out.write_string(included_fns)
 	out.writeln('')
 	out.writeln('int main(int argc, char** argv) {')
 	out.writeln('\t(void)argc; (void)argv;')
 	// implicit `context` passed by value
 	out.writeln('\t${c_ty_context} ${c_ctx_var} = {0};')
 	out.writeln('\t(void)${c_ctx_var};')
-	out.write_string(g.init_b.str())
+	out.write_string(init_text)
 	out.writeln('\treturn 0;')
 	out.writeln('}')
 
@@ -328,6 +366,64 @@ fn (mut g Gen) run() CResult {
 		cflags:  cflags
 		ldflags: ldflags
 	}
+}
+
+fn (mut g Gen) emit_referenced_nested_fns(code string) (string, string) {
+	if g.comptime_result == none || g.nested_fns.len == 0 {
+		return '', ''
+	}
+	mut pending := g.nested_fns.clone()
+	mut scan := code
+	mut protos := ''
+	mut bodies := ''
+	mut changed := true
+	for changed {
+		changed = false
+		for i := 0; i < pending.len; i++ {
+			name := mangle(c_prefix_fn, pending[i].fe.scope_id())
+			if !contains_c_ident(scan, name) {
+				continue
+			}
+			unsafe {
+				g.a = g.all_asts[pending[i].ai]
+			}
+			saved_fns := g.fns
+			saved_protos := g.protos
+			g.fns = strings.new_builder(1024)
+			g.protos = strings.new_builder(256)
+			g.emit_fn(pending[i].fe)
+			proto := g.protos.str()
+			text := g.fns.str()
+			g.fns = saved_fns
+			g.protos = saved_protos
+			scan += text
+			protos += proto
+			bodies += text
+			pending.delete(i)
+			i--
+			changed = true
+		}
+	}
+	return protos, bodies
+}
+
+fn contains_c_ident(hay string, name string) bool {
+	mut from := 0
+	for {
+		i := hay.index_after(name, from) or { return false }
+		end := i + name.len
+		before_ok := i == 0 || !is_c_ident_char(hay[i - 1])
+		after_ok := end >= hay.len || !is_c_ident_char(hay[end])
+		if before_ok && after_ok {
+			return true
+		}
+		from = i + 1
+	}
+	return false
+}
+
+fn is_c_ident_char(c u8) bool {
+	return c.is_alnum() || c == `_`
 }
 
 fn (mut g Gen) collect_flags() ([]string, []string) {

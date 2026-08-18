@@ -13,40 +13,44 @@ import w.iostream
 import w.ast
 import w.lexer
 import w.parser
+import w.cgen
 import w.facts as _ { Facts }
 
 @[params]
 struct VMConfig {
-	dump        bool
-	backtrace   bool
-	no_parallel bool
-	defines     map[string]string
+	dump             bool
+	backtrace        bool
+	no_parallel      bool
+	defines          map[string]string
+	comptime_backend ?w.Backend
 }
 
 @[params]
 struct CConfig {
-	backend      w.Backend
-	program_args []string
-	defines      map[string]string
-	backtrace    bool
-	no_parallel  bool
-	cc           string // for explicitly setting the used C compiler
+	runtime_backend  w.Backend
+	program_args     []string
+	defines          map[string]string
+	backtrace        bool
+	no_parallel      bool
+	cc               string // for explicitly setting the used C compiler
+	comptime_backend ?w.Backend
 }
 
 @[params]
 struct Options {
-	dump        bool
-	backtrace   bool
-	help        bool     @[short: h]
-	load        []string @[short: l]
-	define      []string @[short: d]
-	no_parallel bool
-	paths       []string @[tail]
-	interpret   bool     @[only: e]
-	save_bc     string
-	load_bc     string
-	backend     string = 'vm' @[short: b]      // 'vm' = bytecode VM (default), 'c'/'C' = transpile to C99
-	cc          string // `--cc=gcc` or `--cc="zig cc"`
+	dump             bool
+	backtrace        bool
+	help             bool     @[short: h]
+	load             []string @[short: l]
+	define           []string @[short: d]
+	no_parallel      bool
+	paths            []string @[tail]
+	interpret        bool     @[only: e]
+	save_bc          string
+	load_bc          string
+	backend          string = 'vm' @[short: b]      // 'vm' = bytecode VM (default), 'c'/'C' = transpile to C99
+	cc               string // `--cc=gcc` or `--cc="zig cc"`
+	comptime_backend string
 }
 
 fn args_with_wflags() []string {
@@ -155,6 +159,17 @@ fn main() {
 		file_path_or_code = opt.paths[0]
 		program_args = opt.paths[1..].clone()
 	}
+	backend := w.Backend.from(opt.backend) or {
+		eprintln('unknown backend "${opt.backend}" (use `vm` or `c`)')
+		exit(64) // "Command-line usage error"
+	}
+	mut comptime_backend := ?w.Backend(none)
+	if opt.comptime_backend != '' {
+		comptime_backend = w.Backend.from(opt.comptime_backend) or {
+			eprintln('unknown comptime backend "${opt.comptime_backend}" (use `vm` or `c`)')
+			exit(64) // "Command-line usage error"
+		}
+	}
 	if !opt.interpret && os.is_file(file_path_or_code) {
 		mut arg_list := [file_path_or_code]
 		arg_list << program_args
@@ -163,19 +178,16 @@ fn main() {
 			source: file_path_or_code
 			type:   .file
 		}
-		backend := w.Backend.from(opt.backend) or {
-			eprintln('unknown backend "${opt.backend}" (use `vm` or `c`)')
-			exit(64) // "Command-line usage error"
-		}
 		match backend {
 			.c {
 				run_c(w_in,
-					backend:      backend
-					program_args: program_args
-					defines:      defines
-					backtrace:    opt.backtrace
-					no_parallel:  opt.no_parallel
-					cc:           opt.cc
+					runtime_backend:  backend
+					program_args:     program_args
+					defines:          defines
+					backtrace:        opt.backtrace
+					no_parallel:      opt.no_parallel
+					cc:               opt.cc
+					comptime_backend: comptime_backend
 				) or {
 					eprintln('backend ${opt.backend} failed:\n${err.msg()}')
 					exit(1)
@@ -186,10 +198,11 @@ fn main() {
 		}
 		if opt.save_bc != '' {
 			save_bc(w_in, opt.save_bc,
-				dump:        opt.dump
-				backtrace:   opt.backtrace
-				no_parallel: opt.no_parallel
-				defines:     defines
+				dump:             opt.dump
+				backtrace:        opt.backtrace
+				no_parallel:      opt.no_parallel
+				defines:          defines
+				comptime_backend: comptime_backend
 			) or {
 				eprintln('save-bc failed:\n${err.msg()}')
 				exit(1)
@@ -197,10 +210,11 @@ fn main() {
 			return
 		}
 		run(w_in,
-			dump:        opt.dump
-			backtrace:   opt.backtrace
-			no_parallel: opt.no_parallel
-			defines:     defines
+			dump:             opt.dump
+			backtrace:        opt.backtrace
+			no_parallel:      opt.no_parallel
+			defines:          defines
+			comptime_backend: comptime_backend
 		) or {
 			eprintln('run_file failed:\n${err.msg()}')
 			exit(1)
@@ -217,19 +231,16 @@ fn main() {
 			source: file_path_or_code
 			type:   .code
 		}
-		backend := w.Backend.from(opt.backend) or {
-			eprintln('unknown backend "${opt.backend}" (use `vm` or `c`)')
-			exit(64) // "Command-line usage error"
-		}
 		match backend {
 			.c {
 				run_c(w_in,
-					backend:      backend
-					program_args: program_args
-					defines:      defines
-					backtrace:    opt.backtrace
-					no_parallel:  opt.no_parallel
-					cc:           opt.cc
+					runtime_backend:  backend
+					program_args:     program_args
+					defines:          defines
+					backtrace:        opt.backtrace
+					no_parallel:      opt.no_parallel
+					cc:               opt.cc
+					comptime_backend: comptime_backend
 				) or {
 					eprintln('backend ${opt.backend} failed:\n${err.msg()}')
 					exit(1)
@@ -240,10 +251,11 @@ fn main() {
 		}
 		if opt.save_bc != '' {
 			save_bc(w_in, opt.save_bc,
-				dump:        opt.dump
-				backtrace:   opt.backtrace
-				no_parallel: opt.no_parallel
-				defines:     defines
+				dump:             opt.dump
+				backtrace:        opt.backtrace
+				no_parallel:      opt.no_parallel
+				defines:          defines
+				comptime_backend: comptime_backend
 			) or {
 				eprintln('save-bc failed:\n${err.msg()}')
 				exit(1)
@@ -251,10 +263,11 @@ fn main() {
 			return
 		}
 		run(w_in,
-			dump:        opt.dump
-			backtrace:   opt.backtrace
-			no_parallel: opt.no_parallel
-			defines:     defines
+			dump:             opt.dump
+			backtrace:        opt.backtrace
+			no_parallel:      opt.no_parallel
+			defines:          defines
+			comptime_backend: comptime_backend
 		) or {
 			eprintln('run_code failed:\n${err.msg()}')
 			exit(1)
@@ -305,10 +318,11 @@ fn run_repl(opt Options) ! {
 
 fn run(input w.Input, config VMConfig) ! {
 	mut r, mut v, facts := code.interpret(
-		input:     input
-		defines:   config.defines
-		parallel:  !config.no_parallel
-		vm_config: vm.Config{
+		input:            input
+		defines:          config.defines
+		parallel:         !config.no_parallel
+		comptime_backend: config.comptime_backend
+		vm_config:        vm.Config{
 			enable_backtrace: config.backtrace
 		}
 	)!
@@ -326,10 +340,10 @@ fn run(input w.Input, config VMConfig) ! {
 
 // build_c transpiles `input` to C99 and compiles it and returns the path to the compiled binary.
 fn build_c(input w.Input, config CConfig) !string {
-	match config.backend {
+	match config.runtime_backend {
 		.c {}
 		.vm {
-			return error('unsupported target backend "${config.backend}" (only `.c` is supported here)')
+			return error('unsupported target backend "${config.runtime_backend}" (only `.c` is supported here)')
 		}
 	}
 	mut defs := config.defines.clone()
@@ -338,10 +352,11 @@ fn build_c(input w.Input, config CConfig) !string {
 	arg_list << config.program_args
 	defs['__w_args'] = arg_list.join('\n')
 	res := code.transpile_c(
-		input:     input
-		defines:   defs
-		parallel:  !config.no_parallel
-		vm_config: vm.Config{
+		input:            input
+		defines:          defs
+		parallel:         !config.no_parallel
+		comptime_backend: config.comptime_backend
+		vm_config:        vm.Config{
 			enable_backtrace: config.backtrace
 		}
 	)!
@@ -350,40 +365,7 @@ fn build_c(input w.Input, config CConfig) !string {
 	} else {
 		'w_program'
 	}
-	work := os.join_path(os.temp_dir(), 'w-cgen')
-	os.mkdir_all(work) or {}
-
-	// NOTE: use PID to avoid any parallel access issues
-	pid := os.getpid().str()
-	c_path := os.join_path(work, '${base}_${pid}.c')
-	bin_path := os.join_path(work, '${base}_${pid}')
-	os.write_file(c_path, res.source)!
-	mut cmd := []string{}
-	if config.cc != '' {
-		// NOTE: `cc` may be `zig cc`
-		fields := config.cc.fields()
-		exe := os.find_abs_path_of_executable(fields[0]) or {
-			return error('C compiler "${fields[0]}" not found (from --cc="${config.cc}")')
-		}
-		cmd << exe
-		cmd << fields[1..]
-	} else {
-		exe := os.find_abs_path_of_executable('tcc') or {
-			os.find_abs_path_of_executable('cc') or {
-				return error('no C compiler found (looked for tcc, cc)')
-			}
-		}
-		cmd << exe
-	}
-	cmd << [c_path, '-o', bin_path]
-	cmd << res.cflags
-	cmd << res.ldflags
-	comp := os.execute(cmd.join(' '))
-	if comp.exit_code != 0 {
-		return error('C compilation failed:\n${comp.output}\n--- command ---\n${cmd.join(' ')}')
-	}
-	os.mv(c_path, os.join_path(work, base + '.c')) or {}
-	return bin_path
+	return cgen.build(res, base: base, cc: config.cc)
 }
 
 // run_c builds `input` to a C binary and runs it and exits with the exit code from the run program.
@@ -428,10 +410,11 @@ fn save_bc(input w.Input, out_uri string, config VMConfig) ! {
 		outs.close()
 	}
 	cfg := code.Config{
-		input:     input
-		defines:   config.defines
-		parallel:  !config.no_parallel
-		vm_config: vm.Config{
+		input:            input
+		defines:          config.defines
+		parallel:         !config.no_parallel
+		comptime_backend: config.comptime_backend
+		vm_config:        vm.Config{
 			enable_backtrace: config.backtrace
 		}
 	}
