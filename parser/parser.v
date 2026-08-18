@@ -109,6 +109,9 @@ pub fn (mut p Parser) free() {
 		p.ignore.free()
 		p.prefix_lu.free()
 		p.infix_lu.free()
+		p.foreign_type_idents.free()
+		p.foreign_type_names.free()
+		p.declared_type_idents.free()
 		p.import_stmt_ids.free()
 		p.dotted_idents.free()
 	}

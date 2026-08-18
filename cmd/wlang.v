@@ -534,7 +534,7 @@ fn format_w_file(path string) !string {
 		facts:  facts
 		mode:   .fmt
 	)
-	// defer { unsafe { p.free() } }
+	defer { unsafe { p.free() } }
 	program_ast := p.parse()!
 	defer { unsafe { program_ast.free() } }
 	if p.errors.len > 0 {

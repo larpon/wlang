@@ -214,7 +214,7 @@ pub fn transpile_c(config Config) !cgen.CResult {
 	acat.pre_parse(tokens, cat.PreParseConfig{ include_builtin: true, parallel: false })!
 
 	mut p := parser.make(wtrace: wtrace, tokens: tokens, buffer: input_u8.buffer_u8, facts: facts)
-	// NOTE: fails some tests: defer { unsafe { p.free() } }
+	defer { unsafe { p.free() } }
 	mut code_ast := p.parse()!
 	defer { unsafe { code_ast.free() } }
 	if p.errors.len > 0 {
