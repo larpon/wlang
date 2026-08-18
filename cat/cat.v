@@ -70,7 +70,6 @@ mut:
 	layout           target.DataLayout
 	runtime_backend  w.Backend
 	comptime_backend w.Backend
-	comptime_c_runs  u16                        // counter for unique comptime C backend binaries/result files
 	reachable        map[string]bool            // key: decl `<scope_id>.<ident>` -> reachable from a root (reference tracking)
 	const_keys       map[string]bool            // key: decl `<scope_id>.<ident>` -> is a constant (reference tracking)
 	dep_locals       map[string]bool            // key: fn param/local ident -> ignored as top-level dep (reference tracking)

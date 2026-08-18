@@ -21,7 +21,6 @@ pub:
 pub struct ComptimeResult {
 pub:
 	type types.Type
-	path string // result file
 }
 
 @[params]

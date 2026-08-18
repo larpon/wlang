@@ -3,6 +3,7 @@
 module cat
 
 import os
+import hash.fnv1a
 import w
 import w.ast
 import w.vm
@@ -30,6 +31,13 @@ const c_comptime_c_unsupported = 420
 // NOTE: Currently the C comptime backend *compile* failures will silently fall back to the VM comptime backend.
 fn (mut c Cat) comptime_exec(mut code_ast ast.AST, config ComptimeExecConfig) !ComptimeValue {
 	if c.comptime_backend == .c {
+		if c.comptime_needs_cmp(code_ast) {
+			$if trace_comptime ? {
+				eprintln('${c.wtrace.indent('>')} cat ${@FN} (${config.label}) compares values only `${w.c_cmp_module}` can compare - running it on the VM')
+			}
+			eprintln('NOTE: C comptime backend compare not currently possible, falling back to VM comptime backend...')
+			return c.comptime_exec_vm(mut code_ast, config)!
+		}
 		return c.comptime_exec_c(mut code_ast, config) or {
 			if err.code() != c_comptime_c_unsupported {
 				return err
@@ -42,6 +50,26 @@ fn (mut c Cat) comptime_exec(mut code_ast ast.AST, config ComptimeExecConfig) !C
 		}
 	}
 	return c.comptime_exec_vm(mut code_ast, config)!
+}
+
+// comptime_needs_cmp returns `true` if `src` compares values only the `cmp` module can compare.
+//
+// TODO: fix so VM also uses `cmp` module so comparisons in C and VM works the same...
+fn (mut c Cat) comptime_needs_cmp(src &ast.AST) bool {
+	mut probe := src.clone_deep()
+	defer {
+		probe.free_deep()
+	}
+	saved_rewrite := c.rewrite
+	c.rewrite.is_comptime_compile = false
+	c.rewrite.cmp_rewritten = false
+	mut body := probe.body.clone()
+	// NOTE: `rewrite_cmp_stmts` and not `rewrite_cmp_exprs`, it imports `cmp` when rewriting - and this is not a rewrite...
+	c.rewrite_cmp_stmts(mut probe, mut body, probe.scope_id)
+	unsafe { body.free() }
+	needs_cmp := c.rewrite.cmp_rewritten
+	c.rewrite = saved_rewrite
+	return needs_cmp
 }
 
 // comptime_exec_vm compiles `code_ast` to bytecode and runs it in a temporary comptime VM.
@@ -80,26 +108,24 @@ fn (mut c Cat) comptime_exec_vm(mut code_ast ast.AST, config ComptimeExecConfig)
 	return comptime_value_from(v.stack_last_popped(), config)
 }
 
-// comptime_exec_c transpiles `code_ast` to C, builds a binary and runs it. The result value is read back from a result file written by the generated `main`.
+// comptime_exec_c transpiles `code_ast` to C, builds a binary, run it and reads the result value.
 fn (mut c Cat) comptime_exec_c(mut code_ast ast.AST, config ComptimeExecConfig) !ComptimeValue {
-	base := 'w_comptime_${c.comptime_c_runs}'
-	c.comptime_c_runs++
-	result_path := os.join_path(os.temp_dir(), 'w-cgen', '${base}_${os.getpid()}.result')
 	res := cgen.transpile(mut code_ast, c.facts,
 		comptime_result: cgen.ComptimeResult{
 			type: config.result_type
-			path: result_path
 		}
 	)
-	bin_path := cgen.build(res, base: base) or {
+	// Reuse binary if C source is the same...
+	base := 'w_comptime_${fnv1a.sum64_string(res.source).hex()}'
+	bin_path := cgen.build(res, base: base, reuse: true) or {
 		return error_with_code('(${@FILE_LINE}) comptime (${config.label}) compilation failed: ${err.msg()}${config.compile_hint}',
 			c_comptime_c_unsupported)
 	}
+	result_path := os.join_path(os.temp_dir(), 'w-cgen', '${base}_${os.getpid()}.result')
 	defer {
-		os.rm(bin_path) or {}
 		os.rm(result_path) or {}
 	}
-	ret := os.system(bin_path)
+	ret := os.system('${os.quoted_path(bin_path)} ${os.quoted_path(result_path)}')
 	if ret != 0 {
 		return error('(${@FILE_LINE}) comptime (${config.label}) execution of "${config.name}" failed with exit code ${ret}')
 	}

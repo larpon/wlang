@@ -1,0 +1,89 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+// vtest vflags: -d exit_after_panic_message
+import os
+import runtime
+import w
+import w.code
+import w.cgen
+import w.util
+
+const c_vm_tests_path = os.real_path(os.join_path(@VMODROOT, 'tests', 'vm'))
+
+const c_num_workers = runtime.nr_cpus()
+
+fn build_and_run(file string, comptime_backend w.Backend) !string {
+	res := code.transpile_c(
+		input:            w.Input{
+			source: file
+			type:   .file
+		}
+		defines:          {
+			'__w_args': file
+		}
+		comptime_backend: comptime_backend
+	)!
+	base := '${os.file_name(file).all_before_last('.')}_ct_${comptime_backend}'
+	bin := cgen.build(res, base: base)!
+	defer {
+		os.rm(bin) or {}
+	}
+	r := os.execute(os.quoted_path(bin))
+	if r.exit_code != 0 {
+		return error('exit code ${r.exit_code}:\n${r.output}')
+	}
+	return r.output
+}
+
+fn comptime_run_files() []string {
+	mut files := []string{}
+	for file in os.walk_ext(c_vm_tests_path, '.w') {
+		name := os.file_name(file)
+		if name.starts_with('error_') || name.contains('_infinite_') {
+			continue
+		}
+		source := os.read_file(file) or { continue }
+		if !source.contains('\$run') {
+			continue
+		}
+		files << file
+	}
+	return files
+}
+
+fn test_comptime_backends_agree() {
+	if _ := cgen.cc_command('') {
+	} else {
+		eprintln('[SKIP] ${@FN}: no C compiler available: ${err.msg()}')
+		return
+	}
+	files := comptime_run_files()
+	assert files.len > 0, 'no `\$run` fixtures found in ${c_vm_tests_path}'
+	eprintln('[INFO] ${files.len} `\$run` fixtures')
+
+	// run each in child process so the OS reclaims memory on exit...
+	results := util.spawn_jobs(files, c_num_workers, 'comptime_backend_c', fn (file string) string {
+		vm_out := build_and_run(file, .vm) or { return 'Ecomptime VM: ${err.msg()}' }
+		c_out := build_and_run(file, .c) or { return 'Ecomptime C: ${err.msg()}' }
+		if vm_out != c_out {
+			return 'Estdout differs:\n--- comptime VM ---\n${vm_out}\n--- comptime C ---\n${c_out}'
+		}
+		return 'O'
+	}) or { return }
+
+	mut errs := []string{}
+	for i, r in results {
+		if r == '' {
+			errs << '[ERROR] ${files[i]}:\n<child produced no result (crashed?)>'
+		} else if r.starts_with('E') {
+			errs << '[ERROR] ${files[i]}:\n${r[1..]}'
+		}
+	}
+	if errs.len > 0 {
+		for e in errs {
+			eprintln(e)
+		}
+		panic('[ERROR] ${errs.len} of ${files.len} `\$run` fixture(s) differ between comptime backends')
+	}
+	assert true
+}

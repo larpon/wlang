@@ -13,7 +13,9 @@ fn (mut g Gen) gen_comptime_result(mut b strings.Builder, expr ast.ExprId) {
 	g.flush_pending(mut b)
 	rt := g.resolve_type(cr.type)
 	g.line(mut b, '${g.c_type(rt)} __w_ctr = ${s};')
-	g.line(mut b, 'FILE* __w_ctrf = fopen("${cr.path}", "wb");')
+	// Result file is passed as `argv[1]` to support reusable binaries...
+	g.line(mut b, 'FILE* __w_ctrf = argc > 1 ? fopen(argv[1], "wb") : (FILE*)0;')
+	g.line(mut b, 'if (!__w_ctrf) { return 1; }')
 	match rt {
 		types.Primitive {
 			g.line(mut b, comptime_result_write('__w_ctr', rt.type))

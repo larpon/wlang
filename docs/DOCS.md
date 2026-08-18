@@ -1151,6 +1151,17 @@ baked :: $run ramp()   // `[4]u8` is resolved during compilation
 The length can be a constant expression (`[c_w * c_h]u8`), it is taken from the value the run
 produced. Dynamic arrays (`[]u8`), maps and heap allocated values are *not* supported.
 
+Comptime (`$run`, `$if`, ...) code is executed by a comptime backend mechanism as the program
+compiles. The comptime backend used is implicitly selected from the runtime backend.
+If some compile time constructs fail, an alternative backend is used.
+
+Using `-b c` thus builds both runtime and compile time code via the C backend.
+
+```sh
+wlang -b c run program.w                            # comptime code compiled with the C backend
+wlang -b c --comptime-backend=vm run program.w      # comptime code interpreted by the VM
+```
+
 ### Printing and errors at compile time
 
 ```w
