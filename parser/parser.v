@@ -75,7 +75,7 @@ pub mut:
 }
 
 pub fn (mut s State) free() {
-	unsafe { s.free() }
+	unsafe { s.decl_stack.free() }
 }
 
 pub struct Parser {
