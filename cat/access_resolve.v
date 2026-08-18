@@ -471,6 +471,11 @@ fn (mut c Cat) resolve_one_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 				code_ast.errors << w.make_error(.cat, '`${left_expr.value}.${expr.ident}` is private to module `${left_expr.value}`. Make it `pub` to export it',
 					pos: expr.pos
 				)
+			} else if expr.pos.line > 0 && !c.is_module_top_level_decl(module_ast, expr.ident)
+				&& !c.ident_is_object(left_expr.value, key) {
+				code_ast.errors << w.make_error(.cat, '`${expr.ident}` is not declared in module `${left_expr.value}`',
+					pos: expr.pos
+				)
 			}
 			c.record_module_const_ref(code_ast, expr, module_ast.scope_id)
 			return
@@ -551,6 +556,18 @@ fn (mut c Cat) module_symbol_access(module_ast &ast.AST, ident string) bool {
 		return true
 	}
 	return c.pub_decls[key]
+}
+
+// is_module_top_level_decl returns `true` if `ident` is a top level declaration in `module_ast`.
+fn (mut c Cat) is_module_top_level_decl(module_ast &ast.AST, ident string) bool {
+	c.scan_module_access(module_ast)
+	return '${module_ast.scope_id}.${ident}' in c.pub_decls
+}
+
+// ident_is_object returns `true` if `ident` resolves to a type object from scope `key`.
+fn (c &Cat) ident_is_object(ident string, key ScopeKey) bool {
+	obj, _ := c.facts.find_object(ident, key)
+	return obj != none
 }
 
 // scan_module_access caches the (`pub`) access modifier of all top-level declarations in `module_ast`.

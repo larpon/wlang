@@ -1,0 +1,4 @@
+error_module_undeclared_ident.w:4:17: error: `nonexistant` is not declared in module `strconv`
+{
+  println(strconv.nonexistant(1))
+                ~
