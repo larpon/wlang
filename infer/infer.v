@@ -1,41 +1,26 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
-module cat
+module infer
 
 import w
 import w.ast
-import w.facts as _ { ScopeKey }
+import w.facts as _ { Facts, ScopeKey }
 import w.types
+
+pub struct Infer {
+pub mut:
+	facts &Facts = unsafe { nil } @[required]
+}
 
 fn error_msg_ref_depth(t types.Type) string {
 	return '`${t.with_refs(0).ident()}` is already at the maximum reference depth of ${types.c_max_refs} `&`, it is likely instantiating itself. For example via `fn x(a \$T) { x(&a) }`'
-}
-
-// combine_arithmetic_types returns the type of an infix (arithmetic / bitwise) expression.
-pub fn combine_arithmetic_types(lt types.Type, rt types.Type) types.Type {
-	l_float := lt is types.Primitive && w.is_float_kind(lt.type)
-	r_float := rt is types.Primitive && w.is_float_kind(rt.type)
-	l_int := lt is types.Primitive && w.is_integer_kind(lt.type)
-	r_int := rt is types.Primitive && w.is_integer_kind(rt.type)
-	if l_float && r_int {
-		return lt
-	}
-	if r_float && l_int {
-		return rt
-	}
-	lk := lt.untyped_kind() or { return lt }
-	rk := rt.untyped_kind() or { return rt }
-	if lk == .untyped_float || rk == .untyped_float {
-		return types.Type(types.primitive(.untyped_float))
-	}
-	return lt
 }
 
 // infer_type_from_expr returns the type of an expression if it can be:
 // 1. inferred from a literal.
 // 2. if the type system already has it recorded.
 // TODO: make all the wraps over this function more uniform/predictable
-pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.Expr) !types.Type {
+pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.Expr) !types.Type {
 	return match expr {
 		ast.ErrorExpr {
 			types.Err{
@@ -127,7 +112,7 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 			} else {
 				lt := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.left))!
 				rt := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.right))!
-				combine_arithmetic_types(lt, rt)
+				types.combine_arithmetic_types(lt, rt)
 			}
 		}
 		ast.PrefixExpr {
@@ -401,7 +386,7 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 					return c.resolve_type(rt, key).unwrap_option_result()
 				}
 			}
-			return error('(${@FILE_LINE}) type inference for CallExpr (unhandled callee shape) is not implemented')
+			return error('(${@FILE_LINE}) type inference for CallExpr (unhandled callee AST type) is not implemented')
 		}
 		ast.CompTimeExpr {
 			match expr.ident {
@@ -488,7 +473,7 @@ pub fn (c &Cat) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast.E
 }
 
 // infer_branch_result_type infers (or `none`) the type produced by a `$if` expression branch.
-pub fn (c &Cat) infer_branch_result_type(code_ast &ast.AST, key ScopeKey, branch_stmt_id ast.StmtId) ?types.Type {
+pub fn (c &Infer) infer_branch_result_type(code_ast &ast.AST, key ScopeKey, branch_stmt_id ast.StmtId) ?types.Type {
 	if branch_stmt_id == ast.c_nothing {
 		return none
 	}
@@ -545,7 +530,7 @@ pub fn (c &Cat) infer_branch_result_type(code_ast &ast.AST, key ScopeKey, branch
 	return none
 }
 
-fn (c &Cat) builtin_field_type(type_ident string, ident string, key ScopeKey) ?types.Type {
+fn (c &Infer) builtin_field_type(type_ident string, ident string, key ScopeKey) ?types.Type {
 	t, _ := c.facts.find_type(type_ident, key)
 	if bt := t {
 		if bt is types.Struct && bt.has_field(ident) {
@@ -565,7 +550,7 @@ fn array_method_returns_receiver(ident string, recv types.Type) ?types.Type {
 }
 
 // infer_index_expr returns the element type of an `<expr>[i]` expression.
-fn (c &Cat) infer_index_expr(code_ast &ast.AST, key ScopeKey, expr ast.IndexExpr) !types.Type {
+fn (c &Infer) infer_index_expr(code_ast &ast.AST, key ScopeKey, expr ast.IndexExpr) !types.Type {
 	left := code_ast.expr(expr.left)
 	left_type := c.infer_type_from_expr(code_ast, key, left)!
 	resolved := c.facts.resolve_type(left_type, key, ptr: false, alias: true)
@@ -598,4 +583,349 @@ fn (c &Cat) infer_index_expr(code_ast &ast.AST, key ScopeKey, expr ast.IndexExpr
 		return error('IndexExpr left has unresolved (Deferred) type')
 	}
 	panic('(${@FILE_LINE}) IndexExpr left has unsupported type `${resolved.type_name()}`')
+}
+
+// resolve_type recursively replaces `types.Deferred` types with their concrete types.
+pub fn (c &Infer) resolve_type(t types.Type, from_key ScopeKey) types.Type {
+	if !t.has_deferred() {
+		return t
+	}
+	return match t {
+		types.FixedArray {
+			types.Type(types.FixedArray{
+				value_type: c.resolve_type(t.value_type, from_key)
+				len:        t.len
+				len_expr:   t.len_expr
+				refs:       t.refs
+			})
+		}
+		types.Deferred {
+			lookup_key := if t.scope_id != '' { ScopeKey.from_id(t.scope_id) } else { from_key }
+			type_opt, scope_def := c.facts.find_type(t.ident, lookup_key, module_local: t.qualified)
+			if resolved := type_opt {
+				match resolved {
+					// NOTE: For types that can have fields and methods we use TRef (so they can be updated)
+					types.Struct, types.Union, types.Enum, types.Alias {
+						types.Type(types.TRef{
+							scope_id: scope_def.name
+							ident:    t.ident
+							refs:     t.refs
+						})
+					}
+					else {
+						resolved.with_refs(resolved.refs() + t.refs)
+					}
+				}
+			} else {
+				var_opt, _ := c.facts.find_var(t.ident, lookup_key)
+				if v := var_opt {
+					v.type.with_refs(v.type.refs() + t.refs)
+				} else {
+					t
+				}
+			}
+		}
+		types.Array {
+			types.Type(types.Array{
+				value_type: c.resolve_type(t.value_type, from_key)
+				refs:       t.refs
+			})
+		}
+		types.Map {
+			types.Type(types.Map{
+				key_type:   c.resolve_type(t.key_type, from_key)
+				value_type: c.resolve_type(t.value_type, from_key)
+				refs:       t.refs
+			})
+		}
+		types.Alias {
+			types.Type(types.Alias{
+				ident:       t.ident
+				target_type: c.resolve_type(t.target_type, from_key)
+				refs:        t.refs
+			})
+		}
+		types.Struct {
+			mut fields := []types.Field{cap: t.fields.len}
+			for f in t.fields {
+				fields << types.Field{
+					...f
+					type: c.resolve_type(f.type, from_key)
+				}
+			}
+			types.Type(types.Struct{
+				ident:    t.ident
+				scope_id: t.scope_id
+				fields:   fields
+				refs:     t.refs
+			})
+		}
+		types.Union {
+			mut fields := []types.Field{cap: t.fields.len}
+			for f in t.fields {
+				fields << types.Field{
+					...f
+					type: c.resolve_type(f.type, from_key)
+				}
+			}
+			types.Type(types.Union{
+				ident:    t.ident
+				scope_id: t.scope_id
+				fields:   fields
+				refs:     t.refs
+			})
+		}
+		types.FnType {
+			mut params := []types.Parameter{cap: t.params.len}
+			for p in t.params {
+				params << types.Parameter{
+					...p
+					type: c.resolve_type(p.type, from_key)
+				}
+			}
+			rt := if rt_inner := t.return_type {
+				?types.Type(c.resolve_type(rt_inner, from_key))
+			} else {
+				?types.Type(none)
+			}
+			types.Type(types.FnType{
+				params:      params
+				return_type: rt
+				foreign:     t.foreign
+				refs:        t.refs
+			})
+		}
+		types.OptionType {
+			types.Type(types.OptionType{
+				value_type: c.resolve_type(t.value_type, from_key)
+				refs:       t.refs
+			})
+		}
+		types.ResultType {
+			types.Type(types.ResultType{
+				value_type: c.resolve_type(t.value_type, from_key)
+				refs:       t.refs
+			})
+		}
+		else {
+			t
+		}
+	}
+}
+
+// resolve_method_fn_type returns the `FnType` of the method referenced by `callee` or `none`.
+pub fn (c &Infer) resolve_method_fn_type(code_ast &ast.AST, scope_id string, callee ast.MemberExpr) ?types.FnType {
+	left_expr := code_ast.expr(callee.left)
+	key := ScopeKey.from_id(scope_id)
+	if left_expr is ast.IdentExpr {
+		if left_expr.value in c.facts.all_imports {
+			return none
+		}
+		if v_opt, _ := c.facts.find_var_or_error(left_expr.value, key) {
+			resolved := c.facts.resolve_type(v_opt.type, key)
+			if resolved.is_fn_ptr_field(callee.ident) {
+				return none
+			}
+		}
+	}
+	receiver_type := c.infer_type_from_expr(code_ast, key, left_expr) or { return none }
+	ref_resolved := c.facts.resolve_type(receiver_type, key, ptr: false)
+	if ref_resolved.is_ref() {
+		base := ref_resolved.with_refs(0)
+		if base is types.Primitive || base is types.Void {
+			if msid := c.facts.scope_id_of(ref_resolved, key) {
+				ms_key := ScopeKey.from_id(msid)
+				if t_opt, _ := c.facts.find_type_or_error(callee.ident, ms_key, var_refs: false) {
+					ft := t_opt.unwrap_alias()
+					if ft is types.FnType {
+						return ft
+					}
+				}
+			}
+			return none
+		}
+	}
+	resolved := c.resolve_type(receiver_type.default_type(), key)
+	if resolved is types.Array || resolved is types.FixedArray {
+		if mid := c.facts.scope_id_of_user_array_method(key, c.concrete_container_ident(resolved,
+			key), callee.ident)
+		{
+			ms_key := ScopeKey.from_id(mid.all_before_last('.'))
+			if t_opt, _ := c.facts.find_type_or_error(callee.ident, ms_key, var_refs: false) {
+				ft := t_opt.unwrap_alias()
+				if ft is types.FnType {
+					return ft
+				}
+			}
+		}
+	}
+	if resolved is types.Map {
+		if mid := c.facts.scope_id_of_user_map_method(key, c.concrete_container_ident(resolved,
+			key), callee.ident)
+		{
+			ms_key := ScopeKey.from_id(mid.all_before_last('.'))
+			if t_opt, _ := c.facts.find_type_or_error(callee.ident, ms_key, var_refs: false) {
+				ft := t_opt.unwrap_alias()
+				if ft is types.FnType {
+					return ft
+				}
+			}
+		}
+	}
+	if method_scope_id := c.facts.scope_id_of(resolved, key) {
+		ms_key := ScopeKey.from_id(method_scope_id)
+		if t_opt, _ := c.facts.find_type_or_error(callee.ident, ms_key, var_refs: false) {
+			ft := t_opt.unwrap_alias()
+			if ft is types.FnType {
+				return ft
+			}
+		}
+	}
+	// method declared *outside* the scope of its receiver type...
+	if resolved is types.Struct || resolved is types.Union || resolved is types.Enum {
+		if outside := c.facts.scope_id_of_outside_method(key, resolved.ident(ptr: false),
+			callee.ident)
+		{
+			if t_opt, _ := c.facts.find_type_or_error(callee.ident, ScopeKey.from_id(outside),
+				var_refs: false
+			)
+			{
+				ft := t_opt.unwrap_alias()
+				if ft is types.FnType {
+					return ft
+				}
+			}
+		}
+	}
+	// `resolved` may still be a `TRef` (e.g. a struct field of alias type)
+	full_resolved := c.facts.resolve_type(resolved, key)
+	if full_resolved is types.Alias {
+		unwrapped := c.facts.resolve_type(full_resolved, key, alias: true)
+		if method_scope_id := c.facts.scope_id_of(unwrapped, key) {
+			ms_key := ScopeKey.from_id(method_scope_id)
+			if t_opt, _ := c.facts.find_type_or_error(callee.ident, ms_key, var_refs: false) {
+				ft := t_opt.unwrap_alias()
+				if ft is types.FnType {
+					return ft
+				}
+			}
+		}
+	}
+	return none
+}
+
+// ResolvedEnumAccess describes an enum type `<EnumName>.<field>` or `<module>.<EnumName>.<field>` MemberExpr access.
+pub struct ResolvedEnumAccess {
+pub:
+	enum_type        types.Enum
+	defined_scope_id string
+	label            string // name of the enum, e.g. `Shape` or `mem.AllocatorMode`
+}
+
+// resolve_enum_member_access returns the enum type referenced by `expr` or `none` if the type is not an enum.
+pub fn (c &Infer) resolve_enum_member_access(code_ast &ast.AST, expr ast.MemberExpr, scope_key ScopeKey) ?ResolvedEnumAccess {
+	left := code_ast.expr(expr.left)
+	if left is ast.IdentExpr {
+		type_opt, type_scope := c.facts.find_type(left.value, scope_key)
+		if t := type_opt {
+			unwrapped := c.facts.resolve_type(t, ScopeKey.from_id(type_scope.name),
+				alias: true
+			)
+			if unwrapped is types.Enum {
+				enum_with_ident := types.Enum{
+					ident:    left.value
+					scope_id: unwrapped.scope_id
+					as_type:  unwrapped.as_type
+					fields:   unwrapped.fields
+				}
+				return ResolvedEnumAccess{
+					enum_type:        enum_with_ident
+					defined_scope_id: type_scope.name
+					label:            left.value
+				}
+			}
+		}
+	} else if left is ast.MemberExpr {
+		inner_left := code_ast.expr(left.left)
+		if inner_left is ast.IdentExpr {
+			if module_ast := c.facts.modules[inner_left.value] {
+				mod_key := ScopeKey.from_id(module_ast.scope_id)
+				type_opt, type_scope := c.facts.find_type(left.ident, mod_key)
+				if t := type_opt {
+					unwrapped := c.facts.resolve_type(t, mod_key, alias: true)
+					if unwrapped is types.Enum {
+						enum_with_ident := types.Enum{
+							ident:    left.ident
+							scope_id: unwrapped.scope_id
+							as_type:  unwrapped.as_type
+							fields:   unwrapped.fields
+						}
+						return ResolvedEnumAccess{
+							enum_type:        enum_with_ident
+							defined_scope_id: type_scope.name
+							label:            '${inner_left.value}.${left.ident}'
+						}
+					}
+				}
+			}
+		}
+	}
+	return none
+}
+
+// map_concrete resolves `t` (aliases + Deferred) and resolves untyped primitives to their default type.
+pub fn (c &Infer) map_concrete(t types.Type, key ScopeKey) types.Type {
+	rt0 := c.facts.resolve_type(t, key, alias: true, ptr: false)
+	rt := if rt0 is types.Deferred {
+		type_opt, _ := c.facts.find_type(rt0.ident, ScopeKey.from_id(rt0.scope_id))
+		if ft := type_opt {
+			c.facts.resolve_type(ft, key, alias: true, ptr: false)
+		} else {
+			rt0
+		}
+	} else {
+		rt0
+	}
+	if rt is types.Primitive {
+		return match rt.type {
+			.untyped_int { types.Type(types.primitive(.int)) }
+			.untyped_float { types.Type(types.primitive(.f64)) }
+			.untyped_bool { types.Type(types.primitive(.bool)) }
+			.untyped_rune { types.Type(types.primitive(.u32)) }
+			else { rt }
+		}
+	}
+	if rt is types.Array {
+		return types.Array{
+			value_type: c.map_concrete(rt.value_type, key)
+			refs:       rt.refs
+		}
+	}
+	if rt is types.Map {
+		return types.Map{
+			key_type:   c.map_concrete(rt.key_type, key)
+			value_type: c.map_concrete(rt.value_type, key)
+			refs:       rt.refs
+		}
+	}
+	return rt
+}
+
+// concrete_container_ident returns `resolved`'s `.ident()`.
+// Untyped element/key/value primitives gets their concrete defaults:
+// - `[]untyped int` -> `[]int`
+// - `#[untyped int]untyped int` -> `#[int]int`
+pub fn (c &Infer) concrete_container_ident(resolved types.Type, key ScopeKey) string {
+	if resolved is types.Map {
+		return types.Map{
+			key_type:   c.map_concrete(resolved.key_type, key)
+			value_type: c.map_concrete(resolved.value_type, key)
+		}.ident()
+	}
+	if resolved is types.Array {
+		return types.Array{
+			value_type: c.map_concrete(resolved.value_type, key)
+		}.ident()
+	}
+	return resolved.ident()
 }

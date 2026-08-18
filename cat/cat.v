@@ -7,6 +7,7 @@ import w
 import w.ast
 import w.dag
 import w.facts as _ { Facts, ScopeKey }
+import w.infer as _ { Infer }
 import w.types
 import w.target
 
@@ -55,8 +56,8 @@ pub mut:
 }
 
 pub struct Cat {
+	Infer
 mut:
-	facts           &Facts
 	dead_facts      []&Facts
 	wtrace          w.Trace
 	comptime_calls  u16
@@ -130,7 +131,9 @@ fn (mut c Cat) merge_and_restore_key(src &Facts) ! {
 
 pub fn make(config CatConfig) Cat {
 	return Cat{
-		facts:   config.facts
+		Infer:   Infer{
+			facts: config.facts
+		}
 		wtrace:  config.wtrace
 		layout:  config.layout
 		backend: config.backend

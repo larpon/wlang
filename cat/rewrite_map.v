@@ -449,63 +449,6 @@ fn (mut c Cat) normalize_map_index_base(mut code_ast ast.AST, mut stmts []ast.St
 	return new_idx
 }
 
-// map_concrete resolves `t` (aliases + Deferred) and resolves untyped primitives to their default type.
-fn (c &Cat) map_concrete(t types.Type, key ScopeKey) types.Type {
-	rt0 := c.facts.resolve_type(t, key, alias: true, ptr: false)
-	rt := if rt0 is types.Deferred {
-		type_opt, _ := c.facts.find_type(rt0.ident, ScopeKey.from_id(rt0.scope_id))
-		if ft := type_opt {
-			c.facts.resolve_type(ft, key, alias: true, ptr: false)
-		} else {
-			rt0
-		}
-	} else {
-		rt0
-	}
-	if rt is types.Primitive {
-		return match rt.type {
-			.untyped_int { types.Type(types.primitive(.int)) }
-			.untyped_float { types.Type(types.primitive(.f64)) }
-			.untyped_bool { types.Type(types.primitive(.bool)) }
-			.untyped_rune { types.Type(types.primitive(.u32)) }
-			else { rt }
-		}
-	}
-	if rt is types.Array {
-		return types.Array{
-			value_type: c.map_concrete(rt.value_type, key)
-			refs:       rt.refs
-		}
-	}
-	if rt is types.Map {
-		return types.Map{
-			key_type:   c.map_concrete(rt.key_type, key)
-			value_type: c.map_concrete(rt.value_type, key)
-			refs:       rt.refs
-		}
-	}
-	return rt
-}
-
-// concrete_container_ident returns `resolved`'s `.ident()`.
-// Untyped element/key/value primitives gets their concrete defaults:
-// - `[]untyped int` -> `[]int`
-// - `#[untyped int]untyped int` -> `#[int]int`
-fn (c &Cat) concrete_container_ident(resolved types.Type, key ScopeKey) string {
-	if resolved is types.Map {
-		return types.Map{
-			key_type:   c.map_concrete(resolved.key_type, key)
-			value_type: c.map_concrete(resolved.value_type, key)
-		}.ident()
-	}
-	if resolved is types.Array {
-		return types.Array{
-			value_type: c.map_concrete(resolved.value_type, key)
-		}.ident()
-	}
-	return resolved.ident()
-}
-
 // map_field_bytes returns the native byte size used to store a key/value of (resolved) type `rt`.
 fn (c &Cat) map_field_bytes(rt types.Type) int {
 	if rt is types.String {

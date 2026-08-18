@@ -6,8 +6,8 @@ import strings
 import w
 import w.ast
 import w.types
-import w.cat { Cat }
 import w.facts as _ { Facts }
+import w.infer as _ { Infer }
 
 // CResult is the output of transpiling a W program to C99.
 pub struct CResult {
@@ -21,7 +21,7 @@ pub struct Gen {
 mut:
 	a     &ast.AST = unsafe { nil }
 	facts &Facts   = unsafe { nil }
-	cat   &Cat     = unsafe { nil }
+	infer Infer
 
 	prologue strings.Builder = strings.new_builder(1024) // includes / #defines
 	types_b  strings.Builder = strings.new_builder(1024) // typedefs + struct/union/enum bodies
@@ -99,13 +99,13 @@ struct FnDef {
 }
 
 // transpile returns the C source (and build flags) for the AST `code_ast`.
-pub fn transpile(mut code_ast ast.AST, facts &Facts, mut acat Cat) CResult {
+pub fn transpile(mut code_ast ast.AST, facts &Facts) CResult {
 	mut g := Gen{
 		a: code_ast
 	}
 	unsafe {
 		g.facts = facts
-		g.cat = &acat
+		g.infer.facts = facts
 	}
 	return g.run()
 }

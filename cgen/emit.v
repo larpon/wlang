@@ -6,7 +6,6 @@ import strings
 import w
 import w.ast
 import w.types
-import w.cat
 import w.facts as _ { ScopeKey }
 
 fn (mut g Gen) line(mut b strings.Builder, s string) {
@@ -98,7 +97,7 @@ fn (mut g Gen) infer(id ast.ExprId) types.Type {
 			}
 			lt := g.infer(e.left)
 			if !lt.is_unknown() {
-				return cat.combine_arithmetic_types(lt, g.infer(e.right))
+				return types.combine_arithmetic_types(lt, g.infer(e.right))
 			}
 		}
 		ast.IndexExpr {
@@ -163,7 +162,7 @@ fn (mut g Gen) infer(id ast.ExprId) types.Type {
 		}
 		else {}
 	}
-	mut t := g.cat.infer_type_from_expr(g.a, ScopeKey.from_id(g.cur_scope), e) or {
+	mut t := g.infer.infer_type_from_expr(g.a, ScopeKey.from_id(g.cur_scope), e) or {
 		types.c_type_unknown
 	}
 	return g.resolve_type(t.default_type())

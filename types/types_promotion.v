@@ -98,3 +98,23 @@ pub fn (actual Type) can_be_promoted_to(expected Type) bool {
 	promoted := promote_num(exp_kind, act_kind) or { return false }
 	return promoted == exp_kind
 }
+
+// combine_arithmetic_types returns the type of an infix (arithmetic / bitwise) expression.
+pub fn combine_arithmetic_types(lt Type, rt Type) Type {
+	l_float := lt is Primitive && w.is_float_kind(lt.type)
+	r_float := rt is Primitive && w.is_float_kind(rt.type)
+	l_int := lt is Primitive && w.is_integer_kind(lt.type)
+	r_int := rt is Primitive && w.is_integer_kind(rt.type)
+	if l_float && r_int {
+		return lt
+	}
+	if r_float && l_int {
+		return rt
+	}
+	lk := lt.untyped_kind() or { return lt }
+	rk := rt.untyped_kind() or { return rt }
+	if lk == .untyped_float || rk == .untyped_float {
+		return Type(primitive(.untyped_float))
+	}
+	return lt
+}

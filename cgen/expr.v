@@ -6,7 +6,6 @@ import strings
 import w
 import w.ast
 import w.types
-import w.cat
 import w.facts as _ { ScopeKey }
 
 fn (mut g Gen) gen_expr(id ast.ExprId) string {
@@ -181,7 +180,7 @@ fn (mut g Gen) narrow_int_c_type(op string, lt types.Type, rt types.Type) ?strin
 	}
 	lb := g.resolve_type(lt).unwrap_alias().with_refs(0)
 	rb := g.resolve_type(rt).unwrap_alias().with_refs(0)
-	base := cat.combine_arithmetic_types(lb, rb)
+	base := types.combine_arithmetic_types(lb, rb)
 	if base is types.Primitive && base.type in c_narrow_primitives {
 		return g.c_type(base)
 	}

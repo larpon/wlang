@@ -235,7 +235,7 @@ pub fn transpile_c(config Config) !cgen.CResult {
 		return error(w_errors.trim('\n'))
 	}
 
-	return cgen.transpile(mut code_ast, facts, mut acat)
+	return cgen.transpile(mut code_ast, facts)
 }
 
 // save compiles `config.input` and returns the program serialized as `.wbc` bytes.
