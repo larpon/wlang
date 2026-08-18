@@ -45,8 +45,6 @@ mut:
 }
 
 // FFICallCtx holds per-call state that must survive ffi.prep_cif and ffi.call.
-// Stack allocated in call(). Goes out of scope once the FFI call returns.
-// TODO: add a `free()` that frees all this on stack end / call return...
 struct FFICallCtx {
 	memory &Memory = unsafe { nil }
 mut:
@@ -69,6 +67,20 @@ mut:
 
 // c_ffi_max_args is the number of `&Prim` param slots per FFI call.
 const c_ffi_max_args = 16
+
+// free frees certain resources that is owned by FFICallCtx.
+fn (mut ctx FFICallCtx) free() {
+	unsafe {
+		for buf in ctx.struct_buffers {
+			free(buf)
+		}
+		ctx.struct_buffers.free()
+		ctx.struct_out_bufs.free()
+		ctx.struct_out_ptrs.free()
+		ctx.struct_out_types.free()
+		ctx.struct_out_offsets.free()
+	}
+}
 
 pub struct FFI {
 mut:
@@ -844,6 +856,9 @@ pub fn (mut f FFI) call(memory &Memory, ffi_fn bc.FFISymbol, args []bc.Value, ad
 		memory:          memory
 		addr_of_entries: addr_of_entries
 	}
+	defer {
+		ctx.free()
+	}
 	ff_rtype := f.rtype_for(ffi_fn, mut ctx)!
 
 	if ff_nargs > u32(c_ffi_max_args) {
@@ -887,14 +902,6 @@ pub fn (mut f FFI) call(memory &Memory, ffi_fn bc.FFISymbol, args []bc.Value, ad
 		write_pointer(ctx.struct_out_ptrs[i], val)
 	}
 
-	unsafe {
-		for buf in ctx.struct_buffers {
-			free(buf)
-		}
-		if ctx.struct_buffers.cap > 0 {
-			free(ctx.struct_buffers.data)
-		}
-	}
 	return result
 }
 
