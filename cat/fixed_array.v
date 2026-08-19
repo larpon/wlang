@@ -7,6 +7,10 @@ import w.ast
 import w.types
 import w.facts { ScopeKey }
 
+$if time_cat ? || time_all ? {
+	import time
+}
+
 @[params]
 pub struct FixedArraySizesConfig {
 pub:
@@ -17,6 +21,12 @@ pub:
 // NOTE: also rewrites `Alias{}` literals into `[<length expr>]<Type>{}` if alias is for an FixedArray.
 // Compliant with some of https://www.doc.ic.ac.uk/~susan/475/unmain.html :D
 pub fn (mut c Cat) resolve_fixed_array_sizes(mut code_ast ast.AST, config FixedArraySizesConfig) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+		}
+	}
 	key := ScopeKey.from_id(code_ast.scope_id)
 	for i in 1 .. code_ast.exprs.len {
 		mut expr := code_ast.exprs[i]
@@ -172,6 +182,12 @@ fn (mut c Cat) convert_dynamic_array_init_to_fixed_size_array_init(mut code_ast 
 // rewrite_fixed_array_inits rewrites dynamic array literals passed where a fixed array is declared into a fixed array literal.
 // This, for example, enables `field: [1, 2, 3]` assignments where field is declared `[3]u8`
 pub fn (mut c Cat) rewrite_fixed_array_inits(mut code_ast ast.AST) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+		}
+	}
 	for i in 1 .. code_ast.exprs.len {
 		expr := code_ast.exprs[i]
 		if expr is ast.CallExpr {

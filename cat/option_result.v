@@ -7,6 +7,10 @@ import w.ast
 import w.facts as _ { ScopeKey }
 import w.types
 
+$if time_cat ? || time_all ? {
+	import time
+}
+
 // call_option_result returns the `Option`/`Result` return type of `call`'s callee, `none` otherwise.
 fn (c &Cat) call_option_result(code_ast &ast.AST, call ast.CallExpr) ?types.Type {
 	if call.scope_id == '' {
@@ -116,6 +120,12 @@ fn (mut c Cat) bind_if_unwrap(mut code_ast ast.AST, if_expr ast.IfExpr) {
 
 // check_option_result checks that every option/result return value is handled.
 fn (mut c Cat) check_option_result(mut code_ast ast.AST) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+		}
+	}
 	mut handled := map[u32]bool{}
 	total := code_ast.exprs.len
 
@@ -197,6 +207,12 @@ fn (mut c Cat) check_option_result(mut code_ast ast.AST) {
 
 // check_or_block_values checks that the last statement in `or { }` fit the return type.
 fn (mut c Cat) check_or_block_values(mut code_ast ast.AST) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+		}
+	}
 	total := code_ast.exprs.len
 	for i := 1; i < total; i++ {
 		expr := code_ast.exprs[i]

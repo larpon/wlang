@@ -335,6 +335,12 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 }
 
 fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+		}
+	}
 	if c.facts.code.has_fn_main {
 		_ := c.facts.scopes[code_ast.scope_id] or {
 			panic('(${@FILE_LINE}) failed looking up scope "${code_ast.scope_id}"')

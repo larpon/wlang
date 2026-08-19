@@ -2228,6 +2228,12 @@ fn (mut c Cat) comptime_string_inter_to_lit(mut code_ast ast.AST, id ast.ExprId,
 
 // comptime_marked_string_inters_to_lits replace all resolvable `@comptime` interpolations in `code_ast` with string literals.
 fn (mut c Cat) comptime_marked_string_inters_to_lits(mut code_ast ast.AST) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+		}
+	}
 	if c.facts.stats.desugar.string_inter_expr == 0 {
 		return
 	}

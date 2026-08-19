@@ -8,6 +8,10 @@ import w.facts as _ { ScopeKey, Stats }
 import w.token
 import w.types
 
+$if time_cat ? || time_all ? {
+	import time
+}
+
 const c_max_bake_passes = 100
 const c_max_bake_instances = 512
 
@@ -39,6 +43,12 @@ struct PendingModify {
 // collect_poly_templates extracts every top-level polymorphic fn declaration in `code_ast` into `c.poly_templates` and
 // deletes the original nodes (+ stats are subtracted).
 fn (mut c Cat) collect_poly_templates(mut code_ast ast.AST) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+		}
+	}
 	mut new_body := []ast.StmtId{cap: code_ast.body.len}
 	mut extracted := false
 	for stmt_id in code_ast.body {
@@ -142,6 +152,12 @@ fn (c &Cat) bake_call_receiver_ident(t types.Type) string {
 
 // bake_poly_calls locate *calls* to polymorphic templates, "bakes" a concrete copy per type and rewrites each call site.
 fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+		}
+	}
 	if c.poly_templates.len == 0 && c.poly_types.len == 0 {
 		return
 	}

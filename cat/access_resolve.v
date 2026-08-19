@@ -7,6 +7,10 @@ import w.ast
 import w.facts as _ { Access, ScopeKey, Usage }
 import w.types
 
+$if time_cat ? || time_all ? {
+	import time
+}
+
 pub fn (mut c Cat) resolve_access(mut code_ast ast.AST) {
 	c.collect_const_keys(code_ast)
 	for _, mod_ast in c.facts.modules {
@@ -139,6 +143,12 @@ fn (mut c Cat) verify_str_method(type_scope_id string) ?string {
 
 // compute_reachable rebuilds `c.reachable`.
 pub fn (mut c Cat) compute_reachable(code_ast &ast.AST) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+		}
+	}
 	mut fn_keys := map[string]bool{}
 	c.collect_fn_keys(code_ast, mut fn_keys)
 	for _, mod_ast in c.facts.modules {
@@ -166,6 +176,12 @@ pub fn (mut c Cat) compute_reachable(code_ast &ast.AST) {
 
 // remove_unreachable_decls drops dead declarations so all backends emit only live code
 pub fn (mut c Cat) remove_unreachable_decls(mut code_ast ast.AST) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+		}
+	}
 	c.prune_unreachable_decls(mut code_ast)
 	for mod_alias, _ in c.facts.modules {
 		mut mod_ast := c.facts.modules[mod_alias]
@@ -620,6 +636,12 @@ fn (mut c Cat) scan_access_modifiers(module_ast &ast.AST, stmt_id ast.StmtId, mo
 
 // check_symbol_access errors when a `pub` declaration exposes/leaks a private (missing `pub`) within the same module.
 fn (mut c Cat) check_symbol_access(mut code_ast ast.AST) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+		}
+	}
 	if code_ast.type != .module {
 		return
 	}

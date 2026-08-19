@@ -5,7 +5,17 @@ module cat
 import w
 import w.ast
 
+$if time_cat ? || time_all ? {
+	import time
+}
+
 fn (mut c Cat) generate_auto_methods(mut code_ast ast.AST) ! {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+		}
+	}
 	c.collect_user_op_methods(code_ast)
 	c.rewrite_cmp_exprs(mut code_ast)
 	if code_ast.has_errors() {

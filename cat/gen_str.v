@@ -9,6 +9,10 @@ import w.types
 import w.facts as _ { ScopeKey }
 import strings
 
+$if time_cat ? || time_all ? {
+	import time
+}
+
 const c_ptr_str_prefix = '__wstr_ptr_'
 
 const c_ptr_str_fn = 'ptr_str'
@@ -567,6 +571,12 @@ fn (mut c Cat) has_user_str(receiver_ident string, scope_key ScopeKey) bool {
 }
 
 fn (mut c Cat) generate_str_methods(mut code_ast ast.AST) ! {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+		}
+	}
 	if code_ast.type == .module {
 		return
 	}
