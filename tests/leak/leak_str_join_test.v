@@ -21,6 +21,28 @@ fn asan_available() bool {
 	return os.execute('"${bin}"').output.contains('LeakSanitizer')
 }
 
+fn run_example(dir string, name string, w_bin string, gc_none_bin string) []string {
+	w_file := os.join_path(dir, name + '.w')
+	mut errs := []string{}
+
+	asan := os.execute('"${w_bin}" --cc=\'gcc -fsanitize=address,leak -g\' -b c run "${w_file}"')
+	if asan.exit_code != 0 || asan.output.contains('LeakSanitizer') {
+		errs << '${name}: ASan (-b c) reported a leak or failure (exit ${asan.exit_code}):\n${asan.output}'
+	} else if !asan.output.contains('ok') {
+		errs << '${name}: ASan (-b c) did not run to completion (no "ok"):\n${asan.output}'
+	} else {
+		eprintln('[OK] ${name}: `-b c` + ASan/LSan leak-free (0 bytes)')
+	}
+
+	gc := os.execute('"${gc_none_bin}" run "${w_file}"')
+	if gc.exit_code != 0 || !gc.output.contains('ok') {
+		errs << '${name}: `-gc none` run failed (exit ${gc.exit_code}):\n${gc.output}'
+	} else {
+		eprintln('[OK] ${name}: `-gc none` run clean')
+	}
+	return errs
+}
+
 // test_str_join_no_leak tests interpolation and `join()` do not leak:
 //   1. the `-b c` binary under AddressSanitizer/LeakSanitizer reports zero leaked bytes, and
 //   2. the same program runs to completion under a `-gc none` VM
@@ -38,25 +60,13 @@ fn test_str_join_no_leak() {
 		panic(err)
 	}
 
-	mut errs := []string{}
+	mut threads := []thread []string{}
 	for name in c_examples {
-		w_file := os.join_path(dir, name + '.w')
-
-		asan := os.execute('"${w_bin}" --cc=\'gcc -fsanitize=address,leak -g\' -b c run "${w_file}"')
-		if asan.exit_code != 0 || asan.output.contains('LeakSanitizer') {
-			errs << '${name}: ASan (-b c) reported a leak or failure (exit ${asan.exit_code}):\n${asan.output}'
-		} else if !asan.output.contains('ok') {
-			errs << '${name}: ASan (-b c) did not run to completion (no "ok"):\n${asan.output}'
-		} else {
-			eprintln('[OK] ${name}: `-b c` + ASan/LSan leak-free (0 bytes)')
-		}
-
-		gc := os.execute('"${gc_none_bin}" run "${w_file}"')
-		if gc.exit_code != 0 || !gc.output.contains('ok') {
-			errs << '${name}: `-gc none` run failed (exit ${gc.exit_code}):\n${gc.output}'
-		} else {
-			eprintln('[OK] ${name}: `-gc none` run clean')
-		}
+		threads << spawn run_example(dir, name, w_bin, gc_none_bin)
+	}
+	mut errs := []string{}
+	for result in threads.wait() {
+		errs << result
 	}
 
 	if errs.len > 0 {

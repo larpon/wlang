@@ -1,4 +1,5 @@
 import os
+import runtime
 import w.build
 
 const c_tests_path = os.real_path(os.join_path(@VMODROOT, 'tests', 'cmd', 'wlang'))
@@ -11,17 +12,7 @@ fn test_no_stray_w_files_in_cmd_root() {
 	assert stray.len == 0, 'stray .w file(s) directly in "tests/cmd/". Move them into tests/cmd/wlang/: ${stray}'
 }
 
-fn test_cmd_output() {
-	w_bin := build.w(name: 'w_for_cmd_output_tests') or { panic(err) }
-
-	errors_path := os.join_path(c_tests_path, 'errors')
-	errors_backtrace_path := os.join_path(c_tests_path, 'errors_backtrace')
-	// `defines/` tests need specific `-d` flags to run, see `cmd_wlang_defines_test.v`.
-	defines_path := os.join_path(c_tests_path, 'defines')
-	w_files := os.walk_ext(c_tests_path, '.w').filter(!it.starts_with(errors_path)
-		&& !it.starts_with(errors_backtrace_path) && !it.starts_with(defines_path))
-	assert w_files.len > 0, 'no .w test files found in ${c_tests_path}'
-
+fn run_output_files(w_files []string, w_bin string) []string {
 	mut errs := []string{}
 	for w_file in w_files {
 		expected_file := w_file.trim_right('.w') + '.txt'
@@ -44,6 +35,31 @@ fn test_cmd_output() {
 			continue
 		}
 		eprintln('[OK] ${os.file_name(w_file)}')
+	}
+	return errs
+}
+
+fn test_cmd_output() {
+	w_bin := build.w(name: 'w_for_cmd_output_tests') or { panic(err) }
+
+	errors_path := os.join_path(c_tests_path, 'errors')
+	errors_backtrace_path := os.join_path(c_tests_path, 'errors_backtrace')
+	// `defines/` tests need specific `-d` flags to run, see `cmd_wlang_defines_test.v`.
+	defines_path := os.join_path(c_tests_path, 'defines')
+	w_files := os.walk_ext(c_tests_path, '.w').filter(!it.starts_with(errors_path)
+		&& !it.starts_with(errors_backtrace_path) && !it.starts_with(defines_path))
+	assert w_files.len > 0, 'no .w test files found in ${c_tests_path}'
+
+	workers := if w_files.len < runtime.nr_cpus() { w_files.len } else { runtime.nr_cpus() }
+	chunk := (w_files.len + workers - 1) / workers
+	mut threads := []thread []string{}
+	for i := 0; i < w_files.len; i += chunk {
+		end := if i + chunk > w_files.len { w_files.len } else { i + chunk }
+		threads << spawn run_output_files(w_files[i..end], w_bin)
+	}
+	mut errs := []string{}
+	for result in threads.wait() {
+		errs << result
 	}
 
 	if errs.len > 0 {
