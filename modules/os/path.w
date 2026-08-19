@@ -262,7 +262,7 @@ pub fn mkdir(path string, params MkdirParams) ! {
 	apath :: real_path(path, alloc)
 	$if @os.windows {
 		if _wmkdir(apath.to_wide(allocator: alloc)) != 0 {
-			return error('mkdir failed for "${apath}"')
+			return error('mkdir failed for "${apath}"'@error)
 		}
 	} $else {
 		if c_mkdir(&char(apath.str), params.mode) != 0 {
@@ -278,7 +278,7 @@ pub fn mkdir_all(path string, params MkdirParams) ! {
 		if is_dir(path, alloc) {
 			return
 		}
-		return error('path "${path}" already exists, and is not a folder')
+		return error('path "${path}" already exists, and is not a folder'@error)
 	}
 	n :: int(path.len)
 	i := 1 // skip a leading separator so the root is not created on its own
@@ -313,7 +313,7 @@ pub fn rm(path string, a mem.Allocator) ! {
 pub fn ls(path string, a mem.Allocator) ![]string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	if path == '' {
-		return error('ls expects a folder, not an empty string'@error)
+		return error('ls expects a folder, not an empty string')
 	}
 	res := []string{@allocator: alloc}
 	$if @os.windows {
