@@ -94,13 +94,13 @@ pub fn vfopen(path string, mode string, a mem.Allocator) !&void {
 	$if @os.windows {
 		wfp :: _wfopen(path.to_wide(allocator: alloc), mode.to_wide(allocator: alloc))
 		if wfp == nil {
-			return error('failed to open file "${path}"')
+			return error('failed to open file "${path}"'@error)
 		}
 		return wfp
 	} $else {
 		fp :: c_fopen(&char(path.str), &char(mode.str))
 		if fp == nil {
-			return error('failed to open file "${path}"')
+			return error('failed to open file "${path}"'@error)
 		}
 		return fp
 	}
@@ -194,7 +194,7 @@ fn find_cfile_size(fp &void) !int {
 	len :: int(raw_fsize)
 	// For files > 2GB, `ftell` can return values that, cast to `int`, become negative.
 	if i64(len) < raw_fsize {
-		return error('int(${raw_fsize}) cast results in ${len}')
+		return error('int(${raw_fsize}) cast results in ${len}'@error)
 	}
 	rewind(fp)
 	return len
