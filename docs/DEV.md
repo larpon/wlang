@@ -30,7 +30,7 @@ Use `sumtype Type = Alias | u8 | &Type` for sum types?
 
 ### A way to dump all types found in a program?
 
-### Checker Remember TO DO
+### Checker Remember TODO
 
 * Check + error for programs with only imports or loads (no actual statement)
 * Check + error for empty files (whitespace tokens/default ignored parser tokens)
@@ -98,7 +98,6 @@ should be fixed in `fmt`.
 ### `archive` module
 
 Full, compliant, compress AND decompress of:
-* `lha` / `lhz`
 * `tar`
 * `gzip`
 
