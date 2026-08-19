@@ -323,7 +323,7 @@ pub fn resolve(host string, port u16, a mem.Allocator) !Addr {
 		return direct
 	}
 	if !is_hostname_safe(host) {
-		return error('net: refusing to resolve "${host}": not a valid hostname')
+		return error('net: refusing to resolve "${host}": not a valid hostname'@error)
 	}
 	// Ask for *one* IPv4 UDP entry per address and not one per socket type
 	hints := addrinfo{
@@ -333,7 +333,7 @@ pub fn resolve(host string, port u16, a mem.Allocator) !Addr {
 	out := AddrInfoOut{}
 	code :: c_getaddrinfo(host.str, nil, &hints, &out)
 	if code != 0 {
-		return error('net: cannot resolve "${host}" (${gai_error_msg(code, alloc)})', code: code)
+		return error('net: cannot resolve "${host}" (${gai_error_msg(code, alloc)})'@error, code: code)
 	}
 
 	ip := u32(0)
@@ -357,7 +357,7 @@ pub fn resolve(host string, port u16, a mem.Allocator) !Addr {
 	}
 	c_freeaddrinfo(out.p)
 	if !found {
-		return error('net: "${host}" has no IPv4 address')
+		return error('net: "${host}" has no IPv4 address'@error)
 	}
 	return Addr{ip: ip, port: port}
 }
@@ -381,7 +381,7 @@ pub fn parse_endpoint(text string, default_port u16, a mem.Allocator) !Addr {
 	}
 	port_value :: port_text.int()
 	if port_value <= 0 || port_value > 65535 {
-		return error('net: bad port "${port_text}" in "${text}"')
+		return error('net: bad port "${port_text}" in "${text}"'@error)
 	}
 	return resolve(host, u16(port_value), alloc)!
 }
@@ -395,7 +395,7 @@ pub struct UdpSocket {
 pub fn udp_open() !UdpSocket {
 	fd :: c_socket(c_af_inet, c_sock_dgram, c_ipproto_udp)
 	if fd < 0 {
-		return error('net: socket() failed (errno ${errno()})', code: errno())
+		return error('net: socket() failed (errno ${errno()})'@error, code: errno())
 	}
 	return UdpSocket{fd: fd}
 }
@@ -409,7 +409,7 @@ pub fn udp_bind(a Addr) !UdpSocket {
 	if c_bind(s.fd, &sa, 16) != 0 {
 		e :: errno()
 		c_close(s.fd)
-		return error('net: bind() to port ${a.port} failed (errno ${e})', code: e)
+		return error('net: bind() to port ${a.port} failed (errno ${e})'@error, code: e)
 	}
 	return s
 }
@@ -429,7 +429,7 @@ pub fn (s &UdpSocket) local_addr() !Addr {
 	sa := sockaddr_in{}
 	len := u32(16)
 	if c_getsockname(s.fd, &sa, &len) != 0 {
-		return error('net: getsockname() failed (errno ${errno()})', code: errno())
+		return error('net: getsockname() failed (errno ${errno()})'@error, code: errno())
 	}
 	return addr_from_sockaddr(&sa)
 }
@@ -446,7 +446,7 @@ pub fn udp_send_to(s &UdpSocket, buf []u8, len int, to Addr) !int {
 		if e == c_eagain {
 			return 0
 		}
-		return error('net: sendto() failed (errno ${e})', code: e)
+		return error('net: sendto() failed (errno ${e})'@error, code: e)
 	}
 	return int(n)
 }
@@ -468,7 +468,7 @@ pub fn udp_recv_from(s &UdpSocket, buf []u8, from &Addr) !int {
 		if e == c_eagain {
 			return 0
 		}
-		return error('net: recvfrom() failed (errno ${e})', code: e)
+		return error('net: recvfrom() failed (errno ${e})'@error, code: e)
 	}
 	if from != nil {
 		from.ip = ntohl(sa.sin_addr)
@@ -512,13 +512,13 @@ pub struct TcpSocket {
 pub fn tcp_connect(a Addr) !TcpSocket {
 	fd :: c_socket(c_af_inet, c_sock_stream, c_ipproto_tcp)
 	if fd < 0 {
-		return error('net: socket() failed (errno ${errno()})', code: errno())
+		return error('net: socket() failed (errno ${errno()})'@error, code: errno())
 	}
 	sa := a.to_sockaddr()
 	if c_connect(fd, &sa, 16) != 0 {
 		e :: errno()
 		c_close(fd)
-		return error('net: connect() failed (errno ${e})', code: e)
+		return error('net: connect() failed (errno ${e})'@error, code: e)
 	}
 	return TcpSocket{fd: fd}
 }
@@ -534,7 +534,7 @@ pub fn (s &TcpSocket) write(buf []u8, len int) !int {
 		if e == c_eagain {
 			return 0
 		}
-		return error('net: send() failed (errno ${e})', code: e)
+		return error('net: send() failed (errno ${e})'@error, code: e)
 	}
 	return int(n)
 }
@@ -547,7 +547,7 @@ pub fn (s &TcpSocket) read(buf []u8) !int {
 		if e == c_eagain {
 			return 0
 		}
-		return error('net: recv() failed (errno ${e})', code: e)
+		return error('net: recv() failed (errno ${e})'@error, code: e)
 	}
 	return int(n)
 }
@@ -575,7 +575,7 @@ pub struct TcpListener {
 pub fn tcp_listen(a Addr, backlog int) !TcpListener {
 	fd :: c_socket(c_af_inet, c_sock_stream, c_ipproto_tcp)
 	if fd < 0 {
-		return error('net: socket() failed (errno ${errno()})', code: errno())
+		return error('net: socket() failed (errno ${errno()})'@error, code: errno())
 	}
 	one := 1
 	c_setsockopt(fd, c_sol_socket, c_so_reuseaddr, &one, 4)
@@ -583,12 +583,12 @@ pub fn tcp_listen(a Addr, backlog int) !TcpListener {
 	if c_bind(fd, &sa, 16) != 0 {
 		e :: errno()
 		c_close(fd)
-		return error('net: bind() to port ${a.port} failed (errno ${e})', code: e)
+		return error('net: bind() to port ${a.port} failed (errno ${e})'@error, code: e)
 	}
 	if c_listen(fd, backlog) != 0 {
 		e :: errno()
 		c_close(fd)
-		return error('net: listen() failed (errno ${e})', code: e)
+		return error('net: listen() failed (errno ${e})'@error, code: e)
 	}
 	return TcpListener{fd: fd}
 }
@@ -599,7 +599,7 @@ pub fn (l &TcpListener) accept(from &Addr) !TcpSocket {
 	len := u32(16)
 	conn_fd :: c_accept(l.fd, &sa, &len)
 	if conn_fd < 0 {
-		return error('net: accept() failed (errno ${errno()})', code: errno())
+		return error('net: accept() failed (errno ${errno()})'@error, code: errno())
 	}
 	if from != nil {
 		from.ip = ntohl(sa.sin_addr)
