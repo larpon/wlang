@@ -441,6 +441,18 @@ pub fn (k &ScopeKey) module_id() string {
 	return if idx < 0 { k.scope_id } else { k.scope_id[..idx] }
 }
 
+pub fn join_scope_id(a string, b string) string {
+	n := a.len + 1 + b.len
+	mut res := unsafe { malloc_noscan(n + 1) }
+	unsafe {
+		vmemcpy(res, a.str, a.len)
+		res[a.len] = `.`
+		vmemcpy(res + a.len + 1, b.str, b.len)
+		res[n] = 0
+		return tos(res, n)
+	}
+}
+
 pub fn Facts.new() &Facts {
 	mut f := &Facts{}
 	f.init_builtin_types() or {
@@ -822,12 +834,12 @@ pub fn (f &Facts) scope_id_of(t types.Type, from_key ScopeKey) ?string {
 	if t.is_ref() {
 		base := t.with_refs(0)
 		if base is types.Primitive || base is types.Void {
-			return '${w.c_global_ident}.${t.ident(ptr: true)}'
+			return join_scope_id(w.c_global_ident, t.ident(ptr: true))
 		}
 		return f.scope_id_of(t.with_refs(0), from_key)
 	}
 	if t is types.TRef {
-		return '${t.scope_id}.${t.ident}'
+		return join_scope_id(t.scope_id, t.ident)
 	}
 	builtin_ident := match t {
 		types.Array { w.c_builtin_array_ident }
@@ -838,43 +850,43 @@ pub fn (f &Facts) scope_id_of(t types.Type, from_key ScopeKey) ?string {
 	}
 	if builtin_ident != '' {
 		_, builtin_scope := f.find_type_or_error(builtin_ident, from_key) or { return none }
-		return '${builtin_scope.name}.${builtin_ident}'
+		return join_scope_id(builtin_scope.name, builtin_ident)
 	}
 
 	if t is types.Struct {
 		if t.scope_id != '' {
-			return '${t.scope_id}.${t.ident()}'
+			return join_scope_id(t.scope_id, t.ident())
 		}
 	} else if t is types.Union {
 		if t.scope_id != '' {
-			return '${t.scope_id}.${t.ident()}'
+			return join_scope_id(t.scope_id, t.ident())
 		}
 	} else if t is types.Enum {
 		if t.scope_id != '' {
-			return '${t.scope_id}.${t.ident()}'
+			return join_scope_id(t.scope_id, t.ident())
 		}
 	}
 	match t {
 		types.Struct, types.Union, types.Enum, types.Alias {
 			ident := t.ident()
 			if _, type_scope := f.find_type_or_error(ident, from_key) {
-				return '${type_scope.name}.${ident}'
+				return join_scope_id(type_scope.name, ident)
 			}
 			// Type isn't directly visible from `from_key` (e.g. imported under an
 			// alias as `mod.Type`). Walk imported module scopes and return the first match.
 			for mod_alias, _ in f.modules {
-				mod_scope_id := '${w.c_global_ident}.${mod_alias}'
+				mod_scope_id := join_scope_id(w.c_global_ident, mod_alias)
 				_, type_scope := f.find_type_or_error(ident, ScopeKey.from_id(mod_scope_id)) or {
 					continue
 				}
-				return '${type_scope.name}.${ident}'
+				return join_scope_id(type_scope.name, ident)
 			}
 			return none
 		}
 		types.Primitive {
 			// Primitive method scopes live under `global.<prim>`. The compiler also
 			// looks them up there (see vm/compiler_expr.v `obj_type is types.Primitive`).
-			return '${w.c_global_ident}.${t.ident()}'
+			return join_scope_id(w.c_global_ident, t.ident())
 		}
 		else {
 			return none
