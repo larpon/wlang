@@ -236,3 +236,40 @@ Another:
 0x7f0ad7c981b9: by ???
 0x7f0ad7d1d21c: by ???
 ```
+
+### vm_test fails *sometimes* (but consistently on the `archive_lha_memory_write_and_read.w`)
+
+```
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:42565: at w__vm__Memory_gc_mark_children: RUNTIME ERROR: invalid memory access
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:42558: by w__vm__Memory_gc_mark
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45122: by w__vm__VM_gc_pass
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45768: by w__vm__VM_execute
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45452: by w__vm__VM_call_value
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45562: by w__vm__VM_execute
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45452: by w__vm__VM_call_value
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45562: by w__vm__VM_execute
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45452: by w__vm__VM_call_value
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45562: by w__vm__VM_execute
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45452: by w__vm__VM_call_value
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45562: by w__vm__VM_execute
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45452: by w__vm__VM_call_value
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45562: by w__vm__VM_execute
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45452: by w__vm__VM_call_value
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45562: by w__vm__VM_execute
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45452: by w__vm__VM_call_value
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45562: by w__vm__VM_execute
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45452: by w__vm__VM_call_value
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45562: by w__vm__VM_execute
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:15982: by w__code__interpret
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:16359: by main__run
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:15143: by anon_fn_ade4bf472f9aa8c3_string__string_1065
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:46913: by w__util__spawn_jobs
+/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:16436: by main__test_vm
+196418
+[ERROR] /home/lmp/Projects/vdev/w/tests/vm/archive_lha_memory_write_and_read.w:
+<child produced no result (crashed?)>
+V panic: [ERROR] The above tests failed
+ v hash:
+    pid: 0x6c2f
+    tid: 0x6c2f
+```
