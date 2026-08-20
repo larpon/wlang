@@ -125,6 +125,11 @@ fn __array_ensure_cap(a &array, required int) {
 	a.cap = new_cap
 }
 
+// ensure_cap increases the `cap` of the array to `required`, if needed.
+pub fn (a &array) ensure_cap(required int) {
+	__array_ensure_cap(a, required)
+}
+
 // __push appends a value to the end of the array.
 // NOTE: Used as desugar call in CAT for `arr << val`.
 fn (a &array) __push(val &void) {
