@@ -469,12 +469,9 @@ pub fn (mut c Cat) include_builtin() ! {
 	// implicitly `$import builtin` - uses a temporary AST for node allocation
 	mut tmp_ast := ast.AST{}
 	tmp_ast.init_pools()
-	source_id := tmp_ast.make_expr(ast.IdentExpr{
-		value: w.c_builtin_ident
-	})
 	import_stmt_id := tmp_ast.make_stmt(ast.ImportStmt{
-		source: source_id
-		alias:  w.c_builtin_ident
+		path:  w.c_builtin_ident
+		alias: w.c_builtin_ident
 	})
 
 	c.facts.stats.comptime.import_stmt++

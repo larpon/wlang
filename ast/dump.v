@@ -178,7 +178,7 @@ fn (a &AST) dump_stmt(id StmtId, depth int, label string) {
 		ImportStmt {
 			eprintln('${ind}${label}ImportStmt{')
 			eprintln('${ind}    alias: \'${stmt.alias}\'')
-			a.dump_expr(stmt.source, depth + 1, 'source: ')
+			eprintln('${ind}    source: ${stmt.source_string()}')
 			eprintln('${ind}}')
 		}
 		ContextPushStmt {

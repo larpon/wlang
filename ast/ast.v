@@ -370,12 +370,6 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 				stmt: s.stmt.offset(stmt_off)
 			})
 		}
-		ImportStmt {
-			Stmt(ImportStmt{
-				...s
-				source: s.source.offset(expr_off)
-			})
-		}
 		ContextPushStmt {
 			Stmt(ContextPushStmt{
 				...s
@@ -408,7 +402,7 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 				target_type: s.target_type.offset(expr_off)
 			})
 		}
-		ErrorStmt, BreakStmt, ContinueStmt, SemicolonStmt, CBlockStmt, MarkStmt {
+		ErrorStmt, BreakStmt, ContinueStmt, SemicolonStmt, CBlockStmt, ImportStmt, MarkStmt {
 			s
 		}
 	}
@@ -524,7 +518,8 @@ pub fn (mut a AST) delete_stmt(id StmtId) {
 	}
 	stmt := a.stmt(id)
 	match stmt {
-		ErrorStmt, BreakStmt, ContinueStmt, SemicolonStmt, AliasDeclStmt, CBlockStmt, MarkStmt {}
+		ErrorStmt, BreakStmt, ContinueStmt, SemicolonStmt, AliasDeclStmt, CBlockStmt, ImportStmt,
+		MarkStmt {}
 		AssertStmt, PrintStmt, ExprStmt, ReturnStmt {
 			a.delete_expr(stmt.expr)
 		}
@@ -557,9 +552,6 @@ pub fn (mut a AST) delete_stmt(id StmtId) {
 		}
 		CompTimeStmt {
 			a.delete_stmt(stmt.stmt)
-		}
-		ImportStmt {
-			a.delete_expr(stmt.source)
 		}
 		ContextPushStmt {
 			a.delete_stmt(stmt.body)
@@ -762,7 +754,8 @@ pub fn (mut a AST) copy_stmt_from(src &AST, src_id StmtId) StmtId {
 	}
 	stmt := src.stmt(src_id)
 	return match stmt {
-		ErrorStmt, BreakStmt, ContinueStmt, SemicolonStmt, AliasDeclStmt, CBlockStmt, MarkStmt {
+		ErrorStmt, BreakStmt, ContinueStmt, SemicolonStmt, AliasDeclStmt, CBlockStmt, ImportStmt,
+		MarkStmt {
 			a.make_stmt(stmt)
 		}
 		AssertStmt {
@@ -843,12 +836,6 @@ pub fn (mut a AST) copy_stmt_from(src &AST, src_id StmtId) StmtId {
 			a.make_stmt(CompTimeStmt{
 				...stmt
 				stmt: a.copy_stmt_from(src, stmt.stmt)
-			})
-		}
-		ImportStmt {
-			a.make_stmt(ImportStmt{
-				...stmt
-				source: a.copy_expr_from(src, stmt.source)
 			})
 		}
 		ContextPushStmt {

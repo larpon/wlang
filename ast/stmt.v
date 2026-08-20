@@ -228,7 +228,7 @@ pub fn (s Stmt) scope_string(a &AST) string {
 			'\$${s.ident} ${a.stmt(s.stmt).scope_string(a)}'
 		}
 		ImportStmt {
-			'\$import ${a.expr(s.source).scope_string(a)} as ${s.alias}'
+			'\$import ${s.source_string()} as ${s.alias}'
 		}
 		ContextPushStmt {
 			'push_context { ${a.stmt(s.body).scope_string(a)} }'
@@ -520,13 +520,18 @@ pub:
 	uses_returned bool // `true` if `$returned` is used in `body`
 }
 
-// `$import source [as <alias>]`
+// `$import <module path>|'<file path>' [as <alias>]`
 pub struct ImportStmt {
 pub mut:
 	pos           w.Pos
-	source        ExprId // IdentExpr (stdlib) or StringExpr (relative path)
+	path          string // `.` separated module path
+	is_file_path  bool   // `true` for the `$import '<file path>' ...`
 	alias         string // module name or if aliased, the alias
 	is_referenced bool   // `alias` is referenced in the same file
+}
+
+pub fn (s &ImportStmt) source_string() string {
+	return if s.is_file_path { "'${s.path}'" } else { s.path }
 }
 
 // `@[<ident>(: <expr>)]`

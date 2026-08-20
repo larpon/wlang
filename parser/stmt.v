@@ -1583,10 +1583,26 @@ pub fn (mut p Parser) semicolon_stmt() ast.StmtId {
 	})
 }
 
+// module_path parses the `a`/`a.b.c` module path in `$import a.b.c` and return it.
+fn (mut p Parser) module_path() !string {
+	ident_tok := p.cur()
+	p.expect(.ident) or { return error('expected module identifier: ${err.msg()}') }
+	mut path := ident_tok.lexeme
+	for p.match(.dot) {
+		segment_tok := p.cur()
+		p.expect(.ident) or {
+			return error('`\$import x.y` supports only `.` separated identifiers')
+		}
+		path += '.${segment_tok.lexeme}' // TODO: this is inefficient string concat?
+	}
+	return path
+}
+
 pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 	$if trace_parser ? {
 		p.trace('>', @FN)
 		defer(fn) { p.trace('<', @FN) }
+		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 
 	dollar_tok := p.cur()
@@ -1656,19 +1672,17 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 			})
 		}
 		.import {
-			source_id := p.expr(.lowest)
-			source_resolved := p.ast.expr(source_id)
-
+			source_tok := p.cur()
+			mut path := ''
+			mut is_file_path := false
 			mut alias := ''
-			if source_resolved is ast.IdentExpr {
-				alias = (source_resolved as ast.IdentExpr).value
-			} else if source_resolved is ast.MemberExpr {
-				segments := p.ast.ident_path(source_id) or {
-					return p.error_stmt('`\$import x.y` supports only `.` separated identifiers',
-						pos: (source_resolved as ast.MemberExpr).pos
-					)
-				}
-				alias = segments.last()
+			if source_tok.kind == .string {
+				p.next()
+				path = parse_string_expr_value(source_tok.lexeme)
+				is_file_path = true
+			} else {
+				path = p.module_path() or { return p.error_stmt(err.msg(), pos: source_tok.pos()) }
+				alias = path.all_after_last('.')
 			}
 			if p.match(.key_as) {
 				alias_tok := p.cur()
@@ -1679,7 +1693,7 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 			}
 			if alias == '' {
 				return p.error_stmt('`\$import` with a string path requires `as <alias>`',
-					pos: (source_resolved as ast.BasicLitExpr).pos
+					pos: source_tok.pos()
 				)
 			}
 			if p.mode == .normal || p.mode == .fmt {
@@ -1688,9 +1702,10 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 				}
 			}
 			import_stmt_id := p.ast.make_stmt(ast.ImportStmt{
-				pos:    start_pos
-				source: source_id
-				alias:  alias
+				pos:          start_pos
+				path:         path
+				is_file_path: is_file_path
+				alias:        alias
 			})
 			p.import_stmt_ids << import_stmt_id
 			import_stmt_id

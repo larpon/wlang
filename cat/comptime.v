@@ -641,13 +641,7 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 
 	// `is_referenced` is registered by the parser when `alias` is referenced in the file that also declared the import
 	if !import_stmt.is_referenced && alias != w.c_builtin_ident {
-		source_expr := code_ast.expr(import_stmt.source)
-		source := if source_expr is ast.BasicLitExpr {
-			source_expr.value
-		} else {
-			(code_ast.ident_path(import_stmt.source) or { [alias] }).join('.')
-		}
-		code_ast.error('unused import "${source}"', pos: import_stmt.pos)
+		code_ast.error('unused import "${import_stmt.path}"', pos: import_stmt.pos)
 		return
 	}
 	// ... so only imports that survive comptime (`$if`) resolution should reach this point
@@ -676,7 +670,7 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	} else {
 		''
 	}
-	module_file := resolve_import_path(code_ast, import_stmt, source_file) or {
+	module_file := resolve_import_path(import_stmt, source_file) or {
 		return error('(${@FILE_LINE}) could not resolve path for \$import "${alias}"')
 	}
 

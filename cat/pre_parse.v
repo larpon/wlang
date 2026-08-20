@@ -232,9 +232,7 @@ fn discover_parse_jobs(code_ast ast.AST, source_file string) []ParseJob {
 					inner := code_ast.stmt(stmt.stmt)
 					if inner is ast.ImportStmt {
 						alias := inner.alias
-						file_path := resolve_import_path(code_ast, inner, source_file) or {
-							continue
-						}
+						file_path := resolve_import_path(inner, source_file) or { continue }
 						jobs << ParseJob{
 							type:      .import
 							file_path: file_path

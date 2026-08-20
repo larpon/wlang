@@ -278,14 +278,11 @@ fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) {
 			}
 			c.checker.lexical_pop()
 		}
-		ast.ImportStmt {
-			c.check_expr(mut code_ast, stmt.source)
-		}
 		ast.AliasDeclStmt {
 			c.check_type_decl_is_top_level(mut code_ast, w.c_keyword_alias_ident, stmt.ident,
 				stmt.pos)
 		}
-		ast.ErrorStmt, ast.SemicolonStmt, ast.CBlockStmt, ast.MarkStmt {}
+		ast.ErrorStmt, ast.SemicolonStmt, ast.CBlockStmt, ast.ImportStmt, ast.MarkStmt {}
 	}
 }
 

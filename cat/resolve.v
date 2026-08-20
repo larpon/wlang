@@ -6,31 +6,11 @@ import os
 import w.ast
 
 // resolve_import_path resolves the file path for an $import statement.
-pub fn resolve_import_path(code_ast ast.AST, import_stmt ast.ImportStmt, source_file string) ?string {
-	source_expr := code_ast.expr(import_stmt.source)
-	return match source_expr {
-		ast.IdentExpr {
-			resolve_import_path_from_ident(source_expr.value)?
-		}
-		ast.MemberExpr {
-			resolve_import_path_from_segments(code_ast.ident_path(import_stmt.source)?)
-		}
-		ast.BasicLitExpr {
-			if source_expr.kind == .string {
-				resolve_import_path_from_string(source_expr.value, source_file)
-			} else {
-				none
-			}
-		}
-		else {
-			none
-		}
+pub fn resolve_import_path(import_stmt ast.ImportStmt, source_file string) ?string {
+	if import_stmt.is_file_path {
+		return resolve_import_path_from_string(import_stmt.path, source_file)
 	}
-}
-
-// resolve_import_path_from_ident resolves `$import x`
-fn resolve_import_path_from_ident(module_ident string) ?string {
-	return resolve_import_path_from_segments([module_ident])
+	return resolve_import_path_from_segments(import_stmt.path.split('.'))
 }
 
 // resolve_import_path_from_segments resolves a (potenitally nested) `$import x.y` resolves to `modules/x/y/y.w`.

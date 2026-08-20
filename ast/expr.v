@@ -895,24 +895,6 @@ pub fn (a &AST) left_most(id ExprId) Expr {
 	return e
 }
 
-// ident_path returns the plain `.` separated ident chain of `id` (e.g. `x.y`) as segments.
-pub fn (a &AST) ident_path(id ExprId) ?[]string {
-	e := a.expr(id)
-	match e {
-		IdentExpr {
-			return [e.value]
-		}
-		MemberExpr {
-			mut segments := a.ident_path(e.left)?
-			segments << e.ident
-			return segments
-		}
-		else {
-			panic('${@FILE_LINE} unexpected expression type used in ${@FN}')
-		}
-	}
-}
-
 // (<expr)
 pub struct GroupExpr {
 pub mut:
