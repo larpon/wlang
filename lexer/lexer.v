@@ -510,10 +510,10 @@ pub fn (mut l Lexer) identifier() token.Token {
 			}
 			token.Kind.ident
 		} else {
-			token.Kind.from('key_' + lexeme) or { token.Kind.ident }
+			token.keyword_kind(lexeme) or { token.Kind.ident }
 		}
 		return token.make(keyword_or_ident, lexeme, pos)
-		// return token.make(token.Kind.from('key_' + lexeme) or { token.Kind.ident }, lexeme, pos)
+		// return token.make(token.keyword_kind(lexeme) or { token.Kind.ident }, lexeme, pos)
 	}
 	for !l.done() {
 		ch := l.next()
@@ -535,7 +535,7 @@ pub fn (mut l Lexer) identifier() token.Token {
 			}
 			token.Kind.ident
 		} else {
-			token.Kind.from('key_' + lexeme) or { token.Kind.ident }
+			token.keyword_kind(lexeme) or { token.Kind.ident }
 		}
 		return token.make(keyword_or_ident, lexeme, pos)
 	}

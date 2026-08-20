@@ -32,6 +32,22 @@ pub fn (t Token) code() int {
 	return 0
 }
 
+const c_keyword_kinds = build_keyword_kinds()
+
+fn build_keyword_kinds() map[string]Kind {
+	mut m := map[string]Kind{}
+	$for value in Kind.values {
+		if value.name.starts_with('key_') {
+			m[value.name[4..]] = value.value
+		}
+	}
+	return m
+}
+
+pub fn keyword_kind(lexeme string) ?Kind {
+	return c_keyword_kinds[lexeme] or { return none }
+}
+
 pub fn make(kind Kind, lexeme string, pos w.Pos) Token {
 	return Token{
 		kind:   kind
