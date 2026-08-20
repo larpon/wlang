@@ -1707,7 +1707,7 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST) !
 	c.rewrite_string_inter(mut code_ast)
 
 	c.facts.access_table.free()
-	c.facts.access_table = map[string]AccessTable{}
+	c.facts.access_table = map[string]&AccessTable{}
 	c.const_keys = map[string]bool{}
 	c.resolve_access(mut code_ast)
 

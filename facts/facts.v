@@ -59,7 +59,7 @@ pub mut:
 	c_flags     []CFlag           // flags passed to the C backend
 
 	// TODO: used by VM compiler instances... should they live here?
-	access_table map[string]AccessTable // key = AST.scope_id
+	access_table map[string]&AccessTable // key = AST.scope_id
 
 	// DAG
 	solver dag.Solver
@@ -1113,7 +1113,7 @@ pub fn (mut f Facts) reset_for_pass(reset_options PassResetOptions) {
 	}
 	f.solver.reset()
 	f.access_table.free()
-	f.access_table = map[string]AccessTable{}
+	f.access_table = map[string]&AccessTable{}
 }
 
 pub fn (mut f Facts) mark(node ast.ScopeNode, mark Mark) {

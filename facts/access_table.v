@@ -32,6 +32,7 @@ pub mut:
 	enum_value i64
 }
 
+@[heap]
 pub struct AccessTable {
 pub mut:
 	access    map[ast.ExprId]Access
@@ -78,27 +79,33 @@ fn (t &AccessTable) is_method_needed(method_scope_id string) bool {
 }
 
 // set_access stores `a` in the table for `ast_scope_id`.
-pub fn (mut mat map[string]AccessTable) set_access(ast_scope_id string, id ast.ExprId, a Access) {
-	mut t := mat[ast_scope_id] or { AccessTable{} }
+pub fn (mut mat map[string]&AccessTable) set_access(ast_scope_id string, id ast.ExprId, a Access) {
+	mut t := mat[ast_scope_id] or {
+		nt := &AccessTable{}
+		mat[ast_scope_id] = nt
+		nt
+	}
 	t.set_access(id, a)
-	mat[ast_scope_id] = t
 }
 
 // access_of returns `Access` map in the table for `ast_scope_id`, or `none`.
-pub fn (mat map[string]AccessTable) access_of(ast_scope_id string, id ast.ExprId) ?Access {
+pub fn (mat map[string]&AccessTable) access_of(ast_scope_id string, id ast.ExprId) ?Access {
 	t := mat[ast_scope_id] or { return none }
 	return t.access_of(id)
 }
 
 // add_synthetic adds `a` to the map for `ast_scope_id`.
-pub fn (mut mat map[string]AccessTable) add_synthetic(ast_scope_id string, a Access) {
-	mut t := mat[ast_scope_id] or { AccessTable{} }
+pub fn (mut mat map[string]&AccessTable) add_synthetic(ast_scope_id string, a Access) {
+	mut t := mat[ast_scope_id] or {
+		nt := &AccessTable{}
+		mat[ast_scope_id] = nt
+		nt
+	}
 	t.add_synthetic(a)
-	mat[ast_scope_id] = t
 }
 
 // is_method_needed scans every AST's table for a `.method` access targeting `method_scope_id`.
-pub fn (mat map[string]AccessTable) is_method_needed(method_scope_id string) bool {
+pub fn (mat map[string]&AccessTable) is_method_needed(method_scope_id string) bool {
 	for _, t in mat {
 		if t.is_method_needed(method_scope_id) {
 			return true
@@ -107,15 +114,17 @@ pub fn (mat map[string]AccessTable) is_method_needed(method_scope_id string) boo
 	return false
 }
 
-pub fn (mut mat map[string]AccessTable) free() {
+pub fn (mut mat map[string]&AccessTable) free() {
 	for _, mut t in mat {
 		t.free()
+		unsafe { free(t) }
 	}
 	unsafe { mat.free() }
 }
 
-pub fn (mut mat map[string]AccessTable) free_scope(scope_id string) {
+pub fn (mut mat map[string]&AccessTable) free_scope(scope_id string) {
 	mut t := mat[scope_id] or { return }
 	t.free()
+	unsafe { free(t) }
 	mat.delete(scope_id)
 }
