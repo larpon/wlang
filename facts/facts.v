@@ -474,8 +474,10 @@ pub fn (mut f Facts) free() {
 pub fn (mut f Facts) scope(key ScopeKey) &Scope {
 	k := key.id()
 	return f.scopes[k] or {
-		s := Scope.new(k)
-		f.scopes[k] = s
+		// NOTE: cloned so `find_object` can use a "view"
+		name := k.clone()
+		s := Scope.new(name)
+		f.scopes[name] = s
 		s
 	}
 }
@@ -510,23 +512,8 @@ pub:
 }
 
 pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?types.Object, &Scope) {
-	if key.scope_id.len == 0 {
-		if config.module_scopes {
-			// Search imported module scopes
-			for mod_alias, _ in f.modules {
-				mod_obj, mod_scope := f.find_object(ident, ScopeKey.from_id(w.c_global_ident + '.' +
-					mod_alias))
-				if mod_obj != none {
-					return mod_obj, mod_scope
-				}
-			}
-		}
-		return none, unsafe { nil }
-	}
-	mut k := key
-	id := k.id()
 	$if trace_find_ident ? {
-		eprintln('> facts(find) locating "${ident}" from scope "${id}"...')
+		eprintln('> facts(find) locating "${ident}" from scope "${key.id()}"...')
 		defer(fn) {
 			opt := $res(0)
 			if opt != none {
@@ -537,115 +524,119 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 			}
 		}
 	}
-	last_start := k.last_start()
-	if config.skip_type_scopes && last_start > 0 && w.is_type_scope_ident_at(k.scope_id, last_start) {
-		k.drop_last()
-		return f.find_object(ident, k, config)
-	}
-	if k.scope_id.len > 0 {
-		// NOTE: checked in place so the last path component is only built when needed...
-		if w.is_type_ident_at(k.scope_id, last_start) && !w.str_eq_at(k.scope_id, last_start, ident) {
-			end := k.scope_id[last_start..]
-			s_id := id.all_before_last('.')
-			t, _ := f.find_type(end, ScopeKey.from_id(s_id), config)
+	full := key.scope_id
+	mut end := full.len
+	for end > 0 {
+		id := unsafe { full.substr_unsafe(0, end) }
+		mut last_start := 0
+		for i := end - 1; i >= 0; i-- {
+			if full[i] == `.` {
+				last_start = i + 1
+				break
+			}
+		}
+		if config.skip_type_scopes && last_start > 0 && w.is_type_scope_ident_at(id, last_start) {
+			end = last_start - 1
+			continue
+		}
+		// NOTE: optimization for the common case. Check in-place so last segment is only built when needed...
+		if w.is_type_ident_at(id, last_start) && !w.str_eq_at(id, last_start, ident) {
+			type_ident := id[last_start..]
+			s_id := if last_start > 0 {
+				unsafe { full.substr_unsafe(0, last_start - 1) }
+			} else {
+				id
+			}
+			t, _ := f.find_type(type_ident, ScopeKey.from_id(s_id), config)
 			if t != none {
 				if t is types.Struct {
 					// NOTE: `v -d trace_facts -d dump_source run cmd/wlang.v 'struct Struct{f1 int = 42}; fn (s Struct) m1() int { return s.f1 }; st :: Struct{}; st.f1; st.m1()'`
 					mut ff := unsafe { f }
 					if t.has_field(ident) {
-						$if trace_find_ident ? {
-							eprintln('> facts(find) found "${ident}" in scope "${key.id()}" (member field)')
-						}
 						return types.Object(t.get_field_type(ident)), ff.scope(ScopeKey.from_id(id))
 					}
 					if struct_scope := f.scopes[id] {
 						if m_obj := struct_scope.find(ident) {
-							$if trace_find_ident ? {
-								eprintln('> facts(find) found "${ident}" in scope "${id}" (member method)')
-							}
 							return m_obj, struct_scope
 						}
 					}
 				} else if t is types.Union {
 					mut ff := unsafe { f }
 					if t.has_field(ident) {
-						$if trace_find_ident ? {
-							eprintln('> facts(find) found "${ident}" in scope "${key.id()}" (union member field)')
-						}
 						return types.Object(t.get_field_type(ident)), ff.scope(ScopeKey.from_id(id))
 					}
 					if union_scope := f.scopes[id] {
 						if m_obj := union_scope.find(ident) {
-							$if trace_find_ident ? {
-								eprintln('> facts(find) found "${ident}" in scope "${id}" (union member method)')
-							}
 							return m_obj, union_scope
 						}
 					}
 				}
 			}
 		}
-	}
-	mut scope := f.scopes[id] or {
-		if k.scope_id.len > 0 {
-			k.drop_last()
-			if config.module_local && k.last_start() == 0 {
-				return none, unsafe { nil }
-			}
-			$if trace_find_ident ? {
-				eprintln('> facts(find) scope "${id}" does not exist, trying further up in "${k.id()}"')
-			}
-			return f.find_object(ident, k, config)
-		}
-		// eprintln('> facts scope found nothing for "${ident}"')
-		return none, unsafe { nil }
-	}
-	mut obj := ?types.Object(none)
-
-	obj = scope.find(ident)
-
-	if mut obj != none {
-		if !config.refs {
-			if obj is types.Var {
-				var_obj := obj as types.Var
-				if var_obj.type is types.TRef {
-					tref := var_obj.type as types.TRef
-					tref_refs := tref.refs
-					t, _ := f.find_object_or_error(tref.ident, ScopeKey.from_id(tref.scope_id),
-						config) or {
-						panic('(${@FILE_LINE}) unknown find_object TRef: ${err.msg()}')
-					}
-					if t is types.Type {
-						obj = types.Var{
-							...var_obj
-							type: t.with_refs(t.refs() + tref_refs)
-						}
-					} else if t is types.Var {
-						if config.var_refs {
-							obj = types.Var{
-								...var_obj
-								type: t.type.with_refs(t.type.refs() + tref_refs)
+		if scope := f.scopes[id] {
+			mut obj := ?types.Object(none)
+			obj = scope.find(ident)
+			if mut obj != none {
+				if !config.refs {
+					if obj is types.Var {
+						var_obj := obj as types.Var
+						if var_obj.type is types.TRef {
+							tref := var_obj.type as types.TRef
+							tref_refs := tref.refs
+							t, _ := f.find_object_or_error(tref.ident, ScopeKey.from_id(tref.scope_id),
+								config) or {
+								panic('(${@FILE_LINE}) unknown find_object TRef: ${err.msg()}')
+							}
+							if t is types.Type {
+								obj = types.Var{
+									...var_obj
+									type: t.with_refs(t.refs() + tref_refs)
+								}
+							} else if t is types.Var {
+								if config.var_refs {
+									obj = types.Var{
+										...var_obj
+										type: t.type.with_refs(t.type.refs() + tref_refs)
+									}
+								}
 							}
 						}
 					}
 				}
+				return obj, scope
 			}
 		}
-	} else {
-		if k.scope_id.len > 0 {
-			k.drop_last()
-			if config.module_local && k.last_start() == 0 {
+		// this scope level did not have `ident` - try further up
+		if config.module_local {
+			next_end := if last_start == 0 { 0 } else { last_start - 1 }
+			mut has_dot := false
+			for i := 0; i < next_end; i++ {
+				if full[i] == `.` {
+					has_dot = true
+					break
+				}
+			}
+			if !has_dot {
+				// stop *before* `global` for specific module scope lookups
 				return none, unsafe { nil }
 			}
-			$if trace_find_ident ? {
-				eprintln('> facts(find) scope "${id}" did not have "${ident}", trying further up in "${k.id()}"')
+		}
+		if last_start == 0 {
+			break
+		}
+		end = last_start - 1
+	}
+	if config.module_scopes {
+		// Search imported module scopes
+		for mod_alias, _ in f.modules {
+			mod_obj, mod_scope := f.find_object(ident, ScopeKey.from_id(w.c_global_ident + '.' +
+				mod_alias))
+			if mod_obj != none {
+				return mod_obj, mod_scope
 			}
-			// dump('${f.scopes.keys()}')
-			return f.find_object(ident, k, config)
 		}
 	}
-	// eprintln('> facts(find) found "${ident}" in scope "${key.id()}"')
-	return obj, scope
+	return none, unsafe { nil }
 }
 
 pub fn (f &Facts) find_object_or_error(ident string, key ScopeKey, config FindConfig) !(types.Object, &Scope) {
