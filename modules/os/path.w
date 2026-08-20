@@ -28,6 +28,12 @@ fn c_lstat(path &char, buf &void) int $foreign libc 'lstat'
 
 fn c_realpath(path &char, resolved &char) &char $foreign libc 'realpath'
 
+$if !@os.windows {
+	$c libc {
+		#include <dirent.h>
+	}
+}
+
 fn c_opendir(path &char) &void $foreign libc 'opendir'
 
 fn c_readdir(dir &void) &void $foreign libc 'readdir'
