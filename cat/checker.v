@@ -1317,7 +1317,7 @@ fn (mut c Cat) check_call_arg_types(mut code_ast ast.AST, expr ast.CallExpr) {
 	for ; arg_idx < expr.args.len && arg_idx < fn_type.params.len; arg_idx++ {
 		param := fn_type.params[arg_idx]
 		if param.is_variadic {
-			// TODO: has `bind_variadic_call` checked this the fixed array it builds??
+			c.check_variadic_arg_types(mut code_ast, expr.args[arg_idx], param, scope_key)
 			break
 		}
 		arg_id := expr.args[arg_idx]
@@ -1325,18 +1325,44 @@ fn (mut c Cat) check_call_arg_types(mut code_ast ast.AST, expr ast.CallExpr) {
 			continue
 		}
 		expected := c.facts.resolve_type(param.type, scope_key, ptr: false)
-		actual := c.infer_type_from_expr(code_ast, scope_key, code_ast.expr(arg_id)) or { continue }
-		if actual.can_be_assigned_to(expected) {
-			continue
-		}
-		if actual.can_be_promoted_to(expected) {
-			continue
-		}
-		hint := scalar_conversion_hint(actual, expected) or { continue }
-		c.error_type(mut code_ast, 'cannot use `${actual.ident()}` as `${expected.ident()}` for parameter `${param.ident}`, ${hint}',
-			pos: code_ast.expr(arg_id).pos_bug()
-		)
+		c.check_arg_type(mut code_ast, arg_id, expected, param.ident, scope_key)
 	}
+}
+
+// check_variadic_arg_types checks all elements of generated fixed array for `param`.
+fn (mut c Cat) check_variadic_arg_types(mut code_ast ast.AST, arg_id ast.ExprId, param types.Parameter, scope_key ScopeKey) {
+	if arg_id == ast.c_nothing {
+		return
+	}
+	bound := code_ast.expr(arg_id)
+	if bound !is ast.ArrayInitExpr {
+		return
+	}
+	ptype := param.type
+	elem_type := match ptype {
+		types.Array { ptype.value_type }
+		types.FixedArray { ptype.value_type }
+		else { ptype }
+	}
+	expected := c.facts.resolve_type(elem_type, scope_key, ptr: false)
+	for elem_id in (bound as ast.ArrayInitExpr).exprs {
+		c.check_arg_type(mut code_ast, elem_id, expected, param.ident, scope_key)
+	}
+}
+
+// check_arg_type checks `arg_id`'s type can be promoted to `expected`.
+fn (mut c Cat) check_arg_type(mut code_ast ast.AST, arg_id ast.ExprId, expected types.Type, param_ident string, scope_key ScopeKey) {
+	if arg_id == ast.c_nothing {
+		return
+	}
+	actual := c.infer_type_from_expr(code_ast, scope_key, code_ast.expr(arg_id)) or { return }
+	if actual.can_be_assigned_to(expected) || actual.can_be_promoted_to(expected) {
+		return
+	}
+	hint := scalar_conversion_hint(actual, expected) or { return }
+	c.error_type(mut code_ast, 'cannot use `${actual.ident()}` as `${expected.ident()}` for parameter `${param_ident}`, ${hint}',
+		pos: code_ast.expr(arg_id).pos_bug()
+	)
 }
 
 // check_init_at_fields checks `@` prefixed init field keys and currently only `@allocator` in a heap init `&T{...}` is valid W.

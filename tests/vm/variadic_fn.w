@@ -26,6 +26,14 @@ fn count(xs ...int) int {
 	return xs.len
 }
 
+fn ftotal(xs ...f64) f64 {
+	t := 0.0
+	for x in xs {
+		t = t + x
+	}
+	return t
+}
+
 fn main() {
 	assert sum(1, 2, 3) == 6
 	assert sum(10) == 10
@@ -34,5 +42,8 @@ fn main() {
 	assert between(1, 2, 3, 1000) == 1006
 	assert count(1, 2, 3, 4) == 4
 	assert count() == 0
+	assert sum(1, u8(3), i16(4), 2) == 10
+	assert ftotal(1.5, 2.5) == 4.0
+	assert ftotal(1, 2) == 3.0
 	println('ok')
 }
