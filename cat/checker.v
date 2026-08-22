@@ -1010,7 +1010,9 @@ fn (mut c Cat) check_decl_stmt(mut code_ast ast.AST, stmt ast.DeclStmt) {
 	c.check_redeclaration(mut code_ast, stmt, val)
 	c.check_decl_case(mut code_ast, stmt)
 	if val is ast.FnExpr {
-		c.checker.lexical_add(stmt.ident)
+		if !val.is_method {
+			c.checker.lexical_add(stmt.ident)
+		}
 		c.check_expr(mut code_ast, stmt.value)
 	} else {
 		c.check_expr(mut code_ast, stmt.value)
