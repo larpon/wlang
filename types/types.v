@@ -929,9 +929,50 @@ pub fn (p Primitive) ident() string {
 		.unknown {
 			'unknown'
 		}
-		.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .f32, .f64, .char,
+		.i8 {
+			'i8'
+		}
+		.i16 {
+			'i16'
+		}
+		.i32 {
+			'i32'
+		}
+		.int {
+			'int'
+		}
+		.i64 {
+			'i64'
+		}
+		.isize {
+			'isize'
+		}
+		.u8 {
+			'u8'
+		}
+		.u16 {
+			'u16'
+		}
+		.u32 {
+			'u32'
+		}
+		.u64 {
+			'u64'
+		}
+		.usize {
+			'usize'
+		}
+		.f32 {
+			'f32'
+		}
+		.f64 {
+			'f64'
+		}
+		.char {
+			'char'
+		}
 		.bool {
-			'${p.type}'
+			'bool'
 		}
 		else {
 			panic('(${@FILE_LINE}) invalid or unimplemented for "${p.type}"')
