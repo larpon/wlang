@@ -576,6 +576,9 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 					if obj_type.is_ref() && obj_type.with_refs(0) is types.FixedArray {
 						c.emit_fixed_array_member(obj_type.with_refs(0) as types.FixedArray,
 							true, expr, ident)
+					} else if obj_type.is_ref() && obj_type.with_refs(0) is types.Alias {
+						c.emit_alias_member(obj_type.with_refs(0) as types.Alias, expr,
+							ident)
 					} else if obj_type.is_ref() {
 						mut mfacts := c.facts()
 						inner_resolved, resolved_scope := mfacts.find_type_or_error(obj_type.ident(
