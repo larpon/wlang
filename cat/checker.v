@@ -541,6 +541,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 				)
 			}
 			c.check_expr(mut code_ast, expr.callee)
+			c.check_callee_callable(mut code_ast, expr)
 			c.fit_call_arg_literals(mut code_ast, expr)
 			c.check_call_arity(mut code_ast, expr)
 			c.check_call_arg_literals(mut code_ast, expr)
@@ -1206,6 +1207,38 @@ fn (mut c Cat) check_init_field_literals(mut code_ast ast.AST, expr ast.UnionOrS
 		c.check_literal_overflow(mut code_ast, kv.value, c.facts.resolve_type(field_type,
 			scope_key))
 	}
+}
+
+// check_callee_callable checks that `expr` can be called.
+fn (mut c Cat) check_callee_callable(mut code_ast ast.AST, expr ast.CallExpr) {
+	callee := code_ast.expr(expr.callee)
+	if callee !is ast.IdentExpr {
+		return
+	}
+	ident_expr := callee as ast.IdentExpr
+	key := ScopeKey.from_id(expr.scope_id)
+	// NOTE: only a `types.Var`, a `types.Type` callee is a `<Type>(<expr>)` cast
+	obj_opt, _ := c.facts.find_object(ident_expr.value, key)
+	obj := obj_opt or { return }
+	if obj !is types.Var {
+		return
+	}
+	resolved := c.facts.resolve_type(obj.type(), key, alias: true)
+	not_callable := match resolved {
+		types.Primitive, types.String, types.Rune, types.Array, types.FixedArray, types.Map,
+		types.Struct, types.Union, types.Enum {
+			true
+		}
+		else {
+			false
+		}
+	}
+	if !not_callable {
+		return
+	}
+	c.error_type(mut code_ast, 'cannot call `${ident_expr.value}`, it is a `${resolved.ident()}` value, not a function',
+		pos: ident_expr.pos
+	)
 }
 
 // check_call_arity checks call arguments
