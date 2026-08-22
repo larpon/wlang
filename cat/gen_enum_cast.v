@@ -55,11 +55,12 @@ fn gen_enum_cast_fn_w_source(mut sb strings.Builder, decl ast.EnumDeclStmt) {
 	sb.write_string("  panic('invalid value for enum ${decl.ident} cast')\n}\n")
 }
 
-fn gen_enum_cast_decls_w_source(mut sb strings.Builder, code_ast &ast.AST, enums map[string]bool) {
+fn (mut c Cat) gen_enum_cast_decls_w_source(mut sb strings.Builder, code_ast &ast.AST, enums map[string]bool) {
+	scope_key := ScopeKey.from_id(code_ast.scope_id)
 	for sid in code_ast.body {
 		stmt := code_ast.stmt(sid)
 		if stmt is ast.EnumDeclStmt {
-			if stmt.ident in enums {
+			if stmt.ident in enums && !c.has_generated_fn(enum_cast_fn_ident(stmt.ident), scope_key) {
 				gen_enum_cast_fn_w_source(mut sb, stmt)
 			}
 		}
@@ -85,7 +86,7 @@ fn (mut c Cat) generate_enum_cast_fns(mut code_ast ast.AST) ! {
 		return
 	}
 	mut sb := strings.new_builder(256)
-	gen_enum_cast_decls_w_source(mut sb, code_ast, enums)
+	c.gen_enum_cast_decls_w_source(mut sb, code_ast, enums)
 	source := sb.str()
 	if source.trim_space() == '' {
 		return

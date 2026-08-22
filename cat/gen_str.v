@@ -570,6 +570,19 @@ fn (mut c Cat) has_user_str(receiver_ident string, scope_key ScopeKey) bool {
 	return false
 }
 
+// has_generated_fn returns `true` if `fn_ident` is (already) declared in `scope_key` or in `global`.
+// See also: `has_user_str`
+fn (mut c Cat) has_generated_fn(fn_ident string, scope_key ScopeKey) bool {
+	for sid in [scope_key.id(), w.c_global_ident]! {
+		if scope := c.facts.find_scope(ScopeKey.from_id(sid)) {
+			if scope.find(fn_ident) != none {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 fn (mut c Cat) generate_str_methods(mut code_ast ast.AST) ! {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
@@ -956,6 +969,9 @@ fn (mut c Cat) gen_struct_str(mut sb strings.Builder, ident string, fields []ast
 }
 
 fn (mut c Cat) gen_ptr_struct_str(mut sb strings.Builder, ident string, fields []ast.StructField, scope_key ScopeKey, is_union bool) {
+	if c.has_generated_fn('${c_ptr_str_prefix}${ident}', scope_key) {
+		return
+	}
 	sb.write_string('fn ${c_ptr_str_prefix}${ident}(${c_gen_recv} &${ident}, a ${w.c_mem_allocator}) string {\n')
 	sb.write_string(c.struct_str_body(c_gen_recv, ident, fields, '&', scope_key, is_union))
 	sb.write_string('}\n')
