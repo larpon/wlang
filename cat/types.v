@@ -1018,6 +1018,30 @@ fn (mut c Cat) refresh_deferred_var(stmt ast.DeclStmt) ! {
 	}
 }
 
+// check_fn_value_redeclaration checks if `stmt` redeclares a value with the same name as `existing`.
+fn (mut c Cat) check_fn_value_redeclaration(mut code_ast ast.AST, stmt ast.DeclStmt, existing types.Object) {
+	if stmt.value == ast.c_nothing {
+		return
+	}
+	value_expr := code_ast.expr(stmt.value)
+	// `x :: fn () {...}` and `x :: $if ... { <fn> }` register as functions themselves
+	if value_expr is ast.FnExpr || value_expr is ast.CompTimeExpr {
+		return
+	}
+	if existing !is types.Type {
+		return
+	}
+	if (existing as types.Type) !is types.FnType {
+		return
+	}
+	c.error_type(mut code_ast, 'shadowing of existing function `${stmt.ident}` is not allowed',
+		pos:     stmt.pos
+		details: w.Details{
+			text: 'a function and a value can not share the same name `${stmt.ident}`, rename one of them'
+		}
+	)
+}
+
 // register_decl_var inserts a `Var` for a non-function `DeclStmt` based on inferring the AST.
 // Any solvable `Deferred`s are/should be resolved during registering.
 fn (mut c Cat) register_decl_var(mut code_ast ast.AST, stmt ast.DeclStmt) ! {
@@ -1026,7 +1050,8 @@ fn (mut c Cat) register_decl_var(mut code_ast ast.AST, stmt ast.DeclStmt) ! {
 	}
 	scope_key := ScopeKey.from_id(stmt.scope_id)
 	mut scope := c.facts.scope(scope_key)
-	if scope.find(stmt.ident) != none {
+	if existing := scope.find(stmt.ident) {
+		c.check_fn_value_redeclaration(mut code_ast, stmt, existing)
 		return
 	}
 

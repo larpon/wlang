@@ -1,0 +1,5 @@
+error_const_same_named_fn.w:1:1: error: shadowing of existing function `code` is not allowed
+code :: 81
+~~~~
+details:
+a function and a value can not share the same name `code`, rename one of them
