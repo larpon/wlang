@@ -1,0 +1,5 @@
+error_fn_named_error.w:1:1: error: shadowing of the builtin `error(...)` is not allowed
+fn error(msg string) int {
+~~
+details:
+methods can be named `error`, functions should be renamed

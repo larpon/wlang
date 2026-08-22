@@ -967,6 +967,14 @@ fn (mut c Cat) check_decl_stmt(mut code_ast ast.AST, stmt ast.DeclStmt) {
 		code_ast.errors << w.make_error(.cat, 'shadowing of built-in types like `${stmt.ident}` is not allowed',
 			pos: stmt.pos
 		)
+	} else if !is_method && val is ast.FnExpr && stmt.ident == w.c_builtin_error_ident
+		&& !c.is_input_from_builtin(stmt.pos.input_id) {
+		code_ast.errors << w.make_error(.cat, 'shadowing of the builtin `${stmt.ident}(...)` is not allowed',
+			pos:     stmt.pos
+			details: w.Details{
+				text: 'methods can be named `${stmt.ident}`, functions should be renamed'
+			}
+		)
 	}
 	c.check_decl_shadowing(mut code_ast, stmt, val)
 	c.check_decl_case(mut code_ast, stmt)

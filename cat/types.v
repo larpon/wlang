@@ -1585,7 +1585,7 @@ fn (c &Cat) resolve_call_fn_type(code_ast &ast.AST, call ast.CallExpr) ?types.Fn
 	key := ScopeKey.from_id(call.scope_id)
 	match callee {
 		ast.IdentExpr {
-			t_opt, _ := c.facts.find_type(callee.value, key)
+			t_opt, _ := c.facts.find_type(callee.value, key, skip_type_scopes: true)
 			if t := t_opt {
 				ft := t.unwrap_alias()
 				if ft is types.FnType {
