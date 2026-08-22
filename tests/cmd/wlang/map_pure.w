@@ -38,10 +38,10 @@ fn main() {
 
 	ar := mem.make_arena(u64(1048576))
 	aem := #[int]int{@allocator: ar.allocator()}
-	i := 0
-	for i < 20 {
-		aem[i] = i * 5
-		i = i + 1
+	j := 0
+	for j < 20 {
+		aem[j] = j * 5
+		j = j + 1
 	}
 	println(aem.len)
 	println(aem[7])
