@@ -63,6 +63,9 @@ pub fn (t Type) is_ref() bool {
 
 // with_refs returns a copy of `t` with its reference depth set to `n`.
 pub fn (t Type) with_refs(n u8) Type {
+	if t.refs() == n {
+		return t
+	}
 	return match t {
 		Err {
 			Type(Err{
