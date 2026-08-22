@@ -26,6 +26,7 @@ mut:
 	lexical            []map[string]bool // source code declared idents
 	reported_casts     map[string]bool   // key: `<input_id>:<pos index>` already reported (unnecessary) casts (guards against polymorphic repeats)
 	reported_overflows map[string]bool   // key: `<input_id>:<pos index>` already reported out-of-range literals (guards against polymorphic repeats)
+	declared           map[string]string // key: `<fn scope id>`, value: `<input id>:<pos index>` of the declaration
 }
 
 fn (mut ch Checker) lexical_push() {
@@ -84,6 +85,35 @@ fn (mut c Cat) checker(mut code_ast ast.AST, config CheckerConfig) ! {
 	c.checker.lexical_push()
 	c.check_body(mut code_ast, code_ast.body)
 	c.checker.lexical_pop()
+}
+
+// check_redeclaration checks that `stmt` is not already declared in same scope.
+// TODO: Functions and values are checked elsewhere it should probably be joined in one place if possible
+fn (mut c Cat) check_redeclaration(mut code_ast ast.AST, stmt ast.DeclStmt, val ast.Expr) {
+	// TODO: Some `__` prefixed idents are compiler generated currenty, that should be changed to somehting predictable, since userspace `__` prefixes should be allowed...
+	if stmt.ident == w.c_ignore_ident || stmt.ident.starts_with('__') {
+		return
+	}
+	if val is ast.FnExpr {
+		// NOTE: `scope_id()`. Methods with same name but with *different receivers* are ok
+		key := val.scope_id()
+		at := '${stmt.pos.input_id}:${stmt.pos.index}'
+		if first := c.checker.declared[key] {
+			if first != at {
+				c.error_type(mut code_ast, 'redeclaration of function `${stmt.ident}` is not allowed',
+					pos: stmt.pos
+				)
+			}
+			return
+		}
+		c.checker.declared[key] = at
+		return
+	}
+	if c.checker.lexical.len > 0 && stmt.ident in c.checker.lexical.last() {
+		c.error_type(mut code_ast, 'redeclaration of `${stmt.ident}` is not allowed',
+			pos: stmt.pos
+		)
+	}
 }
 
 // check_declared_literals checks all literals are the type the init or decl says they are.
@@ -977,6 +1007,7 @@ fn (mut c Cat) check_decl_stmt(mut code_ast ast.AST, stmt ast.DeclStmt) {
 		)
 	}
 	c.check_decl_shadowing(mut code_ast, stmt, val)
+	c.check_redeclaration(mut code_ast, stmt, val)
 	c.check_decl_case(mut code_ast, stmt)
 	if val is ast.FnExpr {
 		c.checker.lexical_add(stmt.ident)
