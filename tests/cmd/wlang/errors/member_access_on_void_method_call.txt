@@ -1,0 +1,9 @@
+run_file failed:
+member_access_on_void_method_call.w:11:19: error: can not access `x` since `touch` does not return a value
+}
+  println(p.touch().x)
+                  ~
+member_access_on_void_method_call.w:11:19: error: can not access `x` since `touch` does not return a value
+}
+  println(p.touch().x)
+                  ~

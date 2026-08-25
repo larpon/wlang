@@ -5,6 +5,7 @@ module vm
 import w
 import w.ast
 import w.facts { ScopeKey }
+import w.infer as _ { Infer }
 import w.token { Token }
 import w.types
 import w.bytecode as bc
@@ -895,66 +896,19 @@ or how much can be done at run time...')
 					fn_type_opt, _ := mfacts.find_type(callee_expr.value, key)
 					if fn_type := fn_type_opt {
 						if fn_type is types.FnType {
-							ret_type := fn_type.return_type or {
-								c.error('(${@FILE_LINE}) function "${callee_expr.value}" has no return type, cannot member-access result',
-									pos: expr.pos
-								)
-								return
-							}
-
-							resolved := mfacts.resolve_type(ret_type, key)
-							// TODO: use `match` instead of if here?
-							if resolved is types.Struct || resolved is types.Union {
-								has_field := if resolved is types.Struct {
-									resolved.has_field(ident)
-								} else if resolved is types.Union {
-									resolved.has_field(ident)
-								} else {
-									false
-								}
-								if has_field {
-									c.expr(expr.left)
-									c.emit_constant(c.memory().w_string_value(ident))
-									c.emit_op(.member_get)
-								} else {
-									_, struct_scope := mfacts.find_type_or_error(resolved.ident(),
-										key, module_scopes: true) or {
-										c.error('(${@FILE_LINE}) could not find type "${resolved.ident()}": ${err.msg()}',
-											pos: expr.pos
-										)
-										return
-									}
-									method_scope_id := '${struct_scope.name}.${resolved.ident()}.${ident}'
-									c.emit_method_global(method_scope_id, expr.pos)
-								}
-								return
-							}
-							if resolved is types.String {
-								c.emit_builtin_complex_member(w.c_builtin_string_ident,
-									key, expr, ident)
-								return
-							}
-							if resolved is types.Array {
-								if !c.try_emit_user_array_method(key, resolved.ident(),
-									ident, expr.pos) {
-									c.emit_builtin_complex_member(w.c_builtin_array_ident,
-										key, expr, ident)
-								}
-								return
-							}
-							if resolved is types.Map {
-								if !c.try_emit_user_map_method(key, resolved.ident(),
-									ident, expr.pos) {
-									c.emit_builtin_complex_member(w.c_builtin_map_ident,
-										key, expr, ident)
-								}
-								return
-							}
-							c.error('(${@FILE_LINE}) member access on call returning "${resolved.type_name()}" not yet supported',
-								pos: expr.pos
-							)
+							c.emit_call_result_member(fn_type, callee_expr.value, expr,
+								ident)
 							return
 						}
+					}
+				} else if callee_expr is ast.MemberExpr {
+					// `recv.method(...).<ident>`
+					inf := Infer{
+						facts: c.facts()
+					}
+					if fn_type := inf.resolve_method_fn_type(c.ast, expr.scope_id, callee_expr) {
+						c.emit_call_result_member(fn_type, callee_expr.ident, expr, ident)
+						return
 					}
 				}
 				fn_name := c.facts().call_expr_fn_name(c.ast, left_expr)
@@ -1163,6 +1117,62 @@ pub fn (mut c Compiler) operator(tok Token) {
 			panic('Unexpected operator token kind: "${tok.kind}"')
 		}
 	}
+}
+
+// emit_call_result_member compiles `<call>.<ident>` where `fn_type` is the type of <call> (function or method).
+fn (mut c Compiler) emit_call_result_member(fn_type types.FnType, fn_ident string, expr ast.MemberExpr, ident string) {
+	key := ScopeKey.from_id(expr.scope_id)
+	mut mfacts := c.facts()
+	ret_type := fn_type.return_type or {
+		c.error('can not access `${ident}` since `${fn_ident}` does not return a value',
+			pos: expr.pos
+		)
+		return
+	}
+
+	resolved := mfacts.resolve_type(ret_type, key)
+	// TODO: use `match` instead of `if` here?
+	if resolved is types.Struct || resolved is types.Union {
+		has_field := if resolved is types.Struct {
+			resolved.has_field(ident)
+		} else if resolved is types.Union {
+			resolved.has_field(ident)
+		} else {
+			false
+		}
+		if has_field {
+			c.expr(expr.left)
+			c.emit_constant(c.memory().w_string_value(ident))
+			c.emit_op(.member_get)
+		} else {
+			_, struct_scope := mfacts.find_type_or_error(resolved.ident(), key, module_scopes: true) or {
+				c.error('(${@FILE_LINE}) could not find type "${resolved.ident()}": ${err.msg()}',
+					pos: expr.pos
+				)
+				return
+			}
+			method_scope_id := '${struct_scope.name}.${resolved.ident()}.${ident}'
+			c.emit_method_global(method_scope_id, expr.pos)
+		}
+		return
+	}
+	if resolved is types.String {
+		c.emit_builtin_complex_member(w.c_builtin_string_ident, key, expr, ident)
+		return
+	}
+	if resolved is types.Array {
+		if !c.try_emit_user_array_method(key, resolved.ident(), ident, expr.pos) {
+			c.emit_builtin_complex_member(w.c_builtin_array_ident, key, expr, ident)
+		}
+		return
+	}
+	if resolved is types.Map {
+		if !c.try_emit_user_map_method(key, resolved.ident(), ident, expr.pos) {
+			c.emit_builtin_complex_member(w.c_builtin_map_ident, key, expr, ident)
+		}
+		return
+	}
+	panic('(${@FILE_LINE}) unhandled member access "${ident}" on call to "${fn_ident}" returning "${resolved.type_name()}"')
 }
 
 // emit_builtin_complex_member compiles `<expr>.member` where <expr> is a builtin type struct (`array`, `map`, `string`).
