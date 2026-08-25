@@ -79,6 +79,7 @@ mut:
 	pub_decls        map[string]bool            // key: decl `<scope_id>.<ident>` -> is_pub (`$foreign` always `false`)
 	pub_scanned      map[string]bool            // key: module scope_id -> top level decls already scanned
 	op_method_decls  map[string]w.Pos           // key: `<scope_id>.<Type>.<operator>` -> first decl position
+	import_inputs    map[string][]w.InputId     // key: module alias -> input ids of files `$import`ing the alias
 	poly_templates   map[string]PolyTemplate    // key: template decl `<scope_id>.<ident>` -> extracted `$T` fn template
 	poly_types       map[string]PolyType        // key: decl `<scope_id>.<ident>` -> extracted `.<...>` struct/union/enum template
 	poly_instances   map[string]PolyInstance    // key: (mangled) instance ident (e.g. `Box_int`) -> its template fqi + args
@@ -168,6 +169,10 @@ pub fn (mut c Cat) free() {
 		c.user_str_idents.free()
 		c.str_demanded.free()
 		c.comptime_rewritten_modules.free()
+		for _, mut input_ids in c.import_inputs {
+			input_ids.free()
+		}
+		c.import_inputs.free()
 		// TODO: does not work either:
 		// for df in c.dead_facts {
 		// 	// if df == c.facts { continue }

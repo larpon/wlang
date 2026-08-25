@@ -1,0 +1,6 @@
+error_local_named_after_module.w:5:2: error: shadowing of imported module `strconv` is not allowed
+)
+  strconv := 'hi'
+ ~~~~~~~
+details:
+a variable and an imported module can not share the same name `strconv`, rename the variable

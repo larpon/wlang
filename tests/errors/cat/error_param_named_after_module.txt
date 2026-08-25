@@ -1,0 +1,7 @@
+error_param_named_after_module.w:4:6: error: shadowing of imported module `strconv` is not allowed
+
+
+fn f(strconv string, a mem.Allocator) string {
+     ~~~~~~~
+details:
+a parameter and an imported module can not share the same name `strconv`, rename the parameter

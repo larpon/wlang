@@ -664,6 +664,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 			c.check_fn_params_count(mut code_ast, expr)
 			c.checker.lexical_push()
 			for param in expr.params {
+				c.check_module_ident_shadowing(mut code_ast, param.ident, param.pos, 'parameter')
 				c.checker.lexical_add(param.ident)
 			}
 			for capture in expr.captures {
@@ -821,6 +822,22 @@ fn (c &Cat) check_fn_params_count(mut code_ast ast.AST, expr ast.FnExpr) {
 	)
 }
 
+// check_module_ident_shadowing checks that `ident` is not the name of an imported module.
+fn (c &Cat) check_module_ident_shadowing(mut code_ast ast.AST, ident string, pos w.Pos, what string) {
+	if ident !in c.facts.all_imports && ident !in c.facts.modules {
+		return
+	}
+	if pos.input_id !in c.import_inputs[ident] {
+		return
+	}
+	code_ast.errors << w.make_error(.cat, 'shadowing of imported module `${ident}` is not allowed',
+		pos:     pos
+		details: w.Details{
+			text: 'a ${what} and an imported module can not share the same name `${ident}`, rename the ${what}'
+		}
+	)
+}
+
 // check_decl_shadowing checks that a variable declaration does not shadow an identifier already
 // visible in an enclosing scope (parent block, function, or module level).
 fn (c &Cat) check_decl_shadowing(mut code_ast ast.AST, stmt ast.DeclStmt, val ast.Expr) {
@@ -828,6 +845,7 @@ fn (c &Cat) check_decl_shadowing(mut code_ast ast.AST, stmt ast.DeclStmt, val as
 	if val is ast.FnExpr {
 		return
 	}
+	c.check_module_ident_shadowing(mut code_ast, stmt.ident, stmt.pos, 'variable')
 	mut parent_key := ScopeKey.from_id(stmt.scope_id)
 	if parent_key.components() <= 1 {
 		return
