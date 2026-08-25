@@ -7,8 +7,7 @@ pub struct Solver {
 mut:
 	graph    map[string][]string // map[<id>] -> list of dependencies <ids>
 	resolved []string
-	visiting map[string]bool
-	visited  map[string]bool
+	state    map[string]u8 // 1 = visiting, 2 = visited
 }
 
 // set sets 'id' and all its 'dependencies' (also `id`s) to the graph
@@ -43,8 +42,7 @@ pub fn (mut s Solver) merge(src Solver) ! {
 pub fn (mut s Solver) reset() {
 	s.graph.clear()
 	s.resolved.clear()
-	s.visited.clear()
-	s.visiting.clear()
+	s.state.clear()
 }
 
 // free releases the graph and traversal storage.
@@ -55,8 +53,7 @@ pub fn (mut s Solver) free() {
 		}
 		s.graph.free()
 		s.resolved.free()
-		s.visiting.free()
-		s.visited.free()
+		s.state.free()
 	}
 }
 
@@ -64,8 +61,7 @@ pub fn (mut s Solver) free() {
 // Use before re-running resolve() on an incrementally-built graph.
 pub fn (mut s Solver) reset_traversal() {
 	s.resolved.clear()
-	s.visited.clear()
-	s.visiting.clear()
+	s.state.clear()
 }
 
 // resolve calculates the order of ids
@@ -79,20 +75,19 @@ pub fn (mut s Solver) resolve() ![]string {
 
 // visit visits each node in the graph recursively
 fn (mut s Solver) visit(node string) ! {
-	if s.visiting[node] {
+	st := s.state[node]
+	if st == 2 {
+		return
+	} else if st == 1 {
 		return error('circular dependency detected at: ${node}')
 	}
+	s.state[node] = 1
 
-	if !s.visited[node] {
-		s.visiting[node] = true
-
-		deps := s.graph[node]
-		for dep in deps {
-			s.visit(dep)!
-		}
-
-		s.visiting[node] = false
-		s.visited[node] = true
-		s.resolved << node
+	deps := s.graph[node]
+	for dep in deps {
+		s.visit(dep)!
 	}
+
+	s.state[node] = 2
+	s.resolved << node
 }
