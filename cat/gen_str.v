@@ -889,9 +889,10 @@ fn (mut c Cat) generate_module_str_methods(mut code_ast ast.AST, mod_alias strin
 }
 
 // generate_str_methods_for_comptime generates implicit `str()` methods for string interpolation in *throwaway* comptime AST.
-fn (mut c Cat) generate_str_methods_for_comptime(mut code_ast ast.AST) !bool {
+// generate_str_methods_for_comptime returns the merged statement ids.
+fn (mut c Cat) generate_str_methods_for_comptime(mut code_ast ast.AST) ![]ast.StmtId {
 	if w.c_mem_module !in c.facts.modules {
-		return false
+		return []
 	}
 	scope_key := ScopeKey.from_id(code_ast.scope_id)
 	saved_demanded := c.str_demanded.clone()
@@ -906,14 +907,14 @@ fn (mut c Cat) generate_str_methods_for_comptime(mut code_ast ast.AST) !bool {
 
 	c.check_custom_str_methods(mut code_ast)
 	if code_ast.has_errors() {
-		return false
+		return []
 	}
 	c.str_demanded = c.collect_str_demanded(code_ast)
 	mut sb := strings.new_builder(512)
 	c.gen_decls_str(mut sb, code_ast.body, code_ast, scope_key)
 	source := sb.str()
 	if source.trim_space() == '' {
-		return false
+		return []
 	}
 	ids := c.lex_parse_and_merge(mut code_ast, w.Input{
 		source: source
@@ -942,7 +943,7 @@ fn (mut c Cat) generate_str_methods_for_comptime(mut code_ast ast.AST) !bool {
 	mut new_body := ids.clone()
 	new_body << code_ast.body
 	code_ast.body = new_body
-	return true
+	return ids
 }
 
 // gen_decls_str writes `str()` methods for demanded types in `body`.

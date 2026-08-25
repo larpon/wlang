@@ -1673,10 +1673,16 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST, o
 		return
 	}
 
-	if own_ast && c.generate_str_methods_for_comptime(mut code_ast)! {
+	if own_ast {
 		// `rewrite_string_inter` need implicit `.str()` methods.
-		// run again after first comptime_resolve_types...
-		c.comptime_resolve_types(mut code_ast)!
+		generated := c.generate_str_methods_for_comptime(mut code_ast)!
+		if generated.len > 0 {
+			key := ScopeKey.from_id(code_ast.scope_id)
+			// NOTE: as opposed to `comptime_resolve_types`, this should not need to be run twice..,
+			// c.resolve_types_in(mut code_ast, generated, key)!
+			c.resolve_types_in(mut code_ast, generated, key)!
+			c.resolve_builtin_types(mut code_ast)
+		}
 	}
 	if code_ast.has_errors() {
 		return
