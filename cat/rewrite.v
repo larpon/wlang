@@ -2328,6 +2328,21 @@ fn (mut c Cat) make_type_default_expr(mut code_ast ast.AST, t types.Type, scope_
 				w.Pos{})
 		}
 	}
+	if resolved is types.FixedArray && resolved.len >= 0 {
+		mut elems := []ast.ExprId{cap: resolved.len}
+		for _ in 0 .. resolved.len {
+			elems << c.make_type_default_expr(mut code_ast, resolved.value_type, scope_id)
+		}
+		return code_ast.make_expr(ast.ArrayInitExpr{
+			type:     resolved
+			is_fixed: true
+			exprs:    elems
+			len:      code_ast.make_expr(ast.BasicLitExpr{
+				kind:  .integer
+				value: '${resolved.len}'
+			})
+		})
+	}
 	default_id := ast.type_default_value_expr(mut code_ast, resolved, origin_scope_id)
 	// array/map default inits are rewritten later so they should be tracked in stats
 	c.stats_add_desugar_node(&code_ast, default_id)
