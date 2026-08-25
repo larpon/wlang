@@ -1429,7 +1429,7 @@ pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
 	if p.match(.key_as) {
 		type_pos := p.cur().pos()
 		if p.match(.ident) {
-			as_type = w.Type.from(p.peek(-1).lexeme) or {
+			as_type = w.typed_primitive_from(p.peek(-1).lexeme) or {
 				return p.error_stmt('(${@FILE_LINE}) invalid enum backing type "${p.peek(-1).lexeme}": ${err.msg()}',
 					pos: type_pos
 				)

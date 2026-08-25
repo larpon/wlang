@@ -602,13 +602,29 @@ pub fn is_type_ident(ident string) bool {
 	return ident.starts_with_capital() || is_complex_type_ident(ident)
 }
 
+const c_typed_primitive_ident_types = build_typed_primitive_ident_types()
+
+fn build_typed_primitive_ident_types() map[string]Type {
+	mut m := map[string]Type{}
+	$for value in Type.values {
+		if value.value in c_typed_primitives {
+			m[value.name] = value.value
+		}
+	}
+	return m
+}
+
+// typed_primitive_from returns the typed primitive `Type` of `ident`, or `none`.
+pub fn typed_primitive_from(ident string) ?Type {
+	return c_typed_primitive_ident_types[ident] or { return none }
+}
+
 pub fn is_primitive_type_ident(ident string) bool {
 	// Optimized read just the first byte of the primitive name (i/u/f/b/c).
 	if ident.len == 0 || ident[0] !in c_primitive_first_bytes {
 		return false
 	}
-	t := Type.from(ident) or { return false }
-	return t in c_typed_primitives
+	return ident in c_typed_primitive_ident_types
 }
 
 pub fn is_complex_type_ident(ident string) bool {

@@ -195,7 +195,7 @@ pub fn (mut p Parser) type() types.Type {
 				pos: pos
 			)
 		} else {
-			primitive_type = w.Type.from(type_ident.lexeme) or {
+			primitive_type = w.typed_primitive_from(type_ident.lexeme) or {
 				return p.error_type('(${@FILE_LINE}) primitive type conversion of "${type_ident.lexeme}" failed.',
 					pos: pos
 				)
