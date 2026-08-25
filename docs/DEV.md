@@ -85,6 +85,20 @@ should be fixed in `fmt`.
 * Make sanity checks for orphaned AST nodes (likely happening during CAT comptime/rewrites).
 * Lots of tests uses `$if @os.linux {` for comptime tests which is not good on future platforms, it should be other
   deterministic `-d` flags or done in `_linux.` type files
+* Many (Cat) methods validate id inputs, first thing like:
+  ```w
+    if expr_id == ast.c_nothing {
+        return
+    }
+  ```
+  or
+  ```w
+    if stmt !is ast.BlockStmt {
+        return none
+    }
+  ```
+  Where the caller should have checked before calling. They should ideally be `assert`s so the checks has no runtime
+  cost in prod builds and the burden must be laid on call sites to call methods correctly.
 
 ## Long term / whishlist
 
