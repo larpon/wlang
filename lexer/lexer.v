@@ -17,6 +17,16 @@ const c_number_base_chars = [`b`, `B`, `x`, `X`, `o`, `O`]
 const c_number_exponent_chars = [`e`, `E`]
 const c_number_sign_chars = [`+`, `-`]
 
+const c_ascii_strs = build_ascii_strs()
+
+fn build_ascii_strs() []string {
+	mut a := []string{len: 256}
+	for i in 0 .. 256 {
+		a[i] = u8(i).ascii_str()
+	}
+	return a
+}
+
 pub fn make(config Config) Lexer {
 	return Lexer{
 		config: config
@@ -142,7 +152,7 @@ pub fn (mut l Lexer) lex() token.Token {
 	for !l.done() {
 		ch := l.next()
 		pos := l.pos()
-		ch_ascii := ch.ascii_str()
+		ch_ascii := c_ascii_strs[ch]
 
 		// Single char tokens
 		match ch {
@@ -386,9 +396,8 @@ pub fn (mut l Lexer) strings() token.Token {
 	mut ch := l.cur()
 	// mut ch_prev := ch
 	is_rune := is_rune_quote(ch)
-	mut ch_ascii := ch.ascii_str()
 	if !is_quote(ch) {
-		l.error('${@FILE_LINE} unexpected start of ${if is_rune { 'rune' } else { 'string' }} "${ch_ascii}"',
+		l.error('${@FILE_LINE} unexpected start of ${if is_rune { 'rune' } else { 'string' }} "${ch.ascii_str()}"',
 			pos)
 	}
 	l.lexeme.write_u8(ch)
@@ -397,7 +406,6 @@ pub fn (mut l Lexer) strings() token.Token {
 		// ch_prev = ch
 		ch = l.next()
 		l.track_newline(ch)
-		ch_ascii = ch.ascii_str()
 
 		// `${ ... }` string interpolation is captured "raw". Later the parser will parse it properly
 		if !is_rune && ch == `$` && l.peek(1) == `{` {
@@ -439,11 +447,13 @@ pub fn (mut l Lexer) strings() token.Token {
 			ch_peek_1 := l.peek(1)
 			if is_quote(ch_peek_1) || ch_peek_1 == `\\` {
 				l.next()
-				ch_ascii = '\\' + ch_peek_1.ascii_str()
+				l.lexeme.write_u8(`\\`)
+				l.lexeme.write_u8(ch_peek_1)
+				continue
 			}
 		}
 
-		l.lexeme.write_string(ch_ascii)
+		l.lexeme.write_u8(ch)
 		if ch == quote_start {
 			if is_rune_quote(ch) {
 				return token.make(.rune, l.lexeme.str(), pos)
