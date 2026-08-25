@@ -14,6 +14,7 @@ $if time_cat ? || time_all ? {
 }
 
 const c_tmp_arr_deref_prefix = '__arr_deref_'
+const c_tmp_branch_value_prefix = '__branch_value_'
 const c_tmp_arr_expr_prefix = '__arr_expr_'
 const c_tmp_arr_init_prefix = '__arr_init_'
 const c_tmp_arr_insert_prefix = '__arr_insert_'
@@ -2356,7 +2357,7 @@ fn (mut c Cat) rewrite_method_receivers_stmts(mut code_ast ast.AST, body []ast.S
 			ast.DeclStmt {
 				value := code_ast.expr(stmt.value)
 				if value is ast.FnExpr && value.body != ast.c_nothing {
-					c.rewrite_method_receivers_nested_body(mut code_ast, value.body)
+					c.rewrite_method_receivers_body(mut code_ast, value.body, false)
 				}
 				pre, post := c.rewrite_method_receivers_in_expr(mut code_ast, stmt.value,
 					stmt.scope_id, stmt.pos)
@@ -2405,15 +2406,15 @@ fn (mut c Cat) rewrite_method_receivers_stmts(mut code_ast ast.AST, body []ast.S
 				new_body << stmt_id
 			}
 			ast.ForStmt {
-				c.rewrite_method_receivers_nested_body(mut code_ast, stmt.body)
+				c.rewrite_method_receivers_body(mut code_ast, stmt.body, false)
 				new_body << stmt_id
 			}
 			ast.ContextPushStmt {
-				c.rewrite_method_receivers_nested_body(mut code_ast, stmt.body)
+				c.rewrite_method_receivers_body(mut code_ast, stmt.body, false)
 				new_body << stmt_id
 			}
 			ast.DeferStmt {
-				c.rewrite_method_receivers_nested_body(mut code_ast, stmt.body)
+				c.rewrite_method_receivers_body(mut code_ast, stmt.body, false)
 				new_body << stmt_id
 			}
 			else {
@@ -2424,25 +2425,62 @@ fn (mut c Cat) rewrite_method_receivers_stmts(mut code_ast ast.AST, body []ast.S
 	return new_body
 }
 
-fn (mut c Cat) rewrite_method_receivers_nested_body(mut code_ast ast.AST, body_stmt_id ast.StmtId) {
+// rewrite_method_receivers_body rewrites statements in block body `body_stmt_id`.
+fn (mut c Cat) rewrite_method_receivers_body(mut code_ast ast.AST, body_stmt_id ast.StmtId, is_value bool) {
 	inner := code_ast.stmt(body_stmt_id)
-	if inner is ast.BlockStmt {
-		new_inner := c.rewrite_method_receivers_stmts(mut code_ast, inner.body)
-		code_ast.set_stmt(body_stmt_id, ast.BlockStmt{
-			...inner
-			body: new_inner
-		})
+	if inner !is ast.BlockStmt {
+		return
 	}
+	block := inner as ast.BlockStmt
+	if block.body.len == 0 {
+		return
+	}
+	value_stmt_id := block.body.last()
+	value_stmt := code_ast.stmt(value_stmt_id)
+	is_value_block := is_value && value_stmt is ast.ExprStmt
+
+	prev_share := c.rewrite.method_recv_share
+	c.rewrite.method_recv_share = is_value_block
+	mut new_body := c.rewrite_method_receivers_stmts(mut code_ast, block.body)
+	c.rewrite.method_recv_share = prev_share
+
+	value_idx := new_body.index(value_stmt_id)
+	if is_value_block && new_body.last() != value_stmt_id && value_idx >= 0 {
+		value_expr_stmt := value_stmt as ast.ExprStmt
+		pos := value_expr_stmt.pos
+		scope_id := code_ast.scope_id
+		key := ScopeKey.from_id(scope_id)
+		if value_type := c.infer_type_from_expr(code_ast, key, code_ast.expr(value_expr_stmt.expr)) {
+			tmp_ident := '${c_tmp_branch_value_prefix}${c.rewrite.desugar_counter}'
+			c.rewrite.desugar_counter++
+			c.upsert_var(scope_id, tmp_ident, value_type) or {
+				panic('(${@FILE_LINE}) ${err.msg()}')
+			}
+			new_body[value_idx] = ast_decl(mut code_ast, tmp_ident, value_expr_stmt.expr,
+				scope_id, pos)
+			new_body << ast_expr_stmt(mut code_ast, ast_ident(mut code_ast, tmp_ident,
+				scope_id, pos), pos)
+		}
+	}
+	code_ast.set_stmt(body_stmt_id, ast.BlockStmt{
+		...block
+		body: new_body
+	})
 }
 
 fn (mut c Cat) rewrite_method_receivers_in_expr(mut code_ast ast.AST, expr_id ast.ExprId, scope_id string, pos w.Pos) ([]ast.StmtId, []ast.StmtId) {
 	mut pre := []ast.StmtId{}
 	mut post := []ast.StmtId{}
-	mut outer_temps := c.rewrite.method_recv_temps.clone() // Receiver temp vars are for *one* statement
-	c.rewrite.method_recv_temps.clear()
+	share := c.rewrite.method_recv_share
+	mut outer_temps := c.rewrite.method_recv_temps.clone()
+	if !share {
+		c.rewrite.method_recv_temps.clear() // Receiver temp vars are for *one* statement
+	}
 	c.rewrite_method_receivers_expr_rec(mut code_ast, expr_id, scope_id, pos, .here, mut
 		pre, mut post)
-	c.rewrite.method_recv_temps = outer_temps.move()
+	if !share {
+		c.rewrite.method_recv_temps = outer_temps.move()
+	}
 	return pre, post
 }
 
@@ -2535,14 +2573,14 @@ fn (mut c Cat) rewrite_method_receivers_expr_rec(mut code_ast ast.AST, expr_id a
 		ast.IfExpr {
 			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.cond, scope_id, pos,
 				.nowhere, mut pre, mut post)
-			c.rewrite_method_receivers_nested_body(mut code_ast, expr.body)
+			c.rewrite_method_receivers_body(mut code_ast, expr.body, expr.is_expr)
 			for elseif in expr.elseif {
 				c.rewrite_method_receivers_expr_rec(mut code_ast, elseif.cond, scope_id,
 					pos, .nowhere, mut pre, mut post)
-				c.rewrite_method_receivers_nested_body(mut code_ast, elseif.body)
+				c.rewrite_method_receivers_body(mut code_ast, elseif.body, expr.is_expr)
 			}
 			if expr.else != ast.c_nothing {
-				c.rewrite_method_receivers_nested_body(mut code_ast, expr.else)
+				c.rewrite_method_receivers_body(mut code_ast, expr.else, expr.is_expr)
 			}
 		}
 		else {}
