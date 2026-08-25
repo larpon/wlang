@@ -410,6 +410,8 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 						}
 					}
 				}
+				c.resolve_types_in_or_blocks(mut code_ast, stmt.cond, scope_key)!
+				c.resolve_types_in_or_blocks(mut code_ast, stmt.incr, scope_key)!
 				inner := code_ast.stmt(stmt.body)
 				if inner is ast.BlockStmt {
 					c.resolve_types_in(mut code_ast, inner.body, scope_key)!
@@ -433,9 +435,75 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 					c.resolve_types_in_if_expr(mut code_ast, inner_expr, scope_key)!
 				}
 				c.register_anon_fns_in_expr(mut code_ast, stmt.expr, scope_key)!
+				c.resolve_types_in_or_blocks(mut code_ast, stmt.expr, scope_key)!
+			}
+			ast.DeclStmt {
+				c.resolve_types_in_or_blocks(mut code_ast, stmt.value, scope_key)!
+			}
+			ast.ReturnStmt, ast.AssertStmt, ast.PrintStmt {
+				c.resolve_types_in_or_blocks(mut code_ast, stmt.expr, scope_key)!
 			}
 			else {}
 		}
+	}
+}
+
+// resolve_types_in_or_blocks resolves types in `or { ... }` blocks in `expr_id`.
+fn (mut c Cat) resolve_types_in_or_blocks(mut code_ast ast.AST, expr_id ast.ExprId, scope_key ScopeKey) ! {
+	if expr_id == ast.c_nothing {
+		return
+	}
+	expr := code_ast.expr(expr_id)
+	match expr {
+		ast.CallExpr {
+			c.resolve_types_in_or_blocks(mut code_ast, expr.callee, scope_key)!
+			for arg_id in expr.args {
+				c.resolve_types_in_or_blocks(mut code_ast, arg_id, scope_key)!
+			}
+			if expr.or_block != ast.c_nothing {
+				or_body := code_ast.stmt(expr.or_block)
+				if or_body is ast.BlockStmt {
+					c.resolve_types_in(mut code_ast, or_body.body, scope_key)!
+				}
+			}
+		}
+		ast.PrefixExpr {
+			c.resolve_types_in_or_blocks(mut code_ast, expr.right, scope_key)!
+		}
+		ast.InfixExpr, ast.AssignExpr {
+			c.resolve_types_in_or_blocks(mut code_ast, expr.left, scope_key)!
+			c.resolve_types_in_or_blocks(mut code_ast, expr.right, scope_key)!
+		}
+		ast.GroupExpr, ast.CastExpr {
+			c.resolve_types_in_or_blocks(mut code_ast, expr.expr, scope_key)!
+		}
+		ast.MemberExpr {
+			c.resolve_types_in_or_blocks(mut code_ast, expr.left, scope_key)!
+		}
+		ast.IndexExpr {
+			c.resolve_types_in_or_blocks(mut code_ast, expr.left, scope_key)!
+			c.resolve_types_in_or_blocks(mut code_ast, expr.index, scope_key)!
+		}
+		ast.StringInterLitExpr {
+			for e in expr.expr_ids {
+				c.resolve_types_in_or_blocks(mut code_ast, e, scope_key)!
+			}
+		}
+		ast.ArrayInitExpr {
+			for e in expr.exprs {
+				c.resolve_types_in_or_blocks(mut code_ast, e, scope_key)!
+			}
+		}
+		ast.UnionOrStructInitExpr {
+			for kv in expr.fields {
+				c.resolve_types_in_or_blocks(mut code_ast, kv.value, scope_key)!
+			}
+		}
+		ast.IfExpr {
+			// Branch bodies are `resolve_types_in_if_expr`'s job
+			c.resolve_types_in_or_blocks(mut code_ast, expr.cond, scope_key)!
+		}
+		else {}
 	}
 }
 
