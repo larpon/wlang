@@ -100,6 +100,7 @@ mut:
 	in_passes              bool
 	is_comptime_compile    bool
 	map_elem_temps         map[string]MapElemTemp // `<scope_id>.<temp>` -> map read
+	method_recv_temps      map[string]string      // receiver chain (`a.b.c`) -> temp var name
 	method_recv_counter    int                    // avoid colliding temp vars for method receiver rewrites
 	desugar_counter        int                    // counter to avoid collisions with e.g. temp vars written in array and map desugaring
 	heap_counter           int                    // counter to avoid collisions with temp vars written in heap struct init desugaring

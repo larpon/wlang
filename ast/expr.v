@@ -895,6 +895,20 @@ pub fn (a &AST) left_most(id ExprId) Expr {
 	return e
 }
 
+// member_ident_path returns the dotted path of a (pure idents) `a.b.c` chain.
+// member_ident_path returns `none` for invalid chains or chains that has mixed in calls() or index[x] access etc.
+pub fn (a &AST) member_ident_path(id ExprId) ?string {
+	e := a.expr(id)
+	if e is MemberExpr {
+		left := a.expr(e.left)
+		if left is IdentExpr {
+			return '${left.value}.${e.ident}'
+		}
+		return '${a.member_ident_path(e.left)?}.${e.ident}'
+	}
+	return none
+}
+
 // (<expr)
 pub struct GroupExpr {
 pub mut:

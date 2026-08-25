@@ -2438,8 +2438,11 @@ fn (mut c Cat) rewrite_method_receivers_nested_body(mut code_ast ast.AST, body_s
 fn (mut c Cat) rewrite_method_receivers_in_expr(mut code_ast ast.AST, expr_id ast.ExprId, scope_id string, pos w.Pos) ([]ast.StmtId, []ast.StmtId) {
 	mut pre := []ast.StmtId{}
 	mut post := []ast.StmtId{}
+	mut outer_temps := c.rewrite.method_recv_temps.clone() // Receiver temp vars are for *one* statement
+	c.rewrite.method_recv_temps.clear()
 	c.rewrite_method_receivers_expr_rec(mut code_ast, expr_id, scope_id, pos, .here, mut
 		pre, mut post)
+	c.rewrite.method_recv_temps = outer_temps.move()
 	return pre, post
 }
 
@@ -2604,13 +2607,26 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 		if recv_refs == param_refs {
 			return
 		}
-		tmp_ident := '${c_tmp_method_recv_prefix}${c.rewrite.method_recv_counter}'
-		c.rewrite.method_recv_counter++
-		recv_tmp_ident = tmp_ident
-		pre << ast_decl(mut code_ast, tmp_ident, arg0_id, stmt_scope_id, stmt_pos)
-		c.upsert_var(stmt_scope_id, tmp_ident, recv_type) or {
-			c.error_type(mut code_ast, err.msg(), pos: stmt_pos)
+		recv_path := code_ast.member_ident_path(arg0_id)
+		mut tmp_ident := if path := recv_path {
+			c.rewrite.method_recv_temps[path]
+		} else {
+			''
 		}
+
+		is_new_temp := tmp_ident == ''
+		if is_new_temp {
+			tmp_ident = '${c_tmp_method_recv_prefix}${c.rewrite.method_recv_counter}'
+			c.rewrite.method_recv_counter++
+			pre << ast_decl(mut code_ast, tmp_ident, arg0_id, stmt_scope_id, stmt_pos)
+			c.upsert_var(stmt_scope_id, tmp_ident, recv_type) or {
+				panic('(${@FILE_LINE}) ${@FN}: ${err.msg()}')
+			}
+			if path := recv_path {
+				c.rewrite.method_recv_temps[path] = tmp_ident
+			}
+		}
+		recv_tmp_ident = tmp_ident
 		new_ident_id := ast_ident(mut code_ast, tmp_ident, stmt_scope_id, stmt_pos)
 
 		code_ast.set_expr(expr.callee, ast.MemberExpr{
@@ -2630,7 +2646,7 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 		})
 		working_arg0_id = new_ident_id
 		working_recv_refs = recv_refs
-		if param_refs > recv_refs {
+		if is_new_temp && param_refs > recv_refs {
 			writeback_target = arg0_id
 		}
 	} else if arg0 is ast.IdentExpr {
