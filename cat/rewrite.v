@@ -1908,13 +1908,11 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 			// module AST fully rewritten, no rewrite iterations needed
 			continue
 		}
-		saved_stats := c.facts.stats
-		c.facts.stats = mod_stats
+		saved_stats := c.module_stats_push(mod_alias)
 		c.resolve_builtin_types(mut mod_ast)
 		c.rewrite_ast_passes(mut mod_ast)
 		c.facts.stats.rewrites++
-		c.facts.ast_stats[mod_alias] = c.facts.stats
-		c.facts.stats = saved_stats
+		c.module_stats_pop(mod_alias, saved_stats)
 		if mod_ast.errors.len > 0 {
 			// module errors is program errors
 			code_ast.errors << mod_ast.errors

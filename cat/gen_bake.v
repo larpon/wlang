@@ -214,46 +214,11 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 		}
 		for alias in mod_aliases {
 			mut mod_ast := c.facts.modules[alias] or { continue }
-			mut mod_err := ''
-			mut mod_pos := w.Pos{}
-			mut mod_baked := false
-			// NOTE: swap stats
-			saved_stats := c.facts.stats
-			c.facts.stats = c.facts.ast_stats[alias]
-			for i := 1; i < mod_ast.exprs.len; i++ {
-				expr := mod_ast.exprs[i]
-				if expr is ast.CallExpr {
-					if expr.scope_id == '' {
-						panic('(${@FILE_LINE}) call expression in module "${alias}" has no scope_id (line ${expr.pos.line})')
-					}
-					id := ast.ExprId(u32(i))
-					// NOTE: `bake_call_site` use originating AST... *sigh*
-					baked := c.bake_call_site(mut mod_ast, id, expr, mut pending) or {
-						mod_err = err.msg()
-						mod_pos = expr.pos
-						break
-					}
-					mod_baked = mod_baked || baked
-					cur := mod_ast.expr(id)
-					if cur is ast.CallExpr {
-						spawn_typed := c.resolve_spawn_type_at(mut mod_ast, id, cur) or {
-							mod_err = err.msg()
-							mod_pos = cur.pos
-							break
-						}
-						mod_baked = mod_baked || spawn_typed
-					}
-				}
-			}
-			if mod_baked && mod_err == '' {
-				changed = true
-				c.resolve_types_in(mut mod_ast, mod_ast.body, ScopeKey.from_id(mod_ast.scope_id))!
-			}
-			c.facts.ast_stats[alias] = c.facts.stats
-			c.facts.stats = saved_stats
+			res := c.bake_module_call_sites(mut mod_ast, alias, mut pending)!
+			changed = changed || res.baked
 			c.facts.modules[alias] = mod_ast
-			if mod_err != '' {
-				code_ast.errors << w.make_error(.cat, mod_err, pos: mod_pos)
+			if res.err != '' {
+				code_ast.errors << w.make_error(.cat, res.err, pos: res.pos)
 				return
 			}
 		}
@@ -270,12 +235,10 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 			continue
 		}
 		mut mod_ast := c.facts.modules[pm.ast_alias] or { continue }
-		saved_stats := c.facts.stats
-		c.facts.stats = c.facts.ast_stats[pm.ast_alias]
+		saved_stats := c.module_stats_push(pm.ast_alias)
 		mut eval_err := ''
 		c.bake_eval_modify(mut mod_ast, pm) or { eval_err = err.msg() }
-		c.facts.ast_stats[pm.ast_alias] = c.facts.stats
-		c.facts.stats = saved_stats
+		c.module_stats_pop(pm.ast_alias, saved_stats)
 		c.facts.modules[pm.ast_alias] = mod_ast
 		if eval_err != '' {
 			code_ast.errors << w.make_error(.cat, eval_err, pos: pm.pos)
@@ -317,6 +280,57 @@ fn (mut c Cat) bake_register_binding_type(bound types.Type, call_key ScopeKey, t
 		return
 	}
 	scope.insert(ident, base)!
+}
+
+struct ModuleBakeResult {
+	baked bool
+	err   string
+	pos   w.Pos
+}
+
+// bake_module_call_sites bakes the polymorphic call sites of an imported module.
+fn (mut c Cat) bake_module_call_sites(mut mod_ast ast.AST, alias string, mut pending []PendingModify) !ModuleBakeResult {
+	// NOTE: swap stats
+	saved_stats := c.module_stats_push(alias)
+	defer {
+		c.module_stats_pop(alias, saved_stats)
+	}
+	mut mod_err := ''
+	mut mod_pos := w.Pos{}
+	mut mod_baked := false
+	for i := 1; i < mod_ast.exprs.len; i++ {
+		expr := mod_ast.exprs[i]
+		if expr is ast.CallExpr {
+			if expr.scope_id == '' {
+				panic('(${@FILE_LINE}) call expression in module "${alias}" has no scope_id (line ${expr.pos.line})')
+			}
+			id := ast.ExprId(u32(i))
+			// NOTE: `bake_call_site` use originating AST... *sigh*
+			baked := c.bake_call_site(mut mod_ast, id, expr, mut pending) or {
+				mod_err = err.msg()
+				mod_pos = expr.pos
+				break
+			}
+			mod_baked = mod_baked || baked
+			cur := mod_ast.expr(id)
+			if cur is ast.CallExpr {
+				spawn_typed := c.resolve_spawn_type_at(mut mod_ast, id, cur) or {
+					mod_err = err.msg()
+					mod_pos = cur.pos
+					break
+				}
+				mod_baked = mod_baked || spawn_typed
+			}
+		}
+	}
+	if mod_baked && mod_err == '' {
+		c.resolve_types_in(mut mod_ast, mod_ast.body, ScopeKey.from_id(mod_ast.scope_id))!
+	}
+	return ModuleBakeResult{
+		baked: mod_baked
+		err:   mod_err
+		pos:   mod_pos
+	}
 }
 
 fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast.CallExpr, mut pending []PendingModify) !bool {
@@ -453,26 +467,22 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 			mut mod_ast := c.facts.modules[ast_alias] or {
 				return error('cannot find module "${ast_alias}" for polymorphic function "${fqi}"')
 			}
-			saved_stats := c.facts.stats
-			c.facts.stats = c.facts.ast_stats[ast_alias]
+			saved_stats := c.module_stats_push(ast_alias)
 			mut inst_err := ''
 			modify_id = c.bake_instantiate(mut mod_ast, mut_tmpl, mangled, bindings, tinfos,
 				call.pos) or {
 				inst_err = err.msg()
 				ast.StmtId(ast.c_nothing)
 			}
-			c.facts.ast_stats[ast_alias] = c.facts.stats
-			c.facts.stats = saved_stats
+			c.module_stats_pop(ast_alias, saved_stats)
 			if inst_err == '' && modify_id != ast.c_nothing {
 				// NOTE: Evaluate `$modify` on the *finalized* AST, not inside the module
 				prog_modify := code_ast.copy_stmt_from(&mod_ast, modify_id)
 				c.facts.stats.add(stats(&code_ast, ast.Node(prog_modify)))
 				c.bake_resolve_comptime_stmt(mut code_ast, prog_modify, tinfos)!
-				saved_mod_stats := c.facts.stats
-				c.facts.stats = c.facts.ast_stats[ast_alias]
+				saved_mod_stats := c.module_stats_push(ast_alias)
 				c.comptime_delete_stmt(mut mod_ast, modify_id)
-				c.facts.ast_stats[ast_alias] = c.facts.stats
-				c.facts.stats = saved_mod_stats
+				c.module_stats_pop(ast_alias, saved_mod_stats)
 				modify_id = prog_modify
 				ast_alias = ''
 			}

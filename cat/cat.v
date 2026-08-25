@@ -6,7 +6,7 @@ module cat
 import w
 import w.ast
 import w.dag
-import w.facts as _ { Facts, ScopeKey }
+import w.facts as _ { Facts, ScopeKey, Stats }
 import w.infer as _ { Infer }
 import w.types
 import w.target
@@ -119,6 +119,17 @@ fn (mut c Cat) push_comptime_state() {
 		facts: c.facts
 		calls: c.comptime_calls
 	}
+}
+
+fn (mut c Cat) module_stats_push(alias string) Stats {
+	saved := c.facts.stats
+	c.facts.stats = c.facts.ast_stats[alias]
+	return saved
+}
+
+fn (mut c Cat) module_stats_pop(alias string, saved Stats) {
+	c.facts.ast_stats[alias] = c.facts.stats
+	c.facts.stats = saved
 }
 
 fn (mut c Cat) pop_comptime_state() {

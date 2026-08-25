@@ -416,13 +416,11 @@ fn (mut c Cat) bake_poly_type(mut code_ast ast.AST, fqi string, raw_args []types
 		mut mod_ast := c.facts.modules[ast_alias] or {
 			return error('cannot find module "${ast_alias}" for polymorphic type "${fqi}"')
 		}
-		saved_stats := c.facts.stats
-		c.facts.stats = c.facts.ast_stats[ast_alias]
+		saved_stats := c.module_stats_push(ast_alias)
 		mut inst_err := ''
 		c.bake_instantiate_poly_type(mut mod_ast, mut_agg, mangled, bindings, value_bindings,
 			ScopeKey.from_id(agg.scope_id), pos) or { inst_err = err.msg() }
-		c.facts.ast_stats[ast_alias] = c.facts.stats
-		c.facts.stats = saved_stats
+		c.module_stats_pop(ast_alias, saved_stats)
 		c.facts.modules[ast_alias] = mod_ast
 		if inst_err != '' {
 			return error(inst_err)

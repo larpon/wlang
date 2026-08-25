@@ -360,31 +360,7 @@ fn (mut c Cat) comptime_import_cached(cached PreParsedFile, alias string, module
 		module_ast.dump()
 	}
 
-	c.push_comptime_state()
-	c.facts = facts
-
-	finalize_config := FinalizeConfig{
-		stages: .prepare | .comptime | .resolve_types | .option_result
-	}
-	// NOTE: `c.pop_comptime_state()` must run on every return between here and the intended pop below.
-	c.finalize(mut module_ast, finalize_config) or {
-		c.pop_comptime_state()
-		return err
-	}
-	if module_ast.has_errors() {
-		mut w_errors := ''
-		for module_err in module_ast.errors {
-			w_errors += errors.pretty(c.facts, module_err) + '\n'
-		}
-		c.pop_comptime_state()
-		return error(w_errors.trim('\n'))
-	}
-
-	// TODO: should rewrite stages be controllable like the major stages?
-	// Rewrite enum value shorthand (.field -> Type.field) without running the
-	// full rewrite stage (... | .rewrite) which filters unused functions.
-	c.rewrite_enum_value_exprs(mut module_ast)
-	c.pop_comptime_state()
+	c.comptime_finalize_module(mut module_ast, facts)!
 
 	c.merge_and_restore_key(facts) or {
 		return error('(${@FILE_LINE}) error in \$import "${module_file}" while merging facts: ${err.msg()}')
@@ -626,6 +602,32 @@ fn run_ast_fn_return_type(code_ast &ast.AST, ident string) ?types.Type {
 	return none
 }
 
+// comptime_finalize_module finalizes an imported module's AST.
+fn (mut c Cat) comptime_finalize_module(mut module_ast ast.AST, facts &Facts) ! {
+	c.push_comptime_state()
+	defer {
+		c.pop_comptime_state()
+	}
+	c.facts = unsafe { facts }
+
+	// NOTE: `c.pop_comptime_state()` must run on every return between here and the intended pop below.
+	c.finalize(mut module_ast, FinalizeConfig{
+		stages: .prepare | .comptime | .resolve_types | .option_result
+	})!
+	if module_ast.has_errors() {
+		mut w_errors := ''
+		for module_err in module_ast.errors {
+			w_errors += errors.pretty(c.facts, module_err) + '\n'
+		}
+		return error(w_errors.trim('\n'))
+	}
+
+	// TODO: should rewrite stages be controllable like the major stages?
+	// Rewrite enum value shorthand (.field -> Type.field) without running the
+	// full rewrite stage (... | .rewrite) which filters unused functions.
+	c.rewrite_enum_value_exprs(mut module_ast)
+}
+
 // comptime_import handles a single `$import` statement: loads and finalizes the module,
 // an `$import` only mutates internal data structures so does not return any "new" AST nodes.
 fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
@@ -765,33 +767,7 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 		}
 		return error(w_errors.trim('\n'))
 	}
-	c.push_comptime_state()
-	c.facts = facts
-
-	unsafe {} // BUG: fixes (TS?) syntax highlighting :(
-
-	finalize_config := FinalizeConfig{
-		stages: .prepare | .comptime | .resolve_types | .option_result
-	}
-	// NOTE: `c.pop_comptime_state()` must run on every return between here and the intended pop below.
-	c.finalize(mut module_ast, finalize_config) or {
-		c.pop_comptime_state()
-		return err
-	}
-	if module_ast.has_errors() {
-		mut w_errors := ''
-		for module_err in module_ast.errors {
-			w_errors += errors.pretty(c.facts, module_err) + '\n'
-		}
-		c.pop_comptime_state()
-		return error(w_errors.trim('\n'))
-	}
-
-	// TODO: should rewrite stages be controllable like the major stages?
-	// Rewrite enum value shorthand (.field -> Type.field) without running the
-	// full rewrite stage (... | .rewrite) which filters unused functions.
-	c.rewrite_enum_value_exprs(mut module_ast)
-	c.pop_comptime_state()
+	c.comptime_finalize_module(mut module_ast, facts)!
 
 	c.merge_and_restore_key(facts) or {
 		return error('(${@FILE_LINE}) error in \$import "${module_file}" while merging facts: ${err.msg()}')
@@ -1655,6 +1631,41 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 	return error('(${@FILE_LINE}) this should not happen for a CompTimeExpr')
 }
 
+// comptime_rewrite_module rewrites an imported module for a comptime compile.
+fn (mut c Cat) comptime_rewrite_module(mut mod_ast ast.AST, mod_alias string) {
+	saved_stats := c.module_stats_push(mod_alias)
+	saved_rewrite := c.rewrite
+	defer {
+		c.rewrite.in_passes = saved_rewrite.in_passes
+		c.rewrite.is_comptime_compile = saved_rewrite.is_comptime_compile
+		c.module_stats_pop(mod_alias, saved_stats)
+	}
+	c.rewrite.in_passes = true
+	c.rewrite.is_comptime_compile = true
+	c.inject_method_receivers(mut mod_ast, mod_ast.body)
+	c.rewrite_ast_passes(mut mod_ast)
+}
+
+// comptime_rewrite_passes runs the rewrite passes a comptime compile needs on `code_ast`.
+fn (mut c Cat) comptime_rewrite_passes(mut code_ast ast.AST) {
+	// NOTE: this block can not use `rewrite_ast_passes` because `comptime_eval_block_to_literal` calls this with the *real* program AST rather than a clone :(
+	// So list list needs to keep the same order as `rewrite_ast_passes`...
+	saved_rewrite := c.rewrite
+	defer {
+		c.rewrite.in_passes = saved_rewrite.in_passes
+		c.rewrite.is_comptime_compile = saved_rewrite.is_comptime_compile
+	}
+	c.rewrite.in_passes = true
+	c.rewrite.is_comptime_compile = true
+	c.rewrite_enum_value_exprs(mut code_ast)
+	c.rewrite_index_or_exprs(mut code_ast)
+	c.rewrite_alias_calls(mut code_ast)
+	c.rewrite_defer_stmts(mut code_ast)
+	c.rewrite_array_exprs(mut code_ast)
+	c.rewrite_map_exprs(mut code_ast)
+	c.rewrite_heap_struct_inits(mut code_ast)
+}
+
 // comptime_resolve_types resolves the types of a *throwaway* comptime AST.
 fn (mut c Cat) comptime_resolve_types(mut code_ast ast.AST) ! {
 	c.resolve_fixed_array_sizes(mut code_ast)
@@ -1698,35 +1709,14 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST, o
 		if mod_ast.body.len == 0 {
 			continue
 		}
-		saved_stats := c.facts.stats
-		c.facts.stats = c.facts.ast_stats[mod_alias]
-		saved_rewrite := c.rewrite
-		c.rewrite.in_passes = true
-		c.rewrite.is_comptime_compile = true
-		c.inject_method_receivers(mut mod_ast, mod_ast.body)
-		c.rewrite_ast_passes(mut mod_ast)
-		c.rewrite.in_passes = saved_rewrite.in_passes
-		c.rewrite.is_comptime_compile = saved_rewrite.is_comptime_compile
-		c.facts.ast_stats[mod_alias] = c.facts.stats
-		c.facts.stats = saved_stats
+		c.comptime_rewrite_module(mut mod_ast, mod_alias)
 		c.facts.modules[mod_alias] = mod_ast
 		c.comptime_rewritten_modules[mod_alias] = true
 	}
 
-	// NOTE: this block can not use `rewrite_ast_passes` because `comptime_eval_block_to_literal` calls this with the *real* program AST rather than a clone :(
-	// So list list needs to keep the same order as `rewrite_ast_passes`...
-	saved_rewrite := c.rewrite
-	c.rewrite.in_passes = true
-	c.rewrite.is_comptime_compile = true
-	c.rewrite_enum_value_exprs(mut code_ast)
-	c.rewrite_index_or_exprs(mut code_ast)
-	c.rewrite_alias_calls(mut code_ast)
-	c.rewrite_defer_stmts(mut code_ast)
-	c.rewrite_array_exprs(mut code_ast)
-	c.rewrite_map_exprs(mut code_ast)
-	c.rewrite_heap_struct_inits(mut code_ast)
-	c.rewrite.in_passes = saved_rewrite.in_passes
-	c.rewrite.is_comptime_compile = saved_rewrite.is_comptime_compile
+	c.comptime_rewrite_passes(mut code_ast)
+
+	// run with comptime rewrite state *restored*
 	c.rewrite_method_receivers(mut code_ast)
 	c.rewrite_string_inter(mut code_ast)
 
