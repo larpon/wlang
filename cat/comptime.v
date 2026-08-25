@@ -1385,7 +1385,7 @@ fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId)
 	defer {
 		code_ast.body = orig_body
 	}
-	c.comptime_rewrite_for_compile_time_compile(mut code_ast)!
+	c.comptime_rewrite_for_compile_time_compile(mut code_ast, false)!
 	value := c.comptime_exec(mut code_ast,
 		label:       '`\$if` condition'
 		name:        '<temporary \$if>'
@@ -1582,7 +1582,7 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 					break
 				}
 			}
-			c.comptime_rewrite_for_compile_time_compile(mut run_ast) or {
+			c.comptime_rewrite_for_compile_time_compile(mut run_ast, true) or {
 				c.facts.stats = saved_stats
 				return err
 			}
@@ -1655,21 +1655,35 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 	return error('(${@FILE_LINE}) this should not happen for a CompTimeExpr')
 }
 
-// comptime_rewrite_for_compile_time_compile rewrites the modules and resolves the types of the temporary `code_ast`
-// used for `$run`/`$if` compiles.
-fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST) ! {
+// comptime_resolve_types resolves the types of a *throwaway* comptime AST.
+fn (mut c Cat) comptime_resolve_types(mut code_ast ast.AST) ! {
 	c.resolve_fixed_array_sizes(mut code_ast)
 	// TODO: this should only run once - but it needs twice currently :(
 	// It is likely because of missing top-level ordering when this runs
 	c.resolve_types_in(mut code_ast, code_ast.body, ScopeKey.from_id(code_ast.scope_id))!
 	c.resolve_types_in(mut code_ast, code_ast.body, ScopeKey.from_id(code_ast.scope_id))!
-
 	c.resolve_builtin_types(mut code_ast)
+}
+
+// comptime_rewrite_for_compile_time_compile rewrites the modules and resolves the types of the temporary `code_ast`
+// used for `$run`/`$if` compiles.
+fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST, own_ast bool) ! {
+	c.comptime_resolve_types(mut code_ast)!
+	if code_ast.has_errors() {
+		return
+	}
+
+	if own_ast && c.generate_str_methods_for_comptime(mut code_ast)! {
+		// `rewrite_string_inter` need implicit `.str()` methods.
+		// run again after first comptime_resolve_types...
+		c.comptime_resolve_types(mut code_ast)!
+	}
 	if code_ast.has_errors() {
 		return
 	}
 
 	c.resolve_spawn_types(mut code_ast)!
+
 	for mod_alias in c.facts.modules.keys() {
 		if mod_alias in c.comptime_rewritten_modules {
 			continue
@@ -1763,7 +1777,7 @@ fn (mut c Cat) comptime_eval_block_to_literal(mut code_ast ast.AST, result_expr 
 		code_ast.body = orig_body
 	}
 
-	c.comptime_rewrite_for_compile_time_compile(mut code_ast)!
+	c.comptime_rewrite_for_compile_time_compile(mut code_ast, false)!
 	value := c.comptime_exec(mut code_ast,
 		label:       '`\$if` expression'
 		name:        match code_ast.type {

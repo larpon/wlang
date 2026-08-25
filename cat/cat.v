@@ -84,6 +84,9 @@ mut:
 	poly_types       map[string]PolyType        // key: decl `<scope_id>.<ident>` -> extracted `.<...>` struct/union/enum template
 	poly_instances   map[string]PolyInstance    // key: (mangled) instance ident (e.g. `Box_int`) -> its template fqi + args
 	//
+	comptime_only_strs map[string]bool // key: receiver type ident
+	comptime_only_fns  map[string]bool // key: generated fn ident
+	//
 	comptime_rewritten_modules map[string]bool // key: module alias -> already rewritten during comptime (`$run`/`$if`) compile(s)
 	rewrite                    RewriteState
 	//
@@ -170,6 +173,8 @@ pub fn (mut c Cat) free() {
 		c.checker.reported_overflows.free()
 		c.checker.declared.free()
 		c.user_str_idents.free()
+		c.comptime_only_strs.free()
+		c.comptime_only_fns.free()
 		c.str_demanded.free()
 		c.comptime_rewritten_modules.free()
 		for _, mut input_ids in c.import_inputs {

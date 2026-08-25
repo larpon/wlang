@@ -560,6 +560,10 @@ fn (mut c Cat) has_user_str(receiver_ident string, scope_key ScopeKey) bool {
 	if receiver_ident in c.user_str_idents {
 		return true
 	}
+	if c.rewrite.is_comptime_compile || receiver_ident in c.comptime_only_strs {
+		// A comptime compile uses *throwaway* AST...
+		return false
+	}
 	for sid in ['${scope_key.id()}.${receiver_ident}', '${w.c_global_ident}.${receiver_ident}']! {
 		if scope := c.facts.find_scope(ScopeKey.from_id(sid)) {
 			if scope.find(w.c_str_method) != none {
@@ -573,6 +577,10 @@ fn (mut c Cat) has_user_str(receiver_ident string, scope_key ScopeKey) bool {
 // has_generated_fn returns `true` if `fn_ident` is (already) declared in `scope_key` or in `global`.
 // See also: `has_user_str`
 fn (mut c Cat) has_generated_fn(fn_ident string, scope_key ScopeKey) bool {
+	if c.rewrite.is_comptime_compile || fn_ident in c.comptime_only_fns {
+		// A comptime compile uses *throwaway* AST...
+		return false
+	}
 	for sid in [scope_key.id(), w.c_global_ident]! {
 		if scope := c.facts.find_scope(ScopeKey.from_id(sid)) {
 			if scope.find(fn_ident) != none {
@@ -652,6 +660,9 @@ fn (mut c Cat) generate_str_methods(mut code_ast ast.AST) ! {
 		module_ast := c.facts.modules[mod_alias] or { continue }
 		c.generate_module_str_methods(mut code_ast, mod_alias, module_ast)!
 	}
+	// Temporaries used for this comptime compile only
+	c.comptime_only_strs.clear()
+	c.comptime_only_fns.clear()
 }
 
 // collect_str_demanded returns idents calling `str()`.
@@ -875,6 +886,63 @@ fn (mut c Cat) generate_module_str_methods(mut code_ast ast.AST, mod_alias strin
 	mut new_body := ids.clone()
 	new_body << code_ast.body
 	code_ast.body = new_body
+}
+
+// generate_str_methods_for_comptime generates implicit `str()` methods for string interpolation in *throwaway* comptime AST.
+fn (mut c Cat) generate_str_methods_for_comptime(mut code_ast ast.AST) !bool {
+	if w.c_mem_module !in c.facts.modules {
+		return false
+	}
+	scope_key := ScopeKey.from_id(code_ast.scope_id)
+	saved_demanded := c.str_demanded.clone()
+	defer {
+		c.str_demanded = saved_demanded.clone()
+	}
+	saved_rewrite := c.rewrite.is_comptime_compile
+	defer {
+		c.rewrite.is_comptime_compile = saved_rewrite
+	}
+	c.rewrite.is_comptime_compile = true
+
+	c.check_custom_str_methods(mut code_ast)
+	if code_ast.has_errors() {
+		return false
+	}
+	c.str_demanded = c.collect_str_demanded(code_ast)
+	mut sb := strings.new_builder(512)
+	c.gen_decls_str(mut sb, code_ast.body, code_ast, scope_key)
+	source := sb.str()
+	if source.trim_space() == '' {
+		return false
+	}
+	ids := c.lex_parse_and_merge(mut code_ast, w.Input{
+		source: source
+		type:   .code
+	},
+		reset_key:  scope_key
+		label:      '<comptime auto-generated magic str methods>'
+		copy_facts: true
+	)!
+	for id in ids {
+		stmt := code_ast.stmt(id)
+		if stmt !is ast.DeclStmt {
+			continue
+		}
+		value := code_ast.expr((stmt as ast.DeclStmt).value)
+		if value !is ast.FnExpr {
+			continue
+		}
+		fe := value as ast.FnExpr
+		if fe.is_method && fe.params.len > 0 {
+			c.comptime_only_strs[fe.params[0].type.ident(ptr: false)] = true
+		} else {
+			c.comptime_only_fns[(stmt as ast.DeclStmt).ident] = true
+		}
+	}
+	mut new_body := ids.clone()
+	new_body << code_ast.body
+	code_ast.body = new_body
+	return true
 }
 
 // gen_decls_str writes `str()` methods for demanded types in `body`.
