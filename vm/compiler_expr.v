@@ -916,6 +916,11 @@ or how much can be done at run time...')
 					}
 				}
 				fn_name := c.facts().call_expr_fn_name(c.ast, left_expr)
+				if fn_type := c.callee_fn_value_type(callee_expr, expr.scope_id) {
+					// variable or struct field containing a function. For example: `x` in `fn f() {}; x := f`
+					c.emit_call_result_member(fn_type, fn_name, expr, ident)
+					return
+				}
 				c.error('(${@FILE_LINE}) could not resolve return type of call "${fn_name}(...)" for member access on "${ident}"',
 					pos: expr.pos
 				)
@@ -1143,6 +1148,20 @@ fn (mut c Compiler) emit_injected_receiver_method(expr ast.MemberExpr, ident str
 		return
 	}
 	c.emit_method_global(info.method_scope_id, expr.pos)
+}
+
+fn (mut c Compiler) callee_fn_value_type(callee ast.Expr, scope_id string) ?types.FnType {
+	key := ScopeKey.from_id(scope_id)
+	inf := Infer{
+		facts: c.facts()
+	}
+	callee_type := inf.infer_type_from_expr(c.ast, key, callee) or { return none }
+	mut mfacts := c.facts()
+	resolved := mfacts.resolve_type(callee_type, key, alias: true)
+	if resolved is types.FnType {
+		return resolved
+	}
+	return none
 }
 
 // emit_call_result_member compiles `<call>.<ident>` where `fn_type` is the type of <call> (function or method).
