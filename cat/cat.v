@@ -162,6 +162,9 @@ pub fn (mut c Cat) free() {
 		c.checker.touched_exprs.free()
 		c.checker.touched_stmts.free()
 		c.checker.undefined_idents.free()
+		for mut lexical_scope in c.checker.lexical {
+			lexical_scope.free()
+		}
 		c.checker.lexical.free()
 		c.checker.reported_casts.free()
 		c.checker.reported_overflows.free()
@@ -173,6 +176,32 @@ pub fn (mut c Cat) free() {
 			input_ids.free()
 		}
 		c.import_inputs.free()
+		for _, mut operators in c.user_op_idents {
+			operators.free()
+		}
+		c.user_op_idents.free()
+		c.pub_decls.free()
+		c.pub_scanned.free()
+		c.op_method_decls.free()
+		for _, mut template in c.poly_templates {
+			template.baked.free()
+			template.src.free()
+		}
+		c.poly_templates.free()
+		for _, mut poly_type in c.poly_types {
+			poly_type.baked.free()
+			poly_type.poly_params.free()
+			poly_type.src.free()
+		}
+		c.poly_types.free()
+		for _, mut instance in c.poly_instances {
+			instance.args.free()
+		}
+		c.poly_instances.free()
+		c.rewrite.map_elem_temps.free()
+		c.rewrite.method_recv_temps.free()
+		// NOTE: `pre_parsed` values hold ASTs and `&Facts` shared with `facts.modules`, only the map itself is ours
+		c.pre_parsed.free()
 		// TODO: does not work either:
 		// for df in c.dead_facts {
 		// 	// if df == c.facts { continue }
