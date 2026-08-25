@@ -72,7 +72,8 @@ mut:
 	fun       bc.Fn
 	fun_type  bc.FnType
 
-	cur_return_type ?types.Type // return type of currently compiled function/method
+	cur_return_type     ?types.Type // return type of currently compiled function/method
+	cur_callee_receiver ast.ExprId = ast.c_nothing // currently compiled receiver (`args[0]` injection)
 	//
 	i_last_op int
 	i_prev_op int

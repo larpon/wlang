@@ -884,6 +884,10 @@ or how much can be done at run time...')
 						}
 					}
 				}
+				if expr.left == c.cur_callee_receiver {
+					c.emit_injected_receiver_method(expr, ident)
+					return
+				}
 				// Fallback of nested struct member access (e.g. `o.inner.value`)
 				c.expr(expr.left)
 				c.emit_constant(c.memory().w_string_value(ident))
@@ -1117,6 +1121,28 @@ pub fn (mut c Compiler) operator(tok Token) {
 			panic('Unexpected operator token kind: "${tok.kind}"')
 		}
 	}
+}
+
+// emit_injected_receiver_method emits the method `ident` of `expr`.
+fn (mut c Compiler) emit_injected_receiver_method(expr ast.MemberExpr, ident string) {
+	key := ScopeKey.from_id(expr.scope_id)
+	inf := Infer{
+		facts: c.facts()
+	}
+	left_expr := c.ast.expr(expr.left)
+	recv_type := inf.infer_type_from_expr(c.ast, key, left_expr) or { return }
+	resolved := c.facts().resolve_type(recv_type, key, ptr: false)
+	info := c.facts().resolve_member(resolved, ident, key) or {
+		c.error('`${resolved.ident(ptr: false)}` has no field or method `${ident}`', pos: expr.pos)
+		return
+	}
+	if info.kind == .field {
+		c.expr(expr.left)
+		c.emit_constant(c.memory().w_string_value(ident))
+		c.emit_op(.member_get)
+		return
+	}
+	c.emit_method_global(info.method_scope_id, expr.pos)
 }
 
 // emit_call_result_member compiles `<call>.<ident>` where `fn_type` is the type of <call> (function or method).
@@ -1508,12 +1534,24 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 	}
 
 	todo_goto:
-	c.expr(expr.callee)
+	c.compile_callee(expr)
 	for arg_expr in expr.args {
 		c.expr(arg_expr)
 	}
 	c.emit_op_byte(.call, u8(arg_count))
 	c.emit_call_option_result_handling(expr)
+}
+
+fn (mut c Compiler) compile_callee(expr ast.CallExpr) {
+	prev_receiver := c.cur_callee_receiver
+	callee := c.ast.expr(expr.callee)
+	if callee is ast.MemberExpr && expr.args.len > 0 && callee.left == expr.args[0] {
+		c.cur_callee_receiver = callee.left
+	} else {
+		c.cur_callee_receiver = ast.c_nothing
+	}
+	c.expr(expr.callee)
+	c.cur_callee_receiver = prev_receiver
 }
 
 // spawn_expr compiles `spawn <call expr>`.
@@ -1526,7 +1564,7 @@ fn (mut c Compiler) spawn_expr(expr ast.CallExpr, arg_count int) {
 		return
 	}
 
-	c.expr(expr.callee)
+	c.compile_callee(expr)
 	for arg_expr in expr.args {
 		c.expr(arg_expr)
 	}
