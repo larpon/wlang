@@ -96,7 +96,7 @@ pub fn (mut l Lexer) lex_all() []token.Token {
 			eprintln('${l.config.wtrace.indent('*')} lexer ${@FN} took ${sw.elapsed().debug().all_after('ion: ')} (${l.config.input_id}: "${snippet}")')
 		}
 	}
-	mut tokens := []token.Token{}
+	mut tokens := []token.Token{cap: l.buffer.len / 2 + 16} // estimate / preallocate token amount to minimize grow allocations
 	for !l.done() {
 		tokens << l.lex()
 	}
