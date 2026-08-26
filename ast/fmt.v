@@ -772,7 +772,7 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			indents = f.indents()
 			if stmt.is_scoped {
 				if stmt.body.len == 0 && dangling == '' && brace_trailing == '' {
-					sb.write_string('${indents}{${indents}}\n')
+					sb.write_string('${indents}{}\n')
 				} else {
 					sb.write_string('${indents}{${brace_trailing}\n')
 					sb.write_string(body.str())

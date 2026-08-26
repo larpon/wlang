@@ -1,6 +1,6 @@
 fn run() {
 	println('start')
-	$if false {	} $else {
+	$if false {} $else {
 		defer {
 			println('else-branch defer')
 		}
@@ -9,7 +9,7 @@ fn run() {
 		defer {
 			println('then-branch defer')
 		}
-	} $else {	}
+	} $else {}
 	println('end')
 }
 

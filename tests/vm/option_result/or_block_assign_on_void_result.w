@@ -65,7 +65,7 @@ fn many_in_one_frame() {
 
 fn empty_and_looped() {
 	kept := 42
-	may_fail(false) or {	}
+	may_fail(false) or {}
 	assert kept == 42
 
 	n := 0

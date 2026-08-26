@@ -365,7 +365,7 @@ pub fn (w &Writer) close() ! {
 
 // free closes `w`, releases any internal memory and then free itself also.
 pub fn (w &Writer) free() {
-	w.close() or {	}
+	w.close() or {}
 	if w.type == .memory && w.owns_handle && w.base != nil {
 		w.allocator.free(w.base)
 		w.base = nil
