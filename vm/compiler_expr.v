@@ -255,11 +255,12 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 					c.emit_constant(parse_integer_literal(c.memory(), expr.value, expr.type))
 				}
 				.float {
+					raw := expr.value.replace('_', '') // like cgen's gen_basic_lit
 					if expr.type == .f32 {
-						c.emit_constant(f32(expr.value.f64()))
+						c.emit_constant(f32(raw.f64()))
 					} else {
 						// `.unknown` ... default to `f64`
-						c.emit_constant(expr.value.f64())
+						c.emit_constant(raw.f64())
 					}
 				}
 				.string {
