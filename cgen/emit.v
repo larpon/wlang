@@ -53,6 +53,8 @@ fn (mut g Gen) infer(id ast.ExprId) types.Type {
 					type: .char
 					refs: 1
 				})
+			} else if e.kind == .integer && w.is_integer_kind(e.type) && !w.is_untyped_kind(e.type) {
+				return types.Type(types.primitive(e.type))
 			}
 		}
 		ast.ArrayInitExpr {

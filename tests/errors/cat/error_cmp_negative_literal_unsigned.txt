@@ -1,0 +1,4 @@
+error_cmp_negative_literal_unsigned.w:3:15: error: constant `-1` overflows `u64`
+)
+  println(x == -1)
+              ~~

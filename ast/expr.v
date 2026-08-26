@@ -96,6 +96,28 @@ pub fn (e Expr) is_literal() bool {
 	}
 }
 
+// is_untyped_int_literal returns `true` if `id` is an *untyped* integer literal.
+pub fn (a &AST) is_untyped_int_literal(id ExprId) bool {
+	if id == c_nothing {
+		return false
+	}
+	expr := a.expr(id)
+	if expr is PrefixExpr {
+		if expr.operator.kind != .dash {
+			return false
+		}
+		right := a.expr(expr.right)
+		if right is BasicLitExpr {
+			return right.kind == .integer && right.type == .unknown
+		}
+		return false
+	}
+	if expr is BasicLitExpr {
+		return expr.kind == .integer && expr.type == .unknown
+	}
+	return false
+}
+
 // can_be_used_at_compile_time returns `true` if `e` can (should be able to) be reduced to a constant value at compile time.
 pub fn (a &AST) can_be_used_at_compile_time(e Expr) bool {
 	match e {

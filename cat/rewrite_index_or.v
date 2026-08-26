@@ -51,24 +51,30 @@ fn (mut c Cat) index_or_len_expr(mut code_ast ast.AST, idx ast.IndexExpr, scope_
 fn (mut c Cat) rewrite_index_or_expr(mut code_ast ast.AST, id ast.ExprId, idx ast.IndexExpr, len_expr ast.ExprId, scope_id string) {
 	c.facts.stats.desugar.index_or_expr--
 	pos := idx.pos
-	ge := code_ast.make_expr(ast.InfixExpr{
-		pos:      pos
-		left:     idx.index
-		operator: token.make(.ge, '>=', pos)
-		right:    ast_literal(mut code_ast, .integer, '0', pos)
-	})
-	lt := code_ast.make_expr(ast.InfixExpr{
-		pos:      pos
-		left:     idx.index
-		operator: token.make(.lt, '<', pos)
-		right:    len_expr
-	})
-	cond := code_ast.make_expr(ast.InfixExpr{
-		pos:      pos
-		left:     ge
-		operator: token.make(.and, '&&', pos)
-		right:    lt
-	})
+	mut cond := ast.c_nothing
+	lit := integer_literal_string(code_ast, code_ast.expr(idx.index)) or { '' }
+	if lit.starts_with('-') {
+		cond = ast_literal(mut code_ast, .bool, 'false', pos)
+	} else {
+		ge := code_ast.make_expr(ast.InfixExpr{
+			pos:      pos
+			left:     idx.index
+			operator: token.make(.ge, '>=', pos)
+			right:    ast_literal(mut code_ast, .integer, '0', pos)
+		})
+		lt := code_ast.make_expr(ast.InfixExpr{
+			pos:      pos
+			left:     idx.index
+			operator: token.make(.lt, '<', pos)
+			right:    len_expr
+		})
+		cond = code_ast.make_expr(ast.InfixExpr{
+			pos:      pos
+			left:     ge
+			operator: token.make(.and, '&&', pos)
+			right:    lt
+		})
+	}
 	get := ast_index(mut code_ast, idx.left, idx.index, pos)
 	body := code_ast.make_stmt(ast.BlockStmt{
 		pos:       pos
