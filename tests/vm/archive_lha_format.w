@@ -21,17 +21,17 @@ fn methods() {
 	// Test every LHA / LArc method that supports unpacking / decompressing
 	for m in [
 		lha.Method.lh0,
-		lha.Method.lh1,
-		lha.Method.lh2,
-		lha.Method.lh3,
-		lha.Method.lh4,
-		lha.Method.lh5,
-		lha.Method.lh6,
-		lha.Method.lh7,
-		lha.Method.lhd,
-		lha.Method.lzs,
-		lha.Method.lz4,
-		lha.Method.lz5,
+		.lh1,
+		.lh2,
+		.lh3,
+		.lh4,
+		.lh5,
+		.lh6,
+		.lh7,
+		.lhd,
+		.lzs,
+		.lz4,
+		.lz5,
 	] {
 		assert m.is_readable()
 	}
@@ -42,12 +42,12 @@ fn methods() {
 
 	for m in [
 		lha.Method.lh0,
-		lha.Method.lh1,
-		lha.Method.lh4,
-		lha.Method.lh5,
-		lha.Method.lh6,
-		lha.Method.lh7,
-		lha.Method.lhd,
+		.lh1,
+		.lh4,
+		.lh5,
+		.lh6,
+		.lh7,
+		.lhd,
 	] {
 		assert m.is_writable()
 	}
@@ -61,19 +61,19 @@ fn methods() {
 fn ids() {
 	for m in [
 		lha.Method.lh0,
-		lha.Method.lh1,
-		lha.Method.lh2,
-		lha.Method.lh3,
-		lha.Method.lh4,
-		lha.Method.lh5,
-		lha.Method.lh6,
-		lha.Method.lh7,
-		lha.Method.lhd,
-		lha.Method.lzs,
-		lha.Method.lz4,
-		lha.Method.lz5,
-		lha.Method.pm0,
-		lha.Method.pm2,
+		.lh1,
+		.lh2,
+		.lh3,
+		.lh4,
+		.lh5,
+		.lh6,
+		.lh7,
+		.lhd,
+		.lzs,
+		.lz4,
+		.lz5,
+		.pm0,
+		.pm2,
 	] {
 		id :: m.id()
 		assert lha.method_from_id(&u8(id.str)) == m

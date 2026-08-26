@@ -55,7 +55,7 @@ fn all_methods(al mem.Allocator) ! {
 	one := []u8{len: 1, @allocator: al}
 	one[0] = u8(7)
 
-	for m in [lha.Method.lh1, lha.Method.lh4, lha.Method.lh5, lha.Method.lh6, lha.Method.lh7] {
+	for m in [lha.Method.lh1, .lh4, .lh5, .lh6, .lh7] {
 		packed :: to_from(text, m, 6, al)!
 		assert packed < u64(text.len) / u64(10)
 
@@ -94,7 +94,7 @@ fn in_window(al mem.Allocator) ! {
 	for i in 5000..n {
 		b[i] = b[i - 5000]
 	}
-	for m in [lha.Method.lh1, lha.Method.lh4, lha.Method.lh5, lha.Method.lh6, lha.Method.lh7] {
+	for m in [lha.Method.lh1, .lh4, .lh5, .lh6, .lh7] {
 		to_from(b, m, 6, al)!
 	}
 
@@ -132,17 +132,17 @@ fn no_pack_methods(al mem.Allocator) ! {
 
 	for m in [
 		lha.Method.lh0,
-		lha.Method.lh2,
-		lha.Method.lh3,
-		lha.Method.lzs,
-		lha.Method.lz5,
-		lha.Method.pm2,
-		lha.Method.unknown,
+		.lh2,
+		.lh3,
+		.lzs,
+		.lz5,
+		.pm2,
+		.unknown,
 	] {
 		assert encode_fail(src, m, al)
 	}
 
-	for m in [lha.Method.lh0, lha.Method.lz4, lha.Method.pm0, lha.Method.pm2, lha.Method.unknown] {
+	for m in [lha.Method.lh0, .lz4, .pm0, .pm2, .unknown] {
 		assert decode_fail(src, m, al)
 	}
 	assert !encode_fail(src, lha.Method.lh1, al)

@@ -255,6 +255,20 @@ fn (c &Cat) collect_enum_value_hints_array_elems(code_ast &ast.AST, expr ast.Arr
 	t := expr.type
 	elem_type := if t is types.FixedArray { t.value_type } else { t }
 	if elem_type.is_unknown() {
+		if expr.exprs.len < 2 {
+			return
+		}
+		first := code_ast.expr(expr.exprs[0])
+		if first is ast.MemberExpr {
+			if access := c.resolve_enum_member_access(code_ast, first, ScopeKey.from_id(first.scope_id)) {
+				for id in expr.exprs[1..] {
+					value_expr := code_ast.expr(id)
+					if value_expr is ast.EnumValueExpr {
+						hints[u32(id)] = access.enum_type
+					}
+				}
+			}
+		}
 		return
 	}
 	for id in expr.exprs {

@@ -5,7 +5,7 @@ enum Color {
 }
 
 fn main() {
-	a := []Color{len: 3, init: Color.blue}
+	a := []Color{len: 3, init: .blue}
 	assert a.len == 3
 	assert a[0] == Color.blue
 	assert a[2] == Color.blue

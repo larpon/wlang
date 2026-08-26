@@ -90,7 +90,7 @@ fn check(archive []u8, level int, m lha.Method, data []u8, al mem.Allocator) ! {
 fn run(al mem.Allocator) ! {
 	data :: payload(9000, al)
 	for level in [0, 1, 2] {
-		for m in [lha.Method.lh1, lha.Method.lh4, lha.Method.lh5, lha.Method.lh6, lha.Method.lh7] {
+		for m in [lha.Method.lh1, .lh4, .lh5, .lh6, .lh7] {
 			archive :: build(level, m, data, al)!
 			check(archive, level, m, data, al)!
 			archive.free()

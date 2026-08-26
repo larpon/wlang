@@ -490,6 +490,13 @@ fn gcd(a int, b int) int {
 	return if b == 0 { a } else { gcd(b, a % b) }
 }
 
+fn (mut f Fmt) array_entry(a &AST, id ExprId, elem_type types.Type) string {
+	if field := enum_value_shorthand(a, id, elem_type) {
+		return field
+	}
+	return f.expr(a, strip_redundant_cast(a, id, elem_type))
+}
+
 // array_line_counts returns the number of `exprs` on each distinct source line.
 fn (f &Fmt) array_line_counts(a &AST, exprs []ExprId) []int {
 	mut counts := []int{}
@@ -1269,7 +1276,7 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 					parts << 'len: ${f.expr(a, e.len)}'
 				}
 				if e.init != c_nothing {
-					parts << 'init: ${f.expr(a, strip_redundant_cast(a, e.init, e.type))}'
+					parts << 'init: ${f.array_entry(a, e.init, e.type)}'
 				}
 				if e.allocator != c_nothing {
 					parts << '${w.c_at_allocator_key}: ${f.expr(a, e.allocator)}'
@@ -1285,18 +1292,29 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 					close = '}'
 				}
 				if e.is_fixed && e.init != c_nothing {
-					'${open}init: ${f.expr(a, strip_redundant_cast(a, e.init, elem_type))}${close}'
+					'${open}init: ${f.array_entry(a, e.init, elem_type)}${close}'
 				} else if e.exprs.len == 0 {
 					'${open}${close}'
 				} else {
 					col := f.col
 					prev_inline := f.force_inline
 					f.force_inline = true
+					first_enum_chain := array_first_enum_chain(a, e)
 					mut els := []string{cap: e.exprs.len}
 					for i, ex in e.exprs {
 						if i == 0 && keep_first_cast {
 							els << f.expr(a, ex)
 							continue
+						}
+						if e.is_fixed {
+							els << f.array_entry(a, ex, elem_type)
+							continue
+						}
+						if i > 0 {
+							if field := enum_tail_shorthand(a, ex, first_enum_chain) {
+								els << field
+								continue
+							}
 						}
 						els << f.expr(a, strip_redundant_cast(a, ex, elem_type))
 					}

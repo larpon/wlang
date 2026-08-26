@@ -1,0 +1,15 @@
+enum Color {
+	red
+	green
+	blue
+}
+
+fn main() {
+	arr := [3]Color{.red, .green, .blue}
+	dyn := []Color{len: 2, init: .green}
+	fix := [2]Color{init: .blue}
+	short := [Color.red, .green, .blue]
+	mixed := [Color.red, .green, .blue]
+	assert arr[0] == Color.red
+	assert dyn[0] == fix[0] || short[0] == mixed[0]
+}

@@ -238,7 +238,7 @@ fn archive_lz5(al mem.Allocator) []u8 {
 // TODO: turn into a W _test.w
 fn main() {
 	al := mem.default_allocator()
-	pairs := [lha.Method.lh1, lha.Method.lh2, lha.Method.lh3, lha.Method.lzs, lha.Method.lz5]
+	pairs := [lha.Method.lh1, .lh2, .lh3, .lzs, .lz5]
 	for i in 0..pairs.len {
 		a := if i == 0 {
 			archive_lh1(al)
