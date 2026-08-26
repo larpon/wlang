@@ -42,6 +42,9 @@ fn rune_literal_bytes(s string) []u8 {
 				`0` {
 					out << 0
 				}
+				`\`` {
+					out << `\``
+				}
 				else {
 					out << c
 					out << n
