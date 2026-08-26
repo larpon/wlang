@@ -123,6 +123,9 @@ fn (mut c Cat) collect_enum_value_hints(mut code_ast ast.AST, mut hints map[u32]
 			ast.UnionOrStructInitExpr {
 				c.collect_enum_value_hints_init_fields(code_ast, expr, mut hints)
 			}
+			ast.ArrayInitExpr {
+				c.collect_enum_value_hints_array_elems(code_ast, expr, mut hints)
+			}
 			ast.FnExpr {
 				c.collect_enum_value_hints_returns(code_ast, expr, mut hints)
 			}
@@ -243,6 +246,32 @@ fn (c &Cat) collect_enum_value_hints_init_fields(code_ast &ast.AST, expr ast.Uni
 		resolved := c.facts.resolve_type(ft, key)
 		if resolved is types.Enum {
 			hints[u32(kv.value)] = resolved
+		}
+	}
+}
+
+// collect_enum_value_hints_array_elems collects the element type of `[N]E{.a, .b}` and `[]E{init: .a}` inits in `hints`.
+fn (c &Cat) collect_enum_value_hints_array_elems(code_ast &ast.AST, expr ast.ArrayInitExpr, mut hints map[u32]types.Enum) {
+	t := expr.type
+	elem_type := if t is types.FixedArray { t.value_type } else { t }
+	if elem_type.is_unknown() {
+		return
+	}
+	for id in expr.exprs {
+		c.hint_enum_array_elem(code_ast, id, elem_type, mut hints)
+	}
+	if expr.init != ast.c_nothing {
+		c.hint_enum_array_elem(code_ast, expr.init, elem_type, mut hints)
+	}
+}
+
+fn (c &Cat) hint_enum_array_elem(code_ast &ast.AST, id ast.ExprId, elem_type types.Type, mut hints map[u32]types.Enum) {
+	value_expr := code_ast.expr(id)
+	if value_expr is ast.EnumValueExpr {
+		key := ScopeKey.from_id(value_expr.scope_id)
+		resolved := c.facts.resolve_type(elem_type, key)
+		if resolved is types.Enum {
+			hints[u32(id)] = resolved
 		}
 	}
 }
