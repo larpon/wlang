@@ -214,6 +214,11 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 								return error('(${@FILE_LINE}) CompTimeExpr "${value_expr.ident}" failed: ${err.msg()}')
 							}
 						}
+						.offsetof {
+							val = c.comptime_expr_offsetof(mut code_ast, value_expr) or {
+								return error('(${@FILE_LINE}) CompTimeExpr "${value_expr.ident}" failed: ${err.msg()}')
+							}
+						}
 						.system_library {
 							c.facts.stats.comptime.system_library_expr--
 							c.register_ffi_lib_decl(code_ast, stmt, value_expr, .system) or {
@@ -1928,6 +1933,15 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 							}
 							code_ast.set_stmt(stmt_id, ast.DeclStmt{ ...cur_stmt, value: new_val })
 						}
+						.offsetof {
+							new_val := c.comptime_expr_offsetof(mut code_ast, cur_value) or {
+								code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+									pos: cur_stmt.pos
+								)
+								return
+							}
+							code_ast.set_stmt(stmt_id, ast.DeclStmt{ ...cur_stmt, value: new_val })
+						}
 						.typeof {
 							// resolved by the comptime_walk_expr call below
 						}
@@ -2177,6 +2191,15 @@ fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, expr_id ast.ExprId) ! {
 					}
 					code_ast.set_expr(expr_id, code_ast.expr(new_val))
 				}
+				.offsetof {
+					new_val := c.comptime_expr_offsetof(mut code_ast, expr) or {
+						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+							pos: expr.pos
+						)
+						return
+					}
+					code_ast.set_expr(expr_id, code_ast.expr(new_val))
+				}
 				.typeof {
 					new_val := c.comptime_expr_typeof(mut code_ast, expr) or {
 						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
@@ -2405,6 +2428,41 @@ fn (mut c Cat) comptime_expr_sizeof(mut code_ast ast.AST, expr ast.CompTimeExpr)
 	})
 }
 
+// comptime_expr_offsetof evaluates a `$offsetof` CompTimeExpr and returns an ExprId for the resulting IntegerLitExpr.
+fn (mut c Cat) comptime_expr_offsetof(mut code_ast ast.AST, expr ast.CompTimeExpr) !ast.ExprId {
+	c.facts.stats.comptime.offsetof_expr--
+	assert expr.ident == .offsetof
+	mut inner := code_ast.expr(expr.expr)
+	if inner is ast.GroupExpr {
+		inner = code_ast.expr((inner as ast.GroupExpr).expr)
+	}
+	if inner !is ast.MemberExpr {
+		return error('`\$offsetof` expects `<TypeIdent>.<field>`, got ${inner.type_name()}')
+	}
+	member := inner as ast.MemberExpr
+	left := code_ast.expr(member.left)
+	if left !is ast.IdentExpr {
+		return error('`\$offsetof` expects `<TypeIdent>.<field>`, got ${left.type_name()} left of `.`')
+	}
+	type_name := (left as ast.IdentExpr).value
+	ti := c.typeinfo_from_ident(code_ast, type_name) or {
+		return error('`\$offsetof`: unknown type "${type_name}": ${err.msg()}')
+	}
+	if ti.kind != 'struct' && ti.kind != 'union' {
+		return error('`\$offsetof`: "${type_name}" is a ${ti.kind}, expected a struct or union')
+	}
+	for f in ti.fields {
+		if f.name == member.ident {
+			return code_ast.make_expr(ast.BasicLitExpr{
+				pos:   expr.pos
+				kind:  .integer
+				value: '${f.offset}'
+			})
+		}
+	}
+	return error('`\$offsetof`: "${type_name}" has no field "${member.ident}"')
+}
+
 pub fn stats(code_ast &ast.AST, node ast.Node) Stats {
 	mut s := Stats{}
 	match node {
@@ -2538,6 +2596,9 @@ pub fn stats_expr(code_ast &ast.AST, expr ast.Expr) Stats {
 				}
 				.sizeof {
 					s.comptime.sizeof_expr++
+				}
+				.offsetof {
+					s.comptime.offsetof_expr++
 				}
 				.system_library {
 					s.comptime.system_library_expr++

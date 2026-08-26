@@ -78,6 +78,7 @@ pub mut:
 	system_library_expr u16
 	library_expr        u16
 	sizeof_expr         u16
+	offsetof_expr       u16
 	typeof_expr         u16
 	dyn_member_expr     u16 // `x.$(<expr>)` dynamic member access. NOTE: NOT in `exprs()`
 	for_stmt            u16
@@ -91,7 +92,7 @@ pub fn (sc &StatsComptime) stmts() u16 {
 
 pub fn (sc &StatsComptime) exprs() u16 {
 	return sc.run_expr + sc.if_expr + sc.system_library_expr + sc.library_expr + sc.sizeof_expr +
-		sc.typeof_expr
+		sc.offsetof_expr + sc.typeof_expr
 }
 
 pub fn (sc &StatsComptime) total() u16 {
@@ -114,6 +115,7 @@ pub fn (mut sc StatsComptime) add(s StatsComptime) {
 	sc.system_library_expr += s.system_library_expr
 	sc.library_expr += s.library_expr
 	sc.sizeof_expr += s.sizeof_expr
+	sc.offsetof_expr += s.offsetof_expr
 	sc.typeof_expr += s.typeof_expr
 	sc.dyn_member_expr += s.dyn_member_expr
 	sc.for_stmt += s.for_stmt
@@ -132,6 +134,7 @@ pub fn (mut sc StatsComptime) minus(s StatsComptime) {
 	sc.system_library_expr -= s.system_library_expr
 	sc.library_expr -= s.library_expr
 	sc.sizeof_expr -= s.sizeof_expr
+	sc.offsetof_expr -= s.offsetof_expr
 	sc.typeof_expr -= s.typeof_expr
 	sc.dyn_member_expr -= s.dyn_member_expr
 	sc.for_stmt -= s.for_stmt

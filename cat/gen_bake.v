@@ -1590,6 +1590,35 @@ fn bake_comptime_operand_ident(code_ast &ast.AST, expr ast.CompTimeExpr) string 
 	return ''
 }
 
+// bake_resolve_offsetof_expr resolves an `$offsetof(<T>.<field>)` in a baked body.
+fn (mut c Cat) bake_resolve_offsetof_expr(mut code_ast ast.AST, expr_id ast.ExprId, expr ast.CompTimeExpr, tinfos map[string]TInfo) ! {
+	mut inner := code_ast.expr(expr.expr)
+	if inner is ast.GroupExpr {
+		inner = code_ast.expr((inner as ast.GroupExpr).expr)
+	}
+	if inner !is ast.MemberExpr {
+		return
+	}
+	member := inner as ast.MemberExpr
+	left := code_ast.expr(member.left)
+	if left !is ast.IdentExpr {
+		return
+	}
+	ti := tinfos[(left as ast.IdentExpr).value] or { return }
+	for f in ti.fields {
+		if f.name == member.ident {
+			c.facts.stats.comptime.offsetof_expr--
+			code_ast.set_expr(expr_id, ast.BasicLitExpr{
+				pos:   expr.pos
+				kind:  .integer
+				value: '${f.offset}'
+			})
+			return
+		}
+	}
+	return error('`\$offsetof`: "${ti.name}" has no field "${member.ident}"')
+}
+
 fn (mut c Cat) bake_resolve_comptime_expr(mut code_ast ast.AST, expr_id ast.ExprId, tinfos map[string]TInfo) ! {
 	if expr_id == ast.c_nothing {
 		return
@@ -1597,7 +1626,11 @@ fn (mut c Cat) bake_resolve_comptime_expr(mut code_ast ast.AST, expr_id ast.Expr
 	expr := code_ast.expr(expr_id)
 	match expr {
 		ast.CompTimeExpr {
-			if expr.ident !in [w.CompileTimeIdent.sizeof, .typeof] {
+			if expr.ident !in [w.CompileTimeIdent.sizeof, .typeof, .offsetof] {
+				return
+			}
+			if expr.ident == .offsetof {
+				c.bake_resolve_offsetof_expr(mut code_ast, expr_id, expr, tinfos)!
 				return
 			}
 			operand := bake_comptime_operand_ident(code_ast, expr)

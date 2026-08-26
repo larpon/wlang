@@ -433,6 +433,7 @@ pub enum CompileTimeIdent {
 	library        // $library './path/to/lib.so' declares a user-supplied FFI library by path
 	foreign        // $foreign <lib_ident> marks a fn as a foreign (C) function
 	sizeof         // $sizeof(<TypeIdent>) evaluates to byte size of a type at compile time
+	offsetof       // $offsetof(<TypeIdent>.<field>) evaluates to the C-ABI byte offset of a field at compile time
 	println        // $println(<expr>) prints expr to stdout at compile time, node is removed
 	print          // $print(<expr>) prints expr to stdout (no newline) at compile time, node is removed
 	eprintln       // $eprintln(<expr>) prints expr to stderr at compile time, node is removed

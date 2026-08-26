@@ -1176,7 +1176,8 @@ These only run/execute during compilation and are removed from the final program
 ### Compile-time type introspection
 
 `$typeof(<type>)` returns a `TypeInfo` value describing a type. `$for` unrolls a loop over struct
-fields or enum variants at compile time. `$sizeof(<type>)` gives a type's byte size:
+fields or enum variants at compile time. `$sizeof(<type>)` gives a type's byte size and
+`$offsetof(<type>.<field>)` a struct or union field's C-ABI byte offset:
 
 ```w
 struct Point {
@@ -1189,6 +1190,7 @@ $for f in $typeof(Point).fields {
 	println('${f.name}: ${f.type.name} at ${f.offset}')
 }
 assert $sizeof(Point) == 16
+assert $offsetof(Point.y) == 8
 ```
 
 ### Reading back a value from an (untyped) pointer (`&void`)
