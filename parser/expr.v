@@ -2080,8 +2080,12 @@ pub fn comp_time_expr(mut p Parser) ast.ExprId {
 		})
 	}
 
-	// Use higher binding power for $sizeof so that `$sizeof(int) + x` doesn't consume `+ x` as part of sizeof's inner expression.
-	bp := if compile_time_ident == .sizeof { token.Precedence.call } else { token.Precedence.ltgt }
+	// Use higher binding power for $sizeof, $offsetof, ... so that `$sizeof(int) + x` doesn't consume `+ x` as part of sizeof's inner expression.
+	bp := if compile_time_ident in [w.CompileTimeIdent.sizeof, .offsetof]! {
+		token.Precedence.call
+	} else {
+		token.Precedence.ltgt
+	}
 	expr := p.expr(bp) // TODO: the .ltgt may not work for all cases, it was adjusted for `assert $run ... == 24` in "tests/vm/compile_time_assert_run_const_in_main.w"
 
 	if p.mode == .normal {
@@ -2097,6 +2101,9 @@ pub fn comp_time_expr(mut p Parser) ast.ExprId {
 			}
 			.sizeof {
 				p.facts.stats.comptime.sizeof_expr++
+			}
+			.offsetof {
+				p.facts.stats.comptime.offsetof_expr++
 			}
 			.foreign {}
 			.if, .load, .code, .import, .println, .print, .eprintln, .eprint, .error, .flag, .c,

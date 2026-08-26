@@ -1735,15 +1735,30 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 	}
 	if p.mode == .normal {
 		match compile_time_ident {
-			.if { p.facts.stats.comptime.if_stmt++ }
-			.for { p.facts.stats.comptime.for_stmt++ }
-			.load { p.facts.stats.comptime.load_stmt++ }
-			.code { p.facts.stats.comptime.code_stmt++ }
-			.import { p.facts.stats.comptime.import_stmt++ }
-			.println, .print, .eprintln, .eprint { p.facts.stats.comptime.println_stmt++ }
-			.error { p.facts.stats.comptime.error_stmt++ }
+			.if {
+				p.facts.stats.comptime.if_stmt++
+			}
+			.for {
+				p.facts.stats.comptime.for_stmt++
+			}
+			.load {
+				p.facts.stats.comptime.load_stmt++
+			}
+			.code {
+				p.facts.stats.comptime.code_stmt++
+			}
+			.import {
+				p.facts.stats.comptime.import_stmt++
+			}
+			.println, .print, .eprintln, .eprint {
+				p.facts.stats.comptime.println_stmt++
+			}
+			.error {
+				p.facts.stats.comptime.error_stmt++
+			}
 			.foreign {}
-			.run, .system_library, .library, .sizeof, .flag, .c, .returned, .typeof, .to {}
+			.run, .system_library, .library, .sizeof, .offsetof, .flag, .c, .returned, .typeof,
+			.to {}
 		}
 		if p.state.depth > 0 && p.state.decl_stack.len > 0 {
 			mut decl_data := p.state.decl_stack.pop()
