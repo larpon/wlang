@@ -627,12 +627,11 @@ fn (mut c Cat) generate_str_methods(mut code_ast ast.AST) ! {
 	// `[]string` (string elements are quoted in `gen_value_array_str`)
 	c.gen_value_array_str(mut sb, w.c_builtin_string_ident, scope_key)
 
-	// TODO: move to gen_map_kv_str...
-	for _, mtype in c.collect_map_str_types(code_ast, scope_key) {
+	map_types, array_types := c.collect_container_str_types(code_ast, scope_key)
+	for _, mtype in map_types {
 		c.gen_map_str(mut sb, mtype, scope_key)
 	}
-
-	for _, atype in c.collect_nested_array_str_types(code_ast, scope_key) {
+	for _, atype in array_types {
 		c.gen_value_array_str(mut sb, atype.value_type.ident(ptr: true), scope_key)
 	}
 
@@ -912,14 +911,19 @@ fn (mut c Cat) generate_str_methods_for_comptime(mut code_ast ast.AST) ![]ast.St
 	c.str_demanded = c.collect_str_demanded(code_ast)
 	mut sb := strings.new_builder(512)
 
-	// TODO: fix using `fn (it string) str(...)` here (shadows builtin `string.str`) *field* accesses.
-	// String interpolation does not need it, see `stringify_expr`.
-	// TODO: fix map/nested-array `str()` methods.
 	for prim in c_str_elem_primitives {
 		c.gen_value_array_str(mut sb, prim, scope_key)
 	}
-
+	// `[]string`
 	c.gen_value_array_str(mut sb, w.c_builtin_string_ident, scope_key)
+
+	map_types, array_types := c.collect_container_str_types(code_ast, scope_key)
+	for _, mtype in map_types {
+		c.gen_map_str(mut sb, mtype, scope_key)
+	}
+	for _, atype in array_types {
+		c.gen_value_array_str(mut sb, atype.value_type.ident(ptr: true), scope_key)
+	}
 
 	c.gen_decls_str(mut sb, code_ast.body, code_ast, scope_key)
 	source := sb.str()
@@ -1182,45 +1186,57 @@ fn is_map_str_value_type(t types.Type) bool {
 		|| base is types.Enum || base is types.Array || base is types.Map
 }
 
-// collect_map_str_types returns the distinct map types in `code_ast`.
-fn (mut c Cat) collect_map_str_types(code_ast &ast.AST, scope_key ScopeKey) map[string]types.Map {
-	mut out := map[string]types.Map{}
+// collect_str_convert_exprs returns exprs converted to strings.
+fn (c &Cat) collect_str_convert_exprs(code_ast &ast.AST) []ast.ExprId {
+	mut out := []ast.ExprId{}
 	for i in 1 .. code_ast.exprs.len {
-		id := ast.ExprId(i)
-		e := code_ast.expr(id)
-		key := if s := c.expr_scope_id(code_ast, id) { ScopeKey.from_id(s) } else { scope_key }
-		t := c.infer_type_from_expr(code_ast, key, e) or { continue }
-		resolved := c.facts.resolve_type(t, key, alias: true, ptr: false)
-		if resolved is types.Map {
-			kc := c.map_concrete(resolved.key_type, key)
-			vc := c.map_concrete(resolved.value_type, key)
-			if !is_simple_str_type(kc) || !is_map_str_value_type(vc) {
-				continue
+		e := code_ast.expr(ast.ExprId(i))
+		match e {
+			ast.StringInterLitExpr {
+				out << e.expr_ids
 			}
-			mtype := types.Map{
-				key_type:   kc
-				value_type: vc
+			ast.CallExpr {
+				callee := code_ast.expr(e.callee)
+				if callee is ast.IdentExpr {
+					if callee.value in w.print_identifiers {
+						out << e.args
+					}
+				} else if callee is ast.MemberExpr {
+					if callee.ident == w.c_str_method {
+						out << callee.left
+					}
+				}
 			}
-			out[mtype.ident()] = mtype
+			else {}
 		}
 	}
 	return out
 }
 
-fn (mut c Cat) collect_nested_array_str_types(code_ast &ast.AST, scope_key ScopeKey) map[string]types.Array {
-	mut out := map[string]types.Array{}
-	for i in 1 .. code_ast.exprs.len {
-		id := ast.ExprId(i)
+// collect_container_str_types returns the distinct map and nested-array types converted to strings.
+fn (mut c Cat) collect_container_str_types(code_ast &ast.AST, scope_key ScopeKey) (map[string]types.Map, map[string]types.Array) {
+	mut maps := map[string]types.Map{}
+	mut arrays := map[string]types.Array{}
+	for id in c.collect_str_convert_exprs(code_ast) {
 		e := code_ast.expr(id)
 		key := if s := c.expr_scope_id(code_ast, id) { ScopeKey.from_id(s) } else { scope_key }
 		t := c.infer_type_from_expr(code_ast, key, e) or { continue }
 		resolved := c.facts.resolve_type(t, key, alias: true, ptr: false)
-		c.register_nested_array_str(resolved, key, mut out)
+		c.register_container_str(resolved, key, mut maps, mut arrays)
 	}
-	return out
+	for sid in code_ast.body {
+		stmt := code_ast.stmt(sid)
+		if stmt is ast.UnionOrStructDeclStmt && stmt.ident in c.str_demanded {
+			for f in stmt.fields {
+				resolved := c.facts.resolve_type(f.type, scope_key, alias: true, ptr: false)
+				c.register_container_str(resolved, scope_key, mut maps, mut arrays)
+			}
+		}
+	}
+	return maps, arrays
 }
 
-fn (mut c Cat) register_nested_array_str(t types.Type, key ScopeKey, mut out map[string]types.Array) {
+fn (mut c Cat) register_container_str(t types.Type, key ScopeKey, mut maps map[string]types.Map, mut arrays map[string]types.Array) {
 	if t.is_ref() {
 		return
 	}
@@ -1232,12 +1248,21 @@ fn (mut c Cat) register_nested_array_str(t types.Type, key ScopeKey, mut out map
 			atype := types.Array{
 				value_type: elem
 			}
-			out[atype.ident()] = atype
-			c.register_nested_array_str(elem, key, mut out)
+			arrays[atype.ident()] = atype
+			c.register_container_str(elem, key, mut maps, mut arrays)
 		}
 	} else if base is types.Map {
-		c.register_nested_array_str(c.map_concrete(base.key_type, key), key, mut out)
-		c.register_nested_array_str(c.map_concrete(base.value_type, key), key, mut out)
+		kc := c.map_concrete(base.key_type, key)
+		vc := c.map_concrete(base.value_type, key)
+		if is_simple_str_type(kc) && is_map_str_value_type(vc) {
+			mtype := types.Map{
+				key_type:   kc
+				value_type: vc
+			}
+			maps[mtype.ident()] = mtype
+		}
+		c.register_container_str(kc, key, mut maps, mut arrays)
+		c.register_container_str(vc, key, mut maps, mut arrays)
 	}
 }
 
