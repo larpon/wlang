@@ -617,10 +617,6 @@ fn (mut c Cat) generate_str_methods(mut code_ast ast.AST) ! {
 	c.str_demanded = c.collect_str_demanded(code_ast)
 	mut sb := strings.new_builder(1024)
 
-	if !c.has_user_str(w.c_builtin_string_ident, scope_key) {
-		sb.writeln('fn (${c_gen_recv} string) ${w.c_str_method}(a ${w.c_mem_allocator}) string { return ${c_gen_recv} }')
-	}
-
 	for prim in c_str_elem_primitives {
 		c.gen_value_array_str(mut sb, prim, scope_key)
 	}

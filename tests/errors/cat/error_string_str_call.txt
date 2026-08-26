@@ -1,0 +1,6 @@
+error_string_str_call.w:3:8: error: `string` has no `str()` method, a `string` needs no string conversion
+'
+  x := s.str(context.@allocator)
+       ~
+details:
+use `.clone(<allocator>)` if you need a copy of the string

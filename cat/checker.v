@@ -1006,6 +1006,24 @@ fn (c &Cat) check_array_index_assign(mut code_ast ast.AST, expr ast.AssignExpr) 
 	}
 }
 
+// check_method_field_shadowing checks if a method has the same name as a field on the receiver.
+fn (mut c Cat) check_method_field_shadowing(mut code_ast ast.AST, stmt ast.DeclStmt, fe ast.FnExpr) {
+	key := ScopeKey.from_id(stmt.scope_id)
+	recv := c.facts.resolve_type(fe.params[0].type, key, alias: true).unwrap_alias().with_refs(0)
+	shadows := match recv {
+		types.Struct { recv.has_field(stmt.ident) }
+		types.Union { recv.has_field(stmt.ident) }
+		types.String { stmt.ident in [w.c_string_str_field, 'len']! }
+		else { false }
+	}
+	if shadows {
+		recv_ident := fe.params[0].type.ident(ptr: false)
+		code_ast.errors << w.make_error(.cat, 'method `${stmt.ident}` shadows the `${recv_ident}.${stmt.ident}` field, shadowing a field with a method is not allowed',
+			pos: stmt.pos
+		)
+	}
+}
+
 fn (mut c Cat) check_decl_stmt(mut code_ast ast.AST, stmt ast.DeclStmt) {
 	val := code_ast.expr(stmt.value)
 	// Disallow shadowing builtin types.
@@ -1023,6 +1041,9 @@ fn (mut c Cat) check_decl_stmt(mut code_ast ast.AST, stmt ast.DeclStmt) {
 				text: 'methods can be named `${stmt.ident}`, functions should be renamed'
 			}
 		)
+	}
+	if val is ast.FnExpr && val.is_method && val.params.len > 0 {
+		c.check_method_field_shadowing(mut code_ast, stmt, val)
 	}
 	c.check_decl_shadowing(mut code_ast, stmt, val)
 	c.check_redeclaration(mut code_ast, stmt, val)

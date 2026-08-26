@@ -1,0 +1,5 @@
+error_method_shadows_field.w:6:1: error: method `x` shadows the `Point.x` field, shadowing a field with a method is not allowed
+
+
+fn (p Point) x() int {
+~~

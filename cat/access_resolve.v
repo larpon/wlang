@@ -903,6 +903,21 @@ fn (mut c Cat) record_call(mut code_ast ast.AST, id ast.ExprId, expr ast.CallExp
 }
 
 fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.CallExpr, callee ast.MemberExpr, key ScopeKey, contrib Usage) {
+	if callee.ident == w.c_str_method {
+		if left_type := c.infer_type_from_expr(code_ast, key, code_ast.expr(callee.left)) {
+			resolved := c.facts.resolve_type(left_type, key, ptr: false, alias: true)
+			if !resolved.is_ref() && !left_type.is_ref() && resolved.unwrap_alias() is types.String {
+				// NOTE: `fn (it string) str(...)` is not allowed since it shadows the `string.str` *field*. Calling `str()` on a `string` is an error.
+				code_ast.errors << w.make_error(.cat, '`string` has no `${w.c_str_method}()` method, a `string` needs no string conversion',
+					pos:     callee.pos
+					details: w.Details{
+						text: 'use `.clone(<allocator>)` if you need a copy of the string'
+					}
+				)
+				return
+			}
+		}
+	}
 	if mem_access := c.facts.access_table.access_of(code_ast.scope_id, expr.callee) {
 		if mem_access.kind == .method {
 			c.facts.access_table.set_access(code_ast.scope_id, id, Access{
