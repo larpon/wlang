@@ -3,3 +3,4 @@
 
 $load './atoi.w'
 $load './ftoa.w'
+$load './atof.w'
