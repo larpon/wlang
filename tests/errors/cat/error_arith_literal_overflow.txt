@@ -1,0 +1,4 @@
+error_arith_literal_overflow.w:3:14: error: constant `300` overflows `u8`
+)
+  println(b + 300)
+             ~~~

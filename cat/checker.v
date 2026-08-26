@@ -609,7 +609,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 						)
 					}
 					c.check_string_concat(mut code_ast, cur)
-					c.fit_cmp_literals(mut code_ast, cur)
+					c.fit_infix_literals(mut code_ast, cur)
 					c.check_expr(mut code_ast, cur.right)
 					cur_id = cur.left
 				} else {
@@ -736,9 +736,10 @@ fn (c &Cat) check_string_concat(mut code_ast ast.AST, expr ast.InfixExpr) {
 	}
 }
 
-// fit_cmp_literals fits an untyped integer literal in a typed integer if it can.
-fn (mut c Cat) fit_cmp_literals(mut code_ast ast.AST, expr ast.InfixExpr) {
-	if expr.operator.kind !in [.eq, .ne, .gt, .lt, .ge, .le]! {
+// fit_infix_literals fits infix `expr` of untyped integer literal (right) into (right) integer type.
+fn (mut c Cat) fit_infix_literals(mut code_ast ast.AST, expr ast.InfixExpr) {
+	if expr.operator.kind !in [.eq, .ne, .gt, .lt, .ge, .le, .plus, .dash, .star, .slash, .mod,
+		.amp, .pipe, .xor]! {
 		return
 	}
 	left_lit := code_ast.is_untyped_int_literal(expr.left)
@@ -752,7 +753,11 @@ fn (mut c Cat) fit_cmp_literals(mut code_ast ast.AST, expr ast.InfixExpr) {
 	scope_id := c.expr_scope_id(code_ast, other_id) or { return }
 	key := ScopeKey.from_id(scope_id)
 	t := c.infer_type_from_expr(code_ast, key, code_ast.expr(other_id)) or { return }
-	resolved := c.facts.resolve_type(t, key, alias: true)
+	resolved := c.facts.resolve_type(t, key, ptr: false, alias: true)
+	if resolved.is_ref() {
+		// pointer arithmetic
+		return
+	}
 	prim := resolved.primitive() or { return }
 	if !w.is_integer_kind(prim) || w.is_untyped_kind(prim) {
 		return
