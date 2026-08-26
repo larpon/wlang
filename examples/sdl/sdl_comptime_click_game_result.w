@@ -18,7 +18,7 @@ struct SDL_FRect {
 	h f32
 }
 
-init_video :: 1 << 5
+init_video :u32: 1 << 5
 win_width :: 480
 win_height :: 120
 
