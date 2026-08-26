@@ -22,6 +22,13 @@ const default_system_lib_paths = {
 		'/usr/lib/libm.so.6',
 		'${@VMODROOT}/libm.so',
 	]
+	'libffi':   [
+		$d('ffi_libffi_path', '/usr/lib/libffi.so.8'),
+		'/usr/lib/libffi.so',
+		'/usr/lib/libffi.dylib',
+		'libffi-8.dll',
+		'${@VMODROOT}/libffi.so',
+	]
 	'msvcrt':   [
 		$d('ffi_msvcrt_path', 'C:\\Windows\\System32\\msvcrt.dll'),
 		'msvcrt.dll',
