@@ -45,7 +45,7 @@ fn (mut c Cat) comptime_exec(mut code_ast ast.AST, config ComptimeExecConfig) !C
 			$if trace_comptime ? {
 				eprintln('${c.wtrace.indent('>')} cat ${@FN} C backend fallback to VM: ${err.msg()}')
 			}
-			eprintln('NOTE: C comptime backend compile failed, falling back to VM comptime backend...')
+			eprintln('NOTE: C comptime backend compile failed, falling back to VM comptime backend:\n${err.msg()}')
 			c.comptime_exec_vm(mut code_ast, config)!
 		}
 	}

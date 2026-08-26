@@ -911,6 +911,16 @@ fn (mut c Cat) generate_str_methods_for_comptime(mut code_ast ast.AST) ![]ast.St
 	}
 	c.str_demanded = c.collect_str_demanded(code_ast)
 	mut sb := strings.new_builder(512)
+
+	// TODO: fix using `fn (it string) str(...)` here (shadows builtin `string.str`) *field* accesses.
+	// String interpolation does not need it, see `stringify_expr`.
+	// TODO: fix map/nested-array `str()` methods.
+	for prim in c_str_elem_primitives {
+		c.gen_value_array_str(mut sb, prim, scope_key)
+	}
+
+	c.gen_value_array_str(mut sb, w.c_builtin_string_ident, scope_key)
+
 	c.gen_decls_str(mut sb, code_ast.body, code_ast, scope_key)
 	source := sb.str()
 	if source.trim_space() == '' {
