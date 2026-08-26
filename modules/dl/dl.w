@@ -4,6 +4,7 @@ $import mem
 
 libc :: $system_library 'libc'
 $c libc {
+	#include <dlfcn.h>
 	$flag .ld -ldl
 }
 
