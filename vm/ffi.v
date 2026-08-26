@@ -91,6 +91,9 @@ mut:
 	scratch_val_store [c_ffi_max_args]u64
 	scratch_ff_values [c_ffi_max_args]voidptr
 	user_lib_resolver FFIUserLibResolver = unsafe { nil } // Resolve a dynamic library through this, if all else fails
+	// Workaround guest `dlerror` (native W code using `dl`/`-ldl` *in the VM*)
+	last_dl_error      string
+	last_dl_error_read bool
 }
 
 pub struct FFIDynLib {
@@ -847,6 +850,9 @@ pub fn (mut f FFI) call(memory &Memory, ffi_fn bc.FFISymbol, args []bc.Value, ad
 	if intercepted := f.intercept_libc_mem(memory, ffi_fn, args) {
 		return intercepted
 	}
+	if intercepted := f.intercept_libc_dl(memory, ffi_fn) {
+		return intercepted
+	}
 	ff_sym := f.resolve_sym(ffi_fn)!
 	fn_type := ffi_fn.fn_type()
 	ff_nargs := u32(fn_type.params.len)
@@ -889,6 +895,7 @@ pub fn (mut f FFI) call(memory &Memory, ffi_fn bc.FFISymbol, args []bc.Value, ad
 	 This is an unknown state. The `ffi.prep_cif` function returned: ${prep_cif_res}.')
 	}
 	result := invoke(ffi_fn, &cif, ff_sym, unsafe { ff_values }, mut ctx)!
+	f.note_libc_dl_error(ffi_fn)
 
 	for i in 0 .. ctx.prim_out_len {
 		buf := unsafe { voidptr(&ctx.prim_out_bufs[i]) }
@@ -903,6 +910,35 @@ pub fn (mut f FFI) call(memory &Memory, ffi_fn bc.FFISymbol, args []bc.Value, ad
 	}
 
 	return result
+}
+
+// note_libc_dl_error saves libc's `dl` diagnostic right after a guest `dlopen`/`dlsym`/`dlclose` call.
+fn (mut f FFI) note_libc_dl_error(ffi_fn bc.FFISymbol) {
+	ffi_lib := ffi_fn.foreign.type as types.FFILib
+	if ffi_lib.type != .system || ffi_lib.lib != 'libc' {
+		return
+	}
+	if ffi_fn.foreign.symbol !in ['dlopen', 'dlsym', 'dlclose'] {
+		return
+	}
+	f.last_dl_error = dl.dlerror()
+	f.last_dl_error_read = false
+}
+
+// intercept_libc_dl serves guest `dlerror` calls.
+fn (mut f FFI) intercept_libc_dl(m &Memory, ffi_fn bc.FFISymbol) ?bc.Value {
+	ffi_lib := ffi_fn.foreign.type as types.FFILib
+	if ffi_lib.type != .system || ffi_lib.lib != 'libc' {
+		return none
+	}
+	if ffi_fn.foreign.symbol != 'dlerror' {
+		return none
+	}
+	if f.last_dl_error == '' || f.last_dl_error_read {
+		return m.make_value(bc.Pointer.make(0))
+	}
+	f.last_dl_error_read = true
+	return m.make_value(bc.Pointer.make(u64(f.last_dl_error.str)))
 }
 
 // intercept_libc_mem connect W GC-aware allocator stubs (`__w_gc_*`) through V's `malloc`/`realloc_data` so V's GC know about them.
