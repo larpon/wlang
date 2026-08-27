@@ -45,10 +45,15 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 			types.c_type_string
 		}
 		ast.UnionOrStructInitExpr {
-			// NOTE: Don't go to facts here let CAT resolve it fully later
-			types.Deferred{
-				scope_id: expr.origin_scope_id
-				ident:    expr.type_ident
+			if expr.type_ident == w.c_builtin_string_ident {
+				// `string{str: ..., len: ...}`. "Remap" to the builtin `string` *struct*
+				types.c_type_string
+			} else {
+				// NOTE: Do not register here, let CAT resolve it later...
+				types.Deferred{
+					scope_id: expr.origin_scope_id
+					ident:    expr.type_ident
+				}
 			}
 		}
 		ast.ArrayInitExpr {
