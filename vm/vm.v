@@ -534,7 +534,12 @@ pub fn (mut v VM) call(callee &bc.Closure, arg_count int) ! {
 	// The callee gets its own copy like any variable passed by value would in e.g. a C stack copy
 	if v.config.facts != unsafe { nil } && v.config.facts.code.has_context {
 		if v.frames_index > 0 {
-			frame.context = v.memory().deep_copy(v.current_frame().context)
+			caller_context := v.current_frame().context
+			frame.context = if callee.fun.uses_context {
+				v.memory().deep_copy(caller_context)
+			} else {
+				caller_context
+			}
 		} else {
 			frame.context = v.memory().make_value(bc.Struct{
 				ident: w.c_builtin_context_ident

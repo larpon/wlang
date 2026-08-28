@@ -516,6 +516,7 @@ fn (mut ctx SaveCtx) intern_fn(f bc.Fn) !int {
 	buf.write_varint(u64(f.arity))
 	buf.write_varint(u64(f.num_locals))
 	buf.write_varint(u64(u8(f.mem_op)))
+	buf.write_varint(u64(u8(f.uses_context)))
 	name_idx := ctx.intern_idnt(f.name)
 	buf.write_varint(u64(name_idx))
 	buf.write_varint(u64(f.chunk.code.len))
@@ -867,6 +868,7 @@ fn (buf WByteCode) decode_fn(mut ctx LoadCtx, parents []bc.Fn) !bc.Fn {
 	arity := int(r.read_varint()!)
 	num_locals := int(r.read_varint()!)
 	mem_op := unsafe { w.MemOp(u8(r.read_varint()!)) }
+	uses_context := r.read_varint()! != 0
 	name_idx := int(r.read_varint()!)
 	if name_idx < 0 || name_idx >= ctx.idnt.len {
 		return error('(${@FILE_LINE}) fn name IDNT idx ${name_idx} out of bounds')
@@ -884,11 +886,12 @@ fn (buf WByteCode) decode_fn(mut ctx LoadCtx, parents []bc.Fn) !bc.Fn {
 		chunk.constants << v
 	}
 	return bc.Fn{
-		arity:      arity
-		chunk:      chunk
-		name:       name
-		num_locals: num_locals
-		mem_op:     mem_op
+		arity:        arity
+		chunk:        chunk
+		name:         name
+		num_locals:   num_locals
+		mem_op:       mem_op
+		uses_context: uses_context
 	}
 }
 

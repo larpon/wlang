@@ -196,6 +196,11 @@ pub fn (c &Compiler) chunk() bc.Chunk {
 	return c.fun.chunk
 }
 
+// uses_context returns `true` if the compiled function reads or writes `context`.
+pub fn (c &Compiler) uses_context() bool {
+	return c.fun.uses_context
+}
+
 pub fn (c &Compiler) symbols() map[string]Symbol {
 	return c.symbols
 }
@@ -570,6 +575,9 @@ fn (mut c Compiler) compile_module_decls(module_name string, module_ast &ast.AST
 }
 
 pub fn (mut c Compiler) emit_op(op_code bc.OpCode) int {
+	if op_code in [bc.OpCode.get_context, .set_context, .context_push, .context_pop] {
+		c.fun.uses_context = true
+	}
 	c.i_prev_op = c.i_last_op
 	c.i_last_op = c.fun.chunk.write_op(op_code)
 	return c.i_last_op

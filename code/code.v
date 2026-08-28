@@ -174,15 +174,17 @@ pub fn compile(config Config) !(Closure, &Facts, &vm.Memory) {
 		}
 		return error(w_errors.trim('\n'))
 	}
+	uses_context := c.uses_context()
 	c.shutdown()
 	code_ast.free()
 
 	return Closure{
 		fun: Fn{
-			arity:      0
-			chunk:      chunk
-			name:       w.c_program_fn_ident
-			num_locals: num_locals
+			arity:        0
+			chunk:        chunk
+			name:         w.c_program_fn_ident
+			num_locals:   num_locals
+			uses_context: uses_context
 		}
 	}, facts, memory
 }

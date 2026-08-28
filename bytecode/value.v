@@ -407,11 +407,12 @@ pub fn (s &Struct) wstring_to_vstring() string {
 
 pub struct Fn {
 pub mut:
-	arity      int // aka. "number of parameters the function expects"
-	chunk      Chunk
-	name       string
-	num_locals int
-	mem_op     w.MemOp
+	arity        int // aka. "number of parameters the function expects"
+	chunk        Chunk
+	name         string
+	num_locals   int
+	mem_op       w.MemOp
+	uses_context bool // `true` if the body reads or writes `context`
 }
 
 // FFISymbol holds data about FFI symbols. Symbols are either functions or constants.

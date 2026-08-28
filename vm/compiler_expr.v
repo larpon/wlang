@@ -1408,6 +1408,7 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 	}
 
 	num_locals := nc.get_peak_symbol_definitions()
+	uses_context := nc.uses_context()
 
 	chunk := nc.chunk()
 
@@ -1425,11 +1426,12 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 		w.MemOp.none
 	}
 	fun := bc.Fn{
-		arity:      arity
-		chunk:      chunk
-		name:       expr.ident
-		num_locals: num_locals
-		mem_op:     mem_op
+		arity:        arity
+		chunk:        chunk
+		name:         expr.ident
+		num_locals:   num_locals
+		mem_op:       mem_op
+		uses_context: uses_context
 	}
 	// NOTE: no need to restore "current": current = current->enclosing;
 	// NOTE: not on heap currently
