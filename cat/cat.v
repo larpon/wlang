@@ -6,7 +6,7 @@ module cat
 import w
 import w.ast
 import w.dag
-import w.facts as _ { Facts, ScopeKey, Stats }
+import w.facts as _ { Facts, ScopeKey, Stats, join_scope_id }
 import w.infer as _ { Infer }
 import w.types
 import w.target
@@ -435,47 +435,58 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 				j++
 			}
 		}
+		// Optimization: index declarations by `<scope_id>.<ident>` so each resolved dependency is a map get instead of a body scan
+		mut by_key := map[string][]int{}
+		mut taken := []bool{len: code_ast.body.len}
+		defer {
+			unsafe {
+				by_key.free()
+				taken.free()
+			}
+		}
+		for j, stmt_id in code_ast.body {
+			tl_stmt := code_ast.stmt(stmt_id)
+			match tl_stmt {
+				ast.DeclStmt, ast.UnionOrStructDeclStmt, ast.EnumDeclStmt {
+					by_key[join_scope_id(tl_stmt.scope_id, tl_stmt.ident)] << j
+				}
+				else {}
+			}
+		}
 		mut main_decl_stmt_id := ast.StmtId(ast.c_nothing)
 		for _, fqi in top_level_ordered {
 			fqi_scope_key := ScopeKey.from_id(fqi)
 			module_id := fqi_scope_key.module_id()
-			mut type := fqi.all_before_last('.').all_after_last('.')
-			if !type.is_title() {
-				type = ''
-			}
 			ident := fqi.all_after_last('.')
-			for j, stmt_id in code_ast.body {
-				tl_stmt := code_ast.stmt(stmt_id)
-				if tl_stmt is ast.DeclStmt {
-					if tl_stmt.scope_id == module_id && tl_stmt.ident == ident {
-						if ident == w.c_main_fn_ident {
-							code_ast.body.delete(j)
-							main_decl_stmt_id = stmt_id
-							break
-						}
-						code_ast.body.delete(j)
-						new_top_level << stmt_id
-						break
-					}
-				} else if tl_stmt is ast.UnionOrStructDeclStmt {
-					if tl_stmt.scope_id == module_id && tl_stmt.ident == ident {
-						code_ast.body.delete(j)
-						new_top_level << stmt_id
-						break
-					}
-				} else if tl_stmt is ast.EnumDeclStmt {
-					if tl_stmt.scope_id == module_id && tl_stmt.ident == ident {
-						code_ast.body.delete(j)
-						new_top_level << stmt_id
-						break
-					}
+			key := join_scope_id(module_id, ident)
+			for j in by_key[key] or { continue } {
+				if taken[j] {
+					continue
 				}
+				stmt_id := code_ast.body[j]
+				tl_stmt := code_ast.stmt(stmt_id)
+				if tl_stmt is ast.DeclStmt && ident == w.c_main_fn_ident {
+					taken[j] = true
+					main_decl_stmt_id = stmt_id
+					break
+				}
+				taken[j] = true
+				new_top_level << stmt_id
+				break
 			}
+			unsafe { key.free() }
 		}
 
-		new_top_level << code_ast.body
+		for j, stmt_id in code_ast.body {
+			if !taken[j] {
+				new_top_level << stmt_id
+			}
+		}
 		if code_ast.type == .program {
 			new_top_level << main_decl_stmt_id
+		}
+		unsafe {
+			code_ast.body.free()
 		}
 		code_ast.body = new_top_level
 	}
