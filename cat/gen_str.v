@@ -24,6 +24,12 @@ const c_str_elem_primitives = ['int', 'i8', 'i16', 'i32', 'i64', 'isize', 'u8', 
 	'usize', 'char', 'bool', 'f32', 'f64']!
 
 fn (mut c Cat) rewrite_print_calls(mut code_ast ast.AST) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+		}
+	}
 	original_len := code_ast.exprs.len
 	for i in 0 .. original_len {
 		expr := code_ast.expr(ast.ExprId(i))
@@ -137,6 +143,12 @@ fn (mut c Cat) stringify_expr(mut code_ast ast.AST, arg_id ast.ExprId, arg_scope
 }
 
 fn (mut c Cat) rewrite_string_inter(mut code_ast ast.AST) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+		}
+	}
 	if c.facts.stats.desugar.string_inter_expr == 0 {
 		return
 	}

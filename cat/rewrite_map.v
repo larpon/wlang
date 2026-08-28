@@ -8,6 +8,10 @@ import w.types
 import w.bytecode as bc
 import w.facts as _ { ScopeKey }
 
+$if time_cat ? || time_all ? {
+	import time
+}
+
 const c_tmp_for_map_prefix = '__for_map_'
 const c_tmp_for_mlen_prefix = '__for_mlen_'
 const c_tmp_for_midx_prefix = '__for_midx_'
@@ -19,6 +23,12 @@ const c_tmp_for_mval_ptr_prefix = '__for_mvp_'
 //  `m[k] = v`                      -> `__k := k; __v := v; __map_mset(&__k, &__v)`
 //  `x := m[k]`                     -> `__k := k; __z := V{}; __r := __map_mget(&__k, &__z); x := *(&V(__r))`
 fn (mut c Cat) rewrite_map_exprs(mut code_ast ast.AST) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+		}
+	}
 	c.rewrite_map_stmts(mut code_ast, mut code_ast.body)
 }
 

@@ -7,9 +7,19 @@ import w.token
 import w.types
 import w.facts as _ { ScopeKey }
 
+$if time_cat ? || time_all ? {
+	import time
+}
+
 // rewrite_index_or_exprs rewrites `<arr>[<i>] or { <block> }` into `if <i> >= 0 && <i> < <len> { <arr>[<i>] } else { <block> }` for arrays, fixed arrays and strings.
 // NOTE: `<arr>` and `<i>` are evaluated per use like hand written bounds-check code.
 fn (mut c Cat) rewrite_index_or_exprs(mut code_ast ast.AST) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+		}
+	}
 	if c.facts.stats.desugar.index_or_expr == 0 {
 		return
 	}

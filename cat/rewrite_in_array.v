@@ -8,8 +8,18 @@ import w.token
 import w.types
 import w.facts as _ { ScopeKey }
 
+$if time_cat ? || time_all ? {
+	import time
+}
+
 // rewrite_in_array_exprs rewrites `x in <array>` / `x !in <array>` into `==`/`||` (or `!=`/`&&`)
 fn (mut c Cat) rewrite_in_array_exprs(mut code_ast ast.AST) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+		}
+	}
 	if c.facts.stats.desugar.in_expr == 0 {
 		return
 	}

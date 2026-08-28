@@ -29,6 +29,12 @@ const c_tmp_method_recv_prefix = '__method_recv_'
 
 // rewrite_enum_value_exprs rewrites EnumValueExpr (`.<ident>`, enum field shorthand, e.g. `.circle`) to MemberExpr.
 fn (mut c Cat) rewrite_enum_value_exprs(mut code_ast ast.AST) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+		}
+	}
 	if c.facts.stats.desugar.enum_value_expr == 0 {
 		return
 	}
@@ -456,6 +462,12 @@ fn (mut c Cat) rewrite_enum_cast_call(mut code_ast ast.AST, id ast.ExprId, call 
 // enum value or a generated cast function call. Both forms also work module-qualified
 // (`mod.MyAlias(x)` / `mod.MyEnum(x)`).
 fn (mut c Cat) rewrite_alias_calls(mut code_ast ast.AST) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+		}
+	}
 	for i := 1; i < code_ast.exprs.len; i++ {
 		expr := code_ast.exprs[i]
 		if expr is ast.UnionOrStructInitExpr {
@@ -572,6 +584,12 @@ fn (mut c Cat) rewrite_array_alias_init(mut code_ast ast.AST, id ast.ExprId, ini
 // `a << elem` -> `a.__push(&elem)` (when `a` is of type `array`)
 // `a[i] = elem` -> `a.__set(i, &elem)`
 fn (mut c Cat) rewrite_array_exprs(mut code_ast ast.AST) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+		}
+	}
 	elem_size := bc.c_sizeof_value
 
 	c.rewrite_array_stmts(mut code_ast, mut code_ast.body, elem_size)
@@ -1570,6 +1588,12 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 }
 
 fn (mut c Cat) rewrite_heap_struct_inits(mut code_ast ast.AST) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+		}
+	}
 	before := c.rewrite.heap_counter
 	c.rewrite_heap_struct_stmts(mut code_ast, mut code_ast.body)
 	if c.rewrite.heap_counter > before {
@@ -2413,6 +2437,12 @@ enum HeapInitRule {
 
 // rewrite_method_receivers rewrites each method call receiver to match first param.
 pub fn (mut c Cat) rewrite_method_receivers(mut code_ast ast.AST) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
+		}
+	}
 	before := c.rewrite.heap_counter
 	code_ast.body = c.rewrite_method_receivers_stmts(mut code_ast, code_ast.body)
 	if c.rewrite.heap_counter > before {
