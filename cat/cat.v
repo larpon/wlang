@@ -642,7 +642,7 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 
 fn (mut c Cat) track_top_level_deps(code_ast &ast.AST, stmt_id ast.StmtId) {
 	stmt := code_ast.stmt(stmt_id)
-	c.dep_locals = map[string]bool{} // Reset for each top-level declaration (see `collect_decl_deps_expr`)
+	c.dep_locals.clear() // Reset for each top-level declaration (see `collect_decl_deps_expr`)
 	match stmt {
 		ast.DeclStmt {
 			value := code_ast.expr(stmt.value)
