@@ -1477,17 +1477,16 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 				return error('(${@FILE_LINE}) unsupported compile time `\$run` callee type: "${callee_expr.type_name()}"')
 			}
 
-			// Clone the AST, append the call, compile it, run it, get the value it produces
+			// Build *throwaway* AST with the `$run` call, compile it, run it, get the value it produces
 			// TODO: the compile should probably only handle true const nodes, e.g. not `x := y`
-			// OPTIMIZE: Hard to cache all this, think of something at a later point in time
-			mut run_ast := code_ast.clone_deep()
-			defer {
-				run_ast.free_deep()
-			}
+			mut run_ast := ast.AST{}
 			mut run_body := []ast.StmtId{}
+			mut trailing_expr := expr.expr
+			mut subset_stats := Stats{}
 			$if comptime_run_compile_all ? {
 				// NOTE: this can be used for debugging to see if compiling *every top level declaration* works. You may have to
 				// bump c_stack_max (e.g. V `-d stack_max=2048`) note that V has a bug/limit with high values of stack_max in `-prod` mode... *sigh*
+				run_ast = code_ast.clone_deep()
 				for sid in run_ast.body {
 					if is_runtime_only_stmt(run_ast, sid) {
 						continue
@@ -1512,26 +1511,30 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 					}
 					run_body << sid
 				}
-			}
-			mut dropped := []ast.StmtId{}
-			mut trailing_expr := expr.expr
-			$if !comptime_run_compile_all ? {
-				// Compile only the declarations the callee "reaches"/"needs"/"uses".. naming is hard
-				run_body = c.comptime_reachable_body(run_ast, expr.expr, fn_ident, const_ident) or {
-					return error('(${@FILE_LINE}) ${err.msg()}')
+				subset_stats = c.facts.stats
+			} $else {
+				// Copy only declarations the callee "reaches"/"needs"/"uses".. naming is hard
+				reach_body := c.comptime_reachable_body(code_ast, expr.expr, fn_ident,
+					const_ident) or { return error('(${@FILE_LINE}) ${err.msg()}') }
+				run_ast = ast.AST{
+					type:     code_ast.type
+					scope_id: code_ast.scope_id
 				}
-				mut kept := map[u32]bool{}
-				for sid in run_body {
-					kept[u32(sid)] = true
+				run_ast.init_pools()
+				src_ast := unsafe { &code_ast }
+				for sid in reach_body {
+					run_body << run_ast.copy_stmt_from(src_ast, sid)
 				}
-				for sid in run_ast.body {
-					if u32(sid) !in kept {
-						dropped << sid
-					}
-				}
-				unsafe { kept.free() }
-				src_ast := unsafe { &run_ast }
 				trailing_expr = run_ast.copy_expr_from(src_ast, expr.expr)
+				unsafe { reach_body.free() }
+
+				for sid in run_body {
+					subset_stats.add(stats(&run_ast, ast.Node(sid)))
+				}
+				subset_stats.add(stats(&run_ast, ast.Node(trailing_expr)))
+			}
+			defer {
+				run_ast.free_deep()
 			}
 			run_body << run_ast.make_stmt(ast.ExprStmt{
 				expr: trailing_expr
@@ -1543,12 +1546,9 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 			unsafe { run_ast.body.free() }
 			run_ast.body = run_body
 
-			// `run_ast` is a throwaway clone so we restore the stats after use
+			// `run_ast` is *throwaway* so we restore stats after use
 			saved_stats := c.facts.stats
-			// Delete dropped statements from the *clone*. Remember to restore `saved_stats` afterwards...
-			for sid in dropped {
-				c.comptime_delete_stmt(mut run_ast, sid)
-			}
+			c.facts.stats = subset_stats
 			// `c_comptime_max_walks` (re)tries to resolve all comptime_logic in the `$run` body
 			for _ in 0 .. c_comptime_max_walks {
 				pending := c.facts.stats.comptime.pending()
