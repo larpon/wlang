@@ -84,6 +84,11 @@ fn (mut c Cat) collect_poly_templates(mut code_ast ast.AST) {
 					src:         t_ast
 					decl_id:     decl_id
 				}
+				c.poly_template_idents[stmt.ident] = true
+				c.poly_template_idents[fn_expr.ident] = true
+				if fn_expr.is_method {
+					c.has_method_poly_templates = true
+				}
 				c.comptime_delete_stmt(mut code_ast, stmt_id)
 			}
 		} else if stmt is ast.UnionOrStructDeclStmt && stmt.is_polymorphic() {
@@ -525,6 +530,9 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 fn (c &Cat) bake_find_template(code_ast &ast.AST, call ast.CallExpr) ?string {
 	callee := code_ast.expr(call.callee)
 	if callee is ast.IdentExpr {
+		if callee.value !in c.poly_template_idents {
+			return none
+		}
 		sid := if callee.scope_id != '' { callee.scope_id } else { call.scope_id }
 		mut key := ScopeKey.from_id(sid)
 		for {
@@ -538,6 +546,9 @@ fn (c &Cat) bake_find_template(code_ast &ast.AST, call ast.CallExpr) ?string {
 			key.pop()
 		}
 	} else if callee is ast.MemberExpr {
+		if callee.ident !in c.poly_template_idents {
+			return none
+		}
 		left := code_ast.expr(callee.left)
 		if left is ast.IdentExpr {
 			if module_ast := c.facts.modules[left.value] {
@@ -546,6 +557,9 @@ fn (c &Cat) bake_find_template(code_ast &ast.AST, call ast.CallExpr) ?string {
 					return probe
 				}
 			}
+		}
+		if !c.has_method_poly_templates {
+			return none
 		}
 		// method template `<expr>.<ident>()`
 		recv_ident := c.bake_call_receiver_ident(c.bake_call_receiver_type(code_ast, call,

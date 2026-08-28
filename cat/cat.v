@@ -59,30 +59,35 @@ pub mut:
 pub struct Cat {
 	Infer
 mut:
-	dead_facts       []&Facts
-	wtrace           w.Trace
-	comptime_calls   u16
-	comptime_stack   []ComptimeState
-	module_solver    dag.Solver // accumulates imports for cycle detection. Not saved/restored in ComptimeState intentionally.
-	pre_parsed       map[string]PreParsedFile
-	checker          Checker
-	eval             ComptimeEval
-	layout           target.DataLayout
-	runtime_backend  w.Backend
-	comptime_backend w.Backend
-	reachable        map[string]bool            // key: decl `<scope_id>.<ident>` -> reachable from a root (reference tracking)
-	const_keys       map[string]bool            // key: decl `<scope_id>.<ident>` -> is a constant (reference tracking)
-	dep_locals       map[string]bool            // key: fn param/local ident -> ignored as top-level dep (reference tracking)
-	user_str_idents  map[string]bool            // key: receiver type ident -> magic `str` method defined in user code
-	user_op_idents   map[string]map[string]bool // key: receiver type ident -> operator lexeme -> user operator method defined
-	str_demanded     map[string]bool            // key: type ident -> module `str()` is generated for key
-	pub_decls        map[string]bool            // key: decl `<scope_id>.<ident>` -> is_pub (`$foreign` always `false`)
-	pub_scanned      map[string]bool            // key: module scope_id -> top level decls already scanned
-	op_method_decls  map[string]w.Pos           // key: `<scope_id>.<Type>.<operator>` -> first decl position
-	import_inputs    map[string][]w.InputId     // key: module alias -> input ids of files `$import`ing the alias
-	poly_templates   map[string]PolyTemplate    // key: template decl `<scope_id>.<ident>` -> extracted `$T` fn template
-	poly_types       map[string]PolyType        // key: decl `<scope_id>.<ident>` -> extracted `.<...>` struct/union/enum template
-	poly_instances   map[string]PolyInstance    // key: (mangled) instance ident (e.g. `Box_int`) -> its template fqi + args
+	dead_facts                []&Facts
+	wtrace                    w.Trace
+	comptime_calls            u16
+	comptime_stack            []ComptimeState
+	module_solver             dag.Solver // accumulates imports for cycle detection. Not saved/restored in ComptimeState intentionally.
+	pre_parsed                map[string]PreParsedFile
+	checker                   Checker
+	eval                      ComptimeEval
+	layout                    target.DataLayout
+	runtime_backend           w.Backend
+	comptime_backend          w.Backend
+	reachable                 map[string]bool            // key: decl `<scope_id>.<ident>` -> reachable from a root (reference tracking)
+	const_keys                map[string]bool            // key: decl `<scope_id>.<ident>` -> is a constant (reference tracking)
+	dep_locals                map[string]bool            // key: fn param/local ident -> ignored as top-level dep (reference tracking)
+	user_str_idents           map[string]bool            // key: receiver type ident -> magic `str` method defined in user code
+	user_op_idents            map[string]map[string]bool // key: receiver type ident -> operator lexeme -> user operator method defined
+	str_demanded              map[string]bool            // key: type ident -> module `str()` is generated for key
+	str_demand_maps           map[string]types.Map       // key: map type ident -> demanded map type a `str()` is generated for
+	str_demand_arrays         map[string]types.Array     // key: array type ident -> demanded nested array type a `str()` is generated for
+	str_collect_composites    bool                       // `true` while collecting demand from the program AST (not modules)
+	pub_decls                 map[string]bool            // key: decl `<scope_id>.<ident>` -> is_pub (`$foreign` always `false`)
+	pub_scanned               map[string]bool            // key: module scope_id -> top level decls already scanned
+	op_method_decls           map[string]w.Pos           // key: `<scope_id>.<Type>.<operator>` -> first decl position
+	import_inputs             map[string][]w.InputId     // key: module alias -> input ids of files `$import`ing the alias
+	poly_templates            map[string]PolyTemplate    // key: template decl `<scope_id>.<ident>` -> extracted `$T` fn template
+	poly_template_idents      map[string]bool            // key: template fn ident -> `$T` template with that fn ident exists
+	has_method_poly_templates bool                       // some `$T` template is a method
+	poly_types                map[string]PolyType        // key: decl `<scope_id>.<ident>` -> extracted `.<...>` struct/union/enum template
+	poly_instances            map[string]PolyInstance    // key: (mangled) instance ident (e.g. `Box_int`) -> its template fqi + args
 	//
 	comptime_only_strs map[string]bool // key: receiver type ident
 	comptime_only_fns  map[string]bool // key: generated fn ident
