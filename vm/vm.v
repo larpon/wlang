@@ -605,7 +605,10 @@ pub fn (mut v VM) execute() !Result {
 	$if debug_execution ? && debug_frame ? {
 		println('=== (FRAME) ${v.memory().make_value(frame.closure).debug()} ===')
 	}
-	for frame.ip < frame.closure.fun.chunk.code.len {
+	// Optimization NOTE: the two `goto` labels instead of:
+	// for frame.ip < frame.closure.fun.chunk.code.len {
+	dispatch:
+	if frame.ip < frame.closure.fun.chunk.code.len {
 		// frame.ip++ // NOTE: this is done in frame.read_X functions
 
 		// NOTE: VM GC is triggered only at `.call` and `.loop`/`.jump` (not every instruction)
@@ -710,7 +713,9 @@ pub fn (mut v VM) execute() !Result {
 					eprintln('${v.instruction_header(frame, instruction)} stack ip = ${frame.bp - 1}, stack << ${return_value.debug()}')
 				}
 				v.stack_push(return_value)
-				break
+				unsafe {
+					goto dispatch_end
+				}
 			}
 			.return_err {
 				v.opt_res_active = true
@@ -721,7 +726,9 @@ pub fn (mut v VM) execute() !Result {
 					eprintln('${v.instruction_header(frame, instruction)} (option/result) stack ip = ${frame.bp - 1}, stack << ${return_value.debug()}')
 				}
 				v.stack_push(return_value)
-				break
+				unsafe {
+					goto dispatch_end
+				}
 			}
 			.return_none {
 				v.opt_res_active = true
@@ -731,7 +738,9 @@ pub fn (mut v VM) execute() !Result {
 					eprintln('${v.instruction_header(frame, instruction)} (none) stack ip = ${frame.bp - 1}, stack << NIL')
 				}
 				v.stack_push(bc.c_nil_value)
-				break
+				unsafe {
+					goto dispatch_end
+				}
 			}
 			.return_propagate {
 				return_value := v.stack_pop()
@@ -741,7 +750,9 @@ pub fn (mut v VM) execute() !Result {
 					eprintln('${v.instruction_header(frame, instruction)} (propagate option/result=${v.opt_res_active}) stack ip = ${frame.bp - 1}, stack << ${return_value.debug()}')
 				}
 				v.stack_push(return_value)
-				break
+				unsafe {
+					goto dispatch_end
+				}
 			}
 			.clear_opt_res {
 				v.opt_res_active = false
@@ -1197,7 +1208,9 @@ pub fn (mut v VM) execute() !Result {
 						frame.addr_of_locals.delete(int(slot))
 						v.stack[stack_index] = local
 					}
-					continue
+					unsafe {
+						goto dispatch
+					}
 				}
 				v.stack[stack_index] = local
 			}
@@ -1233,7 +1246,9 @@ pub fn (mut v VM) execute() !Result {
 						eprintln('${v.instruction_header(frame, instruction)} &local[${slot}] -> cell:${u64(cell_ptr):016x}')
 					}
 					v.stack_push(ptr)
-					continue
+					unsafe {
+						goto dispatch
+					}
 				} else if scope == .global && static_wtype in w.c_native_scalar_primitives {
 					// Same single-cell promotion as native locals, but the global slot holds the Pointer.
 					index := int(slot)
@@ -1256,7 +1271,9 @@ pub fn (mut v VM) execute() !Result {
 					}
 					ptr := bc.Pointer.make(u64(cell_ptr), type: static_wtype)
 					v.stack_push(ptr)
-					continue
+					unsafe {
+						goto dispatch
+					}
 				}
 				mut current := bc.c_nil_value
 				mut stack_index := -1
@@ -1604,14 +1621,18 @@ pub fn (mut v VM) execute() !Result {
 							eprintln('${v.instruction_header(frame, instruction)} stack << ${v.memory().make_value(ptr).debug()} (&${target} type changed from &${rp.type})')
 						}
 						v.stack_push(ptr)
-						continue
+						unsafe {
+							goto dispatch
+						}
 					}
 					addr_val := v.make_value(rp.addr).cast_to(target)
 					$if debug_execution ? {
 						eprintln('${v.instruction_header(frame, instruction)} stack << ${addr_val.debug()} (${target} from address of &${rp.type})')
 					}
 					v.stack_push(addr_val)
-					continue
+					unsafe {
+						goto dispatch
+					}
 				}
 				if raw.type == .nil && is_ref {
 					ptr := bc.Pointer.make(0, type: target)
@@ -1619,7 +1640,9 @@ pub fn (mut v VM) execute() !Result {
 						eprintln('${v.instruction_header(frame, instruction)} stack << ${v.memory().make_value(ptr).debug()} (&${target} nil pointer)')
 					}
 					v.stack_push(ptr)
-					continue
+					unsafe {
+						goto dispatch
+					}
 				}
 				if is_ref && raw.is_integer() {
 					ptr := bc.Pointer.make(bc.numeric_to_u64(raw), type: target)
@@ -1627,7 +1650,9 @@ pub fn (mut v VM) execute() !Result {
 						eprintln('${v.instruction_header(frame, instruction)} stack << ${v.memory().make_value(ptr).debug()} (&${target} from ${raw.type} address)')
 					}
 					v.stack_push(ptr)
-					continue
+					unsafe {
+						goto dispatch
+					}
 				}
 				if is_ref && raw.type in [.closure, .fn]! {
 					ptr := bc.Pointer.make(u64(unsafe { raw.value.ref }), type: target)
@@ -1635,7 +1660,9 @@ pub fn (mut v VM) execute() !Result {
 						eprintln('${v.instruction_header(frame, instruction)} stack << ${v.memory().make_value(ptr).debug()} (&${target} from ${raw.type})')
 					}
 					v.stack_push(ptr)
-					continue
+					unsafe {
+						goto dispatch
+					}
 				}
 				val := if raw.type == .enum {
 					v.memory().make_value(raw.as_enum().value)
@@ -1701,7 +1728,11 @@ pub fn (mut v VM) execute() !Result {
 			}
 			eprintln('\n        |')
 		}
+		unsafe {
+			goto dispatch
+		}
 	}
+	dispatch_end:
 	v.free_addr_of_entries_at_or_above(v.frames_index)
 	return .unknown
 }
