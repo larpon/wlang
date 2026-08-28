@@ -1704,6 +1704,27 @@ fn (c &Cat) resolve_call_fn_type(code_ast &ast.AST, call ast.CallExpr) ?types.Fn
 				}
 				return none
 			}
+			// `resolve_access` may already have resolved the method (skip inferring again the receiver)
+			if access := c.facts.access_table.access_of(code_ast.scope_id, call.callee) {
+				if access.kind == .method && access.method_scope_id != '' {
+					ms := access.method_scope_id
+					dot := ms.last_index_u8(`.`)
+					if dot > 0 {
+						// NOTE: allocation free view...
+						ms_scope := unsafe { ms.substr_unsafe(0, dot) }
+						if scope := c.facts.scopes[ms_scope] {
+							if obj := scope.find(callee.ident) {
+								if obj is types.Type {
+									ft := obj.unwrap_alias()
+									if ft is types.FnType {
+										return ft
+									}
+								}
+							}
+						}
+					}
+				}
+			}
 			return c.resolve_method_fn_type(code_ast, call.scope_id, callee)
 		}
 		else {
