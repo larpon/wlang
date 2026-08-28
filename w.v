@@ -703,7 +703,8 @@ pub fn is_builtin_type_ident(ident string) bool {
 // and any of the `0x` / `0b` / `0o` prefixes plus an optional leading `-`) into
 // a (signed_value, magnitude, negative) triple.
 pub fn parse_integer_literal(s string) ?(i64, u64, bool) {
-	raw := s.replace('_', '')
+	// NOTE: ease `replace` memory operations if no `_` separator is present...
+	raw := if s.contains('_') { s.replace('_', '') } else { s }
 	negative := raw.starts_with('-')
 	digits := if negative { raw[1..] } else { raw }
 	mut u := u64(0)
