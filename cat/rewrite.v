@@ -1979,28 +1979,30 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	c.rewrite_ast_passes(mut code_ast)
 	c.facts.stats.rewrites++
 
-	facts.access_table.free()
-	facts.access_table = map[string]&AccessTable{}
-	c.const_keys = map[string]bool{}
-	c.resolve_access(mut code_ast)
+	if !facts.code.has_fn_main {
+		facts.access_table.free()
+		facts.access_table = map[string]&AccessTable{}
+		c.const_keys = map[string]bool{}
+		c.resolve_access(mut code_ast)
 
-	// TODO: Again... does this need to be done for each AST passing through here? Probably not? Try moving it to it's own configurable rewrite step
-	for mod_alias, _ in facts.modules {
-		if mod_alias == w.c_builtin_ident {
-			continue
+		// TODO: Again... does this need to be done for each AST passing through here? Probably not? Try moving it to it's own configurable rewrite step
+		for mod_alias, _ in facts.modules {
+			if mod_alias == w.c_builtin_ident {
+				continue
+			}
+			mut mod_ast := facts.modules[mod_alias]
+			if mod_ast.body.len == 0 {
+				continue
+			}
+			c.resolve_access(mut mod_ast)
+			facts.modules[mod_alias] = mod_ast
 		}
-		mut mod_ast := facts.modules[mod_alias]
-		if mod_ast.body.len == 0 {
-			continue
-		}
-		c.resolve_access(mut mod_ast)
-		facts.modules[mod_alias] = mod_ast
 	}
 
 	// NOTE: Skip calling `facts.calls()` when the AST has errors.
 	// E.g. on an invalid AST type resolution can be incomplete and thus trigger "missing type" panics inside `facts.calls()`.
 	// The panics are an important way to discover type related problems
-	call_s := if code_ast.has_errors() {
+	call_s := if code_ast.has_errors() || facts.code.has_fn_main {
 		map[string]Usage{}
 	} else {
 		facts.calls()
