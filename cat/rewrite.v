@@ -1054,6 +1054,12 @@ fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.E
 					elem_size)
 			}
 		}
+		ast.StringInterLitExpr {
+			for sub_id in expr.expr_ids {
+				stmts << c.extract_array_inits_from_expr(mut code_ast, sub_id, scope_id,
+					elem_size)
+			}
+		}
 		ast.IfExpr {
 			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.cond, scope_id,
 				elem_size)
@@ -1165,6 +1171,13 @@ fn expr_contains_array_init(code_ast &ast.AST, id ast.ExprId) bool {
 			mut found := false
 			for field in expr.fields {
 				found = found || expr_contains_array_init(code_ast, field.value)
+			}
+			found
+		}
+		ast.StringInterLitExpr {
+			mut found := false
+			for sub_id in expr.expr_ids {
+				found = found || expr_contains_array_init(code_ast, sub_id)
 			}
 			found
 		}
