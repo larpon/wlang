@@ -108,7 +108,8 @@ fn (mut c Cat) collect_poly_templates(mut code_ast ast.AST) {
 
 fn poly_template_method_fqi(fn_expr ast.FnExpr, scope_id string) ?string {
 	receiver := fn_expr.receiver()?
-	return '${scope_id}.${poly_receiver_ident(receiver.type)?}.${fn_expr.ident}'
+	recv_ident := poly_receiver_ident(receiver.type) or { '\$' }
+	return '${scope_id}.${recv_ident}.${fn_expr.ident}'
 }
 
 fn poly_receiver_ident(t types.Type) ?string {
@@ -573,7 +574,7 @@ fn (c &Cat) bake_find_template(code_ast &ast.AST, call ast.CallExpr) ?string {
 }
 
 fn (c &Cat) bake_probe_method_template(code_ast &ast.AST, call ast.CallExpr, callee ast.MemberExpr, scope_id string, recv_ident string) ?string {
-	for probe in ['${scope_id}.${recv_ident}.${callee.ident}', '${scope_id}.${callee.ident}'] {
+	for probe in ['${scope_id}.${recv_ident}.${callee.ident}', '${scope_id}.\$.${callee.ident}'] {
 		if tmpl := c.poly_templates[probe] {
 			if tmpl.is_method && c.bake_receiver_matches(code_ast, call, callee, probe) {
 				return probe
