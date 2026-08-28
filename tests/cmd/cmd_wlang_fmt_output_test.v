@@ -21,7 +21,7 @@ fn test_cmd_wlang_fmt_output() {
 	w_bin := build.w(name: 'w_for_fmt_output_tests') or { panic(err) }
 
 	w_files := os.walk_ext(c_fmt_tests_path, '.w')
-	assert w_files.len > 0, 'no .w fixtures found in ${c_fmt_tests_path}'
+	assert w_files.len > 0, 'no .w test files found in ${c_fmt_tests_path}'
 
 	mut errs := []string{}
 	for w_file in w_files {
@@ -33,7 +33,7 @@ fn test_cmd_wlang_fmt_output() {
 		expected := os.read_file(txt_file) or { panic('${txt_file}: ${err.msg()}') }
 
 		if !content.trim_space().starts_with(c_wfmt_off_header) {
-			errs << '${os.file_name(w_file)}: fixtures must start with "${c_wfmt_off_header}" (so a repo-wide `wlang fmt -w .` leaves them untouched)'
+			errs << '${os.file_name(w_file)}: .w test files must start with "${c_wfmt_off_header}" (so `wlang fmt -w .` do not modify them)'
 			continue
 		}
 
@@ -90,7 +90,7 @@ fn test_cmd_wlang_fmt_output() {
 		for e in errs {
 			eprintln('[ERROR] ${e}')
 		}
-		assert false, '${errs.len} fixture(s) failed'
+		assert false, '${errs.len} test file(s) failed'
 	}
 }
 

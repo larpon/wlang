@@ -58,8 +58,8 @@ fn test_comptime_backends_agree() {
 		return
 	}
 	files := comptime_run_files()
-	assert files.len > 0, 'no `\$run` fixtures found in ${c_vm_tests_path}'
-	eprintln('[INFO] ${files.len} `\$run` fixtures')
+	assert files.len > 0, 'no `\$run` test files found in ${c_vm_tests_path}'
+	eprintln('[INFO] ${files.len} `\$run` test files')
 
 	// run each in child process so the OS reclaims memory on exit...
 	results := util.spawn_jobs(files, c_num_workers, 'comptime_backend_c', fn (file string) string {
@@ -83,7 +83,7 @@ fn test_comptime_backends_agree() {
 		for e in errs {
 			eprintln(e)
 		}
-		panic('[ERROR] ${errs.len} of ${files.len} `\$run` fixture(s) differ between comptime backends')
+		panic('[ERROR] ${errs.len} of ${files.len} `\$run` test file(s) differ between comptime backends')
 	}
 	assert true
 }
