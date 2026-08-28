@@ -300,19 +300,21 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		if code_ast.has_errors() {
 			return
 		}
+		ast_nodes := code_ast.node_count()
 		c.bake_poly_calls(mut code_ast)!
 		if code_ast.has_errors() {
 			return
 		}
-		// TODO: this sucks... ONLY called to pick up resolved Thread types...
-		// NOTE: again after baking. `generate_auto_methods` above ran *before* `.<...>` instances exists
-		c.generate_auto_methods(mut code_ast) or {
-			panic('(${@FILE_LINE}) generating auto methods for baked types failed: ${err.msg()}')
-		}
-		// TODO: this sucks... ONLY called to pick up decls generated in generate_auto_methods...
-		c.resolve_types(mut code_ast)!
-		if code_ast.has_errors() {
-			return
+		// NOTE: second pass work on the baked `.<...>` instances and resolved `Thread` types (`spawn`/`thread` usage also require these passes)
+		if code_ast.node_count() != ast_nodes || c.facts.code.has_spawn {
+			c.generate_auto_methods(mut code_ast) or {
+				panic('(${@FILE_LINE}) generating auto methods for baked types failed: ${err.msg()}')
+			}
+			// TODO: this sucks... ONLY called to pick up decls generated in generate_auto_methods...
+			c.resolve_types(mut code_ast)!
+			if code_ast.has_errors() {
+				return
+			}
 		}
 		c.check_symbol_access(mut code_ast)
 		if code_ast.has_errors() {

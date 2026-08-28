@@ -55,6 +55,10 @@ pub fn (mut a AST) init_pools() {
 	a.stmts << Stmt(ErrorStmt{})
 }
 
+pub fn (a &AST) node_count() int {
+	return a.exprs.len + a.stmts.len
+}
+
 pub fn (mut a AST) free() {
 	unsafe {
 		// TODO: can/should these be "deep" freed?
