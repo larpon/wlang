@@ -36,9 +36,10 @@ pub:
 @[noinit]
 pub struct VM {
 pub mut:
-	config     Config
-	memory_ptr &Memory    = unsafe { nil } // for `v.memory()`
-	globals    []bc.Value = []bc.Value{len: 65536, cap: 65536, init: bc.c_nil_value}
+	config       Config
+	memory_ptr   &Memory    = unsafe { nil } // for `v.memory()`
+	globals      []bc.Value = []bc.Value{len: 65536, cap: 65536, init: bc.c_nil_value}
+	globals_high int
 
 	stack    [$d('stack_max', 2048)]bc.Value
 	stack_ip int // always point to *next free* element
@@ -270,8 +271,8 @@ pub fn (mut v VM) shutdown(config ShutdownConfig) {
 pub fn (mut v VM) gc_pass() {
 	mut m := v.memory_ptr
 	m.gc_begin()
-	for g in v.globals {
-		m.gc_mark(g)
+	for i := 0; i < v.globals_high; i++ {
+		m.gc_mark(v.globals[i])
 	}
 	for i := 0; i < v.stack_ip; i++ {
 		m.gc_mark(v.stack[i])
@@ -356,6 +357,13 @@ fn value_addr(v bc.Value) u64 {
 		.u32 { u64(v.as_u32()) }
 		.i32 { u64(v.as_i32()) }
 		else { u64(0) }
+	}
+}
+
+@[direct_array_access; inline]
+fn (mut v VM) mark_global_written(index int) {
+	if index >= v.globals_high {
+		v.globals_high = index + 1
 	}
 }
 
@@ -1112,6 +1120,7 @@ pub fn (mut v VM) execute() !Result {
 			}
 			.set_global {
 				index := int(frame.read_short())
+				v.mark_global_written(index)
 				value := v.memory().deep_copy(v.stack_pop())
 				mut handled := false
 				if v.addr_of_globals.len > 0 && index in v.addr_of_globals {
@@ -1223,6 +1232,7 @@ pub fn (mut v VM) execute() !Result {
 						psize := primitive_c_size(static_wtype) or { bc.c_sizeof_value }
 						cell_ptr = v.memory().alloc(psize, c_bytes_kind)
 						write_primitive_to_c_buf(cell_ptr, static_wtype, current)
+						v.mark_global_written(index)
 						v.globals[index] = v.memory().make_value(bc.Pointer.make(u64(cell_ptr),
 							type: static_wtype
 						))
