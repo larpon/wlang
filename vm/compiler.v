@@ -293,14 +293,26 @@ pub fn (c &Compiler) get_peak_symbol_definitions() int {
 // delete_anon_local_symbols deletes local symbols created inside anonymous block scopes.
 // See: `tests/vm/tests/vm/block_scopes_x3_in_fn.w` for a test that otherwise fails.
 fn (mut c Compiler) delete_anon_local_symbols(index_limit int) {
-	// NOTE: `keys()` deleting entries while iterating the map can result in reads freed key memory under `-gc none`
-	for key in c.symbols.keys() {
-		if sym := c.symbols[key] {
-			if sym.scope == .local && sym.index >= index_limit {
-				c.undefine_var(key)
-			}
+	// NOTE: deleting entries while iterating the map can result in reads of freed (key) memory with `-gc none`.
+	mut n := 0
+	for _, sym in c.symbols {
+		if sym.scope == .local && sym.index >= index_limit {
+			n++
 		}
 	}
+	if n == 0 {
+		return
+	}
+	mut doomed_keys := []string{cap: n}
+	for key, sym in c.symbols {
+		if sym.scope == .local && sym.index >= index_limit {
+			doomed_keys << key.clone()
+		}
+	}
+	for key in doomed_keys {
+		c.undefine_var(key)
+	}
+	unsafe { doomed_keys.free() }
 }
 
 // reserve_addr_of_local reserves local `slot` for a `&ident`
