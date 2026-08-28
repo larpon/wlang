@@ -59,6 +59,7 @@ mut:
 	nested_fns          []FnDef               // named fns nested in bodies ($load/$code/local fns), in file scope
 	foreign_vars        map[string]ForeignVar // W ident -> extern C symbol info
 	foreign_types       map[string]bool       // type idents marked `@[foreign: <lib>]` (use the real C name, no typedef)
+	foreign_type_libs   map[string]string     // `@[foreign: <lib>]` type ident -> library ident
 	typedef_types       map[string]bool       // type idents marked `@[typedef]` (emit a C typedef from W fields, keep the C name)
 	clashing_type_names map[string]bool       // struct/union type names declared in more than one scope (same name, different module)
 	clash_c_names       map[string]string     // "<name>#<layout-sig>" -> scope C name (e.g. w_global_mem_Allocator)
@@ -177,10 +178,14 @@ fn (mut g Gen) run() CResult {
 				if stmt.attributes.has('foreign') {
 					g.foreign_types[stmt.ident] = true
 					for attribute in stmt.attributes {
-						if attribute.ident == w.c_attr_foreign {
-							if lib := ast.expr_literal_string(ai.expr(attribute.value)) {
-								g.used_foreign_libs[lib] = true
+						if attribute.ident == w.c_attr_foreign && attribute.value != ast.c_nothing {
+							av := ai.expr(attribute.value)
+							if av is ast.IdentExpr {
+								g.foreign_type_libs[stmt.ident] = av.value
+							} else if lib := ast.expr_literal_string(av) {
+								g.foreign_type_libs[stmt.ident] = lib
 							}
+							break
 						}
 					}
 				} else if stmt.attributes.has('typedef') {

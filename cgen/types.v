@@ -44,12 +44,19 @@ fn (mut g Gen) fixed_array_name(fa types.FixedArray) string {
 	return name
 }
 
-fn (g &Gen) type_c_name(ident string) string {
+fn (mut g Gen) type_c_name(ident string) string {
 	// `@[foreign]` and `@[typedef]` types keep their C name (no `w_` mangling)
 	if g.foreign_types[ident] || g.typedef_types[ident] {
+		g.mark_foreign_type_lib_used(ident)
 		return ident
 	}
 	return mangle(c_prefix_type, ident)
+}
+
+fn (mut g Gen) mark_foreign_type_lib_used(ident string) {
+	if lib := g.foreign_type_libs[ident] {
+		g.used_foreign_libs[lib] = true
+	}
 }
 
 fn (mut g Gen) collect_clashing_type_names() {
@@ -91,6 +98,7 @@ fn (mut g Gen) collect_clashing_type_names() {
 
 fn (mut g Gen) clash_safe_c_name(ident string, t types.Type) string {
 	if g.foreign_types[ident] || g.typedef_types[ident] {
+		g.mark_foreign_type_lib_used(ident)
 		return ident
 	}
 	if !g.clashing_type_names[ident] {
