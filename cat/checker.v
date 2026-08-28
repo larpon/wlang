@@ -573,9 +573,11 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 			c.check_expr(mut code_ast, expr.callee)
 			c.check_callee_callable(mut code_ast, expr)
 			c.fit_call_arg_literals(mut code_ast, expr)
-			c.check_call_arity(mut code_ast, expr)
-			c.check_call_arg_literals(mut code_ast, expr)
-			c.check_call_arg_types(mut code_ast, expr)
+			if fn_type := c.resolve_call_fn_type(code_ast, expr) {
+				c.check_call_arity(mut code_ast, expr, fn_type)
+				c.check_call_arg_literals(mut code_ast, expr, fn_type)
+				c.check_call_arg_types(mut code_ast, expr, fn_type)
+			}
 			for arg_id in expr.args {
 				c.check_no_amp_init(mut code_ast, arg_id, false)
 				c.check_expr(mut code_ast, arg_id)
@@ -1353,8 +1355,7 @@ fn (mut c Cat) check_callee_callable(mut code_ast ast.AST, expr ast.CallExpr) {
 }
 
 // check_call_arity checks call arguments
-fn (mut c Cat) check_call_arity(mut code_ast ast.AST, expr ast.CallExpr) {
-	fn_type := c.resolve_call_fn_type(code_ast, expr) or { return }
+fn (mut c Cat) check_call_arity(mut code_ast ast.AST, expr ast.CallExpr, fn_type types.FnType) {
 	key := ScopeKey.from_id(expr.scope_id)
 	mut min := fn_type.params.len
 	mut unlimited := false
@@ -1396,8 +1397,7 @@ fn (mut c Cat) check_call_arity(mut code_ast ast.AST, expr ast.CallExpr) {
 }
 
 // check_call_arg_literals appends a `.cat` error for call arguments that is a literal out of range for the parameter's type.
-fn (mut c Cat) check_call_arg_literals(mut code_ast ast.AST, expr ast.CallExpr) {
-	fn_type := c.resolve_call_fn_type(code_ast, expr) or { return }
+fn (mut c Cat) check_call_arg_literals(mut code_ast ast.AST, expr ast.CallExpr, fn_type types.FnType) {
 	scope_key := ScopeKey.from_id(expr.scope_id)
 	for arg_idx, arg_id in expr.args {
 		if arg_idx >= fn_type.params.len {
@@ -1409,8 +1409,7 @@ fn (mut c Cat) check_call_arg_literals(mut code_ast ast.AST, expr ast.CallExpr) 
 }
 
 // check_call_arg_types checks that scalar types of `expr` call arguments can promote to the parameter's type.
-fn (mut c Cat) check_call_arg_types(mut code_ast ast.AST, expr ast.CallExpr) {
-	fn_type := c.resolve_call_fn_type(code_ast, expr) or { return }
+fn (mut c Cat) check_call_arg_types(mut code_ast ast.AST, expr ast.CallExpr, fn_type types.FnType) {
 	scope_key := ScopeKey.from_id(expr.scope_id)
 	mut arg_idx := 0
 	if expr.is_receiver_injected {
