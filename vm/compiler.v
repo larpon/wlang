@@ -683,14 +683,11 @@ pub fn (mut c Compiler) remove_last_op() {
 	op_code := unsafe { bc.OpCode(c.fun.chunk.code[code_index]) }
 	// eprintln('removing "${op_code}"')
 	op_operands := bc.Chunk.instruction_operands(op_code)
-	mut delete := 1 + op_operands
-	for i := code_index + op_operands; i < c.fun.chunk.code.len; i-- {
-		c.fun.chunk.code.delete(i)
-		delete--
-		if delete <= 0 {
-			break
-		}
+	if code_index + 1 + op_operands >= c.fun.chunk.code.len {
+		c.fun.chunk.code.trim(code_index)
+		return
 	}
+	c.fun.chunk.code.delete_many(code_index, 1 + op_operands)
 }
 
 pub fn (mut c Compiler) emit_jump(op_code bc.OpCode) int {
