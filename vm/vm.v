@@ -367,27 +367,29 @@ fn (mut v VM) mark_global_written(index int) {
 	}
 }
 
-@[direct_array_access]
+@[direct_array_access; inline]
 pub fn (mut v VM) stack_push[T](raw T) {
 	value := v.memory().make_value(raw)
 	$if debug_stack ? {
 		eprintln('        | ${@FN} ${v.cur_instruction} : stack << ${value.debug()}')
 	}
 	if v.stack_ip >= c_stack_max {
-		v.error('(${@FILE_LINE}) ${@FN} stack overflow (>= ${c_stack_max}) while pushing "${value}"')
+		v.stack_push_overflow(value)
 		return
 	}
 	v.stack[v.stack_ip] = value
 	v.stack_ip++
 }
 
-@[direct_array_access]
+fn (mut v VM) stack_push_overflow(value bc.Value) {
+	v.error('(${@FILE_LINE}) VM.stack_push stack overflow (>= ${c_stack_max}) while pushing "${value}"')
+}
+
+@[direct_array_access; inline]
 pub fn (mut v VM) stack_pop() bc.Value {
 	v.stack_ip--
 	if v.stack_ip < 0 {
-		eprintln('stack pop out of range, returning Nil')
-		v.last_pop = bc.c_nil_value
-		return bc.c_nil_value
+		return v.stack_pop_underflow()
 	}
 	v.last_pop = v.stack[v.stack_ip]
 	$if debug_stack ? {
@@ -395,6 +397,12 @@ pub fn (mut v VM) stack_pop() bc.Value {
 			' ')}')
 	}
 	return v.last_pop
+}
+
+fn (mut v VM) stack_pop_underflow() bc.Value {
+	eprintln('stack pop out of range, returning Nil')
+	v.last_pop = bc.c_nil_value
+	return bc.c_nil_value
 }
 
 @[direct_array_access]

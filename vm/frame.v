@@ -26,7 +26,7 @@ struct AddrCell {
 	wtype w.Type
 }
 
-@[direct_array_access]
+@[direct_array_access; inline]
 fn (mut f Frame) read_byte() u8 {
 	$if debug_frame ? {
 		eprintln('> ${@FN} ip: ${f.ip}')
@@ -39,7 +39,12 @@ fn (mut f Frame) read_byte() u8 {
 	return b
 }
 
-@[direct_array_access]
+fn (f &Frame) missing_constant(constant_index int) bc.Value {
+	eprintln('frame failed getting constant at index ${constant_index} in function "${f.closure.fun.name}"')
+	return bc.c_nil_value
+}
+
+@[direct_array_access; inline]
 fn (mut f Frame) read_short() u16 {
 	$if debug_frame ? {
 		eprintln('> ${@FN} ip: ${f.ip}')
@@ -55,7 +60,7 @@ fn (mut f Frame) read_short() u16 {
 	return b
 }
 
-@[direct_array_access]
+@[direct_array_access; inline]
 fn (mut f Frame) read_u32() u32 {
 	$if debug_frame ? {
 		eprintln('> ${@FN} ip: ${f.ip}')
@@ -72,15 +77,16 @@ fn (mut f Frame) read_u32() u32 {
 	return b
 }
 
+@[direct_array_access; inline]
 fn (mut f Frame) read_constant() bc.Value {
 	$if debug_frame ? {
 		eprintln('> ${@FN} ip: ${f.ip}')
 	}
 	constant_index := int(f.read_u32())
-	constant_value := f.closure.fun.chunk.constants[constant_index] or {
-		eprintln('frame failed getting constant at index ${constant_index} in function "${f.closure.fun.name}"')
-		return bc.c_nil_value
+	if constant_index < 0 || constant_index >= f.closure.fun.chunk.constants.len {
+		return f.missing_constant(constant_index)
 	}
+	constant_value := f.closure.fun.chunk.constants[constant_index]
 	$if debug_frame ? {
 		eprintln('< ${@FN} ip: ${f.ip} constant_index: ${constant_index} constant_value "${constant_value.string()}"')
 	}
