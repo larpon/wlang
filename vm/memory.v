@@ -279,11 +279,10 @@ fn (mut m Memory) reclaim_unmarked() {
 				}
 			}
 		}
-		mut next_blocks := map[u64]bc.ValueType{}
-		mut freed_count := 0
+		// NOTE: ease V map memory operations a bit by deleting a "batch" of dead entries.
+		mut dead_addrs := []u64{}
 		for addr, kind in m.blocks {
 			if addr in m.marked {
-				next_blocks[addr] = kind
 				continue
 			}
 			d := inner_data(addr, kind)
@@ -292,13 +291,15 @@ fn (mut m Memory) reclaim_unmarked() {
 				unsafe { free(voidptr(d)) }
 			}
 			unsafe { free(voidptr(addr)) }
-			freed_count++
+			dead_addrs << addr
 		}
-		unsafe { m.blocks.free() }
-		m.blocks = next_blocks.move()
+		for addr in dead_addrs {
+			m.blocks.delete(addr)
+		}
 		$if vm_trace_gc ? {
-			eprintln('[gc] freed ${freed_count}, live ${m.blocks.len}')
+			eprintln('[gc] freed ${dead_addrs.len}, live ${m.blocks.len}')
 		}
+		unsafe { dead_addrs.free() }
 	}
 }
 
