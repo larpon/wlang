@@ -59,6 +59,7 @@ pub fn (b &Builder) clear() {
 
 // clone returns a copy of the builder's bytes (via `allocator`) as a NULL terminated W string.
 // NOTE: The returned string is independent of `b`
+@[shadow]
 pub fn (b &Builder) clone(allocator mem.Allocator) string {
 	// TODO: find a nice `if allocator { ... } else { context.@allocator ... }` scheme, apply everywhere...
 	// alloc :: __pick_allocator(allocator, context.@allocator)

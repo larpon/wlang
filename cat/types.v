@@ -773,10 +773,6 @@ fn (mut c Cat) check_alias_method_shadow(mut code_ast ast.AST, stmt ast.DeclStmt
 		wrapped_scope_id := c.facts.scope_id_of(unwrapped, scope_key) or { return false }
 		wrapped_scope := c.facts.find_scope(ScopeKey.from_id(wrapped_scope_id)) or { return false }
 		if _ := wrapped_scope.find(stmt.ident) {
-			// An alias of an array may define its own `clone` (e.g. `strings.Builder.clone` that return `string`)
-			if unwrapped is types.Array && stmt.ident in w.c_builtin_array_alias_overridable {
-				return false
-			}
 			if has_shadow_attr {
 				c.shadow_methods['${type_scope.name}.${receiver_ident}.${stmt.ident}'] = true
 				return false
