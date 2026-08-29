@@ -83,3 +83,73 @@ pub fn write_be_u64(b []u8, i int, v u64) {
 	write_be_u32(b, i, u32(v >> u64(32)))
 	write_be_u32(b, i + 4, u32(v & u64(0xFFFFFFFF)))
 }
+
+// read_le_u16_ptr returns the little endian `u16` at `i`.
+pub fn read_le_u16_ptr(p &u8, i int) u16 {
+	return u16(p[i]) | (u16(p[i + 1]) << u16(8))
+}
+
+// read_be_u16_ptr returns the big endian `u16` at `i`.
+pub fn read_be_u16_ptr(p &u8, i int) u16 {
+	return (u16(p[i]) << u16(8)) | u16(p[i + 1])
+}
+
+// read_le_u32_ptr returns the little endian `u32` at `i`.
+pub fn read_le_u32_ptr(p &u8, i int) u32 {
+	return u32(p[i]) | (u32(p[i + 1]) << u32(8)) | (u32(p[i + 2]) << u32(16)) | (u32(p[i + 3]) << u32(24))
+}
+
+// read_be_u32_ptr returns the big endian `u32` at `i`.
+pub fn read_be_u32_ptr(p &u8, i int) u32 {
+	return (u32(p[i]) << u32(24)) | (u32(p[i + 1]) << u32(16)) | (u32(p[i + 2]) << u32(8)) | u32(p[i + 3])
+}
+
+// read_le_u64_ptr returns the little endian `u64` at `i`.
+pub fn read_le_u64_ptr(p &u8, i int) u64 {
+	return u64(read_le_u32_ptr(p, i)) | (u64(read_le_u32_ptr(p, i + 4)) << u64(32))
+}
+
+// read_be_u64_ptr returns the big endian `u64` at `i`.
+pub fn read_be_u64_ptr(p &u8, i int) u64 {
+	return (u64(read_be_u32_ptr(p, i)) << u64(32)) | u64(read_be_u32_ptr(p, i + 4))
+}
+
+// write_le_u16_ptr writes `v` little endian at `i`.
+pub fn write_le_u16_ptr(p &u8, i int, v u16) {
+	p[i] = u8(v)
+	p[i + 1] = u8(v >> u16(8))
+}
+
+// write_be_u16_ptr writes `v` big endian at `i`.
+pub fn write_be_u16_ptr(p &u8, i int, v u16) {
+	p[i] = u8(v >> u16(8))
+	p[i + 1] = u8(v)
+}
+
+// write_le_u32_ptr writes `v` little endian at `i`.
+pub fn write_le_u32_ptr(p &u8, i int, v u32) {
+	p[i] = u8(v)
+	p[i + 1] = u8(v >> u32(8))
+	p[i + 2] = u8(v >> u32(16))
+	p[i + 3] = u8(v >> u32(24))
+}
+
+// write_be_u32_ptr writes `v` big endian at `i`.
+pub fn write_be_u32_ptr(p &u8, i int, v u32) {
+	p[i] = u8(v >> u32(24))
+	p[i + 1] = u8(v >> u32(16))
+	p[i + 2] = u8(v >> u32(8))
+	p[i + 3] = u8(v)
+}
+
+// write_le_u64_ptr writes `v` little endian at `i`.
+pub fn write_le_u64_ptr(p &u8, i int, v u64) {
+	write_le_u32_ptr(p, i, u32(v & u64(0xFFFFFFFF)))
+	write_le_u32_ptr(p, i + 4, u32(v >> u64(32)))
+}
+
+// write_be_u64_ptr writes `v` big endian at `i`.
+pub fn write_be_u64_ptr(p &u8, i int, v u64) {
+	write_be_u32_ptr(p, i, u32(v >> u64(32)))
+	write_be_u32_ptr(p, i + 4, u32(v & u64(0xFFFFFFFF)))
+}
