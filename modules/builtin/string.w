@@ -105,6 +105,124 @@ pub fn (s string) contains_u8(c u8) bool {
 	return s.index_u8(c) >= 0
 }
 
+// __index returns the position of the first character of the input string.
+// It will return `-1` if the input string can't be found.
+fn (s string) __index(p string) int {
+	if p.len > s.len || p.len == 0 {
+		return -1
+	}
+	pn :: int(p.len)
+	for i := 0; i <= int(s.len) - pn; i++ {
+		j := 0
+		for j < pn && s.str[i + j] == p.str[j] {
+			j = j + 1
+		}
+		if j == pn {
+			return i
+		}
+	}
+	return -1
+}
+
+// __index_last returns the position of the first character of the last occurrence of `p` in `s`.
+// It will return `-1` if `p` can't be found.
+fn (s string) __index_last(p string) int {
+	if p.len > s.len || p.len == 0 {
+		return -1
+	}
+	pn :: int(p.len)
+	for i := int(s.len) - pn; i >= 0; i-- {
+		j := 0
+		for j < pn && s.str[i + j] == p.str[j] {
+			j = j + 1
+		}
+		if j == pn {
+			return i
+		}
+	}
+	return -1
+}
+
+// index returns the position of the first character of the first occurrence of the `needle` string in `s`.
+// It will return `none` if the `needle` string can't be found in `s`.
+pub fn (s string) index(needle string) ?int {
+	idx :: s.__index(needle)
+	if idx == -1 {
+		return none
+	}
+	return idx
+}
+
+// last_index returns the position of the first character of the *last* occurrence of the `needle` string in `s`.
+// It will return `none` if the `needle` string can't be found in `s`.
+pub fn (s string) last_index(needle string) ?int {
+	idx :: s.__index_last(needle)
+	if idx == -1 {
+		return none
+	}
+	return idx
+}
+
+// contains returns `true` if the string contains `substr`.
+// See also: `string.index`
+pub fn (s string) contains(substr string) bool {
+	if substr.len == 0 {
+		return true
+	}
+	if substr.len == 1 {
+		return s.contains_u8(substr.str[0])
+	}
+	return s.__index(substr) != -1
+}
+
+// all_before returns the contents before `sub` in the string.
+// If the substring is not found, it returns the full input string.
+// Example: assert '23:34:45.234'.all_before('.') == '23:34:45'
+// Example: assert 'abcd'.all_before('.') == 'abcd'
+pub fn (s string) all_before(sub string, a mem.Allocator) string {
+	pos :: s.__index(sub)
+	if pos == -1 {
+		return s.clone(a)
+	}
+	return s.substr(0, pos, a)
+}
+
+// all_before_last returns the contents before the last occurrence of `sub` in the string.
+// If the substring is not found, it returns the full input string.
+// Example: assert '23:34:45.234'.all_before_last(':') == '23:34'
+// Example: assert 'abcd'.all_before_last('.') == 'abcd'
+pub fn (s string) all_before_last(sub string, a mem.Allocator) string {
+	pos :: s.__index_last(sub)
+	if pos == -1 {
+		return s.clone(a)
+	}
+	return s.substr(0, pos, a)
+}
+
+// all_after returns the contents after `sub` in the string.
+// If the substring is not found, it returns the full input string.
+// Example: assert '23:34:45.234'.all_after('.') == '234'
+// Example: assert 'abcd'.all_after('z') == 'abcd'
+pub fn (s string) all_after(sub string, a mem.Allocator) string {
+	pos :: s.__index(sub)
+	if pos == -1 {
+		return s.clone(a)
+	}
+	return s.substr(pos + int(sub.len), int(s.len), a)
+}
+
+// all_after_last returns the contents after the last occurrence of `sub` in the string.
+// If the substring is not found, it returns the full input string.
+// Example: assert '23:34:45.234'.all_after_last(':') == '45.234'
+// Example: assert 'abcd'.all_after_last('z') == 'abcd'
+pub fn (s string) all_after_last(sub string, a mem.Allocator) string {
+	pos :: s.__index_last(sub)
+	if pos == -1 {
+		return s.clone(a)
+	}
+	return s.substr(pos + int(sub.len), int(s.len), a)
+}
+
 // starts_with returns `true` if `s` begins with `prefix`.
 pub fn (s string) starts_with(prefix string) bool {
 	if prefix.len > s.len {
