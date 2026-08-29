@@ -485,6 +485,53 @@ fn __normalize_path(p &u8, plen int) int {
 	return w
 }
 
+// dir returns all but the last element of path, typically the path's directory.
+// After dropping the final element, trailing slashes are removed.
+// If the path is empty, dir returns ".". If the path consists entirely of separators,
+// dir returns a single separator.
+// The returned path does not end in a separator unless it is the root directory.
+pub fn dir(path string, a mem.Allocator) string {
+	if path == '' {
+		return '.'
+	}
+	detected_path_separator :: if path.contains('/') { '/' } else { '\\' }
+	pos :: path.last_index(detected_path_separator) or { return '.' }
+	if pos == 0 {
+		return detected_path_separator
+	}
+	return path.substr(0, pos, a)
+}
+
+// base returns the last element of path.
+// Trailing path separators are removed before extracting the last element.
+// If the path is empty, base returns ".". If the path consists entirely of separators, base returns a
+// single separator.
+pub fn base(path string, a mem.Allocator) string {
+	if path == '' {
+		return '.'
+	}
+	detected_path_separator :: if path.contains('/') { '/' } else { '\\' }
+	if path == detected_path_separator {
+		return detected_path_separator
+	}
+	if path.ends_with(detected_path_separator) {
+		path2 :: path.substr(0, int(path.len) - 1, a)
+		pos :: path2.last_index(detected_path_separator) or { return path2 }
+		res :: path2.substr(pos + 1, int(path2.len), a)
+		alloc :: __pick_allocator(a, context.@allocator)
+		alloc.free(path2.str)
+		return res
+	}
+	pos :: path.last_index(detected_path_separator) or { return path.clone(a) }
+	return path.substr(pos + 1, int(path.len), a)
+}
+
+// file_name returns all characters found after the last occurrence of `path_separator`, file extension included.
+pub fn file_name(path string, a mem.Allocator) string {
+	detected_path_separator :: if path.contains('/') { '/' } else { '\\' }
+	return path.all_after_last(detected_path_separator, a)
+}
+
 // join_path joins `base` and any number of `dirs` into a single path separated by the platform directory separator.
 // * separators on `base` are trimmed
 // * empty segments are ignored
