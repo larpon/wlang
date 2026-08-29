@@ -258,9 +258,9 @@ pub fn (n i64) hex(a mem.Allocator) string {
 	return u64(n).hex(a)
 }
 
-// str returns `char` as `string`.
+// str returns `char` as text, like `char` string interpolation.
 pub fn (c char) str(a mem.Allocator) string {
-	return __u64_to_str(u64(c), a)
+	return __rune_str(u32(c), a)
 }
 
 // hex returns `char` as `string`.

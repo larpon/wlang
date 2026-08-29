@@ -12,7 +12,8 @@ fn main() {
 	assert i64(2021).hex() == '7e5'
 	assert i64(-200).hex() == 'ffffffffffffff38'
 	c :char: `A`
-	assert c.str() == '65'
+	assert c.str() == 'A'
+	assert '${c}' == 'A'
 	assert c.hex() == '41'
 	assert char(`Z`).hex() == '5a'
 	assert char(` `).hex() == '20'
