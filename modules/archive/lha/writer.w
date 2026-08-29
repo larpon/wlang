@@ -1,5 +1,6 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
+$import encoding.binary
 $import io
 
 $import mem
@@ -215,18 +216,18 @@ fn (w &Writer) build_header(o &Out) !int {
 	wr_u8(p, 0, u8(base - 2))
 	wr_u8(p, 1, u8(0)) // checksum
 	mem.memcpy(p + 2, o.method.id().str, isize(c_method_len))
-	wr_u32(p, 7, u32(o.csize + o.ext_total))
-	wr_u32(p, 11, u32(o.usize))
-	wr_u16(p, 15, dos.time_from_unix(o.mtime))
-	wr_u16(p, 17, dos.date_from_unix(o.mtime))
+	binary.write_le_u32_ptr(p, 7, u32(o.csize + o.ext_total))
+	binary.write_le_u32_ptr(p, 11, u32(o.usize))
+	binary.write_le_u16_ptr(p, 15, dos.time_from_unix(o.mtime))
+	binary.write_le_u16_ptr(p, 17, dos.date_from_unix(o.mtime))
 	wr_u8(p, 19, o.attribute)
 	wr_u8(p, 20, u8(o.level))
 	wr_u8(p, 21, u8(nlen))
 	w.put_name(22, o.name, nlen)
-	wr_u16(p, 22 + nlen, o.crc)
+	binary.write_le_u16_ptr(p, 22 + nlen, o.crc)
 	wr_u8(p, 24 + nlen, o.os_id)
 	if o.level == 1 {
-		wr_u16(p, 25 + nlen, u16(0)) // no extended headers
+		binary.write_le_u16_ptr(p, 25 + nlen, u16(0)) // no extended headers
 	}
 	wr_u8(p, 1, header_checksum(p + 2, base - 2))
 	return base
@@ -236,24 +237,24 @@ fn (w &Writer) build_header_level2(o &Out, nlen int, clen int) !int {
 	p :: w.hdr
 	dlen :: split_dir(o.name)
 	blen :: nlen - dlen
-	wr_u16(p, 0, u16(0)) // header size
+	binary.write_le_u16_ptr(p, 0, u16(0)) // header size
 	mem.memcpy(p + 2, o.method.id().str, isize(c_method_len))
-	wr_u32(p, 7, u32(o.csize))
-	wr_u32(p, 11, u32(o.usize))
-	wr_u32(p, 15, u32(o.mtime))
+	binary.write_le_u32_ptr(p, 7, u32(o.csize))
+	binary.write_le_u32_ptr(p, 11, u32(o.usize))
+	binary.write_le_u32_ptr(p, 15, u32(o.mtime))
 	wr_u8(p, 19, o.attribute)
 	wr_u8(p, 20, u8(2))
-	wr_u16(p, 21, o.crc)
+	binary.write_le_u16_ptr(p, 21, o.crc)
 	wr_u8(p, 23, o.os_id)
 
 	at := c_level2_first_ext
-	wr_u16(p, at, u16(5))
+	binary.write_le_u16_ptr(p, at, u16(5))
 	wr_u8(p, at + 2, c_ext_common)
 	crc_at :: at + 3
-	wr_u16(p, crc_at, u16(0))
+	binary.write_le_u16_ptr(p, crc_at, u16(0))
 	at = at + 5
 
-	wr_u16(p, at, u16(blen + 3))
+	binary.write_le_u16_ptr(p, at, u16(blen + 3))
 	wr_u8(p, at + 2, c_ext_filename)
 	w.put_name(at + 3, string{
 		str: o.name.str + dlen
@@ -262,24 +263,24 @@ fn (w &Writer) build_header_level2(o &Out, nlen int, clen int) !int {
 	at = at + blen + 3
 
 	if dlen > 0 {
-		wr_u16(p, at, u16(dlen + 3))
+		binary.write_le_u16_ptr(p, at, u16(dlen + 3))
 		wr_u8(p, at + 2, c_ext_dirname)
 		w.put_name(at + 3, o.name, dlen)
 		at = at + dlen + 3
 	}
 	if clen > 0 {
-		wr_u16(p, at, u16(clen + 3))
+		binary.write_le_u16_ptr(p, at, u16(clen + 3))
 		wr_u8(p, at + 2, c_ext_comment)
 		mem.memcpy(p + (at + 3), o.comment.str, isize(clen))
 		at = at + clen + 3
 	}
 	if o.unix_mode != u16(0) {
-		wr_u16(p, at, u16(5))
+		binary.write_le_u16_ptr(p, at, u16(5))
 		wr_u8(p, at + 2, c_ext_unix_perm)
-		wr_u16(p, at + 3, o.unix_mode)
+		binary.write_le_u16_ptr(p, at + 3, o.unix_mode)
 		at = at + 5
 	}
-	wr_u16(p, at, u16(0)) // end of extended headers
+	binary.write_le_u16_ptr(p, at, u16(0)) // end of extended headers
 	at = at + 2
 
 	// level 2 headers must not start with zero byte
@@ -290,8 +291,8 @@ fn (w &Writer) build_header_level2(o &Out, nlen int, clen int) !int {
 	if at > c_max_header_size {
 		return error('lha: header for "${o.name}" is ${at} bytes which is more than header level 2 can contain'@error, code: c_err_unsupported)
 	}
-	wr_u16(p, 0, u16(at))
-	wr_u16(p, crc_at, crc.crc16(p, at))
+	binary.write_le_u16_ptr(p, 0, u16(at))
+	binary.write_le_u16_ptr(p, crc_at, crc.crc16(p, at))
 	return at
 }
 

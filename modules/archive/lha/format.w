@@ -290,44 +290,9 @@ pub fn method_from_id(p &u8) Method {
 //
 // LHA is little endian, except for the bit stream *inside* a compressed member...
 
-// rd_u16 reads a little endian `u16` at `i`.
-fn rd_u16(p &u8, i int) u16 {
-	return u16(p[i]) | (u16(p[i + 1]) << u16(8))
-}
-
-// rd_u32 reads a little endian `u32` at `i`.
-fn rd_u32(p &u8, i int) u32 {
-	return u32(p[i]) | (u32(p[i + 1]) << u32(8)) | (u32(p[i + 2]) << u32(16)) | (u32(p[i + 3]) << u32(24))
-}
-
-// rd_u64 reads a little endian `u64` at `i`.
-fn rd_u64(p &u8, i int) u64 {
-	return u64(rd_u32(p, i)) | (u64(rd_u32(p, i + 4)) << u64(32))
-}
-
 // wr_u8 writes the byte `v` at `i`.
 fn wr_u8(p &u8, i int, v u8) {
 	p[i] = v
-}
-
-// wr_u16 writes `v` little endian at `i`.
-fn wr_u16(p &u8, i int, v u16) {
-	p[i] = u8(v)
-	p[i + 1] = u8(v >> u16(8))
-}
-
-// wr_u32 writes `v` little endian at `i`.
-fn wr_u32(p &u8, i int, v u32) {
-	p[i] = u8(v)
-	p[i + 1] = u8(v >> u32(8))
-	p[i + 2] = u8(v >> u32(16))
-	p[i + 3] = u8(v >> u32(24))
-}
-
-// wr_u64 writes `v` little endian at `i`.
-fn wr_u64(p &u8, i int, v u64) {
-	wr_u32(p, i, u32(v & u64(0xFFFFFFFF)))
-	wr_u32(p, i + 4, u32(v >> u64(32)))
 }
 
 // header_checksum returns level 0/1 checksum(s).

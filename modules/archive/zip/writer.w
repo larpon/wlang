@@ -1,5 +1,6 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
+$import encoding.binary
 $import io
 
 $import mem
@@ -286,24 +287,24 @@ pub fn (w &Writer) add_reader(name string, src &io.Reader, at u64, len u64, eo E
 	// local file header, with placeholder CRC and sizes.
 	p :: w.hdr
 	extra_len := if local_z64 { c_extra_header_size + 16 } else { 0 }
-	wr_u32(p, 0, c_sig_local)
-	wr_u16(p, 4, needed)
-	wr_u16(p, 6, flags)
-	wr_u16(p, 8, method)
-	wr_u16(p, 10, eo.dos_time)
-	wr_u16(p, 12, eo.dos_date)
-	wr_u32(p, 14, u32(0)) // CRC-32, patched below
-	wr_u32(p, 18, if local_z64 { c_u32_max } else { u32(0) }) // compressed size
-	wr_u32(p, 22, if local_z64 { c_u32_max } else { u32(0) }) // uncompressed size
-	wr_u16(p, 26, u16(nlen))
-	wr_u16(p, 28, u16(extra_len))
+	binary.write_le_u32_ptr(p, 0, c_sig_local)
+	binary.write_le_u16_ptr(p, 4, needed)
+	binary.write_le_u16_ptr(p, 6, flags)
+	binary.write_le_u16_ptr(p, 8, method)
+	binary.write_le_u16_ptr(p, 10, eo.dos_time)
+	binary.write_le_u16_ptr(p, 12, eo.dos_date)
+	binary.write_le_u32_ptr(p, 14, u32(0)) // CRC-32, patched below
+	binary.write_le_u32_ptr(p, 18, if local_z64 { c_u32_max } else { u32(0) }) // compressed size
+	binary.write_le_u32_ptr(p, 22, if local_z64 { c_u32_max } else { u32(0) }) // uncompressed size
+	binary.write_le_u16_ptr(p, 26, u16(nlen))
+	binary.write_le_u16_ptr(p, 28, u16(extra_len))
 	mem.memcpy(p + c_local_header_size, name.str, isize(nlen))
 	if local_z64 {
 		x :: c_local_header_size + nlen
-		wr_u16(p, x, c_extra_zip64)
-		wr_u16(p, x + 2, u16(16))
-		wr_u64(p, x + 4, u64(0)) // original size, patched below
-		wr_u64(p, x + 12, u64(0)) // compressed size, patched below
+		binary.write_le_u16_ptr(p, x, c_extra_zip64)
+		binary.write_le_u16_ptr(p, x + 2, u16(16))
+		binary.write_le_u64_ptr(p, x + 4, u64(0)) // original size, patched below
+		binary.write_le_u64_ptr(p, x + 12, u64(0)) // compressed size, patched below
 	}
 	w.dst.write(p, c_local_header_size + nlen + extra_len)!
 
@@ -328,21 +329,21 @@ pub fn (w &Writer) add_reader(name string, src &io.Reader, at u64, len u64, eo E
 			sum = w.copy_stored(src, at, len, name, index)!
 			csize = len
 			method = u16(0)
-			wr_u16(p, 8, method)
+			binary.write_le_u16_ptr(p, 8, method)
 			w.dst.write_at(offset + u64(8), p + 8, 2)!
 		}
 	}
 
 	// patch the local header (real values should be known at this point)
-	wr_u32(p, 0, sum)
+	binary.write_le_u32_ptr(p, 0, sum)
 	w.dst.write_at(offset + u64(14), p, 4)!
 	if local_z64 {
-		wr_u64(p, 0, len)
-		wr_u64(p, 8, csize)
+		binary.write_le_u64_ptr(p, 0, len)
+		binary.write_le_u64_ptr(p, 8, csize)
 		w.dst.write_at(offset + u64(c_local_header_size + nlen + c_extra_header_size), p, 16)!
 	} else {
-		wr_u32(p, 0, u32(csize))
-		wr_u32(p, 4, u32(len))
+		binary.write_le_u32_ptr(p, 0, u32(csize))
+		binary.write_le_u32_ptr(p, 4, u32(len))
 		w.dst.write_at(offset + u64(18), p, 8)!
 	}
 
@@ -465,39 +466,39 @@ fn (w &Writer) write_central(e CdEntry) !int {
 		}
 	}
 
-	wr_u32(p, 0, c_sig_central)
-	wr_u16(p, 4, e.made_by)
-	wr_u16(p, 6, if xlen > 0 { c_version_zip64 } else { e.needed })
-	wr_u16(p, 8, e.flags)
-	wr_u16(p, 10, e.method)
-	wr_u16(p, 12, e.dos_time)
-	wr_u16(p, 14, e.dos_date)
-	wr_u32(p, 16, e.crc)
-	wr_u32(p, 20, if need_csize { c_u32_max } else { u32(e.csize) })
-	wr_u32(p, 24, if need_usize { c_u32_max } else { u32(e.usize) })
-	wr_u16(p, 28, u16(nlen))
-	wr_u16(p, 30, u16(xlen))
-	wr_u16(p, 32, u16(clen))
-	wr_u16(p, 34, u16(0)) // disk number start
-	wr_u16(p, 36, u16(0)) // internal attributes
-	wr_u32(p, 38, e.external)
-	wr_u32(p, 42, if need_off { c_u32_max } else { u32(e.offset) })
+	binary.write_le_u32_ptr(p, 0, c_sig_central)
+	binary.write_le_u16_ptr(p, 4, e.made_by)
+	binary.write_le_u16_ptr(p, 6, if xlen > 0 { c_version_zip64 } else { e.needed })
+	binary.write_le_u16_ptr(p, 8, e.flags)
+	binary.write_le_u16_ptr(p, 10, e.method)
+	binary.write_le_u16_ptr(p, 12, e.dos_time)
+	binary.write_le_u16_ptr(p, 14, e.dos_date)
+	binary.write_le_u32_ptr(p, 16, e.crc)
+	binary.write_le_u32_ptr(p, 20, if need_csize { c_u32_max } else { u32(e.csize) })
+	binary.write_le_u32_ptr(p, 24, if need_usize { c_u32_max } else { u32(e.usize) })
+	binary.write_le_u16_ptr(p, 28, u16(nlen))
+	binary.write_le_u16_ptr(p, 30, u16(xlen))
+	binary.write_le_u16_ptr(p, 32, u16(clen))
+	binary.write_le_u16_ptr(p, 34, u16(0)) // disk number start
+	binary.write_le_u16_ptr(p, 36, u16(0)) // internal attributes
+	binary.write_le_u32_ptr(p, 38, e.external)
+	binary.write_le_u32_ptr(p, 42, if need_off { c_u32_max } else { u32(e.offset) })
 	mem.memcpy(p + c_central_header_size, e.name.str, isize(nlen))
 	at := c_central_header_size + nlen
 	if xlen > 0 {
-		wr_u16(p, at, c_extra_zip64)
-		wr_u16(p, at + 2, u16(xlen - c_extra_header_size))
+		binary.write_le_u16_ptr(p, at, c_extra_zip64)
+		binary.write_le_u16_ptr(p, at + 2, u16(xlen - c_extra_header_size))
 		o := at + c_extra_header_size
 		if need_usize {
-			wr_u64(p, o, e.usize)
+			binary.write_le_u64_ptr(p, o, e.usize)
 			o = o + 8
 		}
 		if need_csize {
-			wr_u64(p, o, e.csize)
+			binary.write_le_u64_ptr(p, o, e.csize)
 			o = o + 8
 		}
 		if need_off {
-			wr_u64(p, o, e.offset)
+			binary.write_le_u64_ptr(p, o, e.offset)
 		}
 		at = at + xlen
 	}
@@ -552,35 +553,35 @@ pub fn (w &Writer) finish() !u64 {
 	p :: w.hdr
 	if need_z64 {
 		// ZIP64 end-of-central directory record + the locator
-		wr_u32(p, 0, c_sig_zip64_eocd)
-		wr_u64(p, 4, u64(c_zip64_eocd_size - 12)) // size of the rest of this record
-		wr_u16(p, 12, c_made_by_unix | c_version_zip64)
-		wr_u16(p, 14, c_version_zip64)
-		wr_u32(p, 16, u32(0)) // this disk
-		wr_u32(p, 20, u32(0)) // disk with the central directory
-		wr_u64(p, 24, count) // entries on this disk
-		wr_u64(p, 32, count) // entries in total
-		wr_u64(p, 40, cd_size)
-		wr_u64(p, 48, cd_at)
+		binary.write_le_u32_ptr(p, 0, c_sig_zip64_eocd)
+		binary.write_le_u64_ptr(p, 4, u64(c_zip64_eocd_size - 12)) // size of the rest of this record
+		binary.write_le_u16_ptr(p, 12, c_made_by_unix | c_version_zip64)
+		binary.write_le_u16_ptr(p, 14, c_version_zip64)
+		binary.write_le_u32_ptr(p, 16, u32(0)) // this disk
+		binary.write_le_u32_ptr(p, 20, u32(0)) // disk with the central directory
+		binary.write_le_u64_ptr(p, 24, count) // entries on this disk
+		binary.write_le_u64_ptr(p, 32, count) // entries in total
+		binary.write_le_u64_ptr(p, 40, cd_size)
+		binary.write_le_u64_ptr(p, 48, cd_at)
 		w.dst.write(p, c_zip64_eocd_size)!
 
 		z64_at :: cd_at + cd_size
-		wr_u32(p, 0, c_sig_zip64_locator)
-		wr_u32(p, 4, u32(0)) // disk with the ZIP64 end-of-central directory
-		wr_u64(p, 8, z64_at)
-		wr_u32(p, 16, u32(1)) // total number of disks
+		binary.write_le_u32_ptr(p, 0, c_sig_zip64_locator)
+		binary.write_le_u32_ptr(p, 4, u32(0)) // disk with the ZIP64 end-of-central directory
+		binary.write_le_u64_ptr(p, 8, z64_at)
+		binary.write_le_u32_ptr(p, 16, u32(1)) // total number of disks
 		w.dst.write(p, c_zip64_locator_size)!
 	}
 
 	clen :: int(w.comment.len)
-	wr_u32(p, 0, c_sig_eocd)
-	wr_u16(p, 4, u16(0))
-	wr_u16(p, 6, u16(0))
-	wr_u16(p, 8, if count > u64(c_u16_max) { c_u16_max } else { u16(count) })
-	wr_u16(p, 10, if count > u64(c_u16_max) { c_u16_max } else { u16(count) })
-	wr_u32(p, 12, if cd_size >= c_zip64_threshold { c_u32_max } else { u32(cd_size) })
-	wr_u32(p, 16, if cd_at >= c_zip64_threshold { c_u32_max } else { u32(cd_at) })
-	wr_u16(p, 20, u16(clen))
+	binary.write_le_u32_ptr(p, 0, c_sig_eocd)
+	binary.write_le_u16_ptr(p, 4, u16(0))
+	binary.write_le_u16_ptr(p, 6, u16(0))
+	binary.write_le_u16_ptr(p, 8, if count > u64(c_u16_max) { c_u16_max } else { u16(count) })
+	binary.write_le_u16_ptr(p, 10, if count > u64(c_u16_max) { c_u16_max } else { u16(count) })
+	binary.write_le_u32_ptr(p, 12, if cd_size >= c_zip64_threshold { c_u32_max } else { u32(cd_size) })
+	binary.write_le_u32_ptr(p, 16, if cd_at >= c_zip64_threshold { c_u32_max } else { u32(cd_at) })
+	binary.write_le_u16_ptr(p, 20, u16(clen))
 	if clen > 0 {
 		mem.memcpy(p + c_eocd_size, w.comment.str, isize(clen))
 	}

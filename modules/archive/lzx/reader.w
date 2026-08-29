@@ -1,5 +1,6 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
+$import encoding.binary
 $import io
 
 $import mem
@@ -131,7 +132,7 @@ fn (r &Reader) read_headers() ! {
 			r.src.read_at(var_at, p + c_entry_header_size, nlen + clen)!
 		}
 
-		stored_crc :: rd_u32(p, 26)
+		stored_crc :: binary.read_le_u32_ptr(p, 26)
 		if r.opts.verify_names {
 			// The header carries a CRC-32 of itself, computed with that field zeroed
 			for k in 26..30 {
@@ -143,8 +144,8 @@ fn (r &Reader) read_headers() ! {
 			}
 		}
 
-		unpacked :: u64(rd_u32(p, 2))
-		packed :: u64(rd_u32(p, 6))
+		unpacked :: u64(binary.read_le_u32_ptr(p, 2))
+		packed :: u64(binary.read_le_u32_ptr(p, 6))
 		method :: method_from_id(p[11])
 		merged :: (p[12] & c_flag_merged) != u8(0)
 		e := Entry{
@@ -159,9 +160,9 @@ fn (r &Reader) read_headers() ! {
 			compressed_size:   packed
 			data_offset:       var_at + u64(nlen + clen)
 			header_offset:     at
-			crc:               rd_u32(p, 22)
+			crc:               binary.read_le_u32_ptr(p, 22)
 			header_crc:        stored_crc
-			mtime:             unix_from_lzx_date(rd_u32_be(p, 18))
+			mtime:             unix_from_lzx_date(binary.read_be_u32_ptr(p, 18))
 			attributes:        p[0]
 			is_merged:         merged
 			group:             group

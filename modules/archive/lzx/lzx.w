@@ -194,21 +194,6 @@ fn (o &Options) chunk() int {
 //
 // LZX stores its sizes little endian, only packed time stamp is big endian
 
-// rd_u16 reads a little endian `u16` at `i`.
-fn rd_u16(p &u8, i int) u16 {
-	return u16(p[i]) | (u16(p[i + 1]) << u16(8))
-}
-
-// rd_u32 reads a little endian `u32` at `i`.
-fn rd_u32(p &u8, i int) u32 {
-	return u32(p[i]) | (u32(p[i + 1]) << u32(8)) | (u32(p[i + 2]) << u32(16)) | (u32(p[i + 3]) << u32(24))
-}
-
-// rd_u32_be reads a big endian `u32` at `i`.
-fn rd_u32_be(p &u8, i int) u32 {
-	return (u32(p[i]) << u32(24)) | (u32(p[i + 1]) << u32(16)) | (u32(p[i + 2]) << u32(8)) | u32(p[i + 3])
-}
-
 // unix_from_lzx_date returns the UTC Unix timestamp of a packed LZX time stamp.
 pub fn unix_from_lzx_date(t u32) i64 {
 	year :: int((t >> u32(17)) & u32(63)) + 1970

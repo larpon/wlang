@@ -1,5 +1,6 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
+$import encoding.binary
 $import io
 
 $import mem
@@ -82,8 +83,8 @@ fn (r &Reader) read_eocd() ! {
 	found := -1
 	i := int(want) - c_eocd_size
 	for i >= 0 {
-		if rd_u32(buf, i) == c_sig_eocd {
-			clen :: int(rd_u16(buf, i + 20))
+		if binary.read_le_u32_ptr(buf, i) == c_sig_eocd {
+			clen :: int(binary.read_le_u16_ptr(buf, i + 20))
 			if i + c_eocd_size + clen == int(want) {
 				found = i
 				break
@@ -96,12 +97,12 @@ fn (r &Reader) read_eocd() ! {
 	}
 	eocd_at :: start + u64(found)
 
-	disk :: rd_u16(buf, found + 4)
-	cd_disk :: rd_u16(buf, found + 6)
-	mut_count := u64(rd_u16(buf, found + 10))
-	mut_size := u64(rd_u32(buf, found + 12))
-	mut_offset := u64(rd_u32(buf, found + 16))
-	clen :: int(rd_u16(buf, found + 20))
+	disk :: binary.read_le_u16_ptr(buf, found + 4)
+	cd_disk :: binary.read_le_u16_ptr(buf, found + 6)
+	mut_count := u64(binary.read_le_u16_ptr(buf, found + 10))
+	mut_size := u64(binary.read_le_u32_ptr(buf, found + 12))
+	mut_offset := u64(binary.read_le_u32_ptr(buf, found + 16))
+	clen :: int(binary.read_le_u16_ptr(buf, found + 20))
 	if clen > 0 {
 		r.comment = str_from(buf + (found + c_eocd_size), clen, r.allocator)
 	} else {
@@ -115,8 +116,8 @@ fn (r &Reader) read_eocd() ! {
 		loc_at :: eocd_at - u64(c_zip64_locator_size)
 		if loc_at >= start {
 			lo :: int(loc_at - start)
-			if rd_u32(buf, lo) == c_sig_zip64_locator {
-				z64_at :: rd_u64(buf, lo + 8)
+			if binary.read_le_u32_ptr(buf, lo) == c_sig_zip64_locator {
+				z64_at :: binary.read_le_u64_ptr(buf, lo + 8)
 				if z64_at + u64(c_zip64_eocd_size) <= total {
 					z := &u8(r.allocator.alloc(u64(c_zip64_eocd_size)))
 					if z == nil {
@@ -126,10 +127,10 @@ fn (r &Reader) read_eocd() ! {
 						r.allocator.free(z)
 						return err
 					}
-					if rd_u32(z, 0) == c_sig_zip64_eocd {
-						mut_count = rd_u64(z, 32)
-						mut_size = rd_u64(z, 40)
-						mut_offset = rd_u64(z, 48)
+					if binary.read_le_u32_ptr(z, 0) == c_sig_zip64_eocd {
+						mut_count = binary.read_le_u64_ptr(z, 32)
+						mut_size = binary.read_le_u64_ptr(z, 40)
+						mut_offset = binary.read_le_u64_ptr(z, 48)
 						r.zip64 = true
 						trailer_at = z64_at
 					}
@@ -194,8 +195,8 @@ fn (r &Reader) ensure_scratch(n int) !&u8 {
 fn parse_zip64_extra(p &u8, n int, need_usize bool, need_csize bool, need_off bool, need_disk bool, e &Entry) bool {
 	at := 0
 	for at + c_extra_header_size <= n {
-		id :: rd_u16(p, at)
-		size :: int(rd_u16(p, at + 2))
+		id :: binary.read_le_u16_ptr(p, at)
+		size :: int(binary.read_le_u16_ptr(p, at + 2))
 		body :: at + c_extra_header_size
 		if body + size > n {
 			return false
@@ -206,28 +207,28 @@ fn parse_zip64_extra(p &u8, n int, need_usize bool, need_csize bool, need_off bo
 				if o + 8 > body + size {
 					return false
 				}
-				e.uncompressed_size = rd_u64(p, o)
+				e.uncompressed_size = binary.read_le_u64_ptr(p, o)
 				o = o + 8
 			}
 			if need_csize {
 				if o + 8 > body + size {
 					return false
 				}
-				e.compressed_size = rd_u64(p, o)
+				e.compressed_size = binary.read_le_u64_ptr(p, o)
 				o = o + 8
 			}
 			if need_off {
 				if o + 8 > body + size {
 					return false
 				}
-				e.local_offset = rd_u64(p, o)
+				e.local_offset = binary.read_le_u64_ptr(p, o)
 				o = o + 8
 			}
 			if need_disk {
 				if o + 4 > body + size {
 					return false
 				}
-				e.disk_start = rd_u32(p, o)
+				e.disk_start = binary.read_le_u32_ptr(p, o)
 			}
 			return true
 		}
@@ -249,12 +250,12 @@ fn (r &Reader) read_central() ! {
 	index := 0
 	for at + u64(c_central_header_size) <= end {
 		r.src.read_at(at, fixed, c_central_header_size)!
-		if rd_u32(fixed, 0) != c_sig_central {
+		if binary.read_le_u32_ptr(fixed, 0) != c_sig_central {
 			return error('zip: bad central directory signature for entry ${index} at offset ${at}'@error)
 		}
-		nlen :: int(rd_u16(fixed, 28))
-		xlen :: int(rd_u16(fixed, 30))
-		clen :: int(rd_u16(fixed, 32))
+		nlen :: int(binary.read_le_u16_ptr(fixed, 28))
+		xlen :: int(binary.read_le_u16_ptr(fixed, 30))
+		clen :: int(binary.read_le_u16_ptr(fixed, 32))
 		varlen :: nlen + xlen + clen
 		if at + u64(c_central_header_size + varlen) > end {
 			return error('zip: central directory entry ${index} runs past the end of the directory'@error)
@@ -268,12 +269,12 @@ fn (r &Reader) read_central() ! {
 			r.src.read_at(at + u64(c_central_header_size), vbuf, varlen)!
 		}
 
-		flags :: rd_u16(fixed, 8)
-		usize32 :: rd_u32(fixed, 24)
-		csize32 :: rd_u32(fixed, 20)
-		off32 :: rd_u32(fixed, 42)
-		disk16 :: rd_u16(fixed, 34)
-		attrs :: rd_u32(fixed, 38)
+		flags :: binary.read_le_u16_ptr(fixed, 8)
+		usize32 :: binary.read_le_u32_ptr(fixed, 24)
+		csize32 :: binary.read_le_u32_ptr(fixed, 20)
+		off32 :: binary.read_le_u32_ptr(fixed, 42)
+		disk16 :: binary.read_le_u16_ptr(fixed, 34)
+		attrs :: binary.read_le_u32_ptr(fixed, 38)
 		name :: str_from(vbuf, nlen, r.allocator)
 		comment := if clen > 0 {
 			str_from(vbuf + (nlen + xlen), clen, r.allocator)
@@ -284,18 +285,18 @@ fn (r &Reader) read_central() ! {
 		e := Entry{
 			name:              name
 			comment:           comment
-			method:            rd_u16(fixed, 10)
+			method:            binary.read_le_u16_ptr(fixed, 10)
 			flags:             flags
-			crc32:             rd_u32(fixed, 16)
+			crc32:             binary.read_le_u32_ptr(fixed, 16)
 			compressed_size:   u64(csize32)
 			uncompressed_size: u64(usize32)
 			local_offset:      u64(off32)
-			dos_time:          rd_u16(fixed, 12)
-			dos_date:          rd_u16(fixed, 14)
-			internal_attrs:    rd_u16(fixed, 36)
+			dos_time:          binary.read_le_u16_ptr(fixed, 12)
+			dos_date:          binary.read_le_u16_ptr(fixed, 14)
+			internal_attrs:    binary.read_le_u16_ptr(fixed, 36)
 			external_attrs:    attrs
-			version_made_by:   rd_u16(fixed, 4)
-			version_needed:    rd_u16(fixed, 6)
+			version_made_by:   binary.read_le_u16_ptr(fixed, 4)
+			version_needed:    binary.read_le_u16_ptr(fixed, 6)
 			disk_start:        u32(disk16)
 			is_dir:            false
 			is_utf8:           (flags & c_flag_utf8) != u16(0)

@@ -1,5 +1,6 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
+$import encoding.binary
 $import io
 
 $import mem
@@ -159,7 +160,7 @@ fn (r &Reader) set_dir(p &u8, n int) {
 fn (r &Reader) apply_ext(typ u8, p &u8, n int, e &Entry) {
 	if typ == c_ext_common {
 		if n >= 2 {
-			e.header_crc = rd_u16(p, 0)
+			e.header_crc = binary.read_le_u16_ptr(p, 0)
 			e.has_header_crc = true
 		}
 		return
@@ -181,39 +182,39 @@ fn (r &Reader) apply_ext(typ u8, p &u8, n int, e &Entry) {
 	}
 	if typ == c_ext_dos_attr {
 		if n >= 2 {
-			e.attribute = u8(rd_u16(p, 0))
+			e.attribute = u8(binary.read_le_u16_ptr(p, 0))
 		}
 		return
 	}
 	if typ == c_ext_windows_time {
 		if n >= 16 && e.header_level < u8(2) {
-			e.mtime = time.unix_from_filetime(rd_u64(p, 8))
+			e.mtime = time.unix_from_filetime(binary.read_le_u64_ptr(p, 8))
 		}
 		return
 	}
 	if typ == c_ext_size {
 		if n >= 16 {
-			e.compressed_size = rd_u64(p, 0)
-			e.uncompressed_size = rd_u64(p, 8)
+			e.compressed_size = binary.read_le_u64_ptr(p, 0)
+			e.uncompressed_size = binary.read_le_u64_ptr(p, 8)
 		}
 		return
 	}
 	if typ == c_ext_unix_perm {
 		if n >= 2 {
-			e.unix_mode = rd_u16(p, 0)
+			e.unix_mode = binary.read_le_u16_ptr(p, 0)
 		}
 		return
 	}
 	if typ == c_ext_unix_gid_uid {
 		if n >= 4 {
-			e.unix_gid = rd_u16(p, 0)
-			e.unix_uid = rd_u16(p, 2)
+			e.unix_gid = binary.read_le_u16_ptr(p, 0)
+			e.unix_uid = binary.read_le_u16_ptr(p, 2)
 		}
 		return
 	}
 	if typ == c_ext_unix_mtime {
 		if n >= 4 {
-			e.mtime = i64(rd_u32(p, 0))
+			e.mtime = i64(binary.read_le_u32_ptr(p, 0))
 		}
 		return
 	}
@@ -241,9 +242,9 @@ fn (r &Reader) read_ext_chain(at u64, size int, size_len int, e &Entry) !u64 {
 		whole = whole + u64(next)
 		pos = pos + u64(next)
 		next = if size_len == 2 {
-			int(rd_u16(r.ext, next - 2))
+			int(binary.read_le_u16_ptr(r.ext, next - 2))
 		} else {
-			int(rd_u32(r.ext, next - 4))
+			int(binary.read_le_u32_ptr(r.ext, next - 4))
 		}
 		seen++
 		if seen > c_max_ext_headers {
@@ -344,8 +345,8 @@ fn (r &Reader) read_headers() ! {
 
 fn (r &Reader) read_common(e &Entry) {
 	e.method = method_from_id(r.hdr + 2)
-	e.compressed_size = u64(rd_u32(r.hdr, 7))
-	e.uncompressed_size = u64(rd_u32(r.hdr, 11))
+	e.compressed_size = u64(binary.read_le_u32_ptr(r.hdr, 7))
+	e.uncompressed_size = u64(binary.read_le_u32_ptr(r.hdr, 11))
 	e.attribute = r.hdr[19]
 }
 
@@ -361,8 +362,8 @@ fn (r &Reader) read_header_level01(at u64, level int, e &Entry) !u64 {
 		return error('lha: level ${level} header at offset ${at} failed checksum test (got ${sum}, expected ${r.hdr[1]})'@error, code: c_err_checksum)
 	}
 	r.read_common(e)
-	e.dos_time = rd_u16(r.hdr, 15)
-	e.dos_date = rd_u16(r.hdr, 17)
+	e.dos_time = binary.read_le_u16_ptr(r.hdr, 15)
+	e.dos_date = binary.read_le_u16_ptr(r.hdr, 17)
 	e.mtime = dos.to_unix(e.dos_date, e.dos_time)
 
 	nlen :: int(r.hdr[21])
@@ -372,7 +373,7 @@ fn (r &Reader) read_header_level01(at u64, level int, e &Entry) !u64 {
 	r.set_name(r.hdr + c_level0_min_size, nlen)
 	rest := c_level0_min_size + nlen
 	if rest + 2 <= base {
-		e.crc = rd_u16(r.hdr, rest)
+		e.crc = binary.read_le_u16_ptr(r.hdr, rest)
 		e.has_crc = true
 		rest = rest + 2
 		if rest < base {
@@ -384,16 +385,16 @@ fn (r &Reader) read_header_level01(at u64, level int, e &Entry) !u64 {
 	if level == 0 {
 		// The area after OS id is OS specific. LHa's UNIX flavour puts `time_t` and mode, uid and gid there...
 		if e.os_id == c_os_unix && rest + 11 <= base {
-			e.mtime = i64(rd_u32(r.hdr, rest + 1))
-			e.unix_mode = rd_u16(r.hdr, rest + 5)
-			e.unix_uid = rd_u16(r.hdr, rest + 7)
-			e.unix_gid = rd_u16(r.hdr, rest + 9)
+			e.mtime = i64(binary.read_le_u32_ptr(r.hdr, rest + 1))
+			e.unix_mode = binary.read_le_u16_ptr(r.hdr, rest + 5)
+			e.unix_uid = binary.read_le_u16_ptr(r.hdr, rest + 7)
+			e.unix_gid = binary.read_le_u16_ptr(r.hdr, rest + 9)
 		}
 		e.data_offset = at + u64(base)
 		return e.data_offset + e.compressed_size
 	}
 
-	first :: int(rd_u16(r.hdr, base - 2))
+	first :: int(binary.read_le_u16_ptr(r.hdr, base - 2))
 	ext_total :: r.read_ext_chain(at + u64(base), first, 2, e)!
 	skip :: e.compressed_size
 	if ext_total > skip {
@@ -406,18 +407,18 @@ fn (r &Reader) read_header_level01(at u64, level int, e &Entry) !u64 {
 
 fn (r &Reader) read_header_level2(at u64, e &Entry) !u64 {
 	total :: r.src.size()
-	hsize :: int(rd_u16(r.hdr, 0))
+	hsize :: int(binary.read_le_u16_ptr(r.hdr, 0))
 	if hsize < c_level2_base_size || at + u64(hsize) > total {
 		return error('lha: level 2 header at offset ${at} is truncated'@error, code: c_err_bad_format)
 	}
 	r.read_common(e)
-	e.mtime = i64(rd_u32(r.hdr, 15))
+	e.mtime = i64(binary.read_le_u32_ptr(r.hdr, 15))
 	e.dos_date = dos.date_from_unix(e.mtime)
 	e.dos_time = dos.time_from_unix(e.mtime)
-	e.crc = rd_u16(r.hdr, 21)
+	e.crc = binary.read_le_u16_ptr(r.hdr, 21)
 	e.has_crc = true
 	e.os_id = r.hdr[23]
-	first :: int(rd_u16(r.hdr, c_level2_first_ext))
+	first :: int(binary.read_le_u16_ptr(r.hdr, c_level2_first_ext))
 	r.read_ext_chain(at + u64(c_level2_first_ext + 2), first, 2, e)!
 	e.data_offset = at + u64(hsize)
 	return e.data_offset + e.compressed_size
@@ -428,21 +429,21 @@ fn (r &Reader) read_header_level3(at u64, e &Entry) !u64 {
 	if at + u64(c_level3_base_size) > total {
 		return error('lha: level 3 header at offset ${at} is truncated'@error, code: c_err_bad_format)
 	}
-	if int(rd_u16(r.hdr, 0)) != c_level3_word_size {
+	if int(binary.read_le_u16_ptr(r.hdr, 0)) != c_level3_word_size {
 		return error('lha: level 3 header at offset ${at} has unsupprted size field'@error, code: c_err_unsupported)
 	}
-	hsize :: rd_u32(r.hdr, 24)
+	hsize :: binary.read_le_u32_ptr(r.hdr, 24)
 	if u64(hsize) < u64(c_level3_base_size) || at + u64(hsize) > total {
 		return error('lha: level 3 header at offset ${at} is truncated'@error, code: c_err_bad_format)
 	}
 	r.read_common(e)
-	e.mtime = i64(rd_u32(r.hdr, 15))
+	e.mtime = i64(binary.read_le_u32_ptr(r.hdr, 15))
 	e.dos_date = dos.date_from_unix(e.mtime)
 	e.dos_time = dos.time_from_unix(e.mtime)
-	e.crc = rd_u16(r.hdr, 21)
+	e.crc = binary.read_le_u16_ptr(r.hdr, 21)
 	e.has_crc = true
 	e.os_id = r.hdr[23]
-	first :: int(rd_u32(r.hdr, c_level3_first_ext))
+	first :: int(binary.read_le_u32_ptr(r.hdr, c_level3_first_ext))
 	r.read_ext_chain(at + u64(c_level3_first_ext + 4), first, 4, e)!
 	e.data_offset = at + u64(hsize)
 	return e.data_offset + e.compressed_size

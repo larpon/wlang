@@ -1,5 +1,6 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
+$import encoding.binary
 $import io
 
 $import hash.crc
@@ -16,11 +17,11 @@ fn (r &Reader) data_offset(e Entry) !u64 {
 		r.allocator.free(hdr)
 	}
 	r.src.read_at(e.local_offset, hdr, c_local_header_size)!
-	if rd_u32(hdr, 0) != c_sig_local {
+	if binary.read_le_u32_ptr(hdr, 0) != c_sig_local {
 		return error('zip: entry "${e.name}" has no local file header at offset ${e.local_offset}'@error, code: c_err_bad_format)
 	}
-	nlen :: u64(rd_u16(hdr, 26))
-	xlen :: u64(rd_u16(hdr, 28))
+	nlen :: u64(binary.read_le_u16_ptr(hdr, 26))
+	xlen :: u64(binary.read_le_u16_ptr(hdr, 28))
 	at :: e.local_offset + u64(c_local_header_size) + nlen + xlen
 	if at + e.compressed_size > r.src.size() {
 		return error('zip: the data of entry "${e.name}" runs past the end of the archive'@error, code: c_err_bad_format)
