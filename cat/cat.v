@@ -82,6 +82,7 @@ mut:
 	pub_decls                 map[string]bool            // key: decl `<scope_id>.<ident>` -> is_pub (`$foreign` always `false`)
 	pub_scanned               map[string]bool            // key: module scope_id -> top level decls already scanned
 	op_method_decls           map[string]w.Pos           // key: `<scope_id>.<Type>.<operator>` -> first decl position
+	shadow_methods            map[string]bool            // key: `<scope_id>.<Alias>.<method>` -> registered with `@[shadow]`
 	import_inputs             map[string][]w.InputId     // key: module alias -> input ids of files `$import`ing the alias
 	poly_templates            map[string]PolyTemplate    // key: template decl `<scope_id>.<ident>` -> extracted `$T` fn template
 	poly_template_idents      map[string]bool            // key: template fn ident -> `$T` template with that fn ident exists

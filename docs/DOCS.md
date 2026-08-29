@@ -925,6 +925,22 @@ alias Builder = []u8
 alias Callback = fn (x int) int
 ```
 
+An `alias` has access to the methods of the type it is an alias for.
+A method declared on the `alias` itself, can, by default, not shadow methods of the original type
+*unless* the method has the `@[shadow]` attribute:
+
+```w
+alias Celsius = f64
+
+@[shadow]
+pub fn (c Celsius) str(a mem.Allocator) string {
+	return '${f64(c)} deg C'@(a)
+}
+```
+
+As an example the builtin `rune` (an alias of `u32`) uses this for its `str()`, so a `rune` prints as UTF-8 text
+where a `u32` would normally print a number.
+
 ## Builtin functions
 
 These are always available, with no import:

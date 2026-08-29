@@ -92,6 +92,19 @@ fn (mut c Cat) stringify_expr(mut code_ast ast.AST, arg_id ast.ExprId, arg_scope
 	}
 	key := ScopeKey.from_id(arg_scope)
 	if arg_type := c.infer_type_from_expr(code_ast, key, arg_expr) {
+		kept_alias := c.facts.resolve_type(arg_type, key, ptr: false)
+		if !kept_alias.is_ref() && kept_alias is types.Alias {
+			// alias methods with `@[shadow]` (e.g. `rune.str()`) take precedence over type under the alias
+			if alias_scope_id := c.facts.scope_id_of(types.Type(kept_alias), key) {
+				if c.verify_str_method(alias_scope_id) != none {
+					member := ast_member(mut code_ast, arg_id, w.c_str_method, arg_scope,
+						pos)
+					return ast_call(mut code_ast, member, [arg_id,
+						c.ctx_allocator_expr(mut code_ast, arg_scope, pos)], arg_scope,
+						pos)
+				}
+			}
+		}
 		resolved := c.facts.resolve_type(arg_type, key, ptr: false, alias: true)
 		base := resolved.with_refs(0)
 		is_ref := resolved.is_ref() || arg_type.is_ref()

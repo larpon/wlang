@@ -4,3 +4,5 @@ alias_method_shadows_wrapped.w:11:1: error: method `tag` on alias `MyAlias` shad
 
 fn (a MyAlias) tag() int {
 ~~
+details:
+mark the method `@[shadow]` if the shadowing is intended

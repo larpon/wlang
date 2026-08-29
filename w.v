@@ -88,6 +88,8 @@ pub const c_attr_foreign = 'foreign' // `@[foreign: <lib>]` attribute on struct/
 
 pub const c_attr_typedef = 'typedef' // `@[typedef]` struct/union
 
+pub const c_attr_shadow = 'shadow' // `@[shadow]` allows an `alias` method to shadow the aliased type's method
+
 pub const c_attr_w_allocator = 'w_allocator' // `@[w_allocator]` for marking `mem.Allocator` methods (used for VM GC tracking)
 pub const c_attr_w_allocator_bootstrap = 'w_allocator_bootstrap' // `@[w_allocator_bootstrap]` prevents heap allocations via `__heap_alloc`/`context.@allocator`
 

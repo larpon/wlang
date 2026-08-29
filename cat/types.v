@@ -757,12 +757,12 @@ fn (mut c Cat) register_ffi_lib_decl(code_ast ast.AST, stmt ast.DeclStmt, value_
 }
 
 // check_alias_method_shadow returns `true` (and emits an AST error) when registering a method on `receiver_ident` that
-// already exists on the target.
+// already exists. `has_shadow_attr` is `true` if the method has an `@[shadow]` attribute, which explicitly permits shadowing.
 // Examples:
 //  - receiver is an `alias` and the wrapped type already has the method.
 //  - receiver is a concrete type and some `alias` to it already has the method.
-fn (mut c Cat) check_alias_method_shadow(mut code_ast ast.AST, stmt ast.DeclStmt, scope_key ScopeKey, receiver_ident string) bool {
-	type_opt, _ := c.facts.find_type(receiver_ident, scope_key)
+fn (mut c Cat) check_alias_method_shadow(mut code_ast ast.AST, stmt ast.DeclStmt, scope_key ScopeKey, receiver_ident string, has_shadow_attr bool) bool {
+	type_opt, type_scope := c.facts.find_type(receiver_ident, scope_key)
 	receiver_type := type_opt or { return false }
 	if receiver_type is types.Alias {
 		unwrapped := types.Type(receiver_type).unwrap_alias()
@@ -777,12 +777,31 @@ fn (mut c Cat) check_alias_method_shadow(mut code_ast ast.AST, stmt ast.DeclStmt
 			if unwrapped is types.Array && stmt.ident in w.c_builtin_array_alias_overridable {
 				return false
 			}
+			if has_shadow_attr {
+				c.shadow_methods['${type_scope.name}.${receiver_ident}.${stmt.ident}'] = true
+				return false
+			}
 			code_ast.errors << w.make_error(.cat, 'method `${stmt.ident}` on alias `${receiver_ident}` shadows method `${wrapped_ident}.${stmt.ident}`. Shadowing is not allowed',
+				pos:     stmt.pos
+				details: w.Details{
+					text: 'mark the method `@[${w.c_attr_shadow}]` if the shadowing is intended'
+				}
+			)
+			return true
+		}
+		if has_shadow_attr {
+			code_ast.errors << w.make_error(.cat, '`@[${w.c_attr_shadow}]` method `${stmt.ident}` on alias `${receiver_ident}` shadows no `${wrapped_ident}.${stmt.ident}` method',
 				pos: stmt.pos
 			)
 			return true
 		}
 		return false
+	}
+	if has_shadow_attr {
+		code_ast.errors << w.make_error(.cat, '`@[${w.c_attr_shadow}]` is only allowed on `alias` methods, `${receiver_ident}` is not an alias',
+			pos: stmt.pos
+		)
+		return true
 	}
 	for _, scope in c.facts.scopes {
 		for _, obj in scope.objects {
@@ -798,12 +817,18 @@ fn (mut c Cat) check_alias_method_shadow(mut code_ast ast.AST, stmt ast.DeclStmt
 				continue
 			}
 			alias_method_scope_id := '${scope.name}.${alias_t.ident}'
+			if '${alias_method_scope_id}.${stmt.ident}' in c.shadow_methods {
+				continue
+			}
 			alias_method_scope := c.facts.find_scope(ScopeKey.from_id(alias_method_scope_id)) or {
 				continue
 			}
 			if _ := alias_method_scope.find(stmt.ident) {
 				code_ast.errors << w.make_error(.cat, 'method `${stmt.ident}` on alias `${alias_t.ident}` shadows method `${receiver_ident}.${stmt.ident}`. Shadowing is not allowed',
-					pos: stmt.pos
+					pos:     stmt.pos
+					details: w.Details{
+						text: 'mark the `${alias_t.ident}.${stmt.ident}` method `@[${w.c_attr_shadow}]` if the shadowing is intended'
+					}
 				)
 				return true
 			}
@@ -913,7 +938,9 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 		return
 	}
 	if fn_expr.is_method {
-		if c.check_alias_method_shadow(mut code_ast, stmt, scope_key, receiver_base_ident) {
+		if c.check_alias_method_shadow(mut code_ast, stmt, scope_key, receiver_base_ident,
+			fn_expr.attributes.has(w.c_attr_shadow))
+		{
 			return
 		}
 	}
