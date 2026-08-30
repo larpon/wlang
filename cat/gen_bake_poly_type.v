@@ -410,6 +410,19 @@ fn (mut c Cat) bake_poly_type(mut code_ast ast.AST, fqi string, raw_args []types
 		c.bake_instantiate_poly_type(mut code_ast, mut_agg, mangled, bindings, value_bindings,
 			key, pos)!
 	} else {
+		if c.comptime_stack.len > 0 {
+			// TODO: module finalize runs on the module's *private* facts.
+			// instances baked into another module's AST here is lost on merge.
+			// See also `bake_call_sites`.
+			// Undo the cache entry and let the program level bake it *sigh* what a fucking mess.
+			mut undo_agg := c.poly_types[fqi] or {
+				return error('unknown polymorphic type "${fqi}"')
+			}
+			undo_agg.baked.delete(mangled)
+			c.poly_types[fqi] = undo_agg
+			c.poly_instances.delete(mangled)
+			return mangled
+		}
 		ast_alias := c.facts.module_alias_for(agg.origin_id) or {
 			return error('cannot find the module AST owning polymorphic type "${fqi}"')
 		}

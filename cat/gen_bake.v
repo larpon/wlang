@@ -304,6 +304,11 @@ fn (mut c Cat) bake_module_call_sites(mut mod_ast ast.AST, alias string, mut pen
 	mut mod_err := ''
 	mut mod_pos := w.Pos{}
 	mut mod_baked := false
+	if c.bake_poly_types(mut mod_ast)! {
+		mod_baked = true
+		c.inject_method_receivers(mut mod_ast, mod_ast.body)
+		c.fill_union_or_struct_init_defaults(mut mod_ast)
+	}
 	for i := 1; i < mod_ast.exprs.len; i++ {
 		expr := mod_ast.exprs[i]
 		if expr is ast.CallExpr {
@@ -465,6 +470,15 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 				c.bake_resolve_comptime_stmt(mut code_ast, modify_id, tinfos)!
 			}
 		} else {
+			if c.comptime_stack.len > 0 {
+				// TODO: module finalize runs on the module's *private* facts.
+				// instances baked into another module's AST here is lost on merge.
+				// See also `bake_module_call_sites`.
+				mut mut_tmpl2 := c.poly_templates[fqi] or { return false }
+				mut_tmpl2.baked.delete(bind_key)
+				c.poly_templates[fqi] = mut_tmpl2
+				return false
+			}
 			c.bake_register_binding_types(bindings, call_key, tmpl.scope_id)!
 			ast_alias = c.facts.module_alias_for(tmpl.origin_id) or {
 				return error('cannot find the module AST owning polymorphic function "${fqi}"')
@@ -1695,6 +1709,38 @@ fn (mut c Cat) bake_resolve_comptime_expr(mut code_ast ast.AST, expr_id ast.Expr
 			c.bake_resolve_comptime_expr(mut code_ast, expr.expr, tinfos)!
 		}
 		ast.MemberExpr {
+			// `$typeof(T).name`/`.size`/`.kind` to literal
+			left := code_ast.expr(expr.left)
+			if left is ast.CompTimeExpr && left.ident == .typeof {
+				operand := bake_comptime_operand_ident(code_ast, left as ast.CompTimeExpr)
+				if ti := tinfos[operand] {
+					if expr.ident == 'name' {
+						c.facts.stats.comptime.typeof_expr--
+						code_ast.set_expr(expr_id, ast.BasicLitExpr{
+							pos:   expr.pos
+							kind:  .string
+							value: ti.name
+						})
+						return
+					}
+					if expr.ident == 'size' {
+						c.facts.stats.comptime.typeof_expr--
+						code_ast.set_expr(expr_id, ast.BasicLitExpr{
+							pos:   expr.pos
+							kind:  .integer
+							value: '${ti.size}'
+						})
+						return
+					}
+					if expr.ident == 'kind' {
+						c.facts.stats.comptime.typeof_expr--
+						kind_id := typeinfo_kind_expr(mut code_ast, ti.kind, expr.pos)
+						code_ast.set_expr(expr_id, code_ast.expr(kind_id))
+						code_ast.set_expr(kind_id, ast.MarkExpr{ pos: expr.pos, kind: .deleted })
+						return
+					}
+				}
+			}
 			c.bake_resolve_comptime_expr(mut code_ast, expr.left, tinfos)!
 			c.bake_resolve_comptime_expr(mut code_ast, expr.dyn_ident, tinfos)!
 		}

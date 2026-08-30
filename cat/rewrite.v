@@ -1766,6 +1766,7 @@ fn (mut c Cat) try_rewrite_heap_assign(mut code_ast ast.AST, stmt_id ast.StmtId,
 	init := init0
 	left_expr := code_ast.expr(expr.left)
 	if left_expr !is ast.IdentExpr {
+		c.facts.stats.desugar.heap_init_expr++
 		return [stmt_id]
 	}
 	left_ident := left_expr as ast.IdentExpr
@@ -1773,7 +1774,10 @@ fn (mut c Cat) try_rewrite_heap_assign(mut code_ast ast.AST, stmt_id ast.StmtId,
 	pos := stmt.pos
 	scope_id := left_ident.scope_id
 	tmp_ident, mut result := c.desugar_heap_alloc_stmts(mut code_ast, init.type_ident,
-		prefix.right, scope_id, pos) or { return [stmt_id] }
+		prefix.right, scope_id, pos) or {
+		c.facts.stats.desugar.heap_init_expr++
+		return [stmt_id]
+	}
 	new_assign := code_ast.make_expr(ast.AssignExpr{
 		pos:      expr.pos
 		left:     expr.left
@@ -1926,7 +1930,10 @@ fn (mut c Cat) try_rewrite_heap_return(mut code_ast ast.AST, stmt_id ast.StmtId,
 	pos := stmt.pos
 	scope_id := init.origin_scope_id
 	tmp_ident, mut result := c.desugar_heap_alloc_stmts(mut code_ast, init.type_ident,
-		prefix.right, scope_id, pos) or { return [stmt_id] }
+		prefix.right, scope_id, pos) or {
+		c.facts.stats.desugar.heap_init_expr++
+		return [stmt_id]
+	}
 	code_ast.set_stmt(stmt_id, ast.ReturnStmt{
 		pos:  stmt.pos
 		expr: ast_ident(mut code_ast, tmp_ident, scope_id, pos)
@@ -1940,7 +1947,10 @@ fn (mut c Cat) desugar_heap_init(mut code_ast ast.AST, stmt_id ast.StmtId, stmt 
 	pos := stmt.pos
 	scope_id := stmt.scope_id
 	tmp_ident, mut result := c.desugar_heap_alloc_stmts(mut code_ast, right.type_ident,
-		expr.right, scope_id, pos) or { return [stmt_id] }
+		expr.right, scope_id, pos) or {
+		c.facts.stats.desugar.heap_init_expr++
+		return [stmt_id]
+	}
 	result << ast_decl(mut code_ast, stmt.ident, ast_ident(mut code_ast, tmp_ident, scope_id,
 		pos), scope_id, pos)
 	return result
@@ -2707,7 +2717,10 @@ fn (mut c Cat) rewrite_nested_heap_init(mut code_ast ast.AST, expr_id ast.ExprId
 	}
 	pos := expr.pos
 	tmp_ident, stmts := c.desugar_heap_alloc_stmts(mut code_ast, type_ident, expr.right,
-		scope_id, pos) or { return }
+		scope_id, pos) or {
+		c.facts.stats.desugar.heap_init_expr++
+		return
+	}
 	pre << stmts
 	code_ast.set_expr(expr_id, ast.IdentExpr{
 		value:    tmp_ident
