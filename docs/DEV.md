@@ -290,3 +290,18 @@ V panic: [ERROR] The above tests failed
     pid: 0x6c2f
     tid: 0x6c2f
 ```
+
+also shows up in rare cases in serialize_test:
+```
+--- wbc RUN failures ---
+tests/vm/archive_lha_memory_write_and_read.w
+    child produced no result (crashed?)
+/home/lmp/Projects/vdev/w/tests/wbc/serialize_test.v:520: ✗ fn test_wbc_save_and_load_all_w_files
+   > assert run_failures.len == 0, 'wbc run failed on ${run_failures.len} files (see above)'
+     Left value (len: 1): `1`
+    Right value (len: 1): `0`
+        Message: wbc run failed on 1 files (see above)
+--------------------------------------------------------------------------------------------------------------------------------------------
+To reproduce just failure 1 run:    '/home/lmp/Projects/v/v'  '/home/lmp/Projects/vdev/w/tests/wbc/serialize_test.v'
+VFLAGS was: "-gc none"
+```
