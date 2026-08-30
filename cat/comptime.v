@@ -2112,6 +2112,40 @@ fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, expr_id ast.ExprId) ! {
 			c.comptime_walk_expr(mut code_ast, expr.right)!
 		}
 		ast.MemberExpr {
+			// `$typeof(T).name`/`.size`/`.kind` to literal
+			left := code_ast.expr(expr.left)
+			if left is ast.CompTimeExpr && left.ident == .typeof
+				&& expr.ident in ['name', 'size', 'kind'] {
+				ti := c.comptime_typeof_tinfo(&code_ast, left as ast.CompTimeExpr) or {
+					code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+						pos: expr.pos
+					)
+					return
+				}
+				c.facts.stats.comptime.typeof_expr--
+				match expr.ident {
+					'name' {
+						code_ast.set_expr(expr_id, ast.BasicLitExpr{
+							pos:   expr.pos
+							kind:  .string
+							value: ti.name
+						})
+					}
+					'size' {
+						code_ast.set_expr(expr_id, ast.BasicLitExpr{
+							pos:   expr.pos
+							kind:  .integer
+							value: '${ti.size}'
+						})
+					}
+					else {
+						kind_id := typeinfo_kind_expr(mut code_ast, ti.kind, expr.pos)
+						code_ast.set_expr(expr_id, code_ast.expr(kind_id))
+						code_ast.set_expr(kind_id, ast.MarkExpr{ pos: expr.pos, kind: .deleted })
+					}
+				}
+				return
+			}
 			c.comptime_walk_expr(mut code_ast, expr.left)!
 		}
 		ast.CallExpr {
