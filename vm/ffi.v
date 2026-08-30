@@ -13,28 +13,35 @@ import w.bytecode as bc
 fn C.gettid() int
 
 const default_system_lib_paths = {
-	'libc':     [
+	'libc':       [
 		$d('ffi_libc_path', '/usr/lib/libc.so.6'),
 		'${@VMODROOT}/libc.so',
 	]
-	'libm':     [
+	'libm':       [
 		$d('ffi_libm_path', '/usr/lib/libm.so'),
 		'/usr/lib/libm.so.6',
 		'${@VMODROOT}/libm.so',
 	]
-	'libffi':   [
+	'libffi':     [
 		$d('ffi_libffi_path', '/usr/lib/libffi.so.8'),
 		'/usr/lib/libffi.so',
 		'/usr/lib/libffi.dylib',
 		'libffi-8.dll',
 		'${@VMODROOT}/libffi.so',
 	]
-	'msvcrt':   [
+	'libsqlite3': [
+		$d('ffi_libsqlite3_path', '/usr/lib/libsqlite3.so.0'),
+		'/usr/lib/libsqlite3.so',
+		'/usr/lib/x86_64-linux-gnu/libsqlite3.so.0',
+		'/usr/lib/libsqlite3.dylib',
+		'sqlite3.dll',
+	]
+	'msvcrt':     [
 		$d('ffi_msvcrt_path', 'C:\\Windows\\System32\\msvcrt.dll'),
 		'msvcrt.dll',
 		'msvcrt',
 	]
-	'kernel32': [
+	'kernel32':   [
 		$d('ffi_kernel32_path', 'C:\\Windows\\System32\\kernel32.dll'),
 		'kernel32.dll',
 		'kernel32',
