@@ -475,32 +475,10 @@ fn __from_value(cur $F, v db.Value, alloc mem.Allocator) $F {
 		return v.s.clone(alloc)
 	} $else $if $typeof(F).name == 'bool' {
 		return v.i != i64(0)
-	} $else $if $typeof(F).name == 'f64' {
-		return v.f
-	} $else $if $typeof(F).name == 'f32' {
-		return f32(v.f)
-	} $else $if $typeof(F).name == 'i64' {
-		return v.i
-	} $else $if $typeof(F).name == 'int' {
-		return int(v.i)
-	} $else $if $typeof(F).name == 'i32' {
-		return i32(v.i)
-	} $else $if $typeof(F).name == 'i16' {
-		return i16(v.i)
-	} $else $if $typeof(F).name == 'i8' {
-		return i8(v.i)
-	} $else $if $typeof(F).name == 'u64' {
-		return u64(v.i)
-	} $else $if $typeof(F).name == 'u32' {
-		return u32(v.i)
-	} $else $if $typeof(F).name == 'u16' {
-		return u16(v.i)
-	} $else $if $typeof(F).name == 'u8' {
-		return u8(v.i)
-	} $else $if $typeof(F).name == 'usize' {
-		return usize(v.i)
-	} $else $if $typeof(F).name == 'isize' {
-		return isize(v.i)
+	} $else $if $typeof(F).name == 'f64' || $typeof(F).name == 'f32' {
+		return F(v.f)
+	} $else $if $typeof(F).kind == TypeInfoKind.primitive {
+		return F(v.i)
 	} $else {
 		return cur
 	}
