@@ -10,7 +10,7 @@
 //   c := db.open(path: ':memory:') or { panic(err.msg()) }
 //   defer { c.close() }
 //   c.exec('CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT)') or { panic(err.msg()) }
-//   c.exec('INSERT INTO t (name) VALUES (?)', params: [db.val('ada')]) or { panic(err.msg()) }
+//   c.exec('INSERT INTO t (name) VALUES (?)', params: [db.val('Alice')]) or { panic(err.msg()) }
 //   rows := c.query('SELECT id, name FROM t') or { panic(err.msg()) }
 //   defer { rows.free() }
 //   println(rows.rows[0].vals[1].s)
