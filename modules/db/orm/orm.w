@@ -74,11 +74,10 @@ pub fn (q &Query.<$T>) free() {
 // where combines with `AND`: `.where('age > ?', [db.val(18)])`.
 // See also: or_where
 pub fn (q &Query.<$T>) where(cond string, vals []db.Value) &Query.<$T> {
-	alloc :: q.allocator
 	q.wher = if q.wher.len == 0 {
 		cond
 	} else {
-		'(${q.wher}) AND (${cond})'@(alloc)
+		'(${q.wher}) AND (${cond})'@(q.allocator)
 	}
 	i := 0
 	for i < vals.len {
@@ -91,11 +90,10 @@ pub fn (q &Query.<$T>) where(cond string, vals []db.Value) &Query.<$T> {
 // or_where widens `q` query with the SQL condition `cond`, combining with `OR`.
 // See also: where
 pub fn (q &Query.<$T>) or_where(cond string, vals []db.Value) &Query.<$T> {
-	alloc :: q.allocator
 	q.wher = if q.wher.len == 0 {
 		cond
 	} else {
-		'(${q.wher}) OR (${cond})'@(alloc)
+		'(${q.wher}) OR (${cond})'@(q.allocator)
 	}
 	i := 0
 	for i < vals.len {
