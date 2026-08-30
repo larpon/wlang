@@ -1619,10 +1619,13 @@ fn (mut c Compiler) emit_call_option_result_handling(expr ast.CallExpr) {
 	c.emit_op(.clear_opt_res) // option/result "is handled here" so we clear the active flag
 	// emit / create a local `IError`, or nil for `none`
 	prev_num_defs := c.num_defs
-	err_sym := c.define_var(w.c_or_err_ident)
+
+	// TODO: can this be fixed in the CAT?
+	// NOTE: shadow the `err` in nested `x() or { y() or {} return err }`
+	err_sym, shadowed_err := c.shadow_var(w.c_or_err_ident)
 	c.emit_set_var(err_sym)
 	c.or_block_value(expr.or_block) // run the handler, leaving its result value on the stack
-	c.undefine_var(w.c_or_err_ident)
+	c.unshadow_var(w.c_or_err_ident, shadowed_err)
 	c.restore_num_defs(prev_num_defs)
 	c.patch_jump(no_opt_res, c.code_end())
 }
@@ -1647,7 +1650,7 @@ fn (mut c Compiler) or_block_value(block_id ast.StmtId) {
 fn (mut c Compiler) if_unwrap_expr(expr ast.IfExpr) {
 	c.expr(expr.cond)
 	prev_num_defs := c.num_defs
-	x_sym := c.define_var(expr.unwrap_ident)
+	x_sym, shadowed_x := c.shadow_var(expr.unwrap_ident)
 	c.emit_set_var(x_sym)
 	to_body := c.emit_jump(.jump_if_no_opt_res)
 	// none/error path
@@ -1659,7 +1662,7 @@ fn (mut c Compiler) if_unwrap_expr(expr ast.IfExpr) {
 	c.patch_jump(to_body, c.code_end())
 	c.stmt(expr.body)
 	c.patch_jump(to_end, c.code_end())
-	c.undefine_var(expr.unwrap_ident)
+	c.unshadow_var(expr.unwrap_ident, shadowed_x)
 	c.restore_num_defs(prev_num_defs)
 }
 

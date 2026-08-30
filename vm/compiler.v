@@ -386,6 +386,24 @@ pub fn (mut c Compiler) undefine_var(ident string) {
 	c.symbols.delete(ident)
 }
 
+// shadow_var define `ident` and returns the symbol it shadows, or `none`.
+pub fn (mut c Compiler) shadow_var(ident string) (Symbol, ?Symbol) {
+	mut prev := ?Symbol(none)
+	if ident in c.symbols {
+		prev = c.symbols[ident]
+	}
+	return c.define_var(ident), prev
+}
+
+// unshadow_var undefine `prev` shadowed symbol `ident`, or undefine `ident` for `none`.
+pub fn (mut c Compiler) unshadow_var(ident string, prev ?Symbol) {
+	if p := prev {
+		c.symbols[ident] = p
+		return
+	}
+	c.symbols.delete(ident)
+}
+
 // addr_of_native_wtype returns the `w.Type` to tag an `&ident` pointer with when `ident`'s *static* type is a primitive stored in native (C-ABI) layout.
 fn (mut c Compiler) addr_of_native_wtype(ident string, scope_id string) w.Type {
 	key := ScopeKey.from_id(scope_id)
