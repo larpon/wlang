@@ -1227,6 +1227,7 @@ fn (mut c Cat) bake_subst_expr(mut code_ast ast.AST, expr_id ast.ExprId, binding
 			for child in expr.expr_ids {
 				c.bake_subst_expr(mut code_ast, child, bindings, old_prefix, new_prefix)
 			}
+			c.bake_subst_expr(mut code_ast, expr.at_expr, bindings, old_prefix, new_prefix)
 		}
 		ast.EnumValueExpr {
 			mut e := expr
@@ -1777,6 +1778,7 @@ fn (mut c Cat) bake_resolve_comptime_expr(mut code_ast ast.AST, expr_id ast.Expr
 			for child in expr.expr_ids {
 				c.bake_resolve_comptime_expr(mut code_ast, child, tinfos)!
 			}
+			c.bake_resolve_comptime_expr(mut code_ast, expr.at_expr, tinfos)!
 		}
 		ast.UnionOrStructInitExpr {
 			for kv in expr.fields {
