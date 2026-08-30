@@ -295,16 +295,11 @@ pub fn (mut v VM) gc_pass() {
 	}
 	for entry in v.writeback_queue {
 		addr := u64(entry.ptr)
-		if addr !in m.blocks {
-			continue
-		}
-		if entry.is_native() {
+		if addr in m.blocks && addr !in m.marked {
 			m.marked[addr] = true
-			continue
+			inner := unsafe { *(&bc.Value(entry.ptr)) }
+			m.gc_mark(inner)
 		}
-		m.marked[addr] = true
-		inner := unsafe { *(&bc.Value(entry.ptr)) }
-		m.gc_mark(inner)
 	}
 	m.gc_end()
 }
