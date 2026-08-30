@@ -1120,6 +1120,22 @@ fn (mut c Cat) bake_subst_expr(mut code_ast ast.AST, expr_id ast.ExprId, binding
 			c.bake_subst_expr(mut code_ast, expr.left, bindings, old_prefix, new_prefix)
 		}
 		ast.CallExpr {
+			// `T(v)` cast to poly identifier `T` (not a call)
+			callee0 := code_ast.expr(expr.callee)
+			if callee0 is ast.IdentExpr && expr.args.len == 1 && expr.poly_args.len == 0
+				&& expr.or_block == ast.c_nothing {
+				if bound := bindings[(callee0 as ast.IdentExpr).value] {
+					arg := expr.args[0]
+					code_ast.set_expr(expr_id, ast.CastExpr{
+						pos:  expr.pos
+						type: bound
+						expr: arg
+					})
+					code_ast.set_expr(expr.callee, ast.MarkExpr{ pos: expr.pos, kind: .deleted })
+					c.bake_subst_expr(mut code_ast, arg, bindings, old_prefix, new_prefix)
+					return
+				}
+			}
 			mut e := expr
 			e.scope_id = bake_subst_scope_id(e.scope_id, old_prefix, new_prefix)
 			mut targs := e.poly_args.clone()
