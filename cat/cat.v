@@ -90,6 +90,10 @@ mut:
 	poly_types                map[string]PolyType        // key: decl `<scope_id>.<ident>` -> extracted `.<...>` struct/union/enum template
 	poly_instances            map[string]PolyInstance    // key: (mangled) instance ident (e.g. `Box_int`) -> its template fqi + args
 	//
+	bake_deferrals      int // calls bake pass skipped over
+	bake_deferred_error string
+	bake_deferred_pos   w.Pos
+	//
 	comptime_only_strs map[string]bool // key: receiver type ident
 	comptime_only_fns  map[string]bool // key: generated fn ident
 	//

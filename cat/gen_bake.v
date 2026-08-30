@@ -171,6 +171,7 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 	mut passes := 0
 	for {
 		passes++
+		c.bake_deferrals = 0
 		if passes > c_max_bake_passes {
 			code_ast.errors << w.make_error(.cat, 'polymorphic instantiation did not settle after ${c_max_bake_passes} passes, a template is likely instantiating itself. For example via `fn x(a \$T) { x([a]) }`',
 				pos: w.Pos{}
@@ -229,6 +230,12 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 			}
 		}
 		if !changed {
+			if c.bake_deferrals > 0 {
+				code_ast.errors << w.make_error(.cat, c.bake_deferred_error,
+					pos: c.bake_deferred_pos
+				)
+				return
+			}
 			break
 		}
 	}
@@ -251,6 +258,15 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 			return
 		}
 	}
+}
+
+// bake_defer defers call site whose argument type is not resolved yet
+fn (mut c Cat) bake_defer(pos w.Pos, msg string) {
+	if c.bake_deferrals == 0 {
+		c.bake_deferred_error = msg
+		c.bake_deferred_pos = pos
+	}
+	c.bake_deferrals++
 }
 
 // bake_register_binding_types registers the *types* of struct/union/enum from a module.
@@ -382,9 +398,14 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 			continue
 		}
 		arg_type := c.infer_type_from_expr(code_ast, call_key, code_ast.expr(args[j])) or {
-			return error('cannot infer type of argument ${j + 1} in call to polymorphic function "${tmpl.ident}": ${err.msg()}')
+			c.bake_defer(call.pos, 'cannot infer type of argument ${j + 1} in call to polymorphic function "${tmpl.ident}": ${err.msg()}')
+			return false
 		}
 		concrete := c.bake_concrete(arg_type, call_key)
+		if concrete is types.Deferred {
+			c.bake_defer(call.pos, 'cannot infer type of argument ${j + 1} in call to polymorphic function "${tmpl.ident}": `${concrete.ident()}` does not resolve to a type')
+			return false
+		}
 		if !c.bake_unify(param.type, concrete, call_key, mut bindings) {
 			if param.type is types.PolyParam {
 				if bound := bindings[param.type.ident] {

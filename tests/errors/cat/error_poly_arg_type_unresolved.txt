@@ -1,0 +1,4 @@
+error_poly_arg_type_unresolved.w:6:11: error: cannot infer type of argument 1 in call to polymorphic function "give": `undefined_thing` does not resolve to a type
+{
+  x := give(undefined_thing)
+          ~
