@@ -694,10 +694,12 @@ pub fn temp_dir(a mem.Allocator) string {
 		}
 		return __get_long_path(path, alloc)
 	} $else $if @os.android {
-		// TODO: V uses `cache_dir()` here (XDG stuff not ported yet)
 		path := getenv('TMPDIR', alloc) or { '' }
-		if path == '' {
+		if path == '' && is_dir('/data/local/tmp', alloc) {
 			path = '/data/local/tmp'
+		}
+		if path == '' {
+			path = cache_dir(alloc)
 		}
 		return path
 	} $else {
@@ -724,4 +726,70 @@ pub fn w_tmp_dir(a mem.Allocator) string {
 	__create_folder_when_it_does_not_exist(dir, alloc)
 	setenv('WTMP', dir, true)
 	return dir
+}
+
+// home_dir returns the path to the current user's home directory.
+pub fn home_dir(a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	$if @os.windows {
+		return getenv('USERPROFILE', alloc) or { '' }
+	} $else {
+		return getenv('HOME', alloc) or { '' }
+	}
+}
+
+fn xdg_home_folder(ename string, lpath string, a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	xdg_folder :: getenv(ename, alloc) or { '' }
+	dir :: if xdg_folder != '' { xdg_folder } else { join_path_single(home_dir(alloc), lpath, alloc) }
+	__create_folder_when_it_does_not_exist(dir, alloc)
+	return dir
+}
+
+// cache_dir returns the path to a *writable* user-specific folder, suitable for writing non-essential data.
+// See: https://specifications.freedesktop.org/basedir-spec/latest/ .
+// There is a single base directory relative to which user-specific non-essential
+// (cached) data should be written. This directory is defined by the environment
+// variable `$XDG_CACHE_HOME`.
+// `$XDG_CACHE_HOME` defines the base directory relative to which user specific
+// non-essential data files should be stored. If `$XDG_CACHE_HOME` is either not set
+// or empty, a default equal to `$HOME/.cache` should be used.
+// Note: This function ensures that the returned directory exists and panics if directory creation fails.
+pub fn cache_dir(a mem.Allocator) string {
+	return xdg_home_folder('XDG_CACHE_HOME', '.cache', a)
+}
+
+// data_dir returns the path to a *writable* user-specific folder, suitable for writing application data.
+// See: https://specifications.freedesktop.org/basedir-spec/latest/ .
+// There is a single base directory relative to which user-specific data files should be written.
+// This directory is defined by the environment variable `$XDG_DATA_HOME`.
+// If `$XDG_DATA_HOME` is either not set or empty, a default equal to
+// `$HOME/.local/share` should be used.
+// Note: This function ensures that the returned directory exists and panics if directory creation fails.
+pub fn data_dir(a mem.Allocator) string {
+	return xdg_home_folder('XDG_DATA_HOME', '.local/share', a)
+}
+
+// state_dir returns a *writable* folder user-specific folder.
+// It is suitable for storing state data, that should persist between (application) restarts,
+// but that is not important or portable enough to the user that it should be stored in os.data_dir().
+// See: https://specifications.freedesktop.org/basedir-spec/latest/ .
+// `$XDG_STATE_HOME` defines the base directory relative to which user-specific state files should be stored.
+// If `$XDG_STATE_HOME` is either not set or empty, a default equal to
+// `$HOME/.local/state should be used`.
+// It may contain:
+// * actions history (logs, history, recently used files, …)
+// * current state of the application that can be reused on a restart (view, layout, open files, undo history, …)
+// Note: This function ensures that the returned directory exists and panics if directory creation fails.
+pub fn state_dir(a mem.Allocator) string {
+	return xdg_home_folder('XDG_STATE_HOME', '.local/state', a)
+}
+
+// local_bin_dir returns `$HOME/.local/bin`, which is *guaranteed* to be in the PATH of the current user.
+// It is compatible with distributions, following the XDG spec from https://specifications.freedesktop.org/basedir-spec/latest/ :
+// > User-specific executable files may be stored in `$HOME/.local/bin`.
+// > Distributions should ensure this directory shows up in the UNIX $PATH environment variable, at an appropriate place.
+// Note: This function ensures that the returned directory exists and panics if directory creation fails.
+pub fn local_bin_dir(a mem.Allocator) string {
+	return xdg_home_folder('LOCAL_BIN_DIR', '.local/bin', a) // provides a way to test by setting an env variable
 }
