@@ -1155,9 +1155,10 @@ fn (mut c Cat) record_call_builtin(ast_scope_id string, id ast.ExprId, parent_sc
 
 fn (mut c Cat) record_ref_ident(ast_scope_id string, id ast.ExprId, expr ast.IdentExpr) {
 	key := ScopeKey.from_id(expr.scope_id())
-	type_opt, scope := c.facts.find_type(expr.value, key)
-	if t := type_opt {
-		if t is types.FnType {
+	obj_opt, scope := c.facts.find_object(expr.value, key)
+	obj := obj_opt or { return }
+	if obj is types.Type {
+		if obj is types.FnType {
 			target := '${scope.name}.${expr.value}'
 			c.facts.access_table.set_access(ast_scope_id, id, Access{
 				kind:            .fn_ref
@@ -1167,12 +1168,11 @@ fn (mut c Cat) record_ref_ident(ast_scope_id string, id ast.ExprId, expr ast.Ide
 					references: 1
 				}
 			})
-			return
 		}
+		return
 	}
-	var_opt, var_scope := c.facts.find_var(expr.value, key)
-	if _ := var_opt {
-		target := '${var_scope.name}.${expr.value}'
+	if obj is types.Var {
+		target := '${scope.name}.${expr.value}'
 		if target in c.const_keys {
 			c.facts.access_table.set_access(ast_scope_id, id, Access{
 				kind:            .const_ref
