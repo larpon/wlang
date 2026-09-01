@@ -73,6 +73,9 @@ should be fixed in `fmt`.
 
 ## Next up TODO
 
+* the `for x in <fixed array>` desugar registers the temp as a dynamic array?
+* `__new_lazy_arena` returned `&Arena` over a *local*? only work because the VM secretly heap-allocates `&local`?
+* CAT passes a fixed array where `[]T` is declared the C backend builds a special view for that - but for what? varargs?
 * `$T` support in `$run` -> generic `sort` function ...
 * Require `global` keyword for top level `var := ...`?? They are hard to spot...
 * move `fn in_range(p usize, base usize, cap u64) bool` ... to `mem` module?
