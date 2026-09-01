@@ -5,6 +5,7 @@ module main
 import readline
 import os
 import flag
+import time
 import w
 import w.vm
 import w.code
@@ -533,13 +534,21 @@ fn format_w_file(path string) !string {
 }
 
 // write_formatted rewrites `file` in place via a temporary file, keeping the original as `<file>.bak`.
-fn write_formatted(file string, formatted string) ! {
+fn write_formatted(file string, formatted_w_code string) ! {
 	tmp := file + '.tmp'
-	os.write_file(tmp, formatted)!
-	os.mv(file, file + '.bak')!
+	os.write_file(tmp, formatted_w_code)!
+	ts := time.now().format_rfc3339().replace(':', '').replace('.', '_')
+	w_bak_file_dir := os.join_path(os.vtmp_dir(), 'wfmt', ts)
+	os.mkdir_all(w_bak_file_dir)!
+	w_bak_file := os.join_path(w_bak_file_dir, '${os.base(file)}.${time.now().unix()}.bak')
+	os.mv(file, w_bak_file) or {
+		return error('failed moving "${file}" to "${w_bak_file}": ${err.msg()}')
+	}
 	os.mv(tmp, file) or {
 		// restore the original on failure so we never leave the input missing
-		os.mv(file + '.bak', file) or { return err }
-		return err
+		os.mv(w_bak_file, file) or {
+			return error('failed moving "${w_bak_file}" to "${file}": ${err.msg()}')
+		}
+		return error('failed moving "${tmp}" to "${file}": ${err.msg()}')
 	}
 }
