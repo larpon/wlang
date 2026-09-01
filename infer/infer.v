@@ -884,7 +884,8 @@ pub fn (c &Infer) map_concrete(t types.Type, key ScopeKey) types.Type {
 	rt := if rt0 is types.Deferred {
 		type_opt, _ := c.facts.find_type(rt0.ident, ScopeKey.from_id(rt0.scope_id))
 		if ft := type_opt {
-			c.facts.resolve_type(ft, key, alias: true, ptr: false)
+			found := c.facts.resolve_type(ft, key, alias: true, ptr: false)
+			found.with_refs(found.refs() + rt0.refs)
 		} else {
 			rt0
 		}
