@@ -22,6 +22,14 @@ mut:
 	roots   []ast.StmtId
 }
 
+struct ReachQueue {
+mut:
+	queue          []ast.StmtId
+	queued_idents  map[string]bool
+	queued_methods map[string]bool
+	visited_poly   map[string]bool // template fqi -> template `src` has been visited already
+}
+
 fn (mut c Cat) comptime_reachable_body(code_ast &ast.AST, run_call_expr_id ast.ExprId, fn_ident string, const_ident string) ![]ast.StmtId {
 	$if trace_comptime ? {
 		c.trace('>', @FN)
@@ -30,9 +38,7 @@ fn (mut c Cat) comptime_reachable_body(code_ast &ast.AST, run_call_expr_id ast.E
 	mut index := comptime_reach_index_body(code_ast)
 
 	mut kept := map[u32]bool{}
-	mut queued_idents := map[string]bool{}
-	mut queued_methods := map[string]bool{}
-	mut queue := []ast.StmtId{}
+	mut rq := ReachQueue{}
 
 	mut seed := ReachRefs{}
 	comptime_reach_expr(code_ast, run_call_expr_id, mut seed)
@@ -40,29 +46,29 @@ fn (mut c Cat) comptime_reachable_body(code_ast &ast.AST, run_call_expr_id ast.E
 		kept[u32(sid)] = true
 		comptime_reach_stmt(code_ast, sid, mut seed)
 	}
-	comptime_reach_enqueue(index, seed, mut queue, mut queued_idents, mut queued_methods)
+	c.comptime_reach_enqueue(index, seed, mut rq)
 
-	for queue.len > 0 {
-		sid := queue.pop()
+	for rq.queue.len > 0 {
+		sid := rq.queue.pop()
 		if u32(sid) in kept {
 			continue
 		}
 		kept[u32(sid)] = true
 		mut refs := ReachRefs{}
 		comptime_reach_stmt(code_ast, sid, mut refs)
-		comptime_reach_enqueue(index, refs, mut queue, mut queued_idents, mut queued_methods)
+		c.comptime_reach_enqueue(index, refs, mut rq)
 		stmt := code_ast.stmt(sid)
 		if stmt is ast.UnionOrStructDeclStmt {
-			queue << index.methods[stmt.ident]
+			rq.queue << index.methods[stmt.ident]
 		} else if stmt is ast.EnumDeclStmt {
-			queue << index.methods[stmt.ident]
+			rq.queue << index.methods[stmt.ident]
 		} else if stmt is ast.AliasDeclStmt {
-			queue << index.methods[stmt.ident]
+			rq.queue << index.methods[stmt.ident]
 		}
 	}
 
-	if const_ident != '' && const_ident in queued_idents {
-		return error('compile time `\$run` function "${fn_ident}" depends on the constant "${const_ident}" it computes')
+	if const_ident != '' && const_ident in rq.queued_idents {
+		return error('compile time `\$run` function "${fn_ident}" depend on constant "${const_ident}" it produces')
 	}
 
 	mut out := []ast.StmtId{cap: kept.len}
@@ -74,25 +80,51 @@ fn (mut c Cat) comptime_reachable_body(code_ast &ast.AST, run_call_expr_id ast.E
 	return out
 }
 
-fn comptime_reach_enqueue(index ReachIndex, refs ReachRefs, mut queue []ast.StmtId, mut queued_idents map[string]bool, mut queued_methods map[string]bool) {
+fn (c &Cat) comptime_reach_enqueue(index ReachIndex, refs ReachRefs, mut rq ReachQueue) {
 	for ident, _ in refs.idents {
-		if ident in queued_idents {
+		if ident in rq.queued_idents {
 			continue
 		}
-		queued_idents[ident] = true
+		rq.queued_idents[ident] = true
 		if sid := index.decls[ident] {
-			queue << sid
+			rq.queue << sid
 		}
 		if sid := index.types[ident] {
-			queue << sid
+			rq.queue << sid
 		}
+		c.comptime_reach_poly(index, ident, mut rq)
 	}
 	for name, _ in refs.methods {
-		if name in queued_methods {
+		if name in rq.queued_methods {
 			continue
 		}
-		queued_methods[name] = true
-		queue << index.by_name[name]
+		rq.queued_methods[name] = true
+		rq.queue << index.by_name[name]
+		c.comptime_reach_poly(index, name, mut rq)
+	}
+}
+
+// comptime_reach_poly walks `ident` of every polymorphic template, to figure out what should actually be baked for a specific `$run`.
+fn (c &Cat) comptime_reach_poly(index ReachIndex, ident string, mut rq ReachQueue) {
+	if ident in c.poly_template_idents {
+		for fqi, tmpl in c.poly_templates {
+			if tmpl.ident != ident || fqi in rq.visited_poly {
+				continue
+			}
+			rq.visited_poly[fqi] = true
+			mut refs := ReachRefs{}
+			comptime_reach_stmt(tmpl.src, tmpl.decl_id, mut refs)
+			c.comptime_reach_enqueue(index, refs, mut rq)
+		}
+	}
+	for fqi, pt in c.poly_types {
+		if pt.ident != ident || fqi in rq.visited_poly {
+			continue
+		}
+		rq.visited_poly[fqi] = true
+		mut refs := ReachRefs{}
+		comptime_reach_stmt(pt.src, pt.decl_id, mut refs)
+		c.comptime_reach_enqueue(index, refs, mut rq)
 	}
 }
 

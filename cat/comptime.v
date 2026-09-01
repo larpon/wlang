@@ -20,7 +20,9 @@ $if time_cat ? || time_all ? {
 // TODO: make this not rely on ErrorExpr...
 const c_missing_define_error_origin = 'cat.comptime.missing_define'
 
-const c_comptime_max_walks = 50
+const c_comptime_max_walks = $d('comptime_max_walks', 10)
+
+const c_comptime_max_calls = $d('comptime_max_calls', 10)
 
 // comptime resolves all compile-time constructs in the AST.
 pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
@@ -48,8 +50,8 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 		return
 	}
 
-	if c.comptime_calls > 50 {
-		return error('(${@FILE_LINE}) too much recursion (> 50 calls), that usually means some compile time logic does not resolve as it should. Here is the stats:\n${c.facts.stats.comptime}')
+	if c.comptime_calls > c_comptime_max_calls {
+		return error('(${@FILE_LINE}) too much recursion (> ${c_comptime_max_calls} calls), that usually means some compile time logic does not resolve as it should. Here is the stats:\n${c.facts.stats.comptime}')
 	}
 
 	// resolve top-level
@@ -1436,6 +1438,40 @@ fn (mut c Cat) comptime_load_code(mut code_ast ast.AST, stmt ast.CompTimeStmt, v
 	)
 }
 
+// comptime_run_callee returns the callee fn ident of a `$run` call and type scope key.
+fn (c &Cat) comptime_run_callee(code_ast &ast.AST, call_expr ast.CallExpr) !(string, ScopeKey) {
+	callee_expr := code_ast.expr(call_expr.callee)
+	if callee_expr is ast.IdentExpr {
+		return callee_expr.value, ScopeKey.from_id(call_expr.scope_id)
+	}
+	if callee_expr is ast.MemberExpr {
+		left := code_ast.expr(callee_expr.left)
+		if left is ast.IdentExpr {
+			module_ident := left.value
+			if module_ast := c.facts.modules[module_ident] {
+				return callee_expr.ident, ScopeKey.from_id(module_ast.scope_id)
+			}
+			return error('(${@FILE_LINE}) module "${module_ident}" not found for compile time `\$run` call "${module_ident}.${callee_expr.ident}"')
+		}
+		return error('(${@FILE_LINE}) unsupported compile time `\$run` callee: left side of MemberExpr is "${left.type_name()}", expected an identifier')
+	}
+	return error('(${@FILE_LINE}) unsupported compile time `\$run` callee type: "${callee_expr.type_name()}"')
+}
+
+// comptime_walk_until_no_pending walks `run_ast` until no comptime nodes is pending resolve.
+fn (mut c Cat) comptime_walk_until_no_pending(mut run_ast ast.AST) ! {
+	for _ in 0 .. c_comptime_max_walks {
+		pending := c.facts.stats.comptime.pending()
+		if pending == 0 {
+			return
+		}
+		c.comptime_walk(mut run_ast)!
+		if c.facts.stats.comptime.pending() == pending {
+			return
+		}
+	}
+}
+
 // comptime_expr_run runs the function in the `$run` expression and returns its value and type.
 // `const_ident` is `<const_ident> :: $run ...`. It can be '' for certain types of comptime execution.
 fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, const_ident string) !(ast.ExprId, types.Type) {
@@ -1452,30 +1488,16 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 	assert expr.ident == .run
 	match expr.ident {
 		.run {
+			// Collect templates merged via `$load`/`$code` (or a taken `$if` branch)
+			c.collect_poly_templates(mut code_ast)
+			if code_ast.has_errors() {
+				return error('(${@FILE_LINE}) ${code_ast.errors[0].text}')
+			}
+
 			call_expr := code_ast.expr(expr.expr) as ast.CallExpr
 
 			// TODO: determine return type more thoroughly
-			callee_expr := code_ast.expr(call_expr.callee)
-			mut fn_ident := ''
-			mut type_scope_key := ScopeKey.from_id(call_expr.scope_id)
-			if callee_expr is ast.IdentExpr {
-				fn_ident = callee_expr.value
-			} else if callee_expr is ast.MemberExpr {
-				left := code_ast.expr(callee_expr.left)
-				if left is ast.IdentExpr {
-					module_ident := left.value
-					fn_ident = callee_expr.ident
-					if module_ast := c.facts.modules[module_ident] {
-						type_scope_key = ScopeKey.from_id(module_ast.scope_id)
-					} else {
-						return error('(${@FILE_LINE}) module "${module_ident}" not found for compile time `\$run` call "${module_ident}.${callee_expr.ident}"')
-					}
-				} else {
-					return error('(${@FILE_LINE}) unsupported compile time `\$run` callee: left side of MemberExpr is "${left.type_name()}", expected an identifier')
-				}
-			} else {
-				return error('(${@FILE_LINE}) unsupported compile time `\$run` callee type: "${callee_expr.type_name()}"')
-			}
+			mut fn_ident, mut type_scope_key := c.comptime_run_callee(code_ast, call_expr)!
 
 			// Build *throwaway* AST with the `$run` call, compile it, run it, get the value it produces
 			// TODO: the compile should probably only handle true const nodes, e.g. not `x := y`
@@ -1549,20 +1571,26 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 			// `run_ast` is *throwaway* so we restore stats after use
 			saved_stats := c.facts.stats
 			c.facts.stats = subset_stats
-			// `c_comptime_max_walks` (re)tries to resolve all comptime_logic in the `$run` body
-			for _ in 0 .. c_comptime_max_walks {
-				pending := c.facts.stats.comptime.pending()
-				if pending == 0 {
-					break
-				}
-				c.comptime_walk(mut run_ast) or {
-					c.facts.stats = saved_stats
-					return err
-				}
-				if c.facts.stats.comptime.pending() == pending {
-					break
-				}
+
+			// /start Poly bake process and passes (stops at `c_comptime_max_walks` (re)tries)
+			c.comptime_walk_until_no_pending(mut run_ast) or {
+				c.facts.stats = saved_stats
+				return err
 			}
+			c.comptime_bake_poly(mut run_ast) or {
+				c.facts.stats = saved_stats
+				return err
+			}
+			if run_ast.has_errors() {
+				c.facts.stats = saved_stats
+				return error('(${@FILE_LINE}) comptime (`\$run`) polymorphic instantiation failed: ${run_ast.errors[0].text}')
+			}
+			// baked instances could have comptime nodes also ...
+			c.comptime_walk_until_no_pending(mut run_ast) or {
+				c.facts.stats = saved_stats
+				return err
+			}
+			// /end Poly bake process and passes
 			c.comptime_rewrite_for_compile_time_compile(mut run_ast, true) or {
 				c.facts.stats = saved_stats
 				return err
@@ -1571,6 +1599,11 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 			if run_ast.has_errors() {
 				// NOTE: compiling an errored AST panics on un-rewritten nodes
 				return error('(${@FILE_LINE}) comptime (`\$run`) rewrite failed: ${run_ast.errors[0].text}')
+			}
+			// Poly bake may have rewritten `$run` callee to a baked instance...
+			trailing := run_ast.expr(trailing_expr)
+			if trailing is ast.CallExpr {
+				fn_ident, type_scope_key = c.comptime_run_callee(run_ast, trailing)!
 			}
 			// NOTE: the fn type is registered while resolving the temporary AST above
 			fn_type_wrap, _ := c.facts.find_type_or_error(fn_ident, type_scope_key) or {

@@ -216,7 +216,8 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 		}
 		// module instances is baked into their own module AST
 		mut mod_aliases := []string{}
-		if code_ast.type == .program {
+		// NOTE: comptime (`$run`) bakes leave call sites *inside* module bodies for the *runtime* bake...
+		if code_ast.type == .program && !c.bake_comptime {
 			mod_aliases = c.facts.modules.keys()
 		}
 		for alias in mod_aliases {
@@ -230,7 +231,7 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 			}
 		}
 		if !changed {
-			if c.bake_deferrals > 0 {
+			if c.bake_deferrals > 0 && !c.bake_comptime {
 				code_ast.errors << w.make_error(.cat, c.bake_deferred_error,
 					pos: c.bake_deferred_pos
 				)

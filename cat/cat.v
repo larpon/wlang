@@ -93,6 +93,7 @@ mut:
 	bake_deferrals      int // calls bake pass skipped over
 	bake_deferred_error string
 	bake_deferred_pos   w.Pos
+	bake_comptime       bool // `true` if baking a (throwaway) comptime (`$run`) AST
 	//
 	comptime_only_strs map[string]bool // key: receiver type ident
 	comptime_only_fns  map[string]bool // key: generated fn ident

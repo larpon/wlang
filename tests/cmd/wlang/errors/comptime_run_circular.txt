@@ -1,2 +1,2 @@
 run_file failed:
-(comptime.v:188) CompTimeExpr "run" failed: (comptime.v:1576) compile time `$run` function "f" depends on the constant "c" it computes
+(comptime.v:188) CompTimeExpr "run" failed: (comptime.v:1576) compile time `$run` function "f" depend on constant "c" it produces
