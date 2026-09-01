@@ -105,13 +105,6 @@ should be fixed in `fmt`.
 
 ## Long term / whishlist
 
-### Cross-platform `os` ports of:
- xdg_home_folder
- cache_dir
- data_dir
- state_dir
- local_bin_dir
-
 ### `archive` module
 
 Full, compliant, compress AND decompress of:
