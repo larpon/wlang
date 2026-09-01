@@ -72,6 +72,13 @@ pub fn w(config Config) !string {
 		return error('`${@MOD}.${@FN}` requires the `v` compiler to be installed and executable')
 	}
 
+	$if w_build_no_cache ? {
+		w_bin := os.join_path(out_dir, config.name)
+		$if trace_build_cache ? {
+			eprintln('[${@MOD}.${@FN}] cache disabled - building "${w_bin}"')
+		}
+		return build_w_bin(v_exe, config.vflags, w_bin)
+	}
 	if !config.cache {
 		w_bin := os.join_path(out_dir, config.name)
 		$if trace_build_cache ? {
