@@ -5,7 +5,7 @@ module cat
 import w
 import w.ast
 import w.types
-import w.facts as _ { ScopeKey }
+import w.facts as _ { Scope, ScopeKey }
 
 $if time_cat ? || time_all ? {
 	import time
@@ -889,29 +889,45 @@ fn (c &Cat) check_decl_shadowing(mut code_ast ast.AST, stmt ast.DeclStmt, val as
 	if val is ast.FnExpr {
 		return
 	}
-	if code_ast.type == .module {
-		// TODO: module's scopes are not merged into the program yet. Enclosing scope lookups results in module's own functions and method receivers / fields and will read as shadowed...
-		return
-	}
 	c.check_module_ident_shadowing(mut code_ast, stmt.ident, stmt.pos, 'variable')
 	mut parent_key := ScopeKey.from_id(stmt.scope_id)
 	if parent_key.components() <= 1 {
 		return
 	}
 	parent_key.pop()
+
 	existing_var, _ := c.facts.find_var(stmt.ident, parent_key)
-	if existing_var != none {
+	if existing_var != none && c.checker.lexical_has(stmt.ident) {
 		code_ast.errors << w.make_error(.cat, 'shadowing of existing identifier `${stmt.ident}` is not allowed',
 			pos: stmt.pos
 		)
 		return
 	}
 	// NOTE: this is for e.g.: `MyEnum := x` - the variable ident name is pseudo-valid W (C function names)
-	existing_type, _ := c.facts.find_type(stmt.ident, parent_key)
-	if existing_type != none {
+	existing_type, type_scope := c.facts.find_type(stmt.ident, parent_key)
+	// TODO: not sure `is_type_member_scope` is the most efficient / smart solution for this...
+	if existing_type != none && !c.is_type_member_scope(type_scope) {
 		code_ast.errors << w.make_error(.cat, 'shadowing of existing type `${stmt.ident}` is not allowed',
 			pos: stmt.pos
 		)
+	}
+}
+
+// is_type_member_scope returns `true` if `scope` is a struct or union's scope.
+fn (c &Cat) is_type_member_scope(scope &Scope) bool {
+	if isnil(scope) || scope.name == '' {
+		return false
+	}
+	mut key := ScopeKey.from_id(scope.name)
+	if key.components() <= 1 {
+		return false
+	}
+	name := key.pop()
+	type_opt, _ := c.facts.find_type(name, key)
+	found := type_opt or { return false }
+	return match c.facts.resolve_type(found, key, alias: true) {
+		types.Struct, types.Union { true }
+		else { false }
 	}
 }
 

@@ -342,12 +342,12 @@ pub fn ls(path string, a mem.Allocator) ![]string {
 		FindClose(handle)
 		alloc.free(data)
 	} $else {
-		dir :: c_opendir(&char(path.str))
-		if dir == nil {
+		handle :: c_opendir(&char(path.str))
+		if handle == nil {
 			return error('ls cannot open the folder "${path}"'@error)
 		}
 		for {
-			ent :: c_readdir(dir)
+			ent :: c_readdir(handle)
 			if ent == nil {
 				break
 			}
@@ -356,7 +356,7 @@ pub fn ls(path string, a mem.Allocator) ![]string {
 				res << cstring_to_wstring(name, alloc)
 			}
 		}
-		c_closedir(dir)
+		c_closedir(handle)
 	}
 	return res
 }
@@ -722,10 +722,10 @@ pub fn w_tmp_dir(a mem.Allocator) string {
 		return wtmp
 	}
 	uid :: getuid()
-	dir :: join_path_single(temp_dir(alloc), 'w_${uid}', alloc)
-	__create_folder_when_it_does_not_exist(dir, alloc)
-	setenv('WTMP', dir, true)
-	return dir
+	tmp :: join_path_single(temp_dir(alloc), 'w_${uid}', alloc)
+	__create_folder_when_it_does_not_exist(tmp, alloc)
+	setenv('WTMP', tmp, true)
+	return tmp
 }
 
 // home_dir returns the path to the current user's home directory.
@@ -741,9 +741,9 @@ pub fn home_dir(a mem.Allocator) string {
 fn xdg_home_folder(ename string, lpath string, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	xdg_folder :: getenv(ename, alloc) or { '' }
-	dir :: if xdg_folder != '' { xdg_folder } else { join_path_single(home_dir(alloc), lpath, alloc) }
-	__create_folder_when_it_does_not_exist(dir, alloc)
-	return dir
+	folder :: if xdg_folder != '' { xdg_folder } else { join_path_single(home_dir(alloc), lpath, alloc) }
+	__create_folder_when_it_does_not_exist(folder, alloc)
+	return folder
 }
 
 // cache_dir returns the path to a *writable* user-specific folder, suitable for writing non-essential data.
