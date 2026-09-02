@@ -134,23 +134,23 @@ fn (mut c Cat) sanity_check_orphaned_nodes(code_ast ast.AST) {
 		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')} (${code_ast.type} "${code_ast.scope_id}")') }
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
-	touched_exprs := c.checker.touched_exprs.sorted().map(u32(it))
-	touched_stmts := c.checker.touched_stmts.sorted().map(u32(it))
-	mut orphaned_expr_ids := []u32{}
-	mut orphaned_stmt_ids := []u32{}
-	for id in collect_orphaned(touched_exprs, u32(code_ast.exprs.len)) {
-		if code_ast.exprs[id] is ast.MarkExpr {
-			continue
-		}
-		orphaned_expr_ids << id
-	}
-	for id in collect_orphaned(touched_stmts, u32(code_ast.stmts.len)) {
-		if code_ast.stmts[id] is ast.MarkStmt {
-			continue
-		}
-		orphaned_stmt_ids << id
-	}
 	$if dump_orphaned ? {
+		touched_exprs := c.checker.touched_exprs.sorted().map(u32(it))
+		touched_stmts := c.checker.touched_stmts.sorted().map(u32(it))
+		mut orphaned_expr_ids := []u32{}
+		mut orphaned_stmt_ids := []u32{}
+		for id in collect_orphaned(touched_exprs, u32(code_ast.exprs.len)) {
+			if code_ast.exprs[id] is ast.MarkExpr {
+				continue
+			}
+			orphaned_expr_ids << id
+		}
+		for id in collect_orphaned(touched_stmts, u32(code_ast.stmts.len)) {
+			if code_ast.stmts[id] is ast.MarkStmt {
+				continue
+			}
+			orphaned_stmt_ids << id
+		}
 		if orphaned_expr_ids.len > 0 || orphaned_stmt_ids.len > 0 {
 			total_exprs := code_ast.exprs.len - 1
 			total_stmts := code_ast.stmts.len - 1

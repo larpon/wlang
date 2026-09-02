@@ -53,14 +53,18 @@ fn (ch &Checker) lexical_has(ident string) bool {
 }
 
 fn (mut ch Checker) touch_expr(id ast.ExprId) {
-	if id != ast.c_nothing {
-		ch.touched_exprs << id
+	$if dump_orphaned ? {
+		if id != ast.c_nothing {
+			ch.touched_exprs << id
+		}
 	}
 }
 
 fn (mut ch Checker) touch_stmt(id ast.StmtId) {
-	if id != ast.c_nothing {
-		ch.touched_stmts << id
+	$if dump_orphaned ? {
+		if id != ast.c_nothing {
+			ch.touched_stmts << id
+		}
 	}
 }
 
