@@ -1,4 +1,4 @@
-error_redeclaration_fn.w:5:1: error: redeclaration of function `code` is not allowed
+error_redeclaration_fn.w:5:1: error: redeclaration of function `code` (declared in `error_redeclaration_fn.w:1:1`) is not allowed
 
 
 fn code(v int) int {

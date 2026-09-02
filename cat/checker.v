@@ -100,7 +100,8 @@ fn (mut c Cat) check_redeclaration(mut code_ast ast.AST, stmt ast.DeclStmt, val 
 		at := '${stmt.pos.input_id}:${stmt.pos.index}'
 		if first := c.checker.declared[key] {
 			if first != at {
-				c.error_type(mut code_ast, 'redeclaration of function `${stmt.ident}` is not allowed',
+				c.error_type(mut code_ast, 'redeclaration of function `${stmt.ident}`${c.declared_at(code_ast,
+					stmt.ident, stmt.scope_id, stmt.pos)} is not allowed',
 					pos: stmt.pos
 				)
 			}
@@ -110,7 +111,8 @@ fn (mut c Cat) check_redeclaration(mut code_ast ast.AST, stmt ast.DeclStmt, val 
 		return
 	}
 	if c.checker.lexical.len > 0 && stmt.ident in c.checker.lexical.last() {
-		c.error_type(mut code_ast, 'redeclaration of `${stmt.ident}` is not allowed',
+		c.error_type(mut code_ast, 'redeclaration of `${stmt.ident}`${c.declared_at(code_ast,
+			stmt.ident, stmt.scope_id, stmt.pos)} is not allowed',
 			pos: stmt.pos
 		)
 	}
@@ -899,7 +901,7 @@ fn (c &Cat) check_decl_shadowing(mut code_ast ast.AST, stmt ast.DeclStmt, val as
 	existing_var, var_scope := c.facts.find_var(stmt.ident, parent_key)
 	if existing_var != none && c.checker.lexical_has(stmt.ident) {
 		code_ast.errors << w.make_error(.cat, 'shadowing of existing identifier `${stmt.ident}`${c.declared_at(code_ast,
-			stmt.ident, var_scope)} is not allowed',
+			stmt.ident, scope_name(var_scope), stmt.pos)} is not allowed',
 			pos: stmt.pos
 		)
 		return
@@ -909,7 +911,7 @@ fn (c &Cat) check_decl_shadowing(mut code_ast ast.AST, stmt ast.DeclStmt, val as
 	// TODO: not sure `is_type_member_scope` is the most efficient / smart solution for this...
 	if existing_type != none && !c.is_type_member_scope(type_scope) {
 		code_ast.errors << w.make_error(.cat, 'shadowing of existing type `${stmt.ident}`${c.declared_at(code_ast,
-			stmt.ident, type_scope)} is not allowed',
+			stmt.ident, scope_name(type_scope), stmt.pos)} is not allowed',
 			pos: stmt.pos
 		)
 	}
@@ -917,12 +919,15 @@ fn (c &Cat) check_decl_shadowing(mut code_ast ast.AST, stmt ast.DeclStmt, val as
 
 // declared_at returns a ` (declared in <file>:<line>:<col>)` `string` for the declaration of `ident` in `scope`, or an empty `string`.
 // It is helpful extra information for users to know for e.g. a shadowed ident or when `$load` and `$code` has merged declarations into the AST.
+// `skip` is the position of the declaration being checked/reported.
 // NOTE: declared_at is relatively expensive so only use for, for example, enriching error messages
-fn (c &Cat) declared_at(code_ast &ast.AST, ident string, scope &Scope) string {
-	scope_id := if isnil(scope) { '' } else { scope.name }
+fn (c &Cat) declared_at(code_ast &ast.AST, ident string, scope_id string, skip w.Pos) string {
 	for stmt in code_ast.stmts {
 		if stmt is ast.DeclStmt {
 			if stmt.ident != ident || (scope_id != '' && stmt.scope_id != scope_id) {
+				continue
+			}
+			if stmt.pos.input_id == skip.input_id && stmt.pos.index == skip.index {
 				continue
 			}
 			input := c.facts.get_input(stmt.pos.input_id) or { return '' }
@@ -934,6 +939,11 @@ fn (c &Cat) declared_at(code_ast &ast.AST, ident string, scope &Scope) string {
 		}
 	}
 	return ''
+}
+
+// scope_name returns `scope`'s name, or an empty `string` if `scope` is `nil`.
+fn scope_name(scope &Scope) string {
+	return if isnil(scope) { '' } else { scope.name }
 }
 
 // is_type_member_scope returns `true` if `scope` is a struct or union's scope.

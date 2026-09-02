@@ -62,7 +62,8 @@ fn (mut c Cat) check_top_level_if_branch(mut code_ast ast.AST, branch_stmt_id as
 		match inner {
 			ast.DeclStmt {
 				if existing := outer_scope.find(inner.ident) {
-					code_ast.errors << w.make_error(.cat, '`\$if` branch "${inner.ident}" redeclares an existing ${existing.type_name().all_after_last('.')} in the surrounding scope "${outer_scope.name}"',
+					code_ast.errors << w.make_error(.cat, '`\$if` branch "${inner.ident}" redeclares an existing ${existing.type_name().all_after_last('.')} in the surrounding scope "${outer_scope.name}"${c.declared_at(code_ast,
+						inner.ident, outer_scope.name, inner.pos)}',
 						pos:     inner.pos
 						details: w.Details{
 							text: 'remove the outer "${inner.ident}" declaration, or rename the one inside the `\$if` branch'

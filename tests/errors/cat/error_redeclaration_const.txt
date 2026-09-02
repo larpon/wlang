@@ -1,4 +1,4 @@
-error_redeclaration_const.w:2:1: error: redeclaration of `code` is not allowed
+error_redeclaration_const.w:2:1: error: redeclaration of `code` (declared in `error_redeclaration_const.w:1:1`) is not allowed
 1
 code :: 82
 ~~~~
