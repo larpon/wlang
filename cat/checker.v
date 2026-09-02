@@ -498,8 +498,9 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 				if right is ast.UnionOrStructInitExpr {
 					struct_ident := right.type_ident
 					if kv := right.at_allocator_field(code_ast) {
-						// leftover `@allocator:` that desugar did not reach
-						if c.runtime_backend == .vm {
+						// leftover `@allocator:` desugar did not touch
+						if c.runtime_backend == .vm && code_ast.type != .module {
+							// TODO: why only VM backend?
 							code_ast.errors << w.make_error(.cat, '`${w.c_at_allocator_key}:` in `&${struct_ident}{...}` is only supported in declarations (`:=`) and assignments (`=`)',
 								pos: code_ast.expr(kv.key).pos_bug()
 							)
@@ -689,6 +690,10 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 
 // check_ident_expr checks that an ident resolves to a known "thing" (variable, function, type or module)
 fn (mut c Cat) check_ident_expr(mut code_ast ast.AST, expr ast.IdentExpr) {
+	if code_ast.type == .module {
+		// TODO: module builtin scopes (`panic`, `join`, ...) are not merged in yet so calls to them will error
+		return
+	}
 	if expr.value == w.c_ignore_ident || expr.value.starts_with('@') || expr.scope_id == '' {
 		return
 	}
@@ -882,6 +887,10 @@ fn (c &Cat) check_module_ident_shadowing(mut code_ast ast.AST, ident string, pos
 fn (c &Cat) check_decl_shadowing(mut code_ast ast.AST, stmt ast.DeclStmt, val ast.Expr) {
 	// Function/method declarations are registered as types, not vars; skip.
 	if val is ast.FnExpr {
+		return
+	}
+	if code_ast.type == .module {
+		// TODO: module's scopes are not merged into the program yet. Enclosing scope lookups results in module's own functions and method receivers / fields and will read as shadowed...
 		return
 	}
 	c.check_module_ident_shadowing(mut code_ast, stmt.ident, stmt.pos, 'variable')
@@ -1504,6 +1513,10 @@ fn (c &Cat) check_init_at_fields(mut code_ast ast.AST, expr ast.UnionOrStructIni
 fn (c &Cat) check_union_or_struct_init_fields(mut code_ast ast.AST, expr ast.UnionOrStructInitExpr) {
 	type_opt, _ := c.facts.find_type(expr.type_ident, ScopeKey.from_id(expr.origin_scope_id))
 	type_type := type_opt or {
+		if code_ast.type == .module {
+			// TODO: builtin types like `string`, ... is declared in the program's scopes merged *after* this, resulting in an "unknown type" here...
+			return
+		}
 		code_ast.errors << w.make_error(.cat, 'unknown type `${expr.type_ident}` in struct/union literal',
 			pos: expr.pos
 		)

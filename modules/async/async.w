@@ -554,7 +554,7 @@ pub fn (wg WaitGroup) add(delta i64) {
 	if n < 0 {
 		n = 0
 	}
-	p :: &i64(wg.counter)
+	p := &i64(wg.counter)
 	*p = n
 	wg.mu.unlock()
 }
@@ -615,7 +615,7 @@ pub fn (o Once) enter() bool {
 	o.mu.lock()
 	first := $to.<int>(o.flag) == 0
 	if first {
-		p :: &int(o.flag)
+		p := &int(o.flag)
 		*p = 1
 	}
 	o.mu.unlock()

@@ -22,18 +22,7 @@ pub c_max_match :: 258
 
 pub c_min_match :: 3
 
-// c_fast_bits is the width of the direct Huffman lookup table (`1 << c_fast_bits` entries).
-//
-// 9 covers literal/length code produced by a balanced tree and keeps the table at 512 `u16`s,
-// small enough to stay in cache.
-c_fast_bits :: 9
-
 c_fast_size :: 1 << c_fast_bits
-
-c_max_bits :: 15
-
-// c_max_symbols is the largest alphabet in the format (literal/length has 288 codes).
-c_max_symbols :: 288
 
 c_num_lit_codes :: 288
 

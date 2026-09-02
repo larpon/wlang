@@ -619,7 +619,7 @@ fn (mut c Cat) comptime_finalize_module(mut module_ast ast.AST, facts &Facts) ! 
 
 	// NOTE: `c.pop_comptime_state()` must run on every return between here and the intended pop below.
 	c.finalize(mut module_ast, FinalizeConfig{
-		stages: .prepare | .comptime | .resolve_types | .option_result
+		stages: .prepare | .comptime | .resolve_types | .option_result | .checker
 	})!
 	if module_ast.has_errors() {
 		mut w_errors := ''
