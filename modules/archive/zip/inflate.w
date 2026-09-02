@@ -24,8 +24,8 @@ pub c_min_match :: 3
 
 // c_fast_bits is the width of the direct Huffman lookup table (`1 << c_fast_bits` entries).
 //
-// 9 covers literal/length code produced by a balanced tree and keep the table at 512 `u16`s.
-// (fits both in cache and stay below bytecode VM's value stack limit)
+// 9 covers literal/length code produced by a balanced tree and keeps the table at 512 `u16`s,
+// small enough to stay in cache.
 c_fast_bits :: 9
 
 c_fast_size :: 1 << c_fast_bits

@@ -69,11 +69,9 @@ pub fn crc16_table(poly u16) [c_crc16_table_len]u16 {
 // Crc16 is a CRC-16 of a user specified polynomial.
 //
 // Crc16 can be freed with `free()`
-//
-// NOTE: table is currently heap allocated and not fixed-size arrays because W's bytecode VM's stack...
 pub struct Crc16 {
 	poly      u16
-	table     &u16
+	table     [c_crc16_table_len]u16
 	allocator mem.Allocator
 }
 
@@ -82,13 +80,8 @@ pub struct Crc16 {
 // `crc.new_crc16(crc.c_poly_kermit)` gives CRC-16/KERMIT so you can pass any polynomial you like.
 pub fn new_crc16(poly u16, a mem.Allocator) !&Crc16 {
 	alloc :: __pick_allocator(a, context.@allocator)
-	table := &u16(alloc.alloc(u64(c_crc16_table_len) * u64(2)))
-	if table == nil {
-		return error('hash.crc: cannot allocate CRC-16 table')
-	}
 	c := &Crc16{
 		poly:       poly
-		table:      table
 		allocator:  alloc
 		@allocator: alloc
 	}
@@ -167,9 +160,5 @@ pub fn (c &Crc16) checksum_string(s string) u16 {
 
 // free releases `c`'s resources including `c` itself.
 pub fn (c &Crc16) free() {
-	if c.table != nil {
-		c.allocator.free(c.table)
-		c.table = nil
-	}
 	c.allocator.free(c)
 }

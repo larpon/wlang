@@ -25,16 +25,17 @@ c_dyn_rebuild :: 0x8000
 
 c_dyn_max_bits :: 64
 
-// NOTE: arrays are heap allocates instead of fixed-size because of the bytecode VM stack... :(
+c_dyn_snode_len :: c_dyn_treesize / 2
+
 struct DynTree {
-	child     &i32
-	parent    &i32
-	block     &i32
-	edge      &i32
-	stock     &i32
-	snode     &i32
-	freq      &u16
-	path      &u8 // scratch
+	child     [c_dyn_treesize]i32
+	parent    [c_dyn_treesize]i32
+	block     [c_dyn_treesize]i32
+	edge      [c_dyn_treesize]i32
+	stock     [c_dyn_treesize]i32
+	snode     [c_dyn_snode_len]i32
+	freq      [c_dyn_treesize]u16
+	path      [c_dyn_max_bits]u8 // scratch
 
 	avail     int
 	n1        int // escape symbol
@@ -49,24 +50,7 @@ struct DynTree {
 
 // new_dyn_tree allocates a `DynTree` only needed for `-lh1-` and `-lh2-`
 fn new_dyn_tree(a mem.Allocator) !&DynTree {
-	n :: u64(c_dyn_treesize) * u64(4)
-	child := &i32(a.alloc(n))
-	parent := &i32(a.alloc(n))
-	block := &i32(a.alloc(n))
-	edge := &i32(a.alloc(n))
-	stock := &i32(a.alloc(n))
-	snode := &i32(a.alloc(u64(c_dyn_treesize / 2) * u64(4)))
-	freq := &u16(a.alloc(u64(c_dyn_treesize) * u64(2)))
-	path := &u8(a.alloc(u64(c_dyn_max_bits)))
 	t := &DynTree{
-		child:      child
-		parent:     parent
-		block:      block
-		edge:       edge
-		stock:      stock
-		snode:      snode
-		freq:       freq
-		path:       path
 		avail:      0
 		n1:         0
 		nmax:       0
@@ -77,9 +61,7 @@ fn new_dyn_tree(a mem.Allocator) !&DynTree {
 		allocator:  a
 		@allocator: a
 	}
-	if child == nil || parent == nil || block == nil || edge == nil || stock == nil || snode == nil || freq == nil
-		|| path == nil {
-		t.free()
+	if t == nil {
 		return error('lha: can not allocate Huffman tree', code: c_err_io)
 	}
 	return t
@@ -87,40 +69,7 @@ fn new_dyn_tree(a mem.Allocator) !&DynTree {
 
 // free free up all `t`'s resources including `t` itself.
 fn (t &DynTree) free() {
-	a :: t.allocator
-	if t.child != nil {
-		a.free(t.child)
-		t.child = nil
-	}
-	if t.parent != nil {
-		a.free(t.parent)
-		t.parent = nil
-	}
-	if t.block != nil {
-		a.free(t.block)
-		t.block = nil
-	}
-	if t.edge != nil {
-		a.free(t.edge)
-		t.edge = nil
-	}
-	if t.stock != nil {
-		a.free(t.stock)
-		t.stock = nil
-	}
-	if t.snode != nil {
-		a.free(t.snode)
-		t.snode = nil
-	}
-	if t.freq != nil {
-		a.free(t.freq)
-		t.freq = nil
-	}
-	if t.path != nil {
-		a.free(t.path)
-		t.path = nil
-	}
-	a.free(t)
+	t.allocator.free(t)
 }
 
 fn (t &DynTree) start_c(nmax int, maxmatch int) {

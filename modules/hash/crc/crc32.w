@@ -25,6 +25,9 @@ pub c_crc_slices :: 8
 
 pub c_crc_table_len :: 256
 
+// c_crc32_tables_len is the total number of entries in a `Crc32`'s slice-by-8 tables.
+pub c_crc32_tables_len :: c_crc_slices * c_crc_table_len
+
 // crc32_begin returns the starting CRC-32 accumulator
 pub fn crc32_begin() u32 {
 	return u32(0xFFFFFFFF)
@@ -102,11 +105,9 @@ pub fn crc32_table_next(first [c_crc_table_len]u32, prev [c_crc_table_len]u32) [
 // Crc32 is a CRC-32 over user specified polynomial.
 //
 // Crc32 can be freed with `free()`
-//
-// NOTE: tables is in heap memory instead of a fixed array to ease the pressure of W's bytecode VM's stack...
 pub struct Crc32 {
 	poly      u32
-	tables    &u32
+	tables    [c_crc32_tables_len]u32
 	allocator mem.Allocator
 }
 
@@ -115,13 +116,8 @@ pub struct Crc32 {
 // `crc.new_crc32(crc.c_poly_castagnoli)` gives CRC-32C so you can pass any reflected polynomial you like.
 pub fn new_crc32(poly u32, a mem.Allocator) !&Crc32 {
 	alloc :: __pick_allocator(a, context.@allocator)
-	tables := &u32(alloc.alloc(u64(c_crc_slices) * u64(c_crc_table_len) * u64(4)))
-	if tables == nil {
-		return error('hash.crc: cannot allocate the CRC-32 tables')
-	}
 	c := &Crc32{
 		poly:       poly
-		tables:     tables
 		allocator:  alloc
 		@allocator: alloc
 	}
@@ -213,11 +209,7 @@ pub fn (c &Crc32) checksum_string(s string) u32 {
 	return c.sum(&u8(s.str), int(s.len))
 }
 
-// free releases `c`'s tables and `c` itself.
+// free releases `c` itself.
 pub fn (c &Crc32) free() {
-	if c.tables != nil {
-		c.allocator.free(c.tables)
-		c.tables = nil
-	}
 	c.allocator.free(c)
 }

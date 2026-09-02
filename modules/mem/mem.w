@@ -5,7 +5,8 @@ $c libc {
 	$flag .ld -lc
 }
 
-// TODO: make all these C funcs private (expose as W wrappers):
+// c_malloc / c_calloc / c_realloc / c_free are the libc allocation functions the default allocator uses.
+// TODO: figure out all this memory/allocator mess
 
 // c_malloc is the raw libc `malloc`.
 fn c_malloc(size usize) &void $foreign libc 'malloc'
@@ -72,28 +73,6 @@ pub fn memcmp(a &void, b &void, n isize) int {
 	return c_memcmp(a, b, n)
 }
 
-// NOTE: no_v_gc_shim is sat either via user `-d ...` OR implicitly if V is compiled with `-gc none` ...
-// TODO: Part of the ongoing process to get out of GC hell...
-$if !@d.no_v_gc_shim {
-	// TODO: figure out all this memory/allocator mess, (c_)malloc et. al. should be private to `mem`.
-	// gc_malloc / gc_calloc / gc_realloc / gc_free are GC-aware allocator stubs used in FFI.
-	fn gc_malloc(size usize) &void $foreign libc '__w_gc_malloc'
-
-	fn gc_calloc(num usize, size usize) &void $foreign libc '__w_gc_calloc'
-
-	fn gc_realloc(ptr &void, size usize) &void $foreign libc '__w_gc_realloc'
-
-	fn gc_free(ptr &void) $foreign libc '__w_gc_free'
-} $else {
-	fn gc_malloc(size usize) &void $foreign libc 'malloc'
-
-	fn gc_calloc(num usize, size usize) &void $foreign libc 'calloc'
-
-	fn gc_realloc(ptr &void, size usize) &void $foreign libc 'realloc'
-
-	fn gc_free(ptr &void) $foreign libc 'free'
-}
-
 pub enum AllocatorMode {
 	alloc
 	free
@@ -131,13 +110,13 @@ $if @d.trace_allocators {
 fn __default_allocator_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &void {
 	return match mode {
 		.alloc {
-			gc_malloc(usize(size))
+			c_malloc(usize(size))
 		}
 		.resize {
-			gc_realloc(ptr, usize(size))
+			c_realloc(ptr, usize(size))
 		}
 		.free {
-			gc_free(ptr)
+			c_free(ptr)
 			nil
 		}
 		.reset {
@@ -196,7 +175,7 @@ pub fn (a Allocator) alloc(size u64) &void {
 			eprint(a.label)
 			eprintln(' alloc use default')
 		}
-		return gc_malloc(usize(size))
+		return c_malloc(usize(size))
 	}
 	$if @d.trace_allocators {
 		eprint(a.label)
@@ -213,7 +192,7 @@ pub fn (a Allocator) free(ptr &void) {
 			eprint(a.label)
 			eprintln(' free use default')
 		}
-		gc_free(ptr)
+		c_free(ptr)
 		return
 	}
 	$if @d.trace_allocators {
@@ -231,7 +210,7 @@ pub fn (a Allocator) resize(ptr &void, size u64) &void {
 			eprint(a.label)
 			eprintln(' resize use default')
 		}
-		return gc_realloc(ptr, usize(size))
+		return c_realloc(ptr, usize(size))
 	}
 	$if @d.trace_allocators {
 		eprint(a.label)

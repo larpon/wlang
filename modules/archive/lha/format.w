@@ -26,8 +26,8 @@ c_max_dicsiz :: 1 << c_max_dicbit
 
 // c_fast_bits is the width of the direct Huffman lookup table (`1 << c_fast_bits` entries).
 //
-// 9 covers the codes a balanced literal/length tree produces and keeps the table at 512 `u16`s.
-// (fits both in cache and stays below the bytecode VM's value stack limit)
+// 9 covers the codes a balanced literal/length tree produces and keeps the table at 512 `u16`s,
+// small enough to stay in cache.
 c_fast_bits :: 9
 
 c_method_len :: 5

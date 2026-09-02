@@ -21,9 +21,9 @@ pub fn reverse_bits(v int, n int) int {
 
 // Decode represents a *decoded* Huffman tree
 //
-// NOTE: tables are currently heap allocated and not fixed-size arrays because W's bytecode VM's stack...
+// NOTE: `symbol` and `fast` are heap allocated because their sizes come from `cap` and `fast_bits`.
 pub struct Decode {
-	count     &u16
+	count     [c_max_code_bits + 2]u16
 	symbol    &u16
 	fast      &u16
 
@@ -42,11 +42,9 @@ pub struct Decode {
 pub fn new_decode(cap int, fast_bits int, reversed bool, a mem.Allocator) !&Decode {
 	alloc :: __pick_allocator(a, context.@allocator)
 	size :: 1 << fast_bits
-	count := &u16(alloc.alloc(u64(c_max_code_bits + 2) * u64(2)))
 	symbol := &u16(alloc.alloc(u64(cap) * u64(2)))
 	fast := &u16(alloc.alloc(u64(size) * u64(2)))
 	h := &Decode{
-		count:      count
 		symbol:     symbol
 		fast:       fast
 		cap:        cap
@@ -59,7 +57,7 @@ pub fn new_decode(cap int, fast_bits int, reversed bool, a mem.Allocator) !&Deco
 		allocator:  alloc
 		@allocator: alloc
 	}
-	if count == nil || symbol == nil || fast == nil {
+	if symbol == nil || fast == nil {
 		h.free()
 		return error('huffman: failed to allocate decoding table of ${cap} symbols'@error, code: c_err_alloc)
 	}
@@ -69,10 +67,6 @@ pub fn new_decode(cap int, fast_bits int, reversed bool, a mem.Allocator) !&Deco
 // free releases `h`'s resources and `h` itself.
 pub fn (h &Decode) free() {
 	a :: h.allocator
-	if h.count != nil {
-		a.free(h.count)
-		h.count = nil
-	}
 	if h.symbol != nil {
 		a.free(h.symbol)
 		h.symbol = nil
@@ -183,7 +177,7 @@ pub fn (h &Decode) build(lengths &u8, n int) ! {
 
 // Enc can build one Huffman code from a symbol frequencies.
 //
-// NOTE: tables are currently heap allocated and not fixed-size arrays because W's bytecode VM's stack...
+// NOTE: every table is heap allocated because their sizes come from the `cap` alphabet size.
 pub struct Enc {
 	freq       &u32
 	len        &u8

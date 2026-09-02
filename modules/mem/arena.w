@@ -159,34 +159,24 @@ c_temp_arena_cap :u64: 1048576 // 1 MiB
 c_error_arena_cap :u64: 65536 // 64 KiB
 
 // __new_lazy_arena returns an `Arena` whose `cap` sized buffer is allocated on first use.
-// Until then `base` is `nil`, so only `__lazy_arena_proc` may allocate from it.
+// `base` is `nil` until first use. NOTE: should only be used by `__lazy_arena_proc`
 @[w_allocator_bootstrap]
 fn __new_lazy_arena(label string, cap u64) &Arena {
-	$if @backend.c {
-		// 128 is a fixed upper bound on the 8-field `Arena` struct (at most 104 bytes)
-		// TODO: using a literal here avoids `$sizeof`, which recurses when evaluated while the `mem` module itself compiles...
-		ar :: &Arena(malloc(usize(128)))
-		ar.base = nil
-		ar.offset = 0
-		ar.cap = cap
-		ar.last_off = 0
-		ar.last_ptr = nil
-		ar.user_data = nil
-		ar.label = label
-		ar.arena_allocator = Allocator{}
-		return ar
-	} $else {
-		ar :: &Arena{
-			base:      nil
-			offset:    0
-			cap:       cap
-			last_off:  0
-			last_ptr:  nil
-			user_data: nil
-			label:     label
-		}
-		return ar
-	}
+	// `Arena` struct outlives this call, so it is currently heap allocated and not a local.
+	// We allocate 128 bytes for the 8-field `Arena` struct (at most 104 bytes).
+	// TODO: Needs to be fixed maybe we can return it on the stack now?
+	// TODO: using a literal here avoids `$sizeof`, which recurses when evaluated while the `mem`
+	// module itself compiles...
+	ar :: &Arena(malloc(usize(128)))
+	ar.base = nil
+	ar.offset = 0
+	ar.cap = cap
+	ar.last_off = 0
+	ar.last_ptr = nil
+	ar.user_data = nil
+	ar.label = label
+	ar.arena_allocator = Allocator{}
+	return ar
 }
 
 pub fn new_temp_arena() &Arena {
@@ -275,8 +265,6 @@ fn __free_lazy_arena(a Allocator) {
 		ar.arena_allocator.free(ar.base)
 		ar.base = nil
 	}
-	$if @backend.c {
-		// `__new_lazy_arena` mallocs the `Arena` struct itself on the C backend...
-		free(&void(ar))
-	}
+	// `__new_lazy_arena` allocates the `Arena` struct itself
+	free(&void(ar))
 }
