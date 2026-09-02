@@ -25,6 +25,13 @@ fn main() {
 			acc = acc + int(fixed_strs.str().len)
 			fixed_pts := [2]Point{Point{x: i, y: 1}, Point{x: 0, y: 0}}
 			acc = acc + int(fixed_pts.str().len)
+			iref := &i
+			int_refs := [2]&int{iref, iref}
+			acc = acc + int(int_refs.str().len)
+			pref := &Point{x: i, y: 2}
+			pt_refs := []&Point{}
+			pt_refs << pref
+			acc = acc + int(pt_refs.str().len)
 			arena.reset()
 			i = i + 1
 		}

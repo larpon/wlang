@@ -653,6 +653,10 @@ fn (mut c Cat) generate_str_methods(mut code_ast ast.AST) ! {
 		c.gen_map_str(mut sb, mtype, scope_key)
 	}
 	for _, atype in array_types {
+		if atype.value_type.is_ref() {
+			c.gen_ref_array_str(mut sb, atype.value_type, scope_key)
+			continue
+		}
 		c.gen_value_array_str(mut sb, atype.value_type.ident(ptr: true), scope_key)
 	}
 	mut module_fixed := map[string]map[string]types.FixedArray{}
@@ -980,6 +984,10 @@ fn (mut c Cat) generate_str_methods_for_comptime(mut code_ast ast.AST) ![]ast.St
 		c.gen_map_str(mut sb, mtype, scope_key)
 	}
 	for _, atype in array_types {
+		if atype.value_type.is_ref() {
+			c.gen_ref_array_str(mut sb, atype.value_type, scope_key)
+			continue
+		}
 		c.gen_value_array_str(mut sb, atype.value_type.ident(ptr: true), scope_key)
 	}
 	for _, ftype in fixed_types {
@@ -1118,6 +1126,8 @@ fn (mut c Cat) gen_ptr_struct_str(mut sb strings.Builder, ident string, fields [
 		return
 	}
 	sb.write_string('fn ${c_ptr_str_prefix}${ident}(${c_gen_recv} &${ident}, a ${w.c_mem_allocator}) string {\n')
+
+	sb.write_string("  if ${c_gen_recv} == nil { return 'nil'.clone(a) }\n") // NOTE: heap copy so the caller can free the result, like every other `str()` return in W
 	sb.write_string(c.struct_str_body(c_gen_recv, ident, fields, '&', scope_key, is_union))
 	sb.write_string('}\n')
 }
@@ -1157,12 +1167,16 @@ fn fixed_array_str_receiver(fa types.FixedArray) string {
 
 // gen_fixed_array_str generates a `[N]T` fixed array `str()` method.
 fn (mut c Cat) gen_fixed_array_str(mut sb strings.Builder, fa types.FixedArray, scope_key ScopeKey) {
-	if fa.len < 0 || fa.value_type.is_ref() {
-		// unresolved length / `[N]&T` element has no `str()`
+	if fa.len < 0 {
+		// unresolved length
 		return
 	}
 	receiver := fixed_array_str_receiver(fa)
 	if c.has_user_str(receiver, scope_key) {
+		return
+	}
+	if fa.value_type.is_ref() {
+		c.write_array_str(mut sb, receiver, ref_array_str_elem(fa.value_type), false)
 		return
 	}
 	if fa.value_type.unwrap_alias() is types.String {
@@ -1171,6 +1185,28 @@ fn (mut c Cat) gen_fixed_array_str(mut sb strings.Builder, fa types.FixedArray, 
 	}
 	c.write_array_str(mut sb, receiver, '__el.${w.c_str_method}(context.${w.c_at_allocator_key})',
 		false)
+}
+
+// ref_array_str_elem returns expression for array element `&T`.
+fn ref_array_str_elem(elem types.Type) string {
+	base := elem.unwrap_alias().with_refs(0)
+	return match base {
+		types.Struct, types.Union {
+			'${c_ptr_str_prefix}${base.ident}(__el, context.${w.c_at_allocator_key})'
+		}
+		else {
+			'${c_ptr_str_fn}(&void(__el), context.${w.c_at_allocator_key})'
+		}
+	}
+}
+
+// gen_ref_array_str generates `[]&T` array `str()` method.
+fn (mut c Cat) gen_ref_array_str(mut sb strings.Builder, elem types.Type, scope_key ScopeKey) {
+	receiver := '[]${elem.ident(ptr: true)}'
+	if c.has_user_str(receiver, scope_key) {
+		return
+	}
+	c.write_array_str(mut sb, receiver, ref_array_str_elem(elem), false)
 }
 
 fn (mut c Cat) gen_ptr_array_str(mut sb strings.Builder, ident string, scope_key ScopeKey) {
@@ -1347,7 +1383,13 @@ fn (mut c Cat) register_container_str(t types.Type, key ScopeKey, mut maps map[s
 	if base is types.Array {
 		elem := c.map_concrete(base.value_type, key)
 		eb := elem.unwrap_alias().with_refs(0)
-		if !elem.is_ref() && (eb is types.Array || eb is types.Map || eb is types.FixedArray) {
+		if elem.is_ref() {
+			if eb !is types.Struct && eb !is types.Union {
+				arrays['[]${elem.ident(ptr: true)}'] = types.Array{
+					value_type: elem
+				}
+			}
+		} else if eb is types.Array || eb is types.Map || eb is types.FixedArray {
 			atype := types.Array{
 				value_type: elem
 			}
