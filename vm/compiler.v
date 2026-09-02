@@ -813,15 +813,13 @@ pub fn make_compiler(config CompilerConfig) Compiler {
 			c.infer.facts = config.facts
 		}
 		mut memory := config.memory
-		memory.rt_types.layout = config.facts.data_layout()
-		if memory.rt_types.resolve == unsafe { nil } {
-			facts_ptr := config.facts
-			memory.rt_types.resolve = fn [facts_ptr] (t types.Type, scope_id string) types.Type {
-				return resolve_type_ref(facts_ptr, t, scope_id)
-			}
+		if memory.rt_types.resolve_ctx != voidptr(config.facts) {
+			memory.rt_types.resolve_ctx = config.facts
+			memory.rt_types.resolve = rt_resolve_type_ref
+			memory.rt_types.layout = config.facts.data_layout()
+			memory.rt_types.builtin_array = config.facts.builtin_type_of(w.c_builtin_array_ident)
+			memory.rt_types.builtin_map = config.facts.builtin_type_of(w.c_builtin_map_ident)
 		}
-		memory.rt_types.builtin_array = config.facts.builtin_type_of(w.c_builtin_array_ident)
-		memory.rt_types.builtin_map = config.facts.builtin_type_of(w.c_builtin_map_ident)
 	}
 	$if trace_compiler ? {
 		eprintln('${c.config.wtrace.indent('>')} Made (stack) compiler ${ptr_str(c)}')

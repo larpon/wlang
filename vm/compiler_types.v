@@ -602,6 +602,10 @@ fn (mut c Compiler) rt_type_id(t types.Type, scope_id string) u16 {
 	return memory.rt_types.register_type(resolved)
 }
 
+fn rt_resolve_type_ref(ctx voidptr, t types.Type, scope_id string) types.Type {
+	return resolve_type_ref(unsafe { &Facts(ctx) }, t, scope_id)
+}
+
 // resolve_type_ref resolves `t` as seen from `scope_id`.
 fn resolve_type_ref(f &Facts, t types.Type, scope_id string) types.Type {
 	key := if scope_id == '' { w.c_global_ident } else { scope_id }

@@ -74,9 +74,10 @@ pub mut:
 		ident: w.c_builtin_none_ident
 	}]
 	layout target.DataLayout = target.host_64
-	// resolve is a callback for turning a type reference into the type itself.
+	// resolve is a callback for turning a type reference into the type
 	// TODO: Why can an entry's field be written as a `Deferred`/`TRef`? Types should be fully resolved before a VM compile?
-	resolve fn (rtt types.Type, scope_id string) types.Type = unsafe { nil }
+	resolve     fn (ctx voidptr, rtt types.Type, scope_id string) types.Type = unsafe { nil }
+	resolve_ctx voidptr
 	// For builtin `array`/`map` entries. A `[]T`/`#[K]V` *value* is one of these, so the table need their real field layout.
 	builtin_array ?types.Type
 	builtin_map   ?types.Type
@@ -340,7 +341,7 @@ fn (rtt &RtTypeTable) resolved(t types.Type, scope_id string) types.Type {
 	if rtt.resolve == unsafe { nil } {
 		return t
 	}
-	return rtt.resolve(t, scope_id)
+	return rtt.resolve(rtt.resolve_ctx, t, scope_id)
 }
 
 // builtin_type_for describes the builtin `array`/`map` type backing a `[]T`/`#[K]V` value.
@@ -375,7 +376,7 @@ fn (rtt &RtTypeTable) resolved_type(types_type types.Type, scope_id string) type
 			for f in types_type.fields {
 				fields << types.Field{
 					ident: f.ident
-					type:  rtt.resolve(f.type, scope_id)
+					type:  rtt.resolve(rtt.resolve_ctx, f.type, scope_id)
 				}
 			}
 			return types.Type(types.Struct{
@@ -389,7 +390,7 @@ fn (rtt &RtTypeTable) resolved_type(types_type types.Type, scope_id string) type
 			for f in types_type.fields {
 				fields << types.Field{
 					ident: f.ident
-					type:  rtt.resolve(f.type, scope_id)
+					type:  rtt.resolve(rtt.resolve_ctx, f.type, scope_id)
 				}
 			}
 			return types.Type(types.Union{
