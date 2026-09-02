@@ -364,17 +364,11 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 							{
 								resolved := c.resolve_type(iter_type, scope_key)
 								if resolved is types.Array {
-									if stmt.ident != w.c_ignore_ident {
-										c.upsert_var(body_scope_id, stmt.ident, resolved.value_type) or {
-											panic('(${@FILE_LINE}) ${err.msg()}')
-										}
-									}
-									// `key_ident` is blank in the no-index form `for x in arr`.
-									if stmt.key_ident != '' && stmt.key_ident != w.c_ignore_ident {
-										c.upsert_var(body_scope_id, stmt.key_ident, types.primitive(.int).as_type()) or {
-											panic('(${@FILE_LINE}) ${err.msg()}')
-										}
-									}
+									c.register_for_in_array_vars(body_scope_id, stmt,
+										resolved.value_type)
+								} else if resolved is types.FixedArray {
+									c.register_for_in_array_vars(body_scope_id, stmt,
+										resolved.value_type)
 								} else if resolved is types.Map {
 									// `for k, v in m`
 									if stmt.ident != w.c_ignore_ident {
@@ -718,6 +712,21 @@ fn (mut c Cat) upsert_type(scope_id string, ident string, type types.Type) ! {
 	}
 	scope.insert(ident, type) or {
 		return error('error inserting type "${ident}" to scope "${scope.name}": ${err.msg()}')
+	}
+}
+
+// register_for_in_array_vars registers variables of `for <key>, <value> in <array>` statement in loop's (body) scope.
+fn (mut c Cat) register_for_in_array_vars(body_scope_id string, stmt ast.ForStmt, elem_type types.Type) {
+	if stmt.ident != w.c_ignore_ident {
+		c.upsert_var(body_scope_id, stmt.ident, elem_type) or {
+			panic('(${@FILE_LINE}) ${err.msg()}')
+		}
+	}
+	// `key_ident` is blank in the no-index form `for x in arr`.
+	if stmt.key_ident != '' && stmt.key_ident != w.c_ignore_ident {
+		c.upsert_var(body_scope_id, stmt.key_ident, types.primitive(.int).as_type()) or {
+			panic('(${@FILE_LINE}) ${err.msg()}')
+		}
 	}
 }
 
