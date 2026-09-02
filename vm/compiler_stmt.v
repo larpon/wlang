@@ -4,6 +4,7 @@ module vm
 
 import w
 import w.ast
+import w.bytecode as bc
 import w.facts as _
 import w.types
 // import w.token
@@ -155,7 +156,23 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 	} else {
 		stmt.ident
 	}
-	symbol := c.define_var(symbol_ident, is_const: stmt.hints.has(.const))
+	declared := c.define_var(symbol_ident, is_const: stmt.hints.has(.const))
+
+	mut decl_tid := bc.c_rt_none
+	if value_expr !is ast.FnExpr {
+		decl_tid = c.var_type_id(stmt.ident, stmt.scope_id)
+		if decl_tid == bc.c_rt_none {
+			decl_tid = c.expr_type_id(value_expr, stmt.scope_id)
+		}
+	}
+	symbol := c.give_storage(declared, decl_tid)
+
+	if symbol.in_data {
+		c.emit_addr_of_symbol(symbol, stmt.pos)
+		c.expr(value)
+		c.emit_op_short(.store, symbol.type_id)
+		return
+	}
 
 	c.expr(value)
 
@@ -189,9 +206,10 @@ pub fn (mut c Compiler) alias_decl_stmt(stmt ast.AliasDeclStmt) {
 }
 
 pub fn (mut c Compiler) context_push_stmt(stmt ast.ContextPushStmt) {
-	c.emit_op(.context_push)
+	save_offset := c.alloc_frame_data_for(c.context_type_id())
+	c.emit_op_u32(.context_push, save_offset)
 	c.stmt(stmt.body)
-	c.emit_op(.context_pop)
+	c.emit_op_u32(.context_pop, save_offset)
 }
 
 pub fn (mut c Compiler) assert_stmt(stmt ast.AssertStmt) {

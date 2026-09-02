@@ -641,13 +641,17 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 					if wt := elem_type.native_scalar_wtype() {
 						pop_value = ast_cast(mut code_ast, types.Type(types.primitive(wt)).with_refs(1),
 							stmt.value, pos)
-					} else if c.runtime_backend == .c {
-						// C needs `&void` from `arr.pop()`
+					} else {
+						// `arr.pop()` hands back `&void`, so it need typing before deref
 						pop_value = ast_cast(mut code_ast, elem_type.ref(), stmt.value,
 							pos)
 					}
 					new_body << ast_decl(mut code_ast, tmp_ident, pop_value, scope_id,
 						pos)
+					// Register temporary as reference to the element so deref below knows what it is
+					c.upsert_var(scope_id, tmp_ident, elem_type.ref()) or {
+						c.error_type(mut code_ast, err.msg(), pos: pos)
+					}
 					deref := ast_deref(mut code_ast, tmp_ident, scope_id, pos)
 					// Register the result variable with the array's element type.
 					c.upsert_var(scope_id, stmt.ident, elem_type) or {
@@ -847,7 +851,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 						if wt := elem_type.native_scalar_wtype() {
 							pop_value = ast_cast(mut code_ast, types.Type(types.primitive(wt)).with_refs(1),
 								stmt.expr, pos)
-						} else if c.runtime_backend == .c {
+						} else {
 							pop_value = ast_cast(mut code_ast, elem_type.ref(), stmt.expr,
 								pos)
 						}
@@ -1211,18 +1215,18 @@ fn (mut c Cat) register_fixed_array_var(ident string, scope_id string, type type
 	scope.insert_var(ident, type) or {}
 }
 
+// array_elem_layout returns the native (C-ABI) byte size of one array element.
+// VM and C backends store elements in C-ABI style.
 fn (c &Cat) array_elem_layout(elem_type types.Type) (int, int) {
 	if wt := elem_type.native_scalar_wtype() {
-		return c.layout.size_of(types.primitive(wt)), bc.encode_wtype_int_value(wt)
+		return c.layout.size_of(types.primitive(wt)), 0
 	}
-	return match c.runtime_backend {
-		.c {
-			c.c_inline_size(elem_type), bc.encode_wtype_int_value(w.Type.unknown)
-		}
-		.vm {
-			bc.c_sizeof_value, bc.encode_wtype_int_value(w.Type.unknown)
-		}
+	if elem_type.is_unknown() {
+		// TODO: element type could not be inferred, this should not happen?
+		// We use a pointer (array of references) and hope for the best.
+		return c.layout.size_of(types.Type(types.Void{}).ref()), 0
 	}
+	return c.c_inline_size(elem_type), 0
 }
 
 // make_array_init_stmts generates the DeclStmt + __push stmts for an array initialization.
@@ -1509,21 +1513,50 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 	c.rewrite.desugar_counter++
 	stmts << ast_decl(mut code_ast, arr_tmp, stmt.cond, scope_id, pos)
 
-	// Try to determine the element type for type registering
+	// Try to determine the iterable's type
 	mut elem_type := types.c_type_unknown
+	mut arr_type := types.Type(types.Array{})
 	cond_expr := code_ast.expr(stmt.cond)
+	cond_key := ScopeKey.from_id(scope_id)
+	if inferred := c.infer_type_from_expr(code_ast, cond_key, cond_expr) {
+		resolved := c.facts.resolve_type(inferred, cond_key,
+			nested: true
+			alias:  true
+			ptr:    false
+		)
+		if resolved is types.FixedArray && resolved.len >= 0 {
+			elem_type = resolved.value_type
+			arr_type = resolved
+		} else if resolved is types.FixedArray {
+			elem_type = resolved.value_type
+		} else if resolved is types.Array {
+			elem_type = resolved.value_type
+			arr_type = resolved
+		}
+	}
 	if cond_expr is ast.IdentExpr {
 		key := ScopeKey.from_id(cond_expr.scope_id)
 		var_opt, _ := c.facts.find_var(cond_expr.value, key)
 		if v := var_opt {
-			if v.type is types.Array {
-				elem_type = v.type.value_type
+			resolved := c.facts.resolve_type(v.type, key, nested: true, alias: true, ptr: false)
+			if resolved is types.FixedArray && resolved.len >= 0 {
+				elem_type = resolved.value_type
+				arr_type = resolved
+			} else if resolved is types.FixedArray {
+				// Variadic parameter is declared as a fixed array *without* a length
+				elem_type = resolved.value_type
+			} else if resolved is types.Array {
+				elem_type = resolved.value_type
+				arr_type = resolved
 			}
 		}
 	}
-	c.upsert_var(scope_id, arr_tmp, types.Array{ value_type: elem_type }) or {
-		c.error_type(mut code_ast, err.msg(), pos: pos)
+	if arr_type is types.Array {
+		arr_type = types.Array{
+			value_type: elem_type
+		}
 	}
+	c.upsert_var(scope_id, arr_tmp, arr_type) or { c.error_type(mut code_ast, err.msg(), pos: pos) }
 
 	// __for_len_N := __for_arr_N.len
 	len_tmp := '${c_tmp_for_len_prefix}${c.rewrite.desugar_counter}'

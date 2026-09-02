@@ -138,10 +138,14 @@ fn (c &Cat) dyn_array_type_of(code_ast &ast.AST, right_id ast.ExprId) ?types.Arr
 // array_exists_elem_kind returns the `__array_exists` `elem_kind` for `elem_c`.
 // `1` = string elements, `0` = raw `elem_size` byte compare, `none` = unsupported element type.
 fn (c &Cat) array_exists_elem_kind(elem_c types.Type) ?int {
+	if elem_c.refs() > 0 {
+		// reference element is a raw address
+		return 0
+	}
 	return match elem_c {
 		types.String { 1 }
-		// TODO: no `types.Enum` since a byte compare can not match currently in the VM... should we have magic `.equals(other)` like we have magic .str()???
-		types.Primitive { 0 }
+		// enum is integer (or `as u8`, ...), rune is `u32`
+		types.Primitive, types.Enum, types.Rune { 0 }
 		else { none }
 	}
 }

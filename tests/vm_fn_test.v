@@ -26,19 +26,15 @@ fn test_chunk_state_of_short_decl_function_with_body_with_return() {
 
 	assert acl.fun.chunk.code.len == offset + 16
 
-	// 0000
 	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
 		u8(const_offset + 0), 0]
-	// 0006
 	glob_slot_lo := acl.fun.chunk.code[offset + 8]
 	assert acl.fun.chunk.code[offset + 6..offset + 9] == [u8(OpCode.set_global), 0, glob_slot_lo]
 	// 0009 (b := a): read `a`, then store into `b`
 	ref_slot_lo := acl.fun.chunk.code[offset + 11]
 	assert acl.fun.chunk.code[offset + 9..offset + 12] == [u8(OpCode.get_global), 0, ref_slot_lo]
-	// 0012
 	b_slot_lo := acl.fun.chunk.code[offset + 14]
 	assert acl.fun.chunk.code[offset + 12..offset + 15] == [u8(OpCode.set_global), 0, b_slot_lo]
-	// 0015
 	assert acl.fun.chunk.code[offset + 15..offset + 16] == [u8(OpCode.return)]
 
 	bf := acl.fun.chunk.constants[const_offset + 0].as_fn()
@@ -47,13 +43,9 @@ fn test_chunk_state_of_short_decl_function_with_body_with_return() {
 
 		assert bf.chunk.code.len == 12
 
-		// 0000
 		assert bf.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 0]
-		// 0005
 		assert bf.chunk.code[5..10] == [u8(OpCode.constant), 0, 0, 0, 1]
-		// 0010
 		assert bf.chunk.code[10..11] == [u8(OpCode.add)]
-		// 0011
 		assert bf.chunk.code[11..12] == [u8(OpCode.return_value)]
 
 		assert bf.chunk.constants.len == 2
@@ -86,19 +78,15 @@ fn test_chunk_state_of_short_decl_function_with_body() {
 
 	assert acl.fun.chunk.code.len == offset + 16
 
-	// 0000
 	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
 		u8(const_offset + 0), 0]
-	// 0006
 	glob_slot_lo := acl.fun.chunk.code[offset + 8]
 	assert acl.fun.chunk.code[offset + 6..offset + 9] == [u8(OpCode.set_global), 0, glob_slot_lo]
 	// 0009 (b := a): read `a`, then store into `b`
 	ref_slot_lo := acl.fun.chunk.code[offset + 11]
 	assert acl.fun.chunk.code[offset + 9..offset + 12] == [u8(OpCode.get_global), 0, ref_slot_lo]
-	// 0012
 	b_slot_lo := acl.fun.chunk.code[offset + 14]
 	assert acl.fun.chunk.code[offset + 12..offset + 15] == [u8(OpCode.set_global), 0, b_slot_lo]
-	// 0015
 	assert acl.fun.chunk.code[offset + 15..offset + 16] == [u8(OpCode.return)]
 
 	bf := acl.fun.chunk.constants[const_offset + 0].as_fn()
@@ -107,15 +95,10 @@ fn test_chunk_state_of_short_decl_function_with_body() {
 
 		assert bf.chunk.code.len == 13
 
-		// 0000
 		assert bf.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 0]
-		// 0005
 		assert bf.chunk.code[5..10] == [u8(OpCode.constant), 0, 0, 0, 1]
-		// 0010
 		assert bf.chunk.code[10..11] == [u8(OpCode.add)]
-		// 0011
 		assert bf.chunk.code[11..12] == [u8(OpCode.pop)]
-		// 0012
 		assert bf.chunk.code[12..13] == [u8(OpCode.return)]
 
 		assert bf.chunk.constants.len == 2
@@ -148,19 +131,15 @@ fn test_chunk_state_of_short_decl_function_with_multi_stmt_body() {
 
 	assert acl.fun.chunk.code.len == offset + 16
 
-	// 0000
 	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
 		u8(const_offset + 0), 0]
-	// 0006
 	glob_slot_lo := acl.fun.chunk.code[offset + 8]
 	assert acl.fun.chunk.code[offset + 6..offset + 9] == [u8(OpCode.set_global), 0, glob_slot_lo]
 	// 0009 (b := a): read `a`, then store into `b`
 	ref_slot_lo := acl.fun.chunk.code[offset + 11]
 	assert acl.fun.chunk.code[offset + 9..offset + 12] == [u8(OpCode.get_global), 0, ref_slot_lo]
-	// 0012
 	b_slot_lo := acl.fun.chunk.code[offset + 14]
 	assert acl.fun.chunk.code[offset + 12..offset + 15] == [u8(OpCode.set_global), 0, b_slot_lo]
-	// 0015
 	assert acl.fun.chunk.code[offset + 15..offset + 16] == [u8(OpCode.return)]
 
 	bf := acl.fun.chunk.constants[const_offset + 0].as_fn()
@@ -169,15 +148,10 @@ fn test_chunk_state_of_short_decl_function_with_multi_stmt_body() {
 
 		assert bf.chunk.code.len == 13
 
-		// 0000
 		assert bf.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 0]
-		// 0005
 		assert bf.chunk.code[5..6] == [u8(OpCode.pop)]
-		// 0006
 		assert bf.chunk.code[6..11] == [u8(OpCode.constant), 0, 0, 0, 1]
-		// 0011
 		assert bf.chunk.code[11..12] == [u8(OpCode.pop)]
-		// 0012
 		assert bf.chunk.code[12..13] == [u8(OpCode.return)]
 
 		assert bf.chunk.constants.len == 2
@@ -210,19 +184,15 @@ fn test_chunk_state_of_short_decl_function_with_empty_body() {
 
 	assert acl.fun.chunk.code.len == offset + 16
 
-	// 0000
 	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
 		u8(const_offset + 0), 0]
-	// 0006
 	glob_slot_lo := acl.fun.chunk.code[offset + 8]
 	assert acl.fun.chunk.code[offset + 6..offset + 9] == [u8(OpCode.set_global), 0, glob_slot_lo]
 	// 0009 (b := a): read `a`, then store into `b`
 	ref_slot_lo := acl.fun.chunk.code[offset + 11]
 	assert acl.fun.chunk.code[offset + 9..offset + 12] == [u8(OpCode.get_global), 0, ref_slot_lo]
-	// 0012
 	b_slot_lo := acl.fun.chunk.code[offset + 14]
 	assert acl.fun.chunk.code[offset + 12..offset + 15] == [u8(OpCode.set_global), 0, b_slot_lo]
-	// 0015
 	assert acl.fun.chunk.code[offset + 15..offset + 16] == [u8(OpCode.return)]
 
 	bf := acl.fun.chunk.constants[const_offset + 0].as_fn()
@@ -230,7 +200,6 @@ fn test_chunk_state_of_short_decl_function_with_empty_body() {
 		// av.disassemble('${@FN} ==\n== <empty func>', bf.chunk)
 
 		assert bf.chunk.code.len == 1
-		// 0001
 		assert bf.chunk.code[0..1] == [u8(OpCode.return)]
 	}
 

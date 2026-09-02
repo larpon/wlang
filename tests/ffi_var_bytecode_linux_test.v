@@ -199,7 +199,7 @@ fn test_ffi_var_getter_equality_distinguishes_getter_from_direct() {
 		symbol:    'x'
 		is_getter: true
 	})
-	assert m.make_value(direct).eq(m.make_value(direct)) == m.make_value(true)
-	assert m.make_value(getter).eq(m.make_value(getter)) == m.make_value(true)
-	assert m.make_value(direct).eq(m.make_value(getter)) == m.make_value(false), 'getter and direct FFISymbols must not compare equal'
+	assert m.make_value(direct) == m.make_value(direct)
+	assert m.make_value(getter) == m.make_value(getter)
+	assert m.make_value(direct) != m.make_value(getter), 'getter and direct FFISymbols must not compare equal'
 }

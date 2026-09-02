@@ -45,37 +45,34 @@ pub enum OpCode as u8 {
 	jump_if_false
 	jump_if_true
 	loop
-	struct
-	union
-	member_get
-	member_set
-	index
 	call
 	spawn
 	call_ffi
 	read_ffi_var
 	write_ffi_var
 	get_context
-	set_context
-	context_push
-	context_pop
+	context_push     // operands: u32 save offset in the frame data region
+	context_pop      // operands: u32 save offset in the frame data region
 	context_init_end // NOTE: NO-OP used to mark the end of the implicit `context`, used for easier testing of byte code
 	builtin_end      // NOTE: NO-OP marking the end of injected builtin/module code (first byte of user code), used for easier testing of byte code
 	loop_end
 	debug // operands: kind u8 + value u16 (3 operand bytes = 4 bytes total)
 	code_end
-	addr_of     // operands: u8 scope (0=local, 1=global) + u16 slot/index + u8 (<w.Type enum value> 0=boxed Value). NOTE: always heap allocates
-	deref       // dereference a pointer
-	write_deref // write to the pointed to address (inverse of `deref`): `*ptr = ...`
 	cast        // operands: target Type byte + is_ref byte
 	reinterpret // operands: target Type byte. For bit identical C union fields
-	fixed_array // operands: u8 FixedArrayInitKind + u16 len, builds a stack FixedArray (NOTE: in W's VM (in V) it is not *really* on the stack...)
-}
-
-// FixedArrayInitKind selects how `.fixed_array` consumes its top-of-stack operand(s).
-pub enum FixedArrayInitKind as u8 {
-	values // pops `len` values into the new array, in order.
-	fill   // pops one value and fills the new array of `len` copies.
+	//
+	// W VM values is stored in C-ABI layout (`target.DataLayout`)
+	frame_addr  // operands: u32 offset. Pushes `&frame.data[offset]`
+	global_addr // operands: u32 offset. Pushes `&globals_data[offset]`
+	sret_addr   // push return address
+	field       // operands: u32 offset. addr -> addr + offset
+	elem        // operands: u32 stride. (addr, index) -> addr + index * stride
+	array_index // operands: u16 type id of the element. (array, index) -> element address
+	load        // operands: u16 type id. addr -> value
+	store       // operands: u16 type id. (addr, value) -> (), (aggregate byte copy)
+	copy        // operands: u16 type id. (dst addr, src addr) -> (), (value copy)
+	zero        // operands: u32 offset + u32 size. Zero all frame data
+	dup         // duplicate the top of the stack
 }
 
 pub struct Chunk {
@@ -122,6 +119,12 @@ pub fn (c &Chunk) read_u16_from(i int) u16 {
 	return u16((u16(c.code[i]) << 8) | c.code[i + 1])
 }
 
+@[inline]
+pub fn (c &Chunk) read_u32_from(i int) u32 {
+	return (u32(c.code[i]) << 24) | (u32(c.code[i + 1]) << 16) | (u32(c.code[i + 2]) << 8) | u32(c.code[
+		i + 3])
+}
+
 pub fn (mut c Chunk) write_op(op OpCode) int {
 	c.code << u8(op)
 	return c.code.len - 1
@@ -159,30 +162,33 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 	return match op_code {
 		.nil, .return, .return_value, .return_err, .return_none, .return_propagate, .clear_opt_res,
 		.assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .bit_and, .bit_or, .bit_xor,
-		.bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true, .false, .pop, .index,
-		.current_closure, .member_get, .member_set, .get_context, .set_context, .context_push,
-		.context_pop, .context_init_end, .builtin_end, .deref, .write_deref {
+		.bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true, .false, .pop, .current_closure,
+		.get_context, .context_init_end, .builtin_end, .sret_addr, .dup {
 			0
 		}
-		.struct, .union, .call, .get_free, .print, .reinterpret {
+		.get_free, .print, .reinterpret {
 			1
 		}
-		.cast, .get_local, .set_local, .get_global, .set_global {
+		.cast, .get_local, .set_local, .get_global, .set_global, .array_index, .load, .store,
+		.copy {
 			2
 		}
-		.addr_of {
-			// scope u8, slot u16, <w.Type enum value> u8 (0 = boxed Value)
-			4
-		}
-		.debug, .fixed_array {
+		.debug, .spawn {
 			3
 		}
 		.loop, .loop_end, .code_end, .jump, .jump_if_false, .jump_if_true, .jump_if_no_opt_res,
-		.constant, .read_ffi_var, .write_ffi_var {
+		.constant, .read_ffi_var, .write_ffi_var, .frame_addr, .global_addr, .field, .elem,
+		.context_push, .context_pop {
 			4
 		}
-		.closure, .call_ffi, .spawn {
+		.call, .closure {
 			5
+		}
+		.zero {
+			8
+		}
+		.call_ffi {
+			9
 		}
 	}
 }

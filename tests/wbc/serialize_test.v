@@ -57,11 +57,8 @@ fn run_direct(id string, src string) !(vm.Result, string) {
 		type:   .file
 	}
 	mut r, mut v, _ := code.interpret(input: w_in, parallel: false, vm_config: vm.Config{})!
-	// TODO: make config param options for setting when we explicitly want a clone:
-	// `wstring_to_vstring` returns a V string, that currently piggy-backs on the W strings struct's memory owned by the
-	// VM's Memory (for speed reasons) which is freed on `VM.shutdown()` if compiled with (`-gc none`).
-	// The cloning should only occur for shit cases like this...
-	last := v.stack_last_popped().string().clone()
+	// The formatted string text borrows the string bytes from the W VM (`VM.shutdown` frees that mem, so we keep a copy)
+	last := v.format_value(v.stack_last_popped()).clone()
 	v.shutdown()
 	return r, last
 }
@@ -76,11 +73,8 @@ fn run_via_wbc(id string, src string) !(vm.Result, string) {
 	}
 	bytes := code.save(input: w_in, parallel: false, vm_config: vm.Config{})!
 	mut r, mut v := code.run_loaded(bytes, vm.Config{})!
-	// TODO: make config param options for setting when we explicitly want a clone:
-	// `wstring_to_vstring` returns a V string, that currently piggy-backs on the W strings struct's memory owned by the
-	// VM's Memory (for speed reasons) which is freed on `VM.shutdown()` if compiled with (`-gc none`).
-	// The cloning should only occur for shit cases like this...
-	last := v.stack_last_popped().string().clone()
+	// The formatted string text borrows the string bytes from the W VM (`VM.shutdown` frees that mem, so we keep a copy)
+	last := v.format_value(v.stack_last_popped()).clone()
 	v.shutdown()
 	return r, last
 }

@@ -7,6 +7,7 @@ import w
 import w.ast
 import w.types
 import w.facts as _ { Facts }
+import w.target
 import w.infer as _ { Infer }
 
 // CResult is the output of transpiling a W program to C99.
@@ -31,9 +32,10 @@ pub:
 
 pub struct Gen {
 mut:
-	a     &ast.AST = unsafe { nil }
-	facts &Facts   = unsafe { nil }
-	infer Infer
+	a      &ast.AST          = unsafe { nil }
+	facts  &Facts            = unsafe { nil }
+	layout target.DataLayout = target.host_64 // filled from `facts` in `transpile`
+	infer  Infer
 
 	prologue strings.Builder = strings.new_builder(1024) // includes / #defines
 	types_b  strings.Builder = strings.new_builder(1024) // typedefs + struct/union/enum bodies
@@ -123,6 +125,7 @@ pub fn transpile(mut code_ast ast.AST, facts &Facts, config TranspileConfig) CRe
 		g.facts = facts
 		g.infer.facts = facts
 	}
+	g.layout = facts.data_layout()
 	return g.run()
 }
 
@@ -142,14 +145,6 @@ fn (mut g Gen) run() CResult {
 		g.prologue.writeln('#include <sys/stat.h>') // stat/lstat prototypes
 		g.prologue.writeln('#include <errno.h>') // errno / __errno_location prototype
 	}
-	if g.comptime_result != none {
-		// NOTE: Comptime binaries run outside the host process, so the V GC shim symbols map to libc...
-		g.prologue.writeln('void* __w_gc_malloc(size_t n) { return malloc(n); }')
-		g.prologue.writeln('void* __w_gc_calloc(size_t num, size_t n) { return calloc(num, n); }')
-		g.prologue.writeln('void* __w_gc_realloc(void* p, size_t n) { return realloc(p, n); }')
-		g.prologue.writeln('void __w_gc_free(void* p) { free(p); }')
-	}
-
 	main_ast := g.a
 	for _, mod in g.facts.modules {
 		if mod.body.len > 0 {
@@ -266,7 +261,7 @@ fn (mut g Gen) run() CResult {
 		for sid in ai.body {
 			stmt := ai.stmt(sid)
 			match stmt {
-				ast.UnionOrStructDeclStmt { g.emit_record(stmt) }
+				ast.UnionOrStructDeclStmt { g.emit_struct_or_union_type(stmt) }
 				ast.EnumDeclStmt { g.emit_enum(stmt) }
 				ast.AliasDeclStmt { g.emit_alias(stmt) }
 				else {}

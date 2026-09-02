@@ -726,16 +726,22 @@ fn (c &Cat) check_string_concat(mut code_ast ast.AST, expr ast.InfixExpr) {
 		c.expr_scope_id(code_ast, expr.right) or { code_ast.scope_id }
 	}
 	key := ScopeKey.from_id(scope_id)
-	lt := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.left)) or { return }
-	rt := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.right)) or { return }
-	lr := c.facts.resolve_type(lt, key, alias: true)
-	rr := c.facts.resolve_type(rt, key, alias: true)
-	if !lr.is_ref() && lr.unwrap_alias() is types.String && !rr.is_ref()
-		&& rr.unwrap_alias() is types.String {
-		code_ast.errors << w.make_error(.cat, 'string concatenation with `+` is not allowed in W. Use string interpolation instead via `"\${x}\${y}"`',
-			pos: expr.pos
-		)
+	// A `string` on *either* side of infix operator is concatenation e.g. `'a' + 1` or `'a' + 'b'`
+	if !c.is_string_operand(code_ast, key, expr.left)
+		&& !c.is_string_operand(code_ast, key, expr.right) {
+		return
 	}
+	code_ast.errors << w.make_error(.cat, 'string concatenation with `+` is not allowed. Use string interpolation instead via `"\${x}\${y}"`',
+		pos: expr.pos
+	)
+}
+
+// is_string_operand returns `true` if `expr_id` is a `string` value.
+// NOTE: `&string` is *not* one considered a string value
+fn (c &Cat) is_string_operand(code_ast &ast.AST, key ScopeKey, expr_id ast.ExprId) bool {
+	t := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr_id)) or { return false }
+	r := c.facts.resolve_type(t, key, alias: true)
+	return !r.is_ref() && r.unwrap_alias() is types.String
 }
 
 // fit_infix_literals fits infix `expr` of untyped integer literal (right) into (right) integer type.

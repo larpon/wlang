@@ -33,7 +33,7 @@ pub const c_tag_idnt = u32(0x49444E54) // 'IDNT'
 pub const c_tag_libs = u32(0x4C494253) // 'LIBS'
 pub const c_tag_type = u32(0x54595045) // 'TYPE'
 pub const c_tag_ffis = u32(0x46464953) // 'FFIS'
-pub const c_tag_enum = u32(0x454E554D) // 'ENUM'
+pub const c_tag_rtty = u32(0x52545459) // 'RTTY'
 pub const c_tag_fns_ = u32(0x464E5320) // 'FNS '
 pub const c_tag_root = u32(0x524F4F54) // 'ROOT'
 pub const c_tag_end_ = u32(0x454E4420) // 'END '
@@ -136,43 +136,41 @@ fn Type.from_bc_value(v bc.Value, mem &vm.Memory) !Type {
 		.rune {
 			Type.rune
 		}
-		.enum {
-			Type.enum
-		}
 		.ffi_symbol {
 			Type.ffi_symbol
 		}
 		.fn {
 			Type.fn
 		}
-		.struct {
-			s := v.as_struct()
-			if !s.is_builtin_complex_type(.string) {
-				return error('(${@FILE_LINE}) cannot serialize struct constant "${s.ident}"')
+		.agg {
+			if mem == unsafe { nil } {
+				return error('(${@FILE_LINE}) saving an aggregate constant requires `vm.Memory`')
+			}
+			rt := mem.rt_types.get(v.type_id)
+			if rt.kind != .string {
+				return error('(${@FILE_LINE}) cannot serialize a "${rt.ident}" constant')
 			}
 			Type.string
 		}
-		.pointer {
+		.ptr {
 			if mem == unsafe { nil } {
-				return error('(${@FILE_LINE}) saving a Pointer constant requires a `vm.Memory`')
+				return error('(${@FILE_LINE}) saving a pointer constant requires `vm.Memory`')
 			}
-			addr := v.as_pointer().addr
+			addr := v.addr()
 			_ = mem.cstrings[addr] or {
-				return error('(${@FILE_LINE}) Pointer constant 0x${addr.hex()} not registered as a cstring literal. Can not serialize unknown pointer constants')
+				return error('(${@FILE_LINE}) pointer constant 0x${addr.hex()} not registered as a cstring literal. Can not serialize unknown pointer constants')
 			}
 			Type.cstring
 		}
 		.closure {
 			return error('(${@FILE_LINE}) closures cannot be serialized as constants')
 		}
-		.union, .fixed_array {
-			return error('(${@FILE_LINE}) cannot serialize "${v.type_name()}" constant')
-		}
 	}
 }
 
 fn (mut buf WByteCode) encode_constant(mut ctx SaveCtx, v bc.Value) ! {
 	kind := Type.from_bc_value(v, ctx.mem)!
+	buf.write_varint(u64(v.type_id))
 	match kind {
 		.nil {
 			buf << u8(Type.nil)
@@ -239,23 +237,17 @@ fn (mut buf WByteCode) encode_constant(mut ctx SaveCtx, v bc.Value) ! {
 		}
 		.string {
 			buf << u8(Type.string)
-			s := v.as_struct()
-			str_idx := ctx.intern_str(s.wstring_to_vstring())
+			str_idx := ctx.intern_str(ctx.mem.read_string(v.addr()))
 			buf.write_varint(u64(str_idx))
 		}
 		.cstring {
 			buf << u8(Type.cstring)
-			addr := v.as_pointer().addr
+			addr := v.addr()
 			cstr := ctx.mem.cstrings[addr] or {
-				return error('(${@FILE_LINE}) Type.from_bc_value: cstring at 0x${addr.hex()} is gone')
+				return error('(${@FILE_LINE}) cstring at 0x${addr.hex()} is gone')
 			}
 			str_idx := ctx.intern_str(cstr)
 			buf.write_varint(u64(str_idx))
-		}
-		.enum {
-			buf << u8(Type.enum)
-			eidx := ctx.intern_enum(v.as_enum())
-			buf.write_varint(u64(eidx))
 		}
 		.ffi_symbol {
 			buf << u8(Type.ffi_symbol)
@@ -267,7 +259,7 @@ fn (mut buf WByteCode) encode_constant(mut ctx SaveCtx, v bc.Value) ! {
 			fidx := ctx.intern_fn(v.as_fn())!
 			buf.write_varint(u64(fidx))
 		}
-		.void, .char, .array, .fixed_array, .map, .struct, .union, .alias, .ffi_lib {
+		.void, .char, .array, .fixed_array, .map, .struct, .union, .enum, .alias, .ffi_lib {
 			// NOTE: these should match `decode_constant`
 			return error('(${@FILE_LINE}) unreachable: ${kind} is not a valid constant')
 		}
@@ -437,9 +429,6 @@ mut:
 	ffi_index map[string]int // key = '${name}|${symbol}|${is_getter}|${lib_key}'
 	ffi_order []bc.FFISymbol
 
-	enum_index map[string]int // key = '${ident}|${field}|${value}'
-	enum_order []bc.Enum
-
 	fn_index  map[u64]int
 	fn_order  []bc.Fn
 	fns_blobs []WByteCode
@@ -491,17 +480,6 @@ fn (mut ctx SaveCtx) intern_ffi(sym bc.FFISymbol) int {
 	return i
 }
 
-fn (mut ctx SaveCtx) intern_enum(e bc.Enum) int {
-	key := '${e.ident}|${e.field_ident}|${e.value}'
-	if i := ctx.enum_index[key] {
-		return i
-	}
-	i := ctx.enum_order.len
-	ctx.enum_index[key] = i
-	ctx.enum_order << e
-	return i
-}
-
 fn (mut ctx SaveCtx) intern_fn(f bc.Fn) !int {
 	addr := if f.chunk.code.len > 0 { u64(f.chunk.code.data) } else { u64(0) }
 	if addr != 0 {
@@ -515,8 +493,16 @@ fn (mut ctx SaveCtx) intern_fn(f bc.Fn) !int {
 	mut buf := WByteCode.new()
 	buf.write_varint(u64(f.arity))
 	buf.write_varint(u64(f.num_locals))
-	buf.write_varint(u64(u8(f.mem_op)))
 	buf.write_varint(u64(u8(f.uses_context)))
+	buf.write_varint(u64(f.data_size))
+	buf.write_varint(u64(u8(f.has_sret)))
+	buf.write_varint(u64(f.context_offset))
+	buf.write_varint(u64(f.param_copies.len))
+	for pc in f.param_copies {
+		buf.write_varint(u64(pc.slot))
+		buf.write_varint(u64(pc.offset))
+		buf.write_varint(u64(pc.type_id))
+	}
 	name_idx := ctx.intern_idnt(f.name)
 	buf.write_varint(u64(name_idx))
 	buf.write_varint(u64(f.chunk.code.len))
@@ -538,16 +524,10 @@ fn (mut ctx SaveCtx) prewalk_value(v bc.Value) ! {
 		.fn {
 			ctx.intern_fn(v.as_fn())!
 		}
-		.struct {
-			s := v.as_struct()
-			if s.is_builtin_complex_type(.string) {
-				ctx.intern_str(s.wstring_to_vstring())
+		.agg {
+			if ctx.mem.rt_types.get(v.type_id).kind == .string {
+				ctx.intern_str(ctx.mem.read_string(v.addr()))
 			}
-		}
-		.enum {
-			ctx.intern_enum(v.as_enum())
-			ctx.intern_idnt(v.as_enum().ident)
-			ctx.intern_idnt(v.as_enum().field_ident)
 		}
 		.ffi_symbol {
 			fs := v.as_ffi_symbol()
@@ -560,7 +540,7 @@ fn (mut ctx SaveCtx) prewalk_value(v bc.Value) ! {
 		}
 		// NOTE: please keep this exhaustive so adding a new `bc.ValueType` variants will get noticed
 		.nil, .bool, .i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .f32,
-		.f64, .rune, .closure, .union, .fixed_array, .pointer {}
+		.f64, .rune, .closure, .ptr {}
 	}
 }
 
@@ -639,6 +619,26 @@ pub fn save(closure bc.Closure, has_context bool, mem &vm.Memory) !WByteCode {
 	}
 	ctx.root_idx = ctx.intern_fn(closure.fun)!
 
+	// RTTY: runtime type table
+	mut rtty := WByteCode.new()
+	rtty.write_varint(u64(mem.globals_data_size))
+	rtty.write_varint(u64(mem.rt_types.types.len))
+	for i, rt in mem.rt_types.types {
+		rtty << u8(rt.kind)
+		rtty.write_varint(u64(ctx.intern_idnt(rt.ident)))
+		rtty.write_varint(u64(ctx.intern_str(mem.rt_types.key_of(u16(i)))))
+		rtty.write_varint(u64(rt.size))
+		rtty.write_varint(u64(rt.align))
+		rtty << u8(rt.prim)
+		rtty.write_varint(u64(rt.elem))
+		rtty.write_varint(u64(rt.len))
+		rtty.write_varint(u64(rt.fields.len))
+		for f in rt.fields {
+			rtty.write_varint(u64(ctx.intern_idnt(f.name)))
+			rtty.write_varint(u64(f.type_id))
+			rtty.write_varint(u64(f.offset))
+		}
+	}
 	mut out := WByteCode.new()
 	out.write_header(has_context)
 
@@ -663,6 +663,8 @@ pub fn save(closure bc.Closure, has_context bool, mem &vm.Memory) !WByteCode {
 		}
 	}
 	out.write_section(c_tag_idnt, idnt)
+
+	out.write_section(c_tag_rtty, rtty)
 
 	// LIBS (optional)
 	if ctx.lib_order.len > 0 {
@@ -694,20 +696,6 @@ pub fn save(closure bc.Closure, has_context bool, mem &vm.Memory) !WByteCode {
 			ffis.encode_type(fs.type, mut ctx)!
 		}
 		out.write_section(c_tag_ffis, ffis)
-	}
-
-	// ENUM (optional)
-	if ctx.enum_order.len > 0 {
-		mut enums := WByteCode.new()
-		enums.write_varint(u64(ctx.enum_order.len))
-		for e in ctx.enum_order {
-			ident_idx := ctx.intern_idnt(e.ident)
-			field_idx := ctx.intern_idnt(e.field_ident)
-			enums.write_varint(u64(ident_idx))
-			enums.write_varint(u64(field_idx))
-			enums.write_i64(e.value)
-		}
-		out.write_section(c_tag_enum, enums)
 	}
 
 	// FNS
@@ -748,12 +736,11 @@ fn verify_host_compat(flags Flag, value_width u8) ! {
 @[heap]
 struct LoadCtx {
 mut:
-	mem   &vm.Memory = unsafe { nil }
-	strt  []string
-	idnt  []string
-	libs  []types.FFILib
-	ffis  []bc.FFISymbol
-	enums []bc.Enum
+	mem  &vm.Memory = unsafe { nil }
+	strt []string
+	idnt []string
+	libs []types.FFILib
+	ffis []bc.FFISymbol
 }
 
 pub struct LoadedProgram {
@@ -809,8 +796,8 @@ pub fn load(buf WByteCode, mut mem vm.Memory) !LoadedProgram {
 			c_tag_ffis {
 				ctx.ffis = section.read_ffis(mut ctx)!
 			}
-			c_tag_enum {
-				ctx.enums = section.read_enums(ctx.idnt)!
+			c_tag_rtty {
+				section.read_rt_types(mut ctx)!
 			}
 			c_tag_fns_ {
 				fns_payload = section.clone()
@@ -867,8 +854,19 @@ fn (buf WByteCode) decode_fn(mut ctx LoadCtx, parents []bc.Fn) !bc.Fn {
 	}
 	arity := int(r.read_varint()!)
 	num_locals := int(r.read_varint()!)
-	mem_op := unsafe { w.MemOp(u8(r.read_varint()!)) }
 	uses_context := r.read_varint()! != 0
+	data_size := u32(r.read_varint()!)
+	has_sret := r.read_varint()! != 0
+	context_offset := u32(r.read_varint()!)
+	param_copies_n := int(r.read_varint()!)
+	mut param_copies := []bc.ParamCopy{cap: param_copies_n}
+	for _ in 0 .. param_copies_n {
+		param_copies << bc.ParamCopy{
+			slot:    u16(r.read_varint()!)
+			offset:  u32(r.read_varint()!)
+			type_id: u16(r.read_varint()!)
+		}
+	}
 	name_idx := int(r.read_varint()!)
 	if name_idx < 0 || name_idx >= ctx.idnt.len {
 		return error('(${@FILE_LINE}) fn name IDNT idx ${name_idx} out of bounds')
@@ -886,18 +884,28 @@ fn (buf WByteCode) decode_fn(mut ctx LoadCtx, parents []bc.Fn) !bc.Fn {
 		chunk.constants << v
 	}
 	return bc.Fn{
-		arity:        arity
-		chunk:        chunk
-		name:         name
-		num_locals:   num_locals
-		mem_op:       mem_op
-		uses_context: uses_context
+		arity:          arity
+		chunk:          chunk
+		name:           name
+		num_locals:     num_locals
+		uses_context:   uses_context
+		data_size:      data_size
+		has_sret:       has_sret
+		context_offset: context_offset
+		param_copies:   param_copies
 	}
 }
 
 fn decode_constant(mut r Reader, mut ctx LoadCtx, parents []bc.Fn) !bc.Value {
+	type_id := u16(r.read_varint()!)
 	raw := r.read_u8()!
 	wbc_type := unsafe { Type(raw) }
+	mut value := decode_constant_value(mut r, mut ctx, parents, wbc_type, raw)!
+	value.type_id = type_id
+	return value
+}
+
+fn decode_constant_value(mut r Reader, mut ctx LoadCtx, parents []bc.Fn, wbc_type Type, raw u8) !bc.Value {
 	match wbc_type {
 		.nil {
 			return bc.c_nil_value
@@ -952,7 +960,7 @@ fn decode_constant(mut r Reader, mut ctx LoadCtx, parents []bc.Fn) !bc.Value {
 			if idx < 0 || idx >= ctx.strt.len {
 				return error('(${@FILE_LINE}) STRING idx ${idx} out of bounds')
 			}
-			return ctx.mem.w_string_value_owned(ctx.strt[idx].bytes())
+			return ctx.mem.string_value(ctx.strt[idx])
 		}
 		.cstring {
 			idx := int(r.read_varint()!)
@@ -960,30 +968,23 @@ fn decode_constant(mut r Reader, mut ctx LoadCtx, parents []bc.Fn) !bc.Value {
 				return error('(${@FILE_LINE}) CSTRING idx ${idx} out of bounds')
 			}
 			// Save C string via `alloc_cstring` so a VM loading this can get the string.
-			return ctx.mem.make_value(ctx.mem.alloc_cstring(ctx.strt[idx]))
-		}
-		.enum {
-			idx := int(r.read_varint()!)
-			if idx < 0 || idx >= ctx.enums.len {
-				return error('(${@FILE_LINE}) ENUM idx ${idx} out of bounds')
-			}
-			return ctx.mem.make_value(ctx.enums[idx])
+			return ctx.mem.alloc_cstring(ctx.strt[idx])
 		}
 		.ffi_symbol {
 			idx := int(r.read_varint()!)
 			if idx < 0 || idx >= ctx.ffis.len {
 				return error('(${@FILE_LINE}) FFISYM idx ${idx} out of bounds')
 			}
-			return ctx.mem.make_value(ctx.ffis[idx])
+			return ctx.mem.code_object_value(.ffi_symbol, ctx.ffis[idx])
 		}
 		.fn {
 			idx := int(r.read_varint()!)
 			if idx < 0 || idx >= parents.len {
 				return error('(${@FILE_LINE}) FN idx ${idx} out of bounds (have ${parents.len}. Only references to earlier FN emits are supported)')
 			}
-			return ctx.mem.make_value(parents[idx])
+			return ctx.mem.code_object_value(.fn, parents[idx])
 		}
-		.void, .char, .array, .fixed_array, .map, .struct, .union, .alias, .ffi_lib {
+		.void, .char, .array, .fixed_array, .map, .struct, .union, .enum, .alias, .ffi_lib {
 			// NOTE: these should match `encode_constant`
 			return error('(${@FILE_LINE}) decode_constant: kind ${wbc_type} is not valid as a constant (raw 0x${raw.hex()})')
 		}
@@ -1024,6 +1025,59 @@ fn (buf WByteCode) read_libs(strt []string) ![]types.FFILib {
 		}
 	}
 	return out
+}
+
+// read_rt_types restores the runtime type table into the `Memory` being loaded into.
+fn (buf WByteCode) read_rt_types(mut ctx LoadCtx) ! {
+	mut r := Reader{
+		buf: buf
+	}
+	mut memory := ctx.mem
+	memory.globals_data_size = u32(r.read_varint()!)
+	count := int(r.read_varint()!)
+	mut entries := []bc.RtType{cap: count}
+	mut keys := []string{cap: count}
+	for _ in 0 .. count {
+		kind := unsafe { bc.RtKind(r.read_u8()!) }
+		ident_idx := int(r.read_varint()!)
+		key_idx := int(r.read_varint()!)
+		if ident_idx < 0 || ident_idx >= ctx.idnt.len {
+			return error('(${@FILE_LINE}) RTTY ident IDNT idx ${ident_idx} out of bounds')
+		}
+		if key_idx < 0 || key_idx >= ctx.strt.len {
+			return error('(${@FILE_LINE}) RTTY key STRT idx ${key_idx} out of bounds')
+		}
+		size := u32(r.read_varint()!)
+		align := u32(r.read_varint()!)
+		prim := unsafe { w.Type(r.read_u8()!) }
+		elem := u16(r.read_varint()!)
+		len := u32(r.read_varint()!)
+		fields_n := int(r.read_varint()!)
+		mut fields := []bc.RtField{cap: fields_n}
+		for _ in 0 .. fields_n {
+			name_idx := int(r.read_varint()!)
+			if name_idx < 0 || name_idx >= ctx.idnt.len {
+				return error('(${@FILE_LINE}) RTTY field IDNT idx ${name_idx} out of bounds')
+			}
+			fields << bc.RtField{
+				name:    ctx.idnt[name_idx]
+				type_id: u16(r.read_varint()!)
+				offset:  u32(r.read_varint()!)
+			}
+		}
+		entries << bc.RtType{
+			kind:   kind
+			ident:  ctx.idnt[ident_idx]
+			size:   size
+			align:  align
+			prim:   prim
+			elem:   elem
+			len:    len
+			fields: fields
+		}
+		keys << ctx.strt[key_idx]
+	}
+	memory.restore_rt_types(entries, keys)
 }
 
 fn (buf WByteCode) read_ffis(mut ctx LoadCtx) ![]bc.FFISymbol {
@@ -1411,28 +1465,6 @@ fn decode_type_body(mut r Reader, ctx LoadCtx, raw u8, refs u8) !types.Type {
 		}
 	}
 	return error('(${@FILE_LINE}) unknown type 0x${raw.hex()}')
-}
-
-fn (buf WByteCode) read_enums(idnt []string) ![]bc.Enum {
-	mut r := Reader{
-		buf: buf
-	}
-	n := int(r.read_varint()!)
-	mut out := []bc.Enum{cap: n}
-	for _ in 0 .. n {
-		ii := int(r.read_varint()!)
-		fi := int(r.read_varint()!)
-		val := i64_from_u64(r.read_u64()!)
-		if ii < 0 || ii >= idnt.len || fi < 0 || fi >= idnt.len {
-			return error('(${@FILE_LINE}) ENUM idnt idx out of bounds')
-		}
-		out << bc.Enum{
-			ident:       idnt[ii]
-			field_ident: idnt[fi]
-			value:       val
-		}
-	}
-	return out
 }
 
 struct Reader {

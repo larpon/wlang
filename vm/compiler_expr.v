@@ -142,35 +142,16 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				if mut cur is ast.IdentExpr {
 					ident := cur.value
 					if depth == 1 {
-						// &ident - address-of
+						// &ident = address of the variable placement/storage in memory
 						symbol := c.resolve_var(ident) or {
 							c.error('resolving "${ident}" for address-of failed: ${err.msg()}',
 								pos: expr.operator.pos()
 							)
 							return
 						}
-						native_wt := c.addr_of_native_wtype(cur.value, cur.scope_id)
-						if symbol.scope == .local {
-							if native_wt in w.c_native_scalar_primitives {
-								c.reserve_addr_of_local(symbol.index)
-							}
-							c.emit_op(.addr_of)
-							c.emit_byte(u8(Scope.local))
-							c.emit_short(u16(symbol.index))
-							c.emit_byte(u8(native_wt))
-						} else if symbol.scope == .global {
-							c.emit_op(.addr_of)
-							c.emit_byte(u8(Scope.global))
-							c.emit_short(u16(symbol.index))
-							c.emit_byte(u8(native_wt))
-						} else {
-							c.error('address-of "&" not supported for ${symbol.scope} variables',
-								pos: expr.operator.pos()
-							)
-							return
-						}
+						c.emit_addr_of_symbol(symbol, expr.operator.pos())
 					} else if depth % 2 == 0 {
-						// &&ident, &&&&ident, ... - load + N derefs
+						// &&ident, &&&&ident, ... - load + N-1 loads through the pointer
 						symbol := c.resolve_var(ident) or {
 							c.error('resolving "${ident}" for dereference failed: ${err.msg()}',
 								pos: expr.operator.pos()
@@ -179,7 +160,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						}
 						c.load_symbol(symbol)
 						for _ in 0 .. depth / 2 {
-							c.emit_op(.deref)
+							c.emit_load_pointee(cur, cur.scope_id)
 						}
 					} else {
 						// &&&ident, &&&&&ident, ... - cannot take address of a dereferenced value
@@ -204,7 +185,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				} else if expr.operator.kind == .bit_not {
 					c.emit_op(.bit_not)
 				} else if expr.operator.kind == .star {
-					c.emit_op(.deref)
+					c.emit_load_pointee(c.ast.expr(expr.right), c.ast.scope_id)
 				} else {
 					c.error('only "-", "!", "~", "&" and "*" allowed in front of expressions',
 						pos: expr.operator.pos()
@@ -264,7 +245,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 					}
 				}
 				.string {
-					c.emit_constant(c.memory().w_string_value(expr.value))
+					c.emit_constant(c.memory().string_value(expr.value))
 				}
 				.cstring {
 					ptr := c.memory().alloc_cstring(expr.value)
@@ -359,40 +340,23 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				op_code = unsafe { bc.OpCode(c.fun.chunk.code[c.i_last_op]) }
 			}
 
-			// handles assign of struct fields `s.field = <expr>`
-			if op_code == .member_get {
+			if op_code == .load {
+				type_id := c.fun.chunk.read_u16_from(c.i_last_op + 1)
 				c.remove_last_op()
 				c.expr(expr.right)
 				if union_field_type != .unknown {
 					c.emit_op_byte(.cast, u8(union_field_type))
 					c.emit_byte(0)
 				}
-				c.emit_op(.member_set)
-				return
-			}
-
-			// handles assign of indexed values `ptr[i] = <expr>`
-			if op_code == .index {
-				c.remove_last_op()
-				c.expr(expr.right)
-				c.emit_op(.member_set)
-				return
-			}
-
-			// handles assign to a dereferenced pointer `*ptr = <expr>`
-			if op_code == .deref {
-				c.remove_last_op()
-				c.expr(expr.right)
-				c.emit_op(.write_deref)
+				c.emit_op_short(.store, type_id)
 				return
 			}
 
 			// handles `context = <expr>` (full context replacement)
 			if op_code == .get_context {
 				// TODO: should only be allowed for internals - probably needs a checker check
-				c.remove_last_op()
 				c.expr(expr.right)
-				c.emit_op(.set_context)
+				c.emit_op_short(.store, c.context_type_id())
 				return
 			}
 
@@ -468,35 +432,36 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				)
 				return
 			}
-			if expr.is_union {
-				c.emit_constant(c.memory().w_string_value(ident))
-				if expr.fields.len > 0 {
-					c.expr(expr.fields[0].value)
-					resolved_init := mfacts.resolve_type(init_type, ScopeKey.from_id(expr.origin_scope_id),
-						ptr: false
-					)
-					if resolved_init is types.Union {
-						field_name := expr.fields[0].key_as_string(c.ast)
-						ft := resolved_init.get_field_type(field_name).unwrap_alias()
-						if ft is types.Primitive && ft.type != .bool {
-							c.emit_op_byte(.cast, u8(ft.type))
-							c.emit_byte(0)
-						}
-					}
-				} else {
-					c.emit_op(.nil)
-				}
-				c.emit_op_byte(.union, u8(expr.fields.len))
-			} else {
-				c.emit_constant(c.memory().w_string_value(ident))
-				for kv_pair in expr.fields {
-					key_ident := kv_pair.key_as_string(c.ast)
-					c.emit_constant(c.memory().w_string_value(key_ident))
-					c.expr(kv_pair.value)
-				}
-				// NOTE: see `Compiler` `decl_stmt` for handling of `expr.methods`
-				c.emit_op_byte(.struct, u8(expr.fields.len))
+			resolved_init := mfacts.resolve_type(init_type, ScopeKey.from_id(expr.origin_scope_id),
+				nested: true
+				alias:  true
+				ptr:    false
+			)
+			type_id := c.rt_type_id(resolved_init, expr.origin_scope_id)
+			if type_id == bc.c_rt_none {
+				c.error('(${@FILE_LINE}) could not describe ${kind_str} "${ident}" at runtime',
+					pos: expr.pos
+				)
+				return
 			}
+
+			c.emit_aggregate_storage(type_id)
+			for kv_pair in expr.fields {
+				key_ident := kv_pair.key_as_string(c.ast)
+				c.emit_op(.dup)
+				field_tid := c.emit_field_addr(type_id, key_ident, expr.pos)
+				c.expr(kv_pair.value)
+				if expr.is_union {
+					ft := c.rt_types().get(field_tid)
+					if ft.kind == .prim && ft.prim != .bool {
+						c.emit_op_byte(.cast, u8(ft.prim))
+						c.emit_byte(0)
+					}
+				}
+				c.emit_op_short(.store, field_tid)
+			}
+			// NOTE: see `Compiler` `decl_stmt` for handling of `expr.methods`
+			c.emit_op_short(.load, type_id)
 		}
 		ast.MemberExpr {
 			ident := expr.ident
@@ -507,8 +472,13 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				match access.kind {
 					.field {
 						c.expr(expr.left)
-						c.emit_constant(c.memory().w_string_value(ident))
-						c.emit_op(.member_get)
+						base_tid := c.base_type_id(expr.left, expr.scope_id)
+						if !c.emit_field_read(base_tid, ident, expr.pos) {
+							c.error('(${@FILE_LINE}) "${c.rt_types().get(base_tid).ident}" has no field "${ident}" (left is a ${c.ast.expr(expr.left).type_name()})',
+								pos: expr.pos
+							)
+							return
+						}
 						if access.reinterpret_type != .unknown {
 							c.emit_op_byte(.reinterpret, u8(access.reinterpret_type))
 						}
@@ -519,11 +489,8 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						return
 					}
 					.enum_value {
-						c.emit_constant(c.memory().make_value(bc.Enum{
-							ident:       access.enum_ident
-							field_ident: access.enum_field
-							value:       access.enum_value
-						}))
+						c.emit_enum_constant(access.enum_ident, access.type_scope_id,
+							access.enum_value)
 						return
 					}
 					else {
@@ -547,27 +514,19 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				mut mfacts := c.facts()
 				type_opt, type_scope := mfacts.find_type_or_error(w.c_builtin_context_ident,
 					key) or {
-					// Fallback: assume field access
-					c.emit_op(.get_context)
-					c.emit_constant(c.memory().w_string_value(ident))
-					c.emit_op(.member_get)
+					// Fallback. Assume field access ...
+					c.emit_context_field(ident, expr.pos)
 					return
 				}
 				if type_opt is types.Struct {
 					if type_opt.has_field(ident) {
-						// Field: push context, push field name, get field
-						c.emit_op(.get_context)
-						c.emit_constant(c.memory().w_string_value(ident))
-						c.emit_op(.member_get)
+						c.emit_context_field(ident, expr.pos)
 					} else {
-						// Method: emit get_global with the stored global index
 						method_scope_id := '${type_scope.name}.${w.c_builtin_context_ident}.${ident}'
 						c.emit_method_global(method_scope_id, expr.pos)
 					}
 				} else {
-					c.emit_op(.get_context)
-					c.emit_constant(c.memory().w_string_value(ident))
-					c.emit_op(.member_get)
+					c.emit_context_field(ident, expr.pos)
 				}
 			} else if left_expr is ast.IdentExpr {
 				ident_left := left_expr.value
@@ -593,9 +552,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						match inner_resolved {
 							types.Struct {
 								if inner_resolved.has_field(ident) {
-									c.expr(expr.left)
-									c.emit_constant(c.memory().w_string_value(ident))
-									c.emit_op(.member_get)
+									c.emit_member_field_access(expr, ident)
 								} else {
 									method_scope_id := '${resolved_scope.name}.${inner_resolved.ident}.${ident}'
 									c.emit_method_global(method_scope_id, expr.pos)
@@ -603,9 +560,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 							}
 							types.Union {
 								if inner_resolved.has_field(ident) {
-									c.expr(expr.left)
-									c.emit_constant(c.memory().w_string_value(ident))
-									c.emit_op(.member_get)
+									c.emit_member_field_access(expr, ident)
 								} else {
 									method_scope_id := '${resolved_scope.name}.${inner_resolved.ident}.${ident}'
 									c.emit_method_global(method_scope_id, expr.pos)
@@ -616,11 +571,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 									field := inner_resolved.get_field(ident) or {
 										panic('unreachable')
 									}
-									c.emit_constant(c.memory().make_value(bc.Enum{
-										ident:       inner_resolved.ident
-										field_ident: field.ident
-										value:       field.value
-									}))
+									c.emit_enum_value(inner_resolved, field.value)
 								} else {
 									method_scope_id := '${resolved_scope.name}.${inner_resolved.ident}.${ident}'
 									c.emit_method_global(method_scope_id, expr.pos)
@@ -650,9 +601,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						}
 						if has_field {
 							// Field: load the struct/union instance, push member name, get field
-							c.expr(expr.left)
-							c.emit_constant(c.memory().w_string_value(ident))
-							c.emit_op(.member_get)
+							c.emit_member_field_access(expr, ident)
 						} else {
 							// Method: emit get_global with the stored global index directly
 							struct_key := ScopeKey.from_id(expr.scope_id)
@@ -676,11 +625,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 								)
 								return
 							}
-							c.emit_constant(c.memory().make_value(bc.Enum{
-								ident:       obj_type.ident
-								field_ident: field.ident
-								value:       field.value
-							}))
+							c.emit_enum_value(obj_type, field.value)
 						} else {
 							// Method: same pattern as struct methods
 							enum_key := ScopeKey.from_id(expr.scope_id)
@@ -716,9 +661,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 								false
 							}
 							if has_field {
-								c.expr(expr.left)
-								c.emit_constant(c.memory().w_string_value(ident))
-								c.emit_op(.member_get)
+								c.emit_member_field_access(expr, ident)
 							} else {
 								method_scope_id := '${resolved_scope.name}.${resolved_ident}.${ident}'
 								c.emit_method_global(method_scope_id, expr.pos)
@@ -726,11 +669,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						} else if resolved_type is types.Enum {
 							if resolved_type.has_field(ident) {
 								field := resolved_type.get_field(ident) or { panic('unreachable') }
-								c.emit_constant(c.memory().make_value(bc.Enum{
-									ident:       resolved_type.ident
-									field_ident: field.ident
-									value:       field.value
-								}))
+								c.emit_enum_value(resolved_type, field.value)
 							} else {
 								method_scope_id := '${resolved_scope.name}.${resolved_type.ident}.${ident}'
 								c.emit_method_global(method_scope_id, expr.pos)
@@ -752,9 +691,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 							}
 							if array_type_opt is types.Struct {
 								if array_type_opt.has_field(ident) {
-									c.expr(expr.left)
-									c.emit_constant(c.memory().w_string_value(ident))
-									c.emit_op(.member_get)
+									c.emit_member_field_access(expr, ident)
 								} else {
 									method_scope_id := '${array_scope.name}.${w.c_builtin_array_ident}.${ident}'
 									c.emit_method_global(method_scope_id, expr.pos)
@@ -775,9 +712,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 							}
 							if map_type_opt is types.Struct {
 								if map_type_opt.has_field(ident) {
-									c.expr(expr.left)
-									c.emit_constant(c.memory().w_string_value(ident))
-									c.emit_op(.member_get)
+									c.emit_member_field_access(expr, ident)
 								} else {
 									method_scope_id := '${map_scope.name}.${w.c_builtin_map_ident}.${ident}'
 									c.emit_method_global(method_scope_id, expr.pos)
@@ -800,9 +735,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						}
 						if string_type_opt is types.Struct {
 							if string_type_opt.has_field(ident) {
-								c.expr(expr.left)
-								c.emit_constant(c.memory().w_string_value(ident))
-								c.emit_op(.member_get)
+								c.emit_member_field_access(expr, ident)
 							} else {
 								method_scope_id := '${string_scope.name}.${w.c_builtin_string_ident}.${ident}'
 								c.emit_method_global(method_scope_id, expr.pos)
@@ -874,11 +807,7 @@ or how much can be done at run time...')
 							if resolved is types.Enum {
 								if resolved.has_field(ident) {
 									field := resolved.get_field(ident) or { panic('unreachable') }
-									c.emit_constant(c.memory().make_value(bc.Enum{
-										ident:       enum_type_name
-										field_ident: field.ident
-										value:       field.value
-									}))
+									c.emit_enum_value(resolved, field.value)
 									return
 								}
 							}
@@ -890,9 +819,7 @@ or how much can be done at run time...')
 					return
 				}
 				// Fallback of nested struct member access (e.g. `o.inner.value`)
-				c.expr(expr.left)
-				c.emit_constant(c.memory().w_string_value(ident))
-				c.emit_op(.member_get)
+				c.emit_member_field_access(expr, ident)
 			} else if left_expr is ast.CallExpr {
 				callee_expr := c.ast.expr(left_expr.callee)
 				if callee_expr is ast.IdentExpr {
@@ -955,9 +882,7 @@ or how much can be done at run time...')
 				c.emit_method_global(method_scope_id, expr.pos)
 			} else if left_expr is ast.IndexExpr {
 				// `arr[i].field`
-				c.expr(expr.left)
-				c.emit_constant(c.memory().w_string_value(ident))
-				c.emit_op(.member_get)
+				c.emit_member_field_access(expr, ident)
 			} else if left_expr is ast.UnionOrStructInitExpr {
 				// `Struct{...}.field` / `Struct{...}.method`
 				key := ScopeKey.from_id(expr.scope_id)
@@ -975,9 +900,7 @@ or how much can be done at run time...')
 					else { false }
 				}
 				if has_field {
-					c.expr(expr.left)
-					c.emit_constant(c.memory().w_string_value(ident))
-					c.emit_op(.member_get)
+					c.emit_member_field_access(expr, ident)
 				} else {
 					method_scope_id := '${type_scope.name}.${left_expr.type_ident}.${ident}'
 					c.emit_method_global(method_scope_id, expr.pos)
@@ -1006,9 +929,7 @@ or how much can be done at run time...')
 			panic('(${@FILE_LINE}) MapInitExpr should have been desugared by `rewrite_map_exprs`')
 		}
 		ast.IndexExpr {
-			c.expr(expr.left)
-			c.expr(expr.index)
-			c.emit_op(.index)
+			c.index_expr(expr)
 		}
 		ast.FnExpr {
 			c.fn_expr(expr)
@@ -1023,8 +944,8 @@ or how much can be done at run time...')
 			c.if_expr(expr)
 		}
 		ast.CastExpr {
-			if enum_value := c.const_enum_cast_value(expr) {
-				c.emit_constant(c.memory().make_value(enum_value))
+			if enum_type, enum_value := c.const_enum_cast_value(expr) {
+				c.emit_enum_value(enum_type, enum_value)
 				return
 			}
 			c.expr(expr.expr)
@@ -1143,9 +1064,7 @@ fn (mut c Compiler) emit_injected_receiver_method(expr ast.MemberExpr, ident str
 		return
 	}
 	if info.kind == .field {
-		c.expr(expr.left)
-		c.emit_constant(c.memory().w_string_value(ident))
-		c.emit_op(.member_get)
+		c.emit_member_field_access(expr, ident)
 		return
 	}
 	c.emit_method_global(info.method_scope_id, expr.pos)
@@ -1187,9 +1106,7 @@ fn (mut c Compiler) emit_call_result_member(fn_type types.FnType, fn_ident strin
 			false
 		}
 		if has_field {
-			c.expr(expr.left)
-			c.emit_constant(c.memory().w_string_value(ident))
-			c.emit_op(.member_get)
+			c.emit_member_field_access(expr, ident)
 		} else {
 			_, struct_scope := mfacts.find_type_or_error(resolved.ident(), key, module_scopes: true) or {
 				c.error('(${@FILE_LINE}) could not find type "${resolved.ident()}": ${err.msg()}',
@@ -1231,9 +1148,7 @@ fn (mut c Compiler) emit_builtin_complex_member(builtin_ident string, key ScopeK
 		return
 	}
 	if builtin_type_opt is types.Struct && builtin_type_opt.has_field(ident) {
-		c.expr(expr.left)
-		c.emit_constant(c.memory().w_string_value(ident))
-		c.emit_op(.member_get)
+		c.emit_member_field_access(expr, ident)
 	} else {
 		method_scope_id := '${builtin_scope.name}.${builtin_ident}.${ident}'
 		c.emit_method_global(method_scope_id, expr.pos)
@@ -1252,11 +1167,7 @@ fn (mut c Compiler) emit_alias_member(alias_t types.Alias, expr ast.MemberExpr, 
 	if unwrapped is types.Enum {
 		if unwrapped.has_field(ident) {
 			field := unwrapped.get_field(ident) or { panic('unreachable') }
-			c.emit_constant(c.memory().make_value(bc.Enum{
-				ident:       unwrapped.ident
-				field_ident: field.ident
-				value:       field.value
-			}))
+			c.emit_enum_value(unwrapped, field.value)
 			return
 		}
 	}
@@ -1267,9 +1178,7 @@ fn (mut c Compiler) emit_alias_member(alias_t types.Alias, expr ast.MemberExpr, 
 		return
 	}
 	if info.kind == .field {
-		c.expr(expr.left)
-		c.emit_constant(c.memory().w_string_value(ident))
-		c.emit_op(.member_get)
+		c.emit_member_field_access(expr, ident)
 		return
 	}
 	c.emit_method_global(info.method_scope_id, expr.pos)
@@ -1298,12 +1207,8 @@ fn (mut c Compiler) compile_module_fn_ref(ident string) bool {
 // emit_fixed_array_member emits `.len` or resolves a method call for a `[<length expr>]<Type>` (or `&[<length expr>]<Type>`) receiver.
 fn (mut c Compiler) emit_fixed_array_member(fa types.FixedArray, via_pointer bool, expr ast.MemberExpr, ident string) {
 	if ident == w.c_array_len_field {
-		c.expr(expr.left)
-		if via_pointer {
-			c.emit_op(.deref)
-		}
-		c.emit_constant(c.memory().w_string_value(ident))
-		c.emit_op(.member_get)
+		// fixed array length is part the type
+		c.emit_constant(int(fa.len))
 		return
 	}
 	if !c.try_emit_user_array_method(ScopeKey.from_id(expr.scope_id), fa.ident(), ident,
@@ -1315,7 +1220,7 @@ fn (mut c Compiler) emit_fixed_array_member(fa types.FixedArray, via_pointer boo
 	}
 }
 
-// fixed_array_init_expr emits a `[<length expr>]<Type>{...}` literal as a `.fixed_array` OpCode.
+// fixed_array_init_expr emits a `[<length expr>]<Type>{...}` literal
 pub fn (mut c Compiler) fixed_array_init_expr(expr ast.ArrayInitExpr, fa types.FixedArray) {
 	if fa.len < 0 {
 		c.error('(${@FILE_LINE}) fixed-size array size "${fa.ident()}" could not be resolved at compile time',
@@ -1324,21 +1229,76 @@ pub fn (mut c Compiler) fixed_array_init_expr(expr ast.ArrayInitExpr, fa types.F
 		return
 	}
 	assert fa.len <= int(max_u16), 'fixed-size array exceeds 65535 elements'
+	type_id := c.rt_type_id(types.Type(fa), c.ast.scope_id)
+	if type_id == bc.c_rt_none {
+		c.error('(${@FILE_LINE}) could not describe "${fa.ident()}" at runtime', pos: expr.pos)
+		return
+	}
+	elem_tid := c.rt_types().get(type_id).elem
+	stride := c.elem_stride(elem_tid)
+	c.emit_aggregate_storage(type_id)
 	if expr.init != ast.c_nothing {
+		fill_offset := c.alloc_frame_data_for(elem_tid)
+		c.emit_op_u32(.frame_addr, fill_offset)
 		c.expr(expr.init)
-		c.emit_op(.fixed_array)
-		c.emit_byte(u8(bc.FixedArrayInitKind.fill))
-		c.emit_short(u16(fa.len))
+		c.emit_op_short(.store, elem_tid)
+		for i in 0 .. fa.len {
+			c.emit_op(.dup)
+			c.emit_constant(int(i))
+			c.emit_op_u32(.elem, stride)
+			c.emit_op_u32(.frame_addr, fill_offset)
+			c.emit_op_short(.load, elem_tid)
+			c.emit_op_short(.store, elem_tid)
+		}
+		c.emit_op_short(.load, type_id)
 		return
 	}
 	// NOTE: Cat pad (please keep comments in sync: `pad_fixed_array_init`): `pad_fixed_array_init` pads this.
 	assert expr.exprs.len == fa.len, '(${@FILE_LINE}) fixed-size array initializer has ${expr.exprs.len} values but type `${fa.ident()}` expects ${fa.len}; CAT should have padded.'
-	for elem_id in expr.exprs {
+	for i, elem_id in expr.exprs {
+		c.emit_op(.dup)
+		c.emit_constant(int(i))
+		c.emit_op_u32(.elem, stride)
 		c.expr(elem_id)
+		c.emit_op_short(.store, elem_tid)
 	}
-	c.emit_op(.fixed_array)
-	c.emit_byte(u8(bc.FixedArrayInitKind.values))
-	c.emit_short(u16(fa.len))
+	c.emit_op_short(.load, type_id)
+}
+
+// index_expr emits `<left>[<index>]`
+fn (mut c Compiler) index_expr(expr ast.IndexExpr) {
+	base_tid := c.base_type_id(expr.left, c.ast.scope_id)
+	if c.rt_types().get(base_tid).kind == .string {
+		// `s[i]` is the `i`th byte of the bytes the string points at
+		u8_tid := c.rt_type_id(types.Type(types.primitive(.u8)), c.ast.scope_id)
+		c.expr(expr.left)
+		str_tid := c.emit_field_addr(base_tid, w.c_string_str_field, expr.pos)
+		c.emit_op_short(.load, str_tid)
+		c.expr(expr.index)
+		c.emit_op_u32(.elem, 1)
+		c.emit_op_short(.load, u8_tid)
+		return
+	}
+	elem_tid, through_array := c.index_elem_type(base_tid) or {
+		c.error('(${@FILE_LINE}) can not index a "${c.rt_types().get(base_tid).ident}" value',
+			pos: expr.pos
+		)
+		return
+	}
+	// untyped `&void` indexes bytes, like C's `((char *)p)[i]`
+	elem := if elem_tid == bc.c_rt_none {
+		c.rt_type_id(types.Type(types.Primitive{ type: .u8 }), c.ast.scope_id)
+	} else {
+		elem_tid
+	}
+	c.expr(expr.left)
+	c.expr(expr.index)
+	if through_array {
+		c.emit_op_short(.array_index, elem)
+	} else {
+		c.emit_op_u32(.elem, c.elem_stride(elem))
+	}
+	c.emit_op_short(.load, elem)
 }
 
 pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
@@ -1366,12 +1326,31 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 	nc.ast = c.ast
 	nc.init(.function)
 	nc.cur_return_type = expr.return_type
+	nc.addr_taken = c.addr_taken.clone()
+	if c.facts().code.has_context {
+		// Every frame gets room for its own `context` copy, so a callee writing to it never leaks back to its caller.
+		nc.context_offset = nc.alloc_frame_data_for(nc.context_type_id())
+	}
 
 	self_ident := if expr.is_method { expr.scope_id() } else { expr.ident }
 	nc.define_var(self_ident, scope: .function, is_const: true)
 	for param in expr.params {
 		// eprintln('compiler (${ptr_str(c)}) transferring ${expr.captures.len} params')
-		nc.define_var(param.ident, is_const: true)
+		declared := nc.define_var(param.ident, is_const: true)
+		param_type := variadic_param_type(types.Parameter{
+			ident:       param.ident
+			type:        param.type
+			is_variadic: param.is_variadic
+		})
+		param_tid := nc.rt_type_id(param_type, expr.scope_id())
+		param_symbol := nc.give_storage(declared, param_tid)
+		if param_symbol.in_data {
+			nc.param_copies << bc.ParamCopy{
+				slot:    u16(param_symbol.index)
+				offset:  param_symbol.data_offset
+				type_id: param_tid
+			}
+		}
 	}
 	arity := expr.params.len
 	// eprintln('compiler (${ptr_str(nc)}) is compiling...')
@@ -1420,18 +1399,21 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 	}
 	nc.shutdown()
 
-	mem_op := if expr.attributes.has(w.c_attr_w_allocator) {
-		w.mem_op_from_ident(expr.ident)
+	return_tid := if rt := expr.return_type {
+		nc.rt_type_id(rt, expr.scope_id())
 	} else {
-		w.MemOp.none
+		bc.c_rt_none
 	}
 	fun := bc.Fn{
-		arity:        arity
-		chunk:        chunk
-		name:         expr.ident
-		num_locals:   num_locals
-		mem_op:       mem_op
-		uses_context: uses_context
+		arity:          arity
+		chunk:          chunk
+		name:           expr.ident
+		num_locals:     num_locals
+		uses_context:   uses_context
+		data_size:      nc.data_size
+		has_sret:       return_tid != bc.c_rt_none && nc.is_aggregate_type(return_tid)
+		context_offset: nc.context_offset
+		param_copies:   nc.param_copies.clone()
 	}
 	// NOTE: no need to restore "current": current = current->enclosing;
 	// NOTE: not on heap currently
@@ -1507,10 +1489,8 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 							c.ast = unsafe { &module_ast }
 							c.expr(stmt.value)
 							c.ast = saved_ast
-							for arg_expr in expr.args {
-								c.expr(arg_expr)
-							}
-							c.emit_op_byte(.call, u8(arg_count))
+							c.emit_args(expr)
+							c.emit_call(expr, arg_count)
 							c.emit_call_option_result_handling(expr)
 							return
 						}
@@ -1557,10 +1537,8 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 
 	todo_goto:
 	c.compile_callee(expr)
-	for arg_expr in expr.args {
-		c.expr(arg_expr)
-	}
-	c.emit_op_byte(.call, u8(arg_count))
+	c.emit_args(expr)
+	c.emit_call(expr, arg_count)
 	c.emit_call_option_result_handling(expr)
 }
 
@@ -1590,7 +1568,7 @@ fn (mut c Compiler) spawn_expr(expr ast.CallExpr, arg_count int) {
 	for arg_expr in expr.args {
 		c.expr(arg_expr)
 	}
-	c.emit_spawn(thread_type.with_refs(0).ident(), arg_count)
+	c.emit_spawn(thread_type.with_refs(0), expr.scope_id, arg_count)
 }
 
 // emit_set_var emits `.set_global` or `.set_local` (based on `symbol`'s scope) as a way to store the value on the top of the stack.
@@ -1650,8 +1628,10 @@ fn (mut c Compiler) or_block_value(block_id ast.StmtId) {
 fn (mut c Compiler) if_unwrap_expr(expr ast.IfExpr) {
 	c.expr(expr.cond)
 	prev_num_defs := c.num_defs
-	x_sym, shadowed_x := c.shadow_var(expr.unwrap_ident)
+	declared, shadowed_x := c.shadow_var(expr.unwrap_ident)
+	x_sym := c.give_storage(declared, c.base_type_id(expr.cond, c.ast.scope_id))
 	c.emit_set_var(x_sym)
+	c.emit_move_slot_to_storage(x_sym, expr.pos)
 	to_body := c.emit_jump(.jump_if_no_opt_res)
 	// none/error path
 	c.emit_op(.clear_opt_res)
@@ -1754,7 +1734,7 @@ pub fn (mut c Compiler) if_expr(expr ast.IfExpr) {
 	c.patch_jumps_to(mut c.exits, exits_from, after_else_pos)
 }
 
-fn (mut c Compiler) const_enum_cast_value(expr ast.CastExpr) ?bc.Enum {
+fn (mut c Compiler) const_enum_cast_value(expr ast.CastExpr) ?(types.Enum, i64) {
 	target := expr.type.unwrap_alias()
 	if target.is_ref() {
 		return none
@@ -1781,11 +1761,7 @@ fn (mut c Compiler) const_enum_cast_value(expr ast.CastExpr) ?bc.Enum {
 	value := lit.value.i64()
 	for field in enum_type.fields {
 		if field.value == value {
-			return bc.Enum{
-				ident:       enum_type.ident
-				field_ident: field.ident
-				value:       field.value
-			}
+			return enum_type, field.value
 		}
 	}
 	return none

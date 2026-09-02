@@ -722,7 +722,7 @@ pub fn w_tmp_dir(a mem.Allocator) string {
 		return wtmp
 	}
 	uid :: getuid()
-	dir :: join_path_single(temp_dir(alloc), 'w_' + uid, alloc)
+	dir :: join_path_single(temp_dir(alloc), 'w_${uid}', alloc)
 	__create_folder_when_it_does_not_exist(dir, alloc)
 	setenv('WTMP', dir, true)
 	return dir

@@ -5,6 +5,7 @@ module vm
 import w
 import w.ast
 import w.facts { Facts, ScopeKey }
+import w.infer { Infer }
 import w.types
 import w.bytecode as bc
 
@@ -66,6 +67,7 @@ pub:
 	config CompilerConfig
 pub mut:
 	ast    &ast.AST = unsafe { nil }
+	infer  Infer
 	errors []w.WError
 mut:
 	enclosing &Compiler = unsafe { nil }
@@ -83,6 +85,12 @@ mut:
 	max_num_defs     int
 	addr_of_num_defs int
 	free_symbols     []Symbol
+	// frame layout of the function being compiled
+	data_size      u32 // bytes of frame data this function needs
+	param_copies   []bc.ParamCopy
+	context_offset u32
+	// addr_taken holds every ident (`$<ident>`) the program takes addresses of
+	addr_taken map[string]bool
 	//
 	exits      []int = []int{cap: 20} // TODO: this can be optimized by using a fixed size and a length int
 	continues  []int = []int{cap: 20} // TODO: this can be optimized by using a fixed size and a length int
@@ -141,6 +149,10 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 		}
 		ast.AST {
 			c.ast = &node
+			c.scan_addr_taken()
+			if c.facts().code.has_context {
+				c.context_offset = c.alloc_frame_data_for(c.context_type_id())
+			}
 			mut mfacts := c.facts()
 			// TODO: Urgh. All this is a bit yuk-sauce. We are doing fortune telling. Declare, then define kind of stuff.
 			mut slot := c.num_defs
@@ -211,6 +223,10 @@ pub struct Symbol {
 	config   VarConfig
 	index    int
 	is_const bool
+mut:
+	in_data     bool
+	data_offset u32
+	type_id     u16
 }
 
 pub enum Scope as u8 {
@@ -244,6 +260,11 @@ pub fn (mut c Compiler) load_symbol(symbol Symbol) {
 		assert symbol.index >= 0 && symbol.index <= 255, 'invalid free symbol.index ${symbol.index}'
 	} else if symbol.scope !in [Scope.function, .member, .struct, .union, .enum, .alias]! {
 		assert symbol.index >= 0 && symbol.index <= 65535, 'invalid symbol.index ${symbol.index}'
+	}
+	if symbol.in_data {
+		c.emit_addr_of_symbol(symbol, w.Pos{})
+		c.emit_op_short(.load, symbol.type_id)
+		return
 	}
 	match symbol.scope {
 		.global {
@@ -404,7 +425,6 @@ pub fn (mut c Compiler) unshadow_var(ident string, prev ?Symbol) {
 	c.symbols.delete(ident)
 }
 
-// addr_of_native_wtype returns the `w.Type` to tag an `&ident` pointer with when `ident`'s *static* type is a primitive stored in native (C-ABI) layout.
 fn (mut c Compiler) addr_of_native_wtype(ident string, scope_id string) w.Type {
 	key := ScopeKey.from_id(scope_id)
 	var_opt, _ := c.facts().find_var(ident, key)
@@ -593,7 +613,7 @@ fn (mut c Compiler) compile_module_decls(module_name string, module_ast &ast.AST
 }
 
 pub fn (mut c Compiler) emit_op(op_code bc.OpCode) int {
-	if op_code in [bc.OpCode.get_context, .set_context, .context_push, .context_pop] {
+	if op_code in [bc.OpCode.get_context, .context_push, .context_pop] {
 		c.fun.uses_context = true
 	}
 	c.i_prev_op = c.i_last_op
@@ -658,32 +678,42 @@ pub fn (mut c Compiler) emit_constant[T](raw T) {
 
 pub fn (mut c Compiler) emit_call_ffi(ffi_fn bc.FFISymbol, arg_count int) {
 	assert ffi_fn.is_fn(), '(${@FILE_LINE}) emit_call_ffi: ${ffi_fn.name} is not a function'
-	fn_index := c.fun.chunk.add_constant(c.memory().make_value(ffi_fn))
+	fn_index := c.fun.chunk.add_constant(c.memory().code_object_value(.ffi_symbol, ffi_fn))
 	assert fn_index >= 0 && u32(fn_index) <= max_u32
+
+	mut dest_offset := u32(0)
+	if rt := ffi_fn.fn_type().return_type {
+		ret_tid := c.rt_type_id(rt, w.c_global_ident)
+		if ret_tid != bc.c_rt_none && c.is_aggregate_type(ret_tid) {
+			dest_offset = c.alloc_frame_data_for(ret_tid)
+		}
+	}
 	c.emit_op_u32(.call_ffi, u32(fn_index))
 	c.emit_byte(u8(arg_count))
+	c.emit_u32(dest_offset)
 }
 
 // NOTE: W's VM support the `spwan`/`thread` syntax but executes synchronously
-pub fn (mut c Compiler) emit_spawn(thread_ident string, arg_count int) {
-	// HACK: the operand is the type's *name* and not a prepared struct value.
-	// currently `.wbc` can only serialise string constants, and the VM can construct `thread` struct from the name...
-	const_idx := c.fun.chunk.add_constant(c.memory().w_string_value(thread_ident))
-	assert const_idx >= 0 && u32(const_idx) <= max_u32
-	c.emit_op_u32(.spawn, u32(const_idx))
+pub fn (mut c Compiler) emit_spawn(thread_type types.Type, scope_id string, arg_count int) {
+	type_id := c.rt_type_id(thread_type, scope_id)
+	if type_id == bc.c_rt_none {
+		c.error('(${@FILE_LINE}) could not describe the `thread` type "${thread_type.ident()}" at runtime')
+		return
+	}
+	c.emit_op_short(.spawn, type_id)
 	c.emit_byte(u8(arg_count))
 }
 
 pub fn (mut c Compiler) emit_ffi_var(op_code bc.OpCode, ffi_sym bc.FFISymbol) {
 	assert op_code in [bc.OpCode.read_ffi_var, .write_ffi_var]!
 	assert !ffi_sym.is_fn(), '(${@FILE_LINE}) emit_ffi_var: ${ffi_sym.name} is not a constant or variable'
-	const_idx := c.fun.chunk.add_constant(c.memory().make_value(ffi_sym))
+	const_idx := c.fun.chunk.add_constant(c.memory().code_object_value(.ffi_symbol, ffi_sym))
 	assert const_idx >= 0 && u32(const_idx) <= max_u32
 	c.emit_op_u32(op_code, u32(const_idx))
 }
 
-pub fn (mut c Compiler) emit_closure[T](raw T, amount_free_vars int) {
-	value := c.memory().make_value(raw)
+pub fn (mut c Compiler) emit_closure(fun bc.Fn, amount_free_vars int) {
+	value := c.memory().code_object_value(.fn, fun)
 	fn_index := c.fun.chunk.add_constant(value)
 	assert fn_index >= 0 && u32(fn_index) <= max_u32
 	c.emit_op_u32(.closure, u32(fn_index))
@@ -778,6 +808,21 @@ pub fn make_compiler(config CompilerConfig) Compiler {
 	c := Compiler{
 		config: config
 	}
+	if config.facts != unsafe { nil } {
+		unsafe {
+			c.infer.facts = config.facts
+		}
+		mut memory := config.memory
+		memory.rt_types.layout = config.facts.data_layout()
+		if memory.rt_types.resolve == unsafe { nil } {
+			facts_ptr := config.facts
+			memory.rt_types.resolve = fn [facts_ptr] (t types.Type, scope_id string) types.Type {
+				return resolve_type_ref(facts_ptr, t, scope_id)
+			}
+		}
+		memory.rt_types.builtin_array = config.facts.builtin_type_of(w.c_builtin_array_ident)
+		memory.rt_types.builtin_map = config.facts.builtin_type_of(w.c_builtin_map_ident)
+	}
 	$if trace_compiler ? {
 		eprintln('${c.config.wtrace.indent('>')} Made (stack) compiler ${ptr_str(c)}')
 	}
@@ -796,6 +841,7 @@ pub fn (mut c Compiler) shutdown() {
 // pub fn (c &Compiler) last_error() w.WError {
 // 	return c.errors[c.errors.len - 1]
 // }
+
 pub fn (mut c Compiler) make_declare_help_details() w.Details {
 	mut details := w.Details{
 		text: 'Use `::` (const) or `:=` (mutable) to declare a variable. For example `my_var := 5` or `my_const :: 5`\nUse `struct St {}` to declare a struct\nUse `fn f() {}` or `f :: fn() {}` to declare a function'

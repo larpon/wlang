@@ -13,8 +13,6 @@ const program_04 = 'fn (){}()'
 fn test_last_popped_values_of_function_calls_with_no_arguments() {
 	// test_value_case_2_fn := asserts.compile_code_to_vm_closure('', 'no_return')!
 
-	mut test_value_case_5_fn := asserts.compile_code_to_vm_closure('println("ok")', 'a')!
-
 	// test_value_case_0_fn := asserts.compile_code_to_vm_closure(program_05, 'main')!
 	code_and_result := {
 		'five_plus_ten :: fn() int { return 5 + 10 }; five_plus_ten()':                                                                    m.make_value(15)
@@ -30,9 +28,16 @@ fn test_last_popped_values_of_function_calls_with_no_arguments() {
 		program_02:                                                                                                                        m.make_value(bc.c_nil)
 		program_03:                                                                                                                        m.make_value(bc.c_nil) // void anonymous function returns nil
 		program_04:                                                                                                                        m.make_value(bc.c_nil) // void anonymous function returns nil
-		'fn a() { println("ok") }\na':                                                                                                     m.make_value(test_value_case_5_fn)
 	}
 	asserts.expect_last_popped_value(code_and_result)!
+
+	// Referring to a function by name leaves the function itself on the stack.
+	// Comparing it to a separately compiled copy is not really meaningful (two compilations of the *same* source are two code objects)
+	mut av, acl, facts := asserts.compile_code('fn a() { println("ok") }\na')!
+	asserts.call_and_run(mut av, acl, facts)!
+	last := av.stack_last_popped()
+	assert last.type == .closure, 'expected a function value, got ${last.type_name()}'
+	assert last.as_closure().fun.name == 'a'
 }
 
 fn test_chunk_state_of_calling_function_directly_after_short_declaration() {
@@ -44,17 +49,18 @@ fn test_chunk_state_of_calling_function_directly_after_short_declaration() {
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == offset + 10
-
-	// 0000
-	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
-		u8(const_offset + 0), 0]
-	// 0006
-	assert acl.fun.chunk.code[offset + 6..offset + 7] == [u8(OpCode.call)]
-	// 0008
-	assert acl.fun.chunk.code[offset + 8..offset + 9] == [u8(OpCode.pop)]
-	// 0009
-	assert acl.fun.chunk.code[offset + 9..offset + 10] == [u8(OpCode.return)]
+	assert asserts.op_names(acl.fun.chunk, 0) == ['constant', 'set_global', 'constant', 'set_global',
+		'constant', 'set_global', 'constant', 'cast', 'set_global', 'constant', 'cast', 'set_global',
+		'constant', 'cast', 'set_global', 'constant', 'cast', 'set_global', 'constant', 'cast',
+		'set_global', 'constant', 'cast', 'set_global', 'constant', 'cast', 'set_global', 'constant',
+		'cast', 'set_global', 'constant', 'cast', 'set_global', 'constant', 'cast', 'set_global',
+		'constant', 'cast', 'set_global', 'constant', 'cast', 'set_global', 'closure', 'set_global',
+		'closure', 'set_global', 'closure', 'set_global', 'closure', 'set_global', 'closure',
+		'set_global', 'closure', 'set_global', 'closure', 'set_global', 'closure', 'set_global',
+		'closure', 'set_global', 'builtin_end', 'get_context', 'zero', 'frame_addr', 'dup',
+		'constant', 'store', 'dup', 'field', 'nil', 'store', 'dup', 'field', 'closure', 'call',
+		'store', 'dup', 'field', 'closure', 'call', 'store', 'dup', 'field', 'closure', 'call',
+		'store', 'load', 'store', 'context_init_end', 'closure', 'call', 'pop', 'return']
 
 	bf := acl.fun.chunk.constants[const_offset + 0].as_fn()
 	{
@@ -62,9 +68,7 @@ fn test_chunk_state_of_calling_function_directly_after_short_declaration() {
 
 		assert bf.chunk.code.len == 6
 
-		// 0000
 		assert bf.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 0]
-		// 0005
 		assert bf.chunk.code[5..6] == [u8(OpCode.return_value)]
 
 		assert bf.chunk.constants.len == 1
@@ -87,25 +91,11 @@ fn test_chunk_state_of_calling_no_arg_function_after_declaration() {
 
 	offset := asserts.context_init_offset(acl.fun.chunk)
 	const_offset := asserts.context_init_constants_count(acl.fun.chunk)
-	base := asserts.user_globals_offset(acl.fun.chunk)
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == offset + 16
-
-	// 0000
-	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
-		u8(const_offset + 0), 0]
-	// 0006
-	assert acl.fun.chunk.code[offset + 6..offset + 9] == [u8(OpCode.set_global), 0, base]
-	// 0009
-	assert acl.fun.chunk.code[offset + 9..offset + 12] == [u8(OpCode.get_global), 0, base]
-	// 0012
-	assert acl.fun.chunk.code[offset + 12..offset + 14] == [u8(OpCode.call), 0]
-	// 0014
-	assert acl.fun.chunk.code[offset + 14..offset + 15] == [u8(OpCode.pop)]
-	// 0015
-	assert acl.fun.chunk.code[offset + 15..offset + 16] == [u8(OpCode.return)]
+	assert asserts.op_names(acl.fun.chunk, offset) == ['closure', 'set_global', 'get_global', 'call',
+		'pop', 'return']
 
 	bf := acl.fun.chunk.constants[const_offset + 0].as_fn()
 	{
@@ -113,9 +103,7 @@ fn test_chunk_state_of_calling_no_arg_function_after_declaration() {
 
 		assert bf.chunk.code.len == 6
 
-		// 0000
 		assert bf.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 0]
-		// 0005
 		assert bf.chunk.code[5..6] == [u8(OpCode.return_value)]
 
 		assert bf.chunk.constants.len == 1
@@ -141,17 +129,7 @@ fn test_chunk_state_of_calling_anonymous_function_directly_after_short_declarati
 
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
-	assert acl.fun.chunk.code.len == offset + 10
-
-	// 0000
-	assert acl.fun.chunk.code[offset + 0..offset + 6] == [u8(OpCode.closure), 0, 0, 0,
-		u8(const_offset + 0), 0]
-	// 0006
-	assert acl.fun.chunk.code[offset + 6..offset + 7] == [u8(OpCode.call)]
-	// 0008
-	assert acl.fun.chunk.code[offset + 8..offset + 9] == [u8(OpCode.pop)]
-	// 0009
-	assert acl.fun.chunk.code[offset + 9..offset + 10] == [u8(OpCode.return)]
+	assert asserts.op_names(acl.fun.chunk, offset) == ['closure', 'call', 'pop', 'return']
 
 	bf := acl.fun.chunk.constants[const_offset + 0].as_fn()
 	{
@@ -159,9 +137,7 @@ fn test_chunk_state_of_calling_anonymous_function_directly_after_short_declarati
 
 		assert bf.chunk.code.len == 6
 
-		// 0000
 		assert bf.chunk.code[0..5] == [u8(OpCode.constant), 0, 0, 0, 0]
-		// 0005
 		assert bf.chunk.code[5..6] == [u8(OpCode.return_value)]
 
 		assert bf.chunk.constants.len == 1

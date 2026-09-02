@@ -160,12 +160,7 @@ fn (mut c Cat) merge_and_restore_key(src &Facts) ! {
 }
 
 pub fn make(config CatConfig) Cat {
-	mut comptime_backend := config.comptime_backend
-	if config.runtime_backend == .vm && comptime_backend == .c {
-		// TODO: This is dumb. C comptime backend needs C rewrites (because of array/map element sizes)
-		eprintln('NOTE: switching to VM as comptime backend, due to unresolved issues in C <-> VM compatibility')
-		comptime_backend = .vm
-	}
+	comptime_backend := config.comptime_backend
 	return Cat{
 		Infer:            Infer{
 			facts: config.facts

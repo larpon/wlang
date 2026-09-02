@@ -513,7 +513,7 @@ fn (mut g Gen) gen_type_default(t_in types.Type) string {
 			return '((w_string){0})'
 		}
 		types.Struct, types.Union {
-			if ai, decl := g.find_record(base.ident, base) {
+			if ai, decl := g.find_struct_or_union_type(base.ident, base) {
 				saved := g.a
 				unsafe {
 					g.a = g.all_asts[ai]
@@ -543,7 +543,7 @@ fn (mut g Gen) gen_type_default(t_in types.Type) string {
 	}
 }
 
-fn (g &Gen) find_record(ident string, t types.Type) ?(int, ast.UnionOrStructDeclStmt) {
+fn (g &Gen) find_struct_or_union_type(ident string, t types.Type) ?(int, ast.UnionOrStructDeclStmt) {
 	name_clashes := g.clashing_type_names[ident]
 	want_sig := if name_clashes { g.struct_sig(t) } else { '' }
 	for i, ai in g.all_asts {

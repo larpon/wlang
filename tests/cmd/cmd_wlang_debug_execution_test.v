@@ -7,41 +7,43 @@ struct DebugCase {
 	expected_lines []string // substrings that must appear in output
 }
 
+// NOTE: the trace prints a value as `<kind>:<value>`, since knowing the kind is most of the
+// point of reading a VM trace.
 const c_debug_cases = [
 	DebugCase{
 		name:           'bit_and'
 		code:           'println(5 & 3)'
-		expected_lines: ['.bit_and stack << 1 (5 .bit_and 3)']
+		expected_lines: ['.bit_and stack << int:1 (int:5 .bit_and int:3)']
 	},
 	DebugCase{
 		name:           'bit_or'
 		code:           'println(5 | 3)'
-		expected_lines: ['.bit_or stack << 7 (5 .bit_or 3)']
+		expected_lines: ['.bit_or stack << int:7 (int:5 .bit_or int:3)']
 	},
 	DebugCase{
 		name:           'bit_xor'
 		code:           'println(5 ^ 3)'
-		expected_lines: ['.bit_xor stack << 6 (5 .bit_xor 3)']
+		expected_lines: ['.bit_xor stack << int:6 (int:5 .bit_xor int:3)']
 	},
 	DebugCase{
 		name:           'bit_not'
 		code:           'println(~5)'
-		expected_lines: ['.bit_not stack << -6 (~5)']
+		expected_lines: ['.bit_not stack << int:-6 (~int:5)']
 	},
 	DebugCase{
 		name:           'shl'
 		code:           'println(1 << 5)'
-		expected_lines: ['.shl stack << 32 (1 .shl 5)']
+		expected_lines: ['.shl stack << int:32 (int:1 .shl int:5)']
 	},
 	DebugCase{
 		name:           'shr'
 		code:           'println(16 >> 2)'
-		expected_lines: ['.shr stack << 4 (16 .shr 2)']
+		expected_lines: ['.shr stack << int:4 (int:16 .shr int:2)']
 	},
 	DebugCase{
 		name:           'mod'
 		code:           'println(10 % 3)'
-		expected_lines: ['.mod stack << 1 (10 .mod 3)']
+		expected_lines: ['.mod stack << int:1 (int:10 .mod int:3)']
 	},
 ]
 

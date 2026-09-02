@@ -334,7 +334,7 @@ fn run(input w.Input, config VMConfig) ! {
 		}
 		return error(w_errors)
 	} else if config.dump {
-		eprintln('[${r}] ' + v.stack_last_popped().string())
+		eprintln('[${r}] ' + v.format_value(v.stack_last_popped()))
 	}
 	v.shutdown()
 }
@@ -442,7 +442,7 @@ fn load_bc(in_uri string, config VMConfig) ! {
 		return error(emsg)
 	}
 	if config.dump {
-		eprintln('[${r}] ${v.stack_last_popped().string()}')
+		eprintln('[${r}] ${v.format_value(v.stack_last_popped())}')
 	}
 }
 

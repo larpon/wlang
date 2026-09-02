@@ -284,7 +284,6 @@ fn (mut g Gen) c_type(t_in types.Type) string {
 }
 
 fn (mut g Gen) fnptr_type(ft types.FnType, name string) string {
-	ret := if rt := ft.return_type { g.c_type(rt) } else { c_ty_void }
 	// implicit `context` is first param
 	mut params := [c_ty_context]
 	for p in ft.params {
@@ -292,7 +291,13 @@ fn (mut g Gen) fnptr_type(ft types.FnType, name string) string {
 		pt := if p.is_variadic { p.type } else { g.promote_ref_param_type(p.type) }
 		params << g.c_type(pt)
 	}
-	return '${ret} (*${name})(${params.join(', ')})'
+	declarator := '(*${name})(${params.join(', ')})'
+	rt := ft.return_type or { return '${c_ty_void} ${declarator}' }
+	returned := g.resolve_type(rt).unwrap_alias()
+	if returned is types.FnType {
+		return g.fnptr_type(returned, declarator)
+	}
+	return '${g.c_type(rt)} ${declarator}'
 }
 
 fn (mut g Gen) c_ptr_type(t_in types.Type) string {
@@ -365,7 +370,7 @@ fn (g &Gen) typedef_tag(ident string) string {
 	return mangle(c_prefix_type, ident)
 }
 
-fn (mut g Gen) emit_record(s ast.UnionOrStructDeclStmt) {
+fn (mut g Gen) emit_struct_or_union_type(s ast.UnionOrStructDeclStmt) {
 	if g.foreign_types[s.ident] {
 		return
 	}
@@ -390,6 +395,47 @@ fn (mut g Gen) emit_record(s ast.UnionOrStructDeclStmt) {
 		g.types_b.writeln('\t${g.c_decl(f.type, c_field(f.ident))};')
 	}
 	g.types_b.writeln('};')
+	g.emit_layout_asserts(s, keyword, name)
+}
+
+// emit_layout_asserts let the C compiler check `target.DataLayout` agrees with the real C ABI.
+// This is useful for checking memory layout in both the VM and C backends (C error - is likely also a VM error)
+// TODO: does this need to be hidden behind `$if !prod`??
+fn (mut g Gen) emit_layout_asserts(s ast.UnionOrStructDeclStmt, keyword string, name string) {
+	if s.fields.len == 0 {
+		return
+	}
+	gkey := ScopeKey.from_id(w.c_global_ident)
+	mut fields := []types.Field{cap: s.fields.len}
+	for f in s.fields {
+		ft := g.facts.resolve_type(f.type, gkey, nested: true, alias: true, ptr: false)
+		if ft.is_unknown() || ft.has_deferred() {
+			return
+		}
+		fields << types.Field{
+			ident: f.ident
+			type:  ft
+		}
+	}
+	types_type := if s.is_union {
+		types.Type(types.Union{
+			ident:  s.ident
+			fields: fields
+		})
+	} else {
+		types.Type(types.Struct{
+			ident:  s.ident
+			fields: fields
+		})
+	}
+	g.types_b.writeln('_Static_assert(sizeof(${keyword} ${name}) == ${g.layout.size_of(types_type)}, "W DataLayout size disagrees with the C ABI for `${s.ident}`");')
+	if s.is_union {
+		return
+	}
+	offsets := g.layout.field_offsets(fields.map(it.type))
+	for i, f in fields {
+		g.types_b.writeln('_Static_assert(offsetof(${keyword} ${name}, ${c_field(f.ident)}) == ${offsets[i]}, "W DataLayout offset disagrees with the C ABI for `${s.ident}.${f.ident}`");')
+	}
 }
 
 fn (mut g Gen) ensure_type_emitted(t_in types.Type) {
@@ -400,10 +446,10 @@ fn (mut g Gen) ensure_type_emitted(t_in types.Type) {
 	base := t.with_refs(0)
 	match base {
 		types.Struct {
-			g.emit_record_by_ident(base.ident)
+			g.emit_type_by_ident(base.ident)
 		}
 		types.Union {
-			g.emit_record_by_ident(base.ident)
+			g.emit_type_by_ident(base.ident)
 		}
 		types.Enum {
 			g.emit_enum_by_ident(base.ident)
@@ -422,25 +468,25 @@ fn (mut g Gen) ensure_type_emitted(t_in types.Type) {
 		}
 		types.Array {
 			g.ensure_type_emitted(base.value_type)
-			g.emit_record_by_ident(w.c_builtin_array_ident)
+			g.emit_type_by_ident(w.c_builtin_array_ident)
 		}
 		types.Map {
 			g.ensure_type_emitted(base.key_type)
 			g.ensure_type_emitted(base.value_type)
-			g.emit_record_by_ident(w.c_builtin_map_ident)
+			g.emit_type_by_ident(w.c_builtin_map_ident)
 		}
 		types.FixedArray {
 			g.ensure_type_emitted(base.value_type)
 			g.fixed_array_name(base)
 		}
 		types.String {
-			g.emit_record_by_ident(w.c_builtin_string_ident)
+			g.emit_type_by_ident(w.c_builtin_string_ident)
 		}
 		else {}
 	}
 }
 
-fn (mut g Gen) emit_record_by_ident(ident string) {
+fn (mut g Gen) emit_type_by_ident(ident string) {
 	for i, ai in g.all_asts {
 		for sid in ai.body {
 			stmt := ai.stmt(sid)
@@ -449,7 +495,7 @@ fn (mut g Gen) emit_record_by_ident(ident string) {
 				unsafe {
 					g.a = g.all_asts[i]
 				}
-				g.emit_record(stmt)
+				g.emit_struct_or_union_type(stmt)
 				unsafe {
 					g.a = saved
 				}

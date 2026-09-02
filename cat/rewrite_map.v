@@ -460,6 +460,8 @@ fn (mut c Cat) normalize_map_index_base(mut code_ast ast.AST, mut stmts []ast.St
 }
 
 // map_field_bytes returns the native byte size used to store a key/value of (resolved) type `rt`.
+// map_field_bytes returns the native (C-ABI) byte size of a key or value.
+// VM and C backends store them in C-ABI layout style
 fn (c &Cat) map_field_bytes(rt types.Type) int {
 	if rt is types.String {
 		return c.layout.size_of(rt)
@@ -467,14 +469,7 @@ fn (c &Cat) map_field_bytes(rt types.Type) int {
 	if wt := rt.native_scalar_wtype() {
 		return c.layout.size_of(types.primitive(wt))
 	}
-	return match c.runtime_backend {
-		.c {
-			c.c_inline_size(rt)
-		}
-		.vm {
-			bc.c_sizeof_value
-		}
-	}
+	return c.c_inline_size(rt)
 }
 
 fn (c &Cat) c_inline_size(rt types.Type) int {

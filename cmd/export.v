@@ -46,7 +46,7 @@ struct Options {
 	embed_payload_lib []string
 	keep              bool
 	prod              bool
-	gc                string = 'none' // passed to `v -gc <mode>` (NOTE: `none` is implicit `no_v_gc_shim` in W)
+	gc                string = 'none' // passed to `v -gc <mode>`
 	cflags            string
 	verbose           bool     @[short: v]
 	paths             []string @[tail]
@@ -277,10 +277,7 @@ fn main() {
 		exit(1)
 	}
 	mut defines := parse_defines(opt.define)
-	// `-gc none` skips the Boehm intercept, so the bytecode must use plain libc malloc.
-	if opt.gc == 'none' {
-		defines['no_v_gc_shim'] = 'true'
-	}
+
 	mut embeds := opt.embed_lib.map(parse_embed_spec(it, .lib))
 	embeds << opt.embed_payload.map(parse_embed_spec(it, .payload))
 	embeds << opt.embed_payload_lib.map(parse_embed_spec(it, .payload_lib))

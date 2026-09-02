@@ -1,0 +1,5 @@
+run_file failed:
+string_concat_with_bool.w:2:22: error: string concatenation with `+` is not allowed. Use string interpolation instead via `"${x}${y}"`
+{
+  println('enabled: ' + true)
+                     ~

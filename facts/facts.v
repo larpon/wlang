@@ -6,7 +6,25 @@ import os
 import w
 import w.ast
 import w.dag
+import w.target
 import w.types
+
+// builtin_type_of returns the (resolved) builtin type of `ident` (e.g. `array`, `map`), or `none`.
+pub fn (f &Facts) builtin_type_of(ident string) ?types.Type {
+	gkey := ScopeKey.from_id(w.c_global_ident)
+	types_type_opt, _ := f.find_type(ident, gkey)
+	types_type := types_type_opt?
+	return f.resolve_type(types_type, gkey, nested: true, alias: true, ptr: false)
+}
+
+// data_layout returns the target data layout, including the layout of the builtin `array`/`map` types.
+pub fn (f &Facts) data_layout() target.DataLayout {
+	mut dl := target.host_64
+	array_type := f.builtin_type_of(w.c_builtin_array_ident) or { return dl }
+	map_type := f.builtin_type_of(w.c_builtin_map_ident) or { return dl }
+	dl.set_builtin_types(array_type, map_type)
+	return dl
+}
 
 pub const c_default_key = ScopeKey{
 	scope_id: '${w.c_global_ident}.${w.c_main_fn_ident}'

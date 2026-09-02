@@ -15,19 +15,12 @@ fn test_chunk_state_of_for_loop_with_continue() {
 
 	assert acl.fun.chunk.code.len == offset + 19
 
-	// 0000
 	assert acl.fun.chunk.code[offset + 0..offset + 1] == [u8(OpCode.true)]
-	// 0001
 	assert acl.fun.chunk.code[offset + 1..offset + 2] == [u8(OpCode.jump_if_false)] //, X, X, X, X]
-	// 0006
 	assert acl.fun.chunk.code[offset + 6..offset + 7] == [u8(OpCode.pop)]
-	// 0007
 	assert acl.fun.chunk.code[offset + 7..offset + 8] == [u8(OpCode.jump)] //, X, X, X, X]
-	// 0012
 	assert acl.fun.chunk.code[offset + 12..offset + 13] == [u8(OpCode.loop)] //, X, X, X, X]
-	// 0017
 	assert acl.fun.chunk.code[offset + 17..offset + 18] == [u8(OpCode.pop)]
-	// 0018
 	assert acl.fun.chunk.code[offset + 18..offset + 19] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == const_offset + 0

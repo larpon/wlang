@@ -46,6 +46,14 @@ pub fn (t Type) ref_to() ?Type {
 	return t.with_refs(refs + 1)
 }
 
+// is_builtin_string_type returns `true` if `t` is the declaration of the builtin `string`.
+pub fn (t Type) is_builtin_string_type() bool {
+	if t is Struct {
+		return t.ident == w.c_builtin_string_ident
+	}
+	return false
+}
+
 // refs returns the `&` (reference) depth of `t` - `T` is `0`, `&T` is `1`, `&&T` is `2`, etc.
 pub fn (t Type) refs() u8 {
 	return match t {

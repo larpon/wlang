@@ -50,9 +50,9 @@ pub fn load_stream(mut s iostream.IOStream, mut mem vm.Memory) !LoadedProgram {
 				payload := WByteCode(s.read_exact(ln)!)
 				ctx.ffis = payload.read_ffis(mut ctx)!
 			}
-			c_tag_enum {
+			c_tag_rtty {
 				payload := WByteCode(s.read_exact(ln)!)
-				ctx.enums = payload.read_enums(ctx.idnt)!
+				payload.read_rt_types(mut ctx)!
 			}
 			c_tag_fns_ {
 				mut verifier := &StreamVerifier{

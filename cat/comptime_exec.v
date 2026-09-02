@@ -91,10 +91,13 @@ fn (mut c Cat) comptime_exec_vm(mut code_ast ast.AST, config ComptimeExecConfig)
 	}
 	closure := bc.Closure{
 		fun: bc.Fn{
-			arity:      0
-			chunk:      nc.chunk()
-			name:       config.name
-			num_locals: nc.get_peak_symbol_definitions()
+			arity:          0
+			chunk:          nc.chunk()
+			name:           config.name
+			num_locals:     nc.get_peak_symbol_definitions()
+			uses_context:   nc.uses_context()
+			data_size:      nc.frame_data_size()
+			context_offset: nc.frame_context_offset()
 		}
 	}
 	nc.shutdown()
@@ -102,10 +105,15 @@ fn (mut c Cat) comptime_exec_vm(mut code_ast ast.AST, config ComptimeExecConfig)
 	defer {
 		v.shutdown()
 	}
-	v.run(closure) or {
+	result := v.run(closure) or {
 		return error('(${@FILE_LINE}) comptime (${config.label}) execution of "${closure.fun.name}" failed: ${err.msg()}')
 	}
-	return comptime_value_from(v.stack_last_popped(), config)
+	// A runtime error is a result, not a V error, so it has to be checked
+	if result == .runtime_error || v.errors.len > 0 {
+		reason := if v.errors.len > 0 { v.errors[0].text } else { 'runtime error' }
+		return error('(${@FILE_LINE}) comptime (${config.label}) execution of "${closure.fun.name}" failed: ${reason}')
+	}
+	return comptime_value_from(v.memory(), v.stack_last_popped(), config)
 }
 
 // comptime_exec_c transpiles `code_ast` to C, builds a binary, run it and reads the result value.
@@ -148,22 +156,34 @@ fn (mut c Cat) comptime_exec_c(mut code_ast ast.AST, config ComptimeExecConfig) 
 }
 
 // comptime_value_from converts the VM `value` into a (literal) `ComptimeValue`.
-fn comptime_value_from(value bc.Value, config ComptimeExecConfig) !ComptimeValue {
+fn comptime_value_from(memory &vm.Memory, value bc.Value, config ComptimeExecConfig) !ComptimeValue {
 	result_type := config.result_type
 	match result_type {
 		types.String {
 			return ComptimeValue{
-				text: value.string()
+				// `read_string` borrow the bytes from the VM, the VM is likely shutdown right after this, we copy the text...
+				text: memory.read_string(value.addr()).clone()
 			}
 		}
 		types.FixedArray {
-			if value.type != .fixed_array {
+			if value.type != .agg {
 				return error('(${@FILE_LINE}) expected a fixed-size array value, got "${value.type_name()}"')
 			}
 			prim := result_type.value_type as types.Primitive
-			elements := value.as_fixed_array().elements
-			mut elems := []string{cap: elements.len}
-			for element in elements {
+			rt := memory.rt_types.get(value.type_id)
+			if rt.kind != .fixed_array {
+				return error('(${@FILE_LINE}) expected a fixed-size array value, got a "${rt.ident}"')
+			}
+			elem_rt := memory.rt_types.get(rt.elem)
+			stride := if elem_rt.align > 0 {
+				((elem_rt.size + elem_rt.align - 1) / elem_rt.align) * elem_rt.align
+			} else {
+				elem_rt.size
+			}
+			mut elems := []string{cap: int(rt.len)}
+			for i in 0 .. int(rt.len) {
+				element := bc.read_native_primitive(voidptr(value.addr() + u64(i) * u64(stride)),
+					prim.type)
 				elems << comptime_prim_text(prim, element, config.label)!
 			}
 			return ComptimeValue{

@@ -14,6 +14,20 @@ pub struct DataLayout {
 pub:
 	pointer_size  u8 = 8
 	pointer_align u8 = 8
+pub mut:
+	// Layout of builtin `array`/`map` types. `0` means "not set yet".
+	array_size  int
+	array_align int
+	map_size    int
+	map_align   int
+}
+
+// set_builtin_types sets the layout of the builtin `array`/`map` types.
+pub fn (mut dl DataLayout) set_builtin_types(array_rec types.Type, map_rec types.Type) {
+	dl.array_size = dl.size_of(array_rec)
+	dl.array_align = dl.align_of(array_rec)
+	dl.map_size = dl.size_of(map_rec)
+	dl.map_align = dl.align_of(map_rec)
 }
 
 // host_64 is the default for a 64-bit host (LP64-ish: pointer/isize/usize/i64 = 8 bytes, `int`/`i32` = 4, natural alignment).
@@ -86,12 +100,17 @@ pub fn (dl DataLayout) size_of(t types.Type) int {
 			}
 			round_up(max, dl.align_of(base))
 		}
+		types.Array {
+			dl.builtin_size(dl.array_size, w.c_builtin_array_ident)
+		}
+		types.Map {
+			dl.builtin_size(dl.map_size, w.c_builtin_map_ident)
+		}
 		types.Deferred, types.TRef {
 			panic('(${@FILE_LINE}) size_of of unresolved type "${base.debug()}" it should have been resolved before hitting this notice')
 		}
 		else {
-			// Array, Map, FnType, Void, Nil, Err: reference/boxed or other
-			// TODO: inline dynamic array/map ??
+			// FnType, Void, Nil, Err
 			int(dl.pointer_size)
 		}
 	}
@@ -147,13 +166,27 @@ pub fn (dl DataLayout) align_of(t types.Type) int {
 			}
 			max
 		}
+		types.Array {
+			dl.builtin_size(dl.array_align, w.c_builtin_array_ident)
+		}
+		types.Map {
+			dl.builtin_size(dl.map_align, w.c_builtin_map_ident)
+		}
 		types.Deferred, types.TRef {
-			panic('(${@FILE_LINE}) align_of of unresolved type "${base.debug()}" it should have been resolved before hitting this notice')
+			panic('(${@FILE_LINE}) align_of of unresolved type "${base.debug()}" should have been resolved at this point')
 		}
 		else {
 			int(dl.pointer_align)
 		}
 	}
+}
+
+// builtin_size returns `size`, or panics if the builtin `array`/`map` type layout is missing.
+fn (dl DataLayout) builtin_size(size int, ident string) int {
+	if size <= 0 {
+		panic('(${@FILE_LINE}) DataLayout has no builtin `${ident}` type layout, use `Facts.data_layout()`')
+	}
+	return size
 }
 
 pub fn (dl DataLayout) field_offsets(fields []types.Type) []int {

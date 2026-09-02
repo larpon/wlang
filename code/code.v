@@ -53,7 +53,7 @@ pub fn interpret(config Config) !(vm.Result, vm.VM, &Facts) {
 	}
 	mut v := vm.make(vm_config)
 	v.init()
-	v.stack_push(closure)
+	v.stack_push(v.closure_value(closure))
 	$if code_what_time ? {
 		eprintln('--- RUN TIME ---')
 	}
@@ -81,7 +81,6 @@ pub fn compile(config Config) !(Closure, &Facts, &vm.Memory) {
 	facts.defines = config.defines.clone()
 	$if !gcboehm ? {
 		// TODO: Part of the ongoing process to get out of GC hell...
-		facts.defines['no_v_gc_shim'] = 'true'
 	}
 	mut acat := cat.make(
 		facts:            facts
@@ -175,16 +174,20 @@ pub fn compile(config Config) !(Closure, &Facts, &vm.Memory) {
 		return error(w_errors.trim('\n'))
 	}
 	uses_context := c.uses_context()
+	data_size := c.frame_data_size()
+	context_offset := c.frame_context_offset()
 	c.shutdown()
 	code_ast.free()
 
 	return Closure{
 		fun: Fn{
-			arity:        0
-			chunk:        chunk
-			name:         w.c_program_fn_ident
-			num_locals:   num_locals
-			uses_context: uses_context
+			arity:          0
+			chunk:          chunk
+			name:           w.c_program_fn_ident
+			num_locals:     num_locals
+			uses_context:   uses_context
+			data_size:      data_size
+			context_offset: context_offset
 		}
 	}, facts, memory
 }
@@ -196,7 +199,6 @@ pub fn transpile_c(config Config) !cgen.CResult {
 	defer { unsafe { facts.free() } }
 	facts.defines = config.defines.clone()
 	// The C backend links against libs directly and never use the V GC shim symbols.
-	facts.defines['no_v_gc_shim'] = 'true'
 	mut acat := cat.make(
 		facts:            facts
 		wtrace:           wtrace
@@ -279,7 +281,7 @@ pub fn load(buf WByteCode, vm_config vm.Config) !(vm.VM, Closure) {
 // run_loaded executes the `.wbc` byte buffer `buf`.
 pub fn run_loaded(buf WByteCode, vm_config vm.Config) !(vm.Result, vm.VM) {
 	mut v, closure := load(buf, vm_config)!
-	v.stack_push(closure)
+	v.stack_push(v.closure_value(closure))
 	v.call(closure, 0) or {
 		v.shutdown()
 		return err
@@ -317,7 +319,7 @@ pub fn load_from_stream(mut s iostream.IOStream, vm_config vm.Config) !(vm.VM, C
 // run_from_stream loads + executes `.wbc` bytecode from `s`.
 pub fn run_from_stream(mut s iostream.IOStream, vm_config vm.Config) !(vm.Result, vm.VM) {
 	mut v, closure := load_from_stream(mut s, vm_config)!
-	v.stack_push(closure)
+	v.stack_push(v.closure_value(closure))
 	v.call(closure, 0) or {
 		v.shutdown()
 		return err

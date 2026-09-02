@@ -9,21 +9,17 @@ pub struct Frame {
 pub mut:
 	closure bc.Closure
 	ip      int // instruction pointer within this function
-	bp      int // stack offset for local variables
+	bp      int // value stack offset for local variables
+	// dbp (frame data pointer) frame's base in `VM.data`, frame data stack.
+	dbp  u32
+	sret u64 // address aggregate return values is written to
 	// populated lazily by .debug opcodes (via `enable_backtrace` option):
 	cur_line   int
 	cur_col    int
 	cur_source w.InputId
-	// implicit context
-	context       bc.Value   // type=.struct when initialised, .nil before
+	// implicit `context`
+	context       bc.Value   // type=.agg when initialised, .nil before
 	context_stack []bc.Value // TODO: make it fixed size?? Only used for `push_context { ... }`
-
-	addr_of_locals map[int]AddrCell
-}
-
-struct AddrCell {
-	ptr   voidptr
-	wtype w.Type
 }
 
 @[direct_array_access; inline]
@@ -77,6 +73,12 @@ fn (mut f Frame) read_u32() u32 {
 	return b
 }
 
+// read_type_id reads a runtime type id operand.
+@[inline]
+fn (mut f Frame) read_type_id() u16 {
+	return f.read_short()
+}
+
 @[direct_array_access; inline]
 fn (mut f Frame) read_constant() bc.Value {
 	$if debug_frame ? {
@@ -88,7 +90,7 @@ fn (mut f Frame) read_constant() bc.Value {
 	}
 	constant_value := f.closure.fun.chunk.constants[constant_index]
 	$if debug_frame ? {
-		eprintln('< ${@FN} ip: ${f.ip} constant_index: ${constant_index} constant_value "${constant_value.string()}"')
+		eprintln('< ${@FN} ip: ${f.ip} constant_index: ${constant_index} constant_value "${constant_value.literal()}"')
 	}
 	return constant_value
 }

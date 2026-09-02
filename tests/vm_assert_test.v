@@ -73,17 +73,12 @@ fn test_chunk_state_of_assert_with_less_than() {
 
 	assert acl.fun.chunk.code.len == offset + 13
 
-	// 0000
 	assert acl.fun.chunk.code[offset + 0..offset + 5] == [u8(OpCode.constant), 0, 0, 0,
 		u8(const_offset + 0)]
-	// 0005
 	assert acl.fun.chunk.code[offset + 5..offset + 10] == [u8(OpCode.constant), 0, 0, 0,
 		u8(const_offset + 1)]
-	// 0010
 	assert acl.fun.chunk.code[offset + 10..offset + 11] == [u8(OpCode.lt)]
-	// 0011
 	assert acl.fun.chunk.code[offset + 11..offset + 12] == [u8(OpCode.assert)]
-	// 0012
 	assert acl.fun.chunk.code[offset + 12..offset + 13] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == const_offset + 2
@@ -108,17 +103,12 @@ fn test_chunk_state_of_assert_with_greater_than() {
 
 	assert acl.fun.chunk.code.len == offset + 13
 
-	// 0000
 	assert acl.fun.chunk.code[offset + 0..offset + 5] == [u8(OpCode.constant), 0, 0, 0,
 		u8(const_offset + 0)]
-	// 0005
 	assert acl.fun.chunk.code[offset + 5..offset + 10] == [u8(OpCode.constant), 0, 0, 0,
 		u8(const_offset + 1)]
-	// 0010
 	assert acl.fun.chunk.code[offset + 10..offset + 11] == [u8(OpCode.gt)]
-	// 0011
 	assert acl.fun.chunk.code[offset + 11..offset + 12] == [u8(OpCode.assert)]
-	// 0012
 	assert acl.fun.chunk.code[offset + 12..offset + 13] == [u8(OpCode.return)]
 
 	assert acl.fun.chunk.constants.len == const_offset + 2

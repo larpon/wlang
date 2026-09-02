@@ -9,6 +9,7 @@ import os
 import w
 import w.types
 import w.bytecode as bc
+import w.target
 
 fn C.gettid() int
 
@@ -62,39 +63,13 @@ mut:
 struct FFICallCtx {
 	memory &Memory = unsafe { nil }
 mut:
-	ret_ffi_type    &ffi.Type = unsafe { nil } // return struct descriptor (set by rtype_for)
-	ret_offsets     []usize       // cached libffi field offsets for the return-struct, if any
-	struct_buffers  []voidptr     // marshaled C-layout data buffers
-	args            []bc.Value    // original W arguments (for tracking allocation sizes)
-	addr_of_entries []AddrOfEntry // VM addr_of writeback queue, used to identify true `&Prim` out-params
-	// `&Prim`
-	prim_out_bufs  [c_ffi_max_args]u64
-	prim_out_ptrs  [c_ffi_max_args]bc.Pointer
-	prim_out_kinds [c_ffi_max_args]w.Type
-	prim_out_len   int
-	// `&Struct`
-	struct_out_bufs    []voidptr
-	struct_out_ptrs    []bc.Pointer
-	struct_out_types   []types.Struct
-	struct_out_offsets [][]usize
+	ret_ffi_type &ffi.Type = unsafe { nil } // return struct descriptor (set by rtype_for)
+	ret_dest     u64 // where an aggregate return is written, given by the caller
+	args         []bc.Value
 }
 
 // c_ffi_max_args is the number of `&Prim` param slots per FFI call.
 const c_ffi_max_args = 16
-
-// free frees certain resources that is owned by FFICallCtx.
-fn (mut ctx FFICallCtx) free() {
-	unsafe {
-		for buf in ctx.struct_buffers {
-			free(buf)
-		}
-		ctx.struct_buffers.free()
-		ctx.struct_out_bufs.free()
-		ctx.struct_out_ptrs.free()
-		ctx.struct_out_types.free()
-		ctx.struct_out_offsets.free()
-	}
-}
 
 pub struct FFI {
 mut:
@@ -278,113 +253,13 @@ ${diag}')
 	return ff_sym
 }
 
-// primitive_c_size returns the C-ABI byte size for a W primitive kind, or
-// `none`.
-// TODO: implement and use Primitive type's `size` field instead.
+// primitive_c_size returns the C-ABI byte size for a W primitive kind, or `none` if `prim` is
+// not a primitive stored in native layout. The VM runs on the host, so the host layout applies.
 fn primitive_c_size(prim w.Type) ?int {
-	return match prim {
-		.i8, .u8, .bool, .char { 1 }
-		.i16, .u16 { 2 }
-		.i32, .int, .u32, .f32 { 4 }
-		.i64, .u64, .isize, .usize, .f64 { 8 }
-		else { none }
+	if prim !in w.c_typed_primitives {
+		return none
 	}
-}
-
-fn write_primitive_to_c_buf(buf voidptr, prim w.Type, val bc.Value) {
-	unsafe {
-		match prim {
-			.f32 {
-				*(&f32(buf)) = f32(bc.numeric_to_f64(val))
-			}
-			.f64 {
-				*(&f64(buf)) = bc.numeric_to_f64(val)
-			}
-			.i8 {
-				*(&i8(buf)) = i8(bc.numeric_to_i64(val))
-			}
-			.u8, .char {
-				*(&u8(buf)) = u8(bc.numeric_to_u64(val))
-			}
-			.i16 {
-				*(&i16(buf)) = i16(bc.numeric_to_i64(val))
-			}
-			.u16 {
-				*(&u16(buf)) = u16(bc.numeric_to_u64(val))
-			}
-			.int, .i32 {
-				*(&i32(buf)) = i32(bc.numeric_to_i64(val))
-			}
-			.u32 {
-				*(&u32(buf)) = u32(bc.numeric_to_u64(val))
-			}
-			.i64, .isize {
-				*(&i64(buf)) = bc.numeric_to_i64(val)
-			}
-			.u64, .usize {
-				*(&u64(buf)) = bc.numeric_to_u64(val)
-			}
-			.bool {
-				b := if val.type == .bool { val.as_bool() } else { false }
-				*(&u8(buf)) = if b { u8(1) } else { u8(0) }
-			}
-			else {}
-		}
-	}
-}
-
-fn read_primitive_from_c_buf(m &Memory, buf voidptr, prim w.Type) bc.Value {
-	return unsafe {
-		match prim {
-			.f32 { m.make_value(*(&f32(buf))) }
-			.f64 { m.make_value(*(&f64(buf))) }
-			.int, .i32 { m.make_value(int(*(&i32(buf)))) }
-			.u32 { m.make_value(*(&u32(buf))) }
-			.i64 { m.make_value(*(&i64(buf))) }
-			.isize { m.make_value(isize(*(&i64(buf)))) }
-			.u64 { m.make_value(*(&u64(buf))) }
-			.usize { m.make_value(usize(*(&u64(buf)))) }
-			.bool { m.make_value(*(&u8(buf)) != 0) }
-			.u8, .char { m.make_value(*(&u8(buf))) }
-			.i8 { m.make_value(*(&i8(buf))) }
-			.u16 { m.make_value(*(&u16(buf))) }
-			.i16 { m.make_value(*(&i16(buf))) }
-			else { bc.c_nil_value }
-		}
-	}
-}
-
-// write_fixed_array_to_c_buf writes `val`'s elements into the `fa` field at `offset` in `buf`.
-fn write_fixed_array_to_c_buf(buf voidptr, offset usize, fa FFIFixedArray, val bc.Value) {
-	if val.type == .nil {
-		// An unset field. Use C default
-		return
-	}
-	if val.type != .fixed_array {
-		panic('(${@FILE_LINE}) FFI struct fixed array field holds a ${val.type} value, expected a fixed array')
-	}
-	elem_size := primitive_c_size(fa.prim) or { return }
-	elements := val.as_fixed_array().elements
-	for i in 0 .. fa.len {
-		if i >= elements.len {
-			break
-		}
-		ptr := unsafe { voidptr(usize(buf) + offset + usize(i * elem_size)) }
-		write_primitive_to_c_buf(ptr, fa.prim, elements[i])
-	}
-}
-
-// read_fixed_array_from_c_buf returns the `fa` field at `offset` in `buf` as a W fixed array.
-fn read_fixed_array_from_c_buf(m &Memory, buf voidptr, offset usize, fa FFIFixedArray) bc.Value {
-	elem_size := primitive_c_size(fa.prim) or { return bc.c_nil_value }
-	mut elements := []bc.Value{cap: fa.len}
-	for i in 0 .. fa.len {
-		ptr := unsafe { voidptr(usize(buf) + offset + usize(i * elem_size)) }
-		elements << read_primitive_from_c_buf(m, ptr, fa.prim)
-	}
-	return m.make_value(bc.FixedArray{
-		elements: elements
-	})
+	return target.host_64.prim_size(prim)
 }
 
 // primitive_ffi_type_ref returns the libffi Type pointer for a W primitive.
@@ -455,28 +330,6 @@ fn field_pointer_pointee(t types.Type) ?w.Type {
 		return base.type
 	}
 	return w.Type.void
-}
-
-fn write_pointer_to_c_buf(buf voidptr, offset usize, val bc.Value) {
-	addr := match val.type {
-		.pointer {
-			val.as_pointer().addr
-		}
-		.nil {
-			u64(0)
-		}
-		else {
-			panic('(${@FILE_LINE}) FFI struct pointer field holds a ${val.type} value, expected a pointer or `nil`')
-		}
-	}
-	unsafe {
-		*(&usize(voidptr(usize(buf) + offset))) = usize(addr)
-	}
-}
-
-fn read_pointer_from_c_buf(m &Memory, buf voidptr, offset usize, pointee w.Type) bc.Value {
-	addr := unsafe { *(&usize(voidptr(usize(buf) + offset))) }
-	return m.make_value(bc.Pointer.make(u64(addr), type: pointee))
 }
 
 struct FFIFixedArray {
@@ -556,103 +409,21 @@ fn (mut f FFI) struct_ffi_desc(struct_type types.Struct) !FFIStructTypeDesc {
 	return desc
 }
 
-// marshal_struct converts a W Struct value into a newly allocated C-ABI buffer.
-// NOTE: The caller must keep the returned pointer alive through the ffi.call.
-fn marshal_struct(m &Memory, s bc.Struct, struct_type types.Struct, ffi_t &ffi.Type, offsets []usize) !voidptr {
-	buf := unsafe { vcalloc(int(ffi.type_size(ffi_t))) }
-	for i, field in struct_type.fields {
-		if _ := field_pointer_pointee(field.type) {
-			write_pointer_to_c_buf(buf, offsets[i], s.get_field(field.ident) or { bc.c_nil_value })
-			continue
-		}
-		if fa := field_fixed_array(field.type) {
-			write_fixed_array_to_c_buf(buf, offsets[i], fa, s.get_field(field.ident) or {
-				bc.c_nil_value
-			})
-			continue
-		}
-		prim := field_primitive_type(field.type) or {
-			panic('(${@FILE_LINE}) unsupported field type in FFI struct "${struct_type.ident}.${field.ident}"')
-		}
-		primitive_c_size(prim) or {
-			panic('(${@FILE_LINE}) unsupported field type "${prim}" in FFI struct "${struct_type.ident}.${field.ident}"')
-		}
-		w_val := s.get_field(field.ident) or { bc.c_nil_value }
-
-		field_val := match w_val.type {
-			.enum {
-				m.make_value(w_val.as_enum().value)
-			}
-			else {
-				w_val
-			}
-		}
-		ptr := unsafe { voidptr(usize(buf) + offsets[i]) }
-		write_primitive_to_c_buf(ptr, prim, field_val)
-	}
-	return buf
-}
-
-// unmarshal_struct reads a C-ABI buffer and returns a W Struct value.
-fn unmarshal_struct(m &Memory, buf voidptr, struct_type types.Struct, offsets []usize) !bc.Value {
-	mut s := bc.Struct{
-		ident: struct_type.ident
-	}
-	for i, field in struct_type.fields {
-		if pointee := field_pointer_pointee(field.type) {
-			s.set_field(field.ident, read_pointer_from_c_buf(m, buf, offsets[i], pointee))
-			continue
-		}
-		if fa := field_fixed_array(field.type) {
-			s.set_field(field.ident, read_fixed_array_from_c_buf(m, buf, offsets[i], fa))
-			continue
-		}
-		prim := field_primitive_type(field.type) or {
-			panic('(${@FILE_LINE}) unsupported field type in FFI struct "${struct_type.ident}.${field.ident}"')
-		}
-		primitive_c_size(prim) or {
-			panic('(${@FILE_LINE}) unsupported field type "${prim}" in FFI struct "${struct_type.ident}.${field.ident}"')
-		}
-		ptr := unsafe { voidptr(usize(buf) + offsets[i]) }
-		raw := read_primitive_from_c_buf(m, ptr, prim)
-		field_val := if field.type is types.Enum {
-			iv := bc.numeric_to_i64(raw)
-			mut fi := ''
-			for ef in field.type.fields {
-				if ef.value == iv {
-					fi = ef.ident
-					break
-				}
-			}
-			m.make_value(bc.Enum{
-				ident:       field.type.ident
-				field_ident: fi
-				value:       iv
-			})
-		} else {
-			raw
-		}
-		s.set_field(field.ident, field_val)
-	}
-	return m.make_value(s)
-}
-
 fn (mut f FFI) rtype_for(ffi_fn bc.FFISymbol, mut ctx FFICallCtx) !&ffi.Type {
 	fn_rt_type := ffi_fn.fn_type().return_type or { return ffi.type_void_ref }
-
 	if fn_rt_type.is_ref() {
 		return ffi.type_pointer_ref
 	}
 	if fn_rt_type is types.Struct {
 		desc := f.struct_ffi_desc(fn_rt_type)!
 		ctx.ret_ffi_type = desc.ffi_type
-		ctx.ret_offsets = desc.offsets
 		return desc.ffi_type
 	}
 	return primitive_ffi_type_ref(fn_rt_type as types.Primitive)!
 }
 
 fn invoke(ffi_fn bc.FFISymbol, cif &ffi.Cif, ff_sym voidptr, ff_values_ptr voidptr, mut ctx FFICallCtx) !bc.Value {
+	mut memory := unsafe { ctx.memory }
 	fn_rt_type := ffi_fn.fn_type().return_type or {
 		ffi.call(cif, ff_sym, unsafe { nil }, ff_values_ptr)
 		return bc.c_nil_value
@@ -661,18 +432,22 @@ fn invoke(ffi_fn bc.FFISymbol, cif &ffi.Cif, ff_sym voidptr, ff_values_ptr voidp
 	if fn_rt_type.is_ref() {
 		mut result := unsafe { nil }
 		ffi.call(cif, ff_sym, &result, ff_values_ptr)
-		return ctx.memory.make_value(bc.Pointer.make(u64(result)))
+		return bc.Value.pointer(u64(result), memory.rt_types.register_type(fn_rt_type))
 	}
 	if fn_rt_type is types.Struct {
 		ffi_t := ctx.ret_ffi_type
 		if isnil(ffi_t) {
 			panic('(${@FILE_LINE}) FFI function "${ffi_fn.name}": struct return type descriptor not set in ctx - this is a bug')
 		}
-		buf := unsafe { vcalloc(int(ffi.type_size(ffi_t))) }
-		ffi.call(cif, ff_sym, buf, ff_values_ptr)
-		res := unmarshal_struct(ctx.memory, buf, fn_rt_type as types.Struct, ctx.ret_offsets)!
-		unsafe { free(buf) }
-		return res
+		// The returned bytes are C-ABI which is also how W's VM stores the value
+		tid := memory.rt_types.register_type(fn_rt_type)
+		dest := if ctx.ret_dest != 0 {
+			ctx.ret_dest
+		} else {
+			u64(memory.alloc(int(memory.rt_types.size_of(tid))))
+		}
+		ffi.call(cif, ff_sym, voidptr(dest), ff_values_ptr)
+		return bc.Value.aggregate(dest, tid)
 	}
 
 	// libffi (integer/bool/?) returns are always a full (u64) register.
@@ -682,57 +457,7 @@ fn invoke(ffi_fn bc.FFISymbol, cif &ffi.Cif, ff_sym voidptr, ff_values_ptr voidp
 	}
 	mut result := u64(0)
 	ffi.call(cif, ff_sym, &result, ff_values_ptr)
-	return read_primitive_from_c_buf(ctx.memory, &result, fn_rt.type)
-}
-
-fn setup_prim_out_param(mut ctx FFICallCtx, inner types.Type, arg bc.Value, offset int, ff_types &&ffi.Type, val_store &u64) bool {
-	if inner !is types.Primitive || arg.type != .pointer {
-		return false
-	}
-	prim := (inner as types.Primitive).type
-	primitive_c_size(prim) or { return false }
-	ptr_val := arg.as_pointer()
-	if !ctx.addr_of_entries.any(u64(it.ptr) == ptr_val.addr) {
-		return false
-	}
-	if ctx.prim_out_len >= c_ffi_max_args {
-		return false
-	}
-	slot := ctx.prim_out_len
-	buf := unsafe { voidptr(&ctx.prim_out_bufs[slot]) }
-	write_primitive_to_c_buf(buf, prim, dereference_pointer(ptr_val))
-	ctx.prim_out_ptrs[slot] = ptr_val
-	ctx.prim_out_kinds[slot] = prim
-	ctx.prim_out_len = slot + 1
-	unsafe {
-		ff_types[offset] = ffi.type_pointer_ref
-		val_store[offset] = u64(buf)
-	}
-	return true
-}
-
-fn (mut f FFI) setup_struct_out_param(mut ctx FFICallCtx, param_type types.Type, arg bc.Value, offset int, ff_types &&ffi.Type, val_store &u64) !bool {
-	if arg.type != .pointer || param_type !is types.Struct {
-		return false
-	}
-	ptr_val := arg.as_pointer()
-	deref := dereference_pointer(ptr_val)
-	if deref.type != .struct {
-		return false
-	}
-	struct_type := param_type as types.Struct
-	desc := f.struct_ffi_desc(struct_type)!
-	buf := marshal_struct(ctx.memory, deref.as_struct(), struct_type, desc.ffi_type, desc.offsets)!
-	ctx.struct_buffers << buf // for freeing
-	ctx.struct_out_bufs << buf
-	ctx.struct_out_ptrs << ptr_val
-	ctx.struct_out_types << struct_type
-	ctx.struct_out_offsets << desc.offsets
-	unsafe {
-		ff_types[offset] = ffi.type_pointer_ref
-		val_store[offset] = u64(buf)
-	}
-	return true
+	return bc.read_native_primitive(&result, fn_rt.type)
 }
 
 fn (mut f FFI) gen_ffi_arg(ffi_fn bc.FFISymbol, args []bc.Value, offset int, ff_types &&ffi.Type, val_store &u64, ff_values &voidptr, mut ctx FFICallCtx) ! {
@@ -740,45 +465,21 @@ fn (mut f FFI) gen_ffi_arg(ffi_fn bc.FFISymbol, args []bc.Value, offset int, ff_
 	arg := args[offset]
 
 	if param.type.is_ref() {
-		if arg.type == .struct {
-			if param.type !is types.Struct {
-				return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" arg "${param.ident}": W Struct passed for pointer type "${param.type.ident()}" - expected pointer-to-struct declaration')
-			}
-			struct_type := param.type as types.Struct
-			desc := f.struct_ffi_desc(struct_type)!
-			buf := marshal_struct(ctx.memory, arg.as_struct(), struct_type, desc.ffi_type,
-				desc.offsets)!
-			ctx.struct_buffers << buf
-			unsafe {
-				ff_types[offset] = ffi.type_pointer_ref
-				val_store[offset] = u64(buf)
-			}
-			return
-		}
-		if f.setup_struct_out_param(mut ctx, param.type, arg, offset, ff_types, val_store)! {
-			return
-		}
-		if setup_prim_out_param(mut ctx, param.type, arg, offset, ff_types, val_store) {
-			return
-		}
 		unsafe {
 			ff_types[offset] = ffi.type_pointer_ref
-			val_store[offset] = if arg.type == .nil { u64(0) } else { arg.as_pointer().addr }
+			val_store[offset] = arg.addr()
 		}
 		return
 	}
 
 	if param.type is types.Struct {
-		if arg.type != .struct {
-			return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" arg "${param.ident}": expected a W Struct value for struct-by-value parameter')
+		if arg.type != .agg {
+			return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" arg "${param.ident}": expected a W struct value for a struct-by-value parameter, got ${arg.type_name()}')
 		}
 		desc := f.struct_ffi_desc(param.type)!
-		buf := marshal_struct(ctx.memory, arg.as_struct(), param.type, desc.ffi_type,
-			desc.offsets)!
-		ctx.struct_buffers << buf
 		unsafe {
 			ff_types[offset] = desc.ffi_type
-			ff_values[offset] = buf
+			ff_values[offset] = voidptr(arg.addr())
 		}
 		return
 	}
@@ -788,7 +489,7 @@ fn (mut f FFI) gen_ffi_arg(ffi_fn bc.FFISymbol, args []bc.Value, offset int, ff_
 		return error('(${@FILE_LINE}) FFI function "${ffi_fn.name}" argument "${param.ident}" type "${arg_t.ident()}" not implemented (or supported): ${err.msg()}')
 	}
 	unsafe {
-		write_primitive_to_c_buf(&val_store[offset], arg_t.type, arg)
+		bc.write_native_primitive(&val_store[offset], arg_t.type, arg)
 		ff_types[offset] = primitive_ffi_type_ref(arg_t)!
 	}
 }
@@ -815,19 +516,20 @@ fn (mut f FFI) resolve_getter_addr(ffi_sym bc.FFISymbol) !voidptr {
 }
 
 pub fn (mut f FFI) read_var(m &Memory, ffi_sym bc.FFISymbol) !bc.Value {
+	mut memory := unsafe { m }
 	if ffi_sym.foreign.is_getter {
 		addr := f.resolve_getter_addr(ffi_sym)!
 		if ffi_sym.type is types.Primitive {
-			return read_primitive_from_c_buf(m, addr, (ffi_sym.type as types.Primitive).type)
+			return bc.read_native_primitive(addr, (ffi_sym.type as types.Primitive).type)
 		}
 		return error('(${@FILE_LINE}) FFI getter variable "${ffi_sym.name}": only primitive value types are supported, got "${ffi_sym.type.ident()}"')
 	}
 	addr := f.resolve_sym(ffi_sym)!
 	if ffi_sym.type.is_ref() {
-		return m.make_value(bc.Pointer.make(unsafe { *(&u64(addr)) }))
+		return bc.Value.pointer(unsafe { *(&u64(addr)) }, memory.rt_types.register_type(ffi_sym.type))
 	}
 	if ffi_sym.type is types.Primitive {
-		return read_primitive_from_c_buf(m, addr, (ffi_sym.type as types.Primitive).type)
+		return bc.read_native_primitive(addr, (ffi_sym.type as types.Primitive).type)
 	}
 	return unsupported_ffi_var_type(ffi_sym)
 }
@@ -836,34 +538,30 @@ pub fn (mut f FFI) write_var(ffi_sym bc.FFISymbol, val bc.Value) ! {
 	if ffi_sym.foreign.is_getter {
 		addr := f.resolve_getter_addr(ffi_sym)!
 		if ffi_sym.type is types.Primitive {
-			write_primitive_to_c_buf(addr, (ffi_sym.type as types.Primitive).type, val)
+			bc.write_native_primitive(addr, (ffi_sym.type as types.Primitive).type, val)
 			return
 		}
 		return error('(${@FILE_LINE}) FFI getter variable "${ffi_sym.name}": only primitive value types are supported, got "${ffi_sym.type.ident()}"')
 	}
 	addr := f.resolve_sym(ffi_sym)!
 	if ffi_sym.type.is_ref() {
-		ptr_val := match val.type {
-			.pointer { val.as_pointer().addr }
-			.nil { u64(0) }
-			else { return error('(${@FILE_LINE}) FFI variable "${ffi_sym.name}": expected pointer or nil for write, got ${val.type_name()}') }
+		if val.type !in [.ptr, .agg, .nil] {
+			return error('(${@FILE_LINE}) FFI variable "${ffi_sym.name}": expected pointer or nil for write, got ${val.type_name()}')
 		}
 		unsafe {
-			*(&u64(addr)) = ptr_val
+			*(&u64(addr)) = val.addr()
 		}
 		return
 	}
 	if ffi_sym.type is types.Primitive {
-		write_primitive_to_c_buf(addr, (ffi_sym.type as types.Primitive).type, val)
+		bc.write_native_primitive(addr, (ffi_sym.type as types.Primitive).type, val)
 		return
 	}
 	return unsupported_ffi_var_type(ffi_sym)
 }
 
-pub fn (mut f FFI) call(memory &Memory, ffi_fn bc.FFISymbol, args []bc.Value, addr_of_entries []AddrOfEntry) !bc.Value {
-	if intercepted := f.intercept_libc_mem(memory, ffi_fn, args) {
-		return intercepted
-	}
+// call invokes `ffi_fn`. `ret_dest` is where an aggregate return value is written (`0` when the return type is not an aggregate, or the caller reserved no destination).
+pub fn (mut f FFI) call(memory &Memory, ffi_fn bc.FFISymbol, args []bc.Value, ret_dest u64) !bc.Value {
 	if intercepted := f.intercept_libc_dl(memory, ffi_fn) {
 		return intercepted
 	}
@@ -873,11 +571,8 @@ pub fn (mut f FFI) call(memory &Memory, ffi_fn bc.FFISymbol, args []bc.Value, ad
 	assert ff_nargs == args.len
 
 	mut ctx := FFICallCtx{
-		memory:          memory
-		addr_of_entries: addr_of_entries
-	}
-	defer {
-		ctx.free()
+		memory:   memory
+		ret_dest: ret_dest
 	}
 	ff_rtype := f.rtype_for(ffi_fn, mut ctx)!
 
@@ -910,19 +605,6 @@ pub fn (mut f FFI) call(memory &Memory, ffi_fn bc.FFISymbol, args []bc.Value, ad
 	}
 	result := invoke(ffi_fn, &cif, ff_sym, unsafe { ff_values }, mut ctx)!
 	f.note_libc_dl_error(ffi_fn)
-
-	for i in 0 .. ctx.prim_out_len {
-		buf := unsafe { voidptr(&ctx.prim_out_bufs[i]) }
-		write_pointer(ctx.prim_out_ptrs[i], read_primitive_from_c_buf(memory, buf, ctx.prim_out_kinds[i]))
-	}
-
-	// `&Struct` to W struct
-	for i in 0 .. ctx.struct_out_bufs.len {
-		val := unmarshal_struct(memory, ctx.struct_out_bufs[i], ctx.struct_out_types[i],
-			ctx.struct_out_offsets[i])!
-		write_pointer(ctx.struct_out_ptrs[i], val)
-	}
-
 	return result
 }
 
@@ -948,60 +630,10 @@ fn (mut f FFI) intercept_libc_dl(m &Memory, ffi_fn bc.FFISymbol) ?bc.Value {
 	if ffi_fn.foreign.symbol != 'dlerror' {
 		return none
 	}
+	mut memory := unsafe { m }
 	if f.last_dl_error == '' || f.last_dl_error_read {
-		return m.make_value(bc.Pointer.make(0))
+		return bc.Value.pointer(0, memory.u8_ptr_type_id())
 	}
 	f.last_dl_error_read = true
-	return m.make_value(bc.Pointer.make(u64(f.last_dl_error.str)))
-}
-
-// intercept_libc_mem connect W GC-aware allocator stubs (`__w_gc_*`) through V's `malloc`/`realloc_data` so V's GC know about them.
-fn (mut f FFI) intercept_libc_mem(m &Memory, ffi_fn bc.FFISymbol, args []bc.Value) ?bc.Value {
-	ffi_lib := ffi_fn.foreign.type as types.FFILib
-	if ffi_lib.lib != 'libc' {
-		return none
-	}
-	$if gcboehm ? {
-		sym := ffi_fn.foreign.symbol
-		match sym {
-			'__w_gc_malloc' {
-				n := args.arg_as_isize(0)
-				if n <= 0 {
-					return m.make_value(bc.Pointer.make(0))
-				}
-				buf := unsafe { malloc(n) }
-				return m.make_value(bc.Pointer.make(u64(buf)))
-			}
-			'__w_gc_calloc' {
-				num := args.arg_as_isize(0)
-				size := args.arg_as_isize(1)
-				total := num * size
-				if total <= 0 {
-					return m.make_value(bc.Pointer.make(0))
-				}
-				buf := unsafe { malloc(total) }
-				return m.make_value(bc.Pointer.make(u64(buf)))
-			}
-			'__w_gc_realloc' {
-				ptr := args.arg_as_ptr(0)
-				n := args.arg_as_isize(1)
-				new_buf := unsafe { realloc_data(&u8(voidptr(ptr)), 0, int(n)) }
-				return m.make_value(bc.Pointer.make(u64(new_buf)))
-			}
-			'__w_gc_free' {
-				// TODO: free W from the GC hell
-				// NOTE: using free with GC enabled is a no-op in V currently, it does nothing...
-				ptr := args.arg_as_ptr(0)
-				if ptr != 0 {
-					unsafe { free(voidptr(ptr)) }
-				}
-				return bc.c_nil_value
-			}
-			else {
-				return none
-			}
-		}
-	} $else {
-		return none
-	}
+	return bc.Value.pointer(u64(f.last_dl_error.str), memory.u8_ptr_type_id())
 }

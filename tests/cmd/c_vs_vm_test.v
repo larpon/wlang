@@ -27,12 +27,12 @@ const c_w_c_vs_vm_ignore_file = [
 	// Works but outputs different memory addresses
 	'tests/vm/memory_malloc.w',
 	'tests/vm/memory_malloc_and_free.w',
-	'tests/vm/memory_malloc_and_free_in_loop.w',
 	'tests/vm/memory_malloc_and_free_in_main.w',
 	'tests/vm/memory_malloc_sleep_free.w',
+	'tests/vm/pointer_deref_triple_pointer_type_in_fn.w',
+	// Need `-d iters=<n>` to run, see `tests/leak/`
 	'tests/leak/leak_addr_of_locals.w',
 	'tests/leak/leak_context_in_calls.w',
-	'tests/vm/pointer_deref_triple_pointer_type_in_fn.w',
 ]
 
 fn c_skip(rel string) bool {

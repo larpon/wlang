@@ -139,6 +139,39 @@ pub:
 	std w.Std = w.Std.err
 }
 
+// interpret_code_to_string runs `source` and returns the string version the result value.
+// TODO: this function is 99% the same as `interpret_code` maybe solve by introduce some sort of "ExportedVMResult"
+// return type or something that can live on in the "outside world"...
+pub fn interpret_code_to_string(source string, config InterpretCodeConfig) !string {
+	input := w.Input{
+		source: source
+		type:   .code
+	}
+	defer {
+		unsafe { input.free() }
+	}
+	r, mut v, facts := code.interpret(
+		vm_config: vm.Config{
+			std: config.std
+		}
+		input:     input
+	) or { return error('code interpret failed: ${err.msg()}') }
+	defer {
+		unsafe { facts.free() }
+	}
+	if v.errors.len > 0 {
+		mut w_errors := ''
+		for e in v.errors {
+			w_errors += e.text + '\n'
+		}
+		return error(w_errors.trim_space())
+	}
+	if r != .ok {
+		return error('interpretation of code did not run OK, it returned ${r}')
+	}
+	return v.format_value(v.stack_last_popped())
+}
+
 // interpret_code runs W source code through the full W pipeline and returns the last value popped from the VM stack.
 // interpret_code is used primarily for test output so it prints to STDERR per default, to minimize noise in tests.
 pub fn interpret_code(source string, config InterpretCodeConfig) !bc.Value {
@@ -164,14 +197,28 @@ pub fn interpret_code(source string, config InterpretCodeConfig) !bc.Value {
 		for error in v.errors {
 			w_errors += errors.pretty(facts, error) + '\n'
 		}
-		return error(w_errors.trim('\n'))
+		return error(w_errors.trim_space())
 	}
-	assert r == .ok
+	if r != .ok {
+		return error('code interpret did not run OK, it returned ${r}')
+	}
 	// TODO: make config param options for setting when we explicitly want a clone:
 	// `wstring_to_vstring` returns a V string, that currently piggy-backs on the W strings struct's memory owned by the
 	// VM's Memory (for speed reasons) which is freed on `VM.shutdown()` if compiled with (`-gc none`).
 	// The cloning should only occur for shit cases like this...
 	return v.stack_last_popped() // TODO: .clone() - is it even an issue here?!?
+}
+
+// op_names returns `chunk` opcode names in sequence from byte `from`.
+pub fn op_names(chunk bc.Chunk, from int) []string {
+	mut names := []string{}
+	mut ip := from
+	for ip < chunk.code.len {
+		op := bc.OpCode.from(chunk.code[ip]) or { break }
+		names << '${op}'
+		ip += bc.Chunk.instruction_size(op)
+	}
+	return names
 }
 
 // builtin_end_offset returns the byte index right after `OpCode.builtin_end` if found, 0 otherwise.
