@@ -716,7 +716,11 @@ const c_resolve_nested_max_depth = u8(16)
 
 // resolve_type returns the `types.Type` of `type`.
 pub fn (f &Facts) resolve_type(type types.Type, key ScopeKey, opts ResolveTypeOptions) types.Type {
-	resolved := f.resolve_tref(type, key)
+	return f.resolve_resolved(f.resolve_tref(type, key), key, opts)
+}
+
+// resolve_resolved returns the `types.Type` of `resolved`, anticipating that `resolved` is already `resolve_tref`'ed.
+fn (f &Facts) resolve_resolved(resolved types.Type, key ScopeKey, opts ResolveTypeOptions) types.Type {
 	if opts.alias && resolved is types.Alias {
 		return f.resolve_type(resolved.target_type, key, opts)
 	}
@@ -741,11 +745,12 @@ fn (f &Facts) resolve_tref(type types.Type, key ScopeKey) types.Type {
 }
 
 fn (f &Facts) resolve_field_type(type types.Type, key ScopeKey, opts ResolveTypeOptions) types.Type {
+	resolved := f.resolve_tref(type, key)
 	// Guard against recursive pointer fields (e.g. `struct St { st &St }`)
-	if f.resolve_tref(type, key).is_ref() {
-		return f.resolve_type(type, key, ptr: opts.ptr, alias: opts.alias)
+	if resolved.is_ref() {
+		return f.resolve_resolved(resolved, key, ptr: opts.ptr, alias: opts.alias)
 	}
-	return f.resolve_type(type, key, opts)
+	return f.resolve_resolved(resolved, key, opts)
 }
 
 // NOTE: keep private - all type resolving should go through `resolve_type`.
