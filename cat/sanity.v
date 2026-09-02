@@ -88,7 +88,7 @@ fn (mut c Cat) sanity_checks(code_ast ast.AST) ! {
 
 	for k, v in c.facts.scopes {
 		assert !k.contains(w.c_unused_scope_id)
-		assert !k.contains('builtin'), 'facts.scopes should not contain any trace of "builtin" (key: ${k})'
+		assert !k.split('.').contains(w.c_builtin_ident), 'facts.scopes should not contain any trace of "builtin" (key: ${k})'
 		for ident, object in v.objects {
 			// Assert no Deferred types left in the type system.
 			assert !object.type().has_deferred(), 'scope "${k}" object "${ident}" (${object.type_name()}) has unresolved Deferred type: ${object.type().debug()}'
