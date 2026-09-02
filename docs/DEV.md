@@ -76,12 +76,10 @@ should be fixed in `fmt`.
 * the `for x in <fixed array>` desugar registers the temp as a dynamic array?
 * `__new_lazy_arena` returned `&Arena` over a *local*? only work because the VM secretly heap-allocates `&local`?
 * CAT passes a fixed array where `[]T` is declared the C backend builds a special view for that - but for what? varargs?
-* `$T` support in `$run` -> generic `sort` function ...
+* generic native `sort` function(s) ...
 * Require `global` keyword for top level `var := ...`?? They are hard to spot...
 * move `fn in_range(p usize, base usize, cap u64) bool` ... to `mem` module?
 * remove facts.stats.all_imports it is not much in use anymore, or?...
-* VM performance suffers due to `context` deep copy, even for functions that never use/write context
-  but the VM must work the same as e.g. C's "context by value" (`tests/vm/context_by_value.w`).
 * A faster ("less string based") scope / scope_id system ...
 * comptime_top_level has *a lot* in common with the comptime walk functions they Should share logic somehow
 * add tests that verify W can be built with all `-d ...` variants
@@ -248,56 +246,4 @@ Another:
 /dev/shm/tsession_7f98c9445740_01KT9J9X7PGAM47WSTTD3MWP7V/vm_test.01KT9JA54Z0G5RJN2R8PZ06SKY.tmp.c:11422: by sync__pool__process_in_thread_thread_wrapper
 0x7f0ad7c981b9: by ???
 0x7f0ad7d1d21c: by ???
-```
-
-### vm_test fails *sometimes* (but consistently on the `archive_lha_memory_write_and_read.w`)
-
-```
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:42565: at w__vm__Memory_gc_mark_children: RUNTIME ERROR: invalid memory access
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:42558: by w__vm__Memory_gc_mark
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45122: by w__vm__VM_gc_pass
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45768: by w__vm__VM_execute
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45452: by w__vm__VM_call_value
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45562: by w__vm__VM_execute
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45452: by w__vm__VM_call_value
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45562: by w__vm__VM_execute
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45452: by w__vm__VM_call_value
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45562: by w__vm__VM_execute
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45452: by w__vm__VM_call_value
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45562: by w__vm__VM_execute
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45452: by w__vm__VM_call_value
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45562: by w__vm__VM_execute
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45452: by w__vm__VM_call_value
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45562: by w__vm__VM_execute
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45452: by w__vm__VM_call_value
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45562: by w__vm__VM_execute
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45452: by w__vm__VM_call_value
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:45562: by w__vm__VM_execute
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:15982: by w__code__interpret
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:16359: by main__run
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:15143: by anon_fn_ade4bf472f9aa8c3_string__string_1065
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:46913: by w__util__spawn_jobs
-/dev/shm/tsession_7f7e31acf740_01M0FX0R8R6Y8W1Z2P6955B7EB/vm_test.01M0FX1KDMNVZG7DVSNHCMF4DD.tmp.c:16436: by main__test_vm
-196418
-[ERROR] /home/lmp/Projects/vdev/w/tests/vm/archive_lha_memory_write_and_read.w:
-<child produced no result (crashed?)>
-V panic: [ERROR] The above tests failed
- v hash:
-    pid: 0x6c2f
-    tid: 0x6c2f
-```
-
-also shows up in rare cases in serialize_test:
-```
---- wbc RUN failures ---
-tests/vm/archive_lha_memory_write_and_read.w
-    child produced no result (crashed?)
-/home/lmp/Projects/vdev/w/tests/wbc/serialize_test.v:520: ✗ fn test_wbc_save_and_load_all_w_files
-   > assert run_failures.len == 0, 'wbc run failed on ${run_failures.len} files (see above)'
-     Left value (len: 1): `1`
-    Right value (len: 1): `0`
-        Message: wbc run failed on 1 files (see above)
---------------------------------------------------------------------------------------------------------------------------------------------
-To reproduce just failure 1 run:    '/home/lmp/Projects/v/v'  '/home/lmp/Projects/vdev/w/tests/wbc/serialize_test.v'
-VFLAGS was: "-gc none"
 ```
