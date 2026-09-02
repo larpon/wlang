@@ -90,6 +90,34 @@ x := 1 // It can sit after code too.
 /* This is also a comment /* nested blocks are supported also */ */
 ```
 
+## Writing Documentation
+
+Documenting W code is very similar to how Go does things.
+
+Documentation for each function/type/const must be placed right before the declaration:
+
+```w
+// clearall clears all bits in the array `a`.
+fn clearall(a []int) {
+  // ...
+}
+```
+
+The comment must start with the name of the definition.
+
+Sometimes one line is not enough to explain what a function does, in which case comments should
+span to the documented function using single line comments:
+
+```v
+// copy_all recursively copies all elements of the array by their value,
+// if `dupes` is false all duplicate values are eliminated in the process.
+fn copy_all(dupes bool) {
+	// ...
+}
+```
+
+By convention it is preferred that all W comments are written in *present tense*.
+
 ## Functions
 
 A function is declared with `fn`, a name, a parameter list and an optional return type. A parameter
