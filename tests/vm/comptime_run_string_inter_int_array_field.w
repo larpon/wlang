@@ -1,4 +1,4 @@
-struct Tally {
+struct Player {
 	name   string
 	scores []int
 }
@@ -7,11 +7,11 @@ fn build() string {
 	scores := []int{}
 	scores << 3
 	scores << 9
-	t := Tally{
+	p := Player{
 		name:   'game'
 		scores: scores
 	}
-	return '${t}'
+	return '${p}'
 }
 
 fn main() {
