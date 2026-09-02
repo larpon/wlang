@@ -641,7 +641,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 			c.check_expr(mut code_ast, expr.right)
 		}
 		ast.IndexExpr {
-			if expr.or_block != ast.c_nothing {
+			if c.checker.after_rewrite && expr.or_block != ast.c_nothing {
 				// `x[index] or { }` blocks should have been rewritten before the checker runs
 				code_ast.errors << w.make_error(.cat, '`or { }` blocks are only supported on array and string index expressions',
 					pos: expr.pos

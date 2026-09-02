@@ -358,7 +358,12 @@ fn (mut c Compiler) alloc_globals_data_for(type_id u16) u32 {
 	return offset
 }
 
-fn (mut c Compiler) give_storage(symbol Symbol, type_id u16) Symbol {
+@[params]
+struct StorageConfig {
+	by_value bool
+}
+
+fn (mut c Compiler) give_storage(symbol Symbol, type_id u16, config StorageConfig) Symbol {
 	if type_id == bc.c_rt_none || symbol.in_data {
 		return symbol
 	}
@@ -369,8 +374,8 @@ fn (mut c Compiler) give_storage(symbol Symbol, type_id u16) Symbol {
 		return typed
 	}
 	kind := c.rt_types().get(type_id).kind
-	if kind == .array || kind == .map {
-		// `array` and `map` values are passed and assigned by reference on VM and C backends
+	if (kind == .array || kind == .map) && !config.by_value {
+		// `array` and `map` values are always implicitly passed by reference on VM and C backends
 		return typed
 	}
 	if symbol.scope !in [Scope.local, .global] {

@@ -165,7 +165,7 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 			decl_tid = c.expr_type_id(value_expr, stmt.scope_id)
 		}
 	}
-	symbol := c.give_storage(declared, decl_tid)
+	symbol := c.give_storage(declared, decl_tid, by_value: true)
 
 	if symbol.in_data {
 		c.emit_addr_of_symbol(symbol, stmt.pos)

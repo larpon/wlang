@@ -2,6 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 module cat
 
+import w
 import w.ast
 import w.token
 import w.types
@@ -9,6 +10,27 @@ import w.facts as _ { ScopeKey }
 
 $if time_cat ? || time_all ? {
 	import time
+}
+
+// check_leftover_index_or_exprs checks for any left over `<x>[<i>] or { }` from the rewrite stage in `code_ast`.
+fn (mut c Cat) check_leftover_index_or_exprs(mut code_ast ast.AST) {
+	if c.facts.stats.desugar.index_or_expr == 0 {
+		return
+	}
+	n := code_ast.exprs.len
+	for i := 1; i < n; i++ {
+		expr := code_ast.exprs[i]
+		if expr !is ast.IndexExpr {
+			continue
+		}
+		idx := expr as ast.IndexExpr
+		if idx.or_block == ast.c_nothing {
+			continue
+		}
+		code_ast.errors << w.make_error(.cat, '`or { }` blocks are only supported on array and string index expressions',
+			pos: idx.pos
+		)
+	}
 }
 
 // rewrite_index_or_exprs rewrites `<arr>[<i>] or { <block> }` into `if <i> >= 0 && <i> < <len> { <arr>[<i>] } else { <block> }` for arrays, fixed arrays and strings.

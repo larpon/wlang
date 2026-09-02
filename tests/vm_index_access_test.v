@@ -77,12 +77,12 @@ fn test_chunk_state_of_index_expression_on_array_init() ! {
 	// av.disassemble('${@FN} ==\n== ${code}', acl.fun.chunk)
 
 	chunk := acl.fun.chunk
-	assert asserts.op_names(chunk, offset) == ['get_global', 'constant', 'constant', 'constant',
-		'constant', 'call', 'set_global', 'global_addr', 'constant', 'store', 'get_global',
-		'get_global', 'global_addr', 'call', 'pop', 'global_addr', 'constant', 'store', 'get_global',
-		'get_global', 'global_addr', 'call', 'pop', 'global_addr', 'constant', 'store', 'get_global',
-		'get_global', 'global_addr', 'call', 'pop', 'get_global', 'constant', 'constant', 'add',
-		'array_index', 'load', 'pop', 'return']
+	assert asserts.op_names(chunk, offset) == ['global_addr', 'get_global', 'constant', 'constant',
+		'constant', 'constant', 'call', 'store', 'global_addr', 'constant', 'store', 'get_global',
+		'global_addr', 'global_addr', 'call', 'pop', 'global_addr', 'constant', 'store', 'get_global',
+		'global_addr', 'global_addr', 'call', 'pop', 'global_addr', 'constant', 'store', 'get_global',
+		'global_addr', 'global_addr', 'call', 'pop', 'global_addr', 'load', 'constant', 'constant',
+		'add', 'array_index', 'load', 'pop', 'return']
 	assert chunk.constants.len == const_offset + 9
 
 	// Injected builtin/module declarations occupy [0, builtin_end).
