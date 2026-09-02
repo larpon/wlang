@@ -898,13 +898,16 @@ fn (c &Cat) check_decl_shadowing(mut code_ast ast.AST, stmt ast.DeclStmt, val as
 	}
 	parent_key.pop()
 
-	existing_var, var_scope := c.facts.find_var(stmt.ident, parent_key)
-	if existing_var != none && c.checker.lexical_has(stmt.ident) {
-		code_ast.errors << w.make_error(.cat, 'shadowing of existing identifier `${stmt.ident}`${c.declared_at(code_ast,
-			stmt.ident, scope_name(var_scope), stmt.pos)} is not allowed',
-			pos: stmt.pos
-		)
-		return
+	// NOTE: `lexical_has` is cheaper than `find_var`...
+	if c.checker.lexical_has(stmt.ident) {
+		existing_var, var_scope := c.facts.find_var(stmt.ident, parent_key)
+		if existing_var != none {
+			code_ast.errors << w.make_error(.cat, 'shadowing of existing identifier `${stmt.ident}`${c.declared_at(code_ast,
+				stmt.ident, scope_name(var_scope), stmt.pos)} is not allowed',
+				pos: stmt.pos
+			)
+			return
+		}
 	}
 	// NOTE: this is for e.g.: `MyEnum := x` - the variable ident name is pseudo-valid W (C function names)
 	existing_type, type_scope := c.facts.find_type(stmt.ident, parent_key)
