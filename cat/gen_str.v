@@ -1013,6 +1013,7 @@ fn (mut c Cat) gen_decls_str(mut sb strings.Builder, body []ast.StmtId, decl_ast
 			}
 			ast.EnumDeclStmt {
 				c.gen_enum_str(mut sb, stmt, scope_key)
+				c.gen_value_array_str(mut sb, stmt.ident, scope_key)
 			}
 			else {}
 		}
