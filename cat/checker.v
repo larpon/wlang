@@ -27,6 +27,8 @@ mut:
 	reported_casts     map[string]bool   // key: `<input_id>:<pos index>` already reported (unnecessary) casts (guards against polymorphic repeats)
 	reported_overflows map[string]bool   // key: `<input_id>:<pos index>` already reported out-of-range literals (guards against polymorphic repeats)
 	declared           map[string]string // key: `<fn scope id>`, value: `<input id>:<pos index>` of the declaration
+	//
+	after_rewrite bool // `true` if rewrite stage has run on the AST being checked
 }
 
 fn (mut ch Checker) lexical_push() {
@@ -73,7 +75,10 @@ pub fn (c &Checker) is_top_level() bool {
 }
 
 @[params]
-pub struct CheckerConfig {}
+pub struct CheckerConfig {
+pub:
+	after_rewrite bool = true // `true` if rewrite stage has run on the AST being checked
+}
 
 // checker runs CAT checks that can only be done *after* all `comptime` stages.
 // NOTE: there should never be redundant checks run here and in the comptime checker stage.
@@ -85,6 +90,7 @@ fn (mut c Cat) checker(mut code_ast ast.AST, config CheckerConfig) ! {
 		// BUG: ' <- fixes (TS?) syntax highlighting :(
 	}
 
+	c.checker.after_rewrite = config.after_rewrite
 	c.check_declared_literals(mut code_ast)
 	c.checker.lexical_push()
 	c.check_body(mut code_ast, code_ast.body)
@@ -612,8 +618,8 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 			for {
 				cur := code_ast.expr(cur_id)
 				if cur is ast.InfixExpr {
-					if cur.operator.kind in [.key_in, .not_in]! {
-						code_ast.errors << w.make_error(.cat, 'the `${cur.operator.lexeme}` operator is only supported for map (`<key> ${cur.operator.lexeme} <map>`) and array (`<value> ${cur.operator.lexeme} <array>`) tests',
+					if c.checker.after_rewrite && cur.operator.kind in [.key_in, .not_in]! {
+						code_ast.errors << w.make_error(.cat, 'the `${cur.operator.lexeme}` operator is only supported for map (`<key>, <value> ${cur.operator.lexeme} <map>`) and array (`<value> ${cur.operator.lexeme} <array>`) tests',
 							pos: cur.pos
 						)
 					}

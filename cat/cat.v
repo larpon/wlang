@@ -357,7 +357,7 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 
 	if config.stages.has(.checker) {
 		c.checker = Checker{} // reset the checker state from the comptime run
-		c.checker(mut code_ast)!
+		c.checker(mut code_ast, after_rewrite: config.stages.has(.rewrite))!
 		if code_ast.has_errors() {
 			return
 		}

@@ -2034,6 +2034,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		saved_stats := c.module_stats_push(mod_alias)
 		c.resolve_builtin_types(mut mod_ast)
 		c.rewrite_ast_passes(mut mod_ast)
+		c.check_leftover_in_exprs(mut mod_ast)
 		c.facts.stats.rewrites++
 		c.module_stats_pop(mod_alias, saved_stats)
 		if mod_ast.errors.len > 0 {

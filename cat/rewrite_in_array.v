@@ -43,6 +43,27 @@ fn (mut c Cat) rewrite_in_array_exprs(mut code_ast ast.AST) {
 	}
 }
 
+// check_leftover_in_exprs checks for any left over `in`/`!in` from rewrite stage in `code_ast`.
+fn (mut c Cat) check_leftover_in_exprs(mut code_ast ast.AST) {
+	if c.facts.stats.desugar.in_expr == 0 {
+		return
+	}
+	n := code_ast.exprs.len
+	for i := 1; i < n; i++ {
+		expr := code_ast.exprs[i]
+		if expr !is ast.InfixExpr {
+			continue
+		}
+		infix := expr as ast.InfixExpr
+		if infix.operator.kind !in [.key_in, .not_in]! {
+			continue
+		}
+		code_ast.errors << w.make_error(.cat, 'the `${infix.operator.lexeme}` operator is only supported for map (`<key>, <value> ${infix.operator.lexeme} <map>`) and array (`<value> ${infix.operator.lexeme} <array>`) tests',
+			pos: infix.pos
+		)
+	}
+}
+
 // in_array_elems returns the expressions to compare `x` against for `x in <right>`
 fn (mut c Cat) in_array_elems(mut code_ast ast.AST, right_id ast.ExprId) ?[]ast.ExprId {
 	right := code_ast.expr(right_id)
