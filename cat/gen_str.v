@@ -648,12 +648,20 @@ fn (mut c Cat) generate_str_methods(mut code_ast ast.AST) ! {
 	// `[]string` (string elements are quoted in `gen_value_array_str`)
 	c.gen_value_array_str(mut sb, w.c_builtin_string_ident, scope_key)
 
-	map_types, array_types := c.collect_container_str_types(code_ast, scope_key)
+	map_types, array_types, fixed_types := c.collect_container_str_types(code_ast, scope_key)
 	for _, mtype in map_types {
 		c.gen_map_str(mut sb, mtype, scope_key)
 	}
 	for _, atype in array_types {
 		c.gen_value_array_str(mut sb, atype.value_type.ident(ptr: true), scope_key)
+	}
+	mut module_fixed := map[string]map[string]types.FixedArray{}
+	for receiver, ftype in fixed_types {
+		if mod_scope_id := c.fixed_array_str_module_scope(ftype) {
+			module_fixed[mod_scope_id][receiver] = ftype
+			continue
+		}
+		c.gen_fixed_array_str(mut sb, ftype, scope_key)
 	}
 
 	c.gen_decls_str(mut sb, code_ast.body, code_ast, scope_key)
@@ -678,7 +686,7 @@ fn (mut c Cat) generate_str_methods(mut code_ast ast.AST) ! {
 	mod_aliases := c.facts.modules.keys()
 	for mod_alias in mod_aliases {
 		module_ast := c.facts.modules[mod_alias] or { continue }
-		c.generate_module_str_methods(mut code_ast, mod_alias, module_ast)!
+		c.generate_module_str_methods(mut code_ast, mod_alias, module_ast, module_fixed[module_ast.scope_id])!
 	}
 	// Temporaries used for this comptime compile only
 	c.comptime_only_strs.clear()
@@ -881,12 +889,41 @@ fn (mut c Cat) module_array_str_elems(module_ast &ast.AST, scope_key ScopeKey) [
 	return elems
 }
 
+// module_fixed_array_str_types returns the fixed array types the `str()` methods of `module_ast` has.
+// map key = `[N]T` receiver.
+fn (mut c Cat) module_fixed_array_str_types(module_ast &ast.AST, scope_key ScopeKey) map[string]types.FixedArray {
+	mut maps := map[string]types.Map{}
+	mut arrays := map[string]types.Array{}
+	mut fixed := map[string]types.FixedArray{}
+	for sid in module_ast.body {
+		stmt := module_ast.stmt(sid)
+		if stmt is ast.UnionOrStructDeclStmt {
+			if w.is_builtin_type_ident(stmt.ident) || stmt.ident !in c.str_demanded {
+				continue
+			}
+			for f in stmt.fields {
+				resolved := c.facts.resolve_type(f.type, scope_key, alias: true, ptr: false)
+				c.register_container_str(resolved, scope_key, mut maps, mut arrays, mut
+					fixed)
+			}
+		}
+	}
+	return fixed
+}
+
 // generate_module_str_methods generates `str()` methods for `module_ast` complex types `<module>.<Type>.str`.
-fn (mut c Cat) generate_module_str_methods(mut code_ast ast.AST, mod_alias string, module_ast ast.AST) ! {
+fn (mut c Cat) generate_module_str_methods(mut code_ast ast.AST, mod_alias string, module_ast ast.AST, fixed_types map[string]types.FixedArray) ! {
 	mod_scope_key := ScopeKey.from_id(module_ast.scope_id)
 	mut sb := strings.new_builder(256)
 	for elem_ident in c.module_array_str_elems(&module_ast, mod_scope_key) {
 		c.gen_value_array_str(mut sb, elem_ident, mod_scope_key)
+	}
+	mut mod_fixed := c.module_fixed_array_str_types(&module_ast, mod_scope_key)
+	for receiver, ftype in fixed_types {
+		mod_fixed[receiver] = ftype
+	}
+	for _, ftype in mod_fixed {
+		c.gen_fixed_array_str(mut sb, ftype, mod_scope_key)
 	}
 	c.gen_decls_str(mut sb, module_ast.body, &module_ast, mod_scope_key)
 
@@ -938,12 +975,15 @@ fn (mut c Cat) generate_str_methods_for_comptime(mut code_ast ast.AST) ![]ast.St
 	// `[]string`
 	c.gen_value_array_str(mut sb, w.c_builtin_string_ident, scope_key)
 
-	map_types, array_types := c.collect_container_str_types(code_ast, scope_key)
+	map_types, array_types, fixed_types := c.collect_container_str_types(code_ast, scope_key)
 	for _, mtype in map_types {
 		c.gen_map_str(mut sb, mtype, scope_key)
 	}
 	for _, atype in array_types {
 		c.gen_value_array_str(mut sb, atype.value_type.ident(ptr: true), scope_key)
+	}
+	for _, ftype in fixed_types {
+		c.gen_fixed_array_str(mut sb, ftype, scope_key)
 	}
 
 	c.gen_decls_str(mut sb, code_ast.body, code_ast, scope_key)
@@ -1095,6 +1135,44 @@ fn (mut c Cat) gen_value_array_str(mut sb strings.Builder, elem_ident string, sc
 	}
 }
 
+// fixed_array_str_module_scope returns the scope id of the module that declares `fa`'s element type, or `none`
+fn (c &Cat) fixed_array_str_module_scope(fa types.FixedArray) ?string {
+	base := fa.value_type.unwrap_alias().with_refs(0)
+	decl_scope_id := match base {
+		types.Struct, types.Union, types.Enum { base.scope_id }
+		else { return none }
+	}
+	for _, module_ast in c.facts.modules {
+		if module_ast.scope_id == decl_scope_id {
+			return decl_scope_id
+		}
+	}
+	return none
+}
+
+// fixed_array_str_receiver returns the `[N]T` receiver for a fixed array `str()` method.
+fn fixed_array_str_receiver(fa types.FixedArray) string {
+	return '[${fa.len}]${fa.value_type.ident(ptr: true)}'
+}
+
+// gen_fixed_array_str generates a `[N]T` fixed array `str()` method.
+fn (mut c Cat) gen_fixed_array_str(mut sb strings.Builder, fa types.FixedArray, scope_key ScopeKey) {
+	if fa.len < 0 || fa.value_type.is_ref() {
+		// unresolved length / `[N]&T` element has no `str()`
+		return
+	}
+	receiver := fixed_array_str_receiver(fa)
+	if c.has_user_str(receiver, scope_key) {
+		return
+	}
+	if fa.value_type.unwrap_alias() is types.String {
+		c.write_array_str(mut sb, receiver, '${c_gen_recv}[i]', true)
+		return
+	}
+	c.write_array_str(mut sb, receiver, '__el.${w.c_str_method}(context.${w.c_at_allocator_key})',
+		false)
+}
+
 fn (mut c Cat) gen_ptr_array_str(mut sb strings.Builder, ident string, scope_key ScopeKey) {
 	if c.has_user_str('[]&${ident}', scope_key) {
 		return
@@ -1206,6 +1284,7 @@ fn is_map_str_value_type(t types.Type) bool {
 	base := t.unwrap_alias().with_refs(0)
 	return base is types.Primitive || base is types.String || base is types.Struct
 		|| base is types.Enum || base is types.Array || base is types.Map
+		|| base is types.FixedArray
 }
 
 // collect_str_convert_exprs returns exprs converted to strings.
@@ -1235,30 +1314,32 @@ fn (c &Cat) collect_str_convert_exprs(code_ast &ast.AST) []ast.ExprId {
 	return out
 }
 
-// collect_container_str_types returns the distinct map and nested-array types converted to strings.
-fn (mut c Cat) collect_container_str_types(code_ast &ast.AST, scope_key ScopeKey) (map[string]types.Map, map[string]types.Array) {
+// collect_container_str_types returns the map, nested-array and fixed array types converted to strings.
+fn (mut c Cat) collect_container_str_types(code_ast &ast.AST, scope_key ScopeKey) (map[string]types.Map, map[string]types.Array, map[string]types.FixedArray) {
 	mut maps := map[string]types.Map{}
 	mut arrays := map[string]types.Array{}
+	mut fixed := map[string]types.FixedArray{}
 	for id in c.collect_str_convert_exprs(code_ast) {
 		e := code_ast.expr(id)
 		key := if s := c.expr_scope_id(code_ast, id) { ScopeKey.from_id(s) } else { scope_key }
 		t := c.infer_type_from_expr(code_ast, key, e) or { continue }
 		resolved := c.facts.resolve_type(t, key, alias: true, ptr: false)
-		c.register_container_str(resolved, key, mut maps, mut arrays)
+		c.register_container_str(resolved, key, mut maps, mut arrays, mut fixed)
 	}
 	for sid in code_ast.body {
 		stmt := code_ast.stmt(sid)
 		if stmt is ast.UnionOrStructDeclStmt && stmt.ident in c.str_demanded {
 			for f in stmt.fields {
 				resolved := c.facts.resolve_type(f.type, scope_key, alias: true, ptr: false)
-				c.register_container_str(resolved, scope_key, mut maps, mut arrays)
+				c.register_container_str(resolved, scope_key, mut maps, mut arrays, mut
+					fixed)
 			}
 		}
 	}
-	return maps, arrays
+	return maps, arrays, fixed
 }
 
-fn (mut c Cat) register_container_str(t types.Type, key ScopeKey, mut maps map[string]types.Map, mut arrays map[string]types.Array) {
+fn (mut c Cat) register_container_str(t types.Type, key ScopeKey, mut maps map[string]types.Map, mut arrays map[string]types.Array, mut fixed map[string]types.FixedArray) {
 	if t.is_ref() {
 		return
 	}
@@ -1266,13 +1347,21 @@ fn (mut c Cat) register_container_str(t types.Type, key ScopeKey, mut maps map[s
 	if base is types.Array {
 		elem := c.map_concrete(base.value_type, key)
 		eb := elem.unwrap_alias().with_refs(0)
-		if !elem.is_ref() && (eb is types.Array || eb is types.Map) {
+		if !elem.is_ref() && (eb is types.Array || eb is types.Map || eb is types.FixedArray) {
 			atype := types.Array{
 				value_type: elem
 			}
 			arrays[atype.ident()] = atype
-			c.register_container_str(elem, key, mut maps, mut arrays)
+			c.register_container_str(elem, key, mut maps, mut arrays, mut fixed)
 		}
+	} else if base is types.FixedArray {
+		elem := c.map_concrete(base.value_type, key)
+		ftype := types.FixedArray{
+			value_type: elem
+			len:        base.len
+		}
+		fixed[fixed_array_str_receiver(ftype)] = ftype
+		c.register_container_str(elem, key, mut maps, mut arrays, mut fixed)
 	} else if base is types.Map {
 		kc := c.map_concrete(base.key_type, key)
 		vc := c.map_concrete(base.value_type, key)
@@ -1283,8 +1372,8 @@ fn (mut c Cat) register_container_str(t types.Type, key ScopeKey, mut maps map[s
 			}
 			maps[mtype.ident()] = mtype
 		}
-		c.register_container_str(kc, key, mut maps, mut arrays)
-		c.register_container_str(vc, key, mut maps, mut arrays)
+		c.register_container_str(kc, key, mut maps, mut arrays, mut fixed)
+		c.register_container_str(vc, key, mut maps, mut arrays, mut fixed)
 	}
 }
 
