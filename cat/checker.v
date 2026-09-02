@@ -896,9 +896,10 @@ fn (c &Cat) check_decl_shadowing(mut code_ast ast.AST, stmt ast.DeclStmt, val as
 	}
 	parent_key.pop()
 
-	existing_var, _ := c.facts.find_var(stmt.ident, parent_key)
+	existing_var, var_scope := c.facts.find_var(stmt.ident, parent_key)
 	if existing_var != none && c.checker.lexical_has(stmt.ident) {
-		code_ast.errors << w.make_error(.cat, 'shadowing of existing identifier `${stmt.ident}` is not allowed',
+		code_ast.errors << w.make_error(.cat, 'shadowing of existing identifier `${stmt.ident}`${c.declared_at(code_ast,
+			stmt.ident, var_scope)} is not allowed',
 			pos: stmt.pos
 		)
 		return
@@ -907,10 +908,32 @@ fn (c &Cat) check_decl_shadowing(mut code_ast ast.AST, stmt ast.DeclStmt, val as
 	existing_type, type_scope := c.facts.find_type(stmt.ident, parent_key)
 	// TODO: not sure `is_type_member_scope` is the most efficient / smart solution for this...
 	if existing_type != none && !c.is_type_member_scope(type_scope) {
-		code_ast.errors << w.make_error(.cat, 'shadowing of existing type `${stmt.ident}` is not allowed',
+		code_ast.errors << w.make_error(.cat, 'shadowing of existing type `${stmt.ident}`${c.declared_at(code_ast,
+			stmt.ident, type_scope)} is not allowed',
 			pos: stmt.pos
 		)
 	}
+}
+
+// declared_at returns a ` (declared in <file>:<line>:<col>)` `string` for the declaration of `ident` in `scope`, or an empty `string`.
+// It is helpful extra information for users to know for e.g. a shadowed ident or when `$load` and `$code` has merged declarations into the AST.
+// NOTE: declared_at is relatively expensive so only use for, for example, enriching error messages
+fn (c &Cat) declared_at(code_ast &ast.AST, ident string, scope &Scope) string {
+	scope_id := if isnil(scope) { '' } else { scope.name }
+	for stmt in code_ast.stmts {
+		if stmt is ast.DeclStmt {
+			if stmt.ident != ident || (scope_id != '' && stmt.scope_id != scope_id) {
+				continue
+			}
+			input := c.facts.get_input(stmt.pos.input_id) or { return '' }
+			name := match input.type {
+				.file { input.source.all_after_last('/') }
+				else { '<memory>' }
+			}
+			return ' (declared in `${name}:${stmt.pos.line}:${stmt.pos.col}`)'
+		}
+	}
+	return ''
 }
 
 // is_type_member_scope returns `true` if `scope` is a struct or union's scope.

@@ -1,6 +1,6 @@
 error_direct_heap_alloc_struct_init_member_access.w:6:8: error: Heap allocated types `&Type` requires an identifier operand
 {
   x := (&Box{v: 42}).v
-       ~~~~
+        ~~~~
 details:
-Use an intermediate variable instead: `x :: &Type{}`
+Use an intermediate variable instead: `x :: &Type{w: 42}; x.w`

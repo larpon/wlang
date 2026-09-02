@@ -45,6 +45,8 @@ pub fn pretty(facts &Facts, werr w.WError) string {
 	return text
 }
 
+const c_render_tab_as = '  '
+
 fn make_excerpt(source []u8, pos w.Pos) string {
 	if source.len > 0 {
 		index := if pos.index >= source.len { source.len - 1 } else { pos.index }
@@ -72,13 +74,17 @@ fn make_excerpt(source []u8, pos w.Pos) string {
 		if excerpt_mid.len > 0 {
 			mid := excerpt_mid.bytestr()
 			excerpt += mid //.replace('')
-			excerpt_underline := ' '.repeat(index - index_of_eol_above) + '~'.repeat(pos.len)
+			mut pad := ''
+			for i := index_of_eol_above; i < index; i++ {
+				pad += if source[i] == `\t` { c_render_tab_as } else { ' ' }
+			}
+			excerpt_underline := pad + '~'.repeat(pos.len)
 			excerpt += '\n' + excerpt_underline
 		}
 		if excerpt_after.len > 0 {
 			excerpt += excerpt_after.bytestr()
 		}
-		return excerpt.replace('\t', '  ')
+		return excerpt.replace('\t', c_render_tab_as)
 	}
 	return ''
 }
