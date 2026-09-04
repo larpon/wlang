@@ -457,7 +457,7 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 
 	mut tinfos := map[string]TInfo{}
 	for name, bound in bindings {
-		resolved := c.facts.resolve_type(bound, call_key, ptr: false, alias: true)
+		resolved := c.facts.resolve_type(bound, call_key, ptr: false, alias: true, nested: true)
 		ti := c.typeinfo_from_type(code_ast, resolved, []) or { continue }
 		tinfos[name] = ti
 	}
