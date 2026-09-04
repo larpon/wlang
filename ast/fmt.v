@@ -94,6 +94,12 @@ fn escape_string_value(value string, delim u8) string {
 			13 {
 				sb.write_string('\\r')
 			}
+			11 {
+				sb.write_string('\\v')
+			}
+			12 {
+				sb.write_string('\\f')
+			}
 			0 {
 				sb.write_string('\\0')
 			}
