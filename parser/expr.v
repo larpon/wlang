@@ -2045,6 +2045,31 @@ pub fn comp_time_expr(mut p Parser) ast.ExprId {
 		return p.comptime_to_expr(start_pos)
 	}
 
+	// `$sizeof(&T)` / `$sizeof([N]T)`
+	if compile_time_ident == .sizeof && p.check(.lpar) && p.peek(1).kind in [token.Kind.amp, .lsbr]! {
+		p.next() // consume `(`
+		type := p.type()
+		p.expect(.rpar) or {
+			return p.error_expr('(${@FILE_LINE}) expected `)` to close `\$sizeof(`',
+				pos: p.cur().pos()
+			)
+		}
+		if p.mode == .normal {
+			p.facts.stats.comptime.sizeof_expr++
+			if p.state.depth > 0 && p.state.decl_stack.len > 0 {
+				mut decl_data := p.state.decl_stack.pop()
+				decl_data.hints.clear(.compile_time_const)
+				p.state.decl_stack << decl_data
+			}
+		}
+		return p.ast.make_expr(ast.CompTimeExpr{
+			pos:       start_pos
+			ident:     .sizeof
+			expr:      ast.c_nothing
+			poly_args: [type]
+		})
+	}
+
 	// $if in expression position: `x :: $if flag { a } $else { b }`
 	if compile_time_ident == .if {
 		inner := p.comptime_if_expr(true)

@@ -2425,6 +2425,17 @@ fn (mut c Cat) comptime_stmt_error(mut code_ast ast.AST, stmt ast.CompTimeStmt) 
 fn (mut c Cat) comptime_expr_sizeof(mut code_ast ast.AST, expr ast.CompTimeExpr) !ast.ExprId {
 	c.facts.stats.comptime.sizeof_expr--
 	assert expr.ident == .sizeof
+	if expr.poly_args.len == 1 {
+		// `$sizeof(&T)` / `$sizeof([N]T)`
+		ti := c.typeinfo_from_type(code_ast, expr.poly_args[0], []) or {
+			return error('`\$sizeof`: ${err.msg()}')
+		}
+		return code_ast.make_expr(ast.BasicLitExpr{
+			pos:   expr.pos
+			kind:  .integer
+			value: '${ti.size}'
+		})
+	}
 	inner := code_ast.expr(expr.expr)
 	type_name := if inner is ast.GroupExpr {
 		e := code_ast.expr(inner.expr)

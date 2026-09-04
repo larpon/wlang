@@ -1646,6 +1646,10 @@ fn (c &Cat) bake_enum_value_ref(code_ast &ast.AST, expr_id ast.ExprId) ?EnumValu
 }
 
 fn bake_comptime_operand_ident(code_ast &ast.AST, expr ast.CompTimeExpr) string {
+	if expr.expr == ast.c_nothing {
+		// `$sizeof(&T)` / `$sizeof([N]T)`
+		return ''
+	}
 	inner := code_ast.expr(expr.expr)
 	if inner is ast.GroupExpr {
 		g := code_ast.expr(inner.expr)
