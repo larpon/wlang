@@ -1657,7 +1657,61 @@ pub fn (mut c Compiler) comp_time_expr(expr ast.CompTimeExpr) {
 	)
 }
 
+// if_branch compiles an `if` branch body.
+// For `if` *statement* branch value is popped from the stack.
+// For `if` *expression* (`var := if <expr> { x } else { y }`) branch value is left on the stack.
+fn (mut c Compiler) if_branch(body_id ast.StmtId, as_value bool) {
+	if !as_value {
+		c.stmt(body_id)
+		return
+	}
+	if nested := c.if_branch_trailing_if(body_id) {
+		// branch ends in nested `if` that'll produce the branch value
+		block := c.ast.stmt(body_id) as ast.BlockStmt
+		prev_num_defs := c.num_defs
+		for i in 0 .. block.body.len - 1 {
+			c.stmt(block.body[i])
+		}
+		c.if_expr_as(nested, true)
+		if block.is_scoped {
+			c.delete_anon_local_symbols(prev_num_defs)
+			c.restore_num_defs(prev_num_defs)
+		}
+		return
+	}
+	c.stmt(body_id)
+	if c.is_last_op(.pop) {
+		c.remove_last_op()
+	}
+}
+
+// if_branch_trailing_if returns the "end" `if` expression of a branch.
+fn (c &Compiler) if_branch_trailing_if(body_id ast.StmtId) ?ast.IfExpr {
+	body := c.ast.stmt(body_id)
+	if body is ast.BlockStmt {
+		if body.body.len == 0 {
+			return none
+		}
+		last := c.ast.stmt(body.body.last())
+		if last is ast.ExprStmt {
+			nested := c.ast.expr(last.expr)
+			if nested is ast.IfExpr {
+				if nested.is_expr || nested.unwrap_ident != '' {
+					return none
+				}
+				return nested
+			}
+		}
+	}
+	return none
+}
+
 pub fn (mut c Compiler) if_expr(expr ast.IfExpr) {
+	c.if_expr_as(expr, expr.is_expr)
+}
+
+// if_expr_as compiles an `if` expression, `as_value` leaves each branch's value on the stack.
+fn (mut c Compiler) if_expr_as(expr ast.IfExpr, as_value bool) {
 	if expr.unwrap_ident != '' {
 		c.if_unwrap_expr(expr)
 		return
@@ -1669,13 +1723,7 @@ pub fn (mut c Compiler) if_expr(expr ast.IfExpr) {
 	if_false_jump_pos := c.emit_jump(.jump_if_false) // when `if` expr is `false` jump to this position
 	c.emit_op(.pop) // eat condition left on the stack
 
-	c.stmt(expr.body) // "Consequence" -> if { <consequence> }
-
-	// For if expressions: (`var := if <expr> { x } else { y }`), remove trailing pop so branch value is left on the stack
-	// For if statements: keep it so e.g. call return values are properly discarded
-	if expr.is_expr && c.is_last_op(.pop) {
-		c.remove_last_op()
-	}
+	c.if_branch(expr.body, as_value) // "Consequence" -> if { <consequence> }
 
 	has_elseif := expr.elseif.len > 0
 
@@ -1697,11 +1745,7 @@ pub fn (mut c Compiler) if_expr(expr ast.IfExpr) {
 			elseif_false_jump_pos = c.emit_jump(.jump_if_false) // if this `elseif` is false it should go here
 			c.emit_op(.pop) // eat elseif condition left on the stack
 
-			c.stmt(expr_elif.body) // "Consequence" -> else if { <consequence> }
-
-			if expr.is_expr && c.is_last_op(.pop) {
-				c.remove_last_op()
-			}
+			c.if_branch(expr_elif.body, as_value) // "Consequence" -> else if { <consequence> }
 
 			c.exits << c.emit_jump(.jump)
 		}
@@ -1717,10 +1761,7 @@ pub fn (mut c Compiler) if_expr(expr ast.IfExpr) {
 			c.patch_jump(if_false_jump_pos, c.code_end()) // if top `if` expr is `false` it should go here
 			c.emit_op(.pop) // eat if condition left on the stack
 		}
-		c.stmt(expr.else) // "Alternative" -> else { <alternative> }
-		if expr.is_expr && c.is_last_op(.pop) {
-			c.remove_last_op()
-		}
+		c.if_branch(expr.else, as_value) // "Alternative" -> else { <alternative> }
 	} else {
 		if elseif_false_jump_pos > -1 {
 			c.patch_jump(elseif_false_jump_pos, c.code_end())
