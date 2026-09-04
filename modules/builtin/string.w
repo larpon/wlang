@@ -457,6 +457,32 @@ pub fn (s string) count(substr string) int {
 	return n
 }
 
+// trim_space returns a copy of `s` with all leading and trailing white space removed.
+pub fn (s string) trim_space(a mem.Allocator) string {
+	return s.trim(' \n\t\v\f\r', a)
+}
+
+// trim_space_right returns a copy of `s` with all trailing white space removed.
+pub fn (s string) trim_space_right(a mem.Allocator) string {
+	return s.trim_right(' \n\t\v\f\r', a)
+}
+
+// trim_string_left returns a copy of `s` with `prefix` removed from its start, if present.
+pub fn (s string) trim_string_left(prefix string, a mem.Allocator) string {
+	if prefix.len > 0 && s.starts_with(prefix) {
+		return s.substr(int(prefix.len), int(s.len), a)
+	}
+	return s.clone(a)
+}
+
+// trim_string_right returns a copy of `s` with `suffix` removed from its end, if present.
+pub fn (s string) trim_string_right(suffix string, a mem.Allocator) string {
+	if suffix.len > 0 && s.ends_with(suffix) {
+		return s.substr(0, int(s.len) - int(suffix.len), a)
+	}
+	return s.clone(a)
+}
+
 // clone returns a heap copy of `s`.
 pub fn (s string) clone(a mem.Allocator) string {
 	n := int(s.len)
