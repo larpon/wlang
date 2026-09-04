@@ -424,10 +424,6 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 				}
 			}
 			ast.ExprStmt {
-				inner_expr := code_ast.expr(stmt.expr)
-				if inner_expr is ast.IfExpr {
-					c.resolve_types_in_if_expr(mut code_ast, inner_expr, scope_key)!
-				}
 				c.register_anon_fns_in_expr(mut code_ast, stmt.expr, scope_key)!
 				c.resolve_types_in_or_blocks(mut code_ast, stmt.expr, scope_key)!
 			}
@@ -494,8 +490,9 @@ fn (mut c Cat) resolve_types_in_or_blocks(mut code_ast ast.AST, expr_id ast.Expr
 			}
 		}
 		ast.IfExpr {
-			// Branch bodies are `resolve_types_in_if_expr`'s job
 			c.resolve_types_in_or_blocks(mut code_ast, expr.cond, scope_key)!
+
+			c.resolve_types_in_if_expr(mut code_ast, expr, scope_key)! // for locals declared in branch bodies. e.g. `return if ... { x := 1  x }`
 		}
 		else {}
 	}
