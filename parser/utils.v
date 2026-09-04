@@ -155,7 +155,7 @@ fn decode_string_escapes(lexeme string) string {
 	mut escaped := false
 	for i < end {
 		if lexeme[i] == `\\` && i + 1 < end {
-			// `\xHH` hex escape (1 or 2 hex digits), e.g. `\x1b` is the ESC byte
+			// `\xHH` hex escape (1 or 2 hex digits), e.g. `\x1b`, ESC byte
 			if lexeme[i + 1] == `x` {
 				mut val := 0
 				mut digits := 0
@@ -186,7 +186,7 @@ fn decode_string_escapes(lexeme string) string {
 					}
 				}
 				`e` {
-					// `\e` is the ESC byte (0x1b), a shorthand for `\x1b`
+					// `\e`, ESC byte (0x1b), a shorthand for `\x1b`
 					unsafe {
 						result[ri] = 27
 					}
@@ -199,6 +199,18 @@ fn decode_string_escapes(lexeme string) string {
 				`r` {
 					unsafe {
 						result[ri] = `\r`
+					}
+				}
+				`v` {
+					// `\v`, vertical tab byte (0x0b)
+					unsafe {
+						result[ri] = 11
+					}
+				}
+				`f` {
+					// `\f` is the form feed byte (0x0c)
+					unsafe {
+						result[ri] = 12
 					}
 				}
 				`\\` {
