@@ -126,6 +126,8 @@ fn (mut c Cat) rewrite_cmp_expr(mut code_ast ast.AST, expr_id ast.ExprId, scope_
 			c.rewrite_cmp_expr(mut code_ast, expr.right, scope_id, mut prefix)
 			if expr.operator.kind.is_cmp_operator() {
 				c.rewrite_cmp_infix(mut code_ast, expr_id, expr, scope_id, mut prefix)
+			} else if expr.operator.kind in [.key_in, .not_in]! {
+				c.rewrite_cmp_in_array(mut code_ast, expr_id, expr, scope_id, mut prefix)
 			}
 		}
 		ast.PrefixExpr {
@@ -208,7 +210,8 @@ fn (mut c Cat) rewrite_cmp_expr(mut code_ast ast.AST, expr_id ast.ExprId, scope_
 fn (mut c Cat) rewrite_cmp_infix(mut code_ast ast.AST, expr_id ast.ExprId, expr ast.InfixExpr, scope_id string, mut prefix []ast.StmtId) {
 	key := ScopeKey.from_id(scope_id)
 	lt := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.left)) or { return }
-	resolved := c.facts.resolve_type(lt, key, ptr: false, alias: true).default_type()
+	// `map_concrete` also resolves `Deferred` operand types (e.g. a struct init literal)
+	resolved := c.map_concrete(lt, key).default_type()
 	if resolved.is_ref() {
 		// pointers compare by address
 		return
@@ -226,7 +229,7 @@ fn (mut c Cat) rewrite_cmp_infix(mut code_ast ast.AST, expr_id ast.ExprId, expr 
 		return
 	}
 	if rt := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.right)) {
-		right := c.facts.resolve_type(rt, key, ptr: false, alias: true).default_type()
+		right := c.map_concrete(rt, key).default_type()
 		mut same_ident := right.ident(ptr: true) == resolved.ident(ptr: true)
 		if same_ident {
 			if l_sig := type_field_signature(resolved) {

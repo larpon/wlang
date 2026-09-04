@@ -140,6 +140,59 @@ fn (mut c Cat) rewrite_in_array_infix(mut code_ast ast.AST, id ast.ExprId, infix
 	code_ast.set_expr(id, code_ast.expr(acc))
 }
 
+// rewrite_cmp_in_array rewrites `x in <array>` / `x !in <array>` with aggregate elements while the
+// `cmp` rewrite runs, so the element compares go through `cmp.eq` (a raw byte compare is wrong for
+// padded structs and nested arrays/maps). Other element types keep the late `in` desugars.
+fn (mut c Cat) rewrite_cmp_in_array(mut code_ast ast.AST, expr_id ast.ExprId, infix ast.InfixExpr, scope_id string, mut prefix []ast.StmtId) {
+	key := ScopeKey.from_id(scope_id)
+	lt := c.infer_type_from_expr(code_ast, key, code_ast.expr(infix.left)) or { return }
+	resolved := c.map_concrete(lt, key)
+	if resolved.is_ref() {
+		return
+	}
+	if resolved !is types.Struct && resolved !is types.Union && resolved !is types.Array
+		&& resolved !is types.FixedArray && resolved !is types.Map {
+		return
+	}
+	pos := infix.pos
+	if elems := c.in_array_elems(mut code_ast, infix.right) {
+		// array literal / fixed array: unroll to `==`/`||`, the recursion below turns
+		// the generated compares into `cmp.eq` calls
+		c.facts.stats.desugar.in_expr--
+		right := code_ast.expr(infix.right)
+		if right is ast.ArrayInitExpr && !right.is_fixed {
+			c.facts.stats.desugar.array_init_expr--
+		}
+		c.rewrite_in_array_infix(mut code_ast, expr_id, infix, elems)
+		c.rewrite_cmp_expr(mut code_ast, expr_id, scope_id, mut prefix)
+		return
+	}
+	rt := c.infer_type_from_expr(code_ast, key, code_ast.expr(infix.right)) or { return }
+	rresolved := c.map_concrete(rt, key)
+	if rresolved !is types.Array {
+		return
+	}
+	// dynamic array: `x in a` -> `cmp.exists(x, a)` (negated for `!in`)
+	callee := ast_member(mut code_ast, ast_ident(mut code_ast, w.c_cmp_module, scope_id,
+		pos), w.c_cmp_exists_fn, scope_id, pos)
+	call := ast.CallExpr{
+		pos:      pos
+		callee:   callee
+		args:     [infix.left, infix.right]
+		scope_id: scope_id
+	}
+	c.facts.stats.desugar.in_expr--
+	if infix.operator.kind == .not_in {
+		call_id := code_ast.make_expr(call)
+		not_id := ast_not(mut code_ast, call_id, pos)
+		code_ast.set_expr(expr_id, code_ast.expr(not_id))
+		code_ast.set_expr(not_id, ast.MarkExpr{ pos: pos, kind: .deleted })
+	} else {
+		code_ast.set_expr(expr_id, call)
+	}
+	c.rewrite.cmp_rewritten = true
+}
+
 // dyn_array_type_of returns the dynamic array type of `right_id` when it is an `[]T` typed ident.
 fn (c &Cat) dyn_array_type_of(code_ast &ast.AST, right_id ast.ExprId) ?types.Array {
 	right := code_ast.expr(right_id)

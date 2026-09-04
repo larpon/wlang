@@ -109,6 +109,8 @@ pub const c_thread_type_ident = 'thread'
 
 pub const c_cmp_eq_fn = 'eq' // `cmp.eq` compare (poly) fn ident
 
+pub const c_cmp_exists_fn = 'exists' // `cmp.exists` array element search (poly) fn ident
+
 pub const c_mem_scope_id = '${c_global_ident}.${c_mem_module}' // scope path `mem` module
 
 pub const c_allocator_ident = 'Allocator' // `mem.Allocator` struct ident

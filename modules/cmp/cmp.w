@@ -41,6 +41,18 @@ pub fn eq(a $T, b $T) bool {
 	}
 }
 
+// exists returns `true` if `x` equals an element of `a`.
+pub fn exists(x $T, a []$T) bool {
+	i := 0
+	for i < a.len {
+		if eq(x, a[i]) {
+			return true
+		}
+		i = i + 1
+	}
+	return false
+}
+
 // lt returns `true` if `a` is less than `b`.
 // Only works for primitive types, define `fn (a &T) < (b &T) bool` for anything else.
 pub fn lt(a $T, b $T) bool
