@@ -4,7 +4,9 @@
 // eq returns `true` if `a` and `b` are equal.
 // NOTE: eq must currently be allocation free (no string interpolation, no `context.@allocator` etc.)
 pub fn eq(a $T, b $T) bool {
-	$if $typeof(T).kind == TypeInfoKind.struct {
+	$if $typeof(T).has_eq {
+		return a == b
+	} $else $if $typeof(T).kind == TypeInfoKind.struct {
 		$for f in $typeof(T).fields {
 			if !eq(a.$(f.name), b.$(f.name)) {
 				return false

@@ -172,6 +172,12 @@ fn (mut c Cat) rewrite_cmp_in_array(mut code_ast ast.AST, expr_id ast.ExprId, in
 	if rresolved !is types.Array {
 		return
 	}
+	if resolved is types.Union && !c.user_op_idents[resolved.ident()]['=='] {
+		c.error_type(mut code_ast, '`${infix.operator.lexeme}` on an array of unions needs `fn (a &${resolved.ident()}) == (b &${resolved.ident()}) bool`',
+			pos: pos
+		)
+		return
+	}
 	// dynamic array: `x in a` -> `cmp.exists(x, a)` (negated for `!in`)
 	callee := ast_member(mut code_ast, ast_ident(mut code_ast, w.c_cmp_module, scope_id,
 		pos), w.c_cmp_exists_fn, scope_id, pos)

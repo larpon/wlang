@@ -12,8 +12,8 @@ fn main() {
 
 	o := []Od{}
 	o << Od{v: 4}
-	assert Od{v: 4} in o
-	assert Od{v: 2} !in o
+	assert Od{v: 2} in o
+	assert Od{v: 1} !in o
 
 	println('ok')
 }

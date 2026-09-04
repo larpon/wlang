@@ -966,6 +966,11 @@ fn (mut c Cat) bake_instantiate(mut code_ast ast.AST, tmpl PolyTemplate, mangled
 		if c.rewrite.cmp_rewritten && w.c_cmp_module !in c.facts.modules {
 			c.inject_import(mut code_ast, w.c_cmp_module)
 		}
+	} else if !c.rewrite.is_comptime_compile {
+		inst_fn := code_ast.expr(decl.value) as ast.FnExpr
+		c.rewrite.cmp_user_ops_only = true
+		c.rewrite_cmp_fn(mut code_ast, inst_fn)
+		c.rewrite.cmp_user_ops_only = false
 	}
 	return modify_id
 }
@@ -1772,6 +1777,15 @@ fn (mut c Cat) bake_resolve_comptime_expr(mut code_ast ast.AST, expr_id ast.Expr
 							pos:   expr.pos
 							kind:  .integer
 							value: '${ti.size}'
+						})
+						return
+					}
+					if expr.ident == 'has_eq' {
+						c.facts.stats.comptime.typeof_expr--
+						code_ast.set_expr(expr_id, ast.BasicLitExpr{
+							pos:   expr.pos
+							kind:  .bool
+							value: '${ti.has_eq}'
 						})
 						return
 					}

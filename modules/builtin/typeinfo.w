@@ -38,6 +38,7 @@ pub struct TypeInfo {
 	name       string
 	size       int
 	is_signed  bool
+	has_eq     bool // user `==` method
 	fields     []FieldInfo
 	variants   []EnumVariantInfo
 	elem       &TypeInfo

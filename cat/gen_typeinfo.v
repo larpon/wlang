@@ -14,7 +14,8 @@ mut:
 	size       int
 	align      int
 	signed     bool
-	length     int // fixed array length
+	has_eq     bool // `true`: type has user `==` method defined
+	length     int  // fixed array length
 	fields     []TInfoField
 	variants   []TInfoVariant
 	attributes []string // `@[...]` attributes
@@ -192,6 +193,7 @@ fn (c &Cat) typeinfo_from_decl(code_ast &ast.AST, stmt_id ast.StmtId, visited []
 				kind:       if stmt.is_union { 'union' } else { 'struct' }
 				name:       stmt.ident
 				align:      1
+				has_eq:     c.user_op_idents[stmt.ident]['==']
 				attributes: stmt.attributes.collect_idents()
 			}
 			mut offset := 0
@@ -432,6 +434,11 @@ fn (mut c Cat) typeinfo_init_expr(mut code_ast ast.AST, ti TInfo, pos w.Pos) ast
 		kind:  .bool
 		value: '${ti.signed}'
 	}), pos)
+	fields << typeinfo_kv(mut code_ast, 'has_eq', code_ast.make_expr(ast.BasicLitExpr{
+		pos:   pos
+		kind:  .bool
+		value: '${ti.has_eq}'
+	}), pos)
 	fields << typeinfo_kv(mut code_ast, 'length', code_ast.make_expr(ast.BasicLitExpr{
 		pos:   pos
 		kind:  .integer
@@ -515,6 +522,11 @@ fn subst_values_for_field(f TInfoField) []SubstValue {
 			path:  ['type', 'is_signed']
 			kind:  .bool
 			value: '${f.info.signed}'
+		},
+		SubstValue{
+			path:  ['type', 'has_eq']
+			kind:  .bool
+			value: '${f.info.has_eq}'
 		},
 		SubstValue{
 			path:    ['type', 'kind']

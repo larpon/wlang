@@ -123,6 +123,7 @@ mut:
 	defer_counter          int                    // counter to avoid collisions with the temp vars written in `defer` desugaring
 	in_allocator_bootstrap bool                   // inside a `@[w_allocator_bootstrap]` fn body (heap desugar)
 	cmp_rewritten          bool                   // a comparison was rewritten
+	cmp_user_ops_only      bool                   // `true` if inside the `cmp` module and rewrite only user operator methods
 }
 
 fn (mut c Cat) push_comptime_state() {
@@ -270,6 +271,8 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 	}
 
 	if config.stages.has(.comptime) {
+		// `$typeof(T).has_eq` in comptime
+		c.collect_user_op_methods(code_ast)
 		c.comptime(mut code_ast)!
 		if code_ast.has_errors() {
 			return

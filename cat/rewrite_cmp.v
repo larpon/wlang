@@ -81,7 +81,8 @@ fn (mut c Cat) rewrite_cmp_stmts(mut code_ast ast.AST, mut body []ast.StmtId, sc
 			}
 			ast.BlockStmt {
 				mut inner := stmt.body.clone()
-				c.rewrite_cmp_stmts(mut code_ast, mut inner, stmt.scope_id)
+				inner_scope := if stmt.is_scoped { stmt.scope_id } else { scope_id }
+				c.rewrite_cmp_stmts(mut code_ast, mut inner, inner_scope)
 				code_ast.set_stmt(stmt_id, ast.BlockStmt{
 					...stmt
 					body: inner
@@ -218,14 +219,8 @@ fn (mut c Cat) rewrite_cmp_infix(mut code_ast ast.AST, expr_id ast.ExprId, expr 
 	}
 	op := expr.operator.lexeme
 	pos := expr.pos
-	if resolved is types.Union {
-		c.error_type(mut code_ast, '`${op}` is not defined for unions, define `fn (a &${resolved.ident()}) ${op} (b &${resolved.ident()}) bool`',
-			pos: pos
-		)
-		return
-	}
-	if resolved !is types.Struct && resolved !is types.Array && resolved !is types.FixedArray
-		&& resolved !is types.Map {
+	if resolved !is types.Struct && resolved !is types.Union && resolved !is types.Array
+		&& resolved !is types.FixedArray && resolved !is types.Map {
 		return
 	}
 	if rt := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.right)) {
@@ -273,6 +268,16 @@ fn (mut c Cat) rewrite_cmp_infix(mut code_ast ast.AST, expr_id ast.ExprId, expr 
 			scope_id:             scope_id
 			is_receiver_injected: true
 		})
+		return
+	}
+	if c.rewrite.cmp_user_ops_only {
+		// inside the `cmp` module
+		return
+	}
+	if resolved is types.Union {
+		c.error_type(mut code_ast, '`${op}` is not defined for unions, define `fn (a &${resolved.ident()}) ${op} (b &${resolved.ident()}) bool`',
+			pos: pos
+		)
 		return
 	}
 	if op !in ['==', '!=']! {

@@ -1,0 +1,4 @@
+error_in_array_of_unions.w:9:19: error: `in` on an array of unions needs `fn (a &Mix) == (b &Mix) bool`
+}
+  assert Mix{i: 1} in a
+                   ~~
