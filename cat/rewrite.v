@@ -632,32 +632,13 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 						new_body << extra_stmts
 					}
 				} else if elem_type := c.array_ptr_return_elem_type(code_ast, expr) {
-					// Desugar `x := arr.pop()` to `__ptr := arr.pop(); x := &&__ptr`
-					pos := stmt.pos
-					scope_id := stmt.scope_id
-					tmp_ident := '${c_tmp_arr_deref_prefix}${c.rewrite.desugar_counter}'
-					c.rewrite.desugar_counter++
-					mut pop_value := stmt.value
-					if wt := elem_type.native_scalar_wtype() {
-						pop_value = ast_cast(mut code_ast, types.Type(types.primitive(wt)).with_refs(1),
-							stmt.value, pos)
-					} else {
-						// `arr.pop()` hands back `&void`, so it need typing before deref
-						pop_value = ast_cast(mut code_ast, elem_type.ref(), stmt.value,
-							pos)
-					}
-					new_body << ast_decl(mut code_ast, tmp_ident, pop_value, scope_id,
-						pos)
-					// Register temporary as reference to the element so deref below knows what it is
-					c.upsert_var(scope_id, tmp_ident, elem_type.ref()) or {
-						c.error_type(mut code_ast, err.msg(), pos: pos)
-					}
-					deref := ast_deref(mut code_ast, tmp_ident, scope_id, pos)
+					new_body << c.extract_array_pop(mut code_ast, stmt.value, elem_type,
+						stmt.scope_id)
 					// Register the result variable with the array's element type.
-					c.upsert_var(scope_id, stmt.ident, elem_type) or {
-						c.error_type(mut code_ast, err.msg(), pos: pos)
+					c.upsert_var(stmt.scope_id, stmt.ident, elem_type) or {
+						c.error_type(mut code_ast, err.msg(), pos: stmt.pos)
 					}
-					new_body << ast_decl(mut code_ast, stmt.ident, deref, scope_id, pos)
+					new_body << stmt_id
 				} else {
 					// Catches ArrayInitExprs nested inside non-trivial decl values,
 					// e.g. `a := [[1,1,1]][0][0]` or `x := foo([1,2,3])`.
@@ -842,29 +823,9 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 				if stmt.expr != ast.c_nothing {
 					rexpr := code_ast.expr(stmt.expr)
 					if elem_type := c.array_ptr_return_elem_type(code_ast, rexpr) {
-						// `return arr.pop()` returns a pointer to an element. Desugar to `__ptr := arr.pop(); return &&__ptr`
-						pos := stmt.pos
-						scope_id := code_ast.scope_id
-						tmp_ident := '${c_tmp_arr_deref_prefix}${c.rewrite.desugar_counter}'
-						c.rewrite.desugar_counter++
-						mut pop_value := stmt.expr
-						if wt := elem_type.native_scalar_wtype() {
-							pop_value = ast_cast(mut code_ast, types.Type(types.primitive(wt)).with_refs(1),
-								stmt.expr, pos)
-						} else {
-							pop_value = ast_cast(mut code_ast, elem_type.ref(), stmt.expr,
-								pos)
-						}
-						new_body << ast_decl(mut code_ast, tmp_ident, pop_value, scope_id,
-							pos)
-						c.upsert_var(scope_id, tmp_ident, elem_type.ref()) or {
-							c.error_type(mut code_ast, err.msg(), pos: pos)
-						}
-						deref := ast_deref(mut code_ast, tmp_ident, scope_id, pos)
-						code_ast.set_stmt(stmt_id, ast.ReturnStmt{
-							pos:  stmt.pos
-							expr: deref
-						})
+						// `return arr.pop()`, ... pop used as value
+						new_body << c.extract_array_pop(mut code_ast, stmt.expr, elem_type,
+							code_ast.scope_id)
 						new_body << stmt_id
 						continue
 					}
@@ -989,6 +950,43 @@ fn (c &Cat) array_ptr_return_elem_type(code_ast ast.AST, expr ast.Expr) ?types.T
 	return none
 }
 
+// extract_array_pop extracts desugar AST code from an `arr.pop()` call at `call_id`.
+// returned statements can take several different forms:
+// `__ptr := &T(arr.pop())`
+// `__val := &&__ptr`
+fn (mut c Cat) extract_array_pop(mut code_ast ast.AST, call_id ast.ExprId, elem_type types.Type, scope_id string) []ast.StmtId {
+	call := code_ast.expr(call_id)
+	pos := call.pos_bug()
+	ptr_ident := '${c_tmp_arr_deref_prefix}${c.rewrite.desugar_counter}'
+	c.rewrite.desugar_counter++
+	val_ident := '${c_tmp_arr_deref_prefix}${c.rewrite.desugar_counter}'
+	c.rewrite.desugar_counter++
+	ptr_type := if wt := elem_type.native_scalar_wtype() {
+		types.Type(types.primitive(wt)).with_refs(1)
+	} else {
+		elem_type.ref()
+	}
+
+	moved := code_ast.make_expr(call)
+	pop_value := ast_cast(mut code_ast, ptr_type, moved, pos)
+	mut stmts := [ast_decl(mut code_ast, ptr_ident, pop_value, scope_id, pos)]
+
+	c.upsert_var(scope_id, ptr_ident, elem_type.ref()) or {
+		c.error_type(mut code_ast, err.msg(), pos: pos)
+	}
+	deref := ast_deref(mut code_ast, ptr_ident, scope_id, pos)
+	stmts << ast_decl(mut code_ast, val_ident, deref, scope_id, pos)
+	c.upsert_var(scope_id, val_ident, elem_type) or {
+		c.error_type(mut code_ast, err.msg(), pos: pos)
+	}
+	code_ast.set_expr(call_id, ast.IdentExpr{
+		pos:      pos
+		value:    val_ident
+		scope_id: scope_id
+	})
+	return stmts
+}
+
 // extract_array_inits_from_expr walks `expr_id` and rewrites every `[...]` array literal.
 // TODO: make it easier to visualize the rewritten AST stages more easily...
 fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.ExprId, scope_id string, elem_size int) []ast.StmtId {
@@ -1040,6 +1038,10 @@ fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.E
 						body: nested
 					})
 				}
+			}
+			// `b.h = arr.pop()`, `println(arr.pop())`, ... pop used as value
+			if elem_type := c.array_ptr_return_elem_type(code_ast, expr) {
+				stmts << c.extract_array_pop(mut code_ast, expr_id, elem_type, scope_id)
 			}
 		}
 		ast.InfixExpr {

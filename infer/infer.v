@@ -333,7 +333,7 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 									}
 								}
 							}
-							if t := array_method_returns_receiver(callee.ident, recv_type) {
+							if t := array_method_return_type(callee.ident, recv_type) {
 								return t
 							}
 						}
@@ -361,7 +361,7 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 					return error('(${@FILE_LINE}) cannot infer receiver type for method ".${callee.ident}": ${err.msg()}')
 				}
 				recv_type := c.resolve_type(recv_type_raw, key)
-				if t := array_method_returns_receiver(callee.ident, recv_type) {
+				if t := array_method_return_type(callee.ident, recv_type) {
 					return t
 				}
 				if recv_scope_id := c.facts.scope_id_of(recv_type, key) {
@@ -545,11 +545,16 @@ fn (c &Infer) builtin_field_type(type_ident string, ident string, key ScopeKey) 
 	return none
 }
 
-// array_method_returns_receiver returns `recv` if builtin `array` method `ident` give receiver's *own* array type.
-// So `x := arr.clone()` is `[]T` and not e.g. the builtin `array` struct...
-fn array_method_returns_receiver(ident string, recv types.Type) ?types.Type {
-	if ident == w.c_builtin_array_method_clone && recv is types.Array {
+// array_method_return_type returns the return type of builtin `array` method `ident`.
+fn array_method_return_type(ident string, recv types.Type) ?types.Type {
+	if recv !is types.Array {
+		return none
+	}
+	if ident == w.c_builtin_array_method_clone {
 		return recv
+	}
+	if ident == w.c_builtin_array_method_pop {
+		return (recv as types.Array).value_type
 	}
 	return none
 }
