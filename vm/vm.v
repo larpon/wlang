@@ -112,6 +112,16 @@ fn (v &VM) frame_data_addr(frame &Frame, offset u32) u64 {
 	return u64(v.data) + u64(frame.dbp) + u64(offset)
 }
 
+fn ordering_lexeme(op_code bc.OpCode) string {
+	return match op_code {
+		.lt { '<' }
+		.le { '<=' }
+		.gt { '>' }
+		.ge { '>=' }
+		else { panic('(${@FILE_LINE}) "${op_code}" is not an ordering OpCode') }
+	}
+}
+
 // load_value reads the value of type `type_id` at `addr`.
 fn (v &VM) load_value(addr u64, type_id u16) bc.Value {
 	return v.memory().load_value(addr, type_id)
@@ -964,34 +974,27 @@ pub fn (mut v VM) execute() !Result {
 				}
 				v.stack_push(result)
 			}
-			.lt {
+			.lt, .le, .gt, .ge {
 				b := v.stack_pop()
 				a := v.stack_pop()
+				lexeme := ordering_lexeme(instruction)
 				if !a.is_comparable_number() || !b.is_comparable_number() {
 					// TODO: figure out if we should allow different types?
-					v.runtime_error('(${@FILE_LINE}) operands must both be numbers, got "${a.type_name()} < ${b.type_name()}"')
+					v.runtime_error('(${@FILE_LINE}) operands must both be numbers, got "${a.type_name()} ${lexeme} ${b.type_name()}"')
 					return .runtime_error
 					// v.stack_push(Value(false))
 				} else {
-					$if debug_execution ? {
-						eprintln('${v.instruction_header(frame, instruction)} stack << ${a.lt(b).debug()} (${a.debug()} < ${b.debug()})')
+					result := match instruction {
+						.lt { a.lt(b) }
+						.le { a.le(b) }
+						.gt { a.gt(b) }
+						.ge { a.ge(b) }
+						else { panic('(${@FILE_LINE}) unexpected ordering OpCode "${instruction}"') }
 					}
-					v.stack_push(a.lt(b))
-				}
-			}
-			.gt {
-				b := v.stack_pop()
-				a := v.stack_pop()
-				if !a.is_comparable_number() || !b.is_comparable_number() {
-					// TODO: figure out if we should allow different types?
-					v.runtime_error('(${@FILE_LINE}) operands must both be numbers, got "${a.type_name()} > ${b.type_name()}"')
-					return .runtime_error
-					// v.stack_push(Value(false))
-				} else {
 					$if debug_execution ? {
-						eprintln('${v.instruction_header(frame, instruction)} stack << ${a.gt(b).debug()} (${a.debug()} > ${b.debug()})')
+						eprintln('${v.instruction_header(frame, instruction)} stack << ${result.debug()} (${a.debug()} ${lexeme} ${b.debug()})')
 					}
-					v.stack_push(a.gt(b))
+					v.stack_push(result)
 				}
 			}
 			.pop {
@@ -1498,8 +1501,8 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			target := unsafe { w.Type(chunk.code[offset + 1]) }
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> ${target}')
 		}
-		.nil, .assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .bit_and, .bit_or,
-		.bit_xor, .bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true, .false, .pop,
+		.nil, .assert, .eq, .gt, .lt, .le, .ge, .add, .subtract, .multiply, .divide, .bit_and,
+		.bit_or, .bit_xor, .bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true, .false, .pop,
 		.current_closure {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 			// return offset + 1

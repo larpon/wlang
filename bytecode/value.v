@@ -938,7 +938,7 @@ pub fn (v Value) is_signed_negative() bool {
 }
 
 // numeric_cmp returns `-1`, `0` or `1`.
-// NOTE: NaN is unordered and reported as `0`.
+// NOTE: NaN is reported as `0`
 pub fn numeric_cmp(l Value, r Value) int {
 	if l.is_float() || r.is_float() {
 		lf := numeric_to_f64(l)
@@ -1126,12 +1126,47 @@ pub fn (l Value) ushr(r Value) Value {
 	return narrow_u(l.type, (numeric_to_u64(l) & mask) >> numeric_to_u64(r))
 }
 
+// is_unordered returns `true` if `l` or `r` is a float NaN.
+@[inline]
+fn is_unordered(l Value, r Value) bool {
+	if !l.is_float() && !r.is_float() {
+		return false
+	}
+	lf := numeric_to_f64(l)
+	rf := numeric_to_f64(r)
+	return lf != lf || rf != rf
+}
+
+// lt returns `l < r`.
 pub fn (l Value) lt(r Value) Value {
+	if is_unordered(l, r) {
+		return value_of(false)
+	}
 	return value_of(numeric_cmp(l, r) < 0)
 }
 
+// gt returns `l > r`.
 pub fn (l Value) gt(r Value) Value {
+	if is_unordered(l, r) {
+		return value_of(false)
+	}
 	return value_of(numeric_cmp(l, r) > 0)
+}
+
+// le returns `l <= r`.
+pub fn (l Value) le(r Value) Value {
+	if is_unordered(l, r) {
+		return value_of(false)
+	}
+	return value_of(numeric_cmp(l, r) <= 0)
+}
+
+// ge returns `l >= r`.
+pub fn (l Value) ge(r Value) Value {
+	if is_unordered(l, r) {
+		return value_of(false)
+	}
+	return value_of(numeric_cmp(l, r) >= 0)
 }
 
 // arg_as_int returns the element at `index` cast to `int`.

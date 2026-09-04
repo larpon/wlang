@@ -22,7 +22,9 @@ pub enum OpCode as u8 {
 	false
 	eq
 	gt
+	ge
 	lt
+	le
 	add
 	subtract
 	multiply
@@ -161,9 +163,9 @@ pub fn Chunk.instruction_size(op_code OpCode) int {
 pub fn Chunk.instruction_operands(op_code OpCode) int {
 	return match op_code {
 		.nil, .return, .return_value, .return_err, .return_none, .return_propagate, .clear_opt_res,
-		.assert, .eq, .gt, .lt, .add, .subtract, .multiply, .divide, .bit_and, .bit_or, .bit_xor,
-		.bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true, .false, .pop, .current_closure,
-		.get_context, .context_init_end, .builtin_end, .sret_addr, .dup {
+		.assert, .eq, .gt, .lt, .le, .ge, .add, .subtract, .multiply, .divide, .bit_and, .bit_or,
+		.bit_xor, .bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true, .false, .pop,
+		.current_closure, .get_context, .context_init_end, .builtin_end, .sret_addr, .dup {
 			0
 		}
 		.get_free, .print, .reinterpret {

@@ -1008,17 +1008,13 @@ pub fn (mut c Compiler) operator(tok Token) {
 			c.emit_op(.lt)
 		}
 		.le {
-			// TODO: can be optimized by having only 1 op for this
-			c.emit_op(.gt)
-			c.emit_op(.not)
+			c.emit_op(.le)
 		}
 		.gt {
 			c.emit_op(.gt)
 		}
 		.ge {
-			// TODO: can be optimized by having only 1 op for this
-			c.emit_op(.lt)
-			c.emit_op(.not)
+			c.emit_op(.ge)
 		}
 		.not {
 			c.emit_op(.not)
