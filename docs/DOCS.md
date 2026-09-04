@@ -376,7 +376,7 @@ d := 1e-3
 ### Strings
 
 A string is a sequence of bytes. String literals use single or double quotes. Both support escape
-sequences (`\n`, `\t`, `\r`, `\\`, `\"`, `\'`, `\0`), the ESC byte shorthand `\e` (0x1b), and
+sequences (`\n`, `\t`, `\r`, `\v`, `\f`, `\\`, `\"`, `\'`, `\0`), the ESC byte shorthand `\e` (0x1b), and
 hex byte escapes `\xHH` (1-2 hex digits, e.g. `\x1b`).
 
 ```w
