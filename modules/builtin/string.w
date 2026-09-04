@@ -457,6 +457,45 @@ pub fn (s string) count(substr string) int {
 	return n
 }
 
+// replace returns a copy of `s` where every occurrence of `rep` is replaced with `with`.
+pub fn (s string) replace(rep string, with string, a mem.Allocator) string {
+	if s.len == 0 || rep.len == 0 || rep.len > s.len || !s.contains(rep) {
+		return s.clone(a)
+	}
+	alloc :: __pick_allocator(a, context.@allocator)
+	occ :: s.count(rep)
+	sn :: int(s.len)
+	pn :: int(rep.len)
+	wn :: int(with.len)
+	new_len :: sn + occ * (wn - pn)
+	buf := alloc.alloc(u64(new_len + 1))
+	i := 0
+	o := 0
+	for i < sn {
+		hit := false
+		if i <= sn - pn {
+			j := 0
+			for j < pn && s.str[i + j] == rep.str[j] {
+				j = j + 1
+			}
+			hit = j == pn
+		}
+		if hit {
+			if wn > 0 {
+				mem.memcpy(buf + o, with.str, isize(wn))
+			}
+			o = o + wn
+			i = i + pn
+		} else {
+			buf[o] = s.str[i]
+			o = o + 1
+			i = i + 1
+		}
+	}
+	buf[new_len] = 0
+	return string{str: buf, len: u32(new_len)}
+}
+
 // trim_space returns a copy of `s` with all leading and trailing white space removed.
 pub fn (s string) trim_space(a mem.Allocator) string {
 	return s.trim(' \n\t\v\f\r', a)
