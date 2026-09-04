@@ -324,6 +324,11 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 			if code_ast.has_errors() {
 				return
 			}
+			// TODO: FFS fix this cat-and-mouse chase crap at some point (`cmp.eq` can be emitted in baking before here ...)
+			c.bake_poly_calls(mut code_ast)!
+			if code_ast.has_errors() {
+				return
+			}
 		}
 		c.check_symbol_access(mut code_ast)
 		if code_ast.has_errors() {

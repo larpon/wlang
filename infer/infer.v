@@ -216,7 +216,11 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 			left_type := c.infer_type_from_expr(code_ast, key, left) or {
 				return error('(${@FILE_LINE}) MemberExpr: could not infer type of left side: ${err.msg()}')
 			}
-			resolved := c.facts.resolve_type(left_type, key, alias: true)
+			mut resolved0 := c.facts.resolve_type(left_type, key, alias: true)
+			if resolved0 is types.Deferred {
+				resolved0 = c.facts.resolve_type(c.resolve_type(resolved0, key), key, alias: true)
+			}
+			resolved := resolved0
 			match resolved {
 				types.Struct {
 					if resolved.has_field(expr.ident) {

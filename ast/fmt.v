@@ -409,7 +409,7 @@ fn (f &Fmt) is_call_args_single_source_line(start int) bool {
 	return false
 }
 
-fn (mut f Fmt) call_named_args_multiline(a &AST, e CallExpr, kv UnionOrStructInitExpr) string {
+fn (mut f Fmt) call_named_args_multiline(a &AST, e CallExpr, kv UnionOrStructInitExpr, targs string) string {
 	col := f.col
 	field_indent := c_indent.repeat(f.indent + 1)
 	mut keys := []string{cap: kv.fields.len}
@@ -424,7 +424,7 @@ fn (mut f Fmt) call_named_args_multiline(a &AST, e CallExpr, kv UnionOrStructIni
 	}
 	mut sb := strings.new_builder(64)
 	defer { unsafe { sb.free() } }
-	sb.write_string('${f.expr(a, e.callee)}(')
+	sb.write_string('${f.expr(a, e.callee)}${targs}(')
 	prev_inline := f.force_inline
 	f.force_inline = true
 	for i in 0 .. e.args.len - 1 {
@@ -1408,6 +1408,14 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			}
 		}
 		CallExpr {
+			mut targs := ''
+			if e.poly_args.len > 0 {
+				mut tparts := []string{cap: e.poly_args.len}
+				for ta in e.poly_args {
+					tparts << f.type(a, ta)
+				}
+				targs = '.<${tparts.join(', ')}>'
+			}
 			// keep named args per line if the source also does
 			mut named_multiline := ''
 			if !f.force_inline && e.args.len > 0 {
@@ -1415,7 +1423,7 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				if last is UnionOrStructInitExpr
 					&& last.type_ident == w.c_deferred_struct_type_ident
 					&& !f.is_call_args_single_source_line(last.pos.index) {
-					named_multiline = f.call_named_args_multiline(a, e, last)
+					named_multiline = f.call_named_args_multiline(a, e, last, targs)
 				}
 			}
 			mut argsb := strings.new_builder(64)
@@ -1441,14 +1449,6 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				'!'
 			} else {
 				''
-			}
-			mut targs := ''
-			if e.poly_args.len > 0 {
-				mut tparts := []string{cap: e.poly_args.len}
-				for ta in e.poly_args {
-					tparts << f.type(a, ta)
-				}
-				targs = '.<${tparts.join(', ')}>'
 			}
 			spawn_str := if e.is_spawn { '${w.Keyword.spawn} ' } else { '' }
 			if named_multiline != '' {

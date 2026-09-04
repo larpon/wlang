@@ -1714,7 +1714,7 @@ fn (c &Cat) resolve_call_fn_type(code_ast &ast.AST, call ast.CallExpr) ?types.Fn
 					return ft
 				}
 			}
-			return none
+			return c.find_poly_template_fn_type(callee.value, key)
 		}
 		ast.MemberExpr {
 			left := code_ast.expr(callee.left)
@@ -1731,7 +1731,7 @@ fn (c &Cat) resolve_call_fn_type(code_ast &ast.AST, call ast.CallExpr) ?types.Fn
 						return ft
 					}
 				}
-				return none
+				return c.find_poly_template_fn_type(callee.ident, ScopeKey.from_id(mod_scope_id))
 			}
 			// `resolve_access` may already have resolved the method (skip inferring again the receiver)
 			if access := c.facts.access_table.access_of(code_ast.scope_id, call.callee) {
@@ -1759,6 +1759,54 @@ fn (c &Cat) resolve_call_fn_type(code_ast &ast.AST, call ast.CallExpr) ?types.Fn
 		else {
 			return none
 		}
+	}
+}
+
+// find_poly_template_fn_type returns `ident` signature as `FnType` of `$T` fn template.
+fn (c &Cat) find_poly_template_fn_type(ident string, key ScopeKey) ?types.FnType {
+	mut k := key
+	for {
+		probe := '${k.id()}.${ident}'
+		if tmpl := c.poly_templates[probe] {
+			return c.poly_template_fn_type(tmpl)
+		}
+		if k.components() == 0 {
+			break
+		}
+		k.pop()
+	}
+	return none
+}
+
+// poly_template_fn_type returns the `FnType` of `tmpl`'s fn declaration signature.
+fn (c &Cat) poly_template_fn_type(tmpl PolyTemplate) ?types.FnType {
+	decl_any := tmpl.src.stmt(tmpl.decl_id)
+	if decl_any !is ast.DeclStmt {
+		return none
+	}
+	decl := decl_any as ast.DeclStmt
+	fn_any := tmpl.src.expr(decl.value)
+	if fn_any !is ast.FnExpr {
+		return none
+	}
+	fn_e := fn_any as ast.FnExpr
+	mut params := fn_e.params.type()
+	for i, p in params {
+		pt := p.type
+		if pt is types.Deferred && pt.poly_args.len == 0 && !pt.qualified {
+			params[i] = types.Parameter{
+				...p
+				type: types.Type(types.TRef{
+					scope_id: pt.scope_id
+					ident:    pt.ident
+					refs:     pt.refs
+				})
+			}
+		}
+	}
+	return types.FnType{
+		params:      params
+		return_type: fn_e.return_type
 	}
 }
 

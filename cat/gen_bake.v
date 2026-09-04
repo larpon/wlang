@@ -1209,6 +1209,13 @@ fn (mut c Cat) bake_subst_expr(mut code_ast ast.AST, expr_id ast.ExprId, binding
 		ast.UnionOrStructInitExpr {
 			mut e := expr
 			e.origin_scope_id = bake_subst_scope_id(e.origin_scope_id, old_prefix, new_prefix)
+			if e.poly_args.len > 0 {
+				mut pargs := []types.Type{cap: e.poly_args.len}
+				for pa in e.poly_args {
+					pargs << bake_subst_type(pa, bindings)
+				}
+				e.poly_args = pargs
+			}
 			if bound := bindings[e.type_ident] {
 				e.type_ident = bound.ident(ptr: false)
 				if bound is types.TRef {
