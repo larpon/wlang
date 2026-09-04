@@ -1056,7 +1056,7 @@ fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.E
 			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.right, scope_id,
 				elem_size)
 		}
-		ast.GroupExpr {
+		ast.GroupExpr, ast.CastExpr {
 			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.expr, scope_id,
 				elem_size)
 		}
