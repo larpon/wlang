@@ -483,6 +483,28 @@ pub fn (s string) trim_string_right(suffix string, a mem.Allocator) string {
 	return s.clone(a)
 }
 
+// is_int returns `true` if `s` is an integer value like `42` or `-123`.
+pub fn (s string) is_int() bool {
+	if s.len == 0 {
+		return false
+	}
+	i := 0
+	c :: s.str[0]
+	if c == `-` || c == `+` {
+		if int(s.len) == 1 {
+			return false
+		}
+		i = 1
+	}
+	for i < int(s.len) {
+		if s.str[i] < `0` || s.str[i] > `9` {
+			return false
+		}
+		i = i + 1
+	}
+	return true
+}
+
 // clone returns a heap copy of `s`.
 pub fn (s string) clone(a mem.Allocator) string {
 	n := int(s.len)
