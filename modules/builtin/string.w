@@ -433,6 +433,30 @@ pub fn (s string) trim_right(cutset string, a mem.Allocator) string {
 	return s.trim_runes(cutset, TrimMode.trim_right, a)
 }
 
+// count returns the number of (non overlapping) occurrences of `substr` in `s`.
+pub fn (s string) count(substr string) int {
+	if s.len == 0 || substr.len == 0 || substr.len > s.len {
+		return 0
+	}
+	sn :: int(s.len)
+	pn :: int(substr.len)
+	n := 0
+	i := 0
+	for i <= sn - pn {
+		j := 0
+		for j < pn && s.str[i + j] == substr.str[j] {
+			j = j + 1
+		}
+		if j == pn {
+			n = n + 1
+			i = i + pn
+		} else {
+			i = i + 1
+		}
+	}
+	return n
+}
+
 // clone returns a heap copy of `s`.
 pub fn (s string) clone(a mem.Allocator) string {
 	n := int(s.len)
