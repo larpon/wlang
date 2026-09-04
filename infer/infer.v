@@ -574,14 +574,23 @@ fn (c &Infer) infer_index_expr(code_ast &ast.AST, key ScopeKey, expr ast.IndexEx
 		return resolved.value_type
 	}
 	if resolved.is_ref() {
-		inner := resolved.with_refs(0).unwrap_alias()
-		if inner is types.FixedArray {
-			return inner.value_type
+		pointee := resolved.with_refs(resolved.refs() - 1)
+		unwrapped := pointee.unwrap_alias()
+		if pointee.refs() == 0 {
+			if unwrapped is types.FixedArray {
+				return unwrapped.value_type
+			}
+			if unwrapped is types.Array {
+				return unwrapped.value_type
+			}
+			if unwrapped is types.Void {
+				return types.Type(types.primitive(.u8))
+			}
+			if unwrapped is types.Primitive && unwrapped.type !in w.c_typed_primitives {
+				return types.Type(types.primitive(.u8))
+			}
 		}
-		if inner is types.Primitive && inner.type in w.c_typed_primitives {
-			return types.Type(types.primitive(inner.type))
-		}
-		return types.Type(types.primitive(.u8))
+		return pointee
 	}
 	if resolved is types.String {
 		// `str[i]` reads a single byte.
