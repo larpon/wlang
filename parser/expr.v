@@ -1901,6 +1901,10 @@ pub fn (mut p Parser) map_init_expr() ast.ExprId {
 					}
 					continue
 				}
+				// entries may omit comma (like struct init fields)
+				if p.cur().kind != .rcbr && p.cur().pos().line > p.prev().pos().line {
+					continue
+				}
 				break
 			}
 		} else {
