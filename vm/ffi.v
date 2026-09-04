@@ -495,7 +495,13 @@ fn (mut f FFI) gen_ffi_arg(ffi_fn bc.FFISymbol, args []bc.Value, offset int, ff_
 }
 
 fn unsupported_ffi_var_type(ffi_sym bc.FFISymbol) IError {
-	return error('(${@FILE_LINE}) FFI variable "${ffi_sym.name}": only pointer and primitive types are supported, got "${ffi_sym.type.ident()}"')
+	return error('(${@FILE_LINE}) FFI variable "${ffi_sym.name}": only pointer, primitive and C value types are supported, got "${ffi_sym.type.ident()}"')
+}
+
+fn is_ffi_var_c_value(type types.Type) bool {
+	unwrapped := type.unwrap_alias()
+	return unwrapped is types.Struct || unwrapped is types.Union || unwrapped is types.FixedArray
+		|| unwrapped is types.Enum || unwrapped is types.Rune
 }
 
 // NOTE: never cache the returned pointer for thread-local accessors it differs per thread.
@@ -515,6 +521,7 @@ fn (mut f FFI) resolve_getter_addr(ffi_sym bc.FFISymbol) !voidptr {
 	return result
 }
 
+// read_var returns the value of the `$foreign` variable `ffi_sym`.
 pub fn (mut f FFI) read_var(m &Memory, ffi_sym bc.FFISymbol) !bc.Value {
 	mut memory := unsafe { m }
 	if ffi_sym.foreign.is_getter {
@@ -531,10 +538,15 @@ pub fn (mut f FFI) read_var(m &Memory, ffi_sym bc.FFISymbol) !bc.Value {
 	if ffi_sym.type is types.Primitive {
 		return bc.read_native_primitive(addr, (ffi_sym.type as types.Primitive).type)
 	}
+	if is_ffi_var_c_value(ffi_sym.type) {
+		return memory.load_value(u64(addr), memory.rt_types.register_type(ffi_sym.type))
+	}
 	return unsupported_ffi_var_type(ffi_sym)
 }
 
-pub fn (mut f FFI) write_var(ffi_sym bc.FFISymbol, val bc.Value) ! {
+// write_var writes `val` to the `$foreign` variable `ffi_sym`.
+pub fn (mut f FFI) write_var(m &Memory, ffi_sym bc.FFISymbol, val bc.Value) ! {
+	mut memory := unsafe { m }
 	if ffi_sym.foreign.is_getter {
 		addr := f.resolve_getter_addr(ffi_sym)!
 		if ffi_sym.type is types.Primitive {
@@ -555,6 +567,14 @@ pub fn (mut f FFI) write_var(ffi_sym bc.FFISymbol, val bc.Value) ! {
 	}
 	if ffi_sym.type is types.Primitive {
 		bc.write_native_primitive(addr, (ffi_sym.type as types.Primitive).type, val)
+		return
+	}
+	if is_ffi_var_c_value(ffi_sym.type) {
+		type_id := memory.rt_types.register_type(ffi_sym.type)
+		if memory.rt_types.get(type_id).kind.is_aggregate() && val.type !in [.agg, .nil] {
+			return error('(${@FILE_LINE}) FFI variable "${ffi_sym.name}": expected an aggregate value of "${ffi_sym.type.ident()}" for write, got ${val.type_name()}')
+		}
+		memory.store_value(u64(addr), type_id, val)
 		return
 	}
 	return unsupported_ffi_var_type(ffi_sym)

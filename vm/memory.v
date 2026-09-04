@@ -184,6 +184,79 @@ pub fn (m &Memory) alloc_cstring(s string) bc.Value {
 	return bc.Value.pointer(addr, memory.u8_ptr_type_id())
 }
 
+// load_value reads the value of type `type_id` at `addr`.
+pub fn (m &Memory) load_value(addr u64, type_id u16) bc.Value {
+	rt := m.rt_types.get(type_id)
+	if rt.kind.is_aggregate() {
+		return bc.Value.aggregate(addr, type_id)
+	}
+	return match rt.kind {
+		.ptr {
+			bc.Value.pointer(unsafe { *(&u64(voidptr(addr))) }, type_id)
+		}
+		.rune {
+			bc.value_of(rune(unsafe { *(&u32(voidptr(addr))) }))
+		}
+		.prim, .enum {
+			mut out := bc.read_native_primitive(voidptr(addr), rt.prim)
+			out.type_id = type_id
+			out
+		}
+		.nil, .void, .none {
+			bc.c_nil_value
+		}
+		.fn {
+			ref := unsafe { *(&u64(voidptr(addr))) }
+			if ref == 0 {
+				bc.c_nil_value
+			} else {
+				bc.Value.code_object(.closure, voidptr(ref))
+			}
+		}
+		else {
+			panic('(${@FILE_LINE}) can not load a "${rt.kind}" (${rt.ident}) value')
+		}
+	}
+}
+
+// store_value writes `value` of type `type_id` at `addr`.
+pub fn (m &Memory) store_value(addr u64, type_id u16, value bc.Value) {
+	rt := m.rt_types.get(type_id)
+	if rt.kind.is_aggregate() {
+		if value.type == .nil {
+			unsafe { vmemset(voidptr(addr), 0, int(rt.size)) }
+			return
+		}
+		if value.type == .ptr {
+			panic('(${@FILE_LINE}) storing the pointer ${value.debug()} into a "${rt.ident}" (${rt.size} bytes): a pointer is not an aggregate value, this is a compiler bug')
+		}
+		if value.type !in [.agg, .ptr] {
+			panic('(${@FILE_LINE}) storing ${value.debug()} into a "${rt.ident}" (${rt.size} bytes): an aggregate is stored from its address, this is a compiler bug')
+		}
+		copy_aggregate(addr, value.addr(), rt.size)
+		return
+	}
+	match rt.kind {
+		.ptr, .fn {
+			unsafe {
+				*(&u64(voidptr(addr))) = value.addr()
+			}
+		}
+		.rune {
+			unsafe {
+				*(&u32(voidptr(addr))) = u32(value.as_rune())
+			}
+		}
+		.prim, .enum {
+			bc.write_native_primitive(voidptr(addr), rt.prim, value)
+		}
+		.nil, .void, .none {}
+		else {
+			panic('(${@FILE_LINE}) can not store a "${rt.kind}" (${rt.ident}) value')
+		}
+	}
+}
+
 // copy_aggregate copies `size` bytes from `src` to `dst`.
 @[inline]
 pub fn copy_aggregate(dst u64, src u64, size u32) {
