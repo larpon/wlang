@@ -13,6 +13,7 @@ const c_tmp = os.join_path(os.temp_dir(), 'w_c_vs_vm_test')
 const c_walker_dirs = [
 	os.join_path(c_project_root, 'tests'),
 	os.join_path(c_project_root, 'examples'),
+	os.join_path(c_project_root, 'modules', 'flag', 'tests'),
 ]
 
 // TODO: bring this list down...
@@ -35,6 +36,8 @@ const c_w_c_vs_vm_ignore_file = [
 	// Need `-d iters=<n>` to run, see `tests/leak/`
 	'tests/leak/leak_addr_of_locals.w',
 	'tests/leak/leak_context_in_calls.w',
+	'modules/flag/tests/flag_to_relaxed_test.w',
+	'modules/flag/tests/flag_to_tail_test.w',
 ]
 
 fn c_skip(rel string) bool {
