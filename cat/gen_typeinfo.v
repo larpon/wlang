@@ -42,6 +42,33 @@ struct SubstValue {
 	array    []string
 }
 
+// typeinfo_attr_strings returns the attribute idents of `@[x: y]` as `x: y`.
+fn typeinfo_attr_strings(code_ast &ast.AST, attrs [4]ast.Attribute) []string {
+	mut out := []string{}
+	for attribute in attrs {
+		if attribute.ident == '' {
+			continue
+		}
+		if attribute.value == ast.c_nothing {
+			out << attribute.ident
+			continue
+		}
+		value := code_ast.expr(attribute.value)
+		match value {
+			ast.BasicLitExpr {
+				out << '${attribute.ident}: ${value.value}'
+			}
+			ast.IdentExpr {
+				out << '${attribute.ident}: ${value.value}'
+			}
+			else {
+				out << attribute.ident
+			}
+		}
+	}
+	return out
+}
+
 // align_up rounds `offset` up to the nearest multiple of `align`
 fn align_up(offset int, align int) int {
 	if align <= 1 {
@@ -194,7 +221,7 @@ fn (c &Cat) typeinfo_from_decl(code_ast &ast.AST, stmt_id ast.StmtId, visited []
 				name:       stmt.ident
 				align:      1
 				has_eq:     c.user_op_idents[stmt.ident]['==']
-				attributes: stmt.attributes.collect_idents()
+				attributes: typeinfo_attr_strings(code_ast, stmt.attributes)
 			}
 			mut offset := 0
 			for field in stmt.fields {
@@ -205,7 +232,7 @@ fn (c &Cat) typeinfo_from_decl(code_ast &ast.AST, stmt_id ast.StmtId, visited []
 					name:       field.ident
 					offset:     foffset
 					info:       fti
-					attributes: field.attributes.collect_idents()
+					attributes: typeinfo_attr_strings(code_ast, field.attributes)
 				}
 				if falign > ti.align {
 					ti.align = falign

@@ -8,7 +8,7 @@ struct User {
 fn main() {
 	ti := $typeof(User)
 	assert ti.attributes.len == 1
-	assert ti.attributes[0] == 'table'
+	assert ti.attributes[0] == 'table: users'
 
 	id_attrs := 0
 	name_attrs := 0
