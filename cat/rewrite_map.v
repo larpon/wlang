@@ -35,7 +35,12 @@ fn (mut c Cat) rewrite_map_exprs(mut code_ast ast.AST) {
 fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId) {
 	mut new_body := []ast.StmtId{cap: body.len}
 
+	mut outer_read_temps := c.rewrite.map_read_temps.clone()
+	defer {
+		c.rewrite.map_read_temps = outer_read_temps.move()
+	}
 	for stmt_id in body {
+		c.rewrite.map_read_temps.clear()
 		stmt := code_ast.stmt(stmt_id)
 		match stmt {
 			ast.DeclStmt {
@@ -201,9 +206,16 @@ fn (mut c Cat) extract_map_reads(mut code_ast ast.AST, expr_id ast.ExprId, scope
 			if mtype := c.map_type_of(code_ast, idx.left) {
 				target := code_ast.expr(idx.left)
 				if target is ast.IdentExpr {
-					tmp := '__mrd_${c.rewrite.desugar_counter}'
-					c.rewrite.desugar_counter++
-					stmts << c.make_map_get_stmts(mut code_ast, tmp, idx, mtype)
+					share_key := c.map_read_temps_key(code_ast, target, idx)
+					mut tmp := if k := share_key { c.rewrite.map_read_temps[k] } else { '' }
+					if tmp == '' {
+						tmp = '__mrd_${c.rewrite.desugar_counter}'
+						c.rewrite.desugar_counter++
+						stmts << c.make_map_get_stmts(mut code_ast, tmp, idx, mtype)
+						if k := share_key {
+							c.rewrite.map_read_temps[k] = tmp
+						}
+					}
 					code_ast.set_expr(expr_id, ast.IdentExpr{
 						value:    tmp
 						scope_id: target.scope_id
@@ -402,6 +414,19 @@ fn (mut c Cat) rewrite_for_cond_map_stmts(mut code_ast ast.AST, for_id ast.StmtI
 		cond: true_lit
 	})
 	return [for_id]
+}
+
+// map_read_temps_key returns the statement key for `m[k]` read `idx` (intended for c.map_read_temps).
+fn (c &Cat) map_read_temps_key(code_ast &ast.AST, target ast.IdentExpr, idx ast.IndexExpr) ?string {
+	if idx.or_block != ast.c_nothing {
+		return none
+	}
+	index := code_ast.expr(idx.index)
+	return match index {
+		ast.BasicLitExpr { '${target.scope_id}.${target.value}[${index.kind}:${index.value}]' }
+		ast.IdentExpr { '${target.scope_id}.${target.value}[id:${index.value}]' }
+		else { none }
+	}
 }
 
 // map_type_of returns the `types.Map` of the variable referenced by `left_id`, or `none`.
