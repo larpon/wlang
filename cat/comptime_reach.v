@@ -67,7 +67,7 @@ fn (mut c Cat) comptime_reachable_body(code_ast &ast.AST, run_call_expr_id ast.E
 		}
 	}
 
-	// TODO: is all this even needed? Need a test...
+	// TODO: is all this even needed? Need a test or it should be removed...
 	// mut inst_refs := ReachRefs{}
 	// for _, inst in c.poly_instances {
 	// 	for arg in inst.args {
