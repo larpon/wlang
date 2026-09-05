@@ -556,6 +556,9 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 					} else if obj_type.is_ref() && obj_type.with_refs(0) is types.Alias {
 						c.emit_alias_member(obj_type.with_refs(0) as types.Alias, expr,
 							ident)
+					} else if obj_type.is_ref() && obj_type.with_refs(0) is types.Array {
+						c.emit_array_member(obj_type.with_refs(0) as types.Array, expr,
+							ident)
 					} else if obj_type.is_ref() {
 						mut mfacts := c.facts()
 						inner_resolved, resolved_scope := mfacts.find_type_or_error(obj_type.ident(
@@ -696,26 +699,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 					} else if obj_type is types.FixedArray {
 						c.emit_fixed_array_member(obj_type, false, expr, ident)
 					} else if obj_type is types.Array {
-						// Look up user methods on `[]Type` first (registered at `<scope>.[]Type.<m>`), then try builtin `array` struct's fields/methods
-						mut mfacts := c.facts()
-						if !c.try_emit_user_array_method(ScopeKey.from_id(expr.scope_id),
-							obj_type.ident(), ident, expr.pos) {
-							array_type_opt, array_scope := mfacts.find_type_or_error(w.c_builtin_array_ident,
-								ScopeKey.from_id(expr.scope_id)) or {
-								panic('(${@FILE_LINE}) could not find builtin "array" type: ${err.msg()}')
-								// return
-							}
-							if array_type_opt is types.Struct {
-								if array_type_opt.has_field(ident) {
-									c.emit_member_field_access(expr, ident)
-								} else {
-									method_scope_id := '${array_scope.name}.${w.c_builtin_array_ident}.${ident}'
-									c.emit_method_global(method_scope_id, expr.pos)
-								}
-							} else {
-								panic('(${@FILE_LINE}) builtin "array" should be a struct type')
-							}
-						}
+						c.emit_array_member(obj_type, expr, ident)
 					} else if obj_type is types.Map {
 						// Look up user methods on `#[K]V` first (registered at `<scope>.#[K]V.<m>`),
 						// then fall back to the builtin `map` struct's fields/methods.
@@ -1232,6 +1216,31 @@ fn (mut c Compiler) emit_fixed_array_member(fa types.FixedArray, via_pointer boo
 	}
 }
 
+// emit_array_member resolves a field or method access for a `[]<Type>` (or `&[]<Type>`) receiver.
+// NOTE: User methods on `[]Type` (registered at `<scope>.[]Type.<m>`) have precedence over builtin `array` fields/methods
+fn (mut c Compiler) emit_array_member(arr types.Array, expr ast.MemberExpr, ident string) {
+	if c.try_emit_user_array_method(ScopeKey.from_id(expr.scope_id), arr.ident(), ident,
+		expr.pos)
+	{
+		return
+	}
+	mut mfacts := c.facts()
+	array_type_opt, array_scope := mfacts.find_type_or_error(w.c_builtin_array_ident,
+		ScopeKey.from_id(expr.scope_id)) or {
+		panic('(${@FILE_LINE}) could not find builtin "array" type: ${err.msg()}')
+	}
+	if array_type_opt is types.Struct {
+		if array_type_opt.has_field(ident) {
+			c.emit_member_field_access(expr, ident)
+		} else {
+			method_scope_id := '${array_scope.name}.${w.c_builtin_array_ident}.${ident}'
+			c.emit_method_global(method_scope_id, expr.pos)
+		}
+	} else {
+		panic('(${@FILE_LINE}) builtin "array" should be a struct type')
+	}
+}
+
 // fixed_array_init_expr emits a `[<length expr>]<Type>{...}` literal
 pub fn (mut c Compiler) fixed_array_init_expr(expr ast.ArrayInitExpr, fa types.FixedArray) {
 	if fa.len < 0 {
@@ -1304,6 +1313,11 @@ fn (mut c Compiler) index_expr(expr ast.IndexExpr) {
 		elem_tid
 	}
 	c.expr(expr.left)
+	base_rt := c.rt_types().get(base_tid)
+	if through_array && base_rt.kind == .ptr {
+		// `&[]T` through the pointer
+		c.emit_op_short(.load, base_rt.elem)
+	}
 	c.expr(expr.index)
 	if through_array {
 		c.emit_op_short(.array_index, elem)
