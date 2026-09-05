@@ -1455,7 +1455,7 @@ fn (mut c Cat) collect_decl_deps_expr(code_ast &ast.AST, expr_id ast.ExprId, cal
 // Empty arrays use `expr.type` (typically unknown).
 fn (mut c Cat) infer_array_elem_type(mut code_ast ast.AST, expr ast.ArrayInitExpr, scope_key ScopeKey) types.Type {
 	if expr.exprs.len == 0 {
-		return c.resolve_type(expr.type, scope_key)
+		return c.facts.resolve_type(c.resolve_type(expr.type, scope_key), scope_key, ptr: false)
 	}
 	first := code_ast.expr(expr.exprs[0])
 	if first is ast.PrefixExpr && first.operator.kind == .amp {

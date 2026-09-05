@@ -1,0 +1,3 @@
+error_poly_enum_field_default.w:1:1: error: cannot build a default value for the polymorphic enum instance `En`, give the field an explicit default value (`= .<variant>`)
+enum En.<$T> {
+~~~~~~~~~~~~~~~~~~~~~~

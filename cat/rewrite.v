@@ -2383,6 +2383,35 @@ fn (mut c Cat) make_type_default_expr(mut code_ast ast.AST, t types.Type, scope_
 		ptr:   false
 		alias: true
 	)
+	if resolved is types.Deferred {
+		key := ScopeKey.from_id(scope_id)
+		if resolved.poly_args.len > 0 {
+			// unbaked polymorphic instance?
+			if fqi := c.bake_find_poly_type(resolved, key) {
+				pt := c.poly_types[fqi]
+				if pt.is_enum {
+					c.error_type(mut code_ast, 'cannot build a default value for the polymorphic enum instance `${resolved.ident}`, give the field an explicit default value (`= .<variant>`)',
+						pos: pt.src.stmt(pt.decl_id).pos
+					)
+					return code_ast.make_expr(ast.NilExpr{})
+				}
+				return code_ast.make_expr(ast.UnionOrStructInitExpr{
+					type_ident:      resolved.ident
+					is_union:        pt.is_union
+					origin_scope_id: if resolved.scope_id != '' {
+						resolved.scope_id
+					} else {
+						scope_id
+					}
+					poly_args:       resolved.poly_args
+				})
+			}
+		}
+		r := c.resolve_type(resolved, key)
+		if r !is types.Deferred {
+			return c.make_type_default_expr(mut code_ast, r, scope_id)
+		}
+	}
 	mut origin_scope_id := scope_id
 	if t is types.TRef {
 		origin_scope_id = t.scope_id

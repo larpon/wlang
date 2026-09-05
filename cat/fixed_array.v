@@ -288,13 +288,7 @@ fn (c &Cat) resolve_fixed_array_sizes_in_type(code_ast &ast.AST, t types.Type, k
 			})
 		}
 		types.Deferred {
-			lookup_key := if t.scope_id != '' { ScopeKey.from_id(t.scope_id) } else { key }
-			type_opt, _ := c.facts.find_type(t.ident, lookup_key)
-			if r := type_opt {
-				r.with_refs(r.refs() + t.refs)
-			} else {
-				t
-			}
+			c.resolve_type(t, key)
 		}
 		else {
 			t
