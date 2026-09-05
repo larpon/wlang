@@ -156,7 +156,12 @@ fn (mut g Gen) infer(id ast.ExprId) types.Type {
 		}
 		ast.CallExpr {
 			if rt := g.call_return_type(e) {
-				return g.resolve_type(rt)
+				resolved := g.resolve_type(rt)
+				if e.propagate || e.or_block != ast.c_nothing {
+					// `call()!` / `call() or {...}`
+					return resolved.unwrap_option_result()
+				}
+				return resolved
 			}
 		}
 		ast.FnExpr {
