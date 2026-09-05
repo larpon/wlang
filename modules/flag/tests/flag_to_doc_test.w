@@ -176,9 +176,7 @@ fn field_docs() #[string]string {
 }
 
 fn test_direct_to_doc() ! {
-	// NOTE: bound to a local since `call()! == call()` breaks the C backend (docs/KNOWN_BUGS.md)
-	d1 := flag.to_doc(Config{})!
-	assert d1 == doc1()
+	assert flag.to_doc(Config{})! == doc1()
 }
 
 fn test_attrs() ! {
