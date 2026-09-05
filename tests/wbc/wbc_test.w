@@ -15,13 +15,13 @@ $import w.exe
 $import w.test.defines
 $import w.util.jobs
 
-c_dirs :: [2]string{'tests', 'examples'}
+c_dirs :: [3]string{'tests', 'examples', 'modules/gfx'}
 
 // NOTE: we skip some files primarily due to this test being about the W software VM + VM bytecode format.
 // So in general, programs/files that import and build W programatically is currently too much/slow for the VM itself
 // to build ("VM building VM"-situations)
 
-c_skip :: [20]string{
+c_skip :: [26]string{
 	'tests/cat/comptime_backend_c_test.w', // imports/loads compiler/parts + run `testdata/comptime_backend_run.w`
 	'tests/cat/testdata/comptime_backend_run.w', // imports/loads compiler/parts
 	'tests/common/compile_filter_test.w', // imports/loads compiler/parts
@@ -42,6 +42,12 @@ c_skip :: [20]string{
 	'tests/sdl/sdl_invaders_linux_test.w', // runs `wlang` on an SDL example (opens a window)
 	'tests/sdl/sdl_window_open_linux_test.w', // imports/loads compiler/parts + opens an SDL window
 	'tests/unused/unused_test.w', // imports/loads compiler/parts
+	'modules/gfx/tests/backend_dx_test.w', // builds `wlang` and runs the `gfx` DirectX examples
+	'modules/gfx/tests/backend_gl_test.w', // builds `wlang` and runs the `gfx` OpenGL examples
+	'modules/gfx/tests/backend_vk_test.w', // builds `wlang` and runs the `gfx` Vulkan examples
+	'modules/gfx/tests/backend_webgpu_test.w', // builds `wlang` and runs the `gfx` WebGPU examples
+	'modules/gfx/tests/window_x11_test.w', // builds `wlang`, starts an X server on `:97` and runs the `gfx` X11 examples
+	'modules/gfx/tests/public_api_test.w', // builds `wlang` and runs it for all `gfx` backends and window layers
 }
 
 c_skip_prefixes :: [4]string{

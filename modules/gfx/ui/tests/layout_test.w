@@ -1,0 +1,90 @@
+$import gfx
+$import gfx.ui
+
+fn feq(a f32, b f32) bool {
+	d := a - b
+	if d < 0.0 {
+		d = -d
+	}
+	return d < 0.01
+}
+
+fn test_ui_layout() {
+	gfx_context := gfx.new() or { panic(err.msg()) }
+	layout := ui.new() or { panic(err.msg()) }
+
+	layout.begin(320, 240)
+	layout.open(
+		id:      'root'
+		width:   ui.grow()
+		height:  ui.grow()
+		dir:     .left_to_right
+		gap:     8.0
+		padding: ui.pad_all(16.0)
+	)
+	layout.open(id: 'side', width: ui.fixed(96.0), height: ui.grow())
+	layout.close()
+	layout.open(id: 'main', width: ui.grow(), height: ui.percent(0.5))
+	layout.close()
+	layout.close()
+	layout.end() or { panic(err.msg()) }
+
+	root :: layout.element_rect('root')
+	assert feq(root.w, 320.0) && feq(root.h, 240.0)
+	side :: layout.element_rect('side')
+	assert feq(side.x, 16.0) && feq(side.y, 16.0)
+	assert feq(side.w, 96.0)
+	assert feq(side.h, 208.0) // grows across: 240 - 2 * 16
+	main_rect :: layout.element_rect('main')
+	assert feq(main_rect.x, 120.0) // 16 + 96 + 8
+	assert feq(main_rect.w, 184.0) // 320 - 16 - 96 - 8 - 16
+	assert feq(main_rect.h, 104.0) // 50% of inner 208
+
+	layout.begin(100, 100)
+	layout.open(id: 'r2', width: ui.grow(), height: ui.grow(), align_x: .center)
+	layout.open(id: 'box', width: ui.fixed(40.0), height: ui.fixed(20.0))
+	layout.close()
+	layout.close()
+	layout.end() or { panic(err.msg()) }
+	box :: layout.element_rect('box')
+	assert feq(box.x, 30.0) // (100 - 40) / 2
+	assert feq(box.y, 0.0)
+
+	layout.begin(200, 200)
+	layout.open(id: 'wrap', dir: .top_to_bottom, gap: 4.0, padding: ui.pad_all(2.0))
+	layout.open(width: ui.fixed(30.0), height: ui.fixed(10.0))
+	layout.close()
+	layout.open(width: ui.fixed(50.0), height: ui.fixed(10.0))
+	layout.close()
+	layout.close()
+	layout.end() or { panic(err.msg()) }
+	wrap :: layout.element_rect('wrap')
+	assert feq(wrap.w, 54.0) // widest child 50 + 2 * 2
+	assert feq(wrap.h, 28.0) // 10 + 4 + 10 + 2 * 2
+
+	img := gfx_context.make_image(width: 8, height: 8) or { panic(err.msg()) }
+	layout.begin(8, 8)
+	layout.open(width: ui.grow(), height: ui.grow(), color: gfx.rgb(10, 20, 30), padding: ui.pad_all(2.0))
+	layout.open(width: ui.grow(), height: ui.grow(), color: gfx.rgb(200, 100, 50))
+	layout.close()
+	layout.close()
+	layout.end() or { panic(err.msg()) }
+	gfx_context.begin_pass(target: img, clear_color: gfx.rgb(0, 0, 0)) or { panic(err.msg()) }
+	layout.draw(gfx_context)
+	gfx_context.end_pass()
+	buf := []u8{len: 8 * 8 * 4}
+	gfx_context.read_pixels(img, buf) or { panic(err.msg()) }
+	assert int(buf[0]) == 10
+	off :: ((4 * 8) + 4) * 4
+	assert int(buf[off]) == 200
+
+	layout.begin(10, 10)
+	layout.open()
+	layout.end() or {
+		buf.free()
+		layout.free()
+		gfx_context.free()
+		return
+	}
+	panic('unbalanced open must fail `end`')
+}

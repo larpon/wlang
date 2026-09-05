@@ -6,15 +6,16 @@ $test {
 
 $import os
 $import w.exe
+$import w.test.defines
 $import w.util.jobs
 
-c_walker_dirs :: [3]string{'tests', 'examples', 'modules/flag/tests'}
+c_walker_dirs :: [4]string{'tests', 'examples', 'modules/flag/tests', 'modules/gfx'}
 
 // NOTE: only the non-`_test.w` files are traversed since `wlang test` compare C/VM output of `_test.w` files already
 // NOTE: both stdout and stderr is compared
 
 // TODO: bring this list down...
-c_w_c_vs_vm_ignore_file :: [19]string{
+c_w_c_vs_vm_ignore_file :: [21]string{
 	// closure(s) in C:
 	'tests/cmd/wlang/println_fn_typed_var_call.w',
 	// Works but prints OS thread ids which differ between each run/backend
@@ -43,6 +44,9 @@ c_w_c_vs_vm_ignore_file :: [19]string{
 	// Ignore for VM speed reasons / tested in other ways
 	'tests/wbc/testdata/wbc_run.w',
 	'tests/cat/testdata/comptime_backend_run.w',
+	// Gfx differences (in terminal/output)
+	'examples/gfx/term_cube.w',
+	'examples/gfx/cube_text.w',
 }
 
 fn testsuite_begin() {
@@ -105,8 +109,9 @@ fn test_c_backend_matches_vm_on_suite() {
 	cmds := []string{@allocator: a}
 	for _, rel in rels {
 		file := os.join_path(root, rel, a)
-		cmds << '"${w_bin}" run "${file}"'@(a)
-		cmds << '"${w_bin}" -b c run "${file}"'@(a)
+		flags := defines.faster_exits(rel, as_d_flags: true, allocator: a)
+		cmds << '"${w_bin}" ${flags} run "${file}"'@(a)
+		cmds << '"${w_bin}" ${flags} -b c run "${file}"'@(a)
 	}
 	results := jobs.execute(cmds, allocator: a)
 

@@ -1,0 +1,1346 @@
+// Copyright(C) 2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+
+$import mem
+$import os.input
+$import os
+$import encoding.binary
+
+@[typedef]
+struct sockaddr_un {
+	sun_family u16
+	sun_path   [108]u8
+}
+
+@[typedef]
+struct iovec {
+	iov_base &void
+	iov_len  usize
+}
+
+@[typedef]
+struct pollfd {
+	fd      int
+	events  i16
+	revents i16
+}
+
+@[typedef]
+struct msghdr {
+	msg_name       &void
+	msg_namelen    u32
+	msg_iov        &iovec
+	msg_iovlen     usize
+	msg_control    &void
+	msg_controllen usize
+	msg_flags      int
+}
+
+libc_wl :: $system_library 'libc'
+
+$c libc_wl {
+	#include <sys/socket.h>
+	#include <sys/un.h>
+	#include <sys/mman.h>
+	#include <unistd.h>
+	#include <poll.h>
+	$flag .c -D_GNU_SOURCE
+	$flag .ld -lc
+}
+
+fn wl_socket(domain int, type int, protocol int) int $foreign libc_wl 'socket'
+fn wl_connect(fd int, addr &sockaddr_un, addrlen u32) int $foreign libc_wl 'connect'
+fn wl_send(fd int, buf &void, len usize, flags int) isize $foreign libc_wl 'send'
+fn wl_recv(fd int, buf &void, len usize, flags int) isize $foreign libc_wl 'recv'
+fn wl_sendmsg(fd int, msg &msghdr, flags int) isize $foreign libc_wl 'sendmsg'
+fn wl_close(fd int) int $foreign libc_wl 'close'
+fn wl_memfd_create(name &char, flags u32) int $foreign libc_wl 'memfd_create'
+fn wl_ftruncate(fd int, length i64) int $foreign libc_wl 'ftruncate'
+fn wl_mmap(addr &void, length usize, prot int, flags int, fd int, offset i64) &void $foreign libc_wl 'mmap'
+fn wl_munmap(addr &void, length usize) int $foreign libc_wl 'munmap'
+fn wl_poll(fds &pollfd, nfds u64, timeout int) int $foreign libc_wl 'poll'
+
+c_af_unix :: 1
+c_sock_stream :: 1
+c_msg_dontwait :: 0x40
+c_prot_read_write :: 3 // PROT_READ | PROT_WRITE
+c_map_shared :: 1
+c_sol_socket :: 1
+c_scm_rights :: 1
+
+// zxdg_toplevel_decoration_v1 modes.
+c_wl_decoration_client_side :: u32(1)
+c_wl_decoration_server_side :: u32(2)
+
+c_wl_format_xrgb8888 :: u32(1) // wl_shm XRGB8888, a little endian `x r g b` u32 with bytes `b g r x`
+
+enum WaylandObjectKind {
+	unused
+	display
+	registry
+	callback
+	compositor
+	shm
+	shm_pool
+	buffer
+	wm_base
+	surface
+	xdg_surface
+	toplevel
+	seat
+	pointer
+	keyboard
+	touch
+	decoration
+}
+
+struct WindowSlot {
+	generation        u16
+	state             ResourceState
+	width             int
+	height            int
+	image             Image // render target
+	surface           u32 // wl_surface object id
+	xdg_surface       u32
+	toplevel          u32
+	shm_pool          u32
+	buffers           [2]u32 // double buffered wl_buffer object ids
+	is_buffer_in_use  [2]bool
+	next_buffer_index int
+	pending_width     int // size of the last toplevel configure, `0` if unchanged
+	pending_height    int
+	shm_fd            int = -1
+	shm_data          &u8
+	shm_size          int
+	decoration        u32 // zxdg_toplevel_decoration_v1 object id, `0` if none
+	plasma_surface    u32 // org_kde_plasma_surface object id, `0` if none
+	requested_x       int
+	requested_y       int
+	is_decorated      bool
+	is_vsync          bool // `present` waits for the frame callback
+	frame_callback    u32 // pending wl_surface.frame callback id, `0` if none
+	is_configured     bool
+	should_close      bool
+}
+
+struct WaylandState {
+	socket_fd                      int
+	next_object_id                 u32
+	registry                       u32
+	compositor                     u32
+	shm                            u32
+	wm_base                        u32
+	compositor_global_name         u32
+	compositor_version             u32
+	shm_global_name                u32
+	wm_base_global_name            u32
+	decoration_manager             u32 // zxdg_decoration_manager_v1, `0` if the compositor has none
+	decoration_manager_global_name u32
+	has_decoration_manager         bool
+	plasma_shell                   u32 // org_kde_plasma_shell of KWin, places windows
+	plasma_shell_global_name       u32
+	has_plasma_shell               bool
+	last_input_serial              u32
+	seat                           u32
+	pointer                        u32
+	keyboard                       u32
+	touch                          u32
+	seat_global_name               u32
+	has_compositor                 bool
+	has_shm                        bool
+	has_wm_base                    bool
+	has_seat                       bool
+	pointer_focus_slot             int // `-1` if none
+	keyboard_focus_slot            int // `-1` if none
+	pointer_x                      f32
+	pointer_y                      f32
+	kind_by_object_id              []u8 // `WaylandObjectKind` values
+	owner_slot_by_object_id        []u16
+	receive_buffer                 []u8
+	received_len                   int
+	readback_scratch               []u8
+	released_object_ids            []u32
+	events                         &input.Input
+	windows                        []WindowSlot
+	is_dead                        bool
+	dead_reason                    string
+}
+
+fn (c &Context) window_shutdown() {
+	if c.window_state == nil {
+		return
+	}
+	wayland := &WaylandState(c.window_state)
+	for slot := 0; slot < wayland.windows.len; slot++ {
+		if wayland.windows[slot].state == .alive {
+			c.wl_destroy_window(wayland, slot)
+		}
+	}
+	if wayland.socket_fd >= 0 {
+		wl_close(wayland.socket_fd)
+	}
+	wayland.kind_by_object_id.free()
+	wayland.owner_slot_by_object_id.free()
+	wayland.receive_buffer.free()
+	if wayland.readback_scratch.len > 0 {
+		wayland.readback_scratch.free()
+	}
+	wayland.released_object_ids.free()
+	wayland.events.free()
+	wayland.windows.free()
+	c.allocator.free(wayland)
+	c.window_state = nil
+}
+
+// wl_state returns the connection state.
+// // NOTE: wl_state connects to the compositor on first call
+fn (c &Context) wl_state() !&WaylandState {
+	if c.window_state != nil {
+		wayland := &WaylandState(c.window_state)
+		if wayland.is_dead {
+			return error('gfx: the Wayland connection is dead: ${wayland.dead_reason}'@error)
+		}
+		return wayland
+	}
+	display :: os.getenv('WAYLAND_DISPLAY', c.allocator) or {
+		return error('gfx: WAYLAND_DISPLAY is not set - no Wayland compositor to connect to'@error)
+	}
+	runtime_dir :: os.getenv('XDG_RUNTIME_DIR', c.allocator) or {
+		return error('gfx: XDG_RUNTIME_DIR is not set - can not locate the Wayland socket'@error)
+	}
+	socket_path :: '${runtime_dir}/${display}'
+	socket_fd :: wl_socket(c_af_unix, c_sock_stream, 0)
+	if socket_fd < 0 {
+		return error('gfx: can not create a unix socket for the Wayland connection'@error)
+	}
+	socket_address := sockaddr_un{
+		sun_family: u16(c_af_unix)
+	}
+	if socket_path.len >= 108 {
+		wl_close(socket_fd)
+		return error('gfx: the Wayland socket socket_path is too long: ${socket_path}'@error)
+	}
+	mem.memcpy(&socket_address.sun_path[0], socket_path.str, isize(socket_path.len))
+	if wl_connect(socket_fd, &socket_address, u32(2 + 108)) != 0 {
+		wl_close(socket_fd)
+		return error('gfx: can not connect to the Wayland compositor at ${socket_path}'@error)
+	}
+	wayland := &WaylandState{
+		socket_fd:               socket_fd
+		next_object_id:          u32(2)
+		kind_by_object_id:       []u8{len: 1024, @allocator: c.allocator}
+		owner_slot_by_object_id: []u16{len: 1024, @allocator: c.allocator}
+		receive_buffer:          []u8{len: 65536, @allocator: c.allocator}
+		events:                  input.new(event_queue_size: c_event_queue_capacity, allocator: c.allocator)!
+		windows:                 []WindowSlot{len: c_max_windows, @allocator: c.allocator}
+		@allocator:              c.allocator
+	}
+	wayland.kind_by_object_id[1] = u8(WaylandObjectKind.display)
+	wayland.pointer_focus_slot = -1
+	wayland.keyboard_focus_slot = -1
+	c.window_state = wayland
+	// find globals wl_compositor, wl_shm and xdg_wm_base, then create their objects
+	wayland.registry = wayland.alloc_id(.registry, 0)
+	wayland.request_u(u32(1), 1, wayland.registry) // wl_display.get_registry
+	c.wl_roundtrip(wayland)!
+	if !wayland.has_compositor || !wayland.has_shm || !wayland.has_wm_base {
+		return error('gfx: the Wayland compositor lacks wl_compositor/wl_shm/xdg_wm_base'@error)
+	}
+	wayland.compositor = wayland.alloc_id(.compositor, 0)
+	wayland.bind(wayland.compositor_global_name, 'wl_compositor', wl_min_u32(wayland.compositor_version, u32(4)), wayland.compositor)
+	wayland.shm = wayland.alloc_id(.shm, 0)
+	wayland.bind(wayland.shm_global_name, 'wl_shm', u32(1), wayland.shm)
+	wayland.wm_base = wayland.alloc_id(.wm_base, 0)
+	wayland.bind(wayland.wm_base_global_name, 'xdg_wm_base', u32(1), wayland.wm_base)
+	if wayland.has_seat {
+		wayland.seat = wayland.alloc_id(.seat, 0)
+		wayland.bind(wayland.seat_global_name, 'wl_seat', u32(1), wayland.seat)
+	}
+	// without server side decorations an xdg_toplevel draws its own frame
+	if wayland.has_decoration_manager {
+		wayland.decoration_manager = wayland.alloc_id(.unused, 0)
+		wayland.bind(wayland.decoration_manager_global_name, 'zxdg_decoration_manager_v1', u32(1), wayland.decoration_manager)
+	}
+	// KWin shell protocol places windows, xdg-shell can not
+	if wayland.has_plasma_shell {
+		wayland.plasma_shell = wayland.alloc_id(.unused, 0)
+		wayland.bind(wayland.plasma_shell_global_name, 'org_kde_plasma_shell', u32(1), wayland.plasma_shell)
+	}
+	c.wl_roundtrip(wayland)!
+	return wayland
+}
+
+// make_window opens an OS window of `desc.width` x `desc.height`, rendered through image `window_image`
+// and shown by `present`.
+pub fn (c &Context) make_window(desc WindowDesc) !Window {
+	if !c.valid {
+		return error('gfx: make_window called on an invalid context'@error)
+	}
+	if desc.width <= 0 || desc.height <= 0 {
+		return error('gfx: make_window needs positive dimensions, got ${desc.width}x${desc.height}'@error)
+	}
+	wayland := c.wl_state()!
+	for slot := 0; slot < wayland.windows.len; slot++ {
+		if wayland.windows[slot].state == .free {
+			c.wl_open_window(wayland, slot, desc) or {
+				c.wl_destroy_window(wayland, slot)
+				return err
+			}
+			wayland.windows[slot].state = .alive
+			if wayland.windows[slot].generation == u16(0) {
+				wayland.windows[slot].generation = u16(1)
+			}
+			return Window{
+				id: (u32(wayland.windows[slot].generation) << u32(16)) | u32(slot + 1)
+			}
+		}
+	}
+	return error('gfx: window pool exhausted (${wayland.windows.len} slots, tweak with `-d gfx_max_windows=N`)'@error)
+}
+
+fn (c &Context) wl_open_window(wayland &WaylandState, slot int, desc WindowDesc) ! {
+	window_slot := &wayland.windows[slot]
+	image :: c.make_image(width: desc.width, height: desc.height, sample_count: desc.sample_count)!
+	window_slot.width = desc.width
+	window_slot.height = desc.height
+	window_slot.image = image
+	window_slot.is_vsync = desc.is_vsync
+	window_slot.frame_callback = u32(0)
+	window_slot.requested_x = 0
+	window_slot.requested_y = 0
+	window_slot.is_configured = false
+	window_slot.should_close = false
+	// surface + xdg role
+	window_slot.surface = wayland.alloc_id(.surface, slot)
+	wayland.request_u(wayland.compositor, 0, window_slot.surface) // create_surface
+	window_slot.xdg_surface = wayland.alloc_id(.xdg_surface, slot)
+	wayland.request_uu(wayland.wm_base, 2, window_slot.xdg_surface, window_slot.surface) // get_xdg_surface
+	window_slot.toplevel = wayland.alloc_id(.toplevel, slot)
+	wayland.request_u(window_slot.xdg_surface, 1, window_slot.toplevel) // get_toplevel
+	title :: if desc.title.len > 0 { desc.title } else { 'W gfx' }
+	wayland.request_s(window_slot.toplevel, 2, title) // set_title
+	// ask the compositor to draw the frame, or for client side mode if `d.is_decorated` is off, which
+	// draws nothing and leaves the window borderless
+	window_slot.is_decorated = false
+	if wayland.decoration_manager != u32(0) {
+		decoration :: wayland.alloc_id(.decoration, slot)
+		wayland.request_uu(wayland.decoration_manager, 1, decoration, window_slot.toplevel) // get_toplevel_decoration
+		window_slot.decoration = decoration
+		decoration_mode :: if desc.is_decorated { c_wl_decoration_server_side } else { c_wl_decoration_client_side }
+		wayland.request_u(decoration, 1, decoration_mode) // set_mode
+		window_slot.is_decorated = desc.is_decorated
+	}
+	// initial placement, if the compositor supports it
+	if desc.x != c_window_pos_auto || desc.y != c_window_pos_auto {
+		pos_x :: if desc.x == c_window_pos_auto { 0 } else { desc.x }
+		pos_y :: if desc.y == c_window_pos_auto { 0 } else { desc.y }
+		c.wl_set_position(wayland, slot, pos_x, pos_y) or {}
+	}
+	wayland.request(window_slot.surface, 6) // commit
+	// the first configure must arrive and be acked before a buffer attach
+	for attempt := 0; attempt < 100 && !window_slot.is_configured; attempt++ {
+		c.wl_roundtrip(wayland)!
+	}
+	if !window_slot.is_configured {
+		return error('gfx: the compositor never configured the window'@error)
+	}
+	c.wl_make_buffers(wayland, slot)!
+}
+
+// wl_make_buffers creates the shm pool and two buffers of window `slot` at its current size.
+// `present` flips between them, `wl_buffer.release` frees them.
+fn (c &Context) wl_make_buffers(wayland &WaylandState, slot int) ! {
+	window_slot := &wayland.windows[slot]
+	width :: window_slot.width
+	height :: window_slot.height
+	buffer_size :: width * height * 4
+	pool_size :: buffer_size * 2
+	shm_fd :: wl_memfd_create(&char('w-gfx-shm'.str), u32(1)) // MFD_CLOEXEC
+	if shm_fd < 0 {
+		return error('gfx: memfd_create for the window buffers failed'@error)
+	}
+	window_slot.shm_fd = shm_fd
+	if wl_ftruncate(shm_fd, i64(pool_size)) != 0 {
+		return error('gfx: sizing the window buffers to ${pool_size} bytes failed'@error)
+	}
+	shm_data :: &u8(wl_mmap(nil, usize(pool_size), c_prot_read_write, c_map_shared, shm_fd, i64(0)))
+	if isize(shm_data) == isize(-1) || shm_data == nil {
+		return error('gfx: mapping the ${pool_size} byte window buffers failed'@error)
+	}
+	window_slot.shm_data = shm_data
+	window_slot.shm_size = pool_size
+	window_slot.shm_pool = wayland.alloc_id(.shm_pool, slot)
+	wayland.create_pool(window_slot.shm_pool, shm_fd, pool_size)!
+	for buffer_index := 0; buffer_index < 2; buffer_index++ {
+		window_slot.buffers[buffer_index] = wayland.alloc_id(.buffer, slot)
+		window_slot.is_buffer_in_use[buffer_index] = false
+		// wl_shm_pool.create_buffer(new_id, offset, w, h, stride, format)
+		wayland.request_u5(window_slot.shm_pool, 0, window_slot.buffers[buffer_index], u32(buffer_index * buffer_size), u32(width), u32(height), u32(width * 4), c_wl_format_xrgb8888)
+	}
+	window_slot.next_buffer_index = 0
+}
+
+fn (s &WaylandState) drop_buffers(slot int) {
+	window_slot := &s.windows[slot]
+	for buffer_index := 0; buffer_index < 2; buffer_index++ {
+		if window_slot.buffers[buffer_index] != u32(0) {
+			s.request(window_slot.buffers[buffer_index], 0) // wl_buffer.destroy
+			s.forget_id(window_slot.buffers[buffer_index])
+			window_slot.buffers[buffer_index] = u32(0)
+		}
+		window_slot.is_buffer_in_use[buffer_index] = false
+	}
+	if window_slot.shm_pool != u32(0) {
+		s.request(window_slot.shm_pool, 1) // wl_shm_pool.destroy
+		s.forget_id(window_slot.shm_pool)
+		window_slot.shm_pool = u32(0)
+	}
+	if window_slot.shm_data != nil {
+		wl_munmap(window_slot.shm_data, usize(window_slot.shm_size))
+		window_slot.shm_data = nil
+	}
+	if window_slot.shm_fd >= 0 {
+		wl_close(window_slot.shm_fd)
+		window_slot.shm_fd = -1
+	}
+}
+
+// wl_resize_window rebuilds window `slot` at its pending configure size. The
+// render target image is resized in place, so its handle stays valid.
+fn (c &Context) wl_resize_window(wayland &WaylandState, slot int) {
+	window_slot := &wayland.windows[slot]
+	new_width :: window_slot.pending_width
+	new_height :: window_slot.pending_height
+	window_slot.pending_width = 0
+	window_slot.pending_height = 0
+	if new_width <= 0 || new_height <= 0 {
+		return
+	}
+	if new_width == window_slot.width && new_height == window_slot.height {
+		return
+	}
+	image_slot := c.image_slot(window_slot.image) or { return }
+	c.backend_discard_image(image_slot)
+	image_slot.desc.width = new_width
+	image_slot.desc.height = new_height
+	c.backend_make_image(image_slot) or { return }
+	wayland.drop_buffers(slot)
+	window_slot.width = new_width
+	window_slot.height = new_height
+	c.wl_make_buffers(wayland, slot) or { return }
+	wayland.push_window_event(slot, .resize, f32(new_width), f32(new_height), .mouse_none, .key_none, 0)
+}
+
+fn (c &Context) wl_destroy_window(wayland &WaylandState, slot int) {
+	window_slot := &wayland.windows[slot]
+	wayland.drop_buffers(slot)
+	if window_slot.frame_callback != u32(0) {
+		wayland.forget_id(window_slot.frame_callback)
+		window_slot.frame_callback = u32(0)
+	}
+	if window_slot.plasma_surface != u32(0) {
+		wayland.request(window_slot.plasma_surface, 0) // org_kde_plasma_surface.destroy
+		wayland.forget_id(window_slot.plasma_surface)
+		window_slot.plasma_surface = u32(0)
+	}
+	if window_slot.decoration != u32(0) {
+		wayland.request(window_slot.decoration, 0) // zxdg_toplevel_decoration_v1.destroy
+		wayland.forget_id(window_slot.decoration)
+		window_slot.decoration = u32(0)
+	}
+	if window_slot.toplevel != u32(0) {
+		wayland.request(window_slot.toplevel, 0) // xdg_toplevel.destroy
+		wayland.forget_id(window_slot.toplevel)
+		window_slot.toplevel = u32(0)
+	}
+	if window_slot.xdg_surface != u32(0) {
+		wayland.request(window_slot.xdg_surface, 0) // xdg_surface.destroy
+		wayland.forget_id(window_slot.xdg_surface)
+		window_slot.xdg_surface = u32(0)
+	}
+	if window_slot.surface != u32(0) {
+		wayland.request(window_slot.surface, 0) // wl_surface.destroy
+		wayland.forget_id(window_slot.surface)
+		window_slot.surface = u32(0)
+	}
+	if window_slot.image.id != u32(0) {
+		c.destroy_image(window_slot.image)
+		window_slot.image = Image{
+			id: u32(0)
+		}
+	}
+	window_slot.state = .free
+	window_slot.generation++
+	if window_slot.generation == u16(0) {
+		window_slot.generation = u16(1)
+	}
+}
+
+// close_window destroys `window` and its slot for reuse. Stale handles are ignored.
+pub fn (c &Context) close_window(window Window) {
+	wayland := &WaylandState(c.window_state)
+	if wayland == nil {
+		return
+	}
+	slot :: c.window_index(window) or { return }
+	c.wl_destroy_window(wayland, slot)
+	wayland.events.drop_window(window.id)
+}
+
+fn (c &Context) window_index(window Window) !int {
+	if c.window_state == nil {
+		return error('gfx: no window system connection'@error)
+	}
+	wayland := &WaylandState(c.window_state)
+	slot :: int(window.id & u32(0xffff)) - 1
+	generation :: u16(window.id >> u32(16))
+	if slot < 0 || slot >= wayland.windows.len {
+		return error('gfx: invalid window handle'@error)
+	}
+	if wayland.windows[slot].state != .alive || wayland.windows[slot].generation != generation {
+		return error('gfx: stale window handle'@error)
+	}
+	return slot
+}
+
+// window_image returns the render target of `window` - `begin_pass` on it, draw, `present`.
+pub fn (c &Context) window_image(window Window) !Image {
+	slot :: c.window_index(window)!
+	wayland := &WaylandState(c.window_state)
+	return wayland.windows[slot].image
+}
+
+// window_should_close returns `true` after the user asked `window` to close.
+pub fn (c &Context) window_should_close(window Window) bool {
+	slot :: c.window_index(window) or { return true }
+	wayland := &WaylandState(c.window_state)
+	return wayland.windows[slot].should_close
+}
+
+// present blits the window's rendered image into its shm buffer and commits it.
+pub fn (c &Context) present(window Window) ! {
+	slot :: c.window_index(window)!
+	wayland := &WaylandState(c.window_state)
+	window_slot := &wayland.windows[slot]
+	image_slot := c.image_slot(window_slot.image)!
+	c.wl_wait_frame(wayland, slot)!
+	buffer_index := window_slot.next_buffer_index
+	if window_slot.is_buffer_in_use[buffer_index] {
+		buffer_index = 1 - buffer_index
+	}
+	// if the compositor uses both buffers, wait briefly for a release and then reuse the older one,
+	// an unmapped window may never get a release. Without vsync there is no wait.
+	for attempt := 0; window_slot.is_vsync && attempt < 8 && window_slot.is_buffer_in_use[buffer_index]; attempt++ {
+		if wayland.wait_readable(25) <= 0 {
+			break
+		}
+		c.wl_dispatch(wayland, false)!
+	}
+	buffer_size :: window_slot.width * window_slot.height * 4
+	if image_slot.pixels == nil {
+		wayland.readback_scratch = c.window_grow_scratch(wayland.readback_scratch, buffer_size)
+	}
+	// rgba8 to little endian XRGB8888, bytes `b g r x`
+	rgba_pixels := c.window_present_pixels(window_slot.image, wayland.readback_scratch)!
+	shm_pixels := window_slot.shm_data + (buffer_index * buffer_size)
+	pixel_count :: window_slot.width * window_slot.height
+	for pixel := 0; pixel < pixel_count; pixel++ {
+		byte_offset :: pixel * 4
+		shm_pixels[byte_offset] = rgba_pixels[byte_offset + 2]
+		shm_pixels[byte_offset + 1] = rgba_pixels[byte_offset + 1]
+		shm_pixels[byte_offset + 2] = rgba_pixels[byte_offset]
+		shm_pixels[byte_offset + 3] = 255
+	}
+	wayland.request_uii(window_slot.surface, 1, window_slot.buffers[buffer_index], 0, 0) // attach
+	wayland.request_i4(window_slot.surface, 2, 0, 0, window_slot.width, window_slot.height) // damage
+	if window_slot.is_vsync {
+		// ask for the callback pacing the next `present`, it applies on commit
+		callback :: wayland.alloc_id(.callback, slot)
+		wayland.request_u(window_slot.surface, 3, callback) // wl_surface.frame
+		window_slot.frame_callback = callback
+	}
+	wayland.request(window_slot.surface, 6) // commit
+	window_slot.is_buffer_in_use[buffer_index] = true
+	window_slot.next_buffer_index = 1 - buffer_index
+	c.wl_dispatch(wayland, false)!
+}
+
+// wl_wait_frame waits for the pending frame callback of window `slot`. A hidden window never gets one,
+// so the wait is bounded and `present` continues.
+fn (c &Context) wl_wait_frame(wayland &WaylandState, slot int) ! {
+	window_slot := &wayland.windows[slot]
+	if !window_slot.is_vsync || window_slot.frame_callback == u32(0) {
+		return
+	}
+	for attempt := 0; attempt < 8 && window_slot.frame_callback != u32(0); attempt++ {
+		if wayland.wait_readable(25) <= 0 {
+			break
+		}
+		c.wl_dispatch(wayland, false)!
+	}
+	window_slot.frame_callback = u32(0)
+}
+
+// set_vsync turns frame pacing of `window` on or off. With vsync on, `present` waits for the frame callback
+// and a free shm buffer before commit, with it off the compositor shows whatever is committed.
+pub fn (c &Context) set_vsync(window Window, is_vsync bool) ! {
+	slot :: c.window_index(window)!
+	wayland := &WaylandState(c.window_state)
+	wayland.windows[slot].is_vsync = is_vsync
+	if !is_vsync {
+		wayland.windows[slot].frame_callback = u32(0)
+	}
+}
+
+// is_vsync returns `true` if `window` paces `present` to the display, or `false` for a stale handle.
+pub fn (c &Context) is_vsync(window Window) bool {
+	slot :: c.window_index(window) or { return false }
+	wayland := &WaylandState(c.window_state)
+	return wayland.windows[slot].is_vsync
+}
+
+// start_window_move asks the compositor to move `window` with the pointer until the button is released.
+// It needs the serial of a held button press, so call it from a `mouse_down` on a drag handle.
+pub fn (c &Context) start_window_move(window Window) ! {
+	slot :: c.window_index(window)!
+	wayland := &WaylandState(c.window_state)
+	if wayland.seat == u32(0) {
+		return error('gfx: no wl_seat, an interactive move needs an input device'@error)
+	}
+	if wayland.last_input_serial == u32(0) {
+		return error('gfx: an interactive move needs a recent input event to authorize it'@error)
+	}
+	wayland.request_uu(wayland.windows[slot].toplevel, 5, wayland.seat, wayland.last_input_serial) // xdg_toplevel.move
+	c.wl_dispatch(wayland, false)!
+}
+
+// start_window_resize asks the compositor for an interactive resize of `window` pulling `edge`.
+// Like `start_window_move`, it needs the serial of a held button press.
+pub fn (c &Context) start_window_resize(window Window, edge ResizeEdge) ! {
+	slot :: c.window_index(window)!
+	wayland := &WaylandState(c.window_state)
+	if wayland.seat == u32(0) {
+		return error('gfx: no wl_seat, an interactive resize needs an input device'@error)
+	}
+	if wayland.last_input_serial == u32(0) {
+		return error('gfx: an interactive resize needs a recent input event to authorize it'@error)
+	}
+	// xdg_toplevel.resize(seat, serial, edges)
+	wayland.request_uii(wayland.windows[slot].toplevel, 6, wayland.seat, int(wayland.last_input_serial), int(edge))
+	c.wl_dispatch(wayland, false)!
+}
+
+// set_window_decorated asks the compositor to draw the frame of `window` if `is_decorated`, or to leave it borderless.
+// It returns an error if the compositor has no `zxdg_decoration_manager_v1`.
+pub fn (c &Context) set_window_decorated(window Window, is_decorated bool) ! {
+	slot :: c.window_index(window)!
+	wayland := &WaylandState(c.window_state)
+	window_slot := &wayland.windows[slot]
+	if window_slot.decoration == u32(0) {
+		return error('gfx: the compositor has no zxdg_decoration_manager_v1'@error)
+	}
+	decoration_mode :: if is_decorated { c_wl_decoration_server_side } else { c_wl_decoration_client_side }
+	wayland.request_u(window_slot.decoration, 1, decoration_mode) // set_mode
+	window_slot.is_decorated = is_decorated
+	c.wl_dispatch(wayland, false)!
+}
+
+// is_window_decorated returns `true` if the compositor draws the frame of `window`.
+pub fn (c &Context) is_window_decorated(window Window) bool {
+	slot :: c.window_index(window) or { return false }
+	wayland := &WaylandState(c.window_state)
+	return wayland.windows[slot].is_decorated
+}
+
+// wl_set_position places window `slot` through KWin protocol `org_kde_plasma_surface`.
+fn (c &Context) wl_set_position(wayland &WaylandState, slot int, x int, y int) ! {
+	window_slot := &wayland.windows[slot]
+	if wayland.plasma_shell == u32(0) {
+		return error('gfx: this compositor has no protocol a client can place a window with (xdg-shell has none, org_kde_plasma_shell is absent)'@error)
+	}
+	if window_slot.plasma_surface == u32(0) {
+		plasma_surface :: wayland.alloc_id(.unused, slot)
+		wayland.request_uu(wayland.plasma_shell, 0, plasma_surface, window_slot.surface) // get_surface
+		window_slot.plasma_surface = plasma_surface
+	}
+	wayland.request_ii(window_slot.plasma_surface, 2, x, y) // set_position
+	window_slot.requested_x = x
+	window_slot.requested_y = y
+}
+
+// set_window_pos moves `window` to (`x`, `y`) on the screen. xdg-shell can not place windows, so it needs KWin
+// `org_kde_plasma_shell` and returns an error without it, `start_window_move` works on all compositors.
+pub fn (c &Context) set_window_pos(window Window, x int, y int) ! {
+	slot :: c.window_index(window)!
+	wayland := &WaylandState(c.window_state)
+	c.wl_set_position(wayland, slot, x, y)!
+	wayland.request(wayland.windows[slot].surface, 6) // commit, so the position applies
+	c.wl_dispatch(wayland, false)!
+	if wayland.is_dead {
+		return error('gfx: the compositor rejected the placement: ${wayland.dead_reason}'@error)
+	}
+}
+
+// window_x returns the requested x position of `window`. Wayland never reports window positions back.
+pub fn (c &Context) window_x(window Window) int {
+	slot :: c.window_index(window) or { return 0 }
+	wayland := &WaylandState(c.window_state)
+	return wayland.windows[slot].requested_x
+}
+
+// window_y returns the requested y position of `window`, see `window_x`.
+pub fn (c &Context) window_y(window Window) int {
+	slot :: c.window_index(window) or { return 0 }
+	wayland := &WaylandState(c.window_state)
+	return wayland.windows[slot].requested_y
+}
+
+// window_width returns the current width of `window` in pixels, or `0` for a stale handle.
+pub fn (c &Context) window_width(window Window) int {
+	slot :: c.window_index(window) or { return 0 }
+	wayland := &WaylandState(c.window_state)
+	return wayland.windows[slot].width
+}
+
+// window_height returns the current height of `window` in pixels, or `0` for a stale handle.
+pub fn (c &Context) window_height(window Window) int {
+	slot :: c.window_index(window) or { return 0 }
+	wayland := &WaylandState(c.window_state)
+	return wayland.windows[slot].height
+}
+
+// poll_event pops the next pending event into `event`, pumping the connection
+// first. Returns `false` if no event is pending.
+pub fn (c &Context) poll_event(event &input.Event) bool {
+	if c.window_state == nil {
+		return false
+	}
+	wayland := &WaylandState(c.window_state)
+	if wayland.is_dead {
+		return false
+	}
+	c.wl_dispatch(wayland, false) or { return false }
+	return wayland.events.poll(event)
+}
+
+fn (s &WaylandState) push_event(event input.Event) {
+	s.events.push(event)
+}
+
+fn (s &WaylandState) alloc_id(kind WaylandObjectKind, owner int) u32 {
+	// reuse released ids, `present` takes a new frame callback per frame and would grow the object tables
+	id := u32(0)
+	if s.released_object_ids.len > 0 {
+		id = s.released_object_ids[s.released_object_ids.len - 1]
+		s.released_object_ids.delete(s.released_object_ids.len - 1)
+	} else {
+		id = s.next_object_id
+		s.next_object_id++
+	}
+	s.grow_ids(id)
+	if int(id) < s.kind_by_object_id.len {
+		s.kind_by_object_id[int(id)] = u8(kind)
+		s.owner_slot_by_object_id[int(id)] = u16(owner)
+	}
+	return id
+}
+
+// grow_ids grows the object tables to cover object id `id`. Events of ids outside the tables are lost.
+fn (s &WaylandState) grow_ids(id u32) {
+	for s.kind_by_object_id.len <= int(id) {
+		s.kind_by_object_id << u8(WaylandObjectKind.unused)
+		s.owner_slot_by_object_id << u16(0)
+	}
+}
+
+// release_id removes client object `id` from the object tables and makes it reusable.
+// It handles `wl_display.delete_id`.
+fn (s &WaylandState) release_id(id u32) {
+	if id == u32(0) || int(id) >= s.kind_by_object_id.len {
+		return
+	}
+	for slot := 0; slot < s.windows.len; slot++ {
+		if s.windows[slot].frame_callback == id {
+			s.windows[slot].frame_callback = u32(0)
+		}
+	}
+	s.kind_by_object_id[int(id)] = u8(WaylandObjectKind.unused)
+	s.owner_slot_by_object_id[int(id)] = u16(0)
+	s.released_object_ids << id
+}
+
+fn (s &WaylandState) forget_id(id u32) {
+	if int(id) < s.kind_by_object_id.len {
+		s.kind_by_object_id[int(id)] = u8(WaylandObjectKind.unused)
+	}
+}
+
+fn (s &WaylandState) send_raw(bytes &u8, size int) {
+	if s.is_dead {
+		return
+	}
+	sent := 0
+	for sent < size {
+		sent_now :: int(wl_send(s.socket_fd, bytes + sent, usize(size - sent), 0))
+		if sent_now <= 0 {
+			s.is_dead = true
+			s.dead_reason = 'send failed'
+			return
+		}
+		sent += sent_now
+	}
+}
+
+fn (s &WaylandState) request(object u32, opcode int) {
+	message := [8]u8{}
+	binary.write_le_u32_ptr(&message[0], 0, object)
+	binary.write_le_u32_ptr(&message[0], 4, (u32(8) << u32(16)) | u32(opcode))
+	s.send_raw(&message[0], 8)
+}
+
+fn (s &WaylandState) request_u(object u32, opcode int, arg1 u32) {
+	message := [12]u8{}
+	binary.write_le_u32_ptr(&message[0], 0, object)
+	binary.write_le_u32_ptr(&message[0], 4, (u32(12) << u32(16)) | u32(opcode))
+	binary.write_le_u32_ptr(&message[0], 8, arg1)
+	s.send_raw(&message[0], 12)
+}
+
+fn (s &WaylandState) request_uu(object u32, opcode int, arg1 u32, arg2 u32) {
+	message := [16]u8{}
+	binary.write_le_u32_ptr(&message[0], 0, object)
+	binary.write_le_u32_ptr(&message[0], 4, (u32(16) << u32(16)) | u32(opcode))
+	binary.write_le_u32_ptr(&message[0], 8, arg1)
+	binary.write_le_u32_ptr(&message[0], 12, arg2)
+	s.send_raw(&message[0], 16)
+}
+
+fn (s &WaylandState) request_ii(object u32, opcode int, arg1 int, arg2 int) {
+	s.request_uu(object, opcode, u32(arg1), u32(arg2))
+}
+
+// request_uii sends a request with an object id and two i32 arguments.
+fn (s &WaylandState) request_uii(object u32, opcode int, arg1 u32, arg2 int, arg3 int) {
+	message := [20]u8{}
+	binary.write_le_u32_ptr(&message[0], 0, object)
+	binary.write_le_u32_ptr(&message[0], 4, (u32(20) << u32(16)) | u32(opcode))
+	binary.write_le_u32_ptr(&message[0], 8, arg1)
+	binary.write_le_u32_ptr(&message[0], 12, u32(arg2))
+	binary.write_le_u32_ptr(&message[0], 16, u32(arg3))
+	s.send_raw(&message[0], 20)
+}
+
+fn (s &WaylandState) request_i4(object u32, opcode int, arg1 int, arg2 int, arg3 int, arg4 int) {
+	message := [24]u8{}
+	binary.write_le_u32_ptr(&message[0], 0, object)
+	binary.write_le_u32_ptr(&message[0], 4, (u32(24) << u32(16)) | u32(opcode))
+	binary.write_le_u32_ptr(&message[0], 8, u32(arg1))
+	binary.write_le_u32_ptr(&message[0], 12, u32(arg2))
+	binary.write_le_u32_ptr(&message[0], 16, u32(arg3))
+	binary.write_le_u32_ptr(&message[0], 20, u32(arg4))
+	s.send_raw(&message[0], 24)
+}
+
+// request_u5 sends a request with five u32/i32 arguments after a new id.
+fn (s &WaylandState) request_u5(object u32, opcode int, new_id u32, arg1 u32, arg2 u32, arg3 u32, arg4 u32, arg5 u32) {
+	message := [32]u8{}
+	binary.write_le_u32_ptr(&message[0], 0, object)
+	binary.write_le_u32_ptr(&message[0], 4, (u32(32) << u32(16)) | u32(opcode))
+	binary.write_le_u32_ptr(&message[0], 8, new_id)
+	binary.write_le_u32_ptr(&message[0], 12, arg1)
+	binary.write_le_u32_ptr(&message[0], 16, arg2)
+	binary.write_le_u32_ptr(&message[0], 20, arg3)
+	binary.write_le_u32_ptr(&message[0], 24, arg4)
+	binary.write_le_u32_ptr(&message[0], 28, arg5)
+	s.send_raw(&message[0], 32)
+}
+
+fn (s &WaylandState) request_s(object u32, opcode int, text string) {
+	string_wire_len :: int(text.len) + 1 // wire length includes the NUL
+	padded_string_len :: ((string_wire_len + 3) / 4) * 4
+	message_size :: 8 + 4 + padded_string_len
+	message := []u8{len: message_size}
+	binary.write_le_u32(message, 0, object)
+	binary.write_le_u32(message, 4, (u32(message_size) << u32(16)) | u32(opcode))
+	binary.write_le_u32(message, 8, u32(string_wire_len))
+	mem.memcpy(&u8(message.data) + 12, text.str, isize(text.len))
+	s.send_raw(&u8(message.data), message_size)
+	message.free()
+}
+
+// bind sends `wl_registry.bind(name, interface, version, new_id)`.
+fn (s &WaylandState) bind(name u32, interface string, version u32, new_id u32) {
+	string_wire_len :: int(interface.len) + 1
+	padded_string_len :: ((string_wire_len + 3) / 4) * 4
+	message_size :: 8 + 4 + 4 + padded_string_len + 4 + 4
+	message := []u8{len: message_size}
+	binary.write_le_u32(message, 0, s.registry)
+	binary.write_le_u32(message, 4, (u32(message_size) << u32(16)) | u32(0))
+	binary.write_le_u32(message, 8, name)
+	binary.write_le_u32(message, 12, u32(string_wire_len))
+	mem.memcpy(&u8(message.data) + 16, interface.str, isize(interface.len))
+	binary.write_le_u32(message, 16 + padded_string_len, version)
+	binary.write_le_u32(message, 16 + padded_string_len + 4, new_id)
+	s.send_raw(&u8(message.data), message_size)
+	message.free()
+}
+
+// create_pool sends `wl_shm.create_pool(new_id, fd, size)`, passing `shm_fd` as SCM_RIGHTS ancillary data.
+fn (s &WaylandState) create_pool(new_id u32, shm_fd int, pool_size int) ! {
+	request := [16]u8{}
+	binary.write_le_u32_ptr(&request[0], 0, s.shm)
+	binary.write_le_u32_ptr(&request[0], 4, (u32(16) << u32(16)) | u32(0))
+	binary.write_le_u32_ptr(&request[0], 8, new_id)
+	binary.write_le_u32_ptr(&request[0], 12, u32(pool_size))
+	// cmsg is len(u64) level(int) type(int) fd(int) and pad, 24 bytes space and 20 bytes len
+	control_message := [24]u8{}
+	binary.write_le_u64_ptr(&control_message[0], 0, u64(20))
+	binary.write_le_u32_ptr(&control_message[0], 8, u32(c_sol_socket))
+	binary.write_le_u32_ptr(&control_message[0], 12, u32(c_scm_rights))
+	binary.write_le_u32_ptr(&control_message[0], 16, u32(shm_fd))
+	io_vector := iovec{
+		iov_base: &request[0]
+		iov_len:  usize(16)
+	}
+	message_header := msghdr{
+		msg_name:       nil
+		msg_namelen:    u32(0)
+		msg_iov:        &io_vector
+		msg_iovlen:     usize(1)
+		msg_control:    &control_message[0]
+		msg_controllen: usize(24)
+		msg_flags:      0
+	}
+	if wl_sendmsg(s.socket_fd, &message_header, 0) < 0 {
+		return error('gfx: passing the shm shm_fd to the compositor failed'@error)
+	}
+}
+
+// wait_readable waits up to `timeout_ms` for compositor bytes. Returns `> 0`
+// if the socket is readable, `0` on timeout, `< 0` on error.
+fn (s &WaylandState) wait_readable(timeout_ms int) int {
+	poll_request := pollfd{
+		fd:     s.socket_fd
+		events: i16(1) // POLLIN
+	}
+	return wl_poll(&poll_request, u64(1), timeout_ms)
+}
+
+// wl_roundtrip sends `wl_display.sync` and handles events until its callback fires.
+fn (c &Context) wl_roundtrip(wayland &WaylandState) ! {
+	sync_callback :: wayland.alloc_id(.callback, 0)
+	wayland.request_u(u32(1), 0, sync_callback) // wl_display.sync
+	for {
+		if wayland.is_dead {
+			return error('gfx: the Wayland connection died: ${wayland.dead_reason}'@error)
+		}
+		// parse first, the callback may already be in the receive buffer
+		if c.wl_parse_messages(wayland, sync_callback) {
+			wayland.forget_id(sync_callback)
+			return
+		}
+		if wayland.read_socket(true) == 0 {
+			return error('gfx: the Wayland compositor closed the connection'@error)
+		}
+	}
+}
+
+fn (c &Context) wl_dispatch(wayland &WaylandState, should_block bool) ! {
+	if wayland.is_dead {
+		return error('gfx: the Wayland connection died: ${wayland.dead_reason}'@error)
+	}
+	wayland.read_socket(should_block)
+	c.wl_parse_messages(wayland, u32(0))
+}
+
+// read_socket appends available socket bytes to the receive buffer. It returns the bytes read,
+// or `0` if none, which in blocking mode means the connection closed.
+fn (s &WaylandState) read_socket(should_block bool) int {
+	recv_flags :: if should_block { 0 } else { c_msg_dontwait }
+	free_space :: s.receive_buffer.len - s.received_len
+	if free_space <= 0 {
+		return 0
+	}
+	received :: int(wl_recv(s.socket_fd, &u8(s.receive_buffer.data) + s.received_len, usize(free_space), recv_flags))
+	if received > 0 {
+		s.received_len += received
+		return received
+	}
+	if received == 0 && should_block {
+		s.is_dead = true
+		s.dead_reason = 'connection closed'
+	}
+	return 0
+}
+
+// wl_parse_messages handles all complete messages in the receive buffer. Returns
+// `true` if `awaited_callback` fired.
+fn (c &Context) wl_parse_messages(wayland &WaylandState, awaited_callback u32) bool {
+	has_awaited_callback_fired := false
+	offset := 0
+	for wayland.received_len - offset >= 8 {
+		message :: &u8(wayland.receive_buffer.data) + offset
+		object :: binary.read_le_u32_ptr(message, 0)
+		size_and_opcode :: binary.read_le_u32_ptr(message, 4)
+		message_size :: int(size_and_opcode >> u32(16))
+		opcode :: int(size_and_opcode & u32(0xffff))
+		if message_size < 8 || wayland.received_len - offset < message_size {
+			break
+		}
+		if c.wl_handle_event(wayland, object, opcode, message + 8, message_size - 8, awaited_callback) {
+			has_awaited_callback_fired = true
+		}
+		offset += message_size
+	}
+	if offset > 0 && offset < wayland.received_len {
+		mem.memmove(wayland.receive_buffer.data, &u8(wayland.receive_buffer.data) + offset, isize(wayland.received_len - offset))
+	}
+	wayland.received_len -= offset
+	return has_awaited_callback_fired
+}
+
+// wl_handle_event handles one protocol event. Returns `true` if it was `awaited_callback`.
+fn (c &Context) wl_handle_event(wayland &WaylandState, object u32, opcode int, args &u8, args_len int, awaited_callback u32) bool {
+	kind := WaylandObjectKind.unused
+	owner := 0
+	if int(object) < wayland.kind_by_object_id.len {
+		kind = WaylandObjectKind(int(wayland.kind_by_object_id[int(object)]))
+		owner = int(wayland.owner_slot_by_object_id[int(object)])
+	}
+	if kind == .display {
+		if opcode == 0 && args_len >= 12 {
+			// wl_display.error(object, code, message)
+			wayland.is_dead = true
+			error_code :: binary.read_le_u32_ptr(args, 4)
+			wayland.dead_reason = 'wl_display error error_code ${error_code}'
+		}
+		if opcode == 1 && args_len >= 4 {
+			// delete_id(id), the compositor destroyed the object and the id is reusable
+			wayland.release_id(binary.read_le_u32_ptr(args, 0))
+		}
+		return false
+	}
+	if kind == .callback {
+		if owner >= 0 && owner < wayland.windows.len && wayland.windows[owner].frame_callback == object {
+			wayland.windows[owner].frame_callback = u32(0)
+			wayland.forget_id(object)
+		}
+		return object == awaited_callback && awaited_callback != u32(0)
+	}
+	if kind == .decoration {
+		if opcode == 0 && args_len >= 4 && owner >= 0 && owner < wayland.windows.len {
+			// configure(mode), the mode chosen by the compositor
+			wayland.windows[owner].is_decorated = binary.read_le_u32_ptr(args, 0) == c_wl_decoration_server_side
+		}
+		return false
+	}
+	if kind == .registry {
+		if opcode == 0 && args_len >= 12 {
+			// global(name, interface string, version)
+			name :: binary.read_le_u32_ptr(args, 0)
+			interface_wire_len :: int(binary.read_le_u32_ptr(args, 4))
+			if interface_wire_len <= 0 || 8 + interface_wire_len > args_len {
+				return false
+			}
+			version :: binary.read_le_u32_ptr(args, 8 + (((interface_wire_len + 3) / 4) * 4))
+			$if @d.gfx_trace_globals {
+				interface_name :: cstring_to_wstring(args + 8, context.temp_allocator)
+				println('wl global ${name}: ${interface_name} v${version}'@temp)
+			}
+			if wl_is_interface(args, 8, interface_wire_len, 'wl_compositor') {
+				wayland.has_compositor = true
+				wayland.compositor_global_name = name
+				wayland.compositor_version = version
+			}
+			if wl_is_interface(args, 8, interface_wire_len, 'wl_shm') {
+				wayland.has_shm = true
+				wayland.shm_global_name = name
+			}
+			if wl_is_interface(args, 8, interface_wire_len, 'xdg_wm_base') {
+				wayland.has_wm_base = true
+				wayland.wm_base_global_name = name
+			}
+			if wl_is_interface(args, 8, interface_wire_len, 'wl_seat') {
+				wayland.has_seat = true
+				wayland.seat_global_name = name
+			}
+			if wl_is_interface(args, 8, interface_wire_len, 'zxdg_decoration_manager_v1') {
+				wayland.has_decoration_manager = true
+				wayland.decoration_manager_global_name = name
+			}
+			if wl_is_interface(args, 8, interface_wire_len, 'org_kde_plasma_shell') {
+				wayland.has_plasma_shell = true
+				wayland.plasma_shell_global_name = name
+			}
+		}
+		return false
+	}
+	if kind == .wm_base {
+		if opcode == 0 && args_len >= 4 {
+			// ping(serial) - answer pong(serial)
+			wayland.request_u(wayland.wm_base, 3, binary.read_le_u32_ptr(args, 0))
+		}
+		return false
+	}
+	if kind == .buffer {
+		if opcode == 0 && owner >= 0 && owner < wayland.windows.len {
+			// release() - the compositor is done reading this buffer
+			if wayland.windows[owner].buffers[0] == object {
+				wayland.windows[owner].is_buffer_in_use[0] = false
+			}
+			if wayland.windows[owner].buffers[1] == object {
+				wayland.windows[owner].is_buffer_in_use[1] = false
+			}
+		}
+		return false
+	}
+	if kind == .xdg_surface {
+		if opcode == 0 && args_len >= 4 {
+			// configure(serial) - ack it, then apply any pending resize
+			wayland.request_u(object, 4, binary.read_le_u32_ptr(args, 0))
+			if owner >= 0 && owner < wayland.windows.len {
+				wayland.windows[owner].is_configured = true
+				if wayland.windows[owner].state == .alive && wayland.windows[owner].pending_width > 0 {
+					c.wl_resize_window(wayland, owner)
+				}
+			}
+		}
+		return false
+	}
+	if kind == .seat {
+		if opcode == 0 && args_len >= 4 {
+			// capabilities(caps), 1 is pointer, 2 keyboard and 4 touch
+			capabilities :: binary.read_le_u32_ptr(args, 0)
+			if (capabilities & u32(1)) != u32(0) && wayland.pointer == u32(0) {
+				wayland.pointer = wayland.alloc_id(.pointer, 0)
+				wayland.request_u(wayland.seat, 0, wayland.pointer) // get_pointer
+			}
+			if (capabilities & u32(2)) != u32(0) && wayland.keyboard == u32(0) {
+				wayland.keyboard = wayland.alloc_id(.keyboard, 0)
+				wayland.request_u(wayland.seat, 1, wayland.keyboard) // get_keyboard
+			}
+			if (capabilities & u32(4)) != u32(0) && wayland.touch == u32(0) {
+				wayland.touch = wayland.alloc_id(.touch, 0)
+				wayland.request_u(wayland.seat, 2, wayland.touch) // get_touch
+			}
+		}
+		return false
+	}
+	if kind == .pointer {
+		wayland.handle_pointer_event(opcode, args, args_len)
+		return false
+	}
+	if kind == .keyboard {
+		wayland.handle_keyboard_event(opcode, args, args_len)
+		return false
+	}
+	if kind == .touch {
+		wayland.handle_touch_event(opcode, args, args_len)
+		return false
+	}
+	if kind == .toplevel {
+		if opcode == 0 && args_len >= 8 {
+			// configure(width, height, states) - `0` means the client decides
+			width :: int(binary.read_le_u32_ptr(args, 0))
+			height :: int(binary.read_le_u32_ptr(args, 4))
+			if owner >= 0 && owner < wayland.windows.len && width > 0 && height > 0 {
+				wayland.windows[owner].pending_width = width
+				wayland.windows[owner].pending_height = height
+			}
+		}
+		if opcode == 1 {
+			// close()
+			if owner >= 0 && owner < wayland.windows.len && wayland.windows[owner].state == .alive {
+				wayland.windows[owner].should_close = true
+				wayland.push_event(input.Event{
+					type:   .window_close
+					window: (u32(wayland.windows[owner].generation) << u32(16)) | u32(owner + 1)
+				})
+			}
+		}
+		return false
+	}
+	return false
+}
+
+// handle_touch_event handles `wl_touch` down, up and motion events, frame and cancel are ignored.
+// Coordinates are 24.8 fixed point surface local pixels.
+fn (s &WaylandState) handle_touch_event(opcode int, args &u8, args_len int) {
+	if opcode == 0 && args_len >= 24 {
+		// down(serial, time, surface, id, x, y)
+		s.last_input_serial = binary.read_le_u32_ptr(args, 0)
+		slot :: s.surface_window(binary.read_le_u32_ptr(args, 8))
+		touch_id :: int(binary.read_le_u32_ptr(args, 12))
+		x :: wl_fixed_to_f32(binary.read_le_u32_ptr(args, 16))
+		y :: wl_fixed_to_f32(binary.read_le_u32_ptr(args, 20))
+		s.push_window_event(slot, .touch_down, x, y, .mouse_none, .key_none, touch_id)
+		return
+	}
+	if opcode == 1 && args_len >= 12 {
+		// up(serial, time, id)
+		touch_id :: int(binary.read_le_u32_ptr(args, 8))
+		// `up` carries no surface, deliver it to the first live window
+		s.push_touch_up(touch_id)
+		return
+	}
+	if opcode == 2 && args_len >= 16 {
+		// motion(time, id, x, y)
+		touch_id :: int(binary.read_le_u32_ptr(args, 4))
+		x :: wl_fixed_to_f32(binary.read_le_u32_ptr(args, 8))
+		y :: wl_fixed_to_f32(binary.read_le_u32_ptr(args, 12))
+		s.push_touch_move(touch_id, x, y)
+		return
+	}
+}
+
+// push_touch_up queues a `touch_up` for point `touch_id` on the first live window.
+fn (s &WaylandState) push_touch_up(touch_id int) {
+	for slot := 0; slot < s.windows.len; slot++ {
+		if s.windows[slot].state == .alive {
+			s.push_window_event(slot, .touch_up, 0.0, 0.0, .mouse_none, .key_none, touch_id)
+			return
+		}
+	}
+}
+
+// push_touch_move queues a `touch_move` for point `touch_id` on the first live window.
+fn (s &WaylandState) push_touch_move(touch_id int, x f32, y f32) {
+	for slot := 0; slot < s.windows.len; slot++ {
+		if s.windows[slot].state == .alive {
+			s.push_window_event(slot, .touch_move, x, y, .mouse_none, .key_none, touch_id)
+			return
+		}
+	}
+}
+
+fn (s &WaylandState) handle_pointer_event(opcode int, args &u8, args_len int) {
+	if opcode == 0 && args_len >= 16 {
+		// enter(serial, surface, x, y)
+		surface :: binary.read_le_u32_ptr(args, 4)
+		s.pointer_focus_slot = s.surface_window(surface)
+		s.pointer_x = wl_fixed_to_f32(binary.read_le_u32_ptr(args, 8))
+		s.pointer_y = wl_fixed_to_f32(binary.read_le_u32_ptr(args, 12))
+		s.push_window_event(s.pointer_focus_slot, .mouse_move, s.pointer_x, s.pointer_y, .mouse_none, .key_none, 0)
+		return
+	}
+	if opcode == 1 {
+		// leave(serial, surface)
+		s.pointer_focus_slot = -1
+		return
+	}
+	if opcode == 2 && args_len >= 12 {
+		// motion(time, x, y)
+		s.pointer_x = wl_fixed_to_f32(binary.read_le_u32_ptr(args, 4))
+		s.pointer_y = wl_fixed_to_f32(binary.read_le_u32_ptr(args, 8))
+		s.push_window_event(s.pointer_focus_slot, .mouse_move, s.pointer_x, s.pointer_y, .mouse_none, .key_none, 0)
+		return
+	}
+	if opcode == 3 && args_len >= 16 {
+		// button(serial, time, button, state)
+		s.last_input_serial = binary.read_le_u32_ptr(args, 0)
+		button_code :: int(binary.read_le_u32_ptr(args, 8))
+		is_pressed :: binary.read_le_u32_ptr(args, 12) == u32(1)
+		// evdev button codes BTN_LEFT, BTN_RIGHT, BTN_MIDDLE, BTN_SIDE and BTN_EXTRA
+		button := input.MouseButton.mouse_none
+		if button_code == 0x110 {
+			button = .mouse_left
+		}
+		if button_code == 0x111 {
+			button = .mouse_right
+		}
+		if button_code == 0x112 {
+			button = .mouse_middle
+		}
+		if button_code == 0x113 {
+			button = .mouse_x1
+		}
+		if button_code == 0x114 {
+			button = .mouse_x2
+		}
+		event_type :: if is_pressed { input.EventType.mouse_down } else { .mouse_up }
+		s.push_window_event(s.pointer_focus_slot, event_type, s.pointer_x, s.pointer_y, button, .key_none, 0)
+		return
+	}
+	if opcode == 4 && args_len >= 12 {
+		// axis(time, axis, value), axis 0 is vertical and 1 horizontal
+		axis :: binary.read_le_u32_ptr(args, 4)
+		scroll_steps :: wl_fixed_to_f32(binary.read_le_u32_ptr(args, 8)) / 10.0
+		if axis == u32(0) {
+			s.push_window_event(s.pointer_focus_slot, .scroll, 0.0, scroll_steps, .mouse_none, .key_none, 0)
+		} else {
+			s.push_window_event(s.pointer_focus_slot, .scroll, scroll_steps, 0.0, .mouse_none, .key_none, 0)
+		}
+	}
+}
+
+fn (s &WaylandState) handle_keyboard_event(opcode int, args &u8, args_len int) {
+	if opcode == 1 && args_len >= 8 {
+		// enter(serial, surface, keys)
+		s.keyboard_focus_slot = s.surface_window(binary.read_le_u32_ptr(args, 4))
+		s.push_window_event(s.keyboard_focus_slot, .focus_in, 0.0, 0.0, .mouse_none, .key_none, 0)
+		return
+	}
+	if opcode == 2 && args_len >= 8 {
+		// leave(serial, surface)
+		s.push_window_event(s.keyboard_focus_slot, .focus_out, 0.0, 0.0, .mouse_none, .key_none, 0)
+		s.keyboard_focus_slot = -1
+		return
+	}
+	if opcode == 3 && args_len >= 16 {
+		// key(serial, time, key, state)
+		key_code :: int(binary.read_le_u32_ptr(args, 8))
+		is_pressed :: binary.read_le_u32_ptr(args, 12) == u32(1)
+		event_type :: if is_pressed { input.EventType.key_down } else { .key_up }
+		s.push_window_event(s.keyboard_focus_slot, event_type, 0.0, 0.0, .mouse_none, input.key_from_code(key_code), 0)
+	}
+	// keymap(0), modifiers(4) and repeat_info(5) are ignored
+}
+
+// surface_window returns the window slot index owning wl_surface `surface`, or `-1`.
+fn (s &WaylandState) surface_window(surface u32) int {
+	if int(surface) >= s.kind_by_object_id.len {
+		return -1
+	}
+	if WaylandObjectKind(int(s.kind_by_object_id[int(surface)])) != .surface {
+		return -1
+	}
+	return int(s.owner_slot_by_object_id[int(surface)])
+}
+
+fn (s &WaylandState) push_window_event(slot int, event_type input.EventType, x f32, y f32, button input.MouseButton, key input.Key, touch_id int) {
+	if slot < 0 || slot >= s.windows.len || s.windows[slot].state != .alive {
+		return
+	}
+	s.push_event(input.Event{
+		type:   event_type
+		window: (u32(s.windows[slot].generation) << u32(16)) | u32(slot + 1)
+		x:      x
+		y:      y
+		button: button
+		key:    key
+		num:    touch_id
+	})
+}
+
+// wl_fixed_to_f32 converts a signed 24.8 wire fixed point value to `f32`.
+fn wl_fixed_to_f32(fixed u32) f32 {
+	value := i64(fixed)
+	if value >= i64(0x80000000) {
+		value -= i64(0x100000000)
+	}
+	return f32(value) / 256.0
+}
+
+fn wl_is_interface(args &u8, string_offset int, string_wire_len int, name string) bool {
+	if string_wire_len - 1 != int(name.len) {
+		return false
+	}
+	return mem.memcmp(args + string_offset, name.str, isize(name.len)) == 0
+}
+
+fn wl_min_u32(first u32, second u32) u32 {
+	if first < second {
+		return first
+	}
+	return second
+}
