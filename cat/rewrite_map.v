@@ -215,14 +215,15 @@ fn (mut c Cat) extract_map_reads(mut code_ast ast.AST, expr_id ast.ExprId, scope
 		ast.InfixExpr {
 			// `k in m` / `k !in m` -> `__map_exists(&m, &__k)` (negated for `!in`).
 			if expr.operator.kind in [.key_in, .not_in]! {
-				if mtype := c.map_type_of(code_ast, expr.right) {
-					stmts << c.make_map_exists_expr(mut code_ast, expr_id, expr, mtype)
+				infix := c.extract_in_operand(mut code_ast, mut stmts, expr_id, scope_id)
+				if mtype := c.map_type_of(code_ast, infix.right) {
+					stmts << c.make_map_exists_expr(mut code_ast, expr_id, infix, mtype)
 					return stmts
 				}
 				// `x in a` / `x !in a` -> `__array_exists(&a, &__k, kind)` (negated for `!in`).
 				// NOTE: literal/fixed arrays are desugared in `rewrite_in_array_exprs`...
-				if atype := c.dyn_array_type_of(code_ast, expr.right) {
-					stmts << c.make_array_exists_expr(mut code_ast, expr_id, expr, atype)
+				if atype := c.dyn_array_type_of(code_ast, infix.right) {
+					stmts << c.make_array_exists_expr(mut code_ast, expr_id, infix, atype)
 					return stmts
 				}
 			}
@@ -457,6 +458,31 @@ fn (mut c Cat) normalize_map_index_base(mut code_ast ast.AST, mut stmts []ast.St
 	}
 	code_ast.set_expr(expr_id, new_idx)
 	return new_idx
+}
+
+// extract_in_operand extracts right side of member/index `x in <right>` / `x !in <right>` into a temp local.
+fn (mut c Cat) extract_in_operand(mut code_ast ast.AST, mut stmts []ast.StmtId, expr_id ast.ExprId, scope_id string) ast.InfixExpr {
+	infix := code_ast.expr(expr_id) as ast.InfixExpr
+	right := code_ast.expr(infix.right)
+	if right !is ast.MemberExpr && right !is ast.IndexExpr {
+		return infix
+	}
+	key := ScopeKey.from_id(scope_id)
+	t := c.infer_type_from_expr(code_ast, key, right) or { return infix }
+	rt := c.map_concrete(t, key)
+	if (rt !is types.Map && rt !is types.Array) || rt.refs() > 0 {
+		return infix
+	}
+	tmp := '__in_rhs_${c.rewrite.desugar_counter}'
+	c.rewrite.desugar_counter++
+	stmts << ast_decl(mut code_ast, tmp, infix.right, scope_id, infix.pos)
+	c.upsert_var(scope_id, tmp, rt) or { c.error_type(mut code_ast, err.msg(), pos: infix.pos) }
+	new_infix := ast.InfixExpr{
+		...infix
+		right: ast_ident(mut code_ast, tmp, scope_id, infix.pos)
+	}
+	code_ast.set_expr(expr_id, new_infix)
+	return new_infix
 }
 
 // map_field_bytes returns the native byte size used to store a key/value of (resolved) type `rt`.
