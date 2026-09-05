@@ -29,15 +29,46 @@ pub mut:
 	baked       map[string]string // bind key -> mangled ident (instantiation cache)
 }
 
-// PendingModify is a `$modify` block queued for evaluation after the bake pass.
+enum BakeErrorKind {
+	none
+	body
+	modify_reject
+	modify_eval
+}
+
+// BakeError represents a failed poly bake
+struct BakeError {
+	kind    BakeErrorKind
+	fqi     string // template fqi e.g. "global.flag.to_struct"
+	mangled string // baked instance ident e.g. "to_struct_int"
+	msg     string // error (or collected `$error`) text
+	pos     w.Pos
+}
+
+fn (e BakeError) text() string {
+	return match e.kind {
+		.none {
+			''
+		}
+		.body {
+			e.msg
+		}
+		.modify_reject {
+			msg := if e.msg != '' { e.msg } else { 'type input rejected by `\$modify`' }
+			'`\$modify` of polymorphic function "${e.fqi}" rejected type input: ${msg}'
+		}
+		.modify_eval {
+			'`\$modify` of "${e.fqi}" failed to evaluate: ${e.msg}'
+		}
+	}
+}
+
+// PendingModify represents a `$modify` block pending evaluation after a bake pass.
 struct PendingModify {
-	fqi         string // template fqi (error text)
-	mangled     string
-	scope_id    string // scope the baked instance was registered in
-	ast_alias   string // module alias owning the baked instance ('' = the finalized AST itself)
+	ast_alias   string // module alias "owner" ('' = the finalized AST)
 	modify_body ast.StmtId
-	pos         w.Pos // instantiating call site
 	error_msg   string
+	err         BakeError
 }
 
 // collect_poly_templates extracts every top-level polymorphic fn declaration in `code_ast` into `c.poly_templates` and
@@ -241,21 +272,22 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 		}
 	}
 	for pm in pending {
+		mut e := BakeError{}
 		if pm.ast_alias == '' {
-			c.bake_eval_modify(mut code_ast, pm) or {
-				code_ast.errors << w.make_error(.cat, err.msg(), pos: pm.pos)
-				return
-			}
-			continue
+			e = c.bake_eval_modify(mut code_ast, pm)
+		} else {
+			mut mod_ast := c.facts.modules[pm.ast_alias] or { continue }
+			saved_stats := c.module_stats_push(pm.ast_alias)
+			e = c.bake_eval_modify(mut mod_ast, pm)
+			c.module_stats_pop(pm.ast_alias, saved_stats)
+			c.facts.modules[pm.ast_alias] = mod_ast
 		}
-		mut mod_ast := c.facts.modules[pm.ast_alias] or { continue }
-		saved_stats := c.module_stats_push(pm.ast_alias)
-		mut eval_err := ''
-		c.bake_eval_modify(mut mod_ast, pm) or { eval_err = err.msg() }
-		c.module_stats_pop(pm.ast_alias, saved_stats)
-		c.facts.modules[pm.ast_alias] = mod_ast
-		if eval_err != '' {
-			code_ast.errors << w.make_error(.cat, eval_err, pos: pm.pos)
+		if e.kind == .none && pm.err.kind != .none {
+			// `$modify` accepted type input. Error must be from the deferred body
+			e = pm.err
+		}
+		if e.kind != .none {
+			code_ast.errors << w.make_error(.cat, e.text(), pos: e.pos)
 			return
 		}
 	}
@@ -458,7 +490,7 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 	mut tinfos := map[string]TInfo{}
 	for name, bound in bindings {
 		resolved := c.facts.resolve_type(bound, call_key, ptr: false, alias: true, nested: true)
-		ti := c.typeinfo_from_type(code_ast, resolved, []) or { continue }
+		ti := c.typeinfo_from_type(code_ast, resolved, [], true) or { continue }
 		tinfos[name] = ti
 	}
 
@@ -484,10 +516,11 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 		mut_tmpl.baked[bind_key] = mangled
 		c.poly_templates[fqi] = mut_tmpl
 		mut modify_id := ast.StmtId(ast.c_nothing)
+		mut body_error := BakeError{}
 		mut ast_alias := ''
 		if tmpl.origin_id == code_ast.scope_id {
-			modify_id = c.bake_instantiate(mut code_ast, mut_tmpl, mangled, bindings,
-				tinfos, call.pos)!
+			modify_id, body_error = c.bake_instantiate(mut code_ast, mut_tmpl, mangled,
+				bindings, tinfos, call.pos)!
 			if modify_id != ast.c_nothing {
 				c.bake_resolve_comptime_stmt(mut code_ast, modify_id, tinfos)!
 			}
@@ -511,10 +544,10 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 			}
 			saved_stats := c.module_stats_push(ast_alias)
 			mut inst_err := ''
-			modify_id = c.bake_instantiate(mut mod_ast, mut_tmpl, mangled, bindings, tinfos,
-				call.pos) or {
+			modify_id, body_error = c.bake_instantiate(mut mod_ast, mut_tmpl, mangled,
+				bindings, tinfos, call.pos) or {
 				inst_err = err.msg()
-				ast.StmtId(ast.c_nothing)
+				ast.StmtId(ast.c_nothing), BakeError{}
 			}
 			c.module_stats_pop(ast_alias, saved_stats)
 			if inst_err == '' && modify_id != ast.c_nothing {
@@ -535,13 +568,10 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 		}
 		if modify_id != ast.c_nothing {
 			pending << PendingModify{
-				fqi:         fqi
-				mangled:     mangled
-				scope_id:    tmpl.scope_id
 				ast_alias:   ast_alias
 				modify_body: modify_id
-				pos:         call.pos
 				error_msg:   error_msg
+				err:         body_error
 			}
 		}
 	}
@@ -899,8 +929,8 @@ fn bake_sanitize_type_ident(ident string) string {
 
 // bake_instantiate replaces template `tmpl` into `code_ast`.
 // It also substitutes the types, registers the new fn and inserts the DeclStmt into the body.
-// bake_instantiate returns the "detached" `$modify` block id (or c_nothing).
-fn (mut c Cat) bake_instantiate(mut code_ast ast.AST, tmpl PolyTemplate, mangled string, bindings map[string]types.Type, tinfos map[string]TInfo, pos w.Pos) !ast.StmtId {
+// bake_instantiate returns the "detached" `$modify` block id (or c_nothing) and any `BakeError`
+fn (mut c Cat) bake_instantiate(mut code_ast ast.AST, tmpl PolyTemplate, mangled string, bindings map[string]types.Type, tinfos map[string]TInfo, pos w.Pos) !(ast.StmtId, BakeError) {
 	new_id := code_ast.copy_stmt_from(&tmpl.src, tmpl.decl_id)
 	// Account for the sugar/comptime nodes the copy brought along
 	inst_stats := stats(&code_ast, ast.Node(new_id))
@@ -937,14 +967,32 @@ fn (mut c Cat) bake_instantiate(mut code_ast ast.AST, tmpl PolyTemplate, mangled
 	// then substitute bare `T` references and replace scope ids...
 	// NOTE: the `$modify` block must resolve *before* the substitution renames `T` - the rename
 	// drops the `&` of a reference binding, so a later resolve would report the pointee type.
-	c.bake_resolve_comptime_stmt(mut code_ast, fn_expr.body, tinfos)!
 	if modify_id != ast.c_nothing {
 		c.bake_resolve_comptime_stmt(mut code_ast, modify_id, tinfos)!
 	}
-	c.bake_subst_stmt(mut code_ast, fn_expr.body, bindings, old_fn_scope, new_fn_scope)
+	mut body_error := BakeError{
+		fqi:     '${tmpl.scope_id}.${tmpl.ident}'
+		mangled: mangled
+		pos:     pos
+	}
+	c.bake_resolve_comptime_stmt(mut code_ast, fn_expr.body, tinfos) or {
+		if modify_id == ast.c_nothing {
+			return err
+		}
+		// prioritize `$modify` errors over AST errors (e.g. `$for` over a non-struct).
+		body_error = BakeError{
+			...body_error
+			kind: .body
+			msg:  err.msg()
+		}
+	}
 	if modify_id != ast.c_nothing {
 		c.bake_subst_stmt(mut code_ast, modify_id, bindings, old_fn_scope, new_fn_scope)
 	}
+	if body_error.kind != .none {
+		return modify_id, body_error
+	}
+	c.bake_subst_stmt(mut code_ast, fn_expr.body, bindings, old_fn_scope, new_fn_scope)
 
 	// Insert the instance where the template was declared
 	insert_at := if tmpl.origin_id == code_ast.scope_id && tmpl.body_index < code_ast.body.len {
@@ -972,7 +1020,7 @@ fn (mut c Cat) bake_instantiate(mut code_ast ast.AST, tmpl PolyTemplate, mangled
 		c.rewrite_cmp_fn(mut code_ast, inst_fn)
 		c.rewrite.cmp_user_ops_only = false
 	}
-	return modify_id
+	return modify_id, body_error
 }
 
 // bake_subst_type replaces `$T` (`PolyParam`) and bare `T` (`Deferred`) references with the used types.
@@ -1931,8 +1979,8 @@ fn (mut c Cat) bake_strip_modify_errors(mut code_ast ast.AST, stmt_id ast.StmtId
 }
 
 // bake_eval_modify evaluate (like $run) `$modify` block in a comptime VM.
-// The block *must* produce a `bool`. A `false` result will prevent instantiation (with an error) at the call site.
-fn (mut c Cat) bake_eval_modify(mut code_ast ast.AST, pm PendingModify) ! {
+// The block *must* produce a `bool`.
+fn (mut c Cat) bake_eval_modify(mut code_ast ast.AST, pm PendingModify) BakeError {
 	// Strip already applied static reassignments and collect `$error` messages
 	mut error_msg := c.bake_strip_modify_errors(mut code_ast, pm.modify_body, pm.error_msg)
 	block := code_ast.stmt(pm.modify_body)
@@ -1962,31 +2010,37 @@ fn (mut c Cat) bake_eval_modify(mut code_ast ast.AST, pm PendingModify) ! {
 		}
 		b.body = kept
 		b.is_scoped = false
-		b.scope_id = '${code_ast.scope_id}.${w.c_poly_modify_fn_prefix}${pm.mangled}'
+		b.scope_id = '${code_ast.scope_id}.${w.c_poly_modify_fn_prefix}${pm.err.mangled}'
 		code_ast.set_stmt(pm.modify_body, b)
 	}
 
-	fn_ident := '${w.c_poly_modify_fn_prefix}${pm.mangled}'
+	fn_ident := '${w.c_poly_modify_fn_prefix}${pm.err.mangled}'
 	fn_id := code_ast.make_expr(ast.FnExpr{
-		pos:         pm.pos
+		pos:         pm.err.pos
 		ident:       fn_ident
 		scope_id:    code_ast.scope_id
 		body:        pm.modify_body
 		return_type: types.Type(types.primitive(.bool))
 	})
 	decl_id := code_ast.make_stmt(ast.DeclStmt{
-		pos:      pm.pos
+		pos:      pm.err.pos
 		ident:    fn_ident
 		scope_id: code_ast.scope_id
 		value:    fn_id
 	})
 	code_ast.body << decl_id
-	c.resolve_types_in(mut code_ast, [decl_id], ScopeKey.from_id(code_ast.scope_id))!
+	c.resolve_types_in(mut code_ast, [decl_id], ScopeKey.from_id(code_ast.scope_id)) or {
+		return BakeError{
+			...pm.err
+			kind: .modify_eval
+			msg:  err.msg()
+		}
+	}
 
 	call_id := code_ast.make_expr(ast.CallExpr{
-		pos:      pm.pos
+		pos:      pm.err.pos
 		callee:   code_ast.make_expr(ast.IdentExpr{
-			pos:      pm.pos
+			pos:      pm.err.pos
 			value:    fn_ident
 			scope_id: code_ast.scope_id
 		})
@@ -1994,10 +2048,14 @@ fn (mut c Cat) bake_eval_modify(mut code_ast ast.AST, pm PendingModify) ! {
 	})
 	c.facts.stats.comptime.run_expr++
 	lit_id, _ := c.comptime_expr_run(mut code_ast, ast.CompTimeExpr{
-		pos:   pm.pos
+		pos:   pm.err.pos
 		ident: .run
 		expr:  call_id
-	}, '') or { return error('`\$modify` of "${pm.fqi}" failed to evaluate: ${err.msg()}') }
+	}, '') or { return BakeError{
+		...pm.err
+		kind: .modify_eval
+		msg:  err.msg()
+	} }
 	lit := code_ast.expr(lit_id)
 	accepted := lit is ast.BasicLitExpr && lit.kind == .bool && lit.value == 'true'
 
@@ -2011,11 +2069,11 @@ fn (mut c Cat) bake_eval_modify(mut code_ast ast.AST, pm PendingModify) ! {
 	}
 
 	if !accepted {
-		msg := if error_msg != '' {
-			error_msg
-		} else {
-			'instantiation rejected by `\$modify`'
+		return BakeError{
+			...pm.err
+			kind: .modify_reject
+			msg:  error_msg
 		}
-		return error('`\$modify` of polymorphic function "${pm.fqi}" rejected this instantiation: ${msg}')
 	}
+	return BakeError{}
 }

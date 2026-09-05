@@ -1,4 +1,4 @@
-error_cmp_lt_explicit_on_struct.w:10:15: error: `$modify` of polymorphic function "global.cmp.lt" rejected this instantiation: cmp.lt: `<` does not works with this type, define `fn (a &T) < (b &T) bool`
+error_cmp_lt_explicit_on_struct.w:10:15: error: `$modify` of polymorphic function "global.cmp.lt" rejected type input: cmp.lt: `<` does not works with this type, define `fn (a &T) < (b &T) bool`
 }
 	assert cmp.lt(a, b)
               ~

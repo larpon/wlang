@@ -18,7 +18,25 @@ pub const c_builtin_error_ident = 'error' // builtin `error(msg, code: n)`
 pub const c_or_err_ident = 'err' // identifier for error value inside `or { }` blocks
 pub const c_defer_returned_ident = '__w_defer_returned' // variable `$returned` is desugared to
 pub const c_poly_modify_fn_prefix = '__w_modify_' // temp fn ident prefix for `$modify` comptime block
+
 pub const c_typeinfo_ident = 'TypeInfo' // builtin type introspection struct (`$typeof(T)` value)
+pub const c_typeinfo_sub_ident = 'SubTypeInfo' // builtin sub type info struct (the `TypeInfo` fields below)
+pub const c_typeinfo_elem_field = 'elem' // `TypeInfo` pointer/array/fixed array element info field
+pub const c_typeinfo_key_field = 'key' // `TypeInfo` map key info field
+pub const c_typeinfo_value_field = 'value' // `TypeInfo` map value info field
+
+pub const c_typeinfo_kind_primitive = 'primitive'
+pub const c_typeinfo_kind_pointer = 'pointer'
+pub const c_typeinfo_kind_array = 'array'
+pub const c_typeinfo_kind_fixed_array = 'fixed_array'
+pub const c_typeinfo_kind_map = 'map'
+pub const c_typeinfo_kind_struct = 'struct'
+pub const c_typeinfo_kind_union = 'union'
+pub const c_typeinfo_kind_enum = 'enum'
+pub const c_typeinfo_kind_fn = 'fn'
+pub const c_typeinfo_kind_string = 'string'
+pub const c_typeinfo_kind_rune = 'rune'
+pub const c_typeinfo_kind_void = 'void'
 
 pub enum BuiltinComplexType {
 	any

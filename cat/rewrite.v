@@ -2834,7 +2834,8 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 		}
 		code_ast.set_expr(expr_id, ast.CallExpr{
 			...expr
-			args: new_args
+			args:                 new_args
+			is_receiver_injected: true
 		})
 		working_arg0_id = new_ident_id
 		working_recv_refs = recv_refs
@@ -2878,7 +2879,8 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 		}
 		code_ast.set_expr(expr_id, ast.CallExpr{
 			...updated_expr
-			args: new_args
+			args:                 new_args
+			is_receiver_injected: true
 		})
 	}
 

@@ -1,0 +1,4 @@
+error_flag_to_struct_non_struct.w:4:21: error: `$modify` of polymorphic function "global.flag.to_struct" rejected type input: flag.to_struct: `T` must be a struct
+{
+  m := flag.to_struct.<int>(['-x'], skip: 0) or { panic(err.msg()) }
+                     ~

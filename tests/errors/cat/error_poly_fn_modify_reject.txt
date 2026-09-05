@@ -1,4 +1,4 @@
-error_poly_fn_modify_reject.w:15:10: error: `$modify` of polymorphic function "global.main.sum" rejected this instantiation: sum requires a primitive element type
+error_poly_fn_modify_reject.w:15:10: error: `$modify` of polymorphic function "global.main.sum" rejected type input: sum requires a primitive element type
 ]
   s := sum(xs)
          ~

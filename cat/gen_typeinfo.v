@@ -9,16 +9,20 @@ import w.types
 // TInfo is the CAT type description behind `$typeof`, `$for` and `$sizeof`
 struct TInfo {
 mut:
-	kind       string // `TypeInfoKind` e.g. 'primitive', 'struct'
-	name       string
-	size       int
-	align      int
-	signed     bool
-	has_eq     bool // `true`: type has user `==` method defined
-	length     int  // fixed array length
-	fields     []TInfoField
-	variants   []TInfoVariant
+	kind     string // `TypeInfoKind` e.g. 'primitive', 'struct'
+	name     string
+	size     int
+	align    int
+	signed   bool
+	has_eq   bool // `true`: type has user `==` method defined
+	length   int  // fixed array length
+	fields   []TInfoField
+	variants []TInfoVariant
+	// TODO: these could be fixed-size / stack?
 	attributes []string // `@[...]` attributes
+	elem       []TInfo  // pointer/array/fixed array element info, 0 or 1 items (recursive stack value fields are not allowed)
+	key        []TInfo  // map key info, 0 or 1 items
+	value      []TInfo  // map value info, 0 or 1 items
 }
 
 struct TInfoField {
@@ -80,7 +84,7 @@ fn align_up(offset int, align int) int {
 // typeinfo_primitive returns the `TInfo` of primitive type identifiers.
 fn typeinfo_primitive(ident string) ?TInfo {
 	mut ti := TInfo{
-		kind: 'primitive'
+		kind: w.c_typeinfo_kind_primitive
 		name: ident
 	}
 	ti.size = match ident {
@@ -120,25 +124,25 @@ fn (c &Cat) typeinfo_from_ident(code_ast &ast.AST, ident string) !TInfo {
 	if ti := typeinfo_primitive(ident) {
 		return ti
 	}
-	if ident == 'rune' {
+	if ident == w.c_builtin_rune_ident {
 		return TInfo{
-			kind:  'rune'
-			name:  'rune'
+			kind:  w.c_typeinfo_kind_rune
+			name:  w.c_builtin_rune_ident
 			size:  4
 			align: 4
 		}
 	}
-	if ident == 'string' {
+	if ident == w.c_builtin_string_ident {
 		// layout of the builtin `string` struct, but kind/name stay `string`
-		st := c.typeinfo_from_decl_ident(code_ast, '', 'string', []) or {
+		st := c.typeinfo_from_decl_ident(code_ast, '', w.c_builtin_string_ident, []) or {
 			TInfo{
 				size:  16
 				align: 8
 			}
 		}
 		return TInfo{
-			kind:  'string'
-			name:  'string'
+			kind:  w.c_typeinfo_kind_string
+			name:  w.c_builtin_string_ident
 			size:  st.size
 			align: st.align
 		}
@@ -217,7 +221,11 @@ fn (c &Cat) typeinfo_from_decl(code_ast &ast.AST, stmt_id ast.StmtId, visited []
 			mut vis := visited.clone()
 			vis << stmt.ident
 			mut ti := TInfo{
-				kind:       if stmt.is_union { 'union' } else { 'struct' }
+				kind:       if stmt.is_union {
+					w.c_typeinfo_kind_union
+				} else {
+					w.c_typeinfo_kind_struct
+				}
 				name:       stmt.ident
 				align:      1
 				has_eq:     c.user_op_idents[stmt.ident]['==']
@@ -225,7 +233,7 @@ fn (c &Cat) typeinfo_from_decl(code_ast &ast.AST, stmt_id ast.StmtId, visited []
 			}
 			mut offset := 0
 			for field in stmt.fields {
-				fti := c.typeinfo_from_type(code_ast, field.type, vis)!
+				fti := c.typeinfo_from_type(code_ast, field.type, vis, true)!
 				falign := if fti.align > 0 { fti.align } else { 1 }
 				foffset := if stmt.is_union { 0 } else { align_up(offset, falign) }
 				ti.fields << TInfoField{
@@ -257,7 +265,7 @@ fn (c &Cat) typeinfo_from_decl(code_ast &ast.AST, stmt_id ast.StmtId, visited []
 				}
 			}
 			mut ti := TInfo{
-				kind:   'enum'
+				kind:   w.c_typeinfo_kind_enum
 				name:   stmt.ident
 				size:   backing.size
 				align:  backing.align
@@ -280,7 +288,7 @@ fn (c &Cat) typeinfo_from_decl(code_ast &ast.AST, stmt_id ast.StmtId, visited []
 			return ti
 		}
 		ast.AliasDeclStmt {
-			return c.typeinfo_from_type(code_ast, stmt.target_type, visited)
+			return c.typeinfo_from_type(code_ast, stmt.target_type, visited, true)
 		}
 		else {
 			return error('(${@FILE_LINE}) unexpected declaration ${stmt.type_name()}')
@@ -289,14 +297,23 @@ fn (c &Cat) typeinfo_from_decl(code_ast &ast.AST, stmt_id ast.StmtId, visited []
 }
 
 // typeinfo_from_type builds the `TInfo` of a (possibly still `Deferred`) `types.Type`.
-fn (c &Cat) typeinfo_from_type(code_ast &ast.AST, t types.Type, visited []string) !TInfo {
+fn (c &Cat) typeinfo_from_type(code_ast &ast.AST, t types.Type, visited []string, with_sub bool) !TInfo {
 	if t.refs() > 0 {
-		return TInfo{
-			kind:  'pointer'
+		mut ti := TInfo{
+			kind:  w.c_typeinfo_kind_pointer
 			name:  t.ident()
 			size:  8
 			align: 8
 		}
+		// self referencing type (e.g. `struct Node { next &Node }`)
+		if with_sub {
+			if pointee := c.typeinfo_from_type(code_ast, t.with_refs(t.refs() - 1), visited,
+				false)
+			{
+				ti.elem << pointee
+			}
+		}
+		return ti
 	}
 	match t {
 		types.Primitive {
@@ -305,12 +322,12 @@ fn (c &Cat) typeinfo_from_type(code_ast &ast.AST, t types.Type, visited []string
 			}
 		}
 		types.String {
-			return c.typeinfo_from_ident(code_ast, 'string')
+			return c.typeinfo_from_ident(code_ast, w.c_builtin_string_ident)
 		}
 		types.Rune {
 			return TInfo{
-				kind:  'rune'
-				name:  'rune'
+				kind:  w.c_typeinfo_kind_rune
+				name:  w.c_builtin_rune_ident
 				size:  4
 				align: 4
 			}
@@ -328,30 +345,45 @@ fn (c &Cat) typeinfo_from_type(code_ast &ast.AST, t types.Type, visited []string
 			return c.typeinfo_from_decl_ident(code_ast, t.scope_id, t.ident, visited)
 		}
 		types.Alias {
-			return c.typeinfo_from_type(code_ast, t.target_type, visited)
+			return c.typeinfo_from_type(code_ast, t.target_type, visited, with_sub)
 		}
 		types.Array {
 			// layout of the builtin `array` struct
-			arr := c.typeinfo_from_decl_ident(code_ast, '', 'array', visited)!
-			return TInfo{
-				kind:  'array'
+			arr := c.typeinfo_from_decl_ident(code_ast, '', w.c_builtin_array_ident, visited)!
+			mut ti := TInfo{
+				kind:  w.c_typeinfo_kind_array
 				name:  t.ident()
 				size:  arr.size
 				align: arr.align
 			}
+			if with_sub {
+				if elem := c.typeinfo_from_type(code_ast, t.value_type, visited, false) {
+					ti.elem << elem
+				}
+			}
+			return ti
 		}
 		types.Map {
 			// layout of the builtin `map` struct
-			m := c.typeinfo_from_decl_ident(code_ast, '', 'map', visited)!
-			return TInfo{
-				kind:  'map'
+			m := c.typeinfo_from_decl_ident(code_ast, '', w.c_builtin_map_ident, visited)!
+			mut ti := TInfo{
+				kind:  w.c_typeinfo_kind_map
 				name:  t.ident()
 				size:  m.size
 				align: m.align
 			}
+			if with_sub {
+				if kti := c.typeinfo_from_type(code_ast, t.key_type, visited, false) {
+					ti.key << kti
+				}
+				if vti := c.typeinfo_from_type(code_ast, t.value_type, visited, false) {
+					ti.value << vti
+				}
+			}
+			return ti
 		}
 		types.FixedArray {
-			elem := c.typeinfo_from_type(code_ast, t.value_type, visited)!
+			elem := c.typeinfo_from_type(code_ast, t.value_type, visited, false)!
 			mut length := t.len
 			if length < 0 && t.len_expr != 0 {
 				length_lit := typeinfo_literal_i64(code_ast, code_ast.expr(ast.ExprId(t.len_expr))) or {
@@ -362,17 +394,19 @@ fn (c &Cat) typeinfo_from_type(code_ast &ast.AST, t types.Type, visited []string
 			if length < 0 {
 				return error('unresolved fixed array size for type introspection')
 			}
-			return TInfo{
-				kind:   'fixed_array'
+			mut ti := TInfo{
+				kind:   w.c_typeinfo_kind_fixed_array
 				name:   t.ident()
 				size:   align_up(elem.size, elem.align) * length
 				align:  elem.align
 				length: length
 			}
+			ti.elem << elem
+			return ti
 		}
 		types.FnType {
 			return TInfo{
-				kind:  'fn'
+				kind:  w.c_typeinfo_kind_fn
 				name:  t.ident()
 				size:  8
 				align: 8
@@ -380,8 +414,8 @@ fn (c &Cat) typeinfo_from_type(code_ast &ast.AST, t types.Type, visited []string
 		}
 		types.Nil, types.Void {
 			return TInfo{
-				kind:  'void'
-				name:  'void'
+				kind:  w.c_typeinfo_kind_void
+				name:  w.c_builtin_void_ident
 				align: 1
 			}
 		}
@@ -399,9 +433,32 @@ fn (c &Cat) comptime_typeof_tinfo(code_ast &ast.AST, expr ast.CompTimeExpr) !TIn
 	} else {
 		expr.expr
 	}
-	inner := code_ast.expr(inner_id)
+	mut refs := 0
+	mut cur_id := inner_id
+	for {
+		cur := code_ast.expr(cur_id)
+		if cur is ast.PrefixExpr && cur.operator.kind == .amp {
+			refs++
+			cur_id = cur.right
+			continue
+		}
+		break
+	}
+	inner := code_ast.expr(cur_id)
 	if inner is ast.IdentExpr {
-		return c.typeinfo_from_ident(code_ast, inner.value)
+		mut ti := c.typeinfo_from_ident(code_ast, inner.value)!
+		// `typeof(&T)`
+		for _ in 0 .. refs {
+			mut wrapped := TInfo{
+				kind:  w.c_typeinfo_kind_pointer
+				name:  '&${ti.name}'
+				size:  8
+				align: 8
+			}
+			wrapped.elem << ti
+			ti = wrapped
+		}
+		return ti
 	}
 	return error('`typeof` currently expects a type identifier, got ${inner.type_name()}')
 }
@@ -477,14 +534,56 @@ fn (mut c Cat) typeinfo_init_expr(mut code_ast ast.AST, ti TInfo, pos w.Pos) ast
 		'EnumVariantInfo', pos), pos)
 	fields << typeinfo_kv(mut code_ast, 'attributes', c.make_string_array_expr(mut code_ast,
 		ti.attributes, pos), pos)
-	for ref_field in ['elem', 'key', 'value'] {
-		fields << typeinfo_kv(mut code_ast, ref_field, code_ast.make_expr(ast.NilExpr{
-			pos: pos
-		}), pos)
-	}
+	fields << typeinfo_kv(mut code_ast, w.c_typeinfo_elem_field, c.typeinfo_sub_info_expr(mut code_ast,
+		ti.elem, pos), pos)
+	fields << typeinfo_kv(mut code_ast, w.c_typeinfo_key_field, c.typeinfo_sub_info_expr(mut code_ast,
+		ti.key, pos), pos)
+	fields << typeinfo_kv(mut code_ast, w.c_typeinfo_value_field, c.typeinfo_sub_info_expr(mut code_ast,
+		ti.value, pos), pos)
 	return code_ast.make_expr(ast.UnionOrStructInitExpr{
 		pos:             pos
 		type_ident:      w.c_typeinfo_ident
+		fields:          fields
+		origin_scope_id: w.c_global_ident
+	})
+}
+
+// typeinfo_sub_info_expr builds the `SubTypeInfo{...}` value init of a pointer/array/map sub info.
+// An empty `sub` build the "unknown" default (kind `.void`, name '').
+fn (mut c Cat) typeinfo_sub_info_expr(mut code_ast ast.AST, sub []TInfo, pos w.Pos) ast.ExprId {
+	s := if sub.len > 0 {
+		sub[0]
+	} else {
+		TInfo{
+			kind: w.c_typeinfo_kind_void
+		}
+	}
+	mut fields := []ast.KeyValueExpr{}
+	fields << typeinfo_kv(mut code_ast, 'kind', typeinfo_kind_expr(mut code_ast, s.kind,
+		pos), pos)
+	fields << typeinfo_kv(mut code_ast, 'name', code_ast.make_expr(ast.BasicLitExpr{
+		pos:   pos
+		kind:  .string
+		value: s.name
+	}), pos)
+	fields << typeinfo_kv(mut code_ast, 'size', code_ast.make_expr(ast.BasicLitExpr{
+		pos:   pos
+		kind:  .integer
+		value: '${s.size}'
+	}), pos)
+	fields << typeinfo_kv(mut code_ast, 'is_signed', code_ast.make_expr(ast.BasicLitExpr{
+		pos:   pos
+		kind:  .bool
+		value: '${s.signed}'
+	}), pos)
+	fields << typeinfo_kv(mut code_ast, 'length', code_ast.make_expr(ast.BasicLitExpr{
+		pos:   pos
+		kind:  .integer
+		value: '${s.length}'
+	}), pos)
+	return code_ast.make_expr(ast.UnionOrStructInitExpr{
+		pos:             pos
+		type_ident:      w.c_typeinfo_sub_ident
 		fields:          fields
 		origin_scope_id: w.c_global_ident
 	})
@@ -561,6 +660,16 @@ fn subst_values_for_field(f TInfoField) []SubstValue {
 			value:   f.info.kind
 		},
 		SubstValue{
+			path:  ['type', w.c_typeinfo_elem_field, 'name']
+			kind:  .string
+			value: if f.info.elem.len > 0 { f.info.elem[0].name } else { '' }
+		},
+		SubstValue{
+			path:    ['type', w.c_typeinfo_elem_field, 'kind']
+			is_enum: true
+			value:   if f.info.elem.len > 0 { f.info.elem[0].kind } else { w.c_typeinfo_kind_void }
+		},
+		SubstValue{
 			path:     ['attributes']
 			is_array: true
 			array:    f.attributes
@@ -615,7 +724,7 @@ fn (mut c Cat) comptime_for_unroll(mut code_ast ast.AST, stmt ast.CompTimeStmt, 
 	mut items := [][]SubstValue{}
 	match member.ident {
 		'fields' {
-			if ti.kind !in ['struct', 'union'] {
+			if ti.kind !in [w.c_typeinfo_kind_struct, w.c_typeinfo_kind_union] {
 				return error('`.fields` iteration requires a struct or union type, `${ti.name}` is `.${ti.kind}`')
 			}
 			for f in ti.fields {
@@ -623,7 +732,7 @@ fn (mut c Cat) comptime_for_unroll(mut code_ast ast.AST, stmt ast.CompTimeStmt, 
 			}
 		}
 		'variants' {
-			if ti.kind != 'enum' {
+			if ti.kind != w.c_typeinfo_kind_enum {
 				return error('`.variants` iteration requires an enum type, `${ti.name}` is `.${ti.kind}`')
 			}
 			for v in ti.variants {

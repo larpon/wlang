@@ -1680,7 +1680,7 @@ fn (mut c Cat) comptime_rewrite_module(mut mod_ast ast.AST, mod_alias string) {
 	}
 	c.rewrite.in_passes = true
 	c.rewrite.is_comptime_compile = true
-	c.inject_method_receivers(mut mod_ast, mod_ast.body)
+	c.resolve_builtin_types(mut mod_ast)
 	c.rewrite_ast_passes(mut mod_ast)
 }
 
@@ -1742,7 +1742,10 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST, o
 
 	for mod_alias in c.facts.modules.keys() {
 		if mod_alias in c.comptime_rewritten_modules {
-			continue
+			mod_stats := c.facts.ast_stats[mod_alias] or { Stats{} }
+			if mod_stats.pending_rewrite() == 0 {
+				continue
+			}
 		}
 		mut mod_ast := c.facts.modules[mod_alias] or { continue }
 		if mod_ast.body.len == 0 {
@@ -2427,7 +2430,7 @@ fn (mut c Cat) comptime_expr_sizeof(mut code_ast ast.AST, expr ast.CompTimeExpr)
 	assert expr.ident == .sizeof
 	if expr.poly_args.len == 1 {
 		// `$sizeof(&T)` / `$sizeof([N]T)`
-		ti := c.typeinfo_from_type(code_ast, expr.poly_args[0], []) or {
+		ti := c.typeinfo_from_type(code_ast, expr.poly_args[0], [], true) or {
 			return error('`\$sizeof`: ${err.msg()}')
 		}
 		return code_ast.make_expr(ast.BasicLitExpr{
@@ -2527,7 +2530,7 @@ fn (mut c Cat) comptime_expr_offsetof(mut code_ast ast.AST, expr ast.CompTimeExp
 	ti := c.typeinfo_from_ident(code_ast, type_name) or {
 		return error('`\$offsetof`: unknown type "${type_name}": ${err.msg()}')
 	}
-	if ti.kind != 'struct' && ti.kind != 'union' {
+	if ti.kind != w.c_typeinfo_kind_struct && ti.kind != w.c_typeinfo_kind_union {
 		return error('`\$offsetof`: "${type_name}" is a ${ti.kind}, expected a struct or union')
 	}
 	for f in ti.fields {

@@ -690,7 +690,7 @@ fn (mut c Cat) generate_str_methods(mut code_ast ast.AST) ! {
 	mod_aliases := c.facts.modules.keys()
 	for mod_alias in mod_aliases {
 		module_ast := c.facts.modules[mod_alias] or { continue }
-		c.generate_module_str_methods(mut code_ast, mod_alias, module_ast, module_fixed[module_ast.scope_id])!
+		_ := c.generate_module_str_methods(mut code_ast, mod_alias, module_ast, module_fixed[module_ast.scope_id])!
 	}
 	// Temporaries used for this comptime compile only
 	c.comptime_only_strs.clear()
@@ -916,7 +916,8 @@ fn (mut c Cat) module_fixed_array_str_types(module_ast &ast.AST, scope_key Scope
 }
 
 // generate_module_str_methods generates `str()` methods for `module_ast` complex types `<module>.<Type>.str`.
-fn (mut c Cat) generate_module_str_methods(mut code_ast ast.AST, mod_alias string, module_ast ast.AST, fixed_types map[string]types.FixedArray) ! {
+// generate_module_str_methods returns the statement ids of the generated methods merged into `code_ast`.
+fn (mut c Cat) generate_module_str_methods(mut code_ast ast.AST, mod_alias string, module_ast ast.AST, fixed_types map[string]types.FixedArray) ![]ast.StmtId {
 	mod_scope_key := ScopeKey.from_id(module_ast.scope_id)
 	mut sb := strings.new_builder(256)
 	for elem_ident in c.module_array_str_elems(&module_ast, mod_scope_key) {
@@ -933,7 +934,7 @@ fn (mut c Cat) generate_module_str_methods(mut code_ast ast.AST, mod_alias strin
 
 	source := sb.str()
 	if source.trim_space() == '' {
-		return
+		return []
 	}
 	ids := c.lex_parse_and_merge(mut code_ast, w.Input{
 		source: source
@@ -947,6 +948,7 @@ fn (mut c Cat) generate_module_str_methods(mut code_ast ast.AST, mod_alias strin
 	mut new_body := ids.clone()
 	new_body << code_ast.body
 	code_ast.body = new_body
+	return ids
 }
 
 // generate_str_methods_for_comptime generates implicit `str()` methods for string interpolation in *throwaway* comptime AST.
@@ -996,36 +998,42 @@ fn (mut c Cat) generate_str_methods_for_comptime(mut code_ast ast.AST) ![]ast.St
 
 	c.gen_decls_str(mut sb, code_ast.body, code_ast, scope_key)
 	source := sb.str()
-	if source.trim_space() == '' {
-		return []
+	mut ids := []ast.StmtId{}
+	if source.trim_space() != '' {
+		ids = c.lex_parse_and_merge(mut code_ast, w.Input{
+			source: source
+			type:   .code
+		},
+			reset_key:  scope_key
+			label:      '<comptime auto-generated magic str methods>'
+			copy_facts: true
+		)!
+		for id in ids {
+			stmt := code_ast.stmt(id)
+			if stmt !is ast.DeclStmt {
+				continue
+			}
+			value := code_ast.expr((stmt as ast.DeclStmt).value)
+			if value !is ast.FnExpr {
+				continue
+			}
+			fe := value as ast.FnExpr
+			if fe.is_method && fe.params.len > 0 {
+				c.comptime_only_strs[fe.params[0].type.ident(ptr: false)] = true
+			} else {
+				c.comptime_only_fns[(stmt as ast.DeclStmt).ident] = true
+			}
+		}
+		mut new_body := ids.clone()
+		new_body << code_ast.body
+		code_ast.body = new_body
 	}
-	ids := c.lex_parse_and_merge(mut code_ast, w.Input{
-		source: source
-		type:   .code
-	},
-		reset_key:  scope_key
-		label:      '<comptime auto-generated magic str methods>'
-		copy_facts: true
-	)!
-	for id in ids {
-		stmt := code_ast.stmt(id)
-		if stmt !is ast.DeclStmt {
-			continue
-		}
-		value := code_ast.expr((stmt as ast.DeclStmt).value)
-		if value !is ast.FnExpr {
-			continue
-		}
-		fe := value as ast.FnExpr
-		if fe.is_method && fe.params.len > 0 {
-			c.comptime_only_strs[fe.params[0].type.ident(ptr: false)] = true
-		} else {
-			c.comptime_only_fns[(stmt as ast.DeclStmt).ident] = true
-		}
+	// `str()` for demanded imported module types (e.g. inside poly instances baked into a module)
+	mod_aliases := c.facts.modules.keys()
+	for mod_alias in mod_aliases {
+		module_ast := c.facts.modules[mod_alias] or { continue }
+		ids << c.generate_module_str_methods(mut code_ast, mod_alias, module_ast, map[string]types.FixedArray{})!
 	}
-	mut new_body := ids.clone()
-	new_body << code_ast.body
-	code_ast.body = new_body
 	return ids
 }
 
