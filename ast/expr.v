@@ -1111,6 +1111,9 @@ pub fn type_default_value_expr(mut a AST, type types.Type, origin_scope_id strin
 				origin_scope_id: origin_scope_id
 			})
 		}
+		types.Deferred {
+			panic('${@FILE_LINE} Field type "Deferred" is not resolved yet, so it can not get a default value. ${type.debug()}')
+		}
 		types.TRef {
 			panic('${@FILE_LINE} Field type "TRef" must be resolved (e.g. via `Facts.resolve_type(t, key, alias: true)`) before reaching here. ${type.debug()}')
 		}
