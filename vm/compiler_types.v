@@ -340,9 +340,19 @@ fn (mut c Compiler) scan_addr_taken_in(code_ast &ast.AST) {
 	for expr in code_ast.exprs {
 		if expr is ast.PrefixExpr {
 			if expr.operator.kind == .amp {
-				right := code_ast.expr(expr.right)
-				if right is ast.IdentExpr {
-					c.addr_taken[right.value] = true
+				mut right_id := expr.right
+				for {
+					right := code_ast.expr(right_id)
+					if right is ast.MemberExpr {
+						right_id = right.left
+					} else if right is ast.IndexExpr {
+						right_id = right.left
+					} else {
+						if right is ast.IdentExpr {
+							c.addr_taken[right.value] = true
+						}
+						break
+					}
 				}
 			}
 		}

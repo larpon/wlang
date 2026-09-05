@@ -168,8 +168,24 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 							pos: expr.operator.pos()
 						)
 					}
+				} else if depth == 1 && (cur is ast.MemberExpr || cur is ast.IndexExpr) {
+					// `&s.field` / `&a[i]`
+					c.expr(expr.right)
+					mut op_code := unsafe { bc.OpCode(c.fun.chunk.code[c.i_last_op]) }
+					if op_code == .reinterpret {
+						c.remove_last_op()
+						c.i_last_op = c.i_prev_op
+						op_code = unsafe { bc.OpCode(c.fun.chunk.code[c.i_last_op]) }
+					}
+					if op_code == .load {
+						c.remove_last_op()
+					} else {
+						c.error('(${@FILE_LINE}) cannot take the address of this expression (no load to drop, got ${op_code})',
+							pos: expr.operator.pos()
+						)
+					}
 				} else {
-					c.error('"&" only supported on identifiers',
+					c.error('"&" only supported on identifiers, fields and elements',
 						pos:     expr.operator.pos()
 						details: w.Details{
 							text: 'Use `instance := &Type{}; func(instance)` instead of `func(&Type{})`'

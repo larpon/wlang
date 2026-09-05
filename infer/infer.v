@@ -183,6 +183,10 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 							return error(error_msg_ref_depth(right.type))
 						}
 					}
+					if right is ast.MemberExpr || right is ast.IndexExpr {
+						inner := c.infer_type_from_expr(code_ast, key, right)!
+						return inner.ref_to() or { return error(error_msg_ref_depth(inner)) }
+					}
 					return error('(${@FILE_LINE}) `&` prefix on ${right.type_name()} not supported here')
 				}
 				else {

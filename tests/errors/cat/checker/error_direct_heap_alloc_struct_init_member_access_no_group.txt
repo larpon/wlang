@@ -1,4 +1,4 @@
-error_direct_heap_alloc_struct_init_member_access_no_group.w:6:7: error: address-of operator `&` requires an identifier operand. Use `&var`
+error_direct_heap_alloc_struct_init_member_access_no_group.w:6:7: error: address-of operator `&` requires a variable, field or element operand. Use e.g. `&var`, `&s.field` or `&a[i]`
 {
   x := &Box{v: 42}.v
       ~~~~~~~~~~~~

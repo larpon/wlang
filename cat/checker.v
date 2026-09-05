@@ -496,6 +496,22 @@ fn integer_literal_string(code_ast &ast.AST, expr ast.Expr) ?string {
 	return none
 }
 
+// allow_taking_address_of returns `true` if `&` is allowed (and can) take the address of `expr_id`.
+fn (c &Cat) allow_taking_address_of(code_ast &ast.AST, expr_id ast.ExprId) bool {
+	mut id := expr_id
+	for {
+		e := code_ast.expr(id)
+		match e {
+			ast.IdentExpr { return true }
+			ast.MemberExpr { id = e.left }
+			ast.IndexExpr { id = e.left }
+			ast.GroupExpr { id = e.expr }
+			else { return false }
+		}
+	}
+	return false
+}
+
 fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 	if expr_id == ast.c_nothing {
 		return
@@ -531,8 +547,8 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 					}
 				} else if right is ast.ArrayInitExpr && right.is_fixed {
 					// TODO: disallow: `&[<length expr>]<Type>{...}` heap allocate a fixed-size array literal?
-				} else if right !is ast.IdentExpr {
-					code_ast.errors << w.make_error(.cat, 'address-of operator `&` requires an identifier operand. Use `&var`',
+				} else if !c.allow_taking_address_of(code_ast, expr.right) {
+					code_ast.errors << w.make_error(.cat, 'address-of operator `&` requires a variable, field or element operand. Use e.g. `&var`, `&s.field` or `&a[i]`',
 						pos: expr.pos.extend(right.pos_bug())
 					)
 				}
