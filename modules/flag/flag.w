@@ -223,7 +223,15 @@ fn make_mapper(input []string, config ParseConfig) FlagMapper.<$T> {
 // to_struct returns `T` (in `Mapped.res`) with field values sat to any matching flags in `input`.
 // to_struct also returns (in `Mapped.no_matches`) any flags from `input`, in order of appearance,
 // that could *not* be matched with any field on `T`.
-pub fn to_struct(input []string, config ParseConfig) !Mapped.<$T> {
+pub fn to_struct(input []string, config ParseConfig) !Mapped.<$T>
+$modify {
+	ti := $typeof(T)
+	if ti.kind != TypeInfoKind.struct {
+		$error('flag.to_struct: `T` must be a struct')
+		return false
+	}
+	return true
+} {
 	fm := make_mapper.<T>(input, config)
 	fm.parse()!
 	st := fm.to_struct(T{})!
@@ -238,7 +246,15 @@ pub fn to_struct(input []string, config ParseConfig) !Mapped.<$T> {
 // field(s) passed as `defaults`.
 // using also returns (in `Mapped.no_matches`) any flags from `input`, in order of appearance,
 // that could *not* be matched with any field on `T`.
-pub fn using(defaults $T, input []string, config ParseConfig) !Mapped.<$T> {
+pub fn using(defaults $T, input []string, config ParseConfig) !Mapped.<$T>
+$modify {
+	ti := $typeof(T)
+	if ti.kind != TypeInfoKind.struct {
+		$error('flag.using: `T` must be a struct')
+		return false
+	}
+	return true
+} {
 	fm := make_mapper.<T>(input, config)
 	fm.parse()!
 	st := fm.to_struct(defaults)!
@@ -250,7 +266,15 @@ pub fn using(defaults $T, input []string, config ParseConfig) !Mapped.<$T> {
 
 // to_doc returns a "usage" style documentation `string` generated from attributes on `T` or via the `dc` argument.
 // `of` only selects the type: `flag.to_doc(Config{})`.
-pub fn to_doc(of $T, dc DocConfig) !string {
+pub fn to_doc(of $T, dc DocConfig) !string
+$modify {
+	ti := $typeof(T)
+	if ti.kind != TypeInfoKind.struct {
+		$error('flag.to_doc: `T` must be a struct')
+		return false
+	}
+	return true
+} {
 	fm := make_mapper.<T>([]string{}, ParseConfig{
 		delimiter: dc.delimiter
 		style:     dc.style
@@ -938,112 +962,117 @@ pub fn (fm &FlagMapper.<$T>) to_struct(defaults T) !T {
 	the_default := defaults
 	struct_name :: fm.si.name
 	alloc :: fm.allocator
-	$for field in $typeof(T).fields {
-		if f := fm.field_flag(field.name) {
-			a_or_r := if f.has_arg { f.arg } else { '${f.repeats}'@(alloc) }
-			$if field.type.name == 'int' {
-				if !a_or_r.is_int() {
-					return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
-				}
-				result.$(field.name) = a_or_r.int()
-			} $else $if field.type.name == 'i64' {
-				if !a_or_r.is_int() {
-					return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
-				}
-				result.$(field.name) = a_or_r.i64()
-			} $else $if field.type.name == 'u64' {
-				if !a_or_r.is_int() {
-					return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
-				}
-				result.$(field.name) = a_or_r.u64()
-			} $else $if field.type.name == 'i32' {
-				if !a_or_r.is_int() {
-					return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
-				}
-				result.$(field.name) = a_or_r.i32()
-			} $else $if field.type.name == 'u32' {
-				if !a_or_r.is_int() {
-					return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
-				}
-				result.$(field.name) = a_or_r.u32()
-			} $else $if field.type.name == 'i16' {
-				if !a_or_r.is_int() {
-					return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
-				}
-				result.$(field.name) = a_or_r.i16()
-			} $else $if field.type.name == 'u16' {
-				if !a_or_r.is_int() {
-					return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
-				}
-				result.$(field.name) = a_or_r.u16()
-			} $else $if field.type.name == 'i8' {
-				if !a_or_r.is_int() {
-					return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
-				}
-				result.$(field.name) = a_or_r.i8()
-			} $else $if field.type.name == 'u8' {
-				if !a_or_r.is_int() {
-					return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
-				}
-				result.$(field.name) = a_or_r.u8()
-			} $else $if field.type.name == 'f32' {
-				if !f.has_arg {
-					return error('failed appending ${f.raw} to ${field.name}'@error)
-				}
-				result.$(field.name) = f.arg.f32()
-			} $else $if field.type.name == 'f64' {
-				if !f.has_arg {
-					return error('failed appending ${f.raw} to ${field.name}'@error)
-				}
-				result.$(field.name) = f.arg.f64()
-			} $else $if field.type.name == 'bool' {
-				if f.has_arg {
-					return error('can not assign `${f.arg}` to bool field `${field.name}`'@error)
-				}
-				result.$(field.name) = !the_default.$(field.name)
-			} $else $if field.type.name == 'string' {
-				if !f.has_arg {
-					return error('failed appending ${f.raw} to ${field.name}'@error)
-				}
-				result.$(field.name) = f.arg
-			} $else {
-				return error('field type: ${field.type.name} for ${field.name} is not supported'@error)
-			}
-		}
-		for af in fm.array_flags {
-			if af.field_name == field.name {
-				if !af.has_arg {
-					return error('failed appending ${af.raw} to ${field.name}'@error)
-				}
-				$if field.type.name == '[]string' {
-					result.$(field.name) << af.arg
-				} $else $if field.type.name == '[]int' {
-					result.$(field.name) << af.arg.int()
-				} $else $if field.type.name == '[]i64' {
-					result.$(field.name) << af.arg.i64()
-				} $else $if field.type.name == '[]u64' {
-					result.$(field.name) << af.arg.u64()
-				} $else $if field.type.name == '[]i32' {
-					result.$(field.name) << af.arg.i32()
-				} $else $if field.type.name == '[]u32' {
-					result.$(field.name) << af.arg.u32()
-				} $else $if field.type.name == '[]i16' {
-					result.$(field.name) << af.arg.i16()
-				} $else $if field.type.name == '[]u16' {
-					result.$(field.name) << af.arg.u16()
-				} $else $if field.type.name == '[]i8' {
-					result.$(field.name) << af.arg.i8()
-				} $else $if field.type.name == '[]u8' {
-					result.$(field.name) << af.arg.u8()
-				} $else $if field.type.name == '[]f32' {
-					result.$(field.name) << af.arg.f32()
-				} $else $if field.type.name == '[]f64' {
-					result.$(field.name) << af.arg.f64()
+	$if $typeof(T).kind == TypeInfoKind.struct {
+		$for field in $typeof(T).fields {
+			if f := fm.field_flag(field.name) {
+				a_or_r := if f.has_arg { f.arg } else { '${f.repeats}'@(alloc) }
+				$if field.type.name == 'int' {
+					if !a_or_r.is_int() {
+						return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
+					}
+					result.$(field.name) = a_or_r.int()
+				} $else $if field.type.name == 'i64' {
+					if !a_or_r.is_int() {
+						return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
+					}
+					result.$(field.name) = a_or_r.i64()
+				} $else $if field.type.name == 'u64' {
+					if !a_or_r.is_int() {
+						return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
+					}
+					result.$(field.name) = a_or_r.u64()
+				} $else $if field.type.name == 'i32' {
+					if !a_or_r.is_int() {
+						return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
+					}
+					result.$(field.name) = a_or_r.i32()
+				} $else $if field.type.name == 'u32' {
+					if !a_or_r.is_int() {
+						return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
+					}
+					result.$(field.name) = a_or_r.u32()
+				} $else $if field.type.name == 'i16' {
+					if !a_or_r.is_int() {
+						return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
+					}
+					result.$(field.name) = a_or_r.i16()
+				} $else $if field.type.name == 'u16' {
+					if !a_or_r.is_int() {
+						return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
+					}
+					result.$(field.name) = a_or_r.u16()
+				} $else $if field.type.name == 'i8' {
+					if !a_or_r.is_int() {
+						return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
+					}
+					result.$(field.name) = a_or_r.i8()
+				} $else $if field.type.name == 'u8' {
+					if !a_or_r.is_int() {
+						return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
+					}
+					result.$(field.name) = a_or_r.u8()
+				} $else $if field.type.name == 'f32' {
+					if !f.has_arg {
+						return error('failed appending ${f.raw} to ${field.name}'@error)
+					}
+					result.$(field.name) = f.arg.f32()
+				} $else $if field.type.name == 'f64' {
+					if !f.has_arg {
+						return error('failed appending ${f.raw} to ${field.name}'@error)
+					}
+					result.$(field.name) = f.arg.f64()
+				} $else $if field.type.name == 'bool' {
+					if f.has_arg {
+						return error('can not assign `${f.arg}` to bool field `${field.name}`'@error)
+					}
+					result.$(field.name) = !the_default.$(field.name)
+				} $else $if field.type.name == 'string' {
+					if !f.has_arg {
+						return error('failed appending ${f.raw} to ${field.name}'@error)
+					}
+					result.$(field.name) = f.arg
 				} $else {
-					return error('field type: ${field.type.name} for multi value ${field.name} is not supported'@error)
+					return error('field type: ${field.type.name} for ${field.name} is not supported'@error)
+				}
+			}
+			for af in fm.array_flags {
+				if af.field_name == field.name {
+					if !af.has_arg {
+						return error('failed appending ${af.raw} to ${field.name}'@error)
+					}
+					$if field.type.name == '[]string' {
+						result.$(field.name) << af.arg
+					} $else $if field.type.name == '[]int' {
+						result.$(field.name) << af.arg.int()
+					} $else $if field.type.name == '[]i64' {
+						result.$(field.name) << af.arg.i64()
+					} $else $if field.type.name == '[]u64' {
+						result.$(field.name) << af.arg.u64()
+					} $else $if field.type.name == '[]i32' {
+						result.$(field.name) << af.arg.i32()
+					} $else $if field.type.name == '[]u32' {
+						result.$(field.name) << af.arg.u32()
+					} $else $if field.type.name == '[]i16' {
+						result.$(field.name) << af.arg.i16()
+					} $else $if field.type.name == '[]u16' {
+						result.$(field.name) << af.arg.u16()
+					} $else $if field.type.name == '[]i8' {
+						result.$(field.name) << af.arg.i8()
+					} $else $if field.type.name == '[]u8' {
+						result.$(field.name) << af.arg.u8()
+					} $else $if field.type.name == '[]f32' {
+						result.$(field.name) << af.arg.f32()
+					} $else $if field.type.name == '[]f64' {
+						result.$(field.name) << af.arg.f64()
+					} $else {
+						return error('field type: ${field.type.name} for multi value ${field.name} is not supported'@error)
+					}
 				}
 			}
 		}
+	} $else {
+		tn :: $typeof(T).name
+		return error('the type `${tn}` can not be decoded.'@error)
 	}
 	return result
 }
