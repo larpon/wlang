@@ -1,0 +1,4 @@
+p: &Point elem=Point elem_kind=.struct
+xs: []int elem=int elem_kind=.primitive
+n: int elem= elem_kind=.void
+next: &Node elem= elem_kind=.void
