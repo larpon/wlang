@@ -26,7 +26,7 @@ const c_w_fmt_ignore_file = [
 fn test_repo_w_files_format_clean() {
 	w_bin := build.w(name: 'w_for_fmt_repo_tests') or { panic(err) }
 
-	tmp := os.join_path(os.temp_dir(), 'w_fmt_repo_scan.w')
+	tmp := os.join_path(os.temp_dir(), 'w_fmt_repo_scan_${os.getpid()}.w')
 	defer {
 		os.rm(tmp) or {}
 	}
