@@ -56,7 +56,7 @@ pub fn (mut p Parser) fn_type() !types.FnType {
 	mut return_type := types.c_type_void
 	if p.cur().kind == .not {
 		p.next()
-		inner := if p.cur().kind in c_value_type_start_kinds {
+		inner := if p.cur().kind in c_value_type_start_kinds || p.at_poly_param() {
 			p.type()
 		} else {
 			types.c_type_void
@@ -66,7 +66,7 @@ pub fn (mut p Parser) fn_type() !types.FnType {
 		})
 	} else if p.cur().kind == .question {
 		p.next()
-		inner := if p.cur().kind in c_value_type_start_kinds {
+		inner := if p.cur().kind in c_value_type_start_kinds || p.at_poly_param() {
 			p.type()
 		} else {
 			types.c_type_void

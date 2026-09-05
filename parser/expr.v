@@ -1222,7 +1222,7 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 	if p.cur().kind == .not {
 		// `!T` result return type (or `!` when no value type follows).
 		p.next()
-		inner := if p.cur().kind in c_value_type_start_kinds {
+		inner := if p.cur().kind in c_value_type_start_kinds || p.at_poly_param() {
 			p.type()
 		} else {
 			types.c_type_void
@@ -1233,7 +1233,7 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 	} else if p.cur().kind == .question {
 		// `?T` option return type (or `?` when no value type follows).
 		p.next()
-		inner := if p.cur().kind in c_value_type_start_kinds {
+		inner := if p.cur().kind in c_value_type_start_kinds || p.at_poly_param() {
 			p.type()
 		} else {
 			types.c_type_void
