@@ -22,11 +22,12 @@ mut:
 	touched_exprs []ast.ExprId
 	touched_stmts []ast.StmtId
 	// For tracking down truly undefined idents
-	undefined_idents   map[string]bool   // key: `<input_id>:<pos index>:<ident>`, registered undefined idents
-	lexical            []map[string]bool // source code declared idents
-	reported_casts     map[string]bool   // key: `<input_id>:<pos index>` already reported (unnecessary) casts (guards against polymorphic repeats)
-	reported_overflows map[string]bool   // key: `<input_id>:<pos index>` already reported out-of-range literals (guards against polymorphic repeats)
-	declared           map[string]string // key: `<fn scope id>`, value: `<input id>:<pos index>` of the declaration
+	undefined_idents    map[string]bool   // key: `<input_id>:<pos index>:<ident>` already registered undefined idents
+	lexical             []map[string]bool // source code declared idents
+	reported_casts      map[string]bool   // key: `<input_id>:<pos index>` already reported (unnecessary) casts (guards against polymorphic repeats)
+	reported_overflows  map[string]bool   // key: `<input_id>:<pos index>` already reported out-of-range literals (guards against polymorphic repeats)
+	reported_same_named map[string]bool   // key: `<input_id>:<pos index>` already reported same name type mismatches (rewrites revisit exprs)
+	declared            map[string]string // key: `<fn scope id>`, value: `<input id>:<pos index>` of the declaration
 	//
 	after_rewrite bool // `true` if rewrite stage has run on the AST being checked
 }
@@ -1055,6 +1056,25 @@ fn scalar_conversion_hint(actual types.Type, expected types.Type) ?string {
 	return 'use an explicit `${expected.ident()}(...)` cast'
 }
 
+// check_same_named_type checks that `actual` also *declares* as `expected`.
+fn (mut c Cat) check_same_named_type(mut code_ast ast.AST, actual types.Type, expected types.Type, key ScopeKey, pos w.Pos) {
+	exp_fqi := c.map_concrete(expected, key).fqi() or { return }
+	act_fqi := c.map_concrete(actual, key).fqi() or { return }
+	if act_fqi != exp_fqi {
+		reported_key := '${pos.input_id}:${pos.index}'
+		if reported_key in c.checker.reported_same_named {
+			return
+		}
+		c.checker.reported_same_named[reported_key] = true
+		code_ast.errors << w.make_error(.cat, '`${act_fqi}` is not `${exp_fqi}`',
+			pos:     pos
+			details: w.Details{
+				text: 'both types are named `${expected.ident()}` but they are declared in different modules'
+			}
+		)
+	}
+}
+
 // check_decl_hint_type checks `x :<type>: <expr>`.
 fn (mut c Cat) check_decl_hint_type(mut code_ast ast.AST, stmt ast.DeclStmt) {
 	if stmt.value == ast.c_nothing || stmt.type_hint.is_unknown() || stmt.foreign != none {
@@ -1064,6 +1084,7 @@ fn (mut c Cat) check_decl_hint_type(mut code_ast ast.AST, stmt ast.DeclStmt) {
 	expected := c.facts.resolve_type(stmt.type_hint, decl_key, ptr: false)
 	actual := c.infer_type_from_expr(code_ast, decl_key, code_ast.expr(stmt.value)) or { return }
 	if actual.can_be_assigned_to(expected) || actual.can_be_promoted_to(expected) {
+		c.check_same_named_type(mut code_ast, actual, expected, decl_key, code_ast.expr(stmt.value).pos_bug())
 		return
 	}
 	hint := scalar_conversion_hint(actual, expected) or { return }
@@ -1086,6 +1107,8 @@ fn (mut c Cat) check_assign_types(mut code_ast ast.AST, expr ast.AssignExpr) {
 	c.fit_literals_to_target(mut code_ast, expr.right, expected)
 	actual := c.infer_type(code_ast, code_ast.expr(expr.right)) or { return }
 	if actual.can_be_assigned_to(expected) || actual.can_be_promoted_to(expected) {
+		c.check_same_named_type(mut code_ast, actual, expected, ScopeKey.from_id(code_ast.scope_id),
+			code_ast.expr(expr.right).pos_bug())
 		return
 	}
 	hint := scalar_conversion_hint(actual, expected) or { return }
@@ -1552,6 +1575,7 @@ fn (mut c Cat) check_arg_type(mut code_ast ast.AST, arg_id ast.ExprId, expected 
 	}
 	actual := c.infer_type_from_expr(code_ast, scope_key, code_ast.expr(arg_id)) or { return }
 	if actual.can_be_assigned_to(expected) || actual.can_be_promoted_to(expected) {
+		c.check_same_named_type(mut code_ast, actual, expected, scope_key, code_ast.expr(arg_id).pos_bug())
 		return
 	}
 	hint := scalar_conversion_hint(actual, expected) or { return }

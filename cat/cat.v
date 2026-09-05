@@ -190,6 +190,7 @@ pub fn (mut c Cat) free() {
 		c.checker.lexical.free()
 		c.checker.reported_casts.free()
 		c.checker.reported_overflows.free()
+		c.checker.reported_same_named.free()
 		c.checker.declared.free()
 		c.user_str_idents.free()
 		c.comptime_only_strs.free()
