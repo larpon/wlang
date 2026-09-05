@@ -444,7 +444,7 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 			c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.expr))!
 		}
 		ast.FnExpr {
-			return error('(${@FILE_LINE}) type inference for FnExpr is not implemented')
+			return types.Type(expr.type())
 		}
 		ast.ContextExpr {
 			ctx_opt, _ := c.facts.find_type(w.c_builtin_context_ident, ScopeKey.from_id(w.c_global_ident))

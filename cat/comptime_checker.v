@@ -404,6 +404,10 @@ fn (c &Cat) check_return_stmt(mut code_ast ast.AST, stmt ast.ReturnStmt) {
 	if expr.is_error_call(code_ast) {
 		return
 	}
+	if expr is ast.FnExpr && expr.type().return_type == none {
+		// closure/fn literal may omit its return type (`fn[a]() { return a }`)
+		return
+	}
 	actual_raw := c.infer_type(code_ast, expr) or { return }
 	key := ScopeKey.from_id(code_ast.scope_id)
 	expected := c.facts.resolve_type(expected_raw, key, ptr: false, alias: true)
