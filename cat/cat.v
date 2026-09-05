@@ -45,6 +45,8 @@ pub:
 	comptime_backend w.Backend
 }
 
+const c_max_bake_fixpoint_passes = 4
+
 struct ComptimeState {
 	facts &Facts
 	calls u16
@@ -312,22 +314,36 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		if code_ast.has_errors() {
 			return
 		}
-		ast_nodes := code_ast.node_count()
+		ast_nodes := code_ast.node_count() + c.poly_instances.len
 		c.bake_poly_calls(mut code_ast)!
 		if code_ast.has_errors() {
 			return
 		}
-		// NOTE: second pass work on the baked `.<...>` instances and resolved `Thread` types (`spawn`/`thread` usage also require these passes)
-		if code_ast.node_count() != ast_nodes || c.facts.code.has_spawn {
-			c.generate_auto_methods(mut code_ast) or {
-				panic('(${@FILE_LINE}) generating auto methods for baked types failed: ${err.msg()}')
+		// NOTE: leave these TODO comments to document how much we want to avoid this...
+		// TODO: currently we need to iterate these passes several times to resolve baked `.<...>` instances and
+		// `Thread` types that can be deeply nested or in modules because bake process can make new locals... Not sure how to tackle this...
+		// TODO: this sucks... also called to pick up decls generated in generate_auto_methods...
+		// TODO: FFS fix this cat-and-mouse chase crap at some point (`cmp.eq` can be emitted in baking before here ...)
+		mut prev_nodes := ast_nodes
+		for pass := 0; pass < c_max_bake_fixpoint_passes; pass++ {
+			if code_ast.node_count() + c.poly_instances.len == prev_nodes && !(pass == 0
+				&& c.facts.code.has_spawn) {
+				break
 			}
-			// TODO: this sucks... ONLY called to pick up decls generated in generate_auto_methods...
+			prev_nodes = code_ast.node_count() + c.poly_instances.len
+
 			c.resolve_types(mut code_ast)!
 			if code_ast.has_errors() {
 				return
 			}
-			// TODO: FFS fix this cat-and-mouse chase crap at some point (`cmp.eq` can be emitted in baking before here ...)
+			c.generate_auto_methods(mut code_ast) or {
+				panic('(${@FILE_LINE}) generating auto methods for baked types failed: ${err.msg()}')
+			}
+
+			c.resolve_types(mut code_ast)!
+			if code_ast.has_errors() {
+				return
+			}
 			c.bake_poly_calls(mut code_ast)!
 			if code_ast.has_errors() {
 				return
