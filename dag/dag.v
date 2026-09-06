@@ -73,8 +73,8 @@ pub fn (s &Solver) in_cycle(id string) bool {
 	mut stack := s.graph[id].clone()
 	defer {
 		unsafe {
-			seen.free()
-			stack.free()
+			// seen.free() // TODO: validate this can be enabled at some point
+			free(stack.data)
 		}
 	}
 	for stack.len > 0 {
