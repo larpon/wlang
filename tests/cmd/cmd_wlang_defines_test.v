@@ -469,3 +469,106 @@ fn test_bare_if_for_define_errors() {
 	assert res.output.contains('`\$if myflag { ... }` is not allowed'), 'expected error message hinting `\$if @d.myflag`, got: ${res.output}'
 	eprintln('[OK] bare \$if with -d flag is rejected')
 }
+
+struct NestedIfDeclCase {
+	name     string
+	file     string // `.w` file under tests/vm/
+	defines  []string
+	expected string
+}
+
+const c_nested_if_decl_cases = [
+	NestedIfDeclCase{
+		name:     'program: pick unset'
+		file:     'compile_time_if_nested_decls.w'
+		defines:  []
+		expected: 'off\ntag off\n0\n.two\n3\nthree levels\n'
+	},
+	NestedIfDeclCase{
+		name:     'program: pick=a'
+		file:     'compile_time_if_nested_decls.w'
+		defines:  ['-d', 'pick=a']
+		expected: 'a\ntag a\n1\n.two\n3\nthree levels\n'
+	},
+	NestedIfDeclCase{
+		name:     'program: pick=b'
+		file:     'compile_time_if_nested_decls.w'
+		defines:  ['-d', 'pick=b']
+		expected: 'b\ntag b\n2\n.two\n3\nthree levels\n'
+	},
+	NestedIfDeclCase{
+		name:     'module: pick unset'
+		file:     'compile_time_if_nested_decls_module.w'
+		defines:  []
+		expected: 'mod off\nitem off\n4\n'
+	},
+	NestedIfDeclCase{
+		name:     'module: pick=a'
+		file:     'compile_time_if_nested_decls_module.w'
+		defines:  ['-d', 'pick=a']
+		expected: 'mod a\nitem a\n4\n'
+	},
+	NestedIfDeclCase{
+		name:     'module: pick=b'
+		file:     'compile_time_if_nested_decls_module.w'
+		defines:  ['-d', 'pick=b']
+		expected: 'mod b\nitem b\n4\n'
+	},
+	NestedIfDeclCase{
+		name:     '\$load: pick unset'
+		file:     'compile_time_if_nested_decls_load.w'
+		defines:  []
+		expected: 'loaded off\nloaded item off\n5\n'
+	},
+	NestedIfDeclCase{
+		name:     '\$load: pick=a'
+		file:     'compile_time_if_nested_decls_load.w'
+		defines:  ['-d', 'pick=a']
+		expected: 'loaded a\nloaded item a\n5\n'
+	},
+	NestedIfDeclCase{
+		name:     '\$load: pick=b'
+		file:     'compile_time_if_nested_decls_load.w'
+		defines:  ['-d', 'pick=b']
+		expected: 'loaded b\nloaded item b\n5\n'
+	},
+]
+
+fn test_compile_time_if_nested_decls() {
+	w_bin := build_w()
+
+	mut jobs := []util.ShellJob{cap: c_nested_if_decl_cases.len}
+	for case in c_nested_if_decl_cases {
+		w_file := os.real_path(os.join_path(@VMODROOT, 'tests', 'vm', case.file))
+		mut args := ['"${w_bin}"']
+		for d in case.defines {
+			args << '"${d}"'
+		}
+		args << 'run'
+		args << '"${w_file}"'
+		jobs << util.ShellJob{
+			cmd: args
+		}
+	}
+	results := util.run_jobs(jobs, collect: true) or { panic(err.msg()) }
+
+	mut errs := []string{}
+	for i, job_res in results {
+		case := c_nested_if_decl_cases[i]
+		if job_res.result.exit_code != 0 {
+			errs << '${case.name}: exit ${job_res.result.exit_code}\n${job_res.result.output}'
+			continue
+		}
+		if job_res.result.output != case.expected {
+			errs << '${case.name}:\n  expected: ${case.expected.trim_space()}\n  actual:   ${job_res.result.output.trim_space()}'
+			continue
+		}
+		eprintln('[OK] nested \$if decls: ${case.name}')
+	}
+	if errs.len > 0 {
+		for e in errs {
+			eprintln('[ERROR] ${e}')
+		}
+		assert false, '${errs.len} nested \$if decl case(s) failed'
+	}
+}

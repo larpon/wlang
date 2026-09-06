@@ -865,6 +865,12 @@ fn (mut c Cat) move_block_body(mut code_ast ast.AST, block ast.BlockStmt, to_sco
 					scope_id: to_scope_id
 				})
 			}
+			ast.CompTimeStmt {
+				code_ast.set_stmt(stmt_id, ast.CompTimeStmt{
+					...stmt
+					scope_id: to_scope_id
+				})
+			}
 			else {}
 		}
 	}
