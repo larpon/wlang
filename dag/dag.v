@@ -64,6 +64,33 @@ pub fn (mut s Solver) reset_traversal() {
 	s.state.clear()
 }
 
+// in_cycle returns `true` if `id` can reach itself through the graph.
+pub fn (s &Solver) in_cycle(id string) bool {
+	if id !in s.graph {
+		return false
+	}
+	mut seen := map[string]bool{}
+	mut stack := s.graph[id].clone()
+	defer {
+		unsafe {
+			seen.free()
+			stack.free()
+		}
+	}
+	for stack.len > 0 {
+		node := stack.pop()
+		if node == id {
+			return true
+		}
+		if seen[node] {
+			continue
+		}
+		seen[node] = true
+		stack << s.graph[node]
+	}
+	return false
+}
+
 @[params]
 pub struct ResolveConfig {
 pub:

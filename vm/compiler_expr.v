@@ -289,7 +289,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 					return
 				}
 			}
-			symbol := c.resolve_var(var_ident) or {
+			symbol := c.resolve_module_var(var_ident) or {
 				for stmt_id in c.ast.body {
 					stmt := c.ast.stmt(stmt_id)
 					if stmt is ast.DeclStmt {
@@ -773,6 +773,15 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 								mod_stmt := module_ast.stmt(mod_stmt_id)
 								if mod_stmt is ast.DeclStmt {
 									if mod_stmt.ident == ident {
+										mod_value := module_ast.expr(mod_stmt.value)
+										if mod_value is ast.FnExpr && !mod_value.is_method
+											&& mod_value.foreign == none {
+											if c.try_emit_method_global(mod_value.scope_id(),
+												expr.pos)
+											{
+												return
+											}
+										}
 										saved_ast := c.ast
 										c.ast = unsafe { &module_ast }
 										c.expr(mod_stmt.value)

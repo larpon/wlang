@@ -497,6 +497,21 @@ pub fn (mut c Compiler) emit_method_global(method_scope_id string, pos w.Pos) {
 	}
 }
 
+// resolve_module_var resolves `ident` while compiling a *module* type AST.
+fn (mut c Compiler) resolve_module_var(ident string) !Symbol {
+	if c.ast != unsafe { nil } && c.ast.type == .module {
+		if sym := c.resolve_var(ident) {
+			if sym.scope != .global {
+				return sym
+			}
+		}
+		if qualified := c.resolve_var('${c.ast.scope_id}.${ident}', globals_only: true) {
+			return qualified
+		}
+	}
+	return c.resolve_var(ident)!
+}
+
 // try_emit_method_global emits a closure of method `method_scope_id`, returns `true` if emitted.
 pub fn (mut c Compiler) try_emit_method_global(method_scope_id string, pos w.Pos) bool {
 	symbol := c.resolve_var(method_scope_id, globals_only: true) or { return false }
@@ -537,15 +552,15 @@ fn (mut c Compiler) stmt_allocates_global(module_name string, code_ast &ast.AST,
 		if module_name == '' {
 			return true
 		}
-		if value.is_method {
-			if c.config.mode == .comptime {
-				// At comptime `$run`/`$if` the access table should not be built and builtin not fully merged into the AST
-				return true
-			}
-			if module_name != w.c_builtin_ident {
+		if c.config.mode == .comptime {
+			return true
+		}
+		if module_name != w.c_builtin_ident {
+			if value.is_method {
 				return module_name in c.facts().all_imports
 					|| c.facts().access_table.is_method_needed(value.scope_id())
 			}
+			return c.facts().solver.in_cycle(value.scope_id())
 		}
 		return false
 	}
@@ -557,8 +572,12 @@ fn (mut c Compiler) preregister_fn_slot(code_ast &ast.AST, stmt_id ast.StmtId, s
 	decl := code_ast.stmt(stmt_id) as ast.DeclStmt
 	value := code_ast.expr(decl.value)
 	if value is ast.FnExpr {
-		// NOTE: methods are keyed by full scope id, so a method and a fn of the same name can coexist
-		ident := if value.is_method { value.scope_id() } else { decl.ident }
+		// NOTE: methods and module fns are keyed by full scope id to allow fn, methods in program/module scopes to coexist
+		ident := if value.is_method || code_ast.type == .module {
+			value.scope_id()
+		} else {
+			decl.ident
+		}
 		c.declare_global_at(ident, slot)
 	}
 }

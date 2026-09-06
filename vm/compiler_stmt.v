@@ -150,8 +150,8 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 		return
 	}
 
-	// NOTE: methods are keyed full scope id in the symbol table, so a method and a function with the same name can coexist!
-	symbol_ident := if value_expr is ast.FnExpr && value_expr.is_method {
+	// NOTE: methods and module fns are keyed by full scope id to allow fn, methods in program/module scopes to coexist
+	symbol_ident := if value_expr is ast.FnExpr && (value_expr.is_method || c.ast.type == .module) {
 		value_expr.scope_id()
 	} else {
 		stmt.ident
