@@ -453,6 +453,9 @@ fn (mut c Cat) comptime_load_code_cached(mut code_ast ast.AST, cached PreParsedF
 		}
 		result_stmts << merged_stmt_id
 	}
+	c.resolve_types_in(mut code_ast, result_stmts, ScopeKey.from_id(code_ast.scope_id),
+		type_names_only: true
+	) or { return error('(${@FILE_LINE}) `\$load` "${code_file_path}": ${err.msg()}') }
 	return result_stmts
 }
 
@@ -569,6 +572,9 @@ fn (mut c Cat) lex_parse_and_merge(mut code_ast ast.AST, input w.Input, opts Lex
 		}
 		result << sid
 	}
+	c.resolve_types_in(mut code_ast, result, ScopeKey.from_id(code_ast.scope_id),
+		type_names_only: true
+	) or { return error('(${@FILE_LINE}) ${opts.label}: ${err.msg()}') }
 	return result
 }
 

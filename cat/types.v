@@ -65,8 +65,12 @@ fn pos_calc_type_decl_keyword(stmt ast.Stmt) w.Pos {
 	return stmt.pos.with_len(kw_len)
 }
 
-// resolve_types_in registers all types, fns and vars declared in `body`.
-fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_key ScopeKey) ! {
+@[params]
+struct ResolveTypesInConfig {
+	type_names_only bool // TODO: find out if call sites enabling this could do without - but then save passes/calls to `resolve_types_in` done later in the call graph.
+}
+
+fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_key ScopeKey, config ResolveTypesInConfig) ! {
 	// Iterate on top-level to start out with, so these types are known first thing
 	mut local_var_idents := map[string]bool{}
 	for stmt_id in body {
@@ -126,6 +130,10 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 			}
 			else {}
 		}
+	}
+
+	if config.type_names_only {
+		return
 	}
 
 	// Top-level is done, recurse into the rest of the AST
