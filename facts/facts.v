@@ -341,11 +341,23 @@ pub fn (f &Facts) code_root() string {
 }
 
 // record_c_flag records a single entry of a `$c <lib> { ... }` block.
-pub fn (mut f Facts) record_c_flag(kind CFlagKind, lib string, text string) {
+// `@code.root` resolves to *entry file*'s directory.
+// `@code.dir` resolves to directory of the *source file* the `$flag` is in.
+pub fn (mut f Facts) record_c_flag(kind CFlagKind, lib string, text string, pos w.Pos) {
 	if kind == .line && !text.starts_with('#') {
 		panic('(${@FILE_LINE}) a `\$c` raw C line must start with `#`, got `${text}`')
 	}
-	resolved := text.replace('@code.root', f.code_root())
+	mut resolved := text
+	if text.contains('@code.') {
+		// derrive directory from the `pos` of the `$c` block
+		src_dir := if input := f.get_input(pos.input_id) {
+			if input.type == .file { os.dir(os.real_path(input.source)) } else { '' }
+		} else {
+			''
+		}
+		dir := if src_dir != '' { src_dir } else { f.code_root() }
+		resolved = text.replace('@code.root', f.code_root()).replace('@code.dir', dir)
+	}
 	f.c_flags << CFlag{
 		kind: kind
 		lib:  lib

@@ -1866,10 +1866,10 @@ fn (mut p Parser) c_block(lib string, body string, pos w.Pos) {
 			text := rest[sp + 1..].trim_space()
 			match tag {
 				w.c_cflag_tag {
-					p.facts.record_c_flag(.cflag, lib, text)
+					p.facts.record_c_flag(.cflag, lib, text, pos)
 				}
 				w.c_ldflag_tag {
-					p.facts.record_c_flag(.ldflag, lib, text)
+					p.facts.record_c_flag(.ldflag, lib, text, pos)
 				}
 				else {
 					p.error('(${@FILE_LINE}) `\$flag` in `\$c ${lib}` must be `.c` or `.ld`, got `${rest[..sp]}`',
@@ -1880,7 +1880,7 @@ fn (mut p Parser) c_block(lib string, body string, pos w.Pos) {
 			continue
 		}
 		if line.starts_with('#') {
-			p.facts.record_c_flag(.line, lib, line)
+			p.facts.record_c_flag(.line, lib, line, pos)
 			continue
 		}
 		p.error('(${@FILE_LINE}) unexpected entry in `\$c ${lib}` block: `${line}`',
