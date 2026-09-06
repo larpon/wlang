@@ -168,14 +168,14 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 				for stmt_id in module_ast.body {
 					if c.stmt_allocates_global(module_name, &module_ast, stmt_id)
 						&& c.decl_value_is_fn(&module_ast, stmt_id) {
-						c.preregister_method_slot(&module_ast, stmt_id, slot)
+						c.preregister_fn_slot(&module_ast, stmt_id, slot)
 						slot++
 					}
 				}
 			}
 			for stmt_id in node.body {
 				if c.stmt_allocates_global('', &node, stmt_id) {
-					c.preregister_method_slot(&node, stmt_id, slot)
+					c.preregister_fn_slot(&node, stmt_id, slot)
 					slot++
 				}
 			}
@@ -552,13 +552,14 @@ fn (mut c Compiler) stmt_allocates_global(module_name string, code_ast &ast.AST,
 	return true
 }
 
-fn (mut c Compiler) preregister_method_slot(code_ast &ast.AST, stmt_id ast.StmtId, slot int) {
+// preregister_fn_slot preregisters global slot for the fn or method decl `stmt_id`.
+fn (mut c Compiler) preregister_fn_slot(code_ast &ast.AST, stmt_id ast.StmtId, slot int) {
 	decl := code_ast.stmt(stmt_id) as ast.DeclStmt
 	value := code_ast.expr(decl.value)
 	if value is ast.FnExpr {
-		if value.is_method {
-			c.declare_global_at(value.scope_id(), slot)
-		}
+		// NOTE: methods are keyed by full scope id, so a method and a fn of the same name can coexist
+		ident := if value.is_method { value.scope_id() } else { decl.ident }
+		c.declare_global_at(ident, slot)
 	}
 }
 

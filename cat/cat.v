@@ -356,7 +356,9 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		// TODO: fix this mess, it should work always??
 		if code_ast.type == .module && code_ast.scope_id != w.c_global_ident {
 			c.facts.solver.reset_traversal()
-			ordered := c.facts.solver.resolve() or { panic('(${@FILE_LINE}) ${err}') }
+			ordered := c.facts.solver.resolve(allow_cyclic: true) or {
+				panic('(${@FILE_LINE}) ${err}')
+			}
 			c.reorder_body_by_deps(mut code_ast, ordered)
 		}
 	}
@@ -443,7 +445,8 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 	}
 
 	c.facts.solver.reset_traversal()
-	mut top_level_ordered := c.facts.solver.resolve() or { panic(err) }
+	// Use `allow_cyclic: true` to allow for mutually recursive fns/methods
+	mut top_level_ordered := c.facts.solver.resolve(allow_cyclic: true) or { panic(err) }
 	$if dump_top_level_order ? {
 		eprintln('> facts cat ${@FN} order of resolved dependencies:')
 		// dump(c.facts.solver)

@@ -64,28 +64,38 @@ pub fn (mut s Solver) reset_traversal() {
 	s.state.clear()
 }
 
-// resolve calculates the order of ids
-pub fn (mut s Solver) resolve() ![]string {
+@[params]
+pub struct ResolveConfig {
+pub:
+	allow_cyclic bool
+}
+
+// resolve calculates the order of ids.
+// resolve errors on graph cycles, unless `allow_cyclic` is set.
+pub fn (mut s Solver) resolve(config ResolveConfig) ![]string {
 	for node, _ in s.graph {
-		s.visit(node)!
+		s.visit(node, config.allow_cyclic)!
 	}
 
 	return s.resolved
 }
 
-// visit visits each node in the graph recursively
-fn (mut s Solver) visit(node string) ! {
+// visit visits each node in the graph recursively.
+fn (mut s Solver) visit(node string, allow_cyclic bool) ! {
 	st := s.state[node]
 	if st == 2 {
 		return
 	} else if st == 1 {
+		if allow_cyclic {
+			return
+		}
 		return error('circular dependency detected at: ${node}')
 	}
 	s.state[node] = 1
 
 	deps := s.graph[node]
 	for dep in deps {
-		s.visit(dep)!
+		s.visit(dep, allow_cyclic)!
 	}
 
 	s.state[node] = 2
