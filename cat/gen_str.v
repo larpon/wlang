@@ -210,8 +210,8 @@ fn (mut c Cat) rewrite_string_inter(mut code_ast ast.AST) {
 				}
 				parts << fmt_part
 				uses_context = true
-			} else if folded := c.const_string_of(code_ast, part_id, const_strs) {
-				pending += folded
+			} else if text := c.const_string_of(code_ast, part_id, const_strs) {
+				pending += text
 				code_ast.delete_expr(part_id)
 			} else {
 				if pending != '' {

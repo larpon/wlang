@@ -6,6 +6,7 @@ import w
 import w.ast
 import w.lexer
 import w.parser
+import w.token
 import w.facts as _ { AccessTable, Facts, Scope, ScopeKey, Stats }
 import w.types
 import w.bytecode as bc
@@ -265,15 +266,16 @@ fn (c &Cat) transfer_scopes(mut to Facts) {
 	}
 
 	builtin_ast := c.facts.modules[w.c_builtin_ident] or { return }
+	// TODO: Not sure if this can be done more efficiently elsewhere.
+	// Collect all top level `global.<ident>` scopes (roots?) of every builtin declaration.
+	// It is to ensure that builtin fn/method bodies can still compile if using the `to` facts...
+	mut roots := map[string]bool{}
 	for stmt_id in builtin_ast.body {
 		stmt := builtin_ast.stmt(stmt_id)
 		if stmt is ast.DeclStmt {
 			value := builtin_ast.expr(stmt.value)
 			if value is ast.FnExpr && !value.is_method {
-				sid := value.scope_id()
-				if scope := c.facts.scopes[sid] {
-					to.scopes[sid] = scope
-				}
+				roots[value.scope_id()] = true
 				if def_scope := c.facts.scopes[value.scope_id] {
 					if obj := def_scope.find(stmt.ident) {
 						mut to_def := to.scope(ScopeKey.from_id(value.scope_id))
@@ -282,16 +284,8 @@ fn (c &Cat) transfer_scopes(mut to Facts) {
 				}
 			}
 			if value is ast.FnExpr && value.is_method {
-				// Builtin *methods* (e.g. `u8.hex`, `int.str`, etc.) are in `global.<recv>.<method>` scopes and the FnType
-				// in the `global.<recv>` parent scope. Transfer both
-				sid := value.scope_id()
-				if scope := c.facts.scopes[sid] {
-					to.scopes[sid] = scope
-				}
-				parent_sid := sid.all_before_last('.')
-				if parent_scope := c.facts.scopes[parent_sid] {
-					to.scopes[parent_sid] = parent_scope
-				}
+				// Builtin *methods* (e.g. `u8.hex`, `int.str`, etc.) are in `global.<recv>.<method>` scopes and the FnType in the `global.<recv>` parent scope
+				roots[value.scope_id().all_before_last('.')] = true
 			}
 		}
 		// Also transfer builtin type declarations (`string`, `array`, `map`, `context`, aliases, enums)
@@ -308,12 +302,28 @@ fn (c &Cat) transfer_scopes(mut to Facts) {
 					to_def.insert(type_ident, obj) or {}
 				}
 			}
-			member_sid := '${w.c_global_ident}.${type_ident}'
-			if member_scope := c.facts.scopes[member_sid] {
-				to.scopes[member_sid] = member_scope
+			roots['${w.c_global_ident}.${type_ident}'] = true
+		}
+	}
+	for scope_id, scope in c.facts.scopes {
+		if scope_id_root(scope_id) in roots {
+			to.scopes[scope_id] = scope
+		}
+	}
+}
+
+// scope_id_root returns the first two segments (`global.<ident>`) of `scope_id`.
+fn scope_id_root(scope_id string) string {
+	mut dots := 0
+	for i, ch in scope_id {
+		if ch == `.` {
+			dots++
+			if dots == 2 {
+				return scope_id[..i]
 			}
 		}
 	}
+	return scope_id
 }
 
 // comptime_import_cached uses a pre-parsed module AST+Facts instead of lexing+parsing.
@@ -1074,7 +1084,7 @@ fn (mut c Cat) comptime_const_expr(mut code_ast ast.AST) ! {
 fn (mut c Cat) comptime_const_expr_at(mut code_ast ast.AST, e ast.CompTimeConstExpr) ?ast.Expr {
 	facts := c.facts
 	// TODO: make all these namespace string values consts in w.v ...
-	folded := match e.namespace {
+	lit := match e.namespace {
 		'os' {
 			mut is_true := false
 			$if linux {
@@ -1215,20 +1225,22 @@ fn (mut c Cat) comptime_const_expr_at(mut code_ast ast.AST, e ast.CompTimeConstE
 			return none
 		}
 	}
-	return folded
+	return lit
 }
 
 // comptime_resolve_const_expr_at resolves `@os.*`/`@arch.*`/`@d.*`/`@code.*` to literals.
-fn (mut c Cat) comptime_resolve_const_expr_at(mut code_ast ast.AST, expr_id ast.ExprId) {
+// comptime_resolve_const_expr_at also resolves literal composed (sub-)expressions (`==`, `<`, `&&`/`||`, `!`, ((x<y) || (x<=y)), etc.).
+// in place. A comparison of incompatible literal kinds is a compile error.
+fn (mut c Cat) comptime_resolve_const_expr_at(mut code_ast ast.AST, expr_id ast.ExprId) ! {
 	if expr_id == ast.c_nothing {
 		return
 	}
 	expr := code_ast.expr(expr_id)
 	match expr {
 		ast.CompTimeConstExpr {
-			if folded := c.comptime_const_expr_at(mut code_ast, expr) {
+			if lit := c.comptime_const_expr_at(mut code_ast, expr) {
 				c.facts.stats.comptime.const_expr--
-				code_ast.set_expr(expr_id, folded)
+				code_ast.set_expr(expr_id, lit)
 			}
 			// TODO: make this not rely on ErrorExpr...
 			c.comptime_rewrite_missing_define_at(mut code_ast, expr_id)
@@ -1237,9 +1249,12 @@ fn (mut c Cat) comptime_resolve_const_expr_at(mut code_ast ast.AST, expr_id ast.
 			c.comptime_rewrite_missing_define_at(mut code_ast, expr_id)
 		}
 		ast.PrefixExpr {
-			c.comptime_resolve_const_expr_at(mut code_ast, expr.right)
+			c.comptime_resolve_const_expr_at(mut code_ast, expr.right)!
 			right := code_ast.expr(expr.right)
-			if expr.operator.kind == .not && right is ast.BasicLitExpr && right.kind == .bool {
+			if expr.operator.kind == .not && right is ast.BasicLitExpr {
+				if right.kind != .bool {
+					return error('(${@FILE_LINE}) `!` in a `\$if` condition needs a `bool`, not a ${right.kind} (`${right.value}`)')
+				}
 				code_ast.set_expr(expr_id, ast.BasicLitExpr{
 					pos:   expr.pos
 					kind:  .bool
@@ -1248,40 +1263,115 @@ fn (mut c Cat) comptime_resolve_const_expr_at(mut code_ast ast.AST, expr_id ast.
 			}
 		}
 		ast.InfixExpr {
-			c.comptime_resolve_const_expr_at(mut code_ast, expr.left)
-			c.comptime_resolve_const_expr_at(mut code_ast, expr.right)
+			c.comptime_resolve_const_expr_at(mut code_ast, expr.left)!
+			c.comptime_resolve_const_expr_at(mut code_ast, expr.right)!
 			left := code_ast.expr(expr.left)
 			right := code_ast.expr(expr.right)
-			if left is ast.BasicLitExpr && right is ast.BasicLitExpr && left.kind == .bool
-				&& right.kind == .bool {
-				lb := left.value == 'true'
-				rb := right.value == 'true'
-				res := match expr.operator.kind {
-					.and { lb && rb }
-					.or { lb || rb }
-					.eq { lb == rb }
-					.ne { lb != rb }
-					else { return }
+			if left is ast.BasicLitExpr && right is ast.BasicLitExpr {
+				res := comptime_eval_lit_infix(left, expr.operator, right)!
+				if res.ok {
+					code_ast.set_expr(expr_id, ast.BasicLitExpr{
+						pos:   expr.pos
+						kind:  res.lit.kind
+						value: res.lit.value
+					})
 				}
-				code_ast.set_expr(expr_id, ast.BasicLitExpr{
-					pos:   expr.pos
-					kind:  .bool
-					value: if res { 'true' } else { 'false' }
-				})
 			}
 		}
 		ast.GroupExpr {
-			c.comptime_resolve_const_expr_at(mut code_ast, expr.expr)
+			c.comptime_resolve_const_expr_at(mut code_ast, expr.expr)!
 			inner := code_ast.expr(expr.expr)
-			if inner is ast.BasicLitExpr && inner.kind == .bool {
+			if inner is ast.BasicLitExpr {
 				code_ast.set_expr(expr_id, ast.BasicLitExpr{
 					pos:   expr.pos
-					kind:  .bool
+					kind:  inner.kind
 					value: inner.value
 				})
 			}
 		}
 		else {}
+	}
+}
+
+// LitEval is the result of `comptime_eval_lit_infix`: `lit` if `ok`.
+struct LitEval {
+	ok  bool
+	lit ast.BasicLitExpr
+}
+
+// comptime_eval_lit_infix returns the evaluation result `LitEval` of `left <op> right` of two literals.
+// Operations left to the runtime (e.g. arithmetic) is `!LitEval.ok`.
+fn comptime_eval_lit_infix(left ast.BasicLitExpr, op token.Token, right ast.BasicLitExpr) !LitEval {
+	if op.kind !in [.and, .or, .eq, .ne, .lt, .le, .gt, .ge] {
+		return LitEval{}
+	}
+	if op.kind in [.and, .or] {
+		if left.kind != .bool || right.kind != .bool {
+			return error('(${@FILE_LINE}) `${op.lexeme}` in a `\$if` condition needs `bool` operands, got a ${left.kind} (`${left.value}`) and a ${right.kind} (`${right.value}`)')
+		}
+		lb := left.value == 'true'
+		rb := right.value == 'true'
+		res := (op.kind == .and && lb && rb) || (op.kind == .or && (lb || rb))
+		return comptime_bool_lit(left.pos, res)
+	}
+	numeric := left.kind in [.integer, .float] && right.kind in [.integer, .float]
+	if !numeric && left.kind != right.kind {
+		return error(
+			'(${@FILE_LINE}) a `\$if` condition can not compare a ${left.kind} (`${left.value}`) to a ${right.kind} (`${right.value}`).' +
+			' NOTE: a missing `-d` define evaluates to `false`. A define may be unset. Check `\$if @d.<define> { ... }`')
+	}
+	if numeric {
+		// leave radix prefixed and `_` separated literals to the runtime
+		for lit in [left, right] {
+			if lit.value.contains('_') || lit.value.starts_with('0x') || lit.value.starts_with('0b')
+				|| lit.value.starts_with('0o') {
+				return LitEval{}
+			}
+		}
+		mut res := false
+		if left.kind == .float || right.kind == .float {
+			l := left.value.f64()
+			r := right.value.f64()
+			res = match op.kind {
+				.eq { l == r }
+				.ne { l != r }
+				.lt { l < r }
+				.le { l <= r }
+				.gt { l > r }
+				.ge { l >= r }
+				else { panic('(${@FILE_LINE}) unexpected comparison operator `${op.lexeme}`') }
+			}
+		} else {
+			l := left.value.i64()
+			r := right.value.i64()
+			res = match op.kind {
+				.eq { l == r }
+				.ne { l != r }
+				.lt { l < r }
+				.le { l <= r }
+				.gt { l > r }
+				.ge { l >= r }
+				else { panic('(${@FILE_LINE}) unexpected comparison operator `${op.lexeme}`') }
+			}
+		}
+		return comptime_bool_lit(left.pos, res)
+	}
+	if op.kind !in [.eq, .ne] {
+		return error('(${@FILE_LINE}) ${left.kind}s (`${left.value}`, `${right.value}`) can not be compared using `${op.lexeme}` in a `\$if` condition')
+	}
+	res := if op.kind == .eq { left.value == right.value } else { left.value != right.value }
+	return comptime_bool_lit(left.pos, res)
+}
+
+// comptime_bool_lit returns a `bool` literal of `value` at `pos`.
+fn comptime_bool_lit(pos w.Pos, value bool) LitEval {
+	return LitEval{
+		ok:  true
+		lit: ast.BasicLitExpr{
+			pos:   pos
+			kind:  .bool
+			value: if value { 'true' } else { 'false' }
+		}
 	}
 }
 
@@ -1303,9 +1393,8 @@ fn (mut c Cat) comptime_rewrite_missing_define_at(mut code_ast ast.AST, expr_id 
 fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId) !bool {
 	// Resolve `$typeof(...)`/`$sizeof(...)`
 	c.bake_resolve_comptime_expr(mut code_ast, cond, map[string]TInfo{})!
-	// Resolve `@os.*`, `@arch.*`, `@d.*`, `@code.*`, etc.
-	// FIXME: A missing `@d.*` define currently relies on a hack `ErrorExpr` that gets turned into `false`...
-	c.comptime_resolve_const_expr_at(mut code_ast, cond)
+	// Resolve `@os.*`, `@arch.*`, `@d.*`, `@code.*`, etc. and evaluate literal subexpressions.
+	c.comptime_resolve_const_expr_at(mut code_ast, cond)!
 
 	cond_expr := code_ast.expr(cond)
 	// Bare identifiers in `$if` must resolve to a `::` known constant.
@@ -2299,8 +2388,8 @@ fn (mut c Cat) comptime_expr_text(mut code_ast ast.AST, print_expr ast.Expr, pos
 		return lit
 	}
 	if print_expr is ast.StringInterLitExpr {
-		if folded := c.comptime_resolve_string_inter(&code_ast, print_expr) {
-			return folded
+		if text := c.comptime_resolve_string_inter(&code_ast, print_expr) {
+			return text
 		}
 		code_ast.errors << w.make_error(.cat, 'compile time `\${...}` only supports literals and `::` constants',
 			pos: pos

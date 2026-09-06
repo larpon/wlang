@@ -410,19 +410,21 @@ fn (mut c Cat) check_declared_int_expr(mut code_ast ast.AST, stmt ast.DeclStmt) 
 		}
 		target = resolved
 	}
-	folded := c.eval_const_int(code_ast, stmt.value, key) or { return }
+	const_value := c.eval_const_int(code_ast, stmt.value, key) or { return }
 	wtype := target.native_scalar_wtype() or { return }
 	// Signed, so unsigned type read same bits unsigned `x :u64: 1 << 63` is `9223372036854775808`, not the negative `i64`
 	unsigned := wtype in [.u8, .u16, .u32, .u64, .usize, .char]!
-	mut signed, mut magnitude, mut negative := w.parse_integer_literal(folded.str()) or { return }
+	mut signed, mut magnitude, mut negative := w.parse_integer_literal(const_value.str()) or {
+		return
+	}
 	if unsigned && negative {
-		magnitude = u64(folded)
+		magnitude = u64(const_value)
 		negative = false
 	}
 	if !wtype.integer_fits(signed, magnitude, negative) {
 		value_expr := code_ast.expr(stmt.value)
 		pos := value_expr.pos_bug()
-		lit_value := integer_literal_string(code_ast, value_expr) or { folded.str() }
+		lit_value := integer_literal_string(code_ast, value_expr) or { const_value.str() }
 		reported_key := '${pos.input_id}:${pos.index}'
 		if reported_key in c.checker.reported_overflows {
 			return
@@ -436,13 +438,14 @@ fn (mut c Cat) check_declared_int_expr(mut code_ast ast.AST, stmt ast.DeclStmt) 
 		)
 		return
 	}
-	if wtype == .int || (folded < 0 && !unsigned) || code_ast.expr(stmt.value) is ast.BasicLitExpr {
+	if wtype == .int || (const_value < 0 && !unsigned)
+		|| code_ast.expr(stmt.value) is ast.BasicLitExpr {
 		return
 	}
 	code_ast.set_expr(stmt.value, ast.BasicLitExpr{
 		pos:   code_ast.expr(stmt.value).pos_bug()
 		kind:  .integer
-		value: if unsigned { magnitude.str() } else { folded.str() }
+		value: if unsigned { magnitude.str() } else { const_value.str() }
 	})
 }
 

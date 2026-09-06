@@ -5,7 +5,6 @@ module cat
 import w
 import w.ast
 import w.facts as _ { ScopeKey, Stats }
-import w.token
 import w.types
 
 $if time_cat ? || time_all ? {
@@ -1454,7 +1453,7 @@ fn (mut c Cat) bake_resolve_comptime_if(mut code_ast ast.AST, stmt_id ast.StmtId
 
 // bake_eval_cond resolves `$typeof`/`$sizeof`
 fn (mut c Cat) bake_eval_cond(mut code_ast ast.AST, cond ast.ExprId, tinfos map[string]TInfo) ! {
-	c.comptime_resolve_const_expr_at(mut code_ast, cond)
+	c.comptime_resolve_const_expr_at(mut code_ast, cond)!
 	if code_ast.expr(cond) is ast.BasicLitExpr {
 		return
 	}
@@ -1462,7 +1461,7 @@ fn (mut c Cat) bake_eval_cond(mut code_ast ast.AST, cond ast.ExprId, tinfos map[
 	pos := code_ast.expr(cond).pos_bug()
 	sub_stats := stats(&code_ast, ast.Node(cond))
 	c.optimized_cond_eval(mut code_ast, cond)
-	c.comptime_resolve_const_expr_at(mut code_ast, cond)
+	c.comptime_resolve_const_expr_at(mut code_ast, cond)!
 	reduced := code_ast.expr(cond)
 	mut settled := false
 	mut result := false
@@ -1601,19 +1600,9 @@ fn (mut c Cat) optimized_cond_eval(mut code_ast ast.AST, expr_id ast.ExprId) {
 		ast.InfixExpr {
 			c.optimized_cond_eval(mut code_ast, expr.left)
 			c.optimized_cond_eval(mut code_ast, expr.right)
-			l := code_ast.expr(expr.left)
-			r := code_ast.expr(expr.right)
 			op := expr.operator.kind
-			if l is ast.BasicLitExpr && r is ast.BasicLitExpr && l.kind == r.kind {
-				if res := optimized_lit_cmp(l, r, op) {
-					code_ast.set_expr(expr_id, ast.BasicLitExpr{
-						pos:   expr.pos
-						kind:  .bool
-						value: res
-					})
-				}
-				return
-			}
+			// literal comparisons are evaluated in `comptime_resolve_const_expr_at`, which the
+			// caller runs right after this bake specific pass
 			if op !in [.eq, .ne] {
 				return
 			}
@@ -1637,47 +1626,6 @@ fn (mut c Cat) optimized_cond_eval(mut code_ast ast.AST, expr_id ast.ExprId) {
 		}
 		else {}
 	}
-}
-
-// optimized_lit_cmp reduces a comparison of two literals of the same kind.
-fn optimized_lit_cmp(l ast.BasicLitExpr, r ast.BasicLitExpr, op token.Kind) ?string {
-	res := match l.kind {
-		.bool {
-			lb := l.value == 'true'
-			rb := r.value == 'true'
-			match op {
-				.eq { lb == rb }
-				.ne { lb != rb }
-				.and { lb && rb }
-				.or { lb || rb }
-				else { return none }
-			}
-		}
-		.integer {
-			li := l.value.i64()
-			ri := r.value.i64()
-			match op {
-				.eq { li == ri }
-				.ne { li != ri }
-				.lt { li < ri }
-				.le { li <= ri }
-				.gt { li > ri }
-				.ge { li >= ri }
-				else { return none }
-			}
-		}
-		.string, .rune {
-			match op {
-				.eq { l.value == r.value }
-				.ne { l.value != r.value }
-				else { return none }
-			}
-		}
-		else {
-			return none
-		}
-	}
-	return if res { 'true' } else { 'false' }
 }
 
 struct EnumValueRef {
