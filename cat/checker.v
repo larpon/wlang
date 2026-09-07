@@ -1462,6 +1462,7 @@ fn (mut c Cat) check_union_or_struct_init(mut code_ast ast.AST, expr ast.UnionOr
 	c.check_union_or_struct_init_fields(mut code_ast, expr)
 	c.fit_init_field_literals(mut code_ast, expr)
 	c.check_init_field_literals(mut code_ast, expr)
+	c.check_init_field_aggregate_values(mut code_ast, expr)
 	for kv in expr.fields {
 		if code_ast.expr(kv.key) is ast.IdentExpr {
 			c.checker.touch_expr(kv.key)
@@ -1472,37 +1473,64 @@ fn (mut c Cat) check_union_or_struct_init(mut code_ast ast.AST, expr ast.UnionOr
 	}
 }
 
-// check_init_field_literals appends a `.cat` error for every `<Type>{...}` field value that is a literal out of range for the field's type.
-fn (mut c Cat) check_init_field_literals(mut code_ast ast.AST, expr ast.UnionOrStructInitExpr) {
+// init_field_type returns the resolved (declared) type of the field `kv` names in `expr`.
+fn (c &Cat) init_field_type(code_ast &ast.AST, expr ast.UnionOrStructInitExpr, kv ast.KeyValueExpr) ?types.Type {
+	key_expr := code_ast.expr(kv.key)
+	if key_expr !is ast.IdentExpr {
+		return none
+	}
+	field_ident := (key_expr as ast.IdentExpr).value
 	scope_key := ScopeKey.from_id(expr.origin_scope_id)
 	type_opt, _ := c.facts.find_type(expr.type_ident, scope_key)
-	t := type_opt or { return }
+	t := type_opt or { return none }
 	resolved := c.facts.resolve_type(t, scope_key, alias: true)
+	field_type := match resolved {
+		types.Struct {
+			if !resolved.has_field(field_ident) {
+				return none
+			}
+			resolved.get_field_type(field_ident)
+		}
+		types.Union {
+			if !resolved.has_field(field_ident) {
+				return none
+			}
+			resolved.get_field_type(field_ident)
+		}
+		else {
+			return none
+		}
+	}
+	return c.facts.resolve_type(field_type, scope_key)
+}
+
+// check_init_field_literals checks if any `<Type>{...}` field value literals are out of range for the field's type.
+fn (mut c Cat) check_init_field_literals(mut code_ast ast.AST, expr ast.UnionOrStructInitExpr) {
 	for kv in expr.fields {
-		key_expr := code_ast.expr(kv.key)
-		if key_expr !is ast.IdentExpr {
+		field_type := c.init_field_type(code_ast, expr, kv) or { continue }
+		c.check_literal_overflow(mut code_ast, kv.value, field_type)
+	}
+}
+
+// check_init_field_aggregate_values checks for any `<Type>{<field>: <T>{...}}` aggregate value assigned to a field that holds a scalar.
+fn (mut c Cat) check_init_field_aggregate_values(mut code_ast ast.AST, expr ast.UnionOrStructInitExpr) {
+	scope_key := ScopeKey.from_id(expr.origin_scope_id)
+	for kv in expr.fields {
+		value := code_ast.expr(kv.value)
+		if value !is ast.UnionOrStructInitExpr {
 			continue
 		}
-		field_ident := (key_expr as ast.IdentExpr).value
-		field_type := match resolved {
-			types.Struct {
-				if !resolved.has_field(field_ident) {
-					continue
-				}
-				resolved.get_field_type(field_ident)
-			}
-			types.Union {
-				if !resolved.has_field(field_ident) {
-					continue
-				}
-				resolved.get_field_type(field_ident)
-			}
-			else {
-				continue
-			}
+		field_type := c.init_field_type(code_ast, expr, kv) or { continue }
+		resolved := c.facts.resolve_type(field_type, scope_key, alias: true)
+		if resolved.refs() > 0 || resolved is types.Struct || resolved is types.Union
+			|| resolved.is_unknown() {
+			continue
 		}
-		c.check_literal_overflow(mut code_ast, kv.value, c.facts.resolve_type(field_type,
-			scope_key))
+		field_ident := (code_ast.expr(kv.key) as ast.IdentExpr).value
+		value_ident := (value as ast.UnionOrStructInitExpr).type_ident
+		c.error_type(mut code_ast, 'cannot assign a `${value_ident}` value to field `${field_ident}` of type `${resolved.ident()}`',
+			pos: value.pos_bug()
+		)
 	}
 }
 
