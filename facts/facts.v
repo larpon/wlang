@@ -20,6 +20,7 @@ pub fn (f &Facts) builtin_type_of(ident string) ?types.Type {
 // data_layout returns the target data layout, including the layout of the builtin `array`/`map` types.
 pub fn (f &Facts) data_layout() target.DataLayout {
 	mut dl := target.host_64
+	dl.foreign = f.foreign_layouts.clone()
 	array_type := f.builtin_type_of(w.c_builtin_array_ident) or { return dl }
 	map_type := f.builtin_type_of(w.c_builtin_map_ident) or { return dl }
 	dl.set_builtin_types(array_type, map_type)
@@ -66,15 +67,16 @@ pub struct Facts {
 mut:
 	inputs []w.Input
 pub mut:
-	key         ScopeKey = c_default_key
-	code        Code
-	stats       Stats // active stats for the *current* parsed/finalized AST
-	ast_stats   map[string]Stats
-	all_imports []string // TODO: seems like facts.modules is starting to be more reliable source of truth? Remove this ...
-	scopes      map[string]&Scope
-	modules     map[string]ast.AST
-	defines     map[string]string // `-d flag_name` / `-d flag_name=value` compile-time defines
-	c_flags     []CFlag           // flags passed to the C backend
+	key             ScopeKey = c_default_key
+	code            Code
+	stats           Stats // active stats for the *current* parsed/finalized AST
+	ast_stats       map[string]Stats
+	all_imports     []string // TODO: seems like facts.modules is starting to be more reliable source of truth? Remove this ...
+	scopes          map[string]&Scope
+	modules         map[string]ast.AST
+	defines         map[string]string         // `-d flag_name` / `-d flag_name=value` compile-time defines
+	c_flags         []CFlag                   // flags passed to the C backend
+	foreign_layouts map[string]target.CLayout // Layout declared by `@[foreign: <lib>; size: <bytes>]`, key: `<scope_id>.<ident>`
 
 	// TODO: used by VM compiler instances... should they live here?
 	access_table map[string]&AccessTable // key = AST.scope_id

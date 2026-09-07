@@ -254,6 +254,13 @@ fn (c &Cat) typeinfo_from_decl(code_ast &ast.AST, stmt_id ast.StmtId, visited []
 				}
 			}
 			ti.size = align_up(offset, ti.align)
+			if cl := c.layout.foreign['${stmt.scope_id}.${stmt.ident}'] {
+				// `@[foreign; size: X; align: Y]` declared C layout (see `register_c_layout`)
+				ti.size = cl.size
+				if cl.align > 0 {
+					ti.align = cl.align
+				}
+			}
 			return ti
 		}
 		ast.EnumDeclStmt {

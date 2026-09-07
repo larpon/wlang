@@ -554,6 +554,19 @@ pub fn (a [4]Attribute) has(ident string) bool {
 	return false
 }
 
+// get returns the attribute `ident`, or `none` if the array does not hold it.
+pub fn (a [4]Attribute) get(ident string) ?Attribute {
+	if ident == '' {
+		panic('${@FILE_LINE} ${@FN} was passed an empty ident. This is highly likely a bug - no empty idents should ever be present')
+	}
+	for attribute in a {
+		if attribute.ident == ident {
+			return attribute
+		}
+	}
+	return none
+}
+
 // collect_idents returns the non-empty attribute idents in slot order.
 pub fn (a [4]Attribute) collect_idents() []string {
 	mut out := []string{}

@@ -372,6 +372,7 @@ fn (g &Gen) typedef_tag(ident string) string {
 
 fn (mut g Gen) emit_struct_or_union_type(s ast.UnionOrStructDeclStmt) {
 	if g.foreign_types[s.ident] {
+		g.emit_foreign_layout_asserts(s)
 		return
 	}
 	name := if g.typedef_types[s.ident] {
@@ -419,13 +420,15 @@ fn (mut g Gen) emit_layout_asserts(s ast.UnionOrStructDeclStmt, keyword string, 
 	}
 	types_type := if s.is_union {
 		types.Type(types.Union{
-			ident:  s.ident
-			fields: fields
+			ident:    s.ident
+			scope_id: s.scope_id
+			fields:   fields
 		})
 	} else {
 		types.Type(types.Struct{
-			ident:  s.ident
-			fields: fields
+			ident:    s.ident
+			scope_id: s.scope_id
+			fields:   fields
 		})
 	}
 	g.types_b.writeln('_Static_assert(sizeof(${keyword} ${name}) == ${g.layout.size_of(types_type)}, "W DataLayout size disagrees with the C ABI for `${s.ident}`");')
@@ -435,6 +438,43 @@ fn (mut g Gen) emit_layout_asserts(s ast.UnionOrStructDeclStmt, keyword string, 
 	offsets := g.layout.field_offsets(fields.map(it.type))
 	for i, f in fields {
 		g.types_b.writeln('_Static_assert(offsetof(${keyword} ${name}, ${c_field(f.ident)}) == ${offsets[i]}, "W DataLayout offset disagrees with the C ABI for `${s.ident}.${f.ident}`");')
+	}
+}
+
+// emit_foreign_layout_asserts let C compiler check the `@[size]`/`@[align]` from a `@[foreign; size: X; align: Y]` attribute.
+fn (mut g Gen) emit_foreign_layout_asserts(s ast.UnionOrStructDeclStmt) {
+	size_attr := s.attributes.get(w.c_attr_size) or { return }
+	size := ast.expr_literal_string(g.a.expr(size_attr.value)) or { return }
+	name := g.type_c_name(s.ident)
+	assert_key := '__layout_asserts_${name}'
+	if g.emitted[assert_key] {
+		return
+	}
+	g.emitted[assert_key] = true
+	g.types_b.writeln('_Static_assert(sizeof(${name}) == ${size}, "`@[${w.c_attr_size}]` disagrees with the real C size of `${s.ident}`");')
+	if align_attr := s.attributes.get(w.c_attr_align) {
+		if align := ast.expr_literal_string(g.a.expr(align_attr.value)) {
+			g.types_b.writeln('_Static_assert(_Alignof(${name}) == ${align}, "`@[${w.c_attr_align}]` disagrees with the real C alignment of `${s.ident}`");')
+		}
+	}
+	if s.is_union {
+		return
+	}
+	gkey := ScopeKey.from_id(w.c_global_ident)
+	mut fields := []types.Field{cap: s.fields.len}
+	for f in s.fields {
+		ft := g.facts.resolve_type(f.type, gkey, nested: true, alias: true, ptr: false)
+		if ft.is_unknown() || ft.has_deferred() {
+			return
+		}
+		fields << types.Field{
+			ident: f.ident
+			type:  ft
+		}
+	}
+	offsets := g.layout.field_offsets(fields.map(it.type))
+	for i, f in fields {
+		g.types_b.writeln('_Static_assert(offsetof(${name}, ${c_field(f.ident)}) == ${offsets[i]}, "`${s.ident}.${f.ident}` is not at the offset the C type has it at - a `@[${w.c_attr_foreign}]` mirror must be a prefix of the C type");')
 	}
 }
 

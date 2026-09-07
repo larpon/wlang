@@ -1,0 +1,4 @@
+error_foreign_size_needs_size.w:4:1: error: `@[align]` needs `@[size]`, C size can not be derived from alignment alone
+]
+struct Mirror {
+~~~~~~

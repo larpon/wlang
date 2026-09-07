@@ -1376,6 +1376,33 @@ $c libsdl {
 }
 ```
 
+### `@[foreign]` C types
+
+A struct or union type from C is marked `@[foreign: <lib>]`.
+
+If targeting the C backend only you can get away with declaring only the fields you need.
+For W's VM, however, it is a different story. It, currently, has no way of knowing exactly how many
+bytes any given struct or union is. So it needs some extra help from the programmer:
+
+```w
+@[foreign: libvk; size: 24]
+struct VkQueueFamilyProperties {
+	queueFlags u32
+	queueCount u32
+}
+```
+
+W can not, currently, compute the byte size of the C type, so programmers can use `@[size: <bytes>]`
+to hint the VM about what size the type is expected to have.
+
+The VM uses the hints for things like C array element stride and C map value sizes and `$sizeof(T)` /
+`$typeof(T).size` on both backends.
+
+Without these hints W falls back to guessing layout of the declared fields.
+
+W's C backend currently checks both the declared size and every field offset with a static asserts,
+so wrong values have a higher chance of being caught and minimize the chance of VM crashes.
+
 ## Testing and assertions
 
 `assert` checks that a condition is `true` at runtime and aborts if it is not.

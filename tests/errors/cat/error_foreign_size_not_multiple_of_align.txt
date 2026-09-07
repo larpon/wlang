@@ -1,0 +1,4 @@
+error_foreign_size_not_multiple_of_align.w:4:1: error: `@[size: 12]` is not a multiple of `@[align: 8]`
+]
+struct Mirror {
+~~~~~~

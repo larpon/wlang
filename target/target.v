@@ -20,6 +20,28 @@ pub mut:
 	array_align int
 	map_size    int
 	map_align   int
+	foreign     map[string]CLayout // Layout declared by `@[foreign: <lib>; size: <bytes>]`, key: `<scope_id>.<ident>`
+}
+
+// CLayout is the C-ABI layout of a `@[foreign]` type declared via `@[foreign: <lib>; size: <bytes>; align: <bytes>]`.
+// NOTE: `align` is `0` it was NOT declared
+pub struct CLayout {
+pub:
+	size  int
+	align int
+}
+
+// c_layout returns the declared layout of a `@[foreign]` type `t`, or `none`.
+pub fn (dl DataLayout) c_layout(t types.Type) ?CLayout {
+	if dl.foreign.len == 0 {
+		return none
+	}
+	key := match t {
+		types.Struct { '${t.scope_id}.${t.ident}' }
+		types.Union { '${t.scope_id}.${t.ident}' }
+		else { return none }
+	}
+	return dl.foreign[key] or { return none }
 }
 
 // set_builtin_types sets the layout of the builtin `array`/`map` types.
@@ -88,17 +110,25 @@ pub fn (dl DataLayout) size_of(t types.Type) int {
 			}
 		}
 		types.Struct {
-			dl.struct_size(base.fields.map(it.type))
+			if cl := dl.c_layout(base) {
+				cl.size
+			} else {
+				dl.struct_size(base.fields.map(it.type))
+			}
 		}
 		types.Union {
-			mut max := 0
-			for f in base.fields {
-				s := dl.size_of(f.type)
-				if s > max {
-					max = s
+			if cl := dl.c_layout(base) {
+				cl.size
+			} else {
+				mut max := 0
+				for f in base.fields {
+					s := dl.size_of(f.type)
+					if s > max {
+						max = s
+					}
 				}
+				round_up(max, dl.align_of(base))
 			}
-			round_up(max, dl.align_of(base))
 		}
 		types.Array {
 			dl.builtin_size(dl.array_size, w.c_builtin_array_ident)
@@ -146,25 +176,16 @@ pub fn (dl DataLayout) align_of(t types.Type) int {
 		types.FixedArray {
 			dl.align_of(base.value_type)
 		}
-		types.Struct {
-			mut max := 1
-			for f in base.fields {
-				a := dl.align_of(f.type)
-				if a > max {
-					max = a
+		types.Struct, types.Union {
+			if cl := dl.c_layout(base) {
+				if cl.align > 0 {
+					cl.align
+				} else {
+					dl.fields_align(base.fields)
 				}
+			} else {
+				dl.fields_align(base.fields)
 			}
-			max
-		}
-		types.Union {
-			mut max := 1
-			for f in base.fields {
-				a := dl.align_of(f.type)
-				if a > max {
-					max = a
-				}
-			}
-			max
 		}
 		types.Array {
 			dl.builtin_size(dl.array_align, w.c_builtin_array_ident)
@@ -179,6 +200,18 @@ pub fn (dl DataLayout) align_of(t types.Type) int {
 			int(dl.pointer_align)
 		}
 	}
+}
+
+// fields_align returns the most strict alignment of `fields`.
+fn (dl DataLayout) fields_align(fields []types.Field) int {
+	mut max := 1
+	for f in fields {
+		a := dl.align_of(f.type)
+		if a > max {
+			max = a
+		}
+	}
+	return max
 }
 
 // builtin_size returns `size`, or panics if the builtin `array`/`map` type layout is missing.

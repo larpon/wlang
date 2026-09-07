@@ -1,0 +1,4 @@
+error_foreign_size_on_non_foreign.w:4:1: error: `@[size]` is only valid on a `@[foreign]` struct or union
+]
+struct Mirror {
+~~~~~~

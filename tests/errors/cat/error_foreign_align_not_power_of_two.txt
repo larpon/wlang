@@ -1,0 +1,4 @@
+error_foreign_align_not_power_of_two.w:4:1: error: `@[align: 3]` is not a power of two
+]
+struct Mirror {
+~~~~~~

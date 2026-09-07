@@ -7,6 +7,7 @@ import w
 import w.ast
 import w.dag
 import w.facts as _ { ScopeKey }
+import w.target
 import w.types
 
 $if time_cat ? || time_all ? {
@@ -63,6 +64,96 @@ fn pos_calc_type_decl_keyword(stmt ast.Stmt) w.Pos {
 		}
 	}
 	return stmt.pos.with_len(kw_len)
+}
+
+// register_c_layout registers a manual C layout declared via `@[foreign: <lib>; size: <bytes>; align: <bytes>]`.
+// These are used to hint W's VM about a type's "real" size, since currently W's VM can not get that size from C reliably.
+fn (mut c Cat) register_c_layout(mut code_ast ast.AST, stmt ast.UnionOrStructDeclStmt, fields []types.Field) {
+	pos := pos_calc_type_decl_keyword(stmt)
+	size_attr := stmt.attributes.get(w.c_attr_size) or {
+		if stmt.attributes.has(w.c_attr_align) {
+			c.error_type(mut code_ast, '`@[${w.c_attr_align}]` needs `@[${w.c_attr_size}]`, a C size can not be derived from alignment alone',
+				pos: pos
+			)
+		}
+		return
+	}
+	if !stmt.attributes.has(w.c_attr_foreign) {
+		c.error_type(mut code_ast, '`@[${w.c_attr_size}]` is only valid on a `@[${w.c_attr_foreign}]` struct or union',
+			pos: pos
+		)
+		return
+	}
+	size := c.attribute_byte_count(mut code_ast, size_attr, pos) or { return }
+	mut align := 0
+	if align_attr := stmt.attributes.get(w.c_attr_align) {
+		align = c.attribute_byte_count(mut code_ast, align_attr, pos) or { return }
+		if align & (align - 1) != 0 {
+			c.error_type(mut code_ast, '`@[${w.c_attr_align}: ${align}]` is not a power of two',
+				pos: pos
+			)
+			return
+		}
+		if size % align != 0 {
+			c.error_type(mut code_ast, '`@[${w.c_attr_size}: ${size}]` is not a multiple of `@[${w.c_attr_align}: ${align}]`',
+				pos: pos
+			)
+			return
+		}
+	}
+	if mirror := c.declared_fields_size(fields, stmt.is_union) {
+		if mirror > size {
+			kind := if stmt.is_union { 'union' } else { 'struct' }
+			c.error_type(mut code_ast, 'the declared fields of `${stmt.ident}` need ${mirror} bytes, more than the `@[${w.c_attr_size}: ${size}]` of the C ${kind}',
+				pos: pos
+			)
+			return
+		}
+	}
+	layout := target.CLayout{
+		size:  size
+		align: align
+	}
+	key := '${stmt.scope_id}.${stmt.ident}'
+	c.facts.foreign_layouts[key] = layout
+	c.layout.foreign[key] = layout
+}
+
+// attribute_byte_count returns the positive integer literal value of `attribute`, or `none` if it is not one.
+fn (mut c Cat) attribute_byte_count(mut code_ast ast.AST, attribute ast.Attribute, pos w.Pos) ?int {
+	value := code_ast.expr(attribute.value)
+	if value is ast.BasicLitExpr && value.kind == .integer {
+		n := value.value.replace('_', '').int()
+		if n > 0 {
+			return n
+		}
+	}
+	c.error_type(mut code_ast, '`@[${attribute.ident}]` takes a positive integer byte count, e.g. `@[${attribute.ident}: 24]`',
+		pos: pos
+	)
+	return none
+}
+
+// declared_fields_size returns the bytes the *declared* fields of a `@[foreign; size: X; align: Y]`, or `none`.
+fn (c &Cat) declared_fields_size(fields []types.Field, is_union bool) ?int {
+	mut concrete := []types.Type{cap: fields.len}
+	for f in fields {
+		if f.type.is_unknown() || f.type.has_deferred() {
+			return none
+		}
+		concrete << c.c_concrete_field_type(f.type)
+	}
+	if is_union {
+		mut max := 0
+		for t in concrete {
+			s := c.layout.size_of(t)
+			if s > max {
+				max = s
+			}
+		}
+		return max
+	}
+	return c.layout.struct_size(concrete)
 }
 
 @[params]
@@ -174,6 +265,7 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 					c.error_type(mut code_ast, err.msg(), pos: pos_calc_type_decl_keyword(stmt))
 					continue
 				}
+				c.register_c_layout(mut code_ast, stmt, fields)
 			}
 			ast.EnumDeclStmt {
 				mut fields := []types.EnumField{cap: stmt.fields.len}

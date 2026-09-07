@@ -1,0 +1,4 @@
+error_foreign_size_not_a_number.w:4:1: error: `@[size]` takes a positive integer byte count, e.g. `@[size: 24]`
+]
+struct Mirror {
+~~~~~~

@@ -1,0 +1,4 @@
+error_foreign_size_too_small.w:4:1: error: the declared fields of `Mirror` need 4 bytes, more than the `@[size: 2]` of the C struct
+]
+struct Mirror {
+~~~~~~
