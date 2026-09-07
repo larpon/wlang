@@ -664,10 +664,6 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	import_stmt := code_ast.stmt(stmt.stmt) as ast.ImportStmt
 	alias := import_stmt.alias
 
-	if import_stmt.pos.input_id !in c.import_inputs[alias] {
-		c.import_inputs[alias] << import_stmt.pos.input_id
-	}
-
 	// `is_referenced` is registered by the parser when `alias` is referenced in the file that also declared the import
 	if !import_stmt.is_referenced && alias != w.c_builtin_ident {
 		code_ast.error('unused import "${import_stmt.path}"', pos: import_stmt.pos)

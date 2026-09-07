@@ -85,7 +85,6 @@ mut:
 	pub_scanned               map[string]bool            // key: module scope_id -> top level decls already scanned
 	op_method_decls           map[string]w.Pos           // key: `<scope_id>.<Type>.<operator>` -> first decl position
 	shadow_methods            map[string]bool            // key: `<scope_id>.<Alias>.<method>` -> registered with `@[shadow]`
-	import_inputs             map[string][]w.InputId     // key: module alias -> input ids of files `$import`ing the alias
 	poly_templates            map[string]PolyTemplate    // key: template decl `<scope_id>.<ident>` -> extracted `$T` fn template
 	poly_template_idents      map[string]bool            // key: template fn ident -> `$T` template with that fn ident exists
 	has_method_poly_templates bool                       // some `$T` template is a method
@@ -199,10 +198,6 @@ pub fn (mut c Cat) free() {
 		c.comptime_only_fns.free()
 		c.str_demanded.free()
 		c.comptime_rewritten_modules.free()
-		for _, mut input_ids in c.import_inputs {
-			input_ids.free()
-		}
-		c.import_inputs.free()
 		for _, mut operators in c.user_op_idents {
 			operators.free()
 		}
@@ -638,6 +633,12 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 		}
 		c.track_top_level_deps(code_ast, stmt_id)
 	}
+	if code_ast.has_errors() {
+		return
+	}
+
+	// TODO: lives here, since moving it later `.comptime_checker` stage will resurface the panic crash this fixes... :(
+	c.check_module_shadowing(mut code_ast)
 	if code_ast.has_errors() {
 		return
 	}

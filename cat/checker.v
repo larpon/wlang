@@ -6,6 +6,7 @@ import w
 import w.ast
 import w.types
 import w.facts as _ { Scope, ScopeKey }
+import w.util
 
 $if time_cat ? || time_all ? {
 	import time
@@ -700,7 +701,6 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 			c.check_fn_params_count(mut code_ast, expr)
 			c.checker.lexical_push()
 			for param in expr.params {
-				c.check_module_ident_shadowing(mut code_ast, param.ident, param.pos, 'parameter')
 				c.checker.lexical_add(param.ident)
 			}
 			for capture in expr.captures {
@@ -898,18 +898,84 @@ fn (c &Cat) check_fn_params_count(mut code_ast ast.AST, expr ast.FnExpr) {
 	)
 }
 
-// check_module_ident_shadowing checks that `ident` is not the name of an imported module.
-fn (c &Cat) check_module_ident_shadowing(mut code_ast ast.AST, ident string, pos w.Pos, what string) {
-	if ident !in c.facts.all_imports && ident !in c.facts.modules {
+// check_module_shadowing checks that no declared identifier shadows a module name.
+fn (c &Cat) check_module_shadowing(mut code_ast ast.AST) {
+	own := code_ast.module_ident()
+	mut imports := map[string][]w.InputId{}
+	for i in 1 .. code_ast.stmts.len {
+		stmt := code_ast.stmts[i]
+		if stmt is ast.ImportStmt {
+			if stmt.pos.input_id !in imports[stmt.alias] {
+				imports[stmt.alias] << stmt.pos.input_id
+			}
+		}
+	}
+	if own == '' && imports.len == 0 {
 		return
 	}
-	if pos.input_id !in c.import_inputs[ident] {
+	for i in 1 .. code_ast.stmts.len {
+		stmt := code_ast.stmts[i]
+		match stmt {
+			ast.DeclStmt {
+				what := if code_ast.expr(stmt.value) is ast.FnExpr { 'function' } else { 'variable' }
+				c.check_module_ident_shadowing(mut code_ast, stmt.ident, stmt.pos, what,
+					own, imports)
+			}
+			ast.UnionOrStructDeclStmt {
+				what := if stmt.is_union { 'union' } else { 'struct' }
+				c.check_module_ident_shadowing(mut code_ast, stmt.ident, stmt.pos, what,
+					own, imports)
+			}
+			ast.EnumDeclStmt {
+				c.check_module_ident_shadowing(mut code_ast, stmt.ident, stmt.pos, 'enum',
+					own, imports)
+			}
+			ast.AliasDeclStmt {
+				c.check_module_ident_shadowing(mut code_ast, stmt.ident, stmt.pos, 'alias',
+					own, imports)
+			}
+			ast.ForStmt {
+				c.check_module_ident_shadowing(mut code_ast, stmt.ident, stmt.pos, 'loop variable',
+					own, imports)
+				c.check_module_ident_shadowing(mut code_ast, stmt.key_ident, stmt.pos,
+					'loop variable', own, imports)
+			}
+			else {}
+		}
+	}
+	for i in 1 .. code_ast.exprs.len {
+		expr := code_ast.exprs[i]
+		if expr is ast.FnExpr {
+			for j, param in expr.params {
+				what := if expr.is_method && j == 0 { 'receiver' } else { 'parameter' }
+				c.check_module_ident_shadowing(mut code_ast, param.ident, param.pos, what,
+					own, imports)
+			}
+		}
+	}
+}
+
+// check_module_ident_shadowing checks that `ident` is not the name of the module it is declared in.
+fn (c &Cat) check_module_ident_shadowing(mut code_ast ast.AST, ident string, pos w.Pos, what string, own string, imports map[string][]w.InputId) {
+	if ident == '' || ident == w.c_ignore_ident || ident.starts_with('__') {
+		return
+	}
+	if ident == own {
+		code_ast.errors << w.make_error(.cat, 'shadowing of module `${ident}` is not allowed',
+			pos:     pos
+			details: w.Details{
+				text: '${util.article(what)} ${what} and the module it is declared in can not share the same name `${ident}`, rename the ${what}'
+			}
+		)
+		return
+	}
+	if pos.input_id !in imports[ident] {
 		return
 	}
 	code_ast.errors << w.make_error(.cat, 'shadowing of imported module `${ident}` is not allowed',
 		pos:     pos
 		details: w.Details{
-			text: 'a ${what} and an imported module can not share the same name `${ident}`, rename the ${what}'
+			text: '${util.article(what)} ${what} and an imported module can not share the same name `${ident}`, rename the ${what}'
 		}
 	)
 }
@@ -921,7 +987,6 @@ fn (c &Cat) check_decl_shadowing(mut code_ast ast.AST, stmt ast.DeclStmt, val as
 	if val is ast.FnExpr {
 		return
 	}
-	c.check_module_ident_shadowing(mut code_ast, stmt.ident, stmt.pos, 'variable')
 	mut parent_key := ScopeKey.from_id(stmt.scope_id)
 	if parent_key.components() <= 1 {
 		return

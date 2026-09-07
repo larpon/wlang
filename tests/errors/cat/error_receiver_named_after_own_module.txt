@@ -1,0 +1,9 @@
+error_receiver_named_after_own_module.w:1:1: error: (comptime.v:132) ownmod.w:9:9: error: shadowing of module `ownmod` is not allowed
+
+
+pub fn (ownmod &Counter) inc() {
+        ~~~~~~
+details:
+a receiver and the module it is declared in can not share the same name `ownmod`, rename the receiver
+$import './test_modules/ownmod' as ownmod
+~~~~~~~

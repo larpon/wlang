@@ -112,6 +112,14 @@ pub fn (a &AST) lookup_ident(ident string, cfg LookupIdentConfig) ?Expr {
 	return none
 }
 
+// module_ident returns the ident of the module, if the AST is a module, `''` otherwise.
+pub fn (a &AST) module_ident() string {
+	if a.type != .module || !a.scope_id.contains('.') {
+		return ''
+	}
+	return a.scope_id.all_after_last('.')
+}
+
 // has_errors returns `true` if AST has any errors.
 pub fn (a &AST) has_errors() bool {
 	return a.errors.len > 0

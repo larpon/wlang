@@ -2,6 +2,11 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 module util
 
+// article returns the indefinite article that goes in front of `word`.
+pub fn article(word string) string {
+	return if word.len > 0 && word[0] in [`a`, `e`, `i`, `o`, `u`] { 'an' } else { 'a' }
+}
+
 pub fn index(arr []u8, ch u8, offset int, direction i8) int {
 	if offset >= arr.len || offset < 0 {
 		return -1
