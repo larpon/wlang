@@ -1104,6 +1104,8 @@ fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.E
 					elseif: elseif
 				})
 			}
+			// In case of `a :: if flag { [1, 2, 3] } else { [4, 5] }`
+			c.rewrite_array_in_if_expr(mut code_ast, expr, elem_size)
 		}
 		else {
 			// TODO: maybe be exhaustive?
