@@ -556,10 +556,11 @@ fn (c &Cat) c_concrete_type(rt types.Type) types.Type {
 				}
 			}
 			return types.Type(types.Struct{
-				ident:    resolved.ident
-				scope_id: resolved.scope_id
-				fields:   fields
-				refs:     resolved.refs
+				ident:      resolved.ident
+				scope_id:   resolved.scope_id
+				is_foreign: resolved.is_foreign
+				fields:     fields
+				refs:       resolved.refs
 			})
 		}
 		types.Union {
@@ -572,10 +573,11 @@ fn (c &Cat) c_concrete_type(rt types.Type) types.Type {
 				}
 			}
 			return types.Type(types.Union{
-				ident:    resolved.ident
-				scope_id: resolved.scope_id
-				fields:   fields
-				refs:     resolved.refs
+				ident:      resolved.ident
+				scope_id:   resolved.scope_id
+				is_foreign: resolved.is_foreign
+				fields:     fields
+				refs:       resolved.refs
 			})
 		}
 		types.FixedArray {

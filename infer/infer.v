@@ -685,10 +685,11 @@ pub fn (c &Infer) resolve_type(t types.Type, from_key ScopeKey) types.Type {
 				}
 			}
 			types.Type(types.Struct{
-				ident:    t.ident
-				scope_id: t.scope_id
-				fields:   fields
-				refs:     t.refs
+				ident:      t.ident
+				scope_id:   t.scope_id
+				is_foreign: t.is_foreign
+				fields:     fields
+				refs:       t.refs
 			})
 		}
 		types.Union {
@@ -700,10 +701,11 @@ pub fn (c &Infer) resolve_type(t types.Type, from_key ScopeKey) types.Type {
 				}
 			}
 			types.Type(types.Union{
-				ident:    t.ident
-				scope_id: t.scope_id
-				fields:   fields
-				refs:     t.refs
+				ident:      t.ident
+				scope_id:   t.scope_id
+				is_foreign: t.is_foreign
+				fields:     fields
+				refs:       t.refs
 			})
 		}
 		types.FnType {

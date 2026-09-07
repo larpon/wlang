@@ -420,15 +420,17 @@ fn (mut g Gen) emit_layout_asserts(s ast.UnionOrStructDeclStmt, keyword string, 
 	}
 	types_type := if s.is_union {
 		types.Type(types.Union{
-			ident:    s.ident
-			scope_id: s.scope_id
-			fields:   fields
+			ident:      s.ident
+			scope_id:   s.scope_id
+			is_foreign: s.attributes.has(w.c_attr_foreign)
+			fields:     fields
 		})
 	} else {
 		types.Type(types.Struct{
-			ident:    s.ident
-			scope_id: s.scope_id
-			fields:   fields
+			ident:      s.ident
+			scope_id:   s.scope_id
+			is_foreign: s.attributes.has(w.c_attr_foreign)
+			fields:     fields
 		})
 	}
 	g.types_b.writeln('_Static_assert(sizeof(${keyword} ${name}) == ${g.layout.size_of(types_type)}, "W DataLayout size disagrees with the C ABI for `${s.ident}`");')

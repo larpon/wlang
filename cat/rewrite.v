@@ -1244,24 +1244,11 @@ fn (c &Cat) is_c_sized_type(t_in types.Type) bool {
 	if t.is_ref() {
 		return false
 	}
-	mut ident := ''
-	mut scope_id := ''
-	if t is types.Struct {
-		ident = t.ident
-		scope_id = t.scope_id
-	} else if t is types.Union {
-		ident = t.ident
-		scope_id = t.scope_id
-	} else {
-		return false
+	return match t {
+		types.Struct { t.is_foreign }
+		types.Union { t.is_foreign }
+		else { false }
 	}
-	decl_ast := c.typeinfo_ast_of_scope(scope_id) or { return false }
-	stmt_id := typeinfo_find_decl_id(decl_ast, ident) or { return false }
-	stmt := decl_ast.stmt(stmt_id)
-	if stmt is ast.UnionOrStructDeclStmt {
-		return stmt.attributes.has(w.c_attr_foreign)
-	}
-	return false
 }
 
 // make_type_size_expr returns the byte size of `t` as an expression.

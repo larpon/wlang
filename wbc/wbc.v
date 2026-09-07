@@ -331,6 +331,7 @@ fn (mut buf WByteCode) encode_type(t types.Type, mut ctx SaveCtx) ! {
 			ident_idx := ctx.intern_idnt(t.ident)
 			buf.write_varint(u64(ident_idx))
 			buf.write_varint(u64(ctx.intern_idnt(t.scope_id)))
+			buf << if t.is_foreign { u8(1) } else { u8(0) }
 			buf.write_varint(u64(t.fields.len))
 			for field in t.fields {
 				fidx := ctx.intern_idnt(field.ident)
@@ -343,6 +344,7 @@ fn (mut buf WByteCode) encode_type(t types.Type, mut ctx SaveCtx) ! {
 			ident_idx := ctx.intern_idnt(t.ident)
 			buf.write_varint(u64(ident_idx))
 			buf.write_varint(u64(ctx.intern_idnt(t.scope_id)))
+			buf << if t.is_foreign { u8(1) } else { u8(0) }
 			buf.write_varint(u64(t.fields.len))
 			for field in t.fields {
 				fidx := ctx.intern_idnt(field.ident)
@@ -1338,6 +1340,7 @@ fn decode_type_body(mut r Reader, ctx LoadCtx, raw u8, refs u8) !types.Type {
 			ident_idx := int(r.read_varint()!)
 			ident := idnt_at(ctx, ident_idx)!
 			scope_id := idnt_at(ctx, int(r.read_varint()!))!
+			is_foreign := r.read_u8()! != 0
 			nfields := int(r.read_varint()!)
 			mut fields := []types.Field{cap: nfields}
 			for _ in 0 .. nfields {
@@ -1350,16 +1353,18 @@ fn decode_type_body(mut r Reader, ctx LoadCtx, raw u8, refs u8) !types.Type {
 				}
 			}
 			return types.Type(types.Struct{
-				ident:    ident
-				scope_id: scope_id
-				fields:   fields
-				refs:     refs
+				ident:      ident
+				scope_id:   scope_id
+				is_foreign: is_foreign
+				fields:     fields
+				refs:       refs
 			})
 		}
 		.union {
 			ident_idx := int(r.read_varint()!)
 			ident := idnt_at(ctx, ident_idx)!
 			scope_id := idnt_at(ctx, int(r.read_varint()!))!
+			is_foreign := r.read_u8()! != 0
 			nfields := int(r.read_varint()!)
 			mut fields := []types.Field{cap: nfields}
 			for _ in 0 .. nfields {
@@ -1372,10 +1377,11 @@ fn decode_type_body(mut r Reader, ctx LoadCtx, raw u8, refs u8) !types.Type {
 				}
 			}
 			return types.Type(types.Union{
-				ident:    ident
-				scope_id: scope_id
-				fields:   fields
-				refs:     refs
+				ident:      ident
+				scope_id:   scope_id
+				is_foreign: is_foreign
+				fields:     fields
+				refs:       refs
 			})
 		}
 		.enum {

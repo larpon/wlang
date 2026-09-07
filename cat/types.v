@@ -175,8 +175,9 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 			ast.UnionOrStructDeclStmt {
 				c.upsert_type(stmt.scope_id, stmt.ident, if stmt.is_union {
 					types.Type(types.Union{
-						ident:    stmt.ident
-						scope_id: stmt.scope_id
+						ident:      stmt.ident
+						scope_id:   stmt.scope_id
+						is_foreign: stmt.attributes.has(w.c_attr_foreign)
 					})
 				} else {
 					types.Type(types.Struct{
@@ -256,9 +257,10 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 				}
 				built := if stmt.is_union {
 					types.Type(types.Union{
-						ident:    stmt.ident
-						scope_id: stmt.scope_id
-						fields:   fields
+						ident:      stmt.ident
+						scope_id:   stmt.scope_id
+						is_foreign: stmt.attributes.has(w.c_attr_foreign)
+						fields:     fields
 					})
 				} else {
 					types.Type(types.Struct{

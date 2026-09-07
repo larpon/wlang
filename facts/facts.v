@@ -807,10 +807,11 @@ fn (f &Facts) resolve_nested(t types.Type, key ScopeKey, opts ResolveTypeOptions
 				}
 			}
 			return types.Type(types.Union{
-				ident:    t.ident
-				scope_id: t.scope_id
-				fields:   fields
-				refs:     t.refs
+				ident:      t.ident
+				scope_id:   t.scope_id
+				is_foreign: t.is_foreign
+				fields:     fields
+				refs:       t.refs
 			})
 		}
 		types.FnType {

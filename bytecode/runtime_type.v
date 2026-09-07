@@ -380,9 +380,10 @@ fn (rtt &RtTypeTable) resolved_type(types_type types.Type, scope_id string) type
 				}
 			}
 			return types.Type(types.Struct{
-				ident:    types_type.ident
-				scope_id: types_type.scope_id
-				fields:   fields
+				ident:      types_type.ident
+				scope_id:   types_type.scope_id
+				is_foreign: types_type.is_foreign
+				fields:     fields
 			})
 		}
 		types.Union {
@@ -394,9 +395,10 @@ fn (rtt &RtTypeTable) resolved_type(types_type types.Type, scope_id string) type
 				}
 			}
 			return types.Type(types.Union{
-				ident:    types_type.ident
-				scope_id: types_type.scope_id
-				fields:   fields
+				ident:      types_type.ident
+				scope_id:   types_type.scope_id
+				is_foreign: types_type.is_foreign
+				fields:     fields
 			})
 		}
 		else {
