@@ -371,9 +371,17 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 					default: f.default.offset(expr_off)
 				}
 			}
+			mut attributes := s.attributes
+			for idx in 0 .. attributes.len {
+				attributes[idx] = Attribute{
+					ident: attributes[idx].ident
+					value: attributes[idx].value.offset(expr_off)
+				}
+			}
 			Stmt(UnionOrStructDeclStmt{
 				...s
-				fields: fields
+				fields:     fields
+				attributes: attributes
 			})
 		}
 		CompTimeStmt {
@@ -829,9 +837,17 @@ pub fn (mut a AST) copy_stmt_from(src &AST, src_id StmtId) StmtId {
 			for idx in 0 .. fields.len {
 				fields[idx].default = a.copy_expr_from(src, fields[idx].default)
 			}
+			mut attributes := stmt.attributes
+			for idx in 0 .. attributes.len {
+				attributes[idx] = Attribute{
+					ident: attributes[idx].ident
+					value: a.copy_expr_from(src, attributes[idx].value)
+				}
+			}
 			a.make_stmt(UnionOrStructDeclStmt{
 				...stmt
-				fields: fields
+				fields:     fields
+				attributes: attributes
 			})
 		}
 		EnumDeclStmt {

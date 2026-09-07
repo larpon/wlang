@@ -793,6 +793,9 @@ fn (mut c Cat) fill_union_or_struct_init_defaults(mut code_ast ast.AST) {
 			type_opt, scope := facts.find_type(expr.type_ident, ScopeKey.from_id(expr.origin_scope_id))
 			if type_type := type_opt {
 				if type_type is types.Struct {
+					if type_type.is_foreign {
+						continue
+					}
 					fqi := '${scope.name}.${expr.type_ident}'
 					mut sie := expr
 					mut spread_id := ast.ExprId(ast.c_nothing)

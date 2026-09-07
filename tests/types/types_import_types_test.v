@@ -15,9 +15,10 @@ fn main() {
 
 fn test_import_module_call_return_type() {
 	type_win := types.Struct{
-		ident:    'SDL_Window'
-		scope_id: '${w.c_global_ident}.sdl'
-		refs:     1
+		ident:      'SDL_Window'
+		scope_id:   '${w.c_global_ident}.sdl'
+		is_foreign: true
+		refs:       1
 	}
 
 	code_and_expected := {

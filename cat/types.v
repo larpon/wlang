@@ -101,7 +101,7 @@ fn (mut c Cat) register_c_layout(mut code_ast ast.AST, stmt ast.UnionOrStructDec
 			return
 		}
 	}
-	if mirror := c.declared_fields_size(fields, stmt.is_union) {
+	if mirror := c.declared_fields_size(fields, stmt.is_union, ScopeKey.from_id(stmt.scope_id)) {
 		if mirror > size {
 			kind := if stmt.is_union { 'union' } else { 'struct' }
 			c.error_type(mut code_ast, 'the declared fields of `${stmt.ident}` need ${mirror} bytes, more than the `@[${w.c_attr_size}: ${size}]` of the C ${kind}',
@@ -135,13 +135,18 @@ fn (mut c Cat) attribute_byte_count(mut code_ast ast.AST, attribute ast.Attribut
 }
 
 // declared_fields_size returns the bytes the *declared* fields of a `@[foreign; size: X; align: Y]`, or `none`.
-fn (c &Cat) declared_fields_size(fields []types.Field, is_union bool) ?int {
+fn (c &Cat) declared_fields_size(fields []types.Field, is_union bool, key ScopeKey) ?int {
 	mut concrete := []types.Type{cap: fields.len}
 	for f in fields {
-		if f.type.is_unknown() || f.type.has_deferred() {
+		rt := c.facts.resolve_type(f.type, key, nested: true, alias: true, ptr: false)
+		if rt.is_unknown() || rt.has_deferred() {
 			return none
 		}
-		concrete << c.c_concrete_field_type(f.type)
+		ct := c.c_concrete_field_type(rt)
+		if ct.is_unknown() || ct.has_deferred() {
+			return none
+		}
+		concrete << ct
 	}
 	if is_union {
 		mut max := 0
@@ -175,8 +180,9 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 					})
 				} else {
 					types.Type(types.Struct{
-						ident:    stmt.ident
-						scope_id: stmt.scope_id
+						ident:      stmt.ident
+						scope_id:   stmt.scope_id
+						is_foreign: stmt.attributes.has(w.c_attr_foreign)
 					})
 				}) or {
 					c.error_type(mut code_ast, err.msg(), pos: pos_calc_type_decl_keyword(stmt))
@@ -256,9 +262,10 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 					})
 				} else {
 					types.Type(types.Struct{
-						ident:    stmt.ident
-						scope_id: stmt.scope_id
-						fields:   fields
+						ident:      stmt.ident
+						scope_id:   stmt.scope_id
+						is_foreign: stmt.attributes.has(w.c_attr_foreign)
+						fields:     fields
 					})
 				}
 				c.upsert_type(stmt.scope_id, stmt.ident, built) or {

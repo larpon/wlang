@@ -709,8 +709,9 @@ pub mut:
 
 pub struct Struct {
 pub:
-	ident    string
-	scope_id string // declared scope_id
+	ident      string
+	scope_id   string // declared scope_id
+	is_foreign bool   // `@[foreign]` C type
 pub mut:
 	fields []Field
 	refs   u8

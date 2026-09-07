@@ -2489,6 +2489,12 @@ fn (mut c Cat) make_type_default_expr(mut code_ast ast.AST, t types.Type, scope_
 		}
 	}
 	if resolved is types.Struct {
+		if resolved.is_foreign {
+			return code_ast.make_expr(ast.UnionOrStructInitExpr{
+				type_ident:      resolved.ident
+				origin_scope_id: origin_scope_id
+			})
+		}
 		mut fields := []ast.KeyValueExpr{cap: resolved.fields.len}
 		for field in resolved.fields {
 			fields << ast.KeyValueExpr{

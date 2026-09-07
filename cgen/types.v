@@ -442,6 +442,7 @@ fn (mut g Gen) emit_layout_asserts(s ast.UnionOrStructDeclStmt, keyword string, 
 }
 
 // emit_foreign_layout_asserts let C compiler check the `@[size]`/`@[align]` from a `@[foreign; size: X; align: Y]` attribute.
+// TODO: does this need to be hidden behind `$if !prod`??
 fn (mut g Gen) emit_foreign_layout_asserts(s ast.UnionOrStructDeclStmt) {
 	size_attr := s.attributes.get(w.c_attr_size) or { return }
 	size := ast.expr_literal_string(g.a.expr(size_attr.value)) or { return }

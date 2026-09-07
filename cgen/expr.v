@@ -455,6 +455,16 @@ fn (mut g Gen) gen_index(e ast.IndexExpr) string {
 	}
 
 	if base is types.FixedArray {
+		// TODO: fixed array *member of a `@[foreign]` struct* is a C array in the real C type??
+		left_expr := g.a.expr(e.left)
+		if left_expr is ast.MemberExpr {
+			owner := g.infer(left_expr.left).unwrap_alias().with_refs(0)
+			if owner is types.Struct {
+				if owner.is_foreign || g.foreign_types[owner.ident] {
+					return '(${left})[${idx}]'
+				}
+			}
+		}
 		arrow := if left_t.is_ref() { '->' } else { '.' }
 		return '(${left})${arrow}data[${idx}]'
 	}
