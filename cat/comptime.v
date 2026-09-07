@@ -2291,6 +2291,9 @@ fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, expr_id ast.ExprId) ! {
 			for arg_id in expr.args {
 				c.comptime_walk_expr(mut code_ast, arg_id)!
 			}
+			if expr.or_block != ast.c_nothing {
+				c.comptime_walk_stmt(mut code_ast, expr.or_block)!
+			}
 		}
 		ast.GroupExpr, ast.CastExpr {
 			c.comptime_walk_expr(mut code_ast, expr.expr)!
@@ -2305,6 +2308,9 @@ fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, expr_id ast.ExprId) ! {
 		ast.IndexExpr {
 			c.comptime_walk_expr(mut code_ast, expr.left)!
 			c.comptime_walk_expr(mut code_ast, expr.index)!
+			if expr.or_block != ast.c_nothing {
+				c.comptime_walk_stmt(mut code_ast, expr.or_block)!
+			}
 		}
 		ast.UnionOrStructInitExpr {
 			for kv in expr.fields {
