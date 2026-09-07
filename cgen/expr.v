@@ -62,10 +62,23 @@ fn (mut g Gen) gen_expr(id ast.ExprId) string {
 		ast.FnExpr {
 			mangle(c_prefix_fn, e.scope_id())
 		}
+		ast.CompTimeExpr {
+			g.gen_comptime_expr(e)
+		}
 		else {
 			'/* TODO expr: ${e.type_name()} */ 0'
 		}
 	}
+}
+
+// gen_comptime_expr emits a C form of a compile-time expression.
+// HACK: TODO We leave a unresolved `$sizeof` expression for `cgen` to emit as `sizeof(<C type>)`... :( *urgh*
+// See also: Cat.make_type_size_expr
+fn (mut g Gen) gen_comptime_expr(e ast.CompTimeExpr) string {
+	if e.ident == .sizeof && e.poly_args.len == 1 {
+		return 'sizeof(${g.c_type(e.poly_args[0])})'
+	}
+	panic('(${@FILE_LINE}) unexpected compile time expression "${e.ident}"')
 }
 
 fn (mut g Gen) gen_basic_lit(e ast.BasicLitExpr) string {

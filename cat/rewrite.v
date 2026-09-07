@@ -1233,6 +1233,51 @@ fn (c &Cat) array_elem_layout(elem_type types.Type) (int, int) {
 	return c.c_inline_size(elem_type), 0
 }
 
+// is_c_sized_type returns `true` if the C compiler, not W, should know the byte size of `t`.
+// `@[foreign]` structs/unions can be declared only with the field W needs, so W's own layout is guesswork.
+// The C backend / target can figure out the size via `sizeof()`...
+fn (c &Cat) is_c_sized_type(t_in types.Type) bool {
+	if c.runtime_backend != .c || c.rewrite.is_comptime_compile || t_in.is_ref() {
+		return false
+	}
+	t := c.c_concrete_type(t_in)
+	if t.is_ref() {
+		return false
+	}
+	mut ident := ''
+	mut scope_id := ''
+	if t is types.Struct {
+		ident = t.ident
+		scope_id = t.scope_id
+	} else if t is types.Union {
+		ident = t.ident
+		scope_id = t.scope_id
+	} else {
+		return false
+	}
+	decl_ast := c.typeinfo_ast_of_scope(scope_id) or { return false }
+	stmt_id := typeinfo_find_decl_id(decl_ast, ident) or { return false }
+	stmt := decl_ast.stmt(stmt_id)
+	if stmt is ast.UnionOrStructDeclStmt {
+		return stmt.attributes.has(w.c_attr_foreign)
+	}
+	return false
+}
+
+// make_type_size_expr returns the byte size of `t` as an expression.
+// Currently it is an integer literal *except* if `t` can be correctly sized by a C compiler (via `is_c_sized_type`).
+// HACK: TODO We leave a unresolved `$sizeof` expression for `cgen` to emit as `sizeof(<C type>)`... :( *urgh*
+fn (c &Cat) make_type_size_expr(mut code_ast ast.AST, t types.Type, size int, pos w.Pos) ast.ExprId {
+	if !c.is_c_sized_type(t) {
+		return ast_literal(mut code_ast, .integer, '${size}', pos)
+	}
+	return code_ast.make_expr(ast.CompTimeExpr{
+		pos:       pos
+		ident:     .sizeof
+		poly_args: [t]
+	})
+}
+
 // make_array_init_stmts generates the DeclStmt + __push stmts for an array initialization.
 // Returns a list of StmtIds to insert before the consuming statement.
 fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, scope_id string, pos w.Pos, expr ast.ArrayInitExpr, elem_size int) []ast.StmtId {
@@ -1250,12 +1295,13 @@ fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, sco
 
 	elem_type := c.infer_array_elem_type(mut code_ast, expr, ScopeKey.from_id(scope_id))
 	native_size, native_elem_type := c.array_elem_layout(elem_type)
+	size_arg := c.make_type_size_expr(mut code_ast, elem_type, native_size, pos)
 
 	// arr := __new_array(0, cap, elem_size, elem_type)
 	call := ast_fn_call(mut code_ast, w.c_builtin_array_new_fn, [
 		ast_literal(mut code_ast, .integer, '0', pos),
 		ast_literal(mut code_ast, .integer, '${expr.exprs.len}', pos),
-		ast_literal(mut code_ast, .integer, '${native_size}', pos),
+		size_arg,
 		ast_literal(mut code_ast, .integer, '${native_elem_type}', pos),
 	], scope_id, pos)
 	stmts << ast_decl(mut code_ast, arr_ident, call, scope_id, pos)
@@ -1326,7 +1372,7 @@ fn (mut c Cat) make_array_field_init_stmts(mut code_ast ast.AST, arr_ident strin
 		ast_literal(mut code_ast, .integer, '0', pos)
 	}
 	native_size, native_elem_type := c.array_elem_layout(elem_type)
-	size_arg := ast_literal(mut code_ast, .integer, '${native_size}', pos)
+	size_arg := c.make_type_size_expr(mut code_ast, elem_type, native_size, pos)
 	etype_arg := ast_literal(mut code_ast, .integer, '${native_elem_type}', pos)
 
 	// `__init := <init or Type-default>; ... &__init` is the init value passed by pointer

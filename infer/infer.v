@@ -433,6 +433,10 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 					}
 					return error('(${@FILE_LINE}) `\$if` inference: inner is not IfExpr')
 				}
+				.sizeof {
+					// HACK: TODO We leave a unresolved `$sizeof` expression for `cgen` to emit as `sizeof(<C type>)`... :( *urgh*
+					return types.Type(types.primitive(.int))
+				}
 				else {
 					return error('(${@FILE_LINE}) type inference for CompTimeExpr "${expr.ident}" is not implemented')
 				}

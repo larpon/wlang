@@ -664,8 +664,8 @@ fn (mut c Cat) make_map_init_stmts(mut code_ast ast.AST, map_ident string, scope
 	mut stmts := []ast.StmtId{cap: 1 + expr.kv_exprs.len * 3}
 
 	mut new_args := [
-		ast_literal(mut code_ast, .integer, '${kb}', pos),
-		ast_literal(mut code_ast, .integer, '${vb}', pos),
+		c.make_type_size_expr(mut code_ast, key_store, kb, pos),
+		c.make_type_size_expr(mut code_ast, val_c, vb, pos),
 		ast_literal(mut code_ast, .integer, '${kk}', pos),
 	]
 	new_fn := if expr.allocator != ast.c_nothing {
