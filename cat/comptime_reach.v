@@ -67,31 +67,37 @@ fn (mut c Cat) comptime_reachable_body(code_ast &ast.AST, run_call_expr_id ast.E
 		}
 	}
 
-	// TODO: is all this even needed? Need a test or it should be removed...
-	// mut inst_refs := ReachRefs{}
-	// for _, inst in c.poly_instances {
-	// 	for arg in inst.args {
-	// 		comptime_reach_type(code_ast, arg, mut inst_refs)
-	// 	}
-	// }
-	// mut type_queue := inst_refs.idents.keys()
-	// mut types_seen := map[string]bool{}
-	// for type_queue.len > 0 {
-	// 	ident := type_queue.pop()
-	// 	if ident in types_seen {
-	// 		continue
-	// 	}
-	// 	types_seen[ident] = true
-	// 	sid := index.types[ident] or { continue }
-	// 	if u32(sid) in kept {
-	// 		continue
-	// 	}
-	// 	kept[u32(sid)] = true
-	// 	mut trefs := ReachRefs{}
-	// 	comptime_reach_stmt(code_ast, sid, mut trefs)
-	// 	type_queue << trefs.idents.keys()
-	// }
-	//
+	{
+		// TODO: this should be fixed at some point
+		// `comptime_bake_poly` bakes pending poly instances *into* the throwaway AST.
+		// The baked/produced decls are needed even when nothing use them.
+		// Without this baked `Mapped_Opts` gets a `w_Opts` field that C cgen never declare (`tests/vm/comptime_modify_baked_poly_type_arg.w`).
+
+		mut inst_refs := ReachRefs{}
+		for _, inst in c.poly_instances {
+			for arg in inst.args {
+				comptime_reach_type(code_ast, arg, mut inst_refs)
+			}
+		}
+		mut type_queue := inst_refs.idents.keys()
+		mut types_seen := map[string]bool{}
+		for type_queue.len > 0 {
+			ident := type_queue.pop()
+			if ident in types_seen {
+				continue
+			}
+			types_seen[ident] = true
+			sid := index.types[ident] or { continue }
+			if u32(sid) in kept {
+				continue
+			}
+			kept[u32(sid)] = true
+			mut trefs := ReachRefs{}
+			comptime_reach_stmt(code_ast, sid, mut trefs)
+			type_queue << trefs.idents.keys()
+		}
+	}
+
 	if const_ident != '' && const_ident in rq.queued_idents {
 		return error('compile time `\$run` function "${fn_ident}" depend on constant "${const_ident}" it produces')
 	}

@@ -17,6 +17,7 @@ const c_no_fallback_files = [
 	'vm/comptime_const_use_in_run_fn_expr.w',
 	'vm/comptime_import_run_expr.w',
 	'vm/comptime_merged_const_fixed_array_len.w',
+	'vm/comptime_modify_baked_poly_type_arg.w',
 	'vm/comptime_modify_fn_with_string_inter.w',
 	// 'vm/comptime_run_reach.w', // C backend isses with struct comparisons (see `comptime_needs_cmp`)
 	'vm/comptime_run_fixed_array.w',
