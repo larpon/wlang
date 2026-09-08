@@ -1,0 +1,6 @@
+error_fixed_array_size_from_runtime_len.w:2:2: error: fixed-size array length is not a compile time constant
+{
+  a :[s.len]int: [1, 2, 3]
+  ~
+details:
+a length has to be a literal, a `::` constant, arithmetic of constants, or the `.len` of a constant

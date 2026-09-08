@@ -94,6 +94,7 @@ fn (mut c Cat) checker(mut code_ast ast.AST, config CheckerConfig) ! {
 
 	c.checker.after_rewrite = config.after_rewrite
 	c.check_declared_literals(mut code_ast)
+	c.check_fixed_array_lengths(mut code_ast)
 	c.checker.lexical_push()
 	c.check_body(mut code_ast, code_ast.body)
 	c.checker.lexical_pop()

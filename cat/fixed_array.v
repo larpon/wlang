@@ -343,6 +343,62 @@ fn (c &Cat) resolve_fixed_array_lens_in_type(code_ast &ast.AST, t types.Type, ke
 	}
 }
 
+// check_fixed_array_lengths checks that fixed-size array lengths are comptime constants.
+// `resolve_fixed_array_sizes` (`.resolve_types` stage) leaves `[-1]T`.
+fn (mut c Cat) check_fixed_array_lengths(mut code_ast ast.AST) {
+	mut reported := map[string]bool{}
+	for i in 1 .. code_ast.stmts.len {
+		stmt := code_ast.stmts[i]
+		if stmt is ast.DeclStmt {
+			if has_unresolved_fixed_len(stmt.type_hint) {
+				c.error_fixed_array_len(mut code_ast, stmt.pos, mut reported)
+			}
+		} else if stmt is ast.UnionOrStructDeclStmt {
+			for field in stmt.fields {
+				if has_unresolved_fixed_len(field.type) {
+					c.error_fixed_array_len(mut code_ast, field.pos, mut reported)
+				}
+			}
+		}
+	}
+	for i in 1 .. code_ast.exprs.len {
+		expr := code_ast.exprs[i]
+		if expr is ast.ArrayInitExpr {
+			if expr.is_fixed && has_unresolved_fixed_len(expr.type) {
+				if expr.pos.line == 0 && reported.len > 0 {
+					continue // a generated init of a declaration that is reported above
+				}
+				c.error_fixed_array_len(mut code_ast, expr.pos, mut reported)
+			}
+		}
+	}
+}
+
+// error_fixed_array_len reports an unresolved fixed-size array length at `pos` (once per line).
+fn (mut c Cat) error_fixed_array_len(mut code_ast ast.AST, pos w.Pos, mut reported map[string]bool) {
+	key := '${pos.input_id}:${pos.line}'
+	if key in reported {
+		return
+	}
+	reported[key] = true
+	code_ast.errors << w.make_error(.cat, 'fixed-size array length is not a compile time constant',
+		pos:     pos
+		details: w.Details{
+			text: 'a length has to be a literal, a `::` constant, arithmetic of constants, or the `.len` of a constant'
+		}
+	)
+}
+
+// has_unresolved_fixed_len returns `true` if `t` contain a fixed-size array with unresolved length.
+fn has_unresolved_fixed_len(t types.Type) bool {
+	return match t {
+		types.FixedArray { t.len < 0 || has_unresolved_fixed_len(t.value_type) }
+		types.Array { has_unresolved_fixed_len(t.value_type) }
+		types.Alias { has_unresolved_fixed_len(t.target_type) }
+		else { false }
+	}
+}
+
 // check_fixed_array_index_bounds reports a CAT error for constant out-of-bounds access.
 pub fn (c &Cat) check_fixed_array_index_bounds(mut code_ast ast.AST, expr ast.IndexExpr) {
 	left_expr := code_ast.expr(expr.left)
@@ -467,6 +523,55 @@ fn (c &Cat) eval_const_int(code_ast &ast.AST, expr_id ast.ExprId, key ScopeKey) 
 		}
 		ast.GroupExpr {
 			return c.eval_const_int(code_ast, expr.expr, key)
+		}
+		ast.MemberExpr {
+			if expr.ident == w.c_array_len_field {
+				return c.eval_const_len(code_ast, expr.left, key)
+			}
+		}
+		else {}
+	}
+	return none
+}
+
+// eval_const_len returns the compile time length of the constant string or array `expr_id`, if it has one.
+fn (c &Cat) eval_const_len(code_ast &ast.AST, expr_id ast.ExprId, key ScopeKey) ?i64 {
+	if expr_id == ast.c_nothing {
+		return none
+	}
+	expr := code_ast.expr(expr_id)
+	match expr {
+		ast.BasicLitExpr {
+			if expr.kind == .string {
+				return i64(expr.value.len)
+			}
+		}
+		ast.ArrayInitExpr {
+			if expr.is_fixed {
+				t := expr.type
+				if t is types.FixedArray {
+					if t.len >= 0 {
+						return i64(t.len)
+					}
+					return c.eval_const_int(code_ast, ast.ExprId(t.len_expr), key)
+				}
+				return none
+			}
+			if expr.len != ast.c_nothing {
+				return c.eval_const_int(code_ast, expr.len, key)
+			}
+			return i64(expr.exprs.len)
+		}
+		ast.IdentExpr {
+			for sid in code_ast.body {
+				s := code_ast.stmt(sid)
+				if s is ast.DeclStmt && s.ident == expr.value && s.value != ast.c_nothing {
+					return c.eval_const_len(code_ast, s.value, key)
+				}
+			}
+		}
+		ast.GroupExpr {
+			return c.eval_const_len(code_ast, expr.expr, key)
 		}
 		else {}
 	}
