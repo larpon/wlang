@@ -365,10 +365,18 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 		UnionOrStructDeclStmt {
 			mut fields := []StructField{cap: s.fields.len}
 			for f in s.fields {
+				mut field_attributes := f.attributes
+				for idx in 0 .. field_attributes.len {
+					field_attributes[idx] = Attribute{
+						ident: field_attributes[idx].ident
+						value: field_attributes[idx].value.offset(expr_off)
+					}
+				}
 				fields << StructField{
 					...f
-					type:    f.type.offset(expr_off)
-					default: f.default.offset(expr_off)
+					type:       f.type.offset(expr_off)
+					default:    f.default.offset(expr_off)
+					attributes: field_attributes
 				}
 			}
 			mut attributes := s.attributes
@@ -836,6 +844,14 @@ pub fn (mut a AST) copy_stmt_from(src &AST, src_id StmtId) StmtId {
 			mut fields := stmt.fields.clone()
 			for idx in 0 .. fields.len {
 				fields[idx].default = a.copy_expr_from(src, fields[idx].default)
+				mut field_attributes := fields[idx].attributes
+				for aidx in 0 .. field_attributes.len {
+					field_attributes[aidx] = Attribute{
+						ident: field_attributes[aidx].ident
+						value: a.copy_expr_from(src, field_attributes[aidx].value)
+					}
+				}
+				fields[idx].attributes = field_attributes
 			}
 			mut attributes := stmt.attributes
 			for idx in 0 .. attributes.len {
