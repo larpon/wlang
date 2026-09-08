@@ -206,6 +206,41 @@ fn attrs_value(attrs []Attr, name string) ?string {
 	return none
 }
 
+// next_arg returns the argument that follows the flag in `flag_ctx`, or an error if `input` has none.
+fn next_arg(flag_ctx FlagContext, input []string) !string {
+	if flag_ctx.pos + 1 >= input.len {
+		return error('flag `${flag_ctx.raw}` needs an argument'@error)
+	}
+	return flag_ctx.next
+}
+
+// int_fits returns `true` if the integer in `s` is in range of the W integer type `type_name`.
+fn int_fits(s string, type_name string) bool {
+	v := s.i64()
+	return match type_name {
+		'i8' { v >= -128 && v <= 127 }
+		'u8' { v >= 0 && v <= 255 }
+		'i16' { v >= -32768 && v <= 32767 }
+		'u16' { v >= 0 && v <= 65535 }
+		'int', 'i32' { v >= -2147483648 && v <= 2147483647 }
+		'u32' { v >= 0 && v <= 4294967295 }
+		'u64' { v >= 0 }
+		else { true }
+	}
+
+	// `i64` fits any integer literal W can parse
+}
+
+// check_int checks that `raw`, from the flag `flag_raw`, is an integer that fits `field`'s type.
+fn check_int(raw string, type_name string, flag_raw string, struct_name string, field_name string) ! {
+	if !raw.is_int() {
+		return error('can not assign non-integer value `${raw}` from flag `${flag_raw}` to `${struct_name}.${field_name}`'@error)
+	}
+	if !int_fits(raw, type_name) {
+		return error('value `${raw}` from flag `${flag_raw}` is out of range for the `${type_name}` field `${struct_name}.${field_name}`'@error)
+	}
+}
+
 // make_mapper returns a `FlagMapper` for `input` with every internal array backed by the config's allocator.
 fn make_mapper(input []string, config ParseConfig) FlagMapper.<$T> {
 	alloc :: __pick_allocator(config.allocator, context.@allocator)
@@ -374,7 +409,7 @@ fn (fm &FlagMapper.<$T>) get_struct_info() !StructInfo {
 			}
 			if short_alias := attrs_value(attrs, 'short') {
 				if int(short_alias.len) != 1 {
-					return error('attribute @[short: ${short}] on ${struct_name}.${field.name} can only be a single character'@error)
+					return error('attribute @[short: ${short_alias}] on ${struct_name}.${field.name} can only be a single character'@error)
 				}
 				short = short_alias
 				if short in used_names {
@@ -473,11 +508,14 @@ pub fn (fm &FlagMapper.<$T>) parse() ! {
 	}
 
 	for pos, arg in args {
+		pos_is_handled := contains_int(fm.handled_pos, pos)
 		if arg == '' {
-			fm.no_match << pos
+			// An empty entry can be the argument of the flag before it
+			if !pos_is_handled {
+				fm.no_match << pos
+			}
 			continue
 		}
-		pos_is_handled := contains_int(fm.handled_pos, pos)
 
 		if !pos_is_handled {
 			// Stop parsing as soon as possible if `--` (or user defined) stop option is sat and encountered
@@ -967,49 +1005,31 @@ pub fn (fm &FlagMapper.<$T>) to_struct(defaults T) !T {
 			if f := fm.field_flag(field.name) {
 				a_or_r := if f.has_arg { f.arg } else { '${f.repeats}'@(alloc) }
 				$if field.type.name == 'int' {
-					if !a_or_r.is_int() {
-						return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
-					}
+					check_int(a_or_r, field.type.name, f.raw, struct_name, field.name)!
 					result.$(field.name) = a_or_r.int()
 				} $else $if field.type.name == 'i64' {
-					if !a_or_r.is_int() {
-						return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
-					}
+					check_int(a_or_r, field.type.name, f.raw, struct_name, field.name)!
 					result.$(field.name) = a_or_r.i64()
 				} $else $if field.type.name == 'u64' {
-					if !a_or_r.is_int() {
-						return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
-					}
+					check_int(a_or_r, field.type.name, f.raw, struct_name, field.name)!
 					result.$(field.name) = a_or_r.u64()
 				} $else $if field.type.name == 'i32' {
-					if !a_or_r.is_int() {
-						return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
-					}
+					check_int(a_or_r, field.type.name, f.raw, struct_name, field.name)!
 					result.$(field.name) = a_or_r.i32()
 				} $else $if field.type.name == 'u32' {
-					if !a_or_r.is_int() {
-						return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
-					}
+					check_int(a_or_r, field.type.name, f.raw, struct_name, field.name)!
 					result.$(field.name) = a_or_r.u32()
 				} $else $if field.type.name == 'i16' {
-					if !a_or_r.is_int() {
-						return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
-					}
+					check_int(a_or_r, field.type.name, f.raw, struct_name, field.name)!
 					result.$(field.name) = a_or_r.i16()
 				} $else $if field.type.name == 'u16' {
-					if !a_or_r.is_int() {
-						return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
-					}
+					check_int(a_or_r, field.type.name, f.raw, struct_name, field.name)!
 					result.$(field.name) = a_or_r.u16()
 				} $else $if field.type.name == 'i8' {
-					if !a_or_r.is_int() {
-						return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
-					}
+					check_int(a_or_r, field.type.name, f.raw, struct_name, field.name)!
 					result.$(field.name) = a_or_r.i8()
 				} $else $if field.type.name == 'u8' {
-					if !a_or_r.is_int() {
-						return error('can not assign non-integer value `${a_or_r}` from flag `${f.raw}` to `${struct_name}.${field.name}`'@error)
-					}
+					check_int(a_or_r, field.type.name, f.raw, struct_name, field.name)!
 					result.$(field.name) = a_or_r.u8()
 				} $else $if field.type.name == 'f32' {
 					if !f.has_arg {
@@ -1084,7 +1104,6 @@ fn (fm &FlagMapper.<$T>) map_w(flag_ctx FlagContext, field StructField) !bool {
 	flag_name := flag_ctx.name
 	pos := flag_ctx.pos
 	used_delimiter := flag_ctx.delimiter
-	next := flag_ctx.next
 	alloc :: fm.allocator
 
 	if field.hints.is_bool {
@@ -1106,13 +1125,14 @@ fn (fm &FlagMapper.<$T>) map_w(flag_ctx FlagContext, field StructField) !bool {
 	}
 
 	if flag_name == field.match_name || flag_name == field.short {
+		arg := next_arg(flag_ctx, fm.input)!
 		if field.hints.is_array {
 			fm.array_flags << FlagData{
 				raw:        flag_raw
 				field_name: field.name
 				delimiter:  used_delimiter
 				name:       flag_name
-				arg:        next
+				arg:        arg
 				has_arg:    true
 				pos:        pos
 			}
@@ -1122,7 +1142,7 @@ fn (fm &FlagMapper.<$T>) map_w(flag_ctx FlagContext, field StructField) !bool {
 				field_name: field.name
 				delimiter:  used_delimiter
 				name:       flag_name
-				arg:        next
+				arg:        arg
 				has_arg:    true
 				pos:        pos
 			})
@@ -1141,7 +1161,6 @@ fn (fm &FlagMapper.<$T>) map_v_flag_parser_short(flag_ctx FlagContext, field Str
 	flag_name := flag_ctx.name
 	pos := flag_ctx.pos
 	used_delimiter := flag_ctx.delimiter
-	next := flag_ctx.next
 
 	if int(flag_name.len) != 1 {
 		return error('`${flag_raw}` is not supported in V `flag.FlagParser` (short) style parsing mode. Only single character flag names are supported. Use `-f value` instead'@error)
@@ -1166,13 +1185,14 @@ fn (fm &FlagMapper.<$T>) map_v_flag_parser_short(flag_ctx FlagContext, field Str
 	}
 
 	if flag_name == field.match_name || flag_name == field.short {
+		arg := next_arg(flag_ctx, fm.input)!
 		if field.hints.is_array {
 			fm.array_flags << FlagData{
 				raw:        flag_raw
 				field_name: field.name
 				delimiter:  used_delimiter
 				name:       flag_name
-				arg:        next
+				arg:        arg
 				has_arg:    true
 				pos:        pos
 			}
@@ -1182,7 +1202,7 @@ fn (fm &FlagMapper.<$T>) map_v_flag_parser_short(flag_ctx FlagContext, field Str
 				field_name: field.name
 				delimiter:  used_delimiter
 				name:       flag_name
-				arg:        next
+				arg:        arg
 				has_arg:    true
 				pos:        pos
 			})
@@ -1201,7 +1221,6 @@ fn (fm &FlagMapper.<$T>) map_v_flag_parser_long(flag_ctx FlagContext, field Stru
 	flag_name := flag_ctx.name
 	pos := flag_ctx.pos
 	used_delimiter := flag_ctx.delimiter
-	next := flag_ctx.next
 
 	if flag_raw.contains('=') {
 		return error('`=` in flag `${flag_raw}` is not supported in V `flag.FlagParser` (long) style parsing mode. Use `--flag value` instead'@error)
@@ -1222,13 +1241,14 @@ fn (fm &FlagMapper.<$T>) map_v_flag_parser_long(flag_ctx FlagContext, field Stru
 	}
 
 	if flag_name == field.match_name || flag_name == field.short {
+		arg := next_arg(flag_ctx, fm.input)!
 		if field.hints.is_array {
 			fm.array_flags << FlagData{
 				raw:        flag_raw
 				field_name: field.name
 				delimiter:  used_delimiter
 				name:       flag_name
-				arg:        next
+				arg:        arg
 				has_arg:    true
 				pos:        pos
 			}
@@ -1238,7 +1258,7 @@ fn (fm &FlagMapper.<$T>) map_v_flag_parser_long(flag_ctx FlagContext, field Stru
 				field_name: field.name
 				delimiter:  used_delimiter
 				name:       flag_name
-				arg:        next
+				arg:        arg
 				has_arg:    true
 				pos:        pos
 			})
@@ -1257,7 +1277,6 @@ fn (fm &FlagMapper.<$T>) map_go_flag_short(flag_ctx FlagContext, field StructFie
 	flag_name := flag_ctx.name
 	pos := flag_ctx.pos
 	used_delimiter := flag_ctx.delimiter
-	next := flag_ctx.next
 	alloc :: fm.allocator
 
 	if field.hints.is_bool {
@@ -1279,13 +1298,14 @@ fn (fm &FlagMapper.<$T>) map_go_flag_short(flag_ctx FlagContext, field StructFie
 	}
 
 	if flag_name == field.match_name || flag_name == field.short {
+		arg := next_arg(flag_ctx, fm.input)!
 		if field.hints.is_array {
 			fm.array_flags << FlagData{
 				raw:        flag_raw
 				field_name: field.name
 				delimiter:  used_delimiter
 				name:       flag_name
-				arg:        next
+				arg:        arg
 				has_arg:    true
 				pos:        pos
 			}
@@ -1295,7 +1315,7 @@ fn (fm &FlagMapper.<$T>) map_go_flag_short(flag_ctx FlagContext, field StructFie
 				field_name: field.name
 				delimiter:  used_delimiter
 				name:       flag_name
-				arg:        next
+				arg:        arg
 				has_arg:    true
 				pos:        pos
 			})
@@ -1625,12 +1645,13 @@ fn (fm &FlagMapper.<$T>) map_posix_short(flag_ctx FlagContext, field StructField
 			return true
 		} else if !flag_ctx.next.starts_with(used_delimiter) {
 			if field.short == flag_name {
+				arg := next_arg(flag_ctx, fm.input)!
 				fm.set_field_flag(FlagData{
 					raw:        flag_raw
 					field_name: field.name
 					delimiter:  used_delimiter
 					name:       flag_name
-					arg:        next
+					arg:        arg
 					has_arg:    true
 					pos:        pos
 				})
@@ -1697,7 +1718,6 @@ fn (fm &FlagMapper.<$T>) map_cmd_exe(flag_ctx FlagContext, field StructField) !b
 	flag_name := flag_ctx.name
 	pos := flag_ctx.pos
 	used_delimiter := flag_ctx.delimiter
-	next := flag_ctx.next
 
 	if flag_name == field.match_name {
 		if field.hints.is_bool {
@@ -1712,13 +1732,14 @@ fn (fm &FlagMapper.<$T>) map_cmd_exe(flag_ctx FlagContext, field StructField) !b
 			return true
 		}
 		// Not sure original CMD.EXE flags supported multiple flags with same name??
+		arg := next_arg(flag_ctx, fm.input)!
 		if field.hints.is_array {
 			fm.array_flags << FlagData{
 				raw:        flag_raw
 				field_name: field.name
 				delimiter:  used_delimiter
 				name:       flag_name
-				arg:        next
+				arg:        arg
 				has_arg:    true
 				pos:        pos
 			}
@@ -1728,7 +1749,7 @@ fn (fm &FlagMapper.<$T>) map_cmd_exe(flag_ctx FlagContext, field StructField) !b
 				field_name: field.name
 				delimiter:  used_delimiter
 				name:       flag_name
-				arg:        next
+				arg:        arg
 				has_arg:    true
 				pos:        pos
 			})
@@ -1753,13 +1774,14 @@ fn (fm &FlagMapper.<$T>) map_cmd_exe(flag_ctx FlagContext, field StructField) !b
 			}
 
 			// Not sure original CMD.EXE flags supported multiple flags with same name??
+			arg := next_arg(flag_ctx, fm.input)!
 			if field.hints.is_array {
 				fm.array_flags << FlagData{
 					raw:        flag_raw
 					field_name: field.name
 					delimiter:  used_delimiter
 					name:       flag_name
-					arg:        next
+					arg:        arg
 					has_arg:    true
 					pos:        pos
 				}
@@ -1769,7 +1791,7 @@ fn (fm &FlagMapper.<$T>) map_cmd_exe(flag_ctx FlagContext, field StructField) !b
 					field_name: field.name
 					delimiter:  used_delimiter
 					name:       flag_name
-					arg:        next
+					arg:        arg
 					has_arg:    true
 					pos:        pos
 				})
