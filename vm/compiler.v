@@ -82,7 +82,7 @@ mut:
 	//
 	symbols          map[string]Symbol
 	num_defs         int
-	max_num_defs     int
+	max_num_locals   int
 	addr_of_num_defs int
 	free_symbols     []Symbol
 	// frame layout of the function being compiled
@@ -311,9 +311,9 @@ fn (mut c Compiler) call_returns_option_result(expr ast.Expr) bool {
 }
 
 pub fn (c &Compiler) get_peak_symbol_definitions() int {
-	// Use peak num_defs + 1 (+1 = the function symbol) to ensure
+	// Use peak locals + 1 (+1 = the function symbol) to ensure
 	// enough stack slots are pre-allocated even when block scopes reuse local indices.
-	return c.max_num_defs + 1
+	return c.max_num_locals + 1
 }
 
 // delete_anon_local_symbols deletes local symbols created inside anonymous block scopes.
@@ -392,8 +392,8 @@ pub fn (mut c Compiler) define_var(ident string, var_config VarConfig) Symbol {
 		}
 		else {
 			c.num_defs++
-			if c.num_defs > c.max_num_defs {
-				c.max_num_defs = c.num_defs
+			if scope == .local && c.num_defs > c.max_num_locals {
+				c.max_num_locals = c.num_defs
 			}
 		}
 	}
