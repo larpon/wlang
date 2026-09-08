@@ -20,13 +20,13 @@ pub fn (b &Builder) write_byte(c u8) {
 	b << c
 }
 
-// write_string writes the bytes of `s` to the builder using `memcpy`.
-pub fn (b &Builder) write_string(s string) {
-	if s.len == 0 {
+// write_ptr writes `len` bytes from `p` to the string/bytes that is getting built.
+pub fn (b &Builder) write_ptr(p &u8, len int) {
+	if len <= 0 {
 		return
 	}
 	// TODO: expose (port from V?) a low-level "extend by N" helper on `array` to avoid touching fields here...
-	required := b.len + int(s.len)
+	required := b.len + len
 	for b.cap < required {
 		new_cap := if b.cap > 0 { b.cap * 2 } else { 2 }
 		new_data := b.allocator.alloc(u64(new_cap) * u64(b.elem_size))
@@ -37,8 +37,18 @@ pub fn (b &Builder) write_string(s string) {
 		b.data = new_data
 		b.cap = new_cap
 	}
-	mem.memcpy(b.data + b.len * b.elem_size, s.str, isize(s.len))
+	mem.memcpy(b.data + b.len * b.elem_size, p, isize(len))
 	b.len = required
+}
+
+// write_string writes the bytes of `s` to the builder using `memcpy`.
+pub fn (b &Builder) write_string(s string) {
+	b.write_ptr(s.str, int(s.len))
+}
+
+// write_bytes writes the bytes of `data` to the builder using `memcpy`.
+pub fn (b &Builder) write_bytes(data []u8) {
+	b.write_ptr(&u8(data.data), int(data.len))
 }
 
 // write_u8 writes a single byte to the string/bytes that is getting built.
