@@ -180,7 +180,7 @@ fn main() {
 
 	sdl.show_window(win)
 
-	event_buf :: mem.malloc(usize(sdl.event_size))
+	ev := sdl.SDL_Event{}
 	keys :: sdl.get_keyboard_state(nil)
 	should_quit := false
 	frame := 0
@@ -194,8 +194,8 @@ fn main() {
 			}
 		}
 		sdl.pump_events()
-		for sdl.poll_event(event_buf) {
-			if $to.<u32>(event_buf) == sdl.event_quit {
+		for sdl.poll_event(&ev) {
+			if ev.type == sdl.event_quit {
 				should_quit = true
 			}
 		}
@@ -214,7 +214,6 @@ fn main() {
 		frame++
 	}
 
-	mem.free(event_buf)
 	logo.free()
 	sdl.destroy_renderer(ren)
 	sdl.destroy_window(win)

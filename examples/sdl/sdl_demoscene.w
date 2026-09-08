@@ -39,6 +39,11 @@ struct SDL_Renderer {}
 @[foreign: libsdl]
 struct SDL_AudioStream {}
 
+@[foreign: libsdl; size: 128; align: 8]
+union SDL_Event {
+	type u32
+}
+
 @[foreign: libsdl]
 struct SDL_FRect {
 	x f32
@@ -73,7 +78,7 @@ fn SDL_SetRenderDrawBlendMode(ren &SDL_Renderer, mode u32) bool $foreign libsdl
 fn SDL_SetRenderScale(ren &SDL_Renderer, sx f32, sy f32) bool $foreign libsdl
 fn SDL_GetTicks() u64 $foreign libsdl
 fn SDL_PumpEvents() $foreign libsdl
-fn SDL_PollEvent(event &void) bool $foreign libsdl
+fn SDL_PollEvent(event &SDL_Event) bool $foreign libsdl
 fn SDL_SetRenderDrawColor(ren &SDL_Renderer, r u8, g u8, b u8, a u8) bool $foreign libsdl
 fn SDL_RenderClear(ren &SDL_Renderer) bool $foreign libsdl
 fn SDL_RenderFillRect(ren &SDL_Renderer, rect &SDL_FRect) bool $foreign libsdl
@@ -90,9 +95,8 @@ fn SDL_DestroyAudioStream(stream &SDL_AudioStream) $foreign libsdl
 fn rand() int $foreign libc
 fn srand(seed u32) $foreign libc
 
-// SDL_EVENT_QUIT == 0x100 (little endian bytes 0x00 0x01)
-event_quit_b0 :: 0
-event_quit_b1 :: 1
+// SDL_EVENT_QUIT
+event_quit :: u32(0x100)
 
 // SDL_BLENDMODE_BLEND = 1 enables alpha blending
 blend_alpha :: u32(1)
@@ -780,7 +784,7 @@ fn main() {
 		voices << Voice{}
 	}
 
-	event_buf := balloc.alloc(256)
+	ev := SDL_Event{}
 	// One glyph + NUL scratch for the scroller
 	char_buf := &u8(balloc.alloc(2))
 	char_buf[1] = 0
@@ -835,8 +839,8 @@ fn main() {
 		t := f32(now - start_ticks) / 1000.0
 
 		SDL_PumpEvents()
-		for SDL_PollEvent(event_buf) {
-			if event_buf[0] == event_quit_b0 && event_buf[1] == event_quit_b1 {
+		for SDL_PollEvent(&ev) {
+			if ev.type == event_quit {
 				should_quit = true
 			}
 		}

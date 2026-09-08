@@ -34,6 +34,11 @@ struct SDL_Renderer {}
 @[foreign: libsdl]
 struct SDL_AudioStream {}
 
+@[foreign: libsdl; size: 128; align: 8]
+union SDL_Event {
+	type u32
+}
+
 @[foreign: libsdl]
 struct SDL_FRect {
 	x f32
@@ -83,16 +88,15 @@ fn SDL_RenderPresent(ren &SDL_Renderer) bool $foreign libsdl
 fn SDL_RenderDebugText(ren &SDL_Renderer, x f32, y f32, str &char) bool $foreign libsdl
 fn SDL_GetMouseState(x &f32, y &f32) int $foreign libsdl
 fn SDL_GetKeyboardState(numkeys &int) &u8 $foreign libsdl
-fn SDL_PollEvent(event &void) bool $foreign libsdl
+fn SDL_PollEvent(event &SDL_Event) bool $foreign libsdl
 
 fn SDL_OpenAudioDeviceStream(devid u32, spec &SDL_AudioSpec, cb &void, ud &void) &SDL_AudioStream $foreign libsdl
 fn SDL_PutAudioStreamData(stream &SDL_AudioStream, buf &void, len int) bool $foreign libsdl
 fn SDL_ResumeAudioStreamDevice(stream &SDL_AudioStream) bool $foreign libsdl
 fn SDL_DestroyAudioStream(stream &SDL_AudioStream) $foreign libsdl
 
-// SDL_EVENT_QUIT == 0x100
-event_quit_b0 :: 0
-event_quit_b1 :: 1
+// SDL_EVENT_QUIT
+event_quit :: u32(0x100)
 
 // TODO: needs a C header parser:
 // SDL_BLENDMODE_BLEND = 1 enables alpha blending for translucent rects
@@ -1133,10 +1137,7 @@ fn main() {
 		powerups << Powerup{}
 	}
 
-	// TODO: fix this:
-	// SDL_Event buffer for window-close polling.
-	// SDL3 `SDL_Event` is a X-byte union but we only read the leading 32-bit `type` field
-	event_buf := malloc(256)
+	ev := SDL_Event{}
 	should_quit := false
 
 	audio_stream := audio_open()
@@ -1181,7 +1182,6 @@ fn main() {
 			SDL_DestroyAudioStream(audio_stream)
 		}
 		free(audio_buf)
-		free(event_buf)
 
 		alive.free()
 		particles.free()
@@ -1221,9 +1221,8 @@ fn main() {
 
 		SDL_PumpEvents()
 
-		for SDL_PollEvent(event_buf) {
-			// TODO: fix this unsafe mess
-			if event_buf[0] == event_quit_b0 && event_buf[1] == event_quit_b1 {
+		for SDL_PollEvent(&ev) {
+			if ev.type == event_quit {
 				should_quit = true
 			}
 		}
