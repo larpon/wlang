@@ -257,9 +257,13 @@ fn (mut g Gen) unsigned_c_type(t types.Type) string {
 }
 
 fn (mut g Gen) str_method_key(id ast.ExprId) ?string {
-	t := g.infer(id).unwrap_alias()
+	raw := g.infer(id)
+	t := raw.unwrap_alias()
 	if !t.is_ref() && t is types.String {
 		return none
+	}
+	if key := g.method_key_for(raw, w.c_str_method) {
+		return key
 	}
 	return g.method_key_for(t, w.c_str_method)
 }
@@ -358,6 +362,9 @@ fn (mut g Gen) gen_member(e ast.MemberExpr) string {
 	is_field := (base is types.Struct && base.has_field(e.ident))
 		|| (base is types.Union && base.has_field(e.ident))
 	if !is_field {
+		if key := g.method_key_for(left_t, e.ident) {
+			return mangle(c_prefix_fn, key)
+		}
 		if key := g.method_key_for(left_t.unwrap_alias(), e.ident) {
 			return mangle(c_prefix_fn, key)
 		}

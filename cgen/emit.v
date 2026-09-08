@@ -136,7 +136,13 @@ fn (mut g Gen) infer(id ast.ExprId) types.Type {
 					return g.resolve_type(lt.get_field_type(e.ident))
 				}
 			}
-			if key := g.method_key_for(g.infer(e.left).unwrap_alias(), e.ident) {
+			left_t := g.infer(e.left)
+			if key := g.method_key_for(left_t, e.ident) {
+				if fe := g.find_fn(key) {
+					return types.Type(fe.type())
+				}
+			}
+			if key := g.method_key_for(left_t.unwrap_alias(), e.ident) {
 				if fe := g.find_fn(key) {
 					return types.Type(fe.type())
 				}
@@ -155,7 +161,20 @@ fn (mut g Gen) infer(id ast.ExprId) types.Type {
 			}
 		}
 		ast.CallExpr {
-			if rt := g.call_return_type(e) {
+			mut rt_opt := ?types.Type(none)
+			if !e.is_spawn {
+				if t := g.infer.infer_type_from_expr(g.a, ScopeKey.from_id(g.cur_scope),
+					e)
+				{
+					if !t.is_unknown() {
+						rt_opt = t
+					}
+				}
+			}
+			if rt_opt == none {
+				rt_opt = g.call_return_type(e)
+			}
+			if rt := rt_opt {
 				resolved := g.resolve_type(rt)
 				if e.propagate || e.or_block != ast.c_nothing {
 					// `call()!` / `call() or {...}`
@@ -192,9 +211,14 @@ fn (mut g Gen) call_return_type(e ast.CallExpr) ?types.Type {
 	if callee is ast.IdentExpr {
 		key = g.resolve_fn_key(callee.value, callee.scope_id) or { return none }
 	} else if callee is ast.MemberExpr {
-		left_t := g.infer(callee.left).unwrap_alias()
+		left_t := g.infer(callee.left)
 		if k := g.method_key_for(left_t, callee.ident) {
 			key = k
+		}
+		if key == '' {
+			if k := g.method_key_for(left_t.unwrap_alias(), callee.ident) {
+				key = k
+			}
 		}
 		if key == '' {
 			left := g.a.expr(callee.left)
