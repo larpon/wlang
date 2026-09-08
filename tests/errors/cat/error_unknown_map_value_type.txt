@@ -1,0 +1,4 @@
+error_unknown_map_value_type.w:2:13: error: unknown map value type `Sprite`
+{
+  sprites := #[string]Sprite{}
+             ~

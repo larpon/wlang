@@ -421,23 +421,25 @@ pub fn (t Type) untyped_kind() ?w.Type {
 @[params]
 pub struct HasDeferredConfig {
 pub:
-	fixed_array_only bool // `true` = only report unresolved `FixedArray` sizes (ignores `Deferred`).
+	fixed_array_only bool // `true` = only report unresolved `FixedArray` sizes (ignores `Deferred`)
+	deferred_only    bool // `true` = only report `Deferred`
+	ignore_poly_args bool // `true` = ignore a `Deferred` with `.<...>` type arguments
 }
 
 // has_deferred returns `true` if `t` has a `Deferred` anywhere
 pub fn (t Type) has_deferred(config HasDeferredConfig) bool {
 	return match t {
 		Deferred {
-			!config.fixed_array_only
+			!config.fixed_array_only && !(config.ignore_poly_args && t.poly_args.len > 0)
 		}
 		PolyParam {
-			!config.fixed_array_only
+			!config.fixed_array_only && !config.deferred_only
 		}
 		Array {
 			t.value_type.has_deferred(config)
 		}
 		FixedArray {
-			t.len < 0 || t.value_type.has_deferred(config)
+			(t.len < 0 && !config.deferred_only) || t.value_type.has_deferred(config)
 		}
 		Map {
 			t.key_type.has_deferred(config) || t.value_type.has_deferred(config)
@@ -463,6 +465,84 @@ pub fn (t Type) has_deferred(config HasDeferredConfig) bool {
 		}
 		else {
 			false
+		}
+	}
+}
+
+// first_deferred returns the first `Deferred` type in `t`, if `t` has any.
+pub fn (t Type) first_deferred(config HasDeferredConfig) ?Deferred {
+	unresolved := t.first_unresolved(HasDeferredConfig{
+		...config
+		deferred_only: true
+	})?
+	if unresolved is Deferred {
+		return unresolved
+	}
+	return none
+}
+
+// first_unresolved returns the first type in `t` that is not resolved, if `t` has any.
+// That is a `Deferred`, a `PolyParam` or a `FixedArray` of unknown length, as `config` allows.
+// NOTE: walks what `has_deferred` walks, keep the two in sync.
+fn (t Type) first_unresolved(config HasDeferredConfig) ?Type {
+	match t {
+		Deferred {
+			if config.fixed_array_only || (config.ignore_poly_args && t.poly_args.len > 0) {
+				return none
+			}
+			return Type(t)
+		}
+		PolyParam {
+			if config.fixed_array_only || config.deferred_only {
+				return none
+			}
+			return Type(t)
+		}
+		Array {
+			return t.value_type.first_unresolved(config)
+		}
+		FixedArray {
+			if t.len < 0 && !config.deferred_only {
+				return Type(t)
+			}
+			return t.value_type.first_unresolved(config)
+		}
+		Map {
+			if unresolved := t.key_type.first_unresolved(config) {
+				return unresolved
+			}
+			return t.value_type.first_unresolved(config)
+		}
+		Alias {
+			return t.target_type.first_unresolved(config)
+		}
+		Struct, Union {
+			for field in t.fields {
+				if unresolved := field.type.first_unresolved(config) {
+					return unresolved
+				}
+			}
+			return none
+		}
+		FnType {
+			for param in t.params {
+				if unresolved := param.type.first_unresolved(config) {
+					return unresolved
+				}
+			}
+			if return_type := t.return_type {
+				return return_type.first_unresolved(config)
+			}
+			return none
+		}
+		OptionType {
+			return t.value_type.first_unresolved(config)
+		}
+		ResultType {
+			return t.value_type.first_unresolved(config)
+		}
+		else {
+			return none
 		}
 	}
 }

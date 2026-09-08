@@ -140,6 +140,14 @@ fn (mut c Cat) pad_fixed_array_init(mut code_ast ast.AST, mut expr ast.ArrayInit
 		return
 	}
 	elem_type := c.facts.resolve_type(fa.value_type, key, ptr: false, alias: true)
+	if d := elem_type.first_deferred(ignore_poly_args: true) {
+		if !c.rewrite.is_comptime_compile {
+			c.error_type(mut code_ast, 'unknown type `${d.ident}` in fixed size array initializer',
+				pos: expr.pos
+			)
+			return
+		}
+	}
 	for _ in expr.exprs.len .. fa.len {
 		pad_id := ast.type_default_value_expr(mut code_ast, elem_type, key.id())
 		c.stats_add_desugar_node(&code_ast, pad_id)

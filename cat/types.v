@@ -1564,7 +1564,16 @@ fn (mut c Cat) collect_decl_deps_expr(code_ast &ast.AST, expr_id ast.ExprId, cal
 // Empty arrays use `expr.type` (typically unknown).
 fn (mut c Cat) infer_array_elem_type(mut code_ast ast.AST, expr ast.ArrayInitExpr, scope_key ScopeKey) types.Type {
 	if expr.exprs.len == 0 {
-		return c.facts.resolve_type(c.resolve_type(expr.type, scope_key), scope_key, ptr: false)
+		elem := c.facts.resolve_type(c.resolve_type(expr.type, scope_key), scope_key, ptr: false)
+		if d := elem.first_deferred(ignore_poly_args: true) {
+			if !c.rewrite.is_comptime_compile {
+				c.error_type(mut code_ast, 'unknown array element type `${d.ident}`',
+					pos: expr.pos
+				)
+			}
+			return types.c_type_unknown
+		}
+		return elem
 	}
 	first := code_ast.expr(expr.exprs[0])
 	if first is ast.PrefixExpr && first.operator.kind == .amp {
@@ -1577,7 +1586,14 @@ fn (mut c Cat) infer_array_elem_type(mut code_ast ast.AST, expr ast.ArrayInitExp
 		code_ast.errors << w.make_error(.cat, err.msg(), pos: expr.pos)
 		return types.c_type_unknown
 	}
-	return c.resolve_type(inferred, scope_key).default_type()
+	elem := c.resolve_type(inferred, scope_key).default_type()
+	if d := elem.first_deferred(ignore_poly_args: true) {
+		if !c.rewrite.is_comptime_compile {
+			c.error_type(mut code_ast, 'unknown array element type `${d.ident}`', pos: expr.pos)
+		}
+		return types.c_type_unknown
+	}
+	return elem
 }
 
 // inject_method_receivers walks the AST and, for `obj.method(args)` calls, inserts `obj` as the first argument.
@@ -2194,4 +2210,63 @@ fn (c &Cat) is_method_call(code_ast &ast.AST, scope_id string, callee ast.Member
 	}
 	c.resolve_method_fn_type(code_ast, scope_id, callee) or { return false }
 	return true
+}
+
+// unresolved_named_type returns the first undeclared `Deferred` type in `t`.
+fn (c &Cat) unresolved_named_type(t types.Type, key ScopeKey) ?types.Deferred {
+	d := t.first_deferred(ignore_poly_args: true)?
+	lookup_key := if d.scope_id != '' { ScopeKey.from_id(d.scope_id) } else { key }
+	type_opt, _ := c.facts.find_type(d.ident, lookup_key, module_local: d.qualified)
+	if type_opt != none {
+		return none
+	}
+	return d
+}
+
+// check_unresolved_types checks `code_ast` for used types that are never declared anywhere.
+fn (mut c Cat) check_unresolved_types(mut code_ast ast.AST) {
+	for i in 1 .. code_ast.stmts.len {
+		stmt := code_ast.stmts[i]
+		if stmt is ast.DeclStmt {
+			if d := c.unresolved_named_type(stmt.type_hint, ScopeKey.from_id(stmt.scope_id)) {
+				c.error_type(mut code_ast, 'unknown type `${d.ident}` for `${stmt.ident}`',
+					pos: stmt.pos
+				)
+			}
+		} else if stmt is ast.UnionOrStructDeclStmt {
+			for field in stmt.fields {
+				if d := c.unresolved_named_type(field.type, ScopeKey.from_id(stmt.scope_id)) {
+					c.error_type(mut code_ast, 'unknown type `${d.ident}` for field `${field.ident}`',
+						pos: field.pos
+					)
+				}
+			}
+		} else if stmt is ast.AliasDeclStmt {
+			if d := c.unresolved_named_type(stmt.target_type, ScopeKey.from_id(stmt.scope_id)) {
+				c.error_type(mut code_ast, 'unknown type `${d.ident}` for alias `${stmt.ident}`',
+					pos: stmt.pos
+				)
+			}
+		}
+	}
+	for i in 1 .. code_ast.exprs.len {
+		expr := code_ast.exprs[i]
+		if expr !is ast.FnExpr {
+			continue
+		}
+		fn_expr := expr as ast.FnExpr
+		fn_key := ScopeKey.from_id(fn_expr.scope_id)
+		for param in fn_expr.params {
+			if d := c.unresolved_named_type(param.type, fn_key) {
+				c.error_type(mut code_ast, 'unknown type `${d.ident}` for parameter `${param.ident}`',
+					pos: fn_expr.pos
+				)
+			}
+		}
+		if return_type := fn_expr.return_type {
+			if d := c.unresolved_named_type(return_type, fn_key) {
+				c.error_type(mut code_ast, 'unknown return type `${d.ident}`', pos: fn_expr.pos)
+			}
+		}
+	}
 }

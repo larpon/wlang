@@ -1,0 +1,4 @@
+error_unknown_array_elem_type.w:2:13: error: unknown array element type `Sprite`
+{
+  sprites := []Sprite{}
+             ~

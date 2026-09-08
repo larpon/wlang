@@ -613,6 +613,16 @@ fn (c &Cat) map_key_kind(rt types.Type) int {
 }
 
 fn (mut c Cat) check_map_kv_types(mut code_ast ast.AST, key_c types.Type, val_c types.Type, pos w.Pos) bool {
+	if !c.rewrite.is_comptime_compile {
+		if d := key_c.first_deferred(ignore_poly_args: true) {
+			c.error_type(mut code_ast, 'unknown map key type `${d.ident}`', pos: pos)
+			return false
+		}
+		if d := val_c.first_deferred(ignore_poly_args: true) {
+			c.error_type(mut code_ast, 'unknown map value type `${d.ident}`', pos: pos)
+			return false
+		}
+	}
 	if key_c.is_ref() {
 		c.error_type(mut code_ast, '(${@FILE_LINE}) map keys of reference type ("${key_c.ident()}") are not supported',
 			pos: pos
@@ -657,7 +667,9 @@ fn (mut c Cat) make_map_init_stmts(mut code_ast ast.AST, map_ident string, scope
 	}
 	key_c := c.map_concrete(key_type, key)
 	val_c := c.map_concrete(value_type, key)
-	c.check_map_kv_types(mut code_ast, key_c, val_c, pos)
+	if !c.check_map_kv_types(mut code_ast, key_c, val_c, pos) {
+		return []ast.StmtId{}
+	}
 	key_store := c.map_key_store_type(key_c, key)
 	kb := c.map_field_bytes(key_store)
 	vb := c.map_field_bytes(val_c)
@@ -699,7 +711,9 @@ fn (mut c Cat) make_map_set_stmts(mut code_ast ast.AST, idx ast.IndexExpr, value
 		key := ScopeKey.from_id(scope_id)
 		key_c := c.map_concrete(mtype.key_type, key)
 		val_c := c.map_concrete(mtype.value_type, key)
-		c.check_map_kv_types(mut code_ast, key_c, val_c, idx.pos)
+		if !c.check_map_kv_types(mut code_ast, key_c, val_c, idx.pos) {
+			return []ast.StmtId{}
+		}
 		return c.make_map_set_pair(mut code_ast, target.value, idx.index, value_expr,
 			key_c, val_c, scope_id, idx.pos)
 	}
@@ -763,7 +777,9 @@ fn (mut c Cat) make_map_get_stmts(mut code_ast ast.AST, x_ident string, idx ast.
 		key := ScopeKey.from_id(scope_id)
 		key_c := c.map_concrete(mtype.key_type, key)
 		val_c := c.map_concrete(mtype.value_type, key)
-		c.check_map_kv_types(mut code_ast, key_c, val_c, pos)
+		if !c.check_map_kv_types(mut code_ast, key_c, val_c, pos) {
+			return []ast.StmtId{}
+		}
 
 		mut stmts := []ast.StmtId{cap: 4}
 

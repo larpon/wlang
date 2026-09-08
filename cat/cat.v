@@ -344,6 +344,12 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 				return
 			}
 		}
+		if code_ast.type == .program {
+			c.check_unresolved_types(mut code_ast)
+			if code_ast.has_errors() {
+				return
+			}
+		}
 		c.check_symbol_access(mut code_ast)
 		if code_ast.has_errors() {
 			return
