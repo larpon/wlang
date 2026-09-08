@@ -711,10 +711,14 @@ fn (mut c Cat) collect_str_demanded(code_ast &ast.AST) map[string]bool {
 	c.collect_str_demand(code_ast, true, mut demanded)
 
 	for _, tmpl in c.poly_templates {
-		if tmpl.demands_str {
-			demanded[w.c_typeinfo_ident] = true
-			break
+		if !tmpl.demands_str {
+			continue
 		}
+		if c.rewrite.is_comptime_compile && tmpl.baked.len == 0 {
+			continue
+		}
+		demanded[w.c_typeinfo_ident] = true
+		break
 	}
 	mut mod_keys := map[string]ScopeKey{}
 	for alias, mod_ast in c.facts.modules {
