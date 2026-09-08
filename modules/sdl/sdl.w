@@ -36,6 +36,11 @@ pub struct SDL_FRect {
 	h f32
 }
 
+@[foreign: libsdl; size: 128; align: 8]
+pub union SDL_Event {
+	type u32
+}
+
 // SDL_INIT_VIDEO / SDL_INIT_AUDIO, from `SDL_init.h`.
 pub init_video :: u32(1 << 5)
 pub init_audio :: u32(1 << 4)
@@ -48,8 +53,6 @@ pub scalemode_nearest :: 0
 pub scalemode_linear :: 1
 
 pub event_quit :: u32(0x100)
-
-pub event_size :: 128
 
 pub scancode_escape :: 41
 
@@ -131,9 +134,9 @@ pub fn pump_events() {
 	SDL_PumpEvents()
 }
 
-fn SDL_PollEvent(event &void) bool $foreign libsdl
+fn SDL_PollEvent(event &SDL_Event) bool $foreign libsdl
 
-pub fn poll_event(event &void) bool {
+pub fn poll_event(event &SDL_Event) bool {
 	return SDL_PollEvent(event)
 }
 
