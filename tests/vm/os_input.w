@@ -101,5 +101,53 @@ fn main() {
 	assert inp.poll(&ev) && ev.window == 9 && ev.button == .mouse_middle
 
 	inp.free()
+
+	test_key_from_usb_hid()
+	test_make()
 	println('ok')
+}
+fn test_make() {
+	inp := input.make(event_queue_size: 4) or { panic(err.msg()) }
+	inp.send_key(.key_a, true)
+	assert inp.key_down(.key_a)
+	assert inp.key_pressed(.key_a)
+	assert inp.pending() == 1
+	ev := input.Event{}
+	assert inp.poll(&ev) && ev.key == .key_a
+	inp.new_frame()
+	assert inp.key_down(.key_a)
+	assert !inp.key_pressed(.key_a)
+	inp.free()
+}
+
+fn test_key_from_usb_hid() {
+	assert input.key_from_usb_hid(4) == .key_a
+	assert input.key_from_usb_hid(5) == .key_b
+	assert input.key_from_usb_hid(29) == .key_z
+	assert input.key_from_usb_hid(30) == .key_1
+	assert input.key_from_usb_hid(39) == .key_0
+	assert input.key_from_usb_hid(40) == .key_enter
+	assert input.key_from_usb_hid(41) == .key_esc
+	assert input.key_from_usb_hid(44) == .key_space
+	assert input.key_from_usb_hid(58) == .key_f1
+	assert input.key_from_usb_hid(69) == .key_f12
+	assert input.key_from_usb_hid(79) == .key_right
+	assert input.key_from_usb_hid(80) == .key_left
+	assert input.key_from_usb_hid(81) == .key_down
+	assert input.key_from_usb_hid(82) == .key_up
+	assert input.key_from_usb_hid(89) == .key_kp1
+	assert input.key_from_usb_hid(98) == .key_kp0
+	assert input.key_from_usb_hid(103) == .key_kpequal
+	assert input.key_from_usb_hid(104) == .key_f13
+	assert input.key_from_usb_hid(115) == .key_f24
+	assert input.key_from_usb_hid(127) == .key_mute
+	assert input.key_from_usb_hid(224) == .key_leftctrl
+	assert input.key_from_usb_hid(225) == .key_leftshift
+	assert input.key_from_usb_hid(226) == .key_leftalt
+	assert input.key_from_usb_hid(229) == .key_rightshift
+	// Unassigned usage ids, and anything outside the page, are no key at all.
+	assert input.key_from_usb_hid(0) == .key_none
+	assert input.key_from_usb_hid(3) == .key_none
+	assert input.key_from_usb_hid(-1) == .key_none
+	assert input.key_from_usb_hid(4096) == .key_none
 }

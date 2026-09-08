@@ -387,3 +387,135 @@ pub fn key_from_android_keycode(code int) Key {
 	}
 	return Key.key_none
 }
+
+// c_hid_to_evdev maps a USB HID keyboard usage id (`0x00` to `0x67`) to equivalent evdev keycode, `0` if none.
+c_hid_to_evdev :: [104]u8{
+	0, 0, 0, 0, 30, 48, 46, 32, 18, 33, 34, 35, 23,
+	36, 37, 38, 50, 49, 24, 25, 16, 19, 31, 20, 22, 47,
+	17, 45, 21, 44, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+	11, 28, 1, 14, 15, 57, 12, 13, 26, 27, 43, 43, 39,
+	40, 41, 51, 52, 53, 58, 59, 60, 61, 62, 63, 64, 65,
+	66, 67, 68, 87, 88, 99, 70, 119, 110, 102, 104, 111, 107,
+	109, 106, 105, 108, 103, 69, 98, 55, 74, 78, 96, 79, 80,
+	81, 75, 76, 77, 71, 72, 73, 82, 83, 86, 127, 116, 117,
+}
+
+// 0x00 reserved / error rollover codes
+// 0x04 a b c d e f g h
+// 0x0c i j k l m n o p
+// 0x14 q r s t u v w x
+// 0x1c y z
+// 0x1e 1 to 9 and 0
+// 0x28 enter esc backspace tab space
+// 0x2d - = [ ] \ non-US# ; ' ` , . /
+// 0x39 capslock
+// 0x3a f1 to f12
+// 0x46 printscreen scrolllock pause
+// 0x49 insert home pageup delete end pagedown
+// 0x4f right left down up
+// 0x53 numlock kp/ kp* kp- kp+ kpenter
+// 0x59 kp1 to kp9, kp0, kp.
+// 0x64 102nd compose power kp=
+
+// key_from_usb_hid returns the `Key` of USB HID keyboard usage id `code`.
+// NOTE: some libraries, like SDL, call this a scancode
+pub fn key_from_usb_hid(code int) Key {
+	if code >= 0 && code < c_hid_to_evdev.len {
+		return key_from_code(int(c_hid_to_evdev[code]))
+	}
+	// 0x68 to 0x73, F13 to F24, run in order
+	if code >= 0x68 && code <= 0x73 {
+		return key_from_code(183 + code - 0x68)
+	}
+	// 0xe0 to 0xe7, eight modifiers
+	if code >= 0xe0 && code <= 0xe7 {
+		return key_from_code(int(c_hid_modifier_to_evdev[code - 0xe0]))
+	}
+	return key_from_hid_tail(code)
+}
+
+// c_hid_modifier_to_evdev maps a USB HID modifier usage id (`0xe0` to `0xe7`) to equivalent evdev keycode.
+c_hid_modifier_to_evdev :: [8]u8{29, 42, 56, 125, 97, 54, 100, 126}
+
+// key_from_hid_tail returns the `Key` of the editing, media and international usage ids above `0x73`.
+fn key_from_hid_tail(code int) Key {
+	if code == 0x74 {
+		return key_from_code(134) // open
+	}
+	if code == 0x75 {
+		return key_from_code(138) // help
+	}
+	if code == 0x76 {
+		return key_from_code(130) // menu
+	}
+	if code == 0x77 {
+		return Key.key_front
+	}
+	if code == 0x78 {
+		return key_from_code(128) // stop
+	}
+	if code == 0x79 {
+		return Key.key_again
+	}
+	if code == 0x7a {
+		return key_from_code(131) // undo
+	}
+	if code == 0x7b {
+		return key_from_code(137) // cut
+	}
+	if code == 0x7c {
+		return key_from_code(133) // copy
+	}
+	if code == 0x7d {
+		return key_from_code(135) // paste
+	}
+	if code == 0x7e {
+		return key_from_code(136) // find
+	}
+	if code == 0x7f {
+		return Key.key_mute
+	}
+	if code == 0x80 {
+		return Key.key_volumeup
+	}
+	if code == 0x81 {
+		return Key.key_volumedown
+	}
+	if code == 0x85 {
+		return Key.key_kpcomma
+	}
+	if code == 0x87 {
+		return Key.key_ro
+	}
+	if code == 0x88 {
+		return Key.key_katakanahiragana
+	}
+	if code == 0x89 {
+		return Key.key_yen
+	}
+	if code == 0x8a {
+		return Key.key_henkan
+	}
+	if code == 0x8b {
+		return Key.key_muhenkan
+	}
+	if code == 0x8c {
+		return Key.key_kpjpcomma
+	}
+	if code == 0x90 {
+		return Key.key_hangeul
+	}
+	if code == 0x91 {
+		return Key.key_hanja
+	}
+	if code == 0x92 {
+		return Key.key_katakana
+	}
+	if code == 0x93 {
+		return Key.key_hiragana
+	}
+	if code == 0x94 {
+		return Key.key_zenkakuhankaku
+	}
+	return Key.key_none
+}

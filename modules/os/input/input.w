@@ -428,6 +428,7 @@ pub struct Config {
 pub struct Input {
 	allocator mem.Allocator
 	events    []Event
+	heap      bool // `true` == allocated by `new`
 	head      int
 	count     int
 	keys      [256]bool // held, indexed by evdev keycode
@@ -442,23 +443,38 @@ pub struct Input {
 	wy        f32
 }
 
-pub fn new(c Config) !&Input {
+// make returns a by-value `Input`, with its event queue allocated.
+// See also: new
+pub fn make(c Config) !Input {
 	alloc :: __pick_allocator(c.allocator, context.@allocator)
 	size := c.event_queue_size
 	if size < 1 {
 		size = 1
 	}
-	return &Input{
-		allocator:  alloc
-		events:     []Event{len: size, @allocator: alloc}
-		@allocator: alloc
+	return Input{
+		allocator: alloc
+		events:    []Event{len: size, @allocator: alloc}
+		heap:      false
 	}
 }
 
-// free releases `Input` and its queue.
+// new returns a heap allocated `Input`, with its event queue allocated.
+// See also: make
+pub fn new(c Config) !&Input {
+	i :: make(c)!
+	return &Input{
+		...i
+		heap:       true
+		@allocator: i.allocator
+	}
+}
+
+// free releases the event queue, and the `Input` itself if `new` was used to allocate it.
 pub fn (i &Input) free() {
 	i.events.free()
-	i.allocator.free(i)
+	if i.heap {
+		i.allocator.free(i)
+	}
 }
 
 // push pushes `ev` to the event queue and update device state.
