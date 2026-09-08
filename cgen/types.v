@@ -489,13 +489,13 @@ fn (mut g Gen) ensure_type_emitted(t_in types.Type) {
 	base := t.with_refs(0)
 	match base {
 		types.Struct {
-			g.emit_type_by_ident(base.ident)
+			g.emit_type_by_ident(base.ident, base.scope_id)
 		}
 		types.Union {
-			g.emit_type_by_ident(base.ident)
+			g.emit_type_by_ident(base.ident, base.scope_id)
 		}
 		types.Enum {
-			g.emit_enum_by_ident(base.ident)
+			g.emit_enum_by_ident(base.ident, base.scope_id)
 		}
 		types.Alias {
 			g.ensure_type_emitted(base.target_type)
@@ -511,57 +511,71 @@ fn (mut g Gen) ensure_type_emitted(t_in types.Type) {
 		}
 		types.Array {
 			g.ensure_type_emitted(base.value_type)
-			g.emit_type_by_ident(w.c_builtin_array_ident)
+			g.emit_type_by_ident(w.c_builtin_array_ident, '')
 		}
 		types.Map {
 			g.ensure_type_emitted(base.key_type)
 			g.ensure_type_emitted(base.value_type)
-			g.emit_type_by_ident(w.c_builtin_map_ident)
+			g.emit_type_by_ident(w.c_builtin_map_ident, '')
 		}
 		types.FixedArray {
 			g.ensure_type_emitted(base.value_type)
 			g.fixed_array_name(base)
 		}
 		types.String {
-			g.emit_type_by_ident(w.c_builtin_string_ident)
+			g.emit_type_by_ident(w.c_builtin_string_ident, '')
 		}
 		else {}
 	}
 }
 
-fn (mut g Gen) emit_type_by_ident(ident string) {
-	for i, ai in g.all_asts {
-		for sid in ai.body {
-			stmt := ai.stmt(sid)
-			if stmt is ast.UnionOrStructDeclStmt && stmt.ident == ident {
-				saved := g.a
-				unsafe {
-					g.a = g.all_asts[i]
+// emit_type_by_ident emits the struct/union `ident` declared in `scope_id`.
+fn (mut g Gen) emit_type_by_ident(ident string, scope_id string) {
+	for scoped in [true, false]! {
+		if scoped && scope_id == '' {
+			continue
+		}
+		for i, ai in g.all_asts {
+			for sid in ai.body {
+				stmt := ai.stmt(sid)
+				if stmt is ast.UnionOrStructDeclStmt && stmt.ident == ident
+					&& (!scoped || stmt.scope_id == scope_id) {
+					saved := g.a
+					unsafe {
+						g.a = g.all_asts[i]
+					}
+					g.emit_struct_or_union_type(stmt)
+					unsafe {
+						g.a = saved
+					}
+					return
 				}
-				g.emit_struct_or_union_type(stmt)
-				unsafe {
-					g.a = saved
-				}
-				return
 			}
 		}
 	}
 }
 
-fn (mut g Gen) emit_enum_by_ident(ident string) {
-	for i, ai in g.all_asts {
-		for sid in ai.body {
-			stmt := ai.stmt(sid)
-			if stmt is ast.EnumDeclStmt && stmt.ident == ident {
-				saved := g.a
-				unsafe {
-					g.a = g.all_asts[i]
+// emit_enum_by_ident emits the enum `ident` declared in `scope_id`, see `emit_type_by_ident`.
+fn (mut g Gen) emit_enum_by_ident(ident string, scope_id string) {
+	for scoped in [true, false]! {
+		if scoped && scope_id == '' {
+			continue
+		}
+		for i, ai in g.all_asts {
+			for sid in ai.body {
+				stmt := ai.stmt(sid)
+				if stmt is ast.EnumDeclStmt && stmt.ident == ident
+					&& (!scoped || stmt.scope_id == scope_id) {
+					saved := g.a
+					unsafe {
+						g.a = g.all_asts[i]
+					}
+					g.emit_enum(stmt)
+					unsafe {
+						g.a = saved
+					}
+					return
 				}
-				g.emit_enum(stmt)
-				unsafe {
-					g.a = saved
-				}
-				return
 			}
 		}
 	}
