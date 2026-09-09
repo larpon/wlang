@@ -122,6 +122,16 @@ pub fn (mut mat map[string]&AccessTable) free() {
 	unsafe { mat.free() }
 }
 
+// keep_only frees all access tables *except* those in `scope_ids`.
+pub fn (mut mat map[string]&AccessTable) keep_only(scope_ids []string) {
+	for scope_id in mat.keys() {
+		if scope_id in scope_ids {
+			continue
+		}
+		mat.free_scope(scope_id)
+	}
+}
+
 pub fn (mut mat map[string]&AccessTable) free_scope(scope_id string) {
 	mut t := mat[scope_id] or { return }
 	t.free()

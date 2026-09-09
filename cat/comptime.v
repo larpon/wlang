@@ -7,7 +7,7 @@ import w.ast
 import w.lexer
 import w.parser
 import w.token
-import w.facts as _ { AccessTable, Facts, Scope, ScopeKey, Stats }
+import w.facts as _ { Facts, Scope, ScopeKey, Stats }
 import w.types
 import w.bytecode as bc
 import w.errors
@@ -1842,6 +1842,7 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST, o
 
 	c.resolve_spawn_types(mut code_ast)!
 
+	mut rewritten := []string{cap: c.facts.modules.len}
 	for mod_alias in c.facts.modules.keys() {
 		if mod_alias in c.comptime_rewritten_modules {
 			mod_stats := c.facts.ast_stats[mod_alias] or { Stats{} }
@@ -1856,6 +1857,7 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST, o
 		c.comptime_rewrite_module(mut mod_ast, mod_alias)
 		c.facts.modules[mod_alias] = mod_ast
 		c.comptime_rewritten_modules[mod_alias] = true
+		rewritten << mod_alias
 	}
 
 	c.comptime_rewrite_passes(mut code_ast)
@@ -1864,13 +1866,19 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST, o
 	c.rewrite_method_receivers(mut code_ast)
 	c.rewrite_string_inter(mut code_ast)
 
-	c.facts.access_table.free()
-	c.facts.access_table = map[string]&AccessTable{}
+	mut unchanged := []string{cap: c.facts.modules.len}
+	for mod_alias, mod_ast in c.facts.modules {
+		if mod_alias !in rewritten {
+			unchanged << mod_ast.scope_id
+		}
+	}
+	c.facts.access_table.keep_only(unchanged)
 	c.const_keys = map[string]bool{}
+	c.const_scopes = map[string]bool{}
 	c.resolve_access(mut code_ast)
 
 	// NOTE: builtin is NOT skipped here (unlike at runtime)
-	for mod_alias in c.facts.modules.keys() {
+	for mod_alias in rewritten {
 		mut mod_ast := c.facts.modules[mod_alias] or { continue }
 		if mod_ast.body.len == 0 {
 			continue
