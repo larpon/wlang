@@ -677,11 +677,16 @@ pub fn is_type_ident_at(s string, start int) bool {
 	if start < 0 || start >= s.len {
 		return false
 	}
-	if s[start].is_capital() {
+	c := s[start]
+	if c.is_capital() {
 		return true
 	}
+	// This is a small optimization to avoid the loop below, builtin types are all lowercase type idents
+	if c !in [`a`, `c`, `m`, `r`, `s`, `v`]! {
+		return false
+	}
 	for t in c_builtin_complex_types {
-		if str_eq_at(s, start, t) {
+		if t[0] == c && str_eq_at(s, start, t) {
 			return true
 		}
 	}

@@ -390,8 +390,7 @@ pub fn ScopeKey.default() ScopeKey {
 }
 
 pub fn ScopeKey.from_id(string_with_dots string) ScopeKey {
-	assert !string_with_dots.starts_with('.')
-	assert string_with_dots != ''
+	assert string_with_dots.len > 0 && string_with_dots[0] != `.`
 	return ScopeKey{
 		scope_id: string_with_dots
 	}
