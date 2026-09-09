@@ -74,6 +74,7 @@ mut:
 	comptime_backend          w.Backend
 	reachable                 map[string]bool            // key: decl `<scope_id>.<ident>` -> reachable from a root (reference tracking)
 	const_keys                map[string]bool            // key: decl `<scope_id>.<ident>` -> is a constant (reference tracking)
+	const_scopes              map[string]bool            // scope ids declaring at least one constant
 	dep_locals                map[string]bool            // key: fn param/local ident -> ignored as top-level dep (reference tracking)
 	user_str_idents           map[string]bool            // key: receiver type ident -> magic `str` method defined in user code
 	user_op_idents            map[string]map[string]bool // key: receiver type ident -> operator lexeme -> user operator method defined
@@ -181,6 +182,7 @@ pub fn (mut c Cat) free() {
 	unsafe {
 		c.reachable.free()
 		c.const_keys.free()
+		c.const_scopes.free()
 		c.dep_locals.free()
 		c.comptime_stack.free()
 		c.eval.body.free()
@@ -758,6 +760,7 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 
 	facts.access_table.free_scope(code_ast.scope_id)
 	c.const_keys = map[string]bool{}
+	c.const_scopes = map[string]bool{}
 	c.resolve_access(mut code_ast)
 
 	// (re)resolve every module access table under its own (final) scope
@@ -768,6 +771,7 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 		}
 		c.facts.access_table.free_scope(mod_ast.scope_id)
 		c.const_keys = map[string]bool{}
+		c.const_scopes = map[string]bool{}
 		c.resolve_access(mut mod_ast)
 		c.facts.modules[mod_alias] = mod_ast
 	}

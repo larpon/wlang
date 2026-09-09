@@ -529,7 +529,8 @@ fn (mut c Cat) resolve_one_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 	mut member_type := resolved.unwrap_alias().default_type()
 
 	if member_type is types.String {
-		if string_type, _ := c.facts.find_type_or_error(w.c_builtin_string_ident, key) {
+		found, _ := c.facts.find_type(w.c_builtin_string_ident, key)
+		if string_type := found {
 			member_type = string_type
 		}
 	}
@@ -1205,6 +1206,9 @@ fn (mut c Cat) record_ref_ident(ast_scope_id string, id ast.ExprId, expr ast.Ide
 		return
 	}
 	if obj is types.Var {
+		if scope.name !in c.const_scopes {
+			return
+		}
 		target := '${scope.name}.${expr.value}'
 		if target in c.const_keys {
 			c.facts.access_table.set_access(ast_scope_id, id, Access{
@@ -1226,6 +1230,7 @@ fn (mut c Cat) collect_const_keys(code_ast &ast.AST) {
 			value := code_ast.expr(stmt.value)
 			if value is ast.BasicLitExpr || value is ast.ArrayInitExpr {
 				c.const_keys['${stmt.scope_id}.${stmt.ident}'] = true
+				c.const_scopes[stmt.scope_id] = true
 			}
 		}
 	}
