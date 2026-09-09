@@ -633,10 +633,20 @@ $import mem
 c := mem.__heap_alloc(...) // ERROR: `mem.__heap_alloc` is private to module `mem`
 ```
 
-Two rules to know:
+Three rules to know:
 
 - **`$foreign` declarations can never be `pub`.** A foreign (C) binding must stay inside the
   module that declares it. It can, however, be wrapped in a W function that is exported instead.
+- **`@[foreign]` structs and unions can never be `pub`.** in modules.
+  Instead export an `alias` to it to the C type:
+
+```w
+@[foreign: libsdl]
+struct SDL_Window {}
+
+pub alias Window = SDL_Window
+```
+
 - **Builtins is a global prelude, not a module.** The declarations in `modules/builtin` are
   injected into the global scope and are reachable everywhere without `pub` or a module prefix.
 

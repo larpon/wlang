@@ -615,6 +615,9 @@ fn (mut c Cat) scan_access_modifiers(module_ast &ast.AST, stmt_id ast.StmtId, mo
 		}
 		ast.UnionOrStructDeclStmt {
 			c.pub_decls['${mod_scope}.${stmt.ident}'] = stmt.is_pub
+			if stmt.attributes.has(w.c_attr_foreign) {
+				c.foreign_types['${mod_scope}.${stmt.ident}'] = true
+			}
 		}
 		ast.EnumDeclStmt {
 			c.pub_decls['${mod_scope}.${stmt.ident}'] = stmt.is_pub
@@ -682,7 +685,7 @@ fn (mut c Cat) check_symbol_access(mut code_ast ast.AST) {
 				}
 			}
 			ast.AliasDeclStmt {
-				if stmt.is_pub {
+				if stmt.is_pub && '${mod_scope}.${stmt.target_type.ident()}' !in c.foreign_types {
 					c.check_symbol_access_leak_type(mut code_ast, mod_scope, stmt.target_type,
 						stmt.pos, stmt.ident)
 				}

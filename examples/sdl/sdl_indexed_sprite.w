@@ -52,12 +52,12 @@ sprite_palette :: [
 ]
 
 struct Sprite {
-	tex &sdl.SDL_Texture
+	tex &sdl.Texture
 	w   int
 	h   int
 }
 
-fn sprite_from_indexed(ren &sdl.SDL_Renderer, w int, h int, pixels &u8, palette []u8) Sprite {
+fn sprite_from_indexed(ren &sdl.Renderer, w int, h int, pixels &u8, palette []u8) Sprite {
 	empty :: Sprite{
 		tex: nil
 		w:   0
@@ -83,7 +83,7 @@ fn sprite_from_indexed(ren &sdl.SDL_Renderer, w int, h int, pixels &u8, palette 
 		bytes[i] = palette[i]
 	}
 
-	sdl_colors :&sdl.SDL_Color: raw
+	sdl_colors :&sdl.Color: raw
 	sdl.set_palette_colors(sdl_palette, sdl_colors, 0, colors)
 
 	sdl.set_surface_color_key(surface, true, 0)
@@ -102,7 +102,7 @@ fn sprite_from_indexed(ren &sdl.SDL_Renderer, w int, h int, pixels &u8, palette 
 	}
 }
 
-fn sprite_from_art(ren &sdl.SDL_Renderer, art []string, keys string, palette []u8) Sprite {
+fn sprite_from_art(ren &sdl.Renderer, art []string, keys string, palette []u8) Sprite {
 	empty :: Sprite{
 		tex: nil
 		w:   0
@@ -138,15 +138,15 @@ fn palette_index(keys string, ch u8) u8 {
 	return 0
 }
 
-fn (s Sprite) draw(ren &sdl.SDL_Renderer, x f32, y f32) {
+fn (s Sprite) draw(ren &sdl.Renderer, x f32, y f32) {
 	s.draw_scaled(ren, x, y, f32(s.w), f32(s.h))
 }
 
-fn (s Sprite) draw_scaled(ren &sdl.SDL_Renderer, x f32, y f32, w f32, h f32) {
+fn (s Sprite) draw_scaled(ren &sdl.Renderer, x f32, y f32, w f32, h f32) {
 	if s.tex == nil {
 		return
 	}
-	dst :: sdl.SDL_FRect{
+	dst :: sdl.FRect{
 		x: x
 		y: y
 		w: w
@@ -165,8 +165,8 @@ fn main() {
 	if !sdl.init(sdl.init_video) {
 		panic('SDL_Init failed')
 	}
-	win :&sdl.SDL_Window: nil
-	ren :&sdl.SDL_Renderer: nil
+	win :&sdl.Window: nil
+	ren :&sdl.Renderer: nil
 	if !sdl.create_window_and_renderer(c'W indexed sprite', win_w * scale, win_h * scale, 0, &win, &ren) {
 		panic('SDL_CreateWindowAndRenderer failed')
 	}
@@ -180,7 +180,7 @@ fn main() {
 
 	sdl.show_window(win)
 
-	ev := sdl.SDL_Event{}
+	ev := sdl.Event{}
 	keys :: sdl.get_keyboard_state(nil)
 	should_quit := false
 	frame := 0

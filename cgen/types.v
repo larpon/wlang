@@ -72,6 +72,12 @@ fn (mut g Gen) collect_clashing_type_names() {
 				}
 				scopes[ident][stmt.scope_id] = true
 			}
+			if stmt is ast.AliasDeclStmt {
+				if w.is_builtin_type_ident(stmt.ident) {
+					continue
+				}
+				scopes[stmt.ident][stmt.scope_id] = true
+			}
 		}
 	}
 	for ident, scope_set in scopes {
@@ -92,11 +98,36 @@ fn (mut g Gen) collect_clashing_type_names() {
 					g.clash_c_names[key] = mangle(c_prefix_type, '${stmt.scope_id}.${stmt.ident}')
 				}
 			}
+			if stmt is ast.AliasDeclStmt {
+				if !g.clashing_type_names[stmt.ident] {
+					continue
+				}
+				key := g.alias_key(stmt.ident, stmt.target_type)
+				if key !in g.clash_c_names {
+					g.clash_c_names[key] = mangle(c_prefix_type, '${stmt.scope_id}.${stmt.ident}')
+				}
+			}
 		}
 	}
 }
 
+// alias_key returns the `clash_c_names` key of an `alias`.
+fn (g &Gen) alias_key(ident string, target types.Type) string {
+	return '${ident}#alias:${g.resolve_type(target).ident(ptr: true)}'
+}
+
+// alias_c_name returns the C typedef name of an `alias`.
+fn (mut g Gen) alias_c_name(ident string, target types.Type) string {
+	if !g.clashing_type_names[ident] {
+		return mangle(c_prefix_type, ident)
+	}
+	return g.clash_c_names[g.alias_key(ident, target)] or { mangle(c_prefix_type, ident) }
+}
+
 fn (mut g Gen) clash_safe_c_name(ident string, t types.Type) string {
+	if t is types.Alias {
+		return g.alias_c_name(ident, t.target_type)
+	}
 	if g.foreign_types[ident] || g.typedef_types[ident] {
 		g.mark_foreign_type_lib_used(ident)
 		return ident
@@ -252,7 +283,7 @@ fn (mut g Gen) c_type(t_in types.Type) string {
 			g.clash_safe_c_name(base.ident, base)
 		}
 		types.Alias {
-			mangle(c_prefix_type, base.ident)
+			g.alias_c_name(base.ident, base.target_type)
 		}
 		types.Array {
 			c_ty_array
@@ -319,7 +350,7 @@ fn (mut g Gen) c_decl(t_in types.Type, name string) string {
 }
 
 fn (mut g Gen) emit_alias(s ast.AliasDeclStmt) {
-	name := mangle(c_prefix_type, s.ident)
+	name := g.alias_c_name(s.ident, s.target_type)
 	if g.emitted[name] {
 		return
 	}

@@ -736,7 +736,12 @@ pub fn (f &Facts) resolve_type(type types.Type, key ScopeKey, opts ResolveTypeOp
 // resolve_resolved returns the `types.Type` of `resolved`, anticipating that `resolved` is already `resolve_tref`'ed.
 fn (f &Facts) resolve_resolved(resolved types.Type, key ScopeKey, opts ResolveTypeOptions) types.Type {
 	if opts.alias && resolved is types.Alias {
-		return f.resolve_type(resolved.target_type, key, opts)
+		alias_refs := resolved.refs
+		aliased := f.resolve_type(resolved.target_type, key, opts)
+		if alias_refs == 0 || opts.ptr {
+			return aliased
+		}
+		return aliased.with_refs(aliased.refs() + alias_refs)
 	}
 	if opts.ptr && resolved.is_ref() {
 		return f.resolve_type(resolved.with_refs(0), key, opts)

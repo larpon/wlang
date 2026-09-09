@@ -127,6 +127,7 @@ fn (mut c Cat) check_comptime_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 			is_c_type := stmt.attributes.has(w.c_attr_foreign)
 				|| stmt.attributes.has(w.c_attr_typedef)
 			c.check_type_decl_case(mut code_ast, kind, stmt.ident, stmt.pos, is_c_type)
+			c.check_foreign_type_not_pub(mut code_ast, stmt)
 		}
 		ast.EnumDeclStmt {
 			c.check_type_decl_case(mut code_ast, w.c_keyword_enum_ident, stmt.ident, stmt.pos,
@@ -220,6 +221,20 @@ fn (c &Cat) check_primitive_receiver(mut code_ast ast.AST, fn_expr ast.FnExpr) {
 		pos:     fn_expr.pos
 		details: w.Details{
 			text: 'A method on an `alias` is an alternative. For example: `alias My${prim.ident().capitalize()} = ${prim.ident()}; fn (n My${prim.ident().capitalize()}) x2() { ... }`'
+		}
+	)
+}
+
+// check_foreign_type_not_pub checks that a `@[foreign]` C type is not "leaked" from the files they were declared in.
+fn (c &Cat) check_foreign_type_not_pub(mut code_ast ast.AST, stmt ast.UnionOrStructDeclStmt) {
+	if !stmt.is_pub || !stmt.attributes.has(w.c_attr_foreign) {
+		return
+	}
+	kind := if stmt.is_union { w.c_keyword_union_ident } else { w.c_keyword_struct_ident }
+	code_ast.errors << w.make_error(.cat, '`@[${w.c_attr_foreign}]` ${kind} `${stmt.ident}` can not be `pub`',
+		pos:     stmt.pos
+		details: w.Details{
+			text: 'Expose the C type through an alias instead, for example: `pub ${w.c_keyword_alias_ident} <Name> = ${stmt.ident}`'
 		}
 	)
 }

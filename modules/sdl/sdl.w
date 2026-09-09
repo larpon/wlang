@@ -6,46 +6,64 @@ $c libsdl {
 }
 
 @[foreign: libsdl]
-pub struct SDL_Window {}
+struct SDL_Window {}
+
+pub alias Window = SDL_Window
 
 @[foreign: libsdl]
-pub struct SDL_Renderer {}
+struct SDL_Renderer {}
+
+pub alias Renderer = SDL_Renderer
 
 @[foreign: libsdl]
-pub struct SDL_Texture {}
+struct SDL_Texture {}
+
+pub alias Texture = SDL_Texture
 
 @[foreign: libsdl]
-pub struct SDL_Surface {}
+struct SDL_Surface {}
+
+pub alias Surface = SDL_Surface
 
 @[foreign: libsdl]
-pub struct SDL_Palette {}
+struct SDL_Palette {}
+
+pub alias Palette = SDL_Palette
 
 @[foreign: libsdl]
-pub struct SDL_Color {
+struct SDL_Color {
 	r u8
 	g u8
 	b u8
 	a u8
 }
 
+pub alias Color = SDL_Color
+
 @[foreign: libsdl]
-pub struct SDL_FRect {
+struct SDL_FRect {
 	x f32
 	y f32
 	w f32
 	h f32
 }
 
+pub alias FRect = SDL_FRect
+
 @[foreign: libsdl]
-pub struct SDL_Rect {
+struct SDL_Rect {
 	x int
 	y int
 	w int
 	h int
 }
 
+pub alias Rect = SDL_Rect
+
 @[foreign: libsdl]
-pub struct SDL_AudioStream {}
+struct SDL_AudioStream {}
+
+pub alias AudioStream = SDL_AudioStream
 
 pub enum SDL_AudioFormat {
 	unknown = 0x0000
@@ -60,14 +78,16 @@ pub enum SDL_AudioFormat {
 }
 
 @[foreign: libsdl]
-pub struct SDL_AudioSpec {
+struct SDL_AudioSpec {
 	format   SDL_AudioFormat
 	channels int
 	freq     int
 }
 
+pub alias AudioSpec = SDL_AudioSpec
+
 @[foreign: libsdl]
-pub struct SDL_KeyboardEvent {
+struct SDL_KeyboardEvent {
 	type      u32
 	reserved  u32
 	timestamp u64
@@ -81,12 +101,15 @@ pub struct SDL_KeyboardEvent {
 	repeat    bool
 }
 
+pub alias KeyboardEvent = SDL_KeyboardEvent
+
 @[foreign: libsdl; size: 128; align: 8]
-pub union SDL_Event {
+union SDL_Event {
 	type u32
 	key  SDL_KeyboardEvent
 }
 
+pub alias Event = SDL_Event
 // SDL_INIT_VIDEO / SDL_INIT_AUDIO, from `SDL_init.h`.
 pub init_video :: u32(1 << 5)
 pub init_audio :: u32(1 << 4)
@@ -130,55 +153,55 @@ pub fn get_error() &char {
 
 fn SDL_CreateWindow(title &char, w int, h int, flags u64) &SDL_Window $foreign libsdl
 
-pub fn create_window(title &char, w int, h int, flags u64) &SDL_Window {
+pub fn create_window(title &char, w int, h int, flags u64) &Window {
 	return SDL_CreateWindow(title, w, h, flags)
 }
 
 fn SDL_CreateWindowAndRenderer(title &char, w int, h int, flags u64, window &&SDL_Window, renderer &&SDL_Renderer) bool $foreign libsdl
 
-pub fn create_window_and_renderer(title &char, w int, h int, flags u64, window &&SDL_Window, renderer &&SDL_Renderer) bool {
+pub fn create_window_and_renderer(title &char, w int, h int, flags u64, window &&Window, renderer &&Renderer) bool {
 	return SDL_CreateWindowAndRenderer(title, w, h, flags, window, renderer)
 }
 
 fn SDL_ShowWindow(window &SDL_Window) $foreign libsdl
 
-pub fn show_window(window &SDL_Window) {
+pub fn show_window(window &Window) {
 	SDL_ShowWindow(window)
 }
 
 fn SDL_DestroyWindow(window &SDL_Window) $foreign libsdl
 
-pub fn destroy_window(window &SDL_Window) {
+pub fn destroy_window(window &Window) {
 	SDL_DestroyWindow(window)
 }
 
 fn SDL_DestroyRenderer(renderer &SDL_Renderer) $foreign libsdl
 
-pub fn destroy_renderer(renderer &SDL_Renderer) {
+pub fn destroy_renderer(renderer &Renderer) {
 	SDL_DestroyRenderer(renderer)
 }
 
 fn SDL_SetRenderDrawColor(renderer &SDL_Renderer, r u8, g u8, b u8, a u8) bool $foreign libsdl
 
-pub fn set_render_draw_color(renderer &SDL_Renderer, r u8, g u8, b u8, a u8) bool {
+pub fn set_render_draw_color(renderer &Renderer, r u8, g u8, b u8, a u8) bool {
 	return SDL_SetRenderDrawColor(renderer, r, g, b, a)
 }
 
 fn SDL_SetRenderScale(renderer &SDL_Renderer, sx f32, sy f32) bool $foreign libsdl
 
-pub fn set_render_scale(renderer &SDL_Renderer, sx f32, sy f32) bool {
+pub fn set_render_scale(renderer &Renderer, sx f32, sy f32) bool {
 	return SDL_SetRenderScale(renderer, sx, sy)
 }
 
 fn SDL_RenderClear(renderer &SDL_Renderer) bool $foreign libsdl
 
-pub fn render_clear(renderer &SDL_Renderer) bool {
+pub fn render_clear(renderer &Renderer) bool {
 	return SDL_RenderClear(renderer)
 }
 
 fn SDL_RenderPresent(renderer &SDL_Renderer) bool $foreign libsdl
 
-pub fn render_present(renderer &SDL_Renderer) bool {
+pub fn render_present(renderer &Renderer) bool {
 	return SDL_RenderPresent(renderer)
 }
 
@@ -190,7 +213,7 @@ pub fn pump_events() {
 
 fn SDL_PollEvent(event &SDL_Event) bool $foreign libsdl
 
-pub fn poll_event(event &SDL_Event) bool {
+pub fn poll_event(event &Event) bool {
 	return SDL_PollEvent(event)
 }
 
@@ -215,126 +238,126 @@ pub fn get_ticks() u64 {
 
 fn SDL_CreateSurfaceFrom(w int, h int, format u32, pixels &void, pitch int) &SDL_Surface $foreign libsdl
 
-pub fn create_surface_from(w int, h int, format u32, pixels &void, pitch int) &SDL_Surface {
+pub fn create_surface_from(w int, h int, format u32, pixels &void, pitch int) &Surface {
 	return SDL_CreateSurfaceFrom(w, h, format, pixels, pitch)
 }
 
 fn SDL_CreateSurfacePalette(surface &SDL_Surface) &SDL_Palette $foreign libsdl
 
-pub fn create_surface_palette(surface &SDL_Surface) &SDL_Palette {
+pub fn create_surface_palette(surface &Surface) &Palette {
 	return SDL_CreateSurfacePalette(surface)
 }
 
 fn SDL_SetPaletteColors(palette &SDL_Palette, colors &SDL_Color, firstcolor int, ncolors int) bool $foreign libsdl
 
-pub fn set_palette_colors(palette &SDL_Palette, colors &SDL_Color, firstcolor int, ncolors int) bool {
+pub fn set_palette_colors(palette &Palette, colors &Color, firstcolor int, ncolors int) bool {
 	return SDL_SetPaletteColors(palette, colors, firstcolor, ncolors)
 }
 
 fn SDL_SetSurfaceColorKey(surface &SDL_Surface, enabled bool, key u32) bool $foreign libsdl
 
-pub fn set_surface_color_key(surface &SDL_Surface, enabled bool, key u32) bool {
+pub fn set_surface_color_key(surface &Surface, enabled bool, key u32) bool {
 	return SDL_SetSurfaceColorKey(surface, enabled, key)
 }
 
 fn SDL_CreateTextureFromSurface(ren &SDL_Renderer, surface &SDL_Surface) &SDL_Texture $foreign libsdl
 
-pub fn create_texture_from_surface(ren &SDL_Renderer, surface &SDL_Surface) &SDL_Texture {
+pub fn create_texture_from_surface(ren &Renderer, surface &Surface) &Texture {
 	return SDL_CreateTextureFromSurface(ren, surface)
 }
 
 fn SDL_SetTextureScaleMode(texture &SDL_Texture, mode int) bool $foreign libsdl
 
-pub fn set_texture_scale_mode(texture &SDL_Texture, mode int) bool {
+pub fn set_texture_scale_mode(texture &Texture, mode int) bool {
 	return SDL_SetTextureScaleMode(texture, mode)
 }
 
 fn SDL_RenderTexture(ren &SDL_Renderer, texture &SDL_Texture, srcrect &SDL_FRect, dstrect &SDL_FRect) bool $foreign libsdl
 
-pub fn render_texture(ren &SDL_Renderer, texture &SDL_Texture, srcrect &SDL_FRect, dstrect &SDL_FRect) bool {
+pub fn render_texture(ren &Renderer, texture &Texture, srcrect &FRect, dstrect &FRect) bool {
 	return SDL_RenderTexture(ren, texture, srcrect, dstrect)
 }
 
 fn SDL_DestroySurface(surface &SDL_Surface) $foreign libsdl
 
-pub fn destroy_surface(surface &SDL_Surface) {
+pub fn destroy_surface(surface &Surface) {
 	SDL_DestroySurface(surface)
 }
 
 fn SDL_DestroyTexture(texture &SDL_Texture) $foreign libsdl
 
-pub fn destroy_texture(texture &SDL_Texture) {
+pub fn destroy_texture(texture &Texture) {
 	SDL_DestroyTexture(texture)
 }
 
 fn SDL_SetRenderVSync(renderer &SDL_Renderer, vsync int) bool $foreign libsdl
 
-pub fn set_render_vsync(renderer &SDL_Renderer, vsync int) bool {
+pub fn set_render_vsync(renderer &Renderer, vsync int) bool {
 	return SDL_SetRenderVSync(renderer, vsync)
 }
 
 fn SDL_SetRenderDrawBlendMode(renderer &SDL_Renderer, mode u32) bool $foreign libsdl
 
-pub fn set_render_draw_blend_mode(renderer &SDL_Renderer, mode u32) bool {
+pub fn set_render_draw_blend_mode(renderer &Renderer, mode u32) bool {
 	return SDL_SetRenderDrawBlendMode(renderer, mode)
 }
 
 fn SDL_SetRenderClipRect(renderer &SDL_Renderer, rect &SDL_Rect) bool $foreign libsdl
 
-pub fn set_render_clip_rect(renderer &SDL_Renderer, rect &SDL_Rect) bool {
+pub fn set_render_clip_rect(renderer &Renderer, rect &Rect) bool {
 	return SDL_SetRenderClipRect(renderer, rect)
 }
 
 fn SDL_RenderFillRect(renderer &SDL_Renderer, rect &SDL_FRect) bool $foreign libsdl
 
-pub fn render_fill_rect(renderer &SDL_Renderer, rect &SDL_FRect) bool {
+pub fn render_fill_rect(renderer &Renderer, rect &FRect) bool {
 	return SDL_RenderFillRect(renderer, rect)
 }
 
 fn SDL_RenderDebugText(renderer &SDL_Renderer, x f32, y f32, str &char) bool $foreign libsdl
 
-pub fn render_debug_text(renderer &SDL_Renderer, x f32, y f32, str &char) bool {
+pub fn render_debug_text(renderer &Renderer, x f32, y f32, str &char) bool {
 	return SDL_RenderDebugText(renderer, x, y, str)
 }
 
 fn SDL_RenderReadPixels(renderer &SDL_Renderer, rect &SDL_Rect) &SDL_Surface $foreign libsdl
 
-pub fn render_read_pixels(renderer &SDL_Renderer, rect &SDL_Rect) &SDL_Surface {
+pub fn render_read_pixels(renderer &Renderer, rect &Rect) &Surface {
 	return SDL_RenderReadPixels(renderer, rect)
 }
 
 fn SDL_SaveBMP(surface &SDL_Surface, file &char) bool $foreign libsdl
 
-pub fn save_bmp(surface &SDL_Surface, file &char) bool {
+pub fn save_bmp(surface &Surface, file &char) bool {
 	return SDL_SaveBMP(surface, file)
 }
 
 fn SDL_OpenAudioDeviceStream(devid u32, spec &SDL_AudioSpec, cb &void, ud &void) &SDL_AudioStream $foreign libsdl
 
-pub fn open_audio_device_stream(devid u32, spec &SDL_AudioSpec, cb &void, ud &void) &SDL_AudioStream {
+pub fn open_audio_device_stream(devid u32, spec &AudioSpec, cb &void, ud &void) &AudioStream {
 	return SDL_OpenAudioDeviceStream(devid, spec, cb, ud)
 }
 
 fn SDL_PutAudioStreamData(stream &SDL_AudioStream, buf &void, len int) bool $foreign libsdl
 
-pub fn put_audio_stream_data(stream &SDL_AudioStream, buf &void, len int) bool {
+pub fn put_audio_stream_data(stream &AudioStream, buf &void, len int) bool {
 	return SDL_PutAudioStreamData(stream, buf, len)
 }
 
 fn SDL_GetAudioStreamQueued(stream &SDL_AudioStream) int $foreign libsdl
 
-pub fn get_audio_stream_queued(stream &SDL_AudioStream) int {
+pub fn get_audio_stream_queued(stream &AudioStream) int {
 	return SDL_GetAudioStreamQueued(stream)
 }
 
 fn SDL_ResumeAudioStreamDevice(stream &SDL_AudioStream) bool $foreign libsdl
 
-pub fn resume_audio_stream_device(stream &SDL_AudioStream) bool {
+pub fn resume_audio_stream_device(stream &AudioStream) bool {
 	return SDL_ResumeAudioStreamDevice(stream)
 }
 
 fn SDL_DestroyAudioStream(stream &SDL_AudioStream) $foreign libsdl
 
-pub fn destroy_audio_stream(stream &SDL_AudioStream) {
+pub fn destroy_audio_stream(stream &AudioStream) {
 	SDL_DestroyAudioStream(stream)
 }

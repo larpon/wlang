@@ -82,6 +82,7 @@ mut:
 	str_demand_arrays         map[string]types.Array     // key: array type ident -> demanded nested array type a `str()` is generated for
 	str_collect_composites    bool                       // `true` while collecting demand from the program AST (not modules)
 	pub_decls                 map[string]bool            // key: decl `<scope_id>.<ident>` -> is_pub (`$foreign` always `false`)
+	foreign_types             map[string]bool            // key: `<scope_id>.<ident>` of a `@[foreign]` struct/union
 	pub_scanned               map[string]bool            // key: module scope_id -> top level decls already scanned
 	op_method_decls           map[string]w.Pos           // key: `<scope_id>.<Type>.<operator>` -> first decl position
 	shadow_methods            map[string]bool            // key: `<scope_id>.<Alias>.<method>` -> registered with `@[shadow]`
