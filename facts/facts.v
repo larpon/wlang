@@ -755,7 +755,8 @@ fn (f &Facts) resolve_resolved(resolved types.Type, key ScopeKey, opts ResolveTy
 fn (f &Facts) resolve_tref(type types.Type, key ScopeKey) types.Type {
 	if type is types.TRef {
 		lookup_key := if type.scope_id != '' { ScopeKey.from_id(type.scope_id) } else { key }
-		if r_opt, _ := f.find_type_or_error(type.ident, lookup_key) {
+		resolved, _ := f.find_type(type.ident, lookup_key)
+		if r_opt := resolved {
 			return r_opt.with_refs(r_opt.refs() + type.refs)
 		}
 	}
@@ -915,8 +916,9 @@ pub fn (f &Facts) scope_id_of(t types.Type, from_key ScopeKey) ?string {
 	match t {
 		types.Struct, types.Union, types.Enum, types.Alias {
 			ident := t.ident()
-			if _, type_scope := f.find_type_or_error(ident, from_key) {
-				return join_scope_id(type_scope.name, ident)
+			found, found_scope := f.find_type(ident, from_key)
+			if found != none {
+				return join_scope_id(found_scope.name, ident)
 			}
 			// Type isn't directly visible from `from_key` (e.g. imported under an
 			// alias as `mod.Type`). Walk imported module scopes and return the first match.

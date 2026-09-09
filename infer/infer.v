@@ -784,7 +784,8 @@ pub fn (c &Infer) resolve_method_fn_type(code_ast &ast.AST, scope_id string, cal
 			key), callee.ident)
 		{
 			ms_key := ScopeKey.from_id(mid.all_before_last('.'))
-			if t_opt, _ := c.facts.find_type_or_error(callee.ident, ms_key, var_refs: false) {
+			found, _ := c.facts.find_type(callee.ident, ms_key, var_refs: false)
+			if t_opt := found {
 				ft := t_opt.unwrap_alias()
 				if ft is types.FnType {
 					return ft
@@ -797,7 +798,8 @@ pub fn (c &Infer) resolve_method_fn_type(code_ast &ast.AST, scope_id string, cal
 			key), callee.ident)
 		{
 			ms_key := ScopeKey.from_id(mid.all_before_last('.'))
-			if t_opt, _ := c.facts.find_type_or_error(callee.ident, ms_key, var_refs: false) {
+			found, _ := c.facts.find_type(callee.ident, ms_key, var_refs: false)
+			if t_opt := found {
 				ft := t_opt.unwrap_alias()
 				if ft is types.FnType {
 					return ft
@@ -807,7 +809,8 @@ pub fn (c &Infer) resolve_method_fn_type(code_ast &ast.AST, scope_id string, cal
 	}
 	if method_scope_id := c.facts.scope_id_of(resolved, key) {
 		ms_key := ScopeKey.from_id(method_scope_id)
-		if t_opt, _ := c.facts.find_type_or_error(callee.ident, ms_key, var_refs: false) {
+		found, _ := c.facts.find_type(callee.ident, ms_key, var_refs: false)
+		if t_opt := found {
 			ft := t_opt.unwrap_alias()
 			if ft is types.FnType {
 				return ft
@@ -819,10 +822,8 @@ pub fn (c &Infer) resolve_method_fn_type(code_ast &ast.AST, scope_id string, cal
 		if outside := c.facts.scope_id_of_outside_method(key, resolved.ident(ptr: false),
 			callee.ident)
 		{
-			if t_opt, _ := c.facts.find_type_or_error(callee.ident, ScopeKey.from_id(outside),
-				var_refs: false
-			)
-			{
+			found, _ := c.facts.find_type(callee.ident, ScopeKey.from_id(outside), var_refs: false)
+			if t_opt := found {
 				ft := t_opt.unwrap_alias()
 				if ft is types.FnType {
 					return ft
@@ -836,7 +837,8 @@ pub fn (c &Infer) resolve_method_fn_type(code_ast &ast.AST, scope_id string, cal
 		unwrapped := c.facts.resolve_type(full_resolved, key, alias: true)
 		if method_scope_id := c.facts.scope_id_of(unwrapped, key) {
 			ms_key := ScopeKey.from_id(method_scope_id)
-			if t_opt, _ := c.facts.find_type_or_error(callee.ident, ms_key, var_refs: false) {
+			found, _ := c.facts.find_type(callee.ident, ms_key, var_refs: false)
+			if t_opt := found {
 				ft := t_opt.unwrap_alias()
 				if ft is types.FnType {
 					return ft
