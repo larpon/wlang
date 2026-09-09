@@ -1,0 +1,6 @@
+error_module_unknown_field_type.w:1:1: error: (comptime.v:132) badfieldmod.w:3:2: error: unknown type `NoSuchType` for field `value`
+g
+  value NoSuchType
+  ~~~~~
+$import '../../vm/test_modules/badfieldmod' as badfieldmod
+~~~~~~~

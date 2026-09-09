@@ -86,7 +86,7 @@ pub enum AudioFormat {
 
 @[foreign: libsdl]
 struct SDL_AudioSpec {
-	format   SDL_AudioFormat
+	format   AudioFormat
 	channels int
 	freq     int
 }
