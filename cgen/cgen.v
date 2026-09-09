@@ -59,6 +59,7 @@ mut:
 
 	fn_defs             map[string]FnDef      // fn key -> definition (which AST + the FnExpr)
 	nested_fns          []FnDef               // named fns nested in bodies ($load/$code/local fns), in file scope
+	deferred_fns        []FnDef               // module fns available to comptime programs
 	foreign_vars        map[string]ForeignVar // W ident -> extern C symbol info
 	foreign_types       map[string]bool       // type idents marked `@[foreign: <lib>]` (use the real C name, no typedef)
 	foreign_type_libs   map[string]string     // `@[foreign: <lib>]` type ident -> library ident
@@ -287,7 +288,9 @@ fn (mut g Gen) run() CResult {
 	// Modules first so their globals init before main, then:
 	// Functions, globals and program body etc.
 	g.declared_scopes = [map[string]bool{}] // script/main top-level scope (`emit_fn` saves/restores its own)
-	for ai in g.all_asts {
+
+	hold_back_module_fns := g.comptime_result != none
+	for idx, ai in g.all_asts {
 		unsafe {
 			g.a = ai
 		}
@@ -300,7 +303,14 @@ fn (mut g Gen) run() CResult {
 				ast.DeclStmt {
 					val := ai.expr(stmt.value)
 					if val is ast.FnExpr {
-						g.emit_fn(val)
+						if hold_back_module_fns && !is_main {
+							g.deferred_fns << FnDef{
+								ai: idx
+								fe: val
+							}
+						} else {
+							g.emit_fn(val)
+						}
 					} else {
 						g.emit_global_decl(stmt)
 					}
@@ -334,13 +344,13 @@ fn (mut g Gen) run() CResult {
 	}
 	g.a = main_ast
 
-	cflags, ldflags := g.collect_flags()
-
 	globals_text := g.globals.str()
 	fns_text := g.fns.str()
 	init_text := g.init_b.str()
 	included_protos, included_fns := g.emit_referenced_nested_fns(globals_text + fns_text +
 		init_text)
+
+	cflags, ldflags := g.collect_flags()
 
 	mut out := strings.new_builder(16384)
 	out.write_string(g.prologue.str())
@@ -383,57 +393,65 @@ fn (mut g Gen) run() CResult {
 }
 
 fn (mut g Gen) emit_referenced_nested_fns(code string) (string, string) {
-	if g.comptime_result == none || g.nested_fns.len == 0 {
+	if g.comptime_result == none {
 		return '', ''
 	}
 	mut pending := g.nested_fns.clone()
-	mut scan := code
-	mut protos := ''
-	mut bodies := ''
-	mut changed := true
-	for changed {
-		changed = false
-		for i := 0; i < pending.len; i++ {
-			name := mangle(c_prefix_fn, pending[i].fe.scope_id())
-			if !contains_c_ident(scan, name) {
-				continue
-			}
-			unsafe {
-				g.a = g.all_asts[pending[i].ai]
-			}
-			saved_fns := g.fns
-			saved_protos := g.protos
-			g.fns = strings.new_builder(1024)
-			g.protos = strings.new_builder(256)
-			g.emit_fn(pending[i].fe)
-			proto := g.protos.str()
-			text := g.fns.str()
-			g.fns = saved_fns
-			g.protos = saved_protos
-			scan += text
-			protos += proto
-			bodies += text
-			pending.delete(i)
-			i--
-			changed = true
-		}
+	pending << g.deferred_fns
+	if pending.len == 0 {
+		return '', ''
 	}
-	return protos, bodies
+	mut by_c_name := map[string][]int{}
+	for i, fd in pending {
+		by_c_name[mangle(c_prefix_fn, fd.fe.scope_id())] << i
+	}
+	mut emitted := []bool{len: pending.len}
+	mut protos := strings.new_builder(4096)
+	mut bodies := strings.new_builder(16384)
+	mut scan := code
+	for scan != '' {
+		mut round := strings.new_builder(4096)
+		for name in c_idents(scan) {
+			for i in by_c_name[name] {
+				if emitted[i] {
+					continue
+				}
+				emitted[i] = true
+				unsafe {
+					g.a = g.all_asts[pending[i].ai]
+				}
+				saved_fns := g.fns
+				saved_protos := g.protos
+				g.fns = strings.new_builder(1024)
+				g.protos = strings.new_builder(256)
+				g.emit_fn(pending[i].fe)
+				protos.write_string(g.protos.str())
+				round.write_string(g.fns.str())
+				g.fns = saved_fns
+				g.protos = saved_protos
+			}
+		}
+		scan = round.str()
+		bodies.write_string(scan)
+	}
+	return protos.str(), bodies.str()
 }
 
-fn contains_c_ident(hay string, name string) bool {
-	mut from := 0
-	for {
-		i := hay.index_after(name, from) or { return false }
-		end := i + name.len
-		before_ok := i == 0 || !is_c_ident_char(hay[i - 1])
-		after_ok := end >= hay.len || !is_c_ident_char(hay[end])
-		if before_ok && after_ok {
-			return true
+fn c_idents(code string) []string {
+	mut names := map[string]bool{}
+	mut i := 0
+	for i < code.len {
+		if !is_c_ident_char(code[i]) {
+			i++
+			continue
 		}
-		from = i + 1
+		start := i
+		for i < code.len && is_c_ident_char(code[i]) {
+			i++
+		}
+		names[code[start..i]] = true
 	}
-	return false
+	return names.keys()
 }
 
 fn is_c_ident_char(c u8) bool {
