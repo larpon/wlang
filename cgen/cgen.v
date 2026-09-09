@@ -45,12 +45,14 @@ mut:
 	init_b   strings.Builder = strings.new_builder(1024) // program body (runs in main)
 	pending  strings.Builder = strings.new_builder(256) // C statements to emit before the statement currently being built (e.g. an `or { }` / `!` unwrap)
 
-	indent    int
-	tmp       int
-	fn_keys   map[string]bool // set of all function scope_id() keys
-	emitted   map[string]bool // structs/enums already emitted
-	cur_ret   ?types.Type     // return type of the function currently being emitted
-	cur_scope string          // current scope id
+	indent       int
+	tmp          int
+	fn_keys      map[string]bool   // set of all function scope_id() keys
+	type_scopes  map[string]string // struct/union/enum ident -> the scope id it is declared in
+	enum_c_names map[string]string // type ident -> C enum type name ('' if the ident is no enum)
+	emitted      map[string]bool   // structs/enums already emitted
+	cur_ret      ?types.Type       // return type of the function currently being emitted
+	cur_scope    string            // current scope id
 
 	module_store []ast.AST  // owns the module ASTs copied out of facts.modules
 	all_asts     []&ast.AST // main AST + every module AST
@@ -171,6 +173,9 @@ fn (mut g Gen) run() CResult {
 					}
 				}
 			} else if stmt is ast.EnumDeclStmt {
+				if stmt.ident !in g.type_scopes {
+					g.type_scopes[stmt.ident] = stmt.scope_id
+				}
 				if stmt.attributes.has(w.c_attr_foreign) {
 					g.foreign_types[stmt.ident] = true
 					for attribute in stmt.attributes {
@@ -186,6 +191,9 @@ fn (mut g Gen) run() CResult {
 					}
 				}
 			} else if stmt is ast.UnionOrStructDeclStmt {
+				if stmt.ident !in g.type_scopes {
+					g.type_scopes[stmt.ident] = stmt.scope_id
+				}
 				if stmt.attributes.has('foreign') {
 					g.foreign_types[stmt.ident] = true
 					for attribute in stmt.attributes {

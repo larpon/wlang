@@ -427,22 +427,35 @@ fn (g &Gen) enum_first_field(ident string) ?string {
 }
 
 // enum_c_type_name returns the C enum type name for `ident`.
-fn (g &Gen) enum_c_type_name(ident string) ?string {
-	for ai in g.all_asts {
+fn (mut g Gen) enum_c_type_name(ident string) ?string {
+	if cached := g.enum_c_names[ident] {
+		if cached == '' {
+			return none
+		}
+		return cached
+	}
+	mut name := ''
+	outer: for ai in g.all_asts {
 		for sid in ai.body {
 			stmt := ai.stmt(sid)
 			if stmt is ast.EnumDeclStmt && stmt.ident == ident {
-				return ident
+				name = ident
+				break outer
 			}
 			if stmt is ast.AliasDeclStmt && stmt.ident == ident {
 				resolved := g.resolve_type(stmt.target_type).unwrap_alias()
 				if resolved is types.Enum {
-					return resolved.ident
+					name = resolved.ident
+					break outer
 				}
 			}
 		}
 	}
-	return none
+	g.enum_c_names[ident] = name
+	if name == '' {
+		return none
+	}
+	return name
 }
 
 fn (mut g Gen) gen_index(e ast.IndexExpr) string {
@@ -926,19 +939,8 @@ fn (g &Gen) type_scope_ident(t types.Type) ?(string, string) {
 }
 
 fn (g &Gen) find_type_scope(ident string) string {
-	for ai in g.all_asts {
-		for sid in ai.body {
-			stmt := ai.stmt(sid)
-			if stmt is ast.UnionOrStructDeclStmt {
-				if stmt.ident == ident {
-					return stmt.scope_id
-				}
-			} else if stmt is ast.EnumDeclStmt {
-				if stmt.ident == ident {
-					return stmt.scope_id
-				}
-			}
-		}
+	if scope_id := g.type_scopes[ident] {
+		return scope_id
 	}
 	return w.c_global_ident
 }
