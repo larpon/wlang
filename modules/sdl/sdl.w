@@ -1,4 +1,4 @@
-libsdl :: $library './libSDL3.so'
+libsdl :: $library 'libSDL3.so'
 
 $c libsdl {
 	#include <SDL3/SDL.h>
@@ -36,9 +36,55 @@ pub struct SDL_FRect {
 	h f32
 }
 
+@[foreign: libsdl]
+pub struct SDL_Rect {
+	x int
+	y int
+	w int
+	h int
+}
+
+@[foreign: libsdl]
+pub struct SDL_AudioStream {}
+
+pub enum SDL_AudioFormat {
+	unknown = 0x0000
+	u8      = 0x0008
+	s8      = 0x8008
+	s16le   = 0x8010
+	s16be   = 0x9010
+	s32le   = 0x8020
+	s32be   = 0x9020
+	f32le   = 0x8120
+	f32be   = 0x9120
+}
+
+@[foreign: libsdl]
+pub struct SDL_AudioSpec {
+	format   SDL_AudioFormat
+	channels int
+	freq     int
+}
+
+@[foreign: libsdl]
+pub struct SDL_KeyboardEvent {
+	type      u32
+	reserved  u32
+	timestamp u64
+	windowID  u32
+	which     u32
+	scancode  u32
+	key       u32
+	mod       u16
+	raw       u16
+	down      bool
+	repeat    bool
+}
+
 @[foreign: libsdl; size: 128; align: 8]
 pub union SDL_Event {
 	type u32
+	key  SDL_KeyboardEvent
 }
 
 // SDL_INIT_VIDEO / SDL_INIT_AUDIO, from `SDL_init.h`.
@@ -52,7 +98,15 @@ pub pixelformat_index8 :: u32(0x13000801)
 pub scalemode_nearest :: 0
 pub scalemode_linear :: 1
 
+// SDL_BLENDMODE_BLEND
+pub blendmode_blend :: u32(1)
+
+// SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK
+pub audio_device_default_playback :: u32(0xFFFFFFFF)
+
 pub event_quit :: u32(0x100)
+pub event_key_down :: u32(0x300)
+pub event_key_up :: u32(0x301)
 
 pub scancode_escape :: 41
 
@@ -211,4 +265,76 @@ fn SDL_DestroyTexture(texture &SDL_Texture) $foreign libsdl
 
 pub fn destroy_texture(texture &SDL_Texture) {
 	SDL_DestroyTexture(texture)
+}
+
+fn SDL_SetRenderVSync(renderer &SDL_Renderer, vsync int) bool $foreign libsdl
+
+pub fn set_render_vsync(renderer &SDL_Renderer, vsync int) bool {
+	return SDL_SetRenderVSync(renderer, vsync)
+}
+
+fn SDL_SetRenderDrawBlendMode(renderer &SDL_Renderer, mode u32) bool $foreign libsdl
+
+pub fn set_render_draw_blend_mode(renderer &SDL_Renderer, mode u32) bool {
+	return SDL_SetRenderDrawBlendMode(renderer, mode)
+}
+
+fn SDL_SetRenderClipRect(renderer &SDL_Renderer, rect &SDL_Rect) bool $foreign libsdl
+
+pub fn set_render_clip_rect(renderer &SDL_Renderer, rect &SDL_Rect) bool {
+	return SDL_SetRenderClipRect(renderer, rect)
+}
+
+fn SDL_RenderFillRect(renderer &SDL_Renderer, rect &SDL_FRect) bool $foreign libsdl
+
+pub fn render_fill_rect(renderer &SDL_Renderer, rect &SDL_FRect) bool {
+	return SDL_RenderFillRect(renderer, rect)
+}
+
+fn SDL_RenderDebugText(renderer &SDL_Renderer, x f32, y f32, str &char) bool $foreign libsdl
+
+pub fn render_debug_text(renderer &SDL_Renderer, x f32, y f32, str &char) bool {
+	return SDL_RenderDebugText(renderer, x, y, str)
+}
+
+fn SDL_RenderReadPixels(renderer &SDL_Renderer, rect &SDL_Rect) &SDL_Surface $foreign libsdl
+
+pub fn render_read_pixels(renderer &SDL_Renderer, rect &SDL_Rect) &SDL_Surface {
+	return SDL_RenderReadPixels(renderer, rect)
+}
+
+fn SDL_SaveBMP(surface &SDL_Surface, file &char) bool $foreign libsdl
+
+pub fn save_bmp(surface &SDL_Surface, file &char) bool {
+	return SDL_SaveBMP(surface, file)
+}
+
+fn SDL_OpenAudioDeviceStream(devid u32, spec &SDL_AudioSpec, cb &void, ud &void) &SDL_AudioStream $foreign libsdl
+
+pub fn open_audio_device_stream(devid u32, spec &SDL_AudioSpec, cb &void, ud &void) &SDL_AudioStream {
+	return SDL_OpenAudioDeviceStream(devid, spec, cb, ud)
+}
+
+fn SDL_PutAudioStreamData(stream &SDL_AudioStream, buf &void, len int) bool $foreign libsdl
+
+pub fn put_audio_stream_data(stream &SDL_AudioStream, buf &void, len int) bool {
+	return SDL_PutAudioStreamData(stream, buf, len)
+}
+
+fn SDL_GetAudioStreamQueued(stream &SDL_AudioStream) int $foreign libsdl
+
+pub fn get_audio_stream_queued(stream &SDL_AudioStream) int {
+	return SDL_GetAudioStreamQueued(stream)
+}
+
+fn SDL_ResumeAudioStreamDevice(stream &SDL_AudioStream) bool $foreign libsdl
+
+pub fn resume_audio_stream_device(stream &SDL_AudioStream) bool {
+	return SDL_ResumeAudioStreamDevice(stream)
+}
+
+fn SDL_DestroyAudioStream(stream &SDL_AudioStream) $foreign libsdl
+
+pub fn destroy_audio_stream(stream &SDL_AudioStream) {
+	SDL_DestroyAudioStream(stream)
 }
