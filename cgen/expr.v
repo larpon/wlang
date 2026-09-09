@@ -732,6 +732,7 @@ fn (mut g Gen) gen_call_raw(e ast.CallExpr) string {
 		if key := g.member_call_key(e.callee, callee) {
 			return g.emit_resolved_call(key, e.args)
 		}
+		g.check_member_call_field(callee)
 	}
 
 	// *all* W functions take `context` as first param...
@@ -751,6 +752,24 @@ fn (mut g Gen) gen_call_raw(e ast.CallExpr) string {
 		}
 	}
 	return '${g.gen_expr(e.callee)}(${args.join(', ')})'
+}
+
+fn (mut g Gen) check_member_call_field(e ast.MemberExpr) {
+	recv := g.resolve_type(g.infer(e.left)).unwrap_alias().with_refs(0)
+	match recv {
+		types.Struct {
+			if recv.has_field(e.ident) {
+				return
+			}
+		}
+		types.Union {
+			if recv.has_field(e.ident) {
+				return
+			}
+		}
+		else {}
+	}
+	panic('(${@FILE_LINE}) no method "${e.ident}" declared for "${recv.ident()}", and no field of that name to call, in scope "${g.a.scope_id}"')
 }
 
 fn (mut g Gen) emit_resolved_call(key string, arg_ids []ast.ExprId) string {
