@@ -27,6 +27,10 @@ const c_tmp_for_len_prefix = '__for_len_'
 const c_tmp_heap_prefix = '__heap_'
 const c_tmp_method_recv_prefix = '__method_recv_'
 
+fn enum_scope_visible_from(decl_scope string, use_scope string) bool {
+	return decl_scope == use_scope || use_scope.starts_with('${decl_scope}.')
+}
+
 // rewrite_enum_value_exprs rewrites EnumValueExpr (`.<ident>`, enum field shorthand, e.g. `.circle`) to MemberExpr.
 fn (mut c Cat) rewrite_enum_value_exprs(mut code_ast ast.AST) {
 	$if time_cat ? || time_all ? {
@@ -40,7 +44,7 @@ fn (mut c Cat) rewrite_enum_value_exprs(mut code_ast ast.AST) {
 	}
 	facts := c.facts
 	mut hints := map[u32]types.Enum{}
-	// TODO: this is a waste of CPU cycles - can we not collect these things earlier?
+	// TODO: this whole thing seems like a waste of CPU cycles - can we not collect these things earlier?
 	c.collect_enum_value_hints(mut code_ast, mut hints)
 
 	for i := 1; i < code_ast.exprs.len; i++ {
@@ -62,19 +66,45 @@ fn (mut c Cat) rewrite_enum_value_exprs(mut code_ast ast.AST) {
 				}
 			}
 
+			mut candidates := []string{}
 			if found_count == 0 {
+				mut visible_count := 0
+				mut visible_depth := -1
+				mut any_count := 0
+				mut any_ident := ''
+				mut any_scope := ''
 				for _, scope in facts.scopes {
 					for _, obj in scope.objects {
 						if obj is types.Type {
 							if obj is types.Enum {
 								if obj.has_field(expr.ident) {
-									found_enum_ident = obj.ident
-									found_scope_name = scope.name
-									found_count++
+									candidates << '${scope.name}.${obj.ident}'
+									any_count++
+									any_ident = obj.ident
+									any_scope = scope.name
+									if !enum_scope_visible_from(scope.name, expr.scope_id) {
+										continue
+									}
+									depth := scope.name.count('.')
+									if depth > visible_depth {
+										visible_depth = depth
+										visible_count = 1
+										found_enum_ident = obj.ident
+										found_scope_name = scope.name
+									} else if depth == visible_depth {
+										visible_count++
+									}
 								}
 							}
 						}
 					}
+				}
+				if visible_count > 0 {
+					found_count = visible_count
+				} else {
+					found_count = any_count
+					found_enum_ident = any_ident
+					found_scope_name = any_scope
 				}
 			}
 
@@ -89,7 +119,7 @@ fn (mut c Cat) rewrite_enum_value_exprs(mut code_ast ast.AST) {
 				})
 			} else {
 				if found_count > 1 {
-					code_ast.error('ambiguous enum field ".${expr.ident}": found in ${found_count} enum types; use explicit form',
+					code_ast.error('ambiguous enum field ".${expr.ident}" in scope "${expr.scope_id}": found in ${found_count} enum types (${candidates.join(', ')}); use explicit form',
 						pos: expr.pos
 					)
 				} else {
