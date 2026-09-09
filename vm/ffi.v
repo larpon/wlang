@@ -100,6 +100,15 @@ pub fn (mut f FFI) shutdown() ! {
 	}
 }
 
+// user_lib_paths returns a list of paths to places `<lib>` in `$library <lib>` could be found.
+fn user_lib_paths(lib string) []string {
+	if os.is_abs_path(lib) {
+		return [lib]
+	}
+	base := os.base(lib)
+	return [os.abs_path(lib), os.join_path('${@VMODROOT}', base), base]
+}
+
 pub fn (mut f FFI) ensure_access(ffi_sym bc.FFISymbol) ! {
 	ffi_lib := ffi_sym.foreign.type as types.FFILib
 	return f.ensure_lib_access(ffi_lib)
@@ -128,11 +137,9 @@ fn (mut f FFI) ensure_lib_access(ffi_lib types.FFILib) ! {
 		}
 		f.system_libs[lib] = dyn_lib
 	} else {
-		// .user: lib holds a relative path (e.g. './libSDL3.so'), resolved against cwd (project root)
-		abs_path := os.abs_path(lib)
 		dyn_lib.loader = &loader.DynamicLibLoader{
 			key:   lib
-			paths: [abs_path]
+			paths: user_lib_paths(lib)
 		}
 		f.user_libs[lib] = dyn_lib
 	}
