@@ -21,7 +21,7 @@ fn (mut c Cat) generate_auto_methods(mut code_ast ast.AST) ! {
 	if code_ast.has_errors() {
 		return
 	}
-	c.generate_enum_cast_fns(mut code_ast)!
+	_ := c.generate_enum_cast_fns(mut code_ast)!
 	if code_ast.has_errors() {
 		return
 	}

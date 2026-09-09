@@ -20,6 +20,7 @@ const c_no_fallback_files = [
 	'vm/comptime_modify_baked_poly_type_arg.w',
 	'vm/comptime_modify_fn_with_string_inter.w',
 	// 'vm/comptime_run_reach.w', // C backend isses with struct comparisons (see `comptime_needs_cmp`)
+	'vm/comptime_run_enum_cast.w',
 	'vm/comptime_run_fixed_array.w',
 	'vm/comptime_run_fn_with_comptime_if.w',
 	'vm/comptime_run_fn_with_defer.w',

@@ -67,7 +67,26 @@ fn (mut c Cat) gen_enum_cast_decls_w_source(mut sb strings.Builder, code_ast &as
 	}
 }
 
-fn (mut c Cat) generate_enum_cast_fns(mut code_ast ast.AST) ! {
+// comptime_generate_enum_cast_fns generates *throwaway* enum cast functions for comptime AST.
+fn (mut c Cat) comptime_generate_enum_cast_fns(mut code_ast ast.AST) ![]ast.StmtId {
+	saved_rewrite := c.rewrite.is_comptime_compile
+	defer {
+		c.rewrite.is_comptime_compile = saved_rewrite
+	}
+	c.rewrite.is_comptime_compile = true
+	ids := c.generate_enum_cast_fns(mut code_ast)!
+	for id in ids {
+		stmt := code_ast.stmt(id)
+		if stmt is ast.DeclStmt {
+			c.comptime_only_fns[stmt.ident] = true
+		}
+	}
+	return ids
+}
+
+// generate_enum_cast_fns generates `__enum_from_int_<Enum>` functions for every enum in `code_ast` that casts to an integer.
+// generate_enum_cast_fns returns the merged statement ids.
+fn (mut c Cat) generate_enum_cast_fns(mut code_ast ast.AST) ![]ast.StmtId {
 	mut enums := if code_ast.type == .module {
 		enum_top_level_decl_idents(code_ast)
 	} else {
@@ -83,13 +102,15 @@ fn (mut c Cat) generate_enum_cast_fns(mut code_ast ast.AST) ! {
 		}
 	}
 	if enums.len == 0 {
-		return
+		return []
 	}
+
 	mut sb := strings.new_builder(256)
+	defer { unsafe { sb.free() } }
 	c.gen_enum_cast_decls_w_source(mut sb, code_ast, enums)
 	source := sb.str()
 	if source.trim_space() == '' {
-		return
+		return []
 	}
 	ids := c.lex_parse_and_merge(mut code_ast, w.Input{
 		source: source
@@ -102,4 +123,5 @@ fn (mut c Cat) generate_enum_cast_fns(mut code_ast ast.AST) ! {
 	mut new_body := ids.clone()
 	new_body << code_ast.body
 	code_ast.body = new_body
+	return ids
 }

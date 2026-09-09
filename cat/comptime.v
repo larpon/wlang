@@ -1821,6 +1821,11 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST, o
 	}
 
 	if own_ast {
+		enum_casts := c.comptime_generate_enum_cast_fns(mut code_ast)!
+		if enum_casts.len > 0 {
+			c.resolve_types_in(mut code_ast, enum_casts, ScopeKey.from_id(code_ast.scope_id))!
+			c.resolve_builtin_types(mut code_ast)
+		}
 		// `rewrite_string_inter` need implicit `.str()` methods.
 		generated := c.generate_str_methods_for_comptime(mut code_ast)!
 		if generated.len > 0 {
