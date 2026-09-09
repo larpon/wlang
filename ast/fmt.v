@@ -932,7 +932,8 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			as_str := if stmt.as_type != .int { ' as ${stmt.as_type}' } else { '' }
 			pub_str := if stmt.is_pub { w.c_pub_decl_prefix } else { '' }
 			tps := f.poly_param_decls(a, stmt.poly_params)
-			sb.write_string('${indents}${pub_str}${w.c_keyword_enum_ident} ${stmt.ident}${tps}${as_str} {\n${fields.str()}${indents}}\n')
+			attr := if s := f.attributes_str(a, stmt.attributes) { '${indents}${s}\n' } else { '' }
+			sb.write_string('${attr}${indents}${pub_str}${w.c_keyword_enum_ident} ${stmt.ident}${tps}${as_str} {\n${fields.str()}${indents}}\n')
 		}
 		AliasDeclStmt {
 			pub_str := if stmt.is_pub { w.c_pub_decl_prefix } else { '' }

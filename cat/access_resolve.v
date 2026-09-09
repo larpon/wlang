@@ -571,7 +571,10 @@ fn (mut c Cat) module_symbol_access(module_ast &ast.AST, ident string) bool {
 	if key !in c.pub_decls {
 		return true
 	}
-	return c.pub_decls[key]
+	if c.pub_decls[key] {
+		return true
+	}
+	return key in c.alias_exposed
 }
 
 // is_module_top_level_decl returns `true` if `ident` is a top level declaration in `module_ast`.
@@ -616,14 +619,23 @@ fn (mut c Cat) scan_access_modifiers(module_ast &ast.AST, stmt_id ast.StmtId, mo
 		ast.UnionOrStructDeclStmt {
 			c.pub_decls['${mod_scope}.${stmt.ident}'] = stmt.is_pub
 			if stmt.attributes.has(w.c_attr_foreign) {
-				c.foreign_types['${mod_scope}.${stmt.ident}'] = true
+				c.alias_exposable['${mod_scope}.${stmt.ident}'] = true
 			}
 		}
 		ast.EnumDeclStmt {
 			c.pub_decls['${mod_scope}.${stmt.ident}'] = stmt.is_pub
+			if stmt.attributes.has(w.c_attr_foreign) {
+				c.alias_exposable['${mod_scope}.${stmt.ident}'] = true
+			}
 		}
 		ast.AliasDeclStmt {
 			c.pub_decls['${mod_scope}.${stmt.ident}'] = stmt.is_pub
+			if stmt.is_pub {
+				target := '${mod_scope}.${stmt.target_type.ident()}'
+				if target !in c.alias_exposed {
+					c.alias_exposed[target] = stmt.ident
+				}
+			}
 		}
 		ast.CompTimeStmt {
 			c.scan_access_modifiers(module_ast, stmt.stmt, mod_scope)
@@ -650,6 +662,7 @@ fn (mut c Cat) check_symbol_access(mut code_ast ast.AST) {
 	}
 	c.scan_module_access(code_ast)
 	mod_scope := code_ast.scope_id
+	mut exposed_by := map[string]string{}
 	for stmt_id in code_ast.body {
 		stmt := code_ast.stmt(stmt_id)
 		match stmt {
@@ -685,10 +698,27 @@ fn (mut c Cat) check_symbol_access(mut code_ast ast.AST) {
 				}
 			}
 			ast.AliasDeclStmt {
-				if stmt.is_pub && '${mod_scope}.${stmt.target_type.ident()}' !in c.foreign_types {
+				if !stmt.is_pub {
+					continue
+				}
+				target_ident := stmt.target_type.ident()
+				target := '${mod_scope}.${target_ident}'
+				private := target in c.pub_decls && !c.pub_decls[target]
+				if !private || target !in c.alias_exposable {
 					c.check_symbol_access_leak_type(mut code_ast, mod_scope, stmt.target_type,
 						stmt.pos, stmt.ident)
+					continue
 				}
+				if first := exposed_by[target] {
+					code_ast.errors << w.make_error(.cat, '`${target_ident}` is already exposed by `${w.c_keyword_alias_ident} ${first}`',
+						pos:     stmt.pos
+						details: w.Details{
+							text: 'module is only allowed to expose type `pub ${w.c_keyword_alias_ident}` once. Use `${first}`'
+						}
+					)
+					continue
+				}
+				exposed_by[target] = stmt.ident
 			}
 			else {}
 		}

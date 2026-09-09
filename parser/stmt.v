@@ -21,10 +21,10 @@ pub fn (mut p Parser) stmt() ast.StmtId {
 		}
 		// `pub` can be between attributes and declaration (`@[params] pub struct`)
 		decl_kind := if tok.kind == .key_pub { p.peek(1).kind } else { tok.kind }
-		if decl_kind !in [.key_struct, .key_union, .key_fn]! {
+		if decl_kind !in [.key_struct, .key_union, .key_enum, .key_fn]! {
 			idents := p.state.attributes.collect_idents().join(', ')
 			p.state.attributes.clear()
-			return p.error_stmt('(${@FILE_LINE}) attribute(s) "${idents}" can currently only precede `struct`, `union` or `fn` declarations, got `.${tok.kind}`',
+			return p.error_stmt('(${@FILE_LINE}) attribute(s) "${idents}" can currently only precede `struct`, `union`, `enum` or `fn` declarations, got `.${tok.kind}`',
 				pos: attr_start_pos
 			)
 		}
@@ -1422,6 +1422,7 @@ pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
 	}
 	p.register_foreign_type(ident) // `@[foreign: <lib>] enum <c_name>` for e.g. C lowercase names
 	p.register_declared_type(ident)
+	enum_attrs := p.take_attributes()
 	poly_params := p.parse_poly_param_decls() // optional `.<$T>` polymorphic parameters
 
 	// Parse optional `as <type>`
@@ -1472,6 +1473,7 @@ pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
 			as_type:     as_type
 			is_pub:      is_pub
 			poly_params: poly_params
+			attributes:  enum_attrs
 			hints:       hints
 		})
 	}
@@ -1519,6 +1521,7 @@ pub fn (mut p Parser) enum_decl_stmt() ast.StmtId {
 		is_pub:      is_pub
 		fields:      fields
 		poly_params: poly_params
+		attributes:  enum_attrs
 		hints:       decl_data.hints
 	})
 }

@@ -637,7 +637,7 @@ Three rules to know:
 
 - **`$foreign` declarations can never be `pub`.** A foreign (C) binding must stay inside the
   module that declares it. It can, however, be wrapped in a W function that is exported instead.
-- **`@[foreign]` structs and unions can never be `pub`.** in modules.
+- **`@[foreign]` structs, unions and enums can never be `pub`.** in modules.
   Instead export an `alias` to it to the C type:
 
 ```w

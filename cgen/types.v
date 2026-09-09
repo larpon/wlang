@@ -366,12 +366,17 @@ fn (mut g Gen) emit_alias(s ast.AliasDeclStmt) {
 }
 
 fn (mut g Gen) emit_enum(s ast.EnumDeclStmt) {
-	name := mangle(c_prefix_type, s.ident)
+	foreign := g.foreign_types[s.ident]
+	name := if foreign { s.ident } else { mangle(c_prefix_type, s.ident) }
 	if g.emitted[name] {
 		return
 	}
 	g.emitted[name] = true
-	g.types_b.writeln('typedef ${c_prim(s.as_type)} ${name};')
+	if foreign {
+		g.mark_foreign_type_lib_used(s.ident)
+	} else {
+		g.types_b.writeln('typedef ${c_prim(s.as_type)} ${name};')
+	}
 
 	type_opt, _ := g.facts.find_type(s.ident, ScopeKey.from_id(s.scope_id))
 	if type_obj := type_opt {

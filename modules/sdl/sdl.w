@@ -65,7 +65,12 @@ struct SDL_AudioStream {}
 
 pub alias AudioStream = SDL_AudioStream
 
-pub enum SDL_AudioFormat {
+// @[foreign: libsdl]
+// TODO: the `@[foreign]` is merely for consistency and internal compiler checks.
+// This enum is not foreign, as it pure W code... Decide what we want here. It would make sense that `@[foreign]` was
+// needed if we had the equivalent of V's `unknown = C.SDL_AudioFormatUnknown` that allows the C compiler to resolve the value...
+// But that will not work if users want to mix enum values from other C libs, unlikely but could be a thing...
+pub enum AudioFormat {
 	unknown = 0x0000
 	u8      = 0x0008
 	s8      = 0x8008
@@ -76,6 +81,8 @@ pub enum SDL_AudioFormat {
 	f32le   = 0x8120
 	f32be   = 0x9120
 }
+
+// pub alias AudioFormat = SDL_AudioFormat
 
 @[foreign: libsdl]
 struct SDL_AudioSpec {

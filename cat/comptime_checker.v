@@ -127,11 +127,18 @@ fn (mut c Cat) check_comptime_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 			is_c_type := stmt.attributes.has(w.c_attr_foreign)
 				|| stmt.attributes.has(w.c_attr_typedef)
 			c.check_type_decl_case(mut code_ast, kind, stmt.ident, stmt.pos, is_c_type)
-			c.check_foreign_type_not_pub(mut code_ast, stmt)
+			if stmt.is_pub {
+				c.check_foreign_type_not_pub(mut code_ast, kind, stmt.ident, stmt.pos,
+					stmt.attributes)
+			}
 		}
 		ast.EnumDeclStmt {
 			c.check_type_decl_case(mut code_ast, w.c_keyword_enum_ident, stmt.ident, stmt.pos,
-				false)
+				stmt.attributes.has(w.c_attr_foreign))
+			if stmt.is_pub {
+				c.check_foreign_type_not_pub(mut code_ast, w.c_keyword_enum_ident, stmt.ident,
+					stmt.pos, stmt.attributes)
+			}
 		}
 		ast.AliasDeclStmt {
 			c.check_type_decl_case(mut code_ast, w.c_keyword_alias_ident, stmt.ident,
@@ -226,15 +233,14 @@ fn (c &Cat) check_primitive_receiver(mut code_ast ast.AST, fn_expr ast.FnExpr) {
 }
 
 // check_foreign_type_not_pub checks that a `@[foreign]` C type is not "leaked" from the files they were declared in.
-fn (c &Cat) check_foreign_type_not_pub(mut code_ast ast.AST, stmt ast.UnionOrStructDeclStmt) {
-	if !stmt.is_pub || !stmt.attributes.has(w.c_attr_foreign) {
+fn (c &Cat) check_foreign_type_not_pub(mut code_ast ast.AST, kind string, ident string, pos w.Pos, attributes [4]ast.Attribute) {
+	if !attributes.has(w.c_attr_foreign) {
 		return
 	}
-	kind := if stmt.is_union { w.c_keyword_union_ident } else { w.c_keyword_struct_ident }
-	code_ast.errors << w.make_error(.cat, '`@[${w.c_attr_foreign}]` ${kind} `${stmt.ident}` can not be `pub`',
-		pos:     stmt.pos
+	code_ast.errors << w.make_error(.cat, '`@[${w.c_attr_foreign}]` ${kind} `${ident}` can not be `pub`',
+		pos:     pos
 		details: w.Details{
-			text: 'Expose the C type through an alias instead, for example: `pub ${w.c_keyword_alias_ident} <Name> = ${stmt.ident}`'
+			text: 'Expose the C type through an alias instead, for example: `pub ${w.c_keyword_alias_ident} <Name> = ${ident}`'
 		}
 	)
 }

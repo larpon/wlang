@@ -438,6 +438,7 @@ pub mut:
 	is_pub      bool // `true` if declared `pub`
 	fields      []EnumField
 	poly_params []PolyParamDecl // `.<$T>` polymorphic parameters (empty = not a template)
+	attributes  [4]Attribute
 	hints       w.Hints = .const
 }
 

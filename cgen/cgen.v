@@ -169,6 +169,21 @@ fn (mut g Gen) run() CResult {
 						fe: val
 					}
 				}
+			} else if stmt is ast.EnumDeclStmt {
+				if stmt.attributes.has(w.c_attr_foreign) {
+					g.foreign_types[stmt.ident] = true
+					for attribute in stmt.attributes {
+						if attribute.ident == w.c_attr_foreign && attribute.value != ast.c_nothing {
+							av := ai.expr(attribute.value)
+							if av is ast.IdentExpr {
+								g.foreign_type_libs[stmt.ident] = av.value
+							} else if lib := ast.expr_literal_string(av) {
+								g.foreign_type_libs[stmt.ident] = lib
+							}
+							break
+						}
+					}
+				}
 			} else if stmt is ast.UnionOrStructDeclStmt {
 				if stmt.attributes.has('foreign') {
 					g.foreign_types[stmt.ident] = true
