@@ -149,8 +149,10 @@ pub fn execute(cmd string, a mem.Allocator) Result {
 	}
 	alloc.free(buf)
 	exit_code :: __vpclose(f)
+	output :: __bytes_to_string(out, alloc)
+	out.free()
 	return Result{
 		exit_code: exit_code
-		output:    __bytes_to_string(out, alloc)
+		output:    output
 	}
 }

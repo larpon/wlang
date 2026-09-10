@@ -73,6 +73,8 @@ $if @os.windows {
 
 // `access` mode test only for the existence of a path (C `F_OK`)
 c_f_ok :: 0
+// `access` mode test for read permission on a path (C `R_OK`)
+c_r_ok :: 4
 
 // `stat` platform layout
 c_stat_buf_size :: 256
@@ -197,6 +199,23 @@ pub fn is_link(path string, a mem.Allocator) bool {
 		return false
 	}
 	return (mode & u16(c_s_ifmt)) == u16(c_s_iflnk)
+}
+
+// is_readable returns `true` if `path` is readable.
+// Warning: `is_readable()` is known to cause a TOCTOU vulnerability when used incorrectly.
+// NOTE: `a` is currently only needed on Windows platforms
+pub fn is_readable(path string, a mem.Allocator) bool {
+	$if @os.windows {
+		alloc :: __pick_allocator(a, context.@allocator)
+		p :: path.replace('/', '\\', alloc)
+		wp :: p.to_wide(allocator: alloc)
+		res :: _waccess(wp, c_r_ok) != -1
+		alloc.free(wp)
+		alloc.free(p.str)
+		return res
+	} $else {
+		return c_access(&char(path.str), c_r_ok) != -1
+	}
 }
 
 // __is_separator returns `true` if `c` is a path separator (slash or backslash).
