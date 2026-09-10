@@ -496,6 +496,88 @@ pub fn (s string) replace(rep string, with string, a mem.Allocator) string {
 	return string{str: buf, len: u32(new_len)}
 }
 
+// __eq_at returns `true` if the bytes of `p` are found in `s` at index `i`.
+fn (s string) __eq_at(i int, p string) bool {
+	pn :: int(p.len)
+	if i < 0 || i + pn > int(s.len) {
+		return false
+	}
+	for j := 0; j < pn; j++ {
+		if s.str[i + j] != p.str[j] {
+			return false
+		}
+	}
+	return true
+}
+
+// split splits the string into an array of strings at the given delimiter.
+// If `delim` is empty the string is split by it's characters.
+// Example: assert 'DEF'.split('') == ['D','E','F']
+// Example: assert 'A B C'.split(' ') == ['A','B','C']
+// NOTE: both array *and* the stringa in it is allocated via `a`
+pub fn (s string) split(delim string, a mem.Allocator) []string {
+	return s.split_nth(delim, 0, a)
+}
+
+// split_nth splits the string based on the passed `delim` substring.
+// It returns the first Nth parts. When N=0, return all the splits.
+// The last returned element has the remainder of the string, even if the remainder contains more `delim` substrings.
+pub fn (s string) split_nth(delim string, nth int, a mem.Allocator) []string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	res := []string{@allocator: alloc}
+	sn :: int(s.len)
+	dn :: int(delim.len)
+	match dn {
+		0 {
+			for i := 0; i < sn; i++ {
+				if nth > 0 && res.len == nth - 1 {
+					res << s.substr(i, sn, alloc)
+					break
+				}
+				res << s.substr(i, i + 1, alloc)
+			}
+		}
+		1 {
+			delim_byte :: delim.str[0]
+			start := 0
+			for i := 0; i < sn; i++ {
+				if s.str[i] == delim_byte {
+					if nth > 0 && res.len == nth - 1 {
+						break
+					}
+					res << s.substr(start, i, alloc)
+					start = i + 1
+				}
+			}
+			if nth < 1 || res.len < nth {
+				res << s.substr(start, sn, alloc)
+			}
+		}
+		else {
+			start := 0
+			// Add up to `nth` segments left of every occurrence of the delimiter.
+			i := 0
+			for i + dn <= sn {
+				if s.__eq_at(i, delim) {
+					if nth > 0 && res.len == nth - 1 {
+						break
+					}
+					res << s.substr(start, i, alloc)
+					i = i + dn
+					start = i
+				} else {
+					i++
+				}
+			}
+			// Then add the remaining part of the string as the last segment.
+			if nth < 1 || res.len < nth {
+				res << s.substr(start, sn, alloc)
+			}
+		}
+	}
+	return res
+}
+
 // trim_space returns a copy of `s` with all leading and trailing white space removed.
 pub fn (s string) trim_space(a mem.Allocator) string {
 	return s.trim(' \n\t\v\f\r', a)
