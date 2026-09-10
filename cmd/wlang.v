@@ -17,6 +17,8 @@ import w.parser
 import w.cgen
 import w.facts as _ { Facts }
 
+const exit_code_cli_usage_error = 64 // "Command-line usage error"
+
 @[params]
 struct VMConfig {
 	dump             bool
@@ -49,6 +51,7 @@ struct Options {
 	interpret        bool     @[only: e]
 	save_bc          string
 	load_bc          string
+	output           string @[short: o]
 	backend          string = 'vm' @[short: b]      // 'vm' = bytecode VM (default), 'c'/'C' = transpile to C99
 	cc               string // `--cc=gcc` or `--cc="zig cc"`
 	comptime_backend string
@@ -107,7 +110,7 @@ fn main() {
 	unknown_flags := no_matches.filter(it.starts_with('-'))
 	if unknown_flags.len > 0 {
 		eprintln('unknown flag(s): ${unknown_flags.join(', ')}')
-		exit(64) // "Command-line usage error"
+		exit(exit_code_cli_usage_error)
 	}
 	if opt.help {
 		println(flag.to_doc[Options]()!)
@@ -115,13 +118,17 @@ fn main() {
 	}
 	if opt.save_bc != '' && opt.load_bc != '' {
 		eprintln('--save-bc and --load-bc are mutually exclusive')
-		exit(64) // "Command-line usage error"
+		exit(exit_code_cli_usage_error)
+	}
+	if opt.output != '' && (opt.save_bc != '' || opt.load_bc != '') {
+		eprintln('-o/--output cannot be combined with --save-bc or --load-bc')
+		exit(exit_code_cli_usage_error)
 	}
 	mut defines := parse_defines(opt.define)
 	if opt.load_bc != '' {
 		if opt.paths.len > 0 {
 			eprintln('--load-bc does not accept a source path (got: ${opt.paths.join(', ')})')
-			exit(64) // "Command-line usage error"
+			exit(exit_code_cli_usage_error)
 		}
 		load_bc(opt.load_bc,
 			dump:        opt.dump
@@ -140,35 +147,39 @@ fn main() {
 		// The input (file or code string) is the arg right after `run` and can not, currently, start with `-`.
 		if ri + 1 >= raw.len {
 			eprintln('`wlang run` requires a file or code argument. Usage: wlang <flags> run <file.w> [args]')
-			exit(64) // "Command-line usage error"
+			exit(exit_code_cli_usage_error)
 		}
 		file_path_or_code = raw[ri + 1]
 		if file_path_or_code.starts_with('-') {
 			eprintln('flags must appear before `run`; found `${file_path_or_code}` after `run`. Usage: wlang <flags> run <file.w> [args]')
-			exit(64) // "Command-line usage error"
+			exit(exit_code_cli_usage_error)
 		}
 		program_args = raw[ri + 2..].clone()
 	} else {
 		if opt.paths.len == 0 {
+			if opt.output != '' {
+				eprintln('-o/--output requires an input file. Usage: wlang -o <path> <file.w>')
+				exit(exit_code_cli_usage_error)
+			}
 			run_repl(opt)!
 			return
 		}
-		if !opt.interpret {
+		if !opt.interpret && opt.output == '' {
 			eprintln('use `wlang run <file.w>` to build and run W programs')
-			exit(64) // "Command-line usage error"
+			exit(exit_code_cli_usage_error)
 		}
 		file_path_or_code = opt.paths[0]
 		program_args = opt.paths[1..].clone()
 	}
 	backend := w.Backend.from(opt.backend) or {
 		eprintln('unknown backend "${opt.backend}" (use `vm` or `c`)')
-		exit(64) // "Command-line usage error"
+		exit(exit_code_cli_usage_error)
 	}
 	mut comptime_backend := ?w.Backend(none)
 	if opt.comptime_backend != '' {
 		comptime_backend = w.Backend.from(opt.comptime_backend) or {
 			eprintln('unknown comptime backend "${opt.comptime_backend}" (use `vm` or `c`)')
-			exit(64) // "Command-line usage error"
+			exit(exit_code_cli_usage_error)
 		}
 	}
 	if !opt.interpret && os.is_file(file_path_or_code) {
@@ -178,6 +189,24 @@ fn main() {
 		w_in := w.Input{
 			source: file_path_or_code
 			type:   .file
+		}
+		if opt.output != '' {
+			build_to_output(w_in,
+				out:              opt.output
+				backend:          backend
+				is_run:           is_run
+				program_args:     program_args
+				defines:          defines
+				dump:             opt.dump
+				backtrace:        opt.backtrace
+				no_parallel:      opt.no_parallel
+				cc:               opt.cc
+				comptime_backend: comptime_backend
+			) or {
+				eprintln('output failed:\n${err.msg()}')
+				exit(1)
+			}
+			return
 		}
 		match backend {
 			.c {
@@ -231,6 +260,24 @@ fn main() {
 		w_in := w.Input{
 			source: file_path_or_code
 			type:   .code
+		}
+		if opt.output != '' {
+			build_to_output(w_in,
+				out:              opt.output
+				backend:          backend
+				is_run:           is_run
+				program_args:     program_args
+				defines:          defines
+				dump:             opt.dump
+				backtrace:        opt.backtrace
+				no_parallel:      opt.no_parallel
+				cc:               opt.cc
+				comptime_backend: comptime_backend
+			) or {
+				eprintln('output failed:\n${err.msg()}')
+				exit(1)
+			}
+			return
 		}
 		match backend {
 			.c {
@@ -378,6 +425,98 @@ fn run_c(input w.Input, config CConfig) ! {
 	os.rm(bin_path) or {} // the pid named binary is this run's only
 	if code_ret != 0 {
 		exit(code_ret)
+	}
+}
+
+@[params]
+struct OutputConfig {
+	out              string
+	backend          w.Backend
+	is_run           bool
+	program_args     []string
+	defines          map[string]string
+	dump             bool
+	backtrace        bool
+	no_parallel      bool
+	cc               string
+	comptime_backend ?w.Backend
+}
+
+// build_to_output builds `input` to the path given via `-o`/`--output`.
+fn build_to_output(input w.Input, config OutputConfig) ! {
+	mut out := config.out
+	if os.is_dir(out) || out.ends_with(os.path_separator) {
+		if !os.is_dir(out) {
+			return error('output directory "${out}" does not exist')
+		}
+		base := if input.type == .file {
+			os.file_name(input.source).all_before_last('.')
+		} else {
+			'w_program'
+		}
+		out = os.join_path(out.trim_string_right(os.path_separator), base)
+	}
+	if out.ends_with('.c') {
+		if config.is_run {
+			return error('cannot `run` a C source output (-o ${out})')
+		}
+		res := code.transpile_c(
+			input:            input
+			defines:          config.defines
+			parallel:         !config.no_parallel
+			comptime_backend: config.comptime_backend
+			vm_config:        vm.Config{
+				enable_backtrace: config.backtrace
+			}
+		)!
+		os.write_file(out, res.source)!
+		mut flags := res.cflags.clone()
+		flags << res.ldflags
+		if flags.len > 0 {
+			eprintln('note: compiling ${out} needs: ${flags.join(' ')}')
+		}
+		return
+	}
+	if config.backend == .c {
+		bin_path := build_c(input,
+			runtime_backend:  .c
+			program_args:     config.program_args
+			defines:          config.defines
+			backtrace:        config.backtrace
+			no_parallel:      config.no_parallel
+			cc:               config.cc
+			comptime_backend: config.comptime_backend
+		)!
+		os.mv(bin_path, out) or {
+			os.cp(bin_path, out)!
+			os.rm(bin_path) or {}
+		}
+		if config.is_run {
+			mut run_argv := [os.real_path(out)]
+			run_argv << config.program_args
+			code_ret := os.system(run_argv.join(' '))
+			if code_ret != 0 {
+				exit(code_ret)
+			}
+		}
+		return
+	}
+	// vm backend: bytecode output
+	bc_path := if out.ends_with('.wbc') { out } else { out + '.wbc' }
+	save_bc(input, bc_path,
+		dump:             config.dump
+		backtrace:        config.backtrace
+		no_parallel:      config.no_parallel
+		defines:          config.defines
+		comptime_backend: config.comptime_backend
+	)!
+	if config.is_run {
+		load_bc(bc_path,
+			dump:        config.dump
+			backtrace:   config.backtrace
+			no_parallel: config.no_parallel
+			defines:     config.defines
+		)!
 	}
 }
 
