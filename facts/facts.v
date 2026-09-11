@@ -27,6 +27,8 @@ pub fn (f &Facts) data_layout() target.DataLayout {
 	return dl
 }
 
+const c_builtin_scope_sub = '${w.c_builtin_scope}.'
+
 pub const c_default_key = ScopeKey{
 	scope_id: '${w.c_global_ident}.${w.c_main_fn_ident}'
 }
@@ -1308,7 +1310,7 @@ pub fn (mut f Facts) merge(src &Facts, config MergeConfig) ! {
 			global_scope.merge(src_scope)!
 			continue
 		}
-		if src_scope_id.starts_with(w.c_builtin_scope + '.') {
+		if src_scope_id.starts_with(c_builtin_scope_sub) {
 			continue
 		}
 		if mut dst_scope := f.scopes[src_scope_id] {
