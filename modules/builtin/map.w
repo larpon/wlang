@@ -494,3 +494,19 @@ fn __map_free(m &map) {
 pub fn (m &map) free() {
 	__map_free(m)
 }
+
+// clear clears the map without deallocating the allocated data.
+pub fn (m &map) clear() {
+	if m.key_values.all_deleted != nil {
+		m.key_values.allocator.free(m.key_values.all_deleted)
+		m.key_values.all_deleted = nil
+	}
+	mem.memset(m.key_values.keys, 0, isize(m.key_values.key_bytes * m.key_values.cap))
+	mem.memset(m.metas, 0, isize(u32(4) * (m.even_index + u32(2) + m.extra_metas)))
+	m.key_values.len = 0
+	m.key_values.deletes = u32(0)
+	m.even_index = u32(30) // init_capacity - 2
+	m.cached_hashbits = 16
+	m.shift = u64(5)
+	m.len = 0
+}

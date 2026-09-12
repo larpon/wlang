@@ -195,6 +195,11 @@ pub fn (a &array) free() {
 	a.cap = 0
 }
 
+// clear clears the array without deallocating the allocated data.
+pub fn (a &array) clear() {
+	a.len = 0
+}
+
 // clone returns a clone of `a` allocated via `al` (or `context.@allocator`).
 // NOTE: needs compiler help: CAT type the result as the receiver's `[]T` (`cat/infer.v`), not as `array`
 pub fn (a &array) clone(al mem.Allocator) array {
