@@ -918,7 +918,11 @@ fn (c &Cat) check_module_shadowing(mut code_ast ast.AST) {
 		stmt := code_ast.stmts[i]
 		match stmt {
 			ast.DeclStmt {
-				what := if code_ast.expr(stmt.value) is ast.FnExpr { 'function' } else { 'variable' }
+				val := code_ast.expr(stmt.value)
+				if val is ast.FnExpr && val.is_method {
+					continue
+				}
+				what := if val is ast.FnExpr { 'function' } else { 'variable' }
 				c.check_module_ident_shadowing(mut code_ast, stmt.ident, stmt.pos, what,
 					own, imports)
 			}
