@@ -330,6 +330,13 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 				)
 				return
 			}
+			// `_ = <right expr>` eval and discard
+			left := c.ast.expr(expr.left)
+			if left is ast.IdentExpr && left.value == w.c_ignore_ident {
+				c.expr(expr.right)
+				c.emit_op(.pop)
+				return
+			}
 			// emit operations for the ident / accessor
 			c.expr(expr.left)
 

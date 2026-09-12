@@ -36,7 +36,7 @@ fn (mut g Gen) gen_expr(id ast.ExprId) string {
 			g.gen_prefix(e)
 		}
 		ast.AssignExpr {
-			'(${g.gen_expr(e.left)} ${e.operator.lexeme} ${g.gen_expr(e.right)})'
+			g.gen_assign_expr(e)
 		}
 		ast.CastExpr {
 			'(${g.c_type(e.type)})(${g.gen_expr(e.expr)})'
@@ -69,6 +69,16 @@ fn (mut g Gen) gen_expr(id ast.ExprId) string {
 			'/* TODO expr: ${e.type_name()} */ 0'
 		}
 	}
+}
+
+// gen_assign_expr emits an assignment.
+fn (mut g Gen) gen_assign_expr(e ast.AssignExpr) string {
+	left := g.a.expr(e.left)
+	if left is ast.IdentExpr && left.value == w.c_ignore_ident {
+		// `_ := <right expr>`
+		return '((void)(${g.gen_expr(e.right)}))'
+	}
+	return '(${g.gen_expr(e.left)} ${e.operator.lexeme} ${g.gen_expr(e.right)})'
 }
 
 // gen_comptime_expr emits a C form of a compile-time expression.
