@@ -46,6 +46,12 @@ pub fn (b &Builder) write_string(s string) {
 	b.write_ptr(s.str, int(s.len))
 }
 
+// writeln writes the bytes of `s` followed by a newline.
+pub fn (b &Builder) writeln(s string) {
+	b.write_ptr(s.str, int(s.len))
+	b << u8(10)
+}
+
 // write_bytes writes the bytes of `data` to the builder using `memcpy`.
 pub fn (b &Builder) write_bytes(data []u8) {
 	b.write_ptr(&u8(data.data), int(data.len))
