@@ -37,6 +37,7 @@ struct CConfig {
 	no_parallel      bool
 	cc               string // for explicitly setting the used C compiler
 	comptime_backend ?w.Backend
+	bake_args        bool = true // bake `__w_args` (false for `-o` binaries that use *runtime* C argv/argc)
 }
 
 @[params]
@@ -395,10 +396,14 @@ fn build_c(input w.Input, config CConfig) !string {
 		}
 	}
 	mut defs := config.defines.clone()
-	prog_name := if input.type == .file { input.source } else { 'wlang' }
-	mut arg_list := [prog_name]
-	arg_list << config.program_args
-	defs['__w_args'] = arg_list.join('\n')
+	if config.bake_args {
+		prog_name := if input.type == .file { input.source } else { 'wlang' }
+		mut arg_list := [prog_name]
+		arg_list << config.program_args
+		defs['__w_args'] = arg_list.join('\n')
+	} else {
+		defs.delete('__w_args')
+	}
 	res := code.transpile_c(
 		input:            input
 		defines:          defs
@@ -460,9 +465,11 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 		if config.is_run {
 			return error('cannot `run` a C source output (-o ${out})')
 		}
+		mut c_defines := config.defines.clone()
+		c_defines.delete('__w_args')
 		res := code.transpile_c(
 			input:            input
-			defines:          config.defines
+			defines:          c_defines
 			parallel:         !config.no_parallel
 			comptime_backend: config.comptime_backend
 			vm_config:        vm.Config{
@@ -477,7 +484,8 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 		}
 		return
 	}
-	if config.backend == .c {
+	// `-o` decides output implicitly from extensions `.c` (above) is C source, `.wbc` is bytecode, all other is a native executable
+	if config.backend == .c || !out.ends_with('.wbc') {
 		bin_path := build_c(input,
 			runtime_backend:  .c
 			program_args:     config.program_args
@@ -486,6 +494,7 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 			no_parallel:      config.no_parallel
 			cc:               config.cc
 			comptime_backend: config.comptime_backend
+			bake_args:        false
 		)!
 		os.mv(bin_path, out) or {
 			os.cp(bin_path, out)!
@@ -501,8 +510,8 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 		}
 		return
 	}
-	// vm backend: bytecode output
-	bc_path := if out.ends_with('.wbc') { out } else { out + '.wbc' }
+	// `.wbc`
+	bc_path := out
 	save_bc(input, bc_path,
 		dump:             config.dump
 		backtrace:        config.backtrace

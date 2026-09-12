@@ -682,9 +682,6 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 				new_body << c.extract_array_inits_from_expr(mut code_ast, stmt.expr, code_ast.scope_id,
 					elem_size)
 				expr := code_ast.expr(stmt.expr)
-				if expr is ast.IfExpr {
-					c.rewrite_array_in_if_expr(mut code_ast, expr, elem_size)
-				}
 				if expr is ast.InfixExpr {
 					if expr.operator.kind == .left_shift {
 						left := code_ast.expr(expr.left)
@@ -2869,6 +2866,15 @@ fn (mut c Cat) rewrite_nested_heap_init(mut code_ast ast.AST, expr_id ast.ExprId
 	})
 }
 
+// is_builtin_array_or_map_method returns `true` for a builtin `array`/`map` method name
+// (the ones with their own desugar / receiver handling).
+fn is_builtin_array_or_map_method(name string) bool {
+	return name in [w.c_builtin_array_method_push, w.c_builtin_array_method_set,
+		w.c_builtin_array_method_pop, w.c_builtin_array_method_clone, w.c_builtin_array_method_insert,
+		w.c_builtin_array_method_delete, w.c_builtin_array_method_free,
+		w.c_builtin_array_method_ensure_cap]!
+}
+
 // rewrite_method_call rewrites a single method call receiver to match the first-param `refs()`.
 // See also: `rewrite_method_receivers`
 fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, expr ast.CallExpr, callee ast.MemberExpr, stmt_scope_id string, stmt_pos w.Pos, mut pre []ast.StmtId, mut post []ast.StmtId) {
@@ -2893,6 +2899,7 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 	mut recv_tmp_ident := ''
 	mut map_elem := ?MapElemTemp(none)
 	mut map_elem_ident := ''
+
 	if arg0 is ast.MemberExpr || arg0 is ast.IndexExpr {
 		recv_type := c.infer_type_from_expr(code_ast, key, arg0) or { return }
 		recv_refs := recv_type.refs()
@@ -2900,6 +2907,32 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 			return
 		}
 		recv_path := code_ast.member_ident_path(arg0_id)
+
+		// TODO: this is not a very nice way to do things... but it works, eh?
+		recv_collection := c.facts.resolve_type(recv_type, key, alias: true, ptr: false)
+		is_builtin_collection_method :=
+			(recv_collection is types.Array || recv_collection is types.Map)
+			&& is_builtin_array_or_map_method(callee.ident)
+		if arg0 is ast.MemberExpr && recv_path != none && param_refs > recv_refs && recv_refs == 0
+			&& !is_builtin_collection_method {
+			working_arg0_id = arg0_id
+			working_recv_refs = recv_refs
+			mut wrapped_direct := working_arg0_id
+			for _ in 0 .. param_refs {
+				wrapped_direct = ast_addr_of(mut code_ast, wrapped_direct, stmt_pos)
+			}
+			mut new_args := []ast.ExprId{cap: expr.args.len}
+			new_args << wrapped_direct
+			for i in 1 .. expr.args.len {
+				new_args << expr.args[i]
+			}
+			code_ast.set_expr(expr_id, ast.CallExpr{
+				...expr
+				args:                 new_args
+				is_receiver_injected: true
+			})
+			return
+		}
 		mut tmp_ident := if path := recv_path {
 			c.rewrite.method_recv_temps[path]
 		} else {

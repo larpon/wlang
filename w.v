@@ -12,6 +12,7 @@ pub const c_main_fn_ident = 'main'
 pub const c_main_fn_scope = 'global.main'
 pub const c_main_fn_scope_id = 'global.main.main'
 pub const c_ignore_ident = '_'
+pub const c_arguments_fn_ident = 'arguments' // builtin fn returning the program's CLI args
 pub const c_deferred_struct_type_ident = '<deferred>' // `UnionOrStructInitExpr.type_ident` placeholder
 pub const c_builtin_ierror_ident = 'IError' // builtin error struct type for `err` in `or { }` blocks
 pub const c_builtin_error_ident = 'error' // builtin `error(msg, code: n)`
@@ -78,6 +79,10 @@ pub const c_builtin_array_method_push = '__push'
 pub const c_builtin_array_method_set = '__set'
 pub const c_builtin_array_method_pop = 'pop'
 pub const c_builtin_array_method_clone = 'clone'
+pub const c_builtin_array_method_insert = 'insert'
+pub const c_builtin_array_method_delete = 'delete'
+pub const c_builtin_array_method_free = 'free'
+pub const c_builtin_array_method_ensure_cap = 'ensure_cap'
 
 pub const c_str_method = 'str' // the magic (`x.str(...)`)
 

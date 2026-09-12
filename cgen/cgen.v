@@ -73,6 +73,7 @@ mut:
 	ref_params          map[string]bool       // params declared as value map/array but passed as a C pointer (W reference types)
 	used_foreign_libs   map[string]bool       // FFI libraries whose `$foreign` symbols are actually emitted
 	declared_scopes     []map[string]bool     // C var names declared per open C scope
+	uses_runtime_args   bool                  // `wlang -o ...` binary uses `argc`/`argv` for `arguments()`
 }
 
 // push_scope opens a new C variable scope (entering a `{ }` block).
@@ -386,6 +387,11 @@ fn (mut g Gen) run() CResult {
 	out.writeln('')
 	out.writeln('int main(int argc, char** argv) {')
 	out.writeln('\t(void)argc; (void)argv;')
+	if g.uses_runtime_args {
+		// for runtime `arguments()` (see emit_runtime_arguments)
+		out.writeln('\t__w_prog_argc = argc;')
+		out.writeln('\t__w_prog_argv = (${c_ty_u8}**)argv;')
+	}
 	// implicit `context` passed by value
 	out.writeln('\t${c_ty_context} ${c_ctx_var} = {0};')
 	out.writeln('\t(void)${c_ctx_var};')

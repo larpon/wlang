@@ -60,7 +60,9 @@ fn test_o_vm_backend_bytecode() {
 	out_bare := os.join_path(work_dir, 'bc_bare')
 	res_bare := os.execute('${w_bin} -o ${out_bare} ${prog}')
 	assert res_bare.exit_code == 0, 'expected success, got:\n${res_bare.output}'
-	assert os.is_file(out_bare + '.wbc'), 'expected bytecode at ${out_bare}.wbc'
+	assert os.is_executable(out_bare), 'expected an executable at ${out_bare}'
+	bare_res := os.execute(out_bare)
+	assert bare_res.output.contains('hi from -o'), 'unexpected output:\n${bare_res.output}'
 
 	out_wbc := os.join_path(work_dir, 'bc_explicit.wbc')
 	res_wbc := os.execute('${w_bin} -o ${out_wbc} ${prog}')
@@ -85,7 +87,7 @@ fn test_o_directory_infers_name() {
 
 	res_bc := os.execute('${w_bin} -o ${out_dir} ${prog}')
 	assert res_bc.exit_code == 0, 'expected success, got:\n${res_bc.output}'
-	assert os.is_file(os.join_path(out_dir, 'dir_infer.wbc')), 'expected bytecode at ${out_dir}/dir_infer.wbc'
+	assert os.is_executable(os.join_path(out_dir, 'dir_infer')), 'expected an executable at ${out_dir}/dir_infer'
 
 	res_exe := os.execute('${w_bin} -b c -o ${out_dir}${os.path_separator} run ${prog}')
 	assert res_exe.exit_code == 0, 'expected success, got:\n${res_exe.output}'

@@ -404,6 +404,13 @@ fn (mut g Gen) emit_fn(fe ast.FnExpr) {
 	}
 	g.protos.writeln('${sig};')
 
+	// Use `argc`/`argv` if no `@d.__w_args` is defined
+	if key == '${w.c_global_ident}.${w.c_arguments_fn_ident}' && fe.params.len == 1
+		&& '__w_args' !in g.facts.defines {
+		g.emit_runtime_arguments(sig, mangle(c_prefix_var, fe.params[0].ident))
+		return
+	}
+
 	saved_ret := g.cur_ret
 	saved_scope := g.cur_scope
 	g.cur_ret = fe.return_type
@@ -438,6 +445,24 @@ fn (mut g Gen) emit_fn(fe ast.FnExpr) {
 	g.fns.writeln('${sig} {')
 	g.fns.writeln('\t(void)${c_ctx_var};')
 	g.fns.write_string(body_b.str())
+	g.fns.writeln('}')
+}
+
+// TODO: this hackery should not be necessary. `arguments` and calls to it should be pure W...
+// emit_runtime_arguments emits a C version of `arguments(a)`.
+// Building a `[]string` from `argc`/`argv` captured in the generated `main`.
+fn (mut g Gen) emit_runtime_arguments(sig string, aname string) {
+	g.uses_runtime_args = true
+	// NOTE: these are declared in globals section (before fn bodies) in `main`...
+	g.globals.writeln('static ${c_ty_i32} __w_prog_argc;')
+	g.globals.writeln('static ${c_ty_u8}** __w_prog_argv;')
+	g.fns.writeln('${sig} {')
+	g.fns.writeln('\t(void)${c_ctx_var}; (void)${aname};')
+	g.fns.writeln('\t${c_ty_string}* __d = (${c_ty_string}*)malloc(sizeof(${c_ty_string}) * (__w_prog_argc > 0 ? __w_prog_argc : 1));')
+	g.fns.writeln('\tfor (${c_ty_i32} __i = 0; __i < __w_prog_argc; __i++) {')
+	g.fns.writeln('\t\t__d[__i] = (${c_ty_string}){ .str = __w_prog_argv[__i], .len = (${c_ty_u32})strlen((char*)__w_prog_argv[__i]) };')
+	g.fns.writeln('\t}')
+	g.fns.writeln('\treturn (${c_ty_array}){ .data = (void*)__d, .len = __w_prog_argc, .cap = __w_prog_argc, .elem_size = sizeof(${c_ty_string}) };')
 	g.fns.writeln('}')
 }
 
