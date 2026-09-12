@@ -69,6 +69,7 @@ pub fn (b &Builder) write_rune(r rune) {
 }
 
 // clear resets the builder length to zero, keeping its capacity for reuse.
+@[shadow]
 pub fn (b &Builder) clear() {
 	b.len = 0
 }
