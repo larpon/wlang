@@ -187,7 +187,7 @@ fn (mut c Compiler) module_fn_type(callee ast.MemberExpr) ?types.FnType {
 	module_ast := c.facts().modules[(left as ast.IdentExpr).value] or { return none }
 	key := ScopeKey.from_id(module_ast.scope_id)
 	type_opt, _ := c.facts().find_type(callee.ident, key)
-	found := type_opt?
+	found := type_opt or { return none }
 	resolved := c.facts().resolve_type(found, key, nested: true, alias: true, ptr: false)
 	if resolved is types.FnType {
 		return resolved

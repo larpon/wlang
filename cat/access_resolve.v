@@ -1165,6 +1165,7 @@ fn (mut c Cat) record_call_builtin(ast_scope_id string, id ast.ExprId, parent_sc
 	}
 	builtin_ident := match resolved {
 		types.Array { w.c_builtin_array_ident }
+		types.Map { w.c_builtin_map_ident }
 		types.String { w.c_builtin_string_ident }
 		types.Rune { w.c_builtin_rune_ident }
 		else { return }

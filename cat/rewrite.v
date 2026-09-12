@@ -2870,8 +2870,8 @@ fn (mut c Cat) rewrite_nested_heap_init(mut code_ast ast.AST, expr_id ast.ExprId
 // (the ones with their own desugar / receiver handling).
 fn is_builtin_array_or_map_method(name string) bool {
 	return name in [w.c_builtin_array_method_push, w.c_builtin_array_method_set,
-		w.c_builtin_array_method_pop, w.c_builtin_array_method_clone, w.c_builtin_array_method_insert,
-		w.c_builtin_array_method_delete, w.c_builtin_array_method_free,
+		w.c_builtin_array_method_pop, w.c_builtin_array_method_clear, w.c_builtin_array_method_clone,
+		w.c_builtin_array_method_insert, w.c_builtin_array_method_delete, w.c_builtin_array_method_free,
 		w.c_builtin_array_method_ensure_cap]!
 }
 
