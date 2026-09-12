@@ -20,10 +20,37 @@ fn _fileno(stream &void) int $foreign crt
 
 fn _read(fd int, buf &void, count u32) int $foreign crt
 
+fn c_system(cmd &char) int $foreign libc 'system'
+
+fn crt_system(cmd &char) int $foreign crt 'system'
+
 // Result has exit code and output of an `execute`d command
 pub struct Result {
 	exit_code int
 	output    string
+}
+
+// system runs `cmd` via OS C libraries `system` function, stdio is inherited by the child process, and returns `cmd`'s exit code.
+pub fn system(cmd string, a mem.Allocator) int {
+	alloc :: __pick_allocator(a, context.@allocator)
+	// TODO: W strings should always be NULL terminated - double check why we ended up neededing this...
+	ccmd :: cmd.clone(alloc) // NUL terminated copy
+	status := 0
+	$if @os.windows {
+		status = crt_system(&char(ccmd.str))
+	} $else {
+		status = c_system(&char(ccmd.str))
+	}
+	alloc.free(ccmd.str)
+	$if @os.windows {
+		return status
+	} $else {
+		// Unix `system` returns a wait status: WIFEXITED -> WEXITSTATUS
+		if (status & 127) != 0 {
+			return 128 + (status & 127) // terminated by signal is a shell convention :/
+		}
+		return (status >> 8) & 255
+	}
 }
 
 // __vpopen starts `cmd` for reading and returns its C fd (`FILE *`), or `nil` on failure.
