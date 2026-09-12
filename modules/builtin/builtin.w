@@ -104,6 +104,8 @@ pub fn panic(msg string) {
 }
 
 // arguments returns the command-line arguments passed to the program. The returned array is allocated via `a` (or `context.@allocator`).
+// TODO:: fix and unify argc/argv handling somehow so e.g. cgen need not to generate it's own `arguments()` (they should
+// be pure W) and the VM works as intended without much hackery :( cgen partly uses !defined `@d.__w_args` as a trigger...
 pub fn arguments(a mem.Allocator) []string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	res := []string{@allocator: alloc}
