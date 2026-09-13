@@ -8,7 +8,7 @@ const c_num_workers = runtime.nr_cpus()
 
 const c_project_root = os.real_path(@VMODROOT)
 
-const c_tmp = os.join_path(os.temp_dir(), 'w_c_vs_vm_test')
+const c_tmp = os.join_path(os.temp_dir(), 'w_cmd_wlang_c_vs_vm_test')
 
 const c_walker_dirs = [
 	os.join_path(c_project_root, 'tests'),
@@ -83,7 +83,7 @@ fn file_worker(jobs_ch chan FileJob, results_ch chan FileResult) {
 }
 
 fn test_c_backend_matches_vm_on_suite() {
-	w_bin := build.w(name: 'w_for_c_vs_vm_test') or {
+	w_bin := build.w(name: 'w_for_cmd_wlang_c_vs_vm_test') or {
 		assert false, 'failed to build cmd/wlang: ${err.msg()}'
 		return
 	}

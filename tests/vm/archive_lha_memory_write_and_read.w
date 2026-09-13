@@ -1,6 +1,6 @@
 // TODO: this specific test, with `-gc none`, is known to cause relatively rare crashes in the following tests:
 // tests/wbc/serialize_test.v
-// tests/cmd/c_vs_vm_test.v
+// tests/cmd/cmd_wlang_c_vs_vm_test.v
 // tests/vm/vm_test.v
 // The culprit seems to be the W VM GC but several attempts to fix it has failed due to it being hard to reproduce...
 $import mem
