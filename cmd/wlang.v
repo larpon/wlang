@@ -17,6 +17,7 @@ import w.parser
 import w.cgen
 import w.facts as _ { Facts }
 
+const version_info = 'wlang v0.0.1 built with V'
 const exit_code_cli_usage_error = 64 // "Command-line usage error"
 
 @[params]
@@ -56,6 +57,7 @@ struct Options {
 	backend          string = 'vm' @[short: b]      // 'vm' = bytecode VM (default), 'c'/'C' = transpile to C99
 	cc               string // `--cc=gcc` or `--cc="zig cc"`
 	comptime_backend string
+	version          bool @[short: v]
 }
 
 fn args_with_wflags() []string {
@@ -112,6 +114,10 @@ fn main() {
 	if unknown_flags.len > 0 {
 		eprintln('unknown flag(s): ${unknown_flags.join(', ')}')
 		exit(exit_code_cli_usage_error)
+	}
+	if opt.version {
+		println(version_info)
+		exit(0)
 	}
 	if opt.help {
 		println(flag.to_doc[Options]()!)
