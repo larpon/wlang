@@ -75,7 +75,7 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId) {
 					left := code_ast.expr(expr.left)
 					if left is ast.IndexExpr {
 						orig_base_id := left.left
-						orig_is_member := code_ast.expr(orig_base_id) is ast.MemberExpr
+						orig_base := code_ast.expr(orig_base_id)
 						mut pre := c.extract_map_reads(mut code_ast, left.left, code_ast.scope_id)
 						idx_norm := c.normalize_map_index_base(mut code_ast, mut pre,
 							expr.left, code_ast.scope_id)
@@ -87,14 +87,26 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId) {
 							left2 := code_ast.expr(assign2.left) as ast.IndexExpr
 							new_body << c.make_map_set_stmts(mut code_ast, left2, assign2.right,
 								mtype)
-							if orig_is_member {
-								base := code_ast.expr(left2.left)
+							base := code_ast.expr(left2.left)
+							if orig_base is ast.MemberExpr {
 								if base is ast.IdentExpr {
 									wb_rhs := ast_ident(mut code_ast, base.value, base.scope_id,
 										left.pos)
 									wb := ast_assign(mut code_ast, orig_base_id, wb_rhs,
 										left.pos)
 									new_body << ast_expr_stmt(mut code_ast, wb, left.pos)
+								}
+							} else if orig_base is ast.IndexExpr {
+								if base is ast.IdentExpr {
+									wb_rhs := ast_ident(mut code_ast, base.value, base.scope_id,
+										left.pos)
+									outer_id := code_ast.make_expr(orig_base)
+									wb := ast_assign(mut code_ast, outer_id, wb_rhs, left.pos)
+									mut wb_body := [
+										ast_expr_stmt(mut code_ast, wb, left.pos),
+									]
+									c.rewrite_map_stmts(mut code_ast, mut wb_body)
+									new_body << wb_body
 								}
 							}
 							continue
