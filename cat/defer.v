@@ -148,6 +148,7 @@ fn (mut dw DeferWalker) walk_stmt_exprs(mut code_ast ast.AST, stmt_id ast.StmtId
 		}
 		ast.AssertStmt {
 			dw.walk_expr(mut code_ast, stmt.expr)
+			dw.walk_expr(mut code_ast, stmt.message)
 		}
 		ast.PrintStmt {
 			dw.walk_expr(mut code_ast, stmt.expr)

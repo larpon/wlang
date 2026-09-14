@@ -41,7 +41,13 @@ pub fn (s &Stmt) lookup_ident(a &AST, ident string, cfg LookupIdentConfig) ?Expr
 			return none
 		}
 		AssertStmt {
-			return a.expr(s.expr).lookup_ident(a, ident, cfg)
+			if found := a.expr(s.expr).lookup_ident(a, ident, cfg) {
+				return found
+			}
+			if s.message == c_nothing {
+				return none
+			}
+			return a.expr(s.message).lookup_ident(a, ident, cfg)
 		}
 		PrintStmt {
 			return a.expr(s.expr).lookup_ident(a, ident, cfg)
@@ -137,7 +143,11 @@ pub fn (s Stmt) scope_string(a &AST) string {
 			'(${s.value})'
 		}
 		AssertStmt {
-			'assert ${a.expr(s.expr).scope_string(a)}'
+			if s.message == c_nothing {
+				'assert ${a.expr(s.expr).scope_string(a)}'
+			} else {
+				'assert ${a.expr(s.expr).scope_string(a)}, ${a.expr(s.message).scope_string(a)}'
+			}
 		}
 		PrintStmt {
 			'${s.kind}(${a.expr(s.expr).scope_string(a)})'
@@ -257,8 +267,8 @@ pub struct AssertStmt {
 pub:
 	pos w.Pos
 pub mut:
-	expr ExprId // `a == 0`
-	// extra ExprId // `'a is zero'`
+	expr    ExprId // `a == 0`
+	message ExprId // `'a is zero'`, c_nothing = none
 }
 
 pub enum PrintKind {

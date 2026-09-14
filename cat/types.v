@@ -539,8 +539,12 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 			ast.DeclStmt {
 				c.resolve_types_in_or_blocks(mut code_ast, stmt.value, scope_key)!
 			}
-			ast.ReturnStmt, ast.AssertStmt, ast.PrintStmt {
+			ast.ReturnStmt, ast.PrintStmt {
 				c.resolve_types_in_or_blocks(mut code_ast, stmt.expr, scope_key)!
+			}
+			ast.AssertStmt {
+				c.resolve_types_in_or_blocks(mut code_ast, stmt.expr, scope_key)!
+				c.resolve_types_in_or_blocks(mut code_ast, stmt.message, scope_key)!
 			}
 			else {}
 		}
@@ -1430,6 +1434,7 @@ fn (mut c Cat) collect_decl_deps_stmt(code_ast &ast.AST, stmt_id ast.StmtId, cal
 		}
 		ast.AssertStmt {
 			c.collect_decl_deps_expr(code_ast, stmt.expr, caller_fqi, decl_scope)
+			c.collect_decl_deps_expr(code_ast, stmt.message, caller_fqi, decl_scope)
 		}
 		ast.PrintStmt {
 			c.collect_decl_deps_expr(code_ast, stmt.expr, caller_fqi, decl_scope)
@@ -1626,6 +1631,7 @@ pub fn (mut c Cat) inject_method_receivers(mut code_ast ast.AST, body []ast.Stmt
 			}
 			ast.AssertStmt {
 				c.inject_method_receivers_in_expr(mut code_ast, stmt.expr)
+				c.inject_method_receivers_in_expr(mut code_ast, stmt.message)
 			}
 			ast.PrintStmt {
 				c.inject_method_receivers_in_expr(mut code_ast, stmt.expr)

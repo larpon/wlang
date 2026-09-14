@@ -837,6 +837,7 @@ fn (mut c Cat) comptime_for_substitute_stmt(mut code_ast ast.AST, stmt_id ast.St
 		}
 		ast.AssertStmt {
 			c.comptime_for_substitute_expr(mut code_ast, stmt.expr, var_ident, values)!
+			c.comptime_for_substitute_expr(mut code_ast, stmt.message, var_ident, values)!
 		}
 		ast.PrintStmt {
 			c.comptime_for_substitute_expr(mut code_ast, stmt.expr, var_ident, values)!

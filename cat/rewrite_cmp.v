@@ -61,8 +61,12 @@ fn (mut c Cat) rewrite_cmp_stmts(mut code_ast ast.AST, mut body []ast.StmtId, sc
 					c.rewrite_cmp_expr(mut code_ast, stmt.value, stmt.scope_id, mut prefix)
 				}
 			}
-			ast.ExprStmt, ast.AssertStmt, ast.PrintStmt {
+			ast.ExprStmt, ast.PrintStmt {
 				c.rewrite_cmp_expr(mut code_ast, stmt.expr, scope_id, mut prefix)
+			}
+			ast.AssertStmt {
+				c.rewrite_cmp_expr(mut code_ast, stmt.expr, scope_id, mut prefix)
+				c.rewrite_cmp_expr(mut code_ast, stmt.message, scope_id, mut prefix)
 			}
 			ast.ReturnStmt {
 				c.rewrite_cmp_expr(mut code_ast, stmt.expr, scope_id, mut prefix)

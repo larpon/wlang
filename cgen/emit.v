@@ -531,7 +531,19 @@ fn (mut g Gen) gen_stmt(mut b strings.Builder, id ast.StmtId) {
 		ast.AssertStmt {
 			s := g.gen_expr(stmt.expr)
 			g.flush_pending(mut b)
-			g.line(mut b, 'if (!(${s})) { fprintf(stderr, "W assert failed\\n"); exit(1); }')
+			if stmt.message == ast.c_nothing {
+				g.line(mut b, 'if (!(${s})) { fprintf(stderr, "W assert failed\\n"); exit(1); }')
+			} else {
+				// message is only built if the assert fails...
+				g.line(mut b, 'if (!(${s})) {')
+				g.indent++
+				msg := g.gen_expr(stmt.message)
+				g.flush_pending(mut b)
+				g.line(mut b, 'fprintf(stderr, "W assert failed: %.*s\\n", (int)(${msg}).len, (${msg}).str);')
+				g.line(mut b, 'exit(1);')
+				g.indent--
+				g.line(mut b, '}')
+			}
 		}
 		ast.ContextPushStmt {
 			g.line(mut b, '{ ${c_ty_context} __saved_ctx = ${c_ctx_var};')

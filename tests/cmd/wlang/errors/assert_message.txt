@@ -1,0 +1,4 @@
+before
+run_file failed:
+<memory>:0:0: error: assert failed in "main": x must be 2, got 1
+

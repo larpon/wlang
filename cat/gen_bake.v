@@ -1137,8 +1137,12 @@ fn (mut c Cat) bake_subst_stmt(mut code_ast ast.AST, stmt_id ast.StmtId, binding
 			code_ast.set_stmt(stmt_id, s)
 			c.bake_subst_expr(mut code_ast, stmt.value, bindings, old_prefix, new_prefix)
 		}
-		ast.ExprStmt, ast.AssertStmt, ast.PrintStmt {
+		ast.ExprStmt, ast.PrintStmt {
 			c.bake_subst_expr(mut code_ast, stmt.expr, bindings, old_prefix, new_prefix)
+		}
+		ast.AssertStmt {
+			c.bake_subst_expr(mut code_ast, stmt.expr, bindings, old_prefix, new_prefix)
+			c.bake_subst_expr(mut code_ast, stmt.message, bindings, old_prefix, new_prefix)
 		}
 		ast.ReturnStmt {
 			c.bake_subst_expr(mut code_ast, stmt.expr, bindings, old_prefix, new_prefix)
@@ -1348,8 +1352,12 @@ fn (mut c Cat) bake_resolve_comptime_stmt(mut code_ast ast.AST, stmt_id ast.Stmt
 		ast.DeclStmt {
 			c.bake_resolve_comptime_expr(mut code_ast, stmt.value, tinfos)!
 		}
-		ast.ExprStmt, ast.AssertStmt, ast.PrintStmt {
+		ast.ExprStmt, ast.PrintStmt {
 			c.bake_resolve_comptime_expr(mut code_ast, stmt.expr, tinfos)!
+		}
+		ast.AssertStmt {
+			c.bake_resolve_comptime_expr(mut code_ast, stmt.expr, tinfos)!
+			c.bake_resolve_comptime_expr(mut code_ast, stmt.message, tinfos)!
 		}
 		ast.ReturnStmt {
 			c.bake_resolve_comptime_expr(mut code_ast, stmt.expr, tinfos)!

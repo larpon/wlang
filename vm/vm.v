@@ -813,6 +813,14 @@ pub fn (mut v VM) execute() !Result {
 					return .runtime_error
 				}
 			}
+			.assert_failed {
+				value := v.stack_pop()
+				$if debug_execution ? {
+					eprintln('${v.instruction_header(frame, instruction)} ${value.debug()}')
+				}
+				v.runtime_error('assert failed in "${frame.closure.fun.name}": ${v.format_value(value)}')
+				return .runtime_error
+			}
 			.print {
 				kind := ast.PrintKind.from(frame.read_byte()) or { ast.PrintKind.println }
 				value := v.stack_pop()
@@ -1501,9 +1509,9 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			target := unsafe { w.Type(chunk.code[offset + 1]) }
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> ${target}')
 		}
-		.nil, .assert, .eq, .gt, .lt, .le, .ge, .add, .subtract, .multiply, .divide, .bit_and,
-		.bit_or, .bit_xor, .bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true, .false, .pop,
-		.current_closure {
+		.nil, .assert, .assert_failed, .eq, .gt, .lt, .le, .ge, .add, .subtract, .multiply,
+		.divide, .bit_and, .bit_or, .bit_xor, .bit_not, .shl, .shr, .ushr, .mod, .not, .negate,
+		.true, .false, .pop, .current_closure {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 			// return offset + 1
 		}

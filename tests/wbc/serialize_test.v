@@ -185,6 +185,7 @@ const wbc_run_error_expected = [
 	'tests/cmd/wlang/errors/assert_false.w',
 	'tests/cmd/wlang/errors/assert_non_bool.w',
 	'tests/cmd/wlang/errors/assert_fail_in_called_fn.w',
+	'tests/cmd/wlang/errors/assert_message.w',
 	'tests/cmd/wlang/errors/ffi_user_lib_not_found.w',
 	'tests/cmd/wlang/errors_backtrace/assert_nested.w',
 	'tests/cmd/wlang/errors_backtrace/assert_in_fn.w',

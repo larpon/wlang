@@ -314,7 +314,8 @@ fn offset_stmt(s Stmt, expr_off u32, stmt_off u32) Stmt {
 		AssertStmt {
 			Stmt(AssertStmt{
 				...s
-				expr: s.expr.offset(expr_off)
+				expr:    s.expr.offset(expr_off)
+				message: s.message.offset(expr_off)
 			})
 		}
 		PrintStmt {
@@ -556,7 +557,11 @@ pub fn (mut a AST) delete_stmt(id StmtId) {
 	match stmt {
 		ErrorStmt, BreakStmt, ContinueStmt, SemicolonStmt, AliasDeclStmt, CBlockStmt, ImportStmt,
 		MarkStmt {}
-		AssertStmt, PrintStmt, ExprStmt, ReturnStmt {
+		AssertStmt {
+			a.delete_expr(stmt.expr)
+			a.delete_expr(stmt.message)
+		}
+		PrintStmt, ExprStmt, ReturnStmt {
 			a.delete_expr(stmt.expr)
 		}
 		BlockStmt {
@@ -797,7 +802,8 @@ pub fn (mut a AST) copy_stmt_from(src &AST, src_id StmtId) StmtId {
 		AssertStmt {
 			a.make_stmt(AssertStmt{
 				...stmt
-				expr: a.copy_expr_from(src, stmt.expr)
+				expr:    a.copy_expr_from(src, stmt.expr)
+				message: a.copy_expr_from(src, stmt.message)
 			})
 		}
 		PrintStmt {

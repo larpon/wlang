@@ -339,7 +339,11 @@ fn (mut c Cat) check_option_result_stmt(mut code_ast ast.AST, sid ast.StmtId, re
 		ast.ExprStmt {
 			c.check_option_result_expr(mut code_ast, stmt.expr, ret_type, mut handled)
 		}
-		ast.AssertStmt, ast.PrintStmt {
+		ast.AssertStmt {
+			c.check_option_result_expr(mut code_ast, stmt.expr, ret_type, mut handled)
+			c.check_option_result_expr(mut code_ast, stmt.message, ret_type, mut handled)
+		}
+		ast.PrintStmt {
 			c.check_option_result_expr(mut code_ast, stmt.expr, ret_type, mut handled)
 		}
 		ast.DeclStmt {

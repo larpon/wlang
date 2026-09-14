@@ -147,3 +147,10 @@ fn test_casts_that_are_not_redundant_are_kept() {
 		'x := [2]u8{u8(1.5), 2}':          'x := [2]u8{u8(1.5), 2}'
 	})!
 }
+
+fn test_assert_message() {
+	asserts.expect_formatted({
+		"assert x==1,   'x must be 1'": "assert x == 1, 'x must be 1'"
+		'assert x==1':                  'assert x == 1'
+	})!
+}

@@ -64,17 +64,18 @@ pub enum OpCode as u8 {
 	reinterpret // operands: target Type byte. For bit identical C union fields
 	//
 	// W VM values is stored in C-ABI layout (`target.DataLayout`)
-	frame_addr  // operands: u32 offset. Pushes `&frame.data[offset]`
-	global_addr // operands: u32 offset. Pushes `&globals_data[offset]`
-	sret_addr   // push return address
-	field       // operands: u32 offset. addr -> addr + offset
-	elem        // operands: u32 stride. (addr, index) -> addr + index * stride
-	array_index // operands: u16 type id of the element. (array, index) -> element address
-	load        // operands: u16 type id. addr -> value
-	store       // operands: u16 type id. (addr, value) -> (), (aggregate byte copy)
-	copy        // operands: u16 type id. (dst addr, src addr) -> (), (value copy)
-	zero        // operands: u32 offset + u32 size. Zero all frame data
-	dup         // duplicate the top of the stack
+	frame_addr    // operands: u32 offset. Pushes `&frame.data[offset]`
+	global_addr   // operands: u32 offset. Pushes `&globals_data[offset]`
+	sret_addr     // push return address
+	field         // operands: u32 offset. addr -> addr + offset
+	elem          // operands: u32 stride. (addr, index) -> addr + index * stride
+	array_index   // operands: u16 type id of the element. (array, index) -> element address
+	load          // operands: u16 type id. addr -> value
+	store         // operands: u16 type id. (addr, value) -> (), (aggregate byte copy)
+	copy          // operands: u16 type id. (dst addr, src addr) -> (), (value copy)
+	zero          // operands: u32 offset + u32 size. Zero all frame data
+	dup           // duplicate the top of the stack
+	assert_failed // report popped string from failed assert: `assert false, '<string>'`
 }
 
 pub struct Chunk {
@@ -163,9 +164,10 @@ pub fn Chunk.instruction_size(op_code OpCode) int {
 pub fn Chunk.instruction_operands(op_code OpCode) int {
 	return match op_code {
 		.nil, .return, .return_value, .return_err, .return_none, .return_propagate, .clear_opt_res,
-		.assert, .eq, .gt, .lt, .le, .ge, .add, .subtract, .multiply, .divide, .bit_and, .bit_or,
-		.bit_xor, .bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true, .false, .pop,
-		.current_closure, .get_context, .context_init_end, .builtin_end, .sret_addr, .dup {
+		.assert, .assert_failed, .eq, .gt, .lt, .le, .ge, .add, .subtract, .multiply, .divide,
+		.bit_and, .bit_or, .bit_xor, .bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true,
+		.false, .pop, .current_closure, .get_context, .context_init_end, .builtin_end, .sret_addr,
+		.dup {
 			0
 		}
 		.get_free, .print, .reinterpret {

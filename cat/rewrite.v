@@ -864,6 +864,8 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 			ast.AssertStmt {
 				new_body << c.extract_array_inits_from_expr(mut code_ast, stmt.expr, code_ast.scope_id,
 					elem_size)
+				new_body << c.extract_array_inits_from_expr(mut code_ast, stmt.message,
+					code_ast.scope_id, elem_size)
 				new_body << stmt_id
 			}
 			ast.ForStmt {
@@ -2623,9 +2625,13 @@ fn (mut c Cat) rewrite_method_receivers_stmts(mut code_ast ast.AST, body []ast.S
 			ast.AssertStmt {
 				pre, post := c.rewrite_method_receivers_in_expr(mut code_ast, stmt.expr,
 					code_ast.scope_id, stmt.pos)
+				msg_pre, msg_post := c.rewrite_method_receivers_in_expr(mut code_ast,
+					stmt.message, code_ast.scope_id, stmt.pos)
 				new_body << pre
+				new_body << msg_pre
 				new_body << stmt_id
 				new_body << post
+				new_body << msg_post
 			}
 			ast.PrintStmt {
 				pre, post := c.rewrite_method_receivers_in_expr(mut code_ast, stmt.expr,

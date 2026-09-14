@@ -214,7 +214,17 @@ pub fn (mut c Compiler) context_push_stmt(stmt ast.ContextPushStmt) {
 
 pub fn (mut c Compiler) assert_stmt(stmt ast.AssertStmt) {
 	c.expr(stmt.expr)
-	c.emit_op(.assert)
+	if stmt.message == ast.c_nothing {
+		c.emit_op(.assert)
+		return
+	}
+	// message is only built if the assert fails...
+	ok_jump := c.emit_jump(.jump_if_true)
+	c.emit_op(.pop)
+	c.expr(stmt.message)
+	c.emit_op(.assert_failed)
+	c.patch_jump(ok_jump, c.code_end())
+	c.emit_op(.pop)
 }
 
 pub fn (mut c Compiler) print_stmt(stmt ast.PrintStmt) {

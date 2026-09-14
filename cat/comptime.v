@@ -2124,6 +2124,7 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 		}
 		ast.AssertStmt {
 			c.comptime_walk_expr(mut code_ast, stmt.expr)!
+			c.comptime_walk_expr(mut code_ast, stmt.message)!
 		}
 		ast.PrintStmt {
 			c.comptime_walk_expr(mut code_ast, stmt.expr)!
@@ -2723,6 +2724,9 @@ pub fn stats_stmt(code_ast &ast.AST, stmt ast.Stmt) Stats {
 		}
 		ast.AssertStmt {
 			s.add(stats_expr(code_ast, code_ast.expr(stmt.expr)))
+			if stmt.message != ast.c_nothing {
+				s.add(stats_expr(code_ast, code_ast.expr(stmt.message)))
+			}
 		}
 		ast.PrintStmt {
 			s.add(stats_expr(code_ast, code_ast.expr(stmt.expr)))

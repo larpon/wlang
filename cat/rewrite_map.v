@@ -133,6 +133,7 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId) {
 			}
 			ast.AssertStmt {
 				new_body << c.extract_map_reads(mut code_ast, stmt.expr, code_ast.scope_id)
+				new_body << c.extract_map_reads(mut code_ast, stmt.message, code_ast.scope_id)
 				new_body << stmt_id
 			}
 			ast.ForStmt {

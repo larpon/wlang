@@ -474,9 +474,15 @@ pub fn (mut p Parser) assert_stmt() ast.StmtId {
 		)
 	}
 	expr := p.expr(.lowest)
+	mut message := ast.c_nothing
+	if p.cur().kind == .comma {
+		p.next()
+		message = p.expr(.lowest)
+	}
 	return p.ast.make_stmt(ast.AssertStmt{
-		pos:  start_pos
-		expr: expr
+		pos:     start_pos
+		expr:    expr
+		message: message
 	})
 }
 

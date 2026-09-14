@@ -295,7 +295,11 @@ fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) {
 				)
 			}
 		}
-		ast.AssertStmt, ast.PrintStmt {
+		ast.AssertStmt {
+			c.check_expr(mut code_ast, stmt.expr)
+			c.check_expr(mut code_ast, stmt.message)
+		}
+		ast.PrintStmt {
 			c.check_expr(mut code_ast, stmt.expr)
 		}
 		ast.ReturnStmt {

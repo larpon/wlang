@@ -822,7 +822,12 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 		AssertStmt {
 			f.col = indents.len + 'assert '.len
 			expr := f.expr(a, stmt.expr)
-			sb.write_string('${indents}assert ${expr}${f.trailing(stmt.pos.line)}\n')
+			message := if stmt.message == c_nothing {
+				''
+			} else {
+				', ${f.expr(a, stmt.message)}'
+			}
+			sb.write_string('${indents}assert ${expr}${message}${f.trailing(stmt.pos.line)}\n')
 		}
 		PrintStmt {
 			f.col = indents.len + '${stmt.kind}'.len + 1

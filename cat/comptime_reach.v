@@ -216,6 +216,7 @@ fn comptime_reach_stmt(code_ast &ast.AST, sid ast.StmtId, mut refs ReachRefs) {
 		ast.ImportStmt, ast.MarkStmt {}
 		ast.AssertStmt {
 			comptime_reach_expr(code_ast, stmt.expr, mut refs)
+			comptime_reach_expr(code_ast, stmt.message, mut refs)
 		}
 		ast.PrintStmt {
 			comptime_reach_expr(code_ast, stmt.expr, mut refs)
