@@ -37,7 +37,12 @@ fn ast_deref(mut code_ast ast.AST, ident_name string, scope_id string, pos w.Pos
 }
 
 fn ast_cast(mut code_ast ast.AST, type types.Type, inner ast.ExprId, pos w.Pos) ast.ExprId {
-	return code_ast.make_expr(ast.CastExpr{ pos: pos, type: type, expr: inner })
+	return code_ast.make_expr(ast.CastExpr{
+		pos:          pos
+		type:         type
+		expr:         inner
+		is_generated: true
+	})
 }
 
 // ast_value_deref builds `*inner` (value dereference of a pointer expression).

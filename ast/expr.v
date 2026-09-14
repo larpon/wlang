@@ -980,9 +980,10 @@ pub mut:
 // <Type>(<expr>) type cast (`i16(x)`, `u32(42)`, &void(s), &Struct(s)).
 pub struct CastExpr {
 pub mut:
-	pos  w.Pos
-	type types.Type
-	expr ExprId
+	pos          w.Pos
+	type         types.Type
+	expr         ExprId
+	is_generated bool // `true` for CAT generated casts TODO: should not be necessary to exempt from cast checks :(
 }
 
 // @<namespace>.<ident> (e.g., @os.linux, @arch.amd64, @code.line)

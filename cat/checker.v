@@ -626,7 +626,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 		}
 		ast.CastExpr {
 			// Disallow `bool(x)` and `&bool(x)`
-			if cast_targets_bool(expr.type) {
+			if !expr.is_generated && cast_targets_bool(expr.type) {
 				code_ast.errors << w.make_error(.cat, 'cast to `${expr.type.ident()}` is not allowed. Use `x != 0` instead',
 					pos: expr.pos
 				)
