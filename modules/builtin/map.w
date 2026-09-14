@@ -385,6 +385,9 @@ fn __map_expand(m &map) {
 
 // __map_get_check returns a pointer to the stored value bytes, or `nil` if `key` is absent.
 fn __map_get_check(m &map, key &void) &void {
+	if m.metas == nil {
+		return nil // TODO: what does an empty map contain if queried?? See "map_zero_value_read.w"
+	}
 	im :: __map_key_to_index(m, key)
 	index := im.index
 	meta := im.meta
