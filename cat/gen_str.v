@@ -296,11 +296,20 @@ fn literal_to_str(e ast.BasicLitExpr) ?string {
 // TODO: this should be done on a higher level together with some other loop already iterating...
 fn (c &Cat) collect_const_strings(code_ast &ast.AST) map[string]string {
 	mut m := map[string]string{}
-	for sid in code_ast.body {
-		s := code_ast.stmt(sid)
+	collect_const_strings_in(code_ast, mut m)
+	for _, module_ast in c.facts.modules {
+		collect_const_strings_in(&module_ast, mut m)
+	}
+	return m
+}
+
+// collect_const_strings_in collects string `::` constants in `decl_ast` to `m`.
+fn collect_const_strings_in(decl_ast &ast.AST, mut m map[string]string) {
+	for sid in decl_ast.body {
+		s := decl_ast.stmt(sid)
 		if s is ast.DeclStmt {
 			if s.hints.has(.const) && s.value != ast.c_nothing {
-				v := code_ast.expr(s.value)
+				v := decl_ast.expr(s.value)
 				if v is ast.BasicLitExpr {
 					if val := literal_to_str(v) {
 						m['${s.scope_id}.${s.ident}'] = val
@@ -309,7 +318,6 @@ fn (c &Cat) collect_const_strings(code_ast &ast.AST) map[string]string {
 			}
 		}
 	}
-	return m
 }
 
 fn (c &Cat) const_string_of(code_ast &ast.AST, part_id ast.ExprId, const_strs map[string]string) ?string {
@@ -327,6 +335,12 @@ fn (c &Cat) const_string_of(code_ast &ast.AST, part_id ast.ExprId, const_strs ma
 				break
 			}
 			sid = sid.all_before_last('.')
+		}
+	} else if pe is ast.MemberExpr {
+		// `<module>.<const>` (also nested `<a>.<b>.<const>`)
+		path := code_ast.member_ident_path(part_id)?
+		if val := const_strs['${w.c_global_ident}.${path}'] {
+			return val
 		}
 	}
 	return none

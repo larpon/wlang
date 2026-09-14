@@ -80,23 +80,32 @@ fn (mut c Cat) in_array_elems(mut code_ast ast.AST, right_id ast.ExprId) ?[]ast.
 	}
 	// fixed-array type `[N]T`
 	if right is ast.IdentExpr {
-		key := ScopeKey.from_id(right.scope_id)
-		t := c.infer_type_from_expr(code_ast, key, right) or { return none }
-		rt := c.facts.resolve_type(t, key, alias: true)
-		if rt is types.FixedArray {
-			if rt.len < 0 {
-				return none
-			}
-			pos := right.pos
-			mut elems := []ast.ExprId{cap: rt.len}
-			for k := 0; k < rt.len; k++ {
-				idx := ast_literal(mut code_ast, .integer, '${k}', pos)
-				elems << ast_index(mut code_ast, right_id, idx, pos)
-			}
-			return elems
-		}
+		return c.in_fixed_array_elems(mut code_ast, right_id, right.scope_id, right.pos)
+	}
+	if right is ast.MemberExpr {
+		return c.in_fixed_array_elems(mut code_ast, right_id, right.scope_id, right.pos)
 	}
 	return none
+}
+
+// in_fixed_array_elems returns the index expressions for `x in <right_id>` where `right_id` is a fixed array.
+fn (mut c Cat) in_fixed_array_elems(mut code_ast ast.AST, right_id ast.ExprId, scope_id string, pos w.Pos) ?[]ast.ExprId {
+	key := ScopeKey.from_id(scope_id)
+	t := c.infer_type_from_expr(code_ast, key, code_ast.expr(right_id)) or { return none }
+	rt := c.facts.resolve_type(t, key, alias: true)
+	if rt !is types.FixedArray {
+		return none
+	}
+	fixed := rt as types.FixedArray
+	if fixed.len < 0 {
+		return none
+	}
+	mut elems := []ast.ExprId{cap: fixed.len}
+	for k := 0; k < fixed.len; k++ {
+		idx := ast_literal(mut code_ast, .integer, '${k}', pos)
+		elems << ast_index(mut code_ast, right_id, idx, pos)
+	}
+	return elems
 }
 
 // rewrite_in_array_infix replaces the `in`/`!in` infix at `id` with `in`  -> `(x == e0) || (x == e1) || ...`, `!in` -> `(x != e0) && (x != e1) && ...`.
