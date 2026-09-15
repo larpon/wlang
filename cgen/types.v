@@ -72,6 +72,12 @@ fn (mut g Gen) collect_clashing_type_names() {
 				}
 				scopes[ident][stmt.scope_id] = true
 			}
+			if stmt is ast.EnumDeclStmt {
+				if w.is_builtin_type_ident(stmt.ident) {
+					continue
+				}
+				scopes[stmt.ident][stmt.scope_id] = true
+			}
 			if stmt is ast.AliasDeclStmt {
 				if w.is_builtin_type_ident(stmt.ident) {
 					continue
@@ -132,11 +138,45 @@ fn (mut g Gen) clash_safe_c_name(ident string, t types.Type) string {
 		g.mark_foreign_type_lib_used(ident)
 		return ident
 	}
+	resolved := g.resolve_type(t)
+	if resolved is types.Enum {
+		return g.enum_c_name(ident, resolved.scope_id)
+	}
 	if !g.clashing_type_names[ident] {
 		return mangle(c_prefix_type, ident)
 	}
 	key := '${ident}#${g.struct_sig(t)}'
 	return g.clash_c_names[key] or { mangle(c_prefix_type, ident) }
+}
+
+// enum_c_name returns the C name of the enum `ident` declared in `scope_id`.
+fn (mut g Gen) enum_c_name(ident string, scope_id string) string {
+	if !g.clashing_type_names[ident] {
+		return mangle(c_prefix_type, ident)
+	}
+	key := '${scope_id}|${ident}'
+	if cached := g.enum_c_names[key] {
+		return cached
+	}
+	mut name := mangle(c_prefix_type, ident)
+	if _ := g.enum_decl_in(ident, scope_id) {
+		name = mangle(c_prefix_type, '${scope_id}.${ident}')
+	}
+	g.enum_c_names[key] = name
+	return name
+}
+
+// enum_decl_in returns the enum `ident` declared in `scope_id`.
+fn (g &Gen) enum_decl_in(ident string, scope_id string) ?ast.EnumDeclStmt {
+	for ai in g.all_asts {
+		for sid in ai.body {
+			stmt := ai.stmt(sid)
+			if stmt is ast.EnumDeclStmt && stmt.ident == ident && stmt.scope_id == scope_id {
+				return stmt
+			}
+		}
+	}
+	return none
 }
 
 fn (g &Gen) struct_sig(t_in types.Type) string {
@@ -367,11 +407,12 @@ fn (mut g Gen) emit_alias(s ast.AliasDeclStmt) {
 
 fn (mut g Gen) emit_enum(s ast.EnumDeclStmt) {
 	foreign := g.foreign_types[s.ident]
-	name := if foreign { s.ident } else { mangle(c_prefix_type, s.ident) }
-	if g.emitted[name] {
+	prefix := g.enum_c_name(s.ident, s.scope_id)
+	name := if foreign { s.ident } else { prefix }
+	if g.emitted[prefix] {
 		return
 	}
-	g.emitted[name] = true
+	g.emitted[prefix] = true
 	if foreign {
 		g.mark_foreign_type_lib_used(s.ident)
 	} else {
@@ -383,7 +424,7 @@ fn (mut g Gen) emit_enum(s ast.EnumDeclStmt) {
 		resolved := g.facts.resolve_type(type_obj, ScopeKey.from_id(s.scope_id), alias: true)
 		if resolved is types.Enum {
 			for f in resolved.fields {
-				g.types_b.writeln('#define ${mangle(c_prefix_type, s.ident)}_${f.ident} ((${name})${f.value})')
+				g.types_b.writeln('#define ${prefix}_${f.ident} ((${name})${f.value})')
 			}
 			return
 		}
@@ -397,7 +438,7 @@ fn (mut g Gen) emit_enum(s ast.EnumDeclStmt) {
 				val = ve.value.i64()
 			}
 		}
-		g.types_b.writeln('#define ${mangle(c_prefix_type, s.ident)}_${f.ident} ((${name})${val})')
+		g.types_b.writeln('#define ${prefix}_${f.ident} ((${name})${val})')
 		next = val + 1
 	}
 }

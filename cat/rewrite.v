@@ -56,9 +56,12 @@ fn (mut c Cat) rewrite_enum_value_exprs(mut code_ast ast.AST) {
 			mut found_count := 0
 
 			if hint_enum := hints[u32(i)] {
-				_, enum_scope := facts.find_type(hint_enum.ident, ScopeKey.from_id(expr.scope_id),
-					module_scopes: true
-				)
+				hint_key := if hint_enum.scope_id != '' {
+					ScopeKey.from_id(hint_enum.scope_id)
+				} else {
+					ScopeKey.from_id(expr.scope_id)
+				}
+				_, enum_scope := facts.find_type(hint_enum.ident, hint_key, module_scopes: true)
 				if !isnil(enum_scope) {
 					found_enum_ident = hint_enum.ident
 					found_scope_name = enum_scope.name

@@ -330,11 +330,11 @@ fn (mut g Gen) gen_prefix(e ast.PrefixExpr) string {
 		}
 		// an enum has no fields to init so use first declared field
 		mut init_value := ''
-		if enum_name := g.enum_c_type_name(right.type_ident) {
-			field := g.enum_first_field(enum_name) or {
-				panic('(${@FILE_LINE}) enum "${enum_name}" has no fields to allocate with `&`')
+		if decl := g.enum_decl_of(right.type_ident) {
+			if decl.fields.len == 0 {
+				panic('(${@FILE_LINE}) enum "${decl.ident}" has no fields to allocate with `&`')
 			}
-			init_value = '${mangle(c_prefix_type, enum_name)}_${field}'
+			init_value = '${g.enum_c_name(decl.ident, decl.scope_id)}_${decl.fields[0].ident}'
 		} else {
 			init_value = g.gen_expr(e.right)
 		}
@@ -348,7 +348,7 @@ fn (mut g Gen) gen_member(e ast.MemberExpr) string {
 	// `EnumType.field` (incl. alias to enum)
 	if left is ast.IdentExpr {
 		if enum_name := g.enum_c_type_name(left.value) {
-			return '${mangle(c_prefix_type, enum_name)}_${e.ident}'
+			return '${enum_name}_${e.ident}'
 		}
 	}
 	// `module.Enum.field` (e.g. `mem.AllocatorMode.alloc`)
@@ -402,7 +402,7 @@ fn (g &Gen) module_member(mod_alias string, ident string) ?string {
 	return none
 }
 
-fn (g &Gen) module_enum_field(e ast.MemberExpr) ?string {
+fn (mut g Gen) module_enum_field(e ast.MemberExpr) ?string {
 	leftmost := g.a.left_most(e.left)
 	left := g.a.expr(e.left)
 	if leftmost is ast.IdentExpr && left is ast.MemberExpr {
@@ -413,55 +413,52 @@ fn (g &Gen) module_enum_field(e ast.MemberExpr) ?string {
 		if type_obj := type_opt {
 			resolved := g.facts.resolve_type(type_obj, key, alias: true)
 			if resolved is types.Enum && resolved.has_field(e.ident) {
-				return '${mangle(c_prefix_type, resolved.ident)}_${e.ident}'
+				return '${g.enum_c_name(resolved.ident, resolved.scope_id)}_${e.ident}'
 			}
 		}
 	}
 	return none
 }
 
-// enum_first_field returns the first declared field ident of the enum `ident`.
-fn (g &Gen) enum_first_field(ident string) ?string {
-	for ai in g.all_asts {
-		for sid in ai.body {
-			stmt := ai.stmt(sid)
-			if stmt is ast.EnumDeclStmt && stmt.ident == ident {
-				if stmt.fields.len == 0 {
-					return none
+// enum_decl_of returns the enum declaration named by `ident`, following an `alias` to an enum.
+// The AST being generated is searched first, so an unqualified ident finds its own module's enum.
+fn (g &Gen) enum_decl_of(ident string) ?ast.EnumDeclStmt {
+	for own in [true, false]! {
+		for ai in g.all_asts {
+			if own != (ai == g.a) {
+				continue
+			}
+			for sid in ai.body {
+				stmt := ai.stmt(sid)
+				if stmt is ast.EnumDeclStmt && stmt.ident == ident {
+					return stmt
 				}
-				return stmt.fields[0].ident
+				if stmt is ast.AliasDeclStmt && stmt.ident == ident {
+					resolved := g.resolve_type(stmt.target_type).unwrap_alias()
+					if resolved is types.Enum {
+						return g.enum_decl_in(resolved.ident, resolved.scope_id)
+					}
+				}
 			}
 		}
 	}
 	return none
 }
 
-// enum_c_type_name returns the C enum type name for `ident`.
+// enum_c_type_name returns the C enum type name for `ident`, as used from the AST being generated.
 fn (mut g Gen) enum_c_type_name(ident string) ?string {
-	if cached := g.enum_c_names[ident] {
+	key := 'ref:${g.a.scope_id}|${ident}'
+	if cached := g.enum_c_names[key] {
 		if cached == '' {
 			return none
 		}
 		return cached
 	}
 	mut name := ''
-	outer: for ai in g.all_asts {
-		for sid in ai.body {
-			stmt := ai.stmt(sid)
-			if stmt is ast.EnumDeclStmt && stmt.ident == ident {
-				name = ident
-				break outer
-			}
-			if stmt is ast.AliasDeclStmt && stmt.ident == ident {
-				resolved := g.resolve_type(stmt.target_type).unwrap_alias()
-				if resolved is types.Enum {
-					name = resolved.ident
-					break outer
-				}
-			}
-		}
+	if decl := g.enum_decl_of(ident) {
+		name = g.enum_c_name(decl.ident, decl.scope_id)
 	}
-	g.enum_c_names[ident] = name
+	g.enum_c_names[key] = name
 	if name == '' {
 		return none
 	}

@@ -49,7 +49,7 @@ mut:
 	tmp          int
 	fn_keys      map[string]bool   // set of all function scope_id() keys
 	type_scopes  map[string]string // struct/union/enum ident -> the scope id it is declared in
-	enum_c_names map[string]string // type ident -> C enum type name ('' if the ident is no enum)
+	enum_c_names map[string]string // scope_id.ident -> enum C name
 	emitted      map[string]bool   // structs/enums already emitted
 	cur_ret      ?types.Type       // return type of the function currently being emitted
 	cur_scope    string            // current scope id
@@ -66,7 +66,7 @@ mut:
 	foreign_types       map[string]bool       // type idents marked `@[foreign: <lib>]` (use the real C name, no typedef)
 	foreign_type_libs   map[string]string     // `@[foreign: <lib>]` type ident -> library ident
 	typedef_types       map[string]bool       // type idents marked `@[typedef]` (emit a C typedef from W fields, keep the C name)
-	clashing_type_names map[string]bool       // struct/union type names declared in more than one scope (same name, different module)
+	clashing_type_names map[string]bool       // struct/union/enum/alias type names declared in more than one scope (same name, different module)
 	clash_c_names       map[string]string     // "<name>#<layout-sig>" -> scope C name (e.g. w_global_mem_Allocator)
 	local_types         map[string]types.Type // ident -> type for locals/params in the current function (CAT does not always type desugared temps)
 	global_types        map[string]types.Type // ident -> type for top-level globals (persists across functions)
