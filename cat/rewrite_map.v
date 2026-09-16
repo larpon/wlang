@@ -63,7 +63,18 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId) {
 						expr.pos, expr)
 				} else if expr is ast.IndexExpr && c.map_type_of(code_ast, expr.left) != none {
 					mtype := c.map_type_of(code_ast, expr.left) or { types.Map{} }
-					new_body << c.make_map_get_stmts(mut code_ast, stmt.ident, expr, mtype)
+					mut pre := c.extract_map_reads(mut code_ast, expr.left, stmt.scope_id)
+					idx_norm := c.normalize_map_index_base(mut code_ast, mut pre, stmt.value,
+						stmt.scope_id)
+					new_body << pre
+					base_norm := code_ast.expr(idx_norm.left)
+					if base_norm is ast.IdentExpr {
+						new_body << c.make_map_get_stmts(mut code_ast, stmt.ident, idx_norm,
+							mtype)
+					} else {
+						new_body << c.extract_map_reads(mut code_ast, stmt.value, stmt.scope_id)
+						new_body << stmt_id
+					}
 				} else {
 					new_body << c.extract_map_reads(mut code_ast, stmt.value, stmt.scope_id)
 					new_body << stmt_id
@@ -490,9 +501,8 @@ fn (mut c Cat) normalize_map_index_base(mut code_ast ast.AST, mut stmts []ast.St
 		value_type: c.map_concrete(mtype.value_type, key)
 	})) or { c.error_type(mut code_ast, err.msg(), pos: idx.pos) }
 	new_idx := ast.IndexExpr{
-		pos:   idx.pos
-		left:  ast_ident(mut code_ast, tmp, scope_id, idx.pos)
-		index: idx.index
+		...idx
+		left: ast_ident(mut code_ast, tmp, scope_id, idx.pos)
 	}
 	code_ast.set_expr(expr_id, new_idx)
 	return new_idx
