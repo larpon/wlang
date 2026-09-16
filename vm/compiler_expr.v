@@ -1135,6 +1135,17 @@ fn (mut c Compiler) emit_call_result_member(fn_type types.FnType, fn_ident strin
 		c.emit_builtin_complex_member(w.c_builtin_string_ident, key, expr, ident)
 		return
 	}
+	if resolved is types.Rune {
+		_, rune_scope := mfacts.find_type_or_error(w.c_builtin_rune_ident, key) or {
+			c.error('(${@FILE_LINE}) could not find builtin "${w.c_builtin_rune_ident}" type: ${err.msg()}',
+				pos: expr.pos
+			)
+			return
+		}
+		c.emit_method_global('${rune_scope.name}.${w.c_builtin_rune_ident}.${ident}',
+			expr.pos)
+		return
+	}
 	if resolved is types.Array {
 		if !c.try_emit_user_array_method(key, resolved.ident(), ident, expr.pos) {
 			c.emit_builtin_complex_member(w.c_builtin_array_ident, key, expr, ident)

@@ -1037,36 +1037,9 @@ fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 			c.record_call_builtin(code_ast.scope_id, id, expr.scope_id, lit_type, key,
 				callee.ident, contrib)
 		}
-		ast.CallExpr {
-			// Method on a fn return value `fn_ret_struct(...).method()`.
-			inner_callee := code_ast.expr(callee_left.callee)
-			if inner_callee is ast.IdentExpr {
-				fn_type_opt, _ := c.facts.find_type(inner_callee.value, key)
-				if fn_type := fn_type_opt {
-					if fn_type is types.FnType {
-						if ret_type := fn_type.return_type {
-							resolved := c.facts.resolve_type(ret_type, key)
-							if resolved is types.Struct || resolved is types.Union
-								|| resolved is types.Enum {
-								type_opt, type_scope := c.facts.find_type(resolved.ident(),
-									key, module_scopes: true)
-								if type_opt != none {
-									target := '${type_scope.name}.${resolved.ident()}.${callee.ident}'
-									c.facts.access_table.set_access(code_ast.scope_id,
-										id, Access{
-										kind:            .fn_call
-										parent_scope_id: expr.scope_id
-										target_scope_id: target
-										contrib:         contrib
-									})
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-		ast.MemberExpr, ast.IndexExpr, ast.GroupExpr, ast.CastExpr {
+		// `<expr>.method()` where the receiver is a call result (`f(...).method()`), a field,
+		// an index, a group or a cast.
+		ast.CallExpr, ast.MemberExpr, ast.IndexExpr, ast.GroupExpr, ast.CastExpr {
 			recv_type := c.infer_type_from_expr(code_ast, key, callee_left) or { return }
 			resolved := c.facts.resolve_type(recv_type, key)
 			if resolved is types.Alias {
