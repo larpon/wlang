@@ -1598,6 +1598,8 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 		CompTimeExpr {
 			if e.ident == .sizeof && e.poly_args.len == 1 {
 				'\$sizeof(${f.type(a, e.poly_args[0])})'
+			} else if e.ident == .typeof && e.poly_args.len == 1 {
+				'\$typeof(${f.type(a, e.poly_args[0])})'
 			} else if e.expr == c_nothing {
 				// expression with no operands (e.g. `$returned`)
 				'$${e.ident}'

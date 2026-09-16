@@ -5,6 +5,7 @@ module cat
 import w
 import w.ast
 import w.types
+import w.facts as _ { ScopeKey }
 
 // TInfo is the CAT type description behind `$typeof`, `$for` and `$sizeof`
 struct TInfo {
@@ -213,58 +214,63 @@ fn (c &Cat) typeinfo_from_decl_ident(code_ast &ast.AST, scope_id string, ident s
 	return error('unknown type "${ident}", type introspection supports primitives, `string` and declared struct/union/enum/alias types')
 }
 
+// typeinfo_from_struct_decl returns the `TInfo` of `stmt`, computing C-ABI field offsets and sizes.
+fn (c &Cat) typeinfo_from_struct_decl(code_ast &ast.AST, stmt ast.UnionOrStructDeclStmt, fields []ast.StructField, visited []string) !TInfo {
+	mut vis := visited.clone()
+	vis << stmt.ident
+	mut ti := TInfo{
+		kind:       if stmt.is_union {
+			w.c_typeinfo_kind_union
+		} else {
+			w.c_typeinfo_kind_struct
+		}
+		name:       stmt.ident
+		align:      1
+		has_eq:     c.user_op_idents[stmt.ident]['==']
+		attributes: typeinfo_attr_strings(code_ast, stmt.attributes)
+	}
+	mut offset := 0
+	for field in fields {
+		fti := c.typeinfo_from_type(code_ast, field.type, vis, true)!
+		falign := if fti.align > 0 { fti.align } else { 1 }
+		foffset := if stmt.is_union { 0 } else { align_up(offset, falign) }
+		ti.fields << TInfoField{
+			name:       field.ident
+			offset:     foffset
+			info:       fti
+			attributes: typeinfo_attr_strings(code_ast, field.attributes)
+		}
+		if falign > ti.align {
+			ti.align = falign
+		}
+		if stmt.is_union {
+			if fti.size > offset {
+				offset = fti.size
+			}
+		} else {
+			offset = foffset + fti.size
+		}
+	}
+	ti.size = align_up(offset, ti.align)
+	if cl := c.layout.foreign['${stmt.scope_id}.${stmt.ident}'] {
+		// `@[foreign; size: X; align: Y]` *declared* C layout
+		ti.size = cl.size
+		if cl.align > 0 {
+			ti.align = cl.align
+		}
+	} else if stmt.attributes.has(w.c_attr_foreign) {
+		kind := if stmt.is_union { 'union' } else { 'struct' }
+		return error('`${stmt.ident}` is a `@[${w.c_attr_foreign}]` C ${kind} without `@[${w.c_attr_size}: <bytes>]`, so its C size is unknown')
+	}
+	return ti
+}
+
 // typeinfo_from_decl returns `TInfo` of a struct/union/enum/alias declaration, computing C-ABI field offsets and sizes.
 fn (c &Cat) typeinfo_from_decl(code_ast &ast.AST, stmt_id ast.StmtId, visited []string) !TInfo {
 	stmt := code_ast.stmt(stmt_id)
 	match stmt {
 		ast.UnionOrStructDeclStmt {
-			mut vis := visited.clone()
-			vis << stmt.ident
-			mut ti := TInfo{
-				kind:       if stmt.is_union {
-					w.c_typeinfo_kind_union
-				} else {
-					w.c_typeinfo_kind_struct
-				}
-				name:       stmt.ident
-				align:      1
-				has_eq:     c.user_op_idents[stmt.ident]['==']
-				attributes: typeinfo_attr_strings(code_ast, stmt.attributes)
-			}
-			mut offset := 0
-			for field in stmt.fields {
-				fti := c.typeinfo_from_type(code_ast, field.type, vis, true)!
-				falign := if fti.align > 0 { fti.align } else { 1 }
-				foffset := if stmt.is_union { 0 } else { align_up(offset, falign) }
-				ti.fields << TInfoField{
-					name:       field.ident
-					offset:     foffset
-					info:       fti
-					attributes: typeinfo_attr_strings(code_ast, field.attributes)
-				}
-				if falign > ti.align {
-					ti.align = falign
-				}
-				if stmt.is_union {
-					if fti.size > offset {
-						offset = fti.size
-					}
-				} else {
-					offset = foffset + fti.size
-				}
-			}
-			ti.size = align_up(offset, ti.align)
-			if cl := c.layout.foreign['${stmt.scope_id}.${stmt.ident}'] {
-				// `@[foreign; size: X; align: Y]` declared C layout (see `register_c_layout`)
-				ti.size = cl.size
-				if cl.align > 0 {
-					ti.align = cl.align
-				}
-			} else if stmt.attributes.has(w.c_attr_foreign) {
-				kind := if stmt.is_union { 'union' } else { 'struct' }
-				return error('`${stmt.ident}` is a `@[${w.c_attr_foreign}]` C ${kind} without `@[${w.c_attr_size}: <bytes>]`, so its C size is unknown')
-			}
-			return ti
+			return c.typeinfo_from_struct_decl(code_ast, stmt, stmt.fields, visited)
 		}
 		ast.EnumDeclStmt {
 			backing := typeinfo_primitive('${stmt.as_type}') or {
@@ -306,6 +312,77 @@ fn (c &Cat) typeinfo_from_decl(code_ast &ast.AST, stmt_id ast.StmtId, visited []
 	}
 }
 
+// typeinfo_from_poly_instance builds the `TInfo` of a `.<...>` instance from template.
+fn (c &Cat) typeinfo_from_poly_instance(code_ast &ast.AST, t types.Deferred, visited []string) !TInfo {
+	key := ScopeKey.from_id(if t.scope_id != '' { t.scope_id } else { code_ast.scope_id })
+	fqi := c.bake_find_poly_type(t, key) or {
+		return error('unknown polymorphic type "${t.ident}"')
+	}
+	template := c.poly_types[fqi] or { return error('unknown polymorphic type "${fqi}"') }
+	if template.poly_params.len != t.poly_args.len {
+		return error('polymorphic type "${t.ident}" expects ${template.poly_params.len} type argument(s), got ${t.poly_args.len}')
+	}
+	mut bindings := map[string]types.Type{}
+	for i, param in template.poly_params {
+		if param.is_value {
+			return error('type introspection of "${t.ident}" does not support the value parameter `\$${param.ident}` yet')
+		}
+		bindings[param.ident] = t.poly_args[i]
+	}
+	src := template.src
+	decl := src.stmt(template.decl_id)
+	if decl !is ast.UnionOrStructDeclStmt {
+		return error('type introspection of "${t.ident}" is only supported for a struct or union')
+	}
+	stmt := decl as ast.UnionOrStructDeclStmt
+	mut fields := []ast.StructField{cap: stmt.fields.len}
+	for field in stmt.fields {
+		fields << ast.StructField{
+			...field
+			type: typeinfo_subst_poly(field.type, bindings)
+		}
+	}
+	mut ti := c.typeinfo_from_struct_decl(&src, stmt, fields, visited)!
+	mut order := []string{cap: template.poly_params.len}
+	for param in template.poly_params {
+		order << param.ident
+	}
+	ti.name = bake_mangle(template.ident, order, bindings, [])
+	return ti
+}
+
+// typeinfo_subst_poly returns `t` with every `$T` replaced by the type.
+fn typeinfo_subst_poly(t types.Type, bindings map[string]types.Type) types.Type {
+	match t {
+		types.PolyParam {
+			bound := bindings[t.ident] or { return t }
+			return bound.with_refs(bound.refs() + t.refs)
+		}
+		types.Array {
+			return types.Array{
+				...t
+				value_type: typeinfo_subst_poly(t.value_type, bindings)
+			}
+		}
+		types.FixedArray {
+			return types.FixedArray{
+				...t
+				value_type: typeinfo_subst_poly(t.value_type, bindings)
+			}
+		}
+		types.Map {
+			return types.Map{
+				...t
+				key_type:   typeinfo_subst_poly(t.key_type, bindings)
+				value_type: typeinfo_subst_poly(t.value_type, bindings)
+			}
+		}
+		else {
+			return t
+		}
+	}
+}
+
 // typeinfo_from_type builds the `TInfo` of a (possibly still `Deferred`) `types.Type`.
 fn (c &Cat) typeinfo_from_type(code_ast &ast.AST, t types.Type, visited []string, with_sub bool) !TInfo {
 	if t.refs() > 0 {
@@ -343,6 +420,9 @@ fn (c &Cat) typeinfo_from_type(code_ast &ast.AST, t types.Type, visited []string
 			}
 		}
 		types.Deferred {
+			if t.poly_args.len > 0 {
+				return c.typeinfo_from_poly_instance(code_ast, t, visited)
+			}
 			return c.typeinfo_from_decl_ident(code_ast, t.scope_id, t.ident, visited)
 		}
 		types.Struct {
@@ -438,6 +518,10 @@ fn (c &Cat) typeinfo_from_type(code_ast &ast.AST, t types.Type, visited []string
 // comptime_typeof_tinfo returns `<inner>` of` expression `typeof(<inner>)` as `TInfo`.
 fn (c &Cat) comptime_typeof_tinfo(code_ast &ast.AST, expr ast.CompTimeExpr) !TInfo {
 	assert expr.ident == .typeof
+	if expr.poly_args.len == 1 {
+		// `$typeof(T.<...>)`
+		return c.typeinfo_from_type(code_ast, expr.poly_args[0], [], true)
+	}
 	inner_id := if code_ast.expr(expr.expr) is ast.GroupExpr {
 		(code_ast.expr(expr.expr) as ast.GroupExpr).expr
 	} else {

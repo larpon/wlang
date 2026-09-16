@@ -2013,12 +2013,17 @@ pub fn comp_time_expr(mut p Parser) ast.ExprId {
 	// `$typeof(<type>)` parses its `( ... )` operand explicitly so member access
 	// (e.g. `$typeof(T).fields`) binds outside the CompTimeExpr node
 	if compile_time_ident == .typeof {
+		is_poly_arg := p.peek(1).kind == .ident && p.peek(2).kind == .dot && p.peek(3).kind == .lt
 		p.expect(.lpar) or {
 			return p.error_expr('(${@FILE_LINE}) `\$typeof` expects `\$typeof(<type>)`',
 				pos: start_pos
 			)
 		}
-		inner := p.expr(.lowest)
+		mut poly_arg := []types.Type{}
+		if is_poly_arg {
+			poly_arg << p.type()
+		}
+		inner := if is_poly_arg { ast.c_nothing } else { p.expr(.lowest) }
 		p.expect(.rpar) or {
 			return p.error_expr('(${@FILE_LINE}) expected `)` to close `\$typeof(`',
 				pos: p.cur().pos()
@@ -2033,9 +2038,10 @@ pub fn comp_time_expr(mut p Parser) ast.ExprId {
 			}
 		}
 		return p.ast.make_expr(ast.CompTimeExpr{
-			pos:   start_pos
-			ident: .typeof
-			expr:  inner
+			pos:       start_pos
+			ident:     .typeof
+			expr:      inner
+			poly_args: poly_arg
 		})
 	}
 	if compile_time_ident == .for {
@@ -2049,8 +2055,10 @@ pub fn comp_time_expr(mut p Parser) ast.ExprId {
 		return p.comptime_to_expr(start_pos)
 	}
 
-	// `$sizeof(&T)` / `$sizeof([N]T)`
-	if compile_time_ident == .sizeof && p.check(.lpar) && p.peek(1).kind in [token.Kind.amp, .lsbr]! {
+	// `$sizeof(&T)` / `$sizeof([N]T)` / `$sizeof(T.<...>)`
+	is_poly_operand := p.peek(1).kind == .ident && p.peek(2).kind == .dot && p.peek(3).kind == .lt
+	if compile_time_ident == .sizeof && p.check(.lpar)
+		&& (is_poly_operand || p.peek(1).kind in [token.Kind.amp, .lsbr]!) {
 		p.next() // consume `(`
 		type := p.type()
 		p.expect(.rpar) or {
