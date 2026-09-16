@@ -164,6 +164,12 @@ fn (mut c Cat) check_option_result(mut code_ast ast.AST) {
 							}
 						}
 					}
+					if cond is ast.IndexExpr {
+						// `if v := m[k] { }`
+						if c.map_type_of(code_ast, cond.left) != none {
+							needs_option_error = false
+						}
+					}
 					if needs_option_error {
 						code_ast.errors << w.make_error(.cat, '`if ${expr.unwrap_ident} := <expr> { }` requires a call returning an option (`?`)',
 							pos: expr.pos

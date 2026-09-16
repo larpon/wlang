@@ -123,6 +123,24 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId) {
 							continue
 						}
 					}
+				} else if expr is ast.IfExpr && expr.unwrap_ident != '' {
+					// `if v := m[k] { }` -> `__k := k; if __map_exists(&m, &__k) { v := <get> ... }`
+					cond := code_ast.expr(expr.cond)
+					if cond is ast.IndexExpr {
+						mut pre := c.extract_map_reads(mut code_ast, cond.left, code_ast.scope_id)
+						idx_norm := c.normalize_map_index_base(mut code_ast, mut pre,
+							expr.cond, code_ast.scope_id)
+						if mtype := c.map_type_of(code_ast, idx_norm.left) {
+							unwrapped := c.make_map_unwrap_if_stmts(mut code_ast, stmt.expr,
+								expr, idx_norm, mtype)
+							if unwrapped.len > 0 {
+								new_body << pre
+								new_body << unwrapped
+								new_body << stmt_id
+								continue
+							}
+						}
+					}
 				} else if expr is ast.CallExpr {
 					// `m.delete(k)` -> `__k := k; __map_delete(&m, &__k)`
 					callee := code_ast.expr(expr.callee)
@@ -1134,5 +1152,85 @@ fn (mut c Cat) make_map_kv_bind_stmts(mut code_ast ast.AST, ident string, kv_fn 
 		}
 	}
 	stmts << ast_decl(mut code_ast, ident, read, scope_id, pos)
+	return stmts
+}
+
+// make_map_unwrap_if_stmts desugars `if v := m[k] { <body> } [else { ... }]` into an `__map_exists` condition.
+fn (mut c Cat) make_map_unwrap_if_stmts(mut code_ast ast.AST, if_expr_id ast.ExprId, if_expr ast.IfExpr, idx ast.IndexExpr, mtype types.Map) []ast.StmtId {
+	body_stmt := code_ast.stmt(if_expr.body)
+	target := code_ast.expr(idx.left)
+	if body_stmt !is ast.BlockStmt || target !is ast.IdentExpr {
+		return []ast.StmtId{}
+	}
+	body := body_stmt as ast.BlockStmt
+	body_scope := body.scope_id
+	map_target := target as ast.IdentExpr
+	map_ident := map_target.value
+	scope_id := map_target.scope_id
+	if body_scope == '' {
+		return []ast.StmtId{}
+	}
+	pos := if_expr.pos
+	key := ScopeKey.from_id(scope_id)
+	key_c := c.map_concrete(mtype.key_type, key)
+	val_c := c.map_concrete(mtype.value_type, key)
+	if !c.check_map_kv_types(mut code_ast, key_c, val_c, pos) {
+		return []ast.StmtId{}
+	}
+
+	// `__mif_k := k` *infront* of `if`
+	mut stmts := []ast.StmtId{cap: 2}
+	key_expr_s, key_c_s := c.map_key_store(mut code_ast, idx.index, key_c, scope_id, pos)
+	k_ident := '__mif_k_${c.rewrite.desugar_counter}'
+	c.rewrite.desugar_counter++
+	stmts << ast_decl(mut code_ast, k_ident, key_expr_s, scope_id, pos)
+	c.upsert_var(scope_id, k_ident, key_c_s) or { c.error_type(mut code_ast, err.msg(), pos: pos) }
+
+	// `v := *&V(__map_get(&m, &__mif_k, &__mif_z))` (at top of body)
+	mut body_stmts := []ast.StmtId{cap: body.body.len + 3}
+	z_ident := '__mif_z_${c.rewrite.desugar_counter}'
+	c.rewrite.desugar_counter++
+	zexpr := c.make_type_default_expr(mut code_ast, val_c, body_scope)
+	body_stmts << c.extract_array_inits_from_expr(mut code_ast, zexpr, body_scope, bc.c_sizeof_value)
+	body_stmts << ast_decl(mut code_ast, z_ident, zexpr, body_scope, pos)
+	c.upsert_var(body_scope, z_ident, val_c) or { c.error_type(mut code_ast, err.msg(), pos: pos) }
+
+	r_ident := '__mif_r_${c.rewrite.desugar_counter}'
+	c.rewrite.desugar_counter++
+	get_call := ast_fn_call(mut code_ast, w.c_builtin_map_get_fn, [
+		ast_addr_of(mut code_ast, ast_ident(mut code_ast, map_ident, body_scope, pos),
+			pos),
+		ast_addr_of(mut code_ast, ast_ident(mut code_ast, k_ident, body_scope, pos), pos),
+		ast_addr_of(mut code_ast, ast_ident(mut code_ast, z_ident, body_scope, pos), pos),
+	], body_scope, pos)
+	body_stmts << ast_decl(mut code_ast, r_ident, get_call, body_scope, pos)
+	c.upsert_var(body_scope, r_ident, types.c_type_void.with_refs(1)) or {
+		c.error_type(mut code_ast, err.msg(), pos: pos)
+	}
+
+	casted := ast_cast(mut code_ast, val_c.ref(), ast_ident(mut code_ast, r_ident, body_scope,
+		pos), pos)
+	body_stmts << ast_decl(mut code_ast, if_expr.unwrap_ident, ast_value_deref(mut code_ast,
+		casted, pos), body_scope, pos)
+	c.upsert_var(body_scope, if_expr.unwrap_ident, val_c) or {
+		c.error_type(mut code_ast, err.msg(), pos: pos)
+	}
+	body_stmts << body.body
+	code_ast.set_stmt(if_expr.body, ast.BlockStmt{
+		...body
+		body: body_stmts
+	})
+
+	exists_call := ast_fn_call(mut code_ast, w.c_builtin_map_exists_fn, [
+		ast_addr_of(mut code_ast, ast_ident(mut code_ast, map_ident, scope_id, pos), pos),
+		ast_addr_of(mut code_ast, ast_ident(mut code_ast, k_ident, scope_id, pos), pos),
+	], scope_id, pos)
+	new_if := ast.IfExpr{
+		...if_expr
+		cond:         exists_call
+		unwrap_ident: ''
+	}
+	code_ast.set_expr(if_expr_id, new_if)
+	c.rewrite_map_in_if_expr(mut code_ast, new_if)
 	return stmts
 }
