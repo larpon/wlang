@@ -153,9 +153,7 @@ fn (mut c Cat) pad_fixed_array_init(mut code_ast ast.AST, mut expr ast.ArrayInit
 		return
 	}
 	for _ in expr.exprs.len .. fa.len {
-		pad_id := ast.type_default_value_expr(mut code_ast, elem_type, key.id())
-		c.stats_add_desugar_node(&code_ast, pad_id)
-		expr.exprs << pad_id
+		expr.exprs << c.make_type_default_expr(mut code_ast, elem_type, key.id())
 	}
 }
 

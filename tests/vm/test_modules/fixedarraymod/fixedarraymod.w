@@ -22,3 +22,18 @@ pub fn local_struct_pad() int {
 	}
 	return a[0].x + a[3].y
 }
+
+enum Side {
+	left  = 5
+	right = 9
+}
+
+pub fn local_enum_pad() int {
+	e := [3]Side{}
+	return int(e[0])
+}
+
+pub fn nested_local_struct_pad() int {
+	a := [2][2]Pt{}
+	return a[1][1].y
+}
