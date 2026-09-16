@@ -2138,7 +2138,7 @@ pub fn comp_time_expr(mut p Parser) ast.ExprId {
 			.if, .load, .code, .import, .println, .print, .eprintln, .eprint, .error, .flag, .c,
 			.returned, .typeof, .for, .to {}
 		}
-		if p.state.depth > 0 {
+		if p.state.depth > 0 && p.state.decl_stack.len > 0 {
 			mut decl_data := p.state.decl_stack.pop()
 			decl_data.hints.clear(.compile_time_const)
 			p.state.decl_stack << decl_data
