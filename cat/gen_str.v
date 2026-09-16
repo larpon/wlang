@@ -1423,6 +1423,10 @@ fn (mut c Cat) register_container_str(t types.Type, key ScopeKey, mut maps map[s
 			c.register_container_str(elem, key, mut maps, mut arrays, mut fixed)
 		}
 	} else if base is types.FixedArray {
+		ev := base.value_type.with_refs(0)
+		if ev is types.Deferred && ev.poly_args.len > 0 {
+			return
+		}
 		elem := c.map_concrete(base.value_type, key)
 		ftype := types.FixedArray{
 			value_type: elem

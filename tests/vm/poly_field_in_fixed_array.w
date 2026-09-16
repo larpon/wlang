@@ -1,0 +1,31 @@
+$import mem
+
+struct Box.<$T> {
+	v $T
+}
+
+struct Holder {
+	items [2]Box.<int>
+}
+
+fn main() {
+	arena := mem.make_arena(65536)
+	al :: arena.allocator()
+
+	h := Holder{}
+	h.items[0] = Box.<int>{
+		v: 7
+	}
+	assert h.items.len == 2
+	assert h.items[0].v == 7
+	assert h.items[1].v == 0
+
+	assert h.items.str(al).starts_with('[Box_int {')
+	assert h.str(al).starts_with('Holder {')
+
+	a := [2]Box.<int>{}
+	assert a.str(al).starts_with('[Box_int {')
+
+	arena.free()
+	assert arena.base == nil
+}
