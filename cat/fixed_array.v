@@ -148,10 +148,37 @@ fn (mut c Cat) pad_fixed_array_init(mut code_ast ast.AST, mut expr ast.ArrayInit
 			return
 		}
 	}
+	base_elem := elem_type.with_refs(0)
+	if base_elem is types.Deferred && base_elem.poly_args.len > 0 {
+		return
+	}
 	for _ in expr.exprs.len .. fa.len {
 		pad_id := ast.type_default_value_expr(mut code_ast, elem_type, key.id())
 		c.stats_add_desugar_node(&code_ast, pad_id)
 		expr.exprs << pad_id
+	}
+}
+
+// pad_poly_fixed_array_inits pads fixed size array initializers (used to fix poly + fixed sized arrays *after* bake).
+pub fn (mut c Cat) pad_poly_fixed_array_inits(mut code_ast ast.AST) {
+	key := ScopeKey.from_id(code_ast.scope_id)
+	mut padded := false
+	for i in 1 .. code_ast.exprs.len {
+		mut expr := code_ast.exprs[i]
+		if mut expr is ast.ArrayInitExpr {
+			if !expr.is_fixed {
+				continue
+			}
+			expr.type = c.resolve_fixed_array_sizes_in_type(code_ast, expr.type, key)
+			fa := expr.type as types.FixedArray
+			before := expr.exprs.len
+			c.pad_fixed_array_init(mut code_ast, mut expr, fa, key)
+			padded = padded || expr.exprs.len != before
+			code_ast.exprs[i] = ast.Expr(expr)
+		}
+	}
+	if padded {
+		c.fill_union_or_struct_init_defaults(mut code_ast)
 	}
 }
 

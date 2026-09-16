@@ -348,6 +348,7 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 				return
 			}
 		}
+		c.pad_poly_fixed_array_inits(mut code_ast)
 		c.check_unresolved_types(mut code_ast)
 		if code_ast.has_errors() {
 			return
