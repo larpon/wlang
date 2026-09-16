@@ -8,12 +8,12 @@ $c libsdl {
 	$flag .ld -lSDL3
 }
 
-@[foreign: libsdl]
+@[foreign: libsdl; typedef]
 struct SDL_Window {}
-@[foreign: libsdl]
+@[foreign: libsdl; typedef]
 struct SDL_Renderer {}
 
-@[foreign: libsdl]
+@[foreign: libsdl; typedef]
 struct SDL_FRect {
 	x f32
 	y f32

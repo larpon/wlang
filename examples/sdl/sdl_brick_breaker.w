@@ -27,19 +27,19 @@ $c libsdl {
 
 // ---------------- SDL bindings ----------------
 
-@[foreign: libsdl]
+@[foreign: libsdl; typedef]
 struct SDL_Window {}
-@[foreign: libsdl]
+@[foreign: libsdl; typedef]
 struct SDL_Renderer {}
-@[foreign: libsdl]
+@[foreign: libsdl; typedef]
 struct SDL_AudioStream {}
 
-@[foreign: libsdl; size: 128; align: 8]
+@[foreign: libsdl; size: 128; align: 8; typedef]
 union SDL_Event {
 	type u32
 }
 
-@[foreign: libsdl]
+@[foreign: libsdl; typedef]
 struct SDL_FRect {
 	x f32
 	y f32
@@ -59,7 +59,7 @@ enum SDL_AudioFormat {
 	f32be   = 0x9120 // 32-bit float samples, big-endian
 }
 
-@[foreign: libsdl]
+@[foreign: libsdl; typedef]
 struct SDL_AudioSpec {
 	format   SDL_AudioFormat
 	channels int

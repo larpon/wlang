@@ -12,13 +12,13 @@ $c libsdl {
 	$flag .ld -lSDL3
 }
 
-@[foreign: libsdl]
+@[foreign: libsdl; typedef]
 struct SDL_Window {} // opaque type
-@[foreign: libsdl]
+@[foreign: libsdl; typedef]
 struct SDL_Renderer {} // opaque type
 
 // SDL_FRect: SDL3 floating-point rectangle (x, y, w, h)
-@[foreign: libsdl]
+@[foreign: libsdl; typedef]
 struct SDL_FRect {
 	x f32
 	y f32

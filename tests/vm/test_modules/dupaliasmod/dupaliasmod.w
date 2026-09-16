@@ -4,7 +4,7 @@ $c libc {
 	#include <stdlib.h>
 }
 
-@[foreign: libc]
+@[foreign: libc; typedef]
 struct div_t {
 	quot int
 	rem  int

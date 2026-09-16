@@ -66,6 +66,7 @@ mut:
 	foreign_types       map[string]bool       // type idents marked `@[foreign: <lib>]` (use the real C name, no typedef)
 	foreign_type_libs   map[string]string     // `@[foreign: <lib>]` type ident -> library ident
 	typedef_types       map[string]bool       // type idents marked `@[typedef]` (emit a C typedef from W fields, keep the C name)
+	foreign_c_names     map[string]string     // `@[foreign]` type ident -> `struct X`, or `X` with `@[typedef]`
 	clashing_type_names map[string]bool       // struct/union/enum/alias type names declared in more than one scope (same name, different module)
 	clash_c_names       map[string]string     // "<name>#<layout-sig>" -> scope C name (e.g. w_global_mem_Allocator)
 	local_types         map[string]types.Type // ident -> type for locals/params in the current function (CAT does not always type desugared temps)
@@ -197,6 +198,12 @@ fn (mut g Gen) run() CResult {
 				}
 				if stmt.attributes.has('foreign') {
 					g.foreign_types[stmt.ident] = true
+					g.foreign_c_names[stmt.ident] = if stmt.attributes.has(w.c_attr_typedef) {
+						stmt.ident
+					} else {
+						keyword := if stmt.is_union { c_kw_union } else { c_kw_struct }
+						'${keyword} ${stmt.ident}'
+					}
 					for attribute in stmt.attributes {
 						if attribute.ident == w.c_attr_foreign && attribute.value != ast.c_nothing {
 							av := ai.expr(attribute.value)

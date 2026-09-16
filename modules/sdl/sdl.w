@@ -5,32 +5,32 @@ $c libsdl {
 	$flag .ld -lSDL3
 }
 
-@[foreign: libsdl]
+@[foreign: libsdl; typedef]
 struct SDL_Window {}
 
 pub alias Window = SDL_Window
 
-@[foreign: libsdl]
+@[foreign: libsdl; typedef]
 struct SDL_Renderer {}
 
 pub alias Renderer = SDL_Renderer
 
-@[foreign: libsdl]
+@[foreign: libsdl; typedef]
 struct SDL_Texture {}
 
 pub alias Texture = SDL_Texture
 
-@[foreign: libsdl]
+@[foreign: libsdl; typedef]
 struct SDL_Surface {}
 
 pub alias Surface = SDL_Surface
 
-@[foreign: libsdl]
+@[foreign: libsdl; typedef]
 struct SDL_Palette {}
 
 pub alias Palette = SDL_Palette
 
-@[foreign: libsdl]
+@[foreign: libsdl; typedef]
 struct SDL_Color {
 	r u8
 	g u8
@@ -40,7 +40,7 @@ struct SDL_Color {
 
 pub alias Color = SDL_Color
 
-@[foreign: libsdl]
+@[foreign: libsdl; typedef]
 struct SDL_FRect {
 	x f32
 	y f32
@@ -50,7 +50,7 @@ struct SDL_FRect {
 
 pub alias FRect = SDL_FRect
 
-@[foreign: libsdl]
+@[foreign: libsdl; typedef]
 struct SDL_Rect {
 	x int
 	y int
@@ -60,7 +60,7 @@ struct SDL_Rect {
 
 pub alias Rect = SDL_Rect
 
-@[foreign: libsdl]
+@[foreign: libsdl; typedef]
 struct SDL_AudioStream {}
 
 pub alias AudioStream = SDL_AudioStream
@@ -84,7 +84,7 @@ pub enum AudioFormat {
 
 // pub alias AudioFormat = SDL_AudioFormat
 
-@[foreign: libsdl]
+@[foreign: libsdl; typedef]
 struct SDL_AudioSpec {
 	format   AudioFormat
 	channels int
@@ -93,7 +93,7 @@ struct SDL_AudioSpec {
 
 pub alias AudioSpec = SDL_AudioSpec
 
-@[foreign: libsdl]
+@[foreign: libsdl; typedef]
 struct SDL_KeyboardEvent {
 	type      u32
 	reserved  u32
@@ -110,7 +110,7 @@ struct SDL_KeyboardEvent {
 
 pub alias KeyboardEvent = SDL_KeyboardEvent
 
-@[foreign: libsdl; size: 128; align: 8]
+@[foreign: libsdl; size: 128; align: 8; typedef]
 union SDL_Event {
 	type u32
 	key  SDL_KeyboardEvent

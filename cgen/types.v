@@ -48,7 +48,7 @@ fn (mut g Gen) type_c_name(ident string) string {
 	// `@[foreign]` and `@[typedef]` types keep their C name (no `w_` mangling)
 	if g.foreign_types[ident] || g.typedef_types[ident] {
 		g.mark_foreign_type_lib_used(ident)
-		return ident
+		return g.foreign_c_names[ident] or { ident }
 	}
 	return mangle(c_prefix_type, ident)
 }
@@ -136,7 +136,7 @@ fn (mut g Gen) clash_safe_c_name(ident string, t types.Type) string {
 	}
 	if g.foreign_types[ident] || g.typedef_types[ident] {
 		g.mark_foreign_type_lib_used(ident)
-		return ident
+		return g.foreign_c_names[ident] or { ident }
 	}
 	resolved := g.resolve_type(t)
 	if resolved is types.Enum {
@@ -526,7 +526,7 @@ fn (mut g Gen) emit_foreign_layout_asserts(s ast.UnionOrStructDeclStmt) {
 	size_attr := s.attributes.get(w.c_attr_size) or { return }
 	size := ast.expr_literal_string(g.a.expr(size_attr.value)) or { return }
 	name := g.type_c_name(s.ident)
-	assert_key := '__layout_asserts_${name}'
+	assert_key := '__layout_asserts_${s.ident}'
 	if g.emitted[assert_key] {
 		return
 	}

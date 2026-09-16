@@ -14,7 +14,7 @@ $c libsdl {
 
 // ---------------- SDL bindings ----------------
 
-@[foreign: libsdl]
+@[foreign: libsdl; typedef]
 struct SDL_AudioStream {}
 
 enum SDL_AudioFormat {
@@ -29,7 +29,7 @@ enum SDL_AudioFormat {
 	f32be   = 0x9120 // 32-bit float samples, big-endian
 }
 
-@[foreign: libsdl]
+@[foreign: libsdl; typedef]
 struct SDL_AudioSpec {
 	format   SDL_AudioFormat
 	channels int

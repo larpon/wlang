@@ -6,7 +6,7 @@ $c libprobe {
 	#include "@code.root/foreign_type_includes.h"
 }
 
-@[foreign: libprobe]
+@[foreign: libprobe; typedef]
 struct W_ProbeType {}
 
 fn main() {

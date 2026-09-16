@@ -5,7 +5,7 @@ $c libdecl {
 }
 
 // the real C type is `{ int a; int b; long long c; }`: 16 bytes, 8 byte aligned
-@[foreign: libdecl; size: 16; align: 8]
+@[foreign: libdecl; size: 16; align: 8; typedef]
 struct W_DeclaredSize {
 	a int
 }
