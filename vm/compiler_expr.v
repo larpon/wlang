@@ -770,7 +770,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						panic('(${@FILE_LINE}) expected struct, union, enum, array or string type for ("${ident_left}" left hand side) of member ${ident} but got "${obj_type.type_name()}"')
 					}
 				} else {
-					if module_ast := c.facts().modules[ident_left] {
+					if module_ast := c.facts().module_ast_of(ident_left, ScopeKey.from_id(expr.scope_id)) {
 						module_id := module_ast.scope_id
 						module_scope_key := ScopeKey.from_id(module_id)
 						m_obj_opt, _ := c.facts().find_object(ident, module_scope_key)
@@ -1496,7 +1496,7 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 		callee_left := c.ast.expr(callee.left)
 		if callee_left is ast.IdentExpr {
 			ident_left := callee_left.value
-			if module_ast := c.facts().modules[ident_left] {
+			if module_ast := c.facts().module_ast_of(ident_left, ScopeKey.from_id(callee.scope_id)) {
 				for stmt_id in module_ast.body {
 					stmt := module_ast.stmt(stmt_id)
 					if stmt is ast.DeclStmt {

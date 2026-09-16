@@ -1108,6 +1108,29 @@ pub fn (f &Facts) scope_id_of_user_map_method(call_key ScopeKey, map_ident strin
 	return none
 }
 
+// module_ast_of returns the AST of module `alias` in scope `key`.
+pub fn (f &Facts) module_ast_of(alias string, key ScopeKey) ?ast.AST {
+	module_ast := f.modules[alias] or { return none }
+	if f.is_ident_a_variable(alias, key) {
+		return none
+	}
+	return module_ast
+}
+
+// is_module_ident returns `true` if `alias` is a module identifier in scope `key`.
+pub fn (f &Facts) is_module_ident(alias string, key ScopeKey) bool {
+	if alias !in f.all_imports && alias !in f.modules {
+		return false
+	}
+	return !f.is_ident_a_variable(alias, key)
+}
+
+// is_ident_a_variable returns `true` if `ident` is a variable in scope `key`.
+fn (f &Facts) is_ident_a_variable(ident string, key ScopeKey) bool {
+	var_opt, _ := f.find_var(ident, key, refs: true)
+	return var_opt != none
+}
+
 pub fn (f &Facts) find_var_or_error(ident string, key ScopeKey, config FindConfig) !(types.Var, &Scope) {
 	obj_var, scope := f.find_var(ident, key, config)
 	if obj_var == none {

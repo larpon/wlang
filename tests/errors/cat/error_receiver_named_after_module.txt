@@ -1,0 +1,7 @@
+error_receiver_named_after_module.w:7:5: error: shadowing of imported module `strconv` is not allowed
+
+
+fn (strconv &Counter) bump() int {
+    ~~~~~~~
+details:
+a receiver and an imported module can not share the same name `strconv`, rename the receiver

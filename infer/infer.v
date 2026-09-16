@@ -209,7 +209,7 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 			left := code_ast.expr(expr.left)
 			// TODO: we have a lot of these similar look ups spread all over the code base make a function or method for these...
 			if left is ast.IdentExpr {
-				if module_ast := c.facts.modules[left.value] {
+				if module_ast := c.facts.module_ast_of(left.value, key) {
 					mod_key := ScopeKey.from_id(module_ast.scope_id)
 					var_opt, _ := c.facts.find_var(expr.ident, mod_key)
 					if v := var_opt {
@@ -305,7 +305,7 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 			if callee is ast.MemberExpr {
 				left_expr := code_ast.expr(callee.left)
 				if left_expr is ast.IdentExpr {
-					if module_ast := c.facts.modules[left_expr.value] {
+					if module_ast := c.facts.module_ast_of(left_expr.value, key) {
 						mod_key := ScopeKey.from_id(module_ast.scope_id)
 						type_opt, _ := c.facts.find_type(callee.ident, mod_key, var_refs: false)
 						if t := type_opt {
@@ -883,7 +883,7 @@ pub fn (c &Infer) resolve_enum_member_access(code_ast &ast.AST, expr ast.MemberE
 	} else if left is ast.MemberExpr {
 		inner_left := code_ast.expr(left.left)
 		if inner_left is ast.IdentExpr {
-			if module_ast := c.facts.modules[inner_left.value] {
+			if module_ast := c.facts.module_ast_of(inner_left.value, scope_key) {
 				mod_key := ScopeKey.from_id(module_ast.scope_id)
 				type_opt, type_scope := c.facts.find_type(left.ident, mod_key)
 				if t := type_opt {

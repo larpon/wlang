@@ -481,7 +481,7 @@ fn (mut c Cat) resolve_one_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 	left_expr := code_ast.expr(expr.left)
 
 	if left_expr is ast.IdentExpr {
-		if module_ast := c.facts.modules[left_expr.value] {
+		if module_ast := c.facts.module_ast_of(left_expr.value, key) {
 			// `pos.line == 0` is compiler injected nodes (e.g. rewrite added), only check user space source access
 			if expr.pos.line > 0 && !c.module_symbol_access(module_ast, expr.ident) {
 				code_ast.errors << w.make_error(.cat, '`${left_expr.value}.${expr.ident}` is private to module `${left_expr.value}`. Make it `pub` to export it',
@@ -968,7 +968,7 @@ fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 	match callee_left {
 		ast.IdentExpr {
 			ident_left := callee_left.value
-			if module_ast := c.facts.modules[ident_left] {
+			if module_ast := c.facts.module_ast_of(ident_left, key) {
 				// Module call `mod.f(...)`
 				module_id := module_ast.scope_id
 				type_opt, _ := c.facts.find_type(callee.ident, ScopeKey.from_id(module_id))

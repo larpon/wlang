@@ -1849,10 +1849,9 @@ fn (c &Cat) resolve_call_fn_type(code_ast &ast.AST, call ast.CallExpr) ?types.Fn
 		}
 		ast.MemberExpr {
 			left := code_ast.expr(callee.left)
-			if left is ast.IdentExpr
-				&& (left.value in c.facts.all_imports || left.value in c.facts.modules) {
+			if left is ast.IdentExpr && c.facts.is_module_ident(left.value, key) {
 				mut mod_scope_id := '${w.c_global_ident}.${left.value}'
-				if module_ast := c.facts.modules[left.value] {
+				if module_ast := c.facts.module_ast_of(left.value, key) {
 					mod_scope_id = module_ast.scope_id
 				}
 				t_opt, _ := c.facts.find_type(callee.ident, ScopeKey.from_id(mod_scope_id))
