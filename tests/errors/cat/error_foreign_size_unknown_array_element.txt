@@ -1,0 +1,6 @@
+error_foreign_size_unknown_array_element.w:13:7: error: array element type needs the C size of `div_t`. `@[foreign]` has no `size` defined
+{
+  a := []div_t{}
+       ~
+details:
+declare with `@[foreign: <lib>; size: <bytes>]`, or use a reference `&div_t` instead

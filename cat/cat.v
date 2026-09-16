@@ -394,6 +394,10 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		if code_ast.has_errors() {
 			return
 		}
+		c.check_foreign_type_sizes(mut code_ast)
+		if code_ast.has_errors() {
+			return
+		}
 	}
 
 	if config.stages.has(.option_result) {

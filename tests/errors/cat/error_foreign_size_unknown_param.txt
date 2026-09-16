@@ -1,0 +1,7 @@
+error_foreign_size_unknown_param.w:12:9: error: parameter `d` of `take` needs the C size of `div_t`. `@[foreign]` has no `size` defined
+
+
+fn take(d div_t) int {
+        ~
+details:
+declare with `@[foreign: <lib>; size: <bytes>]`, or use a reference `&div_t` instead

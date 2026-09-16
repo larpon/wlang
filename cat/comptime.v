@@ -2615,7 +2615,7 @@ fn (mut c Cat) comptime_expr_sizeof(mut code_ast ast.AST, expr ast.CompTimeExpr)
 		// TODO: '&void' { int(sizeof(voidptr)) }
 		else {
 			ti := c.typeinfo_from_ident(code_ast, type_name) or {
-				return error('`\$sizeof`: unknown type "${type_name}": ${err.msg()}')
+				return error('`\$sizeof`: ${err.msg()}')
 			}
 			ti.size
 		}
@@ -2645,7 +2645,7 @@ fn (mut c Cat) comptime_expr_offsetof(mut code_ast ast.AST, expr ast.CompTimeExp
 	}
 	type_name := (left as ast.IdentExpr).value
 	ti := c.typeinfo_from_ident(code_ast, type_name) or {
-		return error('`\$offsetof`: unknown type "${type_name}": ${err.msg()}')
+		return error('`\$offsetof`: ${err.msg()}')
 	}
 	if ti.kind != w.c_typeinfo_kind_struct && ti.kind != w.c_typeinfo_kind_union {
 		return error('`\$offsetof`: "${type_name}" is a ${ti.kind}, expected a struct or union')

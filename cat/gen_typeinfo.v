@@ -260,6 +260,9 @@ fn (c &Cat) typeinfo_from_decl(code_ast &ast.AST, stmt_id ast.StmtId, visited []
 				if cl.align > 0 {
 					ti.align = cl.align
 				}
+			} else if stmt.attributes.has(w.c_attr_foreign) {
+				kind := if stmt.is_union { 'union' } else { 'struct' }
+				return error('`${stmt.ident}` is a `@[${w.c_attr_foreign}]` C ${kind} without `@[${w.c_attr_size}: <bytes>]`, so its C size is unknown')
 			}
 			return ti
 		}

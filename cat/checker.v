@@ -1774,3 +1774,93 @@ fn (c &Cat) unwrap_amp_chain(code_ast ast.AST, expr_id ast.ExprId) ast.Expr {
 	}
 	return e
 }
+
+// check_foreign_type_sizes checks that a `@[foreign]` C type with no declared `@[size]` is used where W does not need size information.
+fn (mut c Cat) check_foreign_type_sizes(mut code_ast ast.AST) {
+	if c.runtime_backend == .c {
+		// C backend use C's `sizeof`
+		return
+	}
+	for i in 1 .. code_ast.stmts.len {
+		stmt := code_ast.stmts[i]
+		match stmt {
+			ast.UnionOrStructDeclStmt {
+				if stmt.attributes.has(w.c_attr_foreign) {
+					continue
+				}
+				key := ScopeKey.from_id(stmt.scope_id)
+				for field in stmt.fields {
+					c.check_foreign_size_use(mut code_ast, field.type, key, 'field `${field.ident}` of `${stmt.ident}`',
+						field.pos)
+				}
+			}
+			ast.DeclStmt {
+				value := code_ast.expr(stmt.value)
+				if value is ast.FnExpr {
+					key := ScopeKey.from_id(stmt.scope_id)
+					for param in value.params {
+						c.check_foreign_size_use(mut code_ast, param.type, key, 'parameter `${param.ident}` of `${stmt.ident}`',
+							param.pos)
+					}
+					if return_type := value.return_type {
+						c.check_foreign_size_use(mut code_ast, return_type, key, 'return type of `${stmt.ident}`',
+							value.pos)
+					}
+				}
+			}
+			else {}
+		}
+	}
+	key := ScopeKey.from_id(code_ast.scope_id)
+	for i in 1 .. code_ast.exprs.len {
+		expr := code_ast.exprs[i]
+		if expr is ast.ArrayInitExpr {
+			c.check_foreign_size_use(mut code_ast, expr.type, key, 'array element type',
+				expr.pos)
+		} else if expr is ast.MapInitExpr {
+			c.check_foreign_size_use(mut code_ast, expr.value_type, key, 'map value type',
+				expr.pos)
+		}
+	}
+}
+
+fn (mut c Cat) check_foreign_size_use(mut code_ast ast.AST, t types.Type, key ScopeKey, what string, pos w.Pos) {
+	ident := c.foreign_type_without_size(t, key) or { return }
+	c.error_type(mut code_ast, '${what} needs the C size of `${ident}`. `@[${w.c_attr_foreign}]` has no `size` defined',
+		pos:     pos
+		details: w.Details{
+			text: 'declare with `@[${w.c_attr_foreign}: <lib>; ${w.c_attr_size}: <bytes>]`, or use a reference `&${ident}` instead'
+		}
+	)
+}
+
+fn (mut c Cat) foreign_type_without_size(t types.Type, key ScopeKey) ?string {
+	if t.is_ref() {
+		return none
+	}
+	resolved := c.facts.resolve_type(t, key, alias: true)
+	base := match resolved {
+		types.Array, types.FixedArray, types.Map {
+			c.facts.resolve_type(resolved.value_type, key, alias: true)
+		}
+		else {
+			resolved
+		}
+	}
+	if base.is_ref() {
+		return none
+	}
+	is_foreign := match base {
+		types.Struct { base.is_foreign }
+		types.Union { base.is_foreign }
+		else { false }
+	}
+	if !is_foreign {
+		return none
+	}
+	fqi := base.fqi() or { return none }
+	if fqi in c.facts.foreign_layouts {
+		return none
+	}
+	return base.ident()
+}

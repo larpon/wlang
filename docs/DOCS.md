@@ -1408,7 +1408,7 @@ to hint the VM about what size the type is expected to have.
 The VM uses the hints for things like C array element stride and C map value sizes and `$sizeof(T)` /
 `$typeof(T).size` on both backends.
 
-Without these hints W falls back to guessing layout of the declared fields.
+Without a declared size the *VM* will error if it needs to know the exact size (for e.g. FFI interop)
 
 W's C backend currently checks both the declared size and every field offset with a static asserts,
 so wrong values have a higher chance of being caught and minimize the chance of VM crashes.

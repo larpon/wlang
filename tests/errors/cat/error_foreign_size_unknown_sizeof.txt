@@ -1,0 +1,4 @@
+error_foreign_size_unknown_sizeof.w:13:11: error: (comptime.v:2375) `$sizeof`: `div_t` is a `@[foreign]` C struct without `@[size: <bytes>]`, so its C size is unknown
+{
+  println($sizeof(div_t).str())
+           ~~~~~~
