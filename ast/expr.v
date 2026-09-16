@@ -917,6 +917,15 @@ pub fn (a &AST) left_most(id ExprId) Expr {
 	return e
 }
 
+// innermost_base_id returns "base" id of a chain like `<expr>[i][j]...`.
+pub fn (a &AST) innermost_base_id(id ExprId) ExprId {
+	e := a.expr(id)
+	if e is IndexExpr {
+		return a.innermost_base_id(e.left)
+	}
+	return id
+}
+
 // member_ident_path returns the dotted path of an `a.b.c` chain of idents.
 // member_ident_path returns `none` for invalid chains or chains that has mixed in calls() etc.
 pub fn (a &AST) member_ident_path(id ExprId) ?string {

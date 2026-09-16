@@ -85,8 +85,7 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId) {
 				if expr is ast.AssignExpr {
 					left := code_ast.expr(expr.left)
 					if left is ast.IndexExpr {
-						orig_base_id := left.left
-						orig_base := code_ast.expr(orig_base_id)
+						base_id := code_ast.innermost_base_id(expr.left)
 						mut pre := c.extract_map_reads(mut code_ast, left.left, code_ast.scope_id)
 						idx_norm := c.normalize_map_index_base(mut code_ast, mut pre,
 							expr.left, code_ast.scope_id)
@@ -99,26 +98,9 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId) {
 							new_body << c.make_map_set_stmts(mut code_ast, left2, assign2.right,
 								mtype)
 							base := code_ast.expr(left2.left)
-							if orig_base is ast.MemberExpr {
-								if base is ast.IdentExpr {
-									wb_rhs := ast_ident(mut code_ast, base.value, base.scope_id,
-										left.pos)
-									wb := ast_assign(mut code_ast, orig_base_id, wb_rhs,
-										left.pos)
-									new_body << ast_expr_stmt(mut code_ast, wb, left.pos)
-								}
-							} else if orig_base is ast.IndexExpr {
-								if base is ast.IdentExpr {
-									wb_rhs := ast_ident(mut code_ast, base.value, base.scope_id,
-										left.pos)
-									outer_id := code_ast.make_expr(orig_base)
-									wb := ast_assign(mut code_ast, outer_id, wb_rhs, left.pos)
-									mut wb_body := [
-										ast_expr_stmt(mut code_ast, wb, left.pos),
-									]
-									c.rewrite_map_stmts(mut code_ast, mut wb_body)
-									new_body << wb_body
-								}
+							if base is ast.IdentExpr {
+								new_body << c.make_map_chain_writeback_stmts(mut code_ast,
+									base, base_id, left.pos)
 							}
 							continue
 						}
@@ -792,6 +774,26 @@ fn (mut c Cat) make_map_set_pair(mut code_ast ast.AST, map_ident string, key_exp
 	call := ast_fn_call(mut code_ast, w.c_builtin_map_set_fn, [addr_m, addr_k, addr_v],
 		scope_id, pos)
 	stmts << ast_expr_stmt(mut code_ast, call, pos)
+	return stmts
+}
+
+// make_map_chain_writeback_stmts stores modified copies of all map reads of `m[k1]...[kn] = v`.
+fn (mut c Cat) make_map_chain_writeback_stmts(mut code_ast ast.AST, inner ast.IdentExpr, base_id ast.ExprId, pos w.Pos) []ast.StmtId {
+	orig_base := code_ast.expr(base_id)
+	mut stmts := []ast.StmtId{}
+	mut val_ident := inner.value
+	mut val_scope_id := inner.scope_id
+	for {
+		elem := c.rewrite.map_elem_temps['${val_scope_id}.${val_ident}'] or { break }
+		stmts << c.make_map_elem_writeback_stmt(mut code_ast, elem, val_ident, pos)
+		val_ident = elem.map_ident
+		val_scope_id = elem.scope_id
+	}
+	if orig_base is ast.MemberExpr {
+		wb_rhs := ast_ident(mut code_ast, val_ident, val_scope_id, pos)
+		wb := ast_assign(mut code_ast, base_id, wb_rhs, pos)
+		stmts << ast_expr_stmt(mut code_ast, wb, pos)
+	}
 	return stmts
 }
 
