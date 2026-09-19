@@ -73,6 +73,22 @@ pub fn memcmp(a &void, b &void, n isize) int {
 	return c_memcmp(a, b, n)
 }
 
+// c_memchr returns a pointer to the first byte `c` in the first `n` bytes of `s`, or `nil` (libc `memchr`).
+// C signature: `void *memchr(const void *s, int c, size_t n);`
+fn c_memchr(s &void, c int, n isize) &void $foreign libc 'memchr'
+
+pub fn memchr(s &void, c int, n isize) &void {
+	return c_memchr(s, c, n)
+}
+
+// c_strlen returns the length of the NUL terminated C string `s` (libc `strlen`).
+// C signature: `size_t strlen(const char *s);`
+fn c_strlen(s &void) usize $foreign libc 'strlen'
+
+pub fn strlen(s &void) usize {
+	return c_strlen(s)
+}
+
 pub enum AllocatorMode {
 	alloc
 	free
