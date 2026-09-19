@@ -251,20 +251,26 @@ pub fn real_path(path string, a mem.Allocator) string {
 			if final_len < u32(c_max_path_buffer_size) && final_len != 0 {
 				rt :: string_from_wide2(pfull, int(final_len), alloc)
 				// strip the `\\?\` prefix that GetFinalPathNameByHandleW prepends
+				alloc.free(res.str)
 				res = rt.substr(4, int(rt.len), alloc)
+				alloc.free(rt.str)
 			}
 		} else {
 			ret :: GetFullPathNameW(fpath_wide, u32(c_max_path_len), pfull, nil)
 			if ret != 0 {
+				alloc.free(res.str)
 				res = string_from_wide(pfull, alloc)
 			}
 		}
+		alloc.free(fpath_wide)
 	} $else {
 		ret :: c_realpath(&char(path.str), &char(buf))
 		if ret != nil {
+			alloc.free(res.str)
 			res = cstring_to_wstring(&u8(buf), alloc)
 		}
 	}
+	alloc.free(buf)
 	__normalize_drive_letter(res)
 	return res
 }
