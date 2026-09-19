@@ -847,12 +847,29 @@ fn (mut g Gen) coerce_arg(arg ast.ExprId, ptype types.Type) string {
 	}
 	s := g.gen_expr(arg)
 	if pt.is_ref() && !at.is_ref() && !at.is_nil() {
+		if g.is_call_arg(arg) {
+			return '((${g.c_type(at)}[1]){ ${s} })'
+		}
 		return '(&(${s}))'
 	}
 	if !pt.is_ref() && at.is_ref() {
 		return '(*(${s}))'
 	}
 	return s
+}
+
+// is_call_arg returns `true` if `arg` is a call expression, unwrapping groups.
+fn (g &Gen) is_call_arg(arg ast.ExprId) bool {
+	mut id := arg
+	for {
+		e := g.a.expr(id)
+		if e is ast.GroupExpr {
+			id = e.expr
+			continue
+		}
+		return e is ast.CallExpr
+	}
+	return false
 }
 
 fn (g &Gen) foreign_symbol(ident string, scope_id string) ?string {

@@ -943,14 +943,16 @@ fn (mut c Cat) make_map_delete_stmts(mut code_ast ast.AST, call ast.CallExpr, ca
 // make_map_free_stmts desugars `m.free()` into `__map_free(&m)`.
 fn (mut c Cat) make_map_free_stmts(mut code_ast ast.AST, callee ast.MemberExpr, pos w.Pos) []ast.StmtId {
 	target := code_ast.expr(callee.left)
-	if target is ast.IdentExpr {
-		addr_m := ast_addr_of(mut code_ast, ast_ident(mut code_ast, target.value, target.scope_id,
-			pos), pos)
-		call := ast_fn_call(mut code_ast, w.c_builtin_map_free_fn, [addr_m], target.scope_id,
-			pos)
-		return [ast_expr_stmt(mut code_ast, call, pos)]
+	scope_id := if target is ast.IdentExpr {
+		target.scope_id
+	} else if target is ast.MemberExpr {
+		target.scope_id
+	} else {
+		return []ast.StmtId{}
 	}
-	return []ast.StmtId{}
+	addr_m := ast_addr_of(mut code_ast, callee.left, pos)
+	call := ast_fn_call(mut code_ast, w.c_builtin_map_free_fn, [addr_m], scope_id, pos)
+	return [ast_expr_stmt(mut code_ast, call, pos)]
 }
 
 // make_map_exists_expr desugars a `k in m` / `k !in m` infix (at `expr_id`)
