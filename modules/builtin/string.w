@@ -35,10 +35,7 @@ pub fn (s string) is_empty() bool {
 
 // cstring_to_wstring copies a NULL terminated C string `p` into a W `string`.
 pub fn cstring_to_wstring(p &u8, a mem.Allocator) string {
-	n := 0
-	for p[n] != u8(0) {
-		n = n + 1
-	}
+	n := int(mem.strlen(p))
 	alloc :: __pick_allocator(a, context.@allocator)
 	new_str := alloc.alloc(u64(n + 1))
 	mem.memcpy(new_str, p, isize(n))
@@ -142,12 +139,14 @@ pub fn (s string) f32() f32 {
 
 // index_u8 returns the index of the first `c` in `s`, or `-1` if absent.
 pub fn (s string) index_u8(c u8) int {
-	for i := 0; i < int(s.len); i++ {
-		if s.str[i] == c {
-			return i
-		}
+	if s.len == 0 {
+		return -1
 	}
-	return -1
+	p :: mem.memchr(s.str, int(c), isize(s.len))
+	if p == nil {
+		return -1
+	}
+	return int(u64(p) - u64(s.str))
 }
 
 // contains_u8 returns `true` if `s` holds the byte `c`.
@@ -163,11 +162,7 @@ fn (s string) __index(p string) int {
 	}
 	pn :: int(p.len)
 	for i := 0; i <= int(s.len) - pn; i++ {
-		j := 0
-		for j < pn && s.str[i + j] == p.str[j] {
-			j = j + 1
-		}
-		if j == pn {
+		if mem.memcmp(s.str + i, p.str, isize(pn)) == 0 {
 			return i
 		}
 	}
@@ -182,11 +177,7 @@ fn (s string) __index_last(p string) int {
 	}
 	pn :: int(p.len)
 	for i := int(s.len) - pn; i >= 0; i-- {
-		j := 0
-		for j < pn && s.str[i + j] == p.str[j] {
-			j = j + 1
-		}
-		if j == pn {
+		if mem.memcmp(s.str + i, p.str, isize(pn)) == 0 {
 			return i
 		}
 	}
@@ -433,11 +424,7 @@ pub fn (s string) count(substr string) int {
 	n := 0
 	i := 0
 	for i <= sn - pn {
-		j := 0
-		for j < pn && s.str[i + j] == substr.str[j] {
-			j = j + 1
-		}
-		if j == pn {
+		if mem.memcmp(s.str + i, substr.str, isize(pn)) == 0 {
 			n = n + 1
 			i = i + pn
 		} else {
@@ -461,26 +448,25 @@ pub fn (s string) replace(rep string, with string, a mem.Allocator) string {
 	buf := alloc.alloc(u64(new_len + 1))
 	i := 0
 	o := 0
-	for i < sn {
-		hit := false
-		if i <= sn - pn {
-			j := 0
-			for j < pn && s.str[i + j] == rep.str[j] {
-				j = j + 1
+	seg := 0
+	for i <= sn - pn {
+		if mem.memcmp(s.str + i, rep.str, isize(pn)) == 0 {
+			if i > seg {
+				mem.memcpy(buf + o, s.str + seg, isize(i - seg))
+				o = o + (i - seg)
 			}
-			hit = j == pn
-		}
-		if hit {
 			if wn > 0 {
 				mem.memcpy(buf + o, with.str, isize(wn))
+				o = o + wn
 			}
-			o = o + wn
 			i = i + pn
+			seg = i
 		} else {
-			buf[o] = s.str[i]
-			o = o + 1
-			i = i + 1
+			i++
 		}
+	}
+	if seg < sn {
+		mem.memcpy(buf + o, s.str + seg, isize(sn - seg))
 	}
 	buf[new_len] = 0
 	return string{str: buf, len: u32(new_len)}
@@ -492,12 +478,7 @@ fn (s string) __eq_at(i int, p string) bool {
 	if i < 0 || i + pn > int(s.len) {
 		return false
 	}
-	for j := 0; j < pn; j++ {
-		if s.str[i + j] != p.str[j] {
-			return false
-		}
-	}
-	return true
+	return mem.memcmp(s.str + i, p.str, isize(pn)) == 0
 }
 
 // split splits the string into an array of strings at the given delimiter.
