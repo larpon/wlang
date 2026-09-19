@@ -278,12 +278,7 @@ pub fn (s string) starts_with(prefix string) bool {
 	if prefix.len > s.len {
 		return false
 	}
-	for i := 0; i < int(prefix.len); i++ {
-		if s.str[i] != prefix.str[i] {
-			return false
-		}
-	}
-	return true
+	return mem.memcmp(s.str, prefix.str, isize(prefix.len)) == 0
 }
 
 // ends_with returns `true` if `s` ends with `suffix`.
@@ -292,12 +287,7 @@ pub fn (s string) ends_with(suffix string) bool {
 		return false
 	}
 	offset := int(s.len) - int(suffix.len)
-	for i := 0; i < int(suffix.len); i++ {
-		if s.str[offset + i] != suffix.str[i] {
-			return false
-		}
-	}
-	return true
+	return mem.memcmp(s.str + offset, suffix.str, isize(suffix.len)) == 0
 }
 
 pub enum TrimMode {
