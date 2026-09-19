@@ -320,6 +320,8 @@ pub fn (c &Compiler) get_peak_symbol_definitions() int {
 // See: `tests/vm/tests/vm/block_scopes_x3_in_fn.w` for a test that otherwise fails.
 fn (mut c Compiler) delete_anon_local_symbols(index_limit int) {
 	// NOTE: deleting entries while iterating the map can result in reads of freed (key) memory with `-gc none`.
+	// NOTE: ... also mass `map.delete` can trigger map compaction (frees internal `all_deleted`, vlib `zeros_to_end`),
+	// so later `map.free` becomes double free with `-gc none` it seems. Joys of hidden memory management in V...
 	mut n := 0
 	for _, sym in c.symbols {
 		if sym.scope == .local && sym.index >= index_limit {
@@ -329,16 +331,15 @@ fn (mut c Compiler) delete_anon_local_symbols(index_limit int) {
 	if n == 0 {
 		return
 	}
-	mut doomed_keys := []string{cap: n}
+	mut kept := map[string]Symbol{}
 	for key, sym in c.symbols {
 		if sym.scope == .local && sym.index >= index_limit {
-			doomed_keys << key.clone()
+			continue
 		}
+		kept[key] = sym
 	}
-	for key in doomed_keys {
-		c.undefine_var(key)
-	}
-	unsafe { doomed_keys.free() }
+	unsafe { c.symbols.free() }
+	c.symbols = kept.move()
 }
 
 // reserve_addr_of_local reserves local `slot` for a `&ident`
