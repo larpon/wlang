@@ -653,6 +653,81 @@ pub fn (s string) to_upper(a mem.Allocator) string {
 	return string{str: new_str, len: n}
 }
 
+// capitalize returns the string with the first character capitalized.
+// NOTE: capitalize is not UTF-8 aware, ASCII only
+pub fn (s string) capitalize(a mem.Allocator) string {
+	n := int(s.len)
+	alloc :: __pick_allocator(a, context.@allocator)
+	new_str := alloc.alloc(u64(n + 1))
+	mem.memcpy(new_str, s.str, n)
+	new_str[n] = 0
+	if n > 0 && new_str[0] >= u8(97) && new_str[0] <= u8(122) {
+		new_str[0] = new_str[0] - u8(32)
+	}
+	return string{str: new_str, len: n}
+}
+
+// starts_with_capital returns `true` if the first character of the string is a capital ASCII / Latin letter.
+pub fn (s string) starts_with_capital() bool {
+	if s.len == 0 || !s.str[0].is_capital() {
+		return false
+	}
+	return true
+}
+
+// camel_to_snake convert string from camelCase to snake_case.
+pub fn (s string) camel_to_snake(a mem.Allocator) string {
+	n := int(s.len)
+	if n <= 1 {
+		return s.to_lower(a)
+	}
+	alloc :: __pick_allocator(a, context.@allocator)
+	b := alloc.alloc(u64(2 * n + 1))
+
+	pos := 2
+	prev_is_upper := false
+	if s.str[0].is_capital() {
+		b[0] = s.str[0] + u8(32)
+		if s.str[1].is_capital() {
+			prev_is_upper = true
+			b[1] = s.str[1] + u8(32)
+		} else {
+			b[1] = s.str[1]
+		}
+	} else {
+		b[0] = s.str[0]
+		if s.str[1].is_capital() {
+			prev_is_upper = true
+			if s.str[0] != `_` && n > 2 && !s.str[2].is_capital() {
+				b[1] = u8(95) // `_`
+				b[2] = s.str[1] + u8(32)
+				pos = 3
+			} else {
+				b[1] = s.str[1] + u8(32)
+			}
+		} else {
+			b[1] = s.str[1]
+		}
+	}
+	for i := 2; i < n; i++ {
+		c := s.str[i]
+		c_is_upper := c.is_capital()
+		// `aBcd == a_bcd` || `ABcd == ab_cd`
+		if ((c_is_upper && !prev_is_upper) || (!c_is_upper && prev_is_upper && s.str[i - 2].is_capital())) && c != `_` {
+			if b[pos - 1] != `_` {
+				b[pos] = u8(95) // `_`
+				pos = pos + 1
+			}
+		}
+		lower_c := if c_is_upper { c + u8(32) } else { c }
+		b[pos] = lower_c
+		prev_is_upper = c_is_upper
+		pos = pos + 1
+	}
+	b[pos] = 0
+	return string{str: b, len: pos}
+}
+
 // to_lower returns a heap copy of `s` with ASCII uppercase letters lowercased.
 pub fn (s string) to_lower(a mem.Allocator) string {
 	n := int(s.len)
