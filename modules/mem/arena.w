@@ -192,6 +192,37 @@ fn __lazy_arena_ensure(ar &Arena) {
 	if ar.base == nil {
 		ar.arena_allocator = default_allocator()
 		ar.base = ar.arena_allocator.alloc(ar.cap)
+		prev := &u64(ar.base)
+		*prev = u64(0)
+		ar.offset = c_arena_alignment
+		ar.last_off = c_arena_alignment
+		ar.last_ptr = nil
+	}
+}
+
+fn __lazy_arena_grow(ar &Arena, need u64) {
+	block := ar.cap
+	if __align_up(need, c_arena_alignment) + c_arena_alignment > block {
+		block = __align_up(need, c_arena_alignment) + c_arena_alignment
+	}
+	nb :: ar.arena_allocator.alloc(block)
+	prev := &u64(nb)
+	*prev = u64(usize(ar.base))
+	ar.base = nb
+	ar.cap = block
+	ar.offset = c_arena_alignment
+	ar.last_off = c_arena_alignment
+	ar.last_ptr = nil
+}
+
+fn __lazy_arena_free_chain(ar &Arena) {
+	prev_slot := &u64(ar.base)
+	base := &void(usize(*prev_slot))
+	*prev_slot = u64(0)
+	for base != nil {
+		next :: &void(usize(*(&u64(base))))
+		ar.arena_allocator.free(base)
+		base = next
 	}
 }
 
@@ -202,20 +233,32 @@ fn __lazy_arena_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &
 	if mode == AllocatorMode.alloc {
 		p :: __arena_alloc(ar, size)
 		if p == nil {
-			return default_allocator().alloc(size)
+			__lazy_arena_grow(ar, size)
+			return __arena_alloc(ar, size)
 		}
 		return p
 	}
 	if mode == AllocatorMode.resize {
 		p :: __arena_resize(ar, ptr, size)
-		if p == nil {
-			return default_allocator().resize(ptr, size)
+		if p != nil {
+			return p
 		}
-		return p
+		old_size := u64(0)
+		if ptr != nil && ptr == ar.last_ptr {
+			old_size = ar.offset - ar.last_off
+		}
+		__lazy_arena_grow(ar, size)
+		np :: __arena_alloc(ar, size)
+		if old_size > 0 {
+			ncopy := if old_size < size { old_size } else { size }
+			memcpy(np, ptr, isize(ncopy))
+		}
+		return np
 	}
 	if mode == AllocatorMode.reset {
-		ar.offset = 0
-		ar.last_off = 0
+		__lazy_arena_free_chain(ar)
+		ar.offset = c_arena_alignment
+		ar.last_off = c_arena_alignment
 		ar.last_ptr = nil
 		return nil
 	}
@@ -262,6 +305,7 @@ fn __free_lazy_arena(a Allocator) {
 	}
 	ar :: &Arena(a.user_data)
 	if ar.base != nil {
+		__lazy_arena_free_chain(ar)
 		ar.arena_allocator.free(ar.base)
 		ar.base = nil
 	}
