@@ -286,6 +286,11 @@ pub fn (c u8) is_hex_digit() bool {
 	return c.is_digit() || (c >= `a` && c <= `f`) || (c >= `A` && c <= `F`)
 }
 
+// is_capital returns `true`, if the byte is an ASCII / Latin capital letter.
+pub fn (c u8) is_capital() bool {
+	return c >= `A` && c <= `Z`
+}
+
 // is_space returns `true` if `c` is an ASCII white space byte.
 pub fn (c u8) is_space() bool {
 	return c == ` ` || c == `\t` || c == `\n` || c == `\r` || c == u8(11) || c == u8(12)
