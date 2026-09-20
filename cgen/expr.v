@@ -644,7 +644,8 @@ fn (mut g Gen) gen_if_expr(e ast.IfExpr) string {
 	if !e.is_match() && e.elseif.len == 0 && e.else != ast.c_nothing {
 		if a := g.single_block_expr(e.body) {
 			if b := g.single_block_expr(e.else) {
-				if !g.is_call_to_no_return(a) && !g.is_call_to_no_return(b) {
+				if !g.is_call_to_no_return(a) && !g.is_call_to_no_return(b)
+					&& !g.expr_has_or_unwrap(a) && !g.expr_has_or_unwrap(b) {
 					return '((${g.gen_expr(e.cond)}) ? (${g.gen_expr(a)}) : (${g.gen_expr(b)}))'
 				}
 			}
@@ -663,6 +664,62 @@ fn (mut g Gen) gen_if_expr(e ast.IfExpr) string {
 	sb.write_string(' ${tmp}; })')
 	g.indent = saved
 	return sb.str()
+}
+
+// expr_has_or_unwrap returns `true` if `id`'s subtree unwraps a result/option.
+fn (g &Gen) expr_has_or_unwrap(id ast.ExprId) bool {
+	if id == ast.c_nothing {
+		return false
+	}
+	e := g.a.expr(id)
+	match e {
+		ast.CallExpr {
+			if e.propagate || e.or_block != ast.c_nothing {
+				return true
+			}
+			for arg in e.args {
+				if g.expr_has_or_unwrap(arg) {
+					return true
+				}
+			}
+			return g.expr_has_or_unwrap(e.callee)
+		}
+		ast.IndexExpr {
+			if e.or_block != ast.c_nothing {
+				return true
+			}
+			return g.expr_has_or_unwrap(e.left) || g.expr_has_or_unwrap(e.index)
+		}
+		ast.InfixExpr {
+			return g.expr_has_or_unwrap(e.left) || g.expr_has_or_unwrap(e.right)
+		}
+		ast.AssignExpr {
+			return g.expr_has_or_unwrap(e.left) || g.expr_has_or_unwrap(e.right)
+		}
+		ast.PrefixExpr {
+			return g.expr_has_or_unwrap(e.right)
+		}
+		ast.GroupExpr {
+			return g.expr_has_or_unwrap(e.expr)
+		}
+		ast.CastExpr {
+			return g.expr_has_or_unwrap(e.expr)
+		}
+		ast.MemberExpr {
+			return g.expr_has_or_unwrap(e.left)
+		}
+		ast.StringInterLitExpr {
+			for x in e.expr_ids {
+				if g.expr_has_or_unwrap(x) {
+					return true
+				}
+			}
+			return false
+		}
+		else {
+			return false
+		}
+	}
 }
 
 fn (g &Gen) single_block_expr(body_id ast.StmtId) ?ast.ExprId {
