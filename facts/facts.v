@@ -519,6 +519,32 @@ pub fn (mut f Facts) free() {
 	}
 }
 
+pub fn (mut f Facts) free_after_merge(dst &Facts) {
+	unsafe {
+		for scope_id, s in f.scopes {
+			if dst_scope := dst.scopes[scope_id] {
+				if dst_scope == s {
+					continue
+				}
+			}
+			mut sc := s
+			sc.objects.free()
+			free(sc)
+		}
+		f.scopes.free()
+		f.modules.free()
+		f.solver.free()
+		f.ast_stats.free()
+		f.all_imports.free()
+		f.c_flags.free()
+		f.foreign_layouts.free()
+		f.access_table.free()
+		f.defines.free()
+		f.inputs.free()
+		free(f)
+	}
+}
+
 pub fn (mut f Facts) scope(key ScopeKey) &Scope {
 	k := key.id()
 	return f.scopes[k] or {

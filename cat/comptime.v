@@ -477,7 +477,7 @@ fn (mut c Cat) lex_parse_and_merge(mut code_ast ast.AST, input w.Input, opts Lex
 	// during bytecode compilation after the CAT finalize stage.
 	wtrace := c.wtrace.bump_level()
 	mut facts := Facts.new()
-	c.dead_facts << facts
+	defer { unsafe { facts.free_after_merge(c.facts) } }
 
 	input_id := c.facts.register_input(input)
 	facts.copy_inputs_from(c.facts) // so registered `input` is included in fresh facts
@@ -520,8 +520,9 @@ fn (mut c Cat) lex_parse_and_merge(mut code_ast ast.AST, input w.Input, opts Lex
 		facts:     facts
 		reset_key: opts.reset_key
 	)
+	defer { unsafe { p.free() } }
 	mut gen_ast := p.parse()!
-	defer { unsafe { gen_ast.free() } }
+	defer { unsafe { gen_ast.free_deep() } }
 	if p.errors.len > 0 {
 		mut e := ''
 		for it in p.errors {
@@ -541,6 +542,7 @@ fn (mut c Cat) lex_parse_and_merge(mut code_ast ast.AST, input w.Input, opts Lex
 
 	// TODO: shared with `comptime_load_code_cached`
 	merged_body := code_ast.merge(&gen_ast)
+	defer { unsafe { merged_body.free() } }
 	mut result := []ast.StmtId{}
 	for sid in merged_body {
 		if opts.filter_comptime {

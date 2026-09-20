@@ -61,7 +61,6 @@ pub mut:
 pub struct Cat {
 	Infer
 mut:
-	dead_facts                []&Facts
 	wtrace                    w.Trace
 	comptime_calls            u16
 	comptime_stack            []ComptimeState
@@ -229,12 +228,6 @@ pub fn (mut c Cat) free() {
 		c.rewrite.method_recv_temps.free()
 		// NOTE: `pre_parsed` values hold ASTs and `&Facts` shared with `facts.modules`, only the map itself is ours
 		c.pre_parsed.free()
-		// TODO: does not work either:
-		// for df in c.dead_facts {
-		// 	// if df == c.facts { continue }
-		// 	df.free()
-		// 	free(df)
-		// }
 	}
 	c.module_solver.free()
 }
