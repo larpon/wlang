@@ -10,6 +10,12 @@ import w.errors
 
 const c_tests_root_path = os.real_path(@DIR)
 
+const c_chunk_size = 8
+
+const c_range_env = 'W_TEST_ERRORS_TEST_RANGE'
+
+const c_passes_prefix = '[PASSES] '
+
 fn run_lexer(file string) ![]w.WError {
 	input := w.Input{
 		source: file
@@ -184,10 +190,8 @@ fn run_panic(w_bin string, file string) ![]w.WError {
 	}]
 }
 
-fn test_errors() {
+fn run_files(files []string) !int {
 	tests_root_path := c_tests_root_path
-	files := os.walk_ext(tests_root_path, '.w')
-
 	w_bin_for_testing_w_panics := build.w(name: 'w_for_errors_panic_tests') or { panic(err) }
 
 	pass_at := 95 // TODO: make these 100% when done with w.WError/w.Pos file index system
@@ -280,6 +284,46 @@ fn test_errors() {
 			panic('[ERROR] expected test path "${relative_path}"')
 		}
 	}
-	assert passes > 0
+	return passes
+}
+
+fn test_errors() {
+	files := os.walk_ext(c_tests_root_path, '.w')
 	assert files.len > 0
+
+	if range := os.getenv_opt(c_range_env) {
+		start := range.all_before(':').int()
+		end := range.all_after(':').int()
+		passes := run_files(files[start..end])!
+		println('${c_passes_prefix}${passes}')
+		return
+	}
+
+	_ := build.w(name: 'w_for_errors_panic_tests') or { panic(err) }
+	mut expected := 0
+	for file in files {
+		if os.file_name(file).starts_with('error_') {
+			expected++
+		}
+	}
+	// HACK: workaround V's immense internal memory leaks accumulating if run from same process... *sigh*
+	exe := os.executable()
+	mut passes := 0
+	for start := 0; start < files.len; start += c_chunk_size {
+		end := if start + c_chunk_size < files.len { start + c_chunk_size } else { files.len }
+		os.setenv(c_range_env, '${start}:${end}', true)
+		res := os.execute('"${exe}"')
+		os.unsetenv(c_range_env)
+		if res.exit_code != 0 {
+			panic('[ERROR] error test files [${start}..${end}] failed:\n${res.output}')
+		}
+		for line in res.output.split_into_lines() {
+			if line.starts_with(c_passes_prefix) {
+				passes += line.all_after(c_passes_prefix).int()
+				continue
+			}
+			eprintln(line)
+		}
+	}
+	assert passes == expected
 }
