@@ -73,6 +73,7 @@ should be fixed in `fmt`.
 
 ## Next up TODO
 
+* Reduce memory consumption of `errors_test.v`
 * Add `os.font` for looking up default fonts and working with fonts
 * Decide if `T` in decls `fn f(v $T) !$T {` should always be `$T` instead of just `T`??
 * the `for x in <fixed array>` desugar registers the temp as a dynamic array?
