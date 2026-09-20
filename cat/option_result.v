@@ -118,6 +118,100 @@ fn (mut c Cat) bind_if_unwrap(mut code_ast ast.AST, if_expr ast.IfExpr) {
 	}
 }
 
+fn (mut c Cat) rewrite_option_result_returns(mut code_ast ast.AST) {
+	total := code_ast.exprs.len
+	for i := 1; i < total; i++ {
+		expr := code_ast.exprs[i]
+		if expr !is ast.FnExpr {
+			continue
+		}
+		fn_expr := expr as ast.FnExpr
+		rt := fn_expr.return_type or { continue }
+		if rt !is types.OptionType && rt !is types.ResultType {
+			continue
+		}
+		c.mark_passthrough_return_stmt(mut code_ast, fn_expr.body, rt)
+	}
+}
+
+fn (mut c Cat) mark_passthrough_return_stmt(mut code_ast ast.AST, sid ast.StmtId, ret_type types.Type) {
+	if sid == ast.c_nothing {
+		return
+	}
+	stmt := code_ast.stmt(sid)
+	match stmt {
+		ast.ReturnStmt {
+			c.mark_passthrough_return(mut code_ast, stmt.expr, ret_type)
+		}
+		ast.BlockStmt {
+			for body_sid in stmt.body {
+				c.mark_passthrough_return_stmt(mut code_ast, body_sid, ret_type)
+			}
+		}
+		ast.ForStmt {
+			c.mark_passthrough_return_stmt(mut code_ast, stmt.init, ret_type)
+			c.mark_passthrough_return_stmt(mut code_ast, stmt.body, ret_type)
+			c.mark_passthrough_return_expr(mut code_ast, stmt.cond, ret_type)
+			c.mark_passthrough_return_expr(mut code_ast, stmt.incr, ret_type)
+		}
+		ast.DeferStmt {
+			c.mark_passthrough_return_stmt(mut code_ast, stmt.body, ret_type)
+		}
+		ast.ContextPushStmt {
+			c.mark_passthrough_return_stmt(mut code_ast, stmt.body, ret_type)
+		}
+		ast.ExprStmt {
+			c.mark_passthrough_return_expr(mut code_ast, stmt.expr, ret_type)
+		}
+		ast.DeclStmt {
+			c.mark_passthrough_return_expr(mut code_ast, stmt.value, ret_type)
+		}
+		else {}
+	}
+}
+
+fn (mut c Cat) mark_passthrough_return_expr(mut code_ast ast.AST, eid ast.ExprId, ret_type types.Type) {
+	if eid == ast.c_nothing {
+		return
+	}
+	expr := code_ast.expr(eid)
+	match expr {
+		ast.IfExpr {
+			c.mark_passthrough_return_stmt(mut code_ast, expr.body, ret_type)
+			for el in expr.elseif {
+				c.mark_passthrough_return_stmt(mut code_ast, el.body, ret_type)
+			}
+			c.mark_passthrough_return_stmt(mut code_ast, expr.else, ret_type)
+		}
+		ast.AssignExpr {
+			c.mark_passthrough_return_expr(mut code_ast, expr.right, ret_type)
+		}
+		else {}
+	}
+}
+
+// mark_passthrough_return marks the call of `return <call>` as propagating if it returns the
+// same option (`?`) / result (`!`) as the enclosing function.
+fn (mut c Cat) mark_passthrough_return(mut code_ast ast.AST, eid ast.ExprId, ret_type types.Type) {
+	if eid == ast.c_nothing {
+		return
+	}
+	expr := code_ast.expr(eid)
+	if expr !is ast.CallExpr {
+		return
+	}
+	call := expr as ast.CallExpr
+	if call.propagate || call.or_block != ast.c_nothing {
+		return
+	}
+	if !c.call_passes_option_result(code_ast, call, ret_type) {
+		return
+	}
+	mut new_call := call
+	new_call.propagate = true
+	code_ast.set_expr(eid, new_call)
+}
+
 // check_option_result checks that every option/result return value is handled.
 fn (mut c Cat) check_option_result(mut code_ast ast.AST) {
 	$if time_cat ? || time_all ? {
@@ -425,8 +519,27 @@ fn (mut c Cat) check_return_expr(mut code_ast ast.AST, eid ast.ExprId, ret_type 
 			c.check_option_result_propagation(mut code_ast, expr, ret_type)
 			return
 		}
+		if expr.or_block == ast.c_nothing && c.call_passes_option_result(code_ast, expr, ret_type) {
+			// `return f()` passes the option (`?`) / result (`!`) of `f` on unchanged
+			handled[u32(eid)] = true
+			return
+		}
 	}
 	c.check_option_result_expr(mut code_ast, eid, ret_type, mut handled)
+}
+
+// call_passes_option_result returns `true` if `return <call>` hands the call's option (`?`) or
+// result (`!`) on to the enclosing function's `ret_type` unchanged.
+fn (c &Cat) call_passes_option_result(code_ast &ast.AST, call ast.CallExpr, ret_type ?types.Type) bool {
+	rt := ret_type or { return false }
+	ort := c.call_option_result(code_ast, call) or { return false }
+	if rt is types.OptionType {
+		return ort is types.OptionType
+	}
+	if rt is types.ResultType {
+		return ort is types.ResultType
+	}
+	return false
 }
 
 fn (mut c Cat) check_option_result_propagation(mut code_ast ast.AST, call ast.CallExpr, ret_type ?types.Type) {

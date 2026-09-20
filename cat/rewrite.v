@@ -2071,6 +2071,7 @@ fn (mut c Cat) rewrite_ast_passes(mut code_ast ast.AST) {
 	c.rewrite_in_array_exprs(mut code_ast)
 	c.rewrite_enum_value_exprs(mut code_ast)
 	c.rewrite_alias_calls(mut code_ast)
+	c.rewrite_option_result_returns(mut code_ast)
 	c.rewrite_defer_stmts(mut code_ast)
 	c.rewrite_array_exprs(mut code_ast)
 	c.rewrite_map_exprs(mut code_ast)

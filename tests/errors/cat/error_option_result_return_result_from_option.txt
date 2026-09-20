@@ -1,0 +1,6 @@
+error_option_result_return_result_from_option.w:2:34: error: the result (`!`) returned by this call must be handled
+}
+fn wrap() ?int { return can_error() }
+                                 ~
+details:
+handle it with `or { }` or propagate it with `!`
