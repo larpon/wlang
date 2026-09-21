@@ -115,13 +115,13 @@ pub fn (mut rtt RtTypeTable) register_type(t types.Type) u16 {
 		// TODO: uninferrable local (the CAT can leave some temporaries untyped) - no layout...
 		return c_rt_none
 	}
-	if t is types.Deferred {
+	if t is types.Deferred || t is types.TRef {
 		// A reference to a type declared elsewhere.
 		looked_up := rtt.resolved(t, scope_id_of(t))
-		if looked_up !is types.Deferred {
+		if looked_up !is types.Deferred && looked_up !is types.TRef {
 			return rtt.register_type(looked_up)
 		}
-		if t.refs == 0 {
+		if t.refs() == 0 {
 			// TODO: unresolvable value type have no layout - maybe this should be an error/panic?
 			return c_rt_none
 		}
@@ -165,6 +165,12 @@ fn (mut rtt RtTypeTable) build(t types.Type, key string) RtType {
 	base := t.unwrap_alias().unwrap_option_result()
 	if base.is_ref() {
 		return rtt.build(base, key)
+	}
+	if base is types.TRef || base is types.Deferred {
+		looked_up := rtt.resolved(base, scope_id_of(base))
+		if looked_up !is types.TRef && looked_up !is types.Deferred {
+			return rtt.build(looked_up, key)
+		}
 	}
 	if base.is_builtin_string_type() {
 		return rtt.build(types.Type(types.String{}), key)

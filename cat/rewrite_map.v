@@ -555,19 +555,12 @@ fn (c &Cat) c_inline_size(rt types.Type) int {
 // by value. Without this, `size_of` is wrong for array/map fields.
 fn (c &Cat) c_concrete_type(rt types.Type) types.Type {
 	gkey := ScopeKey.from_id(w.c_global_ident)
-	mut t := rt
-	if rt is types.Map && rt.refs == 0 {
-		st, _ := c.facts.find_type(w.c_builtin_map_ident, gkey)
-		if s := st {
-			t = s
-		}
-	} else if rt is types.Array && rt.refs == 0 {
-		st, _ := c.facts.find_type(w.c_builtin_array_ident, gkey)
-		if s := st {
-			t = s
-		}
-	}
-	resolved := c.facts.resolve_type(t, gkey, nested: true, alias: true, ptr: false)
+	// Substitute after resolving so alias/reference resolving *to* an `[]T`/`#[K]V` is replaced by builtin struct too...
+	resolved := c.c_builtin_struct_for(c.facts.resolve_type(rt, gkey,
+		nested: true
+		alias:  true
+		ptr:    false
+	), gkey)
 	match resolved {
 		types.Struct {
 			mut fields := []types.Field{cap: resolved.fields.len}
@@ -614,6 +607,21 @@ fn (c &Cat) c_concrete_type(rt types.Type) types.Type {
 		else {}
 	}
 	return resolved
+}
+
+fn (c &Cat) c_builtin_struct_for(t types.Type, gkey ScopeKey) types.Type {
+	if t is types.Map && t.refs == 0 {
+		st, _ := c.facts.find_type(w.c_builtin_map_ident, gkey)
+		if s := st {
+			return c.facts.resolve_type(s, gkey, nested: true, alias: true, ptr: false)
+		}
+	} else if t is types.Array && t.refs == 0 {
+		st, _ := c.facts.find_type(w.c_builtin_array_ident, gkey)
+		if s := st {
+			return c.facts.resolve_type(s, gkey, nested: true, alias: true, ptr: false)
+		}
+	}
+	return t
 }
 
 fn (c &Cat) c_concrete_field_type(ft types.Type) types.Type {

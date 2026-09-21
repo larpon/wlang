@@ -1577,14 +1577,10 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 	// Handle `for x in [1,2,3]`
 	stmts << c.extract_array_inits_from_expr(mut code_ast, stmt.cond, scope_id, elem_size)
 
-	// __for_arr_N := <iterable>
-	arr_tmp := '${c_tmp_for_arr_prefix}${c.rewrite.desugar_counter}'
-	c.rewrite.desugar_counter++
-	stmts << ast_decl(mut code_ast, arr_tmp, stmt.cond, scope_id, pos)
-
 	// Try to determine the iterable's type
 	mut elem_type := types.c_type_unknown
 	mut arr_type := types.Type(types.Array{})
+	mut iter_refs := 0
 	cond_expr := code_ast.expr(stmt.cond)
 	cond_key := ScopeKey.from_id(scope_id)
 	if inferred := c.infer_type_from_expr(code_ast, cond_key, cond_expr) {
@@ -1596,11 +1592,13 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 		if resolved is types.FixedArray && resolved.len >= 0 {
 			elem_type = resolved.value_type
 			arr_type = resolved
+			iter_refs = int(resolved.refs)
 		} else if resolved is types.FixedArray {
 			elem_type = resolved.value_type
 		} else if resolved is types.Array {
 			elem_type = resolved.value_type
 			arr_type = resolved
+			iter_refs = int(resolved.refs)
 		}
 	}
 	if cond_expr is ast.IdentExpr {
@@ -1611,12 +1609,14 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 			if resolved is types.FixedArray && resolved.len >= 0 {
 				elem_type = resolved.value_type
 				arr_type = resolved
+				iter_refs = int(resolved.refs)
 			} else if resolved is types.FixedArray {
 				// Variadic parameter is declared as a fixed array *without* a length
 				elem_type = resolved.value_type
 			} else if resolved is types.Array {
 				elem_type = resolved.value_type
 				arr_type = resolved
+				iter_refs = int(resolved.refs)
 			}
 		}
 	}
@@ -1625,6 +1625,19 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 			value_type: elem_type
 		}
 	}
+	if iter_refs > 0 {
+		// Hidden local contain dereferenced value
+		arr_type = arr_type.with_refs(0)
+	}
+
+	// __for_arr_N := <iterable>
+	arr_tmp := '${c_tmp_for_arr_prefix}${c.rewrite.desugar_counter}'
+	c.rewrite.desugar_counter++
+	mut iter_expr := stmt.cond
+	for _ in 0 .. iter_refs {
+		iter_expr = ast_value_deref(mut code_ast, iter_expr, pos)
+	}
+	stmts << ast_decl(mut code_ast, arr_tmp, iter_expr, scope_id, pos)
 	c.upsert_var(scope_id, arr_tmp, arr_type) or { c.error_type(mut code_ast, err.msg(), pos: pos) }
 
 	// __for_len_N := __for_arr_N.len

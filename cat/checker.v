@@ -704,6 +704,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 		}
 		ast.FnExpr {
 			c.check_fn_params_count(mut code_ast, expr)
+			c.check_fn_ref_container_params(mut code_ast, expr)
 			c.checker.lexical_push()
 			for param in expr.params {
 				c.checker.lexical_add(param.ident)
@@ -901,6 +902,27 @@ fn (c &Cat) check_fn_params_count(mut code_ast ast.AST, expr ast.FnExpr) {
 			text: 'group related parameters into a struct and pass that instead'
 		}
 	)
+}
+
+// check_fn_ref_container_params checks that no parameter is declared `&[]T` or `&#[K]V`.
+// NOTE: *declared* type is tested so aliases of arrays/maps (`&Bb` where `alias Bb = []u8`) is allowed.
+fn (c &Cat) check_fn_ref_container_params(mut code_ast ast.AST, expr ast.FnExpr) {
+	first := if expr.is_method { 1 } else { 0 }
+	for i := first; i < expr.params.len; i++ {
+		param := expr.params[i]
+		if !param.type.is_ref() {
+			continue
+		}
+		if param.type is types.Array {
+			code_ast.errors << w.make_error(.cat, 'parameter `${param.ident}` cannot be `&[]Type`. Arrays are always passed by reference, use `[]Type` instead',
+				pos: param.pos
+			)
+		} else if param.type is types.Map {
+			code_ast.errors << w.make_error(.cat, 'parameter `${param.ident}` cannot be `&#[K]V`. Maps are always passed by reference, use `#[K]V` instead',
+				pos: param.pos
+			)
+		}
+	}
 }
 
 // check_module_shadowing checks that no declared identifier shadows a module name.
@@ -1199,6 +1221,12 @@ fn (mut c Cat) check_assign_types(mut code_ast ast.AST, expr ast.AssignExpr) {
 fn (mut c Cat) check_array_push_value_type(mut code_ast ast.AST, value ast.ExprId, elem_type types.Type, pos w.Pos) bool {
 	actual := c.infer_type(code_ast, code_ast.expr(value)) or { return false }
 	if actual.can_be_assigned_to(elem_type) || actual.can_be_promoted_to(elem_type) {
+		return false
+	}
+	key := ScopeKey.from_id(code_ast.scope_id)
+	res_actual := c.facts.resolve_type(actual, key, nested: true, alias: true, ptr: false)
+	res_elem := c.facts.resolve_type(elem_type, key, nested: true, alias: true, ptr: false)
+	if res_actual.can_be_assigned_to(res_elem) || res_actual.can_be_promoted_to(res_elem) {
 		return false
 	}
 	mut msg := 'cannot push a value of type `${actual.ident()}` to an array of `${elem_type.ident()}`'
