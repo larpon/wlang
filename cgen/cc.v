@@ -10,9 +10,21 @@ const c_compilers = ['tcc', 'cc']
 @[params]
 pub struct BuildConfig {
 pub:
-	base  string = 'w_program' // (base) name of the used `*.c` file and binary
-	cc    string // explicitly set C compiler (`gcc`, `zig cc` ...)
-	reuse bool
+	base    string = 'w_program' // (base) name of the used `*.c` file and binary
+	cc      string   // explicitly set C compiler (`gcc`, `zig cc` ...)
+	cflags  []string // C compiler flags
+	ldflags []string // linker flags
+	reuse   bool
+	prod    bool
+}
+
+// prod_cflags returns the optimization flags a `--prod` build pass to `cc_exe` C compiler.
+pub fn prod_cflags(cc_exe string) []string {
+	if os.file_name(cc_exe).contains('tcc') {
+		// tcc has no optimizing
+		return ['-DNDEBUG']
+	}
+	return ['-O3', '-flto', '-fno-strict-aliasing', '-DNDEBUG']
 }
 
 // cc_command returns the absolute path of C compiler to run.
@@ -50,9 +62,15 @@ pub fn build(res CResult, config BuildConfig) !string {
 	bin_path := os.join_path(work, '${config.base}_${pid}')
 	os.write_file(c_path, res.source)!
 	mut cmd := cc_command(config.cc)!
+	cc_exe := cmd[0]
 	cmd << [c_path, '-o', bin_path]
+	if config.prod {
+		cmd << prod_cflags(cc_exe)
+	}
 	cmd << res.cflags
+	cmd << config.cflags
 	cmd << res.ldflags
+	cmd << config.ldflags
 	comp := os.execute(cmd.join(' '))
 	if comp.exit_code != 0 {
 		return error('C compilation failed:\n${comp.output}\n--- command ---\n${cmd.join(' ')}')

@@ -24,7 +24,8 @@ pub:
 	vm_config        vm.Config
 	defines          map[string]string // `-d` compile-time defines passed to @d.* expressions
 	parallel         bool = true
-	keep_dead_code   bool       // `true` = disable CAT removal of unreachable declarations
+	keep_dead_code   bool // `true` = disable CAT removal of unreachable declarations
+	prod             bool
 	comptime_backend ?w.Backend // backend that runs `$run`/`$if` comptime code (defaults to the target backend)
 }
 
@@ -85,6 +86,7 @@ pub fn compile(config Config) !(Closure, &Facts, &vm.Memory) {
 	mut acat := cat.make(
 		facts:            facts
 		wtrace:           wtrace
+		prod:             config.prod
 		comptime_backend: config.comptime_backend or { w.Backend.vm }
 	)
 	defer {
@@ -203,6 +205,7 @@ pub fn transpile_c(config Config) !cgen.CResult {
 		facts:            facts
 		wtrace:           wtrace
 		runtime_backend:  .c
+		prod:             config.prod
 		comptime_backend: config.comptime_backend or { w.Backend.c }
 	)
 	defer {

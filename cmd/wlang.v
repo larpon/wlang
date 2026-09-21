@@ -25,6 +25,7 @@ struct VMConfig {
 	dump             bool
 	backtrace        bool
 	no_parallel      bool
+	prod             bool
 	defines          map[string]string
 	comptime_backend ?w.Backend
 }
@@ -36,7 +37,10 @@ struct CConfig {
 	defines          map[string]string
 	backtrace        bool
 	no_parallel      bool
-	cc               string // for explicitly setting the used C compiler
+	cc               string   // for explicitly setting the used C compiler
+	cflags           []string // C compiler flags
+	ldflags          []string // linker flags
+	prod             bool
 	comptime_backend ?w.Backend
 	bake_args        bool = true // bake `__w_args` (false for `-o` binaries that use *runtime* C argv/argc)
 }
@@ -55,8 +59,11 @@ struct Options {
 	load_bc          string
 	output           string @[short: o]
 	backend          string = 'vm' @[short: b]      // 'vm' = bytecode VM (default), 'c'/'C' = transpile to C99
-	cc               string // `--cc=gcc` or `--cc="zig cc"`
+	cc               string   // `--cc=gcc` or `--cc="zig cc"`
+	cflags           []string // `--cflags=-I/opt/include` (repeatable)
+	ldflags          []string // `--ldflags=-lm` (repeatable)
 	comptime_backend string
+	prod             bool
 	version          bool @[short: v]
 }
 
@@ -208,6 +215,9 @@ fn main() {
 				backtrace:        opt.backtrace
 				no_parallel:      opt.no_parallel
 				cc:               opt.cc
+				cflags:           opt.cflags
+				ldflags:          opt.ldflags
+				prod:             opt.prod
 				comptime_backend: comptime_backend
 			) or {
 				eprintln('output failed:\n${err.msg()}')
@@ -224,6 +234,9 @@ fn main() {
 					backtrace:        opt.backtrace
 					no_parallel:      opt.no_parallel
 					cc:               opt.cc
+					cflags:           opt.cflags
+					ldflags:          opt.ldflags
+					prod:             opt.prod
 					comptime_backend: comptime_backend
 				) or {
 					eprintln('backend ${opt.backend} failed:\n${err.msg()}')
@@ -239,6 +252,7 @@ fn main() {
 				backtrace:        opt.backtrace
 				no_parallel:      opt.no_parallel
 				defines:          defines
+				prod:             opt.prod
 				comptime_backend: comptime_backend
 			) or {
 				eprintln('save-bc failed:\n${err.msg()}')
@@ -251,6 +265,7 @@ fn main() {
 			backtrace:        opt.backtrace
 			no_parallel:      opt.no_parallel
 			defines:          defines
+			prod:             opt.prod
 			comptime_backend: comptime_backend
 		) or {
 			eprintln('run_file failed:\n${err.msg()}')
@@ -279,6 +294,9 @@ fn main() {
 				backtrace:        opt.backtrace
 				no_parallel:      opt.no_parallel
 				cc:               opt.cc
+				cflags:           opt.cflags
+				ldflags:          opt.ldflags
+				prod:             opt.prod
 				comptime_backend: comptime_backend
 			) or {
 				eprintln('output failed:\n${err.msg()}')
@@ -295,6 +313,9 @@ fn main() {
 					backtrace:        opt.backtrace
 					no_parallel:      opt.no_parallel
 					cc:               opt.cc
+					cflags:           opt.cflags
+					ldflags:          opt.ldflags
+					prod:             opt.prod
 					comptime_backend: comptime_backend
 				) or {
 					eprintln('backend ${opt.backend} failed:\n${err.msg()}')
@@ -310,6 +331,7 @@ fn main() {
 				backtrace:        opt.backtrace
 				no_parallel:      opt.no_parallel
 				defines:          defines
+				prod:             opt.prod
 				comptime_backend: comptime_backend
 			) or {
 				eprintln('save-bc failed:\n${err.msg()}')
@@ -322,6 +344,7 @@ fn main() {
 			backtrace:        opt.backtrace
 			no_parallel:      opt.no_parallel
 			defines:          defines
+			prod:             opt.prod
 			comptime_backend: comptime_backend
 		) or {
 			eprintln('run_code failed:\n${err.msg()}')
@@ -362,6 +385,7 @@ fn run_repl(opt Options) ! {
 			dump:        opt.dump
 			backtrace:   opt.backtrace
 			no_parallel: opt.no_parallel
+			prod:        opt.prod
 			defines:     defines
 		) or {
 			eprintln('run failed:\n${err.msg()}')
@@ -376,6 +400,7 @@ fn run(input w.Input, config VMConfig) ! {
 		input:            input
 		defines:          config.defines
 		parallel:         !config.no_parallel
+		prod:             config.prod
 		comptime_backend: config.comptime_backend
 		vm_config:        vm.Config{
 			enable_backtrace: config.backtrace
@@ -414,6 +439,7 @@ fn build_c(input w.Input, config CConfig) !string {
 		input:            input
 		defines:          defs
 		parallel:         !config.no_parallel
+		prod:             config.prod
 		comptime_backend: config.comptime_backend
 		vm_config:        vm.Config{
 			enable_backtrace: config.backtrace
@@ -424,7 +450,13 @@ fn build_c(input w.Input, config CConfig) !string {
 	} else {
 		'w_program'
 	}
-	return cgen.build(res, base: base, cc: config.cc)
+	return cgen.build(res,
+		base:    base
+		cc:      config.cc
+		cflags:  config.cflags
+		ldflags: config.ldflags
+		prod:    config.prod
+	)
 }
 
 // run_c builds `input` to a C binary and runs it and exits with the exit code from the run program.
@@ -450,6 +482,9 @@ struct OutputConfig {
 	backtrace        bool
 	no_parallel      bool
 	cc               string
+	cflags           []string
+	ldflags          []string
+	prod             bool
 	comptime_backend ?w.Backend
 }
 
@@ -477,6 +512,7 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 			input:            input
 			defines:          c_defines
 			parallel:         !config.no_parallel
+			prod:             config.prod
 			comptime_backend: config.comptime_backend
 			vm_config:        vm.Config{
 				enable_backtrace: config.backtrace
@@ -484,7 +520,9 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 		)!
 		os.write_file(out, res.source)!
 		mut flags := res.cflags.clone()
+		flags << config.cflags
 		flags << res.ldflags
+		flags << config.ldflags
 		if flags.len > 0 {
 			eprintln('note: compiling ${out} needs: ${flags.join(' ')}')
 		}
@@ -499,6 +537,9 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 			backtrace:        config.backtrace
 			no_parallel:      config.no_parallel
 			cc:               config.cc
+			cflags:           config.cflags
+			ldflags:          config.ldflags
+			prod:             config.prod
 			comptime_backend: config.comptime_backend
 			bake_args:        false
 		)!
@@ -523,6 +564,7 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 		backtrace:        config.backtrace
 		no_parallel:      config.no_parallel
 		defines:          config.defines
+		prod:             config.prod
 		comptime_backend: config.comptime_backend
 	)!
 	if config.is_run {
@@ -568,6 +610,7 @@ fn save_bc(input w.Input, out_uri string, config VMConfig) ! {
 		input:            input
 		defines:          config.defines
 		parallel:         !config.no_parallel
+		prod:             config.prod
 		comptime_backend: config.comptime_backend
 		vm_config:        vm.Config{
 			enable_backtrace: config.backtrace

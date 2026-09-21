@@ -1147,6 +1147,21 @@ fn (mut c Cat) comptime_const_expr_at(mut code_ast ast.AST, e ast.CompTimeConstE
 				value: if is_true { 'true' } else { 'false' }
 			})
 		}
+		'build' {
+			match e.ident {
+				'prod' {
+					ast.Expr(ast.BasicLitExpr{
+						pos:   e.pos
+						kind:  .bool
+						value: if c.prod { 'true' } else { 'false' }
+					})
+				}
+				else {
+					code_ast.error('unknown `@build` constant "${e.ident}"', pos: e.pos)
+					return none
+				}
+			}
+		}
 		'code' {
 			match e.ident {
 				'line' {

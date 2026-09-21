@@ -78,6 +78,12 @@ cmd/wlang -e '<W code>'
 # Pass compile time defines (W flags go before `run`)
 cmd/wlang -d flag run path/to/file.w
 cmd/wlang -d key=value run path/to/file.w
+
+# Do a production build. Optimized C, `assert` statements removed...
+cmd/wlang --prod -o path/to/binary path/to/file.w
+
+# Add flags to the C build
+cmd/wlang --cflags=-I/opt/include --ldflags=-lm -b c run path/to/file.w
 ```
 
 ## Comments
@@ -1175,6 +1181,7 @@ These built-in values are filled in at compile time:
 - `@code.line` - the current source line number.
 - `@code.root` - the directory of the main input file.
 - `@d.<key>` - a value you passed on the command line (see below).
+- `@build.prod` - `true` if the program is built with `--prod` (see below).
 
 ### Including code at compile time
 
@@ -1294,6 +1301,28 @@ You can also set flags through the `WFLAGS` environment variable:
 
 ```bash
 WFLAGS="-d debug" cmd/wlang run file.w
+```
+
+### Production builds
+
+`--prod` builds W programs for release:
+
+```bash
+cmd/wlang --prod -o myapp file.w
+```
+
+Currently it:
+* Remove all `assert` statements from the program
+* Compile generated C optimized via (`-O3 -flto -fno-strict-aliasing -DNDEBUG`)
+
+Production builds can be detected in W code via `@build.prod`:
+
+```w
+$if @build.prod {
+  log_level :: 0
+} $else {
+  log_level :: 3
+}
 ```
 
 ## Polymorphic types

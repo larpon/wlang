@@ -43,6 +43,7 @@ pub:
 	layout           target.DataLayout = target.host_64
 	runtime_backend  w.Backend
 	comptime_backend w.Backend
+	prod             bool
 }
 
 const c_max_bake_fixpoint_passes = 4
@@ -71,6 +72,7 @@ mut:
 	layout                    target.DataLayout
 	runtime_backend           w.Backend
 	comptime_backend          w.Backend
+	prod                      bool
 	reachable                 map[string]bool            // key: decl `<scope_id>.<ident>` -> reachable from a root (reference tracking)
 	const_keys                map[string]bool            // key: decl `<scope_id>.<ident>` -> is a constant (reference tracking)
 	const_scopes              map[string]bool            // scope ids declaring at least one constant
@@ -174,6 +176,7 @@ pub fn make(config CatConfig) Cat {
 		layout:           config.layout
 		runtime_backend:  config.runtime_backend
 		comptime_backend: comptime_backend
+		prod:             config.prod
 	}
 }
 
@@ -251,6 +254,10 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')} (${code_ast.type} "${code_ast.scope_id}")') }
+	}
+
+	if c.prod {
+		c.remove_asserts(mut code_ast)
 	}
 
 	if config.stages.has(.prepare) {
@@ -422,6 +429,20 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 	c.wtrace = c.wtrace.unbump_level()
 	$if trace_facts ? {
 		eprintln('${c.wtrace.indent('>')} cat ${@FN} done stages ${config.stages}')
+	}
+}
+
+// remove_asserts replaces every `assert` statement in `code_ast` with a `;`.
+fn (mut c Cat) remove_asserts(mut code_ast ast.AST) {
+	for id in 0 .. code_ast.stmts.len {
+		stmt := code_ast.stmts[id]
+		if stmt is ast.AssertStmt {
+			c.comptime_delete_expr(mut code_ast, stmt.expr)
+			c.comptime_delete_expr(mut code_ast, stmt.message)
+			code_ast.set_stmt(ast.StmtId(id), ast.SemicolonStmt{
+				pos: stmt.pos
+			})
+		}
 	}
 }
 
