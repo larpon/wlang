@@ -442,10 +442,10 @@ pub fn (mut l Lexer) strings() token.Token {
 			continue
 		}
 
-		// handle "\'", '\"', `\`` and a trailing escaped backslash like '\\'
+		// handle "\'", '\"', `\``, a trailing escaped backslash like '\\' and `\$`
 		if ch == `\\` {
 			ch_peek_1 := l.peek(1)
-			if is_quote(ch_peek_1) || ch_peek_1 == `\\` {
+			if is_quote(ch_peek_1) || ch_peek_1 == `\\` || ch_peek_1 == `$` {
 				l.next()
 				l.lexeme.write_u8(`\\`)
 				l.lexeme.write_u8(ch_peek_1)
