@@ -22,6 +22,8 @@ fn c_remove(path &char) int $foreign libc 'remove'
 
 fn c_rmdir(path &char) int $foreign libc 'rmdir'
 
+fn c_rename(old_path &char, new_path &char) int $foreign libc 'rename'
+
 fn c_stat(path &char, buf &void) int $foreign libc 'stat'
 
 fn c_lstat(path &char, buf &void) int $foreign libc 'lstat'
@@ -51,6 +53,8 @@ fn _wremove(path &u16) int $foreign crt
 
 fn _wrmdir(path &u16) int $foreign crt
 
+fn _wrename(old_path &u16, new_path &u16) int $foreign crt
+
 fn _wstat64(path &u16, buf &void) int $foreign crt
 
 $if @os.windows {
@@ -75,6 +79,8 @@ $if @os.windows {
 c_f_ok :: 0
 // `access` mode test for read permission on a path (C `R_OK`)
 c_r_ok :: 4
+// `access` mode test for execute permission on a path (C `X_OK`)
+c_x_ok :: 1
 
 // `stat` platform layout
 c_stat_buf_size :: 256
@@ -817,4 +823,70 @@ pub fn state_dir(a mem.Allocator) string {
 // Note: This function ensures that the returned directory exists and panics if directory creation fails.
 pub fn local_bin_dir(a mem.Allocator) string {
 	return xdg_home_folder('LOCAL_BIN_DIR', '.local/bin', a) // provides a way to test by setting an env variable
+}
+
+// is_executable returns `true` if `path` is executable.
+pub fn is_executable(path string, a mem.Allocator) bool {
+	$if @os.windows {
+		// NOTE: Windows has no execute permission bit, an existing path with an executable suffix is executable
+		return exists(path, a) && (path.ends_with('.exe') || path.ends_with('.bat') || path.ends_with('.cmd'))
+	} $else {
+		return c_access(&char(path.str), c_x_ok) != -1
+	}
+}
+
+// find_abs_path_of_executable searches the environment PATH for the absolute path of the given
+// executable name, the returned path is allocated via `a`.
+pub fn find_abs_path_of_executable(exe_name string, a mem.Allocator) !string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	if exe_name == '' {
+		return error('expected non empty `exe_name`')
+	}
+	if exe_name.starts_with('/') {
+		return real_path(exe_name, alloc)
+	}
+	path :: getenv('PATH', alloc) or { '' }
+	delim :: $if @os.windows { ';' } $else { ':' }
+	paths :: path.split(delim, alloc)
+	res := ''
+	for _, p in paths {
+		found_abs_path :: join_path_single(p, exe_name, alloc)
+		if exists(found_abs_path, alloc) && is_executable(found_abs_path, alloc) {
+			res = found_abs_path
+			break
+		}
+		alloc.free(found_abs_path.str)
+	}
+	for _, p in paths {
+		alloc.free(p.str)
+	}
+	paths.free()
+	if path != '' {
+		alloc.free(path.str)
+	}
+	if res != '' {
+		abs :: real_path(res, alloc)
+		alloc.free(res.str)
+		return abs
+	}
+	return error('failed to find executable'@error)
+}
+
+// mv moves the file or directory at `src` to `dst`.
+pub fn mv(src string, dst string, a mem.Allocator) ! {
+	alloc :: __pick_allocator(a, context.@allocator)
+	$if @os.windows {
+		ws :: src.to_wide(allocator: alloc)
+		wd :: dst.to_wide(allocator: alloc)
+		rc :: _wrename(ws, wd)
+		alloc.free(ws)
+		alloc.free(wd)
+		if rc != 0 {
+			return error('mv failed for "${src}" -> "${dst}"'@error)
+		}
+	} $else {
+		if c_rename(&char(src.str), &char(dst.str)) != 0 {
+			return error(posix_get_error_msg(errno_ptr()[0], alloc))
+		}
+	}
 }
