@@ -1,9 +1,8 @@
-error_foreign_type_two_pub_aliases.w:1:1: error: (comptime.v:132) dupaliasmod.w:15:5: error: `div_t` is already exposed by `alias Div`
+dupaliasmod.w:15:5: error: `div_t` is already exposed by `alias Div`
 
 
 pub alias Division = div_t
     ~~~~~
 details:
-module is only allowed to expose type `pub alias` once, use `Div`
-$import '../../vm/test_modules/dupaliasmod' as dupaliasmod
-~~~~~~~
+module is only allowed to expose type `pub alias` once. Use `Div`
+the module is imported by `$import '../../vm/test_modules/dupaliasmod'` at error_foreign_type_two_pub_aliases.w:1:1

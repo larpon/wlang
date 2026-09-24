@@ -1,12 +1,6 @@
-error_option_bind_in_imported_module.w:1:1: error: (comptime.v:127) optbindmod.w:13:2: error: `if v := <expr> { }` requires a call returning an option (`?`)
+optbindmod.w:10:2: error: `if v := <expr> { }` requires a call returning an option (`?`)
 )
   if v := x {
- ~~
-optbindmod.w:12:11: error: the option (`?`) returned by this call must be handled
-{
-  x :: pick(true)
-          ~
+  ~~
 details:
-handle it with `or { }`, unwrap it with `if x := <call> { }`, or propagate it with `!`
-$import './test_modules/optbindmod' as optbindmod
-~~~~~~~
+the module is imported by `$import './test_modules/optbindmod'` at error_option_bind_in_imported_module.w:1:1

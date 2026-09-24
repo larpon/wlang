@@ -11,6 +11,7 @@ import w.facts as _ { Facts, Scope, ScopeKey, Stats }
 import w.types
 import w.bytecode as bc
 import w.errors
+import os
 import strconv
 
 $if time_cat ? || time_all ? {
@@ -129,9 +130,11 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 					.import {
 						// .import results in a module AST added to internal `facts.modules`
 						c.comptime_import(mut code_ast, stmt) or {
-							code_ast.error('(${@FILE_LINE}) ${err.msg()}',
-								pos: stmt.pos
-							)
+							if err.msg() != c_import_errors_reported {
+								code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+									pos: stmt.pos
+								)
+							}
 							return
 						}
 						code_ast.delete_stmt(stmt_id)
@@ -336,11 +339,9 @@ fn (mut c Cat) comptime_import_cached(cached PreParsedFile, alias string, module
 		return error(cached.err)
 	}
 	if cached.errors.len > 0 {
-		mut w_errors := ''
-		for cached_err in cached.errors {
-			w_errors += errors.pretty(c.facts, cached_err) + '\n'
-		}
-		return error(w_errors.trim('\n'))
+		// reported by `comptime_import` in the module source
+		c.import_errors << cached.errors
+		return error(c_import_errors_reported)
 	}
 
 	_ = c.facts.register_input(w.Input{ source: module_file, type: .file })
@@ -429,6 +430,9 @@ fn (mut c Cat) comptime_load_code_cached(mut code_ast ast.AST, cached PreParsedF
 		merged_stmt := code_ast.stmt(merged_stmt_id)
 		if merged_stmt is ast.CompTimeStmt && merged_stmt.ident == .import {
 			c.comptime_import(mut code_ast, merged_stmt) or {
+				if err.msg() == c_import_errors_reported {
+					return err
+				}
 				return error('(${@FILE_LINE}) `\$load` "${code_file_path}": ${err.msg()}')
 			}
 			continue
@@ -549,6 +553,9 @@ fn (mut c Cat) lex_parse_and_merge(mut code_ast ast.AST, input w.Input, opts Lex
 			merged_stmt := code_ast.stmt(sid)
 			if merged_stmt is ast.CompTimeStmt && merged_stmt.ident == .import {
 				c.comptime_import(mut code_ast, merged_stmt) or {
+					if err.msg() == c_import_errors_reported {
+						return err
+					}
 					return error('(${@FILE_LINE}) ${opts.label}: ${err.msg()}')
 				}
 				continue
@@ -604,9 +611,11 @@ fn (mut c Cat) inject_import(mut code_ast ast.AST, module_ident string) {
 			import_stmt.is_referenced = true
 			code_ast.set_stmt(ct.stmt, import_stmt)
 			c.comptime_import(mut code_ast, ct) or {
-				c.error_type(mut code_ast, '(${@FILE_LINE}) auto `\$import ${module_ident}` failed: ${err.msg()}',
-					pos: w.Pos{}
-				)
+				if err.msg() != c_import_errors_reported {
+					c.error_type(mut code_ast, '(${@FILE_LINE}) auto `\$import ${module_ident}` failed: ${err.msg()}',
+						pos: w.Pos{}
+					)
+				}
 			}
 			code_ast.delete_stmt(sid)
 		}
@@ -640,11 +649,9 @@ fn (mut c Cat) comptime_finalize_module(mut module_ast ast.AST, facts &Facts) ! 
 		stages: .prepare | .comptime | .resolve_types | .option_result | .checker
 	})!
 	if module_ast.has_errors() {
-		mut w_errors := ''
-		for module_err in module_ast.errors {
-			w_errors += errors.pretty(c.facts, module_err) + '\n'
-		}
-		return error(w_errors.trim('\n'))
+		// reported by `comptime_import` in the module source
+		c.import_errors << module_ast.errors
+		return error(c_import_errors_reported)
 	}
 
 	// TODO: should rewrite stages be controllable like the major stages?
@@ -653,9 +660,46 @@ fn (mut c Cat) comptime_finalize_module(mut module_ast ast.AST, facts &Facts) ! 
 	c.rewrite_enum_value_exprs(mut module_ast)
 }
 
+const c_import_errors_reported = 'module errors are reported in module'
+
 // comptime_import handles a single `$import` statement: loads and finalizes the module,
 // an `$import` only mutates internal data structures so does not return any "new" AST nodes.
+// comptime_import imports the module `stmt` names, see `comptime_import_module`.
 fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
+	c.comptime_import_module(mut code_ast, stmt) or {
+		if c.import_errors.len == 0 {
+			return err
+		}
+		import_stmt := code_ast.stmt(stmt.stmt) as ast.ImportStmt
+		note := 'the module is imported by `\$import \'${import_stmt.path}\'` at ${c.pos_file_line_col(stmt.pos)}'
+		for module_err in c.import_errors {
+			code_ast.errors << w.WError{
+				...module_err
+				details: w.Details{
+					text: if module_err.details.text == '' {
+						note
+					} else {
+						'${module_err.details.text}\n${note}'
+					}
+				}
+			}
+		}
+		c.import_errors.clear()
+		return error(c_import_errors_reported)
+	}
+}
+
+// pos_file_line_col returns `<file>:<line>:<col>` of `pos`.
+fn (c &Cat) pos_file_line_col(pos w.Pos) string {
+	file := if input := c.facts.get_input(pos.input_id) {
+		if input.type == .file { os.file_name(input.source) } else { '<memory>' }
+	} else {
+		'<memory>'
+	}
+	return '${file}:${pos.line}:${pos.col}'
+}
+
+fn (mut c Cat) comptime_import_module(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	c.facts.stats.comptime.import_stmt--
 	$if trace_comptime ? {
 		c.trace('>', @FN)
@@ -737,11 +781,9 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 	tokens := l.lex_all()
 	defer { unsafe { tokens.free() } }
 	if l.errors.len > 0 {
-		mut w_errors := ''
-		for lex_err in l.errors {
-			w_errors += errors.pretty(c.facts, lex_err) + '\n'
-		}
-		return error(w_errors.trim('\n'))
+		// reported by `comptime_import` in the module source
+		c.import_errors << l.errors
+		return error(c_import_errors_reported)
 	}
 
 	mut facts := Facts.new()
@@ -782,11 +824,9 @@ fn (mut c Cat) comptime_import(mut code_ast ast.AST, stmt ast.CompTimeStmt) ! {
 		module_ast.dump()
 	}
 	if p.errors.len > 0 {
-		mut w_errors := ''
-		for parse_err in p.errors {
-			w_errors += errors.pretty(c.facts, parse_err) + '\n'
-		}
-		return error(w_errors.trim('\n'))
+		// reported by `comptime_import` in the module source
+		c.import_errors << p.errors
+		return error(c_import_errors_reported)
 	}
 	c.comptime_finalize_module(mut module_ast, facts)!
 
@@ -2181,9 +2221,11 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 				}
 				.import {
 					c.comptime_import(mut code_ast, stmt) or {
-						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
-							pos: stmt.pos
-						)
+						if err.msg() != c_import_errors_reported {
+							code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+								pos: stmt.pos
+							)
+						}
 						return
 					}
 					// The rest of `$import`'s AST is no longer referenced after handling

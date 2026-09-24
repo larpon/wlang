@@ -1,7 +1,6 @@
-error_cyclic_import.w:1:1: error: (comptime.v:124) cycle_a.w:1:1: error: (comptime.v:124) cycle_b.w:1:1: error: (comptime.v:124) (comptime.v:592) cyclic $import: circular dependency detected at: global.cycle_a
+cycle_b.w:1:1: error: (comptime.v:134) (comptime.v:733) cyclic $import: circular dependency detected at: global.cycle_a
 $import '../cycle_a' as cycle_a
 ~~~~~~~
-$import '../cycle_b' as cycle_b
-~~~~~~~
-$import './cycle_a' as cycle_a
-~~~~~~~
+details:
+the module is imported by `$import '../cycle_b'` at cycle_a.w:1:1
+the module is imported by `$import './cycle_a'` at error_cyclic_import.w:1:1
