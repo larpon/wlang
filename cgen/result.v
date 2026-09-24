@@ -70,7 +70,7 @@ fn (mut g Gen) gen_result_return(mut b strings.Builder, stmt ast.ReturnStmt, rt 
 		return
 	}
 
-	if expr is ast.CallExpr {
+	if expr is ast.CallExpr && expr.or_block == ast.c_nothing {
 		if crt := g.call_return_type(expr) {
 			if is_opt_res(crt) {
 				s := g.gen_call_raw(expr)

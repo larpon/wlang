@@ -31,6 +31,7 @@ mut:
 	frames            [][]DeferEntry
 	fn_preamble       []ast.StmtId
 	returned_declared bool // `true` if `$returned` variable is declared
+	emitted_defers    map[ast.StmtId]bool
 }
 
 // rewrite_defer_stmts rewrites (desugars) `defer { ... }` / `defer(fn) { ... }` statements.
@@ -450,13 +451,24 @@ fn (mut dw DeferWalker) make_cleanup_if(mut code_ast ast.AST, flag_ident string,
 		is_expr:    false
 		match_expr: ast.c_nothing
 		cond:       cond
-		body:       body_stmt_id
+		body:       dw.cleanup_body(mut code_ast, body_stmt_id)
 		else:       ast.c_nothing
 	})
 	return code_ast.make_stmt(ast.ExprStmt{
 		pos:  pos
 		expr: if_expr
 	})
+}
+
+fn (mut dw DeferWalker) cleanup_body(mut code_ast ast.AST, body_stmt_id ast.StmtId) ast.StmtId {
+	if body_stmt_id !in dw.emitted_defers {
+		dw.emitted_defers[body_stmt_id] = true
+		return body_stmt_id
+	}
+	copy_id := code_ast.copy_stmt_from(&code_ast, body_stmt_id)
+	// sugar nodes of the copy...
+	dw.cat.facts.stats.add(stats_stmt(code_ast, code_ast.stmt(copy_id)))
+	return copy_id
 }
 
 fn (mut dw DeferWalker) register_bool_var(ident string) {
