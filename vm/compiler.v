@@ -183,14 +183,52 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 			//  1 non-function globals and types first
 			//  2 function/method bodies
 			//  3 program body.
-			for module_name, module_ast in mfacts.modules {
-				c.compile_module_decls(module_name, &module_ast, fns: false)
-			}
-			for module_name, module_ast in mfacts.modules {
-				c.compile_module_decls(module_name, &module_ast, fns: true)
-			}
-			for stmt_id in node.body {
-				c.stmt(stmt_id)
+			if !c.module_inits_run_code(mfacts) {
+				for module_name, module_ast in mfacts.modules {
+					c.compile_module_decls(module_name, &module_ast, fns: false)
+				}
+				for module_name, module_ast in mfacts.modules {
+					c.compile_module_decls(module_name, &module_ast, fns: true)
+				}
+				for stmt_id in node.body {
+					c.stmt(stmt_id)
+				}
+			} else {
+				// runtime:
+				// 1. fns is defined first
+				// 2. init globals
+				// 3. program runs
+				// 4. global initializers can call fns
+				to_fns := c.emit_jump(.jump)
+				inits_start := c.code_end()
+				for module_name, module_ast in mfacts.modules {
+					c.compile_module_decls(module_name, &module_ast, fns: false)
+				}
+				to_program := c.emit_jump(.jump)
+				c.patch_jump(to_fns, c.code_end())
+				for module_name, module_ast in mfacts.modules {
+					c.compile_module_decls(module_name, &module_ast, fns: true)
+				}
+				to_program_fns := c.emit_jump(.jump)
+				c.patch_jump(to_program, c.code_end())
+
+				mut program_fn_defs := []u8{}
+				for stmt_id in node.body {
+					start := c.code_end()
+					c.stmt(stmt_id)
+					if c.is_global_fn_decl(&node, stmt_id) {
+						c.append_fn_def_code(mut program_fn_defs, start)
+					}
+				}
+				if !c.is_last_op(.return_value) && !c.is_last_op(.return) {
+					c.emit_op(.return)
+				}
+				c.patch_jump(to_program_fns, c.code_end())
+				for b in program_fn_defs {
+					c.emit_byte(b)
+				}
+				to_inits := c.emit_jump(.jump)
+				c.patch_jump(to_inits, inits_start)
 			}
 		}
 	}
@@ -534,6 +572,72 @@ fn (mut c Compiler) try_emit_user_map_method(key ScopeKey, map_ident string, met
 		return false
 	}
 	return c.try_emit_method_global(method_scope_id, pos)
+}
+
+// module_inits_run_code returns `true` if a module global initializer may call a fn (`x :: f()`).
+fn (mut c Compiler) module_inits_run_code(mfacts &Facts) bool {
+	for module_name, module_ast in mfacts.modules {
+		for stmt_id in module_ast.body {
+			if !c.stmt_allocates_global(module_name, &module_ast, stmt_id)
+				|| c.decl_value_is_fn(&module_ast, stmt_id) {
+				continue
+			}
+			stmt := module_ast.stmt(stmt_id)
+			if stmt is ast.DeclStmt && !is_simple_init_expr(&module_ast, stmt.value) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// is_simple_init_expr returns `true` if `id` is built from literals, idents, casts and operators only.
+fn is_simple_init_expr(code_ast &ast.AST, id ast.ExprId) bool {
+	e := code_ast.expr(id)
+	return match e {
+		ast.NilExpr, ast.BasicLitExpr, ast.IdentExpr, ast.EnumValueExpr, ast.CompTimeConstExpr {
+			true
+		}
+		ast.CastExpr {
+			is_simple_init_expr(code_ast, e.expr)
+		}
+		ast.GroupExpr {
+			is_simple_init_expr(code_ast, e.expr)
+		}
+		ast.PrefixExpr {
+			is_simple_init_expr(code_ast, e.right)
+		}
+		ast.InfixExpr {
+			is_simple_init_expr(code_ast, e.left) && is_simple_init_expr(code_ast, e.right)
+		}
+		else {
+			false
+		}
+	}
+}
+
+// is_global_fn_decl returns `true` if program statement `stmt_id` declare a global fn or method.
+fn (mut c Compiler) is_global_fn_decl(code_ast &ast.AST, stmt_id ast.StmtId) bool {
+	return c.stmt_allocates_global('', code_ast, stmt_id) && c.decl_value_is_fn(code_ast, stmt_id)
+}
+
+// append_fn_def_code appends the code from `start` to the end to `defs` (fn without captures).
+fn (c &Compiler) append_fn_def_code(mut defs []u8, start u32) {
+	code := c.fun.chunk.code
+	mut i := start
+	for i < u32(code.len) {
+		op := unsafe { bc.OpCode(code[i]) }
+		size := u32(bc.Chunk.instruction_size(op))
+		if op == .closure {
+			if code[i + size - 1] != 0 {
+				return
+			}
+		} else if op !in [bc.OpCode.set_global, .pop] {
+			return
+		}
+		i += size
+	}
+	defs << code[start..]
 }
 
 fn (mut c Compiler) stmt_allocates_global(module_name string, code_ast &ast.AST, stmt_id ast.StmtId) bool {

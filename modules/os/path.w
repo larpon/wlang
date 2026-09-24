@@ -30,6 +30,18 @@ fn c_lstat(path &char, buf &void) int $foreign libc 'lstat'
 
 fn c_realpath(path &char, resolved &char) &char $foreign libc 'realpath'
 
+fn c_getcwd(buf &char, size usize) &char $foreign libc 'getcwd'
+
+fn c_readlink(path &char, buf &char, size usize) isize $foreign libc 'readlink'
+
+$if @os.macos {
+	fn proc_pidpath(pid int, buf &void, size u32) int $foreign libc
+}
+
+$if @os.freebsd || @os.openbsd {
+	fn sysctl(name &int, namelen u32, oldp &void, oldlenp &usize, newp &void, newlen usize) int $foreign libc
+}
+
 $if !@os.windows {
 	$c libc {
 		#include <dirent.h>
@@ -57,6 +69,8 @@ fn _wrename(old_path &u16, new_path &u16) int $foreign crt
 
 fn _wstat64(path &u16, buf &void) int $foreign crt
 
+fn _wgetcwd(buf &u16, size int) &u16 $foreign crt
+
 $if @os.windows {
 	fn GetLongPathNameW(short &u16, long &u16, len u32) u32 $foreign kernel32
 
@@ -67,6 +81,10 @@ $if @os.windows {
 	fn GetFullPathNameW(name &u16, len u32, buf &u16, part &&u16) u32 $foreign kernel32
 
 	fn CloseHandle(h &void) int $foreign kernel32
+
+	fn GetModuleFileNameW(module &void, name &u16, size u32) u32 $foreign kernel32
+
+	fn GetFileAttributesW(name &u16) u32 $foreign kernel32
 
 	fn FindFirstFileW(pattern &u16, data &void) &void $foreign kernel32
 
@@ -279,6 +297,106 @@ pub fn real_path(path string, a mem.Allocator) string {
 	alloc.free(buf)
 	__normalize_drive_letter(res)
 	return res
+}
+
+// getwd returns the absolute path of the current directory (allocated via `a`), or `''` on failure.
+pub fn getwd(a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	buf :: alloc.alloc(u64(c_max_path_buffer_size))
+	res := ''
+	$if @os.windows {
+		if _wgetcwd(&u16(buf), c_max_path_len) != nil {
+			res = string_from_wide(&u16(buf), alloc)
+		}
+	} $else {
+		if c_getcwd(&char(buf), usize(c_max_path_buffer_size)) != nil {
+			res = cstring_to_wstring(&u8(buf), alloc)
+		}
+	}
+	alloc.free(buf)
+	return res
+}
+
+// wd_at_startup is the working directory of the process at startup.
+pub wd_at_startup :: getwd(mem.default_allocator())
+
+// is_abs_path returns `true` if `path` is absolute.
+pub fn is_abs_path(path string) bool {
+	if path.len == 0 {
+		return false
+	}
+	$if @os.windows {
+		return __is_unc_path(path) || __is_drive_rooted(path) || __is_normal_path(path)
+	}
+	return path.str[0] == c_slash
+}
+
+// __has_drive_letter returns `true` if `path` starts with a drive letter and a colon (`C:`).
+fn __has_drive_letter(path string) bool {
+	if path.len < 2 {
+		return false
+	}
+	c :: path.str[0] | u8(32)
+	return c >= u8(97) && c <= u8(122) && path.str[1] == c_colon
+}
+
+// __starts_w_slash_slash returns `true` if `path` starts with two separators.
+fn __starts_w_slash_slash(path string) bool {
+	return path.len >= 2 && __is_separator(path.str[0]) && __is_separator(path.str[1])
+}
+
+// __is_drive_rooted returns `true` if `path` starts with a drive letter followed by a separator (`C:\`).
+fn __is_drive_rooted(path string) bool {
+	return path.len >= 3 && __has_drive_letter(path) && __is_separator(path.str[2])
+}
+
+// __is_normal_path returns `true` if `path` is NOT a network or Windows device path.
+fn __is_normal_path(path string) bool {
+	plen :: int(path.len)
+	if plen == 0 {
+		return false
+	}
+	return (plen == 1 && __is_separator(path.str[0])) || (plen >= 2 && __is_separator(path.str[0]) && !__is_separator(path.str[1]))
+}
+
+// __is_unc_path returns `true` if `path` is a UNC path (`\\server\share`).
+fn __is_unc_path(path string) bool {
+	return __win_volume_len(path) >= 5 && __starts_w_slash_slash(path)
+}
+
+// __win_volume_len returns the length of the leading volume name of a Windows `path` (`0` on *nix).
+fn __win_volume_len(path string) int {
+	$if !@os.windows {
+		return 0
+	}
+	plen :: int(path.len)
+	if plen < 2 {
+		return 0
+	}
+	if __has_drive_letter(path) {
+		return 2
+	}
+	// its UNC path / DOS device path?
+	if plen >= 5 && __starts_w_slash_slash(path) && !__is_separator(path.str[2]) {
+		i := 3
+		for i < plen {
+			if __is_separator(path.str[i]) {
+				if i + 1 >= plen || __is_separator(path.str[i + 1]) {
+					break
+				}
+				i++
+				for i < plen {
+					if __is_separator(path.str[i]) {
+						return i
+					}
+					i++
+				}
+				return i
+			}
+			i++
+		}
+	}
+	return 0
 }
 
 // MkdirParams is the config for `mkdir` / `mkdir_all`. Being `@[params]`, both `mode` and the
@@ -870,6 +988,173 @@ pub fn find_abs_path_of_executable(exe_name string, a mem.Allocator) !string {
 		return abs
 	}
 	return error('failed to find executable'@error)
+}
+
+// executable returns the path name of the executable that started the current process (allocated via `a`).
+pub fn executable(a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	// NOTE: `+ 1` leaves room for the NUL `readlink` does not write
+	result :: alloc.alloc(u64(c_max_path_buffer_size + 1))
+	$if @os.windows {
+		pu16_result :: &u16(result)
+		len :: GetModuleFileNameW(nil, pu16_result, u32(512))
+		// determine if the file is a windows symlink
+		attrs :: GetFileAttributesW(pu16_result)
+		is_set :: attrs & u32(0x400) // FILE_ATTRIBUTE_REPARSE_POINT
+		if is_set != 0 {
+			// gets handle with GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0
+			file :: CreateFileW(pu16_result, u32(0x80000000), u32(1), nil, u32(3), u32(0x80), nil)
+			if usize(file) != usize(i64(-1)) {
+				final_path :: alloc.alloc(u64(c_max_path_buffer_size))
+				// https://docs.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfinalpathnamebyhandlew
+				final_len :: GetFinalPathNameByHandleW(file, &u16(final_path), u32(c_max_path_buffer_size), u32(0))
+				CloseHandle(file)
+				if final_len < u32(c_max_path_buffer_size) && final_len != 0 {
+					sret :: string_from_wide2(&u16(final_path), int(final_len), alloc)
+					// remove `\\?\` from beginning (see link above)
+					res :: sret.substr(4, int(sret.len), alloc)
+					alloc.free(sret.str)
+					alloc.free(final_path)
+					alloc.free(result)
+					return res
+				} else if final_len != 0 {
+					eprintln('os.executable() saw that the executable file path was too long')
+				}
+				alloc.free(final_path)
+			}
+		}
+		res :: string_from_wide2(pu16_result, int(len), alloc)
+		alloc.free(result)
+		return res
+	}
+	$if @os.macos {
+		pid :: c_getpid()
+		ret :: proc_pidpath(pid, result, u32(c_max_path_len))
+		if ret <= 0 {
+			eprintln('os.executable() failed at calling proc_pidpath with pid: ${pid} . proc_pidpath returned ${ret} '@temp)
+			alloc.free(result)
+			return executable_fallback(alloc)
+		}
+		res :: cstring_to_wstring(&u8(result), alloc)
+		alloc.free(result)
+		return res
+	}
+	$if @os.freebsd {
+		bufsize :: &usize(alloc.alloc(u64(8)))
+		bufsize[0] = usize(c_max_path_buffer_size)
+		mib :: &int(alloc.alloc(u64(16)))
+		mib[0] = 1 // CTL_KERN
+		mib[1] = 14 // KERN_PROC
+		mib[2] = 12 // KERN_PROC_PATHNAME
+		mib[3] = -1
+		sysctl(mib, u32(4), result, bufsize, nil, usize(0))
+		alloc.free(mib)
+		alloc.free(bufsize)
+		res :: cstring_to_wstring(&u8(result), alloc)
+		alloc.free(result)
+		return res
+	}
+	$if @os.openbsd {
+		// Sadly, unlike on FreeBSD, there is still no reliable way, to get the full path of the
+		// current process in OpenBSD. However, we can try our best, by first checking, if the passed
+		// argv[0] to the process, contains an absolute path (starting with /), according to the kernel,
+		// and only go use the slower PATH scanning fallback method, when it does not.
+		// See also https://github.com/gpakosz/whereami/blob/master/src/whereami.c#L591
+		// and https://github.com/ziglang/zig/issues/6718#issuecomment-711134120 .
+		pbuf := &&u8(result)
+		bufsize :: &usize(alloc.alloc(u64(8)))
+		bufsize[0] = usize(c_max_path_buffer_size)
+		mib :: &int(alloc.alloc(u64(16)))
+		mib[0] = 1 // CTL_KERN
+		mib[1] = 55 // KERN_PROC_ARGS
+		mib[2] = c_getpid()
+		mib[3] = 1 // KERN_PROC_ARGV
+		res := ''
+		if sysctl(mib, u32(4), nil, bufsize, nil, usize(0)) == 0 {
+			big :: bufsize[0] > usize(c_max_path_buffer_size)
+			if big {
+				pbuf = &&u8(alloc.alloc(u64(bufsize[0])))
+			}
+			if sysctl(mib, u32(4), pbuf, bufsize, nil, usize(0)) == 0 {
+				argv0 :: pbuf[0]
+				if argv0[0] == c_slash {
+					res = cstring_to_wstring(argv0, alloc)
+				}
+			}
+			if big {
+				alloc.free(pbuf)
+			}
+		}
+		alloc.free(mib)
+		alloc.free(bufsize)
+		alloc.free(result)
+		if res != '' {
+			return res
+		}
+		return executable_fallback(alloc)
+	}
+
+	// NOTE: W has no `@os.netbsd` / `@os.dragonfly` (`/proc/curproc/exe`, `/proc/curproc/file`)
+	$if @os.linux {
+		count :: c_readlink(c'/proc/self/exe', &char(result), usize(c_max_path_len))
+		if count < 0 {
+			eprintln('os.executable() failed at reading /proc/self/exe to get exe path')
+			alloc.free(result)
+			return executable_fallback(alloc)
+		}
+		p :: &u8(result)
+		p[count] = 0
+		res :: cstring_to_wstring(p, alloc)
+		alloc.free(result)
+		return res
+	}
+	alloc.free(result)
+	return executable_fallback(alloc)
+}
+
+// executable_fallback is used if there is not a more platform specific and accurate implementation.
+// It relies on path manipulation of `arguments()[0]` and `wd_at_startup`, so it may not work properly in
+// all cases, but it should be better, than just using `arguments()[0]` directly.
+fn executable_fallback(a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	args :: arguments(alloc)
+	if args.len == 0 {
+		// we are early in the bootstrap, the arguments have not been initialized yet :-|
+		args.free()
+		return ''
+	}
+	exepath := args[0].clone(alloc)
+	for _, arg in args {
+		alloc.free(arg.str)
+	}
+	args.free()
+	$if @os.windows {
+		if !exepath.contains('.exe') {
+			old :: exepath
+			exepath = '${old}.exe'@(alloc)
+			alloc.free(old.str)
+		}
+	}
+	if !is_abs_path(exepath) {
+		other_separator :: $if @os.windows { '/' } $else { '\\' }
+		rexepath :: exepath.replace(other_separator, c_path_separator, alloc)
+		if rexepath.contains(c_path_separator) {
+			joined :: join_path_single(wd_at_startup, exepath, alloc)
+			alloc.free(exepath.str)
+			exepath = joined
+		} else {
+			// no choice but to try to walk the PATH folders :-| ...
+			foundpath :: find_abs_path_of_executable(exepath, alloc) or { '' }
+			if foundpath != '' {
+				alloc.free(exepath.str)
+				exepath = foundpath
+			}
+		}
+		alloc.free(rexepath.str)
+	}
+	res :: real_path(exepath, alloc)
+	alloc.free(exepath.str)
+	return res
 }
 
 // mv moves the file or directory at `src` to `dst`.

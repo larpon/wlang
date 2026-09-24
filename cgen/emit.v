@@ -457,10 +457,15 @@ fn (mut g Gen) emit_runtime_arguments(sig string, aname string) {
 	g.globals.writeln('static ${c_ty_i32} __w_prog_argc;')
 	g.globals.writeln('static ${c_ty_u8}** __w_prog_argv;')
 	g.fns.writeln('${sig} {')
-	g.fns.writeln('\t(void)${c_ctx_var}; (void)${aname};')
-	g.fns.writeln('\t${c_ty_string}* __d = (${c_ty_string}*)malloc(sizeof(${c_ty_string}) * (__w_prog_argc > 0 ? __w_prog_argc : 1));')
+	// every element is a copy allocated via `a` (or `context.@allocator`), like the W body does
+	alloc := mangle(c_prefix_fn, '${w.c_mem_scope_id}.${w.c_allocator_ident}.alloc')
+	pick := '(${aname}.${c_field('on_alloc')} ? ${aname} : ${c_ctx_var}.${c_field(w.c_allocator_field)})'
+	g.fns.writeln('\t${c_ty_string}* __d = (${c_ty_string}*)${alloc}(${c_ctx_var}, ${pick}, sizeof(${c_ty_string}) * (__w_prog_argc > 0 ? __w_prog_argc : 1));')
 	g.fns.writeln('\tfor (${c_ty_i32} __i = 0; __i < __w_prog_argc; __i++) {')
-	g.fns.writeln('\t\t__d[__i] = (${c_ty_string}){ .str = __w_prog_argv[__i], .len = (${c_ty_u32})strlen((char*)__w_prog_argv[__i]) };')
+	g.fns.writeln('\t\t${c_ty_u32} __n = (${c_ty_u32})strlen((char*)__w_prog_argv[__i]);')
+	g.fns.writeln('\t\t${c_ty_u8}* __s = (${c_ty_u8}*)${alloc}(${c_ctx_var}, ${pick}, __n + 1);')
+	g.fns.writeln('\t\tmemcpy(__s, __w_prog_argv[__i], __n + 1);')
+	g.fns.writeln('\t\t__d[__i] = (${c_ty_string}){ .str = __s, .len = __n };')
 	g.fns.writeln('\t}')
 	g.fns.writeln('\treturn (${c_ty_array}){ .data = (void*)__d, .len = __w_prog_argc, .cap = __w_prog_argc, .elem_size = sizeof(${c_ty_string}) };')
 	g.fns.writeln('}')
