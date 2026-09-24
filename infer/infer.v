@@ -341,7 +341,7 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 									}
 								}
 							}
-							if t := array_method_return_type(callee.ident, recv_type) {
+							if t := container_method_return_type(callee.ident, recv_type) {
 								return t
 							}
 						}
@@ -361,6 +361,9 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 									}
 								}
 							}
+							if t := container_method_return_type(callee.ident, recv_type) {
+								return t
+							}
 						}
 					}
 				}
@@ -369,7 +372,7 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 					return error('(${@FILE_LINE}) cannot infer receiver type for method ".${callee.ident}": ${err.msg()}')
 				}
 				recv_type := c.resolve_type(recv_type_raw, key)
-				if t := array_method_return_type(callee.ident, recv_type) {
+				if t := container_method_return_type(callee.ident, recv_type) {
 					return t
 				}
 				if recv_scope_id := c.facts.scope_id_of(recv_type, key) {
@@ -557,8 +560,14 @@ fn (c &Infer) builtin_field_type(type_ident string, ident string, key ScopeKey) 
 	return none
 }
 
-// array_method_return_type returns the return type of builtin `array` method `ident`.
-fn array_method_return_type(ident string, recv types.Type) ?types.Type {
+// container_method_return_type returns the return type of builtin `array`/`map` method `ident`.
+fn container_method_return_type(ident string, recv types.Type) ?types.Type {
+	if recv is types.Map {
+		if ident == w.c_map_method_clone {
+			return recv
+		}
+		return none
+	}
 	if recv !is types.Array {
 		return none
 	}

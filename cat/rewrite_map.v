@@ -264,6 +264,11 @@ fn (mut c Cat) extract_map_reads(mut code_ast ast.AST, expr_id ast.ExprId, scope
 				}
 			}
 			stmts << c.extract_map_reads(mut code_ast, expr.left, scope_id)
+			if expr.operator.kind in [.and, .or]! {
+				stmts << c.extract_logical_operand_map_reads(mut code_ast, expr_id, expr,
+					scope_id)
+				return stmts
+			}
 			stmts << c.extract_map_reads(mut code_ast, expr.right, scope_id)
 		}
 		ast.PrefixExpr {
@@ -438,6 +443,54 @@ fn (mut c Cat) rewrite_for_cond_map_stmts(mut code_ast ast.AST, for_id ast.StmtI
 		cond: true_lit
 	})
 	return [for_id]
+}
+
+// extract_logical_operand_map_reads extracts the map reads of `b` in `a && b` / `a || b` (`expr_id`).
+fn (mut c Cat) extract_logical_operand_map_reads(mut code_ast ast.AST, expr_id ast.ExprId, expr ast.InfixExpr, scope_id string) []ast.StmtId {
+	mut outer_read_temps := c.rewrite.map_read_temps.clone()
+	right_stmts := c.extract_map_reads(mut code_ast, expr.right, scope_id)
+	c.rewrite.map_read_temps = outer_read_temps.move()
+	if right_stmts.len == 0 {
+		return right_stmts
+	}
+	return c.make_logical_operand_stmts(mut code_ast, expr_id, expr, right_stmts, scope_id)
+}
+
+// make_logical_operand_stmts desugars `a && b` / `a || b` (`expr_id`) into `__mlog := a; if __mlog { <right_stmts>; __mlog = b }`.
+fn (mut c Cat) make_logical_operand_stmts(mut code_ast ast.AST, expr_id ast.ExprId, expr ast.InfixExpr, right_stmts []ast.StmtId, scope_id string) []ast.StmtId {
+	pos := expr.pos
+	tmp := '__mlog_${c.rewrite.desugar_counter}'
+	c.rewrite.desugar_counter++
+	mut stmts := []ast.StmtId{cap: 2}
+	stmts << ast_decl(mut code_ast, tmp, expr.left, scope_id, pos)
+	c.upsert_var(scope_id, tmp, types.primitive(.bool).as_type()) or {
+		c.error_type(mut code_ast, err.msg(), pos: pos)
+	}
+	mut body := right_stmts.clone()
+	body << ast_expr_stmt(mut code_ast, ast_assign(mut code_ast, ast_ident(mut code_ast,
+		tmp, scope_id, pos), expr.right, pos), pos)
+	block := code_ast.make_stmt(ast.BlockStmt{
+		pos:       pos
+		body:      body
+		is_scoped: false
+		scope_id:  scope_id
+	})
+	cond := if expr.operator.kind == .and {
+		ast_ident(mut code_ast, tmp, scope_id, pos)
+	} else {
+		ast_not(mut code_ast, ast_ident(mut code_ast, tmp, scope_id, pos), pos)
+	}
+	stmts << ast_expr_stmt(mut code_ast, code_ast.make_expr(ast.IfExpr{
+		pos:  pos
+		cond: cond
+		body: block
+	}), pos)
+	code_ast.set_expr(expr_id, ast.IdentExpr{
+		value:    tmp
+		scope_id: scope_id
+		pos:      pos
+	})
+	return stmts
 }
 
 // map_read_temps_key returns the statement key for `m[k]` read `idx` (intended for c.map_read_temps).

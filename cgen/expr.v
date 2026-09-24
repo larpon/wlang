@@ -641,7 +641,7 @@ fn (mut g Gen) gen_struct_init(e ast.UnionOrStructInitExpr) string {
 
 fn (mut g Gen) gen_if_expr(e ast.IfExpr) string {
 	// Ternary form for simple `if cond { a } else { b }` expressions
-	if !e.is_match() && e.elseif.len == 0 && e.else != ast.c_nothing {
+	if !e.is_match() && e.unwrap_ident == '' && e.elseif.len == 0 && e.else != ast.c_nothing {
 		if a := g.single_block_expr(e.body) {
 			if b := g.single_block_expr(e.else) {
 				if !g.is_call_to_no_return(a) && !g.is_call_to_no_return(b)

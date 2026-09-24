@@ -498,6 +498,48 @@ pub fn (m &map) free() {
 	__map_free(m)
 }
 
+// clone returns a clone of `m` allocated via `al` (or `context.@allocator`).
+// TODO: currently needs compiler help. CAT types result as receiver's `#[K]V` (`infer.v`), not as `map`...
+pub fn (m &map) clone(al mem.Allocator) map {
+	alloc :: __pick_allocator(al, context.@allocator)
+	metasize :: isize(u32(4) * (m.even_index + u32(2) + m.extra_metas))
+	metas :: &u32(alloc.alloc(u64(metasize)))
+	mem.memcpy(metas, m.metas, metasize)
+	kv :: m.key_values
+	keys :: alloc.alloc(u64(kv.cap * kv.key_bytes))
+	values :: alloc.alloc(u64(kv.cap * kv.value_bytes))
+	mem.memcpy(keys, kv.keys, isize(kv.cap * kv.key_bytes))
+	mem.memcpy(values, kv.values, isize(kv.cap * kv.value_bytes))
+	all_deleted := &u8(nil)
+	if kv.all_deleted != nil {
+		all_deleted = &u8(alloc.alloc(u64(kv.cap)))
+		mem.memcpy(all_deleted, kv.all_deleted, isize(kv.cap))
+	}
+	return map{
+		key_bytes:       m.key_bytes
+		value_bytes:     m.value_bytes
+		key_kind:        m.key_kind
+		even_index:      m.even_index
+		cached_hashbits: m.cached_hashbits
+		shift:           m.shift
+		key_values:      MapDenseArray{
+			key_bytes:   kv.key_bytes
+			value_bytes: kv.value_bytes
+			cap:         kv.cap
+			len:         kv.len
+			deletes:     kv.deletes
+			all_deleted: all_deleted
+			keys:        keys
+			values:      values
+			allocator:   alloc
+		}
+		metas:           metas
+		extra_metas:     m.extra_metas
+		len:             m.len
+		allocator:       alloc
+	}
+}
+
 // clear clears the map without deallocating the allocated data.
 pub fn (m &map) clear() {
 	if m.key_values.all_deleted != nil {

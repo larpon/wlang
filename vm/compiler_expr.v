@@ -1677,8 +1677,9 @@ fn (mut c Compiler) or_block_value(block_id ast.StmtId) {
 	}
 }
 
-// if_unwrap_expr compiles option/result unwrap `if x := f() { body } [else { ... }]`.
-fn (mut c Compiler) if_unwrap_expr(expr ast.IfExpr) {
+// if_unwrap_expr compiles option/result unwrap `if x := f() { body } [else { ... }]`, `as_value`
+// leaves each branch's value on the stack.
+fn (mut c Compiler) if_unwrap_expr(expr ast.IfExpr, as_value bool) {
 	c.expr(expr.cond)
 	prev_num_defs := c.num_defs
 	declared, shadowed_x := c.shadow_var(expr.unwrap_ident)
@@ -1689,11 +1690,11 @@ fn (mut c Compiler) if_unwrap_expr(expr ast.IfExpr) {
 	// none/error path
 	c.emit_op(.clear_opt_res)
 	if expr.else != ast.c_nothing {
-		c.stmt(expr.else)
+		c.if_branch(expr.else, as_value)
 	}
 	to_end := c.emit_jump(.jump)
 	c.patch_jump(to_body, c.code_end())
-	c.stmt(expr.body)
+	c.if_branch(expr.body, as_value)
 	c.patch_jump(to_end, c.code_end())
 	c.unshadow_var(expr.unwrap_ident, shadowed_x)
 	c.restore_num_defs(prev_num_defs)
@@ -1766,7 +1767,7 @@ pub fn (mut c Compiler) if_expr(expr ast.IfExpr) {
 // if_expr_as compiles an `if` expression, `as_value` leaves each branch's value on the stack.
 fn (mut c Compiler) if_expr_as(expr ast.IfExpr, as_value bool) {
 	if expr.unwrap_ident != '' {
-		c.if_unwrap_expr(expr)
+		c.if_unwrap_expr(expr, as_value)
 		return
 	}
 	exits_from := c.exits.len

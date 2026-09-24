@@ -270,6 +270,14 @@ fn (mut c Cat) add_type_ref(unresolved types.Type, key ScopeKey, mut referenced 
 	match base {
 		types.Array {
 			c.add_type_ref(base.value_type, key, mut referenced)
+			// a `[]T` value is a builtin `array`
+			referenced['${w.c_global_ident}.${w.c_builtin_array_ident}'] = true
+			return
+		}
+		types.OptionType, types.ResultType {
+			c.add_type_ref(base.value_type, key, mut referenced)
+			// an option/result value holds the `IError` of a failed call
+			referenced['${w.c_global_ident}.${w.c_builtin_ierror_ident}'] = true
 			return
 		}
 		types.FixedArray {
@@ -279,6 +287,8 @@ fn (mut c Cat) add_type_ref(unresolved types.Type, key ScopeKey, mut referenced 
 		types.Map {
 			c.add_type_ref(base.key_type, key, mut referenced)
 			c.add_type_ref(base.value_type, key, mut referenced)
+			// a `#[K]V` value is a builtin `map`
+			referenced['${w.c_global_ident}.${w.c_builtin_map_ident}'] = true
 			return
 		}
 		types.FnType {

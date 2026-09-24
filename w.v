@@ -201,6 +201,7 @@ pub const c_builtin_map_kv_key_fn = '__map_kv_key' // `for k, v in m` key
 pub const c_builtin_map_kv_value_fn = '__map_kv_value' // `for k, v in m` value
 pub const c_map_method_delete = 'delete' // `m.delete(<key>)`
 pub const c_map_method_free = 'free' // `m.free()`
+pub const c_map_method_clone = 'clone' // `m.clone()`
 
 // `key_kind` tag values passed to `__new_map` (see "builtin/map.w").
 pub const c_map_key_kind_int = 0

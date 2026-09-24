@@ -1050,6 +1050,17 @@ fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.E
 				elem_size)
 			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.index, scope_id,
 				elem_size)
+			if expr.or_block != ast.c_nothing {
+				or_stmt := code_ast.stmt(expr.or_block)
+				if or_stmt is ast.BlockStmt {
+					mut nested := or_stmt.body.clone()
+					c.rewrite_array_stmts(mut code_ast, mut nested, elem_size)
+					code_ast.set_stmt(expr.or_block, ast.BlockStmt{
+						...or_stmt
+						body: nested
+					})
+				}
+			}
 		}
 		ast.MemberExpr {
 			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.left, scope_id,
