@@ -970,9 +970,17 @@ fn (mut c Cat) make_map_get_stmts(mut code_ast ast.AST, x_ident string, idx ast.
 // make_map_delete_stmts desugars `m.delete(k)` into `__k := k; __map_delete(&m, &__k)`.
 fn (mut c Cat) make_map_delete_stmts(mut code_ast ast.AST, call ast.CallExpr, callee ast.MemberExpr, mtype types.Map) []ast.StmtId {
 	target := code_ast.expr(callee.left)
-	if target is ast.IdentExpr && call.args.len > 0 {
-		map_ident := target.value
-		scope_id := target.scope_id
+	scope_id := if target is ast.IdentExpr {
+		target.scope_id
+	} else if target is ast.MemberExpr {
+		target.scope_id
+	} else {
+		c.error_type(mut code_ast, '`${w.c_map_method_delete}()` needs a map variable or field, assign the map to a variable first',
+			pos: call.pos
+		)
+		return []ast.StmtId{}
+	}
+	if call.args.len > 0 {
 		pos := call.pos
 		key := ScopeKey.from_id(scope_id)
 		key_c := c.map_concrete(mtype.key_type, key)
@@ -989,8 +997,7 @@ fn (mut c Cat) make_map_delete_stmts(mut code_ast ast.AST, call ast.CallExpr, ca
 			c.error_type(mut code_ast, err.msg(), pos: pos)
 		}
 
-		addr_m := ast_addr_of(mut code_ast, ast_ident(mut code_ast, map_ident, scope_id,
-			pos), pos)
+		addr_m := ast_addr_of(mut code_ast, callee.left, pos)
 		addr_k := ast_addr_of(mut code_ast, ast_ident(mut code_ast, k_ident, scope_id,
 			pos), pos)
 		del_call := ast_fn_call(mut code_ast, w.c_builtin_map_delete_fn, [addr_m, addr_k],
