@@ -658,6 +658,11 @@ fn (mut c Cat) comptime_finalize_module(mut module_ast ast.AST, facts &Facts) ! 
 	// Rewrite enum value shorthand (.field -> Type.field) without running the
 	// full rewrite stage (... | .rewrite) which filters unused functions.
 	c.rewrite_enum_value_exprs(mut module_ast)
+	c.check_enum_field_accesses(mut module_ast)
+	if module_ast.has_errors() {
+		c.import_errors << module_ast.errors
+		return error(c_import_errors_reported)
+	}
 }
 
 const c_import_errors_reported = 'module errors are reported in module'

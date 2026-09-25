@@ -890,6 +890,17 @@ fn (c &Cat) check_enum_field_access(mut code_ast ast.AST, expr ast.MemberExpr) {
 	}
 }
 
+// check_enum_field_accesses checks every member access of `code_ast` with `check_enum_field_access`.
+fn (c &Cat) check_enum_field_accesses(mut code_ast ast.AST) {
+	n := code_ast.exprs.len
+	for i := 1; i < n; i++ {
+		expr := code_ast.exprs[i]
+		if expr is ast.MemberExpr {
+			c.check_enum_field_access(mut code_ast, expr)
+		}
+	}
+}
+
 // check_fn_params_count checks that the number of parameters in `FnExpr` does not exceed `w.c_max_fn_parameters`.
 fn (c &Cat) check_fn_params_count(mut code_ast ast.AST, expr ast.FnExpr) {
 	user_params := if expr.is_method { expr.params.len - 1 } else { expr.params.len }

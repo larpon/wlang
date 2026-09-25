@@ -1,0 +1,6 @@
+enumshortbad.w:12:22: error: enum `Kind` has no field `.module`
+{
+  return if t.kind == .module { 'm' } else { 'p' }
+                      ~
+details:
+the module is imported by `$import '../test_modules/enumshortbad'` at error_enum_shorthand_unknown_field_in_module.w:1:1
