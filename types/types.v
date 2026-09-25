@@ -604,6 +604,10 @@ pub fn (t Type) native_scalar_wtype() ?w.Type {
 // can_be_assigned_to returns `true` if type `actual` can be assigned to type `expected`.
 pub fn (actual Type) can_be_assigned_to(expected Type) bool {
 	// NOTE: TRef is for internal use, Err represents an error and should thus not be able to be assigned to anything.
+	if actual.is_rune_type() && expected.is_rune_type() {
+		//`rune(<expr>)` casts to builtin alias: `alias rune = u32`.
+		return actual.refs() == expected.refs()
+	}
 	exp := expected.unwrap_alias()
 	act := actual.unwrap_alias()
 	if kind := act.untyped_kind() {
@@ -619,6 +623,10 @@ pub fn (actual Type) can_be_assigned_to(expected Type) bool {
 	exp_id := exp.ident()
 	act_id := act.ident()
 	return exp_id == act_id
+}
+
+fn (t Type) is_rune_type() bool {
+	return t is Rune || (t is Alias && t.ident == w.c_builtin_rune_ident)
 }
 
 // accepts_untyped returns `true` if `expected` can hold an untyped operand of `kind` (i.e. one of the `w.Type.untyped_*` variants).
