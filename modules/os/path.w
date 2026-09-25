@@ -34,6 +34,14 @@ fn c_getcwd(buf &char, size usize) &char $foreign libc 'getcwd'
 
 fn c_readlink(path &char, buf &char, size usize) isize $foreign libc 'readlink'
 
+fn c_open(path &char, flags int, mode u32) int $foreign libc 'open'
+
+fn c_write(fd int, buf &void, n usize) isize $foreign libc 'write'
+
+fn c_close(fd int) int $foreign libc 'close'
+
+fn c_chmod(path &char, mode u32) int $foreign libc 'chmod'
+
 $if @os.macos {
 	fn proc_pidpath(pid int, buf &void, size u32) int $foreign libc
 }
@@ -73,6 +81,8 @@ fn _wgetcwd(buf &u16, size int) &u16 $foreign crt
 
 $if @os.windows {
 	fn GetLongPathNameW(short &u16, long &u16, len u32) u32 $foreign kernel32
+
+	fn CopyFileW(src &u16, dst &u16, fail_if_exists bool) int $foreign kernel32
 
 	fn CreateFileW(name &u16, access u32, share u32, sa &void, disp u32, flags u32, template &void) &void $foreign kernel32
 
@@ -1172,6 +1182,142 @@ pub fn mv(src string, dst string, a mem.Allocator) ! {
 	} $else {
 		if c_rename(&char(src.str), &char(dst.str)) != 0 {
 			return error(posix_get_error_msg(errno_ptr()[0], alloc))
+		}
+	}
+}
+
+// TODO: needs a C header parser:
+// C `<fcntl.h>` `O_RDONLY`, `O_WRONLY`, `O_CREAT`, `O_TRUNC`, `O_EXCL` and `<sys/stat.h>` `S_IRUSR`, `S_IWUSR`
+$if @os.macos || @os.freebsd || @os.openbsd {
+	c_o_rdonly :: 0x0000
+	c_o_wronly :: 0x0001
+	c_o_creat :: 0x0200
+	c_o_trunc :: 0x0400
+	c_o_excl :: 0x0800
+} $else {
+	c_o_rdonly :: 0
+	c_o_wronly :: 1
+	c_o_creat :: 0o100
+	c_o_trunc :: 0o1000
+	c_o_excl :: 0o200
+}
+c_s_irusr :: u32(0o400)
+c_s_iwusr :: u32(0o200)
+
+// quoted_path quotes `path` for use in a shell command, allocated via `a`.
+pub fn quoted_path(path string, a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	$if @os.windows {
+		return if path.ends_with(c_path_separator) {
+			'"${path}${c_path_separator}"'@(alloc)
+		} else {
+			'"${path}"'@(alloc)
+		}
+	} $else {
+		return "'${path}'"@(alloc)
+	}
+}
+
+@[params]
+pub struct CopyParams {
+	fail_if_exists bool
+	allocator      mem.Allocator
+}
+
+// cp copies the file src to the file or directory dst. If dst specifies a directory, the file will be copied into dst
+// using the base filename from src. If dst specifies a file that already exists, it will be replaced by
+// default. Can be overridden to fail by setting fail_if_exists: true
+pub fn cp(src string, dst string, config CopyParams) ! {
+	alloc :: __pick_allocator(config.allocator, context.@allocator)
+	$if @os.windows {
+		w_src := src.replace('/', '\\', alloc)
+		w_dst := dst.replace('/', '\\', alloc)
+		if is_dir(w_dst, alloc) {
+			name := file_name(w_src, alloc)
+			w_dst = join_path_single(w_dst, name, alloc)
+		}
+		if CopyFileW(w_src.to_wide(allocator: alloc), w_dst.to_wide(allocator: alloc), config.fail_if_exists) == 0 {
+			return error('cp: failed to copy ${src} to ${dst}'@error)
+		}
+	} $else {
+		w_dst := dst
+		if is_dir(dst, alloc) {
+			name := file_name(src, alloc)
+			w_dst = join_path_single(w_dst, name, alloc)
+			alloc.free(name.str)
+		}
+		fp_from := c_open(&char(src.str), c_o_rdonly, u32(0))
+		if fp_from < 0 { // Check if file opened
+			return error('cp: failed to open ${src} for reading'@error, code: fp_from)
+		}
+		mode_flags := c_s_iwusr | c_s_irusr
+		open_flags := c_o_wronly | c_o_creat | c_o_trunc
+		if config.fail_if_exists {
+			open_flags = open_flags | c_o_excl
+		}
+		fp_to := c_open(&char(w_dst.str), open_flags, mode_flags)
+		if fp_to < 0 { // Check if file opened (permissions problems ...)
+			c_close(fp_from)
+			return error('cp: failed to open ${w_dst} for writing'@error, code: fp_to)
+		}
+		buf := [1024]u8{}
+		count := 0
+		for {
+			count = int(c_read(fp_from, &buf[0], usize(1024)))
+			if count == 0 {
+				break
+			}
+			if c_write(fp_to, &buf[0], usize(count)) < 0 {
+				c_close(fp_to)
+				c_close(fp_from)
+				return error('cp: failed to write to ${w_dst}'@error, code: -1)
+			}
+		}
+		from_mode := __stat_mode(src, true, alloc) or {
+			c_close(fp_to)
+			c_close(fp_from)
+			return error('failed to stat ${src}'@error, code: -1)
+		}
+		if c_chmod(&char(w_dst.str), u32(from_mode)) < 0 {
+			c_close(fp_to)
+			c_close(fp_from)
+			return error('failed to set permissions for ${w_dst}'@error, code: -1)
+		}
+		c_close(fp_to)
+		c_close(fp_from)
+	}
+}
+
+@[params]
+pub struct WalkParams {
+	hidden    bool
+	allocator mem.Allocator
+}
+
+// walk_ext returns a recursive list of all files in `path` ending with `ext`.
+// For listing only one level deep, see: `os.ls`
+pub fn walk_ext(path string, ext string, opts WalkParams) []string {
+	alloc :: __pick_allocator(opts.allocator, context.@allocator)
+	res := []string{@allocator: alloc}
+	impl_walk_ext(path, ext, res, opts, alloc)
+	return res
+}
+
+fn impl_walk_ext(path string, ext string, out []string, opts WalkParams, alloc mem.Allocator) {
+	if !is_dir(path, alloc) {
+		return
+	}
+	files := ls(path, alloc) or { return }
+	separator := if path.ends_with(c_path_separator) { '' } else { c_path_separator }
+	for _, file in files {
+		if !opts.hidden && file.starts_with('.') {
+			continue
+		}
+		p := '${path}${separator}${file}'@(alloc)
+		if is_dir(p, alloc) && !is_link(p, alloc) {
+			impl_walk_ext(p, ext, out, opts, alloc)
+		} else if file.ends_with(ext) {
+			out << p
 		}
 	}
 }
