@@ -2137,7 +2137,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		c.facts.stats.rewrites++
 		c.module_stats_pop(mod_alias, saved_stats)
 		if mod_ast.errors.len > 0 {
-			// module errors is program errors
+			// module errors are program errors
 			code_ast.errors << mod_ast.errors
 			mod_ast.errors = []
 		}
@@ -2162,6 +2162,11 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 				continue
 			}
 			c.resolve_access(mut mod_ast)
+			if mod_ast.errors.len > 0 {
+				// module errors are program errors
+				code_ast.errors << mod_ast.errors
+				mod_ast.errors = []
+			}
 			facts.modules[mod_alias] = mod_ast
 		}
 	}

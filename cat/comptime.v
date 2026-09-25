@@ -1836,6 +1836,7 @@ fn (mut c Cat) comptime_rewrite_module(mut mod_ast ast.AST, mod_alias string) {
 	c.rewrite.is_comptime_compile = true
 	c.resolve_builtin_types(mut mod_ast)
 	c.rewrite_ast_passes(mut mod_ast)
+	c.facts.stats.rewrites++
 }
 
 // comptime_rewrite_passes runs the rewrite passes a comptime compile needs on `code_ast`.
@@ -1941,6 +1942,11 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST, o
 			continue
 		}
 		c.resolve_access(mut mod_ast)
+		if mod_ast.errors.len > 0 {
+			// module errors are program errors
+			code_ast.errors << mod_ast.errors
+			mod_ast.errors = []
+		}
 		c.facts.modules[mod_alias] = mod_ast
 	}
 }

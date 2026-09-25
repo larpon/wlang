@@ -610,6 +610,17 @@ fn (mut c Cat) scan_module_access(module_ast &ast.AST) {
 	for stmt_id in module_ast.body {
 		c.scan_access_modifiers(module_ast, stmt_id, mod_scope)
 	}
+	// pub polymorphic templates (`collect_poly_templates`)
+	for _, tmpl in c.poly_templates {
+		if tmpl.scope_id == mod_scope && !tmpl.is_method {
+			c.pub_decls['${mod_scope}.${tmpl.ident}'] = tmpl.is_pub
+		}
+	}
+	for _, pt in c.poly_types {
+		if pt.scope_id == mod_scope {
+			c.pub_decls['${mod_scope}.${pt.ident}'] = pt.is_pub
+		}
+	}
 }
 
 fn (mut c Cat) scan_access_modifiers(module_ast &ast.AST, stmt_id ast.StmtId, mod_scope string) {

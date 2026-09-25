@@ -793,6 +793,11 @@ pub fn (mut c Cat) post_comptime(mut code_ast ast.AST, config FinalizeConfig) {
 		c.const_keys = map[string]bool{}
 		c.const_scopes = map[string]bool{}
 		c.resolve_access(mut mod_ast)
+		if mod_ast.errors.len > 0 {
+			// module errors are program errors
+			code_ast.errors << mod_ast.errors
+			mod_ast.errors = []
+		}
 		c.facts.modules[mod_alias] = mod_ast
 	}
 
