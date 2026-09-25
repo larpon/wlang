@@ -997,13 +997,24 @@ fn (g &Gen) method_key(type_ident string, method string) ?string {
 	if g.fn_keys[exact] {
 		return exact
 	}
-	suffix := '.${type_ident}.${method}'
+	if !g.suffix_ready {
+		panic('(${@FILE_LINE}) method_key called before `fn_keys` is complete')
+	}
+	return g.suffix_keys['.${type_ident}.${method}'] or { return none }
+}
+
+fn (mut g Gen) index_suffix_keys() {
 	for k, _ in g.fn_keys {
-		if k.ends_with(suffix) {
-			return k
+		for i := 0; i < k.len; i++ {
+			if k[i] == `.` {
+				suffix := k[i..]
+				if suffix !in g.suffix_keys {
+					g.suffix_keys[suffix] = k
+				}
+			}
 		}
 	}
-	return none
+	g.suffix_ready = true
 }
 
 fn (g &Gen) type_scope_ident(t types.Type) ?(string, string) {

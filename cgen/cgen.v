@@ -48,6 +48,8 @@ mut:
 	indent       int
 	tmp          int
 	fn_keys      map[string]bool   // set of all function scope_id() keys
+	suffix_keys  map[string]string // `.<Type>.<method>` suffix -> first `fn_keys`
+	suffix_ready bool              // `suffix_keys` is complete (see `index_suffix_keys`)
 	type_scopes  map[string]string // struct/union/enum ident -> the scope id it is declared in
 	enum_c_names map[string]string // scope_id.ident -> enum C name
 	emitted      map[string]bool   // structs/enums already emitted
@@ -255,6 +257,7 @@ fn (mut g Gen) run() CResult {
 			}
 		}
 	}
+	g.index_suffix_keys()
 
 	g.collect_clashing_type_names()
 
