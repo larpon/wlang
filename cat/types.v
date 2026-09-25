@@ -1752,6 +1752,9 @@ fn (mut c Cat) inject_method_receivers_in_expr(mut code_ast ast.AST, expr_id ast
 			for e in expr.expr_ids {
 				c.inject_method_receivers_in_expr(mut code_ast, e)
 			}
+			if expr.at_expr != ast.c_nothing {
+				c.inject_method_receivers_in_expr(mut code_ast, expr.at_expr)
+			}
 		}
 		ast.ArrayInitExpr {
 			for e in expr.exprs {
