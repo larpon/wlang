@@ -189,16 +189,11 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 pub fn (mut c Compiler) union_or_struct_decl_stmt(stmt ast.UnionOrStructDeclStmt) {
 	scope := if stmt.is_union { Scope.union } else { Scope.struct }
 	c.define_var(stmt.ident, scope: scope, is_const: true)
-	for field in stmt.fields {
-		c.define_var(field.ident, scope: .member, is_const: true)
-	}
+	// NOTE: field names are not symbols
 }
 
 pub fn (mut c Compiler) enum_decl_stmt(stmt ast.EnumDeclStmt) {
 	c.define_var(stmt.ident, scope: .enum, is_const: true)
-	for field in stmt.fields {
-		c.define_var(field.ident, scope: .member, is_const: true)
-	}
 }
 
 pub fn (mut c Compiler) alias_decl_stmt(stmt ast.AliasDeclStmt) {
