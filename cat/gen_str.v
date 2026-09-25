@@ -911,9 +911,9 @@ fn (mut c Cat) module_array_str_elems(module_ast &ast.AST, scope_key ScopeKey) [
 	return elems
 }
 
-// module_fixed_array_str_types returns the fixed array types the `str()` methods of `module_ast` has.
-// map key = `[N]T` receiver.
-fn (mut c Cat) module_fixed_array_str_types(module_ast &ast.AST, scope_key ScopeKey) map[string]types.FixedArray {
+// module_container_str_types returns the map and fixed array types the `str()` methods of `module_ast` has.
+// map key = `#[K]V` / `[N]T` receiver.
+fn (mut c Cat) module_container_str_types(module_ast &ast.AST, scope_key ScopeKey) (map[string]types.Map, map[string]types.FixedArray) {
 	mut maps := map[string]types.Map{}
 	mut arrays := map[string]types.Array{}
 	mut fixed := map[string]types.FixedArray{}
@@ -930,7 +930,7 @@ fn (mut c Cat) module_fixed_array_str_types(module_ast &ast.AST, scope_key Scope
 			}
 		}
 	}
-	return fixed
+	return maps, fixed
 }
 
 // generate_module_str_methods generates `str()` methods for `module_ast` complex types `<module>.<Type>.str`.
@@ -941,12 +941,15 @@ fn (mut c Cat) generate_module_str_methods(mut code_ast ast.AST, mod_alias strin
 	for elem_ident in c.module_array_str_elems(&module_ast, mod_scope_key) {
 		c.gen_value_array_str(mut sb, elem_ident, mod_scope_key)
 	}
-	mut mod_fixed := c.module_fixed_array_str_types(&module_ast, mod_scope_key)
+	mod_maps, mut mod_fixed := c.module_container_str_types(&module_ast, mod_scope_key)
 	for receiver, ftype in fixed_types {
 		mod_fixed[receiver] = ftype
 	}
 	for _, ftype in mod_fixed {
 		c.gen_fixed_array_str(mut sb, ftype, mod_scope_key)
+	}
+	for _, mtype in mod_maps {
+		c.gen_map_str(mut sb, mtype, mod_scope_key)
 	}
 	c.gen_decls_str(mut sb, module_ast.body, &module_ast, mod_scope_key)
 
