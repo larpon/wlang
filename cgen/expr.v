@@ -904,7 +904,7 @@ fn (mut g Gen) coerce_arg(arg ast.ExprId, ptype types.Type) string {
 	}
 	s := g.gen_expr(arg)
 	if pt.is_ref() && !at.is_ref() && !at.is_nil() {
-		if g.is_call_arg(arg) {
+		if !g.is_addressable_arg(arg) {
 			return '((${g.c_type(at)}[1]){ ${s} })'
 		}
 		return '(&(${s}))'
@@ -915,18 +915,32 @@ fn (mut g Gen) coerce_arg(arg ast.ExprId, ptype types.Type) string {
 	return s
 }
 
-// is_call_arg returns `true` if `arg` is a call expression, unwrapping groups.
-fn (g &Gen) is_call_arg(arg ast.ExprId) bool {
-	mut id := arg
-	for {
-		e := g.a.expr(id)
-		if e is ast.GroupExpr {
-			id = e.expr
-			continue
+// is_addressable_arg returns `true` if (C expression of) `arg` can be referenced (have its address taken)
+fn (mut g Gen) is_addressable_arg(arg ast.ExprId) bool {
+	e := g.a.expr(arg)
+	return match e {
+		ast.IdentExpr {
+			true
 		}
-		return e is ast.CallExpr
+		ast.GroupExpr {
+			g.is_addressable_arg(e.expr)
+		}
+		ast.PrefixExpr {
+			e.operator.kind == .star
+		}
+		ast.MemberExpr {
+			g.is_addressable_arg(e.left) || g.infer(e.left).is_ref()
+		}
+		ast.IndexExpr {
+			left_t := g.infer(e.left)
+
+			g.is_addressable_arg(e.left) || left_t.is_ref()
+				|| g.resolve_type(left_t).unwrap_alias() is types.Array
+		}
+		else {
+			false
+		}
 	}
-	return false
 }
 
 fn (g &Gen) foreign_symbol(ident string, scope_id string) ?string {

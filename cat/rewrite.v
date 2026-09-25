@@ -2898,6 +2898,45 @@ fn (mut c Cat) rewrite_nested_heap_init(mut code_ast ast.AST, expr_id ast.ExprId
 	})
 }
 
+// is_assignable_expr returns `true` if `id` is considered "assignable".
+// This could be a variable, a field (or element of one), anything going through a reference.
+fn (c &Cat) is_assignable_expr(code_ast &ast.AST, key ScopeKey, id ast.ExprId) bool {
+	expr := code_ast.expr(id)
+	match expr {
+		ast.IdentExpr {
+			return true
+		}
+		ast.GroupExpr {
+			return c.is_assignable_expr(code_ast, key, expr.expr)
+		}
+		ast.PrefixExpr {
+			return expr.operator.kind == .star
+		}
+		ast.MemberExpr {
+			if c.is_assignable_expr(code_ast, key, expr.left) {
+				return true
+			}
+			left_type := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.left)) or {
+				return false
+			}
+			return left_type.is_ref()
+		}
+		ast.IndexExpr {
+			if c.is_assignable_expr(code_ast, key, expr.left) {
+				return true
+			}
+			left_type := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.left)) or {
+				return false
+			}
+			resolved := c.facts.resolve_type(left_type, key, alias: true, ptr: false)
+			return left_type.is_ref() || resolved is types.Array
+		}
+		else {
+			return false
+		}
+	}
+}
+
 // is_builtin_array_or_map_method returns `true` for a builtin `array`/`map` method name
 // (the ones with their own desugar / receiver handling).
 fn is_builtin_array_or_map_method(name string) bool {
@@ -3004,7 +3043,7 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 		})
 		working_arg0_id = new_ident_id
 		working_recv_refs = recv_refs
-		if is_new_temp && param_refs > recv_refs {
+		if is_new_temp && param_refs > recv_refs && c.is_assignable_expr(code_ast, key, arg0_id) {
 			writeback_target = arg0_id
 		}
 	} else if arg0 is ast.IdentExpr {
