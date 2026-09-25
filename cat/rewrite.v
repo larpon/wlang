@@ -189,14 +189,17 @@ fn (c &Cat) collect_enum_value_hints_call_args(code_ast &ast.AST, expr ast.CallE
 		ast.MemberExpr {
 			left := code_ast.expr(callee.left)
 			if left is ast.IdentExpr {
+				// NOTE: a variable shadows a module of the same name (`code.at(i)` on a local
+				// `code`), `facts.modules` holds every module of the program, not just the imported ones
+				recv_key := ScopeKey.from_id(left.scope_id)
+				var_opt, _ := c.facts.find_var(left.value, recv_key)
 				// `mod.fn(...)` look up `fn` in the module scope
-				if module_ast := c.facts.modules[left.value] {
+				if var_opt == none && left.value in c.facts.modules {
+					module_ast := c.facts.modules[left.value]
 					lookup_key = ScopeKey.from_id(module_ast.scope_id)
 					fn_type_opt, _ = c.facts.find_type(callee.ident, lookup_key)
 				} else {
 					// `obj.method(...)` look up `method` in the receiver type's scope
-					recv_key := ScopeKey.from_id(left.scope_id)
-					var_opt, _ := c.facts.find_var(left.value, recv_key)
 					if v := var_opt {
 						recv_type := c.facts.resolve_type(v.type, recv_key)
 						if recv_type is types.Struct || recv_type is types.Union {

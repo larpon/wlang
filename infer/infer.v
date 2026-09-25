@@ -760,14 +760,14 @@ pub fn (c &Infer) resolve_method_fn_type(code_ast &ast.AST, scope_id string, cal
 	left_expr := code_ast.expr(callee.left)
 	key := ScopeKey.from_id(scope_id)
 	if left_expr is ast.IdentExpr {
-		if left_expr.value in c.facts.all_imports {
-			return none
-		}
+		// Allow variable shadowing module of the same name if `$load`ed ...
 		if v_opt, _ := c.facts.find_var_or_error(left_expr.value, key) {
 			resolved := c.facts.resolve_type(v_opt.type, key)
 			if resolved.is_fn_ptr_field(callee.ident) {
 				return none
 			}
+		} else if left_expr.value in c.facts.all_imports {
+			return none
 		}
 	}
 	receiver_type := c.infer_type_from_expr(code_ast, key, left_expr) or { return none }
