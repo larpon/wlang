@@ -240,3 +240,83 @@ pub fn (sw &StopWatch) elapsed() Duration {
 	}
 	return Duration(i64(sw.elapsed_ns))
 }
+
+// c_clock_realtime is the `CLOCK_REALTIME` id.
+c_clock_realtime :: 0
+
+// NOTE: subset of V's `time.Time`. No local time zones yet
+pub struct Time {
+	year       int
+	month      int
+	day        int
+	hour       int
+	minute     int
+	second     int
+	nanosecond int
+	unix_secs  i64 // seconds since 1970-01-01 00:00:00 UTC
+}
+
+// now returns the current UTC `Time`.
+pub fn now() Time {
+	ts := timespec{}
+	c_clock_gettime(c_clock_realtime, &ts)
+	return unix_nanosecond(ts.tv_sec, int(ts.tv_nsec))
+}
+
+// unix_nanosecond returns `Time` `unix` seconds and `nsec` nanoseconds after 1970-01-01 UTC.
+pub fn unix_nanosecond(unix i64, nsec int) Time {
+	days := unix / c_secs_per_day
+	secs := unix % c_secs_per_day
+	if secs < i64(0) {
+		days = days - i64(1)
+		secs = secs + c_secs_per_day
+	}
+	civil := civil_from_days(days)
+	return Time{
+		year:       civil.year
+		month:      civil.month
+		day:        civil.day
+		hour:       int(secs / i64(3600))
+		minute:     int((secs % i64(3600)) / i64(60))
+		second:     int(secs % i64(60))
+		nanosecond: nsec
+		unix_secs:  unix
+	}
+}
+
+// unix returns the seconds since 1970-01-01 00:00:00 UTC.
+pub fn (t Time) unix() i64 {
+	return t.unix_secs
+}
+
+// format_rfc3339 returns a date string in "YYYY-MM-DDTHH:mm:ss.123Z" format (24 hours, see https://www.rfc-editor.org/rfc/rfc3339.html)
+// RFC3339 is an Internet profile, based on the ISO 8601 standard for for representation of dates and times using the Gregorian calendar.
+// It is intended to improve consistency and interoperability, when representing and using date and time in Internet protocols.
+pub fn (t Time) format_rfc3339(a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	buf := [24]u8{}
+	buf[4] = `-`
+	buf[7] = `-`
+	buf[10] = `T`
+	buf[13] = `:`
+	buf[16] = `:`
+	buf[19] = `.`
+	buf[23] = `Z`
+	int_to_byte_array_no_pad(t.year, &buf[0], 4)
+	int_to_byte_array_no_pad(t.month, &buf[5], 2)
+	int_to_byte_array_no_pad(t.day, &buf[8], 2)
+	int_to_byte_array_no_pad(t.hour, &buf[11], 2)
+	int_to_byte_array_no_pad(t.minute, &buf[14], 2)
+	int_to_byte_array_no_pad(t.second, &buf[17], 2)
+	int_to_byte_array_no_pad(t.nanosecond / 1000000, &buf[20], 3)
+	return string{str: &buf[0], len: u32(24)}.clone(alloc)
+}
+
+// int_to_byte_array_no_pad writes the last `len` decimal digits of `value` to `out`, zero padded.
+fn int_to_byte_array_no_pad(value int, out &u8, len int) {
+	n := value
+	for i := len - 1; i >= 0; i-- {
+		out[i] = u8(`0`) + u8(n % 10)
+		n = n / 10
+	}
+}
