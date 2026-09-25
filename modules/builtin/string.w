@@ -481,6 +481,78 @@ fn (s string) __eq_at(i int, p string) bool {
 	return mem.memcmp(s.str + i, p.str, isize(pn)) == 0
 }
 
+// fields returns a string array of the string split by `\t` and ` `
+// Example: assert '\t\tv = v'.fields() == ['v', '=', 'v']
+// Example: assert '  sss   ssss'.fields() == ['sss', 'ssss']
+// NOTE: both array *and* the strings in it is allocated via `a`
+pub fn (s string) fields(a mem.Allocator) []string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	res := []string{@allocator: alloc}
+	word_start := 0
+	word_len := 0
+	is_in_word := false
+	is_space := false
+	for i := 0; i < int(s.len); i++ {
+		c :: s.str[i]
+		is_space = c == u8(32) || c == u8(9) || c == u8(10)
+		if !is_space {
+			word_len++
+		}
+		if !is_in_word && !is_space {
+			word_start = i
+			is_in_word = true
+			continue
+		}
+		if is_space && is_in_word {
+			res << s.substr(word_start, word_start + word_len, alloc)
+			is_in_word = false
+			word_len = 0
+			word_start = 0
+			continue
+		}
+	}
+	if is_in_word && word_len > 0 {
+		// last word
+		res << s.substr(word_start, int(s.len), alloc)
+	}
+	return res
+}
+
+// split_into_lines splits the string by newline characters.
+// newlines are stripped.
+// `\r` (MacOS), `\n` (POSIX), and `\r\n` (WinOS) line endings are all supported (including mixed line endings).
+// NOTE: algorithm is "greedy", consuming '\r\n' as a single line ending with higher priority than '\r' and '\n' as multiple endings
+// NOTE: both array *and* the strings in it is allocated via `a`
+pub fn (s string) split_into_lines(a mem.Allocator) []string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	res := []string{@allocator: alloc}
+	if s.len == 0 {
+		return res
+	}
+	cr :: u8(13)
+	lf :: u8(10)
+	line_start := 0
+	for i := 0; i < int(s.len); i++ {
+		if line_start <= i {
+			if s.str[i] == lf {
+				res << if line_start == i { ''.clone(alloc) } else { s.substr(line_start, i, alloc) }
+				line_start = i + 1
+			} else if s.str[i] == cr {
+				res << if line_start == i { ''.clone(alloc) } else { s.substr(line_start, i, alloc) }
+				if (i + 1) < int(s.len) && s.str[i + 1] == lf {
+					line_start = i + 2
+				} else {
+					line_start = i + 1
+				}
+			}
+		}
+	}
+	if line_start < int(s.len) {
+		res << s.substr(line_start, int(s.len), alloc)
+	}
+	return res
+}
+
 // split splits the string into an array of strings at the given delimiter.
 // If `delim` is empty the string is split by it's characters.
 // Example: assert 'DEF'.split('') == ['D','E','F']
