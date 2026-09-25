@@ -782,18 +782,15 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 				} else if expr is ast.CallExpr {
 					callee := code_ast.expr(expr.callee)
 					if callee is ast.MemberExpr && callee.ident == 'insert' {
-						left := code_ast.expr(callee.left)
-						if left is ast.IdentExpr {
-							key := ScopeKey.from_id(left.scope_id)
-							var_opt, _ := c.facts.find_var(left.value, key)
-							is_array := if var_opt != none {
-								var_opt.type is types.Array
-							} else {
-								false
-							}
+						scope_id := callee.scope_id
+						key := ScopeKey.from_id(scope_id)
+						left_type := c.infer_type_from_expr(code_ast, key, code_ast.expr(callee.left)) or {
+							types.c_type_unknown
+						}
+						resolved_left := c.facts.resolve_type(left_type, key)
+						if resolved_left is types.Array {
 							// Desugar `arr.insert(i, val)` to `__tmp := val; arr.insert(i, &__tmp)`
-							if is_array && expr.args.len == 3 {
-								scope_id := left.scope_id
+							if expr.args.len == 3 {
 								pos := callee.pos
 								val_expr := code_ast.expr(expr.args[2])
 								already_addr_of := if val_expr is ast.PrefixExpr {
@@ -826,8 +823,9 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 									c.rewrite.desugar_counter++
 									new_body << ast_decl(mut code_ast, tmp_ident, expr.args[2],
 										scope_id, pos)
-									c.register_array_elem_temp(tmp_ident, left.value,
-										scope_id)
+									c.upsert_var(scope_id, tmp_ident, resolved_left.value_type) or {
+										panic('(${@FILE_LINE}) ${err.msg()}')
+									}
 									addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast,
 										tmp_ident, scope_id, pos), pos)
 									call := ast_call(mut code_ast, expr.callee, [
