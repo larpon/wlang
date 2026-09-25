@@ -679,6 +679,18 @@ pub fn (s string) clone(a mem.Allocator) string {
 	return string{str: new_str, len: n}
 }
 
+// bytestr returns a `string` copy of the bytes in `b`.
+pub fn (b []u8) bytestr(a mem.Allocator) string {
+	n := b.len
+	alloc :: __pick_allocator(a, context.@allocator)
+	new_str := alloc.alloc(u64(n + 1))
+	if n > 0 {
+		mem.memcpy(new_str, b.data, n)
+	}
+	new_str[n] = 0
+	return string{str: new_str, len: n}
+}
+
 // to_upper returns a heap copy of `s` with ASCII lowercase letters uppercased.
 pub fn (s string) to_upper(a mem.Allocator) string {
 	n := int(s.len)

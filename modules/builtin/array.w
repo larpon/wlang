@@ -176,6 +176,18 @@ pub fn (a &array) delete(i int) {
 	a.len = a.len - 1
 }
 
+// delete_many removes `size` elements starting at index `i` and shifts subsequent elements left.
+pub fn (a &array) delete_many(i int, size int) {
+	if i < 0 || size < 0 || i + size > a.len {
+		// TODO: hide behind no-bounds-check
+		panic('array.delete_many: index out of range')
+	}
+	if i + size < a.len {
+		mem.memmove(__array_get_unsafe(a, i), __array_get_unsafe(a, i + size), isize(a.len - i - size) * isize(a.elem_size))
+	}
+	a.len = a.len - size
+}
+
 // pop removes and returns the last element of the array.
 pub fn (a &array) pop() &void {
 	if a.len == 0 {
