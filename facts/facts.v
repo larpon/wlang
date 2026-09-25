@@ -513,7 +513,7 @@ pub fn (mut f Facts) free() {
 		}
 		f.modules.free()
 		f.defines.free()
-		f.access_table.free()
+		f.access_table.free_tables()
 		f.inputs.free()
 		free(f)
 	}
@@ -538,7 +538,7 @@ pub fn (mut f Facts) free_after_merge(dst &Facts) {
 		f.all_imports.free()
 		f.c_flags.free()
 		f.foreign_layouts.free()
-		f.access_table.free()
+		f.access_table.free_tables()
 		f.defines.free()
 		f.inputs.free()
 		free(f)
@@ -1131,6 +1131,14 @@ pub fn (f &Facts) scope_id_of_user_map_method(call_key ScopeKey, map_ident strin
 		}
 		k.drop_last()
 	}
+	for alias in f.all_imports {
+		candidate := '${w.c_global_ident}.${alias}${suffix}'
+		if scope := f.scopes[candidate] {
+			if scope.find(method) != none {
+				return '${candidate}.${method}'
+			}
+		}
+	}
 	return none
 }
 
@@ -1223,7 +1231,7 @@ pub fn (mut f Facts) reset_for_pass(reset_options PassResetOptions) {
 		f.reset_key(counts: true)
 	}
 	f.solver.reset()
-	f.access_table.free()
+	f.access_table.free_tables()
 	f.access_table = map[string]&AccessTable{}
 }
 

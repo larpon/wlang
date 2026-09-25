@@ -2147,7 +2147,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 	c.facts.stats.rewrites++
 
 	if !facts.code.has_fn_main {
-		facts.access_table.free()
+		facts.access_table.free_tables()
 		facts.access_table = map[string]&AccessTable{}
 		c.const_keys = map[string]bool{}
 		c.resolve_access(mut code_ast)

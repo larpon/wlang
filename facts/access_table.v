@@ -114,7 +114,8 @@ pub fn (mat map[string]&AccessTable) is_method_needed(method_scope_id string) bo
 	return false
 }
 
-pub fn (mut mat map[string]&AccessTable) free() {
+// free_tables frees every table in `mat` and `mat` itself.
+pub fn (mut mat map[string]&AccessTable) free_tables() {
 	for _, mut t in mat {
 		t.free()
 		unsafe { free(t) }
