@@ -54,3 +54,51 @@ pub fn (c rune) length_in_bytes() i8 {
 	}
 	return -1
 }
+
+// runes returns the code points of the UTF-8 string `s`.
+pub fn (s string) runes(a mem.Allocator) []rune {
+	alloc :: __pick_allocator(a, context.@allocator)
+	out := []rune{cap: int(s.len), @allocator: alloc}
+	i := 0
+	for i < int(s.len) {
+		clen := s.str[i].utf8_char_len()
+		if i + clen > int(s.len) {
+			clen = int(s.len) - i
+		}
+		out << rune(__utf8_decode(s.str, i, clen))
+		i += clen
+	}
+	return out
+}
+
+// str returns the UTF-8 encoding of `runes` as a `string`, invalid code points are left out.
+pub fn (runes []rune) str(a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	size := 0
+	for _, r in runes {
+		n :: int(r.length_in_bytes())
+		if n > 0 {
+			size += n
+		}
+	}
+	buf := alloc.alloc(u64(size + 1))
+	off := 0
+	for _, r in runes {
+		if r.length_in_bytes() > 0 {
+			off += __utf8_encode(buf, off, u32(r))
+		}
+	}
+	buf[size] = u8(0)
+	return string{str: buf, len: u32(size)}
+}
+
+// TODO: unify and make a `slice` method with `@[param]` for returned data ownership... maybe range AND slice methods...
+// range returns a copy of `runes[start..end]`.
+pub fn (runes []rune) range(start int, end int, a mem.Allocator) []rune {
+	alloc :: __pick_allocator(a, context.@allocator)
+	out := []rune{cap: if end > start { end - start } else { 0 }, @allocator: alloc}
+	for i := start; i < end; i++ {
+		out << runes[i]
+	}
+	return out
+}
