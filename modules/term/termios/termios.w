@@ -21,7 +21,7 @@ fn c_tcsetattr(fd i32, optional_actions i32, termios_p &void) i32 $foreign libc 
 
 fn c_ioctl(fd i32, request u64, arg &void) i32 $foreign libc 'ioctl'
 
-// NOTE: port: the host reads these from `<termios.h>` / `<sys/ioctl.h>` (`C.BRKINT`, ...)
+// TODO: read from `<termios.h>` / `<sys/ioctl.h>` (`C.BRKINT`, ...) ??
 $if @os.macos {
 	pub c_cclen :: 20
 	pub c_brkint :: 0x00000002
@@ -59,8 +59,7 @@ $if @os.macos {
 }
 
 // Termios stores the terminal options.
-// NOTE: port: laid out like the C `struct termios` it is passed as, `tcflag_t`/`speed_t` are
-// `unsigned int` on Linux and `unsigned long` on macOS
+// NOTE: laid out like the C `struct termios` it is passed as, `tcflag_t`/`speed_t` are `unsigned int` on Linux and `unsigned long` on macOS
 $if @os.macos {
 	pub struct Termios {
 		c_iflag  u64

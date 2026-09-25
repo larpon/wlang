@@ -58,7 +58,7 @@ pub fn east_asian_width_property_at(s string, index int) EastAsianWidthProperty 
 }
 
 // get_rune convert a UTF-8 unicode codepoint in string[index] into a UTF-32 encoded rune.
-// NOTE: port: V's `encoding.utf8.get_rune`
+// TODO: move to `encoding.utf8.get_rune`
 fn get_rune(s string, index int) int {
 	res := 0
 	ch_len := s.str[index].utf8_char_len()

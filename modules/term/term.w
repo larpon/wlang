@@ -497,14 +497,14 @@ pub fn clear() bool {
 }
 
 // flush_stdout flushes the C runtime's `stdout`.
-// NOTE: port: V's builtin `flush_stdout()`
+// TODO: does W not have `flush_stdout()`??
 fn flush_stdout() {
 	c_fflush(os.stdout())
 }
 
 // input_character gives back a single character, read from the standard input.
 // It returns -1 on error (if the input is finished (EOF), on a broken pipe etc).
-// NOTE: port: V's builtin `input_character()`
+// TODO: should this be in builtin `input_character()` like in V?
 pub fn input_character() int {
 	ch := c_getchar()
 	if ch == c_eof {
