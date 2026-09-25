@@ -814,17 +814,49 @@ fn (mut c Cat) classify_member(mut code_ast ast.AST, id ast.ExprId, expr ast.Mem
 				key), expr.ident)
 			{
 				c.record_container_method(code_ast.scope_id, id, expr, method_scope_id)
+				return
 			}
+			c.check_builtin_container_member(mut code_ast, expr, resolved, w.c_builtin_array_ident,
+				key)
 		}
 		types.Map {
 			if method_scope_id := c.facts.scope_id_of_user_map_method(key, c.concrete_container_ident(resolved,
 				key), expr.ident)
 			{
 				c.record_container_method(code_ast.scope_id, id, expr, method_scope_id)
+				return
 			}
+			c.check_builtin_container_member(mut code_ast, expr, resolved, w.c_builtin_map_ident,
+				key)
 		}
 		else {}
 	}
+}
+
+// check_builtin_container_member checks that `expr.ident` is a field or method of the builtin `builtin_ident` struct.
+fn (mut c Cat) check_builtin_container_member(mut code_ast ast.AST, expr ast.MemberExpr, resolved types.Type, builtin_ident string, key ScopeKey) {
+	if expr.ident == '' || expr.ident == w.c_str_method {
+		return
+	}
+	if resolved is types.FixedArray {
+		if expr.ident == 'len' {
+			return
+		}
+	} else {
+		found, type_scope := c.facts.find_type(builtin_ident, key)
+		builtin_type := found or { return }
+		if builtin_type is types.Struct && builtin_type.has_field(expr.ident) {
+			return
+		}
+		if method_scope := c.facts.find_scope(ScopeKey.from_id('${type_scope.name}.${builtin_ident}')) {
+			if method_scope.find(expr.ident) != none {
+				return
+			}
+		}
+	}
+	code_ast.errors << w.make_error(.cat, 'type `${resolved.ident()}` has no field or method `${expr.ident}`',
+		pos: expr.pos
+	)
 }
 
 // record_container_method records a `.method` access on an array/map receiver.

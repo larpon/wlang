@@ -1,0 +1,4 @@
+error_array_unknown_method.w:7:8: error: type `[]int` has no field or method `count`
+]
+  n := y.count()
+        ~
