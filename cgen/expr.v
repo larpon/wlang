@@ -330,7 +330,11 @@ fn (mut g Gen) gen_prefix(e ast.PrefixExpr) string {
 		}
 		// an enum has no fields to init so use first declared field
 		mut init_value := ''
-		if decl := g.enum_decl_of(right.type_ident) {
+		enum_t := t.unwrap_alias()
+		if enum_t is types.Enum {
+			decl := g.enum_decl_in(enum_t.ident, enum_t.scope_id) or {
+				panic('(${@FILE_LINE}) no declaration of enum "${enum_t.ident}" in "${enum_t.scope_id}"')
+			}
 			if decl.fields.len == 0 {
 				panic('(${@FILE_LINE}) enum "${decl.ident}" has no fields to allocate with `&`')
 			}
@@ -347,7 +351,7 @@ fn (mut g Gen) gen_member(e ast.MemberExpr) string {
 	left := g.a.expr(e.left)
 	// `EnumType.field` (incl. alias to enum)
 	if left is ast.IdentExpr {
-		if enum_name := g.enum_c_type_name(left.value) {
+		if enum_name := g.enum_c_type_name(left.value, left.scope_id) {
 			return '${enum_name}_${e.ident}'
 		}
 	}
@@ -420,45 +424,25 @@ fn (mut g Gen) module_enum_field(e ast.MemberExpr) ?string {
 	return none
 }
 
-// enum_decl_of returns the enum declaration named by `ident`, following an `alias` to an enum.
-// The AST being generated is searched first, so an unqualified ident finds its own module's enum.
-fn (g &Gen) enum_decl_of(ident string) ?ast.EnumDeclStmt {
-	for own in [true, false]! {
-		for ai in g.all_asts {
-			if own != (ai == g.a) {
-				continue
-			}
-			for sid in ai.body {
-				stmt := ai.stmt(sid)
-				if stmt is ast.EnumDeclStmt && stmt.ident == ident {
-					return stmt
-				}
-				if stmt is ast.AliasDeclStmt && stmt.ident == ident {
-					resolved := g.resolve_type(stmt.target_type).unwrap_alias()
-					if resolved is types.Enum {
-						return g.enum_decl_in(resolved.ident, resolved.scope_id)
-					}
-				}
-			}
-		}
-	}
-	return none
-}
-
-// enum_c_type_name returns the C enum type name for `ident`, as used from the AST being generated.
-fn (mut g Gen) enum_c_type_name(ident string) ?string {
-	key := 'ref:${g.a.scope_id}|${ident}'
-	if cached := g.enum_c_names[key] {
+// enum_c_type_name returns the C enum type name for `ident`, as seen from `scope_id`.
+fn (mut g Gen) enum_c_type_name(ident string, scope_id string) ?string {
+	cache_key := 'ref:${scope_id}|${ident}'
+	if cached := g.enum_c_names[cache_key] {
 		if cached == '' {
 			return none
 		}
 		return cached
 	}
 	mut name := ''
-	if decl := g.enum_decl_of(ident) {
-		name = g.enum_c_name(decl.ident, decl.scope_id)
+	key := ScopeKey.from_id(scope_id)
+	type_opt, _ := g.facts.find_type(ident, key)
+	if t := type_opt {
+		resolved := g.facts.resolve_type(t, key, alias: true)
+		if resolved is types.Enum {
+			name = g.enum_c_name(resolved.ident, resolved.scope_id)
+		}
 	}
-	g.enum_c_names[key] = name
+	g.enum_c_names[cache_key] = name
 	if name == '' {
 		return none
 	}
@@ -981,7 +965,11 @@ fn (mut g Gen) member_call_key(id ast.ExprId, e ast.MemberExpr) ?string {
 }
 
 fn (mut g Gen) method_key_for(t types.Type, method string) ?string {
-	_, type_ident := g.type_scope_ident(t) or { return none }
+	type_scope, type_ident := g.type_scope_ident(t) or { return none }
+	scoped := '${type_scope}.${type_ident}.${method}'
+	if g.fn_keys[scoped] {
+		return scoped
+	}
 	if key := g.method_key(type_ident, method) {
 		return key
 	}
@@ -1029,9 +1017,9 @@ fn (g &Gen) type_scope_ident(t types.Type) ?(string, string) {
 		types.Array { return w.c_global_ident, base.ident() }
 		types.Map { return w.c_global_ident, base.ident() }
 		types.Rune { return w.c_global_ident, w.c_builtin_rune_ident }
-		types.Struct { return g.find_type_scope(base.ident), base.ident }
-		types.Union { return g.find_type_scope(base.ident), base.ident }
-		types.Enum { return g.find_type_scope(base.ident), base.ident }
+		types.Struct { return base.scope_id, base.ident }
+		types.Union { return base.scope_id, base.ident }
+		types.Enum { return base.scope_id, base.ident }
 		types.FixedArray { return w.c_global_ident, base.ident() }
 		types.Alias { return g.find_type_scope(base.ident), base.ident }
 		else { return none }
