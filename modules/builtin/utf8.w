@@ -18,18 +18,6 @@ fn WideCharToMultiByte(codepage u32, flags u32, src &u16, src_len int, dst &char
 
 fn wcslen(s &u16) usize $foreign msvcrt
 
-// __utf8_char_len returns the byte count of the UTF-8 sequence whose leading byte is `b`.
-fn __utf8_char_len(b u8) int {
-	if b < u8(0x80) {
-		return 1
-	} else if b < u8(0xE0) {
-		return 2
-	} else if b < u8(0xF0) {
-		return 3
-	}
-	return 4
-}
-
 // __utf8_decode returns the code point of the `clen`-byte UTF-8 sequence at `p[off..]`.
 fn __utf8_decode(p &u8, off int, clen int) u32 {
 	if clen == 1 {
@@ -87,14 +75,14 @@ pub fn (s string) to_wide(cfg ToWideConfig) &u16 {
 		rcount := 0
 		i := 0
 		for i < int(s.len) {
-			i = i + __utf8_char_len(s.str[i])
+			i = i + s.str[i].utf8_char_len()
 			rcount = rcount + 1
 		}
 		result := &u16(alloc.alloc(u64((rcount + 1) * 2)))
 		i = 0
 		j := 0
 		for i < int(s.len) {
-			clen :: __utf8_char_len(s.str[i])
+			clen :: s.str[i].utf8_char_len()
 			result[j] = u16(__utf8_decode(s.str, i, clen))
 			j = j + 1
 			i = i + clen

@@ -296,6 +296,11 @@ pub fn (c u8) is_space() bool {
 	return c == ` ` || c == `\t` || c == `\n` || c == `\r` || c == u8(11) || c == u8(12)
 }
 
+// utf8_char_len returns the byte count of the UTF-8 sequence led by `b`, or `1` if `b` is a continuation byte.
+pub fn (b u8) utf8_char_len() int {
+	return int(((u32(0xe5000000) >> ((b >> 3) & u8(0x1e))) & u32(3)) + 1)
+}
+
 // ascii_str returns `c` as a single character `string`.
 pub fn (c u8) ascii_str(a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)

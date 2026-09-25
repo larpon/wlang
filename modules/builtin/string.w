@@ -335,7 +335,7 @@ fn __cutset_has_rune(cutset string, c u32) bool {
 	off := 0
 	n :: int(cutset.len)
 	for off < n {
-		clen :: __utf8_char_len(cutset.str[off])
+		clen :: cutset.str[off].utf8_char_len()
 		if __utf8_decode(cutset.str, off, clen) == c {
 			return true
 		}
@@ -361,7 +361,7 @@ fn (s string) trim_runes(cutset string, mode TrimMode, a mem.Allocator) string {
 	for left < right && cs_match {
 		cs_match = false
 		if mode == TrimMode.trim_left || mode == TrimMode.trim_both {
-			clen :: __utf8_char_len(s.str[left])
+			clen :: s.str[left].utf8_char_len()
 			if __cutset_has_rune(cutset, __utf8_decode(s.str, left, clen)) {
 				left = left + clen
 				cs_match = true
@@ -369,7 +369,7 @@ fn (s string) trim_runes(cutset string, mode TrimMode, a mem.Allocator) string {
 		}
 		if (mode == TrimMode.trim_right || mode == TrimMode.trim_both) && left < right {
 			st :: __rune_start(s, left, right)
-			if __cutset_has_rune(cutset, __utf8_decode(s.str, st, __utf8_char_len(s.str[st]))) {
+			if __cutset_has_rune(cutset, __utf8_decode(s.str, st, s.str[st].utf8_char_len())) {
 				right = st
 				cs_match = true
 			}
