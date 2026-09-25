@@ -687,12 +687,11 @@ fn (mut c Cat) typeinfo_sub_info_expr(mut code_ast ast.AST, sub []TInfo, pos w.P
 fn (mut c Cat) make_typeinfo_empty_array_expr(mut code_ast ast.AST, elem_ident string, pos w.Pos) ast.ExprId {
 	c.facts.stats.desugar.array_init_expr++
 	return code_ast.make_expr(ast.ArrayInitExpr{
-		pos:  pos
-		type: types.Array{
-			value_type: types.Deferred{
-				scope_id: w.c_global_ident
-				ident:    elem_ident
-			}
+		pos: pos
+		// NOTE: `ArrayInitExpr.type` is the element type
+		type: types.Deferred{
+			scope_id: w.c_global_ident
+			ident:    elem_ident
 		}
 	})
 }
