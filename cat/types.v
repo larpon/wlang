@@ -367,12 +367,13 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 
 	// Struct/union infinite cycles (e.g. `struct A { b B }; struct B { a A }`)
 	mut struct_dag := dag.Solver{}
-	mut struct_decl_by_ident := map[string]ast.StmtId{}
+	mut struct_decl_by_fqi := map[string]ast.StmtId{}
 	for stmt_id in body {
 		stmt := code_ast.stmt(stmt_id)
 		if stmt is ast.UnionOrStructDeclStmt {
 			mut deps := []string{}
-			type_opt, _ := c.facts.find_type(stmt.ident, scope_key)
+			type_opt, scope_def := c.facts.find_type(stmt.ident, scope_key)
+			node := '${scope_def.name}.${stmt.ident}'
 			if t := type_opt {
 				value_fields := match t {
 					types.Struct { t.fields }
@@ -385,9 +386,8 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 						continue
 					}
 					nested := match ft {
-						types.Struct { ft.ident }
-						types.Union { ft.ident }
-						types.TRef { ft.ident }
+						types.Struct, types.Union { types.Type(ft).fqi() or { '' } }
+						types.TRef { '${ft.scope_id}.${ft.ident}' }
 						else { '' }
 					}
 					if nested != '' && nested !in deps {
@@ -395,15 +395,16 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 					}
 				}
 			}
-			struct_dag.add_once(stmt.ident, deps)
-			struct_decl_by_ident[stmt.ident] = stmt_id
+			struct_dag.add_once(node, deps)
+			struct_decl_by_fqi[node] = stmt_id
 		}
 	}
 	struct_dag.resolve() or {
-		node := err.msg().all_after_last(': ')
-		if dup_id := struct_decl_by_ident[node] {
+		node_fqi := err.msg().all_after_last(': ')
+		if dup_id := struct_decl_by_fqi[node_fqi] {
 			dup := code_ast.stmt(dup_id)
 			if dup is ast.UnionOrStructDeclStmt {
+				node := dup.ident
 				keyword := if dup.is_union {
 					w.c_keyword_union_ident
 				} else {

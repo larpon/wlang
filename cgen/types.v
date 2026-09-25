@@ -99,7 +99,7 @@ fn (mut g Gen) collect_clashing_type_names() {
 				if !g.clashing_type_names[stmt.ident] {
 					continue
 				}
-				key := '${stmt.ident}#${g.struct_sig(stmt.type())}'
+				key := '${stmt.ident}|${stmt.scope_id}'
 				if key !in g.clash_c_names {
 					g.clash_c_names[key] = mangle(c_prefix_type, '${stmt.scope_id}.${stmt.ident}')
 				}
@@ -145,8 +145,14 @@ fn (mut g Gen) clash_safe_c_name(ident string, t types.Type) string {
 	if !g.clashing_type_names[ident] {
 		return mangle(c_prefix_type, ident)
 	}
-	key := '${ident}#${g.struct_sig(t)}'
-	return g.clash_c_names[key] or { mangle(c_prefix_type, ident) }
+	scope_id := match resolved {
+		types.Struct { resolved.scope_id }
+		types.Union { resolved.scope_id }
+		else { panic('(${@FILE_LINE}) "${ident}" resolved to a "${resolved.type_name()}", not a struct or union') }
+	}
+	return g.clash_c_names['${ident}|${scope_id}'] or {
+		panic('(${@FILE_LINE}) no C name of the clashing type "${ident}" declared in "${scope_id}"')
+	}
 }
 
 // enum_c_name returns the C name of the enum `ident` declared in `scope_id`.
@@ -177,44 +183,6 @@ fn (g &Gen) enum_decl_in(ident string, scope_id string) ?ast.EnumDeclStmt {
 		}
 	}
 	return none
-}
-
-fn (g &Gen) struct_sig(t_in types.Type) string {
-	return sig_hex(g.struct_repr(t_in))
-}
-
-fn (g &Gen) struct_repr(t_in types.Type) string {
-	t := g.resolve_type(t_in).with_refs(0)
-	mut repr := ''
-	match t {
-		types.Struct, types.Union {
-			for f in t.fields {
-				ft := g.resolve_type(f.type)
-				base := ft.with_refs(0)
-				if !ft.is_ref() && (base is types.Struct || base is types.Union) {
-					repr += '${f.ident}:{${g.struct_repr(base)}};'
-				} else {
-					repr += '${f.ident}:${ft.ident(ptr: true)};'
-				}
-			}
-		}
-		types.Enum {
-			for f in t.fields {
-				repr += '${f.ident};'
-			}
-		}
-		else {}
-	}
-	return repr
-}
-
-fn sig_hex(repr string) string {
-	mut sig := u64(1469598103934665603) // FNV-1a offset
-	for c in repr {
-		sig ^= u64(c)
-		sig *= u64(1099511628211)
-	}
-	return sig.hex()
 }
 
 // C99 keywords that are *valid* W field idents but *invalid* C field names

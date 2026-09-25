@@ -68,7 +68,7 @@ mut:
 	typedef_types       map[string]bool       // type idents marked `@[typedef]` (emit a C typedef from W fields, keep the C name)
 	foreign_c_names     map[string]string     // `@[foreign]` type ident -> `struct X`, or `X` with `@[typedef]`
 	clashing_type_names map[string]bool       // struct/union/enum/alias type names declared in more than one scope (same name, different module)
-	clash_c_names       map[string]string     // "<name>#<layout-sig>" -> scope C name (e.g. w_global_mem_Allocator)
+	clash_c_names       map[string]string     // "<name>|<scope_id>" -> scope C name (e.g. w_global_mem_Allocator)
 	local_types         map[string]types.Type // ident -> type for locals/params in the current function (CAT does not always type desugared temps)
 	global_types        map[string]types.Type // ident -> type for top-level globals (persists across functions)
 	ref_params          map[string]bool       // params declared as value map/array but passed as a C pointer (W reference types)

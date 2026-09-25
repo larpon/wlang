@@ -595,12 +595,17 @@ fn (mut g Gen) gen_type_default(t_in types.Type) string {
 
 fn (g &Gen) find_struct_or_union_type(ident string, t types.Type) ?(int, ast.UnionOrStructDeclStmt) {
 	name_clashes := g.clashing_type_names[ident]
-	want_sig := if name_clashes { g.struct_sig(t) } else { '' }
+	resolved := g.resolve_type(t).with_refs(0)
+	want_scope := match resolved {
+		types.Struct { resolved.scope_id }
+		types.Union { resolved.scope_id }
+		else { '' }
+	}
 	for i, ai in g.all_asts {
 		for sid in ai.body {
 			stmt := ai.stmt(sid)
 			if stmt is ast.UnionOrStructDeclStmt && stmt.ident == ident {
-				if name_clashes && g.struct_sig(stmt.type()) != want_sig {
+				if name_clashes && stmt.scope_id != want_scope {
 					continue
 				}
 				return i, stmt
