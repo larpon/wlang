@@ -6,8 +6,8 @@
 // Serves as more advanced input method
 // based on the work of https://github.com/AmokHuginnsson/replxx
 
-libc :: $system_library 'libc'
-$c libc {
+libtermios :: $system_library 'libc'
+$c libtermios {
 	#include <termios.h>
 	#include <sys/ioctl.h>
 	$flag .ld -lc
@@ -15,11 +15,11 @@ $c libc {
 
 // https://github.com/lattera/glibc/blob/master/sysdeps/unix/sysv/linux/bits/termios.h
 
-fn c_tcgetattr(fd i32, termios_p &void) i32 $foreign libc 'tcgetattr'
+fn c_tcgetattr(fd i32, termios_p &void) i32 $foreign libtermios 'tcgetattr'
 
-fn c_tcsetattr(fd i32, optional_actions i32, termios_p &void) i32 $foreign libc 'tcsetattr'
+fn c_tcsetattr(fd i32, optional_actions i32, termios_p &void) i32 $foreign libtermios 'tcsetattr'
 
-fn c_ioctl(fd i32, request u64, arg &void) i32 $foreign libc 'ioctl'
+fn c_ioctl(fd i32, request u64, arg &void) i32 $foreign libtermios 'ioctl'
 
 // TODO: read from `<termios.h>` / `<sys/ioctl.h>` (`C.BRKINT`, ...) ??
 $if @os.macos {

@@ -6,6 +6,7 @@ $import time
 // Win32 kernel32 for `GetLongPathNameW`
 kernel32 :: $system_library 'kernel32'
 $c kernel32 {
+	#include <windows.h>
 	$flag .ld -lkernel32
 }
 
@@ -465,6 +466,9 @@ pub fn mkdir_all(path string, params MkdirParams) ! {
 	}
 	n :: int(path.len)
 	i := 1 // skip a leading separator so the root is not created on its own
+	if n > 2 && path.str[1] == `:` && __is_separator(path.str[2]) {
+		i = 3 // skip Windows drive letter (`C:\`)
+	}
 	for i <= n {
 		if i == n || __is_separator(path.str[i]) {
 			prefix :: path.substr(0, i, alloc)

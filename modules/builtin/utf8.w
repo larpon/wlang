@@ -4,12 +4,15 @@ $import mem
 
 kernel32 :: $system_library 'kernel32'
 $c kernel32 {
+	#include <windows.h>
 	$flag .ld -lkernel32
 }
 
 msvcrt :: $system_library 'msvcrt'
 $c msvcrt {
-	$flag .ld -lmsvcrt
+	#include <wchar.h>
+	#include <direct.h>
+	#include <io.h>
 }
 
 fn MultiByteToWideChar(codepage u32, flags u32, src &char, src_len int, dst &u16, dst_len int) int $foreign kernel32

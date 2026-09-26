@@ -130,7 +130,7 @@ fn (mut c Cat) stringify_expr(mut code_ast ast.AST, arg_id ast.ExprId, arg_scope
 			return ast_literal(mut code_ast, .string, w_fn_signature(base), pos)
 		}
 		if base is types.Rune || is_char || is_rune {
-			// `__rune_str` (alias to `u32`)
+			// `__utf8_encode_rune` (alias to `u32`)
 			u32_arg := ast_cast(mut code_ast, types.Type(types.primitive(.u32)), arg_id,
 				pos)
 			return ast_fn_call(mut code_ast, w.c_rune_str_fn, [u32_arg,

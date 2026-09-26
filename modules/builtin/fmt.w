@@ -140,7 +140,7 @@ fn __fmt_str_and_free(s string, width int, left bool, a mem.Allocator) string {
 
 // __fmt_char returns code point `c` as its UTF-8 string.
 fn __fmt_char(c u32, a mem.Allocator) string {
-	return __rune_str(c, a)
+	return __utf8_encode_rune(c, a)
 }
 
 // __fmt_pow10 returns `10` to the power of `n` as `f64`.

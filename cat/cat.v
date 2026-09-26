@@ -38,12 +38,14 @@ pub:
 @[params]
 pub struct CatConfig {
 pub:
-	wtrace           w.Trace
-	facts            &Facts
-	layout           target.DataLayout = target.host_64
-	runtime_backend  w.Backend
-	comptime_backend w.Backend
-	prod             bool
+	wtrace                w.Trace
+	facts                 &Facts
+	layout                target.DataLayout = target.host_64
+	runtime_backend       w.Backend
+	comptime_backend      w.Backend
+	prod                  bool
+	comptime_cc           string
+	comptime_exec_results &ComptimeExecResults = unsafe { nil } // `comptime_exec` results
 }
 
 const c_max_bake_fixpoint_passes = 4
@@ -74,6 +76,8 @@ mut:
 	runtime_backend           w.Backend
 	comptime_backend          w.Backend
 	prod                      bool
+	comptime_cc               string
+	comptime_exec_results     &ComptimeExecResults = unsafe { nil }
 	reachable                 map[string]bool            // key: decl `<scope_id>.<ident>` -> reachable from a root (reference tracking)
 	const_keys                map[string]bool            // key: decl `<scope_id>.<ident>` -> is a constant (reference tracking)
 	const_scopes              map[string]bool            // scope ids declaring at least one constant
@@ -171,14 +175,16 @@ fn (mut c Cat) merge_and_restore_key(src &Facts) ! {
 pub fn make(config CatConfig) Cat {
 	comptime_backend := config.comptime_backend
 	return Cat{
-		Infer:            Infer{
+		Infer:                 Infer{
 			facts: config.facts
 		}
-		wtrace:           config.wtrace
-		layout:           config.layout
-		runtime_backend:  config.runtime_backend
-		comptime_backend: comptime_backend
-		prod:             config.prod
+		wtrace:                config.wtrace
+		layout:                config.layout
+		runtime_backend:       config.runtime_backend
+		comptime_backend:      comptime_backend
+		prod:                  config.prod
+		comptime_cc:           config.comptime_cc
+		comptime_exec_results: config.comptime_exec_results
 	}
 }
 

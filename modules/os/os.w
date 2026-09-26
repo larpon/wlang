@@ -8,7 +8,9 @@ $c libc {
 
 crt :: $system_library 'msvcrt'
 $c crt {
-	$flag .ld -lmsvcrt
+	#include <wchar.h>
+	#include <direct.h>
+	#include <io.h>
 }
 
 // Get stdout, stderr constants, dynamically

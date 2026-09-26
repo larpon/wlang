@@ -1555,6 +1555,7 @@ fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId)
 		label:       '`\$if` condition'
 		name:        '<temporary \$if>'
 		result_type: types.Type(types.primitive(.bool))
+		pos:         code_ast.expr(cond).pos_bug()
 	)!
 	return value.text == 'true'
 }
@@ -1819,6 +1820,7 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 				}
 				result_type:  result_type
 				compile_hint: hint
+				pos:          expr.pos
 			)!
 			c.comptime_delete_expr(mut code_ast, expr.expr)
 
@@ -2024,6 +2026,7 @@ fn (mut c Cat) comptime_eval_block_to_literal(mut code_ast ast.AST, result_expr 
 			.module { w.c_module_fn_ident }
 		}
 		result_type: final_type
+		pos:         result_pos
 	)!
 	return comptime_literal_to_basic_lit(mut code_ast, prim, value.text, result_pos)!
 }
@@ -2591,12 +2594,14 @@ fn (mut c Cat) comptime_stmt_print(mut code_ast ast.AST, stmt ast.CompTimeStmt, 
 			inner_expr
 		}
 		if text := c.comptime_expr_text(mut code_ast, print_expr, stmt.pos) {
-			match ident {
-				.println { println(text) }
-				.print { print(text) }
-				.eprintln { eprintln(text) }
-				.eprint { eprint(text) }
-				else {}
+			if !c.comptime_exec_results.is_collecting() {
+				match ident {
+					.println { println(text) }
+					.print { print(text) }
+					.eprintln { eprintln(text) }
+					.eprint { eprint(text) }
+					else {}
+				}
 			}
 
 			// TODO: for `print` and `eprint` this is not desired

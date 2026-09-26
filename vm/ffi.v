@@ -17,11 +17,15 @@ const default_system_lib_paths = {
 	'libc':       [
 		$d('ffi_libc_path', '/usr/lib/libc.so.6'),
 		'${@VMODROOT}/libc.so',
+		'ucrtbase.dll',
+		'msvcrt.dll',
 	]
 	'libm':       [
 		$d('ffi_libm_path', '/usr/lib/libm.so'),
 		'/usr/lib/libm.so.6',
 		'${@VMODROOT}/libm.so',
+		'ucrtbase.dll',
+		'msvcrt.dll',
 	]
 	'libffi':     [
 		$d('ffi_libffi_path', '/usr/lib/libffi.so.8'),
@@ -243,9 +247,20 @@ Usually this is because the library could not be found. The following list of lo
 		}
 		dl_loader = new_entry.loader
 	}
-	ff_sym := dl_loader.get_sym(sym_name) or {
+	mut sym_err := ''
+	mut ff_sym := dl_loader.get_sym(sym_name) or {
+		sym_err = err.msg()
+		unsafe { nil }
+	}
+	$if windows {
+		if isnil(ff_sym) {
+			// the Windows C runtime exports the POSIX names with a leading `_` (`_write`)
+			ff_sym = dl_loader.get_sym('_${sym_name}') or { unsafe { nil } }
+		}
+	}
+	if isnil(ff_sym) && sym_err != '' {
 		diag := ffi_lib_debug_info(dl_loader.key, dl_loader.paths, sym_name)
-		return error('(${@FILE_LINE}) FFI loader could not resolve symbol "${sym_name}" from ${dl_loader.key}: ${err.msg()}.
+		return error('(${@FILE_LINE}) FFI loader could not resolve symbol "${sym_name}" from ${dl_loader.key}: ${sym_err}.
 The library opened, but the symbol was not exported or could not be resolved.
 --- DEBUG diagnostics ---
 ${diag}')

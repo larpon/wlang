@@ -7,11 +7,11 @@ pub alias rune = u32
 // str returns the UTF-8 encoding of the code point as a `string`.
 @[shadow]
 pub fn (c rune) str(a mem.Allocator) string {
-	return __rune_str(u32(c), a)
+	return __utf8_encode_rune(u32(c), a)
 }
 
-// __rune_str returns the UTF-8 encoding of code point `c` as a `string`.
-fn __rune_str(c u32, a mem.Allocator) string {
+// __utf8_encode_rune returns the UTF-8 encoding of code point `c` as a `string`.
+fn __utf8_encode_rune(c u32, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	n :: rune(c).length_in_bytes()
 	size :: n + 1

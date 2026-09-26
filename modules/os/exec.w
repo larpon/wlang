@@ -34,7 +34,7 @@ pub struct Result {
 pub fn system(cmd string, a mem.Allocator) int {
 	alloc :: __pick_allocator(a, context.@allocator)
 	// TODO: W strings should always be NULL terminated - double check why we ended up neededing this...
-	ccmd :: cmd.clone(alloc) // NUL terminated copy
+	ccmd :: $if @os.windows { __windows_shell_cmd(cmd, alloc) } $else { cmd.clone(alloc) } // NUL terminated copy
 	status := 0
 	$if @os.windows {
 		status = crt_system(&char(ccmd.str))
@@ -53,11 +53,23 @@ pub fn system(cmd string, a mem.Allocator) int {
 	}
 }
 
+// __windows_shell_cmd returns `cmd` prepared for `cmd.exe /c`, which strips the first and last `"` of a
+// command starting with one, so such a command gets an extra pair of quotes around it.
+fn __windows_shell_cmd(cmd string, alloc mem.Allocator) string {
+	if cmd.len > 1 && cmd.str[0] == `"` && cmd.str[1] != `"` {
+		return '"${cmd}"'@(alloc)
+	}
+	return cmd.clone(alloc)
+}
+
 // __vpopen starts `cmd` for reading and returns its C fd (`FILE *`), or `nil` on failure.
 fn __vpopen(cmd string, a mem.Allocator) &void {
 	$if @os.windows {
 		alloc :: __pick_allocator(a, context.@allocator)
-		return _wpopen(cmd.to_wide(allocator: a), 'rb'.to_wide(allocator: a))
+		wcmd :: __windows_shell_cmd(cmd, alloc)
+		f :: _wpopen(wcmd.to_wide(allocator: a), 'rb'.to_wide(allocator: a))
+		alloc.free(wcmd.str)
+		return f
 	} $else {
 		return c_popen(&char(cmd.str), c'r')
 	}

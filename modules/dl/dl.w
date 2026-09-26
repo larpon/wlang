@@ -2,24 +2,25 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import mem
 
-libc :: $system_library 'libc'
-$c libc {
+libdl :: $system_library 'libc'
+$c libdl {
 	#include <dlfcn.h>
 	$flag .ld -ldl
 }
 
 kernel32 :: $system_library 'kernel32'
 $c kernel32 {
+	#include <windows.h>
 	$flag .ld -lkernel32
 }
 
-fn c_dlopen(filename &char, flags int) &void $foreign libc 'dlopen'
+fn c_dlopen(filename &char, flags int) &void $foreign libdl 'dlopen'
 
-fn c_dlsym(handle &void, symbol &char) &void $foreign libc 'dlsym'
+fn c_dlsym(handle &void, symbol &char) &void $foreign libdl 'dlsym'
 
-fn c_dlclose(handle &void) int $foreign libc 'dlclose'
+fn c_dlclose(handle &void) int $foreign libdl 'dlclose'
 
-fn c_dlerror() &char $foreign libc 'dlerror'
+fn c_dlerror() &char $foreign libdl 'dlerror'
 
 fn c_load_library_w(filename &u16) &void $foreign kernel32 'LoadLibraryW'
 

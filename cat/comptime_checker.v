@@ -202,7 +202,8 @@ fn (mut c Cat) check_comptime_expr(mut code_ast ast.AST, expr ast.Expr) {
 // OPTIMIZE: this is probably a shit heuristic, `contains` scan is clumsy, consider caching a per-input flag.
 fn (c &Cat) is_input_from_builtin(input_id int) bool {
 	input := c.facts.get_input(input_id) or { return false }
-	return input.type == .file && input.source.contains('/modules/builtin/')
+	return input.type == .file && (input.source.contains('/modules/builtin/')
+		|| input.source.contains('\\modules\\builtin\\'))
 }
 
 // check_primitive_receiver checks that methods on a primitive type receiver

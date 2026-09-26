@@ -27,6 +27,7 @@ pub:
 	keep_dead_code   bool // `true` = disable CAT removal of unreachable declarations
 	prod             bool
 	comptime_backend ?w.Backend // backend that runs `$run`/`$if` comptime code (defaults to the target backend)
+	cc               string     // C compiler
 }
 
 // to_finalize_config returns a CAT finalize config mapped from fields on `config`.
@@ -88,6 +89,7 @@ pub fn compile(config Config) !(Closure, &Facts, &vm.Memory) {
 		wtrace:           wtrace
 		prod:             config.prod
 		comptime_backend: config.comptime_backend or { w.Backend.vm }
+		comptime_cc:      config.cc
 	)
 	defer {
 		acat.free()
@@ -196,17 +198,34 @@ pub fn compile(config Config) !(Closure, &Facts, &vm.Memory) {
 
 // transpile_c transpiles the W input via lex -> parse -> CAT finalize -> AST -> C gen / emit C99.
 pub fn transpile_c(config Config) !cgen.CResult {
+	target_os := config.defines[w.c_target_os_define] or { '' }
+	if !cgen.is_cross_os(target_os) {
+		return transpile_c_pass(config, unsafe { nil })
+	}
+	// NOTE: compile time code runs on host system. So currently the host OS executes instead of target OS... Not sure this can really be different?
+	mut exec_results := &cat.ComptimeExecResults{}
+	mut host_defines := config.defines.clone()
+	host_defines.delete(w.c_target_os_define)
+	transpile_c_pass(Config{ ...config, defines: host_defines, cc: '' }, exec_results) or {}
+	exec_results.start_reuse()
+	return transpile_c_pass(Config{ ...config, cc: '' }, exec_results)
+}
+
+// transpile_c_pass transpiles `config.input` to C, `record` records or replays compile time results if set.
+fn transpile_c_pass(config Config, exec_results &cat.ComptimeExecResults) !cgen.CResult {
 	wtrace := w.make_trace(.compile_time, 1)
 	mut facts := Facts.new()
 	defer { unsafe { facts.free() } }
 	facts.defines = config.defines.clone()
-	// The C backend links against libs directly and never use the V GC shim symbols.
+
 	mut acat := cat.make(
-		facts:            facts
-		wtrace:           wtrace
-		runtime_backend:  .c
-		prod:             config.prod
-		comptime_backend: config.comptime_backend or { w.Backend.c }
+		facts:                 facts
+		wtrace:                wtrace
+		runtime_backend:       .c
+		prod:                  config.prod
+		comptime_backend:      config.comptime_backend or { w.Backend.c }
+		comptime_cc:           config.cc
+		comptime_exec_results: exec_results
 	)
 	defer {
 		acat.free()

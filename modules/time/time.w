@@ -28,12 +28,17 @@ fn c_errno_location() &int $foreign libc '__errno_location'
 
 fn c_errno_bsd() &int $foreign libc '__error'
 
+fn c_errno_windows() &int $foreign libc '_errno'
+
 // errno returns the calling thread's C `errno`.
 fn errno() int {
 	$if @os.macos || @os.freebsd || @os.openbsd {
 		return c_errno_bsd()[0]
+	} $else $if @os.windows {
+		return c_errno_windows()[0]
+	} $else {
+		return c_errno_location()[0]
 	}
-	return c_errno_location()[0]
 }
 
 // c_clock_monotonic is the `CLOCK_MONOTONIC` id (`1` on Linux, `6` on macOS).

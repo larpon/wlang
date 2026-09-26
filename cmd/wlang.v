@@ -452,6 +452,7 @@ fn build_c(input w.Input, config CConfig) !string {
 		defines:          defs
 		parallel:         !config.no_parallel
 		prod:             config.prod
+		cc:               config.cc
 		comptime_backend: config.comptime_backend
 		vm_config:        vm.Config{
 			enable_backtrace: config.backtrace
@@ -526,6 +527,7 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 			defines:          c_defines
 			parallel:         !config.no_parallel
 			prod:             config.prod
+			cc:               config.cc
 			comptime_backend: config.comptime_backend
 			vm_config:        vm.Config{
 				enable_backtrace: config.backtrace

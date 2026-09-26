@@ -260,7 +260,7 @@ pub fn (n i64) hex(a mem.Allocator) string {
 
 // str returns `char` as text, like `char` string interpolation.
 pub fn (c char) str(a mem.Allocator) string {
-	return __rune_str(u32(c), a)
+	return __utf8_encode_rune(u32(c), a)
 }
 
 // hex returns `char` as `string`.

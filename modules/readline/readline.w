@@ -91,23 +91,29 @@ enum Action {
 // Please note that `enable_raw_mode` catches the `SIGUSER` (CTRL + C) signal.
 // For a method that does please see `enable_raw_mode_nosig`.
 pub fn (r &Readline) enable_raw_mode() {
-	if termios.tcgetattr(0, &r.orig_termios) != 0 {
+	$if @os.windows {
+		// the Windows console has no termios raw mode
 		r.is_tty = false
 		r.is_raw = false
-		return
+	} $else {
+		if termios.tcgetattr(0, &r.orig_termios) != 0 {
+			r.is_tty = false
+			r.is_raw = false
+			return
+		}
+		raw := r.orig_termios
+		// println('> r.orig_termios: ${r.orig_termios}')
+		// println('>            raw: ${raw}')
+		raw.c_iflag = raw.c_iflag & termios.invert(termios.c_brkint | termios.c_icrnl | termios.c_inpck | termios.c_istrip | termios.c_ixon)
+		raw.c_cflag = raw.c_cflag | termios.flag(termios.c_cs8)
+		raw.c_lflag = raw.c_lflag & termios.invert(termios.c_echo | termios.c_icanon | termios.c_iexten | termios.c_isig)
+		raw.c_cc[termios.c_vmin] = u8(1)
+		raw.c_cc[termios.c_vtime] = u8(0)
+		termios.tcsetattr(0, termios.c_tcsadrain, &raw)
+		// println('>   after    raw: ${raw}')
+		r.is_raw = true
+		r.is_tty = true
 	}
-	raw := r.orig_termios
-	// println('> r.orig_termios: ${r.orig_termios}')
-	// println('>            raw: ${raw}')
-	raw.c_iflag = raw.c_iflag & termios.invert(termios.c_brkint | termios.c_icrnl | termios.c_inpck | termios.c_istrip | termios.c_ixon)
-	raw.c_cflag = raw.c_cflag | termios.flag(termios.c_cs8)
-	raw.c_lflag = raw.c_lflag & termios.invert(termios.c_echo | termios.c_icanon | termios.c_iexten | termios.c_isig)
-	raw.c_cc[termios.c_vmin] = u8(1)
-	raw.c_cc[termios.c_vtime] = u8(0)
-	termios.tcsetattr(0, termios.c_tcsadrain, &raw)
-	// println('>   after    raw: ${raw}')
-	r.is_raw = true
-	r.is_tty = true
 }
 
 // enable_raw_mode_nosig enables the raw mode of the terminal.
@@ -115,28 +121,37 @@ pub fn (r &Readline) enable_raw_mode() {
 // Please note that `enable_raw_mode_nosig` does not catch the `SIGUSER` (CTRL + C) signal
 // as opposed to `enable_raw_mode`.
 pub fn (r &Readline) enable_raw_mode_nosig() {
-	if termios.tcgetattr(0, &r.orig_termios) != 0 {
+	$if @os.windows {
 		r.is_tty = false
 		r.is_raw = false
-		return
+	} $else {
+		if termios.tcgetattr(0, &r.orig_termios) != 0 {
+			r.is_tty = false
+			r.is_raw = false
+			return
+		}
+		raw := r.orig_termios
+		raw.c_iflag = raw.c_iflag & termios.invert(termios.c_brkint | termios.c_icrnl | termios.c_inpck | termios.c_istrip | termios.c_ixon)
+		raw.c_cflag = raw.c_cflag | termios.flag(termios.c_cs8)
+		raw.c_lflag = raw.c_lflag & termios.invert(termios.c_echo | termios.c_icanon | termios.c_iexten)
+		raw.c_cc[termios.c_vmin] = u8(1)
+		raw.c_cc[termios.c_vtime] = u8(0)
+		termios.tcsetattr(0, termios.c_tcsadrain, &raw)
+		r.is_raw = true
+		r.is_tty = true
 	}
-	raw := r.orig_termios
-	raw.c_iflag = raw.c_iflag & termios.invert(termios.c_brkint | termios.c_icrnl | termios.c_inpck | termios.c_istrip | termios.c_ixon)
-	raw.c_cflag = raw.c_cflag | termios.flag(termios.c_cs8)
-	raw.c_lflag = raw.c_lflag & termios.invert(termios.c_echo | termios.c_icanon | termios.c_iexten)
-	raw.c_cc[termios.c_vmin] = u8(1)
-	raw.c_cc[termios.c_vtime] = u8(0)
-	termios.tcsetattr(0, termios.c_tcsadrain, &raw)
-	r.is_raw = true
-	r.is_tty = true
 }
 
 // disable_raw_mode disables the raw mode of the terminal.
 // For a description of raw mode please see the `enable_raw_mode` method.
 pub fn (r &Readline) disable_raw_mode() {
-	if r.is_raw {
-		termios.tcsetattr(0, termios.c_tcsadrain, &r.orig_termios)
+	$if @os.windows {
 		r.is_raw = false
+	} $else {
+		if r.is_raw {
+			termios.tcsetattr(0, termios.c_tcsadrain, &r.orig_termios)
+			r.is_raw = false
+		}
 	}
 }
 
@@ -165,6 +180,24 @@ pub fn (r &Readline) read_line_utf8(prompt string) ![]rune {
 		r.previous_lines << []rune{@allocator: al}
 	} else {
 		r.previous_lines[0] = []rune{@allocator: al}
+	}
+	$if @os.windows {
+		// no raw mode
+		print(r.prompt)
+		c_fflush(os.stdout())
+		for {
+			c := r.read_char() or { break }
+			if c == `\n` {
+				break
+			}
+			if c != `\r` {
+				r.current << rune(c)
+			}
+		}
+		if r.current.len == 0 {
+			return error('empty line')
+		}
+		return r.current
 	}
 	if !r.is_raw {
 		r.enable_raw_mode()
@@ -380,9 +413,13 @@ fn (r &Readline) execute(a Action, c int) bool {
 
 // get_screen_columns returns the number of columns (`width`) in the terminal.
 fn get_screen_columns() int {
-	ws := Winsize{}
-	cols := if termios.ioctl(1, termios.c_tiocgwinsz, &ws) == -1 { 80 } else { int(ws.ws_col) }
-	return cols
+	$if @os.windows {
+		return 80
+	} $else {
+		ws := Winsize{}
+		cols := if termios.ioctl(1, termios.c_tiocgwinsz, &ws) == -1 { 80 } else { int(ws.ws_col) }
+		return cols
+	}
 }
 
 // shift_cursor warps the cursor to `xpos` with `yoffset`.
@@ -735,18 +772,22 @@ fn (r &Readline) completion_clear() {
 
 // suspend sends the `SIGSTOP` signal to the terminal.
 fn (r &Readline) suspend() {
-	vchild := os.getenv('VCHILD', r.allocator) or { '' }
-	is_standalone := vchild != 'true'
-	r.disable_raw_mode()
-	if !is_standalone {
-		// We have to SIGSTOP the parent v process
-		ppid := c_getppid()
-		c_kill(ppid, c_sigstop)
-	}
-	c_raise(c_sigstop)
-	r.enable_raw_mode()
-	r.refresh_line()
-	if r.is_tty {
+	$if @os.windows {
+		return
+	} $else {
+		wchild := os.getenv('WCHILD', r.allocator) or { '' } // TODO: should W also do this?
+		is_standalone := wchild != 'true'
+		r.disable_raw_mode()
+		if !is_standalone {
+			// We have to SIGSTOP the parent wlang process
+			ppid := c_getppid()
+			c_kill(ppid, c_sigstop)
+		}
+		c_raise(c_sigstop)
+		r.enable_raw_mode()
 		r.refresh_line()
+		if r.is_tty {
+			r.refresh_line()
+		}
 	}
 }

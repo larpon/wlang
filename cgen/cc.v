@@ -55,7 +55,8 @@ pub fn build(res CResult, config BuildConfig) !string {
 	work := os.join_path(os.temp_dir(), 'w-cgen')
 	os.mkdir_all(work) or {}
 
-	exe_ext := if config.target_os == 'windows' { '.exe' } else { '' }
+	target_os := if config.target_os == '' { os.user_os() } else { config.target_os }
+	exe_ext := if target_os == 'windows' { '.exe' } else { '' }
 	final_bin := os.join_path(work, config.base + exe_ext)
 	if config.reuse && os.exists(final_bin) {
 		return final_bin
@@ -75,7 +76,7 @@ pub fn build(res CResult, config BuildConfig) !string {
 	cmd << config.cflags
 	for f in res.ldflags {
 		// Windows C runtime is always linked, no `libc` to link
-		if config.target_os == 'windows' && f == '-lc' {
+		if target_os == 'windows' && f == '-lc' {
 			continue
 		}
 		cmd << f

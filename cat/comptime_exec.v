@@ -12,9 +12,26 @@ import w.bytecode as bc
 import w.cgen
 import w.facts as _ { ScopeKey }
 
-struct ComptimeValue {
+pub struct ComptimeValue {
 	text  string   // literal value
 	elems []string // for fixed-size array results
+}
+
+@[heap]
+pub struct ComptimeExecResults {
+mut:
+	reuse  bool
+	values map[string]ComptimeValue // key: `comptime_exec_key`
+	seen   map[string]int
+}
+
+pub fn (mut r ComptimeExecResults) start_reuse() {
+	r.reuse = true
+	r.seen.clear()
+}
+
+fn (r &ComptimeExecResults) is_collecting() bool {
+	return r != unsafe { nil } && !r.reuse
 }
 
 @[params]
@@ -23,6 +40,7 @@ struct ComptimeExecConfig {
 	name         string // name of the temporary function/closure
 	result_type  types.Type
 	compile_hint string // appended to compilation failure errors
+	pos          w.Pos
 }
 
 const c_comptime_c_unsupported = 420
@@ -30,6 +48,36 @@ const c_comptime_c_unsupported = 420
 // comptime_exec compile and executes `code_ast` with the comptime backend, and return the result.
 // NOTE: Currently the C comptime backend *compile* failures will silently fall back to the VM comptime backend.
 fn (mut c Cat) comptime_exec(mut code_ast ast.AST, config ComptimeExecConfig) !ComptimeValue {
+	if c.comptime_exec_results == unsafe { nil } {
+		return c.comptime_exec_backend(mut code_ast, config)!
+	}
+	key := c.comptime_exec_key(config)
+	if c.comptime_exec_results.reuse {
+		if value := c.comptime_exec_results.values[key] {
+			return value
+		}
+		return c.comptime_exec_backend(mut code_ast, config)!
+	}
+	value := c.comptime_exec_backend(mut code_ast, config)!
+	c.comptime_exec_results.values[key] = value
+	return value
+}
+
+// comptime_exec_key returns the `ComptimeExecResults` key of `config`.
+fn (mut c Cat) comptime_exec_key(config ComptimeExecConfig) string {
+	file := if input := c.facts.get_input(config.pos.input_id) {
+		if input.type == .file { input.source } else { '<memory>' }
+	} else {
+		''
+	}
+	at := '${config.label} ${config.name} ${file}:${config.pos.line}:${config.pos.col}'
+	n := c.comptime_exec_results.seen[at]
+	c.comptime_exec_results.seen[at] = n + 1
+	return '${at}#${n}'
+}
+
+// comptime_exec_backend compiles and executes `code_ast` with the comptime backend, and returns the result.
+fn (mut c Cat) comptime_exec_backend(mut code_ast ast.AST, config ComptimeExecConfig) !ComptimeValue {
 	if c.comptime_backend == .c {
 		if c.comptime_needs_cmp(code_ast) {
 			$if trace_comptime ? {
@@ -125,7 +173,7 @@ fn (mut c Cat) comptime_exec_c(mut code_ast ast.AST, config ComptimeExecConfig) 
 	)
 	// Reuse binary if C source is the same...
 	base := 'w_comptime_${fnv1a.sum64_string(res.source).hex()}'
-	bin_path := cgen.build(res, base: base, reuse: true) or {
+	bin_path := cgen.build(res, base: base, reuse: true, cc: c.comptime_cc) or {
 		return error_with_code('(${@FILE_LINE}) comptime (${config.label}) compilation failed: ${err.msg()}${config.compile_hint}',
 			c_comptime_c_unsupported)
 	}

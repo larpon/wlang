@@ -77,7 +77,7 @@ pub const c_builtin_none_ident = 'none'
 
 pub const c_str_method = 'str' // the magic (`x.str(...)`)
 
-pub const c_rune_str_fn = '__rune_str' // builtin for converting `rune`/`char` to UTF-8 `string`
+pub const c_rune_str_fn = '__utf8_encode_rune' // builtin for converting `rune`/`char` to UTF-8 `string`
 
 pub const c_str_join_fn = '__str_join' // internal string join used for desugaring
 pub const c_str_join_and_free_fn = '__str_join_and_free' // internal string join that free CAT temporary / generated parts

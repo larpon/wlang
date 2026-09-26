@@ -14,11 +14,14 @@ $c libc {
 
 crt :: $system_library 'msvcrt'
 $c crt {
-	$flag .ld -lmsvcrt
+	#include <wchar.h>
+	#include <direct.h>
+	#include <io.h>
 }
 
 kernel32 :: $system_library 'kernel32'
 $c kernel32 {
+	#include <windows.h>
 	$flag .ld -lkernel32
 }
 
