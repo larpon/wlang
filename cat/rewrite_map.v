@@ -549,6 +549,9 @@ fn (mut c Cat) normalize_map_index_base(mut code_ast ast.AST, mut stmts []ast.St
 	tmp := '__mbase_${c.rewrite.desugar_counter}'
 	c.rewrite.desugar_counter++
 	stmts << ast_decl(mut code_ast, tmp, idx.left, scope_id, idx.pos)
+	if base is ast.MemberExpr {
+		c.rewrite.map_base_sources['${scope_id}.${tmp}'] = idx.left
+	}
 	c.upsert_var(scope_id, tmp, types.Type(types.Map{
 		key_type:   c.map_concrete(mtype.key_type, key)
 		value_type: c.map_concrete(mtype.value_type, key)

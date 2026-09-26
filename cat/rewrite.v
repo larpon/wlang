@@ -747,7 +747,8 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 								}
 								recv_ident := '${c_tmp_arr_recv_prefix}${c.rewrite.desugar_counter}'
 								c.rewrite.desugar_counter++
-								new_body << ast_decl(mut code_ast, recv_ident, expr.left,
+								recv_src := code_ast.copy_expr_from(&code_ast, expr.left)
+								new_body << ast_decl(mut code_ast, recv_ident, recv_src,
 									scope_id, pos)
 								c.upsert_var(scope_id, recv_ident, resolved) or {
 									c.error_type(mut code_ast, err.msg(), pos: pos)
@@ -3098,6 +3099,13 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 
 	if elem := map_elem {
 		post << c.make_map_elem_writeback_stmt(mut code_ast, elem, map_elem_ident, stmt_pos)
+		// element in `__mbase`, get copy back
+		if base_src := c.rewrite.map_base_sources['${elem.scope_id}.${elem.map_ident}'] {
+			wb_left := code_ast.copy_expr_from(&code_ast, base_src)
+			wb_rhs := ast_ident(mut code_ast, elem.map_ident, elem.scope_id, stmt_pos)
+			post << ast_expr_stmt(mut code_ast, ast_assign(mut code_ast, wb_left, wb_rhs,
+				stmt_pos), stmt_pos)
+		}
 		return
 	}
 
