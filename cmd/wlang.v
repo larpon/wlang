@@ -62,6 +62,7 @@ struct Options {
 	cc               string   // `--cc=gcc` or `--cc="zig cc"`
 	cflags           []string // `--cflags=-I/opt/include` (repeatable)
 	ldflags          []string // `--ldflags=-lm` (repeatable)
+	os               string   // `--os=windows` target OS for `-o` builds (defines `@os.windows`)
 	comptime_backend string
 	prod             bool
 	version          bool @[short: v]
@@ -139,6 +140,17 @@ fn main() {
 		exit(exit_code_cli_usage_error)
 	}
 	mut defines := parse_defines(opt.define)
+	if opt.os != '' {
+		if opt.os !in cgen.target_oses {
+			eprintln('unknown --os "${opt.os}" (use one of ${cgen.target_oses[..].join(', ')})')
+			exit(exit_code_cli_usage_error)
+		}
+		if cgen.is_cross_os(opt.os) && (is_run || opt.output == '' || opt.output.ends_with('.wbc')) {
+			eprintln('--os ${opt.os} only builds executables or C source with -o, running them is not supported')
+			exit(exit_code_cli_usage_error)
+		}
+		defines[w.c_target_os_define] = opt.os
+	}
 	if opt.load_bc != '' {
 		if opt.paths.len > 0 {
 			eprintln('--load-bc does not accept a source path (got: ${opt.paths.join(', ')})')
@@ -451,11 +463,12 @@ fn build_c(input w.Input, config CConfig) !string {
 		'w_program'
 	}
 	return cgen.build(res,
-		base:    base
-		cc:      config.cc
-		cflags:  config.cflags
-		ldflags: config.ldflags
-		prod:    config.prod
+		base:      base
+		cc:        config.cc
+		cflags:    config.cflags
+		ldflags:   config.ldflags
+		prod:      config.prod
+		target_os: config.defines[w.c_target_os_define] or { '' }
 	)
 }
 

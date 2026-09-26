@@ -13,6 +13,7 @@ pub const c_main_fn_scope = 'global.main'
 pub const c_main_fn_scope_id = 'global.main.main'
 pub const c_ignore_ident = '_'
 pub const c_arguments_fn_ident = 'arguments' // builtin fn returning the program's CLI args
+pub const c_target_os_define = '__w_os' // `-d` key containing value of `--os=<target>`
 pub const c_deferred_struct_type_ident = '<deferred>' // `UnionOrStructInitExpr.type_ident` placeholder
 pub const c_builtin_ierror_ident = 'IError' // builtin error struct type for `err` in `or { }` blocks
 pub const c_builtin_error_ident = 'error' // builtin `error(msg, code: n)`

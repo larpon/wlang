@@ -6,16 +6,19 @@ import os
 
 const c_compilers = ['tcc', 'cc']
 
+pub const target_oses = ['linux', 'windows', 'macos', 'freebsd', 'openbsd', 'android']!
+
 // BuildConfig configures the C compile of a transpiled `CResult`.
 @[params]
 pub struct BuildConfig {
 pub:
-	base    string = 'w_program' // (base) name of the used `*.c` file and binary
-	cc      string   // explicitly set C compiler (`gcc`, `zig cc` ...)
-	cflags  []string // C compiler flags
-	ldflags []string // linker flags
-	reuse   bool
-	prod    bool
+	base      string = 'w_program' // (base) name of the used `*.c` file and binary
+	cc        string   // explicitly set C compiler (`gcc`, `zig cc` ...)
+	cflags    []string // C compiler flags
+	ldflags   []string // linker flags
+	reuse     bool
+	prod      bool
+	target_os string // `--os=<target_os>`, empty for host compiles
 }
 
 // prod_cflags returns the optimization flags a `--prod` build pass to `cc_exe` C compiler.
@@ -52,14 +55,15 @@ pub fn build(res CResult, config BuildConfig) !string {
 	work := os.join_path(os.temp_dir(), 'w-cgen')
 	os.mkdir_all(work) or {}
 
-	final_bin := os.join_path(work, config.base)
+	exe_ext := if config.target_os == 'windows' { '.exe' } else { '' }
+	final_bin := os.join_path(work, config.base + exe_ext)
 	if config.reuse && os.exists(final_bin) {
 		return final_bin
 	}
 	// NOTE: use PID to avoid any parallel access issues
 	pid := os.getpid().str()
 	c_path := os.join_path(work, '${config.base}_${pid}.c')
-	bin_path := os.join_path(work, '${config.base}_${pid}')
+	bin_path := os.join_path(work, '${config.base}_${pid}${exe_ext}')
 	os.write_file(c_path, res.source)!
 	mut cmd := cc_command(config.cc)!
 	cc_exe := cmd[0]
@@ -69,7 +73,13 @@ pub fn build(res CResult, config BuildConfig) !string {
 	}
 	cmd << res.cflags
 	cmd << config.cflags
-	cmd << res.ldflags
+	for f in res.ldflags {
+		// Windows C runtime is always linked, no `libc` to link
+		if config.target_os == 'windows' && f == '-lc' {
+			continue
+		}
+		cmd << f
+	}
 	cmd << config.ldflags
 	comp := os.execute(cmd.join(' '))
 	if comp.exit_code != 0 {
@@ -82,4 +92,9 @@ pub fn build(res CResult, config BuildConfig) !string {
 		return final_bin
 	}
 	return bin_path
+}
+
+// is_cross_os returns `true` if `target_os` is set and differs from the OS this compiler runs on.
+pub fn is_cross_os(target_os string) bool {
+	return target_os != '' && target_os != os.user_os()
 }

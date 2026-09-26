@@ -170,6 +170,24 @@ pub fn getuid() int {
 	}
 }
 
+// user_os returns the name of the OS this program is built for (`linux`, `windows`, ...), or `unknown`.
+pub fn user_os() string {
+	$if @os.linux {
+		return 'linux'
+	} $else $if @os.windows {
+		return 'windows'
+	} $else $if @os.macos {
+		return 'macos'
+	} $else $if @os.freebsd {
+		return 'freebsd'
+	} $else $if @os.openbsd {
+		return 'openbsd'
+	} $else $if @os.android {
+		return 'android'
+	}
+	return 'unknown'
+}
+
 // getpid returns the OS process ID of the process where this function is called in.
 pub fn getpid() int {
 	$if @os.windows {

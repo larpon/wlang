@@ -1161,20 +1161,24 @@ fn (mut c Cat) comptime_const_expr_at(mut code_ast ast.AST, e ast.CompTimeConstE
 	lit := match e.namespace {
 		'os' {
 			mut is_true := false
-			$if linux {
-				is_true = e.ident == 'linux'
-			} $else $if windows {
-				is_true = e.ident == 'windows'
-			} $else $if macos {
-				is_true = e.ident == 'macos'
-			} $else $if freebsd {
-				is_true = e.ident == 'freebsd'
-			} $else $if openbsd {
-				is_true = e.ident == 'openbsd'
-			} $else $if android {
-				is_true = e.ident == 'android'
-			} $else {
-				is_true = e.ident == 'unknown'
+			if target_os := facts.defines[w.c_target_os_define] {
+				is_true = e.ident == target_os
+			} else {
+				$if linux {
+					is_true = e.ident == 'linux'
+				} $else $if windows {
+					is_true = e.ident == 'windows'
+				} $else $if macos {
+					is_true = e.ident == 'macos'
+				} $else $if freebsd {
+					is_true = e.ident == 'freebsd'
+				} $else $if openbsd {
+					is_true = e.ident == 'openbsd'
+				} $else $if android {
+					is_true = e.ident == 'android'
+				} $else {
+					is_true = e.ident == 'unknown'
+				}
 			}
 			ast.Expr(ast.BasicLitExpr{
 				pos:   e.pos
