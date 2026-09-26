@@ -2946,15 +2946,6 @@ fn (c &Cat) is_assignable_expr(code_ast &ast.AST, key ScopeKey, id ast.ExprId) b
 	}
 }
 
-// is_builtin_array_or_map_method returns `true` for a builtin `array`/`map` method name
-// (the ones with their own desugar / receiver handling).
-fn is_builtin_array_or_map_method(name string) bool {
-	return name in [w.c_builtin_array_method_push, w.c_builtin_array_method_set,
-		w.c_builtin_array_method_pop, w.c_builtin_array_method_clear, w.c_builtin_array_method_clone,
-		w.c_builtin_array_method_insert, w.c_builtin_array_method_delete, w.c_builtin_array_method_free,
-		w.c_builtin_array_method_ensure_cap]!
-}
-
 // rewrite_method_call rewrites a single method call receiver to match the first-param `refs()`.
 // See also: `rewrite_method_receivers`
 fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, expr ast.CallExpr, callee ast.MemberExpr, stmt_scope_id string, stmt_pos w.Pos, mut pre []ast.StmtId, mut post []ast.StmtId) {
@@ -2992,7 +2983,7 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 		recv_collection := c.facts.resolve_type(recv_type, key, alias: true, ptr: false)
 		is_builtin_collection_method :=
 			(recv_collection is types.Array || recv_collection is types.Map)
-			&& is_builtin_array_or_map_method(callee.ident)
+			&& w.is_builtin_array_or_map_method(callee.ident)
 		if arg0 is ast.MemberExpr && recv_path != none && param_refs > recv_refs && recv_refs == 0
 			&& !is_builtin_collection_method {
 			working_arg0_id = arg0_id

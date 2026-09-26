@@ -68,22 +68,11 @@ pub enum MemberKind {
 
 pub const c_builtin_any_ident = BuiltinComplexType.any.ident()
 pub const c_builtin_context_ident = BuiltinComplexType.context.ident()
-pub const c_builtin_array_ident = BuiltinComplexType.array.ident()
 pub const c_builtin_string_ident = BuiltinComplexType.string.ident()
 pub const c_builtin_rune_ident = BuiltinComplexType.rune.ident()
 pub const c_builtin_void_ident = BuiltinComplexType.void.ident()
 pub const c_builtin_nil_ident = 'nil'
 pub const c_builtin_none_ident = 'none'
-
-pub const c_builtin_array_method_push = '__push'
-pub const c_builtin_array_method_set = '__set'
-pub const c_builtin_array_method_pop = 'pop'
-pub const c_builtin_array_method_clear = 'clear'
-pub const c_builtin_array_method_clone = 'clone'
-pub const c_builtin_array_method_insert = 'insert'
-pub const c_builtin_array_method_delete = 'delete'
-pub const c_builtin_array_method_free = 'free'
-pub const c_builtin_array_method_ensure_cap = 'ensure_cap'
 
 pub const c_str_method = 'str' // the magic (`x.str(...)`)
 
@@ -173,11 +162,22 @@ pub fn mem_op_from_ident(ident string) MemOp {
 	}
 }
 
-pub const c_builtin_array_exists_fn = '__array_exists' // `x in <dynamic array>`
-
+// NOTE: if adding new methods also add to is_builtin_array_or_map_method
+pub const c_builtin_array_ident = BuiltinComplexType.array.ident()
 pub const c_builtin_array_new_fn = '__new_array'
 pub const c_builtin_array_new_init_fn = '__new_array_init'
 pub const c_builtin_array_new_init_alloc_fn = '__new_array_init_alloc'
+pub const c_builtin_array_method_push = '__push'
+pub const c_builtin_array_method_set = '__set'
+pub const c_builtin_array_method_pop = 'pop'
+pub const c_builtin_array_method_clear = 'clear'
+pub const c_builtin_array_method_clone = 'clone'
+pub const c_builtin_array_method_insert = 'insert'
+pub const c_builtin_array_method_delete = 'delete'
+pub const c_builtin_array_method_delete_many = 'delete_many'
+pub const c_builtin_array_method_free = 'free'
+pub const c_builtin_array_method_ensure_cap = 'ensure_cap'
+pub const c_builtin_array_exists_fn = '__array_exists' // `x in <dynamic array>`
 
 pub const c_array_init_key = 'init'
 pub const c_array_cap_field = 'cap'
@@ -186,7 +186,7 @@ pub const c_array_data_field = 'data'
 pub const c_array_elem_size_field = 'elem_size'
 pub const c_array_elem_type_field = 'elem_type'
 
-// `struct map` (see "builtin/map.w") functions the CAT desugars (`cat/rewrite_map.v`)
+// NOTE: if adding new methods also add to is_builtin_array_or_map_method
 pub const c_builtin_map_ident = BuiltinComplexType.map.ident()
 pub const c_builtin_map_new_fn = '__new_map'
 pub const c_builtin_map_new_alloc_fn = '__new_map_alloc'
@@ -202,6 +202,16 @@ pub const c_builtin_map_kv_value_fn = '__map_kv_value' // `for k, v in m` value
 pub const c_map_method_delete = 'delete' // `m.delete(<key>)`
 pub const c_map_method_free = 'free' // `m.free()`
 pub const c_map_method_clone = 'clone' // `m.clone()`
+
+// is_builtin_array_or_map_method returns `true` for a builtin `array`/`map` method name
+// NOTE: only ones with own desugar / receiver handling
+pub fn is_builtin_array_or_map_method(name string) bool {
+	return name in [c_builtin_array_method_push, c_builtin_array_method_set,
+		c_builtin_array_method_pop, c_builtin_array_method_clear, c_builtin_array_method_clone,
+		c_builtin_array_method_insert, c_builtin_array_method_delete,
+		c_builtin_array_method_delete_many, c_builtin_array_method_free,
+		c_builtin_array_method_ensure_cap]!
+}
 
 // `key_kind` tag values passed to `__new_map` (see "builtin/map.w").
 pub const c_map_key_kind_int = 0
