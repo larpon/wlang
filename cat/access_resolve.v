@@ -1260,7 +1260,9 @@ fn (mut c Cat) collect_const_keys(code_ast &ast.AST) {
 		stmt := code_ast.stmt(stmt_id)
 		if stmt is ast.DeclStmt {
 			value := code_ast.expr(stmt.value)
-			if value is ast.BasicLitExpr || value is ast.ArrayInitExpr {
+			module_call := value is ast.CallExpr && code_ast.type == .module
+				&& stmt.hints.has(.const)
+			if value is ast.BasicLitExpr || value is ast.ArrayInitExpr || module_call {
 				c.const_keys['${stmt.scope_id}.${stmt.ident}'] = true
 				c.const_scopes[stmt.scope_id] = true
 			}

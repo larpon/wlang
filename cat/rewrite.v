@@ -1420,31 +1420,39 @@ fn (mut c Cat) make_array_field_init_stmts(mut code_ast ast.AST, arr_ident strin
 	size_arg := c.make_type_size_expr(mut code_ast, elem_type, native_size, pos)
 	etype_arg := ast_literal(mut code_ast, .integer, '${native_elem_type}', pos)
 
-	// `__init := <init or Type-default>; ... &__init` is the init value passed by pointer
-	init_value := if expr.init != ast.c_nothing {
-		expr.init
+	mut init_ptr := ast.c_nothing
+	if expr.len == ast.c_nothing && expr.init == ast.c_nothing {
+		// without `len` nothing is filled, so no fill value is built
+		init_ptr = code_ast.make_expr(ast.NilExpr{
+			pos: pos
+		})
 	} else {
-		c.make_type_default_expr(mut code_ast, elem_type, scope_id)
-	}
-	// Desugar any array literals nested in the fill value (e.g. `[][]int{...}` or struct array fields)
-	stmts << c.extract_array_inits_from_expr(mut code_ast, init_value, scope_id, elem_size)
-	init_tmp := '${c_tmp_arr_init_prefix}${c.rewrite.desugar_counter}'
-	c.rewrite.desugar_counter++
-	// Type hints the temp so ref element defaults (`nil`) get a type (`__init :&T: nil`)
-	stmts << code_ast.make_stmt(ast.DeclStmt{
-		pos:       pos
-		ident:     init_tmp
-		scope_id:  scope_id
-		value:     init_value
-		type_hint: elem_type
-	})
-	if !elem_type.has_deferred() {
-		c.upsert_var(scope_id, init_tmp, elem_type) or {
-			c.error_type(mut code_ast, err.msg(), pos: pos)
+		// `__init := <init or Type-default>; ... &__init` is the init value passed by pointer
+		init_value := if expr.init != ast.c_nothing {
+			expr.init
+		} else {
+			c.make_type_default_expr(mut code_ast, elem_type, scope_id)
 		}
+		// Desugar any array literals nested in the fill value (e.g. `[][]int{...}` or struct array fields)
+		stmts << c.extract_array_inits_from_expr(mut code_ast, init_value, scope_id, elem_size)
+		init_tmp := '${c_tmp_arr_init_prefix}${c.rewrite.desugar_counter}'
+		c.rewrite.desugar_counter++
+		// Type hints the temp so ref element defaults (`nil`) get a type (`__init :&T: nil`)
+		stmts << code_ast.make_stmt(ast.DeclStmt{
+			pos:       pos
+			ident:     init_tmp
+			scope_id:  scope_id
+			value:     init_value
+			type_hint: elem_type
+		})
+		if !elem_type.has_deferred() {
+			c.upsert_var(scope_id, init_tmp, elem_type) or {
+				c.error_type(mut code_ast, err.msg(), pos: pos)
+			}
+		}
+		init_ptr = ast_addr_of(mut code_ast, ast_ident(mut code_ast, init_tmp, scope_id,
+			pos), pos)
 	}
-	init_ptr := ast_addr_of(mut code_ast, ast_ident(mut code_ast, init_tmp, scope_id,
-		pos), pos)
 
 	mut call_args := [len_arg, cap_arg, size_arg, etype_arg, init_ptr]
 	fn_name := if expr.allocator != ast.c_nothing {

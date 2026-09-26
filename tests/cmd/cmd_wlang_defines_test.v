@@ -307,6 +307,10 @@ const c_define_output_cases = [
 		file:    'loaded_const_in_string_inter.w'
 		defines: ['-d', 'cut_off=3']
 	},
+	DefineOutputCase{
+		file:    'module_global_unused_call_dropped.w'
+		defines: ['-d', 'unused_init_panics']
+	},
 ]
 
 fn test_defines_output() {
