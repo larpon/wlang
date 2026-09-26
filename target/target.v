@@ -60,6 +60,20 @@ pub fn (mut dl DataLayout) set_builtin_types(array_rec types.Type, map_rec types
 // - LLP64 (64-bit Windows)
 pub const host_64 = DataLayout{}
 
+// ilp32 is the layout of a 32-bit target (pointer/isize/usize = 4 bytes, `i64`/`f64` = 8, natural alignment).
+pub const ilp32 = DataLayout{
+	pointer_size:  4
+	pointer_align: 4
+}
+
+// for_os returns the data layout of the `--os` target `target_os`.
+pub fn for_os(target_os string) DataLayout {
+	if target_os == w.c_os_wasm32_emcc {
+		return ilp32
+	}
+	return host_64
+}
+
 // prim_size returns the native byte size of primitive kind `t` for this `DataLayout`.
 // Untyped kinds resolve to their default typed kind (e.g. `untyped_int` -> `int`).
 pub fn (dl DataLayout) prim_size(t w.Type) int {

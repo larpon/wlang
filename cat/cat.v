@@ -40,7 +40,6 @@ pub struct CatConfig {
 pub:
 	wtrace                w.Trace
 	facts                 &Facts
-	layout                target.DataLayout = target.host_64
 	runtime_backend       w.Backend
 	comptime_backend      w.Backend
 	prod                  bool
@@ -179,7 +178,7 @@ pub fn make(config CatConfig) Cat {
 			facts: config.facts
 		}
 		wtrace:                config.wtrace
-		layout:                config.layout
+		layout:                target.for_os(config.facts.target_os())
 		runtime_backend:       config.runtime_backend
 		comptime_backend:      comptime_backend
 		prod:                  config.prod

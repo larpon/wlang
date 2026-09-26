@@ -17,9 +17,14 @@ pub fn (f &Facts) builtin_type_of(ident string) ?types.Type {
 	return f.resolve_type(types_type, gkey, nested: true, alias: true, ptr: false)
 }
 
+// target_os returns the `--os` target OS, or `''`.
+pub fn (f &Facts) target_os() string {
+	return f.defines[w.c_target_os_define] or { '' }
+}
+
 // data_layout returns the target data layout, including the layout of the builtin `array`/`map` types.
 pub fn (f &Facts) data_layout() target.DataLayout {
-	mut dl := target.host_64
+	mut dl := target.for_os(f.target_os())
 	dl.foreign = f.foreign_layouts.clone()
 	array_type := f.builtin_type_of(w.c_builtin_array_ident) or { return dl }
 	map_type := f.builtin_type_of(w.c_builtin_map_ident) or { return dl }

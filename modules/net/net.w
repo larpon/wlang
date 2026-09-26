@@ -189,7 +189,7 @@ fn c_errno_bsd() &int $foreign libc '__error'
 
 // errno returns the calling thread's C `errno`.
 pub fn errno() int {
-	$if @os.linux || @os.android {
+	$if @os.linux || @os.android || @os.wasm32_emcc {
 		p :: c_errno_location()
 		if p == nil {
 			return 0

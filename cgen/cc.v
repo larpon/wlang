@@ -3,10 +3,12 @@
 module cgen
 
 import os
+import w
 
 const c_compilers = ['tcc', 'cc']
 
-pub const target_oses = ['linux', 'windows', 'macos', 'freebsd', 'openbsd', 'android']!
+pub const target_oses = [w.c_os_linux, w.c_os_windows, w.c_os_macos, w.c_os_freebsd, w.c_os_openbsd,
+	w.c_os_android, w.c_os_wasm32_emcc]
 
 // BuildConfig configures the C compile of a transpiled `CResult`.
 @[params]
@@ -56,7 +58,11 @@ pub fn build(res CResult, config BuildConfig) !string {
 	os.mkdir_all(work) or {}
 
 	target_os := if config.target_os == '' { os.user_os() } else { config.target_os }
-	exe_ext := if target_os == 'windows' { '.exe' } else { '' }
+	exe_ext := match target_os {
+		w.c_os_windows { '.exe' }
+		w.c_os_wasm32_emcc { '.js' }
+		else { '' }
+	}
 	final_bin := os.join_path(work, config.base + exe_ext)
 	if config.reuse && os.exists(final_bin) {
 		return final_bin
@@ -76,7 +82,7 @@ pub fn build(res CResult, config BuildConfig) !string {
 	cmd << config.cflags
 	for f in res.ldflags {
 		// Windows C runtime is always linked, no `libc` to link
-		if target_os == 'windows' && f == '-lc' {
+		if target_os == w.c_os_windows && f == '-lc' {
 			continue
 		}
 		cmd << f

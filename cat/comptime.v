@@ -1165,17 +1165,17 @@ fn (mut c Cat) comptime_const_expr_at(mut code_ast ast.AST, e ast.CompTimeConstE
 				is_true = e.ident == target_os
 			} else {
 				$if linux {
-					is_true = e.ident == 'linux'
+					is_true = e.ident == w.c_os_linux
 				} $else $if windows {
-					is_true = e.ident == 'windows'
+					is_true = e.ident == w.c_os_windows
 				} $else $if macos {
-					is_true = e.ident == 'macos'
+					is_true = e.ident == w.c_os_macos
 				} $else $if freebsd {
-					is_true = e.ident == 'freebsd'
+					is_true = e.ident == w.c_os_freebsd
 				} $else $if openbsd {
-					is_true = e.ident == 'openbsd'
+					is_true = e.ident == w.c_os_openbsd
 				} $else $if android {
-					is_true = e.ident == 'android'
+					is_true = e.ident == w.c_os_android
 				} $else {
 					is_true = e.ident == 'unknown'
 				}
@@ -1188,14 +1188,18 @@ fn (mut c Cat) comptime_const_expr_at(mut code_ast ast.AST, e ast.CompTimeConstE
 		}
 		'arch' {
 			mut is_true := false
-			$if amd64 {
-				is_true = e.ident == 'amd64'
-			} $else $if arm64 {
-				is_true = e.ident == 'arm64'
-			} $else $if i386 {
-				is_true = e.ident == 'i386'
-			} $else {
-				is_true = e.ident == 'unknown'
+			if facts.target_os() == w.c_os_wasm32_emcc {
+				is_true = e.ident == 'wasm32'
+			} else {
+				$if amd64 {
+					is_true = e.ident == 'amd64'
+				} $else $if arm64 {
+					is_true = e.ident == 'arm64'
+				} $else $if i386 {
+					is_true = e.ident == 'i386'
+				} $else {
+					is_true = e.ident == 'unknown'
+				}
 			}
 
 			ast.Expr(ast.BasicLitExpr{

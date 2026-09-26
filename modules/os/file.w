@@ -53,7 +53,7 @@ fn crt_errno() &int $foreign crt '_errno'
 
 // errno_ptr returns a pointer to the calling thread's C `errno`
 fn errno_ptr() &int {
-	$if @os.linux || @os.android {
+	$if @os.linux || @os.android || @os.wasm32_emcc {
 		return __errno_location()
 	} $else $if @os.macos || @os.freebsd || @os.openbsd {
 		return c_errno_error()

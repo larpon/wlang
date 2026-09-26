@@ -114,8 +114,8 @@ c_x_ok :: 1
 
 // `stat` platform layout
 c_stat_buf_size :: 256
-c_stat_mode_offset :: $if @os.macos {
-	4 // dev_t st_dev (i32) precedes mode_t st_mode (u16)
+c_stat_mode_offset :: $if @os.macos || @os.wasm32_emcc {
+	4 // dev_t st_dev (i32/u32) precedes mode_t st_mode (u16)
 } $else $if @os.windows {
 	6 // _dev_t (u32) + _ino_t (u16) precede st_mode (u16)
 } $else {
@@ -186,6 +186,8 @@ pub fn user_os() string {
 		return 'openbsd'
 	} $else $if @os.android {
 		return 'android'
+	} $else $if @os.wasm32_emcc {
+		return 'wasm32_emcc'
 	}
 	return 'unknown'
 }

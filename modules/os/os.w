@@ -24,7 +24,7 @@ fn __acrt_iob_func(idx u32) &void $foreign crt
 
 // stdout returns the C runtime's `FILE *stdout`.
 pub fn stdout() &void {
-	$if @os.linux || @os.android {
+	$if @os.linux || @os.android || @os.wasm32_emcc {
 		return __stdout_glibc
 	} $else $if @os.macos || @os.freebsd || @os.openbsd {
 		return __stdout_bsd
@@ -36,7 +36,7 @@ pub fn stdout() &void {
 
 // stderr returns the C runtime's `FILE *stderr`.
 pub fn stderr() &void {
-	$if @os.linux || @os.android {
+	$if @os.linux || @os.android || @os.wasm32_emcc {
 		return __stderr_glibc
 	} $else $if @os.macos || @os.freebsd || @os.openbsd {
 		return __stderr_bsd
