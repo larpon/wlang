@@ -1,16 +1,28 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 
-// The `net` module provides IPv4 (BSD) sockets via libc.
+// The `net` module provides IPv4 (BSD) sockets via libc, and via Winsock on Windows.
 $import mem
 
 libc :: $system_library 'libc'
 $c libc {
+	$flag .ld -lc
+}
+
+libsock :: $system_library 'libc'
+$c libsock {
 	#include <sys/socket.h>
 	#include <netinet/in.h>
 	#include <netdb.h>
 	#include <unistd.h>
 	$flag .ld -lc
+}
+
+ws2_32 :: $system_library 'ws2_32'
+$c ws2_32 {
+	#include <winsock2.h>
+	#include <ws2tcpip.h>
+	$flag .ld -lws2_32
 }
 
 // TODO: needs a C header parser. These are POSIX values used by the module.
@@ -21,14 +33,21 @@ c_ipproto_udp :: 17
 c_ipproto_tcp :: 6
 
 // `SOL_SOCKET` and `SO_REUSEADDR` differ between Linux and the BSDs
-c_sol_socket :: $if @os.macos || @os.freebsd || @os.openbsd { 0xffff } $else { 1 }
-c_so_reuseaddr :: $if @os.macos || @os.freebsd || @os.openbsd { 4 } $else { 2 }
+c_sol_socket :: $if @os.macos || @os.freebsd || @os.openbsd || @os.windows { 0xffff } $else { 1 }
+c_so_reuseaddr :: $if @os.macos || @os.freebsd || @os.openbsd || @os.windows { 4 } $else { 2 }
 
-// `MSG_DONTWAIT` single recv/send call non-blocking without touching socket flags
-c_msg_dontwait :: $if @os.macos || @os.freebsd || @os.openbsd { 0x80 } $else { 0x40 }
+// `MSG_DONTWAIT` single recv/send call non-blocking without touching socket flags.
+// `recv_dontwait`/`recvfrom_dontwait` in non-blocking socket on Windows.
+c_msg_dontwait :: $if @os.macos || @os.freebsd || @os.openbsd { 0x80 } $else $if @os.windows { 0 } $else { 0x40 }
+
+// `FIONBIO`, the Winsock `ioctlsocket` command toggling non-blocking mode
+c_fionbio :: i32(-2147195266) // 0x8004667e
+
+// `WSAECONNRESET` on a UDP socket reports an ICMP "port unreachable" for an earlier `sendto`
+c_udp_connreset :: $if @os.windows { 10054 } $else { -1 }
 
 // `EAGAIN`  reported when a non-blocking call would have blocked
-c_eagain :: $if @os.macos || @os.freebsd || @os.openbsd { 35 } $else { 11 }
+c_eagain :: $if @os.macos || @os.freebsd || @os.openbsd { 35 } $else $if @os.windows { 10035 } $else { 11 }
 
 // sockaddr_in mirrors the C `struct sockaddr_in`.
 //
@@ -46,8 +65,9 @@ struct sockaddr_in {
 c_max_addrinfo_nodes :: 64
 
 // C mess:
-//  The BSDs order `ai_canonname` before `ai_addr`, glibc the other way around
-$if @os.macos || @os.freebsd || @os.openbsd {
+// BSDs + Windows has `ai_canonname` before `ai_addr`, glibc the other way around.
+//  Windows' `size_t ai_addrlen` reads as the `u32` below plus padding on little endian
+$if @os.macos || @os.freebsd || @os.openbsd || @os.windows {
 	@[typedef]
 	struct addrinfo {
 		ai_flags     int
@@ -88,35 +108,73 @@ fn family_value() u16 {
 	return u16(c_af_inet)
 }
 
-fn c_socket(domain int, type int, protocol int) int $foreign libc 'socket'
+$if @os.windows {
+	fn c_socket(domain int, type int, protocol int) int $foreign ws2_32 'socket'
 
-fn c_bind(fd int, addr &sockaddr_in, addrlen u32) int $foreign libc 'bind'
+	fn c_bind(fd int, addr &sockaddr_in, addrlen u32) int $foreign ws2_32 'bind'
 
-fn c_connect(fd int, addr &sockaddr_in, addrlen u32) int $foreign libc 'connect'
+	fn c_connect(fd int, addr &sockaddr_in, addrlen u32) int $foreign ws2_32 'connect'
 
-fn c_listen(fd int, backlog int) int $foreign libc 'listen'
+	fn c_listen(fd int, backlog int) int $foreign ws2_32 'listen'
 
-fn c_accept(fd int, addr &sockaddr_in, addrlen &u32) int $foreign libc 'accept'
+	fn c_accept(fd int, addr &sockaddr_in, addrlen &u32) int $foreign ws2_32 'accept'
 
-fn c_sendto(fd int, buf &void, len usize, flags int, addr &sockaddr_in, addrlen u32) isize $foreign libc 'sendto'
+	fn c_sendto(fd int, buf &void, len usize, flags int, addr &sockaddr_in, addrlen u32) isize $foreign ws2_32 'sendto'
 
-fn c_recvfrom(fd int, buf &void, len usize, flags int, addr &sockaddr_in, addrlen &u32) isize $foreign libc 'recvfrom'
+	fn c_recvfrom(fd int, buf &void, len usize, flags int, addr &sockaddr_in, addrlen &u32) isize $foreign ws2_32 'recvfrom'
 
-fn c_send(fd int, buf &void, len usize, flags int) isize $foreign libc 'send'
+	fn c_send(fd int, buf &void, len usize, flags int) isize $foreign ws2_32 'send'
 
-fn c_recv(fd int, buf &void, len usize, flags int) isize $foreign libc 'recv'
+	fn c_recv(fd int, buf &void, len usize, flags int) isize $foreign ws2_32 'recv'
 
-fn c_setsockopt(fd int, level int, optname int, optval &void, optlen u32) int $foreign libc 'setsockopt'
+	fn c_setsockopt(fd int, level int, optname int, optval &void, optlen u32) int $foreign ws2_32 'setsockopt'
 
-fn c_getsockname(fd int, addr &sockaddr_in, addrlen &u32) int $foreign libc 'getsockname'
+	fn c_getsockname(fd int, addr &sockaddr_in, addrlen &u32) int $foreign ws2_32 'getsockname'
 
-fn c_close(fd int) int $foreign libc 'close'
+	fn c_close(fd int) int $foreign ws2_32 'closesocket'
 
-fn c_getaddrinfo(node &char, service &char, hints &addrinfo, res &AddrInfoOut) int $foreign libc 'getaddrinfo'
+	fn c_getaddrinfo(node &char, service &char, hints &addrinfo, res &AddrInfoOut) int $foreign ws2_32 'getaddrinfo'
 
-fn c_freeaddrinfo(res &void) $foreign libc 'freeaddrinfo'
+	fn c_freeaddrinfo(res &void) $foreign ws2_32 'freeaddrinfo'
 
-fn c_gai_strerror(code int) &char $foreign libc 'gai_strerror'
+	fn c_ioctlsocket(fd int, cmd i32, argp &u32) int $foreign ws2_32 'ioctlsocket'
+
+	fn c_wsa_startup(version u16, data &void) int $foreign ws2_32 'WSAStartup'
+
+	fn c_wsa_get_last_error() int $foreign ws2_32 'WSAGetLastError'
+
+	fn c_wsa_set_last_error(code int) $foreign ws2_32 'WSASetLastError'
+} $else {
+	fn c_socket(domain int, type int, protocol int) int $foreign libsock 'socket'
+
+	fn c_bind(fd int, addr &sockaddr_in, addrlen u32) int $foreign libsock 'bind'
+
+	fn c_connect(fd int, addr &sockaddr_in, addrlen u32) int $foreign libsock 'connect'
+
+	fn c_listen(fd int, backlog int) int $foreign libsock 'listen'
+
+	fn c_accept(fd int, addr &sockaddr_in, addrlen &u32) int $foreign libsock 'accept'
+
+	fn c_sendto(fd int, buf &void, len usize, flags int, addr &sockaddr_in, addrlen u32) isize $foreign libsock 'sendto'
+
+	fn c_recvfrom(fd int, buf &void, len usize, flags int, addr &sockaddr_in, addrlen &u32) isize $foreign libsock 'recvfrom'
+
+	fn c_send(fd int, buf &void, len usize, flags int) isize $foreign libsock 'send'
+
+	fn c_recv(fd int, buf &void, len usize, flags int) isize $foreign libsock 'recv'
+
+	fn c_setsockopt(fd int, level int, optname int, optval &void, optlen u32) int $foreign libsock 'setsockopt'
+
+	fn c_getsockname(fd int, addr &sockaddr_in, addrlen &u32) int $foreign libsock 'getsockname'
+
+	fn c_close(fd int) int $foreign libsock 'close'
+
+	fn c_getaddrinfo(node &char, service &char, hints &addrinfo, res &AddrInfoOut) int $foreign libsock 'getaddrinfo'
+
+	fn c_freeaddrinfo(res &void) $foreign libsock 'freeaddrinfo'
+
+	fn c_gai_strerror(code int) &char $foreign libsock 'gai_strerror'
+}
 
 // `dest` is a typed struct pointer rather than `&void` on purpose for FFI interop...
 fn c_memcpy_addrinfo(dest &addrinfo, src &void, n usize) &void $foreign libc 'memcpy'
@@ -143,8 +201,56 @@ pub fn errno() int {
 			return 0
 		}
 		return *p
+	} $else $if @os.windows {
+		return c_wsa_get_last_error()
 	}
 	return 0
+}
+
+// __net_started is `true` once Winsock is initialized.
+__net_started := false
+
+// ensure_started initializes Winsock on first use, a no-op on other systems.
+fn ensure_started() {
+	$if @os.windows {
+		if !__net_started {
+			wsa_data := [512]u8{} // `WSADATA` is 408 bytes on 64-bit Windows
+			c_wsa_startup(u16(0x0202), &void(&wsa_data))
+			__net_started = true
+		}
+	}
+}
+
+// recv_dontwait is `recv` with `MSG_DONTWAIT`, on Windows by switching `fd` to non-blocking.
+fn recv_dontwait(fd int, buf &void, len usize) isize {
+	$if @os.windows {
+		on := u32(1)
+		c_ioctlsocket(fd, c_fionbio, &on)
+		n :: c_recv(fd, buf, len, 0)
+		e :: c_wsa_get_last_error()
+		off := u32(0)
+		c_ioctlsocket(fd, c_fionbio, &off)
+		c_wsa_set_last_error(e)
+		return n
+	} $else {
+		return c_recv(fd, buf, len, c_msg_dontwait)
+	}
+}
+
+// recvfrom_dontwait is `recvfrom` with `MSG_DONTWAIT`, on Windows by switching `fd` to non-blocking.
+fn recvfrom_dontwait(fd int, buf &void, len usize, addr &sockaddr_in, addrlen &u32) isize {
+	$if @os.windows {
+		on := u32(1)
+		c_ioctlsocket(fd, c_fionbio, &on)
+		n :: c_recvfrom(fd, buf, len, 0, addr, addrlen)
+		e :: c_wsa_get_last_error()
+		off := u32(0)
+		c_ioctlsocket(fd, c_fionbio, &off)
+		c_wsa_set_last_error(e)
+		return n
+	} $else {
+		return c_recvfrom(fd, buf, len, c_msg_dontwait, addr, addrlen)
+	}
 }
 
 // error_msg returns a copy of the libc `strerror(code)` text.
@@ -306,11 +412,16 @@ pub fn is_hostname_safe(host string) bool {
 // The `getaddrinfo` codes are their own set, `strerror` does not describe them.
 fn gai_error_msg(code int, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
-	p :: c_gai_strerror(code)
-	if p == nil {
-		return ''
+	$if @os.windows {
+		// `gai_strerror` is a header macro on Windows
+		return 'getaddrinfo error ${code}'@(alloc)
+	} $else {
+		p :: c_gai_strerror(code)
+		if p == nil {
+			return ''
+		}
+		return cstring_to_wstring(&u8(p), alloc)
 	}
-	return cstring_to_wstring(&u8(p), alloc)
 }
 
 // resolve returns the first IPv4 address `host` resolves to, on `port`.
@@ -331,6 +442,7 @@ pub fn resolve(host string, port u16, a mem.Allocator) !Addr {
 		ai_socktype: c_sock_dgram
 	}
 	out := AddrInfoOut{}
+	ensure_started()
 	code :: c_getaddrinfo(host.str, nil, &hints, &out)
 	if code != 0 {
 		return error('net: cannot resolve "${host}" (${gai_error_msg(code, alloc)})'@error, code: code)
@@ -393,6 +505,7 @@ pub struct UdpSocket {
 
 // udp_open returns a new (unbound) UDP socket.
 pub fn udp_open() !UdpSocket {
+	ensure_started()
 	fd :: c_socket(c_af_inet, c_sock_dgram, c_ipproto_udp)
 	if fd < 0 {
 		return error('net: socket() failed (errno ${errno()})'@error, code: errno())
@@ -462,10 +575,10 @@ pub fn (s &UdpSocket) send_to(buf []u8, len int, to Addr) !int {
 pub fn udp_recv_from(s &UdpSocket, buf []u8, from &Addr) !int {
 	sa := sockaddr_in{}
 	len := u32(16)
-	n :: c_recvfrom(s.fd, buf.data, usize(buf.len), c_msg_dontwait, &sa, &len)
+	n :: recvfrom_dontwait(s.fd, buf.data, usize(buf.len), &sa, &len)
 	if n < 0 {
 		e :: errno()
-		if e == c_eagain {
+		if e == c_eagain || e == c_udp_connreset {
 			return 0
 		}
 		return error('net: recvfrom() failed (errno ${e})'@error, code: e)
@@ -510,6 +623,7 @@ pub struct TcpSocket {
 
 // tcp_connect returns a TCP socket connected to `a`.
 pub fn tcp_connect(a Addr) !TcpSocket {
+	ensure_started()
 	fd :: c_socket(c_af_inet, c_sock_stream, c_ipproto_tcp)
 	if fd < 0 {
 		return error('net: socket() failed (errno ${errno()})'@error, code: errno())
@@ -541,7 +655,7 @@ pub fn (s &TcpSocket) write(buf []u8, len int) !int {
 
 // read fills `buf` without blocking and returns the byte count, or 0 when nothing is waiting.
 pub fn (s &TcpSocket) read(buf []u8) !int {
-	n :: c_recv(s.fd, buf.data, usize(buf.len), c_msg_dontwait)
+	n :: recv_dontwait(s.fd, buf.data, usize(buf.len))
 	if n < 0 {
 		e :: errno()
 		if e == c_eagain {
@@ -573,6 +687,7 @@ pub struct TcpListener {
 
 // tcp_listen returns a TCP listener bound to `a`.
 pub fn tcp_listen(a Addr, backlog int) !TcpListener {
+	ensure_started()
 	fd :: c_socket(c_af_inet, c_sock_stream, c_ipproto_tcp)
 	if fd < 0 {
 		return error('net: socket() failed (errno ${errno()})'@error, code: errno())
