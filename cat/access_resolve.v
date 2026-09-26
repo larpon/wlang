@@ -983,6 +983,11 @@ fn (mut c Cat) record_call(mut code_ast ast.AST, id ast.ExprId, expr ast.CallExp
 			}
 		}
 		ast.CallExpr, ast.GroupExpr, ast.IndexExpr {}
+		ast.MarkExpr {
+			if callee.kind != .deleted {
+				panic('${@FILE_LINE} unexpected callee mark ${callee.kind}')
+			}
+		}
 		else {
 			panic('${@FILE_LINE} unexpected callee ${callee.type_name()}')
 		}

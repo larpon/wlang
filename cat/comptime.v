@@ -117,6 +117,9 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 							LoadOrCode.code
 						}
 						loaded_ids := c.comptime_load_code(mut code_ast, stmt, variant) or {
+							if err.msg() == c_import_errors_reported {
+								return err
+							}
 							return error('(${@FILE_LINE}) CompTimeStmt "${stmt.ident}" failed: ${err.msg()}')
 						}
 						for lid in loaded_ids {
@@ -368,6 +371,12 @@ fn (mut c Cat) comptime_import_cached(cached PreParsedFile, alias string, module
 	facts.stats.add(cached.facts.stats)
 	facts.solver.merge(cached.facts.solver) or {}
 
+	for imported in cached.facts.all_imports {
+		if imported !in facts.all_imports {
+			facts.all_imports << imported
+		}
+	}
+
 	facts.modules[alias] = ast.AST{} // placeholder
 
 	mut module_ast := cached.ast
@@ -378,7 +387,10 @@ fn (mut c Cat) comptime_import_cached(cached PreParsedFile, alias string, module
 		module_ast.dump()
 	}
 
-	c.comptime_finalize_module(mut module_ast, facts)!
+	c.comptime_finalize_module(mut module_ast, facts) or {
+		c.facts.copy_inputs_from(facts)
+		return err
+	}
 
 	c.merge_and_restore_key(facts) or {
 		return error('(${@FILE_LINE}) error in \$import "${module_file}" while merging facts: ${err.msg()}')
@@ -647,7 +659,11 @@ fn (mut c Cat) comptime_finalize_module(mut module_ast ast.AST, facts &Facts) ! 
 	// NOTE: `c.pop_comptime_state()` must run on every return between here and the intended pop below.
 	c.finalize(mut module_ast, FinalizeConfig{
 		stages: .prepare | .comptime | .resolve_types | .option_result | .checker
-	})!
+	}) or {
+		if !module_ast.has_errors() {
+			return err
+		}
+	}
 	if module_ast.has_errors() {
 		// reported by `comptime_import` in the module source
 		c.import_errors << module_ast.errors
@@ -833,7 +849,10 @@ fn (mut c Cat) comptime_import_module(mut code_ast ast.AST, stmt ast.CompTimeStm
 		c.import_errors << p.errors
 		return error(c_import_errors_reported)
 	}
-	c.comptime_finalize_module(mut module_ast, facts)!
+	c.comptime_finalize_module(mut module_ast, facts) or {
+		c.facts.copy_inputs_from(facts)
+		return err
+	}
 
 	c.merge_and_restore_key(facts) or {
 		return error('(${@FILE_LINE}) error in \$import "${module_file}" while merging facts: ${err.msg()}')
@@ -2216,9 +2235,11 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 						LoadOrCode.code
 					}
 					loaded_ids := c.comptime_load_code(mut code_ast, stmt, variant) or {
-						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
-							pos: stmt.pos
-						)
+						if err.msg() != c_import_errors_reported {
+							code_ast.error('(${@FILE_LINE}) ${err.msg()}',
+								pos: stmt.pos
+							)
+						}
 						return
 					}
 					// The rest of `$load` / `$code`'s AST is no longer referenced after handling
