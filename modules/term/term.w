@@ -21,6 +21,7 @@ $c crt {
 
 kernel32 :: $system_library 'kernel32'
 $c kernel32 {
+	#define WIN32_LEAN_AND_MEAN
 	#include <windows.h>
 	$flag .ld -lkernel32
 }
