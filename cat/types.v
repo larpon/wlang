@@ -574,7 +574,24 @@ fn (mut c Cat) resolve_types_in_or_blocks(mut code_ast ast.AST, expr_id ast.Expr
 		ast.PrefixExpr {
 			c.resolve_types_in_or_blocks(mut code_ast, expr.right, scope_key)!
 		}
-		ast.InfixExpr, ast.AssignExpr {
+		ast.InfixExpr {
+			mut rights := [expr.right]
+			mut leaf_id := expr.left
+			for {
+				leaf := code_ast.expr(leaf_id)
+				if leaf !is ast.InfixExpr {
+					break
+				}
+				inner := leaf as ast.InfixExpr
+				rights << inner.right
+				leaf_id = inner.left
+			}
+			c.resolve_types_in_or_blocks(mut code_ast, leaf_id, scope_key)!
+			for i := rights.len - 1; i >= 0; i-- {
+				c.resolve_types_in_or_blocks(mut code_ast, rights[i], scope_key)!
+			}
+		}
+		ast.AssignExpr {
 			c.resolve_types_in_or_blocks(mut code_ast, expr.left, scope_key)!
 			c.resolve_types_in_or_blocks(mut code_ast, expr.right, scope_key)!
 		}

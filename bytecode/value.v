@@ -84,7 +84,7 @@ pub mut:
 pub struct Value {
 pub mut:
 	type    ValueType
-	type_id u16 = c_rt_none
+	type_id u16 // c_rt_none
 	value   ValueValue
 }
 

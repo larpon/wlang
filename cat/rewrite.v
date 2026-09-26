@@ -1090,10 +1090,23 @@ fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.E
 			}
 		}
 		ast.InfixExpr {
-			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.left, scope_id,
+			mut rights := [expr.right]
+			mut leaf_id := expr.left
+			for {
+				leaf := code_ast.expr(leaf_id)
+				if leaf !is ast.InfixExpr {
+					break
+				}
+				inner := leaf as ast.InfixExpr
+				rights << inner.right
+				leaf_id = inner.left
+			}
+			stmts << c.extract_array_inits_from_expr(mut code_ast, leaf_id, scope_id,
 				elem_size)
-			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.right, scope_id,
-				elem_size)
+			for i := rights.len - 1; i >= 0; i-- {
+				stmts << c.extract_array_inits_from_expr(mut code_ast, rights[i], scope_id,
+					elem_size)
+			}
 		}
 		ast.AssignExpr {
 			stmts << c.extract_array_inits_from_expr(mut code_ast, expr.left, scope_id,
@@ -2677,11 +2690,10 @@ fn (mut c Cat) rewrite_method_receivers_stmts(mut code_ast ast.AST, body []ast.S
 			}
 			ast.ReturnStmt {
 				if stmt.expr != ast.c_nothing {
-					pre, post := c.rewrite_method_receivers_in_expr(mut code_ast, stmt.expr,
+					pre, _ := c.rewrite_method_receivers_in_expr(mut code_ast, stmt.expr,
 						code_ast.scope_id, stmt.pos)
 					new_body << pre
 					new_body << stmt_id
-					new_body << post
 				} else {
 					new_body << stmt_id
 				}
@@ -2739,7 +2751,10 @@ fn (mut c Cat) rewrite_method_receivers_body(mut code_ast ast.AST, body_stmt_id 
 		pos := value_expr_stmt.pos
 		scope_id := code_ast.scope_id
 		key := ScopeKey.from_id(scope_id)
-		if value_type := c.infer_type_from_expr(code_ast, key, code_ast.expr(value_expr_stmt.expr)) {
+		value_type := c.infer_type_from_expr(code_ast, key, code_ast.expr(value_expr_stmt.expr)) or {
+			types.Type(types.Void{})
+		}
+		if value_type !is types.Void {
 			tmp_ident := '${c_tmp_branch_value_prefix}${c.rewrite.desugar_counter}'
 			c.rewrite.desugar_counter++
 			c.upsert_var(scope_id, tmp_ident, value_type) or {
@@ -2794,6 +2809,9 @@ fn (mut c Cat) rewrite_method_receivers_expr_rec(mut code_ast ast.AST, expr_id a
 			if callee is ast.MemberExpr && expr.args.len > 0 {
 				c.rewrite_method_call(mut code_ast, expr_id, expr, callee, scope_id, pos, mut
 					pre, mut post)
+			}
+			if expr.or_block != ast.c_nothing {
+				c.rewrite_method_receivers_body(mut code_ast, expr.or_block, true)
 			}
 		}
 		ast.PrefixExpr {
@@ -2853,6 +2871,9 @@ fn (mut c Cat) rewrite_method_receivers_expr_rec(mut code_ast ast.AST, expr_id a
 				inner_rule, mut pre, mut post)
 			c.rewrite_method_receivers_expr_rec(mut code_ast, expr.index, scope_id, pos,
 				inner_rule, mut pre, mut post)
+			if expr.or_block != ast.c_nothing {
+				c.rewrite_method_receivers_body(mut code_ast, expr.or_block, true)
+			}
 		}
 		ast.MemberExpr {
 			// `(&Type{...}).field` is reported by `check_member_expr`

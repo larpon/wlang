@@ -263,13 +263,31 @@ fn (mut c Cat) extract_map_reads(mut code_ast ast.AST, expr_id ast.ExprId, scope
 					return stmts
 				}
 			}
-			stmts << c.extract_map_reads(mut code_ast, expr.left, scope_id)
-			if expr.operator.kind in [.and, .or]! {
-				stmts << c.extract_logical_operand_map_reads(mut code_ast, expr_id, expr,
-					scope_id)
-				return stmts
+			mut expr_ids := [expr_id]
+			mut leaf_id := expr.left
+			for {
+				leaf := code_ast.expr(leaf_id)
+				if leaf !is ast.InfixExpr {
+					break
+				}
+				inner := leaf as ast.InfixExpr
+				if inner.operator.kind in [.key_in, .not_in]! {
+					break
+				}
+				expr_ids << leaf_id
+				leaf_id = inner.left
 			}
-			stmts << c.extract_map_reads(mut code_ast, expr.right, scope_id)
+			stmts << c.extract_map_reads(mut code_ast, leaf_id, scope_id)
+			for i := expr_ids.len - 1; i >= 0; i-- {
+				node_id := expr_ids[i]
+				node := code_ast.expr(node_id) as ast.InfixExpr
+				if node.operator.kind in [.and, .or]! {
+					stmts << c.extract_logical_operand_map_reads(mut code_ast, node_id,
+						node, scope_id)
+				} else {
+					stmts << c.extract_map_reads(mut code_ast, node.right, scope_id)
+				}
+			}
 		}
 		ast.PrefixExpr {
 			stmts << c.extract_map_reads(mut code_ast, expr.right, scope_id)

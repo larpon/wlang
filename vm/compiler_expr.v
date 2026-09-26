@@ -554,7 +554,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 			} else if left_expr is ast.IdentExpr {
 				ident_left := left_expr.value
 				key := ScopeKey.from_id(expr.scope_id)
-				obj_opt, _ := c.facts().find_object(ident_left, key)
+				obj_opt, _ := c.facts().find_object(ident_left, key, skip_type_scopes: true)
 				if obj_opt != none {
 					obj_type := obj_opt.type()
 					if obj_type.is_ref() && obj_type.with_refs(0) is types.FixedArray {

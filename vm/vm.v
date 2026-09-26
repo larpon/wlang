@@ -12,11 +12,11 @@ $if time_vm ? || time_vm_run ? || time_all ? {
 	import time
 }
 
-const c_frames_max = $d('frames_max', 64)
+const c_frames_max = $d('frames_max', 256)
 
-const c_stack_max = $d('stack_max', 1024) // BUG: V dies on values ~ above 2048 in `-prod` compiles :(((
+const c_stack_max = $d('stack_max', 8192) // NOTE: V can die on higher values with `-prod` compiles, usually it is a sign of code paths doing too much recursion somewhere
 
-const c_data_stack_size = u32($d('data_stack', 1048576)) // size of the frame data stack
+const c_data_stack_size = u32($d('data_stack', 8388608)) // size of the frame data stack
 
 @[params]
 pub type FFIUserLibResolver = fn (lib_key string) !string
@@ -42,7 +42,7 @@ pub mut:
 	globals_data      &u8 = unsafe { nil }
 	globals_data_size u32
 
-	stack    [$d('stack_max', 2048)]bc.Value
+	stack    [$d('stack_max', 8192)]bc.Value
 	stack_ip int // always point to *next free* element
 
 	// data the frame data stack, `frames[i].dbp`
@@ -50,7 +50,7 @@ pub mut:
 	data_size u32
 	data_ip   u32 // next free byte
 
-	frames       [$d('frames_max', 64)]&Frame
+	frames       [$d('frames_max', 256)]&Frame
 	frames_index int
 	errors       []w.WError
 

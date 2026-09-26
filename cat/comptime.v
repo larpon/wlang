@@ -1685,7 +1685,7 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 			mut subset_stats := Stats{}
 			$if comptime_run_compile_all ? {
 				// NOTE: this can be used for debugging to see if compiling *every top level declaration* works. You may have to
-				// bump c_stack_max (e.g. V `-d stack_max=2048`) note that V has a bug/limit with high values of stack_max in `-prod` mode... *sigh*
+				// bump c_stack_max (e.g. V `-d stack_max=16384`) NOTE: V has had a bug/limit with high values of stack_max in `-prod` mode... *sigh*
 				run_ast = code_ast.clone_deep()
 				for sid in run_ast.body {
 					if is_runtime_only_stmt(run_ast, sid) {
