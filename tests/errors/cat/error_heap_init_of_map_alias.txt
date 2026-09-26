@@ -1,0 +1,6 @@
+error_heap_init_of_map_alias.w:4:7: error: can not heap allocate `Prices`, an alias of `#[string]f64`. Use `Prices{...}` instead
+{
+  m := &Prices{}
+       ~
+details:
+array and map values already keep their elements on the heap

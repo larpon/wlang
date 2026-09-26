@@ -155,12 +155,18 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 						if right.origin_scope_id != '' {
 							init_key = ScopeKey.from_id(right.origin_scope_id)
 						}
-						type_opt, scope_def := c.facts.find_type_or_error(right.type_ident,
-							init_key) or {
-							return error('(${@FILE_LINE}) `&${right.type_ident}{}`: ${err.msg()}')
+						type_found, scope_def := c.facts.find_type(right.type_ident, init_key)
+						// NOTE: module types is unknown until `$import` has been resolved. Resolve it later...
+						type_opt := type_found or {
+							return types.Type(types.Deferred{
+								scope_id: right.origin_scope_id
+								ident:    right.type_ident
+								refs:     1
+							})
 						}
+
 						if type_opt is types.Struct || type_opt is types.Union
-							|| type_opt is types.Enum {
+							|| type_opt is types.Enum || type_opt is types.Alias {
 							return types.Type(types.TRef{
 								scope_id: scope_def.name
 								ident:    right.type_ident

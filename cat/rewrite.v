@@ -506,6 +506,12 @@ fn (mut c Cat) rewrite_alias_calls(mut code_ast ast.AST) {
 	}
 	for i := 1; i < code_ast.exprs.len; i++ {
 		expr := code_ast.exprs[i]
+		if expr is ast.PrefixExpr && expr.operator.kind == .amp {
+			c.check_heap_alias_init(mut code_ast, expr)
+		}
+	}
+	for i := 1; i < code_ast.exprs.len; i++ {
+		expr := code_ast.exprs[i]
 		if expr is ast.UnionOrStructInitExpr {
 			c.rewrite_array_alias_init(mut code_ast, ast.ExprId(u32(i)), expr)
 			continue
@@ -548,10 +554,40 @@ fn (mut c Cat) rewrite_alias_calls(mut code_ast ast.AST) {
 	}
 }
 
+// check_heap_alias_init checks that `&<Alias>{...}` does not heap allocate an alias of an array or a map.
+fn (c &Cat) check_heap_alias_init(mut code_ast ast.AST, expr ast.PrefixExpr) {
+	init := code_ast.expr(expr.right)
+	if init !is ast.UnionOrStructInitExpr {
+		return
+	}
+	type_ident := (init as ast.UnionOrStructInitExpr).type_ident
+	origin_scope_id := (init as ast.UnionOrStructInitExpr).origin_scope_id
+	lookup_key := if origin_scope_id != '' {
+		ScopeKey.from_id(origin_scope_id)
+	} else {
+		ScopeKey.from_id(code_ast.scope_id)
+	}
+	t_opt, _ := c.facts.find_type(type_ident, lookup_key)
+	t := t_opt or { return }
+	if t !is types.Alias {
+		return
+	}
+	target := c.facts.resolve_type((t as types.Alias).target_type, lookup_key, ptr: false)
+	if target is types.Array || target is types.Map {
+		code_ast.errors << w.make_error(.cat, 'can not heap allocate `${type_ident}`, an alias of `${target.ident()}`. Use `${type_ident}{...}` instead',
+			pos:     expr.pos
+			details: w.Details{
+				text: 'array and map values already keep their elements on the heap'
+			}
+		)
+	}
+}
+
 // rewrite_array_alias_init replaces a `<Alias>{}` `UnionOrStructInitExpr` with an `ArrayInitExpr`
-// when `Alias` is one of:
+// or a `MapInitExpr` if `Alias` is one of:
 // * `Array` (`[]Type{}`)
-// * `FixedArray` (`[N]Type{...}`).
+// * `FixedArray` (`[N]Type{...}`)
+// * `Map` (`#[K]V{}`).
 fn (mut c Cat) rewrite_array_alias_init(mut code_ast ast.AST, id ast.ExprId, init ast.UnionOrStructInitExpr) {
 	lookup_key := if init.origin_scope_id != '' {
 		ScopeKey.from_id(init.origin_scope_id)
@@ -603,6 +639,14 @@ fn (mut c Cat) rewrite_array_alias_init(mut code_ast ast.AST, id ast.ExprId, ini
 				})
 				is_fixed: true
 			})
+		}
+		types.Map {
+			code_ast.set_expr(id, ast.MapInitExpr{
+				pos:        init.pos
+				key_type:   target.key_type
+				value_type: target.value_type
+			})
+			c.facts.stats.desugar.map_init_expr++
 		}
 		types.TRef, types.Struct, types.Union {
 			// `<AliasToStruct>{...}` / `<AliasToUnion>{...}` should already be a `UnionOrStructInitExpr` init
