@@ -588,6 +588,116 @@ fn (f &Fmt) array_grid(els []string, cols int, open string, close string) string
 	return sb.str()
 }
 
+fn (mut f Fmt) array_commented(a &AST, exprs []ExprId, els []string, open string, close string, open_index int, close_index int) string {
+	elem_indent := c_indent.repeat(f.indent + 1)
+	f.last_emitted_line = f.line_at(open_index)
+	mut sb := strings.new_builder(128)
+	defer { unsafe { sb.free() } }
+	sb.write_string('${open}\n')
+	for i, s in els {
+		index := a.expr(exprs[i]).pos_bug().index
+		line := f.line_at(index)
+		if i == 0 || f.line_at(a.expr(exprs[i - 1]).pos_bug().index) != line {
+			sb.write_string(f.leading(index, elem_indent))
+			sb.write_string(elem_indent)
+		}
+		sb.write_string('${s},')
+		if i == els.len - 1 || f.line_at(a.expr(exprs[i + 1]).pos_bug().index) != line {
+			sb.write_string('${f.trailing(line)}\n')
+			f.last_emitted_line = line
+		} else {
+			sb.write_string(' ')
+		}
+	}
+	sb.write_string(f.leading(close_index, elem_indent))
+	sb.write_string('${c_indent.repeat(f.indent)}${close}')
+	return sb.str()
+}
+
+// literal_close returns the source index of the bracket closing the array literal starting at
+// `start` (the `]` of `[...]`, the `}` of a fixed `[N]T{...}`), or `-1`.
+fn (f &Fmt) literal_close(start int, is_fixed bool) int {
+	mut i := start
+	if is_fixed {
+		// the `{` after the `[N]T` type
+		mut depth := 0
+		for i < f.source.len {
+			c := f.source[i]
+			if c == `[` {
+				depth++
+			} else if c == `]` {
+				depth--
+			} else if c == `{` && depth == 0 {
+				break
+			}
+			i++
+		}
+	}
+	return f.group_close(i)
+}
+
+// group_close returns the source index of the bracket closing the one at `open`, skipping strings, runes and comments, or `-1`.
+fn (f &Fmt) group_close(open int) int {
+	src := f.source
+	mut depth := 0
+	mut i := open
+	for i < src.len {
+		c := src[i]
+		if c == `(` || c == `[` || c == `{` {
+			depth++
+		} else if c == `)` || c == `]` || c == `}` {
+			depth--
+			if depth == 0 {
+				return i
+			}
+		} else if c == `'` || c == `"` || c == `\`` {
+			i = f.quoted_end(i)
+			continue
+		} else if c == `/` && i + 1 < src.len && src[i + 1] == `/` {
+			for i < src.len && src[i] != `\n` {
+				i++
+			}
+			continue
+		} else if c == `/` && i + 1 < src.len && src[i + 1] == `*` {
+			i += 2
+			for i + 1 < src.len && !(src[i] == `*` && src[i + 1] == `/`) {
+				i++
+			}
+			i += 2
+			continue
+		}
+		i++
+	}
+	return -1
+}
+
+// quoted_end returns the source index after the string or rune literal starting at `start`, including its `${...}` interpolations.
+fn (f &Fmt) quoted_end(start int) int {
+	src := f.source
+	quote := src[start]
+	mut i := start + 1
+	for i < src.len {
+		c := src[i]
+		if c == `\\` {
+			i += 2
+			continue
+		}
+		if c == quote {
+			return i + 1
+		}
+		if c == `$` && quote != `\`` && i + 1 < src.len && src[i + 1] == `{` {
+			end := f.group_close(i + 1)
+			if end < 0 {
+				return src.len
+			}
+			i = end + 1
+			continue
+		}
+		i++
+	}
+	return i
+}
+
 // for_header returns the `for ...` part (without the body block) for a `ForStmt`.
 fn (mut f Fmt) for_header(a &AST, stmt ForStmt) string {
 	match stmt.style {
@@ -1336,7 +1446,10 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 					cols := f.array_pick_cols(counts, els)
 
 					one_row := counts.len <= 1 || cols >= els.len
-					if f.force_inline || (one_row && col + inline.len <= c_max_line_width) {
+					close_index := f.literal_close(e.pos.index, e.is_fixed)
+					if close_index > 0 && f.has_comment_in(e.pos.index, close_index) {
+						f.array_commented(a, e.exprs, els, open, close, e.pos.index, close_index)
+					} else if f.force_inline || (one_row && col + inline.len <= c_max_line_width) {
 						inline
 					} else {
 						f.array_grid(els, cols, open, close)
