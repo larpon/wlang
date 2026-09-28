@@ -2,37 +2,32 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import mem
 
-pub struct MapU128 {
-	hi u64
-	lo u64
-}
-
-fn __mul128(a u64, b u64) MapU128 {
+// __wymum sets `*a` and `*b` to the low and high 64 bits of `*a * *b` (wyhash's `_wymum`).
+fn __wymum(a &u64, b &u64) {
 	mask :: u64(0xFFFFFFFF)
-	x0 :: a & mask
-	x1 :: a >> u64(32)
-	y0 :: b & mask
-	y1 :: b >> u64(32)
-	w0 :: x0 * y0
-	t :: x1 * y0 + (w0 >> u64(32))
-	w1 :: (t & mask) + x0 * y1
-	hi :: x1 * y1 + (t >> u64(32)) + (w1 >> u64(32))
-	lo :: a * b
-	return MapU128{hi: hi, lo: lo}
+	ha :: *a >> u64(32)
+	hb :: *b >> u64(32)
+	la :: *a & mask
+	lb :: *b & mask
+	rh :: ha * hb
+	rm0 :: ha * lb
+	rm1 :: hb * la
+	rl :: la * lb
+	t :: rl + (rm0 << u64(32))
+	c := if t < rl { u64(1) } else { u64(0) }
+	lo :: t + (rm1 << u64(32))
+	if lo < t {
+		c = c + u64(1)
+	}
+	*a = lo
+	*b = rh + (rm0 >> u64(32)) + (rm1 >> u64(32)) + c
 }
 
-fn __wymix(a u64, b u64) u64 {
-	r :: __mul128(a, b)
-	return r.hi ^ r.lo
-}
-
-fn __wyr8(p &u8) u64 {
-	return *(&u64(p))
-}
-
-fn __wyr4(p &u8) u64 {
-	v :: *(&u32(p))
-	return u64(v)
+fn __wymix(a0 u64, b0 u64) u64 {
+	a := a0
+	b := b0
+	__wymum(&a, &b)
+	return a ^ b
 }
 
 fn __wyr3(p &u8, k u64) u64 {
@@ -45,10 +40,10 @@ fn __wyr3(p &u8, k u64) u64 {
 fn __wyhash64(a0 u64, b0 u64) u64 {
 	wyp0 :: u64(0x2d358dccaa6c78a5)
 	wyp1 :: u64(0x8bb84b93962eacc9)
-	a :: a0 ^ wyp0
-	b :: b0 ^ wyp1
-	r :: __mul128(a, b)
-	return __wymix(r.lo ^ wyp0, r.hi ^ wyp1)
+	a := a0 ^ wyp0
+	b := b0 ^ wyp1
+	__wymum(&a, &b)
+	return __wymix(a ^ wyp0, b ^ wyp1)
 }
 
 fn __wyhash(key &u8, len u64, seed0 u64) u64 {
@@ -62,8 +57,8 @@ fn __wyhash(key &u8, len u64, seed0 u64) u64 {
 	if len <= u64(16) {
 		if len >= u64(4) {
 			q :: (len >> u64(3)) << u64(2)
-			a = (__wyr4(key) << u64(32)) | __wyr4(key + isize(q))
-			b = (__wyr4(key + isize(len - u64(4))) << u64(32)) | __wyr4(key + isize(len - u64(4) - q))
+			a = (u64(*(&u32(key))) << u64(32)) | u64(*(&u32(key + isize(q))))
+			b = (u64(*(&u32(key + isize(len - u64(4))))) << u64(32)) | u64(*(&u32(key + isize(len - u64(4) - q))))
 		} else {
 			if len > u64(0) {
 				a = __wyr3(key, len)
@@ -76,26 +71,26 @@ fn __wyhash(key &u8, len u64, seed0 u64) u64 {
 			see1 := seed
 			see2 := seed
 			for i > u64(48) {
-				seed = __wymix(__wyr8(pp) ^ s1, __wyr8(pp + isize(8)) ^ seed)
-				see1 = __wymix(__wyr8(pp + isize(16)) ^ s2, __wyr8(pp + isize(24)) ^ see1)
-				see2 = __wymix(__wyr8(pp + isize(32)) ^ s3, __wyr8(pp + isize(40)) ^ see2)
+				seed = __wymix(*(&u64(pp)) ^ s1, *(&u64(pp + isize(8))) ^ seed)
+				see1 = __wymix(*(&u64(pp + isize(16))) ^ s2, *(&u64(pp + isize(24))) ^ see1)
+				see2 = __wymix(*(&u64(pp + isize(32))) ^ s3, *(&u64(pp + isize(40))) ^ see2)
 				pp = pp + isize(48)
 				i = i - u64(48)
 			}
 			seed = seed ^ see1 ^ see2
 		}
 		for i > u64(16) {
-			seed = __wymix(__wyr8(pp) ^ s1, __wyr8(pp + isize(8)) ^ seed)
+			seed = __wymix(*(&u64(pp)) ^ s1, *(&u64(pp + isize(8))) ^ seed)
 			i = i - u64(16)
 			pp = pp + isize(16)
 		}
-		a = __wyr8(pp + isize(i - u64(16)))
-		b = __wyr8(pp + isize(i - u64(8)))
+		a = *(&u64(pp + isize(i - u64(16))))
+		b = *(&u64(pp + isize(i - u64(8))))
 	}
 	a = a ^ s1
 	b = b ^ seed
-	r :: __mul128(a, b)
-	return __wymix(r.lo ^ s0 ^ len, r.hi ^ s1)
+	__wymum(&a, &b)
+	return __wymix(a ^ s0 ^ len, b ^ s1)
 }
 
 pub struct MapDenseArray {
@@ -388,20 +383,20 @@ fn __map_get_check(m &map, key &void) &void {
 	if m.metas == nil {
 		return nil // TODO: what does an empty map contain if queried?? See "map_zero_value_read.w"
 	}
-	im :: __map_key_to_index(m, key)
-	index := im.index
-	meta := im.meta
+	h :: __map_hash(m, key)
+	index := u32(h & u64(m.even_index))
+	meta := (u32(h >> m.shift) & u32(0x00FFFFFF)) | u32(0x01000000)
 	for {
-		if meta == __map_mget(m, index) {
-			kv_index :: int(__map_mget(m, index + u32(1)))
-			pkey :: __map_kv_key(m, kv_index)
+		if meta == *(m.metas + isize(index) * isize(4)) {
+			kv_index :: isize(*(m.metas + isize(index + u32(1)) * isize(4)))
+			pkey :: m.key_values.keys + kv_index * isize(m.key_values.key_bytes)
 			if __map_keys_eq(m, key, pkey) {
-				return __map_kv_value(m, kv_index)
+				return m.key_values.values + kv_index * isize(m.key_values.value_bytes)
 			}
 		}
 		index = index + u32(2)
 		meta = meta + u32(0x01000000)
-		if meta > __map_mget(m, index) {
+		if meta > *(m.metas + isize(index) * isize(4)) {
 			break
 		}
 	}
