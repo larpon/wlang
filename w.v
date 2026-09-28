@@ -129,6 +129,7 @@ pub const c_async_thread_handle_field = 'h' // OS thread handle field (on both t
 pub const c_async_thread_result_field = 'ret' // `async.Thread.<$T>`'s `&$T` result field
 pub const c_async_thread_start_fn = '__thread_start'
 pub const c_async_thread_detach_fn = '__thread_detach'
+pub const c_async_yield_fn = 'yield'
 pub const c_async_handle_ident = 'Handle'
 pub const c_thread_type_ident = 'thread'
 

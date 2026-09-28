@@ -77,6 +77,7 @@ mut:
 	used_foreign_libs   map[string]bool       // FFI libraries whose `$foreign` symbols are actually emitted
 	declared_scopes     []map[string]bool     // C var names declared per open C scope
 	uses_runtime_args   bool                  // `wlang -o ...` binary uses `argc`/`argv` for `arguments()`
+	owns_ctx            bool                  // function modify `context`
 }
 
 // push_scope opens a new C variable scope (entering a `{ }` block).
@@ -402,8 +403,9 @@ fn (mut g Gen) run() CResult {
 		out.writeln('\t__w_prog_argc = argc;')
 		out.writeln('\t__w_prog_argv = (${c_ty_u8}**)argv;')
 	}
-	// implicit `context` passed by value
-	out.writeln('\t${c_ty_context} ${c_ctx_var} = {0};')
+	// implicit `context` on stack from `main` passed by reference
+	out.writeln('\t${c_ty_context} ${c_ctx_own_var} = {0};')
+	out.writeln('\t${c_ty_context}* ${c_ctx_var} = &${c_ctx_own_var};')
 	out.writeln('\t(void)${c_ctx_var};')
 	out.write_string(init_text)
 	out.writeln('\treturn 0;')

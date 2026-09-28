@@ -24,7 +24,7 @@ fn (mut g Gen) gen_expr(id ast.ExprId) string {
 			g.gen_ident(e)
 		}
 		ast.ContextExpr {
-			c_ctx_var
+			'(*${c_ctx_var})'
 		}
 		ast.GroupExpr {
 			'(${g.gen_expr(e.expr)})'
@@ -77,6 +77,9 @@ fn (mut g Gen) gen_assign_expr(e ast.AssignExpr) string {
 	if left is ast.IdentExpr && left.value == w.c_ignore_ident {
 		// `_ := <right expr>`
 		return '((void)(${g.gen_expr(e.right)}))'
+	}
+	if g.is_from_context(e.left) {
+		g.owns_ctx = true
 	}
 	return '(${g.gen_expr(e.left)} ${e.operator.lexeme} ${g.gen_expr(e.right)})'
 }
@@ -283,7 +286,7 @@ fn (mut g Gen) stringify(id ast.ExprId) string {
 	if key := g.str_method_key(id) {
 		if fe := g.find_fn(key) {
 			recv := g.coerce_arg(id, g.effective_param_type(fe, 0))
-			return '${mangle(c_prefix_fn, key)}(${c_ctx_var}, ${recv}, ${c_ctx_var}.${c_field(w.c_allocator_field)})'
+			return '${mangle(c_prefix_fn, key)}(${c_ctx_var}, ${recv}, ${c_ctx_var}->${c_field(w.c_allocator_field)})'
 		}
 	}
 	return g.gen_expr(id)
@@ -304,12 +307,27 @@ fn (g &Gen) amp_depth(e ast.PrefixExpr) (int, ast.ExprId) {
 	return depth, cur_id
 }
 
+// is_from_context returns `true` if `id` belongs to `context`.
+fn (g &Gen) is_from_context(id ast.ExprId) bool {
+	e := g.a.expr(id)
+	return match e {
+		ast.ContextExpr { true }
+		ast.MemberExpr { g.is_from_context(e.left) }
+		ast.IndexExpr { g.is_from_context(e.left) }
+		ast.GroupExpr { g.is_from_context(e.expr) }
+		else { false }
+	}
+}
+
 fn (mut g Gen) gen_prefix(e ast.PrefixExpr) string {
 	op := match e.operator.lexeme {
 		'not' { '!' }
 		else { e.operator.lexeme }
 	}
 	right := g.a.expr(e.right)
+	if e.operator.lexeme == '&' && g.is_from_context(e.right) {
+		g.owns_ctx = true
+	}
 	// `&&ident`, `&&&&ident`, ... N derefs (even depth 2N)
 	if e.operator.lexeme == '&' {
 		depth, inner_id := g.amp_depth(e)
@@ -326,7 +344,7 @@ fn (mut g Gen) gen_prefix(e ast.PrefixExpr) string {
 		alloc_arg := if kv := right.at_allocator_field(g.a) {
 			g.gen_expr(kv.value)
 		} else {
-			'${c_ctx_var}.${c_field(w.c_allocator_field)}'
+			'${c_ctx_var}->${c_field(w.c_allocator_field)}'
 		}
 		// an enum has no fields to init so use first declared field
 		mut init_value := ''
@@ -895,6 +913,9 @@ fn (mut g Gen) coerce_arg(arg ast.ExprId, ptype types.Type) string {
 	if pt.is_ref() && !at.is_ref() && !at.is_nil() {
 		if !g.is_addressable_arg(arg) {
 			return '((${g.c_type(at)}[1]){ ${s} })'
+		}
+		if g.is_from_context(arg) {
+			g.owns_ctx = true
 		}
 		return '(&(${s}))'
 	}

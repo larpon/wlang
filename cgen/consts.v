@@ -32,7 +32,9 @@ const c_prefix_type = 'w_' // user/builtin types
 const c_prefix_fn = 'wf_' // functions / methods
 const c_prefix_var = 'wv_' // variables / parameters / globals
 
-const c_ctx_var = '__w_ctx'
+const c_ctx_var = '__w_ctx' // `w_context*`
+const c_ctx_in_var = '__w_ctx_in' // "incoming"" `context`
+const c_ctx_own_var = '__w_ctx_own' // "owned" stack `w_context`
 
 // `w_res_*` option/result struct fields and `__state` values
 const c_res_state = '__state'

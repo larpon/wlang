@@ -31,7 +31,9 @@ fn (mut g Gen) gen_spawn(e ast.CallExpr) string {
 	// argument struct
 	mut tb := strings.new_builder(256)
 	tb.writeln('typedef struct ${arg_struct} {')
-	tb.writeln('\t${c_ty_context} ctx;')
+	// parent stack `context`
+	tb.writeln('\t${c_ty_context}* ctx;')
+	tb.writeln('\tatomic_int* ready;')
 	if by_value {
 		tb.writeln('\t${g.fnptr_type(target.fn_type, 'fn')};')
 	}
@@ -54,8 +56,10 @@ fn (mut g Gen) gen_spawn(e ast.CallExpr) string {
 	g.protos.writeln('static void* ${wrapper}(void* p);')
 	fb.writeln('static void* ${wrapper}(void* p) {')
 	fb.writeln('\t${arg_struct}* a = (${arg_struct}*)p;')
-	fb.writeln('\t${c_ty_context} ${c_ctx_var} = a->ctx;')
+	fb.writeln('\t${c_ty_context} ${c_ctx_own_var} = *a->ctx;')
+	fb.writeln('\t${c_ty_context}* ${c_ctx_var} = &${c_ctx_own_var};')
 	fb.writeln('\t(void)${c_ctx_var};')
+	fb.writeln('\tatomic_store_explicit(a->ready, 1, memory_order_release);')
 	if is_void {
 		fb.writeln('\t${callee}(${call_args.join(', ')});')
 	} else {
@@ -66,12 +70,15 @@ fn (mut g Gen) gen_spawn(e ast.CallExpr) string {
 	fb.writeln('}')
 	g.fns.write_string(fb.str())
 
-	ctx_var := '${id}_ctx'
+	ctx_var := '${id}_arg'
+	ready_var := '${id}_ready'
 	ret_var := '${id}_ret'
 	handle_var := '${id}_h'
 	mut pb := strings.new_builder(256)
 	g.line(mut pb, '${arg_struct}* ${ctx_var} = (${arg_struct}*)malloc(sizeof(${arg_struct}));')
+	g.line(mut pb, 'atomic_int ${ready_var} = 0;')
 	g.line(mut pb, '${ctx_var}->ctx = ${c_ctx_var};')
+	g.line(mut pb, '${ctx_var}->ready = &${ready_var};')
 	if by_value {
 		g.line(mut pb, '${ctx_var}->fn = ${g.gen_expr(e.callee)};')
 	}
@@ -86,6 +93,13 @@ fn (mut g Gen) gen_spawn(e ast.CallExpr) string {
 	handle_type := mangle(c_prefix_type, w.c_async_handle_ident)
 	g.line(mut pb, '${handle_type} ${handle_var}_raw = ${start}(${c_ctx_var}, (void*)${wrapper}, (void*)${ctx_var});')
 	g.line(mut pb, 'uintptr_t ${handle_var} = ${handle_var}_raw.${c_field(w.c_async_thread_handle_field)};')
+
+	g.line(mut pb, 'if (${handle_var} != 0) {')
+	g.line(mut pb, '\twhile (!atomic_load_explicit(&${ready_var}, memory_order_acquire)) {')
+	yield_fn := mangle(c_prefix_fn, '${w.c_async_scope_id}.${w.c_async_yield_fn}')
+	g.line(mut pb, '\t\t${yield_fn}(${c_ctx_var});')
+	g.line(mut pb, '\t}')
+	g.line(mut pb, '}')
 	g.pending.write_string(pb.str())
 
 	handle_field := c_field(w.c_async_thread_handle_field)

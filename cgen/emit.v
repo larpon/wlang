@@ -383,8 +383,8 @@ fn (mut g Gen) emit_fn(fe ast.FnExpr) {
 	} else {
 		c_ty_void
 	}
-	// Pass implicit `context` by value as the first param to *all* W functions
-	mut params := ['${c_ty_context} ${c_ctx_var}']
+	// Pass implicit `context` as a pointer to a stack `w_context` as the first param to *all* W functions
+	mut params := ['${c_ty_context}* ${c_ctx_var}']
 	for i, p in fe.params {
 		pt := g.effective_param_type(fe, i)
 		params << g.c_decl(pt, mangle(c_prefix_var, p.ident))
@@ -421,6 +421,8 @@ fn (mut g Gen) emit_fn(fe ast.FnExpr) {
 	for p in fe.params {
 		g.mark_declared(mangle(c_prefix_var, p.ident))
 	}
+	saved_owns_ctx := g.owns_ctx
+	g.owns_ctx = false
 	mut body_b := strings.new_builder(256)
 	body := g.a.stmt(fe.body)
 	if body is ast.BlockStmt {
@@ -442,7 +444,18 @@ fn (mut g Gen) emit_fn(fe ast.FnExpr) {
 	g.cur_ret = saved_ret
 	g.cur_scope = saved_scope
 
-	g.fns.writeln('${sig} {')
+	owns_ctx := g.owns_ctx
+	g.owns_ctx = saved_owns_ctx
+
+	if owns_ctx {
+		// modify `context`, work on stack copy
+		in_param := '${c_ty_context}* ${c_ctx_in_var}'
+		g.fns.writeln('${sig.replace_once('${c_ty_context}* ${c_ctx_var}', in_param)} {')
+		g.fns.writeln('\t${c_ty_context} ${c_ctx_own_var} = *${c_ctx_in_var};')
+		g.fns.writeln('\t${c_ty_context}* ${c_ctx_var} = &${c_ctx_own_var};')
+	} else {
+		g.fns.writeln('${sig} {')
+	}
 	g.fns.writeln('\t(void)${c_ctx_var};')
 	g.fns.write_string(body_b.str())
 	g.fns.writeln('}')
@@ -459,7 +472,7 @@ fn (mut g Gen) emit_runtime_arguments(sig string, aname string) {
 	g.fns.writeln('${sig} {')
 	// every element is a copy allocated via `a` (or `context.@allocator`), like the W body does
 	alloc := mangle(c_prefix_fn, '${w.c_mem_scope_id}.${w.c_allocator_ident}.alloc')
-	pick := '(${aname}.${c_field('on_alloc')} ? ${aname} : ${c_ctx_var}.${c_field(w.c_allocator_field)})'
+	pick := '(${aname}.${c_field('on_alloc')} ? ${aname} : ${c_ctx_var}->${c_field(w.c_allocator_field)})'
 	g.fns.writeln('\t${c_ty_string}* __d = (${c_ty_string}*)${alloc}(${c_ctx_var}, ${pick}, sizeof(${c_ty_string}) * (__w_prog_argc > 0 ? __w_prog_argc : 1));')
 	g.fns.writeln('\tfor (${c_ty_i32} __i = 0; __i < __w_prog_argc; __i++) {')
 	g.fns.writeln('\t\t${c_ty_u32} __n = (${c_ty_u32})strlen((char*)__w_prog_argv[__i]);')
@@ -551,11 +564,12 @@ fn (mut g Gen) gen_stmt(mut b strings.Builder, id ast.StmtId) {
 			}
 		}
 		ast.ContextPushStmt {
-			g.line(mut b, '{ ${c_ty_context} __saved_ctx = ${c_ctx_var};')
+			g.owns_ctx = true
+			g.line(mut b, '{ ${c_ty_context} __saved_ctx = *${c_ctx_var};')
 			g.indent++
 			g.gen_stmt(mut b, stmt.body)
 			g.indent--
-			g.line(mut b, '${c_ctx_var} = __saved_ctx; }')
+			g.line(mut b, '*${c_ctx_var} = __saved_ctx; }')
 		}
 		ast.DeferStmt {
 			panic('(${@FILE_LINE}) DeferStmt should have been rewritten by CAT:\n${stmt}')

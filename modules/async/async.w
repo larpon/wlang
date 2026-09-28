@@ -18,6 +18,7 @@ $c libc {
 	#include <pthread.h>
 	#include <unistd.h>
 	#include <sched.h>
+	#include <stdatomic.h>
 	$flag .ld -lpthread
 }
 
@@ -25,6 +26,7 @@ kernel32 :: $system_library 'kernel32'
 $if @os.windows {
 	$c kernel32 {
 		#include <windows.h>
+		#include <stdatomic.h>
 	}
 }
 
