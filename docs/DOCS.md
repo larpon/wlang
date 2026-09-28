@@ -1133,7 +1133,7 @@ m := #[int]int{@allocator: my_allocator}    // map
   These are the libc pairs, so `mem.free` releases `mem.malloc`/`mem.calloc`/`mem.realloc` memory *only*.
   Anything allocated through a W `Allocator` (a `&T{...}` heap init, `mem.clone`, `mem.new`,
   `[]T{}`, ...) should be released by that same allocator with `alloc.free(ptr)`, or `arena.free()`.
-  NOTE: Mixing the two will result in undefined behavior/crashes. See `examples/memory.w`.
+  NOTE: Mixing the two will result in undefined behavior/crashes. See `examples/introduction/02_memory.w`.
 
 ```w
 $import mem

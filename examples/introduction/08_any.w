@@ -1,5 +1,9 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
+
+// When polymorphic types becomes too cryptic, complex or hopeless the `any`
+// type can come in handy :)
+
 $import mem
 
 fn (aa []any) println() {
@@ -9,10 +13,10 @@ fn (aa []any) println() {
 				println($to.<string>(a.data))
 			}
 			$typeof(int) {
-				println($to.<int>(a.data))
+				println('${$to.<int>(a.data)}'@temp)
 			}
 			else {
-				println('unsupported type "${a.type.name}"')
+				println('unsupported type "${a.type.name}"'@temp)
 			}
 		}
 	}

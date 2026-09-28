@@ -97,4 +97,4 @@ fn main() {
 ```
 
 The `async` module also has threading primitives like `Mutex`, `RwMutex`, `WaitGroup`, `Once`.
-See also: [the docs](docs/DOCS.md#concurrency) and [examples/threads.w](examples/threads.w).
+See also: [the docs](docs/DOCS.md#concurrency) and [examples/introduction/10_threads.w](examples/introduction/10_threads.w).

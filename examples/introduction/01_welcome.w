@@ -51,6 +51,7 @@ fn main() {
 	}
 	for b in celestial_bodies {
 		// Values built with `@temp` need no `free`, W frees the temporary allocator after `main`
+		// or when `context.temp_allocator.reset()/.free()` is called
 		moon_status[b.name] = if b.has_moons() { 'has ${b.moons} moon(s)'@temp } else { 'has no moons' }
 	}
 	println('Jupiter ${moon_status['Jupiter']} and Venus ${moon_status['Venus']}'@temp)

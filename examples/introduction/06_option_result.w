@@ -1,5 +1,8 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
+
+// W supports both options (?) ("optionals") and results (!) ("errors")
+
 struct User {
 	name string
 }
@@ -24,6 +27,9 @@ fn wrap() !int {
 }
 
 fn main() {
+	// both errors and optionals must be handled and unwrapped
+
+	// Errors (!) are handled in `or` blocks
 	n := wrap() or {
 		eprintln(err.msg())
 		err.code
@@ -36,16 +42,16 @@ fn main() {
 	}
 	assert bad == 1
 
+	// Optionals are unwrapped with `if`
 	if u := find_user(true) {
 		assert u.name == 'Amy'
 		println(u.name)
 	}
 
+	// All discarded values in W is denoted via `_`
 	if _ := find_user(false) {
 		assert false
 	} else {
 		println('no user')
 	}
-
-	println('done')
 }
