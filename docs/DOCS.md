@@ -1191,9 +1191,9 @@ $code 'fn coded() string { return "x" }' // merge an AST from a source string, t
 c :: $run add(40, 2)                // run a function at compile time, keep its result
 ```
 
-The returned value from the function in `$run` is inserted as a *literal* in the program, which mean
-the function that is `$run` must return a value that can be a literal:
-a primitive, a `string`, or fixed-size array *of primitives*.
+The returned value from the function in `$run` is inserted as a *literal* in the program, which limits
+the `$run` function to return *literal* values such as primitives, `string`, `struct` or fixed-size arrays.
+Structs and fixed-size arrays must also only be made up of these types. `[3]Type`, `[2]string`, `[4][4]f32`, ...
 
 ```w
 c_len :: 4
@@ -1210,7 +1210,21 @@ baked :: $run ramp()   // `[4]u8` is resolved during compilation
 ```
 
 The length can be a constant expression (`[c_w * c_h]u8`), it is taken from the value the run
-produced. Dynamic arrays (`[]u8`), maps and heap allocated values are *not* supported.
+produced. References (`&T`), *dynamic* arrays (`[]u8`), maps, unions, enums and `@[foreign]` structs
+are *not* supported.
+
+```w
+struct Planet {
+  name  string
+  moons int
+}
+
+fn planets() [2]Planet {
+  return [2]Planet{Planet{name: 'Earth', moons: 1}, Planet{name: 'Mars', moons: 2}}
+}
+
+celestials :: $run planets() // constant `[2]Planet`, nothing to `free`
+```
 
 Comptime (`$run`, `$if`, ...) code is executed by a comptime backend mechanism as the program
 compiles. The comptime backend used is implicitly selected from the runtime backend.

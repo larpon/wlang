@@ -13,8 +13,8 @@ import w.cgen
 import w.facts as _ { ScopeKey }
 
 pub struct ComptimeValue {
-	text  string   // literal value
-	elems []string // for fixed-size array results
+	text  string          // literal value of a primitive or `string`
+	elems []ComptimeValue // fixed-size array elements or struct fields (declaration order)
 }
 
 @[heap]
@@ -189,21 +189,79 @@ fn (mut c Cat) comptime_exec_c(mut code_ast ast.AST, config ComptimeExecConfig) 
 		return error('(${@FILE_LINE}) comptime (${config.label}) execution of "${config.name}" left no result')
 	}
 	text := bytes.bytestr()
-	if config.result_type is types.FixedArray {
-		mut elems := []string{}
-		if text.len > 0 {
-			elems = text.trim_string_right('\n').split('\n')
-		}
-		return ComptimeValue{
-			elems: elems
-		}
+	mut r := ComptimeResultReader{
+		data: text
 	}
-	return ComptimeValue{
-		text: text
+	value := r.value() or {
+		return error('(${@FILE_LINE}) comptime (${config.label}) result of "${config.name}" is malformed: ${err.msg()}')
+	}
+	if r.pos != text.len {
+		return error('(${@FILE_LINE}) comptime (${config.label}) result of "${config.name}" has ${text.len - r.pos} trailing bytes')
+	}
+	return value
+}
+
+struct ComptimeResultReader {
+	data string
+mut:
+	pos int
+}
+
+fn (mut r ComptimeResultReader) value() !ComptimeValue {
+	if r.pos >= r.data.len {
+		return error('(${@FILE_LINE}) unexpected end of result at ${r.pos}')
+	}
+	tag := r.data[r.pos]
+	r.pos++
+	match tag {
+		`p` {
+			end := r.find(`\n`)!
+			text := r.data[r.pos..end].clone()
+			r.pos = end + 1
+			return ComptimeValue{
+				text: text
+			}
+		}
+		`s` {
+			colon := r.find(`:`)!
+			n := r.data[r.pos..colon].int()
+			start := colon + 1
+			if n < 0 || start + n >= r.data.len || r.data[start + n] != `\n` {
+				return error('(${@FILE_LINE}) invalid string of length ${n} at ${r.pos}')
+			}
+			text := r.data[start..start + n].clone()
+			r.pos = start + n + 1
+			return ComptimeValue{
+				text: text
+			}
+		}
+		`n` {
+			end := r.find(`\n`)!
+			n := r.data[r.pos..end].int()
+			r.pos = end + 1
+			mut elems := []ComptimeValue{cap: n}
+			for _ in 0 .. n {
+				elems << r.value()!
+			}
+			return ComptimeValue{
+				elems: elems
+			}
+		}
+		else {
+			return error('(${@FILE_LINE}) unknown value tag `${tag.ascii_str()}` at ${r.pos - 1}')
+		}
 	}
 }
 
-// comptime_value_from converts the VM `value` into a (literal) `ComptimeValue`.
+fn (r &ComptimeResultReader) find(c u8) !int {
+	for i in r.pos .. r.data.len {
+		if r.data[i] == c {
+			return i
+		}
+	}
+	return error('(${@FILE_LINE}) missing `${c.ascii_str()}` after ${r.pos}')
+}
+
 fn comptime_value_from(memory &vm.Memory, value bc.Value, config ComptimeExecConfig) !ComptimeValue {
 	result_type := config.result_type
 	match result_type {
@@ -213,34 +271,15 @@ fn comptime_value_from(memory &vm.Memory, value bc.Value, config ComptimeExecCon
 				text: memory.read_string(value.addr()).clone()
 			}
 		}
-		types.FixedArray {
+		types.FixedArray, types.Struct {
 			if value.type != .agg {
-				return error('(${@FILE_LINE}) expected a fixed-size array value, got "${value.type_name()}"')
+				return error('(${@FILE_LINE}) expected a `${result_type.ident()}` value, got "${value.type_name()}"')
 			}
-			prim := result_type.value_type as types.Primitive
-			rt := memory.rt_types.get(value.type_id)
-			if rt.kind != .fixed_array {
-				return error('(${@FILE_LINE}) expected a fixed-size array value, got a "${rt.ident}"')
-			}
-			elem_rt := memory.rt_types.get(rt.elem)
-			stride := if elem_rt.align > 0 {
-				((elem_rt.size + elem_rt.align - 1) / elem_rt.align) * elem_rt.align
-			} else {
-				elem_rt.size
-			}
-			mut elems := []string{cap: int(rt.len)}
-			for i in 0 .. int(rt.len) {
-				element := bc.read_native_primitive(voidptr(value.addr() + u64(i) * u64(stride)),
-					prim.type)
-				elems << comptime_prim_text(prim, element, config.label)!
-			}
-			return ComptimeValue{
-				elems: elems
-			}
+			return comptime_value_at(memory, value.type_id, value.addr(), config.label)
 		}
 		types.Primitive {
 			return ComptimeValue{
-				text: comptime_prim_text(result_type, value, config.label)!
+				text: comptime_prim_text(result_type.type, value, config.label)!
 			}
 		}
 		else {
@@ -249,19 +288,62 @@ fn comptime_value_from(memory &vm.Memory, value bc.Value, config ComptimeExecCon
 	}
 }
 
-// comptime_prim_text converts `value` of `prim` to a string literal.
-fn comptime_prim_text(prim types.Primitive, value bc.Value, label string) !string {
-	rt := prim.type
-	if w.is_bool_kind(rt) {
+fn comptime_value_at(memory &vm.Memory, type_id u16, addr u64, label string) !ComptimeValue {
+	rt := memory.rt_types.get(type_id)
+	match rt.kind {
+		.prim {
+			return ComptimeValue{
+				text: comptime_prim_text(rt.prim, bc.read_native_primitive(voidptr(addr),
+					rt.prim), label)!
+			}
+		}
+		.string {
+			return ComptimeValue{
+				text: memory.read_string(addr).clone()
+			}
+		}
+		.fixed_array {
+			elem_rt := memory.rt_types.get(rt.elem)
+			stride := if elem_rt.align > 0 {
+				((elem_rt.size + elem_rt.align - 1) / elem_rt.align) * elem_rt.align
+			} else {
+				elem_rt.size
+			}
+			mut elems := []ComptimeValue{cap: int(rt.len)}
+			for i in 0 .. int(rt.len) {
+				elems << comptime_value_at(memory, rt.elem, addr + u64(i) * u64(stride),
+					label)!
+			}
+			return ComptimeValue{
+				elems: elems
+			}
+		}
+		.struct {
+			mut elems := []ComptimeValue{cap: rt.fields.len}
+			for f in rt.fields {
+				elems << comptime_value_at(memory, f.type_id, addr + u64(f.offset), label)!
+			}
+			return ComptimeValue{
+				elems: elems
+			}
+		}
+		else {
+			return error('(${@FILE_LINE}) unsupported comptime result value "${rt.ident}"')
+		}
+	}
+}
+
+fn comptime_prim_text(t w.Type, value bc.Value, label string) !string {
+	if w.is_bool_kind(t) {
 		if value.type != .bool {
 			return error('(${@FILE_LINE}) resulting value of comptime ${label} is not a bool, got ${value.type_name()}: ${value.literal()}')
 		}
 		return value.as_bool().str()
 	}
-	if w.is_float_kind(rt) || w.is_integer_kind(rt) {
+	if w.is_float_kind(t) || w.is_integer_kind(t) {
 		return value.literal()
 	}
-	return error('(${@FILE_LINE}) unsupported comptime result type "${prim.ident()}"')
+	return error('(${@FILE_LINE}) unsupported comptime result type "${t}"')
 }
 
 fn comptime_literal_to_basic_lit(mut code_ast ast.AST, prim types.Primitive, text string, pos w.Pos) !ast.ExprId {
@@ -282,47 +364,122 @@ fn comptime_literal_to_basic_lit(mut code_ast ast.AST, prim types.Primitive, tex
 	})
 }
 
-fn (mut c Cat) comptime_fixed_array_result_type(fa types.FixedArray, key ScopeKey) !types.Type {
-	if fa.refs > 0 {
-		return error('(${@FILE_LINE}) "${fa.ident()}" is a reference')
-	}
-	elem_type := c.facts.resolve_type(c.resolve_type(fa.value_type, key), key,
-		ptr:   false
-		alias: true
-	)
-	if elem_type !is types.Primitive {
-		return error('(${@FILE_LINE}) element type "${elem_type.ident()}" is not a primitive')
-	}
-	return types.Type(types.FixedArray{
-		value_type: elem_type
-		len:        fa.len
-	})
+fn (mut c Cat) comptime_result_resolve(t types.Type, key ScopeKey) types.Type {
+	return c.facts.resolve_type(c.resolve_type(t, key), key, ptr: false, alias: true)
 }
 
-fn comptime_fixed_array_lit(mut code_ast ast.AST, fa types.FixedArray, elems []string, pos w.Pos) !(ast.ExprId, types.FixedArray) {
-	if fa.len >= 0 && elems.len != fa.len {
-		return error('(${@FILE_LINE}) "${fa.ident()}" got ${elems.len} elements')
+fn (mut c Cat) comptime_result_type(t types.Type, key ScopeKey) !types.Type {
+	rt := c.comptime_result_resolve(t, key)
+	match rt {
+		types.Primitive {
+			if rt.refs > 0 {
+				return error('(${@FILE_LINE}) a reference to "${rt.ident()}"')
+			}
+			if !w.is_bool_kind(rt.type) && !w.is_float_kind(rt.type) && !w.is_integer_kind(rt.type) {
+				return error('(${@FILE_LINE}) "${rt.ident()}" is not a number or `bool`')
+			}
+		}
+		types.String {
+			if rt.refs > 0 {
+				return error('(${@FILE_LINE}) a reference to "${rt.ident()}"')
+			}
+		}
+		types.FixedArray {
+			if rt.refs > 0 {
+				return error('(${@FILE_LINE}) a reference to "${rt.ident()}"')
+			}
+			c.comptime_result_type(rt.value_type, key) or {
+				return error('(${@FILE_LINE}) element type of "${rt.ident()}": ${err.msg()}')
+			}
+		}
+		types.Struct {
+			if rt.refs > 0 {
+				return error('(${@FILE_LINE}) a reference to "${rt.ident()}"')
+			}
+			if rt.is_foreign {
+				return error('(${@FILE_LINE}) "${rt.ident()}" is a `@[foreign]` C type')
+			}
+			for f in rt.fields {
+				c.comptime_result_type(f.type, key) or {
+					return error('(${@FILE_LINE}) field "${rt.ident()}.${f.ident}": ${err.msg()}')
+				}
+			}
+		}
+		else {
+			return error('(${@FILE_LINE}) "${rt.ident()}" is not a primitive, `string`, struct or fixed-size array')
+		}
 	}
-	prim := fa.value_type as types.Primitive
-	mut exprs := []ast.ExprId{cap: elems.len}
-	for elem in elems {
-		exprs << comptime_literal_to_basic_lit(mut code_ast, prim, elem, pos)!
+	return rt
+}
+
+fn (mut c Cat) comptime_value_lit(mut code_ast ast.AST, t types.Type, value ComptimeValue, key ScopeKey, pos w.Pos) !(ast.ExprId, types.Type) {
+	rt := c.comptime_result_resolve(t, key)
+	match rt {
+		types.String {
+			return code_ast.make_expr(ast.BasicLitExpr{
+				pos:   pos
+				kind:  .string
+				value: value.text
+			}), rt
+		}
+		types.Primitive {
+			return comptime_literal_to_basic_lit(mut code_ast, rt, value.text, pos)!, rt
+		}
+		types.FixedArray {
+			if rt.len >= 0 && value.elems.len != rt.len {
+				return error('(${@FILE_LINE}) "${rt.ident()}" got ${value.elems.len} elements')
+			}
+			mut exprs := []ast.ExprId{cap: value.elems.len}
+			mut elem_type := rt.value_type
+			for elem in value.elems {
+				expr, et := c.comptime_value_lit(mut code_ast, rt.value_type, elem, key,
+					pos)!
+				exprs << expr
+				elem_type = et
+			}
+			// `len` is known
+			out := types.FixedArray{
+				value_type: elem_type
+				len:        value.elems.len
+			}
+			return code_ast.make_expr(ast.ArrayInitExpr{
+				pos:      pos
+				type:     types.Type(out)
+				exprs:    exprs
+				len:      code_ast.make_expr(ast.BasicLitExpr{
+					pos:   pos
+					kind:  .integer
+					value: '${value.elems.len}'
+				})
+				is_fixed: true
+			}), types.Type(out)
+		}
+		types.Struct {
+			if value.elems.len != rt.fields.len {
+				return error('(${@FILE_LINE}) "${rt.ident()}" has ${rt.fields.len} fields, got ${value.elems.len} values')
+			}
+			mut fields := []ast.KeyValueExpr{cap: rt.fields.len}
+			for i, f in rt.fields {
+				expr, _ := c.comptime_value_lit(mut code_ast, f.type, value.elems[i],
+					key, pos)!
+				fields << ast.KeyValueExpr{
+					key:   code_ast.make_expr(ast.IdentExpr{
+						pos:      pos
+						value:    f.ident
+						scope_id: rt.scope_id
+					})
+					value: expr
+				}
+			}
+			return code_ast.make_expr(ast.UnionOrStructInitExpr{
+				pos:             pos
+				type_ident:      rt.ident
+				fields:          fields
+				origin_scope_id: rt.scope_id
+			}), rt
+		}
+		else {
+			return error('(${@FILE_LINE}) unsupported comptime result type "${rt.ident()}"')
+		}
 	}
-	// `len` is known
-	out := types.FixedArray{
-		value_type: fa.value_type
-		len:        elems.len
-	}
-	lit := code_ast.make_expr(ast.ArrayInitExpr{
-		pos:      pos
-		type:     types.Type(out)
-		exprs:    exprs
-		len:      code_ast.make_expr(ast.BasicLitExpr{
-			pos:   pos
-			kind:  .integer
-			value: '${elems.len}'
-		})
-		is_fixed: true
-	})
-	return lit, out
 }

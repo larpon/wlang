@@ -87,3 +87,26 @@ fn test_comptime_backends_agree() {
 	}
 	assert true
 }
+
+fn test_comptime_run_rejects_non_value_results() {
+	sources := {
+		'struct Node {\n\tvalue int\n\tnext  &Node\n}\n\nfn make() Node {\n\treturn Node{}\n}\n\nx :: \$run make()\n\nfn main() {\n\tprintln(x.value)\n}\n': 'field "Node.next": (comptime_exec.v:'
+		'struct Row {\n\tcells [2][]int\n}\n\nfn make() Row {\n\treturn Row{}\n}\n\nx :: \$run make()\n\nfn main() {\n\tprintln(x.cells.len)\n}\n':          '"[]int" is not a primitive, `string`, struct or fixed-size array'
+	}
+	for source, reason in sources {
+		for backend in [w.Backend.vm, .c] {
+			code.transpile_c(
+				input:            w.Input{
+					source: source
+					type:   .code
+				}
+				comptime_backend: backend
+			) or {
+				assert err.msg().contains('(no references)'), err.msg()
+				assert err.msg().contains(reason), err.msg()
+				continue
+			}
+			assert false, 'expected `\$run` to reject the result type of:\n${source}'
+		}
+	}
+}

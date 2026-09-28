@@ -1804,13 +1804,8 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 				return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" does not return a value')
 			}
 
-			mut result_type := fn_return_type
-			if fn_return_type is types.FixedArray {
-				result_type = c.comptime_fixed_array_result_type(fn_return_type, type_scope_key) or {
-					return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" fixed-size array result unsupported: ${err.msg()}')
-				}
-			} else if fn_return_type !is types.String && fn_return_type !is types.Primitive {
-				return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" returns "${fn_return_type.ident()}". Only primitives, `string` and fixed-size arrays of primitives are supported')
+			result_type := c.comptime_result_type(fn_return_type, type_scope_key) or {
+				return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" returns "${fn_return_type.ident()}". Only values of primitives, `string`, structs and fixed-size arrays of those are supported (no references): ${err.msg()}')
 			}
 			mut hint := ''
 			$if !comptime_run_compile_all ? {
@@ -1828,27 +1823,11 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 			)!
 			c.comptime_delete_expr(mut code_ast, expr.expr)
 
-			if result_type is types.String {
-				lit := code_ast.make_expr(ast.BasicLitExpr{
-					pos:   expr.pos
-					kind:  .string
-					value: value.text
-				})
-				return lit, result_type
-			}
-			if result_type is types.FixedArray {
-				lit, fa := comptime_fixed_array_lit(mut code_ast, result_type as types.FixedArray,
-					value.elems, expr.pos) or {
-					return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" fixed-size array result unsupported: ${err.msg()}')
-				}
-				return lit, types.Type(fa)
-			}
-			return_type := result_type as types.Primitive
-			lit := comptime_literal_to_basic_lit(mut code_ast, return_type, value.text,
+			lit, lit_type := c.comptime_value_lit(mut code_ast, result_type, value, type_scope_key,
 				expr.pos) or {
-				return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" return type unsupported: ${err.msg()}')
+				return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" result unsupported: ${err.msg()}')
 			}
-			return lit, types.Type(return_type)
+			return lit, lit_type
 		}
 		else {
 			return error('(${@FILE_LINE}) invalid compile time ident ${expr.ident}')
@@ -1897,6 +1876,7 @@ fn (mut c Cat) comptime_rewrite_passes(mut code_ast ast.AST) {
 // comptime_resolve_types resolves the types of a *throwaway* comptime AST.
 fn (mut c Cat) comptime_resolve_types(mut code_ast ast.AST) ! {
 	c.resolve_fixed_array_sizes(mut code_ast)
+	c.rewrite_fixed_array_inits(mut code_ast)
 	// TODO: this should only run once - but it needs twice currently :(
 	// It is likely because of missing top-level ordering when this runs
 	c.resolve_types_in(mut code_ast, code_ast.body, ScopeKey.from_id(code_ast.scope_id))!

@@ -7,6 +7,17 @@
 //
 // `wlang run examples/introduction/01_welcome.w`
 
+// CelestialBody represents the data needed to describe a celestial body.
+struct CelestialBody {
+	name     string
+	moons    int
+	distance f64 // astronomical units / AU
+}
+
+// `$run` calls `solar_system()` at *compile time* and thus embeds the returned value as static data in the program.
+// `celestial_bodies` is a constant, static / fixed-size array, it needs no heap memory and there's nothing to `free`.
+celestial_bodies :: $run solar_system()
+
 fn main() {
 	language :: 'W' // `::` declares a *constant*
 
@@ -18,26 +29,6 @@ fn main() {
 	// String interpolation `${...}` can have allocators associated via trailing `@<shorthand>` or `@(<allocator>)`.
 	// We use a temporary `@temp` allocator for the dynamic string. Temporary allocations are freed by W at the end of `main`
 	println('Welcome to ${language}, ${year} edition, ~${sun_au} AU from the sun!'@temp)
-
-	// Dynamic arrays are *always* allocated on the heap
-	celestial_bodies := [
-		CelestialBody{name: 'Mercury', moons: 0, distance: 0.39},
-		CelestialBody{name: 'Venus', moons: 0, distance: 0.72},
-		CelestialBody{name: 'Earth', moons: 1, distance: 1.0},
-		CelestialBody{name: 'Mars', moons: 2, distance: 1.52},
-		CelestialBody{name: 'Ceres', moons: 0, distance: 2.77},
-		CelestialBody{name: 'Jupiter', moons: 97, distance: 5.2},
-		CelestialBody{name: 'Saturn', moons: 274, distance: 9.54},
-		CelestialBody{name: 'Uranus', moons: 28, distance: 19.19},
-		CelestialBody{name: 'Neptune', moons: 16, distance: 30.07},
-		CelestialBody{name: 'Orcus', moons: 1, distance: 39.17},
-		CelestialBody{name: 'Pluto', moons: 5, distance: 39.48},
-	]
-
-	// `defer` runs at the end of the current scope
-	defer {
-		celestial_bodies.free()
-	}
 
 	total := 0
 	for b in celestial_bodies {
@@ -53,7 +44,7 @@ fn main() {
 	}
 	println('${celestial_bodies.len} celestial bodies with ${total} moons in total'@temp)
 
-	// Builtin maps are declared as `#[<key type>]<value type>`
+	// Builtin maps are declared as `#[<key type>]<value type>`, maps (and dynamic arrays) are *always* allocated on the heap
 	moon_status := #[string]string{}
 	defer {
 		moon_status.free()
@@ -79,11 +70,35 @@ fn main() {
 	}
 }
 
-// CelestialBody represents the data needed to describe a celestial body.
-struct CelestialBody {
-	name     string
-	moons    int
-	distance f64 // astronomical units / AU
+// solar_system returns well-known celestial bodies ordered by their distance from the sun.
+// NOTE: how this function is executed above via `$run` at *compile time* so the returned value is a
+// static, fixed-size array ready to be used at *runtime*.
+fn solar_system() [11]CelestialBody {
+	bodies := [11]CelestialBody{
+		CelestialBody{name: 'Jupiter', moons: 97, distance: 5.2},
+		CelestialBody{name: 'Mercury', moons: 0, distance: 0.39},
+		CelestialBody{name: 'Pluto', moons: 5, distance: 39.48},
+		CelestialBody{name: 'Earth', moons: 1, distance: 1.0},
+		CelestialBody{name: 'Neptune', moons: 16, distance: 30.07},
+		CelestialBody{name: 'Venus', moons: 0, distance: 0.72},
+		CelestialBody{name: 'Saturn', moons: 274, distance: 9.54},
+		CelestialBody{name: 'Ceres', moons: 0, distance: 2.77},
+		CelestialBody{name: 'Orcus', moons: 1, distance: 39.17},
+		CelestialBody{name: 'Mars', moons: 2, distance: 1.52},
+		CelestialBody{name: 'Uranus', moons: 28, distance: 19.19},
+	}
+
+	// insertion sort, closest first
+	for i in 1..bodies.len {
+		body := bodies[i]
+		j := i
+		for j > 0 && bodies[j - 1].distance > body.distance {
+			bodies[j] = bodies[j - 1]
+			j--
+		}
+		bodies[j] = body
+	}
+	return bodies
 }
 
 // has_moons returns `true` if the celestial body has 1 or more moons.
@@ -91,7 +106,7 @@ fn (b &CelestialBody) has_moons() bool {
 	return b.moons > 0
 }
 
-// describe returns a `string` description of the celestial body, allocated via `allocator.
+// describe returns a `string` description of the celestial body, allocated via `context.@allocator`.
 fn (b &CelestialBody) describe() string {
 	// Interpolation format specifiers:
 	//  `:-7s`  left  align, 7 columns
