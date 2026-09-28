@@ -1135,7 +1135,7 @@ fn (mut c Cat) struct_str_body(recv string, ident string, fields []ast.StructFie
 		}
 	}
 	sb.write_string("  __sb_write(&__b, '\\n}')\n")
-	sb.write_string('  __r := __sb_finish(&__b, ${w.c_builtin_context_ident}.${w.c_at_allocator_key})\n')
+	sb.write_string('  __r := __sb_finish(&__b, a)\n')
 	sb.write_string('  __sb_free(&__b)\n')
 	sb.write_string('  return __r\n')
 	return sb.str()
@@ -1266,7 +1266,7 @@ fn (mut c Cat) write_array_str(mut sb strings.Builder, receiver string, elem str
 	sb.write_string('    i = i + 1\n')
 	sb.write_string('  }\n')
 	sb.write_string("  __sb_write(&__b, ']')\n")
-	sb.write_string('  __r := __sb_finish(&__b, ${w.c_builtin_context_ident}.${w.c_at_allocator_key})\n')
+	sb.write_string('  __r := __sb_finish(&__b, a)\n')
 	sb.write_string('  __sb_free(&__b)\n')
 	sb.write_string('  return __r\n}\n')
 }
@@ -1285,7 +1285,7 @@ fn (mut c Cat) write_map_str(mut sb strings.Builder, key_ident string, value_ide
 	c.write_map_str_value(mut sb, '__v', val_type, scope_key)
 	sb.write_string('  }\n')
 	sb.write_string("  __sb_write(&__b, '}')\n")
-	sb.write_string('  __r := __sb_finish(&__b, ${w.c_builtin_context_ident}.${w.c_at_allocator_key})\n')
+	sb.write_string('  __r := __sb_finish(&__b, a)\n')
 	sb.write_string('  __sb_free(&__b)\n')
 	sb.write_string('  return __r\n}\n')
 }
