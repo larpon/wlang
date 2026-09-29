@@ -847,6 +847,11 @@ or how much can be done at run time...')
 						}
 					}
 				} else if callee_expr is ast.MemberExpr {
+					if fn_type := c.module_fn_type(callee_expr) {
+						// `mod.fn(...).<ident>`
+						c.emit_call_result_member(fn_type, callee_expr.ident, expr, ident)
+						return
+					}
 					// `recv.method(...).<ident>`
 					inf := Infer{
 						facts: c.facts()
