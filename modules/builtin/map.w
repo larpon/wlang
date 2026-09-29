@@ -2,95 +2,45 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import mem
 
-// __wymum sets `*a` and `*b` to the low and high 64 bits of `*a * *b` (wyhash's `_wymum`).
-fn __wymum(a &u64, b &u64) {
-	mask :: u64(0xFFFFFFFF)
-	ha :: *a >> u64(32)
-	hb :: *b >> u64(32)
-	la :: *a & mask
-	lb :: *b & mask
-	rh :: ha * hb
-	rm0 :: ha * lb
-	rm1 :: hb * la
-	rl :: la * lb
-	t :: rl + (rm0 << u64(32))
-	c := if t < rl { u64(1) } else { u64(0) }
-	lo :: t + (rm1 << u64(32))
-	if lo < t {
-		c = c + u64(1)
+// __map_fmix64 returns `x` with its bits mixed (MurmurHash3's `fmix64`), a bijection.
+fn __map_fmix64(x u64) u64 {
+	h := x ^ (x >> u64(33))
+	h = h * u64(0xff51afd7ed558ccd)
+	h = h ^ (h >> u64(33))
+	h = h * u64(0xc4ceb9fe1a85ec53)
+	return h ^ (h >> u64(33))
+}
+
+// __map_hash_bytes returns the hash of the `len` bytes at `key`, 8 bytes per multiply.
+// NOTE: only 64 bit multiplies, a 128 bit product is slow without compiler support
+fn __map_hash_bytes(key &u8, len u64) u64 {
+	k :: u64(0x9e3779b97f4a7c15)
+	h := len * k
+	if len >= u64(8) {
+		i := u64(8)
+		for i <= len {
+			h = (((h << u64(5)) | (h >> u64(59))) ^ *(&u64(key + isize(i - u64(8))))) * k
+			i = i + u64(8)
+		}
+		if i - u64(8) < len {
+			// the last, overlapping, 8 bytes
+			h = (((h << u64(5)) | (h >> u64(59))) ^ *(&u64(key + isize(len - u64(8))))) * k
+		}
+	} else if len >= u64(4) {
+		v :: (u64(*(&u32(key))) << u64(32)) | u64(*(&u32(key + isize(len - u64(4)))))
+		h = (h ^ v) * k
+	} else if len > u64(0) {
+		b0 :: u64(*(&u8(key)))
+		b1 :: u64(*(&u8(key + isize(len >> u64(1)))))
+		b2 :: u64(*(&u8(key + isize(len - u64(1)))))
+		h = (h ^ ((b0 << u64(16)) | (b1 << u64(8)) | b2)) * k
 	}
-	*a = lo
-	*b = rh + (rm0 >> u64(32)) + (rm1 >> u64(32)) + c
-}
-
-fn __wymix(a0 u64, b0 u64) u64 {
-	a := a0
-	b := b0
-	__wymum(&a, &b)
-	return a ^ b
-}
-
-fn __wyr3(p &u8, k u64) u64 {
-	b0 :: u64(*(&u8(p)))
-	b1 :: u64(*(&u8(p + isize(k >> u64(1)))))
-	b2 :: u64(*(&u8(p + isize(k - u64(1)))))
-	return (b0 << u64(16)) | (b1 << u64(8)) | b2
-}
-
-fn __wyhash64(a0 u64, b0 u64) u64 {
-	wyp0 :: u64(0x2d358dccaa6c78a5)
-	wyp1 :: u64(0x8bb84b93962eacc9)
-	a := a0 ^ wyp0
-	b := b0 ^ wyp1
-	__wymum(&a, &b)
-	return __wymix(a ^ wyp0, b ^ wyp1)
-}
-
-fn __wyhash(key &u8, len u64, seed0 u64) u64 {
-	s0 :: u64(0x2d358dccaa6c78a5)
-	s1 :: u64(0x8bb84b93962eacc9)
-	s2 :: u64(0x4b33a62ed433d4a3)
-	s3 :: u64(0x4d5a2da51de1aa47)
-	seed := seed0 ^ __wymix(seed0 ^ s0, s1)
-	a := u64(0)
-	b := u64(0)
-	if len <= u64(16) {
-		if len >= u64(4) {
-			q :: (len >> u64(3)) << u64(2)
-			a = (u64(*(&u32(key))) << u64(32)) | u64(*(&u32(key + isize(q))))
-			b = (u64(*(&u32(key + isize(len - u64(4))))) << u64(32)) | u64(*(&u32(key + isize(len - u64(4) - q))))
-		} else {
-			if len > u64(0) {
-				a = __wyr3(key, len)
-			}
-		}
-	} else {
-		i := len
-		pp := key
-		if i > u64(48) {
-			see1 := seed
-			see2 := seed
-			for i > u64(48) {
-				seed = __wymix(*(&u64(pp)) ^ s1, *(&u64(pp + isize(8))) ^ seed)
-				see1 = __wymix(*(&u64(pp + isize(16))) ^ s2, *(&u64(pp + isize(24))) ^ see1)
-				see2 = __wymix(*(&u64(pp + isize(32))) ^ s3, *(&u64(pp + isize(40))) ^ see2)
-				pp = pp + isize(48)
-				i = i - u64(48)
-			}
-			seed = seed ^ see1 ^ see2
-		}
-		for i > u64(16) {
-			seed = __wymix(*(&u64(pp)) ^ s1, *(&u64(pp + isize(8))) ^ seed)
-			i = i - u64(16)
-			pp = pp + isize(16)
-		}
-		a = *(&u64(pp + isize(i - u64(16))))
-		b = *(&u64(pp + isize(i - u64(8))))
-	}
-	a = a ^ s1
-	b = b ^ seed
-	__wymum(&a, &b)
-	return __wymix(a ^ s0 ^ len, b ^ s1)
+	// `__map_fmix64(h)`, inlined
+	h = h ^ (h >> u64(33))
+	h = h * u64(0xff51afd7ed558ccd)
+	h = h ^ (h >> u64(33))
+	h = h * u64(0xc4ceb9fe1a85ec53)
+	return h ^ (h >> u64(33))
 }
 
 pub struct MapDenseArray {
@@ -198,18 +148,18 @@ fn __map_kv_has_index(m &map, i int) bool {
 fn __map_hash(m &map, pkey &void) u64 {
 	if m.key_kind == 1 {
 		sp :: &string(pkey)
-		return __wyhash(sp.str, u64(sp.len), u64(0))
+		return __map_hash_bytes(sp.str, u64(sp.len))
 	}
 	if m.key_bytes == 8 {
-		return __wyhash64(*(&u64(pkey)), u64(0))
+		return __map_fmix64(*(&u64(pkey)))
 	}
 	if m.key_bytes == 4 {
-		return __wyhash64(u64(*(&u32(pkey))), u64(0))
+		return __map_fmix64(u64(*(&u32(pkey))))
 	}
 	if m.key_bytes == 2 {
-		return __wyhash64(u64(*(&u16(pkey))), u64(0))
+		return __map_fmix64(u64(*(&u16(pkey))))
 	}
-	return __wyhash64(u64(*(&u8(pkey))), u64(0))
+	return __map_fmix64(u64(*(&u8(pkey))))
 }
 
 fn __map_keys_eq(m &map, a &void, b &void) bool {
