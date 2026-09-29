@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>W Playground</title>
+	<meta name="description" content="Write and run W in your browser. The W compiler, written in W, runs as WebAssembly on this page.">
+	<meta name="color-scheme" content="light dark">
+	<link rel="icon" href="w.svg" type="image/svg+xml">
+	<link rel="stylesheet" href="style.css?v=__BUILD_ID__">
+</head>
+<body>
+	<header>
+		<div class="brand">
+			<img class="logo" src="w.svg" alt="">
+			<span class="name">W <span class="muted">Playground</span></span>
+		</div>
+		<div class="toolbar">
+			<button id="run" class="primary" disabled title="Run (Ctrl+Enter)">
+				<svg class="icon play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>
+				<svg class="icon stop" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg>
+				<span class="label">Run</span>
+				<kbd>Ctrl ⏎</kbd>
+			</button>
+			<button id="format" disabled title="Format with wlang fmt (Ctrl+Shift+F)">
+				<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M2 6.5h8M2 10h12M2 13.5h6" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
+				<span>Format</span>
+			</button>
+			<button id="share" title="Copy a link to this code">
+				<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.5l1.3-1.3a2.8 2.8 0 014 4L11 8.5M9 11.5l-1.3 1.3a2.8 2.8 0 01-4-4L5 7.5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
+				<span>Share</span>
+			</button>
+			<label class="select">
+				<span class="sr-only">Examples</span>
+				<select id="examples"><option value="" disabled selected>Examples</option></select>
+			</label>
+		</div>
+		<div class="meta">
+			<span id="status" data-kind="loading" title="Compiler status"><span class="dot"></span><span class="text">Loading compiler…</span></span>
+			<button id="theme" class="icon-only" title="Theme: auto" aria-label="Toggle theme">
+				<svg class="icon auto" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M8 2.5a5.5 5.5 0 010 11z"/></svg>
+				<svg class="icon light" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6L13 13M3 13l1.4-1.4M11.6 4.4L13 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+				<svg class="icon dark" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 10A6 6 0 016 2.5a6 6 0 107.5 7.5z"/></svg>
+			</button>
+		</div>
+	</header>
+
+	<main>
+		<section class="pane editor-pane" aria-label="Code editor">
+			<div class="pane-head">
+				<span class="file">main.w</span>
+			</div>
+			<div id="editor" class="editor">
+				<div class="gutter-wrap"><div class="gutter" aria-hidden="true"></div></div>
+				<div class="code">
+					<pre class="highlight" aria-hidden="true"></pre>
+					<textarea spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="W source code"></textarea>
+				</div>
+			</div>
+		</section>
+
+		<div id="split" class="split" role="separator" aria-orientation="vertical" title="Drag to resize"></div>
+
+		<section class="pane output-pane" aria-label="Program output">
+			<div class="pane-head">
+				<div class="tabs" role="tablist">
+					<button class="tab" role="tab" data-tab="output" aria-selected="true">Output</button>
+					<button class="tab" role="tab" data-tab="input" aria-selected="false">Input &amp; flags</button>
+				</div>
+				<span id="out-status"></span>
+				<button id="clear" class="icon-only" title="Clear output" aria-label="Clear output">
+					<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linejoin="round"/></svg>
+				</button>
+			</div>
+			<div id="panel-output" class="panel">
+				<pre id="output" class="output" aria-live="polite"></pre>
+			</div>
+			<div id="panel-input" class="panel form" hidden>
+				<label>
+					<span class="label">Compiler flags</span>
+					<input id="flags" type="text" spellcheck="false" placeholder="-d debug  -d level=3">
+					<span class="hint">Passed to <code>wlang</code> before <code>run</code>, e.g. <code>-d</code> defines read with <code>@d.name</code>.</span>
+				</label>
+				<label>
+					<span class="label">Program arguments</span>
+					<input id="args" type="text" spellcheck="false" placeholder="one two three">
+					<span class="hint">What <code>arguments()</code> returns after the program name.</span>
+				</label>
+				<label class="grow">
+					<span class="label">Standard input</span>
+					<textarea id="stdin" spellcheck="false" placeholder="Text the program reads from stdin"></textarea>
+				</label>
+			</div>
+		</section>
+	</main>
+
+	<footer>
+		<span id="version"></span>
+		<span class="muted">The W compiler, written in W, compiled to WebAssembly. Everything runs locally in your browser.</span>
+	</footer>
+
+	<div id="toast" role="status"></div>
+
+	<script src="assets.js?v=__BUILD_ID__"></script>
+	<script src="editor_wasm.js?v=__BUILD_ID__"></script>
+	<script src="editor.js?v=__BUILD_ID__"></script>
+	<script src="app.js?v=__BUILD_ID__"></script>
+</body>
+</html>

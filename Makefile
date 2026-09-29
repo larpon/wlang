@@ -4,7 +4,7 @@ LDFLAGS ?=
 W_SEED_REPO ?= https://github.com/larpon/wlang-seed.git
 W_SEED_ARCH ?= $(shell uname -m | sed -e 's/^x86_64$$/amd64/' -e 's/^aarch64$$/arm64/' -e 's/^armv[67].*/arm32/')
 
-.PHONY: all seed wlang
+.PHONY: all seed wlang clean
 
 all: seed wlang
 
@@ -17,3 +17,6 @@ wlang:
 	cmd/w0wlang -b c -o cmd/w1wlang cmd/wlang.w
 	cmd/w1wlang -b c -o cmd/wlang cmd/wlang.w
 	rm cmd/w0wlang cmd/w1wlang
+
+clean:
+	rm -rf platforms/web/dist platforms/web/build
