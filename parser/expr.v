@@ -781,8 +781,8 @@ fn finish_call(mut p Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 	if tok.kind != .rpar {
 		for !p.done() {
 			cur := p.cur()
-			// Trailing struct params ("named arguments") syntax: `x(<ident>: <expr>, ...)`
-			if cur.kind == .ident && p.peek(1).kind == .colon {
+			// Trailing struct params ("named arguments") `x(<ident>: <expr>, ...)` (incl. keywords `alias:`)
+			if (cur.kind == .ident || cur.kind.is_keyword()) && p.peek(1).kind == .colon {
 				if !kv_mode {
 					kv_start_pos = cur.pos()
 					kv_mode = true
