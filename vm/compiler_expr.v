@@ -301,7 +301,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 								}
 								if value_expr.foreign == none {
 									// The ident refers to a top level fn decl in the AST - compile it...
-									c.expr(stmt.value)
+									c.compile_top_level_fn(c.ast, stmt.value)
 									return
 								}
 							}
@@ -789,10 +789,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 												return
 											}
 										}
-										saved_ast := c.ast
-										c.ast = unsafe { &module_ast }
-										c.expr(mod_stmt.value)
-										c.ast = saved_ast
+										c.compile_top_level_fn(&module_ast, mod_stmt.value)
 										found = true
 										return
 									}
@@ -1215,10 +1212,7 @@ fn (mut c Compiler) compile_module_fn_ref(ident string) bool {
 			if stmt is ast.DeclStmt && stmt.ident == ident {
 				value_expr := module_ast.expr(stmt.value)
 				if value_expr is ast.FnExpr && !value_expr.is_method && value_expr.foreign == none {
-					saved_ast := c.ast
-					c.ast = unsafe { &module_ast }
-					c.expr(stmt.value)
-					c.ast = saved_ast
+					c.compile_top_level_fn(&module_ast, stmt.value)
 					return true
 				}
 			}
@@ -1354,7 +1348,26 @@ fn (mut c Compiler) index_expr(expr ast.IndexExpr) {
 	c.emit_op_short(.load, elem)
 }
 
+fn (mut c Compiler) compile_top_level_fn(code_ast &ast.AST, value ast.ExprId) {
+	saved_ast := c.ast
+	c.ast = unsafe { code_ast }
+	c.is_top_level_fn = true
+	c.expr(value)
+	c.is_top_level_fn = false
+	c.ast = saved_ast
+}
+
+fn (c &Compiler) root() &Compiler {
+	mut r := unsafe { c }
+	for r.enclosing != unsafe { nil } {
+		r = r.enclosing
+	}
+	return r
+}
+
 pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
+	top_level := c.is_top_level_fn
+	c.is_top_level_fn = false
 	if foreign := expr.foreign {
 		foreign_lib := foreign.lib
 		_, _ := c.facts().find_var_or_error(foreign_lib, ScopeKey.from_id(expr.scope_id)) or {
@@ -1375,7 +1388,7 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 
 	mut nc := make_compiler(CompilerConfig{ ...c.config, wtrace: c.config.wtrace.bump_level() })
 	// mut nc := new_compiler(c.config)
-	nc.enclosing = unsafe { &c }
+	nc.enclosing = if top_level { c.root() } else { unsafe { &c } }
 	nc.ast = c.ast
 	nc.init(.function)
 	nc.cur_return_type = expr.return_type
@@ -1538,10 +1551,7 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 									}
 								}
 							}
-							saved_ast := c.ast
-							c.ast = unsafe { &module_ast }
-							c.expr(stmt.value)
-							c.ast = saved_ast
+							c.compile_top_level_fn(&module_ast, stmt.value)
 							c.emit_args(expr)
 							c.emit_call(expr, arg_count)
 							c.emit_call_option_result_handling(expr)

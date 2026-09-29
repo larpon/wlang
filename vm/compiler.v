@@ -70,9 +70,10 @@ pub mut:
 	infer  Infer
 	errors []w.WError
 mut:
-	enclosing &Compiler = unsafe { nil }
-	fun       bc.Fn
-	fun_type  bc.FnType
+	enclosing       &Compiler = unsafe { nil }
+	is_top_level_fn bool
+	fun             bc.Fn
+	fun_type        bc.FnType
 
 	cur_return_type     ?types.Type // return type of currently compiled function/method
 	cur_callee_receiver ast.ExprId = ast.c_nothing // currently compiled receiver (`args[0]` injection)

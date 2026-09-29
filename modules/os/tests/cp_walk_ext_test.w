@@ -21,16 +21,16 @@ fn test_cp(root string) ! {
 }
 
 fn test_cp_to_folder(root string) ! {
-	src_file := os.join_path_single(root, 'cp_to_folder_example.txt')
+	file_name := os.join_path_single(root, 'cp_to_folder_example.txt')
 	folder := os.join_path_single(root, 'test_cp_to_folder')
 	os.mkdir(folder)!
-	os.write_file(src_file, 'Test data 1 2 3, W is awesome #$%^[]!~⭐')!
-	os.cp(src_file, folder)!
+	os.write_file(file_name, 'Test data 1 2 3, W is awesome #$%^[]!~⭐')!
+	os.cp(file_name, folder)!
 	new_file_path := os.join_path_single(folder, 'cp_to_folder_example.txt')
-	old_file := os.read_file(src_file)!
+	old_file := os.read_file(file_name)!
 	new_file := os.read_file(new_file_path)!
 	assert old_file == new_file
-	os.rm(src_file)!
+	os.rm(file_name)!
 	os.rm(new_file_path)!
 	os.rmdir(folder)!
 }
