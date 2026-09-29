@@ -1337,7 +1337,8 @@ cmd/wlang --prod -o myapp file.w
 
 Currently it:
 * Remove all `assert` statements from the program
-* Compile generated C optimized via (`-O3 -flto -fno-strict-aliasing -DNDEBUG`)
+* Compile generated C with `-DNDEBUG` and suggested optimization flags
+  (without `--cc`, `--prod` will choose, in order, between `gcc`, `clang`, `cc`)
 
 Production builds can be detected in W code via `@build.prod`:
 
