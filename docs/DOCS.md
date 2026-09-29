@@ -739,8 +739,9 @@ for {
 
 ### defer
 
-A `defer` block runs when the surrounding function exits, including on early `return`. Multiple
-`defer`s run in reverse order (last registered runs first).
+A `defer` block execute at the end of the current scope block, including early `return`.
+Inside loops a `defer` runs at end of every iteration. A `defer(fn)` block executes on function exit.
+Multiple `defer`s run in *reverse* order (LIFO / last in first out).
 
 ```w
 fn work() {
@@ -748,9 +749,18 @@ fn work() {
   defer { println('cleanup runs first') }
   println('body')
 }
+
+fn timed() {
+  $if @d.time_all {
+    sw := time.new_stopwatch()
+    // `defer` would run at the end of this `$if` block
+    defer(fn) { println('timed took ${sw.elapsed()}') }
+  }
+  println('body')
+}
 ```
 
-Inside a `defer` block of a function that returns a value, `$returned` is the value being returned:
+Inside a `defer` or `defer(fn)` block of functions that returns a value, the value is available as `$returned`:
 
 ```w
 fn double(x int) int {
