@@ -6,6 +6,7 @@ import os
 import w
 
 const c_compilers = ['tcc', 'cc']
+const c_prod_compilers = ['gcc', 'clang', 'cc']
 
 pub const target_oses = [w.c_os_linux, w.c_os_windows, w.c_os_macos, w.c_os_freebsd, w.c_os_openbsd,
 	w.c_os_android, w.c_os_wasm32_emcc]
@@ -23,17 +24,75 @@ pub:
 	target_os string // `--os=<target_os>`, empty for host compiles
 }
 
-// prod_cflags returns the optimization flags a `--prod` build pass to `cc_exe` C compiler.
-pub fn prod_cflags(cc_exe string) []string {
-	if os.file_name(cc_exe).contains('tcc') {
-		// tcc has no optimizing
-		return ['-DNDEBUG']
-	}
-	return ['-O3', '-flto', '-fno-strict-aliasing', '-DNDEBUG']
+pub enum CCompiler {
+	unknown
+	gcc
+	clang
+	zig_cc
+	tcc
+	icc
+	msvc
+	emcc
 }
 
-// cc_command returns the absolute path of C compiler to run.
-pub fn cc_command(cc string) ![]string {
+pub fn determine_cc(cc_exe string) CCompiler {
+	if kind := cc_family_by_name(os.file_name(cc_exe)) {
+		return kind
+	}
+	if kind := cc_family_by_name(os.file_name(os.real_path(cc_exe))) {
+		return kind
+	}
+	ver := os.execute('${os.quoted_path(cc_exe)} --version').output
+	if ver.contains('Free Software Foundation') {
+		return .gcc
+	}
+	if ver.contains('clang version') {
+		return .clang
+	}
+	return .unknown
+}
+
+fn cc_family_by_name(name string) ?CCompiler {
+	n := name.to_lower()
+	return match true {
+		n.contains('tcc') || n.contains('tinyc') { .tcc }
+		n.contains('emcc') { .emcc }
+		n.contains('zig') { .zig_cc }
+		n.contains('clang') { .clang }
+		n.contains('gcc') || n.contains('g++') { .gcc }
+		n.contains('icc') || n.contains('icx') { .icc }
+		n.contains('msvc') || n == 'cl' || n == 'cl.exe' { .msvc }
+		else { none }
+	}
+}
+
+pub fn prod_cflags(cc CCompiler, target_os string) []string {
+	return match cc {
+		.gcc {
+			// gcc newer than 10.2 miscompiles `-O3 -flto` code unless strict aliasing is off
+			['-O3', '-flto', '-fno-strict-aliasing']
+		}
+		.clang, .zig_cc {
+			if target_os == w.c_os_windows {
+				['-O3']
+			} else {
+				['-O3', '-flto']
+			}
+		}
+		.icc {
+			['-Ofast']
+		}
+		.tcc {
+			// tcc does not optimize
+			[]string{}
+		}
+		.msvc, .emcc, .unknown {
+			['-O2']
+		}
+	}
+}
+
+pub fn cc_command(cc string, prod bool) ![]string {
 	if cc != '' {
 		// NOTE: `cc` may be `zig cc`
 		fields := cc.fields()
@@ -44,12 +103,13 @@ pub fn cc_command(cc string) ![]string {
 		argv << fields[1..]
 		return argv
 	}
-	for candidate in c_compilers {
+	candidates := if prod { c_prod_compilers } else { c_compilers }
+	for candidate in candidates {
 		if exe := os.find_abs_path_of_executable(candidate) {
 			return [exe]
 		}
 	}
-	return error('no C compiler found (looked for ${c_compilers.join(', ')})')
+	return error('no C compiler found (looked for ${candidates.join(', ')})')
 }
 
 // build writes the C source of `res` to a work directory, compiles it and returns the path to the binary.
@@ -72,11 +132,12 @@ pub fn build(res CResult, config BuildConfig) !string {
 	c_path := os.join_path(work, '${config.base}_${pid}.c')
 	bin_path := os.join_path(work, '${config.base}_${pid}${exe_ext}')
 	os.write_file(c_path, res.source)!
-	mut cmd := cc_command(config.cc)!
+	mut cmd := cc_command(config.cc, config.prod)!
 	cc_exe := cmd[0]
 	cmd << [c_path, '-o', bin_path]
 	if config.prod {
-		cmd << prod_cflags(cc_exe)
+		cmd << prod_cflags(determine_cc(cc_exe), target_os)
+		cmd << '-DNDEBUG'
 	}
 	cmd << res.cflags
 	cmd << config.cflags
@@ -88,6 +149,9 @@ pub fn build(res CResult, config BuildConfig) !string {
 		cmd << f
 	}
 	cmd << config.ldflags
+	$if trace_cc ? {
+		eprintln('cc: ${cmd.join(' ')}')
+	}
 	comp := os.execute(cmd.join(' '))
 	if comp.exit_code != 0 {
 		return error('C compilation failed:\n${comp.output}\n--- command ---\n${cmd.join(' ')}')

@@ -52,7 +52,7 @@ fn comptime_run_files() []string {
 }
 
 fn test_comptime_backends_agree() {
-	if _ := cgen.cc_command('') {
+	if _ := cgen.cc_command('', false) {
 	} else {
 		eprintln('[SKIP] ${@FN}: no C compiler available: ${err.msg()}')
 		return
