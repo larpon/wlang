@@ -1387,12 +1387,19 @@ fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, sco
 	size_arg := c.make_type_size_expr(mut code_ast, elem_type, native_size, pos)
 
 	// arr := __new_array(0, cap, elem_size, elem_type)
-	call := ast_fn_call(mut code_ast, w.c_builtin_array_new_fn, [
-		ast_literal(mut code_ast, .integer, '0', pos),
-		ast_literal(mut code_ast, .integer, '${expr.exprs.len}', pos),
-		size_arg,
-		ast_literal(mut code_ast, .integer, '${native_elem_type}', pos),
-	], scope_id, pos)
+	mut new_args := [ast_literal(mut code_ast, .integer, '0', pos),
+		ast_literal(mut code_ast, .integer, '${expr.exprs.len}', pos), size_arg,
+		ast_literal(mut code_ast,
+			.integer, '${native_elem_type}', pos)]
+	mut new_fn := w.c_builtin_array_new_fn
+	if expr.allocator != ast.c_nothing {
+		new_args << code_ast.make_expr(ast.NilExpr{
+			pos: pos
+		})
+		new_args << expr.allocator
+		new_fn = w.c_builtin_array_new_init_alloc_fn
+	}
+	call := ast_fn_call(mut code_ast, new_fn, new_args, scope_id, pos)
 	stmts << ast_decl(mut code_ast, arr_ident, call, scope_id, pos)
 
 	// Register the array variable in facts so the compiler can resolve .__push() etc.
@@ -1476,6 +1483,9 @@ fn (mut c Cat) make_array_field_init_stmts(mut code_ast ast.AST, arr_ident strin
 			expr.init
 		} else {
 			c.make_type_default_expr(mut code_ast, elem_type, scope_id)
+		}
+		if expr.allocator != ast.c_nothing {
+			c.rewrite_init_allocators_in_expr(mut code_ast, init_value, expr.allocator)
 		}
 		// Desugar any array literals nested in the fill value (e.g. `[][]int{...}` or struct array fields)
 		stmts << c.extract_array_inits_from_expr(mut code_ast, init_value, scope_id, elem_size)
@@ -2164,6 +2174,7 @@ fn (mut c Cat) rewrite_ast_passes(mut code_ast ast.AST) {
 	c.rewrite_alias_calls(mut code_ast)
 	c.rewrite_option_result_returns(mut code_ast)
 	c.rewrite_defer_stmts(mut code_ast)
+	c.rewrite_heap_init_allocators(mut code_ast)
 	c.rewrite_array_exprs(mut code_ast)
 	c.rewrite_map_exprs(mut code_ast)
 	c.rewrite_heap_struct_inits(mut code_ast)
@@ -2536,6 +2547,109 @@ fn (mut c Cat) make_context_init_stmt(mut code_ast ast.AST, scope_id string) ast
 			})
 		})
 	})
+}
+
+// rewrite_heap_init_allocators rewrites array and map inits in fields of `&T{..., @allocator: a}` init.
+// So inits allocate via `a` (`[1, 2]` in `&T{items: [1, 2], @allocator: a}`).
+fn (mut c Cat) rewrite_heap_init_allocators(mut code_ast ast.AST) {
+	for i := 1; i < code_ast.exprs.len; i++ {
+		expr := code_ast.exprs[i]
+		if expr is ast.UnionOrStructInitExpr {
+			kv := expr.at_allocator_field(code_ast) or { continue }
+			for field in expr.fields {
+				if field.key != kv.key {
+					c.rewrite_init_allocators_in_expr(mut code_ast, field.value, kv.value)
+				}
+			}
+		}
+	}
+}
+
+// rewrite_init_allocators_in_expr rewrites every array and map init in `id` ,that does not have an `@allocator:`,
+// to have one - including any nested inits.
+fn (mut c Cat) rewrite_init_allocators_in_expr(mut code_ast ast.AST, id ast.ExprId, alloc ast.ExprId) {
+	if id == ast.c_nothing {
+		return
+	}
+	expr := code_ast.expr(id)
+	match expr {
+		ast.ArrayInitExpr {
+			mut own := expr.allocator
+			if !expr.is_fixed && own == ast.c_nothing {
+				own = code_ast.copy_expr_from(&code_ast, alloc)
+				code_ast.set_expr(id, ast.ArrayInitExpr{
+					...expr
+					allocator: own
+				})
+			}
+			if own == ast.c_nothing {
+				own = alloc
+			}
+			c.rewrite_init_allocators_in_expr(mut code_ast, expr.init, own)
+			for elem in expr.exprs {
+				c.rewrite_init_allocators_in_expr(mut code_ast, elem, own)
+			}
+		}
+		ast.MapInitExpr {
+			mut own := expr.allocator
+			if own == ast.c_nothing {
+				own = code_ast.copy_expr_from(&code_ast, alloc)
+				code_ast.set_expr(id, ast.MapInitExpr{
+					...expr
+					allocator: own
+				})
+			}
+			for kv in expr.kv_exprs {
+				c.rewrite_init_allocators_in_expr(mut code_ast, kv.key, own)
+				c.rewrite_init_allocators_in_expr(mut code_ast, kv.value, own)
+			}
+		}
+		ast.UnionOrStructInitExpr {
+			if _ := expr.at_allocator_field(code_ast) {
+				return
+			}
+			for field in expr.fields {
+				c.rewrite_init_allocators_in_expr(mut code_ast, field.value, alloc)
+			}
+		}
+		ast.GroupExpr {
+			c.rewrite_init_allocators_in_expr(mut code_ast, expr.expr, alloc)
+		}
+		else {}
+	}
+}
+
+fn (c &Cat) has_init_without_allocator(code_ast &ast.AST, id ast.ExprId) bool {
+	if id == ast.c_nothing {
+		return false
+	}
+	expr := code_ast.expr(id)
+	match expr {
+		ast.ArrayInitExpr {
+			if !expr.is_fixed && expr.allocator == ast.c_nothing {
+				return true
+			}
+			return c.has_init_without_allocator(code_ast, expr.init)
+				|| expr.exprs.any(c.has_init_without_allocator(code_ast, it))
+		}
+		ast.MapInitExpr {
+			return expr.allocator == ast.c_nothing
+				|| expr.kv_exprs.any(c.has_init_without_allocator(code_ast, it.key)
+				|| c.has_init_without_allocator(code_ast, it.value))
+		}
+		ast.UnionOrStructInitExpr {
+			if _ := expr.at_allocator_field(code_ast) {
+				return false
+			}
+			return expr.fields.any(c.has_init_without_allocator(code_ast, it.value))
+		}
+		ast.GroupExpr {
+			return c.has_init_without_allocator(code_ast, expr.expr)
+		}
+		else {
+			return false
+		}
+	}
 }
 
 // make_type_default_expr returns a default value expression for `t` in `code_ast`.

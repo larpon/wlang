@@ -1129,6 +1129,60 @@ a := []int{cap: 8, @allocator: my_allocator} // array
 m := #[int]int{@allocator: my_allocator}    // map
 ```
 
+### Nested arrays and maps
+
+Arrays or maps use the allocator they were *created* with.
+So when arrays or maps need to grow, and thus need to allocate more memory, they use the
+allocator they were created with:
+
+```w
+a := []int{@allocator: al} // `a` allocates via `al`
+b := []int{}               // `b` allocates via `context.@allocator`
+```
+
+Empty arrays or maps allocate nothing. Memory is allocated by the first `<<` or `m[k] = v`.
+
+#### Which allocator does a nested *inner* array or map use?
+
+If W creates the inner array or map for you automatically, it uses the allocator of the
+outer / parent:
+
+```w
+m := #[string][]int{@allocator: al}
+m['x'] << 1 // the new `m['x']` array allocates via `al`, like `m`
+
+rows := [][]int{len: 3, @allocator: al}
+rows[0] << 1 // the 3 rows allocate via `al`, like `rows`
+
+bag := &Bag{items: [1, 2], @allocator: al} // `items` allocates via `al`, like `bag`
+```
+
+A custom literal added separately is a new container, so it uses `context.@allocator`:
+
+```w
+lists := [][]int{@allocator: al}
+lists << [1, 2] // `[1, 2]` allocates via `context.@allocator`, not `al`
+```
+
+You can use `push_context` to give all the literals in a block another allocator.
+
+#### Freeing
+
+`free()` frees the array's or map's used memory - not any memory of arrays and maps *inside* it.
+So any inner arrays or maps needs to be freed before the outer:
+
+```w
+grid := [][]int{}
+grid << [1, 2]
+grid << [3]
+for _, row in grid {
+  row.free()
+}
+grid.free()
+```
+
+Arena memory allocators is very handy for lowering complexity of these types of constructs.
+
 ### The `mem` module
 
 `$import mem` gives you:

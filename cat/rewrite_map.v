@@ -929,6 +929,14 @@ fn (mut c Cat) make_map_get_stmts(mut code_ast ast.AST, x_ident string, idx ast.
 		z_ident := '__mget_z_${c.rewrite.desugar_counter}'
 		c.rewrite.desugar_counter++
 		zexpr := c.make_type_default_expr(mut code_ast, val_c, scope_id)
+		if c.has_init_without_allocator(code_ast, zexpr) {
+			addr_m_a := ast_addr_of(mut code_ast, ast_ident(mut code_ast, map_ident, scope_id,
+				pos), pos)
+			alloc_call := ast_fn_call(mut code_ast, w.c_builtin_map_allocator_fn, [
+				addr_m_a,
+			], scope_id, pos)
+			c.rewrite_init_allocators_in_expr(mut code_ast, zexpr, alloc_call)
+		}
 		stmts << c.extract_array_inits_from_expr(mut code_ast, zexpr, scope_id, bc.c_sizeof_value)
 		stmts << c.extract_map_reads(mut code_ast, zexpr, scope_id)
 		stmts << ast_decl(mut code_ast, z_ident, zexpr, scope_id, pos)

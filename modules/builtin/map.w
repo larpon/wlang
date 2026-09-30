@@ -89,14 +89,11 @@ pub struct map {
 	allocator       mem.Allocator // sat by `__new_map_alloc`, used for every metas (re)alloc/free
 }
 
-// __new_map_alloc builds an empty map, allocating via `allocator`.
+// __new_map_alloc builds an empty map that allocates via `allocator`.
+// empty maps does not allocate anything until the first `__map_set` (`__map_ensure_buffers`).
 // NOTE: declared before `__new_map` (which calls it) so script mode declaration order works.
 fn __new_map_alloc(key_bytes int, value_bytes int, key_kind int, allocator mem.Allocator) map {
 	init_capacity :: u32(32)
-	extra :: u32(4)
-	count :: init_capacity + extra
-	metas :: &u32(allocator.alloc(u64(count * u32(4))))
-	mem.memset(metas, 0, isize(count * u32(4)))
 	return map{
 		key_bytes:       key_bytes
 		value_bytes:     value_bytes
@@ -104,12 +101,29 @@ fn __new_map_alloc(key_bytes int, value_bytes int, key_kind int, allocator mem.A
 		even_index:      init_capacity - u32(2)
 		cached_hashbits: 16
 		shift:           u64(5)
-		key_values:      __new_dense_array(key_bytes, value_bytes, allocator)
-		metas:           metas
-		extra_metas:     extra
+		key_values:      MapDenseArray{
+			key_bytes:   key_bytes
+			value_bytes: value_bytes
+			allocator:   allocator
+		}
+		metas:           nil
+		extra_metas:     u32(4)
 		len:             0
 		allocator:       allocator
 	}
+}
+
+// __map_ensure_buffers allocates, if needed, map buffers.
+fn __map_ensure_buffers(m &map) {
+	if m.metas != nil {
+		return
+	}
+	alloc :: __pick_allocator(m.allocator, context.@allocator)
+	m.allocator = alloc
+	count :: m.even_index + u32(2) + m.extra_metas
+	m.metas = &u32(alloc.alloc(u64(count * u32(4))))
+	mem.memset(m.metas, 0, isize(count * u32(4)))
+	m.key_values = __new_dense_array(m.key_bytes, m.value_bytes, alloc)
 }
 
 // __new_map builds an empty map using `context.@allocator`.
@@ -331,7 +345,7 @@ fn __map_expand(m &map) {
 // __map_get_check returns a pointer to the stored value bytes, or `nil` if `key` is absent.
 fn __map_get_check(m &map, key &void) &void {
 	if m.metas == nil {
-		return nil // TODO: what does an empty map contain if queried?? See "map_zero_value_read.w"
+		return nil // an empty map allocates nothing (`__new_map_alloc`)
 	}
 	h :: __map_hash(m, key)
 	index := u32(h & u64(m.even_index))
@@ -355,6 +369,7 @@ fn __map_get_check(m &map, key &void) &void {
 
 // __map_set inserts or overwrites the value for `key`. `key`/`value` are pointers to the raw bytes.
 fn __map_set(m &map, key &void, value &void) {
+	__map_ensure_buffers(m)
 	if u64(m.len) * u64(10) > u64(m.even_index) * u64(4) {
 		__map_expand(m)
 	}
@@ -389,6 +404,12 @@ fn __map_get(m &map, key &void, zero &void) &void {
 	return p
 }
 
+// __map_allocator returns the allocator `m` allocates with.
+// NOTE: CAT desugar helper for `m[k]`
+fn __map_allocator(m &map) mem.Allocator {
+	return m.allocator
+}
+
 // __map_exists returns whether `key` is present in the map.
 // NOTE: CAT desugaring of `k in m`
 fn __map_exists(m &map, key &void) bool {
@@ -398,6 +419,9 @@ fn __map_exists(m &map, key &void) bool {
 
 // __map_delete removes `key` from the map (no-op if absent).
 fn __map_delete(m &map, key &void) {
+	if m.metas == nil {
+		return
+	}
 	im :: __map_key_to_index(m, key)
 	iml :: __map_meta_less(m, im.index, im.meta)
 	index := iml.index
@@ -429,12 +453,22 @@ pub fn (m &map) delete(key &void) {
 
 // __map_free frees the map's `metas` and `key_values` buffers its allocator.
 fn __map_free(m &map) {
+	if m.metas == nil {
+		return
+	}
 	m.allocator.free(m.metas)
 	m.key_values.allocator.free(m.key_values.keys)
 	m.key_values.allocator.free(m.key_values.values)
 	if m.key_values.all_deleted != nil {
 		m.key_values.allocator.free(m.key_values.all_deleted)
 	}
+	m.metas = nil
+	m.key_values = MapDenseArray{
+		key_bytes:   m.key_bytes
+		value_bytes: m.value_bytes
+		allocator:   m.key_values.allocator
+	}
+	m.len = 0
 }
 
 // free releases the map's memory.
@@ -447,6 +481,9 @@ pub fn (m &map) free() {
 // TODO: currently needs compiler help. CAT types result as receiver's `#[K]V` (`infer.v`), not as `map`...
 pub fn (m &map) clone(al mem.Allocator) map {
 	alloc :: __pick_allocator(al, context.@allocator)
+	if m.metas == nil {
+		return __new_map_alloc(m.key_bytes, m.value_bytes, m.key_kind, alloc)
+	}
 	metasize :: isize(u32(4) * (m.even_index + u32(2) + m.extra_metas))
 	metas :: &u32(alloc.alloc(u64(metasize)))
 	mem.memcpy(metas, m.metas, metasize)
@@ -487,6 +524,9 @@ pub fn (m &map) clone(al mem.Allocator) map {
 
 // clear clears the map without deallocating the allocated data.
 pub fn (m &map) clear() {
+	if m.metas == nil {
+		return
+	}
 	if m.key_values.all_deleted != nil {
 		m.key_values.allocator.free(m.key_values.all_deleted)
 		m.key_values.all_deleted = nil

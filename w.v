@@ -201,6 +201,7 @@ pub const c_builtin_map_new_fn = '__new_map'
 pub const c_builtin_map_new_alloc_fn = '__new_map_alloc'
 pub const c_builtin_map_set_fn = '__map_set'
 pub const c_builtin_map_get_fn = '__map_get'
+pub const c_builtin_map_allocator_fn = '__map_allocator' // `m[k]` default value allocator
 pub const c_builtin_map_exists_fn = '__map_exists' // `k in m`
 pub const c_builtin_map_delete_fn = '__map_delete' // `m.delete(k)`
 pub const c_builtin_map_free_fn = '__map_free' // `m.free()`
