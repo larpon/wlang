@@ -1211,6 +1211,89 @@ pub fn mv(src string, dst string, a mem.Allocator) ! {
 	}
 }
 
+// cp_all will recursively copy `src` to `dst`, optionally overwriting files or dirs in `dst`.
+pub fn cp_all(src string, dst string, overwrite bool, a mem.Allocator) ! {
+	alloc :: __pick_allocator(a, context.@allocator)
+	source_path :: real_path(src, alloc)
+	dest_path :: real_path(dst, alloc)
+	defer {
+		alloc.free(source_path.str)
+		alloc.free(dest_path.str)
+	}
+	if !exists(source_path, alloc) {
+		return error("Source path doesn't exist")
+	}
+	// single file copy
+	if !is_dir(source_path, alloc) {
+		fname :: file_name(source_path, alloc)
+		adjusted_path :: if is_dir(dest_path, alloc) {
+			join_path_single(dest_path, fname, alloc)
+		} else {
+			dest_path.clone(alloc)
+		}
+		defer {
+			alloc.free(fname.str)
+			alloc.free(adjusted_path.str)
+		}
+		if exists(adjusted_path, alloc) {
+			if overwrite {
+				rm(adjusted_path, alloc)!
+			} else {
+				return error('Destination file path already exist')
+			}
+		}
+		cp(source_path, adjusted_path, allocator: alloc)!
+		return
+	}
+	if !exists(dest_path, alloc) {
+		mkdir(dest_path, allocator: alloc)!
+	}
+	if !is_dir(dest_path, alloc) {
+		return error('Destination path is not a valid directory')
+	}
+	files :: ls(source_path, alloc)!
+	defer {
+		for _, file in files {
+			alloc.free(file.str)
+		}
+		files.free()
+	}
+	for _, file in files {
+		sp :: join_path_single(source_path, file, alloc)
+		dp :: join_path_single(dest_path, file, alloc)
+		defer {
+			alloc.free(sp.str)
+			alloc.free(dp.str)
+		}
+		if is_dir(sp, alloc) {
+			if !exists(dp, alloc) {
+				mkdir(dp, allocator: alloc)!
+			}
+		}
+		cp_all(sp, dp, overwrite, alloc) or {
+			rmdir(dp, alloc) or { return err }
+			return err
+		}
+	}
+}
+
+@[params]
+pub struct MvParams {
+	overwrite bool = true
+	allocator mem.Allocator
+}
+
+// mv_by_cp copies files or folders from `source` to `target`. If copy is successful, `source` is deleted.
+// mv_by_cp is useful when the paths are not on the same drive/mount/partition/filesystem.
+pub fn mv_by_cp(source string, target string, opts MvParams) ! {
+	cp_all(source, target, opts.overwrite, opts.allocator)!
+	if is_dir(source, opts.allocator) {
+		rmdir_all(source, opts.allocator)!
+		return
+	}
+	rm(source, opts.allocator)!
+}
+
 // TODO: needs a C header parser:
 // C `<fcntl.h>` `O_RDONLY`, `O_WRONLY`, `O_CREAT`, `O_TRUNC`, `O_EXCL` and `<sys/stat.h>` `S_IRUSR`, `S_IWUSR`
 $if @os.macos || @os.freebsd || @os.openbsd {
