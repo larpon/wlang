@@ -70,6 +70,8 @@ Downloads ready in '$dest'
   1. Cross-compile wlang.exe on Linux with mingw-w64, libffi extracted to '<ffi>':
        cmd/wlang --cc=x86_64-w64-mingw32-gcc --os=windows --cflags=-I<ffi> \\
          "--ldflags=-L<ffi> -Wl,--stack,67108864" -o wlang.exe cmd/wlang.w
+     Put 'libffi-8.dll' and mingw-w64's 'libwinpthread-1.dll' next to wlang.exe
+     ('/usr/x86_64-w64-mingw32/bin/libwinpthread-1.dll' on Linux)
 
   2. On Windows, from the W repo root (modules are found in '.\\modules'):
        wlang.exe --cc=gcc --cflags=-I<ffi> "--ldflags=-L<ffi> -Wl,--stack,67108864" -o w2.exe cmd/wlang.w
@@ -81,6 +83,8 @@ Downloads ready in '$dest'
      with '<sdl>' = 'SDL3-3.4.8\\x86_64-w64-mingw32'.
 
 == Testing Windows builds with wine on Linux (without writing to \$HOME) ==
+
+Copy '/usr/x86_64-w64-mingw32/bin/libwinpthread-1.dll' next to the program (otherwise wine exits with code 53 / no output)
 
   w=/tmp/w-wine-windows; mkdir -p \$w
   env WINEPREFIX=\$w/prefix XDG_CACHE_HOME=\$w/xdg/cache XDG_CONFIG_HOME=\$w/xdg/config \\
