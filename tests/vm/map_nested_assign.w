@@ -1,4 +1,4 @@
-struct Holder {
+struct OpsTable {
 	ops #[string]#[string]bool
 }
 
@@ -28,7 +28,7 @@ fn main() {
 	counts['a'][1] = 11
 	assert counts['a'][1] == 11
 
-	h := &Holder{ops: #[string]#[string]bool{}}
+	h := &OpsTable{ops: #[string]#[string]bool{}}
 	h.ops['Foo']['=='] = true
 	h.ops['Foo']['!='] = true
 	assert h.ops['Foo']['==']

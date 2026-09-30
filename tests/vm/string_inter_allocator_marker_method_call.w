@@ -1,19 +1,19 @@
 $import mem
 
-struct Holder {
+struct AllocatorOwner {
 	al mem.Allocator
 }
 
-fn (h &Holder) allocator() mem.Allocator {
+fn (h &AllocatorOwner) allocator() mem.Allocator {
 	return h.al
 }
 
-fn (h &Holder) name(s string) string {
+fn (h &AllocatorOwner) name(s string) string {
 	return 'name: ${s}'@(h.allocator())
 }
 
 fn main() {
-	h := &Holder{
+	h := &AllocatorOwner{
 		al: mem.default_allocator()
 	}
 	n := h.name('x')

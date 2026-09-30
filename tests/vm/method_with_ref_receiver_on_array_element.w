@@ -16,7 +16,7 @@ fn (p Pt) sum() int {
 	return p.x + p.y
 }
 
-struct Holder {
+struct PtList {
 	pts []Pt
 }
 
@@ -44,7 +44,7 @@ fn main() {
 	assert ps[1].sum() == 204 // `p` receiver in `sum` is by-value, so it should not mutate the array instance
 	assert ps[1].x == 202
 
-	h := Holder{}
+	h := PtList{}
 	h.pts << Pt{x: 7, y: 7}
 	h.pts[0].bump()
 	assert h.pts[0].x == 107

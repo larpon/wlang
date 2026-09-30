@@ -1,10 +1,10 @@
-struct Holder {
+struct ArrAndMapFields {
 	arr []int
 	m   #[string]int
 }
 
 fn main() {
-	h := Holder{arr: []int{cap: 4}, m: #[string]int{}}
+	h := ArrAndMapFields{arr: []int{cap: 4}, m: #[string]int{}}
 	h.arr << 1
 	h.arr << 2
 

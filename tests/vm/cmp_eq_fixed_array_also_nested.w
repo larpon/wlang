@@ -7,7 +7,7 @@ struct Od {
 	i Inner
 }
 
-struct Holder {
+struct OdTriple {
 	fa [3]Od
 }
 
@@ -47,8 +47,8 @@ fn main() {
 	n2 := [2][2]int{init: [2]int{init: 5}}
 	assert n1 == n2
 
-	h1 := Holder{fa: [3]Od{init: Od{v: 7}}}
-	h2 := Holder{fa: [3]Od{init: Od{v: 7}}}
+	h1 := OdTriple{fa: [3]Od{init: Od{v: 7}}}
+	h2 := OdTriple{fa: [3]Od{init: Od{v: 7}}}
 	assert h1 == h2
 	h2.fa[2].v = 8
 	assert h1 != h2

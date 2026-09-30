@@ -3,7 +3,7 @@ $import strings
 
 alias Buf = []u8
 
-struct Holder {
+struct BufAndBuilder {
 	buf    Buf
 	lexeme strings.Builder
 }
@@ -11,7 +11,7 @@ struct Holder {
 fn main() {
 	arena := mem.make_arena(65536)
 	al := arena.allocator()
-	h := Holder{
+	h := BufAndBuilder{
 		buf:    []u8{cap: 8, @allocator: al}
 		lexeme: strings.new_builder(8, al)
 	}

@@ -16,7 +16,7 @@ fn (p Pt) sum() int {
 	return p.x + p.y
 }
 
-struct Holder {
+struct PtMap {
 	m #[string]Pt
 }
 
@@ -46,7 +46,7 @@ fn main() {
 	im[1].bump()
 	assert im[1].x == 109
 
-	h := Holder{}
+	h := PtMap{}
 	h.m['z'] = Pt{x: 1, y: 1}
 	h.m['z'].bump()
 	assert h.m['z'].x == 101

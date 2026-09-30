@@ -6,7 +6,7 @@ fn ret_i16() i16 {
 	return -300
 }
 
-struct Holder {
+struct DefaultU8Field {
 	n u8 = 200
 }
 
@@ -30,7 +30,7 @@ fn main() {
 	}
 	assert ini.n == i16(-300)
 
-	h :: Holder{}
+	h :: DefaultU8Field{}
 	assert h.n + h.n == u8(144)
 
 	assert take_u8(9) == u8(9)

@@ -2,7 +2,7 @@ $import mem
 $import './test_modules/mapmethodmod' as mapmod
 
 fn main() {
-	h := mapmod.Holder{}
+	h := mapmod.TableSet{}
 	h.tables.set_n('a', 1, mem.default_allocator())
 	h.tables.set_n('b', 2, mem.default_allocator())
 	h.tables.set_n('a', 3, mem.default_allocator())

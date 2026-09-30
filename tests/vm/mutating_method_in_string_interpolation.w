@@ -7,7 +7,7 @@ fn (c &Counter) bump() u32 {
 	return c.state
 }
 
-struct Holder {
+struct CounterBox {
 	c Counter
 }
 
@@ -21,7 +21,7 @@ fn main() {
 	b.bump()
 	assert b.state == u32(9)
 
-	h := Holder{}
+	h := CounterBox{}
 	assert '${h.c.bump()}' == '8'
 	assert h.c.state == u32(8)
 }

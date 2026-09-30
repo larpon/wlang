@@ -1,22 +1,22 @@
-struct Holder {
+struct SumValue {
 	sum int
 }
 
-fn (h Holder) doubled() int {
+fn (h SumValue) doubled() int {
 	return h.sum * 2
 }
 
-fn make_holder(nums []int) Holder {
+fn make_sum_value(nums []int) SumValue {
 	s := 0
 	for n in nums {
 		s += n
 	}
-	return Holder{sum: s}
+	return SumValue{sum: s}
 }
 
 fn main() {
-	x := make_holder([1, 2, 3]).doubled()
+	x := make_sum_value([1, 2, 3]).doubled()
 	assert x == 12
 	println(x)
-	println(make_holder([10, 20, 30]).doubled())
+	println(make_sum_value([10, 20, 30]).doubled())
 }

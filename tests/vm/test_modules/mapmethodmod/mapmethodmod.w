@@ -4,7 +4,7 @@ pub struct Table {
 	n int
 }
 
-pub struct Holder {
+pub struct TableSet {
 	tables #[string]&Table
 }
 
@@ -35,7 +35,7 @@ pub fn (mat #[string]&Table) free_tables() {
 	mat.free()
 }
 
-pub fn in_module(h &Holder) int {
+pub fn in_module(h &TableSet) int {
 	h.tables.set_n('m', 7, mem.default_allocator())
 	return h.tables.n_of('m')
 }

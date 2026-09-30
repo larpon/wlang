@@ -1,18 +1,18 @@
 $import mem
 
-struct Holder {
+struct SeenTags {
 	seen #[string]bool
 	tags []string
 }
 
-fn (h &Holder) free() {
+fn (h &SeenTags) free() {
 	h.tags.free()
 	h.seen.free()
 }
 
 fn main() {
 	al := mem.default_allocator()
-	h := Holder{
+	h := SeenTags{
 		seen: #[string]bool{@allocator: al}
 		tags: []string{@allocator: al}
 	}

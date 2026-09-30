@@ -1,17 +1,17 @@
-struct Holder {
+struct SumRef {
 	sum int
 }
 
-fn (h &Holder) doubled() int {
+fn (h &SumRef) doubled() int {
 	return h.sum * 2
 }
 
-fn make_ref(nums []int) &Holder {
+fn make_ref(nums []int) &SumRef {
 	s := 0
 	for n in nums {
 		s += n
 	}
-	h := &Holder{sum: s}
+	h := &SumRef{sum: s}
 	return h
 }
 

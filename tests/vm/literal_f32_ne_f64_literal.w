@@ -6,7 +6,7 @@ fn ret() f32 {
 	return 0.9
 }
 
-struct Holder {
+struct DefaultF32Field {
 	v f32 = 0.9
 }
 
@@ -29,7 +29,7 @@ fn main() {
 	}
 	assert ref == ini.v
 
-	h :: Holder{}
+	h :: DefaultF32Field{}
 	assert ref == h.v
 
 	assert cmp_param(0.9)

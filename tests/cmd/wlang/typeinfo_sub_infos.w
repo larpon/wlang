@@ -10,7 +10,7 @@ struct Node {
 	next &Node
 }
 
-struct Holder {
+struct SubInfoFields {
 	p  &Point
 	xs []int
 	n  int
@@ -101,7 +101,7 @@ fn main() {
 	assert wants_point_ref(rp)
 
 	// `$for` expose `f.type.elem`
-	$for f in $typeof(Holder).fields {
+	$for f in $typeof(SubInfoFields).fields {
 		println('${f.name}: ${f.type.name} elem=${f.type.elem.name} elem_kind=${f.type.elem.kind.str()}')
 	}
 

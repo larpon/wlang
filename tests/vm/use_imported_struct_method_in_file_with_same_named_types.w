@@ -5,11 +5,11 @@ struct Reader {
 	n int
 }
 
-struct Holder {
+struct ReaderRef {
 	src &io.Reader
 }
 
-fn (h &Holder) first_byte() !u8 {
+fn (h &ReaderRef) first_byte() !u8 {
 	b := []u8{len: 1}
 	h.src.read_at(u64(0), b.data, 1)!
 	return b[0]
@@ -21,7 +21,7 @@ fn main() {
 	defer {
 		src.free()
 	}
-	h := &Holder{
+	h := &ReaderRef{
 		src: src
 	}
 	println(h.first_byte() or { panic(err.msg()) })

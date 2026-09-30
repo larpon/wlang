@@ -5,23 +5,23 @@ struct Tok {
 	lex  string
 }
 
-struct Holder {
+struct TokStream {
 	toks  []Tok
 	index int
 }
 
-fn (h &Holder) push(t Tok) {
+fn (h &TokStream) push(t Tok) {
 	h.toks << t
 }
 
-fn (h &Holder) at(i int) Tok {
+fn (h &TokStream) at(i int) Tok {
 	return h.toks[i]
 }
 
 fn main() {
 	arena := mem.make_arena(67108864)
 	al := arena.allocator()
-	h := &Holder{
+	h := &TokStream{
 		toks:       []Tok{@allocator: al}
 		@allocator: al
 	}

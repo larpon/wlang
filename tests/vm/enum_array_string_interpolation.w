@@ -4,7 +4,7 @@ enum Ek {
 	cc
 }
 
-struct Holder {
+struct KindList {
 	kinds []Ek
 	name  string
 }
@@ -21,7 +21,7 @@ fn main() {
 	println('${a}'@temp)
 	println(any_of(Ek.aa, Ek.cc))
 
-	h := Holder{
+	h := KindList{
 		kinds: []Ek{}
 		name:  'h'
 	}

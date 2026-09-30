@@ -4,17 +4,17 @@ struct Chunk {
 	code []u8
 }
 
-struct Holder {
+struct ChunkOwner {
 	chunk Chunk
 }
 
-fn (h &Holder) drop_front(n int) {
+fn (h &ChunkOwner) drop_front(n int) {
 	h.chunk.code.delete_many(0, n)
 }
 
 fn main() {
 	al := mem.default_allocator()
-	h := Holder{
+	h := ChunkOwner{
 		chunk: Chunk{
 			code: []u8{@allocator: al}
 		}

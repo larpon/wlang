@@ -4,11 +4,11 @@ enum Shape {
 	triangle
 }
 
-struct Holder {
+struct ShapeBox {
 	shape Shape
 }
 
-fn pick(h Holder) int {
+fn pick(h ShapeBox) int {
 	return match h.shape {
 		.circle {
 			1
@@ -23,7 +23,7 @@ fn pick(h Holder) int {
 }
 
 fn main() {
-	assert pick(Holder{shape: .circle}) == 1
-	assert pick(Holder{shape: .rectangle}) == 2
-	assert pick(Holder{shape: .triangle}) == 3
+	assert pick(ShapeBox{shape: .circle}) == 1
+	assert pick(ShapeBox{shape: .rectangle}) == 2
+	assert pick(ShapeBox{shape: .triangle}) == 3
 }

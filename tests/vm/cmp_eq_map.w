@@ -2,7 +2,7 @@ struct Pt3 {
 	x int
 }
 
-struct Holder {
+struct ItemsAndTags {
 	items []int
 	tags  #[string]int
 }
@@ -36,9 +36,9 @@ fn main() {
 	assert s1 == s2
 	assert s1 != s3
 
-	h1 := Holder{items: [1, 2], tags: #{'a': 1}}
-	h2 := Holder{items: [1, 2], tags: #{'a': 1}}
-	h3 := Holder{items: [1, 2], tags: #{'a': 2}}
+	h1 := ItemsAndTags{items: [1, 2], tags: #{'a': 1}}
+	h2 := ItemsAndTags{items: [1, 2], tags: #{'a': 1}}
+	h3 := ItemsAndTags{items: [1, 2], tags: #{'a': 2}}
 	assert h1 == h2
 	assert h1 != h3
 

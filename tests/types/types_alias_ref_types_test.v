@@ -137,7 +137,7 @@ fn test_alias_ref_to_primitive_as_struct_field() {
 	}
 
 	expected_struct := types.Struct{
-		ident:    'Holder'
+		ident:    'RefIntField'
 		scope_id: scope_defined
 		fields:   [
 			types.Field{
@@ -151,9 +151,9 @@ fn test_alias_ref_to_primitive_as_struct_field() {
 	}
 
 	code_and_expected := {
-		'alias RefInt = &int; struct Holder { p RefInt }': [
+		'alias RefInt = &int; struct RefIntField { p RefInt }': [
 			asserts.make_type_check(scope_search, 'RefInt', scope_defined, alias_ref_int),
-			asserts.make_type_check(scope_search, 'Holder', scope_defined, expected_struct),
+			asserts.make_type_check(scope_search, 'RefIntField', scope_defined, expected_struct),
 		]
 	}
 	asserts.expect_types(code_and_expected)!

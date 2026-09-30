@@ -1,11 +1,11 @@
-struct Holder {
+struct SumRecord {
 	sum int
 }
 
-fn show(h &Holder) {
+fn show(h &SumRecord) {
 	println(h.sum)
 }
 
 fn main() {
-	show(&Holder{sum: 5})
+	show(&SumRecord{sum: 5})
 }

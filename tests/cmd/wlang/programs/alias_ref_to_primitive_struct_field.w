@@ -1,19 +1,19 @@
 alias RefInt = &int
 
-struct Holder {
+struct RefIntField {
 	p RefInt
 }
 
 fn main() {
-	h := Holder{p: nil}
+	h := RefIntField{p: nil}
 	assert h.p == nil
 	if h.p == nil {
-		println('nil holder')
+		println('nil field')
 	}
 	x := 7
-	h2 := Holder{p: &x}
+	h2 := RefIntField{p: &x}
 	assert h2.p != nil
 	if h2.p != nil {
-		println('non-nil holder')
+		println('non-nil field')
 	}
 }

@@ -5,7 +5,7 @@ struct Point {
 	y int = 7
 }
 
-struct Holder {
+struct AllocatorField {
 	allocator int // user field `allocator` is allowed
 }
 
@@ -31,10 +31,10 @@ fn main() {
 	r := &Point{x: 9}
 	assert r.x == 9
 
-	h := Holder{allocator: 42}
+	h := AllocatorField{allocator: 42}
 	assert h.allocator == 42
 
-	heap := &Holder{allocator: 43}
+	heap := &AllocatorField{allocator: 43}
 	defer {
 		context.@allocator.free(heap)
 	}

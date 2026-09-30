@@ -1,13 +1,13 @@
-struct Holder {
+struct SumRef {
 	sum int
 }
 
-fn make_ref(nums []int) &Holder {
+fn make_ref(nums []int) &SumRef {
 	s := 0
 	for n in nums {
 		s += n
 	}
-	h := &Holder{sum: s}
+	h := &SumRef{sum: s}
 	return h
 }
 

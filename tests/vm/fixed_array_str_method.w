@@ -9,7 +9,7 @@ struct Pt {
 	x int
 }
 
-struct Holder {
+struct NamedPts {
 	attrs [2]Pt
 	name  string
 }
@@ -34,7 +34,7 @@ fn main() {
 	pts := [2]Pt{Pt{x: 7}, Pt{x: 9}}
 	println('${pts}'@temp)
 
-	h := Holder{
+	h := NamedPts{
 		name: 'h'
 	}
 	h.attrs[0] = Pt{x: 1}

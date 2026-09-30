@@ -1,12 +1,12 @@
-struct Holder {
+struct SizeField {
 	n int
 }
 
 fn main() {
-	h := Holder{n: $sizeof(int)}
+	h := SizeField{n: $sizeof(int)}
 	assert h.n == 4
 
-	p := &Holder{n: $sizeof(int)}
+	p := &SizeField{n: $sizeof(int)}
 	assert p.n == 4
 
 	arr := [$sizeof(int), 2]

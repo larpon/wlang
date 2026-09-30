@@ -15,7 +15,7 @@ union Val {
 	f f64
 }
 
-struct Holder {
+struct FixedArrayFields {
 	fa   [2]Pt
 	ints [3]int
 	cols [2]Color
@@ -25,7 +25,7 @@ struct Holder {
 }
 
 fn main() {
-	h := Holder{}
+	h := FixedArrayFields{}
 	assert h.fa[0].x == 0
 	assert h.fa[1].y == 0
 	assert h.ints[2] == 0
@@ -38,7 +38,7 @@ fn main() {
 	assert h.fa[0].x == 7
 	assert h.fa[1].x == 0
 
-	h2 := Holder{
+	h2 := FixedArrayFields{
 		ints: [1, 2, 3]
 	}
 	assert h2.ints[0] == 1

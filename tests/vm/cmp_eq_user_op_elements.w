@@ -6,7 +6,7 @@ fn (a &Od) == (b &Od) bool {
 	return a.v % 2 == b.v % 2
 }
 
-struct Holder {
+struct OdPair {
 	o Od
 	n int
 }
@@ -26,8 +26,8 @@ fn main() {
 	assert x == y
 	assert [Od{v: 1}] != y
 
-	assert Holder{o: Od{v: 2}, n: 1} == Holder{o: Od{v: 4}, n: 1}
-	assert Holder{o: Od{v: 1}, n: 1} != Holder{o: Od{v: 4}, n: 1}
+	assert OdPair{o: Od{v: 2}, n: 1} == OdPair{o: Od{v: 4}, n: 1}
+	assert OdPair{o: Od{v: 1}, n: 1} != OdPair{o: Od{v: 4}, n: 1}
 
 	m1 := #{'a': Od{v: 2}}
 	m2 := #{'a': Od{v: 4}}

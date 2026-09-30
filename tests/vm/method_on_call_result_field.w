@@ -2,13 +2,13 @@ struct Counter {
 	calls int
 }
 
-struct Holder {
+struct ItemList {
 	items []int
 }
 
-fn make(c &Counter) Holder {
+fn make(c &Counter) ItemList {
 	c.calls++
-	return Holder{
+	return ItemList{
 		items: [1, 2, 3]
 	}
 }

@@ -7,15 +7,15 @@ struct Pair.<$K, $V> {
 	v $V
 }
 
-struct Holder {
+struct PolyFields {
 	b Box.<int>
 	p Pair.<u8, f64>
 }
 
 fn main() {
-	assert $sizeof(Holder) == 24
-	assert $offsetof(Holder.p) == 8
-	assert $typeof(Holder).size == 24
+	assert $sizeof(PolyFields) == 24
+	assert $offsetof(PolyFields.p) == 8
+	assert $typeof(PolyFields).size == 24
 
 	assert $sizeof(Box.<int>) == 4
 	assert $sizeof(Box.<f64>) == 8

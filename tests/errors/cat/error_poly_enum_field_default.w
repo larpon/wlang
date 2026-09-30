@@ -3,11 +3,11 @@ enum En.<$T> {
 	b
 }
 
-struct Holder {
+struct PolyEnumField {
 	e En.<int>
 }
 
 fn main() {
-	h := Holder{}
+	h := PolyEnumField{}
 	println(int(h.e))
 }

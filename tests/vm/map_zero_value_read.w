@@ -1,9 +1,9 @@
-struct Holder {
+struct CountMap {
 	m #[string]int
 }
 
 fn main() {
-	h := Holder{}
+	h := CountMap{}
 	assert h.m['x'] == 0
 	assert !('x' in h.m)
 	assert h.m.len == 0
