@@ -962,8 +962,8 @@ pub fn data_dir(a mem.Allocator) string {
 // If `$XDG_STATE_HOME` is either not set or empty, a default equal to
 // `$HOME/.local/state should be used`.
 // It may contain:
-// * actions history (logs, history, recently used files, …)
-// * current state of the application that can be reused on a restart (view, layout, open files, undo history, …)
+// * actions history (logs, history, recently used files, ...)
+// * current state of the application that can be reused on a restart (view, layout, open files, undo history, ...)
 // Note: This function ensures that the returned directory exists and panics if directory creation fails.
 pub fn state_dir(a mem.Allocator) string {
 	return xdg_home_folder('XDG_STATE_HOME', '.local/state', a)
