@@ -1,0 +1,4 @@
+error_void_value_field.w:9:15: error: `g()` returns no value and can not be used as a value
+{
+  b := Box{s: g()}
+               ~

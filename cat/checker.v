@@ -1213,6 +1213,7 @@ fn (mut c Cat) check_assign_types(mut code_ast ast.AST, expr ast.AssignExpr) {
 		// NOTE: `arr[i] = <expr>` is checked by `check_array_index_assign` *before* desugaring...
 		return
 	}
+	c.check_value_is_not_void(mut code_ast, expr.right)
 	expected := c.infer_type(code_ast, left) or { return }
 	c.fit_literals_to_target(mut code_ast, expr.right, expected)
 	actual := c.infer_type(code_ast, code_ast.expr(expr.right)) or { return }
@@ -1289,8 +1290,59 @@ fn (mut c Cat) check_method_field_shadowing(mut code_ast ast.AST, stmt ast.DeclS
 	}
 }
 
+// check_value_is_not_void checks that `id` is not a void function call (`fn f()`, `fn f() !`, `fn f() ?`).
+fn (mut c Cat) check_value_is_not_void(mut code_ast ast.AST, id ast.ExprId) {
+	if id == ast.c_nothing {
+		return
+	}
+	expr := code_ast.expr(id)
+	if expr !is ast.CallExpr {
+		return
+	}
+	call := expr as ast.CallExpr
+	if call.is_spawn {
+		// `spawn f()` is a `thread` value, also if `f` returns no value
+		return
+	}
+	fn_type := c.resolve_call_fn_type(code_ast, call) or { return }
+	if ret := fn_type.return_type {
+		key := ScopeKey.from_id(call.scope_id)
+		resolved := c.facts.resolve_type(ret, key, ptr: false, alias: true)
+		value_type := match resolved {
+			types.ResultType {
+				c.facts.resolve_type(resolved.value_type, key,
+					ptr:   false
+					alias: true
+				)
+			}
+			types.OptionType {
+				c.facts.resolve_type(resolved.value_type, key,
+					ptr:   false
+					alias: true
+				)
+			}
+			else {
+				resolved
+			}
+		}
+		if !value_type.is_void() {
+			return
+		}
+	}
+	callee := code_ast.expr(call.callee)
+	name := match callee {
+		ast.IdentExpr { callee.value }
+		ast.MemberExpr { callee.ident }
+		else { 'the call' }
+	}
+	code_ast.errors << w.make_error(.cat, '`${name}()` returns no value and can not be used as a value',
+		pos: call.pos
+	)
+}
+
 fn (mut c Cat) check_decl_stmt(mut code_ast ast.AST, stmt ast.DeclStmt) {
 	val := code_ast.expr(stmt.value)
+	c.check_value_is_not_void(mut code_ast, stmt.value)
 	// Disallow shadowing builtin types.
 	// A variable with the same name as primitive or builting type (`u8`, `f64`, `array`, `string`, ...) is disallowed.
 	is_method := if val is ast.FnExpr { val.is_method } else { false }
@@ -1512,6 +1564,9 @@ fn (mut c Cat) check_union_or_struct_init(mut code_ast ast.AST, expr ast.UnionOr
 	c.check_init_field_literals(mut code_ast, expr)
 	c.check_init_field_aggregate_values(mut code_ast, expr)
 	for kv in expr.fields {
+		c.check_value_is_not_void(mut code_ast, kv.value)
+	}
+	for kv in expr.fields {
 		if code_ast.expr(kv.key) is ast.IdentExpr {
 			c.checker.touch_expr(kv.key)
 		} else {
@@ -1717,6 +1772,7 @@ fn (mut c Cat) check_arg_type(mut code_ast ast.AST, arg_id ast.ExprId, expected 
 	if arg_id == ast.c_nothing {
 		return
 	}
+	c.check_value_is_not_void(mut code_ast, arg_id)
 	actual := c.infer_type_from_expr(code_ast, scope_key, code_ast.expr(arg_id)) or { return }
 	if actual.can_be_assigned_to(expected) || actual.can_be_promoted_to(expected) {
 		c.check_same_named_type(mut code_ast, actual, expected, scope_key, code_ast.expr(arg_id).pos_bug())

@@ -745,7 +745,7 @@ fn format_w_file(path string) !string {
 	return fmt.format(program_ast, l.buffer) + '\n'
 }
 
-// write_formatted rewrites `file` in place via a temporary file, keeping the original as `<file>.bak`.
+// write_formatted writes `formatted_w_code` to `file` (keeps a temporary `<file>.bak`).
 fn write_formatted(file string, formatted_w_code string) ! {
 	tmp := file + '.tmp'
 	os.write_file(tmp, formatted_w_code)!
@@ -753,14 +753,17 @@ fn write_formatted(file string, formatted_w_code string) ! {
 	w_bak_file_dir := os.join_path(os.vtmp_dir(), 'wfmt', ts)
 	os.mkdir_all(w_bak_file_dir)!
 	w_bak_file := os.join_path(w_bak_file_dir, '${os.base(file)}.${time.now().unix()}.bak')
-	os.mv(file, w_bak_file) or {
-		return error('failed moving "${file}" to "${w_bak_file}": ${err.msg()}')
+	os.cp(file, w_bak_file) or {
+		os.rm(tmp) or {}
+		return error('failed copying "${file}" to "${w_bak_file}": ${err.msg()}')
 	}
-	os.mv(tmp, file) or {
-		// restore the original on failure so we never leave the input missing
-		os.mv(w_bak_file, file) or {
-			return error('failed moving "${w_bak_file}" to "${file}": ${err.msg()}')
-		}
-		return error('failed moving "${tmp}" to "${file}": ${err.msg()}')
+	mut perms_to_restore := u32(0)
+	$if !windows {
+		perms_to_restore = os.inode(file).bitmask()
+	}
+	// NOTE: move via copy instead of mv/rename, so it works across devices/partitions
+	os.mv_by_cp(tmp, file) or { return error('failed moving "${tmp}" to "${file}": ${err.msg()}') }
+	$if !windows {
+		os.chmod(file, int(perms_to_restore))!
 	}
 }

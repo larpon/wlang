@@ -1,0 +1,4 @@
+error_void_value_decl.w:5:8: error: `g()` returns no value and can not be used as a value
+{
+  x := g()
+        ~
