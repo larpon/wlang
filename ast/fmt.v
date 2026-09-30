@@ -1053,7 +1053,7 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 		AliasDeclStmt {
 			pub_str := if stmt.is_pub { w.c_pub_decl_prefix } else { '' }
 			sb.write_string('${indents}${pub_str}${w.c_keyword_alias_ident} ${stmt.ident} = ${f.type(a,
-				stmt.target_type)}\n')
+				stmt.target_type)}${f.trailing(stmt.pos.line)}\n')
 		}
 		ErrorStmt {
 			sb.write_string('${indents} // Error: ${stmt.value.text.replace('\n', ' ')}\n')
