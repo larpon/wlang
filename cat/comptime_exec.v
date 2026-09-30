@@ -123,15 +123,22 @@ fn (mut c Cat) comptime_needs_cmp(src &ast.AST) bool {
 // comptime_exec_vm compiles `code_ast` to bytecode and runs it in a temporary comptime VM.
 fn (mut c Cat) comptime_exec_vm(mut code_ast ast.AST, config ComptimeExecConfig) !ComptimeValue {
 	wtrace := c.wtrace.bump_level()
-	memory := &vm.Memory{}
-	mut nc := vm.make_compiler(vm.CompilerConfig{
-		wtrace: wtrace
-		facts:  c.facts
-		memory: memory
-		mode:   .comptime
-	})
-	nc.init(.script)
+	mut filter := unsafe { &vm.CompileFilter(nil) }
+	$if !comptime_run_compile_all ? {
+		filter = &vm.CompileFilter{
+			decls: c.comptime_reachable_module_fns(code_ast)
+		}
+	}
+	mut memory := &vm.Memory{}
+	mut nc := c.comptime_vm_compiler(wtrace, memory, filter)
 	nc.compile(code_ast)!
+	if !isnil(filter) && filter.missed {
+		nc.shutdown()
+		memory.shutdown()
+		memory = &vm.Memory{}
+		nc = c.comptime_vm_compiler(wtrace, memory, unsafe { nil })
+		nc.compile(code_ast)!
+	}
 	if nc.errors.len > 0 {
 		first := nc.errors[0]
 		nc.shutdown()
@@ -162,6 +169,19 @@ fn (mut c Cat) comptime_exec_vm(mut code_ast ast.AST, config ComptimeExecConfig)
 		return error('(${@FILE_LINE}) comptime (${config.label}) execution of "${closure.fun.name}" failed: ${reason}')
 	}
 	return comptime_value_from(v.memory(), v.stack_last_popped(), config)
+}
+
+// comptime_vm_compiler returns a comptime VM compiler that compile using `memory` and `filter`.
+fn (c &Cat) comptime_vm_compiler(wtrace w.Trace, memory &vm.Memory, filter &vm.CompileFilter) vm.Compiler {
+	mut nc := vm.make_compiler(vm.CompilerConfig{
+		wtrace:         wtrace
+		facts:          c.facts
+		memory:         memory
+		mode:           .comptime
+		compile_filter: filter
+	})
+	nc.init(.script)
+	return nc
 }
 
 // comptime_exec_c transpiles `code_ast` to C, builds a binary, run it and reads the result value.

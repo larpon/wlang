@@ -60,6 +60,15 @@ pub:
 	memory           &Memory = unsafe { nil } // NOTE: required chunk constants are allocated in this and shared with the VM that runs the chunks. It unfortunately binds compiler, byte code and VM tightly :(
 	enable_backtrace bool
 	mode             CompilerMode
+	compile_filter   &CompileFilter = unsafe { nil }
+}
+
+@[heap]
+pub struct CompileFilter {
+pub mut:
+	decls   map[string]map[u32]bool // module alias -> fn decl stmt ids
+	skipped map[int]bool
+	missed  bool
 }
 
 pub struct Compiler {
@@ -170,6 +179,10 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 					if c.stmt_allocates_global(module_name, &module_ast, stmt_id)
 						&& c.decl_value_is_fn(&module_ast, stmt_id) {
 						c.preregister_fn_slot(&module_ast, stmt_id, slot)
+						if !c.decl_kept(module_name, stmt_id) {
+							mut filter := c.config.compile_filter
+							filter.skipped[slot] = true
+						}
 						slot++
 					}
 				}
@@ -699,6 +712,17 @@ fn (mut c Compiler) declare_global_at(ident string, slot int) {
 	}
 }
 
+// decl_kept returns `true` if the module fn decl `stmt_id` of `module_name` is compiled.
+fn (c &Compiler) decl_kept(module_name string, stmt_id ast.StmtId) bool {
+	if isnil(c.config.compile_filter) {
+		return true
+	}
+	if module_name !in c.config.compile_filter.decls {
+		return false
+	}
+	return u32(stmt_id) in c.config.compile_filter.decls[module_name]
+}
+
 fn (c &Compiler) decl_value_is_fn(code_ast &ast.AST, stmt_id ast.StmtId) bool {
 	stmt := code_ast.stmt(stmt_id)
 	if stmt is ast.DeclStmt {
@@ -725,7 +749,11 @@ fn (mut c Compiler) compile_module_decls(module_name string, module_ast &ast.AST
 		allocates := c.stmt_allocates_global(module_name, module_ast, stmt_id)
 		if pass.fns {
 			if allocates && c.decl_value_is_fn(module_ast, stmt_id) {
-				c.stmt(stmt_id)
+				if c.decl_kept(module_name, stmt_id) {
+					c.stmt(stmt_id)
+				} else {
+					c.num_defs++
+				}
 			}
 		} else {
 			if allocates && !c.decl_value_is_fn(module_ast, stmt_id) {
@@ -780,6 +808,11 @@ pub fn (mut c Compiler) emit_short(b u16) int {
 }
 
 pub fn (mut c Compiler) emit_op_short(op_code bc.OpCode, b u16) int {
+	if op_code == .get_global && !isnil(c.config.compile_filter)
+		&& int(b) in c.config.compile_filter.skipped {
+		mut filter := c.config.compile_filter
+		filter.missed = true
+	}
 	code_index := c.emit_op(op_code)
 	c.fun.chunk.write_u16(b)
 	return code_index

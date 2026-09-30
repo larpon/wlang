@@ -476,3 +476,156 @@ fn comptime_reach_type(code_ast &ast.AST, t types.Type, mut refs ReachRefs) {
 		}
 	}
 }
+
+struct ModuleReachMethod {
+	sid  ast.StmtId
+	name string
+	recv string
+}
+
+struct ModuleReachIndex {
+mut:
+	fns     map[string]ast.StmtId
+	types   map[string]ast.StmtId
+	methods []ModuleReachMethod
+}
+
+struct ModuleReachQueue {
+mut:
+	kept          map[string]map[u32]bool
+	queue         []ModuleReachItem
+	reached_types map[string]bool
+	method_names  map[string]bool
+}
+
+struct ModuleReachItem {
+	mod_alias string
+	sid       ast.StmtId
+}
+
+// comptime_reachable_module_fns returns the reachable (module) fn, method, decls of `run_ast` for a compile time compile.
+fn (c &Cat) comptime_reachable_module_fns(run_ast &ast.AST) map[string]map[u32]bool {
+	mut indexes := map[string]ModuleReachIndex{}
+	for mod_alias, mod_ast in c.facts.modules {
+		mut index := ModuleReachIndex{}
+		for sid in mod_ast.body {
+			stmt := mod_ast.stmt(sid)
+			match stmt {
+				ast.DeclStmt {
+					value := mod_ast.expr(stmt.value)
+					if value is ast.FnExpr {
+						if value.is_method {
+							if receiver := value.receiver() {
+								index.methods << ModuleReachMethod{
+									sid:  sid
+									name: value.ident
+									recv: reach_base_ident(receiver.type.method_receiver_ident())
+								}
+							}
+						} else {
+							index.fns[stmt.ident] = sid
+						}
+					}
+				}
+				ast.UnionOrStructDeclStmt, ast.EnumDeclStmt, ast.AliasDeclStmt {
+					index.types[stmt.ident] = sid
+				}
+				else {}
+			}
+		}
+		indexes[mod_alias] = index
+	}
+	mut mq := ModuleReachQueue{}
+	mut refs := ReachRefs{}
+	for sid in run_ast.body {
+		comptime_reach_stmt(run_ast, sid, mut refs)
+	}
+	c.module_reach_refs(indexes, '', refs, mut mq)
+	for mod_alias, mod_ast in c.facts.modules {
+		for sid in mod_ast.body {
+			stmt := mod_ast.stmt(sid)
+			if stmt is ast.DeclStmt && mod_ast.expr(stmt.value) !is ast.FnExpr {
+				mut grefs := ReachRefs{}
+				comptime_reach_stmt(&mod_ast, sid, mut grefs)
+				c.module_reach_refs(indexes, mod_alias, grefs, mut mq)
+			}
+		}
+	}
+	for mq.queue.len > 0 {
+		item := mq.queue.pop()
+		mod_ast := c.facts.modules[item.mod_alias] or { continue }
+		mut irefs := ReachRefs{}
+		comptime_reach_stmt(&mod_ast, item.sid, mut irefs)
+		c.module_reach_refs(indexes, item.mod_alias, irefs, mut mq)
+	}
+	return mq.kept
+}
+
+fn (c &Cat) module_reach_refs(indexes map[string]ModuleReachIndex, mod_alias string, refs ReachRefs, mut mq ModuleReachQueue) {
+	mut new_types := []string{}
+	mut new_names := []string{}
+	mut used_modules := []string{}
+	for ident, _ in refs.idents {
+		if ident in c.facts.modules {
+			used_modules << ident
+		}
+		for m in [mod_alias, w.c_builtin_ident] {
+			if index := indexes[m] {
+				if sid := index.fns[ident] {
+					module_reach_keep(m, sid, mut mq)
+				}
+			}
+		}
+		base := reach_base_ident(ident)
+		if base !in mq.reached_types {
+			mq.reached_types[base] = true
+			new_types << base
+		}
+	}
+	for name, _ in refs.methods {
+		// `mod.fn(...)`
+		for m in used_modules {
+			if index := indexes[m] {
+				if sid := index.fns[name] {
+					module_reach_keep(m, sid, mut mq)
+				}
+			}
+		}
+		if name !in mq.method_names {
+			mq.method_names[name] = true
+			new_names << name
+		}
+	}
+	if new_types.len == 0 && new_names.len == 0 {
+		return
+	}
+	for other_alias, index in indexes {
+		for ident in new_types {
+			if sid := index.types[ident] {
+				module_reach_keep(other_alias, sid, mut mq)
+			}
+		}
+		for m in index.methods {
+			if (m.recv in mq.reached_types || w.is_builtin_type_ident(m.recv))
+				&& m.name in mq.method_names && (m.recv in new_types || m.name in new_names) {
+				module_reach_keep(other_alias, m.sid, mut mq)
+			}
+		}
+	}
+}
+
+fn module_reach_keep(mod_alias string, sid ast.StmtId, mut mq ModuleReachQueue) {
+	if u32(sid) in mq.kept[mod_alias] {
+		return
+	}
+	mq.kept[mod_alias][u32(sid)] = true
+	mq.queue << ModuleReachItem{
+		mod_alias: mod_alias
+		sid:       sid
+	}
+}
+
+fn reach_base_ident(ident string) string {
+	mut base := ident.all_after_last(']').trim_left('&')
+	return base.all_after_last('.')
+}

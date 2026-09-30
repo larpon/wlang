@@ -119,6 +119,8 @@ fn main() {
 	context.error_allocator.reset()
 	// Programs that use errors extensively can choose to set a custom/bigger error allocator.
 
+	// TODO: we seriously need to illustrate these concepts better :)
+
 	// A marker after a string literal *without* `${...}` will clone the literal via the allocator.
 	// Resulting in the string literal living in read-only program memory, and the clone is a writable copy.
 	literal := 'hello'
