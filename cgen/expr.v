@@ -401,7 +401,7 @@ fn (mut g Gen) gen_member(e ast.MemberExpr) string {
 			return mangle(c_prefix_fn, key)
 		}
 	}
-	arrow := if left_t.is_ref() { '->' } else { '.' }
+	arrow := if g.unalias_type(left_t).is_ref() { '->' } else { '.' }
 	return '(${g.gen_expr(e.left)})${arrow}${c_field(e.ident)}'
 }
 
@@ -479,7 +479,7 @@ fn (mut g Gen) gen_index(e ast.IndexExpr) string {
 
 	if base is types.Array {
 		et := g.c_ptr_type(base.value_type)
-		arrow := if left_t.is_ref() { '->' } else { '.' }
+		arrow := if g.unalias_type(left_t).is_ref() { '->' } else { '.' }
 		return '((${et})(${left})${arrow}data)[${idx}]'
 	}
 
@@ -494,12 +494,12 @@ fn (mut g Gen) gen_index(e ast.IndexExpr) string {
 				}
 			}
 		}
-		arrow := if left_t.is_ref() { '->' } else { '.' }
+		arrow := if g.unalias_type(left_t).is_ref() { '->' } else { '.' }
 		return '(${left})${arrow}data[${idx}]'
 	}
 
 	if base is types.String {
-		arrow := if left_t.is_ref() { '->' } else { '.' }
+		arrow := if g.unalias_type(left_t).is_ref() { '->' } else { '.' }
 		return '(${left})${arrow}str[${idx}]'
 	}
 	return '(${left})[${idx}]'
@@ -910,7 +910,10 @@ fn (mut g Gen) coerce_arg(arg ast.ExprId, ptype types.Type) string {
 		return '(${amp}(${c_ty_array}){ .data = (void*)(${s}).data, .len = ${n}, .cap = ${n}, .elem_size = sizeof(${elem_c}) })'
 	}
 	s := g.gen_expr(arg)
-	if pt.is_ref() && !at.is_ref() && !at.is_nil() {
+	// NOTE: an alias like `alias PtRef = &Pt` is a reference
+	pt_is_ref := g.unalias_type(pt).is_ref()
+	at_is_ref := g.unalias_type(at).is_ref()
+	if pt_is_ref && !at_is_ref && !at.is_nil() {
 		if !g.is_addressable_arg(arg) {
 			return '((${g.c_type(at)}[1]){ ${s} })'
 		}
@@ -919,7 +922,7 @@ fn (mut g Gen) coerce_arg(arg ast.ExprId, ptype types.Type) string {
 		}
 		return '(&(${s}))'
 	}
-	if !pt.is_ref() && at.is_ref() {
+	if !pt_is_ref && at_is_ref {
 		return '(*(${s}))'
 	}
 	return s

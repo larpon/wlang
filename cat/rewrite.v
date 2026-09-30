@@ -3034,8 +3034,9 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 	if ft.params.len == 0 {
 		return
 	}
-	param_refs := ft.params[0].type.refs()
 	key := ScopeKey.from_id(expr.scope_id)
+	// NOTE: `alias: true` counts the `&` inside an alias like `alias PtRef = &Pt`
+	param_refs := c.facts.resolve_type(ft.params[0].type, key, alias: true, ptr: false).refs()
 
 	mut working_arg0_id := arg0_id
 	mut working_recv_refs := u8(0)
@@ -3046,7 +3047,7 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 
 	if arg0 is ast.MemberExpr || arg0 is ast.IndexExpr {
 		recv_type := c.infer_type_from_expr(code_ast, key, arg0) or { return }
-		recv_refs := recv_type.refs()
+		recv_refs := c.facts.resolve_type(recv_type, key, alias: true, ptr: false).refs()
 		if recv_refs == param_refs {
 			return
 		}
@@ -3121,7 +3122,7 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 		}
 	} else if arg0 is ast.IdentExpr {
 		v_opt, _ := c.facts.find_var_or_error(arg0.value, key) or { return }
-		working_recv_refs = v_opt.type.refs()
+		working_recv_refs = c.facts.resolve_type(v_opt.type, key, alias: true, ptr: false).refs()
 		if working_recv_refs == param_refs {
 			return
 		}
