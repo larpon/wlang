@@ -103,6 +103,7 @@ mut:
 	bake_deferred_error string
 	bake_deferred_pos   w.Pos
 	bake_comptime       bool // `true` if baking a (throwaway) comptime (`$run`) AST
+	bake_module_pending bool // `true` if a module finalize did not bake another module's template... *sigh*
 	//
 	comptime_only_strs map[string]bool // key: receiver type ident
 	comptime_only_fns  map[string]bool // key: generated fn ident

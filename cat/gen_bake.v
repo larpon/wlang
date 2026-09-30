@@ -247,7 +247,7 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 		// module instances is baked into their own module AST
 		mut mod_aliases := []string{}
 		// NOTE: comptime (`$run`) bakes leave call sites *inside* module bodies for the *runtime* bake...
-		if code_ast.type == .program && !c.bake_comptime {
+		if code_ast.type == .program && (!c.bake_comptime || c.bake_module_pending) {
 			mod_aliases = c.facts.modules.keys()
 		}
 		for alias in mod_aliases {
@@ -261,6 +261,9 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 			}
 		}
 		if !changed {
+			if code_ast.type == .program {
+				c.bake_module_pending = false
+			}
 			if c.bake_deferrals > 0 && !c.bake_comptime {
 				code_ast.errors << w.make_error(.cat, c.bake_deferred_error,
 					pos: c.bake_deferred_pos
@@ -531,6 +534,7 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 				mut mut_tmpl2 := c.poly_templates[fqi] or { return false }
 				mut_tmpl2.baked.delete(bind_key)
 				c.poly_templates[fqi] = mut_tmpl2
+				c.bake_module_pending = true
 				return false
 			}
 			c.bake_register_binding_types(bindings, call_key, tmpl.scope_id)!
