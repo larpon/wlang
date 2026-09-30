@@ -62,6 +62,11 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 		return
 	}
 
+	c.collect_poly_templates(mut code_ast)
+	if code_ast.has_errors() {
+		return
+	}
+
 	// Walk non-top-level AST nodes
 	c.comptime_walk(mut code_ast)!
 	if code_ast.has_errors() {

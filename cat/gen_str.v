@@ -1029,22 +1029,7 @@ fn (mut c Cat) generate_str_methods_for_comptime(mut code_ast ast.AST) ![]ast.St
 			label:      '<comptime auto-generated magic str methods>'
 			copy_facts: true
 		)!
-		for id in ids {
-			stmt := code_ast.stmt(id)
-			if stmt !is ast.DeclStmt {
-				continue
-			}
-			value := code_ast.expr((stmt as ast.DeclStmt).value)
-			if value !is ast.FnExpr {
-				continue
-			}
-			fe := value as ast.FnExpr
-			if fe.is_method && fe.params.len > 0 {
-				c.comptime_only_strs[fe.params[0].type.ident(ptr: false)] = true
-			} else {
-				c.comptime_only_fns[(stmt as ast.DeclStmt).ident] = true
-			}
-		}
+		c.mark_comptime_only(code_ast, ids)
 		mut new_body := ids.clone()
 		new_body << code_ast.body
 		code_ast.body = new_body
@@ -1053,9 +1038,33 @@ fn (mut c Cat) generate_str_methods_for_comptime(mut code_ast ast.AST) ![]ast.St
 	mod_aliases := c.facts.modules.keys()
 	for mod_alias in mod_aliases {
 		module_ast := c.facts.modules[mod_alias] or { continue }
-		ids << c.generate_module_str_methods(mut code_ast, mod_alias, module_ast, map[string]types.FixedArray{})!
+		mod_ids := c.generate_module_str_methods(mut code_ast, mod_alias, module_ast,
+			map[string]types.FixedArray{})!
+
+		c.mark_comptime_only(code_ast, mod_ids)
+		ids << mod_ids
 	}
 	return ids
+}
+
+// mark_comptime_only marks the generated fns and `str()` methods `ids` as part of a *throwaway* comptime AST.
+fn (mut c Cat) mark_comptime_only(code_ast &ast.AST, ids []ast.StmtId) {
+	for id in ids {
+		stmt := code_ast.stmt(id)
+		if stmt !is ast.DeclStmt {
+			continue
+		}
+		value := code_ast.expr((stmt as ast.DeclStmt).value)
+		if value !is ast.FnExpr {
+			continue
+		}
+		fe := value as ast.FnExpr
+		if fe.is_method && fe.params.len > 0 {
+			c.comptime_only_strs[fe.params[0].type.ident(ptr: false)] = true
+		} else {
+			c.comptime_only_fns[(stmt as ast.DeclStmt).ident] = true
+		}
+	}
 }
 
 // gen_decls_str writes `str()` methods for demanded types in `body`.

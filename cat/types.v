@@ -1911,7 +1911,16 @@ fn (c &Cat) resolve_call_fn_type(code_ast &ast.AST, call ast.CallExpr) ?types.Fn
 					}
 				}
 			}
-			return c.resolve_method_fn_type(code_ast, call.scope_id, callee)
+			if ft := c.resolve_method_fn_type(code_ast, call.scope_id, callee) {
+				return ft
+			}
+			// fn pointer field (`s.f(...)`)
+			field_type := c.infer_type_from_expr(code_ast, key, callee) or { return none }
+			ft := c.facts.resolve_type(field_type, key, alias: true)
+			if ft is types.FnType {
+				return ft
+			}
+			return none
 		}
 		else {
 			return none

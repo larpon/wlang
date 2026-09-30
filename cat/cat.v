@@ -293,7 +293,6 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 	}
 
 	if config.stages.has(.resolve_types) {
-		// Templates merged in via `$load`/`$code` arrive after `prepare`
 		c.collect_poly_templates(mut code_ast)
 		if code_ast.has_errors() {
 			return

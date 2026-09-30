@@ -345,6 +345,9 @@ fn (mut g Gen) fnptr_type(ft types.FnType, name string) string {
 	if returned is types.FnType {
 		return g.fnptr_type(returned, declarator)
 	}
+	if is_opt_res(returned) {
+		return '${g.result_type_name(returned.unwrap_option_result())} ${declarator}'
+	}
 	return '${g.c_type(rt)} ${declarator}'
 }
 
@@ -558,6 +561,11 @@ fn (mut g Gen) ensure_type_emitted(t_in types.Type) {
 		types.FnType {
 			if rt := base.return_type {
 				g.ensure_type_emitted(rt)
+				// `w_res_*` typedef of fn pointer option/result return
+				resolved_rt := g.resolve_type(rt).unwrap_alias()
+				if is_opt_res(resolved_rt) {
+					g.result_type_name(resolved_rt.unwrap_option_result())
+				}
 			}
 			for p in base.params {
 				g.ensure_type_emitted(p.type)
