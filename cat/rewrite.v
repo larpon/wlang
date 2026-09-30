@@ -3165,12 +3165,8 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 	if elem := map_elem {
 		post << c.make_map_elem_writeback_stmt(mut code_ast, elem, map_elem_ident, stmt_pos)
 		// element in `__mbase`, get copy back
-		if base_src := c.rewrite.map_base_sources['${elem.scope_id}.${elem.map_ident}'] {
-			wb_left := code_ast.copy_expr_from(&code_ast, base_src)
-			wb_rhs := ast_ident(mut code_ast, elem.map_ident, elem.scope_id, stmt_pos)
-			post << ast_expr_stmt(mut code_ast, ast_assign(mut code_ast, wb_left, wb_rhs,
-				stmt_pos), stmt_pos)
-		}
+		post << c.make_map_base_writeback_stmts(mut code_ast, elem.map_ident, elem.scope_id,
+			stmt_pos)
 		return
 	}
 

@@ -125,7 +125,7 @@ mut:
 	in_passes              bool
 	is_comptime_compile    bool
 	map_elem_temps         map[string]MapElemTemp // `<scope_id>.<temp>` -> map read
-	map_base_sources       map[string]ast.ExprId  // `<scope_id>.<__mbase temp>` -> copied member expr
+	map_base_sources       map[string]ast.ExprId  // `<scope_id>.<__mbase temp>` -> copied member or index expr
 	map_read_temps         map[string]string      // statement `m[k]` read -> temp var name
 	method_recv_temps      map[string]string      // receiver chain (`a.b.c`) -> temp var name
 	method_recv_share      bool                   // `true` = keep statement receiver temps

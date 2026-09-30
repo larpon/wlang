@@ -69,6 +69,9 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId) {
 					new_body << pre
 					base_norm := code_ast.expr(idx_norm.left)
 					if base_norm is ast.IdentExpr {
+						if idx_norm.or_block != ast.c_nothing {
+							c.rewrite_map_block(mut code_ast, idx_norm.or_block)
+						}
 						new_body << c.make_map_get_stmts(mut code_ast, stmt.ident, idx_norm,
 							mtype)
 					} else {
@@ -85,7 +88,6 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId) {
 				if expr is ast.AssignExpr {
 					left := code_ast.expr(expr.left)
 					if left is ast.IndexExpr {
-						base_id := code_ast.innermost_base_id(expr.left)
 						mut pre := c.extract_map_reads(mut code_ast, left.left, code_ast.scope_id)
 						idx_norm := c.normalize_map_index_base(mut code_ast, mut pre,
 							expr.left, code_ast.scope_id)
@@ -100,7 +102,7 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId) {
 							base := code_ast.expr(left2.left)
 							if base is ast.IdentExpr {
 								new_body << c.make_map_chain_writeback_stmts(mut code_ast,
-									base, base_id, left.pos)
+									base, left.pos)
 							}
 							continue
 						}
@@ -567,7 +569,7 @@ fn (mut c Cat) normalize_map_index_base(mut code_ast ast.AST, mut stmts []ast.St
 	tmp := '__mbase_${c.rewrite.desugar_counter}'
 	c.rewrite.desugar_counter++
 	stmts << ast_decl(mut code_ast, tmp, idx.left, scope_id, idx.pos)
-	if base is ast.MemberExpr {
+	if base is ast.MemberExpr || base is ast.IndexExpr {
 		c.rewrite.map_base_sources['${scope_id}.${tmp}'] = idx.left
 	}
 	c.upsert_var(scope_id, tmp, types.Type(types.Map{
@@ -860,8 +862,7 @@ fn (mut c Cat) make_map_set_pair(mut code_ast ast.AST, map_ident string, key_exp
 }
 
 // make_map_chain_writeback_stmts stores modified copies of all map reads of `m[k1]...[kn] = v`.
-fn (mut c Cat) make_map_chain_writeback_stmts(mut code_ast ast.AST, inner ast.IdentExpr, base_id ast.ExprId, pos w.Pos) []ast.StmtId {
-	orig_base := code_ast.expr(base_id)
+fn (mut c Cat) make_map_chain_writeback_stmts(mut code_ast ast.AST, inner ast.IdentExpr, pos w.Pos) []ast.StmtId {
 	mut stmts := []ast.StmtId{}
 	mut val_ident := inner.value
 	mut val_scope_id := inner.scope_id
@@ -871,12 +872,20 @@ fn (mut c Cat) make_map_chain_writeback_stmts(mut code_ast ast.AST, inner ast.Id
 		val_ident = elem.map_ident
 		val_scope_id = elem.scope_id
 	}
-	if orig_base is ast.MemberExpr {
-		wb_rhs := ast_ident(mut code_ast, val_ident, val_scope_id, pos)
-		wb := ast_assign(mut code_ast, base_id, wb_rhs, pos)
-		stmts << ast_expr_stmt(mut code_ast, wb, pos)
-	}
+	stmts << c.make_map_base_writeback_stmts(mut code_ast, val_ident, val_scope_id, pos)
 	return stmts
+}
+
+fn (mut c Cat) make_map_base_writeback_stmts(mut code_ast ast.AST, ident string, scope_id string, pos w.Pos) []ast.StmtId {
+	base_src := c.rewrite.map_base_sources['${scope_id}.${ident}'] or { return []ast.StmtId{} }
+	wb_left := code_ast.copy_expr_from(&code_ast, base_src)
+	wb_rhs := ast_ident(mut code_ast, ident, scope_id, pos)
+	wb_id := ast_assign(mut code_ast, wb_left, wb_rhs, pos)
+	wb := code_ast.expr(wb_id) as ast.AssignExpr
+	if stmts := c.desugar_array_index_assign(mut code_ast, wb) {
+		return stmts
+	}
+	return [ast_expr_stmt(mut code_ast, wb_id, pos)]
 }
 
 fn (mut c Cat) make_map_elem_writeback_stmt(mut code_ast ast.AST, t MapElemTemp, val_ident string, pos w.Pos) ast.StmtId {
