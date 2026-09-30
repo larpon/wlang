@@ -320,6 +320,12 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 					)
 					continue
 				}
+				if resolved_target is types.Array && resolved_target.refs > 0 {
+					c.error_type(mut code_ast, 'alias `${stmt.ident}` cannot be `&[]Type`. Arrays are always references, use `[]Type` instead',
+						pos: pos_calc_type_decl_keyword(stmt)
+					)
+					continue
+				}
 				c.upsert_type(stmt.scope_id, stmt.ident, types.Type(types.Alias{
 					ident:       stmt.ident
 					target_type: resolved_target

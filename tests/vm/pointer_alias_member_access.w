@@ -8,7 +8,6 @@ fn (p &Pt) sum() int {
 }
 
 alias PtRef = &Pt
-alias IntsRef = &[]int
 
 struct PtRefContainer {
 	p PtRef
@@ -34,10 +33,5 @@ fn main() {
 	h.p.x = 7
 	assert p.x == 7
 
-	ints := [1, 2, 3]
-	ir := IntsRef(&ints)
-	assert ir.len == 3
-	assert ir[2] == 3
 	refs.free()
-	ints.free()
 }

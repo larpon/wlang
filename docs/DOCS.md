@@ -979,6 +979,8 @@ alias Builder = []u8
 alias Callback = fn (x int) int
 ```
 
+An alias can not name another alias, and can not be `&[]T` (arrays are always references, use `[]T`).
+
 An `alias` has access to the methods of the type it is an alias for.
 A method declared on the `alias` itself, can, by default, not shadow methods of the original type
 *unless* the method has the `@[shadow]` attribute:
