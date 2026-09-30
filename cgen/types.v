@@ -32,8 +32,17 @@ fn (g &Gen) resolve_type(t types.Type) types.Type {
 	}
 }
 
+fn (g &Gen) unalias_type(t types.Type) types.Type {
+	resolved := g.resolve_type(t)
+	if resolved is types.Alias {
+		target := g.resolve_type(resolved.target_type)
+		return target.with_refs(target.refs() + resolved.refs)
+	}
+	return resolved
+}
+
 fn (mut g Gen) fixed_array_name(fa types.FixedArray) string {
-	elem := g.resolve_type(fa.value_type)
+	elem := g.unalias_type(fa.value_type)
 	n := if fa.len < 0 { 0 } else { fa.len }
 	name := 'w_fa_${mangle('', g.c_type(elem))}_${n}'
 	if !g.emitted[name] {
