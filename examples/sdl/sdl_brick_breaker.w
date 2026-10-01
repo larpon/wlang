@@ -490,7 +490,7 @@ fn catch_powerup(powerups []Powerup, paddle_x f32, paddle_w f32) int {
 fn draw_solid(ren &SDL_Renderer, x f32, y f32, w f32, h f32, r u8, g u8, b u8, a u8) {
 	SDL_SetRenderDrawColor(ren, r, g, b, a)
 	rect := SDL_FRect{x: x, y: y, w: w, h: h}
-	SDL_RenderFillRect(ren, rect)
+	SDL_RenderFillRect(ren, &rect)
 }
 
 fn brick_x(column int) f32 {
@@ -927,7 +927,7 @@ fn audio_open() &SDL_AudioStream {
 		channels: 1
 		freq:     sample_rate
 	}
-	stream := SDL_OpenAudioDeviceStream(sdl_audio_device_default_playback, spec, nil, nil)
+	stream := SDL_OpenAudioDeviceStream(sdl_audio_device_default_playback, &spec, nil, nil)
 	if stream == nil {
 		eprintln('Audio stream failed to open')
 		return nil

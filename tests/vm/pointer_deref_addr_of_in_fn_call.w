@@ -5,5 +5,6 @@ fn take_addr(p &&int) {
 
 fn main() {
 	x := 99
-	take_addr(&x)
+	px := &x
+	take_addr(&px)
 }

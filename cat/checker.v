@@ -1305,6 +1305,137 @@ fn scalar_conversion_hint(actual types.Type, expected types.Type) ?string {
 	return 'use an explicit `${expected.ident()}(...)` cast'
 }
 
+// arg_type_converts returns `true` if `actual` implicitly converts to `expected`.
+fn (c &Cat) arg_type_converts(actual types.Type, expected types.Type, key ScopeKey) bool {
+	act := c.arg_base_type(actual, key)
+	exp := c.arg_base_type(expected, key)
+	if !arg_type_is_checkable(act) || !arg_type_is_checkable(exp) {
+		return true
+	}
+	if c.arg_types_match(act, exp, key) || act.can_be_assigned_to(exp)
+		|| act.can_be_promoted_to(exp) {
+		return true
+	}
+	if act.is_ref() && exp.is_ref() {
+		if act.is_voidptr() || exp.is_voidptr() {
+			return true
+		}
+		if act.refs() != exp.refs() {
+			return false
+		}
+		act_base := act.with_refs(0)
+		exp_base := exp.with_refs(0)
+		if act_base.is_c_byte() && exp_base.is_c_byte() {
+			return true
+		}
+		// `&[]T` and `&#[K]V` passed to the builtin `&array` and `&map`
+		if exp_base is types.Struct {
+			return (exp_base.ident == w.c_builtin_array_ident && act_base is types.Array)
+				|| (exp_base.ident == w.c_builtin_map_ident && act_base is types.Map)
+		}
+		return false
+	}
+	if act is types.FixedArray && exp is types.Array {
+		return c.arg_types_match(act.value_type, exp.value_type, key)
+	}
+	return false
+}
+
+fn (c &Cat) arg_base_type(t types.Type, key ScopeKey) types.Type {
+	mut base := c.map_concrete(t, key)
+	for base is types.Alias {
+		alias := base as types.Alias
+		base = c.map_concrete(alias.target_type, key)
+		base = base.with_refs(base.refs() + alias.refs)
+	}
+	return base
+}
+
+// arg_types_match returns `true` if `a` and `b` are of same type *after* unwrapping aliases.
+fn (c &Cat) arg_types_match(a types.Type, b types.Type, key ScopeKey) bool {
+	at := c.arg_base_type(a, key)
+	bt := c.arg_base_type(b, key)
+	if at.refs() != bt.refs() {
+		return false
+	}
+	match at {
+		types.Array {
+			return bt is types.Array && c.arg_types_match(at.value_type, bt.value_type, key)
+		}
+		types.FixedArray {
+			return bt is types.FixedArray && at.len == bt.len
+				&& c.arg_types_match(at.value_type, bt.value_type, key)
+		}
+		types.Map {
+			return bt is types.Map && c.arg_types_match(at.key_type, bt.key_type, key)
+				&& c.arg_types_match(at.value_type, bt.value_type, key)
+		}
+		types.FnType {
+			if bt !is types.FnType {
+				return false
+			}
+			bf := bt as types.FnType
+			if at.params.len != bf.params.len {
+				return false
+			}
+			for i, ap in at.params {
+				if !c.arg_types_match(ap.type, bf.params[i].type, key) {
+					return false
+				}
+			}
+			ar := at.return_type or { types.Type(types.Void{}) }
+			br := bf.return_type or { types.Type(types.Void{}) }
+			return c.arg_types_match(ar, br, key)
+		}
+		else {
+			return at.can_be_assigned_to(bt)
+		}
+	}
+}
+
+fn arg_type_is_checkable(t types.Type) bool {
+	return !t.is_unresolved() && t !is types.PolyValue && !t.has_poly_param() && !t.has_deferred()
+}
+
+fn (c &Cat) arg_conversion_hint(actual types.Type, expected types.Type, key ScopeKey) ?string {
+	act := c.arg_base_type(actual, key)
+	exp := c.arg_base_type(expected, key)
+	if !act.is_ref() && exp.refs() == 1 && c.arg_types_match(act, exp.with_refs(0), key) {
+		return 'pass a reference with `&`'
+	}
+	if exp is types.Enum && !exp.is_ref() {
+		if kind := act.scalar_wtype() {
+			if w.is_integer_kind(kind) {
+				return 'use an explicit `${exp.ident}(...)` cast'
+			}
+		}
+	}
+	return none
+}
+
+fn (c &Cat) string_conversion_hint(actual types.Type, expected types.Type, key ScopeKey) ?string {
+	exp := c.map_concrete(expected, key)
+	act := c.map_concrete(actual, key)
+	if exp !is types.String || exp.is_ref() || act.is_ref() {
+		return none
+	}
+	return match act {
+		types.Struct {
+			if act.ident == w.c_builtin_ierror_ident {
+				'use `.msg()` for the error message'
+			} else {
+				'use `.str()` for a string conversion'
+			}
+		}
+		types.Primitive, types.Union, types.Enum, types.Array, types.FixedArray, types.Map {
+			'use `.str()` for a string conversion'
+		}
+		else {
+			none
+		}
+	}
+}
+
 // check_same_named_type checks that `actual` also *declares* as `expected`.
 fn (mut c Cat) check_same_named_type(mut code_ast ast.AST, actual types.Type, expected types.Type, key ScopeKey, pos w.Pos) {
 	exp_fqi := c.map_concrete(expected, key).fqi() or { return }
@@ -1865,6 +1996,9 @@ fn (mut c Cat) check_call_arg_literals(mut code_ast ast.AST, expr ast.CallExpr, 
 // check_call_arg_types checks that scalar types of `expr` call arguments can promote to the parameter's type.
 fn (mut c Cat) check_call_arg_types(mut code_ast ast.AST, expr ast.CallExpr, fn_type types.FnType) {
 	scope_key := ScopeKey.from_id(expr.scope_id)
+	if c.skip_call_arg_types(code_ast, expr, scope_key) {
+		return
+	}
 	mut arg_idx := 0
 	if expr.is_receiver_injected {
 		// the receiver in `args[0]` is not, as such, a user written argument...
@@ -1883,6 +2017,30 @@ fn (mut c Cat) check_call_arg_types(mut code_ast ast.AST, expr ast.CallExpr, fn_
 		expected := c.facts.resolve_type(param.type, scope_key, ptr: false)
 		c.check_arg_type(mut code_ast, arg_id, expected, param.ident, scope_key)
 	}
+}
+
+fn (c &Cat) skip_call_arg_types(code_ast &ast.AST, expr ast.CallExpr, key ScopeKey) bool {
+	callee := code_ast.expr(expr.callee)
+	if callee !is ast.MemberExpr {
+		return false
+	}
+	member := callee as ast.MemberExpr
+	left := code_ast.expr(member.left)
+	if left is ast.IdentExpr && c.facts.is_module_ident(left.value, key) {
+		return false
+	}
+	left_type := c.infer_type_from_expr(code_ast, key, left) or {
+		return !expr.is_receiver_injected
+	}
+	resolved := c.arg_base_type(left_type, key)
+	if resolved is types.Array || resolved is types.Map {
+		// the CAT rewrites the arguments of builtin `array`/`map` methods
+		return true
+	}
+	if expr.is_receiver_injected || (expr.args.len > 0 && expr.args[0] == member.left) {
+		return false
+	}
+	return !c.facts.resolve_type(left_type, key).is_fn_ptr_field(member.ident)
 }
 
 // check_variadic_arg_types checks all elements of generated fixed array for `param`.
@@ -1912,13 +2070,26 @@ fn (mut c Cat) check_arg_type(mut code_ast ast.AST, arg_id ast.ExprId, expected 
 		return
 	}
 	c.check_value_is_not_void(mut code_ast, arg_id)
-	actual := c.infer_type_from_expr(code_ast, scope_key, code_ast.expr(arg_id)) or { return }
+	arg := code_ast.expr(arg_id)
+	actual := if arg is ast.BasicLitExpr && arg.kind == .cstring {
+		types.Type(types.primitive(.char)).with_refs(1)
+	} else {
+		c.infer_type_from_expr(code_ast, scope_key, arg) or { return }
+	}
 	if actual.can_be_assigned_to(expected) || actual.can_be_promoted_to(expected) {
 		c.check_same_named_type(mut code_ast, actual, expected, scope_key, code_ast.expr(arg_id).pos_bug())
 		return
 	}
-	hint := scalar_conversion_hint(actual, expected) or { return }
-	c.error_type(mut code_ast, 'cannot use `${actual.ident()}` as `${expected.ident()}` for parameter `${param_ident}`, ${hint}',
+	if c.arg_type_converts(actual, expected, scope_key) {
+		return
+	}
+	msg := 'cannot use `${actual.ident(ptr: true)}` as `${expected.ident(ptr: true)}` for parameter `${param_ident}`'
+	hint := scalar_conversion_hint(actual, expected) or {
+		c.string_conversion_hint(actual, expected, scope_key) or {
+			c.arg_conversion_hint(actual, expected, scope_key) or { '' }
+		}
+	}
+	c.error_type(mut code_ast, if hint == '' { msg } else { '${msg}, ${hint}' },
 		pos: code_ast.expr(arg_id).pos_bug()
 	)
 }

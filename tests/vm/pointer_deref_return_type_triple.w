@@ -4,7 +4,9 @@ fn foo(x &&&int) &&&int {
 
 fn main() {
 	a := 42
-	r := foo(&a)
+	pa := &a
+	ppa := &pa
+	r := foo(&ppa)
 	assert r != nil
 	assert u64(r) != 42
 }

@@ -297,44 +297,44 @@ fn (a &Audio) play_world_sound(w &World) {
 		e := a.sides[s]
 
 		if e.alive && !p.alive {
-			a.play(sample_smash_at, sample_smash_len, s, a.tune.sound_hit_gain, audio_step * a.tune.sound_hit_rate)
+			a.play(sample_smash_at, sample_smash_len, Side(s), a.tune.sound_hit_gain, audio_step * a.tune.sound_hit_rate)
 		}
 		e.alive = p.alive
 
 		wrecked :: p.wreck > 0.0
 		if wrecked && !e.wreck {
-			a.play(sample_boom_at, sample_boom_len, s, a.tune.sound_crash_gain, audio_step * a.tune.sound_crash_rate)
+			a.play(sample_boom_at, sample_boom_len, Side(s), a.tune.sound_crash_gain, audio_step * a.tune.sound_crash_rate)
 		}
 		if e.wreck && !wrecked {
-			a.play(sample_boom_at, sample_boom_len, s, a.tune.sound_boom_wreck_gain, audio_step * a.tune.sound_boom_wreck_rate)
+			a.play(sample_boom_at, sample_boom_len, Side(s), a.tune.sound_boom_wreck_gain, audio_step * a.tune.sound_boom_wreck_rate)
 		}
 		e.wreck = wrecked
 
 		burst :: p.air_burst && !p.alive && p.dying <= 0.0
 		if burst && !e.burst {
-			a.play(sample_boom_at, sample_boom_len, s, a.tune.sound_boom_air_gain, audio_step * a.tune.sound_boom_air_rate)
+			a.play(sample_boom_at, sample_boom_len, Side(s), a.tune.sound_boom_air_gain, audio_step * a.tune.sound_boom_air_rate)
 		}
 		e.burst = burst
 
 		sunk :: !p.alive && p.dying <= 0.0 && is_water(p.x)
 		if sunk && !e.sunk {
-			a.play(sample_boom_at, sample_boom_len, s, a.tune.sound_boom_water_gain, audio_step * a.tune.sound_boom_water_rate)
-			a.play_delayed(sample_boom_at, sample_boom_len, s, a.tune.sound_boom_under_gain, audio_step * a.tune.sound_boom_under_rate, a.tune.sound_boom_under_delay)
+			a.play(sample_boom_at, sample_boom_len, Side(s), a.tune.sound_boom_water_gain, audio_step * a.tune.sound_boom_water_rate)
+			a.play_delayed(sample_boom_at, sample_boom_len, Side(s), a.tune.sound_boom_under_gain, audio_step * a.tune.sound_boom_under_rate, a.tune.sound_boom_under_delay)
 		}
 		e.sunk = sunk
 
 		if p.bombs < e.bombs {
-			a.play(sample_gun_at, sample_gun_len, s, a.tune.sound_bomb_drop_gain, audio_step * a.tune.sound_bomb_drop_rate)
+			a.play(sample_gun_at, sample_gun_len, Side(s), a.tune.sound_bomb_drop_gain, audio_step * a.tune.sound_bomb_drop_rate)
 		}
 		e.bombs = p.bombs
 
 		if e.hangar && !w.hangars[s].alive {
-			a.play(sample_boom_at, sample_boom_len, s, a.tune.sound_boom_base_gain, audio_step * a.tune.sound_boom_base_rate)
+			a.play(sample_boom_at, sample_boom_len, Side(s), a.tune.sound_boom_base_gain, audio_step * a.tune.sound_boom_base_rate)
 		}
 		e.hangar = w.hangars[s].alive
 
 		if e.aa_alive && !w.guns[s].alive {
-			a.play(sample_boom_at, sample_boom_len, s, a.tune.sound_boom_base_gain, audio_step * a.tune.sound_boom_base_rate)
+			a.play(sample_boom_at, sample_boom_len, Side(s), a.tune.sound_boom_base_gain, audio_step * a.tune.sound_boom_base_rate)
 		}
 		e.aa_alive = w.guns[s].alive
 		a.sides[s] = e

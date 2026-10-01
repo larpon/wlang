@@ -160,7 +160,7 @@ fn draw_solid(ren &SDL_Renderer, x f32, y f32, w f32, h f32, r u8, g u8, b u8) {
 		w: w
 		h: h
 	}
-	SDL_RenderFillRect(ren, rect)
+	SDL_RenderFillRect(ren, &rect)
 }
 
 fn draw_particles(ren &SDL_Renderer, particles []Particle) {

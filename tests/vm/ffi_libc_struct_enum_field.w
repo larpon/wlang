@@ -19,7 +19,7 @@ fn memcmp(a &void, b &void, n int) int $foreign libc
 fn main() {
 	s := Spec{format: .s16le, channels: 2, freq: 44100}
 	buf := malloc(12)
-	memcpy(buf, s, 12)
+	memcpy(buf, &s, 12)
 
 	// Expected 12-byte layout:
 	// int32 little-endian for each of format=0x8010, channels=2, freq=44100

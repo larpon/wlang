@@ -32,12 +32,13 @@ fn main() {
 	c := ResolverConfig{
 		resolver: resolve_key
 	}
-	assert via_alias(c, 'x') or { '' } == 'found x'
-	assert via_alias(c, 'bad') or { err.msg() } == 'failed: no bad'
-	assert via_alias(ResolverConfig{}, 'x') or { err.msg() } == 'no resolver'
+	assert via_alias(&c, 'x') or { '' } == 'found x'
+	assert via_alias(&c, 'bad') or { err.msg() } == 'failed: no bad'
+	empty := ResolverConfig{}
+	assert via_alias(&empty, 'x') or { err.msg() } == 'no resolver'
 	d := DirectResolver{
 		resolver: resolve_key
 	}
-	assert via_field(d, 'y') == 'found y'
-	assert via_field(d, 'bad') == 'no bad'
+	assert via_field(&d, 'y') == 'found y'
+	assert via_field(&d, 'bad') == 'no bad'
 }

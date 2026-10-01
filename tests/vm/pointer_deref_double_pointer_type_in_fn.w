@@ -3,5 +3,6 @@ fn foo(x &&int) {}
 
 fn main() {
 	a := 42
-	foo(&a)
+	pa := &a
+	foo(&pa)
 }

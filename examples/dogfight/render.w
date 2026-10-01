@@ -272,8 +272,8 @@ fn (a &App) draw_view(v &View) {
 	a.draw_tree(v, gb_tree_x)
 	a.draw_tree(v, de_tree_x)
 	for s := 0; s < 2; s++ {
-		a.draw_hangar(v, s, w.hangars[s].alive)
-		a.draw_gun(v, s, w.guns[s])
+		a.draw_hangar(v, Side(s), w.hangars[s].alive)
+		a.draw_gun(v, Side(s), w.guns[s])
 	}
 	for i := 0; i < w.subs.len; i++ {
 		a.draw_sub(v, w.subs[i])

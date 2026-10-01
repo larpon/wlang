@@ -1,0 +1,4 @@
+error_call_string_param_with_int.w:6:8: error: cannot use `untyped int` as `string` for parameter `name`, use `.str()` for a string conversion
+{
+  greet(1)
+        ~

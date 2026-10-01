@@ -355,6 +355,12 @@ pub fn (t Type) primitive() ?w.Type {
 	return none
 }
 
+// is_c_byte returns `true` if `id` is `u8` or `char` C byte types.
+pub fn (t Type) is_c_byte() bool {
+	kind := t.primitive() or { return false }
+	return kind in [w.Type.u8, .char]!
+}
+
 pub type Object = Fn | Var | Type
 
 pub fn (obj &Object) type() Type {

@@ -86,7 +86,7 @@ fn wait_for_click() bool {
 		SDL_RenderClear(renderer)
 		// Draw a green rectangle centered in the window
 		SDL_SetRenderDrawColor(renderer, 0, 255, 0, 255)
-		SDL_RenderFillRect(renderer, rect)
+		SDL_RenderFillRect(renderer, &rect)
 
 		// Set text color to White
 		SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255)

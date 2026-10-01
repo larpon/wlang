@@ -248,7 +248,7 @@ fn compile_time_invaders() int {
 					SDL_SetRenderDrawColor(ren, 50, 150, 255, 255)
 				}
 				er := SDL_FRect{x: kx, y: ky, w: enemy_w, h: enemy_h}
-				SDL_RenderFillRect(ren, er)
+				SDL_RenderFillRect(ren, &er)
 			}
 			k++
 		}
@@ -256,13 +256,13 @@ fn compile_time_invaders() int {
 		// Player ship (white)
 		SDL_SetRenderDrawColor(ren, 255, 255, 255, 255)
 		pr := SDL_FRect{x: player_x, y: player_y, w: player_w, h: player_h}
-		SDL_RenderFillRect(ren, pr)
+		SDL_RenderFillRect(ren, &pr)
 
 		// Bullet (yellow)
 		if bullet_on {
 			SDL_SetRenderDrawColor(ren, 255, 255, 0, 255)
 			br := SDL_FRect{x: bullet_x, y: bullet_y, w: bullet_w, h: bullet_h}
-			SDL_RenderFillRect(ren, br)
+			SDL_RenderFillRect(ren, &br)
 		}
 
 		// Kills/score indicator (gold dots, top-left)
@@ -270,7 +270,7 @@ fn compile_time_invaders() int {
 		for m < kills {
 			SDL_SetRenderDrawColor(ren, 255, 200, 0, 255)
 			dot := SDL_FRect{x: 10 + m * 8, y: 12, w: 5, h: 5}
-			SDL_RenderFillRect(ren, dot)
+			SDL_RenderFillRect(ren, &dot)
 			m++
 		}
 
@@ -280,7 +280,7 @@ fn compile_time_invaders() int {
 		tw := int(trem_ms) * win_width / int(game_ms)
 		SDL_SetRenderDrawColor(ren, 40, 40, 160, 255)
 		tb := SDL_FRect{x: 0, y: win_height - 3, w: tw, h: 3}
-		SDL_RenderFillRect(ren, tb)
+		SDL_RenderFillRect(ren, &tb)
 
 		// Controls hint
 		SDL_SetRenderDrawColor(ren, 100, 100, 100, 255)

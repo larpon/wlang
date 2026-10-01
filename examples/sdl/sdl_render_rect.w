@@ -74,7 +74,7 @@ fn main() {
 		w: win_width / 2
 		h: win_height / 2
 	}
-	SDL_RenderFillRect(renderer, rect)
+	SDL_RenderFillRect(renderer, &rect)
 	SDL_RenderPresent(renderer)
 	SDL_PumpEvents()
 	SDL_Delay(2000)

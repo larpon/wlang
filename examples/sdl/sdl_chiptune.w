@@ -91,7 +91,7 @@ fn audio_open() &SDL_AudioStream {
 		channels: 1
 		freq:     sample_rate
 	}
-	stream := SDL_OpenAudioDeviceStream(sdl_audio_device_default_playback, spec, nil, nil)
+	stream := SDL_OpenAudioDeviceStream(sdl_audio_device_default_playback, &spec, nil, nil)
 	if stream == nil {
 		return nil
 	}

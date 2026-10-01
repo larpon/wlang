@@ -373,7 +373,7 @@ fn draw_cloud(ren &SDL_Renderer, all_pts []P3, from int, to int, m f32, t f32, p
 			w: size
 			h: size
 		}
-		SDL_RenderFillRect(ren, rect)
+		SDL_RenderFillRect(ren, &rect)
 	}
 }
 
@@ -414,7 +414,7 @@ fn update_and_draw_stars(ren &SDL_Renderer, stars []Star, dt f32) {
 		size := 1.0 + (1.0 - z) * 1.8
 		SDL_SetRenderDrawColor(ren, bright, bright, bright, 255)
 		rect := SDL_FRect{x: screen_x, y: screen_y, w: size, h: size}
-		SDL_RenderFillRect(ren, rect)
+		SDL_RenderFillRect(ren, &rect)
 	}
 }
 
@@ -445,7 +445,7 @@ fn draw_copper_bars(ren &SDL_Renderer, t f32, pulse f32) {
 				w: f32(win_w)
 				h: copper_slice_h
 			}
-			SDL_RenderFillRect(ren, rect)
+			SDL_RenderFillRect(ren, &rect)
 		}
 	}
 }
@@ -527,7 +527,7 @@ fn audio_open() &SDL_AudioStream {
 		channels: 1
 		freq:     sample_rate
 	}
-	stream := SDL_OpenAudioDeviceStream(sdl_audio_device_default_playback, spec, nil, nil)
+	stream := SDL_OpenAudioDeviceStream(sdl_audio_device_default_playback, &spec, nil, nil)
 	if stream == nil {
 		eprintln('Audio stream failed to open, running silent')
 		return nil

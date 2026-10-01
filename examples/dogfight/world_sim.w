@@ -483,7 +483,7 @@ fn (w &World) step_bullets(dt f32) {
 				continue
 			}
 			if fabs(shortest_dx(b.x, p.x)) < w.tune.plane_r && fabs(b.y - p.y) < w.tune.plane_r {
-				w.kill_plane(s, kill_by_bullet)
+				w.kill_plane(Side(s), kill_by_bullet)
 				hit_plane = true
 				break
 			}
@@ -576,19 +576,19 @@ fn (w &World) base_respawn() f32 {
 fn (w &World) bomb_ground_hit(index int, b Bomb) {
 	for s := 0; s < 2; s++ {
 		if w.hangars[s].alive {
-			if fabs(shortest_dx(b.x, hangar_x(s))) < hangar_w * 0.5 + 2.0 {
+			if fabs(shortest_dx(b.x, hangar_x(Side(s)))) < hangar_w * 0.5 + 2.0 {
 				w.hangars[s].alive = false
 				w.hangars[s].respawn = w.base_respawn()
-				w.add_explosion(hangar_x(s), ground_y, 24.0, bob_boom_ground)
-				w.award_for_kill(s, score_base)
+				w.add_explosion(hangar_x(Side(s)), ground_y, 24.0, bob_boom_ground)
+				w.award_for_kill(Side(s), score_base)
 			}
 		}
 		if w.guns[s].alive {
-			if fabs(shortest_dx(b.x, aa_x(w.tune, s))) < aa_w * 0.45 {
+			if fabs(shortest_dx(b.x, aa_x(w.tune, Side(s)))) < aa_w * 0.45 {
 				w.guns[s].alive = false
 				w.guns[s].respawn = w.tune.aa_respawn
-				w.add_explosion(aa_x(w.tune, s), aa_y(w.tune), 18.0, bob_boom_ground)
-				w.award_for_kill(s, score_base)
+				w.add_explosion(aa_x(w.tune, Side(s)), aa_y(w.tune), 18.0, bob_boom_ground)
+				w.award_for_kill(Side(s), score_base)
 			}
 		}
 	}
@@ -659,7 +659,7 @@ fn (w &World) step_flak(dt f32) {
 						continue
 					}
 					if fabs(shortest_dx(f.x, p.x)) < w.tune.flak_burst_radius && fabs(f.y - p.y) < w.tune.flak_burst_radius {
-						w.kill_plane(s, kill_by_blast)
+						w.kill_plane(Side(s), kill_by_blast)
 					}
 				}
 			}
@@ -698,7 +698,7 @@ fn (w &World) step_flak(dt f32) {
 				continue
 			}
 			if fabs(shortest_dx(f.x, p.x)) < w.tune.plane_r && fabs(f.y - p.y) < w.tune.plane_r {
-				w.kill_plane(s, kill_by_shell)
+				w.kill_plane(Side(s), kill_by_shell)
 				w.add_explosion(f.x, f.y + w.tune.boom_plane_dy, 9.0, bob_boom_ground)
 				w.flak[i].active = false
 				break
