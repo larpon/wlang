@@ -187,7 +187,7 @@ fn (c &Cat) bake_call_receiver_ident(t types.Type) string {
 }
 
 // bake_poly_calls locate *calls* to polymorphic templates, "bakes" a concrete copy per type and rewrites each call site.
-fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
+fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) !bool {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) {
@@ -195,8 +195,9 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 		}
 	}
 	if c.poly_templates.len == 0 && c.poly_types.len == 0 {
-		return
+		return false
 	}
+	mut baked_any := false
 	mut pending := []PendingModify{}
 	mut passes := 0
 	for {
@@ -206,7 +207,7 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 			code_ast.errors << w.make_error(.cat, 'polymorphic instantiation did not settle after ${c_max_bake_passes} passes, a template is likely instantiating itself. For example via `fn x(a \$T) { x([a]) }`',
 				pos: w.Pos{}
 			)
-			return
+			return false
 		}
 		mut changed := false
 		if c.bake_poly_types(mut code_ast)! {
@@ -224,7 +225,7 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 				id := ast.ExprId(u32(i))
 				baked := c.bake_call_site(mut code_ast, id, expr, mut pending) or {
 					code_ast.errors << w.make_error(.cat, err.msg(), pos: expr.pos)
-					return
+					return false
 				}
 				calls_baked = calls_baked || baked
 				// NOTE: *after* `bake_call_site` so `spawn poly_fn(x)` get a *baked* return type. FFS this mess...
@@ -232,7 +233,7 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 				if cur is ast.CallExpr {
 					spawn_typed := c.resolve_spawn_type_at(mut code_ast, id, cur) or {
 						code_ast.errors << w.make_error(.cat, err.msg(), pos: cur.pos)
-						return
+						return false
 					}
 					calls_baked = calls_baked || spawn_typed
 				}
@@ -257,7 +258,7 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 			c.facts.modules[alias] = mod_ast
 			if res.err != '' {
 				code_ast.errors << w.make_error(.cat, res.err, pos: res.pos)
-				return
+				return false
 			}
 		}
 		if !changed {
@@ -268,10 +269,11 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 				code_ast.errors << w.make_error(.cat, c.bake_deferred_error,
 					pos: c.bake_deferred_pos
 				)
-				return
+				return false
 			}
 			break
 		}
+		baked_any = true
 	}
 	for pm in pending {
 		mut e := BakeError{}
@@ -290,9 +292,10 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) ! {
 		}
 		if e.kind != .none {
 			code_ast.errors << w.make_error(.cat, e.text(), pos: e.pos)
-			return
+			return false
 		}
 	}
+	return baked_any
 }
 
 // bake_defer defers call site whose argument type is not resolved yet

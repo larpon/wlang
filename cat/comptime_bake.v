@@ -50,7 +50,7 @@ fn (mut c Cat) comptime_bake_poly(mut run_ast ast.AST) ! {
 	if run_ast.has_errors() {
 		return
 	}
-	c.bake_poly_calls(mut run_ast)!
+	_ := c.bake_poly_calls(mut run_ast)!
 }
 
 // comptime_bake_rollback rolls back (restores/undoes) the bake pipeline may have changed at comptime (`$run`).

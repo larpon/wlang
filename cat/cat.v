@@ -323,7 +323,7 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 			return
 		}
 		ast_nodes := code_ast.node_count() + c.poly_instances.len
-		c.bake_poly_calls(mut code_ast)!
+		mut baked := c.bake_poly_calls(mut code_ast)!
 		if code_ast.has_errors() {
 			return
 		}
@@ -334,7 +334,7 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		// TODO: FFS fix this cat-and-mouse chase crap at some point (`cmp.eq` can be emitted in baking before here ...)
 		mut prev_nodes := ast_nodes
 		for pass := 0; pass < c_max_bake_fixpoint_passes; pass++ {
-			if code_ast.node_count() + c.poly_instances.len == prev_nodes && !(pass == 0
+			if !baked && code_ast.node_count() + c.poly_instances.len == prev_nodes && !(pass == 0
 				&& c.facts.code.has_spawn) {
 				break
 			}
@@ -352,7 +352,7 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 			if code_ast.has_errors() {
 				return
 			}
-			c.bake_poly_calls(mut code_ast)!
+			baked = c.bake_poly_calls(mut code_ast)!
 			if code_ast.has_errors() {
 				return
 			}
