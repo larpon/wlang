@@ -156,6 +156,17 @@ fn (mut g Gen) gen_ident(e ast.IdentExpr) string {
 	return mangle(c_prefix_var, e.value)
 }
 
+// str_cmp_c returns the C code comparing the `string`s `left` and `right` with `op`, or `none`.
+// NOTE: kept out of `gen_infix` so its stack frame stays small for long infix chains
+fn str_cmp_c(op string, left string, right string) ?string {
+	return match op {
+		'==' { 'w_str_eq(${left}, ${right})' }
+		'!=' { '(!w_str_eq(${left}, ${right}))' }
+		'<', '<=', '>', '>=' { '(w_str_cmp(${left}, ${right}) ${op} 0)' }
+		else { none }
+	}
+}
+
 fn (mut g Gen) gen_infix(e ast.InfixExpr) string {
 	op := c_binop(e.operator.lexeme)
 	left := g.gen_expr(e.left)
@@ -166,11 +177,8 @@ fn (mut g Gen) gen_infix(e ast.InfixExpr) string {
 	l_str := !lt.is_ref() && lt.unwrap_alias() is types.String
 	r_str := !rt.is_ref() && rt.unwrap_alias() is types.String
 	if l_str {
-		if op == '==' {
-			return 'w_str_eq(${left}, ${right})'
-		}
-		if op == '!=' {
-			return '(!w_str_eq(${left}, ${right}))'
+		if cmp := str_cmp_c(op, left, right) {
+			return cmp
 		}
 	}
 	// TODO: fix string concatenation (so `+` is not needed).

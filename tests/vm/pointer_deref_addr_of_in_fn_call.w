@@ -1,6 +1,6 @@
 fn take_addr(p &&int) {
 	assert p != nil
-	assert p != 99
+	assert u64(p) != 99
 }
 
 fn main() {

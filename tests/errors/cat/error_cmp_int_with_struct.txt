@@ -1,0 +1,6 @@
+error_cmp_int_with_struct.w:8:11: error: `int` does not compare to `Pt`
+}
+  assert i != p
+           ~~
+details:
+both operands of `!=` must be of the same type

@@ -252,6 +252,30 @@ fn (mut v VM) strings_equal(a_addr u64, b_addr u64) bool {
 	}
 }
 
+// strings_compare compares two W `string` values by their bytes, returning <0, 0 or >0.
+fn (mut v VM) strings_compare(a_addr u64, b_addr u64) int {
+	if a_addr == b_addr {
+		return 0
+	}
+	rt := v.memory().rt_types.get(v.memory_ptr.string_type_id())
+	str_field := rt.field(w.c_string_str_field) or { return 0 }
+	len_field := rt.field(w.c_string_len_field) or { return 0 }
+	unsafe {
+		a_len := *(&u32(voidptr(a_addr + len_field.offset)))
+		b_len := *(&u32(voidptr(b_addr + len_field.offset)))
+		n := if a_len < b_len { a_len } else { b_len }
+		if n > 0 {
+			a_str := *(&u64(voidptr(a_addr + str_field.offset)))
+			b_str := *(&u64(voidptr(b_addr + str_field.offset)))
+			res := vmemcmp(voidptr(a_str), voidptr(b_str), int(n))
+			if res != 0 {
+				return res
+			}
+		}
+		return int(a_len) - int(b_len)
+	}
+}
+
 // make_thread_value returns the `Thread` type for a `spawn` expression.
 fn (mut v VM) make_thread_value(tid u16, result bc.Value) bc.Value {
 	mut memory := v.memory_ptr

@@ -1,0 +1,6 @@
+error_cmp_ref_with_value.w:8:11: error: `&Pt` does not compare to `Pt`
+}
+  assert p != v
+           ~~
+details:
+both operands of `!=` must be of the same type

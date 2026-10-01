@@ -911,6 +911,36 @@ fn (a &Point) == (b &Point) bool {
 
 `cmp.lt`/`le`/`gt`/`ge` can be called explicitly (`$import cmp; cmp.lt(1, 2)`).
 
+Operands on both sides must be of the same kind, otherwise it is a compile error:
+
+```w
+'a' == 1 // error
+true == 1 // error
+Color.red == Shape.box // error
+&Pt == &int // error
+1 == nil // error
+```
+
+Numbers of any type compare to each other:
+
+```w
+i32(-1) < u32(1) == true
+```
+
+Float constants compares only to integers if the float value is a whole number:
+
+```w
+n == 1.0 // OK
+n == 1.5 // error
+```
+
+`string`s order by their bytes:
+
+```w
+'B' < 'a' < 'ab' // also in `$if` conditions
+true < false // error, `bool`s have no order
+```
+
 ## Enums
 
 An `enum` is a fixed set of named values. You can set explicit numbers. Unset ones count up from the

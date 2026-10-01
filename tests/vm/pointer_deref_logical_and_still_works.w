@@ -13,5 +13,5 @@ fn main() {
 	y := &x
 
 	assert y != nil
-	assert y != 42
+	assert u64(y) != 42
 }

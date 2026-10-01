@@ -379,6 +379,7 @@ fn (mut g Gen) run() CResult {
 	out.writeln('')
 	// Small C runtime helpers (emitted after the `w_string` type is defined) TODO: CAT generated??
 	out.writeln('static inline bool w_str_eq(w_string a, w_string b) { return a.len == b.len && (a.len == 0 || memcmp(a.str, b.str, a.len) == 0); }')
+	out.writeln('static inline int w_str_cmp(w_string a, w_string b) { uint32_t n = a.len < b.len ? a.len : b.len; int r = n ? memcmp(a.str, b.str, n) : 0; return r ? r : (a.len < b.len ? -1 : a.len > b.len); }')
 	out.writeln('static inline w_string w_str_cat(w_string a, w_string b) { uint32_t n = a.len + b.len; uint8_t* p = (uint8_t*)malloc(n + 1); if (a.len) memcpy(p, a.str, a.len); if (b.len) memcpy(p + a.len, b.str, b.len); p[n] = 0; return (w_string){ .str = p, .len = n }; }')
 
 	out.writeln('static inline bool w_cmp_lt_iu(int64_t a, uint64_t b) { return a < 0 ? true  : (uint64_t)a <  b; }')

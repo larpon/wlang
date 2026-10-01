@@ -1,0 +1,6 @@
+error_cmp_float_literal_with_int.w:3:11: error: float constant `1.5` does not compare to `int`
+1
+  assert i != 1.5
+           ~~
+details:
+an integer only compares to integer constants

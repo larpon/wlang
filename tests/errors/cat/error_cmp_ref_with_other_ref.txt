@@ -1,0 +1,6 @@
+error_cmp_ref_with_other_ref.w:9:11: error: `&Pt` does not compare to `&int`
+i
+  assert p != ip
+           ~~
+details:
+both operands of `!=` must be of the same type

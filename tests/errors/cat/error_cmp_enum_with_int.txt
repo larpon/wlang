@@ -1,0 +1,6 @@
+error_cmp_enum_with_int.w:9:11: error: `Color` does not compare to `int`
+1
+  assert c == i
+           ~~
+details:
+both operands of `==` must be of the same type

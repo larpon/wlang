@@ -1,0 +1,6 @@
+error_cmp_bool_with_int.w:4:11: error: `bool` does not compare to `int`
+1
+  assert b == i
+           ~~
+details:
+both operands of `==` must be of the same type

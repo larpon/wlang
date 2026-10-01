@@ -986,7 +986,20 @@ pub fn (mut v VM) execute() !Result {
 				b := v.stack_pop()
 				a := v.stack_pop()
 				lexeme := ordering_lexeme(instruction)
-				if !a.is_comparable_number() || !b.is_comparable_number() {
+				if v.is_string(a) && v.is_string(b) {
+					res := v.strings_compare(a.addr(), b.addr())
+					result := match instruction {
+						.lt { res < 0 }
+						.le { res <= 0 }
+						.gt { res > 0 }
+						.ge { res >= 0 }
+						else { panic('(${@FILE_LINE}) unexpected ordering OpCode "${instruction}"') }
+					}
+					$if debug_execution ? {
+						eprintln('${v.instruction_header(frame, instruction)} stack << ${result} (${a.debug()} ${lexeme} ${b.debug()})')
+					}
+					v.stack_push(result)
+				} else if !a.is_comparable_number() || !b.is_comparable_number() {
 					// TODO: figure out if we should allow different types?
 					v.runtime_error('(${@FILE_LINE}) operands must both be numbers, got "${a.type_name()} ${lexeme} ${b.type_name()}"')
 					return .runtime_error

@@ -4,5 +4,5 @@ fn foo(x int) &int {
 
 fn main() {
 	r := foo(42)
-	assert r != 42
+	assert u64(r) != 42
 }

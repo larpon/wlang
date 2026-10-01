@@ -311,6 +311,11 @@ pub fn (t Type) debug() string {
 	return '${out}${bare}'
 }
 
+// is_unresolved returns `true` if `t` is an unresolved type.
+pub fn (t Type) is_unresolved() bool {
+	return t is Err || t is TRef || t is Deferred
+}
+
 pub fn (t Type) is_unknown() bool {
 	if t is Primitive {
 		return t.type == .unknown

@@ -1,0 +1,6 @@
+error_cmp_string_with_int.w:3:13: error: `string` does not compare to `untyped int`
+'
+  println((s == 1).str())
+             ~~
+details:
+both operands of `==` must be of the same type

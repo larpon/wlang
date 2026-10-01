@@ -1458,6 +1458,15 @@ fn comptime_eval_lit_infix(left ast.BasicLitExpr, op token.Token, right ast.Basi
 		}
 		return comptime_bool_lit(left.pos, res)
 	}
+	if left.kind == .string && op.kind in [.lt, .le, .gt, .ge] {
+		res := match op.kind {
+			.lt { left.value < right.value }
+			.le { left.value <= right.value }
+			.gt { left.value > right.value }
+			else { left.value >= right.value }
+		}
+		return comptime_bool_lit(left.pos, res)
+	}
 	if op.kind !in [.eq, .ne] {
 		return error('(${@FILE_LINE}) ${left.kind}s (`${left.value}`, `${right.value}`) can not be compared using `${op.lexeme}` in a `\$if` condition')
 	}

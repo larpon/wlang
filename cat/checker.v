@@ -27,6 +27,7 @@ mut:
 	lexical             []map[string]bool // source code declared idents
 	reported_casts      map[string]bool   // key: `<input_id>:<pos index>` already reported (unnecessary) casts (guards against polymorphic repeats)
 	reported_overflows  map[string]bool   // key: `<input_id>:<pos index>` already reported out-of-range literals (guards against polymorphic repeats)
+	reported_compares   map[string]bool   // key: `<input_id>:<pos index>` already reported comparison mismatches
 	reported_same_named map[string]bool   // key: `<input_id>:<pos index>` already reported same name type mismatches (rewrites revisit exprs)
 	declared            map[string]string // key: `<fn scope id>`, value: `<input id>:<pos index>` of the declaration
 	//
@@ -650,6 +651,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 						)
 					}
 					c.check_string_concat(mut code_ast, cur)
+					c.check_compare_types(mut code_ast, cur)
 					c.fit_infix_literals(mut code_ast, cur)
 					c.check_expr(mut code_ast, cur.right)
 					cur_id = cur.left
@@ -776,6 +778,143 @@ fn (c &Cat) check_string_concat(mut code_ast ast.AST, expr ast.InfixExpr) {
 	}
 	code_ast.errors << w.make_error(.cat, 'string concatenation with `+` is not allowed. Use string interpolation instead via `"\${x}\${y}"`',
 		pos: expr.pos
+	)
+}
+
+enum CmpGroup {
+	number
+	boolean
+	str
+	enumeration
+	pointer
+	nil_ptr
+	function
+	aggregate
+}
+
+// cmp_group returns the `CmpGroup` of `t`, or `none` if comparisons with `t` are not checked.
+fn cmp_group(t types.Type) ?CmpGroup {
+	if t is types.Nil {
+		return .nil_ptr
+	}
+	if t.is_ref() {
+		return .pointer
+	}
+	u := t.unwrap_alias()
+	return match u {
+		types.Primitive {
+			if u.type in [.bool, .untyped_bool]! {
+				CmpGroup.boolean
+			} else if u.type == .unknown {
+				none
+			} else {
+				CmpGroup.number
+			}
+		}
+		types.Rune {
+			CmpGroup.number
+		}
+		types.String {
+			CmpGroup.str
+		}
+		types.Enum {
+			CmpGroup.enumeration
+		}
+		types.FnType {
+			CmpGroup.function
+		}
+		types.Struct, types.Union, types.Array, types.FixedArray, types.Map {
+			CmpGroup.aggregate
+		}
+		else {
+			none
+		}
+	}
+}
+
+// cmp_groups_match returns `true` if operands of group `a` and `b` compare to each other.
+fn cmp_groups_match(a CmpGroup, b CmpGroup) bool {
+	if a == b {
+		return true
+	}
+	if a == .nil_ptr {
+		return b in [.pointer, .function]!
+	}
+	if b == .nil_ptr {
+		return a in [.pointer, .function]!
+	}
+	return false
+}
+
+// is_untyped_float returns `true` if `t` is an untyped float constant.
+fn is_untyped_float(t types.Type) bool {
+	prim := t.primitive() or { return false }
+	return prim == .untyped_float
+}
+
+// check_compare_types checks that the operands of a comparison compare to each other.
+fn (mut c Cat) check_compare_types(mut code_ast ast.AST, expr ast.InfixExpr) {
+	if !expr.operator.kind.is_cmp_operator() {
+		return
+	}
+	scope_id := c.expr_scope_id(code_ast, expr.left) or {
+		c.expr_scope_id(code_ast, expr.right) or { code_ast.scope_id }
+	}
+	key := ScopeKey.from_id(scope_id)
+	lt := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.left)) or { return }
+	rt := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.right)) or { return }
+	left := c.facts.resolve_type(lt, key, ptr: false, alias: true)
+	right := c.facts.resolve_type(rt, key, ptr: false, alias: true)
+	if left.is_unresolved() || right.is_unresolved() {
+		return
+	}
+	lg := cmp_group(left) or { return }
+	rg := cmp_group(right) or { return }
+	if lg == .aggregate {
+		// `rewrite_cmp` checks these
+		return
+	}
+	op := expr.operator.lexeme
+	mut msg := ''
+	mut details := ''
+	if !cmp_groups_match(lg, rg) || (lg == .enumeration && (left.unwrap_alias().fqi() or { '' }) != (right.unwrap_alias().fqi() or {
+		''
+	})) || (lg == .pointer && rg == .pointer && !left.is_voidptr() && !right.is_voidptr() && left.ident(
+		ptr: true
+	) != right.ident(ptr: true)) {
+		msg = '`${left.ident(ptr: true)}` does not compare to `${right.ident(ptr: true)}`'
+		details = 'both operands of `${op}` must be of the same type'
+	} else if lg == .boolean && op !in ['==', '!=']! {
+		msg = '`${op}` is not defined for `bool`'
+	} else if lg == .number && is_untyped_float(left) != is_untyped_float(right) {
+		lit_id, other := if is_untyped_float(left) { expr.left, right } else { expr.right, left }
+		prim := other.primitive() or { return }
+		if !w.is_integer_kind(prim) || w.is_untyped_kind(prim) {
+			return
+		}
+		lit := code_ast.expr(lit_id)
+		if lit !is ast.BasicLitExpr {
+			return
+		}
+		value := (lit as ast.BasicLitExpr).value
+		if value.f64() == f64(i64(value.f64())) {
+			return
+		}
+		msg = 'float constant `${value}` does not compare to `${other.ident(ptr: true)}`'
+		details = 'an integer only compares to integer constants'
+	} else {
+		return
+	}
+	reported_key := '${expr.pos.input_id}:${expr.pos.index}'
+	if reported_key in c.checker.reported_compares {
+		return
+	}
+	c.checker.reported_compares[reported_key] = true
+	code_ast.errors << w.make_error(.cat, msg,
+		pos:     expr.pos
+		details: w.Details{
+			text: details
+		}
 	)
 }
 
