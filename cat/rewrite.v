@@ -174,6 +174,23 @@ fn (mut c Cat) collect_enum_value_hints(mut code_ast ast.AST, mut hints map[u32]
 			}
 		}
 	}
+	for stmt in code_ast.stmts {
+		if stmt is ast.DeclStmt {
+			c.collect_enum_value_hints_decl(code_ast, stmt, mut hints)
+		}
+	}
+}
+
+// collect_enum_value_hints_decl collects the declared enum type of `x :Enum: .a` (also `if`/`match` values) in `hints`.
+fn (c &Cat) collect_enum_value_hints_decl(code_ast &ast.AST, stmt ast.DeclStmt, mut hints map[u32]types.Enum) {
+	if stmt.value == ast.c_nothing || stmt.type_hint.is_unknown() {
+		return
+	}
+	key := ScopeKey.from_id(stmt.scope_id)
+	resolved := c.facts.resolve_type(c.resolve_type(stmt.type_hint, key), key)
+	if resolved is types.Enum {
+		c.hint_enum_result_expr(code_ast, stmt.value, resolved, mut hints)
+	}
 }
 
 // collect_enum_value_hints_call_args collects enum types from function/method parameter list.
