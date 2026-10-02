@@ -1,4 +1,3 @@
-// Ported from V's `vlib/term/term_test.v`
 $import term
 
 fn test_get_terminal_size() {

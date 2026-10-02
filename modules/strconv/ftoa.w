@@ -2,7 +2,6 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 //
 // W port of V's `strconv` f32/f64 to string (Ryū algorithm).
-// Ported from V's vlib/strconv (ftoa.c.v, f64_str.c.v, f32_str.c.v, utilities.c.v, tables.v).
 // See examples/ports/v/LICENCE
 $import mem
 
