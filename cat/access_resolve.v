@@ -1072,7 +1072,7 @@ fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 							key, callee.ident, contrib)
 						return
 					}
-					panic('${@FILE_LINE} unexpected code path for alias')
+					panic('${@FILE_LINE} unexpected code path for alias `${ident_left}.${callee.ident}()` (${resolved.debug()})')
 				}
 				c.record_call_builtin(code_ast.scope_id, id, expr.scope_id, resolved,
 					key, callee.ident, contrib)

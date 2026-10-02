@@ -866,7 +866,7 @@ fn (mut g Gen) check_member_call_field(e ast.MemberExpr) {
 		}
 		else {}
 	}
-	panic('(${@FILE_LINE}) no method "${e.ident}" declared for "${recv.ident()}", and no field of that name to call, in scope "${g.a.scope_id}"')
+	panic('(${@FILE_LINE}) no method "${e.ident}" declared for "${recv.ident()}", and no field of that name to call, in scope "${g.a.scope_id}" at ${e.pos}')
 }
 
 fn (mut g Gen) emit_resolved_call(key string, arg_ids []ast.ExprId) string {
