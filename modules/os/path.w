@@ -122,6 +122,19 @@ c_stat_mode_offset :: $if @os.macos || @os.wasm32_emcc {
 	24 // st_dev + st_ino + st_nlink (u64 each) precede st_mode
 }
 
+// c_stat_mtime_offset is the byte offset of the modification time seconds in C's `struct stat`
+c_stat_mtime_offset :: $if @os.macos {
+	48 // st_mtimespec.tv_sec
+} $else $if @os.windows {
+	40 // `_stat64` st_mtime
+} $else $if @os.wasm32_emcc {
+	56 // st_mtim.tv_sec (musl, 32 bit)
+} $else $if @arch.arm64 {
+	88 // st_mtim.tv_sec (generic layout)
+} $else {
+	88 // st_mtim.tv_sec (x86_64 layout)
+}
+
 // c_dirent_name_offset is used for `readdir` / `d_name` byte offset in C's `struct dirent`
 c_dirent_name_offset :: $if @os.macos {
 	21 // d_ino (u64) + d_seekoff (u64) + d_reclen (u16) + d_namlen (u16) + d_type (u8)
@@ -234,6 +247,26 @@ fn __stat_mode(path string, follow_links bool, a mem.Allocator) ?u16 {
 	mode :: pmode[0]
 	alloc.free(buf)
 	return mode
+}
+
+// file_last_mod_unix returns the "last modified" time stamp of file in `path`, or `0` if it can not be stat'd.
+pub fn file_last_mod_unix(path string, a mem.Allocator) i64 {
+	alloc :: __pick_allocator(a, context.@allocator)
+	buf :: alloc.alloc(u64(c_stat_buf_size))
+	r := 0
+	$if @os.windows {
+		r = _wstat64(path.to_wide(allocator: alloc), buf)
+	} $else {
+		r = c_stat(&char(path.str), buf)
+	}
+	if r != 0 {
+		alloc.free(buf)
+		return 0
+	}
+	ptime :: &i64(&u8(buf) + c_stat_mtime_offset)
+	mtime :: ptime[0]
+	alloc.free(buf)
+	return mtime
 }
 
 // is_dir returns `true` if `path` is a directory.
