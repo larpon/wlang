@@ -1,0 +1,4 @@
+error_chan_init_unknown_key.w:2:17: error: (chan.v:114) channel initializer does not accept `len:` key, use `cap`
+{
+  ch := chan int{len: 1}
+                 ~~~

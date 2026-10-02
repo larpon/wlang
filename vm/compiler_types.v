@@ -597,7 +597,7 @@ fn (mut c Compiler) rt_types() &bc.RtTypeTable {
 	return &memory.rt_types
 }
 
-// is_aggregate_type returns `true` if a value of `type_id` always lives in memory.
+// is_aggregate_type returns `true` if a value of `type_id` is always in memory.
 @[inline]
 fn (mut c Compiler) is_aggregate_type(type_id u16) bool {
 	return c.rt_types().get(type_id).kind.is_aggregate()

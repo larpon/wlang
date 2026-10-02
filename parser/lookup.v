@@ -104,6 +104,10 @@ fn (mut p Parser) register_token_lookups() {
 	p.register_prefix(.key_if, if_prefix_expr)
 	p.register_prefix(.key_match, match_prefix_expr)
 	p.register_prefix(.key_spawn, spawn_expr)
+	p.register_prefix(.key_chan, chan_init_expr)
+	p.register_prefix(.arrow, arrow_prefix_expr)
+	p.register_prefix(.key_select, select_expr)
+	p.register_infix(.arrow, arrow_infix_expr)
 	p.register_prefix(.dot, enum_value_expr)
 	p.register_prefix(.at, comptime_const_expr)
 }

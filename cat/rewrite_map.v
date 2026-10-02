@@ -93,10 +93,16 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId) {
 							expr.left, code_ast.scope_id)
 						if mtype := c.map_type_of(code_ast, idx_norm.left) {
 							new_body << pre
+							left_before := code_ast.expr(expr.left)
 							new_body << c.extract_map_reads(mut code_ast, expr.right,
 								code_ast.scope_id)
 							assign2 := code_ast.expr(stmt.expr) as ast.AssignExpr
-							left2 := code_ast.expr(assign2.left) as ast.IndexExpr
+							left_after := code_ast.expr(assign2.left)
+							left2 := if left_after is ast.IndexExpr {
+								left_after
+							} else {
+								left_before as ast.IndexExpr
+							}
 							new_body << c.make_map_set_stmts(mut code_ast, left2, assign2.right,
 								mtype)
 							base := code_ast.expr(left2.left)
@@ -1230,6 +1236,7 @@ fn (mut c Cat) make_for_in_map_stmts(mut code_ast ast.AST, stmt ast.ForStmt, mty
 		body:  new_block
 		style: .for_in_range
 		ident: idx_ident
+		label: stmt.label
 	})
 	return stmts
 }

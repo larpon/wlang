@@ -87,3 +87,18 @@ pub fn (b &Builder) clone(allocator mem.Allocator) string {
 	new_str[b.len] = 0
 	return string{str: new_str, len: u32(b.len)}
 }
+
+// repeat returns a new string with a specific character `c` repeated `n` times.
+pub fn repeat(c u8, n int, a mem.Allocator) string {
+	if n <= 0 {
+		return ''
+	}
+	alloc :: __pick_allocator(a, context.@allocator)
+	bytes := &u8(alloc.alloc(u64(n + 1)))
+	mem.memset(bytes, int(c), isize(n))
+	bytes[n] = 0
+	return string{
+		str: bytes
+		len: u32(n)
+	}
+}

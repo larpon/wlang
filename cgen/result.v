@@ -184,8 +184,13 @@ fn (mut g Gen) unwrap_call_into_temp(call ast.CallExpr, crt types.Type) string {
 	res_name := g.result_type_name(inner)
 	tmp := g.new_tmp()
 	val := if is_void { '(void)0' } else { g.new_tmp() }
+	call_s := g.gen_call_raw(call)
+	// NOTE: temps *before* this call (`a() or { 0 } == b() or { 0 }`) should not be flushed into the `or` below
+	prior := g.pending.str()
+	g.pending = strings.new_builder(256)
 	mut pb := strings.new_builder(128)
-	g.line(mut pb, '${res_name} ${tmp} = ${g.gen_call_raw(call)};')
+	pb.write_string(prior)
+	g.line(mut pb, '${res_name} ${tmp} = ${call_s};')
 	if !is_void {
 		g.line(mut pb, '${g.c_decl(inner, val)};')
 	}
@@ -208,6 +213,8 @@ fn (mut g Gen) unwrap_call_into_temp(call ast.CallExpr, crt types.Type) string {
 		g.indent--
 		g.line(mut pb, '}')
 	}
+	// `or` branch flushed own temps into `pb`
+	g.flush_pending(mut pb)
 	g.pending.write_string(pb.str())
 	return val
 }

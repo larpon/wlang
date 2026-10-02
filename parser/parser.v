@@ -15,7 +15,7 @@ $if time_parser ? || time_all ? {
 
 pub const c_default_ignored_tokens = [token.Kind.whitespace, .nl, .comment]
 
-pub const c_value_type_start_kinds = [token.Kind.ident, .key_fn, .amp, .lsbr, .hash]!
+pub const c_value_type_start_kinds = [token.Kind.ident, .key_fn, .amp, .lsbr, .hash, .key_chan]!
 
 pub fn make(config Config) Parser {
 	assert config.facts != unsafe { nil }
@@ -72,10 +72,18 @@ pub mut:
 	depth               int
 	attributes          [4]ast.Attribute
 	is_pub              bool // `true` if `pub` is encountered
+	// `select`
+	in_select_head bool
+	selects        int
+	prelude        []ast.StmtId
+	keep_prelude   bool
+	select_values  map[ast.ExprId]bool
 }
 
 pub fn (mut s State) free() {
 	unsafe { s.decl_stack.free() }
+	unsafe { s.prelude.free() }
+	unsafe { s.select_values.free() }
 }
 
 pub struct Parser {

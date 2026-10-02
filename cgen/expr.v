@@ -637,6 +637,11 @@ fn (mut g Gen) init_c_name(e ast.UnionOrStructInitExpr) string {
 }
 
 fn (mut g Gen) gen_struct_init(e ast.UnionOrStructInitExpr) string {
+	if prim := w.typed_primitive_from(e.type_ident) {
+		if e.fields.len == 0 {
+			return '((${g.c_type(types.Type(types.primitive(prim)))})0)'
+		}
+	}
 	ct := g.init_c_name(e)
 	mut parts := []string{}
 	for kv in e.fields {

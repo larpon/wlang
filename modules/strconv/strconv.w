@@ -4,3 +4,4 @@
 $load './atoi.w'
 $load './ftoa.w'
 $load './atof.w'
+$load './number_to_base.w'

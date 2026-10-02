@@ -81,7 +81,13 @@ fn (mut c Cat) rewrite_cmp_stmts(mut code_ast ast.AST, mut body []ast.StmtId, sc
 					})
 				}
 				c.rewrite_cmp_block(mut code_ast, stmt.init, scope_id)
-				c.rewrite_cmp_block(mut code_ast, stmt.body, scope_id)
+				body_stmt := code_ast.stmt(stmt.body)
+				body_scope := if body_stmt is ast.BlockStmt && body_stmt.scope_id != '' {
+					body_stmt.scope_id
+				} else {
+					scope_id
+				}
+				c.rewrite_cmp_block(mut code_ast, stmt.body, body_scope)
 			}
 			ast.BlockStmt {
 				mut inner := stmt.body.clone()

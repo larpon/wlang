@@ -29,6 +29,7 @@ pub type Expr = ErrorExpr
 	| IfExpr // if <expr> { <stmt> } [else if <expr> { <stmt> }]* [else { <stmt> }]
 	| CastExpr // <Type>(<expr>) (type cast)
 	| MarkExpr // See `MarkKind`, e.g. `.deleted`
+	| ChanExpr // `chan T{}`, `<-ch`, `ch <- x`, `select { ... }` (`.fmt` parser mode only)
 
 // | Comment
 
@@ -301,7 +302,7 @@ pub fn (e &Expr) lookup_ident(a &AST, ident string, cfg LookupIdentConfig) ?Expr
 				return a.stmt(e.else).lookup_ident(a, ident, cfg)
 			}
 		}
-		MarkExpr {}
+		MarkExpr, ChanExpr {}
 	}
 	return none
 }
@@ -434,6 +435,9 @@ pub fn (e Expr) scope_string(a &AST) string {
 		MarkExpr {
 			'<${e.kind}>'
 		}
+		ChanExpr {
+			'<chan ${e.kind}>'
+		}
 	}
 }
 
@@ -509,6 +513,9 @@ pub fn (e &Expr) pos_bug() w.Pos {
 		MarkExpr {
 			e.pos
 		}
+		ChanExpr {
+			e.pos
+		}
 	}
 }
 
@@ -562,8 +569,8 @@ pub mut:
 	fmts        []string
 	at_expr     ExprId // `@(<expr>)` postfix for passing an explicit allocator for the interpolation intermediates
 	is_comptime bool   // `@comptime` postfix in `'${constant}'@comptime`
-	is_temp     bool   // `@temp` (for `.fmt` mode). NOTE: `@temp` parses to `@(context.temp_allocator)` and lives in `at_expr`
-	is_error    bool   // `@error` (for `.fmt` mode). NOTE: `@error` parses to `@(context.error_allocator)` and lives in `at_expr`
+	is_temp     bool   // `@temp` (for `.fmt` mode). NOTE: `@temp` parses to `@(context.temp_allocator)` and is in `at_expr`
+	is_error    bool   // `@error` (for `.fmt` mode). NOTE: `@error` parses to `@(context.error_allocator)` and is in `at_expr`
 }
 
 // <type_ident>{...}
@@ -748,10 +755,14 @@ pub mut:
 	foreign      ?Foreign
 	attributes   [4]Attribute
 	modify_body  StmtId = c_nothing // `$modify { ... }` block between signature and body (polymorphic fns only)
+	poly_params  []PolyParamDecl // `fn f.<$T>()`
 }
 
-// is_polymorphic returns `true` if any parameter or return type is a `$T` type parameter.
+// is_polymorphic returns `true` if the fn declares `.<$T>` or any parameter or return type is a `$T` type parameter.
 pub fn (fe &FnExpr) is_polymorphic() bool {
+	if fe.poly_params.len > 0 {
+		return true
+	}
 	for param in fe.params {
 		if param.type.has_poly_param() {
 			return true
@@ -1122,4 +1133,43 @@ pub fn type_default_value_expr(mut a AST, type types.Type, origin_scope_id strin
 			panic('${@FILE_LINE} TODO for field type "${type.type_name()}" ${type.debug()}')
 		}
 	}
+}
+
+pub enum ChanExprKind {
+	init   // `chan T{cap: n}`
+	pop    // `<-ch`
+	push   // `ch <- x`
+	select // `select { ... }`
+}
+
+pub enum SelectBranchKind {
+	pop_decl   // `x := <-ch {`
+	pop_assign // `x = <-ch {`
+	push       // `ch <- x {`
+	timeout    // `<expr> {`
+	else       // `else {`
+}
+
+// `select` branch
+pub struct SelectBranch {
+pub mut:
+	pos   w.Pos
+	kind  SelectBranchKind
+	ident string // `x` of `x := <-ch {`
+	left  ExprId // `x` of `x = <-ch {`
+	expr  ExprId // `.pop`/`.push` `ChanExpr` or timeout expression
+	body  StmtId
+}
+
+pub struct ChanExpr {
+pub mut:
+	pos       w.Pos
+	kind      ChanExprKind
+	elem_type types.Type = types.c_type_unknown // `.init`
+	cap       ExprId // `.init`, 0 = none
+	left      ExprId // `.push` channel
+	right     ExprId // `.pop` channel, `.push` value
+	or_block  StmtId = c_nothing
+	propagate bool
+	branches  []SelectBranch // `.select`
 }

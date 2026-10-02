@@ -32,18 +32,20 @@ pub:
 
 pub struct Gen {
 mut:
-	a      &ast.AST          = unsafe { nil }
-	facts  &Facts            = unsafe { nil }
-	layout target.DataLayout = target.host_64 // filled from `facts` in `transpile`
-	infer  Infer
+	loop_labels map[string]string
+	a           &ast.AST          = unsafe { nil }
+	facts       &Facts            = unsafe { nil }
+	layout      target.DataLayout = target.host_64 // filled from `facts` in `transpile`
+	infer       Infer
 
-	prologue strings.Builder = strings.new_builder(1024) // includes / #defines
-	types_b  strings.Builder = strings.new_builder(1024) // typedefs + struct/union/enum bodies
-	protos   strings.Builder = strings.new_builder(1024) // function prototypes
-	globals  strings.Builder = strings.new_builder(1024) // global variable declarations
-	fns      strings.Builder = strings.new_builder(4096) // function bodies
-	init_b   strings.Builder = strings.new_builder(1024) // program body (runs in main)
-	pending  strings.Builder = strings.new_builder(256) // C statements to emit before the statement currently being built (e.g. an `or { }` / `!` unwrap)
+	prologue    strings.Builder = strings.new_builder(1024) // includes / #defines
+	types_b     strings.Builder = strings.new_builder(1024) // typedefs + struct/union/enum bodies
+	protos      strings.Builder = strings.new_builder(1024) // function prototypes
+	globals     strings.Builder = strings.new_builder(1024) // global variable declarations
+	fns         strings.Builder = strings.new_builder(4096) // function bodies
+	init_b      strings.Builder = strings.new_builder(1024) // program body (runs in main)
+	code_init_b strings.Builder = strings.new_builder(1024) // module global initializers (`x :: f()`)
+	pending     strings.Builder = strings.new_builder(256) // C statements to emit before the statement currently being built (e.g. an `or { }` / `!` unwrap)
 
 	indent       int
 	tmp          int
@@ -58,6 +60,7 @@ mut:
 
 	module_store []ast.AST  // owns the module ASTs copied out of facts.modules
 	all_asts     []&ast.AST // main AST + every module AST
+	main_ast     &ast.AST = unsafe { nil }
 
 	comptime_result ?ComptimeResult // set for CAT comptime (`$run`, `$if`, ...) compile results
 
@@ -154,6 +157,7 @@ fn (mut g Gen) run() CResult {
 		g.prologue.writeln('#include <errno.h>') // errno / __errno_location prototype
 	}
 	main_ast := g.a
+	g.main_ast = main_ast
 	for _, mod in g.facts.modules {
 		if mod.body.len > 0 {
 			g.module_store << mod
@@ -315,6 +319,9 @@ fn (mut g Gen) run() CResult {
 			g.a = ai
 		}
 		is_main := ai == main_ast
+		if is_main {
+			g.init_b.write_string(g.code_init_b.str())
+		}
 		for sid in ai.body {
 			stmt := ai.stmt(sid)
 			match stmt {
@@ -348,6 +355,14 @@ fn (mut g Gen) run() CResult {
 							g.gen_stmt(mut g.init_b, sid)
 						}
 						g.indent = 0
+					} else if ast.is_module_init_stmt(ai, sid) {
+						// desugared module global initializer (`tab :: [1, 2]` -> `__new_array` + `__push` calls)
+						g.local_types = map[string]types.Type{}
+						g.ref_params = map[string]bool{}
+						g.cur_scope = ai.scope_id
+						g.indent = 1
+						g.gen_stmt(mut g.code_init_b, sid)
+						g.indent = 0
 					}
 				}
 			}
@@ -366,6 +381,7 @@ fn (mut g Gen) run() CResult {
 
 	globals_text := g.globals.str()
 	fns_text := g.fns.str()
+	g.init_b.write_string(g.code_init_b.str())
 	init_text := g.init_b.str()
 	included_protos, included_fns := g.emit_referenced_nested_fns(globals_text + fns_text +
 		init_text)

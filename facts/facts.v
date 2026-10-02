@@ -47,13 +47,15 @@ pub struct Code {
 pub mut:
 	has_fn_main bool
 	has_context bool
-	has_spawn   bool // `true` if `spawn` or `thread` is parsed
+	has_spawn   bool // `true` if `spawn` or `thread`
+	has_chan    bool // `true` if `chan`, `<-` or `select`
 }
 
 pub fn (mut c Code) merge(src Code) {
 	c.has_fn_main = c.has_fn_main || src.has_fn_main
 	c.has_context = c.has_context || src.has_context
 	c.has_spawn = c.has_spawn || src.has_spawn
+	c.has_chan = c.has_chan || src.has_chan
 }
 
 pub enum CFlagKind {
@@ -588,6 +590,7 @@ pub:
 	module_scopes    bool
 	skip_type_scopes bool // skip `<scope>.<Type>` scopes (the ones containing e.g. struct fields and methods)
 	module_local     bool // stop *before* `global` for specific module scope lookups
+	skip_fns         bool // skip fn declarations
 }
 
 pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?types.Object, &Scope) {
@@ -655,6 +658,15 @@ pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?t
 		if scope := f.scopes[id] {
 			mut obj := ?types.Object(none)
 			obj = scope.find(ident)
+			if config.skip_fns {
+				if o := obj {
+					if o is types.Type {
+						if o is types.FnType {
+							obj = none
+						}
+					}
+				}
+			}
 			if mut obj != none {
 				if !config.refs {
 					if obj is types.Var {
@@ -788,7 +800,7 @@ fn (f &Facts) resolve_resolved(resolved types.Type, key ScopeKey, opts ResolveTy
 fn (f &Facts) resolve_tref(type types.Type, key ScopeKey) types.Type {
 	if type is types.TRef {
 		lookup_key := if type.scope_id != '' { ScopeKey.from_id(type.scope_id) } else { key }
-		resolved, _ := f.find_type(type.ident, lookup_key)
+		resolved, _ := f.find_type(type.ident, lookup_key, skip_fns: true)
 		if r_opt := resolved {
 			return r_opt.with_refs(r_opt.refs() + type.refs)
 		}
@@ -929,7 +941,9 @@ pub fn (f &Facts) scope_id_of(t types.Type, from_key ScopeKey) ?string {
 		else { '' }
 	}
 	if builtin_ident != '' {
-		_, builtin_scope := f.find_type_or_error(builtin_ident, from_key) or { return none }
+		_, builtin_scope := f.find_type_or_error(builtin_ident, ScopeKey.from_id(w.c_global_ident)) or {
+			return none
+		}
 		return join_scope_id(builtin_scope.name, builtin_ident)
 	}
 
@@ -949,7 +963,7 @@ pub fn (f &Facts) scope_id_of(t types.Type, from_key ScopeKey) ?string {
 	match t {
 		types.Struct, types.Union, types.Enum, types.Alias {
 			ident := t.ident()
-			found, found_scope := f.find_type(ident, from_key)
+			found, found_scope := f.find_type(ident, from_key, skip_fns: true)
 			if found != none {
 				return join_scope_id(found_scope.name, ident)
 			}
@@ -1003,7 +1017,7 @@ pub fn (f &Facts) resolve_member(recv types.Type, member string, key ScopeKey) ?
 // try_resolve_member_at tries to resolve `member` directly in `t`'s own scope
 fn (f &Facts) try_resolve_member_at(t types.Type, member string, key ScopeKey, via_alias bool) ?MemberInfo {
 	if t is types.Array {
-		array_t, scope := f.find_type(w.c_builtin_array_ident, key)
+		array_t, scope := f.find_type(w.c_builtin_array_ident, ScopeKey.from_id(w.c_global_ident))
 		if scope != unsafe { nil } {
 			builtin_scope_id := '${scope.name}.${w.c_builtin_array_ident}'
 			if at := array_t {
@@ -1088,6 +1102,14 @@ pub fn (f &Facts) scope_id_of_outside_method(call_key ScopeKey, type_ident strin
 		}
 		k.drop_last()
 	}
+	for alias in f.all_imports {
+		candidate := '${w.c_global_ident}.${alias}${suffix}'
+		if scope := f.scopes[candidate] {
+			if scope.find(method) != none {
+				return candidate
+			}
+		}
+	}
 	return none
 }
 
@@ -1165,7 +1187,7 @@ pub fn (f &Facts) is_module_ident(alias string, key ScopeKey) bool {
 }
 
 // is_ident_a_variable returns `true` if `ident` is a variable in scope `key`.
-fn (f &Facts) is_ident_a_variable(ident string, key ScopeKey) bool {
+pub fn (f &Facts) is_ident_a_variable(ident string, key ScopeKey) bool {
 	var_opt, _ := f.find_var(ident, key, refs: true)
 	return var_opt != none
 }

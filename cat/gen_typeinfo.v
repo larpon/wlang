@@ -168,6 +168,9 @@ fn typeinfo_find_decl_id(code_ast &ast.AST, ident string) ?ast.StmtId {
 
 // typeinfo_ast_of_scope returns the AST that declares `scope_id`, otherwise `none`.
 fn (c &Cat) typeinfo_ast_of_scope(scope_id string) ?&ast.AST {
+	if c.baking_ast != unsafe { nil } && c.baking_ast.scope_id == scope_id {
+		return c.baking_ast
+	}
 	for alias in c.facts.modules.keys() {
 		mod_ast := c.facts.modules[alias] or { continue }
 		if mod_ast.scope_id == scope_id {
@@ -196,10 +199,19 @@ fn (c &Cat) typeinfo_from_decl_ident(code_ast &ast.AST, scope_id string, ident s
 	if stmt_id := typeinfo_find_decl_id(code_ast, plain) {
 		return c.typeinfo_from_decl(code_ast, stmt_id, visited)
 	}
+	if c.baking_ast != unsafe { nil } && c.baking_ast.scope_id != code_ast.scope_id {
+		if stmt_id := typeinfo_find_decl_id(c.baking_ast, plain) {
+			return c.typeinfo_from_decl(c.baking_ast, stmt_id, visited)
+		}
+	}
 	for alias in c.facts.modules.keys() {
 		mod_ast := c.facts.modules[alias] or { continue }
 		if mod_ast.scope_id == code_ast.scope_id {
 			// NOTE: `code_ast` may *be* this module
+			continue
+		}
+		if c.baking_ast != unsafe { nil } && mod_ast.scope_id == c.baking_ast.scope_id {
+			// a stale copy of the module being baked
 			continue
 		}
 		if stmt_id := typeinfo_find_decl_id(&mod_ast, plain) {
@@ -426,7 +438,23 @@ fn (c &Cat) typeinfo_from_type(code_ast &ast.AST, t types.Type, visited []string
 			return c.typeinfo_from_decl_ident(code_ast, t.scope_id, t.ident, visited)
 		}
 		types.Struct {
-			return c.typeinfo_from_decl_ident(code_ast, t.scope_id, t.ident, visited)
+			mut ti := c.typeinfo_from_decl_ident(code_ast, t.scope_id, t.ident, visited)!
+			// TODO: `chan T` is like V's `typeof(<chan>).name` (`chan <T>`), not `sync.Chan.<T>` struct...
+			if c.is_chan_type(t) {
+				if inst := c.poly_instances[t.ident] {
+					if inst.args.len == 1 {
+						elem_name := if elem := c.typeinfo_from_type(code_ast, inst.args[0],
+							visited, false)
+						{
+							elem.name
+						} else {
+							inst.args[0].ident()
+						}
+						ti.name = 'chan ${elem_name}'
+					}
+				}
+			}
+			return ti
 		}
 		types.Union {
 			return c.typeinfo_from_decl_ident(code_ast, t.scope_id, t.ident, visited)
@@ -539,6 +567,17 @@ fn (c &Cat) comptime_typeof_tinfo(code_ast &ast.AST, expr ast.CompTimeExpr) !TIn
 		break
 	}
 	inner := code_ast.expr(cur_id)
+	is_value := if inner is ast.IdentExpr {
+		c.facts.is_ident_a_variable(inner.value, c.facts.key)
+	} else {
+		true
+	}
+	if is_value {
+		t := c.infer_type_from_expr(code_ast, c.facts.key, inner) or {
+			return error('`typeof` could not infer the type of the ${inner.type_name()} value: ${err.msg()}')
+		}
+		return c.typeinfo_from_type(code_ast, t.with_refs(t.refs() + u8(refs)), [], true)
+	}
 	if inner is ast.IdentExpr {
 		mut ti := c.typeinfo_from_ident(code_ast, inner.value)!
 		// `typeof(&T)`
@@ -559,8 +598,8 @@ fn (c &Cat) comptime_typeof_tinfo(code_ast &ast.AST, expr ast.CompTimeExpr) !TIn
 
 // comptime_expr_typeof evaluates a `typeof(...)` CompTimeExpr and returns an ExprId of the resulting `TypeInfo{...}` init.
 fn (mut c Cat) comptime_expr_typeof(mut code_ast ast.AST, expr ast.CompTimeExpr) !ast.ExprId {
-	c.facts.stats.comptime.typeof_expr--
 	ti := c.comptime_typeof_tinfo(&code_ast, expr)!
+	c.facts.stats.comptime.typeof_expr--
 	return c.typeinfo_init_expr(mut code_ast, ti, expr.pos)
 }
 

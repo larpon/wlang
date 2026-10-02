@@ -7,15 +7,20 @@ import w.ast
 import w.facts as _ { ScopeKey }
 import w.types
 
-// inject_async_import injects `$import async` if `code_ast` uses `spawn` or `thread`.
+// inject_async_import injects `$import async` if `code_ast` uses `spawn` or `thread`, and
+// `$import async.sync` if `chan`, `<-` or `select` is used.
 fn (mut c Cat) inject_async_import(mut code_ast ast.AST) {
-	if !c.facts.code.has_spawn || w.c_async_module in c.facts.modules {
+	is_async := code_ast.type == .module
+		&& code_ast.scope_id in [w.c_async_scope_id, w.c_sync_scope_id]
+	if is_async {
 		return
 	}
-	if code_ast.type == .module && code_ast.scope_id == w.c_async_scope_id {
-		return
+	if c.facts.code.has_spawn && w.c_async_module !in c.facts.modules {
+		c.inject_import(mut code_ast, w.c_async_module)
 	}
-	c.inject_import(mut code_ast, w.c_async_module)
+	if c.facts.code.has_chan && w.c_sync_module !in c.facts.modules {
+		c.inject_import(mut code_ast, w.c_sync_import)
+	}
 }
 
 // thread_type_of returns the type of `spawn <call returning value_type>`.

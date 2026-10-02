@@ -173,6 +173,10 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 		stmt := code_ast.stmt(stmt_id)
 		match stmt {
 			ast.UnionOrStructDeclStmt {
+				if config.type_names_only && stmt.is_polymorphic() {
+					// a `$load`ed `struct Box.<$T>` is a template (`collect_poly_templates`), not the type `Box`
+					continue
+				}
 				c.upsert_type(stmt.scope_id, stmt.ident, if stmt.is_union {
 					types.Type(types.Union{
 						ident:      stmt.ident
@@ -191,6 +195,9 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 				}
 			}
 			ast.EnumDeclStmt {
+				if config.type_names_only && stmt.is_polymorphic() {
+					continue
+				}
 				c.upsert_type(stmt.scope_id, stmt.ident, types.Type(types.Enum{
 					ident:    stmt.ident
 					scope_id: stmt.scope_id
@@ -723,7 +730,7 @@ fn (mut c Cat) error_type(mut code_ast ast.AST, msg string, error_config w.WErro
 
 // TODO: this method is no doubt a bit stupid for what it is currently used for (20260519)
 fn (c &Cat) builtin_array_member_kind(name string, from_key ScopeKey) ?w.MemberKind {
-	array_type_opt, array_scope := c.facts.find_type(w.c_builtin_array_ident, from_key)
+	array_type_opt, array_scope := c.facts.find_type(w.c_builtin_array_ident, ScopeKey.from_id(w.c_global_ident))
 	if t := array_type_opt {
 		if t is types.Struct {
 			if t.has_field(name) {
@@ -744,7 +751,7 @@ fn (c &Cat) builtin_array_member_kind(name string, from_key ScopeKey) ?w.MemberK
 
 // builtin_map_member_kind returns `.field`/`.method` if `name` is a builtin `map` member, `none` otherwise
 fn (c &Cat) builtin_map_member_kind(name string, from_key ScopeKey) ?w.MemberKind {
-	map_type_opt, map_scope := c.facts.find_type(w.c_builtin_map_ident, from_key)
+	map_type_opt, map_scope := c.facts.find_type(w.c_builtin_map_ident, ScopeKey.from_id(w.c_global_ident))
 	if t := map_type_opt {
 		if t is types.Struct {
 			if t.has_field(name) {
@@ -1179,9 +1186,24 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 	mut body_scope := c.facts.scope(ScopeKey.from_id(fn_expr.scope_id()))
 	if fn_expr.is_method {
 		receiver := ast_params[0]
-		base_tref := types.TRef{
-			scope_id: scope_key.id()
-			ident:    receiver.type.ident(ptr: false)
+		recv_base := receiver.type.with_refs(0)
+		base_tref := if recv_base is types.TRef {
+			recv_base
+		} else if recv_base is types.Struct && recv_base.scope_id != '' {
+			types.TRef{
+				scope_id: recv_base.scope_id
+				ident:    recv_base.ident
+			}
+		} else if recv_base is types.Union && recv_base.scope_id != '' {
+			types.TRef{
+				scope_id: recv_base.scope_id
+				ident:    recv_base.ident
+			}
+		} else {
+			types.TRef{
+				scope_id: scope_key.id()
+				ident:    receiver.type.ident(ptr: false)
+			}
 		}
 		body_scope.insert_var(receiver.ident, if receiver.type is types.Array
 			|| receiver.type is types.FixedArray || receiver.type is types.Map {
@@ -1362,7 +1384,11 @@ fn (mut c Cat) register_decl_var(mut code_ast ast.AST, stmt ast.DeclStmt) ! {
 fn (c &Cat) deferred_to_ref(t types.Type, from_key ScopeKey) types.Type {
 	if t is types.Deferred {
 		lookup_key := if t.scope_id != '' { ScopeKey.from_id(t.scope_id) } else { from_key }
-		type_opt, scope_def := c.facts.find_type(t.ident, lookup_key, module_local: t.qualified)
+		type_opt, scope_def := c.facts.find_type(t.ident, lookup_key,
+			module_local:     t.qualified
+			skip_type_scopes: true
+			skip_fns:         true
+		)
 		if type_opt != none {
 			return types.TRef{
 				scope_id: scope_def.name
@@ -1726,6 +1752,12 @@ fn (mut c Cat) inject_method_receivers_in_expr(mut code_ast ast.AST, expr_id ast
 		}
 		ast.MemberExpr {
 			c.inject_method_receivers_in_expr(mut code_ast, expr.left)
+		}
+		ast.FnExpr {
+			body_stmt := code_ast.stmt(expr.body)
+			if body_stmt is ast.BlockStmt {
+				c.inject_method_receivers(mut code_ast, body_stmt.body)
+			}
 		}
 		ast.IndexExpr {
 			c.inject_method_receivers_in_expr(mut code_ast, expr.left)
@@ -2172,7 +2204,8 @@ fn (mut c Cat) desugar_trailing_struct_syntax(mut code_ast ast.AST, expr_id ast.
 		return
 	}
 	call_key := ScopeKey.from_id(call.scope_id)
-	last_param_resolved := c.facts.resolve_type(fn_type.params.last().type, call_key,
+	last_param := c.deferred_to_ref(fn_type.params.last().type, call_key)
+	last_param_resolved := c.facts.resolve_type(last_param, call_key,
 		ptr:   false
 		alias: true
 	).default_type()
@@ -2257,7 +2290,7 @@ fn (c &Cat) is_method_call(code_ast &ast.AST, scope_id string, callee ast.Member
 fn (c &Cat) unresolved_named_type(t types.Type, key ScopeKey) ?types.Deferred {
 	d := t.first_deferred(ignore_poly_args: true)?
 	lookup_key := if d.scope_id != '' { ScopeKey.from_id(d.scope_id) } else { key }
-	type_opt, _ := c.facts.find_type(d.ident, lookup_key, module_local: d.qualified)
+	type_opt, _ := c.facts.find_type(d.ident, lookup_key, module_local: d.qualified, skip_fns: true)
 	if type_opt != none {
 		return none
 	}

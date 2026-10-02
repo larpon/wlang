@@ -492,6 +492,9 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 			}
 			return error('(${@FILE_LINE}) could not infer type from any `if` expression branch')
 		}
+		ast.ChanExpr {
+			return error('(${@FILE_LINE}) cannot infer type of ChanExpr{.${expr.kind}}: it should have been desugared by the parser')
+		}
 		ast.MarkExpr {
 			return error('(${@FILE_LINE}) cannot infer type of MarkExpr{.${expr.kind}}: a deleted slot is still being referenced')
 		}
@@ -647,7 +650,11 @@ pub fn (c &Infer) resolve_type(t types.Type, from_key ScopeKey) types.Type {
 		}
 		types.Deferred {
 			lookup_key := if t.scope_id != '' { ScopeKey.from_id(t.scope_id) } else { from_key }
-			type_opt, scope_def := c.facts.find_type(t.ident, lookup_key, module_local: t.qualified)
+			type_opt, scope_def := c.facts.find_type(t.ident, lookup_key,
+				module_local:     t.qualified
+				skip_type_scopes: true
+				skip_fns:         true
+			)
 			if resolved := type_opt {
 				match resolved {
 					// NOTE: For types that can have fields and methods we use TRef (so they can be updated)
@@ -823,12 +830,14 @@ pub fn (c &Infer) resolve_method_fn_type(code_ast &ast.AST, scope_id string, cal
 		}
 	}
 	if method_scope_id := c.facts.scope_id_of(resolved, key) {
-		ms_key := ScopeKey.from_id(method_scope_id)
-		found, _ := c.facts.find_type(callee.ident, ms_key, var_refs: false)
-		if t_opt := found {
-			ft := t_opt.unwrap_alias()
-			if ft is types.FnType {
-				return ft
+		if ms := c.facts.scopes[method_scope_id] {
+			if obj := ms.find(callee.ident) {
+				if obj is types.Type {
+					ft := obj.unwrap_alias()
+					if ft is types.FnType {
+						return ft
+					}
+				}
 			}
 		}
 	}

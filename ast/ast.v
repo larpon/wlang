@@ -301,6 +301,25 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 				at_expr:  e.at_expr.offset(expr_off)
 			})
 		}
+		ChanExpr {
+			mut branches := []SelectBranch{cap: e.branches.len}
+			for b in e.branches {
+				branches << SelectBranch{
+					...b
+					left: b.left.offset(expr_off)
+					expr: b.expr.offset(expr_off)
+					body: b.body.offset(stmt_off)
+				}
+			}
+			Expr(ChanExpr{
+				...e
+				cap:      e.cap.offset(expr_off)
+				left:     e.left.offset(expr_off)
+				right:    e.right.offset(expr_off)
+				or_block: e.or_block.offset(stmt_off)
+				branches: branches
+			})
+		}
 		// NOTE: keep exhaustive
 		ErrorExpr, NilExpr, BasicLitExpr, IdentExpr, ContextExpr, EnumValueExpr, CompTimeConstExpr,
 		MarkExpr {
@@ -541,6 +560,17 @@ pub fn (mut a AST) delete_expr(id ExprId) {
 			}
 			a.delete_stmt(expr.else)
 		}
+		ChanExpr {
+			a.delete_expr(expr.cap)
+			a.delete_expr(expr.left)
+			a.delete_expr(expr.right)
+			a.delete_stmt(expr.or_block)
+			for b in expr.branches {
+				a.delete_expr(b.left)
+				a.delete_expr(b.expr)
+				a.delete_stmt(b.body)
+			}
+		}
 	}
 	a.exprs[id] = Expr(MarkExpr{
 		pos:  expr.pos_bug()
@@ -641,6 +671,25 @@ pub fn (mut a AST) copy_expr_from(src &AST, src_id ExprId) ExprId {
 		ErrorExpr, NilExpr, BasicLitExpr, IdentExpr, ContextExpr, EnumValueExpr, CompTimeConstExpr,
 		MarkExpr {
 			a.make_expr(expr)
+		}
+		ChanExpr {
+			mut branches := []SelectBranch{cap: expr.branches.len}
+			for b in expr.branches {
+				branches << SelectBranch{
+					...b
+					left: a.copy_expr_from(src, b.left)
+					expr: a.copy_expr_from(src, b.expr)
+					body: a.copy_stmt_from(src, b.body)
+				}
+			}
+			a.make_expr(ChanExpr{
+				...expr
+				cap:      a.copy_expr_from(src, expr.cap)
+				left:     a.copy_expr_from(src, expr.left)
+				right:    a.copy_expr_from(src, expr.right)
+				or_block: a.copy_stmt_from(src, expr.or_block)
+				branches: branches
+			})
 		}
 		StringInterLitExpr {
 			a.make_expr(StringInterLitExpr{
@@ -917,4 +966,38 @@ pub fn (mut a AST) copy_stmt_from(src &AST, src_id StmtId) StmtId {
 			})
 		}
 	}
+}
+
+pub fn is_simple_init_expr(code_ast &AST, id ExprId) bool {
+	e := code_ast.expr(id)
+	return match e {
+		NilExpr, BasicLitExpr, EnumValueExpr, CompTimeConstExpr {
+			true
+		}
+		CastExpr {
+			is_simple_init_expr(code_ast, e.expr)
+		}
+		GroupExpr {
+			is_simple_init_expr(code_ast, e.expr)
+		}
+		PrefixExpr {
+			is_simple_init_expr(code_ast, e.right)
+		}
+		InfixExpr {
+			is_simple_init_expr(code_ast, e.left) && is_simple_init_expr(code_ast, e.right)
+		}
+		else {
+			false
+		}
+	}
+}
+
+// is_module_init_stmt returns `true` if module statement `id` is a desugared global initializer
+pub fn is_module_init_stmt(code_ast &AST, id StmtId) bool {
+	stmt := code_ast.stmt(id)
+	if stmt is ExprStmt {
+		e := code_ast.expr(stmt.expr)
+		return e is CallExpr || e is AssignExpr
+	}
+	return false
 }

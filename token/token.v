@@ -106,11 +106,11 @@ pub enum Kind as u16 {
 	comma                // ,
 	semicolon            // ;
 	colon                // :
-	// arrow      // <-
-	amp    // &
-	hash   // #
-	dollar // $
-	at     // @
+	arrow                // <-
+	amp                  // &
+	hash                 // #
+	dollar               // $
+	at                   // @
 	//	str_dollar // '${'
 	left_shift           // <<
 	right_shift          // >>
@@ -158,6 +158,7 @@ pub enum Kind as u16 {
 	key_assert
 	// key_atomic
 	key_break
+	key_chan
 	key_continue
 	key_defer
 	key_else
@@ -182,7 +183,7 @@ pub enum Kind as u16 {
 	// key_rlock
 	key_none
 	key_return
-	// key_select
+	key_select
 	// key_like
 	// key_ilike
 	// key_sizeof
@@ -298,7 +299,9 @@ pub fn (k Kind) precedence() Precedence {
 			// Shifts bind like `*`, tighter than `|`/`^`/`+`/`-`
 			.product
 		}
-		// .arrow { .product }
+		.arrow {
+			.product
+		}
 		// `+` |  `-` |  `|` | `^`
 		.plus, .dash, .pipe, .xor {
 			.sum

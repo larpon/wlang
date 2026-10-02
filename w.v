@@ -123,6 +123,9 @@ pub const c_cmp_module = 'cmp' // `cmp` module ident
 // For `spawn` / `thread` support via the `async` module
 pub const c_async_module = 'async' // `async` module ident
 pub const c_async_scope_id = '${c_global_ident}.${c_async_module}'
+pub const c_sync_module = 'sync' // `async.sync` module ident (`chan T`, `<-`, `select`)
+pub const c_sync_import = '${c_async_module}.${c_sync_module}' // `$import async.sync`
+pub const c_sync_scope_id = '${c_global_ident}.${c_sync_module}'
 pub const c_async_thread_ident = 'Thread' // `async.Thread.<$T>` (type of `spawn <call returning T>`)
 pub const c_async_void_thread_ident = 'VoidThread' // `async.VoidThread` (type of `spawn <call returning nothing / void>`)
 pub const c_async_thread_handle_field = 'h' // OS thread handle field (on both thread types!)
@@ -132,6 +135,29 @@ pub const c_async_thread_detach_fn = '__thread_detach'
 pub const c_async_yield_fn = 'yield'
 pub const c_async_handle_ident = 'Handle'
 pub const c_thread_type_ident = 'thread'
+
+// For `chan` / `<-` / `select` support via the `async` module
+pub const c_sync_chan_ident = 'Chan' // `sync.Chan.<$T>` (type of `chan T`)
+pub const c_sync_channel_ident = 'Channel' // `sync.Channel` (the channel `sync.Chan.<$T>` wraps)
+pub const c_sync_direction_ident = 'Direction' // `sync.Direction` (`select` transfer direction)
+pub const c_sync_new_chan_fn = '__new_chan' // `chan T{cap: n}`
+pub const c_sync_channel_select_fn = 'channel_select' // `select { ... }`
+pub const c_chan_channel_field = 'ch' // `sync.Chan.<$T>`'s `&Channel` field
+pub const c_chan_cap_field = 'cap' // `chan T{cap: n}` and `ch.cap`
+pub const c_chan_len_field = 'len' // `ch.len`
+pub const c_chan_closed_field = 'closed' // `ch.closed`
+pub const c_chan_len_method = '__len'
+pub const c_chan_closed_method = '__closed'
+pub const c_chan_cap_method = '__cap'
+pub const c_chan_popval_method = '__popval' // `<-ch`
+pub const c_chan_option_popval_method = '__option_popval' // `<-ch or { }` / `<-ch!`
+pub const c_chan_guard_popval_method = '__guard_popval' // `if x := <-ch { }`
+pub const c_chan_pushval_method = '__pushval' // `ch <- x`
+pub const c_chan_option_pushval_method = '__option_pushval' // `ch <- x or { }` / `ch <- x!`
+pub const c_chan_elem_method = '__elem' // `select` push object
+pub const c_chan_zero_elem_method = '__zero_elem' // `select` pop object
+pub const c_array_free_method = 'free'
+pub const c_select_tmp_prefix = '__select_' // `select` temporaries
 
 pub const c_cmp_eq_fn = 'eq' // `cmp.eq` compare (poly) fn ident
 
@@ -417,6 +443,7 @@ pub enum Keyword as u16 {
 	assert
 	// atomic
 	break
+	chan
 	const
 	continue
 	defer
@@ -444,7 +471,7 @@ pub enum Keyword as u16 {
 	// rlock
 	none
 	return
-	// select
+	select
 	// like
 	// ilike
 	// sizeof

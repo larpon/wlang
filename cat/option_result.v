@@ -55,7 +55,7 @@ fn (mut c Cat) bind_or_block_err(mut code_ast ast.AST, or_block_id ast.StmtId) {
 	}
 	scope_key := ScopeKey.from_id(bs.scope_id)
 
-	err_type_opt, def_scope := c.facts.find_type(w.c_builtin_ierror_ident, scope_key)
+	err_type_opt, def_scope := c.facts.find_type(w.c_builtin_ierror_ident, ScopeKey.from_id(w.c_global_ident))
 	if err_type_opt == none {
 		return
 	}

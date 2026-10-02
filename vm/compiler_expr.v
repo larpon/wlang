@@ -448,7 +448,9 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 			// TODO: this should ideally be statically checked in a CAT check step
 			kind_str := if expr.is_union { 'union' } else { 'struct' }
 			mut mfacts := c.facts()
-			init_type, _ := mfacts.find_type_or_error(ident, ScopeKey.from_id(expr.origin_scope_id)) or {
+			init_type, _ := mfacts.find_type_or_error(ident, ScopeKey.from_id(expr.origin_scope_id),
+				skip_fns: true
+			) or {
 				c.error('(${@FILE_LINE}) resolving of ${kind_str} "${ident}" in scope "${expr.origin_scope_id}" failed: ${err.msg()}',
 					pos:     expr.pos
 					details: c.make_declare_help_details()
@@ -533,10 +535,9 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 			left_expr := c.ast.expr(ungrouped_left)
 			if left_expr is ast.ContextExpr {
 				// Look up the Context struct type to distinguish fields from methods
-				key := ScopeKey.from_id(expr.scope_id)
 				mut mfacts := c.facts()
 				type_opt, type_scope := mfacts.find_type_or_error(w.c_builtin_context_ident,
-					key) or {
+					ScopeKey.from_id(w.c_global_ident)) or {
 					// Fallback. Assume field access ...
 					c.emit_context_field(ident, expr.pos)
 					return
@@ -714,7 +715,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						if !c.try_emit_user_map_method(ScopeKey.from_id(expr.scope_id),
 							obj_type.ident(), ident, expr.pos) {
 							map_type_opt, map_scope := mfacts.find_type_or_error(w.c_builtin_map_ident,
-								ScopeKey.from_id(expr.scope_id)) or {
+								ScopeKey.from_id(w.c_global_ident)) or {
 								panic('(${@FILE_LINE}) could not find builtin "map" type: ${err.msg()}')
 							}
 							if map_type_opt is types.Struct {
@@ -734,7 +735,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 						// String type: resolve fields/methods against the builtin `string` struct
 						mut mfacts := c.facts()
 						string_type_opt, string_scope := mfacts.find_type_or_error(w.c_builtin_string_ident,
-							ScopeKey.from_id(expr.scope_id)) or {
+							ScopeKey.from_id(w.c_global_ident)) or {
 							c.error('(${@FILE_LINE}) could not find builtin "${w.c_builtin_string_ident}" type: ${err.msg()}',
 								pos: expr.pos
 							)
@@ -755,7 +756,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 					} else if obj_type is types.Rune {
 						mut mfacts := c.facts()
 						_, rune_scope := mfacts.find_type_or_error(w.c_builtin_rune_ident,
-							ScopeKey.from_id(expr.scope_id)) or {
+							ScopeKey.from_id(w.c_global_ident)) or {
 							c.error('(${@FILE_LINE}) could not find builtin "${w.c_builtin_rune_ident}" type: ${err.msg()}',
 								pos: expr.pos
 							)
@@ -995,6 +996,9 @@ or how much can be done at run time...')
 		ast.StringInterLitExpr {
 			panic('(${@FILE_LINE}) Unexpected StringInterLitExpr reached. CAT should have desugared it')
 		}
+		ast.ChanExpr {
+			panic('(${@FILE_LINE}) Unexpected ChanExpr{.${expr.kind}} reached at ${expr.pos}, it should have been desugared by the parser')
+		}
 		ast.MarkExpr {
 			panic('(${@FILE_LINE}) Unexpected MarkExpr{.${expr.kind}} reached at ${expr.pos}')
 		}
@@ -1138,7 +1142,7 @@ fn (mut c Compiler) emit_call_result_member(fn_type types.FnType, fn_ident strin
 		return
 	}
 	if resolved is types.Rune {
-		_, rune_scope := mfacts.find_type_or_error(w.c_builtin_rune_ident, key) or {
+		_, rune_scope := mfacts.find_type_or_error(w.c_builtin_rune_ident, ScopeKey.from_id(w.c_global_ident)) or {
 			c.error('(${@FILE_LINE}) could not find builtin "${w.c_builtin_rune_ident}" type: ${err.msg()}',
 				pos: expr.pos
 			)
@@ -1252,7 +1256,7 @@ fn (mut c Compiler) emit_array_member(arr types.Array, expr ast.MemberExpr, iden
 	}
 	mut mfacts := c.facts()
 	array_type_opt, array_scope := mfacts.find_type_or_error(w.c_builtin_array_ident,
-		ScopeKey.from_id(expr.scope_id)) or {
+		ScopeKey.from_id(w.c_global_ident)) or {
 		panic('(${@FILE_LINE}) could not find builtin "array" type: ${err.msg()}')
 	}
 	if array_type_opt is types.Struct {

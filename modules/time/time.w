@@ -57,6 +57,7 @@ pub millisecond :: i64(1000000)
 pub second :: i64(1000000000)
 pub minute :: i64(60000000000)
 pub hour :: i64(3600000000000)
+pub infinite :: Duration(i64(9223372036854775807))
 
 // nanoseconds returns the duration as an integer number of nanoseconds.
 pub fn (d Duration) nanoseconds() i64 {
@@ -162,6 +163,18 @@ pub fn (d Duration) debug(a mem.Allocator) string {
 	return 'Duration: ${sign}${res.join(', ', a)}'
 }
 
+// some *nix system functions (e.g. `C.poll()`, C.epoll_wait()) accept an `int`
+// value as *timeout in milliseconds* with the special value `-1` meaning "infinite"
+pub fn (d Duration) sys_milliseconds() int {
+	if d > 2147483647 * millisecond { // treat 2147483647000001 .. C.INT64_MAX as "infinite"
+		return -1
+	} else if d <= 0 {
+		return 0 // treat negative timeouts as 0 - consistent with Unix behaviour
+	} else {
+		return int(d / millisecond)
+	}
+}
+
 // sleep pauses execution for `duration` (nanosecond resolution).
 pub fn sleep(duration Duration) {
 	n := i64(duration)
@@ -249,6 +262,21 @@ pub fn (sw &StopWatch) elapsed() Duration {
 // c_clock_realtime is the `CLOCK_REALTIME` id.
 c_clock_realtime :: 0
 
+// return absolute timespec for now()+d
+pub fn (d Duration) timespec() timespec {
+	ts := timespec{}
+	c_clock_gettime(c_clock_realtime, &ts)
+	d_sec := d / second
+	d_nsec := d % second
+	ts.tv_sec += d_sec
+	ts.tv_nsec += d_nsec
+	if ts.tv_nsec > i64(second) {
+		ts.tv_nsec -= i64(second)
+		ts.tv_sec++
+	}
+	return ts
+}
+
 // NOTE: subset of V's `time.Time`. No local time zones yet
 pub struct Time {
 	year       int
@@ -292,6 +320,27 @@ pub fn unix_nanosecond(unix i64, nsec int) Time {
 // unix returns the seconds since 1970-01-01 00:00:00 UTC.
 pub fn (t Time) unix() i64 {
 	return t.unix_secs
+}
+
+// unix_milli returns the UNIX time with millisecond resolution.
+pub fn (t Time) unix_milli() i64 {
+	return t.unix() * 1_000 + (i64(t.nanosecond) / 1_000_000)
+}
+
+// unix_micro returns the UNIX time with microsecond resolution.
+pub fn (t Time) unix_micro() i64 {
+	return t.unix() * 1_000_000 + (i64(t.nanosecond) / 1_000)
+}
+
+// unix_nano returns the UNIX time with nanosecond resolution.
+pub fn (t Time) unix_nano() i64 {
+	// TODO: use i128 here? The following expression overflows for years like 3001:
+	return t.unix() * 1_000_000_000 + i64(t.nanosecond)
+}
+
+// utc returns the current UTC time.
+pub fn utc() Time {
+	return now()
 }
 
 // format_rfc3339 returns a date string in "YYYY-MM-DDTHH:mm:ss.123Z" format (24 hours, see https://www.rfc-editor.org/rfc/rfc3339.html)

@@ -13,7 +13,7 @@ fn (g &Gen) resolve_type(t types.Type) types.Type {
 		types.Deferred {
 			// TODO: this should NOT be needed:
 			// panic('${@FILE_LINE} all types should be fully resolved at this point FIX ME')
-			to, _ := g.facts.find_type(t.ident, ScopeKey.from_id(t.scope_id))
+			to, _ := g.facts.find_type(t.ident, ScopeKey.from_id(t.scope_id), skip_type_scopes: true)
 			if rt := to {
 				return g.resolve_type(rt.with_refs(t.refs))
 			}

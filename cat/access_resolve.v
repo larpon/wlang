@@ -540,7 +540,7 @@ fn (mut c Cat) resolve_one_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 	mut member_type := resolved.unwrap_alias().default_type()
 
 	if member_type is types.String {
-		found, _ := c.facts.find_type(w.c_builtin_string_ident, key)
+		found, _ := c.facts.find_type(w.c_builtin_string_ident, ScopeKey.from_id(w.c_global_ident))
 		if string_type := found {
 			member_type = string_type
 		}
@@ -844,7 +844,7 @@ fn (mut c Cat) check_builtin_container_member(mut code_ast ast.AST, expr ast.Mem
 			return
 		}
 	} else {
-		found, type_scope := c.facts.find_type(builtin_ident, key)
+		found, type_scope := c.facts.find_type(builtin_ident, ScopeKey.from_id(w.c_global_ident))
 		builtin_type := found or { return }
 		if builtin_type is types.Struct && builtin_type.has_field(expr.ident) {
 			return
@@ -1080,7 +1080,7 @@ fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 		}
 		ast.ContextExpr {
 			// `context.method()`
-			type_opt, type_scope := c.facts.find_type(w.c_builtin_context_ident, key)
+			type_opt, type_scope := c.facts.find_type(w.c_builtin_context_ident, ScopeKey.from_id(w.c_global_ident))
 			if type_opt != none {
 				target := '${type_scope.name}.${w.c_builtin_context_ident}.${callee.ident}'
 				c.facts.access_table.set_access(code_ast.scope_id, id, Access{
@@ -1202,7 +1202,7 @@ fn (mut c Cat) record_call_builtin(ast_scope_id string, id ast.ExprId, parent_sc
 		types.Rune { w.c_builtin_rune_ident }
 		else { return }
 	}
-	type_opt, type_scope := c.facts.find_type(builtin_ident, key)
+	type_opt, type_scope := c.facts.find_type(builtin_ident, ScopeKey.from_id(w.c_global_ident))
 	if type_opt != none {
 		method_scope := c.facts.find_scope(ScopeKey.from_id('${type_scope.name}.${builtin_ident}')) or {
 			return

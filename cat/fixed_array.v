@@ -152,9 +152,24 @@ fn (mut c Cat) pad_fixed_array_init(mut code_ast ast.AST, mut expr ast.ArrayInit
 	if base_elem is types.Deferred && base_elem.poly_args.len > 0 {
 		return
 	}
+	if c.is_alias_placeholder(elem_type, key) {
+		return
+	}
 	for _ in expr.exprs.len .. fa.len {
 		expr.exprs << c.make_type_default_expr(mut code_ast, elem_type, key.id())
 	}
+}
+
+// is_alias_placeholder returns `true` if `t` resolves to an `alias` with no target.
+fn (c &Cat) is_alias_placeholder(t types.Type, key ScopeKey) bool {
+	resolved := c.facts.resolve_type(t, key, ptr: false, alias: true)
+	if resolved is types.FixedArray {
+		return c.is_alias_placeholder(resolved.value_type, key)
+	}
+	if resolved is types.Primitive {
+		return resolved.type == .unknown
+	}
+	return false
 }
 
 // pad_poly_fixed_array_inits pads fixed size array initializers (used to fix poly + fixed sized arrays *after* bake).

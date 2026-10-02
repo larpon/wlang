@@ -304,6 +304,8 @@ pub fn (mut l Lexer) lex() token.Token {
 					return token.make(.left_shift, '<<', pos)
 				} else if l.match(ch_peek_1, `=`) {
 					return token.make(.le, '<=', pos)
+				} else if l.match(ch_peek_1, `-`) {
+					return token.make(.arrow, '<-', pos)
 				}
 				return token.make(.lt, ch_ascii, pos)
 			}
@@ -666,8 +668,9 @@ fn (mut l Lexer) validate_number(lexeme string, pos w.Pos) bool {
 		l.error('number literal cannot end with "_": "${lexeme}"', pos)
 		return false
 	}
+	is_hex := lexeme.len > 2 && lexeme[0] == `0` && lexeme[1] in [`x`, `X`]!
 	for i, ch in lexeme {
-		if ch == `_` && i > 0 {
+		if ch == `_` && i > 0 && !(is_hex && i > 2) {
 			prev := lexeme[i - 1]
 			if prev in c_number_base_chars || prev in c_number_exponent_chars
 				|| prev in c_number_sign_chars {

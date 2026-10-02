@@ -102,10 +102,13 @@ mut:
 	// addr_taken holds every ident (`$<ident>`) the program takes addresses of
 	addr_taken map[string]bool
 	//
-	exits      []int = []int{cap: 20} // TODO: this can be optimized by using a fixed size and a length int
-	continues  []int = []int{cap: 20} // TODO: this can be optimized by using a fixed size and a length int
-	cur_line   int
-	cur_source w.InputId
+	exits     []int = []int{cap: 20} // TODO: this can be optimized by using a fixed size and a length int
+	continues []int = []int{cap: 20} // TODO: this can be optimized by using a fixed size and a length int
+	// `break <label>` / `continue <label>` jumps (should be patched)
+	label_breaks    map[string][]int
+	label_continues map[string][]int
+	cur_line        int
+	cur_source      w.InputId
 }
 
 pub fn (mut c Compiler) init(fn_type bc.FnType) {
@@ -215,8 +218,12 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 				// 4. global initializers can call fns
 				to_fns := c.emit_jump(.jump)
 				inits_start := c.code_end()
+				// NOTE: simple globals of *all* modules first, an initializer may call a fn using them
 				for module_name, module_ast in mfacts.modules {
-					c.compile_module_decls(module_name, &module_ast, fns: false)
+					c.compile_module_decls(module_name, &module_ast, inits: .simple)
+				}
+				for module_name, module_ast in mfacts.modules {
+					c.compile_module_decls(module_name, &module_ast, inits: .code)
 				}
 				to_program := c.emit_jump(.jump)
 				c.patch_jump(to_fns, c.code_end())
@@ -597,37 +604,12 @@ fn (mut c Compiler) module_inits_run_code(mfacts &Facts) bool {
 				continue
 			}
 			stmt := module_ast.stmt(stmt_id)
-			if stmt is ast.DeclStmt && !is_simple_init_expr(&module_ast, stmt.value) {
+			if stmt is ast.DeclStmt && !ast.is_simple_init_expr(&module_ast, stmt.value) {
 				return true
 			}
 		}
 	}
 	return false
-}
-
-// is_simple_init_expr returns `true` if `id` is built from literals, idents, casts and operators only.
-fn is_simple_init_expr(code_ast &ast.AST, id ast.ExprId) bool {
-	e := code_ast.expr(id)
-	return match e {
-		ast.NilExpr, ast.BasicLitExpr, ast.IdentExpr, ast.EnumValueExpr, ast.CompTimeConstExpr {
-			true
-		}
-		ast.CastExpr {
-			is_simple_init_expr(code_ast, e.expr)
-		}
-		ast.GroupExpr {
-			is_simple_init_expr(code_ast, e.expr)
-		}
-		ast.PrefixExpr {
-			is_simple_init_expr(code_ast, e.right)
-		}
-		ast.InfixExpr {
-			is_simple_init_expr(code_ast, e.left) && is_simple_init_expr(code_ast, e.right)
-		}
-		else {
-			false
-		}
-	}
 }
 
 // is_global_fn_decl returns `true` if program statement `stmt_id` declare a global fn or method.
@@ -731,9 +713,16 @@ fn (c &Compiler) decl_value_is_fn(code_ast &ast.AST, stmt_id ast.StmtId) bool {
 	return false
 }
 
+enum ModuleInits {
+	all
+	simple
+	code
+}
+
 @[params]
 struct ModuleCompilePass {
-	fns bool
+	fns   bool
+	inits ModuleInits
 }
 
 // TODO: I am still unsure if this approach is feasible in terms of complexity and speed long-term.
@@ -757,8 +746,18 @@ fn (mut c Compiler) compile_module_decls(module_name string, module_ast &ast.AST
 			}
 		} else {
 			if allocates && !c.decl_value_is_fn(module_ast, stmt_id) {
+				if pass.inits != .all && stmt is ast.DeclStmt {
+					simple := ast.is_simple_init_expr(module_ast, stmt.value)
+					if simple != (pass.inits == .simple) {
+						continue
+					}
+				}
 				c.stmt(stmt_id)
-			} else if stmt is ast.UnionOrStructDeclStmt || stmt is ast.EnumDeclStmt {
+			} else if pass.inits != .code
+				&& (stmt is ast.UnionOrStructDeclStmt || stmt is ast.EnumDeclStmt) {
+				c.stmt(stmt_id)
+			} else if pass.inits != .simple && ast.is_module_init_stmt(module_ast, stmt_id) {
+				// desugared global initializer (`tab :: [1, 2]` -> `__new_array` + `__push` calls)
 				c.stmt(stmt_id)
 			}
 		}

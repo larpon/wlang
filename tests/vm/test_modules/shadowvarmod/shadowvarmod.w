@@ -11,7 +11,7 @@ pub fn (b &Box) pick(m Mode) int {
 	return if m == .b { b.n } else { 0 }
 }
 
-// NOTE: run calls a method with an enum shorthand argument on a local named like the module importing this one...
+// NOTE: run calls a method with an enum shorthand argument on a local with the same name as the module importing this one...
 pub fn run() int {
 	shadowouter := Box{
 		n: 7

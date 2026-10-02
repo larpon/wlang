@@ -19,6 +19,7 @@ mut:
 	fn_depth               int
 	stmt_depth             int
 	inside_defer           bool
+	loop_labels            []string
 	// Node IDs "touched" (visited) during checks. NOTE: may contain duplicates!
 	touched_exprs []ast.ExprId
 	touched_stmts []ast.StmtId
@@ -265,7 +266,9 @@ fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) {
 			}
 			c.check_expr(mut code_ast, stmt.cond)
 			c.check_expr(mut code_ast, stmt.incr)
+			c.checker.loop_labels << stmt.label
 			c.check_stmt(mut code_ast, stmt.body)
+			c.checker.loop_labels.pop()
 			c.checker.lexical_pop()
 		}
 		ast.ContextPushStmt {
@@ -286,12 +289,20 @@ fn (mut c Cat) check_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) {
 				code_ast.errors << w.make_error(.cat, '`continue` statement is not inside a loop',
 					pos: stmt.pos
 				)
+			} else if stmt.label != '' && stmt.label !in c.checker.loop_labels {
+				code_ast.errors << w.make_error(.cat, 'invalid label name `${stmt.label}`',
+					pos: stmt.pos
+				)
 			}
 		}
 		ast.BreakStmt {
 			in_loop := stmt.scope_id.split('.').any(it.starts_with('for#'))
 			if !in_loop {
 				code_ast.errors << w.make_error(.cat, '`break` statement is not inside a loop',
+					pos: stmt.pos
+				)
+			} else if stmt.label != '' && stmt.label !in c.checker.loop_labels {
+				code_ast.errors << w.make_error(.cat, 'invalid label name `${stmt.label}`',
 					pos: stmt.pos
 				)
 			}
@@ -725,6 +736,9 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 		}
 		ast.ErrorExpr, ast.NilExpr, ast.BasicLitExpr, ast.StringInterLitExpr, ast.ContextExpr,
 		ast.EnumValueExpr, ast.CompTimeConstExpr, ast.MarkExpr {}
+		ast.ChanExpr {
+			panic('(${@FILE_LINE}) unexpected ChanExpr{.${expr.kind}}, it should have been desugared by the parser')
+		}
 	}
 }
 
@@ -1616,7 +1630,9 @@ fn (mut c Cat) check_decl_stmt(mut code_ast ast.AST, stmt ast.DeclStmt) {
 	// Disallow shadowing builtin types.
 	// A variable with the same name as primitive or builting type (`u8`, `f64`, `array`, `string`, ...) is disallowed.
 	is_method := if val is ast.FnExpr { val.is_method } else { false }
-	if !is_method && w.is_builtin_type_ident(stmt.ident) {
+	// allow module fn named as builtin types (e.g. `rand.int()`)
+	is_module_fn := val is ast.FnExpr && code_ast.type == .module
+	if !is_method && !is_module_fn && w.is_builtin_type_ident(stmt.ident) {
 		code_ast.errors << w.make_error(.cat, 'shadowing of built-in types like `${stmt.ident}` is not allowed',
 			pos: stmt.pos
 		)

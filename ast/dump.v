@@ -117,10 +117,10 @@ fn (a &AST) dump_stmt(id StmtId, depth int, label string) {
 			eprintln('${ind}}')
 		}
 		BreakStmt {
-			eprintln('${ind}${label}BreakStmt{}')
+			eprintln('${ind}${label}BreakStmt{${stmt.label}}')
 		}
 		ContinueStmt {
-			eprintln('${ind}${label}ContinueStmt{}')
+			eprintln('${ind}${label}ContinueStmt{${stmt.label}}')
 		}
 		ReturnStmt {
 			eprintln('${ind}${label}ReturnStmt{')
@@ -425,6 +425,9 @@ fn (a &AST) dump_expr(id ExprId, depth int, label string) {
 				a.dump_stmt(expr.else, depth + 1, 'else: ')
 			}
 			eprintln('${ind}}')
+		}
+		ChanExpr {
+			eprintln('${ind}${label}ChanExpr{ kind: .${expr.kind} }')
 		}
 		MarkExpr {
 			eprintln('${ind}${label}MarkExpr{ kind: .${expr.kind} }')

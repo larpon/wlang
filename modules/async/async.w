@@ -249,7 +249,7 @@ pub fn (t Thread.<$T>) wait() $T {
 	__thread_join(Handle{h: t.h})
 	r :: *t.ret
 	$if @backend.c {
-		// The bytecode VM runs a `spawn`ed call at the `spawn` itself, so the result cell lives in
+		// The bytecode VM runs a `spawn`ed call at the `spawn` itself, so the result is in
 		// VM memory and the VM releases it. Only the C backend allocated one here.
 		mem.free(&void(t.ret))
 	}

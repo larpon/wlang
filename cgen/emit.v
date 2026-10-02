@@ -346,8 +346,15 @@ fn (mut g Gen) emit_global_decl(s ast.DeclStmt) {
 		g.cur_scope = s.scope_id
 		g.indent = 1
 		val_s := g.gen_expr(s.value)
-		g.flush_pending(mut g.init_b)
-		g.line(mut g.init_b, '${name} = ${val_s};')
+		// NOTE: module globals that run code at init (`rand.default_rng` needs `time`'s consts)
+		// TODO: fix this somehow
+		if g.a != g.main_ast && !ast.is_simple_init_expr(g.a, s.value) {
+			g.flush_pending(mut g.code_init_b)
+			g.line(mut g.code_init_b, '${name} = ${val_s};')
+		} else {
+			g.flush_pending(mut g.init_b)
+			g.line(mut g.init_b, '${name} = ${val_s};')
+		}
 		g.indent = 0
 	}
 }
@@ -541,10 +548,18 @@ fn (mut g Gen) gen_stmt(mut b strings.Builder, id ast.StmtId) {
 			g.gen_for(mut b, stmt)
 		}
 		ast.BreakStmt {
-			g.line(mut b, 'break;')
+			if stmt.label != '' {
+				g.line(mut b, 'goto ${g.loop_labels[stmt.label]}_break;')
+			} else {
+				g.line(mut b, 'break;')
+			}
 		}
 		ast.ContinueStmt {
-			g.line(mut b, 'continue;')
+			if stmt.label != '' {
+				g.line(mut b, 'goto ${g.loop_labels[stmt.label]}_continue;')
+			} else {
+				g.line(mut b, 'continue;')
+			}
 		}
 		ast.AssertStmt {
 			s := g.gen_expr(stmt.expr)
@@ -818,6 +833,24 @@ fn (mut g Gen) inline_stmt(id ast.StmtId) string {
 }
 
 fn (mut g Gen) gen_for(mut b strings.Builder, s ast.ForStmt) {
+	if s.label == '' {
+		g.gen_for_loop(mut b, s, '')
+		return
+	}
+	// `<label>: for` (`goto` labels around the loop)
+	prev := g.loop_labels[s.label] or { '' }
+	c_label := '${g.new_tmp()}_${s.label}'
+	g.loop_labels[s.label] = c_label
+	g.gen_for_loop(mut b, s, c_label)
+	g.line(mut b, '${c_label}_break: ;')
+	if prev == '' {
+		g.loop_labels.delete(s.label)
+	} else {
+		g.loop_labels[s.label] = prev
+	}
+}
+
+fn (mut g Gen) gen_for_loop(mut b strings.Builder, s ast.ForStmt, c_label string) {
 	match s.style {
 		.while {
 			if s.prelude.len > 0 {
@@ -833,7 +866,7 @@ fn (mut g Gen) gen_for(mut b strings.Builder, s ast.ForStmt) {
 				g.line(mut b, 'while (${cond}) {')
 				g.indent++
 			}
-			g.gen_for_body(mut b, s.body)
+			g.gen_for_body(mut b, s.body, c_label)
 			g.indent--
 			g.line(mut b, '}')
 		}
@@ -854,7 +887,7 @@ fn (mut g Gen) gen_for(mut b strings.Builder, s ast.ForStmt) {
 				g.line(mut b, 'for (${init_s}; ${cond_s}; ${incr_s}) {')
 				g.indent++
 			}
-			g.gen_for_body(mut b, s.body)
+			g.gen_for_body(mut b, s.body, c_label)
 			g.indent--
 			g.line(mut b, '}')
 		}
@@ -874,7 +907,7 @@ fn (mut g Gen) gen_for(mut b strings.Builder, s ast.ForStmt) {
 				g.line(mut b, 'for (${ct} ${ident} = ${g.gen_expr(s.cond)}; ${ident} < ${g.gen_expr(s.incr)}; ${ident}++) {')
 				g.indent++
 			}
-			g.gen_for_body(mut b, s.body)
+			g.gen_for_body(mut b, s.body, c_label)
 			g.indent--
 			g.line(mut b, '}')
 		}
@@ -894,7 +927,7 @@ fn (mut g Gen) gen_for_prelude_and_cond(mut b strings.Builder, s ast.ForStmt, co
 	}
 }
 
-fn (mut g Gen) gen_for_body(mut b strings.Builder, body_id ast.StmtId) {
+fn (mut g Gen) gen_for_body(mut b strings.Builder, body_id ast.StmtId, c_label string) {
 	g.push_scope()
 	defer {
 		g.pop_scope()
@@ -906,5 +939,9 @@ fn (mut g Gen) gen_for_body(mut b strings.Builder, body_id ast.StmtId) {
 		}
 	} else {
 		g.gen_stmt(mut b, body_id)
+	}
+	if c_label != '' {
+		g.flush_pending(mut b)
+		g.line(mut b, '${c_label}_continue: ;')
 	}
 }

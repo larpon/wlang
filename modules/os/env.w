@@ -69,3 +69,53 @@ pub fn unsetenv(name string) int {
 		return c_unsetenv(&char(name.str))
 	}
 }
+
+$if @os.windows {
+	fn GetEnvironmentStringsW() &u16 $foreign kernel32
+
+	fn FreeEnvironmentStringsW(penv &u16) int $foreign kernel32
+}
+
+c_environ :&&char: $foreign libc 'environ'
+
+// environ returns a map of all the current environment variables.
+// See: https://linux.die.net/man/5/environ for Unix platforms.
+// See: https://docs.microsoft.com/bg-bg/windows/win32/api/processenv/nf-processenv-getenvironmentstrings
+// for Windows OS.
+pub fn environ(a mem.Allocator) #[string]string {
+	// TODO how to declare Virtual C globals?
+	// const C.environ &&char
+	alloc :: __pick_allocator(a, context.@allocator)
+	res := #[string]string{@allocator: alloc}
+	$if @os.windows {
+		estrings := GetEnvironmentStringsW()
+		eline := ''
+		// NOTE: W has no `for <init>; <cond>; {}` with an empty increment
+		c := estrings
+		for *c != 0 {
+			eline = string_from_wide(c, alloc)
+			eq_index := eline.index_u8(`=`)
+			if eq_index > 0 {
+				res[eline.substr(0, eq_index, alloc)] = eline.substr(eq_index + 1, int(eline.len), alloc)
+			}
+			c = c + eline.len + 1
+		}
+		FreeEnvironmentStringsW(estrings)
+	} $else {
+		start := c_environ
+		i := 0
+		for {
+			x := start[i]
+			if x == nil {
+				break
+			}
+			eline := cstring_to_wstring(&u8(x), alloc)
+			eq_index := eline.index_u8(`=`)
+			if eq_index > 0 {
+				res[eline.substr(0, eq_index, alloc)] = eline.substr(eq_index + 1, int(eline.len), alloc)
+			}
+			i++
+		}
+	}
+	return res
+}

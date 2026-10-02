@@ -288,7 +288,7 @@ fn comptime_reach_expr(code_ast &ast.AST, eid ast.ExprId, mut refs ReachRefs) {
 	expr := code_ast.expr(eid)
 	match expr {
 		ast.ErrorExpr, ast.NilExpr, ast.BasicLitExpr, ast.ContextExpr, ast.EnumValueExpr,
-		ast.CompTimeConstExpr, ast.MarkExpr {}
+		ast.CompTimeConstExpr, ast.MarkExpr, ast.ChanExpr {}
 		ast.StringInterLitExpr {
 			for id in expr.expr_ids {
 				comptime_reach_expr(code_ast, id, mut refs)

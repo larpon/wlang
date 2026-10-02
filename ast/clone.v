@@ -88,6 +88,12 @@ fn clone_expr(e Expr) Expr {
 		CastExpr, MarkExpr {
 			e
 		}
+		ChanExpr {
+			Expr(ChanExpr{
+				...e
+				branches: e.branches.clone()
+			})
+		}
 	}
 }
 
@@ -155,6 +161,9 @@ fn free_expr_nested(e Expr) {
 			ErrorExpr, NilExpr, BasicLitExpr, IdentExpr, InfixExpr, PrefixExpr, AssignExpr,
 			IndexExpr, MemberExpr, GroupExpr, FnExpr, CompTimeExpr, ContextExpr, EnumValueExpr,
 			CompTimeConstExpr, CastExpr, MarkExpr {}
+			ChanExpr {
+				e.branches.free()
+			}
 		}
 	}
 }

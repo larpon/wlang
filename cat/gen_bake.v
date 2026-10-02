@@ -221,6 +221,13 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) !bool {
 		// resolve in the same pass...
 		for i := 1; i < code_ast.exprs.len; i++ {
 			expr := code_ast.exprs[i]
+			if expr is ast.MemberExpr && c.facts.code.has_chan {
+				// `ch.len` / `ch.closed` / `ch.cap` need the (baked) `chan T` type of `ch`
+				if c.rewrite_chan_member_at(mut code_ast, ast.ExprId(u32(i)), expr) {
+					calls_baked = true
+				}
+				continue
+			}
 			if expr is ast.CallExpr {
 				id := ast.ExprId(u32(i))
 				baked := c.bake_call_site(mut code_ast, id, expr, mut pending) or {
@@ -352,8 +359,11 @@ struct ModuleBakeResult {
 fn (mut c Cat) bake_module_call_sites(mut mod_ast ast.AST, alias string, mut pending []PendingModify) !ModuleBakeResult {
 	// NOTE: swap stats
 	saved_stats := c.module_stats_push(alias)
+	saved_baking := c.baking_ast
+	c.baking_ast = unsafe { &mod_ast }
 	defer {
 		c.module_stats_pop(alias, saved_stats)
+		c.baking_ast = saved_baking
 	}
 	mut mod_err := ''
 	mut mod_pos := w.Pos{}
@@ -365,6 +375,12 @@ fn (mut c Cat) bake_module_call_sites(mut mod_ast ast.AST, alias string, mut pen
 	}
 	for i := 1; i < mod_ast.exprs.len; i++ {
 		expr := mod_ast.exprs[i]
+		if expr is ast.MemberExpr && c.facts.code.has_chan {
+			if c.rewrite_chan_member_at(mut mod_ast, ast.ExprId(u32(i)), expr) {
+				mod_baked = true
+			}
+			continue
+		}
 		if expr is ast.CallExpr {
 			if expr.scope_id == '' {
 				panic('(${@FILE_LINE}) call expression in module "${alias}" has no scope_id (line ${expr.pos.line})')
@@ -428,12 +444,46 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 			args.insert(0, callee.left)
 		}
 	}
+
+	mut order := []int{cap: params.len}
+	mut literal_order := []int{}
 	for j, param in params {
 		if j >= args.len {
 			break
 		}
+		if param.type is types.PolyParam {
+			if code_ast.expr(args[j]) is ast.EnumValueExpr {
+				literal_order << j
+				continue
+			}
+			if t := c.infer_type_from_expr(code_ast, call_key, code_ast.expr(args[j])) {
+				if prim := c.resolve_type(t, call_key).primitive() {
+					if prim in [.untyped_int, .untyped_float, .untyped_rune]! {
+						literal_order << j
+						continue
+					}
+				}
+			}
+		}
+		order << j
+	}
+	order << literal_order
+	for j in order {
+		param := params[j]
 		if !param.type.has_poly_param() {
 			continue
+		}
+		if j in literal_order && param.type is types.PolyParam {
+			if bound := bindings[param.type.ident] {
+				if code_ast.expr(args[j]) is ast.EnumValueExpr {
+					continue
+				}
+				if prim := bound.primitive() {
+					if w.is_number_kind(prim) {
+						continue
+					}
+				}
+			}
 		}
 		arg_type := c.infer_type_from_expr(code_ast, call_key, code_ast.expr(args[j])) or {
 			c.bake_defer(call.pos, 'cannot infer type of argument ${j + 1} in call to polymorphic function "${tmpl.ident}": ${err.msg()}')
@@ -447,6 +497,13 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 		if !c.bake_unify(param.type, concrete, call_key, mut bindings) {
 			if param.type is types.PolyParam {
 				if bound := bindings[param.type.ident] {
+					if bp := bound.primitive() {
+						if ap := concrete.primitive() {
+							if w.is_number_kind(bp) && w.is_number_kind(ap) && concrete.refs() == 0 {
+								continue
+							}
+						}
+					}
 					arg_ident := concrete.fqi() or { concrete.debug() }
 					bound_ident := bound.fqi() or { bound.debug() }
 					return error('cannot bind type parameter `\$${param.type.ident}` of "${tmpl.ident}": argument ${
@@ -655,8 +712,37 @@ fn (c &Cat) bake_find_template(code_ast &ast.AST, call ast.CallExpr) ?string {
 			}
 			key.pop()
 		}
+		if !c.bake_receiver_takes_module_template(code_ast, call, callee) {
+			return none
+		}
+		for _, module_ast in c.facts.modules {
+			probe := '${module_ast.scope_id}.\$.${callee.ident}'
+			if tmpl := c.poly_templates[probe] {
+				if tmpl.is_method && tmpl.is_pub
+					&& c.bake_receiver_matches(code_ast, call, callee, probe) {
+					return probe
+				}
+			}
+		}
 	}
 	return none
+}
+
+// bake_receiver_takes_module_template returns `true` if `callee`s receiver is a struct or union with no `callee.ident` method.
+fn (c &Cat) bake_receiver_takes_module_template(code_ast &ast.AST, call ast.CallExpr, callee ast.MemberExpr) bool {
+	call_key := ScopeKey.from_id(call.scope_id)
+	recv_t := c.bake_call_receiver_type(code_ast, call, callee)
+	base := c.facts.resolve_type(recv_t.with_refs(0), call_key, ptr: false, alias: true)
+	if base !is types.Struct && base !is types.Union {
+		return false
+	}
+	type_scope_id := c.facts.scope_id_of(base, call_key) or { return false }
+	if type_scope := c.facts.scopes[type_scope_id] {
+		if _ := type_scope.find(callee.ident) {
+			return false
+		}
+	}
+	return true
 }
 
 fn (c &Cat) bake_probe_method_template(code_ast &ast.AST, call ast.CallExpr, callee ast.MemberExpr, scope_id string, recv_ident string) ?string {
@@ -752,6 +838,9 @@ fn (c &Cat) bake_receiver_scope(code_ast &ast.AST, call ast.CallExpr, callee ast
 // bake_poly_param_order returns the order of (distinct) `$T` names of `fn_expr` template signature.
 fn bake_poly_param_order(fn_expr ast.FnExpr) []string {
 	mut order := []string{}
+	for pp in fn_expr.poly_params {
+		order << pp.ident
+	}
 	for param in fn_expr.params {
 		bake_collect_poly_params(param.type, mut order)
 	}
@@ -952,6 +1041,7 @@ fn (mut c Cat) bake_instantiate(mut code_ast ast.AST, tmpl PolyTemplate, mangled
 
 	modify_id := fn_expr.modify_body
 	fn_expr.modify_body = ast.c_nothing
+	fn_expr.poly_params = []
 	fn_expr.ident = mangled
 	// NOTE: clone before substituting... (copied FnExpr shares params array with the template)
 	mut new_params := fn_expr.params.clone()
@@ -1275,6 +1365,17 @@ fn (mut c Cat) bake_subst_expr(mut code_ast ast.AST, expr_id ast.ExprId, binding
 				e.poly_args = pargs
 			}
 			if bound := bindings[e.type_ident] {
+				if bound.is_ref() && e.fields.len == 0 {
+					code_ast.set_expr(expr_id, ast.CastExpr{
+						pos:          e.pos
+						type:         bound
+						expr:         code_ast.make_expr(ast.NilExpr{
+							pos: e.pos
+						})
+						is_generated: true
+					})
+					return
+				}
 				e.type_ident = bound.ident(ptr: false)
 				if bound is types.TRef {
 					// The bound type may not be visible from the template's own scope??

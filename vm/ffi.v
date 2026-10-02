@@ -154,6 +154,18 @@ fn (mut f FFI) resolve_sym(ffi_sym bc.FFISymbol) !voidptr {
 	return f.resolve_lib_sym(ffi_lib, ffi_sym.foreign.symbol)
 }
 
+// resolve_var_sym returns the address of the `$foreign` variable `ffi_sym`.
+fn (mut f FFI) resolve_var_sym(ffi_sym bc.FFISymbol) !voidptr {
+	$if linux {
+		// `RTLD_DEFAULT` is `NULL` on glibc/musl
+		addr := C.dlsym(unsafe { nil }, &char(ffi_sym.foreign.symbol.str))
+		if !isnil(addr) {
+			return addr
+		}
+	}
+	return f.resolve_sym(ffi_sym)
+}
+
 fn ffi_lib_debug_info(loader_key string, paths []string, sym_name string) string {
 	mut lines := []string{}
 	lines << 'lib key: "${loader_key}"  symbol: "${sym_name}"  pid: ${os.getpid()}'
@@ -553,7 +565,7 @@ pub fn (mut f FFI) read_var(m &Memory, ffi_sym bc.FFISymbol) !bc.Value {
 		}
 		return error('(${@FILE_LINE}) FFI getter variable "${ffi_sym.name}": only primitive value types are supported, got "${ffi_sym.type.ident()}"')
 	}
-	addr := f.resolve_sym(ffi_sym)!
+	addr := f.resolve_var_sym(ffi_sym)!
 	if ffi_sym.type.is_ref() {
 		return bc.Value.pointer(unsafe { *(&u64(addr)) }, memory.rt_types.register_type(ffi_sym.type))
 	}
@@ -577,7 +589,7 @@ pub fn (mut f FFI) write_var(m &Memory, ffi_sym bc.FFISymbol, val bc.Value) ! {
 		}
 		return error('(${@FILE_LINE}) FFI getter variable "${ffi_sym.name}": only primitive value types are supported, got "${ffi_sym.type.ident()}"')
 	}
-	addr := f.resolve_sym(ffi_sym)!
+	addr := f.resolve_var_sym(ffi_sym)!
 	if ffi_sym.type.is_ref() {
 		if val.type !in [.ptr, .agg, .nil] {
 			return error('(${@FILE_LINE}) FFI variable "${ffi_sym.name}": expected pointer or nil for write, got ${val.type_name()}')

@@ -268,6 +268,7 @@ pub fn (mut c Compiler) for_stmt(stmt ast.ForStmt) {
 		// Find any placeholder instructions (which will be .loop_end in the bytecode) and replace them with real jumps.
 		// These are typically emitted by `break` statements.
 		c.patch_ends(.loop_end, patch_from)
+		c.patch_label_breaks(stmt.label)
 	}
 	match stmt.style {
 		.for {
@@ -324,6 +325,7 @@ fn (mut c Compiler) for_stmt_in_range(stmt ast.ForStmt) {
 	continues_from := c.continues.len
 	c.stmt(stmt.body)
 	c.patch_jumps_to(mut c.continues, continues_from, c.code_end())
+	c.patch_label_continues(stmt.label, c.code_end())
 
 	// increment n = n + 1
 	c.load_symbol(symbol)
@@ -367,6 +369,7 @@ fn (mut c Compiler) for_stmt_while(stmt ast.ForStmt) {
 	continues_from := c.continues.len
 	c.stmt(stmt.body)
 	c.patch_jumps_to(mut c.continues, continues_from, c.code_end())
+	c.patch_label_continues(stmt.label, c.code_end())
 
 	c.emit_loop(loop_start_pos)
 
@@ -398,6 +401,7 @@ fn (mut c Compiler) for_stmt_classic(stmt ast.ForStmt) {
 	continues_from := c.continues.len
 	c.stmt(stmt.body)
 	c.patch_jumps_to(mut c.continues, continues_from, c.code_end())
+	c.patch_label_continues(stmt.label, c.code_end())
 
 	// increment
 	if stmt.incr != ast.c_nothing {
@@ -417,10 +421,38 @@ fn (mut c Compiler) for_stmt_classic(stmt ast.ForStmt) {
 }
 
 pub fn (mut c Compiler) break_stmt(stmt ast.BreakStmt) {
+	if stmt.label != '' {
+		c.label_breaks[stmt.label] << c.emit_jump(.jump)
+		return
+	}
 	// Jump to end of current innermost loop.
 	c.emit_jump(.loop_end)
 }
 
 pub fn (mut c Compiler) continue_stmt(stmt ast.ContinueStmt) {
+	if stmt.label != '' {
+		c.label_continues[stmt.label] << c.emit_jump(.jump)
+		return
+	}
 	c.continues << c.emit_jump(.jump)
+}
+
+fn (mut c Compiler) patch_label_continues(label string, target u32) {
+	if label == '' {
+		return
+	}
+	for j in c.label_continues[label] or { [] } {
+		c.patch_jump(j, target)
+	}
+	c.label_continues.delete(label)
+}
+
+fn (mut c Compiler) patch_label_breaks(label string) {
+	if label == '' {
+		return
+	}
+	for j in c.label_breaks[label] or { [] } {
+		c.patch_jump(j, c.code_end())
+	}
+	c.label_breaks.delete(label)
 }

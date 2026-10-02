@@ -49,12 +49,15 @@ pub fn (mut p Parser) fn_type() !types.FnType {
 		break
 	}
 
+	rpar_line := p.cur().pos().line
 	p.expect(.rpar) or {
 		return error('(${@FILE_LINE}) could not parse end of function type expression ${err.msg()}')
 	}
 
 	mut return_type := types.c_type_void
-	if p.cur().kind == .not {
+	if p.cur().pos().line != rpar_line {
+		// no return type, the next line is e.g. the next struct field
+	} else if p.cur().kind == .not {
 		p.next()
 		inner := if p.cur().kind in c_value_type_start_kinds || p.at_poly_param() {
 			p.type()
@@ -141,6 +144,9 @@ pub fn (mut p Parser) type() types.Type {
 		return types.PolyParam{
 			ident: tp_tok.lexeme
 		}
+	} else if p.cur().kind == .key_chan {
+		// `chan T` (`sync.Chan.<T>`)
+		return p.chan_type()
 	} else if p.cur().kind == .ident && p.cur().lexeme == w.c_thread_type_ident {
 		// `thread` / `thread T` type of `spawn`ed call
 		return p.thread_type()

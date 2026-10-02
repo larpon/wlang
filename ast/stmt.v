@@ -330,6 +330,7 @@ pub mut:
 	style     LoopStyle
 	ident     string // for_in_range, for_in_array: value variable name ('' otherwise)
 	key_ident string // for_in_array: index variable name ('' for plain `for x in arr`)
+	label     string // `<label>: for ...`, empty if none
 }
 
 // `break`
@@ -337,6 +338,7 @@ pub struct BreakStmt {
 pub mut:
 	pos      w.Pos
 	scope_id string @[required]
+	label    string // `break <label>`, empty if none
 }
 
 // `continue`
@@ -344,6 +346,7 @@ pub struct ContinueStmt {
 pub mut:
 	pos      w.Pos
 	scope_id string @[required]
+	label    string // `continue <label>`, empty if none
 }
 
 // `return (<expr>)`

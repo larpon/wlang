@@ -1803,6 +1803,7 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 		body:  new_block
 		style: .for_in_range
 		ident: idx_ident
+		label: stmt.label
 	})
 	return stmts
 }
@@ -2517,8 +2518,7 @@ fn (mut c Cat) emit_free_lazy_arena(mut code_ast ast.AST, field string) {
 
 // make_context_init_stmt generates `context = context{...}` with every field of `struct context` populated.
 fn (mut c Cat) make_context_init_stmt(mut code_ast ast.AST, scope_id string) ast.StmtId {
-	scope_key := ScopeKey.from_id(scope_id)
-	type_opt, type_scope := c.facts.find_type(w.c_builtin_context_ident, scope_key)
+	type_opt, type_scope := c.facts.find_type(w.c_builtin_context_ident, ScopeKey.from_id(w.c_global_ident))
 	mut ctx_decl_fields := map[string]ast.ExprId{}
 	for stmt_id in code_ast.body {
 		stmt := code_ast.stmt(stmt_id)
@@ -2934,9 +2934,11 @@ fn (mut c Cat) rewrite_method_receivers_body(mut code_ast ast.AST, body_stmt_id 
 		pos := value_expr_stmt.pos
 		scope_id := code_ast.scope_id
 		key := ScopeKey.from_id(scope_id)
-		value_type := c.infer_type_from_expr(code_ast, key, code_ast.expr(value_expr_stmt.expr)) or {
+		inferred := c.infer_type_from_expr(code_ast, key, code_ast.expr(value_expr_stmt.expr)) or {
 			types.Type(types.Void{})
 		}
+
+		value_type := c.deferred_to_ref(inferred, key)
 		if value_type !is types.Void {
 			tmp_ident := '${c_tmp_branch_value_prefix}${c.rewrite.desugar_counter}'
 			c.rewrite.desugar_counter++

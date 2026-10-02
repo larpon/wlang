@@ -486,6 +486,7 @@ fn (mut c Cat) bake_instantiate_poly_type(mut code_ast ast.AST, agg PolyType, ma
 			valued := bake_subst_value_type(orig_fields[j].type, value_bindings, agg.src)
 			substituted := bake_subst_type(valued, bindings)
 			fields[j].type = c.bake_type_instance(mut code_ast, substituted, f.pos, key)!
+			c.bake_subst_expr(mut code_ast, f.default, bindings, agg.scope_id, agg.scope_id)
 		}
 		s.fields = fields
 		code_ast.set_stmt(new_id, s)

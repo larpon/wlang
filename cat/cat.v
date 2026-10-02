@@ -96,6 +96,8 @@ mut:
 	poly_templates            map[string]PolyTemplate    // key: template decl `<scope_id>.<ident>` -> extracted `$T` fn template
 	poly_template_idents      map[string]bool            // key: template fn ident -> `$T` template with that fn ident exists
 	has_method_poly_templates bool                       // some `$T` template is a method
+	typeof_late               bool                       // `$typeof(<value>)`
+	typeof_deferred           map[int]bool               // `$typeof(...)`
 	poly_types                map[string]PolyType        // key: decl `<scope_id>.<ident>` -> extracted `.<...>` struct/union/enum template
 	poly_instances            map[string]PolyInstance    // key: (mangled) instance ident (e.g. `Box_int`) -> its template fqi + args
 	//
@@ -112,6 +114,7 @@ mut:
 	rewrite                    RewriteState
 	//
 	program_ast &ast.AST = unsafe { nil } // current program AST being finalized (for defaults/copy fallbacks)
+	baking_ast  &ast.AST = unsafe { nil } // module AST `bake_module_call_sites` is changing (`c.facts.modules` holds a stale copy of it)
 }
 
 struct MapElemTemp {
@@ -356,6 +359,16 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 			if code_ast.has_errors() {
 				return
 			}
+		}
+		if c.typeof_deferred.len > 0 {
+			// `$typeof(<value>)` left by `comptime`
+			c.facts.stats.comptime.typeof_expr += u16(c.typeof_deferred.len)
+			c.typeof_deferred.clear()
+			c.typeof_late = true
+			c.comptime_walk(mut code_ast)!
+			c.typeof_late = false
+			// `x := $typeof(<value>)` should have a type now...
+			c.resolve_types(mut code_ast)!
 		}
 		c.pad_poly_fixed_array_inits(mut code_ast)
 		c.check_unresolved_types(mut code_ast)
@@ -973,7 +986,7 @@ fn (mut c Cat) struct_field_default_value(mut code_ast ast.AST, struct_ident str
 			break
 		}
 	}
-	// The struct may be declared in the program while the init lives in a module (baked polymorphic fns)
+	// The struct may be declared in the program while the init is in a module (baked polymorphic fns)
 	if !found && c.program_ast != unsafe { nil } && c.program_ast.scope_id != code_ast.scope_id {
 		p_ast := c.program_ast
 		for sid in p_ast.body {

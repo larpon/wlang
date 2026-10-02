@@ -471,10 +471,10 @@ fn (mut f Fmt) inline_block(a &AST, block StmtId) ?string {
 				return '{ return ${f.expr(a, inner.expr)} }'
 			}
 			BreakStmt {
-				return '{ break }'
+				return if inner.label != '' { '{ break ${inner.label} }' } else { '{ break }' }
 			}
 			ContinueStmt {
-				return '{ continue }'
+				return if inner.label != '' { '{ continue ${inner.label} }' } else { '{ continue }' }
 			}
 			else {}
 		}
@@ -946,7 +946,9 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 		}
 		ForStmt {
 			header := f.for_header(a, stmt)
-			sb.write_string('${indents}${header} ${f.braced_body(a, stmt.body, indents)}\n')
+			label := if stmt.label != '' { '${stmt.label}: ' } else { '' }
+			sb.write_string('${indents}${label}${header} ${f.braced_body(a, stmt.body,
+				indents)}\n')
 		}
 		ExprStmt {
 			f.col = indents.len
@@ -961,10 +963,12 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			sb.write_string('${indents}return${expr}${f.trailing(stmt.pos.line)}\n')
 		}
 		BreakStmt {
-			sb.write_string('${indents}break${f.trailing(stmt.pos.line)}\n')
+			label := if stmt.label != '' { ' ${stmt.label}' } else { '' }
+			sb.write_string('${indents}break${label}${f.trailing(stmt.pos.line)}\n')
 		}
 		ContinueStmt {
-			sb.write_string('${indents}continue${f.trailing(stmt.pos.line)}\n')
+			label := if stmt.label != '' { ' ${stmt.label}' } else { '' }
+			sb.write_string('${indents}continue${label}${f.trailing(stmt.pos.line)}\n')
 		}
 		UnionOrStructDeclStmt {
 			mut fields := strings.new_builder(128)
@@ -1598,7 +1602,7 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				if e.ident in w.c_op_method_idents {
 					' ${e.ident} '
 				} else {
-					' ${e.ident}'
+					' ${e.ident}${f.poly_param_decls(a, e.poly_params)}'
 				}
 			} else {
 				''
@@ -1791,6 +1795,57 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			}
 			''
 		}
+		ChanExpr {
+			f.chan_expr(a, e)
+		}
+	}
+}
+
+// chan_expr formats `chan T{cap: <n>}`, `<-ch`, `ch <- x` and `select { ... }`.
+fn (mut f Fmt) chan_expr(a &AST, e ChanExpr) string {
+	or_str := if e.or_block != c_nothing {
+		if inline := f.inline_block(a, e.or_block) {
+			' or ${inline}'
+		} else {
+			' or ${f.walk(a, e.or_block).trim_left(' \t').trim_right('\n')}'
+		}
+	} else if e.propagate {
+		'!'
+	} else {
+		''
+	}
+	return match e.kind {
+		.init {
+			cap := if e.cap != c_nothing { '${w.c_chan_cap_field}: ${f.expr(a, e.cap)}' } else { '' }
+			'${w.Keyword.chan} ${f.type(a, e.elem_type)}{${cap}}'
+		}
+		.pop {
+			'<-${f.expr(a, e.right)}${or_str}'
+		}
+		.push {
+			'${f.expr(a, e.left)} <- ${f.expr(a, e.right)}${or_str}'
+		}
+		.select {
+			indents := f.indents()
+			mut sb := strings.new_builder(128)
+			defer { unsafe { sb.free() } }
+			sb.write_string('${w.Keyword.select} {\n')
+			f.indent++
+			inner_indents := f.indents()
+			for branch in e.branches {
+				head := match branch.kind {
+					.pop_decl { '${branch.ident} := ${f.expr(a, branch.expr)}' }
+					.pop_assign { '${f.expr(a, branch.left)} = ${f.expr(a, branch.expr)}' }
+					.push, .timeout { f.expr(a, branch.expr) }
+					.else { 'else' }
+				}
+				sb.write_string('${inner_indents}${head} ${f.branch_body(a, branch.body,
+					false)}\n')
+			}
+			f.indent--
+			sb.write_string('${indents}}')
+			sb.str()
+		}
 	}
 }
 
@@ -1850,7 +1905,11 @@ pub fn (mut f Fmt) type(a &AST, type types.Type) string {
 			refs + type.ident
 		}
 		types.Deferred {
-			// `thread` / `thread T`
+			// `thread` / `thread T` / `chan T`
+			if type.scope_id == w.c_sync_scope_id && type.ident == w.c_sync_chan_ident
+				&& type.poly_args.len == 1 {
+				return refs + '${w.Keyword.chan} ' + f.type(a, type.poly_args[0])
+			}
 			if type.scope_id == w.c_async_scope_id {
 				if type.ident == w.c_async_void_thread_ident {
 					return refs + w.c_thread_type_ident

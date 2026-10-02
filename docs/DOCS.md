@@ -737,6 +737,18 @@ for {
 `break` and `continue` work inside any loop. The `++` increment and compound assignments (`+=`,
 `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=`, `>>=`) are available.
 
+Loops can have labels, so `break <label>` and `continue <label>` can better control outer loops from
+inner loops:
+
+```w
+outer: for i in 0..3 {
+  for j in 0..3 {
+    if j == 1 { continue outer }
+    if i == 2 { break outer }
+  }
+}
+```
+
 ### defer
 
 A `defer` block execute at the end of the current scope block, including early `return`.
@@ -1237,7 +1249,7 @@ $import mem
 fn main() {
   arena := mem.make_arena(4096)
   a := arena.allocator()
-  s := 'hi'.repeat(3, a) // the repeated string 'hihihi' lives in the memory provided by `a`.
+  s := 'hi'.repeat(3, a) // the repeated string 'hihihi' is in the memory provided by `a`.
   println(s)
   arena.free()
 }
@@ -1346,7 +1358,7 @@ These only run/execute during compilation and are removed from the final program
 
 ### Compile-time type introspection
 
-`$typeof(<type>)` returns a `TypeInfo` value describing a type. `$for` unrolls a loop over struct
+`$typeof(<type or value>)` returns a `TypeInfo` value describing the type. `$for` unrolls a loop over struct
 fields or enum variants at compile time. `$sizeof(<type>)` gives a type's byte size and
 `$offsetof(<type>.<field>)` a struct or union field's C-ABI byte offset:
 
@@ -1357,6 +1369,10 @@ struct Point {
 }
 
 ti := $typeof(Point) // TypeInfo{kind: .struct, name: 'Point', size: 16, ...}
+p := Point{}
+assert $typeof(p).name == 'Point'
+ch := chan int{}
+assert $typeof(ch).name == 'chan int'
 $for f in $typeof(Point).fields {
 	println('${f.name}: ${f.type.name} at ${f.offset}')
 }
@@ -1460,6 +1476,29 @@ the `()` call:
 ```w
 p := mem.new.<Point>()                  // &Point, fields defaulted, from context.@allocator
 n := mem.new.<int>(arena.allocator())   // &int on the arena
+```
+
+Type parameters only used in the body, is declared with `.<...>` after the function name:
+
+```w
+fn size_of.<$T>() int {
+	return int($sizeof(T))
+}
+
+assert size_of.<i64>() == 8
+```
+
+Methods can have polymorphic receivers:
+
+```w
+// module `rand`
+pub fn (rng &$T) intn(max int) !int {
+	return int(rng.u32n(u32(max))!)
+}
+
+// any module
+gen := &pcg32.PCG32RNG{}
+n := gen.intn(10)!
 ```
 
 Constraints are duck-typed by default. For *explicit* constraints, a `$modify { ... }` block
@@ -1712,12 +1751,96 @@ fn main() {
 On Linux, macOS and *BSD OS threads are POSIX threads (`pthread_create`, `pthread_mutex_t`, ...).
 On Windows they are Win32 threads and reader/writer locks.
 
+### Channels
+
+Channels are the preferred way to communicate between threads. A channel of objects of type `T` is
+`chan T`. `chan`, `<-` and `select` *implicitly* `$import async.sync` (the module is `sync`, like V's).
+
+```w
+ch := chan int{}          // unbuffered - "synchronous"
+ch2 := chan f64{cap: 100} // buffered with a capacity of 100
+```
+
+Channels can be passed to threads like other values:
+
+```w
+fn worker(ch chan int) {
+  for i in 0..5 {
+    ch <- i // push into the channel
+  }
+  ch.close()
+}
+
+fn main() {
+  ch := chan int{cap: 5}
+  spawn worker(ch)
+  for {
+    v := <-ch or { break } // pop from the channel, `or` runs when it is closed and empty
+    println(v)
+  }
+}
+```
+
+Any `chan T` that is not initialized (struct field, array element) is considered a new
+*unbuffered* channel.
+
+The builtin members of a channel are:
+
+| Member | Does |
+|--------|------|
+| `ch.len` | the number of objects in the buffer |
+| `ch.cap` | the buffer capacity |
+| `ch.closed` | `true` if the channel is closed |
+| `ch.close()` | closes the channel for pushes, buffered objects can still be popped |
+| `ch.try_push(x)` | tries `ch <- x` without waiting, returns a `ChanState` (`.success`, `.not_ready` or `.closed`) |
+| `ch.try_pop(&x)` | tries `x = <-ch` without waiting, returns a `ChanState` |
+
+`select` enables waiting on several channels at once and run the branch of the first activity that happens:
+
+```w
+select {
+  a := <-ch {
+    // `a` was popped from `ch`
+  }
+  b = <-ch2 {
+    // popped into the already declared `b`
+  }
+  ch3 <- c {
+    // `c` was pushed to `ch3`
+  }
+  500 * time.millisecond {
+    // no channel was ready within 0.5 seconds
+  }
+}
+```
+
+NOTE: The timeout branch is optional. If not specified, `select` wait until a channel is ready.
+`else { }` branches run immediately if no channel is ready (`else` and a timeout are mutually exclusive).
+`select` is also an expression, it is `false` if all its channels are closed:
+
+```w
+for select {
+  x := <-ch {
+    println(x)
+  }
+} {
+  // loop until `ch` is closed
+}
+```
+
+Channels are implemented in the `async.sync` module (`sync.Chan.<T>`), with `sync.Semaphore` and
+`sync.SpinLock`. A program that only uses `spawn` does not import it.
+
+NOTE: The bytecode VM currently does not support threads, so on the VM a channel transfer that has to
+wait for another thread waits forever.
+
 ## What W does not have
 
 To set expectations, some things common in other languages are not in W:
 
 - Multiple return values / tuples
 - `spawn` / `thread` is only OS threads in the C backend, W's VM executes single threaded / synchronously
+  (channel transfers that wait for another thread never finish on the VM!)
 
 ## Appendix: keywords
 
@@ -1727,6 +1850,7 @@ return  if       else     match   for
 break   continue defer    context push_context
 or      none     nil      true    false
 assert  in       pub      spawn
+chan    select
 ```
 
 ## Appendix: operators
@@ -1741,3 +1865,4 @@ assert  in       pub      spawn
 | Pointers    | `&` (address-of) `*` (dereference) |
 | Array / map | `<<` (push) `in` `!in` |
 | Range       | `..` (half-open range, in `for`) |
+| Channel     | `<-` (`ch <- x` push, `<-ch` pop) |

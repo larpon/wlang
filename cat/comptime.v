@@ -2361,6 +2361,13 @@ fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, expr_id ast.ExprId) ! {
 			if left is ast.CompTimeExpr && left.ident == .typeof
 				&& expr.ident in ['name', 'size', 'kind'] {
 				ti := c.comptime_typeof_tinfo(&code_ast, left as ast.CompTimeExpr) or {
+					if !c.typeof_late {
+						if int(expr_id) !in c.typeof_deferred {
+							c.typeof_deferred[int(expr_id)] = true
+							c.facts.stats.comptime.typeof_expr--
+						}
+						return
+					}
 					code_ast.error('(${@FILE_LINE}) ${err.msg()}',
 						pos: expr.pos
 					)
@@ -2486,6 +2493,13 @@ fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, expr_id ast.ExprId) ! {
 				}
 				.typeof {
 					new_val := c.comptime_expr_typeof(mut code_ast, expr) or {
+						if !c.typeof_late {
+							if int(expr_id) !in c.typeof_deferred {
+								c.typeof_deferred[int(expr_id)] = true
+								c.facts.stats.comptime.typeof_expr--
+							}
+							return
+						}
 						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
 							pos: expr.pos
 						)
@@ -3023,7 +3037,7 @@ pub fn stats_expr(code_ast &ast.AST, expr ast.Expr) Stats {
 		ast.EnumValueExpr {
 			s.desugar.enum_value_expr++
 		}
-		ast.ContextExpr, ast.MarkExpr {}
+		ast.ContextExpr, ast.MarkExpr, ast.ChanExpr {}
 	}
 	return s
 }

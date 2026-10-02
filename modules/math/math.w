@@ -8,6 +8,16 @@ $c libm {
 $load './math_f32.w'
 $load './pi.w'
 
+// min returns the minimum of `a` and `b`
+pub fn min(a $T, b $T) $T {
+	return if a < b { a } else { b }
+}
+
+// max returns the maximum of `a` and `b`
+pub fn max(a $T, b $T) $T {
+	return if a > b { a } else { b }
+}
+
 pub fn abs(num f64) f64 {
 	if num < 0 {
 		return -num

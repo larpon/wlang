@@ -1,0 +1,4 @@
+error_select_receive_expected.w:5:3: error: select key: receive expression expected
+{
+    x := y {
+    ~

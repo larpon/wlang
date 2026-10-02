@@ -8,6 +8,30 @@ import w.token
 import w.types
 
 pub fn (mut p Parser) stmt() ast.StmtId {
+	start_pos := p.cur().pos()
+	keep := p.state.keep_prelude
+	p.state.keep_prelude = false
+	mark := p.state.prelude.len
+	stmt_id := p.stmt_no_prelude()
+	if keep || p.state.prelude.len == mark {
+		return stmt_id
+	}
+	mut body := p.state.prelude[mark..].clone()
+	p.state.prelude.trim(mark)
+	stmt := p.ast.stmt(stmt_id)
+	// `select` statement need no value
+	if !(stmt is ast.ExprStmt && p.state.select_values[stmt.expr]) {
+		body << stmt_id
+	}
+	return p.ast.make_stmt(ast.BlockStmt{
+		pos:       start_pos
+		body:      body
+		is_scoped: false
+		scope_id:  p.facts.cur_scope_id()
+	})
+}
+
+fn (mut p Parser) stmt_no_prelude() ast.StmtId {
 	mut tok := p.cur()
 
 	// Attribute `@[<ident>(: <expr>;)]` checks
@@ -62,8 +86,11 @@ pub fn (mut p Parser) stmt() ast.StmtId {
 		.ident {
 			peek_kind := p.peek(1).kind
 
-			// ident := / :: / :<type>= / :<type>:
-			if peek_kind in [.decl_assign, .colon_colon, .colon]! {
+			// `<label>: for ...`
+			if peek_kind == .colon && p.peek(2).kind == .key_for {
+				p.labeled_for_stmt()
+			} else if peek_kind in [.decl_assign, .colon_colon, .colon]! {
+				// ident := / :: / :<type>= / :<type>:
 				p.decl_stmt()
 			} else {
 				p.ast.make_stmt(ast.ExprStmt{
@@ -554,6 +581,9 @@ pub fn (mut p Parser) if_expr(is_expr bool) ast.ExprId {
 		p.next() // consume `:=`
 	}
 	condition := p.expr(.lowest)
+	if unwrap_ident != '' {
+		p.chan_guard_pop(condition)
+	}
 
 	body_stmt := p.block_stmt()
 
@@ -890,7 +920,12 @@ pub fn (mut p Parser) for_stmt() ast.StmtId {
 			p.ignore << .semicolon
 		}
 	}
+	prelude_mark := p.state.prelude.len
+	p.state.keep_prelude = true
 	init := p.stmt()
+	// `for select { ... } { ... }`
+	prelude := p.state.prelude[prelude_mark..].clone()
+	p.state.prelude.trim(prelude_mark)
 	pos = p.cur().pos()
 	p.expect(.semicolon) or {
 		init_stmt := p.ast.stmt(init)
@@ -902,6 +937,9 @@ pub fn (mut p Parser) for_stmt() ast.StmtId {
 					p.ignore << .semicolon
 				}
 				body_stmt := p.block_stmt(is_scoped: false)
+				if prelude.len > 0 {
+					return p.select_for_stmt(start_pos, prelude, init_stmt.expr, body_stmt)
+				}
 				return p.ast.make_stmt(ast.ForStmt{
 					pos:   start_pos
 					cond:  init_stmt.expr
@@ -912,6 +950,11 @@ pub fn (mut p Parser) for_stmt() ast.StmtId {
 		}
 		return p.error_stmt('(${@FILE_LINE}) could not parse for statement *initializer* expression ${err.msg()}',
 			pos: pos
+		)
+	}
+	if prelude.len > 0 {
+		return p.error_stmt('(${@FILE_LINE}) `select` is not supported in the initializer of a `for` loop',
+			pos: start_pos
 		)
 	}
 	cond := p.expr(.lowest)
@@ -952,6 +995,7 @@ pub fn (mut p Parser) break_stmt() ast.StmtId {
 	return p.ast.make_stmt(ast.BreakStmt{
 		pos:      pos
 		scope_id: p.facts.cur_scope_id()
+		label:    p.loop_label(pos)
 	})
 }
 
@@ -969,7 +1013,33 @@ pub fn (mut p Parser) continue_stmt() ast.StmtId {
 	return p.ast.make_stmt(ast.ContinueStmt{
 		pos:      pos
 		scope_id: p.facts.cur_scope_id()
+		label:    p.loop_label(pos)
 	})
+}
+
+// loop_label parses the optional `<label>` of `break <label>` / `continue <label>` (same line as `pos`).
+fn (mut p Parser) loop_label(pos w.Pos) string {
+	tok := p.cur()
+	if tok.kind != .ident || tok.pos().line != pos.line {
+		return ''
+	}
+	p.next()
+	return tok.lexeme
+}
+
+// labeled_for_stmt parses `<label>: for ...`.
+pub fn (mut p Parser) labeled_for_stmt() ast.StmtId {
+	label_tok := p.cur()
+	p.next() // consume `<label>`
+	p.next() // consume `:`
+	for_id := p.for_stmt()
+	for_stmt := p.ast.stmt(for_id)
+	if for_stmt is ast.ForStmt {
+		mut labeled := for_stmt
+		labeled.label = label_tok.lexeme
+		p.ast.set_stmt(for_id, labeled)
+	}
+	return for_id
 }
 
 pub fn (mut p Parser) return_stmt() ast.StmtId {

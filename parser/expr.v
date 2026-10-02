@@ -1146,8 +1146,21 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 			decl_data.ident
 		}
 	}
+	outer_ident := decl_data.ident
 	decl_data.ident = ident
 	p.state.decl_stack << decl_data
+	if is_anonymous {
+		defer(fn) {
+			if p.state.decl_stack.len > 0 {
+				mut top := p.state.decl_stack.pop()
+				top.ident = outer_ident
+				p.state.decl_stack << top
+			}
+		}
+	}
+
+	// `fn f.<$T>(...)`
+	poly_params := if !is_anonymous { p.parse_poly_param_decls() } else { []ast.PolyParamDecl{} }
 
 	if captures.len > w.c_max_closure_captures {
 		return p.error_expr('(${@FILE_LINE}) capture list of "${ident}" is longer than the allowed ${w.c_max_closure_captures}',
@@ -1349,6 +1362,7 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		body:         body
 		return_type:  return_type
 		modify_body:  modify_body
+		poly_params:  poly_params
 	})
 }
 
@@ -1754,6 +1768,10 @@ fn (p &Parser) fixed_array_lookahead_matches(start_idx int) bool {
 		for tok.kind == .amp {
 			tok, idx = p.peek_over(1, idx)
 		}
+	}
+	// `[N]chan T{`
+	for tok.kind == .key_chan {
+		tok, idx = p.peek_over(1, idx)
 	}
 	is_type_token := tok.kind == .ident || tok.kind == .key_fn
 		|| w.is_complex_type_ident(tok.lexeme)
