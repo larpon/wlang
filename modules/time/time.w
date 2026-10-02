@@ -366,6 +366,26 @@ pub fn (t Time) format_rfc3339(a mem.Allocator) string {
 	return string{str: &buf[0], len: u32(24)}.clone(alloc)
 }
 
+// format_ss_micro returns a date string in "YYYY-MM-DD HH:mm:ss.123456" format (24h).
+pub fn (t Time) format_ss_micro(a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	buf := [26]u8{}
+	buf[4] = `-`
+	buf[7] = `-`
+	buf[10] = ` `
+	buf[13] = `:`
+	buf[16] = `:`
+	buf[19] = `.`
+	int_to_byte_array_no_pad(t.year, &buf[0], 4)
+	int_to_byte_array_no_pad(t.month, &buf[5], 2)
+	int_to_byte_array_no_pad(t.day, &buf[8], 2)
+	int_to_byte_array_no_pad(t.hour, &buf[11], 2)
+	int_to_byte_array_no_pad(t.minute, &buf[14], 2)
+	int_to_byte_array_no_pad(t.second, &buf[17], 2)
+	int_to_byte_array_no_pad(t.nanosecond / 1000, &buf[20], 6)
+	return string{str: &buf[0], len: u32(26)}.clone(alloc)
+}
+
 // int_to_byte_array_no_pad writes the last `len` decimal digits of `value` to `out`, zero padded.
 fn int_to_byte_array_no_pad(value int, out &u8, len int) {
 	n := value
