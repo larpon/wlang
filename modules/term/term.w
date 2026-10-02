@@ -221,10 +221,11 @@ pub fn ok_message(s string, a mem.Allocator) string {
 pub fn fail_message(s string, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	padded :: __pad(s, alloc)
-	defer {
+	r :: failed(padded, alloc)
+	if r.str != padded.str {
 		alloc.free(padded.str)
 	}
-	return failed(padded, alloc)
+	return r
 }
 
 // warn_message returns `s` padded and colored bright yellow, or `s` unchanged if colors are off.
