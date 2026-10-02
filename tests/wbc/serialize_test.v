@@ -216,6 +216,9 @@ const wbc_compile_defines = {
 	'examples/sdl/sdl_indexed_sprite.w':             {
 		'auto_quit': '0.2'
 	}
+	'examples/sdl/sdl_crypt.w':                      {
+		'auto_quit': '0.2'
+	}
 }
 
 // These initialize an SDL/OpenGL graphics context one way or another and crashes if run in
