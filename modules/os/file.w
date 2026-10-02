@@ -333,3 +333,12 @@ pub fn write_bytes(path string, bytes []u8, a mem.Allocator) ! {
 	}
 	write_full_buffer(fp, bytes.data, usize(bytes.len), alloc)!
 }
+
+// read_lines reads the file in `path` into an array of lines.
+pub fn read_lines(path string, a mem.Allocator) ![]string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	buf :: read_file(path, alloc)!
+	res :: buf.split_into_lines(alloc)
+	alloc.free(buf.str)
+	return res
+}
