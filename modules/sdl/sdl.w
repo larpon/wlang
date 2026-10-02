@@ -124,6 +124,14 @@ pub init_audio :: u32(1 << 4)
 // SDL_PIXELFORMAT_INDEX8, from `SDL_pixels.h`. One byte per pixel, looked up in the surface palette.
 pub pixelformat_index8 :: u32(0x13000801)
 
+// SDL_PIXELFORMAT_ARGB8888, from `SDL_pixels.h`. One `u32` per pixel, `0xAARRGGBB`.
+pub pixelformat_argb8888 :: u32(0x16362004)
+
+// SDL_TextureAccess, from `SDL_render.h`. A `textureaccess_streaming` texture is updated often.
+pub textureaccess_static :: 0
+pub textureaccess_streaming :: 1
+pub textureaccess_target :: 2
+
 // SDL_ScaleMode, from `SDL_surface.h`. Pixel art wants `scalemode_nearest`; SDL defaults to linear.
 pub scalemode_nearest :: 0
 pub scalemode_linear :: 1
@@ -243,6 +251,18 @@ pub fn get_ticks() u64 {
 	return SDL_GetTicks()
 }
 
+fn SDL_SetWindowRelativeMouseMode(window &SDL_Window, enabled bool) bool $foreign libsdl
+
+pub fn set_window_relative_mouse_mode(window &Window, enabled bool) bool {
+	return SDL_SetWindowRelativeMouseMode(window, enabled)
+}
+
+fn SDL_GetRelativeMouseState(x &f32, y &f32) u32 $foreign libsdl
+
+pub fn get_relative_mouse_state(x &f32, y &f32) u32 {
+	return SDL_GetRelativeMouseState(x, y)
+}
+
 fn SDL_CreateSurfaceFrom(w int, h int, format u32, pixels &void, pitch int) &SDL_Surface $foreign libsdl
 
 pub fn create_surface_from(w int, h int, format u32, pixels &void, pitch int) &Surface {
@@ -271,6 +291,18 @@ fn SDL_CreateTextureFromSurface(ren &SDL_Renderer, surface &SDL_Surface) &SDL_Te
 
 pub fn create_texture_from_surface(ren &Renderer, surface &Surface) &Texture {
 	return SDL_CreateTextureFromSurface(ren, surface)
+}
+
+fn SDL_CreateTexture(ren &SDL_Renderer, format u32, access int, w int, h int) &SDL_Texture $foreign libsdl
+
+pub fn create_texture(ren &Renderer, format u32, access int, w int, h int) &Texture {
+	return SDL_CreateTexture(ren, format, access, w, h)
+}
+
+fn SDL_UpdateTexture(texture &SDL_Texture, rect &SDL_Rect, pixels &void, pitch int) bool $foreign libsdl
+
+pub fn update_texture(texture &Texture, rect &Rect, pixels &void, pitch int) bool {
+	return SDL_UpdateTexture(texture, rect, pixels, pitch)
 }
 
 fn SDL_SetTextureScaleMode(texture &SDL_Texture, mode int) bool $foreign libsdl
@@ -349,6 +381,12 @@ fn SDL_PutAudioStreamData(stream &SDL_AudioStream, buf &void, len int) bool $for
 
 pub fn put_audio_stream_data(stream &AudioStream, buf &void, len int) bool {
 	return SDL_PutAudioStreamData(stream, buf, len)
+}
+
+fn SDL_ClearAudioStream(stream &SDL_AudioStream) bool $foreign libsdl
+
+pub fn clear_audio_stream(stream &AudioStream) bool {
+	return SDL_ClearAudioStream(stream)
 }
 
 fn SDL_GetAudioStreamQueued(stream &SDL_AudioStream) int $foreign libsdl
