@@ -24,7 +24,8 @@ const c_w_c_vs_vm_ignore_file = [
 	// Invalid W, not expected to transpile to C
 	'tests/cmd/wlang/errors/assert_non_bool.w',
 	// Works but prints OS thread ids which differ between each run/backend
-	'examples/introduction/10_threads.w',
+	'examples/introduction/09_threads.w',
+	'examples/introduction/10_comptime.w',
 	// Works but outputs different memory addresses
 	'tests/vm/memory_malloc.w',
 	'tests/vm/memory_malloc_and_free.w',

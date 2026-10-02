@@ -147,7 +147,7 @@ fn main() {
 	// So, `arena.free()` (deferred above) release all of the memory at once!
 	arena_line := 'the answer is ${6 * 7}'@(arena_alloc)
 	println(arena_line)
-	assert arena.offset > 0 // `arena_line` lives in the arena
+	assert arena.offset > 0 // `arena_line` is in the arena
 
 	// All this memory management can be confusing. But once you start using it, it becomes easy and a natural
 	// part of the programing experience. It will rarely be complex - if it becomes complex it is usually a sign that
