@@ -1,4 +1,3 @@
-// Ported from V's `vlib/flag/flag_from_test.v` (the `flag.using` part)
 $import flag
 
 struct Config {

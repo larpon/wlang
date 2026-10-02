@@ -1,5 +1,4 @@
 // Test .v_flag_parser (V flag.FlagParser) parse style
-// Ported from V's `vlib/flag/v_flag_parser_style_flags_test.v` (V `.v` style is W `.w` style)
 $import flag
 
 struct Prefs {

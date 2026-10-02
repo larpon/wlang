@@ -1,5 +1,4 @@
 // Test .go_flag (GO `flag` module) parse style
-// Ported from V's `vlib/flag/go_flag_style_flags_test.v`
 $import flag
 
 struct Prefs {

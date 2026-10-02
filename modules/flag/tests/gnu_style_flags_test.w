@@ -1,5 +1,4 @@
 // Test .long (GNU) parse style
-// Ported from V's `vlib/flag/gnu_style_flags_test.v`
 $import flag
 
 struct Config {

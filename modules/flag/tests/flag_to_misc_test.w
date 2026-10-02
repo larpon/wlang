@@ -1,4 +1,3 @@
-// Ported from V's `vlib/flag/flag_to_misc_test.v` (V `.v` style is W `.w` style)
 $import flag
 
 struct Config {

@@ -1,5 +1,4 @@
 // Test .cmd_exe (CMD.EXE) parse style
-// Ported from V's `vlib/flag/cmd_exe_style_flags_test.v`
 $import flag
 
 struct Config {

@@ -1,4 +1,3 @@
-// Ported from V's `vlib/flag/flag_to_tail_bool_test.v` (V `.v` style is W `.w` style)
 $import flag
 
 struct CliOptions {

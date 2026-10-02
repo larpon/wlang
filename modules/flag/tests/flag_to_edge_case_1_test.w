@@ -1,4 +1,3 @@
-// Ported from V's `vlib/flag/flag_to_edge_case_1_test.v`
 $import flag
 
 pub struct AppImageOptions {

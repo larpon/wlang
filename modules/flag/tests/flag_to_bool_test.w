@@ -1,4 +1,3 @@
-// Ported from V's `vlib/flag/flag_to_bool_test.v`
 $import flag
 
 struct BoolConfig {

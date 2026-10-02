@@ -1,4 +1,3 @@
-// Ported from V's `vlib/flag/flag_to_doc_test.v`
 $import flag
 
 @[xdoc: 'Some config struct'; footer: 'Use ESC to exit'; name: 'an app'; version: '1.2.3']

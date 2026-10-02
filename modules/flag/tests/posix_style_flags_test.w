@@ -1,5 +1,4 @@
 // Test .short (POSIX) parse style
-// Ported from V's `vlib/flag/posix_style_flags_test.v`
 $import flag
 
 struct Config {
