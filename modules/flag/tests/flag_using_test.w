@@ -55,7 +55,3 @@ fn test_using() ! {
 	assert config2.paths[2] == '/path/to/a'
 	assert config2.paths[3] == 'path/to/b'
 }
-
-fn main() {
-	test_using() or { panic(err.msg()) }
-}

@@ -216,10 +216,3 @@ fn test_flag_to_doc_spacing_and_new_lines() ! {
 	)!
 	assert d5 == doc5()
 }
-
-fn main() {
-	test_direct_to_doc() or { panic(err.msg()) }
-	test_attrs() or { panic(err.msg()) }
-	test_attrs_override() or { panic(err.msg()) }
-	test_flag_to_doc_spacing_and_new_lines() or { panic(err.msg()) }
-}

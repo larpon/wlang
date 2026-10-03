@@ -251,10 +251,3 @@ fn test_flag_no_error_messages_when_relaxed() ! {
 	)!
 	assert m4.no_matches == ['--some-test=ouch']
 }
-
-fn main() {
-	test_flags() or { panic(err.msg()) }
-	test_long_flags() or { panic(err.msg()) }
-	test_flag_error_messages() or { panic(err.msg()) }
-	test_flag_no_error_messages_when_relaxed() or { panic(err.msg()) }
-}

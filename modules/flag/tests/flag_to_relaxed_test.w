@@ -42,7 +42,3 @@ fn test_flag_relaxed_mode() ! {
 	assert m4.res.path == 'tail'
 	assert m4.no_matches == ['-flip', '--g', '/path/to', '-ver']
 }
-
-fn main() {
-	test_flag_relaxed_mode() or { panic(err.msg()) }
-}

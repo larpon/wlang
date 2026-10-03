@@ -45,10 +45,3 @@ fn test_int_in_range() ! {
 	assert m.res.tiny == -128
 	assert m.res.amount == 2147483647
 }
-
-fn main() {
-	test_missing_argument()
-	test_empty_argument_is_an_argument() or { panic(err.msg()) }
-	test_int_out_of_range()
-	test_int_in_range() or { panic(err.msg()) }
-}

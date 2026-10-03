@@ -19,7 +19,3 @@ fn test_bool_flags() ! {
 	assert bf.cache == true
 	assert bf.no_stay == true
 }
-
-fn main() {
-	test_bool_flags() or { panic(err.msg()) }
-}

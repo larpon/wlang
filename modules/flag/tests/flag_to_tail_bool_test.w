@@ -78,10 +78,3 @@ fn test_w_style_long_bool() ! {
 	}
 	assert m.res.long == 'val'
 }
-
-fn main() {
-	test_w_style_short_tail_bool() or { panic(err.msg()) }
-	test_w_style_long_tail_bool() or { panic(err.msg()) }
-	test_w_style_short_bool() or { panic(err.msg()) }
-	test_w_style_long_bool() or { panic(err.msg()) }
-}

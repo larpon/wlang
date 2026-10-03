@@ -21,7 +21,3 @@ fn test_edge_case() ! {
 	assert aio.assets.len == 0
 	assert m.no_matches.len == 0
 }
-
-fn main() {
-	test_edge_case() or { panic(err.msg()) }
-}

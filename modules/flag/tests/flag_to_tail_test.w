@@ -58,7 +58,3 @@ fn test_flag_tail() ! {
 	assert m8.res.path == ''
 	assert m8.no_matches.len == 0
 }
-
-fn main() {
-	test_flag_tail() or { panic(err.msg()) }
-}

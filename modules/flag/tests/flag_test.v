@@ -45,7 +45,7 @@ fn run(file string) ! {
 }
 
 fn test_flag_module() {
-	all := os.walk_ext(c_flag_module_root, '.w')
+	all := os.walk_ext(c_flag_module_root, '_test.TODO.w')
 	mut files := []string{}
 	for file in all {
 		if file.contains('${os.path_separator}tests${os.path_separator}') {

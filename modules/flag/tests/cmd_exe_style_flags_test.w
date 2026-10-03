@@ -70,9 +70,3 @@ fn test_cmd_exe_with_tail() ! {
 	assert config.b
 	assert config.u == '"xyz"'
 }
-
-fn main() {
-	test_cmd_exe() or { panic(err.msg()) }
-	test_cmd_exe_mixed() or { panic(err.msg()) }
-	test_cmd_exe_with_tail() or { panic(err.msg()) }
-}
