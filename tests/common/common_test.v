@@ -43,7 +43,8 @@ fn run(file string) ! {
 }
 
 fn test_vm() {
-	files := os.walk_ext(c_tests_root_path, '.w')
+	// NOTE: `_test.w` files run with `wlang test`
+	files := os.walk_ext(c_tests_root_path, '.w').filter(!it.ends_with('_test.w'))
 	assert files.len > 0
 
 	// NOTE: each file runs in its own child process so the OS reclaims its memory at exit

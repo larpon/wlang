@@ -45,7 +45,7 @@ fn c_skip(rel string) bool {
 	// W's VM support the syntax but executes synchronously. See `tests/c/c_test.v`
 	// TODO: some SDL examples run and then exit automatically
 	return base.starts_with('error_') || rel.starts_with('tests/c/') || rel.contains('sdl')
-		|| rel.contains('infinite')
+		|| rel.contains('infinite') || base.ends_with('_test.w')
 }
 
 struct FileJob {
