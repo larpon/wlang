@@ -929,11 +929,11 @@ pub fn temp_dir(a mem.Allocator) string {
 }
 
 // w_tmp_dir returns a folder that is writable to W programs, *and* specific to the OS user.
-// It can be overridden by setting the env variable `WTMP`, and is created if it does not exist.
+// It can be overridden by setting the env variable `W_TMP`, and is created if it does not exist.
 // (W's equivalent of V's `vtmp_dir`.)
 pub fn w_tmp_dir(a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
-	wtmp :: getenv('WTMP', alloc) or { '' }
+	wtmp :: getenv('W_TMP', alloc) or { '' }
 	if wtmp.len > 0 {
 		__create_folder_when_it_does_not_exist(wtmp, alloc)
 		return wtmp
@@ -941,7 +941,7 @@ pub fn w_tmp_dir(a mem.Allocator) string {
 	uid :: getuid()
 	tmp :: join_path_single(temp_dir(alloc), 'w_${uid}', alloc)
 	__create_folder_when_it_does_not_exist(tmp, alloc)
-	setenv('WTMP', tmp, true)
+	setenv('W_TMP', tmp, true)
 	return tmp
 }
 
