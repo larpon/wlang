@@ -6,7 +6,7 @@ fn pick(f [3]int, i int) int {
 	return f[i] or { -1 }
 }
 
-fn main() {
+fn test_array_index_or_block() {
 	a := [1, 2, 3]
 	assert a[1] or { 42 } == 2
 	assert a[5] or { 42 } == 42

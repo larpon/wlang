@@ -17,7 +17,7 @@ fn first(q [4]u8) u8 {
 	return q[0]
 }
 
-fn main() {
+fn test_array_literal_for_fixed_array() {
 	q := Quad{
 		octets: [127, 0, 0, 1]
 		name:   'ip'

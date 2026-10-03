@@ -1,4 +1,4 @@
-fn main() {
+fn test_array_nested_index_assign() {
 	m := [[1, 2], [3, 4]]
 	m[0][1] = 99
 	m[1][0] = 77

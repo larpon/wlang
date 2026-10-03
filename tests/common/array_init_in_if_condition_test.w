@@ -2,7 +2,7 @@ struct Bag {
 	items []int
 }
 
-fn main() {
+fn test_array_init_in_if_condition() {
 	n := 2
 	if [1, 2].len == n {
 		println('cond')

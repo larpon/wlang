@@ -13,7 +13,7 @@ fn poke_a(arr []Aa) {
 	}
 }
 
-fn main() {
+fn test_arrays_with_different_struct_types_used() {
 	a := []Aa{}
 	for i := 0; i < 200; i++ {
 		a << Aa{}

@@ -5,7 +5,7 @@ fn g() int {
 	return 2
 }
 
-fn main() {
+fn test_array_init_in_else_if_prelude() {
 	if 1 == 1 {
 		println('first')
 	} else if [1, 2].len == g() {

@@ -1,4 +1,4 @@
-fn main() {
+fn test_array_elem_wider_than_pushed_value() {
 	xs := []i64{}
 	xs << 9
 	xs[0] = 5

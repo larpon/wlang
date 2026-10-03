@@ -1,4 +1,4 @@
-fn main() {
+fn test_array_init_primitives() {
 	a := []int{cap: 100, len: 10, init: 42}
 	assert a.len == 10
 	assert a.cap == 100

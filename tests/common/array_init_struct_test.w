@@ -3,7 +3,7 @@ struct Point {
 	y int
 }
 
-fn main() {
+fn test_array_init_struct() {
 	a := []Point{len: 3, init: Point{x: 1, y: 2}}
 	assert a.len == 3
 	assert a[0].x == 1

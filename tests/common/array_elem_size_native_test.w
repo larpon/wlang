@@ -3,7 +3,7 @@ struct Pair {
 	b i32
 }
 
-fn main() {
+fn test_array_elem_size_native() {
 	ints := [1, 2, 3]
 	assert ints.elem_size == $sizeof(int)
 
