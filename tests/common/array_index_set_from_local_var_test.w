@@ -9,7 +9,7 @@ fn modify(a []Pt) {
 	a[0] = p
 }
 
-fn main() {
+fn test_array_index_set_from_local_var() {
 	a := [Pt{x: 1, y: 2}, Pt{x: 3, y: 4}]
 	modify(a)
 	assert a[0].x == 99

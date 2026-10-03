@@ -12,7 +12,7 @@ enum Ek {
 	bb
 }
 
-fn main() {
+fn test_array_of_refs_str_method() {
 	nils := []&int{len: 2}
 	assert nils.str() == '[nil, nil]'
 	fixed_nils := [2]&int{}

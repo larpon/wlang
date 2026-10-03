@@ -1,4 +1,4 @@
-fn main() {
+fn test_array_init_infer_cast_valid() {
 	first_states_type := [u8(200), 80, 255]
 	assert first_states_type[0] == 200
 	assert first_states_type[2] == 255

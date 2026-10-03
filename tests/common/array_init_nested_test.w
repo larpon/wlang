@@ -1,4 +1,4 @@
-fn main() {
+fn test_array_init_nested() {
 	a := [][]int{len: 2, init: [9, 8, 7]}
 	assert a.len == 2
 	assert a[0].len == 3

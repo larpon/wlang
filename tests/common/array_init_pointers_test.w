@@ -2,7 +2,7 @@ struct Node {
 	v int
 }
 
-fn main() {
+fn test_array_init_pointers() {
 	p := &Node{v: 42}
 	a := []&Node{len: 2, init: p}
 	assert a.len == 2

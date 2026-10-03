@@ -1,4 +1,4 @@
-fn main() {
+fn test_array_literal_element_width() {
 	a := [u64(1), 2, 3]
 	assert a[0] == u64(1)
 	assert a[1] == u64(2)

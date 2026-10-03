@@ -26,7 +26,7 @@ fn take(xs []int) int {
 	return xs.len
 }
 
-fn main() {
+fn test_array_init_in_if_expression() {
 	x := pick(true)
 	assert x.len == 3
 	assert x[2] == 3

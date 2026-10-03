@@ -3,7 +3,7 @@ struct Point {
 	y int
 }
 
-fn main() {
+fn test_array_of_structs_on_heap() {
 	p1 :: &Point{x: 1, y: 2}
 	p2 :: &Point{x: 3, y: 4}
 

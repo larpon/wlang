@@ -7,7 +7,7 @@ struct Vec2 {
 
 alias Position = Vec2
 
-fn main() {
+fn test_array_init_alias() {
 	a := []MyInt{len: 3, init: 5}
 	assert a.len == 3
 	assert a[0] == 5

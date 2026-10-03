@@ -1,4 +1,4 @@
-fn main() {
+fn test_array_literal_in_string_interpolation() {
 	assert '${[1, 2, 3]}'@temp == '[1, 2, 3]'
 	s := '${[4, 5]} and ${[6]}'
 	assert s == '[4, 5] and [6]'

@@ -1,4 +1,4 @@
-fn main() {
+fn test_array_index_push() {
 	m := [[1, 2], [3, 4]]
 	m[0] << 99
 	assert m[0].len == 3

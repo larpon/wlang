@@ -28,7 +28,7 @@ fn ret_pop_item(a []Item) Item {
 	return a.pop()
 }
 
-fn main() {
+fn test_array_pop_as_value() {
 	a := []int{cap: 8}
 	a << 7
 	x := a.pop()

@@ -3,7 +3,7 @@ struct Point {
 	y int
 }
 
-fn main() {
+fn test_array_of_structs() {
 	a := [Point{x: 1, y: 2}, Point{x: 3, y: 4}]
 	assert a.len == 2
 
