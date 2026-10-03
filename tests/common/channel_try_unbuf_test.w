@@ -11,7 +11,3 @@ fn test_channel_try_unbuffered() {
 	for ch.try_pop(&obj) == .success {}
 	assert obj == -17
 }
-
-fn main() {
-	test_channel_try_unbuffered()
-}

@@ -2,7 +2,7 @@ struct SizeField {
 	n int
 }
 
-fn main() {
+fn test_comptime_expr_nested_in_exprs() {
 	h := SizeField{n: $sizeof(int)}
 	assert h.n == 4
 

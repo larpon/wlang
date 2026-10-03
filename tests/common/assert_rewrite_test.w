@@ -15,7 +15,7 @@ fn next() int {
 	return calls
 }
 
-fn main() {
+fn test_assert_rewrite() {
 	assert true
 	assert 5 != 6
 	assert 5 == 5

@@ -4,7 +4,7 @@ fn positive(n int) bool {
 	return n > 0
 }
 
-fn main() {
+fn test_assert_with_message() {
 	x := 1
 	assert x == 1, 'x must be 1'
 	assert x == 1 // no message

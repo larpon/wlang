@@ -1,4 +1,4 @@
-fn main() {
+fn test_cast_expr_str_method() {
 	n :: 65
 	assert int(n).str() == '65'
 	assert int(-2020).str() == '-2020'

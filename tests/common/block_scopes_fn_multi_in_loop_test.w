@@ -1,4 +1,4 @@
-fn main() {
+fn test_block_scopes_fn_multi_in_loop() {
 	for i := 10; i > 0; i-- {
 		a := 1
 		{
