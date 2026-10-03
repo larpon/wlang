@@ -138,6 +138,7 @@ pub fn run(cmd string, retry int, a mem.Allocator) JobResult {
 	for r.tries <= retry {
 		r.tries++
 		sw := time.new_stopwatch()
+		// eprintln('running: "${cmd}"'@temp) // keep in dual implementation phase
 		res := os.execute(cmd, a)
 		r.ms = f64(sw.elapsed().microseconds()) / 1000.0
 		r.ok = res.exit_code == 0
