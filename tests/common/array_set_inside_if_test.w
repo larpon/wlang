@@ -4,7 +4,7 @@ fn upd(a []int, idx int, v int) {
 	}
 }
 
-fn main() {
+fn test_array_set_inside_if() {
 	a := [1, 2, 3]
 	if true {
 		a[0] = 99

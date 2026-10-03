@@ -1,4 +1,4 @@
-fn main() {
+fn test_array_push_rune_cast() {
 	out := []rune{}
 	cp := u32(104)
 	out << rune(cp)
