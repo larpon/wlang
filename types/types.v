@@ -816,6 +816,11 @@ pub mut:
 	refs   u8
 }
 
+// is_builtin_string returns `true` if `id` is the builtin `string` struct.
+pub fn (t Type) is_builtin_string() bool {
+	return t is Struct && t.ident == 'string' && t.scope_id == 'global' && t.refs == 0
+}
+
 pub fn (s Struct) get_field_type(ident string) Type {
 	for field in s.fields {
 		if field.ident == ident {
