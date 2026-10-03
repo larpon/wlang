@@ -70,7 +70,7 @@ struct Options {
 
 fn args_with_wflags() []string {
 	args := arguments()
-	wflags := os.getenv('WFLAGS').fields()
+	wflags := os.getenv('W_FLAGS').fields()
 	if wflags.len == 0 {
 		return args
 	}

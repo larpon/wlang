@@ -262,30 +262,30 @@ fn test_wflags_env() {
 	probe := r'fn main() { $if @d.wf_probe { println("yes") } $else { println("no") } println(@d.mode) }'
 
 	mut errs := []string{}
-	// `WFLAGS` tokens parse like CLI flags. E.g. sets the define and a key=value
-	r1 := os.execute('WFLAGS="-d wf_probe -d mode=5" "${w_bin}" -e \'${probe}\'')
+	// `W_FLAGS` tokens parse like CLI flags. E.g. sets the define and a key=value
+	r1 := os.execute('W_FLAGS="-d wf_probe -d mode=5" "${w_bin}" -e \'${probe}\'')
 	if r1.output != 'yes\n5\n' {
-		errs << 'WFLAGS define+value: got `${r1.output.trim_space()}` (exit ${r1.exit_code})'
+		errs << 'W_FLAGS define+value: got `${r1.output.trim_space()}` (exit ${r1.exit_code})'
 	}
-	// Explicit CLI `-d` overrides a `WFLAGS` define
-	r2 := os.execute('WFLAGS="-d mode=5" "${w_bin}" -d mode=9 -e \'${probe}\'')
+	// Explicit CLI `-d` overrides a `W_FLAGS` define
+	r2 := os.execute('W_FLAGS="-d mode=5" "${w_bin}" -d mode=9 -e \'${probe}\'')
 	if r2.output != 'no\n9\n' {
-		errs << 'CLI overrides WFLAGS: got `${r2.output.trim_space()}` (exit ${r2.exit_code})'
+		errs << 'CLI overrides W_FLAGS: got `${r2.output.trim_space()}` (exit ${r2.exit_code})'
 	}
-	// Empty `WFLAGS` behaves like no flag
+	// Empty `W_FLAGS` behaves like no flag
 	neutral_probe := r'fn main() { $if @d.wf_probe { println("yes") } $else { println("no") } }'
-	r3 := os.execute('WFLAGS="" "${w_bin}" -e \'${neutral_probe}\'')
+	r3 := os.execute('W_FLAGS="" "${w_bin}" -e \'${neutral_probe}\'')
 	if r3.output != 'no\n' {
-		errs << 'empty WFLAGS: got `${r3.output.trim_space()}` (exit ${r3.exit_code})'
+		errs << 'empty W_FLAGS: got `${r3.output.trim_space()}` (exit ${r3.exit_code})'
 	}
 
 	if errs.len > 0 {
 		for e in errs {
 			eprintln('[ERROR] ${e}')
 		}
-		assert false, '${errs.len} WFLAGS test(s) failed'
+		assert false, '${errs.len} W_FLAGS test(s) failed'
 	}
-	eprintln('[OK] WFLAGS env var')
+	eprintln('[OK] W_FLAGS env var')
 }
 
 struct DefineOutputCase {

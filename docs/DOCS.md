@@ -1423,10 +1423,10 @@ cmd/wlang -d level=3 run file.w        # @d.level is "3"
 
 Read them with `@d.debug`, `@d.level`, and so on.
 
-You can also set flags through the `WFLAGS` environment variable:
+You can also set flags through the `W_FLAGS` environment variable:
 
 ```bash
-WFLAGS="-d debug" cmd/wlang run file.w
+W_FLAGS="-d debug" cmd/wlang run file.w
 ```
 
 ### Production builds
