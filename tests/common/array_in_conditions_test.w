@@ -1,6 +1,6 @@
 c_vowels :[5]u8: [`a`, `e`, `i`, `o`, `u`]
 
-fn main() {
+fn test_array_in_conditions() {
 	if 2 in [1, 2, 3] {
 		assert true
 	} else {

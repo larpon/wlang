@@ -5,7 +5,7 @@ enum Kind {
 	number
 }
 
-fn main() {
+fn test_array_in_enum() {
 	k := Kind.at
 	assert k in [Kind.dollar, .at]
 	assert k in [.dollar, .at]

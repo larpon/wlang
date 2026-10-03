@@ -3,7 +3,7 @@ struct ArrAndMapFields {
 	m   #[string]int
 }
 
-fn main() {
+fn test_array_decl_from_struct_field() {
 	h := ArrAndMapFields{arr: []int{cap: 4}, m: #[string]int{}}
 	h.arr << 1
 	h.arr << 2

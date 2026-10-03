@@ -9,7 +9,7 @@ enum Bb {
 	zz
 }
 
-fn main() {
+fn test_array_init_enum_shorthand() {
 	arr := [3]Aa{.xx, .yy, .ww}
 	assert arr[0] == Aa.xx
 	assert arr[1] == Aa.yy

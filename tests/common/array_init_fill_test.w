@@ -3,7 +3,7 @@ struct Pt {
 	y int
 }
 
-fn main() {
+fn test_array_init_fill() {
 	for n in [1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 33, 1000] {
 		a := []u8{len: n, init: 200}
 		assert a.len == n
