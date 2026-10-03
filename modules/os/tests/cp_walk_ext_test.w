@@ -1,10 +1,19 @@
 $import os
 
-fn test_root() string {
+fn tmp_root() string {
 	return os.join_path_single(os.temp_dir(), 'w_os_cp_walk_ext_test_${os.getpid()}')
 }
 
-fn test_cp(root string) ! {
+fn testsuite_begin() {
+	os.mkdir_all(tmp_root()) or { panic(err.msg()) }
+}
+
+fn testsuite_end() {
+	os.rmdir_all(tmp_root()) or { panic(err.msg()) }
+}
+
+fn test_cp() ! {
+	root := tmp_root()
 	old_file_name := os.join_path_single(root, 'cp_example.txt')
 	new_file_name := os.join_path_single(root, 'cp_new_example.txt')
 	os.write_file(old_file_name, 'Test data 1 2 3, W is awesome #$%^[]!~⭐')!
@@ -20,7 +29,8 @@ fn test_cp(root string) ! {
 	os.rm(new_file_name)!
 }
 
-fn test_cp_to_folder(root string) ! {
+fn test_cp_to_folder() ! {
+	root := tmp_root()
 	file_name := os.join_path_single(root, 'cp_to_folder_example.txt')
 	folder := os.join_path_single(root, 'test_cp_to_folder')
 	os.mkdir(folder)!
@@ -35,7 +45,8 @@ fn test_cp_to_folder(root string) ! {
 	os.rmdir(folder)!
 }
 
-fn test_walk_ext(root string) ! {
+fn test_walk_ext() ! {
+	root := tmp_root()
 	base := os.join_path_single(root, 'myfolder')
 	for dir in ['a1/a2/a3', 'f1/f2/f3', '.hidden'] {
 		os.mkdir_all(os.join_path_single(base, dir))!
@@ -75,14 +86,4 @@ fn test_quoted_path() {
 	} $else {
 		assert os.quoted_path('a b') == "'a b'"
 	}
-}
-
-fn main() {
-	root := test_root()
-	os.mkdir_all(root) or { panic(err.msg()) }
-	test_cp(root) or { panic(err.msg()) }
-	test_cp_to_folder(root) or { panic(err.msg()) }
-	test_walk_ext(root) or { panic(err.msg()) }
-	os.rmdir_all(root) or { panic(err.msg()) }
-	test_quoted_path()
 }
