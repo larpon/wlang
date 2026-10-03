@@ -5,7 +5,36 @@ struct Pt {
 	y int
 }
 
-fn main() {
+fn test_array_ensure_cap() {
+	a := []int{}
+	a << 1
+	a << 2
+	before :: a.cap
+	assert before >= 2
+
+	a.ensure_cap(64)
+	grown :: a.cap
+	assert grown >= 64
+	assert a.len == 2
+	assert a[0] == 1
+	assert a[1] == 2
+
+	a.ensure_cap(4)
+	assert a.cap == grown
+	assert a.len == 2
+
+	i := a.len
+	for i < grown {
+		a << i
+		i = i + 1
+	}
+	assert a.len == grown
+	assert a.cap == grown
+	assert a[2] == 2
+	assert a[grown - 1] == grown - 1
+}
+
+fn test_array_clone() {
 	al := mem.default_allocator()
 
 	src := []u8{len: 4, @allocator: al}
@@ -53,5 +82,26 @@ fn main() {
 	ints.free()
 	src.free()
 	empty.free()
-	println('ok')
+}
+
+fn test_map_clone() {
+	a := #{'x': 1, 'y': 2}
+	a.delete('y')
+	b := a.clone()
+	b['z'] = 3
+	a['x'] = 10
+	assert a.len == 1
+	assert b.len == 2
+	assert a['x'] == 10
+	assert b['x'] == 1
+	assert 'y' !in b
+	assert b['z'] == 3
+	c := #[int]string{}
+	for i in 0..100 {
+		c[i] = 'v${i}'
+	}
+	d := c.clone()
+	c.clear()
+	assert d.len == 100
+	assert d[42] == 'v42'
 }
