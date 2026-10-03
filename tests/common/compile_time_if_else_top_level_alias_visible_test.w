@@ -6,7 +6,7 @@ $if @os.linux {
 	alias MyInt = i64
 }
 
-fn main() {
+fn test_compile_time_if_else_top_level_alias_visible() {
 	x :: MyInt(42)
 	println(x)
 	assert x == 42

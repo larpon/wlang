@@ -16,7 +16,7 @@ fn take(name string, o Opts) int {
 	return o.sized()
 }
 
-fn main() {
+fn test_attribute_params_ref_receiver() {
 	assert take('a', size: 4) == 8
 	assert take('b', size: 100) == 100
 	assert take('c') == 64

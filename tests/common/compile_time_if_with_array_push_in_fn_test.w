@@ -21,7 +21,7 @@ fn fill_ints(nums []int) {
 	nums << 42
 }
 
-fn main() {
+fn test_compile_time_if_with_array_push_in_fn() {
 	pts := []P3{}
 	fill(pts)
 	assert pts.len == 2

@@ -15,7 +15,3 @@ fn test_channel_try_buffered() {
 	obj = <-ch
 	assert obj == 17
 }
-
-fn main() {
-	test_channel_try_buffered()
-}

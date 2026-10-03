@@ -1,4 +1,4 @@
-fn main() {
+fn test_builtin_string_method_compares_receiver() {
 	x := 'tr'
 	y := '${x}ue'
 	assert y.bool()

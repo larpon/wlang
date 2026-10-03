@@ -1,4 +1,4 @@
-// Script-mode form of `compile_time_if_else_top_level_alias_visible.w`.
+// Script-mode form of `compile_time_if_else_top_level_alias_visible_test.w`.
 $if @os.linux {
 	alias MyInt = int
 } $else {

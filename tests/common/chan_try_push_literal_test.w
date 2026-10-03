@@ -3,7 +3,3 @@ fn test_chan_try_push_literal() {
 	foo.try_push('some string')
 	assert true
 }
-
-fn main() {
-	test_chan_try_push_literal()
-}

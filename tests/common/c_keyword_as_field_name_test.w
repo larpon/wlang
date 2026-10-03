@@ -4,7 +4,7 @@ struct Flags {
 	volatile f64 = 1.5
 }
 
-fn main() {
+fn test_c_keyword_as_field_name() {
 	f := Flags{signed: true, register: 7}
 	assert f.signed == true
 	assert f.register == 7

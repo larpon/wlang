@@ -19,7 +19,7 @@ fn add(a f64, b f64) string {
 	return 'a+b ${a + b}'
 }
 
-fn main() {
+fn test_compile_time_if_stmt_call_fn_with_main_2() {
 	c :: add(40, 2)
 	println(c)
 	assert c == 'loaded'
