@@ -172,7 +172,7 @@ fn (mut rtt RtTypeTable) build(t types.Type, key string) RtType {
 			return rtt.build(looked_up, key)
 		}
 	}
-	if base.is_builtin_string_type() {
+	if base.is_builtin_string() {
 		return rtt.build(types.Type(types.String{}), key)
 	}
 	return match base {
@@ -423,7 +423,7 @@ fn (rtt &RtTypeTable) key(t types.Type) string {
 	if base.refs() > 0 {
 		return rtt.key(base)
 	}
-	if base.is_builtin_string_type() {
+	if base.is_builtin_string() {
 		return w.c_builtin_string_ident
 	}
 	return match base {

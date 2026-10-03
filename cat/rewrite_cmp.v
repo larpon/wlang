@@ -227,7 +227,7 @@ fn (mut c Cat) rewrite_cmp_infix(mut code_ast ast.AST, expr_id ast.ExprId, expr 
 		// pointers compare by address
 		return
 	}
-	if resolved.is_builtin_string_type() {
+	if resolved.is_builtin_string() {
 		return
 	}
 	op := expr.operator.lexeme

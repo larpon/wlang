@@ -46,9 +46,8 @@ pub fn (t Type) ref_to() ?Type {
 	return t.with_refs(refs + 1)
 }
 
-// is_builtin_string_type returns `true` if `t` is the declaration of the builtin `string`.
-// TODO: rename to is_builtin_string
-pub fn (t Type) is_builtin_string_type() bool {
+// is_builtin_string returns `true` if `t` is the declaration of the builtin `string`.
+pub fn (t Type) is_builtin_string() bool {
 	if t is Struct {
 		return t.ident == w.c_builtin_string_ident
 	}

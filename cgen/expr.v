@@ -175,7 +175,7 @@ fn (mut g Gen) gen_infix(e ast.InfixExpr) string {
 	lt := g.infer(e.left)
 	rt := g.infer(e.right)
 	l_str := !lt.is_ref()
-		&& (lt.unwrap_alias() is types.String || lt.unwrap_alias().is_builtin_string_type())
+		&& (lt.unwrap_alias() is types.String || lt.unwrap_alias().is_builtin_string())
 	r_str := !rt.is_ref() && rt.unwrap_alias() is types.String
 	if l_str {
 		if cmp := str_cmp_c(op, left, right) {
