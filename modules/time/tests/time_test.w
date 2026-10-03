@@ -45,10 +45,3 @@ fn test_now() {
 	assert n.month >= 1 && n.month <= 12
 	assert n.format_rfc3339().len == 24
 }
-
-fn main() {
-	test_unix_nanosecond()
-	test_unix_epoch_and_before()
-	test_format_rfc3339()
-	test_now()
-}
