@@ -152,12 +152,12 @@ fn __env_eq(key string, val string) bool {
 }
 
 // supports_escape_sequences returns `true` if escape sequences (colors) are allowed on `fd`.
-// `WCOLORS=always`/`never` forces the result; `TERM=dumb` disables it.
+// `W_COLORS=always`/`never` forces the result; `TERM=dumb` disables it.
 pub fn supports_escape_sequences(fd int) bool {
-	if __env_eq('WCOLORS', 'always') {
+	if __env_eq('W_COLORS', 'always') {
 		return true
 	}
-	if __env_eq('WCOLORS', 'never') {
+	if __env_eq('W_COLORS', 'never') {
 		return false
 	}
 	if __env_eq('TERM', 'dumb') {
