@@ -3,7 +3,7 @@ struct Pt {
 	y int
 }
 
-fn main() {
+fn test_map_of_structs_equality() {
 	a := #{'k': Pt{x: 1, y: 2}}
 	b := #{'k': Pt{x: 1, y: 2}}
 	c := #{'k': Pt{x: 9, y: 2}}

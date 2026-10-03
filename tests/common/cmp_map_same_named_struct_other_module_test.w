@@ -5,7 +5,7 @@ struct Pt {
 	flag bool
 }
 
-fn main() {
+fn test_map_of_same_named_struct_from_other_module() {
 	keep := polycmpmod.Pt{x: 1, y: 2}
 	assert keep.x == 1
 	a := #{'k': Pt{name: 'm', flag: false}}
