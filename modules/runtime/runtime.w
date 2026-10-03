@@ -18,8 +18,8 @@ $if @os.linux {
 }
 
 // TODO: move to `w` module
-// nr_jobs returns the same as `nr_cpus`, but influenced by the env variable `WJOBS`.
-// If the environment variable `WJOBS` is set, and has a value > 0,
+// nr_jobs returns the same as `nr_cpus`, but influenced by the env variable `W_JOBS`.
+// If the environment variable `W_JOBS` is set, and has a value > 0,
 // then `nr_jobs` will return that number instead.
 // This is useful for runtime tweaking of e.g. threaded or concurrent code.
 pub fn nr_jobs() int {
@@ -28,8 +28,8 @@ pub fn nr_jobs() int {
 		return 1
 	}
 	cpus := nr_cpus() - 1
-	// allow for overrides, for example using `WJOBS=32 ./w test .`
-	wjobs_env :: os.getenv('WJOBS', mem.default_allocator()) or { '' }
+	// allow for overrides, for example using `W_JOBS=32 ./w test .`
+	wjobs_env :: os.getenv('W_JOBS', mem.default_allocator()) or { '' }
 	wjobs :: wjobs_env.int()
 	if wjobs_env.len > 0 {
 		mem.default_allocator().free(wjobs_env.str)
