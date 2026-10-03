@@ -1,4 +1,4 @@
-// `$load`ed by `method_call_on_loaded_local_named_like_module.w`, which imports `fieldconstmod`
+// `$load`ed by `method_call_on_loaded_local_named_like_module_test.w`, which imports `fieldconstmod`
 struct Pool {
 	items []int
 }
