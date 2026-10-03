@@ -21,7 +21,3 @@ fn test_width() {
 	assert east_asian.display_width('☆', 2) == 2
 	assert east_asian.display_width('🐈👽📛', 1) == 6
 }
-
-fn main() {
-	test_width()
-}
