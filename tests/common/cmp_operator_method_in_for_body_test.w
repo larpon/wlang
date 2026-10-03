@@ -22,7 +22,7 @@ fn (x Num) split() Pair {
 	}
 }
 
-fn main() {
+fn test_operator_method_in_for_body() {
 	nums := [
 		Num{v: 4},
 		Num{v: 7},

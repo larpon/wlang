@@ -17,7 +17,7 @@ struct Nest {
 	p    &int
 }
 
-fn main() {
+fn test_nested_struct_equality() {
 	x := 5
 	y := 5
 	n1 := Nest{deep: Deep{s: 'hi', f: 1.5, g: Grade.high}, n: 3, p: &x}

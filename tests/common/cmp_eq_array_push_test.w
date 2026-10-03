@@ -2,7 +2,7 @@ struct Pv {
 	x int
 }
 
-fn main() {
+fn test_pushed_array_equality() {
 	a := []int{}
 	b := []int{}
 	a << 1

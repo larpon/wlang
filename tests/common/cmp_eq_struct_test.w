@@ -5,7 +5,7 @@ struct Point {
 	y int
 }
 
-fn main() {
+fn test_struct_equality() {
 	p1 := Point{x: 1, y: 2}
 	p2 := Point{x: 1, y: 2}
 	p3 := Point{x: 1, y: 3}

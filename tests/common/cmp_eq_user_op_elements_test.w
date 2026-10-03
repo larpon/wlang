@@ -20,7 +20,7 @@ fn (a &Un) == (b &Un) bool {
 	return a.i == b.i
 }
 
-fn main() {
+fn test_user_operator_on_elements() {
 	x := [Od{v: 2}]
 	y := [Od{v: 4}]
 	assert x == y

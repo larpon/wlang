@@ -7,7 +7,7 @@ struct ItemsAndTags {
 	tags  #[string]int
 }
 
-fn main() {
+fn test_map_equality() {
 	m1 := #[string]int{}
 	m1['a'] = 1
 	m1['b'] = 2

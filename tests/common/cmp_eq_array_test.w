@@ -2,7 +2,7 @@ struct Pt2 {
 	x int
 }
 
-fn main() {
+fn test_array_equality() {
 	a1 := [1, 2, 3]
 	a2 := [1, 2, 3]
 	a3 := [3, 2, 1]

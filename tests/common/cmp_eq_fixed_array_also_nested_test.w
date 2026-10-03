@@ -16,7 +16,7 @@ enum Color {
 	blue
 }
 
-fn main() {
+fn test_nested_fixed_array_equality() {
 	a := [2]int{}
 	b := [2]int{}
 	assert a == b

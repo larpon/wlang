@@ -10,7 +10,7 @@ fn pick(t Tag) string {
 	}
 }
 
-fn main() {
+fn test_struct_match_branches() {
 	assert pick(Tag{id: 1}) == 'one'
 	assert pick(Tag{id: 2}) == 'two'
 	assert pick(Tag{id: 7}) == 'many'
