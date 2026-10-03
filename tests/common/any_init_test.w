@@ -12,7 +12,7 @@ fn describe(v any) string {
 	}
 }
 
-fn main() {
+fn test_any_init() {
 	x := 42
 	iv := any{type: $typeof(int), data: &x}
 	assert iv.type.size == 4

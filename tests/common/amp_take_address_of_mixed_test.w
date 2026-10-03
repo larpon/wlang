@@ -17,7 +17,7 @@ fn bump(p &int) {
 	*p = *p + 1
 }
 
-fn main() {
+fn test_amp_take_address_of_mixed() {
 	n := Node{v: 1, inner: Inner{v: 10}, fixed: [3]int{}}
 	bump(&n.v)
 	bump(&n.inner.v)

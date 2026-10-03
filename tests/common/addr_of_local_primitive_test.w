@@ -6,7 +6,7 @@ fn set(p &int, v int) {
 	*p = v
 }
 
-fn main() {
+fn test_addr_of_local_primitive() {
 	b := 2
 	p := &b
 	b = 99

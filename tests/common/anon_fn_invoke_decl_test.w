@@ -3,7 +3,7 @@ struct Pt {
 	y int
 }
 
-fn main() {
+fn test_anon_fn_invoke_decl() {
 	println(fn() int {
 		return 7
 	}())
