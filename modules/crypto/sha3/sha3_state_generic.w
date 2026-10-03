@@ -88,7 +88,7 @@ fn (s &State) xor_bytes(byte_array []u8, rate int) {
 }
 
 // iota_round_constants are precomputed xor masks for the iota function
-// NOTE: declared before `kaccak_p_1600_24`, a program `$load`ing this file needs its globals first (`crypto_sha3_state.w`)
+// NOTE: declared before `kaccak_p_1600_24`, a program `$load`ing this file needs its globals first (`tests/state_test.w`)
 iota_round_constants :: [
 	u64(0x0000000000000001),
 	0x0000000000008082,
