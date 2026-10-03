@@ -1,6 +1,10 @@
 $import mem
 
-fn main() {
+$test {
+	compare: false // prints memory addresses
+}
+
+fn test_memory_malloc_and_free_in_main() {
 	heap_mem :&void= nil
 	println('1 heap_mem:')
 	println(heap_mem) // nil

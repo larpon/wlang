@@ -1,4 +1,8 @@
 // TODO: only a single element is exercised. TCC has some weird segfaults when handling these, it seems `gcc` has not.
+$test {
+	os: linux
+}
+
 libc :: $system_library 'libc'
 $c libc {
 	#include <time.h>
@@ -8,7 +12,7 @@ fn tzset() $foreign libc
 
 tzname :[2]&char: $foreign libc
 
-fn main() {
+fn test_ffi_libc_var_fixed_array_tzname_linux() {
 	tzset()
 
 	assert tzname.len == 2
