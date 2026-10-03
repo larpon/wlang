@@ -8,7 +8,3 @@ fn test_struct_readline() {
 	r.disable_raw_mode()
 	assert !r.is_raw
 }
-
-fn main() {
-	test_struct_readline()
-}
