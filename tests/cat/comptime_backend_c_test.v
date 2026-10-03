@@ -8,7 +8,7 @@ import w.code
 import w.cgen
 import w.util
 
-const c_vm_tests_path = os.real_path(os.join_path(@VMODROOT, 'tests', 'vm'))
+const c_common_tests_path = os.real_path(os.join_path(@VMODROOT, 'tests', 'common'))
 
 const c_num_workers = runtime.nr_cpus()
 
@@ -37,7 +37,7 @@ fn build_and_run(file string, comptime_backend w.Backend) !string {
 
 fn comptime_run_files() []string {
 	mut files := []string{}
-	for file in os.walk_ext(c_vm_tests_path, '.w') {
+	for file in os.walk_ext(c_common_tests_path, '.w') {
 		name := os.file_name(file)
 		if name.starts_with('error_') || name.contains('_infinite_') {
 			continue
@@ -58,7 +58,7 @@ fn test_comptime_backends_agree() {
 		return
 	}
 	files := comptime_run_files()
-	assert files.len > 0, 'no `\$run` test files found in ${c_vm_tests_path}'
+	assert files.len > 0, 'no `\$run` test files found in ${c_common_tests_path}'
 	eprintln('[INFO] ${files.len} `\$run` test files')
 
 	// run each in child process so the OS reclaims memory on exit...

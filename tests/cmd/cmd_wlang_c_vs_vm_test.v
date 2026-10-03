@@ -19,7 +19,7 @@ const c_walker_dirs = [
 // TODO: bring this list down...
 const c_w_c_vs_vm_ignore_file = [
 	// closure(s) in C:
-	'tests/vm/closure_free_var_used_twice.w',
+	'tests/common/closure_free_var_used_twice.w',
 	'tests/cmd/wlang/println_fn_typed_var_call.w',
 	// Invalid W, not expected to transpile to C
 	'tests/cmd/wlang/errors/assert_non_bool.w',
@@ -27,13 +27,13 @@ const c_w_c_vs_vm_ignore_file = [
 	'examples/introduction/09_threads.w',
 	'examples/introduction/10_comptime.w',
 	// Works but outputs different memory addresses
-	'tests/vm/memory_malloc.w',
-	'tests/vm/memory_malloc_and_free.w',
-	'tests/vm/memory_malloc_and_free_in_main.w',
-	'tests/vm/memory_malloc_sleep_free.w',
-	'tests/vm/pointer_deref_triple_pointer_type_in_fn.w',
+	'tests/common/memory_malloc.w',
+	'tests/common/memory_malloc_and_free.w',
+	'tests/common/memory_malloc_and_free_in_main.w',
+	'tests/common/memory_malloc_sleep_free.w',
+	'tests/common/pointer_deref_triple_pointer_type_in_fn.w',
 	// Runs on both backends but `tcc` has segfault issues with this...
-	'tests/vm/ffi_libc_var_fixed_array_tzname_linux.w',
+	'tests/common/ffi_libc_var_fixed_array_tzname_linux.w',
 	// Need `-d iters=<n>` to run, see `tests/leak/`
 	'tests/leak/leak_addr_of_locals.w',
 	'tests/leak/leak_context_in_calls.w',

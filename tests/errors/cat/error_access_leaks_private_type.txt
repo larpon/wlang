@@ -3,4 +3,4 @@ leakaccess.w:4:5: error: `pub` declaration `expose` exposes private type `Hidden
 pub fn expose() Hidden {
     ~~
 details:
-the module is imported by `$import '../../vm/test_modules/leakaccess'` at error_access_leaks_private_type.w:1:1
+the module is imported by `$import '../../common/test_modules/leakaccess'` at error_access_leaks_private_type.w:1:1

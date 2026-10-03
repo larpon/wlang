@@ -5,4 +5,4 @@ pub alias Division = div_t
     ~~~~~
 details:
 module is only allowed to expose type `pub alias` once. Use `Div`
-the module is imported by `$import '../../vm/test_modules/dupaliasmod'` at error_foreign_type_two_pub_aliases.w:1:1
+the module is imported by `$import '../../common/test_modules/dupaliasmod'` at error_foreign_type_two_pub_aliases.w:1:1

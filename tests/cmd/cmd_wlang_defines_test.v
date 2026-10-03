@@ -371,7 +371,7 @@ fn test_undefined_define_error() {
 
 fn test_compile_time_if_top_level() {
 	w_bin := build_w()
-	test_file := os.real_path('tests/vm/compile_time_if_top_level.w')
+	test_file := os.real_path('tests/common/compile_time_if_top_level.w')
 
 	cases := [
 		DefineCase{
@@ -476,7 +476,7 @@ fn test_bare_if_for_define_errors() {
 
 struct NestedIfDeclCase {
 	name     string
-	file     string // `.w` file under tests/vm/
+	file     string // `.w` file under tests/common/
 	defines  []string
 	expected string
 }
@@ -543,7 +543,7 @@ fn test_compile_time_if_nested_decls() {
 
 	mut jobs := []util.ShellJob{cap: c_nested_if_decl_cases.len}
 	for case in c_nested_if_decl_cases {
-		w_file := os.real_path(os.join_path(@VMODROOT, 'tests', 'vm', case.file))
+		w_file := os.real_path(os.join_path(@VMODROOT, 'tests', 'common', case.file))
 		mut args := ['"${w_bin}"']
 		for d in case.defines {
 			args << '"${d}"'

@@ -40,7 +40,7 @@ fn compile_filtered(code_ast ast.AST, facts &Facts, mut filter vm.CompileFilter)
 }
 
 fn test_compile_filter_detects_a_skipped_fn_the_program_loads() {
-	code_ast, facts := finalized_program('tests/vm/comptime_run_module_reach.w')!
+	code_ast, facts := finalized_program('tests/common/comptime_run_module_reach.w')!
 
 	mut none_kept := vm.CompileFilter{}
 	assert compile_filtered(code_ast, facts, mut none_kept)

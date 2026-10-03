@@ -147,12 +147,12 @@ const wbc_save_and_load_ignore = [
 	// `code.compile` segfaults:
 	'tests/parser/long_if_else_group_logic_stmt.w',
 	// `code.compile` panics:
-	'tests/vm/test_modules/testimportenummod/testimportenummod.w',
-	'tests/vm/enum/import_relative_enum_script.w',
-	'tests/vm/enum/import_relative_enum_fn_main.w',
-	'tests/vm/enum/import_enum_inline_call_arg.w',
-	'tests/vm/enum/import_enum_qualified_value.w',
-	'tests/vm/enum/import_enum_method_caller.w',
+	'tests/common/test_modules/testimportenummod/testimportenummod.w',
+	'tests/common/enum/import_relative_enum_script.w',
+	'tests/common/enum/import_relative_enum_fn_main.w',
+	'tests/common/enum/import_enum_inline_call_arg.w',
+	'tests/common/enum/import_enum_qualified_value.w',
+	'tests/common/enum/import_enum_method_caller.w',
 ]
 
 const wbc_run_ignore = [

@@ -7,7 +7,7 @@ import w.code
 import w.errors
 import w.util
 
-const c_tests_root_path = os.real_path(os.join_path(@VMODROOT, 'tests', 'vm'))
+const c_tests_root_path = os.real_path(os.join_path(@VMODROOT, 'tests', 'common'))
 
 const c_num_workers = runtime.nr_cpus()
 
