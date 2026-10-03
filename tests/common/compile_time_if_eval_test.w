@@ -4,7 +4,7 @@ mode :: $if @d.if_mode {
 	'off'
 }
 
-fn main() {
+fn test_compile_time_if_eval() {
 	$if 'a' == 'a' {
 		println('string eq')
 	}
