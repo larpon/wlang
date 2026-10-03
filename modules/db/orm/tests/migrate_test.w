@@ -14,7 +14,7 @@ fn table_gone(c &db.Conn) bool {
 	return false
 }
 
-fn run() ! {
+fn test_migrate() ! {
 	c := db.open(path: ':memory:')!
 	defer {
 		c.close()
@@ -65,9 +65,4 @@ fn run() ! {
 	}
 	assert !m.applied('004_broken')!
 	println('migrate OK')
-}
-
-// TODO: convert to W `_test.w` once we support it :)
-fn main() {
-	run() or { panic(err.msg()) }
 }

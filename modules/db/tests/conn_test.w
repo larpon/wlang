@@ -2,7 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import db
 
-fn values() {
+fn test_values() {
 	assert db.val(42).kind == db.ValueKind.integer
 	assert db.val(42).i == i64(42)
 	assert db.val(u8(7)).i == i64(7)
@@ -20,9 +20,7 @@ fn values() {
 	assert b.b.len == 2
 }
 
-fn run() ! {
-	values()
-
+fn test_conn() ! {
 	c := db.open(path: ':memory:')!
 	defer {
 		c.close()
@@ -75,9 +73,4 @@ fn run() ! {
 		return error('exec on a closed connection did not error')
 	}
 	return error('exec of invalid SQL did not error')
-}
-
-// TODO: convert to W `_test.w` once we support it :)
-fn main() {
-	run() or { panic(err.msg()) }
 }

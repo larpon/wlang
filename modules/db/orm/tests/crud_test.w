@@ -17,7 +17,7 @@ struct Tag {
 	label string @[unique]
 }
 
-fn run() ! {
+fn test_crud() ! {
 	c := db.open(path: ':memory:')!
 	defer {
 		c.close()
@@ -82,9 +82,4 @@ fn run() ! {
 		return error('query of a dropped table did not error')
 	}
 	return error('first without a match did not error')
-}
-
-// TODO: convert to W `_test.w` once we support it :)
-fn main() {
-	run() or { panic(err.msg()) }
 }

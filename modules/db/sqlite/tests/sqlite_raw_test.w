@@ -2,7 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import db.sqlite
 
-fn run() ! {
+fn test_sqlite_raw() ! {
 	h :: sqlite.open(':memory:')!
 	sqlite.exec(h, 'CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT, score REAL, data BLOB)')!
 
@@ -43,9 +43,4 @@ fn run() ! {
 		return
 	}
 	return error('exec of invalid SQL did not error')
-}
-
-// TODO: convert to W `_test.w` once we support it :)
-fn main() {
-	run() or { panic(err.msg()) }
 }
