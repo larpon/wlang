@@ -8,6 +8,6 @@ x :: $if @os.linux {
 	99
 }
 
-fn main() {
+fn test_comptime_if_expr_with_nested_comptime_if() {
 	assert x == 42 || x == 99
 }

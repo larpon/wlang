@@ -24,7 +24,7 @@ fn show(x $T) int {
 	}
 }
 
-fn main() {
+fn test_comptime_for_local_types() {
 	m := Mixed{a: 1, b: 'x'}
 	assert show(m) == 11
 	println('${show(m)}')

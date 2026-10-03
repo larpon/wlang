@@ -3,7 +3,7 @@ struct Wrap {
 	tags []string
 }
 
-fn main() {
+fn test_comptime_if_typeof_cond() {
 	$if $typeof(int).kind == TypeInfoKind.primitive {
 		println('prim')
 	} $else {

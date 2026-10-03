@@ -1,6 +1,6 @@
 $code 'fn coded() string { return "coded" }'
 
-fn main() {
+fn test_comptime_code_in_main() {
 	msg :: coded()
 
 	println(msg)

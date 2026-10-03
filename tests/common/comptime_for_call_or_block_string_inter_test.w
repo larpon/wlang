@@ -14,7 +14,7 @@ fn slen(s string) int {
 	return int(s.len)
 }
 
-fn main() {
+fn test_comptime_for_call_or_block_string_inter() {
 	count := 0
 	$for f in $typeof(Tune).fields {
 		v := parse('nan') or {

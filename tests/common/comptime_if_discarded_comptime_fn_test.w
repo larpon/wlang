@@ -12,7 +12,7 @@ $if @os.linux {
 	$import math
 }
 
-fn main() {
+fn test_comptime_if_discarded_comptime_fn() {
 	touch()
 	println('ok')
 }

@@ -3,7 +3,7 @@ struct Point {
 	y int
 }
 
-fn main() {
+fn test_comptime_dyn_member_assign() {
 	p := Point{x: 1, y: 2}
 	$for f in $typeof(Point).fields {
 		p.$(f.name) = p.$(f.name) * 10

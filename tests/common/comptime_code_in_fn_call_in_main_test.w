@@ -3,7 +3,7 @@ fn wee() string {
 	return coded()
 }
 
-fn main() {
+fn test_comptime_code_in_fn_call_in_main() {
 	msg :: wee()
 
 	println(msg)

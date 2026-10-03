@@ -5,7 +5,7 @@ fn might_fail(ok bool) !int {
 	return 1
 }
 
-fn main() {
+fn test_comptime_if_in_or_block() {
 	v := might_fail(false) or {
 		$if @d.trace_or_block {
 			assert err.msg() == 'nope'

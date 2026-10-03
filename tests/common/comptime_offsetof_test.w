@@ -23,7 +23,7 @@ fn off_y(v $T) int {
 	return $offsetof(T.y)
 }
 
-fn main() {
+fn test_comptime_offsetof() {
 	assert $offsetof(Point.x) == 0
 	assert $offsetof(Point.y) == 8
 	assert $offsetof(Point.z) == 16

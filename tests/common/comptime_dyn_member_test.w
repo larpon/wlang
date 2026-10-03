@@ -3,7 +3,7 @@ struct Point {
 	y int
 }
 
-fn main() {
+fn test_comptime_dyn_member() {
 	p := Point{x: 1, y: 2}
 	sum := 0
 	$for f in $typeof(Point).fields {

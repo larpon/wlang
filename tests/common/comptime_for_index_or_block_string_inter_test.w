@@ -7,7 +7,7 @@ fn slen(s string) int {
 	return int(s.len)
 }
 
-fn main() {
+fn test_comptime_for_index_or_block_string_inter() {
 	m := #[string]int{}
 	m['speed'] = 1
 	total := 0
