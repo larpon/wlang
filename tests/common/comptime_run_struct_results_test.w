@@ -45,7 +45,7 @@ saturn :: $run make_body()
 bodies :: $run make_bodies()
 grid :: $run make_grid()
 
-fn main() {
+fn test_comptime_run_struct_results() {
 	assert saturn.name == 'Saturn'
 	assert saturn.moons == 274
 	assert saturn.ringed

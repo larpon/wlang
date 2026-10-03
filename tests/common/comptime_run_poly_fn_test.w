@@ -19,7 +19,7 @@ fn comp() int {
 c :: $run comp()
 d :: $run pick(20, 30)
 
-fn main() {
+fn test_comptime_run_poly_fn() {
 	assert c == 19
 	assert d == 30
 	assert pick(2, 3) == 3

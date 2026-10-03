@@ -26,7 +26,7 @@ fn comp() int {
 
 c :: $run comp()
 
-fn main() {
+fn test_comptime_run_poly_method() {
 	assert c == 17
 	rb := Box.<int>{v: 6}
 	assert rb.get() == 6

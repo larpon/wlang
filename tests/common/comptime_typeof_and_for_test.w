@@ -9,7 +9,7 @@ enum Color {
 	blue
 }
 
-fn main() {
+fn test_comptime_typeof_and_for() {
 	ti := $typeof(int)
 	assert ti.name == 'int'
 	assert ti.size == 4

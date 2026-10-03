@@ -8,6 +8,6 @@ fn pick() string {
 
 c_picked :: $run pick()
 
-fn main() {
+fn test_comptime_run_same_named_enum_str_other_modules() {
 	assert c_picked == '.nil .key_nil'
 }

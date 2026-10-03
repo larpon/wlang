@@ -15,7 +15,7 @@ fn make_it() string {
 
 packed :: $run make_it()
 
-fn main() {
+fn test_comptime_run_defer_return_alias_method() {
 	assert packed == 'hi'
 
 	a := []u8{}

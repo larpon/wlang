@@ -32,7 +32,7 @@ fn comptime_value() int {
 
 baked :: $run comptime_value()
 
-fn main() {
+fn test_comptime_run_poly_fn_with_modifiy() {
 	assert baked == 47
 	// same templates should also work again at runtime
 	assert double(5) == 10

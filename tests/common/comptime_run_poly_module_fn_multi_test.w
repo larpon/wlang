@@ -13,7 +13,7 @@ fn comp_b() int {
 a :: $run comp_a()
 b :: $run comp_b()
 
-fn main() {
+fn test_comptime_run_poly_module_fn_multi() {
 	assert a == 1
 	assert b == 2
 	r := mem.new.<f64>()

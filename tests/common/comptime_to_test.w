@@ -10,7 +10,7 @@ fn sum(p &void) int {
 	return pt.x + pt.y
 }
 
-fn main() {
+fn test_comptime_to() {
 	arena := mem.make_arena(1024)
 	defer {
 		arena.free()

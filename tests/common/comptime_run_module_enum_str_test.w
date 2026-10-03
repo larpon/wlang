@@ -6,7 +6,7 @@ fn seven() int {
 
 n :: $run seven()
 
-fn main() {
+fn test_comptime_run_module_enum_str() {
 	assert runstrmod.name(.green) == '.green'
 	assert n == 7
 }

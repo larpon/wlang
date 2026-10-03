@@ -7,7 +7,7 @@ fn seven() int {
 
 n :: $run seven()
 
-fn main() {
+fn test_comptime_run_module_poly_method_other_module() {
 	b := ctpolybox.Box{}
 	assert b.push_val(ctpolyval.Val{n: 3}) == 3
 	assert n == 7

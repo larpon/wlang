@@ -16,7 +16,7 @@ pub fn to(p &void) $T {
 	return $to.<$T>(p)
 }
 
-fn main() {
+fn test_comptime_to_poly() {
 	arena := mem.make_arena(1024)
 	defer {
 		arena.free()

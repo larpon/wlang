@@ -18,7 +18,7 @@ fn comp() int {
 
 c :: $run comp()
 
-fn main() {
+fn test_comptime_run_poly_fn_struct_arg() {
 	assert c == 12
 	assert area(Pt{x: 2, y: 5}) == 10
 }

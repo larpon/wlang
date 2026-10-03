@@ -16,7 +16,7 @@ fn comp() int {
 
 c :: $run comp()
 
-fn main() {
+fn test_comptime_run_poly_type() {
 	assert c == 15
 	s := Box.<string>{v: 'hi'} // instantiated *only* at runtime
 	assert s.v.len == 2
