@@ -472,6 +472,311 @@ pub fn (s string) replace(rep string, with string, a mem.Allocator) string {
 	return string{str: buf, len: u32(new_len)}
 }
 
+// replace_once replaces the first occurrence of `rep` with the string passed in `with`.
+pub fn (s string) replace_once(rep string, with string, a mem.Allocator) string {
+	idx :: s.__index(rep)
+	if idx == -1 {
+		return s.clone(a)
+	}
+	alloc :: __pick_allocator(a, context.@allocator)
+	rest :: int(s.len) - (idx + int(rep.len))
+	new_len :: idx + int(with.len) + rest
+	buf := alloc.alloc(u64(new_len + 1))
+	if idx > 0 {
+		mem.memcpy(buf, s.str, isize(idx))
+	}
+	if with.len > 0 {
+		mem.memcpy(buf + idx, with.str, isize(with.len))
+	}
+	if rest > 0 {
+		mem.memcpy(buf + idx + int(with.len), s.str + idx + int(rep.len), isize(rest))
+	}
+	buf[new_len] = 0
+	return string{str: buf, len: u32(new_len)}
+}
+
+struct RepIndex {
+	idx     int
+	val_idx int
+}
+
+// replace_each replaces all occurrences of the string pairs given in `vals`.
+// Example: assert 'ABCD'.replace_each(['B','C/','C','D','D','C']) == 'AC/DC'
+pub fn (s string) replace_each(vals []string, a mem.Allocator) string {
+	if s.len == 0 || vals.len == 0 {
+		return s.clone(a)
+	}
+	if vals.len % 2 != 0 {
+		eprintln('string.replace_each(): odd number of strings')
+		return s.clone(a)
+	}
+	alloc :: __pick_allocator(a, context.@allocator)
+	// `rep` - string to replace
+	// `with` - string to replace with
+	// Remember positions of all rep strings, and calculate the length
+	// of the new string to do just one allocation.
+	new_len := int(s.len)
+	idxs := []RepIndex{cap: 6}
+	defer {
+		idxs.free()
+	}
+	idx := 0
+	s_ := s.clone(context.@allocator)
+	defer {
+		context.@allocator.free(s_.str)
+	}
+	for rep_i := 0; rep_i < vals.len; rep_i += 2 {
+		// vals: ['rep1, 'with1', 'rep2', 'with2']
+		rep :: vals[rep_i]
+		with :: vals[rep_i + 1]
+
+		for {
+			idx = s_.__index_after(rep, idx)
+			if idx == -1 {
+				break
+			}
+			// The string already found is set to `/del`, to avoid duplicate searches.
+			for i := 0; i < int(rep.len); i++ {
+				s_.str[idx + i] = 0
+			}
+			// We need to remember both the position in the string,
+			// and which rep/with pair it refers to.
+
+			idxs << RepIndex{
+				idx:     idx
+				val_idx: rep_i
+			}
+
+			idx += int(rep.len)
+			new_len += int(with.len) - int(rep.len)
+		}
+	}
+
+	// Dont change the string if there's nothing to replace
+	if idxs.len == 0 {
+		return s.clone(alloc)
+	}
+	// NOTE: W port: an insertion sort replaces V's `idxs.sort(a.idx < b.idx)`.
+	for i := 1; i < idxs.len; i++ {
+		cur :: idxs[i]
+		j := i - 1
+		for j >= 0 && idxs[j].idx > cur.idx {
+			idxs[j + 1] = idxs[j]
+			j--
+		}
+		idxs[j + 1] = cur
+	}
+	buf := alloc.alloc(u64(new_len + 1)) // add space for 0 terminator
+	// Fill the new string
+	idx_pos := 0
+	cur_idx := idxs[idx_pos]
+	buf_i := 0
+	for i := 0; i < int(s.len); i++ {
+		if i == cur_idx.idx {
+			// Reached the location of rep, replace it with "with"
+			rep :: vals[cur_idx.val_idx]
+			with :: vals[cur_idx.val_idx + 1]
+			for j := 0; j < int(with.len); j++ {
+				buf[buf_i] = with.str[j]
+				buf_i++
+			}
+			// Skip the length of rep, since we just replaced it with "with"
+			i += int(rep.len) - 1
+			// Go to the next index
+			idx_pos++
+			if idx_pos < idxs.len {
+				cur_idx = idxs[idx_pos]
+			}
+		} else {
+			// Rep doesnt start here, just copy
+			buf[buf_i] = s.str[i]
+			buf_i++
+		}
+	}
+	buf[new_len] = 0
+	return string{str: buf, len: u32(new_len)}
+}
+
+// __index_after returns the position of the input string, starting search from `start` position.
+fn (s string) __index_after(p string, start int) int {
+	if p.len > s.len {
+		return -1
+	}
+	strt := start
+	if start < 0 {
+		strt = 0
+	}
+	if start >= int(s.len) {
+		return -1
+	}
+	i := strt
+	for i < int(s.len) {
+		j := 0
+		ii := i
+		for j < int(p.len) && ii < int(s.len) && s.str[ii] == p.str[j] {
+			j++
+			ii++
+		}
+		if j == int(p.len) {
+			return i
+		}
+		i++
+	}
+	return -1
+}
+
+// index_any returns the position of any of the characters in the input string - if found.
+pub fn (s string) index_any(chars string) int {
+	for i := 0; i < int(s.len); i++ {
+		ss :: s.str[i]
+		for k := 0; k < int(chars.len); k++ {
+			if chars.str[k] == ss {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+// contains_any returns `true` if the string contains any chars in `chars`.
+pub fn (s string) contains_any(chars string) bool {
+	for i := 0; i < int(chars.len); i++ {
+		if s.contains_u8(chars.str[i]) {
+			return true
+		}
+	}
+	return false
+}
+
+// contains_only returns `true`, if the string contains only the characters in `chars`.
+pub fn (s string) contains_only(chars string) bool {
+	if chars.len == 0 {
+		return false
+	}
+	for k := 0; k < int(s.len); k++ {
+		ch :: s.str[k]
+		res := 0
+		for i := 0; i < int(chars.len) && res == 0; i++ {
+			if ch == chars.str[i] {
+				res++
+			}
+		}
+		if res == 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// bool returns `true` if the string equals the word "true" it will return `false` otherwise.
+pub fn (s string) bool() bool {
+	return s == 'true'
+}
+
+// match_glob matches the string, with a Unix shell-style wildcard pattern.
+// Note: wildcard patterns are NOT the same as regular expressions.
+//   They are much simpler, and do not allow backtracking, captures, etc.
+//   The special characters used in shell-style wildcards are:
+// `*` - matches everything
+// `?` - matches any single character
+// `[seq]` - matches any of the characters in the sequence
+// `[^seq]` - matches any character that is NOT in the sequence
+//   Any other character in `pattern`, is matched 1:1 to the corresponding
+// character in `name`, including / and \.
+//   You can wrap the meta-characters in brackets too, i.e. `[?]` matches `?`
+// in the string, and `[*]` matches `*` in the string.
+// Example: assert 'ABCD'.match_glob('AB*')
+// Example: assert 'ABCD'.match_glob('*D')
+// Example: assert 'ABCD'.match_glob('*B*')
+// Example: assert !'ABCD'.match_glob('AB')
+pub fn (name string) match_glob(pattern string) bool {
+	// Initial port based on https://research.swtch.com/glob.go
+	// See also https://research.swtch.com/glob
+	px := 0
+	nx := 0
+	next_px := 0
+	next_nx := 0
+	plen :: int(pattern.len)
+	nlen :: int(name.len)
+	for px < plen || nx < nlen {
+		if px < plen {
+			c :: pattern.str[px]
+			if c == `?` {
+				// single-character wildcard
+				if nx < nlen {
+					px++
+					nx++
+					continue
+				}
+			} else if c == `*` {
+				// zero-or-more-character wildcard
+				// Try to match at nx.
+				// If that doesn't work out, restart at nx+1 next.
+				next_px = px
+				next_nx = nx + 1
+				px++
+				continue
+			} else if c == `[` {
+				if nx < nlen {
+					wanted_c :: name.str[nx]
+					bstart :: px
+					is_inverted := false
+					inner_match := false
+					inner_idx := bstart + 1
+					inner_c := u8(0)
+					if inner_idx < plen {
+						inner_c = pattern.str[inner_idx]
+						if inner_c == `^` {
+							is_inverted = true
+							inner_idx++
+						}
+					}
+					for inner_idx < plen {
+						inner_c = pattern.str[inner_idx]
+						if inner_c == `]` {
+							break
+						}
+						if inner_c == wanted_c {
+							inner_match = true
+							for px < plen && pattern.str[px] != `]` {
+								px++
+							}
+							break
+						}
+						inner_idx++
+					}
+					if is_inverted {
+						if inner_match {
+							return false
+						} else {
+							px = inner_idx
+						}
+					}
+				}
+				px++
+				nx++
+				continue
+			} else {
+				// an ordinary character
+				if nx < nlen && name.str[nx] == c {
+					px++
+					nx++
+					continue
+				}
+			}
+		}
+		if 0 < next_nx && next_nx <= nlen {
+			// A mismatch, try restarting:
+			px = next_px
+			nx = next_nx
+			continue
+		}
+		return false
+	}
+	// Matched all of `pattern` to all of `name`
+	return true
+}
+
 // __eq_at returns `true` if the bytes of `p` are found in `s` at index `i`.
 fn (s string) __eq_at(i int, p string) bool {
 	pn :: int(p.len)
@@ -616,6 +921,37 @@ pub fn (s string) split_nth(delim string, nth int, a mem.Allocator) []string {
 			if nth < 1 || res.len < nth {
 				res << s.substr(start, sn, alloc)
 			}
+		}
+	}
+	return res
+}
+
+// split_any splits the string to an array by any of the `delim` chars.
+// If the delimiter string is empty then `.split()` is used.
+// Example: assert "first row\nsecond row".split_any(" \n") == ['first', 'row', 'second', 'row']
+// NOTE: both array *and* the strings in it is allocated via `a`
+pub fn (s string) split_any(delim string, a mem.Allocator) []string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	res := []string{@allocator: alloc}
+	i := 0
+	// check empty source string
+	if s.len > 0 {
+		// if empty delimiter string using default split
+		if delim.len <= 0 {
+			return s.split('', alloc)
+		}
+		for index := 0; index < int(s.len); index++ {
+			ch :: s.str[index]
+			for k := 0; k < int(delim.len); k++ {
+				if ch == delim.str[k] {
+					res << s.substr(i, index, alloc)
+					i = index + 1
+					break
+				}
+			}
+		}
+		if i < int(s.len) {
+			res << s.substr(i, int(s.len), alloc)
 		}
 	}
 	return res
@@ -865,6 +1201,29 @@ pub fn (sa []string) join(sep string, a mem.Allocator) string {
 	}
 	buf[total] = 0
 	return string{str: buf, len: u32(total)}
+}
+
+// index returns the first index at which a given element can be found in the array or `-1` if the value is not found.
+pub fn (sa []string) index(value string) int {
+	for i := 0; i < sa.len; i++ {
+		if sa[i] == value {
+			return i
+		}
+	}
+	return -1
+}
+
+// sort sorts the array in place, in ascending lexicographic order.
+pub fn (sa []string) sort() {
+	for i := 1; i < sa.len; i++ {
+		cur :: sa[i]
+		j := i - 1
+		for j >= 0 && cur < sa[j] {
+			sa[j + 1] = sa[j]
+			j--
+		}
+		sa[j + 1] = cur
+	}
 }
 
 // StrBuilder is a small growable byte buffer the CAT uses to build strings for generated `str()` methods.
