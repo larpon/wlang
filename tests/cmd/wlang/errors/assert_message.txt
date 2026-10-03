@@ -1,4 +1,5 @@
 before
-run_file failed:
-<memory>:0:0: error: assert failed in "main": x must be 2, got 1
-
+assert_message.w:5: FAIL: fn main: assert x == 2
+   left value: 1
+  right value: 2
+      message: x must be 2, got 1

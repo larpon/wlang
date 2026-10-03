@@ -12,7 +12,7 @@ const m = &vm.Memory{}
 // }
 
 fn test_chunk_state_of_for_while_style_loop() {
-	code := 'i := 0; for i < 10 { assert i < 10; i++ }'
+	code := 'i := 0; for i < 10 { i < 10; i++ }'
 	mut av, acl, facts := asserts.compile_code(code)!
 	defer { av.shutdown(facts: facts) }
 
@@ -38,7 +38,7 @@ fn test_chunk_state_of_for_while_style_loop() {
 	assert acl.fun.chunk.code[offset + 26..offset + 31] == [u8(OpCode.constant), 0, 0, 0,
 		u8(const_offset + 2)]
 	assert acl.fun.chunk.code[offset + 31..offset + 32] == [u8(OpCode.lt)]
-	assert acl.fun.chunk.code[offset + 32..offset + 33] == [u8(OpCode.assert)]
+	assert acl.fun.chunk.code[offset + 32..offset + 33] == [u8(OpCode.pop)]
 	assert acl.fun.chunk.code[offset + 33..offset + 36] == [u8(OpCode.get_global), 0, user_globals_lo]
 	assert acl.fun.chunk.code[offset + 36..offset + 41] == [u8(OpCode.constant), 0, 0, 0,
 		u8(const_offset + 3)]

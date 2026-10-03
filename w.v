@@ -14,6 +14,9 @@ pub const c_main_fn_scope_id = 'global.main.main'
 pub const c_ignore_ident = '_'
 pub const c_arguments_fn_ident = 'arguments' // builtin fn returning the program's CLI args
 pub const c_target_os_define = '__w_os' // `-d` key containing value of `--os=<target>`
+pub const c_backtrace_define = '__w_backtrace' // `-d` key set by `--backtrace`
+pub const c_assert_failed_fn = '__assert_failed' // builtin fn handling failed `assert`s (`cat/assert.v`)
+pub const c_print_backtrace_fn = 'w_print_backtrace' // C (`cgen`) / VM (intercepted) fn for printing call stack
 pub const c_os_linux = 'linux' // `@os.linux`, `--os=linux`
 pub const c_os_windows = 'windows' // `@os.windows`, `--os=windows`
 pub const c_os_macos = 'macos' // `@os.macos`, `--os=macos`

@@ -1,6 +1,3 @@
-run_file failed:
-<memory>:0:0: error: assert failed in "<program>"
+assert_false.w:1: FAIL: assert false
 stack trace:
 in file assert_false.w:1
-
-

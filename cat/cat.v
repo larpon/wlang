@@ -317,6 +317,7 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 			return
 		}
 		// NOTE: *after* `resolve_types` so the generators see resolved types
+		c.rewrite_asserts(mut code_ast)
 		c.generate_auto_methods(mut code_ast) or {
 			panic('(${@FILE_LINE}) generating auto methods failed: ${err.msg()}')
 		}
@@ -347,6 +348,7 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 			if code_ast.has_errors() {
 				return
 			}
+			c.rewrite_asserts(mut code_ast)
 			c.generate_auto_methods(mut code_ast) or {
 				panic('(${@FILE_LINE}) generating auto methods for baked types failed: ${err.msg()}')
 			}
@@ -370,6 +372,7 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 			// `x := $typeof(<value>)` should have a type now...
 			c.resolve_types(mut code_ast)!
 		}
+		c.rewrite_asserts(mut code_ast, unresolved: true)
 		c.pad_poly_fixed_array_inits(mut code_ast)
 		c.check_unresolved_types(mut code_ast)
 		if code_ast.has_errors() {
@@ -454,11 +457,11 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 	}
 }
 
-// remove_asserts replaces every `assert` statement in `code_ast` with a `;`.
+// remove_asserts removes `assert` statements in `code_ast` with a `;` *except* for any in `_test.w` files.
 fn (mut c Cat) remove_asserts(mut code_ast ast.AST) {
 	for id in 0 .. code_ast.stmts.len {
 		stmt := code_ast.stmts[id]
-		if stmt is ast.AssertStmt {
+		if stmt is ast.AssertStmt && stmt.report == .exit {
 			c.comptime_delete_expr(mut code_ast, stmt.expr)
 			c.comptime_delete_expr(mut code_ast, stmt.message)
 			code_ast.set_stmt(ast.StmtId(id), ast.SemicolonStmt{
@@ -703,6 +706,7 @@ fn (mut c Cat) prepare(mut code_ast ast.AST, config FinalizeConfig) ! {
 
 	// TODO: make it `inject_implicit_imports`... more will likely come...
 	c.inject_async_import(mut code_ast)
+	c.inject_test_import(mut code_ast)
 	if code_ast.has_errors() {
 		return
 	}

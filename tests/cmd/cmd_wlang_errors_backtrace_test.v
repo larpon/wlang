@@ -44,3 +44,17 @@ fn test_cmd_errors_backtrace_output() {
 		assert false, '${errs.len} test(s) failed'
 	}
 }
+
+fn test_cmd_errors_backtrace_c() {
+	w_bin := build.w(name: 'w_for_cmd_backtrace_tests') or { panic(err) }
+	for name, expected in {
+		'assert_nested.w': 'FAIL: fn foo: assert false'
+		'panic_in_fn.w':   'boom'
+	} {
+		res := os.execute('"${w_bin}" --backtrace -b c run "${os.join_path(c_backtrace_tests_path,
+			name)}"')
+		assert res.exit_code != 0
+		assert res.output.contains(expected), res.output
+		assert res.output.contains('wf_global_main_foo'), res.output
+	}
+}

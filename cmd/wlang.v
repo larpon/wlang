@@ -80,7 +80,6 @@ fn args_with_wflags() []string {
 	return out
 }
 
-// run_arg_index returns the index of the first `run` token in `raw`, or -1 if absent.
 fn run_arg_index(raw []string) int {
 	for i in 1 .. raw.len {
 		if raw[i] == 'run' {
@@ -88,6 +87,46 @@ fn run_arg_index(raw []string) int {
 		}
 	}
 	return -1
+}
+
+const value_flags = ['-d', '--define', '-o', '--output', '-b', '--backend', '-l', '--load',
+	'--save-bc', '--load-bc', '--cc', '--cflags', '--ldflags', '--os', '--comptime-backend']
+
+fn test_arg_index(raw []string) int {
+	for i in 1 .. raw.len {
+		if raw[i] == 'run' {
+			return -1
+		}
+		if raw[i] == 'test' && raw[i - 1] !in value_flags {
+			return i
+		}
+	}
+	return -1
+}
+
+// test_cmd runs `cmd/wtest` with arguments after `test` in `raw`.
+fn test_cmd(raw []string, ti int) ! {
+	wlang := os.executable()
+
+	cmd_dirs := [os.dir(wlang), os.join_path(os.getwd(), 'cmd'),
+		os.join_path(@VMODROOT, 'cmd')]
+	cmd_dir := cmd_dirs.filter(os.is_file(os.join_path(it, 'wtest.w')))[0] or {
+		return error('`wtest.w` not found in any of ${cmd_dirs}')
+	}
+	wtest_src := os.join_path(cmd_dir, 'wtest.w')
+	wtest := os.join_path(cmd_dir, 'wtest')
+	mut sources := [wlang, wtest_src]
+	sources << os.walk_ext(os.join_path(cmd_dir, '..', 'modules', 'w', 'test'), '.w')
+	wtest_mod := if os.exists(wtest) { os.file_last_mod_unix(wtest) } else { i64(0) }
+	if sources.any(os.file_last_mod_unix(it) > wtest_mod) {
+		res := os.execute('${os.quoted_path(wlang)} -b c -o ${os.quoted_path(wtest)} ${os.quoted_path(wtest_src)}')
+		if res.exit_code != 0 {
+			return error('building ${wtest} failed:\n${res.output}')
+		}
+	}
+	os.setenv('W_EXE', wlang, true)
+	os.setenv('W_TEST_WFLAGS', raw[1..ti].join(' '), true)
+	os.execvp(wtest, raw[ti + 1..])!
 }
 
 fn parse_defines(raw []string) map[string]string {
@@ -108,6 +147,14 @@ fn main() {
 	if raw_args.len >= 2 && raw_args[1] == 'fmt' {
 		fmt_cmd(raw_args[2..]) or {
 			eprintln('fmt failed:\n${err.msg()}')
+			exit(1)
+		}
+		return
+	}
+	ti := test_arg_index(raw_args)
+	if ti > 0 {
+		test_cmd(raw_args, ti) or {
+			eprintln('test failed:\n${err.msg()}')
 			exit(1)
 		}
 		return
@@ -140,6 +187,9 @@ fn main() {
 		exit(exit_code_cli_usage_error)
 	}
 	mut defines := parse_defines(opt.define)
+	if opt.backtrace {
+		defines[w.c_backtrace_define] = 'true'
+	}
 	if opt.os != '' {
 		if opt.os !in cgen.target_oses {
 			eprintln('unknown --os "${opt.os}" (use one of ${cgen.target_oses[..].join(', ')})')

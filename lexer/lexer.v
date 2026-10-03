@@ -517,7 +517,7 @@ pub fn (mut l Lexer) identifier() token.Token {
 				'load' { l.stats.comptime_load_count++ }
 				'code' { l.stats.comptime_code_count++ }
 				'import' { l.stats.comptime_import_count++ }
-				'c' { l.in_c_directive = l.prev.kind == .dollar }
+				'c', 'test' { l.in_c_directive = l.prev.kind == .dollar }
 				else {}
 			}
 			token.Kind.ident
@@ -542,7 +542,7 @@ pub fn (mut l Lexer) identifier() token.Token {
 				'load' { l.stats.comptime_load_count++ }
 				'code' { l.stats.comptime_code_count++ }
 				'import' { l.stats.comptime_import_count++ }
-				'c' { l.in_c_directive = l.prev.kind == .dollar }
+				'c', 'test' { l.in_c_directive = l.prev.kind == .dollar }
 				else {}
 			}
 			token.Kind.ident

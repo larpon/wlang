@@ -1238,6 +1238,10 @@ fn (mut c Cat) bake_subst_stmt(mut code_ast ast.AST, stmt_id ast.StmtId, binding
 			c.bake_subst_expr(mut code_ast, stmt.expr, bindings, old_prefix, new_prefix)
 		}
 		ast.AssertStmt {
+			code_ast.set_stmt(stmt_id, ast.AssertStmt{
+				...stmt
+				scope_id: bake_subst_scope_id(stmt.scope_id, old_prefix, new_prefix)
+			})
 			c.bake_subst_expr(mut code_ast, stmt.expr, bindings, old_prefix, new_prefix)
 			c.bake_subst_expr(mut code_ast, stmt.message, bindings, old_prefix, new_prefix)
 		}

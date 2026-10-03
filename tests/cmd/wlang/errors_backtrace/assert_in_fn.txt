@@ -1,7 +1,4 @@
-run_file failed:
-<memory>:0:0: error: assert failed in "foo"
+assert_in_fn.w:2: FAIL: fn foo: assert false
 stack trace:
 [line 2] in foo()
 in file assert_in_fn.w:4
-
-

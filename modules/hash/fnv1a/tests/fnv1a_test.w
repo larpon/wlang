@@ -25,8 +25,3 @@ fn test_fnv1a_sum64() {
 	assert fnv1a.sum64_string('') == u64(14695981039346656037)
 	assert fnv1a.sum64_string('apples') != ahash
 }
-
-fn main() {
-	test_fnv1a_sum32()
-	test_fnv1a_sum64()
-}

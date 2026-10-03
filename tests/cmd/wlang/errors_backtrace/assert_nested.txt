@@ -1,8 +1,5 @@
-run_file failed:
-<memory>:0:0: error: assert failed in "foo"
+assert_nested.w:2: FAIL: fn foo: assert false
 stack trace:
 [line 2] in foo()
 [line 5] in bar()
 in file assert_nested.w:7
-
-

@@ -1067,7 +1067,11 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			// wfmt should put each statement on its own line, this may or may not change at some point
 		}
 		CBlockStmt {
-			sb.write_string('${indents}\$c ${stmt.lib} {\n')
+			if stmt.is_test {
+				sb.write_string('${indents}\$test {\n')
+			} else {
+				sb.write_string('${indents}\$c ${stmt.lib} {\n')
+			}
 			for line in stmt.lines {
 				sb.write_string('${indents}\t${line}\n')
 			}

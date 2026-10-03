@@ -1,0 +1,267 @@
+// Copyright(C) 2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+$import mem
+$import os
+$import flag
+$import runtime
+$import time
+$import w.test.runner
+
+@[params]
+struct Options {
+	verbose    bool @[short: v; xdoc: 'show the commands and the output of passing tests']
+	silent     bool @[xdoc: 'only show failures']
+	fail_fast  bool @[xdoc: 'stop at the first failure']
+	run_only   string @[xdoc: 'comma separated globs, only test files matching one of them run']
+	backend    string = 'both' @[xdoc: 'vm, c or both']
+	jobs       int @[xdoc: 'parallel jobs (default: W_JOBS or the number of CPUs - 1)']
+	no_compare bool @[xdoc: 'do not compare the VM and C output of a file that runs on both backends']
+	help       bool @[short: h]
+	paths      []string @[tail]
+}
+
+struct Job {
+	file    int
+	backend string
+}
+
+struct Session {
+	files   []runner.TestFile
+	jobs    []Job
+	results []runner.JobResult
+	wlang   string
+	w_flags string
+}
+
+fn worker(s &Session, todo chan int, done chan int) {
+	for {
+		i := <-todo or { -1 }
+		if i < 0 {
+			break
+		}
+		job := s.jobs[i]
+		tf := s.files[job.file]
+		a := mem.default_allocator()
+		s.results[i] = runner.run(runner.command(s.wlang, s.w_flags, &tf, job.backend, a), tf.retry, a)
+		done <- i
+	}
+}
+
+fn pad(s string, n int, a mem.Allocator) string {
+	if int(s.len) >= n {
+		return s
+	}
+	return '${s}${' '.repeat(n - int(s.len), a)}'@(a)
+}
+
+fn cell(backend string, r &runner.JobResult, ran bool, a mem.Allocator) string {
+	if !ran || r.skipped {
+		return pad('${backend}:   skip'@(a), 18, a)
+	}
+	if !r.ok {
+		return pad('${backend}:   FAIL'@(a), 18, a)
+	}
+	return pad('${backend}: ${r.ms:8.1f} ms'@(a), 18, a)
+}
+
+fn first_difference(vm_out string, c_out string, a mem.Allocator) string {
+	vm_lines := vm_out.split_into_lines(a)
+	c_lines := c_out.split_into_lines(a)
+	n := if vm_lines.len > c_lines.len { vm_lines.len } else { c_lines.len }
+	for i in 0..n {
+		l1 := if i < vm_lines.len { vm_lines[i] } else { '<no line>' }
+		l2 := if i < c_lines.len { c_lines[i] } else { '<no line>' }
+		if l1 != l2 {
+			return '   output line ${i + 1} differs:\n     vm: ${l1}\n      c: ${l2}'@(a)
+		}
+	}
+	return ''
+}
+
+fn indent(s string, prefix string, a mem.Allocator) string {
+	out := []string{@allocator: a}
+	for _, line in s.trim_space(a).split_into_lines(a) {
+		out << '${prefix}${line}'@(a)
+	}
+	return out.join('\n', a)
+}
+
+fn matches_any(path string, globs string, a mem.Allocator) bool {
+	for _, glob in globs.split(',', a) {
+		g := glob.trim_space(a)
+		if g != '' && (path.match_glob(g) || path.match_glob('*${g}'@(a))) {
+			return true
+		}
+	}
+	return false
+}
+
+fn main() {
+	arena := mem.make_arena(268435456)
+	a := arena.allocator()
+	mapped := flag.to_struct.<Options>(arguments(a), skip: 1, allocator: a) or {
+		eprintln(err.msg())
+		exit(1)
+		return
+	}
+	opt := mapped.res
+	for _, nm in mapped.no_matches {
+		if nm.starts_with('-') {
+			eprintln('unknown flag: ${nm}'@(a))
+			exit(64)
+		}
+	}
+	if opt.help || opt.paths.len == 0 {
+		doc := flag.to_doc(Options{}, name: 'wlang [wlang flags] test', allocator: a) or { '' }
+		println(doc)
+		exit(if opt.help { 0 } else { 64 })
+	}
+	backends := []string{@allocator: a}
+	if opt.backend == 'both' || opt.backend == 'vm' {
+		backends << 'vm'
+	}
+	if opt.backend == 'both' || opt.backend == 'c' {
+		backends << 'c'
+	}
+	if backends.len == 0 {
+		eprintln('unknown --backend "${opt.backend}", use vm, c or both'@(a))
+		exit(64)
+	}
+	wlang := os.getenv('W_EXE', a) or { os.join_path(os.dir(os.executable(a), a), 'wlang', a) }
+	w_flags := os.getenv('W_TEST_WFLAGS', a) or { '' }
+	only := os.getenv('W_TEST_ONLY', a) or { opt.run_only }
+	w_jobs := if opt.jobs > 0 { opt.jobs } else { runtime.w_jobs() }
+
+	s := Session{
+		wlang:   wlang
+		w_flags: w_flags
+	}
+	for _, path in runner.collect_files(opt.paths, a) {
+		if only != '' && !matches_any(path, only, a) {
+			continue
+		}
+		tf := runner.read_test_file(path, a) or {
+			eprintln(err.msg())
+			exit(1)
+			return
+		}
+		s.files << tf
+	}
+
+	file_jobs := []int{len: s.files.len * 2, init: -1, @allocator: a}
+	pending := []int{len: s.files.len, @allocator: a}
+	skips := []string{len: s.files.len, @allocator: a}
+	for fi, tf in s.files {
+		skips[fi] = tf.skip_reason(a)
+		if skips[fi] != '' {
+			continue
+		}
+		for bi, backend in runner.c_backend_names {
+			if backend in backends && tf.runs_on(backend, a) {
+				file_jobs[fi * 2 + bi] = s.jobs.len
+				s.jobs << Job{
+					file:    fi
+					backend: backend
+				}
+				pending[fi]++
+			}
+		}
+	}
+	s.results = []runner.JobResult{len: s.jobs.len, @allocator: a}
+
+	sw := time.new_stopwatch()
+	println(pad('---- Testing... '@(a), 100, a).replace(' ', '-', a).replace('-Testing...-', ' Testing... ', a))
+	todo := chan int{cap: s.jobs.len}
+	done := chan int{cap: s.jobs.len}
+	for i in 0..s.jobs.len {
+		todo <- i
+	}
+	todo.close()
+	for _ in 0..w_jobs {
+		spawn worker(&s, todo, done)
+	}
+
+	reproduce := []string{@allocator: a}
+	passed := 0
+	failed := 0
+	skipped := 0
+	n := 0
+
+	for fi, tf in s.files {
+		if pending[fi] > 0 {
+			continue
+		}
+		n++
+		skipped++
+		reason := if skips[fi] != '' { skips[fi] } else { 'backends: ${tf.backends}'@(a) }
+		if !opt.silent {
+			println(' SKIP  [${n:2}/${s.files.len:2}] ${pad('', 36, a)}${tf.path}   (${reason})'@(a))
+		}
+	}
+	for _ in 0..s.jobs.len {
+		ji := <-done
+		fi := s.jobs[ji].file
+		pending[fi]--
+		if pending[fi] > 0 {
+			continue
+		}
+		n++
+		tf := s.files[fi]
+		ok := true
+		ran := []bool{len: 2, @allocator: a}
+		details := []string{@allocator: a}
+		for bi, backend in runner.c_backend_names {
+			j := file_jobs[fi * 2 + bi]
+			if j < 0 {
+				continue
+			}
+			ran[bi] = true
+			r := s.results[j]
+			if !r.ok {
+				ok = false
+				details << indent(r.output, '   ${backend}: '@(a), a)
+				reproduce << r.cmd
+			} else if opt.verbose {
+				details << '   ${backend}: ${r.cmd}'@(a)
+				if r.output.trim_space(a) != '' {
+					details << indent(r.output, '   ${backend}: '@(a), a)
+				}
+			}
+		}
+		vm_j := file_jobs[fi * 2]
+		c_j := file_jobs[fi * 2 + 1]
+		if ok && !opt.no_compare && tf.compare && vm_j >= 0 && c_j >= 0 && s.results[vm_j].output != s.results[c_j].output {
+			ok = false
+			details << first_difference(s.results[vm_j].output, s.results[c_j].output, a)
+			reproduce << s.results[c_j].cmd
+		}
+		empty := runner.JobResult{}
+		vm_r := if vm_j >= 0 { s.results[vm_j] } else { empty }
+		c_r := if c_j >= 0 { s.results[c_j] } else { empty }
+		status := if ok { ' OK   ' } else { ' FAIL ' }
+		if ok {
+			passed++
+		} else {
+			failed++
+		}
+		if !ok || !opt.silent {
+			println('${status}[${n:2}/${s.files.len:2}] ${cell('vm', &vm_r, ran[0], a)}${cell('c', &c_r, ran[1], a)}${tf.path}'@(a))
+			for _, d in details {
+				println(d)
+			}
+		}
+		if !ok && opt.fail_fast {
+			break
+		}
+	}
+	println('-'.repeat(100, a))
+	for i, cmd in reproduce {
+		println('To reproduce failure ${i + 1} run:    ${cmd}'@(a))
+	}
+	total := passed + failed + skipped
+	ms := sw.elapsed().milliseconds()
+	println('Summary for all W _test.w files: ${failed} failed, ${passed} passed, ${skipped} skipped, ${total} total. Elapsed time: ${ms} ms, on ${w_jobs} jobs.'@(a))
+	if failed > 0 {
+		exit(1)
+	}
+}

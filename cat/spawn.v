@@ -4,6 +4,7 @@ module cat
 
 import w
 import w.ast
+import w.parser
 import w.facts as _ { ScopeKey }
 import w.types
 
@@ -20,6 +21,13 @@ fn (mut c Cat) inject_async_import(mut code_ast ast.AST) {
 	}
 	if c.facts.code.has_chan && w.c_sync_module !in c.facts.modules {
 		c.inject_import(mut code_ast, w.c_sync_import)
+	}
+}
+
+// inject_test_import injects `$import w.test` into the program of a `_test.w` file parsed in `.test` mode.
+fn (mut c Cat) inject_test_import(mut code_ast ast.AST) {
+	if c.facts.code.is_test && code_ast.type != .module && parser.c_test_module !in c.facts.modules {
+		c.inject_import(mut code_ast, parser.c_test_import)
 	}
 }
 

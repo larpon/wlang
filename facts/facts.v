@@ -49,6 +49,7 @@ pub mut:
 	has_context bool
 	has_spawn   bool // `true` if `spawn` or `thread`
 	has_chan    bool // `true` if `chan`, `<-` or `select`
+	is_test     bool // `true` if a `_test.w` file (parsed in `.test` mode)
 }
 
 pub fn (mut c Code) merge(src Code) {
@@ -56,6 +57,7 @@ pub fn (mut c Code) merge(src Code) {
 	c.has_context = c.has_context || src.has_context
 	c.has_spawn = c.has_spawn || src.has_spawn
 	c.has_chan = c.has_chan || src.has_chan
+	c.is_test = c.is_test || src.is_test
 }
 
 pub enum CFlagKind {

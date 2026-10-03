@@ -7,6 +7,7 @@ import w.vm
 import w.cat
 import w.facts as _ { Facts }
 import w.lexer
+import w.token
 import w.parser
 import w.bytecode { Closure, Fn }
 import w.errors
@@ -128,6 +129,7 @@ pub fn compile(config Config) !(Closure, &Facts, &vm.Memory) {
 		tokens: tokens
 		buffer: input_u8.buffer_u8
 		facts:  facts
+		mode:   parse_mode(config.input, tokens)!
 	)
 
 	mut code_ast := p.parse()!
@@ -249,7 +251,13 @@ fn transpile_c_pass(config Config, exec_results &cat.ComptimeExecResults) !cgen.
 	// NOTE: not parallel so module `$flag` directives are recorded into the main facts.
 	acat.pre_parse(tokens, cat.PreParseConfig{ include_builtin: true, parallel: false })!
 
-	mut p := parser.make(wtrace: wtrace, tokens: tokens, buffer: input_u8.buffer_u8, facts: facts)
+	mut p := parser.make(
+		wtrace: wtrace
+		tokens: tokens
+		buffer: input_u8.buffer_u8
+		facts:  facts
+		mode:   parse_mode(config.input, tokens)!
+	)
 	defer { unsafe { p.free() } }
 	mut code_ast := p.parse()!
 	defer { unsafe { code_ast.free() } }
@@ -351,4 +359,15 @@ pub fn run_from_stream(mut s iostream.IOStream, vm_config vm.Config) !(vm.Result
 		return err
 	}
 	return res, v
+}
+
+// parse_mode returns `.test` for a `_test.w` file `input`, which needs `test_` fns and no `fn main`.
+fn parse_mode(input w.Input, tokens []token.Token) !parser.Mode {
+	if input.type != .file || !parser.is_test_file(input.source) {
+		return .normal
+	}
+	if !parser.is_test_source(tokens) {
+		return error('${input.source}: a `${parser.c_test_file_suffix}` file needs at least one `test_` fn and no `fn main`')
+	}
+	return .test
 }

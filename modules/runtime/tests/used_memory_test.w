@@ -1,6 +1,10 @@
 $import mem
 $import runtime
 
+$test {
+	compare: false // prints machine dependent values
+}
+
 fn test_used_memory() ! {
 	used1 := runtime.used_memory()!
 	println('used memory 1 : ${used1}')

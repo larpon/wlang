@@ -374,27 +374,36 @@ fn (mut v VM) read_ffi_sym(mut frame Frame) ?&bc.FFISymbol {
 
 pub fn (mut v VM) runtime_error(msg string) {
 	if v.config.enable_backtrace {
-		mut trace := '\nstack trace:\n'
-		for i := v.frames_index - 1; i >= 0; i-- {
-			frame := v.frames[i]
-			if frame.closure.fun.name == '' || frame.closure.fun.name == w.c_program_fn_ident {
-				if v.config.facts != unsafe { nil } {
-					if input := v.config.facts.get_input(frame.cur_source) {
-						if input.type == .file {
-							trace += 'in file ${os.file_name(input.source)}:${frame.cur_line}\n'
-							continue
-						}
-					}
-				}
-				trace += '[line ${frame.cur_line}] in script\n'
-			} else {
-				trace += '[line ${frame.cur_line}] in ${frame.closure.fun.name}()\n'
-			}
-		}
-		v.error(msg + trace)
+		v.error(msg + '\n' + v.stack_trace())
 	} else {
 		v.error(msg)
 	}
+}
+
+// stack_trace returns the call stack, without the builtin `__*` fns on top of it (`__print_backtrace`, ...).
+fn (v &VM) stack_trace() string {
+	mut trace := 'stack trace:\n'
+	mut top := v.frames_index - 1
+	for top > 0 && v.frames[top].closure.fun.name.starts_with('__') {
+		top--
+	}
+	for i := top; i >= 0; i-- {
+		frame := v.frames[i]
+		if frame.closure.fun.name == '' || frame.closure.fun.name == w.c_program_fn_ident {
+			if v.config.facts != unsafe { nil } {
+				if input := v.config.facts.get_input(frame.cur_source) {
+					if input.type == .file {
+						trace += 'in file ${os.file_name(input.source)}:${frame.cur_line}\n'
+						continue
+					}
+				}
+			}
+			trace += '[line ${frame.cur_line}] in script\n'
+		} else {
+			trace += '[line ${frame.cur_line}] in ${frame.closure.fun.name}()\n'
+		}
+	}
+	return trace
 }
 
 pub fn (mut v VM) call(callee &bc.Closure, arg_count int) ! {
@@ -708,36 +717,44 @@ pub fn (mut v VM) execute() !Result {
 				ffi_fn := v.read_ffi_sym(mut frame) or { return .runtime_error }
 				arg_count := frame.read_byte()
 				dest_offset := frame.read_u32()
-				ret_dest := if dest_offset != 0 {
-					v.frame_data_addr(frame, dest_offset)
+				if ffi_fn.name == w.c_print_backtrace_fn {
+					// builtin `__print_backtrace`
+					if v.config.enable_backtrace {
+						eprint(v.stack_trace())
+					}
+					v.stack_push(bc.c_nil_value)
 				} else {
-					u64(0)
-				}
-				if int(arg_count) > v.ffi_args.len {
-					v.runtime_error('(${@FILE_LINE}) FFI call has ${arg_count} arguments which exceeds the compile-time max ${v.ffi_args.len}. Bump `VM.ffi_args` size.')
-					return .runtime_error
-				}
-				// TODO: this is a bit of a mess to avoid V leaks...
-				// restore original order (top of stack = last arg).
-				for i := int(arg_count) - 1; i >= 0; i-- {
-					v.ffi_args[i] = v.stack_pop()
-				}
-				unsafe {
-					v.ffi_args_slice.data = &v.ffi_args[0]
-					v.ffi_args_slice.len = int(arg_count)
-					v.ffi_args_slice.cap = int(arg_count)
-					v.ffi_args_slice.element_size = bc.c_sizeof_value
-				}
-				args := v.ffi_args_slice
-				$if debug_execution ? {
-					eprintln('${v.instruction_header(frame, instruction)} ${ffi_fn.name} (${args.map(it.debug())})')
-				}
+					ret_dest := if dest_offset != 0 {
+						v.frame_data_addr(frame, dest_offset)
+					} else {
+						u64(0)
+					}
+					if int(arg_count) > v.ffi_args.len {
+						v.runtime_error('(${@FILE_LINE}) FFI call has ${arg_count} arguments which exceeds the compile-time max ${v.ffi_args.len}. Bump `VM.ffi_args` size.')
+						return .runtime_error
+					}
+					// TODO: this is a bit of a mess to avoid V leaks...
+					// restore original order (top of stack = last arg).
+					for i := int(arg_count) - 1; i >= 0; i-- {
+						v.ffi_args[i] = v.stack_pop()
+					}
+					unsafe {
+						v.ffi_args_slice.data = &v.ffi_args[0]
+						v.ffi_args_slice.len = int(arg_count)
+						v.ffi_args_slice.cap = int(arg_count)
+						v.ffi_args_slice.element_size = bc.c_sizeof_value
+					}
+					args := v.ffi_args_slice
+					$if debug_execution ? {
+						eprintln('${v.instruction_header(frame, instruction)} ${ffi_fn.name} (${args.map(it.debug())})')
+					}
 
-				ffi_value := v.ffi.call(v.memory(), ffi_fn, args, ret_dest) or {
-					v.runtime_error('(${@FILE_LINE}) error calling FFI function "${ffi_fn.name}": ${err.msg()}')
-					return .runtime_error
+					ffi_value := v.ffi.call(v.memory(), ffi_fn, args, ret_dest) or {
+						v.runtime_error('(${@FILE_LINE}) error calling FFI function "${ffi_fn.name}": ${err.msg()}')
+						return .runtime_error
+					}
+					v.stack_push(ffi_value)
 				}
-				v.stack_push(ffi_value)
 			}
 			.read_ffi_var {
 				ffi_sym := v.read_ffi_sym(mut frame) or { return .runtime_error }
@@ -797,29 +814,6 @@ pub fn (mut v VM) execute() !Result {
 					eprintln('${v.instruction_header(frame, instruction)} stack << NIL')
 				}
 				v.stack_push(bc.c_nil_value)
-			}
-			.assert {
-				value := v.stack_pop()
-				$if debug_execution ? {
-					eprintln('${v.instruction_header(frame, instruction)} ${value.debug()} == true')
-				}
-				if value.type == .bool {
-					if !value.as_bool() {
-						v.runtime_error('assert failed in "${frame.closure.fun.name}"')
-						return .runtime_error
-					}
-				} else {
-					v.runtime_error('(${@FILE_LINE}) can not assert non-bool value ${value.type_name()} "${value.literal()}"')
-					return .runtime_error
-				}
-			}
-			.assert_failed {
-				value := v.stack_pop()
-				$if debug_execution ? {
-					eprintln('${v.instruction_header(frame, instruction)} ${value.debug()}')
-				}
-				v.runtime_error('assert failed in "${frame.closure.fun.name}": ${v.format_value(value)}')
-				return .runtime_error
 			}
 			.print {
 				kind := ast.PrintKind.from(frame.read_byte()) or { ast.PrintKind.println }
@@ -1522,9 +1516,9 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			target := unsafe { w.Type(chunk.code[offset + 1]) }
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction} -> ${target}')
 		}
-		.nil, .assert, .assert_failed, .eq, .gt, .lt, .le, .ge, .add, .subtract, .multiply,
-		.divide, .bit_and, .bit_or, .bit_xor, .bit_not, .shl, .shr, .ushr, .mod, .not, .negate,
-		.true, .false, .pop, .current_closure {
+		.nil, .eq, .gt, .lt, .le, .ge, .add, .subtract, .multiply, .divide, .bit_and, .bit_or,
+		.bit_xor, .bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true, .false, .pop,
+		.current_closure {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}')
 			// return offset + 1
 		}

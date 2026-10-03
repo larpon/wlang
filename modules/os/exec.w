@@ -24,6 +24,10 @@ fn c_system(cmd &char) int $foreign libc 'system'
 
 fn crt_system(cmd &char) int $foreign crt 'system'
 
+fn c_execvp(file &char, argv &&char) int $foreign libc 'execvp'
+
+fn crt_execvp(file &char, argv &&char) int $foreign crt '_execvp'
+
 // Result has exit code and output of an `execute`d command
 pub struct Result {
 	exit_code int
@@ -194,4 +198,29 @@ pub fn execute(cmd string, a mem.Allocator) Result {
 		exit_code: exit_code
 		output:    output
 	}
+}
+
+// execvp replaces the current process with `cmdpath` run with the arguments `cmdargs`, `cmdpath` is looked up in
+// `PATH` if it has no path separator. It only returns if the process can not be replaced.
+pub fn execvp(cmdpath string, cmdargs []string, a mem.Allocator) ! {
+	alloc :: __pick_allocator(a, context.@allocator)
+	cargs := []&char{cap: cmdargs.len + 2, @allocator: alloc}
+	cpath := cmdpath.clone(alloc) // NUL terminated copy
+	cargs << &char(cpath.str)
+	for _, arg in cmdargs {
+		carg := arg.clone(alloc)
+		cargs << &char(carg.str)
+	}
+	cargs << &char(nil)
+	res := 0
+	$if @os.windows {
+		res = crt_execvp(&char(cpath.str), &&char(cargs.data))
+	} $else {
+		res = c_execvp(&char(cpath.str), &&char(cargs.data))
+	}
+	if res == -1 {
+		return error(posix_get_error_msg(*errno_ptr(), alloc))
+	}
+	// `_execvp` on Windows returns the exit code of the child
+	exit(res)
 }

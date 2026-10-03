@@ -18,11 +18,11 @@ $if @os.linux {
 }
 
 // TODO: move to `w` module
-// nr_jobs returns the same as `nr_cpus`, but influenced by the env variable `W_JOBS`.
+// w_jobs returns the same as `nr_cpus`, but influenced by the env variable `W_JOBS`.
 // If the environment variable `W_JOBS` is set, and has a value > 0,
-// then `nr_jobs` will return that number instead.
+// then `w_jobs` will return that number instead.
 // This is useful for runtime tweaking of e.g. threaded or concurrent code.
-pub fn nr_jobs() int {
+pub fn w_jobs() int {
 	$if @d.cross {
 		// A single thread is *more likely* to work consistently everywhere during bootstrapping.
 		return 1

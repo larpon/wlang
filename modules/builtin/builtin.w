@@ -11,6 +11,41 @@ fn sleep(seconds u32) u32 $foreign libc
 
 fn exit(status int) $foreign libc
 
+// w_print_backtrace prints the call stack to stderr, `cgen` emits it and the VM serves it (`--backtrace` only).
+fn w_print_backtrace() $foreign libc
+
+// __print_backtrace prints the call stack to stderr if the program is built with `--backtrace`.
+fn __print_backtrace() {
+	$if @d.__w_backtrace {
+		w_print_backtrace()
+	}
+}
+
+// __assert_failed reports a failed `assert` (rewritten by the CAT, `cat/assert.v`) and ends the program.
+fn __assert_failed(loc string, fn_name string, src string, left string, right string, msg string) {
+	eprint(loc)
+	eprint(': FAIL: ')
+	if fn_name != '' {
+		eprint('fn ')
+		eprint(fn_name)
+		eprint(': ')
+	}
+	eprint('assert ')
+	eprintln(src)
+	if left != '' || right != '' {
+		eprint('   left value: ')
+		eprintln(left)
+		eprint('  right value: ')
+		eprintln(right)
+	}
+	if msg != '' {
+		eprint('      message: ')
+		eprintln(msg)
+	}
+	__print_backtrace()
+	exit(1)
+}
+
 // fn puts(s &char) int $foreign libc
 
 pub struct context {
@@ -101,6 +136,7 @@ pub fn eprintln(s string) {
 pub fn panic(msg string) {
 	eprintln('--- W panic ---')
 	eprintln(msg)
+	__print_backtrace()
 	exit(1)
 }
 

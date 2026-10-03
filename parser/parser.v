@@ -42,6 +42,7 @@ pub fn make(config Config) Parser {
 pub enum Mode as u8 {
 	normal // 1 pass
 	fmt    // 1 pass for formatter only
+	test   // 1 pass for a `_test.w` file, see `parser/test.v`
 }
 
 @[params]
@@ -78,6 +79,8 @@ pub mut:
 	prelude        []ast.StmtId
 	keep_prelude   bool
 	select_values  map[ast.ExprId]bool
+	fn_frames      []FnFrame // the fns being parsed
+	asserts        int       // `assert` temporaries made
 }
 
 pub fn (mut s State) free() {
@@ -109,6 +112,7 @@ pub mut:
 	// For unused import checks
 	import_stmt_ids []ast.StmtId
 	dotted_idents   map[string]bool // `<ident>.<member>` in the parsed file
+	test_file       TestFileInfo    // `.test` mode
 }
 
 pub fn (mut p Parser) free() {
@@ -309,13 +313,14 @@ pub fn (mut p Parser) parse() !ast.AST {
 		eprintln('${p.config.wtrace.indent('>')} ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"')
 		defer(fn) { eprintln('< ${@FN} ${p.mode} prev: "${p.prev().lexeme}" cur: "${p.cur().lexeme}"') }
 	}
-	if p.mode != .fmt {
-		p.mode = .normal // NOTE: this will likely FUP if new modes are added or a mode gets "sub modes" (like the old 2 step type parsing)
-	}
+
 	p.ast.scope_id = p.facts.cur_scope_id()
 	p.next() // first forward
 	for !p.done() {
 		p.ast.body << p.stmt()
+	}
+	if p.mode == .test {
+		p.test_main()
 	}
 
 	if !p.state.attributes.is_empty() {

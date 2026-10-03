@@ -28,6 +28,9 @@ pub fn (mut c Compiler) stmt(id ast.StmtId) {
 		}
 	}
 	match stmt {
+		ast.AssertStmt {
+			// comptime `$if` compile of the program AST, `finalize` rewrite asserts later (`cat/assert.v`)
+		}
 		ast.BlockStmt {
 			c.block_stmt(stmt)
 		}
@@ -65,9 +68,6 @@ pub fn (mut c Compiler) stmt(id ast.StmtId) {
 		}
 		ast.AliasDeclStmt {
 			c.alias_decl_stmt(stmt)
-		}
-		ast.AssertStmt {
-			c.assert_stmt(stmt)
 		}
 		ast.PrintStmt {
 			c.print_stmt(stmt)
@@ -205,21 +205,6 @@ pub fn (mut c Compiler) context_push_stmt(stmt ast.ContextPushStmt) {
 	c.emit_op_u32(.context_push, save_offset)
 	c.stmt(stmt.body)
 	c.emit_op_u32(.context_pop, save_offset)
-}
-
-pub fn (mut c Compiler) assert_stmt(stmt ast.AssertStmt) {
-	c.expr(stmt.expr)
-	if stmt.message == ast.c_nothing {
-		c.emit_op(.assert)
-		return
-	}
-	// message is only built if the assert fails...
-	ok_jump := c.emit_jump(.jump_if_true)
-	c.emit_op(.pop)
-	c.expr(stmt.message)
-	c.emit_op(.assert_failed)
-	c.patch_jump(ok_jump, c.code_end())
-	c.emit_op(.pop)
 }
 
 pub fn (mut c Compiler) print_stmt(stmt ast.PrintStmt) {

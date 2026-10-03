@@ -1,0 +1,7 @@
+--- W panic ---
+boom
+stack trace:
+[line 139] in panic()
+[line 2] in foo()
+[line 6] in main()
+[line 0] in script

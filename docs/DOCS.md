@@ -1594,12 +1594,28 @@ so wrong values have a higher chance of being caught and minimize the chance of 
 
 ## Testing and assertions
 
-`assert` checks that a condition is `true` at runtime and aborts if it is not.
+`assert` checks that a condition is `true` at *runtime*:
 
 ```w
 assert 1 + 1 == 2
 assert 'ab'.len == 2
+assert x == 2, 'x must be 2'
 ```
+
+```
+main.w:4: FAIL: fn main: assert x == 2
+   left value: 1
+  right value: 2
+      message: x must be 2
+```
+
+Pass `--backtrace` to `wlang` to print the call stack (also for `panic`s).
+`--prod` removes `assert` statements, except in `_test.w` files.
+
+`_test.w` files should contain one or more `test_` functions and no `fn main`.
+Running `wlang test <dirs and files>` will then execute each `fn test_` functions *on both backends*.
+Use a `$test { ... }` block per `_test.w` file to control various options.
+(`backends: c`, `os: linux`, `w_flags: -d x`, `retry: 2`, `skip: <reason>`, `compare: false`).
 
 ## Concurrency
 

@@ -1905,6 +1905,9 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST, o
 	if code_ast.has_errors() {
 		return
 	}
+	if own_ast {
+		c.rewrite_asserts(mut code_ast, unresolved: true)
+	}
 
 	if own_ast {
 		enum_casts := c.comptime_generate_enum_cast_fns(mut code_ast)!

@@ -562,21 +562,7 @@ fn (mut g Gen) gen_stmt(mut b strings.Builder, id ast.StmtId) {
 			}
 		}
 		ast.AssertStmt {
-			s := g.gen_expr(stmt.expr)
-			g.flush_pending(mut b)
-			if stmt.message == ast.c_nothing {
-				g.line(mut b, 'if (!(${s})) { fprintf(stderr, "W assert failed\\n"); exit(1); }')
-			} else {
-				// message is only built if the assert fails...
-				g.line(mut b, 'if (!(${s})) {')
-				g.indent++
-				msg := g.gen_expr(stmt.message)
-				g.flush_pending(mut b)
-				g.line(mut b, 'fprintf(stderr, "W assert failed: %.*s\\n", (int)(${msg}).len, (${msg}).str);')
-				g.line(mut b, 'exit(1);')
-				g.indent--
-				g.line(mut b, '}')
-			}
+			// comptime `$if` compile of the program AST, `finalize` rewrites asserts later (`cat/assert.w`)
 		}
 		ast.ContextPushStmt {
 			g.owns_ctx = true

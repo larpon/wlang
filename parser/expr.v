@@ -283,7 +283,7 @@ pub fn comptime_const_expr(mut p Parser) ast.ExprId {
 	}
 	ident := ident_tok.lexeme
 
-	if p.mode == .normal {
+	if p.mode != .fmt {
 		p.facts.stats.comptime.const_expr++
 	}
 
@@ -1342,7 +1342,13 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		})
 	}
 
+	if p.mode != .fmt {
+		p.fn_enter(ident, is_method || is_anonymous, parameters.len, return_type, start_pos)
+	}
 	body := p.block_stmt(is_scoped: false)
+	if p.mode != .fmt {
+		p.state.fn_frames.pop()
+	}
 	body_stmt := p.ast.stmt(body)
 	if body_stmt is ast.ErrorStmt {
 		return p.ast.make_expr(ast.ErrorExpr{
@@ -2047,7 +2053,7 @@ pub fn comp_time_expr(mut p Parser) ast.ExprId {
 				pos: p.cur().pos()
 			)
 		}
-		if p.mode == .normal {
+		if p.mode != .fmt {
 			p.facts.stats.comptime.typeof_expr++
 			if p.state.depth > 0 && p.state.decl_stack.len > 0 {
 				mut decl_data := p.state.decl_stack.pop()
@@ -2084,7 +2090,7 @@ pub fn comp_time_expr(mut p Parser) ast.ExprId {
 				pos: p.cur().pos()
 			)
 		}
-		if p.mode == .normal {
+		if p.mode != .fmt {
 			p.facts.stats.comptime.sizeof_expr++
 			if p.state.depth > 0 && p.state.decl_stack.len > 0 {
 				mut decl_data := p.state.decl_stack.pop()
@@ -2103,7 +2109,7 @@ pub fn comp_time_expr(mut p Parser) ast.ExprId {
 	// $if in expression position: `x :: $if flag { a } $else { b }`
 	if compile_time_ident == .if {
 		inner := p.comptime_if_expr(true)
-		if p.mode == .normal {
+		if p.mode != .fmt {
 			p.facts.stats.comptime.if_expr++
 		}
 		return p.ast.make_expr(ast.CompTimeExpr{
@@ -2143,7 +2149,7 @@ pub fn comp_time_expr(mut p Parser) ast.ExprId {
 	}
 	expr := p.expr(bp) // TODO: the .ltgt may not work for all cases, it was adjusted for `assert $run ... == 24` in "tests/vm/compile_time_assert_run_const_in_main.w"
 
-	if p.mode == .normal {
+	if p.mode != .fmt {
 		match compile_time_ident {
 			.run {
 				p.facts.stats.comptime.run_expr++

@@ -461,7 +461,7 @@ pub fn (mut p Parser) decl_stmt() ast.StmtId {
 	}
 
 	decl_data = p.state.decl_stack.pop()
-	if p.mode == .normal && foreign == none {
+	if p.mode != .fmt && foreign == none {
 		if !p.ast.can_be_used_at_compile_time(value_expr) {
 			decl_data.hints.clear(.compile_time_const)
 		}
@@ -500,17 +500,19 @@ pub fn (mut p Parser) assert_stmt() ast.StmtId {
 			pos: start_pos
 		)
 	}
+	expr_start := p.index
 	expr := p.expr(.lowest)
+	expr_end := p.index
 	mut message := ast.c_nothing
 	if p.cur().kind == .comma {
 		p.next()
 		message = p.expr(.lowest)
 	}
-	return p.ast.make_stmt(ast.AssertStmt{
+	return p.ast.make_stmt(p.assert_info(ast.AssertStmt{
 		pos:     start_pos
 		expr:    expr
 		message: message
-	})
+	}, p.assert_source(expr_start, expr_end)))
 }
 
 // print_stmt parses `(e)print(ln)(<expr>)`
@@ -1701,6 +1703,9 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 	}
 	ident := tok.lexeme
 
+	if ident == c_test_ident {
+		return p.test_attributes_stmt(start_pos)
+	}
 	// dump(ident)
 	compile_time_ident := w.CompileTimeIdent.from(ident) or {
 		// TODO: add error test
@@ -1775,10 +1780,8 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 					pos: source_tok.pos()
 				)
 			}
-			if p.mode == .normal || p.mode == .fmt {
-				if alias !in p.facts.all_imports {
-					p.facts.all_imports << alias
-				}
+			if alias !in p.facts.all_imports {
+				p.facts.all_imports << alias
 			}
 			import_stmt_id := p.ast.make_stmt(ast.ImportStmt{
 				pos:          start_pos
@@ -1812,7 +1815,7 @@ pub fn (mut p Parser) comp_time_stmt() ast.StmtId {
 			)
 		}
 	}
-	if p.mode == .normal {
+	if p.mode != .fmt {
 		match compile_time_ident {
 			.if {
 				p.facts.stats.comptime.if_stmt++

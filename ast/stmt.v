@@ -267,8 +267,19 @@ pub struct AssertStmt {
 pub:
 	pos w.Pos
 pub mut:
-	expr    ExprId // `a == 0`
-	message ExprId // `'a is zero'`, c_nothing = none
+	expr     ExprId // `a == 0`
+	message  ExprId // `'a is zero'`, c_nothing = none
+	scope_id string
+	src      string // the source of `expr`
+	fn_name  string // the top level fn the `assert` is in
+	report   AssertReport
+}
+
+pub enum AssertReport {
+	exit          // `__assert_failed` report + end program
+	test_return   // `test.assert_fail` report + `test_` fn returns
+	test_continue // `test.assert_fail` report + closure in a `test_` fn
+	test_exit     // `test.assert_fail_exit` report + end test program, *outside* a `test_` fn
 }
 
 pub enum PrintKind {
@@ -501,9 +512,10 @@ pub mut:
 // C backend information block: `$c <lib> { #include ...; $flag .c ...; $flag .ld ... }`
 pub struct CBlockStmt {
 pub mut:
-	pos   w.Pos
-	lib   string
-	lines []string // e.g. ['#include <SDL.h>', '$flag .ld -lSDL3'] // TODO: a bit wild west at the moment, could be formal syntax??
+	pos     w.Pos
+	is_test bool // a `$test { ... }` block of a `_test.w` file, `lib` is empty
+	lib     string
+	lines   []string // e.g. ['#include <SDL.h>', '$flag .ld -lSDL3'] // TODO: a bit wild west at the moment, could be formal syntax??
 }
 
 // $<ident> <expr or stmt>

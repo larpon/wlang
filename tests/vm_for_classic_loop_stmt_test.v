@@ -12,7 +12,7 @@ fn test_last_popped_values_of_for_loop_statements() {
 }
 
 fn test_chunk_state_of_classic_for_loop() {
-	code := 'for i := 0; i < 10; i++ { assert i < 10 }'
+	code := 'for i := 0; i < 10; i++ { i < 10 }'
 	mut av, acl, facts := asserts.compile_code(code)!
 
 	offset := asserts.context_init_offset(acl.fun.chunk)
@@ -36,7 +36,7 @@ fn test_chunk_state_of_classic_for_loop() {
 	assert acl.fun.chunk.code[offset + 26..offset + 31] == [u8(OpCode.constant), 0, 0, 0,
 		u8(const_offset + 2)]
 	assert acl.fun.chunk.code[offset + 31..offset + 32] == [u8(OpCode.lt)]
-	assert acl.fun.chunk.code[offset + 32..offset + 33] == [u8(OpCode.assert)]
+	assert acl.fun.chunk.code[offset + 32..offset + 33] == [u8(OpCode.pop)]
 	assert acl.fun.chunk.code[offset + 33..offset + 36] == [u8(OpCode.get_global), 0, base]
 	assert acl.fun.chunk.code[offset + 36..offset + 41] == [u8(OpCode.constant), 0, 0, 0,
 		u8(const_offset + 3)]

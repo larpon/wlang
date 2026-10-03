@@ -139,6 +139,9 @@ pub fn build(res CResult, config BuildConfig) !string {
 		cmd << prod_cflags(determine_cc(cc_exe), target_os)
 		cmd << '-DNDEBUG'
 	}
+	if res.backtrace {
+		cmd << if determine_cc(cc_exe) == .tcc { '-bt' } else { '-rdynamic' }
+	}
 	cmd << res.cflags
 	cmd << config.cflags
 	for f in res.ldflags {

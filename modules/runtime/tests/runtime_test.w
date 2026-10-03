@@ -1,5 +1,9 @@
 $import runtime
 
+$test {
+	compare: false // prints machine dependent values
+}
+
 fn test_physical_memory() ! {
 	$if @os.windows || @os.linux {
 		total := runtime.total_memory()!
@@ -22,10 +26,10 @@ fn test_nr_cpus() {
 	assert nr_cpus > 0
 }
 
-fn test_nr_jobs() {
-	nr_jobs := runtime.nr_jobs()
-	println('     nr jobs: ${nr_jobs}')
-	assert nr_jobs > 0
+fn test_w_jobs() {
+	w_jobs := runtime.w_jobs()
+	println('      w jobs: ${w_jobs}')
+	assert w_jobs > 0
 }
 
 fn test_is_32bit() {

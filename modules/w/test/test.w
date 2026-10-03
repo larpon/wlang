@@ -1,0 +1,91 @@
+// Copyright(C) 2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+
+// test is the runtime code for `_test.w` files.
+// * Parser generates a `main` calling `start`, `fn_start`/`fn_end` per `test_` fn and `finish`
+// * CAT rewrite `assert`s into `assert_fail` calls
+$import os
+$import mem
+
+__test_file := ''
+__test_fn := ''
+__test_only_fn := ''
+__test_fns := 0
+__test_failed_fns := 0
+__test_fn_failed := false
+
+pub fn start(file string) {
+	__test_file = file
+	if only := os.getenv('W_TEST_ONLY_FN', mem.default_allocator()) {
+		__test_only_fn = only
+	}
+}
+
+pub fn fn_start(name string) bool {
+	if __test_only_fn != '' {
+		globs := __test_only_fn.split(',')
+		defer {
+			globs.free()
+		}
+		found := false
+		for glob in globs {
+			if name.match_glob(glob) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	__test_fn = name
+	__test_fn_failed = false
+	__test_fns++
+	return true
+}
+
+pub fn fn_end() {
+	if __test_fn_failed {
+		__test_failed_fns++
+	}
+	__test_fn = ''
+}
+
+// fn_error `eprintln`s error `msg` returned by the current `test_` fn.
+pub fn fn_error(line int, msg string) {
+	eprintln('${__test_file}:${line}: ✗ fn ${__test_fn}'@temp)
+	eprintln('    > failed propagation with error: ${msg}'@temp)
+	__test_fn_failed = true
+}
+
+// assert_fail `eprint`s a failed `assert` (`src`), `left` and `right` are the operand values of a failed comparison.
+pub fn assert_fail(line int, fn_name string, src string, left string, right string, msg string) {
+	eprintln('${__test_file}:${line}: ✗ fn ${fn_name}'@temp)
+	eprintln('   > assert ${src}'@temp)
+	if left != '' || right != '' {
+		eprintln('     Left value: ${left}'@temp)
+		eprintln('    Right value: ${right}'@temp)
+	}
+	if msg != '' {
+		eprintln('        Message: ${msg}'@temp)
+	}
+	__test_fn_failed = true
+}
+
+// assert_fail_exit calls `assert_fail` (`assert` outside a `test_` fn) and end the program.
+pub fn assert_fail_exit(line int, fn_name string, src string, left string, right string, msg string) {
+	assert_fail(line, fn_name, src, left, right, msg)
+	if __test_fn != '' {
+		fn_end()
+	}
+	finish()
+	exit(1)
+}
+
+// finish `eprintln`s failed `test_` fns and exits with `1`.
+pub fn finish() {
+	if __test_failed_fns > 0 {
+		eprintln('${__test_file}: ${__test_failed_fns} of ${__test_fns} test fns failed'@temp)
+		exit(1)
+	}
+}

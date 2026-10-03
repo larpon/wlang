@@ -1,4 +1,5 @@
 cmd/wlang
+cmd/wtest
 libSDL*.so*
 libSDL*.dll*
 *bytehound*
