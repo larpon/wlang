@@ -76,12 +76,3 @@ fn test_null_bytes() {
 	assert base64.decode_str('AA==') == '\0'
 	assert base64.encode([u8(0), 0, 0]) == 'AAAA'
 }
-
-// TODO: turn into a W _test.w
-fn main() {
-	test_encode_decode()
-	test_decode_incorrect_padding()
-	test_url()
-	test_null_bytes()
-	println('base64 ok')
-}

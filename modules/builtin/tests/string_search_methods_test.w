@@ -51,14 +51,3 @@ fn test_all_after_last() {
 	assert s.all_after_last('z') == s
 	assert s.all_after_last('') == s
 }
-
-// TODO: turn into a W _test.w
-fn main() {
-	test_index()
-	test_last_index()
-	test_contains()
-	test_all_before()
-	test_all_before_last()
-	test_all_after()
-	test_all_after_last()
-}

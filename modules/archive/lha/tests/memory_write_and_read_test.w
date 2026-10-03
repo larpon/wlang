@@ -87,7 +87,8 @@ fn check(archive []u8, level int, m lha.Method, data []u8, al mem.Allocator) ! {
 	r.free()
 }
 
-fn run(al mem.Allocator) ! {
+fn test_memory_write_and_read() ! {
+	al := mem.default_allocator()
 	data :: payload(9000, al)
 	for level in [0, 1, 2] {
 		for m in [lha.Method.lh1, .lh4, .lh5, .lh6, .lh7] {
@@ -97,10 +98,4 @@ fn run(al mem.Allocator) ! {
 		}
 	}
 	data.free()
-}
-
-// TODO: turn into a W _test.w
-fn main() {
-	al := mem.default_allocator()
-	run(al) or { panic(err.msg()) }
 }

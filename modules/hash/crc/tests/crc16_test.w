@@ -1,7 +1,8 @@
 $import mem
 $import hash.crc
 
-fn baked(al mem.Allocator) ! {
+fn test_baked() ! {
+	al := mem.default_allocator()
 	assert crc.crc16_bytes([]u8{}) == u16(0)
 
 	a :: '123456789'
@@ -33,7 +34,8 @@ fn baked(al mem.Allocator) ! {
 	buf.free()
 }
 
-fn generated_matches_baked(al mem.Allocator) ! {
+fn test_generated_matches_baked() ! {
+	al := mem.default_allocator()
 	t0 :: crc.crc16_table(crc.c_poly_arc)
 	assert t0[0] == u16(0)
 	assert t0[1] == u16(0xC0C1)
@@ -55,7 +57,8 @@ fn generated_matches_baked(al mem.Allocator) ! {
 	c.free()
 }
 
-fn custom_polynomials(al mem.Allocator) ! {
+fn test_custom_polynomials() ! {
+	al := mem.default_allocator()
 	data := []u8{len: 1000, @allocator: al}
 	for i in 0..1000 {
 		data[i] = u8((i * 7) % 251)
@@ -88,12 +91,4 @@ fn custom_polynomials(al mem.Allocator) ! {
 	arc.free()
 	ker.free()
 	data.free()
-}
-
-// TODO: convert to W `_test.w` once we support it :)
-fn main() {
-	al := mem.default_allocator()
-	baked(al) or { panic(err.msg()) }
-	generated_matches_baked(al) or { panic(err.msg()) }
-	custom_polynomials(al) or { panic(err.msg()) }
 }

@@ -10,7 +10,8 @@ fn payload(n int, al mem.Allocator) []u8 {
 	return b
 }
 
-fn run(al mem.Allocator) ! {
+fn test_file_write_and_read() ! {
+	al := mem.default_allocator()
 	base :: os.w_tmp_dir(al)
 	// NOTE: the V test suite run this file from several processes at once (VM, C backend, bytecode),
 	// so the directory has to be unique per process...
@@ -75,10 +76,4 @@ fn run(al mem.Allocator) ! {
 
 	os.rmdir_all(root, al)!
 	assert !os.exists(root, al)
-}
-
-// TODO: turn into a W _test.w
-fn main() {
-	al := mem.default_allocator()
-	run(al) or { panic(err.msg()) }
 }

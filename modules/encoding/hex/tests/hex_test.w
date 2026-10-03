@@ -53,11 +53,3 @@ fn test_decode_0x() ! {
 	assert hex.decode('0x0123456789abcdef')! == [u8(0x01), 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef]
 	assert hex.decode('0X123456789ABCDEF')! == [u8(0x01), 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef]
 }
-
-// TODO: turn into a W _test.w
-fn main() {
-	test_decode() or { panic(err.msg()) }
-	test_decode_fails()
-	test_encode() or { panic(err.msg()) }
-	test_decode_0x() or { panic(err.msg()) }
-}

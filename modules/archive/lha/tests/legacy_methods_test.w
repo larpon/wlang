@@ -235,8 +235,7 @@ fn archive_lz5(al mem.Allocator) []u8 {
 	], al)
 }
 
-// TODO: turn into a W _test.w
-fn main() {
+fn test_legacy_methods() ! {
 	al := mem.default_allocator()
 	pairs := [lha.Method.lh1, .lh2, .lh3, .lzs, .lz5]
 	for i in 0..pairs.len {
@@ -251,7 +250,7 @@ fn main() {
 		} else {
 			archive_lz5(al)
 		}
-		check(a, pairs[i], al) or { panic(err.msg()) }
+		check(a, pairs[i], al)!
 		a.free()
 	}
 }

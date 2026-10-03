@@ -44,7 +44,8 @@ fn to_from(src []u8, m lha.Method, level int, al mem.Allocator) !u64 {
 	return n
 }
 
-fn all_methods(al mem.Allocator) ! {
+fn test_all_methods() ! {
+	al := mem.default_allocator()
 	text :: repeated(2500, al)
 	rnd :: noisy(800, al)
 	flat := []u8{len: 1000, @allocator: al}
@@ -83,7 +84,8 @@ fn all_methods(al mem.Allocator) ! {
 	one.free()
 }
 
-fn in_window(al mem.Allocator) ! {
+fn test_in_window() ! {
+	al := mem.default_allocator()
 	n :: 9000
 	b := []u8{len: n, @allocator: al}
 	x := u32(987654321)
@@ -104,7 +106,8 @@ fn in_window(al mem.Allocator) ! {
 	b.free()
 }
 
-fn checksums(al mem.Allocator) ! {
+fn test_checksums() ! {
+	al := mem.default_allocator()
 	src :: repeated(3000, al)
 	sum :: crc.crc16_bytes(src)
 	packed :: lha.encode_bytes(src, lha.Method.lh5, allocator: al)!
@@ -127,7 +130,8 @@ fn decode_fail(src []u8, m lha.Method, al mem.Allocator) bool {
 	return false
 }
 
-fn no_pack_methods(al mem.Allocator) ! {
+fn test_no_pack_methods() ! {
+	al := mem.default_allocator()
 	src :: repeated(100, al)
 
 	for m in [
@@ -148,13 +152,4 @@ fn no_pack_methods(al mem.Allocator) ! {
 	assert !encode_fail(src, lha.Method.lh1, al)
 	assert !encode_fail(src, lha.Method.lh5, al)
 	src.free()
-}
-
-// TODO: turn into a W _test.w
-fn main() {
-	al := mem.default_allocator()
-	all_methods(al) or { panic(err.msg()) }
-	in_window(al) or { panic(err.msg()) }
-	checksums(al) or { panic(err.msg()) }
-	no_pack_methods(al) or { panic(err.msg()) }
 }

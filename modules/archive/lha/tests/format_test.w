@@ -1,6 +1,6 @@
 $import archive.lha
 
-fn methods() {
+fn test_methods() {
 	assert lha.Method.lh0.id() == '-lh0-'
 	assert lha.Method.lh5.id() == '-lh5-'
 	assert lha.Method.lhd.id() == '-lhd-'
@@ -58,7 +58,7 @@ fn methods() {
 	assert lha.Method.lh0.name() == 'stored'
 }
 
-fn ids() {
+fn test_ids() {
 	for m in [
 		lha.Method.lh0,
 		.lh1,
@@ -83,7 +83,7 @@ fn ids() {
 	assert lha.method_from_id(&u8('-zz0-'.str)) == lha.Method.unknown
 }
 
-fn paths() {
+fn test_paths() {
 	assert lha.is_safe_path('a.txt')
 	assert lha.is_safe_path('dir/a.txt')
 	assert lha.is_safe_path('a..b/c')
@@ -94,11 +94,4 @@ fn paths() {
 	assert !lha.is_safe_path('C:/a.txt')
 	assert !lha.is_safe_path('DH0:a.txt')
 	assert !lha.is_safe_path('\\a.txt')
-}
-
-// TODO: turn into a W _test.w
-fn main() {
-	methods()
-	ids()
-	paths()
 }

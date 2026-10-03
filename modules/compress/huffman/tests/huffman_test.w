@@ -29,7 +29,8 @@ fn bits_of(out []u8, at int, v int, n int) int {
 	return at + n
 }
 
-fn canonical_codes(al mem.Allocator) ! {
+fn test_canonical_codes() ! {
+	al := mem.default_allocator()
 	lens := []u8{len: 8, @allocator: al}
 
 	lens[0] = u8(2)
@@ -71,7 +72,8 @@ fn canonical_codes(al mem.Allocator) ! {
 	lens.free()
 }
 
-fn reversed_codes(al mem.Allocator) ! {
+fn test_reversed_codes() ! {
+	al := mem.default_allocator()
 	plain :: huffman.new_enc(8, allocator: al)!
 	rev :: huffman.new_enc(8, reversed: true, allocator: al)!
 	plain.clear_freq(8)
@@ -105,7 +107,8 @@ fn reversed_codes(al mem.Allocator) ! {
 	plain.free()
 }
 
-fn single_symbol(al mem.Allocator) ! {
+fn test_single_symbol() ! {
+	al := mem.default_allocator()
 	lha_side :: huffman.new_enc(16, has_single: true, allocator: al)!
 	lha_side.clear_freq(16)
 	lha_side.freq[9] = u32(5)
@@ -129,7 +132,8 @@ fn single_symbol(al mem.Allocator) ! {
 	lha_side.free()
 }
 
-fn length_limit(al mem.Allocator) ! {
+fn test_length_limit() ! {
+	al := mem.default_allocator()
 	n :: 40
 	e :: huffman.new_enc(n, has_single: true, allocator: al)!
 	e.clear_freq(n)
@@ -153,7 +157,8 @@ fn length_limit(al mem.Allocator) ! {
 	e.free()
 }
 
-fn invalid_tables(al mem.Allocator) ! {
+fn test_invalid_tables() ! {
+	al := mem.default_allocator()
 	h :: huffman.new_decode(8, 4, false, al)!
 	lens := []u8{len: 8, @allocator: al}
 
@@ -194,14 +199,4 @@ fn invalid_tables(al mem.Allocator) ! {
 
 	lens.free()
 	h.free()
-}
-
-// TODO: turn into a W _test.w
-fn main() {
-	al := mem.default_allocator()
-	canonical_codes(al) or { panic(err.msg()) }
-	reversed_codes(al) or { panic(err.msg()) }
-	single_symbol(al) or { panic(err.msg()) }
-	length_limit(al) or { panic(err.msg()) }
-	invalid_tables(al) or { panic(err.msg()) }
 }

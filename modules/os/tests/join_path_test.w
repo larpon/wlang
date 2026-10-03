@@ -8,7 +8,9 @@ fn eq(got string, want string) {
 	assert got == want
 }
 
-fn test_join_path(a mem.Allocator) {
+fn test_join_path() {
+	arena := mem.make_arena(64 * 1024)
+	a :: arena.allocator()
 	eq(os.join_path('', '', '', a), '')
 	eq(os.join_path('', '', a), '')
 	eq(os.join_path('', a), '')
@@ -49,9 +51,12 @@ fn test_join_path(a mem.Allocator) {
 		eq(os.join_path('/foo/bar', './.././file.txt', a), '/foo/bar/../file.txt')
 		eq(os.join_path('v', 'foo/bar\\baz', '/dir', a), 'v/foo/bar/baz/dir')
 	}
+	arena.free()
 }
 
-fn test_join_path_single(a mem.Allocator) {
+fn test_join_path_single() {
+	arena := mem.make_arena(64 * 1024)
+	a :: arena.allocator()
 	eq(os.join_path_single('', '', a), '')
 	eq(os.join_path_single('', './b', a), 'b')
 	eq(os.join_path_single('', '/b', a), 'b')
@@ -74,14 +79,5 @@ fn test_join_path_single(a mem.Allocator) {
 		eq(os.join_path_single('./a', './b', a), './a/b')
 		eq(os.join_path_single('a', './b', a), 'a/b')
 	}
-}
-
-// TODO: convert to W `_test.w` when ready...
-fn main() {
-	arena := mem.make_arena(64 * 1024)
-	a :: arena.allocator()
-	test_join_path(a)
-	test_join_path_single(a)
 	arena.free()
-	println('ok')
 }

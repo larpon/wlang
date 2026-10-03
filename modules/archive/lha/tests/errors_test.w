@@ -37,7 +37,8 @@ fn extract_fail(r &lha.Reader, i int) bool {
 	return false
 }
 
-fn not_an_archive(al mem.Allocator) {
+fn test_not_an_archive() {
+	al := mem.default_allocator()
 	junk := []u8{len: 64, @allocator: al}
 	for i in 0..64 {
 		junk[i] = u8(i + 1)
@@ -53,14 +54,16 @@ fn not_an_archive(al mem.Allocator) {
 	empty.free()
 }
 
-fn invalid_checksum(al mem.Allocator) {
+fn test_invalid_checksum() {
+	al := mem.default_allocator()
 	a := small_archive(al)
 	a[1] = a[1] ^ u8(0xFF) // level 0/1 header checksum byte
 	assert reader_fail(a, al)
 	a.free()
 }
 
-fn invalid_data(al mem.Allocator) {
+fn test_invalid_data() {
+	al := mem.default_allocator()
 	src := []u8{len: 4000, @allocator: al}
 	p :: 'lha invalid or damaged compressed data '
 	b :: &u8(p.str)
@@ -89,7 +92,8 @@ fn invalid_data(al mem.Allocator) {
 	src.free()
 }
 
-fn out_of_range(al mem.Allocator) {
+fn test_out_of_range() {
+	al := mem.default_allocator()
 	a := small_archive(al)
 	r := lha.new_bytes_reader(a, allocator: al) or { panic(err.msg()) }
 	assert r.len() == 1
@@ -111,7 +115,8 @@ fn out_of_range(al mem.Allocator) {
 	a.free()
 }
 
-fn unsafe_paths(al mem.Allocator) {
+fn test_unsafe_paths() {
+	al := mem.default_allocator()
 	w := lha.new_memory_writer(u64(0), allocator: al) or { panic(err.msg()) }
 	w.add_string('../escape.txt', 'nope') or { panic(err.msg()) }
 	total := w.finish() or { panic(err.msg()) }
@@ -131,7 +136,8 @@ fn unsafe_paths(al mem.Allocator) {
 	a.free()
 }
 
-fn writer_no_no(al mem.Allocator) {
+fn test_writer_no_no() {
+	al := mem.default_allocator()
 	w := lha.new_memory_writer(u64(0), allocator: al) or { panic(err.msg()) }
 	failed := false
 	w.add_string('', 'no name') or { failed = true }
@@ -157,7 +163,8 @@ fn writer_no_no(al mem.Allocator) {
 	assert !writer_level_fail(2, al)
 }
 
-fn long_name_needs_level2(al mem.Allocator) {
+fn test_long_name_needs_level2() {
+	al := mem.default_allocator()
 	buf := []u8{len: 300, @allocator: al}
 	for i in 0..300 {
 		buf[i] = u8(97 + (i % 26))
@@ -190,16 +197,4 @@ fn long_name_needs_level2(al mem.Allocator) {
 	r.free()
 	a.free()
 	buf.free()
-}
-
-// TODO: turn into a W _test.w
-fn main() {
-	al := mem.default_allocator()
-	not_an_archive(al)
-	invalid_checksum(al)
-	invalid_data(al)
-	out_of_range(al)
-	unsafe_paths(al)
-	writer_no_no(al)
-	long_name_needs_level2(al)
 }

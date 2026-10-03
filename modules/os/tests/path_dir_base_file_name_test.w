@@ -33,10 +33,3 @@ fn test_file_name() {
 	assert os.file_name('v/vlib/os') == 'os'
 	assert os.file_name('filename') == 'filename'
 }
-
-// TODO: turn into a W _test.w
-fn main() {
-	test_dir()
-	test_base()
-	test_file_name()
-}

@@ -1,6 +1,6 @@
 $import encoding.binary
 
-fn reads() {
+fn test_reads() {
 	b :: [u8(0x12), 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xde, 0xf0, 0x01]
 
 	assert binary.read_le_u16(b, 0) == u16(0x3412)
@@ -19,7 +19,7 @@ fn reads() {
 	assert binary.read_be_u64(b, 1) == u64(0x3456789abcdef001)
 }
 
-fn writes() {
+fn test_writes() {
 	b := []u8{len: 9}
 
 	binary.write_le_u16(b, 0, u16(0x1234))
@@ -44,7 +44,7 @@ fn writes() {
 	assert b[8] == u8(0xf0)
 }
 
-fn write_read() {
+fn test_write_read() {
 	b := []u8{len: 12}
 	binary.write_le_u16(b, 3, u16(0xffee))
 	assert binary.read_le_u16(b, 3) == u16(0xffee)
@@ -60,7 +60,7 @@ fn write_read() {
 	assert binary.read_be_u64(b, 3) == u64(0xffeeddccbbaa9988)
 }
 
-fn ptr() {
+fn test_ptr() {
 	b := [u8(0x12), 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xde, 0xf0, 0x01]
 	p :: &u8(b.data)
 
@@ -83,12 +83,4 @@ fn ptr() {
 	assert binary.read_le_u64(b, 1) == u64(0xffeeddccbbaa9988)
 	binary.write_be_u64_ptr(p, 1, u64(0xffeeddccbbaa9988))
 	assert binary.read_be_u64(b, 1) == u64(0xffeeddccbbaa9988)
-}
-
-// TODO: turn into a W _test.w
-fn main() {
-	reads()
-	writes()
-	write_read()
-	ptr()
 }
