@@ -33,7 +33,6 @@ fn test_generic_fn_return_map_of_generic_struct() {
 	assert '${a}' == '#{}'
 }
 
-// NOTE: W has no test runner for `.w` files yet, `main` calls the tests in order
 fn main() {
 	test_generic_fn_return_array_of_generic_struct()
 	test_generic_fn_return_chan_of_generic_struct()

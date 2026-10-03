@@ -370,17 +370,16 @@ fn test_rand_hex() {
 
 fn test_rand_ascii() {
 	rand.seed([u32(0), 1])
-	// NOTE: W has no raw strings (`r'...'`)
 	outputs := [
-		'Yj6x`haolJh8UwGP.gq,Uj+\\I',
-		'5F@!@WF@tAulVN5-FqF;u"Y-9',
-		'vo1xB>.MIu2lGj~f&\$a4wNYeC',
-		',M0o#M*QHa\\myH{Bkkp#s&7/I',
-		'abRN)Iq`)@b_*jKU_1x\$Iv-ZF',
-		'-@wQzJR0y+%{As"pqz.:Sz,L%',
-		'1px~?MLh16UAVWO51>X~%3n7S',
-		'Ed!vev=B-?OS)"W}N8gH5zU.R',
-		'FR~8;&wB`!NFCRR,_IsIG{y|l',
+		r'Yj6x`haolJh8UwGP.gq,Uj+\I',
+		r'5F@!@WF@tAulVN5-FqF;u"Y-9',
+		r'vo1xB>.MIu2lGj~f&$a4wNYeC',
+		r',M0o#M*QHa\myH{Bkkp#s&7/I',
+		r'abRN)Iq`)@b_*jKU_1x$Iv-ZF',
+		r'-@wQzJR0y+%{As"pqz.:Sz,L%',
+		r'1px~?MLh16UAVWO51>X~%3n7S',
+		r'Ed!vev=B-?OS)"W}N8gH5zU.R',
+		r'FR~8;&wB`!NFCRR,_IsIG{y|l',
 	]
 	for output in outputs {
 		assert rand.ascii(25) == output

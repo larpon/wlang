@@ -586,8 +586,7 @@ fn test_is_odd() {
 
 fn test_addition() {
 	for t in add_test_data {
-		// NOTE: W has no `assert <cond>, <message>`
-		assert t.augend.plus(t.addend) == t.sum
+		assert t.augend.plus(t.addend) == t.sum, 't.augend: ${t.augend}  + t.addend: ${t.addend}'
 	}
 }
 
@@ -603,8 +602,7 @@ fn test_add_sign() {
 
 fn test_subtraction() {
 	for t in sub_test_data {
-		// NOTE: W has no `assert <cond>, <message>`
-		assert t.minuend.minus(t.subtrahend) == t.difference
+		assert t.minuend.minus(t.subtrahend) == t.difference, 't.minuend: ${t.minuend}  - t.subtrahend: ${t.subtrahend}'
 	}
 }
 
@@ -667,14 +665,14 @@ fn test_div_mod() {
 	}
 
 	// an extra test for checked division by zero
-	// NOTE: W's `if x := <call>` is for options only, and W has no `assert <cond>, <message>`
+	// NOTE: W's `if x := <call>` is for options only
 	divided := true
 	_ := div_mod_test_data[0].dividend.div_mod_checked(big.integer_from_int(0)) or {
 		divided = false
 		big.DivModRetRes{}
 	}
 	if divided {
-		assert false // Division by 0 should return an error
+		assert false, 'Division by 0 should return an error'
 	}
 }
 
@@ -941,8 +939,7 @@ fn test_integer_from_bytes_ignores_potential_leading_zero_bytes() {
 
 fn test_pow2_is_power_of_2() {
 	for n in 22000..22010 {
-		// NOTE: W has no `assert <cond>, <message>`
-		assert big.two_int.pow(u32(n)).is_power_of_2()
+		assert big.two_int.pow(u32(n)).is_power_of_2(), 'pow2: ${n}'
 	}
 }
 
