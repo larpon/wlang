@@ -61,7 +61,7 @@ fn test_pure_posix_short() ! {
 	assert config.u == 2
 }
 
-fn test_pure_posix_multi_short(args []string) ! {
+fn check_pure_posix_multi_short(args []string) ! {
 	m := flag.to_struct.<Config>(args, style: .short)!
 	config := m.res
 	device := config.device
@@ -103,7 +103,7 @@ fn test_pure_posix_short_no_exe() ! {
 	assert config.paths.len == 0
 }
 
-fn test_pure_posix_short_with_tail(args []string, skip u16) ! {
+fn check_pure_posix_short_with_tail(args []string, skip u16) ! {
 	m := flag.to_struct.<Config>(args, skip: skip, style: .short)!
 	config := m.res
 	device := config.device
@@ -120,20 +120,14 @@ fn test_pure_posix_short_with_tail(args []string, skip u16) ! {
 	assert config.paths[2] == '/path/to/z'
 }
 
-fn main() {
-	test_pure_posix_short() or { panic(err.msg()) }
-	test_pure_posix_multi_short(['-vv', 'vvv', '-done', '-d', 'two', '-yxz2']) or { panic(err.msg()) }
-	test_pure_posix_multi_short(['-vv', 'vvv', '-done', '-d', 'two', '-yxz', '2']) or {
-		panic(err.msg())
-	}
-	test_pure_posix_multi_short(['-vv', 'vvv', '-xyz', '2', '-done', '-d', 'two']) or {
-		panic(err.msg())
-	}
-	test_pure_posix_multi_short(['-yxz2', '-vv', 'vvv', '-done', '-d', 'two']) or { panic(err.msg()) }
-	test_pure_posix_multi_short_err_1() or { panic(err.msg()) }
-	test_pure_posix_short_no_exe() or { panic(err.msg()) }
-	test_pure_posix_short_with_tail(exe_and_posix_args_with_tail(), u16(1)) or { panic(err.msg()) }
-	test_pure_posix_short_with_tail(tail_of(exe_and_posix_args_with_tail()), u16(0)) or {
-		panic(err.msg())
-	}
+fn test_pure_posix_multi_short() ! {
+	check_pure_posix_multi_short(['-vv', 'vvv', '-done', '-d', 'two', '-yxz2'])!
+	check_pure_posix_multi_short(['-vv', 'vvv', '-done', '-d', 'two', '-yxz', '2'])!
+	check_pure_posix_multi_short(['-vv', 'vvv', '-xyz', '2', '-done', '-d', 'two'])!
+	check_pure_posix_multi_short(['-yxz2', '-vv', 'vvv', '-done', '-d', 'two'])!
+}
+
+fn test_pure_posix_short_with_tail() ! {
+	check_pure_posix_short_with_tail(exe_and_posix_args_with_tail(), u16(1))!
+	check_pure_posix_short_with_tail(tail_of(exe_and_posix_args_with_tail()), u16(0))!
 }

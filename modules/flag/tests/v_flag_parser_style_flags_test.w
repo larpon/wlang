@@ -48,7 +48,7 @@ fn exe_and_v_flag_parser_args_with_tail() []string {
 	]
 }
 
-fn test_long_v_style(args []string, skip u16) ! {
+fn check_long_v_style(args []string, skip u16) ! {
 	m := flag.to_struct.<Prefs>(args, skip: skip, style: .v_flag_parser)!
 	prefs := m.res
 	assert prefs.version
@@ -64,7 +64,7 @@ fn test_long_v_style(args []string, skip u16) ! {
 	assert prefs.not_mapped == 'not changed'
 }
 
-fn test_long_v_style_with_tail(args []string, skip u16) ! {
+fn check_long_v_style_with_tail(args []string, skip u16) ! {
 	m := flag.to_struct.<Prefs>(args, skip: skip, style: .v_flag_parser)!
 	prefs := m.res
 	assert prefs.version
@@ -122,15 +122,12 @@ fn test_long_v_style_error_message() ! {
 	assert failed2
 }
 
-fn main() {
-	test_long_v_style(exe_and_v_flag_parser_args(), u16(1)) or { panic(err.msg()) }
-	test_long_v_style(tail_of(exe_and_v_flag_parser_args()), u16(0)) or { panic(err.msg()) }
-	test_long_v_style_with_tail(exe_and_v_flag_parser_args_with_tail(), u16(1)) or {
-		panic(err.msg())
-	}
-	test_long_v_style_with_tail(tail_of(exe_and_v_flag_parser_args_with_tail()), u16(0)) or {
-		panic(err.msg())
-	}
-	test_long_v_style_with_exe_and_short_alias() or { panic(err.msg()) }
-	test_long_v_style_error_message() or { panic(err.msg()) }
+fn test_long_v_style() ! {
+	check_long_v_style(exe_and_v_flag_parser_args(), u16(1))!
+	check_long_v_style(tail_of(exe_and_v_flag_parser_args()), u16(0))!
+}
+
+fn test_long_v_style_with_tail() ! {
+	check_long_v_style_with_tail(exe_and_v_flag_parser_args_with_tail(), u16(1))!
+	check_long_v_style_with_tail(tail_of(exe_and_v_flag_parser_args_with_tail()), u16(0))!
 }

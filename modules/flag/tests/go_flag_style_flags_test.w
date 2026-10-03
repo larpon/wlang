@@ -1,7 +1,9 @@
-// Test .w (W) parse style
+// Test .go_flag (GO `flag` module) parse style
 $import flag
 
 struct Prefs {
+	flag       bool
+	flag_value string
 	version    bool @[short: v]
 	is_live    bool @[long: live]
 	is_done    bool @[long: done]
@@ -21,27 +23,37 @@ fn tail_of(a []string) []string {
 	return out
 }
 
-fn exe_and_w_args() []string {
+fn exe_and_go_flag_args() []string {
 	return [
-		'/path/to/exe', '-version', '-d',
-		'ident=val', '-o', '/path/to',
-		'-test', 'abc', '-done',
-		'-define', 'two', '-live',
+		'/path/to/exe',
+		'-version',
+		'-d',
+		'ident=val',
+		'-o',
+		'/path/to',
+		'-test',
+		'abc',
+		'-done',
+		'-define',
+		'two',
+		'-live',
+		'--flag',
+		'--flag-value=ok',
 	]
 }
 
-fn exe_and_w_args_with_tail() []string {
+fn exe_and_go_flag_args_with_tail() []string {
 	return [
-		'/path/to/exe', '-version', '-d',
-		'ident=val', '-test', 'abc',
-		'-done', '-d', 'two',
-		'-live', 'run', '/path/to',
+		'/path/to/exe', '-version', '--flag', '--flag-value=ok', '-d', 'ident=val', '-test',
+		'abc', '-done', '-d', 'two', '-live', 'run', '/path/to',
 	]
 }
 
-fn test_pure_w_style(args []string, skip u16) ! {
-	m := flag.to_struct.<Prefs>(args, skip: skip, style: .w)!
+fn check_go_flag_style(args []string, skip u16) ! {
+	m := flag.to_struct.<Prefs>(args, skip: skip, style: .go_flag)!
 	prefs := m.res
+	assert prefs.flag
+	assert prefs.flag_value == 'ok'
 	assert prefs.version
 	assert prefs.is_live
 	assert prefs.is_done
@@ -54,9 +66,11 @@ fn test_pure_w_style(args []string, skip u16) ! {
 	assert prefs.not_mapped == 'not changed'
 }
 
-fn test_pure_w_style_with_tail(args []string, skip u16) ! {
-	m := flag.to_struct.<Prefs>(args, skip: skip, style: .w)!
+fn check_go_flag_style_with_tail(args []string, skip u16) ! {
+	m := flag.to_struct.<Prefs>(args, skip: skip, style: .go_flag)!
 	prefs := m.res
+	assert prefs.flag
+	assert prefs.flag_value == 'ok'
 	assert prefs.version
 	assert prefs.is_live
 	assert prefs.is_done
@@ -72,9 +86,12 @@ fn test_pure_w_style_with_tail(args []string, skip u16) ! {
 	assert prefs.tail[1] == '/path/to'
 }
 
-fn main() {
-	test_pure_w_style(exe_and_w_args(), u16(1)) or { panic(err.msg()) }
-	test_pure_w_style(tail_of(exe_and_w_args()), u16(0)) or { panic(err.msg()) }
-	test_pure_w_style_with_tail(exe_and_w_args_with_tail(), u16(1)) or { panic(err.msg()) }
-	test_pure_w_style_with_tail(tail_of(exe_and_w_args_with_tail()), u16(0)) or { panic(err.msg()) }
+fn test_go_flag_style() ! {
+	check_go_flag_style(exe_and_go_flag_args(), u16(1))!
+	check_go_flag_style(tail_of(exe_and_go_flag_args()), u16(0))!
+}
+
+fn test_go_flag_style_with_tail() ! {
+	check_go_flag_style_with_tail(exe_and_go_flag_args_with_tail(), u16(1))!
+	check_go_flag_style_with_tail(tail_of(exe_and_go_flag_args_with_tail()), u16(0))!
 }

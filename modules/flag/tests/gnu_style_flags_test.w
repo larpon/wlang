@@ -42,7 +42,7 @@ fn exe_and_gnu_args_with_tail() []string {
 	]
 }
 
-fn test_pure_gnu_long(args []string, skip u16) ! {
+fn check_pure_gnu_long(args []string, skip u16) ! {
 	m := flag.to_struct.<Config>(args, skip: skip, style: .long)!
 	config := m.res
 	assert config.f == f32(10.2)
@@ -54,7 +54,7 @@ fn test_pure_gnu_long(args []string, skip u16) ! {
 	assert config.version_str == '1.2.3'
 }
 
-fn test_pure_gnu_long_with_tail(args []string, skip u16) ! {
+fn check_pure_gnu_long_with_tail(args []string, skip u16) ! {
 	m := flag.to_struct.<Config>(args, skip: skip, style: .long)!
 	config := m.res
 	assert config.path == '/path/to/x' // path is of type `string`, not `[]string`
@@ -64,11 +64,12 @@ fn test_pure_gnu_long_with_tail(args []string, skip u16) ! {
 	assert config.amount == 6
 }
 
-fn main() {
-	test_pure_gnu_long(exe_and_gnu_args(), u16(1)) or { panic(err.msg()) }
-	test_pure_gnu_long(tail_of(exe_and_gnu_args()), u16(0)) or { panic(err.msg()) }
-	test_pure_gnu_long_with_tail(exe_and_gnu_args_with_tail(), u16(1)) or { panic(err.msg()) }
-	test_pure_gnu_long_with_tail(tail_of(exe_and_gnu_args_with_tail()), u16(0)) or {
-		panic(err.msg())
-	}
+fn test_pure_gnu_long() ! {
+	check_pure_gnu_long(exe_and_gnu_args(), u16(1))!
+	check_pure_gnu_long(tail_of(exe_and_gnu_args()), u16(0))!
+}
+
+fn test_pure_gnu_long_with_tail() ! {
+	check_pure_gnu_long_with_tail(exe_and_gnu_args_with_tail(), u16(1))!
+	check_pure_gnu_long_with_tail(tail_of(exe_and_gnu_args_with_tail()), u16(0))!
 }
