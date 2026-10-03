@@ -174,7 +174,8 @@ fn (mut g Gen) gen_infix(e ast.InfixExpr) string {
 	// NOTE: string comparison cannot use C `==`/`!=` on the struct...
 	lt := g.infer(e.left)
 	rt := g.infer(e.right)
-	l_str := !lt.is_ref() && (lt.unwrap_alias() is types.String || lt.is_builtin_string())
+	l_str := !lt.is_ref()
+		&& (lt.unwrap_alias() is types.String || lt.unwrap_alias().is_builtin_string_type())
 	r_str := !rt.is_ref() && rt.unwrap_alias() is types.String
 	if l_str {
 		if cmp := str_cmp_c(op, left, right) {
