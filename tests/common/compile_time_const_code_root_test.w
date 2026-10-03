@@ -1,4 +1,4 @@
-fn main() {
+fn test_compile_time_const_code_root() {
 	root :: @code.root
 
 	assert root.len > 0

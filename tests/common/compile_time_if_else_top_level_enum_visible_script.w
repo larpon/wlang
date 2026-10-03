@@ -1,4 +1,4 @@
-// Script-mode form of `compile_time_if_else_top_level_enum_visible.w`.
+// Script-mode form of `compile_time_if_else_top_level_enum_visible_test.w`.
 $if @os.linux {
 	enum Color {
 		red

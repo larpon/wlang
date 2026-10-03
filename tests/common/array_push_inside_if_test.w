@@ -1,4 +1,4 @@
-fn main() {
+fn test_array_push_inside_if() {
 	a := [1, 2]
 	if true {
 		a << 99

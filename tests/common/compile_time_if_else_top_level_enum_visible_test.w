@@ -13,7 +13,7 @@ $if @os.linux {
 	}
 }
 
-fn main() {
+fn test_compile_time_if_else_top_level_enum_visible() {
 	c := Color.green
 	println(c)
 }

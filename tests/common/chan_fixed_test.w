@@ -7,7 +7,3 @@ fn test_main() {
 	println(d)
 	assert d == [2]int{1, 2}
 }
-
-fn main() {
-	test_main()
-}

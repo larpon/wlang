@@ -23,7 +23,7 @@ pick :: $if @os.linux {
 	}
 }
 
-fn main() {
+fn test_compile_time_if_else_nested_if_at_tail_with_main() {
 	v := pick(10)
 	println(v)
 	assert v == 11

@@ -1,4 +1,4 @@
-fn main() {
+fn test_block_local_reuse_after_addr_of() {
 	buf := []u8{len: 4}
 	sum := 0
 	for i := 0; i < 4; i++ {

@@ -14,7 +14,3 @@ fn test_main() {
 	out := check.<int>(5)
 	assert out == 5
 }
-
-fn main() {
-	test_main()
-}

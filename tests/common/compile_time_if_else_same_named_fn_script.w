@@ -1,4 +1,4 @@
-// Script-mode form of `compile_time_if_else_same_named_fn_with_main.w`.
+// Script-mode form of `compile_time_if_else_same_named_fn_with_main_test.w`.
 $if @os.windows {
 	fn pick() int {
 		return 1

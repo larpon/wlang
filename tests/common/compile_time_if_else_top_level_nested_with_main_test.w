@@ -11,7 +11,7 @@ $if mode_a {
 	$println('neither')
 }
 
-fn main() {
+fn test_compile_time_if_else_top_level_nested_with_main() {
 	result := 0
 	$if mode_a {
 		result = 1

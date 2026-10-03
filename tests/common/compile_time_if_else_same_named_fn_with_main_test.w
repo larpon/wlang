@@ -11,7 +11,7 @@ $if @os.windows {
 	}
 }
 
-fn main() {
+fn test_compile_time_if_else_same_named_fn_with_main() {
 	v := pick()
 	println(v)
 	assert v == 42

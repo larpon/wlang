@@ -9,7 +9,3 @@ fn test_chan_push_enum() {
 	println(<-ch)
 	assert true
 }
-
-fn main() {
-	test_chan_push_enum()
-}

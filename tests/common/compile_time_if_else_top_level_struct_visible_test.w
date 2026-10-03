@@ -12,7 +12,7 @@ $if @os.linux {
 	}
 }
 
-fn main() {
+fn test_compile_time_if_else_top_level_struct_visible() {
 	p := Point{}
 	println(p.x)
 	assert p.x == 1

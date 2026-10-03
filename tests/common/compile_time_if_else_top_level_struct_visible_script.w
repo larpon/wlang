@@ -1,4 +1,4 @@
-// Script-mode form of `compile_time_if_else_top_level_struct_visible.w`.
+// Script-mode form of `compile_time_if_else_top_level_struct_visible_test.w`.
 $if @os.linux {
 	struct Point {
 		x int = 1

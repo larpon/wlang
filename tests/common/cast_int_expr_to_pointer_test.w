@@ -1,6 +1,6 @@
 $import mem
 
-fn main() {
+fn test_cast_int_expr_to_pointer() {
 	buf := &u8(mem.malloc(usize(16)))
 	buf[8] = u8(42)
 	buf[9] = u8(43)

@@ -1,4 +1,4 @@
-fn main() {
+fn test_compile_time_if_builtin_const_os_with_main() {
 	$if @os.linux {
 		println('linux')
 		assert true
