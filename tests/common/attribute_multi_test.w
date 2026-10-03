@@ -16,7 +16,7 @@ fn use_b(b Beta) int {
 	return b.y
 }
 
-fn main() {
+fn test_attribute_multi() {
 	assert use_a() == 1
 	assert use_b() == 2
 }

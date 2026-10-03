@@ -26,7 +26,7 @@ fn get_ints(al mem.Allocator) []int {
 	return []int{len: 3, init: 7, @allocator: al}
 }
 
-fn main() {
+fn test_call_result_member_access() {
 	arena := mem.make_arena(65536)
 	al :: arena.allocator()
 
