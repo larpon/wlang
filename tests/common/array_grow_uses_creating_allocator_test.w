@@ -26,7 +26,7 @@ fn make_tracked_arr(counter &void) []int {
 	return []int{}
 }
 
-fn main() {
+fn test_array_grow_uses_creating_allocator() {
 	counter := mem.malloc(1)
 	counter[0] = 0
 

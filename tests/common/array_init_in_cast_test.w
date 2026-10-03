@@ -6,7 +6,7 @@ fn first(b []int) int {
 	return b[0]
 }
 
-fn main() {
+fn test_array_init_in_cast() {
 	assert int(first_or([u8(7), 8, 9])) == 7
 	assert int(first([1, 2, 3])) == 1
 	assert int([1, 2, 3][1]) == 2

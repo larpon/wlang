@@ -1,4 +1,4 @@
-fn main() {
+fn test_array_in_nested_block() {
 	{
 		arr := [10, 20, 30]
 		arr << 40

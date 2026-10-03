@@ -5,7 +5,7 @@ fn g(n int) int {
 	return n
 }
 
-fn main() {
+fn test_array_init_in_for_condition() {
 	i := 0
 	for [i, 9][0] < 3 {
 		i = i + 1

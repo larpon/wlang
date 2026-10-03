@@ -1,4 +1,4 @@
-fn main() {
+fn test_array_in() {
 	assert 2 in [1, 2, 3]
 	assert 9 !in [1, 2, 3]
 

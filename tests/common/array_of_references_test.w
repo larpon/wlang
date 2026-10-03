@@ -1,4 +1,4 @@
-fn main() {
+fn test_array_of_references() {
 	x := 42
 	p := &x
 	a := [p]

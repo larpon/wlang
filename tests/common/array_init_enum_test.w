@@ -4,7 +4,7 @@ enum Color {
 	blue
 }
 
-fn main() {
+fn test_array_init_enum() {
 	a := []Color{len: 3, init: .blue}
 	assert a.len == 3
 	assert a[0] == Color.blue

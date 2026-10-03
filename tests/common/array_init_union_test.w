@@ -3,7 +3,7 @@ union Num {
 	f f64
 }
 
-fn main() {
+fn test_array_init_union() {
 	a := []Num{len: 2, init: Num{i: 7}}
 	assert a.len == 2
 	assert a[0].i == 7

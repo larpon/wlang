@@ -1,7 +1,7 @@
 $import mem
 
 // Zero arena allocations should return unique addresses (like `malloc(0)`)
-fn main() {
+fn test_arena_zero_size_alloc_unique() {
 	arena := mem.make_arena(4096)
 	al := arena.allocator()
 	p0 := al.alloc(0)

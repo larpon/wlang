@@ -1,6 +1,6 @@
 $import mem
 
-fn main() {
+fn test_array_init_allocator() {
 	al := mem.default_allocator()
 
 	a := []int{cap: 100, len: 10, init: 42, @allocator: al}

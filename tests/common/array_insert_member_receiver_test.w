@@ -9,7 +9,7 @@ fn (l &Line) edit() {
 	l.history.insert(0, l.current)
 }
 
-fn main() {
+fn test_array_insert_member_receiver() {
 	l := Line{}
 	l.edit()
 	assert l.current.len == 2

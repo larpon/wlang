@@ -1,4 +1,4 @@
-fn main() {
+fn test_array_delete_many_and_bytestr() {
 	a := [1, 2, 3, 4, 5, 6]
 	a.delete_many(1, 2)
 	assert a == [1, 4, 5, 6]
