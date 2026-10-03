@@ -86,14 +86,3 @@ fn test_utf8_len() {
 	assert term.utf8_len(~u8(0xe3)) == 3
 	assert term.utf8_len(~u8(0xf0)) == 4
 }
-
-fn main() {
-	test_get_terminal_size()
-	test_h_divider()
-	test_h_divider_multiple_characters()
-	test_header()
-	test_strip_ansi()
-	test_color_and_format_functions()
-	test_render_loop_runs_configured_frames()
-	test_utf8_len()
-}

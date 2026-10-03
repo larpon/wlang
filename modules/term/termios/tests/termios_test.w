@@ -31,8 +31,3 @@ fn test_termios() {
 	termios.tcgetattr(0, &check_term)
 	assert check_term.c_lflag == original_term.c_lflag
 }
-
-fn main() {
-	test_portable()
-	test_termios()
-}
