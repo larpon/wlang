@@ -14,7 +14,7 @@ fn set(c &ConfAlias, v int) {
 	c.x = v
 }
 
-fn main() {
+fn test_alias_ref_to_struct() {
 	nothing :&ConfAlias: nil
 	assert nothing == nil
 

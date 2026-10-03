@@ -8,7 +8,7 @@ fn (i Inner) tag() int {
 
 alias MyAlias = Inner
 
-fn main() {
+fn test_alias_method_on_struct() {
 	a := MyAlias{v: 41}
 	// an `alias` has access to the same methods as the type it aliases
 	assert a.tag() == 42

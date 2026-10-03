@@ -22,7 +22,7 @@ pub fn (m MyU) str(a mem.Allocator) string {
 	return 'MyU(${u32(m)})'@(a)
 }
 
-fn main() {
+fn test_alias_method_shadow_attr() {
 	a := MyAlias{v: 0}
 	i := Inner{v: 0}
 	assert a.tag() == 2

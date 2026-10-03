@@ -1,6 +1,6 @@
 alias Prices = #[string]f64
 
-fn main() {
+fn test_alias_of_map_init() {
 	m := Prices{}
 	assert m.len == 0
 	m['a'] = 1.5

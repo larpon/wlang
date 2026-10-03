@@ -54,7 +54,7 @@ fn call_or_zero(b Bus) int {
 	return r.ok
 }
 
-fn main() {
+fn test_alias_fn_type_struct_param() {
 	al := mem.default_allocator()
 	total := &int(al.alloc(u64(8)))
 	total[0] = 0
