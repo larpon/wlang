@@ -378,6 +378,8 @@ pub fn (mut l Lexer) lex() token.Token {
 				return token.make(.error, '', tok.pos())
 			}
 			return tok
+		} else if ch == `r` && is_string_quote(ch_peek_1) {
+			return l.raw_string()
 		} else if is_alpha(ch) {
 			return l.identifier()
 		} else if is_quote(ch) {
@@ -465,6 +467,24 @@ pub fn (mut l Lexer) strings() token.Token {
 	}
 	l.error('${@FILE_LINE} unterminated ${if is_rune { 'rune' } else { 'string' }} "${l.lexeme.str()}"',
 		pos)
+	return token.make(.error, '', l.pos())
+}
+
+// raw_string lexes a raw string literal `r'...'`
+pub fn (mut l Lexer) raw_string() token.Token {
+	pos := l.pos()
+	l.lexeme.write_u8(l.cur()) // `r`
+	quote := l.next()
+	l.lexeme.write_u8(quote)
+	for !l.done() {
+		ch := l.next()
+		l.track_newline(ch)
+		l.lexeme.write_u8(ch)
+		if ch == quote {
+			return token.make(.string, l.lexeme.str(), pos)
+		}
+	}
+	l.error('${@FILE_LINE} unterminated raw string "${l.lexeme.str()}"', pos)
 	return token.make(.error, '', l.pos())
 }
 

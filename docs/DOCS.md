@@ -391,6 +391,14 @@ b := "world"
 c := 'line one\nline two'
 ```
 
+`r` prefixed strings are "raw" strings. They keep their contents as it is written in the source code.
+Raw strings has no escape sequences, no `${...}` interpolation and no postfix `@` allocation marker.
+
+```w
+re := r'\d+\.\d+' // `\d+\.\d+`, 8 bytes
+t := r'${x}'      // `${x}`, no interpolation
+```
+
 Strings are immutable. `s.len` gives the length (a `u32`), and `s.str` is the raw (C style,
 NULL terminated) byte pointer.
 

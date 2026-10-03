@@ -374,6 +374,9 @@ pub fn (mut p Parser) cast_expr() ast.ExprId {
 
 pub fn (mut p Parser) string_expr() ast.ExprId {
 	tok := p.cur()
+	if is_raw_string_lexeme(tok.lexeme) {
+		return p.raw_string_expr()
+	}
 	mut delim := ''
 	if dlm := tok.lexeme[0] {
 		delim = dlm.ascii_str()
@@ -434,6 +437,24 @@ pub fn (mut p Parser) string_expr() ast.ExprId {
 		raw:   p.literal_raw(tok.lexeme)
 		value: parse_string_expr_value(tok.lexeme)
 		hints: .const | .compile_time_const
+	})
+}
+
+// raw_string_expr parses a raw string literal `r'...'`.
+fn (mut p Parser) raw_string_expr() ast.ExprId {
+	tok := p.cur()
+	if p.at_string_marker(tok) {
+		return p.error_expr('(${@FILE_LINE}) a raw string literal takes no `@` marker',
+			pos: tok.pos()
+		)
+	}
+	return p.ast.make_expr(ast.BasicLitExpr{
+		pos:    tok.pos()
+		kind:   .string
+		delim:  tok.lexeme[1].ascii_str()
+		value:  parse_string_expr_value(tok.lexeme)
+		is_raw: true
+		hints:  .const | .compile_time_const
 	})
 }
 

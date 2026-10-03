@@ -34,7 +34,7 @@ fn test_escape_sequence_string_kinds() {
 }
 
 fn test_escape_sequence_raw_lexemes() {
-	// The lexer must preserve raw escape sequences in the lexeme exactly as written in source.
+	// The lexer must preserve raw escape sequences in the lexeme 1:1 as in the source.
 	// Escape processing happens in the parser.
 	code_and_expected := {
 		r'"hello\nworld"':    r'"hello\nworld"' // double-quoted W string

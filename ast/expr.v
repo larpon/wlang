@@ -552,9 +552,10 @@ pub mut:
 	value string
 	type  w.Type // NOTE: the final, CAT resolved, type
 	// fields for strings and C strings
-	raw   string // as written in source (between the delimiters) for `.fmt` parser mode
-	delim string  = "'"
-	hints w.Hints = w.Hints.zero()
+	raw    string // 1:1 with source (between delimiters)
+	delim  string = "'"
+	is_raw bool // `r'...'`
+	hints  w.Hints = w.Hints.zero()
 }
 
 // 'pre${exprs[0]}mid${exprs[1]}post' string interpolation literal.
@@ -564,7 +565,7 @@ pub mut:
 	delim       string = "'"
 	scope_id    string
 	values      []string
-	raws        []string // as written in source for `.fmt` parser mode
+	raws        []string // 1:1 as source
 	expr_ids    []ExprId
 	fmts        []string
 	at_expr     ExprId // `@(<expr>)` postfix for passing an explicit allocator for the interpolation intermediates

@@ -78,7 +78,7 @@ fn parse_string_interpolation(lexeme string) ?([]string, []string, []string, []s
 			continue
 		}
 		if c == `\\` && i + 1 < inner.len {
-			// keep the escape as written
+			// keep the escape as-is
 			cur << c
 			cur << inner[i + 1]
 			i += 2
@@ -132,9 +132,17 @@ fn split_format_spec(src string) (string, string) {
 	return src.trim_space(), ''
 }
 
+// is_raw_string_lexeme returns `true` if `lexeme` is a raw string literal `r'...'`.
+fn is_raw_string_lexeme(lexeme string) bool {
+	return lexeme.len >= 3 && lexeme[0] == `r` && (lexeme[1] == `'` || lexeme[1] == `"`)
+}
+
 // parse_string_expr_value returns the runtime value of `lexeme`.
 // parse_string_expr_value strips any opening/closing delimiter and processes any escape sequences in a single pass.
 fn parse_string_expr_value(lexeme string) string {
+	if is_raw_string_lexeme(lexeme) {
+		return lexeme.substr(2, lexeme.len - 1)
+	}
 	if lexeme.len < 2 {
 		return lexeme
 	}

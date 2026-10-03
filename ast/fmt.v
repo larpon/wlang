@@ -1273,8 +1273,12 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				}
 				.string, .cstring {
 					prefix := if e.kind == .cstring { 'c' } else { '' }
-					if e.raw != '' {
-						// `raw` is source as written
+					if e.is_raw {
+						// raw strings can not contain their own delimiter
+						delim := if e.value.contains("'") { '"' } else { "'" }
+						'r${delim}${e.value}${delim}'
+					} else if e.raw != '' {
+						// `raw` is source as-is
 						delim := if raw_has_single_quote(e.raw) { '"' } else { "'" }
 						'${prefix}${delim}${e.raw}${delim}'
 					} else {
