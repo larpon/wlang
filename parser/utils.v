@@ -16,7 +16,7 @@ fn is_str_quote(ch u8) bool {
 }
 
 // parse_string_interpolation parses an interpolated `lexeme` into decoded literal "values".
-fn parse_string_interpolation(lexeme string) ?([]string, []string, []string, []string) {
+fn parse_string_interpolation(lexeme string) ?([]string, []string, []string, []string, []int) {
 	if lexeme.len < 2 {
 		return none
 	}
@@ -28,6 +28,7 @@ fn parse_string_interpolation(lexeme string) ?([]string, []string, []string, []s
 	mut raws := []string{}
 	mut exprs := []string{}
 	mut fmts := []string{}
+	mut starts := []int{}
 	mut cur := []u8{}
 	mut i := 0
 	for i < inner.len {
@@ -37,6 +38,7 @@ fn parse_string_interpolation(lexeme string) ?([]string, []string, []string, []s
 			values << decode_string_escapes(cur.bytestr())
 			cur = []u8{}
 			i += 2 // skip $
+			starts << i + 1 // `inner` starts after the quote
 			mut depth := 1
 			mut src := []u8{}
 			for i < inner.len && depth > 0 {
@@ -92,7 +94,7 @@ fn parse_string_interpolation(lexeme string) ?([]string, []string, []string, []s
 	}
 	raws << cur.bytestr()
 	values << decode_string_escapes(cur.bytestr())
-	return values, raws, exprs, fmts
+	return values, raws, exprs, fmts, starts
 }
 
 // split_format_spec splits "n:5d" into ("n", "5d").

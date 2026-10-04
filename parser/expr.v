@@ -394,10 +394,10 @@ pub fn (mut p Parser) string_expr() ast.ExprId {
 		}
 		has_marker = true
 	}
-	if values, raws, exprs, fmts := parse_string_interpolation(tok.lexeme) {
+	if values, raws, exprs, fmts, starts := parse_string_interpolation(tok.lexeme) {
 		mut expr_ids := []ast.ExprId{cap: exprs.len}
-		for src in exprs {
-			expr_ids << p.parse_inter_source(src, tok.pos())
+		for i, src in exprs {
+			expr_ids << p.parse_inter_source(src, tok.pos(), tok.pos().index + starts[i])
 		}
 		p.facts.stats.desugar.string_inter_expr++
 		return p.ast.make_expr(ast.StringInterLitExpr{
@@ -521,8 +521,8 @@ fn (p &Parser) literal_raw(lexeme string) string {
 	return lexeme.substr(1, lexeme.len - 1)
 }
 
-// parse_inter_source parses `${...}`
-fn (mut p Parser) parse_inter_source(source string, pos w.Pos) ast.ExprId {
+// parse_inter_source parses `${...}`. `source` starts at `index` in the input.
+fn (mut p Parser) parse_inter_source(source string, pos w.Pos, index int) ast.ExprId {
 	input := w.Input{
 		source: source
 		type:   .code
@@ -538,10 +538,10 @@ fn (mut p Parser) parse_inter_source(source string, pos w.Pos) ast.ExprId {
 	if l.errors.len > 0 {
 		return p.error_expr('(${@FILE_LINE}) interpolation: cannot lex `${source}`', pos: pos)
 	}
-	// keep `@code.file`/`@code.line` (and errors) and Pos in the enclosing input
+
 	mut tokens := []token.Token{cap: sub_tokens.len}
 	for t in sub_tokens {
-		tokens << token.make(t.kind, t.lexeme, pos)
+		tokens << token.make(t.kind, t.lexeme, w.Pos{ ...pos, index: index + t.pos().index })
 	}
 	defer { unsafe { tokens.free() } }
 	old_tokens := p.tokens

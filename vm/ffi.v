@@ -614,7 +614,7 @@ pub fn (mut f FFI) write_var(m &Memory, ffi_sym bc.FFISymbol, val bc.Value) ! {
 	return unsupported_ffi_var_type(ffi_sym)
 }
 
-// call invokes `ffi_fn`. `ret_dest` is where an aggregate return value is written (`0` when the return type is not an aggregate, or the caller reserved no destination).
+// call invokes `ffi_fn` and write aggregate return value to `ret_dest`.
 pub fn (mut f FFI) call(memory &Memory, ffi_fn bc.FFISymbol, args []bc.Value, ret_dest u64) !bc.Value {
 	if intercepted := f.intercept_libc_dl(memory, ffi_fn) {
 		return intercepted
