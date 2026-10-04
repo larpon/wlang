@@ -139,6 +139,11 @@ pub scalemode_linear :: 1
 // SDL_BLENDMODE_BLEND
 pub blendmode_blend :: u32(1)
 
+pub blendmode_add :: u32(2)
+
+pub button_left_mask :: u32(1)
+pub button_right_mask :: u32(4)
+
 // SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK
 pub audio_device_default_playback :: u32(0xFFFFFFFF)
 
@@ -251,6 +256,18 @@ pub fn get_ticks() u64 {
 	return SDL_GetTicks()
 }
 
+fn SDL_GetMouseState(x &f32, y &f32) u32 $foreign libsdl
+
+pub fn get_mouse_state(x &f32, y &f32) u32 {
+	return SDL_GetMouseState(x, y)
+}
+
+fn SDL_HideCursor() bool $foreign libsdl
+
+pub fn hide_cursor() bool {
+	return SDL_HideCursor()
+}
+
 fn SDL_SetWindowRelativeMouseMode(window &SDL_Window, enabled bool) bool $foreign libsdl
 
 pub fn set_window_relative_mouse_mode(window &Window, enabled bool) bool {
@@ -351,6 +368,12 @@ fn SDL_RenderFillRect(renderer &SDL_Renderer, rect &SDL_FRect) bool $foreign lib
 
 pub fn render_fill_rect(renderer &Renderer, rect &FRect) bool {
 	return SDL_RenderFillRect(renderer, rect)
+}
+
+fn SDL_RenderLine(renderer &SDL_Renderer, x1 f32, y1 f32, x2 f32, y2 f32) bool $foreign libsdl
+
+pub fn render_line(renderer &Renderer, x1 f32, y1 f32, x2 f32, y2 f32) bool {
+	return SDL_RenderLine(renderer, x1, y1, x2, y2)
 }
 
 fn SDL_RenderDebugText(renderer &SDL_Renderer, x f32, y f32, str &char) bool $foreign libsdl
