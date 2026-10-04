@@ -84,9 +84,6 @@ mut:
 	user_str_idents           map[string]bool            // key: receiver type ident -> magic `str` method defined in user code
 	user_op_idents            map[string]map[string]bool // key: receiver type ident -> operator lexeme -> user operator method defined
 	str_demanded              map[string]bool            // key: type ident -> module `str()` is generated for key
-	str_demand_maps           map[string]types.Map       // key: map type ident -> demanded map type a `str()` is generated for
-	str_demand_arrays         map[string]types.Array     // key: array type ident -> demanded nested array type a `str()` is generated for
-	str_collect_composites    bool                       // `true` while collecting demand from the program AST (not modules)
 	pub_decls                 map[string]bool            // key: decl `<scope_id>.<ident>` -> is_pub (`$foreign` always `false`)
 	alias_exposable           map[string]bool            // key: `<scope_id>.<ident>` of a type allowed to be aliased via `pub alias`
 	alias_exposed             map[string]string          // key: `<scope_id>.<ident>` -> `pub alias` exposing it

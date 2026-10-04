@@ -297,11 +297,19 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) !bool {
 		if pm.ast_alias == '' {
 			e = c.bake_eval_modify(mut code_ast, pm)
 		} else {
+			// NOTE: Evaluate `$modify` on the *finalized* AST, not inside the module
 			mut mod_ast := c.facts.modules[pm.ast_alias] or { continue }
+			prog_modify := code_ast.copy_stmt_from(&mod_ast, pm.modify_body)
+			c.facts.stats.add(stats(&code_ast, ast.Node(prog_modify)))
 			saved_stats := c.module_stats_push(pm.ast_alias)
-			e = c.bake_eval_modify(mut mod_ast, pm)
+			c.comptime_delete_stmt(mut mod_ast, pm.modify_body)
 			c.module_stats_pop(pm.ast_alias, saved_stats)
 			c.facts.modules[pm.ast_alias] = mod_ast
+			e = c.bake_eval_modify(mut code_ast, PendingModify{
+				...pm
+				ast_alias:   ''
+				modify_body: prog_modify
+			})
 		}
 		if e.kind == .none && pm.err.kind != .none {
 			// `$modify` accepted type input. Error must be from the deferred body
@@ -637,7 +645,13 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 				code_ast.errors << mod_ast.errors
 				mod_ast.errors = []
 			}
-			if inst_err == '' && modify_id != ast.c_nothing && !code_ast.has_errors() {
+			if inst_err == '' && modify_id != ast.c_nothing && !code_ast.has_errors()
+				&& !isnil(c.baking_ast) {
+				// NOTE: `code_ast` is a module, `bake_poly_calls` moves the `$modify` to the finalized AST
+				saved_mod_stats := c.module_stats_push(ast_alias)
+				c.bake_resolve_comptime_stmt(mut mod_ast, modify_id, tinfos)
+				c.module_stats_pop(ast_alias, saved_mod_stats)
+			} else if inst_err == '' && modify_id != ast.c_nothing && !code_ast.has_errors() {
 				// NOTE: Evaluate `$modify` on the *finalized* AST, not inside the module
 				prog_modify := code_ast.copy_stmt_from(&mod_ast, modify_id)
 				c.facts.stats.add(stats(&code_ast, ast.Node(prog_modify)))
@@ -657,6 +671,11 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 			}
 		}
 		if modify_id != ast.c_nothing {
+			if ast_alias == '' && !isnil(c.baking_ast) {
+				ast_alias = c.facts.module_alias_for(code_ast.scope_id) or {
+					return error('cannot find the module AST of the call to polymorphic function "${fqi}"')
+				}
+			}
 			pending << PendingModify{
 				ast_alias:   ast_alias
 				modify_body: modify_id
