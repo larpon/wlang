@@ -732,7 +732,7 @@ pub:
 pub struct Foreign {
 pub:
 	type      Type   // FFILib type of the library variable
-	symbol    string // if non-empty, this symbol identifier should be used
+	symbol    string // use this symbol if present (!= '')
 	is_getter bool   // `true` if declared as `$foreign <lib> fn '<getter>'` // TODO: a keeper? Nice for certain C interop (like errno) :/
 }
 

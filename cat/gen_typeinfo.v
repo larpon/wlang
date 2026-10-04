@@ -56,7 +56,11 @@ struct SubstValue {
 	is_enum  bool // `value` is `TypeInfoKind`
 	is_array bool // substitute with `[]string{...}` literal built from `array`...
 	array    []string
+mut:
+	view string
 }
+
+const c_tmp_comptime_for_view_prefix = '__ct_for_view_'
 
 // typeinfo_attr_strings returns the attribute idents of `@[x: y]` as `x: y`.
 fn typeinfo_attr_strings(code_ast &ast.AST, attrs [4]ast.Attribute) []string {
@@ -1014,12 +1018,77 @@ fn (mut c Cat) comptime_for_unroll(mut code_ast ast.AST, stmt ast.CompTimeStmt, 
 	for i, item in items {
 		copy_id := code_ast.copy_stmt_from(&code_ast, fs.body)
 		c.comptime_for_rescope(mut code_ast, copy_id, i)
-		c.comptime_for_substitute_stmt(mut code_ast, copy_id, fs.ident, item)!
+		mut values := item.clone()
+		if code_ast.stmt(copy_id) is ast.BlockStmt {
+			for mut v in values {
+				if v.is_array && v.array.len > 0 {
+					v.view = '${c_tmp_comptime_for_view_prefix}${c.comptime_for_view_counter}'
+					c.comptime_for_view_counter++
+				}
+			}
+		}
+		c.comptime_for_substitute_stmt(mut code_ast, copy_id, fs.ident, values)!
+		for v in values {
+			if v.view in c.comptime_for_views_used {
+				c.comptime_for_views_used.delete(v.view)
+				c.comptime_for_add_view(mut code_ast, copy_id, v)!
+			}
+		}
 		c.facts.stats.add(stats(&code_ast, ast.Node(copy_id)))
 		body_ids << copy_id
 	}
 	c.comptime_delete_stmt(mut code_ast, stmt.stmt)
 	return body_ids
+}
+
+// HACK: V  workaround - do not use
+fn (mut c Cat) comptime_for_add_view(mut code_ast ast.AST, copy_id ast.StmtId, v SubstValue) ! {
+	mut blk := code_ast.stmt(copy_id) as ast.BlockStmt
+	pos := blk.pos
+	scope_id := blk.scope_id
+	data_ident := '${v.view}_data'
+	data_type := types.Type(types.FixedArray{
+		value_type: types.c_type_string
+		len:        v.array.len
+	})
+	mut lits := []ast.ExprId{cap: v.array.len}
+	for s in v.array {
+		lits << ast_literal(mut code_ast, .string, s, pos)
+	}
+	data_init := code_ast.make_expr(ast.ArrayInitExpr{
+		pos:      pos
+		type:     data_type
+		exprs:    lits
+		is_fixed: true
+	})
+	data_decl := ast_decl_typed(mut code_ast, data_ident, data_init, data_type, scope_id,
+		pos)
+	mut d := code_ast.stmt(data_decl) as ast.DeclStmt
+	d.hints.set(.const)
+	code_ast.set_stmt(data_decl, d)
+	c.upsert_var(scope_id, data_ident, data_type)!
+
+	view_type := types.Type(types.Array{
+		value_type: types.c_type_string
+	})
+	view_init := code_ast.make_expr(ast.ArrayInitExpr{
+		pos:  pos
+		type: types.c_type_string
+	})
+	view_decl := ast_decl_typed(mut code_ast, v.view, view_init, view_type, scope_id,
+		pos)
+	c.upsert_var(scope_id, v.view, view_type)!
+	data_ptr := ast_addr_of(mut code_ast, ast_index(mut code_ast, ast_ident(mut code_ast,
+		data_ident, scope_id, pos), ast_literal(mut code_ast, .integer, '0', pos), pos),
+		pos)
+	set_data := ast_expr_stmt(mut code_ast, ast_assign(mut code_ast, ast_member(mut code_ast,
+		ast_ident(mut code_ast, v.view, scope_id, pos), 'data', scope_id, pos), data_ptr,
+		pos), pos)
+	set_len := ast_expr_stmt(mut code_ast, ast_assign(mut code_ast, ast_member(mut code_ast,
+		ast_ident(mut code_ast, v.view, scope_id, pos), 'len', scope_id, pos), ast_literal(mut code_ast,
+		.integer, '${v.array.len}', pos), pos), pos)
+	blk.body.insert(0, [data_decl, view_decl, set_data, set_len])
+	code_ast.set_stmt(copy_id, blk)
 }
 
 // comptime_for_rescope gives a resolved `$for` body its own scope.
@@ -1118,10 +1187,35 @@ fn (mut c Cat) comptime_for_substitute_stmt(mut code_ast ast.AST, stmt_id ast.St
 			c.comptime_for_substitute_stmt(mut code_ast, stmt.body, var_ident, values)!
 		}
 		ast.CompTimeStmt {
+			if stmt.ident == .if {
+				inner := code_ast.stmt(stmt.stmt)
+				if inner is ast.ExprStmt {
+					if_expr := code_ast.expr(inner.expr)
+					if if_expr is ast.IfExpr {
+						c.comptime_for_substitute_comptime_if(mut code_ast, if_expr, var_ident,
+							values)!
+						return
+					}
+				}
+			}
 			c.comptime_for_substitute_stmt(mut code_ast, stmt.stmt, var_ident, values)!
 		}
 		else {}
 	}
+}
+
+fn (mut c Cat) comptime_for_substitute_comptime_if(mut code_ast ast.AST, if_expr ast.IfExpr, var_ident string, values []SubstValue) ! {
+	cond_values := values.map(SubstValue{
+		...it
+		view: ''
+	})
+	c.comptime_for_substitute_expr(mut code_ast, if_expr.cond, var_ident, cond_values)!
+	c.comptime_for_substitute_stmt(mut code_ast, if_expr.body, var_ident, values)!
+	for el in if_expr.elseif {
+		c.comptime_for_substitute_expr(mut code_ast, el.cond, var_ident, cond_values)!
+		c.comptime_for_substitute_stmt(mut code_ast, el.body, var_ident, values)!
+	}
+	c.comptime_for_substitute_stmt(mut code_ast, if_expr.else, var_ident, values)!
 }
 
 fn (mut c Cat) comptime_for_substitute_expr(mut code_ast ast.AST, expr_id ast.ExprId, var_ident string, values []SubstValue) ! {
@@ -1149,6 +1243,15 @@ fn (mut c Cat) comptime_for_substitute_expr(mut code_ast ast.AST, expr_id ast.Ex
 			if path := comptime_for_member_path(&code_ast, expr, var_ident) {
 				for v in values {
 					if v.path == path {
+						if v.view != '' {
+							c.comptime_for_views_used[v.view] = true
+							code_ast.set_expr(expr_id, ast.IdentExpr{
+								pos:      expr.pos
+								value:    v.view
+								scope_id: expr.scope_id
+							})
+							return
+						}
 						new_id := comptime_for_subst_expr(mut code_ast, v, expr.pos)
 						code_ast.set_expr(expr_id, code_ast.expr(new_id))
 						return

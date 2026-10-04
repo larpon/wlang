@@ -111,6 +111,9 @@ mut:
 	comptime_only_strs map[string]bool // key: receiver type ident
 	comptime_only_fns  map[string]bool // key: generated fn ident
 	//
+	comptime_for_view_counter int
+	comptime_for_views_used   map[string]bool
+	//
 	comptime_rewritten_modules map[string]bool // key: module alias -> already rewritten during comptime (`$run`/`$if`) compile(s)
 	rewrite                    RewriteState
 	//

@@ -595,7 +595,7 @@ pub fn (a [4]Attribute) get(ident string) ?Attribute {
 	return none
 }
 
-// collect_idents returns the non-empty attribute idents in slot order.
+// collect_idents returns attribute idents in slot order.
 pub fn (a [4]Attribute) collect_idents() []string {
 	mut out := []string{}
 	for attribute in a {
