@@ -11,3 +11,24 @@ fn c_powf(x f32, y f32) f32 $foreign libm 'powf'
 pub fn powf(x f32, y f32) f32 {
 	return c_powf(x, y)
 }
+
+fn c_sqrtf(x f32) f32 $foreign libm 'sqrtf'
+
+// sqrtf returns the square root of `x`.
+pub fn sqrtf(x f32) f32 {
+	return c_sqrtf(x)
+}
+
+fn c_sinf(x f32) f32 $foreign libm 'sinf'
+
+// sinf returns the sine of the radian argument `x`.
+pub fn sinf(x f32) f32 {
+	return c_sinf(x)
+}
+
+fn c_atan2f(y f32, x f32) f32 $foreign libm 'atan2f'
+
+// atan2f returns the angle in radians from the positive x axis to the point `x`,`y`.
+pub fn atan2f(y f32, x f32) f32 {
+	return c_atan2f(y, x)
+}
