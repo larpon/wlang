@@ -128,3 +128,77 @@ fn (mut c Cat) fit_init_field_literals(mut code_ast ast.AST, expr ast.UnionOrStr
 			key))
 	}
 }
+
+// hint_literal_elem_types hints `target` element types to untyped array or map literal `expr_id`.
+fn (mut c Cat) hint_literal_elem_types(mut code_ast ast.AST, expr_id ast.ExprId, target types.Type, key ScopeKey) {
+	if expr_id == ast.c_nothing {
+		return
+	}
+	expr := code_ast.expr(expr_id)
+	if expr !is ast.ArrayInitExpr && expr !is ast.MapInitExpr {
+		return
+	}
+	resolved := c.facts.resolve_type(c.resolve_type(target, key), key, alias: true)
+	if resolved.refs() > 0 {
+		return
+	}
+	literal := c.infer_type_from_expr(code_ast, key, expr) or { return }
+	if !c.untyped_literal_fits(literal, resolved, key) {
+		return
+	}
+	match expr {
+		ast.ArrayInitExpr {
+			if expr.is_fixed || expr.exprs.len == 0 || !expr.type.is_unknown()
+				|| resolved !is types.Array {
+				return
+			}
+			elem := (resolved as types.Array).value_type
+			code_ast.set_expr(expr_id, ast.ArrayInitExpr{
+				...expr
+				type: elem
+			})
+			for elem_id in expr.exprs {
+				c.hint_literal_elem_types(mut code_ast, elem_id, elem, key)
+			}
+		}
+		ast.MapInitExpr {
+			if expr.kv_exprs.len == 0 || !expr.key_type.is_unknown() || resolved !is types.Map {
+				return
+			}
+			m := resolved as types.Map
+			code_ast.set_expr(expr_id, ast.MapInitExpr{
+				...expr
+				key_type:   m.key_type
+				value_type: m.value_type
+			})
+			for kv in expr.kv_exprs {
+				c.hint_literal_elem_types(mut code_ast, kv.key, m.key_type, key)
+				c.hint_literal_elem_types(mut code_ast, kv.value, m.value_type, key)
+			}
+		}
+		else {}
+	}
+}
+
+fn (c &Cat) untyped_literal_fits(literal types.Type, target types.Type, key ScopeKey) bool {
+	if literal.default_type().ident() == literal.ident() {
+		return false
+	}
+	return c.untyped_fits(literal, target, key)
+}
+
+fn (c &Cat) untyped_fits(literal types.Type, target types.Type, key ScopeKey) bool {
+	exp := c.facts.resolve_type(c.resolve_type(target, key), key, alias: true)
+	if kind := literal.untyped_kind() {
+		return exp.accepts_untyped(kind)
+	}
+	if literal is types.Array && exp is types.Array && exp.refs == 0 {
+		return c.untyped_fits(literal.value_type, exp.value_type, key)
+	}
+	if literal is types.Map && exp is types.Map && exp.refs == 0 {
+		keys_fit := c.untyped_fits(literal.key_type, exp.key_type, key)
+		values_fit := c.untyped_fits(literal.value_type, exp.value_type, key)
+		return keys_fit && values_fit
+	}
+	return literal.can_be_assigned_to(exp)
+}

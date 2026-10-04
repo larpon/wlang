@@ -1,0 +1,6 @@
+error_untyped_array_literal_element_overflows_target.w:6:25: error: constant `300` overflows `u8`
+{
+  println(byte_count([1, 300]))
+                         ~~~
+details:
+Use a value that fits `u8`

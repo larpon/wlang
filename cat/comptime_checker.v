@@ -458,7 +458,8 @@ fn (mut c Cat) check_return_stmt(mut code_ast ast.AST, stmt ast.ReturnStmt) {
 	if target.has_deferred(fixed_array_only: true) || actual.has_deferred(fixed_array_only: true) {
 		return
 	}
-	if !actual.can_be_assigned_to(target) {
+
+	if !actual.can_be_assigned_to(target) && !c.untyped_literal_fits(actual, target, key) {
 		code_ast.errors << w.make_error(.cat, 'cannot return value of type `${actual.ident()}` from function declared to return `${expected.ident()}`. Use an explicit cast like `${expected.ident()}(<expr>)`',
 			pos: stmt.pos
 		)

@@ -60,9 +60,9 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 			if expr.is_fixed {
 				expr.type
 			} else {
-				// Array element type is inferred from the first element.
+				// Array element type is inferred from the first element
 				mut elem_type := expr.type
-				if expr.exprs.len > 0 {
+				if expr.exprs.len > 0 && elem_type.is_unknown() {
 					elem_type = c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.exprs[0]))!
 				}
 				types.Array{
@@ -73,7 +73,7 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 		ast.MapInitExpr {
 			mut key_type := expr.key_type
 			mut value_type := expr.value_type
-			if expr.kv_exprs.len > 0 {
+			if expr.kv_exprs.len > 0 && key_type.is_unknown() {
 				kv := expr.kv_exprs[0]
 				key_type = c.infer_type_from_expr(code_ast, key, code_ast.expr(kv.key))!
 				value_type = c.infer_type_from_expr(code_ast, key, code_ast.expr(kv.value))!

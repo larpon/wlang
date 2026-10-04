@@ -1618,7 +1618,7 @@ fn (mut c Cat) collect_decl_deps_expr(code_ast &ast.AST, expr_id ast.ExprId, cal
 // infer_array_elem_type returns the element type of an array literal `expr`.
 // Empty arrays use `expr.type` (typically unknown).
 fn (mut c Cat) infer_array_elem_type(mut code_ast ast.AST, expr ast.ArrayInitExpr, scope_key ScopeKey) types.Type {
-	if expr.exprs.len == 0 {
+	if expr.exprs.len == 0 || !expr.type.is_unknown() {
 		elem := c.facts.resolve_type(c.resolve_type(expr.type, scope_key), scope_key, ptr: false)
 		if d := elem.first_deferred(ignore_poly_args: true) {
 			if !c.rewrite.is_comptime_compile {

@@ -448,10 +448,15 @@ fn (mut c Cat) check_declared_int_expr(mut code_ast ast.AST, stmt ast.DeclStmt) 
 			return
 		}
 		c.checker.reported_overflows[reported_key] = true
+		// CAT temp (`__arr_init_<n>`)
 		code_ast.errors << w.make_error(.cat, 'constant `${lit_value}` overflows `${target.ident()}`',
 			pos:     pos
 			details: w.Details{
-				text: 'Use a type hint, e.g. `${stmt.ident} :i64: ...` or cast the value'
+				text: if stmt.ident.starts_with('__') {
+					'Use a value that fits `${target.ident()}`'
+				} else {
+					'Use a type hint, e.g. `${stmt.ident} :i64: ...` or cast the value'
+				}
 			}
 		)
 		return

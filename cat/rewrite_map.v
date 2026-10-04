@@ -769,7 +769,7 @@ fn (mut c Cat) make_map_init_stmts(mut code_ast ast.AST, map_ident string, scope
 	key := ScopeKey.from_id(scope_id)
 	mut key_type := expr.key_type
 	mut value_type := expr.value_type
-	if expr.kv_exprs.len > 0 {
+	if expr.kv_exprs.len > 0 && key_type.is_unknown() {
 		kv := expr.kv_exprs[0]
 		if kt := c.infer_type_from_expr(code_ast, key, code_ast.expr(kv.key)) {
 			key_type = kt

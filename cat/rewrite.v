@@ -39,13 +39,18 @@ fn (mut c Cat) rewrite_enum_value_exprs(mut code_ast ast.AST) {
 			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
 		}
 	}
-	if c.facts.stats.desugar.enum_value_expr == 0 {
+	has_array_inits := c.facts.stats.desugar.array_init_expr > 0
+	has_map_inits := c.facts.stats.desugar.map_init_expr > 0
+	if c.facts.stats.desugar.enum_value_expr == 0 && !has_array_inits && !has_map_inits {
 		return
 	}
 	facts := c.facts
 	mut hints := map[u32]types.Enum{}
 	// TODO: this whole thing seems like a waste of CPU cycles - can we not collect these things earlier?
-	c.collect_enum_value_hints(mut code_ast, mut hints)
+	c.collect_type_hints(mut code_ast, mut hints)
+	if c.facts.stats.desugar.enum_value_expr == 0 {
+		return
+	}
 
 	for i := 1; i < code_ast.exprs.len; i++ {
 		expr := code_ast.exprs[i]
@@ -135,11 +140,32 @@ fn (mut c Cat) rewrite_enum_value_exprs(mut code_ast ast.AST) {
 	}
 }
 
-fn (mut c Cat) collect_enum_value_hints(mut code_ast ast.AST, mut hints map[u32]types.Enum) {
+// collect_type_hints collects type hints from context into `hints`.
+fn (mut c Cat) collect_type_hints(mut code_ast ast.AST, mut hints map[u32]types.Enum) {
+	key := ScopeKey.from_id(code_ast.scope_id)
 	for i := 1; i < code_ast.exprs.len; i++ {
 		expr := code_ast.exprs[i]
 		match expr {
+			ast.AssignExpr {
+				if expr.operator.kind == .assign {
+					if target := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.left)) {
+						c.hint_literal_elem_types(mut code_ast, expr.right, target, key)
+					}
+				}
+			}
 			ast.InfixExpr {
+				if expr.operator.kind == .left_shift {
+					// `arr << [1, 2]`
+					if left_type := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.left)) {
+						resolved := c.facts.resolve_type(c.resolve_type(left_type, key),
+							key, alias: true)
+						if resolved is types.Array && resolved.refs == 0 {
+							c.hint_literal_elem_types(mut code_ast, expr.right, resolved.value_type,
+								key)
+						}
+					}
+					continue
+				}
 				left := code_ast.expr(expr.left)
 				right := code_ast.expr(expr.right)
 				if left is ast.EnumValueExpr && right is ast.EnumValueExpr {
@@ -157,16 +183,16 @@ fn (mut c Cat) collect_enum_value_hints(mut code_ast ast.AST, mut hints map[u32]
 				}
 			}
 			ast.CallExpr {
-				c.collect_enum_value_hints_call_args(code_ast, expr, mut hints)
+				c.collect_type_hints_call_args(mut code_ast, expr, mut hints)
 			}
 			ast.UnionOrStructInitExpr {
-				c.collect_enum_value_hints_init_fields(code_ast, expr, mut hints)
+				c.collect_type_hints_init_fields(mut code_ast, expr, mut hints)
 			}
 			ast.ArrayInitExpr {
 				c.collect_enum_value_hints_array_elems(code_ast, expr, mut hints)
 			}
 			ast.FnExpr {
-				c.collect_enum_value_hints_returns(code_ast, expr, mut hints)
+				c.collect_type_hints_returns(mut code_ast, expr, mut hints)
 			}
 			else {
 				// TODO: maybe be exhaustive?
@@ -176,25 +202,26 @@ fn (mut c Cat) collect_enum_value_hints(mut code_ast ast.AST, mut hints map[u32]
 	}
 	for stmt in code_ast.stmts {
 		if stmt is ast.DeclStmt {
-			c.collect_enum_value_hints_decl(code_ast, stmt, mut hints)
+			c.collect_type_hints_decl(mut code_ast, stmt, mut hints)
 		}
 	}
 }
 
-// collect_enum_value_hints_decl collects the declared enum type of `x :Enum: .a` (also `if`/`match` values) in `hints`.
-fn (c &Cat) collect_enum_value_hints_decl(code_ast &ast.AST, stmt ast.DeclStmt, mut hints map[u32]types.Enum) {
+// collect_type_hints_decl collects declared types into `hints`.
+fn (mut c Cat) collect_type_hints_decl(mut code_ast ast.AST, stmt ast.DeclStmt, mut hints map[u32]types.Enum) {
 	if stmt.value == ast.c_nothing || stmt.type_hint.is_unknown() {
 		return
 	}
 	key := ScopeKey.from_id(stmt.scope_id)
+	c.hint_literal_elem_types(mut code_ast, stmt.value, stmt.type_hint, key)
 	resolved := c.facts.resolve_type(c.resolve_type(stmt.type_hint, key), key)
 	if resolved is types.Enum {
 		c.hint_enum_result_expr(code_ast, stmt.value, resolved, mut hints)
 	}
 }
 
-// collect_enum_value_hints_call_args collects enum types from function/method parameter list.
-fn (c &Cat) collect_enum_value_hints_call_args(code_ast &ast.AST, expr ast.CallExpr, mut hints map[u32]types.Enum) {
+// collect_type_hints_call_args collects types from function/method parameter lists into `hints`.
+fn (mut c Cat) collect_type_hints_call_args(mut code_ast ast.AST, expr ast.CallExpr, mut hints map[u32]types.Enum) {
 	callee := code_ast.expr(expr.callee)
 	mut fn_type_opt := ?types.Type(none)
 	mut lookup_key := ScopeKey.from_id(expr.scope_id)
@@ -260,6 +287,7 @@ fn (c &Cat) collect_enum_value_hints_call_args(code_ast &ast.AST, expr ast.CallE
 		if arg_idx >= fn_t.params.len {
 			break
 		}
+		c.hint_literal_elem_types(mut code_ast, arg_id, fn_t.params[arg_idx].type, lookup_key)
 		arg_expr := code_ast.expr(arg_id)
 		if arg_expr is ast.EnumValueExpr {
 			param_type := c.facts.resolve_type(fn_t.params[arg_idx].type, lookup_key)
@@ -272,13 +300,15 @@ fn (c &Cat) collect_enum_value_hints_call_args(code_ast &ast.AST, expr ast.CallE
 	}
 }
 
-// collect_enum_value_hints_init_fields collects enum types from struct/union init field types into `hints`.
-fn (c &Cat) collect_enum_value_hints_init_fields(code_ast &ast.AST, expr ast.UnionOrStructInitExpr, mut hints map[u32]types.Enum) {
-	type_opt, _ := c.facts.find_type(expr.type_ident, ScopeKey.from_id(expr.origin_scope_id))
+// collect_type_hints_init_fields collects types from struct/union init field types into `hints`.
+fn (mut c Cat) collect_type_hints_init_fields(mut code_ast ast.AST, expr ast.UnionOrStructInitExpr, mut hints map[u32]types.Enum) {
+	origin_key := ScopeKey.from_id(expr.origin_scope_id)
+	type_opt, _ := c.facts.find_type(expr.type_ident, origin_key)
 	type_type := type_opt or { return }
 	for kv in expr.fields {
 		value_expr := code_ast.expr(kv.value)
-		if value_expr !is ast.EnumValueExpr {
+		if value_expr !is ast.EnumValueExpr && value_expr !is ast.ArrayInitExpr
+			&& value_expr !is ast.MapInitExpr {
 			continue
 		}
 		key_expr := code_ast.expr(kv.key)
@@ -301,6 +331,10 @@ fn (c &Cat) collect_enum_value_hints_init_fields(code_ast &ast.AST, expr ast.Uni
 			else {}
 		}
 		ft := field_type or { continue }
+		if value_expr !is ast.EnumValueExpr {
+			c.hint_literal_elem_types(mut code_ast, kv.value, ft, origin_key)
+			continue
+		}
 		key := ScopeKey.from_id((value_expr as ast.EnumValueExpr).scope_id)
 		resolved := c.facts.resolve_type(ft, key)
 		if resolved is types.Enum {
@@ -349,17 +383,23 @@ fn (c &Cat) hint_enum_array_elem(code_ast &ast.AST, id ast.ExprId, elem_type typ
 	}
 }
 
-// collect_enum_value_hints_returns collects the return type of enums in short form `return .<ident>` in `hints`.
-fn (c &Cat) collect_enum_value_hints_returns(code_ast &ast.AST, expr ast.FnExpr, mut hints map[u32]types.Enum) {
+// collect_type_hints_returns collects return types into `hints`.
+fn (mut c Cat) collect_type_hints_returns(mut code_ast ast.AST, expr ast.FnExpr, mut hints map[u32]types.Enum) {
 	rt := expr.return_type or { return }
 	key := ScopeKey.from_id(expr.scope_id)
 	resolved := c.facts.resolve_type(rt, key)
-	if resolved is types.Enum {
-		c.hint_enum_return_stmts(code_ast, expr.body, resolved, mut hints)
+	enum_type := if resolved is types.Enum { ?types.Enum(resolved) } else { none }
+	// `?T`/`!T` (option/result) function returns a value of its inner type `T`
+	fit_target := match rt {
+		types.OptionType { rt.value_type }
+		types.ResultType { rt.value_type }
+		else { rt }
 	}
+	c.hint_return_stmts(mut code_ast, expr.body, enum_type, fit_target, key, mut hints)
 }
 
-fn (c &Cat) hint_enum_return_stmts(code_ast &ast.AST, stmt_id ast.StmtId, enum_type types.Enum, mut hints map[u32]types.Enum) {
+// hint_return_stmts collects types from return statements into `hints`.
+fn (mut c Cat) hint_return_stmts(mut code_ast ast.AST, stmt_id ast.StmtId, enum_type ?types.Enum, fit_target types.Type, key ScopeKey, mut hints map[u32]types.Enum) {
 	if stmt_id == ast.c_nothing {
 		return
 	}
@@ -367,25 +407,33 @@ fn (c &Cat) hint_enum_return_stmts(code_ast &ast.AST, stmt_id ast.StmtId, enum_t
 	match stmt {
 		ast.BlockStmt {
 			for id in stmt.body {
-				c.hint_enum_return_stmts(code_ast, id, enum_type, mut hints)
+				c.hint_return_stmts(mut code_ast, id, enum_type, fit_target, key, mut
+					hints)
 			}
 		}
 		ast.ExprStmt {
 			inner := code_ast.expr(stmt.expr)
 			if inner is ast.IfExpr {
-				c.hint_enum_return_stmts(code_ast, inner.body, enum_type, mut hints)
+				c.hint_return_stmts(mut code_ast, inner.body, enum_type, fit_target, key, mut
+					hints)
 				for ei in inner.elseif {
-					c.hint_enum_return_stmts(code_ast, ei.body, enum_type, mut hints)
+					c.hint_return_stmts(mut code_ast, ei.body, enum_type, fit_target,
+						key, mut hints)
 				}
-				c.hint_enum_return_stmts(code_ast, inner.else, enum_type, mut hints)
+				c.hint_return_stmts(mut code_ast, inner.else, enum_type, fit_target, key, mut
+					hints)
 			}
 		}
 		ast.ForStmt {
-			c.hint_enum_return_stmts(code_ast, stmt.body, enum_type, mut hints)
+			c.hint_return_stmts(mut code_ast, stmt.body, enum_type, fit_target, key, mut
+				hints)
 		}
 		ast.ReturnStmt {
 			if stmt.expr != ast.c_nothing {
-				c.hint_enum_result_expr(code_ast, stmt.expr, enum_type, mut hints)
+				c.hint_literal_elem_types(mut code_ast, stmt.expr, fit_target, key)
+				if e := enum_type {
+					c.hint_enum_result_expr(code_ast, stmt.expr, e, mut hints)
+				}
 			}
 		}
 		else {}
