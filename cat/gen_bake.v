@@ -1706,11 +1706,14 @@ fn (mut c Cat) bake_eval_cond(mut code_ast ast.AST, cond ast.ExprId, tinfos map[
 		result = c.bake_eval_on(mut code_ast, cond_copy)
 		c.comptime_delete_expr(mut code_ast, cond_copy)
 	}
+
+	eval_desugar := c.facts.stats.desugar
 	c.facts.stats = saved_stats
+	c.facts.stats.desugar.add(eval_desugar)
 	if code_ast.errors.len > errors_before {
 		return
 	}
-	c.facts.stats.minus(sub_stats)
+	c.facts.stats.minus(stats(&code_ast, ast.Node(cond)))
 	code_ast.set_expr(cond, ast.BasicLitExpr{
 		pos:   pos
 		kind:  .bool
