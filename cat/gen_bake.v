@@ -1540,14 +1540,14 @@ fn (mut c Cat) bake_resolve_comptime_for(mut code_ast ast.AST, stmt_id ast.StmtI
 	}
 	iter := code_ast.expr((for_any as ast.ForStmt).cond)
 	if iter !is ast.MemberExpr {
-		code_ast.errors << w.make_error(.cat, '`\$for` expects `\$typeof(<T>).fields`/`.variants` as its iterable',
+		code_ast.errors << w.make_error(.cat, '`\$for` expects `\$typeof(<T>).fields`/`.variants`/`.methods` as its iterable',
 			pos: stmt.pos
 		)
 		return
 	}
 	ct_left := code_ast.expr((iter as ast.MemberExpr).left)
 	if ct_left !is ast.CompTimeExpr || (ct_left as ast.CompTimeExpr).ident != .typeof {
-		code_ast.errors << w.make_error(.cat, '`\$for` expects `\$typeof(<T>).fields`/`.variants` as its iterable',
+		code_ast.errors << w.make_error(.cat, '`\$for` expects `\$typeof(<T>).fields`/`.variants`/`.methods` as its iterable',
 			pos: stmt.pos
 		)
 		return

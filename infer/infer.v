@@ -222,6 +222,10 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 						return c.resolve_type(v.type, mod_key)
 					}
 				}
+				// `T.method` method value
+				if ft := c.type_method_fn_type(left, expr.ident, key) {
+					return ft
+				}
 			}
 			left_type := c.infer_type_from_expr(code_ast, key, left) or {
 				return error('(${@FILE_LINE}) MemberExpr: could not infer type of left side: ${err.msg()}')
@@ -769,6 +773,31 @@ pub fn (c &Infer) resolve_type(t types.Type, from_key ScopeKey) types.Type {
 }
 
 // resolve_method_fn_type returns the `FnType` of the method referenced by `callee` or `none`.
+// type_method_fn_type returns the fn type of method `method` if `left` is a type (not a variable).
+fn (c &Infer) type_method_fn_type(left ast.IdentExpr, method string, key ScopeKey) ?types.FnType {
+	ident_key := ScopeKey.from_id(left.scope_id)
+	var_opt, _ := c.facts.find_var(left.value, ident_key)
+	if _ := var_opt {
+		return none
+	}
+	type_opt, _ := c.facts.find_type(left.value, ident_key)
+	t := type_opt or { return none }
+	resolved := c.facts.resolve_type(t, key)
+	if resolved !is types.Struct && resolved !is types.Union {
+		return none
+	}
+	msid := c.facts.scope_id_of(resolved, key) or { return none }
+	ms := c.facts.scopes[msid] or { return none }
+	obj := ms.find(method) or { return none }
+	if obj is types.Type {
+		ft := obj.unwrap_alias()
+		if ft is types.FnType {
+			return ft
+		}
+	}
+	return none
+}
+
 pub fn (c &Infer) resolve_method_fn_type(code_ast &ast.AST, scope_id string, callee ast.MemberExpr) ?types.FnType {
 	left_expr := code_ast.expr(callee.left)
 	key := ScopeKey.from_id(scope_id)

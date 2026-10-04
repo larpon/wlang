@@ -20,10 +20,11 @@ mut:
 	fields   []TInfoField
 	variants []TInfoVariant
 	// TODO: these could be fixed-size / stack?
-	attributes []string // `@[...]` attributes
-	elem       []TInfo  // pointer/array/fixed array element info, 0 or 1 items (recursive stack value fields are not allowed)
-	key        []TInfo  // map key info, 0 or 1 items
-	value      []TInfo  // map value info, 0 or 1 items
+	attributes        []string // `@[...]` attributes
+	elem              []TInfo  // pointer/array/fixed array element info, 0 or 1 items (recursive stack value fields are not allowed)
+	key               []TInfo  // map key info, 0 or 1 items
+	value             []TInfo  // map value info, 0 or 1 items
+	decl_ast_scope_id string   // AST scope id
 }
 
 struct TInfoField {
@@ -36,6 +37,16 @@ struct TInfoField {
 struct TInfoVariant {
 	name  string
 	value i64
+}
+
+struct TInfoMethod {
+	name        string
+	attributes  []string // `@[...]` attributes
+	is_pub      bool
+	is_option   bool // returns `?T`, `return_type` is `T`
+	is_result   bool // returns `!T`, `return_type` is `T`
+	params      int  // number of parameters excl. receiver
+	return_type TInfo
 }
 
 struct SubstValue {
@@ -231,15 +242,16 @@ fn (c &Cat) typeinfo_from_struct_decl(code_ast &ast.AST, stmt ast.UnionOrStructD
 	mut vis := visited.clone()
 	vis << stmt.ident
 	mut ti := TInfo{
-		kind:       if stmt.is_union {
+		kind:              if stmt.is_union {
 			w.c_typeinfo_kind_union
 		} else {
 			w.c_typeinfo_kind_struct
 		}
-		name:       stmt.ident
-		align:      1
-		has_eq:     c.user_op_idents[stmt.ident]['==']
-		attributes: typeinfo_attr_strings(code_ast, stmt.attributes)
+		name:              stmt.ident
+		align:             1
+		has_eq:            c.user_op_idents[stmt.ident]['==']
+		attributes:        typeinfo_attr_strings(code_ast, stmt.attributes)
+		decl_ast_scope_id: code_ast.scope_id
 	}
 	mut offset := 0
 	for field in fields {
@@ -293,11 +305,12 @@ fn (c &Cat) typeinfo_from_decl(code_ast &ast.AST, stmt_id ast.StmtId, visited []
 				}
 			}
 			mut ti := TInfo{
-				kind:   w.c_typeinfo_kind_enum
-				name:   stmt.ident
-				size:   backing.size
-				align:  backing.align
-				signed: backing.signed
+				kind:              w.c_typeinfo_kind_enum
+				name:              stmt.ident
+				size:              backing.size
+				align:             backing.align
+				signed:            backing.signed
+				decl_ast_scope_id: code_ast.scope_id
 			}
 			mut next := i64(0)
 			for field in stmt.fields {
@@ -809,6 +822,120 @@ fn subst_values_for_field(f TInfoField) []SubstValue {
 	]
 }
 
+// typeinfo_methods returns `ti`'s methods, excluding polymorphic, `.str()` and operator overloads.
+fn (c &Cat) typeinfo_methods(code_ast &ast.AST, ti TInfo) ![]TInfoMethod {
+	decl_ast := if ti.decl_ast_scope_id == code_ast.scope_id {
+		code_ast
+	} else {
+		c.typeinfo_ast_of_scope(ti.decl_ast_scope_id) or {
+			return error('declaration of `${ti.name}` was not found. Methods are unknown')
+		}
+	}
+	mut methods := []TInfoMethod{}
+	mut positions := []w.Pos{}
+	for sid in decl_ast.body {
+		stmt := decl_ast.stmt(sid)
+		if stmt !is ast.DeclStmt {
+			continue
+		}
+		decl := stmt as ast.DeclStmt
+		if decl.ident in w.c_op_method_idents {
+			continue
+		}
+		value := decl_ast.expr(decl.value)
+		if value !is ast.FnExpr {
+			continue
+		}
+		fe := value as ast.FnExpr
+		if !fe.is_method || fe.is_polymorphic() || fe.params[0].type.ident(ptr: false) != ti.name
+			|| fe.pos.input_id in c.automagic_str_input_ids {
+			continue
+		}
+		rt := fe.return_type or { types.Type(types.Void{}) }
+		value_type := rt.unwrap_option_result()
+		return_type := if value_type is types.Void {
+			TInfo{
+				kind: w.c_typeinfo_kind_void
+				name: 'void'
+			}
+		} else {
+			key := ScopeKey.from_id(decl_ast.scope_id)
+			c.typeinfo_from_type(decl_ast, c.facts.resolve_type(value_type, key), [],
+				false)!
+		}
+		mut at := positions.len
+		for at > 0 && (positions[at - 1].input_id > fe.pos.input_id
+			|| (positions[at - 1].input_id == fe.pos.input_id
+			&& positions[at - 1].index > fe.pos.index)) {
+			at--
+		}
+		positions.insert(at, fe.pos)
+		methods.insert(at, TInfoMethod{
+			name:        decl.ident
+			attributes:  typeinfo_attr_strings(decl_ast, fe.attributes)
+			is_pub:      fe.is_pub
+			is_option:   rt is types.OptionType
+			is_result:   rt is types.ResultType
+			params:      fe.params.len - 1
+			return_type: return_type
+		})
+	}
+	return methods
+}
+
+fn subst_values_for_method(m TInfoMethod) []SubstValue {
+	return [
+		SubstValue{
+			path:  ['name']
+			kind:  .string
+			value: m.name
+		},
+		SubstValue{
+			path:  ['is_pub']
+			kind:  .bool
+			value: '${m.is_pub}'
+		},
+		SubstValue{
+			path:  ['is_option']
+			kind:  .bool
+			value: '${m.is_option}'
+		},
+		SubstValue{
+			path:  ['is_result']
+			kind:  .bool
+			value: '${m.is_result}'
+		},
+		SubstValue{
+			path:  ['params', 'len']
+			value: '${m.params}'
+		},
+		SubstValue{
+			path:  ['return_type', 'name']
+			kind:  .string
+			value: m.return_type.name
+		},
+		SubstValue{
+			path:  ['return_type', 'size']
+			value: '${m.return_type.size}'
+		},
+		SubstValue{
+			path:  ['return_type', 'is_signed']
+			kind:  .bool
+			value: '${m.return_type.signed}'
+		},
+		SubstValue{
+			path:    ['return_type', 'kind']
+			is_enum: true
+			value:   m.return_type.kind
+		},
+		SubstValue{
+			path:     ['attributes']
+			is_array: true
+			array:    m.attributes
+		},
+	]
+}
+
 fn subst_values_for_variant(v TInfoVariant) []SubstValue {
 	return [
 		SubstValue{
@@ -831,7 +958,7 @@ fn (mut c Cat) comptime_for(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.
 		return error('(${@FILE_LINE}) `\$for` expects a for-in statement, got ${for_any.type_name()}')
 	}
 	fs := for_any as ast.ForStmt
-	iter_hint := '`\$for` expects `typeof(<T>).fields` or `typeof(<T>).variants` as its iterable'
+	iter_hint := '`\$for` expects `typeof(<T>).fields`, `typeof(<T>).variants` or `typeof(<T>).methods` as its iterable'
 	iter := code_ast.expr(fs.cond)
 	if iter !is ast.MemberExpr {
 		return error(iter_hint)
@@ -871,8 +998,16 @@ fn (mut c Cat) comptime_for_unroll(mut code_ast ast.AST, stmt ast.CompTimeStmt, 
 				items << subst_values_for_variant(v)
 			}
 		}
+		'methods' {
+			if ti.kind !in [w.c_typeinfo_kind_struct, w.c_typeinfo_kind_union, w.c_typeinfo_kind_enum] {
+				return error('`.methods` iteration requires a struct, union or enum type, `${ti.name}` is `.${ti.kind}`')
+			}
+			for m in c.typeinfo_methods(&code_ast, ti)! {
+				items << subst_values_for_method(m)
+			}
+		}
 		else {
-			return error('`\$for` can only iterate `.fields` or `.variants`, got `.${member.ident}`')
+			return error('`\$for` can only iterate `.fields`, `.variants` or `.methods`, got `.${member.ident}`')
 		}
 	}
 	mut body_ids := []ast.StmtId{}

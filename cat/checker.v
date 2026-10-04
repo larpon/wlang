@@ -975,6 +975,19 @@ fn (mut c Cat) fit_infix_literals(mut code_ast ast.AST, expr ast.InfixExpr) {
 	c.fit_literals_to_target(mut code_ast, lit_id, resolved)
 }
 
+// check_unresolved_dyn_members checks for `.$(<expr>)` left after `$for`.
+fn (c &Cat) check_unresolved_dyn_members(mut code_ast ast.AST) {
+	if c.facts.stats.comptime.dyn_member_expr == 0 {
+		return
+	}
+	for i in 1 .. code_ast.exprs.len {
+		expr := code_ast.exprs[i]
+		if expr is ast.MemberExpr && expr.dyn_ident != ast.c_nothing {
+			c.check_member_expr(mut code_ast, expr)
+		}
+	}
+}
+
 fn (c &Cat) check_member_expr(mut code_ast ast.AST, expr ast.MemberExpr) {
 	if expr.dyn_ident != ast.c_nothing {
 		code_ast.errors << w.make_error(.cat, 'dynamic member access `.\$(<expr>)` could not be resolved at compile time',

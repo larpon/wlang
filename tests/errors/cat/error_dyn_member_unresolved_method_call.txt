@@ -1,0 +1,6 @@
+error_dyn_member_unresolved_method_call.w:11:13: error: dynamic member access `.$(<expr>)` could not be resolved at compile time
+}
+  println(foo.$('b')())
+             ~
+details:
+`.$(<expr>)` is only supported inside `$for`

@@ -95,11 +95,12 @@ mut:
 	shadow_methods            map[string]bool            // key: `<scope_id>.<Alias>.<method>` -> registered with `@[shadow]`
 	poly_templates            map[string]PolyTemplate    // key: template decl `<scope_id>.<ident>` -> extracted `$T` fn template
 	poly_template_idents      map[string]bool            // key: template fn ident -> `$T` template with that fn ident exists
-	has_method_poly_templates bool                       // some `$T` template is a method
-	typeof_late               bool                       // `$typeof(<value>)`
-	typeof_deferred           map[int]bool               // `$typeof(...)`
-	poly_types                map[string]PolyType        // key: decl `<scope_id>.<ident>` -> extracted `.<...>` struct/union/enum template
-	poly_instances            map[string]PolyInstance    // key: (mangled) instance ident (e.g. `Box_int`) -> its template fqi + args
+	automagic_str_input_ids   map[w.InputId]bool
+	has_method_poly_templates bool                    // some `$T` template is a method
+	typeof_late               bool                    // `$typeof(<value>)`
+	typeof_deferred           map[int]bool            // `$typeof(...)`
+	poly_types                map[string]PolyType     // key: decl `<scope_id>.<ident>` -> extracted `.<...>` struct/union/enum template
+	poly_instances            map[string]PolyInstance // key: (mangled) instance ident (e.g. `Box_int`) -> its template fqi + args
 	//
 	bake_deferrals      int // calls bake pass skipped over
 	bake_deferred_error string
@@ -299,6 +300,10 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 
 	if config.stages.has(.resolve_types) {
 		c.collect_poly_templates(mut code_ast)
+		if code_ast.has_errors() {
+			return
+		}
+		c.check_unresolved_dyn_members(mut code_ast)
 		if code_ast.has_errors() {
 			return
 		}
