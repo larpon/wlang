@@ -234,6 +234,9 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) !bool {
 					code_ast.errors << w.make_error(.cat, err.msg(), pos: expr.pos)
 					return false
 				}
+				if code_ast.has_errors() {
+					return false
+				}
 				calls_baked = calls_baked || baked
 				// NOTE: *after* `bake_call_site` so `spawn poly_fn(x)` get a *baked* return type. FFS this mess...
 				cur := code_ast.expr(id)
@@ -262,6 +265,13 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) !bool {
 			mut mod_ast := c.facts.modules[alias] or { continue }
 			res := c.bake_module_call_sites(mut mod_ast, alias, mut pending)!
 			changed = changed || res.baked
+			if mod_ast.errors.len > 0 {
+				// module errors are program errors
+				code_ast.errors << mod_ast.errors
+				mod_ast.errors = []
+				c.facts.modules[alias] = mod_ast
+				return false
+			}
 			c.facts.modules[alias] = mod_ast
 			if res.err != '' {
 				code_ast.errors << w.make_error(.cat, res.err, pos: res.pos)
@@ -392,6 +402,9 @@ fn (mut c Cat) bake_module_call_sites(mut mod_ast ast.AST, alias string, mut pen
 				mod_pos = expr.pos
 				break
 			}
+			if mod_ast.has_errors() {
+				break
+			}
 			mod_baked = mod_baked || baked
 			cur := mod_ast.expr(id)
 			if cur is ast.CallExpr {
@@ -404,7 +417,7 @@ fn (mut c Cat) bake_module_call_sites(mut mod_ast ast.AST, alias string, mut pen
 			}
 		}
 	}
-	if mod_baked && mod_err == '' {
+	if mod_baked && mod_err == '' && !mod_ast.has_errors() {
 		c.resolve_types_in(mut mod_ast, mod_ast.body, ScopeKey.from_id(mod_ast.scope_id))!
 	}
 	return ModuleBakeResult{
@@ -583,8 +596,14 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 		if tmpl.origin_id == code_ast.scope_id {
 			modify_id, body_error = c.bake_instantiate(mut code_ast, mut_tmpl, mangled,
 				bindings, tinfos, call.pos)!
+			if code_ast.has_errors() {
+				return false
+			}
 			if modify_id != ast.c_nothing {
-				c.bake_resolve_comptime_stmt(mut code_ast, modify_id, tinfos)!
+				c.bake_resolve_comptime_stmt(mut code_ast, modify_id, tinfos)
+				if code_ast.has_errors() {
+					return false
+				}
 			}
 		} else {
 			if c.comptime_stack.len > 0 {
@@ -613,11 +632,16 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 				ast.StmtId(ast.c_nothing), BakeError{}
 			}
 			c.module_stats_pop(ast_alias, saved_stats)
-			if inst_err == '' && modify_id != ast.c_nothing {
+			if mod_ast.errors.len > 0 {
+				// module errors are program errors
+				code_ast.errors << mod_ast.errors
+				mod_ast.errors = []
+			}
+			if inst_err == '' && modify_id != ast.c_nothing && !code_ast.has_errors() {
 				// NOTE: Evaluate `$modify` on the *finalized* AST, not inside the module
 				prog_modify := code_ast.copy_stmt_from(&mod_ast, modify_id)
 				c.facts.stats.add(stats(&code_ast, ast.Node(prog_modify)))
-				c.bake_resolve_comptime_stmt(mut code_ast, prog_modify, tinfos)!
+				c.bake_resolve_comptime_stmt(mut code_ast, prog_modify, tinfos)
 				saved_mod_stats := c.module_stats_push(ast_alias)
 				c.comptime_delete_stmt(mut mod_ast, modify_id)
 				c.module_stats_pop(ast_alias, saved_mod_stats)
@@ -627,6 +651,9 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 			c.facts.modules[ast_alias0] = mod_ast
 			if inst_err != '' {
 				return error(inst_err)
+			}
+			if code_ast.has_errors() {
+				return false
 			}
 		}
 		if modify_id != ast.c_nothing {
@@ -1064,23 +1091,29 @@ fn (mut c Cat) bake_instantiate(mut code_ast ast.AST, tmpl PolyTemplate, mangled
 	// NOTE: the `$modify` block must resolve *before* the substitution renames `T` - the rename
 	// drops the `&` of a reference binding, so a later resolve would report the pointee type.
 	if modify_id != ast.c_nothing {
-		c.bake_resolve_comptime_stmt(mut code_ast, modify_id, tinfos)!
+		c.bake_resolve_comptime_stmt(mut code_ast, modify_id, tinfos)
+		if code_ast.has_errors() {
+			return ast.StmtId(ast.c_nothing), BakeError{}
+		}
 	}
 	mut body_error := BakeError{
 		fqi:     '${tmpl.scope_id}.${tmpl.ident}'
 		mangled: mangled
 		pos:     pos
 	}
-	c.bake_resolve_comptime_stmt(mut code_ast, fn_expr.body, tinfos) or {
+	errors_before := code_ast.errors.len
+	c.bake_resolve_comptime_stmt(mut code_ast, fn_expr.body, tinfos)
+	if code_ast.errors.len > errors_before {
 		if modify_id == ast.c_nothing {
-			return err
+			return ast.StmtId(ast.c_nothing), BakeError{}
 		}
 		// prioritize `$modify` errors over AST errors (e.g. `$for` over a non-struct).
 		body_error = BakeError{
 			...body_error
 			kind: .body
-			msg:  err.msg()
+			msg:  code_ast.errors[errors_before].text
 		}
+		code_ast.errors.trim(errors_before)
 	}
 	if modify_id != ast.c_nothing {
 		c.bake_subst_stmt(mut code_ast, modify_id, bindings, old_fn_scope, new_fn_scope)
@@ -1450,7 +1483,7 @@ fn (mut c Cat) bake_subst_expr(mut code_ast ast.AST, expr_id ast.ExprId, binding
 }
 
 // bake_resolve_comptime_stmt resolves `$sizeof`/`$typeof` nodes in a baked subtree to literals.
-fn (mut c Cat) bake_resolve_comptime_stmt(mut code_ast ast.AST, stmt_id ast.StmtId, tinfos map[string]TInfo) ! {
+fn (mut c Cat) bake_resolve_comptime_stmt(mut code_ast ast.AST, stmt_id ast.StmtId, tinfos map[string]TInfo) {
 	if stmt_id == ast.c_nothing {
 		return
 	}
@@ -1458,38 +1491,38 @@ fn (mut c Cat) bake_resolve_comptime_stmt(mut code_ast ast.AST, stmt_id ast.Stmt
 	match stmt {
 		ast.BlockStmt {
 			for child in stmt.body {
-				c.bake_resolve_comptime_stmt(mut code_ast, child, tinfos)!
+				c.bake_resolve_comptime_stmt(mut code_ast, child, tinfos)
 			}
 		}
 		ast.DeclStmt {
-			c.bake_resolve_comptime_expr(mut code_ast, stmt.value, tinfos)!
+			c.bake_resolve_comptime_expr(mut code_ast, stmt.value, tinfos)
 		}
 		ast.ExprStmt, ast.PrintStmt {
-			c.bake_resolve_comptime_expr(mut code_ast, stmt.expr, tinfos)!
+			c.bake_resolve_comptime_expr(mut code_ast, stmt.expr, tinfos)
 		}
 		ast.AssertStmt {
-			c.bake_resolve_comptime_expr(mut code_ast, stmt.expr, tinfos)!
-			c.bake_resolve_comptime_expr(mut code_ast, stmt.message, tinfos)!
+			c.bake_resolve_comptime_expr(mut code_ast, stmt.expr, tinfos)
+			c.bake_resolve_comptime_expr(mut code_ast, stmt.message, tinfos)
 		}
 		ast.ReturnStmt {
-			c.bake_resolve_comptime_expr(mut code_ast, stmt.expr, tinfos)!
+			c.bake_resolve_comptime_expr(mut code_ast, stmt.expr, tinfos)
 		}
 		ast.ForStmt {
-			c.bake_resolve_comptime_stmt(mut code_ast, stmt.init, tinfos)!
-			c.bake_resolve_comptime_expr(mut code_ast, stmt.cond, tinfos)!
-			c.bake_resolve_comptime_expr(mut code_ast, stmt.incr, tinfos)!
-			c.bake_resolve_comptime_stmt(mut code_ast, stmt.body, tinfos)!
+			c.bake_resolve_comptime_stmt(mut code_ast, stmt.init, tinfos)
+			c.bake_resolve_comptime_expr(mut code_ast, stmt.cond, tinfos)
+			c.bake_resolve_comptime_expr(mut code_ast, stmt.incr, tinfos)
+			c.bake_resolve_comptime_stmt(mut code_ast, stmt.body, tinfos)
 		}
 		ast.DeferStmt, ast.ContextPushStmt {
-			c.bake_resolve_comptime_stmt(mut code_ast, stmt.body, tinfos)!
+			c.bake_resolve_comptime_stmt(mut code_ast, stmt.body, tinfos)
 		}
 		ast.CompTimeStmt {
 			if stmt.ident == .for {
-				c.bake_resolve_comptime_for(mut code_ast, stmt_id, stmt, tinfos)!
+				c.bake_resolve_comptime_for(mut code_ast, stmt_id, stmt, tinfos)
 			} else if stmt.ident == .if {
-				c.bake_resolve_comptime_if(mut code_ast, stmt_id, stmt, tinfos)!
+				c.bake_resolve_comptime_if(mut code_ast, stmt_id, stmt, tinfos)
 			} else {
-				c.bake_resolve_comptime_stmt(mut code_ast, stmt.stmt, tinfos)!
+				c.bake_resolve_comptime_stmt(mut code_ast, stmt.stmt, tinfos)
 			}
 		}
 		else {}
@@ -1497,27 +1530,44 @@ fn (mut c Cat) bake_resolve_comptime_stmt(mut code_ast ast.AST, stmt_id ast.Stmt
 }
 
 // bake_resolve_comptime_for unwraps a `$for f in $typeof(T).fields { ... }` loop in template body.
-fn (mut c Cat) bake_resolve_comptime_for(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.CompTimeStmt, tinfos map[string]TInfo) ! {
+fn (mut c Cat) bake_resolve_comptime_for(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.CompTimeStmt, tinfos map[string]TInfo) {
 	for_any := code_ast.stmt(stmt.stmt)
 	if for_any !is ast.ForStmt {
-		return error('`\$for` expects a for-in statement, got ${for_any.type_name()}')
+		code_ast.errors << w.make_error(.cat, '`\$for` expects a for-in statement, got ${for_any.type_name()}',
+			pos: stmt.pos
+		)
+		return
 	}
 	iter := code_ast.expr((for_any as ast.ForStmt).cond)
 	if iter !is ast.MemberExpr {
-		return error('`\$for` expects `\$typeof(<T>).fields`/`.variants` as its iterable')
+		code_ast.errors << w.make_error(.cat, '`\$for` expects `\$typeof(<T>).fields`/`.variants` as its iterable',
+			pos: stmt.pos
+		)
+		return
 	}
 	ct_left := code_ast.expr((iter as ast.MemberExpr).left)
 	if ct_left !is ast.CompTimeExpr || (ct_left as ast.CompTimeExpr).ident != .typeof {
-		return error('`\$for` expects `\$typeof(<T>).fields`/`.variants` as its iterable')
+		code_ast.errors << w.make_error(.cat, '`\$for` expects `\$typeof(<T>).fields`/`.variants` as its iterable',
+			pos: stmt.pos
+		)
+		return
 	}
 	ct := ct_left as ast.CompTimeExpr
 	operand := bake_comptime_operand_ident(code_ast, ct)
-	ti := tinfos[operand] or { c.comptime_typeof_tinfo(&code_ast, ct)! }
-	body_ids := c.comptime_for_unroll(mut code_ast, stmt, ti)!
+	ti := tinfos[operand] or {
+		c.comptime_typeof_tinfo(&code_ast, ct) or {
+			code_ast.errors << w.make_error(.cat, err.msg(), pos: stmt.pos)
+			return
+		}
+	}
+	body_ids := c.comptime_for_unroll(mut code_ast, stmt, ti) or {
+		code_ast.errors << w.make_error(.cat, err.msg(), pos: stmt.pos)
+		return
+	}
 	c.facts.stats.comptime.for_stmt--
 	if body_ids.len > 0 {
 		for bid in body_ids {
-			c.bake_resolve_comptime_stmt(mut code_ast, bid, tinfos)!
+			c.bake_resolve_comptime_stmt(mut code_ast, bid, tinfos)
 		}
 		code_ast.set_stmt(stmt_id, ast.BlockStmt{
 			pos:       stmt.pos
@@ -1533,14 +1583,20 @@ fn (mut c Cat) bake_resolve_comptime_for(mut code_ast ast.AST, stmt_id ast.StmtI
 }
 
 // bake_resolve_comptime_if evaluates a `$if` in a template body
-fn (mut c Cat) bake_resolve_comptime_if(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.CompTimeStmt, tinfos map[string]TInfo) ! {
+fn (mut c Cat) bake_resolve_comptime_if(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast.CompTimeStmt, tinfos map[string]TInfo) {
 	expr_stmt := code_ast.stmt(stmt.stmt)
 	if expr_stmt !is ast.ExprStmt {
-		return error('`\$if` expects an if statement, got ${expr_stmt.type_name()}')
+		code_ast.errors << w.make_error(.cat, '`\$if` expects an if statement, got ${expr_stmt.type_name()}',
+			pos: stmt.pos
+		)
+		return
 	}
 	if_any := code_ast.expr((expr_stmt as ast.ExprStmt).expr)
 	if if_any !is ast.IfExpr {
-		return error('`\$if` expects an if statement, got ${if_any.type_name()}')
+		code_ast.errors << w.make_error(.cat, '`\$if` expects an if statement, got ${if_any.type_name()}',
+			pos: stmt.pos
+		)
+		return
 	}
 	if_expr := if_any as ast.IfExpr
 	// $if trace_comptime ? {
@@ -1548,14 +1604,17 @@ fn (mut c Cat) bake_resolve_comptime_if(mut code_ast ast.AST, stmt_id ast.StmtId
 	// 	eprintln('${c.wtrace.indent('>')} cat ${@FN} in ${code_ast.scope_id}: ${df.walk(code_ast,
 	// 		stmt_id)}')
 	// }
-	c.bake_eval_cond(mut code_ast, if_expr.cond, tinfos)!
+	c.bake_eval_cond(mut code_ast, if_expr.cond, tinfos)
 	for ei in if_expr.elseif {
-		c.bake_eval_cond(mut code_ast, ei.cond, tinfos)!
+		c.bake_eval_cond(mut code_ast, ei.cond, tinfos)
+	}
+	if code_ast.has_errors() {
+		return
 	}
 	c.facts.stats.comptime.if_stmt--
-	body_ids := c.comptime_if(mut code_ast, stmt)!
+	body_ids := c.comptime_if(mut code_ast, stmt) or { return }
 	for bid in body_ids {
-		c.bake_resolve_comptime_stmt(mut code_ast, bid, tinfos)!
+		c.bake_resolve_comptime_stmt(mut code_ast, bid, tinfos)
 	}
 	if body_ids.len > 0 {
 		code_ast.set_stmt(stmt_id, ast.BlockStmt{
@@ -1572,16 +1631,22 @@ fn (mut c Cat) bake_resolve_comptime_if(mut code_ast ast.AST, stmt_id ast.StmtId
 }
 
 // bake_eval_cond resolves `$typeof`/`$sizeof`
-fn (mut c Cat) bake_eval_cond(mut code_ast ast.AST, cond ast.ExprId, tinfos map[string]TInfo) ! {
-	c.comptime_resolve_const_expr_at(mut code_ast, cond)!
+fn (mut c Cat) bake_eval_cond(mut code_ast ast.AST, cond ast.ExprId, tinfos map[string]TInfo) {
+	c.comptime_resolve_const_expr_at(mut code_ast, cond) or {
+		code_ast.errors << w.make_error(.cat, err.msg(), pos: code_ast.expr(cond).pos_bug())
+		return
+	}
 	if code_ast.expr(cond) is ast.BasicLitExpr {
 		return
 	}
-	c.bake_resolve_comptime_expr(mut code_ast, cond, tinfos)!
+	c.bake_resolve_comptime_expr(mut code_ast, cond, tinfos)
 	pos := code_ast.expr(cond).pos_bug()
 	sub_stats := stats(&code_ast, ast.Node(cond))
 	c.optimized_cond_eval(mut code_ast, cond)
-	c.comptime_resolve_const_expr_at(mut code_ast, cond)!
+	c.comptime_resolve_const_expr_at(mut code_ast, cond) or {
+		code_ast.errors << w.make_error(.cat, err.msg(), pos: pos)
+		return
+	}
 	reduced := code_ast.expr(cond)
 	mut settled := false
 	mut result := false
@@ -1618,32 +1683,32 @@ fn (mut c Cat) bake_eval_cond(mut code_ast ast.AST, cond ast.ExprId, tinfos map[
 
 	saved_stats := c.facts.stats
 	c.facts.stats = Stats{}
-	mut eval_err := ''
+	errors_before := code_ast.errors.len
 	$if trace_bake ? {
 		mut df := ast.Fmt{}
 		eprintln('${@FN} VM eval in ${code_ast.scope_id}: ${df.expr(code_ast, cond)}')
 	}
 	if c.program_ast != unsafe { nil } && code_ast.scope_id != c.program_ast.scope_id {
 		mut prog := c.program_ast
+		prog_errors_before := prog.errors.len
 		prog_cond := prog.copy_expr_from(&code_ast, cond)
 		c.facts.stats.add(stats(prog, ast.Node(prog_cond)))
-		result = c.bake_eval_on(mut prog, prog_cond) or {
-			eval_err = err.msg()
-			false
-		}
+		result = c.bake_eval_on(mut prog, prog_cond)
 		c.comptime_delete_expr(mut prog, prog_cond)
+		// the evaluation errors are errors of the tree holding `cond`
+		if prog.errors.len > prog_errors_before {
+			code_ast.errors << prog.errors[prog_errors_before..]
+			prog.errors.trim(prog_errors_before)
+		}
 	} else {
 		cond_copy := code_ast.copy_expr_from(&code_ast, cond)
 		c.facts.stats.add(stats(&code_ast, ast.Node(cond_copy)))
-		result = c.bake_eval_on(mut code_ast, cond_copy) or {
-			eval_err = err.msg()
-			false
-		}
+		result = c.bake_eval_on(mut code_ast, cond_copy)
 		c.comptime_delete_expr(mut code_ast, cond_copy)
 	}
 	c.facts.stats = saved_stats
-	if eval_err != '' {
-		return error(eval_err)
+	if code_ast.errors.len > errors_before {
+		return
 	}
 	c.facts.stats.minus(sub_stats)
 	code_ast.set_expr(cond, ast.BasicLitExpr{
@@ -1653,7 +1718,7 @@ fn (mut c Cat) bake_eval_cond(mut code_ast ast.AST, cond ast.ExprId, tinfos map[
 	})
 }
 
-fn (mut c Cat) bake_eval_on(mut target ast.AST, cond ast.ExprId) !bool {
+fn (mut c Cat) bake_eval_on(mut target ast.AST, cond ast.ExprId) bool {
 	mut eval_body := []ast.StmtId{cap: target.body.len}
 	for sid in bake_filter_eval_body(&target, target.body) {
 		cid := target.copy_stmt_from(&target, sid)
@@ -1662,13 +1727,7 @@ fn (mut c Cat) bake_eval_on(mut target ast.AST, cond ast.ExprId) !bool {
 	}
 	saved_body := target.body
 	target.body = eval_body
-	result := c.comptime_if_eval_condition(mut target, cond) or {
-		target.body = saved_body
-		for cid in eval_body {
-			c.comptime_delete_stmt(mut target, cid)
-		}
-		return err
-	}
+	result := c.comptime_if_eval_condition(mut target, cond) or { false }
 	target.body = saved_body
 	for cid in eval_body {
 		c.comptime_delete_stmt(mut target, cid)
@@ -1791,7 +1850,7 @@ fn bake_comptime_operand_ident(code_ast &ast.AST, expr ast.CompTimeExpr) string 
 }
 
 // bake_resolve_offsetof_expr resolves an `$offsetof(<T>.<field>)` in a baked body.
-fn (mut c Cat) bake_resolve_offsetof_expr(mut code_ast ast.AST, expr_id ast.ExprId, expr ast.CompTimeExpr, tinfos map[string]TInfo) ! {
+fn (mut c Cat) bake_resolve_offsetof_expr(mut code_ast ast.AST, expr_id ast.ExprId, expr ast.CompTimeExpr, tinfos map[string]TInfo) {
 	mut inner := code_ast.expr(expr.expr)
 	if inner is ast.GroupExpr {
 		inner = code_ast.expr((inner as ast.GroupExpr).expr)
@@ -1816,10 +1875,13 @@ fn (mut c Cat) bake_resolve_offsetof_expr(mut code_ast ast.AST, expr_id ast.Expr
 			return
 		}
 	}
-	return error('`\$offsetof`: "${ti.name}" has no field "${member.ident}"')
+	code_ast.errors << w.make_error(.cat, '`\$offsetof`: "${ti.name}" has no field "${member.ident}"',
+		pos: expr.pos
+	)
+	return
 }
 
-fn (mut c Cat) bake_resolve_comptime_expr(mut code_ast ast.AST, expr_id ast.ExprId, tinfos map[string]TInfo) ! {
+fn (mut c Cat) bake_resolve_comptime_expr(mut code_ast ast.AST, expr_id ast.ExprId, tinfos map[string]TInfo) {
 	if expr_id == ast.c_nothing {
 		return
 	}
@@ -1830,7 +1892,7 @@ fn (mut c Cat) bake_resolve_comptime_expr(mut code_ast ast.AST, expr_id ast.Expr
 				return
 			}
 			if expr.ident == .offsetof {
-				c.bake_resolve_offsetof_expr(mut code_ast, expr_id, expr, tinfos)!
+				c.bake_resolve_offsetof_expr(mut code_ast, expr_id, expr, tinfos)
 				return
 			}
 			operand := bake_comptime_operand_ident(code_ast, expr)
@@ -1854,30 +1916,36 @@ fn (mut c Cat) bake_resolve_comptime_expr(mut code_ast ast.AST, expr_id ast.Expr
 				return
 			}
 			if expr.ident == .sizeof {
-				resolved_id := c.comptime_expr_sizeof(mut code_ast, expr)!
+				resolved_id := c.comptime_expr_sizeof(mut code_ast, expr) or {
+					code_ast.errors << w.make_error(.cat, err.msg(), pos: expr.pos)
+					return
+				}
 				code_ast.set_expr(expr_id, code_ast.expr(resolved_id))
 			} else {
-				resolved_id := c.comptime_expr_typeof(mut code_ast, expr)!
+				resolved_id := c.comptime_expr_typeof(mut code_ast, expr) or {
+					code_ast.errors << w.make_error(.cat, err.msg(), pos: expr.pos)
+					return
+				}
 				code_ast.set_expr(expr_id, code_ast.expr(resolved_id))
 				code_ast.set_expr(resolved_id, ast.MarkExpr{ pos: expr.pos, kind: .deleted })
 			}
 		}
 		ast.InfixExpr, ast.AssignExpr {
-			c.bake_resolve_comptime_expr(mut code_ast, expr.left, tinfos)!
-			c.bake_resolve_comptime_expr(mut code_ast, expr.right, tinfos)!
+			c.bake_resolve_comptime_expr(mut code_ast, expr.left, tinfos)
+			c.bake_resolve_comptime_expr(mut code_ast, expr.right, tinfos)
 		}
 		ast.PrefixExpr {
-			c.bake_resolve_comptime_expr(mut code_ast, expr.right, tinfos)!
+			c.bake_resolve_comptime_expr(mut code_ast, expr.right, tinfos)
 		}
 		ast.CallExpr {
-			c.bake_resolve_comptime_expr(mut code_ast, expr.callee, tinfos)!
+			c.bake_resolve_comptime_expr(mut code_ast, expr.callee, tinfos)
 			for arg in expr.args {
-				c.bake_resolve_comptime_expr(mut code_ast, arg, tinfos)!
+				c.bake_resolve_comptime_expr(mut code_ast, arg, tinfos)
 			}
-			c.bake_resolve_comptime_stmt(mut code_ast, expr.or_block, tinfos)!
+			c.bake_resolve_comptime_stmt(mut code_ast, expr.or_block, tinfos)
 		}
 		ast.CastExpr, ast.GroupExpr {
-			c.bake_resolve_comptime_expr(mut code_ast, expr.expr, tinfos)!
+			c.bake_resolve_comptime_expr(mut code_ast, expr.expr, tinfos)
 		}
 		ast.MemberExpr {
 			// `$typeof(T).name`/`.size`/`.kind` to literal
@@ -1921,31 +1989,31 @@ fn (mut c Cat) bake_resolve_comptime_expr(mut code_ast ast.AST, expr_id ast.Expr
 					}
 				}
 			}
-			c.bake_resolve_comptime_expr(mut code_ast, expr.left, tinfos)!
-			c.bake_resolve_comptime_expr(mut code_ast, expr.dyn_ident, tinfos)!
+			c.bake_resolve_comptime_expr(mut code_ast, expr.left, tinfos)
+			c.bake_resolve_comptime_expr(mut code_ast, expr.dyn_ident, tinfos)
 		}
 		ast.IndexExpr {
-			c.bake_resolve_comptime_expr(mut code_ast, expr.left, tinfos)!
-			c.bake_resolve_comptime_expr(mut code_ast, expr.index, tinfos)!
+			c.bake_resolve_comptime_expr(mut code_ast, expr.left, tinfos)
+			c.bake_resolve_comptime_expr(mut code_ast, expr.index, tinfos)
 		}
 		ast.IfExpr {
-			c.bake_resolve_comptime_expr(mut code_ast, expr.cond, tinfos)!
-			c.bake_resolve_comptime_stmt(mut code_ast, expr.body, tinfos)!
+			c.bake_resolve_comptime_expr(mut code_ast, expr.cond, tinfos)
+			c.bake_resolve_comptime_stmt(mut code_ast, expr.body, tinfos)
 			for elif in expr.elseif {
-				c.bake_resolve_comptime_expr(mut code_ast, elif.cond, tinfos)!
-				c.bake_resolve_comptime_stmt(mut code_ast, elif.body, tinfos)!
+				c.bake_resolve_comptime_expr(mut code_ast, elif.cond, tinfos)
+				c.bake_resolve_comptime_stmt(mut code_ast, elif.body, tinfos)
 			}
-			c.bake_resolve_comptime_stmt(mut code_ast, expr.else, tinfos)!
+			c.bake_resolve_comptime_stmt(mut code_ast, expr.else, tinfos)
 		}
 		ast.StringInterLitExpr {
 			for child in expr.expr_ids {
-				c.bake_resolve_comptime_expr(mut code_ast, child, tinfos)!
+				c.bake_resolve_comptime_expr(mut code_ast, child, tinfos)
 			}
-			c.bake_resolve_comptime_expr(mut code_ast, expr.at_expr, tinfos)!
+			c.bake_resolve_comptime_expr(mut code_ast, expr.at_expr, tinfos)
 		}
 		ast.UnionOrStructInitExpr {
 			for kv in expr.fields {
-				c.bake_resolve_comptime_expr(mut code_ast, kv.value, tinfos)!
+				c.bake_resolve_comptime_expr(mut code_ast, kv.value, tinfos)
 			}
 		}
 		else {}
@@ -2115,15 +2183,20 @@ fn (mut c Cat) bake_eval_modify(mut code_ast ast.AST, pm PendingModify) BakeErro
 		scope_id: code_ast.scope_id
 	})
 	c.facts.stats.comptime.run_expr++
+	errors_before := code_ast.errors.len
 	lit_id, _ := c.comptime_expr_run(mut code_ast, ast.CompTimeExpr{
 		pos:   pm.err.pos
 		ident: .run
 		expr:  call_id
-	}, '') or { return BakeError{
-		...pm.err
-		kind: .modify_eval
-		msg:  err.msg()
-	} }
+	}, '') or {
+		msg := code_ast.errors[errors_before].text
+		code_ast.errors.trim(errors_before)
+		return BakeError{
+			...pm.err
+			kind: .modify_eval
+			msg:  msg
+		}
+	}
 	lit := code_ast.expr(lit_id)
 	accepted := lit is ast.BasicLitExpr && lit.kind == .bool && lit.value == 'true'
 

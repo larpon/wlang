@@ -152,7 +152,8 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 						// Any comptime statements in them should execute in statement order
 						c.facts.stats.comptime.if_stmt--
 						body_ids := c.comptime_if(mut code_ast, stmt) or {
-							return error('(${@FILE_LINE}) CompTimeStmt "${stmt.ident}" failed: ${err.msg()}')
+							c.comptime_if_error(mut code_ast, stmt.pos)
+							return
 						}
 						for j, bid in body_ids {
 							work.insert(idx + j, bid)
@@ -199,9 +200,7 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 								continue
 							}
 							v_id, rt := c.comptime_expr_run(mut code_ast, value_expr,
-								stmt.ident) or {
-								return error('(${@FILE_LINE}) CompTimeExpr "${value_expr.ident}" failed: ${err.msg()}')
-							}
+								stmt.ident) or { return }
 							val = v_id
 							if hint.is_unknown() {
 								hint = rt
@@ -212,7 +211,10 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 							if_expr := code_ast.expr(value_expr.expr)
 							if if_expr is ast.IfExpr {
 								c.eval = ComptimeEval{}
-								value_expr_id := c.comptime_if_expr(mut code_ast, if_expr)!
+								value_expr_id := c.comptime_if_expr(mut code_ast, if_expr) or {
+									c.comptime_if_error(mut code_ast, stmt.pos)
+									return
+								}
 								if value_expr_id != ast.c_nothing {
 									resolved := code_ast.expr(value_expr_id)
 									if resolved is ast.FnExpr && !resolved.is_method {
@@ -974,8 +976,9 @@ fn (mut c Cat) comptime_delete_expr(mut code_ast ast.AST, id ast.ExprId) {
 	code_ast.delete_expr(id)
 }
 
-// comptime_if evaluates a compile time `$if` condition and returns the AST element from the body of the evaluation.
-fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.StmtId {
+// comptime_if evaluates compile time `$if` condition `stmt` and returns AST elements of the body of the evaluation.
+// comptime_if returns `none` if `stmt` condition can not be evaluated.
+fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ?[]ast.StmtId {
 	$if trace_comptime ? {
 		c.trace('>', @FN)
 		defer(fn) { c.trace('<', @FN) }
@@ -985,7 +988,7 @@ fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.S
 	expr_stmt := (code_ast.stmt(stmt.stmt) as ast.ExprStmt)
 	if_stmt := (code_ast.expr(expr_stmt.expr) as ast.IfExpr)
 
-	bc_value := c.comptime_if_eval_condition(mut code_ast, if_stmt.cond)!
+	bc_value := c.comptime_if_eval_condition(mut code_ast, if_stmt.cond)?
 
 	mut picked := ast.BlockStmt{
 		scope_id: '${w.c_unused_scope_id} (comptime_if)'
@@ -1003,7 +1006,7 @@ fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.S
 		// try $else $if branches
 		mut found := false
 		for i, ei in if_stmt.elseif {
-			ei_value := c.comptime_if_eval_condition(mut code_ast, ei.cond)!
+			ei_value := c.comptime_if_eval_condition(mut code_ast, ei.cond)?
 			if ei_value {
 				picked = code_ast.stmt(ei.body) as ast.BlockStmt
 				for j := i + 1; j < if_stmt.elseif.len; j++ {
@@ -1033,7 +1036,10 @@ fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ![]ast.S
 		// ```
 		return []
 	}
-	c.move_block_body(mut code_ast, picked, stmt.scope_id)!
+	c.move_block_body(mut code_ast, picked, stmt.scope_id) or {
+		code_ast.errors << w.make_error(.cat, err.msg(), pos: stmt.pos)
+		return none
+	}
 	return picked.body
 }
 
@@ -1050,7 +1056,7 @@ fn rebind_anon_fn(mut code_ast ast.AST, expr_id ast.ExprId, fn_expr ast.FnExpr, 
 // comptime_block_prepare_eval returns the value expression at the end of `stmt_id` (expected to be an ast.BlockStmt).
 // Other statements (everything before the end/tail statement) are pushed onto `c.eval.body` to be prepare for
 // execution of the block itself.
-fn (mut c Cat) comptime_block_prepare_eval(mut code_ast ast.AST, stmt_id ast.StmtId) !ast.ExprId {
+fn (mut c Cat) comptime_block_prepare_eval(mut code_ast ast.AST, stmt_id ast.StmtId) ?ast.ExprId {
 	if stmt_id == ast.c_nothing {
 		panic('(${@FILE_LINE}) expected an ast.BlockStmt as `stmt_id` argument')
 	}
@@ -1074,7 +1080,7 @@ fn (mut c Cat) comptime_block_prepare_eval(mut code_ast ast.AST, stmt_id ast.Stm
 		if c.eval.body.len == 0 {
 			return last.expr
 		}
-		return c.comptime_eval_block_to_literal(mut code_ast, last.expr)!
+		return c.comptime_eval_block_to_literal(mut code_ast, last.expr)
 	}
 	if last is ast.DeclStmt {
 		value := code_ast.expr(last.value)
@@ -1086,7 +1092,7 @@ fn (mut c Cat) comptime_block_prepare_eval(mut code_ast ast.AST, stmt_id ast.Stm
 	// Nested `$if` *statement* at end/tail is a body's "value" expression.
 	if inner_if := unwrap_if_stmt_as_expr(&code_ast, last) {
 		c.facts.stats.comptime.if_stmt--
-		return c.comptime_if_expr(mut code_ast, inner_if)!
+		return c.comptime_if_expr(mut code_ast, inner_if)
 	}
 	return ast.c_nothing
 }
@@ -1116,30 +1122,30 @@ fn unwrap_if_stmt_as_expr(code_ast &ast.AST, stmt ast.Stmt) ?ast.IfExpr {
 // comptime_if_expr evaluates `x :: $if { ... } $else { ... }` and returns the result `ExprId`.
 // comptime_if_expr returns `ast.c_nothing` if no branch result could be achieved.
 // comptime_if_expr also collects branch body statements via `comptime_block_prepare_eval` to prepare for execution of the branch bodies.
-fn (mut c Cat) comptime_if_expr(mut code_ast ast.AST, if_expr ast.IfExpr) !ast.ExprId {
-	bc_value := c.comptime_if_eval_condition(mut code_ast, if_expr.cond)!
+fn (mut c Cat) comptime_if_expr(mut code_ast ast.AST, if_expr ast.IfExpr) ?ast.ExprId {
+	bc_value := c.comptime_if_eval_condition(mut code_ast, if_expr.cond)?
 	if bc_value {
 		for ei in if_expr.elseif {
 			c.comptime_delete_expr(mut code_ast, ei.cond)
 			c.comptime_delete_stmt(mut code_ast, ei.body)
 		}
 		c.comptime_delete_stmt(mut code_ast, if_expr.else)
-		return c.comptime_block_prepare_eval(mut code_ast, if_expr.body)!
+		return c.comptime_block_prepare_eval(mut code_ast, if_expr.body)
 	}
 	c.comptime_delete_stmt(mut code_ast, if_expr.body)
 	for i, ei in if_expr.elseif {
-		ei_value := c.comptime_if_eval_condition(mut code_ast, ei.cond)!
+		ei_value := c.comptime_if_eval_condition(mut code_ast, ei.cond)?
 		if ei_value {
 			for j := i + 1; j < if_expr.elseif.len; j++ {
 				c.comptime_delete_expr(mut code_ast, if_expr.elseif[j].cond)
 				c.comptime_delete_stmt(mut code_ast, if_expr.elseif[j].body)
 			}
 			c.comptime_delete_stmt(mut code_ast, if_expr.else)
-			return c.comptime_block_prepare_eval(mut code_ast, ei.body)!
+			return c.comptime_block_prepare_eval(mut code_ast, ei.body)
 		}
 		c.comptime_delete_stmt(mut code_ast, ei.body)
 	}
-	return c.comptime_block_prepare_eval(mut code_ast, if_expr.else)!
+	return c.comptime_block_prepare_eval(mut code_ast, if_expr.else)
 }
 
 // comptime_const_expr converts all `CompTimeConstExpr` nodes (`@namespace.ident`) to their literal values.
@@ -1499,13 +1505,19 @@ fn (mut c Cat) comptime_rewrite_missing_define_at(mut code_ast ast.AST, expr_id 
 	}
 }
 
-// comptime_if_eval_condition evaluates a compile-time `$if` expression's condition (with the comptime backend) and returns the (boolean) result.
+// comptime_if_eval_condition evaluates a compile-time `$if` expression's condition and returns the (boolean) result.
 // comptime_if_eval_condition use `c.eval.body` for any "local" stmts that should be prepended to the final list of statements executed.
-fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId) !bool {
+fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId) ?bool {
 	// Resolve `$typeof(...)`/`$sizeof(...)`
-	c.bake_resolve_comptime_expr(mut code_ast, cond, map[string]TInfo{})!
+	c.bake_resolve_comptime_expr(mut code_ast, cond, map[string]TInfo{})
+	if code_ast.has_errors() {
+		return none
+	}
 	// Resolve `@os.*`, `@arch.*`, `@d.*`, `@code.*`, etc. and evaluate literal subexpressions.
-	c.comptime_resolve_const_expr_at(mut code_ast, cond)!
+	c.comptime_resolve_const_expr_at(mut code_ast, cond) or {
+		code_ast.errors << w.make_error(.cat, err.msg(), pos: code_ast.expr(cond).pos_bug())
+		return none
+	}
 
 	cond_expr := code_ast.expr(cond)
 	// Bare identifiers in `$if` must resolve to a `::` known constant.
@@ -1514,9 +1526,15 @@ fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId)
 		if obj == none {
 			if cond_expr.value in c.facts.defines {
 				// Give a nice error for `$if <ident> { ... }` compiled with `-d <ident>`
-				return error('(${@FILE_LINE}) `\$if ${cond_expr.value} { ... }` is not allowed for `-d ${cond_expr.value}` defines. Use `\$if @d.${cond_expr.value} { ... }` instead')
+				code_ast.errors << w.make_error(.cat, '`\$if ${cond_expr.value} { ... }` is not allowed for `-d ${cond_expr.value}` defines. Use `\$if @d.${cond_expr.value} { ... }` instead',
+					pos: cond_expr.pos
+				)
+				return none
 			}
-			return error('(${@FILE_LINE}) "${cond_expr.value}" in `\$if ${cond_expr.value} { ... }` is unknown. Declare it as a `::` constant or use `\$if @d.${cond_expr.value} { ... }` for a `-d` define')
+			code_ast.errors << w.make_error(.cat, '"${cond_expr.value}" in `\$if ${cond_expr.value} { ... }` is unknown. Declare it as a `::` constant or use `\$if @d.${cond_expr.value} { ... }` for a `-d` define',
+				pos: cond_expr.pos
+			)
+			return none
 		}
 	}
 
@@ -1568,13 +1586,20 @@ fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId)
 	defer {
 		code_ast.body = orig_body
 	}
-	c.comptime_rewrite_for_compile_time_compile(mut code_ast, false)!
+	cond_pos := code_ast.expr(cond).pos_bug()
+	c.comptime_rewrite_for_compile_time_compile(mut code_ast, false) or {
+		code_ast.errors << w.make_error(.cat, err.msg(), pos: cond_pos)
+		return none
+	}
 	value := c.comptime_exec(mut code_ast,
 		label:       '`\$if` condition'
 		name:        '<temporary \$if>'
 		result_type: types.Type(types.primitive(.bool))
-		pos:         code_ast.expr(cond).pos_bug()
-	)!
+		pos:         cond_pos
+	) or {
+		code_ast.errors << w.make_error(.cat, err.msg(), pos: cond_pos)
+		return none
+	}
 	return value.text == 'true'
 }
 
@@ -1675,7 +1700,7 @@ fn (mut c Cat) comptime_walk_until_no_pending(mut run_ast ast.AST) ! {
 
 // comptime_expr_run runs the function in the `$run` expression and returns its value and type.
 // `const_ident` is `<const_ident> :: $run ...`. It can be '' for certain types of comptime execution.
-fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, const_ident string) !(ast.ExprId, types.Type) {
+fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, const_ident string) ?(ast.ExprId, types.Type) {
 	$if trace_comptime ? {
 		c.trace('>', @FN)
 		defer(fn) { c.trace('<', @FN) }
@@ -1684,7 +1709,10 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 	c.facts.stats.comptime.run_expr--
 	if c.facts.stats.comptime.const_expr > 0 {
 		// make sure `@namespace.ident` are resolved
-		c.comptime_const_expr(mut code_ast)!
+		c.comptime_const_expr(mut code_ast) or {
+			code_ast.errors << w.make_error(.cat, err.msg(), pos: expr.pos)
+			return none
+		}
 	}
 	assert expr.ident == .run
 	match expr.ident {
@@ -1692,13 +1720,16 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 			// Collect templates merged via `$load`/`$code` (or a taken `$if` branch)
 			c.collect_poly_templates(mut code_ast)
 			if code_ast.has_errors() {
-				return error('(${@FILE_LINE}) ${code_ast.errors[0].text}')
+				return none
 			}
 
 			call_expr := code_ast.expr(expr.expr) as ast.CallExpr
 
 			// TODO: determine return type more thoroughly
-			mut fn_ident, mut type_scope_key := c.comptime_run_callee(code_ast, call_expr)!
+			mut fn_ident, mut type_scope_key := c.comptime_run_callee(code_ast, call_expr) or {
+				code_ast.errors << w.make_error(.cat, err.msg(), pos: expr.pos)
+				return none
+			}
 
 			// Build *throwaway* AST with the `$run` call, compile it, run it, get the value it produces
 			// TODO: the compile should probably only handle true const nodes, e.g. not `x := y`
@@ -1723,7 +1754,10 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 						if s_value is ast.CompTimeExpr && s_value.ident == .run
 							&& s_value.expr == expr.expr {
 							stand_in := run_ast_fn_return_type(run_ast, fn_ident) or {
-								return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" was not found in the program')
+								code_ast.errors << w.make_error(.cat, '(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" was not found in the program',
+									pos: expr.pos
+								)
+								return none
 							}
 							run_ast.set_stmt(sid, ast.DeclStmt{
 								...s
@@ -1738,7 +1772,12 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 			} $else {
 				// Copy only declarations the callee "reaches"/"needs"/"uses".. naming is hard
 				reach_body := c.comptime_reachable_body(code_ast, expr.expr, fn_ident,
-					const_ident) or { return error('(${@FILE_LINE}) ${err.msg()}') }
+					const_ident) or {
+					code_ast.errors << w.make_error(.cat, '(${@FILE_LINE}) ${err.msg()}',
+						pos: expr.pos
+					)
+					return none
+				}
 				run_ast = ast.AST{
 					type:     code_ast.type
 					scope_id: code_ast.scope_id
@@ -1776,50 +1815,82 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 			// /start Poly bake process and passes (stops at `c_comptime_max_walks` (re)tries)
 			c.comptime_walk_until_no_pending(mut run_ast) or {
 				c.facts.stats = saved_stats
-				return err
-			}
-			c.comptime_bake_poly(mut run_ast) or {
-				c.facts.stats = saved_stats
-				return err
+				code_ast.errors << w.make_error(.cat, err.msg(), pos: expr.pos)
+				return none
 			}
 			if run_ast.has_errors() {
 				c.facts.stats = saved_stats
-				return error('(${@FILE_LINE}) comptime (`\$run`) polymorphic instantiation failed: ${run_ast.errors[0].text}')
+				code_ast.errors << run_ast.errors
+				return none
+			}
+			c.comptime_bake_poly(mut run_ast) or {
+				c.facts.stats = saved_stats
+				code_ast.errors << w.make_error(.cat, err.msg(), pos: expr.pos)
+				return none
+			}
+			if run_ast.has_errors() {
+				c.facts.stats = saved_stats
+				code_ast.errors << w.make_error(.cat, '(${@FILE_LINE}) comptime (`\$run`) polymorphic instantiation failed: ${run_ast.errors[0].text}',
+					pos: expr.pos
+				)
+				return none
 			}
 			// baked instances could have comptime nodes also ...
 			c.comptime_walk_until_no_pending(mut run_ast) or {
 				c.facts.stats = saved_stats
-				return err
+				code_ast.errors << w.make_error(.cat, err.msg(), pos: expr.pos)
+				return none
+			}
+			if run_ast.has_errors() {
+				c.facts.stats = saved_stats
+				code_ast.errors << run_ast.errors
+				return none
 			}
 			// /end Poly bake process and passes
 			c.comptime_rewrite_for_compile_time_compile(mut run_ast, true) or {
 				c.facts.stats = saved_stats
-				return err
+				code_ast.errors << w.make_error(.cat, err.msg(), pos: expr.pos)
+				return none
 			}
 			c.facts.stats = saved_stats
 			if run_ast.has_errors() {
 				// NOTE: compiling an errored AST panics on un-rewritten nodes
-				return error('(${@FILE_LINE}) comptime (`\$run`) rewrite failed: ${run_ast.errors[0].text}')
+				code_ast.errors << w.make_error(.cat, '(${@FILE_LINE}) comptime (`\$run`) rewrite failed: ${run_ast.errors[0].text}',
+					pos: expr.pos
+				)
+				return none
 			}
 			// Poly bake may have rewritten `$run` callee to a baked instance...
 			trailing := run_ast.expr(trailing_expr)
 			if trailing is ast.CallExpr {
-				fn_ident, type_scope_key = c.comptime_run_callee(run_ast, trailing)!
+				fn_ident, type_scope_key = c.comptime_run_callee(run_ast, trailing) or {
+					code_ast.errors << w.make_error(.cat, err.msg(), pos: expr.pos)
+					return none
+				}
 			}
 			// NOTE: the fn type is registered while resolving the temporary AST above
 			fn_type_wrap, _ := c.facts.find_type_or_error(fn_ident, type_scope_key) or {
-				return error('(${@FILE_LINE}) no type found for compile time `\$run` function "${fn_ident}": ${err.msg()}')
+				code_ast.errors << w.make_error(.cat, '(${@FILE_LINE}) no type found for compile time `\$run` function "${fn_ident}": ${err.msg()}',
+					pos: expr.pos
+				)
+				return none
 			}
 			assert fn_type_wrap is types.FnType
 			fn_type := fn_type_wrap as types.FnType
 
 			// TODO: add support for more compile time known return types
 			fn_return_type := fn_type.return_type or {
-				return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" does not return a value')
+				code_ast.errors << w.make_error(.cat, '(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" does not return a value',
+					pos: expr.pos
+				)
+				return none
 			}
 
 			result_type := c.comptime_result_type(fn_return_type, type_scope_key) or {
-				return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" returns "${fn_return_type.ident()}". Only values of primitives, `string`, structs and fixed-size arrays of those are supported (no references): ${err.msg()}')
+				code_ast.errors << w.make_error(.cat, '(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" returns "${fn_return_type.ident()}". Only values of primitives, `string`, structs and fixed-size arrays of those are supported (no references): ${err.msg()}',
+					pos: expr.pos
+				)
+				return none
 			}
 			mut hint := ''
 			$if !comptime_run_compile_all ? {
@@ -1834,20 +1905,26 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 				result_type:  result_type
 				compile_hint: hint
 				pos:          expr.pos
-			)!
+			) or {
+				code_ast.errors << w.make_error(.cat, '(${@FILE_LINE}) ${err.msg()}', pos: expr.pos)
+				return none
+			}
 			c.comptime_delete_expr(mut code_ast, expr.expr)
 
 			lit, lit_type := c.comptime_value_lit(mut code_ast, result_type, value, type_scope_key,
 				expr.pos) or {
-				return error('(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" result unsupported: ${err.msg()}')
+				code_ast.errors << w.make_error(.cat, '(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" result unsupported: ${err.msg()}',
+					pos: expr.pos
+				)
+				return none
 			}
 			return lit, lit_type
 		}
 		else {
-			return error('(${@FILE_LINE}) invalid compile time ident ${expr.ident}')
+			panic('(${@FILE_LINE}) invalid compile time ident ${expr.ident}')
 		}
 	}
-	return error('(${@FILE_LINE}) this should not happen for a CompTimeExpr')
+	panic('(${@FILE_LINE}) this should not happen for a CompTimeExpr')
 }
 
 // comptime_rewrite_module rewrites an imported module for a comptime compile.
@@ -1982,17 +2059,23 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST, o
 	}
 }
 
-// comptime_eval_block_to_literal runs `c.eval.body` followed by `result_expr` (with the comptime backend) and returns a `BasicLitExpr` with the result value.
-fn (mut c Cat) comptime_eval_block_to_literal(mut code_ast ast.AST, result_expr ast.ExprId) !ast.ExprId {
+// comptime_eval_block_to_literal runs `c.eval.body` followed by `result_expr` and returns a `BasicLitExpr` with the result value.
+fn (mut c Cat) comptime_eval_block_to_literal(mut code_ast ast.AST, result_expr ast.ExprId) ?ast.ExprId {
 	result := code_ast.expr(result_expr)
 	result_pos := result.pos_bug()
 	inferred := c.infer_type_from_expr(code_ast, ScopeKey.from_id(code_ast.scope_id),
 		result) or {
-		return error('(${@FILE_LINE}) cannot infer type for `\$if` expression branch result: ${err.msg()}')
+		code_ast.errors << w.make_error(.cat, '(${@FILE_LINE}) cannot infer type for `\$if` expression branch result: ${err.msg()}',
+			pos: result_pos
+		)
+		return none
 	}
 	mut final_type := c.resolve_type(inferred, ScopeKey.from_id(code_ast.scope_id)).default_type()
 	if final_type !is types.Primitive {
-		return error('(${@FILE_LINE}) `\$if` expression branches with intermediate statements must produce a primitive value (got `${final_type.debug()}`). Use `\$run` for complex comptime evaluations. Transferring heap allocated objects and pointers is not supported, though')
+		code_ast.errors << w.make_error(.cat, '`\$if` expression branches with intermediate statements must produce a primitive value (got `${final_type.debug()}`). Use `\$run` for complex comptime evaluations. Transferring heap allocated objects and pointers is not supported, though',
+			pos: result_pos
+		)
+		return none
 	}
 	prim := final_type as types.Primitive
 
@@ -2019,7 +2102,10 @@ fn (mut c Cat) comptime_eval_block_to_literal(mut code_ast ast.AST, result_expr 
 		code_ast.body = orig_body
 	}
 
-	c.comptime_rewrite_for_compile_time_compile(mut code_ast, false)!
+	c.comptime_rewrite_for_compile_time_compile(mut code_ast, false) or {
+		code_ast.errors << w.make_error(.cat, err.msg(), pos: result_pos)
+		return none
+	}
 	value := c.comptime_exec(mut code_ast,
 		label:       '`\$if` expression'
 		name:        match code_ast.type {
@@ -2028,8 +2114,25 @@ fn (mut c Cat) comptime_eval_block_to_literal(mut code_ast ast.AST, result_expr 
 		}
 		result_type: final_type
 		pos:         result_pos
-	)!
-	return comptime_literal_to_basic_lit(mut code_ast, prim, value.text, result_pos)!
+	) or {
+		code_ast.errors << w.make_error(.cat, err.msg(), pos: result_pos)
+		return none
+	}
+	return comptime_literal_to_basic_lit(mut code_ast, prim, value.text, result_pos) or {
+		code_ast.errors << w.make_error(.cat, err.msg(), pos: result_pos)
+		return none
+	}
+}
+
+// comptime_if_error reports a `$if` whose condition could not be evaluated, unless the
+// evaluation already recorded why.
+fn (c &Cat) comptime_if_error(mut code_ast ast.AST, pos w.Pos) {
+	if code_ast.has_errors() {
+		return
+	}
+	code_ast.errors << w.make_error(.cat, 'cannot evaluate this `\$if` condition at compile time',
+		pos: pos
+	)
 }
 
 fn (mut c Cat) comptime_walk(mut code_ast ast.AST) ! {
@@ -2132,12 +2235,7 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 								return
 							}
 							new_val, rt := c.comptime_expr_run(mut code_ast, cur_value,
-								cur_stmt.ident) or {
-								code_ast.error('(${@FILE_LINE}) ${err.msg()}',
-									pos: cur_stmt.pos
-								)
-								return
-							}
+								cur_stmt.ident) or { return }
 							mut hint := cur_stmt.type_hint
 							if hint.is_unknown() {
 								hint = rt
@@ -2154,7 +2252,10 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 							if if_expr is ast.IfExpr {
 								mut new_val := cur_stmt.value
 								c.eval = ComptimeEval{}
-								value_expr_id := c.comptime_if_expr(mut code_ast, if_expr)!
+								value_expr_id := c.comptime_if_expr(mut code_ast, if_expr) or {
+									c.comptime_if_error(mut code_ast, cur_stmt.pos)
+									return
+								}
 								if value_expr_id != ast.c_nothing {
 									resolved := code_ast.expr(value_expr_id)
 									if resolved is ast.FnExpr && !resolved.is_method {
@@ -2279,9 +2380,7 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 				.if {
 					c.facts.stats.comptime.if_stmt--
 					body_ids := c.comptime_if(mut code_ast, stmt) or {
-						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
-							pos: stmt.pos
-						)
+						c.comptime_if_error(mut code_ast, stmt.pos)
 						return
 					}
 					if body_ids.len > 0 {
@@ -2467,12 +2566,7 @@ fn (mut c Cat) comptime_walk_expr(mut code_ast ast.AST, expr_id ast.ExprId) ! {
 		ast.CompTimeExpr {
 			match expr.ident {
 				.run {
-					new_val, _ := c.comptime_expr_run(mut code_ast, expr, '') or {
-						code_ast.error('(${@FILE_LINE}) ${err.msg()}',
-							pos: expr.pos
-						)
-						return
-					}
+					new_val, _ := c.comptime_expr_run(mut code_ast, expr, '') or { return }
 					// Replace the expression in the pool with the result
 					code_ast.set_expr(expr_id, code_ast.expr(new_val))
 				}

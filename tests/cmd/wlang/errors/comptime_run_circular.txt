@@ -1,2 +1,6 @@
 run_file failed:
-(comptime.v:188) CompTimeExpr "run" failed: (comptime.v:1576) compile time `$run` function "f" depend on constant "c" it produces
+comptime_run_circular.w:14:7: error: (comptime.v:1779) compile time `$run` function "f" depend on constant "c" it produces
+
+
+c :: $run f()
+      ~~~

@@ -1,2 +1,5 @@
 run_file failed:
-(comptime.v:144) CompTimeStmt "if" failed: (comptime.v:1320) a `$if` condition can not compare a bool (`false`) to a string (`gl`). NOTE: a missing `-d` define evaluates to `false`. A define may be unset. Check `$if @d.<define> { ... }`
+comptime_if_mismatched_cmp.w:2:21: error: (comptime.v:1430) a `$if` condition can not compare a bool (`false`) to a string (`gl`). NOTE: a missing `-d` define evaluates to `false`. A define may be unset. Check `$if @d.<define> { ... }`
+r
+$if @d.some_backend == 'gl' {
+                    ~~

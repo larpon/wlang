@@ -1,0 +1,4 @@
+error_comptime_else_if_unknown_ident.w:4:14: error: "foo" in `$if foo { ... }` is unknown. Declare it as a `::` constant or use `$if @d.foo { ... }` for a `-d` define
+)
+  } $else $if foo {
+              ~~~

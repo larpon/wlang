@@ -1,0 +1,6 @@
+$if foo {
+	x :: 1
+}
+fn main() {
+	println('hi')
+}
