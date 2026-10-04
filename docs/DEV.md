@@ -73,6 +73,7 @@ should be fixed in `fmt`.
 
 ## Next up TODO
 
+* add `wlang.w` option to view all `-d` that a program has (maybe categorized if some are in builtin / modules etc.??)
 * 1feee459dde3 maybe conflicts with the leak free compile or some other stuff??
 * add 1:1 ports of V's `executable` and `executable_fallback` and `wd_at_startup`
 * Decide if `T` in decls `fn f(v $T) !$T {` should always be `$T` instead of just `T`??
