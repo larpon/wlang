@@ -666,6 +666,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 							pos: cur.pos
 						)
 					}
+					c.check_fixed_array_push(mut code_ast, cur)
 					c.check_string_concat(mut code_ast, cur)
 					c.check_compare_types(mut code_ast, cur)
 					c.fit_infix_literals(mut code_ast, cur)
@@ -777,6 +778,23 @@ fn (mut c Cat) check_ident_expr(mut code_ast ast.AST, expr ast.IdentExpr) {
 	}
 	c.checker.undefined_idents[report_key] = true
 	code_ast.errors << w.make_error(.cat, 'undefined identifier `${expr.value}`',
+		pos: expr.pos
+	)
+}
+
+// check_fixed_array_push checks for disallowed `fa << x` on a fixed-size array.
+fn (c &Cat) check_fixed_array_push(mut code_ast ast.AST, expr ast.InfixExpr) {
+	if expr.operator.kind != .left_shift {
+		return
+	}
+	scope_id := c.expr_scope_id(code_ast, expr.left) or { code_ast.scope_id }
+	key := ScopeKey.from_id(scope_id)
+	t := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.left)) or { return }
+	r := c.facts.resolve_type(t, key, alias: true)
+	if r.is_ref() || r.unwrap_alias() !is types.FixedArray {
+		return
+	}
+	code_ast.errors << w.make_error(.cat, 'cannot `<<` (push) to fixed-size array of type `${r.ident()}`',
 		pos: expr.pos
 	)
 }
