@@ -991,6 +991,11 @@ fn (mut c Cat) generate_str_methods_for_comptime(mut code_ast ast.AST) ![]ast.St
 	defer {
 		c.str_demanded = saved_demanded.clone()
 	}
+
+	saved_automagic := c.automagic_str_input_ids.clone()
+	defer {
+		c.automagic_str_input_ids = saved_automagic.clone()
+	}
 	saved_rewrite := c.rewrite.is_comptime_compile
 	defer {
 		c.rewrite.is_comptime_compile = saved_rewrite

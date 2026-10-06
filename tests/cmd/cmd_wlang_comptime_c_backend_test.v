@@ -23,6 +23,7 @@ const c_no_fallback_files = [
 	'common/compile_time_if_with_const_sized_fixed_arrays.w',
 	'common/comptime_const_use_in_run_fn_expr.w',
 	'common/comptime_if_c_backend_test_mode_test.w',
+	'common/comptime_if_struct_string_inter_in_fn_test.w',
 	'common/comptime_import_run_expr.w',
 	'common/comptime_merged_const_fixed_array_len.w',
 	'common/comptime_modify_baked_poly_type_arg.w',

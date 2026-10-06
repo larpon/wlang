@@ -9,7 +9,6 @@ import w.parser
 import w.token
 import w.facts as _ { Facts, Scope, ScopeKey, Stats }
 import w.types
-import w.bytecode as bc
 import w.errors
 import os
 import strconv
@@ -993,6 +992,7 @@ fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ?[]ast.S
 	if_stmt := (code_ast.expr(expr_stmt.expr) as ast.IfExpr)
 
 	bc_value := c.comptime_if_eval_condition(mut code_ast, if_stmt.cond)?
+	c.comptime_delete_expr(mut code_ast, if_stmt.cond)
 
 	mut picked := ast.BlockStmt{
 		scope_id: '${w.c_unused_scope_id} (comptime_if)'
@@ -1011,6 +1011,7 @@ fn (mut c Cat) comptime_if(mut code_ast ast.AST, stmt ast.CompTimeStmt) ?[]ast.S
 		mut found := false
 		for i, ei in if_stmt.elseif {
 			ei_value := c.comptime_if_eval_condition(mut code_ast, ei.cond)?
+			c.comptime_delete_expr(mut code_ast, ei.cond)
 			if ei_value {
 				picked = code_ast.stmt(ei.body) as ast.BlockStmt
 				for j := i + 1; j < if_stmt.elseif.len; j++ {
@@ -1128,6 +1129,7 @@ fn unwrap_if_stmt_as_expr(code_ast &ast.AST, stmt ast.Stmt) ?ast.IfExpr {
 // comptime_if_expr also collects branch body statements via `comptime_block_prepare_eval` to prepare for execution of the branch bodies.
 fn (mut c Cat) comptime_if_expr(mut code_ast ast.AST, if_expr ast.IfExpr) ?ast.ExprId {
 	bc_value := c.comptime_if_eval_condition(mut code_ast, if_expr.cond)?
+	c.comptime_delete_expr(mut code_ast, if_expr.cond)
 	if bc_value {
 		for ei in if_expr.elseif {
 			c.comptime_delete_expr(mut code_ast, ei.cond)
@@ -1139,6 +1141,7 @@ fn (mut c Cat) comptime_if_expr(mut code_ast ast.AST, if_expr ast.IfExpr) ?ast.E
 	c.comptime_delete_stmt(mut code_ast, if_expr.body)
 	for i, ei in if_expr.elseif {
 		ei_value := c.comptime_if_eval_condition(mut code_ast, ei.cond)?
+		c.comptime_delete_expr(mut code_ast, ei.cond)
 		if ei_value {
 			for j := i + 1; j < if_expr.elseif.len; j++ {
 				c.comptime_delete_expr(mut code_ast, if_expr.elseif[j].cond)
@@ -1553,42 +1556,58 @@ fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId)
 		}
 	}
 
-	orig_body := code_ast.body
-	mut run_body := c.comptime_reachable_body(code_ast, cond, c.eval.body, '', '') or {
-		code_ast.errors << w.make_error(.cat, '(${@FILE_LINE}) ${err.msg()}',
-			pos: cond_expr.pos_bug()
-		)
+	// compile to a *throwaway* AST (like `$run`) rewrites should not touch `code_ast`
+	cond_pos := code_ast.expr(cond).pos_bug()
+	reach_body := c.comptime_reachable_body(code_ast, cond, c.eval.body, '', '') or {
+		code_ast.errors << w.make_error(.cat, '(${@FILE_LINE}) ${err.msg()}', pos: cond_pos)
 		return none
 	}
-	defer { unsafe { run_body.free() } }
-	for body_stmt_id in c.eval.body {
-		run_body << body_stmt_id
+	mut run_ast := ast.AST{
+		type:     code_ast.type
+		scope_id: code_ast.scope_id
 	}
-	cond_stmt := code_ast.make_stmt(ast.ExprStmt{
-		expr: cond
-	})
-	// body/main rewrite stage has not run at this point
-	mut cond_stmts := [cond_stmt]
-	saved_rewrite := c.rewrite
-	c.rewrite.in_passes = true
-	c.rewrite.is_comptime_compile = true
-	c.rewrite_array_stmts(mut code_ast, mut cond_stmts, bc.c_sizeof_value)
-	c.rewrite = saved_rewrite
-	run_body << cond_stmts
-	if cond_stmts.len > 1 && c.facts.code.has_context {
-		ctx_stmt := c.make_context_init_stmt(mut code_ast, code_ast.scope_id)
-		run_body.insert(0, ctx_stmt)
-	}
-	code_ast.body = run_body
+	run_ast.init_pools()
 	defer {
-		code_ast.body = orig_body
+		run_ast.free_deep()
 	}
-	cond_pos := code_ast.expr(cond).pos_bug()
-	c.comptime_rewrite_for_compile_time_compile(mut code_ast, false) or {
+	src_ast := unsafe { &code_ast }
+	mut run_body := []ast.StmtId{cap: reach_body.len + c.eval.body.len + 2}
+	for sid in reach_body {
+		run_body << run_ast.copy_stmt_from(src_ast, sid)
+	}
+	unsafe { reach_body.free() }
+	for sid in c.eval.body {
+		run_body << run_ast.copy_stmt_from(src_ast, sid)
+	}
+	cond_copy := run_ast.copy_expr_from(src_ast, cond)
+	mut subset_stats := Stats{}
+	for sid in run_body {
+		subset_stats.add(stats(&run_ast, ast.Node(sid)))
+	}
+	subset_stats.add(stats(&run_ast, ast.Node(cond_copy)))
+	run_body << run_ast.make_stmt(ast.ExprStmt{
+		expr: cond_copy
+	})
+	if c.facts.code.has_context {
+		run_body.insert(0, c.make_context_init_stmt(mut run_ast, run_ast.scope_id))
+	}
+	unsafe { run_ast.body.free() }
+	run_ast.body = run_body
+
+	// `run_ast` is *throwaway* so we restore stats after use
+	saved_stats := c.facts.stats
+	c.facts.stats = subset_stats
+	c.comptime_prepare_tmp_run_ast(mut run_ast, '`\$if` condition') or {
+		c.facts.stats = saved_stats
 		code_ast.errors << w.make_error(.cat, err.msg(), pos: cond_pos)
 		return none
 	}
-	value := c.comptime_exec(mut code_ast,
+	c.facts.stats = saved_stats
+	if run_ast.has_errors() {
+		code_ast.errors << run_ast.errors
+		return none
+	}
+	value := c.comptime_exec(mut run_ast,
 		label:       '`\$if` condition'
 		name:        '<temporary \$if>'
 		result_type: types.Type(types.primitive(.bool))
@@ -1809,52 +1828,14 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 			saved_stats := c.facts.stats
 			c.facts.stats = subset_stats
 
-			// /start Poly bake process and passes (stops at `c_comptime_max_walks` (re)tries)
-			c.comptime_walk_until_no_pending(mut run_ast) or {
-				c.facts.stats = saved_stats
-				code_ast.errors << w.make_error(.cat, err.msg(), pos: expr.pos)
-				return none
-			}
-			if run_ast.has_errors() {
-				c.facts.stats = saved_stats
-				code_ast.errors << run_ast.errors
-				return none
-			}
-			c.comptime_bake_poly(mut run_ast) or {
-				c.facts.stats = saved_stats
-				code_ast.errors << w.make_error(.cat, err.msg(), pos: expr.pos)
-				return none
-			}
-			if run_ast.has_errors() {
-				c.facts.stats = saved_stats
-				code_ast.errors << w.make_error(.cat, '(${@FILE_LINE}) comptime (`\$run`) polymorphic instantiation failed: ${run_ast.errors[0].text}',
-					pos: expr.pos
-				)
-				return none
-			}
-			// baked instances could have comptime nodes also ...
-			c.comptime_walk_until_no_pending(mut run_ast) or {
-				c.facts.stats = saved_stats
-				code_ast.errors << w.make_error(.cat, err.msg(), pos: expr.pos)
-				return none
-			}
-			if run_ast.has_errors() {
-				c.facts.stats = saved_stats
-				code_ast.errors << run_ast.errors
-				return none
-			}
-			// /end Poly bake process and passes
-			c.comptime_rewrite_for_compile_time_compile(mut run_ast, true) or {
+			c.comptime_prepare_tmp_run_ast(mut run_ast, '`\$run`') or {
 				c.facts.stats = saved_stats
 				code_ast.errors << w.make_error(.cat, err.msg(), pos: expr.pos)
 				return none
 			}
 			c.facts.stats = saved_stats
 			if run_ast.has_errors() {
-				// NOTE: compiling an errored AST panics on un-rewritten nodes
-				code_ast.errors << w.make_error(.cat, '(${@FILE_LINE}) comptime (`\$run`) rewrite failed: ${run_ast.errors[0].text}',
-					pos: expr.pos
-				)
+				code_ast.errors << run_ast.errors
 				return none
 			}
 			// Poly bake may have rewritten `$run` callee to a baked instance...
@@ -1972,6 +1953,34 @@ fn (mut c Cat) comptime_resolve_types(mut code_ast ast.AST) ! {
 	c.resolve_types_in(mut code_ast, code_ast.body, ScopeKey.from_id(code_ast.scope_id))!
 	c.resolve_types_in(mut code_ast, code_ast.body, ScopeKey.from_id(code_ast.scope_id))!
 	c.resolve_builtin_types(mut code_ast)
+}
+
+// comptime_prepare_tmp_run_ast prepares a *throwaway* comptime AST `run_ast` for compilation.
+fn (mut c Cat) comptime_prepare_tmp_run_ast(mut run_ast ast.AST, label string) ! {
+	// /start Poly bake process and passes (stops at `c_comptime_max_walks` (re)tries)
+	c.comptime_walk_until_no_pending(mut run_ast)!
+	if run_ast.has_errors() {
+		return
+	}
+	c.comptime_bake_poly(mut run_ast)!
+	if run_ast.has_errors() {
+		msg := run_ast.errors[0].text
+		run_ast.errors.clear()
+		return error('(${@FILE_LINE}) comptime (${label}) polymorphic instantiation failed: ${msg}')
+	}
+	// baked instances could have comptime nodes also ...
+	c.comptime_walk_until_no_pending(mut run_ast)!
+	if run_ast.has_errors() {
+		return
+	}
+	// /end Poly bake process and passes
+	c.comptime_rewrite_for_compile_time_compile(mut run_ast, true)!
+	if run_ast.has_errors() {
+		// NOTE: compiling an errored AST panics on un-rewritten nodes
+		msg := run_ast.errors[0].text
+		run_ast.errors.clear()
+		return error('(${@FILE_LINE}) comptime (${label}) rewrite failed: ${msg}')
+	}
 }
 
 // comptime_rewrite_for_compile_time_compile rewrites the modules and resolves the types of the temporary `code_ast`
