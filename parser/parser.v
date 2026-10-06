@@ -181,6 +181,19 @@ pub fn (mut p Parser) prev() token.Token {
 	return unknown
 }
 
+// prev_token_skip_comments returns the token previously parsed, skipping comments (also in `.fmt` mode).
+fn (p &Parser) prev_token_skip_comments() token.Token {
+	mut i := p.index - 1
+	for i >= 0 {
+		t := p.tokens[i]
+		if t.kind != .comment && t.kind !in p.ignore {
+			return t
+		}
+		i--
+	}
+	return token.unknown()
+}
+
 pub fn (mut p Parser) comment() {
 	if p.mode == .fmt {
 		// Skip over, but collect, comments

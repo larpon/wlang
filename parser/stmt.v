@@ -13,6 +13,9 @@ pub fn (mut p Parser) stmt() ast.StmtId {
 	p.state.keep_prelude = false
 	mark := p.state.prelude.len
 	stmt_id := p.stmt_no_prelude()
+	if p.mode == .fmt {
+		p.ast.stmt_end_lines[stmt_id] = p.prev_token_skip_comments().pos().line
+	}
 	if keep || p.state.prelude.len == mark {
 		return stmt_id
 	}

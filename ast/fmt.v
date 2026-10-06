@@ -926,7 +926,8 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 					f.col = indents.len + head.len + 1
 					f.expr(a, strip_redundant_cast(a, stmt.value, stmt.type_hint))
 				}
-				sb.write_string('${indents}${pub_str}${head} ${expr}${f.trailing(stmt.pos.line)}\n')
+				sb.write_string('${indents}${pub_str}${head} ${expr}${f.trailing(a.stmt_end_line(id,
+					stmt.pos.line))}\n')
 			}
 		}
 		AssertStmt {
@@ -937,12 +938,14 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 			} else {
 				', ${f.expr(a, stmt.message)}'
 			}
-			sb.write_string('${indents}assert ${expr}${message}${f.trailing(stmt.pos.line)}\n')
+			sb.write_string('${indents}assert ${expr}${message}${f.trailing(a.stmt_end_line(id,
+				stmt.pos.line))}\n')
 		}
 		PrintStmt {
 			f.col = indents.len + '${stmt.kind}'.len + 1
 			expr := f.expr(a, stmt.expr)
-			sb.write_string('${indents}${stmt.kind}(${expr})${f.trailing(stmt.pos.line)}\n')
+			sb.write_string('${indents}${stmt.kind}(${expr})${f.trailing(a.stmt_end_line(id,
+				stmt.pos.line))}\n')
 		}
 		ForStmt {
 			header := f.for_header(a, stmt)
@@ -952,7 +955,8 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 		}
 		ExprStmt {
 			f.col = indents.len
-			sb.write_string('${indents}${f.expr(a, stmt.expr)}${f.trailing(stmt.pos.line)}\n')
+			sb.write_string('${indents}${f.expr(a, stmt.expr)}${f.trailing(a.stmt_end_line(id,
+				stmt.pos.line))}\n')
 		}
 		ReturnStmt {
 			mut expr := ''
@@ -960,7 +964,7 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 				f.col = indents.len + 'return '.len
 				expr = ' ' + f.expr(a, stmt.expr)
 			}
-			sb.write_string('${indents}return${expr}${f.trailing(stmt.pos.line)}\n')
+			sb.write_string('${indents}return${expr}${f.trailing(a.stmt_end_line(id, stmt.pos.line))}\n')
 		}
 		BreakStmt {
 			label := if stmt.label != '' { ' ${stmt.label}' } else { '' }

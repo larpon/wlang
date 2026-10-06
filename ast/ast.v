@@ -47,7 +47,13 @@ pub mut:
 	exprs []Expr
 	stmts []Stmt
 
-	comments []Comment // In source order
+	comments       []Comment      // In source order
+	stmt_end_lines map[StmtId]int // (`.fmt`) line of statement's last token
+}
+
+// stmt_end_line returns the source line of the last token of statement `id`, or `default_line` if it is not known.
+pub fn (a &AST) stmt_end_line(id StmtId, default_line int) int {
+	return a.stmt_end_lines[id] or { default_line }
 }
 
 pub fn (mut a AST) init_pools() {
