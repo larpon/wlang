@@ -167,6 +167,17 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 	}
 	symbol := c.give_storage(declared, decl_tid, by_value: true)
 
+	num_defs := c.num_defs
+	init_temps := symbol.scope == .global && c.init_temp_slot > 0
+	if init_temps {
+		c.num_defs = c.init_temp_slot
+	}
+	defer {
+		if init_temps {
+			c.num_defs = num_defs
+		}
+	}
+
 	if symbol.in_data {
 		c.emit_addr_of_symbol(symbol, stmt.pos)
 		c.expr(value)

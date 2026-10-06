@@ -94,6 +94,7 @@ mut:
 	num_defs         int
 	max_num_locals   int
 	addr_of_num_defs int
+	init_temp_slot   int // global slot for module global init temps (0 == none)
 	free_symbols     []Symbol
 	// frame layout of the function being compiled
 	data_size      u32 // bytes of frame data this function needs
@@ -218,6 +219,7 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 				// 4. global initializers can call fns
 				to_fns := c.emit_jump(.jump)
 				inits_start := c.code_end()
+				c.init_temp_slot = slot
 				// NOTE: simple globals of *all* modules first, an initializer may call a fn using them
 				for module_name, module_ast in mfacts.modules {
 					c.compile_module_decls(module_name, &module_ast, inits: .simple)
@@ -225,6 +227,7 @@ pub fn (mut c Compiler) compile(node ast.Node) ! {
 				for module_name, module_ast in mfacts.modules {
 					c.compile_module_decls(module_name, &module_ast, inits: .code)
 				}
+				c.init_temp_slot = 0
 				to_program := c.emit_jump(.jump)
 				c.patch_jump(to_fns, c.code_end())
 				for module_name, module_ast in mfacts.modules {
