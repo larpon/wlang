@@ -359,6 +359,23 @@ fn (c &Cat) check_type_decl_is_top_level(mut code_ast ast.AST, kind string, iden
 	)
 }
 
+// check_cast_from_bool checks that cast value `expr` is not a `bool`.
+fn (mut c Cat) check_cast_from_bool(mut code_ast ast.AST, expr ast.CastExpr) {
+	key := ScopeKey.from_id(c.expr_scope_id(code_ast, expr.expr) or { code_ast.scope_id })
+	t := c.infer_type_from_expr(code_ast, key, code_ast.expr(expr.expr)) or { return }
+	operand := c.facts.resolve_type(t, key, ptr: false, alias: true)
+	if !(operand is types.Primitive && operand.type == .bool && operand.refs == 0) {
+		return
+	}
+	pos_key := '${expr.pos.input_id}:${expr.pos.index}'
+	if pos_key !in c.checker.reported_casts {
+		c.checker.reported_casts[pos_key] = true
+		code_ast.errors << w.make_error(.cat, 'cast from `bool` to `${expr.type.ident()}` is not allowed. Use `if x { 1 } else { 0 }` instead',
+			pos: expr.pos
+		)
+	}
+}
+
 fn cast_targets_bool(t types.Type) bool {
 	if t is types.Primitive {
 		return t.type == .bool
@@ -651,6 +668,8 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 				code_ast.errors << w.make_error(.cat, 'cast to `${expr.type.ident()}` is not allowed. Use `x != 0` instead',
 					pos: expr.pos
 				)
+			} else if !expr.is_generated {
+				c.check_cast_from_bool(mut code_ast, expr)
 			}
 			inner := code_ast.expr(expr.expr)
 			check_cast_constant_overflow(mut code_ast, expr, inner)
