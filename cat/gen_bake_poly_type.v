@@ -78,8 +78,9 @@ fn (mut c Cat) bake_poly_types(mut code_ast ast.AST) !bool {
 	for i := 1; i < code_ast.exprs.len; i++ {
 		expr := code_ast.exprs[i]
 		if expr is ast.UnionOrStructInitExpr && expr.poly_args.len > 0 {
-			c.bake_poly_type_init(mut code_ast, ast.ExprId(u32(i)), expr)!
-			changed = true
+			if c.bake_poly_type_init(mut code_ast, ast.ExprId(u32(i)), expr)! {
+				changed = true
+			}
 		}
 	}
 	for i := 1; i < code_ast.stmts.len; i++ {
@@ -95,7 +96,9 @@ fn (mut c Cat) bake_poly_types(mut code_ast ast.AST) !bool {
 	return changed
 }
 
-fn (mut c Cat) bake_poly_type_init(mut code_ast ast.AST, id ast.ExprId, init ast.UnionOrStructInitExpr) ! {
+// bake_poly_type_init bakes *the type* of `init`.
+// bake_poly_type_init returns `false` the bake is deferred for a later pass (can happen with module types).
+fn (mut c Cat) bake_poly_type_init(mut code_ast ast.AST, id ast.ExprId, init ast.UnionOrStructInitExpr) !bool {
 	key := if init.origin_scope_id != '' {
 		ScopeKey.from_id(init.origin_scope_id)
 	} else {
@@ -109,11 +112,15 @@ fn (mut c Cat) bake_poly_type_init(mut code_ast ast.AST, id ast.ExprId, init ast
 		return error('unknown polymorphic type "${init.type_ident}"')
 	}
 	mangled := c.bake_poly_type(mut code_ast, fqi, init.poly_args, init.pos, key)!
+	if mangled == '' {
+		return false
+	}
 	mut new_init := code_ast.expr(id) as ast.UnionOrStructInitExpr
 	new_init.type_ident = mangled
 	new_init.poly_args = []
 	new_init.origin_scope_id = c.poly_types[fqi].scope_id
 	code_ast.set_expr(id, new_init)
+	return true
 }
 
 fn (mut c Cat) bake_rewrite_stmt_types(mut code_ast ast.AST, id ast.StmtId) !bool {
@@ -125,7 +132,12 @@ fn (mut c Cat) bake_rewrite_stmt_types(mut code_ast ast.AST, id ast.StmtId) !boo
 				return false
 			}
 			mut s := stmt
-			s.type_hint = c.bake_type_instance(mut code_ast, s.type_hint, s.pos, key)!
+			baked, deferred := c.bake_type_or_defer(mut code_ast, s.type_hint, s.pos,
+				key)!
+			if deferred {
+				return false
+			}
+			s.type_hint = baked
 			code_ast.set_stmt(id, s)
 			return true
 		}
@@ -135,9 +147,12 @@ fn (mut c Cat) bake_rewrite_stmt_types(mut code_ast ast.AST, id ast.StmtId) !boo
 			mut fields := s.fields.clone()
 			for j, f in fields {
 				if f.type.has_poly_arg_ref() {
-					fields[j].type = c.bake_type_instance(mut code_ast, f.type, f.pos,
+					baked, deferred := c.bake_type_or_defer(mut code_ast, f.type, f.pos,
 						key)!
-					any_changed = true
+					if !deferred {
+						fields[j].type = baked
+						any_changed = true
+					}
 				}
 			}
 			if any_changed {
@@ -151,7 +166,12 @@ fn (mut c Cat) bake_rewrite_stmt_types(mut code_ast ast.AST, id ast.StmtId) !boo
 				return false
 			}
 			mut s := stmt
-			s.target_type = c.bake_type_instance(mut code_ast, s.target_type, s.pos, key)!
+			baked, deferred := c.bake_type_or_defer(mut code_ast, s.target_type, s.pos,
+				key)!
+			if deferred {
+				return false
+			}
+			s.target_type = baked
 			code_ast.set_stmt(id, s)
 			return true
 		}
@@ -171,15 +191,21 @@ fn (mut c Cat) bake_rewrite_expr_types(mut code_ast ast.AST, id ast.ExprId) !boo
 			mut params := e.params.clone()
 			for j, p in params {
 				if p.type.has_poly_arg_ref() {
-					params[j].type = c.bake_type_instance(mut code_ast, p.type, e.pos,
+					baked, deferred := c.bake_type_or_defer(mut code_ast, p.type, e.pos,
 						key)!
-					any_changed = true
+					if !deferred {
+						params[j].type = baked
+						any_changed = true
+					}
 				}
 			}
 			if rt := e.return_type {
 				if rt.has_poly_arg_ref() {
-					e.return_type = c.bake_type_instance(mut code_ast, rt, e.pos, key)!
-					any_changed = true
+					baked, deferred := c.bake_type_or_defer(mut code_ast, rt, e.pos, key)!
+					if !deferred {
+						e.return_type = baked
+						any_changed = true
+					}
 				}
 			}
 			if any_changed {
@@ -193,7 +219,11 @@ fn (mut c Cat) bake_rewrite_expr_types(mut code_ast ast.AST, id ast.ExprId) !boo
 				return false
 			}
 			mut e := expr
-			e.type = c.bake_type_instance(mut code_ast, e.type, e.pos, key)!
+			baked, deferred := c.bake_type_or_defer(mut code_ast, e.type, e.pos, key)!
+			if deferred {
+				return false
+			}
+			e.type = baked
 			code_ast.set_expr(id, e)
 			return true
 		}
@@ -202,7 +232,11 @@ fn (mut c Cat) bake_rewrite_expr_types(mut code_ast ast.AST, id ast.ExprId) !boo
 				return false
 			}
 			mut e := expr
-			e.type = c.bake_type_instance(mut code_ast, e.type, e.pos, key)!
+			baked, deferred := c.bake_type_or_defer(mut code_ast, e.type, e.pos, key)!
+			if deferred {
+				return false
+			}
+			e.type = baked
 			code_ast.set_expr(id, e)
 			return true
 		}
@@ -211,8 +245,15 @@ fn (mut c Cat) bake_rewrite_expr_types(mut code_ast ast.AST, id ast.ExprId) !boo
 				return false
 			}
 			mut e := expr
-			e.key_type = c.bake_type_instance(mut code_ast, e.key_type, e.pos, key)!
-			e.value_type = c.bake_type_instance(mut code_ast, e.value_type, e.pos, key)!
+			key_type, key_deferred := c.bake_type_or_defer(mut code_ast, e.key_type, e.pos,
+				key)!
+			value_type, value_deferred := c.bake_type_or_defer(mut code_ast, e.value_type,
+				e.pos, key)!
+			if key_deferred || value_deferred {
+				return false
+			}
+			e.key_type = key_type
+			e.value_type = value_type
 			code_ast.set_expr(id, e)
 			return true
 		}
@@ -222,56 +263,77 @@ fn (mut c Cat) bake_rewrite_expr_types(mut code_ast ast.AST, id ast.ExprId) !boo
 	}
 }
 
+// bake_type_instance returns `t` with its polymorphic type instances baked.
 fn (mut c Cat) bake_type_instance(mut code_ast ast.AST, t types.Type, pos w.Pos, key ScopeKey) !types.Type {
+	baked, _ := c.bake_type_or_defer(mut code_ast, t, pos, key)!
+	return baked
+}
+
+// bake_type_or_defer returns `t` with its polymorphic type instances baked. (`true` if deferred)
+fn (mut c Cat) bake_type_or_defer(mut code_ast ast.AST, t types.Type, pos w.Pos, key ScopeKey) !(types.Type, bool) {
 	match t {
 		types.Deferred {
 			if t.poly_args.len == 0 {
-				return t
+				return t, false
 			}
 			fqi := c.bake_find_poly_type(t, key) or {
 				return error('unknown polymorphic type "${t.ident}"')
 			}
-
 			mangled := c.bake_poly_type(mut code_ast, fqi, t.poly_args, pos, key)!
+			if mangled == '' {
+				return t, true
+			}
 			return types.Type(types.Deferred{
 				scope_id: c.poly_types[fqi].scope_id
 				ident:    mangled
 				refs:     t.refs
-			})
+			}), false
 		}
 		types.Array {
+			value_type, deferred := c.bake_type_or_defer(mut code_ast, t.value_type, pos,
+				key)!
 			return types.Type(types.Array{
-				value_type: c.bake_type_instance(mut code_ast, t.value_type, pos, key)!
+				value_type: value_type
 				refs:       t.refs
-			})
+			}), deferred
 		}
 		types.FixedArray {
+			value_type, deferred := c.bake_type_or_defer(mut code_ast, t.value_type, pos,
+				key)!
 			return types.Type(types.FixedArray{
 				...t
-				value_type: c.bake_type_instance(mut code_ast, t.value_type, pos, key)!
-			})
+				value_type: value_type
+			}), deferred
 		}
 		types.Map {
+			key_type, key_deferred := c.bake_type_or_defer(mut code_ast, t.key_type, pos,
+				key)!
+			value_type, value_deferred := c.bake_type_or_defer(mut code_ast, t.value_type,
+				pos, key)!
 			return types.Type(types.Map{
-				key_type:   c.bake_type_instance(mut code_ast, t.key_type, pos, key)!
-				value_type: c.bake_type_instance(mut code_ast, t.value_type, pos, key)!
+				key_type:   key_type
+				value_type: value_type
 				refs:       t.refs
-			})
+			}), key_deferred || value_deferred
 		}
 		types.OptionType {
+			value_type, deferred := c.bake_type_or_defer(mut code_ast, t.value_type, pos,
+				key)!
 			return types.Type(types.OptionType{
-				value_type: c.bake_type_instance(mut code_ast, t.value_type, pos, key)!
+				value_type: value_type
 				refs:       t.refs
-			})
+			}), deferred
 		}
 		types.ResultType {
+			value_type, deferred := c.bake_type_or_defer(mut code_ast, t.value_type, pos,
+				key)!
 			return types.Type(types.ResultType{
-				value_type: c.bake_type_instance(mut code_ast, t.value_type, pos, key)!
+				value_type: value_type
 				refs:       t.refs
-			})
+			}), deferred
 		}
 		else {
-			return t
+			return t, false
 		}
 	}
 }
@@ -363,6 +425,7 @@ fn (c &Cat) bake_find_poly_type(t types.Deferred, key ScopeKey) ?string {
 	return none
 }
 
+// bake_poly_type returns the instance ident of template `fqi` with `raw_args`, or `''` if a module.
 fn (mut c Cat) bake_poly_type(mut code_ast ast.AST, fqi string, raw_args []types.Type, pos w.Pos, key ScopeKey) !string {
 	agg := c.poly_types[fqi] or { return error('unknown polymorphic type "${fqi}"') }
 	if agg.poly_params.len != raw_args.len {
@@ -372,6 +435,7 @@ fn (mut c Cat) bake_poly_type(mut code_ast ast.AST, fqi string, raw_args []types
 	mut value_bindings := map[string]int{} // comptime value params (`$N int`)
 	mut resolved_args := []types.Type{cap: raw_args.len}
 	mut mangled := agg.ident
+	mut args_deferred := false
 	for j, tp in agg.poly_params {
 		raw := raw_args[j]
 		if tp.is_value {
@@ -387,12 +451,16 @@ fn (mut c Cat) bake_poly_type(mut code_ast ast.AST, fqi string, raw_args []types
 			if raw is types.PolyValue {
 				return error('polymorphic type "${agg.ident}" type parameter `\$${tp.ident}` expects a type argument, got the value `${raw.value}`')
 			}
-			resolved := c.bake_type_instance(mut code_ast, raw, pos, key)!
+			resolved, deferred := c.bake_type_or_defer(mut code_ast, raw, pos, key)!
+			args_deferred = args_deferred || deferred
 			concrete := c.bake_concrete(resolved, key)
 			bindings[tp.ident] = concrete
 			resolved_args << concrete
 			mangled += '_${bake_sanitize_type_ident(concrete.ident())}'
 		}
+	}
+	if args_deferred {
+		return ''
 	}
 	if m := agg.baked[mangled] {
 		return m
@@ -421,7 +489,8 @@ fn (mut c Cat) bake_poly_type(mut code_ast ast.AST, fqi string, raw_args []types
 			undo_agg.baked.delete(mangled)
 			c.poly_types[fqi] = undo_agg
 			c.poly_instances.delete(mangled)
-			return mangled
+			c.bake_module_pending = true
+			return ''
 		}
 		ast_alias := c.facts.module_alias_for(agg.origin_id) or {
 			return error('cannot find the module AST owning polymorphic type "${fqi}"')

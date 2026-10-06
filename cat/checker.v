@@ -1948,7 +1948,8 @@ fn (mut c Cat) check_init_field_aggregate_values(mut code_ast ast.AST, expr ast.
 		field_type := c.init_field_type(code_ast, expr, kv) or { continue }
 		resolved := c.facts.resolve_type(field_type, scope_key, alias: true)
 		if resolved.refs() > 0 || resolved is types.Struct || resolved is types.Union
-			|| resolved.is_unknown() {
+			|| resolved.is_unknown() || resolved.has_poly_arg_ref() {
+			// NOTE: unknown (module?) `.<...>` instance
 			continue
 		}
 		field_ident := (code_ast.expr(kv.key) as ast.IdentExpr).value
