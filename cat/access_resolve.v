@@ -537,7 +537,12 @@ fn (mut c Cat) resolve_one_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 		}
 	}
 
-	mut member_type := resolved.unwrap_alias().default_type()
+	target := if resolved is types.Alias {
+		c.facts.resolve_type(resolved, key, alias: true)
+	} else {
+		resolved
+	}
+	mut member_type := target.default_type()
 
 	if member_type is types.String {
 		found, _ := c.facts.find_type(w.c_builtin_string_ident, ScopeKey.from_id(w.c_global_ident))
@@ -547,7 +552,9 @@ fn (mut c Cat) resolve_one_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 	}
 
 	def_type := c.member_def_type(left_expr, key) or { member_type }
-	c.classify_member(mut code_ast, id, expr, member_type, def_type, key)
+	receiver_type := if resolved is types.Alias { resolved } else { member_type }
+	c.classify_member_access(mut code_ast, id, expr, member_type, def_type, receiver_type,
+		key)
 }
 
 fn (c &Cat) member_def_type(left_expr ast.Expr, key ScopeKey) ?types.Type {
@@ -783,15 +790,16 @@ fn (mut c Cat) record_alias_method(ast_scope_id string, id ast.ExprId, alias_typ
 	return true
 }
 
-// classify_member records the access for `expr.ident` on `resolved`.
-fn (mut c Cat) classify_member(mut code_ast ast.AST, id ast.ExprId, expr ast.MemberExpr, resolved types.Type, def_type types.Type, key ScopeKey) {
+// classify_member_access classifies access for `expr.ident` on `resolved`.
+fn (mut c Cat) classify_member_access(mut code_ast ast.AST, id ast.ExprId, expr ast.MemberExpr, resolved types.Type, def_type types.Type, receiver_type types.Type, key ScopeKey) {
+	method_def_type := if receiver_type is types.Alias { resolved } else { def_type }
 	match resolved {
 		types.Struct {
 			if resolved.has_field(expr.ident) {
 				c.record_field(mut code_ast, id, def_type, expr, key, w.Type.unknown)
 				return
 			}
-			c.record_method(mut code_ast, id, resolved, def_type, expr, key)
+			c.record_method(mut code_ast, id, receiver_type, method_def_type, expr, key)
 		}
 		types.Union {
 			if resolved.has_field(expr.ident) {
@@ -800,10 +808,10 @@ fn (mut c Cat) classify_member(mut code_ast ast.AST, id ast.ExprId, expr ast.Mem
 				c.record_field(mut code_ast, id, def_type, expr, key, reinterpret_type)
 				return
 			}
-			c.record_method(mut code_ast, id, resolved, def_type, expr, key)
+			c.record_method(mut code_ast, id, receiver_type, method_def_type, expr, key)
 		}
 		types.Enum {
-			c.record_method(mut code_ast, id, resolved, def_type, expr, key)
+			c.record_method(mut code_ast, id, receiver_type, method_def_type, expr, key)
 		}
 		types.Primitive {
 			// primitives have no fields but member access could be a builtin method (e.g. `b.to_lower()`).
@@ -817,8 +825,8 @@ fn (mut c Cat) classify_member(mut code_ast ast.AST, id ast.ExprId, expr ast.Mem
 				c.record_container_method(code_ast.scope_id, id, expr, method_scope_id)
 				return
 			}
-			c.check_builtin_container_member(mut code_ast, expr, resolved, w.c_builtin_array_ident,
-				key)
+			c.check_builtin_container_member(mut code_ast, expr, resolved, receiver_type,
+				w.c_builtin_array_ident, key)
 		}
 		types.Map {
 			if method_scope_id := c.facts.scope_id_of_user_map_method(key, c.concrete_container_ident(resolved,
@@ -827,15 +835,15 @@ fn (mut c Cat) classify_member(mut code_ast ast.AST, id ast.ExprId, expr ast.Mem
 				c.record_container_method(code_ast.scope_id, id, expr, method_scope_id)
 				return
 			}
-			c.check_builtin_container_member(mut code_ast, expr, resolved, w.c_builtin_map_ident,
-				key)
+			c.check_builtin_container_member(mut code_ast, expr, resolved, receiver_type,
+				w.c_builtin_map_ident, key)
 		}
 		else {}
 	}
 }
 
 // check_builtin_container_member checks that `expr.ident` is a field or method of the builtin `builtin_ident` struct.
-fn (mut c Cat) check_builtin_container_member(mut code_ast ast.AST, expr ast.MemberExpr, resolved types.Type, builtin_ident string, key ScopeKey) {
+fn (mut c Cat) check_builtin_container_member(mut code_ast ast.AST, expr ast.MemberExpr, resolved types.Type, receiver_type types.Type, builtin_ident string, key ScopeKey) {
 	if expr.ident == '' || expr.ident == w.c_str_method {
 		return
 	}
@@ -855,9 +863,17 @@ fn (mut c Cat) check_builtin_container_member(mut code_ast ast.AST, expr ast.Mem
 			}
 		}
 	}
-	code_ast.errors << w.make_error(.cat, 'type `${resolved.ident()}` has no field or method `${expr.ident}`',
+	code_ast.errors << w.make_error(.cat, 'type ${c.member_type_name(receiver_type, key)} has no field or method `${expr.ident}`',
 		pos: expr.pos
 	)
+}
+
+// member_type_name returns `tid` (quoted).
+fn (c &Cat) member_type_name(t types.Type, key ScopeKey) string {
+	if t is types.Alias {
+		return '`${t.ident()}` (alias of `${c.facts.resolve_type(t, key, alias: true, ptr: false).ident()}`)'
+	}
+	return '`${t.ident()}`'
 }
 
 // record_container_method records a `.method` access on an array/map receiver.
@@ -887,8 +903,8 @@ fn (mut c Cat) record_field(mut code_ast ast.AST, id ast.ExprId, def_type types.
 	})
 }
 
-// record_method records a `.method` access for `expr.ident` on `resolved`.
-fn (mut c Cat) record_method(mut code_ast ast.AST, id ast.ExprId, resolved types.Type, def_type types.Type, expr ast.MemberExpr, key ScopeKey) {
+// record_method records a `.method` access for `expr.ident`.
+fn (mut c Cat) record_method(mut code_ast ast.AST, id ast.ExprId, receiver_type types.Type, def_type types.Type, expr ast.MemberExpr, key ScopeKey) {
 	if c.try_record_method(mut code_ast, id, def_type, expr, key) {
 		return
 	}
@@ -901,7 +917,7 @@ fn (mut c Cat) record_method(mut code_ast ast.AST, id ast.ExprId, resolved types
 		)
 		return
 	}
-	code_ast.errors << w.make_error(.cat, 'type `${resolved.ident()}` has no field or method `${expr.ident}`',
+	code_ast.errors << w.make_error(.cat, 'type ${c.member_type_name(receiver_type, key)} has no field or method `${expr.ident}`',
 		pos: expr.pos
 	)
 }
