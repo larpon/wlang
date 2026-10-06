@@ -1348,6 +1348,8 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 					keys << f.expr(a, kv_pairs.key)
 				}
 
+				comment_idx := f.comment_idx
+				last_emitted_line := f.last_emitted_line
 				prev_inline := f.force_inline
 				f.force_inline = true
 				mut pairs := []string{cap: e.fields.len}
@@ -1363,6 +1365,8 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				if f.init_inline(e.pos.index, inline) {
 					inline
 				} else {
+					f.comment_idx = comment_idx
+					f.last_emitted_line = last_emitted_line
 					field_indent := c_indent.repeat(f.indent + 1)
 					mut max_key := 0
 					for key in keys {
@@ -1380,6 +1384,12 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 					for i, kv_pairs in e.fields {
 						key_pos := a.expr(kv_pairs.key).pos_bug()
 						// keep comments between init fields
+						if f.comment_idx < f.comments.len
+							&& f.comments[f.comment_idx].pos.index < key_pos.index {
+							c := f.comments[f.comment_idx]
+							gap := if f.is_source_blank_before(c.pos.index) { 2 } else { 1 }
+							f.last_emitted_line = c.pos.line - gap
+						}
 						sb.write_string(f.leading(key_pos.index, field_indent))
 						if keys[i] == w.c_spread_init_key {
 							f.col = field_indent.len + keys[i].len
