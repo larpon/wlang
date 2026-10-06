@@ -1963,6 +1963,7 @@ fn (mut c Cat) comptime_rewrite_passes(mut code_ast ast.AST) {
 	c.rewrite_index_or_exprs(mut code_ast)
 	c.rewrite_in_array_exprs(mut code_ast)
 	c.rewrite_alias_calls(mut code_ast)
+	c.rewrite_option_result_returns(mut code_ast)
 	c.rewrite_defer_stmts(mut code_ast)
 	c.rewrite_array_exprs(mut code_ast)
 	c.rewrite_map_exprs(mut code_ast)

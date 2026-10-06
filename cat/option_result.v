@@ -141,6 +141,10 @@ fn (mut c Cat) mark_passthrough_return_stmt(mut code_ast ast.AST, sid ast.StmtId
 	stmt := code_ast.stmt(sid)
 	match stmt {
 		ast.ReturnStmt {
+			if c.move_return_into_if_else_branches(mut code_ast, sid, stmt) {
+				c.mark_passthrough_return_stmt(mut code_ast, sid, ret_type)
+				return
+			}
 			c.mark_passthrough_return(mut code_ast, stmt.expr, ret_type)
 		}
 		ast.BlockStmt {
@@ -187,6 +191,52 @@ fn (mut c Cat) mark_passthrough_return_expr(mut code_ast ast.AST, eid ast.ExprId
 			c.mark_passthrough_return_expr(mut code_ast, expr.right, ret_type)
 		}
 		else {}
+	}
+}
+
+// move_return_into_if_else_branches turns `return if c { a } else { b }` at `sid` into `if c { return a } else { return b }`
+fn (mut c Cat) move_return_into_if_else_branches(mut code_ast ast.AST, sid ast.StmtId, stmt ast.ReturnStmt) bool {
+	if stmt.expr == ast.c_nothing {
+		return false
+	}
+	expr := code_ast.expr(stmt.expr)
+	if expr !is ast.IfExpr {
+		return false
+	}
+	mut if_expr := expr as ast.IfExpr
+	if_expr.is_expr = false
+	code_ast.set_expr(stmt.expr, if_expr)
+	return_branch_value(mut code_ast, if_expr.body)
+	for el in if_expr.elseif {
+		return_branch_value(mut code_ast, el.body)
+	}
+	return_branch_value(mut code_ast, if_expr.else)
+	code_ast.set_stmt(sid, ast.ExprStmt{
+		pos:  stmt.pos
+		expr: stmt.expr
+	})
+	return true
+}
+
+fn return_branch_value(mut code_ast ast.AST, body_id ast.StmtId) {
+	if body_id == ast.c_nothing {
+		return
+	}
+	body := code_ast.stmt(body_id)
+	if body !is ast.BlockStmt {
+		return
+	}
+	block := body as ast.BlockStmt
+	if block.body.len == 0 {
+		return
+	}
+	last_id := block.body.last()
+	last := code_ast.stmt(last_id)
+	if last is ast.ExprStmt {
+		code_ast.set_stmt(last_id, ast.ReturnStmt{
+			pos:  last.pos
+			expr: last.expr
+		})
 	}
 }
 
