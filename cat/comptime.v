@@ -359,6 +359,7 @@ fn (mut c Cat) comptime_import_cached(cached PreParsedFile, alias string, module
 	mut facts := Facts.new()
 	facts.copy_inputs_from(c.facts)
 	facts.modules = c.facts.modules.clone() // TODO: this is messy...
+	facts.ast_stats = c.facts.ast_stats.clone()
 	facts.defines = c.facts.defines.clone() // TODO: this is messy...
 
 	// TODO: this is also messy... we should unite with `comptime_import` at some point to avoid all this duplicated functionality...
@@ -402,6 +403,7 @@ fn (mut c Cat) comptime_import_cached(cached PreParsedFile, alias string, module
 	c.merge_and_restore_key(facts) or {
 		return error('(${@FILE_LINE}) error in \$import "${module_file}" while merging facts: ${err.msg()}')
 	}
+	c.facts.merge_modules(facts, alias)
 	if alias !in c.facts.ast_stats {
 		c.facts.ast_stats[alias] = facts.stats
 	}
@@ -819,6 +821,7 @@ fn (mut c Cat) comptime_import_module(mut code_ast ast.AST, stmt ast.CompTimeStm
 
 	facts.copy_inputs_from(c.facts)
 	facts.modules = c.facts.modules.clone() // TODO: this is messy...
+	facts.ast_stats = c.facts.ast_stats.clone()
 	facts.defines = c.facts.defines.clone() // TODO: this is messy...
 
 	// TODO: this is also messy... we should unite with `comptime_import_cached` at some point to avoid all this duplicated functionality...
@@ -864,6 +867,7 @@ fn (mut c Cat) comptime_import_module(mut code_ast ast.AST, stmt ast.CompTimeStm
 	c.merge_and_restore_key(facts) or {
 		return error('(${@FILE_LINE}) error in \$import "${module_file}" while merging facts: ${err.msg()}')
 	}
+	c.facts.merge_modules(facts, alias)
 	if alias !in c.facts.ast_stats {
 		c.facts.ast_stats[alias] = facts.stats
 	}

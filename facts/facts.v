@@ -1390,6 +1390,20 @@ pub:
 	add_stats bool = true
 }
 
+// merge_modules merges `src` module + stats over `f`, except `module_key`.
+pub fn (mut f Facts) merge_modules(src &Facts, alias string) {
+	for mod_alias, mod_ast in src.modules {
+		if mod_alias != alias && mod_ast.body.len > 0 {
+			f.modules[mod_alias] = mod_ast
+		}
+	}
+	for mod_alias, mod_stats in src.ast_stats {
+		if mod_alias != alias {
+			f.ast_stats[mod_alias] = mod_stats
+		}
+	}
+}
+
 pub fn (mut f Facts) merge(src &Facts, config MergeConfig) ! {
 	for src_scope_id, src_scope in src.scopes {
 		// Redirect global.builtin top-level objects into global so builtin symbols

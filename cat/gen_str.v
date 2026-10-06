@@ -737,6 +737,9 @@ fn (mut c Cat) collect_str_demanded(code_ast &ast.AST) map[string]bool {
 	}
 	mut mod_keys := map[string]ScopeKey{}
 	for alias, mod_ast in c.facts.modules {
+		if mod_ast.scope_id == '' {
+			continue
+		}
 		mod_keys[alias] = ScopeKey.from_id(mod_ast.scope_id)
 		c.collect_str_demand(mod_ast, false, mut demanded)
 	}
@@ -744,8 +747,8 @@ fn (mut c Cat) collect_str_demanded(code_ast &ast.AST) map[string]bool {
 	for {
 		before := demanded.len
 		c.expand_str_demand(code_ast, prog_key, mut demanded)
-		for alias, mod_ast in c.facts.modules {
-			c.expand_str_demand(mod_ast, mod_keys[alias], mut demanded)
+		for alias, mod_key in mod_keys {
+			c.expand_str_demand(c.facts.modules[alias], mod_key, mut demanded)
 		}
 		if demanded.len == before {
 			break
@@ -937,6 +940,9 @@ fn (mut c Cat) module_container_str_types(module_ast &ast.AST, scope_key ScopeKe
 // generate_module_str_methods generates `str()` methods for `module_ast` complex types `<module>.<Type>.str`.
 // generate_module_str_methods returns the statement ids of the generated methods merged into `code_ast`.
 fn (mut c Cat) generate_module_str_methods(mut code_ast ast.AST, mod_alias string, module_ast ast.AST, fixed_types map[string]types.FixedArray) ![]ast.StmtId {
+	if module_ast.scope_id == '' {
+		return []
+	}
 	mod_scope_key := ScopeKey.from_id(module_ast.scope_id)
 	mut sb := strings.new_builder(256)
 	for elem_ident in c.module_array_str_elems(&module_ast, mod_scope_key) {
