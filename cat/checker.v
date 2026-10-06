@@ -701,7 +701,12 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 			c.check_assign_lvalue(mut code_ast, expr)
 			c.check_assign_to_const(mut code_ast, expr)
 			c.check_assign_types(mut code_ast, expr)
-			c.check_expr(mut code_ast, expr.left)
+			left := code_ast.expr(expr.left)
+
+			if !(left is ast.IdentExpr && left.value == w.c_ignore_ident
+				&& expr.operator.kind == .assign) {
+				c.check_expr(mut code_ast, expr.left)
+			}
 			c.check_expr(mut code_ast, expr.right)
 		}
 		ast.IndexExpr {
@@ -769,6 +774,14 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 
 // check_ident_expr checks that an ident resolves to a known "thing" (variable, function, type or module)
 fn (mut c Cat) check_ident_expr(mut code_ast ast.AST, expr ast.IdentExpr) {
+	if expr.value == w.c_ignore_ident {
+		report_key := '${expr.pos.input_id}:${expr.pos.index}:${expr.value}'
+		if report_key !in c.checker.undefined_idents {
+			c.checker.undefined_idents[report_key] = true
+			code_ast.errors << w.make_error(.cat, 'cannot use `_` as a value', pos: expr.pos)
+		}
+		return
+	}
 	if code_ast.type == .module {
 		// TODO: module builtin scopes (`panic`, `join`, ...) are not merged in yet so calls to them will error
 		return
