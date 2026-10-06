@@ -711,7 +711,7 @@ kind := match shape {
 `for` is the only loop keyword. It has several forms:
 
 ```w
-// condition loop (like a while)
+// condition loop (like a `while`)
 for x < 100 {
   x = x + 1
 }
@@ -726,10 +726,14 @@ for n in 0..10 {
   sum = sum + n
 }
 
-// iterate over an array (value, or index+value)
+// iterate over an array (value, or index, value)
 for v in arr { ... }
 for i, v in arr { ... }
 for _, v in arr { ... }
+
+// iterate over the bytes (`u8`) of a string (index, value byte)
+for b in s { ... }
+for i, b in s { ... }
 
 // iterate over a map
 for k, v in m { ... }

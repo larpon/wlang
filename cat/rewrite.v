@@ -1752,6 +1752,10 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 			elem_type = resolved.value_type
 			arr_type = resolved
 			iter_refs = int(resolved.refs)
+		} else if resolved is types.String {
+			elem_type = types.primitive(.u8).as_type()
+			arr_type = resolved
+			iter_refs = int(resolved.refs)
 		}
 	}
 	if cond_expr is ast.IdentExpr {
@@ -1768,6 +1772,10 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 				elem_type = resolved.value_type
 			} else if resolved is types.Array {
 				elem_type = resolved.value_type
+				arr_type = resolved
+				iter_refs = int(resolved.refs)
+			} else if resolved is types.String {
+				elem_type = types.primitive(.u8).as_type()
 				arr_type = resolved
 				iter_refs = int(resolved.refs)
 			}
@@ -1797,7 +1805,12 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 	len_tmp := '${c_tmp_for_len_prefix}${c.rewrite.desugar_counter}'
 	c.rewrite.desugar_counter++
 	arr_ident_for_len := ast_ident(mut code_ast, arr_tmp, scope_id, pos)
-	len_access := ast_member(mut code_ast, arr_ident_for_len, 'len', scope_id, pos)
+	mut len_access := ast_member(mut code_ast, arr_ident_for_len, 'len', scope_id, pos)
+	if arr_type is types.String {
+		// `string.len` is `u32`, index is `int`
+		len_access = ast_cast(mut code_ast, types.primitive(.int).as_type(), len_access,
+			pos)
+	}
 	stmts << ast_decl(mut code_ast, len_tmp, len_access, scope_id, pos)
 	c.upsert_var(scope_id, len_tmp, types.primitive(.int).as_type()) or {
 		c.error_type(mut code_ast, err.msg(), pos: pos)

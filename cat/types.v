@@ -492,6 +492,10 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 								} else if resolved is types.FixedArray {
 									c.register_for_in_array_vars(body_scope_id, stmt,
 										resolved.value_type)
+								} else if resolved is types.String {
+									// `for i, b in s` iterate bytes of `s`
+									c.register_for_in_array_vars(body_scope_id, stmt,
+										types.primitive(.u8).as_type())
 								} else if resolved is types.Map {
 									// `for k, v in m`
 									if stmt.ident != w.c_ignore_ident {

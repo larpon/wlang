@@ -103,8 +103,10 @@ pub const c_fmt_f64_fn = '__fmt_f64'
 pub const c_fmt_f64_exp_fn = '__fmt_f64_exp'
 
 pub const c_op_method_idents = ['==', '!=', '<', '<=', '>', '>=']! // valid operator ("overload") method names (e.g. `fn (a &Foo) == (b &Foo) bool`)
+
+// c_const_mutating_methods are builtin `array`/`map` methods that modify the receiver
 pub const c_const_mutating_methods = ['__push', '__set', 'clear', 'delete', 'delete_many',
-	'ensure_cap', 'free', 'insert', 'pop']! // builtin `array`/`map` methods that modify the receiver
+	'ensure_cap', 'free', 'insert', 'pop']!
 
 pub const c_attr_params = 'params' // `@[params]` attribute on struct/union declarations
 
