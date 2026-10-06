@@ -101,7 +101,6 @@ pub fn is_cuid(cuid string) bool {
 	}
 
 	// other letter should in [a..z,0..9]
-	// TODO: W has no `for c in <string>`
 	for i in 1..cuid.len {
 		letter := cuid[i]
 		if (letter >= u8(`a`) && letter <= u8(`z`)) || (letter >= u8(`0`) && letter <= u8(`9`)) {

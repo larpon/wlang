@@ -291,9 +291,7 @@ fn test_rand_string_from_set() {
 			len := rand.intn(rnd_count) or { panic("Couldn't obtain int") }
 			str := rand.string_from_set(charset, len)
 			assert str.len == len
-			// TODO: W has no `for c in <string>`
-			for i in 0..str.len {
-				character := str[i]
+			for character in str {
 				position := charset.index(character.ascii_str()) or { -1 }
 				assert position > -1
 			}
