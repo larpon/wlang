@@ -5,7 +5,7 @@ import w.vm
 const m = &vm.Memory{}
 
 fn test_chunk_state_of_struct_with_one_field_access() {
-	code := 'struct Struct{f1 int}; s :: Struct{}; s.f1 = 1; s.f1'
+	code := 'struct Struct{f1 int}; s := Struct{}; s.f1 = 1; s.f1'
 	mut av, acl, facts := asserts.compile_code(code)!
 
 	offset := asserts.context_init_offset(acl.fun.chunk)

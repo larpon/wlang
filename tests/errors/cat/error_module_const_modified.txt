@@ -1,0 +1,4 @@
+error_module_const_modified.w:4:30: error: cannot modify constant `strconv.ten_pow_table_32` (declared with `::`)
+{
+  strconv.ten_pow_table_32[0] = 5
+                              ~

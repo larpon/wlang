@@ -878,7 +878,8 @@ fn (mut c Cat) upsert_var(scope_id string, ident string, type types.Type) ! {
 		if existing !is types.Var {
 			return error('cannot upsert var "${ident}" in scope "${scope.name}": existing entry is a ${existing.type_name().all_after_last('.')}, not a Var')
 		}
-		scope.update(ident, types.Var{ ident: ident, type: type }) or {
+		var := existing as types.Var
+		scope.update(ident, types.Var{ ...var, type: type }) or {
 			return error('error updating var "${ident}" in scope "${scope.name}": ${err.msg()}')
 		}
 		return
@@ -2075,6 +2076,99 @@ fn (c &Cat) ident_is_variadic(id ast.IdentExpr, scopes []string, names []string)
 		}
 	}
 	return false
+}
+
+fn (mut c Cat) check_module_const_readonly(mod_ast &ast.AST, mod_alias string) {
+	if mod_alias in c.const_checked_modules {
+		return
+	}
+	c.const_checked_modules[mod_alias] = true
+	c.check_const_readonly(mod_ast, mut c.const_errors)
+}
+
+// check_const_readonly checks that constants are not mutated.
+fn (mut c Cat) check_const_readonly(code_ast &ast.AST, mut errors []w.WError) {
+	for i in 1 .. code_ast.exprs.len {
+		e := code_ast.exprs[i]
+		mut modified := ast.c_nothing
+		match e {
+			ast.AssignExpr {
+				left := code_ast.expr(e.left)
+				if left is ast.IndexExpr || left is ast.MemberExpr {
+					modified = e.left
+				} else if left is ast.IdentExpr {
+					if ident := c.const_root(code_ast, e.left) {
+						errors << w.make_error(.cat, 'cannot assign to constant `${ident}` (declared with `::`)',
+							pos: e.pos
+						)
+					}
+				}
+			}
+			ast.InfixExpr {
+				if e.operator.kind == .left_shift && c.is_array_or_map_expr(code_ast, e.left) {
+					modified = e.left
+				}
+			}
+			ast.CallExpr {
+				callee := code_ast.expr(e.callee)
+				if callee is ast.MemberExpr && callee.ident in w.c_const_mutating_methods
+					&& c.is_array_or_map_expr(code_ast, callee.left) {
+					modified = callee.left
+				}
+			}
+			else {}
+		}
+		if modified == ast.c_nothing {
+			continue
+		}
+		if ident := c.const_root(code_ast, modified) {
+			errors << w.make_error(.cat, 'cannot modify constant `${ident}` (declared with `::`)',
+				pos: e.pos
+			)
+		}
+	}
+}
+
+// is_array_or_map_expr returns `true` if `id` is an `array` or `map` value.
+fn (c &Cat) is_array_or_map_expr(code_ast &ast.AST, id ast.ExprId) bool {
+	scope_id := c.expr_scope_id(code_ast, id) or { return false }
+	key := ScopeKey.from_id(scope_id)
+	t := c.infer_type_from_expr(code_ast, key, code_ast.expr(id)) or { return false }
+	r := c.facts.resolve_type(t, key, alias: true)
+	return !r.is_ref() && (r is types.Array || r is types.Map)
+}
+
+// const_root returns the `string` name of the `::` "root" constant that `id` is part of, if in a chain.
+fn (c &Cat) const_root(code_ast &ast.AST, id ast.ExprId) ?string {
+	e := code_ast.expr(id)
+	match e {
+		ast.IdentExpr {
+			var_opt, _ := c.facts.find_var(e.value, ScopeKey.from_id(e.scope_id))
+			v := var_opt or { return none }
+			if v.hints.has(.const) && v.foreign == none {
+				return e.value
+			}
+		}
+		ast.IndexExpr {
+			return c.const_root(code_ast, e.left)
+		}
+		ast.MemberExpr {
+			left := code_ast.expr(e.left)
+			if left is ast.IdentExpr {
+				if module_ast := c.facts.module_ast_of(left.value, ScopeKey.from_id(e.scope_id)) {
+					var_opt, scope := c.facts.find_var(e.ident, ScopeKey.from_id(module_ast.scope_id))
+					v := var_opt or { return none }
+					if scope.name == module_ast.scope_id && v.hints.has(.const) && v.foreign == none {
+						return '${left.value}.${e.ident}'
+					}
+					return none
+				}
+			}
+			return c.const_root(code_ast, e.left)
+		}
+		else {}
+	}
+	return none
 }
 
 // is_optional_trailing_param returns `true` if a trailing param is optional / handled later.

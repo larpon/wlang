@@ -49,7 +49,7 @@ fn test_canonical_codes() ! {
 	assert int(h.count[2]) == 2
 	assert int(h.count[4]) == 4
 
-	e :: huffman.new_enc(8, has_single: true, allocator: al)!
+	e := huffman.new_enc(8, has_single: true, allocator: al)!
 	e.n = 8
 	for i in 0..8 {
 		e.len[i] = lens[i]
@@ -74,8 +74,8 @@ fn test_canonical_codes() ! {
 
 fn test_reversed_codes() ! {
 	al := mem.default_allocator()
-	plain :: huffman.new_enc(8, allocator: al)!
-	rev :: huffman.new_enc(8, reversed: true, allocator: al)!
+	plain := huffman.new_enc(8, allocator: al)!
+	rev := huffman.new_enc(8, reversed: true, allocator: al)!
 	plain.clear_freq(8)
 	rev.clear_freq(8)
 	for i in 0..8 {
@@ -109,14 +109,14 @@ fn test_reversed_codes() ! {
 
 fn test_single_symbol() ! {
 	al := mem.default_allocator()
-	lha_side :: huffman.new_enc(16, has_single: true, allocator: al)!
+	lha_side := huffman.new_enc(16, has_single: true, allocator: al)!
 	lha_side.clear_freq(16)
 	lha_side.freq[9] = u32(5)
 	lha_side.build(huffman.c_max_code_bits)
 	assert lha_side.single == 9
 	assert lha_side.len[9] == u8(0)
 
-	zip_side :: huffman.new_enc(16, reversed: true, allocator: al)!
+	zip_side := huffman.new_enc(16, reversed: true, allocator: al)!
 	zip_side.clear_freq(16)
 	zip_side.freq[9] = u32(5)
 	zip_side.build(huffman.c_max_code_bits)
@@ -135,7 +135,7 @@ fn test_single_symbol() ! {
 fn test_length_limit() ! {
 	al := mem.default_allocator()
 	n :: 40
-	e :: huffman.new_enc(n, has_single: true, allocator: al)!
+	e := huffman.new_enc(n, has_single: true, allocator: al)!
 	e.clear_freq(n)
 	a := u32(1)
 	b := u32(1)

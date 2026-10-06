@@ -49,7 +49,7 @@ fn check(archive []u8, level int, m lha.Method, data []u8, al mem.Allocator) ! {
 	assert e.compressed_size < e.uncompressed_size
 	assert e.has_crc
 
-	got :: r.extract_to_bytes(i)!
+	got := r.extract_to_bytes(i)!
 	assert got.len == data.len
 	for k in 0..got.len {
 		assert got[k] == data[k]
@@ -67,7 +67,7 @@ fn check(archive []u8, level int, m lha.Method, data []u8, al mem.Allocator) ! {
 	assert s.uncompressed_size == u64(16)
 
 	assert s.method == lha.Method.lh0
-	text :: r.extract_to_bytes(r.index_of('readme.txt'))!
+	text := r.extract_to_bytes(r.index_of('readme.txt'))!
 	assert text.len == 16
 	assert text[0] == u8(108) // `l`
 	text.free()
@@ -78,7 +78,7 @@ fn check(archive []u8, level int, m lha.Method, data []u8, al mem.Allocator) ! {
 
 	blank :: r.entry(r.index_of('empty.txt'))!
 	assert blank.uncompressed_size == u64(0)
-	none_bytes :: r.extract_to_bytes(r.index_of('empty.txt'))!
+	none_bytes := r.extract_to_bytes(r.index_of('empty.txt'))!
 	assert none_bytes.len == 0
 	none_bytes.free()
 
@@ -89,10 +89,10 @@ fn check(archive []u8, level int, m lha.Method, data []u8, al mem.Allocator) ! {
 
 fn test_memory_write_and_read() ! {
 	al := mem.default_allocator()
-	data :: payload(9000, al)
+	data := payload(9000, al)
 	for level in [0, 1, 2] {
 		for m in [lha.Method.lh1, .lh4, .lh5, .lh6, .lh7] {
-			archive :: build(level, m, data, al)!
+			archive := build(level, m, data, al)!
 			check(archive, level, m, data, al)!
 			archive.free()
 		}

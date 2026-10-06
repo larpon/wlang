@@ -46,7 +46,7 @@ pub fn decode(data string, a mem.Allocator) []u8 {
 pub fn decode_str(data string, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	n :: __decoded_len(data.str, int(data.len))
-	buf :: &u8(alloc.alloc(u64(n + 1)))
+	buf := &u8(alloc.alloc(u64(n + 1)))
 	if n > 0 {
 		__decode(data.str, int(data.len), buf)
 	}
@@ -84,7 +84,7 @@ fn __encode(src &u8, n int, url bool, alloc mem.Allocator) string {
 	if url && n % 3 != 0 {
 		size -= 3 - n % 3
 	}
-	buf :: &u8(alloc.alloc(u64(size + 1)))
+	buf := &u8(alloc.alloc(u64(size + 1)))
 	i := 0
 	o := 0
 	for i + 2 < n {
@@ -184,7 +184,7 @@ fn __url_padded(data string, alloc mem.Allocator) string {
 		3 { 1 }
 		else { 0 }
 	}
-	buf :: &u8(alloc.alloc(u64(n + pad + 1)))
+	buf := &u8(alloc.alloc(u64(n + pad + 1)))
 	mem.memcpy(buf, data.str, isize(n))
 	for i in 0..pad {
 		buf[n + i] = `=`

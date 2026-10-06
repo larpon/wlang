@@ -4,7 +4,7 @@ union Union {
 }
 
 fn test_union_shared_value_semantics() {
-	u :: Union{f1: 42}
+	u := Union{f1: 42}
 	assert u.f1 == 42
 	assert u.f2 == 42
 	u.f2 = 99

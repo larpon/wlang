@@ -43,7 +43,7 @@ pub fn default(a mem.Allocator) string {
 		return 'C:\\Windows\\Fonts\\arial.ttf'.clone(alloc)
 	}
 	$if @os.macos {
-		fonts :: [
+		fonts := [
 			'/System/Library/Fonts/SFNS.ttf',
 			'/System/Library/Fonts/SFNSText.ttf',
 			'/Library/Fonts/Arial.ttf',

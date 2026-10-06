@@ -11,7 +11,7 @@ fn (s Struct) m1() int {
 }
 
 fn test_top_level_out_of_order() {
-	st :: Struct{}
+	st := Struct{}
 	st.f1 = 1
 	assert st.f1 == 1
 	assert st.m2() == 42

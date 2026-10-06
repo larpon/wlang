@@ -11,7 +11,7 @@ fn bytes() [c_len]u8 {
 }
 
 fn ints() [3]int {
-	out :[3]int: [1, 2, 3]
+	out :[3]int= [1, 2, 3]
 	out[1] = 42
 	return out
 }

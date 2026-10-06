@@ -78,7 +78,7 @@ fn sprite_from_indexed(ren &sdl.Renderer, w int, h int, pixels &u8, palette []u8
 
 	colors :: int(palette.len) / 4
 	raw :: mem.malloc(usize(colors * 4))
-	bytes :: &u8(raw)
+	bytes := &u8(raw)
 	for i := 0; i < colors * 4; i++ {
 		bytes[i] = palette[i]
 	}
@@ -117,7 +117,7 @@ fn sprite_from_art(ren &sdl.Renderer, art []string, keys string, palette []u8) S
 		return empty
 	}
 	raw :: mem.malloc(usize(w * h))
-	pixels :: &u8(raw)
+	pixels := &u8(raw)
 	for y := 0; y < h; y++ {
 		row :: art[y]
 		for x := 0; x < w; x++ {

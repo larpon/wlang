@@ -9,8 +9,8 @@ fn test_arena_allocator() {
 	assert raw1 != nil
 	assert raw2 != nil
 
-	p1 :: &u8(raw1)
-	p2 :: &u8(raw2)
+	p1 := &u8(raw1)
+	p2 := &u8(raw2)
 	p1[0] = 42
 	p2[0] = 99
 	assert p1[0] == 42

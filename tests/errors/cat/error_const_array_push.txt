@@ -1,0 +1,4 @@
+error_const_array_push.w:4:4: error: cannot modify constant `a` (declared with `::`)
+{
+  a << 3
+    ~~

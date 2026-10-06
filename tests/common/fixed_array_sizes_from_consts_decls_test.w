@@ -10,7 +10,7 @@ fn takes(a [c_len]u8) int {
 }
 
 fn returns_hinted() [c_len]u8 {
-	out :[c_len]u8: [0, 0, 0, 0, 0]
+	out :[c_len]u8= [0, 0, 0, 0, 0]
 	out[0] = u8(7)
 	return out
 }

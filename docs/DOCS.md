@@ -1008,7 +1008,7 @@ typed pointer when you know what it points to: `&u8(p)`, `&Point(p)`.
 
 ## Constants
 
-A constant is declared with `::`. Its value must be computable at compile time.
+Constants are declared with `::`. Their value must be able to be resolved at compile time.
 
 ```w
 max :: 100
@@ -1018,6 +1018,8 @@ area :: 3.14 * 10.0 * 10.0
 
 Because constants are compile time values, you cannot initialise one from a *runtime* call. Instead
 `constant :: $run func()` can be used or use `:=` (a variable) or a local `::` inside a function for that.
+
+Constants are *immutable* and thus can not be modified. Doing so will be a compile error.
 
 ## Type aliases
 

@@ -12,14 +12,14 @@ f :relmod.Flag: relmod.Mode.one
 assert f.is_one()
 println(f.is_one())
 
-nums :relmod.U32s: []u32{}
+nums :relmod.U32s= []u32{}
 nums << u32(10)
 nums << u32(20)
 assert nums.total() == 2
 assert nums.len == 2
 println(nums.total())
 
-pts :relmod.Points: []relmod.Point{}
+pts :relmod.Points= []relmod.Point{}
 pts << relmod.Point{x: 5, y: 6}
 pts << relmod.Point{x: 7, y: 8}
 assert pts.head_x() == 5

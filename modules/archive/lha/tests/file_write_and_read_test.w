@@ -23,7 +23,7 @@ fn test_file_write_and_read() ! {
 	lha_path :: os.join_path_single(root, 'test.lha', al)
 	out_dir :: os.join_path_single(root, 'out', al)
 
-	data :: payload(9000, al)
+	data := payload(9000, al)
 	os.write_bytes(src_path, data, al)!
 
 	w := lha.new_file_writer(lha_path, allocator: al, level: 6)!
@@ -48,7 +48,7 @@ fn test_file_write_and_read() ! {
 	assert e.compressed_size < e.uncompressed_size
 	assert e.method == lha.Method.lh5
 
-	got :: r.extract_to_bytes(i)!
+	got := r.extract_to_bytes(i)!
 	assert got.len == data.len
 	for k in 0..got.len {
 		assert got[k] == data[k]
@@ -58,7 +58,7 @@ fn test_file_write_and_read() ! {
 	one :: os.join_path_single(root, 'extracted.bin', al)
 	n :: r.extract_to_file(i, one)!
 	assert n == u64(9000)
-	back :: os.read_bytes(one, al)!
+	back := os.read_bytes(one, al)!
 	assert back.len == data.len
 	for k in 0..back.len {
 		assert back[k] == data[k]

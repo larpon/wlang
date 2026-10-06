@@ -1,0 +1,4 @@
+error_const_array_method.w:3:10: error: cannot modify constant `a` (declared with `::`)
+]
+  a.delete(0)
+          ~

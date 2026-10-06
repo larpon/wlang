@@ -39,7 +39,7 @@ fn test_struct_field() {
 }
 
 fn test_declared_type() {
-	x :[]u8: [5, 6]
+	x :[]u8= [5, 6]
 	x << u8(7)
 	assert x.len == 3
 	assert x[2] == 7

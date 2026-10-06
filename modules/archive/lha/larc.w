@@ -9,7 +9,7 @@ c_lz5_magic :: 19
 c_lz5_prefill_runs :: 13
 
 fn (d &Decoder) prefill_lz5() {
-	p :: d.out
+	p := d.out
 
 	mem.memset(p, int(c_dict_fill), isize(d.dicsiz))
 	at := c_lzs_magic

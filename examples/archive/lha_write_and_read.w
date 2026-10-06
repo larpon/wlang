@@ -16,7 +16,7 @@ fn note(al mem.Allocator) []u8 {
 }
 
 fn run(al mem.Allocator) ! {
-	body :: note(al)
+	body := note(al)
 	defer {
 		body.free()
 	}
@@ -42,7 +42,7 @@ fn run(al mem.Allocator) ! {
 	}
 	r.test_all()!
 
-	got :: r.extract_to_bytes(r.index_of('notes/repeated.txt'))!
+	got := r.extract_to_bytes(r.index_of('notes/repeated.txt'))!
 	defer {
 		got.free()
 	}

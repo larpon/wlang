@@ -35,7 +35,7 @@ fn test_literal_f32_ne_f64_literal() {
 	assert cmp_param(0.9)
 	assert ref == ret()
 
-	arr :: []f32{len: 1, init: 0.9}
+	arr := []f32{len: 1, init: 0.9}
 	assert ref == arr[0]
 	arr.free()
 

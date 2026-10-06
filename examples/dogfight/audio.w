@@ -586,7 +586,7 @@ fn (a &Audio) audition_nudge_rate(faster bool) {
 }
 
 fn (a &Audio) audition_list() {
-	all :: audition_sounds()
+	all := audition_sounds()
 	println('audition: ${all.len} named regions of ${a.assets.samples.len} samples.')
 	println('  F6 next region, F11 plays it again, F10 repeat on/off, F7 walks the bank.')
 	println('  F8/F9 slower/faster, M mutes the game. Repeat is on, so a region loops until changed.')
@@ -601,7 +601,7 @@ fn (a &Audio) audition_list() {
 }
 
 fn (a &Audio) audition_named() {
-	all :: audition_sounds()
+	all := audition_sounds()
 	if a.audition.at >= all.len {
 		a.audition.at = 0
 	}

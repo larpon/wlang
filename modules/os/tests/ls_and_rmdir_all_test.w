@@ -13,7 +13,7 @@ fn test_run() ! {
 	os.write_file(os.join_path_single(deep, 'two.bin', a), 'two', a)!
 
 	// `.` and `..` should be omitted but .dot files should not
-	names :: os.ls(root, a)!
+	names := os.ls(root, a)!
 	assert names.len == 3
 	seen := 0
 	for n in names {
@@ -27,13 +27,13 @@ fn test_run() ! {
 	assert seen == 3
 	names.free()
 
-	inner :: os.ls(deep, a)!
+	inner := os.ls(deep, a)!
 	assert inner.len == 1
 	assert inner[0] == 'two.bin'
 	a.free(inner[0].str)
 	inner.free()
 
-	missing :: os.ls(os.join_path_single(root, 'nope', a), a) or {
+	missing := os.ls(os.join_path_single(root, 'nope', a), a) or {
 		assert err.msg().len > 0
 		[]string{@allocator: a}
 	}

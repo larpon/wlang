@@ -32,7 +32,7 @@ fn sample(n int, al mem.Allocator) []u8 {
 }
 
 fn build(al mem.Allocator, steps &Steps) ![]u8 {
-	text :: sample(20000, al)
+	text := sample(20000, al)
 
 	w := zip.new_memory_writer(u64(0),
 		allocator:   al
@@ -78,7 +78,7 @@ fn inspect(archive []u8, al mem.Allocator, steps &Steps) ! {
 	println('all ${r.len()} entries pass their CRC-32 check')
 
 	i :: r.index_of('docs/notes.txt')
-	body :: r.extract_to_bytes(i)!
+	body := r.extract_to_bytes(i)!
 	println('docs/notes.txt extracted: ${body.len} bytes, crc ${crc.crc32_bytes(body).hex()}')
 	body.free()
 	r.free()

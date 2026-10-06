@@ -332,7 +332,7 @@ fn str_nil() string {
 // path_from copies `n` bytes at `p` into a string (+ normalizing path separators into `/`)
 fn path_from(p &u8, n int, a mem.Allocator) string {
 	s :: str_from(p, n, a)
-	b :: &u8(s.str)
+	b := &u8(s.str)
 	for i in 0..n {
 		if b[i] == c_path_sep || b[i] == c_backslash {
 			b[i] = c_slash

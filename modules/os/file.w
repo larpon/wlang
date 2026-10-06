@@ -254,7 +254,7 @@ pub fn read_file(path string, a mem.Allocator) !string {
 		return __bytes_to_string(b, alloc)
 	}
 	buf :: alloc.alloc(u64(allocate + 1))
-	str :: &u8(buf)
+	str := &u8(buf)
 	nelements :: int(fread(buf, usize(1), usize(allocate), fp))
 	is_eof :: feof(fp)
 	is_error :: ferror(fp)
@@ -287,7 +287,7 @@ fn write_full_buffer(fp &void, buffer &void, buffer_len usize, a mem.Allocator) 
 		return
 	}
 	alloc :: __pick_allocator(a, context.@allocator)
-	perrno :: errno_ptr()
+	perrno := errno_ptr()
 	ptr := &u8(buffer)
 	remaining := i64(buffer_len)
 	for remaining > 0 {

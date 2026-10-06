@@ -81,7 +81,7 @@ fn test_run() ! {
 	assert n2.method == u16(0)
 	assert n2.compressed_size == u64(4000)
 	r2.test_all()!
-	back :: r2.extract_to_bytes(0)!
+	back := r2.extract_to_bytes(0)!
 	assert back.len == noise.len
 	for i in 0..back.len {
 		assert back[i] == noise[i]
@@ -91,17 +91,17 @@ fn test_run() ! {
 	w2.free()
 	noise.free()
 
-	got :: r.extract_to_bytes(3)!
+	got := r.extract_to_bytes(3)!
 	assert got.len == data.len
 	for i in 0..got.len {
 		assert got[i] == data[i]
 	}
-	raw :: r.extract_to_bytes(4)!
+	raw := r.extract_to_bytes(4)!
 	assert raw.len == data.len
 	for i in 0..raw.len {
 		assert raw[i] == data[i]
 	}
-	txt :: r.extract_to_bytes(0)!
+	txt := r.extract_to_bytes(0)!
 	assert txt.len == 11
 	assert txt[0] == u8(104)
 

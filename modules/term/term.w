@@ -122,8 +122,8 @@ fn __sleep_ms(ms i64) {
 		defer {
 			alloc.free(req)
 		}
-		psec :: &i64(&u8(req))
-		pnsec :: &i64(&u8(req) + 8)
+		psec := &i64(&u8(req))
+		pnsec := &i64(&u8(req) + 8)
 		psec[0] = ms / 1000
 		pnsec[0] = 1000000 * (ms % 1000)
 		// rem is nil: on EINTR the remaining time is not resumed, acceptable for frame pacing.

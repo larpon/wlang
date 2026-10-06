@@ -196,7 +196,7 @@ fn writer_guards(al mem.Allocator) ! {
 
 fn test_run() ! {
 	al := mem.default_allocator()
-	good :: build_one(400, al)!
+	good := build_one(400, al)!
 	bad_input(good, al)!
 	corruption(good, al)!
 	unsupported(good, al)!

@@ -66,7 +66,7 @@ fn test_array_init_in_if_expression() {
 		[3, 4, 5]
 	}) == 2
 
-	nested :: if f {
+	nested := if f {
 		if f {
 			[7, 7]
 		} else {
@@ -79,7 +79,7 @@ fn test_array_init_in_if_expression() {
 	assert nested[1] == 7
 	nested.free()
 
-	strs :: if f {
+	strs := if f {
 		['a', 'b']
 	} else {
 		['c']

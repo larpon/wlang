@@ -120,7 +120,7 @@ fn (r &Reader) read_headers() ! {
 	group_first := 0
 	group_bytes := u64(0)
 	for at + u64(c_entry_header_size) <= total {
-		p :: r.hdr
+		p := r.hdr
 		r.src.read_at(at, p, c_entry_header_size)!
 		nlen :: int(p[30])
 		clen :: int(p[14])

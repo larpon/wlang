@@ -5,7 +5,7 @@ println(f)
 assert relmod.mode_value(f) == 0
 println(relmod.mode_value(f))
 
-nums :: relmod.U32s{}
+nums := relmod.U32s{}
 nums << u32(10)
 nums << u32(20)
 nums << u32(30)
@@ -13,7 +13,7 @@ assert nums.total() == 3
 assert nums.len == 3
 println(nums.total())
 
-pts :: relmod.Points{}
+pts := relmod.Points{}
 pts << relmod.Point{x: 5, y: 6}
 pts << relmod.Point{x: 7, y: 8}
 assert pts.head_x() == 5

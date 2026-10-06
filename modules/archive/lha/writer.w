@@ -180,7 +180,7 @@ struct Out {
 
 // put_name copies `name` at `i` (converting `/` to the internal format).
 fn (w &Writer) put_name(i int, name string, n int) {
-	p :: w.hdr
+	p := w.hdr
 	b :: &u8(name.str)
 	for k in 0..n {
 		p[i + k] = if b[k] == c_slash { c_path_sep } else { b[k] }

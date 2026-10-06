@@ -8,7 +8,7 @@ fn (p Point) sum() int {
 }
 
 fn main() {
-	p :: Point{}
+	p := Point{}
 	p.x = 3
 	p.y = 7
 	println(p.sum())

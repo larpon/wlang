@@ -17,7 +17,7 @@ fn test_run() ! {
 	assert r.is_zip64()
 	assert r.len() == 2
 	r.test_all()!
-	got :: r.extract_to_bytes(1)!
+	got := r.extract_to_bytes(1)!
 	assert got.len == data.len
 	for i in 0..got.len {
 		assert got[i] == data[i]

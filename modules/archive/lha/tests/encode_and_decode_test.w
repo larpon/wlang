@@ -35,8 +35,8 @@ fn same(a []u8, b []u8) bool {
 }
 
 fn to_from(src []u8, m lha.Method, level int, al mem.Allocator) !u64 {
-	packed :: lha.encode_bytes(src, m, allocator: al, level: level)!
-	back :: lha.decode_bytes(packed, u64(src.len), m, allocator: al)!
+	packed := lha.encode_bytes(src, m, allocator: al, level: level)!
+	back := lha.decode_bytes(packed, u64(src.len), m, allocator: al)!
 	assert same(src, back)
 	n :: u64(packed.len)
 	packed.free()
@@ -46,8 +46,8 @@ fn to_from(src []u8, m lha.Method, level int, al mem.Allocator) !u64 {
 
 fn test_all_methods() ! {
 	al := mem.default_allocator()
-	text :: repeated(2500, al)
-	rnd :: noisy(800, al)
+	text := repeated(2500, al)
+	rnd := noisy(800, al)
 	flat := []u8{len: 1000, @allocator: al}
 	for i in 0..1000 {
 		flat[i] = u8(65)
@@ -108,10 +108,10 @@ fn test_in_window() ! {
 
 fn test_checksums() ! {
 	al := mem.default_allocator()
-	src :: repeated(3000, al)
+	src := repeated(3000, al)
 	sum :: crc.crc16_bytes(src)
-	packed :: lha.encode_bytes(src, lha.Method.lh5, allocator: al)!
-	back :: lha.decode_bytes(packed, u64(src.len), lha.Method.lh5, allocator: al)!
+	packed := lha.encode_bytes(src, lha.Method.lh5, allocator: al)!
+	back := lha.decode_bytes(packed, u64(src.len), lha.Method.lh5, allocator: al)!
 	assert crc.crc16_bytes(back) == sum
 	packed.free()
 	back.free()
@@ -132,7 +132,7 @@ fn decode_fail(src []u8, m lha.Method, al mem.Allocator) bool {
 
 fn test_no_pack_methods() ! {
 	al := mem.default_allocator()
-	src :: repeated(100, al)
+	src := repeated(100, al)
 
 	for m in [
 		lha.Method.lh0,

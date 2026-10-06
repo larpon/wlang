@@ -8,7 +8,7 @@ fn (n Nums) total() int {
 	return n.len
 }
 
-xs :Nums: []int{}
+xs :Nums= []int{}
 xs << 10
 xs << 20
 xs << 30

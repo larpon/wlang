@@ -67,9 +67,9 @@ fn same(a []u8, b []u8) bool {
 fn check(archive []u8, m lha.Method, al mem.Allocator) ! {
 	r :: lha.new_bytes_reader(archive, allocator: al)!
 	assert r.len() == 3
-	text :: payload_text(al)
-	flat :: payload_flat(al)
-	mixed :: payload_mixed(al)
+	text := payload_text(al)
+	flat := payload_flat(al)
+	mixed := payload_mixed(al)
 	want := [text, flat, mixed]
 	names := ['text.txt', 'flat.bin', 'mixed.bin']
 
@@ -84,7 +84,7 @@ fn check(archive []u8, m lha.Method, al mem.Allocator) ! {
 			packed++
 		}
 		assert e.uncompressed_size == u64(want[k].len)
-		got :: r.extract_to_bytes(i)!
+		got := r.extract_to_bytes(i)!
 		assert same(got, want[k])
 		got.free()
 	}

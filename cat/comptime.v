@@ -1939,6 +1939,7 @@ fn (mut c Cat) comptime_rewrite_module(mut mod_ast ast.AST, mod_alias string) {
 	c.rewrite.in_passes = true
 	c.rewrite.is_comptime_compile = true
 	c.resolve_builtin_types(mut mod_ast)
+	c.check_module_const_readonly(mod_ast, mod_alias)
 	c.rewrite_ast_passes(mut mod_ast)
 	c.facts.stats.rewrites++
 }

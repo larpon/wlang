@@ -56,7 +56,7 @@ pub fn decode(s string, a mem.Allocator) ![]u8 {
 pub fn encode(bytes []u8, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	n :: int(bytes.len)
-	buf :: &u8(alloc.alloc(u64(n * 2 + 1)))
+	buf := &u8(alloc.alloc(u64(n * 2 + 1)))
 	for i := 0; i < n; i++ {
 		b :: bytes[i]
 		buf[i * 2] = c_hex_digits.at(int(b >> u8(4)))

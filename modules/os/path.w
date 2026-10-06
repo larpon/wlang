@@ -614,7 +614,7 @@ pub fn rmdir(path string, a mem.Allocator) ! {
 // `a` is only used on Windows...
 pub fn rmdir_all(path string, a mem.Allocator) ! {
 	alloc :: __pick_allocator(a, context.@allocator)
-	items :: ls(path, alloc)!
+	items := ls(path, alloc)!
 	failed := ''
 	for item in items {
 		full :: join_path_single(path, item, alloc)
@@ -770,7 +770,7 @@ pub fn join_path(base string, dirs ...string, a mem.Allocator) string {
 		}
 	}
 	buf :: alloc.alloc(u64(total + 1))
-	p :: &u8(buf)
+	p := &u8(buf)
 	n := 0
 	i := 0
 	for i < blen {
@@ -838,7 +838,7 @@ pub fn join_path_single(base string, elem string, a mem.Allocator) string {
 	}
 	elen :: int(elem.len)
 	buf :: alloc.alloc(u64(blen + elen + 2))
-	p :: &u8(buf)
+	p := &u8(buf)
 	n := 0
 	i := 0
 	for i < blen {
@@ -1033,7 +1033,7 @@ pub fn find_abs_path_of_executable(exe_name string, a mem.Allocator) !string {
 	}
 	path :: getenv('PATH', alloc) or { '' }
 	delim :: $if @os.windows { ';' } $else { ':' }
-	paths :: path.split(delim, alloc)
+	paths := path.split(delim, alloc)
 	res := ''
 	for _, p in paths {
 		found_abs_path :: join_path_single(p, exe_name, alloc)
@@ -1170,7 +1170,7 @@ pub fn executable(a mem.Allocator) string {
 			alloc.free(result)
 			return executable_fallback(alloc)
 		}
-		p :: &u8(result)
+		p := &u8(result)
 		p[count] = 0
 		res :: cstring_to_wstring(p, alloc)
 		alloc.free(result)
@@ -1185,7 +1185,7 @@ pub fn executable(a mem.Allocator) string {
 // all cases, but it should be better, than just using `arguments()[0]` directly.
 fn executable_fallback(a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
-	args :: arguments(alloc)
+	args := arguments(alloc)
 	if args.len == 0 {
 		// we are early in the bootstrap, the arguments have not been initialized yet :-|
 		args.free()
@@ -1284,7 +1284,7 @@ pub fn cp_all(src string, dst string, overwrite bool, a mem.Allocator) ! {
 	if !is_dir(dest_path, alloc) {
 		return error('Destination path is not a valid directory')
 	}
-	files :: ls(source_path, alloc)!
+	files := ls(source_path, alloc)!
 	defer {
 		for _, file in files {
 			alloc.free(file.str)

@@ -75,7 +75,7 @@ fn __arena_resize_or_panic(ar &Arena, ptr &void, size u64) &void {
 }
 
 fn __arena_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &void {
-	ar :: &Arena(user_data)
+	ar := &Arena(user_data)
 	return match mode {
 		.alloc {
 			__arena_alloc_or_panic(ar, size)
@@ -167,7 +167,7 @@ fn __new_lazy_arena(label string, cap u64) &Arena {
 	// TODO: Needs to be fixed maybe we can return it on the stack now?
 	// TODO: using a literal here avoids `$sizeof`, which recurses when evaluated while the `mem`
 	// module itself compiles...
-	ar :: &Arena(malloc(usize(128)))
+	ar := &Arena(malloc(usize(128)))
 	ar.base = nil
 	ar.offset = 0
 	ar.cap = cap
@@ -227,7 +227,7 @@ fn __lazy_arena_free_chain(ar &Arena) {
 }
 
 fn __lazy_arena_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &void {
-	ar :: &Arena(user_data)
+	ar := &Arena(user_data)
 	__lazy_arena_ensure(ar)
 	// TODO: use `match` ...
 	if mode == AllocatorMode.alloc {
@@ -303,7 +303,7 @@ fn __free_lazy_arena(a Allocator) {
 	if a.on_alloc != __lazy_arena_proc {
 		return
 	}
-	ar :: &Arena(a.user_data)
+	ar := &Arena(a.user_data)
 	if ar.base != nil {
 		__lazy_arena_free_chain(ar)
 		ar.arena_allocator.free(ar.base)

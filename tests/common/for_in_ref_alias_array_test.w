@@ -9,7 +9,7 @@ fn (b &Bb) sum() int {
 }
 
 fn test_for_in_ref_alias_array() {
-	x :Bb: []u8{}
+	x :Bb= []u8{}
 	x << u8(4)
 	x << u8(5)
 	println(x.sum())

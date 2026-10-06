@@ -1,0 +1,4 @@
+error_const_pointer_index_assign.w:4:7: error: cannot modify constant `p` (declared with `::`)
+)
+  p[1] = 7
+       ~

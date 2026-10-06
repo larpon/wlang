@@ -11,7 +11,7 @@ fn give(n int, al mem.Allocator) !Bb {
 	if n < 0 {
 		return error('neg')
 	}
-	out :Bb: []u8{@allocator: al}
+	out :Bb= []u8{@allocator: al}
 	i := 0
 	for i < n {
 		out << u8(i + 1)

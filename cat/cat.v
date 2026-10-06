@@ -112,6 +112,8 @@ mut:
 	comptime_for_views_used   map[string]bool
 	//
 	comptime_rewritten_modules map[string]bool // key: module alias -> already rewritten during comptime (`$run`/`$if`) compile(s)
+	const_checked_modules      map[string]bool // key: module alias -> is checked by `check_const_readonly`
+	const_errors               []w.WError
 	rewrite                    RewriteState
 	//
 	program_ast &ast.AST = unsafe { nil } // current program AST being finalized (for defaults/copy fallbacks)
@@ -217,6 +219,8 @@ pub fn (mut c Cat) free() {
 		c.comptime_only_fns.free()
 		c.str_demanded.free()
 		c.comptime_rewritten_modules.free()
+		c.const_checked_modules.free()
+		c.const_errors.free()
 		for _, mut operators in c.user_op_idents {
 			operators.free()
 		}
@@ -398,6 +402,15 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 	}
 
 	if config.stages.has(.rewrite) {
+		c.check_const_readonly(code_ast, mut code_ast.errors)
+		for mod_alias, mod_ast in c.facts.modules {
+			c.check_module_const_readonly(mod_ast, mod_alias)
+		}
+		code_ast.errors << c.const_errors
+		c.const_errors.clear()
+		if code_ast.has_errors() {
+			return
+		}
 		c.rewrite(mut code_ast, config)
 		if code_ast.has_errors() {
 			return

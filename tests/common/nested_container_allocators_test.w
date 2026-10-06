@@ -11,7 +11,7 @@ struct Bag {
 }
 
 fn counting_proc(user_data &void, mode mem.AllocatorMode, size u64, ptr &void) &void {
-	counts :: &AllocCounts(user_data)
+	counts := &AllocCounts(user_data)
 	if mode == mem.AllocatorMode.alloc {
 		counts.allocs++
 		return mem.malloc(usize(size))

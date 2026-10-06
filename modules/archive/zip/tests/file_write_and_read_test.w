@@ -23,7 +23,7 @@ fn test_run() ! {
 	zip_path :: os.join_path_single(root, 'test.zip', al)
 	out_dir :: os.join_path_single(root, 'out', al)
 
-	data :: payload(12000, al)
+	data := payload(12000, al)
 	os.write_bytes(src_path, data, al)!
 
 	w := zip.new_file_writer(zip_path, allocator: al, level: 6)!
@@ -47,7 +47,7 @@ fn test_run() ! {
 	assert e.uncompressed_size == u64(12000)
 	assert e.compressed_size < e.uncompressed_size
 
-	got :: r.extract_to_bytes(i)!
+	got := r.extract_to_bytes(i)!
 	assert got.len == data.len
 	for k in 0..got.len {
 		assert got[k] == data[k]
@@ -57,7 +57,7 @@ fn test_run() ! {
 	one :: os.join_path_single(root, 'extracted.bin', al)
 	n :: r.extract_to_file(i, one)!
 	assert n == u64(12000)
-	back :: os.read_bytes(one, al)!
+	back := os.read_bytes(one, al)!
 	assert back.len == data.len
 	for k in 0..back.len {
 		assert back[k] == data[k]

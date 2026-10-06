@@ -1,0 +1,4 @@
+error_const_map_index_assign.w:4:9: error: cannot modify constant `m` (declared with `::`)
+{
+  m['x'] = 1
+         ~
