@@ -151,7 +151,7 @@ const wbc_save_and_load_ignore = [
 	'tests/common/enum/import_relative_enum_script.w',
 	'tests/common/enum/import_relative_enum_fn_main.w',
 	'tests/common/enum/import_enum_inline_call_arg.w',
-	'tests/common/enum/import_enum_qualified_value.w',
+	'tests/common/enum/import_enum_has_module_value.w',
 	'tests/common/enum/import_enum_method_caller.w',
 ]
 

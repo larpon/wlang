@@ -568,8 +568,8 @@ fn (mut c Compiler) resolve_module_var(ident string) !Symbol {
 				return sym
 			}
 		}
-		if qualified := c.resolve_var('${c.ast.scope_id}.${ident}', globals_only: true) {
-			return qualified
+		if scoped := c.resolve_var('${c.ast.scope_id}.${ident}', globals_only: true) {
+			return scoped
 		}
 	}
 	return c.resolve_var(ident)!

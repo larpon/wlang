@@ -1032,11 +1032,11 @@ fn (c &Cat) bake_unify(param types.Type, arg types.Type, key ScopeKey, mut bindi
 }
 
 // bake_mangle ensures a C identifier safe instance name, e.g. `max_int`, `new_ref_Point`.
-fn bake_mangle(ident string, order []string, bindings map[string]types.Type, qualified []string) string {
+fn bake_mangle(ident string, order []string, bindings map[string]types.Type, scoped []string) string {
 	mut out := ident
 	for i, name in order {
-		type_ident := if i < qualified.len {
-			qualified[i]
+		type_ident := if i < scoped.len {
+			scoped[i]
 		} else {
 			bound := bindings[name] or { types.c_type_void }
 			bound.ident()

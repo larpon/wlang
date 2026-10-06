@@ -639,9 +639,9 @@ pub fn prefix_expr(mut p Parser) ast.ExprId {
 			return result
 		}
 		// Oooof... module cast: `&<module>.<Type>(<expr>)`
-		qualified_tok := p.peek(depth + 2)
+		member_tok := p.peek(depth + 2)
 		if after.kind == .dot && type_tok.kind == .ident && !w.is_type_ident(type_tok.lexeme)
-			&& qualified_tok.kind == .ident && w.is_type_ident(qualified_tok.lexeme)
+			&& member_tok.kind == .ident && w.is_type_ident(member_tok.lexeme)
 			&& p.peek(depth + 3).kind == .lpar {
 			result := p.cast_expr()
 			p.next() // eat `)`

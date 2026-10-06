@@ -1,4 +1,4 @@
-error_enum_shorthand_both_sides.w:7:14: error: enum field shorthand `.circle` requires type context. At least one operand must be a fully qualified enum value
+error_enum_shorthand_both_sides.w:7:14: error: enum field shorthand `.circle` requires type context. At least one operand must be a full enum value
 {
   if .circle == .square {
              ~~

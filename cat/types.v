@@ -1390,7 +1390,7 @@ fn (c &Cat) deferred_to_ref(t types.Type, from_key ScopeKey) types.Type {
 	if t is types.Deferred {
 		lookup_key := if t.scope_id != '' { ScopeKey.from_id(t.scope_id) } else { from_key }
 		type_opt, scope_def := c.facts.find_type(t.ident, lookup_key,
-			module_local:     t.qualified
+			module_local:     t.has_module_prefix
 			skip_type_scopes: true
 			skip_fns:         true
 		)
@@ -1996,7 +1996,7 @@ fn (c &Cat) poly_template_fn_type(tmpl PolyTemplate) ?types.FnType {
 	mut params := fn_e.params.type()
 	for i, p in params {
 		pt := p.type
-		if pt is types.Deferred && pt.poly_args.len == 0 && !pt.qualified {
+		if pt is types.Deferred && pt.poly_args.len == 0 && !pt.has_module_prefix {
 			params[i] = types.Parameter{
 				...p
 				type: types.Type(types.TRef{
@@ -2388,7 +2388,10 @@ fn (c &Cat) is_method_call(code_ast &ast.AST, scope_id string, callee ast.Member
 fn (c &Cat) unresolved_named_type(t types.Type, key ScopeKey) ?types.Deferred {
 	d := t.first_deferred(ignore_poly_args: true)?
 	lookup_key := if d.scope_id != '' { ScopeKey.from_id(d.scope_id) } else { key }
-	type_opt, _ := c.facts.find_type(d.ident, lookup_key, module_local: d.qualified, skip_fns: true)
+	type_opt, _ := c.facts.find_type(d.ident, lookup_key,
+		module_local: d.has_module_prefix
+		skip_fns:     true
+	)
 	if type_opt != none {
 		return none
 	}

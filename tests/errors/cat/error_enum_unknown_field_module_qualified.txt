@@ -1,4 +1,0 @@
-error_enum_unknown_field_module_qualified.w:4:25: error: enum `mem.AllocatorMode` has no field `.giga`
-{
-  m :: mem.AllocatorMode.giga
-                        ~

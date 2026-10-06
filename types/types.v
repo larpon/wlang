@@ -250,7 +250,7 @@ fn fqi_of(scope_id string, ident string) string {
 	return '${scope_id}.${ident}'
 }
 
-// fqi returns the fully qualified ident of `t` (`<declaring scope>.<ident>`), otherwise `none`.
+// fqi returns the full scope ident of `t` (`<declaring scope>.<ident>`), otherwise `none`.
 // NOTE: `TRef`/`Deferred` is *not* resolved.
 pub fn (t Type) fqi() ?string {
 	match t {
@@ -387,11 +387,11 @@ pub mut:
 // Deferred represents an unknown type that needs to be resolved later.
 pub struct Deferred {
 pub mut:
-	scope_id  string
-	ident     string
-	refs      u8
-	poly_args []Type // `.<T, ...>` type arguments for a polymorphic type reference (e.g. `List.<int>`)
-	qualified bool   // module qualified
+	scope_id          string
+	ident             string
+	refs              u8
+	poly_args         []Type // `.<T, ...>` type arguments for a polymorphic type reference (e.g. `List.<int>`)
+	has_module_prefix bool
 }
 
 pub struct Err {

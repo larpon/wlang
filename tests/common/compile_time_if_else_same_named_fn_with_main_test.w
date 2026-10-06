@@ -1,6 +1,5 @@
-// Same-named fn declared in alternative `$if` branches at top level.
-// The surviving branch's decl is moved into the surrounding scope so `fn main`
-// can resolve it.
+// fns with same name declared in alternative `$if` branches top level.
+// The surviving branch's decl is moved into the surrounding scope so `fn main` can resolve it.
 $if @os.windows {
 	fn pick() int {
 		return 1

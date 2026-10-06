@@ -183,10 +183,10 @@ pub fn (mut p Parser) type() types.Type {
 				module_id.lexeme
 			}
 			return types.Deferred{
-				scope_id:  '${w.c_global_ident}.${mod_alias}'
-				ident:     ident
-				poly_args: p.parse_opt_poly_args()
-				qualified: true
+				scope_id:          '${w.c_global_ident}.${mod_alias}'
+				ident:             ident
+				poly_args:         p.parse_opt_poly_args()
+				has_module_prefix: true
 			}
 		} else if _ := p.foreign_type_lib(p.facts.cur_scope_id(), type_ident.lexeme) {
 			// `@[foreign: <lib>]` to accept C type names (with e.g. lowercase)

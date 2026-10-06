@@ -169,7 +169,7 @@ fn (mut c Cat) collect_type_hints(mut code_ast ast.AST, mut hints map[u32]types.
 				left := code_ast.expr(expr.left)
 				right := code_ast.expr(expr.right)
 				if left is ast.EnumValueExpr && right is ast.EnumValueExpr {
-					code_ast.error('enum field shorthand `.${left.ident}` requires type context. At least one operand must be a fully qualified enum value',
+					code_ast.error('enum field shorthand `.${left.ident}` requires type context. At least one operand must be a full enum value',
 						pos: expr.pos
 					)
 				} else if left is ast.EnumValueExpr {
@@ -560,7 +560,7 @@ fn (mut c Cat) rewrite_enum_cast_call(mut code_ast ast.AST, id ast.ExprId, call 
 }
 
 // rewrite_alias_calls rewrites `MyAlias(x)` `CallExpr` into a `CastExpr` and `MyEnum(x)` into an
-// enum value or a generated cast function call. Both forms also work module-qualified
+// enum value or a generated cast function call. Both forms also work module prefixed
 // (`mod.MyAlias(x)` / `mod.MyEnum(x)`).
 fn (mut c Cat) rewrite_alias_calls(mut code_ast ast.AST) {
 	$if time_cat ? || time_all ? {

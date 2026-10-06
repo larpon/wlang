@@ -662,7 +662,7 @@ pub fn (c &Infer) resolve_type(t types.Type, from_key ScopeKey) types.Type {
 		types.Deferred {
 			lookup_key := if t.scope_id != '' { ScopeKey.from_id(t.scope_id) } else { from_key }
 			type_opt, scope_def := c.facts.find_type(t.ident, lookup_key,
-				module_local:     t.qualified
+				module_local:     t.has_module_prefix
 				skip_type_scopes: true
 				skip_fns:         true
 			)
