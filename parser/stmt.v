@@ -945,6 +945,14 @@ pub fn (mut p Parser) for_stmt() ast.StmtId {
 				if prelude.len > 0 {
 					return p.select_for_stmt(start_pos, prelude, init_stmt.expr, body_stmt)
 				}
+				cond := p.ast.expr(init_stmt.expr)
+				if cond is ast.IfExpr {
+					// `for if ... { } else { } { ... }`
+					p.ast.set_expr(init_stmt.expr, ast.IfExpr{
+						...cond
+						is_expr: true
+					})
+				}
 				return p.ast.make_stmt(ast.ForStmt{
 					pos:   start_pos
 					cond:  init_stmt.expr
