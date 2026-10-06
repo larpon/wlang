@@ -789,6 +789,14 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 											{
 												return
 											}
+										} else if mod_value !is ast.FnExpr {
+											if sym := c.resolve_var('${module_id}.${ident}',
+												globals_only: true
+											)
+											{
+												c.load_symbol(sym)
+												return
+											}
 										}
 										c.compile_top_level_fn(&module_ast, mod_stmt.value)
 										found = true

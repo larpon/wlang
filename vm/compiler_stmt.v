@@ -166,6 +166,9 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 		}
 	}
 	symbol := c.give_storage(declared, decl_tid, by_value: true)
+	if c.ast.type == .module && symbol.scope == .global && value_expr !is ast.FnExpr {
+		c.symbols['${c.ast.scope_id}.${stmt.ident}'] = symbol
+	}
 
 	num_defs := c.num_defs
 	init_temps := symbol.scope == .global && c.init_temp_slot > 0
