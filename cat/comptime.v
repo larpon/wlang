@@ -1554,20 +1554,13 @@ fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId)
 	}
 
 	orig_body := code_ast.body
-	mut run_body := []ast.StmtId{}
-	defer { unsafe { run_body.free() } }
-	for stmt_id in code_ast.body {
-		s := code_ast.stmt(stmt_id)
-		if is_runtime_only_stmt(code_ast, stmt_id) {
-			continue
-		}
-		if s is ast.DeclStmt {
-			if s.ident == w.c_main_fn_ident {
-				continue
-			}
-		}
-		run_body << stmt_id
+	mut run_body := c.comptime_reachable_body(code_ast, cond, c.eval.body, '', '') or {
+		code_ast.errors << w.make_error(.cat, '(${@FILE_LINE}) ${err.msg()}',
+			pos: cond_expr.pos_bug()
+		)
+		return none
 	}
+	defer { unsafe { run_body.free() } }
 	for body_stmt_id in c.eval.body {
 		run_body << body_stmt_id
 	}
@@ -1775,7 +1768,7 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 				subset_stats = c.facts.stats
 			} $else {
 				// Copy only declarations the callee "reaches"/"needs"/"uses".. naming is hard
-				reach_body := c.comptime_reachable_body(code_ast, expr.expr, fn_ident,
+				reach_body := c.comptime_reachable_body(code_ast, expr.expr, [], fn_ident,
 					const_ident) or {
 					code_ast.errors << w.make_error(.cat, '(${@FILE_LINE}) ${err.msg()}',
 						pos: expr.pos
@@ -2037,6 +2030,9 @@ fn (mut c Cat) comptime_rewrite_for_compile_time_compile(mut code_ast ast.AST, o
 	// run with comptime rewrite state *restored*
 	c.rewrite_method_receivers(mut code_ast)
 	c.rewrite_string_inter(mut code_ast)
+	if own_ast {
+		c.rewrite_print_calls(mut code_ast)
+	}
 
 	mut unchanged := []string{cap: c.facts.modules.len}
 	for mod_alias, mod_ast in c.facts.modules {

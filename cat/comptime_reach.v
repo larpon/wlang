@@ -30,7 +30,8 @@ mut:
 	visited_poly   map[string]bool // template fqi -> template `src` has been visited already
 }
 
-fn (mut c Cat) comptime_reachable_body(code_ast &ast.AST, run_call_expr_id ast.ExprId, fn_ident string, const_ident string) ![]ast.StmtId {
+// comptime_reachable_body returns the top level statements invovled in `$run` or `$if`.
+fn (mut c Cat) comptime_reachable_body(code_ast &ast.AST, run_call_expr_id ast.ExprId, seed_stmts []ast.StmtId, fn_ident string, const_ident string) ![]ast.StmtId {
 	$if trace_comptime ? {
 		c.trace('>', @FN)
 		defer(fn) { c.trace('<', @FN) }
@@ -42,6 +43,9 @@ fn (mut c Cat) comptime_reachable_body(code_ast &ast.AST, run_call_expr_id ast.E
 
 	mut seed := ReachRefs{}
 	comptime_reach_expr(code_ast, run_call_expr_id, mut seed)
+	for sid in seed_stmts {
+		comptime_reach_stmt(code_ast, sid, mut seed)
+	}
 	for sid in index.roots {
 		kept[u32(sid)] = true
 		comptime_reach_stmt(code_ast, sid, mut seed)

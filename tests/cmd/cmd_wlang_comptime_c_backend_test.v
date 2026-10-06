@@ -5,7 +5,7 @@ import w.build
 
 const c_tests_path = os.real_path(os.join_path(@VMODROOT, 'tests'))
 
-// programs utilizing `$run`/`$modify` that should compile with the *C* comptime backend without falling back to VM comptime backend.
+// programs utilizing `$run`/`$if`/`$modify` that should compile with the *C* comptime backend without falling back to VM comptime backend.
 const c_no_fallback_files = [
 	'common/compile_time_assert_run_const_in_main.w',
 	'common/compile_time_const_as_arg_with_main.w',
@@ -13,20 +13,29 @@ const c_no_fallback_files = [
 	'common/compile_time_expr_run_outside_main.w',
 	'common/compile_time_expr_run_with_runtime_decl.w',
 	'common/compile_time_expr_run_with_runtime_decl_top_level.w',
+	'common/compile_time_if_else_if_else_stmt_with_main_test.w',
+	'common/compile_time_if_else_if_stmt_with_main_test.w',
+	'common/compile_time_if_else_stmt_with_main_test.w',
+	'common/compile_time_if_else_top_level_import_true_with_main_test.w',
+	'common/compile_time_if_else_top_level_import_with_main_test.w',
+	'common/compile_time_if_stmt_nested_with_main_test.w',
+	'common/compile_time_if_stmt_with_main_test.w',
 	'common/compile_time_if_with_const_sized_fixed_arrays.w',
 	'common/comptime_const_use_in_run_fn_expr.w',
+	'common/comptime_if_c_backend_test_mode_test.w',
 	'common/comptime_import_run_expr.w',
 	'common/comptime_merged_const_fixed_array_len.w',
 	'common/comptime_modify_baked_poly_type_arg.w',
 	'common/comptime_modify_fn_with_string_inter.w',
-	// 'common/comptime_run_reach.w', // C backend isses with struct comparisons (see `comptime_needs_cmp`)
 	'common/comptime_run_enum_cast.w',
 	'common/comptime_run_fixed_array.w',
 	'common/comptime_run_fn_with_comptime_if.w',
 	'common/comptime_run_fn_with_defer.w',
+	'common/comptime_run_fn_with_println_test.w',
 	'common/comptime_run_in_full_program.w',
 	'common/comptime_run_module_fn_with_defer.w',
 	'common/comptime_run_module_heap_alloc.w',
+	// 'common/comptime_run_reach.w', // C backend isses with struct comparisons (see `comptime_needs_cmp`)
 	'common/comptime_run_reach_skips_unreachable.w',
 	'common/comptime_run_reads_loaded_global.w',
 	'common/comptime_run_return_types.w',

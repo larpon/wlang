@@ -10,7 +10,7 @@ fn get_value() int {
 	}
 }
 
-fn main() {
+fn test_compile_time_if_else_if_else_stmt_with_main() {
 	v :: get_value()
 	println(v)
 	assert v == 99

@@ -11,7 +11,7 @@ fn add(a f64, b f64) f64 {
 	return a + b
 }
 
-fn main() {
+fn test_compile_time_if_stmt_with_main() {
 	c :: add(40, 2)
 	println(c)
 	assert c == math.pi

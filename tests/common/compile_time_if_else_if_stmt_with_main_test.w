@@ -11,7 +11,7 @@ fn get_value() int {
 	return 0
 }
 
-fn main() {
+fn test_compile_time_if_else_if_stmt_with_main() {
 	v :: get_value()
 	println(v)
 	assert v == 20

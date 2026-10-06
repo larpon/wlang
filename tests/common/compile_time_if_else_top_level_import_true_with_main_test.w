@@ -1,7 +1,9 @@
-use_math :: false
+use_math :: true
 
 $if use_math {
 	$import math
+} $else {
+	// no math
 }
 
 fn get_value() f64 {
@@ -12,8 +14,8 @@ fn get_value() f64 {
 	}
 }
 
-fn main() {
+fn test_compile_time_if_else_top_level_import_true_with_main() {
 	v :: get_value()
 	println(v)
-	assert v == 42.0
+	assert v == math.pi
 }
