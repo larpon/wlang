@@ -221,6 +221,13 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 					if v := var_opt {
 						return c.resolve_type(v.type, mod_key)
 					}
+					// `module.fn` as a value
+					type_opt, scope := c.facts.find_type(expr.ident, mod_key, skip_type_scopes: true)
+					if t := type_opt {
+						if t is types.FnType && scope.name == module_ast.scope_id {
+							return c.resolve_type(t, mod_key)
+						}
+					}
 				}
 				// `T.method` method value
 				if ft := c.type_method_fn_type(left, expr.ident, key) {

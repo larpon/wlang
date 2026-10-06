@@ -386,10 +386,16 @@ fn (mut g Gen) gen_member(e ast.MemberExpr) string {
 	if name := g.module_enum_field(e) {
 		return name
 	}
-	// `module.const` (e.g. `math.pi`)
+	// `module.const` (e.g. `math.pi`) and `module.fn` as a value (e.g. `term.gray`)
 	if left is ast.IdentExpr {
 		if name := g.module_member(left.value, e.ident) {
 			return name
+		}
+		if module_ast := g.facts.modules[left.value] {
+			key := '${module_ast.scope_id}.${e.ident}'
+			if g.fn_keys[key] {
+				return mangle(c_prefix_fn, key)
+			}
 		}
 	}
 	left_t := g.infer(e.left)

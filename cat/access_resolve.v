@@ -505,6 +505,7 @@ fn (mut c Cat) resolve_one_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 				)
 			}
 			c.record_module_const_ref(code_ast, expr, module_ast.scope_id)
+			c.record_module_fn_ref(code_ast, expr, module_ast.scope_id)
 			return
 		}
 	}
@@ -576,6 +577,25 @@ fn (mut c Cat) record_module_const_ref(code_ast &ast.AST, expr ast.MemberExpr, m
 		kind:            .const_ref
 		parent_scope_id: expr.scope_id
 		target_scope_id: target
+		contrib:         Usage{
+			references: 1
+		}
+	})
+}
+
+// record_module_fn_ref records `module.fn` as a reference to the module fn.
+fn (mut c Cat) record_module_fn_ref(code_ast &ast.AST, expr ast.MemberExpr, module_scope_id string) {
+	type_opt, scope := c.facts.find_type(expr.ident, ScopeKey.from_id(module_scope_id),
+		skip_type_scopes: true
+	)
+	t := type_opt or { return }
+	if t !is types.FnType || scope.name != module_scope_id {
+		return
+	}
+	c.facts.access_table.add_synthetic(code_ast.scope_id, Access{
+		kind:            .fn_ref
+		parent_scope_id: expr.scope_id
+		target_scope_id: '${module_scope_id}.${expr.ident}'
 		contrib:         Usage{
 			references: 1
 		}
