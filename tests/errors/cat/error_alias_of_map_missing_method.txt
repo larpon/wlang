@@ -1,0 +1,4 @@
+error_alias_of_map_missing_method.w:5:3: error: type `#[string]int` has no field or method `nope`
+)
+  m.nope()
+   ~

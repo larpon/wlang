@@ -1065,6 +1065,9 @@ fn (f &Facts) try_resolve_member_at(t types.Type, member string, key ScopeKey, v
 			}
 		}
 		types.Alias {}
+		types.Primitive, types.Map {
+			return none
+		}
 		else {
 			// NOTE: keep to make sure it is only types that can have methods/fields that come through here
 			panic('(${@FILE_LINE}) unexpected type in match for "${t.debug()}')
