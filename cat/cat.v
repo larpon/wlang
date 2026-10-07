@@ -543,7 +543,7 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 		for j, stmt_id in code_ast.body {
 			tl_stmt := code_ast.stmt(stmt_id)
 			match tl_stmt {
-				ast.DeclStmt, ast.UnionOrStructDeclStmt, ast.EnumDeclStmt {
+				ast.DeclStmt, ast.UnionOrStructDeclStmt, ast.EnumDeclStmt, ast.AliasDeclStmt {
 					by_key[join_scope_id(tl_stmt.scope_id, tl_stmt.ident)] << j
 				}
 				else {}

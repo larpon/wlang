@@ -28,6 +28,7 @@ const c_no_fallback_files = [
 	'common/comptime_merged_const_fixed_array_len.w',
 	'common/comptime_modify_baked_poly_type_arg.w',
 	'common/comptime_modify_fn_with_string_inter.w',
+	'common/comptime_run_alias_field_test.w',
 	'common/comptime_run_enum_cast.w',
 	'common/comptime_run_fixed_array.w',
 	'common/comptime_run_fn_with_comptime_if.w',
