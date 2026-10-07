@@ -1484,6 +1484,7 @@ fn (mut c Cat) collect_decl_deps_stmt(code_ast &ast.AST, stmt_id ast.StmtId, cal
 			c.collect_decl_deps_expr(code_ast, stmt.expr, caller_fqi, decl_scope)
 		}
 		ast.DeclStmt {
+			c.collect_decl_deps_type(code_ast, stmt.type_hint, caller_fqi, decl_scope)
 			c.collect_decl_deps_expr(code_ast, stmt.value, caller_fqi, decl_scope)
 			c.dep_locals[stmt.ident] = true
 		}
@@ -1513,6 +1514,18 @@ fn (mut c Cat) collect_decl_deps_stmt(code_ast &ast.AST, stmt_id ast.StmtId, cal
 			c.collect_decl_deps_stmt(code_ast, stmt.stmt, caller_fqi, decl_scope)
 		}
 		else {}
+	}
+}
+
+// collect_decl_deps_type collects the type `t` of dependencies of `caller_fqi`.
+fn (mut c Cat) collect_decl_deps_type(code_ast &ast.AST, t types.Type, caller_fqi string, decl_scope string) {
+	mut refs := ReachRefs{}
+	comptime_reach_type(code_ast, t, mut refs)
+	for ident, _ in refs.idents {
+		type_fqi := '${decl_scope}.${ident}'
+		if type_fqi != caller_fqi {
+			c.facts.solver.add_once(caller_fqi, [type_fqi])
+		}
 	}
 }
 
@@ -1572,11 +1585,16 @@ fn (mut c Cat) collect_decl_deps_expr(code_ast &ast.AST, expr_id ast.ExprId, cal
 			c.collect_decl_deps_expr(code_ast, expr.expr, caller_fqi, decl_scope)
 		}
 		ast.UnionOrStructInitExpr {
+			type_fqi := '${decl_scope}.${expr.type_ident}'
+			if type_fqi != caller_fqi {
+				c.facts.solver.add_once(caller_fqi, [type_fqi])
+			}
 			for kv in expr.fields {
 				c.collect_decl_deps_expr(code_ast, kv.value, caller_fqi, decl_scope)
 			}
 		}
 		ast.ArrayInitExpr {
+			c.collect_decl_deps_type(code_ast, expr.type, caller_fqi, decl_scope)
 			for e in expr.exprs {
 				c.collect_decl_deps_expr(code_ast, e, caller_fqi, decl_scope)
 			}
@@ -1586,6 +1604,8 @@ fn (mut c Cat) collect_decl_deps_expr(code_ast &ast.AST, expr_id ast.ExprId, cal
 			c.collect_decl_deps_expr(code_ast, expr.allocator, caller_fqi, decl_scope)
 		}
 		ast.MapInitExpr {
+			c.collect_decl_deps_type(code_ast, expr.key_type, caller_fqi, decl_scope)
+			c.collect_decl_deps_type(code_ast, expr.value_type, caller_fqi, decl_scope)
 			for kv in expr.kv_exprs {
 				c.collect_decl_deps_expr(code_ast, kv.key, caller_fqi, decl_scope)
 				c.collect_decl_deps_expr(code_ast, kv.value, caller_fqi, decl_scope)

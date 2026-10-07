@@ -509,9 +509,26 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 		}
 	}
 
+	// For checking cyclic `$run`
+	mut cyclic_run_consts := []string{}
+	for stmt_id in code_ast.body {
+		tl_stmt := code_ast.stmt(stmt_id)
+		if tl_stmt is ast.DeclStmt {
+			value := code_ast.expr(tl_stmt.value)
+			if value is ast.CompTimeExpr && value.ident == .run {
+				fqi := '${tl_stmt.scope_id}.${tl_stmt.ident}'
+				if c.facts.solver.in_cycle(fqi) {
+					cyclic_run_consts << fqi
+				}
+			}
+		}
+	}
 	c.facts.solver.reset_traversal()
 	// Use `allow_cyclic: true` to allow for mutually recursive fns/methods
-	mut top_level_ordered := c.facts.solver.resolve(allow_cyclic: true) or { panic(err) }
+	mut top_level_ordered := c.facts.solver.resolve(
+		allow_cyclic: true
+		visit_first:  cyclic_run_consts
+	) or { panic(err) }
 	$if dump_top_level_order ? {
 		eprintln('> facts cat ${@FN} order of resolved dependencies:')
 		// dump(c.facts.solver)
@@ -758,9 +775,17 @@ fn (mut c Cat) track_top_level_deps(code_ast &ast.AST, stmt_id ast.StmtId) {
 						c.dep_locals[parameter.ident] = true
 					}
 					c.collect_decl_deps_stmt(code_ast, fn_expr.body, caller_fqi, stmt.scope_id)
+				} else if fn_expr.params.len > 0 && fn_expr.params[0].type !is types.Primitive {
+					type_fqi := '${stmt.scope_id}.${fn_expr.params[0].type.ident(ptr: false)}'
+					method_fqi := '${type_fqi}.${stmt.ident}'
+					c.facts.solver.add_once(type_fqi, [method_fqi])
+					for parameter in fn_expr.params {
+						c.dep_locals[parameter.ident] = true
+					}
+					c.collect_decl_deps_stmt(code_ast, fn_expr.body, method_fqi, stmt.scope_id)
 				}
 				for parameter in fn_expr.params {
-					if parameter.type !is types.Primitive && parameter.type.refs() == 0 {
+					if parameter.type !is types.Primitive {
 						type_fqi := '${stmt.scope_id}.${parameter.type.ident(ptr: false)}'
 						c.facts.solver.add_once('${type_fqi}.${stmt.ident}', [
 							type_fqi,
@@ -777,6 +802,7 @@ fn (mut c Cat) track_top_level_deps(code_ast &ast.AST, stmt_id ast.StmtId) {
 			caller_fqi := '${stmt.scope_id}.${stmt.ident}'
 			c.facts.solver.add_once(caller_fqi, [])
 			for field in stmt.fields {
+				c.collect_decl_deps_type(code_ast, field.type, caller_fqi, stmt.scope_id)
 				c.collect_decl_deps_expr(code_ast, field.default, caller_fqi, stmt.scope_id)
 			}
 		}

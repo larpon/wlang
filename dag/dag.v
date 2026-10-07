@@ -95,11 +95,17 @@ pub fn (s &Solver) in_cycle(id string) bool {
 pub struct ResolveConfig {
 pub:
 	allow_cyclic bool
+	visit_first  []string
 }
 
 // resolve calculates the order of ids.
 // resolve errors on graph cycles, unless `allow_cyclic` is set.
 pub fn (mut s Solver) resolve(config ResolveConfig) ![]string {
+	for node in config.visit_first {
+		if node in s.graph {
+			s.visit(node, config.allow_cyclic)!
+		}
+	}
 	for node, _ in s.graph {
 		s.visit(node, config.allow_cyclic)!
 	}
