@@ -56,9 +56,13 @@ pub fn (mut c Cat) comptime(mut code_ast ast.AST) ! {
 	}
 
 	// resolve top-level
+	if_stmts := c.facts.stats.comptime.if_stmt
 	c.comptime_top_level(mut code_ast)!
 	if code_ast.has_errors() {
 		return
+	}
+	if c.facts.stats.comptime.if_stmt < if_stmts {
+		c.sort_top_level_orders(mut code_ast)!
 	}
 
 	c.collect_poly_templates(mut code_ast)

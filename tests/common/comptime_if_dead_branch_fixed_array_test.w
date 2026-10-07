@@ -4,7 +4,7 @@ $if @os.windows {
 	live :: [3]u8{1, 2, 3}
 }
 
-fn main() {
+fn test_dead_branch_fixed_array() {
 	$if !@os.windows {
 		assert live[2] == u8(3)
 	}

@@ -6,7 +6,7 @@ $if @os.linux {
 	greeting :: 'hello-other'
 }
 
-fn main() {
+fn test_top_level_const_visible() {
 	println(greeting)
 	assert greeting == 'hello-linux'
 }
