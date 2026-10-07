@@ -3234,7 +3234,7 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 
 	mut working_arg0_id := arg0_id
 	mut working_recv_refs := u8(0)
-	mut writeback_target := ast.ExprId(ast.c_nothing)
+	mut recv_tmp_source := ast.ExprId(ast.c_nothing)
 	mut recv_tmp_ident := ''
 	mut map_elem := ?MapElemTemp(none)
 	mut map_elem_ident := ''
@@ -3312,7 +3312,7 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 		working_arg0_id = new_ident_id
 		working_recv_refs = recv_refs
 		if is_new_temp && param_refs > recv_refs && c.is_assignable_expr(code_ast, key, arg0_id) {
-			writeback_target = arg0_id
+			recv_tmp_source = arg0_id
 		}
 	} else if arg0 is ast.IdentExpr {
 		v_opt, _ := c.facts.find_var_or_error(arg0.value, key) or { return }
@@ -3357,16 +3357,16 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 	}
 
 	if elem := map_elem {
-		post << c.make_map_elem_writeback_stmt(mut code_ast, elem, map_elem_ident, stmt_pos)
-		// element in `__mbase`, get copy back
-		post << c.make_map_base_writeback_stmts(mut code_ast, elem.map_ident, elem.scope_id,
+		post << c.store_modified_copy_of_map_elem(mut code_ast, elem, map_elem_ident,
+			stmt_pos)
+		post << c.store_modified_copy_of_map_base(mut code_ast, elem.map_ident, elem.scope_id,
 			stmt_pos)
 		return
 	}
 
-	if writeback_target != ast.c_nothing {
+	if recv_tmp_source != ast.c_nothing {
 		ident_for_assign := ast_ident(mut code_ast, recv_tmp_ident, stmt_scope_id, stmt_pos)
-		assign_id := ast_assign(mut code_ast, writeback_target, ident_for_assign, stmt_pos)
+		assign_id := ast_assign(mut code_ast, recv_tmp_source, ident_for_assign, stmt_pos)
 		assign := code_ast.expr(assign_id)
 		if assign is ast.AssignExpr {
 			if stmts := c.desugar_array_index_assign(mut code_ast, assign) {

@@ -7,7 +7,7 @@ libc :: $system_library 'libc'
 fn posix_memalign(memptr &&void, alignment usize, size usize) int $foreign libc
 fn free(ptr &void) $foreign libc
 
-fn test_ffi_addr_of_writeback_double_pointer_linux() {
+fn test_ffi_addr_of_double_pointer_out_param_linux() {
 	ptr :&void: nil
 	assert ptr == nil
 

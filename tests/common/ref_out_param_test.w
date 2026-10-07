@@ -54,7 +54,7 @@ fn helper_noise() int {
 	return int(s.len)
 }
 
-fn test_ref_out_param_writeback() {
+fn test_ref_out_param() {
 	i := 0
 	set_int(&i)
 	assert i == 42
@@ -99,5 +99,5 @@ fn test_ref_out_param_writeback() {
 	got :: fresh == 'xyz'
 	assert got
 
-	println('ref out param writeback ok')
+	println('ref out param ok')
 }

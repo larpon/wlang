@@ -107,7 +107,7 @@ fn (mut c Cat) rewrite_map_stmts(mut code_ast ast.AST, mut body []ast.StmtId) {
 								mtype)
 							base := code_ast.expr(left2.left)
 							if base is ast.IdentExpr {
-								new_body << c.make_map_chain_writeback_stmts(mut code_ast,
+								new_body << c.store_modified_copies_of_map_reads(mut code_ast,
 									base, left.pos)
 							}
 							continue
@@ -603,6 +603,7 @@ fn (mut c Cat) extract_in_operand(mut code_ast ast.AST, mut stmts []ast.StmtId, 
 	if (rt !is types.Map && rt !is types.Array) || rt.refs() > 0 {
 		return infix
 	}
+	stmts << c.extract_map_reads(mut code_ast, infix.right, scope_id)
 	tmp := '__in_rhs_${c.rewrite.desugar_counter}'
 	c.rewrite.desugar_counter++
 	stmts << ast_decl(mut code_ast, tmp, infix.right, scope_id, infix.pos)
@@ -867,22 +868,42 @@ fn (mut c Cat) make_map_set_pair(mut code_ast ast.AST, map_ident string, key_exp
 	return stmts
 }
 
-// make_map_chain_writeback_stmts stores modified copies of all map reads of `m[k1]...[kn] = v`.
-fn (mut c Cat) make_map_chain_writeback_stmts(mut code_ast ast.AST, inner ast.IdentExpr, pos w.Pos) []ast.StmtId {
+// store_modified_copies_of_map_reads returns the statements storing modified copies of all map reads of `m[k1]...[kn] = v`.
+fn (mut c Cat) store_modified_copies_of_map_reads(mut code_ast ast.AST, inner ast.IdentExpr, pos w.Pos) []ast.StmtId {
 	mut stmts := []ast.StmtId{}
 	mut val_ident := inner.value
 	mut val_scope_id := inner.scope_id
 	for {
 		elem := c.rewrite.map_elem_temps['${val_scope_id}.${val_ident}'] or { break }
-		stmts << c.make_map_elem_writeback_stmt(mut code_ast, elem, val_ident, pos)
+		stmts << c.store_modified_copy_of_map_elem(mut code_ast, elem, val_ident, pos)
 		val_ident = elem.map_ident
 		val_scope_id = elem.scope_id
 	}
-	stmts << c.make_map_base_writeback_stmts(mut code_ast, val_ident, val_scope_id, pos)
+	stmts << c.store_modified_copy_of_map_base(mut code_ast, val_ident, val_scope_id,
+		pos)
+
+	if base_src := c.rewrite.map_base_sources['${val_scope_id}.${val_ident}'] {
+		if root := map_member_root(code_ast, base_src) {
+			if '${root.scope_id}.${root.value}' in c.rewrite.map_elem_temps {
+				stmts << c.store_modified_copies_of_map_reads(mut code_ast, root, pos)
+			}
+		}
+	}
 	return stmts
 }
 
-fn (mut c Cat) make_map_base_writeback_stmts(mut code_ast ast.AST, ident string, scope_id string, pos w.Pos) []ast.StmtId {
+// map_member_root returns the variable of `x` or `x.f1...fn` (`expr_id`), or `none`.
+fn map_member_root(code_ast &ast.AST, expr_id ast.ExprId) ?ast.IdentExpr {
+	expr := code_ast.expr(expr_id)
+	return match expr {
+		ast.IdentExpr { expr }
+		ast.MemberExpr { map_member_root(code_ast, expr.left) }
+		else { none }
+	}
+}
+
+// store_modified_copy_of_map_base returns `x.f = ident` if `ident` is a copy of the map `x.f` (`__mbase`).
+fn (mut c Cat) store_modified_copy_of_map_base(mut code_ast ast.AST, ident string, scope_id string, pos w.Pos) []ast.StmtId {
 	base_src := c.rewrite.map_base_sources['${scope_id}.${ident}'] or { return []ast.StmtId{} }
 	wb_left := code_ast.copy_expr_from(&code_ast, base_src)
 	wb_rhs := ast_ident(mut code_ast, ident, scope_id, pos)
@@ -894,7 +915,8 @@ fn (mut c Cat) make_map_base_writeback_stmts(mut code_ast ast.AST, ident string,
 	return [ast_expr_stmt(mut code_ast, wb_id, pos)]
 }
 
-fn (mut c Cat) make_map_elem_writeback_stmt(mut code_ast ast.AST, t MapElemTemp, val_ident string, pos w.Pos) ast.StmtId {
+// store_modified_copy_of_map_elem returns `__map_set(&m, &k, &val_ident)` storing the map element copy `val_ident`.
+fn (mut c Cat) store_modified_copy_of_map_elem(mut code_ast ast.AST, t MapElemTemp, val_ident string, pos w.Pos) ast.StmtId {
 	addr_m := ast_addr_of(mut code_ast, ast_ident(mut code_ast, t.map_ident, t.scope_id,
 		pos), pos)
 	addr_k := ast_addr_of(mut code_ast, ast_ident(mut code_ast, t.key_ident, t.scope_id,
@@ -1013,6 +1035,10 @@ fn (mut c Cat) make_map_get_stmts(mut code_ast ast.AST, x_ident string, idx ast.
 
 // make_map_delete_stmts desugars `m.delete(k)` into `__k := k; __map_delete(&m, &__k)`.
 fn (mut c Cat) make_map_delete_stmts(mut code_ast ast.AST, call ast.CallExpr, callee ast.MemberExpr, mtype types.Map) []ast.StmtId {
+	mut stmts := []ast.StmtId{cap: 4}
+	if code_ast.expr(callee.left) is ast.MemberExpr {
+		stmts << c.extract_map_reads(mut code_ast, callee.left, code_ast.scope_id)
+	}
 	target := code_ast.expr(callee.left)
 	scope_id := if target is ast.IdentExpr {
 		target.scope_id
@@ -1029,7 +1055,6 @@ fn (mut c Cat) make_map_delete_stmts(mut code_ast ast.AST, call ast.CallExpr, ca
 		key := ScopeKey.from_id(scope_id)
 		key_c := c.map_concrete(mtype.key_type, key)
 
-		mut stmts := []ast.StmtId{cap: 2}
 		key_expr := call.args.last()
 		stmts << c.extract_map_reads(mut code_ast, key_expr, scope_id)
 		key_expr_s, key_c_s := c.map_key_store(mut code_ast, key_expr, key_c, scope_id,
@@ -1047,6 +1072,12 @@ fn (mut c Cat) make_map_delete_stmts(mut code_ast ast.AST, call ast.CallExpr, ca
 		del_call := ast_fn_call(mut code_ast, w.c_builtin_map_delete_fn, [addr_m, addr_k],
 			scope_id, pos)
 		stmts << ast_expr_stmt(mut code_ast, del_call, pos)
+
+		if root := map_member_root(code_ast, callee.left) {
+			if '${root.scope_id}.${root.value}' in c.rewrite.map_elem_temps {
+				stmts << c.store_modified_copies_of_map_reads(mut code_ast, root, pos)
+			}
+		}
 		return stmts
 	}
 	return []ast.StmtId{}
