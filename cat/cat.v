@@ -560,7 +560,17 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 		for j, stmt_id in code_ast.body {
 			tl_stmt := code_ast.stmt(stmt_id)
 			match tl_stmt {
-				ast.DeclStmt, ast.UnionOrStructDeclStmt, ast.EnumDeclStmt, ast.AliasDeclStmt {
+				ast.DeclStmt {
+					value := code_ast.expr(tl_stmt.value)
+					if value is ast.FnExpr && value.is_method && value.params.len > 0
+						&& value.params[0].type !is types.Primitive {
+						// keyed like its `<scope>.<Type>.<method>` node, same named methods of other types differ
+						by_key['${tl_stmt.scope_id}.${value.params[0].type.ident(ptr: false)}.${tl_stmt.ident}'] << j
+					} else {
+						by_key[join_scope_id(tl_stmt.scope_id, tl_stmt.ident)] << j
+					}
+				}
+				ast.UnionOrStructDeclStmt, ast.EnumDeclStmt, ast.AliasDeclStmt {
 					by_key[join_scope_id(tl_stmt.scope_id, tl_stmt.ident)] << j
 				}
 				else {}
@@ -572,7 +582,7 @@ fn (mut c Cat) sort_top_level_orders(mut code_ast ast.AST) ! {
 			module_id := fqi_scope_key.module_id()
 			ident := fqi.all_after_last('.')
 			key := join_scope_id(module_id, ident)
-			for j in by_key[key] or { continue } {
+			for j in by_key[fqi] or { by_key[key] or { continue } } {
 				if taken[j] {
 					continue
 				}

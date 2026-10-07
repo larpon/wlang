@@ -8,10 +8,10 @@ fn (t &Thing) msg() string {
 
 msg :: 'top level'
 
-fn main() {
+fn test_redeclaration_method_name() {
 	t := Thing{v: 1}
-	println(t.msg())
-	println(msg)
+	assert t.msg() == 'thing'
+	assert msg == 'top level'
 	e := error('boom')
-	println(e.msg())
+	assert e.msg() == 'boom'
 }
