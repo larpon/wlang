@@ -244,6 +244,22 @@ fn mangle(prefix string, s_in string) string {
 	return out.bytestr()
 }
 
+// unique_fn_c_name returns the unique C name of the fn `key`.
+// The returned string may have a `_<n>` suffix if another function with the same exists.
+fn (mut g Gen) unique_fn_c_name(key string) string {
+	if name := g.fn_c_names[key] {
+		return name
+	}
+	base := mangle(c_prefix_fn, key)
+	mut name := base
+	for n := 1; name in g.fn_c_keys; n++ {
+		name = '${base}_${n}'
+	}
+	g.fn_c_names[key] = name
+	g.fn_c_keys[name] = key
+	return name
+}
+
 fn c_prim(t w.Type) string {
 	return match t {
 		.void { c_ty_void }

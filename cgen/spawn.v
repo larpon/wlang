@@ -89,14 +89,14 @@ fn (mut g Gen) gen_spawn(e ast.CallExpr) string {
 		g.line(mut pb, '${target.ret_type}* ${ret_var} = (${target.ret_type}*)malloc(sizeof(${target.ret_type}));')
 		g.line(mut pb, '${ctx_var}->ret = ${ret_var};')
 	}
-	start := mangle(c_prefix_fn, '${w.c_async_scope_id}.${w.c_async_thread_start_fn}')
+	start := g.unique_fn_c_name('${w.c_async_scope_id}.${w.c_async_thread_start_fn}')
 	handle_type := mangle(c_prefix_type, w.c_async_handle_ident)
 	g.line(mut pb, '${handle_type} ${handle_var}_raw = ${start}(${c_ctx_var}, (void*)${wrapper}, (void*)${ctx_var});')
 	g.line(mut pb, 'uintptr_t ${handle_var} = ${handle_var}_raw.${c_field(w.c_async_thread_handle_field)};')
 
 	g.line(mut pb, 'if (${handle_var} != 0) {')
 	g.line(mut pb, '\twhile (!atomic_load_explicit(&${ready_var}, memory_order_acquire)) {')
-	yield_fn := mangle(c_prefix_fn, '${w.c_async_scope_id}.${w.c_async_yield_fn}')
+	yield_fn := g.unique_fn_c_name('${w.c_async_scope_id}.${w.c_async_yield_fn}')
 	g.line(mut pb, '\t\t${yield_fn}(${c_ctx_var});')
 	g.line(mut pb, '\t}')
 	g.line(mut pb, '}')
@@ -123,7 +123,7 @@ fn (mut g Gen) spawn_target(e ast.CallExpr) ?SpawnTarget {
 			}
 		}
 		return SpawnTarget{
-			c_name:      mangle(c_prefix_fn, key)
+			c_name:      g.unique_fn_c_name(key)
 			fn_key:      key
 			param_types: param_types
 			ret_type:    if rt := fe.return_type { g.c_type(rt) } else { c_ty_void }
@@ -183,7 +183,7 @@ fn (mut g Gen) gen_discarded_spawn(mut b strings.Builder, e ast.CallExpr) {
 	}
 
 	g.line(mut b, '${g.c_type(thread_type)} ${tmp} = ${s};')
-	detach := mangle(c_prefix_fn, '${w.c_async_scope_id}.${w.c_async_thread_detach_fn}')
+	detach := g.unique_fn_c_name('${w.c_async_scope_id}.${w.c_async_thread_detach_fn}')
 	handle_field := c_field(w.c_async_thread_handle_field)
 	handle_type := mangle(c_prefix_type, w.c_async_handle_ident)
 	g.line(mut b, '${detach}(${c_ctx_var}, (${handle_type}){ .${handle_field} = ${tmp}.${handle_field} });')

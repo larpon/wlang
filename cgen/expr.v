@@ -60,7 +60,7 @@ fn (mut g Gen) gen_expr(id ast.ExprId) string {
 			g.gen_fixed_array_init(e)
 		}
 		ast.FnExpr {
-			mangle(c_prefix_fn, e.scope_id())
+			g.unique_fn_c_name(e.scope_id())
 		}
 		ast.CompTimeExpr {
 			g.gen_comptime_expr(e)
@@ -146,7 +146,7 @@ fn (mut g Gen) gen_ident(e ast.IdentExpr) string {
 	}
 	if key := g.resolve_fn_key(e.value, e.scope_id) {
 		if e.value !in g.local_types {
-			return mangle(c_prefix_fn, key)
+			return g.unique_fn_c_name(key)
 		}
 	}
 	if g.ref_params[e.value] {
@@ -295,7 +295,7 @@ fn (mut g Gen) stringify(id ast.ExprId) string {
 	if key := g.str_method_key(id) {
 		if fe := g.find_fn(key) {
 			recv := g.coerce_arg(id, g.effective_param_type(fe, 0))
-			return '${mangle(c_prefix_fn, key)}(${c_ctx_var}, ${recv}, ${c_ctx_var}->${c_field(w.c_allocator_field)})'
+			return '${g.unique_fn_c_name(key)}(${c_ctx_var}, ${recv}, ${c_ctx_var}->${c_field(w.c_allocator_field)})'
 		}
 	}
 	return g.gen_expr(id)
@@ -349,7 +349,7 @@ fn (mut g Gen) gen_prefix(e ast.PrefixExpr) string {
 		t := g.infer(e.right)
 		ct := g.c_type(t)
 		tmp := g.new_tmp()
-		alloc := mangle(c_prefix_fn, '${w.c_mem_scope_id}.${w.c_allocator_ident}.alloc')
+		alloc := g.unique_fn_c_name('${w.c_mem_scope_id}.${w.c_allocator_ident}.alloc')
 		alloc_arg := if kv := right.at_allocator_field(g.a) {
 			g.gen_expr(kv.value)
 		} else {
@@ -394,7 +394,7 @@ fn (mut g Gen) gen_member(e ast.MemberExpr) string {
 		if module_ast := g.facts.modules[left.value] {
 			key := '${module_ast.scope_id}.${e.ident}'
 			if g.fn_keys[key] {
-				return mangle(c_prefix_fn, key)
+				return g.unique_fn_c_name(key)
 			}
 		}
 	}
@@ -410,10 +410,10 @@ fn (mut g Gen) gen_member(e ast.MemberExpr) string {
 		|| (base is types.Union && base.has_field(e.ident))
 	if !is_field {
 		if key := g.method_key_for(left_t, e.ident) {
-			return mangle(c_prefix_fn, key)
+			return g.unique_fn_c_name(key)
 		}
 		if key := g.method_key_for(left_t.unwrap_alias(), e.ident) {
-			return mangle(c_prefix_fn, key)
+			return g.unique_fn_c_name(key)
 		}
 	}
 	arrow := if g.unalias_type(left_t).is_ref() { '->' } else { '.' }
@@ -878,7 +878,7 @@ fn (mut g Gen) check_member_call_field(e ast.MemberExpr) {
 
 fn (mut g Gen) emit_resolved_call(key string, arg_ids []ast.ExprId) string {
 	fe := g.find_fn(key) or { return '0 /* unresolved fn ${key} */' }
-	mut name := mangle(c_prefix_fn, key)
+	mut name := g.unique_fn_c_name(key)
 	mut cast := ''
 	mut from_header := false
 	if foreign := fe.foreign {

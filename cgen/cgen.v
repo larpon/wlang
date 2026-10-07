@@ -86,6 +86,8 @@ mut:
 	foreign_c_names     map[string]string     // `@[foreign]` type ident -> `struct X`, or `X` with `@[typedef]`
 	clashing_type_names map[string]bool       // struct/union/enum/alias type names declared in more than one scope (same name, different module)
 	clash_c_names       map[string]string     // "<name>|<scope_id>" -> scope C name (e.g. w_global_mem_Allocator)
+	fn_c_names          map[string]string     // fn scope id -> unique C name
+	fn_c_keys           map[string]string     // C fn name -> fn scope id
 	local_types         map[string]types.Type // ident -> type for locals/params in the current function (CAT does not always type desugared temps)
 	global_types        map[string]types.Type // ident -> type for top-level globals (persists across functions)
 	ref_params          map[string]bool       // params declared as value map/array but passed as a C pointer (W reference types)
@@ -462,7 +464,7 @@ fn (mut g Gen) emit_referenced_nested_fns(code string) (string, string) {
 	}
 	mut by_c_name := map[string][]int{}
 	for i, fd in pending {
-		by_c_name[mangle(c_prefix_fn, fd.fe.scope_id())] << i
+		by_c_name[g.unique_fn_c_name(fd.fe.scope_id())] << i
 	}
 	mut emitted := []bool{len: pending.len}
 	mut protos := strings.new_builder(4096)

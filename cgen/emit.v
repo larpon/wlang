@@ -361,7 +361,7 @@ fn (mut g Gen) emit_global_decl(s ast.DeclStmt) {
 
 fn (mut g Gen) emit_fn(fe ast.FnExpr) {
 	key := fe.scope_id()
-	cname := mangle(c_prefix_fn, key)
+	cname := g.unique_fn_c_name(key)
 	if foreign := fe.foreign {
 		if g.foreign_lib_is_user(foreign.lib, fe.scope_id)
 			&& !g.foreign_lib_has_include(foreign.lib) {
@@ -478,7 +478,7 @@ fn (mut g Gen) emit_runtime_arguments(sig string, aname string) {
 	g.globals.writeln('static ${c_ty_u8}** __w_prog_argv;')
 	g.fns.writeln('${sig} {')
 	// every element is a copy allocated via `a` (or `context.@allocator`), like the W body does
-	alloc := mangle(c_prefix_fn, '${w.c_mem_scope_id}.${w.c_allocator_ident}.alloc')
+	alloc := g.unique_fn_c_name('${w.c_mem_scope_id}.${w.c_allocator_ident}.alloc')
 	pick := '(${aname}.${c_field('on_alloc')} ? ${aname} : ${c_ctx_var}->${c_field(w.c_allocator_field)})'
 	g.fns.writeln('\t${c_ty_string}* __d = (${c_ty_string}*)${alloc}(${c_ctx_var}, ${pick}, sizeof(${c_ty_string}) * (__w_prog_argc > 0 ? __w_prog_argc : 1));')
 	g.fns.writeln('\tfor (${c_ty_i32} __i = 0; __i < __w_prog_argc; __i++) {')
