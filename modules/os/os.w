@@ -79,5 +79,8 @@ $load './exec.w'
 // `os.read_file`, `os.read_bytes`, `os.write_file`, `os.write_bytes`, `os.vfopen`
 $load './file.w'
 
+// `os.stdin`, `os.fd_read`, `os.read_stdin`, `os.get_line`, `os.input`, `os.is_atty`
+$load './stdin.w'
+
 // `os.temp_dir`, `os.w_tmp_dir`, `os.is_dir`, `os.mkdir`, `os.real_path`, `os.join_path_single`, ...
 $load './path.w'
