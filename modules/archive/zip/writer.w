@@ -374,7 +374,7 @@ pub fn (w &Writer) add_reader(name string, src &io.Reader, at u64, len u64, eo E
 	return
 }
 
-// add_memory appends the `n` bytes at `p` as an entry named `name`.
+// add_memory adds `n` bytes at `p` as an entry named `name`.
 pub fn (w &Writer) add_memory(name string, p &u8, n u64, eo EntryOptions) ! {
 	src :: io.new_reader_from_memory(p, n, w.allocator)!
 	w.add_reader(name, src, u64(0), n, eo) or {
@@ -385,7 +385,7 @@ pub fn (w &Writer) add_memory(name string, p &u8, n u64, eo EntryOptions) ! {
 	return
 }
 
-// add_bytes appends `data` as an entry named `name`.
+// add_bytes adds `data` as an entry named `name`.
 pub fn (w &Writer) add_bytes(name string, data []u8, eo EntryOptions) ! {
 	if data.len == 0 {
 		w.add_memory(name, nil, u64(0), eo)!
@@ -395,14 +395,13 @@ pub fn (w &Writer) add_bytes(name string, data []u8, eo EntryOptions) ! {
 	return
 }
 
-// add_string appends `text` as an entry named `name`.
+// add_string adds `text` as an entry named `name`.
 pub fn (w &Writer) add_string(name string, text string, eo EntryOptions) ! {
 	w.add_memory(name, &u8(text.str), u64(text.len), eo)!
 	return
 }
 
-// add_file appends the contents of the file at `path` as an entry named `name`.
-// Use streaming so big, multi gigabyte, files costs ~the same as small ones.
+// add_file adds contents of file at `path` as an entry named `name`.
 pub fn (w &Writer) add_file(name string, path string, eo EntryOptions) ! {
 	src :: io.new_reader_from_file(path, w.allocator)!
 	n :: src.size()

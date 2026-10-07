@@ -406,8 +406,7 @@ pub fn (w &Writer) add_string(name string, text string, eo EntryOptions) ! {
 	return
 }
 
-// add_file appends the contents of the file at `path` as an entry named `name`.
-// Use streaming so big, multi gigabyte, files costs ~the same as small ones.
+// add_file adds contents of file at `path` as an entry named `name`.
 pub fn (w &Writer) add_file(name string, path string, eo EntryOptions) ! {
 	src :: io.new_reader_from_file(path, w.allocator)!
 	n :: src.size()

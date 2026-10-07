@@ -1267,7 +1267,7 @@ fn __sb_ensure(b &StrBuilder, extra int) {
 	b.cap = new_cap
 }
 
-// __sb_write appends the bytes of `s` to the builder.
+// __sb_write writes `s`'s bytes to `b` builder.
 fn __sb_write(b &StrBuilder, s string) {
 	n :: int(s.len)
 	if n == 0 {
@@ -1278,13 +1278,13 @@ fn __sb_write(b &StrBuilder, s string) {
 	b.len = b.len + n
 }
 
-// __sb_write_and_free appends the bytes of `s`, then frees `s` via the builder's own allocator.
+// __sb_write_and_free writes `s`'s' bytes to `b` and then frees `s` via `b`'s allocator.
 fn __sb_write_and_free(b &StrBuilder, s string) {
 	__sb_write(b, s)
 	b.allocator.free(s.str)
 }
 
-// __sb_write_indented_and_free appends `s` with two spaces added after each newline
+// __sb_write_indented_and_free writes `s` with two spaces added after each newline
 fn __sb_write_indented_and_free(b &StrBuilder, s string) {
 	n :: int(s.len)
 	start := 0
