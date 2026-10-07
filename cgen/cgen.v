@@ -67,8 +67,10 @@ mut:
 	type_scopes  map[string]string // struct/union/enum ident -> the scope id it is declared in
 	enum_c_names map[string]string // scope_id.ident -> enum C name
 	emitted      map[string]bool   // structs/enums already emitted
-	cur_ret      ?types.Type       // return type of the function currently being emitted
-	cur_scope    string            // current scope id
+	struct_depth int
+	elem_types   []types.Type
+	cur_ret      ?types.Type // return type of the function currently being emitted
+	cur_scope    string      // current scope id
 
 	module_store []ast.AST  // owns the module ASTs copied out of facts.modules
 	all_asts     []&ast.AST // main AST + every module AST

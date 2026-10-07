@@ -457,8 +457,9 @@ fn (mut g Gen) emit_struct_or_union_type(s ast.UnionOrStructDeclStmt) {
 		return
 	}
 	g.emitted[name] = true
+	g.struct_depth++
 	for f in s.fields {
-		g.ensure_type_emitted(f.type)
+		g.ensure_field_type_emitted(f.type)
 	}
 	keyword := if s.is_union { c_kw_union } else { c_kw_struct }
 	g.types_b.writeln('${keyword} ${name} {')
@@ -470,6 +471,31 @@ fn (mut g Gen) emit_struct_or_union_type(s ast.UnionOrStructDeclStmt) {
 	}
 	g.types_b.writeln('};')
 	g.emit_layout_asserts(s, keyword, name)
+	g.struct_depth--
+	if g.struct_depth == 0 {
+		for g.elem_types.len > 0 {
+			g.ensure_type_emitted(g.elem_types.pop())
+		}
+	}
+}
+
+fn (mut g Gen) ensure_field_type_emitted(t_in types.Type) {
+	t := g.resolve_type(t_in)
+	if !t.is_ref() {
+		base := t.with_refs(0)
+		if base is types.Array {
+			g.elem_types << base.value_type
+			g.emit_type_by_ident(w.c_builtin_array_ident, '')
+			return
+		}
+		if base is types.Map {
+			g.elem_types << base.key_type
+			g.elem_types << base.value_type
+			g.emit_type_by_ident(w.c_builtin_map_ident, '')
+			return
+		}
+	}
+	g.ensure_type_emitted(t)
 }
 
 // emit_layout_asserts let the C compiler check `target.DataLayout` agrees with the real C ABI.
