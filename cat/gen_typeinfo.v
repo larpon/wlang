@@ -1021,7 +1021,7 @@ fn (mut c Cat) comptime_for_unroll(mut code_ast ast.AST, stmt ast.CompTimeStmt, 
 		mut values := item.clone()
 		if code_ast.stmt(copy_id) is ast.BlockStmt {
 			for mut v in values {
-				if v.is_array && v.array.len > 0 {
+				if v.is_array {
 					v.view = '${c_tmp_comptime_for_view_prefix}${c.comptime_for_view_counter}'
 					c.comptime_for_view_counter++
 				}
@@ -1042,10 +1042,30 @@ fn (mut c Cat) comptime_for_unroll(mut code_ast ast.AST, stmt ast.CompTimeStmt, 
 }
 
 // HACK: V  workaround - do not use
+// comptime_for_add_view declares the `::` "view" `v.view` at the start of block `copy_id` on a `[N]string` const.
 fn (mut c Cat) comptime_for_add_view(mut code_ast ast.AST, copy_id ast.StmtId, v SubstValue) ! {
 	mut blk := code_ast.stmt(copy_id) as ast.BlockStmt
 	pos := blk.pos
 	scope_id := blk.scope_id
+	view_type := types.Type(types.Array{
+		value_type: types.c_type_string
+	})
+	view_init := code_ast.make_expr(ast.ArrayInitExpr{
+		pos:  pos
+		type: types.c_type_string
+	})
+	view_decl := ast_decl_typed(mut code_ast, v.view, view_init, view_type, scope_id,
+		pos)
+	mut vd := code_ast.stmt(view_decl) as ast.DeclStmt
+	vd.hints.set(.const)
+	code_ast.set_stmt(view_decl, vd)
+	c.upsert_var(scope_id, v.view, view_type)!
+	c.set_var_const_hint(scope_id, v.view)!
+	if v.array.len == 0 {
+		blk.body.insert(0, view_decl)
+		code_ast.set_stmt(copy_id, blk)
+		return
+	}
 	data_ident := '${v.view}_data'
 	data_type := types.Type(types.FixedArray{
 		value_type: types.c_type_string
@@ -1068,27 +1088,36 @@ fn (mut c Cat) comptime_for_add_view(mut code_ast ast.AST, copy_id ast.StmtId, v
 	code_ast.set_stmt(data_decl, d)
 	c.upsert_var(scope_id, data_ident, data_type)!
 
-	view_type := types.Type(types.Array{
-		value_type: types.c_type_string
-	})
-	view_init := code_ast.make_expr(ast.ArrayInitExpr{
-		pos:  pos
-		type: types.c_type_string
-	})
-	view_decl := ast_decl_typed(mut code_ast, v.view, view_init, view_type, scope_id,
-		pos)
-	c.upsert_var(scope_id, v.view, view_type)!
+	ptr_ident := '${v.view}_ptr'
+	ptr_type := view_type.ref()
+	ptr_decl := ast_decl_typed(mut code_ast, ptr_ident, ast_addr_of(mut code_ast, ast_ident(mut code_ast,
+		v.view, scope_id, pos), pos), ptr_type, scope_id, pos)
+	c.upsert_var(scope_id, ptr_ident, ptr_type)!
 	data_ptr := ast_addr_of(mut code_ast, ast_index(mut code_ast, ast_ident(mut code_ast,
 		data_ident, scope_id, pos), ast_literal(mut code_ast, .integer, '0', pos), pos),
 		pos)
 	set_data := ast_expr_stmt(mut code_ast, ast_assign(mut code_ast, ast_member(mut code_ast,
-		ast_ident(mut code_ast, v.view, scope_id, pos), 'data', scope_id, pos), data_ptr,
+		ast_ident(mut code_ast, ptr_ident, scope_id, pos), 'data', scope_id, pos), data_ptr,
 		pos), pos)
 	set_len := ast_expr_stmt(mut code_ast, ast_assign(mut code_ast, ast_member(mut code_ast,
-		ast_ident(mut code_ast, v.view, scope_id, pos), 'len', scope_id, pos), ast_literal(mut code_ast,
+		ast_ident(mut code_ast, ptr_ident, scope_id, pos), 'len', scope_id, pos), ast_literal(mut code_ast,
 		.integer, '${v.array.len}', pos), pos), pos)
-	blk.body.insert(0, [data_decl, view_decl, set_data, set_len])
+	blk.body.insert(0, [data_decl, view_decl, ptr_decl, set_data, set_len])
 	code_ast.set_stmt(copy_id, blk)
+}
+
+// set_var_const_hint sets var `ident` in `scope_id` as a `::` constant.
+fn (mut c Cat) set_var_const_hint(scope_id string, ident string) ! {
+	mut scope := c.facts.scope(ScopeKey.from_id(scope_id))
+	existing := scope.find(ident) or {
+		return error('var "${ident}" not found in scope "${scope.name}"')
+	}
+	var := existing as types.Var
+	mut hints := var.hints
+	hints.set(.const)
+	scope.update(ident, types.Var{ ...var, hints: hints }) or {
+		return error('error updating var "${ident}" in scope "${scope.name}": ${err.msg()}')
+	}
 }
 
 // comptime_for_rescope gives a resolved `$for` body its own scope.

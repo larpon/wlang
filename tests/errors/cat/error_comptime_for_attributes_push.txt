@@ -1,0 +1,4 @@
+error_comptime_for_attributes_push.w:7:16: error: cannot modify `attributes` in `$for`, it is read-only
+{
+    f.attributes << 'z'
+                 ~~

@@ -2150,6 +2150,12 @@ fn (mut c Cat) check_const_readonly(code_ast &ast.AST, mut errors []w.WError) {
 			continue
 		}
 		if ident := c.const_root(code_ast, modified) {
+			if ident.starts_with(c_tmp_comptime_for_view_prefix) {
+				errors << w.make_error(.cat, 'cannot modify `attributes` in `\$for`, it is read-only',
+					pos: e.pos
+				)
+				continue
+			}
 			errors << w.make_error(.cat, 'cannot modify constant `${ident}` (declared with `::`)',
 				pos: e.pos
 			)
