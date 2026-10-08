@@ -1712,6 +1712,10 @@ pub fn (mut c Cat) inject_method_receivers(mut code_ast ast.AST, body []ast.Stmt
 				c.inject_method_receivers_in_expr(mut code_ast, stmt.expr)
 			}
 			ast.ForStmt {
+				if stmt.init != ast.c_nothing {
+					c.inject_method_receivers(mut code_ast, [stmt.init])
+				}
+				c.inject_method_receivers(mut code_ast, stmt.prelude)
 				if stmt.cond != ast.c_nothing {
 					c.inject_method_receivers_in_expr(mut code_ast, stmt.cond)
 				}
