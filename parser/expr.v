@@ -619,6 +619,17 @@ pub fn prefix_expr(mut p Parser) ast.ExprId {
 	}
 	tok_operator := p.cur()
 
+	if tok_operator.kind == .not {
+		prev := p.prev_token_skip_comments()
+		// `$if` lexes `if` as an ident
+		if prev.kind in c_value_end_kinds && prev.pos().line == tok_operator.pos().line
+			&& !(prev.kind == .ident && prev.lexeme == 'if') {
+			return p.error_expr('`!` is used for calls that returns a result (`!T`)',
+				pos: tok_operator.pos()
+			)
+		}
+	}
+
 	if tok_operator.kind == .amp {
 		// NOTE: The special case `&<Type>(<expr>)` (a reference cast, not address-of).
 		mut depth := i8(1)

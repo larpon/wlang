@@ -24,6 +24,36 @@ fn (c &Cat) call_option_result(code_ast &ast.AST, call ast.CallExpr) ?types.Type
 	return none
 }
 
+// get_call_return_type returns the return type of `call`.
+// TODO: this should have a `ignore_opt_and_res: bool` if needed for other return_type checks.
+fn (c &Cat) get_call_return_type(code_ast &ast.AST, call ast.CallExpr) ?types.Type {
+	if call.scope_id == '' {
+		return none
+	}
+	ft := c.resolve_call_fn_type(code_ast, call) or { return none }
+	rt := ft.return_type or { return types.c_type_void }
+	if rt is types.OptionType || rt is types.ResultType {
+		return none
+	}
+	return rt
+}
+
+// call_callee_name returns the name of the fn `call` calls, like `f`, `mod.f` or `s.method`.
+fn call_callee_name(code_ast &ast.AST, call ast.CallExpr) string {
+	callee := code_ast.expr(call.callee)
+	if callee is ast.IdentExpr {
+		return callee.value
+	}
+	if callee is ast.MemberExpr {
+		left := code_ast.expr(callee.left)
+		if left is ast.IdentExpr {
+			return '${left.value}.${callee.ident}'
+		}
+		return callee.ident
+	}
+	return '<fn>'
+}
+
 fn (mut c Cat) setup_option_result_scopes(mut code_ast ast.AST) {
 	total := code_ast.exprs.len
 	for i := 1; i < total; i++ {
@@ -593,6 +623,13 @@ fn (c &Cat) call_passes_option_result(code_ast &ast.AST, call ast.CallExpr, ret_
 }
 
 fn (mut c Cat) check_option_result_propagation(mut code_ast ast.AST, call ast.CallExpr, ret_type ?types.Type) {
+	if plain := c.get_call_return_type(code_ast, call) {
+		name := call_callee_name(code_ast, call)
+		code_ast.errors << w.make_error(.cat, '`!` is used for calls that returns a result (`!T`). `${name}` returns `${plain.ident()}`',
+			pos: call.pos
+		)
+		return
+	}
 	is_opt_res := if rt := ret_type {
 		rt is types.OptionType || rt is types.ResultType
 	} else {

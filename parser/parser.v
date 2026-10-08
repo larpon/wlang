@@ -17,6 +17,10 @@ pub const c_default_ignored_tokens = [token.Kind.whitespace, .nl, .comment]
 
 pub const c_value_type_start_kinds = [token.Kind.ident, .key_fn, .amp, .lsbr, .hash, .key_chan]!
 
+// c_value_end_kinds are the token kinds a value expression can end with.
+pub const c_value_end_kinds = [token.Kind.ident, .number, .string, .string_interpolation, .rune,
+	.rpar, .rsbr, .rcbr, .key_true, .key_false, .key_nil, .key_none]!
+
 pub fn make(config Config) Parser {
 	assert config.facts != unsafe { nil }
 	mut ignore := c_default_ignored_tokens.clone()
