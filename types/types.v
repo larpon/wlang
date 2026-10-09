@@ -763,14 +763,14 @@ pub mut:
 }
 
 pub fn (o OptionType) ident() string {
-	if o.value_type is Void {
+	if o.value_type is Void && o.value_type.refs == 0 {
 		return '?'
 	}
 	return '?' + o.value_type.ident()
 }
 
 pub fn (o OptionType) debug() string {
-	if o.value_type is Void {
+	if o.value_type is Void && o.value_type.refs == 0 {
 		return '?'
 	}
 	return '?' + o.value_type.debug()
@@ -785,14 +785,14 @@ pub mut:
 }
 
 pub fn (r ResultType) ident() string {
-	if r.value_type is Void {
+	if r.value_type is Void && r.value_type.refs == 0 {
 		return '!'
 	}
 	return '!' + r.value_type.ident()
 }
 
 pub fn (r ResultType) debug() string {
-	if r.value_type is Void {
+	if r.value_type is Void && r.value_type.refs == 0 {
 		return '!'
 	}
 	return '!' + r.value_type.debug()

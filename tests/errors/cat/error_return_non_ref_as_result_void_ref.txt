@@ -1,0 +1,4 @@
+error_return_non_ref_as_result_void_ref.w:3:2: error: cannot return value of type `int` from function declared to return `!&void`. Use an explicit cast like `&void(<expr>)`
+2
+  return x
+  ~~~~~~

@@ -446,6 +446,10 @@ fn (mut c Cat) check_return_stmt(mut code_ast ast.AST, stmt ast.ReturnStmt) {
 			expected
 		}
 	}
+	// `&void` (including `?&void`/`!&void`) allows any reference depth
+	if target is types.Void && target.refs > 0 && actual.is_ref() {
+		return
+	}
 	if prim := target.primitive() {
 		if w.is_number_kind(prim) {
 			c.set_literal_type(mut code_ast, stmt.expr, prim)
@@ -460,7 +464,7 @@ fn (mut c Cat) check_return_stmt(mut code_ast ast.AST, stmt ast.ReturnStmt) {
 	}
 
 	if !actual.can_be_assigned_to(target) && !c.untyped_literal_fits(actual, target, key) {
-		code_ast.errors << w.make_error(.cat, 'cannot return value of type `${actual.ident()}` from function declared to return `${expected.ident()}`. Use an explicit cast like `${expected.ident()}(<expr>)`',
+		code_ast.errors << w.make_error(.cat, 'cannot return value of type `${actual.ident()}` from function declared to return `${expected.ident()}`. Use an explicit cast like `${target.ident()}(<expr>)`',
 			pos: stmt.pos
 		)
 	} else {
