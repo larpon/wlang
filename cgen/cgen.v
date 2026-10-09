@@ -91,7 +91,9 @@ mut:
 	fn_c_names          map[string]string     // fn scope id -> unique C name
 	fn_c_keys           map[string]string     // C fn name -> fn scope id
 	local_types         map[string]types.Type // ident -> type for locals/params in the current function (CAT does not always type desugared temps)
-	global_types        map[string]types.Type // ident -> type for top-level globals (persists across functions)
+	global_types        map[string]types.Type // C name -> type for top-level globals (persists across functions)
+	global_c_names      map[string]string     // "<scope_id>.<ident>" of a global -> unique C name
+	global_c_keys       map[string]string     // C global name -> "<scope_id>.<ident>"
 	ref_params          map[string]bool       // params declared as value map/array but passed as a C pointer (W reference types)
 	used_foreign_libs   map[string]bool       // FFI libraries whose `$foreign` symbols are actually emitted
 	declared_scopes     []map[string]bool     // C var names declared per open C scope
@@ -192,6 +194,9 @@ fn (mut g Gen) run() CResult {
 			stmt := ai.stmt(sid)
 			if stmt is ast.DeclStmt {
 				val := ai.expr(stmt.value)
+				if val !is ast.FnExpr && stmt.foreign == none {
+					g.add_global_c_name('${stmt.scope_id}.${stmt.ident}')
+				}
 				if val is ast.FnExpr {
 					key := val.scope_id()
 					g.fn_keys[key] = true

@@ -29,7 +29,8 @@ fn (mut g Gen) infer(id ast.ExprId) types.Type {
 					return g.resolve_type(lt)
 				}
 			}
-			if gt := g.global_types[e.value] {
+			gname := g.global_c_name(e.value, e.scope_id) or { mangle(c_prefix_var, e.value) }
+			if gt := g.global_types[gname] {
 				if !gt.is_unknown() {
 					return g.resolve_type(gt)
 				}
@@ -271,6 +272,20 @@ fn (g &Gen) resolve_fn_key(ident string, scope_id string) ?string {
 	return none
 }
 
+// global_c_name returns the C name of the global `ident` seen from `scope_id`.
+fn (g &Gen) global_c_name(ident string, scope_id string) ?string {
+	if ident in g.local_types {
+		return none
+	}
+	parts := if scope_id != '' { scope_id } else { g.cur_scope }.split('.')
+	for i := parts.len; i >= 1; i-- {
+		if name := g.global_c_names['${parts[..i].join('.')}.${ident}'] {
+			return name
+		}
+	}
+	return none
+}
+
 fn (g &Gen) foreign_lib_has_include(lib string) bool {
 	for f in g.facts.c_flags {
 		if f.kind == .line && f.lib == lib && f.text.trim_space().starts_with('#include') {
@@ -332,13 +347,15 @@ fn (mut g Gen) emit_global_decl(s ast.DeclStmt) {
 	if t is types.FFILib {
 		return
 	}
-	name := mangle(c_prefix_var, s.ident)
+	name := g.global_c_names['${s.scope_id}.${s.ident}'] or {
+		panic('(${@FILE_LINE}) global `${s.scope_id}.${s.ident}` has no C name')
+	}
 	if g.emitted['G:${name}'] {
 		return
 	}
 	g.emitted['G:${name}'] = true
 	if !t.is_unknown() {
-		g.global_types[s.ident] = t
+		g.global_types[name] = t
 	}
 	g.globals.writeln('${g.c_decl(t, name)};')
 	// Initialise in the program body (should preserve W evaluation order).

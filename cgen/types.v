@@ -260,6 +260,20 @@ fn (mut g Gen) unique_fn_c_name(key string) string {
 	return name
 }
 
+// add_global_c_name gives the global `key` (`<scope_id>.<ident>`) a unique C name.
+fn (mut g Gen) add_global_c_name(key string) {
+	if key in g.global_c_names {
+		return
+	}
+	base := mangle(c_prefix_global, key)
+	mut name := base
+	for n := 1; name in g.global_c_keys; n++ {
+		name = '${base}_${n}'
+	}
+	g.global_c_names[key] = name
+	g.global_c_keys[name] = key
+}
+
 fn c_prim(t w.Type) string {
 	return match t {
 		.void { c_ty_void }

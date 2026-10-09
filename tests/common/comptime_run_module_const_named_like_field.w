@@ -6,6 +6,6 @@ fn two() int {
 
 c_two :: $run two()
 
-fn main() {
+fn test_comptime_run_module_const_named_like_field() {
 	assert c_two == 2000
 }

@@ -153,6 +153,9 @@ fn (mut g Gen) gen_ident(e ast.IdentExpr) string {
 		// `array`/`map` as references like in the VM
 		return '(*${mangle(c_prefix_var, e.value)})'
 	}
+	if name := g.global_c_name(e.value, e.scope_id) {
+		return name
+	}
 	return mangle(c_prefix_var, e.value)
 }
 
@@ -433,7 +436,7 @@ fn (g &Gen) module_member(mod_alias string, ident string) ?string {
 			if module_ast.expr(stmt.value) is ast.FnExpr {
 				return none
 			}
-			return mangle(c_prefix_var, ident)
+			return g.global_c_names['${stmt.scope_id}.${ident}'] or { return none }
 		}
 	}
 	return none
