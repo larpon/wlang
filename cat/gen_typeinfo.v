@@ -454,6 +454,9 @@ fn (c &Cat) typeinfo_from_type(code_ast &ast.AST, t types.Type, visited []string
 			}
 			return c.typeinfo_from_decl_ident(code_ast, t.scope_id, t.ident, visited)
 		}
+		types.TRef {
+			return c.typeinfo_from_decl_ident(code_ast, t.scope_id, t.ident, visited)
+		}
 		types.Struct {
 			mut ti := c.typeinfo_from_decl_ident(code_ast, t.scope_id, t.ident, visited)!
 			// TODO: `chan T` is like V's `typeof(<chan>).name` (`chan <T>`), not `sync.Chan.<T>` struct...
