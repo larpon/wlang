@@ -1,5 +1,5 @@
 optbindmod.w:10:2: error: `if v := <expr> { }` requires a call returning an option (`?`)
-)
+  x :: pick(true)
   if v := x {
   ~~
 details:

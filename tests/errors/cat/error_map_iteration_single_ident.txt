@@ -1,4 +1,4 @@
 error_map_iteration_single_ident.w:3:1: error: (rewrite_map.v:766) map iteration requires both a key and a value variable: `for k, v in m {}`. Use `_` for unused ones
-}
+m := #{1: 2}
 for k in m {
 ~~~

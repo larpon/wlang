@@ -1,5 +1,5 @@
 innermod.w:2:2: error: `if v := <expr> { }` requires a call returning an option (`?`)
-{
+pub fn probe() int {
   if v := 5 {
   ~~
 details:

@@ -1,5 +1,5 @@
 run_file failed:
 array_push_type_mismatch.w:3:6: error: cannot push a value of type `string` to an array of `int`
-]
+  arr := [1, 2, 3]
   arr << 'hello'
      ~~

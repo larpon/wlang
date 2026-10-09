@@ -1,4 +1,4 @@
 error_array_init_literal_overflow.w:2:21: error: constant `300` overflows `u8`
-{
+fn main() {
   reds := [4]u8{255, 300, 255, 110}
                     ~~~

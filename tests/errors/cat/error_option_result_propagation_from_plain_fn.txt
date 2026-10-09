@@ -1,5 +1,5 @@
 error_option_result_propagation_from_plain_fn.w:2:33: error: the result (`!`) returned by this call must be handled
-}
+fn can_error() !int { return 5 }
 fn wrap() int { return can_error() }
                                 ~
 details:

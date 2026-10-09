@@ -1,4 +1,4 @@
 error_redeclaration_local.w:3:2: error: redeclaration of `x` (declared in `error_redeclaration_local.w:2:2`) is not allowed
-1
+  x := 1
   x := 2
   ~

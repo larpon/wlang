@@ -1,3 +1,4 @@
 error_match_enum_not_exhaustive.w:8:1: error: `match` statement must be exhaustive; missing variants: .triangle
+s :: Shape.circle
 match s {
 ~~~~~

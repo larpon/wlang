@@ -1,4 +1,4 @@
 error_enum_unknown_field_via_shorthand.w:8:11: error: enum `Shape` has no field `.triangle`
-e
+  s :: Shape.circle
   if s == .triangle {
           ~

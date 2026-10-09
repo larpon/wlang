@@ -1,5 +1,5 @@
 error_heap_init_of_array_alias.w:4:7: error: can not heap allocate `Builder`, an alias of `[]u8`. Use `Builder{...}` instead
-{
+fn main() {
   b := &strings.Builder{}
        ~
 details:

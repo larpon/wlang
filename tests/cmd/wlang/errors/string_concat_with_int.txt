@@ -1,5 +1,5 @@
 run_file failed:
 string_concat_with_int.w:2:20: error: string concatenation with `+` is not allowed. Use string interpolation instead via `"${x}${y}"`
-{
+fn main() {
   println('count: ' + 1)
                    ~

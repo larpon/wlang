@@ -1,4 +1,4 @@
 error_assign_narrowing.w:4:10: error: cannot assign value of type `i64` to a target of type `i16`, use an explicit `i16(...)` cast
-)
+  small := i16(0)
   small = big
          ~~~

@@ -1,4 +1,4 @@
 error_cmp_literal_overflow.w:3:15: error: constant `300` overflows `u8`
-)
+  b := u8(200)
   println(b == 300)
               ~~~

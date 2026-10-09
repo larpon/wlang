@@ -1,4 +1,4 @@
 error_const_struct_field_assign.w:7:7: error: cannot modify constant `pt` (declared with `::`)
-}
+  pt :: Point{}
   pt.x = 2
        ~

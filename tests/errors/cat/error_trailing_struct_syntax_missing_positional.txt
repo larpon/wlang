@@ -1,4 +1,4 @@
 error_trailing_struct_syntax_missing_positional.w:11:9: error: named argument(s) fill the trailing `struct`, but positional argument(s) before it are missing
-{
+fn main() {
   _ := f(x: 5)
         ~

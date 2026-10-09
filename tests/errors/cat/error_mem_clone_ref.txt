@@ -1,4 +1,4 @@
 error_mem_clone_ref.w:8:16: error: `$modify` of polymorphic function "global.mem.clone" rejected type input: mem.clone: `T` must not be a reference type, cloning a reference copies the pointer, not the value it points to
-x
+  px := &x
   q := mem.clone(px)
                ~

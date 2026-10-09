@@ -1,4 +1,4 @@
 error_alias_of_array_missing_method.w:5:8: error: type `Bytes` (alias of `[]u8`) has no field or method `copy`
-)
+  b := Bytes([]u8{})
   s := b.copy()
         ~

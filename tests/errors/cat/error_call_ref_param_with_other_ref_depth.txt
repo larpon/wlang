@@ -1,4 +1,4 @@
 error_call_ref_param_with_other_ref_depth.w:5:7: error: cannot use `&int` as `&&int` for parameter `p`
-1
+  x := 1
   take(&x)
        ~

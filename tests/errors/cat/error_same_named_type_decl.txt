@@ -1,5 +1,5 @@
 error_same_named_type_decl.w:9:9: error: `global.cmpothermod.Pt` is not `global.main.Pt`
-{
+fn main() {
   a :Pt: cmpothermod.Pt{x: 5, y: 6}
          ~~~~~~~~~~~
 details:

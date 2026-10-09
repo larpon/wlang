@@ -1,4 +1,4 @@
 error_compile_time_if_else_fn_param_count_mismatch.w:5:2: error: `$if` expression branches produce incompatible types: inferred type branch is `fn (a int) int` but other branch is `fn () int`
-}
+  }
 } $else {
  ~~~~~~~

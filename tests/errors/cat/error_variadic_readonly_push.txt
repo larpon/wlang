@@ -1,4 +1,4 @@
 error_variadic_readonly_push.w:3:5: error: cannot `<<` (push) to variadic parameter `xs`, variadics are immutable
-{
+fn f(xs ...int) int {
   xs << 99
     ~~

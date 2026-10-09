@@ -1,4 +1,4 @@
 error_cmp_poly_struct_other_module.w:15:14: error: cannot bind type parameter `$T` of "same": argument 2 is `global.cmpothermod.Pt` but another argument is already using `$T` as `global.main.Pt`
-e
+  // `Pt` and `cmpothermod.Pt` have the same fields but are not the same type
   println(same(Pt{x: 1, y: 2}, cmpothermod.Pt{x: 1, y: 2}).str())
              ~

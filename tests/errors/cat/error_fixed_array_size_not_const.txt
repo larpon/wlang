@@ -1,5 +1,5 @@
 error_fixed_array_size_not_const.w:2:7: error: fixed-size array length is not a compile time constant
-{
+fn f(n int) int {
   a :: [n]int{}
        ~
 details:

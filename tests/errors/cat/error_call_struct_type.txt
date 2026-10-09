@@ -1,5 +1,5 @@
 error_call_struct_type.w:7:7: error: `Pt(...)` is not a cast, `Pt` is a struct type
-}
+  p := Pt{x: 1}
 	v := Pt(p)
       ~~
 details:

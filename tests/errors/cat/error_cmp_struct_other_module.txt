@@ -1,5 +1,5 @@
 error_cmp_struct_other_module.w:11:11: error: `Pt` does not compare to `Pt`
-}
+  b := cmpothermod.Pt{x: 1, y: 2}
   assert a == b
           ~~
 details:

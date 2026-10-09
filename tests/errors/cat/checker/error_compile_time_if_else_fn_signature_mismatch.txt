@@ -1,4 +1,4 @@
 error_compile_time_if_else_fn_signature_mismatch.w:5:2: error: `$if` expression branches produce incompatible types: inferred type branch is `fn () f64` but other branch is `fn () int`
-}
+  }
 } $else {
  ~~~~~~~

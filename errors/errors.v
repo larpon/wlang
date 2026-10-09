@@ -56,7 +56,7 @@ fn make_excerpt(source []u8, pos w.Pos) string {
 		if index_of_eol_above < 0 {
 			index_of_eol_above = 0
 		}
-		mut index_of_start_above := util.index(source, `\n`, index_of_eol_above, -1) - 1
+		index_of_start_above := util.index(source, `\n`, index_of_eol_above - 1, -1) + 1
 		excerpt_before := source#[index_of_start_above..index_of_eol_above].clone()
 
 		mut index_of_eol := util.index(source, `\n`, index, 1)

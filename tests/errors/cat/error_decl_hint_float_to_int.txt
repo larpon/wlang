@@ -1,4 +1,4 @@
 error_decl_hint_float_to_int.w:3:10: error: cannot use a value of type `f32` to declare `i` of type `int`, use an explicit `int(...)` cast
-)
+  f := f32(3.5)
   i :int: f
          ~

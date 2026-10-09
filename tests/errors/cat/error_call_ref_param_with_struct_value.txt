@@ -1,4 +1,4 @@
 error_call_ref_param_with_struct_value.w:11:13: error: cannot use `Point` as `&Point` for parameter `p`, pass a reference with `&`
-}
+  pt := Point{}
   move_right(pt)
              ~~

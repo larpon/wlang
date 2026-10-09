@@ -1,4 +1,4 @@
 error_cmp_lt_on_struct.w:8:11: error: `<` is not defined for `Point`, define `fn (a &Point) < (b &Point) bool`
-}
+  b := Point{x: 2}
 	assert a < b
           ~

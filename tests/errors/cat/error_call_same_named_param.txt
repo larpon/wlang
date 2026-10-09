@@ -1,4 +1,4 @@
 error_call_same_named_param.w:3:10: error: cannot call `count`, it is a `int` value, not a function
-{
+  if count > 1 {
     return count(count - 1)
          ~~~~~

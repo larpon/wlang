@@ -1,5 +1,5 @@
 run_file failed:
 string_concat_in_fn_return.w:2:17: error: string concatenation with `+` is not allowed. Use string interpolation instead via `"${x}${y}"`
-{
+fn describe(n int) string {
   return 'n is ' + n
                 ~

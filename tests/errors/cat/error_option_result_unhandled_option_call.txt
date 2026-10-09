@@ -1,5 +1,5 @@
 error_option_result_unhandled_option_call.w:4:13: error: the option (`?`) returned by this call must be handled
-{
+fn main() {
   r := maybe()
             ~
 details:

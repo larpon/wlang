@@ -1,5 +1,5 @@
 error_foreign_size_unknown_array_element.w:13:7: error: array element type needs the C size of `div_t`. `@[foreign]` has no `size` defined
-{
+fn main() {
   a := []div_t{}
        ~
 details:

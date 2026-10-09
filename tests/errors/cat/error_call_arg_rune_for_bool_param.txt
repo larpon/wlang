@@ -1,4 +1,4 @@
 error_call_arg_rune_for_bool_param.w:6:15: error: cannot use `untyped rune` as `bool` for parameter `b`, `bool` does not convert to, or from, any other type
-{
+fn main() {
   println(flip(`A`).str())
               ~~~

@@ -1,4 +1,4 @@
 error_option_result_or_block_on_plain_call.w:3:13: error: `or { }` can only be used on a call returning an option (`?`) or result (`!`)
-{
+fn main() {
   x := plain() or { 0 }
             ~

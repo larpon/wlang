@@ -1,4 +1,4 @@
 error_map_iteration_unused_key.w:3:1: error: (rewrite_map.v:777) `k` is unused in the map loop body. Use `_` instead
-}
+m := #{1: 2}
 for k, v in m {
 ~~~

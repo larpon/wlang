@@ -1,4 +1,4 @@
 error_unknown_var_type.w:2:2: error: unknown type `Sprite` for `sprite`
-{
+fn main() {
   sprite :Sprite: nil
   ~~~~~~

@@ -1,4 +1,4 @@
 error_import_private_fn.w:4:15: error: `accessmod.secret` is private to module `accessmod`. Make it `pub` to export it
-{
+fn main() {
   _ = accessmod.secret()
               ~

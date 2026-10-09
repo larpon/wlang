@@ -1,5 +1,5 @@
 error_cmp_int_with_struct.w:8:11: error: `int` does not compare to `Pt`
-}
+  p := Pt{x: 1}
   assert i != p
            ~~
 details:

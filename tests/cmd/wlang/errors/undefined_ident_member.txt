@@ -1,10 +1,10 @@
 run_file failed:
 undefined_ident_member.w:11:8: error: undefined identifier `yes`
-{
+s := match b {
   .aa { yes }
        ~~~
 undefined_ident_member.w:12:9: error: undefined identifier `other`
-}
+  .aa { yes }
   else { other }
         ~~~~~
 undefined_ident_member.w:17:9: error: undefined identifier `yes`
@@ -12,6 +12,6 @@ undefined_ident_member.w:17:9: error: undefined identifier `yes`
 println(yes.str()) // direct member access on an undefined ident
         ~~~
 undefined_ident_member.w:18:6: error: undefined identifier `yes`
-t
+println(yes.str()) // member access on an undefined ident
 x := yes
      ~~~

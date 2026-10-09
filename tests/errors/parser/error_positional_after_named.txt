@@ -1,4 +1,4 @@
 error_positional_after_named.w:10:19: error: (expr.v:567) positional argument(s) after named argument(s) is not allowed
-{
+fn main() {
   _ := f(1, x: 2, 3)
                   ~

@@ -1,4 +1,4 @@
 error_comptime_returned_outside_defer.w:2:8: error: (expr.v:1763) `$returned` is only allowed inside `defer` blocks
-{
+fn f() int {
   x := $returned
        ~~~~~~~~

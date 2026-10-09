@@ -1,4 +1,4 @@
 error_cmp_eq_union.w:9:11: error: `==` is not defined for unions, define `fn (a &Mix) == (b &Mix) bool`
-}
+  b := Mix{i: 1}
 	assert a == b
           ~~

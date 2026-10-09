@@ -1,4 +1,4 @@
 error_struct_init_into_primitive_field.w:11:11: error: cannot assign a `Handle` value to field `window` of type `u32`
-{
+  e := Ev{
     window: Handle{
             ~~~~~~

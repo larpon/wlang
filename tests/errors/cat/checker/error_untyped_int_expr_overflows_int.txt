@@ -1,5 +1,5 @@
 error_untyped_int_expr_overflows_int.w:4:15: error: constant `1099511627776` overflows `int`
-{
+fn main() {
   shifted :: 1 << 40
               ~~
 details:

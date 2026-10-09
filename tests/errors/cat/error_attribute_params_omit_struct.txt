@@ -1,5 +1,5 @@
 error_attribute_params_omit_struct.w:10:9: error: expected 1 argument, but got 0
-{
+fn main() {
   _ := f()
         ~
 details:

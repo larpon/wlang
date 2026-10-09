@@ -1,6 +1,6 @@
 run_file failed:
 comptime_error.w:2:3: error: this is a compile error
-{
+fn main() {
   $error('this is a compile error')
   ~~~~~
 

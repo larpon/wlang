@@ -1,5 +1,5 @@
 badfieldmod.w:3:2: error: unknown type `NoSuchType` for field `value`
-g
+  name  string
   value NoSuchType
   ~~~~~
 details:

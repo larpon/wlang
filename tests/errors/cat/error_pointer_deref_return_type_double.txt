@@ -1,4 +1,4 @@
 error_pointer_deref_return_type_double.w:2:2: error: cannot return value of type `int` from function declared to return `&&int`. Use an explicit cast like `&&int(<expr>)`
-{
+fn foo(x int) &&int {
   return x
  ~~~~~~

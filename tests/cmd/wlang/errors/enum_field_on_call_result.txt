@@ -1,5 +1,5 @@
 run_file failed:
-enum_field_on_call_result.w:15:19: error: type `Color` has no field or method `red`
-.
+enum_field_on_call_result.w:12:18: error: type `Color` has no field or method `red`
+fn main() {
   c := get_color().red
                   ~

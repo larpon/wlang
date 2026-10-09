@@ -1,4 +1,4 @@
 error_select_two_timeouts.w:8:3: error: at most one timeout branch allowed in `select` block
-}
+    10 {}
     20 {}
     ~~

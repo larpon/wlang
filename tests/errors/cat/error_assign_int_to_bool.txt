@@ -1,4 +1,4 @@
 error_assign_int_to_bool.w:4:6: error: cannot assign value of type `int` to a target of type `bool`, `bool` does not convert to, or from, any other type
-e
+  b := true
   b = n
      ~

@@ -1,4 +1,4 @@
 error_map_unknown_method.w:3:8: error: type `#[string]int` has no field or method `count`
-}
+  m := #[string]int{}
   n := m.count()
         ~

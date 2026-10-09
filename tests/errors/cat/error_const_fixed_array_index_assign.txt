@@ -1,4 +1,4 @@
 error_const_fixed_array_index_assign.w:4:8: error: cannot modify constant `fa` (declared with `::`)
-{
+fn main() {
   fa[0] += 5
         ~~

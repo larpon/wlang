@@ -1,4 +1,4 @@
 error_comptime_returned_void_fn.w:2:2: error: `$returned` is only allowed in `defer` blocks of functions that return a value
-{
+fn f() {
   defer {
  ~~~~~

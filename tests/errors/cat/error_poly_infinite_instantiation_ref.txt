@@ -1,4 +1,4 @@
 error_poly_infinite_instantiation_ref.w:2:13: error: cannot infer type of argument 1 in call to polymorphic function "grow": `int` is already at the maximum reference depth of 255 `&`, it is likely instantiating itself. For example via `fn x(a $T) { x(&a) }`
-{
+fn grow(a $T) int {
 	return grow(&a)
             ~

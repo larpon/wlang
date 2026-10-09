@@ -1,5 +1,5 @@
 error_local_named_after_module.w:5:2: error: shadowing of imported module `strconv` is not allowed
-)
+  println(strconv.f64_str(1.5, context.@allocator))
   strconv := 'hi'
  ~~~~~~~
 details:

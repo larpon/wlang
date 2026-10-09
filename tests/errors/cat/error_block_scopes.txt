@@ -1,4 +1,4 @@
 error_block_scopes.w:7:3: error: shadowing of existing identifier `b` (declared in `error_block_scopes.w:3:2`) is not allowed
-:
+    // shadowing is disallowed (re-declare of parent local):
     b := 0 // Should error
     ~

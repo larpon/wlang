@@ -1,4 +1,4 @@
 error_call_struct_param_with_other_struct.w:15:19: error: cannot use `Allocator` as `Opts` for parameter `o`
-)
+  al := mem.default_allocator()
   println(cpy('x', al))
                    ~~

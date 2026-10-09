@@ -1,5 +1,5 @@
 error_cmp_ref_with_value.w:8:11: error: `&Pt` does not compare to `Pt`
-}
+  v := Pt{x: 1}
   assert p != v
            ~~
 details:

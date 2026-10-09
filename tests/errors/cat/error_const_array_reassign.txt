@@ -1,4 +1,4 @@
 error_const_array_reassign.w:4:4: error: cannot assign to constant `a` (declared with `::`)
-{
+fn main() {
   a = [3]
     ~

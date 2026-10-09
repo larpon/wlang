@@ -1,4 +1,4 @@
 error_continue_in_defer.w:4:4: error: `continue` statement is not allowed in `defer` statements
-{
+    defer {
       continue
    ~~~~~~~~

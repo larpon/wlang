@@ -1,5 +1,5 @@
 enumshortbad.w:12:22: error: enum `Kind` has no field `.module`
-{
+pub fn pick(t &Tree) string {
   return if t.kind == .module { 'm' } else { 'p' }
                       ~
 details:

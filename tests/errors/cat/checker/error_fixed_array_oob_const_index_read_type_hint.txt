@@ -1,4 +1,4 @@
 error_fixed_array_oob_const_index_read_type_hint.w:4:11: error: fixed-size array index 5 out of bounds for `[5]int`
-]
+  fa :[5]int: [1, 2, 3, 4, 5]
   assert fa[5] == 6
           ~

@@ -1,4 +1,4 @@
 error_cast_from_bool.w:4:10: error: cast from `bool` to `u64` is not allowed. Use `if x { 1 } else { 0 }` instead
-)
+  l := u64(2)
   println(u64(lo < l))
           ~~~~~~~~~~~

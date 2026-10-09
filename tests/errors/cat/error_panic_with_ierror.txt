@@ -1,4 +1,4 @@
 error_panic_with_ierror.w:6:25: error: cannot use `IError` as `string` for parameter `msg`, use `.msg()` for the error message
-{
+fn main() {
   x := fail() or { panic(err) }
                          ~~~

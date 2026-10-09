@@ -1,4 +1,4 @@
 error_fixed_array_unknown_member.w:3:8: error: type `[2]int` has no field or method `cap`
-}
+  f := [2]int{}
   n := f.cap
         ~

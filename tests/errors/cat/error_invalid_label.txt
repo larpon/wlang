@@ -1,4 +1,4 @@
 error_invalid_label.w:5:5: error: invalid label name `inner`
-{
+      if i == j {
         break inner
         ~~~~~

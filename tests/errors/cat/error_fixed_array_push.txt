@@ -1,4 +1,4 @@
 error_fixed_array_push.w:3:5: error: cannot `<<` (push) to fixed-size array of type `[2]int`
-}
+  fa := [2]int{}
   fa << 3
      ~~

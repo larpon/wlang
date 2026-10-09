@@ -1,5 +1,5 @@
 error_cmp_type_mismatch.w:12:11: error: `Foo` does not compare to `Bar`
-}
+  b := Bar{x: 1}
 	assert f == b
           ~~
 details:

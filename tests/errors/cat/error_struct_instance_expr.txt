@@ -1,4 +1,4 @@
 error_struct_instance_expr.w:9:3: error: unknown field `gg` in struct literal of type `Struct`
-2
+  f1: 2
   gg: 'hoho' // <- this should error
   ~~

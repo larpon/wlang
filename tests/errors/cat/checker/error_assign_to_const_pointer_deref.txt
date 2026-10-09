@@ -1,4 +1,4 @@
 error_assign_to_const_pointer_deref.w:7:6: error: cannot write through `*c`: `c` is a constant pointer (declared with `::`)
-}
+  c :: &Cell{v: 1}
   *c = Cell{v: 42}
      ~

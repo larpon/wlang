@@ -1,4 +1,4 @@
 error_select_else_and_timeout.w:10:3: error: timeout `> t` and `else` are mutually exclusive `select` keys
-}
+    10 * time.millisecond {}
     else {}
     ~~~~

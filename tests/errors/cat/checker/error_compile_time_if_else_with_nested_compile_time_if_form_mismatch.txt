@@ -1,4 +1,4 @@
 error_compile_time_if_else_with_nested_compile_time_if_form_mismatch.w:5:2: error: `$if` expression branches produce incompatible types: inferred type branch is `untyped int` but other branch is `fn () int`
-}
+  }
 } $else {
  ~~~~~~~

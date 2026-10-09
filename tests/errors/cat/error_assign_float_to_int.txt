@@ -1,4 +1,4 @@
 error_assign_float_to_int.w:4:6: error: cannot assign value of type `f32` to a target of type `int`, use an explicit `int(...)` cast
-)
+  i := int(0)
   i = f
      ~

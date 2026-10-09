@@ -1,5 +1,5 @@
 error_compile_time_if_else_redeclares_existing_const.w:5:2: error: `$if` branch "x" redeclares an existing Var in the surrounding scope "global.main" (declared in `error_compile_time_if_else_redeclares_existing_const.w:2:1`)
-{
+$if @os.linux {
   x :: 100
   ~
 details:

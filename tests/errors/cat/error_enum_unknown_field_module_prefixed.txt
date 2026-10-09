@@ -1,4 +1,4 @@
 error_enum_unknown_field_module_prefixed.w:4:25: error: enum `mem.AllocatorMode` has no field `.giga`
-{
+fn main() {
   m :: mem.AllocatorMode.giga
                         ~

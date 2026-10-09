@@ -1,5 +1,5 @@
 error_dyn_member_unresolved_method_call.w:11:13: error: dynamic member access `.$(<expr>)` could not be resolved at compile time
-}
+  foo := Foo{n: 40}
   println(foo.$('b')())
              ~
 details:

@@ -1,4 +1,4 @@
 error_call_arg_float_for_variadic_int_param.w:11:16: error: cannot use `f64` as `int` for parameter `xs`, use an explicit `int(...)` cast
-5
+  d := 2.5
   n := total(1, d, 3)
                ~

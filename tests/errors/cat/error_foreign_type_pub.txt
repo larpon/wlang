@@ -1,5 +1,5 @@
 error_foreign_type_pub.w:8:5: error: `@[foreign]` struct `div_t` can not be `pub`
-]
+@[foreign: libc]
 pub struct div_t {
     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 details:

@@ -1,4 +1,4 @@
 error_call_int_param_with_string.w:6:17: error: cannot use `string` as `int` for parameter `x`
-{
+fn main() {
   println(double('s'))
                  ~~~

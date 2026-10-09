@@ -1,4 +1,4 @@
 error_void_value_assign.w:6:7: error: `h()` returns no value and can not be used as a value
-'
+  s := ''
   s = h() or { 'none' }
        ~

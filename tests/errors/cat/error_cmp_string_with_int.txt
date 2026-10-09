@@ -1,5 +1,5 @@
 error_cmp_string_with_int.w:3:13: error: `string` does not compare to `untyped int`
-'
+  s := 'a'
   println((s == 1).str())
              ~~
 details:

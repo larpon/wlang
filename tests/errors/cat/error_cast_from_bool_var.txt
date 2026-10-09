@@ -1,4 +1,4 @@
 error_cast_from_bool_var.w:3:7: error: cast from `bool` to `int` is not allowed. Use `if x { 1 } else { 0 }` instead
-e
+  b := true
   x := int(b)
        ~~~~~~

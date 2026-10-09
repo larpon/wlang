@@ -1,3 +1,4 @@
 error_match_not_exhaustive.w:2:1: error: `match` statement must be exhaustive; add an `else` branch
+s :: 'abc'
 match s {
 ~~~~~

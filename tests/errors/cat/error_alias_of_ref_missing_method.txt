@@ -1,4 +1,4 @@
 error_alias_of_ref_missing_method.w:10:3: error: type `PtRef` (alias of `&Pt`) has no field or method `nope`
-)
+  r := PtRef(&p)
   r.nope()
    ~

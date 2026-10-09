@@ -1,4 +1,4 @@
 inopbadmod.w:3:11: error: the `in` operator is only supported for map (`<key>, <value> in <map>`) and array (`<value> in <array>`) tests
-2
+  y := 2
   return x in y
            ~~

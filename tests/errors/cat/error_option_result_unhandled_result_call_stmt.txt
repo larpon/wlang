@@ -1,5 +1,5 @@
 error_option_result_unhandled_result_call_stmt.w:3:12: error: the result (`!`) returned by this call must be handled
-{
+fn main() {
   can_error()
            ~
 details:

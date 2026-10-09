@@ -1,5 +1,5 @@
 error_cmp_int_with_nil.w:3:11: error: `int` does not compare to `nil`
-1
+  i := 1
   assert i != nil
            ~~
 details:

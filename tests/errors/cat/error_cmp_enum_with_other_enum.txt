@@ -1,5 +1,5 @@
 error_cmp_enum_with_other_enum.w:13:11: error: `Color` does not compare to `Shape`
-d
+  c := Color.red
   assert c != Shape.box
            ~~
 details:

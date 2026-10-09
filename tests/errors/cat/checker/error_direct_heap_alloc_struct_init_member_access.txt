@@ -1,5 +1,5 @@
 error_direct_heap_alloc_struct_init_member_access.w:6:8: error: Heap allocated types `&Type` requires an identifier operand
-{
+fn main() {
   x := (&Box{v: 42}).v
         ~~~~
 details:

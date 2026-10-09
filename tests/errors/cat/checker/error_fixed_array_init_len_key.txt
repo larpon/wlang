@@ -1,4 +1,4 @@
 error_fixed_array_init_len_key.w:3:8: error: fixed-size array initializer does not accept `len:` key
-{
+fn main() {
   fa := [5]int{len: 5}
        ~~~~~~~~~~

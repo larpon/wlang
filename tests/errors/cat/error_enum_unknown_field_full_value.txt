@@ -1,4 +1,4 @@
 error_enum_unknown_field_full_value.w:7:13: error: enum `Shape` has no field `.triangle`
-{
+fn main() {
   s :: Shape.triangle
             ~

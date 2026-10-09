@@ -1,6 +1,6 @@
 run_file failed:
 amp_on_struct_init_in_if_cond.w:6:5: error: "&" only supported on identifiers
-{
+fn main() {
   if &Foo{a: 1} != nil {
     ~
 details:

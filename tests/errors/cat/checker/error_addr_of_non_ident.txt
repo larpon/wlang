@@ -1,3 +1,4 @@
 error_addr_of_non_ident.w:2:7: error: address-of operator `&` requires a variable, field or element operand. Use e.g. `&var`, `&s.field` or `&a[i]`
+fn main() {
   x := &42
       ~~~

@@ -1,4 +1,4 @@
 error_cmp_bool_ordering.w:4:11: error: `>` is not defined for `bool`
-e
+  b := false
   assert a > b
            ~

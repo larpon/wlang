@@ -1,4 +1,4 @@
 error_poly_infinite_instantiation.w:2:13: error: polymorphic function "global.main.grow" exceeded 512 instantiations, it is likely instantiating itself. For example via `fn x(a $T) { x([a]) }`
-{
+fn grow(a $T) int {
 	return grow([a])
             ~

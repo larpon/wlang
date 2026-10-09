@@ -1,4 +1,4 @@
 error_comptime_for_attributes_empty_push.w:7:16: error: cannot modify `attributes` in `$for`, it is read-only
-{
+  $for f in $typeof(Pair).fields {
     f.attributes << 'z'
                  ~~

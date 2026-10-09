@@ -1,4 +1,4 @@
 error_spawn_result_fn.w:9:7: error: cannot `spawn` a call that returns an option or a result, a thread has no caller to propagate to
-{
+fn main() {
   t := spawn may_fail(1)
       ~~~~~

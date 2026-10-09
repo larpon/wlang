@@ -1,4 +1,4 @@
 error_comptime_if_expr_nested_unknown_ident.w:2:6: error: "foo" in `$if foo { ... }` is unknown. Declare it as a `::` constant or use `$if @d.foo { ... }` for a `-d` define
-{
+x :: $if @os.linux {
   $if foo { 1 } $else { 2 }
       ~~~

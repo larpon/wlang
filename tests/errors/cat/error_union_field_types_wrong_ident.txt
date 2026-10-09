@@ -1,4 +1,4 @@
-error_union_field_types_wrong_ident.w:8:8: error: unknown type `U` in struct/union literal
-{
-  u :: U{ a: 3.14 }
+error_union_field_types_wrong_ident.w:8:7: error: unknown type `U` in struct/union literal
+fn main() {
+  u :: U{a: 3.14}
        ~

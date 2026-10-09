@@ -1,5 +1,5 @@
 run_file failed:
 heap_triple_amp_struct.w:6:8: error: only a single `&` is allowed before a type literal
-{
+fn main() {
   p := &&&Point{x: 1}
        ~~~~~~~~

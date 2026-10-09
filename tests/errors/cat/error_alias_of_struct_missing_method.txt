@@ -1,4 +1,4 @@
 error_alias_of_struct_missing_method.w:11:3: error: type `Pos` (alias of `Point`) has no field or method `nope`
-}
+  }
   p.nope()
    ~

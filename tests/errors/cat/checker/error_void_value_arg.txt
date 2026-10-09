@@ -1,4 +1,4 @@
 error_void_value_arg.w:9:8: error: `g()` returns no value and can not be used as a value
-{
+fn main() {
   take(g())
         ~

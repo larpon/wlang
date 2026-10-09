@@ -1,5 +1,5 @@
 run_file failed:
 heap_amp_in_array_literal.w:7:9: error: `&Type{}` is not allowed inside array literals; declare a variable first: `p := &Type{}`, then use `[p, ...]`
-{
+fn main() {
   a := [&Point{x: 1, y: 2}, &Point{x: 3, y: 4}]
         ~

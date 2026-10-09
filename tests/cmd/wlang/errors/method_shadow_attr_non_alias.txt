@@ -1,5 +1,5 @@
 run_file failed:
 method_shadow_attr_non_alias.w:6:1: error: `@[shadow]` is only allowed on `alias` methods, `P` is not an alias
-]
+@[shadow]
 fn (p P) foo() int {
 ~~

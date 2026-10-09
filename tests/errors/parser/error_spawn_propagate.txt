@@ -1,5 +1,5 @@
 error_spawn_propagate.w:9:7: error: (expr.v:214) a `spawn`ed call cannot use `or { }` or `!`
-{
+fn main() {
   t := spawn may_fail(1)!
       ~~~~~
 details:

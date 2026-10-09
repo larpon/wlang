@@ -1,4 +1,4 @@
 error_call_arg_float_for_int_param.w:12:21: error: cannot use `f32` as `int` for parameter `i`, use an explicit `int(...)` cast
-)
+  println(take_index(1).str())
   println(take_index(pi).str())
                     ~~

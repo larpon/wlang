@@ -1,5 +1,5 @@
 error_spawn_not_a_call.w:3:7: error: (expr.v:205) `spawn` expects a function or method call
-1
+  x := 1
   t := spawn x
       ~~~~~
 details:

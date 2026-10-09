@@ -1,6 +1,6 @@
 run_file failed:
 continue_outside_loop_in_if.w:2:2: error: `continue` statement is not inside a loop
-{
+if true {
   continue
  ~~~~~~~~
 

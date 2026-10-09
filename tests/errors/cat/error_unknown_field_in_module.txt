@@ -1,4 +1,4 @@
 unknownfieldmod.w:6:23: error: type `Rec` has no field or method `missing`
-{
+pub fn get(r Rec) bool {
   return r.a == 1 && !r.missing
                        ~

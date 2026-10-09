@@ -1,4 +1,4 @@
 error_trailing_struct_syntax_non_struct_last_param.w:6:9: error: named arguments are not allowed here: the last parameter must be a `struct` (got `int`)
-{
+fn main() {
   _ := f(name: 42)
         ~
