@@ -442,11 +442,11 @@ fn (mut c Cat) make_format_call(mut code_ast ast.AST, part_id ast.ExprId, spec s
 	}
 	width := ast_literal(mut code_ast, .integer, '${fs.width}', pos)
 	left := ast_literal(mut code_ast, .bool, fs.left.str(), pos)
+	zero := ast_literal(mut code_ast, .bool, fs.zero.str(), pos)
 	match fs.kind {
 		`d` {
 			arg := ast_cast(mut code_ast, types.Type(types.primitive(.i64)), part_id,
 				pos)
-			zero := ast_literal(mut code_ast, .bool, fs.zero.str(), pos)
 			return ast_fn_call(mut code_ast, w.c_fmt_int_fn, [arg, width, left, zero, alloc],
 				scope_id, pos), true
 		}
@@ -460,7 +460,6 @@ fn (mut c Cat) make_format_call(mut code_ast ast.AST, part_id ast.ExprId, spec s
 				pos)
 			base_lit := ast_literal(mut code_ast, .integer, '${base}', pos)
 			upper := ast_literal(mut code_ast, .bool, (fs.kind == `X`).str(), pos)
-			zero := ast_literal(mut code_ast, .bool, fs.zero.str(), pos)
 			return ast_fn_call(mut code_ast, w.c_fmt_uint_fn, [arg, base_lit, upper, width, left,
 				zero, alloc], scope_id, pos), true
 		}
@@ -470,7 +469,7 @@ fn (mut c Cat) make_format_call(mut code_ast ast.AST, part_id ast.ExprId, spec s
 				pos)
 			prec_lit := ast_literal(mut code_ast, .integer, '${prec}', pos)
 			fn_name := if fs.kind == `e` { w.c_fmt_f64_exp_fn } else { w.c_fmt_f64_fn }
-			return ast_fn_call(mut code_ast, fn_name, [arg, prec_lit, width, left, alloc],
+			return ast_fn_call(mut code_ast, fn_name, [arg, prec_lit, width, left, zero, alloc],
 				scope_id, pos), true
 		}
 		else {
@@ -478,10 +477,21 @@ fn (mut c Cat) make_format_call(mut code_ast ast.AST, part_id ast.ExprId, spec s
 			// const interpolation uses intermediate heap (except literals) that must be freed (`__fmt_str_and_free`)
 			frees_inner := uc && code_ast.expr(str_part) !is ast.BasicLitExpr
 			fn_name := if frees_inner { w.c_fmt_str_and_free_fn } else { w.c_fmt_str_fn }
-			return ast_fn_call(mut code_ast, fn_name, [str_part, width, left, alloc],
+			num := ast_literal(mut code_ast, .bool, (fs.zero
+				&& c.is_number_expr(code_ast, part_id, scope_id)).str(), pos)
+			return ast_fn_call(mut code_ast, fn_name, [str_part, width, left, zero, num, alloc],
 				scope_id, pos), true
 		}
 	}
+}
+
+// is_number_expr returns `true` if `id` is a (non reference) integer or float value.
+fn (mut c Cat) is_number_expr(code_ast &ast.AST, id ast.ExprId, scope_id string) bool {
+	key := ScopeKey.from_id(scope_id)
+	t := c.infer_type_from_expr(code_ast, key, code_ast.expr(id)) or { return false }
+	resolved := c.facts.resolve_type(t, key, ptr: false, alias: true)
+	prim := resolved.primitive() or { return false }
+	return !resolved.is_ref() && w.is_number_kind(prim)
 }
 
 fn is_runtime_only_stmt(code_ast &ast.AST, sid ast.StmtId) bool {
