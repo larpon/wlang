@@ -2,6 +2,14 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 c_arena_alignment :u64: 16
 
+$c libc {
+	#include <stdatomic.h>
+	#include <stdint.h>
+	#define w_mem_atomic_exchange_ptr(x, y) ((void*)atomic_exchange_explicit((_Atomic(uintptr_t)*)(x), (uintptr_t)(y), memory_order_seq_cst))
+}
+
+fn c_atomic_exchange_ptr(x &void, y &void) &void $foreign libc 'w_mem_atomic_exchange_ptr'
+
 pub struct Arena {
 	base            &void
 	offset          u64
@@ -298,6 +306,48 @@ pub fn default_error_allocator() Allocator {
 	}
 }
 
+$if @backend.c {
+	// NOTE: currently C backend is the only backend to run `spawn`ed calls in real OS threads.
+	// This is a hack-ish solution for keeping track of temp/error arenas in threads
+
+	// __thread_arena_blocks is a chain of blocks of finished thread arenas, freed by `__free_lazy_arena`
+	__thread_arena_blocks := &void(nil)
+
+	// __thread_arena returns a new lazy arena for a spawned thread if `a` is a default lazy arena, else `a`
+	fn __thread_arena(a Allocator) Allocator {
+		if a.on_alloc != __lazy_arena_proc {
+			return a
+		}
+		parent := &Arena(a.user_data)
+		thread_alloc := a
+		thread_alloc.user_data = __new_lazy_arena(parent.label, parent.cap)
+		return thread_alloc
+	}
+
+	// __thread_arena_end moves the blocks of the thread arena `a` (from `__thread_arena`) to `__thread_arena_blocks`,
+	// memory from the thread stays valid until the program returns
+	fn __thread_arena_end(a Allocator) {
+		if a.on_alloc != __lazy_arena_proc {
+			return
+		}
+		ar := &Arena(a.user_data)
+		if ar.base != nil {
+			tail := ar.base
+			for {
+				prev :: &void(usize(*(&u64(tail))))
+				if prev == nil {
+					break
+				}
+				tail = prev
+			}
+			old :: c_atomic_exchange_ptr(&__thread_arena_blocks, ar.base)
+			link := &u64(tail)
+			*link = u64(usize(old))
+		}
+		free(&void(ar))
+	}
+}
+
 // __free_lazy_arena releases the lazy arena behind `a`.
 fn __free_lazy_arena(a Allocator) {
 	if a.on_alloc != __lazy_arena_proc {
@@ -309,6 +359,15 @@ fn __free_lazy_arena(a Allocator) {
 		ar.arena_allocator.free(ar.base)
 		ar.base = nil
 	}
+	$if @backend.c {
+		blocks := c_atomic_exchange_ptr(&__thread_arena_blocks, nil)
+		for blocks != nil {
+			next :: &void(usize(*(&u64(blocks))))
+			free(blocks)
+			blocks = next
+		}
+	}
+
 	// `__new_lazy_arena` allocates the `Arena` struct itself
 	free(&void(ar))
 }

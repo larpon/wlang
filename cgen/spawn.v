@@ -59,11 +59,22 @@ fn (mut g Gen) gen_spawn(e ast.CallExpr) string {
 	fb.writeln('\t${c_ty_context} ${c_ctx_own_var} = *a->ctx;')
 	fb.writeln('\t${c_ty_context}* ${c_ctx_var} = &${c_ctx_own_var};')
 	fb.writeln('\t(void)${c_ctx_var};')
+	// NOTE: like passed `context`s, threads get their own temp/error arenas (shared ones are not thread safe)
+	arena_fn := g.unique_fn_c_name('${w.c_mem_scope_id}.${w.c_mem_thread_arena_fn}')
+	arena_end_fn := g.unique_fn_c_name('${w.c_mem_scope_id}.${w.c_mem_thread_arena_end_fn}')
+	arenas := ['${c_ctx_own_var}.${c_field(w.c_temp_allocator_field)}',
+		'${c_ctx_own_var}.${c_field(w.c_error_allocator_field)}']
+	for arena in arenas {
+		fb.writeln('\t${arena} = ${arena_fn}(${c_ctx_var}, ${arena});')
+	}
 	fb.writeln('\tatomic_store_explicit(a->ready, 1, memory_order_release);')
 	if is_void {
 		fb.writeln('\t${callee}(${call_args.join(', ')});')
 	} else {
 		fb.writeln('\t*(a->ret) = ${callee}(${call_args.join(', ')});')
+	}
+	for arena in arenas {
+		fb.writeln('\t${arena_end_fn}(${c_ctx_var}, ${arena});')
 	}
 	fb.writeln('\tfree(a);')
 	fb.writeln('\treturn (void*)0;')

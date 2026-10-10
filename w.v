@@ -172,6 +172,10 @@ pub const c_cmp_exists_fn = 'exists' // `cmp.exists` array element search (poly)
 
 pub const c_mem_scope_id = '${c_global_ident}.${c_mem_module}' // scope path `mem` module
 
+// HACK: ... or hack-ish to keep track of temp/error arenas in spawned threads
+pub const c_mem_thread_arena_fn = '__thread_arena'
+pub const c_mem_thread_arena_end_fn = '__thread_arena_end'
+
 pub const c_allocator_ident = 'Allocator' // `mem.Allocator` struct ident
 
 pub const c_mem_allocator = '${c_mem_module}.${c_allocator_ident}' // `mem.Allocator`

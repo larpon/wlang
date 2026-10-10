@@ -433,7 +433,7 @@ pub fn (mut v VM) call(callee &bc.Closure, arg_count int) ! {
 	}
 
 	// Propagate `context` from caller to callee.
-	// The callee gets its own copy like any variable passed by value would in e.g. a C stack copy
+	// NOTE: like temp/error arenas in `thread`s, callee gets its own copy like any variable passed by value would in e.g. a C stack copy
 	if v.config.facts != unsafe { nil } && v.config.facts.code.has_context {
 		if v.frames_index > 0 {
 			caller_context := v.current_frame().context

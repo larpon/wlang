@@ -166,6 +166,8 @@ pub fn (mut c Cat) compute_reachable(code_ast &ast.AST) {
 		roots << '${w.c_async_scope_id}.${w.c_async_thread_start_fn}'
 		roots << '${w.c_async_scope_id}.${w.c_async_thread_detach_fn}'
 		roots << '${w.c_async_scope_id}.${w.c_async_yield_fn}'
+		roots << '${w.c_mem_scope_id}.${w.c_mem_thread_arena_fn}'
+		roots << '${w.c_mem_scope_id}.${w.c_mem_thread_arena_end_fn}'
 	}
 	unsafe { c.reachable.free() }
 	c.reachable = c.facts.reachable_decls(fn_keys, roots)
