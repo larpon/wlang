@@ -4,8 +4,8 @@ $import mem
 
 // leak detecting allocator meant for debugging and tests.
 //
-// Detector tracks memory blocks allocated and freed
-// NOTE: Detector is currently not thread safe
+// Allocator for tracking memory blocks allocated and freed
+// NOTE: The detecting allocator is currently not thread safe
 //
 // ```w
 // ld := leak.make_allocator()
