@@ -29,12 +29,12 @@ adder(8)'
 fn test_last_error_of_closure() {
 	code_and_result := {
 		small_program_07: ErrorMatch{
-			error:   '<memory>:5:16: error: (compiler_expr.v:322) no need to capture variable "a" from global scope
-y
+			error:   '<memory>:5:16: error: (compiler_expr.v:1461) no need to capture variable "a" from global scope
+// Capturing a and b is unnecessary
 first_local :: fn[a,b]() fn()int {
                ~~
-<memory>:5:16: error: (compiler_expr.v:322) no need to capture variable "b" from global scope
-y
+<memory>:5:16: error: (compiler_expr.v:1461) no need to capture variable "b" from global scope
+// Capturing a and b is unnecessary
 first_local :: fn[a,b]() fn()int {
                ~~'
 			pass_at: 93
