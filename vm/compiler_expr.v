@@ -1127,7 +1127,8 @@ fn (mut c Compiler) emit_call_result_member(fn_type types.FnType, fn_ident strin
 		return
 	}
 
-	resolved := mfacts.resolve_type(ret_type, key)
+	// `(f() or { ... }).<ident>` (access value of option/result)
+	resolved := mfacts.resolve_type(ret_type.unwrap_option_result(), key)
 	// TODO: use `match` instead of `if` here?
 	if resolved is types.Struct || resolved is types.Union {
 		has_field := if resolved is types.Struct {
