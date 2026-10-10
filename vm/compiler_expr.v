@@ -975,6 +975,12 @@ or how much can be done at run time...')
 				c.emit_enum_value(enum_type, enum_value)
 				return
 			}
+			if sig := c.c_callback_sig(expr) {
+				c.expr(expr.expr)
+				index := c.fun.chunk.add_constant(c.memory().string_value(sig))
+				c.emit_op_u32(.c_callback, u32(index))
+				return
+			}
 			c.expr(expr.expr)
 			target := expr.type.unwrap_alias()
 			if target.is_ref() {
@@ -1886,5 +1892,50 @@ fn (mut c Compiler) const_enum_cast_value(expr ast.CastExpr) ?(types.Enum, i64) 
 			return enum_type, field.value
 		}
 	}
+	return none
+}
+
+// c_callback_sig returns the C signature of a W fn cast to a pointer (a C callback), or `none`.
+// See also `bc.c_callback_ptr`
+fn (mut c Compiler) c_callback_sig(expr ast.CastExpr) ?string {
+	if !expr.type.unwrap_alias().is_ref() {
+		return none
+	}
+	inner := c.ast.expr(expr.expr)
+	if inner !is ast.IdentExpr {
+		return none
+	}
+	ident := inner as ast.IdentExpr
+	ft := c.infer.infer_type_from_expr(c.ast, ScopeKey.from_id(ident.scope_id), inner) or {
+		return none
+	}
+	if ft !is types.FnType {
+		return none
+	}
+	fn_type := ft as types.FnType
+	mut sig := []u8{cap: fn_type.params.len + 1}
+	sig << if rt := fn_type.return_type {
+		c.c_callback_sig_byte(rt, ident) or { return none }
+	} else {
+		u8(w.Type.void)
+	}
+	for p in fn_type.params {
+		sig << c.c_callback_sig_byte(p.type, ident) or { return none }
+	}
+	return sig.bytestr()
+}
+
+// c_callback_sig_byte returns the `c_callback` signature of `t`.
+fn (mut c Compiler) c_callback_sig_byte(t types.Type, ident ast.IdentExpr) ?u8 {
+	rt := resolve_type_ref(c.facts(), t, ident.scope_id).unwrap_alias()
+	if rt.is_ref() {
+		return bc.c_callback_ptr
+	}
+	if rt is types.Primitive && rt.type in w.c_typed_primitives {
+		return u8(rt.type)
+	}
+	c.error('(${@FILE_LINE}) `${ident.value}` can not be a C callback, `${t.ident()}` is not a primitive or a reference',
+		pos: ident.pos
+	)
 	return none
 }

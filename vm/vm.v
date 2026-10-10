@@ -756,6 +756,18 @@ pub fn (mut v VM) execute() !Result {
 					v.stack_push(ffi_value)
 				}
 			}
+			.c_callback {
+				sig := v.memory().read_string(frame.read_constant().addr()).clone()
+				callee := v.stack_pop()
+				code := v.ffi.c_callback(v, callee, sig) or {
+					v.runtime_error('(${@FILE_LINE}) error making a C callback of ${callee.debug()}: ${err.msg()}')
+					return .runtime_error
+				}
+				$if debug_execution ? {
+					eprintln('${v.instruction_header(frame, instruction)} ${callee.debug()} -> C fn ${code}')
+				}
+				v.stack_push(bc.Value.pointer(u64(code), v.memory().ptr_type_id(.void)))
+			}
 			.read_ffi_var {
 				ffi_sym := v.read_ffi_sym(mut frame) or { return .runtime_error }
 				read := v.ffi.read_var(v.memory(), ffi_sym) or {
@@ -1448,7 +1460,7 @@ pub fn disassemble_instruction(chunk &bc.Chunk, offset int) int {
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${slot} ${direction} ${slot_string}')
 			// return offset + 1 + 1
 		}
-		.frame_addr, .global_addr, .field, .elem {
+		.frame_addr, .global_addr, .field, .elem, .c_callback {
 			value := chunk.read_u32_from(offset + 1)
 			eprintln('${offset:04} ${line_info} ${instruction_size} (${code:02}).${instruction}:${value}')
 		}

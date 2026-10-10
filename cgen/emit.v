@@ -485,6 +485,36 @@ fn (mut g Gen) emit_fn(fe ast.FnExpr) {
 	g.fns.writeln('}')
 }
 
+// c_callback returns the fn `key` as a `ptr_type` C callback.
+fn (mut g Gen) c_callback(key string, ptr_type string) string {
+	fe := g.find_fn(key) or { panic('(${@FILE_LINE}) unknown fn "${key}"') }
+	if fe.foreign != none {
+		return '(${ptr_type})(${g.unique_fn_c_name(key)})'
+	}
+	name := g.unique_fn_c_name(key)
+	tramp := '${c_callback_prefix}${name}'
+	saved_ctx := '${c_callback_prefix}ctx_${name}'
+	if !g.emitted[tramp] {
+		g.emitted[tramp] = true
+		ret := if rt := fe.return_type { g.c_type(rt) } else { c_ty_void }
+		mut params := []string{}
+		mut args := ['&${c_ctx_own_var}']
+		for i, _ in fe.params {
+			params << g.c_decl(g.effective_param_type(fe, i), '__a${i}')
+			args << '__a${i}'
+		}
+		pstr := if params.len == 0 { c_ty_void } else { params.join(', ') }
+		call := '${name}(${args.join(', ')});'
+		g.globals.writeln('static ${c_ty_context} ${saved_ctx};')
+		g.protos.writeln('static ${ret} ${tramp}(${pstr});')
+		g.fns.writeln('static ${ret} ${tramp}(${pstr}) {')
+		g.fns.writeln('\t${c_ty_context} ${c_ctx_own_var} = ${saved_ctx};')
+		g.fns.writeln(if ret == c_ty_void { '\t${call}' } else { '\treturn ${call}' })
+		g.fns.writeln('}')
+	}
+	return '(${saved_ctx} = *${c_ctx_var}, (${ptr_type})${tramp})'
+}
+
 // TODO: this hackery should not be necessary. `arguments` and calls to it should be pure W...
 // emit_runtime_arguments emits a C version of `arguments(a)`.
 // Building a `[]string` from `argc`/`argv` captured in the generated `main`.

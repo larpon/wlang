@@ -39,7 +39,7 @@ fn (mut g Gen) gen_expr(id ast.ExprId) string {
 			g.gen_assign_expr(e)
 		}
 		ast.CastExpr {
-			'(${g.c_type(e.type)})(${g.gen_expr(e.expr)})'
+			g.gen_cast(e)
 		}
 		ast.CallExpr {
 			g.gen_call(e)
@@ -69,6 +69,20 @@ fn (mut g Gen) gen_expr(id ast.ExprId) string {
 			'/* TODO expr: ${e.type_name()} */ 0'
 		}
 	}
+}
+
+// gen_cast emits a cast.
+fn (mut g Gen) gen_cast(e ast.CastExpr) string {
+	ct := g.c_type(e.type)
+	inner := g.a.expr(e.expr)
+	if inner is ast.IdentExpr && g.unalias_type(g.resolve_type(e.type)).is_ref() {
+		if key := g.resolve_fn_key(inner.value, inner.scope_id) {
+			if inner.value !in g.local_types {
+				return g.c_callback(key, ct)
+			}
+		}
+	}
+	return '(${ct})(${g.gen_expr(e.expr)})'
 }
 
 // gen_assign_expr emits an assignment.

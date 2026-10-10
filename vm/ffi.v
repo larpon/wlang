@@ -75,8 +75,21 @@ mut:
 // c_ffi_max_args is the number of `&Prim` param slots per FFI call.
 const c_ffi_max_args = 16
 
+// CCallback represents a libffi closure calling a W closure `callee` (see `FFI.c_callback`).
+struct CCallback {
+mut:
+	vm      &VM = unsafe { nil }
+	callee  bc.Value
+	sig     string // `bc.OpCode.c_callback` signature
+	cif     ffi.Cif
+	atypes  []voidptr
+	closure voidptr // `ffi_closure_alloc` result
+	code    voidptr // address handed to C
+}
+
 pub struct FFI {
 mut:
+	callbacks         map[u64]&CCallback // closure address -> C callback
 	system_libs       map[string]FFIDynLib
 	user_libs         map[string]FFIDynLib
 	struct_type_cache map[string]FFIStructTypeDesc
@@ -96,6 +109,10 @@ mut:
 }
 
 pub fn (mut f FFI) shutdown() ! {
+	for _, cb in f.callbacks {
+		ffi.closure_free(cb.closure)
+	}
+	f.callbacks.clear()
 	for _, mut ffi_dyn_lib in f.system_libs {
 		ffi_dyn_lib.loader.unregister()
 	}
@@ -690,4 +707,97 @@ fn (mut f FFI) intercept_libc_dl(m &Memory, ffi_fn bc.FFISymbol) ?bc.Value {
 	}
 	f.last_dl_error_read = true
 	return bc.Value.pointer(u64(f.last_dl_error.str), memory.u8_ptr_type_id())
+}
+
+// c_callback_ffi_type returns the libffi type of `c_callback` signature `b`.
+fn c_callback_ffi_type(b u8) !&ffi.Type {
+	if b == bc.c_callback_ptr {
+		return ffi.type_pointer_ref
+	}
+	t := unsafe { w.Type(b) }
+	if t == .void {
+		return ffi.type_void_ref
+	}
+	return primitive_ffi_type_ref(types.Primitive{ type: t })!
+}
+
+// c_callback returns a C fn pointer calling the W closure `callee` with C signature `sig` on `vm`.
+// NOTE: C fn pointer is only valid as long as `vm` is.
+pub fn (mut f FFI) c_callback(vm &VM, callee bc.Value, sig string) !voidptr {
+	if callee.type != .closure {
+		return error('(${@FILE_LINE}) expected a closure, got ${callee.debug()}')
+	}
+	key := callee.addr()
+	if cb := f.callbacks[key] {
+		return cb.code
+	}
+	mut cb := &CCallback{
+		vm:     unsafe { vm }
+		callee: callee
+		sig:    sig
+		atypes: []voidptr{len: sig.len - 1, init: unsafe { nil }}
+	}
+	for i in 1 .. sig.len {
+		cb.atypes[i - 1] = voidptr(c_callback_ffi_type(sig[i])!)
+	}
+	rtype := c_callback_ffi_type(sig[0])!
+	if ffi.prep_cif(&cb.cif, ffi.c_default_abi, u32(cb.atypes.len), rtype, cb.atypes.data) != .ok {
+		return error('(${@FILE_LINE}) preparing the C callback interface failed')
+	}
+	cb.closure = ffi.closure_alloc(sizeof(ffi.Closure), &cb.code)
+	if isnil(cb.closure) {
+		return error('(${@FILE_LINE}) allocating a C callback failed')
+	}
+	if ffi.prep_closure_loc(unsafe { &ffi.Closure(cb.closure) }, &cb.cif, voidptr(c_callback_handler),
+		cb, cb.code) != .ok {
+		ffi.closure_free(cb.closure)
+		return error('(${@FILE_LINE}) preparing the C callback failed')
+	}
+	f.callbacks[key] = cb
+	return cb.code
+}
+
+// c_callback_handler runs W closure in `CCallback` `user_data` (on the VM is was created for).
+// Technically it is then called by C via libffi.
+fn c_callback_handler(cif &ffi.Cif, ret voidptr, args &voidptr, user_data voidptr) {
+	cb := unsafe { &CCallback(user_data) }
+	mut v := cb.vm
+	memory := v.memory()
+	v.stack_push(cb.callee)
+	for i in 1 .. cb.sig.len {
+		arg := unsafe { args[i - 1] }
+		value := if cb.sig[i] == bc.c_callback_ptr {
+			bc.Value.pointer(unsafe { *(&u64(arg)) }, memory.ptr_type_id(.void))
+		} else {
+			bc.read_native_primitive(arg, unsafe { w.Type(cb.sig[i]) })
+		}
+		v.stack_push(value)
+	}
+	res := v.call_value(cb.callee, cb.sig.len - 1, 0) or {
+		v.runtime_error('(${@FILE_LINE}) error calling C callback: ${err.msg()}')
+		Result.runtime_error
+	}
+	result := v.stack_pop()
+	if res == .runtime_error {
+		for e in v.errors {
+			eprintln(e.text)
+		}
+		exit(1)
+	}
+	if cb.sig[0] == bc.c_callback_ptr {
+		unsafe {
+			*(&u64(ret)) = result.addr()
+		}
+		return
+	}
+	t := unsafe { w.Type(cb.sig[0]) }
+	unsafe {
+		match t {
+			.void {}
+			.f32, .f64 { bc.write_native_primitive(ret, t, result) }
+			.i8, .i16, .i32, .int, .i64, .isize { *(&i64(ret)) = bc.numeric_to_i64(result) }
+			.bool { *(&u64(ret)) = if result.as_bool() { u64(1) } else { u64(0) } }
+			else { *(&u64(ret)) = bc.numeric_to_u64(result) }
+		}
+	}
 }

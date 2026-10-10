@@ -1565,6 +1565,24 @@ stdout :&void: $foreign libc '__stdoutp'   // explicit symbol
 errno  :int: $foreign libc fn '__errno_location' // value via an accessor fn
 ```
 
+### Passing W functions as C callbacks
+
+For now W functions can be cast via `&void(w_fn_name)` (C function pointer) that C code can then call:
+
+```w
+fn on_signal(sig int) { last_signal = sig }
+fn compare(a &int, b &int) int { return *a - *b }
+
+c_signal(15, &void(on_signal))
+c_qsort(&xs[0], 5, $sizeof(int), &void(compare))
+```
+
+C callbacks will run with *a copy* of the `context` at the time of casting.
+Parameters and return values must be primitives or references.
+
+On the W software VM, the callback *calls back into the VM*, so make sure the C callbacks does not outlive
+the program/VM and only runs from the thread that started it (`raise` is fine, a signal from elsewhere is not).
+
 ### `$c <lib> { ... }` blocks
 
 C compiler and linker flags, plus raw C lines (`#include`, `#define` etc.), go in a `$c` block for

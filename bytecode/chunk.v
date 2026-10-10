@@ -74,7 +74,10 @@ pub enum OpCode as u8 {
 	copy        // operands: u16 type id. (dst addr, src addr) -> (), (value copy)
 	zero        // operands: u32 offset + u32 size. Zero all frame data
 	dup         // duplicate the top of the stack
+	c_callback  // operands: u32 constant index C signature (`c_callback_sig`). closure -> C fn pointer
 }
+
+pub const c_callback_ptr = u8(0xff)
 
 pub struct Chunk {
 pub mut:
@@ -179,7 +182,7 @@ pub fn Chunk.instruction_operands(op_code OpCode) int {
 		}
 		.loop, .loop_end, .code_end, .jump, .jump_if_false, .jump_if_true, .jump_if_no_opt_res,
 		.constant, .read_ffi_var, .write_ffi_var, .frame_addr, .global_addr, .field, .elem,
-		.context_push, .context_pop {
+		.context_push, .context_pop, .c_callback {
 			4
 		}
 		.call, .closure {
