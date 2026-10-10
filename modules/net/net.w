@@ -488,6 +488,10 @@ pub fn parse_endpoint(text string, default_port u16, a mem.Allocator) !Addr {
 	}
 	host :: text.substr(0, colon, alloc)
 	port_text :: text.substr(colon + 1, int(text.len), alloc)
+	defer {
+		alloc.free(host.str)
+		alloc.free(port_text.str)
+	}
 	if port_text == '' {
 		return resolve(host, default_port, alloc)!
 	}
