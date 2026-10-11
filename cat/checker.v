@@ -1537,6 +1537,18 @@ fn (mut c Cat) check_same_named_type(mut code_ast ast.AST, actual types.Type, ex
 	}
 }
 
+// source_type_ident returns the ident of `tid` as written in source code.
+fn (c &Cat) source_type_ident(t types.Type) string {
+	refs := '&'.repeat(t.refs())
+	base := t.with_refs(0)
+	inst := c.poly_instances[base.ident()] or { return refs + base.ident() }
+	args := inst.args.map(c.source_type_ident(it))
+	if c.is_chan_type(base) && args.len == 1 {
+		return refs + 'chan ${args[0]}'
+	}
+	return refs + '${inst.template_ident}.<${args.join(', ')}>'
+}
+
 // check_decl_hint_type checks `x :<type>: <expr>`.
 fn (mut c Cat) check_decl_hint_type(mut code_ast ast.AST, stmt ast.DeclStmt) {
 	if stmt.value == ast.c_nothing || stmt.type_hint.is_unknown() || stmt.foreign != none {
@@ -1549,10 +1561,24 @@ fn (mut c Cat) check_decl_hint_type(mut code_ast ast.AST, stmt ast.DeclStmt) {
 		c.check_same_named_type(mut code_ast, actual, expected, decl_key, code_ast.expr(stmt.value).pos_bug())
 		return
 	}
-	hint := scalar_conversion_hint(actual, expected) or { return }
-	c.error_type(mut code_ast, 'cannot use a value of type `${actual.ident()}` to declare `${stmt.ident}` of type `${expected.ident()}`, ${hint}',
-		pos: code_ast.expr(stmt.value).pos_bug()
-	)
+	if hint := scalar_conversion_hint(actual, expected) {
+		c.error_type(mut code_ast, 'cannot use a value of type `${actual.ident()}` to declare `${stmt.ident}` of type `${expected.ident()}`, ${hint}',
+			pos: code_ast.expr(stmt.value).pos_bug()
+		)
+		return
+	}
+	// `a :Foo= Bar{}`
+	act := c.map_concrete(actual, decl_key)
+	exp := c.map_concrete(expected, decl_key)
+	if (act is types.Struct || act is types.Union) && (exp is types.Struct || exp is types.Union) {
+		act_fqi := act.fqi() or { return }
+		exp_fqi := exp.fqi() or { return }
+		if act_fqi != exp_fqi || act.refs() != exp.refs() {
+			c.error_type(mut code_ast, 'cannot use a value of type `${c.source_type_ident(act)}` to declare `${stmt.ident}` of type `${c.source_type_ident(exp)}`',
+				pos: code_ast.expr(stmt.value).pos_bug()
+			)
+		}
+	}
 }
 
 // check_assign_types checks that the right side of an assignment fit the target's type.

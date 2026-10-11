@@ -1,0 +1,4 @@
+error_decl_hint_poly_instance_mismatch.w:4:17: error: cannot use a value of type `Abcd.<f64>` to declare `b` of type `Abcd.<int>`
+fn main() {
+  b :Abcd.<int>= Abcd.<f64>{}
+                 ~~~~

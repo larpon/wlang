@@ -1,0 +1,4 @@
+error_decl_hint_struct_mismatch.w:6:10: error: cannot use a value of type `Bar` to declare `a` of type `Foo`
+fn main() {
+  a :Foo= Bar{}
+          ~~~

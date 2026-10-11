@@ -1,0 +1,4 @@
+error_decl_hint_chan_mismatch.w:2:15: error: cannot use a value of type `chan f64` to declare `c` of type `chan int`
+fn main() {
+  c :chan int= chan f64{}
+               ~~~~
