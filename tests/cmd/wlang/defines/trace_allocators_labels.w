@@ -1,5 +1,5 @@
 // Run with `-d trace_allocators` (see `cmd_wlang_defines_test.v`).
-// TODO: make W wtest: like directive like V has someday??
+// TODO: run as a `_test.w` with `$test { w_flags: ... }`?
 $import mem
 
 fn pool_proc(ud &void, mode mem.AllocatorMode, size u64, ptr &void) &void {

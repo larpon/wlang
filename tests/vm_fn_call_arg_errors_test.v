@@ -6,7 +6,7 @@ const m = &vm.Memory{}
 // TODO: make sure the following are fixed/attended:
 // `fn () { <body> }` <- this is an *unused* anonymous function, never assigned to a var, never called ...
 // no_arg :: fn a() { <body> } <- this is invalid: `a` should not be it's ident, `no_arg` is it's ident.
-// 'early_exit :: fn() int { return 99; return 100; }; early_exit()': m.make_value(99) // <- this errors incorrectly due to some type confusion, it is invald to return twice
+// 'early_exit :: fn() int { return 99; return 100; }; early_exit()': m.make_value(99) // <- the unreachable 2nd `return` is not an error yet
 
 fn test_last_error_of_function_with_mixed_arguments() {
 	code_and_result := {

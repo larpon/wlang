@@ -1,4 +1,4 @@
-// TODO: vtest retry: 3
+// TODO: retry: 3 (like `$test { retry: 3 }`, `tests/c/c_test.v` has no retries)
 $import async.sync
 $import time
 

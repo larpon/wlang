@@ -1,4 +1,4 @@
-// TODO: also list/check `Readline.methods` via `$for` missing in W reflection fields
+// TODO: also list/check `Readline.methods` via `$for`, `$typeof(readline.Readline)` of a type in another module does not infer yet
 $import readline
 
 fn test_struct_readline() {

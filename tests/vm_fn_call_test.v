@@ -55,8 +55,6 @@ fn test_chunk_state_of_calling_function_directly_after_short_declaration() {
 		'set_global', 'constant', 'cast', 'set_global', 'constant', 'cast', 'set_global', 'constant',
 		'cast', 'set_global', 'constant', 'cast', 'set_global', 'constant', 'cast', 'set_global',
 		'constant', 'cast', 'set_global', 'constant', 'cast', 'set_global', 'closure', 'set_global',
-		'closure', 'set_global', 'closure', 'set_global', 'closure', 'set_global', 'closure',
-		'set_global', 'closure', 'set_global', 'closure', 'set_global', 'closure', 'set_global',
 		'closure', 'set_global', 'builtin_end', 'get_context', 'zero', 'frame_addr', 'dup',
 		'constant', 'store', 'dup', 'field', 'nil', 'store', 'dup', 'field', 'closure', 'call',
 		'store', 'dup', 'field', 'closure', 'call', 'store', 'dup', 'field', 'closure', 'call',

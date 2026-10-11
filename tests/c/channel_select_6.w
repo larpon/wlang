@@ -1,4 +1,4 @@
-// TODO: vtest retry: 5
+// TODO: retry: 5 (like `$test { retry: 5 }`, `tests/c/c_test.v` has no retries)
 
 // This test case runs concurrent 3 instances of `do_select` that
 // communicate with 6 other threads doing send and receive operations.
