@@ -1,0 +1,4 @@
+error_decl_hint_int_to_struct.w:4:10: error: cannot use a value of type `int` to declare `b` of type `Foo`
+fn main() {
+  b :Foo= 1
+          ~

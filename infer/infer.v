@@ -343,9 +343,7 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 					if v := var_opt {
 						recv_type := c.resolve_type(v.type, key)
 						if recv_type is types.FixedArray || recv_type is types.Array {
-							if mid := c.facts.scope_id_of_user_array_method(key, c.concrete_container_ident(recv_type,
-								key), callee.ident)
-							{
+							if mid := c.array_method_scope_id(recv_type, key, callee.ident) {
 								mid_key := ScopeKey.from_id(mid.all_before_last('.'))
 								mt_opt, _ := c.facts.find_type(callee.ident, mid_key,
 									var_refs: false
@@ -838,9 +836,7 @@ pub fn (c &Infer) resolve_method_fn_type(code_ast &ast.AST, scope_id string, cal
 	}
 	resolved := c.resolve_type(receiver_type.default_type(), key)
 	if resolved is types.Array || resolved is types.FixedArray {
-		if mid := c.facts.scope_id_of_user_array_method(key, c.concrete_container_ident(resolved,
-			key), callee.ident)
-		{
+		if mid := c.array_method_scope_id(resolved, key, callee.ident) {
 			ms_key := ScopeKey.from_id(mid.all_before_last('.'))
 			found, _ := c.facts.find_type(callee.ident, ms_key, var_refs: false)
 			if t_opt := found {
@@ -1005,6 +1001,29 @@ pub fn (c &Infer) map_concrete(t types.Type, key ScopeKey) types.Type {
 		}
 	}
 	return rt
+}
+
+// array_method_scope_id returns the scope id of user/generated method `method` of array `resolved` (`[]T`/`[N]T`).
+pub fn (c &Infer) array_method_scope_id(resolved types.Type, key ScopeKey, method string) ?string {
+	arr_ident := c.concrete_container_ident(resolved, key)
+	elem := match resolved {
+		types.Array { c.map_concrete(resolved.value_type, key) }
+		types.FixedArray { c.map_concrete(resolved.value_type, key) }
+		else { types.c_type_unknown }
+	}
+	elem_scope_id := match elem {
+		types.Struct, types.Union, types.Enum { elem.scope_id }
+		else { '' }
+	}
+	if elem_scope_id != '' {
+		candidate := '${elem_scope_id}.${arr_ident}'
+		if scope := c.facts.scopes[candidate] {
+			if scope.find(method) != none {
+				return '${candidate}.${method}'
+			}
+		}
+	}
+	return c.facts.scope_id_of_user_array_method(key, arr_ident, method)
 }
 
 // concrete_container_ident returns `resolved`'s `.ident()`.

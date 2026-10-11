@@ -1,0 +1,4 @@
+error_decl_hint_string_to_int.w:2:10: error: cannot use a value of type `string` to declare `a` of type `int`
+fn main() {
+  a :int= 'x'
+          ~~~

@@ -1578,7 +1578,22 @@ fn (mut c Cat) check_decl_hint_type(mut code_ast ast.AST, stmt ast.DeclStmt) {
 				pos: code_ast.expr(stmt.value).pos_bug()
 			)
 		}
+		return
 	}
+	// `a :int= 'x'`, `b :Foo= 1`
+	if actual.is_untyped() && (exp is types.Primitive || exp is types.Rune) {
+		return
+	}
+	if !act.is_value_type(containers: false) || !exp.is_value_type(containers: false)
+		|| act.is_ref() || exp.is_ref() || act.can_be_assigned_to(exp)
+		|| act.can_be_promoted_to(exp) {
+		return
+	}
+	mut msg := 'cannot use a value of type `${c.source_type_ident(act)}` to declare `${stmt.ident}` of type `${c.source_type_ident(exp)}`'
+	if hint := c.string_conversion_hint(act, exp, decl_key) {
+		msg += ', ${hint}'
+	}
+	c.error_type(mut code_ast, msg, pos: code_ast.expr(stmt.value).pos_bug())
 }
 
 // check_assign_types checks that the right side of an assignment fit the target's type.

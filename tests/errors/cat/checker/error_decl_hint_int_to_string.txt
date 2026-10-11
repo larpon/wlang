@@ -1,0 +1,4 @@
+error_decl_hint_int_to_string.w:3:13: error: cannot use a value of type `int` to declare `s` of type `string`, use `.str()` for a string conversion
+  n := 5
+  s :string= n
+             ~

@@ -1,0 +1,4 @@
+error_decl_hint_string_to_rune.w:2:11: error: cannot use a value of type `string` to declare `c` of type `rune`
+fn main() {
+  c :rune= 'x'
+           ~~~

@@ -785,9 +785,7 @@ fn (mut c Cat) classify_member_access(mut code_ast ast.AST, id ast.ExprId, expr 
 		}
 		types.Array, types.FixedArray {
 			// generated (or user space) `[]T` method like `str()`
-			if method_scope_id := c.facts.scope_id_of_user_array_method(key, c.concrete_container_ident(resolved,
-				key), expr.ident)
-			{
+			if method_scope_id := c.array_method_scope_id(resolved, key, expr.ident) {
 				c.record_container_method(code_ast.scope_id, id, expr, method_scope_id)
 				return
 			}
@@ -1177,9 +1175,7 @@ fn (mut c Cat) record_call_builtin(ast_scope_id string, id ast.ExprId, parent_sc
 		}
 	}
 	if resolved is types.Array || resolved is types.FixedArray {
-		if method_scope_id := c.facts.scope_id_of_user_array_method(key, c.concrete_container_ident(resolved,
-			key), callee_ident)
-		{
+		if method_scope_id := c.array_method_scope_id(resolved, key, callee_ident) {
 			c.facts.access_table.set_access(ast_scope_id, id, Access{
 				kind:            .fn_call
 				parent_scope_id: parent_scope_id

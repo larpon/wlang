@@ -69,11 +69,20 @@ pub fn (t Type) is_ref() bool {
 	return t.refs() > 0
 }
 
+@[params]
+pub struct ValueTypeConfig {
+pub:
+	containers bool = true // `false` = excludes (fixed-size) arrays and maps
+}
+
 // is_value_type returns `true` if `t` is a value.
-pub fn (t Type) is_value_type() bool {
+pub fn (t Type) is_value_type(config ValueTypeConfig) bool {
 	return match t {
-		Primitive, String, Rune, Array, FixedArray, Map, Struct, Union, Enum {
+		Primitive, String, Rune, Struct, Union, Enum {
 			true
+		}
+		Array, FixedArray, Map {
+			config.containers
 		}
 		else {
 			false
