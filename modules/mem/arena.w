@@ -237,40 +237,42 @@ fn __lazy_arena_free_chain(ar &Arena) {
 fn __lazy_arena_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &void {
 	ar := &Arena(user_data)
 	__lazy_arena_ensure(ar)
-	// TODO: use `match` ...
-	if mode == AllocatorMode.alloc {
-		p :: __arena_alloc(ar, size)
-		if p == nil {
-			__lazy_arena_grow(ar, size)
-			return __arena_alloc(ar, size)
-		}
-		return p
-	}
-	if mode == AllocatorMode.resize {
-		p :: __arena_resize(ar, ptr, size)
-		if p != nil {
+	match mode {
+		.alloc {
+			p :: __arena_alloc(ar, size)
+			if p == nil {
+				__lazy_arena_grow(ar, size)
+				return __arena_alloc(ar, size)
+			}
 			return p
 		}
-		old_size := u64(0)
-		if ptr != nil && ptr == ar.last_ptr {
-			old_size = ar.offset - ar.last_off
+		.resize {
+			p :: __arena_resize(ar, ptr, size)
+			if p != nil {
+				return p
+			}
+			old_size := u64(0)
+			if ptr != nil && ptr == ar.last_ptr {
+				old_size = ar.offset - ar.last_off
+			}
+			__lazy_arena_grow(ar, size)
+			np :: __arena_alloc(ar, size)
+			if old_size > 0 {
+				ncopy := if old_size < size { old_size } else { size }
+				memcpy(np, ptr, isize(ncopy))
+			}
+			return np
 		}
-		__lazy_arena_grow(ar, size)
-		np :: __arena_alloc(ar, size)
-		if old_size > 0 {
-			ncopy := if old_size < size { old_size } else { size }
-			memcpy(np, ptr, isize(ncopy))
+		.reset {
+			__lazy_arena_free_chain(ar)
+			ar.offset = c_arena_alignment
+			ar.last_off = c_arena_alignment
+			ar.last_ptr = nil
 		}
-		return np
+		.free {
+			// a no-op, reclaim the whole arena via `reset`
+		}
 	}
-	if mode == AllocatorMode.reset {
-		__lazy_arena_free_chain(ar)
-		ar.offset = c_arena_alignment
-		ar.last_off = c_arena_alignment
-		ar.last_ptr = nil
-		return nil
-	}
-	// .free is a no-op; reclaim the whole arena via `reset`.
 	return nil
 }
 

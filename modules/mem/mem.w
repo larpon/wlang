@@ -93,7 +93,7 @@ pub enum AllocatorMode {
 	alloc
 	free
 	resize
-	reset // TODO: for arena rewind, it it feasible? Take `free == nil` to do the same?
+	reset // TODO: take `free == nil` to do the same?
 }
 
 // AllocatorFn is the callback signature for a `context.@allocator`.
