@@ -481,7 +481,7 @@ fn (mut c Cat) bake_poly_type(mut code_ast ast.AST, fqi string, raw_args []types
 		if c.comptime_stack.len > 0 {
 			// TODO: module finalize runs on the module's *private* facts.
 			// instances baked into another module's AST here is lost on merge.
-			// See also `bake_call_sites`.
+			// See also `bake_call_site`.
 			// Undo the cache entry and let the program level bake it *sigh* what a fucking mess.
 			mut undo_agg := c.poly_types[fqi] or {
 				return error('unknown polymorphic type "${fqi}"')

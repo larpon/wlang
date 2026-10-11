@@ -149,6 +149,10 @@ fn (mut c Cat) bind_if_unwrap(mut code_ast ast.AST, if_expr ast.IfExpr) {
 }
 
 fn (mut c Cat) rewrite_option_result_returns(mut code_ast ast.AST) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')} (${code_ast.type} "${code_ast.scope_id}")') }
+	}
 	total := code_ast.exprs.len
 	for i := 1; i < total; i++ {
 		expr := code_ast.exprs[i]

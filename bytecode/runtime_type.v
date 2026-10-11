@@ -93,7 +93,7 @@ pub fn (rtt &RtTypeTable) get(id u16) &RtType {
 }
 
 // find_by_ident returns the id of `ident`'s' declared type, or `none`.
-// TODO: fix this. This should not be necessary - it is only for a few places that have a name and no `types.Type` (`spawn`, `context`)...
+// TODO: fix this. This should not be necessary - it is only for `context`, which has a name and no `types.Type`...
 pub fn (rtt &RtTypeTable) find_by_ident(ident string) ?u16 {
 	for i, rt in rtt.types {
 		if rt.ident == ident {

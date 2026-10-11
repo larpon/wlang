@@ -2245,8 +2245,7 @@ fn (mut c Cat) rewrite_ast_passes(mut code_ast ast.AST) {
 	defer {
 		c.rewrite.in_passes = saved_in_passes
 	}
-	// OPTIMIZE: it must be possible to join some of these passes so only one loop is needed...
-	// TODO: do `$if time_cat ? || time_all ? ` for each of these to time them...
+	// OPTIMIZE: it must be possible to join some of these passes so only one loop is needed?...
 	c.rewrite_index_or_exprs(mut code_ast)
 	c.rewrite_in_array_exprs(mut code_ast)
 	c.rewrite_enum_value_exprs(mut code_ast)
@@ -2629,6 +2628,10 @@ fn (mut c Cat) make_context_init_stmt(mut code_ast ast.AST, scope_id string) ast
 // rewrite_heap_init_allocators rewrites array and map inits in fields of `&T{..., @allocator: a}` init.
 // So inits allocate via `a` (`[1, 2]` in `&T{items: [1, 2], @allocator: a}`).
 fn (mut c Cat) rewrite_heap_init_allocators(mut code_ast ast.AST) {
+	$if time_cat ? || time_all ? {
+		mut sw := time.new_stopwatch()
+		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')} (${code_ast.type} "${code_ast.scope_id}")') }
+	}
 	for i := 1; i < code_ast.exprs.len; i++ {
 		expr := code_ast.exprs[i]
 		if expr is ast.UnionOrStructInitExpr {

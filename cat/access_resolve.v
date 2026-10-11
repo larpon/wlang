@@ -56,14 +56,6 @@ pub fn (mut c Cat) resolve_access(mut code_ast ast.AST) {
 			ast.IdentExpr {
 				c.record_ref_ident(code_ast.scope_id, id, expr)
 			}
-			ast.InfixExpr {
-				if expr.operator.lexeme == '+' {
-					// String concatenation calls `str()` on a != string (e.g. `10.str()`).
-					scope_id := c.expr_scope_id(code_ast, id) or { code_ast.scope_id }
-					c.record_concat_str(code_ast, scope_id, expr.left)
-					c.record_concat_str(code_ast, scope_id, expr.right)
-				}
-			}
 			else {}
 		}
 	}
@@ -82,54 +74,6 @@ fn (c &Cat) expr_scope_id(code_ast &ast.AST, id ast.ExprId) ?string {
 		ast.IndexExpr { c.expr_scope_id(code_ast, e.left)? }
 		else { none }
 	}
-}
-
-// TODO: remove when string concat 'mon' + 'key' is disallowed
-fn (mut c Cat) record_concat_str(code_ast &ast.AST, scope_id string, operand_id ast.ExprId) {
-	if operand_id == ast.c_nothing {
-		return
-	}
-	key := ScopeKey.from_id(scope_id)
-	operand := code_ast.expr(operand_id)
-	otype := c.infer_type_from_expr(code_ast, key, operand) or { return }
-	resolved := c.facts.resolve_type(otype, key)
-	if resolved.unwrap_alias().default_type() is types.String {
-		return
-	}
-	target := c.str_method_target(resolved, key) or { return }
-	c.facts.access_table.add_synthetic(code_ast.scope_id, Access{
-		kind:            .fn_call
-		parent_scope_id: scope_id
-		target_scope_id: target
-		contrib:         Usage{
-			rt_calls: 1
-		}
-	})
-}
-
-fn (mut c Cat) str_method_target(resolved types.Type, key ScopeKey) ?string {
-	base := resolved.with_refs(0)
-	if resolved is types.Primitive {
-		// Untyped literals (`untyped_float`, `untyped_int`, ...)
-		concrete_ident := match resolved.type {
-			.untyped_int { w.c_builtin_int_ident }
-			.untyped_float { w.c_builtin_f64_ident }
-			.untyped_bool { w.c_builtin_bool_ident }
-			.untyped_rune { w.c_builtin_rune_ident }
-			else { resolved.ident() }
-		}
-		return c.verify_str_method('${w.c_global_ident}.${concrete_ident}')
-	}
-	if resolved.is_ref() && (base is types.Primitive || base is types.Void) {
-		return c.verify_str_method('${w.c_global_ident}.${resolved.method_receiver_ident()}')
-	}
-
-	if base is types.Array || base is types.FixedArray {
-		return c.facts.scope_id_of_user_array_method(key, c.concrete_container_ident(resolved,
-			key), w.c_str_method)
-	}
-	type_scope_id := c.facts.scope_id_of(resolved, key) or { return none }
-	return c.verify_str_method(type_scope_id)
 }
 
 fn (mut c Cat) verify_str_method(type_scope_id string) ?string {
