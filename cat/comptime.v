@@ -158,6 +158,7 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 							c.comptime_if_error(mut code_ast, stmt.pos)
 							return
 						}
+						c.resolve_types_in(mut code_ast, body_ids, ScopeKey.from_id(code_ast.scope_id))!
 						for j, bid in body_ids {
 							work.insert(idx + j, bid)
 						}
