@@ -270,8 +270,6 @@ fn toom3_multiply_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
 
 	result := (((pinf.left_shift(s).plus(t2)).left_shift(s).plus(t1)).left_shift(s).plus(tm1)).left_shift(s).plus(p0)
 
-	// TODO: a new array assigned to the `storage` parameter does not reach the caller in the VM,
-	// digits are copied into it instead of V's `storage = result.digits.clone()`
 	storage.clear()
 	for d in result.digits {
 		storage << d

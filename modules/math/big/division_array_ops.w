@@ -48,10 +48,8 @@ fn knuth_divide_array_by_array(operand_a []u64, operand_b []u64, quotient []u64,
 		}
 	}
 
-	// TODO: W has no `array.trim()`, and a new array assigned to the `remainder` parameter does not reach
-	// caller in the VM, V's `remainder = []u64{len: n + 1}` zero fills it
 	if remainder.len >= (n + 1) {
-		remainder.len = n + 1
+		remainder.trim(n + 1)
 	} else {
 		remainder.clear()
 		for _ in 0..n + 1 {
