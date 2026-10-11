@@ -201,17 +201,19 @@ fn (p &Parser) prev_token_skip_comments() token.Token {
 pub fn (mut p Parser) comment() {
 	if p.mode == .fmt {
 		// Skip over, but collect, comments
-		mut t := p.tokens[p.index] or { token.eof() }
-		for t.kind == .comment || t.kind in p.ignore {
-			if t.kind == .comment {
+		for p.index >= 0 && p.index < p.tokens.len {
+			kind := p.tokens[p.index].kind
+			if kind == .comment {
+				t := p.tokens[p.index]
 				p.ast.comments << ast.Comment{
 					pos:      t.pos()
 					text:     t.lexeme
 					is_block: t.lexeme.starts_with('/*')
 				}
+			} else if kind !in p.ignore {
+				return
 			}
 			p.index++
-			t = p.tokens[p.index] or { token.eof() }
 		}
 	}
 }

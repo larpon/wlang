@@ -93,6 +93,16 @@ pub fn (l &Lexer) pos() w.Pos {
 	}
 }
 
+// lexeme_from returns a copy of the source from `pos` up to and including the current character.
+fn (l &Lexer) lexeme_from(pos w.Pos) string {
+	start := if pos.index < 0 { 0 } else { pos.index }
+	end := if l.index + 1 > l.buffer.len { l.buffer.len } else { l.index + 1 }
+	if end <= start {
+		return ''
+	}
+	return l.buffer[start..end].bytestr()
+}
+
 pub fn (l &Lexer) done() bool {
 	return l.index >= l.buffer.len
 }
@@ -519,61 +529,28 @@ pub fn (mut l Lexer) number() token.Token {
 }
 
 pub fn (mut l Lexer) identifier() token.Token {
-	// l.lexeme = ''
 	pos := l.pos()
 	ch_cur := l.cur()
 	if !is_alpha(ch_cur) {
 		l.error('(${@FILE_LINE}) unexpected start of identifier "${ch_cur.ascii_str()}"',
 			pos)
 	}
-	l.lexeme.write_u8(ch_cur)
-	mut ch_peek_1 := l.peek(1)
-	// TODO: de-dup these nearly identical code sections.
-	if !(is_alpha(ch_peek_1) || ch_peek_1.is_digit()) {
-		lexeme := l.lexeme.str()
-		// TODO: Optimize looking up keywords instead of using "from"...
-		keyword_or_ident := if l.prev.kind in [.dollar, .at]! {
-			// compile time is always `$<ident>`, even keywords
-			match lexeme {
-				'load' { l.stats.comptime_load_count++ }
-				'code' { l.stats.comptime_code_count++ }
-				'import' { l.stats.comptime_import_count++ }
-				'c', 'test' { l.in_c_directive = l.prev.kind == .dollar }
-				else {}
-			}
-			token.Kind.ident
-		} else {
-			token.keyword_kind(lexeme) or { token.Kind.ident }
-		}
-		return token.make(keyword_or_ident, lexeme, pos)
-		// return token.make(token.keyword_kind(lexeme) or { token.Kind.ident }, lexeme, pos)
+	for is_alpha(l.peek(1)) || l.peek(1).is_digit() {
+		l.next()
 	}
-	for !l.done() {
-		ch := l.next()
-		l.lexeme.write_u8(ch)
-		ch_peek_1 = l.peek(1)
-		if is_alpha(ch_peek_1) || ch_peek_1.is_digit() {
-			continue
+	lexeme := l.lexeme_from(pos)
+	if l.prev.kind in [.dollar, .at]! {
+		// compile time is always `$<ident>`, even keywords
+		match lexeme {
+			'load' { l.stats.comptime_load_count++ }
+			'code' { l.stats.comptime_code_count++ }
+			'import' { l.stats.comptime_import_count++ }
+			'c', 'test' { l.in_c_directive = l.prev.kind == .dollar }
+			else {}
 		}
-		lexeme := l.lexeme.str()
-		// TODO: Optimize looking up keywords instead of using "from"...
-		keyword_or_ident := if l.prev.kind in [.dollar, .at]! {
-			// compile time is always `$<ident>`, even keywords
-			match lexeme {
-				'load' { l.stats.comptime_load_count++ }
-				'code' { l.stats.comptime_code_count++ }
-				'import' { l.stats.comptime_import_count++ }
-				'c', 'test' { l.in_c_directive = l.prev.kind == .dollar }
-				else {}
-			}
-			token.Kind.ident
-		} else {
-			token.keyword_kind(lexeme) or { token.Kind.ident }
-		}
-		return token.make(keyword_or_ident, lexeme, pos)
+		return token.make(.ident, lexeme, pos)
 	}
-	l.error('(${@FILE_LINE}) unknown identifier "${l.lexeme.str()}"', pos)
-	return token.make(.error, '', l.pos())
+	return token.make(token.keyword_kind(lexeme) or { token.Kind.ident }, lexeme, pos)
 }
 
 // c_block "parse" the body of a `$c <lib> { ... }` block including the closing `}`.
@@ -614,16 +591,14 @@ pub fn (mut l Lexer) inline_comment() token.Token {
 		l.error('(${@FILE_LINE}) unexpected 2nd start of inline comment "${l.peek(1).ascii_str()}"',
 			pos)
 	}
-	l.lexeme.write_u8(ch_cur)
 	for !l.done() {
-		ch := l.next()
-		l.lexeme.write_u8(ch)
+		l.next()
 		// terminate before the next newline, or at end of input (which may be a comment)
 		if l.peek(1) == `\n` || l.index + 1 >= l.buffer.len {
-			return token.make(.comment, l.lexeme.str(), pos)
+			return token.make(.comment, l.lexeme_from(pos), pos)
 		}
 	}
-	l.error('(${@FILE_LINE}) unknown inline comment "${l.lexeme.str()}"', pos)
+	l.error('(${@FILE_LINE}) unknown inline comment "${l.lexeme_from(pos)}"', pos)
 	return token.make(.error, '', l.pos())
 }
 

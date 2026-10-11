@@ -33,6 +33,7 @@ mut:
 	comments          []Comment // collected from `AST.comments`
 	comment_idx       int       // cursor into `comments`
 	source            []u8      // raw source buffer
+	newlines          []int     // byte index of every `\n` in `source`
 	wfmt_spans        []WfmtSpan
 	wfmt_until_index  int // byte index
 	last_emitted_line int // source line num
@@ -220,15 +221,29 @@ fn (f &Fmt) line_end(index int) int {
 	return i
 }
 
-fn (f &Fmt) line_at(index int) int {
-	mut line := 1
-	end := if index > f.source.len { f.source.len } else { index }
-	for i in 0 .. end {
-		if f.source[i] == `\n` {
-			line++
+fn (mut f Fmt) build_newline_cache() {
+	f.newlines.clear()
+	for i, c in f.source {
+		if c == `\n` {
+			f.newlines << i
 		}
 	}
-	return line
+}
+
+// line_at returns the source line number of byte `index`.
+fn (f &Fmt) line_at(index int) int {
+	// count the newlines before `index` by binary search
+	mut lo := 0
+	mut hi := f.newlines.len
+	for lo < hi {
+		mid := (lo + hi) / 2
+		if f.newlines[mid] < index {
+			lo = mid + 1
+		} else {
+			hi = mid
+		}
+	}
+	return lo + 1
 }
 
 // is_fn_keyword_at returns `true` if the source at `index` is the `fn` keyword
@@ -819,6 +834,7 @@ pub fn (mut f Fmt) format(code_ast &AST, source []u8) string {
 	f.comments = code_ast.comments
 	f.comment_idx = 0
 	f.source = source
+	f.build_newline_cache()
 	f.build_wfmt_spans()
 	mut sb := strings.new_builder(source.len + 64)
 	defer { unsafe { sb.free() } }
