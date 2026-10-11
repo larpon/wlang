@@ -353,6 +353,30 @@ fn (mut dw DeferWalker) expand_return(mut code_ast ast.AST, stmt ast.ReturnStmt)
 		}
 	}
 
+	if stmt.expr != ast.c_nothing {
+		rexpr := code_ast.expr(stmt.expr)
+		if rexpr.is_error_call(code_ast) {
+			// evaluate `msg` in `return error(msg)` before defer
+			call := rexpr as ast.CallExpr
+			if call.args.len > 0 {
+				tmp_ident := '${c_defer_ret_prefix}${dw.cat.rewrite.defer_counter}'
+				dw.cat.rewrite.defer_counter++
+				mut scope := dw.cat.facts.scope(ScopeKey.from_id(dw.fn_scope_id))
+				scope.insert_var(tmp_ident, types.c_type_string) or {
+					panic('(${@FILE_LINE}) ${err.msg()}')
+				}
+				block_body << ast_decl_typed(mut code_ast, tmp_ident, call.args[0], types.c_type_string,
+					dw.fn_scope_id, stmt.pos)
+				mut args := call.args.clone()
+				args[0] = ast_ident(mut code_ast, tmp_ident, dw.fn_scope_id, stmt.pos)
+				code_ast.set_expr(stmt.expr, ast.CallExpr{
+					...call
+					args: args
+				})
+			}
+		}
+	}
+
 	dw.append_all_cleanups(mut code_ast, mut block_body, stmt.pos)
 
 	block_body << code_ast.make_stmt(ast.ReturnStmt{
