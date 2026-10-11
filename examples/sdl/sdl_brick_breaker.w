@@ -15,7 +15,9 @@
 //   S (cyan)   : Slow the ball(s) for a few seconds
 //   L (red)    : +1 life
 //   M (yellow) : Multiple balls
+$import math
 $import mem
+$import rand
 
 libsdl :: $library './libSDL3.so'
 libc :: $system_library 'libc'
@@ -119,21 +121,9 @@ fn free(ptr &void) $foreign libc
 
 // ---------------- libc + math helpers ----------------
 
-fn rand() int $foreign libc
-fn srand(seed u32) $foreign libc
-
-// TODO: add to W `math`
-fn iabs(x int) int {
-	if x < 0 {
-		return -x
-	}
-	return x
-}
-
-// TODO: add to W `rand`
 // frand returns a float in `[0.0, 1.0)`.
 fn frand() f32 {
-	return f32(iabs(rand()) % 100000) / 100000.0
+	return rand.f32()
 }
 
 // fsigned returns a float in `[-1.0, 1.0)`.
@@ -153,10 +143,9 @@ fn u8_clamp(x int) u8 {
 	return u8(v)
 }
 
-// TODO: use/add from W's `math`:
-pi :: f32(3.1415927)
-twopi :: f32(6.2831853)
-halfpi :: f32(1.5707963)
+pi :: f32(math.pi)
+twopi :: f32(math.two_pi)
+halfpi :: f32(math.half_pi)
 
 // sinf_approx returns a Taylor approximation of `sin(x)` for `x` in roughly `[-pi, pi]`.
 fn sinf_approx(x f32) f32 {
@@ -431,7 +420,7 @@ fn pup_color(kind int, channel int) u8 {
 }
 
 fn try_spawn_powerup(powerups []Powerup, x f32, y f32) {
-	if iabs(rand()) % 100 >= pup_drop_pct {
+	if rand.intn(100) or { 0 } >= pup_drop_pct {
 		return
 	}
 	for i := 0; i < powerups.len; i++ {
@@ -439,7 +428,7 @@ fn try_spawn_powerup(powerups []Powerup, x f32, y f32) {
 			powerups[i].active = true
 			powerups[i].x = x - pup_w * 0.5
 			powerups[i].y = y - pup_h * 0.5
-			powerups[i].kind = iabs(rand()) % pup_kinds
+			powerups[i].kind = rand.intn(pup_kinds) or { 0 }
 			return
 		}
 	}
@@ -1112,8 +1101,6 @@ fn main() {
 	SDL_ShowWindow(win)
 	SDL_SetRenderVSync(ren, 1)
 	SDL_SetRenderDrawBlendMode(ren, blend_alpha)
-
-	srand(u32(SDL_GetTicks()))
 
 	// Brick life state (1 = alive, 0 = destroyed)
 	alive := []int{}
