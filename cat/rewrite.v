@@ -2381,7 +2381,6 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 		}
 	}
 
-	// TODO: remove unused fn decls for scripts (!facts.code.has_fn_main)
 	if facts.code.has_fn_main {
 		// program mode (has `fn main()`)
 

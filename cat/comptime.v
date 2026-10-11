@@ -2836,7 +2836,6 @@ fn (mut c Cat) comptime_expr_sizeof(mut code_ast ast.AST, expr ast.CompTimeExpr)
 		'char' {
 			int(sizeof(char))
 		}
-		// TODO: '&void' { int(sizeof(voidptr)) }
 		else {
 			ti := c.typeinfo_from_ident(code_ast, type_name) or {
 				return error('`\$sizeof`: ${err.msg()}')
