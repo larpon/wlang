@@ -71,8 +71,7 @@ fn test_map_in_and_delete() {
 	a2 := #{1: 99}
 	assert !(a2[1] in m)
 	a3 := #{'x': 'y'}
-	m6 := #{'y': 1}
-	assert a3['x'] in m6
+	assert a3['x'] in #{'y': 1}
 }
 
 fn test_map_nested_containers() {
@@ -90,4 +89,18 @@ fn test_map_nested_containers() {
 	assert m0[1] == 10
 	m5 := aa[1]
 	assert m5[2] == 20
+}
+
+fn test_map_literal_right_operand_of_in() {
+	assert 'y' in #{'y': 1}
+	assert 'z' !in #{'y': 1}
+	assert !('z' in #{'y': 1})
+	assert 3 in #{1: 10, 3: 30}
+	a := #{'x': 'y'}
+	assert a['x'] in #{'y': 1, 'w': 2}
+	found := false
+	if 'w' in #{'w': true} {
+		found = true
+	}
+	assert found
 }

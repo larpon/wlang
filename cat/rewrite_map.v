@@ -590,10 +590,14 @@ fn (mut c Cat) normalize_map_index_base(mut code_ast ast.AST, mut stmts []ast.St
 	return new_idx
 }
 
-// extract_in_operand extracts right side of member/index `x in <right>` / `x !in <right>` into a temp local.
+// extract_in_operand extracts right side of map literal/member/index `x in <right>` / `x !in <right>` into a temp local.
 fn (mut c Cat) extract_in_operand(mut code_ast ast.AST, mut stmts []ast.StmtId, expr_id ast.ExprId, scope_id string) ast.InfixExpr {
 	infix := code_ast.expr(expr_id) as ast.InfixExpr
 	right := code_ast.expr(infix.right)
+	if right is ast.MapInitExpr {
+		stmts << c.extract_map_reads(mut code_ast, infix.right, scope_id)
+		return infix
+	}
 	if right !is ast.MemberExpr && right !is ast.IndexExpr {
 		return infix
 	}
