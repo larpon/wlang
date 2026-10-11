@@ -33,8 +33,7 @@ fn double(n i32) i32 {
 	return n + n
 }
 assert double(i32(21)) == i32(42)
-// TODO: allow for inferring literal to arg type, check with V and Go:
-// assert double(21) == i32(42)
+assert double(21) == i32(42)
 
 max_u32 :: u32(4294967295)
 assert max_u32 == u32(4294967295)

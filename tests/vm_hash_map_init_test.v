@@ -6,7 +6,6 @@ const m = &vm.Memory{}
 fn test_map_init_and_read() {
 	cases := {
 		// TODO: '{}': Should error
-		// TODO: '#{}': Should error
 		'mm := #{1: 2, 3: 4, 5: 6}; mm[3]':           m.make_value(4)
 		'mm := #{1: 2 + 3, 4: 5 * 6}; mm[4]':         m.make_value(30)
 		'mm := #{1: 2, 2: 3}; mm[2]':                 m.make_value(3)
@@ -15,6 +14,18 @@ fn test_map_init_and_read() {
 		// TODO: '{1 + 1: 2 * 2, 3 + 3: 4 * 4}' (brace map without `#`) correctly gives an error, but it is not checked anywhere??
 	}
 	asserts.expect_last_popped_value(cases)!
+}
+
+fn test_empty_map_literal_is_rejected() {
+	cases := {
+		'#{}': asserts.ErrorMatch{
+			error:   '<memory>:1:1: error: (expr.v:1967) initialization of empty maps are not allowed. Use #[<type>]<type>{} instead
+#{}
+~~~'
+			pass_at: 80
+		}
+	}
+	asserts.expect_errors(cases)!
 }
 
 fn test_map_write_overwrite_len() {

@@ -4,7 +4,7 @@ fn show(name string, n int) {
 
 fn twice(v $T) $T
 $modify {
-	return $typeof(T).kind == TypeInfoKind.primitive // TODO:format as .primitive ?
+	return $typeof(T).kind == .primitive
 } {
 	return v + v
 }

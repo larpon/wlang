@@ -11,9 +11,6 @@ fn test_last_popped_values_of_global_declared_idents() {
 		'one := 1; two := one + one; one + two': m.make_value(3)
 		'x :: 33; y :: 66; z := x + y; z':       m.make_value(99)
 		'x :: 3; y := 7; y = x; y':              m.make_value(3)
-		// TODO: verify that a correct error is given:
-		// 'x :: 3; y :: 7; y = x; y': <error: can not assign to const value "y". Use `:=` to declare a variable mutable>
-		// 'x = 33; y :: 66; z := x + y; z': <error: can not assign to undeclared variable. Use `:=` (mutable) or `::` (const) to declare a variable>
 	}
 	asserts.expect_last_popped_value(code_and_result_last_pop)!
 
@@ -21,6 +18,27 @@ fn test_last_popped_values_of_global_declared_idents() {
 		'x := 5 * 5; if x > 10 { y := x * 2; y }': m.make_value(50)
 	}
 	asserts.expect_last_popped_value(code_and_result_pop)!
+}
+
+fn test_assign_to_const_or_undeclared_global_is_rejected() {
+	cases := {
+		'x :: 3; y :: 7; y = x; y':       asserts.ErrorMatch{
+			error:   '<memory>:1:19: error: cannot assign to constant `y` (declared with `::`)
+x :: 3; y :: 7; y = x; y
+                  ~'
+			pass_at: 80
+		}
+		'x = 33; y :: 66; z := x + y; z': asserts.ErrorMatch{
+			error:   '<memory>:1:1: error: undefined identifier `x`
+x = 33; y :: 66; z := x + y; z
+~
+<memory>:1:23: error: undefined identifier `x`
+x = 33; y :: 66; z := x + y; z
+                      ~'
+			pass_at: 80
+		}
+	}
+	asserts.expect_errors(cases)!
 }
 
 fn test_chunk_state_of_two_mutable_global_idents() {

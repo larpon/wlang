@@ -30,21 +30,6 @@ minus_two :: fn() int {
 }
 minus_one() + minus_two()'
 
-	// TODO: this should result in an error:
-	// program_3 := 'global_seed :: 50
-	// minus_one :: fn() int {
-	//   num := 0
-	//   global_seed = 0 // <- this is not giving an error
-	//   { num = num + 1 }
-	//   return global_seed - num
-	// }
-	// minus_two :: fn() int {
-	//   num := 1
-	//   { num = num + 1 }
-	//   return global_seed - num
-	// }
-	// minus_one() + minus_two()'
-
 	program_4 := 'one_and_two :: fn() int { one := 1; two := 2; return one + two }; one_and_two();'
 
 	program_5 := 'one_and_two :: fn() int { one := 1; two := 2; return one + two };
@@ -57,7 +42,6 @@ first_foobar() + second_foobar()'
 	code_and_result := {
 		program_1:                                     m.make_value(97)
 		program_2:                                     m.make_value(97)
-		// program_3: m.make_value(97)
 		// TODO: this is shadowing the function itself: 'one :: fn() int { one := 1; return one }; one()': m.make_value(1)
 		// TODO: this is shadowing the function itself: 'fn one() int { one := 1; return one }; one()':    m.make_value(1)
 		'one :: fn() int { x := 1; return x }; one()': m.make_value(1)
@@ -224,4 +208,25 @@ n()'
 	assert av.stack_last_popped() == bytecode.c_nil_value
 	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
+}
+
+fn test_assign_to_global_const_in_fn_is_rejected() {
+	program := 'global_seed :: 50
+minus_one :: fn() int {
+  num := 0
+  global_seed = 0
+  { num = num + 1 }
+  return global_seed - num
+}
+minus_one()'
+	cases := {
+		program: asserts.ErrorMatch{
+			error:   '<memory>:4:15: error: cannot assign to constant `global_seed` (declared with `::`)
+  num := 0
+  global_seed = 0
+              ~'
+			pass_at: 80
+		}
+	}
+	asserts.expect_errors(cases)!
 }

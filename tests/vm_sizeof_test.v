@@ -17,7 +17,7 @@ fn test_sizeof_primitive_values() {
 		'\$sizeof(f32)':   m.make_value(int(sizeof(f32)))
 		'\$sizeof(f64)':   m.make_value(int(sizeof(f64)))
 		'\$sizeof(bool)':  m.make_value(int(sizeof(bool)))
-		// TODO: '\$sizeof(&void)': m.make_value(int(sizeof(voidptr)))
+		'\$sizeof(&void)': m.make_value(int(sizeof(voidptr)))
 		'\$sizeof(usize)': m.make_value(int(sizeof(usize)))
 		'\$sizeof(isize)': m.make_value(int(sizeof(isize)))
 	}

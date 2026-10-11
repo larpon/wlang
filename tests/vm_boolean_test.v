@@ -39,7 +39,6 @@ fn test_last_popped_values_of_boolean_expressions() {
 		'true && true':                            m.make_value(true)
 		'true || true':                            m.make_value(true)
 		// '!(if false { 5 })':                       m.make_value(true) // TODO: the inner if expr correctly leaves a Nil on the stack, force an `else` in such cases?
-		// 'a1 :: []f64{}; a2 :: []int{}; a1 == a2':     m.make_value(false) // TODO: should be a CAT check error, types does not match
 		// '!!5':              m.make_value(true)  //TODO:should be a type mismatch error, currently Value = 0
 		// '-(1 > 2) == true':                         m.make_value(false) //TODO:should be a type mismatch error, currently Value = 0
 		// '!5':               m.make_value(false) //TODO:should be a type mismatch error, currently Value = 0
@@ -234,4 +233,18 @@ fn test_chunk_state_of_complex_boolean_expression() {
 	assert av.stack_ip == 1
 	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
+}
+
+fn test_compare_of_mismatched_array_types_is_rejected() {
+	cases := {
+		'a1 :: []f64{}; a2 :: []int{}; a1 == a2': asserts.ErrorMatch{
+			error:   '<memory>:1:34: error: `[]f64` does not compare to `[]int`
+a1 :: []f64{}; a2 :: []int{}; a1 == a2
+                                 ~~
+details:
+both operands of `==` must be of the same type'
+			pass_at: 80
+		}
+	}
+	asserts.expect_errors(cases)!
 }
