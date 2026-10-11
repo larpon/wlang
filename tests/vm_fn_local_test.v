@@ -42,8 +42,6 @@ first_foobar() + second_foobar()'
 	code_and_result := {
 		program_1:                                     m.make_value(97)
 		program_2:                                     m.make_value(97)
-		// TODO: this is shadowing the function itself: 'one :: fn() int { one := 1; return one }; one()': m.make_value(1)
-		// TODO: this is shadowing the function itself: 'fn one() int { one := 1; return one }; one()':    m.make_value(1)
 		'one :: fn() int { x := 1; return x }; one()': m.make_value(1)
 		'fn one() int { x := 1; return x }; one()':    m.make_value(1)
 		program_4:                                     m.make_value(3)
@@ -70,8 +68,6 @@ n()'
 		'set_global', 'constant', 'cast', 'set_global', 'constant', 'cast', 'set_global', 'constant',
 		'cast', 'set_global', 'constant', 'cast', 'set_global', 'constant', 'cast', 'set_global',
 		'constant', 'cast', 'set_global', 'constant', 'cast', 'set_global', 'closure', 'set_global',
-		'closure', 'set_global', 'closure', 'set_global', 'closure', 'set_global', 'closure',
-		'set_global', 'closure', 'set_global', 'closure', 'set_global', 'closure', 'set_global',
 		'closure', 'set_global', 'builtin_end', 'get_context', 'zero', 'frame_addr', 'dup',
 		'constant', 'store', 'dup', 'field', 'nil', 'store', 'dup', 'field', 'closure', 'call',
 		'store', 'dup', 'field', 'closure', 'call', 'store', 'dup', 'field', 'closure', 'call',
@@ -119,8 +115,6 @@ n()'
 		'set_global', 'constant', 'cast', 'set_global', 'constant', 'cast', 'set_global', 'constant',
 		'cast', 'set_global', 'constant', 'cast', 'set_global', 'constant', 'cast', 'set_global',
 		'constant', 'cast', 'set_global', 'constant', 'cast', 'set_global', 'closure', 'set_global',
-		'closure', 'set_global', 'closure', 'set_global', 'closure', 'set_global', 'closure',
-		'set_global', 'closure', 'set_global', 'closure', 'set_global', 'closure', 'set_global',
 		'closure', 'set_global', 'builtin_end', 'get_context', 'zero', 'frame_addr', 'dup',
 		'constant', 'store', 'dup', 'field', 'nil', 'store', 'dup', 'field', 'closure', 'call',
 		'store', 'dup', 'field', 'closure', 'call', 'store', 'dup', 'field', 'closure', 'call',
@@ -170,8 +164,6 @@ n()'
 		'set_global', 'constant', 'cast', 'set_global', 'constant', 'cast', 'set_global', 'constant',
 		'cast', 'set_global', 'constant', 'cast', 'set_global', 'constant', 'cast', 'set_global',
 		'constant', 'cast', 'set_global', 'constant', 'cast', 'set_global', 'closure', 'set_global',
-		'closure', 'set_global', 'closure', 'set_global', 'closure', 'set_global', 'closure',
-		'set_global', 'closure', 'set_global', 'closure', 'set_global', 'closure', 'set_global',
 		'closure', 'set_global', 'builtin_end', 'get_context', 'zero', 'frame_addr', 'dup',
 		'constant', 'store', 'dup', 'field', 'nil', 'store', 'dup', 'field', 'closure', 'call',
 		'store', 'dup', 'field', 'closure', 'call', 'store', 'dup', 'field', 'closure', 'call',
@@ -225,6 +217,24 @@ minus_one()'
   num := 0
   global_seed = 0
               ~'
+			pass_at: 80
+		}
+	}
+	asserts.expect_errors(cases)!
+}
+
+fn test_local_shadowing_its_fn_is_rejected() {
+	cases := {
+		'one :: fn() int { one := 1; return one }; one()': asserts.ErrorMatch{
+			error:   '<memory>:1:19: error: shadowing of existing type `one` (declared in `<memory>:1:1`) is not allowed
+one :: fn() int { one := 1; return one }; one()
+                  ~~~'
+			pass_at: 80
+		}
+		'fn one() int { one := 1; return one }; one()':    asserts.ErrorMatch{
+			error:   '<memory>:1:16: error: shadowing of existing type `one` (declared in `<memory>:1:1`) is not allowed
+fn one() int { one := 1; return one }; one()
+               ~~~'
 			pass_at: 80
 		}
 	}
