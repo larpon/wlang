@@ -683,7 +683,6 @@ fn (mut g Gen) gen_decl_stmt(mut b strings.Builder, s ast.DeclStmt) {
 	if !t.is_unknown() {
 		g.local_types[s.ident] = t
 	}
-	// TODO: fix this, or add error W allows re`:=` of a name in the same scope. Should NOT reuse the existing C variable
 	already := g.is_declared(name)
 	if s.value == ast.c_nothing {
 		if !already {
