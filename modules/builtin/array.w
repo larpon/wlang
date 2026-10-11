@@ -212,6 +212,15 @@ pub fn (a &array) clear() {
 	a.len = 0
 }
 
+// trim trims the array length to `index` without modifying the allocated data.
+// If `index` is greater than `len` nothing will be changed.
+// Example: `a := [1,2,3,4]; a.trim(3); assert a.len == 3`
+pub fn (a &array) trim(index int) {
+	if index < a.len {
+		a.len = index
+	}
+}
+
 // clone returns a clone of `a` allocated via `al` (or `context.@allocator`).
 // NOTE: needs compiler help: CAT type the result as the receiver's `[]T` (`cat/infer.v`), not as `array`
 pub fn (a &array) clone(al mem.Allocator) array {
