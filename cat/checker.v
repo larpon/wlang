@@ -2007,16 +2007,7 @@ fn (mut c Cat) check_callee_callable(mut code_ast ast.AST, expr ast.CallExpr) {
 		return
 	}
 	resolved := c.facts.resolve_type(obj.type(), key, alias: true)
-	not_callable := match resolved {
-		types.Primitive, types.String, types.Rune, types.Array, types.FixedArray, types.Map,
-		types.Struct, types.Union, types.Enum {
-			true
-		}
-		else {
-			false
-		}
-	}
-	if !not_callable {
+	if !resolved.is_value_type() {
 		return
 	}
 	c.error_type(mut code_ast, 'cannot call `${ident_expr.value}`, it is a `${resolved.ident()}` value, not a function',

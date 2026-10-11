@@ -69,6 +69,18 @@ pub fn (t Type) is_ref() bool {
 	return t.refs() > 0
 }
 
+// is_value_type returns `true` if `t` is a value.
+pub fn (t Type) is_value_type() bool {
+	return match t {
+		Primitive, String, Rune, Array, FixedArray, Map, Struct, Union, Enum {
+			true
+		}
+		else {
+			false
+		}
+	}
+}
+
 // with_refs returns a copy of `t` with its reference depth set to `n`.
 pub fn (t Type) with_refs(n u8) Type {
 	if t.refs() == n {

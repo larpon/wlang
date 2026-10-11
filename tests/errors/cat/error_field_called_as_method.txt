@@ -1,0 +1,6 @@
+error_field_called_as_method.w:9:10: error: `x` is a field of `Point`, not a method
+  }
+  assert p.x() == 3
+          ~
+details:
+remove the `()` to access the field

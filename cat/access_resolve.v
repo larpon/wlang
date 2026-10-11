@@ -1033,6 +1033,31 @@ fn (mut c Cat) record_call(mut code_ast ast.AST, id ast.ExprId, expr ast.CallExp
 	}
 }
 
+// check_field_call checks if a field is called as a method.
+fn (mut c Cat) check_field_call(mut code_ast ast.AST, callee ast.MemberExpr, key ScopeKey) {
+	field_type := c.infer_type_from_expr(code_ast, key, callee) or { return }
+	if !c.facts.resolve_type(field_type, key, alias: true).is_value_type() {
+		return
+	}
+	left_type := c.infer_type_from_expr(code_ast, key, code_ast.expr(callee.left)) or { return }
+	left := c.facts.resolve_type(left_type, key)
+	if type_scope_id := c.facts.scope_id_of(left, key) {
+		if type_scope := c.facts.find_scope(ScopeKey.from_id(type_scope_id)) {
+			if _ := type_scope.find(callee.ident) {
+				// the checker reports the method shadowing the field
+				return
+			}
+		}
+	}
+	code_ast.errors << w.make_error(.cat, '`${callee.ident}` is a field of ${c.member_type_name(left,
+		key)}, not a method',
+		pos:     callee.pos
+		details: w.Details{
+			text: 'remove the `()` to access the field'
+		}
+	)
+}
+
 fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.CallExpr, callee ast.MemberExpr, key ScopeKey, contrib Usage) {
 	if callee.ident == w.c_str_method {
 		if left_type := c.infer_type_from_expr(code_ast, key, code_ast.expr(callee.left)) {
@@ -1057,6 +1082,9 @@ fn (mut c Cat) record_call_member(mut code_ast ast.AST, id ast.ExprId, expr ast.
 				target_scope_id: mem_access.method_scope_id
 				contrib:         contrib
 			})
+		}
+		if mem_access.kind == .field {
+			c.check_field_call(mut code_ast, callee, key)
 		}
 		// .field / .enum_value is currently skipped
 		return
