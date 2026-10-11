@@ -51,7 +51,6 @@ fn test_poly_types_with_same_name_in_other_module() {
 	assert arr_local[0].name == 'a'
 	assert arr_other[0].x == 7
 
-	// TODO: `[1]polycmpmod.Pt{...}` does not parse currently...
 	fixed_local := id([1]Pt{init: Pt{name: 'f', flag: true}})
 	assert fixed_local[0].name == 'f'
 
