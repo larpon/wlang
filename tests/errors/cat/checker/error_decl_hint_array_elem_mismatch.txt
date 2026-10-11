@@ -1,0 +1,4 @@
+error_decl_hint_array_elem_mismatch.w:2:12: error: cannot use a value of type `[]string` to declare `a` of type `[]int`
+fn main() {
+  a :[]int= ['x']
+            ~

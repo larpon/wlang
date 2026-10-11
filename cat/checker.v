@@ -1596,6 +1596,29 @@ fn (mut c Cat) check_decl_hint_type(mut code_ast ast.AST, stmt ast.DeclStmt) {
 	c.error_type(mut code_ast, msg, pos: code_ast.expr(stmt.value).pos_bug())
 }
 
+// check_container_decl_hint checks the literal of `x :[]T= [...]` and `x :#[K]V= #{...}` against the type hint.
+fn (mut c Cat) check_container_decl_hint(mut code_ast ast.AST, stmt ast.DeclStmt, key ScopeKey) {
+	value := code_ast.expr(stmt.value)
+	if value !is ast.ArrayInitExpr && value !is ast.MapInitExpr {
+		return
+	}
+	expected := c.facts.resolve_type(c.resolve_type(stmt.type_hint, key), key,
+		alias:  true
+		nested: true
+	)
+	if expected.is_ref() || (expected !is types.Array && expected !is types.Map) {
+		return
+	}
+	inferred := c.infer_type_from_expr(code_ast, key, value) or { return }
+	literal := c.facts.resolve_type(c.resolve_type(inferred, key), key, alias: true, nested: true)
+	if literal.has_deferred() || c.untyped_fits(literal, expected, key) {
+		return
+	}
+	c.error_type(mut code_ast, 'cannot use a value of type `${c.source_type_ident(literal.default_type())}` to declare `${stmt.ident}` of type `${c.source_type_ident(expected)}`',
+		pos: value.pos_bug()
+	)
+}
+
 // check_assign_types checks that the right side of an assignment fit the target's type.
 fn (mut c Cat) check_assign_types(mut code_ast ast.AST, expr ast.AssignExpr) {
 	if expr.left == ast.c_nothing || expr.right == ast.c_nothing {

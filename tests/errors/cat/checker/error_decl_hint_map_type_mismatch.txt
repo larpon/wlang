@@ -1,0 +1,4 @@
+error_decl_hint_map_type_mismatch.w:2:19: error: cannot use a value of type `#[int]int` to declare `b` of type `#[string]int`
+fn main() {
+  b :#[string]int= #[int]int{}
+                   ~

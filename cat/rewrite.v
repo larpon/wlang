@@ -214,6 +214,7 @@ fn (mut c Cat) collect_type_hints_decl(mut code_ast ast.AST, stmt ast.DeclStmt, 
 	}
 	key := ScopeKey.from_id(stmt.scope_id)
 	c.hint_literal_elem_types(mut code_ast, stmt.value, stmt.type_hint, key)
+	c.check_container_decl_hint(mut code_ast, stmt, key)
 	resolved := c.facts.resolve_type(c.resolve_type(stmt.type_hint, key), key)
 	if resolved is types.Enum {
 		c.hint_enum_result_expr(code_ast, stmt.value, resolved, mut hints)
