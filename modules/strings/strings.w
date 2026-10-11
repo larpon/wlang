@@ -25,18 +25,8 @@ pub fn (b &Builder) write_ptr(p &u8, len int) {
 	if len <= 0 {
 		return
 	}
-	// TODO: expose (port from V?) a low-level "extend by N" helper on `array` to avoid touching fields here...
 	required := b.len + len
-	for b.cap < required {
-		new_cap := if b.cap > 0 { b.cap * 2 } else { 2 }
-		new_data := b.allocator.alloc(u64(new_cap) * u64(b.elem_size))
-		if b.data != nil {
-			mem.memcpy(new_data, b.data, isize(b.len) * isize(b.elem_size))
-			b.allocator.free(b.data)
-		}
-		b.data = new_data
-		b.cap = new_cap
-	}
+	b.ensure_cap(required)
 	mem.memcpy(b.data + b.len * b.elem_size, p, isize(len))
 	b.len = required
 }
