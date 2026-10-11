@@ -1,0 +1,4 @@
+error_map_empty_literal.w:2:7: error: (expr.v:1967) initialization of empty maps are not allowed. Use #[<type>]<type>{} instead
+fn main() {
+  m := #{}
+       ~~~
