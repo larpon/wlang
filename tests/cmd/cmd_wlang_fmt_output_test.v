@@ -1,11 +1,10 @@
 import os
+import w.ast
 import w.build
 
 const c_fmt_tests_path = os.real_path(os.join_path(@VMODROOT, 'tests', 'fmt'))
 
-// TODO: BUG: V can not import w.ast?? Should've been:
-// `'// ' + ast.c_wfmt_off`
-const c_wfmt_off_header = '// w:fmt off'
+const c_wfmt_off_header = '// ' + ast.c_wfmt_off
 
 const c_idempotent_checks = u8(2)
 
