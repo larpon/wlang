@@ -555,9 +555,16 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 				c.resolve_types_in_or_blocks(mut code_ast, stmt.expr, scope_key)!
 			}
 			ast.DeclStmt {
+				// `r := f(fn (a int) { ... })`
+				if code_ast.expr(stmt.value) is ast.CallExpr {
+					c.register_anon_fns_in_expr(mut code_ast, stmt.value, scope_key)!
+				}
 				c.resolve_types_in_or_blocks(mut code_ast, stmt.value, scope_key)!
 			}
 			ast.ReturnStmt, ast.PrintStmt {
+				if code_ast.expr(stmt.expr) is ast.CallExpr {
+					c.register_anon_fns_in_expr(mut code_ast, stmt.expr, scope_key)!
+				}
 				c.resolve_types_in_or_blocks(mut code_ast, stmt.expr, scope_key)!
 			}
 			ast.AssertStmt {
@@ -1234,10 +1241,9 @@ fn (mut c Cat) register_anon_fns_in_expr(mut code_ast ast.AST, expr_id ast.ExprI
 	match expr {
 		ast.FnExpr {
 			body_scope_key := ScopeKey.from_id(expr.scope_id())
-			mut body_scope := c.facts.scope(body_scope_key)
 			for parameter in expr.params {
-				body_scope.insert_var(parameter.ident, c.resolve_type(parameter.type,
-					scope_key)) or {}
+				c.upsert_var(body_scope_key.id(), parameter.ident, c.resolve_type(parameter.type,
+					scope_key))!
 			}
 			inner := code_ast.stmt(expr.body)
 			if inner is ast.BlockStmt {
@@ -1248,6 +1254,11 @@ fn (mut c Cat) register_anon_fns_in_expr(mut code_ast ast.AST, expr_id ast.ExprI
 			c.register_anon_fns_in_expr(mut code_ast, expr.callee, scope_key)!
 			for arg in expr.args {
 				c.register_anon_fns_in_expr(mut code_ast, arg, scope_key)!
+			}
+		}
+		ast.AssignExpr {
+			if code_ast.expr(expr.right) is ast.CallExpr {
+				c.register_anon_fns_in_expr(mut code_ast, expr.right, scope_key)!
 			}
 		}
 		else {}

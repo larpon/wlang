@@ -64,7 +64,7 @@ fn (mut c Cat) rewrite_assert(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast
 				if !config.unresolved {
 					return
 				}
-				// TODO: e.g. a closure parameter is not typed here :( no values are reported
+				// TODO: an operand type that never resolves reports no values
 				operand_types.clear()
 				break
 			}
