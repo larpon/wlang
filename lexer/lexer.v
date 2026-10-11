@@ -401,7 +401,7 @@ pub fn (mut l Lexer) strings() token.Token {
 	// mut ch_prev := ch
 	is_rune := is_rune_quote(ch)
 	if !is_quote(ch) {
-		l.error('${@FILE_LINE} unexpected start of ${if is_rune { 'rune' } else { 'string' }} "${ch.ascii_str()}"',
+		l.error('(${@FILE_LINE}) unexpected start of ${if is_rune { 'rune' } else { 'string' }} "${ch.ascii_str()}"',
 			pos)
 	}
 	l.lexeme.write_u8(ch)
@@ -465,7 +465,7 @@ pub fn (mut l Lexer) strings() token.Token {
 			return token.make(.string, l.lexeme.str(), pos)
 		}
 	}
-	l.error('${@FILE_LINE} unterminated ${if is_rune { 'rune' } else { 'string' }} "${l.lexeme.str()}"',
+	l.error('(${@FILE_LINE}) unterminated ${if is_rune { 'rune' } else { 'string' }} "${l.lexeme.str()}"',
 		pos)
 	return token.make(.error, '', l.pos())
 }
@@ -484,7 +484,7 @@ pub fn (mut l Lexer) raw_string() token.Token {
 			return token.make(.string, l.lexeme.str(), pos)
 		}
 	}
-	l.error('${@FILE_LINE} unterminated raw string "${l.lexeme.str()}"', pos)
+	l.error('(${@FILE_LINE}) unterminated raw string "${l.lexeme.str()}"', pos)
 	return token.make(.error, '', l.pos())
 }
 
@@ -493,7 +493,8 @@ pub fn (mut l Lexer) number() token.Token {
 	pos := l.pos()
 	ch_cur := l.cur()
 	if !ch_cur.is_digit() {
-		l.error('${@FILE_LINE} unexpected start of number "${ch_cur.ascii_str()}"', pos)
+		l.error('(${@FILE_LINE}) unexpected start of number "${ch_cur.ascii_str()}"',
+			pos)
 	}
 	l.lexeme.write_u8(ch_cur)
 	mut ch_peek_1 := l.peek(1)
@@ -513,7 +514,7 @@ pub fn (mut l Lexer) number() token.Token {
 			return token.make(.number, l.lexeme.str(), pos)
 		}
 	}
-	l.error('${@FILE_LINE} unknown number "${l.lexeme.str()}"', pos)
+	l.error('(${@FILE_LINE}) unknown number "${l.lexeme.str()}"', pos)
 	return token.make(.error, '', l.pos())
 }
 
@@ -522,7 +523,7 @@ pub fn (mut l Lexer) identifier() token.Token {
 	pos := l.pos()
 	ch_cur := l.cur()
 	if !is_alpha(ch_cur) {
-		l.error('${@FILE_LINE} unexpected start of identifier "${ch_cur.ascii_str()}"',
+		l.error('(${@FILE_LINE}) unexpected start of identifier "${ch_cur.ascii_str()}"',
 			pos)
 	}
 	l.lexeme.write_u8(ch_cur)
@@ -571,7 +572,7 @@ pub fn (mut l Lexer) identifier() token.Token {
 		}
 		return token.make(keyword_or_ident, lexeme, pos)
 	}
-	l.error('${@FILE_LINE} unknown identifier "${l.lexeme.str()}"', pos)
+	l.error('(${@FILE_LINE}) unknown identifier "${l.lexeme.str()}"', pos)
 	return token.make(.error, '', l.pos())
 }
 
@@ -607,10 +608,10 @@ pub fn (mut l Lexer) inline_comment() token.Token {
 	pos := l.pos()
 	ch_cur := l.cur()
 	if ch_cur != `/` {
-		l.error('${@FILE_LINE} unexpected start of inline comment "${ch_cur.ascii_str()}"',
+		l.error('(${@FILE_LINE}) unexpected start of inline comment "${ch_cur.ascii_str()}"',
 			pos)
 	} else if l.peek(1) != `/` {
-		l.error('${@FILE_LINE} unexpected 2nd start of inline comment "${l.peek(1).ascii_str()}"',
+		l.error('(${@FILE_LINE}) unexpected 2nd start of inline comment "${l.peek(1).ascii_str()}"',
 			pos)
 	}
 	l.lexeme.write_u8(ch_cur)
@@ -622,7 +623,7 @@ pub fn (mut l Lexer) inline_comment() token.Token {
 			return token.make(.comment, l.lexeme.str(), pos)
 		}
 	}
-	l.error('${@FILE_LINE} unknown inline comment "${l.lexeme.str()}"', pos)
+	l.error('(${@FILE_LINE}) unknown inline comment "${l.lexeme.str()}"', pos)
 	return token.make(.error, '', l.pos())
 }
 
@@ -632,12 +633,12 @@ pub fn (mut l Lexer) block_comment() token.Token {
 	mut balance := 0
 	ch_cur := l.cur()
 	if ch_cur != `/` {
-		l.error('${@FILE_LINE} unexpected 1st char of start block comment "${ch_cur.ascii_str()}"',
+		l.error('(${@FILE_LINE}) unexpected 1st char of start block comment "${ch_cur.ascii_str()}"',
 			pos)
 	}
 	l.lexeme.write_u8(ch_cur)
 	if !l.match(l.peek(1), `*`) {
-		l.error('${@FILE_LINE} unexpected 2nd char of start block comment "${l.peek(1).ascii_str()}"',
+		l.error('(${@FILE_LINE}) unexpected 2nd char of start block comment "${l.peek(1).ascii_str()}"',
 			pos)
 	}
 	l.lexeme.write_u8(`*`)
@@ -660,7 +661,7 @@ pub fn (mut l Lexer) block_comment() token.Token {
 			}
 		}
 	}
-	l.error('${@FILE_LINE} unbalanced block comment "${l.lexeme.str()}"', pos)
+	l.error('(${@FILE_LINE}) unbalanced block comment "${l.lexeme.str()}"', pos)
 	return token.make(.error, '', l.pos())
 }
 
