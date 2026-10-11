@@ -18,8 +18,6 @@ fn test_stopwatch() {
 	e_resumed := sw2.elapsed().milliseconds()
 	assert e_resumed >= e_paused + 8 // resumed: the 3rd nap counts
 
-	// TODO: `time.unit * N`, not V's `N * time.unit`
-	// an untyped int literal on the left of `*` forces 32-bit math in W, which overflows for the larger spans...
 	assert time.Duration(time.microsecond * 1 + time.nanosecond * 7).nanoseconds() == 1007
 	assert time.Duration(time.nanosecond * 1500).microseconds() == 1
 	assert time.Duration(time.millisecond * 2).milliseconds() == 2

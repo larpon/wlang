@@ -156,7 +156,7 @@ c_s_iflnk :: 0xa000
 
 // Path (byte) constants
 c_slash :: u8(47) // '/'
-c_backslash :: u8(92) // '\' TODO: the W rune lexer does not accept a backslash rune literal
+c_backslash :: u8(92) // '\'
 c_dot :: u8(46) // '.'
 c_tilde :: u8(126) // '~'
 c_colon :: u8(58) // ':'

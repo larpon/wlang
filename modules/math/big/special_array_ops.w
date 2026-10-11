@@ -160,7 +160,6 @@ fn all_zero(a []u64) bool {
 	return true
 }
 
-// TODO: the manualfree tag here is a workaround for compilation with -autofree. Remove it, when the -autofree bug is fixed.
 fn toom3_multiply_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
 	if found_multiplication_base_case(operand_a, operand_b, storage) {
 		return

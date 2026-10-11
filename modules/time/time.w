@@ -126,7 +126,7 @@ pub fn (d Duration) debug(a mem.Allocator) string {
 		sign = '- '
 		x = -x
 	}
-	day :: hour * 24 // TODO: `hour * 24`, not `24 * hour` an untyped int on the left forces 32-bit math
+	day :: hour * 24
 	if x > day {
 		xx := x / day
 		x = x % day
