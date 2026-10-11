@@ -426,6 +426,14 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 			// }
 			// TODO: (/end)
 
+			if op_code == .get_local {
+				if type_id := c.ref_params[global_index] {
+					c.expr(expr.right)
+					c.emit_op_short(.store, type_id)
+					return
+				}
+			}
+
 			// Remove the get_global/get_local emitted by c.expr(expr.left) above it is only needed
 			// to determine the variable index, not to push a runtime value.
 			c.remove_last_op()
@@ -1440,6 +1448,9 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 				offset:  param_symbol.data_offset
 				type_id: param_tid
 			}
+		} else if !param.is_variadic && param_tid != bc.c_rt_none
+			&& nc.rt_types().get(param_tid).kind in [.array, .map] {
+			nc.ref_params[u16(param_symbol.index)] = param_tid
 		}
 	}
 	arity := expr.params.len

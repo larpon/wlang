@@ -106,7 +106,7 @@ pub const c_op_method_idents = ['==', '!=', '<', '<=', '>', '>=']! // valid oper
 
 // c_const_mutating_methods are builtin `array`/`map` methods that modify the receiver
 pub const c_const_mutating_methods = ['__push', '__set', 'clear', 'delete', 'delete_many',
-	'ensure_cap', 'free', 'insert', 'pop']!
+	'ensure_cap', 'free', 'insert', 'pop', 'trim']!
 
 pub const c_attr_params = 'params' // `@[params]` attribute on struct/union declarations
 
@@ -217,6 +217,7 @@ pub const c_builtin_array_method_push = '__push'
 pub const c_builtin_array_method_set = '__set'
 pub const c_builtin_array_method_pop = 'pop'
 pub const c_builtin_array_method_clear = 'clear'
+pub const c_builtin_array_method_trim = 'trim'
 pub const c_builtin_array_method_clone = 'clone'
 pub const c_builtin_array_method_insert = 'insert'
 pub const c_builtin_array_method_delete = 'delete'
@@ -254,8 +255,8 @@ pub const c_map_method_clone = 'clone' // `m.clone()`
 // NOTE: only ones with own desugar / receiver handling
 pub fn is_builtin_array_or_map_method(name string) bool {
 	return name in [c_builtin_array_method_push, c_builtin_array_method_set,
-		c_builtin_array_method_pop, c_builtin_array_method_clear, c_builtin_array_method_clone,
-		c_builtin_array_method_insert, c_builtin_array_method_delete,
+		c_builtin_array_method_pop, c_builtin_array_method_clear, c_builtin_array_method_trim,
+		c_builtin_array_method_clone, c_builtin_array_method_insert, c_builtin_array_method_delete,
 		c_builtin_array_method_delete_many, c_builtin_array_method_free,
 		c_builtin_array_method_ensure_cap]!
 }

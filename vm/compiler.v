@@ -99,6 +99,7 @@ mut:
 	// frame layout of the function being compiled
 	data_size      u32 // bytes of frame data this function needs
 	param_copies   []bc.ParamCopy
+	ref_params     map[u16]u16 // local slot of `array`/`map` param
 	context_offset u32
 	// addr_taken holds every ident (`$<ident>`) the program takes addresses of
 	addr_taken map[string]bool
