@@ -1,4 +1,4 @@
-fn thrice(func fn (int) void) {
+fn thrice(func fn (int)) {
 	for i := 1; i <= 3; i++ {
 		func(i)
 	}

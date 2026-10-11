@@ -1,4 +1,4 @@
-fn make_counter() fn () void {
+fn make_counter() fn () int {
 	i := 0
 	count := fn [i]() int {
 		i = i + 1

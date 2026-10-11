@@ -1,6 +1,6 @@
 struct Thunks {
 	obj     &void
-	set_    fn (obj &void, v int) void
+	set_    fn (obj &void, v int)
 	get_    fn (obj &void) int
 	double_ fn (obj &void) int
 }

@@ -93,6 +93,10 @@ pub fn (mut p Parser) type() types.Type {
 	if p.match(.key_fn) {
 		return p.fn_type() or { return p.error_type('(${@FILE_LINE}) ${err.msg()}', pos: pos) }
 	} else if p.match(.amp) {
+		if p.cur().kind == .ident && p.cur().lexeme == w.c_builtin_void_ident {
+			p.next()
+			return types.c_type_void.with_refs(1)
+		}
 		inner := p.type()
 		return inner.with_refs(inner.refs() + 1)
 	} else if p.match(.lsbr) {
@@ -154,13 +158,15 @@ pub fn (mut p Parser) type() types.Type {
 	mut primitive_type := w.Type.unknown
 	// Prefix/NUD
 	type_ident := p.cur()
+	if type_ident.kind == .ident && type_ident.lexeme == w.c_builtin_void_ident {
+		// `error_type` advances past `void`
+		return p.error_type('(${@FILE_LINE}) `void` is only valid as `&void`', pos: pos)
+	}
 	if p.match(.ident) || (w.is_complex_type_ident(type_ident.lexeme) && p.match(type_ident.kind)) {
 		if type_ident.lexeme == w.c_builtin_string_ident {
 			return types.c_type_string
 		} else if type_ident.lexeme == w.c_builtin_rune_ident {
 			return types.c_type_rune
-		} else if type_ident.lexeme == w.c_builtin_void_ident {
-			return types.c_type_void
 		} else if w.is_type_ident(type_ident.lexeme) {
 			// Parser does not resolve types: emit a Deferred that cat later fills in.
 			return types.Deferred{

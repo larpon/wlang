@@ -1984,7 +1984,19 @@ pub fn (mut f Fmt) type(a &AST, type types.Type) string {
 		types.Map {
 			refs + '#[' + f.type(a, type.key_type) + ']' + f.type(a, type.value_type)
 		}
-		types.FnType, types.String, types.Rune, types.Nil, types.Err, types.FFILib {
+		types.FnType {
+			mut parts := []string{cap: type.params.len}
+			for param in type.params {
+				pt := f.type(a, param.type)
+				parts << if param.ident != '' { '${param.ident} ${pt}' } else { pt }
+			}
+			mut rt := ''
+			if return_type := type.return_type {
+				rt = f.type(a, return_type)
+			}
+			refs + 'fn (${parts.join(', ')}) ${rt}'.trim_space()
+		}
+		types.String, types.Rune, types.Nil, types.Err, types.FFILib {
 			refs + type.ident()
 		}
 		types.OptionType {

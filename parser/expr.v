@@ -2248,14 +2248,6 @@ fn (mut p Parser) comptime_to_expr(start_pos w.Pos) ast.ExprId {
 			pos: start_pos.extend(p.cur().pos())
 		)
 	}
-	if type.is_void() {
-		return p.error_expr('(${@FILE_LINE}) `\$to.<void>` can not read a value, `void` has no size',
-			pos:     start_pos.extend(p.cur().pos())
-			details: w.Details{
-				text: 'use `\$to.<T>(<ptr>)` with the type the pointer points to'
-			}
-		)
-	}
 	p.expect(.lpar) or {
 		return p.error_expr('(${@FILE_LINE}) `\$to` expects `\$to.<T>(<ptr>)`: ${err.msg()}',
 			pos: start_pos.extend(p.cur().pos())

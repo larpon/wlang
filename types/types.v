@@ -1122,7 +1122,9 @@ pub fn (ft FnType) ident() string {
 	}
 	mut return_type_ident := ''
 	if rt := ft.return_type {
-		return_type_ident = rt.ident()
+		if !rt.is_void() {
+			return_type_ident = rt.ident()
+		}
 	}
 	ident += ') ${return_type_ident}'.trim_space()
 

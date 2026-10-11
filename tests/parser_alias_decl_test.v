@@ -19,7 +19,7 @@ fn test_alias_decl_fn_type_named_params_scope_string() {
 		'alias OnRef = fn(user_data &void) &void':                             'alias OnRef = fn (user_data &void) &void'
 		'alias OnArr = fn(buf []int) int':                                     'alias OnArr = fn (buf []int) int'
 		'alias OnFn  = fn(cb fn(&int) int) int':                               'alias OnFn = fn (cb fn (&int) int) int'
-		'alias OnMix = fn(name &void, count int, cb fn() void) &void':         'alias OnMix = fn (name &void, count int, cb fn () void) &void'
+		'alias OnMix = fn(name &void, count int, cb fn()) &void':              'alias OnMix = fn (name &void, count int, cb fn ()) &void'
 		'alias AllocatorFn = fn (user_data &void, size u64, ptr &void) &void': 'alias AllocatorFn = fn (user_data &void, size u64, ptr &void) &void'
 	}
 	asserts.expect_scope_string(code_and_result)!

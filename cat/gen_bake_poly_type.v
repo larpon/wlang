@@ -332,6 +332,30 @@ fn (mut c Cat) bake_type_or_defer(mut code_ast ast.AST, t types.Type, pos w.Pos,
 				refs:       t.refs
 			}), deferred
 		}
+		types.FnType {
+			mut deferred := false
+			mut params := []types.Parameter{cap: t.params.len}
+			for param in t.params {
+				param_type, param_deferred := c.bake_type_or_defer(mut code_ast, param.type,
+					pos, key)!
+				deferred = deferred || param_deferred
+				params << types.Parameter{
+					...param
+					type: param_type
+				}
+			}
+			mut return_type := t.return_type
+			if rt := t.return_type {
+				baked_rt, rt_deferred := c.bake_type_or_defer(mut code_ast, rt, pos, key)!
+				deferred = deferred || rt_deferred
+				return_type = baked_rt
+			}
+			return types.Type(types.FnType{
+				...t
+				params:      params
+				return_type: return_type
+			}), deferred
+		}
 		else {
 			return t, false
 		}

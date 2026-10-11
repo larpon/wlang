@@ -13,13 +13,13 @@ $import time
 // NOTE: Make sure all PRNG variants implement these to ensure _all_ functions can be used with the generator.
 pub struct PRNG {
 	obj         &void
-	seed_       fn (obj &void, seed_data []u32) void
+	seed_       fn (obj &void, seed_data []u32)
 	u8_         fn (obj &void) u8
 	u16_        fn (obj &void) u16
 	u32_        fn (obj &void) u32
 	u64_        fn (obj &void) u64
 	block_size_ fn (obj &void) int
-	free_       fn (obj &void, a mem.Allocator) void
+	free_       fn (obj &void, a mem.Allocator)
 }
 
 // new_prng returns the generator `rng` as a `PRNG`.
