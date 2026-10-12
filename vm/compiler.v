@@ -542,8 +542,9 @@ pub fn (mut c Compiler) resolve_var(ident string, config ResolveVarConfig) !Symb
 		}
 		c.symbols[ident] = Symbol{
 			...symbol
-			index: c.free_symbols.len - 1
-			scope: .free
+			index:   c.free_symbols.len - 1
+			scope:   .free
+			in_data: false // closures captures values outside the frame data
 		}
 		symbol = c.symbols[ident]
 		$if trace_compiler ? || trace_compiler_var ? {
