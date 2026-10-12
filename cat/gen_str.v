@@ -1245,7 +1245,7 @@ fn (mut c Cat) gen_fixed_array_str(mut sb strings.Builder, fa types.FixedArray, 
 		return
 	}
 	if fa.value_type.is_ref() {
-		c.write_array_str(mut sb, receiver, ref_array_str_elem(fa.value_type), false)
+		c.write_array_str(mut sb, receiver, ref_str_expr(fa.value_type, '__el'), false)
 		return
 	}
 	if fa.value_type.unwrap_alias() is types.String {
@@ -1256,15 +1256,15 @@ fn (mut c Cat) gen_fixed_array_str(mut sb strings.Builder, fa types.FixedArray, 
 		false)
 }
 
-// ref_array_str_elem returns expression for array element `&T`.
-fn ref_array_str_elem(elem types.Type) string {
+// ref_str_expr returns the expression that converts `ident`, a `&T` array element or map value, to a string.
+fn ref_str_expr(elem types.Type, ident string) string {
 	base := elem.unwrap_alias().with_refs(0)
 	return match base {
 		types.Struct, types.Union {
-			'${c_ptr_str_prefix}${base.ident}(__el, context.${w.c_at_allocator_key})'
+			'${c_ptr_str_prefix}${base.ident}(${ident}, context.${w.c_at_allocator_key})'
 		}
 		else {
-			'${c_ptr_str_fn}(&void(__el), context.${w.c_at_allocator_key})'
+			'${c_ptr_str_fn}(&void(${ident}), context.${w.c_at_allocator_key})'
 		}
 	}
 }
@@ -1275,7 +1275,7 @@ fn (mut c Cat) gen_ref_array_str(mut sb strings.Builder, elem types.Type, scope_
 	if c.has_user_str(receiver, scope_key) {
 		return
 	}
-	c.write_array_str(mut sb, receiver, ref_array_str_elem(elem), false)
+	c.write_array_str(mut sb, receiver, ref_str_expr(elem, '__el'), false)
 }
 
 fn (mut c Cat) gen_ptr_array_str(mut sb strings.Builder, ident string, scope_key ScopeKey) {
@@ -1343,19 +1343,14 @@ fn (mut c Cat) write_map_str_key(mut sb strings.Builder, ident string, is_str bo
 
 // write_map_str_value writes a map value into the builder.
 fn (mut c Cat) write_map_str_value(mut sb strings.Builder, ident string, val_type types.Type, scope_key ScopeKey) {
-	resolved := c.facts.resolve_type(val_type, scope_key, alias: true).unwrap_alias()
+	resolved := c.facts.resolve_type(val_type, scope_key, ptr: false, alias: true).unwrap_alias()
 	base := resolved.with_refs(0)
 	if !resolved.is_ref() && base is types.String {
 		sb.write_string("    __sb_write(&__b, '\\'')\n")
 		sb.write_string('    __sb_write(&__b, ${ident})\n')
 		sb.write_string("    __sb_write(&__b, '\\'')\n")
 	} else if resolved.is_ref() {
-		// A `&Struct` value delegates to `__wstr_ptr_<T>`; other pointers print `<ptr>`.
-		if base is types.Struct {
-			sb.write_string('    __sb_write_and_free(&__b, ${c_ptr_str_prefix}${base.ident}(${ident}, ${w.c_builtin_context_ident}.${w.c_at_allocator_key}))\n')
-		} else {
-			sb.write_string("    __sb_write(&__b, '<ptr>')\n")
-		}
+		sb.write_string('    __sb_write_and_free(&__b, ${ref_str_expr(resolved, ident)})\n')
 	} else {
 		sb.write_string('    __sb_write_and_free(&__b, ${ident}.${w.c_str_method}(${w.c_builtin_context_ident}.${w.c_at_allocator_key}))\n')
 	}
