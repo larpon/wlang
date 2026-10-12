@@ -30,6 +30,14 @@ fn c_stat(path &char, buf &void) int $foreign libc 'stat'
 
 fn c_lstat(path &char, buf &void) int $foreign libc 'lstat'
 
+// c_syscall_path_buf is `syscall(nr, path, buf)`, used for `stat64`/`lstat64` on 32-bit Linux. Old glibc (< 2.33)
+// exports no `stat` symbol for the VM, and the C backend's `-D_FILE_OFFSET_BITS=64` layout must match the VM's.
+fn c_syscall_path_buf(nr isize, path &char, buf &void) isize $foreign libc 'syscall'
+
+// `SYS_stat64`/`SYS_lstat64` (the same on 32-bit ARM EABI and i386)
+c_sys_stat64 :: 195
+c_sys_lstat64 :: 196
+
 fn c_realpath(path &char, resolved &char) &char $foreign libc 'realpath'
 
 fn c_getcwd(buf &char, size usize) &char $foreign libc 'getcwd'
@@ -61,6 +69,30 @@ $if !@os.windows {
 fn c_opendir(path &char) &void $foreign libc 'opendir'
 
 fn c_readdir(dir &void) &void $foreign libc 'readdir'
+
+// c_readdir64 is the VM's `readdir` on 32-bit Linux: the C backend's `readdir` is `readdir64`
+// (`-D_FILE_OFFSET_BITS=64` and `<dirent.h>`), and both have to read the same `struct dirent64` layout.
+fn c_readdir64(dir &void) &void $foreign libc 'readdir64'
+
+// __readdir returns the next `struct dirent` (`struct dirent64` on 32-bit Linux) of `dir`, or `nil`.
+fn __readdir(dir &void) &void {
+	$if @os.linux && (@arch.arm32 || @arch.i386) && !@backend.c {
+		return c_readdir64(dir)
+	}
+	return c_readdir(dir)
+}
+
+// __stat calls C's `stat` (`lstat` if `follow_links` is `false`) and returns its result.
+fn __stat(path &char, buf &void, follow_links bool) int {
+	$if @os.linux && (@arch.arm32 || @arch.i386) {
+		nr :: if follow_links { c_sys_stat64 } else { c_sys_lstat64 }
+		return int(c_syscall_path_buf(isize(nr), path, buf))
+	}
+	if follow_links {
+		return c_stat(path, buf)
+	}
+	return c_lstat(path, buf)
+}
 
 fn c_closedir(dir &void) int $foreign libc 'closedir'
 
@@ -119,7 +151,7 @@ c_stat_mode_offset :: $if @os.macos || @os.wasm32_emcc {
 } $else $if @os.windows {
 	6 // _dev_t (u32) + _ino_t (u16) precede st_mode (u16)
 } $else $if @arch.arm64 || @arch.arm32 || @arch.i386 {
-	16 // st_mode offset in the generic (arm64) and the 32-bit glibc layouts
+	16 // st_mode offset in the generic (arm64) layout and the kernel's 32-bit `struct stat64`
 } $else {
 	24 // st_dev + st_ino + st_nlink (u64 each) precede st_mode
 }
@@ -134,7 +166,7 @@ c_stat_mtime_offset :: $if @os.macos {
 } $else $if @arch.arm64 {
 	88 // st_mtim.tv_sec (generic layout)
 } $else $if @arch.arm32 || @arch.i386 {
-	64 // st_mtim.tv_sec (glibc, 32-bit `off_t` and `time_t`)
+	80 // st_mtime of the kernel's `struct stat64` (32-bit `time_t`)
 } $else {
 	88 // st_mtim.tv_sec (x86_64 layout)
 }
@@ -145,7 +177,7 @@ c_dirent_name_offset :: $if @os.macos {
 } $else $if @os.freebsd || @os.openbsd {
 	24 // d_fileno (u64) + d_off (u64) + d_reclen (u16) + d_type (u8) + padding and d_namlen
 } $else $if @arch.arm32 || @arch.i386 {
-	11 // d_ino (u32) + d_off (u32) + d_reclen (u16) + d_type (u8)
+	19 // `struct dirent64`: d_ino (u64) + d_off (u64) + d_reclen (u16) + d_type (u8)
 } $else {
 	19 // d_ino (u64) + d_off (u64) + d_reclen (u16) + d_type (u8)
 }
@@ -239,11 +271,7 @@ fn __stat_mode(path string, follow_links bool, a mem.Allocator) ?u16 {
 	$if @os.windows {
 		r = _wstat64(path.to_wide(allocator: alloc), buf)
 	} $else {
-		if follow_links {
-			r = c_stat(&char(path.str), buf)
-		} else {
-			r = c_lstat(&char(path.str), buf)
-		}
+		r = __stat(&char(path.str), buf, follow_links)
 	}
 	if r != 0 {
 		alloc.free(buf)
@@ -263,7 +291,7 @@ pub fn file_last_mod_unix(path string, a mem.Allocator) i64 {
 	$if @os.windows {
 		r = _wstat64(path.to_wide(allocator: alloc), buf)
 	} $else {
-		r = c_stat(&char(path.str), buf)
+		r = __stat(&char(path.str), buf, true)
 	}
 	if r != 0 {
 		alloc.free(buf)
@@ -576,7 +604,7 @@ pub fn ls(path string, a mem.Allocator) ![]string {
 			return error('ls cannot open the folder "${path}"'@error)
 		}
 		for {
-			ent :: c_readdir(handle)
+			ent :: __readdir(handle)
 			if ent == nil {
 				break
 			}

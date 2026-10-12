@@ -335,8 +335,15 @@ fn primitive_ffi_type_ref(prim types.Primitive) !&ffi.Type {
 		.bool, .u8 {
 			ffi.type_u8_ref
 		}
-		.u64, .usize {
+		.u64 {
 			ffi.type_u64_ref
+		}
+		.usize {
+			if sizeof(voidptr) == 4 {
+				ffi.type_u32_ref
+			} else {
+				ffi.type_u64_ref
+			}
 		}
 		.i8 {
 			ffi.type_i8_ref
@@ -347,8 +354,15 @@ fn primitive_ffi_type_ref(prim types.Primitive) !&ffi.Type {
 		.i16 {
 			ffi.type_i16_ref
 		}
-		.i64, .isize {
+		.i64 {
 			ffi.type_i64_ref
+		}
+		.isize {
+			if sizeof(voidptr) == 4 {
+				ffi.type_i32_ref
+			} else {
+				ffi.type_i64_ref
+			}
 		}
 		.char {
 			ffi.type_u8_ref
