@@ -1041,8 +1041,16 @@ fn require_numeric(l Value, r Value, op string) {
 	}
 }
 
-// The result of an arithmetic or bitwise operation takes the *left* operand's kind, like C.
-// A float operand on either side makes the result `f64`.
+// The result of an arithmetic or bitwise operation takes the kind of the wider operand, or the left operand's kind
+// if both are as wide. A float operand on either side makes the result `f64`. A shift keeps the left operand's kind.
+
+// result_type returns the kind of `l op r` for the integer operands `l` and `r`.
+pub fn result_type(l Value, r Value) ValueType {
+	if r.type.bit_width() > l.type.bit_width() {
+		return r.type
+	}
+	return l.type
+}
 
 pub fn (l Value) subtract(r Value) Value {
 	if l.type == .ptr {
@@ -1052,7 +1060,7 @@ pub fn (l Value) subtract(r Value) Value {
 	if l.is_float() || r.is_float() {
 		return value_of(numeric_to_f64(l) - numeric_to_f64(r))
 	}
-	return narrow_i(l.type, numeric_to_i64(l) - numeric_to_i64(r))
+	return narrow_i(result_type(l, r), numeric_to_i64(l) - numeric_to_i64(r))
 }
 
 pub fn (l Value) multiply(r Value) Value {
@@ -1060,7 +1068,7 @@ pub fn (l Value) multiply(r Value) Value {
 	if l.is_float() || r.is_float() {
 		return value_of(numeric_to_f64(l) * numeric_to_f64(r))
 	}
-	return narrow_i(l.type, numeric_to_i64(l) * numeric_to_i64(r))
+	return narrow_i(result_type(l, r), numeric_to_i64(l) * numeric_to_i64(r))
 }
 
 pub fn (l Value) divide(r Value) Value {
@@ -1068,33 +1076,35 @@ pub fn (l Value) divide(r Value) Value {
 	if l.is_float() || r.is_float() {
 		return value_of(numeric_to_f64(l) / numeric_to_f64(r))
 	}
-	if l.type.is_unsigned() {
-		return narrow_u(l.type, numeric_to_u64(l) / numeric_to_u64(r))
+	t := result_type(l, r)
+	if t.is_unsigned() {
+		return narrow_u(t, numeric_to_u64(l) / numeric_to_u64(r))
 	}
-	return narrow_i(l.type, numeric_to_i64(l) / numeric_to_i64(r))
+	return narrow_i(t, numeric_to_i64(l) / numeric_to_i64(r))
 }
 
 pub fn (l Value) remainder(r Value) Value {
 	require_numeric(l, r, '%')
-	if l.type.is_unsigned() {
-		return narrow_u(l.type, numeric_to_u64(l) % numeric_to_u64(r))
+	t := result_type(l, r)
+	if t.is_unsigned() {
+		return narrow_u(t, numeric_to_u64(l) % numeric_to_u64(r))
 	}
-	return narrow_i(l.type, numeric_to_i64(l) % numeric_to_i64(r))
+	return narrow_i(t, numeric_to_i64(l) % numeric_to_i64(r))
 }
 
 pub fn (l Value) bit_and(r Value) Value {
 	require_numeric(l, r, '&')
-	return narrow_u(l.type, numeric_to_u64(l) & numeric_to_u64(r))
+	return narrow_u(result_type(l, r), numeric_to_u64(l) & numeric_to_u64(r))
 }
 
 pub fn (l Value) bit_or(r Value) Value {
 	require_numeric(l, r, '|')
-	return narrow_u(l.type, numeric_to_u64(l) | numeric_to_u64(r))
+	return narrow_u(result_type(l, r), numeric_to_u64(l) | numeric_to_u64(r))
 }
 
 pub fn (l Value) bit_xor(r Value) Value {
 	require_numeric(l, r, '^')
-	return narrow_u(l.type, numeric_to_u64(l) ^ numeric_to_u64(r))
+	return narrow_u(result_type(l, r), numeric_to_u64(l) ^ numeric_to_u64(r))
 }
 
 pub fn (v Value) bit_not() Value {

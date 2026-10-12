@@ -276,6 +276,9 @@ pub fn (m &Memory) value_add(l bc.Value, r bc.Value) bc.Value {
 	if !l.is_numeric() || !r.is_numeric() {
 		panic('(${@FILE_LINE}) Memory.value_add can not add (${l.type_name()} + ${r.type_name()}) "${l.literal()}" + "${r.literal()}"')
 	}
+	if bc.result_type(l, r) != l.type {
+		return m.value_add(r, l)
+	}
 	if l.is_float() || r.is_float() {
 		return bc.value_of(bc.numeric_to_f64(l) + bc.numeric_to_f64(r))
 	}
