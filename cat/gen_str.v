@@ -1372,13 +1372,13 @@ fn (mut c Cat) gen_map_str(mut sb strings.Builder, mtype types.Map, scope_key Sc
 	c.write_map_str(mut sb, key_ident, value_ident, key_is_str, mtype.value_type, scope_key)
 }
 
-// is_simple_str_type returns `true` for a primitive or string that is not a ref.
-fn is_simple_str_type(t types.Type) bool {
+// is_map_str_key_type returns `true` for a map *key* that has a generated `str()`.
+fn is_map_str_key_type(t types.Type) bool {
 	if t.is_ref() {
 		return false
 	}
 	base := t.unwrap_alias().with_refs(0)
-	return base is types.Primitive || base is types.String
+	return base is types.Primitive || base is types.String || base is types.Enum
 }
 
 // is_map_str_value_type returns `true` for a map *value* that has a generated `str()`.
@@ -1480,7 +1480,7 @@ fn (mut c Cat) register_container_str(t types.Type, key ScopeKey, mut maps map[s
 	} else if base is types.Map {
 		kc := c.map_concrete(base.key_type, key)
 		vc := c.map_concrete(base.value_type, key)
-		if is_simple_str_type(kc) && is_map_str_value_type(vc) {
+		if is_map_str_key_type(kc) && is_map_str_value_type(vc) {
 			mtype := types.Map{
 				key_type:   kc
 				value_type: vc

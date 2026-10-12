@@ -84,6 +84,17 @@ fn (mut c Cat) comptime_generate_enum_cast_fns(mut code_ast ast.AST) ![]ast.Stmt
 	return ids
 }
 
+// map_init_key_ident returns the key type ident of `e`, inferred from its first key for a `#{k: v}` literal.
+fn (c &Cat) map_init_key_ident(code_ast &ast.AST, e ast.MapInitExpr) string {
+	if !e.key_type.is_unknown() || e.kv_exprs.len == 0 {
+		return e.key_type.ident()
+	}
+	key_id := e.kv_exprs[0].key
+	key := ScopeKey.from_id(c.expr_scope_id(code_ast, key_id) or { code_ast.scope_id })
+	t := c.infer_type_from_expr(code_ast, key, code_ast.expr(key_id)) or { return '' }
+	return t.ident()
+}
+
 // generate_enum_cast_fns generates `__enum_from_int_<Enum>` functions for every enum in `code_ast` that casts to an integer.
 // generate_enum_cast_fns returns the merged statement ids.
 fn (mut c Cat) generate_enum_cast_fns(mut code_ast ast.AST) ![]ast.StmtId {
@@ -96,8 +107,9 @@ fn (mut c Cat) generate_enum_cast_fns(mut code_ast ast.AST) ![]ast.StmtId {
 	for i := 1; i < code_ast.exprs.len; i++ {
 		e := code_ast.exprs[i]
 		if e is ast.MapInitExpr {
-			if e.key_type.ident() in own {
-				enums[e.key_type.ident()] = true
+			key_ident := c.map_init_key_ident(code_ast, e)
+			if key_ident in own {
+				enums[key_ident] = true
 			}
 		}
 	}
