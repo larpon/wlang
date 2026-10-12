@@ -2,6 +2,7 @@ struct S1 {
 	f1 int = 10
 	f2 int = 20
 }
+
 struct S2 {
 	f1 int = 30
 	f2 int = 40

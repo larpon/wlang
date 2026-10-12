@@ -5,9 +5,11 @@ pub fn answer() int {
 fn secret() int {
 	return 99
 }
+
 pub struct Box {
 	v int
 }
+
 pub fn make_box(v int) Box {
 	return Box{v: v}
 }

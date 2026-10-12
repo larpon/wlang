@@ -11,6 +11,7 @@ nested :: u32(i16(7))
 struct Pt {
 	x int
 }
+
 p := &Pt{x: 1}
 opaque :: &void(p)
 back :: &Pt(opaque)

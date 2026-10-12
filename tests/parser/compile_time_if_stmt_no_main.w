@@ -10,6 +10,7 @@ fn add(a f64, b f64) f64 {
 	}
 	return a + b
 }
+
 c :: add(40, 2)
 println(c)
 assert c == math.pi

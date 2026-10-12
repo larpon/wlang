@@ -10,6 +10,7 @@ $c libsdl {
 
 @[foreign: libsdl; typedef]
 struct SDL_Window {}
+
 @[foreign: libsdl; typedef]
 struct SDL_Renderer {}
 

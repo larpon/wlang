@@ -1,6 +1,7 @@
 struct Box {
 	v int
 }
+
 alias Boxed = Box
 
 enum Color {
@@ -8,21 +9,25 @@ enum Color {
 	green
 	blue
 }
+
 fn (b Box) doubled() int {
 	return b.v * 2
 }
+
 fn option(x int) ?int {
 	if x < 0 {
 		return none
 	}
 	return x
 }
+
 fn result(x int) !Box {
 	if x < 0 {
 		return error('negative')
 	}
 	return Box{v: x}
 }
+
 fn main() {
 	b := Box{v: 21}
 	println(b.doubled())

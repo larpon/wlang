@@ -1,6 +1,7 @@
 fn determine_moons() u8 {
 	return 2
 }
+
 moons :: $run determine_moons()
 
 struct Planet {

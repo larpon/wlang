@@ -32,6 +32,7 @@ assert back == i32(3)
 fn double(n i32) i32 {
 	return n + n
 }
+
 assert double(i32(21)) == i32(42)
 assert double(21) == i32(42)
 

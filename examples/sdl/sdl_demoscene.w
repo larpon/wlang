@@ -34,8 +34,10 @@ $c libsdl {
 
 @[foreign: libsdl; typedef]
 struct SDL_Window {}
+
 @[foreign: libsdl; typedef]
 struct SDL_Renderer {}
+
 @[foreign: libsdl; typedef]
 struct SDL_AudioStream {}
 

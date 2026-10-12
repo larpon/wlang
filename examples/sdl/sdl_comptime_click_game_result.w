@@ -10,7 +10,9 @@
 libsdl :: $library './libSDL3.so'
 
 struct SDL_Window {} // opaque type
+
 struct SDL_Renderer {} // opaque type
+
 struct SDL_FRect {
 	x f32
 	y f32

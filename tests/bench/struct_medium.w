@@ -3,45 +3,54 @@ struct Color {
 	g int = 128
 	b int = 0
 }
+
 struct Person {
 	age   int = 25
 	score int = 100
 	level int = 1
 }
+
 struct Config {
 	width  int = 800
 	height int = 600
 	depth  int = 32
 }
+
 struct Rect {
 	x1 int = 0
 	y1 int = 0
 	x2 int = 100
 	y2 int = 100
 }
+
 struct Task {
 	priority int = 5
 	status   int = 0
 	retries  int = 3
 }
+
 struct Account {
 	balance int = 0
 	limit   int = 1000
 }
+
 struct Sensor {
 	rate      int = 60
 	threshold int = 50
 	gain      int = 1
 }
+
 struct Vehicle {
 	speed int = 0
 	fuel  int = 100
 	gear  int = 1
 }
+
 struct Message {
 	code int = 200
 	size int = 0
 }
+
 struct Metric {
 	count int = 0
 	total int = 0

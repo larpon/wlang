@@ -3,5 +3,6 @@ enum Color {
 	green
 	blue
 }
+
 c :: Color.green
 println(c)

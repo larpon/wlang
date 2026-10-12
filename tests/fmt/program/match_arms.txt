@@ -6,6 +6,7 @@ fn freq(id int) f32 {
 		else { 0.0 }
 	}
 }
+
 fn classify(n int) int {
 	r := 0
 	match n {
@@ -18,6 +19,7 @@ fn classify(n int) int {
 	}
 	return r
 }
+
 fn group(ch rune) string {
 	return match ch {
 		` `, `\t`, `\r` { 'ws' }
@@ -25,6 +27,7 @@ fn group(ch rune) string {
 		else { 'other' }
 	}
 }
+
 fn main() {
 	println(freq(1))
 	println(classify(1))

@@ -4,4 +4,5 @@ fn m() int {
 	}
 	return w() + 2
 }
+
 assert m() == 42

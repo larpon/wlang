@@ -38,6 +38,7 @@ mut:
 	wfmt_until_index  int // byte index
 	last_emitted_line int // source line num
 	last_was_alias    bool
+	last_was_block    bool
 	col               int // chars already on the current line before the expr being formatted
 	force_inline      bool
 }
@@ -855,7 +856,14 @@ fn (mut f Fmt) walk_seq(a &AST, id StmtId) string {
 	indents := f.indents()
 	mut sb := strings.new_builder(128)
 	defer { unsafe { sb.free() } }
+	is_top_level := f.indent == 0
+	is_block := is_top_level && is_block_decl(a, stmt)
+	// top-level block declarations are separated by a blank line
+	needs_blank := is_top_level && (is_block || f.last_was_block) && f.last_emitted_line > 0
 	lead := f.leading(stmt.pos.index, indents)
+	if needs_blank && lead != '' && !lead.starts_with('\n') {
+		sb.write_string('\n')
+	}
 	sb.write_string(lead)
 	if stmt.pos.index < f.wfmt_until_index {
 		return sb.str()
@@ -865,12 +873,32 @@ fn (mut f Fmt) walk_seq(a &AST, id StmtId) string {
 	f.last_was_alias = stmt is AliasDeclStmt
 	if gap_blank {
 		sb.write_string('\n')
-	} else if prev_was_alias && lead == '' && stmt !is AliasDeclStmt && f.last_emitted_line > 0 {
+	} else if lead == '' && f.last_emitted_line > 0
+		&& (needs_blank || (prev_was_alias && stmt !is AliasDeclStmt)) {
 		sb.write_string('\n')
 	}
 	sb.write_string(f.walk(a, id))
 	f.last_emitted_line = f.stmt_end_line(a, id)
+	if is_top_level {
+		f.last_was_block = is_block
+	}
 	return sb.str()
+}
+
+// is_block_decl returns `true` for "block" declarations (struct, union, enum or fn with a body).
+fn is_block_decl(a &AST, stmt Stmt) bool {
+	return match stmt {
+		UnionOrStructDeclStmt, EnumDeclStmt {
+			true
+		}
+		DeclStmt {
+			value := a.expr(stmt.value)
+			value is FnExpr && value.foreign == none
+		}
+		else {
+			false
+		}
+	}
 }
 
 pub fn (mut f Fmt) walk(a &AST, id StmtId) string {

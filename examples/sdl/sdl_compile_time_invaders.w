@@ -19,7 +19,9 @@ $c libsdl {
 libc :: $system_library 'libc'
 
 struct SDL_Window {}
+
 struct SDL_Renderer {}
+
 struct SDL_FRect {
 	x f32
 	y f32

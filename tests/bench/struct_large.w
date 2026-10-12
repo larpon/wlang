@@ -3,68 +3,82 @@ struct Alpha {
 	f2 int = 2
 	f3 int = 3
 }
+
 struct Bravo {
 	f1 int = 10
 	f2 int = 20
 	f3 int = 30
 }
+
 struct Charlie {
 	f1 int = 100
 	f2 int = 200
 }
+
 struct Delta {
 	f1 int = 4
 	f2 int = 5
 	f3 int = 6
 	f4 int = 7
 }
+
 struct Echo {
 	f1 int = 11
 	f2 int = 22
 	f3 int = 33
 }
+
 struct Foxtrot {
 	f1 int = 50
 	f2 int = 60
 }
+
 struct Golf {
 	f1 int = 70
 	f2 int = 80
 	f3 int = 90
 }
+
 struct Hotel {
 	f1 int = 111
 	f2 int = 222
 	f3 int = 333
 }
+
 struct India {
 	f1 int = 8
 	f2 int = 9
 }
+
 struct Juliet {
 	f1 int = 41
 	f2 int = 42
 	f3 int = 43
 }
+
 struct Kilo {
 	f1 int = 500
 	f2 int = 600
 	f3 int = 700
 }
+
 struct Lima {
 	f1 int = 13
 	f2 int = 14
 }
+
 struct Mike {
 	f1 int = 15
 	f2 int = 16
 	f3 int = 17
 }
+
 struct November {
 	f1 int = 18
 	f2 int = 19
 	f3 int = 20
 }
+
 struct Oscar {
 	f1 int = 21
 	f2 int = 23

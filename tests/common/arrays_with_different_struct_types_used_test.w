@@ -2,6 +2,7 @@ struct Aa {
 	x f32
 	y f32
 }
+
 struct Bb {
 	x f32
 	y f32

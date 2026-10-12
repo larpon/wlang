@@ -104,6 +104,7 @@ fn test_input() {
 
 	println('ok')
 }
+
 fn test_make() {
 	inp := input.make(event_queue_size: 4) or { panic(err.msg()) }
 	inp.send_key(.key_a, true)

@@ -9,6 +9,7 @@ alias BinOp = fn (a int, b int) int
 add :: fn(a int, b int) int {
 	return a + b
 }
+
 mul :: fn(a int, b int) int {
 	return a * b
 }

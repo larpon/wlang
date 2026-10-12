@@ -1,6 +1,7 @@
 fn elements() u8 {
 	return 2
 }
+
 ne :: $run elements()
 
 fn (fs [ne]int) make_zero() [ne]int {

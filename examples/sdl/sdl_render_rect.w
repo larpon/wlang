@@ -14,6 +14,7 @@ $c libsdl {
 
 @[foreign: libsdl; typedef]
 struct SDL_Window {} // opaque type
+
 @[foreign: libsdl; typedef]
 struct SDL_Renderer {} // opaque type
 

@@ -9,12 +9,15 @@ fn (l Leaf) sum_with(extra int) int {
 struct Lv1 {
 	leaf Leaf
 }
+
 struct Lv2 {
 	l1 Lv1
 }
+
 struct Lv3 {
 	l2 Lv2
 }
+
 struct Lv4 {
 	l3 Lv3
 }

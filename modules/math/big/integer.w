@@ -23,6 +23,7 @@ pub digit_bits :: 60 // 60bits
 max_digit :: (u64(1) << digit_bits) - u64(1)
 // NOTE: `min_int` is a V builtin const
 min_int :: int(-2147483648)
+
 // big.Integer
 // -----------
 // It has the following properties:
