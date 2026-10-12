@@ -66,12 +66,21 @@ pub const ilp32 = DataLayout{
 	pointer_align: 4
 }
 
+// host returns the data layout of the host `cmd/wlang` runs on.
+pub fn host() DataLayout {
+	// `$if x32` follows V's `-m64` flag, not the pointer size of the C compiler
+	if sizeof(voidptr) == 4 {
+		return ilp32
+	}
+	return host_64
+}
+
 // for_os returns the data layout of the `--os` target `target_os`.
 pub fn for_os(target_os string) DataLayout {
 	if target_os == w.c_os_wasm32_emcc {
 		return ilp32
 	}
-	return host_64
+	return host()
 }
 
 // prim_size returns the native byte size of primitive kind `t` for this `DataLayout`.

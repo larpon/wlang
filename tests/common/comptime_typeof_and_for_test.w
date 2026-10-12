@@ -23,7 +23,7 @@ fn test_comptime_typeof_and_for() {
 	ts := $typeof(string)
 	assert ts.name == 'string'
 	assert ts.kind == .string
-	assert ts.size == 16
+	assert ts.size == 2 * $sizeof(&void) // `str &u8` + `len u32` padded to the pointer alignment
 
 	tp := $typeof(Point)
 	assert tp.name == 'Point'
@@ -44,6 +44,6 @@ fn test_comptime_typeof_and_for() {
 
 	assert $sizeof(Point) == 16
 	assert $sizeof(Color) == 4
-	assert $sizeof(string) == 16
+	assert $sizeof(string) == 2 * $sizeof(&void)
 	assert $sizeof(int) == 4
 }

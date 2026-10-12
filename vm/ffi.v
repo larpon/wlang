@@ -16,6 +16,7 @@ fn C.gettid() int
 const default_system_lib_paths = {
 	'libc':       [
 		$d('ffi_libc_path', '/usr/lib/libc.so.6'),
+		'libc.so.6',
 		'${@VMODROOT}/libc.so',
 		'ucrtbase.dll',
 		'msvcrt.dll',
@@ -23,6 +24,7 @@ const default_system_lib_paths = {
 	'libm':       [
 		$d('ffi_libm_path', '/usr/lib/libm.so'),
 		'/usr/lib/libm.so.6',
+		'libm.so.6',
 		'${@VMODROOT}/libm.so',
 		'ucrtbase.dll',
 		'msvcrt.dll',
@@ -31,6 +33,7 @@ const default_system_lib_paths = {
 		$d('ffi_libffi_path', '/usr/lib/libffi.so.8'),
 		'/usr/lib/libffi.so',
 		'/usr/lib/libffi.dylib',
+		'libffi.so.8',
 		'libffi-8.dll',
 		'${@VMODROOT}/libffi.so',
 	]
@@ -39,6 +42,7 @@ const default_system_lib_paths = {
 		'/usr/lib/libsqlite3.so',
 		'/usr/lib/x86_64-linux-gnu/libsqlite3.so.0',
 		'/usr/lib/libsqlite3.dylib',
+		'libsqlite3.so.0',
 		'sqlite3.dll',
 	]
 	'msvcrt':     [
@@ -310,7 +314,7 @@ fn primitive_c_size(prim w.Type) ?int {
 	if prim !in w.c_typed_primitives {
 		return none
 	}
-	return target.host_64.prim_size(prim)
+	return target.host().prim_size(prim)
 }
 
 // primitive_ffi_type_ref returns the libffi Type pointer for a W primitive.
@@ -584,7 +588,7 @@ pub fn (mut f FFI) read_var(m &Memory, ffi_sym bc.FFISymbol) !bc.Value {
 	}
 	addr := f.resolve_var_sym(ffi_sym)!
 	if ffi_sym.type.is_ref() {
-		return bc.Value.pointer(unsafe { *(&u64(addr)) }, memory.rt_types.register_type(ffi_sym.type))
+		return bc.Value.pointer(bc.read_native_ptr(addr), memory.rt_types.register_type(ffi_sym.type))
 	}
 	if ffi_sym.type is types.Primitive {
 		return bc.read_native_primitive(addr, (ffi_sym.type as types.Primitive).type)
@@ -611,9 +615,7 @@ pub fn (mut f FFI) write_var(m &Memory, ffi_sym bc.FFISymbol, val bc.Value) ! {
 		if val.type !in [.ptr, .agg, .nil] {
 			return error('(${@FILE_LINE}) FFI variable "${ffi_sym.name}": expected pointer or nil for write, got ${val.type_name()}')
 		}
-		unsafe {
-			*(&u64(addr)) = val.addr()
-		}
+		bc.write_native_ptr(addr, val.addr())
 		return
 	}
 	if ffi_sym.type is types.Primitive {
@@ -767,7 +769,7 @@ fn c_callback_handler(cif &ffi.Cif, ret voidptr, args &voidptr, user_data voidpt
 	for i in 1 .. cb.sig.len {
 		arg := unsafe { args[i - 1] }
 		value := if cb.sig[i] == bc.c_callback_ptr {
-			bc.Value.pointer(unsafe { *(&u64(arg)) }, memory.ptr_type_id(.void))
+			bc.Value.pointer(bc.read_native_ptr(arg), memory.ptr_type_id(.void))
 		} else {
 			bc.read_native_primitive(arg, unsafe { w.Type(cb.sig[i]) })
 		}
@@ -785,9 +787,7 @@ fn c_callback_handler(cif &ffi.Cif, ret voidptr, args &voidptr, user_data voidpt
 		exit(1)
 	}
 	if cb.sig[0] == bc.c_callback_ptr {
-		unsafe {
-			*(&u64(ret)) = result.addr()
-		}
+		bc.write_native_ptr(ret, result.addr())
 		return
 	}
 	t := unsafe { w.Type(cb.sig[0]) }

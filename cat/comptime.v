@@ -1222,6 +1222,8 @@ fn (mut c Cat) comptime_const_expr_at(mut code_ast ast.AST, e ast.CompTimeConstE
 					is_true = e.ident == 'amd64'
 				} $else $if arm64 {
 					is_true = e.ident == 'arm64'
+				} $else $if arm32 {
+					is_true = e.ident == 'arm32'
 				} $else $if i386 {
 					is_true = e.ident == 'i386'
 				} $else {

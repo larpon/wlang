@@ -118,6 +118,8 @@ c_stat_mode_offset :: $if @os.macos || @os.wasm32_emcc {
 	4 // dev_t st_dev (i32/u32) precedes mode_t st_mode (u16)
 } $else $if @os.windows {
 	6 // _dev_t (u32) + _ino_t (u16) precede st_mode (u16)
+} $else $if @arch.arm64 || @arch.arm32 || @arch.i386 {
+	16 // st_mode offset in the generic (arm64) and the 32-bit glibc layouts
 } $else {
 	24 // st_dev + st_ino + st_nlink (u64 each) precede st_mode
 }
@@ -131,6 +133,8 @@ c_stat_mtime_offset :: $if @os.macos {
 	56 // st_mtim.tv_sec (musl, 32 bit)
 } $else $if @arch.arm64 {
 	88 // st_mtim.tv_sec (generic layout)
+} $else $if @arch.arm32 || @arch.i386 {
+	64 // st_mtim.tv_sec (glibc, 32-bit `off_t` and `time_t`)
 } $else {
 	88 // st_mtim.tv_sec (x86_64 layout)
 }
@@ -140,6 +144,8 @@ c_dirent_name_offset :: $if @os.macos {
 	21 // d_ino (u64) + d_seekoff (u64) + d_reclen (u16) + d_namlen (u16) + d_type (u8)
 } $else $if @os.freebsd || @os.openbsd {
 	24 // d_fileno (u64) + d_off (u64) + d_reclen (u16) + d_type (u8) + padding and d_namlen
+} $else $if @arch.arm32 || @arch.i386 {
+	11 // d_ino (u32) + d_off (u32) + d_reclen (u16) + d_type (u8)
 } $else {
 	19 // d_ino (u64) + d_off (u64) + d_reclen (u16) + d_type (u8)
 }
@@ -262,6 +268,12 @@ pub fn file_last_mod_unix(path string, a mem.Allocator) i64 {
 	if r != 0 {
 		alloc.free(buf)
 		return 0
+	}
+	$if @arch.arm32 || @arch.i386 {
+		ptime32 :: &i32(&u8(buf) + c_stat_mtime_offset)
+		mtime32 :: i64(ptime32[0])
+		alloc.free(buf)
+		return mtime32
 	}
 	ptime :: &i64(&u8(buf) + c_stat_mtime_offset)
 	mtime :: ptime[0]

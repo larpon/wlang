@@ -496,6 +496,20 @@ pub enum Kind as u8 {
 	map
 }
 
+// read_native_ptr returns the native (pointer sized) address stored at `ptr`.
+@[inline]
+pub fn read_native_ptr(ptr voidptr) u64 {
+	return u64(unsafe { *(&usize(ptr)) })
+}
+
+// write_native_ptr writes the address `addr` at `ptr` as a native (pointer sized) value.
+@[inline]
+pub fn write_native_ptr(ptr voidptr, addr u64) {
+	unsafe {
+		*(&usize(ptr)) = usize(addr)
+	}
+}
+
 // read_native_primitive returns the primitive of kind `t` at `ptr` (C-ABI layout) as a `Value`.
 pub fn read_native_primitive(ptr voidptr, t w.Type) Value {
 	return unsafe {
@@ -507,9 +521,9 @@ pub fn read_native_primitive(ptr voidptr, t w.Type) Value {
 			.u16 { value_of(*(&u16(ptr))) }
 			.u32 { value_of(*(&u32(ptr))) }
 			.i64 { value_of(*(&i64(ptr))) }
-			.isize { value_of(isize(*(&i64(ptr)))) }
+			.isize { value_of(*(&isize(ptr))) }
 			.u64 { value_of(*(&u64(ptr))) }
-			.usize { value_of(usize(*(&u64(ptr)))) }
+			.usize { value_of(*(&usize(ptr))) }
 			.f32 { value_of(*(&f32(ptr))) }
 			.f64 { value_of(*(&f64(ptr))) }
 			.bool { value_of(*(&u8(ptr)) != 0) }
@@ -529,9 +543,9 @@ pub fn write_native_primitive(ptr voidptr, t w.Type, v Value) {
 			.u16 { *(&u16(ptr)) = u16(numeric_to_u64(v)) }
 			.u32 { *(&u32(ptr)) = u32(numeric_to_u64(v)) }
 			.i64 { *(&i64(ptr)) = numeric_to_i64(v) }
-			.isize { *(&i64(ptr)) = numeric_to_i64(v) }
+			.isize { *(&isize(ptr)) = isize(numeric_to_i64(v)) }
 			.u64 { *(&u64(ptr)) = numeric_to_u64(v) }
-			.usize { *(&u64(ptr)) = numeric_to_u64(v) }
+			.usize { *(&usize(ptr)) = usize(numeric_to_u64(v)) }
 			.f32 { *(&f32(ptr)) = f32(numeric_to_f64(v)) }
 			.f64 { *(&f64(ptr)) = numeric_to_f64(v) }
 			.bool { *(&u8(ptr)) = if v.as_bool() { u8(1) } else { u8(0) } }

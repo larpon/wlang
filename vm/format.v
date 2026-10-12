@@ -105,7 +105,7 @@ fn (v &VM) array_type(addr u64, type_id u16) ?(u64, int, int) {
 	len_field := rt.field(w.c_array_len_field)?
 	elem_size_field := rt.field(w.c_array_elem_size_field)?
 	unsafe {
-		data := *(&u64(voidptr(addr + data_field.offset)))
+		data := bc.read_native_ptr(voidptr(addr + data_field.offset))
 		len := *(&int(voidptr(addr + len_field.offset)))
 		elem_size := *(&int(voidptr(addr + elem_size_field.offset)))
 		return data, len, elem_size
@@ -243,8 +243,8 @@ fn (mut v VM) strings_equal(a_addr u64, b_addr u64) bool {
 		if a_len == 0 {
 			return true
 		}
-		a_str := *(&u64(voidptr(a_addr + str_field.offset)))
-		b_str := *(&u64(voidptr(b_addr + str_field.offset)))
+		a_str := bc.read_native_ptr(voidptr(a_addr + str_field.offset))
+		b_str := bc.read_native_ptr(voidptr(b_addr + str_field.offset))
 		if a_str == 0 || b_str == 0 {
 			return a_str == b_str
 		}
@@ -265,8 +265,8 @@ fn (mut v VM) strings_compare(a_addr u64, b_addr u64) int {
 		b_len := *(&u32(voidptr(b_addr + len_field.offset)))
 		n := if a_len < b_len { a_len } else { b_len }
 		if n > 0 {
-			a_str := *(&u64(voidptr(a_addr + str_field.offset)))
-			b_str := *(&u64(voidptr(b_addr + str_field.offset)))
+			a_str := bc.read_native_ptr(voidptr(a_addr + str_field.offset))
+			b_str := bc.read_native_ptr(voidptr(b_addr + str_field.offset))
 			res := vmemcmp(voidptr(a_str), voidptr(b_str), int(n))
 			if res != 0 {
 				return res
@@ -283,7 +283,7 @@ fn (mut v VM) make_thread_value(tid u16, result bc.Value) bc.Value {
 	addr := u64(memory.alloc(int(rt.size)))
 	if handle := rt.field(w.c_async_thread_handle_field) {
 		unsafe {
-			*(&u64(voidptr(addr + handle.offset))) = 0
+			bc.write_native_ptr(voidptr(addr + handle.offset), 0)
 		}
 	}
 	if ret := rt.field(w.c_async_thread_result_field) {
@@ -305,7 +305,7 @@ fn (mut v VM) make_thread_value(tid u16, result bc.Value) bc.Value {
 			v.store_value(cell, result_tid, result)
 		}
 		unsafe {
-			*(&u64(voidptr(addr + ret.offset))) = cell
+			bc.write_native_ptr(voidptr(addr + ret.offset), cell)
 		}
 	}
 	return bc.Value.aggregate(addr, tid)

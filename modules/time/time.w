@@ -10,11 +10,19 @@ $c libc {
 	$flag .ld -lc
 }
 
-// timespec is C `<time.h>` `struct timespec`.
-@[typedef]
-pub struct timespec {
-	tv_sec  i64
-	tv_nsec i64
+// timespec is C `<time.h>` `struct timespec` (`time_t` and `long` are pointer sized on Linux/macOS).
+$if @os.windows || @os.wasm32_emcc {
+	@[typedef]
+	pub struct timespec {
+		tv_sec  i64
+		tv_nsec i64
+	}
+} $else {
+	@[typedef]
+	pub struct timespec {
+		tv_sec  isize
+		tv_nsec isize
+	}
 }
 
 fn c_clock_gettime(clk int, ts &timespec) int $foreign libc 'clock_gettime'
@@ -182,8 +190,8 @@ pub fn sleep(duration Duration) {
 		return
 	}
 	req := timespec{
-		tv_sec:  n / second
-		tv_nsec: n % second
+		tv_sec:  isize(n / second)
+		tv_nsec: isize(n % second)
 	}
 	rem := timespec{}
 	for c_nanosleep(&req, &rem) < 0 {
@@ -268,10 +276,10 @@ pub fn (d Duration) timespec() timespec {
 	c_clock_gettime(c_clock_realtime, &ts)
 	d_sec := d / second
 	d_nsec := d % second
-	ts.tv_sec += d_sec
-	ts.tv_nsec += d_nsec
-	if ts.tv_nsec > i64(second) {
-		ts.tv_nsec -= i64(second)
+	ts.tv_sec += isize(d_sec)
+	ts.tv_nsec += isize(d_nsec)
+	if i64(ts.tv_nsec) > i64(second) {
+		ts.tv_nsec -= isize(second)
 		ts.tv_sec++
 	}
 	return ts

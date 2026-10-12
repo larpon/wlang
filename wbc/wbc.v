@@ -274,7 +274,7 @@ fn (mut out WByteCode) write_header(has_context bool) {
 	if has_context {
 		flags.set(.has_context)
 	}
-	$if amd64 || arm64 {
+	if sizeof(voidptr) == 8 {
 		flags.set(.host_64bit)
 	}
 	out.write_u32(u32(flags))
@@ -725,10 +725,7 @@ fn verify_host_compat(flags Flag, value_width u8) ! {
 	if value_width != u8(bc.c_sizeof_value) {
 		return error('(${@FILE_LINE}) bc.Value size mismatch saver=${value_width}, loader=${bc.c_sizeof_value}')
 	}
-	mut host_64 := false
-	$if amd64 || arm64 {
-		host_64 = true
-	}
+	host_64 := sizeof(voidptr) == 8
 	saved_64 := flags.has(.host_64bit)
 	if saved_64 != host_64 {
 		return error('(${@FILE_LINE}) host bit mismatch: saved as 64-bit=${saved_64}, loader 64-bit=${host_64}')

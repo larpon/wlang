@@ -48,7 +48,7 @@ $c libc {
 	#define cpu_relax() __asm__ __volatile__ ("pause")
 	#elif (defined(__aarch64__) || defined(_M_ARM64) || defined(__arm__) || defined(_M_ARM)) && defined(__TINYC__) // cpu_relax: TCC compiler limitation, assembly not supported on ARM
 	#define cpu_relax()
-	#elif defined(__aarch64__) || defined(_M_ARM64) || defined(__arm__) || defined(_M_ARM) // cpu_relax: ARM architecture uses YIELD instruction for power-efficient spinning
+	#elif defined(__aarch64__) || defined(_M_ARM64) || defined(_M_ARM) || (defined(__arm__) && (__ARM_ARCH >= 7 || defined(__ARM_ARCH_6K__) || defined(__ARM_ARCH_6KZ__))) // cpu_relax: ARM uses YIELD (ARMv6K+) for power-efficient spinning
 	#define cpu_relax() __asm__ __volatile__ ("yield" ::: "memory")
 	#elif defined(__riscv) && __riscv_xlen == 64 // cpu_relax: RISC-V 64-bit has no dedicated pause instruction, using alternative sequence
 	#define cpu_relax() __asm__ __volatile__ ("fence rw, rw\n\tandi a0, a0, 0\n\t" ::: "memory", "a0")

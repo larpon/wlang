@@ -98,7 +98,7 @@ fn align_up(offset int, align int) int {
 }
 
 // typeinfo_primitive returns the `TInfo` of primitive type identifiers.
-fn typeinfo_primitive(ident string) ?TInfo {
+fn (c &Cat) typeinfo_primitive(ident string) ?TInfo {
 	mut ti := TInfo{
 		kind: w.c_typeinfo_kind_primitive
 		name: ident
@@ -107,7 +107,8 @@ fn typeinfo_primitive(ident string) ?TInfo {
 		'i8', 'u8', 'bool', 'char' { 1 }
 		'i16', 'u16' { 2 }
 		'i32', 'int', 'u32', 'f32' { 4 }
-		'i64', 'u64', 'isize', 'usize', 'f64' { 8 }
+		'i64', 'u64', 'f64' { 8 }
+		'isize', 'usize' { int(c.layout.pointer_size) }
 		else { return none }
 	}
 	ti.align = ti.size
@@ -137,7 +138,7 @@ fn typeinfo_literal_i64(code_ast &ast.AST, expr ast.Expr) ?i64 {
 
 // typeinfo_from_ident resolves a type identifier (e.g. `int`, `string`, `Point`) to its `TInfo`.
 fn (c &Cat) typeinfo_from_ident(code_ast &ast.AST, ident string) !TInfo {
-	if ti := typeinfo_primitive(ident) {
+	if ti := c.typeinfo_primitive(ident) {
 		return ti
 	}
 	if ident == w.c_builtin_rune_ident {
@@ -301,7 +302,7 @@ fn (c &Cat) typeinfo_from_decl(code_ast &ast.AST, stmt_id ast.StmtId, visited []
 			return c.typeinfo_from_struct_decl(code_ast, stmt, stmt.fields, visited)
 		}
 		ast.EnumDeclStmt {
-			backing := typeinfo_primitive('${stmt.as_type}') or {
+			backing := c.typeinfo_primitive('${stmt.as_type}') or {
 				TInfo{
 					size:   4
 					align:  4
@@ -418,8 +419,8 @@ fn (c &Cat) typeinfo_from_type(code_ast &ast.AST, t types.Type, visited []string
 		mut ti := TInfo{
 			kind:  w.c_typeinfo_kind_pointer
 			name:  t.ident()
-			size:  8
-			align: 8
+			size:  int(c.layout.pointer_size)
+			align: int(c.layout.pointer_align)
 		}
 		// self referencing type (e.g. `struct Node { next &Node }`)
 		if with_sub {
@@ -433,7 +434,7 @@ fn (c &Cat) typeinfo_from_type(code_ast &ast.AST, t types.Type, visited []string
 	}
 	match t {
 		types.Primitive {
-			return typeinfo_primitive('${t.type}') or {
+			return c.typeinfo_primitive('${t.type}') or {
 				return error('unsupported primitive "${t.type}" for type introspection')
 			}
 		}
@@ -546,8 +547,8 @@ fn (c &Cat) typeinfo_from_type(code_ast &ast.AST, t types.Type, visited []string
 			return TInfo{
 				kind:  w.c_typeinfo_kind_fn
 				name:  t.ident()
-				size:  8
-				align: 8
+				size:  int(c.layout.pointer_size)
+				align: int(c.layout.pointer_align)
 			}
 		}
 		types.Nil, types.Void {
@@ -605,8 +606,8 @@ fn (c &Cat) comptime_typeof_tinfo(code_ast &ast.AST, expr ast.CompTimeExpr) !TIn
 			mut wrapped := TInfo{
 				kind:  w.c_typeinfo_kind_pointer
 				name:  '&${ti.name}'
-				size:  8
-				align: 8
+				size:  int(c.layout.pointer_size)
+				align: int(c.layout.pointer_align)
 			}
 			wrapped.elem << ti
 			ti = wrapped

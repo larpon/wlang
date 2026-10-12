@@ -45,7 +45,7 @@ pub fn w_jobs() int {
 
 // is_32bit returns true if the current executable is running on a 32 bit system.
 pub fn is_32bit() bool {
-	$if @arch.i386 || @arch.wasm32 {
+	$if @arch.i386 || @arch.arm32 || @arch.wasm32 {
 		return true
 	}
 	return false
@@ -61,7 +61,7 @@ pub fn is_64bit() bool {
 
 // is_little_endian returns true if the current executable is running on a little-endian system.
 pub fn is_little_endian() bool {
-	$if @arch.amd64 || @arch.arm64 || @arch.i386 || @arch.wasm32 {
+	$if @arch.amd64 || @arch.arm64 || @arch.i386 || @arch.arm32 || @arch.wasm32 {
 		return true
 	}
 	return false
@@ -69,7 +69,7 @@ pub fn is_little_endian() bool {
 
 // is_big_endian returns true if the current executable is running on a big-endian system.
 pub fn is_big_endian() bool {
-	$if @arch.amd64 || @arch.arm64 || @arch.i386 || @arch.wasm32 {
+	$if @arch.amd64 || @arch.arm64 || @arch.i386 || @arch.arm32 || @arch.wasm32 {
 		return false
 	}
 	return true

@@ -135,12 +135,17 @@ pub fn build(res CResult, config BuildConfig) !string {
 	mut cmd := cc_command(config.cc, config.prod)!
 	cc_exe := cmd[0]
 	cmd << [c_path, '-o', bin_path]
+	cc_family := determine_cc(cc_exe)
+	if cc_family == .gcc {
+		// gcc < 5 defaults to C89, which has no `for (int i = 0; ...)`
+		cmd << '-std=gnu11'
+	}
 	if config.prod {
-		cmd << prod_cflags(determine_cc(cc_exe), target_os)
+		cmd << prod_cflags(cc_family, target_os)
 		cmd << '-DNDEBUG'
 	}
 	if res.backtrace {
-		cmd << if determine_cc(cc_exe) == .tcc { '-bt' } else { '-rdynamic' }
+		cmd << if cc_family == .tcc { '-bt' } else { '-rdynamic' }
 	}
 	cmd << res.cflags
 	cmd << config.cflags

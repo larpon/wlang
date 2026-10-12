@@ -118,14 +118,14 @@ fn __sleep_ms(ms i64) {
 		Sleep(u32(ms))
 	} $else {
 		alloc :: context.@allocator
-		req :: alloc.alloc(u64(16)) // struct timespec: tv_sec i64, tv_nsec i64
+		req :: alloc.alloc(u64(16)) // struct timespec: tv_sec, tv_nsec (pointer sized)
 		defer {
 			alloc.free(req)
 		}
-		psec := &i64(&u8(req))
-		pnsec := &i64(&u8(req) + 8)
-		psec[0] = ms / 1000
-		pnsec[0] = 1000000 * (ms % 1000)
+		psec := &isize(&u8(req))
+		pnsec := &isize(&u8(req) + $sizeof(isize))
+		psec[0] = isize(ms / 1000)
+		pnsec[0] = isize(1000000 * (ms % 1000))
 		// rem is nil: on EINTR the remaining time is not resumed, acceptable for frame pacing.
 		c_nanosleep(req, nil)
 	}

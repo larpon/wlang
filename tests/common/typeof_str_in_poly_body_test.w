@@ -5,7 +5,7 @@ fn probe(v $T) string {
 
 fn test_typeof_str_in_poly_body() {
 	assert probe(42) == '.primitive int 4'
-	assert probe('x') == '.string string 16'
+	assert probe('x') == '.string string ${2 * $sizeof(&void)}'
 	println(probe(42))
 	println(probe('x'))
 }

@@ -141,7 +141,7 @@ pub fn (m &Memory) write_string_type(addr u64, str_addr u64, len u32) {
 		panic('(${@FILE_LINE}) the builtin `string` type has no "${w.c_string_len_field}" field')
 	}
 	unsafe {
-		*(&u64(voidptr(addr + str_field.offset))) = str_addr
+		bc.write_native_ptr(voidptr(addr + str_field.offset), str_addr)
 		*(&u32(voidptr(addr + len_field.offset))) = len
 	}
 }
@@ -167,7 +167,7 @@ pub fn (m &Memory) read_string(addr u64) string {
 	str_field := rt.field(w.c_string_str_field) or { return '' }
 	len_field := rt.field(w.c_string_len_field) or { return '' }
 	unsafe {
-		str_addr := *(&u64(voidptr(addr + str_field.offset)))
+		str_addr := bc.read_native_ptr(voidptr(addr + str_field.offset))
 		len := *(&u32(voidptr(addr + len_field.offset)))
 		if str_addr == 0 || len == 0 {
 			return ''
@@ -192,7 +192,7 @@ pub fn (m &Memory) load_value(addr u64, type_id u16) bc.Value {
 	}
 	return match rt.kind {
 		.ptr {
-			bc.Value.pointer(unsafe { *(&u64(voidptr(addr))) }, type_id)
+			bc.Value.pointer(bc.read_native_ptr(voidptr(addr)), type_id)
 		}
 		.rune {
 			bc.value_of(rune(unsafe { *(&u32(voidptr(addr))) }))
@@ -206,7 +206,7 @@ pub fn (m &Memory) load_value(addr u64, type_id u16) bc.Value {
 			bc.c_nil_value
 		}
 		.fn {
-			ref := unsafe { *(&u64(voidptr(addr))) }
+			ref := bc.read_native_ptr(voidptr(addr))
 			if ref == 0 {
 				bc.c_nil_value
 			} else {
@@ -238,9 +238,7 @@ pub fn (m &Memory) store_value(addr u64, type_id u16, value bc.Value) {
 	}
 	match rt.kind {
 		.ptr, .fn {
-			unsafe {
-				*(&u64(voidptr(addr))) = value.addr()
-			}
+			bc.write_native_ptr(voidptr(addr), value.addr())
 		}
 		.rune {
 			unsafe {
