@@ -32,8 +32,8 @@ fn ast_addr_of(mut code_ast ast.AST, inner ast.ExprId, pos w.Pos) ast.ExprId {
 }
 
 fn ast_deref(mut code_ast ast.AST, ident_name string, scope_id string, pos w.Pos) ast.ExprId {
-	inner := ast_ident(mut code_ast, ident_name, scope_id, pos)
-	return ast_addr_of(mut code_ast, ast_addr_of(mut code_ast, inner, pos), pos)
+	return ast_value_deref(mut code_ast, ast_ident(mut code_ast, ident_name, scope_id,
+		pos), pos)
 }
 
 fn ast_cast(mut code_ast ast.AST, type types.Type, inner ast.ExprId, pos w.Pos) ast.ExprId {

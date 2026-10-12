@@ -1097,7 +1097,7 @@ fn (c &Cat) array_ptr_return_elem_type(code_ast ast.AST, expr ast.Expr) ?types.T
 // extract_array_pop extracts desugar AST code from an `arr.pop()` call at `call_id`.
 // returned statements can take several different forms:
 // `__ptr := &T(arr.pop())`
-// `__val := &&__ptr`
+// `__val := *__ptr`
 fn (mut c Cat) extract_array_pop(mut code_ast ast.AST, call_id ast.ExprId, elem_type types.Type, scope_id string) []ast.StmtId {
 	call := code_ast.expr(call_id)
 	pos := call.pos_bug()

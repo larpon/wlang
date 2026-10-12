@@ -628,6 +628,12 @@ fn (mut c Cat) resolve_types_in_or_blocks(mut code_ast ast.AST, expr_id ast.Expr
 		ast.IndexExpr {
 			c.resolve_types_in_or_blocks(mut code_ast, expr.left, scope_key)!
 			c.resolve_types_in_or_blocks(mut code_ast, expr.index, scope_key)!
+			if expr.or_block != ast.c_nothing {
+				or_body := code_ast.stmt(expr.or_block)
+				if or_body is ast.BlockStmt {
+					c.resolve_types_in(mut code_ast, or_body.body, scope_key)!
+				}
+			}
 		}
 		ast.StringInterLitExpr {
 			for e in expr.expr_ids {
@@ -1804,6 +1810,12 @@ fn (mut c Cat) inject_method_receivers_in_expr(mut code_ast ast.AST, expr_id ast
 		ast.IndexExpr {
 			c.inject_method_receivers_in_expr(mut code_ast, expr.left)
 			c.inject_method_receivers_in_expr(mut code_ast, expr.index)
+			if expr.or_block != ast.c_nothing {
+				or_body := code_ast.stmt(expr.or_block)
+				if or_body is ast.BlockStmt {
+					c.inject_method_receivers(mut code_ast, or_body.body)
+				}
+			}
 		}
 		ast.UnionOrStructInitExpr {
 			if expr.type_ident == w.c_deferred_struct_type_ident {
