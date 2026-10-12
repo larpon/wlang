@@ -1,0 +1,4 @@
+part.w:4:21: error: `privconstmod.priv_val` is private to module `privconstmod`. Make it `pub` to export it
+pub fn get() int {
+  return privconstmod.priv_val
+                     ~

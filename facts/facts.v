@@ -1467,8 +1467,12 @@ pub fn (mut f Facts) merge(src &Facts, config MergeConfig) ! {
 		}
 	}
 
+	// the inputs `src` registered after it copied `f`'s, e.g. a file a module `$load`s
+	for i in f.inputs.len .. src.inputs.len {
+		f.inputs << src.inputs[i]
+	}
+
 	// TODO: other fields?
-	// inputs []w.Input
 	// key          ScopeKey = c_default_key
 	// stats        Stats
 	// scopes       map[string]&Scope
