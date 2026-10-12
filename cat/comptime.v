@@ -915,10 +915,14 @@ fn (mut c Cat) move_block_body(mut code_ast ast.AST, block ast.BlockStmt, to_sco
 					scope_id: to_scope_id
 				})
 				if value is ast.FnExpr {
-					code_ast.set_expr(stmt.value, ast.FnExpr{
+					moved := ast.FnExpr{
 						...value
 						scope_id: to_scope_id
-					})
+					}
+					code_ast.set_expr(stmt.value, moved)
+					// the body sees the params in the moved fn's scope
+					c.bake_subst_stmt(mut code_ast, value.body, map[string]types.Type{},
+						value.scope_id(), moved.scope_id())
 				}
 			}
 			ast.UnionOrStructDeclStmt {
