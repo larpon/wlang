@@ -100,7 +100,7 @@ fn c_pthread_rwlock_unlock(l &void) int $foreign libpthread 'pthread_rwlock_unlo
 
 fn c_sched_yield() int $foreign libc 'sched_yield'
 
-fn c_sysconf(name int) i64 $foreign libc 'sysconf'
+fn c_sysconf(name int) isize $foreign libc 'sysconf' // C `long`
 
 // ---------------------------------------------------------------------------
 // Win32 (kernel32)

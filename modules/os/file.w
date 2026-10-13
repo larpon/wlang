@@ -17,6 +17,12 @@ fn c_fseeko(stream &void, offset i64, whence int) int $foreign libc 'fseeko'
 
 fn c_ftello(stream &void) i64 $foreign libc 'ftello'
 
+// The VM's `fseeko`/`ftello` on 32-bit Linux, where `off_t` is 32 bit. The C backend gets the 64 bit ones
+// from `-D_FILE_OFFSET_BITS=64` and `<stdio.h>`.
+fn c_fseeko64(stream &void, offset i64, whence int) int $foreign libc 'fseeko64'
+
+fn c_ftello64(stream &void) i64 $foreign libc 'ftello64'
+
 fn c_rewind(stream &void) $foreign libc 'rewind'
 
 fn c_feof(stream &void) int $foreign libc 'feof'
@@ -139,6 +145,8 @@ pub fn fwrite(ptr &void, size usize, nmemb usize, stream &void) usize {
 pub fn fseek(stream &void, offset i64, from int) int {
 	$if @os.windows {
 		return crt_fseeki64(stream, offset, from)
+	} $else $if @os.linux && (@arch.arm32 || @arch.i386) && !@backend.c {
+		return c_fseeko64(stream, offset, from)
 	} $else {
 		return c_fseeko(stream, offset, from)
 	}
@@ -148,6 +156,8 @@ pub fn fseek(stream &void, offset i64, from int) int {
 pub fn ftell(stream &void) i64 {
 	$if @os.windows {
 		return crt_ftelli64(stream)
+	} $else $if @os.linux && (@arch.arm32 || @arch.i386) && !@backend.c {
+		return c_ftello64(stream)
 	} $else {
 		return c_ftello(stream)
 	}

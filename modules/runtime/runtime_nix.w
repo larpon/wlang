@@ -33,7 +33,7 @@ $if @os.macos {
 	c_sc_avphys_pages :: 86
 }
 
-fn c_sysconf(name i32) i64 $foreign libc 'sysconf'
+fn c_sysconf(name i32) isize $foreign libc 'sysconf' // C `long`
 
 // nr_cpus returns the number of virtual CPU cores found on the system.
 pub fn nr_cpus() int {
