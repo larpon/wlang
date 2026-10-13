@@ -13,7 +13,16 @@ $c libc {
 	#include <string.h>
 	#include <errno.h>
 	#include <semaphore.h>
-	$flag .ld -lpthread
+}
+
+// libpthread has the POSIX thread and semaphore functions, glibc < 2.34 does not have them in libc
+libpthread :: $system_library 'libpthread'
+$if !@os.windows {
+	$c libpthread {
+		#include <pthread.h>
+		#include <semaphore.h>
+		$flag .ld -lpthread
+	}
 }
 
 kernel32 :: $system_library 'kernel32'
@@ -23,13 +32,13 @@ $if @os.windows {
 	}
 }
 
-fn c_pthread_mutex_init(m &void, attr &void) int $foreign libc 'pthread_mutex_init'
+fn c_pthread_mutex_init(m &void, attr &void) int $foreign libpthread 'pthread_mutex_init'
 
-fn c_pthread_mutex_destroy(m &void) int $foreign libc 'pthread_mutex_destroy'
+fn c_pthread_mutex_destroy(m &void) int $foreign libpthread 'pthread_mutex_destroy'
 
-fn c_pthread_mutex_lock(m &void) int $foreign libc 'pthread_mutex_lock'
+fn c_pthread_mutex_lock(m &void) int $foreign libpthread 'pthread_mutex_lock'
 
-fn c_pthread_mutex_unlock(m &void) int $foreign libc 'pthread_mutex_unlock'
+fn c_pthread_mutex_unlock(m &void) int $foreign libpthread 'pthread_mutex_unlock'
 
 fn c_InitializeSRWLock(l &void) $foreign kernel32 'InitializeSRWLock'
 
@@ -78,33 +87,33 @@ c_etimedout :: $if @os.macos || @os.freebsd || @os.openbsd {
 // c_pthread_process_private is the macOS `PTHREAD_PROCESS_PRIVATE`.
 c_pthread_process_private :: 2
 
-fn c_sem_init(sem &void, pshared int, value u32) int $foreign libc 'sem_init'
+fn c_sem_init(sem &void, pshared int, value u32) int $foreign libpthread 'sem_init'
 
-fn c_sem_post(sem &void) int $foreign libc 'sem_post'
+fn c_sem_post(sem &void) int $foreign libpthread 'sem_post'
 
-fn c_sem_wait(sem &void) int $foreign libc 'sem_wait'
+fn c_sem_wait(sem &void) int $foreign libpthread 'sem_wait'
 
-fn c_sem_trywait(sem &void) int $foreign libc 'sem_trywait'
+fn c_sem_trywait(sem &void) int $foreign libpthread 'sem_trywait'
 
-fn c_sem_timedwait(sem &void, abstime &void) int $foreign libc 'sem_timedwait'
+fn c_sem_timedwait(sem &void, abstime &void) int $foreign libpthread 'sem_timedwait'
 
-fn c_sem_destroy(sem &void) int $foreign libc 'sem_destroy'
+fn c_sem_destroy(sem &void) int $foreign libpthread 'sem_destroy'
 
-fn c_pthread_condattr_init(attr &void) int $foreign libc 'pthread_condattr_init'
+fn c_pthread_condattr_init(attr &void) int $foreign libpthread 'pthread_condattr_init'
 
-fn c_pthread_condattr_setpshared(attr &void, pshared int) int $foreign libc 'pthread_condattr_setpshared'
+fn c_pthread_condattr_setpshared(attr &void, pshared int) int $foreign libpthread 'pthread_condattr_setpshared'
 
-fn c_pthread_condattr_destroy(attr &void) int $foreign libc 'pthread_condattr_destroy'
+fn c_pthread_condattr_destroy(attr &void) int $foreign libpthread 'pthread_condattr_destroy'
 
-fn c_pthread_cond_init(cond &void, attr &void) int $foreign libc 'pthread_cond_init'
+fn c_pthread_cond_init(cond &void, attr &void) int $foreign libpthread 'pthread_cond_init'
 
-fn c_pthread_cond_signal(cond &void) int $foreign libc 'pthread_cond_signal'
+fn c_pthread_cond_signal(cond &void) int $foreign libpthread 'pthread_cond_signal'
 
-fn c_pthread_cond_wait(cond &void, mutex &void) int $foreign libc 'pthread_cond_wait'
+fn c_pthread_cond_wait(cond &void, mutex &void) int $foreign libpthread 'pthread_cond_wait'
 
-fn c_pthread_cond_timedwait(cond &void, mutex &void, abstime &void) int $foreign libc 'pthread_cond_timedwait'
+fn c_pthread_cond_timedwait(cond &void, mutex &void, abstime &void) int $foreign libpthread 'pthread_cond_timedwait'
 
-fn c_pthread_cond_destroy(cond &void) int $foreign libc 'pthread_cond_destroy'
+fn c_pthread_cond_destroy(cond &void) int $foreign libpthread 'pthread_cond_destroy'
 
 fn c_InitializeConditionVariable(cond &void) $foreign kernel32 'InitializeConditionVariable'
 

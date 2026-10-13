@@ -29,6 +29,11 @@ const default_system_lib_paths = {
 		'ucrtbase.dll',
 		'msvcrt.dll',
 	]
+	'libpthread': [
+		$d('ffi_libpthread_path', 'libpthread.so.0'),
+		'/usr/lib/libpthread.dylib',
+		'libpthread.so',
+	]
 	'libffi':     [
 		$d('ffi_libffi_path', '/usr/lib/libffi.so.8'),
 		'/usr/lib/libffi.so',

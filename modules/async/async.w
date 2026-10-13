@@ -19,7 +19,15 @@ $c libc {
 	#include <unistd.h>
 	#include <sched.h>
 	#include <stdatomic.h>
-	$flag .ld -lpthread
+}
+
+// libpthread has the POSIX thread and semaphore functions, glibc < 2.34 does not have them in libc
+libpthread :: $system_library 'libpthread'
+$if !@os.windows {
+	$c libpthread {
+		#include <pthread.h>
+		$flag .ld -lpthread
+	}
 }
 
 kernel32 :: $system_library 'kernel32'
@@ -58,37 +66,37 @@ c_all_processor_groups :: u16(0xFFFF)
 // POSIX (libc / pthreads)
 // ---------------------------------------------------------------------------
 
-fn c_pthread_create(thread &usize, attr &void, start &void, arg &void) int $foreign libc 'pthread_create'
+fn c_pthread_create(thread &usize, attr &void, start &void, arg &void) int $foreign libpthread 'pthread_create'
 
-fn c_pthread_join(thread usize, retval &ValueOut) int $foreign libc 'pthread_join'
+fn c_pthread_join(thread usize, retval &ValueOut) int $foreign libpthread 'pthread_join'
 
-fn c_pthread_detach(thread usize) int $foreign libc 'pthread_detach'
+fn c_pthread_detach(thread usize) int $foreign libpthread 'pthread_detach'
 
-fn c_pthread_self() usize $foreign libc 'pthread_self'
+fn c_pthread_self() usize $foreign libpthread 'pthread_self'
 
-fn c_pthread_mutex_init(m &void, attr &void) int $foreign libc 'pthread_mutex_init'
+fn c_pthread_mutex_init(m &void, attr &void) int $foreign libpthread 'pthread_mutex_init'
 
-fn c_pthread_mutex_destroy(m &void) int $foreign libc 'pthread_mutex_destroy'
+fn c_pthread_mutex_destroy(m &void) int $foreign libpthread 'pthread_mutex_destroy'
 
-fn c_pthread_mutex_lock(m &void) int $foreign libc 'pthread_mutex_lock'
+fn c_pthread_mutex_lock(m &void) int $foreign libpthread 'pthread_mutex_lock'
 
-fn c_pthread_mutex_trylock(m &void) int $foreign libc 'pthread_mutex_trylock'
+fn c_pthread_mutex_trylock(m &void) int $foreign libpthread 'pthread_mutex_trylock'
 
-fn c_pthread_mutex_unlock(m &void) int $foreign libc 'pthread_mutex_unlock'
+fn c_pthread_mutex_unlock(m &void) int $foreign libpthread 'pthread_mutex_unlock'
 
-fn c_pthread_rwlock_init(l &void, attr &void) int $foreign libc 'pthread_rwlock_init'
+fn c_pthread_rwlock_init(l &void, attr &void) int $foreign libpthread 'pthread_rwlock_init'
 
-fn c_pthread_rwlock_destroy(l &void) int $foreign libc 'pthread_rwlock_destroy'
+fn c_pthread_rwlock_destroy(l &void) int $foreign libpthread 'pthread_rwlock_destroy'
 
-fn c_pthread_rwlock_rdlock(l &void) int $foreign libc 'pthread_rwlock_rdlock'
+fn c_pthread_rwlock_rdlock(l &void) int $foreign libpthread 'pthread_rwlock_rdlock'
 
-fn c_pthread_rwlock_tryrdlock(l &void) int $foreign libc 'pthread_rwlock_tryrdlock'
+fn c_pthread_rwlock_tryrdlock(l &void) int $foreign libpthread 'pthread_rwlock_tryrdlock'
 
-fn c_pthread_rwlock_wrlock(l &void) int $foreign libc 'pthread_rwlock_wrlock'
+fn c_pthread_rwlock_wrlock(l &void) int $foreign libpthread 'pthread_rwlock_wrlock'
 
-fn c_pthread_rwlock_trywrlock(l &void) int $foreign libc 'pthread_rwlock_trywrlock'
+fn c_pthread_rwlock_trywrlock(l &void) int $foreign libpthread 'pthread_rwlock_trywrlock'
 
-fn c_pthread_rwlock_unlock(l &void) int $foreign libc 'pthread_rwlock_unlock'
+fn c_pthread_rwlock_unlock(l &void) int $foreign libpthread 'pthread_rwlock_unlock'
 
 fn c_sched_yield() int $foreign libc 'sched_yield'
 
