@@ -11,9 +11,9 @@ fn test_sizeof_primitive_values() {
 	assert $sizeof(f32) == 4
 	assert $sizeof(f64) == 8
 	assert $sizeof(bool) == 1
-	assert $sizeof(&void) == 8
-	assert $sizeof(usize) == 8
-	assert $sizeof(isize) == 8
+	assert $sizeof(&void) == $sizeof(usize)
+	assert $sizeof(usize) == $sizeof(isize)
+	assert $sizeof(&void) == 4 || $sizeof(&void) == 8
 }
 
 fn test_sizeof_in_expressions() {

@@ -25,6 +25,7 @@ const c_w_c_vs_vm_ignore_file = [
 	'tests/cmd/wlang/errors/assert_non_bool.w',
 	// Works but prints OS thread ids which differ between each run/backend
 	'examples/introduction/09_threads.w',
+	// Prints what `$if @backend.vm` selects, which differs per backend by design
 	'examples/introduction/10_comptime.w',
 	// Works but outputs different memory addresses
 	'tests/common/memory_malloc.w',

@@ -1,0 +1,671 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+$import mem
+$import strings
+$import w
+$import w.ast
+$import w.types
+$import w.facts
+$import w.target
+$import w.infer
+
+// CResult is the output of transpiling a W program to C99.
+// c_print_backtrace_c is the C of the builtin `w_print_backtrace` (`-backtrace`), tcc's `-bt` or glibc's `backtrace`.
+c_print_backtrace_c :: '#if defined(__TINYC__)
+int tcc_backtrace(const char *fmt, ...);
+static void w_print_backtrace(void) { tcc_backtrace("backtrace"); }
+#elif defined(__GLIBC__)
+#include <execinfo.h>
+static void w_print_backtrace(void) { void *b[64]; backtrace_symbols_fd(b, backtrace(b, 64), 2); }
+#else
+static void w_print_backtrace(void) {}
+#endif'
+
+pub struct CResult {
+	source    string // the full C source // TODO: not viable longterm...
+	cflags    []string
+	ldflags   []string
+	backtrace bool // `-backtrace`, `build` adds the C compiler flags `w_print_backtrace` needs
+}
+
+// ComptimeResult represents results from the C comptime backend.
+pub struct ComptimeResult {
+	type types.TypeId
+}
+
+// NOTE: port: W has no option struct fields, a `comptime_result` with `type == 0` is `none`
+@[params]
+pub struct TranspileConfig {
+	comptime_result ComptimeResult
+	allocator       mem.Allocator
+}
+
+fn (g &Gen) set_ai(i int) {
+	g.ai = i
+	g.a = g.all_asts[i]
+}
+
+pub struct Gen {
+	loop_labels         #[string]string
+	a                   &ast.Ast = nil
+	facts               &facts.Facts = nil
+	layout              target.DataLayout // filled from `facts` in `transpile`
+
+	inferrer            infer.Infer
+	types_reg           &types.Types = nil
+	allocator           mem.Allocator
+
+	prologue            strings.Builder // includes / #defines
+	types_b             strings.Builder // typedefs + struct/union/enum bodies
+	protos              strings.Builder // function prototypes
+	globals             strings.Builder // global variable declarations
+	fns                 strings.Builder // function bodies
+	init_b              strings.Builder // program body (runs in main)
+	code_init_b         strings.Builder // module global initializers (`x :: f()`)
+	main_ai             int // index of main AST in `all_asts`
+	pending             strings.Builder // C statements to emit before the statement currently being built (e.g. an `or { }` / `!` unwrap)
+
+	indent              int
+	tmp                 int
+	fn_keys             #[string]bool // set of all function scope_id() keys
+	suffix_keys         #[string]string // `.<Type>.<method>` suffix -> first `fn_keys`
+	suffix_ready        bool // `suffix_keys` is complete (see `index_suffix_keys`)
+	type_scopes         #[string]string // struct/union/enum ident -> the scope id it is declared in
+	enum_c_names        #[string]string // scope_id.ident -> enum C name
+	emitted             #[string]bool // structs/enums already emitted
+	struct_depth        int
+	elem_types          []types.TypeId
+	cur_ret             types.TypeId // return type of the function currently being emitted
+	cur_scope           string // current scope id
+
+	all_asts            []&ast.Ast // main AST + every module AST
+	ai                  int // NOTE: port: the index of `a` in `all_asts`
+
+	comptime_result     ComptimeResult // set for CAT comptime (`$run`, `$if`, ...) compile results
+
+	fn_defs             #[string]FnDef // fn key -> definition (which AST + the FnExpr)
+	nested_fns          []FnDef // named fns nested in bodies ($load/$code/local fns), in file scope
+	deferred_fns        []FnDef // module fns available to comptime programs
+	foreign_vars        #[string]ForeignVar // W ident -> extern C symbol info
+	foreign_types       #[string]bool // type idents marked `@[foreign: <lib>]` (use the real C name, no typedef)
+	foreign_type_libs   #[string]string // `@[foreign: <lib>]` type ident -> library ident
+	typedef_types       #[string]bool // type idents marked `@[typedef]` (emit a C typedef from W fields, keep the C name)
+	foreign_c_names     #[string]string // `@[foreign]` type ident -> `struct X`, or `X` with `@[typedef]`
+	clashing_type_names #[string]bool // struct/union/enum/alias type names declared in more than one scope (same name, different module)
+	clash_c_names       #[string]string // "<name>|<scope_id>" -> scope C name (e.g. w_global_mem_Allocator)
+	fn_c_names          #[string]string // fn scope id -> unique C name
+	fn_c_keys           #[string]string // C fn name -> fn scope id
+	local_types         #[string]types.TypeId // ident -> type for locals/params in the current function (CAT does not always type desugared temps)
+	global_types        #[string]types.TypeId // C name -> type for top-level globals (persists across functions)
+	global_c_names      #[string]string // "<scope_id>.<ident>" of a global -> unique C name
+	global_c_keys       #[string]string // C global name -> "<scope_id>.<ident>"
+	ref_params          #[string]bool // params declared as value map/array but passed as a C pointer (W reference types)
+	used_foreign_libs   #[string]bool // FFI libraries whose `$foreign` symbols are actually emitted
+	declared_scopes     []#[string]bool // C var names declared per open C scope
+	uses_runtime_args   bool // `wlang -o ...` binary uses `argc`/`argv` for `arguments()`
+	owns_ctx            bool // function modify `context`
+}
+
+// push_scope opens a new C variable scope (entering a `{ }` block).
+fn (g &Gen) push_scope() {
+	g.declared_scopes << #[string]bool{@allocator: g.allocator}
+}
+
+// pop_scope closes the innermost C variable scope.
+fn (g &Gen) pop_scope() {
+	if g.declared_scopes.len > 0 {
+		sc := g.declared_scopes.pop()
+		sc.free()
+	}
+}
+
+// is_declared returns whether `name` is already declared in any open C scope.
+fn (g &Gen) is_declared(name string) bool {
+	for _, sc in g.declared_scopes {
+		if name in sc {
+			return true
+		}
+	}
+	return false
+}
+
+fn (g &Gen) mark_declared(name string) {
+	if g.declared_scopes.len == 0 {
+		g.declared_scopes << #[string]bool{@allocator: g.allocator}
+	}
+	g.declared_scopes[g.declared_scopes.len - 1][name] = true
+}
+
+// free_declared_scopes frees every open C variable scope and the scope list.
+fn (g &Gen) free_declared_scopes() {
+	for _, sc in g.declared_scopes {
+		sc.free()
+	}
+	g.declared_scopes.free()
+}
+
+// ForeignVar is an `x :T: $foreign <lib> [fn] '<sym>'` extern binding.
+struct ForeignVar {
+	symbol    string
+	is_getter bool
+	ctype     string
+	lib       string
+}
+
+// FnDef records where a function is defined.
+// NOTE: port: `fe` is the `FnExpr`'s ExprId, the host copies the node
+struct FnDef {
+	ai int // index into `all_asts`
+	fe ast.ExprId
+}
+
+// transpile returns the C source (and build flags) for the AST `code_ast`.
+pub fn transpile(code_ast &ast.Ast, code_facts &facts.Facts, config TranspileConfig) CResult {
+	al := config.allocator
+	g := &Gen{
+		a:                   code_ast
+		comptime_result:     config.comptime_result
+		facts:               code_facts
+		types_reg:           code_facts.types_reg
+		inferrer:            infer.make_infer(code_facts, code_facts.types_reg)
+		allocator:           al
+		prologue:            strings.new_builder(1024, al)
+		types_b:             strings.new_builder(1024, al)
+		protos:              strings.new_builder(1024, al)
+		globals:             strings.new_builder(1024, al)
+		fns:                 strings.new_builder(4096, al)
+		init_b:              strings.new_builder(1024, al)
+		code_init_b:         strings.new_builder(1024, al)
+		pending:             strings.new_builder(256, al)
+		fn_keys:             #[string]bool{@allocator: al}
+		loop_labels:         #[string]string{@allocator: al}
+		suffix_keys:         #[string]string{@allocator: al}
+		type_scopes:         #[string]string{@allocator: al}
+		enum_c_names:        #[string]string{@allocator: al}
+		emitted:             #[string]bool{@allocator: al}
+		elem_types:          []types.TypeId{@allocator: al}
+		all_asts:            []&ast.Ast{@allocator: al}
+		fn_defs:             #[string]FnDef{@allocator: al}
+		nested_fns:          []FnDef{@allocator: al}
+		deferred_fns:        []FnDef{@allocator: al}
+		foreign_vars:        #[string]ForeignVar{@allocator: al}
+		foreign_types:       #[string]bool{@allocator: al}
+		foreign_type_libs:   #[string]string{@allocator: al}
+		typedef_types:       #[string]bool{@allocator: al}
+		foreign_c_names:     #[string]string{@allocator: al}
+		clashing_type_names: #[string]bool{@allocator: al}
+		clash_c_names:       #[string]string{@allocator: al}
+		fn_c_names:          #[string]string{@allocator: al}
+		fn_c_keys:           #[string]string{@allocator: al}
+		local_types:         #[string]types.TypeId{@allocator: al}
+		global_types:        #[string]types.TypeId{@allocator: al}
+		global_c_names:      #[string]string{@allocator: al}
+		global_c_keys:       #[string]string{@allocator: al}
+		ref_params:          #[string]bool{@allocator: al}
+		used_foreign_libs:   #[string]bool{@allocator: al}
+		declared_scopes:     []#[string]bool{cap: 16, @allocator: al}
+		@allocator:          al
+	}
+	g.layout = code_facts.data_layout()
+	return g.run()
+}
+
+fn (g &Gen) run() CResult {
+	al := g.allocator
+	// TODO: get these from `$c { ... }` scopes ...
+	g.prologue.writeln('// Generated by the W C transpiler. Do not edit.')
+	g.prologue.writeln('#include <stdint.h>')
+	g.prologue.writeln('#include <stdbool.h>')
+	g.prologue.writeln('#include <stddef.h>')
+	g.prologue.writeln('#include <stdio.h>')
+	g.prologue.writeln('#include <stdlib.h>')
+	g.prologue.writeln('#include <string.h>')
+	g.prologue.writeln('#include <unistd.h>')
+	g.prologue.writeln('#include <fcntl.h>')
+	g.prologue.writeln('#include <math.h>')
+	$if !@os.windows {
+		g.prologue.writeln('#include <sys/stat.h>') // stat/lstat prototypes
+		g.prologue.writeln('#include <errno.h>') // errno / __errno_location prototype
+	}
+	if w.c_backtrace_define in g.facts.defines {
+		g.prologue.writeln(c_print_backtrace_c)
+	}
+	for _, mod in g.facts.modules {
+		if mod.code_ast.body.len > 0 {
+			g.all_asts << mod.code_ast
+		}
+	}
+	g.all_asts << g.a
+	main_ai := g.all_asts.len - 1
+	g.main_ai = main_ai
+
+	saved_ai_1 := g.ai
+	for idx, ai in g.all_asts {
+		g.set_ai(idx)
+		for _, sid in ai.body {
+			stmt := g.a.stmt(sid)
+			if stmt.kind == .decl {
+				val := g.a.expr(stmt.data.decl.value)
+				if val.kind != .fn_expr && stmt.data.decl.foreign_lib == '' {
+					g.add_global_c_name('${stmt.data.decl.scope_id}.${stmt.data.decl.ident}'@(al))
+				}
+				if val.kind == .fn_expr {
+					key := ast.fn_scope_id(g.types_reg, val)
+					g.fn_keys[key] = true
+					g.fn_defs[key] = FnDef{
+						ai: idx
+						fe: stmt.data.decl.value
+					}
+				}
+			} else if stmt.kind == .enum_decl {
+				ed := stmt.data.enum_decl
+				if ed.ident !in g.type_scopes {
+					g.type_scopes[ed.ident] = ed.scope_id
+				}
+				if ed.attributes.has(w.c_attr_foreign) {
+					g.foreign_types[ed.ident] = true
+					for _, attribute in ed.attributes {
+						if attribute.ident == w.c_attr_foreign && attribute.value != ast.c_nothing {
+							av := g.a.expr(attribute.value)
+							if av.kind == .ident {
+								g.foreign_type_libs[ed.ident] = av.data.ident.value
+							} else {
+								if lib := ast.expr_literal_string(av) {
+									g.foreign_type_libs[ed.ident] = lib
+								}
+							}
+							break
+						}
+					}
+				}
+			} else if stmt.kind == .struct_decl {
+				sd := stmt.data.struct_decl
+				if sd.ident !in g.type_scopes {
+					g.type_scopes[sd.ident] = sd.scope_id
+				}
+				if sd.attributes.has('foreign') {
+					g.foreign_types[sd.ident] = true
+					g.foreign_c_names[sd.ident] = if sd.attributes.has(w.c_attr_typedef) {
+						sd.ident
+					} else {
+						keyword := if sd.is_union { c_kw_union } else { c_kw_struct }
+						'${keyword} ${sd.ident}'@(al)
+					}
+					for _, attribute in sd.attributes {
+						if attribute.ident == w.c_attr_foreign && attribute.value != ast.c_nothing {
+							av := g.a.expr(attribute.value)
+							if av.kind == .ident {
+								g.foreign_type_libs[sd.ident] = av.data.ident.value
+							} else {
+								if lib := ast.expr_literal_string(av) {
+									g.foreign_type_libs[sd.ident] = lib
+								}
+							}
+							break
+						}
+					}
+				} else if sd.attributes.has('typedef') {
+					g.typedef_types[sd.ident] = true
+				}
+			}
+		}
+	}
+	g.set_ai(saved_ai_1)
+
+	saved_ai_2 := g.ai
+	for idx, ai in g.all_asts {
+		g.set_ai(idx)
+		for eid := ast.ExprId(1); eid < ai.exprs.len; eid++ {
+			e := ai.expr(eid)
+			if e.kind != .fn_expr || e.data.fn_.is_method {
+				continue
+			}
+			fe := e
+			if e.data.fn_.is_anonymous && e.data.fn_.value == '' {
+				fe = ast.Expr{
+					...e
+					data: ast.ExprData{
+						fn_: ast.FnExprData{
+							...e.data.fn_
+							value: ai.own('_anon_${eid}'@(al))
+						}
+					}
+				}
+				ai.set_expr(eid, fe)
+			}
+			key := ast.fn_scope_id(g.types_reg, fe)
+			if key in g.fn_keys {
+				continue
+			}
+			g.fn_keys[key] = true
+			g.fn_defs[key] = FnDef{
+				ai: idx
+				fe: eid
+			}
+			g.nested_fns << FnDef{
+				ai: idx
+				fe: eid
+			}
+		}
+	}
+	g.set_ai(saved_ai_2)
+	g.index_suffix_keys()
+
+	g.collect_clashing_type_names()
+
+	fwd := #[string]bool{@allocator: al}
+	saved_ai_3 := g.ai
+	for ai_idx_3, ai in g.all_asts {
+		g.set_ai(ai_idx_3)
+		for _, sid in ai.body {
+			stmt := g.a.stmt(sid)
+			if stmt.kind == .struct_decl {
+				sd := stmt.data.struct_decl
+				if g.foreign_types[sd.ident] {
+					continue
+				}
+				keyword := if sd.is_union { c_kw_union } else { c_kw_struct }
+				if g.typedef_types[sd.ident] {
+					// NOTE: port: `alias` is a W keyword
+					alias_name := sd.ident
+					if fwd[alias_name] {
+						continue
+					}
+					fwd[alias_name] = true
+					g.types_b.writeln('typedef ${keyword} ${g.typedef_tag(sd.ident)} ${alias_name};')
+					continue
+				}
+				name := g.clash_safe_c_name(sd.ident, ast.struct_decl_type(g.types_reg, sd))
+				if fwd[name] {
+					continue
+				}
+				fwd[name] = true
+				g.types_b.writeln('typedef ${keyword} ${name} ${name};')
+			}
+		}
+	}
+	g.set_ai(saved_ai_3)
+
+	saved_ai_4 := g.ai
+	for i, ai in g.all_asts {
+		g.set_ai(i)
+		for _, sid in ai.body {
+			stmt := g.a.stmt(sid)
+			match stmt.kind {
+				.struct_decl { g.emit_struct_or_union_type(stmt) }
+				.enum_decl { g.emit_enum(stmt) }
+				.alias_decl { g.emit_alias(stmt) }
+				else {}
+			}
+		}
+	}
+	g.set_ai(saved_ai_4)
+
+	// Modules first so their globals init before main, then:
+	// Functions, globals and program body etc.
+	g.free_declared_scopes()
+	g.declared_scopes = []#[string]bool{cap: 16, @allocator: g.allocator} // script/main top-level scope (`emit_fn` saves/restores its own)
+	g.declared_scopes << #[string]bool{@allocator: g.allocator}
+
+	hold_back_module_fns := g.comptime_result.type != 0
+	saved_ai_5 := g.ai
+	for idx, ai in g.all_asts {
+		g.set_ai(idx)
+		is_main := idx == main_ai
+		if is_main {
+			// NOTE: port: V's `Builder.str()` empties the builder
+			g.init_b.write_bytes(g.code_init_b)
+			g.code_init_b.clear()
+		}
+		for _, sid in ai.body {
+			stmt := g.a.stmt(sid)
+			match stmt.kind {
+				.struct_decl, .enum_decl, .alias_decl, .mark, .semicolon {}
+				.decl {
+					val := g.a.expr(stmt.data.decl.value)
+					if val.kind == .fn_expr {
+						if hold_back_module_fns && !is_main {
+							g.deferred_fns << FnDef{
+								ai: idx
+								fe: stmt.data.decl.value
+							}
+						} else {
+							g.emit_fn(val)
+						}
+					} else {
+						g.emit_global_decl(stmt)
+					}
+				}
+				else {
+					if is_main {
+						g.local_types.clear()
+						g.ref_params.clear()
+						g.cur_scope = ai.scope_id
+						g.indent = 1
+						if g.comptime_result.type != 0 && sid == ai.body[ai.body.len - 1] && stmt.kind == .expr_stmt {
+							g.gen_comptime_result(&g.init_b, stmt.data.es.expr)
+						} else {
+							g.gen_stmt(&g.init_b, sid)
+						}
+						g.indent = 0
+					} else if ast.is_module_init_stmt(ai, sid) {
+						// desugared module global initializer (`tab :: [1, 2]` -> `__new_array` + `__push` calls)
+						g.local_types.clear()
+						g.ref_params.clear()
+						g.cur_scope = ai.scope_id
+						g.indent = 1
+						g.gen_stmt(&g.code_init_b, sid)
+						g.indent = 0
+					}
+				}
+			}
+		}
+	}
+	g.set_ai(saved_ai_5)
+
+	if g.comptime_result.type == 0 {
+		for _, nf in g.nested_fns {
+			g.set_ai(nf.ai)
+			g.emit_fn(g.a.expr(nf.fe))
+		}
+	}
+	g.set_ai(main_ai)
+
+	globals_text := g.globals.clone(al)
+	fns_text := g.fns.clone(al)
+	g.init_b.write_bytes(g.code_init_b)
+	g.code_init_b.clear()
+	init_text := g.init_b.clone(al)
+	included := g.emit_referenced_nested_fns('${globals_text}${fns_text}${init_text}'@(al))
+	included_protos := included.protos
+	included_fns := included.bodies
+
+	flags := g.collect_flags()
+	cflags := flags.cflags
+	ldflags := flags.ldflags
+
+	out := strings.new_builder(16384, al)
+	out.write_bytes(g.prologue)
+	out.writeln('')
+	out.write_bytes(g.types_b)
+	out.writeln('')
+	// Small C runtime helpers (emitted after the `w_string` type is defined) TODO: CAT generated??
+	out.writeln('static inline bool w_str_eq(w_string a, w_string b) { return a.len == b.len && (a.len == 0 || memcmp(a.str, b.str, a.len) == 0); }')
+	out.writeln('static inline int w_str_cmp(w_string a, w_string b) { uint32_t n = a.len < b.len ? a.len : b.len; int r = n ? memcmp(a.str, b.str, n) : 0; return r ? r : (a.len < b.len ? -1 : a.len > b.len); }')
+	out.writeln('static inline w_string w_str_cat(w_string a, w_string b) { uint32_t n = a.len + b.len; uint8_t* p = (uint8_t*)malloc(n + 1); if (a.len) memcpy(p, a.str, a.len); if (b.len) memcpy(p + a.len, b.str, b.len); p[n] = 0; return (w_string){ .str = p, .len = n }; }')
+
+	out.writeln('static inline bool w_cmp_lt_iu(int64_t a, uint64_t b) { return a < 0 ? true  : (uint64_t)a <  b; }')
+	out.writeln('static inline bool w_cmp_le_iu(int64_t a, uint64_t b) { return a < 0 ? true  : (uint64_t)a <= b; }')
+	out.writeln('static inline bool w_cmp_gt_iu(int64_t a, uint64_t b) { return a < 0 ? false : (uint64_t)a >  b; }')
+	out.writeln('static inline bool w_cmp_ge_iu(int64_t a, uint64_t b) { return a < 0 ? false : (uint64_t)a >= b; }')
+	out.writeln('static inline bool w_cmp_eq_iu(int64_t a, uint64_t b) { return a < 0 ? false : (uint64_t)a == b; }')
+	out.writeln('static inline bool w_cmp_ne_iu(int64_t a, uint64_t b) { return a < 0 ? true  : (uint64_t)a != b; }')
+	out.writeln('')
+	out.write_string(globals_text)
+	out.writeln('')
+	out.write_bytes(g.protos)
+	out.write_string(included_protos)
+	out.writeln('')
+	out.write_string(fns_text)
+	out.write_string(included_fns)
+	out.writeln('')
+	out.writeln('int main(int argc, char** argv) {')
+	out.writeln('\t(void)argc; (void)argv;')
+	if g.uses_runtime_args {
+		// for runtime `arguments()` (see emit_runtime_arguments)
+		out.writeln('\t__w_prog_argc = argc;')
+		out.writeln('\t__w_prog_argv = (${c_ty_u8}**)argv;')
+	}
+	// implicit `context` on stack from `main` passed by reference
+	out.writeln('\t${c_ty_context} ${c_ctx_own_var} = {0};')
+	out.writeln('\t${c_ty_context}* ${c_ctx_var} = &${c_ctx_own_var};')
+	out.writeln('\t(void)${c_ctx_var};')
+	out.write_string(init_text)
+	out.writeln('\treturn 0;')
+	out.writeln('}')
+
+	return CResult{
+		source:    out.clone(al)
+		cflags:    cflags
+		ldflags:   ldflags
+		backtrace: w.c_backtrace_define in g.facts.defines
+	}
+}
+
+struct EmitReferencedNestedFnsRetRes {
+	protos string
+	bodies string
+}
+
+// NOTE: port: W has no tuples
+fn (g &Gen) emit_referenced_nested_fns(code string) EmitReferencedNestedFnsRetRes {
+	al := g.allocator
+	if g.comptime_result.type == 0 {
+		return EmitReferencedNestedFnsRetRes{}
+	}
+	pending_fns := g.nested_fns.clone(al)
+	for _, fd in g.deferred_fns {
+		pending_fns << fd
+	}
+	if pending_fns.len == 0 {
+		return EmitReferencedNestedFnsRetRes{}
+	}
+	by_c_name := #[string][]int{@allocator: al}
+	for i, fd in pending_fns {
+		name := g.unique_fn_c_name(ast.fn_scope_id(g.types_reg, g.all_asts[fd.ai].expr(fd.fe)))
+		list := by_c_name[name] or { []int{@allocator: al} }
+		list << i
+		by_c_name[name] = list
+	}
+	emitted_fns := []bool{len: pending_fns.len, @allocator: al}
+	protos := strings.new_builder(4096, al)
+	bodies := strings.new_builder(16384, al)
+	scan := code
+	for scan != '' {
+		round := strings.new_builder(4096, al)
+		for _, name in c_idents(scan, al) {
+			if name !in by_c_name {
+				continue
+			}
+			for _, i in by_c_name[name] {
+				if emitted_fns[i] {
+					continue
+				}
+				emitted_fns[i] = true
+				g.set_ai(pending_fns[i].ai)
+				saved_fns := g.fns
+				saved_protos := g.protos
+				g.fns = strings.new_builder(1024, al)
+				g.protos = strings.new_builder(256, al)
+				g.emit_fn(g.a.expr(pending_fns[i].fe))
+				protos.write_bytes(g.protos)
+				round.write_bytes(g.fns)
+				g.fns = saved_fns
+				g.protos = saved_protos
+			}
+		}
+		scan = round.clone(al)
+		bodies.write_string(scan)
+	}
+	return EmitReferencedNestedFnsRetRes{
+		protos: protos.clone(al)
+		bodies: bodies.clone(al)
+	}
+}
+
+fn c_idents(code string, al mem.Allocator) []string {
+	names := #[string]bool{@allocator: al}
+	out := []string{@allocator: al}
+	i := 0
+	for i < int(code.len) {
+		if !is_c_ident_char(code.at(i)) {
+			i++
+			continue
+		}
+		start := i
+		for i < int(code.len) && is_c_ident_char(code.at(i)) {
+			i++
+		}
+		name := code.substr(start, i, al)
+		if name !in names {
+			names[name] = true
+			out << name
+		}
+	}
+	return out
+}
+
+fn is_c_ident_char(c u8) bool {
+	return (c >= `a` && c <= `z`) || (c >= `A` && c <= `Z`) || (c >= `0` && c <= `9`) || c == `_`
+}
+
+struct CollectFlagsRetRes {
+	cflags  []string
+	ldflags []string
+}
+
+// NOTE: port: W has no tuples
+fn (g &Gen) collect_flags() CollectFlagsRetRes {
+	al := g.allocator
+	cflags := []string{@allocator: al}
+	ldflags := []string{@allocator: al}
+	for _, f in g.facts.c_flags {
+		if f.lib !in g.used_foreign_libs {
+			continue
+		}
+		text := f.text.trim_space(al)
+		match f.kind {
+			.cflag {
+				for _, part in text.split(' ', al) {
+					if part.trim_space(al) != '' {
+						cflags << part
+					}
+				}
+			}
+			.ldflag {
+				for _, part in text.split(' ', al) {
+					if part.trim_space(al) != '' {
+						ldflags << part
+					}
+				}
+			}
+			.line {
+				g.prologue.writeln(text) // #include / #define / raw C line
+			}
+		}
+	}
+	return CollectFlagsRetRes{
+		cflags:  cflags
+		ldflags: ldflags
+	}
+}
+
+$load './consts.w'
+$load './util.w'
+$load './types.w'
+$load './emit.w'
+$load './expr.w'
+$load './result.w'
+$load './spawn.w'
+$load './comptime.w'
+$load './cc.w'

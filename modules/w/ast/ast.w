@@ -1,0 +1,774 @@
+// Copyright(C) 2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+$import mem
+$import w
+
+// W uses a "flat" AST approach in contrast to traditional tree-based ASTs.
+
+pub alias ExprId = u32 // represents indicies in Ast.exprs
+pub alias StmtId = u32 // represents indicies in Ast.stmts
+
+// Sentinel value for "no child" / absent optional
+pub c_nothing :: u32(0)
+
+pub enum AstType {
+	program
+	module
+}
+
+pub struct Ast {
+	kind           AstType
+	body           []StmtId
+	errors         []w.WError
+	scope_id       string
+	// node "pools" - index 0 is reserved (sentinel)
+	exprs          []Expr
+	stmts          []Stmt
+
+	comments       []Comment // In source order
+	stmt_end_lines #[StmtId]int // (`.fmt`) line of statement's last token
+	owned_strs     []string // strings stored in the pools (see `own`, `free`) TODO: make this simpler somehow. All Node data should always be owned by each Ast
+
+	orphaned       []u64 // TODO: make a simpler concept instead of this
+	allocator      mem.Allocator
+}
+
+// stmt_end_line returns the source line of the last token of statement `id`, or `default_line` if it is not known.
+pub fn (a &Ast) stmt_end_line(id StmtId, default_line int) int {
+	return a.stmt_end_lines[id] or { default_line }
+}
+
+// new_ast returns a heap allocated `Ast` with sentinel error nodes at index 0.
+pub fn new_ast(allocator mem.Allocator) &Ast {
+	a := &Ast{
+		body:           []StmtId{cap: 32, @allocator: allocator}
+		comments:       []Comment{@allocator: allocator}
+		stmt_end_lines: #[StmtId]int{@allocator: allocator}
+		errors:         []w.WError{@allocator: allocator}
+		exprs:          []Expr{cap: 128, @allocator: allocator}
+		stmts:          []Stmt{cap: 64, @allocator: allocator}
+		owned_strs:     []string{cap: 32, @allocator: allocator}
+		orphaned:       []u64{@allocator: allocator}
+		allocator:      allocator
+		@allocator:     allocator
+	}
+	a.exprs << Expr{kind: .error_expr}
+	a.stmts << Stmt{kind: .error_stmt}
+	return a
+}
+
+// orphan_arr records a replaced node's array buffer for the free walk.
+fn (a &Ast) orphan_arr(arr $T) {
+	if arr.data == nil || arr.cap == 0 {
+		return
+	}
+	a.orphaned << u64(arr.data)
+}
+
+// orphan_expr_arrays records the array buffers of a replaced expr node.
+fn (a &Ast) orphan_expr_arrays(e Expr) {
+	if e.kind == .string_inter {
+		a.orphan_arr(e.data.sinter.strs)
+		a.orphan_arr(e.data.sinter.raws)
+		a.orphan_arr(e.data.sinter.exprs)
+		a.orphan_arr(e.data.sinter.fmts)
+	} else if e.kind == .struct_init {
+		a.orphan_arr(e.data.struct_ini.kvs)
+		a.orphan_arr(e.data.struct_ini.poly_args)
+	} else if e.kind == .array_init {
+		a.orphan_arr(e.data.array_ini.exprs)
+	} else if e.kind == .map_init {
+		a.orphan_arr(e.data.map_ini.kvs)
+	} else if e.kind == .fn_expr {
+		a.orphan_arr(e.data.fn_.params)
+		a.orphan_arr(e.data.fn_.captures)
+		a.orphan_arr(e.data.fn_.poly_params)
+	} else if e.kind == .chan_expr {
+		a.orphan_arr(e.data.chan_.branches)
+	} else if e.kind == .call {
+		a.orphan_arr(e.data.call.exprs)
+		a.orphan_arr(e.data.call.poly_args)
+	} else if e.kind == .comptime_expr {
+		a.orphan_arr(e.data.ct.poly_args)
+	} else if e.kind == .if_expr {
+		for _, ei in e.data.if_.elseif {
+			a.orphan_arr(ei.prelude)
+		}
+		a.orphan_arr(e.data.if_.elseif)
+	}
+}
+
+// orphan_stmt_arrays records the array buffers of a replaced stmt node.
+fn (a &Ast) orphan_stmt_arrays(st Stmt) {
+	if st.kind == .block {
+		a.orphan_arr(st.data.block.body)
+	} else if st.kind == .for_stmt {
+		a.orphan_arr(st.data.for_.prelude)
+	} else if st.kind == .struct_decl {
+		a.orphan_arr(st.data.struct_decl.struct_fields)
+		a.orphan_arr(st.data.struct_decl.poly_params)
+	} else if st.kind == .enum_decl {
+		a.orphan_arr(st.data.enum_decl.enum_fields)
+		a.orphan_arr(st.data.enum_decl.poly_params)
+	} else if st.kind == .c_block {
+		a.orphan_arr(st.data.cblock.lines)
+	}
+}
+
+// own records `s` (allocated via the tree's allocator) as tree owned and returns it.
+// Owned strings live until `Ast.free`, so storing them in nodes is safe.
+pub fn (a &Ast) own(s string) string {
+	a.owned_strs << s
+	return s
+}
+
+// own_buf records buffer `b` (allocated via the tree's allocator) as tree owned and
+// returns it. Node strings may view into it, it lives until `Ast.free`.
+pub fn (a &Ast) own_buf(b []u8) []u8 {
+	a.owned_strs << string{str: &u8(b.data), len: u32(b.len)}
+	return b
+}
+
+// free_id_arr frees the buffer of `arr`, unless it is in `freed` already. Some nodes are shallow
+// copies (chain flattening, bakes) and share an array buffer with another node.
+fn free_id_arr(freed #[u64]bool, arr $T) {
+	if arr.data == nil || arr.cap == 0 {
+		return
+	}
+	k := u64(arr.data)
+	if k in freed {
+		return
+	}
+	freed[k] = true
+	arr.free()
+}
+
+pub fn (a &Ast) free() {
+	freed := #[u64]bool{@allocator: a.allocator}
+	a.free_shared(freed)
+	freed.free()
+}
+
+// free_shared frees like `free`, but skips the buffers already in `freed` and adds the ones it frees.
+pub fn (a &Ast) free_shared(freed #[u64]bool) {
+	for _, e in a.exprs {
+		a.free_expr_arrays(freed, e)
+	}
+	for _, st in a.stmts {
+		a.free_stmt_arrays(freed, st)
+	}
+	for _, k in a.orphaned {
+		if k !in freed {
+			freed[k] = true
+			a.allocator.free(&void(usize(k)))
+		}
+	}
+	for _, s in a.owned_strs {
+		a.allocator.free(s.str)
+	}
+	a.owned_strs.free()
+	a.orphaned.free()
+	a.comments.free()
+	a.stmt_end_lines.free()
+	a.exprs.free()
+	a.stmts.free()
+	a.body.free()
+	a.errors.free()
+	al := a.allocator
+	al.free(a)
+}
+
+// reserve_memory_for_tokens reserves memory for at least `token_count` tokens.
+pub fn (a &Ast) reserve_memory_for_tokens(token_count int) {
+	if token_count <= 0 {
+		return
+	}
+	a.exprs.ensure_cap(token_count * 9 / 16)
+	a.stmts.ensure_cap(token_count * 3 / 16)
+}
+
+pub fn (a &Ast) make_expr(e Expr) ExprId {
+	a.exprs << e
+	return ExprId(a.exprs.len - 1)
+}
+
+pub fn (a &Ast) make_stmt(s Stmt) StmtId {
+	a.stmts << s
+	return StmtId(a.stmts.len - 1)
+}
+
+pub fn (a &Ast) expr(id ExprId) Expr {
+	if id >= a.exprs.len {
+		panic('Ast.expr: ExprId out of range')
+	}
+	return a.exprs[id]
+}
+
+pub fn (a &Ast) stmt(id StmtId) Stmt {
+	if id >= a.stmts.len {
+		panic('Ast.stmt: StmtId out of range')
+	}
+	return a.stmts[id]
+}
+
+// expr_kind returns the kind of expression `id` without copying the node.
+pub fn (a &Ast) expr_kind(id ExprId) ExprKind {
+	if id >= a.exprs.len {
+		// TODO: hide behind no-bounds-check
+		panic('Ast.expr_kind: ExprId out of range')
+	}
+	return a.exprs[id].kind
+}
+
+// stmt_kind returns the kind of statement `id` without copying the node.
+pub fn (a &Ast) stmt_kind(id StmtId) StmtKind {
+	if id >= a.stmts.len {
+		// TODO: hide behind no-bounds-check
+		panic('Ast.stmt_kind: StmtId out of range')
+	}
+	return a.stmts[id].kind
+}
+
+// expr_ref returns a reference to expression `id`, valid until the next node is added.
+pub fn (a &Ast) expr_ref(id ExprId) &Expr {
+	if id >= a.exprs.len {
+		// TODO: hide behind no-bounds-check
+		panic('Ast.expr_ref: ExprId out of range')
+	}
+	return &a.exprs[id]
+}
+
+// stmt_ref returns a reference to statement `id`, valid until the next node is added.
+pub fn (a &Ast) stmt_ref(id StmtId) &Stmt {
+	if id >= a.stmts.len {
+		panic('Ast.stmt_ref: StmtId out of range')
+	}
+	return &a.stmts[id]
+}
+
+pub fn (a &Ast) set_expr(id ExprId, e Expr) {
+	if id <= 0 || id >= a.exprs.len {
+		panic('Ast.set_expr: ExprId out of range')
+	}
+	a.orphan_expr_arrays(a.exprs[id])
+	a.exprs[id] = e
+}
+
+pub fn (a &Ast) set_stmt(id StmtId, s Stmt) {
+	if id <= 0 || id >= a.stmts.len {
+		panic('Ast.set_stmt: StmtId out of range')
+	}
+	a.orphan_stmt_arrays(a.stmts[id])
+	a.stmts[id] = s
+}
+
+pub enum MarkKind {
+	deleted
+	context_init_end // NOTE: NO-OP used to mark the end of the implicit `context`, used for easier testing of byte code
+	builtin_end // NOTE: NO-OP marking the end of injected builtin/module declarations, used for easier testing of byte code
+}
+
+// MarkData is used for various(?) marks in the AST...
+pub struct MarkData {
+	mark_kind MarkKind
+}
+
+// StmtMarkData is used for various(?) marks in the AST...
+pub struct StmtMarkData {
+	mark_kind MarkKind
+}
+
+// delete_expr replaces `exprs` slot `id` (and any children) with `MarkExpr{kind: .deleted}` / `MarkStmt{kind: .deleted}` nodes.
+pub fn (a &Ast) delete_expr(id ExprId) {
+	if id == c_nothing {
+		return
+	}
+	expr := a.expr(id)
+	match expr.kind {
+		.error_expr, .nil_lit, .basic_lit, .ident, .context_expr, .enum_value, .comptime_const, .mark {}
+		.string_inter {
+			for _, eid in expr.data.sinter.exprs {
+				a.delete_expr(eid)
+			}
+			a.delete_expr(expr.data.sinter.at_expr)
+		}
+		.struct_init {
+			for _, kv in expr.data.struct_ini.kvs {
+				a.delete_expr(kv.key)
+				a.delete_expr(kv.value)
+			}
+		}
+		.array_init {
+			for _, eid in expr.data.array_ini.exprs {
+				a.delete_expr(eid)
+			}
+		}
+		.map_init {
+			for _, kv in expr.data.map_ini.kvs {
+				a.delete_expr(kv.key)
+				a.delete_expr(kv.value)
+			}
+			a.delete_expr(expr.data.map_ini.alloc_id)
+		}
+		.infix, .assign {
+			a.delete_expr(expr.data.infix.left)
+			a.delete_expr(expr.data.infix.right)
+		}
+		.prefix {
+			a.delete_expr(expr.data.prefix.right)
+		}
+		.call {
+			a.delete_expr(expr.data.call.left)
+			for _, arg_id in expr.data.call.exprs {
+				a.delete_expr(arg_id)
+			}
+			a.delete_stmt(expr.data.call.or_block)
+		}
+		.index {
+			a.delete_expr(expr.data.index.left)
+			a.delete_expr(expr.data.index.right)
+			a.delete_stmt(expr.data.index.or_block)
+		}
+		.member {
+			a.delete_expr(expr.data.ident.left)
+			a.delete_expr(expr.data.ident.dyn_ident)
+		}
+		.group, .cast_expr {
+			a.delete_expr(expr.data.group.left)
+		}
+		.comptime_expr {
+			a.delete_expr(expr.data.ct.left)
+		}
+		.fn_expr {
+			a.delete_stmt(expr.data.fn_.body)
+			a.delete_stmt(expr.data.fn_.modify_body)
+		}
+		.if_expr {
+			a.delete_expr(expr.data.if_.match_expr)
+			a.delete_expr(expr.data.if_.cond)
+			a.delete_stmt(expr.data.if_.body)
+			for _, elif in expr.data.if_.elseif {
+				for _, sid in elif.prelude {
+					a.delete_stmt(sid)
+				}
+				a.delete_expr(elif.cond)
+				a.delete_stmt(elif.body)
+			}
+			a.delete_stmt(expr.data.if_.else_id)
+		}
+		.chan_expr {
+			a.delete_expr(expr.data.chan_.cap_id)
+			a.delete_expr(expr.data.chan_.left)
+			a.delete_expr(expr.data.chan_.right)
+			a.delete_stmt(expr.data.chan_.or_block)
+			for _, b in expr.data.chan_.branches {
+				a.delete_expr(b.left)
+				a.delete_expr(b.expr)
+				a.delete_stmt(b.body)
+			}
+		}
+	}
+	a.set_expr(id, Expr{
+		kind: .mark
+		pos:  expr.pos
+		data: ExprData{
+			mark: MarkData{mark_kind: .deleted}
+		}
+	})
+}
+
+// delete_stmt replaces `stmts` slot `id` (and any children) with `MarkExpr{kind: .deleted}` / `MarkStmt{kind: .deleted}` nodes.
+pub fn (a &Ast) delete_stmt(id StmtId) {
+	if id == c_nothing {
+		return
+	}
+	stmt := a.stmt(id)
+	match stmt.kind {
+		.error_stmt, .break_stmt, .continue_stmt, .semicolon, .alias_decl, .c_block, .import_stmt, .mark {}
+		.assert_stmt {
+			a.delete_expr(stmt.data.es.expr)
+			a.delete_expr(stmt.data.es.message)
+		}
+		.print_stmt {
+			a.delete_expr(stmt.data.print.expr)
+		}
+		.expr_stmt, .return_stmt {
+			a.delete_expr(stmt.data.es.expr)
+		}
+		.block {
+			for _, child_id in stmt.data.block.body {
+				a.delete_stmt(child_id)
+			}
+		}
+		.decl {
+			a.delete_expr(stmt.data.decl.value)
+		}
+		.for_stmt {
+			a.delete_stmt(stmt.data.for_.init)
+			for _, sid in stmt.data.for_.prelude {
+				a.delete_stmt(sid)
+			}
+			a.delete_expr(stmt.data.for_.cond)
+			a.delete_expr(stmt.data.for_.incr)
+			a.delete_stmt(stmt.data.for_.stmt_body)
+		}
+		.struct_decl {
+			for _, field in stmt.data.struct_decl.struct_fields {
+				a.delete_expr(field.default_id)
+			}
+		}
+		.enum_decl {
+			for _, field in stmt.data.enum_decl.enum_fields {
+				a.delete_expr(field.value_id)
+			}
+		}
+		.comptime_stmt {
+			a.delete_stmt(stmt.data.ct.stmt_body)
+		}
+		.context_push, .defer_stmt {
+			a.delete_stmt(stmt.data.defer_.stmt_body)
+		}
+	}
+	a.set_stmt(id, Stmt{
+		kind: .mark
+		pos:  stmt.pos
+		data: StmtData{
+			mark: StmtMarkData{mark_kind: .deleted}
+		}
+	})
+}
+
+pub fn (a &Ast) error_at(msg string, pos w.Pos) {
+	a.errors << w.WError{area: .ast, text: msg, pos: pos}
+}
+
+// module_ident returns the module name of a module tree, '' for the program and the builtin module.
+pub fn (a &Ast) module_ident() string {
+	dot := a.scope_id.last_index('.') or { -1 }
+	if a.kind != .module || dot < 0 {
+		return ''
+	}
+	return w.str_view(a.scope_id, dot + 1, int(a.scope_id.len))
+}
+
+// has_errors returns `true` if AST has any errors.
+pub fn (a &Ast) has_errors() bool {
+	return a.errors.len > 0
+}
+
+// merge merges `other` `AST` into this `AST`.
+// merge returns the offset-adjusted body `StmtId`.
+// NOTE: port: the host appends `other`'s pools with offset ids, the port copies the body's subtrees
+pub fn (a &Ast) merge(other &Ast) []StmtId {
+	body := []StmtId{cap: other.body.len, @allocator: a.allocator}
+	for _, id in other.body {
+		body << a.copy_stmt_from(other, id)
+	}
+	return body
+}
+
+// copy_expr_arr deep-copies each ExprId in `ids` into fresh nodes.
+fn (a &Ast) copy_expr_arr_from(src &Ast, ids []ExprId) []ExprId {
+	out := []ExprId{cap: ids.len, @allocator: a.allocator}
+	for _, id in ids {
+		out << a.copy_expr_from(src, id)
+	}
+	return out
+}
+
+// copy_stmt_arr deep-copies each StmtId in `ids` into fresh nodes.
+fn (a &Ast) copy_stmt_arr_from(src &Ast, ids []StmtId) []StmtId {
+	out := []StmtId{cap: ids.len, @allocator: a.allocator}
+	for _, id in ids {
+		out << a.copy_stmt_from(src, id)
+	}
+	return out
+}
+
+// copy_kvs deep-copies key/value pairs.
+fn (a &Ast) copy_kvs_from(src &Ast, kvs []KeyValue) []KeyValue {
+	out := []KeyValue{cap: kvs.len, @allocator: a.allocator}
+	for _, kv in kvs {
+		out << KeyValue{
+			key:   a.copy_expr_from(src, kv.key)
+			value: a.copy_expr_from(src, kv.value)
+		}
+	}
+	return out
+}
+
+// copy_elseifs deep-copies match/if else-if arms (cond + body + prelude).
+fn (a &Ast) copy_elseifs_from(src &Ast, arms []ElseIf) []ElseIf {
+	out := []ElseIf{cap: arms.len, @allocator: a.allocator}
+	for _, el in arms {
+		out << ElseIf{
+			pos:     el.pos
+			cond:    a.copy_expr_from(src, el.cond)
+			body:    a.copy_stmt_from(src, el.body)
+			prelude: a.copy_stmt_arr_from(src, el.prelude)
+		}
+	}
+	return out
+}
+
+// copy_attrs remaps each attribute's `value` ExprId (a `@[attr: <expr>]` argument).
+fn (a &Ast) copy_attrs_from(src &Ast, attrs [4]Attribute) [4]Attribute {
+	out := attrs
+	for i := 0; i < 4; i = i + 1 {
+		out[i] = Attribute{
+			ident: attrs[i].ident
+			value: a.copy_expr_from(src, attrs[i].value)
+		}
+	}
+	return out
+}
+
+// copy_fields deep-copies struct fields (remapping each `default_id` + attribute exprs).
+fn (a &Ast) copy_fields_from(src &Ast, fields []StructField) []StructField {
+	out := []StructField{cap: fields.len, @allocator: a.allocator}
+	for _, f in fields {
+		out << StructField{
+			pos:        f.pos
+			ident:      f.ident
+			tid:        f.tid
+			default_id: a.copy_expr_from(src, f.default_id)
+			attributes: a.copy_attrs_from(src, f.attributes)
+		}
+	}
+	return out
+}
+
+// copy_enum_fields deep-copies enum fields (remapping each `value_id`).
+fn (a &Ast) copy_enum_fields_from(src &Ast, fields []EnumFieldDecl) []EnumFieldDecl {
+	out := []EnumFieldDecl{cap: fields.len, @allocator: a.allocator}
+	for _, f in fields {
+		out << EnumFieldDecl{
+			pos:      f.pos
+			ident:    f.ident
+			value_id: a.copy_expr_from(src, f.value_id)
+		}
+	}
+	return out
+}
+
+// copy_expr_from copies expr (+ children) from `src_id` in `src` into `a`.
+// NOTE: port: the copy gets arrays of its own, so each tree can be freed separately
+pub fn (a &Ast) copy_expr_from(src &Ast, src_id ExprId) ExprId {
+	if src_id == c_nothing {
+		return c_nothing
+	}
+	e := src.expr(src_id)
+	ne := Expr{
+		kind:    e.kind
+		pos:     e.pos
+		is_none: e.is_none
+		data:    e.data
+	}
+	match e.kind {
+		.error_expr, .nil_lit, .basic_lit, .comptime_const, .context_expr, .mark {
+			// no child ids
+		}
+		.string_inter {
+			ne.data.sinter.at_expr = a.copy_expr_from(src, e.data.sinter.at_expr)
+			ne.data.sinter.exprs = a.copy_expr_arr_from(src, e.data.sinter.exprs)
+			ne.data.sinter.strs = e.data.sinter.strs.clone(a.allocator)
+			ne.data.sinter.raws = e.data.sinter.raws.clone(a.allocator)
+			ne.data.sinter.fmts = e.data.sinter.fmts.clone(a.allocator)
+		}
+		.struct_init {
+			ne.data.struct_ini.kvs = a.copy_kvs_from(src, e.data.struct_ini.kvs)
+			ne.data.struct_ini.poly_args = e.data.struct_ini.poly_args.clone(a.allocator)
+		}
+		.array_init {
+			ne.data.array_ini.init_id = a.copy_expr_from(src, e.data.array_ini.init_id)
+			ne.data.array_ini.cap_id = a.copy_expr_from(src, e.data.array_ini.cap_id)
+			ne.data.array_ini.len_id = a.copy_expr_from(src, e.data.array_ini.len_id)
+			ne.data.array_ini.alloc_id = a.copy_expr_from(src, e.data.array_ini.alloc_id)
+			ne.data.array_ini.exprs = a.copy_expr_arr_from(src, e.data.array_ini.exprs)
+		}
+		.map_init {
+			ne.data.map_ini.alloc_id = a.copy_expr_from(src, e.data.map_ini.alloc_id)
+			ne.data.map_ini.kvs = a.copy_kvs_from(src, e.data.map_ini.kvs)
+		}
+		.ident, .member, .enum_value {
+			ne.data.ident.left = a.copy_expr_from(src, e.data.ident.left)
+			ne.data.ident.dyn_ident = a.copy_expr_from(src, e.data.ident.dyn_ident)
+		}
+		.infix, .assign {
+			ne.data.infix.left = a.copy_expr_from(src, e.data.infix.left)
+			ne.data.infix.right = a.copy_expr_from(src, e.data.infix.right)
+		}
+		.prefix {
+			ne.data.prefix.right = a.copy_expr_from(src, e.data.prefix.right)
+		}
+		.fn_expr {
+			ne.data.fn_.body = a.copy_stmt_from(src, e.data.fn_.body)
+			ne.data.fn_.modify_body = a.copy_stmt_from(src, e.data.fn_.modify_body)
+			ne.data.fn_.params = e.data.fn_.params.clone(a.allocator)
+			ne.data.fn_.captures = e.data.fn_.captures.clone(a.allocator)
+			ne.data.fn_.poly_params = e.data.fn_.poly_params.clone(a.allocator)
+			ne.data.fn_.attributes = a.copy_attrs_from(src, e.data.fn_.attributes)
+		}
+		.chan_expr {
+			ne.data.chan_.cap_id = a.copy_expr_from(src, e.data.chan_.cap_id)
+			ne.data.chan_.left = a.copy_expr_from(src, e.data.chan_.left)
+			ne.data.chan_.right = a.copy_expr_from(src, e.data.chan_.right)
+			ne.data.chan_.or_block = a.copy_stmt_from(src, e.data.chan_.or_block)
+			branches := []SelectBranch{cap: e.data.chan_.branches.len, @allocator: a.allocator}
+			for _, b in e.data.chan_.branches {
+				branches << SelectBranch{
+					pos:   b.pos
+					kind:  b.kind
+					ident: b.ident
+					left:  a.copy_expr_from(src, b.left)
+					expr:  a.copy_expr_from(src, b.expr)
+					body:  a.copy_stmt_from(src, b.body)
+				}
+			}
+			ne.data.chan_.branches = branches
+		}
+		.call {
+			ne.data.call.left = a.copy_expr_from(src, e.data.call.left)
+			ne.data.call.or_block = a.copy_stmt_from(src, e.data.call.or_block)
+			ne.data.call.exprs = a.copy_expr_arr_from(src, e.data.call.exprs)
+			ne.data.call.poly_args = e.data.call.poly_args.clone(a.allocator)
+			// NOTE: the CAT injects a method call's receiver as `exprs[0]` (`is_receiver_injected`)
+			// and the backends read the receiver by comparing it with the callee's left side,
+			// so the copy keeps them the SAME node instead of two copies of it
+			old_callee := src.expr(e.data.call.left)
+			if e.data.call.is_receiver_injected && old_callee.kind == .member && e.data.call.exprs.len > 0
+				&& e.data.call.exprs[0] == old_callee.data.ident.left {
+				ne.data.call.exprs[0] = a.expr(ne.data.call.left).data.ident.left
+			}
+		}
+		.index {
+			ne.data.index.left = a.copy_expr_from(src, e.data.index.left)
+			ne.data.index.right = a.copy_expr_from(src, e.data.index.right)
+			ne.data.index.or_block = a.copy_stmt_from(src, e.data.index.or_block)
+		}
+		.group, .cast_expr {
+			ne.data.group.left = a.copy_expr_from(src, e.data.group.left)
+		}
+		.comptime_expr {
+			ne.data.ct.left = a.copy_expr_from(src, e.data.ct.left)
+			ne.data.ct.poly_args = e.data.ct.poly_args.clone(a.allocator)
+		}
+		.if_expr {
+			ne.data.if_.match_expr = a.copy_expr_from(src, e.data.if_.match_expr)
+			ne.data.if_.cond = a.copy_expr_from(src, e.data.if_.cond)
+			ne.data.if_.body = a.copy_stmt_from(src, e.data.if_.body)
+			ne.data.if_.else_id = a.copy_stmt_from(src, e.data.if_.else_id)
+			ne.data.if_.elseif = a.copy_elseifs_from(src, e.data.if_.elseif)
+		}
+	}
+	return a.make_expr(ne)
+}
+
+// copy_stmt_from copies stmt (+ children) from `src_id` in `src` into `a`.
+pub fn (a &Ast) copy_stmt_from(src &Ast, src_id StmtId) StmtId {
+	if src_id == c_nothing {
+		return c_nothing
+	}
+	s := src.stmt(src_id)
+	ns := Stmt{
+		kind: s.kind
+		pos:  s.pos
+		data: s.data
+	}
+	match s.kind {
+		.error_stmt, .break_stmt, .continue_stmt, .semicolon, .alias_decl, .import_stmt, .mark {
+			// no child ids
+		}
+		.c_block {
+			ns.data.cblock.lines = s.data.cblock.lines.clone(a.allocator)
+		}
+		.assert_stmt, .expr_stmt, .return_stmt {
+			ns.data.es.expr = a.copy_expr_from(src, s.data.es.expr)
+			ns.data.es.message = a.copy_expr_from(src, s.data.es.message)
+		}
+		.print_stmt {
+			ns.data.print.expr = a.copy_expr_from(src, s.data.print.expr)
+		}
+		.block {
+			ns.data.block.body = a.copy_stmt_arr_from(src, s.data.block.body)
+		}
+		.decl {
+			ns.data.decl.value = a.copy_expr_from(src, s.data.decl.value)
+		}
+		.for_stmt {
+			ns.data.for_.init = a.copy_stmt_from(src, s.data.for_.init)
+			ns.data.for_.cond = a.copy_expr_from(src, s.data.for_.cond)
+			ns.data.for_.incr = a.copy_expr_from(src, s.data.for_.incr)
+			ns.data.for_.stmt_body = a.copy_stmt_from(src, s.data.for_.stmt_body)
+			ns.data.for_.prelude = a.copy_stmt_arr_from(src, s.data.for_.prelude)
+		}
+		.struct_decl {
+			ns.data.struct_decl.struct_fields = a.copy_fields_from(src, s.data.struct_decl.struct_fields)
+			ns.data.struct_decl.attributes = a.copy_attrs_from(src, s.data.struct_decl.attributes)
+			ns.data.struct_decl.poly_params = s.data.struct_decl.poly_params.clone(a.allocator)
+		}
+		.enum_decl {
+			ns.data.enum_decl.enum_fields = a.copy_enum_fields_from(src, s.data.enum_decl.enum_fields)
+			ns.data.enum_decl.poly_params = s.data.enum_decl.poly_params.clone(a.allocator)
+			ns.data.enum_decl.attributes = a.copy_attrs_from(src, s.data.enum_decl.attributes)
+		}
+		.comptime_stmt {
+			ns.data.ct.stmt_body = a.copy_stmt_from(src, s.data.ct.stmt_body)
+		}
+		.context_push, .defer_stmt {
+			ns.data.defer_.stmt_body = a.copy_stmt_from(src, s.data.defer_.stmt_body)
+		}
+	}
+	return a.make_stmt(ns)
+}
+
+// copy_expr deep-copies expr `id` within this tree.
+pub fn (a &Ast) copy_expr(id ExprId) ExprId {
+	return a.copy_expr_from(a, id)
+}
+
+// copy_stmt deep-copies stmt `id` within this tree.
+pub fn (a &Ast) copy_stmt(id StmtId) StmtId {
+	return a.copy_stmt_from(a, id)
+}
+
+$load './clone.w'
+$load './expr.w'
+$load './stmt.w'
+$load './fmt.w'
+$load './fmt_cast.w'
+
+pub fn is_simple_init_expr(code_ast &Ast, id ExprId) bool {
+	e := code_ast.expr(id)
+	return match e.kind {
+		.nil_lit, .basic_lit, .enum_value, .comptime_const {
+			true
+		}
+		.cast_expr {
+			is_simple_init_expr(code_ast, e.data.group.left)
+		}
+		.group {
+			is_simple_init_expr(code_ast, e.data.group.left)
+		}
+		.prefix {
+			is_simple_init_expr(code_ast, e.data.prefix.right)
+		}
+		.infix {
+			is_simple_init_expr(code_ast, e.data.infix.left) && is_simple_init_expr(code_ast, e.data.infix.right)
+		}
+		else {
+			false
+		}
+	}
+}
+
+// is_module_init_stmt returns `true` if module statement `id` is a desugared global initializer
+// (`tab :: [1, 2]` -> `__new_array` + `__push` calls), not e.g. the idents of a stray `module mod` line.
+pub fn is_module_init_stmt(code_ast &Ast, id StmtId) bool {
+	stmt := code_ast.stmt(id)
+	if stmt.kind != .expr_stmt {
+		return false
+	}
+	e := code_ast.expr(stmt.data.es.expr)
+	return e.kind == .call || e.kind == .assign
+}

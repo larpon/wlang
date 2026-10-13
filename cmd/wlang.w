@@ -1,0 +1,1046 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+$import mem
+$import os
+$import w
+$import w.vm
+$import w.code
+$import w.errors
+$import w.iostream
+$import w.cgen
+$import w.target
+$import w.cli
+$import readline
+$import time
+$import w.ast
+$import w.lexer
+$import w.parser
+$import w.facts
+$import w.types
+
+version_info :: 'wlang v0.0.1 built with W'
+exit_code_cli_usage_error :: 64 // "Command-line usage error"
+
+@[params]
+struct VMConfig {
+	dump                 bool
+	backtrace            bool
+	no_parallel          bool
+	prod                 bool
+	defines              #[string]string
+	comptime_backend     w.Backend
+	has_comptime_backend bool
+	allocator            mem.Allocator
+}
+
+@[params]
+struct CConfig {
+	runtime_backend      w.Backend
+	program_args         []string
+	defines              #[string]string
+	backtrace            bool
+	no_parallel          bool
+	cc                   string // for explicitly setting the used C compiler
+	cflags               []string // C compiler flags
+	ldflags              []string // linker flags
+	prod                 bool
+	comptime_backend     w.Backend
+	has_comptime_backend bool
+	bake_args            bool = true // bake `__w_args` (false for `-o` binaries that use *runtime* C argv/argc)
+	allocator            mem.Allocator
+}
+
+struct Options {
+	dump             bool
+	backtrace        bool
+	help             bool
+	load             []string
+	define           []string
+	no_parallel      bool
+	paths            []string // the input and the program arguments, without a command
+	interpret        bool
+	save_bc          string
+	load_bc          string
+	output           string
+	backend          string = 'vm' // 'vm' = bytecode VM (default), 'c'/'C' = transpile to C99
+	cc               string
+	cflags           []string
+	ldflags          []string
+	os               string
+	arch             string
+	comptime_backend string
+	prod             bool
+	version          bool
+}
+
+c_flags :: [19]cli.Flag{
+	cli.Flag{name: 'help', short: 'h', kind: .toggle, help: 'show this help'},
+	cli.Flag{name: 'version', short: 'v', kind: .toggle, help: 'show the version'},
+	cli.Flag{name: 'interpret', short: 'e', kind: .toggle, help: 'the input is W code, not a file'},
+	cli.Flag{name: 'backend', short: 'b', kind: .value, help: '`vm` (default) or `c`'},
+	cli.Flag{name: 'output', short: 'o', kind: .value, help: 'write an executable, C source (`.c`) or bytecode (`.wbc`) to the path'},
+	cli.Flag{name: 'define', short: 'd', kind: .list, help: 'compile time define `name` or `name=value`'},
+	cli.Flag{name: 'load', short: 'l', kind: .list, help: 'load a file into the REPL'},
+	cli.Flag{name: 'cc', short: '', kind: .value, help: 'C compiler of the C backend, e.g. `gcc` or `"zig cc"`'},
+	cli.Flag{name: 'cflags', short: '', kind: .list, help: 'C compiler flags'},
+	cli.Flag{name: 'ldflags', short: '', kind: .list, help: 'linker flags'},
+	cli.Flag{name: 'os', short: '', kind: .value, help: 'target OS of a `-o` build (defines `@os.<os>`)'},
+	cli.Flag{name: 'arch', short: '', kind: .value, help: 'target architecture of a `-o` build (defines `@arch.<arch>`)'},
+	cli.Flag{name: 'comptime-backend', short: '', kind: .value, help: 'backend running `\$run` code, `vm` or `c`'},
+	cli.Flag{name: 'prod', short: '', kind: .toggle, help: 'optimized build without asserts'},
+	cli.Flag{name: 'backtrace', short: '', kind: .toggle, help: 'print a backtrace on panics and failed asserts'},
+	cli.Flag{name: 'dump', short: '', kind: .toggle, help: 'dump the compiled bytecode'},
+	cli.Flag{name: 'no-parallel', short: '', kind: .toggle, help: 'compile without threads'},
+	cli.Flag{name: 'save-bc', short: '', kind: .value, help: 'save the compiled bytecode to the path'},
+	cli.Flag{name: 'load-bc', short: '', kind: .value, help: 'run bytecode saved with `-save-bc`'},
+}
+
+// set sets the option of the flag named `name` (a `c_flags` name) to `value`.
+fn (o &Options) set(name string, value string) {
+	if name == 'help' {
+		o.help = true
+	} else if name == 'version' {
+		o.version = true
+	} else if name == 'interpret' {
+		o.interpret = true
+	} else if name == 'backend' {
+		o.backend = value
+	} else if name == 'output' {
+		o.output = value
+	} else if name == 'define' {
+		o.define << value
+	} else if name == 'load' {
+		o.load << value
+	} else if name == 'cc' {
+		o.cc = value
+	} else if name == 'cflags' {
+		o.cflags << value
+	} else if name == 'ldflags' {
+		o.ldflags << value
+	} else if name == 'os' {
+		o.os = value
+	} else if name == 'arch' {
+		o.arch = value
+	} else if name == 'comptime-backend' {
+		o.comptime_backend = value
+	} else if name == 'prod' {
+		o.prod = true
+	} else if name == 'backtrace' {
+		o.backtrace = true
+	} else if name == 'dump' {
+		o.dump = true
+	} else if name == 'no-parallel' {
+		o.no_parallel = true
+	} else if name == 'save-bc' {
+		o.save_bc = value
+	} else if name == 'load-bc' {
+		o.load_bc = value
+	} else {
+		panic('(${@code.file}:${@code.line}) unhandled flag `-${name}`')
+	}
+}
+
+// Cli is the parsed command line of `wlang`.
+struct Cli {
+	opts    Options
+	flags   []string // the `wlang` flags as given (`W_FLAGS` first), to pass them on to another `wlang`
+	command string // `run`, `test`, `fmt`, or `''`
+	rest    []string // everything after the command (or from the first non flag on), `wlang` does not parse it
+}
+
+// flag_table returns `c_flags` as an array for `cli`.
+fn flag_table(al mem.Allocator) []cli.Flag {
+	out := []cli.Flag{cap: c_flags.len, @allocator: al}
+	for _, f in c_flags {
+		out << f
+	}
+	return out
+}
+
+// parse_cli parses `W_FLAGS` and the command line `args` from index `start` on, see `cli.parse`.
+fn parse_cli(args []string, start int, al mem.Allocator) !Cli {
+	commands := []string{@allocator: al}
+	commands << 'run'
+	commands << 'test'
+	commands << 'fmt'
+	p := cli.parse(args, flag_table(al), start: start, env: 'W_FLAGS', commands: commands, program: 'wlang', allocator: al)!
+	c := Cli{
+		opts:    Options{
+			load:    []string{@allocator: al}
+			define:  []string{@allocator: al}
+			cflags:  []string{@allocator: al}
+			ldflags: []string{@allocator: al}
+		}
+		flags:   p.flags
+		command: p.command
+		rest:    p.rest
+	}
+	for _, v in p.values {
+		c.opts.set(v.name, v.value)
+	}
+	if c.command == '' {
+		c.opts.paths = c.rest
+	}
+	return c
+}
+
+// usage returns the `wlang -h` text.
+fn usage(al mem.Allocator) string {
+	return cli.usage('Usage: wlang [flags] run <file.w> [program arguments]
+       wlang [flags] -o <output> <file.w>
+       wlang [flags] -e <code> [program arguments]
+       wlang [flags] test [test runner flags] <dirs or files>
+       wlang fmt [-w] <file.w | dir> ...
+       wlang [flags]  (REPL)
+
+Flags (also read from `W_FLAGS`, a repeated flag takes the last value):', flag_table(al), al)
+}
+
+// test_cmd runs `cmd/wtest` (building it first if needed) with the arguments after `test`.
+fn test_cmd(cl &Cli, al mem.Allocator) ! {
+	wlang := os.executable(al)
+
+	cmd_dirs := [os.dir(wlang, al), os.join_path(os.getwd(al), 'cmd', al), @code.root]
+	cmd_dir := ''
+	for _, d in cmd_dirs {
+		if os.is_file(os.join_path(d, 'wtest.w', al), al) {
+			cmd_dir = d
+			break
+		}
+	}
+	if cmd_dir == '' {
+		return error('`wtest.w` not found beside `wlang`, in `./cmd` or in `${@code.root}`'@error)
+	}
+	wtest_src := os.join_path(cmd_dir, 'wtest.w', al)
+	wtest := os.join_path(cmd_dir, 'wtest', al)
+	sources := os.walk_ext(os.join_path(cmd_dir, '..', 'modules', 'w', 'test', al), '.w', allocator: al)
+	sources << wlang
+	sources << wtest_src
+	wtest_mod := if os.exists(wtest, al) { os.file_last_mod_unix(wtest, al) } else { i64(0) }
+	outdated := false
+	for _, src in sources {
+		if os.file_last_mod_unix(src, al) > wtest_mod {
+			outdated = true
+		}
+	}
+	if outdated {
+		// `cmd/wtest` is built with the C compiler the tests use
+		build := []string{@allocator: al}
+		if cl.opts.cc != '' {
+			build << '-cc ${os.quoted_path(cl.opts.cc, al)}'@(al)
+		}
+		for _, f in cl.opts.cflags {
+			build << '-cflags ${os.quoted_path(f, al)}'@(al)
+		}
+		for _, f in cl.opts.ldflags {
+			build << '-ldflags ${os.quoted_path(f, al)}'@(al)
+		}
+		res := os.execute('${os.quoted_path(wlang, al)} ${build.join(' ', al)} -b c -o ${os.quoted_path(wtest, al)} ${os.quoted_path(wtest_src, al)}'@(al), al)
+		if res.exit_code != 0 {
+			return error('building ${wtest} failed:\n${res.output}'@error)
+		}
+	}
+	quoted := []string{cap: cl.flags.len, @allocator: al}
+	for _, f in cl.flags {
+		quoted << os.quoted_path(f, al)
+	}
+	os.setenv('W_EXE', wlang, true)
+	os.setenv('W_TEST_WFLAGS', quoted.join(' ', al), true)
+	os.execvp(wtest, cl.rest, al)!
+}
+
+fn parse_defines(raw []string, al mem.Allocator) #[string]string {
+	defines := #[string]string{@allocator: al}
+	for _, d in raw {
+		eq := d.index_u8(`=`)
+		if eq > 0 {
+			defines[d.substr(0, eq, al)] = d.substr(eq + 1, int(d.len), al)
+		} else {
+			defines[d] = 'true'
+		}
+	}
+	return defines
+}
+
+// args_range returns `args[start..end]`.
+// NOTE: port: W has no array slices
+fn args_range(args []string, start int, end int, al mem.Allocator) []string {
+	out := []string{cap: if end > start { end - start } else { 0 }, @allocator: al}
+	for i := start; i < end; i++ {
+		out << args[i]
+	}
+	return out
+}
+
+// backend_from returns the `w.Backend` named `name`.
+// NOTE: port: V's `w.Backend.from(name)`, a W enum has no `from`
+fn backend_from(name string) ?w.Backend {
+	if name == 'vm' {
+		return w.Backend.vm
+	}
+	if name == 'c' {
+		return w.Backend.c
+	}
+	return none
+}
+
+fn main() {
+	al := mem.default_allocator()
+
+	cl := parse_cli(arguments(al), 1, al) or {
+		eprintln(err.msg())
+		exit(exit_code_cli_usage_error)
+		return
+	}
+	opt := cl.opts
+	if opt.version {
+		println(version_info)
+		exit(0)
+	}
+	if opt.help {
+		println(usage(al))
+		exit(0)
+	}
+	if cl.command == 'fmt' {
+		fmt_cmd(cl.rest, al) or {
+			eprintln('fmt failed:\n${err.msg()}')
+			exit(1)
+		}
+		return
+	}
+	if cl.command == 'test' {
+		test_cmd(&cl, al) or {
+			eprintln('test failed:\n${err.msg()}'@(al))
+			exit(1)
+		}
+		return
+	}
+	is_run := cl.command == 'run'
+	if opt.save_bc != '' && opt.load_bc != '' {
+		eprintln('-save-bc and -load-bc are mutually exclusive')
+		exit(exit_code_cli_usage_error)
+	}
+	if opt.output != '' && (opt.save_bc != '' || opt.load_bc != '') {
+		eprintln('-o/-output can not be combined with -save-bc or -load-bc')
+		exit(exit_code_cli_usage_error)
+	}
+	defines := parse_defines(opt.define, al)
+	if opt.backtrace {
+		defines[w.c_backtrace_define] = 'true'
+	}
+	if opt.os != '' {
+		names := []string{cap: cgen.target_oses.len, @allocator: al}
+		for _, name in cgen.target_oses {
+			names << name
+		}
+		if opt.os !in names {
+			eprintln('unknown -os "${opt.os}" (use one of ${names.join(', ', al)})')
+			exit(exit_code_cli_usage_error)
+		}
+		if cgen.is_cross_os(opt.os) && (is_run || opt.output == '' || opt.output.ends_with('.wbc')) {
+			eprintln('-os ${opt.os} only builds executables or C source with -o, running them is not supported')
+			exit(exit_code_cli_usage_error)
+		}
+		defines[w.c_target_os_define] = opt.os
+	}
+	if opt.arch != '' {
+		arch_names := []string{cap: target.arches.len, @allocator: al}
+		for _, name in target.arches {
+			arch_names << name
+		}
+		if opt.arch !in arch_names {
+			eprintln('unknown -arch "${opt.arch}" (use one of ${arch_names.join(', ', al)})')
+			exit(exit_code_cli_usage_error)
+		}
+		if cgen.is_cross_arch(opt.arch) && (is_run || opt.output == '' || opt.output.ends_with('.wbc')) {
+			eprintln('-arch ${opt.arch} only builds executables or C source with -o, running them is not supported')
+			exit(exit_code_cli_usage_error)
+		}
+		defines[w.c_target_arch_define] = opt.arch
+	}
+	if opt.load_bc != '' {
+		if opt.paths.len > 0 {
+			eprintln('-load-bc does not accept a source path (got: ${opt.paths.join(', ', al)})')
+			exit(exit_code_cli_usage_error)
+		}
+		load_bc(opt.load_bc,
+			dump:        opt.dump
+			backtrace:   opt.backtrace
+			no_parallel: opt.no_parallel
+			defines:     defines
+			allocator:   al
+		) or {
+			eprintln('load-bc failed:\n${err.msg()}')
+			exit(1)
+		}
+		return
+	}
+	file_path_or_code := ''
+	program_args := []string{@allocator: al}
+	if is_run {
+		// The input (file or code string) is the arg right after `run` and can not, currently, start with `-`.
+		if cl.rest.len == 0 {
+			eprintln('`wlang run` requires a file or code argument. Usage: wlang <flags> run <file.w> [args]')
+			exit(exit_code_cli_usage_error)
+		}
+		file_path_or_code = cl.rest[0]
+		if file_path_or_code.starts_with('-') {
+			eprintln('flags must appear before `run`; found `${file_path_or_code}` after `run`. Usage: wlang <flags> run <file.w> [args]')
+			exit(exit_code_cli_usage_error)
+		}
+		program_args = args_range(cl.rest, 1, cl.rest.len, al)
+	} else {
+		if opt.paths.len == 0 {
+			if opt.output != '' {
+				eprintln('-o/-output requires an input file. Usage: wlang -o <path> <file.w>')
+				exit(exit_code_cli_usage_error)
+			}
+			run_repl(opt, al) or {
+				eprintln(err.msg())
+				exit(1)
+			}
+			return
+		}
+		if !opt.interpret && opt.output == '' {
+			eprintln('use `wlang run <file.w>` to build and run W programs')
+			exit(exit_code_cli_usage_error)
+		}
+		file_path_or_code = opt.paths[0]
+		program_args = args_range(opt.paths, 1, opt.paths.len, al)
+	}
+	backend := backend_from(opt.backend) or {
+		eprintln('unknown backend "${opt.backend}" (use `vm` or `c`)')
+		exit(exit_code_cli_usage_error)
+		return
+	}
+	comptime_backend := w.Backend.vm
+	has_comptime_backend := false
+	if opt.comptime_backend != '' {
+		comptime_backend = backend_from(opt.comptime_backend) or {
+			eprintln('unknown comptime backend "${opt.comptime_backend}" (use `vm` or `c`)')
+			exit(exit_code_cli_usage_error)
+			return
+		}
+		has_comptime_backend = true
+	}
+	if !opt.interpret && os.is_file(file_path_or_code, al) {
+		arg_list := [file_path_or_code]
+		for _, a in program_args {
+			arg_list << a
+		}
+		defines['__w_args'] = arg_list.join('\n', al)
+		w_in := w.Input{
+			source: file_path_or_code
+			type:   .file
+		}
+		if opt.output != '' {
+			build_to_output(w_in,
+				out:                  opt.output
+				backend:              backend
+				is_run:               is_run
+				program_args:         program_args
+				defines:              defines
+				dump:                 opt.dump
+				backtrace:            opt.backtrace
+				no_parallel:          opt.no_parallel
+				cc:                   opt.cc
+				cflags:               opt.cflags
+				ldflags:              opt.ldflags
+				prod:                 opt.prod
+				comptime_backend:     comptime_backend
+				has_comptime_backend: has_comptime_backend
+				allocator:            al
+			) or {
+				eprintln('output failed:\n${err.msg()}')
+				exit(1)
+			}
+			return
+		}
+		match backend {
+			.c {
+				run_c(w_in,
+					runtime_backend:      backend
+					program_args:         program_args
+					defines:              defines
+					backtrace:            opt.backtrace
+					no_parallel:          opt.no_parallel
+					cc:                   opt.cc
+					cflags:               opt.cflags
+					ldflags:              opt.ldflags
+					prod:                 opt.prod
+					comptime_backend:     comptime_backend
+					has_comptime_backend: has_comptime_backend
+					allocator:            al
+				) or {
+					eprintln('backend ${opt.backend} failed:\n${err.msg()}')
+					exit(1)
+				}
+				return
+			}
+			.vm { // fall through to the bytecode VM below
+			}
+		}
+		if opt.save_bc != '' {
+			save_bc(w_in, opt.save_bc,
+				dump:                 opt.dump
+				backtrace:            opt.backtrace
+				no_parallel:          opt.no_parallel
+				defines:              defines
+				prod:                 opt.prod
+				comptime_backend:     comptime_backend
+				has_comptime_backend: has_comptime_backend
+				allocator:            al
+			) or {
+				eprintln('save-bc failed:\n${err.msg()}')
+				exit(1)
+			}
+			return
+		}
+		run(w_in,
+			dump:                 opt.dump
+			backtrace:            opt.backtrace
+			no_parallel:          opt.no_parallel
+			defines:              defines
+			prod:                 opt.prod
+			comptime_backend:     comptime_backend
+			has_comptime_backend: has_comptime_backend
+			allocator:            al
+		) or {
+			eprintln('run_file failed:\n${err.msg()}')
+			exit(1)
+		}
+	} else {
+		if !opt.interpret && file_path_or_code.ends_with('.w') {
+			eprintln('It looks like you are trying to compile a file that does not exist. Use `wlang -e` to force W into interpreter mode')
+			exit(1)
+		}
+		arg_list := ['wlang']
+		for _, a in program_args {
+			arg_list << a
+		}
+		defines['__w_args'] = arg_list.join('\n', al)
+		w_in := w.Input{
+			source: file_path_or_code
+			type:   .code
+		}
+		if opt.output != '' {
+			build_to_output(w_in,
+				out:                  opt.output
+				backend:              backend
+				is_run:               is_run
+				program_args:         program_args
+				defines:              defines
+				dump:                 opt.dump
+				backtrace:            opt.backtrace
+				no_parallel:          opt.no_parallel
+				cc:                   opt.cc
+				cflags:               opt.cflags
+				ldflags:              opt.ldflags
+				prod:                 opt.prod
+				comptime_backend:     comptime_backend
+				has_comptime_backend: has_comptime_backend
+				allocator:            al
+			) or {
+				eprintln('output failed:\n${err.msg()}')
+				exit(1)
+			}
+			return
+		}
+		match backend {
+			.c {
+				run_c(w_in,
+					runtime_backend:      backend
+					program_args:         program_args
+					defines:              defines
+					backtrace:            opt.backtrace
+					no_parallel:          opt.no_parallel
+					cc:                   opt.cc
+					cflags:               opt.cflags
+					ldflags:              opt.ldflags
+					prod:                 opt.prod
+					comptime_backend:     comptime_backend
+					has_comptime_backend: has_comptime_backend
+					allocator:            al
+				) or {
+					eprintln('backend ${opt.backend} failed:\n${err.msg()}')
+					exit(1)
+				}
+				return
+			}
+			.vm { // fall through to the bytecode VM below
+			}
+		}
+		if opt.save_bc != '' {
+			save_bc(w_in, opt.save_bc,
+				dump:                 opt.dump
+				backtrace:            opt.backtrace
+				no_parallel:          opt.no_parallel
+				defines:              defines
+				prod:                 opt.prod
+				comptime_backend:     comptime_backend
+				has_comptime_backend: has_comptime_backend
+				allocator:            al
+			) or {
+				eprintln('save-bc failed:\n${err.msg()}')
+				exit(1)
+			}
+			return
+		}
+		run(w_in,
+			dump:                 opt.dump
+			backtrace:            opt.backtrace
+			no_parallel:          opt.no_parallel
+			defines:              defines
+			prod:                 opt.prod
+			comptime_backend:     comptime_backend
+			has_comptime_backend: has_comptime_backend
+			allocator:            al
+		) or {
+			eprintln('run_code failed:\n${err.msg()}')
+			exit(1)
+		}
+	}
+}
+
+fn run(input w.Input, config VMConfig) ! {
+	al := config.allocator
+	i := code.interpret(
+		input:                input
+		defines:              config.defines
+		parallel:             !config.no_parallel
+		prod:                 config.prod
+		comptime_backend:     config.comptime_backend
+		has_comptime_backend: config.has_comptime_backend
+		vm_config:            vm.Config{
+			enable_backtrace: config.backtrace
+			allocator:        al
+		}
+		allocator:            al
+	)!
+	if i.vm.errors.len > 0 {
+		w_errors := ''
+		for _, werr in i.vm.errors {
+			pretty := errors.pretty(i.facts, werr, al)
+			w_errors = '${w_errors}${pretty}\n'@(al)
+		}
+		return error(w_errors)
+	} else if config.dump {
+		eprintln('[${i.result}] ${i.vm.format_value(i.vm.stack_last_popped())}')
+	}
+	i.shutdown()
+}
+
+// build_c transpiles `input` to C99 and compiles it and returns the path to the compiled binary.
+fn build_c(input w.Input, config CConfig) !string {
+	al := config.allocator
+	match config.runtime_backend {
+		.c {}
+		.vm {
+			return error('unsupported target backend "${config.runtime_backend}" (only `.c` is supported here)'@error)
+		}
+	}
+	defs := config.defines.clone(al)
+	if config.bake_args {
+		prog_name := if input.type == .file { input.source } else { 'wlang' }
+		arg_list := [prog_name]
+		for _, a in config.program_args {
+			arg_list << a
+		}
+		defs['__w_args'] = arg_list.join('\n', al)
+	} else {
+		defs.delete('__w_args')
+	}
+	res := code.transpile_c(
+		input:                input
+		defines:              defs
+		parallel:             !config.no_parallel
+		prod:                 config.prod
+		cc:                   config.cc
+		comptime_backend:     config.comptime_backend
+		has_comptime_backend: config.has_comptime_backend
+		vm_config:            vm.Config{
+			enable_backtrace: config.backtrace
+		}
+		allocator:            al
+	)!
+	base := if input.type == .file {
+		os.file_name(input.source, al).all_before_last('.', al)
+	} else {
+		'w_program'
+	}
+	return cgen.build(res,
+		base:      base
+		cc:        config.cc
+		cflags:    config.cflags
+		ldflags:   config.ldflags
+		prod:      config.prod
+		target_os: config.defines[w.c_target_os_define] or { '' }
+		allocator: al
+	)
+}
+
+// run_c builds `input` to a C binary and runs it and exits with the exit code from the run program.
+fn run_c(input w.Input, config CConfig) ! {
+	al := config.allocator
+	bin_path := build_c(input, config)!
+	run_argv := [bin_path]
+	for _, a in config.program_args {
+		run_argv << a
+	}
+	code_ret := os.system(run_argv.join(' ', al), al)
+	os.rm(bin_path, al) or { // the pid named binary is this run's only
+	}
+	if code_ret != 0 {
+		exit(code_ret)
+	}
+}
+
+@[params]
+struct OutputConfig {
+	out                  string
+	backend              w.Backend
+	is_run               bool
+	program_args         []string
+	defines              #[string]string
+	dump                 bool
+	backtrace            bool
+	no_parallel          bool
+	cc                   string
+	cflags               []string
+	ldflags              []string
+	prod                 bool
+	comptime_backend     w.Backend
+	has_comptime_backend bool
+	allocator            mem.Allocator
+}
+
+// build_to_output builds `input` to the path given via `-o`/`-output`.
+fn build_to_output(input w.Input, config OutputConfig) ! {
+	al := config.allocator
+	out := config.out
+	if os.is_dir(out, al) || out.ends_with(os.c_path_separator) {
+		if !os.is_dir(out, al) {
+			return error('output directory "${out}" does not exist'@error)
+		}
+		base := if input.type == .file {
+			os.file_name(input.source, al).all_before_last('.', al)
+		} else {
+			'w_program'
+		}
+		out = os.join_path(out.trim_string_right(os.c_path_separator, al), base, al)
+	}
+	if out.ends_with('.c') {
+		if config.is_run {
+			return error('cannot `run` a C source output (-o ${out})'@error)
+		}
+		c_defines := config.defines.clone(al)
+		c_defines.delete('__w_args')
+		res := code.transpile_c(
+			input:                input
+			defines:              c_defines
+			parallel:             !config.no_parallel
+			prod:                 config.prod
+			cc:                   config.cc
+			comptime_backend:     config.comptime_backend
+			has_comptime_backend: config.has_comptime_backend
+			vm_config:            vm.Config{
+				enable_backtrace: config.backtrace
+			}
+			allocator:            al
+		)!
+		os.write_file(out, res.source, al)!
+		flags := res.cflags.clone(al)
+		for _, f in config.cflags {
+			flags << f
+		}
+		for _, f in res.ldflags {
+			flags << f
+		}
+		for _, f in config.ldflags {
+			flags << f
+		}
+		if flags.len > 0 {
+			eprintln('note: compiling ${out} needs: ${flags.join(' ', al)}')
+		}
+		return
+	}
+	// `-o` decides output implicitly from extensions `.c` (above) is C source, `.wbc` is bytecode, all other is a native executable
+	if config.backend == .c || !out.ends_with('.wbc') {
+		bin_path := build_c(input,
+			runtime_backend:      .c
+			program_args:         config.program_args
+			defines:              config.defines
+			backtrace:            config.backtrace
+			no_parallel:          config.no_parallel
+			cc:                   config.cc
+			cflags:               config.cflags
+			ldflags:              config.ldflags
+			prod:                 config.prod
+			comptime_backend:     config.comptime_backend
+			has_comptime_backend: config.has_comptime_backend
+			bake_args:            false
+			allocator:            al
+		)!
+		os.mv(bin_path, out, al) or {
+			os.cp(bin_path, out, allocator: al)!
+			os.rm(bin_path, al) or {}
+		}
+		if config.is_run {
+			run_argv := [os.real_path(out, al)]
+			for _, a in config.program_args {
+				run_argv << a
+			}
+			code_ret := os.system(run_argv.join(' ', al), al)
+			if code_ret != 0 {
+				exit(code_ret)
+			}
+		}
+		return
+	}
+	// `.wbc`
+	bc_path := out
+	save_bc(input, bc_path,
+		dump:                 config.dump
+		backtrace:            config.backtrace
+		no_parallel:          config.no_parallel
+		defines:              config.defines
+		prod:                 config.prod
+		comptime_backend:     config.comptime_backend
+		has_comptime_backend: config.has_comptime_backend
+		allocator:            al
+	)!
+	if config.is_run {
+		load_bc(bc_path,
+			dump:        config.dump
+			backtrace:   config.backtrace
+			no_parallel: config.no_parallel
+			defines:     config.defines
+			allocator:   al
+		)!
+	}
+}
+
+// open_out opens a *writable* / output `Stream` from `uri` and returns it on success, errors otherwise.
+//
+// Accepted `uri`s:
+//  `-`             - stdout
+//  anything else   - file path
+//
+// TODO: Add TCP and unix sockets support here someday :)
+fn open_out(uri string, al mem.Allocator) !&iostream.IOStream {
+	if uri == '-' {
+		return iostream.new_from_stdout(al)
+	}
+	return iostream.open_file_write(uri, al)
+}
+
+// open_in opens a *readable* / input `Stream` from `uri` and returns it on success, errors otherwise.
+// See also: open_out
+fn open_in(uri string, al mem.Allocator) !&iostream.IOStream {
+	if uri == '-' {
+		return iostream.new_from_stdin(al)
+	}
+	return iostream.open_file_read(uri, al)
+}
+
+// save_bc compiles the input and writes the .wbc bytes to the output stream at `out_uri`.
+fn save_bc(input w.Input, out_uri string, config VMConfig) ! {
+	al := config.allocator
+	outs := open_out(out_uri, al)!
+	defer {
+		outs.close()
+	}
+	cfg := code.Config{
+		input:                input
+		defines:              config.defines
+		parallel:             !config.no_parallel
+		prod:                 config.prod
+		comptime_backend:     config.comptime_backend
+		has_comptime_backend: config.has_comptime_backend
+		vm_config:            vm.Config{
+			enable_backtrace: config.backtrace
+		}
+		allocator:            al
+	}
+	code.save_to_stream(cfg, outs)!
+}
+
+// load_bc reads a .wbc byte stream from `in_uri` and runs it.
+fn load_bc(in_uri string, config VMConfig) ! {
+	al := config.allocator
+	src := open_in(in_uri, al)!
+	defer {
+		src.close()
+	}
+	ran := code.run_from_stream(src, vm.Config{
+		enable_backtrace: config.backtrace
+		allocator:        al
+	})!
+	defer {
+		ran.loaded.shutdown()
+	}
+	v := &ran.loaded.vm
+	if v.errors.len > 0 {
+		emsg := ''
+		for _, e in v.errors {
+			emsg = '${emsg}${e.text}\n'@(al)
+		}
+		return error(emsg)
+	}
+	if config.dump {
+		eprintln('[${ran.result}] ${v.format_value(v.stack_last_popped())}')
+	}
+}
+
+fn run_repl(opt Options, al mem.Allocator) ! {
+	defines := parse_defines(opt.define, al)
+	rl := readline.Readline{
+		allocator: al
+	}
+	source := []string{@allocator: al}
+	for _, file_to_load in opt.load {
+		if !os.is_file(file_to_load, al) {
+			return error('expected "${file_to_load}" to be a file'@error)
+		}
+		source_code := os.read_file(file_to_load, al) or {
+			return error('failed to load file "${file_to_load}": ${err.msg()}'@error)
+		}
+		source << '// contents of file "${file_to_load}" follows:'@(al)
+		for _, l in source_code.split_into_lines(al) {
+			source << l
+		}
+		source << '// end of file "${file_to_load}"'@(al)
+		if opt.dump {
+			eprintln('loaded file "${file_to_load}"')
+		}
+	}
+	for i := source.len - 1; i >= 0; i-- {
+		rl.previous_lines << source[i].runes(al)
+	}
+	for {
+		line := rl.read_line('>>> ') or { break }
+		lines := '${source.join('\n', al)}\n${line}'@(al)
+		w_in := w.Input{
+			source: lines
+			type:   .code
+		}
+		run(w_in,
+			dump:        opt.dump
+			backtrace:   opt.backtrace
+			no_parallel: opt.no_parallel
+			prod:        opt.prod
+			defines:     defines
+			allocator:   al
+		) or {
+			eprintln('run failed:\n${err.msg()}')
+			continue
+		}
+		source << line.trim_space(al)
+	}
+}
+
+// fmt_cmd implements `wlang fmt [-w] <file.w | dir | . | ..> ...`.
+fn fmt_cmd(args []string, al mem.Allocator) ! {
+	// NOTE: port: V's `write`, a W local can not shadow the builtin `write` fn
+	in_place := false
+	paths := []string{@allocator: al}
+	for _, arg in args {
+		if arg == '-w' {
+			in_place = true
+		} else if arg == '-h' || arg == '-help' {
+			println('Usage: wlang fmt [-w] <file.w | dir | . | ..> ...')
+			return
+		} else {
+			paths << arg
+		}
+	}
+	if paths.len == 0 {
+		return error('no input paths given. Usage: wlang fmt [-w] <file.w | dir | . | ..> ...')
+	}
+	files := []string{@allocator: al}
+	for _, path in paths {
+		if os.is_dir(path, al) {
+			for _, f in os.walk_ext(path, '.w', allocator: al) {
+				files << f
+			}
+		} else if os.is_file(path, al) {
+			files << path
+		} else {
+			return error('"${path}" is not a file or directory'@error)
+		}
+	}
+	if files.len == 0 {
+		return error('no `.w` files found in the given path(s)')
+	}
+	for _, file in files {
+		formatted := format_w_file(file, al)!
+		if in_place {
+			write_formatted(file, formatted, al)!
+			eprintln('formatted ${file}')
+		} else {
+			print(formatted)
+		}
+	}
+}
+
+// format_w_file lexes and parses `path` in formatter mode and returns its formatted source.
+fn format_w_file(path string, al mem.Allocator) !string {
+	code_ast := ast.new_ast(al)
+	ts := types.new_types(al)
+	f := facts.new_facts(ts, al)
+	input := w.Input{
+		source: path
+		type:   .file
+	}
+	input_id := f.register_input(input)
+	input_u8 := input.to(.buffer_u8, al)!
+
+	// NOTE: port: the port's lexer drops comments and whitespace unless asked to keep them
+	l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, keep_ignored: true, allocator: al)
+	tokens := l.lex_all()
+	if l.errors.len > 0 {
+		w_errors := ''
+		for _, werr in l.errors {
+			w_errors = '${w_errors}${errors.pretty(f, werr, al)}\n'@(al)
+		}
+		return error(w_errors.trim('\n', al))
+	}
+
+	p := parser.make(
+		tokens:    tokens
+		code_ast:  code_ast
+		types_reg: ts
+		facts:     f
+		mode:      .fmt
+		allocator: al
+	)
+	p.parse()
+	if p.errors.len > 0 {
+		w_errors := ''
+		for _, werr in p.errors {
+			w_errors = '${w_errors}${errors.pretty(f, werr, al)}\n'@(al)
+		}
+		return error(w_errors.trim('\n', al))
+	}
+
+	return '${ast.format(code_ast, ts, input_u8.buffer_u8, al)}\n'@(al)
+}
+
+// write_formatted writes `formatted_w_code` to `file` (keeps a temporary `<file>.bak`).
+fn write_formatted(file string, formatted_w_code string, al mem.Allocator) ! {
+	tmp := '${file}.tmp'@(al)
+
+	os.cp(file, tmp, allocator: al)!
+	os.write_file(tmp, formatted_w_code, al)!
+	ts := time.now().format_rfc3339(al).replace(':', '', al).replace('.', '_', al)
+	w_bak_file_dir := os.join_path(os.w_tmp_dir(al), 'wfmt', ts, al)
+	os.mkdir_all(w_bak_file_dir, allocator: al)!
+	w_bak_file := os.join_path(w_bak_file_dir, '${os.base(file, al)}.${time.now().unix()}.bak'@(al), al)
+	os.cp(file, w_bak_file, allocator: al) or {
+		os.rm(tmp, al) or {}
+		return error('failed copying "${file}" to "${w_bak_file}": ${err.msg()}'@error)
+	}
+
+	// NOTE: move via copy instead of mv/rename, so it works across devices/partitions
+	os.mv_by_cp(tmp, file, allocator: al) or { return error('failed moving "${tmp}" to "${file}": ${err.msg()}'@error) }
+}

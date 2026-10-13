@@ -1,0 +1,250 @@
+import os
+import w.build
+
+const c_default_allocator_label = 'w-default'
+
+const c_driver_expected = 'linux 10 Point {\n  x: 10\n  y: 2\n} [10, 2]\nok'
+
+const c_tmp_dir = os.join_path(os.vtmp_dir(), 'w_leak_w_pipeline_test_files')
+
+// c_driver drives the pure W pipeline (`modules/w`) over a representative program
+// using a plain `mem.default_allocator()` - no arena. Every allocation the pipeline
+// makes must be freed again (`Interpreted.shutdown` tears the whole pipeline down).
+// The program's output goes to stdout, the test checks it for `c_driver_expected`.
+// NOTE: written to a temp dir so the tree-walking suites (`c_vs_vm`, `wbc`) do not
+// pick it up - a full self-hosted pipeline run is too heavy for those walkers.
+const c_driver = r"$import mem
+$import w
+$import w.vm
+$import w.code
+
+// c_src is a small but representative W program: functions, loops, strings with
+// interpolation, a struct with an implicit `str()`, arrays and an `$if`.
+c_src :: 'struct Point {
+	x int
+	y int
+}
+
+fn add(a int, b int) int {
+	return a + b
+}
+
+fn main() {
+	sum := 0
+	for i := 0; i < 5; i++ {
+		sum = add(sum, i)
+	}
+	p := Point{x: sum, y: 2}
+	ns := []int{cap: 4}
+	ns << sum
+	ns << p.y
+	$if @os.linux {
+		println(\'linux \${sum} \${p} \${ns}\')
+	} $else {
+		println(\'other \${sum} \${p} \${ns}\')
+	}
+}
+'
+
+fn main() {
+	al := mem.default_allocator()
+	// the caller owns the `defines` map of the config
+	config := code.Config{
+		input:     w.Input{
+			source: c_src
+			type:   .code
+		}
+		vm_config: vm.Config{
+			allocator: al
+		}
+		allocator: al
+	}
+	i := code.interpret(config) or { panic(err.msg()) }
+	assert i.result == .ok
+	assert i.vm.errors.len == 0
+	i.shutdown()
+	config.defines.free()
+	println('ok')
+}
+"
+
+// c_dogfight_driver compiles `examples/dogfight` (complex W software: `$load`s,
+// heavy `$run` comptime asset extraction over FFI, archives, poly types) through the
+// pure W pipeline front end with a plain default allocator.
+const c_dogfight_driver = r"$import mem
+$import w
+$import w.code
+
+fn main() {
+	al := mem.default_allocator()
+	// the caller owns the `defines` map of the config
+	config := code.Config{
+		input:     w.Input{
+			source: '@ROOT@/examples/dogfight/dogfight.w'
+			type:   .file
+		}
+		allocator: al
+	}
+	c := code.compile(config) or {
+		eprintln(err.msg())
+		panic('compile failed')
+	}
+	c.free()
+	config.defines.free()
+	println('ok')
+}
+"
+
+// c_selfbuild_driver compiles the self-hosted compiler's own driver (`cmd/wlang.w`,
+// which imports the whole compiler) through the pure W pipeline front end - the
+// compiler building itself - with a plain default allocator. `@ROOT@` is replaced
+// with the repo root before the file is written.
+const c_selfbuild_driver = r"$import mem
+$import w
+$import w.code
+
+fn main() {
+	al := mem.default_allocator()
+	// the caller owns the `defines` map of the config
+	config := code.Config{
+		input:     w.Input{
+			source: '@ROOT@/cmd/wlang.w'
+			type:   .file
+		}
+		allocator: al
+	}
+	c := code.compile(config) or {
+		eprintln(err.msg())
+		panic('compile failed')
+	}
+	c.free()
+	config.defines.free()
+	println('ok')
+}
+"
+
+// count_default_allocs returns the number of default allocator allocations and frees in the
+// `-d trace_allocators` output `out`.
+fn count_default_allocs(out string) (int, int) {
+	mut allocs := 0
+	mut frees := 0
+	for line in out.split_into_lines() {
+		if !line.starts_with('${c_default_allocator_label} ') {
+			continue
+		}
+		if line.contains(' alloc ') {
+			allocs++
+		} else if line.contains(' free ') {
+			frees++
+		}
+	}
+	return allocs, frees
+}
+
+fn asan_available() bool {
+	if os.execute('gcc -v').exit_code != 0 {
+		return false
+	}
+	src := os.join_path(os.vtmp_dir(), 'w_pipeline_asan_probe.c')
+	os.write_file(src, 'int main(){volatile char* p=(char*)__builtin_malloc(8); if(p)p[0]=1; return 0;}') or {
+		return false
+	}
+	bin := src + '.bin'
+	if os.execute('gcc -fsanitize=address,leak -g "${src}" -o "${bin}"').exit_code != 0 {
+		return false
+	}
+	return os.execute('"${bin}"').output.contains('LeakSanitizer')
+}
+
+// test_w_pipeline_no_leak tests the pure W pipeline (lex -> parse -> cat -> compile ->
+// run on the self-hosted VM) is leak free with a plain default allocator (NO arena):
+//   1. the driver compiled with `-b c` under AddressSanitizer/LeakSanitizer reports
+//      zero leaked bytes,
+//   2. the same driver runs to completion under a `-gc none` VM, and
+//   3. every default allocator allocation it made was freed again
+fn test_w_pipeline_no_leak() {
+	$if !linux {
+		return
+	}
+	if !asan_available() {
+		eprintln('[skip] gcc/AddressSanitizer not available')
+		return
+	}
+	os.mkdir_all(c_tmp_dir) or { panic(err) }
+	w_file := os.join_path(c_tmp_dir, 'pipeline_default_alloc.w')
+	os.write_file(w_file, c_driver) or { panic(err) }
+	sb_file := os.join_path(c_tmp_dir, 'pipeline_selfbuild.w')
+	os.write_file(sb_file, c_selfbuild_driver.replace('@ROOT@', os.real_path(@VMODROOT))) or {
+		panic(err)
+	}
+	df_file := os.join_path(c_tmp_dir, 'pipeline_dogfight.w')
+	os.write_file(df_file, c_dogfight_driver.replace('@ROOT@', os.real_path(@VMODROOT))) or {
+		panic(err)
+	}
+
+	w_bin := build.w(name: 'w_for_pipeline_leak') or { panic(err) }
+	gc_none_bin := build.w(name: 'w_for_pipeline_leak_gcnone', vflags: ['-gc none']) or {
+		panic(err)
+	}
+
+	mut errs := []string{}
+
+	asan := os.execute('"${w_bin}" -cc \'gcc -fsanitize=address,leak -g\' -b c run "${w_file}"')
+	if asan.exit_code != 0 || asan.output.contains('LeakSanitizer') {
+		errs << 'ASan (-b c) reported a leak or failure (exit ${asan.exit_code}):\n${asan.output}'
+	} else if !asan.output.contains(c_driver_expected) {
+		errs << 'ASan (-b c) did not print the expected output:\n${asan.output}'
+	} else {
+		eprintln('[OK] `-b c` + ASan/LSan: pipeline leak-free (0 bytes)')
+	}
+
+	// the compiler building itself: `code.compile` over `cmd/wlang.w` (imports every
+	// `w.*` module), still with a plain default allocator
+	sb := os.execute('"${w_bin}" -cc \'gcc -fsanitize=address,leak -g\' -b c run "${sb_file}"')
+	if sb.exit_code != 0 || sb.output.contains('LeakSanitizer') {
+		errs << 'self-build ASan (-b c) reported a leak or failure (exit ${sb.exit_code}):\n${sb.output}'
+	} else if !sb.output.contains('ok') {
+		errs << 'self-build ASan (-b c) did not run to completion (no "ok"):\n${sb.output}'
+	} else {
+		eprintln('[OK] `-b c` + ASan/LSan: self-build leak-free (0 bytes)')
+	}
+
+	// complex W software: the dogfight example, incl. its `$run` comptime asset extraction
+	df := os.execute('"${w_bin}" -cc \'gcc -fsanitize=address,leak -g\' -b c run "${df_file}"')
+	if df.exit_code != 0 || df.output.contains('LeakSanitizer') {
+		errs << 'dogfight ASan (-b c) reported a leak or failure (exit ${df.exit_code}):\n${df.output}'
+	} else if !df.output.contains('ok') {
+		errs << 'dogfight ASan (-b c) did not run to completion (no "ok"):\n${df.output}'
+	} else {
+		eprintln('[OK] `-b c` + ASan/LSan: dogfight compile leak-free (0 bytes)')
+	}
+
+	gc := os.execute('"${gc_none_bin}" run "${w_file}"')
+	if gc.exit_code != 0 || !gc.output.contains(c_driver_expected) {
+		errs << '`-gc none` run failed (exit ${gc.exit_code}):\n${gc.output}'
+	} else {
+		eprintln('[OK] `-gc none` run clean')
+	}
+
+	// W's VM has no garbage collector so a balanced number of alloc/free calls is the proof
+	traced := os.execute('"${gc_none_bin}" -d trace_allocators run "${w_file}"')
+	if traced.exit_code != 0 {
+		errs << '`-gc none -d trace_allocators` run failed (exit ${traced.exit_code}):\n${traced.output}'
+	} else {
+		allocs, frees := count_default_allocs(traced.output)
+		if allocs == 0 {
+			errs << '`-gc none` trace saw no default allocator allocations - tracing broken?'
+		} else if allocs != frees {
+			errs << '`-gc none` pipeline leaked: ${allocs} default allocator allocation(s), ${frees} free(s)'
+		} else {
+			eprintln('[OK] `-gc none` ${allocs} default allocation(s), all freed')
+		}
+	}
+
+	if errs.len > 0 {
+		for e in errs {
+			eprintln('[ERROR] ${e}')
+		}
+		assert false, '${errs.len} pipeline leak check(s) failed'
+	}
+}

@@ -1,0 +1,49 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+$import w.types
+
+c_ty_void :: 'void'
+c_ty_bool :: 'bool'
+c_ty_char :: 'char'
+c_ty_i8 :: 'int8_t'
+c_ty_i16 :: 'int16_t'
+c_ty_i32 :: 'int32_t'
+c_ty_i64 :: 'int64_t'
+c_ty_isize :: 'intptr_t'
+c_ty_u8 :: 'uint8_t'
+c_ty_u16 :: 'uint16_t'
+c_ty_u32 :: 'uint32_t'
+c_ty_u64 :: 'uint64_t'
+c_ty_usize :: 'uintptr_t'
+c_ty_f32 :: 'float'
+c_ty_f64 :: 'double'
+
+c_kw_struct :: 'struct'
+c_kw_union :: 'union'
+
+c_ty_string :: 'w_string'
+c_ty_array :: 'w_array'
+c_ty_map :: 'w_map'
+c_ty_context :: 'w_context'
+
+c_prefix_type :: 'w_' // user/builtin types
+c_prefix_fn :: 'wf_' // functions / methods
+c_prefix_var :: 'wv_' // variables / parameters
+c_prefix_global :: 'wg_' // globals
+
+c_ctx_var :: '__w_ctx' // `w_context*`
+c_ctx_in_var :: '__w_ctx_in' // "incoming"" `context`
+c_ctx_own_var :: '__w_ctx_own' // "owned" stack `w_context`
+c_callback_prefix :: '__w_cb_' // C ABI "trampoline" W fns passed to C
+
+// `w_res_*` option/result struct fields and `__state` values
+c_res_state :: '__state'
+c_res_err :: '__err'
+c_res_val :: '__val'
+c_res_state_ok :: 0
+c_res_state_err :: 1
+c_res_state_none :: 2
+
+c_width_ops :: [11]string{'+', '-', '*', '/', '%', '&', '|', '^', '<<', '>>', '>>>'}
+
+c_narrow_primitives :: [4]types.Prim{.i8, .u8, .i16, .u16}

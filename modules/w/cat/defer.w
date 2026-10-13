@@ -1,0 +1,554 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+// Port of the host's `cat/defer.v`.
+$import w
+$import w.ast
+$import w.types
+
+$if @d.time_cat || @d.time_all {
+	$import time
+}
+
+c_defer_flag_prefix :: '__w_defer_'
+c_defer_ret_prefix :: '__w_defer_ret_'
+
+struct DeferEntry {
+	flag string
+	body ast.StmtId
+}
+
+pub struct DeferWalker {
+	cat               &Cat
+	fn_scope_id       string
+	return_type       types.TypeId // 0 = none
+	entries           []DeferEntry
+	frame_starts      []int
+	fn_preamble       []ast.StmtId
+	returned_declared bool // `true` if `$returned` variable is declared
+	emitted_bodies    #[ast.StmtId]bool // defer bodies already placed in a cleanup
+}
+
+// rewrite_defer_stmts rewrites (desugars) `defer { ... }` / `defer(fn) { ... }` statements.
+fn (c &Cat) rewrite_defer_stmts(code_ast &ast.Ast) {
+	$if @d.time_cat || @d.time_all {
+		sw := time.new_stopwatch()
+		defer(fn) {
+			eprintln('${c.wtrace.indent('*')} cat rewrite_defer_stmts took ${sw.elapsed().debug().all_after('ion: ')} (${code_ast.kind} "${code_ast.scope_id}")')
+		}
+	}
+	if c.facts.stats.defer.defer_stmt == u16(0) {
+		return
+	}
+	top_walker := c.new_defer_walker(code_ast.scope_id, 0)
+	top_walker.push_frame()
+	top_body := top_walker.rewrite_body(code_ast, code_ast.body)
+	top_walker.close_function_frame(code_ast, top_body, w.Pos{})
+	old_body := code_ast.body
+	code_ast.body = top_walker.prepend_preamble(top_body)
+	old_body.free()
+	top_walker.free()
+
+	n := code_ast.stmts.len
+	for i := 1; i < n; i++ {
+		stmt := code_ast.stmts[i]
+		if stmt.kind != .decl {
+			continue
+		}
+		value := code_ast.expr(stmt.data.decl.value)
+		if value.kind == .fn_expr && value.data.fn_.foreign_lib == '' && value.data.fn_.body != ast.c_nothing {
+			c.rewrite_fn_body(code_ast, value.data.fn_.body, value.data.fn_.return_tid)
+		}
+	}
+}
+
+// new_defer_walker returns a walker for the fn scope `fn_scope_id`.
+fn (c &Cat) new_defer_walker(fn_scope_id string, return_type types.TypeId) &DeferWalker {
+	return &DeferWalker{
+		cat:            c
+		fn_scope_id:    fn_scope_id
+		return_type:    return_type
+		entries:        []DeferEntry{@allocator: c.allocator}
+		frame_starts:   []int{@allocator: c.allocator}
+		fn_preamble:    []ast.StmtId{@allocator: c.allocator}
+		emitted_bodies: #[ast.StmtId]bool{@allocator: c.allocator}
+		@allocator:     c.allocator
+	}
+}
+
+// free frees the walker, including `dw` itself.
+fn (dw &DeferWalker) free() {
+	dw.entries.free()
+	dw.frame_starts.free()
+	dw.fn_preamble.free()
+	dw.emitted_bodies.free()
+	dw.cat.allocator.free(dw)
+}
+
+fn (c &Cat) rewrite_fn_body(code_ast &ast.Ast, body_stmt_id ast.StmtId, return_type types.TypeId) {
+	body_stmt := code_ast.stmt(body_stmt_id)
+	if body_stmt.kind != .block {
+		return
+	}
+	walker := c.new_defer_walker(body_stmt.data.block.scope_id, return_type)
+	walker.push_frame()
+	new_body := walker.rewrite_body(code_ast, body_stmt.data.block.body)
+	walker.close_function_frame(code_ast, new_body, body_stmt.pos)
+	final_body := walker.prepend_preamble(new_body)
+	old_body := body_stmt.data.block.body
+	code_ast.set_stmt(body_stmt_id, ast.Stmt{
+		kind: .block
+		pos:  body_stmt.pos
+		data: ast.StmtData{
+			block: ast.BlockData{
+				is_scoped: body_stmt.data.block.is_scoped
+				scope_id:  body_stmt.data.block.scope_id
+				body:      final_body
+			}
+		}
+	})
+	walker.free()
+}
+
+fn (dw &DeferWalker) push_frame() {
+	dw.frame_starts << dw.entries.len
+}
+
+// close_frame closes and drops the current frame.
+fn (dw &DeferWalker) close_frame(code_ast &ast.Ast, body []ast.StmtId, pos w.Pos) {
+	start := dw.frame_starts[dw.frame_starts.len - 1]
+	for i := dw.entries.len - 1; i >= start; i-- {
+		body << dw.make_cleanup_if(code_ast, dw.entries[i].flag, dw.entries[i].body, pos)
+	}
+	for dw.entries.len > start {
+		_ = dw.entries.pop()
+	}
+	_ = dw.frame_starts.pop()
+}
+
+fn (dw &DeferWalker) rewrite_body(code_ast &ast.Ast, body []ast.StmtId) []ast.StmtId {
+	out := []ast.StmtId{cap: body.len, @allocator: dw.cat.allocator}
+	for _, stmt_id in body {
+		stmt := code_ast.stmt(stmt_id)
+		if stmt.kind != .defer_stmt {
+			dw.walk_stmt_exprs(code_ast, stmt_id)
+		}
+		if stmt.kind == .defer_stmt {
+			dw.register_defer(code_ast, stmt, out)
+			continue
+		}
+		if stmt.kind == .return_stmt {
+			out << dw.expand_return(code_ast, stmt_id, stmt)
+			continue
+		}
+		if stmt.kind == .block {
+			dw.rewrite_scoped_block(code_ast, stmt_id, stmt)
+			out << stmt_id
+			continue
+		}
+		if stmt.kind == .for_stmt {
+			dw.rewrite_branch(code_ast, stmt.data.for_.stmt_body)
+			out << stmt_id
+			continue
+		}
+		if stmt.kind == .context_push {
+			dw.rewrite_branch(code_ast, stmt.data.defer_.stmt_body)
+			out << stmt_id
+			continue
+		}
+		out << stmt_id
+	}
+	return out
+}
+
+// walk_stmt_exprs walks the expressions of `stmt_id` and rewrites any `or { }` block or `!`.
+fn (dw &DeferWalker) walk_stmt_exprs(code_ast &ast.Ast, stmt_id ast.StmtId) {
+	if stmt_id == ast.c_nothing {
+		return
+	}
+	stmt := code_ast.stmt(stmt_id)
+	if stmt.kind == .decl {
+		dw.walk_expr(code_ast, stmt.data.decl.value)
+		return
+	}
+	if stmt.kind == .expr_stmt || stmt.kind == .return_stmt || stmt.kind == .print_stmt {
+		dw.walk_expr(code_ast, stmt.data.es.expr)
+		return
+	}
+	if stmt.kind == .assert_stmt {
+		dw.walk_expr(code_ast, stmt.data.es.expr)
+		dw.walk_expr(code_ast, stmt.data.es.message)
+		return
+	}
+	if stmt.kind == .for_stmt {
+		dw.walk_stmt_exprs(code_ast, stmt.data.for_.init)
+		dw.walk_expr(code_ast, stmt.data.for_.cond)
+		dw.walk_expr(code_ast, stmt.data.for_.incr)
+	}
+}
+
+// walk_expr walks `expr_id` recursively and rewrites any `or { }` block or `!`.
+fn (dw &DeferWalker) walk_expr(code_ast &ast.Ast, expr_id ast.ExprId) {
+	if expr_id == ast.c_nothing {
+		return
+	}
+	expr := code_ast.expr(expr_id)
+	if expr.kind == .call {
+		dw.walk_expr(code_ast, expr.data.call.left)
+		for _, arg in expr.data.call.exprs {
+			dw.walk_expr(code_ast, arg)
+		}
+		if expr.data.call.or_block != ast.c_nothing {
+			dw.rewrite_branch(code_ast, expr.data.call.or_block)
+		} else if expr.data.call.propagate {
+			dw.desugar_propagate_call(code_ast, expr_id, expr)
+		}
+		return
+	}
+	if expr.kind == .infix || expr.kind == .assign {
+		dw.walk_expr(code_ast, expr.data.infix.left)
+		dw.walk_expr(code_ast, expr.data.infix.right)
+		return
+	}
+	if expr.kind == .prefix {
+		dw.walk_expr(code_ast, expr.data.prefix.right)
+		return
+	}
+	if expr.kind == .index {
+		dw.walk_expr(code_ast, expr.data.index.left)
+		dw.walk_expr(code_ast, expr.data.index.right)
+		if expr.data.index.or_block != ast.c_nothing {
+			dw.rewrite_branch(code_ast, expr.data.index.or_block)
+		}
+		return
+	}
+	if expr.kind == .member {
+		dw.walk_expr(code_ast, expr.data.ident.left)
+		return
+	}
+	if expr.kind == .group || expr.kind == .cast_expr {
+		dw.walk_expr(code_ast, expr.data.group.left)
+		return
+	}
+	if expr.kind == .array_init {
+		for _, e in expr.data.array_ini.exprs {
+			dw.walk_expr(code_ast, e)
+		}
+		dw.walk_expr(code_ast, expr.data.array_ini.init_id)
+		dw.walk_expr(code_ast, expr.data.array_ini.cap_id)
+		dw.walk_expr(code_ast, expr.data.array_ini.len_id)
+		dw.walk_expr(code_ast, expr.data.array_ini.alloc_id)
+		return
+	}
+	if expr.kind == .map_init {
+		for _, kv in expr.data.map_ini.kvs {
+			dw.walk_expr(code_ast, kv.key)
+			dw.walk_expr(code_ast, kv.value)
+		}
+		dw.walk_expr(code_ast, expr.data.map_ini.alloc_id)
+		return
+	}
+	if expr.kind == .struct_init {
+		for _, f in expr.data.struct_ini.kvs {
+			dw.walk_expr(code_ast, f.value)
+		}
+		return
+	}
+	if expr.kind == .string_inter {
+		for _, e in expr.data.sinter.exprs {
+			dw.walk_expr(code_ast, e)
+		}
+		return
+	}
+	if expr.kind == .if_expr {
+		dw.walk_expr(code_ast, expr.data.if_.match_expr)
+		dw.walk_expr(code_ast, expr.data.if_.cond)
+		dw.rewrite_if_expr(code_ast, expr)
+	}
+}
+
+// desugar_propagate_call desugars `f()!` into `f() or { <cleanups> return err }`.
+fn (dw &DeferWalker) desugar_propagate_call(code_ast &ast.Ast, expr_id ast.ExprId, call ast.Expr) {
+	if dw.entries.len == 0 {
+		return
+	}
+	ort := dw.cat.call_option_result(code_ast, call) or { return }
+	block_body := []ast.StmtId{cap: 4, @allocator: dw.cat.allocator}
+	dw.append_all_cleanups(code_ast, block_body, call.pos)
+	reraise := if dw.cat.types_reg.kind_of(ort) == .option {
+		code_ast.make_expr(ast.Expr{
+			kind:    .nil_lit
+			pos:     call.pos
+			is_none: true
+		})
+	} else {
+		ast_ident(code_ast, w.c_or_err_ident, dw.fn_scope_id, call.pos)
+	}
+	block_body << code_ast.make_stmt(ast.Stmt{
+		kind: .return_stmt
+		pos:  call.pos
+		data: ast.StmtData{
+			es: ast.ExprStmtData{expr: reraise}
+		}
+	})
+	or_block := code_ast.make_stmt(ast.Stmt{
+		kind: .block
+		pos:  call.pos
+		data: ast.StmtData{
+			block: ast.BlockData{is_scoped: false, scope_id: dw.fn_scope_id, body: block_body}
+		}
+	})
+	code_ast.set_expr(expr_id, ast.Expr{
+		kind: .call
+		pos:  call.pos
+		data: ast.ExprData{
+			call: ast.CallData{
+				left:       call.data.call.left
+				scope_id:   call.data.call.scope_id
+				or_block:   or_block
+				propagate:  false
+				is_spawn:   call.data.call.is_spawn
+				thread_tid: call.data.call.thread_tid
+				exprs:      call.data.call.exprs
+				poly_args:  call.data.call.poly_args
+			}
+		}
+	})
+}
+
+fn (dw &DeferWalker) register_defer(code_ast &ast.Ast, stmt ast.Stmt, out []ast.StmtId) {
+	flag_ident := dw.cat.facts.intern('${c_defer_flag_prefix}${dw.cat.rewrite_state.defer_counter}'@(dw.cat.allocator))
+
+	dw.cat.rewrite_state.defer_counter++
+	dw.cat.facts.stats.defer.defer_stmt--
+	dw.register_bool_var(flag_ident)
+
+	if stmt.data.defer_.defer_fn_mode {
+		// a `defer(fn)` cleanup belongs to the function frame, which is frame 0 - it goes in
+		// at the end of that frame, and every frame after it starts one entry later
+		at := if dw.frame_starts.len > 1 {
+			dw.frame_starts[1]
+		} else {
+			dw.entries.len
+		}
+		dw.entries.insert(at, DeferEntry{
+			flag: flag_ident
+			body: stmt.data.defer_.stmt_body
+		})
+		dw.shift_frame_starts()
+		dw.fn_preamble << dw.make_flag_decl(code_ast, flag_ident, stmt.pos)
+	} else {
+		dw.entries << DeferEntry{
+			flag: flag_ident
+			body: stmt.data.defer_.stmt_body
+		}
+		out << dw.make_flag_decl(code_ast, flag_ident, stmt.pos)
+	}
+	out << dw.make_flag_set_true(code_ast, flag_ident, stmt.pos)
+	if stmt.data.defer_.uses_returned {
+		dw.declare_returned_var(code_ast, stmt.pos)
+	}
+}
+
+// shift_frame_starts moves every frame start but the outermost one up, after a `defer(fn)`
+// entry was inserted at the front of the function frame.
+fn (dw &DeferWalker) shift_frame_starts() {
+	for i := 1; i < dw.frame_starts.len; i++ {
+		dw.frame_starts[i] = dw.frame_starts[i] + 1
+	}
+}
+
+// declare_returned_var declares the `$returned` variable in the function preamble.
+fn (dw &DeferWalker) declare_returned_var(code_ast &ast.Ast, pos w.Pos) {
+	if dw.returned_declared {
+		return
+	}
+	if dw.return_type <= 0 {
+		code_ast.errors << w.make_error(.cat, '`\$returned` is only allowed in `defer` blocks of functions that return a value',
+			pos: pos
+		)
+		return
+	}
+
+	dw.returned_declared = true
+	default_expr := dw.cat.make_type_default_expr(code_ast, dw.return_type, dw.fn_scope_id)
+	dw.fn_preamble << ast_decl_typed(code_ast, w.c_defer_returned_ident, default_expr, dw.return_type, dw.fn_scope_id, pos)
+	dw.cat.upsert_var(dw.fn_scope_id, w.c_defer_returned_ident, dw.return_type) or {}
+}
+
+fn (dw &DeferWalker) expand_return(code_ast &ast.Ast, stmt_id ast.StmtId, stmt ast.Stmt) ast.StmtId {
+	if dw.entries.len == 0 {
+		return stmt_id
+	}
+
+	block_body := []ast.StmtId{cap: 4, @allocator: dw.cat.allocator}
+	return_expr := stmt.data.es.expr
+	is_kind_return := false
+	if stmt.data.es.expr != ast.c_nothing {
+		rexpr := code_ast.expr(stmt.data.es.expr)
+		is_kind_return = (rexpr.kind == .nil_lit && rexpr.is_none) || code_ast.is_error_call(rexpr) || (rexpr.kind == .ident && rexpr.data.ident.value == w.c_or_err_ident)
+	}
+	if stmt.data.es.expr != ast.c_nothing && !is_kind_return {
+		if dw.returned_declared {
+			// assigns return value to the `$returned` variable so defer bodies can get to it
+			left := ast_ident(code_ast, w.c_defer_returned_ident, dw.fn_scope_id, stmt.pos)
+			block_body << ast_expr_stmt(code_ast, ast_assign(code_ast, left, stmt.data.es.expr, stmt.pos), stmt.pos)
+			return_expr = ast_ident(code_ast, w.c_defer_returned_ident, dw.fn_scope_id, stmt.pos)
+		} else {
+			tmp_ident := dw.cat.facts.intern('${c_defer_ret_prefix}${dw.cat.rewrite_state.defer_counter}'@(dw.cat.allocator))
+			dw.cat.rewrite_state.defer_counter++
+			dw.register_unknown_var(tmp_ident)
+			block_body << ast_decl(code_ast, tmp_ident, stmt.data.es.expr, dw.fn_scope_id, stmt.pos)
+			return_expr = ast_ident(code_ast, tmp_ident, dw.fn_scope_id, stmt.pos)
+		}
+	}
+	if stmt.data.es.expr != ast.c_nothing {
+		rexpr := code_ast.expr(stmt.data.es.expr)
+		if code_ast.is_error_call(rexpr) && rexpr.data.call.exprs.len > 0 {
+			// evaluate `msg` in `return error(msg)` before defer
+			tmp_ident := dw.cat.facts.intern('${c_defer_ret_prefix}${dw.cat.rewrite_state.defer_counter}'@(dw.cat.allocator))
+			dw.cat.rewrite_state.defer_counter++
+			string_tid := dw.cat.types_reg.tid_string()
+			dw.cat.upsert_var(dw.fn_scope_id, tmp_ident, string_tid) or {
+				panic('(${@code.file}:${@code.line}) ${err.msg()}'@error)
+			}
+			block_body << ast_decl_typed(code_ast, tmp_ident, rexpr.data.call.exprs[0], string_tid, dw.fn_scope_id, stmt.pos)
+			args := rexpr.data.call.exprs.clone(dw.cat.allocator)
+			args[0] = ast_ident(code_ast, tmp_ident, dw.fn_scope_id, stmt.pos)
+			rexpr.data.call.exprs = args
+			code_ast.set_expr(stmt.data.es.expr, rexpr)
+		}
+	}
+
+	dw.append_all_cleanups(code_ast, block_body, stmt.pos)
+
+	block_body << code_ast.make_stmt(ast.Stmt{
+		kind: .return_stmt
+		pos:  stmt.pos
+		data: ast.StmtData{
+			es: ast.ExprStmtData{expr: return_expr}
+		}
+	})
+
+	return code_ast.make_stmt(ast.Stmt{
+		kind: .block
+		pos:  stmt.pos
+		data: ast.StmtData{
+			block: ast.BlockData{is_scoped: false, scope_id: dw.fn_scope_id, body: block_body}
+		}
+	})
+}
+
+fn (dw &DeferWalker) rewrite_scoped_block(code_ast &ast.Ast, stmt_id ast.StmtId, block ast.Stmt) {
+	dw.push_frame()
+	inner := dw.rewrite_body(code_ast, block.data.block.body)
+	dw.close_frame(code_ast, inner, block.pos)
+	old_body := block.data.block.body
+	code_ast.set_stmt(stmt_id, ast.Stmt{
+		kind: .block
+		pos:  block.pos
+		data: ast.StmtData{
+			block: ast.BlockData{
+				is_scoped: block.data.block.is_scoped
+				scope_id:  block.data.block.scope_id
+				body:      inner
+			}
+		}
+	})
+}
+
+fn (dw &DeferWalker) rewrite_branch(code_ast &ast.Ast, branch_stmt_id ast.StmtId) {
+	if branch_stmt_id == ast.c_nothing {
+		return
+	}
+	branch_stmt := code_ast.stmt(branch_stmt_id)
+	if branch_stmt.kind != .block {
+		return
+	}
+	dw.rewrite_scoped_block(code_ast, branch_stmt_id, branch_stmt)
+}
+
+fn (dw &DeferWalker) rewrite_if_expr(code_ast &ast.Ast, expr ast.Expr) {
+	dw.rewrite_branch(code_ast, expr.data.if_.body)
+	for _, elseif in expr.data.if_.elseif {
+		dw.rewrite_branch(code_ast, elseif.body)
+	}
+	if expr.data.if_.else_id != ast.c_nothing {
+		dw.rewrite_branch(code_ast, expr.data.if_.else_id)
+	}
+}
+
+fn (dw &DeferWalker) append_all_cleanups(code_ast &ast.Ast, body []ast.StmtId, pos w.Pos) {
+	for i := dw.entries.len - 1; i >= 0; i-- {
+		body << dw.make_cleanup_if(code_ast, dw.entries[i].flag, dw.entries[i].body, pos)
+	}
+}
+
+fn (dw &DeferWalker) close_function_frame(code_ast &ast.Ast, body []ast.StmtId, pos w.Pos) {
+	dw.close_frame(code_ast, body, pos)
+}
+
+fn (dw &DeferWalker) prepend_preamble(body []ast.StmtId) []ast.StmtId {
+	if dw.fn_preamble.len == 0 {
+		return body
+	}
+	combined := []ast.StmtId{cap: dw.fn_preamble.len + body.len, @allocator: dw.cat.allocator}
+	for _, id in dw.fn_preamble {
+		combined << id
+	}
+	for _, id in body {
+		combined << id
+	}
+	body.free()
+	return combined
+}
+
+fn (dw &DeferWalker) make_flag_decl(code_ast &ast.Ast, ident string, pos w.Pos) ast.StmtId {
+	value := ast_literal(code_ast, .bool, 'false', pos)
+	return ast_decl_typed(code_ast, ident, value, dw.cat.types_reg.add_primitive(.bool), dw.fn_scope_id, pos)
+}
+
+fn (dw &DeferWalker) make_flag_set_true(code_ast &ast.Ast, ident string, pos w.Pos) ast.StmtId {
+	left := ast_ident(code_ast, ident, dw.fn_scope_id, pos)
+	right := ast_literal(code_ast, .bool, 'true', pos)
+	return ast_expr_stmt(code_ast, ast_assign(code_ast, left, right, pos), pos)
+}
+
+fn (dw &DeferWalker) make_cleanup_if(code_ast &ast.Ast, flag_ident string, body_stmt_id ast.StmtId, pos w.Pos) ast.StmtId {
+	cond := ast_ident(code_ast, flag_ident, dw.fn_scope_id, pos)
+	if_expr := code_ast.make_expr(ast.Expr{
+		kind: .if_expr
+		pos:  pos
+		data: ast.ExprData{
+			if_: ast.IfExprData{
+				is_expr:    false
+				match_expr: ast.c_nothing
+				cond:       cond
+				body:       dw.cleanup_body(code_ast, body_stmt_id)
+				else_id:    ast.c_nothing
+			}
+		}
+	})
+	return ast_expr_stmt(code_ast, if_expr, pos)
+}
+
+// cleanup_body returns the defer body `body_stmt_id` for one cleanup: the body itself the first
+// time, a copy for every other exit path. Each exit runs the body, and the later rewrites
+// (e.g. the `arr.pop()` desugar) rewrite nodes in place, so no two cleanups may share one.
+fn (dw &DeferWalker) cleanup_body(code_ast &ast.Ast, body_stmt_id ast.StmtId) ast.StmtId {
+	if body_stmt_id !in dw.emitted_bodies {
+		dw.emitted_bodies[body_stmt_id] = true
+		return body_stmt_id
+	}
+	copy_id := code_ast.copy_stmt(body_stmt_id)
+	// Account for the sugar nodes the copy brought along
+	dw.cat.facts.stats.add(stats_stmt(code_ast, code_ast.stmt(copy_id)))
+	return copy_id
+}
+
+fn (dw &DeferWalker) register_bool_var(ident string) {
+	dw.cat.upsert_var(dw.fn_scope_id, ident, dw.cat.types_reg.add_primitive(.bool)) or {}
+}
+
+fn (dw &DeferWalker) register_unknown_var(ident string) {
+	dw.cat.upsert_var(dw.fn_scope_id, ident, dw.cat.types_reg.tid_unknown()) or {}
+}
