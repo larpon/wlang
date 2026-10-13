@@ -309,24 +309,6 @@ fn __lazy_arena_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &
 	return nil
 }
 
-// new_growing_arena_allocator returns an arena allocator that grows in `block_cap` sized blocks (allocated on
-// first use). It is never freed.
-pub fn new_growing_arena_allocator(label string, block_cap u64) Allocator {
-	ar :: __new_lazy_arena(label, block_cap)
-	$if @d.trace_allocators {
-		return Allocator{
-			label:     label
-			on_alloc:  __lazy_arena_proc
-			user_data: ar
-		}
-	} $else {
-		return Allocator{
-			on_alloc:  __lazy_arena_proc
-			user_data: ar
-		}
-	}
-}
-
 pub fn default_temp_allocator() Allocator {
 	ar :: new_temp_arena()
 	$if @d.trace_allocators {
