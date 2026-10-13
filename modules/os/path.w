@@ -748,15 +748,15 @@ fn __normalize_path(p &u8, plen int) int {
 // After dropping the final element, trailing slashes are removed.
 // If the path is empty, dir returns ".". If the path consists entirely of separators,
 // dir returns a single separator.
-// The returned path does not end in a separator unless it is the root directory.
+// The returned path does not end in a separator unless it is the root directory, it is always allocated via `a`.
 pub fn dir(path string, a mem.Allocator) string {
 	if path == '' {
-		return '.'
+		return '.'.clone(a)
 	}
 	detected_path_separator :: if path.contains('/') { '/' } else { '\\' }
-	pos :: path.last_index(detected_path_separator) or { return '.' }
+	pos :: path.last_index(detected_path_separator) or { return '.'.clone(a) }
 	if pos == 0 {
-		return detected_path_separator
+		return detected_path_separator.clone(a)
 	}
 	return path.substr(0, pos, a)
 }
