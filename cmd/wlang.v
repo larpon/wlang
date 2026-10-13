@@ -112,19 +112,10 @@ const c_wtest_build_flags = ['--cc', '--cflags', '--ldflags']
 // so `cmd/wtest` is built with the C compiler the tests use.
 fn wtest_build_flags(wflags []string) string {
 	mut out := []string{}
-	mut i := 0
-	for i < wflags.len {
-		f := wflags[i]
-		if f in c_wtest_build_flags && i + 1 < wflags.len {
-			out << f
-			out << os.quoted_path(wflags[i + 1])
-			i += 2
-			continue
-		}
+	for f in wflags {
 		if c_wtest_build_flags.any(f.starts_with('${it}=')) {
 			out << os.quoted_path(f)
 		}
-		i++
 	}
 	return out.join(' ')
 }
