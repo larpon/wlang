@@ -18,12 +18,22 @@ fn resolve_import_path_from_segments(segments []string) ?string {
 	if segments.len == 0 {
 		return none
 	}
-	module_path := os.join_path(@VMODROOT, 'modules', segments.join(os.path_separator))
-	mf := os.join_path(module_path, '${segments.last()}.w')
-	if !os.is_dir(module_path) || !os.is_file(mf) {
-		return none
+	rel := segments.join(os.path_separator)
+	fname := '${segments.last()}.w'
+	for root in module_roots() {
+		module_path := os.join_path(root, rel)
+		mf := os.join_path(module_path, fname)
+		if os.is_dir(module_path) && os.is_file(mf) {
+			return os.real_path(mf)
+		}
 	}
-	return mf
+	return none
+}
+
+fn module_roots() []string {
+	return [os.join_path(os.getwd(), 'modules'),
+		os.join_path(os.dir(os.dir(os.executable())), 'modules'),
+		os.join_path(@VMODROOT, 'modules')]
 }
 
 // resolve_import_path_from_string resolves a path $import (string source, no AST needed).
