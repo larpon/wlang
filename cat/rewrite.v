@@ -15,6 +15,7 @@ $if time_cat ? || time_all ? {
 
 const c_tmp_arr_deref_prefix = '__arr_deref_'
 const c_tmp_branch_value_prefix = '__branch_value_'
+const c_tmp_assign_value_prefix = '__assign_value_'
 const c_tmp_arr_expr_prefix = '__arr_expr_'
 const c_tmp_arr_init_prefix = '__arr_init_'
 const c_tmp_arr_insert_prefix = '__arr_insert_'
@@ -2914,8 +2915,14 @@ fn (mut c Cat) rewrite_method_receivers_stmts(mut code_ast ast.AST, body []ast.S
 				pre, post := c.rewrite_method_receivers_in_expr(mut code_ast, stmt.expr,
 					code_ast.scope_id, stmt.pos)
 				new_body << pre
-				new_body << stmt_id
-				new_body << post
+				assign := code_ast.expr(stmt.expr)
+				if assign is ast.AssignExpr && post.len > 0 {
+					new_body << c.order_assign_write_backs(mut code_ast, stmt_id, stmt.expr,
+						assign, post, stmt.pos)
+				} else {
+					new_body << stmt_id
+					new_body << post
+				}
 			}
 			ast.AssertStmt {
 				pre, post := c.rewrite_method_receivers_in_expr(mut code_ast, stmt.expr,
@@ -2971,6 +2978,70 @@ fn (mut c Cat) rewrite_method_receivers_stmts(mut code_ast ast.AST, body []ast.S
 		}
 	}
 	return new_body
+}
+
+fn write_back_path(code_ast &ast.AST, stmt_id ast.StmtId) ?string {
+	stmt := code_ast.stmt(stmt_id)
+	if stmt is ast.ExprStmt {
+		e := code_ast.expr(stmt.expr)
+		if e is ast.AssignExpr {
+			return code_ast.member_ident_path(e.left)
+		}
+	}
+	return none
+}
+
+fn path_covers(outer string, inner string) bool {
+	return inner == outer || inner.starts_with('${outer}.') || inner.starts_with('${outer}[')
+}
+
+fn (mut c Cat) order_assign_write_backs(mut code_ast ast.AST, stmt_id ast.StmtId, assign_id ast.ExprId, assign ast.AssignExpr, post []ast.StmtId, pos w.Pos) []ast.StmtId {
+	lhs := code_ast.member_ident_path(assign.left) or {
+		mut out := [stmt_id]
+		out << post
+		return out
+	}
+	mut before := []ast.StmtId{}
+	mut after := []ast.StmtId{}
+	for wb in post {
+		if path := write_back_path(code_ast, wb) {
+			if path_covers(lhs, path) {
+				continue
+			}
+			if path_covers(path, lhs) {
+				before << wb
+				continue
+			}
+		}
+		after << wb
+	}
+	mut out := []ast.StmtId{}
+	if before.len > 0 {
+		scope_id := code_ast.scope_id
+		key := ScopeKey.from_id(scope_id)
+		inferred := c.infer_type_from_expr(code_ast, key, code_ast.expr(assign.right)) or {
+			types.Type(types.Void{})
+		}
+		value_type := c.deferred_to_ref(inferred, key)
+		if value_type is types.Void {
+			out << stmt_id
+			out << before
+			out << after
+			return out
+		}
+		tmp_ident := '${c_tmp_assign_value_prefix}${c.rewrite.desugar_counter}'
+		c.rewrite.desugar_counter++
+		c.upsert_var(scope_id, tmp_ident, value_type) or { panic('(${@FILE_LINE}) ${err.msg()}') }
+		out << ast_decl(mut code_ast, tmp_ident, assign.right, scope_id, pos)
+		out << before
+		code_ast.set_expr(assign_id, ast.AssignExpr{
+			...assign
+			right: ast_ident(mut code_ast, tmp_ident, scope_id, pos)
+		})
+	}
+	out << stmt_id
+	out << after
+	return out
 }
 
 // rewrite_method_receivers_body rewrites statements in block body `body_stmt_id`.
