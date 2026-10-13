@@ -11,7 +11,7 @@ import w.target
 import w.infer as _ { Infer }
 
 // CResult is the output of transpiling a W program to C99.
-// c_print_backtrace_c is the C of the builtin `w_print_backtrace` (`--backtrace`), tcc's `-bt` or glibc's `backtrace`.
+// c_print_backtrace_c is the C of the builtin `w_print_backtrace` (`-backtrace`), tcc's `-bt` or glibc's `backtrace`.
 const c_print_backtrace_c = '#if defined(__TINYC__)
 int tcc_backtrace(const char *fmt, ...);
 static void w_print_backtrace(void) { tcc_backtrace("backtrace"); }
@@ -27,7 +27,7 @@ pub:
 	source    string // the full C source // TODO: not viable longterm...
 	cflags    []string
 	ldflags   []string
-	backtrace bool // `--backtrace`, `build` adds the C compiler flags `w_print_backtrace` needs
+	backtrace bool // `-backtrace`, `build` adds the C compiler flags `w_print_backtrace` needs
 }
 
 // ComptimeResult represents results from the C comptime backend.

@@ -49,8 +49,8 @@ fn test_typedef_struct_ptr_arg_compiles_with_a_strict_cc() {
 			os.rm(prog) or {}
 		}
 
-		res := os.execute('${w_bin} --cc="${cc}" -b c run ${prog}')
-		assert res.exit_code == 0, 'expected success with --cc="${cc}", got:\n${res.output}'
+		res := os.execute('${w_bin} -cc "${cc}" -b c run ${prog}')
+		assert res.exit_code == 0, 'expected success with -cc "${cc}", got:\n${res.output}'
 		assert res.output.contains('true'), 'unexpected output:\n${res.output}'
 
 		res_vm := os.execute('${w_bin} run ${prog}')

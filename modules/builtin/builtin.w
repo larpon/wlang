@@ -11,10 +11,10 @@ fn sleep(seconds u32) u32 $foreign libc
 
 fn exit(status int) $foreign libc
 
-// w_print_backtrace prints the call stack to stderr, `cgen` emits it and the VM serves it (`--backtrace` only).
+// w_print_backtrace prints the call stack to stderr, `cgen` emits it and the VM serves it (`-backtrace` only).
 fn w_print_backtrace() $foreign libc
 
-// __print_backtrace prints the call stack to stderr if the program is built with `--backtrace`.
+// __print_backtrace prints the call stack to stderr if the program is built with `-backtrace`.
 fn __print_backtrace() {
 	$if @d.__w_backtrace {
 		w_print_backtrace()

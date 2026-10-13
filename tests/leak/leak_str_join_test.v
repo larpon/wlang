@@ -27,7 +27,7 @@ fn run_example(dir string, name string, w_bin string, gc_none_bin string) []stri
 	w_file := os.join_path(dir, name + '.w')
 	mut errs := []string{}
 
-	asan := os.execute('"${w_bin}" --cc=\'gcc -fsanitize=address,leak -g\' -b c run "${w_file}"')
+	asan := os.execute('"${w_bin}" -cc \'gcc -fsanitize=address,leak -g\' -b c run "${w_file}"')
 	if asan.exit_code != 0 || asan.output.contains('LeakSanitizer') {
 		errs << '${name}: ASan (-b c) reported a leak or failure (exit ${asan.exit_code}):\n${asan.output}'
 	} else if !asan.output.contains('ok') {

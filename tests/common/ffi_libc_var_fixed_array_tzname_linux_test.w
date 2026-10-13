@@ -1,7 +1,7 @@
 // TODO: only a single element is exercised. TCC has some weird segfaults when handling these, it seems `gcc` has not.
 $test {
 	os: linux
-	w_flags: --cc=gcc
+	w_flags: -cc gcc
 }
 
 libc :: $system_library 'libc'

@@ -73,7 +73,7 @@ fn main() {
 	wlang := os.executable()
 	w1 := os.join_path(os.temp_dir(), 'w1_${c_name}_${os.getpid()}')
 	run('${wlang} -b c -o ${w1} cmd/wlang.w')
-	run('${w1} --os=linux --arch=arm32 -o ${c_file} cmd/wlang.w')
+	run('${w1} -os linux -arch arm32 -o ${c_file} cmd/wlang.w')
 	os.rm(w1) or {}
 	run('gzip -9f ${c_file}')
 	// `HEAD` makes `git clone` check out the bundled branch
@@ -158,7 +158,7 @@ fn main() {
 EOF
 	cmd/wlang run /tmp/pi_test_w.w
 	echo "vm exit $?"
-	cmd/wlang --cc=gcc -b c run /tmp/pi_test_w.w
+	cmd/wlang -cc gcc -b c run /tmp/pi_test_w.w
 	echo "c exit $?"
 }
 

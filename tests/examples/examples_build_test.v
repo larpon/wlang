@@ -10,6 +10,6 @@ fn test_ported_examples_build_and_run() {
 	w_bin := build.w(name: 'w_for_examples_build_test') or { panic(err) }
 
 	for w_file in v_ports {
-		os.execute_or_panic('"${w_bin}" --dump run "${w_file}"')
+		os.execute_or_panic('"${w_bin}" -dump run "${w_file}"')
 	}
 }

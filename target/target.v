@@ -66,10 +66,10 @@ pub const ilp32 = DataLayout{
 	pointer_align: 4
 }
 
-// arches are the `--arch` target architectures.
+// arches are the `-arch` target architectures.
 pub const arches = [w.c_arch_amd64, w.c_arch_arm64, w.c_arch_arm32, w.c_arch_i386]
 
-// host_arch returns the `--arch` name of the architecture this compiler runs on, or `''` if unknown.
+// host_arch returns the `-arch` name of the architecture this compiler runs on, or `''` if unknown.
 pub fn host_arch() string {
 	$if amd64 {
 		return w.c_arch_amd64
@@ -92,7 +92,7 @@ pub fn host() DataLayout {
 	return host_64
 }
 
-// for_target returns the data layout of the `--os`/`--arch` target, empty values are the host's.
+// for_target returns the data layout of the `-os`/`-arch` target, empty values are the host's.
 pub fn for_target(target_os string, target_arch string) DataLayout {
 	if target_os == w.c_os_wasm32_emcc {
 		return ilp32

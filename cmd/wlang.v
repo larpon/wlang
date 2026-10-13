@@ -4,7 +4,6 @@ module main
 
 import readline
 import os
-import flag
 import time
 import w
 import w.vm
@@ -16,6 +15,7 @@ import w.lexer
 import w.parser
 import w.cgen
 import w.target
+import w.cli
 import w.facts as _ { Facts }
 
 const version_info = 'wlang v0.0.1 built with V'
@@ -46,82 +46,119 @@ struct CConfig {
 	bake_args        bool = true // bake `__w_args` (false for `-o` binaries that use *runtime* C argv/argc)
 }
 
-@[params]
 struct Options {
+mut:
 	dump             bool
 	backtrace        bool
-	help             bool     @[short: h]
-	load             []string @[short: l]
-	define           []string @[short: d]
+	help             bool
+	load             []string
+	define           []string
 	no_parallel      bool
-	paths            []string @[tail]
-	interpret        bool     @[only: e]
+	paths            []string // the input and the program arguments, without a command
+	interpret        bool
 	save_bc          string
 	load_bc          string
-	output           string @[short: o]
-	backend          string = 'vm' @[short: b]      // 'vm' = bytecode VM (default), 'c'/'C' = transpile to C99
-	cc               string   // `--cc=gcc` or `--cc="zig cc"`
-	cflags           []string // `--cflags=-I/opt/include` (repeatable)
-	ldflags          []string // `--ldflags=-lm` (repeatable)
-	os               string   // `--os=windows` target OS for `-o` builds (defines `@os.windows`)
-	arch             string   // `--arch=arm32` target architecture for `-o` builds (defines `@arch.arm32`)
+	output           string
+	backend          string = 'vm' // 'vm' = bytecode VM (default), 'c'/'C' = transpile to C99
+	cc               string
+	cflags           []string
+	ldflags          []string
+	os               string
+	arch             string
 	comptime_backend string
 	prod             bool
-	version          bool @[short: v]
+	version          bool
 }
 
-fn args_with_wflags() []string {
-	args := arguments()
-	wflags := os.getenv('W_FLAGS').fields()
-	if wflags.len == 0 {
-		return args
+const c_flags = [
+	cli.Flag{'help', 'h', .toggle, 'show this help'},
+	cli.Flag{'version', 'v', .toggle, 'show the version'},
+	cli.Flag{'interpret', 'e', .toggle, 'the input is W code, not a file'},
+	cli.Flag{'backend', 'b', .value, '`vm` (default) or `c`'},
+	cli.Flag{'output', 'o', .value, 'write an executable, C source (`.c`) or bytecode (`.wbc`) to the path'},
+	cli.Flag{'define', 'd', .list, 'compile time define `name` or `name=value`'},
+	cli.Flag{'load', 'l', .list, 'load a file into the REPL'},
+	cli.Flag{'cc', '', .value, 'C compiler of the C backend, e.g. `gcc` or `"zig cc"`'},
+	cli.Flag{'cflags', '', .list, 'C compiler flags'},
+	cli.Flag{'ldflags', '', .list, 'linker flags'},
+	cli.Flag{'os', '', .value, 'target OS of a `-o` build (defines `@os.<os>`)'},
+	cli.Flag{'arch', '', .value, 'target architecture of a `-o` build (defines `@arch.<arch>`)'},
+	cli.Flag{'comptime-backend', '', .value, 'backend running `\$run` code, `vm` or `c`'},
+	cli.Flag{'prod', '', .toggle, 'optimized build without asserts'},
+	cli.Flag{'backtrace', '', .toggle, 'print a backtrace on panics and failed asserts'},
+	cli.Flag{'dump', '', .toggle, 'dump the compiled bytecode'},
+	cli.Flag{'no-parallel', '', .toggle, 'compile without threads'},
+	cli.Flag{'save-bc', '', .value, 'save the compiled bytecode to the path'},
+	cli.Flag{'load-bc', '', .value, 'run bytecode saved with `-save-bc`'},
+]
+
+// set sets the option of the flag named `name` (a `c_flags` name) to `value`.
+fn (mut o Options) set(name string, value string) {
+	match name {
+		'help' { o.help = true }
+		'version' { o.version = true }
+		'interpret' { o.interpret = true }
+		'backend' { o.backend = value }
+		'output' { o.output = value }
+		'define' { o.define << value }
+		'load' { o.load << value }
+		'cc' { o.cc = value }
+		'cflags' { o.cflags << value }
+		'ldflags' { o.ldflags << value }
+		'os' { o.os = value }
+		'arch' { o.arch = value }
+		'comptime-backend' { o.comptime_backend = value }
+		'prod' { o.prod = true }
+		'backtrace' { o.backtrace = true }
+		'dump' { o.dump = true }
+		'no-parallel' { o.no_parallel = true }
+		'save-bc' { o.save_bc = value }
+		'load-bc' { o.load_bc = value }
+		else { panic('(${@FILE_LINE}) unhandled flag `-${name}`') }
 	}
-	mut out := [args[0]]
-	out << wflags
-	out << args[1..]
-	return out
 }
 
-fn run_arg_index(raw []string) int {
-	for i in 1 .. raw.len {
-		if raw[i] == 'run' {
-			return i
-		}
+// Cli is the parsed command line of `wlang`.
+struct Cli {
+mut:
+	opts    Options
+	flags   []string // the `wlang` flags as given (`W_FLAGS` first), to pass them on to another `wlang`
+	command string   // `run`, `test`, `fmt`, or `''`
+	rest    []string // everything after the command (or from the first non flag on), `wlang` does not parse it
+}
+
+// parse_cli parses `W_FLAGS` and the command line `args` (without the executable), see `cli.parse`.
+fn parse_cli(args []string) !Cli {
+	p := cli.parse(args, c_flags, env: 'W_FLAGS', commands: ['run', 'test', 'fmt'], program: 'wlang')!
+	mut c := Cli{
+		flags:   p.flags
+		command: p.command
+		rest:    p.rest
 	}
-	return -1
-}
-
-const value_flags = ['-d', '--define', '-o', '--output', '-b', '--backend', '-l', '--load',
-	'--save-bc', '--load-bc', '--cc', '--cflags', '--ldflags', '--os', '--arch', '--comptime-backend']
-
-fn test_arg_index(raw []string) int {
-	for i in 1 .. raw.len {
-		if raw[i] == 'run' {
-			return -1
-		}
-		if raw[i] == 'test' && raw[i - 1] !in value_flags {
-			return i
-		}
+	for v in p.values {
+		c.opts.set(v.name, v.value)
 	}
-	return -1
-}
-
-const c_wtest_build_flags = ['--cc', '--cflags', '--ldflags']
-
-// wtest_build_flags returns the C compiler flags (`--cc`, `--cflags`, `--ldflags`) in the `wlang` flags `wflags`,
-// so `cmd/wtest` is built with the C compiler the tests use.
-fn wtest_build_flags(wflags []string) string {
-	mut out := []string{}
-	for f in wflags {
-		if c_wtest_build_flags.any(f.starts_with('${it}=')) {
-			out << os.quoted_path(f)
-		}
+	if c.command == '' {
+		c.opts.paths = c.rest
 	}
-	return out.join(' ')
+	return c
 }
 
-// test_cmd runs `cmd/wtest` with arguments after `test` in `raw`.
-fn test_cmd(raw []string, ti int) ! {
+// usage returns the `wlang -h` text.
+fn usage() string {
+	return cli.usage('Usage: wlang [flags] run <file.w> [program arguments]
+       wlang [flags] -o <output> <file.w>
+       wlang [flags] -e <code> [program arguments]
+       wlang [flags] test [test runner flags] <dirs or files>
+       wlang fmt [-w] <file.w | dir> ...
+       wlang [flags]  (REPL)
+
+Flags (also read from `W_FLAGS`, a repeated flag takes the last value):',
+		c_flags)
+}
+
+// test_cmd runs `cmd/wtest` (building it first if needed) with the arguments after `test`.
+fn test_cmd(cl Cli) ! {
 	wlang := os.executable()
 
 	cmd_dirs := [os.dir(wlang), os.join_path(os.getwd(), 'cmd'),
@@ -135,14 +172,25 @@ fn test_cmd(raw []string, ti int) ! {
 	sources << os.walk_ext(os.join_path(cmd_dir, '..', 'modules', 'w', 'test'), '.w')
 	wtest_mod := if os.exists(wtest) { os.file_last_mod_unix(wtest) } else { i64(0) }
 	if sources.any(os.file_last_mod_unix(it) > wtest_mod) {
-		res := os.execute('${os.quoted_path(wlang)} ${wtest_build_flags(raw[1..ti])} -b c -o ${os.quoted_path(wtest)} ${os.quoted_path(wtest_src)}')
+		// `cmd/wtest` is built with the C compiler the tests use
+		mut build := []string{}
+		if cl.opts.cc != '' {
+			build << '-cc ${os.quoted_path(cl.opts.cc)}'
+		}
+		for f in cl.opts.cflags {
+			build << '-cflags ${os.quoted_path(f)}'
+		}
+		for f in cl.opts.ldflags {
+			build << '-ldflags ${os.quoted_path(f)}'
+		}
+		res := os.execute('${os.quoted_path(wlang)} ${build.join(' ')} -b c -o ${os.quoted_path(wtest)} ${os.quoted_path(wtest_src)}')
 		if res.exit_code != 0 {
 			return error('building ${wtest} failed:\n${res.output}')
 		}
 	}
 	os.setenv('W_EXE', wlang, true)
-	os.setenv('W_TEST_WFLAGS', raw[1..ti].join(' '), true)
-	os.execvp(wtest, raw[ti + 1..])!
+	os.setenv('W_TEST_WFLAGS', cl.flags.map(os.quoted_path(it)).join(' '), true)
+	os.execvp(wtest, cl.rest)!
 }
 
 fn parse_defines(raw []string) map[string]string {
@@ -159,47 +207,43 @@ fn parse_defines(raw []string) map[string]string {
 }
 
 fn main() {
-	raw_args := arguments()
-	if raw_args.len >= 2 && raw_args[1] == 'fmt' {
-		fmt_cmd(raw_args[2..]) or {
-			eprintln('fmt failed:\n${err.msg()}')
-			exit(1)
-		}
-		return
-	}
-	ti := test_arg_index(raw_args)
-	if ti > 0 {
-		test_cmd(raw_args, ti) or {
-			eprintln('test failed:\n${err.msg()}')
-			exit(1)
-		}
-		return
-	}
-	raw := args_with_wflags()
-	ri := run_arg_index(raw)
-	is_run := ri >= 0
-	// w flags are parsed only from the args *before* `run`. Everything after `run` is the program input and its arguments / flags
-	flag_args := if is_run { raw[..ri] } else { raw }
-	opt, no_matches := flag.to_struct[Options](flag_args, skip: 1)!
-	unknown_flags := no_matches.filter(it.starts_with('-'))
-	if unknown_flags.len > 0 {
-		eprintln('unknown flag(s): ${unknown_flags.join(', ')}')
+	cl := parse_cli(arguments()[1..]) or {
+		eprintln(err.msg())
 		exit(exit_code_cli_usage_error)
 	}
+	opt := cl.opts
 	if opt.version {
 		println(version_info)
 		exit(0)
 	}
 	if opt.help {
-		println(flag.to_doc[Options]()!)
+		println(usage())
 		exit(0)
 	}
+	match cl.command {
+		'fmt' {
+			fmt_cmd(cl.rest) or {
+				eprintln('fmt failed:\n${err.msg()}')
+				exit(1)
+			}
+			return
+		}
+		'test' {
+			test_cmd(cl) or {
+				eprintln('test failed:\n${err.msg()}')
+				exit(1)
+			}
+			return
+		}
+		else {}
+	}
+	is_run := cl.command == 'run'
 	if opt.save_bc != '' && opt.load_bc != '' {
-		eprintln('--save-bc and --load-bc are mutually exclusive')
+		eprintln('-save-bc and -load-bc are mutually exclusive')
 		exit(exit_code_cli_usage_error)
 	}
 	if opt.output != '' && (opt.save_bc != '' || opt.load_bc != '') {
-		eprintln('-o/--output cannot be combined with --save-bc or --load-bc')
+		eprintln('-o/-output can not be combined with -save-bc or -load-bc')
 		exit(exit_code_cli_usage_error)
 	}
 	mut defines := parse_defines(opt.define)
@@ -208,30 +252,30 @@ fn main() {
 	}
 	if opt.os != '' {
 		if opt.os !in cgen.target_oses {
-			eprintln('unknown --os "${opt.os}" (use one of ${cgen.target_oses[..].join(', ')})')
+			eprintln('unknown -os "${opt.os}" (use one of ${cgen.target_oses[..].join(', ')})')
 			exit(exit_code_cli_usage_error)
 		}
 		if cgen.is_cross_os(opt.os) && (is_run || opt.output == '' || opt.output.ends_with('.wbc')) {
-			eprintln('--os ${opt.os} only builds executables or C source with -o, running them is not supported')
+			eprintln('-os ${opt.os} only builds executables or C source with -o, running them is not supported')
 			exit(exit_code_cli_usage_error)
 		}
 		defines[w.c_target_os_define] = opt.os
 	}
 	if opt.arch != '' {
 		if opt.arch !in target.arches {
-			eprintln('unknown --arch "${opt.arch}" (use one of ${target.arches.join(', ')})')
+			eprintln('unknown -arch "${opt.arch}" (use one of ${target.arches.join(', ')})')
 			exit(exit_code_cli_usage_error)
 		}
 		if cgen.is_cross_arch(opt.arch)
 			&& (is_run || opt.output == '' || opt.output.ends_with('.wbc')) {
-			eprintln('--arch ${opt.arch} only builds executables or C source with -o, running them is not supported')
+			eprintln('-arch ${opt.arch} only builds executables or C source with -o, running them is not supported')
 			exit(exit_code_cli_usage_error)
 		}
 		defines[w.c_target_arch_define] = opt.arch
 	}
 	if opt.load_bc != '' {
 		if opt.paths.len > 0 {
-			eprintln('--load-bc does not accept a source path (got: ${opt.paths.join(', ')})')
+			eprintln('-load-bc does not accept a source path (got: ${opt.paths.join(', ')})')
 			exit(exit_code_cli_usage_error)
 		}
 		load_bc(opt.load_bc,
@@ -249,20 +293,20 @@ fn main() {
 	mut program_args := []string{}
 	if is_run {
 		// The input (file or code string) is the arg right after `run` and can not, currently, start with `-`.
-		if ri + 1 >= raw.len {
+		if cl.rest.len == 0 {
 			eprintln('`wlang run` requires a file or code argument. Usage: wlang <flags> run <file.w> [args]')
 			exit(exit_code_cli_usage_error)
 		}
-		file_path_or_code = raw[ri + 1]
+		file_path_or_code = cl.rest[0]
 		if file_path_or_code.starts_with('-') {
 			eprintln('flags must appear before `run`; found `${file_path_or_code}` after `run`. Usage: wlang <flags> run <file.w> [args]')
 			exit(exit_code_cli_usage_error)
 		}
-		program_args = raw[ri + 2..].clone()
+		program_args = cl.rest[1..].clone()
 	} else {
 		if opt.paths.len == 0 {
 			if opt.output != '' {
-				eprintln('-o/--output requires an input file. Usage: wlang -o <path> <file.w>')
+				eprintln('-o/-output requires an input file. Usage: wlang -o <path> <file.w>')
 				exit(exit_code_cli_usage_error)
 			}
 			run_repl(opt)!
@@ -580,7 +624,7 @@ struct OutputConfig {
 	comptime_backend ?w.Backend
 }
 
-// build_to_output builds `input` to the path given via `-o`/`--output`.
+// build_to_output builds `input` to the path given via `-o`/`-output`.
 fn build_to_output(input w.Input, config OutputConfig) ! {
 	mut out := config.out
 	if os.is_dir(out) || out.ends_with(os.path_separator) {
@@ -745,7 +789,7 @@ fn fmt_cmd(args []string) ! {
 			'-w' {
 				write = true
 			}
-			'-h', '--help' {
+			'-h', '-help' {
 				println('Usage: wlang fmt [-w] <file.w | dir | . | ..> ...')
 				return
 			}

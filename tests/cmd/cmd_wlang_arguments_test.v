@@ -63,8 +63,8 @@ fn test_flags_after_run_error() {
 	assert r1.exit_code != 0, 'expected non-zero exit for `run -e`, got:\n${r1.output}'
 	assert r1.output.contains('flags must appear before `run`'), r1.output
 
-	r2 := os.execute('"${w_bin}" run --dump "${w_file}"')
-	assert r2.exit_code != 0, 'expected non-zero exit for `run --dump`, got:\n${r2.output}'
+	r2 := os.execute('"${w_bin}" run -dump "${w_file}"')
+	assert r2.exit_code != 0, 'expected non-zero exit for `run -dump`, got:\n${r2.output}'
 	assert r2.output.contains('flags must appear before `run`'), r2.output
 }
 

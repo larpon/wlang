@@ -22,7 +22,7 @@ pub:
 	ldflags   []string // linker flags
 	reuse     bool
 	prod      bool
-	target_os string // `--os=<target_os>`, empty for host compiles
+	target_os string // `-os <target_os>`, empty for host compiles
 }
 
 pub enum CCompiler {
@@ -98,7 +98,7 @@ pub fn cc_command(cc string, prod bool) ![]string {
 		// NOTE: `cc` may be `zig cc`
 		fields := cc.fields()
 		exe := os.find_abs_path_of_executable(fields[0]) or {
-			return error('C compiler "${fields[0]}" not found (from --cc="${cc}")')
+			return error('C compiler "${fields[0]}" not found (from -cc "${cc}")')
 		}
 		mut argv := [exe]
 		argv << fields[1..]

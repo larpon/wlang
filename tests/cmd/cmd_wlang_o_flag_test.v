@@ -68,7 +68,7 @@ fn test_o_vm_backend_bytecode() {
 	res_wbc := os.execute('${w_bin} -o ${out_wbc} ${prog}')
 	assert res_wbc.exit_code == 0, 'expected success, got:\n${res_wbc.output}'
 	assert os.is_file(out_wbc), 'expected bytecode at ${out_wbc}'
-	load_res := os.execute('${w_bin} --load-bc=${out_wbc}')
+	load_res := os.execute('${w_bin} -load-bc ${out_wbc}')
 	assert load_res.exit_code == 0, 'load-bc failed:\n${load_res.output}'
 	assert load_res.output.contains('hi from -o'), 'unexpected output:\n${load_res.output}'
 
@@ -105,8 +105,8 @@ fn test_o_flag_conflicts() {
 	prog := write_prog('conflict.w')
 	out := os.join_path(work_dir, 'conflict.wbc')
 
-	res := os.execute('${w_bin} -o ${out} --save-bc=${out} ${prog}')
-	assert res.exit_code == 64, 'expected usage error for -o with --save-bc, got:\n${res.output}'
+	res := os.execute('${w_bin} -o ${out} -save-bc ${out} ${prog}')
+	assert res.exit_code == 64, 'expected usage error for -o with -save-bc, got:\n${res.output}'
 
 	res_no_input := os.execute('${w_bin} -o ${out}')
 	assert res_no_input.exit_code == 64, 'expected usage error for -o without input, got:\n${res_no_input.output}'

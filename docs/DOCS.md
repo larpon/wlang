@@ -80,10 +80,10 @@ cmd/wlang -d flag run path/to/file.w
 cmd/wlang -d key=value run path/to/file.w
 
 # Do a production build. Optimized C, `assert` statements removed...
-cmd/wlang --prod -o path/to/binary path/to/file.w
+cmd/wlang -prod -o path/to/binary path/to/file.w
 
 # Add flags to the C build
-cmd/wlang --cflags=-I/opt/include --ldflags=-lm -b c run path/to/file.w
+cmd/wlang -cflags -I/opt/include -ldflags -lm -b c run path/to/file.w
 ```
 
 ## Comments
@@ -1298,12 +1298,12 @@ mode :: $if @d.mode { @d.mode } $else { 0 }
 
 These built-in values are filled in at compile time:
 
-- `@os.linux`, `@os.windows`, `@os.macos`, ... - which OS (boolean), can be forced via `--os=<name>`.
-- `@arch.amd64`, `@arch.arm64`, `@arch.arm32`, `@arch.wasm32`, ... - which CPU architecture (boolean), can be forced via `--arch=<name>`.
+- `@os.linux`, `@os.windows`, `@os.macos`, ... - which OS (boolean), can be forced via `-os <name>`.
+- `@arch.amd64`, `@arch.arm64`, `@arch.arm32`, `@arch.wasm32`, ... - which CPU architecture (boolean), can be forced via `-arch <name>`.
 - `@code.line` - the current source line number.
 - `@code.root` - the directory of the main input file.
 - `@d.<key>` - a value you passed on the command line (see below).
-- `@build.prod` - `true` if the program is built with `--prod` (see below).
+- `@build.prod` - `true` if the program is built with `-prod` (see below).
 
 ### Including code at compile time
 
@@ -1356,7 +1356,7 @@ Using `-b c` thus builds both runtime and compile time code via the C backend.
 
 ```sh
 wlang -b c run program.w                            # comptime code compiled with the C backend
-wlang -b c --comptime-backend=vm run program.w      # comptime code interpreted by the VM
+wlang -b c -comptime-backend vm run program.w      # comptime code interpreted by the VM
 ```
 
 ### Printing and errors at compile time
@@ -1445,16 +1445,16 @@ W_FLAGS="-d debug" cmd/wlang run file.w
 
 ### Production builds
 
-`--prod` builds W programs for release:
+`-prod` builds W programs for release:
 
 ```bash
-cmd/wlang --prod -o myapp file.w
+cmd/wlang -prod -o myapp file.w
 ```
 
 Currently it:
 * Remove all `assert` statements from the program
 * Compile generated C with `-DNDEBUG` and suggested optimization flags
-  (without `--cc`, `--prod` will choose, in order, between `gcc`, `clang`, `cc`)
+  (without `-cc`, `-prod` will choose, in order, between `gcc`, `clang`, `cc`)
 
 Production builds can be detected in W code via `@build.prod`:
 
@@ -1641,8 +1641,8 @@ main.w:4: FAIL: fn main: assert x == 2
       message: x must be 2
 ```
 
-Pass `--backtrace` to `wlang` to print the call stack (also for `panic`s).
-`--prod` removes `assert` statements, except in `_test.w` files.
+Pass `-backtrace` to `wlang` to print the call stack (also for `panic`s).
+`-prod` removes `assert` statements, except in `_test.w` files.
 
 `_test.w` files should contain one or more `test_` functions and no `fn main`.
 Running `wlang test <dirs and files>` will then execute each `fn test_` functions *on both backends*.

@@ -9,7 +9,7 @@ fn build_w() string {
 
 struct FlagCase {
 	name      string
-	flags     []string // `wlang` flags, e.g. ['--prod', '-b', 'c']
+	flags     []string // `wlang` flags, e.g. ['-prod', '-b', 'c']
 	code      string   // W program
 	expected  string   // expected output (checked if `exit_code` == 0)
 	exit_code int
@@ -17,71 +17,71 @@ struct FlagCase {
 
 const c_prod_cases = [
 	FlagCase{
-		name:     'vm: @build.prod is false without --prod'
+		name:     'vm: @build.prod is false without -prod'
 		flags:    []
 		code:     r'fn main() { $if @build.prod { println("prod") } $else { println("dev") } }'
 		expected: 'dev\n'
 	},
 	FlagCase{
-		name:     'vm: @build.prod is true with --prod'
-		flags:    ['--prod']
+		name:     'vm: @build.prod is true with -prod'
+		flags:    ['-prod']
 		code:     r'fn main() { $if @build.prod { println("prod") } $else { println("dev") } }'
 		expected: 'prod\n'
 	},
 	FlagCase{
-		name:     'c: @build.prod is false without --prod'
+		name:     'c: @build.prod is false without -prod'
 		flags:    ['-b', 'c']
 		code:     r'fn main() { $if @build.prod { println("prod") } $else { println("dev") } }'
 		expected: 'dev\n'
 	},
 	FlagCase{
-		name:     'c: @build.prod is true with --prod'
-		flags:    ['--prod', '-b', 'c']
+		name:     'c: @build.prod is true with -prod'
+		flags:    ['-prod', '-b', 'c']
 		code:     r'fn main() { $if @build.prod { println("prod") } $else { println("dev") } }'
 		expected: 'prod\n'
 	},
 	FlagCase{
 		name:     'vm: @build.prod is a usable bool value'
-		flags:    ['--prod']
+		flags:    ['-prod']
 		code:     r'fn main() { println(@build.prod) }'
 		expected: 'true\n'
 	},
 	FlagCase{
-		name:      'vm: a failing assert fires without --prod'
+		name:      'vm: a failing assert fires without -prod'
 		flags:     []
 		code:      r'fn main() { assert 1 == 2, "boom" }'
 		expected:  ''
 		exit_code: 1
 	},
 	FlagCase{
-		name:     'vm: --prod removes the assert'
-		flags:    ['--prod']
+		name:     'vm: -prod removes the assert'
+		flags:    ['-prod']
 		code:     r'fn main() { assert 1 == 2, "boom"; println("ok") }'
 		expected: 'ok\n'
 	},
 	FlagCase{
-		name:     'c: --prod removes the assert'
-		flags:    ['--prod', '-b', 'c']
+		name:     'c: -prod removes the assert'
+		flags:    ['-prod', '-b', 'c']
 		code:     r'fn main() { assert 1 == 2, "boom"; println("ok") }'
 		expected: 'ok\n'
 	},
 	FlagCase{
-		name:     'vm: --prod removes what the assert alone calls'
-		flags:    ['--prod']
+		name:     'vm: -prod removes what the assert alone calls'
+		flags:    ['-prod']
 		code:     r'fn side() bool { println("side"); return true }
 fn main() { assert side(); println("ok") }'
 		expected: 'ok\n'
 	},
 	FlagCase{
-		name:     'c: --prod removes what the assert alone calls'
-		flags:    ['--prod', '-b', 'c']
+		name:     'c: -prod removes what the assert alone calls'
+		flags:    ['-prod', '-b', 'c']
 		code:     r'fn side() bool { println("side"); return true }
 fn main() { assert side(); println("ok") }'
 		expected: 'ok\n'
 	},
 	FlagCase{
 		name:     'vm: an assert in an imported module is removed too'
-		flags:    ['--prod']
+		flags:    ['-prod']
 		code:     r'$import os
 fn main() { assert os.getenv("W_UNSET_FOR_TEST") == "set"; println("ok") }'
 		expected: 'ok\n'

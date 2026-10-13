@@ -22,7 +22,7 @@ fn test_cmd_errors_backtrace_output() {
 			panic('${os.file_name(w_file)}: failed to read .txt file: ${err.msg()}')
 		}
 
-		cmd := '"${w_bin}" --backtrace run "${w_file}"'
+		cmd := '"${w_bin}" -backtrace run "${w_file}"'
 		res := os.execute(cmd)
 		if res.exit_code == 0 {
 			panic('${os.file_name(w_file)}: expected non-zero exit code but got 0\n${res.output}')
@@ -51,7 +51,7 @@ fn test_cmd_errors_backtrace_c() {
 		'assert_nested.w': 'FAIL: fn foo: assert false'
 		'panic_in_fn.w':   'boom'
 	} {
-		res := os.execute('"${w_bin}" --backtrace -b c run "${os.join_path(c_backtrace_tests_path,
+		res := os.execute('"${w_bin}" -backtrace -b c run "${os.join_path(c_backtrace_tests_path,
 			name)}"')
 		assert res.exit_code != 0
 		assert res.output.contains(expected), res.output

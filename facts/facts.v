@@ -17,12 +17,12 @@ pub fn (f &Facts) builtin_type_of(ident string) ?types.Type {
 	return f.resolve_type(types_type, gkey, nested: true, alias: true, ptr: false)
 }
 
-// target_os returns the `--os` target OS, or `''`.
+// target_os returns the `-os` target OS, or `''`.
 pub fn (f &Facts) target_os() string {
 	return f.defines[w.c_target_os_define] or { '' }
 }
 
-// target_arch returns the `--arch` target architecture, or `''`.
+// target_arch returns the `-arch` target architecture, or `''`.
 pub fn (f &Facts) target_arch() string {
 	return f.defines[w.c_target_arch_define] or { '' }
 }

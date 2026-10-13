@@ -33,7 +33,7 @@ fn test_c_backend_only_programs() {
 	assert files.len > 0, 'no `.w` files found under ${c_tests_root_path}'
 
 	cc := strict_cc()
-	cc_arg := if cc == '' { '' } else { ' --cc="${cc} -Werror=implicit-function-declaration"' }
+	cc_arg := if cc == '' { '' } else { ' -cc "${cc} -Werror=implicit-function-declaration"' }
 	if cc == '' {
 		eprintln('[${@FN}] no strict C compiler (gcc/clang) found')
 	}

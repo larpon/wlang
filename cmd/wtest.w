@@ -2,22 +2,71 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import mem
 $import os
-$import flag
 $import runtime
 $import time
 $import w.test.runner
+$import w.cli
 
-@[params]
 struct Options {
-	verbose    bool @[short: v; xdoc: 'show the commands and the output of passing tests']
-	silent     bool @[xdoc: 'only show failures']
-	fail_fast  bool @[xdoc: 'stop at the first failure']
-	run_only   string @[xdoc: 'comma separated globs, only test files matching one of them run']
-	backend    string = 'both' @[xdoc: 'vm, c or both']
-	jobs       int @[xdoc: 'parallel jobs (default: W_JOBS or the number of CPUs - 1)']
-	no_compare bool @[xdoc: 'do not compare the VM and C output of a file that runs on both backends']
-	help       bool @[short: h]
-	paths      []string @[tail]
+	verbose    bool
+	silent     bool
+	fail_fast  bool
+	run_only   string
+	backend    string = 'both'
+	jobs       int
+	no_compare bool
+	help       bool
+	paths      []string
+}
+
+c_flags :: [8]cli.Flag{
+	cli.Flag{name: 'verbose', short: 'v', kind: .toggle, help: 'show the commands and the output of passing tests'},
+	cli.Flag{name: 'silent', kind: .toggle, help: 'only show failures'},
+	cli.Flag{name: 'fail-fast', kind: .toggle, help: 'stop at the first failure'},
+	cli.Flag{name: 'run-only', kind: .value, help: 'comma separated globs, only test files matching one of them run'},
+	cli.Flag{name: 'backend', kind: .value, help: 'vm, c or both (default)'},
+	cli.Flag{name: 'jobs', kind: .value, help: 'parallel jobs (default: W_JOBS or the number of CPUs - 1)'},
+	cli.Flag{name: 'no-compare', kind: .toggle, help: 'do not compare the VM and C output of a file that runs on both backends'},
+	cli.Flag{name: 'help', short: 'h', kind: .toggle, help: 'show this help'},
+}
+
+// flag_table returns `c_flags` as an array for `cli`.
+fn flag_table(a mem.Allocator) []cli.Flag {
+	out := []cli.Flag{cap: c_flags.len, @allocator: a}
+	for _, f in c_flags {
+		out << f
+	}
+	return out
+}
+
+// parse_options parses the `wlang test` arguments `args` (without the executable), flags first, then the paths.
+fn parse_options(args []string, a mem.Allocator) !Options {
+	p := cli.parse(args, flag_table(a), start: 1, program: 'wlang test', allocator: a)!
+	opt := Options{
+		paths: p.rest
+	}
+	for _, v in p.values {
+		if v.name == 'verbose' {
+			opt.verbose = true
+		} else if v.name == 'silent' {
+			opt.silent = true
+		} else if v.name == 'fail-fast' {
+			opt.fail_fast = true
+		} else if v.name == 'run-only' {
+			opt.run_only = v.value
+		} else if v.name == 'backend' {
+			opt.backend = v.value
+		} else if v.name == 'jobs' {
+			opt.jobs = v.value.int()
+		} else if v.name == 'no-compare' {
+			opt.no_compare = true
+		} else if v.name == 'help' {
+			opt.help = true
+		} else {
+			panic('(${@code.file}:${@code.line}) unhandled flag `-${v.name}`')
+		}
+	}
+	return opt
 }
 
 struct Job {
@@ -99,21 +148,14 @@ fn matches_any(path string, globs string, a mem.Allocator) bool {
 fn main() {
 	arena := mem.make_arena(268435456)
 	a := arena.allocator()
-	mapped := flag.to_struct.<Options>(arguments(a), skip: 1, allocator: a) or {
+	args := arguments(a)
+	opt := parse_options(args, a) or {
 		eprintln(err.msg())
-		exit(1)
+		exit(64)
 		return
 	}
-	opt := mapped.res
-	for _, nm in mapped.no_matches {
-		if nm.starts_with('-') {
-			eprintln('unknown flag: ${nm}'@(a))
-			exit(64)
-		}
-	}
 	if opt.help || opt.paths.len == 0 {
-		doc := flag.to_doc(Options{}, name: 'wlang [wlang flags] test', allocator: a) or { '' }
-		println(doc)
+		println(cli.usage('Usage: wlang [wlang flags] test [flags] <dirs or files>\n\nFlags:', flag_table(a), a))
 		exit(if opt.help { 0 } else { 64 })
 	}
 	backends := []string{@allocator: a}
@@ -124,7 +166,7 @@ fn main() {
 		backends << 'c'
 	}
 	if backends.len == 0 {
-		eprintln('unknown --backend "${opt.backend}", use vm, c or both'@(a))
+		eprintln('unknown -backend "${opt.backend}", use vm, c or both'@(a))
 		exit(64)
 	}
 	wlang := os.getenv('W_EXE', a) or { os.join_path(os.dir(os.executable(a), a), 'wlang', a) }

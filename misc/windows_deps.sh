@@ -68,18 +68,18 @@ Downloads ready in '$dest'
 == Bootstrap W on Windows ==
 
   1. Cross-compile wlang.exe on Linux with mingw-w64, libffi extracted to '<ffi>':
-       cmd/wlang --cc=x86_64-w64-mingw32-gcc --os=windows --cflags=-I<ffi> \\
-         "--ldflags=-L<ffi> -Wl,--stack,67108864" -o wlang.exe cmd/wlang.w
+       cmd/wlang -cc x86_64-w64-mingw32-gcc -os windows -cflags -I<ffi> \\
+         -ldflags "-L<ffi> -Wl,--stack,67108864" -o wlang.exe cmd/wlang.w
      Put 'libffi-8.dll' and mingw-w64's 'libwinpthread-1.dll' next to wlang.exe
      ('/usr/x86_64-w64-mingw32/bin/libwinpthread-1.dll' on Linux)
 
   2. On Windows, from the W repo root (modules are found in '.\\modules'):
-       wlang.exe --cc=gcc --cflags=-I<ffi> "--ldflags=-L<ffi> -Wl,--stack,67108864" -o w2.exe cmd/wlang.w
+       wlang.exe -cc gcc -cflags -I<ffi> -ldflags "-L<ffi> -Wl,--stack,67108864" -o w2.exe cmd/wlang.w
 
   3. Run programs:
        wlang.exe run hello.w                  (VM, needs libffi-8.dll)
-       wlang.exe --cc=gcc -b c run hello.w    (C backend)
-       wlang.exe --cc=gcc --cflags=-I<sdl>\\include --ldflags=-L<sdl>\\lib -o demo.exe examples\\sdl\\sdl_demoscene.w
+       wlang.exe -cc gcc -b c run hello.w    (C backend)
+       wlang.exe -cc gcc -cflags -I<sdl>\\include -ldflags -L<sdl>\\lib -o demo.exe examples\\sdl\\sdl_demoscene.w
      with '<sdl>' = 'SDL3-3.4.8\\x86_64-w64-mingw32'.
 
 == Testing Windows builds with wine on Linux (without writing to \$HOME) ==

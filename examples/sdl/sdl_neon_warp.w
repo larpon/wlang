@@ -20,7 +20,7 @@
 //   vortex        : black hole
 //
 // Try: wlang -b c run neon_warp.w
-// Build: wlang --prod -o neon_warp neon_warp.w
+// Build: wlang -prod -o neon_warp neon_warp.w
 $import mem
 $import math
 $import os.input
