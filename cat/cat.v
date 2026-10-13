@@ -185,7 +185,7 @@ pub fn make(config CatConfig) Cat {
 			facts: config.facts
 		}
 		wtrace:                config.wtrace
-		layout:                target.for_os(config.facts.target_os())
+		layout:                target.for_target(config.facts.target_os(), config.facts.target_arch())
 		runtime_backend:       config.runtime_backend
 		comptime_backend:      comptime_backend
 		prod:                  config.prod

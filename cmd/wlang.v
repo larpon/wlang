@@ -15,6 +15,7 @@ import w.ast
 import w.lexer
 import w.parser
 import w.cgen
+import w.target
 import w.facts as _ { Facts }
 
 const version_info = 'wlang v0.0.1 built with V'
@@ -63,6 +64,7 @@ struct Options {
 	cflags           []string // `--cflags=-I/opt/include` (repeatable)
 	ldflags          []string // `--ldflags=-lm` (repeatable)
 	os               string   // `--os=windows` target OS for `-o` builds (defines `@os.windows`)
+	arch             string   // `--arch=arm32` target architecture for `-o` builds (defines `@arch.arm32`)
 	comptime_backend string
 	prod             bool
 	version          bool @[short: v]
@@ -90,7 +92,7 @@ fn run_arg_index(raw []string) int {
 }
 
 const value_flags = ['-d', '--define', '-o', '--output', '-b', '--backend', '-l', '--load',
-	'--save-bc', '--load-bc', '--cc', '--cflags', '--ldflags', '--os', '--comptime-backend']
+	'--save-bc', '--load-bc', '--cc', '--cflags', '--ldflags', '--os', '--arch', '--comptime-backend']
 
 fn test_arg_index(raw []string) int {
 	for i in 1 .. raw.len {
@@ -200,6 +202,18 @@ fn main() {
 			exit(exit_code_cli_usage_error)
 		}
 		defines[w.c_target_os_define] = opt.os
+	}
+	if opt.arch != '' {
+		if opt.arch !in target.arches {
+			eprintln('unknown --arch "${opt.arch}" (use one of ${target.arches.join(', ')})')
+			exit(exit_code_cli_usage_error)
+		}
+		if cgen.is_cross_arch(opt.arch)
+			&& (is_run || opt.output == '' || opt.output.ends_with('.wbc')) {
+			eprintln('--arch ${opt.arch} only builds executables or C source with -o, running them is not supported')
+			exit(exit_code_cli_usage_error)
+		}
+		defines[w.c_target_arch_define] = opt.arch
 	}
 	if opt.load_bc != '' {
 		if opt.paths.len > 0 {

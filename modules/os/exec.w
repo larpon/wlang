@@ -172,7 +172,7 @@ pub fn execute(cmd string, a mem.Allocator) Result {
 	if f == nil {
 		return Result{
 			exit_code: -1
-			output:    'exec failed'
+			output:    'exec failed: ${posix_get_error_msg(*errno_ptr(), alloc)}'@(alloc)
 		}
 	}
 	fd :: __vfileno(f)

@@ -14,6 +14,7 @@ pub const c_main_fn_scope_id = 'global.main.main'
 pub const c_ignore_ident = '_'
 pub const c_arguments_fn_ident = 'arguments' // builtin fn returning the program's CLI args
 pub const c_target_os_define = '__w_os' // `-d` key containing value of `--os=<target>`
+pub const c_target_arch_define = '__w_arch' // `-d` key containing value of `--arch=<target>`
 pub const c_backtrace_define = '__w_backtrace' // `-d` key set by `--backtrace`
 pub const c_assert_failed_fn = '__assert_failed' // builtin fn handling failed `assert`s (`cat/assert.v`)
 pub const c_print_backtrace_fn = 'w_print_backtrace' // C (`cgen`) / VM (intercepted) fn for printing call stack
@@ -24,6 +25,10 @@ pub const c_os_freebsd = 'freebsd' // `@os.freebsd`, `--os=freebsd`
 pub const c_os_openbsd = 'openbsd' // `@os.openbsd`, `--os=openbsd`
 pub const c_os_android = 'android' // `@os.android`, `--os=android`
 pub const c_os_wasm32_emcc = 'wasm32_emcc' // `@os.wasm32_emcc`, `--os=wasm32_emcc` (Emscripten / `emcc`) ILP32 target
+pub const c_arch_amd64 = 'amd64' // `@arch.amd64`, `--arch=amd64`
+pub const c_arch_arm64 = 'arm64' // `@arch.arm64`, `--arch=arm64`
+pub const c_arch_arm32 = 'arm32' // `@arch.arm32`, `--arch=arm32` ILP32 target
+pub const c_arch_i386 = 'i386' // `@arch.i386`, `--arch=i386` ILP32 target
 pub const c_deferred_struct_type_ident = '<deferred>' // `UnionOrStructInitExpr.type_ident` placeholder
 pub const c_builtin_ierror_ident = 'IError' // builtin error struct type for `err` in `or { }` blocks
 pub const c_builtin_error_ident = 'error' // builtin `error(msg, code: n)`

@@ -4,6 +4,7 @@ module cgen
 
 import os
 import w
+import w.target
 
 const c_compilers = ['tcc', 'cc']
 const c_prod_compilers = ['gcc', 'clang', 'cc']
@@ -176,4 +177,9 @@ pub fn build(res CResult, config BuildConfig) !string {
 // is_cross_os returns `true` if `target_os` is set and differs from the OS this compiler runs on.
 pub fn is_cross_os(target_os string) bool {
 	return target_os != '' && target_os != os.user_os()
+}
+
+// is_cross_arch returns `true` if `target_arch` differs from architecture of this compiler runs on.
+pub fn is_cross_arch(target_arch string) bool {
+	return target_arch != '' && target_arch != target.host_arch()
 }

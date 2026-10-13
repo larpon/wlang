@@ -1299,7 +1299,7 @@ mode :: $if @d.mode { @d.mode } $else { 0 }
 These built-in values are filled in at compile time:
 
 - `@os.linux`, `@os.windows`, `@os.macos`, ... - which OS (boolean), can be forced via `--os=<name>`.
-- `@arch.amd64`, `@arch.arm64`, `@arch.arm32`, `@arch.wasm32`, ... - which CPU architecture (boolean).
+- `@arch.amd64`, `@arch.arm64`, `@arch.arm32`, `@arch.wasm32`, ... - which CPU architecture (boolean), can be forced via `--arch=<name>`.
 - `@code.line` - the current source line number.
 - `@code.root` - the directory of the main input file.
 - `@d.<key>` - a value you passed on the command line (see below).

@@ -1217,15 +1217,17 @@ fn (mut c Cat) comptime_const_expr_at(mut code_ast ast.AST, e ast.CompTimeConstE
 			mut is_true := false
 			if facts.target_os() == w.c_os_wasm32_emcc {
 				is_true = e.ident == 'wasm32'
+			} else if target_arch := facts.defines[w.c_target_arch_define] {
+				is_true = e.ident == target_arch
 			} else {
 				$if amd64 {
-					is_true = e.ident == 'amd64'
+					is_true = e.ident == w.c_arch_amd64
 				} $else $if arm64 {
-					is_true = e.ident == 'arm64'
+					is_true = e.ident == w.c_arch_arm64
 				} $else $if arm32 {
-					is_true = e.ident == 'arm32'
+					is_true = e.ident == w.c_arch_arm32
 				} $else $if i386 {
-					is_true = e.ident == 'i386'
+					is_true = e.ident == w.c_arch_i386
 				} $else {
 					is_true = e.ident == 'unknown'
 				}

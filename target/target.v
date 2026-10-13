@@ -66,6 +66,23 @@ pub const ilp32 = DataLayout{
 	pointer_align: 4
 }
 
+// arches are the `--arch` target architectures.
+pub const arches = [w.c_arch_amd64, w.c_arch_arm64, w.c_arch_arm32, w.c_arch_i386]
+
+// host_arch returns the `--arch` name of the architecture this compiler runs on, or `''` if unknown.
+pub fn host_arch() string {
+	$if amd64 {
+		return w.c_arch_amd64
+	} $else $if arm64 {
+		return w.c_arch_arm64
+	} $else $if arm32 {
+		return w.c_arch_arm32
+	} $else $if i386 {
+		return w.c_arch_i386
+	}
+	return ''
+}
+
 // host returns the data layout of the host `cmd/wlang` runs on.
 pub fn host() DataLayout {
 	// `$if x32` follows V's `-m64` flag, not the pointer size of the C compiler
@@ -75,12 +92,16 @@ pub fn host() DataLayout {
 	return host_64
 }
 
-// for_os returns the data layout of the `--os` target `target_os`.
-pub fn for_os(target_os string) DataLayout {
+// for_target returns the data layout of the `--os`/`--arch` target, empty values are the host's.
+pub fn for_target(target_os string, target_arch string) DataLayout {
 	if target_os == w.c_os_wasm32_emcc {
 		return ilp32
 	}
-	return host()
+	return match target_arch {
+		'' { host() }
+		w.c_arch_arm32, w.c_arch_i386 { ilp32 }
+		else { host_64 }
+	}
 }
 
 // prim_size returns the native byte size of primitive kind `t` for this `DataLayout`.

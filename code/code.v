@@ -201,13 +201,15 @@ pub fn compile(config Config) !(Closure, &Facts, &vm.Memory) {
 // transpile_c transpiles the W input via lex -> parse -> CAT finalize -> AST -> C gen / emit C99.
 pub fn transpile_c(config Config) !cgen.CResult {
 	target_os := config.defines[w.c_target_os_define] or { '' }
-	if !cgen.is_cross_os(target_os) {
+	target_arch := config.defines[w.c_target_arch_define] or { '' }
+	if !cgen.is_cross_os(target_os) && !cgen.is_cross_arch(target_arch) {
 		return transpile_c_pass(config, unsafe { nil })
 	}
 	// NOTE: compile time code runs on host system. So currently the host OS executes instead of target OS... Not sure this can really be different?
 	mut exec_results := &cat.ComptimeExecResults{}
 	mut host_defines := config.defines.clone()
 	host_defines.delete(w.c_target_os_define)
+	host_defines.delete(w.c_target_arch_define)
 	transpile_c_pass(Config{ ...config, defines: host_defines, cc: '' }, exec_results) or {}
 	exec_results.start_reuse()
 	return transpile_c_pass(Config{ ...config, cc: '' }, exec_results)

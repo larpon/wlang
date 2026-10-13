@@ -165,8 +165,10 @@ c_stat_mtime_offset :: $if @os.macos {
 	56 // st_mtim.tv_sec (musl, 32 bit)
 } $else $if @arch.arm64 {
 	88 // st_mtim.tv_sec (generic layout)
-} $else $if @arch.arm32 || @arch.i386 {
+} $else $if @arch.arm32 {
 	80 // st_mtime of the kernel's `struct stat64` (32-bit `time_t`)
+} $else $if @arch.i386 {
+	72 // st_mtime of the kernel's `struct stat64` (i386 aligns its `u64` fields to 4 bytes)
 } $else {
 	88 // st_mtim.tv_sec (x86_64 layout)
 }
