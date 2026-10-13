@@ -106,6 +106,29 @@ fn test_arg_index(raw []string) int {
 	return -1
 }
 
+const c_wtest_build_flags = ['--cc', '--cflags', '--ldflags']
+
+// wtest_build_flags returns the C compiler flags (`--cc`, `--cflags`, `--ldflags`) in the `wlang` flags `wflags`,
+// so `cmd/wtest` is built with the C compiler the tests use.
+fn wtest_build_flags(wflags []string) string {
+	mut out := []string{}
+	mut i := 0
+	for i < wflags.len {
+		f := wflags[i]
+		if f in c_wtest_build_flags && i + 1 < wflags.len {
+			out << f
+			out << os.quoted_path(wflags[i + 1])
+			i += 2
+			continue
+		}
+		if c_wtest_build_flags.any(f.starts_with('${it}=')) {
+			out << os.quoted_path(f)
+		}
+		i++
+	}
+	return out.join(' ')
+}
+
 // test_cmd runs `cmd/wtest` with arguments after `test` in `raw`.
 fn test_cmd(raw []string, ti int) ! {
 	wlang := os.executable()
@@ -121,7 +144,7 @@ fn test_cmd(raw []string, ti int) ! {
 	sources << os.walk_ext(os.join_path(cmd_dir, '..', 'modules', 'w', 'test'), '.w')
 	wtest_mod := if os.exists(wtest) { os.file_last_mod_unix(wtest) } else { i64(0) }
 	if sources.any(os.file_last_mod_unix(it) > wtest_mod) {
-		res := os.execute('${os.quoted_path(wlang)} -b c -o ${os.quoted_path(wtest)} ${os.quoted_path(wtest_src)}')
+		res := os.execute('${os.quoted_path(wlang)} ${wtest_build_flags(raw[1..ti])} -b c -o ${os.quoted_path(wtest)} ${os.quoted_path(wtest_src)}')
 		if res.exit_code != 0 {
 			return error('building ${wtest} failed:\n${res.output}')
 		}
