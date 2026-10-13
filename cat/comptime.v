@@ -2815,8 +2815,9 @@ fn (mut c Cat) comptime_expr_sizeof(mut code_ast ast.AST, expr ast.CompTimeExpr)
 		'i64' {
 			int(sizeof(i64))
 		}
-		'isize' {
-			int(sizeof(isize))
+		'isize', 'usize' {
+			// the target's, not this compiler's (`--arch` cross builds)
+			int(c.layout.pointer_size)
 		}
 		'u8' {
 			int(sizeof(u8))
@@ -2829,9 +2830,6 @@ fn (mut c Cat) comptime_expr_sizeof(mut code_ast ast.AST, expr ast.CompTimeExpr)
 		}
 		'u64' {
 			int(sizeof(u64))
-		}
-		'usize' {
-			int(sizeof(usize))
 		}
 		'f32' {
 			int(sizeof(f32))

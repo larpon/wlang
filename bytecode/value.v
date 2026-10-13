@@ -231,7 +231,8 @@ pub fn Value.pointer(addr u64, type_id u16) Value {
 		type:    .ptr
 		type_id: type_id
 		value:   ValueValue{
-			addr: addr
+			// 32-bit host `u64(<ptr>)`/`&T(isize(-1))` sign extend
+			addr: if sizeof(voidptr) == 4 { addr & 0xffffffff } else { addr }
 		}
 	}
 }
