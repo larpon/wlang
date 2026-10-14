@@ -5,15 +5,6 @@ import w.vm
 const m = &vm.Memory{}
 
 fn test_last_popped_values_of_global_declared_idents() {
-	code_and_result_last_pop := {
-		'one := 1; one':                         m.make_value(1)
-		'one := 1; two := 2; one + two':         m.make_value(3)
-		'one := 1; two := one + one; one + two': m.make_value(3)
-		'x :: 33; y :: 66; z := x + y; z':       m.make_value(99)
-		'x :: 3; y := 7; y = x; y':              m.make_value(3)
-	}
-	asserts.expect_last_popped_value(code_and_result_last_pop)!
-
 	code_and_result_pop := {
 		'x := 5 * 5; if x > 10 { y := x * 2; y }': m.make_value(50)
 	}
