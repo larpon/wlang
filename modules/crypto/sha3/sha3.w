@@ -229,16 +229,6 @@ fn validate_xof(absorption_rate int, hash_size int) ! {
 	}
 }
 
-// slice returns `a[start..end]`, sharing the memory of `a`.
-// NOTE: W has no `[..]` slices
-fn slice(a []u8, start int, end int) []u8 {
-	view := []u8{}
-	view.data = &u8(a.data) + start
-	view.len = end - start
-	view.cap = end - start
-	return view
-}
-
 // write adds bytes to the sponge.
 //
 // This is the absorption phase of the computation.
@@ -250,7 +240,7 @@ pub fn (d &Digest) write(data []u8) ! {
 	}
 
 	// absorb the input into the sponge
-	bytes_remaining := slice(data, 0, data.len)
+	bytes_remaining := data.slice_view(0, data.len)
 
 	if d.input_buffer.len != 0 {
 		// see if we can accumulate rate bytes to be absorbed
@@ -270,10 +260,10 @@ pub fn (d &Digest) write(data []u8) ! {
 			for i in 0..empty_space {
 				d.input_buffer << bytes_remaining[i]
 			}
-			bytes_remaining = slice(bytes_remaining, empty_space, bytes_remaining.len)
+			bytes_remaining = bytes_remaining.slice_view(empty_space, bytes_remaining.len)
 
 			// absorb them
-			d.s.xor_bytes(slice(d.input_buffer, 0, d.rate), d.rate)
+			d.s.xor_bytes(d.input_buffer.slice_view(0, d.rate), d.rate)
 			d.s.kaccak_p_1600_24()
 
 			d.input_buffer.free()
@@ -283,9 +273,9 @@ pub fn (d &Digest) write(data []u8) ! {
 
 	// absorb the remaining bytes
 	for bytes_remaining.len >= d.rate {
-		d.s.xor_bytes(slice(bytes_remaining, 0, d.rate), d.rate)
+		d.s.xor_bytes(bytes_remaining.slice_view(0, d.rate), d.rate)
 		d.s.kaccak_p_1600_24()
-		bytes_remaining = slice(bytes_remaining, d.rate, bytes_remaining.len)
+		bytes_remaining = bytes_remaining.slice_view(d.rate, bytes_remaining.len)
 	}
 
 	if bytes_remaining.len > 0 {
@@ -320,7 +310,7 @@ fn (d &Digest) checksum_internal() ![]u8 {
 		d.input_buffer << u8(0x80)
 	}
 
-	d.s.xor_bytes(slice(d.input_buffer, 0, d.rate), d.rate)
+	d.s.xor_bytes(d.input_buffer.slice_view(0, d.rate), d.rate)
 	d.s.kaccak_p_1600_24()
 
 	// absorption is done.  on to squeezing.

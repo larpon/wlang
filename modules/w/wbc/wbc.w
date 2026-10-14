@@ -1621,10 +1621,7 @@ fn (r &Reader) read_bytes(n int) !WByteCode {
 	if r.pos + n > r.buf.len {
 		return error('read_bytes: EOF (need ${n} from ${r.pos}, have ${r.buf.len})'@error)
 	}
-	out :WByteCode: []u8{len: n, @allocator: r.allocator}
-	if n > 0 {
-		mem.memcpy(out.data, &u8(r.buf.data) + r.pos, isize(n))
-	}
+	out :WByteCode: r.buf.slice_clone(r.pos, r.pos + n, r.allocator)
 	r.pos += n
 	return out
 }

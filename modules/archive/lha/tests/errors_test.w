@@ -5,11 +5,8 @@ fn small_archive(al mem.Allocator) []u8 {
 	w := lha.new_memory_writer(u64(0), allocator: al) or { panic(err.msg()) }
 	w.add_string('a.txt', 'the quick brown fox') or { panic(err.msg()) }
 	total := w.finish() or { panic(err.msg()) }
-	out := []u8{len: int(total), @allocator: al}
 	src := w.bytes()
-	for i in 0..out.len {
-		out[i] = src[i]
-	}
+	out := src.slice_clone(0, int(total), al)
 	w.free()
 	return out
 }
@@ -73,11 +70,8 @@ fn test_invalid_data() {
 	w := lha.new_memory_writer(u64(0), allocator: al) or { panic(err.msg()) }
 	w.add_bytes('packed.bin', src) or { panic(err.msg()) }
 	total := w.finish() or { panic(err.msg()) }
-	a := []u8{len: int(total), @allocator: al}
 	view := w.bytes()
-	for i in 0..a.len {
-		a[i] = view[i]
-	}
+	a := view.slice_clone(0, int(total), al)
 	w.free()
 
 	a[a.len - 8] = a[a.len - 8] ^ u8(0xA5)
@@ -120,11 +114,8 @@ fn test_unsafe_paths() {
 	w := lha.new_memory_writer(u64(0), allocator: al) or { panic(err.msg()) }
 	w.add_string('../escape.txt', 'nope') or { panic(err.msg()) }
 	total := w.finish() or { panic(err.msg()) }
-	a := []u8{len: int(total), @allocator: al}
 	view := w.bytes()
-	for i in 0..a.len {
-		a[i] = view[i]
-	}
+	a := view.slice_clone(0, int(total), al)
 	w.free()
 
 	r := lha.new_bytes_reader(a, allocator: al) or { panic(err.msg()) }
@@ -182,11 +173,8 @@ fn test_long_name_needs_level2() {
 	w2 := lha.new_memory_writer(u64(0), allocator: al, header_level: 2) or { panic(err.msg()) }
 	w2.add_string(name, 'a level 2 header has room') or { panic(err.msg()) }
 	total := w2.finish() or { panic(err.msg()) }
-	a := []u8{len: int(total), @allocator: al}
 	view := w2.bytes()
-	for i in 0..a.len {
-		a[i] = view[i]
-	}
+	a := view.slice_clone(0, int(total), al)
 	w2.free()
 
 	r := lha.new_bytes_reader(a, allocator: al) or { panic(err.msg()) }

@@ -19,11 +19,8 @@ fn build(level int, m lha.Method, data []u8, al mem.Allocator) ![]u8 {
 	total :: w.finish()!
 	assert total > u64(0)
 	assert w.len() == 5
-	out := []u8{len: int(total), @allocator: al}
 	src :: w.bytes()
-	for i in 0..out.len {
-		out[i] = src[i]
-	}
+	out := src.slice_clone(0, int(total), al)
 	w.free()
 	return out
 }

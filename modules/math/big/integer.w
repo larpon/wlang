@@ -169,7 +169,7 @@ pub fn integer_from_bytes(oinput []u8, config IntegerConfig) Integer {
 		return zero_int
 	}
 	// NOTE: W has no `[..]` slices
-	input := slice_of(oinput, first_non_zero_index, oinput.len)
+	input := oinput.slice_view(first_non_zero_index, oinput.len)
 
 	carry_bits := 0
 	carry_value := u64(0)
@@ -848,10 +848,7 @@ pub fn (a Integer) right_shift(amount u32) Integer {
 	if digit_offset >= a.digits.len {
 		return zero_int
 	}
-	new_array := []u64{len: a.digits.len - digit_offset}
-	for index in 0..new_array.len {
-		new_array[index] = a.digits[index + digit_offset]
-	}
+	new_array := a.digits.slice_clone(digit_offset, a.digits.len)
 	if normalised_amount > 0 {
 		shift_digits_right(new_array, normalised_amount, new_array)
 	}
@@ -1285,14 +1282,4 @@ pub fn (x Integer) bit_len() int {
 		return 0
 	}
 	return x.digits.len * digit_bits - (bits.leading_zeros_64(x.digits[x.digits.len - 1]) - (64 - digit_bits))
-}
-
-// slice_of returns `a[start..end]`, sharing the memory of `a`.
-// NOTE: W has no `[..]` slices
-fn slice_of(a []$T, start int, end int) []$T {
-	view := []T{}
-	view.data = &u8(a.data) + start * a.elem_size
-	view.len = end - start
-	view.cap = end - start
-	return view
 }

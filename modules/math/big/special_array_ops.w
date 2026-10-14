@@ -108,15 +108,15 @@ fn karatsuba_multiply_digit_array(operand_a []u64, operand_b []u64, storage []u6
 	// thanks to the base cases we can pass zero-length arrays to the mult func
 	half := imax(operand_a.len, operand_b.len) / 2
 	// NOTE: W has no `[..]` slices, `slice_of` shares the memory like V's `unsafe { operand_a[0..half] }`
-	a_l := slice_of(operand_a, 0, half)
-	a_h := slice_of(operand_a, half, operand_a.len)
+	a_l := operand_a.slice_view(0, half)
+	a_h := operand_a.slice_view(half, operand_a.len)
 	b_l := []u64{}
 	b_h := []u64{}
 	if half <= operand_b.len {
-		b_l = slice_of(operand_b, 0, half)
-		b_h = slice_of(operand_b, half, operand_b.len)
+		b_l = operand_b.slice_view(0, half)
+		b_h = operand_b.slice_view(half, operand_b.len)
 	} else {
-		b_l = slice_of(operand_b, 0, operand_b.len)
+		b_l = operand_b.slice_view(0, operand_b.len)
 		// b_h = []u64{}
 	}
 	shrink_tail_zeros(a_l)
@@ -178,8 +178,8 @@ fn toom3_multiply_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
 	// Slices of a and b
 	// NOTE: W has no `[..]` slices, `slice_of` shares the memory like V's `unsafe { operand_a[..k] }`
 	a0 := Integer{
-		digits: slice_of(operand_a, 0, k)
-		signum: if all_zero(slice_of(operand_a, 0, k)) {
+		digits: operand_a.slice_view(0, k)
+		signum: if all_zero(operand_a.slice_view(0, k)) {
 			0
 		} else {
 			1
@@ -187,8 +187,8 @@ fn toom3_multiply_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
 	}
 	a0.shrink_tail_zeros()
 	a1 := Integer{
-		digits: slice_of(operand_a, k, k2)
-		signum: if all_zero(slice_of(operand_a, k, k2)) {
+		digits: operand_a.slice_view(k, k2)
+		signum: if all_zero(operand_a.slice_view(k, k2)) {
 			0
 		} else {
 			1
@@ -196,7 +196,7 @@ fn toom3_multiply_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
 	}
 	a1.shrink_tail_zeros()
 	a2 := Integer{
-		digits: slice_of(operand_a, k2, operand_a.len)
+		digits: operand_a.slice_view(k2, operand_a.len)
 		signum: 1
 	}
 
@@ -207,38 +207,38 @@ fn toom3_multiply_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
 
 	if operand_b.len < k {
 		b0 = Integer{
-			digits: slice_of(operand_b, 0, operand_b.len)
+			digits: operand_b.slice_view(0, operand_b.len)
 			signum: 1
 		}
 	} else if operand_b.len < k2 {
-		if !all_zero(slice_of(operand_b, 0, k)) {
+		if !all_zero(operand_b.slice_view(0, k)) {
 			b0 = Integer{
-				digits: slice_of(operand_b, 0, k).clone()
+				digits: operand_b.slice_clone(0, k)
 				signum: 1
 			}
 		}
 		b0.shrink_tail_zeros()
 		b1 = Integer{
-			digits: slice_of(operand_b, k, operand_b.len).clone()
+			digits: operand_b.slice_clone(k, operand_b.len)
 			signum: 1
 		}
 	} else {
-		if !all_zero(slice_of(operand_b, 0, k)) {
+		if !all_zero(operand_b.slice_view(0, k)) {
 			b0 = Integer{
-				digits: slice_of(operand_b, 0, k).clone()
+				digits: operand_b.slice_clone(0, k)
 				signum: 1
 			}
 		}
 		b0.shrink_tail_zeros()
-		if !all_zero(slice_of(operand_b, k, k2)) {
+		if !all_zero(operand_b.slice_view(k, k2)) {
 			b1 = Integer{
-				digits: slice_of(operand_b, k, k2).clone()
+				digits: operand_b.slice_clone(k, k2)
 				signum: 1
 			}
 		}
 		b1.shrink_tail_zeros()
 		b2 = Integer{
-			digits: slice_of(operand_b, k2, operand_b.len).clone()
+			digits: operand_b.slice_clone(k2, operand_b.len)
 			signum: 1
 		}
 	}

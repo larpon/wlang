@@ -41,15 +41,6 @@ fn sift_down(a []$T, start int, end int) {
 	}
 }
 
-// slice returns `a[start..end]`, sharing the memory of `a`.
-fn slice(a []$T, start int, end int) []$T {
-	view := []T{}
-	view.data = &u8(a.data) + start * a.elem_size
-	view.len = end - start
-	view.cap = end - start
-	return view
-}
-
 fn get_n_random_ints(seed_data []u32, n int) []int {
 	values := []int{cap: n}
 	rand.seed(seed_data)
@@ -489,12 +480,12 @@ fn test_shuffle_partial() ! {
 	b := a.clone()
 
 	rand.shuffle(a, start: 4)!
-	assert slice(a, 0, 4) == slice(b, 0, 4)
+	assert a.slice_view(0, 4) == b.slice_view(0, 4)
 
 	a = b.clone()
 	rand.shuffle(a, start: 3, end: 7)!
-	assert slice(a, 0, 3) == slice(b, 0, 3)
-	assert slice(a, 7, a.len) == slice(b, 7, b.len)
+	assert a.slice_view(0, 3) == b.slice_view(0, 3)
+	assert a.slice_view(7, a.len) == b.slice_view(7, b.len)
 }
 
 fn test_shuffle_clone() {

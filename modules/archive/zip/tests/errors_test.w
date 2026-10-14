@@ -70,10 +70,7 @@ fn bad_input(good []u8, al mem.Allocator) ! {
 
 	assert opens(good, al)
 
-	cut := []u8{len: good.len - 40, @allocator: al}
-	for i in 0..cut.len {
-		cut[i] = good[i]
-	}
+	cut := good.slice_clone(0, good.len - 40, al)
 	assert !opens(cut, al)
 	cut.free()
 }

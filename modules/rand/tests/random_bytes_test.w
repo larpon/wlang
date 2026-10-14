@@ -10,15 +10,6 @@ fn prefix(s string, n int) string {
 	return s.substr(0, if int(s.len) < n { int(s.len) } else { n })
 }
 
-// slice returns `a[start..end]`, sharing the memory of `a`.
-fn slice(a []u8, start int, end int) []u8 {
-	view := []u8{}
-	view.data = &u8(a.data) + start
-	view.len = end - start
-	view.cap = end - start
-	return view
-}
-
 fn test_rand_bytes() ! {
 	randoms := []string{}
 	for i in 0..100 {
@@ -75,13 +66,13 @@ fn test_rand_read() {
 			for i in 0..max {
 				a[i] = 0
 			}
-			assert hex.encode(slice(a, j, k)) == middle
+			assert hex.encode(a.slice_view(j, k)) == middle
 			for i in 0..10 {
-				rand.read(slice(a, j, k))
+				rand.read(a.slice_view(j, k))
 				// dump(a.hex())
-				assert hex.encode(slice(a, 0, j)) == start
-				assert hex.encode(slice(a, k, a.len)) == end
-				if hex.encode(slice(a, j, k)) != middle {
+				assert hex.encode(a.slice_view(0, j)) == start
+				assert hex.encode(a.slice_view(k, a.len)) == end
+				if hex.encode(a.slice_view(j, k)) != middle {
 					differences++
 				}
 			}
@@ -105,13 +96,13 @@ fn test_prng_rand_read() {
 			for i in 0..max {
 				a[i] = 0
 			}
-			assert hex.encode(slice(a, j, k)) == middle
+			assert hex.encode(a.slice_view(j, k)) == middle
 			for i in 0..10 {
-				rng.read(slice(a, j, k))
+				rng.read(a.slice_view(j, k))
 				// dump(a.hex())
-				assert hex.encode(slice(a, 0, j)) == start
-				assert hex.encode(slice(a, k, a.len)) == end
-				if hex.encode(slice(a, j, k)) != middle {
+				assert hex.encode(a.slice_view(0, j)) == start
+				assert hex.encode(a.slice_view(k, a.len)) == end
+				if hex.encode(a.slice_view(j, k)) != middle {
 					differences++
 				}
 			}

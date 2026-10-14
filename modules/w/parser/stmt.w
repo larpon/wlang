@@ -17,10 +17,7 @@ pub fn (p &Parser) stmt() ast.StmtId {
 	if keep || p.state.prelude.len == mark {
 		return stmt_id
 	}
-	body := []ast.StmtId{cap: p.state.prelude.len - mark + 1, @allocator: p.allocator}
-	for i in mark..p.state.prelude.len {
-		body << p.state.prelude[i]
-	}
+	body := p.state.prelude.slice_clone(mark, p.state.prelude.len, p.allocator)
 	for p.state.prelude.len > mark {
 		p.state.prelude.delete(p.state.prelude.len - 1)
 	}
@@ -921,10 +918,7 @@ pub fn (p &Parser) for_stmt() ast.StmtId {
 	p.state.keep_prelude = true
 	init := p.stmt()
 	// `for select { ... } { ... }`
-	prelude := []ast.StmtId{@allocator: p.allocator}
-	for i in prelude_mark..p.state.prelude.len {
-		prelude << p.state.prelude[i]
-	}
+	prelude := p.state.prelude.slice_clone(prelude_mark, p.state.prelude.len, p.allocator)
 	for p.state.prelude.len > prelude_mark {
 		p.state.prelude.delete(p.state.prelude.len - 1)
 	}
