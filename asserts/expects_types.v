@@ -66,6 +66,8 @@ pub fn expect_types(tests map[string][]TypeCheck) ! {
 
 		wtrace := w.make_trace(.compile_time, 1)
 		mut facts := Facts.new()
+		env := w.BuildEnv{}
+		facts.env = &env
 		input_id := facts.register_input(input)
 		input_u8 := input.to(.buffer_u8)!
 

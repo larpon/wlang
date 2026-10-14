@@ -41,6 +41,8 @@ fn compile_w_source(src string) !CompileResult {
 	}
 	wtrace := w.make_trace(.compile_time, 1)
 	mut facts := Facts.new()
+	env := w.BuildEnv{}
+	facts.env = &env
 	mut acat := cat.make(facts: facts, wtrace: wtrace)
 	defer { unsafe { acat.free() } }
 	input_id := facts.register_input(input)

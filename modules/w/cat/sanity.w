@@ -14,7 +14,7 @@ struct ForeignLibUse {
 }
 
 fn (c &Cat) sanity_check_c_ffi_flags(code_ast &ast.Ast) {
-	if c.runtime_backend != .c {
+	if c.env.backend != .c {
 		return
 	}
 	used := []ForeignLibUse{@allocator: c.allocator}

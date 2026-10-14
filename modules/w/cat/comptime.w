@@ -127,27 +127,27 @@ fn (c &Cat) comptime_const_expr_at(code_ast &ast.Ast, e ast.Expr) ?ast.Expr {
 	ns := e.data.ct_const.namespace
 	name := e.data.ct_const.value
 	if ns == c_ct_ns_os {
-		if w.c_target_os_define in c.facts.defines {
-			return ct_bool_lit(e.pos, name == c.facts.defines[w.c_target_os_define])
+		if target_os := c.env.define(w.c_target_os_define) {
+			return ct_bool_lit(e.pos, name == target_os)
 		}
 		return ct_bool_lit(e.pos, name == c_ct_host_os)
 	}
 	if ns == c_ct_ns_arch {
-		if c.facts.target_os() == w.c_os_wasm32_emcc {
+		if c.env.target_os() == w.c_os_wasm32_emcc {
 			return ct_bool_lit(e.pos, name == 'wasm32')
 		}
-		if w.c_target_arch_define in c.facts.defines {
-			return ct_bool_lit(e.pos, name == c.facts.defines[w.c_target_arch_define])
+		if target_arch := c.env.define(w.c_target_arch_define) {
+			return ct_bool_lit(e.pos, name == target_arch)
 		}
 		return ct_bool_lit(e.pos, name == c_ct_host_arch)
 	}
 	if ns == c_ct_ns_backend {
-		is_true := if c.runtime_backend == .vm { name == 'vm' } else { name == 'c' }
+		is_true := if c.env.backend == .vm { name == 'vm' } else { name == 'c' }
 		return ct_bool_lit(e.pos, is_true)
 	}
 	if ns == c_ct_ns_build {
 		if name == 'prod' {
-			return ct_bool_lit(e.pos, c.prod)
+			return ct_bool_lit(e.pos, c.env.prod)
 		}
 		code_ast.errors << w.make_error(.cat, 'unknown `@build` constant "${name}"', pos: e.pos)
 		return none
@@ -189,7 +189,7 @@ fn (c &Cat) comptime_code_const(code_ast &ast.Ast, e ast.Expr, name string) ?ast
 
 // comptime_define_const returns the literal of a `@d.<name>` define, typed by its text.
 fn (c &Cat) comptime_define_const(e ast.Expr, name string) ?ast.Expr {
-	val := c.facts.defines[name] or {
+	val := c.env.define(name) or {
 		// TODO: make this not rely on ErrorExpr...
 		return ast.Expr{
 			kind: .error_expr
@@ -696,7 +696,7 @@ fn (c &Cat) comptime_if_eval_condition(code_ast &ast.Ast, cond ast.ExprId, scope
 	if cond_expr.kind == .ident {
 		if !c.facts.find_object(cond_expr.data.ident.value, scope_id).found() {
 			ident := cond_expr.data.ident.value
-			if ident in c.facts.defines {
+			if c.env.has_define(ident) {
 				// Give a nice error for `$if <ident> { ... }` compiled with `-d <ident>`
 				code_ast.errors << w.make_error(.cat, '`\$if ${ident} { ... }` is not allowed for `-d ${ident}` defines. Use `\$if @d.${ident} { ... }` instead',
 					pos: cond_expr.pos

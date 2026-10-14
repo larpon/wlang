@@ -364,7 +364,7 @@ fn (mut c Cat) comptime_import_cached(cached PreParsedFile, alias string, module
 	facts.copy_inputs_from(c.facts)
 	facts.modules = c.facts.modules.clone() // TODO: this is messy...
 	facts.ast_stats = c.facts.ast_stats.clone()
-	facts.defines = c.facts.defines.clone() // TODO: this is messy...
+	facts.env = c.facts.env
 
 	// TODO: this is also messy... we should unite with `comptime_import` at some point to avoid all this duplicated functionality...
 	c.transfer_scopes(mut facts)
@@ -512,7 +512,7 @@ fn (mut c Cat) lex_parse_and_merge(mut code_ast ast.AST, input w.Input, opts Lex
 	facts.copy_inputs_from(c.facts) // so registered `input` is included in fresh facts
 	if opts.copy_facts {
 		facts.modules = c.facts.modules.clone()
-		facts.defines = c.facts.defines.clone()
+		facts.env = c.facts.env
 		facts.all_imports = c.facts.modules.keys()
 		for scope_id, scope in c.facts.scopes {
 			facts.scopes[scope_id] = scope
@@ -826,7 +826,7 @@ fn (mut c Cat) comptime_import_module(mut code_ast ast.AST, stmt ast.CompTimeStm
 	facts.copy_inputs_from(c.facts)
 	facts.modules = c.facts.modules.clone() // TODO: this is messy...
 	facts.ast_stats = c.facts.ast_stats.clone()
-	facts.defines = c.facts.defines.clone() // TODO: this is messy...
+	facts.env = c.facts.env
 
 	// TODO: this is also messy... we should unite with `comptime_import_cached` at some point to avoid all this duplicated functionality...
 	c.transfer_scopes(mut facts)
@@ -1188,7 +1188,7 @@ fn (mut c Cat) comptime_const_expr_at(mut code_ast ast.AST, e ast.CompTimeConstE
 	lit := match e.namespace {
 		'os' {
 			mut is_true := false
-			if target_os := facts.defines[w.c_target_os_define] {
+			if target_os := c.env.define(w.c_target_os_define) {
 				is_true = e.ident == target_os
 			} else {
 				$if linux {
@@ -1215,9 +1215,9 @@ fn (mut c Cat) comptime_const_expr_at(mut code_ast ast.AST, e ast.CompTimeConstE
 		}
 		'arch' {
 			mut is_true := false
-			if facts.target_os() == w.c_os_wasm32_emcc {
+			if c.env.target_os() == w.c_os_wasm32_emcc {
 				is_true = e.ident == 'wasm32'
-			} else if target_arch := facts.defines[w.c_target_arch_define] {
+			} else if target_arch := c.env.define(w.c_target_arch_define) {
 				is_true = e.ident == target_arch
 			} else {
 				$if amd64 {
@@ -1240,7 +1240,7 @@ fn (mut c Cat) comptime_const_expr_at(mut code_ast ast.AST, e ast.CompTimeConstE
 			})
 		}
 		'backend' {
-			is_true := match c.runtime_backend {
+			is_true := match c.env.backend {
 				.vm { e.ident == 'vm' }
 				.c { e.ident == 'c' }
 			}
@@ -1256,7 +1256,7 @@ fn (mut c Cat) comptime_const_expr_at(mut code_ast ast.AST, e ast.CompTimeConstE
 					ast.Expr(ast.BasicLitExpr{
 						pos:   e.pos
 						kind:  .bool
-						value: if c.prod { 'true' } else { 'false' }
+						value: if c.env.prod { 'true' } else { 'false' }
 					})
 				}
 				else {
@@ -1308,7 +1308,7 @@ fn (mut c Cat) comptime_const_expr_at(mut code_ast ast.AST, e ast.CompTimeConstE
 			}
 		}
 		'd' {
-			if val := facts.defines[e.ident] {
+			if val := c.env.define(e.ident) {
 				if val == 'true' || val == 'false' {
 					ast.Expr(ast.BasicLitExpr{
 						pos:   e.pos
@@ -1544,7 +1544,7 @@ fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId)
 	if cond_expr is ast.IdentExpr {
 		obj, _ := c.facts.find_object(cond_expr.value, ScopeKey.from_id(code_ast.scope_id))
 		if obj == none {
-			if cond_expr.value in c.facts.defines {
+			if c.env.has_define(cond_expr.value) {
 				// Give a nice error for `$if <ident> { ... }` compiled with `-d <ident>`
 				code_ast.errors << w.make_error(.cat, '`\$if ${cond_expr.value} { ... }` is not allowed for `-d ${cond_expr.value}` defines. Use `\$if @d.${cond_expr.value} { ... }` instead',
 					pos: cond_expr.pos

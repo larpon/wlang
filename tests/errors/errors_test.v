@@ -112,6 +112,8 @@ fn run_cat(file string) ![]w.WError {
 	wtrace := w.make_trace(.run_time, 1)
 	mut facts := Facts.new()
 	defer { unsafe { facts.free() } }
+	env := w.BuildEnv{}
+	facts.env = &env
 	mut acat := cat.make(facts: facts, wtrace: wtrace)
 	defer { unsafe { acat.free() } }
 

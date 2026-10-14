@@ -9,6 +9,8 @@ import w.vm
 fn finalized_program(path string) !(ast.AST, &Facts) {
 	wtrace := w.make_trace(.compile_time, 1)
 	mut facts := Facts.new()
+	env := w.BuildEnv{}
+	facts.env = &env
 	mut acat := cat.make(facts: facts, wtrace: wtrace)
 	input := w.Input{
 		source: path

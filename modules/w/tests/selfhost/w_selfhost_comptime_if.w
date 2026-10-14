@@ -1,4 +1,5 @@
 $import mem
+$import w
 $import w.ast
 $import w.bytecode
 $import w.cat
@@ -28,6 +29,8 @@ fn run_src_in(src string, defines []string, al mem.Allocator) string {
 	code_ast := ast.new_ast(al)
 	ts := types.new_types(al)
 	fs := facts.new_facts(ts, al)
+	env := w.BuildEnv{}
+	fs.env = &env
 	ct := cat.make(
 		types_reg: ts
 		facts:     fs
@@ -43,9 +46,9 @@ fn run_src_in(src string, defines []string, al mem.Allocator) string {
 	for _, d in defines {
 		eq := d.index_u8(`=`)
 		if eq > 0 {
-			fs.defines[d.substr(0, eq, al)] = d.substr(eq + 1, int(d.len), al)
+			env.defines[d.substr(0, eq, al)] = d.substr(eq + 1, int(d.len), al)
 		} else {
-			fs.defines[d] = 'true'
+			env.defines[d] = 'true'
 		}
 	}
 

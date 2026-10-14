@@ -13,6 +13,8 @@ pub const c_main_fn_scope = 'global.main'
 pub const c_main_fn_scope_id = 'global.main.main'
 pub const c_ignore_ident = '_'
 pub const c_arguments_fn_ident = 'arguments' // builtin fn returning the program's CLI args
+pub const c_program_args_define = '__w_args' // `-d` key containing the program's CLI args (`\n` separated)
+pub const c_program_args_fn_ident = '__program_args' // builtin fn the CAT sets to return the `__w_args` value
 pub const c_target_os_define = '__w_os' // `-d` key containing value of `-os <target>`
 pub const c_target_arch_define = '__w_arch' // `-d` key containing value of `-arch <target>`
 pub const c_backtrace_define = '__w_backtrace' // `-d` key set by `-backtrace`
@@ -569,6 +571,29 @@ pub enum FFILibType {
 pub enum Backend {
 	vm // software bytecode VM (default)
 	c  // C99 transpiler (cgen)
+}
+
+pub struct BuildEnv {
+pub mut:
+	backend Backend
+	prod    bool
+	defines map[string]string // `-d flag_name` / `-d flag_name=value` compile-time defines
+}
+
+pub fn (e &BuildEnv) define(name string) ?string {
+	return e.defines[name] or { return none }
+}
+
+pub fn (e &BuildEnv) has_define(name string) bool {
+	return name in e.defines
+}
+
+pub fn (e &BuildEnv) target_os() string {
+	return e.defines[c_target_os_define] or { '' }
+}
+
+pub fn (e &BuildEnv) target_arch() string {
+	return e.defines[c_target_arch_define] or { '' }
 }
 
 pub type InputId = u16

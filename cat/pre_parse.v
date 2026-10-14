@@ -67,6 +67,7 @@ pub fn (mut c Cat) pre_parse(tokens []token.Token, config PreParseConfig) ! {
 
 	if config.include_builtin {
 		c.include_builtin()!
+		c.set_program_args()
 	}
 
 	$if !no_parallel ? {

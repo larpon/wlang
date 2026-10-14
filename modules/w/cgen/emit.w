@@ -466,7 +466,8 @@ fn (g &Gen) emit_fn(fe ast.Expr) {
 	g.protos.writeln('${sig};')
 
 	// Use `argc`/`argv` if no `@d.__w_args` is defined
-	if key == '${w.c_global_ident}.${w.c_arguments_fn_ident}' && f.params.len == 1 && '__w_args' !in g.facts.defines {
+	if key == '${w.c_global_ident}.${w.c_arguments_fn_ident}' && f.params.len == 1
+		&& !g.facts.env.has_define(w.c_program_args_define) {
 		g.emit_runtime_arguments(sig, mangle(c_prefix_var, f.params[0].ident, al))
 		return
 	}

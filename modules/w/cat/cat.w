@@ -49,9 +49,7 @@ pub struct FinalizeConfig {
 @[params]
 pub struct CatConfig {
 	wtrace                w.Trace
-	runtime_backend       w.Backend
 	comptime_backend      w.Backend
-	prod                  bool // `-prod` build: `assert` statements are removed
 	comptime_cc           string
 	comptime_exec_results &ComptimeExecResults = nil // `comptime_exec` results
 	types_reg             &types.Types
@@ -99,7 +97,7 @@ pub struct Cat {
 	infer                      infer.Infer // the host embeds `Infer`
 	wtrace                     w.Trace
 	layout                     target.DataLayout
-	runtime_backend            w.Backend
+	env                        &w.BuildEnv // shared with `facts`
 	comptime_backend           w.Backend
 	user_op_idents             #[string]#[string]bool // key: receiver type ident -> operator lexeme -> user operator method defined
 	user_str_idents            #[string]bool // receiver type idents that declare their own `str()`
@@ -146,7 +144,6 @@ pub struct Cat {
 	const_errors               []w.WError
 	dep_locals                 #[string]bool // key: fn param/local ident -> ignored as top-level dep (reference tracking)
 	// the port's own state: the host reaches these through `Facts` and the `code` module
-	prod                       bool // `-prod` build: `assert` statements are removed
 	comptime_cc                string
 	comptime_exec_results      &ComptimeExecResults
 	program_ast                &ast.Ast = nil // current program AST being finalized (for defaults/copy fallbacks)
@@ -160,12 +157,12 @@ pub struct Cat {
 pub fn make(config CatConfig) Cat {
 	assert config.types_reg != nil
 	assert config.facts != nil
+	assert config.facts.env != nil, '`facts.env` must be set before the CAT is made'
 	c := Cat{
 		wtrace:                     config.wtrace
 		layout:                     target.for_target(config.facts.target_os(), config.facts.target_arch())
-		runtime_backend:            config.runtime_backend
+		env:                        config.facts.env
 		comptime_backend:           config.comptime_backend
-		prod:                       config.prod
 		comptime_cc:                config.comptime_cc
 		comptime_exec_results:      config.comptime_exec_results
 		types_reg:                  config.types_reg
@@ -324,7 +321,7 @@ pub fn (c &Cat) finalize(code_ast &ast.Ast, config FinalizeConfig) {
 			eprintln('${c.wtrace.indent('*')} cat finalize took ${sw_total.elapsed().debug().all_after('ion: ')} (${code_ast.kind} "${code_ast.scope_id}")')
 		}
 	}
-	if c.prod {
+	if c.env.prod {
 		c.remove_asserts(code_ast)
 	}
 
@@ -1561,9 +1558,6 @@ fn (c &Cat) comptime_import_module(code_ast &ast.Ast, alias_name string, path st
 	for k, st in c.facts.ast_stats {
 		mf.ast_stats[k] = st
 	}
-	for k, v in c.facts.defines {
-		mf.defines[k] = v
-	}
 	c.transfer_scopes(mf)
 	mf.module_key(module_key)
 	if is_builtin {
@@ -1788,6 +1782,7 @@ fn (c &Cat) lex_parse_and_merge(code_ast &ast.Ast, input w.Input, opts LexParseM
 
 $load './access_resolve.w'
 $load './pre_parse.w'
+$load './program_args.w'
 $load './ast_build.w'
 $load './checker.w'
 $load './option_result.w'

@@ -81,14 +81,23 @@ pub fn compile(config Config) !(Closure, &Facts, &vm.Memory) {
 	}
 	wtrace := w.make_trace(.compile_time, 1)
 	mut facts := Facts.new()
-	facts.defines = config.defines.clone()
+	mut env := w.BuildEnv{
+		backend: .vm
+		prod:    config.prod
+		defines: config.defines.clone()
+	}
+	facts.env = &env
+	defer {
+		// `env` dies with this frame
+		facts.env = unsafe { nil }
+		unsafe { env.defines.free() }
+	}
 	$if !gcboehm ? {
 		// TODO: Part of the ongoing process to get out of GC hell...
 	}
 	mut acat := cat.make(
 		facts:            facts
 		wtrace:           wtrace
-		prod:             config.prod
 		comptime_backend: config.comptime_backend or { w.Backend.vm }
 		comptime_cc:      config.cc
 	)
@@ -220,13 +229,17 @@ fn transpile_c_pass(config Config, exec_results &cat.ComptimeExecResults) !cgen.
 	wtrace := w.make_trace(.compile_time, 1)
 	mut facts := Facts.new()
 	defer { unsafe { facts.free() } }
-	facts.defines = config.defines.clone()
+	mut env := w.BuildEnv{
+		backend: .c
+		prod:    config.prod
+		defines: config.defines.clone()
+	}
+	facts.env = &env
+	defer { unsafe { env.defines.free() } }
 
 	mut acat := cat.make(
 		facts:                 facts
 		wtrace:                wtrace
-		runtime_backend:       .c
-		prod:                  config.prod
 		comptime_backend:      config.comptime_backend or { w.Backend.c }
 		comptime_cc:           config.cc
 		comptime_exec_results: exec_results

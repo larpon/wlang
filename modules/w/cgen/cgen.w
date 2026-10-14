@@ -227,7 +227,7 @@ fn (g &Gen) run() CResult {
 		g.prologue.writeln('#include <sys/stat.h>') // stat/lstat prototypes
 		g.prologue.writeln('#include <errno.h>') // errno / __errno_location prototype
 	}
-	if w.c_backtrace_define in g.facts.defines {
+	if g.facts.env.has_define(w.c_backtrace_define) {
 		g.prologue.writeln(c_print_backtrace_c)
 	}
 	for _, mod in g.facts.modules {
@@ -528,7 +528,7 @@ fn (g &Gen) run() CResult {
 		source:    out.clone(al)
 		cflags:    cflags
 		ldflags:   ldflags
-		backtrace: w.c_backtrace_define in g.facts.defines
+		backtrace: g.facts.env.has_define(w.c_backtrace_define)
 	}
 }
 

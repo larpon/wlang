@@ -102,12 +102,19 @@ pub fn compile(config Config) !CompileRetRes {
 	code_ast := ast.new_ast(al)
 	ts := types.new_types(al)
 	f := facts.new_facts(ts, al)
-	for k, v in config.defines {
-		f.defines[k] = v
+	env := w.BuildEnv{
+		backend: .vm
+		prod:    config.prod
+		defines: config.defines.clone(al)
+	}
+	f.env = &env
+	defer {
+		// `env` dies with this frame
+		f.env = nil
+		env.defines.free()
 	}
 	acat := cat.make(
 		wtrace:           wtrace
-		prod:             config.prod
 		comptime_backend: if config.has_comptime_backend { config.comptime_backend } else { w.Backend.vm }
 		comptime_cc:      config.cc
 		types_reg:        ts
@@ -248,13 +255,17 @@ fn transpile_c_pass(config Config, exec_results &cat.ComptimeExecResults) !cgen.
 	code_ast := ast.new_ast(al)
 	ts := types.new_types(al)
 	f := facts.new_facts(ts, al)
-	for k, v in config.defines {
-		f.defines[k] = v
+	env := w.BuildEnv{
+		backend: .c
+		prod:    config.prod
+		defines: config.defines.clone(al)
+	}
+	f.env = &env
+	defer {
+		env.defines.free()
 	}
 	acat := cat.make(
 		wtrace:                wtrace
-		runtime_backend:       .c
-		prod:                  config.prod
 		comptime_backend:      if config.has_comptime_backend { config.comptime_backend } else { w.Backend.c }
 		comptime_cc:           config.cc
 		comptime_exec_results: exec_results

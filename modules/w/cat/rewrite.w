@@ -1502,7 +1502,7 @@ fn (c &Cat) array_elem_layout(elem_tid types.TypeId) int {
 // is_c_sized_type returns `true` if a C compiler sizes `tid` better than the port can: a
 // `@[foreign]` C type mirror, whose real size only its header knows.
 fn (c &Cat) is_c_sized_type(tid_in types.TypeId) bool {
-	if c.runtime_backend != .c || c.rewrite_state.is_comptime_compile || c.types_reg.is_ref(tid_in) {
+	if c.env.backend != .c || c.rewrite_state.is_comptime_compile || c.types_reg.is_ref(tid_in) {
 		return false
 	}
 	tid := c.c_concrete_type(tid_in)
@@ -2139,7 +2139,7 @@ fn (c &Cat) try_rewrite_heap_decl(code_ast &ast.Ast, new_body []ast.StmtId, stmt
 		right := code_ast.expr(expr.data.prefix.right)
 		if right.kind == .struct_init {
 			// The C backend heap allocate `&T{...}` via `context` unless it is a (VM) comptime compile (... and VM needs `__heap_alloc` desugar *sigh*)
-			if c.runtime_backend == .c && !c.rewrite_state.is_comptime_compile
+			if c.env.backend == .c && !c.rewrite_state.is_comptime_compile
 				&& !w.is_primitive_type_ident(right.data.struct_ini.value) {
 				new_body << stmt_id
 				return
@@ -2185,7 +2185,7 @@ fn (c &Cat) try_rewrite_heap_assign(code_ast &ast.Ast, new_body []ast.StmtId, st
 		return
 	}
 	// The C backend heap allocate `&T{...}` via `context` allocator unless a comptime compile (VM needs the `__heap_alloc` desugar)
-	if c.runtime_backend == .c && !c.rewrite_state.is_comptime_compile
+	if c.env.backend == .c && !c.rewrite_state.is_comptime_compile
 		&& !w.is_primitive_type_ident(init.data.struct_ini.value) {
 		new_body << stmt_id
 		return
@@ -2407,7 +2407,7 @@ fn (c &Cat) try_rewrite_heap_return(code_ast &ast.Ast, new_body []ast.StmtId, st
 		return
 	}
 	// The C backend heap allocate `&T{...}` via `context` allocator unless a comptime compile (VM needs the `__heap_alloc` desugar)
-	if c.runtime_backend == .c && !c.rewrite_state.is_comptime_compile
+	if c.env.backend == .c && !c.rewrite_state.is_comptime_compile
 		&& !w.is_primitive_type_ident(init.data.struct_ini.value) {
 		new_body << stmt_id
 		return
@@ -3494,7 +3494,7 @@ fn (c &Cat) rewrite_nested_heap_init(code_ast &ast.Ast, expr_id ast.ExprId, expr
 	type_ident := init.data.struct_ini.value
 	c.facts.stats.desugar.heap_init_expr--
 	// The C backend allocates `&Type{...}` as-is but VM needs `__heap_alloc` desugar :(
-	if c.runtime_backend == .c && !c.rewrite_state.is_comptime_compile && !w.is_primitive_type_ident(type_ident) {
+	if c.env.backend == .c && !c.rewrite_state.is_comptime_compile && !w.is_primitive_type_ident(type_ident) {
 		return
 	}
 	pos := expr.pos

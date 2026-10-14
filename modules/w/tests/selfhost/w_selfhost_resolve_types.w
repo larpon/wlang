@@ -1,4 +1,5 @@
 $import mem
+$import w
 $import w.ast
 $import w.cat
 $import w.facts
@@ -18,6 +19,8 @@ r := a == b'
 	code_ast := ast.new_ast(al)
 	ts := types.new_types(al)
 	fs := facts.new_facts(ts, al)
+	env := w.BuildEnv{}
+	fs.env = &env
 	ct := cat.make(types_reg: ts, facts: fs, allocator: al)
 	ct.pre_parse(include_builtin: true) or { panic(err.msg()) }
 	pr := parser.make(tokens: toks, code_ast: code_ast, types_reg: ts, facts: fs, allocator: al)

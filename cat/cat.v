@@ -40,9 +40,7 @@ pub struct CatConfig {
 pub:
 	wtrace                w.Trace
 	facts                 &Facts
-	runtime_backend       w.Backend
 	comptime_backend      w.Backend
-	prod                  bool
 	comptime_cc           string
 	comptime_exec_results &ComptimeExecResults = unsafe { nil } // `comptime_exec` results
 }
@@ -72,9 +70,8 @@ mut:
 	checker                   Checker
 	eval                      ComptimeEval
 	layout                    target.DataLayout
-	runtime_backend           w.Backend
+	env                       &w.BuildEnv // shared with `facts`
 	comptime_backend          w.Backend
-	prod                      bool
 	comptime_cc               string
 	comptime_exec_results     &ComptimeExecResults = unsafe { nil }
 	reachable                 map[string]bool            // key: decl `<scope_id>.<ident>` -> reachable from a root (reference tracking)
@@ -179,6 +176,7 @@ fn (mut c Cat) merge_and_restore_key(src &Facts) ! {
 }
 
 pub fn make(config CatConfig) Cat {
+	assert config.facts.env != unsafe { nil }, '`facts.env` must be set before the CAT is made'
 	comptime_backend := config.comptime_backend
 	return Cat{
 		Infer:                 Infer{
@@ -186,9 +184,8 @@ pub fn make(config CatConfig) Cat {
 		}
 		wtrace:                config.wtrace
 		layout:                target.for_target(config.facts.target_os(), config.facts.target_arch())
-		runtime_backend:       config.runtime_backend
+		env:                   config.facts.env
 		comptime_backend:      comptime_backend
-		prod:                  config.prod
 		comptime_cc:           config.comptime_cc
 		comptime_exec_results: config.comptime_exec_results
 	}
@@ -274,7 +271,7 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		defer(fn) { eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')} (${code_ast.type} "${code_ast.scope_id}")') }
 	}
 
-	if c.prod {
+	if c.env.prod {
 		c.remove_asserts(mut code_ast)
 	}
 

@@ -19,18 +19,12 @@ pub fn (f &Facts) builtin_type_of(ident string) ?types.TypeId {
 
 // target_os returns the `-os` target OS, or `''`.
 pub fn (f &Facts) target_os() string {
-	if w.c_target_os_define in f.defines {
-		return f.defines[w.c_target_os_define]
-	}
-	return ''
+	return f.env.target_os()
 }
 
 // target_arch returns the `-arch` target architecture, or `''`.
 pub fn (f &Facts) target_arch() string {
-	if w.c_target_arch_define in f.defines {
-		return f.defines[w.c_target_arch_define]
-	}
-	return ''
+	return f.env.target_arch()
 }
 
 // data_layout returns the target data layout, including the layout of the builtin `array`/`map` types.
@@ -121,7 +115,7 @@ pub struct Facts {
 	scopes           []Scope
 	// NOTE: port: the host keys its scopes by `map[string]&Scope`, the port indexes the pool
 	scope_pos        #[string]int // scope name -> position in `scopes` + 1
-	defines          #[string]string // `-d flag_name` / `-d flag_name=value` compile-time defines
+	env              &w.BuildEnv = nil // build configuration, valid while the compile that set it runs
 	scope_ids        []string // interned scope paths, each owned by the pool (see `intern`)
 	scope_id_pos     #[string]int // interned scope path -> position in `scope_ids` + 1
 	key              []string // current scope segment stack
@@ -159,7 +153,6 @@ pub fn new_facts(types_reg &types.Types, allocator mem.Allocator) &Facts {
 		comptime_asts:    []&ast.Ast{@allocator: allocator}
 		scopes:           []Scope{cap: 32, @allocator: allocator}
 		scope_pos:        #[string]int{@allocator: allocator}
-		defines:          #[string]string{@allocator: allocator}
 		scope_ids:        []string{cap: 32, @allocator: allocator}
 		scope_id_pos:     #[string]int{@allocator: allocator}
 		key:              []string{cap: 8, @allocator: allocator}
@@ -219,6 +212,7 @@ pub fn new_module_facts(owner &Facts) &Facts {
 	f.scope_ids.clear()
 	f.scope_id_pos.clear()
 	f.owner = owner.root()
+	f.env = owner.env
 	f.key_id = f.intern(w.c_main_fn_scope.clone(f.allocator))
 	return f
 }
@@ -382,7 +376,6 @@ pub fn (f &Facts) free() {
 	}
 	f.c_flags.free()
 	f.inputs.free()
-	f.defines.free()
 	f.ast_stats.free()
 	f.foreign_layouts.free()
 	f.access_table.free_tables()

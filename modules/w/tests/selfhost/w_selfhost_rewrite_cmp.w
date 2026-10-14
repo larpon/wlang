@@ -1,4 +1,5 @@
 $import mem
+$import w
 $import w.ast
 $import w.cat
 $import w.facts
@@ -25,6 +26,8 @@ if q { } else if Uo{x: 5} == Uo{x: 6} { }'
 	fs := facts.new_facts(ts, al)
 	pr := parser.make(tokens: toks, code_ast: code_ast, types_reg: ts, facts: fs, allocator: al)
 	pr.parse()
+	env := w.BuildEnv{}
+	fs.env = &env
 	ct := cat.make(types_reg: ts, facts: fs, allocator: al)
 
 	ct.resolve_types(code_ast)

@@ -15,11 +15,14 @@ fn run_sanity(src string, al mem.Allocator) []w.WError {
 	fs := facts.new_facts(ts, al)
 	pr := parser.make(tokens: toks, code_ast: code_ast, types_reg: ts, facts: fs, allocator: al)
 	pr.parse()
+	env := w.BuildEnv{
+		backend: .c
+	}
+	fs.env = &env
 	ct := cat.make(
-		runtime_backend: .c
-		types_reg:       ts
-		facts:           fs
-		allocator:       al
+		types_reg: ts
+		facts:     fs
+		allocator: al
 	)
 
 	ct.finalize(code_ast, stages: int(cat.FinalizeStage.comptime) | int(cat.FinalizeStage.sanity_checks))

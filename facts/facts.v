@@ -19,12 +19,12 @@ pub fn (f &Facts) builtin_type_of(ident string) ?types.Type {
 
 // target_os returns the `-os` target OS, or `''`.
 pub fn (f &Facts) target_os() string {
-	return f.defines[w.c_target_os_define] or { '' }
+	return f.env.target_os()
 }
 
 // target_arch returns the `-arch` target architecture, or `''`.
 pub fn (f &Facts) target_arch() string {
-	return f.defines[w.c_target_arch_define] or { '' }
+	return f.env.target_arch()
 }
 
 // data_layout returns the target data layout, including the layout of the builtin `array`/`map` types.
@@ -90,7 +90,7 @@ pub mut:
 	all_imports     []string // TODO: seems like facts.modules is starting to be more reliable source of truth? Remove this ...
 	scopes          map[string]&Scope
 	modules         map[string]ast.AST
-	defines         map[string]string         // `-d flag_name` / `-d flag_name=value` compile-time defines
+	env             &w.BuildEnv = unsafe { nil } // build configuration, valid while the compile that set it runs
 	c_flags         []CFlag                   // flags passed to the C backend
 	foreign_layouts map[string]target.CLayout // Layout declared by `@[foreign: <lib>; size: <bytes>]`, key: `<scope_id>.<ident>`
 
@@ -526,7 +526,6 @@ pub fn (mut f Facts) free() {
 			m.free()
 		}
 		f.modules.free()
-		f.defines.free()
 		f.access_table.free_tables()
 		f.inputs.free()
 		free(f)
@@ -553,7 +552,6 @@ pub fn (mut f Facts) free_after_merge(dst &Facts) {
 		f.c_flags.free()
 		f.foreign_layouts.free()
 		f.access_table.free_tables()
-		f.defines.free()
 		f.inputs.free()
 		free(f)
 	}

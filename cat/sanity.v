@@ -10,7 +10,7 @@ $if time_cat ? || time_all ? {
 }
 
 fn (mut c Cat) sanity_check_c_ffi_flags(mut code_ast ast.AST) {
-	if c.runtime_backend != .c {
+	if c.env.backend != .c {
 		return
 	}
 	mut flagged := map[string]bool{}

@@ -571,7 +571,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 					struct_ident := right.type_ident
 					if kv := right.at_allocator_field(code_ast) {
 						// leftover `@allocator:` desugar did not touch
-						if c.runtime_backend == .vm && code_ast.type != .module {
+						if c.env.backend == .vm && code_ast.type != .module {
 							// TODO: why only VM backend?
 							code_ast.errors << w.make_error(.cat, '`${w.c_at_allocator_key}:` in `&${struct_ident}{...}` is only supported in declarations (`:=`) and assignments (`=`)',
 								pos: code_ast.expr(kv.key).pos_bug()
@@ -2322,7 +2322,7 @@ fn (c &Cat) unwrap_amp_chain(code_ast ast.AST, expr_id ast.ExprId) ast.Expr {
 
 // check_foreign_type_sizes checks that a `@[foreign]` C type with no declared `@[size]` is used where W does not need size information.
 fn (mut c Cat) check_foreign_type_sizes(mut code_ast ast.AST) {
-	if c.runtime_backend == .c {
+	if c.env.backend == .c {
 		// C backend use C's `sizeof`
 		return
 	}

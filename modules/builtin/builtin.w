@@ -146,8 +146,8 @@ pub fn panic(msg string) {
 pub fn arguments(a mem.Allocator) []string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	res := []string{@allocator: alloc}
-	$if @d.__w_args {
-		raw :string: @d.__w_args
+	raw :: __program_args()
+	if raw.len > 0 {
 		start := 0
 		i := 0
 		for i < int(raw.len) {
@@ -160,4 +160,9 @@ pub fn arguments(a mem.Allocator) []string {
 		res << raw.substr(start, i, alloc)
 	}
 	return res
+}
+
+// __program_args returns the `-d __w_args` value (magically set by the CAT).
+fn __program_args() string {
+	return ''
 }

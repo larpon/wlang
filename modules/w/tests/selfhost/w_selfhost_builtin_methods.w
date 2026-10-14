@@ -1,4 +1,5 @@
 $import mem
+$import w
 $import w.ast
 $import w.bytecode
 $import w.cat
@@ -23,6 +24,8 @@ fn run_src(src string, arena &mem.Arena) string {
 	code_ast := ast.new_ast(al)
 	ts := types.new_types(al)
 	fs := facts.new_facts(ts, al)
+	env := w.BuildEnv{}
+	fs.env = &env
 	ct := cat.make(
 		types_reg: ts
 		facts:     fs

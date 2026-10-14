@@ -14,6 +14,8 @@ pub c_main_fn_ident :: 'main'
 pub c_main_fn_scope :: 'global.main'
 pub c_main_fn_scope_id :: 'global.main.main'
 pub c_arguments_fn_ident :: 'arguments' // builtin fn returning the program's CLI args
+pub c_program_args_define :: '__w_args' // `-d` key containing the program's CLI args (`\n` separated)
+pub c_program_args_fn_ident :: '__program_args' // builtin fn the CAT sets to return the `__w_args` value
 pub c_target_os_define :: '__w_os' // `-d` key containing value of `-os <target>`
 pub c_target_arch_define :: '__w_arch' // `-d` key containing value of `-arch <target>`
 pub c_backtrace_define :: '__w_backtrace' // `-d` key set by `-backtrace`
@@ -396,6 +398,34 @@ pub fn (h Hints) clear(flag Hints) Hints {
 pub enum Backend {
 	vm // software bytecode VM (default)
 	c // C99 transpiler (cgen)
+}
+
+pub struct BuildEnv {
+	backend Backend
+	prod    bool
+	defines #[string]string // `-d flag_name` / `-d flag_name=value` compile-time defines
+}
+
+pub fn (e &BuildEnv) define(name string) ?string {
+	return e.defines[name] or { return none }
+}
+
+pub fn (e &BuildEnv) has_define(name string) bool {
+	return name in e.defines
+}
+
+pub fn (e &BuildEnv) target_os() string {
+	if c_target_os_define in e.defines {
+		return e.defines[c_target_os_define]
+	}
+	return ''
+}
+
+pub fn (e &BuildEnv) target_arch() string {
+	if c_target_arch_define in e.defines {
+		return e.defines[c_target_arch_define]
+	}
+	return ''
 }
 
 pub c_keyword_if_ident :: 'if'

@@ -86,7 +86,7 @@ pub fn (c &Cat) compute_reachable(code_ast &ast.Ast) {
 	if c.facts.code.has_fn_main {
 		roots << w.c_main_fn_scope_id
 	}
-	if c.facts.code.has_spawn && c.runtime_backend == .c {
+	if c.facts.code.has_spawn && c.env.backend == .c {
 		roots << c.facts.intern('${w.c_async_scope_id}.${w.c_async_thread_start_fn}'@(c.allocator))
 		roots << c.facts.intern('${w.c_async_scope_id}.${w.c_async_thread_detach_fn}'@(c.allocator))
 		roots << c.facts.intern('${w.c_async_scope_id}.${w.c_async_yield_fn}'@(c.allocator))

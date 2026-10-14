@@ -1406,7 +1406,7 @@ fn (c &Cat) array_elem_layout(elem_type types.Type) (int, int) {
 // `@[foreign]` structs/unions can be declared only with the field W needs, so W's own layout is guesswork.
 // The C backend / target can figure out the size via `sizeof()`...
 fn (c &Cat) is_c_sized_type(t_in types.Type) bool {
-	if c.runtime_backend != .c || c.rewrite.is_comptime_compile || t_in.is_ref() {
+	if c.env.backend != .c || c.rewrite.is_comptime_compile || t_in.is_ref() {
 		return false
 	}
 	t := c.c_concrete_type(t_in)
@@ -1993,7 +1993,7 @@ fn (mut c Cat) try_rewrite_heap_decl(mut code_ast ast.AST, stmt_id ast.StmtId, s
 			right := code_ast.expr(expr.right)
 			if right is ast.UnionOrStructInitExpr {
 				// The C backend heap allocate `&T{...}` via `context` unless it is a (VM) comptime compile (... and VM needs `__heap_alloc` desugar *sigh*)
-				if c.runtime_backend == .c && !c.rewrite.is_comptime_compile
+				if c.env.backend == .c && !c.rewrite.is_comptime_compile
 					&& !w.is_primitive_type_ident(right.type_ident) {
 					return [stmt_id]
 				}
@@ -2042,7 +2042,7 @@ fn (mut c Cat) try_rewrite_heap_assign(mut code_ast ast.AST, stmt_id ast.StmtId,
 	}
 	init0 := inner as ast.UnionOrStructInitExpr
 	// The C backend heap allocate `&T{...}` via `context` allocator unless a comptime compile (VM needs the `__heap_alloc` desugar)
-	if c.runtime_backend == .c && !c.rewrite.is_comptime_compile
+	if c.env.backend == .c && !c.rewrite.is_comptime_compile
 		&& !w.is_primitive_type_ident(init0.type_ident) {
 		return [stmt_id]
 	}
@@ -2206,7 +2206,7 @@ fn (mut c Cat) try_rewrite_heap_return(mut code_ast ast.AST, stmt_id ast.StmtId,
 	}
 	init := inner as ast.UnionOrStructInitExpr
 	// The C backend heap allocate `&T{...}` via `context` allocator unless a comptime compile (VM needs the `__heap_alloc` desugar)
-	if c.runtime_backend == .c && !c.rewrite.is_comptime_compile
+	if c.env.backend == .c && !c.rewrite.is_comptime_compile
 		&& !w.is_primitive_type_ident(init.type_ident) {
 		return [stmt_id]
 	}
@@ -3230,7 +3230,7 @@ fn (mut c Cat) rewrite_nested_heap_init(mut code_ast ast.AST, expr_id ast.ExprId
 	type_ident := (init as ast.UnionOrStructInitExpr).type_ident
 	c.facts.stats.desugar.heap_init_expr--
 	// The C backend allocates `&Type{...}` as-is but VM needs `__heap_alloc` desugar :(
-	if c.runtime_backend == .c && !c.rewrite.is_comptime_compile
+	if c.env.backend == .c && !c.rewrite.is_comptime_compile
 		&& !w.is_primitive_type_ident(type_ident) {
 		return
 	}
